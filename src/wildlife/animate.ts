@@ -1,253 +1,184 @@
 import * as THREE from 'three'
-import type {AnimalRigDef, AnimClip, Species} from './models.js'
+import {isBird, type AnimalRigDef, type AnimClip, type Species} from './models.js'
 
-export interface WildlifeRigInstance {
-  root: THREE.Group
-  parts: Record<string, THREE.Group>
-  basePos: Record<string, readonly [number, number, number]>
+const reach = new WeakMap<THREE.Group, Float32Array>()
+
+function footArc(geometry: THREE.BufferGeometry) {
+  const pos = geometry.getAttribute('position')
+  const profile = new Float32Array(33)
+  for (let k = 0; k < profile.length; k++) {
+    const pitch = (k - 16) * .04
+    const c = Math.cos(pitch), s = Math.sin(pitch)
+    for (let i = 0; i < pos.count; i++) {
+      profile[k] = Math.max(profile[k], pos.getZ(i) * s - pos.getY(i) * c)
+    }
+  }
+  return profile
 }
 
-export function instantiateWildlifeRig(
-  def: AnimalRigDef,
-  material: THREE.Material,
-): WildlifeRigInstance {
+export function instantiateWildlifeRig(def: AnimalRigDef, material: THREE.Material) {
   const root = new THREE.Group()
   const parts: Record<string, THREE.Group> = {}
-  const basePos: Record<string, readonly [number, number, number]> = {}
+  const joints = def.parts.map(({name, pivot, geometry}) => {
+    const node = new THREE.Group()
+    node.name = name
+    node.position.set(...pivot)
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.matrixAutoUpdate = false
+    node.add(mesh)
+    if (name.startsWith('leg') && !isBird(def.species)) reach.set(node, footArc(geometry))
+    parts[name] = node
+    return {node, pivot}
+  })
+  for (const {name, parent} of def.parts) (parent ? parts[parent] : root).add(parts[name])
+  return {root, parts, joints, height: def.height}
+}
+export type WildlifeRigInstance = ReturnType<typeof instantiateWildlifeRig>
 
-  for (const part of def.parts) {
-    const g = new THREE.Group()
-    g.name = part.name
-    g.position.set(part.pivot[0], part.pivot[1], part.pivot[2])
-    const mesh = new THREE.Mesh(part.geometry, material)
-    g.add(mesh)
-    parts[part.name] = g
-    basePos[part.name] = part.pivot
-  }
+const tau = Math.PI * 2
+const pulse = (t: number, a: number, b: number) => t > a && t < b ? Math.sin(Math.PI * (t - a) / (b - a)) ** 2 : 0
 
-  for (const part of def.parts) {
-    const g = parts[part.name]
-    if (part.parent && parts[part.parent]) {
-      parts[part.parent].add(g)
-    } else {
-      root.add(g)
-    }
-  }
-
-  return {root, parts, basePos}
+export function strideLength(sp: Species) {
+  if (sp === 'great_tit') return .12
+  if (sp === 'squirrel' || sp === 'rabbit') return .44
+  if (sp === 'hare') return .74
+  if (sp === 'hedgehog') return .14
+  if (sp === 'fox') return .73
+  if (!isBird(sp)) return 1.28
+  if (sp === 'swan') return .5
+  if (sp === 'goose' || sp === 'seagull') return .36
+  return .235
 }
 
-function resetPose(rig: WildlifeRigInstance) {
-  for (const name of Object.keys(rig.parts)) {
-    const g = rig.parts[name]
-    const b = rig.basePos[name]
-    g.position.set(b[0], b[1], b[2])
-    g.rotation.set(0, 0, 0)
-    g.scale.set(1, 1, 1)
+function stride(leg: THREE.Group, body: THREE.Group, t: number, distance: number, foot?: THREE.Group) {
+  const u = t % 1
+  const swing = u > .6 ? (u - .6) / .4 : 0
+  const weight = swing ? Math.cos(swing * Math.PI) : 2 * u / .6 - 1
+  const height = leg.position.y
+  const angle = Math.asin(Math.max(-.57, Math.min(.57, weight * distance * .3 / height)))
+  leg.rotation.x = angle - body.rotation.x
+  const arc = reach.get(leg)
+  let length = height
+  if (arc) {
+    const u = angle / .04 + 16, i = Math.floor(u)
+    length = arc[i] + (arc[i + 1] - arc[i]) * (u - i)
+  } else if (foot) {
+    foot.rotation.x = -angle
+    length += foot.position.y * (1 - Math.cos(angle)) + foot.position.z * Math.sin(angle)
   }
+  leg.position.y = length + height * .26 * Math.sin(swing * Math.PI) -
+    body.position.y - leg.position.x * body.rotation.z
 }
 
-const TAU = Math.PI * 2
+const feeding = {
+  pigeon: [.67, 1.36], seagull: [.42, 1.43], duck: [.43, 1.25], mallard_hen: [.43, 1.25],
+  crow: [.59, 1.26], magpie: [.59, 1.26], great_tit: [.49, 1.27], goose: [.4, 1.51], swan: [.38, 1.21],
+}
 
-// Pose a wildlife rig cleanly at normalized loop phase u in [0, 1) for seamless looping.
-export function poseWildlife(
-  rig: WildlifeRigInstance,
-  species: Species,
-  clip: AnimClip,
-  u: number,
-) {
-  resetPose(rig)
-  const t = ((u % 1) + 1) % 1
-  const p = rig.parts
-  const body = p.body
-  const head = p.head
-  const tail = p.tail
-
-  if (species === 'pigeon' || species === 'seagull' || species === 'duck' || species === 'crow' || species === 'goose') {
-    const wingL = p.wingL
-    const wingR = p.wingR
-    const legL = p.legL
-    const legR = p.legR
-
-    if (clip === 'fly') {
-      // Two full wingbeats per seamless loop
-      const flap = Math.sin(t * TAU * 2)
-      const flapCos = Math.cos(t * TAU * 2)
-      const amp = species === 'goose' ? 0.62 : species === 'seagull' ? 0.68 : 0.78
-      body.position.y += 0.16 - flapCos * 0.032
-      body.rotation.x = 0.24 + flap * 0.06
-      body.rotation.z = Math.sin(t * TAU) * 0.05
-      if (head) {
-        head.rotation.x = -0.18 - flap * 0.05
+export function poseWildlife(rig: WildlifeRigInstance, sp: Species, clip: AnimClip, u: number, spread = 1, bank = 0) {
+  for (const {node, pivot} of rig.joints) {
+    node.position.set(...pivot)
+    node.rotation.set(0, 0, 0)
+    node.visible = true
+  }
+  const p = rig.parts, {body, head} = p
+  const t = u - Math.floor(u)
+  const wave = Math.sin(t * tau), beat = Math.cos(t * tau)
+  const moving = clip === 'move' || clip === 'flee', alert = clip === 'alert', flee = clip === 'flee'
+  const scan = alert ? .1 * wave : .34 * wave + .12 * Math.sin(3 * t * tau)
+  if (isBird(sp)) {
+    const long = sp === 'goose' || sp === 'swan'
+    const duck = sp === 'duck' || sp === 'mallard_hen'
+    const waterfowl = long || duck
+    const flying = clip === 'fly'
+    p.wingL.visible = p.wingR.visible = !flying
+    p.flightL.visible = p.flightR.visible = flying
+    if (flying) {
+      const glide = sp === 'seagull' || sp === 'swan'
+      const flap = (.11 + wave * (glide ? .54 : .87)) * spread
+      const fold = (1 - spread) * 1.49
+      p.flightL.rotation.set(.11 * beat, -fold, -flap, 'ZYX')
+      p.flightR.rotation.set(.11 * beat, fold, flap, 'ZYX')
+      body.rotation.set(-.19 * (1 - spread) + .032 * wave, 0, bank)
+      head.rotation.x = (long ? 1.33 : duck ? .55 : .3) * spread
+      p.face.rotation.x = -head.rotation.x - body.rotation.x
+      p.legL.rotation.x = p.legR.rotation.x = spread * 1.39
+      if (p.footL) p.footL.rotation.x = p.footR.rotation.x = spread * 1.41
+    } else if (clip === 'swim') {
+      p.legL.visible = p.legR.visible = false
+      const dip = pulse(t, .44, .82) * (sp === 'seagull' ? .49 : 1)
+      body.position.y += .008 * wave
+      body.rotation.set(.032 * wave + dip * .2, 0, .03 * beat)
+      head.rotation.set(.08 + dip * (long ? 1.62 : 1.27), scan * (1 - dip), 0)
+      p.face.rotation.x = dip * (long ? -.88 : -.4)
+    } else if (moving) {
+      if (sp === 'great_tit') {
+        body.position.y = .036 * Math.sin(t * Math.PI)
+        body.rotation.x = .18 * wave
+      } else {
+        const length = strideLength(sp)
+        body.rotation.z = wave * (waterfowl ? .085 : .024)
+        body.position.y = Math.abs(wave) * .004
+        stride(p.legL, body, t, length, p.footL)
+        stride(p.legR, body, t + .5, length, p.footR)
       }
-      if (wingL && wingR) {
-        // Unfold wings outward along +/-X (rotation.y = +/-1.42 maps -Z to -X/+X) and flap smoothly around Z!
-        const flapAngle = 0.08 + flap * amp
-        const pitch = flapCos * 0.16
-        wingL.rotation.order = 'ZYX'
-        wingR.rotation.order = 'ZYX'
-        wingL.scale.set(0.7, 0.72, 1.48)
-        wingR.scale.set(0.7, 0.72, 1.48)
-        wingL.rotation.set(pitch, 1.42, -flapAngle)
-        wingR.rotation.set(pitch, -1.42, flapAngle)
-      }
-      if (legL && legR) {
-        // Tuck legs neatly behind body in flight
-        legL.rotation.x = 1.15
-        legR.rotation.x = 1.15
-      }
-      return
-    }
-
-    // Ground foraging / strutting loop (2 stride cycles + cute peck/look)
-    const stride = Math.sin(t * TAU * 2)
-    const stepLift = Math.abs(stride)
-    const isWaddler = species === 'duck' || species === 'goose'
-    const isBobber = species === 'pigeon' || species === 'crow'
-
-    body.position.y += stepLift * (isWaddler ? 0.014 : 0.012)
-    body.rotation.z = stride * (isWaddler ? 0.13 : 0.05)
-    body.rotation.x = isWaddler ? 0.04 : 0.02
-
-    if (legL && legR) {
-      const legAmp = isWaddler ? 0.42 : 0.48
-      legL.rotation.x = stride * legAmp
-      legR.rotation.x = -stride * legAmp
-    }
-
-    // Periodic cute peck dip during the second half of the loop
-    const peckWindow = t > 0.56 && t < 0.88 ? Math.sin(((t - 0.56) / 0.32) * Math.PI) : 0
-    if (head) {
-      const bob = isBobber ? Math.sin(t * TAU * 4) * 0.012 : 0
-      head.position.z += bob
-      head.rotation.x = (isBobber ? Math.sin(t * TAU * 4) * 0.12 : 0.04) + peckWindow * (species === 'goose' ? 0.58 : 0.72)
-      head.rotation.y = Math.sin(t * TAU) * 0.22 * (1 - peckWindow)
-    }
-    if (peckWindow > 0) {
-      body.rotation.x += peckWindow * 0.24
-    }
-    if (wingL && wingR) {
-      const rustle = Math.sin(t * TAU * 2) * 0.03
-      wingL.rotation.z = -rustle
-      wingR.rotation.z = rustle
-    }
-    return
-  }
-
-  if (species === 'squirrel') {
-    const arms = p.arms
-    const legBL = p.legBL
-    const legBR = p.legBR
-    // First half: playful bounding hop; second half: upright acorn nibble + lively S-tail flick!
-    const hopU = t < 0.48 ? t / 0.48 : 0
-    const hopArc = hopU > 0 ? Math.sin(hopU * Math.PI) : 0
-    const nibbleU = t >= 0.48 ? (t - 0.48) / 0.52 : 0
-
-    body.position.y += hopArc * 0.11
-    body.rotation.x = hopArc * 0.42 - (nibbleU > 0 ? Math.sin(nibbleU * Math.PI) * 0.08 : 0)
-
-    if (head) {
-      head.rotation.x = -hopArc * 0.24 + (nibbleU > 0 ? 0.14 + Math.sin(nibbleU * TAU * 4) * 0.1 : 0)
-      head.rotation.y = Math.sin(t * TAU) * 0.24
-    }
-    if (arms) {
-      arms.rotation.x = hopArc * 0.35 + (nibbleU > 0 ? -0.18 + Math.sin(nibbleU * TAU * 4) * 0.16 : 0)
-    }
-    if (tail) {
-      tail.rotation.x = -hopArc * 0.45 + Math.sin(t * TAU * 3) * 0.24
-      tail.rotation.z = Math.sin(t * TAU * 2) * 0.12
-    }
-    if (legBL && legBR) {
-      const kick = hopArc * 0.75
-      legBL.rotation.x = kick
-      legBR.rotation.x = kick
-    }
-    return
-  }
-
-  if (species === 'hare') {
-    const earL = p.earL
-    const earR = p.earR
-    const legFL = p.legFL
-    const legFR = p.legFR
-    const legBL = p.legBL
-    const legBR = p.legBR
-
-    // Two adorable bunny hops per seamless loop!
-    const hopPhase = (t * 2) % 1
-    const airborne = hopPhase < 0.62 ? Math.sin((hopPhase / 0.62) * Math.PI) : 0
-    const pitch = hopPhase < 0.62 ? Math.cos((hopPhase / 0.62) * Math.PI) * 0.32 : -0.05
-
-    body.position.y += airborne * 0.15
-    body.rotation.x = -pitch
-
-    if (head) {
-      head.rotation.x = pitch * 0.55
-      head.rotation.y = Math.sin(t * TAU) * 0.14
-    }
-    if (earL && earR) {
-      const sweep = -0.1 + airborne * 0.48
-      earL.rotation.x = -sweep
-      earR.rotation.x = -sweep
-      earL.rotation.z = 0.12 + Math.sin(t * TAU * 2) * 0.08
-      earR.rotation.z = -0.12 - Math.sin(t * TAU * 2) * 0.08
-    }
-    if (legFL && legFR) {
-      const reach = -airborne * 0.65
-      legFL.rotation.x = reach
-      legFR.rotation.x = reach * 0.92
-    }
-    if (legBL && legBR) {
-      const kick = airborne * 0.88
-      legBL.rotation.x = kick
-      legBR.rotation.x = kick
-    }
-    return
-  }
-
-  // Quadrupeds: Red Fox, Roe Deer, White-tailed Buck & Doe — smooth graceful diagonal trot!
-  const legFL = p.legFL
-  const legFR = p.legFR
-  const legBL = p.legBL
-  const legBR = p.legBR
-
-  const isFox = species === 'fox'
-  const isWhiteTail = species === 'whitetail_buck' || species === 'whitetail_doe'
-  const cycles = 2
-  const a = t * TAU * cycles
-  const swingA = Math.sin(a)
-  const swingB = Math.sin(a + Math.PI)
-  const bounce = Math.abs(Math.cos(a))
-
-  const legAmp = isFox ? 0.56 : 0.46
-  body.position.y += bounce * (isFox ? 0.032 : 0.052)
-  body.rotation.x = Math.sin(a * 2) * (isFox ? 0.045 : 0.035)
-  body.rotation.z = Math.sin(a) * 0.03
-
-  // Diagonal trot pairs: FL + BR together, FR + BL together
-  if (legFL && legFR && legBL && legBR) {
-    legFL.rotation.x = swingA * legAmp
-    legBR.rotation.x = swingA * legAmp * 0.95
-    legFR.rotation.x = swingB * legAmp
-    legBL.rotation.x = swingB * legAmp * 0.95
-  }
-
-  if (head) {
-    head.rotation.x = -body.rotation.x * 0.8 + Math.sin(a) * 0.05
-    head.rotation.y = Math.sin(t * TAU) * (isFox ? 0.16 : 0.14)
-  }
-
-  if (tail) {
-    if (isFox) {
-      tail.rotation.y = Math.sin(a) * 0.28
-      tail.rotation.x = 0.08 + Math.cos(a) * 0.1
-    } else if (isWhiteTail) {
-      // Iconic white-tailed deer flag tail lifting & wagging!
-      const flag = 0.72 + Math.sin(t * TAU) * 0.42
-      tail.rotation.x = -flag
-      tail.rotation.y = Math.sin(a * 1.5) * 0.24
+      head.rotation.set(.09 * wave, .12 * beat, 0)
+      if (!waterfowl) head.position.z += Math.sin(t * tau * 2) * rig.height * .042
     } else {
-      tail.rotation.x = -0.18 + Math.sin(a) * 0.12
+      const peck = alert ? 0 : pulse(t, .4, .61) + pulse(t, .67, .84)
+      const [lean, dip] = feeding[sp]
+      head.rotation.set(dip * peck - (alert ? .24 : 0), scan * (1 - peck), 0)
+      p.face.rotation.x = (long ? -.72 : -.23) * peck
+      body.rotation.x = peck * lean
+      p.legL.rotation.x = p.legR.rotation.x = -body.rotation.x
+      const hip = p.legL.position
+      body.position.y = hip.y * (1 - Math.cos(body.rotation.x)) + hip.z * Math.sin(body.rotation.x)
     }
+    return
+  }
+
+  if (sp === 'squirrel' || sp === 'hare' || sp === 'rabbit') {
+    const hop = moving ? Math.sin(t * Math.PI) : 0
+    const pitch = -.22 * Math.sin(t * tau) * hop
+    body.position.y = hop * (sp === 'hare' ? .13 : .067) * (flee ? 1.32 : 1)
+    body.rotation.x = pitch
+    p.legBL.rotation.x = p.legBR.rotation.x = hop * (.45 + .62 * beat)
+    head.rotation.set(-pitch * .5 + (alert ? -.16 : .04), moving ? scan * .23 : scan, 0)
+    if (sp === 'squirrel') {
+      const nibble = moving || alert ? 0 : Math.sin(t * tau * 5)
+      head.rotation.x += .09 * nibble
+      p.arms.rotation.x = .48 * hop - .12 * nibble
+      p.tail.rotation.set(.19 * wave - .52 * hop, 0, .15 * Math.sin(3 * t * tau))
+    } else {
+      p.legFL.rotation.x = p.legFR.rotation.x = -.52 * hop
+      p.earL.rotation.set(-.84 * hop - .16 * pulse(t, .16, .29), 0, .13 + .08 * wave)
+      p.earR.rotation.set(-.84 * hop - .25 * pulse(t, .62, .77), 0, -.16 + .07 * beat)
+    }
+    return
+  }
+
+  if (moving) {
+    const length = strideLength(sp)
+    body.position.y = Math.abs(wave) * rig.height * .021
+    body.rotation.z = wave * .025
+    stride(p.legFL, body, t, length)
+    stride(p.legFR, body, t + .5, length)
+    stride(p.legBL, body, t + .5, length)
+    stride(p.legBR, body, t, length)
+    head.rotation.x = .055 * beat
+  } else head.rotation.y = scan
+  if (p.neck) {
+    const graze = moving || alert ? 0 : pulse(t, .14, .94)
+    p.neck.rotation.x = 1.93 * graze + (moving ? .19 : 0)
+    head.rotation.x -= p.neck.rotation.x * .675
+    head.rotation.y *= 1 - graze
+    p.tail.rotation.set(flee && sp !== 'roe_deer' ? 2.12 : .12 * beat, 0, .22 * wave)
+  } else if (sp === 'fox') {
+    head.rotation.x += moving ? .13 : alert ? -.17 : .56 * pulse(t, .32, .91)
+    p.tail.rotation.x = (flee ? .43 : .15) + wave * .08
+    p.tail.rotation.y = (moving ? .28 : .13) * beat
+  } else {
+    head.rotation.x += alert ? .25 : .1 * Math.sin(t * tau * 3)
+    head.rotation.y *= .54
   }
 }
