@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {existsSync, readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
-import {aVestibule, bApron, siiliApronTile, siiliApronY, siiliTerrainTile} from '../web/metro/siilitie/surface.js'
+import {aVestibule, aWings, bApron, siiliApronTile, siiliApronY, siiliTerrainTile} from '../web/metro/siilitie/surface.js'
 import {islandLength,siiliLocal,siiliStudyLevels,siiliWorld,SIILITIE} from '../web/metro/siilitie/survey.js'
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 import {localSurface} from '../web/core/spatial.js'
@@ -38,9 +38,10 @@ test('Both old Siilitie apron tiles improve only inside their actual contours an
       altered++; max=Math.max(max,before-after)
       const [s,,d]=siiliLocal([t.x+i%n,0,t.z+Math.floor(i/n)])
       const a=s>aVestibule.start-3.74&&s<aVestibule.end&&d>aVestibule.left-.981&&d<aVestibule.right+.981
+      const wings=s>aWings.start-.9&&s<aWings.end+.4&&d>aWings.left&&d<aWings.right
       const b=s>bApron.start&&s<bApron.end&&d>bApron.left&&d<bApron.right
       const footing=s>=bApron.end&&s<bApron.end+1&&d>bApron.left&&d<8.28
-      assert(before>after&&(a||b||footing),'the correction cannot raise terrain or alter unrelated streets or rails')
+      assert(before>after&&(a||wings||b||footing),'the correction cannot raise terrain or alter unrelated streets or rails')
     }
     assert(altered>=10&&altered<=450&&max<=72,JSON.stringify({altered,max,x,z}))
     for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]){
@@ -85,6 +86,15 @@ test('Siilitie keeps the packed ground below both tracks without changing the st
       }
     }
     assert.ok(covered>0)
+  }
+})
+
+test('The waiting area inside A clears the packed terrain up to the benches and WC doors',{skip:!geometryDir},()=>{
+  const {ground}=geometry(['28_-21','28_-22'])
+  for(const [key,tile] of ground.tiles)ground.tiles.set(key,siiliTerrainTile(tile))
+  for(let s=41.87;s<47.3;s+=.125)for(let d=3.9;d<10.5;d+=.125){
+    const [x,,z]=siiliWorld([s,0,d])
+    assert.ok(ground.surface(x,z).y<siiliStudyLevels.a,JSON.stringify({s,d}))
   }
 })
 

@@ -94,6 +94,17 @@ export function siiliMaterialMaps(){
     c.fillStyle='#e3f3ff26'
     for(const x of [6,109,119])c.fillRect(x,0,x===109?8:2,512)
   })
+  const steel=draw(256,512,c=>{
+    const sheen=c.createLinearGradient(0,0,45,512)
+    for(const [at,color] of [[0,'#939998'],[.11,'#e1e2d9'],[.32,'#b2babb'],[.51,'#80898b'],
+      [.61,'#979690'],[.82,'#a8a59a'],[1,'#686d6e']] as const)sheen.addColorStop(at,color)
+    c.fillStyle=sheen;c.fillRect(0,0,256,512)
+    for(let i=0;i<512;i++){
+      c.globalAlpha=next()*.091
+      c.fillStyle=i%2?'#ffffff':'#252423'
+      c.fillRect(0,i,256,1)
+    }
+  })
   const info=draw(512,768,c=>{
     c.fillStyle='#b93123';c.fillRect(0,0,512,768)
     c.fillStyle='#fff9ee';c.fillRect(12,82,488,590)
@@ -120,9 +131,13 @@ export function siiliMaterialMaps(){
     ['↑  ↗','#1a774b','#fff'],
     ['R-kioski','#ffde32','#1c4496'],
     ['HSL   HRT','#f5f2e7','#17619a'],
-    ['WC     ♿︎','#1573a9','#fff'],
+    ['WC','#007ac9','#fff'],
     ['↓    Pyörät   Cyklar','#1d475c','#ffda47'],
     ['B   Hissi   Hiss   Lift','#007db9','#ffffff'],
+    ['←   WC','#007ac9','#fff'],
+    ['WC','#007ac9','#fff'],
+    ['Liput   Biljetter   Tickets','#125ca3','#fff'],
+    ['Valvomo   Kontrollrum','#405057','#fff'],
   ] as const
   const atlas=draw(1024,128*signs.length,c=>{
     for(const [i,entry] of signs.entries()){
@@ -156,13 +171,7 @@ export function siiliMaterialMaps(){
           c.font='25px Arial';c.fillText('Ut   Exit',right?817:210,y+111)
         }else{
           const y=i*128
-          c.save()
-          c.translate(58,0);c.scale(966/1024,1)
-          hallStrip(c,y,128,'Siilitie','Igelkottsvägen',i===9?'A':'B')
-          c.restore()
-          signSymbol(c,'M',0,y,58,64)
-          c.fillStyle='#f8fcff';c.fillRect(0,y+64,58,64)
-          if(i===10)signSymbol(c,'lift',903,y+64,53,64)
+          hallStrip(c,y,128,'Siilitie','Igelkottsvägen',i===9?'A':'B',{lift:i===10})
         }
         continue
       }
@@ -170,6 +179,17 @@ export function siiliMaterialMaps(){
       c.fillStyle=bg;c.fillRect(0,128*i,1024,128)
       c.textBaseline='middle';c.textAlign='center'
       c.font='600 80px system-ui, sans-serif';c.fillStyle=fg
+      if(i===15||i===18||i===19){
+        const y=i*128
+        c.save()
+        c.translate(0,y)
+        c.scale(i===15?3.4:i===18?2.45:5,1)
+        if(i===18)signSymbol(c,'←',0,0,124)
+        if(i!==19)signSymbol(c,'access',i===15?0:120,0,124)
+        c.font='bold 92px Arial'
+        c.fillText('WC',i===15?207:i===18?322:102,67)
+        c.restore();continue
+      }
       if(i===12){
         const y=i*128
         c.fillStyle='#fff';c.fillRect(580,y+15,295,99)
@@ -185,5 +205,5 @@ export function siiliMaterialMaps(){
       c.fillText(text,512,i*128+65,946)
     }
   })
-  return {floor,soffit,gabion,rock,screen,web,pane,atlas,info,signRows:signs.length}
+  return {floor,soffit,gabion,rock,screen,web,pane,steel,atlas,info,signRows:signs.length}
 }

@@ -4,6 +4,7 @@ import {islandLength,siiliLocal,siiliWorld,siiliThresholds,siiliMainBank,siiliSt
 const A_LEFT=-2.0338,A_RIGHT=4.326
 const B_LEFT=-8.81,B_RIGHT=10.1
 export const aVestibule={start:siiliMainBank.lower,end:49.1,left:A_LEFT,right:A_RIGHT} as const
+export const aWings={start:aVestibule.start,end:47.35,left:-8.91,right:10.54} as const
 const aStreet=[[A_LEFT,6.383],[-1.34,6.250],[-.60,6.061],[.10,5.929],[.80,5.899],
   [1.43,5.870],[2.10,5.864],[2.80,5.844],[3.54,5.962],[A_RIGHT,6.216]] as const
 export const aApronLines=aStreet.map(pair=>pair[0])
@@ -36,6 +37,7 @@ export function siiliPublicFloor(pos:Point,levels:SiiliLevels){
   const [x,,z]=siiliLocal(pos)
   const a=x>=aVestibule.start&&x<=aVestibule.end&&z>=aVestibule.left&&z<=aVestibule.right
   if(a)return siiliSillY(x,z,levels)
+  if(x>=aWings.start&&x<=aWings.end&&z>=aVestibule.right&&z<=aWings.right)return levels.a
   const b=x>=siiliThresholds.b.s&&x<=bApron.end&&z>=bApron.left&&z<=bApron.right
   if(b)return siiliApronY(x,z,levels)
 }
@@ -53,7 +55,7 @@ export function siiliApronTile<T extends Terrain>(tile:T,levels:SiiliLevels=siil
   const local=(u:number,v:number)=>siiliLocal([x+u,0,z+v])
   const bounds=[local(0,0),local(Size,0),local(0,Size),local(Size,Size)]
   if(bounds.every(p=>p[0]<bApron.start)||bounds.every(p=>p[0]>aVestibule.end)||
-      bounds.every(p=>p[2]<B_LEFT)||bounds.every(p=>p[2]>B_RIGHT))return tile
+      bounds.every(p=>p[2]<aWings.left)||bounds.every(p=>p[2]>aWings.right))return tile
   let next:Int16Array|undefined
   function taper(d:number){
     const t=clamp(d/1.26,0,1)
@@ -62,7 +64,8 @@ export function siiliApronTile<T extends Terrain>(tile:T,levels:SiiliLevels=siil
   for(let j=0;j<=Size;j++)for(let i=0;i<=Size;i++){
     const [s,,d]=local(i,j)
     const inside=Math.min(.98,Math.max(0,(47.36-s)*.82))
-    const aEdge=Math.min(s-(aVestibule.start-3.74),aVestibule.end-s,d-A_LEFT+inside,A_RIGHT+inside-d)
+    const wing=s>aWings.start-.9&&s<aWings.end+.4&&d>aWings.left&&d<aWings.right
+    const aEdge=wing?1.26:Math.min(s-(aVestibule.start-3.74),aVestibule.end-s,d-A_LEFT+inside,A_RIGHT+inside-d)
     const liftEdge=Math.min(s-bApron.start,b.walkFrom+.81-s,.894-Math.abs(d-b.z))
     // The metre grid interpolates across the wall footings into the bike shelter.
     const underShelter=s>b.walkFrom-1&&s<bApron.end+1&&d>B_LEFT&&d<8.28&&

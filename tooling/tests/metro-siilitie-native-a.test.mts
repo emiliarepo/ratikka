@@ -289,7 +289,12 @@ test('Siilitie A and B share a walkable hall, with two up belts, one down and a 
         assert.ok((end-s)*direction>10,'carry from '+s+' to '+end)
         assert.ok(Math.abs(side-d)<.003)
       }
-      go(45,1.146+lateral);go(42.4,up+lateral);go(41,up+lateral);belt(-1)
+      go(44,1.146+lateral)
+      go(44,5.93);go(42.54,5.93)
+      assert.ok(contact.obstructed(at(),siiliWorld([41.37,levels.a,5.93])))
+      go(44,9.3);go(44,1.146+lateral)
+      assert.ok(contact.obstructed(at(),siiliWorld([44,levels.a,-3])))
+      go(42.4,up+lateral);go(41,up+lateral);belt(-1)
       go(28,up+lateral);go(22,.7);go(9,.72);go(-.91,.16)
       assert.ok(Math.abs(p.y-levels.platform)<.02)
       go(8.52+lateral,.46)
