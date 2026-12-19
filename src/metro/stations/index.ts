@@ -19,6 +19,7 @@ import {hakaniemiSeating,kurviAbutment,kurviEnds,kurviLanding} from '../east/pla
 import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north-apron.js'
 import {type Material,type Plane,Group,Mesh} from 'three'
 import {Batch,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
+import {espooHall} from './espoo.js'
 import {islandCeiling} from './islands.js'
 import {finishes,signs} from './finishes.js'
 import {getStationProfile,type StationProfile} from './profiles.js'
@@ -85,6 +86,10 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   if(interior)return finish(interior({
     station,line,frame,maps,boards,high,group,solid,rock,dots,tiles,landings,sign,block,bench,opening,
   }))
+  if(island==='rings'||island==='meadow'||island==='clouds'){
+    espooHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile)
+    return finish()
+  }
   const roofDispose=corten?aaltoCrown(frame,solid,rock,high,group):undefined
   if(island&&island!=='corten')islandCeiling(island,frame,solid,rock,high)
   for(const s of sides){
