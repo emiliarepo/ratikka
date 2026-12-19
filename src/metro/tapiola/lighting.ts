@@ -21,7 +21,7 @@ export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Textur
   })
   const {world,length}=frame,[x,,z]=world([0,0,0]),[u,,v]=world([length,0,0])
   const axis=[(u-x)/length,(v-z)/length]
-  const floor=new Batch(world,speckle,undefined,([x,,z])=>[x/1.8,z/1.8])
+  const floor=Batch.platformFloor(world,speckle,([x,,z])=>[x/1.8,z/1.8])
   const hall=new Batch(p=>p,speckle,undefined,([x,,z])=>[
     ((x+7946.43)*.96644-(z+564.77)*.25688)/1.8,
     ((z+564.77)*.96644+(x+7946.43)*.25688)/1.8])

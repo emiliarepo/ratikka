@@ -36,6 +36,7 @@ import type {Point} from './stations/frame.js'
 import {createBores} from './bore/index.js'
 import {createCrowd} from './crowd/index.js'
 import {createDisplays} from './displays/index.js'
+import {platformReflections} from './stations/reflection.js'
 import {createStations,exactCompiledIsland} from './stations/index.js'
 import {exactNativeTapiolaRoom} from './tapiola/index.js'
 import {metroCamera} from './camera.js'
@@ -50,6 +51,7 @@ import type {Stage} from '../view/stage.js'
 export interface MetroSettings {
   fov:number
   quality:number
+  reflections?:boolean
   muted:boolean
   effects:number
   volume:number
@@ -136,6 +138,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   let walking:MetroJourney['access']|MetroJourney['eastWalk']
   const fleet=metroFleet(journey,layer,quality,seed)
   const {cars,updateCars}=fleet
+  const floors=network&&settings.quality>0?platformReflections(camera,data.stations,stations):undefined
+  function reflectedActors(){
+    const actors:T.Object3D[]=[displays.group,exchange.group]
+    if(settings.quality>1)actors.push(crowd.group)
+    for(const car of cars.values())if(car.near)actors.push(car.model.group)
+    return actors
+  }
   const stageMetro=new T.Group()
   stageMetro.name='Aalto platform and live Metro actors in the city Stage'
   const stageRider=new T.Group()
@@ -448,6 +457,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     previousSpeed=(own??nearest)?.frame.speed??0
     if(network){
+      floors?.update(display,settings.reflections?settings.quality:0,reflectedActors)
       const step=paused?0:dt
       const presented=j.walking?stage.frameSharedWalk(step,j.clock,j.person,j.walkVelocity,camera)
         :stage.frameSharedMetroRide(step,j.clock,camera)
@@ -621,10 +631,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     silence()
     if(!central)bank?.dispose()
     east?.dispose();stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();mix?.dispose()
-    fleet.dispose();layer.clear()
+    floors?.dispose();fleet.dispose();layer.clear()
     if(network)network.surface=undefined
   }
   if(network)network.surface=(clock,eye)=>{
+    floors?.update(stage.display,0,reflectedActors)
     journey.clock=clock
     updateCars(eye)
     const near=[...cars.values()].filter(car=>car.near)

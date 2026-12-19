@@ -19,7 +19,7 @@ function paving({group,frame:{length,world,half},maps,high,solid}:PlatformInteri
       c.fillRect(i,0,1.3,512);c.fillRect(0,i,512,1.3)
     }
   })
-  const floor=new Batch(world,stone,undefined,([x,,z])=>[x/2.56,z/2.56])
+  const floor=Batch.platformFloor(world,stone,([x,,z])=>[x/2.56,z/2.56])
   const fall=(x:number,z:number)=>{
     const lamps=Math.abs(z)-13.81
     const l=.344+.18*bell(lamps/3.3)+.11*bell(lamps/1.88)
