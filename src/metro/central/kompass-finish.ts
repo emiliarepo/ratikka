@@ -1,5 +1,5 @@
 import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
-import {compassLiftGap} from './compass-side-bank.js'
+import {compassLiftGap,eastCompassHalf} from './compass-side-bank.js'
 import {Batch,type Point} from '../stations/frame.js'
 
 type Quality='light'|'high'
@@ -42,7 +42,7 @@ function paintCompass(c:CanvasRenderingContext2D,n:number){
   // of the existing UV. The underlying texture flip puts +d up.
   c.translate((compactCompassCentre-floorFrame.from)*n/floorFrame.run,n/2)
   c.scale(n/floorFrame.run,n/(2*floorFrame.half))
-  c.scale(.79,.79)
+  c.scale(.93,.93)
   const r=compactCompassRing
   const disc=(radius:number,colour:string)=>{
     c.fillStyle=colour;c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill()
@@ -52,31 +52,23 @@ function paintCompass(c:CanvasRenderingContext2D,n:number){
     c.beginPath();c.moveTo(...p[0]);for(const q of p.slice(1))c.lineTo(...q);c.closePath()
     c.fillStyle=fill;c.fill()
   }
-  disc(r+.012,'#938e88')
-  disc(r-.024,'#c4beb6')
-  disc(r-.089,'#85817e')
-  disc(r-.109,'#b0aba5')
-  disc(r-.153,'#a19d99')
+  disc(r+.012,'#726e6a')
+  disc(r-.013,'#c7c4c0')
+  disc(2.16,'#938f90')
   for(let i=0;i<8;i++){
-    const a=i*Math.PI/4
-    const b=a+Math.PI/8
-    // Alternating shades in the short and long cut stone, keeping the
-    // underlying warm-neutral floor and the compact border visible.
-    shape('#888581',point(b,1.36),point(b+.19,1.85),point(b,2.43))
-    shape('#9e9a93',point(b,1.36),point(b-.19,1.85),point(b,2.43))
-    const tip=point(a,i%2?2.73:2.97)
-    shape('#6c6966',point(a,.91),point(a+.28,1.48),tip)
-    shape('#8d8983',point(a,.91),point(a-.28,1.48),tip)
-    if(i%2===0){
-      shape('#726e69',point(a,3.20),point(a+.067,3.53),point(a,3.74),point(a-.067,3.53))
+    const a=i*Math.PI/4,b=a+Math.PI/8
+    for(const sign of [-1,1]){
+      shape(sign>0?'#69666b':'#807c80',point(b,1.66),point(b+sign*.085,2.13),point(b,r))
+      shape(sign>0?'#4c4a51':'#68646b',point(a,.87),point(a+sign*Math.PI/8,1.04),point(a,r))
     }
   }
-  disc(1.00,'#d0cbc4')
+  disc(1.00,'#d7d4d1')
   for(let i=0;i<4;i++){
     c.beginPath();c.moveTo(0,0);c.arc(0,0,1,i*Math.PI/2,i*Math.PI/2+Math.PI/4)
-    c.fillStyle='#96918a';c.fill()
+    c.fillStyle='#959195';c.fill()
   }
-  disc(.058,'#bbb5ad')
+  disc(.074,'#635e57')
+  disc(.056,'#ad9f88')
   c.restore()
 }
 
@@ -86,9 +78,9 @@ function floorTexture(quality:Quality){
     c.fillStyle='#a8a39d';c.fillRect(0,0,n,n)
     const a=n*.30/22,b=n*.30/26.4
     for(let i=0;i<Math.ceil(n/a);i++)for(let j=0;j<Math.ceil(n/b);j++){
-      const v=207+Math.round(4*Math.sin(1+i*31+j*6)*Math.cos(1+i*17-j*29))
+      const v=193+Math.round(5*Math.sin(1+i*31+j*6)*Math.cos(1+i*17-j*29))
       c.fillStyle=`rgb(${v+1},${v},${v-4})`
-      c.fillRect(i*a,j*b,a-.54,b-.54)
+      c.fillRect(i*a,j*b,a-.39,b-.39)
     }
     paintCompass(c,n)
     const glow=(x:number,y:number,rx:number,ry:number,color:string)=>{
@@ -106,18 +98,31 @@ function floorTexture(quality:Quality){
     glow(.72,.5,.34,.51,'rgba(240,235,222,.17)')
     // Surface-only contact shade under the extant corner supports, and
     // gentle rows of warm reflected light below the actual coffer bays.
-    for(const s of [.68])for(const d of [-7.36,-4.51,4.51,7.36]){
+    for(const [s,d] of [[.68,6.94],[.68,-6.94],[10.28,6.37],[10.28,-6.37],...[-3.63,-1.8,0,1.8,3.63].map(d=>[1.86,d])]){
       const x=(s-floorFrame.from)/floorFrame.run,z=.5+d/(2*floorFrame.half)
-      glow(x,z,.075,.082,'rgba(36,34,31,.31)')
-      glow(x,z,.031,.031,'rgba(28,28,25,.49)')
+      const r=s>10?.078:s<1?.053:.018
+      glow(x,z,r*1.75,r*1.41,'rgba(21,24,32,.58)')
+      glow(x,z,r,r*.86,'rgba(21,21,24,.87)')
     }
+    for(const k of [-1,1]){
+      glow(.73,.5+k*.37,.42,.15,'rgba(19,22,30,.56)')
+      glow(.43,.5+k*.39,.115,.09,'rgba(17,90,90,.32)')
+      glow(.47,.5+k*.39,.07,.05,'rgba(78,241,192,.39)')
+    }
+    glow(.53,.5,.21,.23,'rgba(203,225,255,.35)')
     for(const s of [2.1,4.32,6.54,8.76,10.98])for(const d of [-6.3,6.3])
       glow((s-floorFrame.from)/floorFrame.run,.5+d/(2*floorFrame.half),.108,.061,'rgba(244,237,217,.20)')
   })
 }
-export function kompassPanels([a,b,l,r]:Rect,openings:readonly Point[][]=[]){
+export function kompassPanels([a,b,l,r]:Rect,openings:readonly Point[][]=[]):Point[][]{
   const outside:Point[]=[[a,0,l],[b,0,l],[b,0,r],[a,0,r]]
-  const hole=openings.find(([p])=>p[0]>a&&p[0]<b&&p[2]>l&&p[2]<r)
+  const holes=openings.filter(([p])=>p[0]>a&&p[0]<b&&p[2]>l&&p[2]<r)
+  if(holes.length===2){
+    const [west,east]=holes.sort((u,v)=>u[0][0]-v[0][0])
+    const split=(Math.max(...west.map(p=>p[0]))+Math.min(...east.map(p=>p[0])))/2
+    return [...kompassPanels([a,split,l,r],[west]),...kompassPanels([split,b,l,r],[east])]
+  }
+  const [hole]=holes
   return hole?outside.map((p,i)=>[p,outside[(i+1)%4],hole[(i+1)%4],hole[i]]):[outside]
 }
 function lowerFloor(group:Group,world:(p:Point)=>Point,end:number,floor:number,map?:CanvasTexture,openings?:readonly Point[][]){
@@ -215,19 +220,19 @@ export function createKompassFinish(world:(p:Point)=>Point,{end,floor,quality,th
   }
   for(let j=0;j<11;j++)for(let i=0;i<42;i++){
     const a=-13.01+i*.624,b=a+.613,s=end+12.901
-    if(through&&a<3.6&&b>-3.6&&j<8)continue
+    if(through&&a<eastCompassHalf&&b>-eastCompassHalf)continue
     const y=floor+.08+j*.416
     skin.quad([s,y,a],[s,y,b],[s,y+.405,b],[s,y+.405,a],
       [0x938579,0x938174,0x938278,0x9a8b7b][(i*3+j)%4],[.74,.81,1,.95])
   }
-  for(const row of [0,3,6,9])for(let i=-6;i<6;i++){
+  if(!through)for(const row of [0,3,6,9])for(let i=-6;i<6;i++){
     const x=end+.325+1.11*row,d=(i+.5)*1.05,y=floor+4.606
     skin.quad([x-.38,y,d-.44],[x+.38,y,d-.44],[x+.38,y,d+.44],[x-.38,y,d+.44],0xe8dbbe,
       [.6,.73,.75,.66])
     skin.quad([x-.17,y-.005,d-.435],[x+.17,y-.005,d-.435],[x+.17,y-.005,d+.435],[x-.17,y-.005,d+.435],
       0xfff0cc,[1.36,1.58,1.58,1.36])
   }
-  for(const dx of [2.1,4.32,6.54,8.76,10.98])for(const d of [-6.30,6.30]){
+  if(!through)for(const dx of [2.1,4.32,6.54,8.76,10.98])for(const d of [-6.30,6.30]){
     const s=end+dx,y=floor+4.509
     skin.quad([s-.51,y,d-.17],[s+.51,y,d-.17],[s+.51,y,d+.17],[s-.51,y,d+.17],
       0xc5c0ae,[.86,.97,1,.94])

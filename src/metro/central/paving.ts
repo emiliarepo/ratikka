@@ -1,6 +1,6 @@
 import {CanvasTexture,SRGBColorSpace,type Group} from 'three'
 import type {TicketHall} from '../passage/hall.js'
-import {Batch} from '../stations/frame.js'
+import {Batch,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
 
 export const compassSize={length:27.8,halfWidth:15.3}
@@ -163,4 +163,87 @@ export function balconyTiles(){
     const dispose=floor.finish(group)
     return ()=>{dispose();grid?.dispose()}
   }}
+}
+
+export function arcadeWindow(name=''){
+  const panes=8
+  const map=typeof document==='undefined'?undefined:paint(1536,512,c=>{
+    const rect=(x:number,y:number,w:number,h:number,tone:string)=>{
+      c.fillStyle=tone
+      c.fillRect(x,y,w,h)
+    }
+    const tone=['#ae6245','#ded6a9','#b03c2c','#47614b','#e2a53a','#556983','#be9c72']
+    const light=name==='K-Market'
+    rect(0,0,1536,512,light?'#aba596':'#372f2e')
+    for(let i=0;i<panes;i++){
+      const x=i*192
+      rect(x,82,192,78,light?'#ded5c4':'#67615d')
+      rect(x+18,108+i%3*8,152,5,'#fffdec')
+      rect(x,160,192,203,'#272326')
+      for(let j=0;j<5;j++){
+        const y=165+j*39
+        for(let l=0;l<14;l++){
+          const n=(17*i+31*j+l*5)
+          const h=14+n%20
+          rect(x+l*13+2,y+32-h,12,h,tone[n%tone.length])
+          rect(x+l*13+3,y+22,9,3,'#e1c59c')
+        }
+        rect(x,y+31,192,4,'#aaa490')
+        for(let k=0;k<6;k++)rect(x+k*32+4,y+32,16,5,'#f3dbb7')
+      }
+      rect(x,376,192,64,light?'#b8b2a1':'#373536')
+      rect(x,440,192,45,'#464246')
+      rect(x,485,192,27,'#272627')
+      const reflection=c.createLinearGradient(x,17,x+80,480)
+      for(const [t,col] of [[0,'#1c344b46'],[.31,'#def4ff40'],[.38,'#f7f9ff93'],[.39,'#54686e99'],[.64,'#152c3482'],[.69,'#dcd4cdb0'],[1,'#78969a26']] as const)
+        reflection.addColorStop(t,col)
+      c.fillStyle=reflection
+      c.fillRect(x,81,192,412)
+      rect(x,73,3,420,'#dadbd6')
+      rect(x+3,73,3,420,'#474749')
+      rect(x+6,200,186,7,'#eee9df66')
+      rect(x,368,192,5,'#999890')
+    }
+    rect(0,0,1536,77,'#242327')
+    rect(0,75,1536,4,'#f1bc8f')
+    c.fillStyle='#fffbec'
+    c.textAlign='center'
+    c.font='600 64px Manrope,Arial,sans-serif'
+    c.fillText(name,768,62)
+  })
+  const window=new Batch(p=>p,map)
+  function wall(a:Point,b:Point,h:number,frame:Batch){
+    const len=Math.hypot(a[0]-b[0],a[2]-b[2])
+    const n=Math.max(1,Math.round(len/1.26))
+    const at=(t:number,y:number):Point=>[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])+y,a[2]+t*(b[2]-a[2])]
+    window.quad(a,b,at(1,h),at(0,h),0xffffff,[.42,.51,1.22,1.16],n/panes)
+    for(let i=0;i<n;i++){
+      const [x,y,z]=at(i/n,0)
+      frame.box(x,y,z,.041,h,.042,0x53504c)
+      frame.box(x,y+.088,z,.046,.09,.047,0xbbbbb2)
+    }
+  }
+  return {wall,finish(group:Group){
+    const dispose=window.finish(group)
+    return ()=>{dispose();map?.dispose()}
+  }}
+}
+
+export function brushedPanel(g:Batch,a:Point,b:Point,h:number){
+  const n=Math.max(1,Math.round(Math.hypot(a[0]-b[0],a[2]-b[2])/.92))
+  const p=(u:number,y:number):Point=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u+h*y,a[2]+(b[2]-a[2])*u]
+  const band=(l:number,r:number,y:number,t:number,c:number,low:number,high:number)=>{
+    const glow=(x:number)=>.88+.21*Math.cos(8*x*n+2.7*x)+.13*Math.sin(16*x*n)
+    g.quad(p(l,y),p(r,y),p(r,t),p(l,t),c,[glow(l)*low,glow(r)*low,glow(r)*high,glow(l)*high])
+  }
+  for(let i=0;i<n;i++){
+    const u=i/n,v=(i+1)/n
+    band(u,u+.011/n,0,1,0x353639,.55,.81)
+    for(const [y,t,c,low,high] of [[0,.051,0x656362,.43,.84],[.051,.34,0xaba7a5,.69,1.34],
+      [.34,.54,0xbfb8b1,1.13,.53],[.54,.65,0x9c9192,.52,.76],[.65,.69,0xb49b98,.73,.68],
+      [.69,.78,0xb3b4be,1.01,1.35],[.78,.96,0xbbbaba,1.29,.56],[.96,1,0x57534f,.77,.58]]){
+      for(const [r,s] of [[.011,.23],[.23,.67],[.67,1]])
+        band(u+r/n,Math.min(v,u+s/n),y,t,c,low,high)
+    }
+  }
 }

@@ -1,6 +1,6 @@
 import {northBalconySeam,southBalconyB} from './east-north-balcony.js'
 import {Group} from 'three'
-import {bMiddleZ} from './compass-side-bank.js'
+import {bMiddleZ,litBalustrades} from './compass-side-bank.js'
 import {balconyTiles} from './paving.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {escalatorHeight,escalatorSpeed,createEscalator} from '../escalator/index.js'
@@ -94,6 +94,7 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
     g.quad([s,y-rise/n,-3.52],[s,y-rise/n,-1.92],[s,y,-1.92],[s,y,-3.52],0x7d7770)
     slab(s,s+.023,-3.52,-1.92,y+.001,0x57514d)
   }
+  litBalustrades(g,kaivotaloRun,rise,[-1.72,-.08,.08,1.72])
   const lowerCeiling=3.68
   for(let i=0;i<20;i++){
     const a=kaivotaloRun*i/20,b=kaivotaloRun*(i+1)/20

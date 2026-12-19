@@ -19,7 +19,7 @@ export function createKompassUpperBacking(world:(p:Point)=>Point,{end,floor,half
   const group=new Group(),skin=new Batch(world)
   group.name='Rautatientori · dry upper Compass backing'
   const west=end-9,east=end+13,roof=floor+compassBackingRoof
-  const top=floor+4.80,red=0x80655a,beam=0x9c9489
+  const top=floor+compassBackingDoorClearance,red=0x80655a,beam=0x9c9489
   const wall=(a:number,b:number,d:number,y:number)=>{
     if(b>a)skin.quad([a,y,d],[b,y,d],[b,roof,d],[a,roof,d],red,[.85,.84,.98,1])
   }
@@ -29,7 +29,9 @@ export function createKompassUpperBacking(world:(p:Point)=>Point,{end,floor,half
       const l=Math.max(west,door[0]),r=Math.min(east,door[1])
       wall(west,l,d,floor+4.71)
       wall(l,r,d,floor+compassBackingDoorClearance)
-      wall(r,east,d,floor+4.71)
+      wall(r,east,d,floor+5.83)
+      skin.box((r+east)*.5,floor+5.83,d-k*.033,east-r,.14,.069,0xc8352c)
+      skin.box((r+east)*.5,floor+5.74,d-k*.033,east-r,.09,.069,0xfffcf4)
     }else wall(west,east,d,floor+4.71)
   }
   // Preserve both fitted western accesses. Only continue the existing
