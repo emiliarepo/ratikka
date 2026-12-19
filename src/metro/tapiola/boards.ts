@@ -1,9 +1,9 @@
 import {Texture} from 'three'
 import {paint} from '../stations/finishes.js'
 import type {Batch,Point} from '../stations/frame.js'
-import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
+import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
 
-const rows=['west','east','name','north','south','city','coast','fire','escape','helma','terminal','island','helmaLift','busLift'] as const
+const rows=['west','east','name','north','south','city','coast','fire','escape','helma','terminal','hallLift','shaft'] as const
 const west=['A–D','AINOA · Heikintori','Laiturit / Plattformar 1–7'] as const
 const east=['E–I','Itätuulenkuja · Helmakuja','Laiturit / Plattformar 10–11'] as const
 const rowHeight=192,panelHeight=1408,total=rows.length*rowHeight+panelHeight
@@ -13,26 +13,23 @@ export function printSigns(){
     const rect=(x:number,y:number,w:number,h:number,tint:string)=>{c.fillStyle=tint;c.fillRect(x,y,w,h)}
     const text=(s:string,x:number,y:number,h:number,w:number,tint='#ffffff')=>{
       c.textBaseline='middle';c.textAlign='left';c.fillStyle=tint
-      c.font='bold '+h+'px Arial';c.fillText(s,x,y,w)
+      c.font='bold '+h+'px Arial';fitText(c,s,x,y,w)
     }
     for(const [i,row] of rows.entries()){
       const y=i*rowHeight
-      if(row==='helmaLift'||row==='busLift'){
-        const h=row==='helmaLift'
-        rect(0,y,1024,192,'#f9fbff')
-        signSymbol(c,'lift',0,y,192)
-        text(h?'1   H  Helmakuja':'T   G  Itätuulenkuja',222,y+60,66,771,'#101419')
-        text(h?'T   G  10–11':'10–11   Linja-autot · Bussar',222,y+137,56,771,'#101419')
+      if(row==='hallLift'){
+        stationName(c,y,96,'Tapiola','Hagalund')
+        rect(0,y+96,1024,96,'#f9fbff')
+        for(const [j,glyph] of (['access','lift','bus'] as const).entries())
+          signSymbol(c,glyph,204+j*97,y+96,96)
+        text('Ulos E-I',515,y+122,43,412,'#101419')
+        text('Ut   Exit',515,y+166,40,412,'#101419')
       }else if(row==='helma'){
         exitBoard(c,y,192,['H','Helmakuja','Fållgränden'],'←')
       }else if(row==='terminal'){
         exitBoard(c,y,192,['G','Laiturit 10–11','Plattformar 10–11',['bus']],'→')
-      }else if(row==='island'){
-        rect(0,y,1024,192,'#f9fbff')
-        signSymbol(c,'M',0,y,192)
-        text('Laiturille',237,y+56,70,564,'#101419')
-        text('Till plattformen',237,y+140,70,564,'#101419')
-        signSymbol(c,'→',832,y,192)
+      }else if(row==='shaft'){
+        stationName(c,y,192,'Tapiola','Hagalund',1024,2.48/.312,true)
       }else if(row==='escape'){
         for(const [j,glyph] of (['escapeUp','escape','escapeUp'] as const).entries()){
           c.save()
@@ -57,11 +54,11 @@ export function printSigns(){
       }else if(row==='fire'){
         rect(0,y,1024,192,'#be2027');text('Hätäpuhelin    Nödtelefon',23,y+97,85,961)
       }else{
-        stationName(c,y,row==='name'?192:96,'Tapiola','Hagalund',1024,row==='name'?5.2:18)
+        stationName(c,y,row==='name'?192:96,'Tapiola','Hagalund',1024,row==='name'?5.2:row==='north'||row==='south'?20.13:17.63)
         if(row==='north'||row==='south'){
           const forward=row==='north'
-          exitBoard(c,y+96,96,forward?west:east,'←',0,512)
-          exitBoard(c,y+96,96,forward?east:west,'→',512,512)
+          exitBoard(c,y+96,96,forward?west:east,'←',0,512,51)
+          exitBoard(c,y+96,96,forward?east:west,'→',512,512,51)
         }else if(row!=='name'){
           rect(0,y+96,1024,96,'#f8fbff')
           exitBoard(c,y+96,96,row==='west'?west:east,'↑',0,656,56,'escalator')
@@ -99,6 +96,10 @@ export function printSigns(){
 }
 export function board(batch:Batch,a:Point,b:Point,h:number,row:typeof rows[number]|'guide'){
   const guide=row==='guide',v=guide?0:1-(rows.indexOf(row)+1)*rowHeight/total
-  batch.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,undefined,
+  const width=Math.hypot(a[0]-b[0],a[2]-b[2])
+  const height=guide?Math.min(h,width*(panelHeight-4)/1024):h
+  const bottom=(h-height)/2
+  const at=(p:Point,d:number):Point=>[p[0],p[1]+bottom+d,p[2]]
+  batch.quad(at(a,0),at(b,0),at(b,height),at(a,height),0xffffff,undefined,
     1,((guide?panelHeight:rowHeight)-4)/total,v+2/total)
 }

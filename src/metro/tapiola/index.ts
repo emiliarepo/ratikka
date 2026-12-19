@@ -1,4 +1,4 @@
-import {publicPlan,publicDoors,publicLifts,outside,fareLines} from './public-plan.js'
+import {eastHallFront,publicPlan,publicDoors,publicLifts,outside,fareLines} from './public-plan.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {board,printSigns} from './boards.js'
 import {Texture,Group} from 'three'
@@ -97,10 +97,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     for(const {cx,cz,stops,yaw,cab} of publicLifts)for(const {y,side} of stops){
       const s=Math.sin(yaw)*side,c=Math.cos(yaw)*side
       const x=cx+s*1.35,z=cz+c*1.35
-      if(y===profile.hall&&(cab==='Helmakuja'||cab==='Itätuulenkuja')){
-        const at=(d:number):Point=>[x+c*d,y+2.39,z-s*d]
-        board(name,at(-.97),at(.97),.31,cab==='Helmakuja'?'helmaLift':'busLift')
-      }else directions.face([x,z],[-s,-c],y+2.39,1.94,.31,'lift')
+      if(!eastHallFront(cab,y))directions.face([x,z],[-s,-c],y+2.39,1.94,.31,'lift')
     }
     for(const {id,high:[x,y,z],low:[a,,b],kind} of plan.banks){
       const length=Math.hypot(x-a,z-b),u=(x-a)/length,v=(z-b)/length

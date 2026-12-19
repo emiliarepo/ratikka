@@ -3,7 +3,7 @@ import type {NativeStreetFactoryGroup} from './native-release-factory.js'
 import {concourseSigns} from './concourse-signs.js'
 import {Batch} from '../stations/frame.js'
 import {tapiolaHFactory,tapiolaHReviewDoor} from '../tapiola/h-native-factory.js'
-import {publicDoors} from '../tapiola/public-plan.js'
+import {baySevenStairs,publicDoors} from '../tapiola/public-plan.js'
 import {approaches,streetSurface,nearTerrainFragment,seaCut,fitTile} from '../tapiola/street.js'
 import {passageFinish} from './passage-finish.js'
 import {publicWalk} from '../tapiola/public-walk.js'
@@ -26,6 +26,9 @@ export const TAPIOLA_GROUP:NativeStreetFactoryGroup & {doors:typeof TAPIOLA_DOOR
       finish.finish(deck)
       finish.finish(steps,undefined,steps.len)
     }
+    finish.finish(baySevenStairs)
+    signs.hanging([-7782,-613.9],[0,-1],baySevenStairs.y+baySevenStairs.rise,2.78,
+      ['','Tuulikinsilta','Tuulikkibron','↑'],'platform',3.42)
     releases.push(finish.disposeWith(group))
     releases.push(art.finish(group),signs.finish(group))
     const shared:Pick<StreetPortal,'contact'|'contains'|'blocksNativePlatformAt'|'streetSurface'|'fitTile'|'nearTerrainFragment'|'seaCut'|'dispose'|'roomName'>={

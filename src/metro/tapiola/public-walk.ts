@@ -7,7 +7,7 @@ import type {Point} from '../stations/frame.js'
 import {bankWidth} from './layout.js'
 import {galleryGuards} from './gallery.js'
 import {galleryCells} from './cells.js'
-import {eastScreen,fareLines,publicLifts,publicPlan,publicDoors,publicProfile} from './public-plan.js'
+import {baySevenStairs,eastScreen,fareLines,publicLifts,publicPlan,publicDoors,publicProfile} from './public-plan.js'
 
 function car(spec:typeof publicLifts[number]){
   const {cx,cz,yaw}=spec,cos=Math.cos(yaw),sin=Math.sin(yaw)
@@ -63,6 +63,7 @@ export function publicWalk(){
     return passage(section(a,axis,w),section(d,axis,w),b.high[1],b.low[1],
       {lanes:b.lanes===3?[-1,-1,1]:[-1,1]})
   })
+  banks.push(baySevenStairs)
   const gates=[...fareLines(plan.rooms).map(line=>({...line,from:2.06,to:3.31})),
     {...eastScreen,side:normal(eastScreen.axis),from:1.02,to:1.89}]
   function blocked([x,y,z]:Point){

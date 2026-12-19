@@ -3,7 +3,7 @@ import {cutStreetShell} from '../access/shell-opening.js'
 import {footprint} from '../access/footprint.js'
 import {add,dist,dot,inPassage,normal,passage,passageFloor,point,sample,section,sub,unit,type Plan} from '../access/passage.js'
 import type {Point} from '../stations/frame.js'
-import {outside,publicDoors,publicLifts,publicPlan} from './public-plan.js'
+import {baySevenStairs,liftOutline,outside,publicDoors,publicLifts,publicPlan} from './public-plan.js'
 
 const pavement:Record<string,[foot:Point,left:number,right:number]>={
   A:[[-7957.26,8.84,-606.54],9.12,8.75],B:[[-7965,7.72,-573.82],7.6,7.42],
@@ -61,8 +61,9 @@ function volumes(){
     const levels=corners.map(p=>p[1])
     strips.push({vertices:[...landing.poly],y:[Math.min(...levels)-.2,Math.max(...levels)+.2]})
   }
-  for(const {cx,cz,levels} of publicLifts)if(levels[0]>=1&&cx!==publicLifts[0].cx)
-    strips.push({vertices:[[cx-1,cz-1.2],[cx+1,cz-1.2],[cx+1,cz+1.2],[cx-1,cz+1.2]],y:[levels[1],levels[0]+2.5]})
+  for(const car of publicLifts)if(car.levels[0]>=1&&car!==publicLifts[0])
+    strips.push({vertices:liftOutline(car,.02),y:[car.levels[1],car.levels[0]+2.5]})
+  strips.push({vertices:[...baySevenStairs.poly],y:[baySevenStairs.y+baySevenStairs.rise-.1,baySevenStairs.y+3.12]})
   for(const {low:[a,y,b],high:[x,h,z]} of banks)if(h>=1){
     const p:Plan=[a,b],q:Plan=[x,z],axis=unit(p,q)
     const [l,r]=section(p,axis,1.82),[u,v]=section(q,axis,1.82)

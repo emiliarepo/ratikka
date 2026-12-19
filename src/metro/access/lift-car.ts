@@ -55,8 +55,7 @@ export function createLiftCar(spec:CarSpec){
     b.box(-.27*side(f),y+2.364,z+side(f)*.106,.55,.135,.018,0x237496)
     b.box(-.760*side(f),y+.889,z+side(f)*.077,.12,.27,.044,trim)
     b.box(-.760*side(f),y+1.010,z+side(f)*.105,.038,.049,.025,0x5190a6)
-    if(f===1||!spec.streetFront)for(const s of [-1,1])
-      b.box(s*(width+.03),y+2.721,z+.42*side(f),.16,.027,.48,paper)
+    if(f===1||!spec.streetFront)b.box(0,y+2.197,z+.068*side(f),door*1.88,.022,.041,paper)
     release.push(b.finish(group))
     const other=-z,yClose=f===0?y-.145:y-.185
     if(y!==middle?.y)fixed.box(0,yClose,other,2*width,2.47,.068,bodywork)
