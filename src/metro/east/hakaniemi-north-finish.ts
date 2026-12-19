@@ -1,23 +1,19 @@
-import {CanvasTexture,ClampToEdgeWrapping,Float32BufferAttribute,Mesh,RepeatWrapping,SRGBColorSpace,type Group} from 'three'
+import {ClampToEdgeWrapping,Float32BufferAttribute,Mesh,type Group} from 'three'
 import type {concourseSigns} from '../access/concourse-signs.js'
 import {paint} from '../stations/finishes.js'
-import {exitBoard,hallStrip,signSymbol} from '../stations/wayfinding.js'
+import {hakaniemiWindows} from './hakaniemi-market-finish.js'
+import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {Batch,type Point} from '../stations/frame.js'
 
 type XY=readonly [number,number]
-const rust=0xb67451,steel=0x99a0a2
+const rust=0x875236,steel=0x99a0a2
 const xz=([x,z]:XY,y:number):Point=>[x,y,z]
 const mix=(a:XY,b:XY,t:number):XY=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
 type Paint=(g:CanvasRenderingContext2D)=>void
 
-function texture(paint:Paint){
+function texture(draw:Paint){
   if(typeof document==='undefined')return
-  const c=document.createElement('canvas')
-  c.width=c.height=512
-  const g=c.getContext('2d')!
-  paint(g)
-  const t=new CanvasTexture(c)
-  t.colorSpace=SRGBColorSpace;t.wrapS=t.wrapT=RepeatWrapping
+  const t=paint(512,512,draw)
   t.anisotropy=8
   return t
 }
@@ -26,12 +22,16 @@ function seed(start:number){
 }
 const terrazzo:Paint=g=>{
   const rand=seed(216)
-  g.fillStyle='#eee4d5';g.fillRect(0,0,512,512)
+  g.fillStyle='#e6dccb';g.fillRect(0,0,512,512)
   for(let i=0;i<18200;i++){
     const a=91+Math.floor(rand()*137),x=rand()*512,y=rand()*512
     g.fillStyle='rgba('+a+','+(a+1)+','+a+','+(rand()*.15+.12)+')'
     g.fillRect(x,y,rand()*1.95+.34,rand()*1.33+.43)
   }
+  const sheen=g.createLinearGradient(0,0,512,0)
+  for(const [x,a] of [[0,0],[.26,.04],[.36,.21],[.41,.03],[.63,0],[.68,.17],[.72,.03],[1,0]])
+    sheen.addColorStop(x,'rgba(250,248,255,'+a+')')
+  g.fillStyle=sheen;g.fillRect(0,0,512,512)
   g.fillStyle='rgba(102,88,66,.45)'
   for(let i=0;i<3;i++){
     g.fillRect(i*512/3,0,1.8,512)
@@ -58,13 +58,37 @@ const diffuser:Paint=g=>{
   g.fillStyle='#958e87'
   g.fillRect(0,0,512,2);g.fillRect(0,0,2,512)
 }
+const glazing:Paint=g=>{
+  const sky=g.createLinearGradient(0,0,0,512)
+  sky.addColorStop(0,'#87a5b7');sky.addColorStop(.59,'#36516b');sky.addColorStop(1,'#243235')
+  g.fillStyle=sky;g.fillRect(0,0,512,512)
+  for(const [x,y,w,c] of [[-22,198,161,'#354048'],[139,86,219,'#8e775a'],[358,161,182,'#453a36']] as const){
+    g.fillStyle=c;g.fillRect(x,y,w,520-y)
+    for(let i=0;i<5;i++){
+      const left=x+i*w/5
+      g.fillStyle='#25343b';g.fillRect(left,y+4,w/5-8,518-y)
+      for(let j=0;j<4;j++){
+        g.fillStyle='#5b635f';g.fillRect(left+1,y+17+j*97,w/5-11,34)
+        g.fillStyle='#4b4d48';g.fillRect(left,y+67+j*97,w/5,21)
+        g.fillStyle='#cac6af';g.fillRect(left-3,y+67+j*97,w/5,2)
+      }
+    }
+  }
+  for(const [x,w,c] of [[11,15,'#99acb5'],[238,51,'#f1e4c4'],[302,11,'#172d44'],[388,93,'#24343e']] as const){
+    g.fillStyle=c;g.globalAlpha=.31;g.fillRect(x,0,w,512)
+  }
+  g.globalAlpha=1
+}
+
 export function northFinish(){
-  const stone=texture(terrazzo),light=texture(diffuser)
+  const stone=texture(terrazzo),light=texture(diffuser),front=texture(glazing),wrap=texture(hakaniemiWindows)
+  const facade=new Batch(p=>p,front,undefined,([x,y,z])=>[(x-z*.51)/4.3,(y-5.46)/6.7])
+  const windows=new Batch(p=>p,wrap,undefined,([x,y])=>[x/2.69,(y-.68)/2.43])
   const slab=new Batch(p=>p,stone),roof=new Batch(p=>p,light),metal=new Batch(p=>p)
   return {
-    slab,roof,metal,
+    slab,roof,metal,facade,windows,
     finish(group:Group){
-      const cleanup=[slab,roof,metal].map((b,i)=>{
+      const cleanup=[slab,roof,metal,facade,windows].map((b,i)=>{
         const dispose=b.finish(group),mesh=group.children.at(-1),tex=i===0?stone:i===1?light:undefined
         if(mesh instanceof Mesh&&tex){
           const p=mesh.geometry.getAttribute('position'),uv=new Float32Array(p.count*2),scale=i===0?.71:1.04
@@ -72,11 +96,11 @@ export function northFinish(){
             uv[j*2]=p.getX(j)*scale;uv[j*2+1]=p.getZ(j)*scale
             if(i===0){
               const c=mesh.geometry.getAttribute('color')
-              const shade=.9+.1*Math.exp(-((p.getZ(j)+1286.7)**2)/13)
+              const shade=.67+.35*Math.exp(-((p.getZ(j)+1286.7)**2)/17)
               c.setXYZ(j,shade,shade,shade)
             }else{
               const x=p.getX(j),z=p.getZ(j)
-              const pool=.77+.34*Math.cos(1.34*x)**2*Math.cos(1.28*z)**2
+              const pool=.66+.53*Math.cos(1.34*x)**2*Math.cos(1.28*z)**2
               mesh.geometry.getAttribute('color').setXYZ(j,pool,pool*.984,pool*.94)
             }
           }
@@ -84,12 +108,12 @@ export function northFinish(){
         }
         return dispose
       })
-      return ()=>{cleanup.forEach(d=>d());stone?.dispose();light?.dispose()}
+      return ()=>{cleanup.forEach(d=>d());stone?.dispose();light?.dispose();front?.dispose();wrap?.dispose()}
     },
   }
 }
 
-export function hallFrontage(q:Batch,a:XY,b:XY,inward:XY,y:number,index:number,high:boolean){
+export function hallFrontage(q:Batch,windows:Batch,a:XY,b:XY,inward:XY,y:number,index:number,high:boolean){
   const t=(along:number,dy:number,depth=0)=>{
     const [x,z]=mix(a,b,along)
     return xz([x+inward[0]*depth,z+inward[1]*depth],y+dy)
@@ -135,6 +159,11 @@ export function hallFrontage(q:Batch,a:XY,b:XY,inward:XY,y:number,index:number,h
       quad(0,.18,.01,2.46,.035,0x282e32)
       quad(0,.041,.01,2.46,.036,steel)
     }
+  }else if(index===12||index===14){
+    windows.quad(t(0,.12,.021),t(1,.12,.021),t(1,2.45,.021),t(0,2.45,.021),0xd6e9d8,[.48,.46,.99,.97])
+    if(Math.floor(a[0])!==Math.floor(b[0]))quad(0,.112,.12,2.45,.026,0x272b2d)
+    quad(0,1,2.45,2.51,.051,0x252327)
+    if(Math.floor(a[0]*2)%4)quad(.01,.99,2.488,2.509,.063,0xfffcf4)
   }else{
     quad(0,1,.12,2.46,.012,0x989d9c,[.52,.63,1,.96])
     if(index%3===0)quad(0,.65,1.1,1.14,.02,0x878783)
@@ -150,23 +179,59 @@ interface Panel {
   height:number
   top:string
   bottomLine:string
-  kind?:'lift'|'shop'|'platform'|'hall'
+  direction?:'left'|'straight'|'split'
+  kind?:'metro'|'lift'|'shop'|'platform'|'hall'|'street'|'cab'|'junction'
 }
 export function northPanels(group:Group,from:readonly Panel[]){
   if(typeof document==='undefined')return ()=>{}
   const count=from.length,atlas=paint(1024,144*count,g=>{
     for(const [i,p] of from.entries()){
       const y=(count-i-1)*144
+      if(p.kind==='street'||p.kind==='cab'){
+        const h=72
+        const title=p.kind==='street'
+        g.fillStyle='#d91f20';g.fillRect(0,y,1024,h)
+        if(title){
+          g.save();g.translate(h,0);stationName(g,y,h,'Hakaniemi','Hagnäs',1024-h);g.restore()
+          signSymbol(g,'M',0,y,h)
+        }
+        g.fillStyle='white';g.fillRect(0,y+h,1024,h)
+        if(title){
+          const k=p.top==='A'?'↓':'access'
+          signSymbol(g,k,800,y+h,71)
+          signSymbol(g,'camera',874,y+h,71)
+          g.fillStyle='#007ac9';g.fillRect(948,y+h,76,h)
+          g.font='bold 59px Manrope,Arial';g.fillStyle='white';g.fillText(p.top,963,y+131)
+        }else for(const [i,s] of (['M','lift','access'] as const).entries())signSymbol(g,s,89+i*282,y+h,278,h)
+        continue
+      }
+      if(p.kind==='metro'){
+        stationName(g,y,72,'Hakaniemi','Hagnäs')
+        g.fillStyle='#fffcfb';g.fillRect(0,y+72,1024,72)
+        signSymbol(g,'↑',0,y+72,72);signSymbol(g,'M',73,y+72,72)
+        g.textBaseline='middle';g.fillStyle='#151923'
+        g.font='bold 48px Arial';g.fillText('Laiturit',166,y+109,226)
+        g.font='45px Arial';g.fillText('Plattformar',397,y+109,277)
+        g.font='italic 45px Arial';g.fillText('Platforms',712,y+109,294)
+        continue
+      }
+      if(p.kind==='junction'){
+        const a=p.direction==='straight'?'↑':'←',b=p.direction==='split'?'→':a
+        exitBoard(g,y,144,['A','Toinen linja','Andra linjen'],a,0,512,84)
+        exitBoard(g,y,144,['B','Porthaninkatu','Porthansgatan'],b,512,512,84,p.direction==='split')
+        continue
+      }
       if(p.kind==='hall'||p.kind==='platform'){
         hallStrip(g,y,144,p.top,p.bottomLine)
         if(p.kind==='platform'){
-          exitBoard(g,y+72,72,['A B','Toinen linja','Andra linjen'],'↑',0,800)
+          exitBoard(g,y+72,72,['A','Toinen linja','Andra linjen'],'↑',0,405)
+          exitBoard(g,y+72,72,['B','Porthaninkatu','Porthansgatan'],'↑',405,397)
           signSymbol(g,'access',805,y+72,71,72)
           signSymbol(g,'lift',879,y+72,71,72)
-          signSymbol(g,'→',953,y+72,71,72)
+          signSymbol(g,'↑',953,y+72,71,72)
         }else{
           exitBoard(g,y+72,72,['A','Toinen linja','Andra linjen'],'←',0,512)
-          exitBoard(g,y+72,72,['B','Porthaninkatu','Porthansgatan'],'→',512,512)
+          exitBoard(g,y+72,72,['B','Porthaninkatu','Porthansgatan'],'→',512,512,72,true)
         }
         continue
       }
@@ -214,8 +279,8 @@ export function northFittings(q:Batch,y:number){
     stripe(x,-1286.35,.26,.26,0x626264)
     for(let j=0;j<6;j++)stripe(x-.101+j*.04,-1286.35,.014,.238,0x292a2a,.011)
   }
-  stripe(mid,-1285.54,.29,8.74,0x646467)
-  stripe(207.57,-1287.8,25.9,.26,0x636265,.009)
+  stripe(mid,-1285.54,.29,8.74,0x403f42)
+  stripe(207.57,-1287.8,25.9,.26,0x403e40,.009)
   stripe(mid,-1284.43,6.12,.084,0xd39841,.012)
   stripe(mid,-1283.72,6.48,.31,0x747477,.011)
   for(const s of [-1,1]){
@@ -242,23 +307,6 @@ export function northFittings(q:Batch,y:number){
       box(x,y+1.02,z-.079,.054,.054,.011,0x7ffcbb)
       box(x,y+1.24,z,.163,.029,.152,0x1eaeed)
     }
-    const cx=mid+3.46*s,cz=-1284.82
-    const dial=(a:number,r:number,d=0):Point=>[cx+Math.sin(a)*r,y+2.52+Math.cos(a)*r,cz-d]
-    for(let i=0;i<48;i++){
-      const a=i*Math.PI/24,b=a+Math.PI/24
-      q.quad(dial(a,.215),dial(b,.215),dial(b,.179),dial(a,.179),steel)
-      q.quad(dial(a,.179),dial(b,.179),dial(0,0),dial(0,0),0xfdf9ee)
-      if(i%4===0)q.quad(dial(a,.17,.002),dial(a+.066,.17,.002),dial(a+.066,.137,.002),dial(a,.137,.002),graphite)
-    }
-    for(const [a,r] of [[.98,.16],[-.83,.106]])q.quad(dial(a,r,.003),dial(a+.11,r,.003),dial(a+.9,.012,.003),dial(a-.9,.012,.003),graphite)
-    box(cx,y+2.29,cz+.043,.042,.23,.053,steel)
-    for(let i=0;i<3;i++){
-      const x=mid+s*(3.46+.76*i),z=cz+.09-.42*i
-      box(x,y,z,.764,2.393,.116,0x666462)
-      box(x,y+.13,z-.065,.717,2.17,.03,0xf5f2ec)
-      for(const h of [.28,2.13])box(x,y+h,z-.084,.702,.031,.013,0xb7b8b2)
-      box(x,y+2.32,z-.085,.71,.023,.083,0xfff9ec)
-    }
     for(let i=0;i<7;i++){
       const z=-1283+i*1.04
       box(mid+s*3.23+.042*i,y+3.606,z,.158,.17,.15,graphite)
@@ -269,15 +317,29 @@ export function northFittings(q:Batch,y:number){
 
 export function crossGallery(q:Batch,y:number){
   const box=q.box.bind(q)
+  box(216.62,y+3.391,-1235.505,25.44,.05,3.308,0x282628)
+  for(let i=0;i<34;i++){
+    const z=-1237.1+i*.096
+    box(216.62,y+3.348,z,25.44,.044,.046,0x655f59)
+  }
   for(let i=0;i<17;i++){
-    const x=204.6+1.47*i
-    box(x,y+3.365,-1235.43,.17,.039,3.18,0xfff4dd)
+    const x=204.64+1.49*i
     for(const s of [-1,1]){
-      if(s>0&&i>12||s<0&&i<5)continue
+      box(x,y+3.327,-1235.48+s*.89,1.389,.031,.169,0xfff8ec)
+      if(s>0&&i>13||s<0&&i<5)continue
       const z=s>0?-1233.9:-1237.11
-      box(x,y+.14,z,1.43,2.13,.052,i%3?0xc7bfb1:0xd9d3c7)
-      box(x,y+2.3,z,1.47,.14,.075,0xd73421)
-      box(x,y+.78,z-s*.07,1.47,.044,.058,steel)
+      for(const h of [-1,1]){
+        const left=x+.3725*h-.365,right=left+.73,v=z-s*.026
+        const glow=.83+.36*Math.cos(i+h*.24)**2
+        q.quad([left,y+.12,v],[right,y+.12,v],[right,y+2.28,v],[left,y+2.28,v],0xcac5be,[.51,.59,glow,glow])
+      }
+      box(x,y+2.295,z,1.49,.14,.075,0xd73421)
+      box(x,y+.813,z-s*.085,1.49,.047,.046,steel)
+      box(x,y+.758,z-s*.052,.038,.061,.092,0x545356)
+      for(let j=0;j<17;j++){
+        const a=x-.733+j*.087
+        q.quad([a,y+2.46,z],[a+.032,y+2.46,z],[a+.032,y+3.389,z],[a,y+3.389,z],0x906952,[.79,1.01,.79,.63])
+      }
     }
   }
   for(const z of [-1235.46,-1235.4,-1235.34]){
@@ -285,54 +347,67 @@ export function crossGallery(q:Batch,y:number){
   }
 }
 
-export function northGlazing(q:Batch,door:{point:Point;outward:number;halfWidth:number},signs:ReturnType<typeof concourseSigns>,letter:'A'|'B'){
+export function northGlazing(q:Batch,facade:Batch,door:{point:Point;outward:number;halfWidth:number},signs:ReturnType<typeof concourseSigns>,letter:'A'|'B'){
   const {point:[x,y,z],outward,halfWidth:w}=door,s=Math.sin(outward),c=Math.cos(outward)
   const at=(u:number,h:number,d:number):Point=>[x+u*c+d*s,y+h,z+u*s-d*c]
-  const depth=(u:number)=>letter==='A'?.554-.090*u*u:.308
-  const forward:XY=[-s,c],mid=at(0,2.41,.63),pole=at(-.52,3.83,.92)
-  signs.face([mid[0],mid[2]],forward,mid[1],2*w+.2,.537,{letter,fascia:true})
+  const round=letter==='A'
+  const depth=(u:number)=>round?.661+.013*u-.012*Math.min(2.35,Math.abs(u))**2:.418+.028*Math.max(0,-u)
+  const head=round?.79:.596,post=round?.524:.344
+  const pole=at(-.63,3.59,1.14)
   const [u,h,v]=pole
   q.box(u,h-.258,v,.522,1.036,.522,0xcf211b)
   q.box(u,h-.335,v,.538,.081,.538,0x28272b)
   for(const [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1]])
     signs.face([u-.269*dx,v-.269*dz],[dx,dz],h+.236,.517,.518,'metro')
-  for(const y of [3.69,4.39]){
-    const a=at(-.52,y,.21),b=at(-.52,y,.71)
-    q.quad(a,b,at(-.52,y+.058,.71),at(-.52,y+.058,.21),0x212329)
+  for(const y of [3.49,4.19]){
+    for(const u of [-.67,-.59]){
+      q.quad(at(u,y,.33),at(u,y,1.05),at(u,y+.082,1.05),at(u,y+.082,.33),0x212329)
+    }
+    q.quad(at(-.67,y,.33),at(-.67,y,1.05),at(-.59,y,1.05),at(-.59,y,.33),0x23252a)
   }
-  for(const d of [.156,.622]){
+  for(const d of [.156,head]){
     q.quad(at(-w-.151,2.356,d),at(w+.151,2.356,d),at(w+.151,3,d),at(-w-.151,3,d),0x22262a)
   }
-  q.quad(at(-w-.151,2.355,.156),at(w+.151,2.355,.156),at(w+.151,2.355,.622),at(-w-.151,2.355,.622),steel)
+  q.quad(at(-w-.151,2.355,.156),at(w+.151,2.355,.156),at(w+.151,2.355,head),at(-w-.151,2.355,head),steel)
   function panel(a:number,b:number,h:number,t:number,d:number,col:number,l=1,r=1){
     const p=(u:number,v:number)=>at(u,v,d+depth(u))
     q.quad(p(a,h),p(b,h),p(b,t),p(a,t),col,[l,l,r,r])
   }
+  function curtain(left:number,right:number,lo:number,hi:number,sill:number,colour:number){
+    const count=Math.ceil(Math.abs(right-left)/.58)
+    for(let j=0;j<count;j++){
+      const l=left+(right-left)*j/count,r=left+(right-left)*(j+1)/count
+      const t=.56+.25*Math.cos(l*4.3)
+      const along=(f:number)=>l+(r-l)*f
+      const pt=(u:number,h:number)=>at(u,h,sill+depth(u))
+      facade.quad(pt(l,lo),pt(r,lo),pt(r,hi),pt(l,hi),0xffffff,[t*.47,t*.55,t+.56,t+.52])
+      panel(along(.07),along(.089),lo+.03,hi-.18,sill+.018,colour,.24,.63)
+      panel(l,along(.063),lo,hi,sill+.025,0x1e252e)
+      for(const h of [lo+.21,hi-.45])panel(l,r,h,h+.038,sill+.022,0x242729)
+    }
+  }
+  const left=round?-2.36:-5.61,right=round?5.4:3.26
+  curtain(left,right,2.97,6.12,.018,0x668eb0)
   for(const k of [-1,1]){
-    for(let i=0;i<5;i++){
-      const a=k*(w+.088+i*.26),b=a+.26*k
-      panel(a,b,-.05,2.38,0,0x597789,.14,.68+i*.08)
-      panel(a,b,.12,2.364,.008,i%3===0?0xafada0:0x86a1a5,.09,.38)
-      panel(a,b,1.835,1.92,.013,0xb8c0bd,.14,.61)
-      panel(a,b,.02,.12,.021,0x616668,.48,1.05)
-      panel(a,b,2.38,3.04,.061,0x232627)
-      panel(a,b,2.442,2.69,.074,0xf2eee6)
-      panel(a,b,2.69,2.959,.074,0xd53522)
-      if(i%2===0)panel(b,b-.036*k,.1,2.382,.023,0x242b2f)
+    const l=k*(w+.07),r=k<0?left:right
+    curtain(l,r,-.12,2.38,.006,0x50767e)
+    const n=Math.ceil(Math.abs(l-r)/.41)
+    for(let i=0;i<n;i++){
+      const a=l+(r-l)*i/n,b=l+(r-l)*(i+1)/n
+      panel(a,b,2.35,3.02,.049,0x24272b)
+      panel(a,b,2.425,2.693,.079,0xf5f2ee)
+      panel(a,b,2.693,2.96,.079,0xd4321f)
     }
     for(let i=0;i<12;i++){
       const angle=Math.PI*i/6
-      const p=(t:number,h:number):Point=>at(k*(w+.11)+.121*Math.sin(t),h,.347+.121*Math.cos(t))
+      const p=(t:number,h:number):Point=>at(k*(w+.13)+.144*Math.sin(t),h,post+.144*Math.cos(t))
       const glow=.36+Math.sin(angle*1.5+.7)**4
       q.quad(p(angle,0),p(angle+Math.PI/6,0),p(angle+Math.PI/6,2.41),p(angle,2.41),0xa2a19b,[glow*.76,glow,glow*1.17,glow])
     }
-    for(let j=0;j<14;j++){
-      const a=k*(j*.17)
-      panel(a,a+.171*k,2.989,5.64,-.183,0x6891b0,.35,.92)
-      panel(a+.08*k,a+.119*k,3.14,5.57,-.162,0xabb7b5,.27,.68)
-      panel(a,a+.171*k,4.873,4.955,-.152,0x292f33)
-      if(j%3===0)panel(a,a+.031*k,3.07,5.65,-.137,0x292f33)
-    }
+    const a=k*(w-.049),b=k*(w-.011)
+    q.quad(at(a,.023,.097),at(b,.023,post+.092),at(b,2.33,post+.092),at(a,2.33,.097),0x5b7276,[.2,.43,.75,.93])
+    for(const h of [.031,1.027,2.277])q.quad(at(a,h,.053),at(b,h,post+.107),at(b,h+.064,post+.107),at(a,h+.064,.053),0x272d30)
+    q.quad(at(a,.804,post-.04),at(a,.804,post+.017),at(a,1.322,post+.017),at(a,1.322,post-.04),0xd6d2c8)
     const edge=k*(w-.027)
     const base=at(edge,.07,.22)
     q.box(base[0],base[1],base[2],.062,2.29,.062,0x333333)
@@ -342,4 +417,31 @@ export function northGlazing(q:Batch,door:{point:Point;outward:number;halfWidth:
     }
     q.quad(at(edge,.015,.32),at(k*w,.015,-.22),at(k*w,2.32,-.22),at(edge,2.32,.32),0xafbabd,[.39,.51,1.07,.83])
   }
+  const corner=round?left:right,dir=round?1:-1
+  const turn=(d:number,h:number):Point=>round?[197.45-.05*d,y+h,-1271.54-d]:[215.225-.051*d,y+h,-1270.16-d]
+  q.quad(turn(0,-.17),at(corner,-.17,depth(corner)),at(corner,6,depth(corner)),turn(0,6),0x21292e)
+  for(let i=0;i<9;i++){
+    const a=i*.68,b=(i+1)*.68
+    facade.quad(turn(a,-.135),turn(b,-.135),turn(b,6.12),turn(a,6.12),0xffffff,[.23,.33,.84,1])
+    for(const y of [.09,1.91,2.35,2.984,4.89]){
+      const p=(d:number,h:number):Point=>{
+        const [u,v,w]=turn(d,h)
+        return [u+.024*dir,v,w]
+      }
+      q.quad(p(a,y),p(b,y),p(b,y+.064),p(a,y+.064),0x27323a)
+    }
+    const [x0,y0,z0]=turn(a,-.14)
+    q.box(x0,y0,z0,.063,6.16,.061,0x232629)
+  }
+  q.quad(at(-w-.138,2.36,.018),at(w+.138,2.36,.018),at(w+.138,2.36,.156),at(-w-.138,2.36,.156),0x4d4a47)
+  for(const h of [0,.28,.62]){
+    const u=h===0?1.04:.051,t=h===0?.011:.019
+    q.quad(at(-w,t,h),at(w,t,h),at(w,t,h+u),at(-w,t,h+u),h===0?0x757675:steel)
+  }
+  for(let i=0;i<22;i++){
+    const d=i*.048
+    q.quad(at(-w+.05,.017,d),at(w-.05,.017,d),at(w-.05,.017,d+.024),at(-w+.05,.017,d+.024),0x424443)
+  }
+  return {point:at(0,0,head-.127),outward,half:w+.09,bottom:2.41,height:.53,
+    top:letter,bottomLine:'',kind:'street' as const}
 }

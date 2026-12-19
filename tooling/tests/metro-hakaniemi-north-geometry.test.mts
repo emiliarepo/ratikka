@@ -71,6 +71,12 @@ test('both northern street crossings reach the released island by belt or access
   const room=platformModels([station],'light',false,city.data.stations,new Map([[station.id,cuts]]))
   try{
     for(const k of keys)city.ground.tiles.set(k,await a.fitTile!(city.ground.tiles.get(k)!))
+    for(const offset of [-2.2,-3.6,-5.1]){
+      const [x,z]=approach(b.threshold,1.34,offset),[u,v]=approach(b.threshold,.84,offset)
+      const foot=city.ground.surface(x,z)
+      assert.ok(city.ground.move(foot,u-x,v-z))
+      assert.ok(!b.contact.obstructed([x,foot.y,z],[u,foot.y,v]),'B lift lobby must stay behind the pavement')
+    }
     const start=walkingRoom(city,doors,undefined,room.obstacles)
     function flight(i:number,w:number):Plan[]{
       const p=profile(flights[i])
