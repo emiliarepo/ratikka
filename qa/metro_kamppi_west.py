@@ -17,6 +17,7 @@ U,V=.830055921,-.557680167
 LOW,HIGH=-15,16.56
 
 def pos(s,y,d):
+    d+=8.3742
     return [-871.84178+U*s-V*d,y,147.323519+V*s+U*d]
 
 def bench(s):
@@ -31,9 +32,9 @@ def row(name,s,y,d,r=.245,capture=False,observe=False):
         heightTolerance=.36,capture=capture,observeWorld=observe)
 
 def run(base, dest, w, joined=False):
-    entrance=[row('outside-toward-real-door',-11.639,16.39,-17.40,.22),
-        row('in-vestibule',-11.639,16.41,-14.93,.235,True),
-        row('salomonkatu-corridor',-11.55,16.477,-11.14,.28,True),
+    entrance=[row('outside-toward-real-door',-11.639,16.39,-25.78,.22),
+        row('in-vestibule',-11.639,16.41,-22.87,.235,True),
+        row('salomonkatu-corridor',-11.55,16.477,-15.14,.28,True),
         row('shared-west-hall',-11.35,16.56,-2.17,.28,True,True),
         row('west-bank-approach',-7.2,16.56,-2.17,.25),
         row('west-bank-view',-4.9,16.56,-1.20,.25,True),
@@ -45,7 +46,7 @@ def run(base, dest, w, joined=False):
         row('platform',RUN+5.34,LOW,2.18,.32,True,True)]
     outward=entrance[1:]+stairs+landing[:1]
     leave=[{**r,'name':'return-'+r['name'],'capture':False,'observeWorld':False} for r in reversed(outward)]
-    leave.append(row('returned-to-public-pavement',-11.639,16.365,-17.64,.24,True))
+    leave.append(row('returned-to-public-pavement',-11.639,16.365,-26.014,.24,True))
     with chromium() as browser:
         p=browser.new_page(viewport=dict(width=w,height=820))
         p.set_default_timeout(40000)

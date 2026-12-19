@@ -9,7 +9,7 @@ import {bindKulosaariWestPassengerStudy,bindNativePassengerRoomStudy,checkNative
   type NativePassengerRoomStudy,type NativePassengerRideStudy} from './access/native-passenger-receiver.js'
 import {M300_DOORS} from './m300/index.js'
 import {aaltoBCrossed,aaltoBPavement} from './aalto/b-approach.js'
-import {kamppiD,kamppiStation} from './kamppi/east-fit.js'
+import {atNarinkka,kamppiStation} from './kamppi/east-fit.js'
 import {deferKamppiNarinkka} from './kamppi/west-policy.js'
 import {AALTO_SOUTHEAST,aaltoSouthCrossed,aaltoSouthPaving,aaltoSouthThreshold,allowAaltoSouth,fitAaltoSouthPassage} from './aalto/south-approach.js'
 import {aaltoSouthWallOpening,drawAaltoSouthBranch} from './aalto/south-render.js'
@@ -1011,7 +1011,7 @@ export class MetroClient {
     const retainPhysical=!!walker&&!!start.entrance&&this.physicalDoor(start.entrance)
     this.kalaContinueDoor=walker&&viaStreet?this.claimKalaDoor(start.entrance):undefined
     this.streetSession=viaStreet||!!nativeItis||!!hertsi||this.nativeSiiliStage||retainPhysical
-    this.nativeKamppiFromD=viaStreet&&start.entrance===kamppiD&&stage.kamppiEastNativeDepth
+    this.nativeKamppiFromD=viaStreet&&atNarinkka(start.entrance)&&stage.kamppiEastNativeDepth
     this.nativeAaltoB=openNativeB&&retainPhysical
     this.nativeAaltoA=openNativeA&&retainPhysical
     this.nativeAaltoSouth=this.nativeAaltoA&&fromSouth

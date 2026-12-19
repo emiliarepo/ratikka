@@ -168,7 +168,7 @@ test('D aisle witness steers clear of native benches; the original stopped pose 
       contact:joinStationContact(d.contact,w.contact),contains:at=>d.contains(at)||w.contains(at),
     }]]))
     j.station=station
-    const bad=narinkkaWorld([eastToe-4.67,eastPlatform,eastV+1.9])
+    const bad=stationFrame(station).world([90.01,0,-10.052])
     const bench=art.obstacles.find(o=>o.radius===.64&&Math.hypot(bad[0]-o.x,bad[2]-o.z)<.42)
     assert.ok(bench,'the crowded aisle control must encounter the original bench')
     const from=narinkkaWorld([eastToe-4.67,eastPlatform,eastV-eastLane])

@@ -1,10 +1,9 @@
 import {paint} from '../stations/finishes.js'
-import {Batch,type Point} from '../stations/frame.js'
+import {Batch,kamppiWestEnd,type Point} from '../stations/frame.js'
 import type {PlatformInterior} from '../stations/interior.js'
 
 export const west=12.18,east=90.91,coreStart=32,coreEnd=77,coreHalf=8.4
 const outer=21.55,lip=3.04
-const trackAxis=(x:number,k:number)=>k>0?coreHalf:x<west?12.03:x>east?15.02:coreHalf
 
 function shotcrete(){
   let seed=217
@@ -45,7 +44,7 @@ function crossing(x:number){
 function vaultHeight(x:number,z:number,inner:number,across=cut(x)){
   const w=Math.abs(z),spring=inner-1.42*arcade(x)
   const v=Math.max(0,Math.min(1,(w-spring)/(outer-spring)))
-  const barrel=lip+(inner>14?2.45:3.98)*2*Math.sqrt(v*(1-v))
+  const barrel=lip+3.98*2*Math.sqrt(v*(1-v))
   const cross=across?crossing(x)-.19*Math.max(0,w-inner)**2:lip
   const shoulder=Math.max(0,1-Math.abs(barrel-cross))
   const raw=Math.max(barrel,cross)+.24*shoulder*shoulder*Math.min(1,Math.max(0,(Math.min(barrel,cross)-lip)*2))
@@ -83,7 +82,7 @@ function roots({solid,high}:PlatformInterior,x:number,z:number,phase:number){
 function canopy({solid:b,frame:{length},high}:PlatformInterior,k:number,screen:Batch){
   const box=b.box.bind(b),z=(u:number)=>k*(13.81+u)
   const count=Math.round(length/1.5)
-  const start=k<0?11:0,end=k<0?54:count
+  const start=Math.ceil(kamppiWestEnd/1.5),end=count
   const panel=(a:number,r:number,y:number,d:number,t:number,c:number,l=1)=>{
     b.quad([a,y,z(d)],[r,y,z(d)],[r,y,z(t)],[a,y,z(t)],c,[l,l,l,l])
   }
@@ -114,7 +113,7 @@ function canopy({solid:b,frame:{length},high}:PlatformInterior,k:number,screen:B
       panel(x+.045,x+.155,3.67,-3.605,-3.495,0xfff1de,1.74)
     }
   }
-  const from=k>0?0:west,to=k>0?length:east
+  const from=kamppiWestEnd,to=length
   const steps=high?12:8
   for(const [d,h,r] of [[3.06,5.67,.285],[3.77,5.53,.184]]){
     const p=(x:number,a:number):Point=>[x,h+r*Math.sin(a),z(d+r*Math.cos(a))]
@@ -155,21 +154,15 @@ export function cavern(room:PlatformInterior){
     },0)
     const spots=1.33*(pulse((x-coreEnd-1.7)/2.35)+pulse((x-coreStart+1.7)/2.35))*(.54+.46*Math.cos(z*1.36)**6)
     return Math.max(.09,.49+.062*Math.sin(.54*x+.61*z)+.092*Math.sin(z*1.6-x*.8)**2+.28*pulse((Math.abs(z)-10)/2)
-      +spots+crown+.58*pulse((x-east)/2)*pulse((z+11)/3))*(1-.76*pulse((Math.abs(z)-19.45)/3.43))*(1-.66*pulse(y-lip))
+      +spots+crown+.58*pulse((x-east)/2)*pulse(z/3))*(1-.76*pulse((Math.abs(z)-19.45)/3.43))*(1-.66*pulse(y-lip))
   }
   for(const k of [-1,1]){
     canopy(room,k,screen)
-    for(const [a,b] of [[0,west],[west,coreStart],[coreStart,42],[42,43],[43,66],[66,67],[67,coreEnd],[coreEnd,east],[east,length]]){
-      const inner=trackAxis((a+b)/2,k),nx=Math.ceil((b-a)/(high?.67:1.28))
+    for(const [a,b] of [[kamppiWestEnd,west],[west,coreStart],[coreStart,42],[42,43],[43,66],[66,67],[67,coreEnd],[coreEnd,east],[east,length]]){
+      const inner=coreHalf,nx=Math.ceil((b-a)/(high?.67:1.28))
       const across=(a===west||a===coreEnd)
-      const cuts=k<0?[coreHalf,12.03,15.02,outer]:[coreHalf,outer]
-      const edges=cuts.flatMap((lo,i)=>{
-        if(i===cuts.length-1||lo<inner)return []
-        const n=Math.ceil((cuts[i+1]-lo)/(high?.56:.95))
-        return Array.from({length:n},(_,j)=>lo+(cuts[i+1]-lo)*(.5-.5*Math.cos(Math.PI*j/n)))
-      })
-      const nz=edges.length
-      edges.push(outer)
+      const nz=Math.ceil((outer-inner)/(high?.56:.95))
+      const edges=Array.from({length:nz+1},(_,j)=>inner+(outer-inner)*(.5-.5*Math.cos(Math.PI*j/nz)))
       const start=across?-(high?14:7):0
       const sample=(i:number,j:number):Point=>{
         const x=i===nx?b:a+(b-a)*i/nx
@@ -187,16 +180,14 @@ export function cavern(room:PlatformInterior){
         }
         for(const [i,x] of [[0,a],[nx,b]]){
           const p=sample(i,j),q=sample(i,j+1)
-          if(x===0||x===length){
+          if(x===kamppiWestEnd||x===length){
             const f=(z:number):Point=>[x,4.15,z]
             ends.quad(p,q,f(q[2]),f(p[2]),0xa29483,[.34,.34,.18,.18])
           }else if(across&&(x===west||x===east)){
-            const endInner=trackAxis(x+(x===west?-.1:.1),k)
-            const at=(z:number):Point=>[x,vaultHeight(x,z,endInner,false),z]
-            if(k<0||j<0||p[1]!==at(p[2])[1]||q[1]!==at(q[2])[1]){
-              const night=k<0&&j>=0
+            const at=(z:number):Point=>[x,vaultHeight(x,z,inner,false),z]
+            if(j<0||p[1]!==at(p[2])[1]||q[1]!==at(q[2])[1]){
               const d=(z:number)=>.56+.42*pulse((Math.abs(z)-9.8)/2)
-              ends.quad(p,q,at(q[2]),at(p[2]),0xbcb2a2,[d(p[2]),d(q[2]),night?.31:.49,night?.31:.49])
+              ends.quad(p,q,at(q[2]),at(p[2]),0xbcb2a2,[d(p[2]),d(q[2]),.49,.49])
             }
           }
         }

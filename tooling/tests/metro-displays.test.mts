@@ -7,6 +7,7 @@ import {readMetro} from '../web/metro/data.js'
 import {metroService,week} from '../web/metro/service.js'
 import {stationFrame} from '../web/metro/stations/frame.js'
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
+import {makeKamppiPublicD} from '../web/metro/access/native-kamppi-d.js'
 import {createDisplays,departures} from '../web/metro/displays/index.js'
 
 const path=process.env.METRO_FILE??'web/city/metro.rc'
@@ -79,7 +80,8 @@ test('suspended boards per track, shared faces, cached repaints and complete rel
       mesh.material.addEventListener('dispose',()=>disposed++)
       const map=mesh.material.map
       if(map){
-        assert.equal(pos.count,compact?4*2*4:4*2)
+        const panels=compact?4:station.id==='1000102'?3:1
+        assert.equal(pos.count,panels*8,station.fi)
         for(let j=0;j<pos.count;j+=4){
           const width=Math.hypot(pos.getX(j)-pos.getX(j+1),pos.getZ(j)-pos.getZ(j+1))
           const height=pos.getY(j+2)-pos.getY(j)
@@ -101,4 +103,37 @@ test('suspended boards per track, shared faces, cached repaints and complete rel
   assert.equal(disposed,data.stations.length*10)
   assert.equal(scene.children.length,0)
   assert.equal(boards.length,0)
+})
+
+test('The Kamppi E monitor uses both real directions in departure order on a 16:9 panel',packed,t=>{
+  const data=service(),[door]=makeKamppiPublicD().build('light',data.stations,{vuorikatuCover:false})
+  t.after(()=>door.dispose())
+  const painted:string[]=[]
+  const context={scale(){},fillRect(){},fillText(s:string){painted.push(s)}}
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
+  const count=door.group.children.length,displays=createDisplays(data,'light',[door])
+  const [x,y,z]=door.departureScreen!.at,eye={x,y:y-.81,z}
+  const hall=door.group.children.at(-1)!
+  assert.equal(door.group.children.length,count+1)
+  const time=13*3600+1215
+  const rows=data.routes.flatMap(r=>departures(r,r.stations.findIndex(s=>s.id===door.station),time))
+    .sort((a,b)=>a.depart-b.depart)
+  displays.update(eye,time)
+  assert.ok(hall.visible)
+  assert.deepEqual(painted.filter(s=>rows.some(r=>r.fi===s)),rows.map(r=>r.fi))
+  const face=hall.children[1]
+  assert.ok(face instanceof Mesh&&face.material instanceof MeshBasicMaterial)
+  const p=face.geometry.getAttribute('position')
+  const ratio=Math.hypot(p.getX(0)-p.getX(1),p.getZ(0)-p.getZ(1))/(p.getY(2)-p.getY(1))
+  assert.ok(Math.abs(ratio-16/9)<.0001)
+  const image=face.material.map!.image as HTMLCanvasElement
+  assert.equal(image.width/image.height,16/9)
+  painted.length=0
+  displays.update(eye,time)
+  assert.equal(painted.length,0)
+  displays.update(eye,time+60)
+  assert.ok(painted.length)
+  displays.dispose()
+  assert.equal(door.group.children.length,count)
 })

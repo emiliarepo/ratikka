@@ -2,20 +2,22 @@ import type {CentralAreaFactory} from './native-central-area.js'
 import type {NativeStreetDoor} from './native-activation.js'
 import {ownsNativeStreetRenderer,stagedNativeStreetRenderer} from './native-renderer.js'
 import {createKamppiEastStreet,kamppiD,kamppiStation} from '../kamppi/east-street.js'
+import {nightDoor} from '../kamppi/pavilion.js'
+import {atNarinkka,nightId} from '../kamppi/east-fit.js'
 import {kamppiWestDoors,kamppiThreshold} from '../kamppi/west-fit.js'
 import {createKamppiWestStreet} from '../kamppi/west-street.js'
 import type {NativeStreetFactoryGroup} from './native-release-factory.js'
 
-/** D alone admits Narinkka E/M and the measured H72153 cabin. The
- * different west A/B/C shaft is not covered by this authority. */
 export function makeKamppiPublicD():CentralAreaFactory{
   const role='kamppi-east-depth'
   const door:NativeStreetDoor={station:kamppiStation,surfaceKey:'7-0',entrance:kamppiD,label:'D',
     threshold:{point:[-659.3271557681882,10.335,31.880993210246487],outward:.9769319620532637,halfWidth:1.96},
     owner:{kind:'packed',packedId:kamppiD},renderer:role}
+  const night:NativeStreetDoor={station:kamppiStation,surfaceKey:'7-0',entrance:nightId,label:'Narinkka 1',
+    threshold:nightDoor,replaces:['b831733'],renderer:role,owner:{kind:'world'}}
   const fitted=(portal:Parameters<typeof ownsNativeStreetRenderer>[3])=>
-    portal?.entrance===kamppiD&&portal.station===kamppiStation&&!!portal.contact.advanceSupport&&!!portal.additionalStationRoomCuts
-  return {name:'kamppi-narinkka-d',doors:[door],entrances:[kamppiD],
+    !!portal&&atNarinkka(portal.entrance)&&portal.station===kamppiStation&&!!portal.contact.advanceSupport&&!!portal.additionalStationRoomCuts
+  return {name:'kamppi-narinkka-d',doors:[door,night],entrances:[kamppiD,nightId],
     build(quality,stations){
       const station=stations.find(s=>s.id===kamppiStation)
       if(!station)throw Error('Kamppi D needs the exact retained eastern bank')
@@ -26,7 +28,7 @@ export function makeKamppiPublicD():CentralAreaFactory{
       if(fitted(portal)&&stagedNativeStreetRenderer(registry,scene,data,portal,role))return portal
     },
     mounted(registry,scene,data,portal){
-      return fitted(portal)&&registry.canEnter(kamppiD)&&registry.atStation(kamppiStation).includes(portal)&&
+      return fitted(portal)&&registry.canEnter(portal.entrance)&&registry.atStation(kamppiStation).includes(portal)&&
         ownsNativeStreetRenderer(registry,scene,data,portal,role)
     }}
 }
@@ -41,6 +43,6 @@ export const kamppiWestPublic:NativeStreetFactoryGroup & {doors:readonly NativeS
   build(quality,stations){
     const station=stations.find(s=>s.id===kamppiStation)
     if(!station)throw Error('Missing Kamppi west island')
-    return createKamppiWestStreet(quality,station)
+    return createKamppiWestStreet(quality,station,true)
   },
 }

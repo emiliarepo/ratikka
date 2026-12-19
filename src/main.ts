@@ -763,7 +763,7 @@ async function boot(){
     const fish=kala&&stations.find(s=>s.id===kala.kalaStreetStation)
     if(kala&&fish)publicDoors.push(...kala.createKalasatamaStreetA(quality,fish,flags.has('kalasatama-north-lift'),flags.has('kalasatama-south-lift')).doors)
     const west=kamppi&&stations.find(s=>s.id===kamppi.kamppiStation)
-    if(kamppi&&west)publicDoors.push(...kamppi.createKamppiWestStreet(quality,west))
+    if(kamppi&&west)publicDoors.push(...kamppi.createKamppiWestStreet(quality,west,!!kamppiD&&flags.has('kamppi-east-lift')))
     const eastKamppi=kamppiD&&stations.find(s=>s.id===kamppiD.kamppiStation)
     if(kamppiD&&eastKamppi)publicDoors.push(...kamppiD.createKamppiEastStreet(quality,eastKamppi,flags.has('kamppi-east-lift')))
     return publicDoors

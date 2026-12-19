@@ -41,7 +41,11 @@ function square(b:Site,metroD:boolean){
     for(const v of [a,z])w.lip(v-.06,v+.06,bottom,top,steel,.15)
   }else shops(w,34,49,3,9.84,17.8,1)
   shops(w,49,61.88,2,9.96,17.8)
-  w.panel(61.88,79.48,8,17.8,stone,-.065)
+  if(metroD){
+    w.panel(61.88,79.48-7.49,8,17.8,stone,-.065)
+    w.panel(79.48-4.62,79.48,8,17.8,stone,-.065)
+    w.panel(79.48-7.49,79.48-4.62,14.1,17.8,stone,-.065)
+  }else w.panel(61.88,79.48,8,17.8,stone,-.065)
   w.canopy(0,61.84,17.57,5.48,15)
   w.canopy(33.55,49.12,14.18,2.52,4)
   sign(w,41.5,15,1.88,.51)

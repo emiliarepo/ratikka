@@ -1,4 +1,5 @@
-import {Batch,type Point} from '../stations/frame.js'
+import {Batch,kamppiWestEnd,type Point} from '../stations/frame.js'
+import {liftNose} from './west-lift.js'
 import {paint} from '../stations/finishes.js'
 import type {PlatformInterior} from '../stations/interior.js'
 import {cavern,coreEnd,coreHalf,coreStart,east,west} from './cavern.js'
@@ -25,17 +26,17 @@ function paving({group,frame:{length,world,half},maps,high,solid}:PlatformInteri
     const l=.344+.18*bell(lamps/3.3)+.11*bell(lamps/1.88)
     const gleam=.16*bell((Math.abs(lamps)-1.65)/.84)+.14*bell((Math.abs(z)-9.8)/.71)
     const crossing=(bell((x-22)/7)+bell((x-84)/6))*.27
-    const wall=x<west||x>east?z<0?x<west?12.03:15.02:coreHalf:undefined
+    const wall=x<west||x>east?z<0?coreHalf:liftNose(x):undefined
     const shadow=wall?bell((Math.abs(z)-wall)/.54):0
     const entrance=x<14?bell((x-west)/2.32):bell((x-east)/2.04)
-    const shade=entrance*(z<8.5&&z> -15?.32:.09)
+    const shade=entrance*(Math.abs(z)<coreHalf?.32:.09)
     return (l+crossing+gleam)*(1-.77*shadow)*(1-shade)
   }
   for(const k of sides){
     const cuts=[0,7.94,8.4,8.64,9.23,9.9,10.96,11.67,12,12.16,12.37,12.68,13.85,14.95,15.31,15.46,15.65]
-    const n=high?160:80
+    const n=high?228:114,dx=(length-kamppiWestEnd)/n
     for(let i=0;i<n;i++){
-      const a=i*length/n,b=(i+1)*length/n
+      const a=kamppiWestEnd+i*dx,b=a+dx
       const band=(l:number,r:number,c:number,edge=false)=>{
         const p=(x:number,w:number):Point=>[x,0,k*(edge?half(x)-w:w)]
         const q=[p(a,l),p(b,l),p(b,r),p(a,r)] as const
@@ -63,8 +64,9 @@ function paving({group,frame:{length,world,half},maps,high,solid}:PlatformInteri
 
 function tracks({frame:{length,half},solid:b,sign,boards,high}:PlatformInterior,k:number,print:PrintPanel){
   const p=(x:number,y:number,d=0):Point=>[x,y,k*(21.55-d)]
+  const spans=[[kamppiWestEnd,-40],[-40,-30],[-30,-20],[-20,0],[0,length]]
   const band=(y:number,h:number,c:number,d=0,g=.9)=>{
-    b.quad(p(0,y,d),p(length,y,d),p(length,y+h,d),p(0,y+h,d),c,[g*.65,g*.65,g,g])
+    for(const [a,r] of spans)b.quad(p(a,y,d),p(r,y,d),p(r,y+h,d),p(a,y+h,d),c,[g*.65,g*.65,g,g])
   }
   band(-1.6,4.64,0x60595a)
   band(.32,1.98,0x393638,.03)
@@ -73,8 +75,8 @@ function tracks({frame:{length,half},solid:b,sign,boards,high}:PlatformInterior,
   band(-.65,.125,0xdbad49,.095)
   for(const y of [-.32,-.21,.17,2.29,2.84])band(y,.05,iron,.081)
   const edge=(x:number,y:number):Point=>[x,y,k*half(x)]
-  b.quad(edge(0,0),edge(length,0),edge(length,-1.58),edge(0,-1.58),0x6a6661,[1,1,.24,.24])
-  for(let i=0;i<10;i++){
+  for(const [a,r] of spans)b.quad(edge(a,0),edge(r,0),edge(r,-1.58),edge(a,-1.58),0x6a6661,[1,1,.24,.24])
+  for(let i=-4;i<10;i++){
     const m=i*12+6
     sign(p(m+k*2.4,2.34,.111),p(m-k*2.4,2.34,.111),.48,boards.ribbon(k,m,0))
     if(i===2||i===7)for(const d of [-1.45,0,1.45]){
@@ -93,14 +95,16 @@ function tracks({frame:{length,half},solid:b,sign,boards,high}:PlatformInterior,
       for(const d of i%3===1?[]:s<0?[-.71,.71]:[0]){
         const u=x+d
         b.box(u,.48,k*21.48,1.4,1.65,.07,0x898581)
-        print(posters[(i+(s>0?1:0)+(d>0?1:0))%posters.length],p(u+k*.652,.52,.123),p(u-k*.652,.52,.123),1.56)
+        print(posters[(posters.length+i+(s>0?1:0)+(d>0?1:0))%posters.length],p(u+k*.652,.52,.123),p(u-k*.652,.52,.123),1.56)
       }
       b.box(x,-.61,k*21.415,.063,1.06,.062,iron)
       if(high)for(let y=-.45;y<.12;y+=.13)b.box(x,y,k*21.407,.116,.044,.18,0x1b1b1f)
     }
   }
-  for(const [x,s] of [[0,1],[length,-1]]){
-    const inner=k<0?(x===0?12.03:15.02):coreHalf,z=half(x)
+  for(const [x,s] of [[kamppiWestEnd,1],[length,-1]]){
+    const landing=k>0&&x===kamppiWestEnd
+    const inner=landing?8.04:coreHalf,z=half(x)
+    if(landing)b.box(x+.04,2.875,5.75,.13,1.3,4.63,iron)
     const face=(w:number,y:number,d=.01):Point=>[x+s*d,y,w*k]
     b.quad(face(inner,0),face(z,0),face(z,4.15),face(inner,4.15),0x71675d,[.44,.27,.54,.79])
     for(let t=inner+.27;t<z-.06;t+=.61)b.box(x+s*.045,0,k*t,.065,2.73,.039,0x4a4745)
@@ -241,8 +245,27 @@ function arcade(room:PlatformInterior,k:number,print:PrintPanel,shadow:Shadow){
   const side=(a:number,r:number,d=coreHalf,maps=false)=>casing(room,k>0?a:r,k*d,(r-a)*k,0,print,maps)
   side(coreStart+radius,43,coreHalf,true)
   side(66,coreEnd-radius,coreHalf,true)
-  side(0,west,k>0?coreHalf:12.03,k>0)
-  side(east,room.frame.length,k>0?coreHalf:15.02,k>0)
+  if(k>0){
+    const nose=liftNose(kamppiWestEnd)
+    side(kamppiWestEnd,kamppiWestEnd+4,nose)
+    casing(room,kamppiWestEnd+4,nose,8,coreHalf-nose,print)
+    b.box(kamppiWestEnd+6,3.04,(coreHalf+nose)/2,12.02,.16,coreHalf-nose,iron)
+    for(let i=0;i<12;i++){
+      const x=kamppiWestEnd+i+.5,w=coreHalf-liftNose(x)
+      b.box(x,3.021,coreHalf-w/2,.987,.023,w,0xaba9a4)
+      if(i%3===0)b.box(x,2.992,coreHalf-w/2,.246,.032,w*.76,white)
+    }
+    side(kamppiWestEnd+12,west,coreHalf,true)
+    side(east,97.18)
+    side(102.08,room.frame.length,coreHalf,true)
+    b.box(99.66,0,coreHalf,.985,2.38,.074,0xd4d0c0)
+    b.box(99.63,2.314,coreHalf+.072,4.954,.718,.113,iron)
+    b.box(99.63,2.362,coreHalf+.145,4.954,.462,.056,white)
+    print('liftPair',[97.17,2.362,coreHalf+.189],[102.1,2.362,coreHalf+.189],.462)
+  }else{
+    side(kamppiWestEnd,west,coreHalf,true)
+    side(east,room.frame.length,coreHalf,true)
+  }
   for(const x of k<0?[38,71]:[39,70,105,6]){
     seats(room,x,k*9.02,k,shadow)
   }
@@ -302,18 +325,12 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
     b.quad([x,y,z0],[x,y,z1],[x,h,z1],[x,h,z0],c,[.56,.64,.97,.86])
   }
   occupied(room,coreStart,coreEnd,-coreHalf,coreHalf)
-  occupied(room,0,west-.74,-12.03,-4.88)
-  occupied(room,west-.74,west,-12.03,-11.78)
-  occupied(room,west-.74,west,-5,-4.88)
-  occupied(room,0,west,-.23,coreHalf)
-  occupied(room,east+.75,length,-15.02,-6.49)
-  occupied(room,east,east+.75,-15.02,-14.85)
-  occupied(room,east,east+.75,-9.71,-6.49)
-  occupied(room,east,length,1.76,coreHalf)
-  occupied(room,97.18,length,-6.49,-3.93)
-  occupied(room,102.67,length,-3.93,1.76)
-  occupied(room,97.08,97.29,-3.93,-1.05)
-  occupied(room,97.18,100.96,-1.19,-1.05)
+  occupied(room,0,west-.86,-coreHalf,coreHalf)
+  occupied(room,east+.85,length,-coreHalf,coreHalf)
+  for(const [a,r,d] of [[west-.86,west,3.45],[east,east+.85,2.61]]){
+    occupied(room,a,r,-coreHalf,-d)
+    occupied(room,a,r,d,coreHalf)
+  }
   for(const [x,k] of [[coreStart,-1],[coreEnd,1]]){
     const across=coreHalf-radius
     casing(room,x,k*across,0,-2*k*across,print,true)
@@ -345,21 +362,19 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
       print('recycle',[u+k*.267,.17,z+.213*k],[u+k*.267,.17,z-.213*k],.54)
     }
   }
-  casing(room,west,coreHalf,0,-coreHalf-.23,print,true)
-  casing(room,east,1.76,0,coreHalf-1.76,print,true)
-  casing(room,east,-7.72,0,1.23,print)
-  for(const [x,z,r,s] of [[west,-8.365,3.43,1],[east,-12.28,2.594,-1]]){
-    const l=s===1?-12.03:-15.02,u=s===1?-4.88:-9.6
-    const light=s===1?0xbab9b5:0x343137
-    square(x,l,z-r,0,3.48,light)
+  for(const [x,z,r,s] of [[west,0,3.42,1],[east,0,2.594,-1]]){
+    const u=s===1?4.8:4.65,l=-u
+    casing(room,x,s*coreHalf,0,-s*(coreHalf-u),print,s<0)
+    casing(room,x,-s*u,0,-s*(coreHalf-u),print)
+    const light=s===1?0x111117:0x343137
     for(const k of sides){
-      const p=(u:number,y:number):Point=>[x-s*u,y,z+k*(r-.006)]
-      b.quad(p(0,0),p(.83,0),p(.83,3.29),p(0,3.29),light)
+      const p=(u:number,y:number):Point=>[x-s*u,y,k*(r-.006)]
+      b.quad(p(0,0),p(.83,0),p(.83,3.49),p(0,3.49),light)
     }
-    if(s>0)b.box(x+.15*s,.002,z,.57,.009,2*r,0x9b9891)
+    square(x,l,z-r,0,3.48,light)
     square(x,z+r,u,0,3.48,light)
     if(s<0){
-      const wallEdge=-7.72
+      const wallEdge=u
       const black=0x202126,slate=0x37383e
       square(x+.043,l,wallEdge,2.92,3.62,black)
       for(let i=0;i<36;i++){
@@ -376,15 +391,15 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
         b.quad([x-.067,2.94,k+.031],[x-.067,3.057,k+r/2-.038],[x-.067,3.126,k+r/2-.038],[x-.067,3.088,k+.031],0x526265)
         b.box(x-.078,3.058,k+r/4,.044,.027,.121,white)
       }
-      b.box(x-.099,.004,z+.95,.86,.011,7.23,0x514f50)
-      b.box(x-.061,0,-8.708,.237,3.49,1.98,slate)
-      b.box(x-.078,0,-14.876,.24,3.51,.304,slate)
+      b.box(x-.099,.004,z+.56,.86,.011,7.23,0x514f50)
+      b.box(x-.061,0,3.59,.237,3.49,1.98,slate)
+      b.box(x-.078,0,-4.49,.24,3.51,.304,slate)
       for(const side of sides){
         const edge=z+side*r
         b.box(x-.094,0,edge,.158,3.52,.113,black)
         b.box(x-.185,.052,edge,.041,2.39,.051,0x90897f)
         for(let i=0;i<5;i++)b.box(x-.171,.18+i*.72,edge,.087,.033,.074,steel)
-        const d=-8.66+side*.456
+        const d=3.58+side*.456
         b.box(x-.23,.39,d,.13,1.91,.896,0x10111a)
         print(side<0?'dusk':'blue',[x-.302,.455,d-.403],[x-.302,.455,d+.403],1.768)
       }
@@ -393,15 +408,29 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
       b.box(x-.191,2.455,z,.072,.036,2.24,white)
       for(const k of sides)b.box(x-.193,2.316,z+k*1.65,.112,.046,.68,0x514e4a)
     }else{
+      for(const k of sides){
+        const delta=u-r
+        const rise=k>0?1:0
+        casing(room,x+rise*1.72,k*(r+rise*delta),-k*1.72,-delta,print)
+        for(let i=0;i<5;i++){
+          const length=(i+.5)*.344
+          const d=k*(r+(i+.5)*delta/5)
+          block(x+length,d,.24)
+          if(i<4)block(x+length,k*(u-.21),.25)
+        }
+        const p=(t:number,h:number):Point=>[x+t*1.72,h,k*(r+t*delta)]
+        b.quad(p(0,3),p(1,3),p(1,3.53),p(0,3.53),light)
+        casing(room,x+(k<0?1.72:0),k*u,k*1.72,0,print)
+      }
       square(x-.043,l,u,3.44,3.61,light)
       for(let j=0;j<20;j++){
         const point=(n:number,top:boolean):Point=>[x+.015,top?3.5+1.23*Math.sqrt(1-(n/10-1)**2):3.43,l+(u-l)*n/20]
         b.quad(point(j,false),point(j+1,false),point(j+1,true),point(j,true),0x111019)
       }
-      b.box(x+.68,3.476,z,1.43,.107,7.56,0xaba9a4)
-      b.box(x+1.21,3.579,z-1.42,.09,.63,3.95,iron)
-      print('health',[x+1.268,3.59,z+.53],[x+1.268,3.59,z-3.37],.61)
-      for(let j=-26;j<=26;j++)b.box(x+.68,3.456,z+j*.139,1.39,.029,.116,0xdedacc)
+      b.box(x+.93,3.476,z,1.94,.107,9.64,0xaba9a4)
+      b.box(x+1.84,3.579,z-1.67,.09,.79,4.64,iron)
+      print('health',[x+1.89,3.587,z+.615],[x+1.89,3.587,z-3.955],.778)
+      for(let j=-40;j<=40;j++)b.box(x+.93,3.456,z+j*.118,1.915,.029,.096,0xdedacc)
       for(const d of [z-2.18,z,z+2.18]){
         b.box(x+.026,3.024,d,.089,.323,.592,iron)
         b.box(x+.026,3.34,d,.031,.131,.036,steel)
@@ -409,32 +438,10 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
       }
       for(let j=-2;j<=2;j++){
         const d=z+j*1.68
-        b.box(x+1.23,3.434,d,.164,.023,.163,iron)
-        b.quad([x+1.165,3.429,d-.06],[x+1.294,3.429,d-.06],[x+1.294,3.429,d+.06],[x+1.165,3.429,d+.06],white,[2,2,2,2])
+        b.box(x+1.48,3.434,d,.164,.023,.163,iron)
+        b.quad([x+1.415,3.429,d-.06],[x+1.544,3.429,d-.06],[x+1.544,3.429,d+.06],[x+1.415,3.429,d+.06],white,[2,2,2,2])
       }
     }
-  }
-  for(const [a,r,l,t] of [[0,west,-4.88,-.23],[east,102.67,-6.49,1.76]]){
-    const westLift=a===0
-    const start=westLift?3.04:a,end=r
-    const mid=(start+end)/2
-    b.box(mid,3.027,(l+t)*.5,end-start,.2,t-l,0xcac7bf)
-    for(const k of sides){
-      const z=k>0?l:t
-      const x=k>0&&!westLift?97.24:end
-      casing(room,k>0?start:x,z,k*(x-start),0,print)
-    }
-    const p=westLift?west:east,side=westLift?1:-1,z=(l+t)/2
-    if(!westLift){
-      casing(room,end,-3.93,0,t+3.93,print,true)
-      b.box(102.43,0,-3.93,.48,3.04,.071,0x777777)
-      square(97.18,l,-3.91,0,3.07,0x706861)
-      b.box(99.62,0,-3.93,.84,3.04,.062,0x777777)
-    }
-    b.box(p+.123*side,2.42,z,.13,.61,3.35,iron)
-    b.box(p,2.947,z,.066,.114,t-l,iron)
-    print(westLift?'liftsWest':'liftsEast',[p+.2*side,2.46,z+1.62*side],[p+.2*side,2.46,z-1.62*side],.532)
-    for(let i=start+.74;i<end-.19;i+=2.05)b.box(i,2.996,z,.17,.04,t-l-1,white)
   }
   for(const k of sides){
     for(const x of [30.5,46.6,64.7]){
@@ -442,13 +449,6 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
       b.box(x,3.303,z,.104,.391,.748,iron)
       b.box(x,3.682,z,.045,.155,.39,steel)
       for(const s of sides)print('exit',[x-s*.06,3.322,z-s*.353],[x-s*.06,3.322,z+s*.353],.353)
-    }
-    for(const [x,z] of [[24.5,k*13.9],[76,k*13.9]]){
-      b.box(x,2.573,z,.152,.722,2.98,0x171b22)
-      for(const s of sides){
-        b.box(x,3.294,z+s*.91,.042,.537,.042,iron)
-        print(k>0?'one':'two',[x-s*.082,2.601,z-s*1.455],[x-s*.082,2.601,z+s*1.455],.665)
-      }
     }
     for(const x of [36,72]){
       const z=k*12.98
@@ -461,7 +461,7 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
   }
   for(const [x,d] of [[19,1],[83,-1]]){
     for(const k of sides){
-      const z=-2.2+k*2
+      const z=k*7.06
       b.box(x,2.58,z,.146,.65,3.97,iron)
       b.box(x,3.23,z,.04,3.35,.04,steel)
       sign([x-d*.082,2.626,z-d*1.93],[x-d*.082,2.626,z+d*1.93],.56,k>0?boards.eastbound:boards.westbound)

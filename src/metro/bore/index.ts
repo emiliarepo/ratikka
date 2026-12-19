@@ -1,5 +1,5 @@
 import {Color,DataTexture,Group,LinearMipmapLinearFilter,RepeatWrapping,type Object3D} from 'three'
-import {Batch,stationShell,type Point} from '../stations/frame.js'
+import {Batch,stationRoom,type Point} from '../stations/frame.js'
 import type {Station} from '../stations/index.js'
 import {sidingBore} from './siding.js'
 import type {TapiolaPocket} from '../tapiola-service.js'
@@ -193,7 +193,7 @@ export type BoreDrawChunk={
 /** Exact draw inputs, also used to inspect output ownership without
  * inventing a second set of rail boundaries. */
 export function boreDrawPlan(directions:readonly Direction[],stations:readonly Station[]){
-  const out:BoreDrawChunk[]=[],shells=stations.map(stationShell)
+  const out:BoreDrawChunk[]=[],shells=stations.map(station=>stationRoom(station).shell)
   for(const direction of directions){
     const other=directions.find(d=>d.id!==direction.id)
     const mouth=other?.bore?.[1-other.id]

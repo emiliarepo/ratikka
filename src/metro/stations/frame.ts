@@ -55,12 +55,28 @@ export function stationFrame(station:Station){
   return {length,half,world,local,centre:world([length/2,0,0])}
 }
 
-export function stationShell(station:Station):Station{
-  if(station.id!=='1000101')return station
-  const packed=stationFrame(station),x=packed.length-135
-  if(x>=0)return station
-  const west=(s:number)=>packed.world([x,0,s*packed.half(x)])
-  return {...station,platform:[west(1),station.platform[1],station.platform[2],west(-1)]}
+export const kamppiWestEnd=-51.04
+export const kamppiWestInset=(x:number)=>1.13*(Math.min(0,x)/kamppiWestEnd)**2
+
+export function stationRoom(station:Station){
+  const packed=stationFrame(station)
+  const extend=(frame:ReturnType<typeof stationFrame>,x:number)=>{
+    const west=(s:number)=>frame.world([x,0,s*frame.half(x)])
+    return {...station,platform:[west(1),station.platform[1],station.platform[2],west(-1)]}
+  }
+  if(station.id==='1000101'&&packed.length<135){
+    const shell=extend(packed,packed.length-135)
+    return {shell,frame:stationFrame(shell)}
+  }
+  if(station.id==='1000102'){
+    const world=([x,y,z]:Point)=>{
+      const inset=kamppiWestInset(x)*Math.min(1,Math.max(0,(-z-8.4)/8.54))
+      return packed.world([x,y,z+inset])
+    }
+    const frame={...packed,world}
+    return {shell:extend(frame,kamppiWestEnd),frame}
+  }
+  return {shell:station,frame:packed}
 }
 
 interface Enclosure {

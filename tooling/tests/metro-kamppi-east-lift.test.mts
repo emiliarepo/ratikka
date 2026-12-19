@@ -9,7 +9,7 @@ import {Ground,hydrate} from '../web/core/spatial.js'
 import {createKamppiEastStreet} from '../web/metro/kamppi/east-street.js'
 import {createKamppiWestStreet} from '../web/metro/kamppi/west-street.js'
 import {createNarinkkaMetroLift} from '../web/metro/kamppi/east-lift.js'
-import {eastApron,eastHallPath,eastLevel,eastPlatform,eastVestibule,kamppiKStair,kamppiArchive,kamppiStation,narinkkaLocal,narinkkaStart,narinkkaWorld} from '../web/metro/kamppi/east-fit.js'
+import {eastApron,eastHallPath,eastLevel,eastPlatform,eastVestibule,kamppiKStair,terminalV,kamppiArchive,kamppiStation,narinkkaLocal,narinkkaStart,narinkkaWorld} from '../web/metro/kamppi/east-fit.js'
 import {eastLiftAperture,eastLiftCentre,eastLiftEWay,eastLiftEntry,eastLiftFace,eastLiftFits,eastLiftIdentity,eastLiftK,eastLiftKWay,eastLiftRear,eastShafts,eastLiftU,eastLiftV,eastOtherLiftU}
   from '../web/metro/kamppi/east-lift-fit.js'
 import {createStations} from '../web/metro/stations/index.js'
@@ -186,16 +186,17 @@ test('Both K aisles link D, the escalators and each rear car door to the Metro i
     const [x,,z]=narinkkaWorld([u,0,v])
     return [x,z] as const
   }
-  const {centre,end,deck}=kamppiKStair
+  const {end,deck}=kamppiKStair
+  const terminal=(u:number,d:number)=>xy(u,terminalV(u)+d)
   for(const direction of [0,1] as const){
     const u=eastShafts[direction],off=direction?.16:-.16
     const w=start(door,off,direction,1.75)
     const hall=[approach(door.threshold,-1,off),...eastHallPath.slice(1).map(([x,v])=>xy(x,v))]
-    const aisle=(side:number)=>[xy(end+3,centre+side*4.51+off),xy(-89,centre+side*4.51+off)]
+    const aisle=(side:number)=>[end+3,-49,-89].map(x=>terminal(x,side*4.51+off))
     const entry=xy(u+off,eastLiftRear-.85),cab=xy(u+off,eastLiftV)
-    w.walk([...hall,xy(-47.5,centre+1.08+off),xy(end+3,centre+1.08+off)])
+    w.walk([...hall,terminal(-47.5,1.08+off),terminal(end+3,1.08+off)])
     if(direction===1){
-      w.walk([xy(end+3,centre+4.62),xy(14.9,centre+4.62),xy(14.9,centre+5.33)])
+      w.walk([terminal(end+3,4.62),terminal(14.9,4.62),terminal(14.9,5.33)])
       assert.equal(w.person.y,deck)
     }
     w.walk([...aisle(1),entry])
@@ -207,7 +208,7 @@ test('Both K aisles link D, the escalators and each rear car door to the Metro i
     assert.equal(w.person.y,eastPlatform)
     w.walk([cab,xy(u+.61,eastLiftV),20])
     assert.equal(w.person.y,deck)
-    w.walk([cab,entry,...aisle(-1).reverse(),xy(end+2,centre-1.08+off),xy(-48,centre-1.08+off)])
+    w.walk([cab,entry,...aisle(-1).reverse(),terminal(end+2,-1.08+off),terminal(-48,-1.08+off)])
     assert.equal(w.person.y,eastLevel)
     w.walk([...hall.reverse(),approach(door.threshold,1.75,off)])
     assert.deepEqual(w.crossings,['in D','out D'])
