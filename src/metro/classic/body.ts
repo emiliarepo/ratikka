@@ -1,5 +1,6 @@
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch,Finish} from '../../tram/geometry.js'
+import {cabLining} from '../m300/model.js'
 import {signUV,printSide,bicycle} from '../m300/finishes.js'
 import {bogies,coupler} from '../m300/gear.js'
 
@@ -105,6 +106,7 @@ export function face(kit:Batch,modern:boolean,near:boolean,i:number,front:number
     }
   }
   if(!near)return
+  cabLining(kit,-1,8.65,-z(sign)-.217,sign-.208,modern?0xb3b4b1:0x928e84)
   if(!modern)print(-1.095,1.796,.19,.193,front-.016,[180/768,.50,236/768,312/512])
   if(!modern)box(0x7d1a09,0,1.978,z(1.978)-.008,2.828,.012,.013)
   const bladeX=modern?.97:-.241

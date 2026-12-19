@@ -115,6 +115,24 @@ function saloon({ box, rod, strip }: Batch, doors: number[], start: number, end:
     }
   }
 }
+export function cabLining({box,rod}:Batch,d:number,back:number,front:number,sill:number,trim:number){
+  const centre=d*(back+front)/2,length=front-back;
+  box(trim,0,3.347,centre-d*.315,2.966,.094,length-.63,'glow');
+  box(trim,0,3.347,d*(front-.315),2.566,.094,.63,'glow');
+  box(trim,0,(3.344+sill)/2,d*front,2.566,3.344-sill,.074,'glow');
+  box(0x282d31,0,sill+.019,d*(front-.044),2.55,.038,.038,'glow');
+  for(const s of sides){
+    box(0x66696b,s*.828,3.293,centre,.023,.014,length,'glow');
+    box(0x969899,s*1.14,3.286,centre,.256,.028,.737,'glow');
+    box(0xecefe8,s*1.14,3.272,centre,.202,.014,.683,'glow');
+    if(sill>3.18)continue;
+    const x=s*.651,y=sill+.125,z=d*(front-.044);
+    box(0x474d51,x,y,z,1.238,.154,.016,'glow');
+    for(let i=-2;i<=2;i++)box(0x1d2123,x,y+.024*i,z-d*.009,1.173,.013,.012,'glow');
+    for(const k of sides)rod(steel,[x+k*.6,y,z],[x+k*.6,y,z-d*.014],.009,'glow');
+  }
+}
+
 function cab(kit: Batch, d: number, near: boolean) {
   const {box,rod,strip,grid}=kit;
   // The inset screen leans inwards above the lamp apron.
@@ -197,6 +215,7 @@ function cab(kit: Batch, d: number, near: boolean) {
 
   box(0x525965, 0, 1.085, d * 9.39, 3, 0.03, 2.55, 'glow');
   const cowl=0xe0e1dc,rail=0xafb6b5,deck=0x2d3033,hood=0x202327,trim=0x828684;
+  cabLining(kit,d,8.15,10.643,3.221,0xb5b7b7);
   box(cowl,0,1.881,d*10.216,2.24,.249,.855,'glow');
   box(deck,0,2.007,d*10.074,1.62,.028,.496,'glow');
   box(hood,0,2.138,d*10.428,1.56,.258,.09,'glow',d*.32);
