@@ -1,6 +1,8 @@
 import {hertsiCheckpointSeam} from '../web/metro/east-access/hertsi-ground.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {BoxGeometry,Group,Mesh,PlaneGeometry} from 'three'
+import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
 import {eastAccess,eastAsset,eastSessionSlot,activateReleasedEast,nativeStreetPair} from '../web/metro/east-access/contract.js'
 import {releasedMetroFiles,releaseHash} from '../web/metro/east-access/release.js'
 import {approachCrossed} from '../web/metro/east-access/geometry.js'
@@ -35,6 +37,26 @@ test('unverified pack, loose source and neighboring immutable role cannot issue 
   assert.equal(eastSessionSlot(undefined),'session')
   assert.equal(eastSessionSlot({experimental:'tapiola-local-v1'} as MetroData),'session-tapiola-preview')
   assert.equal(eastSessionSlot({experimental:'tapiola-local-v1',tapiolaCabPractice:true} as MetroData),'session-tapiola-cab-practice')
+})
+test('station contact keeps separate transformed floors and follows a moving door',()=>{
+  const root=new Group(),door=new Group(),floor=new PlaneGeometry(4,4).rotateX(-Math.PI/2)
+  const lower=new Mesh(floor),upper=new Mesh(floor.toNonIndexed())
+  const y=6.905000123
+  root.position.set(4600,y,-2700)
+  upper.position.set(4,1,0)
+  door.add(new Mesh(new BoxGeometry(.1,2,2)))
+  door.position.y=1
+  root.add(lower,upper,door)
+  const probe=eastMeshProbe(root,door)
+  assert.equal(probe.contact([4599,y,-2700],4599,-2700),y)
+  assert.equal(probe.contact([4605,y+1,-2700],4605,-2700),y+1)
+  assert.equal(probe.renderedFloor([4605,y,-2700],4605,-2700),undefined)
+  const from:Point=[4599,y,-2700],to:Point=[4601,y,-2700]
+  assert.equal(probe.body(from,to),true)
+  assert.equal(probe.body(from,to,false),false)
+  door.position.z=3
+  door.updateMatrixWorld(true)
+  assert.equal(probe.body(from,to),false)
 })
 test('each authored threshold requires physical crossing on its original level and never realigns the caller',()=>{
   const a=eastRoutes()
