@@ -9,6 +9,7 @@ import {bLiftWater,createCompassLifts,compassLiftGap,eastCompassHalf,createCompa
 import {createSquareStair,squareStairLocal,squareStairRun} from './square-stair.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
+import {signSymbol} from '../stations/wayfinding.js'
 import type {StationContact} from '../access/walk-surface.js'
 
 // The centreline is the average of OSM ways 1113147176 and 1113147178,
@@ -154,6 +155,54 @@ function directions(c:CanvasRenderingContext2D){
   west.forEach(([fi,sv],i)=>stop(1108+i*56.1,y,fi,sv,i%2===0,i===0))
 }
 
+const front=-6.93,doorHalf=5.28,leaf=1.008
+export const vestibule={
+  front,leaf,
+  frames:[-doorHalf,-3.3,-1.37,1.37,3.3,doorHalf].map(z=>[front,z])
+}
+
+function lobby(b:Batch,group:Group){
+  const glass=new Batch(centralBankWorld)
+  const box=b.box.bind(b),bronze=0x9b8a78
+  const side=(front-3.23)/2
+  box(side,2.32,0,3.8,1.87,10.65,0x423b39)
+  for(const z of [-5.16,-3.78,0,3.78,5.16])box(side,2.306,z,3.61,.014,.026,0xd8d5c6)
+  for(let i=0;i<130;i++)for(const x of [front-.065,-3.16])box(x,2.889,(i-64.5)*.081,.027,1.29,.033,0x645853)
+  for(const [x,z] of vestibule.frames){
+    for(const d of [x,x+leaf]){
+      box(d,0,z,.087,2.32,.112,bronze)
+      box(d-.046,.08,z,.013,2.21,.018,0xe0d5c3)
+    }
+    glass.quad([x,.07,z],[x+leaf,.07,z],[x+leaf,2.27,z],[x,2.27,z],0x93aeb3,[.74,1.08,1.61,.62])
+    for(const y of [.04,2.224])box(x+leaf/2,y,z,leaf,.08,.08,bronze)
+    for(const k of [-1,1]){
+      box(x+.852,.798,z+k*.104,.027,.598,.034,0xe6e1d3)
+      for(const y of [.817,1.374])box(x+.852,y,z+k*.05,.03,.025,.102,0xb7b9b6)
+    }
+    for(const y of [.9,1.33])for(let i=1;i<=7;i++)box(x+i*.106,y,z,.041,.028,.023,0xdedbd2)
+  }
+  for(const k of [-1,1]){
+    const z=k*doorHalf
+    box(-3.23,0,z,.081,2.33,.105,bronze)
+    for(const d of [k*4.05,k*2.08])box(side,2.291,d,3.44,.024,.094,0xfffcf6)
+    for(let i=0;i<6;i++)box(side,2.297,k*(.11+i*.32),3.49,.018,.036,0x6a5a51)
+    box(-.12,2.994,k*3.59,.66,1.204,.151,0x423a37)
+    const a=front-.089
+    for(const [h,c] of [[2.367,0xe7f5ff],[2.617,0xd92320]]){
+      const u=2.61*k,v=5.291*k
+      b.quad([a,h,u],[a,h,v],[a,h+.25,v],[a,h+.25,u],c)
+    }
+  }
+  for(let i=-2;i<=2;i++){
+    const d=i*2.112
+    box(front-.076,2.926,d,.083,.192,.368,0x027562)
+    for(const [v,y,w,h] of [[-.116,2.95,.067,.111],[.054,2.979,.019,.082],[.032,2.976,.082,.016]]){
+      box(front-.126,y,d+v,.016,h,w,0xe6fcfa)
+    }
+  }
+  return glass.finish(group,.21)
+}
+
 function centralSigns(group:Group,geometry:Batch){
   if(typeof document==='undefined')return
   const label=document.createElement('canvas')
@@ -170,18 +219,18 @@ function centralSigns(group:Group,geometry:Batch){
   c.font='italic 73px Arial'
   c.fillText('Central Railway Station',1673,341,655)
   c.fillRect(0,395,2048,117)
-  c.fillStyle='#0a72ae'
-  for(const x of [1,1932])c.fillRect(x,396,115,116)
-  c.fillStyle='white'
-  c.font='bold 86px Arial'
-  c.fillText('←',58,450)
-  c.fillText('→',1990,450)
+  for(const [i,symbol] of (['↑','bus','access','lift','→'] as const).entries()){
+    signSymbol(c,symbol,(i<2?i*117:1463+i*117),396,116,116)
+  }
   c.fillStyle='#172c42'
   c.font='bold 49px Arial'
-  for(const x of [283,1760])c.fillText('Ulos A–S',x,427)
+  for(const x of [396,1535])c.fillText('Ulos A–S',x,427)
   c.font='44px Arial'
-  for(const x of [283,1760])c.fillText('Ut  Exit',x,482)
-  c.fillText('Rautatieasema    Järnvägsstation    Railway station',1024,452,1130)
+  for(const x of [396,1535])c.fillText('Ut  Exit',x,482)
+  c.font='bold 46px Arial'
+  c.fillText('Päärautatieasema',946,427)
+  c.font='42px Arial'
+  c.fillText('Centralstationen    Central Railway Station',946,482,746)
   const map=new CanvasTexture(label)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
@@ -190,27 +239,27 @@ function centralSigns(group:Group,geometry:Batch){
     const d=width/2
     signs.quad([x,y,-d],[x,y,d],[x,y+h,d],[x,y+h,-d],0xffffff,undefined,1,(bottom-top-2)/512,1-(bottom-1)/512)
   }
-  face(-1.122,2.426,7.36,.32,284,395)
-  geometry.box(-3.74,2.52,0,.19,.95,7.64,0x2a292c)
-  for(const d of [-3.12,0,3.12])geometry.box(-3.74,3.47,d,.047,.68,.054,0x6a6d68)
-  face(-3.64,2.556,-7.56,.874,0,284)
-  face(-3.84,2.556,7.56,.874,284,512)
+  face(front-.093,2.367,5.24,.5,284,512)
+  face(-3.132,2.363,-7.16,.742,0,284)
+  const border=front-4.39
+  geometry.box(border,2.43,0,.19,.91,7.64,0x2a292c)
+  for(const d of [-3.12,0,3.12])geometry.box(border,3.34,d,.047,.84,.054,0x6a6d68)
+  face(border+.101,2.45,-7.56,.868,0,284)
+  face(border-.101,2.45,7.56,.868,284,512)
+  for(const k of [-1,1]){
+    const z=k*(doorHalf+.064)
+    signs.quad([front+1.86-k*1.79,2.367,z],[front+1.86+k*1.79,2.367,z],
+      [front+1.86+k*1.79,2.867,z],[front+1.86-k*1.79,2.867,z],0xffffff,undefined,1,226/512,1/512)
+  }
   geometry.box(centralBankRun+.02,rise+2.55,0,.23,1.93,8.48,0x262728)
   face(centralBankRun+.149,rise+2.61,-8.32,1.11,0,284)
   face(centralBankRun+.149,rise+3.74,-8.32,.66,284,395)
-  for(const k of [-1,1]){
-    const z=k*3.93
-    signs.quad([4.5-k*2.77,.84,z],[4.5+k*2.77,.84,z],[4.5+k*2.77,2.4,z],[4.5-k*2.77,2.4,z],
-      0xffffff,undefined,1,282/512,229/512)
-    signs.quad([4.5-k*2.79,2.473,z],[4.5+k*2.79,2.473,z],[4.5+k*2.79,2.79,z],[4.5-k*2.79,2.79,z],
-      0xffffff,undefined,1,109/512,118/512)
-  }
   const dispose=signs.finish(group)
   return ()=>{dispose();map.dispose()}
 }
 
 export function createMappedCentralBank(quality:'light'|'high',enclosed=false,streetSides?:ReadonlySet<CompassSide>,openNorthBalcony=false,upperBacking=true){
-  const group=new Group(),bank=createEscalator({run:centralBankRun,rise,width,quality,lanes:4})
+  const group=new Group(),bank=createEscalator({run:centralBankRun,rise,width,quality,lanes:4,skirt:'metal'})
   group.name='Rautatientori · mapped main escalators'
   bank.group.position.set(...centralBankFoot)
   bank.group.rotation.y=Math.atan2(-tz,tx)
@@ -230,7 +279,12 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   // exact same openings. No new panels close the active A or B mouths.
   const hallDoor=(side:number)=>side<0&&streetSides?.has('A')?[29.6,openNorthBalcony?38.94:34.3] as const:
     side>0&&streetSides?.has('B')?[28,32.4] as const:undefined
-  geometry.quad([-5,0,-side],[.02,0,-side],[.02,0,side],[-5,0,side],0xa7a4a0)
+  const apron=enclosed?-1.61:-5,y=enclosed?.008:0
+  geometry.quad([apron,y,-side],[.02,y,-side],[.02,y,side],[apron,y,side],0xa7a4a0)
+  if(enclosed)for(let i=0;i<24;i++){
+    const a=apron+i*.066
+    geometry.quad([a,y+.003,-side],[a+.013,y+.003,-side],[a+.013,y+.003,side],[a,y+.003,side],0x666465)
+  }
   const apronEnd=enclosed?end+.005:end+5
   geometry.quad([end-.02,rise,-side],[apronEnd,rise,-side],[apronEnd,rise,side],[end-.02,rise,side],0xa7a4a0)
   // The lower and upper aprons of the mapped square-side stair belong to
@@ -242,49 +296,37 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   if(sideBanks.length)group.add(...sideBanks.map(b=>b.group))
   let disposeBanner:(()=>void)|undefined
   if(enclosed){
-    const skin=0x9d8b7b,dark=0x343238
+    const skin=0x5c514b,dark=0x302d31
     const n=Math.ceil(end/1.1)
     for(let i=0;i<n;i++){
       const a=i*end/n,b=(i+1)*end/n
       const u=escalatorHeight(a,end,rise),v=escalatorHeight(b,end,rise)
       for(const k of [-1,1]){
         const d=k*3.65
-        geometry.quad([a,u-.55,d],[b,v-.55,d],[b,v+3.45,d],[a,u+3.45,d],skin,[.63,.69,.97,.98])
+        geometry.quad([a,u-.55,d],[b,v-.55,d],[b,v+3.47,d],[a,u+3.47,d],skin,[.63,.69,.97,.98])
+        const z=d-k*.012
+        geometry.quad([a,u+.59,z],[b,v+.59,z],[b,v+2.94,z],[a,u+2.94,z],0x28252b,[.96,.97,.42,.49])
+        geometry.box(a+.04,u+.598,d-k*.019,.015,2.33,.02,0x625a55)
         const e=d-k*.17
         geometry.quad([a,u+3.24,e],[b,v+3.24,e],[b,v+3.3,e],[a,u+3.3,e],0xfff0cf,[1.34,1.34,1.34,1.34])
       }
       geometry.quad([a,u+3.47,-3.65],[b,v+3.47,-3.65],[b,v+3.47,3.65],[a,u+3.47,3.65],dark,[.76,.86,.92,.72])
       geometry.box(a+.052,u+3.365,0,.074,.109,7.3,0x1f2227)
     }
+    const releaseGlass=lobby(geometry,group)
     for(const k of [-1,1]){
-      geometry.box(-.98,0,k*3.55,.18,3.41,.4,0x39464d)
+      geometry.box(centralBankBase/2,0,k*3.76,centralBankBase,4.19,.18,0x9a6b55)
+      geometry.box(-.071,3.375,k*1.83,.128,.81,3.66,0x343135)
+      for(const lane of [.9,2.7]){
+        const d=k*lane
+        geometry.box(-.113,3.094,d,.161,.253,.57,0x1d1b1b)
+        geometry.box(-.196,3.156,d,.021,.112,.12,k>0?0x54f5b5:0xf55144)
+        for(const z of [-.173,.173])geometry.box(-.196,3.182,d+z,.021,.067,.067,k>0?0x93ffbc:0xf9896c)
+      }
     }
-    // The operator photo shows opened leaves below a ribbed dark head and
-    // red names, not an opaque board where the stairs should be visible.
-    geometry.box(-.98,2.52,0,.24,1.66,7.44,0x222328)
-    geometry.box(-.98,2.53,0,.253,.205,7.46,0xca3026)
-    geometry.box(-.98,2.41,0,.255,.116,7.46,0xc0cfcc)
-    for(let i=0;i<78;i++)geometry.box(-1.111,2.77,(i-38.5)*.094,.026,1.41,.039,0x39383a)
-    for(const d of [-3.58,-1.8,0,1.8,3.58]){
-      for(const end of [-1.12,-.19])geometry.box(end,0,d,.055,2.41,.056,0x576369)
-      geometry.box(-.655,2.365,d,.94,.045,.055,0x697176)
-      geometry.box(-.655,.36,d,.94,.042,.054,0x677479)
-      geometry.box(-.42,1.05,d,.36,.065,.09,0xb3b6b0)
-    }
-    const outer=3.76
-    for(const k of [-1,1]){
-      const z=k*outer
-      geometry.box((centralBankBase-.98)/2,0,z,centralBankBase+.98,4.19,.18,0xc3b197)
-      geometry.box((centralBankBase-.98)/2,0,z+k*.093,centralBankBase+.98,.18,.036,0x625e58)
-      for(let x=-.88;x<centralBankBase;x+=.19)
-        geometry.box(x,.18,z+k*.093,.012,3.93,.014,0x9b8b73)
-      for(let y=.37;y<4.13;y+=.19)
-        geometry.box((centralBankBase-.98)/2,y,z+k*.094,centralBankBase+.98,.009,.015,0x9b8b73)
-      geometry.box(4.5,.75,z+k*.108,5.63,1.72,.1,0x4a4948)
-      geometry.box(4.5,2.47,z+k*.112,5.63,.32,.11,0xd02820)
-    }
-    geometry.box(centralBankBase,0,0,.18,4.21,outer*2,skin)
-    disposeBanner=centralSigns(group,geometry)
+    geometry.box(centralBankBase,0,0,.18,4.21,7.52,skin)
+    const releaseSigns=centralSigns(group,geometry)
+    disposeBanner=()=>{releaseGlass();releaseSigns?.()}
     const floor=rise,back=end+13,edge=13.2
     // Portal spans are in the main bank coordinate frame. They only cut
     // above the upper gallery floor; the lower hall retains its perimeter.
@@ -294,13 +336,15 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     const shaft=(k:number)=>streetSides?(hallDoor(k)?[k<0?29.6:28,39.6]:undefined):
       k<0?[end-7.4,end+2.55]:undefined
     const highSide=8.05,oldOuter=11.72
-    const stone=0x9c9b96, beam=0xa9a39a, lining=0x665d54, ceiling=0x69655e
+    const stone=0x9c9b96, beam=0xb6a99b, lining=0x665d54, ceiling=0x413c3a
     const square=(a:number,b:number,l:number,r:number,y:number,color:number)=>
       geometry.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],color)
     // Leave the actual staircase opening in the west of Kompassitaso.
     // The lower concourse shares one continuous floor with both banks'
     // mouths. The street approaches are still closed in this fixture.
     square(end+.005,back,-edge,edge,floor,stone)
+    const cap=escalatorHeight(end-9,end,rise)+3.53
+    geometry.box(end-9,cap,0,.17,floor+4.8-cap,7.41,lining)
     for(const k of [-1,1]){
       const [l,r]=k<0?[-edge,-3.7]:[3.7,edge]
       for(const [a,b,c,d] of kompassPanels([end-9,end+.005,l,r],openings)){
@@ -355,12 +399,12 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       const a=cuts[n-1],b=cuts[n],l=bands[v-1],r=bands[v]
       square(a,b,l,r,floor+(raised((a+b)/2,(l+r)/2)?6.6:4.8),ceiling)
     }
-    for(let d=-12.6;d<13;d+=2.1)
+    for(let d=-12.6;d<13;d+=1.05)
       for(let n=1;n<cuts.length;n++){
         const a=cuts[n-1],b=cuts[n]
         if(!raised((a+b)/2,d))geometry.box((a+b)/2,floor+4.52,d,b-a,.29,.17,beam)
       }
-    for(let u=end-8;u<back;u+=2.22)for(let v=1;v<bands.length;v++){
+    for(let u=end-8;u<back;u+=1.11)for(let v=1;v<bands.length;v++){
       const l=bands[v-1],r=bands[v]
       if(!raised(u,(l+r)/2))geometry.box(u,floor+4.52,(l+r)/2,.17,.29,r-l,beam)
     }
@@ -382,8 +426,14 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
           geometry.box(end-.26,floor+4.57,d,.074,.065,.83,0x41494b)
         }
         for(const z of [4.51,7.36]){
-          geometry.box(end+.68,floor,k*z,.64,4.53,.68,0x9a8f80)
-          for(const y of [.05,1.04,3.23])geometry.box(end+.68,floor+y,k*z,.665,.036,.705,0xaab3b4)
+          const ring=(i:number,r:number,y:number):Point=>[end+.68+r*Math.sin(i*Math.PI/12),floor+y,k*z+r*Math.cos(i*Math.PI/12)]
+          for(let i=0;i<24;i++){
+            const light=(v:number)=>.57+.56*Math.sin((v+5)*Math.PI/12)**2
+            const l=light(i),h=light(i+1)
+            for(const [a,b,r,tone] of [[0,.21,.344,0xaca59d],[.21,4.539,.331,0xc0ad9d]]){
+              geometry.quad(ring(i,r,a),ring(i+1,r,a),ring(i+1,r,b),ring(i,r,b),tone,[.86*l,.86*h,h,l])
+            }
+          }
         }
       }
     }else{

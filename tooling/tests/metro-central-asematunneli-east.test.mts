@@ -1,5 +1,5 @@
-import {approach,geometry,geometryDir,walkingRoom} from './fixtures/metro-geometry.mjs'
-import {centralBankContains,centralBankRun,centralBankWorld,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
+import {approach,geometry,geometryDir,platformModels,walkingRoom} from './fixtures/metro-geometry.mjs'
+import {centralBankContains,centralBankCut,centralLiftCuts,centralBankRun,centralBankWorld,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
 import {joinStationContact} from '../web/metro/access/street-portal.js'
 import type {Plan} from '../web/metro/access/passage.js'
@@ -13,7 +13,7 @@ import {railwayHallFrame,railwayHallJWalk} from '../web/metro/central/railway-ha
 import {createCentralKaivotaloAccess} from '../web/metro/central/kaivotalo-access.js'
 import {createCentralUpperAccess} from '../web/metro/central/upper-access.js'
 import {createEastNorthBalcony,northBalconyA} from '../web/metro/central/east-north-balcony.js'
-import type {Point} from '../web/metro/stations/frame.js'
+import {stationFrame,type Point} from '../web/metro/stations/frame.js'
 const [u,v]=asemaKThreshold.outward
 const k=(start:Point|readonly [number,number,number],off:number,d:number):Point=>
   [start[0]+u*off-v*d,start[1],start[2]+v*off+u*d]
@@ -204,7 +204,13 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
   const city=geometry(['-2_-1','-1_-1','-3_0'])
   const doors=createCentralStreetPortals('light',true,true,true,true,true,true,true,true,true,true)
   const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
-  const start=walkingRoom(city,doors,{contact:bank.contact,contains:centralBankContains})
+  const station=city.data.stations.find(s=>s.id==='1000103')!
+  const island=platformModels([station],'light',false,city.data.stations,new Map([[station.id,[centralBankCut(),...centralLiftCuts()]]]))
+  const start=walkingRoom(city,doors,{contact:bank.contact,contains:centralBankContains},island.obstacles)
+  const {world}=stationFrame(station)
+  const plan=([x,,z]:Point):Plan=>[x,z]
+  const deck=(x:number,z:number)=>plan(world([x,0,z]))
+  const flight=(s:number,lane:number)=>plan(centralBankWorld([s,0,lane]))
   const get=(letter:string)=>doors.find(d=>d.label===letter)!
   const source=city.ground.tiles.get('-2_-1')!
   try{
@@ -215,6 +221,15 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
         const door=get(letter),w=start(door,offset,offset<0?0:1,distance)
         w.walk(path)
         assert.ok(Math.abs(w.person.y-height)<.05,letter+' reached '+w.person.y)
+        if(height===-22){
+          const side=letter==='A'?-1:1,top=centralBankRun+3
+          const lane=offset<0?.9:2.7
+          w.walk([deck(82,side*11),deck(39,side*11),flight(-10,lane),flight(top,lane)])
+          assert.ok(Math.abs(w.person.y+4.2)<.05)
+          w.walk([flight(top,-lane),flight(-10,-lane),deck(39,-side*11),deck(84.32,-side*11),
+            deck(84.32,side*11),deck(82,side*11)])
+          assert.ok(Math.abs(w.person.y-height)<.05)
+        }
         w.walk(path.slice(0,-1).reverse())
         w.go(approach(door.threshold,distance,offset))
         assert.deepEqual(w.crossings,['in '+letter,'out '+letter])
@@ -235,6 +250,7 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
         [-302.3+offset,-54],[-308.6,-55.5],[-310+offset,-55.3],[-310+offset,-53.7],18,[-310+offset,-53.7],[-310+offset,-51.4]],.92)
     }
   }finally{
+    island.dispose()
     bank.dispose()
     for(const component of new Map(doors.map(d=>[d.group,d])).values())component.dispose()
   }
