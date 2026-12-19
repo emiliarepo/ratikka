@@ -30,7 +30,8 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
   const hint=upper?'Lippuhalli · Biljetthall':'Laituri · Plattform'
   const shaft=(a:number,b:number)=>[at(a,edge),at(a,end),at(b,end),at(b,edge)]
   const terrain=upper?footprint([shaft(-1.48,inclined?9:2.06)],f.base-.018,f.base+1.6).terrain:undefined
-  const water=upper&&!inclined?footprint([shaft(0,f.run)],lower,lower+3.1).water:undefined
+  const water=!inclined&&lower<.25&&f.base+3>0?
+    footprint([shaft(0,lower+3.1>0?f.run:2.06)],lower,f.base+3.1).water:undefined
   const cars=offsets.map((d,i)=>{
     sign.hanging(at(-.45,d),axis,f.base,1.97,'lift','lift',3.3)
     sign.hanging(at(f.run+.47,d),axis,lower,1.97,'lift','lift',3.25)
