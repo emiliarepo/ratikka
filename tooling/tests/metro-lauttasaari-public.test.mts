@@ -40,7 +40,7 @@ test('Gyldénintie keeps a flush vertical pair and two 45° cars below the hall'
     assert.ok(Math.abs(run-(head[1]-toe[1]))<.01,'Incline run '+run)
   }
 })
-test('The Otavantie stairs open in front of both lifts with clear sight across the glass drum',{skip:!geometryDir},()=>{
+test('The Otavantie stairs open in front of both lifts with room to walk beside the glazed drum',{skip:!geometryDir},()=>{
   const [s,d]=B.local(otavantieFirst.plan(otavantieFirst.sill(0),0))
   assert.ok(B.run-s>7&&B.run-s<9&&d< -5)
   const fixture=geometry(['-21_6','-20_5','-19_5'])
@@ -55,6 +55,12 @@ test('The Otavantie stairs open in front of both lifts with clear sight across t
       const ray=new Raycaster(eye,direction.clone().normalize(),.03,direction.length())
       assert.equal(ray.intersectObject(b.group,true).filter(h=>!(h.object as InstancedMesh<never,import('three').Material>).material.transparent).length,0)
     }
+    const w=walkingRoom(fixture,doors)(b,-.21)
+    const space=flat(B,B.run-3,5.45)
+    w.walk([[-3644.21,1112.12],[-3644.04,1116.15],[-3642.51,1120.17],flat(B,B.run+3,-5.24),
+      flat(B,B.run+4,5.45),space])
+    assert.ok(b.contains(w.at()))
+    assert.deepEqual(w.crossings,['in B'])
   }finally{doors[0].dispose();doors[1].dispose()}
 })
 for(const [id,path] of ['Gyldénintie','Otavantie','Lauttis west','Lauttis east','A first','A second','B first','B second'].entries()){
@@ -72,14 +78,15 @@ for(const [id,path] of ['Gyldénintie','Otavantie','Lauttis west','Lauttis east'
         const b:Plan[]=[[-3644.21,1112.12],[-3644.04,1116.15],[-3642.51,1120.17]]
         const entry:(Plan|number)[]=[approach(door.threshold,-.68,offset)]
         if(id===2||id===3)entry.push(...(id===2?[[-3628.873,1093.258] as Plan]:[[-3590.262,1092.837] as Plan,[-3608.617,1096.916] as Plan]),
-          [-3611.622,1097.256],[-3612.219,1099.137],...flight(M,out?0:1,o),[-3625.89,1101.397],[-3633.811,1102.731],[-3638.029,1108.060],[-3643.848,1110.701])
+          [-3611.622,1097.256],[-3612.219,1099.137],...flight(M,out?0:1,o),[-3625.89,1101.397],[-3633.811,1102.731],flat(B,B.run+3.85,-13.57))
         if(id===0)entry.push(...a,...flight(U,lane,o),[-3850.62,1190.07],[-3845.52,1190.44],[-3840.93,1191.35],...flight(L,lane,o),[-3808.8,1180.9])
-        else if(id<4)entry.push(...b,flat(B,B.run+2.35+o,-5.24),flat(B,B.run+4.9,B.lanesC[lane]),...flight(B,lane,o),[-3695.884,1146.106])
+        else if(id<4)entry.push(...(id===1?b:[]),flat(B,B.run+2.35+o,-5.24),flat(B,B.run+4.9,B.lanesC[lane]),...flight(B,lane,o),[-3695.884,1146.106])
         else if(west){
           const x=second?-3846.238:-3848.048,z=second?1210.201:1209.874,d=second?-5.43:-3.23
           entry.push(a[0],[-3849.3,1215.5],[x,1213],[x,z+1.58])
           if(second&&!out)entry.push(11)
-          entry.push([x+.09,z],11,[x+.09,z],[x,1207.5],[-3845.52,1190.44],[-3840.93,1191.35],flat(L,L.run+1,d),flat(L,L.run-1.1,d))
+          entry.push([x+.09,z],11,[x+.09,z],[x,1207.5],flat(U,3.43,-7.77),flat(L,L.run+9.68,-3.81),
+            flat(L,L.run+1.18,-3.81),flat(L,L.run+1,d),flat(L,L.run-1.1,d))
           if(second&&!out)entry.push(32)
           entry.push(flat(L,L.run-3,d+.08),32,flat(L,L.run-22.53,d+.08),flat(L,-.28,d+.26),flat(L,-4.3,d),flat(L,-4.3,.04))
         }else{
@@ -96,14 +103,12 @@ for(const [id,path] of ['Gyldénintie','Otavantie','Lauttis west','Lauttis east'
         return entry
       }
       const pathIn=route(false)
-      if(id>=4){
-        const passage=west?-4:-5
-        w.walk(pathIn.slice(0,passage))
-        const before=w.at()
-        w.resume()
-        assert.deepEqual(w.at(),before)
-        w.walk(pathIn.slice(passage))
-      }else w.walk(pathIn)
+      const passage=id<4?-8:west?-4:-5
+      w.walk(pathIn.slice(0,passage))
+      const before=w.at()
+      w.resume()
+      assert.deepEqual(w.at(),before)
+      w.walk(pathIn.slice(passage))
       assert.equal(w.crossings[0],'in '+door.label)
       assert.ok(Math.abs(w.person.y+25)<.01)
       w.go(west?[-3789.4,1177.28]:[-3712.42,1148.78])
