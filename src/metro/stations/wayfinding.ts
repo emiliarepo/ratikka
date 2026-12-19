@@ -90,9 +90,9 @@ function exitLetters(s:string){
   return groups.join(', ')
 }
 
-export function exitBoard(c:Paint,y:number,height:number,exit:Exit,arrow:Arrow,x=0,width=1024,cell=height,withAccess=false){
+export function exitBoard(c:Paint,y:number,height:number,exit:Exit,arrow:Arrow,x=0,width=1024,cell=height,withAccess:boolean|'escalator'=false){
   const [letters,fi,sv,connections=[]]=exit
-  const right=arrow==='→',icons:SignSymbol[]=[arrow,...(withAccess?['lift','access'] as const:[]),...connections]
+  const right=arrow==='→',icons:SignSymbol[]=[arrow,...(withAccess==='escalator'?['escalator'] as const:withAccess?['lift','access'] as const:[]),...connections]
   const icon=Math.min(cell,width/(icons.length+3.4)),pad=icon*.2
   c.fillStyle=paper
   c.fillRect(x,y,width,height)

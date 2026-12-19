@@ -1,4 +1,5 @@
 import {Group,Mesh,MeshBasicMaterial,type Texture} from 'three'
+import {islandOpenings} from './vestibule.js'
 import {aaltoSeating} from '../aalto/furniture.js'
 import {Batch,stationFrame,type Obstacle,type Point,type Station} from '../stations/frame.js'
 import {finishes,paint,signs} from '../stations/finishes.js'
@@ -107,7 +108,8 @@ function paving(frame:Frame,tiles:Batch,obstacles:Obstacle[]){
   const light=([x,,z]:Point)=>{
     const shade=Math.max(0,...seats.map(o=>Math.exp(-((x-o.x)**2+z*z)/(o.r+.14)**2)))
     const edge=half(x)-Math.abs(z)
-    return (1-.76*shade)*(.82+.22*Math.cos(x*.94+z*.3)**2+1.15*Math.exp(-((edge-1.62)**2)/2.3))
+    const spill=3.63*Math.exp(-((Math.min(x,length-x)-.67)**2)/.73)*(1-Math.min(1,Math.max(0,Math.abs(z)-3.36)))
+    return (1-.76*shade)*(.82+spill+.22*Math.cos(x*.94+z*.3)**2+1.15*Math.exp(-((edge-1.62)**2)/2.3))
   }
   const n=Math.round(length/.6)
   for(const s of sides)for(let i=0;i<n;i++){
@@ -140,20 +142,23 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
     const [a,,c]=world([x,0,z]);fixtures.push({stationId:station.id,x:a,z:c,radius})
   }
   const seats=aaltoSeating(frame,walls,group,station,line,block)
-  const exits=paint(1536,324,c=>{
-    c.scale(1.5,1.5)
-    for(const i of [0,1]){
-      const y=i*108
-      stationName(c,y,54,station.fi,station.sv)
-      const main=i?['A','Keilaniementori','Kägeluddstorget'] as const:['B','Keilaportti','Kägelporten'] as const
-      const side=i?['F','Keilasatama','Kägelhamnen'] as const:['G','Keilaranta  ·  15','Kägelstranden  ·  15'] as const
-      signSymbol(c,'lift',0,y+54,51,54)
-      signSymbol(c,'access',52,y+54,51,54)
-      exitBoard(c,y+54,54,main,'↑',104,460)
-      exitBoard(c,y+54,54,side,'↑',564,460)
+  const exits=paint(1472,512,c=>{
+    for(const i of [0,1,2,3]){
+      const south=i>=2,accessible=i%2===1,y=i*128,w=accessible?899:1440
+      stationName(c,y,64,station.fi,station.sv,w)
+      c.fillStyle='#fffcfb';c.fillRect(0,y+64,w,64)
+      const names=south?['A, F','Keilaniementie','Kägeluddsvägen','Keilasatama','Kägelhamnen']:
+        ['B, G','Keilaportti','Kägelporten','Keilaranta','Kägelstranden']
+      const col=accessible?504:610
+      exitBoard(c,y+64,64,[names[0],names[1],names[2]],'↑',0,col,64,accessible?true:'escalator')
+      c.fillStyle='#192127';c.textAlign='left';c.textBaseline='alphabetic'
+      c.font='650 23.68px Manrope,Arial';c.fillText(names[3],col,y+92,211)
+      c.font='450 23.68px Manrope,Arial';c.fillText(names[4],col,y+117,211)
+      signSymbol(c,'escapeUp',w-129,y+64,63,64)
+      signSymbol(c,'escape',w-64,y+64,64)
     }
   })
-  const wayOut=new Batch(world,exits)
+  const wayOut=new Batch(world,exits),glass=new Batch(world)
   paving(frame,floors,fixtures)
   obstacles.push(...fixtures)
   const reflection=lightWeave(frame,walls,high)
@@ -168,7 +173,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
         walls.quad(p(a,y,d),p(b,y,d),p(b,h,e),p(a,h,e),color,[lo,lo,hi,hi])
       }
       strip(-1.32,0,0,0,0x606468)
-      rock.quad(p(a,-1.32,-4.7),p(b,-1.32,-4.7),p(b,4.1,-4.7),p(a,4.1,-4.7),0x272429,[.78,.53,.46,.38],.44,1.35)
+      rock.quad(p(a,-1.32,-4.7),p(b,-1.32,-4.7),p(b,4.1,-4.7),p(a,4.1,-4.7),0x171719,[.78,.53,.46,.38],.44,1.35)
       strip(4.1,-4.7,4.1,.04,0x141215)
       strip(4.1,.04,2.35,.18,black)
       strip(2.35,.18,2.35,.27,0xffe6c6,1.43)
@@ -211,54 +216,72 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
   }
   for(const x of [0,length]){
     const f=x===0?1:-1,end=x+f*.45,edge=half(end)-.11
-    const centre=frame.local(station.entrances.find(e=>e.label===(x===0?'B':'A'))!.landing)[2]+.3
+    const origin=frame.local(station.entrances.find(e=>e.label===(x===0?'B':'A'))!.landing)[2]
+    const {bank,divider,lift,panels}=islandOpenings
     const panel=(l:number,r:number,y:number,h:number,colour:number,offset=0)=>{
       const u=end+offset*f
       walls.quad([u,y,l],[u,y,r],[u,h,r],[u,h,l],colour,[.6,.68,1.24,1.04])
     }
+    const l=origin+bank,r=origin+lift
     panel(-edge,edge,cap,ridge,black)
-    panel(-edge,edge,2.54,cap,0x38404a)
-    for(const [a,b] of [[-edge,centre-1.44],[centre+1.44,edge]]){
-      const count=Math.ceil((b-a)/1.16)
+    panel(l,r,3.43,cap,0x151c1d)
+    walls.quad([end,3.45,l],[end,3.45,r],[end-f*.75,3.45,r],[end-f*.75,3.45,l],0x383536)
+    for(const [a,b] of [[-edge,l],[r,edge]]){
+      const count=Math.ceil((b-a)/.76)
       for(let i=0;i<count;i++){
-        const l=a+i*(b-a)/count,r=a+(i+1)*(b-a)/count
-        panel(l,r,0,2.54,0x374b56)
-        panel(l+.065,r-.065,.19,2.52,i%3?0x526576:0x647987,.014)
-        panel(l+.065,r-.065,.19,.56,0x3f515e,.019)
-        panel(l+.135,l+.219,.21,2.49,0x819ca4,.022)
-        panel(r-.135,r-.11,.2,2.49,0x303a44,.021)
-        walls.box(end+.064*f,.79,r-.095,.062,.64,.035,metal)
-        panel(l+.12,l+.156,.2,2.51,0xafbdc4,.023)
-        panel(l+.065,r-.065,1.12,1.152,0xd6e0e0,.021)
-        blockEnd((l+r)/2,(r-l)*.5)
+        const u=a+i*(b-a)/count,v=a+(i+1)*(b-a)/count
+        panel(u,v,0,cap,0x141616)
+        panel(u+.012,v-.012,.15,cap,0x242526,.01)
+        panel(u+.022,v-.03,.22,.33,0x111215,.023)
+        const [px,,pz]=world([end,0,(u+v)/2])
+        obstacles.push({stationId:station.id,x:px,z:pz,radius:(v-u)*.5})
+      }
+      panel(a,b,2.52,3.05,0x111317,.046)
+      panel(a,b,2.56,2.79,0xfffcfa,.062)
+      panel(a,b,2.79,3.02,0xd52224,.062)
+    }
+    for(let i=0;i<8;i++){
+      const a=l+i*1.1,b=a+1.1
+      panel(a+.012,b-.012,3.44,cap-.04,i%4===0||i>5?0x405558:0x273337,.013)
+      panel(a+.033,b-.026,3.51,3.68,0x1e2d30,.023)
+      panel(a+.031,a+.042,3.57,cap-.04,0x879597,.024)
+      panel(a+.018,b-.032,4.79,4.804,0x647677,.025)
+    }
+    for(const d of panels){
+      const z=origin+d,far=end-f*.84
+      if(d!==2.4)walls.box(end-.29*f,0,z,.58,3.45,.086,black)
+      walls.box(end,0,z,.135,2.59,.094,black)
+      walls.box(end+f*.08,.02,z,.019,2.55,.032,0x818b8b)
+      walls.box(far,0,z,.061,2.48,.064,0x383c3e)
+      for(const h of [.015,2.4])walls.box((end+far)/2,h,z,.84,.079,.079,black)
+      walls.box(far+f*.083,.79,z,.04,.62,.094,0xa2aaa8)
+      glass.quad([end,.08,z],[far,.08,z],[far,2.41,z],[end,2.41,z],0x769ca3)
+      for(const k of [.1,.45,.79]){
+        const [px,,pz]=world([end-k*f,0,z])
+        obstacles.push({stationId:station.id,x:px,z:pz,radius:.075})
       }
     }
-    function blockEnd(z:number,r:number){
-      const [a,,b]=world([end,0,z]);obstacles.push({stationId:station.id,x:a,z:b,radius:r})
+    for(const [i,[start,finish]] of [[bank,divider],[divider,lift]].entries()){
+      const a=origin+start,b=origin+finish,ux=end+f*.097
+      const p=(height:number,t:number):Point=>[ux,height,f>0?b-t*(b-a):a+t*(b-a)]
+      const row=(x?2:0)+i
+      panel(a,b,2.51,3.06,black,.063)
+      walls.box(end-.015*f,2.53,(a+b)/2,.145,.49,b-a-.02,0x2a2a2c)
+      const inner=(y:number,t:number):Point=>[end-f*.11,y,f>0?a+t*(b-a):b-t*(b-a)]
+      sign(inner(2.545,0),inner(2.545,1),.48,atlas.ribbon(f,a,0))
+      wayOut.quad(p(2.545,0),p(2.545,1),p(3.025,1),p(3.025,0),0xffffff,
+        [1.12,1.12,1.12,1.12],(i?898:1439)/1472,127/512,(384.5-128*row)/512)
+      glass.quad(p(3.06,0),p(3.06,1),p(3.44,1),p(3.44,0),0x6f8587)
+      walls.box(end,2.489,(a+b)/2,.183,.022,b-a-.1,0xfffaeb)
+      walls.box(end,2.455,(a+b)/2,.073,.035,.87,0x202327)
+      for(const post of [a+.24,b-.24])walls.box(end,3.05,post,.075,.42,.065,0x282728)
     }
-    for(let j=-6;j<6;j++){
-      const l=j*edge/6
-      panel(l+.025,l+edge/6-.025,3.24,cap-.025,j%3?0x596566:0x55626d,.012)
-      panel(l+.05,l+edge/6-.05,3.32,3.51,0x9ca5a5,.017)
-      panel(l+.07,l+edge/6-.07,4.52,4.56,0x454954,.017)
-      if(j%2)panel(l+.22,l+.245,3.55,cap-.05,0x919495,.017)
-    }
-    for(const k of sides){
-      walls.box(end+.036*f,0,centre+k*1.47,.2,2.53,.125,metal)
-      walls.box(end+.15*f,.02,centre+k*1.47,.043,2.47,.044,0xf2f5ee)
-      panel(k*3.1,k*edge,2.567,2.88,0xf6faff,.09)
-      panel(k*3.1,k*edge,2.88,3.19,0xdb1c1c,.09)
-    }
-    const p=(y:number,z:number):Point=>[end+.1*f,y,z*f]
-    wayOut.quad(p(2.567,3.1),p(2.567,-3.1),p(3.19,-3.1),p(3.19,3.1),0xffffff,
-      [1.12,1.12,1.12,1.12],1,.49,x?.005:.505)
-    walls.box(end+.085*f,2.513,0,.2,.05,edge*2,black)
-    walls.box(end+.13*f,2.505,centre,.093,.008,2.86,0xfffcde)
   }
+  const panes=glass.finish(group,.29)
   const releases=[walls,rock,labels,wayOut,floors].map(b=>b.finish(group))
   polish(group,frame,reflection)
   return {group,centre:frame.centre,dispose(){
     releases.forEach(done=>done())
-    seats();exits.dispose();atlas.map.dispose();stone.dispose();reflection.dispose()
+    panes();seats();exits.dispose();atlas.map.dispose();stone.dispose();reflection.dispose()
   }}
 }

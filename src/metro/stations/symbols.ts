@@ -1,10 +1,10 @@
 export const metroRed='#d91f20',signBlue='#007ac9'
 export type Arrow='↑'|'←'|'→'|'↓'
 export type Connection='tram'|'bus'|'trunk'|'rail'|'taxi'
-export type SignSymbol=Arrow|Connection|'camera'|'M'|'lift'|'access'|'tickets'
+export type SignSymbol=Arrow|Connection|'camera'|'escalator'|'escape'|'escapeUp'|'M'|'lift'|'access'|'tickets'
 
 export function signSymbol(c:CanvasRenderingContext2D,s:SignSymbol,x:number,y:number,w:number,h=w){
-  const bg=s==='M'?metroRed:s==='trunk'?'#ff6319':s==='tram'?'#00985f':s==='rail'?'#8c4799':signBlue
+  const bg=s==='escape'||s==='escapeUp'?'#009c59':s==='M'?metroRed:s==='trunk'?'#ff6319':s==='tram'?'#00985f':s==='rail'?'#8c4799':signBlue
   c.save()
   c.translate(x,y)
   c.scale(w/100,h/100)
@@ -47,6 +47,19 @@ export function signSymbol(c:CanvasRenderingContext2D,s:SignSymbol,x:number,y:nu
     line(6,44,41,62,41)
     c.lineWidth=6
     c.beginPath();c.arc(42,65,21,.14,4.18);c.stroke()
+  }else if(s==='escalator'){
+    disc(38,20,7)
+    line(12,38,34,38,54)
+    line(6,16,65,28,65,70,23,85,23,88,26,88,38,85,41,77,41,35,83,16,83,12,79,12,69,16,65)
+  }else if(s==='escape'){
+    c.fillRect(13,10,57,79)
+    c.fillStyle=c.strokeStyle=bg
+    disc(42,27,6)
+    line(11,40,41,33,57)
+    line(6,20,48,25,38,41,36,53,49,60,48)
+    line(7,33,58,27,71,16,76)
+    line(7,35,56,52,61,52,81)
+    c.fillStyle=white;c.fillRect(6,87,87,3)
   }else if(s==='camera'){
     c.beginPath()
     c.moveTo(12,40)
@@ -83,7 +96,7 @@ export function signSymbol(c:CanvasRenderingContext2D,s:SignSymbol,x:number,y:nu
     c.fillRect(l+6,t+9,r-l-12,47-t+9)
     for(const v of [l+10,r-10])disc(v,b-11,4)
   }else{
-    const dx=s==='←'?-1:s==='→'?1:0,dy=s==='↑'?-1:s==='↓'?1:0
+    const dx=s==='←'?-1:s==='→'?1:0,dy=s==='↑'||s==='escapeUp'?-1:s==='↓'?1:0
     line(8,50-27*dx,50-27*dy,50+27*dx,50+27*dy)
     line(8,50-27*dy,50+27*dx,50+27*dx,50+27*dy,50+27*dy,50-27*dx)
   }

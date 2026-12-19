@@ -4,7 +4,7 @@ import {keilaniemiDoors,keilaniemiGroup} from '../web/metro/access/native-keilan
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
 import {keilaEnd} from '../web/metro/keilaniemi/native.js'
 import {radians,slide} from '../web/metro/keilaniemi/geometry.js'
-import {approach,geometry,geometryDir,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
+import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import type {Plan} from '../web/metro/access/passage.js'
 
 const tiles=['-34_-3','-34_-4']
@@ -14,7 +14,8 @@ test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to 
   const doors=withStationCanvas(()=>keilaniemiGroup.build('light',data.stations,{vuorikatuCover:false}))
   bindNativeStreetDoors(keilaniemiDoors,doors)
   for(const key of tiles)ground.tiles.set(key,await doors[0].fitTile!(ground.tiles.get(key)!))
-  const start=walkingRoom(fixture,doors)
+  const model=platformModels([data.stations[2]],'light',false,data.stations)
+  const start=walkingRoom(fixture,doors,undefined,model.obstacles)
   const cross=new Map<string,(Plan|number)[]>()
   for(const door of doors){
     const north='BG'.includes(door.label)
@@ -33,11 +34,12 @@ test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to 
       if(!lift)cross.set(door.label,route)
       walk.walk(route)
       assert.equal(walk.person.y,north?-2.2:-1.1)
-      const lower:(Plan|number)[]=lift?[m(47,6.1),m(44,6.1),m(41,6.1),22,m(41,6.1),m(5.5,6.1),m(5.5,1.5)]:
+      const lower:(Plan|number)[]=lift?[m(47,6.1),m(44,6.1),m(41,6.1),22,m(41,6.1),m(5.5,6.1)]:
         [m(45,1.5),m(5.5,1.5)]
-      walk.walk([...lower,m(4,.3),m(-2,.3)])
+      const lane=lift?6.1:.3
+      walk.walk([...lower,m(4,lane),m(-2,lane)])
       assert.equal(walk.person.y,station.platform[0][1])
-      walk.walk([m(4,.3),...lower.reverse(),...route.slice().reverse(),approach(door.threshold,1.6,lift?-.4:.4)])
+      walk.walk([m(4,lane),...lower.reverse(),...route.slice().reverse(),approach(door.threshold,1.6,lift?-.4:.4)])
       assert.deepEqual(walk.crossings,['in '+door.label,'out '+door.label])
     }
   }
@@ -50,12 +52,13 @@ test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to 
   }
   const walk=start(doors[0],.35)
   const m=(s:number,d:number)=>slide([-6488.611,-591.374],radians(202.5),s,d)
-  walk.walk([...cross.get('A')!,m(45,1.5),m(5.5,1.5),m(5.5,6.1),m(39.3,6.1)])
+  walk.walk([...cross.get('A')!,m(45,1.5),m(5.5,1.5),m(2,1.5),m(2,6.1),m(39.3,6.1)])
   const before=walk.at()
   walk.lift(22)
   assert.equal(walk.person.y,before[1])
   walk.walk([m(41,6.1),22,m(44,6.1)])
   assert.equal(walk.person.y,-1.1)
+  model.dispose()
   doors[0].dispose()
 })
 

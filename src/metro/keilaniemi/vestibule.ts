@@ -38,3 +38,5 @@ export function glazedVestibule(north:boolean,door:StreetThreshold){
   return {rim,mouth,door,notice,blocksNotice,inside,blocks,limit,back,terrain:cuts.terrain}
 }
 export type GlazedVestibule=ReturnType<typeof glazedVestibule>
+
+export const islandOpenings={bank:-1.2,divider:4.4,lift:7.6,panels:[-1.11,2.4,4.4,7.51]} as const
