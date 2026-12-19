@@ -4,9 +4,10 @@ import {Raycaster,Vector3} from 'three'
 import {createRedi} from '../web/landmarks/redi/index.js'
 import {geometry,geometryDir,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {kalaStreetGroup} from '../web/metro/access/native-kalasatama.js'
-import {createM300,M300_DOORS,M300_DOOR_WIDTH} from '../web/metro/m300/index.js'
+import {createMetroTrain} from '../web/metro/m300/index.js'
+import {stockGeometry} from '../web/metro/stock.js'
 import {createKalasatama} from '../web/metro/kalasatama/index.js'
-import {kalaWorld} from '../web/metro/kalasatama/street-a.js'
+import {kalaLocal,kalaWorld} from '../web/metro/kalasatama/street-a.js'
 import type {Plan} from '../web/metro/access/passage.js'
 
 function at(u:number,v:number):Plan{
@@ -119,8 +120,8 @@ test('the REDI shell leaves the B doorway, north lift lobby and both escalator b
   const {doors,deck,redi,dispose}=room()
   const roots=[doors[0].group,deck.group,redi.group]
   for(const group of roots)group.updateMatrixWorld(true)
-  function clear(a:Plan,b:Plan,y:number,end=y){
-    const from=new Vector3(a[0],y+1.55,a[1]),to=new Vector3(b[0],end+1.55,b[1])
+  function clear(a:Plan,b:Plan,y:number,end=y,height=1.55){
+    const from=new Vector3(a[0],y+height,a[1]),to=new Vector3(b[0],end+height,b[1])
     const ray=new Raycaster(from,to.clone().sub(from).normalize(),.01,from.distanceTo(to)-.01)
     const hits=ray.intersectObjects(roots,true).filter(h=>h.object.visible&&h.object.parent?.visible)
     assert.equal(hits.length,0,'Obstruction from '+a+' to '+b+' in '+hits[0]?.object.parent?.name)
@@ -140,6 +141,13 @@ test('the REDI shell leaves the B doorway, north lift lobby and both escalator b
     for(const d of [-.74,.74]){
       clear(at(114,41.5+d),at(123.75,41.5+d),13.3,8.12)
       clear(at(114,45+d),at(123.75,45+d),3.05,8.12)
+    }
+    for(const [bay,pole,side] of [[141,2.47,1],[163,29.71,-1]]){
+      for(const x of [bay-5,bay,bay+2])clear(at(x,pole-side),at(x,pole+side*.12),12.86,12.86,1.08)
+    }
+    for(const offset of [-.54,.54]){
+      for(const z of [-6.86,-27.2])clear(at(26,z+offset),at(48.5,z+offset),8.12,8.12,2.01)
+      clear(at(26+offset,-27),at(26+offset,7),8.12,8.12,2.01)
     }
     clear(at(-33,-26),at(-33,-17.3),3.97,3.741)
     clear(at(-33,-17.3),at(-24.48,-17.3),3.741)
@@ -179,6 +187,8 @@ test('A, B and REDI leave room for an off-centre walk but stop at frames, reader
     assert(!allowed(-26.7,3.741,-18.48))
     assert(allowed(-21.59,3.741,-16.03))
     assert(!allowed(-21.59,3.741,-15.8))
+    assert(!allowed(23.29,3.19,-17.2))
+    assert(!allowed(59.12,3.19,-16.3))
     assert(allowed(19.94,3.19,-7.72))
     assert(!allowed(19.94,3.19,-7.53))
     assert(allowed(-33.87,3.97,-23.8))
@@ -262,27 +272,29 @@ for(const [z,gallery,outer,letter] of [[-24.2,-27.5,-27.1,'D'],[-3.86,-7.2,-8.63
   })
 }
 
-test('both A stairs reach the open train doors and lead back to the pavement after alighting',{skip:!geometryDir},()=>{
+for(const dwell of [51831,25491,63891])test('both A stairs and REDI banks reach the train and lead back to the pavement after alighting at '+dwell,{skip:!geometryDir},()=>{
   const {doors,deck,redi,start,service,dispose}=withStationCanvas(room)
-  const dwell=51831
   const trains=service.routes.map(route=>{
     const station=route.stations.findIndex(s=>s.id===doors[0].station)
     const frame=route.at(dwell).find(f=>f.stop===station&&f.doors===1)
     assert(frame)
     const {line,fi,sv}=frame.run.trip
-    const model=withStationCanvas(()=>createM300({line,fi,sv}))
+    const stock=frame.run.stock,geometry=stockGeometry(stock)
+    const model=withStationCanvas(()=>createMetroTrain({stock,line,fi,sv}))
+    assert.equal(route.stops[station].side,'right')
     model.update(frame.path??route,frame.s,frame.doors,route.stops[station].side)
-    return {model,frame}
+    return {model,frame,geometry}
   })
   const roots=[doors[0].group,deck.group,redi.group,...trains.map(t=>t.model.group)]
   for(const root of roots)root.updateMatrixWorld(true)
   try{
     for(const direction of [0,1] as const){
       const north=direction===1,d=north?-.22:.22
-      for(const j of M300_DOORS.keys()){
-        const {x,y,z,tx,tz}=trains[direction].model.door(j,'right')
+      const {geometry,model}=trains[direction]
+      const openings=geometry.doors.map((_,j)=>model.door(j,'right'))
+      for(const [j,{x,y,z,tx,tz}] of openings.entries()){
         for(const offset of [-.5,.5]){
-          const point=new Vector3(x,y+.1,z).addScaledVector(new Vector3(tx,0,tz),offset*M300_DOOR_WIDTH)
+          const point=new Vector3(x,y+.1,z).addScaledVector(new Vector3(tx,0,tz),offset*geometry.doorWidth)
           point.addScaledVector(new Vector3(-tz,0,tx),.082)
           const floor=new Raycaster(point,new Vector3(0,-1,0),0,.2)
           const hits=floor.intersectObjects([deck.group,redi.group],true)
@@ -293,27 +305,40 @@ test('both A stairs reach the open train doors and lead back to the pavement aft
       const x=north?-24.58:-24.43,far=north?-29.92:-30.16
       const low=(north?-21.535:-2.865)+d,high=(north?-23.135:-4.669)+d
       const flight=[at(x,low),at(far,low),at(far,high),at(x,high)]
-      const platform=north?-19.58:-8.32,door=-24.05+d
-      const aisle=[at(-24.4,north?-16.6:-10.57),...flight,...flight,
-        at(x,north?-20.3:-6),at(door,platform)]
+      const platform=north?-19.58:-8.32
+      const along=openings.map(p=>kalaLocal([p.x,p.y,p.z])[0])
+      function boardAndAlight(w:ReturnType<typeof start>,landing:number){
+        const door=along.reduce((a,b)=>Math.abs(a-landing)<Math.abs(b-landing)?a:b)+d
+        w.go(at(door,platform))
+        assert.equal(w.j.direction,direction)
+        for(let i=0;i<65*60&&w.j.clock<dwell;i++)w.step()
+        const from=new Vector3(...kalaWorld([door,14.87,platform]))
+        const to=new Vector3(...kalaWorld([door,14.87,north?-15.95:-12.1]))
+        const ray=new Raycaster(from,to.clone().sub(from).normalize(),0,from.distanceTo(to))
+        assert(!ray.intersectObjects(roots,true).some(hit=>hit.object.visible&&hit.object.parent?.visible))
+        const gap=Math.atan2(to.x-w.person.x,w.person.z-to.z)-w.person.bearing
+        const forward=Math.cos(gap),right=Math.sin(gap)
+        for(let i=0;i<120&&w.j.mode==='walk';i++)w.step({forward,right})
+        assert.equal(w.j.mode,'ride')
+        assert.equal(w.j.train?.run,trains[direction].frame.run)
+        for(let i=0;i<60;i++)w.step()
+        for(let i=0;i<120&&w.j.mode==='ride';i++)w.step({forward:-forward,right:-right})
+        assert.equal(w.j.mode,'walk')
+        w.go(at(door,platform))
+      }
+      const aisle=[at(-24.4,north?-16.6:-10.57),...flight,...flight,at(x,north?-20.3:-6)]
       const w=start(doors[north?0:1],d*2,north?0:1,2,dwell-37)
       w.walk(aisle)
-      assert.equal(w.j.direction,direction)
-      for(let i=0;i<37*60&&w.j.clock<dwell;i++)w.step()
-      const from=new Vector3(...kalaWorld([door,14.87,platform]))
-      const to=new Vector3(...kalaWorld([door,14.87,north?-15.95:-12.1]))
-      const ray=new Raycaster(from,to.clone().sub(from).normalize(),0,from.distanceTo(to))
-      assert(!ray.intersectObjects(roots,true).some(hit=>hit.object.visible&&hit.object.parent?.visible))
-      const gap=Math.atan2(to.x-w.person.x,w.person.z-to.z)-w.person.bearing
-      const forward=Math.cos(gap),right=Math.sin(gap)
-      for(let i=0;i<120&&w.j.mode==='walk';i++)w.step({forward,right})
-      assert.equal(w.j.mode,'ride')
-      assert.equal(w.j.train?.run,trains[direction].frame.run)
-      for(let i=0;i<60;i++)w.step()
-      for(let i=0;i<120&&w.j.mode==='ride';i++)w.step({forward:-forward,right:-right})
-      assert.equal(w.j.mode,'walk')
+      boardAndAlight(w,x)
       w.walk([...aisle.reverse(),at(-19.1,north?-16.78:-10.8)])
       assert.deepEqual(w.crossings,['in A','out A'])
+      const mall=start(doors[4],d*2,north?0:1,2,dwell-65)
+      const z=north?-24.2:-3.86
+      mall.walk([at(61.5,-19.05),at(61.5,z-.74+d),at(37.51,z-.74+d),at(35,z),at(35,platform)])
+      mall.resume()
+      boardAndAlight(mall,35)
+      mall.walk([at(35,platform),at(35,z),at(37.51,z+.74+d),at(61.5,z+.74+d),at(61.5,-19.06),at(96,-19.25)])
+      assert.deepEqual(mall.crossings,['in C/D','out C/D'])
     }
   }finally{
     for(const {model} of trains)model.dispose()
