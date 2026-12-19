@@ -10,6 +10,7 @@ import {gunzipSync as gzip} from 'node:zlib'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {Ground,hydrate} from '../web/core/spatial.js'
+import {M300_DOORS} from '../web/metro/m300/geometry.js'
 import {MetroJourney} from '../web/metro/journey.js'
 import {metroService} from '../web/metro/service.js'
 import {stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
@@ -190,6 +191,8 @@ test('Kamppi A–D and four vertical cars return through the original pavement c
   const plan=([x,,z]:Point):XY=>[x,z]
   const west=(s:number,d:number)=>plan(kamppiWorld([s,0,d]))
   const east=(s:number,d:number)=>plan(narinkkaWorld([s,0,d]))
+  const frame=stationFrame(station)
+  const deck=(x:number,z:number)=>plan(frame.world([x,0,z]))
   for(const d of doors)for(const direction of [0,1] as const){
     const v=direction?.32:-.32,offset=v*.43
     const path=(p:XY)=>east(p[0],p[1])
@@ -207,6 +210,18 @@ test('Kamppi A–D and four vertical cars return through the original pavement c
       w.walk([east(end+2,centre-1.08+offset),east(-48,centre-1.08+offset),...bank])
     }else w.walk(route)
     assert.equal(w.person.y,-15)
+    if(d.label==='A'){
+      const service=city.service.routes[direction]
+      const stop=service.stops.find(s=>s.station===kamppiStation)!
+      const side=stop.side==='left'?1:-1
+      const boarding=M300_DOORS.map(d=>{
+        const p=service.pose(stop.s+d)
+        return [p.x+side*p.tz*2.86,p.z-side*p.tx*2.86] as const
+      })
+      const k=direction?-1:1
+      if(direction)boarding.reverse()
+      w.walk([deck(21,-6),deck(21,k*14),...boarding,deck(83,k*15.46),deck(83,-k*14),deck(21,-k*14),deck(21,-6),bank[2]])
+    }
     w.walk([...route.slice(0,-1).reverse(),outside])
     assert.deepEqual(w.crossings,['in '+d.label,'out '+d.label])
     const ride=start(d,v,direction,d.label==='A'?2.48:1.75)
@@ -221,6 +236,11 @@ test('Kamppi A–D and four vertical cars return through the original pavement c
     assert.equal(d.contact.advanceSupport?.(call,26),undefined)
     ride.walk([...approachPath,26,car,26,...bottom])
     assert.equal(ride.person.y,-15)
+    if(d.label==='D'||d.label==='A'){
+      const path=d.label==='D'?[deck(101.84,-2.62),deck(101.84,.32),deck(84,.32),deck(84,13)]:
+        [deck(16,frame.local(kamppiWorld([53,-15,z]))[2]),deck(16,-14)]
+      ride.walk([...path,...path.slice(0,-1).reverse(),bottom[1]])
+    }
     ride.walk([bottom[0],car,26,...approachPath.reverse(),outside])
     assert.deepEqual(ride.crossings,['in '+d.label,'out '+d.label])
   }

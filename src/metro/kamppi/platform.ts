@@ -1,0 +1,387 @@
+import {Batch,type Point} from '../stations/frame.js'
+import {paint} from '../stations/finishes.js'
+import type {PlatformInterior} from '../stations/interior.js'
+import {cavern,coreEnd,coreHalf,coreStart,east,west} from './cavern.js'
+import {contactShadows} from './materials.js'
+import {graphics,type PrintPanel} from './graphics.js'
+
+const iron=0x323135,red=0xd32d1d,steel=0xa9a7a5,white=0xfffaeb
+const sides=[-1,1]
+const posters=['blue','leaf','dusk'] as const
+const bell=(n:number)=>Math.exp(-n*n)
+
+function paving({group,frame:{length,world,half},maps,high,solid}:PlatformInterior){
+  const stone=paint(512,512,c=>{
+    c.fillStyle='#fffcf8';c.fillRect(0,0,512,512)
+    c.globalAlpha=.33;c.drawImage(maps.stone.image,0,0)
+    c.globalAlpha=.2;c.fillStyle='#726658'
+    for(let i=0;i<512;i+=64){
+      c.fillRect(i,0,1.3,512);c.fillRect(0,i,512,1.3)
+    }
+  })
+  const floor=new Batch(world,stone,undefined,([x,,z])=>[x/2.56,z/2.56])
+  const fall=(x:number,z:number)=>{
+    const lamps=Math.abs(z)-13.81
+    const l=.36+.137*bell(lamps/3.3)+.12*bell(lamps/1.88)
+    const gleam=bell((Math.abs(lamps)-1.65)/.24)*(.298+.136*Math.cos(x*4.18))
+    const crossing=(bell((x-22)/7)+bell((x-84)/6))*.27
+    const shadow=bell((Math.abs(z)-coreHalf)/.54)*(1-crossing*2.35)
+    const entrance=x<14?bell((x-west)/2.32):bell((x-east)/2.04)
+    const shade=entrance*(z<8.5&&z> -15?.32:.09)
+    return (l+crossing+gleam+.14*bell((Math.abs(z)-9.8)/.71))*(1-.65*shadow)*(1-shade)
+  }
+  for(const k of sides){
+    const cuts=[0,7.94,8.4,8.64,9.23,9.9,10.96,11.67,12,12.16,12.37,12.68,13.85,14.95,15.31,15.46,15.65]
+    const n=high?160:80
+    for(let i=0;i<n;i++){
+      const a=i*length/n,b=(i+1)*length/n
+      const band=(l:number,r:number,c:number,edge=false)=>{
+        const p=(x:number,w:number):Point=>[x,0,k*(edge?half(x)-w:w)]
+        const q=[p(a,l),p(b,l),p(b,r),p(a,r)] as const
+        floor.quad(...q,c,q.map(([x,,z])=>fall(x,z)))
+      }
+      for(let j=1;j<cuts.length;j++)band(cuts[j-1],cuts[j],0xfff8ef)
+      const p=(x:number,d:number):Point=>[x,0,k*(half(x)-d)]
+      const q:Point[]=[[a,0,k*15.65],[b,0,k*15.65],p(b,.88),p(a,.88)]
+      floor.quad(q[0],q[1],q[2],q[3],0xfff8ef,q.map(([x,,z])=>fall(x,z)))
+      band(.88,.77,0xf2bc59,true)
+      band(.77,.43,0x444348,true)
+      band(.43,0,0xfaf3ec,true)
+    }
+    for(let x=6;x<length;x+=12)solid.box(x,.002,k*10.47,.23,.004,.23,0x73706b)
+  }
+  const free=floor.finish(group)
+  return ()=>{free();stone.dispose()}
+}
+
+function tracks({frame:{length,half},solid:b,sign,boards}:PlatformInterior,k:number,print:PrintPanel){
+  const p=(x:number,y:number,d=0):Point=>[x,y,k*(21.55-d)]
+  const band=(y:number,h:number,c:number,d=0,g=.9)=>{
+    b.quad(p(0,y,d),p(length,y,d),p(length,y+h,d),p(0,y+h,d),c,[g*.65,g*.65,g,g])
+  }
+  band(-1.6,4.64,0x655f59)
+  band(.32,1.91,0x393638,.03)
+  band(2.26,.33,0xf5f1e7,.09,1.16)
+  band(2.59,.34,red,.09)
+  band(-.65,.125,0xdbad49,.095)
+  for(const y of [-.32,-.21,.17,2.2,2.96])band(y,.05,iron,.081)
+  const edge=(x:number,y:number):Point=>[x,y,k*half(x)]
+  b.quad(edge(0,0),edge(length,0),edge(length,-1.58),edge(0,-1.58),0x6a6661,[1,1,.24,.24])
+  for(let i=0;i<10;i++){
+    const m=i*12+6
+    sign(p(m+k*3.13,2.26,.111),p(m-k*3.13,2.26,.111),.67,boards.ribbon(k,m,0))
+    if(i%3===1)sign(p(m+k*2.6,.68,.099),p(m-k*2.6,.68,.099),1.08,boards.diagram)
+    else for(let j=0;j<20;j++){
+      const x=m-2.85+j*.285
+      b.quad(p(x,.39,.045),p(x+.274,.39,.045),p(x+.274,2.1,.045),p(x,2.1,.045),0x6a6866,[.43,.44,.68,.66])
+    }
+    for(const s of sides){
+      const x=m+s*4.3
+      for(const d of i%3===1?[]:s<0?[-.71,.71]:[0]){
+        const u=x+d
+        b.box(u,.48,k*21.48,1.4,1.65,.07,0x898581)
+        print(posters[(i+(s>0?1:0)+(d>0?1:0))%3],p(u+k*.652,.52,.123),p(u-k*.652,.52,.123),1.56)
+      }
+      b.box(x,-.61,k*21.415,.063,1.06,.062,iron)
+    }
+  }
+  for(const [x,s] of [[0,1],[length,-1]]){
+    const inner=k<0?(x===0?12.03:15.02):coreHalf,z=half(x)
+    const face=(w:number,y:number,d=.01):Point=>[x+s*d,y,w*k]
+    b.quad(face(inner,0),face(z,0),face(z,4.15),face(inner,4.15),0x71675d,[.44,.27,.54,.79])
+    for(let t=inner+.27;t<z-.06;t+=.61)b.box(x+s*.045,0,k*t,.065,2.73,.039,0x4a4745)
+    b.box(x+s*.063,2.39,k*(z+inner)/2,.083,.32,z-inner,red)
+    b.box(x+s*.087,0,k*(z-.74),.128,2.31,1.26,0x333333)
+    b.box(x+s*.155,.11,k*(z-.74),.028,2.08,1.16,0x77736a)
+    b.box(x+s*.176,1.67,k*(z-.74),.024,.23,.37,0xf8eede)
+    b.box(x+s*.08,0,k*(z-.118),.16,3.06,.24,iron)
+    b.box(x+s*.08,1.885,k*(z-.118),.174,.135,.158,0xff4733)
+    for(let j=0;j<20;j++){
+      const a=z+4.7*j/20,r=a+4.7/20
+      const h=(w:number)=>4.13-.19*(w-z-2.35)**2
+      b.quad(face(a,h(a)),face(r,h(r)),face(r,4.18),face(a,4.18),0x343233)
+    }
+  }
+}
+
+function occupied({block}:PlatformInterior,l:number,r:number,a:number,b:number){
+  const radius=Math.min(.57,(r-l)/2,(b-a)/2)
+  const nx=Math.max(1,Math.ceil((r-l-2*radius)/(radius*1.3)))
+  const nz=Math.max(1,Math.ceil((b-a-2*radius)/(radius*1.3)))
+  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
+    if(i>0&&i<nx&&j>0&&j<nz)continue
+    block(l+radius+(r-l-2*radius)*i/nx,a+radius+(b-a-2*radius)*j/nz,radius)
+  }
+  if(Math.min(r-l,b-a)<2.3)return
+  const w=Math.ceil((r-l-1)/2.8),d=Math.ceil((b-a-1)/2.8)
+  for(let i=0;i<w;i++)for(let j=0;j<d;j++){
+    const dx=(r-l-1)/w,dz=(b-a-1)/d
+    block(l+.5+(i+.5)*dx,a+.5+(j+.5)*dz,Math.min(.5+Math.min(dx,dz)/2,Math.hypot(dx,dz)*.5))
+  }
+}
+
+function casing(room:PlatformInterior,x:number,z:number,dx:number,dz:number,print:PrintPanel,maps=false){
+  const {solid:b,rock,high,sign,boards}=room
+  const run=Math.hypot(dx,dz)
+  const p=(u:number,y:number,d=0):Point=>[x+(u*dx-d*dz)/run,y,z+(u*dz+d*dx)/run]
+  function panel(l:number,r:number,y:number,h:number,color:number,d:number,lo=.6,hi=1){
+    b.quad(p(l,y,d),p(r,y,d),p(r,h,d),p(l,h,d),color,[lo,lo,hi,hi])
+  }
+  panel(0,run,0,3.04,0x453526,0)
+  rock.quad(p(0,0,.027),p(run,0,.027),p(run,.72,.027),p(0,.72,.027),0xe7d2b1,[.59,.59,1.21,1.21],run,.66)
+  panel(0,run,.70,.758,iron,.047)
+  const n=Math.floor(run/(high?.076:.143))
+  for(let i=0;i<n;i++){
+    const l=run*i/n,r=run*(i+.7)/n
+    panel(l,r,.765,2.28,0xac865e,.031,.51,1.15)
+    if(high)panel(l,l+.012,.765,2.28,0xc7ae8d,.033,.62,1.31)
+  }
+  panel(0,run,2.23,2.29,iron,.082)
+  panel(0,run,2.29,2.61,white,.082,.92,1.06)
+  panel(0,run,2.61,2.933,red,.082,.9,1.16)
+  panel(0,run,2.944,3.04,0xb6b0a7,.058)
+  b.quad(p(0,2.235),p(run,2.235),p(run,2.235,.081),p(0,2.235,.081),0xfff4da)
+  if(run>3.1){
+    const w=Math.min(run/2-.05,3.09)
+    if(dx)sign(p(run/2-w,2.29,.092),p(run/2+w,2.29,.092),.64,boards.ribbon(-dx,0,0))
+    else print('enamel',p(run/2-w,2.29,.092),p(run/2+w,2.29,.092),.64)
+  }
+  if(maps){
+    for(let j=-1;j<=1;j++){
+      const u=run/2+j*1.14
+      panel(u-.57,u+.57,.82,2.18,steel,.087)
+      print(j===0?'guide':j<0?'blue':'leaf',p(u-.53,.86,.095),p(u+.53,.86,.095),1.27)
+    }
+  }
+}
+
+type Shadow=ReturnType<typeof contactShadows>['shadow']
+
+function seats({solid:b,block}:PlatformInterior,x:number,z:number,k:number,shadow:Shadow,end=false){
+  const at=(u:number,h:number,d:number):Point=>end?[x+k*d,h,z-u]:[x+u,h,z+k*d]
+  const box=(u:number,h:number,d:number,w:number,r:number,m:number,c:number)=>{
+    const [a,,v]=at(u,h,d)
+    b.box(a,h,v,end?m:w,r,end?w:m,c)
+  }
+  shadow(x,z,.013,end?.89:2.16,end?2.16:.89)
+  for(const u of [-1,0,1]){
+    const [a,,v]=at(u,0,0)
+    block(a,v,.64)
+  }
+  box(0,.348,-.067,2.88,.085,.244,0x514b44)
+  for(const u of [-1.17,1.17]){
+    box(u,0,-.077,.124,.345,.157,steel)
+    box(u,0,-.078,.155,.05,.403,iron)
+    box(u,.355,-.077,.071,.304,.071,steel)
+    box(u,.654,-.018,.066,.049,.432,0xcac1b2)
+  }
+  const profile=[[.933,-.318,.61],[.87,-.307,1.12],[.54,-.227,.84],[.45,-.13,.61],
+    [.425,.091,.93],[.467,.242,1.07],[.454,.291,1],[.398,.298,.61]]
+  for(let j=-2;j<=2;j++){
+    const u=j*.584
+    const point=(i:number,d:number,t=0)=>at(u+d,profile[i][0]-t,profile[i][1]-t)
+    for(let i=1;i<profile.length;i++){
+      const l=profile[i-1][2],h=profile[i][2]
+      b.quad(point(i-1,-.28),point(i-1,.28),point(i,.28),point(i,-.28),0xeac292,[l,l,h,h])
+      b.quad(point(i-1,-.28,.032),point(i-1,.28,.032),point(i,.28,.032),point(i,-.28,.032),0x997355)
+      for(const d of [-.28,.28])b.quad(point(i-1,d),point(i,d),point(i,d,.032),point(i-1,d,.032),0xb48e61)
+    }
+    box(u,.91,-.33,.56,.035,.041,0xc59668)
+  }
+}
+
+function arcade(room:PlatformInterior,k:number,print:PrintPanel,shadow:Shadow){
+  const {solid:b,high,block}=room
+  const side=(a:number,r:number,d=coreHalf,maps=false)=>casing(room,k>0?a:r,k*d,(r-a)*k,0,print,maps)
+  side(coreStart,43,coreHalf,true)
+  side(66,coreEnd,coreHalf,true)
+  side(0,west,k>0?coreHalf:12.03,k>0)
+  side(east,room.frame.length,k>0?coreHalf:15.02,k>0)
+  for(const x of k<0?[38,71]:[39,70,105,6]){
+    seats(room,x,k*9.02,k,shadow)
+  }
+  if(k<0)seats(room,90.01,-9.052,-1,shadow,true)
+  const at=(x:number,h:number,d=0):Point=>[x,h,k*(coreHalf+d)]
+  for(let i=0;i<20;i++){
+    const x=43+i*1.15,r=x+1.15
+    const glass=(u:number,y:number)=>at(u,y,-.021)
+    b.quad(glass(x,0),glass(r,0),glass(r,2.83),glass(x,2.83),i%4?0x586365:0x8b948e,[.36,.41,1.02,.92])
+    b.quad(glass(x,2.83),glass(r,2.83),glass(r,6),glass(x,6),0x484441,[.73,.59,.22,.33])
+    for(const h of [.11,1.96,2.38]){
+      const d=(u:number,y:number)=>at(u,y,-.012)
+      b.quad(d(x,h),d(r,h+.08),d(r,h+.166),d(x,h+.04),0xb9c3c6,[.35,.61,.82,.59])
+    }
+    if(i%4===0||i%4===1)print(i%4===0?'guide':posters[Math.floor(i/4)%3],at(k>0?x+.04:r-.04,.47),at(k>0?r-.04:x+.04,.47),1.63)
+    b.box(x,.02,k*coreHalf,.076,2.86,.078,0xc0c1ba)
+    const count=high?12:6
+    for(let j=0;j<count;j++){
+      const rib=(u:number,t:number,d:number)=>at(u,2.86+t*2.87,.045+d+.21*Math.sin(t*Math.PI)-1.02*t*t)
+      const lo=j/count,hi=(j+1)/count
+      b.quad(rib(x,lo,0),rib(r,lo,0),rib(r,hi,0),rib(x,hi,0),0x5d5853,[.33,.46,.56,.47])
+      b.quad(rib(x,lo,.067),rib(x+.067,lo,.067),rib(x+.067,hi,.067),rib(x,hi,.067),0x302d2b)
+      b.quad(rib(x,lo,0),rib(x,lo,.067),rib(x,hi,.067),rib(x,hi,0),0x9b8e79)
+    }
+  }
+  for(const h of [.09,.93,2.72])b.box(54.5,h,k*(coreHalf+.061),23,.048,.077,steel)
+  b.box(54.5,2.79,k*coreHalf,23,.126,.31,0xb0a99b)
+  b.quad(at(43,2.779),at(66,2.779),at(66,2.779,.121),at(43,2.779,.121),0xfff7df,[2,2,2,2])
+  for(const x of k>0?[41.87,67.22]:[41.87]){
+    const z=k*(coreHalf+.51)
+    shadow(x,z,.015,1.08,.94)
+    block(x,z,.56)
+    b.box(x,0,z,1.06,1.94,.823,0x878583)
+    b.box(x,.07,z+k*.412,.97,1.81,.056,0xbc231c)
+    b.box(x,.62,z+k*.451,.693,1.08,.04,0x241e1d)
+    b.box(x,.26,z+k*.447,.61,.17,.036,0x312c29)
+    for(let j=0;j<5;j++)for(let l=0;l<6;l++){
+      b.box(x-.258+l*.103,.68+j*.201,z+k*.474,.074,.15,.031,[0xe55231,0x608384,0xeab142,0xd6c493][(j+l)%4])
+    }
+  }
+}
+
+function crossings(room:PlatformInterior,print:PrintPanel){
+  const {solid:b,frame:{length},block,boards,sign}=room
+  const square=(x:number,z0:number,z1:number,y:number,h:number,c:number)=>{
+    b.quad([x,y,z0],[x,y,z1],[x,h,z1],[x,h,z0],c,[.56,.64,.97,.86])
+  }
+  occupied(room,coreStart,coreEnd,-coreHalf,coreHalf)
+  occupied(room,0,west-.74,-12.03,-4.88)
+  occupied(room,west-.74,west,-12.03,-11.78)
+  occupied(room,west-.74,west,-5,-4.88)
+  occupied(room,0,west,-.23,coreHalf)
+  occupied(room,east+.75,length,-15.02,-6.49)
+  occupied(room,east,east+.75,-15.02,-14.85)
+  occupied(room,east,east+.75,-9.71,-6.49)
+  occupied(room,east,length,1.76,coreHalf)
+  occupied(room,97.18,length,-6.49,-3.93)
+  occupied(room,102.67,length,-3.93,1.76)
+  occupied(room,97.08,97.29,-3.93,-1.05)
+  occupied(room,97.18,100.96,-1.19,-1.05)
+  for(const [x,k] of [[coreStart,-1],[coreEnd,1]]){
+    casing(room,x,k*coreHalf,0,-2*k*coreHalf,print,true)
+    for(const z of [-6.6,-4.4,-2.2,0,2.2,4.4,6.6]){
+      b.box(x+k*.104,3.019,z,.17,.184,.236,iron)
+      b.box(x+k*.172,3.081,z,.079,.102,.136,0xffffff)
+    }
+    for(const z of [-5.79,4.39,5.1]){
+      const u=x+k*.433
+      block(u,z,.37)
+      b.box(u,0,z,.51,.099,.6,iron)
+      b.box(u,.098,z,.53,.832,.615,0xb7b4a9)
+      b.box(u,.92,z,.55,.13,.64,0x343e38)
+      b.box(u,1.05,z,.51,.07,.622,0x8e968f)
+      b.box(u+k*.273,.54,z,.022,.21,.21,0x326b52)
+    }
+  }
+  casing(room,west,coreHalf,0,-coreHalf-.23,print,true)
+  casing(room,east,1.76,0,coreHalf-1.76,print,true)
+  casing(room,east,-9.6,0,3.11,print)
+  for(const [x,z,r,s] of [[west,-8.365,3.43,1],[east,-12.28,2.594,-1]]){
+    const l=s===1?-12.03:-15.02,u=s===1?-4.88:-9.6
+    const light=s===1?0xbab9b5:0x343137
+    square(x,l,z-r,0,3.48,light)
+    for(const k of sides){
+      const p=(u:number,y:number):Point=>[x-s*u,y,z+k*(r-.006)]
+      b.quad(p(0,0),p(.83,0),p(.83,3.29),p(0,3.29),light)
+    }
+    b.box(x+.15*s,.002,z,.57,.009,2*r,0x646263)
+    square(x,z+r,u,0,3.48,light)
+    square(x,l,u,2.91,3.61,light)
+    for(const k of sides)b.box(x,.01,z+k*r,.14,2.98,.076,steel)
+    b.box(x+.041*s,2.854,z,.114,.071,2*r,iron)
+    b.box(x+.052*s,2.848,z,.11,.025,1.93*r,white)
+    if(s<0){
+      for(let i=0;i<24;i++){
+        const a=i/24,r=(i+1)/24
+        const at=(d:number,h:number):Point=>[x-.021,h,l+(u-l)*d]
+        const top=(t:number)=>3.53+2.01*Math.sqrt(1-(2*t-1)**6)
+        b.quad(at(a,3.44),at(r,3.44),at(r,top(r)),at(a,top(a)),0x1b2537)
+      }
+      print('terminal',[x-.034,3.49,z-2.15],[x-.034,3.49,z+2.15],1.49)
+      square(x-.04,z-r,z+r,2.935,3.43,0x36424b)
+      for(const side of sides){
+        const edge=z+side*r
+        b.box(x-.034,0,edge,.158,3.52,.113,0x272730)
+        b.box(x-.122,.052,edge,.041,2.76,.051,0x90897f)
+      }
+      b.box(x-.121,2.802,z,.142,.094,r*1.98,0x73716f)
+      b.box(x-.141,2.714,z,.158,.09,2.47,0x232627)
+      b.box(x-.191,2.73,z,.072,.036,2.24,white)
+      for(let j=-2;j<=2;j++)b.box(x-.063,2.926,z+j*.95,.033,.522,.031,0x847e78)
+    }else{
+      for(let j=0;j<20;j++){
+        const point=(n:number,top:boolean):Point=>[x+.015,top?3.5+1.23*Math.sqrt(1-(n/10-1)**2):3.04,l+(u-l)*n/20]
+        b.quad(point(j,false),point(j+1,false),point(j+1,true),point(j,true),0x111019)
+      }
+      b.box(x+.68,3.476,z,1.43,.107,7.56,0xaba9a4)
+      b.box(x+1.21,3.579,z-1.42,.09,.63,3.95,iron)
+      print('health',[x+1.268,3.59,z+.53],[x+1.268,3.59,z-3.37],.61)
+      for(let j=-13;j<=13;j++)b.box(x+.68,3.456,z+j*.275,1.39,.029,.245,0xdedacc)
+      for(let j=-2;j<=2;j++){
+        const d=z+j*1.68
+        b.box(x+1.23,3.434,d,.164,.023,.163,iron)
+        b.quad([x+1.165,3.429,d-.06],[x+1.294,3.429,d-.06],[x+1.294,3.429,d+.06],[x+1.165,3.429,d+.06],white,[2,2,2,2])
+      }
+    }
+  }
+  for(const [a,r,l,t] of [[0,west,-4.88,-.23],[east,102.67,-6.49,1.76]]){
+    const westLift=a===0
+    const start=westLift?3.04:a,end=r
+    const mid=(start+end)/2
+    b.box(mid,3.027,(l+t)*.5,end-start,.2,t-l,0xcac7bf)
+    for(const k of sides){
+      const z=k>0?l:t
+      const x=k>0&&!westLift?97.24:end
+      casing(room,k>0?start:x,z,k*(x-start),0,print)
+    }
+    const p=westLift?west:east,side=westLift?1:-1,z=(l+t)/2
+    if(!westLift){
+      square(end,-3.93,t,0,3.07,0x867869)
+      b.box(102.43,0,-3.93,.48,3.04,.071,0x777777)
+      square(97.18,l,-3.91,0,3.07,0x706861)
+      b.box(99.62,0,-3.93,.84,3.04,.062,0x777777)
+    }
+    b.box(p+.123*side,2.42,z,.13,.61,3.35,iron)
+    b.box(p,2.947,z,.066,.114,t-l,iron)
+    print('lifts',[p+.2*side,2.46,z+1.62*side],[p+.2*side,2.46,z-1.62*side],.532)
+    for(let i=start+.74;i<end-.19;i+=2.05)b.box(i,2.996,z,.17,.04,t-l-1,white)
+  }
+  for(const k of sides){
+    for(const [x,z] of [[24.5,k*13.9],[76,k*13.9]]){
+      b.box(x,2.573,z,.152,.722,2.98,0x171b22)
+      for(const s of sides){
+        b.box(x,3.294,z+s*.91,.042,.537,.042,iron)
+        print(k>0?'one':'two',[x-s*.082,2.601,z-s*1.455],[x-s*.082,2.601,z+s*1.455],.665)
+      }
+    }
+    for(const x of [36,72]){
+      const z=k*12.98
+      b.box(x,2.72,z,.116,.52,2.9,iron)
+      for(const s of sides){
+        b.box(x,3.236,z+s*1.15,.027,.58,.027,iron)
+        print(s>0?'narinkka':'salomonkatu',[x-s*.066,2.74,z-s*1.424],[x-s*.066,2.74,z+s*1.424],.48)
+      }
+    }
+  }
+  for(const [x,d] of [[19,1],[83,-1]]){
+    for(const k of sides){
+      const z=-2.2+k*2
+      b.box(x,2.58,z,.146,.65,3.97,iron)
+      b.box(x,3.23,z,.04,3.35,.04,steel)
+      sign([x-d*.082,2.626,z-d*1.93],[x-d*.082,2.626,z+d*1.93],.56,k>0?boards.eastbound:boards.westbound)
+      print(d>0?'salomonkatu':'narinkka',[x+d*.082,2.626,z+d*1.93],[x+d*.082,2.626,z-d*1.93],.56)
+    }
+  }
+}
+
+export function interior(room:PlatformInterior){
+  const art=graphics(room),shading=contactShadows(room.frame.world)
+  const roof=cavern(room),deck=paving(room)
+  for(const k of sides){
+    tracks(room,k,art.print)
+    arcade(room,k,art.print,shading.shadow)
+  }
+  crossings(room,art.print)
+  const prints=art.finish(),shadow=shading.finish(room.group)
+  return ()=>{prints();deck();roof();shadow()}
+}

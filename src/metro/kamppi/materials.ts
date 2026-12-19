@@ -9,17 +9,7 @@ export function hallMaterials(world:(p:Point)=>Point){
     c.fillStyle='rgba(184,180,171,.47)';c.fillRect(0,0,512,512)
     stone.needsUpdate=true
   }
-  const shade=stone&&paint(128,128,c=>{
-    const radial=c.createRadialGradient(64,64,0,64,64,64)
-    radial.addColorStop(0,'rgba(24,21,20,.75)')
-    radial.addColorStop(.38,'rgba(28,26,27,.3)')
-    radial.addColorStop(1,'rgba(24,21,20,0)')
-    c.fillStyle=radial;c.fillRect(0,0,128,128)
-  })
-  const shadows=new Batch(world,shade)
-  const shadow=(s:number,d:number,h:number,w:number,r=w)=>{
-    if(shade)shadows.quad([s-w,h,d-r],[s+w,h,d-r],[s+w,h,d+r],[s-w,h,d+r],0xffffff)
-  }
+  const {shadow,finish:contact}=contactShadows(world)
   const grid=stone&&paint(512,512,c=>{
     c.fillStyle='#56594f';c.fillRect(0,0,512,512)
     for(let i=0;i<512;i+=256)for(let j=0;j<512;j+=256){
@@ -41,8 +31,8 @@ export function hallMaterials(world:(p:Point)=>Point){
   const wave=new Batch(world,steel,undefined,([a,,b])=>[a/.56,b/.48])
   function finish(group:Group){
     const cleanup=[floor.finish(group),ceiling.finish(group)]
-    if(shade)cleanup.push(shadows.finish(group,.86))
-    return ()=>{for(const drop of cleanup)drop();shade?.dispose();stone?.dispose();grid?.dispose();steel?.dispose()}
+    cleanup.push(contact(group))
+    return ()=>{for(const drop of cleanup)drop();stone?.dispose();grid?.dispose();steel?.dispose()}
   }
   return {floor,ceiling,wave,finish,shadow}
 }
@@ -68,4 +58,42 @@ export function validator(batch:Batch,s:number,d:number,h:number){
     batch.box(s+.11*side,h+1.106,d,.007,.026,.13,0x89ecbc)
     batch.box(s+.128*side,h+.915,d,.09,.047,.21,0x1688d2)
   }
+}
+
+export function contactShadows(world:(p:Point)=>Point){
+  const shade=typeof document==='undefined'?undefined:paint(128,128,c=>{
+    const radial=c.createRadialGradient(64,64,0,64,64,64)
+    radial.addColorStop(0,'rgba(24,21,20,.75)')
+    radial.addColorStop(.38,'rgba(28,26,27,.3)')
+    radial.addColorStop(1,'rgba(24,21,20,0)')
+    c.fillStyle=radial;c.fillRect(0,0,128,128)
+  })
+  const shadows=new Batch(world,shade)
+  const shadow=(s:number,d:number,h:number,w:number,r=w)=>{
+    if(shade)shadows.quad([s-w,h,d-r],[s+w,h,d-r],[s+w,h,d+r],[s-w,h,d+r],0xffffff)
+  }
+  return {shadow,finish(group:Group){
+    const release=shade?shadows.finish(group,.86):undefined
+    return ()=>{release?.();shade?.dispose()}
+  }}
+}
+
+export function blueGlass(){
+  if(typeof document==='undefined')return
+  return paint(512,256,c=>{
+    const pixels=c.createImageData(512,256)
+    for(let i=0;i<512*256;i++){
+      const x=i%512,y=Math.floor(i/512)
+      let u=x/22,v=y/22
+      for(let j=0;j<6;j++){
+        u+=.59*Math.sin(v+j*3)+.36*Math.cos(u*1.72)
+        v+=.52*Math.cos(1.48*u+j*7)+.23*Math.sin(v*2)
+      }
+      const veins=Math.sin(u+v)+.42*Math.cos(v*1.6)+.25*Math.sin(u*3.71)
+      const glint=101*Math.exp(-32*veins*veins)+55*Math.exp(-3.1*veins*veins)
+      const l=.76+.62*Math.cos(.035*x)**6+.12*Math.sin(x*3+y*7)
+      pixels.data.set([10+glint*l*.63,32+glint*l,63+glint*l*1.53,255],i*4)
+    }
+    c.putImageData(pixels,0,0)
+  })
 }
