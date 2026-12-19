@@ -3,6 +3,7 @@ import type { Point } from '../stations/frame.js'
 type Anchor=readonly [x:number,z:number]
 export type TapiolaLevel='M'|'L'|'west-half'|'U'|'T'|'1'|'2'
 export const tapiolaId='2000103'
+export const tapiolaScreens=[18,45,70] as const
 
 // Same projected local metres as the city compiler. Centreline evidence
 // from the pinned OSM extract, not HSL's inclined perspective diagram.

@@ -28,7 +28,8 @@ test('each platform keeps the delayed departure through its exact instant, inclu
         const time=run.calls[i].depart+lag
         const after=next.calls[i].depart+lag+(j===route.runs.length-1?week:0)
         const rows=departures(route,i,time,changes)
-        assert.deepEqual(rows[0],{line:run.trip.line,fi:run.trip.fi,sv:run.trip.sv,minutes:0,depart:time,last:run.trip.date!==next.trip.date})
+        assert.deepEqual(rows[0],{line:run.trip.line,fi:run.trip.fi,sv:run.trip.sv,minutes:0,depart:time,
+          last:run.trip.date!==next.trip.date,dropOff:route.stations[i].id==='2000103'&&run.trip.tapiolaCall==='drop-off only'})
         assert.equal(rows[1].depart,after)
         const active=route.sample(run,time-7,0,changes)
         assert.equal(active.stop,i)
@@ -80,7 +81,7 @@ test('suspended boards per track, shared faces, cached repaints and complete rel
       mesh.material.addEventListener('dispose',()=>disposed++)
       const map=mesh.material.map
       if(map){
-        const panels=compact?4:station.id==='1000102'?3:1
+        const panels=compact?4:['1000102','2000103'].includes(station.id)?3:1
         assert.equal(pos.count,panels*8,station.fi)
         for(let j=0;j<pos.count;j+=4){
           const width=Math.hypot(pos.getX(j)-pos.getX(j+1),pos.getZ(j)-pos.getZ(j+1))

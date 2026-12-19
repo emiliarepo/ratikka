@@ -2,7 +2,7 @@ import {seed as hash} from '../../life/kit.js'
 import {ramp,type Person} from '../crowd/cast.js'
 import {rigs} from '../crowd/rig.js'
 import {M300_DOORS,M300_WIDTH,type createM300,type M300Pose,type M300Side} from '../m300/index.js'
-import {doorSeconds,outOfService,type MetroFrame,type MetroService} from '../service.js'
+import {doorSeconds,dropOffOnly,outOfService,type MetroFrame,type MetroService} from '../service.js'
 
 interface Car {
   direction:0|1
@@ -142,7 +142,7 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
     const boarding=new Map<Rider,{u:number;sill:M300Pose;doors:number}>()
     for(const {model,direction,frame:f} of cars){
       if(outOfService(f))continue
-      const dropOff=f.run.trip.tapiolaCall==='drop-off only'&&f.stop===f.run.calls.length-1
+      const dropOff=dropOffOnly(f.run,f.stop)
       const key=direction+'/'+f.run.id+'/'+f.offset
       active.add(key)
       let seats=trains.get(key)

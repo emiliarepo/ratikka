@@ -3,7 +3,7 @@ import {paint} from '../stations/finishes.js'
 import type {Batch,Point} from '../stations/frame.js'
 import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
 
-const rows=['west','east','name','north','south','city','coast','fire','escape','helma','terminal','hallLift','shaft'] as const
+const rows=['west','east','name','north','south','fire','escape','helma','terminal','hallLift','shaft'] as const
 const west=['A–D','AINOA · Heikintori','Laiturit / Plattformar 1–7'] as const
 const east=['E–I','Itätuulenkuja · Helmakuja','Laiturit / Plattformar 10–11'] as const
 const rowHeight=192,panelHeight=1408,total=rows.length*rowHeight+panelHeight
@@ -38,18 +38,6 @@ export function printSigns(){
           if(j===1)signSymbol(c,glyph,-171,-96,342,192)
           else signSymbol(c,glyph,-96,-171,192,342)
           c.restore()
-        }
-      }else if(row==='city'||row==='coast'){
-        rect(0,y,1024,192,'#171922')
-        rect(222,y+10,789,172,'#1c40a1')
-        signSymbol(c,'M',15,y+9,177,174)
-        const city=row==='city'
-        const m1=city?y+55:y+96
-        text('M1',243,m1,47,83)
-        text(city?'Vuosaari / Nordsjö':'Kivenlahti / Stensvik',352,m1,city?48:58,633)
-        if(city){
-          text('M2',243,y+137,47,83)
-          text('Mellunmäki / Mellungsbacka',352,y+137,48,633)
         }
       }else if(row==='fire'){
         rect(0,y,1024,192,'#be2027');text('Hätäpuhelin    Nödtelefon',23,y+97,85,961)

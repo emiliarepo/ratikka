@@ -59,6 +59,9 @@ export interface MetroFrame {
   fitTail?:true
 }
 
+export const dropOffOnly=(run:MetroRun,index:number|undefined)=>
+  run.trip.tapiolaCall==='drop-off only'&&index===run.calls.length-1
+
 export function outOfService(frame:MetroFrame){
   return !!frame.path&&!frame.fitTail
 }

@@ -1,6 +1,7 @@
 import {fitText} from '../stations/wayfinding.js'
 import {CanvasTexture,Group,SRGBColorSpace} from 'three'
-import {dwell,type Adjustments,type MetroRoute,type MetroService} from '../service.js'
+import {tapiolaId,tapiolaScreens} from '../tapiola/layout.js'
+import {dropOffOnly,dwell,type Adjustments,type MetroRoute,type MetroService} from '../service.js'
 import type {StreetPortal} from '../access/street-portal.js'
 import {Batch,stationFrame,type Station,type Point} from '../stations/frame.js'
 
@@ -8,7 +9,7 @@ export function departures(route:MetroRoute,index:number,clock:number,changes?:A
   const first=route.next(index,clock,changes)
   const second=route.next(index,first.depart+.001,changes)
   return [first,second].map(({trip,depart,run})=>({
-    line:trip.line,fi:trip.fi,sv:trip.sv,depart,
+    line:trip.line,fi:trip.fi,sv:trip.sv,depart,dropOff:dropOffOnly(run,index),
     last:route.runs[run.order+1]?.trip.date!==trip.date,
     minutes:depart-clock<=dwell?0:Math.ceil((depart-clock)/60)
   }))
@@ -48,14 +49,15 @@ function paint(c:CanvasRenderingContext2D,rows:ReturnType<typeof departures>,min
     c.textAlign='left'
     c.font='bold 54px Arial'
     fitText(c,row.line,267,y,94)
-    fitText(c,row.fi,368,y-20,row.last?250:422)
+    const notice=row.last||row.dropOff
+    fitText(c,row.fi,368,y-20,notice?250:422)
     c.font='38px Arial'
     c.fillStyle='#d2eaff'
-    fitText(c,row.sv,368,y+28,row.last?250:422)
-    if(row.last){
+    fitText(c,row.sv,368,y+28,notice?250:422)
+    if(notice){
       c.font='bold 32px Arial'
-      fitText(c,'Viimeinen',630,y-21,148)
-      c.fillText('Sista',630,y+22)
+      fitText(c,row.dropOff?'Pääteasema':'Viimeinen',630,y-21,148)
+      fitText(c,row.dropOff?'Slutstation':'Sista',630,y+22,148)
     }
     c.textAlign='right'
     c.font='bold 68px Arial'
@@ -118,7 +120,7 @@ function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[
     lastTime=time
     const rows=next(clock,changes)
     const minute=Math.floor(clock/60)
-    const key=minute+rows.map(r=>[r.line,r.fi,r.sv,r.last,r.minutes].join('/')).join('|')
+    const key=minute+rows.map(r=>[r.line,r.fi,r.sv,r.last,r.dropOff,r.minutes].join('/')).join('|')
     if(key===lastText)return
     lastText=key
     draw(rows,minute)
@@ -184,7 +186,8 @@ function board(route:MetroRoute,index:number,quality:'light'|'high'){
   const shell=new Batch(world),faces=new Batch(world,map)
   const height=(width-.14)/4+.1
   const roof=compact?.roof??(deck?4.59:3.84)
-  for(const at of compact?.bays??[x]){
+  const mounts=station.id===tapiolaId?tapiolaScreens:compact?.bays??[x]
+  for(const at of mounts){
     shell.box(at,2.4,z,.19,height,width,0x293037)
     for(const k of [-1,1]){
       const hanger=z+k*(compact?width*.28:width/2-.47)
