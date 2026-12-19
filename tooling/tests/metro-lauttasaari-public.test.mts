@@ -1,4 +1,4 @@
-import {Raycaster,Vector3} from 'three'
+import {InstancedMesh,Matrix4,Raycaster,Vector3} from 'three'
 import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {stationFrame} from '../web/metro/stations/frame.js'
 import test from 'node:test'
@@ -95,4 +95,32 @@ test('All three openings at each end of the island pass a walker, while the inte
       }
     }
   }finally{model.dispose();for(const d of doors)d.dispose()}
+})
+
+test('Each escalator carries a rider the same way as the moving tread underfoot',{skip:!geometryDir},()=>{
+  const {data}=geometry([])
+  const doors=lauttasaariStreetFactory.build('high',data.stations,{vuorikatuCover:false})
+  try{
+    for(const [i,f] of [L,U,B,M].entries())for(const d of f.lanesC){
+      const door=doors[i<2?0:1],dt=1/15
+      door.update(.1)
+      const foot=f.xyz(f.run*.47,d+.13)
+      const ray=new Raycaster(new Vector3(...foot),new Vector3(0,-1,0),0,.46)
+      ray.ray.origin.y+=.23
+      const hit=ray.intersectObject(door.group).find(h=>h.object instanceof InstancedMesh)
+      assert.ok(hit?.object instanceof InstancedMesh&&hit.instanceId!==undefined)
+      const {object,instanceId}=hit
+      const tread=()=>{
+        const matrix=new Matrix4()
+        object.getMatrixAt(instanceId,matrix)
+        return new Vector3().setFromMatrixPosition(matrix).applyMatrix4(object.matrixWorld)
+      }
+      const before=tread(),velocity=door.contact.carry?.(foot)
+      assert.ok(velocity)
+      door.update(.1+dt)
+      const delta=tread().sub(before)
+      assert.ok(Math.hypot(delta.x-velocity.x*dt,delta.z-velocity.z*dt)<.001,
+        `${door.label} lane ${d} tread moves against the rider`)
+    }
+  }finally{doors[0].dispose();doors[1].dispose()}
 })

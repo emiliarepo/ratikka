@@ -655,8 +655,11 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       }
     }
     const activeBanks=flights.map(f=>{
-      const b=createEscalator({run:f.run,rise:f.rise,width:f.width,lanes:f.lanes,quality})
-      b.group.position.set(...f.low);b.group.rotation.y=Math.atan2(-f.u[1],f.u[0]);group.add(b.group)
+      const b=createEscalator({run:f.run,rise:f.rise,width:f.width,lanes:f.lanes,quality,skirt:'metal'})
+      b.group.scale.z=-1
+      b.group.position.set(...f.xyz(0,f.lanesC[0]+f.lanesC[f.lanes-1]))
+      b.group.rotation.y=Math.atan2(-f.u[1],f.u[0])
+      group.add(b.group)
       const n=Math.ceil(f.run/1.26),mall=f===lauttisLink
       const mural=new Batch(([s,y,d])=>f.xyz(s,d,y),frost,undefined,([s,y])=>[s/16,(y-1.11)/3.48])
       for(let i=0;i<n;i++){
