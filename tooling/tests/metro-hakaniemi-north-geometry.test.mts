@@ -125,6 +125,8 @@ test('both northern street crossings reach the released island by belt or access
       trip.walk([[225.45,-1235.3],...flight(3,.83),[225.35,-1212.2]])
       assert.equal(trip.person.y,-21)
       assert(!trip.j.aboveMappedPlatform)
+      const boardingAisle=i?223.36:229.91
+      trip.walk([[225.35,-1214.71],[boardingAisle,-1214.71],[boardingAisle,-1218.67],[227.01,-1218.67]])
       const w=i?2.36:-2.36
       trip.walk([...flight(3,-.89).reverse(),[227.15,-1235.3],[207.5-w,-1235.3],
         ...flight(2,w).reverse(),[205.55-w,-1287.8],...street(1-i,-1).reverse()])
@@ -170,7 +172,7 @@ test('the vaulted roof and gallery clear both boarding aisles and the full heigh
         for(let j=1;j<path.length;j++)clear(path[j-1],path[j])
       }
     }
-    for(const x of [225.23,227.01])for(let z=-1217.85;z<=-1214;z+=.23){
+    for(const x of [223.70,225.23,227.01,228.54])for(let z=-1219.72;z<=-1214;z+=.23){
       cast.set(new Vector3(x,-20.8,z),new Vector3(0,-1,0))
       cast.far=.21
       const hit=cast.intersectObject(room.group,true)[0]
