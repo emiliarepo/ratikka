@@ -8,6 +8,8 @@ import {Batch,type Point} from '../stations/frame.js'
 import type {PassageLayout} from '../passage/layout.js'
 import type {AaltoFlight,AaltoLevels} from './layout.js'
 
+export const campusBay={edge:3.68,end:7.85,depth:4.42,ceiling:3.42}
+
 export function liftBank(plan:AaltoLevels,f:AaltoFlight){
   const upper=f===plan.flights[0],inclined=upper&&plan.door==='B'
   const side=plan.door==='A'?-1:1
@@ -33,13 +35,35 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
   const hint=upper?'Lippuhalli · Biljetthall':'Laituri · Plattform'
   const shaft=(a:number,b:number)=>[at(a,edge),at(a,end),at(b,end),at(b,edge)]
   const terrain=upper?footprint([shaft(-2,campus?f.run:9)],f.base-.018,f.base+1.6).terrain:undefined
+  const rear=f.run-campusBay.depth
+  const side=(s:number,inset=0)=>section(at(s,(campusBay.edge+campusBay.end)/2),axis,(campusBay.end-campusBay.edge)/2-inset)
+  const bay=campus?passage(side(rear+.24,.21),side(f.run,.21),level):undefined
   const water=!inclined&&level<.25&&f.base+3>0?
-    footprint([shaft(0,level+3.1>0?f.run:2.06)],level,f.base+3.1).water:undefined
+    footprint([shaft(0,level+3.1>0?f.run:2.06),...(bay?[passage(side(rear),side(f.run),level).poly]:[])],level,f.base+3.1).water:undefined
   const floor=(s:number)=>section(at(s,centre),axis,width/2-.21)
   const corridor=inclined?undefined:passage(floor(2),floor(f.run),level)
   if(inclined){
-    sign.hanging(at(-.45,centre),axis,f.base,width-.11,'lift','lift',3.3)
-    sign.hanging(at(f.run+.47,centre),axis,level,width-.11,'lift','lift',3.25)
+    for(const dir of [-1,1]){
+      const s=dir<0?0:f.run,h=dir<0?f.base:level
+      const pt=(d:number,y:number,offset=.17):Point=>{
+        const [x,z]=at(s+dir*offset,d)
+        return [x,h+y,z]
+      }
+      art.quad(pt(edge,2.25),pt(end,2.25),pt(end,4.14),pt(edge,4.14),0x0a1014,[.37,.82,1.42,.54])
+      for(const d of [edge,centre,end]){
+        const l=Math.max(edge,d-.141),r=Math.min(end,d+.141)
+        art.quad(pt(l,0),pt(r,0),pt(r,2.26),pt(l,2.26),0x0c181d,[1.13,1.7,.64,.34])
+        art.quad(pt(l,0,.172),pt(l+.021,0,.172),pt(l+.021,2.26,.172),pt(l,2.26,.172),0x69848e)
+      }
+      for(const d of offsets){
+        for(const k of [-1,1]){
+          const x=d+k*.777
+          art.quad(pt(x-.039,0,.186),pt(x+.039,0,.186),pt(x+.039,2.21,.186),pt(x-.039,2.21,.186),0xd6d2c7,[.56,.84,1.58,.73])
+        }
+        art.quad(pt(d-.87,2.16,.19),pt(d+.87,2.16,.19),pt(d+.87,2.22,.19),pt(d-.87,2.22,.19),0xbfc4c1)
+      }
+      sign.face(at(s+dir*.182,centre),[-dir*axis[0],-dir*axis[1]],h+2.42,width-.06,.47,'liftPair')
+    }
   }else{
     const p=(s:number,h:number,d:number):Point=>{const [x,z]=at(s,d);return [x,level+h,z]}
     const wall=(d:number,s:number,t:number,y:number,h:number,c:number)=>
@@ -50,18 +74,30 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
       art.quad(p(a,h,l),p(b,h,l),p(b,h,r),p(a,h,r),c)
     const high=f.base-level
     const front=(s:number,y:number,dir:number)=>{
-      panel(s,edge,end,y+2.203,y+3.52,0x222326)
+      panel(s,edge,end,y+2.203,y+(dir<0&&!campus?4.26:3.52),0x11151b)
       for(const d of [edge,centre,end]){
         const a=Math.max(Math.min(edge,end),d-.31),b=Math.min(Math.max(edge,end),d+.31)
-        panel(s,a,b,y,y+2.23,0x2d3034)
+        panel(s,a,b,y,y+2.23,0x18202a)
         const v=d+Math.sign(centre-d)*.18
         panel(s+dir*.012,v-.063,v+.063,y+.88,y+1.24,0xa9adb1)
         panel(s+dir*.017,v-.034,v+.034,y+1.02,y+1.095,0x61bcd2)
       }
+      for(const d of offsets){
+        panel(s+dir*.016,d-.31,d+.31,y+2.27,y+2.414,0x43484d)
+        for(const v of [-.128,.128])panel(s+dir*.029,d+v-.024,d+v+.024,y+2.31,y+2.37,0xffd691)
+        for(const k of [-1,1]){
+          const u=d+k*.747
+          panel(s+dir*.013,u-.034,u+.034,y+.04,y+2.204,0xe3e0d9)
+        }
+      }
       const normal:Plan=[-dir*axis[0],-dir*axis[1]]
       const position=at(s+dir*.014,centre)
+      if(dir<0){
+        sign.face(position,normal,level+y+2.501,width-.125,.523,'liftPair')
+        return
+      }
       sign.face(position,normal,level+y+2.764,width-.125,.26,'name')
-      sign.face(position,normal,level+y+2.501,width-.125,.263,dir<0?'lift':
+      sign.face(position,normal,level+y+2.501,width-.125,.263,
         [plan.door,campus?'A Bloc':plan.door==='A'?'Otaniementie':'Tietotie',
           campus?'A Bloc':plan.door==='A'?'Otnäsvägen':'Datavägen','↑'])
     }
@@ -71,19 +107,25 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
       panel(f.run,edge,end,3.45,4.62,0x382e2b)
       panel(f.run+.017,edge,end,3.437,3.492,0x202126)
     }
-    for(const d of [edge,end])wall(d,0,2.14,0,high+3.73,0x373a3d)
+    for(const d of [edge,end])wall(d+Math.sign(centre-d)*.009,0,2.14,0,high+3.73,0x373a3d)
     if(campus){
       panel(2.06,edge,end,3.04,high+3.77,0x212932)
       for(const d of [edge,centre])for(let i=0;i<5;i++){
         const y=3.09+i*1.48
-        panel(2.08,d-2.245,d-.055,y,y+1.39,i===2?0x546a70:0x344452)
-        for(const v of [.16,.34,1.22,1.91])panel(2.1,d-v-.04,d-v,y,y+1.41,0x161b23)
+        for(let l=0;l<14;l++){
+          const tint=i<2?0x213341:i<4?0x527581:0xd9faff
+          const a=d-.077-.153*l
+          panel(2.08,a-.154,a,y,y+1.39,l===4||l===11?0x13181c:tint)
+        }
+        for(const v of [.16,.34,1.22,1.91])panel(2.1,d-v-.04,d-v,y,y+1.41,0x11151c)
+        panel(2.1,d-2.245,d-.055,y+1.35,y+1.41,0x161718)
       }
     }
     const n=Math.ceil((f.run-2)/1.4)
     for(let i=0;i<n;i++){
       const s=2+(f.run-2)*i/n,t=2+(f.run-2)*(i+1)/n
-      ceiling(s,t,edge,end,0,i%3?0xb7b5af:0xb3b1ab)
+      const light=.83+.34*Math.cos((s+t)*.74)**4
+      art.quad(p(s,0,edge),p(t,0,edge),p(t,0,end),p(s,0,end),0xb8b3a5,[.82*light,.91*light,light,1.14*light])
       ceiling(s,t,centre-.04,centre+.04,.003,0xe3e1d8)
       for(const d of [centre-1.52,centre,centre+1.52])ceiling(s,t,d-.004,d+.004,.004,0x827d78)
       ceiling(s,s+.009,edge,end,.004,0x928e87)
@@ -110,7 +152,13 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
         const inside=d+inset*.032
         wall(inside,s,t,0,.13,0x383c40)
         wall(inside,s,s+.012,.13,h,0x7d7e7b)
-        if(!campus){
+        if(campus){
+          const wash=(x:number)=>.42+.54*Math.cos((x-2)*.68)**6
+          art.quad(p(s,.16,inside-.006),p(t,.16,inside-.006),p(t,h,inside-.006),p(s,h,inside-.006),0xb7ae9f,
+            [wash(s),wash(t),wash(t)*1.46,wash(s)*1.46])
+          for(let l=1;l<8;l++)wall(inside,s,t,l*1.25,l*1.25+.009,0x757570)
+          wall(inside,s,t,.134,.172,0xe3dbc9)
+        }else{
           const k=Math.sign(centre-d)
           for(const y of [1.18,2.4])wall(inside,s,t,y,y+.014,0x727677)
           if(d===end){
@@ -131,16 +179,16 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
   const cars=offsets.map((d,i)=>{
     const label=name+' '+(i+1)
     if(inclined){
-      const car=bankLift(bank,d-centreline,{name:label,hint,upper:'Tietotie',lower:'ticket hall'})
+      const car=bankLift(bank,d-centreline,{name:label,hint,upper:'Tietotie',lower:'Lippuhalli · Biljetthall',glazedDoors:true,glazedSide:i===0?-1:undefined})
       group.add(car.group)
       return {...car,update(){}}
     }
-    const car=orientedLift({cx:0,cz:1,depth:1,width:carWidth,door:.69,upperSide:-1,levels:[f.base,level],
+    const car=orientedLift({cx:0,cz:1,depth:1,width:carWidth,door:.69,glazed:true,upperSide:-1,levels:[f.base,level],
       travel:Math.max(4,-f.rise*.78),name:label,cab:label+' cabin',hint,
       destinations:upper?['A Bloc',hint]:['Lippuhalli · Biljetthall',hint]},at(0,d),axis)
     group.add(car.group)
     return car
   })
   const free=[art.finish(group),sign.finish(group)]
-  return {group,bank,cars,corridor,terrain,water,dispose(){cars.forEach(c=>c.dispose());free.forEach(d=>d());group.removeFromParent()}}
+  return {group,bank,cars,corridor,bay,terrain,water,dispose(){cars.forEach(c=>c.dispose());free.forEach(d=>d());group.removeFromParent()}}
 }

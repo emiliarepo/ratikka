@@ -1,14 +1,15 @@
 import {aaltoSigns,directoryPanel,hallMap,ticketReader} from './guide.js'
 import {Group} from 'three'
 import {aaltoApron} from './apron.js'
-import {liftBank} from './native-lifts.js'
+import {campusBay,liftBank} from './native-lifts.js'
 import {createEscalator} from '../escalator/index.js'
 import {finishes} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {bone,bronze,facet,metalTint,perforation,seam,sides,slate} from './material.js'
+import {bone,facet,metalTint,perforation,seam,sides,slate} from './material.js'
 import {aaltoGallery} from './gallery.js'
 import type {AaltoLevels} from './layout.js'
 import type {passage} from '../passage/layout.js'
+import type {DepartureScreen} from '../access/street-portal.js'
 
 type Route=ReturnType<typeof passage>
 const black=0x1b2025,steel=0xa9ada7,glass=0x6a8c94,warm=0xfff2d6,bright=0xfffcf4
@@ -53,34 +54,70 @@ export function aaltoPassageEnvelope(route:Route,plan:AaltoLevels,x:number){
 }
 
 export function landingCuts(plan:AaltoLevels){
-  const approach=plan.door==='A'?[15,17.1]:[]
+  const [upper,lower]=plan.flights
+  const approach=plan.door==='A'?[15,17.1,upper.s+upper.run-campusBay.depth]:[4.45,elbow,upper.s-7.1,upper.s+4.28,
+    upper.s+upper.run+5.8,upper.s+upper.run+8,lower.s-6.75,lower.s-2.9]
   return approach.concat(plan.flights.flatMap(f=>[f.s-2.1,f.s-1.65,f.s-1.4,f.s,f.s+f.run,f.s+f.run+1.54,f.s+f.run+2.1]))
 }
 
-const upperWing=6.8,bankSide=3.68
-function campusSpan(plan:AaltoLevels,x:number){
-  const [first,second]=plan.flights
-  const start=first.s+first.run,end=second.s
-  if(plan.door!=='A'||x<start||x>end)return
-  const t=(x-start)/(end-start)
-  return {start,end,t,neg:-liftBank(plan,first).end,pos:upperWing+(bankSide-upperWing)*t}
+const {edge:bankSide,end:upperWing}=campusBay,elbow=20.25,campusPier=2.27,tietotieReveal=1.14
+
+function tietotieWall(s:number){
+  if(s<4.45)return {neg:1.82+2.06*s/4.45,pos:1.82+.94*s/4.45}
+  return {neg:3.88+(s-4.45)*.167,pos:2.76-(s-4.45)*.071}
+}
+
+function landingSection(route:Route,s:number){
+  const plan=route.aalto!,[upper,lower]=plan.flights
+  const campus=plan.door==='A',street=!campus&&s<=upper.s
+  const start=campus?upper.s+upper.run:street?elbow:lower.s-6.75
+  const flight=street?upper:lower,end=flight.s
+  if(s<start||s>end)return
+  const head=liftBank(plan,flight)
+  const back=(d:number,run:number)=>{
+    const p=route.sample(end,d)
+    return {x:p.x-run*Math.sin(p.bearing),z:p.z+run*Math.cos(p.bearing)}
+  }
+  const front=campus?{neg:head.neg,pos:upperWing}:street?tietotieWall(start):{neg:2.16,pos:2.16}
+  const a={s:start,l:route.sample(start,-front.neg),r:route.sample(start,front.pos),...front}
+  const outer=head.neg+(campus?campusPier:0)
+  const c={s:end,l:back(-outer,0),r:back(head.pos,0),neg:outer,pos:head.pos}
+  const corner=campus?undefined:street?
+    {s:end-7.1,l:back(-head.neg,13.1),r:back(head.pos,2.9),neg:7.94,pos:6.42}:
+    {s:end-2.9,l:back(-head.neg,2.25),r:back(head.pos,4.35),neg:head.neg,pos:head.pos}
+  const l=corner&&s>=corner.s?corner:a,r=corner&&s<corner.s?corner:c
+  const t=(s-l.s)/(r.s-l.s)
+  const blend=(a:number,b:number)=>a+(b-a)*t
+  const neg=blend(l.neg,r.neg),pos=blend(l.pos,r.pos)
+  const x=blend(l.l.x,r.l.x),z=blend(l.l.z,r.l.z),dx=blend(l.r.x,r.r.x)-x,dz=blend(l.r.z,r.r.z)-z
+  const point=(d:number)=>{
+    const u=(d+neg)/(pos+neg)
+    return {x:x+u*dx,z:z+u*dz,y:flight.base,bearing:Math.atan2(dz,dx)}
+  }
+  const y=campus?campusFold(t,.5):street?3.72:3.32+.86*(s-start)/(end-start)
+  return {point,neg,pos,y}
+}
+
+const crease=(u:number)=>.14+.39*u,peak=(u:number)=>.49+.14*u
+function campusFold(t:number,u:number){
+  const low=crease(u),high=peak(u)
+  const bottom=5.56-2.27*u,ridge=9.35-1.42*u
+  if(t<low)return 6.14+(bottom-6.14)*t/low
+  if(t<high)return bottom+(ridge-bottom)*(t-low)/(high-low)
+  return ridge+(4.18-ridge)*(t-high)/(1-high)
 }
 
 export function nativePoint(route:Route,s:number,d=0){
-  const span=campusSpan(route.aalto!,s)
-  if(!span)return aaltoApron(route).point(s,d)
-  const {start,end,t,neg,pos}=span
-  const u=(d+neg)/(pos+neg)
-  const a=route.sample(start,u*(upperWing+neg)-neg),b=route.sample(end,u*(bankSide+neg)-neg)
-  const dx=(1-t)*(upperWing+neg),dz=t*(bankSide+neg)
-  const bearing=Math.atan2(dx*Math.sin(a.bearing)+dz*Math.sin(b.bearing),dx*Math.cos(a.bearing)+dz*Math.cos(b.bearing))
-  return {x:a.x+(b.x-a.x)*t,y:a.y,z:a.z+(b.z-a.z)*t,bearing}
+  return landingSection(route,s)?.point(d)??aaltoApron(route).point(s,d)
 }
 
 export function nativeEnvelope(route:Route,plan:AaltoLevels,x:number){
   const shape=aaltoPassageEnvelope(route,plan,x)
-  const span=campusSpan(plan,x)
-  if(span)return {...shape,neg:span.neg,pos:span.pos,y:7.27-3.09*span.t,hall:true,glazed:true,flight:false}
+  const section=landingSection(route,x)
+  if(section){
+    const {neg,pos,y}=section
+    return {...shape,neg,pos,y,hall:true,glazed:true,flight:false,tunnel:false}
+  }
   const [upper,lower]=plan.flights
   if(plan.door==='A'){
     if(x>=15&&x<upper.s){
@@ -88,22 +125,29 @@ export function nativeEnvelope(route:Route,plan:AaltoLevels,x:number){
       return {...shape,campus:false,neg:4.37-(liftBank(plan,upper).end+4.37)*t,pos:4.79-1.11*t,y:4.09-.37*t}
     }
     if(x>=upper.s&&x<upper.s+upper.run)
-      return {...shape,y:3.72+3.55*(x-upper.s)/upper.run}
+      return {...shape,y:3.72+2.42*(x-upper.s)/upper.run}
   }
-  if(plan.door==='B'&&shape.hall)shape.pos=Math.min(shape.pos,3.38+Math.max(0,20.56-x))
-  for(const f of plan.flights){
-    const gap=Math.max(f.s-x,x-f.s-f.run)
-    if(gap<0){
-      const {left,right}=liftBank(plan,f)
-      shape.neg=-left
-      shape.pos=right
-      continue
+  if(plan.door==='B'){
+    if(x<=upper.s){
+      return {...shape,hall:true,flight:false,...tietotieWall(x),y:3.72}
     }
-    if(gap>=2.1)continue
-    const {neg,pos,inclined}=liftBank(plan,f)
-    const flare=Math.min(1,(2.1-gap)/.56,inclined&&x<f.s?(1.65-gap)/.25:1)
-    shape.neg=Math.max(shape.neg,1.82+(neg-1.82)*flare)
-    shape.pos=Math.max(shape.pos,1.82+(pos-1.82)*flare)
+    const drop=x-upper.s
+    if(drop<upper.run){
+      const {left,right}=liftBank(plan,upper)
+      const y=drop<4.28?3.72-.16*drop:Math.min(3.97,3.035+.39*(drop-4.28))
+      return {...shape,neg:-left,pos:right,y}
+    }
+    const l=x-upper.s-upper.run
+    if(l>=0&&l<8){
+      const {neg,pos}=liftBank(plan,upper)
+      const t=Math.max(0,(l-5.8)/2.2)
+      return {...shape,neg:neg+(2.16-neg)*t,pos:(pos+tietotieReveal)*(1-t)+2.16*t,y:3.97-.65*t,
+        flight:false,hall:true,tunnel:false}
+    }
+  }
+  if(x>=lower.s&&x<lower.s+lower.run){
+    const {left,right}=liftBank(plan,lower)
+    return {...shape,neg:-left,pos:right}
   }
   const apron=aaltoApron(route)
   if(x>=lower.s+lower.run){
@@ -116,6 +160,14 @@ export function nativeEnvelope(route:Route,plan:AaltoLevels,x:number){
   return shape
 }
 
+export function hallDeparture(route:Route):DepartureScreen{
+  const plan=route.aalto!,A=plan.door==='A'
+  const s=A?plan.flights[0].s+plan.flights[0].run+11.64:18.85
+  const pt=(s:number)=>nativePoint(route,s,nativeEnvelope(route,plan,s).pos-.06)
+  const l=pt(s+.5),r=pt(s-.5),p=pt(s)
+  return {at:[p.x,p.y+1.57,p.z],width:1.55,bearing:Math.atan2(r.z-l.z,r.x-l.x),wall:true}
+}
+
 export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|'high',nativeMouth=false,sideOpening?:readonly [number,number],live=false){
   const high=quality==='high',group=new Group()
   const tex=perforation(high),signs=aaltoSigns(plan.door),info=hallMap(),{floor,stone,tactile}=finishes()
@@ -125,10 +177,14 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     const p=apron?nativePoint(route,s,d):route.sample(s,d)
     return [p.x,p.y+h,p.z]
   }
-  const b=new Batch(world),metal=new Batch(world,tex,undefined,([s,,d])=>[s/1.94,d/1.94])
+  const b=new Batch(world),panes=new Batch(world),metal=new Batch(world,tex,undefined,([s,,d])=>[s/1.94,d/1.94])
   const stonework=new Batch(world,stone,undefined,([s,h,d])=>[(s+.2*d)/4.3,h/3.5])
   const maps=new Batch(world,info)
-  const floorwork=new Batch(world,floor,undefined,([s,,d])=>[s/4,d/4]),dots=new Batch(world,tactile)
+  const origin=route.sample(0),sin=Math.sin(origin.bearing),cos=Math.cos(origin.bearing)
+  const floorwork=new Batch(world,floor,undefined,p=>{
+    const [x,,z]=world(p),u=x-origin.x,v=z-origin.z
+    return [(u*sin-v*cos)/4.2,(u*cos+v*sin)/3.2]
+  }),dots=new Batch(world,tactile)
   const box=b.box.bind(b)
   const A=plan.door==='A', [hallA,hallZ]=plan.halls,[upper,lower]=plan.flights
   const points=[...new Set([stop,...apron?[apron.begin]:[],...route.breaks,...(live?landingCuts(plan):[]),hallA,hallZ,
@@ -147,15 +203,16 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     const u=d/(d<0?p.neg:p.pos)
     if(live&&p.hall&&A){
       const t=(x-upper.s-upper.run)/(lower.s-upper.s-upper.run)
-      const ridge=Math.max(0,1-Math.abs(2*t-1))
-      const fold=Math.max(0,1-1.7*(1-u)-2.5*Math.abs(t-.45))
-      return p.y+ridge*(1.71-1.45*Math.abs(u+.38)) - 2.61*fold
+      return campusFold(t,(d+p.neg)/(p.neg+p.pos))
     }
     if(live&&A&&x>=15&&x<=lower.s+.01)return p.y
     if(p.hall&&A){
       const blend=Math.max(0,Math.min(1,(x-hallA)/1.31,(hallZ-x)/1.31))
       return p.y+blend*(Math.max(-1.57,-1.2*u-.53*Math.abs(u+.33))+.31*Math.cos(u*2+x*.19))
     }
+    if(live&&p.hall&&x<upper.s)
+      return p.y+Math.min(1,(upper.s-x)/2)*(.24*Math.cos(x*.47+1.16*u)-.12*u)
+    if(live&&x>=upper.s)return p.y
     if(p.hall)return p.y+.27*Math.sin(x*.31+1.6*u)-.41*Math.abs(u)
     return p.y+.17*Math.sin(2.4*u+x*.06)
   }
@@ -170,8 +227,9 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
       if(i===-2||i===0||i===1){
         const c=a+.25
         for(let j=0;j<8;j++){
-          const rim=(k:number)=>at(c+.061*Math.cos(k*Math.PI/4),.061*Math.sin(k*Math.PI/4),.021)
-          b.quad(at(c,0,.021),rim(j),rim(j+1),at(c,0,.021),0xffedc4,[2.1,2.1,2.1,2.1])
+          const rim=(k:number,r:number)=>at(c+r*Math.cos(k*Math.PI/4),r*Math.sin(k*Math.PI/4),.021)
+          b.quad(rim(j,.046),rim(j+1,.046),rim(j+1,.097),rim(j,.097),0xffd484,[.67,.67,.011,.011])
+          b.quad(at(c,0,.021),rim(j,.046),rim(j+1,.046),at(c,0,.021),0xffedc4,[2.1,1.04,1.04,2.1])
         }
       }
     }
@@ -201,10 +259,29 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
       const width=(j:typeof shape,k:number)=>k<0?-j.neg:j.pos
       const shaft=live&&A&&shape.flight&&mid<upper.s+upper.run
       if(!shape.flight){
-        const color=shape.tunnel?0xb7b9b8:shape.hall&&!A?0xb5afb2:shape.hall?0xaaa49c:0xbcb8b1
-        const knots=(p:typeof shape)=>[-p.neg,-p.neg+.5,-.51,-.39,.33,.41,p.pos-.72,p.pos]
-        const left=knots(skin),right=knots(end)
+        const color=shape.tunnel?0xb7b9b8:shape.hall&&!A?0xb0a99c:shape.hall?0xb5afa5:0xbcb8b1
+        const knots=(p:typeof shape,x:number)=>{
+          if(live&&shape.hall){
+            const bend=A?Math.max(0,Math.min(1,(x-hallA-4)/2.6)):0
+            const d=A?.85-1.24*bend:x<=upper.s?-1.98+Math.min(1,Math.max(0,(x-24)/6))*2.83:x>lower.s-7?-.55:.88
+            const guide=A?-4.64:x<=upper.s?-4.36:4.7
+            const lift=Math.max(-p.neg+.28,Math.min(p.pos-.31,guide))
+            if(!A&&x>upper.s)return [-p.neg,-1.34,d-.25,d+.25,lift-.015,lift+.015,p.pos-.12,p.pos]
+            const lane=Math.max(lift+.37,d)
+            return [-p.neg,-p.neg+.16,lift-.018,lift+.018,lane-.253,lane+.253,p.pos-.31,p.pos]
+          }
+          return [-p.neg,-p.neg+.5,-.51,-.39,.33,.41,p.pos-.72,p.pos]
+        }
+        const left=knots(skin,s),right=knots(end,t)
         const light=(v:number,d:number)=>{
+          if(live&&shape.hall){
+            const profile=v===s?skin:end
+            const wall=Math.exp(-((d+profile.neg)**2)/.74)
+            const pools=Math.cos((v-2)*.63+.32*d)**4
+            const shade=A?Math.exp(-((v-hallA-2.16)**2/8+(d-1)**2/22)):0
+            const bounce=!A&&v>upper.s&&v<upper.s+upper.run+6?.75*Math.exp(-((d-profile.pos)**2)/3):0
+            return .61+.63*pools+.62*wall-.54*shade+.08*Math.sin(1.6*v+d*.87)+bounce
+          }
           const window=A&&shape.hall&&d<0?.11+.32*Math.pow(Math.cos((v-hallA-2)*Math.PI/2.6),6):0
           return .85+.115*Math.sin(v*.68+.21*d)+window+.109*Math.cos(v*1.5+d)
         }
@@ -224,30 +301,95 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
             [s,-.28-(route.sample(s).y-lower.base),edge],0x343437)
           continue
         }
+        if(shaft&&u>upper.s+upper.run-campusBay.depth){
+          const h=campusBay.ceiling
+          const at=(x:number,y:number,d:number):Point=>[x,lower.base+y-route.sample(x).y,d]
+          const a=at(s,0,bankSide),c=at(t,0,bankSide),p=at(t,0,upperWing),q=at(s,0,upperWing)
+          const l=at(s,h,bankSide),r=at(t,h,bankSide),w=at(t,h,upperWing),v=at(s,h,upperWing)
+          floorwork.quad(a,c,p,q,0xaca599,[.72,.75,.49,.39])
+          b.quad(l,r,w,v,0x141419)
+          b.quad(q,p,w,v,0x222326,[.43,.69,1.12,.84])
+          b.quad(a,c,[t,.14,bankSide],[s,.14,bankSide],0x36393b)
+          b.quad(l,r,[t,end.y+.16,bankSide],[s,skin.y+.16,bankSide],0xb6b0a7,[.56,.64,1,.91])
+          const y=h+1.23
+          b.quad(at(s,y,bankSide-.008),at(t,y,bankSide-.008),
+            at(t,y+.012,bankSide-.008),at(s,y+.012,bankSide-.008),0x6a6561)
+          const pLamp=at(u,h-.14,upperWing-.84)
+          if(t-s>.5)lamp(u,pLamp[2],pLamp[1],.22,.06)
+          continue
+        }
         if(k<0&&sideOpening&&u>sideOpening[0]&&u<sideOpening[1]){
           b.quad([s,3.54,-skin.neg],[t,3.54,-end.neg],[t,end.y+.2,-end.neg],[s,skin.y+.2,-skin.neg],slate)
           continue
         }
         const d=width(skin,k),o=width(end,k)
+        if(live&&!A&&shape.flight&&u<upper.s+upper.run&&k>0){
+          b.quad([s,2.52,d],[t,2.52,o],[t,4.35,o],[s,4.35,d],0x383435,[.43,.57,.97,.83])
+          continue
+        }
         const bHall=!A&&shape.hall
-        const seenThrough=bHall&&k<0&&u>hallA+2.9&&u<hallZ-3.92
-        const surface=seenThrough?0xa2b4c0:bHall&&k>0?0xd4d5d4:shape.campus?0x9b593f:(k>0&&shape.flight&&!A&&mid<upper.s+upper.run)?0x454954:
+        const seenThrough=bHall&&k<0&&u>4.45&&u<(live?upper.s:hallZ-3.92)
+        if(live&&bHall&&u>upper.s+upper.run&&u<upper.s+upper.run+5.8){
+          const wall=(a:number,v:number,y:number,h:number,inset:number,tint:number,light?:number[])=>{
+            const w=d-k*inset
+            b.quad([a,y,w],[v,y,w],[v,h,w],[a,h,w],tint,light)
+          }
+          if(k>0){
+            wall(s,t,0,.088,0,slate)
+            wall(s,t,.088,.63,0,0xe6f9ed,[1.94,1.94,.97,.97])
+            wall(s,t,.63,2.59,0,0xb0cbd2,[1.37,1.33,.75,.66])
+            wall(s,t,2.59,4.11,0,0xacc5c7,[.81,.81,1.05,1.05])
+            wall(s,s+.012,.088,4.11,.008,0x79878a)
+            for(const h of [.73,.91]){
+              wall(s,t,h,h+.025,.095,steel)
+              box(s+.12,h-.094,d-.068,.022,.1,.063,slate)
+            }
+          }else{
+            const lamp=t-s>.62&&(u<upper.s+upper.run+1||u>upper.s+upper.run+1.7&&u<upper.s+upper.run+3)
+            const a=lamp?1.24:.68
+            for(const [l,r,g,f] of [[s,u,.68,a],[u,t,a,.68]]){
+              wall(l,r,-.12,1.63,0,0xcac6b9,[.36,.36,.65,.65])
+              wall(l,r,1.63,2.44,0,0xcac6b9,[.65,.65,f,g])
+              wall(l,r,2.44,3.06,0,0xcac6b9,[g,f,.72,.72])
+              wall(l,r,3.06,4.09,0,0xcac6b9,[.72,.72,.41,.41])
+            }
+            wall(s,s+.013,.11,4.08,.012,0x8e8d8a)
+            wall(s,t,0,.112,.012,slate)
+            if(lamp){
+              box(u,2.334,d+.017,.192,.208,.052,0x191c1e)
+              wall(u-.046,u+.046,2.39,2.481,.046,bright,[1.7,1.7,1.7,1.7])
+            }
+          }
+          continue
+        }
+        if(live&&seenThrough){
+          const l=roof(skin,d,s)+.11,r=roof(end,o,t)+.11
+          b.quad([s,-.16,d],[t,-.16,o],[t,.41,o],[s,.41,d],0x30363c,[.58,.65,.95,1])
+          panes.quad([s,.41,d],[t,.41,o],[t,r,o],[s,l,d],0x76afd3,[.25,.42,1.15,.88])
+          b.quad([s,.39,d+.031],[s+.068,.39,d+.031],[s+.068,l,d+.031],[s,l,d+.031],0x141c24)
+          b.quad([s+.068,.39,d+.031],[s+.087,.39,d+.031],[s+.087,l,d+.031],[s+.068,l,d+.031],0x54616a)
+          if(s>elbow&&s<upper.s-7.1){
+            b.quad([s,.42,d+.054],[t,r-.39,o+.054],[t,r-.24,o+.054],[s,.57,d+.054],0x1e2b34)
+          }
+          continue
+        }
+        const surface=live&&bHall&&u<upper.s?0x28272a:seenThrough?0xa2b4c0:bHall&&k>0?0xd4d5d4:shape.campus?0x9b593f:(k>0&&shape.flight&&!A&&mid<upper.s+upper.run)?0x454954:
           (shape.hall&&A&&k>0)?0x434342:shape.tunnel?0xcccecd:bone
         const base=(h:number)=>Math.min(h,shape.y-.34)
         const ceiling=(p:typeof shape)=>Math.max(roof(p,width(p,k),p===skin?s:t)+.18,p.y+.13)
         const daylight=shape.hall&&A&&k<0
-        const h=base(daylight?3.83:ceiling(skin)),f=base(daylight?3.83:ceiling(end))
+        const h=daylight&&live?4.37:base(daylight?3.83:ceiling(skin)),f=daylight&&live?4.37:base(daylight?3.83:ceiling(end))
         const wall=daylight?stonework:b
         const spill=(x:number)=>.5+.5*Math.cos(x*1.37)
         const shade=(x:number,y:number)=>{
           const pool=Math.pow(Math.cos((x-hallA-2)*Math.PI/2.6),6)
-          return .65+.21*y+.93*pool*(1-y)**2
+          return .64+.23*y+3.8*pool*(1-y)**2
         }
         if(live&&daylight){
           const sample=(i:number,j:number):Point=>[s+(t-s)*i/4,-.19+(.19+h+(f-h)*i/4)*j/3,d+(o-d)*i/4]
           const lit=(i:number,j:number)=>shade(s+(t-s)*i/4,j/3)
           for(let i=0;i<4;i++)for(let j=0;j<3;j++)
-            wall.quad(sample(i,j),sample(i+1,j),sample(i+1,j+1),sample(i,j+1),0xd6c9b9,
+            wall.quad(sample(i,j),sample(i+1,j),sample(i+1,j+1),sample(i,j+1),0xefe3d5,
               [lit(i,j),lit(i+1,j),lit(i+1,j+1),lit(i,j+1)])
         }else wall.quad([s,-.19,d],[t,-.19,o],[t,f,o],[s,h,d],surface,
           [.42+.33*spill(s),.42+.33*spill(t),.89+.31*spill(t),.89+.31*spill(s)])
@@ -275,12 +417,12 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
           box(s,.41,d,.046,3.47,.059,0x444b48)
         }
         if(daylight){
-          const q=ceiling(skin),r=ceiling(end)
+          const q=live?Math.max(h+.01,roof(skin,d,s)+.15):ceiling(skin),r=live?Math.max(f+.01,roof(end,o,t)+.15):ceiling(end)
           if(live&&h+1<q&&f+1<r){
             b.quad([s,h,d+.04],[t,r-.038,o+.04],[t,r,o+.04],[s,h+.038,d+.04],0x819398)
             box(u,(h+f+r+q)/4,(d+o)/2+.049,.094,.084,.093,0x536069)
           }
-          b.quad([s,h,d],[t,f,o],[t,r,o],[s,q,d],0xafd6e0,[1.12,1.24,1.61,1.48])
+          b.quad([s,h,d],[t,f,o],[t,r,o],[s,q,d],0xbdced6,[1.12,1.24,1.61,1.48])
           b.quad([s,h,d-.018*k],[t,f,o-.018*k],[t,f+.07,o-.018*k],[s,h+.07,d-.018*k],steel)
           b.quad([s,h,d],[s+.046,h,d],[s+.046,q,d],[s,q,d],0x526266)
           for(const j of [.34,.7])b.quad([s,h+(q-h)*j,d+.014],[t,f+(r-f)*j,o+.014],
@@ -288,25 +430,23 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
         }else if(h<ceiling(skin)-.14){
           b.quad([s,h,d],[t,f,o],[t,ceiling(end),o],[s,ceiling(skin),d],surface,[.92,.98,.89,.75])
         }
-        if(shape.flight){
+        if(shape.flight&&!live){
           const wallBand=shape.glazed&&k>0
           const yy=wallBand?2.56:2.28
           b.quad([s,yy,d-k*.046],[t,yy,o-k*.046],[t,yy+.063,o-k*.046],[s,yy+.063,d-k*.046],
             warm,[1.45,1.29,1.17,1.36])
-        }else if(!shape.hall&&!shape.campus){
+        }else if(!shape.flight&&!shape.hall&&!shape.campus){
           const y=.86
           b.quad([s,y,d-k*.087],[t,y,o-k*.087],[t,y+.043,o-k*.087],[s,y+.043,d-k*.087],steel)
         }
       }
-      if(shaft){
-        const edge=-skin.neg,back=liftBank(plan,upper).end
-        b.quad([s,roof(skin,edge,s),edge],[s,roof(skin,edge,s),back],
-          [t,roof(end,edge,t),back],[t,roof(end,edge,t),edge],0x543b32)
-      }
-      const spans=shape.hall?8:shape.tunnel?2:4
+
+      if(live&&shape.hall&&A)continue
+      const spans=shape.hall||shaft?8:shape.tunnel?2:4
       for(let k=0;k<spans;k++){
         const point=(p:typeof shape,x:number,v:number):Point=>{
-          const d=-p.neg+(p.neg+p.pos)*v/spans
+          const neg=shaft?-liftBank(plan,upper).end:p.neg
+          const d=-neg+(neg+p.pos)*v/spans
           return [x,roof(p,d,x),d]
         }
         const a=point(skin,s,k),d=point(skin,s,k+1),q=point(end,t,k),r=point(end,t,k+1)
@@ -315,11 +455,11 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
           const [l,h,v,m]=(k+i)%2?[a,q,r,d]:[q,r,d,a]
           b.quad(l,h,v,m,seam)
           const light=([x,,d]:Point)=>{
-            const ratio=d/(d<0?skin.neg:skin.pos)
+            const ratio=Math.max(-1,Math.min(1,d/(d<0?shaft?6.66:skin.neg:skin.pos)))
             const gleam=(1+Math.cos(.54*x+ratio*1.4))/2
             return metalTint(Math.abs(ratio)**3*gleam,.46*gleam*(1-ratio*ratio),gleam)
           }
-          const level=shape.hall&&A?.78:shape.hall?.52:.76
+          const level=shape.hall&&A?.78:shape.hall?.48:.76
           facet(metal,l,h,v,light,level+.13*Math.cos(i*31+j+k*9))
           facet(metal,v,m,l,light,level+.15*Math.sin(i*17+j+k*19))
         }
@@ -336,84 +476,81 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
       const shape=shapes(s)
       box(s,shape.y-.16,(shape.pos-shape.neg)/2,.094,.17,shape.pos+shape.neg,0xe2dfd8)
     }
-    board(upper.s-.6,live?.81:0,live?5.44:4.4,2.85,0)
+    if(!live)board(upper.s-.6,0,4.4,2.85,0)
     if(live){
       const start=upper.s+upper.run
       const end=lower.s
       const bank=liftBank(plan,lower),top=shapes(start).y
-      const across=(x:number,l:number,r:number,y:number,h:number,tint:number,light?:number[])=>
-        b.quad([x,y,l],[x,y,r],[x,h,r],[x,h,l],tint,light)
-      across(start,bankSide,upperWing,0,top+.1,0x1e2022)
+      const at=(i:number,j:number):Point=>{
+        const u=j/12,low=crease(u),ridge=peak(u)
+        const t=i<=5?i*low/5:i<=10?low+(i-5)*(ridge-low)/5:ridge+(i-10)*(1-ridge)/6
+        const x=start+(end-start)*t,p=shapes(x)
+        return [x,campusFold(t,u),u*(p.neg+p.pos)-p.neg]
+      }
+      const tone=([x,,d]:Point)=>{
+        const glow=Math.exp(-(((x-start-13)/3)**2+((d-2.1)/3.7)**2))
+        const skylight=Math.exp(-(((x-start-7)/4.3)**2+((d+4.8)/2.9)**2))
+        const lamps=Math.exp(-(((x-start-10)/3.2)**2+((d+2.7)/2.8)**2))
+        return metalTint(1.49*glow+.26*lamps,.71*skylight,.27+.56*Math.cos(x*.82+d*.68))
+      }
+      for(let i=0;i<16;i++)for(let j=0;j<12;j++){
+        const a=at(i,j),v=at(i+1,j),c=at(i+1,j+1),d=at(i,j+1)
+        const level=i<5?.36:i<10?.93:.49
+        b.quad(a,v,c,d,seam)
+        facet(metal,a,v,c,tone,level+.13*Math.cos(i*13+j*3))
+        facet(metal,c,d,a,tone,level+.15*Math.sin(i*17+j*7))
+      }
+      const rear=start-campusBay.depth,h=campusBay.ceiling
+      const across=(x:number,l:number,r:number,y:number,h:number,tint:number,light?:number[])=>{
+        const q=lower.base-route.sample(x).y
+        b.quad([x,y+q,l],[x,y+q,r],[x,h+q,r],[x,h+q,l],tint,light)
+      }
+      across(start,bankSide,upperWing,h,top+.1,0x151519)
+      across(rear,bankSide,upperWing,0,h,0x161b22)
       for(let j=0;j<4;j++){
-        const d=bankSide+(upperWing-bankSide)*j/4
-        across(start+.012,d+.016,d+.767,.14,top,0x343639,[.55,.59,1.08,.96])
-        for(let i=0;i<5;i++)across(start+.021,d+.08,d+.697,3.54+i*.07,3.57+i*.07,0x111215)
+        const w=(upperWing-bankSide)/4,d=bankSide+w*j
+        across(start+.012,d+.016,d+w,h,top,0x353639,[2.52,.62,.48,.66])
+        across(rear+.012,d+.016,d+w,.14,h,0x343639,[.25,.42,.85,.66])
         if(j===1||j===2){
-          across(start+.032,d+.035,d+.75,0,1.91,0x096895)
-          across(start+.041,d+.092,d+.694,.44,1.61,0x243b4c)
-          across(start+.054,d+.162,d+.622,1.02,1.49,0x6bb2cd)
-          across(start+.054,d+.12,d+.39,.81,.875,0xc3cbce)
-          signs.face([start+.054,1.66,d+.732],[start+.054,1.66,d+.05],.146,3)
+          across(rear+.032,d+.035,d+.75,0,1.91,0x096895)
+          across(rear+.041,d+.092,d+.694,.44,1.61,0x243b4c)
+          across(rear+.054,d+.162,d+.622,1.02,1.49,0x6bb2cd)
+          across(rear+.054,d+.12,d+.39,.81,.875,0xc3cbce)
+          const y=lower.base+1.66-route.sample(rear+.054).y
+          signs.face([rear+.054,y,d+.732],[rear+.054,y,d+.05],.146,3)
         }
       }
-      across(end-.004,bank.end,bank.edge,3.025,4.52,0x1e2024)
+      const left=bank.end-campusPier
+      across(end-.004,left,bank.end,-.016,4.52,0xbfb8ab,[2.35,.72,.44,.74])
+      across(end-.009,left+.46,bank.end-.36,.03,2.48,0xbcb2a2,[1.29,.89,.73,.65])
+      across(end-.016,left+.46,left+.51,.03,2.49,0x636260)
+      across(end-.015,bank.end-.4,bank.end-.36,.03,2.49,0x636260)
+      across(end-.013,left,bank.end,2.48,2.67,0x685e55)
+      for(const d of [left+.11,bank.end-.19]){
+        across(end-.021,d,d+.061,0,2.49,0x848582)
+        across(end-.024,d,d+.018,0,2.49,0xf3edda)
+      }
+      across(end-.158,bank.end,bank.edge,3.025,4.52,0x1e2024)
       across(end-.006,bank.edge,bankSide,4.006,4.53,0x67412f)
       for(const d of [bank.end,bank.end+2.3]){
-        across(end-.019,d+.056,d+2.244,3.1,4.46,0x233640,[.6,.5,1.06,1.32])
-        for(const v of [.25,1.32,1.48,2.1])across(end-.029,d+v,d+v+.047,3.09,4.29,black)
-      }
-      const wall=(s:number,h:number,inset=.016):Point=>[s,h,shapes(s).pos-inset]
-      const panel=(a:number,z:number,y:number,h:number,inset:number,tint:number,light?:number[])=>
-        b.quad(wall(a,y,inset),wall(z,y,inset),wall(z,h,inset),wall(a,h,inset),tint,light)
-      for(let j=0;j<18;j++){
-        const a=start+(end-start)*j/18,v=start+(end-start)*(j+1)/18
-        const door=j>=4&&j<9&&j!==6
-        panel(a,v,0,.142,.024,0x15181c)
-        panel(a,v,.142,2.54,.025,door?0xacaead:0x34363a,door?[.49,.62,1.08,.94]:[.6,.59,.78,.72])
-        panel(a,a+.019,0,2.57,.032,0x17191c)
-        panel(a,v,2.54,2.6,.07,0x13181e)
-        if(door){
-          for(let n=0;n<6;n++){
-            const l=a+n*(v-a)/6
-            const s=.62+.37*Math.abs(Math.sin(j*.77+n*.36)),e=.62+.37*Math.abs(Math.sin(j*.77+(n+1)*.36))
-            panel(l,l+(v-a)/6,.13,2.55,.037,0xb6b8bf,[.62*s,.62*e,e,s])
-          }
-          panel(a+.08,a+.136,.93,1.08,.048,0x303238)
-          panel(a+.065,a+.23,1.02,1.061,.053,0xcacdd3)
-        }else if(j===13||j===10){
-          for(let k=0;k<8;k++)panel(a+.15,v-.16,3.83+.059*k,3.858+.059*k,.05,0x141719)
-        }
-        if(j%3===2){
-          panel(a+.13,v-.18,3.38,3.53,.042,0x1b1916)
-          panel(a+.17,v-.22,3.391,3.423,.05,0xffdda2,[1.34,1.34,1.4,1.4])
-        }
-      }
-      const strip=(a:number,z:number,y:number,h:number,row:number)=>{
-        signs.face(wall(z,y,.083),wall(a,y,.083),h,row)
-      }
-      panel(start,end,2.59,3.05,.076,0x1e1f21)
-      for(let i=0;i<4;i++){
-        const span=(end-start)/4
-        strip(start+i*span,start+(i+1)*span,2.602,.434,[7,5,0,7][i])
-      }
-      panel(start+10.41,start+12.71,1.58,2.51,.079,black)
-      strip(start+10.48,start+12.64,1.63,.829,6)
-      for(const x of [hallA+1,hallZ-1.6]){
-        const left=world([x-1,0,-6.59]),right=world([x+1,0,-6.59])
-        const h=Math.hypot(left[0]-right[0],left[2]-right[2])*448/768
-        const d=shapes(x).neg-.032
-        box(x,.61,-d,2.12,h+.12,.064,0x22262b)
-        maps.quad([x-1,.67,.039-d],[x+1,.67,.039-d],[x+1,.67+h,.039-d],[x-1,.67+h,.039-d],0xffffff)
+        across(end-.169,d+.056,d+2.244,3.1,4.46,0x233640,[.6,.5,1.06,1.32])
+        for(const v of [.25,1.32,1.48,2.1])across(end-.183,d+v,d+v+.047,3.09,4.29,black)
       }
     }
     for(let u=hallA+2;u<hallZ-2;u+=2.6){
-      const neg=shapes(u).neg,v=-neg+.38
-      b.quad([u-.67,.002,v],[u+.67,.002,v],[u+.57,.002,v+1.12],[u-.58,.002,v+1.12],
-        0xdcd9c8,[.91,.98,.69,.65])
-      box(u,.005,v+.29,.20,.012,.09,0xefecdf)
-      if(live)box(u,.01,-neg+.08,2.59,.094,.069,steel)
+      const neg=shapes(u).neg,v=-neg+.46
+      for(let i=0;i<12;i++){
+        const p=(k:number,r:number):Point=>[u+Math.sin(k*Math.PI/6)*r,.015,v+Math.cos(k*Math.PI/6)*r]
+        b.quad(p(i,.119),p(i+1,.119),p(i+1,.096),p(i,.096),steel)
+        b.quad(p(i,.096),p(i+1,.096),p(i,0),p(i,0),bright)
+      }
+      if(live){
+        const l=u-1.3,r=u+1.3
+        b.quad([l,.01,.043-shapes(l).neg],[r,.01,.043-shapes(r).neg],
+          [r,.1,.043-shapes(r).neg],[l,.1,.043-shapes(l).neg],steel)
+      }
     }
-    board(lower.s-.19,live?.81:0,live?5.44:5.08,2.83,0)
+    board(lower.s-(live?3.12:.19),live?.81:0,live?3.16:5.08,live?3.84:2.83,0)
     if(nativeMouth&&!live)board(route.length-.32,0,3.1,2.76,2,true)
   }else{
     if(!live){
@@ -444,44 +581,126 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
       box(mid-.407,.91,d,.029,.49,.5,0x79bccc)
       box(mid-.418,.49,d,.026,.29,.49,0xece7df)
     }
-    board(upper.s+.14,0,5.29,2.85,0)
+    if(live){
+      const x=upper.s+upper.run+.015,edge=liftBank(plan,upper).end
+      const panel=(l:number,r:number,y:number,h:number,tint:number)=>
+        b.quad([x,y,l],[x,y,r],[x,h,r],[x,h,l],tint,[1.1,1.52,.62,.34])
+      panel(edge,edge+tietotieReveal,0,4.11,0x121f22)
+      const d=-2.022
+      signs.face([x+3.02,2.41,d],[x+5.69,2.41,d],.39,2)
+      box(x+3.92,.17,d-.018,1.17,1.21,.021,slate)
+      for(let j=0;j<20;j++)box(x+3.92,.19+.06*j,d,1.17,.012,.017,steel)
+    }
+    if(!live)board(upper.s+.14,0,5.29,2.85,0)
     board(upper.s+upper.run+5.4,0,3.68,2.79,1)
   }
 
   if(live){
-    const mid=(hallA+hallZ)/2,d=A?4.32:4.08
-    for(let s=hallA+2.7,i=0;s<hallZ-2;s+=2.75,i++){
+    if(!A)for(let s=hallA+2.7,i=0;s<hallZ-2;s+=2.75,i++){
       const left=i%2===0
       lightSlot(s,left?-1.98:1.04,left?.42:-.52)
     }
     for(const f of plan.flights)for(let s=f.s+1.75,i=0;s<f.s+f.run-1;s+=3.25,i++)
       lightSlot(s,liftBank(plan,f).axis,i%2?.38:-.42)
-    if(!A){
-      box(mid,0,d,4.52,3.44,1.23,0x454947)
-      for(const s of [mid-1.07,mid+.32]){
-        box(s,.05,d-.65,1.22,2.19,.084,0x858780)
-        box(s+.45,.94,d-.71,.13,.06,.05,steel)
+    const start=A?upper.s+upper.run:4.45,end=A?lower.s:elbow
+    const wall=(s:number,h:number,inset=.016):Point=>[s,h,shapes(s).pos-inset]
+    const panel=(a:number,z:number,y:number,h:number,inset:number,tint:number,light?:number[])=>
+      b.quad(wall(a,y,inset),wall(z,y,inset),wall(z,h,inset),wall(a,h,inset),tint,light)
+    const strip=(a:number,z:number,y:number,h:number,row:number)=>signs.face(wall(z,y,.083),wall(a,y,.083),h,row)
+    const span=(end-start)/18
+    for(let j=0;j<18;j++){
+      const a=start+span*j,v=a+span
+      const service=j===9||A&&j===16
+      panel(a,v,0,.142,.024,0x15181c)
+      panel(a,v,.142,2.54,.025,service?0x1d1d21:0x34363a,[.58,.67,1.06,.87])
+      panel(a,a+.019,0,2.57,.032,0x17191c)
+      panel(a,v,2.54,2.6,.07,0x13181e)
+      if(service){
+        panel(a+.08,a+.136,.93,1.08,.048,0x303238)
+        panel(a+.065,a+.23,1.02,1.061,.053,0xcacdd3)
+      }
+      if(A){
+        const top=(x:number)=>roof(shapes(x),shapes(x).pos,x)+.24
+        const glow=(x:number)=>.3+4.32*Math.exp(-(((x-start-12.68)/2.78)**2))
+        const l=top(a),r=top(v)
+        const topLight=(x:number)=>.32+.34*(glow(x)-.3)
+        const spot=(x:number,y:number)=>topLight(x)+(j%3===2?2.36*Math.exp(-(((x-(a+v)/2)/.24)**2+((y-3.21)/.25)**2)):0)
+        const cap=Math.min(l,r,3.92)
+        for(let i=0;i<4;i++){
+          const x=a+span*i/4,t=x+span/4
+          for(const [y,h] of [[3.05,3.21],[3.21,3.42],[3.42,cap]]){
+            panel(x,t,y,h,.031,0x64666a,[spot(x,y),spot(t,y),spot(t,h),spot(x,h)])
+          }
+        }
+        b.quad(wall(a,cap,.031),wall(v,cap,.031),wall(v,r,.031),wall(a,l,.031),0x64666a,
+          [topLight(a),topLight(v),glow(v),glow(a)])
+        b.quad(wall(a,3.05,.037),wall(a+.013,3.05,.037),wall(a+.013,l,.037),wall(a,l,.037),0x454544)
+        for(let y=3.91;y<Math.min(l,r);y+=.96)panel(a,v,y,y+.013,.041,0x373837)
+      }
+      if(A&&(j===13||j===14))for(let k=0;k<8;k++)panel(a+.15,v-.16,3.83+.059*k,3.858+.059*k,.05,0x141719)
+      if(j%3===2){
+        panel(a+.13,v-.18,3.16,3.26,.042,0x1b1916)
+        for(let l=0;l<4;l++)panel(a+.18+.105*l,a+.24+.105*l,3.197,3.24,.05,0xffdda2,[1.84,1.84,2,2])
       }
     }
-    if(!A){
-      directoryPanel(b,signs,mid,d-.75,4,2.56,2.31,.336)
-      directoryPanel(b,signs,mid,d-.75,0,4.44,2.79,.46)
-      const m=hallA+5.23
-      box(m,.08,-4.76,3.54,.12,.19,0x57595b)
-      box(m,.48,-4.77,3.45,2.06,.138,0x474e57)
-      maps.quad([m-1.66,.54,-4.689],[m+1.66,.54,-4.689],[m+1.66,2.477,-4.689],[m-1.66,2.477,-4.689],0xffffff)
-      for(const k of sides)box(m+1.67*k,0,-4.688,.063,2.54,.072,0x686b6d)
-      for(const f of plan.machines)directoryPanel(b,signs,f.s,f.offset-.35*Math.sign(f.offset),3,.77,1.66,.136)
+    const wc=start+3*span
+    for(let j=0;j<3;j++){
+      const a=wc+j*2*span,v=a+2*span
+      panel(a,v,.032,2.58,.043,0x707170)
+      for(let k=0;k<12;k++){
+        const z=a+.02+k*(v-a-.04)/12,t=z+(v-a-.04)/12
+        const shine=(k:number)=>.57+.39*Math.abs(Math.sin(k*.26+j*2.85))
+        const y=[.06,.52,.79,1.16,1.64,1.91,2.52],h=[.57,.47,.29,.76,1.08,.81,.97]
+        for(let n=1;n<y.length;n++)panel(z,t,y[n-1],y[n],.057,n===4?0xb1bdc9:0xb8b5b1,
+          [shine(k)*h[n-1],shine(k+1)*h[n-1],shine(k+1)*h[n],shine(k)*h[n]])
+      }
+      for(const z of [a+.42*span,v-.42*span])panel(z,z+.018,.025,2.29,.061,0x4f5355)
+      panel(a+.42*span,v-.42*span,2.29,2.303,.061,0x434648)
+      panel(a+.51*span,a+.58*span,.87,1.12,.071,0x505150)
+      panel(a+.49*span,a+.72*span,.99,1.04,.081,0xdcdbd3)
+      strip(a+.48*span,v-.48*span,1.78,.208,j===2?4:8)
     }
-    for(const {s:x,offset:direction} of readerRails(route)){
-      const k=Math.sign(direction)
-      box(x,.92,direction-k*.469,.072,.097,.78,steel)
-      box(x,.06,direction-k*.854,.071,.92,.07,steel)
-      box(x,.441,direction-k*.469,.031,.404,.78,0x7d908f)
-      box(x,.71,direction-k*.469,.048,.083,.776,0x166396)
+    panel(start,end,2.59,3.05,.076,0x1e1f21)
+    strip(start,wc,2.602,.434,7)
+    strip(wc,wc+6*span,2.602,.434,5)
+    strip(wc+6*span,end,2.602,.434,0)
+    if(!A){
+      for(const f of plan.machines)directoryPanel(b,signs,f.s,f.offset-.35*Math.sign(f.offset),3,.77,1.66,.136)
+      for(const s of [25.64,28.22,30.43])lightSlot(s,s===28.22?4:.34,.28)
+      for(const v of [1.55,3.51,5.82])lightSlot(lower.s-v,v===1.55?4.21:.1,v===1.55?-.55:.46)
+      for(const v of [1.32,3.56,5.12])lightSlot(upper.s+upper.run+v,v===3.56?1.32:4.89,v===3.56?-.54:.61)
+    }else{
+      board(start+.63,.89,3.43,4.21,0)
+      lightSlot(start+3.46,1.73,.54)
+      lightSlot(start+6.32,-1.98,.42)
+      lightSlot(start+8.82,-4.06,-.57)
+      lightSlot(start+11.64,-3.09,.49)
+      lightSlot(start+14.28,-4.09,-.54)
+      lightSlot(start+16.28,.97,.17)
+      lightSlot(start+17.67,-3.38,-.1)
+      const m=start+.93
+      box(m,.43,-6.61,1.42,1.67,.07,black)
+      maps.quad([m-.69,.85,-6.56],[m+.69,.85,-6.56],[m+.69,1.87,-6.56],[m-.69,1.87,-6.56],0xffffff)
+    }
+    const rails=readerRails(route)
+    const {s}=rails[0]
+    const l=rails[0].offset-.14,r=rails.at(-1)!.offset+(A?.12:.92)
+    b.quad([s-.04,.006,l],[s-.04,.006,r],[s+.04,.006,r],[s+.04,.006,l],0xddac58)
+    for(const {s:x,offset,facing} of rails){
+      const a=offset+facing*.11,z=offset+facing*.854
+      const d=(a+z)/2
+      b.quad([x-1.11,.007,d-.35],[x-1.11,.007,d+.35],[x-.82,.007,d+.35],[x-.82,.007,d-.35],0x276592)
+      for(const v of [.88,.95,1.02]){
+        b.quad([x-v,.01,d-.22],[x-v,.01,d+.22],[x+.017-v,.01,d+.22],[x+.017-v,.01,d-.22],0xafd6e0)
+      }
+      box(x,.94,d,.041,.045,.78,steel)
+      box(x,0,z,.043,.958,.043,steel)
+      box(x,.487,d,.03,.403,.736,0x166396)
+      signs.face([x-.018,.493,Math.min(a,z)],[x-.018,.493,Math.max(a,z)],.39,9)
+      signs.face([x+.018,.493,Math.max(a,z)],[x+.018,.493,Math.min(a,z)],.39,9)
     }
   }
-  for(const o of hallFixtures(route))if(o.kind==='reader'&&(A||live&&o.offset<3))ticketReader(b,o.s,o.offset)
+  for(const o of hallFixtures(route))if(o.kind==='reader'&&(A||live))ticketReader(b,o.s,o.offset)
   if(!A)board(hallA+.49,0,3.23,2.78,0)
   const ss=lower.s+lower.run
   if(!live||!A)board(ss+Math.min(2.63,(stop-ss)/2),0,3.32,2.87,2,true)
@@ -490,7 +709,13 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     const centre=live?liftBank(plan,f).axis:0
     const span=live?2.52:1.67,l=centre-span,r=centre+span
     for(const s of [f.s-.57,f.s+f.run+.56]){
-      dots.quad([s-.23,.009,l],[s+.23,.009,l],[s+.23,.009,r],[s-.23,.009,r],0xf0e3c9,
+      if(live){
+        b.quad([s-.35,.012,l],[s+.35,.012,l],[s+.35,.012,r],[s-.35,.012,r],0x696768,[.73,.63,1.19,.78])
+        for(let j=0;j<39;j++)for(const d of [-.18,.18]){
+          const x=s+d,p=l+.143+j*.125
+          b.quad([x-.021,.017,p],[x,.017,p-.023],[x+.021,.017,p],[x,.017,p+.023],0xccc8b7)
+        }
+      }else dots.quad([s-.23,.009,l],[s+.23,.009,l],[s+.23,.009,r],[s-.23,.009,r],0xf0e3c9,
         [1.01,1.01,1.01,1.01],3.7,1)
     }
   }
@@ -503,6 +728,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     return stairs
   })
   const frees=[b,metal,floorwork,stonework,dots,maps].map(o=>o.finish(group))
+  if(live&&!A)frees.push(panes.finish(group,.52))
   frees.push(signs.finish(group,world))
   if(A)frees.push(aaltoGallery(group,world))
   return {group,update(t:number){banks.forEach(o=>o.update(t))},dispose(){
@@ -514,7 +740,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
 }
 
 export function readerRails(route:Route){
-  return hallFixtures(route).filter(o=>o.kind==='reader'&&Math.abs(o.offset)>3&&(route.aalto?.door==='A'||o.offset<0))
+  return hallFixtures(route).filter(o=>o.kind==='reader')
 }
 
 function hallFixtures(route:Route){return route.hall?.fixtures??[]}

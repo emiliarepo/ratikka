@@ -66,9 +66,11 @@ export function aaltoApproach(station:Station,p:Approach,door:Entrance){
   const hall=furnishTicketHall(station,a?'A':'B',hallStart,hallEnd,a?6.48:4.85)
   hall.ceiling=a?7.46:4.21
   hall.hasShops=false
-  hall.fixtures=hall.fixtures.filter(o=>o.kind==='reader'||o.kind==='lift')
+  const machine={s:7.36,offset:1.99}
+  const readers=a?[-5.98,-4.16,-2.36,1.52,3.54]:[-5.62,-3.96,-1.45,.84]
+  hall.fixtures=readers.map(offset=>({kind:'reader',s:a?hallEnd-3.54:17.65,offset,facing:a&&offset>0?-1:1}))
   const obstacles=hall.fixtures.filter(o=>o.kind==='reader').map(({s,offset})=>({s,offset,halfS:.24,halfOffset:.24}))
-  if(!a)obstacles.push({s:hallEnd-3.89,offset:-3.12,halfS:.48,halfOffset:.4})
+  if(!a)obstacles.push({...machine,halfS:.48,halfOffset:.4})
   hall.obstacles=obstacles
   let level=p.y
   const flights:AaltoFlight[]=[]
@@ -87,7 +89,7 @@ export function aaltoApproach(station:Station,p:Approach,door:Entrance){
     flight(2,1.14,aaltoLevels.bLower,y,3)
   }
   const landing:[number,number]=[flights[1].s+flights[1].run,length]
-  const machines=a?[]:[{s:hallEnd-3.89,offset:-3.12},{s:flights[0].s+flights[0].run+3.1,offset:1.98}]
+  const machines=a?[]:[machine,{s:flights[0].s+flights[0].run+4.21,offset:8.38}]
   const details:AaltoLevels={machines,door:a?'A':'B',halls:[hallStart,hallEnd],flights,landings:landing,length}
   const grade=()=>undefined
   return {length,pose,flights,breaks,hall,grade,details}
