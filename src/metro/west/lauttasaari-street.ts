@@ -1194,7 +1194,8 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       for(const f of flights){
         const [s,d]=f.local(p),h=f.xyz(s,d)[1]
         if(s<.009||s>f.run-.009||d<f.walls[0]-.04||d>f.walls[1]+.04||delta(y,h)>1.08)continue
-        return {f,s,d,h,i:f.lanesC.findIndex(c=>delta(c,d)<(f.lanes===2?.41:.43))}
+        const tread=f.width/f.lanes-.53,footRadius=.19
+        return {f,s,d,h,i:f.lanesC.findIndex(c=>delta(c,d)<tread/2-footRadius)}
       }
     }
     const pedestrian:StationContact={

@@ -125,6 +125,26 @@ test('Each escalator carries a rider the same way as the moving tread underfoot'
   }finally{doors[0].dispose();doors[1].dispose()}
 })
 
+test('Stepping sideways on a moving flight keeps the body clear of both steel skirts',{skip:!geometryDir},()=>{
+  const {data}=geometry([])
+  const doors=lauttasaariStreetFactory.build('high',data.stations,{vuorikatuCover:false})
+  try{
+    for(const [i,f] of [L,U,B,M].entries()){
+      const door=doors[i<2?0:1],surface=new StationWalkSurface(door.contact,{x:0,z:0})
+      door.update(.1)
+      for(const sign of [-1,1]){
+        const [x,y,z]=f.xyz(f.run*.47,f.lanesC[0])
+        const walker={x,y,z,bearing:0,pitch:0},side=new Vector3(sign*f.n[0],0,sign*f.n[1])
+        for(let j=0;j<90;j++)if(!surface.move(walker,side.x*.01,side.z*.01))break
+        assert.ok(Math.hypot(walker.x-x,walker.z-z)>.18)
+        const ray=new Raycaster(new Vector3(walker.x,walker.y+.71,walker.z),side,.001,1)
+        const wall=ray.intersectObject(door.group)[0]
+        assert.ok(wall&&wall.distance>=.26,`${door.label} allows a rider within ${wall?.distance} m of the skirt`)
+      }
+    }
+  }finally{doors[0].dispose();doors[1].dispose()}
+})
+
 test('Lauttis keeps the station wall outside the hall and the upper passage outside the escalator',{skip:!geometryDir},async()=>{
   const {data,ground}=geometry(['-19_5'])
   const doors=withStationCanvas(()=>lauttasaariStreetFactory.build('high',data.stations,{vuorikatuCover:false}))
