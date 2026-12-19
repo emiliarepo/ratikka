@@ -5,7 +5,7 @@ import type {Point} from '../stations/frame.js'
 import {otavantieIncline} from './lauttasaari-incline-b.js'
 
 export const gyldenGround=3.53,gyldenHall=gyldenGround-9
-export const gyldenAxes:Plan[]=[[-3848.048,1209.874],[-3846.238,1210.201]]
+export const gyldenAxes:Plan[]=[[-3852.351,1212.897],[-3850.548,1213.264]]
 export const gyldenOut=normal(unit(gyldenAxes[0],gyldenAxes[1]))
 export function gyldenVertical(){
   return gyldenAxes.map((centre,i)=>orientedLift({

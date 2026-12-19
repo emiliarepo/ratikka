@@ -21,6 +21,9 @@ const flight=(f:typeof L,lane:number,offset:number)=>{
 }
 test('Gyldénintie keeps a flush vertical pair and two 45° cars below the hall',()=>{
   const [a,b]=gyldenAxes,across=unit(a,b),out=normal(across)
+  const [s,d]=U.local([...a])
+  assert.ok(s<U.run-5&&s>U.run-9)
+  assert.ok(d<U.walls[0]-1&&d>U.walls[0]-2)
   for(const [i,car] of gyldenVertical().entries()){
     try{
       car.group.updateMatrixWorld(true)
@@ -40,6 +43,27 @@ test('Gyldénintie keeps a flush vertical pair and two 45° cars below the hall'
     assert.ok(Math.abs(run-(head[1]-toe[1]))<.01,'Incline run '+run)
   }
 })
+
+test('Lauttasaari ticket hall openings admit walkers between the panes and readers',{skip:!geometryDir},()=>{
+  const {data}=geometry([])
+  const doors=lauttasaariStreetFactory.build('high',data.stations,{vuorikatuCover:false})
+  try{
+    const [a,b]=doors
+    a.update(0)
+    b.update(0)
+    for(const lateral of [.81,1.58,2.35]){
+      assert.equal(a.contact.obstructed(L.xyz(L.run+6.6,lateral),L.xyz(L.run+4,lateral)),lateral===1.58)
+    }
+    for(const lateral of [-5.98,-4.33,-2.62]){
+      assert.equal(a.contact.obstructed(L.xyz(L.run+1,lateral),L.xyz(L.run,lateral)),lateral!==-4.33)
+    }
+    for(const s of [54.68,55.84,56.98]){
+      const at=(d:number)=>point(flat(B,s,d),B.high[1])
+      assert.equal(b.contact.obstructed(at(-11.3),at(-10.3)),s!==55.84)
+    }
+  }finally{doors[0].dispose();doors[1].dispose()}
+})
+
 test('The Otavantie stairs open in front of both lifts with room to walk beside the glazed drum',{skip:!geometryDir},()=>{
   const [s,d]=B.local(otavantieFirst.plan(otavantieFirst.sill(0),0))
   assert.ok(B.run-s>7&&B.run-s<9&&d< -5)
@@ -82,11 +106,11 @@ for(const [id,path] of ['Gyldénintie','Otavantie','Lauttis west','Lauttis east'
         if(id===0)entry.push(...a,...flight(U,lane,o),[-3850.62,1190.07],[-3845.52,1190.44],[-3840.93,1191.35],...flight(L,lane,o),[-3808.8,1180.9])
         else if(id<4)entry.push(...(id===1?b:[]),flat(B,B.run+2.35+o,-5.24),flat(B,B.run+4.9,B.lanesC[lane]),...flight(B,lane,o),[-3695.884,1146.106])
         else if(west){
-          const x=second?-3846.238:-3848.048,z=second?1210.201:1209.874,d=second?-5.43:-3.23
-          entry.push(a[0],[-3849.3,1215.5],[x,1213],[x,z+1.58])
+          const [x,z]=gyldenAxes[second?1:0],d=second?-5.43:-3.23
+          entry.push(a[0],flat(U,24,-4.16),flat(U,20.1,second?-5.08:-3.24))
           if(second&&!out)entry.push(11)
-          entry.push([x+.09,z],11,[x+.09,z],[x,1207.5],flat(U,3.43,-7.77),flat(L,L.run+9.68,-3.81),
-            flat(L,L.run+1.18,-3.81),flat(L,L.run+1,d),flat(L,L.run-1.1,d))
+          entry.push([x+.09,z],11,[x+.09,z],flat(U,16.22,second?-5.08:-3.24),flat(U,2.1,-4.16),flat(L,L.run+9.68,-3.81),
+            flat(L,L.run+1.18,-3.81),flat(L,L.run+.19,-4.33),flat(L,L.run-1.1,d))
           if(second&&!out)entry.push(32)
           entry.push(flat(L,L.run-3,d+.08),32,flat(L,L.run-22.53,d+.08),flat(L,-.28,d+.26),flat(L,-4.3,d),flat(L,-4.3,.04))
         }else{
