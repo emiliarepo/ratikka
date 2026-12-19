@@ -5,7 +5,7 @@ import {crossedStreetPortal,type StreetPortal,type StreetThreshold} from '../acc
 import {add,unit as V,normal,section,passage,passageEscalators,passageFloor,inPassage,point,type Plan as XZ,type Section} from '../access/passage.js'
 import type {Point} from '../stations/frame.js'
 import {longTop,lobbyWidth,bankHalf,bankLanes,type SornainenNorthApron} from './north-apron.js'
-import {kurviLifts,kurviPassages,kurviStreets,westJunction} from './kurvi.js'
+import {kurviLifts,kurviPassages,kurviStreets,stairPartition,westJunction} from './kurvi.js'
 import {kurviOpenings} from './openings.js'
 import {kurviWalk} from './walk.js'
 import {kurviHall} from './hall.js'
@@ -64,10 +64,15 @@ export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick
     const v=miter(i)
     return [i===5?westJunction[0]:i===6?westJunction[1]:add(at(i),v,p[2]),add(at(i),v,-p[2])]
   })
+  const flight=V(shortTop,shortFoot),left=sides[3][1]
+  sides[4]=[sides[4][0],add(left,flight,.12)]
+  sides[5]=[sides[5][0],add(sides[4][1],normal(flight),-.15)]
+  sides[6]=[sides[6][0],add(left,normal(flight),-stairPartition)]
+  sides[7]=[sides[7][0],add(sides[6][1],flight,-4.24)]
   const strips=points.slice(1).map((_,i)=>({
     ...passage(i===12?section(longTop,measuredAxis,bankHalf):sides[i],sides[i+1],fitted[i][3],fitted[i+1][3],{
       kind:i===0?'street':i===2||i===12?'bank':'hall',
-      skirt:i===12?'metal':'glass',lanes:i===12?bankLanes:i===2?[-1,0,1]:[0],walls:[i!==5&&i!==12,i!==12],
+      skirt:i===12?'metal':'glass',lanes:i===12?bankLanes:i===2?[-1,0,1]:[0],walls:[i!==5&&i!==12,i!==2&&i!==6&&i!==12],
     }),i,
   }))
   const east=kurviPassages(hall,ground)
@@ -81,7 +86,7 @@ export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick
   group.add(...cars.map(c=>c.group),...inclines.map(c=>c.group))
   const all=[...strips,...east.sections]
   const ramps=passageEscalators(group,all,'high')
-  const finish=kurviHall(group,strips,east,head,threshold)
+  const finish=kurviHall(group,strips,east,head,threshold,original)
   const {contact,streetMove}=kurviWalk(all,apron,cars,inclines,east.entrances,finish.obstacles)
   function update(clock:number){
     ramps.update(clock)

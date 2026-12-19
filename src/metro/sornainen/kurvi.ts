@@ -53,6 +53,7 @@ export function kurviLifts(hall:number,b:ReturnType<typeof kurviEntrance>){
   })
 }
 
+export const stairPartition=.26
 export const westJunction:Section=[[liftXs,-1995.88],[liftXs,-2007.80]]
 export function kurviPassages(hall:number,ground:Pick<Ground,'surface'>){
   const entrances=kurviDoors.map(d=>kurviEntrance(d,ground))
@@ -71,7 +72,7 @@ export function kurviPassages(hall:number,ground:Pick<Ground,'surface'>){
   const top:Section=[back[0],turn[1]]
   const west=normal(unit(top[0],top[1]))
   const toe:Section=[add(top[0],west,13.6),add(top[1],west,13.6)]
-  sections.push(passage(top,toe,c.y,hall,{lanes:[-1,0]}))
+  sections.push(passage(top,toe,c.y,hall,{lanes:[-1,0],skirt:'metal'}))
 
   function well(o:typeof d){
     const flight=4.5,landing=1.1,rise=(o.y-hall)/3
