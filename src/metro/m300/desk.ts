@@ -17,16 +17,25 @@ export interface DeskState {
 }
 
 export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],stock:MetroStock='M300') {
-  const classic=stock!=='M300', {cabX,cabZ}=stockGeometry(stock).cab;
+  const classic=stock!=='M300', valmet=stock==='M100', {cabX,cabZ}=stockGeometry(stock).cab;
   const lever = new T.Group();
   lever.name = stock+' controller';
-  lever.position.set(cabX+(classic?.516:.56), 2.032, classic?cabZ-.575:-10.06);
+  lever.position.set(cabX+(classic?.516:.255), 2.032, classic?cabZ-.575:-10.045);
   body.add(lever);
   const kit = batch(lever, materials);
-  kit.rod(0xadb4bd, [0, 0, 0], [0, 0.165, 0], 0.017, 'glow');
-  kit.rod(0x282e36, [-0.078, 0.165, 0], [0.072, 0.165, 0], 0.036, 'glow', 16);
-  kit.rod(0xf76321, [-0.08, 0.165, 0], [-0.064, 0.165, 0], 0.037, 'glow', 16);
-  kit.box(0x8c969f, 0, 0.197, 0, 0.09, 0.015, 0.028, 'glow');
+  kit.rod(0x90999f, [0,0,0], [0,.084,0], .014,'glow',12);
+  kit.rod(0x242729, [0,.06,0], [0,.126,0], .015,'glow',12);
+  if(classic){
+    kit.rod(0x17181c, [-.068,.133,0],[.072,.133,0],.032,'glow',16);
+    kit.rod(valmet?0xc2bbb2:0x9ebdce,[-.063,.133,0],[-.045,.133,0],.033,'glow',16);
+    kit.box(0x656969,0,.165,0,.085,.007,.024,'glow');
+  }else{
+    for(let i=0;i<8;i++){
+      const radius=.044*Math.sin(Math.PI*(i+.5)/8);
+      kit.rod(i===6?0x494d51:0x171819,[0,.104+.009*i,0],[0,.113+.009*i,0],radius,'glow',20);
+    }
+    kit.rod(0x9b9fa0,[.01,.172,.003],[.01,.177,.003],.007,'glow',10);
+  }
   kit.finish();
 
   const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas');
@@ -40,8 +49,8 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
   map.minFilter = T.LinearFilter;
   const material = new T.MeshBasicMaterial({ map, toneMapped: false });
   const ctx = canvas?.getContext('2d');
-  const white = '#edfaff',
-    cyan = '#9fd4e0',
+  const white = valmet?'#ffda82':'#edfaff',
+    cyan = valmet?'#b8e3bd':classic?'#80d6fc':'#c3dce2',
     amber = '#f0a626',
     bg = '#0c131a';
   function rect(x: number, y: number, w: number, h: number, color: string) {
@@ -59,102 +68,79 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
   }
   rect(0, 0, 1024, 512, bg);
 
-  // Bay 1 (0..256, 0..206): TCMS Train Diagnostics screen
-  rect(4, 4, 248, 198, '#16212c');
-  rect(12, 12, 232, 22, '#223344');
-  label(stock+' TCMS · 750V DC', 128, 23, 14, 220, cyan);
-  // 4-car consist outline
-  for (let i = 0; i < 4; i++) {
-    rect(18 + i * 40, 56, 36, 26, '#293e52');
-    rect(21 + i * 40, 60, 30, 12, '#7db6cc');
-  }
-  rect(18, 92, 156, 6, '#385168');
-  if (ctx) {
-    // Voltage & brake pressure mini-dials on right side of TCMS
-    for (const [cy, col] of [[68, '#d8e4ec'], [134, '#4aa8e0']] as const) {
+  function dial(x:number,y:number,r:number,max:number,needle?:number){
+    if (!ctx) return;
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,2*Math.PI);
+    ctx.fillStyle=valmet?'#26251e':'#101418';
+    ctx.fill();
+    ctx.lineWidth=3;
+    ctx.strokeStyle='#6d7476';
+    ctx.stroke();
+    function line(angle:number,a:number,b:number,w:number,color:string){
+      if(!ctx)return;
       ctx.beginPath();
-      ctx.arc(212, cy, 24, 0, Math.PI * 2);
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = col;
+      ctx.moveTo(x+a*Math.cos(angle),y+a*Math.sin(angle));
+      ctx.lineTo(x+b*Math.cos(angle),y+b*Math.sin(angle));
+      ctx.lineWidth=w;
+      ctx.strokeStyle=color;
       ctx.stroke();
     }
-  }
-  rect(12, 174, 60, 20, '#3a86d4');
-  rect(76, 174, 54, 20, '#e8c436');
-  rect(134, 174, 110, 20, '#1e2e3d');
-
-  // Bay 2 (256..512, 0..206): Circular Analog Speedometer + Amber ATP Target
-  rect(260, 4, 248, 198, '#11161c');
-  if (ctx) {
-    // Outer dial ring & ticks (0..100 km/h)
-    ctx.beginPath();
-    ctx.arc(384, 98, 86, Math.PI * 0.78, Math.PI * 2.22);
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = '#5a6672';
-    ctx.stroke();
-    for (let i = 0; i <= 10; i++) {
-      const a = Math.PI * (0.78 + (i / 10) * 1.44);
-      ctx.beginPath();
-      ctx.moveTo(384 + Math.cos(a) * 72, 98 + Math.sin(a) * 72);
-      ctx.lineTo(384 + Math.cos(a) * 85, 98 + Math.sin(a) * 85);
-      ctx.lineWidth = i % 2 === 0 ? 3 : 2;
-      ctx.strokeStyle = i >= 8 ? '#ff5340' : '#d8e2ea';
-      ctx.stroke();
+    for(let i=0;i<=40;i++){
+      const angle=Math.PI*(.73+i*1.54/40);
+      line(angle,r*(i%4?.87:.78),r*.95,i%4?1:2.5,i>32?'#e26f54':white);
+      if(i%8===0)label(String(max*i/40),x+r*.65*Math.cos(angle),y+r*.65*Math.sin(angle),13,28,white);
     }
-    // Red-ring speed limit badge on upper-right of dial
+    if(needle!==undefined)line(needle,0,r*.75,3,'#f19550');
+  }
+  const screen=valmet?'#141c16':classic?'#0c2232':'#141b22';
+  rect(0,0,1024,206,'#14171a');
+  if(valmet){
+    dial(65,91,58,10,3.8);
+    dial(191,91,58,10,5.5);
+    label('bar',65,167,17,100);
+    label('bar',191,167,17,100);
+  }else{
+    rect(7,6,242,194,screen);
+    label('750 V',72,37,29,100,cyan);
+    label(stock,185,37,23,106,white);
+    for(let i=0;i<4;i++){
+      rect(19+i*55,77,50,42,'#798f9d');
+      for(const j of [0,1,2])rect(24+i*55+14*j,85,11,26,'#182633');
+      rect(19+i*55,134,50,8,'#66c99d');
+    }
+    label('JARRUT',128,173,20,180,cyan);
+  }
+  const dialX=356, dialY=102;
+  dial(dialX,dialY,97,100);
+  if(ctx){
     ctx.beginPath();
-    ctx.arc(452, 54, 34, 0, Math.PI * 2);
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = '#ff5340';
+    ctx.arc(473,44,33,0,2*Math.PI);
+    ctx.lineWidth=6;
+    ctx.strokeStyle='#ec4c40';
     ctx.stroke();
-    ctx.fillStyle = white;
+    ctx.fillStyle='#fffcf2';
     ctx.fill();
   }
-  label('km/h', 384, 134, 18, 80, cyan);
-  // Iconic glowing amber digital box at bottom of speedometer
-  rect(344, 154, 80, 38, amber);
-  label('ATP', 384, 173, 18, 72, '#14120c');
-
-  // Bay 3 (512..832, 0..206): ATP Speed-Curve & Next-Station / Distance / Clock / Status
-  rect(516, 4, 312, 198, '#121c26');
-  rect(522, 52, 300, 2, '#2d4454');
-  // Green ATP target speed envelope graph (left sub-area of Bay 3)
-  if (ctx) {
-    ctx.fillStyle = '#1b2b3a';
-    ctx.fillRect(522, 58, 126, 78);
-    ctx.beginPath();
-    ctx.moveTo(526, 128);
-    ctx.lineTo(548, 78);
-    ctx.lineTo(604, 78);
-    ctx.lineTo(642, 128);
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#52d66e';
-    ctx.stroke();
+  label('km/h',dialX,140,16,80,cyan);
+  label(stock,469,178,15,66,'#cad2d4');
+  rect(516,4,312,198,screen);
+  rect(522,58,300,2,'#48606c');
+  for(let i=0;i<4;i++){
+    rect(528+29*i,84,26,27,'#91bac6');
+    rect(532+29*i,89,18,11,screen);
+    rect(532+29*i,116,17,4,'#67ac8e');
   }
-  label('m', 770, 108, 26, 32, cyan);
-  label(':', 730, 168, 34, 14, white);
-
-  // Bay 4 (832..1024, 0..206): VIRTA Power Panel (4 illuminated yellow buttons + LEDs)
-  rect(836, 4, 184, 198, '#14181e');
-  rect(852, 24, 24, 14, '#54e068');
-  rect(884, 24, 24, 14, '#54e068');
-  rect(956, 22, 18, 18, '#e03628');
-  rect(982, 22, 18, 18, '#f0d436');
-  label('VIRTA', 928, 72, 18, 140, white);
-  if (ctx) {
-    for (let i = 0; i < 4; i++) {
-      const cx = 860 + i * 44;
-      ctx.beginPath();
-      ctx.arc(cx, 128, 17, 0, Math.PI * 2);
-      ctx.fillStyle = '#f5d636';
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#2d333c';
-      ctx.stroke();
-    }
+  label('m',794,101,28,28,cyan);
+  label(':',730,168,34,14,white);
+  rect(2,340,36,26,amber);
+  const tags=valmet?['AJOVALOT','OVET','SEIS','JARRU','RADIO']:classic?
+    ['VETO','OVET','VALOT','JARRU','KUULUTUS']:['HÄTÄSEIS','OVET','VALOT','KULKU','VIRTA'];
+  const labels=[...tags,stock==='M100'?'150':stock==='M200'?'208':'309-D'];
+  for(const [i,name] of labels.entries()){
+    rect(834,3+i*34,190,32,'#202327');
+    label(name,929,20+i*34,21,184,'#d0d5d9');
   }
-
-  // Dynamic digit & status strips in lower half of atlas (y = 214..500)
   for (let i = 0; i < 10; i++) {
     label(String(i), 32 + i * 64, 267, 100, 60);
   }
@@ -165,14 +151,23 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
     label(name, i * 256 + 126, 456, 43, 216, bg);
   }
 
-  // Map 4 bays across the 1.50 m inclined instrument hood. Only UVs update while moving.
+
   const positions: number[] = [],
     indices: number[] = [],
     uv: number[] = [];
-  const scaleX = (classic?1.38:M300_PANEL_WIDTH) / 1024,
-    scaleY = 0.00108;
+  const y0=classic?2.135:2.138,z0=classic?cabZ-.654:-10.375;
+  const scaleY=.00108;
+  const routeX=valmet?-.634:classic?-.598:-.567;
+  const speedX=valmet?-.188:classic?-.157:-.124;
+  const auxX=valmet?.115:.175;
+  function bay(x:number){
+    if(x>=512)return {origin:routeX,offset:512,scale:.39/320};
+    if(x>=256)return {origin:speedX,offset:256,scale:.276/256};
+    return {origin:auxX,offset:0,scale:.302/256};
+  }
   function quad(x: number, y: number, w: number, h: number, tw = w, th = h) {
     const n = positions.length / 3;
+    const {origin,offset:base,scale:scaleX}=bay(x);
     for (const [u, v] of [
       [0, 1],
       [1, 1],
@@ -181,9 +176,9 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
     ]) {
       const dy = (103 - y - h * v) * scaleY;
       positions.push(
-        cabX+(x + w * u - 512) * scaleX,
-        (classic?2.135:2.138) + dy * Math.cos(0.32),
-        (classic?cabZ-.654:-10.376) + (n >= 4 ? 0.002 : 0) - dy * Math.sin(0.32),
+        cabX+origin+(x+w*u-base)*scaleX,
+        y0 + dy * Math.cos(0.32),
+        z0 + (y ? .003 : 0) - dy * Math.sin(0.32),
       );
       uv.push(0, 0);
     }
@@ -202,8 +197,25 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
       uv[i + 5] = uv[i + 7] = 1 - ty / 512;
     };
   }
-  // Base 4-bay instrument hood background
-  quad(0, 0, 1024, 206)(0, 0);
+  quad(512,0,320,206)(512,0);
+  quad(256,0,256,206)(256,0);
+  if(classic)quad(0,0,256,206)(0,0);
+  const tagsX=valmet?[.459,.555,.651]:classic?[-.66,.541,.636]:[.228,.31,.397,.536,.659];
+  for(const [k,x] of [...tagsX,classic?-.015:-.668].entries()){
+    const i=k===tagsX.length?5:k;
+    const n=positions.length/3;
+    const y=i===5?(classic?2.254:2.202):classic?2.224:2.166;
+    const width=i===5?.091:.069;
+    const distance=z0+.015-(y-y0)*Math.tan(.32);
+    for(const [u,v] of [[0,1],[1,1],[1,0],[0,0]]){
+      positions.push(cabX+x+(u-.5)*width,y+(.5-v)*.013,distance+(v-.5)*.004);
+      uv.push((836+186*u)/1024,1-(4+i*34+30*v)/512)
+    }
+    indices.push(n,n+1,n+2,n,n+2,n+3);
+  }
+  const tip=positions.length/3;
+  quad(300,32,12,10,18,16)(10,344);
+
   function digits(x: number, y: number, count: number, w: number, h: number, dark = false, centered = false) {
     const slots = Array.from({ length: count }, (_, i) => quad(x + i * w, y, w, h, dark ? 30 : 62, dark ? 68 : 104));
     return (value: number, pad = false) => {
@@ -216,11 +228,9 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
       }
     };
   }
-  // Speedometer center digits & red-ring speed limit in Bay 2
-  const speed = digits(314, 52, 3, 46, 72, false, true),
-    limit = digits(424, 34, 3, 19, 40, true, true);
-  // Distance, clock & status pill in Bay 3
-  const distance = digits(654, 72, 4, 22, 56),
+  const speed = digits(dialX-52.5, 65, 3, 35, 66, false, true),
+    limit = digits(443, 23, 3, 20, 42, true, true);
+  const distance = digits(665, 72, 4, 27, 56),
     hours = digits(674, 148, 2, 24, 42),
     minutes = digits(740, 148, 2, 24, 42);
   const status = quad(524, 148, 134, 42, 252, 88);
@@ -235,6 +245,17 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
   panel.name = stock+' instruments';
   body.add(panel);
 
+  function needle(kmh:number){
+    const phi=Math.PI*(.73+1.54*Math.min(kmh/100,1));
+    for(let k=0;k<4;k++){
+      const t=phi+(k===1||k===2?.039:-.039);
+      const r=k<2?71:94;
+      const dy=(103-dialY-r*Math.sin(t))*scaleY;
+      position.setXYZ(tip+k,cabX+speedX+(dialX-256+r*Math.cos(t))*.276/256,
+        y0+dy*Math.cos(.32),z0+.004-dy*Math.sin(.32));
+    }
+    position.needsUpdate=true;
+  }
   let stop: string | undefined,
     lastSpeed = -1,
     lastLimit = -1,
@@ -245,8 +266,8 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
     lever.rotation.x = 0.49 * (s.brake - s.power);
     if (stop !== s.stop) {
       stop = s.stop;
-      rect(520, 6, 304, 44, '#121c26');
-      label(stop, 672, 28, 28, 294, cyan);
+      rect(520,6,304,50,screen);
+      label(stop,672,33,31,294,cyan);
       map.needsUpdate = true;
     }
     const v = Math.round(Math.abs(s.speed) * 3.6),
@@ -262,6 +283,7 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
     lastMinute = minute;
     lastMode = mode;
     speed(v);
+    needle(v);
     limit(cap);
     distance(metres);
     hours(Math.floor(minute / 60), true);
