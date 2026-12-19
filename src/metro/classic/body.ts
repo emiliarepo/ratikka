@@ -1,6 +1,7 @@
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch,Finish} from '../../tram/geometry.js'
-import type {ClassicStock} from '../stock.js'
+import {signUV} from '../m300/model.js'
+import {bogies,coupler} from '../m300/gear.js'
 
 export const sides=[-1,1]
 export const rubber=0x171b21, charcoal=0x353942, chrome=0xb7bdbe, orange=0xff4a17, pane=0x203541
@@ -40,17 +41,13 @@ export function windowPane({strip}:Batch,side:number,z:number,width:number,moder
   strip(0x232226,frame(rim,x-depth,r*.68),frame(-.015,x-depth),'glow')
 }
 
-function signUV(i:number):[number,number,number,number]{
-  return [(320+i*112)/768,.50,(432+i*112)/768,312/512]
-}
-
 export function markings(kit:Batch,side:number,i:number,modern:boolean,z:number,near:boolean){
   printSide(kit,side,modern?3.11:1.56,modern?9.96:-9.69,.34,.17,signUV(i))
   if (!near)return
   printSide(kit,side,1.56,modern?-9.74:-9.02,.451,.144,[0,.50,167/768,312/512])
   if(modern)return
   const dot=(u:number,v:number)=>{
-    const row=(dy:number):Point[]=>sides.map(a=>[side*1.6,1.74+v+dy,z+u+a*.021])
+    const row=(dy:number):Point[]=>sides.map(a=>[side*1.6,1.715+v+dy,z+u+a*.023])
     kit.strip(white,row(-.021),row(.021))
   }
   for(const a of [-.40,.40]){
@@ -108,7 +105,7 @@ export function face(kit:Batch,modern:boolean,near:boolean,i:number,front:number
   const head=modern?1.376:1.195
   const sign=top-.224
   box(rubber,0,sign,z(sign)+.088,2.77,.418,.14,'paint',slope)
-  print(0,sign,1.848,.363,z(sign)+.013,[0,314/512,1,1])
+  print(0,sign,1.848,.363,z(sign)-.012,[0,314/512,1,1])
   box(0x0b1115,0,head,front-.011,2.82,.313,.04)
   print(-1.095,modern?1.129:1.57,.419,.197,front-.016,signUV(i))
   print(-.5,modern?head:1.57,.443,.15,front-(modern?.033:.016),[0,.5,167/768,312/512])
@@ -129,11 +126,7 @@ export function face(kit:Batch,modern:boolean,near:boolean,i:number,front:number
     }
   }
   if(!near)return
-  if(!modern){
-    box(0x0e51ad,-1.10,1.796,front-.011,.19,.177,.024)
-    box(0xefbd45,-1.1,1.834,front-.025,.115,.016,.004)
-    box(0xfafafa,-1.1,1.74,front-.025,.166,.046,.004)
-  }
+  if(!modern)print(-1.095,1.796,.19,.193,front-.016,[180/768,.50,236/768,312/512])
   if(!modern)box(0x7d1a09,0,1.978,z(1.978)-.008,2.828,.012,.013)
   const bladeX=modern?.97:-.241
   const line=(x:number,y:number,u:number,v:number,r:number,offset=.032)=>
@@ -144,52 +137,19 @@ export function face(kit:Batch,modern:boolean,near:boolean,i:number,front:number
   line(bladeX-.013,bottom+.11,bladeX+.071,sign-.26,.006)
 }
 
-export function underframe({rod,box}:Batch,bogie:number,near:boolean,front:number,tail:number,nose:number){
-  const metal=0x565960
+export function underframe(kit:Batch,bogie:number,near:boolean,front:number,tail:number,nose:number){
+  const {box}=kit,metal=0x565960
+  bogies(kit,bogie,1.1,near)
   box(rubber,0,.91,0,2.81,.276,20.66)
   box(charcoal,0,.69,0,2.56,.36,10.87)
   for(const side of sides){
-    for(const a of [-bogie,bogie]){
-      box(charcoal,side*1.05,.51,a,.235,.268,3.14)
-      for(const wheel of [a-1.1,a+1.1]){
-        const hub=(x0:number,x1:number,r:number,c:number,n=12)=>
-          rod(c,[side*x0,.425,wheel],[side*x1,.425,wheel],r,'paint',n)
-        hub(.694,.83,.425,rubber,near?20:12)
-        if(!near)continue
-        hub(0,.691,.113,metal)
-        hub(.83,.849,.341,metal)
-        hub(.849,.863,.295,charcoal)
-        hub(.858,1.166,.152,metal)
-        hub(1.166,1.238,.11,rubber)
-        hub(1.238,1.248,.064,chrome)
-        box(metal,side*1.201,.685,wheel,.217,.13,.442)
-      }
-      if(near){
-        box(0x363944,side*1.25,.319,a,.11,.14,1.438)
-        box(0x72695e,side*1.326,.297,a,.046,.09,.763)
-        for(const z of [a-.52,a+.52])for(let n=0;n<4;n++)
-          rod(metal,[side*1.14,.42+n*.063,z],[side*1.14,.456+n*.063,z],.125)
-      }
-    }
     if(near)for(const a of [-4.56,-2.36,-.16,2.04,4.24]){
       box(charcoal,side*1.304,.65,a,.21,.492,2.07)
       box(metal,side*1.413,.656,a,.018,.434,2.014)
       for(let k=0;k<4;k++)box(rubber,side*1.427,.58+.052*k,a-.58,.018,.022,.591)
     }
   }
-  const coupling=(z:number,d:number)=>{
-    box(charcoal,0,.772,z-d*.427,.308,.245,.746)
-    box(0x484548,0,.815,z-d*.081,.425,.32,.162)
-    if(!near)return
-    rod(rubber,[-.195,.94,z-d*.11],[.195,.94,z-d*.11],.066)
-    rod(rubber,[-.071,.763,z],[-.071,.763,z-d*.07],.082)
-    rod(metal,[.125,.8,z],[.125,.8,z-d*.045],.069)
-    for(const s of sides){
-      rod(rubber,[s*.29,.54,z-d*.212],[s*.333,.83,z-d*.54],.035)
-      rod(rubber,[s*.29,.54,z-d*.212],[s*.125,.71,z-d*.065],.035)
-    }
-  }
-  coupling(nose,-1)
-  coupling(tail,1)
+  coupler(kit,nose,-1,near)
+  coupler(kit,tail,1,near)
   box(rubber,0,.962,front+.354,1.121,.158,.676)
 }

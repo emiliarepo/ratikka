@@ -1,5 +1,6 @@
 import type {MetroStock,StockGeometry} from '../stock.js';
 import {m300CabLayout as cabLayout} from './cab-layout.js';
+import {bogies,coupler} from './gear.js';
 import {M300_LEAF_TRAVEL} from './geometry.js';
 import * as T from 'three';
 import { batch, type Batch } from '../../tram/geometry.js';
@@ -11,6 +12,10 @@ const orange = 0xff4c15,
   pane = 0x28414d,
   white = 0xfaffff;
 const sides = [-1, 1];
+export function signUV(i:number):[number,number,number,number]{
+  return [(320+i*112)/768,.50,(432+i*112)/768,312/512]
+}
+
 export function finishes(near: boolean,stock:MetroStock = 'M300') {
   const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas');
   if (canvas) {
@@ -33,15 +38,41 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
       })
     : paint;
   glass.forceSinglePass = true;
+  if (near) glass.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'varying vec3 paneView;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+      #include <begin_vertex>
+      vec3 eye = -modelViewMatrix[3].xyz * mat3(modelViewMatrix);
+      bool outside = abs(position.x) > 1.49 && eye.x * sign(position.x) > 1.6
+        || abs(position.z) > 10.25 && eye.z * sign(position.z) > 10.78;
+      paneView = outside ? eye - position : vec3(0.);
+      `,
+    );
+    shader.fragmentShader = 'varying vec3 paneView;\n' + shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      if (dot(paneView,paneView) > .001) {
+        float rise = normalize(paneView).y;
+        float grazing = 1. - abs(dot(normal,normalize(vViewPosition)));
+        outgoingLight *= .5 + smoothstep(-.06,.02,-rise);
+        outgoingLight += vec3(.022, .032, .046) * (1.-smoothstep(.0,.038,abs(rise+.061)));
+        diffuseColor.a = .67 + .28 * grazing;
+      }
+      #include <opaque_fragment>
+      `,
+    );
+  };
   const glow = new T.MeshBasicMaterial(attrs);
-  // Saloon lights stay on in tunnels. Shade the lining and seats by height and face direction.
+  const lining = 'varying vec3 liningPoint; varying float mirroredStrip; varying vec3 reflected;\n';
   glow.onBeforeCompile = (shader) => {
-    shader.vertexShader = 'varying vec3 liningPoint; varying float mirroredStrip;\n' + shader.vertexShader.replace(
+    shader.vertexShader = lining + shader.vertexShader.replace(
       '#include <color_vertex>',
       `
    #include <color_vertex>
    liningPoint = position;
    vec3 localEye = -modelViewMatrix[3].xyz * mat3(modelViewMatrix);
+   reflected = reflect(normalize(position-localEye), normal);
    float path = 2.09 / max(.3, localEye.y - 1.1);
    mirroredStrip = position.x + (position.x - localEye.x) * path;
    float ambient = .81 + .13 * normal.y + .08 * normal.x;
@@ -50,7 +81,7 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
     ? 1. : ambient * pool * (.76 + .24 * smoothstep(1.1, 2.45, position.y));
   `,
     );
-    shader.fragmentShader = 'varying vec3 liningPoint; varying float mirroredStrip;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = lining + shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
       float x = abs(liningPoint.x), y = liningPoint.y;
@@ -65,6 +96,13 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
         outgoingLight += vec3(.36, .34, .3) * lamp * (1. - smoothstep(0., .076, abs(x - .46)));
       } else if (y > 1.15 && y < 3.175 && abs(liningPoint.z) < 10.67) {
         outgoingLight *= lamp * (.7 + .30 * smoothstep(1.15, 2.25, y));
+        float seat = smoothstep(.34,.52,outgoingLight.r - outgoingLight.g);
+        float steel = smoothstep(.18,.36,outgoingLight.g) * step(outgoingLight.r,outgoingLight.b);
+        float stripX = liningPoint.x + reflected.x * (3.19-y) / max(.035,reflected.y);
+        float light = 1. - smoothstep(.02,.23,abs(abs(stripX)-1.01));
+        float edge = 1. - smoothstep(.015,.22,abs(reflected.z-.54));
+        outgoingLight += (lamp * light * .33 + edge * .19) * (seat + steel);
+        outgoingLight *= 1. - steel * .37 * smoothstep(.25,.68,abs(reflected.x));
       }
       #include <opaque_fragment>
       `,
@@ -79,15 +117,14 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
     c.textBaseline='middle';
     c.fillStyle='#f8fdff';
     c.shadowColor=stock==='M100'?'#9cbcff':'#d0e7ff';
-    c.shadowBlur=stock==='M300'?3:14;
-    const face=stock==='M100'?'monospace':'Arial';
-    c.font='bold 124px '+face;
+    c.shadowBlur=stock==='M300'?3:18;
+    c.font='bold 157px Arial';
     c.fillText(line,12,100,154);
-    c.font='bold 89px '+face;
+    c.font='bold 96px Arial';
     c.fillText(fi.toUpperCase(),182,54,566);
     c.fillText(sv.toUpperCase(),182,145,566);
     c.shadowBlur=0;
-    c.fillStyle='rgba(16, 32, 54, .52)';
+    c.fillStyle='rgba(16, 32, 54, .65)';
     const grid=stock==='M100'?8:6;
     for(let i=grid;i<768;i+=grid)c.fillRect(i,0,1.3,200);
     for(let i=grid;i<200;i+=grid)c.fillRect(0,i,768,1.3);
@@ -108,12 +145,25 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
     c.fillText('HSL',99,217);
     c.fillText('HRT',99,240);
     c.font = 'bold 49px Arial';
-    if (stock === 'M300') c.fillText('309-D', 600, 230);
-    else {
-      c.textAlign = 'center';
-      for (let i=0;i<4;i++) c.fillText(String((stock === 'M100' ? 147 : 205)+i),376+112*i,230);
-      c.textAlign = 'left';
+    c.textAlign='center';
+    for (let i=0;i<4;i++){
+      const label=stock==='M300'?'309-'+'ABCD'[i]:String((stock === 'M100' ? 147 : 205)+i);
+      c.fillText(label,376+112*i,230,102);
     }
+    c.textAlign='left';
+    c.fillStyle='#094198';
+    c.fillRect(182,202,52,52);
+    c.fillStyle='#ffcb31';
+    c.fillRect(197,218,22,4);
+    for(const x of [198,206,214])c.fillRect(x,213,3,7);
+    c.fillStyle='#fafafa';
+    c.fillRect(193,232,30,5);
+    for(let i=0;i<5;i++){
+      c.beginPath();
+      c.arc(188+10*i,242,5,0,Math.PI*2);
+      c.fill();
+    }
+    c.fillRect(183,242,50,12);
     c.fillStyle = '#10100d';
     c.fillRect(0, 256, 768, 128);
     c.fillStyle = '#ffb51f';
@@ -138,6 +188,27 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
     c.font = '18px Arial';
     c.fillText('Ota yhteys kuljettajaan', 137, 477);
     c.fillText('Kontakta föraren', 393, 477);
+    if (stock!=='M300') {
+      c.fillStyle='#114979';
+      c.fillRect(0,384,112,128);
+      c.fillStyle='#ecf7ff';
+      c.fillRect(0,414,96,98);
+      c.fillStyle='white';
+      c.font='bold 15px Arial';
+      c.fillText('HSL   HRT',8,400);
+      c.fillStyle='#f14b11';
+      c.fillRect(23,420,48,38);
+      c.fillStyle='white';
+      c.textAlign='center';
+      c.font='bold 31px Arial';
+      c.fillText(line,47,442,44);
+      c.fillStyle='#14364b';
+      c.font='bold 14px Arial';
+      c.fillText(fi,47,477,88);
+      c.font='13px Arial';
+      c.fillText(sv,47,496,88);
+      c.textAlign='left';
+    }
     map.needsUpdate = true;
   }
   return { materials, map, setDestination };
@@ -223,7 +294,8 @@ function saloon({ box, rod, strip }: Batch, doors: number[], start: number, end:
     }
   }
 }
-function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
+function cab(kit: Batch, d: number, near: boolean) {
+  const {box,rod,strip,grid}=kit;
   // The inset screen leans inwards above the lamp apron.
   const profile = [
     [0.78, 10.75, 1.29],
@@ -270,10 +342,10 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
     ],
   );
   box(rubber, 0, 1.12, d * 10.44, 2.8, 0.12, 1.04);
-  box(0x353c42, 0, 0.68, d * 10.38, 0.29, 0.26, 1.15);
-  box(steel, 0, 0.68, d * 10.94, 0.37, 0.31, 0.11);
+  coupler(kit, d*11, d, near);
   for (const side of sides) {
-    box(rubber, side * 1.18, 0.92, d * 10.76, 0.49, 0.21, 0.46);
+    box(rubber, side * 1.18, 0.92, d * 10.71, 0.49, 0.21, 0.46);
+    if(near) for(let j=0;j<4;j++)box(0x353b42,side*1.18,.843+j*.056,d*10.938,.489,.037,.091);
     for (const x of [0.89, 1.16]) {
       rod(rubber, [side * x, 1.57, d * 10.94], [side * x, 1.57, d * 10.997], 0.115, 'paint', 16);
       const lit = d < 0 ? x === 0.89 : x === 1.16;
@@ -295,19 +367,13 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
     'print',
     [0, 315 / 512, 1, 1],
   );
-  strip(
-    white,
-    [
-      [-d * 1.18, 1.159, d * 10.997],
-      [d * 1.18, 1.159, d * 10.997],
-    ],
-    [
-      [-d * 1.18, 1.329, d * 11],
-      [d * 1.18, 1.329, d * 11],
-    ],
-    'print',
-    [0, 256 / 512, 1, 311 / 512],
-  );
+  const badge=(x:number,w:number,uv:[number,number,number,number])=>{
+    const row=(y:number,z:number):T.Vector3Tuple[]=>sides.map(n=>[d*(x+n*w/2),y,d*z]);
+    strip(white,row(1.158,10.994),row(1.329,11),'print',uv);
+  };
+  badge(1.04,.535,signUV(d<0?3:0));
+  badge(-.825,.436,[0,.50,167/768,312/512]);
+  badge(-1.175,.17,[180/768,.50,236/768,312/512]);
   if (!near) return;
 
   box(0x525965, 0, 1.085, d * 9.39, 3, 0.03, 2.55, 'glow');
@@ -471,17 +537,8 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
   box(orange, 0, 3.46, mid, 3.11, 0.29, len);
   box(0xde4518, 0, 3.641, mid, 2.69, 0.105, len);
   if (near) for (let k = -6; k <= 6; k++) box(0xb73919, k * 0.191, 3.692, mid, 0.016, 0.016, len);
+  bogies(kit,7.85,1,near);
   for (const side of sides) {
-    const z = side * 7.85;
-    box(0x25282c, 0, 0.475, z, 2.43, 0.47, 3.24);
-    for (const a of sides) {
-      for (const t of sides) {
-        const y = 0.425,
-          w = z + t;
-        if (near) rod(0x3c4147, [a * 0.71, y, w], [a * 0.828, y, w], 0.425, 'paint', 16);
-        else box(0x25282c, a * 0.76, 0.35, w, 0.12, 0.7, 0.76);
-      }
-    }
     grid(orange, 7, 2, (i, j) => {
       const a = (i * Math.PI) / 12;
       return [side * (1.334 + 0.254 * Math.cos(a)), 3.401 + 0.299 * Math.sin(a), j ? end : start];
@@ -533,6 +590,7 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
         if (near) {
           box(0xe0e2e2, side * 1.47, 1.445, c, 0.032, 0.679, step, 'glow');
           box(0xc9d1d6, side * 1.47, 3.083, c, 0.032, 0.409, step, 'glow');
+          for(const dir of sides)box(0xe0e2e2,side*1.47,2.32,c+dir*(step/2-.078),.032,1.149,.156,'glow');
           box(0x919ca0, side * 1.431, 1.786, c, 0.111, 0.049, step, 'glow');
         }
       }
@@ -553,7 +611,7 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
     }
     if (near) {
       const x = side * 1.595,
-        z = doors[1] - 1.78;
+        z = doors[1] - 2.45;
       strip(
         white,
         [

@@ -1,3 +1,4 @@
+import {classicRows} from '../classic/geometry.js';
 import {buildClassicCar} from '../classic/index.js';
 import {stockGeometry,type MetroStock} from '../stock.js';
 import * as T from 'three';
@@ -23,6 +24,7 @@ export function createMetroTrain({stock='M300', detail = 'near', line = 'M1', fi
   const group = new T.Group();
   group.name = stock;
   const geometry=stockGeometry(stock),{cab}=geometry;
+  const seatZ=stock==='M300'?5.55:classicRows(stock)[11].z;
   const near = detail === 'near';
   const { materials, map, setDestination } = finishes(near,stock);
   setDestination(line, fi, sv);
@@ -136,6 +138,6 @@ export function createMetroTrain({stock='M300', detail = 'near', line = 'M1', fi
     desk,
     dispose,
     cab: () => point(3,cab.cabX,cab.cabY,cab.cabZ),
-    seat: (side: M300Side = 'right') => point(3, m300Side(side) * (stock==='M300'?1.17:1.2), 2.31, stock==='M300'?5.55:5.34),
+    seat: (side: M300Side = 'right') => point(3, m300Side(side) * (stock==='M300'?1.17:1.2), 2.31, seatZ),
   };
 }

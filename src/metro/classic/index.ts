@@ -48,7 +48,14 @@ function sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:bool
       if(b<=a)return
       const y=(y0+y1)/2,z=(a+b)/2
       box(orange,side*1.585,y,z,.024,y1-y0,b-a)
-      if(near)box(0xebe6dd,side*1.488,y,z,.023,y1-y0,b-a,'glow')
+      if(near){
+        box(modern?0xe5e7e4:0xfdf6ee,side*1.488,y,z,.023,y1-y0,b-a,'glow')
+        if(y0===1.1){
+          box(0x817e78,side*1.467,1.169,z,.024,.138,b-a,'glow')
+          box(modern?chrome:0xbdb9b6,side*1.457,y1-.05,z,.05,.058,b-a,'glow')
+        }
+        if(y1===3.126)box(0x8c8780,side*1.475,3.029,z,.008,.009,b-a,'glow')
+      }
       if(y0===1.1)box(0x222127,side*1.583,1.262,z,.032,.31,b-a)
     }
     const bay=(a:number,b:number,n:number,driver=false)=>{
