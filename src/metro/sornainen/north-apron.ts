@@ -1,5 +1,4 @@
-import {paint,signPanels,terrazzo} from '../stations/finishes.js'
-import {polished} from '../central/university-finishes.js'
+import {paint,signPanels,terrazzo,polished} from '../stations/finishes.js'
 import {stationName} from '../stations/wayfinding.js'
 import {contactShadows} from '../kamppi/materials.js'
 import {add,dist,dot,mix,normal,point,section as rim,sub,unit} from '../access/passage.js'

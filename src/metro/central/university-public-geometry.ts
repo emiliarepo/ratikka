@@ -1,5 +1,5 @@
-import {paint} from '../stations/finishes.js'
-import {brushedSteel,polished} from './university-finishes.js'
+import {paint,polished} from '../stations/finishes.js'
+import {brushedSteel} from './university-finishes.js'
 import {universityInterior} from './university-interior.js'
 import {createLiftCar} from '../access/lift-car.js'
 import {footprint} from '../access/footprint.js'
