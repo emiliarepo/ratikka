@@ -2,17 +2,20 @@ import {fitText} from '../stations/wayfinding.js'
 import {CanvasTexture,Group,SRGBColorSpace} from 'three'
 import {tapiolaId,tapiolaScreens} from '../tapiola/layout.js'
 import {dropOffOnly,dwell,type Adjustments,type MetroRoute,type MetroService} from '../service.js'
-import type {StreetPortal} from '../access/street-portal.js'
+import type {DepartureScreen,StreetPortal} from '../access/street-portal.js'
 import {Batch,stationFrame,type Station,type Point} from '../stations/frame.js'
 
-export function departures(route:MetroRoute,index:number,clock:number,changes?:Adjustments){
-  const first=route.next(index,clock,changes)
-  const second=route.next(index,first.depart+.001,changes)
-  return [first,second].map(({trip,depart,run})=>({
-    line:trip.line,fi:trip.fi,sv:trip.sv,depart,dropOff:dropOffOnly(run,index),
-    last:route.runs[run.order+1]?.trip.date!==trip.date,
-    minutes:depart-clock<=dwell?0:Math.ceil((depart-clock)/60)
-  }))
+export function departures(route:MetroRoute,index:number,clock:number,changes?:Adjustments,count=2){
+  let from=clock
+  return Array.from({length:count},()=>{
+    const {trip,depart,run}=route.next(index,from,changes)
+    from=depart+.001
+    return {
+      line:trip.line,fi:trip.fi,sv:trip.sv,depart,dropOff:dropOffOnly(run,index),
+      last:route.runs[run.order+1]?.trip.date!==trip.date,
+      minutes:depart-clock<=dwell?0:Math.ceil((depart-clock)/60)
+    }
+  })
 }
 
 export function clockDial(c:CanvasRenderingContext2D,x:number,y:number,r:number,minute:number){
@@ -106,8 +109,33 @@ function paintHall(c:CanvasRenderingContext2D,station:Station,next:Station[],row
   }
 }
 
+function paintDirection(c:CanvasRenderingContext2D,direction:0|1,rows:Rows,swedish:boolean){
+  c.fillStyle='#0084c4'
+  c.fillRect(0,0,768,1024)
+  c.textBaseline='middle'
+  c.textAlign='left'
+  c.fillStyle='#fff'
+  c.font='bold 59px Arial'
+  const east=swedish?'Österut':'Itään',west=swedish?'Västerut':'Länteen'
+  c.fillText('M  '+(direction+1),22,64)
+  c.fillText(direction?west:east,197,64)
+  c.textAlign='right'
+  c.fillText('min',741,64)
+  for(const [i,row] of rows.entries()){
+    const top=128+i*178
+    c.fillStyle='#b9e8ff';c.fillRect(18,top,732,4)
+    c.fillStyle='#fff';c.font='bold 78px Arial'
+    fitText(c,String(row.minutes),741,top+90,125)
+    c.textAlign='left'
+    fitText(c,row.line,22,top+90,135)
+    c.font='bold 61px Arial'
+    fitText(c,swedish?row.sv:row.fi,190,top+90,410)
+    c.textAlign='right'
+  }
+}
+
 function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[],
-    next:(clock:number,changes?:Adjustments)=>Rows,draw:(rows:Rows,minute:number)=>void){
+    next:(clock:number,changes?:Adjustments)=>Rows,draw:(rows:Rows,minute:number,swedish:boolean)=>void,alternate=false){
   let lastTime=NaN,lastText=''
   group.visible=false
   return {group,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
@@ -120,10 +148,11 @@ function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[
     lastTime=time
     const rows=next(clock,changes)
     const minute=Math.floor(clock/60)
-    const key=minute+rows.map(r=>[r.line,r.fi,r.sv,r.last,r.dropOff,r.minutes].join('/')).join('|')
+    const swedish=alternate&&Math.floor(clock/8)%2!==0
+    const key=minute+(swedish?'sv':'fi')+rows.map(r=>[r.line,r.fi,r.sv,r.last,r.dropOff,r.minutes].join('/')).join('|')
     if(key===lastText)return
     lastText=key
-    draw(rows,minute)
+    draw(rows,minute,swedish)
     map.needsUpdate=true
   },dispose(){
     for(const free of release)free()
@@ -132,8 +161,10 @@ function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[
   }}
 }
 
-function hallBoard(service:MetroService,room:StreetPortal,screen:NonNullable<StreetPortal['departureScreen']>,quality:'light'|'high'){
+function hallBoard(service:MetroService,room:StreetPortal,screen:DepartureScreen,quality:'light'|'high'){
+  const {direction}=screen
   const calls=service.routes.flatMap(route=>{
+    if(direction!==undefined&&route.id!==direction)return []
     const index=route.stations.findIndex(s=>s.id===room.station)
     return index<0?[]:[{route,index}]
   })
@@ -149,21 +180,28 @@ function hallBoard(service:MetroService,room:StreetPortal,screen:NonNullable<Str
   const group=new Group(),canvas=document.createElement('canvas')
   room.group.add(group)
   group.name=station.fi+' · departures'
-  canvas.width=quality==='high'?1024:512
-  canvas.height=canvas.width*9/16
+  const w=direction===undefined?1024:768,h=direction===undefined?576:1024
+  const scale=quality==='high'?1:.5
+  canvas.width=w*scale
+  canvas.height=h*scale
   const c=canvas.getContext('2d')!
-  c.scale(canvas.width/1024,canvas.width/1024)
+  c.scale(scale,scale)
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
-  const shell=new Batch(world),faces=new Batch(world,map),h=width*9/16
-  shell.box(0,-.045,0,width+.09,h+.09,.15,0x211f20)
+  const shell=new Batch(world),faces=new Batch(world,map),height=width*h/w
+  shell.box(0,-.045,0,width+.09,height+.09,.15,0x211f20)
   for(const k of screen.wall?[1]:[-1,1]){
-    if(!screen.wall)shell.box(k*width*.34,h+.045,0,.039,screen.roof-y-h-.045,.039,0x323234)
+    if(!screen.wall)shell.box(k*width*.34,height+.045,0,.039,screen.roof-y-height-.045,.039,0x323234)
     const w=width*.5*k,v=k*.078
-    faces.quad([-w,0,v],[w,0,v],[w,h,v],[-w,h,v],0xffffff)
+    faces.quad([-w,0,v],[w,0,v],[w,height,v],[-w,height,v],0xffffff)
   }
-  return monitor(group,map,screen.at,[shell.finish(group),faces.finish(group)],
-    (clock,changes)=>calls.flatMap(({route,index})=>departures(route,index,clock,changes)).sort((a,b)=>a.depart-b.depart),
+  const release=[shell.finish(group),faces.finish(group)]
+  if(direction!==undefined)return monitor(group,map,screen.at,release,
+    (clock,changes)=>departures(calls[0].route,calls[0].index,clock,changes,5),
+    (rows,_,sv)=>paintDirection(c,direction,rows,sv),true)
+  return monitor(group,map,screen.at,release,
+    (clock,changes)=>calls.flatMap(({route,index})=>departures(route,index,clock,changes,4))
+      .filter(r=>!r.dropOff).sort((a,b)=>a.depart-b.depart).slice(0,4),
     (rows,minute)=>paintHall(c,station,next,rows,minute))
 }
 
@@ -208,8 +246,8 @@ export function createDisplays(service:MetroService,quality:'light'|'high',rooms
   const group=new Group()
   const boards=service.routes.flatMap(route=>route.stations.map((_,i)=>board(route,i,quality)))
   group.add(...boards.map(b=>b.group))
-  for(const room of rooms)if(room.departureScreen){
-    const hall=hallBoard(service,room,room.departureScreen,quality)
+  for(const room of rooms)for(const screen of room.departureScreens??[]){
+    const hall=hallBoard(service,room,screen,quality)
     if(hall)boards.push(hall)
   }
   return {group,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){

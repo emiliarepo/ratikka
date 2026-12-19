@@ -385,7 +385,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
     return stationStep(contact,{x:from[0],y:from[1],z:from[2],bearing:0,pitch:0},x,z)?.[1]??false
   }
   const common={station:kamppiStation,roomName:'Kamppi west · health centre',surfaceKey:'7-0',group,contact,contains,
-    departureScreen:{at:kamppiWorld([-10.35,high+2.52,-1.23]),bearing:Math.atan2(westV,westU),width:1.75,roof},
+    departureScreens:[{at:kamppiWorld([-10.35,high+2.52,-1.23]),bearing:Math.atan2(westV,westU),width:1.75,roof}],
     seaCut(){
       const [x,,z]=kamppiWorld([0,0,0])
       return `{vec2 p=vSurface.xz-vec2(${x},${z});
