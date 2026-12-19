@@ -203,5 +203,14 @@ test('Hall boards sort both directions together or show one per portrait screen'
     for(const r of calls)assert.ok(painted.includes(r.minutes<10?r.minutes+' min':clock(r.depart)))
   }
   combined.dispose()
+  const amberTrack=createDisplays(data,'high',[{...door,departureScreens:[{...wall,amber:true,direction:1}]}])
+  for(const [stamp,field] of [[47040,'fi'],[47048,'sv']] as const){
+    painted.length=0
+    amberTrack.update(eye,stamp)
+    const calls=departures(line,index,stamp,undefined,5)
+    assert.deepEqual(painted.filter(s=>rows.some(r=>r[field]===s)),calls.map(r=>r[field]))
+    assert.ok(painted.includes(clock(stamp)))
+  }
+  amberTrack.dispose()
   assert.equal(door.group.children.length,count)
 })
