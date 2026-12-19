@@ -12,6 +12,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from qa.packed_lanes import height_bytes
 from compiler.geo import OUT, T, read
 from compiler.perustus import SPECIAL, trace, triangle_height
 
@@ -43,7 +44,7 @@ class PackedCity:
         factor = tile['factor']
         if (tile['version']!=1 or tile['i']!=i or tile['k']!=k or factor not in (1,3)):
             raise ValueError(f'Bad RC tile header for {key}')
-        h = np.frombuffer(b64decode(tile['h']),'<i2').reshape(T+1,T+1)
+        h = np.frombuffer(height_bytes(tile),'<i2').reshape(T+1,T+1)
         dim = T*factor+2
         ground = np.frombuffer(b64decode(tile['ground']),np.uint8).reshape(dim,dim)
         return tile['buildings'],h,ground,factor

@@ -2,6 +2,7 @@ import math
 from types import SimpleNamespace
 
 from affine import Affine
+import numpy as np
 import pytest
 from shapely import box
 
@@ -48,3 +49,20 @@ def test_generated_forest_path_stays_registered_across_mixed_tiles(monkeypatch, 
             if all(-1/factor <= p-q < 4+1/factor for p, q in zip(centre, origin)):
                 assert read_texel(array, origin, factor, centre) == GRAVEL
                 assert read_texel(array, origin, factor, forest) == WOOD
+
+
+@pytest.mark.parametrize('factor', (1, 3))
+def test_neighbour_guard_uses_the_same_repaired_paving(monkeypatch, factor):
+    from compiler.layout import GRASS, PAVE
+
+    monkeypatch.setattr(space, 'T', 4)
+    city = space.Space.__new__(space.Space)
+    grass = Feature('park', box(-8, -8, 8, 8), dict(material=GRASS, priority=1))
+    paving = [Feature(str(x), box(x, 0, x+1/factor, 4), dict(material=PAVE, priority=2))
+              for x in (-1/factor, 1/factor)]
+    city.city = SimpleNamespace(surfaces=Layer([grass, *paving]))
+    city.trackbeds = Layer([])
+    west, east = [city.textures(i, 0, factor) for i in (-1, 0)]
+    assert np.all(east[1:-1, 1] == PAVE)
+    np.testing.assert_array_equal(west[:, -2:], east[:, :2])
+    assert np.all(east[1:-1, -2] == GRASS)

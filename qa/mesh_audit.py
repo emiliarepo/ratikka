@@ -1,5 +1,6 @@
 """Check coverage, orientation and single ownership of visible stock shells."""
 import argparse
+from base64 import b64decode
 import gzip
 import json
 from pathlib import Path
@@ -8,6 +9,11 @@ import numpy as np
 import shapely as sh
 
 from compiler.facades import conflicts, redundant, RENDER_EXCLUDED, shells
+from qa import metro_hertsi_portals as hertsi
+
+
+# The two walk-only entrances produced by hertsi.delta on the surveyed shell.
+DOORWAY_SHA = '22ebc8bb15c9397fc9abbdb97bceec169580c54ec1e9acb7ef72825fbecaa30a'
 
 
 def packed(city):
@@ -28,16 +34,25 @@ def measure(tiles,sky):
     records,origins,arrays=shells(tiles,RENDER_EXCLUDED)
     raw={r[4]:r for rows in sky.values() for r in rows if r[8]}
     patches={}
+    doorways=set()
     offset=mirrors=changed=0
     for b,origin,src in zip(records,origins,arrays):
         r=raw.get(b['id'])
-        if r:
-            if (r[8]!=b['tri'] or bool(len(r)>10 and r[10])!=bool(b.get('wide'))
-                    or (r[11] if len(r)>11 else None)!=b.get('cuts')):
-                raise ValueError(f"Different skyline mesh for {b['id']}")
+        cuts=b.get('cuts')
+        if b['id']==hertsi.SHELL and cuts and not b.get('wide') and (
+                hertsi.sha(b64decode(b['tri']))==hertsi.SHELL_SHA and
+                hertsi.sha(json.dumps(cuts,separators=(',',':')).encode())==DOORWAY_SHA):
+            key=tuple(map(int,hertsi.TILE.split('_')))
+            if not r or r not in sky.get(hertsi.TILE,[]) or b not in tiles.get(key,[]):
+                raise ValueError('Missing Herttoniemi doorway owner')
+            doorways.update(offset+row[0] for row in cuts)
+            cuts=None
+        if r and (r[8]!=b['tri'] or bool(len(r)>10 and r[10])!=bool(b.get('wide'))
+                  or (r[11] if len(r)>11 else None)!=cuts):
+            raise ValueError(f"Different skyline mesh for {b['id']}")
         if 'cuts' in b:
             changed+=1
-            mirrors+=int(bool(r))
+            mirrors+=int(bool(r and cuts is not None))
         for index,*coords in b.get('cuts',[]):
             if (type(index) is not int or not 0<=index<len(src) or offset+index in patches
                     or len(coords)%9 or not np.isfinite(coords).all()):
@@ -49,7 +64,8 @@ def measure(tiles,sky):
     report = dict(sourceFaces=len(tri), collapsedFaces=int(collapsed.sum()),
                   duplicateFaces=int(redundant(tri[~collapsed]).sum()),
                   patchedBuildings=changed, skylineMirrors=mirrors,
-                  patchedFaces=len(patches), effectiveFaces=len(tri)+sum(len(v)-1 for v in patches.values()),
+                  doorwayFaces=len(doorways), patchedFaces=len(patches),
+                  effectiveFaces=len(tri)+sum(len(v)-1 for v in patches.values()),
                   float32Collapsed=0, float32Corrected=0, float32CollapsedAreaM2=0.)
     if patches:
         pieces=np.concatenate(list(patches.values()))*.01
@@ -92,7 +108,8 @@ def measure(tiles,sky):
                                 before.symmetric_difference(after).area,
                                 abs(sh.area(skyline).sum()-far.area),
                                 sh.union_all(polys[distant[ids]]).symmetric_difference(far).area])*scale
-    if patches:
+    # Doorways remove wall area intentionally and must lie outside shared planes.
+    if patches.keys()!=doorways:
         raise ValueError('Cuts outside conflict groups')
     labels = ('sourceExcessM2','renderExcessM2','coverageChangeM2','skylineExcessM2','skylineCoverageChangeM2')
     report.update({name:float(row.sum()) for name,row in zip(labels,area)})
