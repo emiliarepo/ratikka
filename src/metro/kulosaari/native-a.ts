@@ -105,8 +105,8 @@ export function fitsKulosaariPassengerIsland(portal:StreetPortal,station:Station
 export function createKulosaariNativeA(ground:Ground,station:Station):StreetPortal{
   if(station.id!==A.station||station.platform.some(p=>p[1]!==fitted.deck)||station.entrances[0]?.id!==A.entrance)
     throw Error('Kulosaari A requires the exact joined rail/island fit')
-  const underpass=nativeUnderpass(ground),lobby=nativeALobby(),group=new Group()
   const island=stationFrame(station)
+  const underpass=nativeUnderpass(ground),lobby=nativeALobby(island.world([0,0,0])),group=new Group()
   group.name='Kulosaari · real public approaches, hall and vertical lift in original Stage'
   group.add(underpass.group,lobby.root)
   const start=underpass.step(fitted.southJoin-.50,.75)

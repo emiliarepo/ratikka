@@ -3,9 +3,11 @@ import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {Mesh,Raycaster,Vector3} from 'three'
-import {readMetro} from '../web/metro/data.js'
+import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
+import {gradePrototype} from '../web/metro/kulosaari/native-underpass.js'
+import {readMetro,type MetroData} from '../web/metro/data.js'
 import {createKulosaari} from '../web/metro/kulosaari/index.js'
-import {stationFrame} from '../web/metro/stations/frame.js'
+import {stationFrame,type Station} from '../web/metro/stations/frame.js'
 import {accessPoints} from '../web/metro/entrances/index.js'
 import {createM300,M300_DOORS,M300_DOOR_WIDTH} from '../web/metro/m300/index.js'
 import {metroService} from '../web/metro/service.js'
@@ -19,12 +21,23 @@ test('only the island extension creates a Kulosaari transfer and level M300 thre
     assert.ok(accessPoints(data.stations).every(p=>p.entrance!=='n733672112'))
     return
   }
-  const routes=metroService(data).routes
   const [a]=accessPoints([station])
   assert.deepEqual([a.entrance,a.x,a.y,a.z],['n733672112',3375,10.52,-2098])
+  checkDoors(data,station,false)
+})
+
+test('Kulosaari A leaves every M300 door and the full landing clear on the fitted island',{skip:!geometryDir},()=>{
+  const data=gradePrototype(geometry([]).data)
+  const station=data.stations.find(s=>s.id==='1000108')
+  assert.ok(station)
+  withStationCanvas(()=>checkDoors(data,station,true))
+})
+
+function checkDoors(data:MetroData,station:Station,nativeA:boolean){
+  const routes=metroService(data).routes
   const frame=stationFrame(station),train=createM300()
   for(const quality of ['light','high'] as const){
-    const hall=createKulosaari(station,quality)
+    const hall=createKulosaari(station,quality,nativeA)
     hall.group.updateMatrixWorld()
     const [u,,v]=frame.local(station.entrances[0].landing)
     assert.ok(Math.abs(u-5)<.01&&Math.abs(v)<.01)
@@ -67,4 +80,4 @@ test('only the island extension creates a Kulosaari transfer and level M300 thre
     assert.equal(hall.group.children.length,0)
   }
   train.dispose()
-})
+}
