@@ -3,17 +3,25 @@ import type {Batch,Point} from '../stations/frame.js'
 import type {Gallery} from './layout.js'
 import {cross} from './cells.js'
 
-export function galleryEdge(a:Point,b:Point){
+export function eastWall(room:Gallery,a:Point,b:Point){
+  if(room.kind!=='east')return
+  const [,turn,head]=room.waypoints
+  const d=unit([turn[0],turn[2]],[head[0],head[2]])
+  const along=(b[0]-a[0])*d[0]+(b[2]-a[2])*d[1]
+  if(Math.abs(along)>20)return along>0?'rock':'glass'
+}
+
+export function galleryEdge(a:Point,b:Point,east=false){
   const origin:Plan=[a[0],a[2]],end:Plan=[b[0],b[2]],u=unit(origin,end),v=normal(u)
-  const length=dist(origin,end),rock=u[0]<-.8,rail=rock?.36:.145
+  const length=dist(origin,end),rock=east||u[0]<-.8,rail=rock?.36:.145
   const p=(s:number,h:number,inset=0)=>point(add(add(origin,u,s),v,inset),a[1]+h)
   return {length,rock,p,rail}
 }
 
-export function gallerySide(plain:Batch,stone:Batch,glass:Batch,a:Point,b:Point,platform:Point[]){
+export function gallerySide(plain:Batch,stone:Batch,glass:Batch,a:Point,b:Point,platform:Point[],east=false){
   const [sw,se,ne,nw]=platform
   const overTrack=(q:Point)=>cross(sw,nw,q)>0&&cross(ne,se,q)>0
-  const {length,rock,p,rail}=galleryEdge(a,b)
+  const {length,rock,p,rail}=galleryEdge(a,b,east),roof=east?3.47:3.13
   const count=Math.ceil(length/1.53)
   for(let i=0;i<count;i++){
     const start=i*length/count,end=(i+1)*length/count
@@ -22,10 +30,10 @@ export function gallerySide(plain:Batch,stone:Batch,glass:Batch,a:Point,b:Point,
     if(rock){
       const samples=Math.max(2,Math.round((end-start)/.26))
       const q=(j:number,k:number)=>{
-        const x=start+(end-start)*j/samples,h=k*3.13/9
+        const x=start+(end-start)*j/samples,h=k*roof/9
         const base=p(x,h),phase=base[0]*2.33+.65*Math.sin(h*2.7+base[2])+.23*Math.sin(base[0]*6.4-h)
         const rough=Math.sin(phase)+.63*Math.cos(phase*2.15+h*3)
-        const d=.082+.039*rough+.38*(h/3.13)**3
+        const d=.082+.039*rough+.38*(h/roof)**3
         const angle=(j/samples-.5)*3.95/(1+h*.24)+.34*rough
         const uplight=Math.exp(-(angle**2))
         return {p:p(x,h,d),l:.32+rough*.084+uplight*(.52+h*.097)+h*.048}
@@ -33,6 +41,8 @@ export function gallerySide(plain:Batch,stone:Batch,glass:Batch,a:Point,b:Point,
       for(let j=0;j<samples;j++)for(let k=0;k<9;k++){
         const l=q(j,k),r=q(j+1,k),t=q(j+1,k+1),d=q(j,k+1)
         stone.quad(l.p,r.p,t.p,d.p,0xe1dbc7,[l.l,r.l,t.l,d.l],.097,.125)
+        if(!i&&!j)stone.quad(p(0,k*roof/9),l.p,d.p,p(0,(k+1)*roof/9),0x726d64)
+        if(i===count-1&&j===samples-1)stone.quad(r.p,p(length,k*roof/9),p(length,(k+1)*roof/9),t.p,0x726d64)
       }
       plain.quad(p(start,.012),p(end,.012),p(end,.012,rail),p(start,.012,rail),0x554f48)
       const x=(start+end)/2
@@ -77,8 +87,8 @@ export function galleryLights(plain:Batch,room:Gallery){
 }
 
 export function galleryGuards(boundary:{room:Gallery;a:Point;b:Point}[]){
-  const rails=boundary.filter(e=>e.room.kind==='overlook').map(({a,b})=>{
-    const {p,rail,length}=galleryEdge(a,b)
+  const rails=boundary.filter(({a,b,room})=>room.kind==='overlook'||eastWall(room,a,b)==='rock').map(({a,b,room})=>{
+    const {p,rail,length}=galleryEdge(a,b,room.kind==='east')
     const [x,y,z]=p(0,0,rail),[u,,v]=p(length,0,rail)
     return {x,y,z,u:u-x,v:v-z,length}
   })

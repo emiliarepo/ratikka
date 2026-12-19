@@ -120,8 +120,8 @@ function safety(c:Draw){
   }
 }
 
-export function polished(batch:Batch,group:Group,axis:number[],body:string){
-  const dispose=batch.finish(group),mesh=group.children.at(-1)
+export function polished(batch:Batch,group:Group,axis:number[],body:string,opacity=1){
+  const dispose=batch.finish(group,opacity),mesh=group.children.at(-1)
   if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial&&mesh.material.map){
     mesh.material.customProgramCacheKey=()=>body
     mesh.material.onBeforeCompile=shader=>{

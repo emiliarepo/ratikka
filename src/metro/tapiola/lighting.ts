@@ -1,10 +1,46 @@
 import {Texture,type Group} from 'three'
+import {boardRow} from './boards.js'
+import type {eastPassage} from './public-plan.js'
+import {islandLift} from './layout.js'
 import {polished} from '../central/university-finishes.js'
 import {paint} from '../stations/finishes.js'
 import {Batch,type Point,type stationFrame} from '../stations/frame.js'
 
-const pearl=0xf6f2ec
-export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Texture){
+export function eastGlass(group:Group,labels:Texture,a:Point,b:Point,passage:ReturnType<typeof eastPassage>){
+  const {middle,axis,half}=passage
+  const screen=new Batch(p=>p,labels,undefined,([x,y,z])=>[
+    (x-middle[0])*axis[0]+(z-middle[1])*axis[1],y-a[1],
+  ])
+  const up=([x,y,z]:Point):Point=>[x,y+3.47,z]
+  screen.quad(a,b,up(b),up(a),0xffffff)
+  const {v,height}=boardRow('toMetro')
+  return polished(screen,group,[...axis],`
+    vec2 p=vMapUv;
+    vec3 r=normalize(eyeRay);
+    float glow=smoothstep(2.94,3.54,p.y);
+    float seam=1.-smoothstep(.003,.012+fwidth(p.x),abs(mod(p.x,1.52)-.76));
+    float low=1.-smoothstep(.12,1.76,p.y);
+    outgoingLight=vec3(.39,.379,.357)+vec3(.36,.43,.59)*glow-.106*low;
+    outgoingLight*=.86+.07*cos(2.224*(p.x-1.42));
+    float t=p.x/max(.001,-r.x);
+    vec2 signFace=vec2(${half.toFixed(5)}-r.z*t,p.y+r.y*t);
+    vec2 uv=vec2((3.35-signFace.x)/6.34,(signFace.y-2.424)/.542);
+    if(r.x<0.&&t>0.&&min(uv.x,uv.y)>0.&&max(uv.x,uv.y)<1.){
+      vec3 reflection=texture2D(map,vec2(uv.x,${v}+uv.y*${height})).rgb;
+      outgoingLight=mix(outgoingLight,reflection,.21+.25*pow(1.-abs(r.z),2.));
+    }
+    float ceiling=(3.4-p.y)/max(r.y,.001);
+    float crossing=p.x+r.x*ceiling;
+    float light=abs(abs(${half.toFixed(5)}-r.z*ceiling)-1.4);
+    float span=abs(mod(crossing-1.42+1.4125,2.825)-1.4125);
+    float inRange=step(.02,r.y)*step(.1,crossing)*step(crossing,${passage.length});
+    outgoingLight+=vec3(.29)*inRange*(1.-smoothstep(.15,.55,light))*(1.-smoothstep(.019,.12,span));
+    outgoingLight*=(1.-seam*.18)*mix(.28,1.,step(.077,p.y));
+  `)
+}
+
+const pearl=0xf6f2ec,lampPitch=3.3,lampSpacing=2.79
+export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Texture,[gx,,gz]:Point){
   const speckle=typeof document==='undefined'?new Texture():paint(512,512,c=>{
     const pixels=c.createImageData(512,512)
     let seed=381
@@ -19,19 +55,26 @@ export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Textur
     c.fillStyle='rgba(62,60,55,.24)'
     for(let i=0;i<512;i+=256){c.fillRect(0,i,512,1);c.fillRect(i,0,1,512)}
   })
-  const {world,length}=frame,[x,,z]=world([0,0,0]),[u,,v]=world([length,0,0])
+  const {world,length}=frame,[x,deck,z]=world([0,0,0]),[u,,v]=world([length,0,0])
   const axis=[(u-x)/length,(v-z)/length]
   const floor=Batch.platformFloor(world,speckle,([x,,z])=>[x/1.8,z/1.8])
+  const lobby=new Batch(p=>p,speckle,undefined,([a,,b])=>[
+    ((a-x)*axis[0]+(b-z)*axis[1])/1.8,
+    ((b-z)*axis[0]-(a-x)*axis[1])/1.8])
   const hall=new Batch(p=>p,speckle,undefined,([x,,z])=>[
-    ((x+7946.43)*.96644-(z+564.77)*.25688)/1.8,
-    ((z+564.77)*.96644+(x+7946.43)*.25688)/1.8])
+    ((x-gx)*axis[0]+(z-gz)*axis[1])/1.8,
+    ((z-gz)*axis[0]-(x-gx)*axis[1])/1.8])
   const mirror=new Batch(world,rock,undefined,([x,y])=>[x/6,y/6])
+  const shaftGlass=new Batch(world,rock,undefined,([,y,z])=>[z/6,y/6])
+  const entranceGlass=new Batch(p=>p,speckle,undefined,([a,y,b])=>[
+    ((b-z)*axis[0]-(a-x)*axis[1])/6,(y-deck)/6])
   const lining=new Batch(world,rock)
   const bowls=`
-      float row = floor((lamp.y+8.1)/2.7);
-      float pitch = 90./27.;
-      float phase = mix(.5,.93,mod(row,2.));
-      float bowl = length(vec2((fract(lamp.x/pitch-phase+.5)-.5)*pitch,mod(lamp.y+8.1,2.7)-1.35));
+      float pitch = ${lampPitch};
+      float spacing = ${lampSpacing};
+      float row = floor(lamp.y/spacing+.5);
+      float phase = .5*mod(row,2.);
+      float bowl = length(vec2((fract((lamp.x-45.)/pitch+phase)-.5)*pitch,lamp.y-row*spacing));
   `
   function finish(group:Group){
     const backing=lining.finish(group)
@@ -48,6 +91,40 @@ export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Textur
       outgoingLight *= mix(vec3(.94),vec3(1.,.945,.84)*pool*fade,gallery);
       outgoingLight += vec3(.12,.115,.104)*lamp*gallery;
     `)
+    const releaseLobby=polished(lobby,group,axis,`
+      vec2 p = vMapUv*1.8;
+      vec2 ray = eyeRay.xz / max(.06,-eyeRay.y);
+      float noise = .042*(texture2D(map,vMapUv*1.73).r-.68)+.01*sin(51.*p.x+sin(25.*p.y));
+      vec2 hit = p+ray*(3.395+noise);
+      float grazing = pow(1.-abs(normalize(eyeRay).y),2.);
+      bool east = p.x>45.;
+      float start = east?101.64:-20.95;
+      vec2 fixture = abs(mod(hit-vec2(start+.72,east?-6.97:-1.82)+vec2(.72,1.39),vec2(1.44,2.78))-vec2(.72,1.39));
+      float lamps = (1.-smoothstep(.028,.24,fixture.x))*(1.-smoothstep(.23,.52,fixture.y));
+      lamps *= step(start,hit.x)*step(hit.x,east?108.19:-9.13)*step(abs(hit.y),8.56);
+      vec2 down = vec2(-.121,.99265);
+      vec2 right = vec2(down.y,-down.x);
+      vec2 run = p-vec2(104.9,10.38);
+      float extent = dot(run,down);
+      float side = dot(run,right);
+      float tunnel = smoothstep(0.,3.4,extent)*(1.-smoothstep(24.,28.,extent))*(1.-smoothstep(3.28,3.8,abs(side)));
+      float row = dot(hit-vec2(104.9,10.38),down)-4.88;
+      float lamp = abs(abs(dot(hit-vec2(104.9,10.38),right))-1.4);
+      float ribbon = (1.-smoothstep(.19,.62,lamp))*(1.-smoothstep(.03,.24,abs(mod(row+1.4125,2.825)-1.4125)));
+      float lit = (.47+.087*cos(2.224*(extent-4.88)))*(1.-.62*smoothstep(1.23,3.27,abs(side)));
+      vec2 front = p+ray*(2.695+noise);
+      float band = abs(dot(front-vec2(104.9,10.38),down)-3.46);
+      float led = tunnel*(1.-smoothstep(.04,1.08,band))*(1.-smoothstep(2.74,3.44,abs(dot(front-vec2(104.9,10.38),right))));
+      float edge = min(abs(front.x+16.96),abs(front.x+9.28))*step(p.x,45.)+abs(front.x-101.88)*step(45.,p.x);
+      led += (1.-smoothstep(.02,.92,edge))*(1.-smoothstep(2.34,3.05,abs(front.y-.34)));
+      float track = abs(abs(hit.y-.34)-2.51);
+      float line = (1.-smoothstep(.03,.27,track))*step(start,hit.x)*step(hit.x,east?108.: -8.97);
+      float wall = east?abs(p.x-104.9):abs(p.x+16.93);
+      float light = .81-.32*smoothstep(2.44,4.41,wall);
+      outgoingLight *= mix(vec3(1.,.977,.95)*light,vec3(1.,.941,.83)*lit,tunnel);
+      outgoingLight += vec3(.5,.46,.39)*((lamps+line)*(1.-tunnel)+.62*ribbon*tunnel)*(.21+.47*grazing);
+      outgoingLight += vec3(.37,.2,.16)*led*(.15+.39*grazing);
+    `)
     const releaseFloor=polished(floor,group,axis,`
       vec2 p = vMapUv*1.8;
       vec2 dir = eyeRay.xz / max(.06,-eyeRay.y);
@@ -60,48 +137,77 @@ export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Textur
       vec2 lamp = p+dir*(8.45+noise);
       ${bowls}
       sheen += vec3(.46,.395,.32)*(1.-smoothstep(.32,1.93,bowl))*
-        step(0.,lamp.x)*step(lamp.x,90.)*step(0.,row)*step(row,3.);
+        step(0.,lamp.x)*step(lamp.x,90.)*step(abs(row),2.);
       vec2 pillar = p+dir*(1.85+noise);
-      float face = abs(mod(pillar.x-9.5,15.)-7.5);
+      float face = abs(mod(pillar.x-.5,15.)-7.5);
       float panel = (1.-smoothstep(.12,1.,abs(face-1.11)))*(1.-smoothstep(.33,1.37,abs(pillar.y)));
-      sheen += mix(vec3(.8,.19,.09),vec3(.19,.42,.98),smoothstep(0.,1.4,face))*panel*step(26.,pillar.x)*step(pillar.x,81.);
+      sheen += mix(vec3(.8,.19,.09),vec3(.19,.42,.98),smoothstep(0.,1.4,face))*panel*step(19.,pillar.x)*step(pillar.x,72.);
       float grazing = pow(1.-abs(normalize(eyeRay).y),2.);
-      outgoingLight += sheen*(.049+.21*grazing);
+      vec2 front = p+dir*(3.04+noise);
+      float endSign = abs(min(front.x,90.-front.x)-8.8);
+      vec3 endBand = mix(vec3(.86,.06,.02),vec3(.69,.75,.9),smoothstep(.2,.8,endSign));
+      sheen += endBand*(1.-smoothstep(.18,1.08,endSign))*(1.-smoothstep(2.9,3.35,abs(front.y-.34)));
+      outgoingLight += sheen*(.082+.248*grazing);
     `)
     const releasePane=polished(mirror,group,axis,`
       vec2 p = vMapUv*6.;
       float depth = (8.46-p.y)/max(.001,eyeRay.y);
       vec2 lamp = vec2(p.x,-8.25)+vec2(eyeRay.x,-eyeRay.z)*depth;
       ${bowls}
-      float hit = step(0.,depth)*step(0.,lamp.x)*step(lamp.x,90.)*step(0.,row)*step(row,3.);
+      float hit = step(0.,depth)*step(0.,lamp.x)*step(lamp.x,90.)*step(abs(row),2.);
       outgoingLight += vec3(.135,.13,.115)*hit*(1.-smoothstep(1.11,1.31,bowl));
     `)
-    return ()=>{concourse();backing();releaseFloor();releasePane();speckle.dispose()}
+    const releaseFront=polished(entranceGlass,group,axis,`
+      vec2 p = vMapUv*6.;
+      float depth = (8.46-p.y)/max(.001,eyeRay.y);
+      vec2 lamp = vec2(8.735,p.x)+vec2(abs(eyeRay.x),eyeRay.z)*depth;
+      ${bowls}
+      float reflection = (1.-smoothstep(1.05,1.39,bowl))*step(abs(row),2.)*step(0.,depth)*step(lamp.x,81.);
+      float grazing = pow(1.-abs(normalize(eyeRay).x),2.);
+      outgoingLight = vec3(.024,.043,.039)+vec3(.28,.28,.24)*reflection+vec3(.06,.069,.083)*grazing;
+      diffuseColor.a = clamp(.33+reflection*.33+grazing*.35,.27,.87);
+    `,.4)
+    const releaseShaft=polished(shaftGlass,group,axis,`
+      vec2 p = vMapUv*6.;
+      float depth = (8.46-p.y)/max(.001,eyeRay.y);
+      vec2 lamp = vec2(${islandLift.front},p.x)+vec2(abs(eyeRay.x),eyeRay.z)*depth;
+      ${bowls}
+      float reflection = (1.-smoothstep(1.05,1.39,bowl))*step(abs(row),2.);
+      outgoingLight += vec3(.061,.069,.081)+vec3(.195,.183,.16)*reflection;
+      outgoingLight += vec3(.041,.045,.054)*pow(1.-abs(normalize(eyeRay).x),2.);
+    `)
+    return ()=>{releaseShaft();releaseFront();concourse();releaseLobby();backing();releaseFloor();releasePane();speckle.dispose()}
   }
-  return {floor,mirror,lining,hall,finish}
+  return {floor,mirror,lining,hall,lobby,shaftGlass,entranceGlass,finish}
 }
 
 export function domeCanopy(solid:Batch,length:number,high:boolean,columns:number[]){
-  const pitch=length/27,n=high?28:16
+  const pitch=lampPitch,n=high?28:16
   const rim=[
     [.035,.96,.29],[.32,.914,.21],[.62,.765,.18],[.87,.508,.16],[1.04,.185,.23],
     [1.052,.07,.29],[1.046,0,.49],[.989,0,.73],[.965,.017,1.11],
     [.95,.055,.88],[.91,.197,.61],[.72,.46,.54],[.39,.68,.59],[.035,.74,.57],
   ]
   const box=solid.box.bind(solid)
-  for(let i=3;i<25;i++){
-    box(i*pitch,10.02,-2.62,.083,.086,10.93,0x53504d)
-    if(high)box(i*pitch+.133,10.05,-2.62,.052,.054,10.93,0x696460)
-  }
-  for(const [row,z] of [-6.75,-4.05,-1.35,1.35].entries()){
+  for(let i=-12;i<=12;i++){
+    const x=length/2+i*pitch
+    box(x,10.02,0,.083,.086,16.3,0x53504d)
+    if(high)box(x+.133,10.05,0,.052,.054,16.3,0x696460)
     for(const k of [-1,1]){
-      box(length/2+1.5,9.91,z+k*.54,length-17,.068,.084,0x797470)
-      box(length/2+1.5,9.83,z+k*.54,length-17,.084,.025,0x625e5a)
+      const z=lampSpacing*k*1.52
+      box(x,9.956,z,.18,.063,.17,0xfffcf5)
+      box(x,9.909,z,.064,.046,.069,0xfffcf5)
+    }
+  }
+  for(const row of [-2,-1,0,1,2]){
+    const z=row*lampSpacing,bound=row===-2?4.25:row===2?1.31:10.1
+    for(const k of [-1,1]){
+      box(length/2,9.91,z+k*.54,length-bound*2,.068,.084,0x797470)
+      box(length/2,9.83,z+k*.54,length-bound*2,.084,.025,0x625e5a)
     }
     for(let i=0;i<27;i++){
-      const x=(i+(row%2?.93:.5))*pitch
-      if(x<10.5||x>length-7.5||
-        Math.abs(z)<2&&columns.some(c=>Math.abs(x-c)<2.33))continue
+      const x=length/2+(i-13+(row%2===0?.5:0))*pitch
+      if(x<bound||x>length-bound||row===0&&columns.some(c=>Math.abs(x-c)<2.33))continue
       const speaker=[3,10,16,23].includes(i),y=8.46
       box(x,y+.91,z,.084,9.91-y-.91,.084,0x938f86)
       box(x,9.86,z,.048,.045,1.25,0xbbbaba)

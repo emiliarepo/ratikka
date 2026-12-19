@@ -1,6 +1,6 @@
 import {escalatorHeight} from '../escalator/index.js'
 import {M300_DOORS} from '../m300/geometry.js'
-import {bankWidth,tapiolaScreens,type Bank,type Gallery} from './layout.js'
+import {bankWidth,islandLift,islandLobby,tapiolaScreens,type Bank,type Gallery} from './layout.js'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from '../stations/frame.js'
 import {board} from './boards.js'
 import {domeCanopy,marker,type islandFinishes} from './lighting.js'
@@ -16,6 +16,63 @@ function gallerySection(frame:ReturnType<typeof stationFrame>,{waypoints:[a,b],h
   }
 }
 
+function liftEnd(faces:Batch,signs:Batch,island:ReturnType<typeof islandFinishes>,length:number,half:number,west:boolean){
+  const k=west?1:-1,origin=west?0:length
+  const p=(u:number,y:number,d=0):Point=>[origin+k*(islandLift.front+d),y,u]
+  const panel=(a:number,b:number,l:number,h:number,tint:number,d=0,light=[.55,.61,.8,.67],batch=faces)=>{
+    batch.quad(p(a,l,d),p(b,l,d),p(b,h,d),p(a,h,d),tint,light)
+  }
+  const bankEdge=islandLobby.axis-islandLobby.half
+  const from=-half,to=bankEdge
+  const ranges=west?islandLift.west:islandLift.east
+  const white=0xe6e7e4,dark=0x323234
+  let edge=from
+  for(const z of ranges){
+    panel(edge,z-.825,0,2.38,dark)
+    for(const s of [-1,1]){
+      const x=z+s*.82
+      panel(x,x+s*.043,0,2.4,0x697175,.009)
+      panel(x,x+s*.009,.02,2.408,0xcacdd2,.012)
+    }
+    panel(z-.816,z+.816,2.189,2.416,0x464444)
+    panel(z-.625,z+.625,2.202,2.221,0xeefbea,.01,[1,1,1,1])
+    panel(z-.49,z+.49,2.263,2.369,0x232423,.008)
+    edge=z+.825
+  }
+  panel(edge,to,0,2.38,dark)
+  panel(from,from+.36,0,10.72,white,.022)
+  panel(from,to,2.38,3.271,0x242526,.01)
+  board(signs,p(k>0?to:from,2.69,.062),p(k>0?from:to,2.69,.062),.556,'islandLift')
+  const start=ranges[0]-1.061,end=ranges[ranges.length-1]+1.061
+  for(const [a,b] of [[from,start],[end,to]]){
+    panel(a,b,3.254,10.72,white,.034)
+    for(const y of [5.333,6.693,9.96])panel(a,b,y,y+.02,dark,.04)
+  }
+  for(const z of ranges){
+    for(let i=0;i<4;i++){
+      const a=z-1.144+i*.572,b=a+.572
+      panel(a,b,3.264,10.72,0x484848,.035,[.31,.45,.6,.47],island.shaftGlass)
+      panel(a,a+(i?.011:.045),3.264,10.72,dark,.056)
+    }
+    panel(z+1.116,z+1.145,3.263,10.72,0x242529,.055)
+    for(const y of [3.28,5.78,6.76,9.11,9.81]){
+      panel(z-1.143,z+1.143,y,y+.069,dark,.05)
+      panel(z-1.143,z+1.143,y+.054,y+.073,steel,.052)
+    }
+  }
+  const opposite=islandLobby.axis+islandLobby.half
+  const far=(h:number,z:number):Point=>p(z,h,.045-islandLift.front)
+  for(const [l,h,a,b] of [[0,.122,.22,.21],[.122,2.72,.47,.86],[3.23,6.73,.86,.54],[6.73,10.7,.54,.39]]){
+    const count=Math.ceil((half-opposite)/1.44)
+    for(let i=0;i<count;i++){
+      const z=opposite+(half-opposite)*i/count,t=opposite+(half-opposite)*(i+1)/count
+      faces.quad(far(l,z),far(l,t),far(h,t),far(h,z),white,[a,b,b,a])
+      faces.quad(far(l,z),far(l,z+.014),far(h,z+.014),far(h,z),steel)
+    }
+  }
+  board(signs,far(2.694,k>0?half:opposite),far(2.694,k>0?opposite:half),.553,'escapeEnd')
+}
+
 export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,island:ReturnType<typeof islandFinishes>,signs:Batch,grip:Batch,
                                 nativeBanks:readonly Bank[]=[],gallery?:Gallery){
   const {floor:stone,mirror,lining}=island
@@ -26,14 +83,15 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,island:
   function block(x:number,z:number,r:number){
     const [a,,b]=to([x,0,z]); obstacles.push({stationId:station.id,x:a,z:b,radius:r})
   }
-  const columns=[32,47,62,77]
-  const benches=columns.map(x=>x-4.1)
-  const figure=L*.261
+  const columns=[23,38,53,68]
+  const benches=columns.map(x=>x-3.72)
+  const figure=L*.173
   marker(solid,figure)
   block(figure,0,.72)
 
   const xs=Array.from(new Set([
     ...Array.from({length:91},(_,i)=>L*i/90),
+    ...overlook?[islandLift.front,L-islandLift.front]:[],
     ...M300_DOORS.flatMap(d=>[L/2+d-1,L/2+d+1]),
     ...[...columns,figure].flatMap(x=>[-1.6,-.85,0,.85,1.6].map(d=>x+d)),
     ...benches.flatMap(x=>[-3,-2,2,3].map(d=>x+d)),
@@ -43,6 +101,7 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,island:
     for(let i=1;i<xs.length;i++){
       const a=xs[i-1],b=xs[i],mid=(a+b)/2
       const threshold=M300_DOORS.some(d=>Math.abs(mid-L/2-d)<1)
+      const shaft=overlook&&s<0&&Math.min(mid,L-mid)<islandLift.front
       const bands=[
         [.33,0xac9f92],[.72,0xb0a598],[1.24,0xb0a59a],[1.79,0xafa598],[1.812,0x74746b],
         [2.26,0xded7cf],[2.7,0xa39c96],[4.7,0xa59c96],[half(mid)-1.36,0xaba39c],
@@ -52,16 +111,19 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,island:
         const shade=(u:number,w:number,r:number)=>Math.exp(-((Math.max(0,Math.abs(x-u)-w)/.57)**2+(z/r)**2))
         const shadow=Math.max(shade(figure,.21,.56),...columns.map(u=>shade(u,.73,1.21)),
           ...benches.map(u=>shade(u,2,.73)))
-        const soft=.91+.047*Math.cos(x*54*Math.PI/L)*Math.cos(z*1.77)
+        const soft=.86+.047*Math.cos(x*54*Math.PI/L)*Math.cos(z*1.77)
         const edge=Math.exp(-((Math.abs(z)-7.35)**2))
-        return Math.max(.17,(soft+.44*edge-.74*shadow)*.84)
+        const skirt=Math.exp(-(Math.max(0,Math.min(x,L-x)-8.81)**2+(Math.max(0,Math.abs(z-.34)-3.14))**2))
+        return Math.max(.17,(soft+.52*edge-.74*shadow-.29*skirt)*.84)
       }
       const at=(x:number,d:number):Point=>d>5?edge(x,half(mid)-d):[x,0,s*d]
       let a0=at(a,0),b0=at(b,0)
-      for(const [d,tint] of bands){
+      for(const [edge,tint] of bands){
+        const d=shaft?Math.min(edge,islandLobby.half-islandLobby.axis):edge
         const a1=at(a,d),b1=at(b,d)
         if(tint===0xffdb91)grip.quad(a0,a1,b1,b0,tint,undefined,.4,(b-a)*6)
         else stone.quad(a0,a1,b1,b0,tint,[a0,a1,b1,b0].map(light))
+        if(d<edge)break
         a0=a1;b0=b1
       }
     }
@@ -116,7 +178,7 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,island:
     }
     for(const y of [6.68,7.77,9.78])if(y<7||s<0||!overlook)
       box(L/2,y,s*(y<7?9.16:8.25),L,.09,.16,0x474848)
-    for(const x of tapiolaScreens)box(x,3.84,6.03*s,.14,.12,6.36,ink)
+    for(const x of tapiolaScreens)box(x,3.84,6.03*s,.19,.31,6.36,0x141519)
   }
   lining.quad([0,10.72,-9.17],[L,10.72,-9.17],[L,10.72,9.17],[0,10.72,9.17],0x564f49,
     [.52,.45,.75,.66],L/4,4)
@@ -126,6 +188,7 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,island:
       [low,low,high,high],(hi-lo)/2,(top-bottom)/2)
   }
 
+  if(overlook)for(const x of [0,L])liftEnd(solid,signs,island,L,half(x),x===0)
   domeCanopy(solid,L,high,columns)
   for(const x of columns){
     for(const k of [-1,1])block(x+.56*k,0,1.012)
@@ -208,7 +271,7 @@ export function tapiolaEndLining(station:Station,banks:readonly Bank[],overlook?
       [lateral-wing,lateral+wing,y-.35,overlook?10.27:y+3.51]]
     if(overlook){
       const {glass,rock,floor}=overlook(x)
-      holes.push([glass,rock,floor,floor+3.13])
+      holes.push([glass,rock,floor,floor+3.13],[-8.08,-2.433,floor-.13,floor+3.47])
     }
     const B=-1.70,T=10.725,O=14.17
     const edges=(n:number[])=>[...new Set(n)].sort((a,b)=>a-b)

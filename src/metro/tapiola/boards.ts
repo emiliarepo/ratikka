@@ -1,9 +1,10 @@
 import {Texture} from 'three'
+import {islandLobby} from './layout.js'
 import {paint} from '../stations/finishes.js'
 import type {Batch,Point} from '../stations/frame.js'
 import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
 
-const rows=['west','east','name','north','south','fire','escape','helma','terminal','hallLift','shaft'] as const
+const rows=['west','east','westSide','eastSide','name','north','south','fire','escape','helma','terminal','hallLift','shaft','islandLift','escapeEnd','westGate','eastGate','toMetro','toTerminal'] as const
 const west=['A–D','AINOA · Heikintori','Laiturit / Plattformar 1–7'] as const
 const east=['E–I','Itätuulenkuja · Helmakuja','Laiturit / Plattformar 10–11'] as const
 const rowHeight=192,panelHeight=1408,total=rows.length*rowHeight+panelHeight
@@ -17,7 +18,25 @@ export function printSigns(){
     }
     for(const [i,row] of rows.entries()){
       const y=i*rowHeight
-      if(row==='hallLift'){
+      if(row==='islandLift'||row==='escapeEnd'){
+        const lift=row==='islandLift',cell=lift?52:62
+        stationName(c,y,96,'Tapiola','Hagalund',1024,1024/cell)
+        rect(0,y+96,1024,96,'#fcfdff')
+        if(lift){
+          signSymbol(c,'access',1024-cell*2,y+96,cell,96)
+          signSymbol(c,'lift',1024-cell,y+96,cell,96)
+        }
+        signSymbol(c,'escapeUp',0,y+96,cell,96)
+        signSymbol(c,'escape',cell,y+96,cell,96)
+      }else if(row==='toMetro'||row==='toTerminal'){
+        const inward=row==='toMetro',cell=1024*.271/6.34
+        stationName(c,y,96,'Tapiola','Hagalund',1024,1024/cell)
+        rect(0,y+96,1024,96,'#f8fbff')
+        exitBoard(c,y+96,96,inward?west:east,inward?'←':'↑',0,471,cell)
+        text(inward?'1–7':'10, 11',486,y+145,58,139,'#152230')
+        const glyphs=inward?['access','lift','M','↑'] as const:['access','lift','bus','↑'] as const
+        for(const [i,s] of glyphs.entries())signSymbol(c,s,1024-(4-i)*cell,y+96,cell,96)
+      }else if(row==='hallLift'){
         stationName(c,y,96,'Tapiola','Hagalund')
         rect(0,y+96,1024,96,'#f9fbff')
         for(const [j,glyph] of (['access','lift','bus'] as const).entries())
@@ -42,18 +61,37 @@ export function printSigns(){
       }else if(row==='fire'){
         rect(0,y,1024,192,'#be2027');text('Hätäpuhelin    Nödtelefon',23,y+97,85,961)
       }else{
-        stationName(c,y,row==='name'?192:96,'Tapiola','Hagalund',1024,row==='name'?5.2:row==='north'||row==='south'?20.13:17.63)
+        const side=row==='westSide'||row==='eastSide',end=row==='west'||row==='east'
+        const gate=row==='westGate'||row==='eastGate'
+        const w=gate?4.14:end?islandLobby.half*2:islandLobby.depth+5.1
+        const aspect=row==='name'?5.2:end||side||gate?w/.278:20.13
+        stationName(c,y,row==='name'?192:96,'Tapiola','Hagalund',1024,aspect)
+        const cell=1024/aspect
         if(row==='north'||row==='south'){
           const forward=row==='north'
-          exitBoard(c,y+96,96,forward?west:east,'←',0,512,51)
-          exitBoard(c,y+96,96,forward?east:west,'→',512,512,51)
-        }else if(row!=='name'){
+          exitBoard(c,y+96,96,forward?west:east,'←',0,512,cell)
+          exitBoard(c,y+96,96,forward?east:west,'→',512,512,cell)
+        }else if(end||side||gate){
+          const a=row==='west'||row==='westSide'||row==='westGate'
+          const exit=a?['A–D','Länsituulenkuja','Västanvindsgränden'] as const:
+            ['E–I','Itätuulenkuja','Östanvindsgränden'] as const
           rect(0,y+96,1024,96,'#f8fbff')
-          exitBoard(c,y+96,96,row==='west'?west:east,'↑',0,656,56,'escalator')
-          signSymbol(c,'escapeUp',660,y+96,54,96)
-          signSymbol(c,'escape',714,y+96,54,96)
-          signSymbol(c,'lift',913,y+96,54,96)
-          signSymbol(c,'bus',968,y+96,54,96)
+          exitBoard(c,y+96,96,exit,'↑',0,437,cell,gate?false:'escalator')
+          c.save()
+          c.translate(0,y+96)
+          c.scale(1,96/cell)
+          signSymbol(c,'escapeUp',518-cell,0,cell)
+          signSymbol(c,'escape',518,0,cell)
+          c.textAlign='right';c.textBaseline='middle';c.fillStyle='#19232c'
+          c.font='bold '+cell*.4+'px Arial'
+          fitText(c,'Bussiterminaali     Laiturit',1024-cell*4.32,cell*.29,Math.min(cell*6.33,495-cell*5.32))
+          c.font=cell*.4+'px Arial'
+          fitText(c,'Bussterminal     Plattformar',1024-cell*4.32,cell*.74,Math.min(cell*6.33,495-cell*5.32))
+          c.font=cell*.71+'px Arial'
+          fitText(c,a?'1–7':'10, 11',1024-cell*2.15,cell*.52,cell*2.02)
+          signSymbol(c,'bus',1024-cell*2,0,cell)
+          signSymbol(c,'↑',1024-cell,0,cell)
+          c.restore()
         }
       }
     }
@@ -82,12 +120,20 @@ export function printSigns(){
     }
   })
 }
-export function board(batch:Batch,a:Point,b:Point,h:number,row:typeof rows[number]|'guide'){
-  const guide=row==='guide',v=guide?0:1-(rows.indexOf(row)+1)*rowHeight/total
+type Board=typeof rows[number]|'guide'
+
+export function boardRow(row:Board){
+  const guide=row==='guide'
+  const v=guide?0:1-(rows.indexOf(row)+1)*rowHeight/total
+  return {v:v+2/total,height:((guide?panelHeight:rowHeight)-4)/total}
+}
+
+export function board(batch:Batch,a:Point,b:Point,h:number,row:Board){
+  const uv=boardRow(row)
   const width=Math.hypot(a[0]-b[0],a[2]-b[2])
-  const height=guide?Math.min(h,width*(panelHeight-4)/1024):h
+  const height=row==='guide'?Math.min(h,width*(panelHeight-4)/1024):h
   const bottom=(h-height)/2
   const at=(p:Point,d:number):Point=>[p[0],p[1]+bottom+d,p[2]]
   batch.quad(at(a,0),at(b,0),at(b,height),at(a,height),0xffffff,undefined,
-    1,((guide?panelHeight:rowHeight)-4)/total,v+2/total)
+    1,uv.height,uv.v)
 }

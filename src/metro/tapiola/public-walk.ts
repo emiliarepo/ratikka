@@ -4,14 +4,14 @@ import {dot,inPassage,normal,passage,passageCarry,passageFloor,section,sub,unit,
 import {joinStationContact} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
 import type {Point} from '../stations/frame.js'
-import {bankWidth} from './layout.js'
+import {bankWidth,islandLobby} from './layout.js'
 import {galleryGuards} from './gallery.js'
 import {galleryCells} from './cells.js'
-import {baySevenStairs,eastScreen,fareLines,publicLifts,publicPlan,publicDoors,publicProfile} from './public-plan.js'
+import {baySevenStairs,eastPassage,fareLines,hallObstacle,islandWall,publicLifts,publicPlan,publicDoors,publicProfile} from './public-plan.js'
 
 function car(spec:typeof publicLifts[number]){
   const {cx,cz,yaw}=spec,cos=Math.cos(yaw),sin=Math.sin(yaw)
-  const lift=createLiftCar({...spec,cx:0,cz:0}),c=lift.contact
+  const lift=createLiftCar({...spec,cx:0,cz:0,glazed:spec.levels[1]===publicProfile.platform}),c=lift.contact
   lift.group.position.set(cx,0,cz)
   lift.group.rotation.y=yaw
   function local([x,y,z]:Point):Point{
@@ -64,20 +64,29 @@ export function publicWalk(){
       {lanes:b.lanes===3?[-1,-1,1]:[-1,1]})
   })
   banks.push(baySevenStairs)
-  const gates=[...fareLines(plan.rooms).map(line=>({...line,from:2.06,to:3.31})),
-    {...eastScreen,side:normal(eastScreen.axis),from:1.02,to:1.89}]
+  const gates=fareLines(plan.rooms),fire=eastPassage(plan.rooms)
   function blocked([x,y,z]:Point){
     const p:Plan=[x,z]
+    if(Math.abs(y-publicProfile.platform)<.19&&islandWall(p)||Math.abs(y-publicProfile.hall)<.19&&hallObstacle(p))return true
     if(Math.abs(y-publicProfile.hall)<.19&&gates.some(g=>{
       const delta=sub(p,g.middle),across=Math.abs(dot(delta,g.side))
-      return across>g.from&&across<g.to&&Math.abs(dot(delta,g.axis))<.28
+      return across>2.06&&across<3.31&&Math.abs(dot(delta,g.axis))<.28
     }))return true
+    if(Math.abs(y-publicProfile.hall)<.19){
+      const delta=sub(p,fire.middle),across=Math.abs(dot(delta,fire.side)),along=Math.abs(dot(delta,fire.axis))
+      if(along<.27&&across>fire.width-.23&&across<fire.half+.2||
+         along<1.17&&(across<.328||Math.abs(across-fire.width+.13)<.27))return true
+    }
     return banks.some(b=>{
       if(y<b.y+b.rise-.19||y>b.y+.19)return false
       const delta=sub(p,b.start),along=dot(delta,b.axis)
-      const end=b.len+(b.lanes.length===3?.36:0)
-      if(along<-.215||along>end+.215)return false
       const across=Math.abs(dot(delta,normal(b.axis))),half=b.laneWidth*b.lanes.length/2
+      const end=b.len+(b.lanes.length===3?islandLobby.depth:0)
+      if(along<-.215||along>end+.215)return false
+      if(b.lanes.length===3&&across<islandLobby.half+.215){
+        if(across>half-.25)return true
+        if(along>b.len+.22&&along<end-1.13)return false
+      }
       if(Math.hypot(Math.max(-along,along-end,0),Math.max(0,across-half-.065))>.213)return false
       if(across>half-.29)return true
       const toRail=(across+half)%b.laneWidth
