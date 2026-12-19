@@ -47,7 +47,7 @@ export function harbourVault({frame:{length,half,world},group,high,solid}:Platfo
   const shade=([x,y,z]:Point)=>{
     const aisle=Math.exp(-((Math.abs(z)-13.6)**2)/13)
     const lobby=Math.exp(-((x-centre)**2)/119)
-    const wash=Math.exp(-((x-west-2.03)**2)/8.5-((z+2.76)**2)/23)
+    const wash=Math.exp(-((x-west-2.03)**2)/8.5-z*z/23)
     const grey=.086+.041*Math.sin(x*.67+z*.43)+.09*rough(x,z)
     const light=grey+.43*aisle+.59*lobby+1.81*wash+.079*Math.cos(x*1.35+z)**2-.056*Math.max(0,5-y)
     return Math.max(.073,light)*(.41+.59*Math.min(1,x/9,(length-x)/9))
@@ -83,7 +83,7 @@ export function harbourVault({frame:{length,half,world},group,high,solid}:Platfo
     const l=([x,y,z]:Point)=>{
       const lobby=Math.exp(-((x-centre)**2)/105)
       const uplight=.46+.39*Math.cos(x+z)**4+.18*Math.cos(.67*z-x)**6
-      const edge=Math.exp(-((x-west-1.45)**2)/8-((z+2.76)**2)/40)
+      const edge=Math.exp(-((x-west-1.45)**2)/8-z*z/40)
       const base=(.055+.11*lobby+uplight*(y-2.77)*(.067+.55*lobby+1.39*edge))*(.86+.25*Math.cos(x*.6-z)**2)
       const blend=Math.min(1,Math.max(0,(y-4.1)/1.14))
       return base+(shade([x,y,z])-base)*blend

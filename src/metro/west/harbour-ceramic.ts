@@ -1,6 +1,6 @@
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
-import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
+import {exitBoard,signSymbol,stationName,fitText} from '../stations/wayfinding.js'
 import type {Group} from 'three'
 
 export const floorView=(source:string)=>'uniform vec2 deckAxis; varying vec3 eyeRay;\n'+source.replace(
@@ -84,9 +84,9 @@ export function landingBoard(group:Group,world:(p:Point)=>Point,station:Station,
       c.fillStyle='#152539'
       c.textAlign=i?'right':'left'
       c.font='bold 31px Arial'
-      c.fillText(fi,i?933:91,253,409)
+      fitText(c,fi,i?933:91,253,409)
       c.font='28px Arial'
-      c.fillText(sv,i?933:91,289,409)
+      fitText(c,sv,i?933:91,289,409)
     }
   })
   const faces=new Batch(world,map)

@@ -50,11 +50,11 @@ with chromium() as c:
     const hall=[q('real-branch',H(-14.10,-.65),true),q('glass-and-tiling',H(-10.14,-.52),true)]
     const steps=(up,d)=>{
       const v=up?[L+.94,L-1.74,L*.75,L*.51,L*.27,2.21,-1.14]:[-1.11,2.10,L*.27,L*.51,L*.75,L-1.72,L+.94]
-      return v.map((s,i)=>({...q((up?'up':'down')+'-bank-'+i,s<0?H(s,d):F(s,d),i===3,.245),steerEvery:2.45}))
+      return v.map((s,i)=>({...q((up?'up':'down')+'-bank-'+i,F(s,d),i===3,.245),steerEvery:2.45}))
     }
-    return [...door(from,false),...hall,q('shared-hall',H(-5.88,.89),true),...steps(false,.9),
+    return [...door(from,false),...hall,q('shared-hall',F(-5.88,.89),true),...steps(false,.9),
       q('join-real-deck',F(L+3.88,0),true),q('stock-photo-gallery',F(L+7.1,.08),true),
-      q('leave-deck',F(L+3.70,0)),...steps(true,-.9),q('upper-hall-return',H(-5.65,-.9)),...hall.slice().reverse(),...door(to,true)]
+      q('leave-deck',F(L+3.70,0)),...steps(true,-.9),q('upper-hall-return',F(-5.65,-.9)),...hall.slice().reverse(),...door(to,true)]
   }''',[a.entry,target]);print('waypoints',json.dumps(data),flush=True)
   try:
     middle=next(i+1 for i,row in enumerate(data) if row['name']=='stock-photo-gallery')

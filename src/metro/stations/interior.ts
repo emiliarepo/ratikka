@@ -1,4 +1,4 @@
-import type {Group} from 'three'
+import type {Group,Plane} from 'three'
 import type {Batch,Point,Station,stationFrame} from './frame.js'
 import type {finishes,signs} from './finishes.js'
 
@@ -15,6 +15,7 @@ export interface PlatformInterior {
   dots:Batch
   tiles:Batch
   landings:Point[]
+  opening?:Plane[][]
   sign(a:Point,b:Point,h:number,row:number):void
   block(x:number,z:number,radius:number):void
   bench(x:number,z:number,side:number):void

@@ -2,15 +2,17 @@ import type {Point} from '../stations/frame.js'
 import type {PlatformInterior} from '../stations/interior.js'
 import {core,galleries} from './harbour-gallery.js'
 import {harbourVault} from './harbour-vault.js'
+import {foot,harbourHallPoint} from './ruoholahti-street.js'
+import {harbourLiftFlare} from './ruoholahti-lifts.js'
 import {square} from './harbour-square.js'
 
 const navy=0x182c50,silver=0xb3b4b1,pale=0xe6e6db,red=0xd91f20
 type XY=[number,number]
 
 export function interior(room:PlatformInterior){
-  const {frame:{length},solid,rock,block,sign,boards,high,landings}=room
-  const [u,,v]=landings[0],west=u+1.23,east=u+26
-  const centre=u+12.86,axis=v-.825
+  const {frame:{length},solid,rock,block,sign,boards,high}=room
+  const [u]=room.frame.local(foot),west=u+1.23,east=u+26
+  const centre=u+12.86,axis=0
   const gallery=galleries(room,west,east)
   const paving=square(room,centre,axis)
   const vault=harbourVault(room,centre,west,east)
@@ -76,14 +78,37 @@ export function interior(room:PlatformInterior){
       for(const y of [.615,.731,.84])box(x+i*.53,y,s*(core+.332-.215*y),.5,.008,.01,0x8e613b)
     }
   }
+  const flare=harbourLiftFlare.map(([s,d])=>{
+    const [x,,z]=room.frame.local(harbourHallPoint(s,d))
+    return [x,z] as XY
+  })
   for(const s of [-1,1]){
-    for(const [a,b,base,k] of [[0,west,west,1],[east,length,east,-1]]){
+    let startX=0
+    if(s>0&&room.opening?.[1]){
+      const [[x,z],[end]]=flare
+      startX=end
+      const corner:XY=[end,core]
+      cladding([0,core],[0,z],[1,0])
+      cladding([0,z],[x,z],[0,1])
+      cladding([x,z],corner,[-.79,.61],[0,1])
+      mullion([x,z])
+      for(let j=1;j<6;j++)mullion([x+(end-x)*j/6,z+(core-z)*j/6])
+      const p=(u:number,d:number):Point=>[u,4.12,d]
+      solid.quad([0,2.77,z],[0,2.77,core],p(0,core),p(0,z),0x363834)
+      solid.quad(p(0,z),p(x,z),p(end,core+.3),p(0,core+.3),0x343a42)
+      for(const d of [z+1,z+3.63])for(let i=0;i<6;i++){
+        const a=i*x/6,b=a+x/6-.06
+        box((a+b)/2,4.063,d,b-a,.06,.24,navy)
+        box((a+b)/2,4.046,d,b-a-.04,.017,.19,0xfffbec)
+      }
+    }
+    for(const [a,b,base,k] of [[startX,west,west,1],[east,length,east,-1]]){
       const n=Math.ceil((b-a)/1.31),pitch=(b-a)/n
       for(let i=0;i<n;i++){
         const start:XY=[a+i*pitch,s*core],end:XY=[a+(i+1)*pitch,s*core]
         cladding(start,end,[0,s])
         mullion(start)
-        if(i%8===5&&i<n-1)bench(start[0],s)
+        if(i%8===5&&i<n-1&&start[0]>13)bench(start[0],s)
         if(i%14===9){
           const x=start[0]+pitch*.5,z=s*(core+.067)
           box(x,.72,z,3.12,1.49,.082,0x353c44)
@@ -92,7 +117,7 @@ export function interior(room:PlatformInterior){
           sign([x-1.43*s,1.83,z+.062*s],[x+1.43*s,1.83,z+.062*s],.263,0)
         }
       }
-      const inner=k>0?axis+s*2.99:s*3.89
+      const inner=k>0?s*2.99:s*3.89
       const r=(core-inner*s)/2,mid=s*(core-r),count=2*Math.ceil(Math.PI*r/(high?.47:.81)/2)
       const normal=(i:number):XY=>[k*Math.sin(i*Math.PI/count),s*Math.cos(i*Math.PI/count)]
       const at=(i:number):XY=>[base+normal(i)[0]*r,mid+normal(i)[1]*r]

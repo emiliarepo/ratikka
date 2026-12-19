@@ -55,6 +55,14 @@ export function stationFrame(station:Station){
   return {length,half,world,local,centre:world([length/2,0,0])}
 }
 
+export function stationShell(station:Station):Station{
+  if(station.id!=='1000101')return station
+  const packed=stationFrame(station),x=packed.length-135
+  if(x>=0)return station
+  const west=(s:number)=>packed.world([x,0,s*packed.half(x)])
+  return {...station,platform:[west(1),station.platform[1],station.platform[2],west(-1)]}
+}
+
 interface Enclosure {
   floor:number
   roof?:{height:number;half:(x:number)=>number}

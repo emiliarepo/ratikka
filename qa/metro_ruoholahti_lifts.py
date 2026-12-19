@@ -45,15 +45,14 @@ with chromium() as c:
         [q(label+'-pavement',p(.86),true),q(label+'-jamb-in',p(-.52)),...inside]
     }
     const upper=[q('branch',H(-14.10,-.65)),q('hall',H(-9.50,-.45)),q('lift-turn',H(-4.70,.12)),
-      q('hall-side',H(-4.7,2.56)),q('inside-elbow',H(-1.19,2.58)),q('parallel-corridor',H(-.60,3.02)),q('approach-to-lifts',H(2.1,3.02))]
+      q('hall-side',H(-4.7,2.56)),q('inside-elbow',H(-1.19,2.58)),q('hall-railing',H(-.60,3.02)),q('approach-to-lifts',H(2.1,3.02))]
     const bank=(s,y,from,cab,out)=>[
       q('would-be-door-'+s,y(s,from),true,.128),q('threshold-of-cabin-'+s,y(s,cab),false,.115),q('inside-cabin-'+s,y(s,out),true,.115)]
     const lowerBank=(s)=>[q('platform-lift-call-'+s,lower(s,6.44),true,.13),
       q('platform-door-'+s,lower(s,bottom+.31),false,.12),q('lower-cabin-'+s,lower(s,mid),true,.115)]
-    const path=(s)=>[q('out-at-platform-'+s,lower(s,bottom+.35)),q('underwest-lobby-'+s,lower(s,6.98)),
-      q('turn-in-low-hall',lower(6.60,8.15)),q('bend-to-platform',lower(7.46,9.50)),q('keep-away-from-tracks',lower(8.36,10.94)),
-      q('actual-west-gallery-mouth',lower(9.68,12.17),true),q('walk-past-the-original-bench',lower(11.41,12.89)),
-      q('city-pack-platform-not-custom-floor',lower(14.77,13.09),true)]
+    const path=(s)=>[q('out-at-platform-'+s,lower(s,bottom+.35)),q('lift-fascia-'+s,lower(s,6.98)),
+      q('platform-edge',lower(s,14.4),true),q('west-island',lower(9.68,14.4),true),
+      q('train-doors',lower(14.77,13.09),true)]
     return {from,to:from==='A'?'B':'A',down:c+1,up:2-c,
       start:[...entry(from,false),...upper,q('upper-lift-call-'+x,H(x,3.12),true,.125)],
       board:bank(x,H,top-.29,top+.32,mid),toDeck:path(x),back:path(r).slice(0,-1).reverse(),backBoard:lowerBank(r),
