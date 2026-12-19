@@ -38,11 +38,12 @@ for(const hz of [15,60])test(`Sotkatie physical walk from public door through ha
     const p=pose(sotkatieWorld([-19.75,0,-15.31]))
     const walker=new StationWalkSurface(portal.contact,{x:0,z:0})
     const H=(x:number,d:number)=>sotkatieWorld([x,0,d])
-    const stops=[H(-19.75,-11.52),H(-17.65,-9.6),H(4.44,-7.43),H(5.2,.9),H(1.6,.9)]
-    for(const goal of stops.slice(0,2))walk(walker,p,goal,hz)
-    for(const goal of [H(13,-9.6),H(25,-9.6)])walk(walker,p,goal,hz)
-    assert.ok(Math.abs(p.y-3.46)<.01)
-    for(const goal of [H(25,-7.4),H(13,-7.4),...stops.slice(2)])walk(walker,p,goal,hz)
+    const aisle=[H(-19.75,-12.71),H(-16.42,-12.79),H(-10.22,-13.6)]
+    for(const goal of [...aisle,H(-10,-16.53),H(1.7,-16.53),H(4.7,-16),H(4.7,-3)])walk(walker,p,goal,hz)
+    assert.ok(Math.abs(p.y-4.66)<.01)
+    assert.ok(sotkatieContains(foot(p)))
+    for(const goal of [H(4.7,-17.35),H(1.7,-17.35),H(-9.8,-17.35),H(-10.22,-13.6),
+      H(4.94,-13.6),H(4.94,.9),H(1.6,.9)])walk(walker,p,goal,hz)
     for(const s of [-7,-24,-42,-head-.88]){
       walk(walker,p,sotkatieWorld([s,escalatorHeight(s+head,head,drop)-drop,.9]),hz)
       assert.ok(Math.abs(probe.renderedFloor(foot(p),p.x,p.z)!-p.y)<.22)
@@ -51,7 +52,7 @@ for(const hz of [15,60])test(`Sotkatie physical walk from public door through ha
     assert.ok(Math.abs(p.y-deckJoin[1])<.025)
     walk(walker,p,sotkatieWorld([-head-1.05,-drop,-.9]),hz)
     for(const s of [-head+11,-27,-12,1.48])walk(walker,p,sotkatieWorld([s,escalatorHeight(s+head,head,drop)-drop,-.9]),hz)
-    for(const goal of [H(4.6,-.9),H(5.08,-7.55),H(-17.65,-9.6),H(-19.75,-11.52),H(-19.75,-15.18)])
+    for(const goal of [H(4.94,-.9),H(4.94,-13.6),...aisle.toReversed(),H(-19.75,-15.18)])
       walk(walker,p,goal,hz)
     assert.equal(p.bearing,.71);assert.equal(p.pitch,.16)
     assert.ok(Math.abs(p.y-sotkatieThreshold.point[1])<.015)
@@ -67,6 +68,11 @@ test('real entrance support crosses only open leaf; adjacent wall and glass bloc
     for(const s of [-21.08,-18.46]){
       const a=sotkatieWorld([s,0,-15.025]),b=sotkatieWorld([s,0,-14.14])
       assert.equal(crossedStreetPortal(portal.threshold,a,b,true),false)
+      assert.equal(portal.contact.obstructed(a,b),true)
+    }
+    for(const s of [3.8,5.2]){
+      const a=sotkatieWorld([s,0,-19.67]),b=sotkatieWorld([s,0,-20.3])
+      assert.equal(crossedStreetPortal(portal.threshold,a,b,false),false)
       assert.equal(portal.contact.obstructed(a,b),true)
     }
     assert.ok(Math.abs(stationStep(portal.contact,pose(sotkatiePavement),inside[0],inside[2])?.[1]!-.34)<.005)
@@ -124,6 +130,10 @@ test('every gauge contact agrees with the animated treads and independent landin
         assert.equal(portal.contact.obstructed(a,b),top?index===1:index===0)
       }
     }
+    for(const [i,d] of [-12.5,-14.69].entries())for(const h of [0,4.32]){
+      const a=sotkatieWorld([8.38,h,d]),b=sotkatieWorld([8.62,h,d])
+      assert.equal(portal.contact.obstructed(a,b),h===0?i===1:i===0)
+    }
     assert.ok(Math.abs(tx*nx+tz*nz)<1e-9)
   } finally {portal.dispose()}
 })
@@ -161,7 +171,7 @@ test('apron corrects only the physical mouth on the verified low pavement',()=>{
   assert.equal(localKoivusaariStreet('127.0.0.1','?koivusaari-street'),false)
 })
 
-for(const direction of [0,1] as const)test('Sotkatie A pavement, island and both inclined cars, direction '+direction,
+for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island and all four cars, direction '+direction,
   {skip:!geometryDir},()=>{
     const fixture=geometry(['-27_3'])
     const quality=direction?'high':'light',line=fixture.service.routes[direction].stations
@@ -183,13 +193,37 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, island and both
     const walker=walkingRoom(fixture,doors,undefined,model.obstacles)(door,side*3,direction)
     try{
       const {walk,at,crossings}=walker
-      walk([plan(-19.75+side,-11.52),plan(-17.65,-10.6),plan(-2,-10)])
-      walk([plan(13,-9.6),plan(25,-9.6)])
-      assert.ok(Math.abs(at()[1]-3.46)<.01)
-      walk([plan(25,-7.4),plan(13,-7.4),plan(-2,-10)])
+      const aisle=[plan(-19.75+side,-12.71),plan(-16.42,-12.79),plan(-10.22,-13.6),plan(4.94,-13.6)]
+      const out=direction?-14.69:-12.5,back=direction?-12.5:-14.69
+      function galleryRide(d:number,expected:string){
+        walk([plan(7.81,d)])
+        if(direction){
+          assert.equal(walker.j.lift()?.label,'Call lift')
+          walker.lift(8)
+        }
+        walk([plan(9.56,d)])
+        assert.equal(walker.j.lift()?.label,expected)
+        assert.equal(walker.j.save(),null)
+        walker.lift(8)
+      }
+      walk(aisle)
+      galleryRide(out+side,'Yläkerta · Övre plan')
+      walk([plan(6.91,out+side),plan(4.8,-7),plan(3.77,-2.61)])
+      assert.ok(Math.abs(at()[1]-4.66)<.01)
+      const overlook=at()
+      walker.resume()
+      assert.deepEqual(at(),overlook)
+      walk([plan(4.8,-7),plan(4.8,-16.93+side),plan(-3.45,-16.93+side)])
+      const halfwayDown=at()
+      assert.ok(halfwayDown[1]>2&&halfwayDown[1]<3)
+      walker.resume()
+      assert.deepEqual(at(),halfwayDown)
+      walk([plan(4.8,-16.93+side),plan(4.8,back-side)])
+      galleryRide(back-side,'Lippuhalli · Biljetthall')
+      walk([plan(4.94,back-side),plan(4.94,-7.44)])
       assert.ok(Math.abs(at()[1]-.34)<.005)
       const down=sotkatieLifts[direction].d+side,up=sotkatieLifts[1-direction].d-side
-      walk([plan(-2,down),plan(-5,down)])
+      walk([plan(4.94,down),plan(-2,down),plan(-5,down)])
       if(direction)walker.lift(ride)
       walk([plan(-6.77,down),ride,plan(-40,down),plan(-51,down+.37),plan(-47,down)])
       const before=at()
@@ -229,8 +263,8 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, island and both
       walk([plan(-56,.9+side),plan(-57.7,0),plan(-66,0)])
       assert.equal(at()[1],-30)
       const lane=direction?-2.7+side:-.9+side
-      walk([plan(-66,lane),plan(-57.7,lane),plan(-55.5,lane),plan(2,lane),plan(3.8,-10),
-        plan(-17.65,-10.6),plan(-19.75+side,-11.52),plan(-19.75+side,-16.2)])
+      walk([plan(-66,lane),plan(-57.7,lane),plan(-55.5,lane),plan(2,lane),plan(4.94,lane),
+        ...aisle.toReversed(),plan(-19.75+side,-16.2)])
       assert.deepEqual(crossings,['in A','out A'])
     }finally{model.dispose();door.dispose()}
   })
