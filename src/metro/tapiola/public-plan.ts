@@ -118,9 +118,9 @@ export function publicPlan(){
   const at=(s:number,d:number,y=L)=>point(island(s,d),y)
   gallery.waypoints=[at(-17,10.38),at(101.55,10.38)]
   const west=plan.banks.find(b=>b.id==='westLower')!,east=plan.banks.find(b=>b.id==='eastLower')!
-  west.low=at(5.09,islandLobby.axis,M)
+  west.low=at(islandLobby.westFoot,islandLobby.axis,M)
   west.high=at(hallHeads[0].s,islandLobby.axis)
-  east.low=at(84.96,islandLobby.axis,M)
+  east.low=at(islandLobby.eastFoot,islandLobby.axis,M)
   east.high=at(hallHeads[1].s,islandLobby.axis)
   const rise=plan.banks.find(b=>b.id==='westUpper')!
   rise.high=at(-4.4,-9.36,T)

@@ -142,6 +142,10 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
     for(let i=0;i<lanes;i++){
       const centre=(i+.5-lanes/2)*width
       const walker=at(length/2,centre)
+      if(y===publicProfile.hall){
+        const above=(d:number)=>new Vector3(...at(d,centre)).add(new Vector3(0,2.22,0))
+        clear(above(1.5),above(length-1.5),id+' clearance above lane '+i)
+      }
       assert.ok(h.contact.obstructed(walker,at(length/2,centre+width/2)),id+' handrail')
       for(const side of [centre-.38,centre+.38]){
         assert.ok(!h.contact.obstructed(walker,at(length/2,side)),id+' tread')

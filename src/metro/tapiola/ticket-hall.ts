@@ -9,7 +9,7 @@ import {Batch,type Point} from '../stations/frame.js'
 import {suspendedClock} from '../west/clock.js'
 import {board} from './boards.js'
 import {islandLobby} from './layout.js'
-import {type eastPassage,hallHeads,hallRail,island,islandAxis,islandLocal,publicProfile} from './public-plan.js'
+import {type eastPassage,type fareLines,hallHeads,hallRail,island,islandAxis,islandLocal,publicProfile} from './public-plan.js'
 
 const hall=publicProfile.hall,ceiling=3.47,axis=islandLobby.axis
 const world=([s,h,d]:Point):Point=>point(island(s,d),hall+h)
@@ -161,6 +161,36 @@ export function fireDoors(b:Batch,glass:Batch,maps:Batch,{at,half,width,length}:
   }
 }
 
+export function fareReader(b:Batch,at:ReturnType<typeof fareLines>[number]['at'],offset:number){
+  const [x,y,z]=at(offset)
+  const p=(u:number,h:number,s:number):Point=>{
+    const [a,,c]=at(offset+u,s)
+    return [a,y+h,c]
+  }
+  b.quad(p(-.34,.008,-.25),p(-.34,.008,-.54),p(.34,.008,-.54),p(.34,.008,-.25),0x357ca6)
+  b.box(x,y+.011,z,.201,.054,.201,ink)
+  b.box(x,y+.065,z,.153,.972,.154,0xc0c0b9)
+  b.box(x,y+1.037,z,.169,.035,.163,steel)
+  b.box(x,y+1.072,z,.064,.186,.081,ink)
+  const lens=(u:number,h:number,d=0)=>p(u,h,-.086+(h-1.09)*.15-d)
+  for(const k of [-1,1]){
+    const u=k*.096
+    b.quad(lens(u,1.091),lens(u,1.383),lens(u,1.383,-.09),lens(u,1.091,-.09),0x123863)
+    const h=k<0?1.091:1.383
+    b.quad(lens(-.096,h),lens(.096,h),lens(.096,h,-.09),lens(-.096,h,-.09),0x166591)
+  }
+  const panel=(w:number,l:number,h:number,d:number,tint:number)=>
+    b.quad(lens(-w,l,d),lens(w,l,d),lens(w,h,d),lens(-w,h,d),tint,[.64,.8,1,.96])
+  panel(.096,1.091,1.383,-.09,0x125489)
+  panel(.096,1.091,1.383,0,0x151c24)
+  panel(.078,1.224,1.359,.004,0x034e8e)
+  panel(.06,1.296,1.31,.006,0xd4f4ff)
+  panel(.051,1.268,1.28,.006,0xb4e3ff)
+  panel(.033,1.126,1.17,.004,light)
+  panel(.021,1.133,1.161,.006,0x22588a)
+  panel(.029,1.196,1.201,.004,0x96edb8)
+}
+
 export function upperGate(b:Batch,glass:Batch,maps:Batch,pt:(s:number,h:number,d:number)=>Point,w:number,west:boolean){
   const half=w/2
   const face=(s:number,l:number,r:number,y:number,h:number,tint:number)=>
@@ -168,6 +198,10 @@ export function upperGate(b:Batch,glass:Batch,maps:Batch,pt:(s:number,h:number,d
   const mat=(l:number,r:number,h:number,tint:number)=>
     b.quad(pt(-1.88,h,l),pt(-1.88,h,r),pt(-.012,h,r),pt(-.012,h,l),tint)
   mat(-half-.29,half+.29,.006,0x353639)
+  for(let i=-23;i<=23;i++)for(let j=0;j<3;j++){
+    const d=i*.081,s=-1.829+j*.083
+    b.quad(pt(s,.013,d),pt(s,.013,d+.027),pt(s+.027,.013,d+.027),pt(s+.027,.013,d),0xaaa79c)
+  }
   for(const z of [-half,0,half]){
     mat(z-.012,z+.012,.011,steel)
     face(-.054,z-.056,z+.056,0,2.4,ink)
@@ -198,8 +232,9 @@ export function shopCorner([x,,z]:Point){
 function kiosk(b:Batch,glass:Batch){
   const {front,back,near,far}=unit
   const x=(front+back)/2,z=(near+far)/2,w=back-front,depth=far-near
-  b.box(x,-.088,z,w,.088,depth,0xa9a399)
-  b.box(back,.01,z,.092,ceiling,depth,0xb6b8b2)
+  b.box(x,-.088,z,w,.1,depth,0x928670)
+  b.box(back,.01,z,.092,ceiling,depth,0xc0c1b4)
+  b.box(back-.051,0,z,.016,.096,depth,0x78736b)
   b.box(x,2.573,z,w,.889,depth,0x353639)
   b.box(x,2.587,z,w+.077,.397,depth+.079,0xe1e0cf)
   b.box(x,2.578,z,w+.104,.035,depth+.103,0xf5f2e7)
@@ -210,6 +245,12 @@ function kiosk(b:Batch,glass:Batch){
   }
   for(let i=0;i<=4;i++)b.box(front,0,near+depth*i/4,.086,2.54,i===2?.124:.083,frame)
   glass.quad([front,.059,near],[front,.059,far],[front,2.51,far],[front,2.51,near],0x758986)
+  for(let i=0;i<4;i++){
+    const a=near+i*depth/4+.057,c=a+depth/4-.114
+    glass.quad([front-.012,2.104,a],[front-.012,2.213,c],[front-.012,2.309,c],[front-.012,2.254,a],0xdfcbc8)
+    glass.quad([front-.012,2.258,a],[front-.012,2.316,c],[front-.012,2.404,c],[front-.012,2.412,a],0xcf5851)
+    b.box(front-.062,2.732,a+.287,.018,.028,.399,light)
+  }
   for(const d of [near,far]){
     for(const s of [x,back])b.box(s,0,d,.076,2.573,.098,frame)
     glass.quad([front,.059,d],[back,.059,d],[back,2.51,d],[front,2.51,d],0x7d9392)
@@ -222,7 +263,7 @@ function kiosk(b:Batch,glass:Batch){
   }
 }
 
-export function ticketHalls(group:Group,labels:Texture,signs:ReturnType<typeof concourseSigns>){
+export function ticketHalls(group:Group,labels:Texture,signs:ReturnType<typeof concourseSigns>,walkable:(p:Point)=>boolean){
   const solid=new Batch(world),maps=new Batch(world,labels),glass=new Batch(world)
   const panels=hallGraphics()
   const clocks=hallHeads.map(({s,k,d})=>{
@@ -253,7 +294,9 @@ export function ticketHalls(group:Group,labels:Texture,signs:ReturnType<typeof c
       glass.box(x,.109,z,span-.08,.825,.021,0x9eb7b4)
     }
     const length=k>0?7.53:6.35
-    solid.box(s-k*(length+1.66)/2,.009,axis,length-1.66,.008,.328,0xfffcf4)
+    const guide=k>0?6.0:3.58
+    solid.box(s-k*(guide+1.63)/2,.009,axis,guide-1.63,.008,.328,0xeeeae0)
+    if(k>0)solid.box(s-guide+.164,.009,axis-.804,.328,.008,1.28,0xeeeae0)
     for(const n of [-1,1]){
       const z=axis+n*2.507
       solid.box(s-k*length/2,3.406,z,length,.03,.127,0x48494a)
@@ -285,8 +328,12 @@ export function ticketHalls(group:Group,labels:Texture,signs:ReturnType<typeof c
 
   for(const [x0,x1,z0,z1] of [[-20.95,-9.13,-2.61,4.52],[-20.96,-12.78,4.52,10.22],[101.64,108.19,-7.76,8.52]]){
     for(let x=x0+.72;x<x1-.47;x+=1.44){
-      solid.box(x,3.432,(z0+z1)/2,.026,.023,z1-z0,0x101315)
-      for(let z=z0+.79;z<z1-.35;z+=2.78){
+      for(let a=z0;a<z1;a+=2.78){
+        const b=Math.min(z1,a+2.78)
+        if(!walkable(world([x,0,a]))||!walkable(world([x,0,b])))continue
+        solid.box(x,3.432,(a+b)/2,.026,.023,b-a,0x101315)
+        const z=a+.79
+        if(z>b-.35)continue
         solid.box(x,3.407,z,.085,.043,.658,ink)
         solid.box(x,3.398,z,.067,.017,.577,light)
       }
