@@ -378,7 +378,17 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       const y=f.high[1],h=west?3.56:3.72
       const p=(s:number,d:number,t:number)=>at(plan(f.xyz(f.run+s,d)),y+t)
       const holes=area.holes.slice()
-      if(!west)holes.push(disk([-3645.14,1114.68],4.63,5.66,20))
+      if(!west){
+        const opening=disk([-3645.14,1114.68],4.63,5.66,20)
+        holes.push(opening)
+        rim({add:area.add,holes},(a,b)=>{
+          const m=lerp(a,b,.5),n=perp(unit(diff(b,a)))
+          if(contains(opening,add(m,n,.006))===contains(opening,add(m,n,-.006)))return
+          const length=Math.hypot(...diff(b,a))
+          lattice.quad(at(a,y+h),at(b,y+h),at(b,bHallCap(b)),at(a,bHallCap(a)),0x4a4b4d,[1,.93,.67,.67],length*2,5.8)
+          skin?.panel('steel',at(a,y+h-.062),at(b,y+h-.062),at(b,y+h),at(a,y+h),0xadb3bd)
+        })
+      }
       surfaces({add:area.add,holes},suspended,()=>y+h,0xdedcda)
       for(let i=-1;i<=(west?13:19);i++)for(let j=west?-13:-17;j<=6;j++){
         const a=i*1.52+(j%2)*.49,d=j*1.52
@@ -1032,7 +1042,10 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         if(transparent){
           body.quad(at(a,y-(west?.09:.52)),at(b,y-(west?.09:.52)),at(b,bottom),at(a,bottom),west?0x64635d:0xb5bbba)
           const s=lerp(a,b,.92)
-          if(!west)detail.quad(at(s,y+.03),at(b,y+.03),at(b,bottom-.036),at(s,bottom-.036),0xa3aaab)
+          if(!west){
+            detail.quad(at(s,y+.03),at(b,y+.03),at(b,bottom-.036),at(s,bottom-.036),0xa3aaab)
+            skin?.panel('steel',at(a,h-.115),at(b,k-.115),at(b,k+.054),at(a,h+.054),0xbfc6c9)
+          }
         }
         const len=Math.hypot(...diff(b,a)),num=Math.ceil(len/1.22)
         const wallBatch=transparent?glass:body
