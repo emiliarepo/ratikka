@@ -89,3 +89,28 @@ def test_only_single_storey_garages_and_homes_use_the_estimate():
         rows = [house('target', **props), *measured([height]*5, **props)]
         assert estimates(rows) == ({'target': height} if enabled else {})
     assert building_height(house('bad', floors=1000)) == 7
+
+
+@pytest.mark.parametrize('use,expected', [
+    ('Paikoitustalo', 'garage'),
+    ('Pienteollisuusrakennus', 'works'),
+    ('Lämpökeskus', 'works'),
+    ('Päiväkoti', 'campus'),
+    ('Muu rakennus', 'apartment'),
+    (None, 'apartment'),
+])
+def test_recorded_use_selects_the_same_finish_on_tile_and_skyline(use, expected):
+    model = Buildings.__new__(Buildings)
+    model.city = SimpleNamespace(counts=Counter(), land=SimpleNamespace(
+        height=lambda coords: np.full(len(coords), 11.)))
+    model.colour = {}
+    model.by_tile = defaultdict(list)
+    model.skyline = defaultdict(list)
+    for name, ratu in [('ordinary', 2038), ('landmark', 401), ('fitted', 66515)]:
+        model.add(house(name, high=12, floors=3, tyyppi=use, ratu=ratu), None)
+    ordinary, landmark, fitted = next(iter(model.by_tile.values()))
+    assert ordinary['kind'] == expected
+    assert landmark['landmark'] == 'ateneum'
+    assert landmark['kind'] == fitted['kind'] == 'apartment'
+    assert ordinary['tri'] == landmark['tri'] == fitted['tri']
+    assert [row[2] for row in next(iter(model.skyline.values()))] == [expected, 'apartment', 'apartment']

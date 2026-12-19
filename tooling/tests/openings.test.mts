@@ -61,6 +61,30 @@ function build(parts:number[],x=-96,kind=block.kind){
   return {cells,f,h}
 }
 
+test('garage cladding keeps storey bands without residential windows or doors',()=>{
+  const wall=shell(rect(0,0,15,12))
+  const garage=build(wall,-96,'garage')
+  assert.equal(garage.f.getZ(0),3)
+  assert.ok(garage.h.getZ(0)<0)
+  assert.ok(garage.cells(0).every(value=>value===0))
+  assert.ok(build(wall,-96,'apartment').cells(0).some(value=>value>0))
+})
+
+test('garage skyline omits apartment windows on surveyed and extruded walls',()=>{
+  const raw=Buffer.from(new Int16Array(shell(rect(0,0,15,12))).buffer).toString('base64')
+  for(const tri of [raw,null]){
+    const h=makeHorizon({skyline:{'0_0':[[-1.8,12,'garage',[0,0,15,0,15,10,0,10],block.id,block.seed,null,3,tri]]}},
+      {u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},{makeTile:()=>new Group()})
+    h.update(96,96,new Set(),1000)
+    const mesh=h.root.children[0]
+    assert.ok(mesh instanceof Mesh)
+    const field=mesh.geometry.attributes.openingField
+    assert.ok(field.count>=6)
+    for(let i=0;i<field.count;i++)assert.equal(field.getZ(i)+65536*field.getW(i),0)
+    mesh.geometry.dispose()
+  }
+})
+
 test('a lower eave keeps a complete upper pane without glazing a courtyard gap or moving the threshold',()=>{
   const datum=shell(rect(0,0,15,12),100)
   const wall=[...rect(0,0,11,8),...rect(0,8,2.75,11),...rect(5.5,8,11,11)]

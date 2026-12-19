@@ -83,6 +83,7 @@ const palette:Readonly<Partial<Record<string,readonly number[]>> & {apartment:re
   waterfront: [0xe5e2d9,0xc2bdb2,0xc78558,0xdfdfdf,0x965840,0x414c4b],
   modern:     [0xd8d6cb,0xe6ded4,0xc8bcac,0xe1e0d5,0xa08273,0x9da2a0],
   office:     [0x9a9287,0x737f86,0xc7b99b,0x727677,0xaaa79c,0xddd4c3],
+  garage:     [0x919a9c,0xb8b8b2,0x737e83,0xc0bcb1],
 }
 const roof=[0x595b5e,0x797676,0x697373,0x525b60,0x6d7476,0x815b4b,0x535e5c,0x455258]
 const kind=Object.keys(palette)
@@ -174,7 +175,7 @@ const head=vary+openingShader+`
     wall*=mix(high>0.?.42:.46,1.,smoothstep(-.05,high>0.?.42:.36,wp.y));
     wall*=1.-.11*smoothstep(.24,.0,headRoom);
     wall*=wallGrain.x+wallGrain.y*noise(vSurface.xz*.19+vSurface.y*.11);
-    // Continuous folded sheet on the Brynhildankuja garage. Window bays
+    // Continuous folded sheet on parking garages. Window bays
     // otherwise restart on each small facet of the surveyed cylinder.
     if(vType.z<-.5){
       glow=vec3(0.);
@@ -523,7 +524,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   const estimated=b.mesh&&height>7?height*.865:height
   const num=clamp(Number(b.floors)||Math.round(estimated/floorH),1,55)
   const stories=clamp(estimated/num,floorH*.90,floorH*1.14)
-  const bay=([3.65,4.4,2.93,3.54,2.33,2.97,2.79,3.1,3.35,3.15,3.42,2.72][typ])*(.964+hash(b.seed+4)%12*.007)
+  const bay=([3.65,4.4,2.93,3.54,2.33,2.97,2.79,3.1,3.35,3.15,3.42,2.72,3.2][typ])*(.964+hash(b.seed+4)%12*.007)
 
   // Collect triangles on the same facade plane before setting out window bays.
   // This keeps mullions aligned across triangulation diagonals.
@@ -605,7 +606,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   const levels=clamp(Math.round((highest-base)/storeys),1,60)
   const storey=clamp((highest-base)/levels,2.64,5.25)
   for(const p of planes){
-    if(!p.spans||!typ)continue
+    if(!p.spans||!typ||b.kind==='garage')continue
     const pitch=(p.hi-p.lo)/p.spans
     const step=p.finish===setback?p.top-p.bottom:storey
     const datum=p.finish===setback?p.bottom-step*(levels-1):base
@@ -685,6 +686,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   const facade=swatch(b),cap=metal(b)
   const random=b.seed%251
   const brick=bareBrick(b)
+  const garage=b.kind==='garage'||b.ratu===66515
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const p=plane&&plane.finish>=0?plane:undefined
@@ -719,7 +721,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         dst.field[it+3]=ribbed?1:0
       }
       dst.type[it]=p?typ:finish
-      dst.type[it+1]=random;dst.type[it+2]=b.ratu===66515?-2:(brick?1:0)+2*(p?.occupied||0)
+      dst.type[it+1]=random;dst.type[it+2]=garage?-2:(brick?1:0)+2*(p?.occupied||0)
       slot++
     }
   }

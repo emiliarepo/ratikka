@@ -241,8 +241,8 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
         const j=(i+1)%n,x=ring[i*2],z=ring[i*2+1],a=ring[j*2],b=ring[j*2+1]
         const spans=Math.max(1,Math.round(Math.hypot(a-x,b-z)/3.2))
         const levels=Math.max(1,Math.min(60,Math.round((top-base-1.8)/3.37)))
-        const index=atlas.length/4*64+levels
-        for(let k=0;k<levels*spans;k++)atlas.push(66,55,200,0)
+        const index=kind==='garage'?0:atlas.length/4*64+levels
+        if(index)for(let k=0;k<levels*spans;k++)atlas.push(66,55,200,0)
         const foot=-1.8*levels/Math.max(1,top-base-1.8)
         for(const [u,v] of [[0,foot],[0,levels],[spans,levels],[0,foot],[spans,levels],[spans,foot]])
           field.push(Math.round((u+32)*128),Math.round((v+32)*128),index&65535,index>>>16)
