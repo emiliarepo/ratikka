@@ -141,7 +141,7 @@ function hallStone(){
   const tiles=Array.from({length:16},()=>random())
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     const i=4*(y*n+x),j=(x>>6)+4*(y>>6),join=x%64===0||y%64===0,noise=random()
-    const tone=join?168:221+17*tiles[j]+19*(random()-.5)-(noise>.97?55:noise>.71?19:0)
+    const tone=join?193:224+10*tiles[j]+21*(random()-.5)-(noise>.97?61:noise>.71?21:0)
     image.data[i]=tone;image.data[i+1]=tone;image.data[i+2]=tone-4;image.data[i+3]=255
   }
   c.putImageData(image,0,0)
@@ -267,8 +267,18 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     }
     textures.push(plain.finish(model))
   }
+  const haze=quality==='high'&&typeof document!=='undefined'?paint(96,96,c=>{
+    const glow=c.createRadialGradient(48,48,0,48,48,48)
+    glow.addColorStop(0,'#ffffffff')
+    glow.addColorStop(.2,'#ffffffa6')
+    glow.addColorStop(.45,'#ffffff37')
+    glow.addColorStop(1,'#ffffff00')
+    c.fillStyle=glow
+    c.fillRect(0,0,96,96)
+  }):undefined
+  const lightSpill=haze?new Batch(relative,haze):undefined
   const hall={west,south,north:left[1],returnWall,doorRise:harbourB.point[1]-upper[1],front:harbourLiftFront,lifts:withLifts,lanes:harbourLaneCenters}
-  textures.push(ticketHall(model,relative,covered,([s,y,d])=>pt(edge(s,d),y),hall,skin))
+  textures.push(ticketHall(model,relative,covered,([s,y,d])=>pt(edge(s,d),y),hall,skin,lightSpill))
   body((west+.23+left[0])/2,.965+upper[1],left[1]+.172,left[0]-west-.23,.058,.068,steel)
   for(let s=west+.79;s<left[0];s+=1.17)body(s,.94+upper[1],left[1]+.083,.044,.058,.167,steel)
   outline(left,edge(cap,stripe),pale,[],true)
@@ -347,15 +357,6 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     }
   }
   textures.push(concrete.finish(model),()=>finish?.dispose())
-  const haze=quality==='high'&&typeof document!=='undefined'?paint(96,96,c=>{
-    const glow=c.createRadialGradient(48,48,0,48,48,48)
-    glow.addColorStop(0,'#ffffffff')
-    glow.addColorStop(.2,'#ffffffa6')
-    glow.addColorStop(.45,'#ffffff37')
-    glow.addColorStop(1,'#ffffff00')
-    c.fillStyle=glow
-    c.fillRect(0,0,96,96)
-  }):undefined
   const halos=new Batch(flight,haze)
   for(const [s,y] of [[.28,upper[1]],[run-.28,foot[1]]]){
     for(const [index,d] of harbourLaneCenters.entries()){
@@ -366,10 +367,15 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
         const go=(s<1)===(index===2)
         const lens=(j:number):Point=>[lensX,y+2.284+.048*Math.cos(j*Math.PI/6),lensZ+.048*Math.sin(j*Math.PI/6)]
         const centre:Point=[lensX,y+2.284,lensZ]
-        const colour=go?0x29ff9d:0xff332d
+        const colour=go?0x6dffc2:0xff5750
         for(let j=0;j<12;j++)detail.quad(lens(j),lens(j+1),centre,centre,colour,[1,1,11,11])
         if(haze){
-          const x=lensX+(s<1?-.012:.012),z=lensZ,t=y+2.284,r=.29
+          const x=lensX+(s<1?-.012:.012),z=lensZ,t=y+2.284,r=.39
+          if(s>1){
+            const d=index===2?other-.076:stripe+.076
+            const w=index===1?.26:.57
+            halos.quad([x,t-.28,d],[x+1.33,t-.28,d],[x+1.33,t+.28,d],[x,t+.28,d],colour,[w,w,w,w])
+          }
           halos.quad([x,t-r,z-r],[x,t-r,z+r],[x,t+r,z+r],[x,t+r,z-r],colour)
           if(s<1)halos.quad([s-2.22,ceil-.023,z-.124],[s,ceil-.023,z-.124],
             [s,ceil-.023,z+.124],[s-2.22,ceil-.023,z+.124],colour,[.28,.28,.28,.28])
@@ -385,11 +391,15 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     const panel=(s:number,y:number):Point=>[run+s,foot[1]+y,d+Math.sign(centre-d)*.055]
     for(const s of [.04,.625]){
       const a=s+.585
-      detail.quad(panel(s,.22),panel(a,.22),panel(a,2.32),panel(s,2.32),
-        [0x818b8e,0x939d9d,0xdae7dc,0xc0d7d1],[.74,.62,1.29,.94])
+      for(const [lo,hi,tint] of [[.22,.72,0xc1cabd],[.72,1.23,0xa3b4a9],[1.23,1.81,0xd3dccb],[1.81,2.32,0xc0d7d1]])
+        detail.quad(panel(s,lo),panel(a,lo),panel(a,hi),panel(s,hi),tint,[.81,.76,1.33,1.15])
     }
     for(const s of [.04,.625,1.21])bankTrim(run+s,foot[1]+.22,d,.029,2.1,.138,steel)
     for(let j=0;j<7;j++)bankTrim(run+.084+.17*j,foot[1]+2.77,d,.068,.71,.12,0x242931)
+    for(const offset of [.16,.72,1.12]){
+      bankTrim(run+offset,foot[1]+.47,d,.023,.109,.127,0x707877)
+      bankTrim(run+offset,foot[1]+1.89,d,.023,.109,.127,0x707877)
+    }
   }
   bankBox(run+.61,foot[1]+4.64,centre,1.26,.48,other-stripe,rock)
   bankBox(run+.574,foot[1]+3.61,centre,1.29,1.14,other-stripe,dark)
@@ -406,7 +416,7 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   const paving=model.children.at(-1)
   if(paving instanceof Mesh&&paving.material instanceof MeshBasicMaterial){
     paving.material.setValues({polygonOffset:true,polygonOffsetUnits:-1})
-    if(quality==='high'&&stone)lightHall(paving.material,along,hall)
+    if(quality==='high'&&stone)lightHall(paving.material,along,hall,edge)
   }
   textures.push(sidesWall.finish(model))
   const wallOff=wall.finish(model),glassOff=glass.finish(model,.17)
@@ -415,7 +425,7 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   lifts?.group.removeFromParent()
   const probe=eastMeshProbe(model),fixturesOff=fixtures.finish(model)
   textures.push(detail.finish(model))
-  if(haze)textures.push(halos.finish(model,.54),()=>haze.dispose())
+  if(haze&&lightSpill)textures.push(lightSpill.finish(model,.27),halos.finish(model,.61),()=>haze.dispose())
   if(lifts)model.add(lifts.group)
   const nearDeck=(q:Point)=>{
     const [s,,d]=onFlight(q)

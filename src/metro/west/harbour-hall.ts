@@ -7,13 +7,16 @@ import {floorView} from './harbour-ceramic.js'
 
 const ink=0x20242a,steel=0xa9aba8,blue=0x0085c8
 const columns=[-3.57,.04,3.65,7.26],columnLine=1.256
+const readerX=-2.51,readerZ=.51
 const machines=[-11.49,-9.13]
 const lamps=[-14.8,-12.16,-9.51,-6.9,-4.27,-1.66,1.05,3.54,5.86]
 
 type HallPlan={west:number;south:number;north:number;returnWall:number;doorRise:number;front:number;lifts:boolean;lanes:readonly number[]}
 
-export function lightHall(floor:MeshBasicMaterial,axis:number[],plan:HallPlan){
+export function lightHall(floor:MeshBasicMaterial,axis:number[],plan:HallPlan,edge:(s:number,d:number)=>[number,number]){
+  const gates=plan.lanes.flatMap(d=>edge(readerX,d+readerZ))
   floor.onBeforeCompile=shader=>{
+    shader.uniforms.gates={value:gates}
     shader.uniforms.booths={value:machines}
     shader.uniforms.walls={value:[plan.west,plan.north,plan.south,plan.front]}
     shader.uniforms.turn={value:plan.returnWall}
@@ -23,7 +26,7 @@ export function lightHall(floor:MeshBasicMaterial,axis:number[],plan:HallPlan){
     shader.uniforms.postLine={value:columnLine}
     shader.vertexShader=floorView(shader.vertexShader)
     shader.fragmentShader=`uniform float strips[${lamps.length}], posts[${columns.length}], postLine, turn;
-    uniform vec2 booths; uniform vec4 walls;
+    uniform vec2 booths, gates[${plan.lanes.length}]; uniform vec4 walls;
     varying vec3 eyeRay;
     `+shader.fragmentShader.replace(
       '#include <opaque_fragment>',`
@@ -49,8 +52,14 @@ export function lightHall(floor:MeshBasicMaterial,axis:number[],plan:HallPlan){
       outgoingLight *= mix(.63,1.,smoothstep(0.,.78,wall));
       float kiosk=min(abs(floorPos.x-booths.x),abs(floorPos.x-booths.y));
       outgoingLight *= mix(.42,1.,smoothstep(.28,.92,length(vec2(kiosk,floorPos.y-walls.z+.25))));
+      float reader=10.;
+      for(int j=0;j<${plan.lanes.length};j++) reader=min(reader,length(floorPos-gates[j]));
+      outgoingLight *= mix(.24,1.,smoothstep(.06,.5,reader));
+      vec2 bin = abs(floorPos-vec2(-2.78,1.26))-vec2(.52,.23);
+      outgoingLight *= mix(.5,1.,smoothstep(0.,.35,length(max(bin,vec2(0.)))));
       float lamps = (1.-smoothstep(2.,4.,abs(hit.y)))*reflected;
-      outgoingLight += vec3(.90,.95,1.)*grain*(lamps*.106+glaze);
+      outgoingLight += vec3(.93,.97,1.)*grain*(lamps*.096+glaze);
+      outgoingLight += vec3(.05,.074,.095)*edge*(1.-smoothstep(.3,1.35,abs(hit.y+4.83)));
       #include <opaque_fragment>
       `)
   }
@@ -63,16 +72,18 @@ function labels(){
     c.font='bold 34px Arial';c.fillText('Matkalippualue',23,30)
     c.font='28px Arial';c.fillText('Biljettområde    Ticket area',23,72)
     c.fillRect(0,96,768,24)
-    c.fillStyle='#101e2b';c.fillRect(0,128,160,256)
-    c.fillStyle='#0b416f';c.fillRect(10,138,140,233)
-    c.fillStyle='#1283ba';c.fillRect(10,138,140,39)
-    c.fillStyle='#f2f7fc';c.font='bold 18px Arial'
-    c.fillText('HSL   HRT',23,158)
-    for(const [j,label] of ['AB','BC','CD','ABC'].entries()){
-      const y=188+j*45
-      c.fillStyle='#007aba';c.fillRect(19,y,121,37)
-      c.fillStyle='#fff';c.fillText(label,26,y+19)
+    c.fillStyle='#041634';c.fillRect(0,128,160,119)
+    c.fillStyle='#8fd7fa';c.font='bold 14px Arial'
+    c.fillText('HSL   HRT',12,143)
+    c.fillStyle='#00dbfc'
+    for(let i=0;i<4;i++)for(let j=0;j<=i;j++)c.fillRect(45+19*j,157+19*i,16,16)
+    c.fillStyle='#127bcc';c.fillRect(0,248,160,133)
+    c.fillStyle='#c8e8fd'
+    for(let j=0;j<3;j++){
+      c.beginPath();c.arc(80,301,7+8*j,-Math.PI*.42,Math.PI*.42)
+      c.lineWidth=3;c.strokeStyle='#c8e8fd';c.stroke()
     }
+    c.fillRect(66,329,26,4)
     c.fillStyle='#ffae12';c.fillRect(160,128,384,112)
     c.fillStyle='#fff';c.font='bold 90px Arial';c.fillText('Otto',243,190)
     c.fillStyle='#ce251d';c.fillText('.',437,190)
@@ -84,6 +95,7 @@ function labels(){
     c.fillText('Näin ostat lipun',181,368)
     c.font='29px Arial';c.fillText('Så här köper du biljetter',181,408)
     c.font='italic 29px Arial';c.fillText('How to buy a ticket',181,447)
+    c.fillStyle='#fff';c.font='bold 26px Arial';c.fillText('HSL   HRT',19,436)
     c.fillStyle='#e7e5df';c.fillRect(630,243,133,98)
     c.fillStyle='#262e36'
     c.fillRect(661,290,9,47);c.fillRect(678,290,9,47);c.fillRect(661,280,26,34)
@@ -98,10 +110,18 @@ type Panel=(a:Point,b:Point,h:number,y:number,height:number,x?:number,width?:num
 function column(b:Batch,x:number,z:number,r:number,y:number,h:number,tint:number){
   const count=r>.13?24:12
   const p=(j:number,t:number):Point=>[x+r*Math.cos(j*2*Math.PI/count),t,z+r*Math.sin(j*2*Math.PI/count)]
-  const glint=(j:number)=>.22+.56*Math.cos(j*2*Math.PI/count)**6+.99*Math.sin(j*6*Math.PI/count+1)**12
+  const glint=(j:number,t:number)=>{
+    const a=j*2*Math.PI/count
+    const base=.16+.55*Math.cos(a)**6+.83*Math.sin(a*3+1)**12
+    return base+Math.sin(4*a+t*1.9)**12*(t>1.82?.74:.22)
+  }
   for(let j=0;j<count;j++){
-    const a=glint(j),c=glint(j+1)
-    b.quad(p(j,y),p(j+1,y),p(j+1,y+h),p(j,y+h),tint,[a,c,c*1.27,a*1.27])
+    const steps=Math.ceil(h/.39)
+    for(let i=0;i<steps;i++){
+      const lo=y+h*i/steps,top=y+h*(i+1)/steps
+      b.quad(p(j,lo),p(j+1,lo),p(j+1,top),p(j,top),tint,
+        [glint(j,lo),glint(j+1,lo),glint(j+1,top),glint(j,top)])
+    }
     b.quad(p(j,y+h),p(j+1,y+h),[x,y+h,z],[x,y+h,z],tint)
   }
 }
@@ -112,7 +132,11 @@ function portico(b:Batch,{west,south}:HallPlan,skin:WestPanels|undefined){
   box((outer+join)/2,sill,(north+corner)/2,join-outer,.21,corner-north,0x444749)
   box((join+6.84)/2,sill,(north-2.67)/2,6.84-join,.21,-2.67-north,0x414347)
   for(let i=0;i<16;i++)box(outer+.06+i*.098,sill-.022,(north+corner)/2,.014,.025,corner-north,0x292a2d)
-  column(b,west-1.08,-4.73,.143,-.23,3.86,0x56595d)
+  column(b,west-1.08,-4.73,.143,-.23,3.86,0x454954)
+  box(west-.45,3.05,2.104,.954,.57,1.83,0x333739)
+  for(let i=0;i<13;i++)box(west-.938,3.057+i*.043,2.104,.048,.018,1.83,steel)
+  for(let i=0;i<24;i++)box(west-.45,3.037,1.234+i*.076,.884,.022,.017,0x92908b)
+  for(const z of [1.207,3.001])box(west-.45,3.044,z,.973,.60,.036,steel)
   for(const z of [-4.7,4.59]){
     column(b,west-.47,z,.235,-.11,1.08,0x193b33)
     column(b,west-.47,z,.239,.93,.051,0x46534c)
@@ -163,16 +187,33 @@ function portico(b:Batch,{west,south}:HallPlan,skin:WestPanels|undefined){
 function doorFrames(b:Batch,glass:Batch,{west,south,doorRise}:HallPlan){
   const box=b.box.bind(b),z=-.7,x=-14.168
   box(west,2.211,z,.231,.56,7.03,ink)
+  for(const side of [-1,1]){
+    for(const h of [2.187,2.752])box(west+side*.122,h,z,.033,.031,7.015,steel)
+    for(const d of [z+side*1.45,z+side*3.47]){
+      box(west-.145,2.19,d,.036,.59,.041,ink)
+      box(west-.156,2.185,d,.022,.595,.014,steel)
+      box(west-.083,3.205,d,.126,.42,.045,steel)
+    }
+  }
   box(west,3.221,z,.19,.407,7.03,ink)
   glass.quad([west,2.77,z-3.47],[west,2.77,z+3.47],[west,3.222,z+3.47],[west,3.222,z-3.47],0x76909f)
   for(const k of [-1,1]){
     const u=z+k*2.85
     box(west,.004,u,.12,.512,1.23,steel)
+    for(const h of [.031,.466,2.103])box(west-.072,h,u,.028,.027,1.211,0xe2ddd0)
+    for(const d of [u-.552,u+.552]){
+      box(west-.073,.047,d,.018,2.12,.021,0xd4cdc1)
+      box(west-.069,.518,d,.018,1.563,.017,0x302c28)
+    }
     box(west,2.12,u,.12,.113,1.23,steel)
     for(const d of [z+k*2.24,z+k*3.47])box(west,0,d,.12,2.22,.059,steel)
     glass.quad([west,.51,u-.61],[west,.51,u+.61],[west,2.12,u+.61],[west,2.12,u-.61],0x798e9f)
-    box(west-.099,.87,u-.435*k,.039,.41,.031,ink)
-    for(const y of [.89,1.25])box(west-.073,y,u-.435*k,.09,.03,.032,steel)
+    for(const side of [-1,1]){
+      const x=west+.126*side,d=u-.476*k
+      box(x,.87,d,.028,.41,.031,ink)
+      box(x+.015*side,.882,d,.009,.383,.024,0xf2eee6)
+      for(const y of [.878,1.242])box(west+side*.089,y,d,.096,.03,.032,steel)
+    }
     for(const dir of [-1,1]){
       const a=west+dir*.12
       box(a,2.25,z+k*2.45,.006,.241,1.995,0xffffff)
@@ -185,10 +226,14 @@ function doorFrames(b:Batch,glass:Batch,{west,south,doorRise}:HallPlan){
       box(west+.50,0,d,1.046,.512,.041,steel)
       box(west+.50,2.12,d,1.046,.095,.041,steel)
       box(west+1.018,0,d,.054,2.12,.041,steel)
+      box(west+.5,.477,d,.955,.022,.055,0xdfd7ca)
+      box(west+.721,.856,d-.052*k,.031,.41,.064,0x484441)
       glass.quad([west,.51,d],[west+1,.51,d],[west+1,2.12,d],[west,2.12,d],0x8597a1)
     }
     const a=x+k*1.173
     box(a,doorRise,south,.091,2.28,.139,steel)
+    box(a-.042*k,doorRise+.043,south+.062,.024,2.117,.042,0xe3e1da)
+    box(a-.052*k,doorRise+.83,south-.77,.058,.413,.041,0x353639)
     box(a,doorRise-.05,south-.501,.091,.53,1.07,steel)
     box(a,doorRise+2.10,south-.501,.091,.102,1.07,steel)
     box(a,doorRise-.05,south-1.024,.091,2.23,.067,steel)
@@ -198,12 +243,14 @@ function doorFrames(b:Batch,glass:Batch,{west,south,doorRise}:HallPlan){
   box(x,doorRise+2.197,south+.027,2.409,.53,.308,ink)
   glass.quad([x-1.18,doorRise+2.72,south],[x+1.18,doorRise+2.72,south],
     [x+1.18,doorRise+3.14,south],[x-1.18,doorRise+3.14,south],0x8795a1)
+  for(let i=0;i<11;i++)box(x,doorRise+.006,south+.04+i*.076,2.36,.002,.023,0x898c8b)
+  for(let i=0;i<14;i++)box(west-.923+i*.068,.006,z,.021,.002,4.427,0x767976)
   for(let i=0;i<28;i++)box(x+(i-13.5)*.084,doorRise+.005,south+.43,.043,.003,.84,0x555758)
   for(let i=0;i<49;i++)box(west-.48,.005,z+(i-24)*.091,.926,.004,.046,0x56595b)
 }
 
 export function ticketHall(group:Group,world:(p:Point)=>Point,inHall:(p:[number,number])=>boolean,bank:(p:Point)=>Point,
-  plan:HallPlan,skin:WestPanels|undefined){
+  plan:HallPlan,skin:WestPanels|undefined,halo?:Batch){
   const fittings=new Batch(world),box=fittings.box.bind(fittings)
   const sheet=typeof document==='undefined'?undefined:labels()
   const uv=new WeakMap<Point,[number,number]>()
@@ -222,17 +269,21 @@ export function ticketHall(group:Group,world:(p:Point)=>Point,inHall:(p:[number,
   portico(fittings,plan,skin)
   for(const s of lamps)for(const d of [-4.26,-2.89,-1.52,-.15,2.36,4.35,5.72]){
     if(!inHall([s,d-.64])||!inHall([s,d+.64]))continue
-    box(s,3.563,d,.226,.057,1.37,ink)
+    const glow=(x:number,z:number):Point=>[s+x,3.53,d+z]
+    halo?.quad(glow(-.53,-1.32),glow(.53,-1.32),glow(.53,1.32),glow(-.53,1.32),0xb3c5cf)
+    box(s,3.563,d,.289,.057,1.365,ink)
+    for(const end of [-1,1])box(s,3.546,d+end*.659,.284,.061,.041,steel)
     for(const side of [-1,1]){
-      const x=s+side*.043,y=3.556
-      fittings.quad([x-.035,y,d-.643],[x+.035,y,d-.643],[x+.035,y,d+.643],[x-.035,y,d+.643],0xfffcf6)
+      const x=s+side*.058,y=3.556
+      fittings.quad([x-.051,y,d-.644],[x+.051,y,d-.644],[x+.051,y,d+.644],[x-.051,y,d+.644],0xfffcf6)
+      box(s+side*.138,3.536,d,.017,.041,1.352,0x868681)
     }
   }
   const beamEnd=lifts?8.05:-.78
   box((beamEnd-6.66)/2,3.22,1.415,beamEnd+6.66,.407,.295,0x66696b)
   for(const s of columns){
     if(s>beamEnd)break
-    for(const [y,h,r,tint] of [[0,.81,.188,0xcac8c2],[.81,.05,.192,0xf2eee6],[.86,1.38,.188,0x939293],[2.24,.05,.192,0xc9c9c6],[2.29,1.34,.188,0x999899]])
+    for(const [y,h,r,tint] of [[0,.81,.188,0xaaa79f],[.81,.05,.192,0xb6b6b2],[.86,1.38,.188,0x727274],[2.24,.05,.192,0x999996],[2.29,1.34,.188,0x7d7d80]])
       column(fittings,s,columnLine,r,y,h,tint)
   }
   column(fittings,-4.07,1.26,.217,0,.922,0x244137)
@@ -254,16 +305,18 @@ export function ticketHall(group:Group,world:(p:Point)=>Point,inHall:(p:[number,
 
 function gateLine(readers:Batch,lanes:readonly number[],label:Panel){
   for(const center of lanes){
-    const d=center+.51
-    column(readers,-2.51,d,.058,0,.88,steel)
-    column(readers,-2.51,d,.079,0,.025,steel)
-    readers.box(-2.51,.85,d,.13,.324,.194,blue)
-    readers.box(-2.583,.934,d,.025,.222,.173,ink)
-    label([-2.599,.946,d-.065],[-2.599,.946,d+.065],.192,128,256,0,156)
-    for(const [x,r,c] of [[-2.58,.037,steel],[-2.584,.031,0x354752],[-2.588,.027,0xe5ebed]]){
-      const p=(j:number):Point=>[x,.896+r*Math.cos(j*Math.PI/8),d+r*Math.sin(j*Math.PI/8)]
-      for(let j=0;j<16;j++)readers.quad(p(j),p(j+1),[x,.896,d],[x,.896,d],c)
-    }
+    const d=center+readerZ,x=readerX
+    column(readers,x,d,.044,0,.92,steel)
+    column(readers,x,d,.079,0,.025,steel)
+    column(readers,x,d,.055,.69,.14,0x636568)
+    readers.box(x,.842,d,.137,.239,.193,0x0877d3)
+    readers.box(x,.861,d,.141,.196,.221,0x1265b8)
+    readers.box(x-.034,.824,d,.102,.069,.17,0x0086ce)
+    readers.box(x-.078,.933,d,.022,.121,.169,ink)
+    label([x-.094,.938,d-.076],[x-.094,.938,d+.076],.108,128,119,0,158)
+    label([x-.091,.845,d-.076],[x-.091,.845,d+.076],.079,248,125,0,158)
+    readers.box(x-.073,.918,d,.023,.013,.124,0x2d99ca)
+    for(const v of [-1,1])readers.box(x-.042,1.069,d+v*.061,.014,.013,.018,0x91aecb)
   }
   for(const d of [-3.57,-1.81,-.02,1.78]){
     readers.box(-1.37,.92,d,2.34,.043,.049,steel)
@@ -272,6 +325,8 @@ function gateLine(readers:Batch,lanes:readonly number[],label:Panel){
     if(d<1.78){
       column(readers,-.33,d,.071,.89,.596,steel)
       readers.box(-.33,1.36,d,.157,.125,.153,0x973835)
+      readers.box(-.392,.919,d,.021,.235,.085,0x0b539e)
+      for(let k=0;k<3;k++)readers.box(-.405,.939+.069*k,d,.009,.033,.036,0xe0e5e3)
       const glow=d<-.5?0xff4431:0x49ffb4
       for(let j=0;j<12;j++){
         const lens=(a:number):Point=>[-.406,1.225+.042*Math.cos(a*Math.PI/6),d+.042*Math.sin(a*Math.PI/6)]
@@ -302,11 +357,16 @@ function machineWall(fittings:Batch,{doorRise:rise,south}:HallPlan,page:Panel){
   box(atm,rise+.93,south-.276,.438,.69,.038,ink)
   box(atm,rise+1.186,south-.301,.362,.312,.021,0x475548)
   box(atm,rise+1.062,south-.36,.368,.033,.24,steel)
+  box(atm,rise+1.112,south-.312,.357,.039,.037,0x45494b)
+  box(atm,rise+1.567,south-.312,.289,.026,.037,0xb0cc65)
+  box(atm,rise+1.663,south-.274,.495,.184,.023,0xffce81)
+  for(let i=0;i<5;i++)for(let j=0;j<3;j++)
+    box(atm+.037*(i-2),rise+1.101,south-.418+j*.033,.028,.013,.024,i===4?0x9abd75:0xcbc8c0)
   for(const k of [-1,1]){
     box(atm+k*.45,rise+.88,south-.253,.237,.968,.35,0xdb8d19)
     box(atm+k*.561,rise+.88,south-.253,.021,.972,.369,steel)
   }
-  for(const [y,z,w] of [[3.026,.144,.667],[1.698,.269,.47]])
+  for(const [y,z,w] of [[3.026,.144,.667],[1.698,.292,.47]])
     page([atm+w/2,rise+y,south-z],[atm-w/2,rise+y,south-z],w*.289,128,112,161,382)
   for(const x of machines){
     const z=south-.56
@@ -322,7 +382,12 @@ function machineWall(fittings:Batch,{doorRise:rise,south}:HallPlan,page:Panel){
       box(x-.214,y+.057,z-.044,.034,.053,.008,0xe3f6ff)
       for(const [dy,w] of [[0,.339],[.041,.41],[.082,.418]])box(x+.049,y+dy,z-.044,w,.009,.009,0xc2dcf5)
     }
-    box(x,rise+.179,z-.042,.534,.004,.009,0xf6faff)
+    page([x+.124,rise+.136,z-.042],[x-.124,rise+.136,z-.042],.094,402,62,2,156)
+    for(const k of [-1,1]){
+      const sx=x+.44*k
+      fittings.quad([sx,rise,z-.02],[sx,rise,z+.567],[sx,rise+1.797,z+.567],[sx,rise+1.797,z-.02],0x0071c6,[.49,.18,.43,.89])
+      box(x+k*.411,rise+.032,z-.034,.014,1.735,.017,0x2989de)
+    }
   }
   box(-12.22,rise+1.738,south-.085,.953,.039,.137,0xdedbd2)
   box(-7.68,rise-.025,south-.042,1.162,2.92,.082,steel)
@@ -330,6 +395,8 @@ function machineWall(fittings:Batch,{doorRise:rise,south}:HallPlan,page:Panel){
   for(let j=0;j<20;j++)box(-7.68,rise+.76+j*.071,south-.121,.821,.014,.014,0x353639)
   box(-7.68,rise+2.927,south-.016,1.112,.537,.027,0x555c60)
   box(-7.19,rise+.96,south-.14,.03,.309,.053,steel)
+  box(-7.47,rise+2.01,south-.15,.283,.06,.021,0xb11313)
+  box(-7.47,rise+2.025,south-.161,.211,.024,.01,0xeaeae6)
 }
 
 function liftWall(fittings:Batch,{front,lifts}:HallPlan,page:Panel,skin:WestPanels|undefined){
@@ -359,6 +426,9 @@ function liftWall(fittings:Batch,{front,lifts}:HallPlan,page:Panel,skin:WestPane
     page([x+.134,1.63,front-.069],[x-.134,1.63,front-.069],.213,244,96,633,125)
     box(x+.389,.92,front-.095,.037,.39,.066,steel)
     box(x+.374,2.07,front-.076,.056,.055,.021,0x60de94)
+    box(x+.383,1.41,front-.092,.103,.25,.054,0x465754)
+    box(x+.383,1.558,front-.121,.069,.061,.012,0x74d6cb)
+    box(x+.383,1.468,front-.121,.053,.019,.012,0x0e2328)
   }
   if(lifts){
     box(7.983,.007,2.369,.119,2.19,1.39,ink)
