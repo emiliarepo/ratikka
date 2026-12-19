@@ -10,7 +10,7 @@ import {buildItisPlatforms} from '../itakeskus/platform.js'
 import {buildItisInterchange} from '../itakeskus/surface.js'
 import {buildItisStreetProof,itisProofSurface} from '../itakeskus/street-proof.js'
 import {ITAKESKUS,itisLocal,itisDeckAt,itisHallAt} from '../itakeskus/layout.js'
-import {createSiilitieStudy} from '../siilitie/model.js'
+import {createSiilitieStudy,siiliDepartureScreens} from '../siilitie/model.js'
 import {siiliPublicFloor} from '../siilitie/surface.js'
 import {siiliStudyLevels,siiliLocal,siiliMainBank,SIILITIE} from '../siilitie/survey.js'
 import {escalatorHeight} from '../escalator/index.js'
@@ -108,7 +108,7 @@ export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<type
     if(s.contact([x,h,z],x,z)===undefined)return null
     return {x,y:h,z,id:6,kind:'metro-access',object:street,source:'east-access',blocked:siili.streetBlocked([x,h,z])}
   }}
-  const displayRooms:DepartureRoom[]=[]
+  const displayRooms:DepartureRoom[]=[{station:SIILITIE,group:siili.group,departureScreens:siiliDepartureScreens}]
   if(hertsi)displayRooms.push({station:HERTSI,group:hertsi.group,departureScreens:hertsiDepartureScreens})
   return {group,displayRooms,itisArtwork:itis,siiliArtwork:siili.group,hertsiArtwork:hertsi?.group,street,room,walker,platform,obstacles:siili.obstacles,
     hertsiTerrainFragment:hertsi?hertsiHallTerrainFragment:undefined,
