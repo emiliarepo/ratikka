@@ -87,12 +87,10 @@ test('The first covered flight has clear headroom but an opaque roof below the r
   const {doors:[a]}=createRuoholahtiStreet('high',station)
   try{
     a.group.updateMatrixWorld(true)
-    for(const s of [6.62,7.26,8.05,9.41,11.13,13.04,15.62])for(const d of harbourLaneCenters){
+    for(const s of [6.49,6.62,7.26,8.05,9.41,11.13,13.04,15.62])for(const d of harbourLaneCenters){
       const [x,y,z]=F(s,d)
       const top=new Raycaster(new Vector3(x,y+.88,z),new Vector3(0,1,0)).intersectObject(a.group,true)[0]?.point.y
-      // The bounded terrain cut ends at 8.7 m; beyond it the roof
-      // must instead provide real separation under the street surface.
-      assert(top!==undefined&&top>=y+2.16&&top<upper[1]+(s<8.65?.08:-.14),JSON.stringify({s,d,y,top}))
+      assert(top!==undefined&&top>=y+2.16&&top<upper[1]-.14,JSON.stringify({s,d,y,top}))
     }
   }finally{a.dispose()}
 })
@@ -154,6 +152,19 @@ for(const quality of ['light','high'] as const)test(`Off-centre walks use both l
     }
     city.ground.tiles.set('-10_3',await a.fitTile!(city.ground.tiles.get('-10_3')!))
     const start=walkingRoom(city,doors,undefined,room.obstacles)
+    for(const [s,d,ds,dd] of [[-18.7,1.98,1,0],[-18.7,3.8,1,0],[-8,-6.2,0,1],[-16.1,7,0,-1]]){
+      const [x,z]=at(s,d),[u,v]=at(s+ds*.05,d+dd*.05)
+      const sidewalk=city.ground.surface(x,z)
+      assert(!sidewalk.blocked&&!sidewalk.missing)
+      const p=pose([x,sidewalk.y,z])
+      for(let j=0;j<34;j++)if(!city.ground.move(p,u-x,v-z))break
+      assert(!a.contains([p.x,p.y,p.z]),'Entering through glass or tile at '+[s,d])
+    }
+    const tickets=start(doors[1],.54)
+    tickets.walk([approach(doors[1].threshold,-.81,.54),at(-13.91,5.25),at(-10.49,5.25)])
+    tickets.resume()
+    tickets.walk([at(-8.04,5.22),at(-8.04,.5),at(-14.18,-.34),approach(a.threshold,1.56,-.31)])
+    assert.deepEqual(tickets.crossings,['in B','out A'])
     for(const i of [0,1] as const){
       const offset=i?.34:-.38,entry=doors[i],exit=doors[1-i]
       const path=(door:typeof a,v=offset)=>[approach(door.threshold,1.62,v),approach(door.threshold,-.68,v),
