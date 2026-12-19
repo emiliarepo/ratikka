@@ -8,6 +8,7 @@ import type {StationContact} from '../access/walk-surface.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {hallStrip,exitBoard} from '../stations/wayfinding.js'
 import {furnishTicketHall} from '../passage/hall.js'
+import {harbourFrieze} from './harbour-ceramic.js'
 import {harbourClock} from './clock.js'
 import {westPanels} from './panels.js'
 import {HARBOUR_A,HARBOUR_B} from './junction.js'
@@ -143,7 +144,7 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   // flat. No floor correction moves the player off either original pavement.
   const gradeIndex=plan.findIndex(p=>p[1]===south)
   const flatPlan:XY[]=[...plan.slice(0,gradeIndex),[-12.80,2.8],[-15.47,2.8],...plan.slice(gradeIndex+2)]
-  triangleFloor(floor,flatPlan,()=>upper[1],granite)
+  triangleFloor(floor,flatPlan,()=>upper[1],0xbdb9b2)
   for(let i=1;i<meshLevels.length;i++){
     const a=meshLevels[i-1],b=meshLevels[i]
     const l=(d:number)=>-15.47+(d-2.80)*.04/(south-2.80)
@@ -230,7 +231,10 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     for(const d of [-2.89,-1.52,-.15,1.22,2.59]){
       if(s>0?d>1.3:!inHall([s,d-.64])||!inHall([s,d+.64]))continue
       trim(s,ceil-.061,d,.19,.055,1.37,dark)
-      for(const side of sides)trim(s+side*.04,ceil-.07,d,.054,.013,1.29,0xfffcf6)
+      for(const side of sides){
+        const x=s+side*.04,y=ceil-.073
+        fixtures.quad([x-.03,y,d-.643],[x+.03,y,d-.643],[x+.03,y,d+.643],[x-.03,y,d+.643],0xfffcf6,[1.3,1.3,1.3,1.3])
+      }
     }
   }
   for(const y of [.04,.27,2.06,2.21])trim(-3.87,upper[1]+y,4.42,1.15,.036,.035,steel)
@@ -246,20 +250,28 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   }
   for(let i=0;i<32;i++)trim(west-.29,upper[1]+.002,-2.83+.137*i,.53,.005,.076,0x797977)
   for(const d of [-3.57,-1.81,-.02,1.78]){
-    trim(-2.51,upper[1],d,.082,.92,.085,steel)
-    trim(-2.51,upper[1]+.88,d,.178,.234,.176,0x0872ab)
+    body(-1.37,upper[1]+.92,d,2.34,.043,.049,dark)
+    trim(-1.37,upper[1]+.958,d,2.34,.015,.049,0xd4d8da)
+    body(-.33,upper[1],d,.054,.926,.051,steel)
+    body(-2.51,upper[1],d,.082,.92,.085,steel)
+    body(-2.51,upper[1]+.88,d,.178,.234,.176,0x0872ab)
+    if(d===-1.81||d===-.02)trim(-1.37,upper[1]+.575,d,1.86,.309,.021,0x216aaa)
     trim(-2.607,upper[1]+.974,d,.018,.088,.131,0x142434)
     trim(-2.62,upper[1]+.987,d,.012,.033,.061,0xbce7eb)
-    trim(-2.51,upper[1]+.002,d,.14,.012,1.8,0xd7b56e)
+    if(d<1.78)trim(-2.51,upper[1]+.002,d+.89,.17,.012,1.79,0xd7b56e)
   }
+  for(const d of [-3.714,1.963])trim(-1.21,upper[1]+.003,d,2.43,.009,.12,0xcfac68)
   for(const s of [-8.3,-5.06,-2.03])for(const d of [-3.01,3.22]){
     if(!inHall([s,d]))continue
-    const n=quality==='high'?22:12,r=.18
+    const n=quality==='high'?32:16,r=.188
+    const light=(a:number)=>.22+.58*Math.cos(a)**6+.92*Math.sin(a*3+1)**16
     for(let j=0;j<n;j++){
       const a=j/n*2*Math.PI,b=(j+1)/n*2*Math.PI
       const p=(t:number,y:number):Point=>[s+r*Math.cos(t),y,d+r*Math.sin(t)]
-      wall.quad(p(a,upper[1]),p(b,upper[1]),p(b,ceil),p(a,ceil),0x8b979a,
-        [.5+Math.cos(a)**4*.36,.5+Math.cos(b)**4*.36,.71+Math.cos(b)**4*.28,.71+Math.cos(a)**4*.28])
+      for(const [low,high,tint] of [[0,.81,0xa9a5a1],[.81,.85,0xcacccd],[.85,2.24,0x73787f],[2.24,2.28,0xb6b8b8],[2.28,3.63,0x868589]]){
+        wall.quad(p(a,upper[1]+low),p(b,upper[1]+low),p(b,upper[1]+high),p(a,upper[1]+high),tint,
+          [light(a),light(b),light(b)*1.23,light(a)*1.23])
+      }
     }
   }
   // Stored as distinct, closed modeled lift doors, not fake interactive
@@ -283,16 +295,7 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     fixtures.quad([cap-.023,4.74,a],[cap-.023,4.74,b],[cap-.023,5.12,b],[cap-.023,5.12,a],0x455a64)
   }
   for(const d of [stripe,other])wall.quad([0,upper[1],d],[cap,k(cap)+1.13,d],[cap,ceil,d],[0,ceil,d],0xc2c8c7)
-  // Original stepping blocks in the maritime blue/white palette, not a
-  // reproduction of the protected installation's full maze design.
-  const tiles=.144
-  for(let i=0;i<39;i++)for(let j=0;j<14;j++){
-    const x=stripe+.14+i*tiles,y=lintel+.11+j*tiles
-    const band=Math.max(Math.abs(i-19),Math.abs(j-7)+Math.floor(Math.abs(i-19)/6)*4)
-    const tint=band%4<2?0x13203b:0xe6e5d6
-    fixtures.quad([cap-.012,y,x],[cap-.012,y,x+tiles-.003],[cap-.012,y+tiles-.003,x+tiles-.003],
-      [cap-.012,y+tiles-.003,x],tint)
-  }
+  harbourFrieze(fixtures,cap-.015,lintel+.053,(stripe+other)/2,other-stripe-.067,ceil-lintel-.105,-1)
   const belt=createEscalator({run,rise,width:5.4,lanes:3,quality,skirt:'metal'})
   belt.group.position.set(...foot);belt.group.rotation.y=Math.atan2(v,-u);model.add(belt.group)
   const N=Math.ceil(run/(quality==='high'?1.19:1.49))
@@ -302,14 +305,12 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     const lining=(s:number)=>upper[1]-k(s)<.85?Math.max(1,upper[1]+.85-k(s)):Math.min(5.0,upper[1]+1.52-k(s))
     for(const d of [sideL,sideR]){
       const A=lining(a),B=lining(b)
-      wall.quad([a,f-.2,d],[b,g-.2,d],[b,g+B,d],[a,f+A,d],d<0?0xc4cdd0:0x9aadaf,[.85,.91,.81,.78])
-      for(let j=0;j<5;j++){
-        const t=.37+j*.69
-        if(t+.36<Math.min(A,B))fixtures.quad([a,f+t,d*.998],[b,g+t+.13,d*.998],
-          [b,g+t+.48,d*.998],[a,f+t+.34,d*.998],(i+3*j)%7<=1?0x254a6b:(i+j)%4===1?0x9eb6c0:0xc0c8c9)
-      }
-      const e=Math.min(2.26,A-.013),l=Math.min(2.26,B-.013)
-      fixtures.quad([a,f+e-.057,d*.995],[b,g+l-.057,d*.995],[b,g+l,d*.995],[a,f+e,d*.995],0xf3f4ea)
+      const left=Math.min(2.26,A-.013),right=Math.min(2.26,B-.013)
+      wall.quad([a,f-.2,d],[b,g-.2,d],[b,g+right,d],[a,f+left,d],0x9ba6ab,[.46,.51,1.23,.96])
+      wall.quad([a,f+left,d],[b,g+right,d],[b,g+B,d],[a,f+A,d],0x8f8c88,[.94,.83,.44,.46])
+      const z=d*.996
+      fixtures.quad([a,f+left-.057,z],[b,g+right-.057,z],[b,g+right,z],[a,f+left,z],0xf3f4ea)
+      fixtures.quad([a,f,z],[a+.018,f,z],[a+.018,f+left,z],[a,f+left,z],0x454d55)
     }
     if(a>=cap){
       for(let j=0;j<12;j++){
@@ -327,7 +328,11 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
       trim(s,y+2.18,d,.109,.21,.56,0x525354)
       for(const side of sides){
         trim(s,y+2.39,d+side*.21,.018,s<1?1.24:.51,.018,steel)
-        trim(s+(s<1?-.06:.06),y+2.24,d+side*.15,.021,.082,.082,(s<1)===(index===2)?0x23ffa1:0xfe473c)
+        const lensX=s+(s<1?-.06:.06),lensZ=d+side*.15
+        const go=(s<1)===(index===2)
+        const lens=(j:number):Point=>[lensX,y+2.284+.04*Math.cos(j*Math.PI/6),lensZ+.04*Math.sin(j*Math.PI/6)]
+        const centre:Point=[lensX,y+2.284,lensZ]
+        for(let j=0;j<12;j++)fixtures.quad(lens(j),lens(j+1),centre,centre,go?0x37ffaf:0xff4942,[1,1,7,7])
       }
     }
   }
@@ -339,20 +344,18 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     for(const s of [.64,2.07,3.50,4.93,6.36,7.62])trim(s,ceil-.052,2.958,.126,.045,1.08,0xf9f6ef)
   }
   const lower:XY[]=[[run,stripe],[run,other],[run+1.8,2.05],[run+4.35,1.41],[run+4.35,-1.49],[run+1.75,-3.65]]
-  triangleFloor(floor,lower,()=>foot[1],granite)
   const centre=(stripe+other)/2
   for(const d of [stripe,other]){
-    for(const [y,h,c] of [[0,.22,steel],[.22,2.34,0xd1d7d4],[2.56,.18,0xcd231f],[2.74,2.38,rock]])
+    for(const [y,h,c] of [[0,.22,steel],[.22,2.1,0xd1d7d4],[2.32,.22,pale],[2.54,.23,0xcd231f],[2.77,3.98,rock]])
       body(run+.61,foot[1]+y,d,1.23,h,.105,c)
-    for(const s of [.04,.625,1.21])trim(run+s,foot[1]+.22,d,.06,2.34,.138,steel)
+    for(const s of [.04,.625,1.21])trim(run+s,foot[1]+.22,d,.029,2.1,.138,steel)
+    for(let j=0;j<7;j++)trim(run+.084+.17*j,foot[1]+2.77,d,.068,.71,.12,0x242931)
   }
   body(run+.61,foot[1]+4.64,centre,1.26,.48,other-stripe,rock)
-  body(run+.692,foot[1]+3.57,centre,.11,1.08,other-stripe,0xbfb5a4)
-  for(let i=0;i<41;i++)for(let j=0;j<7;j++){
-    const d=stripe+.018+i*.143,y=foot[1]+3.61+j*.143
-    const darkBand=Math.abs(i-20)%6<2?j<5:(j+Math.floor(Math.abs(i-20)/6)*2)%6<2
-    fixtures.quad([run+.75,y,d],[run+.75,y,d+.14],[run+.75,y+.14,d+.14],[run+.75,y+.14,d],darkBand?0x17192d:0xf2e5d1)
-  }
+  body(run+1.23,foot[1]+3.57,centre,.14,3.35,other-stripe+.18,0x35343a)
+  harbourFrieze(fixtures,run+1.312,foot[1]+3.625,centre,other-stripe+.12,2.45,1)
+  for(let i=0;i<19;i++)trim(run+.06+i*.059,foot[1]+3.53,centre,.035,.057,other-stripe-.105,0x545353)
+  for(const s of [.22,.89])trim(run+s,foot[1]+3.51,centre,.057,.024,other-stripe-.35,0xfffcf5)
   body(run-.28,foot[1]+2.90,centre,.13,.69,4.38,dark)
   for(const d of [-2.45,.82])trim(run-.28,foot[1]+3.59,d,.033,1.45,.033,steel)
   if(typeof document!=='undefined'){
@@ -384,7 +387,9 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   }
   function deckFloor(p:Point,x:number,z:number){
     const q:Point=[x,p[1],z],f=island.local([x,foot[1],z])
-    if(!nearDeck(q)||f[0]<.55||f[0]>island.length-.55||Math.abs(f[2])>island.half(f[0])-.52)return
+    const [s,y,d]=local(q)
+    if(!nearDeck(q)&&!(Math.abs(y-foot[1])<.207&&planContains([s,d],lower)))return
+    if(f[0]<.55||f[0]>island.length-.55||Math.abs(f[2])>island.half(f[0])-.52)return
     const rendered=island.world(f)
     if(Math.hypot(rendered[0]-x,rendered[2]-z)<.025)return foot[1]
   }

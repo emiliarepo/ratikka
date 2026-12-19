@@ -11,7 +11,7 @@ import {crossedStreetPortal,StreetPortals,type StreetThreshold} from '../web/met
 import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {createRuoholahtiStreet,harbourA,harbourB,harbourFlight as F,harbourHallPoint as H,
   harbourLaneCenters,harbourTravel as R,foot,upper} from '../web/metro/west/ruoholahti-street.js'
-import type {Point,Station} from '../web/metro/stations/frame.js'
+import {stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
 
 const station:Station={id:'1000101',fi:'Ruoholahti',sv:'Gräsviken',entrances:[],platform:[
   [-1741.528,-22,761.0298],[-1617.8555,-22,752.0243],[-1619.9719,-22,724.5491],[-1743.6898,-22,732.9086],
@@ -112,15 +112,23 @@ test('Only the exact lower office shell is cut; source and roof keep their ident
   }finally{a.dispose()}
 })
 
-test('Off-centre street crossings connect both lifts and the three escalators to the packed island',{skip:!geometryDir},async()=>{
+test('Off-centre street crossings connect both lifts and the three escalators to both boarding galleries',{skip:!geometryDir},async()=>{
   const city=geometry(['-10_3'])
   const doors=ruoholahtiWestPublic.build('light',city.data.stations,{vuorikatuCover:true})
   const [a]=doors
   const packed=city.data.stations.find(s=>s.id===a.station)!
   const cuts=[a.stationRoomCut!(),...a.additionalStationRoomCuts!()]
   const room=platformModels([packed],'light',false,city.data.stations,new Map([[packed.id,cuts]]))
+  const frame=stationFrame(packed)
+  const deck=(u:number,v:number)=>{const [x,,z]=frame.world([u,0,v]);return [x,z] as const}
   const at=(s:number,d:number)=>{const [x,,z]=H(s,d);return [x,z] as const}
   try{
+    for(const lane of harbourLaneCenters){
+      const [x,y,z]=F(R-13.5,lane)
+      const ray=new Raycaster(new Vector3(x,y+.22,z),new Vector3(0,1,0),0,6)
+      const roof=ray.intersectObjects([room.group,a.group],true)[0]
+      assert(roof&&roof.point.y-y>2.08,'The gallery vault must leave the incline clear')
+    }
     city.ground.tiles.set('-10_3',await a.fitTile!(city.ground.tiles.get('-10_3')!))
     const start=walkingRoom(city,doors,undefined,room.obstacles)
     for(const i of [0,1] as const){
@@ -131,6 +139,17 @@ test('Off-centre street crossings connect both lifts and the three escalators to
       const lane=i?-2.56:-1.04
       down.walk([...path(entry),at(-5,.78),at(-.52,.78),at(R+1,.78),at(R+5,0),at(R+8,1)])
       assert.equal(down.person.y,foot[1])
+      const side=i?-1:1,seat=deck(63,-2.75)
+      down.go(deck(60,-2.75))
+      for(let tick=0;tick<120;tick++){
+        const {x,z,bearing}=down.person
+        const turn=Math.atan2(seat[0]-x,z-seat[1])-bearing
+        down.step({forward:Math.cos(turn),right:Math.sin(turn)})
+      }
+      const distance=Math.hypot(down.person.x-seat[0],down.person.z-seat[1])
+      assert(distance>1.3&&distance<1.7,'Walk up to the tiled seat without passing through it')
+      down.walk([deck(60,-2.75),deck(60,side*11.4),deck(5,side*11.4),deck(118,side*12.3),
+        deck(65.4,side*12.3),deck(65.4,-side*12),deck(60,-side*12),deck(60,-2.75)])
       down.walk([at(R+4,0),at(R+.66,lane),at(-.71,lane),at(-5,lane),...path(exit).reverse()])
       assert.deepEqual(down.crossings,['in '+entry.label,'out '+exit.label])
       const ride=start(entry,-offset,i)
