@@ -1,3 +1,4 @@
+import {pocketRails} from './bore/alignment.js'
 import type {M300Pose} from './m300/index.js'
 import {dwell,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun} from './service.js'
 export type PocketPoint=[number,number,number,number]
@@ -31,27 +32,6 @@ export function readPocket(value:unknown):TapiolaPocket{
      west.at(-1)!.some((v,i)=>i>0&&Math.abs(v-east[0][i])>.001))throw Error('Invalid private pocket joins or holds')
   return {west,east,westHold:x.westHold,eastHold:x.eastHold,eastRelease:x.eastRelease}
 }
-function alignment(samples:PocketPoint[]){
-  const end=samples.at(-1)![0]
-  function point(s:number){
-    let lo=0,hi=samples.length-1
-    while(hi-lo>1){
-      const i=(hi+lo)>>1
-      if(samples[i][0]<=s)lo=i
-      else hi=i
-    }
-    const a=samples[lo],b=samples[hi],t=(s-a[0])/(b[0]-a[0])
-    // Continue the sampled tangent over the train's half-length. The
-    // extra shaft around the reversal follows one shared approximate
-    // pocket axis, not a route a passenger can select.
-    return {x:a[1]+t*(b[1]-a[1]),y:a[2]+t*(b[2]-a[2]),z:a[3]+t*(b[3]-a[3])}
-  }
-  return {end,pose(s:number):M300Pose{
-    const p=point(s),a=point(s-1),b=point(s+1),dx=b.x-a.x,dz=b.z-a.z,n=Math.hypot(dx,dz)
-    return {...p,tx:dx/n,tz:dz/n}
-  }}
-}
-
 type Flight=(length:number,seconds:number,limit:number)=>(t:number)=>{s:number;speed:number}
 function motion(fit:Flight,start:number,end:number){
   const maxSpeed=14,acceleration=1.2,length=end-start
@@ -72,7 +52,8 @@ export interface Duty {
 }
 
 export function tapiolaService(pocket:TapiolaPocket,routes:MetroRoute[],fit:Flight,week:number){
-  const west=alignment(pocket.west),east=alignment(pocket.east)
+  const {approach,departure}=pocketRails(pocket)
+  const west={end:approach.end,pose:approach.railPose},east={end:departure.end,pose:departure.railPose}
   const [outbound,inbound]=routes
   const e0=outbound.pose(outbound.stops[0].s),w0=inbound.pose(inbound.stops.at(-1)!.s)
   function match(a:M300Pose,b:M300Pose){

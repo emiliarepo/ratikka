@@ -61,12 +61,15 @@ export function beside(p:{z:number},side:number){
 export function aisleFloor(length:number,clearance:number,edge:number,vestibule:(z:number,x:number)=>boolean):WalkGround<Walker>{
   return {move(p,dx,dz){
     const z=clamp(p.z+dz,-length,length),x=p.x+dx
-    if(Math.abs(x)>clearance&&!vestibule(z,x)){
-      if(!dz||Math.abs(p.x)<=clearance)return false
-      p.x=Math.sign(p.x)*Math.max(clearance,Math.abs(p.x)-Math.abs(dz))
-      return true
+    const width=vestibule(z,x)?edge:clearance
+    if(Math.abs(x)>width){
+      if(!dz)return false
+      if(Math.abs(p.x)>width){
+        p.x=Math.sign(p.x)*Math.max(width,Math.abs(p.x)-Math.abs(dz))
+        return true
+      }
     }
-    p.x=clamp(x,-edge,edge)
+    p.x=clamp(x,-width,width)
     p.z=z
     return true
   }}

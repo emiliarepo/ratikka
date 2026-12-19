@@ -5,7 +5,8 @@ import {createBores} from '../web/metro/bore/index.js'
 import {MetroJourney} from '../web/metro/journey.js'
 import {Dispatch} from '../web/metro/dispatch.js'
 import {shift,week} from '../web/metro/service.js'
-import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
+import {createM300} from '../web/metro/m300/index.js'
+import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 
 test('A held M2 occupies one path through both switches, even after Continue', {skip:!geometryDir},()=>{
   const {service}=geometry([]),pocket=service.tapiola!
@@ -50,14 +51,23 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
   assert.equal(j.train!.run,target.input)
   assert.equal(j.reverse(),false)
   assert(j.toggleDoors())
-  for(let n=0;n<2400&&j.train!.stop!==index+1;n++)j.advance(.1,{power:1})
+  const mark=west.stops[index+1].s
+  for(let n=0;n<60*240&&j.train!.stop!==index+1;n++){
+    const f=j.train!
+    j.advance(1/60,mark-f.s<=f.speed**2/2.5+.15?{brake:1}:{power:1})
+  }
   assert.equal(j.train!.stop,index+1)
-  assert.equal(j.train!.s,west.stops[index+1].s)
+  assert.ok(j.train!.s<mark)
   assert(j.toggleDoors())
   j.advance(90,{brake:1})
   assert(!j.reverse())
   assert(j.toggleDoors())
   j.advance(2,{brake:1})
+  assert.equal(j.turnbackGap,mark-j.train!.s)
+  assert(!j.reverse())
+  for(let step=0;step<180&&j.train!.s<mark;step++)j.advance(1/60,{power:1})
+  assert.equal(j.train!.s,mark)
+  assert(j.canTurn)
   assert(j.reverse())
   const pose=()=>{
     const f=j.train!
@@ -71,10 +81,10 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
     assert.deepEqual(fresh.save(),save)
     j=fresh
   }
-  let changed=false,waited=0
+  let changed=false,waited=0,steps=0
   for(let step=0;j.turning&&step<18000;step++){
     const p=pose(),clock=j.clock
-    j.advance(.1,{power:1})
+    j.advance(.1,j.changingEnds?{forward:-1,right:.008}:{power:1})
     if(j.canChangeCab){
       if(!waited)resume()
       waited++
@@ -82,10 +92,23 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
         assert(j.reverse())
         assert(!j.reverse())
         assert(!j.toggleDoors())
-        assert.equal(j.direction,0)
-        changed=true
-        resume()
+        assert.equal(j.direction,1)
+        assert(!j.canTakeOver)
+        assert.equal(j.save(),null)
       }
+    }else if(j.changingEnds&&!j.crossing){
+      assert.equal(j.train!.speed,0)
+      steps++
+      if(steps===150)resume()
+      if(j.canTakeOver){
+        assert.ok(steps>330)
+        assert(j.takeOver())
+        assert.equal(j.direction,0)
+        assert.equal(j.save(),null)
+      }
+    }else if(j.direction===0&&!j.changingEnds&&!changed){
+      changed=true
+      resume()
     }
     const q=pose()
     assert(Math.hypot(p.x-q.x,p.z-q.z)<1.405)
@@ -106,6 +129,31 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
   j.advance(2,{brake:1})
   assert.equal(j.train!.doors,1)
   resume()
+})
+
+test('The two cabs share one stationary train with three open gangways',{skip:!geometryDir},()=>{
+  const {service}=geometry([]),pocket=service.tapiola!,duty=pocket.duties[0]
+  const train=withStationCanvas(()=>createM300({detail:'near'}))
+  function face(direction:0|1){
+    const frame=pocket.frame(duty,duty.times[2]-10,0,direction)
+    train.update(frame.path,frame.s,0)
+    train.group.updateMatrixWorld(true)
+  }
+  function eye(x:number,z:number,h:number){
+    const p=train.aisleEye(x,z,h)
+    return new Vector3(p.x,p.y,p.z)
+  }
+  try{
+    face(1)
+    for(const x of [-.4,0,.4])for(const height of [.25,1.66,1.86]){
+      const a=eye(x,-39.31,height),b=eye(x,39.31,height)
+      const ray=new Raycaster(a,b.clone().sub(a).normalize(),0,b.distanceTo(a))
+      assert.equal(ray.intersectObject(train.group).length,0,'aisle obstruction at '+[x,height])
+    }
+    const steps=Array.from({length:79},(_,i)=>eye(.26,i-39,1.66))
+    face(0)
+    for(const [i,p] of steps.entries())assert(p.distanceTo(eye(-.26,39-i,1.66))<.001)
+  }finally{train.dispose()}
 })
 
 test('Tapiola switch clearances include both edges of an M300 on approach, turnaround and departure',{skip:!geometryDir},()=>{

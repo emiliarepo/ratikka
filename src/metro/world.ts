@@ -635,9 +635,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   return {journey,scene,camera,bank,render,look,reset,choose:eyes.choose,silence,dispose,east,prepareOrdinaryManual,advance,interactCabEgress,
     shared:!!network,
     attachAudio(ctx:AudioContext){mix??=audioMix(ctx,caption)},
-    stepOff:eyes.stepOff,
+    stepOff:eyes.stepOff,reverse:eyes.reverse,
     get ordinaryManual(){return manualStage},
-    get inputMode(){return liveCabEgress||liveSill||seatRequested||journey.rider&&journey.mode==='ride'?'walk' as const:journey.mode},
+    get inputMode(){return liveCabEgress||liveSill||seatRequested||journey.changingEnds||journey.rider&&journey.mode==='ride'?'walk' as const:journey.mode},
     get cabEgress(){return liveSill?'sill':liveCabEgress?.aisle?'aisle':liveCabEgress?.standing?'standing':liveCabEgress?'supported':seatRequested?'requested':undefined},
     get view(){return eyes.view},zoom:eyes.zoom
   }

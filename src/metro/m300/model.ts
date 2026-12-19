@@ -14,7 +14,7 @@ export function finishes(near: boolean) {
   const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas');
   if (canvas) {
     canvas.width = 768;
-    canvas.height = 256;
+    canvas.height = 384;
   }
   const map = canvas ? new T.CanvasTexture(canvas) : new T.Texture();
   map.colorSpace = T.SRGBColorSpace;
@@ -65,6 +65,13 @@ export function finishes(near: boolean) {
     c.font = 'bold 49px Arial';
     c.fillText('HSL  HRT', 8, 230);
     c.fillText('309-D', 600, 230);
+    c.fillStyle = '#10100d';
+    c.fillRect(0, 256, 768, 128);
+    c.fillStyle = '#ffb51f';
+    c.font = 'bold 84px monospace';
+    c.textAlign = 'center';
+    c.fillText(fi === 'Ei liikenteessä' ? fi.toUpperCase() : line + ' ' + fi.toUpperCase(), 384, 325, 719);
+    c.textAlign = 'left';
     map.needsUpdate = true;
   }
   return { materials, map, setDestination };
@@ -78,19 +85,20 @@ function saloon({ box, rod, strip }: Batch, doors: number[], start: number, end:
   box(0xd5d9d9, 0, 3.29, mid, 3.05, 0.05, len, 'glow');
   for (const side of sides) {
     const screen = side === 1 ? end - 0.22 : start + 0.22;
-    box(rubber, 0, 3.073, screen, 1.12, 0.329, 0.073, 'glow');
+    box(0xe4e1d8, 0, 3.144, screen, 1.38, 0.24, 0.072, 'glow');
+    box(rubber, 0, 3.148, screen, 0.716, 0.141, 0.088, 'glow');
     strip(
       white,
       [
-        [side * 0.522, 2.944, screen - side * 0.038],
-        [-side * 0.522, 2.944, screen - side * 0.038],
+        [side * 0.338, 3.092, screen - side * 0.046],
+        [-side * 0.338, 3.092, screen - side * 0.046],
       ],
       [
-        [side * 0.522, 3.203, screen - side * 0.038],
-        [-side * 0.522, 3.203, screen - side * 0.038],
+        [side * 0.338, 3.204, screen - side * 0.046],
+        [-side * 0.338, 3.204, screen - side * 0.046],
       ],
       'print',
-      [0, 0.219, 1, 1],
+      [0, 0, 1, 127 / 384],
     );
     const x = side * 1.01;
     box(0xb7bfc4, x, 3.25, mid, 0.39, 0.09, len, 'glow');
@@ -201,7 +209,7 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
       [-d * 0.04, 3.438, d * 10.717],
     ],
     'print',
-    [0, 0.219, 1, 1],
+    [0, 184 / 384, 1, 1],
   );
   strip(
     white,
@@ -214,7 +222,7 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
       [d * 1.18, 1.329, d * 11],
     ],
     'print',
-    [0, 0, 1, 0.218],
+    [0, 128 / 384, 1, 183 / 384],
   );
   if (!near) return;
 
@@ -471,7 +479,7 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
           [x, 3.21, z - side * 0.88],
         ],
         'print',
-        [0, 0.219, 1, 1],
+        [0, 184 / 384, 1, 1],
       );
     }
     if (side !== cabEnd) {

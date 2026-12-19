@@ -1,7 +1,7 @@
 import {Group,type DataTexture} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import type {TapiolaPocket} from '../tapiola-service.js'
-import {alignment} from './alignment.js'
+import {pocketRails,type alignment} from './alignment.js'
 
 type Track=ReturnType<typeof alignment>
 type Axis={pose:Track['pose'];start:number;end:number}
@@ -23,7 +23,6 @@ const numberOfRibs=6
 const radius=3
 const approachToPoints=100
 const overrun=96
-const sharedTail=44
 function shell(batch:Batch,a:Centre,b:Centre,left:Centre|undefined,right:Centre|undefined,
     side:number,power:number,endPower:number){
   function arc(p:Centre,neighbour?:Centre):Point[]{
@@ -54,8 +53,7 @@ function shell(batch:Batch,a:Centre,b:Centre,left:Centre|undefined,right:Centre|
 }
 
 export function sidingBore(pocket:TapiolaPocket,east:Track,west:Track,map:DataTexture){
-  const approach=alignment({id:1,points:pocket.west,stops:[]},[])
-  const departure=alignment({id:0,points:pocket.east,stops:[]},[])
+  const {approach,departure,sharedTail}=pocketRails(pocket)
   const group=new Group(),stone=new Batch(p=>p,map),fixtures=new Batch(p=>p)
   group.name='Tapiola · kääntöraide'
   const first=east.halls[0].entry.s,last=west.halls.at(-1)!.exit.s
