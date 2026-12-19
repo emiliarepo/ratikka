@@ -8,6 +8,7 @@ import {add,dist,dot,mix,normal,point,sample,unit,type Plan,type Passage,type Se
 import {contactShadows,validator} from '../kamppi/materials.js'
 import {clockHands} from '../east/kurvi-bank.js'
 import {Batch} from '../stations/frame.js'
+import {signBlue,signSymbol} from '../stations/symbols.js'
 import {exitBoard} from '../stations/wayfinding.js'
 import {paint,finishes,polished} from '../stations/finishes.js'
 import {escalatorHeight} from '../escalator/index.js'
@@ -309,15 +310,27 @@ function stairSkirts(art:Batch,s:Passage){
   }
 }
 
-function hameentieStair(art:Batch,screens:Batch,finish:ReturnType<typeof passageFinish>,s:Passage,head:number){
+function hameentieStair(art:Batch,screens:Batch,lining:ReturnType<typeof hallPanels>,s:Passage,head:number){
   const [a,b]=hameentieWindow.edge,[sill,lintel]=hameentieWindow.cut.y
   const outer=(t:number,h:number,offset=0)=>point(add(mix(a,b,t),[0,1],offset),h)
   const fraction=(t:number)=>(mix(a,b,t)[0]-s.poly[1][0])/(s.poly[2][0]-s.poly[1][0])
   const floor=(t:number)=>s.y+s.rise*fraction(t)
   const inner=(t:number,h:number)=>point(sample(s,fraction(t),1),h)
   const top=(t:number)=>inner(t,floor(t)+head-.11)
-  finish.wall(s.poly[1],sample(s,fraction(0),1),s.y,floor(0),'light')
-  finish.wall(sample(s,fraction(1),1),s.poly[2],floor(1),s.y+s.rise,'light')
+  lining.stairWall(s,0,1,0)
+  lining.stairWall(s,0,fraction(0),1)
+  lining.stairWall(s,fraction(1),1,1)
+  const rail=(t:number,v:number,h:number)=>point(sample(s,t,v),s.y+s.rise*t+h)
+  for(let i=0;i<10;i++){
+    const t=(i+.5)/10,u=.016/s.len
+    art.quad(rail(t-u,0,.864),rail(t+u,0,.864),rail(t+u,.041,.938),rail(t-u,.041,.938),steel)
+    art.quad(rail(t-u,0,.868),rail(t-u,.041,.938),rail(t-u,.041,.912),rail(t-u,0,.842),ink)
+  }
+  for(const t of [.09,.39,.69]){
+    const [x,z]=sample(s,t,.5),h=s.y+s.rise*t+head
+    art.box(x,h-.087,z,.145,.084,.144,steel)
+    art.box(x,h-.103,z,.095,.016,.097,0x3e3332)
+  }
   art.quad(inner(0,floor(0)-.28),inner(1,floor(1)-.28),inner(1,sill),inner(0,sill),0xbab5a9,[.29,.34,.79,.96])
   art.quad(top(0),top(1),inner(1,floor(1)+head),inner(0,floor(0)+head),ink)
   art.quad(inner(0,sill),inner(1,sill),outer(1,sill),outer(0,sill),steel)
@@ -326,6 +339,7 @@ function hameentieStair(art:Batch,screens:Batch,finish:ReturnType<typeof passage
   screens.quad(outer(0,sill),outer(1,sill),outer(1,lintel),outer(0,lintel),0xa3c7d7,[.52,.62,1.29,1.07])
   for(const t of [0,.5,1]){
     const p=(v:number,h:number)=>outer(t+v,h,.024)
+    art.quad(outer(t-.013,sill,-.053),outer(t+.013,sill,-.053),outer(t+.013,lintel,-.053),outer(t-.013,lintel,-.053),steel)
     art.quad(p(-.015,sill),p(.015,sill),p(.015,lintel),p(-.015,lintel),ink)
     art.quad(p(-.013,sill),p(-.013,lintel),outer(t-.013,lintel,-.046),outer(t-.013,sill,-.046),steel)
   }
@@ -447,20 +461,47 @@ function ticketHall(group:Group,art:Batch,main:Passage[]){
     const q=sample(s,t,v),outward=normal(axis)
     return (u:number,h:number,d:number)=>point(add(add(q,axis,u),outward,-d),floor+h)
   }
-  for(const [part,t,v,w] of [[main[9],.48,1,.98],[main[8],.44,0,1.05],[main[8],.63,0,1.05],[main[9],.23,0,1.02]] as const){
+  const symbols=typeof document==='undefined'?undefined:paint(256,128,c=>{
+    signSymbol(c,'access',0,0,128)
+    c.fillStyle=signBlue
+    c.fillRect(128,0,128,128)
+    c.fillStyle='#fff'
+    c.font='bold 77px Arial'
+    c.textAlign='center'
+    c.fillText('WC',192,94,115)
+  })
+  const badges=new Batch(p=>p,symbols)
+  for(const [part,t,v,w,sign] of [
+    [main[9],.48,1,.98],[main[8],.63,0,1.05],[main[9],.23,0,1.02],
+    [main[8],.112,0,1.12,'access'],[main[7],.953,0,.96,'wc'],[main[7],.77,0,.96,'wc'],
+  ] as const){
     const p=edge(part,t,v),half=w/2
     const panel=(l:number,r:number,a:number,b:number,d:number,c:number)=>
       art.quad(p(l,a,d),p(r,a,d),p(r,b,d),p(l,b,d),c)
     panel(-half-.023,half+.023,.005,2.20,.014,ink)
     doors.quad(p(-half,.026,.022),p(half,.026,.022),p(half,2.17,.022),p(-half,2.17,.022),0xffffff)
     for(const x of [-half,half])panel(x-.011,x+.011,.024,2.195,.03,steel)
-    panel(half-.16,half-.088,.832,1.12,.037,ink)
-    panel(half-.14,half-.109,.952,1.08,.04,steel)
-    panel(half-.24,half-.108,.967,.997,.067,0xdedbcf)
+    if(sign){
+      badges.quad(p(.119,1.565,.026),p(-.119,1.565,.026),p(-.119,1.803,.026),p(.119,1.803,.026),
+        0xffffff,undefined,sign==='access'?.5:1,1,0,sign==='access'?0:.5)
+      panel(.09,.26,.88,1.24,.037,ink)
+      for(const x of [.114,.232])panel(x,x+.016,.914,1.20,.082,steel)
+      for(const h of [.914,1.188])panel(.112,.25,h,h+.016,.083,light)
+      for(const h of [.18,1.22,1.91])panel(-half,-half+.034,h,h+.09,.035,steel)
+      if(sign==='access'){
+        panel(half+.037,half+.247,.025,2.18,.029,steel)
+        panel(half+.071,half+.213,1.59,1.912,.035,ink)
+        panel(half+.102,half+.182,1.643,1.718,.042,0x8df5ac)
+      }
+    }else{
+      panel(half-.16,half-.088,.832,1.12,.037,ink)
+      panel(half-.14,half-.109,.952,1.08,.04,steel)
+      panel(half-.24,half-.108,.967,.997,.067,0xdedbcf)
+    }
     panel(-half,half,.013,.028,.027,steel)
   }
-  const trim=doors.finish(group)
-  return ()=>{trim();brushed?.dispose()}
+  const trim=doors.finish(group),plates=badges.finish(group)
+  return ()=>{trim();plates();symbols?.dispose();brushed?.dispose()}
 }
 
 function stationClock(group:Group,art:Batch,gate:Passage){
@@ -545,6 +586,18 @@ function hallPanels(group:Group,art:Batch,head:number,tileAxis:Plan){
       }
     }
   }
+  function stairWall(s:Passage,start:number,end:number,side:0|1){
+    const panels=Math.max(1,Math.round((end-start)*s.len/1.03))
+    const p=(t:number,h:number)=>point(sample(s,t,side),s.y+t*s.rise+h)
+    const light=(t:number)=>{
+      const x=t*s.len,sideLight=Math.max(0,1-Math.abs(x-3.1)/3.45)
+      return .31+.36*Math.cos((dot(tileAxis,sample(s,t,side))-1.28)*Math.PI/2.56)**4+1.01*sideLight
+    }
+    for(let i=0;i<panels;i++){
+      const a=start+(end-start)*i/panels,b=start+(end-start)*(i+1)/panels,l=light(a),r=light(b)
+      walls.quad(p(a,-.28),p(b,-.28),p(b,head),p(a,head),0xaaa79d,[.44*l,.44*r,1.44*r,1.44*l])
+    }
+  }
   function draw(s:Passage,pale:boolean,paid:boolean){
     for(const side of [0,1] as const){
       if(!s.walls[side])continue
@@ -562,7 +615,7 @@ function hallPanels(group:Group,art:Batch,head:number,tileAxis:Plan){
       art.quad(pt(0,.003),pt(1,.003),pt(1,.003,.048),pt(0,.003,.048),0x201c1c,[.56,.54,.79,.78])
     }
   }
-  return {draw,surfaces,finish(){
+  return {draw,surfaces,stairWall,finish(){
     const release=[walls.finish(group),...[...ceilings.values()].map(roof=>roof.finish(group))]
     release.push(polished(floor,group,[...tileAxis],`
       vec2 p = vMapUv*4.8;
@@ -663,8 +716,8 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
       const start=part===main[2]?wellLength:0
       facade.finish(part,undefined,part.len)
       lining.surfaces(part,main[2].axis,start,part===main[2]?stairVoid:0)
-      facade.wall(sample(part,start/part.len,0),part.poly[3],part.y+part.rise*start/part.len,part.y+part.rise,'light')
-      if(part===s[6])hameentieStair(art,screens,facade,part,head)
+      if(part===s[6])hameentieStair(art,screens,lining,part,head)
+      else facade.wall(sample(part,start/part.len,0),part.poly[3],part.y+part.rise*start/part.len,part.y+part.rise,'light')
       continue
     }
     facade.finish(part)

@@ -65,6 +65,12 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
   const steps=room.stairFit[2],belt=room.stairFit[12],stairsC=kurviPassages(room.hall,ground).sections[6]
   assert.ok(belt.len<56)
   assert.ok(apron.canStand(...side(belt,1+.32/belt.len,0)))
+  for(const k of [-1,1]){
+    for(const d of [.45,.85,1.1,1.4,1.75]){
+      assert.ok(apron.canStand(...side(belt,1+d/belt.len,k*3.63)),'outer edge of lift approach')
+    }
+    assert.ok(!apron.canStand(...side(belt,1+1.1/belt.len,k*3.95)),'metal bin beside lift')
+  }
   for(const [v,clear] of [[-2.4,false],[-.8,false],[.8,false],[2.4,false],[-.45,true],[.45,true]] as const){
     const [x,z]=side(belt,-.32/belt.len,v)
     assert.equal(room.contains([x,belt.y,z]),clear)
