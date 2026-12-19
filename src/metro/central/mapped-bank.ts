@@ -408,13 +408,14 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
         wall(end-9,l,roof)
         if(through){
           wall(h,end+1.65,roof)
-          wall(end+1.65,back,3.87)
+          wall(end+1.65,end+3.36,roof)
+          wall(end+3.36,back,3.38)
         }else wall(h,back,roof)
         wall(Math.max(l,end-9),h,3.39)
       }else wall(end-9,back,4.71)
       const slab=(lo:number,hi:number)=>{
         if(hi>lo){
-          if(through)geometry.box((lo+hi)/2,floor+2.64,k*10.90,hi-lo,.76,4.49,0x966f60)
+          if(through)geometry.box((lo+hi)/2,floor+2.64,k*11.62,hi-lo,.748,3.02,0x966f60)
           else geometry.box((lo+hi)/2,floor+3.38,k*10.86,hi-lo,.34,4.41,beam)
         }
       }
@@ -435,17 +436,12 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     if(through){
       const glass=new Batch(centralBankWorld)
       for(const k of [-1,1]){
-        const d=k*8.68
+        const d=k*10.11
         for(let i=0;i<10;i++){
-          const a=end+1.68+1.125*i,b=a+1.125
-          glass.quad([a,floor+3.46,d],[b,floor+3.46,d],[b,floor+4.41,d],[a,floor+4.41,d],0x7d969e)
-          geometry.box(a,floor+3.39,d,.039,1.08,.054,0xb3ada4)
-          geometry.box(a+.56,floor+3.42,d,1.126,.04,.063,0xa69d91)
-          geometry.box(a+.56,floor+4.414,d,1.126,.061,.071,0xccc6be)
-          geometry.box(a+.56,floor+4.446,d-k*.034,1.126,.013,.012,0xfefefa)
+          const a=end+3.36+.954*i
           geometry.box(a,floor+2.67,d-k*.038,.016,.69,.012,0x514139)
           if(i%4!==0)for(let j=0;j<5;j++)
-            geometry.box(a+.56,floor+3.04+j*.023,d-k*.04,1.08,.019,.016,0x403533)
+            geometry.box(a+.47,floor+3.10+j*.023,d-k*.041,.904,.019,.016,0x403533)
         }
         const u=end-.34
         geometry.box(u,floor+2.81,k*6.11,.16,.81,4.52,0x89695b)
