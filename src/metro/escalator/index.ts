@@ -14,6 +14,8 @@ interface Options {
   singleDirection?: -1|1
 }
 
+const maxRiser = .217, noseDrop = .006
+export const treadClearance = maxRiser / 2 + noseDrop
 const landing = (run: number) => Math.min(.55, run * .07)
 const transition = (run: number) => Math.min(1.05, run * .09)
 const slope = (run: number, rise: number) => rise / (run - 2 * landing(run) - transition(run))
@@ -52,7 +54,7 @@ function ribbedAluminium(high: boolean) {
 function conveyor(run: number, rise: number, span: number, laneCentres: readonly number[], laneDirs: readonly number[], high: boolean) {
   const comb = landing(run) * .63
   const length = run - 2 * comb
-  const intervals = Math.ceil(length / Math.min(.395, .217 / slope(run, rise), comb))
+  const intervals = Math.ceil(length / Math.min(.395, maxRiser / slope(run, rise), comb))
   const pitch = length / intervals
   const count = intervals + 1
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = []
@@ -68,8 +70,8 @@ function conveyor(run: number, rise: number, span: number, laneCentres: readonly
     }
     indices.push(start, start + 1, start + 2, start + 2, start + 1, start + 3)
   }
-  strip(0, -pitch * slope(run, rise) - .005, 0, -.006, 0x69757c, .35)
-  strip(0, -.006, .012, 0, 0xffc767, .64)
+  strip(0, -pitch * slope(run, rise) - .005, 0, -noseDrop, 0x69757c, .35)
+  strip(0, -noseDrop, .012, 0, 0xffc767, .64)
   strip(.012, 0, .057, 0, 0xffca70, 1)
   strip(.057, 0, .987, 0, 0x849199, 1.23)
   strip(.987, 0, 1, 0, 0x252c30, 1)

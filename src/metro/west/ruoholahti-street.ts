@@ -1,7 +1,7 @@
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,Plane,RepeatWrapping,ShapeUtils,SRGBColorSpace,Vector2,Vector3} from 'three'
 import {Batch,stationFrame,type Station,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
-import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
+import {createEscalator,escalatorHeight,escalatorSpeed,treadClearance} from '../escalator/index.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {cutStreetShell} from '../access/shell-opening.js'
 import type {StreetPortal,StreetThreshold} from '../access/street-portal.js'
@@ -78,7 +78,7 @@ export function harbourNativeSeaContains(x:number,z:number){
   const [a,,b]=local([x,seaY,z]),[s,,d]=onFlight([x,seaY,z])
   return harbourLiftDoors.some(m=>Math.abs(m-a)<shaftEdge&&b>harbourLiftFront-.033&&b<harbourLiftBack+.033)||
     s>seaLinearLo&&s<seaLinearHi&&d>stripe&&d<other&&
-      k(s)<seaY+.045&&tubeRoof(s,d)>seaY-.045
+      k(s)<seaY+treadClearance&&tubeRoof(s,d)>seaY-.045
 }
 export function harbourNativeSeaCut(){
   const n=(v:number)=>v.toFixed(9)
@@ -99,7 +99,7 @@ export function harbourNativeSeaCut(){
         float shift=1.-rhInset/rhSpan;
         rhRoof=mix(rhSpring,rhRoof,sqrt(1.-shift*shift));
       }
-      if(rhFloor<${n(seaY+.045)}&&rhRoof>${n(seaY-.045)})discard;
+      if(rhFloor<${n(seaY+treadClearance)}&&rhRoof>${n(seaY-.045)})discard;
     }}`
 }
 const edge=(s:number,d:number):XY=>{

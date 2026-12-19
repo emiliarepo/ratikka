@@ -10,7 +10,7 @@ import {inclineHalf} from '../access/inclined-lift.js'
 import {CanvasTexture,Group,Plane,RepeatWrapping,SRGBColorSpace,Vector3} from 'three'
 import {cellKey,localSurface,type Tile} from '../../core/spatial.js'
 import {Batch,stationFrame,type Point,type Station} from '../stations/frame.js'
-import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
+import {createEscalator,escalatorHeight,escalatorSpeed,treadClearance} from '../escalator/index.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import type {StationContact} from '../access/walk-surface.js'
 import type {DepartureScreen,StreetPortal,StreetThreshold} from '../access/street-portal.js'
@@ -167,7 +167,7 @@ function bankEnvelope(B:Flight){
     float bFloor = ${n(BIntercept)} + bAlong * ${n(BSlope)};
     float bCeil = bFloor + 5.34 + 0.71*cos(bAcross * ${n(Math.PI*.5/Math.max(-l,r))});
     if(bAlong>${n(BSeaStart)} && bAlong<${n(BSeaEnd)} && bAcross>${n(l+.015)} && bAcross<${n(r-.015)}
-      && vSurface.y>bFloor-0.035 && vSurface.y<bCeil-0.038) discard;
+      && vSurface.y>bFloor-${treadClearance} && vSurface.y<bCeil-0.038) discard;
   }`
   }
   function lauttisBankSkirtAt(x:number,y:number,z:number,normal:Point){
@@ -227,7 +227,7 @@ function gyldenWater(){
     float dA=dot(pA,vec2(${n(f.n[0])},${n(f.n[1])}));
     float yA=${n(f.xyz(2)[1]-2*slope)}+sA*${n(slope)};
     if(sA>1.55 && sA<18.0 && dA>${n(f.walls[0])} && dA<${n(f.walls[1])}
-      && vSurface.y>yA-0.032 && vSurface.y<min(2.23,yA+6.04))discard;
+      && vSurface.y>yA-${treadClearance} && vSurface.y<min(2.23,yA+6.04))discard;
     vec2 liftA=vec2(${n(front[0])},${n(front[1])});
     ${gyldenAxes.map(([x,z])=>`{vec2 q=vSurface.xz-vec2(${n(x)},${n(z)});
       if(abs(dot(q,vec2(liftA.y,-liftA.x)))<.8 && abs(dot(q,liftA))<.92
