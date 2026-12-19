@@ -13,7 +13,7 @@ Updated 20 December 2026 against [2.0.1](../CHANGELOG.md). See [known issues](is
 
 **Initial loading time.** Build tunnel sections near the player first. Keep surface entrances and collision ready while distant interiors load. Measure cold and warm starts through responsive menu frames with release metadata and without `?qa`. Preserve Continue and the reduced memory peak on phones.
 
-The [remaining Metro branches and I/P Ring Rail Line](#expansion-after-the-current-tram-network) follow the current city work.
+**Metro expansion is underway.** Use the [full service patterns](metro-sources.md#full-service-patterns) to check the western extension and both eastern branches. Verify terrain and rail profiles before selecting the first playable section. The [I/P Ring Rail Line](#expansion-after-the-current-tram-network) follows the Metro.
 
 ### Historical city audit
 

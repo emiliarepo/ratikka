@@ -80,3 +80,15 @@ Source hashes are SHA-256. The compiler checks both raw archives against the sel
 | -2_0.rc | 2a53a12a3ac612f8dbbef06873a8b3b9ba146e25a68fa9805e1480371948651e |
 | 0_-1.rc | f5b3108ee069675568641b931f01d79b78ae70862fdad3d5e81ceec47b37c317 |
 | 0_-2.rc | ea2770bfe2317a113c8214df3341f90007a2031f390d75fe6e7332555e487a9d |
+
+## Full service patterns
+
+Run `.venv/bin/python -m qa.metro_patterns` with the pinned HSL archive. The report groups trips by their ordered platform IDs. The line number alone cannot select a branch. During the week of 14 December 2026, 67 eastbound M2 trains start at Kivenlahti and 87 westbound M1 trains start at Mellunmäki.
+
+| Termini, west to east | Eastbound runs | Westbound runs |
+| --- | ---: | ---: |
+| Kivenlahti to Vuosaari | 976 | 956 |
+| Tapiola to Mellunmäki | 876 | 876 |
+| Kivenlahti to Mellunmäki | 67 | 87 |
+
+All six patterns pass through the same 16 stations between Tapiola and Itäkeskus. Run `.venv/bin/python -m pytest -q tests/test_metro_patterns.py` to check station order, service dates and timings. This inventory leaves the playable endpoints unchanged.
