@@ -29,8 +29,8 @@ test('the same sign keeps its proportions on narrow, wide and curved panels',()=
   panels.face([0,0,0],[1,0,0],.5,'lift')
   panels.face([0,0,4],[4,0,4],.5,'lift')
   panels.strip([[0,0,0],[1,0,0],[1,0,1]],.5,'lift')
-  withStationCanvas(()=>panels.finish(new Group()))()
-  assert.deepEqual(sizes,[512,128,256])
+  withStationCanvas(()=>panels.finish(new Group(),([x,y,z])=>[x*2,y,z]))()
+  assert.deepEqual(sizes,[256,64,171])
 })
 
 function platformLabels(station:Station,side:number,at:number,exit:number){
