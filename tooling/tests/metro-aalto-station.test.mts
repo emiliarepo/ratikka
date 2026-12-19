@@ -446,7 +446,7 @@ test('southeast grass shave follows the actual curved branch skirt and stays out
     assert(!aaltoSouthTerrainProbe(fit,q.x+x,7.13,q.z+z),[q.x+x,q.z+z,'public'].join('/'))
 })
 
-test('Aalto’s actual folded ceiling has a dark reveal and uninterrupted cross recesses without lowering the crown',()=>{
+test('Aalto’s folded ceiling seals both bore portals and keeps the track clearance, dark reveal and cross recesses',()=>{
   const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
   const ctx=new Proxy({createRadialGradient:()=>({addColorStop(){}})},{
     get:(o,k)=>Reflect.has(o,k)?Reflect.get(o,k):()=>{}})
@@ -461,6 +461,16 @@ test('Aalto’s actual folded ceiling has a dark reveal and uninterrupted cross 
         group.updateMatrixWorld(true)
         const crown=group.getObjectByName('Aalto platform folded Cor-Ten ceiling')
         assert(crown instanceof Mesh)
+        for(const x of [0,frame.length])for(const side of [-1,1]){
+          const inward=x===0?1:-1
+          const at=(u:number,h:number,r:number)=>new Vector3(...frame.world([x+inward*u,h,side*(frame.half(x)+r)]))
+          const eye=at(-5,1.67,1.68)
+          for(const r of [.01,.4,1.68,3.2,4.68])for(const h of [1.67,2.6,3.7,3.76,3.95,4.14]){
+            const aim=at(0,h,r).sub(eye),distance=aim.length()
+            const hit=new Raycaster(eye,aim.normalize(),0,distance+.01).intersectObject(group)[0]
+            assert.equal(!!hit,h>3.75,JSON.stringify({high,x,side,r,h}))
+          }
+        }
         for(const x of [6,22,44,74])for(const side of [-1,1]){
           const half=frame.half(x),at=(height:number,d:number)=>new Vector3(...frame.world([x,height,side*d]))
           const eye=at(4.8,0),aim=at(4.8,half).sub(eye).normalize()
