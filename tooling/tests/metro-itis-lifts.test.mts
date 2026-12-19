@@ -92,3 +92,15 @@ test('the C escalator carries a stationary passenger up and the outside D belt c
     }
   }finally{h.dispose()}
 })
+
+test('the C escalator landing has platform under both sides of the comb and along the trackside skirt',async()=>{
+  const group=new Group()
+  const dispose=buildItisPlatforms(group,'light',(await publishedEastDock()).fit.itis)
+  try{
+    const mesh=eastMeshProbe(group)
+    for(const s of [68.85,69.75,70.15,78,87])for(const offset of [-.4,.17,1.72]){
+      const foot=itisWorld([s,platformY,offset])
+      assert.ok(mesh.contact(foot,foot[0],foot[2]),'Missing support at '+[s,offset])
+    }
+  }finally{dispose()}
+})
