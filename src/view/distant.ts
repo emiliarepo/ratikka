@@ -13,6 +13,7 @@ export type BuildingColour=readonly [wall:string|number|null,wallConfidence:numb
 export interface BuildingFinish {
   id:string
   kind:string
+  postwar?:boolean
   seed:number
   facade?:string|null
   floors?:number|null
@@ -201,7 +202,8 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
       const batch=batches.get(model)??{pos:[],rgb:[],field:[],atlas:[0,0,0,0]}
       batches.set(model,batch)
       const {pos,rgb,field,atlas}=batch
-      const info={id,kind,seed:seed||0,facade,floors,base,top,colour}
+      const postwar=kind==='postwar'
+      const info={id,kind:postwar?'apartment':kind,postwar,seed:seed||0,facade,floors,base,top,colour}
       const wall=swatch(info),roof=metal(info)
       if(raw){
         const repair=!wide&&legacyKurviShell(id,raw,row.x,row.z)
