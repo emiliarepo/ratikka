@@ -4,12 +4,14 @@ import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {Mesh,Raycaster,Vector3} from 'three'
 import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
+import {localSurface,SIZE} from '../web/core/spatial.js'
 import {gradePrototype} from '../web/metro/kulosaari/native-underpass.js'
+import {createKulosaariNativeA} from '../web/metro/kulosaari/native-a.js'
 import {readMetro,type MetroData} from '../web/metro/data.js'
 import {createKulosaari} from '../web/metro/kulosaari/index.js'
 import {stationFrame,type Station} from '../web/metro/stations/frame.js'
 import {accessPoints} from '../web/metro/entrances/index.js'
-import {createM300,M300_DOORS,M300_DOOR_WIDTH} from '../web/metro/m300/index.js'
+import {createM300,M300_DOORS,M300_DOOR_WIDTH,M300_WIDTH} from '../web/metro/m300/index.js'
 import {metroService} from '../web/metro/service.js'
 
 const path=process.env.METRO_FILE??'.local/metro-kulosaari/metro.rc'
@@ -31,6 +33,43 @@ test('Kulosaari A leaves every M300 door and the full landing clear on the fitte
   const station=data.stations.find(s=>s.id==='1000108')
   assert.ok(station)
   withStationCanvas(()=>checkDoors(data,station,true))
+})
+
+test('Kulosaari ballast and M300 roof clear the station on both tracks without lowering either pavement',
+  {skip:!geometryDir},async t=>{
+  const {ground,data}=geometry(['17_-11','17_-12','18_-11','18_-12'])
+  const grade=gradePrototype(data),station=grade.stations.find(s=>s.id==='1000108')!
+  const portal=createKulosaariNativeA(ground,station),island=createKulosaari(station,'high',true)
+  t.after(()=>{portal.dispose();island.dispose()})
+  const {length,world}=stationFrame(station)
+  const [x0,,z0]=world([0,0,0]),[x1,,z1]=world([1,0,0]),u=x1-x0,v=z1-z0
+  for(const [key,tile] of ground.tiles){
+    const h=tile.h.slice(),updated=await portal.fitTile!(tile)
+    assert.deepEqual(tile.h,h)
+    ground.tiles.set(key,updated)
+    for(let i=0;i<h.length;i++)if(h[i]!==updated.h[i]){
+      const x=tile.x+i%(SIZE+1)-x0,z=tile.z+Math.floor(i/(SIZE+1))-z0
+      assert.equal(localSurface(tile,x+x0,z+z0).id,0)
+      assert.ok(u*x+v*z>-4&&u*x+v*z<length+6)
+      assert.ok(Math.abs(u*z-v*x)<7.85)
+      assert.ok(updated.h[i]<h[i])
+    }
+  }
+  const up=new Vector3(0,1,0)
+  for(const route of metroService(grade).routes){
+    const stop=route.stops.find(s=>s.station===station.id)!
+    for(let k=-46;k<=46;k+=.25){
+      const {x,y,z,tx,tz}=route.pose(stop.s+k)
+      for(const d of [-1.22,-.762,.762,1.22]){
+        const surface=ground.surface(x-tz*d,z+tx*d)
+        assert.ok(!surface.missing&&surface.y<y-.14,'Ballast covered at '+[k,d,surface.y,y])
+      }
+      if(Number.isInteger(k))for(const d of [-M300_WIDTH/2,0,M300_WIDTH/2]){
+        const p=new Vector3(x-tz*d,y+.16,z+tx*d)
+        assert.equal(new Raycaster(p,up,0,3.54).intersectObjects([island.group,portal.group]).length,0)
+      }
+    }
+  }
 })
 
 function checkDoors(data:MetroData,station:Station,nativeA:boolean){

@@ -1,5 +1,5 @@
 import {Group,type Scene} from 'three'
-import {hydrate,type Ground,type Tile} from '../../core/spatial.js'
+import {hydrate,localSurface,SIZE,type Ground,type Tile} from '../../core/spatial.js'
 import type {MetroData} from '../data.js'
 import {decodeEastAsset,nativeStreetPair} from '../east-access/contract.js'
 import {releasedEast,releaseHash,type MetroReleaseFiles} from '../east-access/release.js'
@@ -10,7 +10,7 @@ import {ownsNativeStreetRenderer} from '../access/native-renderer.js'
 import type {NativeStreetFactoryGroup} from '../access/native-release-factory.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {stationFrame,type Point,type Station} from '../stations/frame.js'
-import {nativeUnderpass,gradePrototype,fitted,doorway,sl,xy,corridorLimits} from './native-underpass.js'
+import {nativeUnderpass,gradePrototype,fitted,doorway,sl,transom,corridorLimits} from './native-underpass.js'
 import {nativeALobby,lobbyLocal,lobbyWorld,lobbyAxis,plan} from './native-lobby.js'
 import {kulosaariA as A} from './source-plan.js'
 
@@ -50,16 +50,31 @@ export function fitKulosaariShell(tile:Tile){
   return cutStreetShell(tile,{
     owner:A.renderedShell,tile:'17_-11',sourceFaces:12,
     sourceSha256:'958a0b643b98725ef732492749f9da607ca4f96c90211d647705a6e1a363a6c9',
-    // Keep the 16.31 m roof, both railway faces and unclaimed parts of
-    // the original 11.81 m structural plate. The bank/car occupy two
-    // distinct profiled prisms and the existing east portal is one cut.
     prisms:[
+      prism(plan.lightwell,plan.toe,-2.21,2.77,[11.76,11.90]),
       prism(plan.toe-.08,plan.head+.04,plan.axis-1.59,plan.axis+1.59,[11.76,11.90]),
       prism(plan.liftFront-.075,plan.liftBack+.075,plan.liftD-.89,plan.liftD+.89,[11.76,11.90]),
-      prism(plan.upperDoor-.77,plan.upperDoor+1.17,-.95,1.26,[fitted.deck-.012,fitted.deck+2.213]),
+      prism(plan.upperDoor-.15,plan.upperDoor+.43,-2.24,2.77,[fitted.deck-.012,fitted.deck+2.88]),
     ],
     faceIds:[4,5,8,9],
   })
+}
+function fitBallast(tile:Tile,island:ReturnType<typeof stationFrame>){
+  if((tile.i!==17&&tile.i!==18)||(tile.k!==-11&&tile.k!==-12))return tile
+  const [x0,,z0]=island.world([0,0,0]),[x1,,z1]=island.world([1,0,0]),u=x1-x0,v=z1-z0
+  // The metre grid interpolates across the sleeper ends. Leave 5 cm below the 14 cm ballast.
+  const bed=Math.floor((fitted.rail-.14-.05)*100)
+  let heights:Tile['h']|undefined
+  for(let i=0;i<tile.h.length;i++){
+    if(tile.h[i]<=bed)continue
+    const x=tile.x+i%(SIZE+1),z=tile.z+Math.floor(i/(SIZE+1))
+    const s=(x-x0)*u+(z-z0)*v,d=Math.abs((z-z0)*u-(x-x0)*v)
+    const edge=Math.min(s+2,island.length+2-s,d-1.85,7.53-d)
+    if(edge<=0||localSurface(tile,x,z).id!==0)continue
+    heights??=tile.h.slice()
+    heights[i]=Math.round(tile.h[i]-(tile.h[i]-bed)*Math.min(1,edge/.64))
+  }
+  return heights?{...tile,h:heights}:tile
 }
 const [xS,zS]=A.publicApproaches.south.xz,[xN,zN]=A.publicApproaches.north.xz
 const factor=Math.hypot(xN-xS,zN-zS),u=(xN-xS)/factor,v=(zN-zS)/factor
@@ -75,7 +90,9 @@ export const sourceKulosaariADoor=Object.freeze({
 } satisfies NativeStreetDoor)
 
 const hallCuts=[
-  [-.95,plan.toe,-3.04,3.04,10.91],
+  [-.95,plan.toe,-3.04,3.04,transom.soffit+.02],
+  [-4.84,0,-2.8,2.8,transom.soffit+.02],
+  [plan.lightwell,plan.toe,-2.21,2.77,12.58],
   [plan.toe,plan.head,plan.axis-1.6,plan.axis+1.6,12.5],
   [plan.liftFront,plan.liftBack,plan.liftD-.87,plan.liftD+.87,12.5],
 ] as const
@@ -85,7 +102,7 @@ export function kulosaariTerrainWouldCut(x:number,y:number,z:number){
   const [left,right]=corridorLimits(s)
   const span=s>fitted.southJoin-.016&&s<fitted.northJoin+.016
   const hall=hallCuts.some(([start,end,l,r,h])=>a>=start&&a<end&&b>l&&b<r&&y<h)
-  return y>min&&((span&&l>left+.045&&l<right-.045&&y<10.69)||hall)
+  return y>min&&((span&&l>left-.005&&l<right+.005&&y<10.69)||hall)
 }
 function terrainCut(x?:number,z?:number,r=0){
   if(x!==undefined&&z!==undefined&&(x>3405||x+r<3355||z>-2037||z+r< -2118))return ''
@@ -93,8 +110,8 @@ function terrainCut(x?:number,z?:number,r=0){
     'float kt=ks<0.?smoothstep(-4.,0.,ks):ks>'+fitted.northMouth+'?1.-smoothstep('+fitted.northMouth+',64.8,ks):1.;'+
     'float kc=-.126*smoothstep(35.,46.,ks);float km=mix(-1.95,-4.82+kc,kt),kn=mix(2.12,3.18+kc,kt);'+
     'vec2 kp=worldPos.xz-vec2('+doorway.point[0]+','+doorway.point[2]+');float kr=dot(kp,vec2('+lobbyAxis[0]+','+lobbyAxis[1]+')),kd=dot(kp,vec2('+(-lobbyAxis[1])+','+lobbyAxis[0]+'));'+
-    'if(worldPos.y>7.54&&((worldPos.y<10.69&&ks>-4.016&&ks<64.816&&kl>km+.045&&kl<kn-.045)||'+
-    hallCuts.map(([a,b,l,r,h])=>`(worldPos.y<${h}&&kr>=${a}&&kr<${b}&&kd>${l}&&kd<${r})`).join('||')+'))discard; }'
+    'if(worldPos.y>7.54&&((worldPos.y<10.69&&ks>-4.016&&ks<64.816&&kl>km-.005&&kl<kn+.005)||'+
+    hallCuts.map(([a,b,l,r,h])=>`(worldPos.y<${h}&&kr>=${a}&&kr<${b.toFixed(7)}&&kd>${l}&&kd<${r})`).join('||')+'))discard; }'
 }
 const sourceIslands=new WeakMap<StreetPortal,Station>()
 /** Identity of the exact island used to build the original fitted room,
@@ -167,7 +184,8 @@ export function createKulosaariNativeA(ground:Ground,station:Station):StreetPort
       const floor=fromCorridor(x,z,Number.isNaN(y)&&Math.abs(sl(x,z)[0]-doorway.s)<3.2?fitted.floor:y)
       return floor!==undefined?{x,z,y:floor,id:19,kind:'metro-access',blocked:false}:undefined
     },
-    fitTile:fitKulosaariShell,update:lobby.update,
+    async fitTile(tile){return fitBallast(await fitKulosaariShell(tile),island)},
+    update:lobby.update,
     dispose(){sourceIslands.delete(portal);underpass.dispose();lobby.dispose();group.removeFromParent();group.clear()},
   }
   sourceIslands.set(portal,station)

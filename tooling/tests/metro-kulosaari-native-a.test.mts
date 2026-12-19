@@ -187,18 +187,19 @@ test('ordinary CPU registry handoff from both existing pavements through the sam
         room(13,plan.liftD);lift(true)
         room(plan.upperTurn,plan.upperSide);room(plan.head+.65,plan.upperSide)
       }else{room(13,lane);room(plan.head+.55,lane)}
-      room(plan.head+.75,.20);room(plan.upperDoor+.25,.20)
+      const opening=stepFree?1.05:-.68
+      room(plan.head+.75,opening);room(plan.upperDoor+.25,opening)
       sim.person={...p}
       assert.ok(sim.aboveMappedPlatform,'at platform height but before the genuine island')
       assert.equal(sim.canBoard(),false)
-      room(plan.linkEnd+.26,.20)
+      room(plan.linkEnd+.26,opening)
       sim.person={...p}
       assert.equal(sim.aboveMappedPlatform,false,'the existing island retains normal platform use')
       assert.ok(p.y===fitted.deck||Math.abs(p.y-fitted.deck)<.001)
       const hit=new Raycaster(new Vector3(p.x,p.y+.55,p.z),new Vector3(0,-1,0),0,1).intersectObject(island.group)[0]
       assert.ok(hit&&Math.abs(hit.point.y-fitted.deck)<.001,'not a duplicate station deck')
       baselines++
-      room(plan.upperDoor+.25,.20);room(plan.head+.75,.20)
+      room(plan.upperDoor+.25,opening);room(plan.head+.75,opening)
       if(stepFree){
         room(plan.head+.65,plan.upperSide);room(plan.upperTurn,plan.upperSide)
         lift(false);room(13,plan.liftD)
