@@ -81,7 +81,11 @@ export function sidingBore(pocket:TapiolaPocket,east:Track,west:Track,map:DataTe
     const a=cross(x),b=cross(x-1)
     if(x===limits[0])a.shift()
     if(x===limits[1])a.pop()
-    if(x===toe+1)b.push(b.at(-1)!)
+    if(x===toe+1){
+      // The pocket merges into the approach, between the two running tracks.
+      const approachIndex=x-1>=limits[0]?1:0
+      b.splice(approachIndex,0,b[approachIndex])
+    }
     for(const [i,p] of a.entries()){
       const q=b[i]
       for(const side of [-1,1]){

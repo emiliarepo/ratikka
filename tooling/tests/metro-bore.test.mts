@@ -7,7 +7,7 @@ import {readMetro} from '../web/metrosilta/data.js'
 import {createMetrosilta} from '../web/metrosilta/index.js'
 import {createBores} from '../web/metro/bore/index.js'
 import {alignment,type Direction} from '../web/metro/bore/alignment.js'
-import {createM300} from '../web/metro/m300/index.js'
+import {createM300,M300_LENGTH} from '../web/metro/m300/index.js'
 import type {Station} from '../web/metro/stations/index.js'
 
 test('both railheads continue through an open island and the bore closes beyond it',()=>{
@@ -161,6 +161,12 @@ test('Tapiola siding leaves the running tunnels lined towards Matinkylä',()=>{
     const shared=x>=800&&x<=1020
     assert.equal(junction.inJunction(east,x+500),shared)
     assert.equal(junction.inJunction(west,1500-x),shared)
+  }
+  junction.group.updateMatrixWorld()
+  const toe=Math.floor(850+M300_LENGTH/2+1)
+  for(const z of [8.45,10,11.55]){
+    const ray=new T.Raycaster(new T.Vector3(toe+.5,2,z),new T.Vector3(0,1,0))
+    assert.ok(ray.intersectObject(junction.group).length,'missing roof above east running track')
   }
   junction.dispose()
   map.dispose()
