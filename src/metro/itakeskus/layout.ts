@@ -108,6 +108,11 @@ export const lifts=[
 ] as const
 export const liftDepth=.86,liftWidth=.84
 
+export function liftOpening({x,z}:typeof lifts[number],side:-1|0|1){
+  const sill=side*.2
+  return [x-liftDepth+Math.min(sill,0),x+liftDepth+Math.max(sill,0),z-liftWidth,z+liftWidth]
+}
+
 export function itisDeckAt(p:Point):0|1|undefined{
   const [x,y,z]=itisLocal(p)
   if(Math.abs(y-platformY)>.041)return
