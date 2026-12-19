@@ -1,4 +1,4 @@
-import {aisle,openAtRest,sideOf,cabEnd,beside} from '../interior/index.js'
+import {aisle,openAtRest,sideOf,cabEnd,beside,walkingThroughDoor} from '../interior/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,type Stock} from './stock.js'
 import * as cityArtic from '../x34/interior.js'
 import * as pub from '../sparakoff/interior.js'
@@ -833,9 +833,10 @@ export class Session{
       const entry=this.boardable()
       if(entry&&!entry.parked){
         const door=interior(entry.stock).entrance(this.routes[entry.key],entry,this.walker)
-        if(door&&door.out<1.54&&Math.abs(door.along)<door.d.width/2-.17){
-          const {yaw,side}=door.d
-          if((this.velocity.x*Math.cos(yaw)-this.velocity.z*Math.sin(yaw))*side<-.05)this.board(entry)
+        if(door){
+          const {yaw,side,width}=door.d
+          const outward=(this.velocity.x*Math.cos(yaw)-this.velocity.z*Math.sin(yaw))*side
+          if(walkingThroughDoor(door.out,door.along,width/2,outward))this.board(entry)
         }
       }
     }

@@ -77,10 +77,10 @@ export function walkingNetwork({service,ground}:Pick<ReturnType<typeof geometry>
     portals:Partial<Pick<StreetPortals,'streetLift'|'advanceStreetLifts'>>&{crossing:Crossing},
     east?:ConstructorParameters<typeof MetroJourney>[2]){
   return function start(door:StreetDoor,offset=0,direction:DirectionId=0,start=1.6,time=47000){
-    const j=new MetroJourney(service,obstacles,east,walks)
+    let j=new MetroJourney(service,obstacles,east,walks)
     const [x,z]=approach(door.threshold,start,offset),f=ground.surface(x,z,east?door.threshold.point[1]:undefined)
     assert.ok(!f.blocked&&!f.missing,'Missing or blocked pavement at '+door.entrance)
-    const person={x,y:f.y,z,bearing:door.threshold.outward+Math.PI,pitch:-.12}
+    let person={x,y:f.y,z,bearing:door.threshold.outward+Math.PI,pitch:-.12}
     const at=():Point=>[person.x,person.y,person.z]
     const velocity={x:0,z:0},dt=1/60,crossings:string[]=[]
     let inside=false
@@ -132,6 +132,15 @@ export function walkingNetwork({service,ground}:Pick<ReturnType<typeof geometry>
     function walk(path:readonly (Plan|number)[]){
       for(const goal of path)typeof goal==='number'?lift(goal):go(goal)
     }
-    return {j,person,at,step,go,lift,walk,crossings,call:()=>portals.streetLift?.(person,true)}
+    function resume(){
+      const saved=j.save()
+      assert(saved)
+      const restored=new MetroJourney(service,obstacles,east,walks)
+      assert(restored.restore(JSON.parse(JSON.stringify(saved)),true))
+      j=restored
+      person=j.person
+      return j
+    }
+    return {get j(){return j},get person(){return person},resume,at,step,go,lift,walk,crossings,call:()=>portals.streetLift?.(person,true)}
   }
 }

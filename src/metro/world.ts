@@ -212,7 +212,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     if(liveSill){liveSill.look(dx,dy);return}
     if(liveCabEgress){liveCabEgress.look(dx,dy);return}
     const p=journey.person
-    if(journey.walking){
+    if(journey.rider&&(journey.crossing||selected==='saloon')){
+      const r=journey.rider
+      r.bearing+=dx;r.pitch=clamp(r.pitch-dy,-1.34,1.34)
+    }else if(journey.walking){
       p.bearing+=dx;p.pitch=clamp(p.pitch-dy,-1.34,1.34)
     }else{
       yaw+=dx;pitch=clamp(pitch-dy,-1.24,1.24)
@@ -256,6 +259,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     wasWalking=false;walkFov=0
     if(own&&journey.train){
+      const rider=journey.rider
+      if(rider&&(journey.crossing||selected==='saloon')){
+        const p=own.model.aisleEye(rider.x,rider.z,journey.crossing?.eye??nativeWalkEyeHeight)
+        camera.position.set(p.x,p.y,p.z)
+        camera.rotation.set(rider.pitch,Math.atan2(-p.tx,-p.tz)-rider.bearing,0,'YXZ')
+        return 'saloon'
+      }
       if(selected==='cab')cab(own.model,retreat)
       else if(selected==='saloon'){
         const door=journey.nativeRideDoor,slot=door?M300_DOORS.indexOf(door.door):-1
@@ -337,7 +347,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         }
         car.frame=row
         car.model.update(track,row.s,row.doors,route.stops[row.stop??row.next]?.side??'left')
-        if(player)own=car
+        if(player){
+          own=car
+          car.model.leadCab?.partition.setAngle(journey.crossing?.angle??0)
+        }
         if(span<distance){nearest=car;distance=span}
       }
     }
@@ -366,7 +379,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     if(seatRequested||liveCabEgress||liveSill){
       egressInput={forward:input.forward,right:input.right,turn:input.turn}
       journey.advance(dt,{brake:1})
-    }else journey.advance(dt,input)
+    }else{
+      const rider=journey.rider
+      journey.advance(dt,input)
+      if(rider&&!journey.rider&&journey.mode==='drive'){
+        yaw=rider.bearing;pitch=rider.pitch+.12
+      }
+    }
   }
   function interactCabEgress(){
     if(!manualStage?.active||manualStage.closed||liveSill)return false
@@ -796,8 +815,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     cars.clear();scene.clear()
   }
   return {journey,scene,camera,bank,render,look,reset,choose,silence,dispose,east,prepareOrdinaryManual,advance,interactCabEgress,
+    stepOff:()=>journey.alight(yaw,pitch-.12),
     get ordinaryManual(){return manualStage},
-    get inputMode(){return liveCabEgress||liveSill||seatRequested?'walk' as const:journey.mode},
+    get inputMode(){return liveCabEgress||liveSill||seatRequested||journey.rider&&journey.mode==='ride'?'walk' as const:journey.mode},
     get cabEgress(){return liveSill?'sill':liveCabEgress?.aisle?'aisle':liveCabEgress?.standing?'standing':liveCabEgress?'supported':seatRequested?'requested':undefined},
     get view():View{return journey.walking?'platform':selected},
     zoom(delta:number){zoom=clamp(zoom*Math.exp(-delta*.001),.75,2)}
