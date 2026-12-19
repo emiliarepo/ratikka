@@ -1,6 +1,6 @@
 import {signPanels} from '../stations/finishes.js'
 import type {Point} from '../stations/frame.js'
-import {exitBanks,exitBoard,fitText,liftPair,signSymbol,stationName} from '../stations/wayfinding.js'
+import {exitBanks,exitBoard,fitText,liftPair,metroRed,signSymbol,stationName} from '../stations/wayfinding.js'
 import type {PlatformInterior} from '../stations/interior.js'
 
 const labels=['terminal','health','liftsWest','liftsEast','narinkka','salomonkatu',
@@ -9,15 +9,17 @@ type Print=(typeof labels)[number]
 
 export const healthHeight=152
 
-export function healthBoard(c:CanvasRenderingContext2D){
+export function healthBoard(c:CanvasRenderingContext2D,turn=false){
   c.fillStyle='#07090d';c.fillRect(0,0,1024,healthHeight)
   c.textAlign='left';c.textBaseline='alphabetic'
   c.fillStyle=c.strokeStyle='#e2faff'
   c.shadowColor='#69d1ff';c.shadowBlur=2.2
   c.lineWidth=10
   c.beginPath()
-  c.moveTo(41,81);c.lineTo(91,31);c.lineTo(141,81)
-  c.moveTo(91,30);c.lineTo(91,132)
+  const arrow=turn?123:91
+  c.moveTo(arrow-50,81);c.lineTo(arrow,31);c.lineTo(arrow+50,81)
+  c.moveTo(arrow,30);c.lineTo(arrow,132)
+  if(turn)c.lineTo(8,132)
   c.stroke()
   c.beginPath()
   c.lineWidth=5
@@ -32,6 +34,40 @@ export function healthBoard(c:CanvasRenderingContext2D){
   fitText(c,'Terveys- ja hyvinvointikeskus',452,44,553)
   fitText(c,'Central för hälsa och välbefinnande',452,85,553)
   fitText(c,'Health and Well-being Centre',452,126,553)
+}
+
+export function kampinkujaExit(c:CanvasRenderingContext2D){
+  c.fillStyle='#fffcf6'
+  c.fillRect(0,0,1536,112)
+  c.fillStyle=metroRed
+  c.fillRect(0,0,1024,56)
+  c.save()
+  c.translate(942,0)
+  stationName(c,0,56,'Kamppi','Kampen',594)
+  c.restore()
+  c.fillStyle='#253240'
+  c.textBaseline='alphabetic'
+  c.textAlign='left'
+  const lines=(a:string,b:string,x:number,limit:number)=>{
+    c.font='500 23px Arial'
+    fitText(c,a,x,79,limit)
+    fitText(c,b,x,104,limit)
+  }
+  const bays=(n:string,x:number)=>{
+    c.font='17px Arial'
+    for(const [i,t] of ['Laiturit','Plattformar','Platforms'].entries())fitText(c,t,x,71+17*i,84)
+    c.font='500 46px Arial'
+    fitText(c,n,x+92,101,145)
+  }
+  bays('65–68',64)
+  signSymbol(c,'tram',308,56,56)
+  lines('Kampinkuja','Kampgränden',397,169)
+  signSymbol(c,'↑',574,56,56)
+  signSymbol(c,'↑',942,56,56)
+  lines('Ulos C','Ut  Exit',1011,91)
+  lines('Kampinkuja','Kampgränden',1111,144)
+  signSymbol(c,'bus',1262,56,56)
+  bays('1–57',1327)
 }
 
 function poster(c:CanvasRenderingContext2D,key:'blue'|'leaf'|'dusk'|'city'){

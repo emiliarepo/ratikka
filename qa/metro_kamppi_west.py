@@ -12,12 +12,13 @@ from metro_combined_pilots import KAMPPI_WEST_QUERY, require_packaged_revision, 
 
 DOOR='n14258325022'
 DOORS=[DOOR,'n14258325010','n14258325016']
-RUN=56.8295117
+TOE,OFFSET=56.8295117,8.3742
+RUN=math.hypot(TOE,OFFSET)
 U,V=.830055921,-.557680167
 LOW,HIGH=-15,16.56
 
 def pos(s,y,d):
-    d+=8.3742
+    d+=OFFSET
     return [-871.84178+U*s-V*d,y,147.323519+V*s+U*d]
 
 def bench(s):
@@ -31,19 +32,23 @@ def row(name,s,y,d,r=.245,capture=False,observe=False):
     return dict(name=name,point=pos(s,y,d),radius=r,steerEvery=12.0,
         heightTolerance=.36,capture=capture,observeWorld=observe)
 
+def bank(name,s,r=.225,capture=False):
+    x,d=(TOE*s-OFFSET*1.78)/RUN,(OFFSET*s+TOE*1.78)/RUN-OFFSET
+    return row(name,x,bench(max(0,min(s,RUN))),d,r,capture)
+
 def run(base, dest, w, joined=False):
     entrance=[row('outside-toward-real-door',-11.639,16.39,-25.78,.22),
         row('in-vestibule',-11.639,16.41,-22.87,.235,True),
         row('salomonkatu-corridor',-11.55,16.477,-15.14,.28,True),
         row('shared-west-hall',-11.35,16.56,-2.17,.28,True,True),
-        row('west-bank-approach',-7.2,16.56,-2.17,.25),
-        row('west-bank-view',-4.9,16.56,-1.20,.25,True),
-        row('west-bank-lane',-2.78,16.56,1.97,.20),
-        row('west-bank-head',-.43,16.56,2.18,.18,True)]
-    stairs=[row('west-bank-'+str(t),t,bench(t),2.18,.225,t in (3,28.6))
+        row('west-bank-approach',-8.47,16.56,-6.05,.25),
+        row('west-bank-view',-5.24,16.56,-5.87,.25,True),
+        bank('west-bank-lane',-2.1,.20),
+        bank('west-bank-head',-.43,.18,True)]
+    stairs=[bank('west-bank-'+str(t),t,.225,t in (3,28.6))
         for t in (3,14.8,28.6,42.3,52.0,56.42)]
-    landing=[row('west-bank-comb',RUN+.36,LOW,2.18,.24,True),
-        row('platform',RUN+5.34,LOW,2.18,.32,True,True)]
+    landing=[bank('west-bank-comb',RUN,.24,True),
+        row('platform',TOE+5.34,LOW,1.78,.32,True,True)]
     outward=entrance[1:]+stairs+landing[:1]
     leave=[{**r,'name':'return-'+r['name'],'capture':False,'observeWorld':False} for r in reversed(outward)]
     leave.append(row('returned-to-public-pavement',-11.639,16.365,-26.014,.24,True))
@@ -82,8 +87,8 @@ def run(base, dest, w, joined=False):
             assert route[-1]['pose']['y']<-14.83,route[-1]
             # The existing platform must continue on a different vector
             # than the fitted landing, not just touch its far fence.
-            route_walk(p,[row('platform-aisle',RUN+5.34,LOW,5.6,.30,True),
-                row('platform-aisle-return',RUN+5.34,LOW,2.18,.26)],shot)
+            route_walk(p,[row('platform-aisle',TOE+5.34,LOW,5.6,.30,True),
+                row('platform-aisle-return',TOE+5.34,LOW,1.78,.26)],shot)
             back=route_walk(p,leave,shot)
             returned=phase_receipt(p)
             worlds=require_world_phases(street,next(r['world'] for r in route if r['label']=='shared-west-hall'),

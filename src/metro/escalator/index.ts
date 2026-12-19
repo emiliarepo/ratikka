@@ -10,7 +10,7 @@ interface Options {
   width: number
   quality: 'light' | 'high'
   lanes?: number
-  skirt?: 'metal' | 'glass'
+  skirt?: 'metal' | 'glass' | 'backlit'
   singleDirection?: -1|1
 }
 
@@ -118,7 +118,7 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
   const height = (x: number) => escalatorHeight(x, run, rise)
   const laneCount = Math.max(1, Math.min(4, Math.round(lanes)))
   const lanePitch = width / laneCount
-  const solid = skirt === 'metal'
+  const solid = skirt !== 'glass'
   const span = lanePitch - (solid ? .53 : .32), comb = landing(run) * .63
   const laneCentres: number[] = []
   const laneDirs: number[] = []
@@ -181,7 +181,10 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
           const reflection = (l: number, k: number, tint: number) => frame.quad(
             point(a,.91,l), point(b,.91,l), point(b,.91,k), point(a,.91,k), tint,
             [g(a),g(b),g(b)+.39,g(a)+.39])
-          frame.quad(A,B,C,D,0xaaa9a1,[.19,.25,g(b),g(a)])
+          if (skirt === 'backlit') {
+            band(.225, .084, .812, .084, 0xf5f2eb, .3)
+            band(.812, .084, .91, .084, 0xfffcf4, 1.53)
+          } else frame.quad(A,B,C,D,0xaaa9a1,[.19,.25,g(b),g(a)])
           reflection(.084,.153,0xacb0ac)
           reflection(.153,.258,0xf5f3e8)
           band(.91,.258,.91,.265,0x363636)
