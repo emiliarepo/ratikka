@@ -14,15 +14,91 @@ type Finishes={
   windows:Batch
   tile:Batch
   tiles:(a:number,b:number,l:number,r:number,y:number)=>void
-  ceiling:(a:number,b:number,l:number,r:number,y:number,mirror?:boolean)=>void
+  ceiling:(a:number,b:number,l:number,r:number,y:number,dark?:boolean)=>void
   panel:(x:number,y:number,z:number,dx:number,dz:number,h:number,plate:Plate)=>void
-  inlay:(a:number,b:number,z:number,y:number,swing:number)=>void
+  showcase:ReturnType<typeof shopDisplays>
+  inlay:(a:number,b:number,z:number,y:number,across?:boolean)=>void
 }
 
-export function rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay}:Finishes){
+export function shopDisplays(art:Batch,windows:Batch,quality:'light'|'high'){
+  const fabrics=[0xf7e4c4,0x353942,0xc67355,0xb4bbb0,0x75635c,0x384d62,0x992d43,0xecc893]
+  return (x:number,y:number,z:number,dx:number,dz:number,h:number,depth:number)=>{
+    const span=Math.abs(dx||dz),a=Math.sign(dx),b=Math.sign(dz),half=span/2
+    const p=(u:number,v:number,d:number):Point=>[x+a*u+b*d,y+v,z+b*u-a*d]
+    const piece=(u:number,v:number,d:number,w:number,rise:number,thick:number,c:number)=>
+      art.box(...p(u,v,d),a?w:thick,rise,a?thick:w,c)
+    const seed=Math.abs(Math.round(x*13+z*37+y*53)),style=seed%6
+    const lining=[0xd4b996,0xf5ebd8,0x8c6555,0xdacbb7,0xf2e5cf,0x92725e][style]
+    const top=Math.min(h,3.21-.11*(seed%4)),trim=style===0?oak:black
+    for(const side of [-half,half]){
+      art.quad(p(side,0,0),p(side,0,depth),p(side,h,depth),p(side,h,0),lining,[.31,.45,.66,.47])
+      piece(side,0,0,.065,h,.075,black)
+    }
+    for(const v of [0,top])art.quad(p(-half,v,0),p(half,v,0),p(half,v,depth),p(-half,v,depth),lining,[.4,.4,.68,.68])
+    art.quad(p(-half,0,depth),p(half,0,depth),p(half,top,depth),p(-half,top,depth),lining,[.36,.41,1.22,.96])
+    if(h>top)piece(0,top,.048,span,h-top,.091,trim)
+    piece(0,0,.03,span,.11,.08,black)
+    piece(0,top-.109,.046,span,.109,.089,trim)
+    windows.quad(p(-half,.11,0),p(half,.11,0),p(half,top-.11,0),p(-half,top-.11,0),glass)
+    const side=seed%2?1:-1
+    if(span>4)piece(side*span*.15,.1,0,.029,top-.2,.046,metal)
+    if(style===2||style===5){
+      for(let i=0;i<6;i++)piece(side*(half-.095-i*.079),.11,.04,.038,top-.22,.075,oak)
+    }
+    const width=span*(style===2?.62:.76),shift=side*span*(style===2?-.08:.035)
+    const item=(i:number)=>fabrics[(seed+i)%fabrics.length]
+    if(style===5){
+      const offset=-side*span*.085
+      piece(offset,0,depth*.53,span*.48,.47,depth*.76,black)
+      for(let j=0;j<3;j++){
+        const w=span*.124,h=.49+(seed+2*j)%5*.145,u=offset+w*(j-1)*1.12
+        piece(u,.47,depth*.44,w,h,depth*.46,pearl)
+        piece(u,h+.47,depth*.44,w*.67,.21,depth*.34,item(j))
+      }
+    }else if(style===0||style===3){
+      const rail=Math.min(top-.32,1.79),w=Math.min(width,2.4)
+      for(const d of [-1,1])piece(shift+d*w/2,0,depth*.49,.043,rail,.041,black)
+      piece(shift,rail,depth*.49,w+.063,.03,.044,black)
+      const n=quality==='high'?8:5
+      for(let j=0;j<n;j++){
+        const u=shift+w*((j+.64)/(n+.28)-.5),v=rail-.12,d=depth*(.33+(j%3)*.06)
+        const hem=v-.66-(seed+j*7)%4*.095,r=w/(2*n)
+        const point=(k:number,t:number)=>p(u+k*r,t,d+.12*depth*k)
+        art.quad(point(-.1,rail),point(.1,rail),point(.11,v),point(-.11,v),black)
+        art.quad(point(-.57,v),point(.57,v),point(1,v-.1),point(-1,v-.1),item(j),[1.2,1.1,.84,.9])
+        art.quad(point(-1,v-.1),point(1,v-.1),point(.89,hem),point(-.85,hem),item(j),[.9,.84,.39,.68])
+        if(quality==='high')art.quad(point(-1,v-.1),point(-.55,v-.1),point(-.8,hem+.22),point(-1.3,hem+.24),item(j),[.63,.93,.6,.35])
+      }
+    }else{
+      const count=style===2?2:3
+      piece(shift,0,depth*.5,width,.52,depth*.72,style===1?pearl:trim)
+      for(let row=0;row<count;row++){
+        const v=.52+row*.43,d=depth*(.47+row*.13)
+        piece(shift,v,d,width+.08,.047,depth*.79-row*depth*.21,pearl)
+        const n=quality==='high'?5:3
+        for(let i=0;i<n;i++){
+          const u=shift+width*((i+.51)/n-.5)
+          const rise=.12+((i*3+seed+row)%5)*.046
+          const w=width*(.23+.055*((seed+i+row)%3))/n,bottom=v+.047,top=bottom+rise
+          const a=d-depth*.17,b=d+depth*.15,c=item(i+3*row)
+          art.quad(p(u-w,bottom,a),p(u+w,bottom,a),p(u+w,top,a),p(u-w,top,a),c,[.56,.54,.88,.94])
+          art.quad(p(u-w,top,a),p(u+w,top,a),p(u+w,top,b),p(u-w,top,b),c)
+          for(const k of [u-w,u+w])art.quad(p(k,bottom,a),p(k,bottom,b),p(k,top,b),p(k,top,a),c,[.36,.25,.49,.59])
+        }
+      }
+    }
+    for(const k of [-.29,.29]){
+      const u=k*span
+      art.quad(p(u-.168,top-.137,depth*.23),p(u+.168,top-.137,depth*.23),
+        p(u+.168,top-.137,depth*.57),p(u-.168,top-.137,depth*.57),0xffefd8,[1.6,1.6,1.6,1.6])
+    }
+  }
+}
+
+export function rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay,showcase}:Finishes){
   const box=art.box.bind(art)
   function guide(x:number,z:number,y:number,roof:number,alongX:boolean,front:Plate,back:Plate,width=2.76){
-    const height=roof-y<2.5?.18:.43,h=Math.min(y+2.47,roof-height-.066)
+    const height=roof-y<2.5?.213:.43,h=Math.min(y+2.47,roof-height-.04)
     box(x,h,z,alongX?.12:width,height,alongX?width:.12,black)
     for(const d of [-1,1]){
       const u=d*width*.36
@@ -30,47 +106,19 @@ export function rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay}:Finis
       panel(alongX?x+d*.068:x,h+.016,alongX?z:z+d*.068,alongX?0:d*(width-.04),alongX?-d*(width-.04):0,height-.032,d===1?back:front)
     }
   }
-  function cove(a:number,b:number,z:number,ceiling:number,swing:number){
-    const count=Math.ceil((b-a)/1.4)
-    for(const side of [-1,1]){
-      const path=(t:number,h:number,offset=0):Point=>[
-        a+(b-a)*t,ceiling+h,z+side*(1.71+swing*Math.sin(t*Math.PI*5.5)+offset)]
-      for(let i=0;i<count;i++){
-        const p=i/count,q=(i+1)/count
-        art.quad(path(p,-.142),path(q,-.142),path(q,0),path(p,0),0xe9a46b,[.58,.58,1.48,1.48])
-        art.quad(path(p,-.142),path(q,-.142),path(q,-.142,.064),path(p,-.142,.064),0xffcd88,[1.34,1.34,1.34,1.34])
-        art.quad(path(p,-.058),path(q,-.058),path(q,-.058,.44),path(p,-.058,.44),0xeab892,[1.17,1.17,.72,.72])
-      }
+  function cove(count:number,path:(step:number,drop:number,offset:number)=>Point){
+    for(let i=0;i<count;i++){
+      const p=(depth:number,d=0)=>path(i,depth,d),q=(depth:number,d=0)=>path(i+1,depth,d)
+      art.quad(p(.142),q(.142),q(0),p(0),0xff9958,[.7,.7,1.37,1.37])
+      art.quad(p(.142),q(.142),q(.142,.075),p(.142,.075),0xffc277)
+      art.quad(p(.07),q(.07),q(.07,.46),p(.07,.46),0xff9556,[1.44,1.44,.75,.75])
     }
   }
   function display(a:number,b:number,v:number,side:number,y:number,top:number,across=false){
     const n=Math.ceil((b-a)/5.8),w=(b-a)/n
-    const h=top-y,window=Math.min(2.89,h-.36)
-    const p=(u:number,f:number,d:number):Point=>across?[v+d*side,y+f,u]:[u,y+f,v+d*side]
-    const strip=(u:number,f:number,d:number,width:number,height:number,depth:number,colour:number)=>
-      box(...p(u,f,d),across?depth:width,height,across?width:depth,colour)
-    strip((a+b)/2,0,0,b-a,h,.064,0x423e3e)
     for(let i=0;i<n;i++){
-      const u=a+(i+.5)*w
-      const style=(i+Math.abs(Math.floor(v*4))+3)%7
-      const design=(['clothes','gallery','cafe','clothes','deli','info','window'] as const)[style]
-      const c=style%3?0x4d5656:oak
-      const l=u-w/2+.065,r=u+w/2-.065
-      strip(u,.02,.075,w,.16,.085,black)
-      panel(...p(u,.18,.042),across?0:side*(w-.12),across?-side*(w-.12):0,window-.18,design)
-      strip(u,window,.081,w,h-window,.085,c)
-      strip(u,window-.045,.125,w-.24,.038,.045,0xffefd7)
-      for(const d of [-.5,0,.5])strip(u+d*(w-.068),.18,.135,.048,window-.18,.055,metal)
-      if(design==='deli'||design==='cafe'){
-        strip(u,.18,.127,w-.25,.53,.112,design==='deli'?0x584441:0xb78a60)
-        strip(u,.71,.143,w-.21,.06,.192,pearl)
-        for(let j=0;j<7;j++){
-          const h=.14+((j*97+i*11)%6)*.034
-          strip(u+(j-3)*w*.121,.77,.13,.134,h,.114,j%3===0?0xffcd6e:j%2?0xa05637:0x3c5451)
-        }
-      }
-      windows.quad(p(l,.18,.246),p(r,.18,.246),p(r,window,.246),p(l,window,.246),glass,[.45,.81,1.52,1.21])
-      if(style%3===0)for(let k=0;k<8;k++)strip(l+.048+k*.067,0,.18,.034,h,.069,oak)
+      const u=a+(i+.5)*w,front=v+.188*side
+      showcase(across?front:u,y,across?u:front,across?0:side*w,across?-side*w:0,top-y,y===street?.175:.74)
     }
   }
   function threshold(x:number,z:number,y:number,side:number,half:number){
@@ -96,8 +144,14 @@ export function rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay}:Finis
   ceiling(64,93,-21.5,-16.5,7.27)
   for(const s of [-1,1])display(64,93,-19-2.5*s,s,street,7.27)
   threshold(93,-19,street,1,2.5)
-  inlay(64.1,91,-19,street,.46)
-  cove(64,93,-19,7.27,.31)
+  inlay(60.05,91,-19,street)
+  for(const s of [-1,1]){
+    cove(13,(i,h,d)=>{
+      const r=2.37-d,angle=Math.min(Math.PI/2,i*Math.PI/24)
+      if(i===13)return [93,7.27-h,-19+s*(4.08-r)]
+      return [64-r*Math.cos(angle),7.27-h,-19+s*(4.08-r*Math.sin(angle))]
+    })
+  }
   guide(89,-19,street,7.27,true,'street','toMetro')
   guide(65,-19,street,7.27,true,'street','reverse',3.76)
   guide(61.5,-21.76,street,7.27,false,'leftStreet','leftWest')
@@ -108,7 +162,7 @@ export function rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay}:Finis
     for(const d of [-1,1]){
       const u=z+d*3.25
       box(x+sign*.046,3.03,u,.125,3.87,1.42,black)
-      panel(x+sign*.116,3.42,u,0,-sign*1.25,2.74,d===1?'gallery':'clothes')
+      panel(x+sign*.116,3.42,u,0,-sign*1.25,2.74,'gallery')
       box(x+sign*.118,6.24,u,.166,.057,1.25,pearl)
     }
     for(let i=-3;i<=3;i++)box(100,10.94,z+i*width/7,14,.18,.22,0x61656a)
@@ -117,7 +171,7 @@ export function rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay}:Finis
   const roof=10.4
   function link(a:number,b:number,l:number,r:number,top=roof){
     tiles(a,b,l,r,shops)
-    ceiling(a,b,l,r,top,false)
+    ceiling(a,b,l,r,top)
   }
   link(23,30.29,-22.72,-9.24)
   link(23,30.29,-2.38,4)
@@ -135,7 +189,7 @@ export function rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay}:Finis
     for(let i=0;i<=7;i++)box(93+2*i,shops,v,.081,2.94,.104,black)
     for(const y of [8.14,9.12,10.8])box(100,y,v,14,.094,.105,metal)
   }
-  cove(23,132,7,11.06,.473)
+  for(const s of [-1,1])cove(64,(i,h,d)=>[23+109*i/64,11.06-h,7+s*(1.71+d+.473*Math.sin(i*Math.PI/14))])
   guide(26.68,-20.47,shops,roof,false,'to22','rightDlift',2.76)
   guide(26.68,-10.65,shops,roof,false,'toClift','toDlift',2.76)
   guide(26.68,.78,shops,roof,false,'to22','rightClift',2.76)
@@ -143,7 +197,10 @@ export function rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay}:Finis
   guide(130.85,7,shops,11.06,true,'right22','toMetro')
   guide(24.4,7,shops,11.06,true,'to22','rightMetro')
   guide(129,5.08,shops,11.06,false,'to22','leftMetro')
-  for(const z of [6.41,7.59])inlay(27,129,z,shops,.61)
+  inlay(26.65,129,7,shops)
+  inlay(7,45,129,shops,true)
+  for(const z of [41.5,45])inlay(124.1,129,z,shops)
+  inlay(129,133.54,43,shops)
   for(const [x,y,z] of [[129,11.06,15],[129,11.06,35]])
     guide(x,z,shops,y,false,'to22','toMetro')
   for(const x of [32,59,89,109,123])guide(x,7,shops,11.06,true,'to22','toMetro')
@@ -197,7 +254,14 @@ export function rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay}:Finis
       for(let j=0;j<=5;j++)box(114+j*1.95,base,z,.068,h+1.17-base,.071,black)
       for(const t of [base+.12,h+.06,h+1.11])box(118.875,t,z,9.75,.074,.076,metal)
     }
-    inlay(left+.29,133.7,49,y,.63)
+    if(low){
+      inlay(left+1,129,49,y)
+      inlay(43,49,129,y,true)
+      inlay(129,133.54,43,y)
+    }else if(high){
+      inlay(35.6,43,129,y,true)
+      inlay(129,133.54,43,y)
+    }
   }
   guide(111,49,southStreet,7.27,true,'south','street')
   guide(128,36.1,upper,17.29,false,'toMetro','to22')
@@ -218,7 +282,7 @@ export function rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay}:Finis
     }
     if(!north){
       tiles(126,132,35,39,upper)
-      ceiling(126,132,35,39,17.29,false)
+      ceiling(126,132,35,39,17.29)
       for(const v of [126,132])display(35,39,v,v===126?1:-1,upper,17.29,true)
       for(const [a,b] of [[126,126.48],[129.52,132]])box((a+b)/2,upper,35,b-a,4,.09,black)
     }
