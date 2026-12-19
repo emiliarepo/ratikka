@@ -6,7 +6,6 @@ import {ruoholahtiStreetStation} from './west/ruoholahti-street.js'
 import {mountedSourceSornainenA,sornainenAStation} from './access/source-sorn-a.js'
 import {bindManualFinalSill,m300SillBodySweep} from './access/manual-final-sill-study.js'
 import {nativeManualTerminalReceivers} from './access/native-manual-terminal-receiver.js'
-import {nativeWalkEyeHeight} from './m300/cab-layout.js'
 import {createLiveCabEgress} from './access/live-cab-egress.js'
 import type {CabStudyInput} from './m300/cab-egress-study.js'
 import type {JourneyInput} from '../core/session.js'
@@ -17,7 +16,6 @@ import {cityRevision,metroSource} from '../core/city-url.js'
 import type {LocalHertsiWalkLeaf} from './access/local-hertsi-walk.js'
 import {tapiolaId} from './tapiola/layout.js'
 import {startNativeDoorEye} from './access/native-door-eye.js'
-import {M300_DOORS} from './m300/index.js'
 import {isKeilaGNativePassageMouth} from './keilaniemi/g-native-source.js'
 import {universityNativeFrame} from './central/university-native-frame.js'
 import {universityStation} from './central/university-public-fit.js'
@@ -37,30 +35,19 @@ import * as T from 'three'
 import {clamp} from '../core/route.js'
 import {stationWalk} from './access/street-portal.js'
 import type {Point} from './stations/frame.js'
-import {HeadBob} from '../view/bob.js'
 import {createBores} from './bore/index.js'
 import {createCrowd} from './crowd/index.js'
 import {createDisplays} from './displays/index.js'
 import {createStations,exactCompiledIsland} from './stations/index.js'
 import {exactNativeTapiolaRoom} from './tapiola/index.js'
-import {createM300,type M300Pose} from './m300/index.js'
-import {M300_PANEL_WIDTH} from './m300/desk.js'
+import {metroCamera} from './camera.js'
 import {createExchange} from './exchange/index.js'
-import {createCarriage} from './passengers/index.js'
-import {createMetroSound,type MetroSoundFrame} from './sound/index.js'
-import {MetroJourney,type DirectionId,type MappedStationWalk} from './journey.js'
-import type {MetroService,MetroFrame} from './service.js'
+import {metroFleet} from './fleet.js'
+import {createMetroSound} from './sound/index.js'
+import {MetroJourney,type MappedStationWalk} from './journey.js'
+import type {MetroService} from './service.js'
 import type {MetroData} from './data.js'
 import type {Stage} from '../view/stage.js'
-
-type View=MetroSoundFrame['view']
-interface Car {
-  model:ReturnType<typeof createM300>
-  direction:DirectionId
-  frame:MetroFrame
-  near:boolean
-  riders?:ReturnType<typeof createCarriage>
-}
 
 export interface MetroSettings {
   fov:number
@@ -174,7 +161,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const surfaceMetroActors=new T.Group()
   surfaceMetroActors.name='Metro actors in the shared city depth pass'
   let walking:MetroJourney['access']|MetroJourney['eastWalk']
-  const cars=new Map<string,Car>()
+  const fleet=metroFleet(journey,layer,quality,seed)
+  const {cars,updateCars}=fleet
   const stageMetro=new T.Group()
   stageMetro.name='Aalto platform and live Metro actors in the city Stage'
   const stageRider=new T.Group()
@@ -203,169 +191,22 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const stageCompass=new T.Group()
   stageCompass.name='Central Compass native city depth: original platform and live Metro actors'
   const centralRoom=stations.group.children.find(r=>r.userData.stationId===centralBankStation)
-  let selected:View='saloon',yaw=0,pitch=0,zoom=1
   let previousSpeed=0
-  let nativeRiderLook:{door:NonNullable<MetroJourney['nativeRideDoor']>;yaw:number;pitch:number}|undefined
   let doorEyeTransfer:ReturnType<typeof startNativeDoorEye>
   let lastNativePassengerInCar=false
-  const enteringEye=new T.Euler(0,0,0,'YXZ')
-  const bob=new HeadBob()
-  let wasWalking=false,lastWalkX=0,lastWalkZ=0,walkFov=0
   const screenSize=new T.Vector2()
   const landingPlane=new T.Plane()
   const landingClip=[landingPlane]
   function look(dx:number,dy:number){
     if(liveSill){liveSill.look(dx,dy);return}
     if(liveCabEgress){liveCabEgress.look(dx,dy);return}
-    const p=journey.person
-    if(journey.rider&&(journey.crossing||selected==='saloon')){
-      const r=journey.rider
-      r.bearing+=dx;r.pitch=clamp(r.pitch-dy,-1.34,1.34)
-    }else if(journey.walking){
-      p.bearing+=dx;p.pitch=clamp(p.pitch-dy,-1.34,1.34)
-    }else{
-      yaw+=dx;pitch=clamp(pitch-dy,-1.24,1.24)
-    }
+    eyes.look(dx,dy)
   }
-  function choose(view:View){
-    selected=view
-    yaw=0;pitch=0;zoom=1
-  }
+  const eyes=metroCamera(journey,camera,settings,stage.camera)
   function reset(){
-    choose(journey.mode==='drive'?'cab':'saloon')
+    eyes.reset()
     previousSpeed=journey.train?.speed??0
-    wasWalking=false;walkFov=0;bob.reset()
     mix?.sound.reset()
-  }
-  function cabin(p:M300Pose,startYaw:number,startPitch:number){
-    camera.position.set(p.x,p.y,p.z)
-    camera.rotation.set(startPitch+pitch,Math.atan2(-p.tx,-p.tz)+startYaw-yaw,0,'YXZ')
-  }
-  function cab(model:Car['model'],retreat:number){
-    const p=model.cab()
-    cabin({...p,x:p.x-retreat*p.tx,z:p.z-retreat*p.tz},0,-.12)
-  }
-  function compose(retreat:number,own:Car|undefined,dt:number,paused:boolean):View{
-    const eye=camera.position
-    if(journey.walking){
-      const p=journey.person
-      const step=paused?0:dt
-      let vx=0,vz=0
-      const cut=!wasWalking||!(step>0&&step<=.4)||Math.hypot(p.x-lastWalkX,p.z-lastWalkZ)>10*step+.05
-      if(!cut){
-        vx=(p.x-lastWalkX)/step
-        vz=(p.z-lastWalkZ)/step
-      }
-      wasWalking=true;lastWalkX=p.x;lastWalkZ=p.z
-      const gait=bob.sample(step,vx,vz,p.bearing,!!settings.reduced,cut)
-      walkFov=gait.fov
-      eye.set(p.x+gait.side*Math.cos(p.bearing),p.y+(manualStage?.platform?nativeWalkEyeHeight:1.66)+gait.y,p.z+gait.side*Math.sin(p.bearing))
-      camera.rotation.set(p.pitch+gait.pitch,-p.bearing,gait.roll,'YXZ')
-      return 'platform'
-    }
-    wasWalking=false;walkFov=0
-    if(own&&journey.train){
-      const rider=journey.rider
-      if(rider&&(journey.crossing||selected==='saloon')){
-        const p=own.model.aisleEye(rider.x,rider.z,journey.crossing?.eye??nativeWalkEyeHeight)
-        camera.position.set(p.x,p.y,p.z)
-        camera.rotation.set(rider.pitch,Math.atan2(-p.tx,-p.tz)-rider.bearing,0,'YXZ')
-        return 'saloon'
-      }
-      if(selected==='cab')cab(own.model,retreat)
-      else if(selected==='saloon'){
-        const door=journey.nativeRideDoor,slot=door?M300_DOORS.indexOf(door.door):-1
-        if(door&&slot>=0){
-          const p=own.model.passengerDoorEye(slot)
-          if(nativeRiderLook?.door!==door){
-            enteringEye.setFromQuaternion(stage.camera.quaternion,'YXZ')
-            nativeRiderLook={door,yaw:enteringEye.y-Math.atan2(-p.tx,-p.tz),pitch:enteringEye.x}
-          }
-          cabin(p,nativeRiderLook.yaw,nativeRiderLook.pitch)
-        }else cabin(own.model.seat('left'),.47,-.09)
-      }
-      else{
-        const route=journey.route,f=journey.train
-        // At a platform, look along the train from a point on the island.
-        // Fall back to the cab in narrow tunnel bores.
-        const stop=route.stops.find(stop=>Math.abs(stop.s-f.s)<46)
-        if(!stop){
-          cab(own.model,retreat)
-          return 'cab'
-        }
-        else{
-          const p=route.pose(stop.s+43),side=stop.side==='left'?1:-1
-          const offset=side===1?5.25:-4.68
-          eye.set(p.x+offset*p.tz,p.y+2.81,p.z-offset*p.tx)
-          camera.rotation.set(pitch-.07,Math.atan2(p.tx+side*.38*p.tz,p.tz-side*.38*p.tx)-yaw,0,'YXZ')
-        }
-      }
-    }
-    return selected
-  }
-  // Private through-track tails keep their real destination and onboard
-  // passengers. Tapiola sidings remain non-revenue movements. Neither
-  // path type exposes a player boarding or teleport target.
-  function deadhead(frame:MetroFrame){
-    return !!frame.path&&!('fitTail' in frame&&frame.fitTail===true)
-  }
-  function updateCars(surfaceEye?:T.Vector3){
-    const visible=new Set<string>()
-    const {service,train}=journey
-    const viewpoint=surfaceEye??(train?(train.path??journey.route).pose(train.s):journey.person)
-    let nearest:Car|undefined,own:Car|undefined,distance=Infinity
-    for(const direction of [0,1] as const){
-      const route=service.routes[direction]
-      for(const row of journey.frames(direction)){
-        const track=row.path??route
-        const p=track.pose(row.s)
-        const span=Math.hypot(viewpoint.x-p.x,viewpoint.z-p.z)
-        const player=!!train&&journey.direction===direction&&row.run===train.run&&row.offset===train.offset
-        if(!player&&span>310)continue
-        const {trip}=row.run
-        const nonRevenue=deadhead(row)
-        const id=service.tapiola?.id(row.run)??row.run.id
-        const prior=cars.get(id)
-        const near=player||span<(prior?.near?96:86)
-        if(prior&&prior.near!==near){
-          prior.riders?.dispose()
-          prior.model.dispose()
-          cars.delete(id)
-        }
-        let car=cars.get(id)
-        if(!car){
-          const model=createM300({detail:near?'near':'far',line:trip.line,fi:nonRevenue?'Ei liikenteessä':trip.fi,sv:nonRevenue?'Ej i trafik':trip.sv})
-          layer.add(model.group)
-          const riders=near&&!nonRevenue?createCarriage(quality,seed+row.run.calls[0].depart+direction):undefined
-          if(riders)layer.add(riders.group)
-          car={model,direction,frame:row,near,riders}
-          cars.set(id,car)
-        }
-        visible.add(id)
-        if(car.frame.run!==row.run||deadhead(car.frame)!==nonRevenue){
-          if(car.riders&&nonRevenue){car.riders.dispose();car.riders=undefined}
-          if(!car.riders&&near&&!nonRevenue){
-            car.riders=createCarriage(quality,seed+row.run.calls[0].depart+direction)
-            layer.add(car.riders.group)
-          }
-          car.model.setDestination(trip.line,nonRevenue?'Ei liikenteessä':trip.fi,nonRevenue?'Ej i trafik':trip.sv)
-          car.direction=direction
-        }
-        car.frame=row
-        car.model.update(track,row.s,row.doors,route.stops[row.stop??row.next]?.side??'left')
-        if(player){
-          own=car
-          car.model.leadCab?.partition.setAngle(journey.crossing?.angle??0)
-        }
-        if(span<distance){nearest=car;distance=span}
-      }
-    }
-    for(const [id,car] of cars)if(!visible.has(id)){
-      car.riders?.dispose()
-      car.model.dispose()
-      cars.delete(id)
-    }
-    return {own,nearest}
   }
   function withEastRail<A>(indoor:boolean,draw:()=>A){
     const borrowed:{mesh:T.Group;street:T.Object3D}[]=[]
@@ -389,7 +230,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       const rider=journey.rider
       journey.advance(dt,input,journey.mode==='ride'?journey.rate:1)
       if(rider&&!journey.rider&&journey.mode==='drive'){
-        yaw=rider.bearing;pitch=rider.pitch+.12
+        eyes.seated(rider)
       }
     }
   }
@@ -433,7 +274,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }},seal)
     if(q.grant){
       manualStage=ordinaryManualStage(q.grant,journey,start,stage)
-      if(manualStage)choose('cab')
+      if(manualStage)eyes.choose('cab')
     }
     return q
   }
@@ -495,19 +336,15 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     const {own,nearest}=platform?updateCars():{own:undefined,nearest:undefined}
     const aspect=display.getSize(screenSize).x/screenSize.y
-    // The four-bay desk sits about one metre ahead of the eye. Fit its
-    // real width plus a small margin for grades, first retreating above
-    // the seat, then widening the lens only on narrower viewports.
-    const halfPanel=M300_PANEL_WIDTH*.53
-    const retreat=manualStage||network?0:clamp(halfPanel/(aspect*Math.tan(38*Math.PI/180))-1,0,.4)
-    const view=liveSill?(camera.copy(stage.camera,false),'saloon' as const):compose(retreat,own,dt,paused)
+    const view=eyes.frame(aspect,own,dt,paused,{retreat:!manualStage&&!network,manualPlatform:manualStage?.platform,
+      retainLens:sharedStreet,sill:!!liveSill})
     const inCar=!!(!network&&nativePassengerTrip&&j.nativeRideDoor&&own&&!j.walking)
     if(inCar!==lastNativePassengerInCar){
       // Both poses are in the one original world. The standing camera is
       // on the same real carriage slot; preserve the player's head angle.
       doorEyeTransfer=startNativeDoorEye(stage.camera,camera)
       lastNativePassengerInCar=inCar
-      if(!inCar)nativeRiderLook=undefined
+      if(!inCar)eyes.leaveDoor()
     }
     if(doorEyeTransfer){
       animateDoorEye=true
@@ -517,11 +354,6 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const near=[...cars.values()].filter(car=>car.near)
     for(const car of near)car.riders?.update(car.model,j.clock,car.frame.doors,car===own&&view==='saloon')
     exchange.update(j.clock,eye,near)
-    const minFov=view==='cab'?2*Math.atan(halfPanel/((1+retreat)*aspect))*180/Math.PI:0
-    const fov=clamp(Math.max(minFov,settings.fov+(aspect<.82?10:0)+walkFov)/zoom,32,view==='cab'?114:105)
-    if(!sharedStreet&&(camera.aspect!==aspect||camera.fov!==fov)){
-      camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
-    }
     if(access&&!platform&&!access.route.lift){
       const street=access.s<8
       if(street){
@@ -538,21 +370,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }
       return
     }
-    let light=1
-    if(own){
-      const f=own.frame,index=f.stop??f.next
-      const eyeS=f.s+(view==='cab'?42:26)
-      const stop=j.route.stops[index]
-      const acceleration=dt?(f.speed-previousSpeed)/dt:0
-      const auto={power:clamp(acceleration/1.2,0,1),brake:clamp(-acceleration/1.2,0,1)}
-      if(stop)own.model.desk({speed:f.speed,limit:j.route.limit(f.s),distance:Math.max(0,stop.s-f.s),
-        clock:j.clock,stop:j.route.stations[index].fi,doors:f.doors,...(j.mode==='drive'?j.handle:auto),
-        ready:!f.doors&&(f.stop===undefined||index<j.route.stops.length-1&&j.seconds(f,index)<=0)})
-      else if(j.turning)own.model.desk({speed:f.speed,limit:14,distance:0,clock:j.clock,stop:'Tapiola',
-        doors:0,power:auto.power,brake:auto.brake,ready:false})
-      const delta=j.turning?Infinity:Math.min(...j.route.stops.map(stop=>Math.abs(stop.s-eyeS)))
-      light=clamp((80-delta)/31,0,1)
-    }
+    let light=own?fleet.desk(own,view,dt,previousSpeed):1
     // Warm the same city tiles used by trams while the train is still
     // in the bore. Use the actual eye when it passes the portal.
     const {surface,underpass,corridorSections}=data.directions[j.direction]
@@ -830,8 +648,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     silence()
     if(!central)bank?.dispose()
     east?.dispose();stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();mix?.dispose()
-    for(const car of cars.values()){car.riders?.dispose();car.model.dispose()}
-    cars.clear();layer.clear()
+    fleet.dispose();layer.clear()
     if(network)network.surface=undefined
   }
   if(network)network.surface=(clock,eye)=>{
@@ -842,15 +659,14 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     exchange.update(clock,eye,near)
     updateStationTraffic(eye,false)
   }
-  return {journey,scene,camera,bank,render,look,reset,choose,silence,dispose,east,prepareOrdinaryManual,advance,interactCabEgress,
+  return {journey,scene,camera,bank,render,look,reset,choose:eyes.choose,silence,dispose,east,prepareOrdinaryManual,advance,interactCabEgress,
     shared:!!network,
     attachAudio(ctx:AudioContext){mix??=audioMix(ctx,caption)},
-    stepOff:()=>journey.alight(yaw,pitch-.12),
+    stepOff:eyes.stepOff,
     get ordinaryManual(){return manualStage},
     get inputMode(){return liveCabEgress||liveSill||seatRequested||journey.rider&&journey.mode==='ride'?'walk' as const:journey.mode},
     get cabEgress(){return liveSill?'sill':liveCabEgress?.aisle?'aisle':liveCabEgress?.standing?'standing':liveCabEgress?'supported':seatRequested?'requested':undefined},
-    get view():View{return journey.walking?'platform':selected},
-    zoom(delta:number){zoom=clamp(zoom*Math.exp(-delta*.001),.75,2)}
+    get view(){return eyes.view},zoom:eyes.zoom
   }
 }
 export type Underground=ReturnType<typeof underground>
