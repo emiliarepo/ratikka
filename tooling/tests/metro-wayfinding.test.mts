@@ -22,11 +22,10 @@ test('opposite island approaches have legible, correctly sided service boards',(
   }
 })
 
-test('Aalto exit boards point at the same two streets from opposite walls',()=>{
+function platformLabels(station:Station){
   const printed:{name:string;x:number;y:number}[]=[]
   const arrows:{x:number;y:number;dx:number}[]=[]
   let x=0,y=0,start=0
-  const station:Station={id:'2000102',fi:'Aalto-yliopisto',sv:'Aalto-universitetet',entrances:[],platform:[]}
   const atlas=withStationCanvas(()=>signs(station,[station]),{
     fillText:(name,x,y)=>printed.push({name,x,y}),
     measureText:name=>({width:17*name.length} as TextMetrics),
@@ -34,6 +33,12 @@ test('Aalto exit boards point at the same two streets from opposite walls',()=>{
     moveTo(u){start=u},
     lineTo(u){if(Math.abs(u-start)>50)arrows.push({x,y,dx:u-start})},
   })
+  return {atlas,printed,arrows}
+}
+
+test('Aalto exit boards point at the same two streets from opposite walls',()=>{
+  const station:Station={id:'2000102',fi:'Aalto-yliopisto',sv:'Aalto-universitetet',entrances:[],platform:[]}
+  const {atlas,printed,arrows}=platformLabels(station)
   for(const side of [-1,1]){
     const row=atlas.rows-1-atlas.ribbon(side,42,4)
     const board=printed.filter(word=>Math.floor(word.y/160)===row)
@@ -47,4 +52,19 @@ test('Aalto exit boards point at the same two streets from opposite walls',()=>{
     assert.ok(pointers.some(a=>a.x>970&&a.dx>0))
   }
   atlas.map.dispose()
+})
+
+test('Hakaniemi A and B have different street names but share the north landing',()=>{
+  const {atlas,printed,arrows}=platformLabels({id:'1000105',fi:'Hakaniemi',sv:'Hagnäs',entrances:[],platform:[]})
+  try{
+    for(const side of [1,-1])for(const x of [22,90]){
+      const row=atlas.rows-1-atlas.ribbon(side,x,83)
+      const board=printed.filter(word=>Math.floor(word.y/160)===row)
+      for(const name of ['Toinen linja','Andra linjen','Ulos A','Porthaninkatu','Porthansgatan','Ulos B'])
+        assert.ok(board.some(w=>w.name===name),name)
+      const pointers=arrows.filter(a=>Math.floor(a.y/160)===row)
+      const direction=x<83?-side:side
+      for(const half of [0,1])assert.ok(pointers.some(a=>Math.floor(a.x/512)===half&&a.dx*direction>0))
+    }
+  }finally{atlas.map.dispose()}
 })
