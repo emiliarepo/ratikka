@@ -40,7 +40,7 @@ import {stagedNativeStreetRenderer,registerNativeStreetRenderers} from '../metro
 import {westRoomFit} from '../metro/access/native-west.js'
 import {sourceKalaStageFit} from '../metro/access/native-room-owners.js'
 import {releasedMetroFiles} from '../metro/east-access/release.js'
-import {localKalaContinue} from '../metro/kalasatama/checkpoint.js'
+import {expandedKalaFit,localKalaContinue} from '../metro/kalasatama/checkpoint.js'
 import {cityRevision,metroSource} from '../core/city-url.js'
 import {localLauttisMallContinue} from '../metro/west/lauttasaari-b-checkpoint.js'
 import {localLauttisJointNative} from '../metro/west/lauttasaari-b-admission.js'
@@ -382,7 +382,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     !!exactManifest&&localItisBallastPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
     !!exactManifest&&localItisPlatformPlantPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
     !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):(preparedStreet||sourceHertsi)?(key=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key)):undefined,!!stagedH,
-    nativeKalaFit&&kalaDoors.length===4)
+    nativeKalaFit&&expandedKalaFit(kalaDoors))
   localCorridor?.hertsi.mount(city.layers.landmarks)
   sourceHertsi?.mount(city.layers.landmarks,city.replacements)
   // Detached eastern approaches are not street collision providers in this

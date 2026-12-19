@@ -17,14 +17,16 @@ import type {StreetPortal,StreetPortals} from './street-portal.js'
 
 function fittedKalaPair(portals:StreetPortals|undefined){
   const doors=portals?.atStation(kalaStreetStation)
-  if(!doors||doors.length!==2&&!expandedKalaFit(doors))return
+  if(!doors)return
+  const expanded=expandedKalaFit(doors)
+  if(doors.length!==2&&!expanded)return
   const n=doors.find(d=>d.entrance===kalaNorthA),s=doors.find(d=>d.entrance===kalaSouthA)
   if(!n||!s||!n.aboveGround||!s.aboveGround||!kalaAnchor(n)||!kalaAnchor(s)||
      !n.platformDeckAt||n.platformDeckAt!==s.platformDeckAt||n.group!==s.group||n.contact!==s.contact||
      !n.contact.advanceSupport||!n.contact.interaction)return
   if(!doors.every(d=>d.group===n.group&&d.contact===n.contact&&d.platformDeckAt===n.platformDeckAt&&d.aboveGround))return
   const names=n.group.children.map(c=>c.name)
-  if(doors.length===4&&!names.includes('Kalasatama B · REDI Sköne C · Stadi D'))return
+  if(expanded&&!names.includes('Kalasatama B · REDI Sköne C · Stadi D'))return
   if(!names.includes('Kalasatama A: north public lift shaft')||
      !names.includes('Kalasatama A: south public lift shaft'))return
   return doors
