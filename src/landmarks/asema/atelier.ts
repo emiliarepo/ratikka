@@ -1,3 +1,4 @@
+import {paintedGeometry} from '../../view/panels.js'
 import * as T from 'three'
 
 // Wall coordinates are metres right, up and out, as seen from the street.
@@ -10,7 +11,7 @@ export const noise=(i: number)=>.5+.5*sin(78.23*sin(17.553*i+.3))
 
 export type Point3 = readonly [x: number,y: number,z: number,shade?: number]
 export type LoftSlice = readonly [x: number,y: number,z: number,radius: number,depth?: number]
-interface Batch {xyz: number[]; rgb: number[]; idx: number[]}
+interface Batch {xyz: number[]; rgb: number[]; idx: number[]; panels:number[]}
 
 export function atelier(group: T.Group){
   const parts=new Map<string,Batch>(), tint=new T.Color()
@@ -20,17 +21,18 @@ export function atelier(group: T.Group){
   function batch(name: string): Batch{
     const existing=parts.get(name)
     if(existing)return existing
-    const created: Batch={xyz:[],rgb:[],idx:[]}
+    const created: Batch={xyz:[],rgb:[],idx:[],panels:[]}
     parts.set(name,created)
     return created
   }
   function face(c: number,a: Point3,b: Point3,d: Point3,e: Point3 | null=null,layer='stone'){
-    const {xyz,rgb,idx}=batch(layer),i=xyz.length/3
+    const {xyz,rgb,idx,panels}=batch(layer),i=xyz.length/3
     tint.setHex(c)
     for(const [x,y,z,k=1] of e?[a,b,d,e]:[a,b,d]){
       xyz.push(ox+x*u-z*v,y,oz+x*v+z*u)
       rgb.push(tint.r*k,tint.g*k,tint.b*k)
     }
+    if(e)panels.push(idx.length)
     idx.push(i,i+1,i+2)
     if(e)idx.push(i,i+2,i+3)
   }
@@ -69,15 +71,11 @@ export function atelier(group: T.Group){
       else face(c,p(lower,a),p(upper,a),p(upper,b),lower[3]?p(lower,b):null,layer)
     }
   }
-  function finish(){
+  function finish(mode:'render'|'solids'='render'){
     const materials: Partial<Record<string,T.MeshLambertMaterial>>={}
-    for(const [name,{xyz,rgb,idx}] of parts){
-      const geo=new T.BufferGeometry()
-      geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-      geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-      geo.setIndex(idx)
-      geo.computeVertexNormals()
+    for(const [name,{xyz,rgb,idx,panels}] of parts){
       const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+      const geo=paintedGeometry({p:xyz,c:rgb,i:idx},mode==='render'?panels:[],mat)
       const mesh=new T.Mesh(geo,mat)
       mesh.name='Asema · '+name
       mesh.castShadow=mesh.receiveShadow=name==='stone'

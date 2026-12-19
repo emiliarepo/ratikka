@@ -277,12 +277,13 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
       const {panel}=kit.wall(a,b,(x-a)/length,(z-b)/length)
       const count=bays(i,length),span=length/count
       const width=[.81,.51,.46,.32,.32,.54][i]
-      for(const u of [width/2,length-width/2])panel(u,width,18,top-.38,.29,.29,finishes[i])
+      // Start above the soffit and seat the mullions 3 cm into the cap.
+      for(const u of [width/2,length-width/2])panel(u,width,18.03,top-.35,.29,.29,finishes[i])
       const balcony=(i===5&&j===4)||(i===2&&j===3)||(i===1&&j===2)||(i===3&&j===2)
       for(let k=1;k<count;k++){
         if((balcony&&k%3!==0)||(i===5&&j===3&&k%2!==0))continue
         const w=i===0||k%3===0?width:width*.46
-        panel(k*span,w,18,top-.38,.18,.18,finishes[i])
+        panel(k*span,w,18.03,top-.35,.18,.18,finishes[i])
       }
       if(balcony||i===0||i===5||i===3){
         for(let k=1;k<floors;k++){
@@ -291,7 +292,7 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
         }
       }
       if(i===5||i===0){
-        panel(length/2,length,18,19.12,.32,.32,chalk)
+        panel(length/2,length,18.03,19.12,.32,.32,chalk)
         panel(length/2,length,18.97,19.19,.33,.38,0x829396)
       }
       if(i===4)continue
@@ -361,11 +362,11 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
   kit.flush('Bryga – katokset ja runko',610,'openEnds')
   if(streetA)solids.push([rect(-36,-24,15,22),-1,10.5])
   else{
-    box(-36,-24,12.6,22,-1,10.5,glass,retail)
+    box(-36,-24,12.6,22,-1,10.53,glass,retail)
     solids[solids.length-1]=[rect(-36,-24,15,22),-1,10.5]
   }
   box(-36,-24,15,22,18.42,18.9,steel)
-  box(-41,-17,5,8,-1,10.5,stone,screen)
+  box(-41,-17,5,8,-1,10.53,stone,screen)
   // The metro stays under its own lower sound enclosure between the two
   // pedestrian bridges, clear of the higher planted deck to the south.
   box(20,-22.14,31,18.86,17.87,18.42,steel,0,0x97a8a9)
@@ -374,16 +375,17 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
     box(x,z,11,16,y,y+.23,steel)
     for(let i=0;i<5;i++)box(x+.4,z+.4+3.1*i,10.2,2.7,y+.23,y+.65,glass,station)
   }
-  // Street piers and platforms remain in the static shadow batch.
+  // Flare the piers below the 10.44 m beams. Seat the platform bases
+  // inside the metro slab without moving the boarding surface.
   for(const x of [-23,14]){
     for(const z of [1,16,31]){
-      box(x,z,1.55,3,-1,10.55,stone)
-      box(x-.8,z-.7,3.15,4.4,10.55,11.415,stone)
+      box(x,z,1.55,3,-1,10.41,stone)
+      box(x-.8,z-.7,3.15,4.4,10.41,11.415,stone)
     }
   }
   // The playable platforms supply their own uninterrupted wearing surface.
   if(daylight){
-    const platform=(a:number,b:number,l:number,r:number)=>prism(rect(a,l,b-a,r-l),11.91,13.3,stone,0,stone,undefined,true)
+    const platform=(a:number,b:number,l:number,r:number)=>prism(rect(a,l,b-a,r-l),11.88,13.3,stone,0,stone,undefined,true)
     if(streetA){
       // This aperture is outside the boarding edge and follows the stair
       // shoulder up through the native north deck's 1.39 m thick slab.
@@ -392,11 +394,11 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
       platform(-22.95,51,-22.55,-17.63)
     }else platform(-77,51,-22.55,-17.63)
     platform(-77,51,-10.42,-5.47)
-  }else for(const z of [-22.55,-10.07])box(-77,z,128,4.6,11.91,13.25,stone)
+  }else for(const z of [-22.55,-10.07])box(-77,z,128,4.6,11.88,13.25,stone)
   // Skylights above the two platforms flank a solid acoustic ceiling.
   box(-77,-18.27,97,8.52,17.87,18.42,0x8c9393)
   for(const z of [-22.95,-9.75])box(-77,z,97,4.68,17.89,18.02,0x9ab3bb,light)
-  for(const x of [-68,-48,14])box(x,-16,1.8,5,-1,10.5,stone)
+  for(const x of [-68,-48,14])box(x,-16,1.8,5,-1,10.53,stone)
   const metroShell=batch('Kauppakeskus ja Bryga')
   const decks=passages(group,streetA,southLift,extended)
 

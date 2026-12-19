@@ -48,9 +48,9 @@ test('Eliel keeps its office façades, rail supports, window tint and sign atlas
     hash.update(bytes(geometry.index.array))
     return [mesh.name,hash.digest('hex'),mesh.castShadow,mesh.receiveShadow,material.type,material.color.toArray()]
   })
-  // Original geometry buffers and light colors at a matching dusk sample.
+  // Geometry buffers after panel clipping and light colors at a matching dusk sample.
   assert.deepEqual(actual,[
-    ['Kiviverhous ja runko','0284ca96acbe55c37a0b96deed6dfafc20d3a5350a419d3b034be9060a6880f3',true,true,'MeshPhongMaterial',[1,1,1]],
+    ['Kiviverhous ja runko','6e5ee13d8220517d80183c5dffba806768e6830d80a1b245c2d4acc974156fde',true,true,'MeshPhongMaterial',[1,1,1]],
     ['Lasiseinät ja ikkunat','2a206113bc1a94dab4b713a7862f243b8472fc0e5d3d4c1ccd17f005a9293461',false,true,'MeshPhongMaterial',[1,1,1]],
     ['Sisäänkäynnin valot','9c1042b04645db3bdca80b24dd6fb1e4c5c93c7dd1603ffd218c93d262b427ad',false,true,'MeshBasicMaterial',[.8648,.8648,.8648]],
     ['Elielinaukio 5 • opasteet','48719fca2dfa638b5fc37935b1aa15c1703a22bedea07326be727f07d7f268a4',false,true,'MeshBasicMaterial',[1.0166,1.0166,1.0166]],

@@ -31,7 +31,7 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false,streetA=false
     west.panel(((southLift?3.65:2)+liftShoulder)/2,liftShoulder-(southLift?3.65:2),9.9,10.44,.42,3.11,graphite)
     west.panel((liftShoulder+24)/2,24-liftShoulder,9.9,10.44,.42,1.96,graphite)
   }else if(southLift)west.panel((3.65+24)/2,24-3.65,9.9,10.44,.42,3.11,graphite)
-  else west.panel(13,22,9.9,10.44,.42,3.11,graphite)
+  else west.panel(13,21.94,9.9,10.44,.42,3.11,graphite)
   if(southLift)west.panel((2+3.65)/2,3.65-2,9.9,10.44,.42,1.11,graphite)
   west.lamp(13,21.6,9.85,9.91,.36,.15,0xffe6be)
   west.label(13.71,1.05,7.99,9.04,.22,'metro')
@@ -50,7 +50,7 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false,streetA=false
         end.panel(6.75,1.5,-.01,10.495,.04,.04,brick)
       }else end.panel((b+7.5)/2,7.5-b,-.01,10.495,.04,.04,brick)
       for(const u of [a,b])part(-28.5-u,5.2425,-24.141,.019,10.505,.246,brick)
-    }else end.panel(0,15,-.01,10.495,.04,.04,brick)
+    }else end.panel(0,15.08,-.01,10.495,.04,.04,brick)
     end.panel(0,5.1,4,10.38,.09,.13,graphite)
     end.pane(0,4.82,4.23,10.22,.14,.04,0x79a0b7)
     for(let i=0;i<5;i++)end.panel(0,5.04,4+i*1.31,4.07+i*1.31,.18,.11,steel)
@@ -62,7 +62,7 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false,streetA=false
     const outer=wall(-28.5,z,side,0),inner=wall(-28.5,z,-side,0)
     const northMouth=streetA&&side<0,southMouth=streetA&&southLift&&side>0
     const mouth=northMouth?[-5.42,extended?2.08:-3.08]:southMouth?[extended?-2.49:3.45,4.67]:undefined
-    const runs=mouth?[[-48.5,mouth[0]],[mouth[1],48.5]]:[[-48.5,48.5]]
+    const runs=mouth?[[-48.54,mouth[0]],[mouth[1],48.54]]:[[-48.54,48.54]]
     for(const [a,b] of runs){
       const u=(a+b)/2,w=b-a
       outer.pane(u,w,13.43,17.92,.025,.048,0x73a5ad)
@@ -71,14 +71,14 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false,streetA=false
       outer.panel(u,w,14.17,14.23,.12,.19,graphite)
     }
     if(mouth)outer.pane((mouth[0]+mouth[1])/2,mouth[1]-mouth[0],16.08,17.92,.025,.048,0x73a5ad)
-    outer.panel(0,97,17.72,17.92,.31,.53,white)
-    const sillRuns=extended?runs:[[-48.5,48.5]]
+    outer.panel(0,97.08,17.72,17.92,.31,.53,white)
+    const sillRuns=extended?runs:[[-48.54,48.54]]
     for(const [a,b] of sillRuns){
       outer.panel((a+b)/2,b-a,11.86,13.21,.17,.39,0xbcb2a2)
       outer.panel((a+b)/2,b-a,11.84,12.02,.24,.34,steel)
     }
     for(const [a,b] of runs)outer.panel((a+b)/2,b-a,13.19,13.31,.35,.37,aluminium)
-    outer.panel(0,97,17.91,18.05,1.45,1.55,aluminium)
+    outer.panel(0,97.08,17.91,18.05,1.45,1.55,aluminium)
     for(let i=0;i<=48;i++){
       const u=97*(i/48-.5)
       const openOuter=!!mouth&&u>=mouth[0]-.06&&u<=mouth[1]+.05
@@ -206,7 +206,7 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false,streetA=false
   // Crash parapet, drainage shadow, expansion joints and acoustic screen.
   const fascia=wall(-9,35,1,0)
   for(const [y,h,out,color] of [[10.49,.18,.04,steel],[10.67,.745,.19,concrete],[11.41,.2,.27,white],[12.52,.17,.31,steel],[13.61,.14,.18,white],[15.18,.09,.05,graphite]]){
-    fascia.panel(0,58,y,y+h,out,.38,color)
+    fascia.panel(.02,58.04,y,y+h,out,.38,color)
   }
   fascia.pane(0,58,13.73,15.18,.03,.05,0x6a8b90)
   for(let i=0;i<=24;i++){

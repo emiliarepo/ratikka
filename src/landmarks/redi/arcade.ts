@@ -27,9 +27,8 @@ function logo(wall:Wall,facet:Facet,u:number,y:number,size:number,out:number){
 function lobby(wall:Wall,facet:Facet,u:number,y:number,metro:boolean){
   const {panel,lamp,pane,label}=wall
   const half=metro?2.54:4.48,top=metro?9.8:10.1
-  // Recessed lobby, luminous perimeter and glazed vestibule. The closed
-  // threshold is on the survey footprint, with all reveals behind the doors.
-  panel(u,half*2,y-.18,y+.03,0,2.4,0x726f68)
+  // The sill projects 3 cm past the jambs on both faces.
+  panel(u,half*2,y-.18,y+.03,.03,2.46,0x726f68)
   panel(u,half*2,y,top,-2.14,.11,0x344348)
   for(let k=-2;k<=2;k++){
     panel(u+k*half*.39,half*.36,y+.2,y+3.45,-1.98,.08,k%2?0xa5805c:0x618087)
@@ -120,7 +119,7 @@ export function arcade({wall,flush,sheet,part}:Kit,facet:Facet,streetA=false,ext
     }
     for(const d of [-1,1]){
       const entry=wall(100,d<0?4:10,d,0)
-      entry.panel(0,14,7.56,7.98,.094,.28,frame)
+      entry.panel(0,14.08,7.56,7.98,.094,.28,frame)
       for(let j=0;j<9;j++)entry.lamp((j-4)*1.57,1.41,7.68,7.754,.119,.28,cream)
       const street=wall(d<0?107:93,0,0,-d)
       for(const [a,b] of [[-37,-24],[-14,2],[13,43],[55,71]]){
@@ -142,17 +141,17 @@ export function arcade({wall,flush,sheet,part}:Kit,facet:Facet,streetA=false,ext
       const pitch=(b-a)/8
       for(let j=0;j<=8;j++){
         const z=a+j*pitch
-        part(100,y,z,hi-lo,.36,.19,zinc)
+        part(100,y,z,hi-lo+.08,.36,.19,zinc)
         if(j===8)break
         sheet([lo,y+.2,z],[lo,y+.2,z+pitch],hi-lo,0x829eaa)
-        for(const d of [1,2,3])part(100,y+.14,z+d*pitch/4,hi-lo,.067,.068,frame)
+        for(const d of [1,2,3])part(100,y+.14,z+d*pitch/4,hi-lo+.08,.067,.068,frame)
       }
       for(let x=lo;x<=hi;x+=2)part(x,y+.13,(a+b)/2,.063,.078,b-a,frame)
       for(const side of [-1,1]){
         const face=wall(side<0?hi:lo,0,0,-side)
         for(let i=0;i<11;i++){
           const f=10.4+i*.428
-          face.panel(-side*(a+b)/2,b-a,f,f+.41,.06,.12,i%3===1?rust:0x874934)
+          face.panel(-side*(a+b)/2,b-a+.08,f,f+.41,.06,.12,i%3===1?rust:0x874934)
         }
       }
     }
@@ -199,7 +198,8 @@ export function arcade({wall,flush,sheet,part}:Kit,facet:Facet,streetA=false,ext
       if(i%4===1)label(u,pitch*.87,6.35,7.04,.16,i%8===1?key:'shop')
     }
     const u=(a+b)/2
-    panel(u,b-a,8.34,10.45,.1,2.52,0x70412f)
+    const start=a===-68?a-.03:a
+    panel((start+b)/2,b-start,8.34,10.45,.1,2.52,0x70412f)
     for(let i=0;i<count*3;i++)panel(a+(i+.5)*pitch/3,.067,8.46,10.42,.22,.15,0x9c5e40)
     panel(u,b-a,8.16,8.37,2.35,2.65,ink)
     panel(u,b-a,8.36,8.45,2.41,2.45,zinc)
@@ -225,7 +225,7 @@ export function arcade({wall,flush,sheet,part}:Kit,facet:Facet,streetA=false,ext
       panel(i,.057,10.42,top,.47,.23,pale?cream:0x572f28)
       if(pale)for(const d of [.32,.66,1.02,1.32])panel(i+d,.042,10.42,top,.43,.16,0xd4d7cc)
     }
-    for(const h of [10.48,top-.22])panel((start+end)/2,end-start,h,h+.19,.52,.56,frame)
+    for(const h of [10.48,top-.22])panel((start+end)/2,end-start+.08,h,h+.19,.52,.56,frame)
     const center=end===0?-5:north?-62.7:80.8
     logo(face,facet,center,top-2.95,2.09,.61)
     for(const [i,key] of (['fashion','sport','pharmacy','grocery','shop'] as const).entries()){
@@ -271,7 +271,7 @@ export function arcade({wall,flush,sheet,part}:Kit,facet:Facet,streetA=false,ext
         upper.panel(u,pitch-.57,y-.13,y+.05,.59,.63,cream)
       }
     }
-    upper.panel(width/2,width,top-.24,top,.51,.63,frame)
+    upper.panel(width/2,width+.08,top-.24,top,.51,.63,frame)
   }
   flush('Hermannin rantatie – katutaso',480)
 }

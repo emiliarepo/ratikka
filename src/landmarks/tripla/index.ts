@@ -225,7 +225,7 @@ function mall(g: Atelier){
   }
 }
 
-export function createTripla(rows?: ForecourtRows){
+export function createTripla(rows?: ForecourtRows,mode:'render'|'solids'='render'){
   const group=new T.Group()
   group.name='Pasila · Böle'
   group.position.set(-700,0,-3133)
@@ -247,7 +247,7 @@ export function createTripla(rows?: ForecourtRows){
     g.loft([[x,36.16,z,.42],[x,36.38,z,.48]],0xffdb9d,20,'lamp')
   }
   ratapihantie(g)
-  const update=light(g.finish())
+  const update=light(g.finish(mode))
   for(const mesh of group.children)mesh.name=mesh.name.replace('Asema','Tripla')
   update()
   function dispose(){

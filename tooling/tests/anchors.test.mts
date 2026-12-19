@@ -33,6 +33,14 @@ test('an open span over a passage is legal, a column within the passage is not',
   assert.equal(checkAnchors(root,[passage],()=>23).findings[0].status,'obstruction')
 })
 
+test('the Tripla podium bears on the east wall through the shared 30 m plane',t=>{
+  const tripla=createTripla(undefined,'solids')
+  t.after(()=>tripla.dispose())
+  const {samples}=checkAnchors(tripla.group,[{...bearing,u:76.3,v:-130}],()=>23)
+  assert.equal(samples[0].base,22.35)
+  assert.equal(samples[0].status,'supported')
+})
+
 test('Ratapihantie has a continuous wall, except at the mapped Opastinsilta passage',t=>{
   const tripla=createTripla()
   t.after(()=>tripla.dispose())

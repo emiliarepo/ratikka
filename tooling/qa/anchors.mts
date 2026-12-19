@@ -81,7 +81,9 @@ export function triplaAnchors(city=new URL('../web/city/',import.meta.url)){
   if(!bridge||!rail)throw Error('Missing station surface providers')
   ground.pasila=bridge
   ground.rata=rail
-  const tripla=createTripla(paths.pasila.rows)
+  // Clipping the buried contact at 30 m removes the podium's bottom face.
+  // Trace the closed solids before rendering assigns the shared face to the wall.
+  const tripla=createTripla(paths.pasila.rows,'solids')
   try{
     const anchors:Anchor[]=[]
     for(let v=-140;v<=-42;v++){
