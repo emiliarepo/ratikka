@@ -12,7 +12,7 @@ const canvas=(f:(g:Canvas)=>void)=>typeof document!=='undefined'?paint(512,512,f
 const project=([x,,z]:Point):[number,number]=>[x/4,(z+1)/4]
 
 function lining(g:Canvas){
-  g.fillStyle='#997b59';g.fillRect(0,0,512,512)
+  g.fillStyle='#917a62';g.fillRect(0,0,512,512)
   for(let i=0;i<512;i++){
     g.fillStyle='rgba(80,57,38,'+(.055+.05*Math.sin(i*i))+')'
     g.fillRect(i,0,1,512)
@@ -35,6 +35,21 @@ function lining(g:Canvas){
   for(const [r,c] of [[18,'#61544b'],[15,'#2a2523'],[11,'#705f51'],[9,'#443c36']] as const){
     g.beginPath();g.fillStyle=c;g.arc(223,227,r,0,Math.PI*2);g.fill()
   }
+}
+
+export function kioskSign(g:Canvas,y:number){
+  g.save()
+  g.translate(0,y)
+  g.fillStyle='#ffdc20';g.fillRect(0,0,1024,144)
+  g.fillStyle='#0c296d';g.fillRect(0,15,1024,114)
+  for(const [radius,colour] of [[71,'#14347e'],[60,'#ffec61']] as const){
+    g.fillStyle=colour;g.beginPath();g.arc(169,72,radius,0,Math.PI*2);g.fill()
+  }
+  g.textBaseline='middle';g.textAlign='center'
+  g.scale(1.63,1)
+  g.fillStyle='#203e8e';g.font='bold 112px Arial';g.fillText('R',104,79,64)
+  g.fillStyle='#fffef4';g.font='bold 109px Arial';g.fillText('kioski',368,76)
+  g.restore()
 }
 
 export function hakaniemiWindows(g:Canvas){
@@ -61,7 +76,7 @@ export function hakaniemiWindows(g:Canvas){
 export function marketFinishes(){
   const floor=canvas(g=>{
     const {stone}=terrazzo()
-    g.fillStyle='#b8b2a7';g.fillRect(0,0,512,512)
+    g.fillStyle='#bfb9ae';g.fillRect(0,0,512,512)
     g.globalAlpha=.19;g.drawImage(stone.image,0,0);stone.dispose()
     g.globalAlpha=1
     for(let i=0;i<512;i+=128){
@@ -75,7 +90,7 @@ export function marketFinishes(){
   })
   const ceiling=canvas(lining),shop=canvas(hakaniemiWindows),rib=canvas(g=>{
     for(let i=0;i<512;i++){
-      const n=Math.floor(212+Math.sin(i*Math.PI/8)*14)
+      const n=Math.floor(182+Math.sin(i*Math.PI/8)*25)
       g.fillStyle='rgb('+n+','+n+','+(n-7)+')';g.fillRect(i,0,1,512)
     }
     g.fillStyle='#686866'
@@ -109,10 +124,20 @@ export function marketShops(q:Batch,{bay,glass}:Finishes,y:number){
       const retail=kiosk||cafe||side===1&&i>=12&&i<=19||side===-1&&x>253&&x<260
       if(cafe){
         pane(x,l,.17,2.66,-1.45,0x604c40,[.24,.33,.79,.53])
-        pane(x,l,0,.79,-.46,0x966d42)
+        pane(x,l,0,.87,-.46,0x70462c)
+        for(let j=0;j<7;j++){
+          const base=.055+.116*j
+          pane(x,l,base,base+.107,.153,j%3===0?0x91694c:0x856044,[.58,.74,1.08,.94])
+        }
+        box(m,y+.848,z+.148,w,.063,.133,charcoal)
+        box(m,y+.908,z+.131,w,.028,.102,0x816b5e)
+        for(let j=0;j<4;j++)box(x+j*w/4,y+.924,z+.124,.026,1.967,.036,charcoal)
+        for(let j=0;j<5;j++)box(m,y+1.14+j*.363,z+.126,w,.033,.039,charcoal)
         box(m,y+.732,z-side*.43,w,.078,.26,charcoal)
         for(let k=0;k<4;k++)box(x+(k+.5)*w/4,y+.81,z-side*.52,.082,.128,.021,k%2?0x734834:0xf9dd9a)
-        box(m,y+1.94,z-side*.71,.28,.112,.28,0xffc478)
+        box(m,y+1.861,z-side*.71,.312,.127,.312,0x5e493d)
+        box(m,y+1.846,z-side*.71,.289,.036,.289,0xffd690)
+        box(m,y+1.987,z-side*.71,.158,.066,.158,0x3b342e)
         box(m,y+2.052,z-side*.71,.02,.848,.02,steel)
       }else if(retail){
         const palette=[0xefb95d,0xcac1ab,0xb64439,0x677c8e,0x658465,0xa77b65,0x336079]
@@ -123,13 +148,33 @@ export function marketShops(q:Batch,{bay,glass}:Finishes,y:number){
           if(!door||row<2)pane(x,l,base-.034,base,depth+.07,steel)
           for(let j=0;j<7;j++){
             const start=x+j*w/7,c=palette[(row*4+j*3+i)%7],top=base+.23+.06*((i+j+row)%2)
-            if(!door||row<2)pane(start+.018,start+w/7-.02,base,top,depth,c,[.37,.47,1.19,1.05])
+            if(!door||row<2){
+              pane(start+.018,start+w/7-.02,base,top,depth,c,[.37,.47,1.19,1.05])
+              pane(start+.022,start+w/7-.026,base+.072,base+.116,depth+.005,0xcdc6b7)
+            }
           }
         }
         pane(x+.06,l-.06,2.09,2.176,-1.22,0xfffedf)
         if(kiosk){
           pane(x,l,2.236,2.719,.18,0x202935)
-          pane(x+.01,l-.01,2.29,2.61,.192,0xffda19)
+          pane(x,l,2.29,2.61,.192,0xffda19,[.94,.97,.63,.61])
+          pane(x,l,2.614,2.69,.195,0x403629)
+          if(!door){
+            pane(x,l,.109,.275,.154,0x154e83)
+            pane(x,l,.106,.129,.159,0x386694)
+          }
+          if(i===0||i===5){
+            const left=m-.385,right=m+.385
+            pane(left,right,.595,2.011,.168,0x161e26)
+            pane(left+.039,right-.039,.634,1.976,.181,0x1b2b40,[.62,.76,1.54,1.61])
+            for(let k=0;k<4;k++){
+              const a=m-.245+k*.119
+              pane(a,a+.114,.965,1.417-.063*(k%2),.189,k%2?0xa64b31:0xf5c680)
+              pane(a,a+.114,1.09,1.13,.192,0xffffed)
+            }
+            for(const h of [1.476,1.562,1.648])pane(m-.219,m+.219,h,h+.044,.188,white)
+            pane(m-.16,m+.16,.755,.833,.189,0xf5d737)
+          }
           pane(x+.02,l-.02,2.255,2.282,.192,0xfffcd2)
         }
         if(door){
@@ -152,6 +197,13 @@ export function marketShops(q:Batch,{bay,glass}:Finishes,y:number){
         pane(x,l,0,2.9,.05,0x497587,[.02,.06,.47,.23],glass)
         pane(x+.067,l-.045,1.93,1.97,.055,0xadc3d4,[.37,.42,.81,.63],glass)
       }
+      if(i===0&&cafe){
+        for(let j=0;j<9;j++){
+          const p=(u:number,h:number,r:number):Point=>[x-r*Math.cos(u*Math.PI/18),y+h,z+r*Math.sin(u*Math.PI/18)]
+          for(const [h,t,r,c] of [[.01,.851,.159,0x816047],[.851,.93,.196,charcoal],[.93,2.87,.129,0x262525],[2.87,3.02,.244,charcoal]])
+            q.quad(p(j,h,r),p(j+1,h,r),p(j+1,t,r),p(j,t,r),c,[.44,.67,1.11,1.23])
+        }
+      }
       box(x,y,z+side*.079,.058,3.04,.115,charcoal)
       pane(x,x+.016,.05,2.9,.143,steel)
       box(m,y,z+side*.079,w,.108,.103,steel)
@@ -162,6 +214,10 @@ export function marketShops(q:Batch,{bay,glass}:Finishes,y:number){
       const color=0x9f9884,l=.12+start*.9,r=.12+end*.9
       glass.quad(p(a,.002,start),p(b,.002,start),p(b,.002,end),p(a,.002,end),color,[l,l,r,r])
     }
+  }
+  for(const [x,z,width,depth] of [[238,-1073.91,3.64,2.59],[197.13,-1064.03,5.97,1.12]]){
+    box(x,y+.001,z,width,.002,depth,0x35383c)
+    for(let i=1;i<width/.57;i++)box(x-width/2+i*.57,y+.003,z,.013,.001,depth,0x525458)
   }
   for(const x of [230.6,238.4,246.2,254,261.8])columns.push([x,-1080.38])
   for(const [x,z] of columns){
@@ -185,6 +241,21 @@ export function marketShops(q:Batch,{bay,glass}:Finishes,y:number){
     const z=x<227?-1079.3:-1076.75,w=x<227?13.38:8.33
     box(x,h-.087,z,.22,.077,w,charcoal)
     q.quad([x-.026,h-.089,z-w/2],[x+.026,h-.089,z-w/2],[x+.026,h-.089,z+w/2],[x-.026,h-.089,z+w/2],white)
+  }
+  const wall=(d:number,t:number,w:number,r:number,z:number,c:number)=>{
+    const at=(u:number,h:number):Point=>[210.4-.775*u+.632*z,y+h,-1082+.632*u+.775*z]
+    q.quad(at(d,t),at(d+w,t),at(d+w,t+r),at(d,t+r),c)
+  }
+  wall(0,.106,21,.037,.021,steel)
+  for(let j=0;j<2;j++){
+    const d=1.73+j*13.8
+    wall(d,.564,.846,1.229,.042,steel)
+    wall(d+.028,.59,.79,1.174,.051,0xedece8)
+    wall(d+.63,1.04,.028,.16,.064,charcoal)
+    wall(d+.094,1.544,.43,.105,.065,0xb3392f)
+    wall(d+.956,1.318,.311,.336,.046,0xbc342c)
+    wall(d+1.062,1.37,.092,.181,.053,white)
+    wall(d+1.031,1.546,.1,.036,.053,white)
   }
   for(let i=0;i<9;i++){
     box(211.13+i*1.869,y,-1085.96,.044,3.05,.094,steel)
@@ -314,12 +385,13 @@ export function marketEntrances(q:Batch,{glass}:Finishes,signs:ReturnType<typeof
 }
 
 export function marketBoards(group:Group,q:Batch,y:number,dY:number,eY:number){
-  const labels=['D','E','lift','shops','work','notice','cafe','kiosk','street-D','street-E','to-D','to-E'] as const
+  const labels=['D','E','lift','shops','work','notice','cafe','kiosk','street-D','street-E','to-D','to-E','escape'] as const
   type Label=typeof labels[number]
   const atlas=typeof document==='undefined'?undefined:paint(1024,144*labels.length,c=>{
     labels.forEach((s,i)=>{
       const t=144*(labels.length-i-1)
-      if(s==='notice'){
+      if(s==='escape')signSymbol(c,'escapeUp',0,t,1024,144)
+      else if(s==='notice'){
         c.fillStyle='#ffde33';c.fillRect(0,t,1024,144)
         c.fillStyle='#1f2020';c.textAlign='center';c.textBaseline='middle'
         c.save();c.scale(4,1);c.font='bold 30px Arial'
@@ -332,11 +404,12 @@ export function marketBoards(group:Group,q:Batch,y:number,dY:number,eY:number){
         c.font='bold 59px Arial'
         c.fillText('Ei kulkua metroon  ·  Metro A / B',512,t+42,963)
         c.font='46px Arial';c.fillText('Ingen passage till metron',512,t+106)
-      }else if(s==='kiosk'||s==='cafe'){
-        c.fillStyle=s==='cafe'?'#181614':'#004483';c.fillRect(0,t,1024,144)
-        c.fillStyle=s==='cafe'?'#cadac7':'#ffffff';c.textAlign='center';c.textBaseline='middle'
-        c.font=s==='cafe'?'bold 92px Georgia':'bold 120px Arial'
-        c.fillText(s==='cafe'?'ESPRESSO HOUSE':'R-kioski',512,t+79,967)
+      }else if(s==='kiosk')kioskSign(c,t)
+      else if(s==='cafe'){
+        c.fillStyle='#181614';c.fillRect(0,t,1024,144)
+        c.fillStyle='#cadac7';c.textAlign='center';c.textBaseline='middle'
+        c.font='bold 92px Georgia'
+        c.fillText('ESPRESSO HOUSE',512,t+79,967)
       }else if(s==='shops'){
         stationName(c,t,72,'Hakaniemi','Hagnäs')
         exitBoard(c,t+72,72,[...hakaniemiTramStops,['tram']],'←',0,512,66)
@@ -379,7 +452,12 @@ export function marketBoards(group:Group,q:Batch,y:number,dY:number,eY:number){
   face('shops',219.5,y+2.371,-1080.052,7.36,.573,-1,0)
   face('work',219.5,y+2.385,-1079.889,3.82,.548,1,0)
   face('kiosk',219.5,y+2.237,-1072.899,2.09,.47,-1,0)
-  face('cafe',231,y+2.31,-1080.687,3.22,.393,1,0)
+  face('cafe',231,y+.294,-1080.687,3.22,.393,1,0)
+  for(const [x,z,dx,dz] of [[209.49,-1073.42,.63,.777],[229.87,-1076.7,0,1]]){
+    q.box(x,y+2.945,z,.04,.109,.04,charcoal)
+    face('escape',x,y+2.71,z,.416,.228,dx,dz)
+    face('escape',x,y+2.71,z,.416,.228,-dx,-dz)
+  }
   face('work',218.7,y+1.37,-1085.9,3.43,.67,1,0)
   face('work',264.92,y+1.37,-1076.77,3.43,.67,0,1)
   const dispose=b.finish(group)

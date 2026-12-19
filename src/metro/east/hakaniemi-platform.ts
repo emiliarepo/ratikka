@@ -9,23 +9,34 @@ const seats=[13,21,35,45,56,66,111,121]
 const panels=[17,40,61,116],displays=[28,51,69,127]
 
 function terrazzo({frame:{world,length,half},maps,group,dots}:PlatformInterior){
-  const stone=Batch.platformFloor(world,maps.floor,([x,,z])=>[x/2.95,z/2.95])
+  const tile=paint(512,512,c=>{
+    c.drawImage(maps.floor.image,0,0)
+    c.globalAlpha=.68;c.drawImage(maps.stone.image,0,0)
+    c.fillStyle='#504d4944'
+    for(let i=0;i<512;i+=64){
+      c.fillRect(i,0,1.22,512)
+      c.fillRect(0,i,512,1.22)
+    }
+  })
+  const stone=Batch.platformFloor(world,tile,([x,,z])=>[x/2.42,z/2.42])
   function light([x,,z]:Point){
     const d=half(x)-Math.abs(z)
-    const glow=.46*Math.exp(-((d-1.42)**2)/.71)+.095*Math.cos(x*1.075)**6
+    const glow=.61*Math.exp(-((d-1.42)**2)/1.21)+.073*Math.cos(x*1.075)**6
+    const lightBox=Math.max(...displays.map(u=>Math.exp(-((x-u)**2/.63+(Math.abs(z)-1.12)**2/1.82))))
     const contact=(u:number,w:number,r:number)=>Math.exp(-((Math.max(0,Math.abs(x-u)-w)/.44)**2+(z/r)**2))
     const shade=Math.max(...seats.map(u=>contact(u,1.4,.74)),...panels.map(u=>contact(u,1.5,.27)),
       ...displays.map(u=>contact(u,.22,.71)),contact(92.6,6.7,1.84))
-    return (.453+.175*Math.min(1,Math.abs(z)/2)+glow)*(1-.68*shade)
+    return (.299+.29*Math.min(1,Math.abs(z)/2.69)+glow+.26*lightBox)*(1-.68*shade)
   }
   const bands=[0,.58,.68,.9,1.42,2,2.77,3.54,4.16,4.51,4.8,5]
   for(const s of sides)for(let i=0;i<270;i++)for(let j=1;j<bands.length;j++){
     const p=(u:number,k:number):Point=>[u*length/270,0,s*(k===bands.length-1?0:half(u*length/270)-bands[k])]
     const a=p(i,j-1),b=p(i+1,j-1),c=p(i+1,j),d=p(i,j)
     const material=j===2?dots:stone
-    material.quad(a,b,c,d,j===1?0xfffdfa:j===2?0xffeb74:0xd9d8d5,[a,b,c,d].map(light),.84,.5)
+    material.quad(a,b,c,d,j===1?0xfffdfa:j===2?0xffeb74:0xe9e8e4,[a,b,c,d].map(light),.84,.5)
   }
-  return stone.finish(group)
+  const finish=stone.finish(group)
+  return ()=>{finish();tile.dispose()}
 }
 
 function furniture({solid,sign,block,boards,high}:PlatformInterior){
@@ -97,14 +108,14 @@ function furniture({solid,sign,block,boards,high}:PlatformInterior){
 
 function vault({frame:{world,length},solid,group}:PlatformInterior){
   const slats=paint(64,512,c=>{
-    c.fillStyle='#242123';c.fillRect(0,0,64,512)
+    c.fillStyle='#161519';c.fillRect(0,0,64,512)
     for(let y=0;y<512;y+=32){
-      c.fillStyle='#aea79f';c.fillRect(0,y,64,20)
-      c.fillStyle='#d2cabe';c.fillRect(0,y,64,3)
+      c.fillStyle='#9d968e';c.fillRect(0,y,64,22)
+      c.fillStyle='#bdb5af';c.fillRect(0,y,64,3)
       c.fillStyle='#706b69';c.fillRect(0,y+19,64,3)
     }
   })
-  const roof=new Batch(world,slats,undefined,([x,,z])=>[x*.125,z/1.53])
+  const roof=new Batch(world,slats,undefined,([x,,z])=>[x*.125,z/1.63])
   const crest=(z:number)=>6.02-1.84*(z/9.7)**2
   for(const s of sides){
     for(let i=0;i<28;i++){
@@ -113,7 +124,7 @@ function vault({frame:{world,length},solid,group}:PlatformInterior){
       const cuts=i<10||s<0?[0,88,116,length]:[0,length]
       for(let j=0;j<cuts.length;j+=2){
         const a=cuts[j],b=cuts[j+1]
-        const shade=(v:number)=>.36+.24*Math.cos(v*.31)**2
+        const shade=(v:number)=>.292+.17*Math.cos(v*.31)**2
         roof.quad(p(a,z),p(b,z),p(b,d),p(a,d),0xfff8fa,[shade(z),shade(z),shade(d),shade(d)])
         for(let x=Math.ceil((a+.1)/5.8)*5.8;x<b;x+=5.8)
           solid.quad(p(x,z,.021),p(x+.035,z,.021),p(x+.035,d,.021),p(x,d,.021),ink)
@@ -172,7 +183,13 @@ function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Plat
       const y=j*256
       c.fillStyle=color;c.fillRect(0,y,512,256)
       if(j===0||j===1||j===4){
-        for(let i=0;i<3;i++)wave(y+28+i*78,j===4?navy:pale)
+        const tint=j===4?navy:pale
+        wave(y+189,tint)
+        c.fillStyle=tint
+        c.font='bold 54px Arial'
+        c.fillText(j===4?'HAKANIEMI':j===1?'HAGNÄS':'HELSINKI',53,y+95,399)
+        c.font='bold 35px Arial'
+        c.fillText(j===4?'KAUPPAHALLI':j===1?'SALUHALL':'KESÄ • SOMMAR',54,y+144,394)
       }else if(j===2){
         wave(y+190,navy)
         c.fillStyle=navy
@@ -234,14 +251,26 @@ function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Plat
     const n=46,r=3.63*s
     for(let i=0;i<n;i++){
       const a=i*length/n,b=(i+1)*length/n,m=(a+b)/2
-      box(m,3.26,r,b-a-.014,.62,1.89,0x7d7a7f)
+      box(m,3.26,r,b-a-.014,.62,1.89,0x888684)
+      box(m,3.249,r,b-a-.021,.011,1.77,0xaaa79f)
       const z=2.68*s
-      solid.quad([a,3.295,z],[b,3.295,z],[b,3.874,z],[a,3.874,z],0x77718c,[.97,.97,.56,.52])
+      const casing=(bottom:number,top:number,c:number,lo:number,hi:number)=>{
+        solid.quad([a,bottom,z],[b-.013,bottom,z],[b-.013,top,z],[a,top,z],c,[lo,lo,hi,hi])
+      }
+      casing(3.256,3.297,0xa9a4bb,.98,.46)
+      casing(3.297,3.319,ink,.73,.77)
+      casing(3.319,3.84,0x807797,.82,.39)
+      casing(3.84,3.884,0x605969,.21,.44)
       for(const k of sides){
         const u=r+k*.49
         for(let j=0;j<2;j++){
           const x=a+j*(b-a)/2+.026,y=x+(b-a)/2-.058
-          solid.quad([x,3.248,u-.211],[y,3.248,u-.211],[y,3.248,u+.211],[x,3.248,u+.211],white,[1.26,1.26,1.17,1.17])
+          const lamp=(v:number,h:number,c:number)=>{
+            solid.quad([x,h,u-v],[y,h,u-v],[y,h,u+v],[x,h,u+v],c)
+          }
+          lamp(.274,3.246,0x514f52)
+          lamp(.263,3.241,0xcac9c4)
+          lamp(.239,3.239,white)
         }
         if(m<97||m>108){
           const h=2.16-1.84*((r+.81*k)/9.7)**2
@@ -266,6 +295,14 @@ function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Plat
           const z=s*(i+.5)*.995
           box(.025,0,z,.06,3.56,.986,0xc5c5bd)
           box(.065,1.31,z,.032,.096,.986,0xd84627)
+          box(.061,.014,z,.038,.158,.986,0x696b6e)
+          box(.071,3.44,z,.042,.118,.986,0x424048)
+          box(.057,.158,z+s*.485,.026,3.32,.031,0x98989a)
+          for(const h of [.31,2.14,3.35])box(.075,h,z+s*.435,.019,.026,.026,ink)
+          for(let j=0;j<4;j++){
+            const l=z-.484+.241*j,r=l+.106
+            solid.quad([.086,1.31,l],[.086,1.31,r],[.086,1.406,r+.086],[.086,1.406,l+.086],white)
+          }
         }
         const a=s*2.34+1.64,b=s*2.34-1.64
         box(.064,1.59,2.34*s,.024,.57,3.34,ink)
