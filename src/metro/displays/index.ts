@@ -1,5 +1,6 @@
 import {fitText} from '../stations/wayfinding.js'
-import {CanvasTexture,Group,SRGBColorSpace} from 'three'
+import {clock as timeOfDay} from '../../core/route.js'
+import {CanvasTexture,Group,RepeatWrapping,SRGBColorSpace} from 'three'
 import {tapiolaId,tapiolaScreens} from '../tapiola/layout.js'
 import {dropOffOnly,dwell,type Adjustments,type MetroRoute,type MetroService} from '../service.js'
 import type {DepartureScreen,StreetPortal} from '../access/street-portal.js'
@@ -39,48 +40,39 @@ export function clockDial(c:CanvasRenderingContext2D,x:number,y:number,r:number,
   hand(minute*Math.PI/30,-13,72,6)
 }
 
-function paint(c:CanvasRenderingContext2D,rows:ReturnType<typeof departures>,minute:number){
-  c.fillStyle='#111820'
-  c.fillRect(0,0,1024,256)
-  clockDial(c,124,128,100,minute)
-  c.textBaseline='middle'
+const clockShare=312/1024
+function paint(c:CanvasRenderingContext2D,rows:ReturnType<typeof departures>,minute:number,platform:number){
+  c.fillStyle='#10121b';c.fillRect(0,0,1024,256)
+  c.fillStyle='#1b202b';c.fillRect(22,33,275,190)
+  clockDial(c,164,128,79,minute)
+  c.textAlign='left';c.textBaseline='middle'
+  c.font='bold 34px Arial';c.fillStyle='#fff'
+  c.fillText(String(platform),42,68)
+  c.fillStyle='#075cb2';c.fillRect(329,32,678,192)
   for(const [i,row] of rows.entries()){
-    const y=68+i*119
-    c.fillStyle=i?'#174b85':'#145797'
-    c.fillRect(250,y-58,766,116)
-    c.fillStyle='#f5fbff'
-    c.textAlign='left'
-    c.font='bold 54px Arial'
-    fitText(c,row.line,267,y,94)
-    const notice=row.last||row.dropOff
-    fitText(c,row.fi,368,y-20,notice?250:422)
-    c.font='38px Arial'
-    c.fillStyle='#d2eaff'
-    fitText(c,row.sv,368,y+28,notice?250:422)
-    if(notice){
-      c.font='bold 32px Arial'
-      fitText(c,row.dropOff?'Pääteasema':'Viimeinen',630,y-21,148)
-      fitText(c,row.dropOff?'Slutstation':'Sista',630,y+22,148)
+    const y=65+i*64
+    const notices=row.dropOff?['Pääteasema','Slutstation']:row.last?['Viimeinen','Sista']:undefined
+    c.fillStyle='#fff';c.font='bold 39px Arial';c.textAlign='left'
+    fitText(c,row.fi+' / '+row.sv,342,y,notices?327:498)
+    if(notices){
+      c.font='bold 23px Arial'
+      fitText(c,notices[0],687,y-13,151)
+      fitText(c,notices[1],687,y+13,151)
     }
-    c.textAlign='right'
-    c.font='bold 68px Arial'
-    c.fillStyle='#fff'
-    fitText(c,String(row.minutes),912,y+2,112)
-    c.font='36px Arial'
-    c.fillText('min',991,y+11)
+    c.textAlign='right';c.font='bold 40px Arial'
+    fitText(c,row.minutes>=60?timeOfDay(row.depart):row.minutes+' min',993,y,142)
   }
 }
 
 type Rows=ReturnType<typeof departures>
 function paintHall(c:CanvasRenderingContext2D,station:Station,next:Station[],rows:Rows,minute:number){
-  const day=(minute%1440+1440)%1440,pad=(v:number)=>String(v).padStart(2,'0')
   c.fillStyle='#005ba3';c.fillRect(0,0,1024,576)
   c.fillStyle='#044e8e';c.fillRect(715,0,309,576)
   c.fillStyle='#e2f6ff';c.fillRect(710,0,5,576)
   c.textBaseline='middle'
   c.fillStyle='#f0faff';c.fillRect(547,13,143,53)
   c.textAlign='left';c.fillStyle='#003e72';c.font='bold 41px Arial'
-  c.fillText(pad(Math.floor(day/60))+':'+pad(day%60),562,42)
+  c.fillText(timeOfDay(minute*60),562,42)
   c.fillStyle='#fff';c.font='bold 32px Arial'
   fitText(c,station.fi+'   '+station.sv,13,40,509)
   c.font='23px Arial'
@@ -141,15 +133,13 @@ function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[
   return {group,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
     group.visible=Math.abs(eye.y-b)<14&&Math.hypot(eye.x-a,eye.z-d)<100
     if(!group.visible)return
-    // Unmodified services only change on whole seconds. A handoff can
-    // change the next departure by a fraction of a second.
-    const time=changes?.size?NaN:Math.ceil(clock)
+    const time=changes?.size||Number.isInteger(clock)?NaN:Math.floor(clock)
     if(time===lastTime)return
     lastTime=time
     const rows=next(clock,changes)
     const minute=Math.floor(clock/60)
     const swedish=alternate&&Math.floor(clock/8)%2!==0
-    const key=minute+(swedish?'sv':'fi')+rows.map(r=>[r.line,r.fi,r.sv,r.last,r.dropOff,r.minutes].join('/')).join('|')
+    const key=minute+(swedish?'sv':'fi')+rows.map(r=>[r.line,r.fi,r.sv,r.last,r.dropOff,r.minutes,Math.floor(r.depart/60)].join('/')).join('|')
     if(key===lastText)return
     lastText=key
     draw(rows,minute,swedish)
@@ -225,21 +215,23 @@ function board(route:MetroRoute,index:number,quality:'light'|'high'){
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   const shell=new Batch(world),faces=new Batch(world,map)
+  map.wrapS=RepeatWrapping
   const height=(width-.14)/4+.1
   const roof=compact?.roof??(deck?4.59:3.84)
   const mounts=station.id===tapiolaId?tapiolaScreens:compact?.bays??[x]
   for(const at of mounts){
-    shell.box(at,2.4,z,.19,height,width,0x293037)
+    shell.box(at,2.4,z,.19,height,width,0x141519)
     for(const k of [-1,1]){
       const hanger=z+k*(compact?width*.28:width/2-.47)
       shell.box(at,2.4+height,hanger,.05,roof-2.4-height,.05,0x767a80)
       const u=at-k*.1,a=z-k*(width/2-.07),b=z+k*(width/2-.07)
-      faces.quad([u,2.45,a],[u,2.45,b],[u,2.35+height,b],[u,2.35+height,a],0xffffff)
+      const start=k===(route.id===0?1:-1)?0:clockShare
+      faces.quad([u,2.45,a],[u,2.45,b],[u,2.35+height,b],[u,2.35+height,a],0xffffff,undefined,start+1,1,0,start)
     }
   }
   const release=[shell.finish(group),faces.finish(group)]
   return monitor(group,map,world([x,2.85,z]),release,
-    (clock,changes)=>departures(route,index,clock,changes),(rows,minute)=>paint(c,rows,minute))
+    (clock,changes)=>departures(route,index,clock,changes,3),(rows,minute)=>paint(c,rows,minute,route.id+1))
 }
 
 export function createDisplays(service:MetroService,quality:'light'|'high',rooms:readonly StreetPortal[]=[]){
