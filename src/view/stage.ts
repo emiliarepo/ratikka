@@ -368,7 +368,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):(preparedStreet||sourceHertsi)?(key=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key)):undefined,!!stagedH,
     nativeKalaFit&&kalaDoors.length===4)
   localCorridor?.hertsi.mount(city.layers.landmarks)
-  sourceHertsi?.mount(city.layers.landmarks)
+  sourceHertsi?.mount(city.layers.landmarks,city.replacements)
   // Detached eastern approaches are not street collision providers in this
   // incident scope. Closed lips keep the same ordinary sidewalk, not a portal.
   const closedEast=restrictedNativeMetro?eastAccess(metro)?.routes.filter(r=>!portals?.canEnter(r.id)):undefined

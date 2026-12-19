@@ -41,10 +41,13 @@ export async function prepareLocalHertsiArt(original:MetroReleaseFiles,originalI
     },
     tileKeys:Object.freeze([...scoped.keys()]),
     tileBytes:(key:string)=>scoped.get(key)?.slice(0),
-    mount(layer:Group) {
+    mount(layer:Group,replacements?:ReadonlySet<string>) {
       if(art||layer.name!=='landmarks'||layer.parent!==scene)throw Error('Herttoniemi lining must mount once in the original Stage landmarks')
       art=draft.makeLining()
-      for(const part of art.group.children)if(part.name.startsWith('b'))part.visible=liveShells.has(part.name)
+      for(const part of [...art.group.children]){
+        if(replacements?.has(part.name))part.removeFromParent()
+        else if(part.name.startsWith('b'))part.visible=liveShells.has(part.name)
+      }
       layer.add(art.group)
       return art
     },

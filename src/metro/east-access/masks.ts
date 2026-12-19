@@ -5,7 +5,7 @@ import {siiliTerrainTile} from '../siilitie/surface.js'
 import {eastAccess} from './contract.js'
 import {correctItisTrench} from '../east/itis-trench-receipt.js'
 
-export const eastShells=['bw15802301','bw52084398','b755883'] as const
+export const eastShells=['b743328','bw15802301','bw52084398','b755883','bw1362626478','bw1362626479'] as const
 const overlaps=new Set(['28_-21','28_-22'])
 export function fitEastTile(tile:Tile,data:object|undefined):Tile{
   const access=eastAccess(data)
