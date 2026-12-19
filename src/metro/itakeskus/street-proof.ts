@@ -1,5 +1,7 @@
-import {BufferGeometry,CanvasTexture,Color,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
+import {paint} from '../stations/finishes.js'
+import {signSymbol} from '../stations/wayfinding.js'
 import {doors,itisWorld,streetY} from './layout.js'
 import {derivedStreets,streetFaces,streetVerts} from './street-faces.js'
 import {windowBatch} from './halls.js'
@@ -82,33 +84,73 @@ export function itisStreetRoute(door:Door) {
   return way
 }
 
+function mallEntrance(b:Batch,x:number,z:number){
+  const y=11.04,roof=16.78,steel=0x486573,frame=0x303f47
+  const at=(d:number,h:number,inset=0):Point=>[x+d,h,z-.112-.01285*d-inset]
+  function pane(l:number,r:number,a:number,e:number,tint:number,inset=0){
+    b.quad(at(l,a,inset),at(r,a,inset),at(r,e,inset),at(l,e,inset),tint,[.51,.72,1.08,.87])
+  }
+  for(let i=-6;i<6;i++){
+    const l=i*1.12,r=l+1.12
+    if(i!==-1&&i!==0){
+      pane(l,r,y-.24,y+2.44,0x293740)
+      pane(l+.06,r-.06,y+.17,y+2.311,i<0?0x795948:0x5d7881,.016)
+      pane(l+.07,r-.07,y+.25,y+.32,steel,.024)
+      pane(l+.08,r-.08,y+2.14,y+2.172,0xf5c772,.024)
+      if(i<-2){
+        pane(l+.1,r-.1,y+.41,y+1.9,[0xb12345,0xceb237,0x573371][-i%3],.026)
+        for(let j=0;j<6;j++)pane(l+.19,r-.26,y+1.56-.076*j,y+1.59-.076*j,0xffe6c6,.031)
+      }
+    }
+    pane(l,r,13.47,roof,i>3?0x455760:0x67818b)
+    pane(l+.036,r-.036,13.55,14.32,0x3c393a,.014)
+    pane(l+.036,r-.036,14.51,15.77,0x89a1a2,.014)
+    pane(l+.036,r-.036,15.84,16.69,0xb0bec1,.014)
+    const [u,,v]=at(l,0,.053),low=i===0?13.45:y-.19
+    b.box(u,low,v,.066,roof-low,.088,i%3?frame:steel)
+  }
+  for(const h of [13.45,14.46,15.82,16.72])pane(-6.72,6.72,h,h+.047,steel,.095)
+  for(const d of [-3.35,3.35]){
+    b.box(x+d,y-.19,z-.36,.114,roof-y+.19,.442,steel)
+    b.box(x+d,13.417,z-.509,.826,3.312,.126,frame)
+    b.box(x+d,13.47,z-.584,.73,3.208,.058,0xc3cfcc)
+    for(let i=1;i<5;i++)b.box(x+d,13.472+.638*i,z-.614,.738,.05,.058,steel)
+  }
+  b.box(x,14.352,z-.497,6.69,.122,.923,frame)
+  for(const d of [-2.84,-1.43,0,1.43,2.84])b.box(x+d,14.32,z-.597,.196,.033,.195,0xffefd7)
+  b.box(x,13.47,z-.238,4.35,.567,.125,frame)
+}
+
 function vestibuleSigns(group:Group,x:number,out:number,back:number){
   if(typeof document==='undefined')return ()=>{}
-  const c=document.createElement('canvas')
-  c.width=640;c.height=192
-  const p=c.getContext('2d')!
-  const labels=[
-    ['M   Itäkeskus  ·  Östra centrum','D'],
-    ['M   Metro / Tunnelbana','→'],
-  ]
-  for(const [i,[title,token]] of labels.entries()){
-    p.fillStyle='#bd241b';p.fillRect(0,i*96,640,72)
-    p.fillStyle='#fff3e1';p.fillRect(0,i*96+72,640,24)
-    p.font='bold 34px system-ui';p.fillText(title,12,i*96+50,520)
-    p.font='bold 45px system-ui';p.textAlign='right';p.fillText(token,619,i*96+53)
-    p.textAlign='left'
-  }
-  const map=new CanvasTexture(c)
-  map.colorSpace=SRGBColorSpace;map.anisotropy=4
+  const map=paint(1024,896,p=>{
+    p.fillStyle='#dd261e';p.fillRect(0,0,1024,96)
+    p.fillStyle='#fffef3';p.fillRect(0,96,1024,56)
+    p.font='bold 72px Arial';p.fillText('M',11,78)
+    p.font='bold 57px Arial';p.fillText('Itäkeskus',96,74,341)
+    p.font='57px Arial';p.fillText('Östra centrum',437,74,575)
+    signSymbol(p,'lift',0,96,57,56);signSymbol(p,'access',59,96,57,56)
+    p.fillStyle='#0076b5';p.fillRect(965,96,59,56)
+    p.fillStyle='#fff';p.font='bold 43px Arial';p.fillText('D',978,139)
+    p.fillStyle='#1f2e39';p.font='bold 34px Arial';p.fillText('Vuosaari / Mellunmäki',132,136)
+    p.fillStyle='#0076b5';p.fillRect(0,152,1024,152)
+    p.fillStyle='#fff';p.font='bold 83px Arial';p.fillText('M   Metro   Tunnelbana    →',21,258,981)
+    p.fillStyle='#576e76';p.fillRect(0,304,1024,592)
+    p.textAlign='center';p.font='bold 480px Arial'
+    for(const [i,t] of [...'itis'].entries()){
+      const u=[215,385,575,795][i]
+      p.fillStyle='#353336';p.fillText(t,u+15,801)
+      p.fillStyle=['#fda13a','#ed6c30','#dd3c4c','#be317a'][i];p.fillText(t,u,774)
+    }
+  })
   const b=new Batch(itisWorld,map)
-  function front(z:number,min:number,max:number,y:number,i:number){
-    // A player facing local +z sees decreasing x as screen-right.
-    const bottom=1-(i+1)*.5
-    b.quad([max,y,z],[min,y,z],[min,y+.31,z],[max,y+.31,z],
-      0xffffff,undefined,1,.5,bottom)
+  function front(z:number,min:number,max:number,y:number,h:number,top:number,n:number){
+    b.quad([max,y,z],[min,y,z],[min,y+h,z],[max,y+h,z],
+      0xffffff,undefined,1,(n-2)/896,1-(top+n-1)/896)
   }
-  front(out-.086,x-1.42,x+1.42,13.50,0)
-  front(back-.085,x-1.45,x+1.45,13.49,1)
+  front(out-.314,x-2.118,x+2.118,13.499,.509,0,152)
+  front(back-.085,x-1.45,x+1.45,13.429,.317,152,152)
+  front(out-.284,x-1.72,x+1.72,14.567,2.121,304,592)
   const dispose=b.finish(group)
   return ()=>{dispose();map.dispose()}
 }
@@ -118,6 +160,11 @@ function vestibuleShell(group:Group) {
   const z=itisVestibule.outer.p[1],x=itisVestibule.outer.p[0]
   const top=streetY+3.01,bottom=11.04,back=21.52
   const r=x+1.79,l=x-1.68
+  mallEntrance(b,x,z)
+  for(const t of [16.21,17.55,18.86,20.23]){
+    b.box(x,top-.192,t,3.31,.04,.074,0x5c6061)
+    for(const k of [-1,1])b.box(x+k*.89,top-.231,t,.256,.052,.134,0xfff6df)
+  }
   const seenFromFront=x
   // Explicit street-side door, then a short turn at the mall junction.
   // Only the two confirmed apertures are walkable. Retain a visually
@@ -164,24 +211,34 @@ function vestibuleShell(group:Group) {
 }
 
 export function buildItisStreetProof(group:Group){
-  const xyz:number[]=[],rgb:number[]=[]
+  const xyz:number[]=[],rgb:number[]=[],uv:number[]=[]
   const color=new Color()
   for(const [a,b,c,tint] of streetFaces){
     color.setHex(colors[tint])
     for(const i of [a,b,c]){
       xyz.push(...itisWorld(streetVerts[i]))
       const [x,,z]=streetVerts[i],variation=.94+.082*Math.cos(x*13+z*2.7)**2
+      uv.push(x*.41,z*.41)
       rgb.push(color.r*variation,color.g*variation,color.b*variation)
     }
   }
   const geo=new BufferGeometry()
   geo.setAttribute('position',new Float32BufferAttribute(xyz,3))
   geo.setAttribute('color',new Float32BufferAttribute(rgb,3))
-  const mat=new MeshBasicMaterial({side:DoubleSide,vertexColors:true})
+  geo.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  const map=typeof document==='undefined'?null:paint(512,512,c=>{
+    c.fillStyle='#959594';c.fillRect(0,0,512,512)
+    for(let i=-1;i<8;i++)for(let j=0;j<16;j++){
+      const v=Math.floor(239+14*Math.sin(i*17+j*161))
+      c.fillStyle='rgb('+v+','+v+','+v+')'
+      c.fillRect(i*64+(j%2)*32,j*32,62,30)
+    }
+  })
+  const mat=new MeshBasicMaterial({side:DoubleSide,vertexColors:true,map})
   const mesh=new Mesh(geo,mat)
   group.add(mesh)
   const vestibule=vestibuleShell(group)
-  return ()=>{mesh.removeFromParent();geo.dispose();mat.dispose();vestibule()}
+  return ()=>{mesh.removeFromParent();geo.dispose();mat.dispose();map?.dispose();vestibule()}
 }
 
 /** Reserved for an isolated layered Ground assay. This is intentionally not
