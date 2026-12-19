@@ -50,7 +50,7 @@ export function litBalustrades(batch:Batch,run:number,rise:number,edges:number[]
     }
     const l=.81+Math.cos(i*.43)*.13,r=.81+Math.cos((i+1)*.43)*.13
     for(const [a,b,u,v] of [[.23,.33,.31,.89],[.33,.68,.89,1.16],[.68,.88,1.16,.47]])
-      batch.quad(p(i,a),p(i+1,a),p(i+1,b),p(i,b),0x3ad6a1,[l*u,r*u,r*v,l*v])
+      batch.quad(p(i,a),p(i+1,a),p(i+1,b),p(i,b),0x168663,[l*u,r*u,r*v,l*v])
   }
 }
 
@@ -110,13 +110,13 @@ export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
 
 // Ark-byroo 2025 pp. 76, 82 and 84. The fixed centre flight is flanked
 // by two opposed belts. The far landing meets the measured K1 perimeter.
-export const eastCompassHalf=4.8,eastCompassStart=13,eastCompassHead=7.6,eastCompassLanding=12.5
+export const eastCompassHalf=4.8,eastCompassStart=20,eastCompassHead=7.6,eastCompassLanding=12.5
 export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top:Section,south=false){
   const group=new Group(),art=new Batch(p=>p)
   group.name='Kompassitaso · Asematunneli'
   const at=(s:number)=>add(foot,axis,s)
   const cut=(s:number)=>section(at(s),[-axis[0],-axis[1]],eastCompassHalf)
-  const stairs=passage(cut(7.6),cut(.4),-.8,-4.2,{lanes:[-1,0,0,0,0,1],open:7.2})
+  const stairs=passage(cut(eastCompassHead),cut(.4),-.8,-4.2,{lanes:[-1,0,0,0,0,1],open:7.2})
   const gallery=passage(top,cut(eastCompassLanding),-.8,-.8,{walls:[false,true]})
   const upper=passage(cut(eastCompassLanding),cut(eastCompassHead),-.8,-.8,{walls:[false,!south]})
   const landing=passage(cut(.4),cut(0),-4.2,-4.2,{open:.4,kind:'landing'})
@@ -186,11 +186,13 @@ export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top
     art.quad(p(i,-2.83),p(i+1,-2.83),p(i+1,roof),p(i,roof),0xd6c6b0,[.61*v(i),.61*v(i+1),v(i+1),v(i)])
   }
   const [colX,colZ]=at(4)
-  art.box(colX,-1.34,colZ,.66,1.14,.65,0x1e2631)
-  for(const y of [-1.4,-.23])art.box(colX,y,colZ,.68,.045,.67,0x9b9792)
+  art.box(colX,-1.42,colZ,.66,1.31,.65,0x1e2631)
+  for(const y of [-1.45,-.11])art.box(colX,y,colZ,.68,.045,.67,0x9b9792)
   const rail=(s:number,h:number)=>point(at(s),-4.2+(s-.4)*3.4/7.2+h)
   art.quad(rail(.4,.99),rail(7.6,.99),rail(7.6,1.055),rail(.4,1.055),0x6a6867)
   const signs=concourseSigns(art,'Rautatientori','Järnvägstorget')
+  signs.face(add(at(4),axis,.36),[-axis[0],-axis[1]],-1.09,.61,.61,'metro')
+  signs.face(add(at(4),axis,.36),[-axis[0],-axis[1]],-1.32,.61,.17,'name')
   signs.hanging(at(gallery.len+eastCompassLanding-1),axis,-.8,4.6,['J K L','Päärautatieasema','Centralstationen','↑'],'platform',3.33)
   const dry=footprint(sections.map(s=>s.poly),-.8,2.53)
   const belts=passageEscalators(group,sections,quality)
@@ -239,6 +241,11 @@ export function createCompassLifts(world:(s:number,d:number)=>Point){
     intermediate:{y:-.8,label:'Asematunneli · Stationstunneln'},travel:7.2,name:'Asema-aukio A',cab:'Hissi A',hint:'Hissi · Hiss',
     destinations:['Asema-aukio · Stationsplatsen','Kompassitaso · Kompassplanet']})
   const b=bLift.create()
+  signs.hanging([aLiftX,-76.64],[0,-1],middle.y,1.72,'lift',['E S','Sokos','Sokos','←'],2.83)
+  signs.hanging([-317.83,-73.72],[-1,0],middle.y,1.99,'lift',['E S','Sokos','Sokos','→'],2.83)
+  signs.face([-320.57,-73.77],[-1,0],middle.y+1.49,1.88,.36,['A','Asema-aukio','Stationsplatsen','→'])
+  signs.hanging([-315.6,-71.14],[0,-1],middle.y,2.75,['A','Asema-aukio','Stationsplatsen','←'],
+    ['E S','Sokos','Sokos','→'],2.82)
   const corridor=(side:-1|1,x:number,door:number,z:number)=>{
     const [left,right]=compassLiftGap.map(s=>world(s,side*13.2))
     const [l,r]=[left[0],right[0]],v=(r-l)*.5
@@ -250,6 +257,7 @@ export function createCompassLifts(world:(s:number,d:number)=>Point){
       ['A','Asema-aukio','Stationsplatsen','↑']:['B','Kaivokatu','Brunnsgatan','↑'])
     return [passage(first,turn,-4.2),passage(turn,last,-4.2),passage(last,end,-4.2)]
   }
+  signs.hanging([aLiftX,-80.22],[0,-1],-4.2,1.77,'lift','platform',2.86)
   const gallery=[...corridor(-1,aLiftX,-85.31,-79),...corridor(1,bLiftX,-42.12,-44.45)]
   const lobby=passage([[-310.64,-27.56],[-310.64,-26.24]],[[-316.71,-27.78],[-316.71,-26.24]],4.2,4.2,{walls:[false,true]})
   finish.wall([-310.64,-27.56],[-314.69,-27.71],4.2,4.2)

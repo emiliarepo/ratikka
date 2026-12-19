@@ -1,3 +1,5 @@
+import {passage} from '../access/passage.js'
+import {passageFinish} from '../access/passage-finish.js'
 import {northBalconyA} from './east-north-balcony.js'
 import {CanvasTexture,FrontSide,Group,SRGBColorSpace,type Mesh,type MeshBasicMaterial} from 'three'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
@@ -149,7 +151,8 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
   for(const d of [-3.88,4.09]){
     // The below-grade outer plinth physically closes the side sightline
     // under the glazing; distant street/sea remain visible outside it.
-    g.quad([.05,-1.14,d],[thresholdS-.02,-1.14,d],[thresholdS-.02,rise-.035,d],
+    const plinth=openEastBalcony&&d<0?2.83:-1.14
+    g.quad([.05,plinth,d],[thresholdS-.02,plinth,d],[thresholdS-.02,rise-.035,d],
       [.05,rise-.035,d],granite)
     g.quad([pavilionEnd,-.2,d],[thresholdS+.02,rise-.03,d],[thresholdS+.02,rise+.35,d],
       [pavilionEnd,rise+.35,d],stone)
@@ -184,6 +187,7 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
 
   // Disjoint ground plates. At rectangle joins, only perimeter edges get a
   // wall: this is a real corner in the room, not camera/path constraints.
+  const lining=passageFinish(h,{stone:0xe9e5e0,walls:0xb09080,ceiling:0x938a7e,way:0xbeac84},2.83)
   const rooms=openEastBalcony?[...gallery,liftLobby]:gallery
   const gx=[...new Set([...rooms.flatMap(r=>[r[0],r[1]]),...sharedWestBalcony?[-317.14,-314.11]:[]])].sort((a,b)=>a-b)
   const gz=[...new Set(rooms.flatMap(r=>[r[2],r[3]]))].sort((a,b)=>a-b)
@@ -191,19 +195,17 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
   for(let i=0;i<gx.length-1;i++)for(let j=0;j<gz.length-1;j++){
     const l=gx[i],r=gx[i+1],a=gz[j],b=gz[j+1],x=(l+r)/2,z=(a+b)/2
     if(!inGallery(x,z))continue
-    for(const [y,color] of [[galleryY,floorColor],[galleryY+2.83,0x6f6558]])
-      h.quad([l,y,a],[r,y,a],[r,y,b],[l,y,b],color)
-    const wall=(x0:number,z0:number,x1:number,z1:number,color:number)=>
-      h.quad([x0,galleryY-.04,z0],[x1,galleryY-.04,z1],[x1,galleryY+2.84,z1],[x0,galleryY+2.84,z0],color)
-    if(!inGallery(l-.01,z))wall(l,a,l,b,stone)
+    lining.finish(passage([[l,a],[r,a]],[[l,b],[r,b]],galleryY,galleryY,{walls:[false,false],kind:'landing'}))
+    const wall=(x0:number,z0:number,x1:number,z1:number)=>
+      lining.wall([x0,z0],[x1,z1],galleryY,galleryY)
+    if(!inGallery(l-.01,z))wall(l,a,l,b)
     if(!inGallery(r+.01,z)&&!(r===galleryMouth&&z>=-71.7&&z<=-68.96)&&
-      !(openEastBalcony&&r===northBalconyA.x&&a>=northBalconyA.north&&b<=northBalconyA.south))wall(r,b,r,a,0x987765)
-    if(!inGallery(x,a-.01)&&a!==liftLobby[2]&&!(a===-76.05&&x>=-318.7&&x<=-312.55))wall(r,a,l,a,0x9f8c7e)
-    if(!inGallery(x,b+.01)&&!(sharedWestBalcony&&b===-72.6&&x>-317.14&&x< -314.11))wall(l,b,r,b,granite)
-    if(r-l>1&&b-a>1)h.box(x,galleryY+2.77,z,Math.min(r-l-.2,1.08),.035,.21,0xf2e5b3)
+      !(openEastBalcony&&r===northBalconyA.x&&a>=northBalconyA.north&&b<=northBalconyA.south))wall(r,b,r,a)
+    if(!inGallery(x,a-.01)&&a!==liftLobby[2]&&!(a===-76.05&&x>=-318.7&&x<=-312.55))wall(r,a,l,a)
+    if(!inGallery(x,b+.01)&&!(sharedWestBalcony&&b===-72.6&&x>-317.14&&x< -314.11))wall(l,b,r,b)
   }
 
-  const disposers=[g.finish(group),h.finish(group),p.finish(group),glazing.finish(group)]
+  const disposers=[lining.disposeWith(group),g.finish(group),h.finish(group),p.finish(group),glazing.finish(group)]
   const glassMaterial=(group.children.at(-1) as Mesh).material as MeshBasicMaterial
   glassMaterial.transparent=true
   glassMaterial.opacity=.31

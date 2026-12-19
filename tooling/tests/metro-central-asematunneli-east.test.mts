@@ -195,12 +195,12 @@ test('the K1 walk turns around the eastern stair head and cannot cut across eith
   try{
     const contact=joinStationContact(north.contact,joinStationContact(east.contact,bank.contact))
     const at=(s:number,d:number)=>centralBankWorld([centralBankRun+s,21.2,d])
-    const path=[at(8,-11.65),at(17,-11.65),at(17,-6.2),at(23,-6.2),
-      at(23,6.2),at(17,6.2),at(17,11.65),at(8,11.65)]
+    const path=[at(8,-11.65),at(24,-11.65),at(24,-6.2),at(30,-6.2),
+      at(30,6.2),at(24,6.2),at(24,11.65),at(8,11.65)]
     const p=pose(path[0])
     for(const to of [...path.slice(1),...path.slice(0,-1).reverse()])follow(p,to,contact,60)
     for(const k of [-1,1]){
-      const near=at(17,5.12*k),beyond=at(17,4.73*k)
+      const near=at(24,5.12*k),beyond=at(24,4.73*k)
       assert.equal(stationStep(contact,pose(near),beyond[0],beyond[2]),undefined)
     }
   }finally{north.dispose();east.dispose();bank.dispose()}
@@ -249,8 +249,9 @@ test('both granite lanes and both outer belts join K1 directly to Kompassitaso',
   try{
     for(const d of [-4.15,-2.84,-.74,.76,2.52,3.84]){
       const at=(s:number,h:number)=>centralBankWorld([centralBankRun+s,h,d])
-      const start=at(8,17.8),lip=at(22,21.2),p=pose(start)
+      const start=at(8,17.8),lip=at(29,21.2),p=pose(start)
       const end=centralBankWorld([centralBankRun+41,21.2,Math.max(-2.9,Math.min(2.9,d))])
+      follow(p,at(20,17.8),contact,60)
       follow(p,lip,contact,60)
       follow(p,end,contact,60)
       follow(p,lip,contact,60)

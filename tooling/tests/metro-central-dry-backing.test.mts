@@ -25,8 +25,8 @@ const eye=(x:number,y:number)=>{
 };
 const arch=process.env.RATIKKA_METRO_PRIVATE_PACK;
 test('only the authored, dry shared Compass footprint discards the Baltic Sea, only with A and B',()=>{
-    for(const [s,d] of [[-8.99,0],[12.99,0],[0,13.19],[0,-13.19],[-4.810,-9.812],[-5.185,-8.723],[6.181,5.687]])assert.ok(dry(s,d));
-    for(const [s,d] of [[-9.01,0],[13.01,0],[0,13.21],[0,-13.21],[-10,-14],[22,6]])assert.ok(!dry(s,d));
+    for(const [s,d] of [[-8.99,0],[19.99,0],[0,13.19],[0,-13.19],[-4.810,-9.812],[-5.185,-8.723],[6.181,5.687]])assert.ok(dry(s,d));
+    for(const [s,d] of [[-9.01,0],[20.01,0],[0,13.21],[0,-13.21],[-10,-14],[22,6]])assert.ok(!dry(s,d));
     const solo=createCentralStreetPortals('light',false);
     const dual=createCentralStreetPortals('light',true,true);
     try{
@@ -45,7 +45,7 @@ test('the finite addition is underneath the exact archived road deck, not at any
     const tiles=new Map<string,ReturnType<typeof hydrate>>();
     const ys:number[]=[];
     for(let i=0;i<=55;i++)for(let j=0;j<=66;j++){
-        const s=-8.999+i*21.998/55,d=-13.199+j*26.398/66;
+        const s=-8.999+i*28.998/55,d=-13.199+j*26.398/66;
         const [x,,z]=at(s,d),key=Math.floor(x/192)+'_'+Math.floor(z/192);
         if(!tiles.has(key))tiles.set(key,hydrate(JSON.parse(gunzipSync(readFileSync(join(arch!,'city','tiles',key+'.rc'))).toString())));
         const sample=localSurface(tiles.get(key)!,x,z);
@@ -74,7 +74,7 @@ for(const quality of ['high','light'] as const)test('the witnessed A shoulder st
         // The original static and moving providers must agree even for
         // coordinate samples outside the plausible walkable tread lanes.
         let checked=0;
-        for(const y of [17.8,21.2])for(let s=-8.8;s<=12.9;s+=.39)for(let d=-13;d<=13;d+=.37){
+        for(const y of [17.8,21.2])for(let s=-8.8;s<=19.9;s+=.39)for(let d=-13;d<=13;d+=.37){
             const p:Point=centralBankWorld([centralBankRun+s,y,d]),to:Point=centralBankWorld([centralBankRun+s+.3,y,d+.21]);
             const check=(b:typeof stock)=>[b.contact.floor(p,p[0],p[2]),b.contact.obstructed(p,to),b.contact.carry?.(p),b.renderedFloor(p,p[0],p[2])];
             assert.deepEqual(check(stock),check(dryHall),JSON.stringify({s,y,d}));

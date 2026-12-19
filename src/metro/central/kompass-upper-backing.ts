@@ -1,3 +1,4 @@
+import {eastCompassStart} from './compass-side-bank.js'
 import {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 
@@ -18,7 +19,7 @@ export const compassBackingDoorClearance=6.60
 export function createKompassUpperBacking(world:(p:Point)=>Point,{end,floor,half,open}:Fit){
   const group=new Group(),skin=new Batch(world)
   group.name='Rautatientori · dry upper Compass backing'
-  const west=end-9,east=end+13,roof=floor+compassBackingRoof
+  const west=end-9,east=end+eastCompassStart,roof=floor+compassBackingRoof
   const top=floor+compassBackingDoorClearance,red=0x80655a,beam=0x9c9489
   const wall=(a:number,b:number,d:number,y:number)=>{
     if(b>a)skin.quad([a,y,d],[b,y,d],[b,roof,d],[a,roof,d],red,[.85,.84,.98,1])

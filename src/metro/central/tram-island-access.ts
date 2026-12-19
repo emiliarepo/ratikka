@@ -209,7 +209,10 @@ export function createCentralTramIslandAccess(openSokos=false,openWest=false){
   signs.hanging([-334.85,-55.65],[0,-1],balconyY,2.39,'platform',['O','Kaivokatu','Brunnsgatan','↑'],2.74)
   signs.hanging([-321.2,-58.24],[1,0],balconyY,2.96,'platform',['O','Kaivokatu','Brunnsgatan','↑'],2.74)
   if(openWest){
-    signs.hanging([-316,-58.03],[1,0],balconyY,3.41,'platform',['O','Kaivokatu','Brunnsgatan','↑'],2.74)
+    signs.hanging([-317.74,-58.03],[1,0],balconyY,3.41,['A','Asema-aukio','Stationsplatsen','←'],
+      openSokos?['E S','Sokos','Sokos','↑']:['O','Kaivokatu','Brunnsgatan','↑'],2.74)
+    signs.hanging([-315.64,-61.04],[0,-1],balconyY,2.77,'lift',
+      openSokos?['E S','Sokos','Sokos','→']:['O','Kaivokatu','Brunnsgatan','→'],2.74)
     signs.hanging([-315.48,-55.15],[0,1],balconyY,2.77,['B','Kaivopiha','Brunnsgården','↑'],
       ['A','Asema-aukio','Stationsplatsen','↑'],2.74)
   }
