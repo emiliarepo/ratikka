@@ -52,11 +52,11 @@ function lettering(c:Paint,size:number,style:number){
 function measure(c:Paint,name:string,size:number){
   return c.measureText?.(name)?.width||name.length*.54*size
 }
-export function stationName(c:Paint,y:number,height:number,fi:string,sv:string,width=1024,aspect=width/height,centred=false){
+export function stationName(c:Paint,y:number,height:number,fi:string,sv:string,width=1024,aspect=width/height,centred=false,withEnglish=true){
   const university=fi==='Helsingin yliopisto'
   const english=university?'University of Helsinki':fi==='Aalto-yliopisto'?'Aalto University':
     fi==='Rautatientori'?'Central Railway Station':''
-  const parts=[fi,university?'Helsingfors universitet':sv,english].filter(Boolean)
+  const parts=[fi,university?'Helsingfors universitet':sv,withEnglish?english:''].filter(Boolean)
   const unit=width/aspect,gap=unit*.58,size=height*.746
   c.fillStyle=metroRed
   c.fillRect(0,y,width,height)
@@ -134,12 +134,25 @@ export function platformStrip(c:Paint,y:number,height:number,first:Exit,second:E
   }else exitBoard(c,y,height,first,reverse?'→':'←',0,width,cell,true)
 }
 
-export function hallStrip(c:Paint,y:number,height:number,fi:string,sv:string,letter?:string){
+export function hallStrip(c:Paint,y:number,height:number,fi:string,sv:string,letter?:string,
+                          options:{lift?:boolean;shelter?:boolean}={}){
   const half=height*.5
-  stationName(c,y,half,fi,sv)
+  if(letter){
+    signSymbol(c,'M',0,y,half)
+    c.save()
+    c.translate(half,0)
+    stationName(c,y,half,fi,sv,1024-half,undefined,false,false)
+    c.restore()
+  }else stationName(c,y,half,fi,sv)
   c.fillStyle=paper
   c.fillRect(0,y+half,1024,half)
   if(letter){
+    if(options.lift){
+      signSymbol(c,'lift',0,y+half,half)
+      signSymbol(c,'access',half,y+half,half)
+    }
+    signSymbol(c,'camera',1024-half*(options.shelter?3:2),y+half,half)
+    if(options.shelter)signSymbol(c,'shelter',1024-half*2,y+half,half)
     c.fillStyle=signBlue
     c.fillRect(1024-half,y+half,half,half)
     c.fillStyle=paper

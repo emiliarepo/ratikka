@@ -1,7 +1,7 @@
 export const metroRed='#d91f20',signBlue='#007ac9'
 export type Arrow='↑'|'←'|'→'|'↓'
 export type Connection='tram'|'bus'|'trunk'|'rail'|'taxi'
-export type SignSymbol=Arrow|Connection|'camera'|'escalator'|'escape'|'escapeUp'|'M'|'lift'|'access'|'tickets'
+export type SignSymbol=Arrow|Connection|'camera'|'shelter'|'escalator'|'escape'|'escapeUp'|'M'|'lift'|'access'|'tickets'
 
 export function signSymbol(c:CanvasRenderingContext2D,s:SignSymbol,x:number,y:number,w:number,h=w){
   const bg=s==='escape'||s==='escapeUp'?'#009c59':s==='M'?metroRed:s==='trunk'?'#ff6319':s==='tram'?'#00985f':s==='rail'?'#8c4799':signBlue
@@ -60,6 +60,15 @@ export function signSymbol(c:CanvasRenderingContext2D,s:SignSymbol,x:number,y:nu
     line(7,33,58,27,71,16,76)
     line(7,35,56,52,61,52,81)
     c.fillStyle=white;c.fillRect(6,87,87,3)
+  }else if(s==='shelter'){
+    c.fillStyle='#ff8927'
+    c.fillRect(0,0,100,100)
+    c.fillStyle=signBlue
+    c.beginPath()
+    c.moveTo(50,9)
+    c.lineTo(96,88)
+    c.lineTo(4,88)
+    c.fill()
   }else if(s==='camera'){
     c.beginPath()
     c.moveTo(12,40)
