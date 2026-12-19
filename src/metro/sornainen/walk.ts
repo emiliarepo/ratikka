@@ -30,7 +30,7 @@ export function kurviWalk(strips:readonly Passage[],apron:SornainenNorthApron,ca
     for(const [a,b] of [[.28,0],[-.28,0],[0,.28],[0,-.28]]){
       const q:Plan=[p[0]+a,p[1]+b]
       if(strips.some(s=>Math.abs(y-s.y)<Math.abs(s.rise)+.42&&inPassage(s,q))||
-         Math.abs(y-apron.floorY)<.42&&apron.canStand(...q)||apronEdge(q,y))continue
+         Math.abs(y-apron.floorY)<.42&&apron.supports(...q)||apronEdge(q,y))continue
       if(inclines.some(c=>c.contains(point(q,y),.04)||c.contact.floor(point(q,y),...q)!==undefined))continue
       if(!cars.some(c=>{
         const [v,,u]=c.local(point(q,y))

@@ -1,16 +1,21 @@
-import {pavilion,wellLength} from './pavilion.js'
+import {pavilion,streetSigns,wellLength} from './pavilion.js'
+import type {Tile} from '../../core/spatial.js'
 import type {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {passageFinish} from '../access/passage-finish.js'
 import type {StreetThreshold} from '../access/street-portal.js'
 import {add,dist,mix,normal,point,sample,unit,type Plan,type Passage} from '../access/passage.js'
+import {contactShadows,validator} from '../kamppi/materials.js'
 import {clockHands} from '../east/kurvi-bank.js'
 import {Batch} from '../stations/frame.js'
+import {exitBoard} from '../stations/wayfinding.js'
 import {paint} from '../stations/finishes.js'
 import {bankHalf,lobbyWidth} from './north-apron.js'
-import {kurviStreets,type kurviPassages} from './kurvi.js'
+import {kurviStreets,stairPartition,type kurviPassages} from './kurvi.js'
 
-function bankSignals(art:Batch,signs:ReturnType<typeof concourseSigns>,s:Passage){
+function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSigns>,s:Passage){
+  const map=typeof document==='undefined'?undefined:paint(1024,128,c=>exitBoard(c,0,128,['A-E','',''],'↑',0,1024,128,true))
+  const exits=new Batch(p=>p,map)
   const n=normal(s.axis),offset=(bankHalf+lobbyWidth)/2
   const at=(u:number,h:number,d:number)=>point(add(add(s.start,s.axis,u),n,d),s.y+s.rise*u/s.len+h)
   const bays=Math.round(s.len/2.82),w=bankHalf
@@ -46,8 +51,12 @@ function bankSignals(art:Batch,signs:ReturnType<typeof concourseSigns>,s:Passage
     const p=(x:number,y:number,d:number)=>point(add(add(centre,n,d),axis,x),h+y)
     for(const d of [-offset,offset]){
       const q=add(add(centre,n,d),axis,-.119)
-      signs.face(q,axis,h+2.337,2.02,.22,'lift')
-      if(k<0)signs.face(add(q,axis,-.004),axis,h+2.553,2.02,.181,'name')
+      if(k>0)signs.face(q,axis,h+2.337,2.02,.22,'lift')
+      else{
+        const door=(v:number,h:number)=>p(-.124,h,d-v)
+        exits.quad(door(-1.01,2.31),door(1.01,2.31),door(1.01,2.561),door(-1.01,2.561),0xf5ebd7)
+        art.quad(door(-1.01,2.561),door(1.01,2.561),door(1.01,2.764),door(-1.01,2.764),0xc42e1e)
+      }
       for(const dir of [-1,1]){
         const v=d+dir*.94
         art.quad(p(-.085,0,v-.062),p(-.085,0,v+.062),p(-.085,2.335,v+.062),p(-.085,2.335,v-.062),
@@ -79,26 +88,21 @@ function bankSignals(art:Batch,signs:ReturnType<typeof concourseSigns>,s:Passage
       }
     }
   }
+  const dispose=exits.finish(group)
+  return ()=>{dispose();map?.dispose()}
 }
 
 const ink=0x202633,steel=0xa7acaa,glass=0x849b98,light=0xfffef5
 function gateFixtures(group:Group,gate:Passage,bins:Passage){
   const n=normal(gate.axis),y=gate.y
   const orient=(p:Plan,axis:Plan)=>new Batch(([d,h,v])=>point(add(add(p,axis,d),normal(axis),v),y+h))
-  const row=orient(gate.start,gate.axis)
+  const row=orient(gate.start,gate.axis),shade=contactShadows(p=>p)
   const readers=[.029,.227,.410,.590,.773,.971].map(w=>sample(gate,.28,w))
   for(const [x,z] of readers){
     const d=gate.len*.28,v=(x-gate.start[0])*n[0]+(z-gate.start[1])*n[1]
-    row.box(d,.002,v,.198,.064,.198,steel)
-    row.box(d,.066,v,.078,.933,.078,steel)
-    row.box(d,.96,v,.149,.27,.198,ink)
-    row.box(d,1.204,v,.165,.053,.204,0x039ac8)
-    row.box(d-.077,.976,v,.028,.21,.182,0x185c92)
-    row.box(d-.097,1.105,v,.017,.068,.126,0x3da9d8)
-    row.box(d-.1,1.017,v,.01,.054,.072,0xe5f2ea)
-    row.box(d-.108,1.032,v,.008,.021,.063,0x2a5a8b)
-    row.box(d+.08,1.055,v,.015,.083,.15,0x266794)
-    row.box(d-.216,.015,v,.199,.002,.21,0x417cb0)
+    validator(row,d,v,.013)
+    shade.shadow(x,z,y+.016,.48)
+    row.box(d-.25,.012,v,.26,.002,.274,0x267dba)
   }
   row.box(.105,2.88,0,.235,.085,2*lobbyWidth,0xa69e90)
   row.box(.105,2.866,0,.043,.012,2*lobbyWidth-.17,light)
@@ -126,7 +130,8 @@ function gateFixtures(group:Group,gate:Passage,bins:Passage){
     }
     for(const k of [-.12,.12])obstacles.push(add(corner,edge,x+k))
   }
-  const clean=[row.finish(group),sort.finish(group)]
+  for(const [x,z] of obstacles.slice(readers.length))shade.shadow(x,z,y+.011,.74,.57)
+  const clean=[shade.finish(group),row.finish(group),sort.finish(group)]
   return {obstacles,dispose(){for(const f of clean)f()}}
 }
 
@@ -266,45 +271,211 @@ function glazing(group:Group,art:Batch,shops:Passage[],stairs:Passage){
       for(const h of [.84,1.56])art.quad(p(t,.018,h),p(t+v,.018,h),p(t+v,.063,h),p(t,.063,h),ink)
     }
   }
-  const p=(t:number,h:number)=>point(add(sample(stairs,t,0),normal(stairs.axis),-.033),stairs.y+stairs.rise*t+h)
+  const p=(t:number,h:number,d=.033)=>point(add(sample(stairs,t,1),normal(stairs.axis),d),stairs.y+stairs.rise*t+h)
   for(let i=0;i<5;i++){
     const a=i*.058,b=a+.056
-    art.quad(p(a,2.785),p(a,1.589),p(b,1.589),p(b,2.785),0xb3c6c7,[1.09,.86,.54,.79])
+    art.quad(p(a,2.785),p(a,1.589),p(b,1.589),p(b,2.785),0xd6e8f4,[1.58,1.2,.83,1.46])
     art.quad(p(a,1.541),p(a,1.589),p(b,1.589),p(b,1.541),steel)
     art.quad(p(a,1.541),p(b,1.541),p(b,1.53),p(a,1.53),ink)
+    art.quad(p(a,1.589),p(a,2.785),p(a,2.785,.086),p(a,1.589,.086),steel)
+    art.quad(p(a,1.589,.086),p(a,2.785,.086),p(a+.004,2.785,.086),p(a+.004,1.589,.086),light)
+    art.quad(p(a,1.589),p(b,1.589),p(b,1.589,.126),p(a,1.589,.126),light)
   }
   const done=windows.finish(group)
   return ()=>{done();map.dispose()}
 }
 
-export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurviPassages>,head:number,threshold:StreetThreshold){
+function stairWindow(art:Batch,screens:Batch,finish:ReturnType<typeof passageFinish>,stair:Passage,hall:Passage,head:number){
+  const upper=sample(stair,wellLength/stair.len,1),y=hall.y
+  const inward=normal(stair.axis)
+  const glassEdge=add(hall.poly[2],inward,stairPartition)
+  const top=(dist(stair.poly[2],glassEdge)/stair.len)*-stair.rise
+  finish.wall(upper,glassEdge,stair.y+stair.rise*wellLength/stair.len,y+top,'light')
+  const p=(u:number,d:number,h:number)=>point(add(mix(stair.poly[2],glassEdge,u),inward,-d),y+h)
+  const end=(head-.11-1.07)/top
+  for(const d of [0,stairPartition]){
+    art.quad(p(0,d,-.22),p(end,d,-.22),p(end,d,head-.11),p(0,d,1.07),0xaba99f,[.47,.58,1.07,.83])
+    art.quad(p(end,d,-.22),p(1,d,-.22),p(1,d,head-.11),p(end,d,head-.11),0xaba99f,[.58,.53,.9,1.07])
+  }
+  const pane=(u:number,v:number,d:number,batch:Batch,c:number)=>
+    batch.quad(p(u,d,1.07+top*u),p(v,d,1.07+top*v),p(v,d,head-.11),p(u,d,head-.11),c,[.84,1.26,1.15,.88])
+  art.quad(p(0,stairPartition,head-.11),p(1,stairPartition,head-.11),p(1,stairPartition,head),p(0,stairPartition,head),ink)
+  pane(0,end,.12,screens,0x81bec2)
+  for(const u of [0,end/2,end-.011])pane(u,u+.011,.115,art,steel)
+  art.quad(p(0,0,1.07),p(end,0,head-.11),p(end,stairPartition,head-.11),p(0,stairPartition,1.07),steel)
+  art.quad(p(0,0,head-.11),p(1,0,head-.11),p(1,stairPartition,head-.11),p(0,stairPartition,head-.11),ink)
+  art.quad(p(0,0,head-.11),p(1,0,head-.11),p(1,0,top+head),p(0,0,head),0xb6b8af)
+}
+
+function lighting(group:Group,sections:Passage[],head:number){
+  if(typeof document==='undefined')return ()=>{}
+  const bloom=paint(128,128,c=>{
+    const radial=c.createRadialGradient(64,64,0,64,64,64)
+    radial.addColorStop(0,'#fff')
+    radial.addColorStop(.24,'#ffffff8e')
+    radial.addColorStop(.65,'#ffffff28')
+    radial.addColorStop(1,'#ffffff00')
+    c.fillStyle=radial
+    c.fillRect(0,0,128,128)
+  })
+  const pools=new Batch(p=>p,bloom)
+  for(const s of sections){
+    if(s.kind==='street'||s.kind==='landing')continue
+    const t=s===sections[1]?1:Math.max(s.open??0,s===sections[2]?wellLength:0)/s.len
+    if(t>=1)continue
+    const count=Math.max(1,Math.round((1-t)*s.len/2.82))
+    const p=(u:number,v:number,h:number)=>point(sample(s,u,v),s.y+s.rise*u+h)
+    for(let i=0;i<count;i++){
+      const m=t+(1-t)*(i+.5)/count,bay=(1-t)/count/2
+      const pool=(a:number,b:number,l:number,r:number,h:number,c:number)=>
+        pools.quad(p(a,l,h),p(a,r,h),p(b,r,h),p(b,l,h),c)
+      const shaft=s.skirt==='metal'&&s.lanes.length===3
+      const reach=Math.min(.74/s.len,bay)
+      pool(m-reach,m+reach,.01,.99,head-(shaft?.218:.036),0xfff9df)
+      if(!s.step){
+        pool(m-bay,m+bay,.016,.984,.008,0xfffcf4)
+        for(const v of [.15,.78])pool(m-bay,m+bay,v-.075,v+.075,.008,0xfffcf4)
+      }
+      for(const v of [0,1] as const)if(s.walls[v]){
+        const d=v===0?.008:.992
+        pools.quad(p(m-reach,d,head-1.42),p(m+reach,d,head-1.42),p(m+reach,d,head+.97),p(m-reach,d,head+.97),0xf5ebca)
+      }
+      if(shaft){
+        for(const v of [.012,.988]){
+          pools.quad(p(m-reach,v,1.67),p(m+reach,v,1.67),p(m+reach,v,2.4),p(m-reach,v,2.4),0xffeed9)
+        }
+      }
+    }
+  }
+  const done=pools.finish(group,.175)
+  return ()=>{done();bloom.dispose()}
+}
+
+function ticketHall(group:Group,art:Batch,main:Passage[]){
+  const floor=main[8].y
+  const centre=sample(main[7],.78,.759)
+  const rose=(i:number,r:number)=>point(add(centre,[Math.sin(i*Math.PI/8),-Math.cos(i*Math.PI/8)],r),floor+.005)
+  for(let i=0;i<16;i+=2){
+    const base=rose(i,0),tip=rose(i,i%4?.56:1.04)
+    art.quad(base,rose(i-1,.24),tip,rose(i+1,.24),0x433f43,[.88,.75,1,.96])
+  }
+  const brushed=typeof document==='undefined'?undefined:paint(256,512,c=>{
+    const sheen=c.createLinearGradient(0,0,17,512)
+    for(const [i,tint] of ['#333431','#514a46','#897677','#463e3d','#2d2726','#554f49','#a09b91','#89847f','#716a62'].entries())
+      sheen.addColorStop(i/8,tint)
+    c.fillStyle=sheen
+    c.fillRect(0,0,256,512)
+    for(let j=0;j<512;j++){
+      c.fillStyle=j%3?'#1e1e230a':'#ffffff09'
+      c.fillRect((j*373)%72,j,235,1)
+    }
+    c.fillStyle='#fffbdf91'
+    c.fillRect(0,228,256,3)
+    c.fillStyle='#ec42243d'
+    c.fillRect(0,77,256,13)
+  })
+  const doors=new Batch(p=>p,brushed)
+  const edge=(s:Passage,t:number,v:0|1)=>{
+    const a=sample(s,v,v),b=sample(s,1-v,v),axis=unit(a,b)
+    const q=sample(s,t,v),outward=normal(axis)
+    return (u:number,h:number,d:number)=>point(add(add(q,axis,u),outward,-d),floor+h)
+  }
+  for(const [part,t,v,w] of [[main[9],.48,1,.98],[main[8],.44,0,1.05],[main[8],.63,0,1.05],[main[9],.23,0,1.02]] as const){
+    const p=edge(part,t,v),half=w/2
+    const panel=(l:number,r:number,a:number,b:number,d:number,c:number)=>
+      art.quad(p(l,a,d),p(r,a,d),p(r,b,d),p(l,b,d),c)
+    panel(-half-.023,half+.023,.005,2.20,.014,ink)
+    doors.quad(p(-half,.026,.022),p(half,.026,.022),p(half,2.17,.022),p(-half,2.17,.022),0xffffff)
+    for(const x of [-half,half])panel(x-.011,x+.011,.024,2.195,.03,steel)
+    panel(half-.16,half-.088,.832,1.12,.037,ink)
+    panel(half-.14,half-.109,.952,1.08,.04,steel)
+    panel(half-.24,half-.108,.967,.997,.067,0xdedbcf)
+    panel(-half,half,.013,.028,.027,steel)
+  }
+  const map=typeof document==='undefined'?undefined:paint(768,392,c=>{
+    c.fillStyle='#086eaf'
+    c.fillRect(0,0,768,392)
+    for(const [i,[line,fi,sv]] of [['M1','Vuosaari','Nordsjö'],['M2','Mellunmäki','Mellungsbacka'],
+      ['M1','Kivenlahti','Stensvik'],['M2','Tapiola','Hagalund']].entries()){
+      const y=98*i
+      c.fillStyle=i%2?'#164578':'#16578e'
+      c.fillRect(0,y+1,768,96)
+      c.fillStyle='#fff'
+      c.font='bold 59px Arial'
+      c.fillText(line,20,y+65)
+      c.font='bold 46px Arial'
+      c.fillText(fi,157,y+47)
+      c.font='34px Arial'
+      c.fillText(sv,157,y+84)
+    }
+  })
+  const screen=new Batch(p=>p,map),p=edge(main[10],.63,0)
+  const corner=(x:number,y:number,d:number)=>p(x,y,d+(y-2.27)*.19)
+  for(const k of [-1,1]){
+    const x=k*.55
+    art.quad(p(x,2.35,.03),p(x,2.35,.2),p(x,2.75,.28),p(x,2.75,.03),ink)
+  }
+  art.quad(corner(-.72,2.113,.202),corner(.72,2.113,.202),corner(.72,2.864,.202),corner(-.72,2.864,.202),ink)
+  screen.quad(corner(.683,2.147,.206),corner(-.683,2.147,.206),corner(-.683,2.83,.206),corner(.683,2.83,.206),0xffffff)
+  const trim=doors.finish(group),board=screen.finish(group)
+  return ()=>{trim();board();brushed?.dispose();map?.dispose()}
+}
+
+function stationClock(group:Group,art:Batch,gate:Passage){
+  const base=sample(gate,.15,.461),axis=gate.axis,n=normal(axis),h=gate.y
+  const p=(a:number,size:number,m:number)=>point(add(add(base,n,Math.sin(a)*size),axis,m),h+2.552+Math.cos(a)*size)
+  const clocks=[-1,1].map(k=>{
+    const [x,z]=add(base,axis,.088*k)
+    const clock=clockHands({x,y:h-.328,z,bearing:Math.atan2(-k*axis[0],k*axis[1])})
+    group.add(clock.hands)
+    for(let i=0;i<60;i++){
+      const a=i*Math.PI/30,b=a+Math.PI/30
+      art.quad(p(a,.333,0),p(b,.333,0),p(b,.333,.067*k),p(a,.333,.067*k),steel,[.41,.84,.91,.66])
+      art.quad(p(a,.333,.067*k),p(b,.333,.067*k),p(b,.309,.074*k),p(a,.309,.074*k),ink)
+      art.quad(p(a,0,.074*k),p(a,.309,.074*k),p(b,.309,.074*k),p(a,0,.074*k),light)
+      const w=i%5?.016:.068,r=i%5?.268:.215
+      art.quad(p(a,.292,.077*k),p(a+w,.292,.077*k),p(a+w,r,.077*k),p(a,r,.077*k),ink)
+    }
+    return clock
+  })
+  art.box(base[0],h+2.87,base[1],.037,.14,.037,steel)
+  return {update(time:number){for(const c of clocks)c.update(time)},dispose(){for(const c of clocks)c.dispose()}}
+}
+
+export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurviPassages>,head:number,threshold:StreetThreshold,tile:Tile){
   const art=new Batch(p=>p),screens=new Batch(p=>p),signs=concourseSigns(art,'Sörnäinen','Sörnäs')
   const s=east.sections
-  const facade=passageFinish(art,{stone:0xdbd6c7,way:0x413f41,walls:0x554d49,ceiling:0xb8b5aa},head)
+  const facade=passageFinish(art,{stone:0xd3cfc1,way:0x413f41,walls:0x50443e,ceiling:0x9c988e},head)
   const vault=passageFinish(art,{stone:0x67615a,way:0x424248,walls:0x302938,ceiling:0x342f30},head)
-  const shops=[main[7],main[8],s[22],s[19]]
+  const shops=[main[6],s[22]]
+  stairWindow(art,screens,facade,main[2],main[6],head)
+  const street=streetSigns(group,art,signs,tile),frames=[street.entrance(threshold,'A')]
   for(const part of [...main,...s]){
+    if(part.kind==='landing'){
+      facade.finish({...part,walls:[false,false]})
+      for(const v of [0,1]){
+        if(!part.open)facade.wall(sample(part,0,v),sample(part,1,v),part.y,part.y,'bank')
+        const rail=(t:number,h:number,d=0)=>point(sample(part,t,v===0?.043+d:.957-d),part.y+h)
+        art.quad(rail(0,.91),rail(1,.91),rail(1,.957),rail(0,.957),steel)
+        art.quad(rail(0,.957,-.011),rail(1,.957,-.011),rail(1,.957,.011),rail(0,.957,.011),light)
+      }
+      continue
+    }
     if(part===main[12]||part===main[11]){vault.finish(part);continue}
     facade.finish(part,undefined,part===main[1]?part.len:part===main[2]?wellLength:0)
   }
   for(const {a,b,y} of east.caps)facade.wall(a,b,y,y,'light')
-  signs.entrance(threshold,'A')
   for(const {door,at,rim,y,axis} of east.entrances){
     const open=door.label==='D'||door.label==='E'
-    signs.entrance(door.threshold,door.label,open)
-    if(door.label==='B'){
-      for(const k of [-1,1]){
-        const v=add(at(-.19),normal(axis),1.04*k)
-        signs.face(v,axis,y+2.209,1.82,.161,'lift')
-      }
-      const p=at(-.096)
-      art.box(p[0],y,p[1],.21,2.41,.2,ink)
-    }
+    frames.push(street.entrance(door.threshold,door.label))
     if(door.label==='C'){
-      const left=east.back[0],right=east.back[1]
-      const a=add(left,axis,-.037),b=add(right,axis,-.037)
-      art.quad(point(a,y+.89),point(b,y+.89),point(b,y+2.18),point(a,y+2.18),0x656861)
-      signs.face(add(at(3.76),axis,-.071),axis,y+1.393,2.24,.354,'name')
+      const p=(v:number,h:number,d:number)=>point(add(at(3.80-d),normal(axis),v),y+h)
+      art.quad(p(-.68,1.31,.04),p(.68,1.31,.04),p(.68,1.97,.04),p(-.68,1.97,.04),ink)
+      art.quad(p(-.64,1.35,.043),p(-.05,1.35,.043),p(-.05,1.93,.043),p(-.64,1.93,.043),0x007ac9)
+      art.quad(p(-.52,1.61,.045),p(-.14,1.61,.045),p(-.14,1.67,.045),p(-.52,1.67,.045),light)
+      for(const k of [-1,1])art.quad(p(-.577,1.64,.046),p(-.39,1.64+k*.19,.046),
+        p(-.342,1.64+k*.146,.046),p(-.481,1.64,.046),light)
+      signs.face(add(at(3.75),normal(axis),.309),axis,y+1.35,.59,.58,'metro')
     }
     if(!open)continue
     for(const i of [0,1] as const){
@@ -340,21 +511,23 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
     end(-.88,-.43,-.028,ink)
     end(-.806,-.47,-.039,light)
     end(1.026,1.11,-.013,steel)
-    end(1.026,1.11,.019,steel)
-    end(.911,.998,.017,0x44484c)
-    end(.112,.182,.012,ink)
-    for(let i=1;i<12;i++){
-      const u=add(mix(a,b,i/12),axis,.012),v=add(u,normal(axis),.017)
-      art.quad(point(u,y+.187),point(v,y+.187),point(v,y+.909),point(u,y+.909),0x525758)
+    end(-.18,1.071,.144,0xa9a8a2)
+    end(1.035,1.118,.149,steel)
+    end(.397,.436,.148,0x6a6d6c)
+    for(const t of [0,1/3,2/3,1]){
+      const [x,z]=add(mix(a,b,t),axis,.144)
+      art.box(x,y-.22,z,.047,1.339,.047,0x686f72)
     }
-    signs.face(add(at(8.05),axis,-.04),axis,y+.265,door.threshold.halfWidth*1.94,.399,'platform')
+    const l=add(a,axis,.158),r=add(b,axis,.158)
+    art.quad(point(a,y+1.116),point(b,y+1.116),point(r,y+1.116),point(l,y+1.116),steel)
+    for(const [u,v] of [[a,l],[b,r]])art.quad(point(u,y-.27),point(v,y-.27),point(v,y+1.116),point(u,y+1.116),0x6c7070)
     for(const i of [0,1] as const){
       const p=rim(.241)[i],q=rim(7.955)[i]
       const n=normal(axis),d=i===0?-.074:.074
       art.quad(point(p,y+1.104),point(q,y+1.104),point(add(q,n,d),y+1.104),point(add(p,n,d),y+1.104),steel)
     }
   }
-  bankSignals(art,signs,main[12])
+  const signals=bankSignals(group,art,signs,main[12])
   const gate=main[11],h=gate.y
   const fixtures=gateFixtures(group,gate,main[10])
   for(const [start,end,c] of [[0,.26,0x46454a],[.26,.295,0xe3b83c],[.295,1,0x56545a]]){
@@ -370,9 +543,8 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
     const [x,z]=part.axis
     signs.hanging(sample(part,t,.5),reverse?[-x,-z]:part.axis,part.y,width,'platform',exit,head)
   }
-  board(main[7],.52,['A–E','Hämeentie','Tavastvägen','↑'],3.32)
-  board(main[9],.38,['A–E','Helsinginkatu','Helsingegatan','↑'],3.51)
-  board(s[5],.26,['C',...kurviStreets.C,'↑'],2.18)
+  board(main[8],.68,['A–E','Hämeentie','Tavastvägen','↑'],5.31)
+  signs.hanging(sample(s[5],.38,.5),s[5].axis,s[5].y,2.18,'name',['C',...kurviStreets.C,'↑'])
   board(main[3],.47,['A',...kurviStreets.A,'↑'],2.52)
   board(s[4],.45,['B',...kurviStreets.B,'↑'],2.72)
   board(s[19],.54,['C–E','Hämeentie','Tavastvägen','↑'],3.09,true)
@@ -381,19 +553,10 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
   board(s[25],.57,['E',...kurviStreets.E,'↑'],2.92,true)
   signs.hanging([836.64,-2001.4],[0,1],h,3.54,['A B','Vaasanpuistikko','Vasaskvären','↑'],'platform')
   signs.hanging([867.46,-1970.35],[-1,0],h,2.18,['D',...kurviStreets.D,'↑'],'platform')
-  const base=sample(gate,.15,.461),axis=gate.axis,n=normal(axis)
-  const [x,z]=add(base,axis,-.022),clock=clockHands({x,y:h-.328,z,bearing:Math.atan2(axis[0],-axis[1])})
-  group.add(clock.hands)
-  for(let i=0;i<48;i++){
-    const r=(a:number,size:number,m:number)=>point(add(add(base,n,Math.sin(a)*size),axis,m),h+2.552+Math.cos(a)*size)
-    const a=i*Math.PI/24,b=a+Math.PI/24
-    for(const [size,m,c] of [[.335,0,ink],[.305,-.011,light]])
-      art.quad(r(a,0,m),r(a,size,m),r(b,size,m),r(a,0,m),c)
-    if(!(i%4))art.quad(r(a,.282,-.016),r(a+.057,.282,-.016),r(a+.057,.226,-.016),r(a,.226,-.016),ink)
-  }
-  art.box(base[0],h+2.87,base[1],.037,.14,.037,steel)
-  const release=[fixtures.dispose,screens.finish(group,.45),pavilion(group,art,main[1],main[2]),
-    maps(group,art,[main[7],s[22]]),glazing(group,art,shops,s[6]),art.finish(group),facade.disposeWith(group),
+  const clock=stationClock(group,art,gate)
+  const release=[signals,ticketHall(group,art,main),lighting(group,[...main,...s],head),...frames,street.finish(),
+    fixtures.dispose,screens.finish(group,.45),pavilion(group,art,main[1],main[2]),
+    maps(group,art,[main[7],s[22],s[19]]),glazing(group,art,shops,s[6]),art.finish(group),facade.disposeWith(group),
     vault.disposeWith(group),signs.finish(group),clock.dispose]
   return {obstacles:fixtures.obstacles,update:clock.update,dispose(){for(const f of release)f()}}
 }

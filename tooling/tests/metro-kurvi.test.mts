@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {BufferGeometry,DoubleSide,Float32BufferAttribute,Material,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {approach,geometry,geometryDir,platformModels,walkingRoom} from './fixtures/metro-geometry.mjs'
 import {sourceSornainenADoor as a,sourceSornainenDoors} from '../web/metro/access/source-sorn-a.js'
 import {createSornainenABank} from '../web/metro/sornainen/a-bank.js'
@@ -30,6 +31,8 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
   assert.ok(Math.hypot(mouth[0]-foot[0],mouth[1]-foot[1])<12)
   assert.ok(apron.wallHalf>=4)
   const steps=room.stairFit[2],belt=room.stairFit[12],stairsC=kurviPassages(room.hall,ground).sections[6]
+  assert.ok(apron.canStand(...side(belt,1+.32/belt.len,0)))
+  for(const v of [-2.4,-.8,.8,2.4])assert.ok(!apron.canStand(...side(belt,1+.32/belt.len,v)))
   const shared:Plan[]=[[835,-2003.5],[830,-2005.34],[824.962,-2005.666],[816.6,-2002.92],[810.07,-2000.24]]
   const turn:Plan[]=[[851.8,-1998.8],[845,-2003.12],[840,-2003.69]]
   const south:Plan[]=[[870,-1973.6],[867,-1976.62],[856.5,-1994.7]]
@@ -61,6 +64,20 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
     w.walk([track(1),track(-1),target(114),...path.reverse(),outside(1.6)])
     assert.deepEqual(w.crossings,['in '+d.label,'out '+d.label,'in '+d.label,'out '+d.label])
   }
+  for(const d of doors.slice(0,3))for(const side of [-1,1]){
+    const lateral=side*(d.threshold.halfWidth+.59)
+    const w=walkFrom(d,lateral)
+    for(let i=0;i<100;i++)w.step({forward:1})
+    assert.deepEqual(w.crossings,[])
+    const [x,z]=approach(d.threshold,0,lateral)
+    const dx=w.person.x-x,dz=w.person.z-z
+    assert.ok(dx*Math.sin(d.threshold.outward)-dz*Math.cos(d.threshold.outward)>.12)
+    assert.ok(Math.hypot(dx,dz)<.74)
+    const aisle=d.label==='B'?1.04:.75
+    w.walk([approach(d.threshold,.95,lateral),approach(d.threshold,.95,side*aisle),
+      approach(d.threshold,-.68,side*aisle),approach(d.threshold,1.3,side*aisle)])
+    assert.deepEqual(w.crossings,['in '+d.label,'out '+d.label])
+  }
   const b=doors.find(d=>d.label==='B')!
   const fromB=(s:number)=>approach(b.threshold,s,1.04)
   const divider=walkFrom(b)
@@ -75,6 +92,49 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
   next.go(fromB(-1))
   assert.deepEqual(next.crossings,['in B'])
   assert.match(next.j.mappedWalk!.contact.interaction!(next.at())!.label!,/Lippuhalli/)
+})
+
+test('The Kurvi doors have clear sightlines and the glass reveals the adjacent flights',{skip:!geometryDir},async t=>{
+  const {ground,data}=geometry(['4_-11'])
+  const apron=createSornainenNorthApron(data.stations.find(s=>s.id===a.station)!)!
+  const room=await createSornainenABank(apron,ground,ground.tiles.get('4_-11')!,a.threshold)
+  assert.ok(room)
+  t.after(()=>{room.dispose();apron.dispose()})
+  const {tile}=room
+  const walls=['b763474','b741943'].map(id=>{
+    const mesh=tile.buildings.find(b=>b.id===id)!.renderTri!
+    const wall=new BufferGeometry()
+    wall.setAttribute('position',new Float32BufferAttribute(Float32Array.from(mesh,
+      (v,i)=>v*.01+(i%3===0?tile.x+96:i%3===2?tile.z+96:0)),3))
+    const material=new MeshBasicMaterial({side:DoubleSide})
+    t.after(()=>{wall.dispose();material.dispose()})
+    return new Mesh(wall,material)
+  })
+  room.group.updateMatrixWorld(true)
+  const sight=([x,z]:Plan,y:number,[dx,dz]:Plan,far:number)=>
+    new Raycaster(new Vector3(x,y+1.62,z),new Vector3(dx,0,dz),.01,far).intersectObjects([room.group,...walls],true)
+      .filter(h=>h.object.visible)
+  const glass=(hits:ReturnType<typeof sight>)=>{
+    assert.ok(hits.length)
+    for(const {object} of hits){
+      assert.ok(object instanceof Mesh)
+      const material=object.material
+      assert.ok(material instanceof Material&&material.transparent&&material.opacity>0&&material.opacity<1)
+    }
+  }
+  for(const {threshold,label} of sourceSornainenDoors){
+    const axis:Plan=[-Math.sin(threshold.outward),Math.cos(threshold.outward)]
+    for(const k of [-1,1]){
+      const lateral=k*(label==='B'?1.04:.75)
+      assert.equal(sight(approach(threshold,.63,lateral),threshold.point[1],axis,1.9).length,0,label)
+      if(label==='A')glass(sight(approach(threshold,.63,k*2),threshold.point[1],axis,1))
+    }
+    if(label==='B')assert.ok(sight(approach(threshold,.63),threshold.point[1],axis,1).length)
+  }
+  for(const [index,t,side] of [[2,.94,-1],[12,.472,1],[12,.472,-1]]){
+    const flight=room.stairFit[index],axis=normal(flight.axis)
+    glass(sight(sample(flight,t,.5),flight.y+flight.rise*t,[side*axis[0],side*axis[1]],3.4))
+  }
 })
 
 test('Calling one incline never opens its sibling or moves a waiting passenger',t=>{

@@ -1,14 +1,21 @@
+import {elevation,type Tile} from '../../core/spatial.js'
+import type {concourseSigns} from '../access/concourse-signs.js'
+import type {StreetThreshold} from '../access/street-portal.js'
+import {kurviStreets} from './kurvi.js'
+import {paint} from '../stations/finishes.js'
+import {stationName} from '../stations/wayfinding.js'
+import {signBlue,signSymbol} from '../stations/symbols.js'
 import type {Group} from 'three'
-import {add,normal,point,sample,type Passage,type Plan,type Quad} from '../access/passage.js'
-import {Batch} from '../stations/frame.js'
+import {add,dist,mix,normal,point,sample,type Passage,type Plan,type Quad} from '../access/passage.js'
+import {Batch,type Point} from '../stations/frame.js'
 
 export const wellLength=6.06
-const sill=20.48,lintel=22.82
-const silver=0xc6cbce,flashing=0x8c979d
+const sill=20.48,lintel=23.23
+const silver=0xacb6af,flashing=0x536163
 export function pavilionWindows(landing:Passage){
   const n=normal(landing.axis)
   const corner=(s:number,side:number)=>add(add(landing.start,landing.axis,s),n,side)
-  const vertices:Quad=[corner(.26,-3.3),corner(.26,3.3),corner(9.86,3.3),corner(9.86,-3.3)]
+  const vertices:Quad=[corner(-.13,-3.3),corner(-.13,3.3),corner(9.86,3.3),corner(9.86,-3.3)]
   return {vertices,y:[sill,lintel] as const}
 }
 
@@ -26,34 +33,47 @@ export function pavilion(group:Group,art:Batch,landing:Passage,stair:Passage){
     const outer=at(.023,dir*2.97),back=at(10.03,w)
     pane(art,a,b,y-.11,sill,0xe6e1d3)
     art.quad(point(b,y-.37),point(c,cap-.32),point(c,sill),point(b,sill),0xd6d0be,[.87,.52,.76,1.05])
-    pane(art,a,outer,y-.13,lintel,flashing)
+    pane(art,a,outer,y-.13,sill,flashing)
     sheet(a,b,at(landing.len,w),outer,sill,silver)
     sheet(b,c,back,at(landing.len,w),sill,silver)
     pane(art,back,c,sill,lintel,silver)
     for(let i=0;i<7;i++){
-      const s=.24+i*1.38,t=s+1.38
-      pane(glass,at(s,w),at(t,w),sill,lintel,0x88afba)
-      pane(glass,at(s+.055,w-dir*.01),at(s+.17,w-dir*.01),sill,lintel,0xd1e4e6)
+      const s=.004+i*1.411,t=s+1.411
+      pane(glass,at(s,w),at(t,w),sill,lintel,0x426269,[.37,.62,1.35,.93])
+      pane(glass,at(s+.055,w-dir*.01),at(s+.17,w-dir*.01),sill,lintel,0xb5c7c4)
       pane(art,at(s,w),at(t,w),sill,sill+.062,flashing)
       pane(art,at(s,w),at(t,w),lintel-.08,lintel,flashing)
       const [x,z]=at(s,w)
       art.box(x,sill-.067,z,.091,lintel-sill+.12,.091,silver)
     }
-    pane(art,at(-.048,w),at(-.048,dir*1.38),y+.08,lintel,0x527079,[.41,.63,1.05,.96])
-    pane(art,at(-.064,w),at(-.064,dir*1.38),y+.08,y+.45,silver)
-    pane(art,at(-.068,w),at(-.068,dir*1.38),y+1.27,y+1.313,0xc43220)
-    pane(art,at(-.063,w),at(-.063,dir*1.38),lintel,23.39,silver)
-    pane(art,at(-.085,dir*2.174),at(-.085,dir*2.242),y,23.39,flashing)
-    for(const [s,t,c] of [[-.12,.17,silver],[.17,9.95,flashing],[9.95,18.3,0x9ca5a7],[18.3,23.81,0xa3a5a4],[23.81,28.32,silver]]){
+    const u=dir*1.264
+    pane(glass,at(-.048,w),at(-.048,u),sill,lintel,0x2f524c,[.28,.68,1.26,.9])
+    pane(art,at(-.064,w),at(-.064,u),y-.235,sill,0x626963)
+    pane(art,at(-.068,w),at(-.068,u),sill-.041,sill+.016,silver)
+    pane(art,at(-.08,w),at(-.08,u),y+2.277,y+2.337,flashing)
+    pane(glass,at(-.051,u),at(-.051,0),y+2.33,lintel,0x5c7671)
+    pane(glass,at(-.089,dir*1.86),at(-.089,dir*1.96),sill,lintel,0xc0d9d4)
+    for(const v of [1.32,1.644,2.638,2.903]){
+      const [x,z]=at(-.099,dir*v)
+      art.box(x,y-.23,z,.079,lintel-y+.252,.062,v>2.65?graphite:aluminium)
+      pane(art,at(-.149,dir*(v-.022)),at(-.149,dir*v),y,lintel,silver)
+    }
+    const header=at(.05,dir*2.941)
+    pane(art,header,at(28.35,dir*2.941),lintel,23.53,graphite)
+    pane(art,at(-.147,w),at(9.92,w),lintel+.053,lintel+.107,silver)
+    for(const [s,t,c] of [[-.12,.17,graphite],[.17,9.95,flashing],[9.95,18.3,0x9ca5a7],[18.3,23.81,0xa3a5a4],[23.81,28.32,silver]]){
       const p=at(s,dir*3.052),q=at(t,dir*3.052)
-      pane(art,p,q,22.87,23.5,c)
+      pane(art,p,q,s>9?22.87:lintel,23.5,c)
       pane(art,p,q,19.74,sill,flashing)
-      if(s>9)for(let j=s;j<t-.05;j+=.245)
-        pane(art,at(j,dir*3.055),at(j+.194,dir*3.055),sill,22.91,c)
+      if(s>9)for(let j=s;j<t-.05;j+=.13){
+        const l=at(j,dir*3.055),r=at(j+.056,dir*3.108)
+        pane(art,l,r,sill,22.91,c)
+        pane(art,r,at(j+.07,dir*3.052),sill,22.91,flashing)
+      }
     }
     for(const s of [-.09,2.4,4.87,7.36,9.86]){
       const [x,z]=at(s,3.02*dir)
-      art.box(x,19.87,z,.136,3.6,.136,silver)
+      art.box(x,19.64,z,.136,3.87,.136,silver)
     }
   }
   for(let s=.38;s<10;s+=2.38){
@@ -76,13 +96,177 @@ export function pavilion(group:Group,art:Batch,landing:Passage,stair:Passage){
   }
   for(let i=0;i<38;i++){
     const a=add(left,stair.axis,-.016),b=add(right,stair.axis,-.016)
-    pane(art,a,b,sill+.06*i,sill+.06*i+.036,flashing)
+    pane(art,a,b,sill+.069*i,sill+.069*i+.036,flashing)
   }
-  pane(art,at(-.082,-3),at(-.082,3),lintel,23.51,silver)
+  pane(art,at(-.115,-1.28),at(-.115,1.28),y+2.32,y+2.403,graphite)
+  pane(art,at(-.118,-3),at(-.118,3),lintel,23.51,flashing)
+  pane(art,at(-.123,-3),at(-.123,3),lintel+.017,lintel+.084,silver)
+  pane(art,at(-.122,-3),at(-.122,3),lintel+.114,lintel+.149,graphite)
+  pane(art,at(-.145,-3),at(-.145,3),lintel-.033,lintel,graphite)
+  for(const s of [.13,.21,.29,.37,.45,.53,.61,.69])sheet(at(s,-1.245),at(s,1.245),at(s+.066,1.245),at(s+.066,-1.245),y+.012,flashing)
   sheet(at(0,-3.05),at(0,3.05),at(10.23,3.05),at(10.23,-3.05),lintel,0xe4e1d9)
   for(let s=0;s<10.12;s+=.095){
     const light=Math.abs(s%2.47-1.22)<.055
     sheet(at(s,-2.88),at(s,2.88),at(s+.032,2.88),at(s+.032,-2.88),lintel-.012,light?0xffffff:0x9a9994)
   }
-  return glass.finish(group,.26)
+  return glass.finish(group,.43)
+}
+
+const graphite=0x29302f,aluminium=0x9ca5a5
+type Letter=keyof typeof kurviStreets
+function graniteMargins(tile:Tile){
+  const stone=typeof document==='undefined'?undefined:paint(128,192,c=>{
+    c.fillStyle='#484a4b'
+    c.fillRect(0,0,128,192)
+    c.fillStyle='#a5a399'
+    c.fillRect(2,2,124,188)
+    for(let i=0;i<5200;i++){
+      c.fillStyle=i%2?'#ffffff30':'#30281935'
+      c.fillRect(i*67%128,(i*i*389+Math.floor(i/17)*157)%192,2,1)
+    }
+  })
+  const blocks=new Batch(p=>p,stone)
+  function course(a:Plan,b:Plan,out:Plan,width=.48){
+    const count=Math.ceil(dist(a,b)/.32)
+    const p=(t:number,d:number):Point=>{
+      const [x,z]=add(mix(a,b,t),out,d)
+      return [x,elevation(tile.h,x-tile.x,z-tile.z)+.012,z]
+    }
+    for(let i=0;i<count;i++){
+      const l=i/count,r=(i+1)/count
+      blocks.quad(p(l,0),p(r,0),p(r,width),p(l,width),0xc7c5bd,[.21,.22,.93,.95])
+    }
+  }
+  return {course,finish(group:Group){
+    const dispose=blocks.finish(group)
+    return ()=>{dispose();stone?.dispose()}
+  }}
+}
+
+export function streetSigns(group:Group,art:Batch,signs:ReturnType<typeof concourseSigns>,tile:Tile){
+  const margins=graniteMargins(tile)
+  const letters=Object.keys(kurviStreets) as Letter[]
+  const h=172,w=1536,rows=letters.length
+  const label=typeof document==='undefined'?undefined:paint(w,h*rows,c=>letters.forEach((letter,i)=>{
+    const y=h*(rows-1-i),icon=h/2
+    c.fillStyle='#fffef9'
+    c.fillRect(0,y,w,h)
+    signSymbol(c,'M',0,y,icon)
+    c.save()
+    c.translate(icon,y)
+    stationName(c,0,icon,'Sörnäinen','Sörnäs',w-icon)
+    c.restore()
+    c.fillStyle='#fff'
+    c.fillRect(icon,y+6,2,icon-12)
+    if(letter==='B'){
+      signSymbol(c,'lift',0,y+icon,icon)
+      signSymbol(c,'access',icon,y+icon,icon)
+      c.font='600 51px Manrope,Arial,sans-serif'
+      c.fillStyle='#13222f'
+      c.fillText('Hissi   Hiss   Lift',icon*2.35,y+h-24)
+    }
+    const x=w-3*icon
+    c.fillStyle=signBlue
+    c.fillRect(x,y+icon,3*icon,icon)
+    c.fillStyle='#fff'
+    c.save()
+    c.translate(x+42,y+129)
+    c.rotate(-.43)
+    c.fillRect(-28,-20,51,25)
+    c.fillRect(-31,-22,58,4)
+    c.fillRect(-18,6,6,20)
+    c.fillRect(-18,21,28,5)
+    c.restore()
+    c.fillStyle='#f78127'
+    c.beginPath()
+    c.arc(x+129,y+129,40,0,2*Math.PI)
+    c.fill()
+    c.fillStyle=signBlue
+    c.beginPath()
+    c.moveTo(x+129,y+92)
+    c.lineTo(x+98,y+146)
+    c.lineTo(x+160,y+146)
+    c.fill()
+    c.fillStyle='#fff'
+    c.font='bold 69px Arial'
+    c.textAlign='center'
+    c.fillText(letter,w-43,y+h-17)
+    c.textAlign='left'
+  }))
+  const panels=new Batch(p=>p,label)
+  function entrance(door:StreetThreshold,letter:Letter){
+    const {point:[x,y,z],outward,halfWidth}=door
+    const axis:Plan=[-Math.sin(outward),Math.cos(outward)],side=normal(axis)
+    const p=(u:number,v:number)=>add(add([x,z],axis,u),side,v)
+    const frame=new Batch(([u,h,v])=>point(p(u,v),y+h))
+    const open=letter==='D'||letter==='E',a=letter==='A',b=letter==='B'
+    const half=a?2.71:b?2.31:open?halfWidth-.04:1.75
+    const d=open?8.05:-.195,low=open?.26:2.4,height=open?.43:a?.577:b?.51:.46
+    const post=p(open?.13:-.13,(a||open?-1:1)*(open?halfWidth+.17:half+(b?.96:.60)))
+    const top=a||b?3.77:3.24
+    const front=a||b?3.08:half+.05,back:Plan=[-axis[0],-axis[1]]
+    for(const k of [-1,1]){
+      const out:Plan=[side[0]*k,side[1]*k]
+      if(a)margins.course(p(-.11,k*front),p(28.31,k*front),out)
+      if(open)margins.course(p(0,k*(halfWidth+.137)),p(8.17,k*(halfWidth+.137)),out)
+      else margins.course(p(-.122,k*halfWidth),p(-.122,k*front),back,.58)
+    }
+    if(open)margins.course(p(8.22,-halfWidth),p(8.22,halfWidth),axis)
+    art.box(post[0],y-.15,post[1],.094,top+.18,.094,aluminium)
+    art.box(post[0],y+top,post[1],.624,1.105,.624,0xcb1d1b)
+    art.box(post[0],y+top+1.106,post[1],.642,.017,.642,graphite)
+    for(const dir of [[1,0],[0,1],[-1,0],[0,-1]] as const)
+      signs.face(add(post,dir,-.314),dir,y+top+.462,.624,.624,'metro')
+    if(open)signs.face(add(post,axis,-.06),axis,y+2.55,.414,.414,{letter})
+    frame.box(d,low-.039,0,.246,height+.077,2*half+.076,graphite)
+    frame.box(d,low-.063,0,.213,.022,2*half-.07,aluminium)
+    frame.box(d,low-.069,0,.125,.006,2*half-.25,0xfffcde)
+    const q=(v:number,h:number)=>point(p(d-.125,v),y+low+h)
+    panels.quad(q(-half,0),q(half,0),q(half,height),q(-half,height),0xffffff,undefined,1,1/rows,letters.indexOf(letter)/rows)
+    if(!open){
+      for(const k of [-1,1]){
+        frame.box(-.081,-.12,k*(halfWidth+.075),.126,2.52,.146,graphite)
+        frame.box(-.151,-.12,k*(halfWidth+.077),.024,2.5,.082,silver)
+        frame.box(-.165,.115,k*(halfWidth+.079),.008,.043,.045,0x93f28c)
+        frame.box(-.061,2.39+height,k*half*.74,.036,(letter==='C'?3:3.54)-height-2.39,.036,aluminium)
+      }
+      if(b){
+        frame.box(-.084,-.126,0,.198,2.534,.225,graphite)
+        frame.box(-.192,0,0,.031,2.358,.162,aluminium)
+        frame.box(-.211,.855,0,.02,.43,.139,graphite)
+        frame.box(-.225,.983,0,.013,.067,.067,0x7dcfec)
+        frame.box(-.225,1.109,0,.013,.103,.096,0x233d47)
+        for(const k of [-1,1]){
+          const v=k*1.04
+          frame.box(-.114,2.176,v,.153,.177,1.85,graphite)
+          frame.box(-.045,-.107,k*2.557,.128,3.72,.583,graphite)
+          for(let j=0;j<8;j++)
+            frame.box(-.119,-.107,k*(2.315+j*.069),.041,3.60,.024,aluminium)
+          for(const j of [-1,1]){
+            frame.box(-.101,0,v+j*.88,.123,2.181,.119,aluminium)
+            frame.box(-.164,0,v+j*.827,.009,2.169,.016,silver)
+            frame.box(-.115,.118,v+j*.668,.065,1.99,.022,silver)
+          }
+          frame.box(-.118,.84,v-k*.756,.026,.354,.13,graphite)
+          frame.box(-.134,.973,v-k*.756,.014,.078,.073,0x84bcd1)
+          frame.box(-.125,.003,v,.215,.014,1.466,aluminium)
+        }
+        frame.box(-.115,2.91,0,.276,.699,5.728,graphite)
+        for(let j=0;j<9;j++)frame.box(-.263,2.952+j*.064,0,.037,.023,5.58,0x677170)
+        frame.box(-.179,3.541,0,.581,.072,5.849,aluminium)
+      }
+      if(letter==='C'){
+        frame.box(-.06,2.9,0,.29,.19,3.71,graphite)
+        for(const k of [-1,1]){
+          frame.box(-.086,-.14,k*1.589,.185,2.516,.397,0x605e55)
+          for(let j=0;j<6;j++)frame.box(-.195,-.14,k*(1.416+j*.069),.063,2.52,.026,aluminium)
+        }
+      }
+    }
+    return frame.finish(group)
+  }
+  return {entrance,finish(){
+    const dispose=panels.finish(group),trim=margins.finish(group)
+    return ()=>{dispose();trim();label?.dispose()}
+  }}
 }
