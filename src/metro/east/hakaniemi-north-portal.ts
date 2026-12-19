@@ -32,8 +32,8 @@ export function createHakaniemiNorthPortals(quality:'high'|'light',withStreetLif
   ]
   const streetSight=([x,y,z]:Point)=>y>4.4||y>1&&z< -1275&&(x<197||x>215&&x<219)
   const update=geometry.update
-  const departureScreens:DepartureScreen[]=[213.81,215.57].map(x=>({
-    at:[x,mezzanine+1.07,-1233.6],bearing:Math.PI,width:1.62,wall:true,
+  const departureScreens:DepartureScreen[]=[213.81,215.57].map((x,i)=>({
+    at:[x,mezzanine+1.07,-1233.6],bearing:Math.PI,width:1.62,wall:true,direction:i===0?1:0,landscape:true,
   }))
   return (['A','B'] as const).map(label=>{
     const {id:entrance,pavement:streetStart}=anchors[label],v=geometry.doors[label]
