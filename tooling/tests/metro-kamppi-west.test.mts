@@ -1,3 +1,4 @@
+import {Raycaster,Vector3} from 'three'
 import {geometry,geometryDir,platformModels,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
 import {makeKamppiPublicD,kamppiWestPublic} from '../web/metro/access/native-kamppi-d.js'
 import {westShafts} from '../web/metro/kamppi/west-lift.js'
@@ -50,6 +51,13 @@ for(const [i,L] of letters.entries())test('real Kamppi '+L+' door and common wes
   try{
     assert.deepEqual(doors.map(d=>d.label),letters)
     assert.ok(doors.every(d=>d.group===portal.group&&d.contact===portal.contact))
+    portal.group.updateMatrixWorld(true)
+    for(const offset of [-.78,0,.78]){
+      const eye=(u:number)=>new Vector3(...point(apron.planar(u,offset))).add(new Vector3(0,1.62,0))
+      const outside=eye(apron.remote+.5),inward=eye(-2).sub(outside)
+      const sight=new Raycaster(outside,inward.clone().normalize(),0,inward.length())
+      assert.equal(sight.intersectObject(portal.group,true).length,0,L+' sightline across the threshold at '+offset)
+    }
     const west=new StreetPortals(doors,new Set([source.id]),new Set(['7-0']))
     assert.equal(west.components.length,1)
     const a=point(apron.planar(.68,0)),b=point(apron.planar(-.43,0))
