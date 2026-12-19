@@ -2,7 +2,7 @@ import type {Tile} from '../../core/spatial.js'
 import {subtractShellVolumes} from '../access/shell-opening.js'
 import type {Point} from '../stations/frame.js'
 import {itisAReviewed} from './a-approach-study.js'
-import {itisLocal,itisWorld,platformY,type XY} from './layout.js'
+import {itisDeckAt,itisLocal,itisWorld,platformY,shoulderY,type XY} from './layout.js'
 
 // Only the already-modelled ballast underneath the covered station. Stop
 // short of the concrete ends and retaining edges. The filled rail shoulder
@@ -80,11 +80,11 @@ export function itisBallastRenderPlants(tile:Pick<Tile,'key'|'plants'>,opposingP
     return !itisBallastHidesTerrain([x,y,z],mode)&&!(v>=west.z1&&v<19.1&&westOverhang.has(seed))
   })
   if(tile.key!=='38_-24')return tile.plants
-  // The exact identified wrongly layered roots only. Keep higher outdoor
-  // specimens, other species, generic candidates and the source tile rows.
   return tile.plants.filter(p=>{
-    if(opposingPlant&&opposingPlatformBush(p))return false
     const [x,y,z,_height,kind,seed,id]=p
+    if(mode==='station')return y<=shoulderY||y>=platformY||
+      itisDeckAt([x,platformY,z])===undefined&&!itisBallastHidesTerrain([x,y,z],mode)
+    if(opposingPlant&&opposingPlatformBush(p))return false
     return !(itisBallastHidesTerrain([x,y,z],mode)&&
       (kind==='linden'&&id&&lowLindens.has(id)||kind==='bush'&&!id&&lowBushes.has(seed)))
   })
