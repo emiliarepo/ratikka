@@ -4,6 +4,9 @@ import {openingDistance,type StreetThreshold} from '../access/street-portal.js'
 import {direction,KEILA_A,KEILA_B,keilaShells,right,slide,type XZ} from './geometry.js'
 
 export const vestibuleBay=4.34
+export const ticketHall={
+  height:3.15,corner:41,pier:[44.3,12.24],well:[49.91,13.735],directory:[51,8.39],mapWidth:3.12,
+} as const
 
 const pair=(start:number)=>({
   start,end:start+4.56,centre:start+2.28,doors:[start+1.14,start+3.42],

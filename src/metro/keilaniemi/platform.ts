@@ -8,15 +8,15 @@ import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.j
 const sides=[-1,1],cap=5.24,slot=3.64,ridge=7.06,black=0x141519,metal=0xa7acb1
 type Frame=ReturnType<typeof stationFrame>
 
-export function keilaStone(){
+export function keilaStone(polished=false){
   return paint(512,512,c=>{
     let seed=465
     const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
-    c.fillStyle='#aaa59d';c.fillRect(0,0,512,512)
+    c.fillStyle=polished?'#fcf8eb':'#aaa59d';c.fillRect(0,0,512,512)
     for(let i=0;i<8;i++)for(let j=0;j<16;j++){
-      const n=Math.floor(199+noise()*50)
+      const n=Math.floor(polished?212+noise()*26:199+noise()*50)
       c.fillStyle='rgb('+n+','+n+','+n+')'
-      c.fillRect(i*64,j*32,63.4,31.4)
+      c.fillRect(i*64,j*32,polished?62.91:63.4,polished?30.91:31.4)
     }
     for(let i=0;i<16000;i++){
       c.fillStyle=i%2?'#ffffff24':'#241b1813'
