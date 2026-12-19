@@ -235,7 +235,7 @@ const head=vary+openingShader+`
     float rhythm=0.;
     bool plainPane=false;
     if(vOffset>0){
-      vec4 bay=openingAt(vOffset+int(cell.x)*int(floorNo)+int(cell.y));
+      vec4 bay=openingAt(vOffset+int(cell.x)*int(floorNo+.5)+int(cell.y));
       if(bay.x==0.)return wall;
       // A raised sill or a wall cut can leave room only for the glass.
       plainPane=bay.w>.25&&bay.w<.4;
