@@ -123,7 +123,7 @@ export class Controls{
       return
     }
     if(a.pages.type==='pause'){
-      if(command==='bird'||command==='map'||(command==='take'&&a.game.mode==='ride')||(command==='seats'&&!a.game.walking)){
+      if(command==='bird'||command==='map'||(command==='take'&&(a.metro?.journey.mode??a.game.mode)==='ride')||(command==='seats'&&!a.game.walking)){
         a.action(command);e.preventDefault();return
       }
       if(c==='ArrowUp'||c==='ArrowDown'){

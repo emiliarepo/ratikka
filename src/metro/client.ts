@@ -68,6 +68,7 @@ import {createEntrances,accessPoints} from './entrances/index.js'
 import {underground,type Underground} from './world.js'
 import {metroEastCabPractice,metroService} from './service.js'
 import type {Player} from '../main.js'
+import {isSessionSave,type JourneyInput} from '../core/session.js'
 import {metroResumeIssue,type MetroSave,type MetroStart} from './journey.js'
 
 type Point=StreetMapApproach
@@ -165,6 +166,7 @@ export class MetroClient {
   }
   private cabService(){return this.practiceService??=metroEastCabPractice(this.data)}
   world?:Underground
+  private readonly network?:Underground
   private pickup?:Point
   private readonly hall=passageView()
   private path?:{point:Point;deck:0|1;route:ReturnType<typeof passage>}
@@ -193,7 +195,7 @@ export class MetroClient {
   private readonly hud=get('underground')
   constructor(private readonly app:Player,readonly data:MetroData){
     const atlas=eastAccess(data)
-    this.separateCabPractice=releasedEast(data)
+    this.separateCabPractice=releasedEast(data)&&!app.stage.metroNetwork
     this.defaultService=!this.separateCabPractice&&legacyEastCabPreview(data)?this.cabService():metroService(data)
     const old=atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations
     this.fitKeilaA=localKeilaAApproach(location)&&data.releaseWorld?.manifestSha256===keilaATestedCity&&keilaAFits(data.stations)
@@ -231,6 +233,10 @@ export class MetroClient {
       this.restrictedNativeMetro||unsupportedD(station,entrance)||portals?.ownsArtwork(station,entrance)===true,(station,entrance,label)=>
       hakaniemiAccess(data.week,station,entrance,label)==='market-hall-only',this.fitKeilaA,this.fitAaltoA,this.fitKeilaG,this.fitKeilaF,this.fitAaltoB)
     app.stage.scene.add(this.entrances.group)
+    if(app.stage.metroNetwork&&this.defaultService.throughService){
+      this.network=underground(data,this.defaultService,app.settings,undefined,this.caption,Math.floor(Math.random()*0x1000000),app.stage)
+      return
+    }
     const g=points.find(p=>!this.sourceKeilaG&&this.fitKeilaG&&p.entrance===KEILA_G)
     const gs=g&&data.stations.find(s=>s.id===KEILANIEMI)
     if(g&&gs){
@@ -454,6 +460,52 @@ export class MetroClient {
   private exitName(id:string,label:string){
     return (this.mapLink(id)?.towards?'Via ':'Exit ')+label
   }
+  private caption=(line:string|null)=>{
+    const c=get('speech-caption')
+    c.textContent=line??''
+    c.hidden=!line||!this.app.settings.captions
+  }
+  private occupy(w:Underground,fromStreet:boolean,surface?:MetroSave['surface']){
+    const a=this.app,j=w.journey,ctx=a.stage.sound.context()
+    if(ctx){w.attachAudio(ctx);a.score.attach(ctx)}
+    this.sign.hidden=true
+    this.streetApproach=undefined
+    this.world=w
+    w.reset()
+    if(fromStreet)a.transition()
+    else{
+      a.game.startOnFoot(j.clock,j.person,surface)
+      a.play()
+    }
+  }
+  private enterStation(w:Underground,from:XYZ,p:NonNullable<Player['game']['walker']>){
+    const {stage,game}=this.app,portals=stage.streetAccess?.portals
+    const door=portals?.crossing(from,p,true)
+    const east=door?undefined:this.sourceEast?.crossing(from,[p.x,p.y,p.z],true)
+    if(door){
+      if(door.entrance===tapiolaH){
+        if(this.sourceTapiolaH(tapiolaH)!==door||!sourceTapiolaHInward(door,from,p))return
+      }else if(mountedNativeStreetEntry(portals,stage.scene,this.data,door.entrance)?.portal!==door)return
+    }
+    const entrance=door?.entrance??east?.id,station=door?.station??east?.station
+    if(!station||!entrance||!w.journey.hasRoom(station))return
+    const direction=east?.deck??0,index=w.journey.service.routes[direction].stations.findIndex(s=>s.id===station)
+    if(index<0)return
+    w.journey.start({mode:'walk',time:game.clock,index,direction,entrance},{person:p,velocity:game.velocity})
+    this.occupy(w,true)
+  }
+  private leaveStation(from:XYZ,w:Underground){
+    const {stage,game}=this.app,j=w.journey,p=j.person,station=j.station.id
+    if(!stage.streetAccess?.portals.crossing(from,p,false,station)&&
+       !this.sourceEast?.crossing(from,[p.x,p.y,p.z],false,station))return false
+    if(!game.shareWalk(j.clock,p,j.walkVelocity))return false
+    w.silence()
+    this.world=undefined
+    this.streetApproach=[p.x,p.y,p.z]
+    this.app.transition()
+    stage.frame(0,{})
+    return true
+  }
   surface(dt=0){
     const {app,sign}=this
     const {stage,game:g}=app
@@ -466,6 +518,13 @@ export class MetroClient {
     if(p&&g.walking)portals?.advanceStreetLifts(p,dt)
     const previousStreet=this.streetApproach
     this.streetApproach=portals&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z]:undefined
+    if(this.network){
+      const cue=p&&this.streetApproach&&portals?.streetLift(p)
+      if(cue)sign.textContent=cue.label?(app.settings.touch?'Tap':'E')+' · '+cue.label:cue.hint??''
+      sign.hidden=!cue||app.hidden
+      if(previousStreet&&this.streetApproach&&p)this.enterStation(this.network,previousStreet,p)
+      return
+    }
     const previousPhysical=this.previousPhysical
     // Record ordinary walking once. Each owned doorway below decides
     // whether that physical step is a valid threshold crossing, so adding
@@ -648,7 +707,9 @@ export class MetroClient {
     const snapshot=readLauttisSnapshot(s,stage.routes,door,stage.lauttisContinuePilot)
     if(snapshot)return {door,snapshot}
   }
+  get cityJourney(){return this.network?.journey}
   save():MetroSave|null{
+    if(this.world?.shared)return this.world.journey.checkpoint(this.app.game)
     if(this.world?.ordinaryManual)return null // No cold restore without an independently qualified lease.
     if(this.restrictedNativeMetro&&this.streetSession)return null // Preserve the last genuine street checkpoint.
     // The narrow B canary is intentionally runtime-only; never let a
@@ -711,6 +772,25 @@ export class MetroClient {
        !fitsEastLeg(route,[p.x,p.y,p.z],snap.leg))return
     return {snap,route}
   }
+  private preparePosition(w:Underground){
+    const j=w.journey,t=j.train
+    if(t)return this.app.stage.prepareEmergence((t.path??j.route).pose(t.s))
+    const {x,z,bearing}=j.person
+    return this.app.stage.prepareEmergence({x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)})
+  }
+  async continueJourney(save:MetroSave,practice=false){
+    if(this.network){
+      if(practice||this.world||!this.network.journey.hasRoom(save.station))return false
+      if(save.eastAccess||save.itisA||save.siiliA||save.kalaA||save.lauttis)return false
+      if(save.surface&&(!isSessionSave(save.surface,this.app.stage.routes)||save.surface.mode!=='walk'||save.surface.time!==save.time))return false
+      if(!this.network.journey.restore(save,true))return false
+      await this.preparePosition(this.network)
+      this.occupy(this.network,false,save.surface)
+      return true
+    }
+    const preview=save.eastAccess||save.itisA||save.siiliA||save.kalaA||save.lauttis
+    return (!preview||await this.prepareEastRestore(save))&&this.restore(save,practice)
+  }
   async prepareEastRestore(save:MetroSave){
     if((this.app.stage.localCorridor||this.sourceEast?.selected.hertsi)&&save.mode==='walk'&&save.station===HERTSI)return false
     if(save.kalaA!==undefined&&save.lauttis!==undefined)return false
@@ -756,6 +836,7 @@ export class MetroClient {
     return {line,index,time:save.time,name:station.fi}
   }
   restore(save:MetroSave,practice=false){
+    if(this.network)return false
     if(this.restrictedNativeMetro&&!practice&&save.mode==='walk')return false
     if((this.app.stage.localCorridor||this.sourceEast?.selected.hertsi)&&save.mode==='walk'&&save.station===HERTSI)return false
     this.resumeIssue=undefined
@@ -784,11 +865,7 @@ export class MetroClient {
     const ctx=stage.sound.context()??undefined
     if(ctx)a.score.attach(ctx)
     a.score.scene(false)
-    this.world??=underground(this.data,service,a.settings,ctx,line=>{
-      const c=get('speech-caption')
-      c.textContent=line??''
-      c.hidden=!line||!a.settings.captions
-    },Math.floor(Math.random()*0x1000000),stage)
+    this.world??=underground(this.data,service,a.settings,ctx,this.caption,Math.floor(Math.random()*0x1000000),stage)
     const j=this.world.journey
     if(!j.restore(save,this.separateCabPractice)){if(fresh)this.end();return false}
     if(east){
@@ -858,7 +935,14 @@ export class MetroClient {
     const a=this.app
     if(a.loading)return
     if(!this.world)a.save()
-    void a.loadJourney('Preparing your Metro journey',()=>{
+    void a.loadJourney('Preparing your Metro journey',async()=>{
+      if(this.network){
+        this.network.journey.start(start)
+        await this.preparePosition(this.network)
+        this.occupy(this.network,false)
+        this.frame(performance.now(),0)
+        return
+      }
       const fresh=!this.world&&a.game.mode==='menu'
       this.begin(start,undefined,undefined,this.separateCabPractice&&start.mode==='drive')
       if(fresh&&start.mode==='drive')this.world?.prepareOrdinaryManual(start)
@@ -911,11 +995,7 @@ export class MetroClient {
     a.score.scene(false)
     const openNativeB=!!walker&&fromB&&this.physicalDoor(AALTO_TIETOTIE)
     const openNativeA=!!walker&&!!this.aaltoAArt&&(start.entrance===AALTO_CAMPUS||fromSouth)
-    this.world??=underground(this.data,service,a.settings,ctx,line=>{
-      const c=get('speech-caption')
-      c.textContent=line??''
-      c.hidden=!line||!a.settings.captions
-    },Math.floor(Math.random()*0x1000000),stage,openNativeA,openNativeB,hertsi,!!this.sourceEast&&!!(nativeItis||nativeSiiliA||nativeSiiliB))
+    this.world??=underground(this.data,service,a.settings,ctx,this.caption,Math.floor(Math.random()*0x1000000),stage,openNativeA,openNativeB,hertsi,!!this.sourceEast&&!!(nativeItis||nativeSiiliA||nativeSiiliB))
     const j=this.world.journey
     j.start(fromSouth?{...start,entrance:AALTO_CAMPUS}:start,
       walker&&viaStreet?{person:walker,velocity:stage.game.velocity}:undefined)
@@ -1324,6 +1404,7 @@ export class MetroClient {
   }
   private resume(keepWalking=false){
     if(this.world?.ordinaryManual?.closed)return
+    if(this.world?.shared){this.app.play(keepWalking);return}
     const a=this.app
     get('menu').hidden=true
     get('wash').style.opacity='0'
@@ -1356,7 +1437,7 @@ export class MetroClient {
     this.app.pages.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
   }
   back(){
-    if(!this.world)return false
+    if(!this.world||this.world.shared)return false
     const a=this.app
     if(a.pages.type!=='metro'||a.pages.page.querySelector('.metro-help'))this.pause()
     else this.resume()
@@ -1375,7 +1456,10 @@ export class MetroClient {
     this.nativeCentralStreet=undefined
     this.nativeLauttaB=false;this.kalaContinueDoor=undefined;this.lauttisMallDoor=undefined;this.sourceNativeWalk=undefined
     this.streetSession=false;this.nativeAaltoA=false;this.nativeAaltoB=false;this.nativeAaltoSouth=false;this.nativeKeilaG=false;this.nativeKeilaF=false;this.nativeTapiolaH=false;this.streetExit=undefined;this.streetApproach=undefined;this.previousPhysical=undefined
-    this.world?.dispose()
+    if(this.world?.shared){
+      this.world.silence()
+      this.world.journey.leaveControl()
+    }else this.world?.dispose()
     this.world=undefined
     this.hall.clear()
     this.buttons=''
@@ -1421,6 +1505,7 @@ export class MetroClient {
   // Shared by the rendered controls and dispatch. Denials are still
   // consumed here, so a keyboard shortcut can't fall through to the tram.
   private actionBlock(name:string):string|undefined{
+    if(this.world?.shared)return
     if(this.restrictedNativeMetro&&this.streetSession&&
        ['metro-stop','wait','reverse','take','exits','metro-exit','hall-exit','hall-choices'].includes(name))
       return 'Walk through the station or follow the exit signs.'
@@ -1509,6 +1594,22 @@ export class MetroClient {
     if(blocked!==undefined){
       if(blocked)tell(blocked)
       return true
+    }
+    if(w.shared){
+      if(name==='map'){this.diagram();return true}
+      if(name==='metro-stop'&&b){
+        const index=Number(b.dataset.index),stop=j.route.stops[index]
+        if(stop)this.locate({...j.route.pose(stop.s),index},true)
+        return true
+      }
+      if(name==='ride'&&a.pages.type==='pause'){
+        const active=j.train?.run.trip.line
+        const line=a.pages.finder.directions.find(d=>d.metro?.id===j.direction&&(!active||active===d.line))?.metro
+        if(line)a.pages.planMetro(line,j.index(),j.clock)
+        return true
+      }
+      if(name==='exits'||name==='metro-exit'||name==='inspect'||name==='bird')return true
+      if(!a.playing||name!=='camera'&&!name.startsWith('cam')&&name!=='reset')return false
     }
     if(name==='back'||name==='escape'||name==='pause'){
       if(a.playing)this.pause()
@@ -1781,20 +1882,21 @@ export class MetroClient {
     const line=f?.run.trip.line??j.next()?.trip.line??'M1'
     const key=line+'-'+j.direction
     const {x,z,bearing}=j.person
-    const player=f?j.route.pose(f.s):{x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)}
-    const current=f?.stop??f?.next??j.index()
+    const player=f?(f.path??j.route).pose(f.s):{x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)}
+    const current=j.turning?j.index():f?.stop??f?.next??j.index()
     const stops=j.route.stations.map((station,i)=>{
       const time=f?'<time>'+clock(j.clock+j.seconds(f,i))+'</time>':''
       const state=i===current?' aria-current="step"':''
       return '<button data-do="metro-stop" data-index="'+i+'" aria-pressed="false"'+state+'><span><strong lang="fi">'+safe(station.fi)+
         '</strong><small lang="sv">'+safe(station.sv)+'</small></span>'+time+'</button>'
     }).join('')
-    const to=j.route.stations.at(-1)!
+    const to=f?.run.trip??j.route.stations.at(-1)!
     this.page(top(line+' → '+safe(to.fi))+'<div class="scroll metro-schedule">'+stops+
       '</div><footer><button class="confirm" data-do="back">Resume'+icon('play')+'</button></footer>',{key,player})
     this.app.pages.page.querySelector('[aria-current=step]')?.scrollIntoView({block:'nearest'})
   }
   private update(){
+    if(this.world?.shared){this.app.hud.refresh();return}
     if(!this.world||!this.app.playing)return
     const a=this.app,j=this.world.journey,f=j.train
     const {touch}=a.settings
@@ -1915,10 +2017,20 @@ export class MetroClient {
       this.buttons=buttons
     }
   }
-  frame(now:number,dt:number){
+  frame(now:number,dt:number,input?:JourneyInput){
     const w=this.world
     if(!w)return
     const a=this.app
+    if(w.shared){
+      const j=w.journey,mode=j.mode,{x,y,z}=j.person
+      if(a.playing){
+        w.advance(dt,input??{})
+        if(mode==='walk'&&j.walking&&this.leaveStation([x,y,z],w))return
+        if(mode!==j.mode)a.transition()
+      }
+      w.render(a.stage.display,dt,!a.playing)
+      return
+    }
     if(w.ordinaryManual?.closed)return
     if(a.playing){
       const {x,y,z}=w.journey.person
@@ -1965,7 +2077,8 @@ export class MetroClient {
     }
   }
   dispose(){
-    this.world?.dispose()
+    this.network?.dispose()
+    if(this.world!==this.network)this.world?.dispose()
     this.hall.dispose()
     this.entrances.dispose()
     this.aaltoSouthArt?.dispose()

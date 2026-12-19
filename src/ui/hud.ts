@@ -1,9 +1,10 @@
 import {button,icon,badge,requireNode as get,write,present,type IconName} from './art.js'
 import {clock} from '../core/route.js'
 import type {Session} from '../core/session.js'
-import {journey} from './guidance.js'
+import {journey,metroGuidance} from './guidance.js'
 
 interface Host {
+  readonly metro?:import('../metro/world.js').Underground
   stage:{game:Session,lens:{free:unknown,bird:unknown},display:{info:{render:{calls:number}}}}
   settings:{hints:boolean,touch:boolean,contrast:boolean,fps:boolean}
   input:{draw():void,mouse:{readonly locked:boolean,tip(touch:boolean):string}}
@@ -14,7 +15,7 @@ interface Host {
 
 const choices=[
   ['doors','Space','Open doors','door'],['return','','Return trip','swap'],
-  ['board','E','Board','board'],['wait','T','Wait for tram','clock'],
+  ['take','Q','Drive','drive'],['board','E','Board','board'],['wait','T','Wait for tram','clock'],
   ['transfer','E','Step out','alight'],['rate','X','1×','forward']
 ] as const satisfies readonly (readonly [string,string,string,IconName])[]
 type Choice=typeof choices[number][0]
@@ -92,7 +93,7 @@ export class HUD{
     write('performance',`${fps} fps · p95 ${p(.95)} · p99 ${p(.99)} ms · ${this.app.stage.display.info.render.calls} draws`)
   }
 
-  private scorecard(j:ReturnType<typeof journey>){
+  private scorecard(j:ReturnType<typeof journey>|ReturnType<typeof metroGuidance>){
     const {card,onward:next}=j,node=get('scorecard')
     present(node,!!card&&j.terminal)
     if(!card||!j.terminal)return
@@ -116,22 +117,26 @@ export class HUD{
     if(this.timer>0)return
     this.timer=.048
     const g=this.g,s=this.app.settings,t=g.train
-    const j=journey(g)
+    const w=this.app.metro?.shared?this.app.metro:undefined,m=w?.journey
+    const j=m?metroGuidance(m):journey(g)
+    const mode=m?.mode??g.mode,rateValue=m?.rate??g.rate
+    const view=w?.view==='platform'?'walk':w?.view??g.view
+    const standing=m?!!m.rider:g.standing
     const {drive,ride,walk,here,doors,terminal,action,warning,boarding}=j
-    if(this.node.dataset.mode!==g.mode)this.node.dataset.mode=g.mode
-    if(this.node.dataset.view!==g.view)this.node.dataset.view=g.view
-    this.node.classList.toggle('standing',g.standing)
+    if(this.node.dataset.mode!==mode)this.node.dataset.mode=mode
+    if(this.node.dataset.view!==view)this.node.dataset.view=view
+    this.node.classList.toggle('standing',standing)
     present(get('performance'),s.fps)
     present(get('hud-station'),!!j.name)
     write('hud-route',j.line)
-    write('clock',clock(g.clock))
+    write('clock',clock(m?.clock??g.clock))
     write('stop-tag',warning||j.status)
     writeStop(j.name??'')
     this.node.classList.toggle('alert',!!warning)
     this.node.classList.toggle('stopped',here)
     this.progress.style.transform='scaleX('+j.progress+')'
 
-    const cab=g.view==='cab'
+    const cab=view==='cab'
     present(get('gauge'),drive&&!cab)
     present(get('cab-limit'),drive&&s.touch&&cab)
     if(drive){
@@ -139,24 +144,26 @@ export class HUD{
       write('speed',j.speed)
       write('cab-limit',j.limit)
       write('limit',j.limit)
-      write('drive-dir',t.direction===-1?'R':t.open||t.doors>.01?'P':'D')
-      get('power').style.transform='scaleX('+t.traction+')'
-      get('brake').style.transform='scaleX('+t.brake+')'
+      write('drive-dir',m?m.doorOpen||m.train?.doors?'P':'D':t.direction===-1?'R':t.open||t.doors>.01?'P':'D')
+      get('power').style.transform='scaleX('+(m?.handle.power??t.traction)+')'
+      get('brake').style.transform='scaleX('+(m?.handle.brake??t.brake)+')'
     }
     const show:Record<Choice,boolean>={
-      doors,transfer:action!==null,board:!!j.board,wait:walk&&!j.board&&j.nearby,rate:ride,return:terminal&&!j.card
+      doors,take:'take' in j&&j.take,transfer:action!==null,board:!!j.board,wait:walk&&!j.board&&j.nearby,rate:ride,return:terminal&&!j.card
     }
     write('label-doors',j.doorLabel)
     write('label-transfer',j.transfer)
-    write('label-rate',g.rate+'×')
+    write('label-wait',m?'Wait for train':'Wait for tram')
+    write('label-return',m?m.canChangeCab?'Change ends':'Turn back':'Return trip')
+    write('label-rate',rateValue+'×')
     write('label-board',boarding?'Board · '+boarding.distance:'Board')
     if(boarding)this.compass.style.transform='rotate('+boarding.angle+'deg)'
     present(this.compass,!!boarding)
     const rate=get('hot-rate')
-    rate.title=`Playback speed · ${g.rate}× (X)`
+    rate.title=`Playback speed · ${rateValue}× (X)`
     rate.setAttribute('aria-label',rate.title)
     const aimed=typeof action==='number'||action==='take'
-    present(get('aim'),g.standing)
+    present(get('aim'),standing)
     get('aim').classList.toggle('ready',aimed)
     this.scorecard(j)
     let visible=false
@@ -167,7 +174,7 @@ export class HUD{
     }
     const mouse=this.app.input.mouse
     let tip=mouse.locked?mouse.tip(s.touch)||j.detail:j.detail
-    if((walk&&!j.nearby&&!j.board||g.standing&&!aimed&&action===null)&&!tip){
+    if((walk&&!j.nearby&&!j.board||standing&&!aimed&&action===null)&&!tip){
       tip=this.app.input.mouse.tip(s.touch)
     }else if(drive&&!visible&&!warning&&j.speed===0&&(this.app.hintUntil??0)>performance.now()){
       tip=s.touch?'Hold power to depart':'W for power · S to brake'

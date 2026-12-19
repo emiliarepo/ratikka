@@ -1,26 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {journeyCommand} from '../web/ui/journey-command.js'
+import {isSessionSave} from '../web/core/session.js'
 import {journey,relativeDoor} from '../web/ui/guidance.js'
-import {Route,type Routes,type Point} from '../web/core/route.js'
 import {Cab} from '../web/core/drive.js'
-import {Session,type JourneyGround,type JourneyMode} from '../web/core/session.js'
-import {Timetable} from '../web/core/service.js'
+import {tramSession as fixture} from './fixtures/tram-session.mjs'
 
-function fixture(mode: JourneyMode='drive'){
-  const routes: Routes={},week='2026-12-14'
-  type Times = {date: string; trip_id: string; arrivals: number[]; departures: number[]}
-  const times: {week: string; routes: Record<string,Times[]>}={week,routes:{}}
-  for(const key of ['13-0','12-0']){
-    routes[key]=new Route(key,{length:350,first:25,last:325,line:key.split('-')[0],destination:'Terminus',
-      points:Array.from({length:351},(_,x): Point=>[x,0,0]),speed:Array(351).fill(30),
-      stops:[{code:'H0870',s:25,side:1,name:'Nihti'},{code:'NEXT',s:225,side:1,name:'Asemapäällikönkatu'},{code:'END',s:325,side:1,name:'Terminus'}]})
-    times.routes[key]=[{date:week,trip_id:'same',arrivals:[100,160,220],departures:[100,160,220]}]
-  }
-  const spawn: Pick<JourneyGround,'spawn'>={spawn:(x,z)=>({x,z,y:.27})}
-  const game=new Session(routes,new Timetable(routes,times),spawn as JourneyGround)
-  game.start({mode,key:'13-0',time:70})
-  return game
-}
 test('door arrow follows the camera through a full turn and wraparound',()=>{
   const player={x:7,z:-3,bearing:0}
   for(const [x,z,angle] of [[7,-10,0],[12,-3,90],[2,-3,-90],[7,2,180]]){
@@ -89,4 +74,39 @@ test('the walking callout distinguishes waiting and a specific tram at a shared 
   assert.equal(aboard.board,null)
   assert.equal(aboard.doors,false)
   assert.equal(aboard.warning,'')
+})
+
+test('tram and street Continue use the same commands as the Metro commute',()=>{
+  let game=fixture('walk')
+  const command=(name:string)=>journeyCommand(name,game)
+  command('wait')
+  assert(journey(game).board)
+  assert(command('transfer')?.transition)
+  assert(command('take')?.transition)
+  assert.equal(journey(game).doorLabel,'Close doors')
+  command('doors')
+  let braking=false,continued=false
+  for(let i=0;i<60*90;i++){
+    const {speed,s}=game.train
+    if(speed>5&&!continued){
+      assert.match(command('doors')?.message??'',/stop/)
+      const save=JSON.parse(JSON.stringify(game.save()))
+      assert(isSessionSave(save,game.routes))
+      game=fixture()
+      game.start(save)
+      assert.equal(game.train.s,s)
+      assert.equal(game.train.speed,speed)
+      continued=true
+    }
+    braking||=speed>2&&game.route.stops[1].s-s<speed**2/2.7+speed*1.65
+    game.advance(1/60,braking?{brake:1}:{power:1})
+    if(braking&&game.train.speed===0)break
+  }
+  assert(continued)
+  assert.equal(game.stop,1)
+  assert.equal(journey(game).doorLabel,'Open doors')
+  command('doors')
+  for(let i=0;i<200;i++)game.advance(1/60,{})
+  assert(command('transfer')?.transition)
+  assert(game.walking&&game.parked)
 })

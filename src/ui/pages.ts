@@ -1,5 +1,6 @@
 import {H_BEARING,H_DECK_START,tapiolaH} from '../metro/tapiola/h-route.js'
 import {RollingStock,labels} from './rolling.js'
+import {DOOR_DOCKING_METRES} from '../core/drive.js'
 import {pauseNavigation} from './pause-rows.js'
 import {lineBar} from '../linjat/index.js'
 import {reverse} from '../linjat/model.js'
@@ -203,7 +204,7 @@ export class Pages{
       this.journey()
     }else{
       this.page.innerHTML=type==='pause'?this.pause():type==='settings'?this.preferences():
-        type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro):type==='changes'?historyPage():help(!!this.s.padSwap)
+        type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro):type==='changes'?historyPage():help(!!this.s.padSwap,!!this.transit?.cityJourney)
     }
     if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
     else this.focus()
@@ -305,7 +306,7 @@ export class Pages{
     const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop, street or bridge to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
       `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
     const cabNote=practice?'<p class="explain metro-practice">Separate driving mode, not connected to Explore. Drive an M300 between passenger platforms. No depot movements.</p>':''
-    const incident=mode==='walk'&&this.transit?.restrictedNativeMetro?
+    const incident=mode==='walk'&&this.transit?.restrictedNativeMetro&&!this.transit.cityJourney?
       '<p class="explain">Open Metro entrances are marked on the map. The other entrances are temporarily unavailable. Scheduled Metro rides are still available from Ride along.</p>':''
     const geography=free?`<p class="explain">${metro&&!place&&!this.transit?.restrictedNativeMetro?'Start on the platform or choose a street entrance.':'Choose an open entrance or tap a street, path or bridge on the map.'}</p>`:''
     const current=this.preview&&'overview' in this.preview?null:this.preview??this.finder.directions.find(d=>d.key===f.key)??null
@@ -400,7 +401,8 @@ export class Pages{
       tell('Choose an open Metro entrance or a street on the map. Explore starts in the city.')
       return
     }
-    if(metro&&def.mode==='drive'&&this.transit?.plannerService(def.mode).tapiola){
+    const service=metro&&this.transit?.plannerService(def.mode)
+    if(def.mode==='drive'&&service?.tapiola&&!service.throughService){
       tell('This private Metro preview uses the timetable. Choose Ride along.');return
     }
     if((def.mode==='ride'||metro&&def.mode==='drive')&&!this.departure(time)){
@@ -442,10 +444,11 @@ export class Pages{
     requireNode('route-dir').focus({preventScroll:true})
   }
   pause(){
-    const g=this.g
-    return top('Paused',clock(g.clock)+' · '+(g.walking?'Helsinki':g.route.line+'  '+g.route.destination))+
-      pauseNavigation({display:{kind:'shortcuts',touch:this.s.touch},planRide:true,
-        choices:{seats:!g.walking,takeControls:g.mode==='ride',bird:true}})
+    const g=this.g,m=this.app.metro?.shared?this.app.metro.journey:undefined
+    const here=m?m.train?.run.trip.fi??m.station.fi:g.walking?'Helsinki':g.route.line+'  '+g.route.destination
+    return top('Paused',clock(m?.clock??g.clock)+' · '+here)+
+      pauseNavigation({display:{kind:'shortcuts',touch:this.s.touch},planRide:true,map:m?'diagram':undefined,
+        choices:{seats:!m&&!g.walking,takeControls:m?m.canTakeOver:g.mode==='ride',bird:!m}})
   }
   seating(){
     const g=this.g,seats=this.stage.fleet.player?.seats??[]
@@ -480,7 +483,7 @@ export class Pages{
     const tabs={world:'City',display:'Graphics',control:'Controls',sound:'Sound'}
     const tab=Object.entries(tabs).map(([id,title])=>`<button data-tab="${id}" aria-pressed="${this.tab===id}">${title}</button>`).join('')
     const body={
-      world:env(s)+(this.app.metro?'<p class="explain">Choose a day and time when you plan a metro trip. Your street journey keeps its own time.</p>':
+      world:env(s)+(this.app.metro?.shared?'<p class="explain">Trams and trains share the same clock. Choose the starting time when planning a trip.</p>':this.app.metro?'<p class="explain">Choose a day and time when you plan a metro trip. Your street journey keeps its own time.</p>':
         live?fnTime('set-time',time,false,'Local time')+
         (this.g.mode==='ride'?'<p class="explain">Changing time moves you to the next service at the closest stop.</p>':'')+
         button('now','Match Helsinki time','clock','text quiet'):
@@ -606,17 +609,18 @@ export class Pages{
   }
 }
 
-function help(swap:boolean){
+function help(swap:boolean,metro:boolean){
   const list:readonly (readonly [string,readonly (readonly [string,string])[]])[]=[
     ['Gamepad',[['D-pad','Navigate menus · left/right to adjust'],['A / B','Select or go back in menus'],['Menu / View','Pause or map'],['Sticks','Move and look · click to run or centre'],['RT / LT','Power and brake · rise and descend in flight'],['B','Emergency brake'],[swap?'X':'A','Interact in play'],[swap?'A':'X','Doors, seats or wait'],[swap?'X / A':'A / X','Cruise or orbit in flight'],['Y','Change camera or leave flight'],['LB / RB','Reverse and bell · take over and ride speed'],['D-pad','Up/down zoom · left instruments · right flight']]],
-    ['Tram',[['W / ↑','Power'],['S / ↓','Brake'],['F','Emergency brake'],['Space','Open or close doors'],['R','Change direction when stopped'],['B','Bell']]],
+    [metro?'Tram and Metro':'Tram',[['W / ↑','Power'],['S / ↓','Brake'],['F','Emergency brake'],['Space','Open or close doors'],['R','Change direction when stopped'],['B','Tram bell']]],
     ['Bird mode',[['G','Fly or return · journey stays paused'],['WASD','Fly · Shift fast · Alt slow'],['R / F','Rise or descend'],['Space','Cruise or hover'],['O','Orbit the tram or ground in view'],['V','Centre view']]],
-    ['Journey',[['W A S D','Walk'],['Shift','Run'],['T','Wait for the next tram'],['E','Board, sit, stand, drive or step out'],['K','Choose a seat'],['Q','Take the controls'],['X','Change ride speed']]],
+    ['Journey',[['W A S D','Walk'],['Shift','Run'],['T',metro?'Wait for a tram or train':'Wait for the next tram'],['E','Board, sit, stand, drive or step out'],['K','Choose a seat'],['Q','Take the controls'],['X','Change ride speed']]],
     ['View',[['Drag','Look around'],['Scroll','Zoom'],['C','Change view'],['1 – 6','Driver, seat, aisle, chase, trackside, front'],['V','Reset the camera'],['M','City map'],['H','Hide instruments'],['Esc / P','Pause or go back']]]
   ]
   return top('Controls')+`<div class="scroll guide" tabindex="0"><h3>Touch</h3><p>Drag to look around. Pinch to zoom. Tap Pause to plan a ride, open the map or change settings. Use the left pad to walk, or hold the driving controls for power and braking.</p><h3>Mouse and keyboard</h3><p>On foot, click the scene for mouse look and press P to pause. Esc also pauses when the browser releases the mouse. You can also drag to look or turn with the left and right arrows. Press 1 for first person or 2 to follow.</p>
     ${list.map(([name,items])=>'<h3>'+name+'</h3>'+items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('')).join('')}
-    <h3>At the stop</h3><p>Bring the tram to rest within 6.5 m of the platform marker. Open the doors to let people board. Close them fully before applying power.</p>
+    ${metro?'<h3>Metro</h3><p>Follow the signs from the street. Press E to call a lift, then press E inside to ride. Stand by the track you want and press T to wait. Walk through an open door or press E beside it.</p><p>To drive, walk to the first car and press Q while the doors are open. Press Space to close them. Wait for departure and brake at the next platform marker. Open the doors and press E to step out.</p><p>On an M2 terminating at Tapiola, close the doors after the stop. Press R to enter the siding. At the change ends prompt, press R again for the return cab.</p>':''}
+    <h3>At the stop</h3><p>Bring the tram to rest within ${DOOR_DOCKING_METRES} m of the platform marker. Open the doors to let people board. Close them fully before applying power.</p>
     <p>On foot, stand on the platform and walk through an open door. Walk down the aisle and look down at a free seat to sit. Stand again to reach the active cab. If you leave your tram parked, you can board it again.</p></div>`
 }
 
