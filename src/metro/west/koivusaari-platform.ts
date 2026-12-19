@@ -1,7 +1,6 @@
 import {M300_DOORS} from '../m300/geometry.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {polished} from '../central/university-finishes.js'
-import {paint} from '../stations/finishes.js'
+import {paint,polished} from '../stations/finishes.js'
 import {islandDirectory} from '../stations/information.js'
 import type {PlatformInterior} from '../stations/interior.js'
 

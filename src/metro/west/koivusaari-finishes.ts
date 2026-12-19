@@ -1,7 +1,6 @@
-import {polished} from '../central/university-finishes.js'
 import type {Group} from 'three'
 import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
-import {paint,signPanels} from '../stations/finishes.js'
+import {paint,signPanels,polished} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 
 export const sotkatieConnections=[

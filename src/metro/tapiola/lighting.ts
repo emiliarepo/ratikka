@@ -2,8 +2,7 @@ import {Texture,type Group} from 'three'
 import {boardRow} from './boards.js'
 import type {eastPassage} from './public-plan.js'
 import {islandLift} from './layout.js'
-import {polished} from '../central/university-finishes.js'
-import {paint} from '../stations/finishes.js'
+import {paint,polished} from '../stations/finishes.js'
 import {Batch,type Point,type stationFrame} from '../stations/frame.js'
 
 export function eastGlass(group:Group,labels:Texture,a:Point,b:Point,passage:ReturnType<typeof eastPassage>){

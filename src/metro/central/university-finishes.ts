@@ -1,6 +1,6 @@
 import {Mesh,MeshBasicMaterial,type Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {paint,polished} from '../stations/finishes.js'
 import {exitBoard,stationName,signSymbol,metroRed} from '../stations/wayfinding.js'
 import type {PlatformInterior} from '../stations/interior.js'
 
@@ -118,25 +118,6 @@ function safety(c:Draw){
   for(const [i,v] of ['Hätäpysäytys','Nödstopp','Emergency Stop'].entries()){
     c.font=(i?'':'bold ')+'58px Arial';c.fillText(v,256,582+i*71,468)
   }
-}
-
-export function polished(batch:Batch,group:Group,axis:number[],body:string,opacity=1){
-  const dispose=batch.finish(group,opacity),mesh=group.children.at(-1)
-  if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial&&mesh.material.map){
-    mesh.material.customProgramCacheKey=()=>body
-    mesh.material.onBeforeCompile=shader=>{
-      shader.uniforms.stationAxis={value:axis}
-      shader.vertexShader='uniform vec2 stationAxis; varying vec3 eyeRay;\n'+shader.vertexShader.replace(
-        '#include <begin_vertex>',`
-        #include <begin_vertex>
-        vec3 delta = position + modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-        eyeRay = vec3(dot(delta.xz,stationAxis),delta.y,dot(delta.zx,stationAxis*vec2(1.,-1.)));
-        `)
-      shader.fragmentShader='varying vec3 eyeRay;\n'+shader.fragmentShader.replace(
-        '#include <opaque_fragment>',body+'\n#include <opaque_fragment>')
-    }
-  }
-  return dispose
 }
 
 export function finishes({frame:{world,half,length},maps,group}:PlatformInterior){
