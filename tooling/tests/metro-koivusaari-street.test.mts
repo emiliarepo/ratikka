@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {koivusaariPublic} from '../web/metro/access/native-koivusaari.js'
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
-import {Vector3} from 'three'
+import {Raycaster,Vector3} from 'three'
+import {m300DoorFrame,M300_DOORS} from '../web/metro/m300/geometry.js'
 import {StationWalkSurface,stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
 import {crossedStreetPortal,streetPavementStep} from '../web/metro/access/street-portal.js'
 import {createKoivusaariStreet,sotkatieWorld,sotkatieLocal,sotkatieLifts,sotkatieContains,sotkatieLaneCenters,
@@ -173,13 +174,36 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, island and both
       if(direction)walker.lift(ride)
       walk([plan(-6.77,down),ride,plan(-56,down),plan(-66,down)])
       assert.equal(at()[1],-30)
-      walk([deck(86,5),deck(3,5),deck(3,-5),deck(86,-5)])
+      const route=fixture.service.routes[direction],stop=route.stops.find(s=>s.station===door.station)!
+      const cast=new Raycaster(),island=[door.group,model.group]
+      for(const group of island)group.updateMatrixWorld(true)
+      const mouths=M300_DOORS.map((_,i)=>{
+        const gate=m300DoorFrame(route,stop.s,i,stop.side,1)!
+        const foot=gate.sill.clone().addScaledVector(gate.out,1.22)
+        cast.near=.04;cast.far=1.38
+        for(const h of [.48,1.76]){
+          cast.set(gate.sill.clone().add(new Vector3(0,h,0)),gate.out)
+          assert.equal(cast.intersectObjects(island,true).length,0,'obstruction at door '+i)
+        }
+        cast.near=0;cast.far=1.85
+        cast.set(foot.clone().setY(-29),new Vector3(0,-1,0))
+        const support=cast.intersectObject(model.group,true)[0]
+        assert.ok(support&&Math.abs(support.point.y+30)<.03,'no paving at door '+i)
+        return [foot.x,foot.z] as const
+      })
+      if(!direction)mouths.reverse()
+      const sideOfIsland=direction?-5:5
+      walk([deck(86,sideOfIsland),...mouths,deck(3,sideOfIsland),deck(3,-sideOfIsland),deck(86,-sideOfIsland)])
       assert.equal(at()[1],-30)
       walk([plan(-66,up),plan(-55.5,up)])
       if(direction)walker.lift(ride)
       walk([plan(-53.73,up),ride,plan(-2,up)])
       assert.ok(Math.abs(at()[1]-.34)<.005)
-      walk([plan(4,up),plan(4,.9+side),plan(1,.9+side),plan(-56,.9+side),plan(-57.7,0),plan(-66,0)])
+      walk([plan(4,up),plan(4,.9+side),plan(1,.9+side),plan(-25,.9+side)])
+      const halfway=at()[1]
+      walk([plan(-19,.9+side)])
+      assert.ok(at()[1]>halfway+2&&at()[1]<-6)
+      walk([plan(-56,.9+side),plan(-57.7,0),plan(-66,0)])
       assert.equal(at()[1],-30)
       const lane=direction?-2.7+side:-.9+side
       walk([plan(-66,lane),plan(-57.7,lane),plan(-55.5,lane),plan(2,lane),plan(3.8,-10),
