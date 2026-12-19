@@ -1,4 +1,6 @@
 import {Group} from 'three'
+import {concourseSigns} from '../access/concourse-signs.js'
+import {balconyTiles} from './paving.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
 import type {StationContact} from '../access/walk-surface.js'
@@ -30,16 +32,21 @@ export function createKaivotaloArcade(){
   group.name='Kaivotalo · publicly walkable arcade to Metro B'
   const xs=[...new Set(kaivotaloArcadeBounds.flatMap(r=>[r[0],r[1]]))].sort((a,b)=>a-b)
   const zs=[...new Set(kaivotaloArcadeBounds.flatMap(r=>[r[2],r[3]]))].sort((a,b)=>a-b)
-  const stone=0x9f9e96,soffit=0x414442,light=0xf5ebd1
+  const soffit=0x414442,light=0xf5ebd1
+  const tiles=balconyTiles(),signs=concourseSigns(g,'Rautatientori','Järnvägstorget')
+  signs.hanging([-303,-35.61],[0,1],kaivotaloArcadeHeight(-35.61),2.86,'platform',
+    ['B','Kaivokatu','Brunnsgatan','↑'],2.74)
   const p=(x:number,z:number,h=0):Point=>[x,kaivotaloArcadeHeight(z)+h,z]
   for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
     const a=xs[i],b=xs[i+1],c=zs[j],d=zs[j+1],x=(a+b)/2,z=(c+d)/2
     if(!arcadeContains(x,z))continue
-    for(const [h,color] of [[-.004,stone],[2.74,soffit]])
-      g.quad(p(a,c,h),p(b,c,h),p(b,d,h),p(a,d,h),color)
+    tiles.floor.quad(p(a,c),p(b,c),p(b,d),p(a,d),0xbab9b5)
+    g.quad(p(a,c,2.74),p(b,c,2.74),p(b,d,2.74),p(a,d,2.74),soffit)
     const panel=(l:number,m:number,n:number,o:number)=>{
       g.quad(p(l,m,-.08),p(n,o,-.08),p(n,o,.32),p(l,m,.32),0x6d6761)
-      g.quad(p(l,m,.32),p(n,o,.32),p(n,o,2.38),p(l,m,2.38),0x746e64,[.79,.65,.95,1.08])
+      for(const [low,high,tint] of [[.32,.81,0x597175],[.81,1.24,0x8e9f9a],[1.24,1.29,0x444749],
+        [1.29,1.92,0x405257],[1.92,2.38,0x273431]])
+        g.quad(p(l,m,low),p(n,o,low),p(n,o,high),p(l,m,high),tint,[.79,.65,.95,1.08])
       g.quad(p(l,m,2.38),p(n,o,2.38),p(n,o,2.74),p(l,m,2.74),0xb9b8b0)
     }
     if(!arcadeContains(a-.02,z))panel(a,c,a,d)
@@ -48,19 +55,18 @@ export function createKaivotaloArcade(){
     if(!arcadeContains(x,c-.02)&&c!==-36.38&&c!==-26.22)panel(b,c,a,c)
     if(!arcadeContains(x,d+.02))panel(a,d,b,d)
     if(b-a>.44&&d-c>.45){
+      for(let v=c;v<d-.03;v+=.145)g.box(x,kaivotaloArcadeHeight(v)+2.726,v,b-a,.017,.024,0x777977)
       for(const u of [a+(b-a)*.22,a+(b-a)*.78])
         g.quad(p(u-.044,c+.06,2.718),p(u+.044,c+.06,2.718),
           p(u+.044,d-.06,2.718),p(u-.044,d-.06,2.718),light)
     }
   }
-  // Slim panels rather than a blank tunnel; glass facades and shop signs
-  // are intentionally not mocked as additional access paths.
   for(const z of [-34.85,-32.55,-30.45,-28.3,-26.45]){
     const y=kaivotaloArcadeHeight(z)
     g.box(-301.38,y,z,.125,2.74,.22,0xc3bdb3)
     g.box(-304.62,y+.17,z,.105,2.38,.14,0x444749)
   }
-  const dispose=g.finish(group),probe=eastMeshProbe(group)
+  const dispose=[g.finish(group),tiles.finish(group),signs.finish(group)],probe=eastMeshProbe(group)
   const contact:StationContact={
     floor(from,x,z){
       if(!centralKaivotaloArcadeContains([x,from[1],z]))return
@@ -77,5 +83,5 @@ export function createKaivotaloArcade(){
     obstructed(from,to){return probe.body(from,to,false)},
   }
   return {group,contact,renderedFloor:probe.renderedFloor,
-    dispose(){dispose();group.removeFromParent();group.clear()}}
+    dispose(){dispose.forEach(f=>f());group.removeFromParent();group.clear()}}
 }

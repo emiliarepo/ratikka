@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import {approach,geometry,geometryDir,platformModels,walkingRoom} from './fixtures/metro-geometry.mjs'
 import {centralBankContains,centralBankCut,centralLiftCuts,centralBankRun,centralBankWorld,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
@@ -213,8 +214,12 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
   const flight=(s:number,lane:number)=>plan(centralBankWorld([s,0,lane]))
   const get=(letter:string)=>doors.find(d=>d.label===letter)!
   const source=city.ground.tiles.get('-2_-1')!
+  const hall=JSON.parse(readFileSync('qa/central-asematunneli-j-east-waypoints.json','utf8')) as {name:string,point:Point}[]
+  const northBank=hall.findIndex(p=>p.name==='side-bank-approach')
+  assert.ok(northBank>0)
   try{
-    const fitted=await get('P').fitTile!(source)
+    const fitted=await get('P').fitTile!(await get('B').fitTile!(source))
+    city.ground.tiles.set(fitted.key,fitted)
     assert.ok(fitted.buildings.find(b=>b.id==='b740372')?.renderTri)
     for(const offset of [-.15,.15]){
       function roundTrip(letter:string,height:number,path:(Plan|number)[],distance=1.6){
@@ -245,9 +250,44 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
       roundTrip('A',-22,[[-317+offset,-91.5],[-319.65+offset,-89],[-319.65+offset,-86.35],10,
         [-319.65+offset,-86.35],[-319.65+offset,-79],[-303.7+offset,-79],[-303.7+offset,-72],
         [-302.7,-66.2],[-308.6,-64.85],[-310+offset,-65.1],[-310+offset,-66.7],18,[-310+offset,-66.7],[-310+offset,-69]])
-      roundTrip('B',-22,[[-308.5+offset,-26.91],[-315.7+offset,-26.91],[-315.7+offset,-28.75],18,
+      const liftToPlatform:(Plan|number)[]=[[-308.5+offset,-26.91],[-315.7+offset,-26.91],[-315.7+offset,-28.75],18,
         [-315.7+offset,-41.15],[-315.7+offset,-44.45],[-302.4+offset,-44.45],[-302.4+offset,-51],
-        [-302.3+offset,-54],[-308.6,-55.5],[-310+offset,-55.3],[-310+offset,-53.7],18,[-310+offset,-53.7],[-310+offset,-51.4]],.92)
+        [-302.3+offset,-54],[-308.6,-55.5],[-310+offset,-55.3],[-310+offset,-53.7],18,[-310+offset,-53.7],[-310+offset,-51.4]]
+      roundTrip('B',-22,liftToPlatform,.92)
+      const b=get('B')
+      const arcade={...b,threshold:{...b.threshold,point:b.streetStart!,outward:b.streetStartBearing!-Math.PI}}
+      const direction=offset<0?0:1
+      const stationIndex=city.service.routes[direction].stations.findIndex(s=>s.id===station.id)
+      function fromStreet(door:typeof b,path:(Plan|number)[],turn:number,side=offset){
+        const distance=door===arcade?1.1:5
+        const pavement=approach(door.threshold,distance,side)
+        const w=start(door,side,direction,distance)
+        const back=(route:(Plan|number)[])=>w.walk([...route.slice(0,-1).reverse(),pavement])
+        const approachOnly=path.slice(0,turn)
+        w.walk(approachOnly)
+        back(approachOnly)
+        w.walk(path)
+        assert.ok(w.j.nativePlatformFoot(direction,stationIndex,w.at()),door.label+' did not reach the island')
+        back(path)
+        const pair=['in '+door.label,'out '+door.label]
+        assert.deepEqual(w.crossings,[...pair,...pair])
+        assert.ok(Math.abs(w.person.y-door.threshold.point[1])<.18)
+      }
+      const foot:Plan[]=[flight(centralBankRun+3,-.9+offset),flight(-10,-.9+offset),deck(39,11),deck(52,11)]
+      const north:Plan[]=[[-312.04,-71.03+offset],[-304.72,-71.29+offset],[-302.4,-71.4+offset],...foot]
+      const eastJ=doors.find(d=>d.entrance==='n315279616')!
+      const shift=offset*1.6
+      fromStreet(eastJ,[...hall.slice(0,northBank).map(({point:[x,,z]}):Plan=>[x+shift,z]),...north],3,shift)
+      fromStreet(get('O'),[[-327.85,-51.45+offset],[-334.84,-51.27+offset],[-334.84+offset,-58.25],
+        [-315.69+offset,-58.17],[-315.68+offset,-73.7],[-312.07,-73.9],...north],1)
+      const arcadeTurn:Plan=[-303+offset,-24.6]
+      const toLift:Plan[]=[arcadeTurn,[-308.56+offset,-24.57]]
+      const south:Plan[]=[[-312.38+offset,-48.75],[-303.80,-48.88+offset],[-301.64,-48.94],...foot]
+      fromStreet(arcade,[arcadeTurn,[-307.76+offset,-24.57],[-307.65+offset,-27.13],
+        [-308.11+offset,-38.36],[-312.29+offset,-39.09],...south],4)
+      fromStreet(arcade,[...toLift,[-308.5+offset,-26.91],[-315.34,-26.91],
+        [-315.34,-28.75],18,[-315.34,-35.88],[-313.9,-36.13],[-312.29+offset,-36.13],...south],4)
+      fromStreet(arcade,[...toLift,...liftToPlatform,deck(82,11)],4)
     }
   }finally{
     island.dispose()

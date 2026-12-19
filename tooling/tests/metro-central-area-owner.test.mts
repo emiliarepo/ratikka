@@ -31,7 +31,7 @@ const central='1000103'
 test('existing reviewed source does not silently enable the proposed station families',()=>{
   const current=new Set(baseline.doors.map(d=>d.entrance))
   for(const d of [...centralK1AdditionalDoors,...centralAreaFactories.flatMap(g=>g.doors)])assert(!current.has(d.entrance))
-  assert(typeof centralK1AdditionalDoors.find(p=>p.entrance==='n315279616')?.renderer==='undefined')
+  assert.equal(centralK1AdditionalDoors.find(p=>p.entrance==='n315279616')?.renderer,'central-railway-depth')
 })
 
 test('exact published-data fits allow only the new registered rooms; ordinary retained doors remain the same', {skip:!frozen},async t=>{
@@ -80,12 +80,16 @@ test('exact published-data fits allow only the new registered rooms; ordinary re
         assert(!f.mounted(registry,scene,data,{...leaf}),'copies cannot become authorities')
         assert(!f.mounted(registry,scene,{...data},leaf),'foreign data cannot inherit the mesh grant')
       }
-      for(const id of ['n315279614','n4733960685']){
+      for(const id of ['n315279614','n315279616','n4733960685']){
         const leaf=doors.find(d=>d.entrance===id);assert(leaf)
         assert(mountedCentralK1Additional(registry,scene,data,leaf),id)
+        assert(!mountedCentralK1Additional(registry,scene,data,{...leaf}))
+        assert(!mountedCentralK1Additional(registry,wrong,data,leaf))
       }
-      const eastJ=doors.find(d=>d.entrance==='n315279616');assert(eastJ)
-      assert(!registry.canEnter(eastJ.entrance)&&!mountedCentralK1Additional(registry,scene,data,eastJ))
+      for(const id of ['n2261292458','n1003278927']){
+        const retained=doors.find(d=>d.entrance===id);assert(retained)
+        assert(!registry.canEnter(id)&&!mountedCentralK1Additional(registry,scene,data,retained))
+      }
       const haka=hakaniemiNorthPublic.staged(registry,scene,data);assert(haka)
       assert(nativeHakaniemiFrame(registry,scene,data,true,haka.station))
       assert(!nativeHakaniemiFrame(registry,scene,data,false,haka.station))

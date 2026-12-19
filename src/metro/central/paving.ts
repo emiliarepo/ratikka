@@ -1,6 +1,7 @@
-import {CanvasTexture,SRGBColorSpace} from 'three'
+import {CanvasTexture,SRGBColorSpace,type Group} from 'three'
 import type {TicketHall} from '../passage/hall.js'
-import type {Batch} from '../stations/frame.js'
+import {Batch} from '../stations/frame.js'
+import {paint} from '../stations/finishes.js'
 
 export const compassSize={length:27.8,halfWidth:15.3}
 const plan=(h:TicketHall)=>h.hasCompass?compassSize:{length:h.end-h.start,halfWidth:h.halfWidth}
@@ -145,4 +146,21 @@ export function concourseStone(hall:TicketHall,high:boolean){
   texture.colorSpace=SRGBColorSpace
   texture.anisotropy=high?8:2
   return texture
+}
+
+export function balconyTiles(){
+  const grid=typeof document==='undefined'?undefined:paint(256,256,c=>{
+    c.fillStyle='#ada6a0'
+    c.fillRect(0,0,256,256)
+    for(let i=0;i<64;i++){
+      const v=235+i*17%11
+      c.fillStyle='rgb('+v+','+(v-4)+','+(v-11)+')'
+      c.fillRect(i%8*32,Math.floor(i/8)*32,31.54,31.54)
+    }
+  })
+  const floor=new Batch(p=>p,grid,undefined,([x,,z])=>[x/2.4,z/2.4])
+  return {floor,finish(group:Group){
+    const dispose=floor.finish(group)
+    return ()=>{dispose();grid?.dispose()}
+  }}
 }

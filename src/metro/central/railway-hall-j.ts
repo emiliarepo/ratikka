@@ -32,7 +32,7 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality,openPub
   // The built street vestibule has circulation past both doors before
   // the south parapet. Keep the north stair head and complete flight
   // anchored; the former closed fixture's cap was closer to the lip.
-  const rim=openPublicFront?8.16:well,right=openPublicFront?railwayEastLining:half
+  const rim=openPublicFront?8.80:well,right=openPublicFront?railwayEastLining:half
   const first=6.34,last=11.51,low=railFrontage.floor-socket.point[1]
   const h=(s:number)=>openPublicFront?low+(rise-low)*Math.min(1,Math.max(0,(s-first)/(last-first))):rise
   const group=new Group(),{world,local}=railwayHallFrame(socket),g=new Batch(world)
