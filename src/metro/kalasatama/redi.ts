@@ -1,5 +1,6 @@
-import {paint} from '../stations/finishes.js'
-import {signSymbol} from '../stations/wayfinding.js'
+import {signPanels} from '../stations/finishes.js'
+import {fitText,signSymbol} from '../stations/wayfinding.js'
+import type {SignSymbol} from '../stations/symbols.js'
 import {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {createLiftCar} from '../access/lift-car.js'
@@ -37,186 +38,157 @@ const guides=[
   ['rightDlift','→','D   Metro länteen','Hiss D   /   Västerut','lift'],
   ['south','↑','3   Itäväylä   22','2   Metro   C / D','lift'],
 ] as const
-const plates=['ramp','down','routes','reverse','upC','upD','toC','toD','floor','directory','gallery',
-  'liftC','liftD','badgeD','badgeC','levels','skone','stadi','b','cd','metro','info','liftA','bay21','bay22','lines21','lines22',...guides.map(([id])=>id)] as const
-const panelHeight=Math.floor(4096/plates.length)
-export type Plate=typeof plates[number]
-function retail(c:CanvasRenderingContext2D){
-  c.scale(1,panelHeight/320)
-  c.textBaseline='middle'
+export type Plate=typeof guides[number][0]|'ramp'|'down'|'routes'|'reverse'|'upC'|'upD'|'toC'|'toD'|
+  'floor'|'directory'|'gallery'|'liftC'|'liftD'|'badgeD'|'badgeC'|'levels'|'skone'|'stadi'|'b'|'cd'|'metro'|
+  'info'|'liftA'|'bay21'|'bay22'|'lines21'|'lines22'
+
+function retail(c:CanvasRenderingContext2D,plate:Plate,h:number){
   const cream='#fff7e2',night='#151822',gold='#ffb442'
-  plates.forEach((plate,i)=>{
-    const y=i*320
-    function rect(x:number,h:number,w:number,d:number,t:string){
-      c.fillStyle=t
-      c.fillRect(x,y+h,w,d)
+  function rect(x:number,y:number,w:number,d:number,t:string){
+    c.fillStyle=t
+    c.fillRect(x,y,w,d)
+  }
+  function text(s:string,x:number,y:number,size:number,width:number,color=cream,weight=650){
+    c.fillStyle=color
+    c.font=weight+' '+size+'px Manrope,Arial,sans-serif'
+    fitText(c,s,x,y,width)
+  }
+  c.textBaseline='middle'
+  c.textAlign='left'
+  rect(0,0,1024,h,night)
+  if(plate==='bay21'||plate==='bay22'){
+    const north=plate==='bay21'
+    rect(0,0,1024,h,'#007ac9')
+    text(north?'21':'22',32,h/2,222,251)
+    text('Kalasatama (M)',326,h*.24,82,658)
+    text('Fiskehamnen (M)',326,h*.51,64,658,cream,450)
+    text(north?'Keskusta  /  Centrum':'Itään  /  Österut',326,h*.79,55,651,'#f9d993')
+    return
+  }
+  if(plate==='lines21'||plate==='lines22'){
+    const north=plate==='lines21'
+    rect(0,0,1024,h,'#eaf1f2')
+    const buses=[
+      ['59',north?'Malminkartano':'Herttoniemi',north?'Malmgård':'Hertonäs'],
+      ['500',north?'Munkkivuori':'Itäkeskus',north?'Munkshöjden':'Östra centrum'],
+      ['510',north?'Kivenlahti':'Herttoniemi',north?'Stensvik':'Hertonäs'],
+    ]
+    for(const [j,[line,fi,sv]] of buses.entries()){
+      const v=h*(j+.5)/3
+      rect(8,v-48,179,96,j?'#ee5b20':'#007ac9')
+      text(line,32,v,76,139)
+      text(fi,212,v,61,408,'#0e4362')
+      text(sv,647,v,49,351,'#215570',450)
     }
-    function text(s:string,x:number,h:number,style:string,w:number,t=cream){
-      c.fillStyle=t
-      c.font=style+' Arial'
-      c.fillText(s,x,y+h,w)
+    return
+  }
+  function symbols(x:number,size:number,...icons:SignSymbol[]){
+    for(const icon of icons){
+      signSymbol(c,icon,x,(h-size)/2,size)
+      x+=size+size*.06
     }
-    rect(0,0,1024,320,night)
-    if(plate==='bay21'||plate==='bay22'){
-      const north=plate==='bay21'
-      rect(0,0,1024,320,'#007ac9')
-      c.textAlign='left'
-      text(north?'21':'22',32,166,'bold 222px',251)
-      text('Kalasatama (M)',326,78,'bold 82px',658)
-      text('Fiskehamnen (M)',326,165,'64px',658)
-      text(north?'Keskusta  /  Centrum':'Itään  /  Österut',326,254,'bold 55px',651,'#f9d993')
-      return
+    return x+size*.12
+  }
+  const guide=guides.find(([id])=>id===plate)
+  if(guide){
+    const [,arrow,label,detail,icon]=guide
+    const x=symbols(h*.09,h*.77,arrow,...(icon?[icon]:[]))
+    if(h<90)text(label+'    /    '+detail,x,h*.5,h*.65,1004-x)
+    else{
+      text(label,x,h*.32,h*.44,1004-x)
+      text(detail,x,h*.735,h*.32,1004-x,cream,450)
     }
-    if(plate==='lines21'||plate==='lines22'){
-      const north=plate==='lines21'
-      c.textAlign='left'
-      rect(0,0,1024,320,'#eaf1f2')
-      const buses=[
-        ['59',north?'Malminkartano':'Herttoniemi',north?'Malmgård':'Hertonäs'],
-        ['500',north?'Munkkivuori':'Itäkeskus',north?'Munkshöjden':'Östra centrum'],
-        ['510',north?'Kivenlahti':'Herttoniemi',north?'Stensvik':'Hertonäs'],
-      ]
-      for(const [j,[line,fi,sv]] of buses.entries()){
-        const v=6+j*105
-        rect(8,v,179,96,j?'#ee5b20':'#007ac9')
-        text(line,32,v+48,'bold 76px',139)
-        text(fi,212,v+48,'bold 61px',408,'#0e4362')
-        text(sv,647,v+48,'49px',351,'#215570')
-      }
-      return
+    return
+  }
+  c.textAlign='center'
+  if(plate==='info'){
+    rect(0,0,1024,h,'#e1e8e8')
+    rect(0,0,1024,h*.196,'#007ac9')
+    text('Metro',512,h*.097,245,902)
+    signSymbol(c,'M',162,h*.266,700)
+    text('Kalasatama',512,h*.73,191,910,night)
+    text('Fiskehamnen',512,h*.858,176,904,night,450)
+    return
+  }
+  if(plate==='gallery'){
+    rect(0,0,1024,h,'#e6dcc0')
+    rect(0,h*.66,1024,h*.34,'#72b3bd')
+    for(let j=0;j<27;j++){
+      const height=(12+(j*73)%118)*h/320,x=j*40
+      rect(x,h*.66-height,42,height,['#9e5041','#d98349','#3b6b78','#f2d89c'][j%4])
+      for(let k=1;k<height/26;k++)rect(x+5,h*.66-15-k*26,27,13,'#162b40')
     }
-    const guide=guides.find(([id])=>id===plate)
-    if(guide){
-      const [,arrow,label,detail,icon]=guide
-      c.save()
-      c.scale(1,1.86)
-      c.translate(0,y*(1/1.86-1))
-      signSymbol(c,arrow,13,y+20,131)
-      if(icon)signSymbol(c,icon,159,y+20,131)
-      c.textAlign='left'
-      const x=icon?322:165
-      text(label,x,57,'bold 82px',987-x)
-      text(detail,x,128,'55px',987-x,'#ededeb')
-      c.restore()
-      return
+    rect(643,0,278,h,'#12263cef')
+    text('REDI',782,h*.82,113,237,gold)
+    return
+  }
+  if(plate==='directory'){
+    rect(0,0,1024,h,'#292a30')
+    c.textAlign='left'
+    text('REDI',35,h*.17,134,281,gold)
+    for(const [j,label] of ['3   Metro    /    Sköne    /    Stadi','2   Liikkeet    /    Shops','1   Hermannin rantatie'].entries()){
+      rect(350,12+j*h/3,654,3,'#696b6b')
+      text(label,360,(j+.51)*h/3,65,638)
     }
-    if(plate==='info'){
-      rect(0,0,1024,320,'#e1e8e8')
-      rect(0,0,1024,62,'#007ac9')
-      c.textAlign='center'
-      c.save()
-      c.scale(4,1)
-      text('Metro',128,31,'bold 46px',223)
-      c.restore()
-      c.save()
-      c.scale(6,1)
-      signSymbol(c,'M',29,y+88,111)
-      c.restore()
-      c.save()
-      c.scale(4.6,1)
-      text('Kalasatama',111,233,'bold 37px',187,night)
-      text('Fiskehamnen',111,275,'31px',184,night)
-      c.restore()
-      return
+    return
+  }
+  if(plate==='floor'){
+    text('R E D I',512,h/2,356,932,gold,800)
+    return
+  }
+  if(plate==='levels'){
+    rect(404,h*.1,216,h*.8,'#ffffff')
+    for(const i of [1,2,3])text(String(i),512+(i-2)*302,h*.51,h*.64,208,i===2?night:cream)
+    return
+  }
+  if(plate==='badgeD'||plate==='badgeC'){
+    rect(0,0,1024,h,plate==='badgeC'?'#eb7700':'#00a4c7')
+    text(plate.slice(-1),512,h*.505,h*.8,830,'#ffffff')
+    return
+  }
+  if(plate==='liftC'||plate==='liftD'||plate==='liftA'){
+    rect(0,0,h,h,plate==='liftC'?'#eb7700':plate==='liftA'?'#78228e':'#198557')
+    text(plate.slice(-1),h/2,h*.506,h*.8,h*.87)
+    const x=(1024+h)/2
+    text('Hissi   /   Hiss',x,h*.29,h*.38,963-h)
+    text(plate==='liftA'?'3    Bussi 22':plate==='liftC'?'3    Metro  1   /   21':'3    Metro  2',x,h*.726,h*.32,974-h,gold)
+    return
+  }
+  if(plate==='skone'||plate==='stadi'){
+    const north=plate==='skone',wide=h<180
+    text(north?'S K Ö N E':'S T A D I',wide?190:512,wide?h/2:h*.29,h*.51,wide?329:902)
+    text(north?'C   2    Keskusta   /   Centrum':'D   1    Itään   /   Österut',wide?698:512,wide?h/2:h*.74,h*.4,wide?597:955,gold)
+    return
+  }
+  if(plate==='b'||plate==='cd'||plate==='metro'){
+    rect(0,0,1024,h,cream)
+    signSymbol(c,plate==='metro'?'←':'↑',0,0,h)
+    text(plate==='cd'?'REDI   Sköne   /   Stadi':plate==='b'?'Hermannin rantatie':'Metroon    Till metron',
+      (1024+h)/2,h/2,h*.62,964-h,night)
+    return
+  }
+  c.textAlign='left'
+  if(plate==='routes'||plate==='reverse'){
+    for(const i of [0,1]){
+      const start=(plate==='routes'?i:1-i)*512
+      const x=symbols(start+11,h*.77,start?'→':'←','M')
+      text(i?'1   Itään':'2   Keskusta',x,h*.31,h*.46,start+499-x)
+      text(i?'Österut   /   Hissi C':'Centrum   /   Hissi D',x,h*.755,h*.336,start+499-x,cream,450)
     }
-    if(plate==='gallery'){
-      rect(0,0,1024,320,'#e6dcc0')
-      rect(0,210,1024,110,'#72b3bd')
-      for(let j=0;j<27;j++){
-        const h=12+(j*73)%118,x=j*40
-        rect(x,210-h,42,h,['#9e5041','#d98349','#3b6b78','#f2d89c'][j%4])
-        for(let k=1;k<h/10;k++)rect(x+5,205-k*10,27,5,'#162b40')
-        rect(x,212,37,h*.78,'#183b5942')
-      }
-      rect(676,0,222,320,'#12263cef')
-      for(const j of [0,1,2])rect(696,40+29*j,143-j*26,6,cream)
-      c.textAlign='center'
-      text('R E D I',788,268,'bold 42px',170,gold)
-      return
-    }
-    if(plate==='directory'){
-      rect(0,0,1024,320,'#292a30')
-      c.textAlign='left'
-      text('REDI',35,67,'bold 100px',290,gold)
-      for(const [j,label] of ['3   Metro    /    Sköne    /    Stadi','2   Liikkeet    /    Shops','1   Hermannin rantatie'].entries()){
-        rect(370,13+j*104,630,3,'#696b6b')
-        text(label,382,60+j*104,'bold 46px',604)
-      }
-      return
-    }
-    c.textAlign='center'
-    if(plate==='floor'){
-      text('R E D I',512,174,'900 296px',932,gold)
-      return
-    }
-    if(plate==='levels'){
-      rect(396,31,232,258,'#ffffff')
-      for(const i of [1,2,3])text(String(i),512+(i-2)*302,168,'bold 211px',208,i===2?night:cream)
-      return
-    }
-    if(plate==='badgeD'||plate==='badgeC'){
-      rect(0,0,1024,320,plate==='badgeC'?'#eb7700':'#00a4c7')
-      c.save()
-      c.scale(3.2,1)
-      text(plate.slice(-1),160,171,'bold 257px',240,'#ffffff')
-      c.restore()
-      return
-    }
-    if(plate==='liftC'||plate==='liftD'||plate==='liftA'){
-      rect(0,0,268,320,plate==='liftC'?'#eb7700':plate==='liftA'?'#78228e':'#198557')
-      text(plate.slice(-1),132,171,'bold 269px',243)
-      text('Hissi   /   Hiss',642,93,'bold 106px',636)
-      text(plate==='liftA'?'3    Bussi 22':plate==='liftC'?'3    Metro  1   /   21':'3    Metro  2',642,232,'bold 91px',638,gold)
-      return
-    }
-    if(plate==='skone'||plate==='stadi'){
-      text(plate==='skone'?'S K Ö N E':'S T A D I',512,98,'bold 152px',883)
-      text(plate==='skone'?'C   2    Keskusta   /   Centrum':'D   1    Itään   /   Österut',512,246,'bold 105px',910,gold)
-      return
-    }
-    if(plate==='b'||plate==='cd'||plate==='metro'){
-      const mall=plate==='cd'
-      rect(0,0,1024,320,cream)
-      rect(0,0,103,320,'#0076be')
-      c.save()
-      c.scale(1,3)
-      c.translate(0,-2*y/3)
-      signSymbol(c,plate==='metro'?'←':'↑',0,y,103,107)
-      text(mall?'REDI   Sköne   /   Stadi':plate==='b'?'Hermannin rantatie':'Metroon    Till metron',569,53,'bold 74px',864,night)
-      c.restore()
-      return
-    }
-    c.save()
-    c.scale(1,2.4)
-    c.translate(0,-y*7/12)
-    if(plate==='routes'||plate==='reverse'){
-      for(const i of [0,1]){
-        const x=(plate==='routes'?i:1-i)*512
-        signSymbol(c,x?'→':'←',x+5,y+22,85)
-        signSymbol(c,'M',x+95,y+22,85)
-        text(i?'1   Itään':'2   Keskusta',x+342,42,'bold 53px',293)
-        text(i?'Österut   /   Hissi C':'Centrum   /   Hissi D',x+342,96,'40px',303)
-      }
-    }else if(plate==='upC'||plate==='upD'||plate==='toC'||plate==='toD'){
-      const north=plate==='upC'||plate==='toC',up=plate==='upC'||plate==='upD'
-      signSymbol(c,up?'↑':'→',11,y+17,99)
-      signSymbol(c,'escalator',115,y+17,99)
-      signSymbol(c,'M',219,y+17,99)
-      text(north?'2    Keskusta':'1    Itään',650,39,'bold 64px',590)
-      text(north?'Centrum    /    Sköne':'Österut    /    Stadi',650,98,'48px',590)
-    }else{
-      const landing=plate==='down'
-      signSymbol(c,landing?'←':'↓',12,y+23,87)
-      signSymbol(c,'bus',105,y+23,87)
-      text('22   Itään',322,40,'bold 49px',239)
-      text(landing?'Hissi A':'2. krs  /  A',322,94,'38px',235)
-      signSymbol(c,'↓',454,y+23,87)
-      signSymbol(c,'escalator',547,y+23,87)
-      text('Ulos    Exit',826,39,'bold 51px',331)
-      text('Kalasatamankatu',826,94,'40px',339)
-    }
-    c.restore()
-  })
+  }else if(plate==='upC'||plate==='upD'||plate==='toC'||plate==='toD'){
+    const north=plate==='upC'||plate==='toC',up=plate==='upC'||plate==='upD'
+    const x=symbols(14,h*.75,up?'↑':'→','escalator','M')
+    text(north?'2    Keskusta':'1    Itään',x,h*.3,h*.48,1001-x)
+    text(north?'Centrum    /    Sköne':'Österut    /    Stadi',x,h*.74,h*.36,1001-x,cream,450)
+  }else{
+    const landing=plate==='down'
+    const x=symbols(12,h*.678,landing?'←':'↓','bus')
+    text('22   Itään',x,h*.29,h*.4,437-x)
+    text(landing?'Hissi A':'2. krs  /  A',x,h*.72,h*.33,437-x,cream,450)
+    const exit=symbols(456,h*.678,'↓','escalator')
+    text('Ulos    Exit',exit,h*.29,h*.4,1009-exit)
+    text('Kalasatamankatu',exit,h*.72,h*.33,1009-exit,cream,450)
+  }
 }
 
 export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch){
@@ -248,12 +220,10 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     car.group.rotation.y=Math.PI/2
     group.add(car.group)
   }
-  const map=typeof document==='undefined'?undefined:paint(1024,panelHeight*plates.length,retail)
-  const panels=new Batch(p=>p,map)
+  const panels=signPanels(retail),posters=signPanels(retail)
   function panel(x:number,y:number,z:number,dx:number,dz:number,h:number,plate:Plate){
-    const p=(s:number,t:number):Point=>[x+s*dx,y+t*h,z+s*dz]
-    const n=plates.length
-    panels.quad(p(-.5,0),p(.5,0),p(.5,1),p(-.5,1),0xffffff,[1.12,1.12,1.22,1.22],1,.996/n,1-(plates.indexOf(plate)+.998)/n)
+    const sheet=plate==='info'||plate==='directory'||plate==='floor'?posters:panels
+    sheet.face([x-dx/2,y,z-dz/2],[x+dx/2,y,z+dz/2],h,plate)
   }
   function boardAtLevel(x:number,y:number,z:number,width:number,front:Plate,ceiling=7.27){
     box(x,y,z,.156,.422,width,black)
@@ -491,9 +461,10 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
   }
   skone()
   signs.entrance({point:[-33.2,3.97,-24],outward:0,halfWidth:1.28},'B')
+  signs.face([-33.2,-23.863],[0,-1],3.97+2.448,2.4,.434,['B','Hermannin rantatie','Hermanstads strandväg','↑'])
   box(20,street+2.38,-8.63,.43,.61,3.37,metal)
   signs.face([19.774,-8.63],[1,0],street+2.416,3.25,.514,{letter:'C/D',fascia:true})
-  signs.face([20.23,-8.63],[-1,0],street+2.416,3.25,.514,['C/D','Hermannin rantatie','Hermanstads strandväg','↑'])
+  signs.face([20.23,-8.63],[-1,0],street+2.448,2.52,.434,['C/D','Hermannin rantatie','Hermanstads strandväg','↑'])
   for(const d of [-1,1]){
     box(20,street,-8.63+d*1.405,.22,2.38,.185,metal)
     box(19.92,street,-8.63+d*1.258,.21,2.38,.067,black)
@@ -800,7 +771,8 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     if(side>0)screen(36.52,38,z+half,upper,3.99)
   }
   rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay,showcase})
-  const frees=[art.finish(group),windows.finish(group,.22),signs.finish(group),panels.finish(group),()=>map?.dispose()]
+  const frees=[art.finish(group),windows.finish(group,.22),signs.finish(group),
+    ...[panels,posters].map(sheet=>sheet.finish(group,undefined,[1.12,1.12,1.22,1.22]))]
   function floor(p:Point){
     const [x,y,z]=p
     if(x<0){
