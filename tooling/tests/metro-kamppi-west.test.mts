@@ -126,6 +126,24 @@ test('west fitting refuses a moved landmark or different platform',()=>{
   assert.deepEqual(createKamppiWestStreet('light',{...source,entrances:source.entrances.slice(1)}),[])
 })
 
+test('The health centre basement clears the western incline and both moving lift cabins',{skip:!geometryDir},async()=>{
+  const {ground}=geometry(['-5_0'])
+  const tile=ground.tiles.get('-5_0')!
+  const fitted=await fitKamppiWestOwner(tile,true)
+  const shell=fitted.buildings.find(o=>o.id===kamppiWestOwner)!
+  const mesh=shell.renderTri!
+  const vertex=(i:number)=>new Vector3(tile.x+96+mesh[i]/100,mesh[i+1]/100,tile.z+96+mesh[i+2]/100)
+  function clear([x,y,z]:Point){
+    const ray=new Raycaster(new Vector3(x,y+.03,z),new Vector3(0,1,0)).ray
+    for(let i=0;i<mesh.length;i+=9){
+      const p=ray.intersectTriangle(vertex(i),vertex(i+3),vertex(i+6),false,new Vector3())
+      assert(!p||p.y-y>2.42,'building through lower level at '+kamppiLocal([x,y,z]))
+    }
+  }
+  for(const d of [-3,-2.18,-.43,0,.43,2.18,3])for(let s=0;s<kamppiWestRun;s+=.49)clear(kamppiWestWalk(s,d))
+  for(const d of westShafts)for(const edge of [-.7,.7])clear(kamppiWorld([-4,10,d+edge]))
+})
+
 test('exact archived Kamppi west uses only registered source owner; preserved outside approaches and unchanged roof',{skip:!archive},async()=>{
   const manifest=readFile(join(archive!,'release.json'))
   assert.equal(createHash('sha256').update(manifest).digest('hex'),kamppiArchive)
