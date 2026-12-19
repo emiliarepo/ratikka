@@ -1,10 +1,10 @@
-import {ClampToEdgeWrapping,Float32BufferAttribute,Mesh,type Group} from 'three'
+import {Float32BufferAttribute,Mesh,type Group} from 'three'
 import type {concourseSigns} from '../access/concourse-signs.js'
-import {paint} from '../stations/finishes.js'
+import {paint,signPanels} from '../stations/finishes.js'
 import {clockHands} from './kurvi-bank.js'
 import {hakaniemiNorthCrossHall as crossHall,hakaniemiNorthHall as hall,northWindow,type hakaniemiNorthFlightFit} from './hakaniemi-north-fit.js'
 import {hakaniemiWindows,kioskSign} from './hakaniemi-market-finish.js'
-import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
+import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {Batch,type Point} from '../stations/frame.js'
 
 type XY=readonly [number,number]
@@ -314,112 +314,101 @@ interface Panel {
   curve?:(u:number)=>number
   kind?:'metro'|'lift'|'shop'|'platform'|'hall'|'street'|'cab'|'junction'|'directory'
 }
-export function northPanels(group:Group,from:readonly Panel[]){
-  if(typeof document==='undefined')return ()=>{}
-  const count=from.length,atlas=paint(1024,144*count,g=>{
-    for(const [i,p] of from.entries()){
-      const y=(count-i-1)*144
-      if(p.kind==='directory'){
-        g.save();g.translate(0,y);g.scale(4,1)
-        g.fillStyle='#146190';g.fillRect(0,0,256,144)
-        g.textBaseline='middle';g.textAlign='center'
-        g.fillStyle='white';g.font='bold 15px Arial';g.fillText('Hakaniemi   Hagnäs',128,16)
-        for(const [x,letter,fi,sv] of [[6,'A','Toinen linja','Andra linjen'],[131,'B','Porthaninkatu','Porthansgatan']] as const){
-          g.fillStyle='#faf9f2';g.fillRect(x,31,119,107)
-          g.fillStyle='#007ac9';g.fillRect(x+23,42,35,35)
-          g.fillStyle='white';g.font='bold 27px Arial';g.fillText(letter,x+40,61)
-          signSymbol(g,letter==='A'?'escalator':'lift',x+61,42,35)
-          g.fillStyle='#222526';g.font='bold 14px Arial';g.fillText(fi,x+59,96)
-          g.font='13px Arial';g.fillText(sv,x+59,115)
-        }
-        g.restore()
-        continue
-      }
-      if(p.kind==='street'||p.kind==='cab'){
-        const h=72
-        const title=p.kind==='street'
-        g.fillStyle='#d91f20';g.fillRect(0,y,1024,h)
-        if(title){
-          g.save();g.translate(h,0);stationName(g,y,h,'Hakaniemi','Hagnäs',1024-h);g.restore()
-          signSymbol(g,'M',0,y,h)
-        }
-        g.fillStyle='white';g.fillRect(0,y+h,1024,h)
-        if(title){
-          const k=p.top==='A'?'escalator':'access'
-          signSymbol(g,k,800,y+h,71)
-          signSymbol(g,'camera',874,y+h,71)
-          g.fillStyle='#007ac9';g.fillRect(948,y+h,76,h)
-          g.font='bold 59px Manrope,Arial';g.fillStyle='white';g.fillText(p.top,963,y+131)
-        }else for(const [i,s] of (['M','lift','access'] as const).entries())signSymbol(g,s,89+i*282,y+h,278,h)
-        continue
-      }
-      if(p.kind==='metro'){
-        stationName(g,y,72,'Hakaniemi','Hagnäs')
-        g.fillStyle='#fffcfb';g.fillRect(0,y+72,1024,72)
-        signSymbol(g,'↑',0,y+72,72);signSymbol(g,'M',73,y+72,72)
-        g.textBaseline='middle';g.fillStyle='#151923'
-        g.font='bold 48px Arial';g.fillText('Laiturit',166,y+109,226)
-        g.font='45px Arial';g.fillText('Plattformar',397,y+109,277)
-        g.font='italic 45px Arial';g.fillText('Platforms',712,y+109,294)
-        continue
-      }
-      if(p.kind==='junction'){
-        const a=p.direction==='straight'?'↑':'←'
-        exitBoard(g,y,144,['A','Toinen linja','Andra linjen'],a,0,512,84)
-        exitBoard(g,y,144,['B','Porthaninkatu','Porthansgatan'],a,512,512,84)
-        continue
-      }
-      if(p.kind==='hall'||p.kind==='platform'){
-        hallStrip(g,y,144,p.top,p.bottomLine)
-        if(p.kind==='platform'){
-          exitBoard(g,y+72,72,['A','Toinen linja','Andra linjen'],'↑',0,405)
-          exitBoard(g,y+72,72,['B','Porthaninkatu','Porthansgatan'],'↑',405,397)
-          signSymbol(g,'access',805,y+72,71,72)
-          signSymbol(g,'lift',879,y+72,71,72)
-          signSymbol(g,'↑',953,y+72,71,72)
-        }else{
-          exitBoard(g,y+72,72,['A','Toinen linja','Andra linjen'],'←',0,512)
-          exitBoard(g,y+72,72,['B','Porthaninkatu','Porthansgatan'],'→',512,512,72,true)
-        }
-        continue
-      }
-      if(p.top==='R-kioski'){
-        kioskSign(g,y)
-        continue
-      }
-      const shop=p.kind==='shop'
-      g.fillStyle=shop?'#172f53':'#006eaa'
-      g.fillRect(0,y,1024,144)
-      g.textBaseline='middle'
-      g.textAlign='center'
-      if(shop){
-        g.fillStyle='#ed7323';g.fillRect(0,y,1024,9)
-        g.fillStyle='white';g.font='bold 109px Arial';g.fillText(p.top,512,y+82,950)
-      }else{
-        g.fillStyle='#f8fbff';g.fillRect(183,y,841,144)
-        signSymbol(g,'lift',21,y,142,144)
-        g.fillStyle='#1f2c42';g.font='bold 64px Arial'
-        g.fillText(p.top,606,y+41,789)
-        g.font='54px Arial';g.fillText(p.bottomLine,606,y+108,789)
-      }
-    }
-  })
-  atlas.wrapS=atlas.wrapT=ClampToEdgeWrapping
-  const b=new Batch(a=>a,atlas)
-  for(const [i,p] of from.entries()){
-    const [x,y,z]=p.point,s=Math.sin(p.outward),c=Math.cos(p.outward)
-    const at=(u:number,h:number):Point=>{
-      const w=(1-2*u)*p.half,d=.138+(p.curve?.(w)??0)
-      return [x+w*c+s*d,y+p.bottom+h,z+w*s-c*d]
-    }
-    const n=p.curve?14:1
-    for(let k=0;k<n;k++){
-      const l=k/n,r=(k+1)/n
-      b.quad(at(l,0),at(r,0),at(r,p.height),at(l,p.height),0xffffff,undefined,r,.984/count,(i+.008)/count,l)
-    }
+type PanelText=Pick<Panel,'kind'|'direction'|'top'|'bottomLine'>
+const exitA=['A','Toinen linja','Andra linjen'] as const
+const exitB=['B','Porthaninkatu','Porthansgatan'] as const
+
+function northPanel(g:CanvasRenderingContext2D,p:PanelText,h:number){
+  const row=h/2
+  if(p.kind==='street'){
+    hallStrip(g,0,h,'Hakaniemi','Hagnäs',p.top)
+    signSymbol(g,p.top==='A'?'escalator':'access',1024-3*row,row,row)
+    return
   }
-  const dispose=b.finish(group)
-  return ()=>{dispose();atlas.dispose()}
+  g.textBaseline='middle'
+  g.textAlign='center'
+  if(p.kind==='directory'){
+    g.fillStyle='#146190';g.fillRect(0,0,1024,h)
+    g.fillStyle='white';g.font='bold 64px Arial';g.fillText('Hakaniemi   Hagnäs',512,h*.117)
+    for(const [letter,fi,sv] of [exitA,exitB]){
+      const x=letter==='A'?262:762
+      g.fillStyle='#faf9f2';g.fillRect(x-238,h*.22,476,h*.74)
+      g.fillStyle='#007ac9';g.fillRect(x-150,h*.31,144,144)
+      g.fillStyle='white';g.font='bold 111px Arial';g.fillText(letter,x-78,h*.31+77)
+      signSymbol(g,letter==='A'?'escalator':'lift',x+6,h*.31,144)
+      g.fillStyle='#222526';g.font='bold 57px Arial';fitText(g,fi,x,h*.676,450)
+      g.font='54px Arial';fitText(g,sv,x,h*.812,450)
+    }
+    return
+  }
+  if(p.kind==='cab'){
+    g.fillStyle='#d91f20';g.fillRect(0,0,1024,row)
+    g.fillStyle='white';g.fillRect(0,row,1024,row)
+    for(const [i,s] of (['M','lift','access'] as const).entries())signSymbol(g,s,512+(i-1.5)*row,row,row)
+    return
+  }
+  if(p.kind==='metro'){
+    stationName(g,0,row,'Hakaniemi','Hagnäs')
+    g.fillStyle='#fffcfb';g.fillRect(0,row,1024,row)
+    signSymbol(g,'↑',0,row,row)
+    signSymbol(g,'M',row,row,row)
+    g.fillStyle='#151923'
+    g.font='bold '+row*.69+'px Arial';fitText(g,'Laiturit',277,h*.76,226)
+    g.font=row*.65+'px Arial';fitText(g,'Plattformar',542,h*.76,277)
+    g.font='italic '+row*.65+'px Arial';fitText(g,'Platforms',850,h*.76,294)
+    return
+  }
+  if(p.kind==='junction'){
+    const a=p.direction==='straight'?'↑':'←'
+    exitBoard(g,0,h,exitA,a,0,512)
+    exitBoard(g,0,h,exitB,a,512,512)
+    return
+  }
+  if(p.kind==='hall'||p.kind==='platform'){
+    stationName(g,0,row,p.top,p.bottomLine)
+    if(p.kind==='platform'){
+      const width=(1024-3*row)/2
+      exitBoard(g,row,row,exitA,'↑',0,width)
+      exitBoard(g,row,row,exitB,'↑',width,width)
+      signSymbol(g,'access',1024-3*row,row,row)
+      signSymbol(g,'lift',1024-2*row,row,row)
+      signSymbol(g,'↑',1024-row,row,row)
+    }else{
+      exitBoard(g,row,row,exitA,'←',0,512)
+      exitBoard(g,row,row,exitB,'→',512,512,row,true)
+    }
+    return
+  }
+  if(p.top==='R-kioski'){
+    g.fillStyle='#ffdc20';g.fillRect(0,0,1024,h)
+    kioskSign(g,row-72)
+    return
+  }
+  if(p.kind==='shop'){
+    g.fillStyle='#172f53';g.fillRect(0,0,1024,h)
+    g.fillStyle='#ed7323';g.fillRect(0,0,1024,h*.06)
+    g.fillStyle='white';g.font='bold '+h*.76+'px Arial';fitText(g,p.top,512,h*.57,950)
+    return
+  }
+  g.fillStyle='#f8fbff';g.fillRect(0,0,1024,h)
+  signSymbol(g,'lift',0,0,h)
+  const center=512+row,width=1024-h*1.14
+  g.fillStyle='#1f2c42';g.font='650 '+h*.37+'px Manrope,Arial'
+  fitText(g,p.top,center,h*.29,width)
+  g.font='450 '+h*.32+'px Manrope,Arial';fitText(g,p.bottomLine,center,h*.72,width)
+}
+
+export function northPanels(group:Group,from:readonly Panel[]){
+  const panels=signPanels(northPanel)
+  for(const {point:[x,y,z],outward,half,bottom,height,curve,...text} of from){
+    const s=Math.sin(outward),c=Math.cos(outward),n=curve?14:1
+    const edge=Array.from({length:n+1},(_,i):Point=>{
+      const w=(1-2*i/n)*half,d=.138+(curve?.(w)??0)
+      return [x+w*c+s*d,y+bottom,z+w*s-c*d]
+    })
+    panels.strip(edge,height,text)
+  }
+  return panels.finish(group)
 }
 
 export function northFittings(q:Batch,y:number){
