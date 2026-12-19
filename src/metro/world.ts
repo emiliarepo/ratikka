@@ -33,6 +33,8 @@ import * as T from 'three'
 import {clamp} from '../core/route.js'
 import {stationRooms} from './access/station-rooms.js'
 import type {Point} from './stations/frame.js'
+import type {Direction} from './bore/alignment.js'
+import type {M300Pose} from './m300/index.js'
 import {createBores} from './bore/index.js'
 import {createCrowd} from './crowd/index.js'
 import {places} from './crowd/places.js'
@@ -49,6 +51,25 @@ import {MetroJourney} from './journey.js'
 import {callAt,outOfService,type MetroService} from './service.js'
 import type {MetroData} from './data.js'
 import type {Stage} from '../view/stage.js'
+
+// The western bore ends at the daylight portal. Covered sections farther
+// east still need the street scene for rail, lining and open sightlines.
+export function metroRideSurface({id,bore,surface,stops}:Direction,pose:(s:number)=>M300Pose,
+  s:number,eye:Pick<M300Pose,'x'|'y'|'z'>){
+  if(!bore||!surface||bore[1-id]!==surface[id]||!(s>bore[0]&&s<bore[1]))return 'full'
+  const p=pose(s),offset=(eye.x-p.x)*p.tx+(eye.z-p.z)*p.tz
+  const along=s+offset
+  if(!(Math.abs(offset)<55&&along>bore[0]&&along<bore[1]))return 'full'
+  const rail=pose(along),height=eye.y-rail.y
+  if(!(height>1&&height<4&&Math.hypot(eye.x-rail.x,eye.z-rail.z)<2))return 'full'
+
+  // Keep the 190 m bore draw radius plus the platform and train ends
+  // clear of the cut. Allow a longer view down the daylight approach.
+  const lo=Math.min(s,along),hi=Math.max(s,along)
+  let clearance=Math.min(lo-bore[0],bore[1]-hi)-550
+  for(const stop of stops)clearance=Math.min(clearance,Math.max(lo-stop.s,stop.s-hi)-300)
+  return clearance<=0?'full':clearance<120?'warm':'hidden'
+}
 
 export interface MetroSettings extends Partial<Pick<SkyTime,'season'|'weather'>> {
   fov:number
@@ -464,8 +485,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     if(network){
       floors?.update(display,settings.reflections?settings.quality:0,reflectedActors)
       const step=paused?0:dt
+      const surfaceMode=own&&j.train&&!j.walking&&!j.train.path&&!connector&&!drawExterior&&(view==='cab'||view==='saloon')
+        ?metroRideSurface(data.directions[j.direction],j.route.pose,j.train.s,eye):'full'
       const presented=j.walking?stage.frameSharedWalk(step,j.clock,j.person,j.walkVelocity,camera)
-        :stage.frameSharedMetroRide(step,j.clock,camera)
+        :stage.frameSharedMetroRide(step,j.clock,camera,surfaceMode)
       if(!presented)throw Error('Metro and street clocks diverged')
       return
     }
