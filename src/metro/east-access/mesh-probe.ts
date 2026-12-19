@@ -1,7 +1,6 @@
 import {InstancedMesh,Mesh,Ray,Raycaster,Vector3,type Group,type Object3D} from 'three'
 import type {Point} from '../stations/frame.js'
 
-type Face=[Vector3,Vector3,Vector3]
 const size=2
 const gx=(x:number)=>Math.floor(x/size)
 const key=(x:number,z:number)=>x+':'+z
@@ -9,8 +8,12 @@ const key=(x:number,z:number)=>x+':'+z
 /** Index the immutable authored mesh once. Door leaves and the moving
  * tray use their live matrices. No large facade scan on each 60Hz tick. */
 export function eastMeshProbe(root:Group,dynamicRoot?:Group){
-  const grid=new Map<string,Face[]>(),moving:Object3D[]=[]
-  const scratch=new Vector3()
+  // Cells hold triples of offsets into the probe's double-precision world coordinates.
+  const positions:number[]=[],grid=new Map<string,number[]>(),moving:Object3D[]=[]
+  const p0=new Vector3(),p1=new Vector3(),p2=new Vector3(),ab=new Vector3(),ac=new Vector3()
+  function triangle(i:number,j:number,k:number){
+    p0.fromArray(positions,i);p1.fromArray(positions,j);p2.fromArray(positions,k)
+  }
   root.updateMatrixWorld(true)
   function collect(o:Object3D){
     if(o===dynamicRoot||o instanceof InstancedMesh){moving.push(o);return}
@@ -18,17 +21,22 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
       const p=o.geometry.getAttribute('position'),index=o.geometry.index
       if(p){
         const n=index?.count??p.count
-        const world=(i:number)=>new Vector3().fromBufferAttribute(p,index?.getX(i)??i).applyMatrix4(o.matrixWorld)
+        const start=positions.length
+        for(let i=0;i<p.count;i++){
+          p0.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld)
+          positions.push(p0.x,p0.y,p0.z)
+        }
+        const offset=(i:number)=>start+3*(index?.getX(i)??i)
         for(let i=0;i+2<n;i+=3){
-          const face:Face=[world(i),world(i+1),world(i+2)]
-          const [a,b,c]=face
-          if(scratch.subVectors(b,a).cross(new Vector3().subVectors(c,a)).lengthSq()<1e-14)continue
-          const a0=gx(Math.min(a.x,b.x,c.x)),a1=gx(Math.max(a.x,b.x,c.x))
-          const b0=gx(Math.min(a.z,b.z,c.z)),b1=gx(Math.max(a.z,b.z,c.z))
+          const a=offset(i),b=offset(i+1),c=offset(i+2)
+          triangle(a,b,c)
+          if(ab.subVectors(p1,p0).cross(ac.subVectors(p2,p0)).lengthSq()<1e-14)continue
+          const a0=gx(Math.min(p0.x,p1.x,p2.x)),a1=gx(Math.max(p0.x,p1.x,p2.x))
+          const b0=gx(Math.min(p0.z,p1.z,p2.z)),b1=gx(Math.max(p0.z,p1.z,p2.z))
           for(let x=a0;x<=a1;x++)for(let z=b0;z<=b1;z++){
             const k=key(x,z),g=grid.get(k)
-            if(g)g.push(face)
-            else grid.set(k,[face])
+            if(g)g.push(a,b,c)
+            else grid.set(k,[a,b,c])
           }
         }
       }
@@ -43,8 +51,10 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
     const tryY=(y:number)=>{
       if(Math.abs(y-from[1])<=.205&&(top===undefined||y>top))top=y
     }
-    for(const [a,b,c] of grid.get(key(gx(x),gx(z)))??[]){
-      if(ray.intersectTriangle(a,b,c,false,hit))tryY(hit.y)
+    const cell=grid.get(key(gx(x),gx(z)))
+    if(cell)for(let i=0;i<cell.length;i+=3){
+      triangle(cell[i],cell[i+1],cell[i+2])
+      if(ray.intersectTriangle(p0,p1,p2,false,hit))tryY(hit.y)
     }
     if(moving.length){
       cast.set(a,down);cast.near=0;cast.far=.475
@@ -73,10 +83,14 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
       const length=v.length()+.001, lx=gx(Math.min(a.x,a.x+dx)),hx=gx(Math.max(a.x,a.x+dx))
       const lz=gx(Math.min(a.z,a.z+dz)),hz=gx(Math.max(a.z,a.z+dz))
       v.normalize();ray.set(a,v)
-      for(let x=lx;x<=hx;x++)for(let z=lz;z<=hz;z++)
-        for(const [p,q,s] of grid.get(key(x,z))??[]){
-          if(ray.intersectTriangle(p,q,s,false,hit)&&hit.distanceToSquared(a)<=length*length){debug=JSON.stringify({normal:[p.toArray(),q.toArray(),s.toArray()],hit:hit.toArray(),origin:a.toArray(),w,h});return true}
+      for(let x=lx;x<=hx;x++)for(let z=lz;z<=hz;z++){
+        const cell=grid.get(key(x,z))
+        if(!cell)continue
+        for(let i=0;i<cell.length;i+=3){
+          triangle(cell[i],cell[i+1],cell[i+2])
+          if(ray.intersectTriangle(p0,p1,p2,false,hit)&&hit.distanceToSquared(a)<=length*length){debug=JSON.stringify({normal:[p0.toArray(),p1.toArray(),p2.toArray()],hit:hit.toArray(),origin:a.toArray(),w,h});return true}
         }
+      }
       if(includeMoving&&moving.length){
         cast.set(a,v);cast.near=.00001;cast.far=length
         const result=cast.intersectObjects(moving,true)[0]
