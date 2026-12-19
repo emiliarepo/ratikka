@@ -10,7 +10,7 @@ import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
 import type {StationContact} from '../access/walk-surface.js'
-import {createRailwayHallJ,railwayHallFrame,type RailHallSocket} from './railway-hall-j.js'
+import {createRailwayHallJ,railwayHallFrame,railwayWell,type RailHallSocket} from './railway-hall-j.js'
 import {createEastNorthBalcony,northBalconySeam,type NorthBalconySocket} from './east-north-balcony.js'
 import {westWell,createCitycenterP,centralQFitFloorY,centralQFitLocal,centralQFitRoof,centralQFitRoofContains,createCentralQFit} from './asematunneli-q-fit.js'
 
@@ -133,10 +133,8 @@ export function asemaKSeaCut(openL=false,openJ=false,city=false){
     if(dot(l,vec2(${n(L.tx)},${n(L.tz)}))>-1.2&&dot(l,vec2(${n(L.tx)},${n(L.tz)}))<${n(L.run+.02)}
         &&abs(dot(l,vec2(${n(-L.tz)},${n(L.tx)})))<${n(L.half+.12)})discard;`:''
   const [jx,,jz]=asemaJRailSocket.point,[ju,jv]=asemaJRailSocket.east
-  // J rises through the sea plane only just past its first treads. Keep
-  // the tiny dry lower comb clear, never water under the surrounding city.
   const rail=openJ?`vec2 j=vSurface.xz-vec2(${n(jx)},${n(jz)});float js=dot(j,vec2(${n(jv)},${n(-ju)}));
-    if(js>-.12&&js<4.93&&abs(dot(j,vec2(${n(ju)},${n(jv)})))<3.84)discard;`:''
+    if(js>-.12&&js<${n(railwayWell.rim)}&&abs(dot(j,vec2(${n(ju)},${n(jv)})))<${n(railwayWell.halfWidth)})discard;`:''
   return `{vec2 k=vSurface.xz-vec2(${n(place.lower[0])},${n(place.lower[2])});
     float m=dot(k,vec2(${n(tx)},${n(tz)}));float w=dot(k,vec2(${n(-tz)},${n(tx)}));
     bool dry=false;${edges}
@@ -153,7 +151,7 @@ export function asemaJTerrainCut(x?:number,z?:number,size=0){
   if(x!==undefined&&z!==undefined&&(x>-236||x+size<-257||z>-91||z+size<-110))return ''
   const [a,,b]=asemaJRailSocket.point,[u,v]=asemaJRailSocket.east
   return `{vec2 j=worldPos.xz-vec2(${a},${b});float t=dot(j,vec2(${v},${-u}));
-    float w=dot(j,vec2(${u},${v}));if(t>1.85&&t<15.56&&abs(w)<3.84)discard;}`
+    float w=dot(j,vec2(${u},${v}));if(t>1.85&&t<${(railwayWell.head+.01).toFixed(2)}&&abs(w)<${railwayWell.halfWidth})discard;}`
 }
 
 export const asemaKInteriorWaypoints=[[-270.12,balcony,-95.35],
@@ -502,7 +500,7 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
         }
         if(jFrame){
           const [s,h,d]=jFrame.local([x,a[1],z])
-          if(s>=0&&s<=.24&&Math.abs(h)<.17&&Math.abs(d)<3.84)return asemaJRailSocket.point[1]
+          if(s>=0&&s<=.24&&Math.abs(h)<.17&&Math.abs(d)<railwayWell.halfWidth)return asemaJRailSocket.point[1]
         }
         for(const {local,run,half,place,forecourtGrade,code} of doors){
           const [u,,d]=local([x,a[1],z])
