@@ -9,7 +9,7 @@ import {drawAaltoSouthBranch,aaltoSouthTerrainCut,aaltoSouthWallOpening} from '.
 import {aaltoPortal} from '../aalto/entrances.js'
 import {aaltoApron} from '../aalto/apron.js'
 import {nativeBank} from '../aalto/native-lifts.js'
-import {createAaltoPassage,landingCuts,nativeEnvelope,nativePoint,readerRails} from '../aalto/passage.js'
+import {createAaltoPassage,hallDeparture,landingCuts,nativeEnvelope,nativePoint,readerRails} from '../aalto/passage.js'
 import {passage,type PassageLayout} from '../passage/layout.js'
 import {joinStationContact,type StreetPortal} from './street-portal.js'
 import {passage as floorSpan,inPassage,passageCarry,passageFloor,passageEscalators,type Plan} from './passage.js'
@@ -64,17 +64,19 @@ function component(route:PassageLayout,quality:'light'|'high'){
   const escalators=passageEscalators(group,banks.map(b=>b.bank),quality)
   const flats=path(route,route.length,s=>nativeEnvelope(route,plan,s),[...route.breaks,...plan.halls,...landingCuts(plan)])
   if(south)flats.push(...path(south.route,south.arc.length-1.08,s=>({neg:south.drawWidth(s),pos:south.drawWidth(s)}),[]))
-  const barriers=route.hall!.obstacles.filter(o=>a||o.offset<3)
-  for(const {s,offset} of readerRails(route))
-    barriers.push({s,offset:offset-Math.sign(offset)*.47,halfS:.04,halfOffset:.43})
-  if(!a)barriers.push({s:(plan.halls[0]+plan.halls[1])/2,offset:4.08,halfS:2.31,halfOffset:.72},
-    {...plan.machines[1],halfS:.44,halfOffset:.38})
+  const barriers=[...route.hall!.obstacles]
+  for(const {s,offset,facing} of readerRails(route))
+    barriers.push({s,offset:offset+facing*.47,halfS:.04,halfOffset:.43})
+  if(!a)barriers.push({...plan.machines[1],halfS:.44,halfOffset:.38})
   const blocked=barriers.map(({s,offset,halfS,halfOffset})=>{
     const {x,y,z,bearing}=nativePoint(route,s,offset),sin=Math.sin(bearing),cos=Math.cos(bearing)
     return ([u,h,v]:Point)=>Math.abs(y-h)<.34&&Math.abs((u-x)*sin-(v-z)*cos)<halfS+.18&&
       Math.abs((u-x)*cos+(v-z)*sin)<halfOffset+.18
   })
-  for(const {corridor} of banks)if(corridor)flats.push(corridor)
+  for(const {corridor,bay} of banks){
+    if(corridor)flats.push(corridor)
+    if(bay)flats.push(bay)
+  }
   function floor([,y]:Point,x:number,z:number){
     for(const {bank} of banks)if(inPassage(bank,[x,z])){
       const h=passageFloor(bank,[x,z])
@@ -89,7 +91,7 @@ function component(route:PassageLayout,quality:'light'|'high'){
   const mainCut=a?(x?:number,z?:number,size?:number)=>aaltoATerrainCut(x,z,size)+southCut!(x,z,size):aaltoBTerrainCut(route)
   const terrainCut=(x?:number,z?:number,size?:number)=>mainCut(x,z,size)+banks[0].terrain!(x,z,size)
   const water=(a?aaltoAWaterCut(route):aaltoBWaterCut(route))+banks.map(b=>b.water?.()??'').join('')+cars.map(c=>'water' in c?c.water():'').join('')
-  return {group,contact,terrainCut,seaCut:()=>water,pavementApron:.75,
+  return {group,contact,departureScreens:[hallDeparture(route)],terrainCut,seaCut:()=>water,pavementApron:.75,
     contains:(p:Point)=>cars.some(c=>c.contains(p))||floor(p,p[0],p[2])!==undefined,
     update(clock:number){escalators.update(clock);cars.forEach(c=>c.update())},
     dispose(){group.removeFromParent();banks.forEach(b=>b.dispose());escalators.dispose();art.forEach(d=>d.dispose());group.clear()}}

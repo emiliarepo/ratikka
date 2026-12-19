@@ -37,11 +37,16 @@ export function aaltoSigns(door:'A'|'B'){
         c.fillStyle='#087ab8';c.fillRect(x-h*.375,h*.5,h*.75,h*.5)
         c.fillStyle='#fff';text('WC',x-h*.303,h*.76,h*.32,h*.61)
       }
-    }else if(row===6){
-      c.fillStyle='#151616';c.fillRect(0,0,1024,h)
-      c.fillStyle='#ffc361'
-      for(const [i,s] of ['M1   Vuosaari   Nordsjö','M2   Mellunmäki   Mellungsbacka','M1   Kivenlahti   Stensvik'].entries())
-        text(s,48,h*(.2+.302*i),h*.17,926)
+    }else if(row===9){
+      c.fillStyle='#135788';c.fillRect(0,0,1024,h)
+      c.fillStyle='#e6f4fb'
+      text('Voimassa oleva lippu',40,h*.24,h*.28,940)
+      text('Giltig biljett',40,h*.53,h*.24,940)
+      text('Valid ticket',40,h*.8,h*.24,940)
+    }else if(row===8){
+      c.fillStyle='#24303a';c.fillRect(0,0,1024,h)
+      c.fillStyle='white'
+      text('WC',353,h*.5,h*.68,327)
     }else{
       c.fillStyle='#cd2625';c.fillRect(0,0,1024,h/2)
       c.fillStyle='#ebeae8';c.fillRect(0,h/2,1024,h/2)
@@ -51,13 +56,19 @@ export function aaltoSigns(door:'A'|'B'){
 
 export function ticketReader(b:Batch,s:number,d:number){
   const box=b.box.bind(b)
-  box(s,0,d,.42,.032,.42,0x47464b)
-  box(s,.031,d,.137,1.061,.144,0xcccbbe)
+  for(let i=0;i<12;i++){
+    const p=(j:number,y:number,r:number):Point=>[s+r*Math.cos(j*Math.PI/6),y,d+r*Math.sin(j*Math.PI/6)]
+    const lit=(j:number)=>.4+.84*Math.cos(j*Math.PI/3+.28)**6+.17*Math.sin(j)
+    const a=lit(i),z=lit(i+1)
+    b.quad(p(i,0,.115),p(i+1,0,.115),p(i+1,.91,.115),p(i,.91,.115),0xb5b7b7,[.76*a,.76*z,z,a])
+    b.quad(p(i,.91,.115),p(i+1,.91,.115),p(i+1,.92,.032),p(i,.92,.032),0xe5e6e3)
+  }
+  box(s,.918,d,.065,.185,.07,0xcecec7)
   box(s,1.05,d,.162,.302,.232,0x194979)
   for(const k of [-1,1]){
     box(s+.084*k,1.09,d,.015,.24,.209,0x17232f)
-    box(s+.093*k,1.205,d,.01,.097,.18,0x6593ae)
-    box(s+.097*k,1.114,d,.012,.059,.145,0x0577ac)
+    box(s+.093*k,1.205,d,.01,.097,.18,0xc1f2ff)
+    box(s+.097*k,1.114,d,.012,.059,.067,0x219cd8)
     box(s+.101*k,1.318,d,.008,.015,.186,0x75ebb4)
   }
   box(s+.002,1.35,d,.167,.016,.235,0x215580)

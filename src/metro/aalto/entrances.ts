@@ -12,7 +12,7 @@ const black=0x202426,steel=0x484b4a,granite=0x858782,corten=0x9c5e40
 export function aaltoPortal(site:Group,map:CanvasTexture|undefined,campus:boolean,high:boolean,openCampus=false,openTietotie=false){
   const width=campus?4.84:3.99,h=Math.round(1024*.38/width)
   const signMap=paint(1024,h,c=>hallStrip(c,0,h,'Aalto-yliopisto','Aalto-universitetet',campus?'A':'B',{lift:true}))
-  const solid=new Batch(p=>p),signs=new Batch(p=>p,signMap)
+  const solid=new Batch(p=>p),panes=new Batch(p=>p),signs=new Batch(p=>p,signMap)
   const box=solid.box.bind(solid)
   function fascia(x:number,y:number,z:number){
     box(x,y-.05,z+.088,width+.09,.48,.12,black)
@@ -66,7 +66,7 @@ export function aaltoPortal(site:Group,map:CanvasTexture|undefined,campus:boolea
       solid.quad(point(p,h(p)),point(q,h(q)),point(r,h(r)),point(r,h(r)),0x394244)
     }
     for(const [i,p] of ring.entries()){
-      const q=ring[(i+1)%ring.length],length=p.distanceTo(q),glazed=i===0||i===3||i===4||i===7||i===8
+      const q=ring[(i+1)%ring.length],length=p.distanceTo(q),glazed=i===0||i===1||i===3||i===4||i===7||i===8
       const count=Math.ceil(length/(high?1.32:2.1))
       const bank=openTietotie&&i===2,from=.247,to=.878
       const splits=Array.from({length:count+1},(_,j)=>j/count)
@@ -93,7 +93,8 @@ export function aaltoPortal(site:Group,map:CanvasTexture|undefined,campus:boolea
         if(!door){
           const tint=glazed?(j%3===0?0x677c7b:0x536b6f):corten
           const lower=shaft?2.16:.29
-          solid.quad(point(a,lower),point(b,lower),point(b,z-.36),point(a,y-.36),tint,[.47,.53,.9,.82])
+          const panel=openTietotie&&i<2?panes:solid
+          panel.quad(point(a,lower),point(b,lower),point(b,z-.36),point(a,y-.36),tint,[.47,.53,.9,.82])
         }else solid.quad(point(a,2.72),point(b,2.72),point(b,z-.36),point(a,y-.36),black)
         if(glazed&&!door){
           const dx=b.x-a.x,dz=b.y-a.y
@@ -114,6 +115,6 @@ export function aaltoPortal(site:Group,map:CanvasTexture|undefined,campus:boolea
     box(2.84,.91,-.97,1.55,.064,.067,0xa5adad)
     for(const x of [2.11,3.59])box(x,-.1,-.97,.055,1.08,.055,0xa5adad)
   }
-  const done=solid.finish(site),doneSign=signs.finish(site)
-  return {site,map:signMap,dispose(){done();doneSign();signMap.dispose();map?.dispose()}}
+  const done=solid.finish(site),doneSign=signs.finish(site),glazed=openTietotie?panes.finish(site,.21):undefined
+  return {site,map:signMap,dispose(){done();doneSign();glazed?.();signMap.dispose();map?.dispose()}}
 }
