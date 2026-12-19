@@ -153,7 +153,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   if(easternObstacles)stations.obstacles.push(...easternObstacles)
   if(stage.city.kalasatama)stations.obstacles.push(...stage.city.kalasatama.obstacles)
   if(stage.city.kulosaari)stations.obstacles.push(...stage.city.kulosaari.obstacles)
-  const tunnels=createBores(data.directions,data.stations,quality)
+  const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket)
   const crowd=createCrowd(data.stations,stations.obstacles,quality,seed)
   const journey=new MetroJourney(service,stations.obstacles,atlas&&{
     pack:atlas.pack,supports:(id,deck)=>atlas.routes.some(r=>r.id===id&&r.deck===deck),
@@ -296,7 +296,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function updateCars(){
     const visible=new Set<string>()
     const {service,train}=journey
-    const viewpoint=train?journey.route.pose(train.s):journey.person
+    const viewpoint=train?(train.path??journey.route).pose(train.s):journey.person
     let nearest:Car|undefined,own:Car|undefined,distance=Infinity
     for(const direction of [0,1] as const){
       const route=service.routes[direction]
@@ -304,7 +304,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         const track=row.path??route
         const p=track.pose(row.s)
         const span=Math.hypot(viewpoint.x-p.x,viewpoint.z-p.z)
-        const player=!row.path&&!!train&&journey.direction===direction&&row.run===train.run
+        const player=!!train&&journey.direction===direction&&row.run===train.run&&row.offset===train.offset
         if(!player&&span>310)continue
         const {trip}=row.run
         const nonRevenue=deadhead(row)
@@ -523,7 +523,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(stop)own.model.desk({speed:f.speed,limit:j.route.limit(f.s),distance:Math.max(0,stop.s-f.s),
         clock:j.clock,stop:j.route.stations[index].fi,doors:f.doors,...(j.mode==='drive'?j.handle:auto),
         ready:!f.doors&&(f.stop===undefined||index<j.route.stops.length-1&&j.seconds(f,index)<=0)})
-      const delta=Math.min(...j.route.stops.map(stop=>Math.abs(stop.s-eyeS)))
+      else if(j.turning)own.model.desk({speed:f.speed,limit:14,distance:0,clock:j.clock,stop:'Tapiola',
+        doors:0,power:auto.power,brake:auto.brake,ready:false})
+      const delta=j.turning?Infinity:Math.min(...j.route.stops.map(stop=>Math.abs(stop.s-eyeS)))
       light=clamp((80-delta)/31,0,1)
     }
     // Warm the same city tiles used by trams while the train is still
