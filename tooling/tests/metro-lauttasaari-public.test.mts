@@ -124,3 +124,32 @@ test('Each escalator carries a rider the same way as the moving tread underfoot'
     }
   }finally{doors[0].dispose();doors[1].dispose()}
 })
+
+test('Lauttis keeps the station wall outside the hall and the upper passage outside the escalator',{skip:!geometryDir},async()=>{
+  const {data,ground}=geometry(['-19_5'])
+  const doors=withStationCanvas(()=>lauttasaariStreetFactory.build('high',data.stations,{vuorikatuCover:false}))
+  const door=doors[1]
+  try{
+    const tile=await door.fitTile!(ground.tiles.get('-19_5')!)
+    const shell=tile.buildings.find(o=>o.id==='b793163')!.renderTri!
+    const point=(i:number)=>new Vector3(tile.x+96+shell[i]*.01,shell[i+1]*.01,tile.z+96+shell[i+2]*.01)
+    const solid=(x:number,y:number)=>{
+      const ray=new Raycaster(new Vector3(x,y,1122),new Vector3(0,0,-1)).ray
+      for(let i=0;i<shell.length;i+=9){
+        const hit=ray.intersectTriangle(point(i),point(i+3),point(i+6),false,new Vector3())
+        if(hit&&hit.z>1120)return true
+      }
+      return false
+    }
+    for(const x of [-3637.6,-3637.2,-3636.8]){
+      assert.ok(door.contains([x,4.69,1121.24]))
+      assert.equal(solid(x,6.32),false)
+      assert.equal(solid(x,12),true)
+    }
+    assert.equal(solid(-3636.2,6.32),true)
+    const eye=new Vector3(...M.xyz(4.79,.72,2.38))
+    const ray=new Raycaster(eye,new Vector3(-M.n[0],0,-M.n[1]),.01,2.65)
+    const edge=ray.intersectObject(door.group)[0]
+    assert.ok(edge&&Math.abs(edge.distance-2.39)<.05,'Only the shaft lining may meet the edge of the Lauttis escalator')
+  }finally{doors[0].dispose();doors[1].dispose()}
+})
