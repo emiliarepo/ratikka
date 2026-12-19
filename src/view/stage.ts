@@ -355,6 +355,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const nativeKalaFit=!!localCorridor||admission.mode==='public'&&!!metro&&sourceKalaStageFit(portals,scene,metro)
   const eastPrep=preparedStreet&&kuloRelease&&metro?await prepareSourceEastAccess(kuloRelease,metro,scene,
     {hertsi:true,siili:true,itis:['AB','C','D']}).catch(error=>{console.warn('Original East Metro owners unavailable',error);return undefined}):undefined
+  const itisBallast=eastPrep?.selected.itisA?'station':
+    exactManifest&&localItisBallastPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search)?'preview':undefined
   const siiliTerrain=eastPrep?.selected.siili?siiliBCabinTerrainFragment:
     exactManifest&&privateSiiliBCabinTerrain(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search)
   const streetTerrain=components.filter(d=>d.nearTerrainFragment&&(d.station!==universityStation||d===universityDepthOwner))
@@ -379,7 +381,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     portals?.ownsArtwork('1000102','n256267084')??false,
     nearTerrain,
     nativeKalaFit||(qaFlags.has('kalasatama-south-lift')&&kalaDoors.some(d=>d.contact.advanceSupport)),
-    !!exactManifest&&localItisBallastPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
+    itisBallast,
     !!exactManifest&&localItisPlatformPlantPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
     !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):(preparedStreet||sourceHertsi)?(key=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key)):undefined,!!stagedH,
     nativeKalaFit&&expandedKalaFit(kalaDoors))

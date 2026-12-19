@@ -1,4 +1,4 @@
-import {itisBallastRenderPlants,itisBallastTerrainFragment} from '../metro/itakeskus/ballast-view.js'
+import {itisBallastRenderPlants,itisBallastTerrainFragment,type ItisBallastMode} from '../metro/itakeskus/ballast-view.js'
 import {hydrate} from '../core/spatial.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../metro/east-access/contract.js'
 import type {EasternScene} from '../metro/east-access/scene.js'
@@ -185,7 +185,7 @@ export class CityView {
     metro?:{directions:readonly Direction[];stations:readonly Station[]},
     stationCut?:(x?:number,z?:number,size?:number)=>string,stationShells:readonly string[]=[],
     private readonly fitStreetTile?:(tile:Tile)=>Promise<Tile>,openUniversityA=false,openUniversityF=false,railwayHall=false,kalaStreetA=false,kalaNorthLift=false,kamppiD=false,
-    nearTerrainFragment?:(x:number,z:number,size:number)=>string,kalaSouthLift=false,private readonly itisBallastVisual=false,private readonly itisPlatformPlantVisual=false,kulosaariNative=false,
+    nearTerrainFragment?:(x:number,z:number,size:number)=>string,kalaSouthLift=false,private readonly itisBallastVisual?:ItisBallastMode,private readonly itisPlatformPlantVisual=false,kulosaariNative=false,
     private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false){
     const daylight=!!metro?.directions[0].surface
     this.scene=scene
@@ -296,12 +296,12 @@ export class CityView {
       }
     }
     const approach=this.eastTrack?.westFormation,prior=this.metrosilta?.terrainCut
-    const hertsiFragment=this.east?.hertsiTerrainFragment,itisFragment=this.itisBallastVisual&&!!atlas
+    const hertsiFragment=this.east?.hertsiTerrainFragment,itisFragment=!!this.itisBallastVisual&&!!atlas
     this.terrain=terrainKit(meta,horizon,weather,approach||stationCut?
       (x,z,size)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??''):prior,
       (approach?.cut()??'')+(stationCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
-          (itisFragment?itisBallastTerrainFragment(x,z,size):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment)
+          (itisFragment?itisBallastTerrainFragment(x,z,size,this.itisBallastVisual):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment)
     this.layers.terrain.add(this.terrain.distant)
     if(this.piers)this.layers.bridges.add(this.piers.group)
     for(const g of [
@@ -444,7 +444,8 @@ export class CityView {
   grow(tile:Tile,level:Quality){
     // Use the same billboard at every resident LOD and in the horizon.
     // In near tiles, fade from it to detailed crowns continuously per tree.
-    const plants=this.itisBallastVisual&&this.eastAtlas?itisBallastRenderPlants(tile,this.itisPlatformPlantVisual):tile.plants
+    const plants=this.itisBallastVisual&&this.eastAtlas?
+      itisBallastRenderPlants(tile,this.itisBallastVisual==='station'||this.itisPlatformPlantVisual,this.itisBallastVisual):tile.plants
     const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&this.lod().high>34
     const groups=tall.length?[this.flora.makeTile(tall,2,blended)]:[]

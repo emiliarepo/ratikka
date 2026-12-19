@@ -17,7 +17,7 @@ const beds={
   station:[{...itisCentralBallast,z1:16.9},{...itisCentralBallast,z0:-6.51,z1:.65},
     west,{...west,x0:-90,x1:-69,z0:18.27,z1:18.55}],
 }
-type Mode=keyof typeof beds
+export type ItisBallastMode=keyof typeof beds
 const base=itisWorld([0,0,0]),xAxis=itisWorld([1,0,0]),zAxis=itisWorld([0,0,1])
 const boundary=beds.station.flatMap(b=>[b.x0,b.x1].flatMap(x=>[b.z0,b.z1].map(z=>itisWorld([x,0,z]))))
 const minX=Math.min(...boundary.map(p=>p[0])),maxX=Math.max(...boundary.map(p=>p[0]))
@@ -38,11 +38,11 @@ export function fitItisWestCover(tile:Tile,pack:string):Tile{
   const lining=subtractShellVolumes(shell,[],tile.x+96,tile.z+96,[{vertices,y:[4.8,9.2]}])
   return {...tile,buildings:tile.buildings.map(b=>b===shell?lining:b)}
 }
-export function itisBallastHidesTerrain(at:Point,mode:Mode='preview'){
+export function itisBallastHidesTerrain(at:Point,mode:ItisBallastMode='preview'){
   const [x,y,z]=itisLocal(at)
   return beds[mode].some(b=>x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1&&y>b.y0&&y<b.y1)
 }
-export function itisBallastTerrainFragment(x:number,z:number,size:number,mode:Mode='preview'){
+export function itisBallastTerrainFragment(x:number,z:number,size:number,mode:ItisBallastMode='preview'){
   // No change to geometry, material tessellation, collision, deck height,
   // shadow-caster objects or any other cell. This is a near clip only.
   if(size!==192||!Number.isInteger(x/size)||!Number.isInteger(z/size)||
@@ -72,7 +72,7 @@ function opposingPlatformBush([x,y,z,height,kind,seed,id]:Tile['plants'][number]
     y<platformY&&y+height>platformY
 }
 const westOverhang=new Set([983548352,1895504924,839276119,948909449])
-export function itisBallastRenderPlants(tile:Pick<Tile,'key'|'plants'>,opposingPlant=false,mode:Mode='preview'){
+export function itisBallastRenderPlants(tile:Pick<Tile,'key'|'plants'>,opposingPlant=false,mode:ItisBallastMode='preview'){
   if(tile.key==='37_-24'&&mode==='station')return tile.plants.filter(([x,y,z,,kind,seed])=>{
     if(y<=west.y0||y>=west.y1||!['linden','bush','grass'].includes(kind))return true
     const [u,,v]=itisLocal([x,y,z])
