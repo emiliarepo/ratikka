@@ -19,15 +19,22 @@ export function universityFPavilion(group:Group,high:boolean){
       const l=j*Math.PI/sections,h=(j+1)*Math.PI/sections
       const shade=.81+.22*Math.sin((l+h)*.5)
       glass.quad(arch(a,l),arch(b,l),arch(b,h),arch(a,h),0x8aabb0,[shade,shade,shade,shade])
-      frame.quad(arch(a,l,.018),arch(a+.035,l,.018),arch(a+.035,h,.018),arch(a,h,.018),steel)
-      if(i===bays-1)frame.quad(arch(b-.039,l,.018),arch(b,l,.018),arch(b,h,.018),arch(b-.039,h,.018),steel)
+      for(const s of i===bays-1?[a,b]:[a]){
+        const t=s+(s===b?-.074:.074)
+        frame.quad(arch(s,l,.045),arch(t,l,.045),arch(t,h,.045),arch(s,h,.045),0xacb4ad,[shade,shade,1.12,1.09])
+        for(const x of [s,t])frame.quad(arch(x,l,-.043),arch(x,l,.045),arch(x,h,.045),arch(x,h,-.043),steel)
+      }
     }
     for(const k of [-1,1]){
       const d=half*k,dh=(half+.026)*k
       glass.quad(at(a,d,.32),at(b,d,.32),at(b,d,eave),at(a,d,eave),0xafc1c0,[.75,.77,1.18,1.19])
       frame.quad(at(a,dh,.32),at(b,dh,.32),at(b,dh,.39),at(a,dh,.39),steel)
       frame.quad(at(a,dh,eave-.052),at(b,dh,eave-.052),at(b,dh,eave),at(a,dh,eave),steel)
-      frame.quad(at(a+.017,dh,.34),at(a+.049,dh,.34),at(a+.049,dh,eave),at(a+.017,dh,eave),steel)
+      frame.quad(at(a,dh,.34),at(a+.074,dh,.34),at(a+.074,dh,eave),at(a,dh,eave),steel)
+      for(const y of [.76,1.38]){
+        frame.quad(at(a,dh,y),at(b,dh,y),at(b,dh,y+.052),at(a,dh,y+.052),steel)
+        frame.quad(at(a,dh,y+.052),at(b,dh,y+.052),at(b,d-.052*k,y+.052),at(a,d-.052*k,y+.052),0xb7bcb8)
+      }
       const inside=1.38*k
       frame.quad(at(a,inside,.39),at(b,inside,.39),at(b,inside,.45),at(a,inside,.45),steel)
       frame.quad(at(a,inside,1.78),at(b,inside,1.78),at(b,inside,1.87),at(a,inside,1.87),steel)
@@ -60,7 +67,7 @@ export function universityFPavilion(group:Group,high:boolean){
   if(mesh instanceof Mesh){
     mesh.name='Vuorikatu F · curved glass canopy'
     mesh.material.transparent=true
-    mesh.material.opacity=.31
+    mesh.material.opacity=.43
     mesh.material.depthWrite=false
     mesh.renderOrder=2
   }

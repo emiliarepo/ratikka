@@ -177,7 +177,7 @@ export function createOpintoputki(quality:'high'|'light'){
     for(let i=0;i<n;i++){
       const a=mix(lo,hi,i/n),t=mix(lo,hi,(i+1)/n)
       const [l,r]=bounds(a),[u,v]=bounds(t),p=dContactPoint
-      const pool=(s:number)=>.48+1.12*Math.cos((s-28)*Math.PI/5.65)**4
+      const pool=(s:number)=>s<pavilionEnd?.22+.29*Math.exp(-s*.12):.48+1.12*Math.cos((s-28)*Math.PI/5.65)**4
       const strips=fine?6:4
       for(let j=0;j<strips;j++){
         const f=j/strips,g=(j+1)/strips
@@ -356,21 +356,32 @@ function createExterior(group:Group,g:Batch,fine:boolean){
     const panel=(x:number,d:number,h:number)=>fix(x,d,h)
     g.quad(panel(s,l,sill(s)),panel(t,u,sill(t)),panel(t,u,foot(t)-.09),panel(s,l,foot(s)-.09),arch,[.96,1.01,.74,.79])
     g.quad(panel(s,r,foot(s)-.08),panel(t,v,foot(t)-.08),panel(t,v,roof(t,v)),panel(s,r,roof(s,r)),arch,[.64,.62,.93,.97])
-    g.quad(panel(s,l-.11,roof(s,l-.11)),panel(t,u-.11,roof(t,u-.11)),panel(t,edge(t),roof(t,edge(t))),panel(s,edge(s),roof(s,edge(s))),0x716a60,[.58,.58,.81,.81])
+    const trim=i<n/4?6.92:7.46
+    const cap=(a:number,w:number,y:number)=>panel(a,w-.018,y)
+    g.quad(cap(s,r,trim),cap(t,v,trim),cap(t,v,roof(t,v)),cap(s,r,roof(s,r)),0x99938c,[.93,.89,.53,.58])
+    g.quad(cap(s,r-.004,trim),cap(t,v-.004,trim),cap(t,v-.004,trim+.041),cap(s,r-.004,trim+.041),rail)
+    g.quad(cap(s,r-.004,trim),cap(s+.014,r-.004,trim),cap(s+.014,r-.004,roof(s,r)),cap(s,r-.004,roof(s,r)),0x6a6561)
+    g.quad(panel(s,l-.11,roof(s,l-.11)),panel(t,u-.11,roof(t,u-.11)),panel(t,edge(t),roof(t,edge(t))),panel(s,edge(s),roof(s,edge(s))),0x5c5956,[.44,.44,.73,.73])
+    if(fine)for(let j=0;j<9;j++){
+      const a=s+j*(t-s)/9,h=(x:number,w:number)=>panel(x,w,roof(x,w)-.012)
+      g.quad(h(a,l),h(a+.017,l),h(a+.017,r),h(a,r),0x383738)
+    }
     g.quad(panel(s,l-.11,roof(s,l-.11)),panel(t,u-.11,roof(t,u-.11)),panel(t,u-.11,roof(t,u-.11)+.125),panel(s,l-.11,roof(s,l-.11)+.125),blue)
     glazing.quad(panel(s,l+.032,sill(s)+.012),panel(t,u+.032,sill(t)+.012),panel(t,u+.032,roof(t,u)-.047),panel(s,l+.032,roof(s,l)-.047),0x91a6a6)
-    for(const d of [.007,.069]){
-      const k=s+d
-      g.quad(panel(s,l,sill(s)),panel(k,l,sill(k)),panel(k,l,roof(k,l)),panel(s,l,roof(s,l)),blue)
+    const post=(x:number,d:number,y:number)=>panel(x,l+d,y)
+    for(const d of [0,.072]){
+      g.quad(post(s,d,sill(s)),post(s+.072,d,sill(s)),post(s+.072,d,roof(s,l)),post(s,d,roof(s,l)),blue)
+      g.quad(post(s+d,0,sill(s)),post(s+d,.072,sill(s)),post(s+d,.072,roof(s,l)),post(s+d,0,roof(s,l)),rail)
     }
-    for(const [a,b] of [[l+.084,u+.084],[r-.084,v-.084]]){
-      g.quad(panel(s,a,foot(s)+.915),panel(t,b,foot(t)+.915),
-        panel(t,b,foot(t)+.964),panel(s,a,foot(s)+.964),rail,[.68,.68,.96,.96])
+    for(const [a,b,h,k] of [[l+.061,u+.061,sill(s),sill(t)],[l+.092,u+.092,foot(s)+.915,foot(t)+.915]]){
+      g.quad(panel(s,a,h),panel(t,b,k),panel(t,b,k+.046),panel(s,a,h+.046),blue,[.54,.57,1.28,1.38])
+      g.quad(panel(s,a,h+.046),panel(t,b,k+.046),panel(t,b-.042,k+.046),panel(s,a-.042,h+.046),rail)
     }
     if(i%2===1){
-      const a=s+.18,b=a+.033,m=l+.12,w=r-.06
-      g.quad(panel(a,m,roof(a,m)-.022),panel(b,m,roof(b,m)-.022),
-        panel(b,w,roof(b,w)-.022),panel(a,w,roof(a,w)-.022),white,[1.4,1.4,1.4,1.4])
+      const a=s+.18,b=a+.056,h=roof(a,r)-.088,m=l+.12,w=r-.06
+      g.quad(panel(a,m,h),panel(b,m,h),panel(b,w,h),panel(a,w,h),white,[1.4,1.4,1.4,1.4])
+      for(const x of [a,b])g.quad(panel(x,m,h),panel(x,w,h),panel(x,w,h+.042),panel(x,m,h+.042),white)
+      g.quad(panel(a,l+.074,h),panel(a,m,h),panel(a,m,h+.046),panel(a,l+.074,h+.046),rail)
     }
   }
   const h=nearDeck+2.54

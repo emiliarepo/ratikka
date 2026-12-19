@@ -16,7 +16,7 @@ import {appendUniversityEast,universityEastContains,universityEastWaterSections,
 import {appendFennia,fenniaBank,fenniaContains,fenniaHallAperture,fenniaRouteC,fenniaRouteG,fenniaWaterSections} from './university-fennia.js'
 import {universityFPavilion} from './university-f-pavilion.js'
 import {universityStageWaterY,universityWaterSection,universityWaterShader,type WaterCell} from './university-native-water.js'
-import {hallPoint,universityA,universityB,universityF,universityFBearing,universityBank as bank,universityHallPlan,universityPublicLevels as levels,type PlanPoint} from './university-public-fit.js'
+import {hallPoint,universityA,universityB,universityF,universityFBearing,universityBank as bank,universityHallHeight,universityHallPlan,universityPublicLevels as levels,type PlanPoint} from './university-public-fit.js'
 
 type XY=PlanPoint
 type Bay={cornerLevels?:readonly number[];ring:readonly XY[];height:(p:XY)=>number;head:number;kind:'lift-lobby'|'hall'|'b-entrance'|'b-flight'|'bank'|'landing'|'apron'|'kaisa'|'kaisa-stairs'|'kaisa-junction'|'f-upper'|'f-west'|'f-return'}
@@ -150,13 +150,18 @@ const down=passage(section(0,bank.left,bank.divider),section(bankPath.run,bank.l
   levels.hall,levels.platform,{lanes:[1],skirt:'metal'})
 const up=passage(section(0,-3.6,bank.left),section(bankPath.run,-3.6,bank.left),
   levels.hall,levels.platform,{lanes:[-1,-1],skirt:'metal'})
-const apronL=-3.68,apronR=bank.liftEdge+.06
+const apronL=bank.apronCentre-bank.apronHalf,apronR=bank.apronCentre+bank.apronHalf
+const apron=(end:number)=>{
+  const [a,b,c,d]=rect(landingPath,-.16,bank.throat,apronL,apronR)
+  return [a,b,...rect(landingPath,bank.throat,end,apronL-bank.wing,apronR+bank.wing),c,d]
+}
+const landing=apron(landingPath.run+1.86)
 const bays:Bay[]=[
-  {ring:universityHallPlan,height:flat(levels.hall),head:3.66,kind:'hall'},
+  {ring:universityHallPlan,height:flat(levels.hall),head:universityHallHeight,kind:'hall'},
   bUpper,...bAprons,...bFlights,
   bLobby,
   {ring:rect(bankPath,0,bankPath.run,-bank.half,bank.liftEdge),height:p=>bankY(bankPath.along(p)),head:4.20,kind:'bank'},
-  {ring:rect(landingPath,-.16,landingPath.run+1.86,apronL,apronR),height:flat(levels.platform-.006),head:3.61,kind:'landing'},
+  {ring:landing,height:flat(levels.platform-.006),head:3.61,kind:'landing'},
 ]
 // Use the existing plan and floor/roof breaks, not an oversized box.
 export function universityNativeWaterSections(extended=false){
@@ -263,7 +268,16 @@ function hallFloor(batch:Batch,group:Group){
     shade = max(shade,exp(-2.7*ticket));
     float light = .615+.065*pool+.12*lit-damper-.47*shade;
     vec3 base = outgoingLight*light*mix(vec3(1.),vec3(.39,.62,.44),green);
-    outgoingLight = mix(base,vec3(.039,.032,.038),inlay);
+    vec2 wood = (p-vec2(86.32,-178.4))/vec2(3.82,5.14);
+    float panel = 1.-smoothstep(.988,1.,length(wood));
+    float seam = abs(fract(p.y*6.2)-.5);
+    float plank = .54+.07*sin(p.y*71.)+.05*cos(p.x*3.47+p.y*51.);
+    vec3 oak = vec3(.91,.67,.47)*(plank-.13*smoothstep(.48,.498,seam));
+    outgoingLight = mix(mix(base,vec3(.039,.032,.038),inlay),oak,panel);
+    float lightwell = exp(-3.3*abs(length(wood)-1.));
+    outgoingLight += vec3(.21,.096,.07)*lightwell;
+    float front = smoothstep(-188.,-181.,p.y)*(1.-smoothstep(-166.,-162.,p.y));
+    outgoingLight += vec3(.22,.13,.048)*front*exp(-abs(p.x-89.86)*1.12);
     outgoingLight += vec3(.91,.97,1.)*lamp*gloss + glass*reflected*approach*.23;
     outgoingLight += vec3(.10,.033,.024)*smoothstep(2.5,3.2,-run*eyeRay.y)*(1.-smoothstep(3.2,3.55,-run*eyeRay.y))*approach;
   `)
@@ -409,23 +423,29 @@ function floorDetails(q:Batch,metal:Batch,fine:boolean){
     }
   }
   q.quad(at(gate-.2,-1.11,3.24),at(gate+.2,-1.11,3.24),at(gate+.2,8.29,3.24),at(gate-.2,8.29,3.24),0x554e46)
-  const curve=(x:number,z:number,r:number,y:number):Point=>[86+x*r*3.4,hallCeiling+y,-178.4+z*r*4.58]
-  const n=fine?44:24
+  const edgeZ=(x:number)=>5.14*Math.sqrt(Math.max(0,1-x*x))*(1.02+.18*x)
+  const curve=(x:number,z:number,r:number,y:number):Point=>[86.32+x*r*3.75,hallCeiling+y,-178.4+z*r]
+  const n=fine?64:36
   for(let i=0;i<n;i++){
-    const edge=(j:number,r:number,h:number)=>curve(Math.cos(j*2*Math.PI/n),Math.sin(j*2*Math.PI/n),r,h)
-    q.quad(edge(0,0,-.106),edge(i,1,-.106),edge(i+1,1,-.106),edge(0,0,-.106),0x413631)
-    q.quad(edge(i,1,-.19),edge(i+1,1,-.19),edge(i+1,1.06,-.06),edge(i,1.06,-.06),0xffeadb,[1.34,1.34,.83,.83])
+    const edge=(j:number,r:number,h:number)=>{
+      const x=Math.cos(j*2*Math.PI/n)
+      return curve(x,edgeZ(x)*(j<n/2?1:-1),r,h)
+    }
+    q.quad(edge(0,0,-.106),edge(i,1,-.106),edge(i+1,1,-.106),edge(0,0,-.106),0x3f3026)
+    q.quad(edge(i,1,-.267),edge(i+1,1,-.267),edge(i+1,1.034,-.25),edge(i,1.034,-.25),0xffd5bc,[1.84,1.94,.97,.92])
+    q.quad(edge(i,1.034,-.25),edge(i+1,1.034,-.25),edge(i+1,1.08,-.013),edge(i,1.08,-.013),0xffb594,[.51,.59,1.33,1.28])
   }
   for(let i=1;i<n;i++){
-    const t=i*2/n-1,r=4.58*Math.sqrt(1-t*t)
-    q.box(86+t*3.4,hallCeiling-.181,-178.4,.079,.064,2*r,0xd19361)
+    const t=i*2/n-1,r=edgeZ(t)
+    q.box(86.32+t*3.75,hallCeiling-.26,-178.4,.061,.16,2*r,0xc58a5a)
+    q.box(86.32+t*3.75,hallCeiling-.267,-178.4,.061,.007,2*r,0xffd5a5)
   }
   // Off-white perforated-metal field with black lamp recesses and folded
   // louvres, and short polished soffit margins along the actual hall run.
   for(let z=-233;z<-161;z+=1.94)for(let x=83;x<104;x+=1.65){
     const s=bankPath.along([x,z])
     if((Math.abs(s+3.32)<.62||Math.abs(s-gate)<.59)&&Math.abs(x-90)<6)continue
-    if(Math.hypot((x-86)/3.4,(z+178.4)/4.58)<1.17)continue
+    if(Math.hypot((x-86.32)/3.75,(z+178.4)/5.14)<1.31)continue
     if(![[-.42,0],[0,-.34],[.42,0],[0,.34]].every(([u,v])=>inside([x+u,z+v],universityHallPlan)))continue
     const id=Math.round((x-83)/1.65)+Math.round((z+233)/1.94)
     if(id%2){
@@ -628,7 +648,7 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
     }else if(bay===bUpper||bay.kind==='lift-lobby'||bay.kind==='b-flight'||bay.kind==='kaisa-junction'||bay.kind==='kaisa'||bay.kind==='f-return')
       fill(ceiling.metal,bay.ring,p=>bay.height(p)+bay.head,0xe9e5e0)
     else if(bay.kind==='landing'){
-      fill(q,rect(landingPath,-.16,bank.mouth+.04,apronL,apronR),flat(levels.platform+3.61),ink)
+      fill(q,apron(bank.mouth+.04),flat(levels.platform+3.61),ink)
       for(const w of [apronL,bank.divider,apronR]){
         const [x,y,z]=bankPath.point(bankPath.run,w,levels.platform)
         q.box(x,y,z,.192,3.62,.192,0x46525a)
@@ -693,11 +713,12 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
       if(h!==undefined)return h
     }
     const u=landingPath.along([x,z])
-    const [a,,b]=landingPath.point(u)
-    if(u>=landingPath.run+1.85&&u<=landingPath.run+2.10&&Math.hypot(x-a,z-b)<apronR&&Math.abs(y-levels.platform)<.03)
+    const [a,,b]=landingPath.point(u,bank.apronCentre)
+    if(u>=landingPath.run+1.85&&u<=landingPath.run+2.10&&Math.hypot(x-a,z-b)<bank.apronHalf+bank.wing&&Math.abs(y-levels.platform)<.03)
       return levels.platform
   }
   const main:StationContact={
+    ownsFloor:([x,y,z])=>Math.abs(y-levels.platform)<.03&&inside([x,z],landing),
     floor:(from,x,z)=>support(from,x,z)??mesh.contact(from,x,z,support),
     obstructed:(a,b)=>mesh.body(a,b)||rails.body(a,b,false),
     carry:([x,y,z])=>{

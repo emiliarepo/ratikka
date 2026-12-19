@@ -176,10 +176,10 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
   const travel=Math.hypot(bank.landing[0]-bank.to[0],bank.landing[2]-bank.to[2])
   const mouth:Point=[bank.to[0]+(bank.landing[0]-bank.to[0])*bank.mouth/travel,bank.landing[1],
     bank.to[2]+(bank.landing[2]-bank.to[2])*bank.mouth/travel]
-  const centre=local(mouth)[2]+.65
+  const centre=local(mouth)[2]+bank.apronCentre
   const stop=radius(apron)
   for(const k of sides){
-    const l=centre+k*4.33,r=k*radius(0),n=Math.ceil(Math.abs(l-r)/1.2)
+    const l=centre+k*(bank.apronHalf+bank.wing),r=k*radius(0),n=Math.ceil(Math.abs(l-r)/1.2)
     for(let i=0;i<n;i++){
       const u=l+(r-l)*i/n,v=l+(r-l)*(i+1)/n
       screen.quad([0,0,u],[0,0,v],[0,roof,v],[0,roof,u],granite,[.55,.59,.98,.89],1,3)

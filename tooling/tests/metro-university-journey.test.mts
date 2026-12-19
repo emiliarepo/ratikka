@@ -16,6 +16,8 @@ import {add,dist,normal,point,unit,type Plan} from '../web/metro/access/passage.
 const xy=([x,,z]:Point):Plan=>[x,z]
 const axis=unit(xy(bank.from),xy(bank.to)),run=dist(xy(bank.from),xy(bank.to))
 const along=(s:number,v:number)=>add(add(xy(bank.from),axis,s),normal(axis),v)
+const landing=unit(xy(bank.to),xy(bank.landing))
+const lobby=(s:number,w:number)=>add(add(xy(bank.to),landing,s),normal(landing),w)
 const routes:Record<string,Point[]>={A,B,C,D,E,F,G}
 function setup(quality:'high'|'light'='high'){
   const fixture=geometry(['0_-1','0_-2','-1_-1'])
@@ -97,6 +99,11 @@ test('Both University boarding aisles open onto one clear crossing at the escala
         }
       }
       for(const k of [-1,1]){
+        const bay=(s:number,w:number)=>point(lobby(s,w),bank.to[1])
+        const edge=.65+k*5.7
+        assert.ok(doors[0].contains(bay(9,edge)))
+        assert.equal(probe.body(bay(9,.65),bay(9,edge)),false,probe.debug())
+        assert.ok(doors[0].contact.obstructed(bay(9,edge),bay(2,edge)))
         const aisle=(x:number):Point=>[x,0,k*(frame.half(x)-3)]
         clear(aisle(3),aisle(frame.length-2))
         const foot=(w:number)=>point(along(run-.4,w),bank.to[1])
@@ -160,7 +167,14 @@ test('All seven University entrances connect off-centre pavement to a live M300 
       const turn=direction===0?3:approachPath.length
       w.walk(approachPath.slice(0,turn))
       w.resume()
-      w.walk([...approachPath.slice(turn),along(0,offset),along(run,offset),...crossing])
+      w.walk([...approachPath.slice(turn),along(0,offset),along(run,offset)])
+      if(door===b){
+        const reach=direction?5.7:-5.7
+        w.walk([lobby(9,0),lobby(9,.65+reach)])
+        w.resume()
+        w.walk([lobby(9,.65-reach),lobby(9,0)])
+      }
+      w.walk(crossing)
       assert.ok(Math.abs(w.person.y+22)<.02)
       roundTripAtDoor(w,direction)
       const up=bank.up[direction]+offset*.3
