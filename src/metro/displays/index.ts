@@ -187,7 +187,9 @@ function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[
   }}
 }
 
-function hallBoard(service:MetroService,room:StreetPortal,screen:DepartureScreen,quality:'light'|'high'){
+export type DepartureRoom=Pick<StreetPortal,'station'|'group'|'departureScreens'>
+
+function hallBoard(service:MetroService,room:DepartureRoom,screen:DepartureScreen,quality:'light'|'high'){
   const {direction,connections,amber}=screen
   const calls=service.routes.flatMap(route=>{
     if(direction!==undefined&&route.id!==direction)return []
@@ -276,7 +278,7 @@ function board(route:MetroRoute,index:number,quality:'light'|'high'){
     (clock,changes)=>departures(route,index,clock,changes,3),(rows,minute)=>paint(c,rows,minute,route.id+1))
 }
 
-export function createDisplays(service:MetroService,quality:'light'|'high',rooms:readonly StreetPortal[]=[]){
+export function createDisplays(service:MetroService,quality:'light'|'high',rooms:readonly DepartureRoom[]=[]){
   const group=new Group()
   const boards=service.routes.flatMap(route=>route.stations.map((_,i)=>board(route,i,quality)))
   group.add(...boards.map(b=>b.group))
