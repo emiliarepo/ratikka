@@ -40,6 +40,19 @@ export function compassSideFrame(side:CompassSide){
   return {foot,head,source,run,rise,tx,tz,world,local,contains}
 }
 
+export function litBalustrades(batch:Batch,run:number,rise:number,edges:number[]){
+  const n=Math.ceil(run/.28)
+  for(const d of edges)for(let i=0;i<n;i++){
+    const p=(j:number,h:number):Point=>{
+      const s=.24+(run-.48)*j/n
+      return [s,escalatorHeight(s,run,rise)+h,d]
+    }
+    const l=.81+Math.cos(i*.43)*.13,r=.81+Math.cos((i+1)*.43)*.13
+    for(const [a,b,u,v] of [[.23,.33,.31,.89],[.33,.68,.89,1.16],[.68,.88,1.16,.47]])
+      batch.quad(p(i,a),p(i+1,a),p(i+1,b),p(i,b),0x3ad6a1,[l*u,r*u,r*v,l*v])
+  }
+}
+
 export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
   const frame=compassSideFrame(side)
   const {foot,run,rise,tx,tz,world,local}=frame
@@ -55,12 +68,13 @@ export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
   apron(run-.008,run+pad,rise)
   // Low stone kerbs flank both narrow public banks. The centre divider and
   // handrails belong to the moving escalator assembly.
-  const n=Math.ceil(run/.6)
+  const n=Math.ceil(run/.35)
   for(const d of [-half,half])for(let i=0;i<n;i++){
     const a=i*run/n,b=(i+1)*run/n
     const u=escalatorHeight(a,run,rise),v=escalatorHeight(b,run,rise)
     batch.quad([a,u-.19,d],[b,v-.19,d],[b,v+.19,d],[a,u+.19,d],0x8e7567)
   }
+  litBalustrades(batch,run,rise,[-1.72,-.08,.08,1.72])
   const dispose=batch.finish(group),probe=eastMeshProbe(group)
   const contact:StationContact={
     floor(from,x,z){
@@ -89,24 +103,73 @@ export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
 
 // Ark-byroo 2025 pp. 76, 82 and 84. The fixed centre flight is flanked
 // by two opposed belts. The far landing meets the measured K1 perimeter.
-export const eastCompassHalf=3.6
+export const eastCompassHalf=4.8
 export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top:Section){
   const group=new Group(),art=new Batch(p=>p)
   group.name='Kompassitaso · Asematunneli'
   const at=(s:number)=>add(foot,axis,s)
   const cut=(s:number)=>section(at(s),[-axis[0],-axis[1]],eastCompassHalf)
-  const stairs=passage(cut(7.6),cut(.4),-.8,-4.2,{lanes:[-1,0,0,1]})
+  const stairs=passage(cut(7.6),cut(.4),-.8,-4.2,{lanes:[-1,0,0,0,0,1],open:7.2})
   const gallery=passage(top,cut(7.6),-.8)
-  const landing=passage(cut(.4),cut(0),-4.2)
+  const landing=passage(cut(.4),cut(0),-4.2,-4.2,{open:.4,kind:'landing'})
   const sections=[stairs,gallery,landing]
-  const finish=passageFinish(art,{stone:0xf2eee7,walls:0xb09080,ceiling:0x938a7e,way:0xbeac84},3.33)
+  const finish=passageFinish(art,{stone:0xe9e5e0,walls:0xb09080,ceiling:0x938a7e,way:0xbeac84},3.33)
   finish.finish(gallery,0)
   finish.finish(stairs)
   finish.finish(landing)
+  const cross=(s:number,d:number,h:number)=>point(add(at(s),[-axis[1],axis[0]],d),h)
+  const roof=2.53,w=eastCompassHalf,edge=2*stairs.laneWidth
+  art.quad(cross(0,-w,roof),cross(7.6,-w,roof),cross(7.6,w,roof),cross(0,w,roof),0x6a6867)
+  const granite=passage(section(at(7.6),axis,edge),section(at(.4),axis,edge),-.8,-4.2)
+  const lit=new Batch(([s,h,d])=>cross(.4+s,d,h-4.2))
+  for(const k of [-1,1]){
+    for(let i=0;i<8;i++){
+      const a=i*.95,b=a+.95
+      const frame=(u:number,h:number)=>cross(u,k*w,h)
+      art.quad(frame(a,-4.3),frame(b,-4.3),frame(b,roof),frame(a,roof),0x956f60,[.38,.42,.98,.85])
+      for(let j=0;j<7;j++){
+        const h=-4.2+j*.48
+        if(h+1< -4.2+3.4*a/7.6)continue
+        const pane=(u:number,y:number)=>cross(u,k*(w-.009),y)
+        art.quad(pane(a,h),pane(b-.009,h),pane(b-.009,h+.47),pane(a,h+.47),0xa7806d,[.71,.66,.91,.85])
+      }
+      const top=(u:number,y:number)=>cross(u,k*(w-.016),y)
+      art.quad(top(a,-.8),top(b-.018,-.8),top(b-.018,1.88),top(a,1.88),0x4c4949,[.31,.23,1.09,1.47])
+      art.quad(top(a,1.88),top(b,1.88),top(b,2.52),top(a,2.52),0xccc6be)
+      for(const h of [-.68,.22,.29,1.81]){
+        const stripe=(u:number,y:number)=>cross(u,k*(w-.021),y)
+        art.quad(stripe(a,h),stripe(b,h),stripe(b,h+.036),stripe(a,h+.036),0xaba7a0)
+      }
+    }
+    litBalustrades(lit,7.2,3.4,[(w-.08)*k,(edge+.08)*k])
+    const wall=(u:number,d:number,h:number)=>cross(.4+u*7.2,d*k,-4.2+u*3.4+h)
+    for(const d of [edge-.14,edge-.025]){
+      art.quad(wall(0,d,0),wall(1,d,0),wall(1,d,.82),wall(0,d,.82),0xa77b6c,[.39,.57,1.18,.92])
+      art.quad(wall(0,d,.82),wall(1,d,.82),wall(1,d,.87),wall(0,d,.87),0xc7c8c0)
+    }
+    art.quad(wall(0,edge-.14,.87),wall(1,edge-.14,.87),wall(1,edge-.025,.87),wall(0,edge-.025,.87),0xddd4c6)
+    for(let i=0;i<6;i++){
+      const a=i*1.25+.49,b=a+.37
+      const panel=(s:number,d:number)=>cross(s,d*k,roof-.047)
+      art.quad(panel(a,.43),panel(b,.43),panel(b,w-.46),panel(a,w-.46),0xfffdfb)
+    }
+    for(let i=0;i<37;i++){
+      const a=i*.21
+      art.quad(cross(a,0,roof-.02),cross(a+.028,0,roof-.02),cross(a+.028,k*w,roof-.02),cross(a,k*w,roof-.02),0xa7a39c)
+    }
+  }
   for(const s of [.4,4,7.6]){
     const [x,z]=at(s)
     art.box(x,-4.2+(s-.4)*3.4/7.2,z,.06,1.04,.06,0x939699)
   }
+  for(let i=0;i<24;i++){
+    const p=(j:number,y:number)=>cross(4+.28*Math.sin(j*Math.PI/12),.28*Math.cos(j*Math.PI/12),y)
+    const v=(j:number)=>.86+.25*Math.cos(j*Math.PI/12)
+    art.quad(p(i,-2.83),p(i+1,-2.83),p(i+1,roof),p(i,roof),0xd6c6b0,[.61*v(i),.61*v(i+1),v(i+1),v(i)])
+  }
+  const [colX,colZ]=at(4)
+  art.box(colX,-1.34,colZ,.66,1.14,.65,0x1e2631)
+  for(const y of [-1.4,-.23])art.box(colX,y,colZ,.68,.045,.67,0x9b9792)
   const rail=(s:number,h:number)=>point(at(s),-4.2+(s-.4)*3.4/7.2+h)
   art.quad(rail(.4,.99),rail(7.6,.99),rail(7.6,1.055),rail(.4,1.055),0x6a6867)
   const signs=concourseSigns(art,'Rautatientori','Järnvägstorget')
@@ -114,19 +177,22 @@ export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top
     signs.hanging(at(s),axis,-.8,4.6,['J K L','Päärautatieasema','Centralstationen','↑'],'platform',3.33)
   const dry=footprint(sections.map(s=>s.poly),-.8,2.53)
   const belts=passageEscalators(group,sections,quality)
-  const dispose=[art.finish(group),finish.disposeWith(group),signs.finish(group)]
+  const dispose=[lit.finish(group),art.finish(group),finish.disposeWith(group),signs.finish(group)]
   const find=(x:number,z:number)=>sections.find(p=>inPassage(p,[x,z]))
   const contact:StationContact={
     floor(from,x,z){
       const p=find(x,z)
       if(!p)return
-      const y=passageFloor(p,[x,z])
+      const d=(z-foot[1])*axis[0]-(x-foot[0])*axis[1]
+      const y=p===stairs&&Math.abs(d)<edge-.33
+        ?passageFloor(granite,[x,z])
+        :passageFloor(p,[x,z])
       if(y!==undefined&&Math.abs(y-from[1])<.205)return y
     },
     obstructed(from,to){
       if(!inPassage(stairs,[to[0],to[2]]))return false
       const d=(to[2]-foot[1])*axis[0]-(to[0]-foot[0])*axis[1]
-      return Math.abs(d)<.21
+      return Math.abs(d)<.21||Math.hypot(to[0]-colX,to[2]-colZ)<.47
     },
     carry([x,,z]){if(inPassage(stairs,[x,z]))return passageCarry(stairs,[x,z])}
   }

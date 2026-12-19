@@ -192,10 +192,13 @@ test('both granite lanes and both outer belts join K1 directly to Kompassitaso',
   const east=createEastAsematunneli('light',true,true,true,true,true)
   const contact=joinStationContact(east.contact,bank.contact)
   try{
-    for(const d of [-2.84,-.74,.76,2.52]){
+    for(const d of [-4.15,-2.84,-.74,.76,2.52,3.84]){
       const at=(s:number,h:number)=>centralBankWorld([centralBankRun+s,h,d])
-      const start=at(8,17.8),end=at(41,21.2),p=pose(start)
+      const start=at(8,17.8),lip=at(22,21.2),p=pose(start)
+      const end=centralBankWorld([centralBankRun+41,21.2,Math.max(-2.9,Math.min(2.9,d))])
+      follow(p,lip,contact,60)
       follow(p,end,contact,60)
+      follow(p,lip,contact,60)
       follow(p,start,contact,60)
     }
   }finally{bank.dispose();east.dispose()}
@@ -227,12 +230,12 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
         w.walk(path)
         assert.ok(Math.abs(w.person.y-height)<.05,letter+' reached '+w.person.y)
         if(height===-22){
-          const side=letter==='A'?-1:1,top=centralBankRun+3
+          const top=centralBankRun+3
           const lane=offset<0?.9:2.7
-          w.walk([deck(82,side*11),deck(39,side*11),flight(-10,lane),flight(top,lane)])
+          w.walk([deck(82,11),deck(39,11),flight(-10,lane),flight(top,lane)])
           assert.ok(Math.abs(w.person.y+4.2)<.05)
-          w.walk([flight(top,-lane),flight(-10,-lane),deck(39,-side*11),deck(84.32,-side*11),
-            deck(84.32,side*11),deck(82,side*11)])
+          w.walk([flight(top,-lane),flight(-10,-lane),deck(39,-11),deck(84.32,-11),
+            deck(84.32,11),deck(82,11)])
           assert.ok(Math.abs(w.person.y-height)<.05)
         }
         w.walk(path.slice(0,-1).reverse())
@@ -249,7 +252,8 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
       roundTrip('D',2.56,[d(12),d(8.15),d(6.12),8,d(6.12),d(4),d(1.3,2.34),[-446.77,2.17],[-445.52,2.65],[-444,3.8]])
       roundTrip('A',-22,[[-317+offset,-91.5],[-319.65+offset,-89],[-319.65+offset,-86.35],10,
         [-319.65+offset,-86.35],[-319.65+offset,-79],[-303.7+offset,-79],[-303.7+offset,-72],
-        [-302.7,-66.2],[-308.6,-64.85],[-310+offset,-65.1],[-310+offset,-66.7],18,[-310+offset,-66.7],[-310+offset,-69]])
+        [-302,-66.2],[-302.3+offset,-54],[-308.6,-55.5],[-312.18+offset,-55.45],[-312.18+offset,-53.7],18,
+        [-312.18+offset,-53.7],[-312.18+offset,-51.4]])
       const liftToPlatform:(Plan|number)[]=[[-308.5+offset,-26.91],[-315.7+offset,-26.91],[-315.7+offset,-28.75],18,
         [-315.7+offset,-41.15],[-315.7+offset,-44.45],[-302.4+offset,-44.45],[-302.4+offset,-51],
         [-302.3+offset,-54],[-308.6,-55.5],[-310+offset,-55.3],[-310+offset,-53.7],18,[-310+offset,-53.7],[-310+offset,-51.4]]

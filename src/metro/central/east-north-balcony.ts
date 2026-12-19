@@ -1,4 +1,6 @@
 import {Group} from 'three'
+import {centralBankLocal,centralBankRun} from './mapped-bank.js'
+import {arcadeWindow} from './paving.js'
 import {footprint} from '../access/footprint.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {passageFinish} from '../access/passage-finish.js'
@@ -36,28 +38,56 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
   const midpoints=south?spans.map(({north,south}):Point=>[(north[0]+south[0])/2,a.y,(north[2]+south[2])/2]):north.midpoints
   group.name=south?'Rautatientori · K1/B south balcony':'Rautatientori · K1/A same-level north balcony'
   const finish=passageFinish(g,{stone:0xf1e9df,walls:0x938277,ceiling:0x9d8b7b,way:0xbeac84},2.88)
+  const shop=arcadeWindow(south?'Round Bakery & Cafe':'K-Market'),glass=new Batch(p=>p)
   const signs=concourseSigns(g,'Rautatientori','Järnvägstorget')
   const cells=spans.slice(1).map((b,i)=>[spans[i].north,b.north,b.south,spans[i].south])
   const dry=footprint(cells.map(cell=>cell.map(([x,,z])=>[x,z])),-.8,2.08)
   const h=(p:Point,y:number):Point=>[p[0],p[1]+y,p[2]]
   const p=(a:Point,b:Point,t:number,y:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+y,a[2]+(b[2]-a[2])*t]
   for(const [a,b,c,d] of cells){
-    g.quad(a,b,c,d,0xbab1a4);g.quad(h(a,2.88),h(b,2.88),h(c,2.88),h(d,2.88),0xb1a58f)
+    g.quad(a,b,c,d,0xdfdcd8,[south?.71:.52,south?.82:.61,south?.54:.84,south?.58:.76])
+    g.quad(h(a,2.88),h(b,2.88),h(c,2.88),h(d,2.88),0x433e38)
     for(const [j,l,r] of [[0,a,b],[1,d,c]] as const){
-      finish.wall([l[0],l[2]],[r[0],r[2]],-.8,-.8,j===(south?1:0)?'shop':'light')
+      if(j===(south?1:0)){
+        shop.wall(south?r:l,south?l:r,2.77,g)
+        continue
+      }
+      const s=centralBankLocal(l)[0]-centralBankRun,t=centralBankLocal(r)[0]-centralBankRun
+      const u=Math.max(0,Math.min(1,(1.65-s)/(t-s))),v=Math.max(0,Math.min(1,(12.88-s)/(t-s)))
+      const band=(i:number,j:number,a:number,b:number,tint:number,batch=g)=>
+        batch.quad(p(l,r,i,a),p(l,r,j,a),p(l,r,j,b),p(l,r,i,b),tint,[.66,.61,.92,.99])
+      if(u>0)band(0,u,0,2.88,0xb3a38f)
+      if(v<1)band(v,1,0,2.88,0xb3a38f)
+      if(v>u){
+        band(u,v,.07,1.04,0xa6c0c6,glass)
+        band(u,v,0,.07,0x646264)
+        band(u,v,1.01,1.067,0xdedbcf)
+        band(u,v,1.067,1.08,0x747470)
+        band(u,v,2.71,2.89,0xbdb9b3)
+        const n=Math.ceil((v-u)*(t-s)/1.18)
+        for(let i=0;i<=n;i++){
+          const [x,y,z]=p(l,r,u+i*(v-u)/n,0)
+          g.box(x,y,z,.052,1.02,.08,0xa7a6a1)
+        }
+      }
     }
     const mid=p(a,c,.5,0)
     signs.hanging([mid[0],mid[2]],[1,0],-.8,2.77,['J K L','Päärautatieasema','Centralstationen','↑'],
       south?['B','Kaivokatu','Brunnsgatan','↑']:['A','Asema-aukio','Stationsplatsen','↑'],2.88)
-    const n=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/1.65)
+    const n=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/1.14)
     for(let i=0;i<n;i++){
-      const r=(i+.5)/n,l=p(a,b,r,2.80),q=p(d,c,r,2.80)
-      const x=(l[0]+q[0])*.5,z=(l[2]+q[2])*.5
-      g.box(x,l[1],z,.75,.037,.38,0xffefd1)
+      const tile=(u:number,v:number,h:number)=>p(p(a,b,(i+u)/n,h),p(d,c,(i+u)/n,h),v,0)
+      function panel(u:number,v:number,w:number,r:number,y:number,col:number){
+        g.quad(tile(u,w,y),tile(v,w,y),tile(v,r,y),tile(u,r,y),col)
+      }
+      panel(0,.15,0,1,2.70,0xbab1a4)
+      g.quad(tile(.15,0,2.7),tile(.15,1,2.7),tile(.15,1,2.88),tile(.15,0,2.88),0x877b72)
+      for(let j=0;j<4;j++)panel(.15,1,j*.25,j*.25+.045,2.7,0xbab1a4)
+      if(i%3===0)panel(.35,.8,.05,.99,2.72,0xfffdf3)
     }
   }
   const disposeSigns=signs.finish(group),disposeFinish=finish.disposeWith(group)
-  const dispose=g.finish(group),probe=eastMeshProbe(group)
+  const dispose=g.finish(group),releaseWindow=shop.finish(group),releaseGlass=glass.finish(group,.21),probe=eastMeshProbe(group)
   const contact:StationContact={
     floor(from,x,z){
       return probe.contact(from,x,z,(from,x,z)=>{
@@ -79,5 +109,5 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
     })
   }
   return {group,contact,contains,water:dry.water,renderedFloor:probe.renderedFloor,midpoints,
-    dispose(){disposeSigns();disposeFinish();dispose();group.removeFromParent();group.clear()}}
+    dispose(){releaseWindow();releaseGlass();disposeSigns();disposeFinish();dispose();group.removeFromParent();group.clear()}}
 }

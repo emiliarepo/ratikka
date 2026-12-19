@@ -9,6 +9,7 @@ import {bLiftWater,createCompassLifts,compassLiftGap,eastCompassHalf,createCompa
 import {createSquareStair,squareStairLocal,squareStairRun} from './square-stair.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
+import {brushedPanel} from './paving.js'
 import {signSymbol} from '../stations/wayfinding.js'
 import type {StationContact} from '../access/walk-surface.js'
 
@@ -56,17 +57,16 @@ export function centralBankCut(){
     new Plane(sideways.clone().negate(),d-3.68),new Plane(sideways,-d-3.68),
     new Plane(new Vector3(0,-1,0),y+2.6)]
 }
-const deepCars=[{cz:-66.7,upperSide:1},{cz:-53.7,upperSide:-1}] as const
-const deepX=-310
+const deepCars=[-312.18,-310].map(cx=>({cx,cz:-53.7,upperSide:-1 as const}))
 export function centralLiftCuts(){
-  return deepCars.map(({cz})=>[
-    new Plane(new Vector3(1,0,0),-deepX-.99),new Plane(new Vector3(-1,0,0),deepX-.99),
+  return deepCars.map(({cx,cz})=>[
+    new Plane(new Vector3(1,0,0),-cx-.99),new Plane(new Vector3(-1,0,0),cx-.99),
     new Plane(new Vector3(0,0,1),-cz-1.17),new Plane(new Vector3(0,0,-1),cz-1.17),
     new Plane(new Vector3(0,-1,0),centralBankFoot[1]+.07),new Plane(new Vector3(0,1,0),-centralBankHead[1])
   ])
 }
 function deepShaft(x:number,z:number){
-  return Math.abs(x-deepX)<.89&&deepCars.some(({cz,upperSide})=>Math.abs(z-cz)<1.07||Math.abs(z-cz+upperSide*1.17)<.10)
+  return deepCars.some(({cx,cz,upperSide})=>Math.abs(x-cx)<.89&&(Math.abs(z-cz)<1.07||Math.abs(z-cz+upperSide*1.17)<.10))
 }
 export function centralBankContains([x,y,z]:Point){
   const [s,h,d]=centralBankLocal([x,y,z])
@@ -131,6 +131,7 @@ function directions(c:CanvasRenderingContext2D){
   c.fillRect(373,y-5,558,10)
   c.fillRect(1108,y-5,844,10)
   for(const k of [-1,1]){
+    c.fillStyle=red
     const h=y+62*k
     c.fillRect(85,h-5,228,10)
     for(let i=0;i<64;i++)c.fillRect(312+i,h-k*i-5,3,11)
@@ -206,7 +207,7 @@ function lobby(b:Batch,group:Group){
 function centralSigns(group:Group,geometry:Batch){
   if(typeof document==='undefined')return
   const label=document.createElement('canvas')
-  label.width=2048;label.height=512
+  label.width=2048;label.height=1280
   const c=label.getContext('2d')!
   directions(c)
   c.fillStyle='#d92320'
@@ -219,7 +220,7 @@ function centralSigns(group:Group,geometry:Batch){
   c.font='italic 73px Arial'
   c.fillText('Central Railway Station',1673,341,655)
   c.fillRect(0,395,2048,117)
-  for(const [i,symbol] of (['↑','bus','access','lift','→'] as const).entries()){
+  for(const [i,symbol] of (['↑','rail','access','lift','→'] as const).entries()){
     signSymbol(c,symbol,(i<2?i*117:1463+i*117),396,116,116)
   }
   c.fillStyle='#172c42'
@@ -231,27 +232,65 @@ function centralSigns(group:Group,geometry:Batch){
   c.fillText('Päärautatieasema',946,427)
   c.font='42px Arial'
   c.fillText('Centralstationen    Central Railway Station',946,482,746)
+  for(const [i,names] of [['1','Vuosaari','Nordsjö','Mellunmäki','Mellungsbacka'],['2','Kivenlahti','Stensvik','Tapiola','Hagalund']].entries()){
+    const row=i*384
+    c.save();c.translate(0,row);c.scale(4,1)
+    const blue=c.createLinearGradient(0,512,0,896)
+    blue.addColorStop(0,'#0061a3')
+    blue.addColorStop(.59,'#0797bc')
+    blue.addColorStop(1,'#045186')
+    c.fillStyle=blue
+    c.fillRect(0,512,512,384)
+    c.fillStyle='#edfbff'
+    c.font='700 51px Manrope,Arial,sans-serif'
+    c.fillText('Raide  ·  Spår  '+names[0],256,563,446)
+    for(let n=0;n<2;n++){
+      const y=623+137*n
+      c.fillStyle='#83e6f4'
+      c.fillRect(24,y-12,464,3)
+      c.fillStyle='#ffffff'
+      c.font='bold 56px Arial'
+      c.fillText(names[1+2*n],256,y+31,448)
+      c.font='46px Arial'
+      c.fillText(names[2+2*n],256,y+86,448)
+    }
+    c.restore()
+  }
   const map=new CanvasTexture(label)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
   const signs=new Batch(centralBankWorld,map)
   function face(x:number,y:number,width:number,h:number,top:number,bottom:number){
     const d=width/2
-    signs.quad([x,y,-d],[x,y,d],[x,y+h,d],[x,y+h,-d],0xffffff,undefined,1,(bottom-top-2)/512,1-(bottom-1)/512)
+    signs.quad([x,y,-d],[x,y,d],[x,y+h,d],[x,y+h,-d],0xffffff,undefined,1,(bottom-top-2)/1280,1-(bottom-1)/1280)
   }
   face(front-.093,2.367,5.24,.5,284,512)
   face(-3.132,2.363,-7.16,.742,0,284)
   const border=front-4.39
   geometry.box(border,2.43,0,.19,.91,7.64,0x2a292c)
+  for(const h of [2.431,3.313])geometry.box(border,h,0,.224,.022,7.63,0x5c5956)
+  for(const d of [-3.34,-2.62,-1.03,-.33,.33,1.03,2.62,3.34]){
+    geometry.box(border+.066,3.322,d,.104,.035,.186,0x222326)
+    geometry.box(border+.119,3.297,d,.016,.045,.086,0x585457)
+  }
+  geometry.box(border,2.435,0,.223,.88,.036,0x29272b)
   for(const d of [-3.12,0,3.12])geometry.box(border,3.34,d,.047,.84,.054,0x6a6d68)
   face(border+.101,2.45,-7.56,.868,0,284)
   face(border-.101,2.45,7.56,.868,284,512)
   for(const k of [-1,1]){
     const z=k*(doorHalf+.064)
     signs.quad([front+1.86-k*1.79,2.367,z],[front+1.86+k*1.79,2.367,z],
-      [front+1.86+k*1.79,2.867,z],[front+1.86-k*1.79,2.867,z],0xffffff,undefined,1,226/512,1/512)
+      [front+1.86+k*1.79,2.867,z],[front+1.86-k*1.79,2.867,z],0xffffff,undefined,1,226/1280,769/1280)
   }
-  geometry.box(centralBankRun+.02,rise+2.55,0,.23,1.93,8.48,0x262728)
+  geometry.box(centralBankRun+.02,rise+2.55,0,.23,1.93,11.86,0x262728)
+  for(const k of [-1,1]){
+    const x=centralBankRun+.149,z=k*5.04,y=rise+2.61
+    signs.quad([x,y,z+.804],[x,y,z-.804],[x,y+1.76,z-.804],[x,y+1.76,z+.804],
+      0xffffff,undefined,1,382/1280,(k>0?385:1)/1280)
+    geometry.box(x-.02,y-.036,z,.051,.035,1.63,0x778484)
+    for(const d of [4.21,5.88])geometry.box(x-.017,y-.04,k*d,.062,1.85,.044,0x16161b)
+  }
+  for(const d of [-5.62,-3.78,0,3.78,5.62])geometry.box(centralBankRun,rise+4.48,d,.04,1.86,.04,0x74716a)
   face(centralBankRun+.149,rise+2.61,-8.32,1.11,0,284)
   face(centralBankRun+.149,rise+3.74,-8.32,.66,284,395)
   const dispose=signs.finish(group)
@@ -268,10 +307,10 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   const end=centralBankRun
   const through=openNorthBalcony&&!!streetSides?.has('A')&&streetSides.has('B')
   const access=through?createCompassLifts((s,d)=>centralBankWorld([end+s,rise,d])):undefined
-  const openings=through?deepCars.map(({cz})=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
-    centralBankLocal([deepX+.90*u,centralBankHead[1],cz+1.07*v]))):[]
-  const lifts=through?deepCars.map(({cz,upperSide})=>createLiftCar({
-    cx:deepX,cz,upperSide,depth:1.07,width:.89,door:.58,levels:[centralBankHead[1],centralBankFoot[1]],
+  const openings=through?deepCars.map(({cx,cz})=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
+    centralBankLocal([cx+.90*u,centralBankHead[1],cz+1.07*v]))):[]
+  const lifts=through?deepCars.map(({cx,cz,upperSide})=>createLiftCar({
+    cx,cz,upperSide,depth:1.07,width:.89,door:.58,levels:[centralBankHead[1],centralBankFoot[1]],
     travel:15,name:'Kompassitaso · Laituritaso',cab:'Rautatientori · Hissi',hint:'Hissi · Hiss',
     destinations:['Kompassitaso · Kompassplanet','Laituritaso · Plattformar']
   })):[]
@@ -327,7 +366,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     geometry.box(centralBankBase,0,0,.18,4.21,7.52,skin)
     const releaseSigns=centralSigns(group,geometry)
     disposeBanner=()=>{releaseGlass();releaseSigns?.()}
-    const floor=rise,back=end+13,edge=13.2
+    const floor=rise,back=end+13,edge=13.2,roof=through?6.6:4.8
     // Portal spans are in the main bank coordinate frame. They only cut
     // above the upper gallery floor; the lower hall retains its perimeter.
     // K uses the measured upper corridor across the existing north wall.
@@ -344,7 +383,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     // mouths. The street approaches are still closed in this fixture.
     square(end+.005,back,-edge,edge,floor,stone)
     const cap=escalatorHeight(end-9,end,rise)+3.53
-    geometry.box(end-9,cap,0,.17,floor+4.8-cap,7.41,lining)
+    geometry.box(end-9,cap,0,.17,floor+roof-cap,7.41,lining)
     for(const k of [-1,1]){
       const [l,r]=k<0?[-edge,-3.7]:[3.7,edge]
       for(const [a,b,c,d] of kompassPanels([end-9,end+.005,l,r],openings)){
@@ -352,7 +391,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
         geometry.quad(level(a),level(b),level(c),level(d),stone)
       }
       geometry.box(end-4.5,floor,k*3.77,9,1.08,.14,0x444645)
-      geometry.box(end-9,floor,k*8.46,.17,4.71,9.52,lining)
+      geometry.box(end-9,floor,k*8.46,.17,roof,9.52,lining)
       const wall=(lo:number,hi:number,height:number)=>{
         if(hi<=lo)return
         const [l,h]=compassLiftGap.map(v=>end+v)
@@ -366,47 +405,105 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       const door=hallDoor(k),well=shaft(k)
       if(door){
         const [l,h]=door
-        wall(end-9,l,4.71);wall(h,back,4.71);wall(Math.max(l,end-9),h,3.39)
+        wall(end-9,l,roof)
+        if(through){
+          wall(h,end+1.65,roof)
+          wall(end+1.65,back,3.87)
+        }else wall(h,back,roof)
+        wall(Math.max(l,end-9),h,3.39)
       }else wall(end-9,back,4.71)
       const slab=(lo:number,hi:number)=>{
-        if(hi>lo)geometry.box((lo+hi)/2,floor+3.38,k*10.86,hi-lo,.34,4.41,beam)
+        if(hi>lo){
+          if(through)geometry.box((lo+hi)/2,floor+2.64,k*10.90,hi-lo,.76,4.49,0x966f60)
+          else geometry.box((lo+hi)/2,floor+3.38,k*10.86,hi-lo,.34,4.41,beam)
+        }
       }
       if(well){
         slab(end-8.8,well[0])
-        slab(well[1],end+12)
+        slab(well[1],through?back:end+12)
         // The small legacy fixture had a fixed rim. The two surveyed
         // landings instead carry the upper floor in their own mesh.
         if(!streetSides)geometry.box((well[0]+well[1])/2,floor+3.38,-12.36,well[1]-well[0],.34,1.28,beam)
       }else slab(end-8.8,end+12)
+      if(through)continue
       geometry.box(end+1.6,floor+3.63,k*8.65,20.8,.065,.09,0x3e4543)
       for(let u=end-7.9;u<end+11.5;u+=2.08){
         geometry.box(u,floor+3.68,k*8.65,.05,1.03,.06,0x737973)
         geometry.box(u,floor+3.23,k*8.8,.92,.07,.29,0xfff0cc)
       }
     }
-    // Match the broad low coffered ceiling and column rhythm in the
-    // operator photograph, without pretending these are surveyed walls.
-    const cuts=[...new Set([end-9,back,...[-1,1].flatMap(k=>[...shaft(k)??[],...hallDoor(k)??[]])
-      .filter(s=>s>end-9&&s<back)])].sort((a,b)=>a-b)
-    const raised=(s:number,d:number)=>{
-      const well=shaft(Math.sign(d)),door=hallDoor(Math.sign(d))
-      return Math.abs(d)>highSide&&(
-        !!door&&s>=door[0]-.09&&s<=door[1]+.09||
-        !!well&&s>=well[0]-.09&&s<=well[1]+.09&&(!!streetSides||Math.abs(d)<oldOuter+.09))
-    }
-    const bands=streetSides?[-edge,-highSide,highSide,edge]:[-edge,-oldOuter,-highSide,highSide,edge]
-    for(let n=1;n<cuts.length;n++)for(let v=1;v<bands.length;v++){
-      const a=cuts[n-1],b=cuts[n],l=bands[v-1],r=bands[v]
-      square(a,b,l,r,floor+(raised((a+b)/2,(l+r)/2)?6.6:4.8),ceiling)
-    }
-    for(let d=-12.6;d<13;d+=1.05)
-      for(let n=1;n<cuts.length;n++){
-        const a=cuts[n-1],b=cuts[n]
-        if(!raised((a+b)/2,d))geometry.box((a+b)/2,floor+4.52,d,b-a,.29,.17,beam)
+    if(through){
+      const glass=new Batch(centralBankWorld)
+      for(const k of [-1,1]){
+        const d=k*8.68
+        for(let i=0;i<10;i++){
+          const a=end+1.68+1.125*i,b=a+1.125
+          glass.quad([a,floor+3.46,d],[b,floor+3.46,d],[b,floor+4.41,d],[a,floor+4.41,d],0x7d969e)
+          geometry.box(a,floor+3.39,d,.039,1.08,.054,0xb3ada4)
+          geometry.box(a+.56,floor+3.42,d,1.126,.04,.063,0xa69d91)
+          geometry.box(a+.56,floor+4.414,d,1.126,.061,.071,0xccc6be)
+          geometry.box(a+.56,floor+4.446,d-k*.034,1.126,.013,.012,0xfefefa)
+          geometry.box(a,floor+2.67,d-k*.038,.016,.69,.012,0x514139)
+          if(i%4!==0)for(let j=0;j<5;j++)
+            geometry.box(a+.56,floor+3.04+j*.023,d-k*.04,1.08,.019,.016,0x403533)
+        }
+        const u=end-.34
+        geometry.box(u,floor+2.81,k*6.11,.16,.81,4.52,0x89695b)
+        geometry.box(u,floor+3.62,k*6.11,.102,.056,4.52,0xaaa79c)
+        geometry.box(u,floor+4.57,k*6.11,.11,.056,4.52,0xddd8cd)
+        glass.quad([u,floor+3.65,k*3.86],[u,floor+3.65,k*8.35],[u,floor+4.57,k*8.35],[u,floor+4.57,k*3.86],0xa6c4cf)
+        for(let i=0;i<3;i++){
+          const s=end-.53-i*.88,z=k*7.99
+          geometry.box(s,floor,z,.806,1.93,.48,0x2768ab)
+          geometry.box(s,floor+.12,z-k*.254,.751,1.69,.06,0x489ce5)
+          geometry.box(s,floor+.62,z-k*.284,.66,1.04,.042,0x264f74)
+          geometry.box(s,floor+1.12,z-k*.31,.43,.36,.038,0xa6dbed)
+          geometry.box(s,floor+.86,z-k*.321,.31,.045,.02,0x16171f)
+          geometry.box(s,floor+.16,z-k*.29,.61,.32,.021,0xd1d3d5)
+        }
       }
-    for(let u=end-8;u<back;u+=1.11)for(let v=1;v<bands.length;v++){
-      const l=bands[v-1],r=bands[v]
-      if(!raised(u,(l+r)/2))geometry.box(u,floor+4.52,(l+r)/2,.17,.29,r-l,beam)
+      geometry.box(end-4.57,floor+3.48,0,8.85,.126,7.99,0xb5aba2)
+      const release=glass.finish(group,.19),previous=disposeBanner
+      disposeBanner=()=>{release();previous?.()}
+      square(end-9,back,-edge,edge,floor+roof,0x322d30)
+      const underside=floor+roof-.30
+      for(let i=0;i<20;i++)geometry.box(end-8.8+i*1.11,underside,0,.19,.30,26.4,beam)
+      for(let j=-12;j<=12;j++){
+        const d=j*1.05
+        geometry.box(end+2,underside,d,22,.30,.18,beam)
+        if(j===12)continue
+        for(let i=0;i<19;i++){
+          const s=end-8.245+i*1.11
+          if((Math.abs(d)>8.4||s>end+10||s<end-.1)&&i%3===0){
+            geometry.box(s,underside+.057,d+.525,.88,.082,.39,0x988d7c)
+            for(const z of [.408,.51,.612])
+              square(s-.43,s+.43,d+z-.044,d+z+.044,underside+.054,0xfffcf4)
+          }else if(j%4===0&&i%3===1)geometry.box(s,underside+.11,d+.525,.25,.12,.25,0xf5ebd3)
+        }
+      }
+    }else{
+      const cuts=[...new Set([end-9,back,...[-1,1].flatMap(k=>[...shaft(k)??[],...hallDoor(k)??[]])
+        .filter(s=>s>end-9&&s<back)])].sort((a,b)=>a-b)
+      const raised=(s:number,d:number)=>{
+        const well=shaft(Math.sign(d)),door=hallDoor(Math.sign(d))
+        return Math.abs(d)>highSide&&(
+          !!door&&s>=door[0]-.09&&s<=door[1]+.09||
+          !!well&&s>=well[0]-.09&&s<=well[1]+.09&&(!!streetSides||Math.abs(d)<oldOuter+.09))
+      }
+      const bands=streetSides?[-edge,-highSide,highSide,edge]:[-edge,-oldOuter,-highSide,highSide,edge]
+      for(let n=1;n<cuts.length;n++)for(let v=1;v<bands.length;v++){
+        const a=cuts[n-1],b=cuts[n],l=bands[v-1],r=bands[v]
+        square(a,b,l,r,floor+(raised((a+b)/2,(l+r)/2)?6.6:4.8),ceiling)
+      }
+      for(let d=-12.6;d<13;d+=1.05)
+        for(let n=1;n<cuts.length;n++){
+          const a=cuts[n-1],b=cuts[n]
+          if(!raised((a+b)/2,d))geometry.box((a+b)/2,floor+4.52,d,b-a,.29,.17,beam)
+        }
+      for(let u=end-8;u<back;u+=1.11)for(let v=1;v<bands.length;v++){
+        const l=bands[v-1],r=bands[v]
+        if(!raised(u,(l+r)/2))geometry.box(u,floor+4.52,(l+r)/2,.17,.29,r-l,beam)
+      }
     }
     if(!streetSides)geometry.box(end+1.65,floor+3.4,-9.95,.18,2.44,3.55,0x615f5a)
     if(streetSides){
@@ -416,7 +513,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
           shop.end-shop.start,3.38,depth,0x936f59)
       }
       for(const k of [-1,1]){
-        if(through)geometry.box(end-7.75,floor,k*5.87,2.26,3.38,3.87,0x776659)
+        if(through&&k>0)geometry.box(end-8.74,floor,k*5.87,.46,3.38,3.87,0x776659)
         else geometry.box(end-4.62,floor,k*5.87,8.52,3.38,3.87,0x776659)
         geometry.box(end-4.62,floor+3.38,k*6.28,8.52,.23,4.58,0xb4a597)
         for(let i=0;!through&&i<13;i++)geometry.box(end-.335,floor+.07,k*(4.15+i*.286),.07,3.28,.19,0xa48a71)
@@ -425,12 +522,12 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
           geometry.box(end-.26,floor+3.68,d,.055,.95,.056,0x949c9d)
           geometry.box(end-.26,floor+4.57,d,.074,.065,.83,0x41494b)
         }
-        for(const z of [4.51,7.36]){
+        for(const z of through?[6.94]:[4.51,7.36]){
           const ring=(i:number,r:number,y:number):Point=>[end+.68+r*Math.sin(i*Math.PI/12),floor+y,k*z+r*Math.cos(i*Math.PI/12)]
           for(let i=0;i<24;i++){
             const light=(v:number)=>.57+.56*Math.sin((v+5)*Math.PI/12)**2
             const l=light(i),h=light(i+1)
-            for(const [a,b,r,tone] of [[0,.21,.344,0xaca59d],[.21,4.539,.331,0xc0ad9d]]){
+            for(const [a,b,r,tone] of [[0,.21,.46,0xaca59d],[.21,roof-.18,.44,0xc8bcab]]){
               geometry.quad(ring(i,r,a),ring(i+1,r,a),ring(i+1,r,b),ring(i,r,b),tone,[.86*l,.86*h,h,l])
             }
           }
@@ -441,14 +538,13 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
         geometry.box(u,floor,d,.7,4.53,.76,0xb0a99b)
     }
     if(through){
-      for(const k of [-1,1])geometry.box(back,floor,k*(edge+eastCompassHalf)/2,.19,4.8,edge-eastCompassHalf,lining)
-      geometry.box(back,floor+3.33,0,.19,1.47,eastCompassHalf*2,lining)
+      for(const k of [-1,1])geometry.box(back,floor,k*(edge+eastCompassHalf)/2,.19,roof,edge-eastCompassHalf,lining)
       for(const k of [-1,1]){
         const count=quality==='high'?32:16
         const ring=(i:number,r:number,y:number):Point=>[end+10.28+Math.cos(i*2*Math.PI/count)*r,
           floor+y,k*6.37+Math.sin(i*2*Math.PI/count)*r]
         for(let i=0;i<count;i++){
-          for(const [a,b,r,c] of [[0,.22,.71,0x7d7a75],[.22,.44,1.24,0xc1b8aa],[.44,.78,.62,0x979b98],[.78,4.55,.56,0xc2bdb2]]){
+          for(const [a,b,r,c] of [[0,.22,.71,0x7d7a75],[.22,.44,1.24,0xc1b8aa],[.44,.78,.62,0x979b98],[.78,roof-.19,.56,0xc2bdb2]]){
             const v=.88+.16*Math.cos(i*2*Math.PI/count)
             geometry.quad(ring(i,r,a),ring(i+1,r,a),ring(i+1,r,b),ring(i,r,b),c,[.74*v,.74*v,v,v])
           }
@@ -457,8 +553,8 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       }
       const signs=concourseSigns(geometry,'Rautatientori','Järnvägstorget')
       for(const k of [-1,1]){
-        signs.hanging([end+2.29,k*5.92],[1,0],floor,2.93,
-          ['J K L','Päärautatieasema','Centralstationen','↑'],'lift',4.52)
+        signs.hanging([end+1.47,k*5.92],[-1,0],floor,2.66,
+          k>0?'lift':['A','Asema-aukio','Stationsplatsen','→'],'platform',roof-.28)
       }
       const localSigns=new Group()
       localSigns.position.set(...centralBankFoot)
@@ -488,6 +584,23 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   const disposeAprons=geometry.finish(group)
   const probe=eastMeshProbe(group)
   if(access)group.add(access.group)
+  if(lifts.length){
+    const cladding=new Batch(p=>p),signs=concourseSigns(cladding,'Rautatientori','Järnvägstorget')
+    for(const {cx,cz,upperSide} of deepCars){
+      const x=cx+1.004
+      for(const [y,k,h] of [[centralBankFoot[1],-upperSide,4.14],[centralBankHead[1],upperSide,3.37]]){
+        const back=cz-k*1.12
+        for(const u of [cx-1.004,x])brushedPanel(cladding,[u,y,cz-1.155],[u,y,cz+1.155],h)
+        brushedPanel(cladding,[cx-1.004,y,back],[x,y,back],h)
+        brushedPanel(cladding,[cx-1.004,y+2.74,cz+1.158*k],[x,y+2.74,cz+1.158*k],h-2.74)
+        signs.face([cx,cz+1.221*k],[0,-k],y+2.336,1.27,.342,'lift')
+        cladding.box(cx,y+2.318,cz+1.2*k,1.33,.385,.026,0x272b31)
+        cladding.box(cx,y+.012,cz+1.25*k,1.23,.014,.19,0xadada5)
+      }
+    }
+    const finish=cladding.finish(group),labels=signs.finish(group),previous=disposeBanner
+    disposeBanner=()=>{finish();labels();previous?.()}
+  }
   for(const lift of lifts)group.add(lift.group)
   // Visible shop fronts and finish are not collision surrogates. The probe
   // has already indexed the actual structural mesh at this point.
@@ -524,8 +637,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       }
       if(through&&s>=end+compassLiftGap[0]+.2&&s<=end+compassLiftGap[1]-.2&&Math.abs(d)>=12.91&&Math.abs(d)<=13.2&&
           Math.abs(from[1]-centralBankHead[1])<.15)return centralBankHead[1]
-      if(through&&deepCars.some(({cz,upperSide})=>Math.abs(z-cz+upperSide*1.17)<.1)&&
-          Math.abs(x-deepX)<.89&&Math.abs(from[1]-centralBankFoot[1])<.15)return centralBankFoot[1]
+      if(through&&deepCars.some(({cx,cz,upperSide})=>Math.abs(z-cz+upperSide*1.17)<.1&&Math.abs(x-cx)<.89)&&Math.abs(from[1]-centralBankFoot[1])<.15)return centralBankFoot[1]
       if(through&&s>=end+12.75&&s<=end+13&&Math.abs(d)<eastCompassHalf-.22&&Math.abs(from[1]-centralBankHead[1])<.2)
         return centralBankHead[1]
       return probe.contact(from,x,z)
