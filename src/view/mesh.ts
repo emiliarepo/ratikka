@@ -1,4 +1,4 @@
-import {panelGeometry} from './panels.js'
+import {paintedGeometry} from './panels.js'
 import * as T from 'three'
 import type {Point,Pose} from '../core/route.js'
 
@@ -87,14 +87,7 @@ export class Batch {
   }
   mesh<M extends T.Material | T.Material[]>(mat:M,name:string,shadow=false){
     if(!this.i.length)return null
-    let g=!Array.isArray(mat)?panelGeometry(this,this.panels,mat):undefined
-    if(!g){
-      g=new T.BufferGeometry()
-      g.setAttribute('position',new T.Float32BufferAttribute(this.p,3))
-      g.setAttribute('color',new T.Float32BufferAttribute(this.c,3))
-      g.setIndex(this.i)
-    }
-    g.computeVertexNormals()
+    const g=paintedGeometry(this,this.panels,mat)
     g.computeBoundingSphere()
     const o=new T.Mesh(g,mat)
     o.name=name;o.castShadow=shadow;o.receiveShadow=true

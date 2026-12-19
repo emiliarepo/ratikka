@@ -37,6 +37,18 @@ function subtract(a:Rect,cut:Rect,out:Rect[]){
   if(t<a.t)out.push({l,r,b:t,t:a.t})
 }
 
+export function paintedGeometry(source:Channels,offsets:number[],material:T.Material|T.Material[]){
+  let geometry=Array.isArray(material)?undefined:panelGeometry(source,offsets,material)
+  if(!geometry){
+    geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute(source.p,3))
+    if(source.c.length)geometry.setAttribute('color',new T.Float32BufferAttribute(source.c,3))
+    geometry.setIndex(source.i)
+  }
+  geometry.computeVertexNormals()
+  return geometry
+}
+
 // Offsets point only to six-index faces emitted by Batch.quad or BoxGeometry.
 // Both own their four vertices. Never infer quads from adjacent mesh triangles.
 export function panelGeometry(source:Channels,offsets:number[],material:T.Material){

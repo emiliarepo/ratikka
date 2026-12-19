@@ -1,3 +1,4 @@
+import {paintedGeometry} from '../../view/panels.js'
 import * as T from 'three'
 
 export type Point3 = readonly [number, number, number]
@@ -7,10 +8,12 @@ type Quad = [Point3, Point3, Point3, Point3]
 // Tubes share their end rings with the next section in a run.
 export function batch<M extends T.Material>(group: T.Group, material: M) {
   const pos: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = []
+  const panels:number[]=[]
   const tint = new T.Color()
   function quad(a: Point3,b: Point3,c: Point3,d: Point3,ink?: number | null,coords?: readonly number[]) {
     const n = pos.length / 3
     pos.push(...a,...b,...c,...d)
+    panels.push(indices.length)
     indices.push(n,n+1,n+2,n,n+2,n+3)
     if (coords) uv.push(...coords)
     if (material.vertexColors) {
@@ -52,13 +55,8 @@ export function batch<M extends T.Material>(group: T.Group, material: M) {
   }
 
   function finish() {
-    const geo=new T.BufferGeometry()
-    geo.setIndex(indices)
-    const attrs: [string,number[],number][]=[['position',pos,3],['color',colors,3],['uv',uv,2]]
-    for (const [name,data,size] of attrs) {
-      if (data.length) geo.setAttribute(name,new T.Float32BufferAttribute(data,size))
-    }
-    geo.computeVertexNormals()
+    const geo=paintedGeometry({p:pos,c:colors,i:indices},uv.length?[]:panels,material)
+    if(uv.length)geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     const mesh=new T.Mesh(geo,material)
     mesh.receiveShadow=true
     group.add(mesh)
