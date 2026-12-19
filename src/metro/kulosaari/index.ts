@@ -2,7 +2,7 @@ import {exitBoard,stationName} from '../stations/wayfinding.js'
 import {Group} from 'three'
 import {Batch,stationFrame,type Station,type Point,type Obstacle} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
-import {canopyAndStone,exitStrip,information,runningMan} from './panels.js'
+import {canopyAndStone,exitStrip,glazedTiles,information,runningMan} from './panels.js'
 
 const iron=0x293740,steel=0x91a0a5,concrete=0x747476,light=0xfff7dc
 
@@ -10,7 +10,7 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   const group=new Group(),obstacles:Obstacle[]=[]
   group.name=station.fi
   const {world,length,half,centre}=stationFrame(station)
-  const rows=12
+  const rows=16
   const atlas=typeof document==='undefined'?undefined:paint(1024,128*rows,c=>{
     function drawRow(i:number){
       if(!i)return stationName(c,0,128,station.fi,station.sv)
@@ -36,20 +36,22 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
       c.fillText(i===3?'Hissi    Hiss':'Ei kulkua    Ej genomgång',512,i*128+66,960)
     }
     for(let i=0;i<=9;i++)drawRow(i)
+    glazedTiles(c,12*128)
   })
-  const floor=typeof document==='undefined'?undefined:paint(1024,2048,canopyAndStone)
+  const floor=typeof document==='undefined'?undefined:paint(1024,3072,canopyAndStone)
   const solid=new Batch(world),glass=new Batch(world),deck=new Batch(world,floor,undefined,([x,y,z])=>
-    [x/4,y===0?1-(5+Math.abs(z)*256)/2048:(587+z*256)/2048]),letters=new Batch(world,atlas)
+    [x/4,y===0?1-(855+z*256)/3072:(684+z*256)/3072]),letters=new Batch(world,atlas)
   const box=solid.box.bind(solid)
   function label(x:number,y:number,z:number,dx:number,dz:number,w:number,h:number,row:number,n=1){
     const p=(u:number,v:number):Point=>[x+dx*u*w,y+h*v,z+dz*u*w]
-    const intensity=row===13?.78:1.16
+    const intensity=row>=9?.83:1.16
     letters.quad(p(-.5,0),p(.5,0),p(.5,1),p(-.5,1),0xffffff,[intensity,intensity,intensity,intensity],
       1,(n-.02)/rows,1-(row+n-.01)/rows)
   }
   // The mapped outer edge stays at deck level. Recess the supporting concrete.
   box(length/2,-1.32,0,length,1.31,6.6,concrete)
-  const west=-16,east=92,mid=(east+west)/2,span=east-west
+  const west=nativeA?-4:-16,east=nativeA?98:92,mid=(east+west)/2,span=east-west
+  const seats=[24,32,48,56,72,80]
   box(mid,3.54,0,span,.34,4.35,iron)
   deck.quad([west,3.52,-2.16],[east,3.52,-2.16],[east,3.52,2.16],[west,3.52,2.16],0xffffff)
   for(let x=west;x<=east;x+=2)box(x,3.494,0,.03,.028,4.32,steel)
@@ -60,8 +62,9 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   for(const s of [-1,1]){
     const shade=(x:number,d:number)=>{
       const column=x<11?0:Math.max(0,1-Math.abs(x%8-4)/.76)
-      const sun=1+Math.max(0,s*.13)*d
-      return sun*(1-.54*column*Math.max(0,1-d))*(.93+.055*Math.cos(x*.68))
+      const seat=d>1?0:seats.some(at=>Math.abs(x-at)<1.36)?.46*(1-d):0
+      const sun=s<0?1+.16*Math.min(2,d):1
+      return sun*(1-.63*column*Math.max(0,1-d)-seat)*(.97+.063*Math.cos(x*.68))
     }
     const bands=[[0,.5],[.5,1.3],[1.3,1.9],[1.9,half(0)]],steps=Math.round(length*2)
     for(let i=0;i<steps;i++)for(const [a,b] of bands){
@@ -75,7 +78,7 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
     box(mid,-3.6,z,span,3.57,.23,0x535154)
     box(mid,-.044,z,span,.058,.255,0x9b9792)
     for(let x=west;x<east;x+=2){
-      const cool=x%6===0?0x95c1c2:0xb8dde3
+      const cool=x%6===0?0x659f9a:0x9dcacb
       glass.quad([x,0,z],[x+2,0,z],[x+2,3.8,z],[x,3.8,z],cool,[.32,.56,1.47,1.12])
       const r=z-s*.02
       glass.quad([x,.07,r],[x+.36,.07,r],[x+1.91,3.76,r],[x+1.55,3.76,r],0xdde8ec,[.8,.82,1.27,1.3])
@@ -89,7 +92,7 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
     for(const h of [1.25,2.5,3.75])box(mid,h,z,span,.021,.027,steel)
     for(const d of [2.14,3.64,5.1,6.6,8.6])box(mid,wing(0,d)[1]-.062,s*d,span,.103,.071,steel)
     for(let x=west;x<=east;x+=2){
-      if(x%4===0){
+      if(x%4===0||x===east){
         box(x,-.06,z,.13,3.86,.15,iron)
         box(x,3.39,s*5.35,.15,.4,6.45,iron)
         box(x,3.379,s*5.35,.203,.04,6.45,0x41494b)
@@ -101,10 +104,10 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
       solid.quad([x-.09,3.059,s*2.39],[x+.09,3.059,s*2.39],
         [x+.09,3.059,s*2.57],[x-.09,3.059,s*2.57],light,[1.35,1.35,1.35,1.35])
       box(x,3.79,s*7.84,.113,.52,.094,steel)
-      if(x%4)continue
+      if(x%4&&x!==east)continue
       solid.quad([x,3.79,s*2],[x,3.79,s*8.57],wing(x,8.57),wing(x,2),steel,[.36,.6,.86,1])
       if(quality==='high'){
-        if(x+4<=east)for(const k of [1,2,3]){
+        for(let k=1;k<4&&x+k<east;k++){
           const a=x+k-.02,b=x+k+.02
           solid.quad(wing(a,2.1),wing(b,2.1),wing(b,8.58),wing(a,8.58),steel)
         }
@@ -157,7 +160,7 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
       solid.quad(point(-1,b,t,0),point(-1,b,t,1),point(1,b,t,1),point(1,b,t,0),0xead6ac)
     }
   }
-  for(const [i,x] of [24,32,56,72].entries())bench(x,i%2?-1:1)
+  for(const [i,x] of seats.entries())bench(x,i%2?-1:1)
   for(const x of [20,44,68]){
     box(x+.68,.049,0,1.17,1.119,.476,steel)
     box(x+.68,1.17,0,1.21,.046,.494,iron)
@@ -181,9 +184,15 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
     for(const y of [.12,1,2.42,3.3])box(x,y,0,.12,.115,.26,iron)
     block(x,.2)
     if((x-20)%24)bin(x+.29)
-    if((x-12)%24===0){
+    if((x-12)%24===0&&x<84){
       box(x+3,2.49,0,3.64,.77,.145,iron)
       box(x+3,2.51,0,3.677,.716,.119,steel)
+      for(const s of [-1,1]){
+        label(x+3,2.88,s*.079,s,0,3.575,.346,0)
+        label(x+3,2.516,s*.079,s,0,3.575,.36,s>0?5:6)
+      }
+      for(const d of [1.53,4.47])box(x+d,3.26,0,.05,.26,.05,steel)
+      if(x!==36)continue
       box(x+3,.754,0,3.738,1.441,.104,iron)
       box(x+3,.732,0,3.765,.035,.126,steel)
       box(x+3,2.188,0,3.765,.035,.126,steel)
@@ -192,10 +201,7 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
         box(x+3+s*1.857,0,0,.07,2.22,.13,steel)
         box(x+3+s*1.857,.004,0,.17,.029,.175,steel)
         label(x+3,.8,s*.059,s,0,3.582,1.338,9,3)
-        label(x+3,2.88,s*.079,s,0,3.575,.346,0)
-        label(x+3,2.516,s*.079,s,0,3.575,.36,s>0?5:6)
       }
-      for(const d of [1.53,4.47])box(x+d,3.26,0,.05,.26,.05,steel)
     }
   }
   if(!nativeA){
@@ -229,11 +235,38 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   box(.03,2.67,0,.19,.76,5.92,iron)
   label(.14,2.72,0,0,-1,5.82,.66,2)
   }
-  // Guard the east end in front of the mapped emergency stair.
-  for(const z of [-3,-1,1,3])box(length-.1,0,z,.08,1.19,.08,steel)
-  for(const h of [.15,.67,1.17])box(length-.1,h,0,.08,.06,6,steel)
-  box(length-.1,.69,0,.1,.4,2.24,iron)
-  label(length-.16,.72,0,0,1,2.18,.34,4)
+  if(nativeA){
+    const door=94.23
+    box((door+length)/2,-1.31,0,door-length,1.306,6.58,concrete)
+    box(door+.08,0,0,.18,3.52,2.97,iron)
+    for(let i=0;i<2;i++)label(door-.012,1.75*i,0,0,1,2.85,1.75,12,4)
+    box(door-.039,0,0,.055,2.59,2.58,0x101515)
+    for(const k of [-1,1]){
+      box(door-.091,.009,k*.618,.05,2.49,1.221,steel)
+      for(let j=0;j<20;j++){
+        const a=k*(.018+j*.06),b=a+.061*k
+        const shade=(x:number)=>.54+.34*Math.cos(4*x-2.7)+.043*Math.sin(63*x)
+        solid.quad([door-.118,.012,a],[door-.118,.012,b],[door-.118,2.49,b],[door-.118,2.49,a],
+          0xb7b0a1,[shade(a),shade(b),shade(-b),shade(-a)])
+      }
+      box(door-.08,0,k*1.41,.2,3.52,.144,iron)
+      box(door+.96,0,k*1.467,1.94,3.42,.051,iron)
+      for(let j=0;j<2;j++)label(door+.96,1.7*j,k*1.504,k,0,1.93,1.7,12,4)
+      box(door-.07,2.57,k*1.657,.043,.046,.528,steel)
+      box(door-.077,2.29,k*1.713,.115,.294,.532,iron)
+      label(door-.139,2.312,k*1.713,0,1,.49,.249,7)
+      box((length+door)/2,-.048,k*2.56,door-length,.049,.105,0xe7ae4c)
+    }
+    box(door-.126,1.42,.612,.028,.57,.956,iron)
+    box(door-.148,1.45,.612,.021,.51,.891,0x263839)
+    box(door-.168,1.56,.74,.012,.29,.221,0xe7e6d1)
+    box(door-.21,.84,.127,.046,.437,.044,steel)
+    for(const h of [.84,1.25])box(door-.161,h,.127,.104,.032,.039,steel)
+  }
+  for(const z of [-3.1,-1.32,1.32,3.1])box(length-.1,0,z,.062,1.035,.059,steel)
+  for(const h of [.17,.62,1])box(length-.1,h,0,.06,.044,6.2,steel)
+  box(length-.1,.63,0,.081,.271,1.46,iron)
+  label(length-.146,.648,0,0,1,1.415,.233,4)
 
   const release=[solid.finish(group),deck.finish(group),letters.finish(group),glass.finish(group,.26)]
   return {group,centre,obstacles,dispose(){

@@ -22,6 +22,7 @@ const lower=fitted.floor,upper=fitted.deck
 // The packed south wall is at 2.91 m beside the shaft. Fit the full car and both skirts inside it.
 const liftHalf=1.025,shaftHalf=.79,doorHalf=.56,liftD=2,axis=-.5
 export const plan={toe,head,axis,upperDoor,liftS,liftD,upperTurn,upperSide:liftD,linkEnd,platformJoin:A.platformJoin,
+  lightwell:8.6,
   liftFront:liftS-liftHalf,liftBack:liftS+liftHalf,lower,upper,doorHalf} as const
 
 const laneSection=(s:number)=>{
@@ -62,6 +63,11 @@ export function nativeALobby([x,,z]:Point){
     if(inPassage(bank,p)&&Math.abs((passageFloor(bank,p)??Infinity)-y)<.2)return passageCarry(bank,p)
   }
   function obstructed(from:Point,to:Point){
+    const [s,d]=lobbyLocal([to[0],to[2]])
+    if(inPassage(bank,[to[0],to[2]])&&s>toe+.04&&s<head-.04){
+      const offset=Math.abs(Math.abs(d-axis)-bank.laneWidth/2)
+      if(offset+.26>(bank.laneWidth-.53)/2)return true
+    }
     return car.contact.obstructed(local(from),local(to))||witness.body(from,to)
   }
   function interaction(at:Point,apply=false){
