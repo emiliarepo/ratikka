@@ -45,13 +45,22 @@ const tramModes=[
 ] as const
 for(const [mode,expected] of tramModes){
   for(const touch of [false,true])test(`tram ${mode==='walk'?'Explore':mode} pause preserves ${touch?'touch':'desktop'} button order, labels and hints`,()=>{
-    const page={s:{touch},g:{mode,walking:mode==='walk',clock:43380,route:{line:'15',destination:'Itäkeskus'}}} as unknown as Pages
+    const page={app:{},s:{touch},g:{mode,walking:mode==='walk',clock:43380,route:{line:'15',destination:'Itäkeskus'}}} as unknown as Pages
     const html=Pages.prototype.pause.call(page)
     assert.match(html,/id="heading">Paused<\/h2>/)
     assert(html.includes(mode==='walk'?'12:03 · Helsinki':'12:03 · 15  Itäkeskus'))
     check(html,expected,touch?'touch':'desktop')
   })
 }
+for(const touch of [false,true])test('City Metro pause shares tram actions and only offers Q at the cab · '+(touch?'touch':'desktop'),()=>{
+  for(const canTakeOver of [false,true]){
+    const journey={clock:43380,station:{fi:'Keilaniemi'},canTakeOver}
+    const page={app:{metro:{shared:true,journey}},s:{touch}} as unknown as Pages
+    const html=Pages.prototype.pause.call(page)
+    assert(html.includes('12:03 · Keilaniemi'))
+    check(html,[resume,ride,['map','Line diagram','M'],settings,...(canTakeOver?[take]:[]),controls,home],touch?'touch':'desktop')
+  }
+})
 for(const mode of ['Scheduled Metro','separate Metro drive'])test(`${mode} pause keeps existing accessible actions and no keyboard hints`,()=>{
   const planRide=mode==='Scheduled Metro'
   let html=''
