@@ -1,7 +1,7 @@
 export const metroRed='#d91f20',signBlue='#007ac9'
 export type Arrow='↑'|'←'|'→'|'↓'
-export type Connection='tram'|'bus'|'trunk'|'rail'
-export type SignSymbol=Arrow|Connection|'M'|'lift'|'access'|'tickets'
+export type Connection='tram'|'bus'|'trunk'|'rail'|'taxi'
+export type SignSymbol=Arrow|Connection|'camera'|'M'|'lift'|'access'|'tickets'
 
 export function signSymbol(c:CanvasRenderingContext2D,s:SignSymbol,x:number,y:number,w:number,h=w){
   const bg=s==='M'?metroRed:s==='trunk'?'#ff6319':s==='tram'?'#00985f':s==='rail'?'#8c4799':signBlue
@@ -47,6 +47,21 @@ export function signSymbol(c:CanvasRenderingContext2D,s:SignSymbol,x:number,y:nu
     line(6,44,41,62,41)
     c.lineWidth=6
     c.beginPath();c.arc(42,65,21,.14,4.18);c.stroke()
+  }else if(s==='camera'){
+    c.beginPath()
+    c.moveTo(12,40)
+    for(const [x,y] of [[75,13],[87,38],[23,65]])c.lineTo(x,y)
+    c.fill()
+    line(7,22,58,27,70,43,63)
+    line(6,64,52,71,68,85,68,85,54,85,82)
+  }else if(s==='taxi'){
+    c.textAlign='center';c.textBaseline='alphabetic'
+    c.font='bold 26px Arial';c.fillText('TAXI',50,29,76)
+    line(6,18,70,30,41,70,41,82,70)
+    c.fillRect(15,57,70,22)
+    for(const u of [26,74])line(9,u,77,u,84)
+    c.fillStyle=bg
+    disc(26,67,4);disc(74,67,4)
   }else if(s==='tickets'){
     line(4,9,16,70,16,70,35,9,35,9,16)
     line(4,18,42,35,79,85,79,61,28,25,28)
