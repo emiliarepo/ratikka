@@ -29,10 +29,11 @@ const mall:Plan[]=[...down('Heikintori'),[-7962,-581],[-7962,-592],[-7949,-592],
 const square:Plan[]=[[-7958,-549],[-7958,-576],[-7940,-576],[-7940,-581],...mall]
 const north:Plan[]=[[-7802,-625],[-7802,-595],[-7825,-595],...down('Tuulikki'),[-7853,-613],[-7935,-592],...west]
 const east:Plan[]=[...down('eastLower'),[-7854,-600]]
+const fromBay10:Plan[]=[[-7879,-548],...down('eastUpper'),[-7823,-562],[-7832,-596],[-7832,-603],...east]
 const paths:Record<string,(Plan|number)[]>={
   A:west,B:[[-7949,-585.76],...down('Sammon'),[-7930,-581],...mall],
   C:north,D:[[-7852,-625],...north],E:square,F:[[-7952,-525],[-7952,-549],...square],
-  G:[[-7843,-546],[-7844,-548],[-7875,-547.6],[-7879,-548],...down('eastUpper'),[-7823,-562],[-7832,-596],[-7832,-603],...east],
+  G:[[-7843,-546],[-7844,-548],[-7875,-547.6],...fromBay10],
   H:[...upperHRoute.slice(1).map(xz),16,...lowerHRoute.slice(0,10).map(xz),...east],
   I:[[-7949,-518],[-7949,-526],[-7952,-526],[-7952,-549],...square],
 }
@@ -132,14 +133,16 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
       walkPavement(label,street,sample(steps,0,lane),sample(deck,.08,lane))
     }
   }
-  const accessible:Record<string,(Plan|number)[]>={
+  const alternatives:Record<string,(Plan|number)[]>={
     A:[[-7943,-589],[-7946,-588],[-7946,-585],12,[-7946,-585],[-7946,-572],[-7946,-565],
       [-7923,-571.5],[-7923,-574.4],7,[-7923,-574.4],[-7923,-576.4],[-7921.6,-577]],
     G:[[-7843,-546],[-7844,-548],[-7848.5,-548],[-7848.5,-550.409],12,[-7848.5,-550.409],
       [-7848.5,-552.728],...lowerHRoute.slice(1,8).map(xz),[-7848,-591.5],[-7848,-595],7,
       [-7848,-595],[-7848,-596.65],[-7852,-596]],
+    I:[[-7949,-518],[-7949,-525],[-7901,-541.3],[-7901,-557],[-7896,-557],...down('AINOA south'),
+      [-7896,-534],[-7894,-534],[-7881.954,-548.333],...fromBay10],
   }
-  for(const [i,door] of doors.entries())for(const path of [paths[door.label],accessible[door.label]].filter(Boolean)){
+  for(const [i,door] of doors.entries())for(const path of [paths[door.label],alternatives[door.label]].filter(Boolean)){
     const {label}=door,offset=i%2?.24:-.19,w=start(door,offset,i%2?0:1)
     w.walk(path)
     assert.equal(w.person.y,-24,label)

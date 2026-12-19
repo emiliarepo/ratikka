@@ -117,6 +117,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
       ['AINOA north',2,'D',false,'lift'],['E',2,'E',false,'lift'],
       ['F',2,'F',false,'platform'],['terminalEast',2,'G',true,'platform'],
       ['helmakujaLiftL',2,'H',false,'platform'],['bus south',1,'I',false,'platform'],
+      ['east link',0,'I',false,'platform'],
     ] as const){
       const {waypoints,half}=plan.rooms.find(r=>r.id===id)!
       const a=waypoints[i],b=waypoints[i+1],d=magnitude(a,b)*(reverse?-1:1)
