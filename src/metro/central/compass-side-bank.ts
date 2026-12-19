@@ -3,6 +3,7 @@ import {inclinedLift} from '../access/inclined-lift.js'
 import {joinStationContact} from '../access/street-portal.js'
 import {footprint} from '../access/footprint.js'
 import {concourseSigns} from '../access/concourse-signs.js'
+import {arcadeWindow} from './paving.js'
 import {passageFinish} from '../access/passage-finish.js'
 import {add,inPassage,passage,passageCarry,passageEscalators,passageFloor,point,section,type Plan,type Section} from '../access/passage.js'
 
@@ -72,7 +73,13 @@ export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
   for(const d of [-half,half])for(let i=0;i<n;i++){
     const a=i*run/n,b=(i+1)*run/n
     const u=escalatorHeight(a,run,rise),v=escalatorHeight(b,run,rise)
-    batch.quad([a,u-.19,d],[b,v-.19,d],[b,v+.19,d],[a,u+.19,d],0x8e7567)
+    const shade=(s:number)=>.9+.34*Math.cos(3*s)+.17*Math.sin(6.7*s)
+    const p=(s:number,h:number,t:number):Point=>[s,-.03+t*(h+.22),d]
+    for(const [lo,hi,tone,r,t] of [[0,.18,0x646565,.34,1.15],[.18,.57,0xa9a6a6,.83,1.32],
+      [.57,.76,0xaea49f,1.29,.56],[.76,1,0x898581,.62,.91]]){
+      const l=shade(a),m=shade(b)
+      batch.quad(p(a,u,lo),p(b,v,lo),p(b,v,hi),p(a,u,hi),tone,[l*r,m*r,m*t,l*t])
+    }
   }
   litBalustrades(batch,run,rise,[-1.72,-.08,.08,1.72])
   const dispose=batch.finish(group),probe=eastMeshProbe(group)
@@ -103,18 +110,24 @@ export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
 
 // Ark-byroo 2025 pp. 76, 82 and 84. The fixed centre flight is flanked
 // by two opposed belts. The far landing meets the measured K1 perimeter.
-export const eastCompassHalf=4.8
-export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top:Section){
+export const eastCompassHalf=4.8,eastCompassStart=13,eastCompassHead=7.6,eastCompassLanding=12.5
+export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top:Section,south=false){
   const group=new Group(),art=new Batch(p=>p)
   group.name='Kompassitaso · Asematunneli'
   const at=(s:number)=>add(foot,axis,s)
   const cut=(s:number)=>section(at(s),[-axis[0],-axis[1]],eastCompassHalf)
   const stairs=passage(cut(7.6),cut(.4),-.8,-4.2,{lanes:[-1,0,0,0,0,1],open:7.2})
-  const gallery=passage(top,cut(7.6),-.8)
+  const gallery=passage(top,cut(eastCompassLanding),-.8,-.8,{walls:[false,true]})
+  const upper=passage(cut(eastCompassLanding),cut(eastCompassHead),-.8,-.8,{walls:[false,!south]})
   const landing=passage(cut(.4),cut(0),-4.2,-4.2,{open:.4,kind:'landing'})
-  const sections=[stairs,gallery,landing]
+  const sections=[stairs,gallery,landing,upper]
   const finish=passageFinish(art,{stone:0xe9e5e0,walls:0xb09080,ceiling:0x938a7e,way:0xbeac84},3.33)
-  finish.finish(gallery,0)
+  finish.finish(gallery)
+  finish.finish(upper)
+  const retail=arcadeWindow()
+  const [a,,,b]=gallery.poly
+  retail.wall(point(b,-.8),point(a,-.8),2.73,art)
+  art.quad(point(a,1.93),point(b,1.93),point(b,2.53),point(a,2.53),0xa29585,[.92,.85,.58,.67])
   finish.finish(stairs)
   finish.finish(landing)
   const cross=(s:number,d:number,h:number)=>point(add(at(s),[-axis[1],axis[0]],d),h)
@@ -126,12 +139,17 @@ export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top
     for(let i=0;i<8;i++){
       const a=i*.95,b=a+.95
       const frame=(u:number,h:number)=>cross(u,k*w,h)
-      art.quad(frame(a,-4.3),frame(b,-4.3),frame(b,roof),frame(a,roof),0x956f60,[.38,.42,.98,.85])
+      art.quad(frame(a,-4.3),frame(b,-4.3),frame(b,-.8),frame(a,-.8),0x956f60,[.38,.42,.98,.85])
       for(let j=0;j<7;j++){
         const h=-4.2+j*.48
         if(h+1< -4.2+3.4*a/7.6)continue
         const pane=(u:number,y:number)=>cross(u,k*(w-.009),y)
         art.quad(pane(a,h),pane(b-.009,h),pane(b-.009,h+.47),pane(a,h+.47),0xa7806d,[.71,.66,.91,.85])
+      }
+      if(k<0||south){
+        const edge=(u:number,h:number)=>cross(u,k*w,h)
+        art.quad(edge(a,2.08),edge(b,2.08),edge(b,roof),edge(a,roof),0x9e9589)
+        continue
       }
       const top=(u:number,y:number)=>cross(u,k*(w-.016),y)
       art.quad(top(a,-.8),top(b-.018,-.8),top(b-.018,1.88),top(a,1.88),0x4c4949,[.31,.23,1.09,1.47])
@@ -173,11 +191,14 @@ export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top
   const rail=(s:number,h:number)=>point(at(s),-4.2+(s-.4)*3.4/7.2+h)
   art.quad(rail(.4,.99),rail(7.6,.99),rail(7.6,1.055),rail(.4,1.055),0x6a6867)
   const signs=concourseSigns(art,'Rautatientori','Järnvägstorget')
-  for(const s of [8.6,gallery.len+6.6])
-    signs.hanging(at(s),axis,-.8,4.6,['J K L','Päärautatieasema','Centralstationen','↑'],'platform',3.33)
+  signs.hanging(at(gallery.len+eastCompassLanding-1),axis,-.8,4.6,['J K L','Päärautatieasema','Centralstationen','↑'],'platform',3.33)
   const dry=footprint(sections.map(s=>s.poly),-.8,2.53)
   const belts=passageEscalators(group,sections,quality)
-  const dispose=[lit.finish(group),art.finish(group),finish.disposeWith(group),signs.finish(group)]
+  for(const k of [-1,1]){
+    signs.hanging(add(at(10.47),[-axis[1],axis[0]],k*3.47),axis,-.8,2.29,
+      ['J K L','Päärautatieasema','Centralstationen','↑'],'platform',3.33)
+  }
+  const dispose=[retail.finish(group),lit.finish(group),art.finish(group),finish.disposeWith(group),signs.finish(group)]
   const find=(x:number,z:number)=>sections.find(p=>inPassage(p,[x,z]))
   const contact:StationContact={
     floor(from,x,z){

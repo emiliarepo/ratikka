@@ -188,6 +188,45 @@ test('the K1 north and south galleries reach the glass above the compass and sto
   }finally{north.dispose();east.dispose();bank.dispose()}
 })
 
+test('the K1 walk turns around the eastern stair head and cannot cut across either open well',()=>{
+  const north=createEastNorthBalcony(asemaNorthBalconySocket)
+  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
+  try{
+    const contact=joinStationContact(north.contact,joinStationContact(east.contact,bank.contact))
+    const at=(s:number,d:number)=>centralBankWorld([centralBankRun+s,21.2,d])
+    const path=[at(8,-11.65),at(17,-11.65),at(17,-6.2),at(23,-6.2),
+      at(23,6.2),at(17,6.2),at(17,11.65),at(8,11.65)]
+    const p=pose(path[0])
+    for(const to of [...path.slice(1),...path.slice(0,-1).reverse()])follow(p,to,contact,60)
+    for(const k of [-1,1]){
+      const near=at(17,5.12*k),beyond=at(17,4.73*k)
+      assert.equal(stationStep(contact,pose(near),beyond[0],beyond[2]),undefined)
+    }
+  }finally{north.dispose();east.dispose();bank.dispose()}
+})
+
+test('O opens onto the K1 rail above the moving main bank without picking up its motion',()=>{
+  const doors=createCentralStreetPortals('light',true,true,true,true,true,true,true,true,true,true)
+  const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
+  try{
+    const west=doors.find(d=>d.label==='O')!
+    const contact=joinStationContact(west.contact,bank.contact)
+    const at=(s:number,d:number)=>centralBankWorld([centralBankRun+s,21.2,d])
+    const route=[at(-10.6,2.1),at(-5,2.1),at(-5,-6.4),at(-1,-6.4),at(-1,6.4),at(-5,6.4)]
+    const p=pose(route[0])
+    for(const to of [...route.slice(1),...route.slice(0,-1).reverse()]){
+      follow(p,to,contact,60)
+      assert.equal(contact.carry?.([p.x,p.y,p.z]),undefined)
+    }
+    const edge=at(-.68,5.1),beyond=at(-.21,5.1)
+    assert.equal(stationStep(contact,pose(edge),beyond[0],beyond[2]),undefined)
+  }finally{
+    bank.dispose()
+    for(const part of new Map(doors.map(d=>[d.group,d])).values())part.dispose()
+  }
+})
+
 test('exact A→K game seam clears the older upper north wall without opening its lower edge',async()=>{
   const old=createMappedCentralBank('light',true,new Set(['A','B']))
   const allowed=createMappedCentralBank('light',true,new Set(['A','B']),true)

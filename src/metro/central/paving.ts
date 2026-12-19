@@ -173,29 +173,64 @@ export function arcadeWindow(name=''){
       c.fillRect(x,y,w,h)
     }
     const tone=['#ae6245','#ded6a9','#b03c2c','#47614b','#e2a53a','#556983','#be9c72']
-    const light=name==='K-Market'
+    const light=name==='K-Market',cafe=name==='Round Bakery & Cafe'||name==='PIZZA'
     rect(0,0,1536,512,light?'#aba596':'#372f2e')
     for(let i=0;i<panes;i++){
       const x=i*192
-      rect(x,82,192,78,light?'#ded5c4':'#67615d')
+      const warm=cafe||!name&&i>=5
+      const ceiling=c.createLinearGradient(0,83,0,391)
+      ceiling.addColorStop(0,light?'#e1ddc2':warm?'#282126':'#242326')
+      ceiling.addColorStop(.24,warm?'#46362c':'#958b7e')
+      ceiling.addColorStop(1,warm?'#8a6c58':'#c3b898')
+      c.fillStyle=ceiling
+      c.fillRect(x,81,192,374)
       rect(x+18,108+i%3*8,152,5,'#fffdec')
-      rect(x,160,192,203,'#272326')
-      for(let j=0;j<5;j++){
-        const y=165+j*39
-        for(let l=0;l<14;l++){
-          const n=(17*i+31*j+l*5)
-          const h=14+n%20
-          rect(x+l*13+2,y+32-h,12,h,tone[n%tone.length])
-          rect(x+l*13+3,y+22,9,3,'#e1c59c')
+      for(let j=0;j<3;j++)rect(x+37+j*49,145+i%3*3,11,4,'#fff3ca')
+      if(warm){
+        rect(x+91,92,3,68,'#151416')
+        rect(x+75,160,36,23,'#d0a151')
+        rect(x+77,182,32,5,'#fff2b0')
+        rect(x+17,200,158,90,'#1d1919')
+        for(let j=0;j<7;j++){
+          rect(x+24,208+j*11,70+(j*i*13)%44,3,'#c7b9a2')
+          rect(x+143,208+j*11,16,3,'#dac7a4')
         }
-        rect(x,y+31,192,4,'#aaa490')
-        for(let k=0;k<6;k++)rect(x+k*32+4,y+32,16,5,'#f3dbb7')
+        rect(x,320,192,111,'#674635')
+        rect(x,320,192,8,'#d6a86e')
+        for(let k=0;k<16;k++)rect(x+k*12,328,5,103,'#985f3e')
+        if(i%3===0){
+          rect(x+16,289,159,39,'#535756')
+          rect(x+18,292,155,28,'#ddb665')
+          for(let k=0;k<8;k++)rect(x+20+k*19,302+k%4,14,9,'#89512c')
+        }else{
+          rect(x+19,365,128,12,'#c69772')
+          rect(x+75,377,13,72,'#302925')
+        }
+      }else if(!name&&i%3===1){
+        rect(x+15,174,155,249,'#212a32')
+        rect(x+21,180,143,232,i===1?'#debe81':'#598ba2')
+        rect(x+34,201,101,12,'#f9f4e3')
+        rect(x+34,222,70,7,'#f9f4e3')
+        for(let j=0;j<8;j++)rect(x+24+j*16,289-j*9,13,115+j*9,tone[(i+j)%tone.length])
+      }else{
+        const base=light?194:176
+        rect(x,base,192,204,'#302d2e')
+        for(let j=0;j<5;j++){
+          const y=base+j*39
+          for(let l=0;l<14;l++){
+            const n=17*i+31*j+l*5,h=12+n%19
+            rect(x+l*13+2,y+32-h,12,h,tone[(n+i*j)%tone.length])
+            rect(x+l*13+3,y+22,9,3,'#e1c59c')
+          }
+          rect(x,y+31,192,4,'#aaa490')
+          for(let k=0;k<6;k++)rect(x+k*32+4,y+32,16,5,'#f3dbb7')
+        }
+        rect(x,base+197,192,38,light?'#b8b2a1':'#373536')
       }
-      rect(x,376,192,64,light?'#b8b2a1':'#373536')
-      rect(x,440,192,45,'#464246')
+      rect(x,453,192,32,'#464246')
       rect(x,485,192,27,'#272627')
       const reflection=c.createLinearGradient(x,17,x+80,480)
-      for(const [t,col] of [[0,'#1c344b46'],[.31,'#def4ff40'],[.38,'#f7f9ff93'],[.39,'#54686e99'],[.64,'#152c3482'],[.69,'#dcd4cdb0'],[1,'#78969a26']] as const)
+      for(const [t,col] of [[0,'#1c344b46'],[.31,'#def4ff2e'],[.38,'#f7f9ff60'],[.39,'#54686e99'],[.64,'#152c343b'],[.69,'#dcd4cd67'],[1,'#78969a26']] as const)
         reflection.addColorStop(t,col)
       c.fillStyle=reflection
       c.fillRect(x,81,192,412)
@@ -204,9 +239,9 @@ export function arcadeWindow(name=''){
       rect(x+6,200,186,7,'#eee9df66')
       rect(x,368,192,5,'#999890')
     }
-    rect(0,0,1536,77,'#242327')
+    rect(0,0,1536,77,light?'#d8d1bd':name==='Round Bakery & Cafe'?'#91352c':'#242327')
     rect(0,75,1536,4,'#f1bc8f')
-    c.fillStyle='#fffbec'
+    c.fillStyle=light?'#153b69':'#fffbec'
     c.textAlign='center'
     c.font='600 64px Manrope,Arial,sans-serif'
     c.fillText(name,768,62)

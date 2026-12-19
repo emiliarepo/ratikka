@@ -1,5 +1,6 @@
 import {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
+import {westGallery} from './mapped-bank.js'
 import {terrazzo} from '../stations/finishes.js'
 import {balconyTiles,arcadeWindow,brushedPanel} from './paving.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
@@ -41,6 +42,7 @@ const rooms:readonly Rect[]=[
   [-336.28,-333.42,-59.93,-52.38], // turn toward shared west corridor
   [-336.28,-314.11,-60.16,-56.33], // true shared west -> east walkway
   [-317.14,-314.11,-73.12,-48.45], // north-south balcony spine
+  [-314.11,westGallery.x,westGallery.north,westGallery.south],
   [-315.82,-313.35,-50.91,-48.79], // B gallery join
 ]
 const inside=(x:number,z:number,slop=0)=>
@@ -72,7 +74,7 @@ export function centralOStreetHole(x:number,z:number,y:number){
   const [s,,d]=centralOLocal([x,y,z])
   return Math.abs(y-oStreet[1])<.9&&s>upperFoot-.20&&s<run-.06&&Math.abs(d)<half+.15
 }
-export function createCentralTramIslandAccess(openSokos=false){
+export function createCentralTramIslandAccess(openSokos=false,openWest=false){
   const group=new Group(),g=new Batch(centralOWorld),t=new Batch(p=>p)
   group.name='Rautatientori · real O tram-island stairs and shared west balcony'
   const granite=0x9a7466,shadow=0x73584e,nose=0x524c46,bronze=0x706041,stone=0xb3a99d,light=0xffefcf
@@ -175,7 +177,7 @@ export function createCentralTramIslandAccess(openSokos=false){
       t.quad([l,balconyY+2.51,m],[n,balconyY+2.51,o],[n,balconyY+2.74,o],[l,balconyY+2.74,m],0xc3b7a4)
     }
     if(!inside(a-.01,z)&&!(openSokos&&a===-336.28&&z>=-60.16&&z<=-56.33))panel(a,c,a,d)
-    if(!inside(b+.01,z)&&!(b===-332.92&&z>-52.38&&z<-50.09)&&!(b===-313.35&&z>-50.91&&z<-48.79))
+    if(!inside(b+.01,z)&&!(openWest&&b===westGallery.x&&z>westGallery.north&&z<westGallery.south)&&!(b===-332.92&&z>-52.38&&z<-50.09)&&!(b===-313.35&&z>-50.91&&z<-48.79))
       panel(b,d,b,c)
     if(!inside(x,c-.01)&&!(c===-73.12&&x>=-317.14&&x<=-314.11))panel(b,c,a,c)
     if(!inside(x,d+.01))panel(a,d,b,d)
@@ -206,9 +208,11 @@ export function createCentralTramIslandAccess(openSokos=false){
   signs.face([leafX,leafZ-.079],[0,1],balconyY+2.4,2.6,.295,['O','Kaivokatu','Brunnsgatan','↑'])
   signs.hanging([-334.85,-55.65],[0,-1],balconyY,2.39,'platform',['O','Kaivokatu','Brunnsgatan','↑'],2.74)
   signs.hanging([-321.2,-58.24],[1,0],balconyY,2.96,'platform',['O','Kaivokatu','Brunnsgatan','↑'],2.74)
-  signs.face([-314.13,-59.07],[1,0],balconyY+1.93,2.1,.29,['A','Asema-aukio','Stationsplatsen','←'])
-  signs.face([-314.13,-56.91],[1,0],balconyY+1.93,2.1,.29,['B','Kaivopiha','Brunnsgården','→'])
-  t.box(-314.12,balconyY+1.91,-58.01,.018,.34,4.35,0x28272a)
+  if(openWest){
+    signs.hanging([-316,-58.03],[1,0],balconyY,3.41,'platform',['O','Kaivokatu','Brunnsgatan','↑'],2.74)
+    signs.hanging([-315.48,-55.15],[0,1],balconyY,2.77,['B','Kaivopiha','Brunnsgården','↑'],
+      ['A','Asema-aukio','Stationsplatsen','↑'],2.74)
+  }
   const glazing=new Batch(p=>p)
   for(const k of [-1,1]){
     const x=leafX+k*.642
@@ -229,6 +233,7 @@ export function createCentralTramIslandAccess(openSokos=false){
       if(!centralOContains(p))return
       // Preserve body-radius support on the two intentionally open joins.
       return probe.contact(from,x,z,(a,u,v)=>{
+        if(openWest&&u>westGallery.x)return westGallery.seam(a,u,v)
         if(openSokos&&u<=-336.28&&u>=-336.50&&v>=-60.16&&v<=-56.33&&Math.abs(a[1]-balconyY)<.18)
           return balconyY
         const [s,,d]=centralOLocal([u,a[1],v])
