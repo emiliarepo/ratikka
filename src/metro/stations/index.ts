@@ -16,7 +16,7 @@ import {centralPlatform,centralThreshold} from '../central/platform.js'
 import {harbourPlatform} from '../west/harbour.js'
 import {hakaniemiSeating,kurviAbutment,kurviEnds,kurviLanding} from '../east/platforms.js'
 import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north-apron.js'
-import {type Plane,Group,Mesh} from 'three'
+import {type Material,type Plane,Group,Mesh} from 'three'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
 import {islandCeiling} from './islands.js'
 import {finishes,signs} from './finishes.js'
@@ -579,24 +579,25 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   return finish(()=>{seats?.();roofDispose?.()})
   function finish(release?:void|(()=>void)){
     const dispose=[solid,rock,tiles,letters,dots].map(b=>b.finish(group))
-    if(opening){
-      // Carve only this physical shaft opening in the platform room. Other
-      // station and rail meshes retain their ordinary depth and visibility.
-      for(const item of group.children)if(item instanceof Mesh&&!Array.isArray(item.material)){
-        if(opening.length===1){item.material.clippingPlanes=opening[0];item.material.clipIntersection=true}
-        else {
-          // Each opening is an independent convex volume. A long shared
-          // prism between two entrances would remove the deck's centre walls.
-          const float=(n:number)=>n.toFixed(9)
-          const volumes=opening.map(section=>'('+section.map(({normal:n,constant:d})=>
-            `(dot(physicalRoomPos,vec3(${float(n.x)},${float(n.y)},${float(n.z)}))+(${float(d)})<0.)`).join('&&')+')').join('||')
-          item.material.onBeforeCompile=(shader:{vertexShader:string;fragmentShader:string})=>{
+    if(opening?.length){
+      const materials=new Set<Material>()
+      for(const item of group.children)if(item instanceof Mesh&&!Array.isArray(item.material))materials.add(item.material)
+      if(opening.length===1){
+        for(const m of materials){m.clippingPlanes=opening[0];m.clipIntersection=true}
+      }else{
+        const float=(n:number)=>n.toFixed(9)
+        const volumes=opening.map(section=>'('+section.map(({normal:n,constant:d})=>
+          `(dot(physicalRoomPos,vec3(${float(n.x)},${float(n.y)},${float(n.z)}))+(${float(d)})<0.)`).join('&&')+')').join('||')
+        for(const m of materials){
+          const prepare=m.onBeforeCompile,key=m.customProgramCacheKey()
+          m.onBeforeCompile=(shader,renderer)=>{
+            prepare.call(m,shader,renderer)
             shader.vertexShader='varying vec3 physicalRoomPos;\n'+shader.vertexShader.replace('#include <project_vertex>',
               '#include <project_vertex>\nphysicalRoomPos=(modelMatrix*vec4(transformed,1.)).xyz;')
             shader.fragmentShader='varying vec3 physicalRoomPos;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
               '#include <clipping_planes_fragment>\nif('+volumes+')discard;')
           }
-          item.material.customProgramCacheKey=()=>volumes
+          m.customProgramCacheKey=()=>key+'|'+volumes
         }
       }
     }
