@@ -3,6 +3,11 @@ import * as T from 'three';
 import { batch } from '../../tram/geometry.js';
 
 export const M300_PANEL_WIDTH = 1024 * 0.00146;
+export const cabPanels={
+  M100:{distance:.654,routeX:-.634,speedX:-.188,auxX:.115},
+  M200:{distance:.654,routeX:-.598,speedX:-.157,auxX:.175},
+  M300:{distance:1.015,routeX:-.567,speedX:-.124,auxX:.175},
+} as const;
 
 export interface DeskState {
   speed: number;
@@ -155,11 +160,9 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],
   const positions: number[] = [],
     indices: number[] = [],
     uv: number[] = [];
-  const y0=classic?2.135:2.138,z0=classic?cabZ-.654:-10.375;
+  const {distance:depth,routeX,speedX,auxX}=cabPanels[stock];
+  const y0=classic?2.135:2.138,z0=cabZ-depth;
   const scaleY=.00108;
-  const routeX=valmet?-.634:classic?-.598:-.567;
-  const speedX=valmet?-.188:classic?-.157:-.124;
-  const auxX=valmet?.115:.175;
   function bay(x:number){
     if(x>=512)return {origin:routeX,offset:512,scale:.39/320};
     if(x>=256)return {origin:speedX,offset:256,scale:.276/256};

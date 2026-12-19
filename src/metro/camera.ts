@@ -3,7 +3,7 @@ import {clamp} from '../core/route.js'
 import {HeadBob} from '../view/bob.js'
 import {nativeWalkEyeHeight} from './m300/cab-layout.js'
 import type {M300Pose} from './m300/index.js'
-import {M300_PANEL_WIDTH} from './m300/desk.js'
+import {cabPanels,M300_PANEL_WIDTH} from './m300/desk.js'
 import type {MetroJourney} from './journey.js'
 import type {Car} from './fleet.js'
 import type {MetroSoundFrame} from './sound/index.js'
@@ -99,14 +99,19 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
     }
     return selected
   }
-  const halfPanel=M300_PANEL_WIDTH*.53
   function frame(aspect:number,own:Car|undefined,dt:number,paused:boolean,
     options:{retreat?:boolean;manualPlatform?:boolean;retainLens?:boolean;sill?:boolean}={}){
-    const retreat=options.retreat?clamp(halfPanel/(aspect*Math.tan(38*Math.PI/180))-1,0,.4):0
+    const panel=cabPanels[own?.model.geometry.stock??'M300']
+    const classic=panel!==cabPanels.M300
+    const halfPanel=classic?.65:M300_PANEL_WIDTH*.53
+    const distance=classic?panel.distance:1
+    const retreat=options.retreat?clamp(halfPanel/(aspect*Math.tan(38*Math.PI/180))-distance,0,.4):0
     const view=options.sill?(camera.copy(streetCamera,false),'saloon' as const):compose(retreat,own,dt,paused,options.manualPlatform)
     if(options.retainLens)return view
-    const minFov=view==='cab'?2*Math.atan(halfPanel/((1+retreat)*aspect))*180/Math.PI:0
-    const fov=clamp(Math.max(minFov,settings.fov+(aspect<.82?10:0)+walkFov)/zoom,32,view==='cab'?114:105)
+    const fit=2*Math.atan(halfPanel/((distance+retreat)*aspect))*180/Math.PI
+    const minFov=view==='cab'?Math.max(fit,classic?65:0):0
+    const maxFov=view==='cab'?(classic?130:114):105
+    const fov=clamp(Math.max(minFov,settings.fov+(aspect<.82?10:0)+walkFov)/zoom,32,maxFov)
     if(camera.aspect!==aspect||camera.fov!==fov){
       camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
     }

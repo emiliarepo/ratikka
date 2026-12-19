@@ -1,7 +1,11 @@
+import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
+import {metroCamera} from '../web/metro/camera.js'
+import {MetroJourney} from '../web/metro/journey.js'
+import {metroFleet} from '../web/metro/fleet.js'
 import {saloonFor} from '../web/metro/m300/saloon.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Raycaster,Vector3} from 'three'
+import {Box3,Group,Mesh,PerspectiveCamera,Raycaster,Vector3} from 'three'
 import {createMetroTrain} from '../web/metro/m300/index.js'
 import {m300DoorFrame} from '../web/metro/m300/geometry.js'
 
@@ -60,5 +64,35 @@ test('a passenger can walk only to the end of their own connected saloon',()=>{
     assert.equal(layout.connectedToCab({...seat,z:11}),stock==='M300')
     assert.equal(layout.valid({...seat,z:0}),stock==='M300')
     assert.equal(layout.valid({...seat,z:22.1}),stock!=='M100')
+  }
+})
+
+test('the route and speed stay in view at the physical seat in portrait and landscape',{skip:!geometryDir},t=>{
+  const {service}=geometry([]),route=service.routes[0],j=new MetroJourney(service,[])
+  const fleet=metroFleet(j,new Group(),'light',2)
+  t.after(()=>fleet.dispose())
+  for(const stock of ['M100','M200','M300'] as const){
+    const run=route.runs.find(r=>r.stock===stock&&r.calls[1].depart>26190)!
+    j.start({mode:'drive',index:1,direction:0,line:run.trip.line,time:run.calls[1].arrive})
+    const {own}=fleet.updateCars()
+    assert.equal(own?.model.geometry.stock,stock)
+    assert.ok(own)
+    fleet.desk(own,'cab',.01,0)
+    const panel=own.model.group.getObjectByName(stock+' instruments')
+    assert.ok(panel instanceof Mesh)
+    panel.updateWorldMatrix(true,false)
+    const vertices=panel.geometry.getAttribute('position')
+    const camera=new PerspectiveCamera(),eyes=metroCamera(j,camera,{fov:54})
+    eyes.reset()
+    for(const aspect of [393/852,3/4,16/9]){
+      eyes.frame(aspect,own,1/60,false)
+      camera.updateMatrixWorld()
+      const seat=own.model.cab()
+      assert.ok(camera.position.distanceTo(new Vector3(seat.x,seat.y,seat.z))<.001)
+      for(let i=0;i<8;i++){
+        const point=new Vector3().fromBufferAttribute(vertices,i).applyMatrix4(panel.matrixWorld).project(camera)
+        assert.ok(Math.max(Math.abs(point.x),Math.abs(point.y))<1,stock+' at aspect '+aspect)
+      }
+    }
   }
 })
