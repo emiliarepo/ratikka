@@ -140,9 +140,12 @@ function hallBoard(service:MetroService,room:StreetPortal,screen:NonNullable<Str
   if(!calls.length)return
   const station=calls[0].route.stations[calls[0].index]
   const next=calls.flatMap(({route,index})=>route.stations.slice(index+1,index+2))
-  const {at:[x,y,z],width,roof,bearing}=screen
+  const {at:[x,y,z],width,bearing}=screen
   const dx=Math.cos(bearing),dz=Math.sin(bearing)
-  const world=([s,h,d]:Point):Point=>[x+s*dx-d*dz,y+h,z+s*dz+d*dx]
+  const world=([s,h,d]:Point):Point=>{
+    const v=screen.wall?d+.077:d
+    return [x+s*dx-v*dz,y+h,z+s*dz+v*dx]
+  }
   const group=new Group(),canvas=document.createElement('canvas')
   room.group.add(group)
   group.name=station.fi+' · departures'
@@ -154,8 +157,8 @@ function hallBoard(service:MetroService,room:StreetPortal,screen:NonNullable<Str
   map.colorSpace=SRGBColorSpace
   const shell=new Batch(world),faces=new Batch(world,map),h=width*9/16
   shell.box(0,-.045,0,width+.09,h+.09,.15,0x211f20)
-  for(const k of [-1,1]){
-    shell.box(k*width*.34,h+.045,0,.039,roof-y-h-.045,.039,0x323234)
+  for(const k of screen.wall?[1]:[-1,1]){
+    if(!screen.wall)shell.box(k*width*.34,h+.045,0,.039,screen.roof-y-h-.045,.039,0x323234)
     const w=width*.5*k,v=k*.078
     faces.quad([-w,0,v],[w,0,v],[w,h,v],[-w,h,v],0xffffff)
   }
