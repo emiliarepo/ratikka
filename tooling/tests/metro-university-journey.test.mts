@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group} from 'three'
+import {M300_DOORS,m300DoorFrame} from '../web/metro/m300/geometry.js'
 import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
 import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {createUniversityPublicPortals} from '../web/metro/central/university-public-portal.js'
@@ -49,7 +50,34 @@ test('Both University boarding aisles open onto one clear crossing at the escala
   }
 })
 
-test('All seven University doors lead to either platform direction and back from off-centre pavement',{skip:!geometryDir},()=>{
+function roundTripAtDoor(w:ReturnType<ReturnType<typeof walkingRoom>>,direction:0|1){
+  const {j}=w,track=j.service.routes[direction],stop=track.stops[j.index(direction)]
+  const slot=direction===0?0:M300_DOORS.length-1
+  const door=m300DoorFrame(track,stop.s,slot,stop.side,1)!
+  const out=(d:number):Plan=>[door.sill.x+door.out.x*d,door.sill.z+door.out.z*d]
+  w.go(out(3))
+  w.go(out(1.19))
+  const next=j.next(direction)!
+  while(j.clock<next.depart-8)w.step()
+  assert(j.canBoard(true),'No open University door at '+w.at())
+  const {bearing,pitch}=w.person
+  const forward=-door.out.x*Math.sin(bearing)+door.out.z*Math.cos(bearing)
+  const right=-door.out.x*Math.cos(bearing)-door.out.z*Math.sin(bearing)
+  for(let i=0;i<60&&j.walking;i++)w.step({forward,right})
+  assert.equal(j.nativeRideDoor?.door,M300_DOORS[slot])
+  assert.equal(j.direction,direction)
+  for(let i=0;i<120&&!j.canAlight();i++)w.step()
+  assert.ok(j.rider&&Math.abs(j.rider.x)<1.6)
+  assert.ok(j.alight())
+  for(let i=0;i<160&&!j.walking;i++)w.step()
+  assert(j.walking)
+  assert.ok(Math.abs(w.person.bearing-bearing)<.001)
+  assert.equal(w.person.pitch,pitch)
+  assert.ok(dist(xy(w.at()),out(1.12))<.24)
+  w.go(out(3))
+}
+
+test('All seven University doors connect off-centre pavement to a live M300 and back on either track',{skip:!geometryDir},()=>{
   const {doors,start,frame,dispose}=setup()
   try{
     assert.deepEqual(doors.map(d=>d.label).sort(),Object.keys(routes))
@@ -57,9 +85,10 @@ test('All seven University doors lead to either platform direction and back from
       const offset=direction?.38:-.38,apron=door.label==='E'?3.2:1.6
       const w=start(door,offset,direction,apron)
       const route=[approach(door.threshold,-.41,offset),...routes[door.label].slice(2,-3).map(xy),
-        along(0,offset),along(run,offset),xy(bank.landing),xy(frame.world([8,0,-7.38+offset])),xy(frame.world([9,0,direction?18:-18]))]
+        along(0,offset),along(run,offset),xy(bank.landing),xy(frame.world([8,0,-7.38+offset])),xy(frame.world([9,0,direction?-18:18]))]
       w.walk(route)
       assert.ok(Math.abs(w.person.y+22)<.02)
+      roundTripAtDoor(w,direction)
       w.walk(route.reverse())
       w.go(approach(door.threshold,apron,offset))
       assert.deepEqual(w.crossings,['in '+door.label,'out '+door.label])
@@ -93,7 +122,7 @@ test('A and C escalators carry a standing walker down and back up the other lane
 })
 
 test('Kaisa and Vilhonkatu cars connect to both inclined lifts, including an empty call and the return trip',{skip:!geometryDir},()=>{
-  const {doors,start,dispose}=setup()
+  const {doors,start,frame,dispose}=setup()
   try{
     for(const [id,x,z,v] of [['B',75.48,-256.78,1.64],['A1',90.64,-141.79,3.83],['A2',92.68,-141.79,1.82]] as const){
       const door=doors.find(d=>d.label===id[0])!,w=start(door,.36)
@@ -109,9 +138,10 @@ test('Kaisa and Vilhonkatu cars connect to both inclined lifts, including an emp
       }
       const lift:Plan=[x+.11,z]
       const path=[lift,8,lift,[x,z+1.6] as const,...hall,along(-1.3,v),along(.97,v),46,
-        along(run-.97,v),along(run+1.6,v),xy(bank.landing)]
+        along(run-.97,v),along(run+1.6,v),xy(bank.landing),xy(frame.world([8,0,-7.38])),xy(frame.world([9,0,18]))]
       w.walk(path)
       assert.ok(Math.abs(w.person.y+22)<.02)
+      roundTripAtDoor(w,0)
       w.walk(path.reverse())
       w.walk(top.reverse())
       w.go(approach(door.threshold,1.6,.36))
