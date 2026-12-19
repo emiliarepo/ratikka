@@ -10,7 +10,8 @@ export const releases:readonly [Release,...Release[]]=[
     date:'2026-12-19',
     notes:[
       'Reduced startup graphics work on phones. Metro stations load in smaller steps, and the game prepares shaders as it needs them instead of compiling the whole city at startup. Large map files load one at a time to reduce peak memory.',
-      'Restored Continue and checkpoint saving after the Metro update.'
+      'Restored Continue and checkpoint saving after the Metro update.',
+      'Hear a new female voice for Finnish and Swedish stop announcements on trams and throughout the Metro.'
     ]
   },
   {
