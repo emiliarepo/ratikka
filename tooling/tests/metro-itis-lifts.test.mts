@@ -8,7 +8,7 @@ import {eastRoutes} from '../web/metro/east-access/routes.js'
 import {buildItisHalls} from '../web/metro/itakeskus/halls.js'
 import {buildItisPlatforms} from '../web/metro/itakeskus/platform.js'
 import {buildItisStreetProof} from '../web/metro/itakeskus/street-proof.js'
-import {itisDeckAt,itisLocal,itisWorld,platformY,streetY,type XY} from '../web/metro/itakeskus/layout.js'
+import {lifts,itisDeckAt,itisLocal,itisWorld,platformY,streetY,type XY} from '../web/metro/itakeskus/layout.js'
 import {stationStep,StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {joinStationContact} from '../web/metro/access/street-portal.js'
 import type {Point} from '../web/metro/stations/frame.js'
@@ -102,6 +102,23 @@ test('the C escalator landing has platform under both sides of the comb and alon
       const foot=itisWorld([s,platformY,offset])
       assert.ok(mesh.contact(foot,foot[0],foot[2]),'Missing support at '+[s,offset])
     }
+  }finally{dispose()}
+})
+
+test('the moving cab is the only floor inside each lift at the platform landing',async()=>{
+  const group=new Group()
+  const dispose=buildItisPlatforms(group,'light',(await publishedEastDock()).fit.itis)
+  try{
+    const platform=eastMeshProbe(group),hall=buildItisHalls(group,'light')
+    try{
+      const station=eastMeshProbe(group,hall.dynamic)
+      for(const {x,z} of lifts)for(const d of [-.45,0,.45]){
+        const foot=itisWorld([x,platformY,z+d])
+        assert.equal(platform.renderedFloor(foot,foot[0],foot[2]),undefined)
+        const floor=station.renderedFloor(foot,foot[0],foot[2])
+        assert.ok(floor!==undefined&&Math.abs(floor-platformY)<.001)
+      }
+    }finally{hall.dispose()}
   }finally{dispose()}
 })
 

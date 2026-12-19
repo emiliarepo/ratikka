@@ -6,7 +6,7 @@ import {concourseSigns} from '../access/concourse-signs.js'
 import {createLiftCar} from '../access/lift-car.js'
 import {passage,section,inPassage,passageFloor,passageCarry,passageEscalators} from '../access/passage.js'
 import type {StationContact} from '../access/walk-surface.js'
-import {banks,lifts,liftDepth,liftWidth,itisLocal,doors,footprints,itisMallSides,itisWorld,itisYaw,platformY,streetY,ceilingY,escalatorWidth,wellStart,type Bank,type XY} from './layout.js'
+import {banks,lifts,liftDepth,liftWidth,liftOpening,itisLocal,doors,footprints,itisMallSides,itisWorld,itisYaw,platformY,streetY,ceilingY,escalatorWidth,wellStart,type Bank,type XY} from './layout.js'
 
 const red=0x9e2521,trim=0x342c28,iron=0x4a4b49,silver=0x8e9694,warm=0xffeed4
 const white=0xe0ded3,rough=0x77736a
@@ -67,7 +67,7 @@ export const stoneUV=([x,y,z]:Point):[number,number]=>[(x-.53*y)*.28,(z+.74*y)*.
 
 function floor(b:Batch,z:Zone){
   const holes=bankList.filter(f=>f.zone===z).map(hatch)
-  for(const l of lifts)if(l.zone===z)holes.push([l.x-liftDepth,l.x+liftDepth,l.z-liftWidth,l.z+liftWidth])
+  for(const l of lifts)if(l.zone===z)holes.push(liftOpening(l,1))
   for(const [a,e,l,r] of upperTiles[z]){
     const split=(min:number,max:number,idx:number)=>
       [...new Set([min,max,...holes.flatMap(f=>f.slice(idx,idx+2).filter(t=>t>min&&t<max))])].sort((a,b)=>a-b)
@@ -324,20 +324,39 @@ function belt(f:Bank){
   })
 }
 
-function stairBase(b:Batch,stone:Batch,{top,bottom,z,half}:Bank){
+function infill(b:Batch,span:number,at:(u:number,h:number,out:number)=>Point){
+  const count=Math.ceil(span/.88),w=span/count
+  for(let i=0;i<count;i++){
+    const u=i*w,v=u+w
+    const stripe=(a:number,e:number,l:number,r:number,color:number|[number,number,number,number],d=0)=>
+      b.quad(at(a,l,d),at(e,l,d),at(e,r,d),at(a,r,d),color)
+    stripe(u,u+.036,.123,2.185,0x67271e)
+    stripe(u+.036,v,.123,.22,0x713226)
+    stripe(u+.036,v,.22,1.56,[0x302a26,0x39332b,0x617174,0x465b61])
+    stripe(u+.036,v,1.56,1.606,0x8c3324)
+    stripe(u+.036,v,1.606,2.026,[0x37484c,0x586365,0x292a26,0x353432])
+    stripe(u+.036,v,2.026,2.185,0x892e23)
+    const p=(s:number,h:number)=>at(u+w*s,h,.004)
+    b.quad(p(.08,1.17),p(.83,1.56),p(.71,1.56),p(.08,1.24),[0x45473f,0x727c74,0x869087,0x51534d])
+    b.quad(p(.24,1.909),p(.82,1.881),p(.82,1.898),p(.24,1.925),0x9a9682)
+    for(let j=0;j<7;j++){
+      const h=.29+j*.041
+      stripe(u+.081,v-.044,h,h+.022,0x262727,.004)
+    }
+  }
+}
+
+function stairBase(b:Batch,stone:Batch,{top,bottom,z,half,zone}:Bank){
   const rise=y-platformY,run=bottom-top,sign=Math.sign(run)
   const low=platformY+.018,high=ceilingY-.315
   const shoulder=top+run*(y-high-.28)/rise
   const toe=bottom-run*.28/rise
   const l=z-half,r=z+half
   b.box(top+sign*.05,platformY,z,.1,high-platformY,2*half,trim)
-  const bays=Math.ceil(2*half/.88),w=2*half/bays
-  for(let i=0;i<bays;i++){
-    const v=l+w*(i+.5),x=top-sign*.031
-    b.box(x,low+.118,v,.072,2.053,w-.027,0x79332c)
-    b.box(x,low+.3,v,.076,1.661,w-.086,0x526266)
-    b.box(x,low+.347,v,.078,1.576,w-.117,0x384343)
-    for(const h of [.598,1.473])b.box(x-sign*.045,low+h,v,.016,.034,w-.04,0xa54e3b)
+  infill(b,2*half,(u,h,d)=>[top-sign*(.01+d),low+h,l+u])
+  if(zone==='east'){
+    const length=Math.abs(run)*(1-(2.28+.28)/rise)
+    infill(b,length,(u,h,d)=>[top+sign*u,low+h,r+.028+d])
   }
   stone.box(top,low+2.214,z,.177,high-low-2.214,2*half,0x928678)
   b.box(top-sign*.1,low+2.204,z,.135,.108,2*half,trim)
@@ -404,6 +423,11 @@ function stair(b:Batch,slab:Batch,f:Bank){
       b.box(x+.374*k,h+.005,t,.081,.876,.082,silver)
       b.box(x+.37*k,h+.887,t,.088,.079,.094,0x9b2623)
     }
+  }
+  if(f.zone==='east')for(const v of [-1,1]){
+    const z=axis+v*run/2,x=f.bottom-.71
+    for(const k of [-1,1])b.box(x+k*.62,platformY,z,.041,.832,.04,0xc0c1ba)
+    b.box(x,platformY+.828,z,1.276,.043,.042,0xc0c1ba)
   }
   if(f.stairWidth){
     const edgeZ=f.z+f.half+.022
@@ -694,11 +718,30 @@ function printHall(group:Group){
   return ()=>{dispose();map.dispose()}
 }
 
+export function itisMallSign(c:CanvasRenderingContext2D,h:number,street:boolean){
+  const cell=h/2
+  signSymbol(c,'M',0,0,cell,cell)
+  c.save()
+  c.translate(cell+1,0)
+  stationName(c,0,cell,'Itäkeskus','Östra centrum',1023-cell)
+  c.restore()
+  c.fillStyle='#fffcf2';c.fillRect(0,cell,1024,cell)
+  signSymbol(c,'lift',0,cell,cell-1,cell)
+  signSymbol(c,'access',cell,cell,cell,cell)
+  c.fillStyle='#19273b';c.textAlign='left';c.textBaseline='middle'
+  c.font='bold 33px Arial';c.fillText('Vuosaari / Mellunmäki',2*cell+14,cell*1.27)
+  c.font='32px Arial';c.fillText('Nordsjö / Mellungsbacka',2*cell+14,cell*1.76)
+  if(street){
+    signSymbol(c,'→',1023-2*cell,cell,cell,cell)
+    c.fillStyle='#007ac9';c.fillRect(1024-cell,cell,cell,cell)
+    c.fillStyle='white';c.font='bold 53px Arial';c.fillText('D',1024-cell+17,cell*1.55)
+  }
+}
+
 function drawSigns(group:Group){
   const rows=6,h=144
   const map=paint(1024,rows*h,a=>{
-    stationName(a,0,85,'Itäkeskus','Östra centrum')
-    exitBoard(a,85,59,['','Metro','Tunnelbana'],'↑')
+    itisMallSign(a,h,false)
     exitBoard(a,3*h,h,['D','Tallinnanaukio','Revalsplan'],'↑')
     for(const i of [1,2,4,5]){
       const v=i*h,west=i===1||i===4,right=i===2
@@ -718,10 +761,10 @@ function drawSigns(group:Group){
   }
   // D at the street remains lettered; the guide repeats the metro name
   // without D on the inward ticket-hall face. Read each side independently.
-  const unlettered=[106.53,y+2.595,21.64] as Point,unletteredRight=[106.53,y+2.595,18.42] as Point
-  b.box(106.49,y+2.586,20.03,.064,.427,3.24,0x413b32)
-  sign(unlettered,unletteredRight,0)
-  sign([106.45,y+2.595,18.42],[106.45,y+2.595,21.64],3)
+  const base=y+2.35
+  b.box(106.49,base-.009,20.04,.148,.427,2.89,0x413b32)
+  sign([106.57,base,21.47],[106.57,base,18.61],0)
+  sign([106.41,base,18.61],[106.41,base,21.47],3)
   for(const [x,z,r,k] of directions){
     const p:Point=[x,y+2.33,z+k*2.35],q:Point=[x,y+2.33,z-k*2.35]
     sign(p,q,r)

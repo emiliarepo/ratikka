@@ -4,7 +4,7 @@ import {paint} from '../stations/finishes.js'
 import {signSymbol} from '../stations/wayfinding.js'
 import {doors,itisWorld,streetY} from './layout.js'
 import {derivedStreets,streetFaces,streetVerts} from './street-faces.js'
-import {windowBatch} from './halls.js'
+import {itisMallSign,windowBatch} from './halls.js'
 
 type Door='A'|'B'|'C'|'D'
 type Face=[number,number,number,number]
@@ -116,6 +116,7 @@ function mallEntrance(b:Batch,x:number,z:number){
     b.box(x+d,13.47,z-.584,.73,3.208,.058,0xc3cfcc)
     for(let i=1;i<5;i++)b.box(x+d,13.472+.638*i,z-.614,.738,.05,.058,steel)
   }
+  b.box(x+2.24,y+.149,z-.202,.059,2.191,.037,frame)
   b.box(x,14.352,z-.497,6.69,.122,.923,frame)
   for(const d of [-2.84,-1.43,0,1.43,2.84])b.box(x+d,14.32,z-.597,.196,.033,.195,0xffefd7)
   b.box(x,13.47,z-.238,4.35,.567,.125,frame)
@@ -123,34 +124,36 @@ function mallEntrance(b:Batch,x:number,z:number){
 
 function vestibuleSigns(group:Group,x:number,out:number,back:number){
   if(typeof document==='undefined')return ()=>{}
-  const map=paint(1024,896,p=>{
-    p.fillStyle='#dd261e';p.fillRect(0,0,1024,96)
-    p.fillStyle='#fffef3';p.fillRect(0,96,1024,56)
-    p.font='bold 72px Arial';p.fillText('M',11,78)
-    p.font='bold 57px Arial';p.fillText('Itäkeskus',96,74,341)
-    p.font='57px Arial';p.fillText('Östra centrum',437,74,575)
-    signSymbol(p,'lift',0,96,57,56);signSymbol(p,'access',59,96,57,56)
-    p.fillStyle='#0076b5';p.fillRect(965,96,59,56)
-    p.fillStyle='#fff';p.font='bold 43px Arial';p.fillText('D',978,139)
-    p.fillStyle='#1f2e39';p.font='bold 34px Arial';p.fillText('Vuosaari / Mellunmäki',132,136)
-    p.fillStyle='#0076b5';p.fillRect(0,152,1024,152)
-    p.fillStyle='#fff';p.font='bold 83px Arial';p.fillText('M   Metro   Tunnelbana    →',21,258,981)
+  const map=paint(1024,1408,p=>{
+    itisMallSign(p,152,true)
+    p.fillStyle='#fffcf4';p.fillRect(0,152,1024,152)
+    signSymbol(p,'M',0,152,152,152)
+    signSymbol(p,'→',872,152,152,152)
+    p.fillStyle='#162c40';p.font='bold 74px Arial';p.fillText('Metro   Tunnelbana',181,231,663)
     p.fillStyle='#576e76';p.fillRect(0,304,1024,592)
-    p.textAlign='center';p.font='bold 480px Arial'
-    for(const [i,t] of [...'itis'].entries()){
-      const u=[215,385,575,795][i]
-      p.fillStyle='#353336';p.fillText(t,u+15,801)
-      p.fillStyle=['#fda13a','#ed6c30','#dd3c4c','#be317a'][i];p.fillText(t,u,774)
+    p.textAlign='center';p.textBaseline='alphabetic'
+    function wordmark(x:number,y:number,scale:number){
+      p.font='bold '+480*scale+'px Arial'
+      for(const [i,t] of [...'itis'].entries()){
+        const u=x+[215,385,575,795][i]*scale
+        p.fillStyle='#353336';p.fillText(t,u+15*scale,y+27*scale)
+        p.fillStyle=['#fda13a','#ed6c30','#dd3c4c','#be317a'][i];p.fillText(t,u,y)
+      }
     }
+    wordmark(0,774,1)
+    p.fillStyle='#37454e';p.fillRect(0,896,1024,512)
+    p.fillStyle='#faf9ee';p.beginPath();p.arc(512,1152,230,0,Math.PI*2);p.fill()
+    wordmark(304,1213,.4)
   })
   const b=new Batch(itisWorld,map)
   function front(z:number,min:number,max:number,y:number,h:number,top:number,n:number){
     b.quad([max,y,z],[min,y,z],[min,y+h,z],[max,y+h,z],
-      0xffffff,undefined,1,(n-2)/896,1-(top+n-1)/896)
+      0xffffff,undefined,1,(n-2)/1408,1-(top+n-1)/1408)
   }
   front(out-.314,x-2.118,x+2.118,13.499,.509,0,152)
   front(back-.085,x-1.45,x+1.45,13.429,.317,152,152)
   front(out-.284,x-1.72,x+1.72,14.567,2.121,304,592)
+  front(out-.195,x+1.153,x+3.307,11.86,1.076,896,512)
   const dispose=b.finish(group)
   return ()=>{dispose();map.dispose()}
 }
@@ -192,6 +195,14 @@ function vestibuleShell(group:Group) {
   }
   skirt(r-.115*.5,back)
   skirt(l+.103*.5,18.45)
+  for(const [u,end] of [[r-.069,back],[l+.062,18.45]]){
+    const v=(z+end)*.5
+    b.box(u,bottom-.12,v,.055,.254,end-z,0x484c4e)
+    b.box(u,bottom+.136,v,.056,.025,end-z,0xd4cab8)
+    b.box(u,bottom+2.344,v,.062,.197,end-z,0x3e4547)
+    const n=Math.ceil((end-z)/1.16)
+    for(let i=0;i<=n;i++)b.box(u,bottom+.1,z+(end-z)*i/n,.073,2.351,.036,0x616668)
+  }
   b.box((r+106.49)*.5,top-.16,20.04,r-106.49,.14,3.02,0xaeaaa0)
   for(const zz of [18.52,21.56]){
     const t=zz
@@ -205,7 +216,9 @@ function vestibuleShell(group:Group) {
   b.box((l+r)*.5,bottom+.07,back,r-l,.153,.143,0x7d7e76)
   g.add([l,bottom+.208,back],[r,bottom+.208,back],[r,top-.19,back],[l,top-.19,back],0x769199)
   for(const k of [-1,0,1])b.box(x+k*1.09,bottom+.17,back,.058,top-bottom-.27,.101,0x505751)
-  b.box(x,bottom+2.45,back,r-l,.183,.123,0xdedacc)
+  b.box(x,bottom+2.45,back,r-l,.183,.123,0x3b4143)
+  for(const h of [1.01,1.086,2.311])b.box(x,bottom+h,back,r-l,.042,.093,0x777e81)
+  for(const k of [-1,1])b.box(x+k*.133,bottom+.838,back-.07,.043,.54,.041,0xcac9c1)
   const a=b.finish(group),d=g.finish(group),signs=vestibuleSigns(group,x,z,back)
   return ()=>{a();d();signs()}
 }

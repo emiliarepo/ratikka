@@ -2,7 +2,7 @@ import {exitBoard,stationName,signSymbol} from '../stations/wayfinding.js'
 import {nameplate,paint} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import type {Group} from 'three'
-import {banks,lifts,liftDepth,liftWidth,itisMallSides,itisWorld,platformY,railY,streetY,ceilingY,shoulderY,westPlatformEdge,wellStart} from './layout.js'
+import {banks,lifts,liftOpening,itisMallSides,itisWorld,platformY,railY,streetY,ceilingY,shoulderY,westPlatformEdge,wellStart} from './layout.js'
 import {paving,stoneFinish,stoneUV} from './halls.js'
 
 const iron=0x433934,chrome=0xc0c1ba
@@ -11,8 +11,9 @@ const bay=7.58
 const piers=Array.from({length:18},(_,i)=>-44.9+bay*i)
 const columns=piers.flatMap(x=>{
   const displayBay=x>22&&x<25
-  const centre=x>8&&x<61&&!displayBay
-  return [[x,centre?3.78:5.93],[x,displayBay?20.12:19.25]]
+  const east=[x,displayBay?20.12:19.25]
+  if(Math.abs(x-banks.eastW.bottom)<2)return [east]
+  return [[x,x>8&&!displayBay?3.78:5.93],east]
 })
 const seats=[[10.15,3.78],[24.9,3.78],[55.2,3.78],[10.15,20.13],[16.77,20.13],[39.24,20.13],[47.34,20.13],[55.13,20.13]]
 const vendingSites=[[20.62,3.78],[43.32,3.78],[28.27,20.02]]
@@ -54,7 +55,9 @@ function column(b:Batch,stone:Batch,x:number,z:number,h:number,high:boolean){
     const ring=(y:number,e:number,r:number,color:number,lo:number,hi:number)=>
       b.quad(p(i,y,r),p(i+1,y,r),p(i+1,e,r),p(i,e,r),color,[s*lo,t*lo,t*hi,s*hi])
     ring(a,a+.047,.411,0x928573,.54,.8)
-    ring(a+.047,d-.023,.41,0xe4ddda,.75,1.12)
+    ring(a+.047,a+.25,.41,0xc1b3a5,.47,.71)
+    ring(a+.25,a+.92,.41,0xd4c9bd,.66,.97)
+    ring(a+.92,d-.023,.41,0xc8d1d2,.95,1.18)
     ring(d-.023,d,.412,0x958870,.58,1.55)
     stone.quad(p(i,d,.4),p(i+1,d,.4),p(i+1,h,.4),p(i,h,.4),0xcabead,[.68+.21*s,.68+.21*t,.25,.25])
   }
@@ -110,7 +113,7 @@ function tiledBrick(b:Batch,wall:Batch,a:number,e:number,z:number,ceil:number){
   b.box((a+e)/2,shoulderY,z-k*.103,e-a,ceil-shoulderY,.18,0x524a43)
   for(let x=a;x<e;x+=3.79){
     const u=Math.min(e,x+3.79),h=y+2.32,l=.94+.09*Math.sin(x*57)
-    const color=wall===b?0xb3623f:0xffffff
+    const color=wall===b?0x984d34:0xe6d6c9
     wall.quad([x,base,z],[u,base,z],[u,h,z],[x,h,z],color,[.49*l,.53*l,1.08*l,l])
     wall.quad([x,h,z],[u,h,z],[u,ceil,z],[x,ceil,z],color,[l,1.08*l,.18*l,.18*l])
   }
@@ -281,23 +284,31 @@ function vending(b:Batch,x:number,z:number){
 /** Station shoulder only: beneath both running beds and the platform edge,
  * bounded by the existing slab and outward retaining side. Native rail and
  * approach lining are separate surfaces. No secondary track or threshold. */
-function ballastShoulder(b:Batch,a:number,e:number,l:number,r:number,high:boolean){
-  b.quad([a,shoulderY,l],[e,shoulderY,l],[e,shoulderY,r],[a,shoulderY,r],
-    0x494647,[.75,.8,.93,.8])
-  const nx=Math.ceil((e-a)/(high?.53:.84)),nz=Math.ceil((r-l)/(high?.47:.79))
-  const dx=(e-a)/nx,dz=(r-l)/nz
-  const hash=(i:number,j:number,k:number)=>{
-    const x=Math.sin(i*84.171+j*137.713+k*18.203)*43758.5457
-    return x-Math.floor(x)
+function ballastShoulder(group:Group,b:Batch){
+  const gravel=typeof document==='undefined'?undefined:paint(512,512,c=>{
+    let seed=5011
+    const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+    c.fillStyle='#322e2b';c.fillRect(0,0,512,512)
+    for(let i=0;i<6300;i++){
+      const x=noise()*512,y=noise()*512,w=3+noise()*8,h=3+noise()*7
+      c.fillStyle=['#655e53','#655f59','#564e47','#91897c','#504f4c'][i%5]
+      c.beginPath();c.moveTo(x-w,y);c.lineTo(x-w*.4,y-h)
+      c.lineTo(x+w,y-h*.33);c.lineTo(x+w*.6,y+h);c.fill()
+      c.fillStyle='#f0dac955';c.fillRect(x-w*.43,y-h,1+w*.57,1.6)
+    }
+  })
+  const batch=gravel?new Batch(itisWorld,gravel):b,a=-45.88,e=88.14
+  for(const [l,r] of [[-6.67,1.35],[6.99,17.33]]){
+    batch.quad([a,shoulderY,l],[e,shoulderY,l],[e,shoulderY,r],[a,shoulderY,r],
+      gravel?0xc2c3c6:0x494647,[.75,.8,.93,.8],(e-a)/2.69,(r-l)/2.69)
   }
-  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
-    const u=a+dx*(i+.22+hash(i,j,0)*.56),v=l+dz*(j+.22+hash(i,j,1)*.56)
-    const w=dx*(.10+hash(i,j,2)*.10),h=dz*(.10+hash(i,j,3)*.10)
-    const tint=.69+hash(i,j,4)*.36
-    const y=shoulderY+.003+hash(i,j,5)*.003
-    b.quad([u-w,y,v],[u,y,v-h],[u+w,y,v+.15*h],[u,y,v+h],
-      i%3===0?0x767370:0x5c595a,[tint,tint*.87,tint,tint*1.08])
+  for(const x of [a,e]){
+    const top=railY+.05
+    batch.quad([x,shoulderY,7],[x,shoulderY,13.05],[x,top,13.05],[x,top,7],
+      gravel?0xa2978d:0x524a43,[.51,.52,.78,.87],2.25,.23)
   }
+  const dispose=gravel?batch.finish(group):undefined
+  return ()=>{dispose?.();gravel?.dispose()}
 }
 
 function dWellBacking(b:Batch){
@@ -339,9 +350,14 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
   if(brick)finish.push(()=>brick.dispose())
   if(tile)finish.push(()=>tile.dispose())
   const wells=Object.values(banks)
-  const shadows=[...seats,...vendingSites,...cases,...columns.filter(([x,z])=>
-    !wells.some(f=>Math.abs(z-f.z)<f.half+.61&&(x-f.top)*(x-f.bottom)<0)),
-    ...lifts.map(({x,z})=>[x,z])]
+  const holes=wells.map(f=>[
+    f.zone==='mall'?f.bottom-.15:wellStart(f),Math.max(f.top,f.bottom),f.z-f.half-.02,f.z+f.half+.02,
+  ])
+  for(const l of lifts)holes.push(liftOpening(l,0))
+  const holeAt=(x:number,z:number,w:number,h:number)=>
+    holes.some(([a,e,l,r])=>x-w/2<e&&x+w/2>a&&z-h/2<r&&z+h/2>l)
+  const supports=columns.filter(([x,z])=>!holeAt(x,z,1.98,.86))
+  const shadows=[...seats,...vendingSites,...cases,...supports,...lifts.map(({x,z})=>[x,z])]
   for(const f of wells){
     const count=Math.ceil(Math.abs(f.top-f.bottom))
     for(let i=0;i<count;i++){
@@ -355,22 +371,32 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
       const edge=west?westPlatformEdge(x):f
       return boarding?.(west?'west':'east',x,edge)??edge
     }
-    const point=(x:number,z:number):Point=>[x,y,z]
     const deck=tile?new Batch(itisWorld,tile,undefined,([x,,z])=>[(x+z)/3.96,(x-z)/3.96]):b
     const n=Math.ceil((e-a)/.45)
     const strips=west?15:9
-    for(let i=0;i<n;i++){
-      const lo=a+(e-a)*i/n,hi=a+(e-a)*(i+1)/n
-      const left=front(lo),right=front(hi)
+    const shafts=lifts.filter(l=>l.deck===(west?1:0)).map(l=>liftOpening(l,-1))
+    const joints=Array.from({length:n+1},(_,i)=>a+(e-a)*i/n)
+    for(const [from,to] of shafts)joints.push(from,to)
+    joints.sort((a,b)=>a-b)
+    for(let i=1;i<joints.length;i++){
+      const lo=joints[i-1],hi=joints[i],left=front(lo),right=front(hi)
+      const shaft=shafts.find(([start,end])=>lo>=start&&hi<=end)
       const inShade=shadows.filter(([x])=>Math.abs(x-lo)<2)
       const light=([x,,z]:Point)=>{
         const glow=west?Math.min(Math.abs(z-.34),Math.abs(z-5.98)):Math.abs(z-17.42)
         const shadow=inShade.reduce((sum,[u,v])=>sum+.72*Math.exp(-((x-u)**2*.69+(z-v)**2*2)),0)
         return (.87+.18*Math.cos(x*1.25)**2+.61*Math.exp(-glow*glow*.82)-Math.min(shadow,.7))
       }
-      const band=(l:number,r:number,t:number,u:number,tone:number,batch:Batch)=>{
-        const q=[point(lo,l),point(hi,r),point(hi,u),point(lo,t)] as const
-        batch.quad(...q,tone,q.map(light))
+      const band=(l:number,r:number,t:number,u:number,tone:number,batch:Batch,h=y)=>{
+        function span(a:number,b:number,c:number,d:number){
+          if(a>=c&&b>=d)return
+          const q:[Point,Point,Point,Point]=[[lo,h,a],[hi,h,b],[hi,h,Math.max(d,b)],[lo,h,Math.max(c,a)]]
+          batch.quad(...q,tone,q.map(light))
+        }
+        if(!shaft)return span(l,r,t,u)
+        const [,,near,far]=shaft
+        span(l,r,Math.min(t,near),Math.min(u,near))
+        span(Math.max(l,far),Math.max(r,far),t,u)
       }
       const back=west?g-.84:g
       band(left,right,left+.732,right+.732,0xa99e90,slab)
@@ -388,13 +414,12 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
         face(shoulderY,y-.155,0x514742)
         face(y-.155,y,0xb7b0a5)
       }
-      b.quad([lo,y-.012,left],[hi,y-.012,right],[hi,y-.012,g],[lo,y-.012,g],0x60594f)
+      band(left,right,g,g,0x60594f,b,y-.012)
     }
     if(deck!==b)finish.push(deck.finish(group))
   }
 
-  ballastShoulder(b,-45.88,88.14,-6.67,1.35,high)
-  ballastShoulder(b,-45.88,88.14,6.99,17.33,high)
+  finish.push(ballastShoulder(group,b))
   dWellBacking(b)
   b.box(77.78,shoulderY,22.07,20.72,y-shoulderY,3,0x736b60)
   b.box(66.55,shoulderY,22.07,1.74,y-shoulderY,3,0x736b60)
@@ -404,12 +429,6 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
   paving(b,y,65.83,68.25,20.56,23.5,0xcac1b2)
 
   const lo=-48,hi=91,zl=-6.93,zr=21.4
-  const holes=wells.map(f=>[
-    f.zone==='mall'?f.bottom-.15:wellStart(f),Math.max(f.top,f.bottom),f.z-f.half-.02,f.z+f.half+.02,
-  ])
-  for(const l of lifts)holes.push([l.x-liftDepth,l.x+liftDepth,l.z-liftWidth,l.z+liftWidth])
-  const holeAt=(x:number,z:number,w:number,h:number)=>
-    holes.some(([a,e,l,r])=>x-w/2<e&&x+w/2>a&&z-h/2<r&&z+h/2>l)
   function cuts(a:number,e:number,idx:number){
     return [...new Set([a,e,...holes.flatMap(f=>f.slice(idx,idx+2).filter(t=>t>a&&t<e))])].sort((a,b)=>a-b)
   }
@@ -441,11 +460,11 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
   for(let x=lo;x<hi;x+=.164)b.box(x,y-.88,-6.395,.044,1.31,.063,0xa8a295)
   for(const z of [.34,5.98,17.42,20]){
     for(let x=lo+1.3;x<hi-1;x+=2.52){
-      if(!holeAt(x,z,2.56,.37))fluorescent(b,x,z,ceil-.654,high)
+      if(holeAt(x,z,2.56,.37)||supports.some(([u,v])=>Math.abs(u-x)<1.674&&Math.abs(v-z)<.516))continue
+      fluorescent(b,x,z,ceil-.654,high)
     }
   }
-  for(const [x,z] of columns){
-    if(holeAt(x,z,1.98,1.22))continue
+  for(const [x,z] of supports){
     column(b,slab,x,z,ceil-.31,high)
     if(x<8||x>61||z===5.93)continue
     const bin=(i:number,h:number,r:number):Point=>[x+Math.sin(i*Math.PI/8)*r,y+h,z-.48+Math.cos(i*Math.PI/8)*r]
