@@ -72,7 +72,7 @@ import {DutyTable,dutyRoutes} from '../core/duties.js'
 import {fitBridges} from '../bridges/index.js'
 import {createSoundscape} from '../audio/index.js'
 import {stopCalls} from '../audio/speech.js'
-import {createSky,type SkyTime} from './weather.js'
+import {createSky,type Sky,type SkyTime} from './weather.js'
 import {createLighting} from './lighting.js'
 import {CityView} from './city.js'
 import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
@@ -116,6 +116,27 @@ const SEASON_WIND:Record<SkyTime['season'],number>={spring:1,summer:.88,autumn:1
 function seasonalWind(season:SkyTime['season'],weather:SkyTime['weather'],t:number){
   const base=WEATHER_WIND[weather]*SEASON_WIND[season]
   return Math.max(.15,Math.min(1.35,base+.12*Math.sin(t*.19)*Math.sin(t*.07)))
+}
+
+type RideSurface='full'|'warm'|'hidden'
+
+export function drawEnclosedMetro(scene:T.Scene,root:T.Group,sky:Pick<Sky,'sun'|'fill'>,
+  layers:Pick<CityView['layers'],'objects'|'landmarks'>,shadow:Pick<T.WebGLShadowMap,'autoUpdate'|'needsUpdate'>,draw:()=>void){
+  const children=scene.children,{autoUpdate,needsUpdate}=shadow
+  const {objects,landmarks}=layers,props=objects.visible,places=landmarks.visible
+  // Limit both matrix traversal and submission without reparenting the
+  // shared actors. Optics also reads the street lamp layers directly.
+  scene.children=[sky.sun,sky.sun.target,sky.fill,root]
+  objects.visible=landmarks.visible=false
+  shadow.autoUpdate=shadow.needsUpdate=false
+  try{draw()}
+  finally{
+    scene.children=children
+    objects.visible=props
+    landmarks.visible=places
+    shadow.autoUpdate=autoUpdate
+    shadow.needsUpdate=needsUpdate
+  }
 }
 
 export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,makeStreetPortals?:StreetPortalFactory,publicStreet?:NativeStreetActivation){
@@ -594,10 +615,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     frame(dt,{},true,!!doorEye)
     return true
   }
-  function frameSharedMetroRide(dt:number,clock:number,eye:T.PerspectiveCamera){
+  function frameSharedMetroRide(dt:number,clock:number,eye:T.PerspectiveCamera,surface:RideSurface='full'){
     if(!game.shareWalk(clock,undefined,undefined,eye.position))return false
     if(camera!==eye)camera.copy(eye,false)
-    frame(dt,{},true,true,true)
+    frame(dt,{},true,true,surface)
     return true
   }
   /** Source-only manual renderer interface. No default or app launcher
@@ -615,7 +636,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return true
   }
   function endSharedMetroCab(owner:MetroSurfaceLease){return game.releaseMetroSurface(owner)}
-  function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard=false){
+  function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface){
     if(game.metroSurfaceActive&&!metroEye)return // An ordinary frame cannot steal this cab's eye or tick.
     if(adaptive){
       const ratio=cadence.sample(dt)
@@ -662,8 +683,20 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     camera.getWorldDirection(forward)
     // The camera can fly across a covered area while the timetable is paused.
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,menu,lens.bird?.sunset),elapsed)
+    const coarse=pointer.matches
+    const quality=settings.optics===false||(coarse&&settings.quality<2)?0:settings.quality
     const p=camera.position
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
+    if(metroNetwork&&onBoard&&onBoard!=='full'){
+      if(onBoard==='warm')city.update(camera,forward,ctx,heavyAdvance)
+      lastMirror=false
+      lastShadowChanged=-1
+      sound.speaking(0)
+      updateSound(step,wet,false)
+      drawEnclosedMetro(scene,metroNetwork.root,sky,city.layers,display.shadowMap,()=>optics.render(ctx,quality))
+      tick++
+      return
+    }
     const mirror=settings.reflections&&wet
     city.update(camera,forward,ctx,heavyAdvance)
     ;(localCorridor?.hertsi??sourceHertsi)?.updateResident(city.ground.tiles)
@@ -696,7 +729,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     rainlight.update(ctx,settings.quality,settings.reflections,heavyAdvance||tileBuilt)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
-    const coarse=pointer.matches
     const mirrorStride=mirrorMoved?(coarse?(settings.quality===2?7:9):(settings.quality===2?6:7)):(coarse?20:18)
     const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
     sky.reflect(camera,mirror,drawMirror,mirrorHide)
@@ -744,22 +776,24 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
-    optics.render(ctx,settings.optics===false||(coarse&&settings.quality<2)?0:settings.quality)
+    optics.render(ctx,quality)
     tick++
-    if(!menu&&!lens.bird){
-      let close=null,distance=1e3
-      if(game.walking||metroCab){
-        for(const v of fleet.visible)if(v.dist<distance*distance){close=v;distance=Math.sqrt(v.dist)}
-      }else distance=Math.hypot(game.pose.x-p.x,game.pose.z-p.z)
-      const t=game.walking||metroCab?close?.entry:game.train
-      const route=close?.train.route??game.route
-      ctx.watery=wet?.83:.04
-      sound.update({...ctx,stock:game.walking||metroCab?close?.entry.stock:game.stock,dt:step,view:game.walking||metroCab?'walk':game.view==='cab'?'cab':
-        game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t&&'traction' in t&&typeof t.traction==='number'?t.traction||0:0,
-        brake:t&&'brake' in t&&typeof t.brake==='number'?t.brake||0:0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
-        bridge:!!(t&&route.bridgeAt(t.s)),walking:game.pace,distance,
-        volume:settings.volume*(settings.effects??1),muted:settings.muted,watery:wet?.83:.04,city:p.x<670?.93:p.x>4100?.48:.23})
-    }
+    if(!menu&&!lens.bird)updateSound(step,wet,true)
+  }
+  function updateSound(step:number,wet:boolean,streetFleet:boolean){
+    const p=camera.position,metroCab=game.metroSurfaceActive
+    let close=null,distance=1e3
+    if(game.walking||metroCab){
+      if(streetFleet)for(const v of fleet.visible)if(v.dist<distance*distance){close=v;distance=Math.sqrt(v.dist)}
+    }else distance=Math.hypot(game.pose.x-p.x,game.pose.z-p.z)
+    const t=game.walking||metroCab?close?.entry:game.train
+    const route=close?.train.route??game.route
+    ctx.watery=wet?.83:.04
+    sound.update({...ctx,stock:game.walking||metroCab?close?.entry.stock:game.stock,dt:step,view:game.walking||metroCab?'walk':game.view==='cab'?'cab':
+      game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t&&'traction' in t&&typeof t.traction==='number'?t.traction||0:0,
+      brake:t&&'brake' in t&&typeof t.brake==='number'?t.brake||0:0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
+      bridge:!!(t&&route.bridgeAt(t.s)),walking:game.pace,distance,
+      volume:settings.volume*(settings.effects??1),muted:settings.muted,watery:wet?.83:.04,city:p.x<670?.93:p.x>4100?.48:.23})
   }
   resize()
   progress(.65)
