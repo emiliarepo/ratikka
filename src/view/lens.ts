@@ -178,7 +178,7 @@ export class Lens{
       if(g.standing||mode==='saloon'&&fleet.player.seats?.[g.seat]){
         vertical=this.passenger.update(cam,g,fleet.player,dt,opts.reduced,vertical,this.yaw,this.pitch,!!touch)
         if(g.standing&&g.rider&&!opts.reduced){
-          const gait=this.bob.sample(dt,g.velocity.x,g.velocity.z,g.rider.bearing,opts.reduced,this.cut,.55)
+          const gait=this.bob.sample(dt,g.velocity.x,g.velocity.z,g.rider.bearing,opts.reduced,this.cut,.55,false)
           cam.position.addScaledVector(desired.set(gait.side,gait.y,0).applyQuaternion(cam.quaternion),1)
           cam.rotateZ(gait.roll)
           cam.rotateX(gait.pitch)
