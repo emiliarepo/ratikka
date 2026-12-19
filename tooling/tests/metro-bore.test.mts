@@ -5,7 +5,7 @@ import {test} from 'node:test'
 import * as T from 'three'
 import {readMetro} from '../web/metrosilta/data.js'
 import {createMetrosilta} from '../web/metrosilta/index.js'
-import {createBores} from '../web/metro/bore/index.js'
+import {compiledBoreRail,createBores} from '../web/metro/bore/index.js'
 import {alignment,type Direction} from '../web/metro/bore/alignment.js'
 import {createM300} from '../web/metro/m300/index.js'
 import type {Station} from '../web/metro/stations/index.js'
@@ -33,6 +33,48 @@ test('both railheads continue through an open island and the bore closes beyond 
   bore.update({x:0,y:2,z:0})
   assert.ok(bore.group.children.some(c=>c.visible))
   bore.dispose()
+  assert.equal(bore.group.children.length,0)
+})
+
+test('a cold camera jump builds both tracks in view, reuses them and releases only built geometry',()=>{
+  const routes:Direction[]=[
+    {id:0,points:[[0,0,0,0],[1440,1440,0,0]],stops:[]},
+    {id:1,points:[[0,1440,0,8],[1440,0,0,8]],stops:[]},
+  ]
+  const stations:Station[]=[]
+  const bore=createBores(routes,stations,'light',undefined,'visible')
+  const move=(x:number,y=2)=>bore.update({x,y,z:0})
+  const meshes=()=>{
+    const result:T.Mesh[]=[]
+    bore.group.traverse(obj=>{if(obj instanceof T.Mesh)result.push(obj)})
+    return result
+  }
+  assert.equal(meshes().length,0)
+  move(1100,15)
+  assert.equal(meshes().length,0)
+  move(1100)
+  const first=meshes()
+  assert.ok(first.length>0)
+  for(const [dir,s] of [[0,1100],[1,340]] as const){
+    const rail=compiledBoreRail(bore,routes,stations,dir,s)
+    assert.ok(rail?.group.visible)
+    const ray=new T.Raycaster(new T.Vector3(1100,2,8*dir+.762),new T.Vector3(0,-1,0))
+    assert.ok(Math.abs(ray.intersectObject(rail.group)[0].distance-2)<.005)
+  }
+  assert.equal(compiledBoreRail(bore,routes,stations,0,200),undefined)
+  move(200)
+  assert.ok(first.every(m=>!m.parent?.visible))
+  assert.ok(compiledBoreRail(bore,routes,stations,0,200)?.group.visible)
+  move(1100)
+  assert.deepEqual(meshes().filter(m=>m.parent?.visible),first)
+  const all=meshes()
+  let disposed=0
+  for(const mesh of all)mesh.geometry.addEventListener('dispose',()=>disposed++)
+  bore.dispose()
+  move(650)
+  bore.dispose()
+  assert.equal(disposed,all.length)
+  assert.equal(compiledBoreRail(bore,routes,stations,0,1100),undefined)
   assert.equal(bore.group.children.length,0)
 })
 

@@ -121,7 +121,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   if(easternCity)stations.obstacles.push(...easternCity.obstacles)
   if(stage.city.kalasatama)stations.obstacles.push(...stage.city.kalasatama.obstacles)
   if(stage.city.kulosaari)stations.obstacles.push(...stage.city.kulosaari.obstacles)
-  const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket)
+  const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket,stage.localCorridor?.manualSeal?'all':'visible')
   const crowd=createCrowd(data.stations,[
     ...stations.obstacles,...(easternCity?.crowdObstacles??[]),...(stage.city.kalasatama?.crowdObstacles??[]),
   ],quality,seed,service.throughService?places:[])
