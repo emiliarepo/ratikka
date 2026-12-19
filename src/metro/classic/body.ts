@@ -1,6 +1,6 @@
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch,Finish} from '../../tram/geometry.js'
-import {signUV} from '../m300/model.js'
+import {signUV,printSide,bicycle} from '../m300/finishes.js'
 import {bogies,coupler} from '../m300/gear.js'
 
 export const sides=[-1,1]
@@ -12,11 +12,6 @@ function corners(w:number,h:number,r:number){
     const i=j%16, angle=(Math.floor(i/4)+i%4/3)*Math.PI/2
     return [(i<4||i>=12?1:-1)*(w/2-r)+r*Math.cos(angle),(i<8?1:-1)*(h/2-r)+r*Math.sin(angle)]
   })
-}
-
-export function printSide({strip}:Batch,side:number,y:number,z:number,w:number,h:number,uv:[number,number,number,number],distance=1.6){
-  const row=(dy:number):Point[]=>sides.map(dir=>[side*distance,y+dy,z-side*dir*w/2])
-  strip(white,row(-h/2),row(h/2),'print',uv)
 }
 
 export function windowPane({strip}:Batch,side:number,z:number,width:number,modern:boolean,near:boolean,door=false,cab=false){
@@ -45,23 +40,7 @@ export function markings(kit:Batch,side:number,i:number,modern:boolean,z:number,
   printSide(kit,side,modern?3.11:1.56,modern?9.96:-9.69,.34,.17,signUV(i))
   if (!near)return
   printSide(kit,side,1.56,modern?-9.74:-9.02,.451,.144,[0,.50,167/768,312/512])
-  if(modern)return
-  const dot=(u:number,v:number)=>{
-    const row=(dy:number):Point[]=>sides.map(a=>[side*1.6,1.715+v+dy,z+u+a*.023])
-    kit.strip(white,row(-.021),row(.021))
-  }
-  for(const a of [-.40,.40]){
-    for(let n=0;n<18;n++)dot(a+.25*Math.cos(n*Math.PI/9),.25*Math.sin(n*Math.PI/9))
-  }
-  for(let n=0;n<7;n++){
-    const f=n/7
-    dot(-.40+.40*f,0)
-    dot(.4-.19*f,.52*f)
-    dot(-.4+.59*f,.31*f)
-    dot(-.21*f,.56*f)
-    dot(.22-.42*f,.31)
-  }
-  for(let n=0;n<4;n++){dot(-.31+.062*n,.54);dot(.15+.06*n,.52)}
+  if(!modern)bicycle(kit,side,z)
 }
 
 export function face(kit:Batch,modern:boolean,near:boolean,i:number,front:number){

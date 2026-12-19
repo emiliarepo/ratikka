@@ -1,6 +1,7 @@
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch} from '../../tram/geometry.js'
 import {stockGeometry,type ClassicStock} from '../stock.js'
+import {seatShell} from '../m300/model.js'
 import {classicRows} from './geometry.js'
 import {sides,chrome,rubber,charcoal} from './body.js'
 
@@ -54,21 +55,7 @@ export function saloon({box,rod,strip}:Batch,stock:ClassicStock,doors:number[],e
       box(modern?0x737776:0x716e67,x,1.303,z,.764,.397,.38,'glow')
       if(!modern)for(let i=-3;i<=3;i++)box(0x393834,side*.575,1.267,z+i*.034,.012,.203,.012,'glow')
       box(0x554e49,x,1.389,z,w-.027,.108,.445,'glow')
-      const contour=[
-        [-.245,.84],[-.273,1.00],[-.267,1.04],[-.228,1.055],[-.193,1.02],
-        [-.176,.701],[-.144,.564],[-.078,.511],[.17,.515],[.224,.545],
-        [.26,.518],[.258,.454],[.226,.415],[-.17,.415],[-.24,.47],[-.245,.84],
-      ]
-      const row=(r:number):Point[]=>contour.map(([a,b])=>[x+side*w*r,1.10+b,z+dir*a])
-      for(const k of (modern?[-.25,.25]:[0])){
-        const h=modern?.244:.5
-        const l=row(k-h),r=row(k+h)
-        strip(shell,l,r,'glow')
-        for(const edge of [l,r]){
-          const ix=[0,1,2,3,4,5,6,7,8,9,10]
-          strip(0xe83e13,ix.map(i=>edge[i]),[15,0,0,0,0,0,14,13,12,11,11].map(i=>edge[i]),'glow')
-        }
-      }
+      seatShell(strip,x,z,dir,w,modern)
       if(j>0&&dir>0&&j!==2&&j!==8)continue
       const u=z-dir*.255,vertical=side*.541
       support([side*.606,2.244,u],[side*1.415,2.244,u])

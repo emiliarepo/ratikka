@@ -1,3 +1,4 @@
+import {bicycle,printSide,signUV,type Materials} from './finishes.js'
 import type {MetroStock,StockGeometry} from '../stock.js';
 import {m300CabLayout as cabLayout} from './cab-layout.js';
 import {bogies,coupler} from './gear.js';
@@ -12,208 +13,24 @@ const orange = 0xff4c15,
   pane = 0x28414d,
   white = 0xfaffff;
 const sides = [-1, 1];
-export function signUV(i:number):[number,number,number,number]{
-  return [(320+i*112)/768,.50,(432+i*112)/768,312/512]
-}
 
-export function finishes(near: boolean,stock:MetroStock = 'M300') {
-  const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas');
-  if (canvas) {
-    canvas.width = 768;
-    canvas.height = 512;
+export function seatShell(strip:Batch['strip'],x:number,z:number,dir:number,w:number,split=false){
+  const contour=[
+    [-.245,.84],[-.273,1.00],[-.267,1.04],[-.228,1.055],[-.193,1.02],
+    [-.176,.701],[-.144,.564],[-.078,.511],[.17,.515],[.224,.545],
+    [.26,.518],[.258,.454],[.226,.415],[-.17,.415],[-.24,.47],[-.245,.84],
+  ]
+  const row=(r:number):T.Vector3Tuple[]=>contour.map(([a,b])=>[x+w*r,1.10+b,z+dir*a])
+  for(const k of (split?[-.25,.25]:[0])){
+    const h=split?.244:.5
+    const l=row(k-h),r=row(k+h)
+    strip(0xff4b19,l,r,'glow')
+    for(const edge of [l,r]){
+      const ix=[0,1,2,3,4,5,6,7,8,9,10]
+      strip(0xe83e13,ix.map(i=>edge[i]),[15,0,0,0,0,0,14,13,12,11,11].map(i=>edge[i]),'glow')
+    }
   }
-  const map = canvas ? new T.CanvasTexture(canvas) : new T.Texture();
-  map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 4;
-  const attrs = { side: T.DoubleSide, vertexColors: true };
-  const paint = new T.MeshPhongMaterial({ ...attrs, shininess: 42, specular: 0x303338 });
-  const glass = near
-    ? new T.MeshPhongMaterial({
-        ...attrs,
-        transparent: true,
-        opacity: 0.26,
-        depthWrite: false,
-        shininess: 95,
-        specular: 0x9daeae,
-      })
-    : paint;
-  glass.forceSinglePass = true;
-  if (near) glass.onBeforeCompile = (shader) => {
-    shader.vertexShader = 'varying vec3 paneView;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `
-      #include <begin_vertex>
-      vec3 eye = -modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-      bool outside = abs(position.x) > 1.49 && eye.x * sign(position.x) > 1.6
-        || abs(position.z) > 10.25 && eye.z * sign(position.z) > 10.78;
-      paneView = outside ? eye - position : vec3(0.);
-      `,
-    );
-    shader.fragmentShader = 'varying vec3 paneView;\n' + shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-      if (dot(paneView,paneView) > .001) {
-        float rise = normalize(paneView).y;
-        float grazing = 1. - abs(dot(normal,normalize(vViewPosition)));
-        outgoingLight *= .5 + smoothstep(-.06,.02,-rise);
-        outgoingLight += vec3(.022, .032, .046) * (1.-smoothstep(.0,.038,abs(rise+.061)));
-        diffuseColor.a = .67 + .28 * grazing;
-      }
-      #include <opaque_fragment>
-      `,
-    );
-  };
-  const glow = new T.MeshBasicMaterial(attrs);
-  const lining = 'varying vec3 liningPoint; varying float mirroredStrip; varying vec3 reflected;\n';
-  glow.onBeforeCompile = (shader) => {
-    shader.vertexShader = lining + shader.vertexShader.replace(
-      '#include <color_vertex>',
-      `
-   #include <color_vertex>
-   liningPoint = position;
-   vec3 localEye = -modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-   reflected = reflect(normalize(position-localEye), normal);
-   float path = 2.09 / max(.3, localEye.y - 1.1);
-   mirroredStrip = position.x + (position.x - localEye.x) * path;
-   float ambient = .81 + .13 * normal.y + .08 * normal.x;
-   float pool = .92 + .08 * cos(position.z * 1.8);
-   vColor.rgb *= position.y > 3.15 || position.y < 1.65 && abs(position.z) > 10.67
-    ? 1. : ambient * pool * (.76 + .24 * smoothstep(1.1, 2.45, position.y));
-  `,
-    );
-    shader.fragmentShader = lining + shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-      float x = abs(liningPoint.x), y = liningPoint.y;
-      float lamp = .94 + .06 * cos(liningPoint.z * 1.9);
-      if (abs(y - 1.10) < .002) {
-        float openFloor = 1. - smoothstep(.26, .8, x);
-        float highlight = 1. - smoothstep(.01, .59, abs(abs(mirroredStrip)-1.01));
-        outgoingLight *= .33 + .51 * openFloor;
-        outgoingLight += vec3(.092, .083, .066) * openFloor * highlight * lamp;
-      } else if (abs(y - 3.251) < .002 && x < .58) {
-        outgoingLight *= .48 + .26 * x;
-        outgoingLight += vec3(.36, .34, .3) * lamp * (1. - smoothstep(0., .076, abs(x - .46)));
-      } else if (y > 1.15 && y < 3.175 && abs(liningPoint.z) < 10.67) {
-        outgoingLight *= lamp * (.7 + .30 * smoothstep(1.15, 2.25, y));
-        float seat = smoothstep(.34,.52,outgoingLight.r - outgoingLight.g);
-        float steel = smoothstep(.18,.36,outgoingLight.g) * step(outgoingLight.r,outgoingLight.b);
-        float stripX = liningPoint.x + reflected.x * (3.19-y) / max(.035,reflected.y);
-        float light = 1. - smoothstep(.02,.23,abs(abs(stripX)-1.01));
-        float edge = 1. - smoothstep(.015,.22,abs(reflected.z-.54));
-        outgoingLight += (lamp * light * .33 + edge * .19) * (seat + steel);
-        outgoingLight *= 1. - steel * .37 * smoothstep(.25,.68,abs(reflected.x));
-      }
-      #include <opaque_fragment>
-      `,
-    );
-  };
-  const materials = { paint, glass, glow, print: new T.MeshBasicMaterial({ ...attrs, map, alphaTest: .39 }) };
-  function setDestination(line: string, fi: string, sv: string) {
-    const c = canvas?.getContext('2d');
-    if (!c) return;
-    c.fillStyle = stock==='M100'?'#0c1722':'#11191e';
-    c.fillRect(0,0,768,256);
-    c.textBaseline='middle';
-    c.fillStyle='#f8fdff';
-    c.shadowColor=stock==='M100'?'#9cbcff':'#d0e7ff';
-    c.shadowBlur=stock==='M300'?3:18;
-    c.font='bold 157px Arial';
-    c.fillText(line,12,100,154);
-    c.font='bold 96px Arial';
-    c.fillText(fi.toUpperCase(),182,54,566);
-    c.fillText(sv.toUpperCase(),182,145,566);
-    c.shadowBlur=0;
-    c.fillStyle='rgba(16, 32, 54, .65)';
-    const grid=stock==='M100'?8:6;
-    for(let i=grid;i<768;i+=grid)c.fillRect(i,0,1.3,200);
-    for(let i=grid;i<200;i+=grid)c.fillRect(0,i,768,1.3);
-    c.clearRect(0,200,768,56);
-    c.fillStyle='white';
-    c.strokeStyle='white';
-    c.lineWidth=2;
-    c.beginPath();
-    c.arc(35,228,17,0,Math.PI*2);
-    c.stroke();
-    for(let k=0;k<8;k++){
-      c.beginPath();
-      c.arc(35+21*Math.cos(k*Math.PI/4),228+21*Math.sin(k*Math.PI/4),4,0,Math.PI*2);
-      c.stroke();
-    }
-    c.fillRect(77,205,2,47);
-    c.font='bold 25px Arial';
-    c.fillText('HSL',99,217);
-    c.fillText('HRT',99,240);
-    c.font = 'bold 49px Arial';
-    c.textAlign='center';
-    for (let i=0;i<4;i++){
-      const label=stock==='M300'?'309-'+'ABCD'[i]:String((stock === 'M100' ? 147 : 205)+i);
-      c.fillText(label,376+112*i,230,102);
-    }
-    c.textAlign='left';
-    c.fillStyle='#094198';
-    c.fillRect(182,202,52,52);
-    c.fillStyle='#ffcb31';
-    c.fillRect(197,218,22,4);
-    for(const x of [198,206,214])c.fillRect(x,213,3,7);
-    c.fillStyle='#fafafa';
-    c.fillRect(193,232,30,5);
-    for(let i=0;i<5;i++){
-      c.beginPath();
-      c.arc(188+10*i,242,5,0,Math.PI*2);
-      c.fill();
-    }
-    c.fillRect(183,242,50,12);
-    c.fillStyle = '#10100d';
-    c.fillRect(0, 256, 768, 128);
-    c.fillStyle = '#ffb51f';
-    c.font = 'bold 84px monospace';
-    c.textAlign = 'center';
-    c.fillText(fi === 'Ei liikenteessä' ? fi.toUpperCase() : line + ' ' + fi.toUpperCase(), 384, 325, 719);
-    c.textAlign = 'left';
-    c.fillStyle = '#f2f2eb';
-    c.fillRect(0, 384, 768, 128);
-    c.fillStyle = '#12569a';
-    c.fillRect(0, 384, 768, 24);
-    c.fillRect(0, 404, 112, 108);
-    c.fillRect(656, 404, 112, 108);
-    c.fillStyle = '#fff';
-    c.font = 'bold 35px Arial';
-    c.fillText('112', 24, 462);
-    c.fillText('HSL', 674, 462);
-    c.fillStyle = '#1f4a71';
-    c.font = 'bold 22px Arial';
-    c.fillText('Hätätilanteessa', 137, 439);
-    c.fillText('I en nödsituation', 393, 439);
-    c.font = '18px Arial';
-    c.fillText('Ota yhteys kuljettajaan', 137, 477);
-    c.fillText('Kontakta föraren', 393, 477);
-    if (stock!=='M300') {
-      c.fillStyle='#114979';
-      c.fillRect(0,384,112,128);
-      c.fillStyle='#ecf7ff';
-      c.fillRect(0,414,96,98);
-      c.fillStyle='white';
-      c.font='bold 15px Arial';
-      c.fillText('HSL   HRT',8,400);
-      c.fillStyle='#f14b11';
-      c.fillRect(23,420,48,38);
-      c.fillStyle='white';
-      c.textAlign='center';
-      c.font='bold 31px Arial';
-      c.fillText(line,47,442,44);
-      c.fillStyle='#14364b';
-      c.font='bold 14px Arial';
-      c.fillText(fi,47,477,88);
-      c.font='13px Arial';
-      c.fillText(sv,47,496,88);
-      c.textAlign='left';
-    }
-    map.needsUpdate = true;
-  }
-  return { materials, map, setDestination };
 }
-export type Materials = ReturnType<typeof finishes>['materials'];
 
 function saloon({ box, rod, strip }: Batch, doors: number[], start: number, end: number) {
   const mid = (start + end) / 2,
@@ -244,32 +61,36 @@ function saloon({ box, rod, strip }: Batch, doors: number[], start: number, end:
       [[side * 1.18, 3.249, start], [side * 1.18, 3.249, end]], 'glow');
     box(0x8e8477, side * 0.592, 3.241, mid, 0.036, 0.044, len, 'glow');
     box(0xfffef2, x, 3.2, mid, 0.245, 0.02, len, 'glow');
-    rod(0x899ba4, [side * 0.54, 3, start], [side * 0.54, 3, end], 0.024, 'glow');
+    rod(0x899ba4, [side * 0.52, 3, start], [side * 0.52, 3, end], 0.024, 'glow');
     for (const z of doors) {
       for (const dir of sides) {
         const p = z + dir * 0.87;
-        rod(0xabbac1, [side * 0.54, 1.1, p], [side * 0.54, 3.3, p], 0.026, 'glow');
-        rod(0xe4eaec, [side * 0.54, 2.4, p], [side * 1.48, 2.4, p], 0.02, 'glow');
-        box(0x99a9b0, x, 1.51, p, 0.91, 0.8, 0.046, 'glow');
-        box(0xbfdde3, x, 2.15, p, 0.88, 0.48, 0.012, 'glass');
+        box(0xe4e1d8, side*1.415, 2.118, p, .153, 2.011, .208, 'glow');
+        box(0x837f79, side*1.415, 1.178, p, .159, .143, .223, 'glow');
+        rod(steel,[side*1.235,1.729,p],[side*1.235,2.553,p],.019,'glow');
+        for(const k of sides){
+          const y=2.141+k*.412;
+          rod(steel,[side*1.235,y,p],[side*1.349,y+k*.062,p],.019,'glow');
+        }
+        rod(0x384843,[side*1.36,2.084,p],[side*1.326,2.084,p],.049,'glow',12);
+        rod(0x54917f,[side*1.326,2.084,p],[side*1.323,2.084,p],.033,'glow',12);
       }
       strip(white, [[side * 1.406, 2.935, z - side * 0.81], [side * 1.406, 2.935, z + side * 0.81]],
         [[side * 1.244, 3.157, z - side * 0.81], [side * 1.244, 3.157, z + side * 0.81]], 'print', [0, 0, 1, 127 / 512]);
       box(0xf1c752, side * 1.43, 1.103, z, 0.09, 0.006, 1.3, 'glow');
     }
-    function row(seat: number, dir: number) {
-      for (const split of sides) {
-        const u = x + split * 0.225;
-        box(0xff4416, u, 1.535, seat, 0.436, 0.115, 0.45, 'glow');
-        rod(0xe24618, [u - 0.217, 1.536, seat - dir * 0.225], [u + 0.217, 1.536, seat - dir * 0.225], 0.057, 'glow');
-        box(0xff461a, u, 1.82, seat + dir * 0.226, 0.436, 0.63, 0.091, 'glow', -dir * 0.12);
-        box(0xf0390f, u, 1.79, seat + dir * 0.277, 0.381, 0.46, 0.015, 'glow', -dir * 0.12);
-      }
-      rod(0xff6a38, [x - 0.425, 2.13, seat + dir * 0.265], [x + 0.425, 2.13, seat + dir * 0.265], 0.045, 'glow');
-    }
     for (const z of [doors[1] - 3.5, doors[1] + 3.5]) {
-      box(0x56606a, x, 1.305, z, 0.73, 0.39, 4.59, 'glow');
-      for (const dir of sides) for (const offset of [0.42, 1.25, 2.08]) row(z + dir * offset, dir);
+      for (const dir of sides) for (const offset of [0.42, 1.25, 2.08]) {
+        const seat=z+dir*offset;
+        box(0x585e60,side*1.336,1.313,seat,.229,.421,.419,'glow');
+        box(0x44484c,x,1.472,seat,.847,.085,.401,'glow');
+        seatShell(strip,x,seat,-dir,.902);
+        if(dir<0&&offset<2)continue;
+        const p=seat+dir*.29;
+        rod(steel,[side*.52,1.87,p],[side*.52,3.239,p],.019,'glow');
+        rod(steel,[side*.52,1.87,p],[side*.59,1.827,seat+dir*.226],.019,'glow');
+        rod(0x686b6a,[side*.52,2.966,p],[side*.52,3.029,p],.029,'glow');
+      }
     }
     for (const dir of sides) {
       const wall = dir === 1 ? end : start;
@@ -301,7 +122,7 @@ function cab(kit: Batch, d: number, near: boolean) {
     [0.78, 10.75, 1.29],
     [1.03, 10.98, 1.34],
     [1.39, 11, 1.37],
-    [1.79, 10.98, 1.38],
+    [1.93, 10.98, 1.38],
     [3.23, 10.78, 1.33],
     [3.45, 10.7, 1.29],
     [3.61, 10.55, 1.21],
@@ -318,17 +139,16 @@ function cab(kit: Batch, d: number, near: boolean) {
       ];
     });
   }
+  const row=(i:number):T.Vector3Tuple[]=>{
+    const [y,z,w]=profile[i];
+    const bow=[.25,.04,-.04,-.16,.045,.067,.024,0][i];
+    return Array.from({length:13},(_,k)=>{
+      const t=k/6-1;
+      return [t*w,y+bow*(1-t*t),d*z];
+    });
+  };
   for (let i = 1; i < profile.length; i++) {
-    const row = ([y, z, w]: number[]): T.Vector3Tuple[] => [
-      [-w, y, d * z],
-      [w, y, d * z],
-    ];
-    strip(
-      i === 4 ? pane : i === 3 || i === 5 ? 0x10151c : orange,
-      row(profile[i - 1]),
-      row(profile[i]),
-      i === 4 ? 'glass' : 'paint',
-    );
+    strip(i===4?pane:i===3||i===5?0x10151c:orange,row(i-1),row(i),i===4?'glass':'paint');
   }
   strip(
     orange,
@@ -352,25 +172,24 @@ function cab(kit: Batch, d: number, near: boolean) {
       const color = d < 0 ? white : 0xff2311;
       rod(lit ? color : 0x522124, [side * x, 1.57, d * 10.997], [side * x, 1.57, d * 11], 0.074, 'glow', 16);
     }
-    box(rubber, side * 1.325, 2.51, d * 10.86, 0.084, 1.52, 0.045, 'paint', -d * 0.137);
+    box(rubber,side*1.325,2.574,d*10.863,.089,1.45,.055,'paint',-d*.149);
+    if(near){
+      const arc=(f:number):T.Vector3Tuple=>[side*(1.205+.114*Math.cos(f)),2.032-.164*Math.sin(f),d*(10.976+.015*Math.sin(f))];
+      strip(rubber,[arc(0),arc(.53),arc(1.05),arc(Math.PI/2)],
+        [[side*1.347,2.032,d*10.975],[side*1.347,1.917,d*10.989],[side*1.336,1.86,d*10.992],[side*1.205,1.844,d*10.99]]);
+    }
   }
-  strip(
-    white,
-    [
-      [-d * 1.24, 3.24, d * 10.789],
-      [-d * 0.04, 3.24, d * 10.789],
-    ],
-    [
-      [-d * 1.24, 3.438, d * 10.717],
-      [-d * 0.04, 3.438, d * 10.717],
-    ],
-    'print',
-    [0, 315 / 512, 1, 1],
-  );
+  const destination=(y:number,z:number,bow:number):T.Vector3Tuple[]=>Array.from({length:7},(_,k)=>{
+    const x=1.24-k*.2;
+    return [-d*x,y+bow*(1-(x/1.30)**2),d*z];
+  });
+  strip(white,destination(3.24,10.795,.045),destination(3.438,10.721,.067),'print',[0,315/512,1,1]);
   const badge=(x:number,w:number,uv:[number,number,number,number])=>{
     const row=(y:number,z:number):T.Vector3Tuple[]=>sides.map(n=>[d*(x+n*w/2),y,d*z]);
     strip(white,row(1.158,10.994),row(1.329,11),'print',uv);
   };
+  strip(white,[[-d*.104,1.658,d*10.998],[d*.104,1.658,d*10.998]],
+    [[-d*.104,1.758,d*10.998],[d*.104,1.758,d*10.998]],'print',[241/768,.50,316/768,312/512]);
   badge(1.04,.535,signUV(d<0?3:0));
   badge(-.825,.436,[0,.50,167/768,312/512]);
   badge(-1.175,.17,[180/768,.50,236/768,312/512]);
@@ -453,41 +272,34 @@ function cab(kit: Batch, d: number, near: boolean) {
   for(const x of [.61,-.12])rod(0xe4aa37,[d*x,1.956,d*9.769],[d*x,1.981,d*9.81],.017,'glow');
   box(0x1d2125,0,1.55,d*9.23,.54,.15,.55,'glow');
   box(0x252930,0,1.91,d*8.95,.55,.88,.16,'glow');
-  rod(rubber, [-1.11, 1.81, d * 10.958], [0.22, 1.86, d * 10.952], 0.018);
-  rod(rubber, [0.22, 1.86, d * 10.952], [1.03, 1.75, d * 10.961], 0.012);
+  rod(rubber,[-d*.96,1.91,d*10.981],[d*.31,1.838,d*10.98],.017);
+  rod(rubber,[d*.31,1.838,d*10.98],[d*.863,1.79,d*10.98],.012);
 }
 function slidingDoors(body: T.Group, materials: Materials, near: boolean, doors: number[]) {
   const moving = new T.Group();
   body.add(moving);
-  const { box, strip, finish } = batch(moving, materials);
+  const { box, rod, strip, finish } = batch(moving, materials);
   for (const side of sides)
     for (const centre of doors)
       for (const dir of sides) {
         const z = centre + dir * 0.326,
           x = side * 1.564;
-        box(orange, x, 1.416, z, 0.069, 0.632, 0.648);
-        box(orange, x, 3.019, z, 0.069, 0.222, 0.648);
-        for (const s of sides) box(rubber, x, 2.32, z + s * 0.294, 0.068, 1.178, 0.061);
-        for (const y of [1.759, 2.88]) box(rubber, x, y, z, 0.067, 0.058, 0.536);
-        strip(
-          pane,
-          [
-            [x, 1.78, z - 0.27],
-            [x, 1.78, z + 0.27],
-          ],
-          [
-            [x, 2.86, z - 0.27],
-            [x, 2.86, z + 0.27],
-          ],
-          'glass',
-        );
+        box(rubber,x,1.221,z,.069,.242,.648);
+        box(orange,x,1.411,z,.069,.138,.648);
+        box(orange,x,3.004,z,.069,.251,.648);
+        for(const s of sides)box(orange,x,2.18,z+s*.257,.068,1.40,.134);
+        for(const s of sides)box(rubber,x,2.18,z+s*.184,.071,1.402,.029);
+        for(const y of [1.487,1.855,2.862])box(rubber,x,y,z,.071,.036,.365);
+        strip(pane,[[x,1.502,z-.17],[x,1.502,z+.17]],[[x,2.847,z-.17],[x,2.847,z+.17]],'glass');
         if (near) {
-          const inside = side * 1.526;
-          box(0xe5e2d9, inside, 1.416, z, 0.005, 0.626, 0.619, 'glow');
-          box(0xe5e2d9, inside, 3.019, z, 0.005, 0.219, 0.619, 'glow');
-          for (const k of sides) box(0xe5e2d9, inside, 2.32, z + k * 0.293, 0.005, 1.18, 0.044, 'glow');
-          box(rubber, x, 2.116, centre + dir * 0.012, 0.071, 2.03, 0.02);
-          box(0xe4e7e4, x, 1.35, z, 0.072, 0.054, 0.612);
+          const inside = side*1.526;
+          for(const [y,h] of [[1.292,.371],[3.004,.243]])box(0xe5e2d9,inside,y,z,.005,h,.618,'glow');
+          for(const k of sides)box(0xe5e2d9,inside,2.18,z+k*.252,.005,1.4,.124,'glow');
+          box(0xe5e2d9,inside,1.855,z,.006,.036,.38,'glow');
+          box(rubber,x,2.116,centre+dir*.012,.071,2.03,.02);
+          for(const [r,color] of [[.056,0xffd24f],[.037,0x0b6554]]){
+            rod(color,[x,2.15,centre+dir*.079],[side*(r>.04?1.598:1.6),2.15,centre+dir*.079],r,'paint',12);
+          }
         }
       }
   finish();
@@ -524,7 +336,8 @@ export function doorMotion(moving:T.Group, doors:number[], travel=M300_LEAF_TRAV
   };
 }
 
-export function buildCar(materials: Materials, near: boolean, cabEnd: number, doors: number[]) {
+export function buildCar(materials: Materials, near: boolean, i: number, doors: number[]) {
+  const cabEnd = i===0 ? 1 : i===3 ? -1 : 0;
   const body = new T.Group(),
     kit = batch(body, materials);
   const { box, rod, strip, grid } = kit;
@@ -533,6 +346,7 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
   const mid = (start + end) / 2,
     len = end - start;
   box(0x282e35, 0, 0.828, mid, 3.065, 0.436, len);
+  for(const s of sides)box(0x25272e,s*1.559,1.025,mid,.059,.151,len);
   box(edge, 0, 1.055, mid, 3.16, 0.087, len);
   box(orange, 0, 3.46, mid, 3.11, 0.29, len);
   box(0xde4518, 0, 3.641, mid, 2.69, 0.105, len);
@@ -566,7 +380,9 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
         x = side * 1.531;
       box(orange, x, 1.42, z, 0.108, 0.65, width);
       box(orange, x, 3.016, z, 0.108, 0.24, width);
-      const panes = width > 4 ? 2 : 1,
+      box(0x22232a, side*1.587, 1.22, z, .01, .247, width);
+      const cabWindow=cabEnd===-1&&left===start||cabEnd===1&&right===end;
+      const panes = width > 4 || cabWindow ? 2 : 1,
         step = width / panes;
       for (let j = 0; j < panes; j++) {
         const c = left + step * (j + 0.5);
@@ -589,6 +405,10 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
         );
         if (near) {
           box(0xe0e2e2, side * 1.47, 1.445, c, 0.032, 0.679, step, 'glow');
+          if(!cabWindow){
+            box(0x4c4845,side*1.58,3.076,c,.024,.218,1.27);
+            for(let k=-13;k<=13;k++)box(0xb72d13,side*1.593,3.076,c+k*.047,.009,.222,.036);
+          }
           box(0xc9d1d6, side * 1.47, 3.083, c, 0.032, 0.409, step, 'glow');
           for(const dir of sides)box(0xe0e2e2,side*1.47,2.32,c+dir*(step/2-.078),.032,1.149,.156,'glow');
           box(0x919ca0, side * 1.431, 1.786, c, 0.111, 0.049, step, 'glow');
@@ -609,22 +429,12 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
       box(rubber, side * 1.58, 3.215, z, 0.026, 0.13, 0.206);
       box(0xf7f0c5, side * 1.594, 3.215, z, 0.012, 0.075, 0.136, 'glow');
     }
+    const outer=i<2?1:-1;
+    printSide(kit,side,3.083,outer*9.235,.776,.249,signUV(i));
     if (near) {
-      const x = side * 1.595,
-        z = doors[1] - 2.45;
-      strip(
-        white,
-        [
-          [x, 2.905, z + side * 0.88],
-          [x, 2.905, z - side * 0.88],
-        ],
-        [
-          [x, 3.21, z + side * 0.88],
-          [x, 3.21, z - side * 0.88],
-        ],
-        'print',
-        [0, 315 / 512, 1, 1],
-      );
+      printSide(kit,side,3.054,doors[1]-2.45,1.76,.302,[0,315/512,1,1]);
+      if(cabEnd)printSide(kit,side,1.554,outer*9.245,.597,.197,[0,.50,167/768,312/512]);
+      bicycle(kit,side,-outer*9.06);
     }
     if (side !== cabEnd) {
       const z = side === -1 ? start : end;
@@ -684,70 +494,4 @@ export function buildGangway(materials: Materials, near: boolean) {
   }
   finish();
   return group;
-}
-
-// The seated camera rides in the leading car. Only its fixed batches need these variants.
-export function saloonLighting(body: T.Group, materials: Materials) {
-  const lining = materials.glow.clone();
-  const panes = materials.glass.clone();
-  const tunnel = new T.Vector2();
-  lining.onBeforeCompile = (shader, renderer) => {
-    materials.glow.onBeforeCompile(shader, renderer);
-    shader.uniforms.tunnel = { value: tunnel };
-    shader.vertexShader = 'uniform vec2 tunnel;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `
-      #include <begin_vertex>
-      // Bore fixtures alternate sides every 18 m. Fade well before the next bay.
-      float s = tunnel.x - position.z;
-      float lamp = floor(s / 18. + .5);
-      float side = 1. - 2. * mod(lamp, 2.);
-      float spill = 1. - smoothstep(0., 6., abs(s - lamp * 18.));
-      spill *= smoothstep(-1.6, 1.6, side * position.x);
-      if (position.y > 1.3 && position.y < 3.15 && position.z > -8.1 && position.z < 10.6)
-        vColor.rgb += tunnel.y * spill * (vColor.rgb + .13) * vec3(.38, .24, .12);
-      `,
-    );
-  };
-  panes.onBeforeCompile = (shader) => {
-    shader.uniforms.tunnel = { value: tunnel };
-    shader.vertexShader = 'varying vec2 reflection;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `
-      #include <begin_vertex>
-      // Inverse rigid transform of the eye into car space.
-      vec3 eye = -modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-      // Project the mirrored ceiling strips (|x| = 1.01, y = 3.19) onto the pane.
-      float gap = abs(position.x - eye.x);
-      vec2 height = (3.19 - eye.y) * gap / (gap + vec2(.521, 2.541));
-      reflection = abs(position.x) > 1.52 && position.z > -8.1 ? position.y - eye.y - height : vec2(1.);
-      `,
-    );
-    shader.fragmentShader = 'uniform vec2 tunnel; varying vec2 reflection;\n' + shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-      vec2 strip = 1. - smoothstep(vec2(.025, .004), vec2(.085, .018), abs(reflection));
-      outgoingLight += tunnel.y * dot(strip, vec2(.14, .10)) * vec3(.9, .97, 1.);
-      #include <opaque_fragment>
-      `,
-    );
-  };
-  const fixed = body.children.filter((child): child is T.Mesh => child instanceof T.Mesh);
-  return {
-    update(s: number, darkness: number) {
-      const changed = Boolean(tunnel.y) !== Boolean(darkness);
-      tunnel.set(s, darkness);
-      if (!changed) return;
-      for (const mesh of fixed) {
-        if (mesh.material === materials.glow || mesh.material === lining)
-          mesh.material = darkness ? lining : materials.glow;
-        if (mesh.material === materials.glass || mesh.material === panes)
-          mesh.material = darkness ? panes : materials.glass;
-      }
-    },
-    dispose() {
-      lining.dispose();
-      panes.dispose();
-    },
-  };
 }

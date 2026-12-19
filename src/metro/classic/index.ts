@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {batch,type Batch} from '../../tram/geometry.js'
 import {stockGeometry,type ClassicStock} from '../stock.js'
-import {cabPartition,doorMotion,type Materials} from '../m300/model.js'
-import {sides,orange,rubber,chrome,face,underframe,windowPane,markings,printSide} from './body.js'
+import {printSide,type Materials} from '../m300/finishes.js'
+import {cabPartition,doorMotion} from '../m300/model.js'
+import {sides,orange,rubber,chrome,face,underframe,windowPane,markings} from './body.js'
 import {saloon,cab} from './interior.js'
 
 function slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:ClassicStock,doors:number[]){

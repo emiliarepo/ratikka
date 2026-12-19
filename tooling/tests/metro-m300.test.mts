@@ -142,9 +142,12 @@ for (const stock of ['M100', 'M200', 'M300'] as const) {
     const version = atlas.version;
     const uv = panel.geometry.getAttribute('uv');
     const initial = uv.version;
+    const position = panel.geometry.getAttribute('position');
+    const release = position.array.slice();
     train.desk({ ...driving, power: 0, brake: 1, clock: 1, speed: 15.01 });
     assert.ok(controller.rotation.x > 0);
     assert.equal(uv.version, initial);
+    if(stock!=='M300')assert.notDeepEqual(position.array,release);
     for (const change of [{ speed: 1 }, { distance: 1 }, { limit: 1 }, { doors: 0.1 }, { ready: false }, { clock: 60 }]) {
       const before = uv.array.slice();
       train.desk({ ...driving, ...change });
