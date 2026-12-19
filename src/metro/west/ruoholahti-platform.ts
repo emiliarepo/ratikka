@@ -1,4 +1,4 @@
-import {Batch,type Point} from '../stations/frame.js'
+import type {Point} from '../stations/frame.js'
 import type {PlatformInterior} from '../stations/interior.js'
 import {core,galleries} from './harbour-gallery.js'
 import {harbourVault} from './harbour-vault.js'
@@ -15,8 +15,6 @@ export function interior(room:PlatformInterior){
   const paving=square(room,centre,axis)
   const vault=harbourVault(room,centre,west,east)
   const box=solid.box.bind(solid)
-  const uv=new WeakMap<Point,XY>()
-  const fascia=new Batch(room.frame.world,boards.map,undefined,p=>uv.get(p)!)
   function cladding(a:XY,b:XY,normal:XY,next=normal,lit=false){
     const p=(u:XY,y:number):Point=>[u[0],y,u[1]]
     const band=(y:number,h:number,c:number,l=1,r=1)=>solid.quad(p(a,y),p(b,y),p(b,h),p(a,h),c,[l,l,r,r])
@@ -106,14 +104,12 @@ export function interior(room:PlatformInterior){
       block(base,mid,r)
       const steps=Math.max(2,Math.round(count/(Math.PI*r)))
       const row=k>0?s>0?boards.right:boards.left:s>0?boards.eastbound:boards.westbound
-      function letter(i:number,y:number,line:number,v:number):Point{
-        const [dx,dz]=normal(count/2+k*s*i)
-        const p:Point=[base+dx*(r+.013),y,mid+dz*(r+.013)]
-        uv.set(p,[.5+i/(steps*2),(line+v)/boards.rows])
-        return p
-      }
-      for(let j=-steps;j<steps;j++)for(const [line,h] of [[0,2.54],[row,2.31]]){
-        fascia.quad(letter(j,h,line,.02),letter(j+1,h,line,.02),letter(j+1,h+.23,line,.98),letter(j,h+.23,line,.98),0xffffff)
+      for(const [line,h] of [[0,2.54],[row,2.31]]){
+        const edge=Array.from({length:steps*2+1},(_,i):Point=>{
+          const [dx,dz]=normal(count/2+k*s*(i-steps))
+          return [base+dx*(r+.013),h,mid+dz*(r+.013)]
+        })
+        boards.strip(edge,.23,line)
       }
       if(k<0){
         const face=base-1.18
@@ -143,6 +139,6 @@ export function interior(room:PlatformInterior){
       }
     }
   }
-  const ceiling=vault.finish(),letters=fascia.finish(room.group)
-  return ()=>{ceiling();gallery();paving();letters()}
+  const ceiling=vault.finish()
+  return ()=>{ceiling();gallery();paving()}
 }

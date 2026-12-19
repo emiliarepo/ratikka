@@ -6,7 +6,7 @@ import {readMetro} from '../web/metro/data.js'
 import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {signs} from '../web/metro/stations/finishes.js'
 
-import {Raycaster,Vector3,Mesh} from 'three'
+import {Group,Raycaster,Vector3,Mesh} from 'three'
 import {createStations} from '../web/metro/stations/index.js'
 import {platformFor,stationFrame} from '../web/metro/stations/frame.js'
 import {createKalasatama} from '../web/metro/kalasatama/index.js'
@@ -24,7 +24,11 @@ test('each hall displays the loaded line in order and both endpoints',{skip:pack
   for(const line of [stations,stations.filter(s=>s.id>='1000102'&&s.id<='1000104')]){
     for(const station of line){
       labels.length=0
-      withStationCanvas(()=>signs(station,line),{fillText:name=>labels.push(name)}).map.dispose()
+      withStationCanvas(()=>{
+        const boards=signs(station,line)
+        for(let i=0;i<=boards.diagram;i++)boards.face([0,0,i],[3.2,0,i],.5,i)
+        return boards.finish(new Group())
+      },{fillText:name=>labels.push(name)})()
       for(const e of station.entrances)assert.ok(labels.includes('Ulos '+e.label))
       assert.deepEqual(labels.slice(-line.length),line.map(s=>s.fi))
       const first=labels.indexOf('M1')

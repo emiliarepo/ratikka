@@ -1,3 +1,4 @@
+import {fitText} from '../stations/wayfinding.js'
 import {CanvasTexture,Group,SRGBColorSpace} from 'three'
 import {dwell,type Adjustments,type MetroRoute,type MetroService} from '../service.js'
 import {Batch,stationFrame} from '../stations/frame.js'
@@ -45,20 +46,20 @@ function paint(c:CanvasRenderingContext2D,rows:ReturnType<typeof departures>,min
     c.fillStyle='#f5fbff'
     c.textAlign='left'
     c.font='bold 54px Arial'
-    c.fillText(row.line,267,y,94)
-    c.fillText(row.fi,368,y-20,row.last?250:422)
+    fitText(c,row.line,267,y,94)
+    fitText(c,row.fi,368,y-20,row.last?250:422)
     c.font='38px Arial'
     c.fillStyle='#d2eaff'
-    c.fillText(row.sv,368,y+28,row.last?250:422)
+    fitText(c,row.sv,368,y+28,row.last?250:422)
     if(row.last){
       c.font='bold 32px Arial'
-      c.fillText('Viimeinen',630,y-21,148)
+      fitText(c,'Viimeinen',630,y-21,148)
       c.fillText('Sista',630,y+22)
     }
     c.textAlign='right'
     c.font='bold 68px Arial'
     c.fillStyle='#fff'
-    c.fillText(String(row.minutes),912,y+2,112)
+    fitText(c,String(row.minutes),912,y+2,112)
     c.font='36px Arial'
     c.fillText('min',991,y+11)
   }
@@ -83,7 +84,7 @@ function board(route:MetroRoute,index:number,quality:'light'|'high'){
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   const shell=new Batch(world),faces=new Batch(world,map)
-  const height=compact?(width-.14)/4+.1:.91
+  const height=(width-.14)/4+.1
   const roof=compact?.roof??(deck?4.59:3.84)
   for(const at of compact?.bays??[x]){
     shell.box(at,2.4,z,.19,height,width,0x293037)

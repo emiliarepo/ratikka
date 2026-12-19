@@ -1,19 +1,16 @@
-import type {Group} from 'three'
-import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
-import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
+import type {Batch,Point} from '../stations/frame.js'
+import {signPanels} from '../stations/finishes.js'
+import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import type {StreetThreshold} from './street-portal.js'
 import {add,normal,point,type Plan} from './passage.js'
 
 type Plate={letter:string;fascia?:boolean;lift?:boolean;shelter?:boolean}|'name'|'metro'|'platform'|'tickets'|'lift'|readonly [string,string,string,Parameters<typeof exitBoard>[4]]
 const light=0xf5f2e7,metal=0xa2abae,ink=0x262a31
 export function concourseSigns(art:Batch,fi:string,sv:string){
-  const rows=new Map<string,Plate>()
-  const signs:{plate:Plate;a:Point;b:Point;h:number}[]=[]
+  const panels=signPanels(draw)
   function face(p:Plan,axis:Plan,y:number,w:number,h:number,plate:Plate){
-    const lateral=normal(axis),a=point(add(p,lateral,-w/2),y),b=point(add(p,lateral,w/2),y)
-    rows.set(JSON.stringify(plate),plate)
-    signs.push({plate,a,b,h})
+    const lateral=normal(axis)
+    panels.face(point(add(p,lateral,-w/2),y),point(add(p,lateral,w/2),y),h,plate)
   }
   function hanging(p:Plan,axis:Plan,y:number,w:number,front:Plate,back:Plate,top=2.95){
     const side=normal(axis),bottom=y+2.28,height=.39
@@ -69,53 +66,44 @@ export function concourseSigns(art:Batch,fi:string,sv:string){
       face(add(pole,dir,-.317),dir,y+high+.43,.628,.628,'metro')
     if(open)face(add(post,axis,-.063),axis,y+2.64,.41,.41,{letter})
   }
-  function finish(group:Group){
-    const plates=[...rows.values()],n=plates.length
-    if(!n||typeof document==='undefined')return ()=>{}
-    const h=144
-    const map=paint(1024,h*n,c=>plates.forEach((plate,i)=>{
-      const y=(n-i-1)*h
-      if(plate==='platform')return hallStrip(c,y,h,fi,sv)
-      if(plate==='name')return stationName(c,y,h,fi,sv)
-      if(typeof plate==='object'&&'letter' in plate){
-        if(plate.fascia)return hallStrip(c,y,h,fi,sv,plate.letter,plate)
-        c.fillStyle='#007ac9'
-        c.fillRect(0,y,1024,h)
-        c.save()
-        c.scale(1024/h,1)
-        c.fillStyle='#fff'
-        c.textBaseline='middle'
-        c.textAlign='center'
-        c.font='bold 124px Arial'
-        c.fillText(plate.letter,h/2,y+76)
-        c.restore()
-        return
-      }
-      if(typeof plate!=='string')return exitBoard(c,y,h,[plate[0],plate[1],plate[2]],plate[3])
-      if(plate==='metro')return signSymbol(c,'M',0,y,1024,h)
-      c.fillStyle='#f9fbff'
-      c.fillRect(0,y,1024,h)
-      signSymbol(c,'↑',0,y,h)
-      signSymbol(c,plate,h+2,y,h)
-      const titles=plate==='lift'?['Hissi','Hiss','Lift']:['Liput','Biljetter','Tickets']
-      c.fillStyle='#101419'
+  function draw(c:CanvasRenderingContext2D,plate:Plate,h:number){
+    if(plate==='platform')return hallStrip(c,0,h,fi,sv)
+    if(plate==='name')return stationName(c,0,h,fi,sv)
+    if(typeof plate==='object'&&'letter' in plate){
+      if(plate.fascia)return hallStrip(c,0,h,fi,sv,plate.letter,plate)
+      c.fillStyle='#007ac9'
+      c.fillRect(0,0,1024,h)
+      c.fillStyle='#fff'
       c.textBaseline='middle'
-      c.textAlign='left'
-      let x=h*2+32
-      for(const [j,label] of titles.entries()){
-        c.font=['650 ','450 ','italic 450 '][j]+'62px Manrope,Arial,sans-serif'
-        const w=Math.min([182,276,202][j],c.measureText?.(label)?.width||label.length*33)
-        c.fillText(label,x,y+h*.52,w)
-        x+=w+20
-      }
-    }))
-    const panels=new Batch(p=>p,map)
-    for(const {a,b,h,plate} of signs){
-      const offset=plates.indexOf(rows.get(JSON.stringify(plate))!)
-      panels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,undefined,1,1/n,offset/n)
+      c.textAlign='center'
+      c.font='bold '+h*.86+'px Arial'
+      fitText(c,plate.letter,512,h*.53,963)
+      return
     }
-    const dispose=panels.finish(group)
-    return ()=>{dispose();map.dispose()}
+    if(typeof plate!=='string')return exitBoard(c,0,h,[plate[0],plate[1],plate[2]],plate[3])
+    if(plate==='metro')return signSymbol(c,'M',0,0,1024,h)
+    c.fillStyle='#f9fbff'
+    c.fillRect(0,0,1024,h)
+    const cell=Math.min(h,254)
+    signSymbol(c,'↑',0,(h-cell)/2,cell)
+    signSymbol(c,plate,cell+2,(h-cell)/2,cell)
+    const titles=plate==='lift'?['Hissi','Hiss','Lift']:['Liput','Biljetter','Tickets']
+    c.fillStyle='#101419'
+    c.textBaseline='middle'
+    c.textAlign='left'
+    const sized=(i:number,px:number)=>['650 ','450 ','italic 450 '][i]+px+'px Manrope,Arial,sans-serif'
+    const size=h*.43
+    const widths=titles.map((word,i)=>{
+      c.font=sized(i,size)
+      return c.measureText(word).width
+    })
+    let x=cell*2+32
+    const scale=Math.min(1,(1024-x-60)/widths.reduce((sum,w)=>sum+w,0))
+    titles.forEach((word,i)=>{
+      c.font=sized(i,size*scale)
+      c.fillText(word,x,h*.52)
+      x+=widths[i]*scale+20
+    })
   }
-  return {entrance,hanging,face,finish}
+  return {entrance,hanging,face,finish:panels.finish}
 }

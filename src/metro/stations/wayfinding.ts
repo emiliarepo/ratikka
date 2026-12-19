@@ -49,6 +49,15 @@ const styles=['650 ','450 ','italic 450 ']
 function lettering(c:Paint,size:number,style:number){
   c.font=styles[style]+size.toFixed(2)+'px Manrope,Arial,sans-serif'
 }
+export function fitText(c:Paint,text:string,x:number,y:number,width:number){
+  const measured=c.measureText?.(text)?.width
+  if(!measured||measured<=width)return c.fillText(text,x,y)
+  const font=c.font
+  c.font=font.replace(/([\d.]+)px/,(_,px:string)=>(Number(px)*width/measured).toFixed(2)+'px')
+  c.fillText(text,x,y)
+  c.font=font
+}
+
 function measure(c:Paint,name:string,size:number){
   return c.measureText?.(name)?.width||name.length*.54*size
 }
@@ -57,9 +66,12 @@ export function stationName(c:Paint,y:number,height:number,fi:string,sv:string,w
   const english=university?'University of Helsinki':fi==='Aalto-yliopisto'?'Aalto University':
     fi==='Rautatientori'?'Central Railway Station':''
   const parts=[fi,university?'Helsingfors universitet':sv,withEnglish?english:''].filter(Boolean)
-  const unit=width/aspect,gap=unit*.58,size=height*.746
+  const unit=width/aspect,gap=unit*.58,size=unit*.746
+  c.save()
+  c.translate(0,y)
+  c.scale(1,height/unit)
   c.fillStyle=metroRed
-  c.fillRect(0,y,width,height)
+  c.fillRect(0,0,width,unit)
   c.fillStyle='white'
   c.textAlign='left'
   c.textBaseline='alphabetic'
@@ -68,14 +80,15 @@ export function stationName(c:Paint,y:number,height:number,fi:string,sv:string,w
     return measure(c,name,size)
   })
   const total=widths.reduce((sum,w)=>sum+w,0)
-  const scale=Math.min(1,unit/height,(width-unit*.5-gap*(parts.length-1))/total)
+  const scale=Math.min(1,(width-unit*.5-gap*(parts.length-1))/total)
   let x=centred?(width-scale*total-gap*(parts.length-1))/2:unit*.25
   parts.forEach((name,i)=>{
     const w=widths[i]*scale
-    lettering(c,size,i)
-    c.fillText(name,x,y+height*185/240,w)
+    lettering(c,size*scale,i)
+    c.fillText(name,x,unit*(.5+.27*scale))
     x+=w+gap
   })
+  c.restore()
 }
 
 function exitLetters(s:string){
@@ -91,38 +104,46 @@ function exitLetters(s:string){
 }
 
 export function exitBoard(c:Paint,y:number,height:number,exit:Exit,arrow:Arrow,x=0,width=1024,cell=height,withAccess:boolean|'escalator'=false){
+  if(Math.abs(cell-height)>.001){
+    c.save()
+    c.translate(0,y)
+    c.scale(1,height/cell)
+    exitBoard(c,0,cell,exit,arrow,x,width,cell,withAccess)
+    c.restore()
+    return
+  }
   const [letters,fi,sv,connections=[]]=exit
   const right=arrow==='→',icons:SignSymbol[]=[arrow,...(withAccess==='escalator'?['escalator'] as const:withAccess?['lift','access'] as const:[]),...connections]
   const icon=Math.min(cell,width/(icons.length+3.4)),pad=icon*.2
   c.fillStyle=paper
   c.fillRect(x,y,width,height)
-  icons.forEach((s,j)=>signSymbol(c,s,x+(right?width-icon*(j+1):icon*j),y,icon*.986,height))
+  icons.forEach((s,j)=>signSymbol(c,s,x+(right?width-icon*(j+1):icon*j),y+(height-icon)/2,icon*.986,icon))
   const start=x+(right?0:icons.length*icon)+pad,available=width-icons.length*icon-2*pad
-  const size=height*.37,scale=Math.min(1,icon/height)
+  const size=height*.37
   const title=letters?'Ulos '+exitLetters(letters):'Ulos'
   c.fillStyle=ink
   c.textAlign=right?'right':'left'
   c.textBaseline='alphabetic'
   const top=y+height*107/240,base=y+height*199/240
   lettering(c,size,0)
-  const column=Math.min(fi?available*.47:available,Math.max(measure(c,title,size)*scale,icon*1.35))
+  const column=Math.min(fi?available*.47:available,Math.max(measure(c,title,size),icon*1.35))
   const margin=start+(right?available:0)
-  c.fillText(title,margin,top,column)
+  fitText(c,title,margin,top,column)
   lettering(c,size,1)
-  const ut=measure(c,'Ut',size)*scale
+  const ut=measure(c,'Ut',size)
   lettering(c,size,2)
-  const en=measure(c,'Exit',size)*scale
+  const en=measure(c,'Exit',size)
   const half=Math.min(1,column/(ut+en+pad*.56))
-  c.fillText('Exit',right?margin:margin+(ut+pad*.56)*half,base,en*half)
+  fitText(c,'Exit',right?margin:margin+(ut+pad*.56)*half,base,en*half)
   lettering(c,size,1)
-  c.fillText('Ut',right?margin-(en+pad*.56)*half:margin,base,ut*half)
+  fitText(c,'Ut',right?margin-(en+pad*.56)*half:margin,base,ut*half)
   if(fi){
     const space=column+icon*.42,cap=available-space
     const dest=margin+(right?-space:space)
     lettering(c,size,0)
-    c.fillText(fi,dest,top,Math.min(cap,measure(c,fi,size)*scale))
+    fitText(c,fi,dest,top,cap)
     lettering(c,size,1)
-    c.fillText(sv,dest,base,Math.min(cap,measure(c,sv,size)*scale))
+    fitText(c,sv,dest,base,cap)
   }
 }
 
@@ -158,7 +179,7 @@ export function hallStrip(c:Paint,y:number,height:number,fi:string,sv:string,let
     c.fillStyle=paper
     c.textAlign='center'
     lettering(c,half*.8,0)
-    c.fillText(letter,1024-half*.5,y+half*1.79,half*.89)
+    fitText(c,letter,1024-half*.5,y+half*1.79,half*.89)
   }else for(const [i,s] of (['↑','M','lift','access'] as const).entries())
     signSymbol(c,s,i*half,y+half,half*.986,half)
 }

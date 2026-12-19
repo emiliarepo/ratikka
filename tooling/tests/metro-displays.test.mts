@@ -79,13 +79,11 @@ test('suspended boards per track, shared faces, cached repaints and complete rel
       mesh.material.addEventListener('dispose',()=>disposed++)
       const map=mesh.material.map
       if(map){
-        if(compact){
-          assert.equal(pos.count,4*2*4)
-          for(let j=0;j<pos.count;j+=4){
-            const width=Math.hypot(pos.getX(j)-pos.getX(j+1),pos.getZ(j)-pos.getZ(j+1))
-            const height=pos.getY(j+2)-pos.getY(j)
-            assert.ok(width>1.75&&Math.abs(width/height-4)<.005,station.fi)
-          }
+        assert.equal(pos.count,compact?4*2*4:4*2)
+        for(let j=0;j<pos.count;j+=4){
+          const width=Math.hypot(pos.getX(j)-pos.getX(j+1),pos.getZ(j)-pos.getZ(j+1))
+          const height=pos.getY(j+2)-pos.getY(j)
+          assert.ok(width>1.75&&Math.abs(width/height-4)<.005,station.fi)
         }
         map.addEventListener('dispose',()=>disposed++)
         const before=map.version
