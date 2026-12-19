@@ -17,11 +17,11 @@ import {fitEastTile} from '../web/metro/east-access/masks.js'
 import {releasedMetroFiles,type MetroReleaseFiles} from '../web/metro/east-access/release.js'
 import {prepareLocalHertsiWalk} from '../web/metro/access/local-hertsi-walk.js'
 import {exactLocalCorridorStatement,localBaseCompanion,localBaseRevision,localCorridorPurpose,localCorridorRoles} from '../web/metro/access/signed-local-corridor.js'
-import {HERTSI_PORTALS,hertsiLocal,hertsiWorld} from '../web/metro/hertsi/survey.js'
+import {HERTSI_LEVELS,HERTSI_PORTALS,hertsiLocal,hertsiWorld} from '../web/metro/hertsi/survey.js'
 import type {Point} from '../web/metro/stations/frame.js'
 import type {Underground} from '../web/metro/world.js'
 
-import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
+import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {joinStationContact} from '../web/metro/access/street-portal.js'
 import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {hertsiFloor,hertsiRawFoot} from '../web/metro/east-access/hertsi-ground.js'
@@ -262,6 +262,22 @@ test('HSL lettering follows the street faces while both packed directions retain
   assert.equal(hertsiPublicLabel('n418089231'),'A')
   for(const id of ['n11665735058','n11665735059'])assert.equal(hertsiPublicLabel(id),'C')
   assert.equal(hertsiPublicLabel('n418089232'),undefined)
+})
+
+test('A and B have screened light wells above a continuous platform at both ends of the hall',t=>{
+  const art=withStationCanvas(()=>createHerttoniemiStudy('high','all',undefined,true))
+  t.after(()=>art.dispose())
+  const probe=eastMeshProbe(art.group,art.dynamic)
+  const {hall,platform}=HERTSI_LEVELS
+  const at=(x:number,y:number)=>hertsiWorld([x,y,3.83])
+  const floor=(p:Point)=>probe.contact(p,p[0],p[2])
+  for(const [inside,beyond,well] of [[-16,-16.55,-20],[9.4,10.05,16]]){
+    assert.ok(Math.abs(floor(at(inside,hall))!-hall)<.001)
+    assert.equal(floor(at(well,hall)),undefined)
+    assert.ok(probe.body(at(inside,hall),at(beyond,hall)))
+    assert.ok(!probe.body(at(inside,platform),at(beyond,platform)))
+    assert.ok(Math.abs(floor(at(well,platform))!-platform)<.001)
+  }
 })
 
 test('all four doors, both lift calls, both stair banks and moving belts support off-centre return walks',
