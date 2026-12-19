@@ -1,5 +1,5 @@
 import type {Point} from '../stations/frame.js'
-import {siiliLocal,siiliWorld,siiliThresholds,siiliMainBank,siiliStudyLevels,type SiiliLevels} from './survey.js'
+import {islandLength,siiliLocal,siiliWorld,siiliThresholds,siiliMainBank,siiliStudyLevels,type SiiliLevels} from './survey.js'
 
 const A_LEFT=-2.0338,A_RIGHT=4.326
 const B_LEFT=-8.81,B_RIGHT=10.1
@@ -45,7 +45,7 @@ type Terrain={x:number;z:number;h:Int16Array}
 // ground triangles above the authored floors, on their 1 m world grid.
 // Sampling a common world coordinate gives exactly the same boundary
 // vertex whichever adjacent tile supplied it.
-export function siiliTerrainTile<T extends Terrain>(tile:T,levels:SiiliLevels=siiliStudyLevels):T{
+export function siiliApronTile<T extends Terrain>(tile:T,levels:SiiliLevels=siiliStudyLevels):T{
   const Size=192,n=Size+1,{x,z,h}=tile
   const {a,b}=siiliThresholds
   const [cx,,cz]=siiliWorld([(a.s+b.s)/2,0,1.3])
@@ -63,8 +63,11 @@ export function siiliTerrainTile<T extends Terrain>(tile:T,levels:SiiliLevels=si
     const [s,,d]=local(i,j)
     const inside=Math.min(.98,Math.max(0,(47.36-s)*.82))
     const aEdge=Math.min(s-(aVestibule.start-3.74),aVestibule.end-s,d-A_LEFT+inside,A_RIGHT+inside-d)
-    const bEdge=Math.min(s-b.walkFrom,bApron.end-s,d-B_LEFT,B_RIGHT-d)
     const liftEdge=Math.min(s-bApron.start,b.walkFrom+.81-s,.894-Math.abs(d-b.z))
+    // The metre grid interpolates across the wall footings into the bike shelter.
+    const underShelter=s>b.walkFrom-1&&s<bApron.end+1&&d>B_LEFT&&d<8.28&&
+      (s>b.walkFrom||Math.abs(d-b.z)>1.9)
+    const bEdge=underShelter?1.26:Math.min(s-b.walkFrom,bApron.end-s,d-B_LEFT,B_RIGHT-d)
     if(aEdge<=0&&bEdge<=0&&liftEdge<=0)continue
     const n0=h[i+j*n], aFloor=siiliSillY(s,d,levels), bFloor=siiliApronY(s,d,levels)
     const lower=(floor:number,edge:number)=>Math.round(n0-Math.max(0,n0-(floor-.19)*100)*taper(edge))
@@ -74,4 +77,23 @@ export function siiliTerrainTile<T extends Terrain>(tile:T,levels:SiiliLevels=si
     next[i+j*n]=y
   }
   return next?{...tile,h:next}:tile
+}
+
+export function siiliTerrainTile<T extends Terrain>(tile:T,levels:SiiliLevels=siiliStudyLevels):T{
+  const fit=siiliApronTile(tile,levels)
+  const {x,z,h}=fit
+  const [cx,,cz]=siiliWorld([-islandLength/2,0,0])
+  if(cx<x||cx>=x+192||cz<z||cz>=z+192||h.length!==193*193)return fit
+  // Rail heads sit 1.10 m below the deck, ballast another 14 cm below the heads.
+  const bed=Math.floor((levels.platform-1.10-.14-.05)*100)
+  let next:Int16Array|undefined
+  for(let i=0;i<h.length;i++){
+    if(h[i]<=bed)continue
+    const [s,,d]=siiliLocal([x+i%193,0,z+Math.floor(i/193)])
+    const edge=Math.min(s+islandLength+2,-s,Math.abs(d)-.81,d+9.84,8.9-d)
+    if(edge<=0)continue
+    if(!next)next=fit===tile?h.slice():h
+    next[i]=Math.round(h[i]-(h[i]-bed)*Math.min(1,edge/1.26))
+  }
+  return next?{...fit,h:next}:fit
 }

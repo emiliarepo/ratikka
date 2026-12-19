@@ -24,21 +24,30 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   const maps=siiliMaterialMaps()
   const hard=new Batch(siiliWorld)
   const tiles=new Batch(siiliWorld,maps.floor,undefined,([x,,z])=>[x/2.5,z/2.4])
-  const wood=new Batch(siiliWorld,maps.soffit,undefined,([x,,z])=>[x/5.6,(z+.5)/7.6])
+  const wood=new Batch(siiliWorld,maps.soffit,undefined,([x,,z])=>[x/5.72,(z+1.23)/5.44])
   const info=new Batch(siiliWorld,maps.info)
-  const screen=new Batch(siiliWorld,maps.screen),gabion=new Batch(siiliWorld,maps.gabion),glass=new Batch(siiliWorld)
+  const screen=new Batch(siiliWorld,maps.screen),gabion=new Batch(siiliWorld,maps.gabion),glass=new Batch(siiliWorld,maps.pane)
+  const webs=new Batch(siiliWorld,maps.web)
   const rock=new Batch(siiliWorld,maps.rock)
   const labels=new Batch(siiliWorld,maps.atlas)
   const box=hard.box.bind(hard)
-  const skylights=[[-105,1.54],[-77.6,1.68],[-50.1,1.82],[-21.9,1.8]] as const
+  const skylights=[[-113,1.66,.14],[-94,1.48,-1.34],[-77.6,1.78,.16],[-59,1.36,1.3],
+    [-50.1,1.48,-1.37],[-32,1.73,.16],[-19.2,1.48,1.25]] as const
   const benches=[-101,-80,-57,-36,-12]
   const bell=(d:number)=>Math.exp(-d*d)
-  function illumination(x:number,z:number){
-    const skylight=skylights.reduce((n,[p,r])=>n+bell((x-p)/(r*1.6)),0)
-    return .66+1.15*skylight*bell(z/2.7)+.18*bell((z-2)/2.3)+.36*bell((x+120)/5)
+  function daylight(x:number,z:number){
+    let light=0
+    for(const [p,r,v] of skylights)if(Math.abs(x-p)<8)
+      light+=bell((x-p)/(r*1.7))*bell((z-v)/2.3)
+    return light
+  }
+  function soffitLight(x:number,z:number){
+    const panels=.5+.5*Math.cos((x-.51)*2.19)
+    return .30+.21*daylight(x,z)+.87*bell((z-5.3)/1.87)+.49*bell((z+5)/1.6)+
+      .16*panels*bell((Math.abs(z)-1.4)/.6)+.16*panels*bell((z-5)/2)+.32*bell((x+122)/6)
   }
   function finish(batch:Batch,a:number,b:number,y:number,d:number,e:number,tint:number,light:(x:number,z:number)=>number,breaks?:readonly number[]){
-    const n=Math.ceil((b-a)/(batch===wood?3:1)),m=Math.ceil((e-d)/1.15)
+    const n=Math.ceil((b-a)/(batch===wood?.93:.67)),m=Math.ceil((e-d)/.73)
     const cuts=breaks??Array.from({length:m+1},(_,j)=>d+(e-d)*j/m)
     for(let i=0;i<n;i++)for(let j=0;j<cuts.length-1;j++){
       const u=a+(b-a)*i/n,v=a+(b-a)*(i+1)/n,l=cuts[j],r=cuts[j+1]
@@ -47,12 +56,12 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   }
   const road=(a:number,b:number,y:number,d:number,e:number,breaks?:readonly number[])=>{
     finish(tiles,a,b,y,d,e,0xfffcf9,(x,z)=>y===deck?
-      .53+.42*bell((x-27)/3)+.38*bell((x-17)/8)*bell((z-2.4)/.79)+.18*bell((z+.36)/1.5):
-      .36+.74*bell((x-46.3)/1.7)+.35*bell((z-1.1)/1.6),breaks)
+      .42+.44*bell((x-27)/3)+.52*bell((x-17)/8)*bell((z-2.4)/.79)+.33*bell((z-.45)/1.63):
+      .26+1.02*bell((x-46.8)/1.65)+.39*bell((z-1.1)/1.6),breaks)
   }
   const ceiling=(a:number,b:number,y:number,d:number,e:number,tint=0xffffff)=>{
-    finish(wood,a,b,y,d,e,tint,(x,z)=>y===top?.6*illumination(x,z)+.43*bell((z-5)/2)+.32*bell((z+5)/2):
-      .62+.23*Math.cos(x*1.8)**2+.29*bell((z-2.76)/.55)+.23*bell((z+2)/.4))
+    finish(wood,a,b,y,d,e,tint,(x,z)=>y===top?soffitLight(x,z):
+      .55+.12*Math.cos((x-1.2)*1.3)**2+.55*bell((z-2.34)/.63)+.35*bell((z+1.7)/.5)+.6*bell((x-33)/2))
   }
   function poster(a:Point,b:Point,h:number){
     info.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff)
@@ -122,22 +131,26 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     const a=west+islandLength*i/n,b=west+islandLength*(i+1)/n
     const edge=fitted??siiliEdges,l=edge(a),r=edge(b)
     const floorLight=(x:number,z:number)=>{
-      const shadow=benches.some(u=>Math.abs(u-x)<1.36)?.56*bell((z-.16)/.84):0
-      return illumination(x,z)*(1-shadow)+.34*bell((x+127)/8)
+      const shade=benches.reduce((n,u)=>n+.82*bell(((x-u)/1.41)**3)*bell((z-.16)/1.18),0)
+      const glow=.42+.94*daylight(x,z)+.30*bell((Math.abs(z)-1.51)/.9)+.58*bell((x+127)/8)
+      return (glow+1.16*bell((Math.abs(z)-2.94)/.65)*(.55+.45*Math.cos(1.09*x)))*(1-shade)
     }
     const row=(x:number,z:number):Point=>[x,deck,z]
     const strip=(p:number,q:number,u:number,v:number,tint:number)=>{
       tiles.quad(row(a,p),row(b,q),row(b,v),row(a,u),tint,[floorLight(a,p),floorLight(b,q),floorLight(b,v),floorLight(a,u)])
     }
-    strip(-.5,-.5,.82,.82,0xe3e6ee)
+    strip(-.52,-.52,.84,.84,0xebecf1)
     if(fitted)hard.quad([a,deck-.92,l.min],[b,deck-.92,r.min],[b,deck-.92,r.max],[a,deck-.92,l.max],stone)
     for(const k of ['min','max'] as const){
-      const d=k==='min'?1:-1,inside=.16-d*.66
-      strip(inside,inside,l[k]+1.09*d,r[k]+1.09*d,0xe5e8ed)
-      strip(l[k]+1.09*d,r[k]+1.09*d,l[k],r[k],0xffefda)
+      const d=k==='min'?1:-1,inside=.16-d*.68
+      strip(inside,inside,l[k]+1.16*d,r[k]+1.16*d,0xe5e8ed)
+      strip(l[k]+1.16*d,r[k]+1.16*d,l[k]+.62*d,r[k]+.62*d,0xc0beba)
+      strip(l[k]+.62*d,r[k]+.62*d,l[k],r[k],0xffefda)
       hard.quad([a,deck-.92,l[k]],[b,deck-.92,r[k]],[b,deck,r[k]],[a,deck,l[k]],0x777b79)
-      hard.quad([a,deck+.004,l[k]+1.09*d],[b,deck+.004,r[k]+1.09*d],
-        [b,deck+.004,r[k]+1.13*d],[a,deck+.004,l[k]+1.13*d],0xa7b983)
+      for(const [offset,w,tint] of [[.62,.041,0xe7d887],[1.16,.019,0xc3ddc5]]){
+        const edge=(x:number,v:number,t:number):Point=>[x,deck+.004,v+t*d]
+        hard.quad(edge(a,l[k],offset),edge(b,r[k],offset),edge(b,r[k],offset+w),edge(a,l[k],offset+w),tint)
+      }
     }
   }
   if(!fitted)box(west/2,deck-1.24,.08,-west,1.21,4.62,stone)
@@ -145,7 +158,7 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     const {min,max}=fitted(x)
     hard.quad([x,deck-.92,min],[x,deck-.92,max],[x,deck,max],[x,deck,min],stone)
   }
-  box(west/2,deck+.003,.16,-west,.004,.025,0x666762)
+  box(west/2,deck+.003,.16,-west,.004,.025,0x787777)
   for(const x of benches){
     for(const u of [-.88,.88])box(x+u,deck+.362,.16,.054,.062,1.28,steel)
     for(const side of [-1,1]){
@@ -160,11 +173,17 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
         const [v,y]=profile[i-1],[w,h]=profile[i],l=i===1||i===5?1.27:i>=6?.75:1
         const seat=(u:number,z:number,y:number):Point=>[x+u,deck+y,.16+side*z]
         for(let j=0;j<4;j++){
-          const a=j*.59-1.18,b=a+.581
+          const a=j*.59-1.18,b=a+.576
           const p=seat(a,v,y),q=seat(b,v,y),r=seat(b,w,h),t=seat(a,w,h)
-          hard.quad(p,q,r,t,j%2?0xc99e6e:0xd9b48a,[l*.7,l*.7,l,l])
+          hard.quad(p,q,r,t,j%2?0xdbb686:0xe9c5a1,[l*.64,l*.72,l*1.1,l])
           const low=(a:Point):Point=>[a[0],a[1]-.027,a[2]-side*.017]
-          hard.quad(p,q,low(q),low(p),0x926545)
+          if(i===1)hard.quad(p,q,low(q),low(p),0x926545)
+          if(i===profile.length-1)hard.quad(t,r,low(r),low(t),0xab8058)
+          if(i>=2&&i<=6){
+            const seam=(pt:Point):Point=>[pt[0],pt[1]+.003,pt[2]+side*.003]
+            hard.quad(seam(p),seam(q),seam([q[0],q[1]+.003,q[2]-side*.011]),
+              seam([p[0],p[1]+.003,p[2]-side*.011]),0x795335)
+          }
           hard.quad(p,t,low(t),low(p),0xa77b54)
           hard.quad(q,r,low(r),low(q),0xa77b54)
           hard.quad(low(p),low(q),low(r),low(t),0x837266)
@@ -182,117 +201,153 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   // Partial canopy: trim and soffit physically wind around circular apertures.
   const rockSide=-8.55,screenSide=8.91
   const covering=screenSide-rockSide
+  const lid=(a:number,b:number,l:number,r:number)=>{
+    ceiling(a,b,top,l,r)
+    const y=top+1.1
+    hard.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],0x697077)
+  }
   let end=coverWest
-  for(const [x,r] of skylights){
+  for(const [x,r,zc] of skylights){
     const inset=r+.65
-    ceiling(end,x-inset,top,rockSide,screenSide)
-    ceiling(x-inset,x+inset,top,rockSide,-inset)
-    ceiling(x-inset,x+inset,top,inset,screenSide)
+    lid(end,x-inset,rockSide,screenSide)
+    lid(x-inset,x+inset,rockSide,zc-inset)
+    lid(x-inset,x+inset,zc+inset,screenSide)
     const n=high?40:24
     for(let i=0;i<n;i++){
       const t=i*Math.PI*2/n,u=(i+1)*Math.PI*2/n
-      const hole=(v:number,y:number):Point=>[x+r*Math.cos(v),y,r*Math.sin(v)]
-      const square=(v:number):Point=>{
-        const c=Math.cos(v),s=Math.sin(v),k=inset/Math.max(Math.abs(c),Math.abs(s))
-        return [x+k*c,top,k*s]
-      }
-      wood.quad(square(t),square(u),hole(u,top),hole(t,top),0xfff9f4,[illumination(square(t)[0],square(t)[2])*.6,illumination(square(u)[0],square(u)[2])*.6,.66,.66])
-      const rim=(v:number):Point=>[x+(r+.073)*Math.cos(v),top-.016,(r+.073)*Math.sin(v)]
-      hard.quad(rim(t),rim(u),hole(u,top-.016),hole(t,top-.016),iron)
-      hard.quad([x,top+.51,0],hole(t,top+.51),hole(u,top+.51),[x,top+.51,0],0xf7fbff,[1.45,1.08,1.08,1.45])
-      hard.quad(hole(t,top-.012),hole(u,top-.012),hole(u,top+.51),hole(t,top+.51),
-        0xf3ecd9,[.82,.82,1.35,1.35])
-      const [px,,pz]=hole(t,top+.505),[qx,,qz]=hole(u,top+.505)
-      window([px,top+.502,pz],[qx,top+.502,qz],.15,0xc0dfeb)
+      const hole=(v:number,y:number,d:number=r):Point=>[x+d*Math.cos(v),y,zc+d*Math.sin(v)]
+      const square=(v:number):Point=>hole(v,top,inset/Math.max(Math.abs(Math.cos(v)),Math.abs(Math.sin(v))))
+      const ring:Point[]=[square(t),square(u),hole(u,top),hole(t,top)]
+      wood.quad(ring[0],ring[1],ring[2],ring[3],0xffffff,ring.map(([a,,b])=>soffitLight(a,b)))
+      const up=([x,,z]:Point):Point=>[x,top+1.1,z]
+      hard.quad(up(square(t)),up(square(u)),hole(u,top+1.1),hole(t,top+1.1),0x697077)
+      const rim=top-.025,cap=top+1.34
+      hard.quad(hole(t,rim,r+.095),hole(u,rim,r+.095),hole(u,rim),hole(t,rim),0x242632)
+      hard.quad(hole(t,rim),hole(u,rim),hole(u,cap),hole(t,cap),0xf3f5ff,
+        [1.16+.1*Math.sin(t),1.16+.1*Math.sin(u),.76,.76])
+      hard.quad(hole(t,cap),hole(u,cap),hole(u,cap+.12),hole(t,cap+.12),iron)
+      hard.quad([x,cap+.12,zc],hole(t,cap+.12),hole(u,cap+.12),[x,cap+.12,zc],0xe8f5ff,[1.44,1,1,1.44])
+      hard.quad(hole(t,cap,r+.08),hole(u,cap,r+.08),hole(u,top+1.07,r+.08),hole(t,top+1.07,r+.08),painted)
     }
+    for(const offset of [-.61,0,.61])
+      box(x+offset,top+1.392,zc,.043,.066,2*Math.sqrt(r*r-offset*offset),0x8c949d)
     end=x+inset
   }
-  ceiling(end,coverEast,top,rockSide,screenSide)
+  lid(end,coverEast,rockSide,screenSide)
   const span=coverEast-coverWest,mid=(coverEast+coverWest)/2
   for(const z of [rockSide,screenSide]){
-    box(mid,top-.045,z,span,.32,.24,iron)
-    box(mid,deck-1.52,z,span,1.52,.23,carbon)
-  }
-  for(const s of [coverWest,coverEast])box(s,top-.04,(rockSide+screenSide)/2,.195,.32,covering,iron)
-  for(const z of [screenSide-.15,rockSide+.15]){
-    const a=z>0?coverWest:-18
-    for(const y of [deck+1.12,deck+2.35]){
-      box((a+coverEast)/2,y,z,coverEast-a,.039,.05,iron)
+    box(mid,top-.12,z,span,1.26,.26,black)
+    box(mid,top+1.15,z,span,.12,.43,steel)
+    box(mid,deck-1.52,z,span,.69,.23,carbon)
+    const inner=z>0?z-.14:z+.14
+    box(mid,deck-.83,inner,span,.12,.31,iron)
+    for(const h of [.11,1.88]){
+      const a=z>0?coverWest:-18
+      box((a+coverEast)/2,deck+h,inner,coverEast-a,.043,.05,iron)
     }
   }
-  // Long faceted screen is beyond the outer rail, not between player and train.
+  for(const s of [coverWest,coverEast]){
+    box(s,top-.04,.18,.19,1.24,covering,iron)
+    for(let i=0;i<8;i++){
+      const d=rockSide+covering*i/8
+      screen.quad([s-.11,top,d],[s-.11,top,d+covering/8],[s-.11,top+1.18,d+covering/8],
+        [s-.11,top+1.18,d],0xf4f8ff,undefined,1,10)
+    }
+  }
   const count=Math.ceil(span/2.87)
   for(let i=0;i<count;i++){
     const a=coverWest+span*i/count,b=coverWest+span*(i+1)/count
-    const bright=.83+.11*Math.cos(i*.72)
     for(const z of a<-17?[screenSide]:[screenSide,rockSide]){
+      const y=deck-.82,outer=z+.12*Math.sign(z),inner=z-.19*Math.sign(z)
+      window([a,y,z],[b,y,z],top-y,0xe3edff)
       for(let j=0;j<4;j++){
-        const x=a+(b-a)*j/4,v=x+(b-a)/4,y=deck-.1
-        screen.quad([x,y,z],[v,y,z+.09],[v,top,z+.09],[x,top,z],0xfafafa,[bright,bright*.65,1.05,1.22],1,(top-y)/.32)
+        const x=a+(b-a)*j/4,v=x+(b-a)/4
+        screen.quad([x,y,outer],[v,y,outer],[v,top+1.17,outer],[x,top+1.17,outer],
+          0xf6faff,[.64,.72,1.21,1.19],1,(top+1.17-y)/.135)
+        webs.quad([x,y,outer],[x,y,inner],[x,top+1.17,inner],[x,top+1.17,outer],
+          0xffffff,undefined,1,(top+1.17-y)/.231)
+        box(x,y,inner,.047,top-y,.035,0x282e36)
       }
     }
-    box(a,deck-1.03,screenSide,.13,top-deck+1.24,.29,iron)
-    if(i%2===0||a>-17)box(a,deck-1.03,rockSide,.23,top-deck+1.24,.26,iron)
-    if(i%2===0){
-      const x=a+.95
-      for(const z of [-1.34,1.44]){
-        if(skylights.some(([p,r])=>Math.hypot(x-p,z)<r+.5))continue
-        round(x,top-.011,z,.095,trim,.65)
-        round(x+.32,top-.011,z,.082,iron,.72)
-        round(x+.32,top-.014,z,.055,steel,1.12)
-        round(x,top-.015,z,.063,white,1.59)
-      }
+    if(i%2===0)for(const z of a<-17?[screenSide]:[screenSide,rockSide])box(a,deck-.97,z,.16,top-deck+1,.32,iron)
+    const x=a+.95
+    for(const z of [-1.34,1.44]){
+      if(skylights.some(([p,r,v])=>Math.hypot(x-p,z-v)<r+.47))continue
+      round(x,top-.006,z,.091,black,.65)
+      round(x+.25,top-.006,z,.076,iron,.72)
+      round(x+.25,top-.012,z,.048,steel,i%2?1.12:2.4)
+      if(i%2===0)round(x,top-.012,z,.066,white,1.81)
     }
   }
-  // The mapped bedrock behind the northern rail is visible through this
-  // cut. The two bands below tie to the fresh city's +14…16 at z=-9 and
-  // +17…18 near z=-11. These are authored creases, not claimed survey.
   const contour=[[-121.5,16.75],[-109,17.4],[-98,16.9],[-87,17.17],[-75,17.9],[-64,18.05],
     [-53,18.45],[-42,18.19],[-31,17.4],[-23,15.46],[-15,12.9]] as const
-  const crease=(x:number,y:number,d:number)=>{
-    const u=Math.sin(x*.73)*.21+Math.cos(x*1.67)*.14
-    return [x,y+u,d+u] as Point
+  const layers=high?8:5
+  const cliff=(x:number,peak:number,j:number):Point=>{
+    const t=j/layers
+    const fold=Math.sin(x*3.25+j*.76)*.21+Math.cos(x*7.61+j*.77)*.135
+    const recess=.34*Math.cos((x+117)*Math.PI/6.8)**8
+    return [x+fold,deck-1.42+(peak-deck+1.42)*t+fold*.83,rockSide+.47-1.08*t*t+fold*.66-recess]
   }
   for(let i=1;i<contour.length;i++){
     const [a,y]=contour[i-1],[b,v]=contour[i]
-    const N=Math.ceil((b-a)/(high?1.63:2.43))
-    for(let n=0;n<N;n++){
-      const p=a+(b-a)*n/N,q=a+(b-a)*(n+1)/N,h=y+(v-y)*n/N,k=y+(v-y)*(n+1)/N
-      const al=.58+.24*(.5+.5*Math.sin(p*5.91)),bl=.56+.2*(.5+.5*Math.sin(q*2.18))
-      const inner=rockSide-.574
-      const foot=(x:number):Point=>crease(x,Math.min(deck-1.75,h-.2),inner)
-      const shoulder=(x:number,y:number):Point=>crease(x,Math.min(y-.015,(y+deck)*.5),inner-.43)
-      const peak=(x:number,y:number):Point=>crease(x,y,inner-.9)
-      rock.quad(foot(p),foot(q),shoulder(q,k),shoulder(p,h),0xbfb8ab,[al,bl,bl+.28,al+.36],(q-p)/2,.83)
-      rock.quad(shoulder(p,h),shoulder(q,k),peak(q,k),peak(p,h),0xc9beaf,[al+.25,bl+.24,bl+.46,al+.43],(q-p)/2,.94)
-    }
-  }
-  for(let x=-116;x<-16;x+=6.8){
-    const d=rockSide+.22
-    hard.quad([x-.45,deck-1.11,d+.1],[x+.45,deck-1.11,d+.1],
-      [x+.37,deck+2.55,d-.74],[x-.36,deck+2.55,d-.74],0x81827b,[.53,.61,.94,.87])
-    box(x,deck-.97,rockSide-.21,.76,4.12,.43,0xbbb8ae)
-    box(x,deck+1.92,rockSide+.08,.83,.089,.42,steel)
-    box(x,deck+1.96,rockSide+.14,.053,.98,.061,iron)
-  }
-  for(const x of [-100,-73,-46,-17,-5]){
-    if(x<-17){
-      const z=rockSide+.18
-      box(x,deck+.96,z,4.62,.65,.14,black)
-      label([x-2.26,deck+1,z+.076],[x+2.26,deck+1,z+.076],.54,0)
-    }
-    const z=8.67
-    box(x,deck+1.38,z,4.68,.64,.12,black)
-    label([x+2.28,deck+1.43,z-.077],[x-2.28,deck+1.43,z-.077],.5,0)
-    for(const s of [-1,1]){
-      const d=s<0?-1.35:1.55
-      box(x,deck+2.51,d,.11,.44,2.28,black)
-      box(x,deck+2.95,d,.046,top-deck-2.95,.047,iron)
-      for(const h of [-1,1]){
-        const a=x+h*.075
-        label([a,deck+2.56,d+h*1.097],[a,deck+2.56,d-h*1.097],.344,h<0?(s>0?3:4):(s>0?6:7))
+    const n=Math.ceil((b-a)/(high?.63:.94))
+    for(let k=0;k<n;k++){
+      const left=(j:number)=>cliff(a+(b-a)*k/n,y+(v-y)*k/n,j)
+      const right=(j:number)=>cliff(a+(b-a)*(k+1)/n,y+(v-y)*(k+1)/n,j)
+      for(let j=0;j<layers;j++){
+        const p=left(j),q=right(j),u=right(j+1),t=left(j+1)
+        const glow=bell((p[1]-deck-2.86)/.79)
+        const light=.19+.36*Math.sin(p[0]*2.33+j*.98)**2+1.76*glow
+        rock.quad(p,q,u,t,j%3?0xf9f1f0:0xc2dcff,[light*.55,light*.75,light*1.36,light*1.97],
+          (q[0]-p[0])/2.3,.28,j*.28)
       }
     }
+  }
+  for(let i=0;i<15;i++){
+    const x=-117+i*6.8,z=rockSide+.18
+    for(const s of [-1,1]){
+      const wall=(d:number,t:number):Point=>[x+s*d,deck-1.19+4.11*t,z+.55-.67*t]
+      hard.quad(wall(.315,0),wall(.315,1),[x+s*.315,deck+2.92,z-1.1],
+        [x+s*.315,deck-1.07,z-.53],0x938e88,[.53,1.3,1,.53])
+      hard.quad(wall(.315,0),wall(.315,1),wall(0,1),wall(0,0),0xc5c5c6,[.37,1.45,1.15,.42])
+    }
+    box(x,deck+2.92,z-.44,.17,.55,.31,black)
+    box(x,deck+2.914,z-.63,.63,.039,.96,0xabaaab)
+    box(x,deck+2.21,z-.09,.21,.057,.52,steel)
+    box(x,deck+2.26,z+.16,.088,.64,.053,iron)
+    if(i===14)break
+    for(const y of [.94,1.65])box(x+3.4,deck+y,z+.57,6.8,.044,.08,steel)
+    if(i%2===0){
+      box(x+3.4,deck+.935,z+.57,6.22,.782,.13,0x423e40)
+      label([x+.38,deck+1,z+.644],[x+5.52,deck+1,z+.644],.64,1)
+    }else{
+      for(let j=0;j<9;j++)box(x+j*.85,deck+.97,z+.57,.039,.71,.04,steel)
+    }
+  }
+  for(const z of [-7.8,8.34]){
+    box(mid,deck-1.42,z,span,.33,.23,iron)
+    box(mid,deck-1.086,z,span,.046,.179,0xae9e79)
+    for(let i=0;i<38;i++)box(coverWest+2+i*4,deck-1.53,z,.061,.55,.067,black)
+  }
+  for(const x of [-91,-45,-6]){
+    box(x,deck,.16,.29,1.31,.78,steel)
+    box(x,deck+.015,.16,.32,.045,.83,iron)
+    for(const k of [-1,1]){
+      const side=.16+k*.397
+      box(x,deck+1.02,side,.24,.254,.026,red)
+      box(x,deck+1.047,side+.016*k,.071,.156,.016,white)
+      box(x+.151*k,deck+1.01,.16,.019,.251,.63,red)
+      box(x+.153*k,deck+.47,.16,.018,.34,.62,0x163b59)
+      for(let j=0;j<4;j++)box(x+.164*k,deck+.48+j*.083,.16,.008,.061,.55,j%2?white:0x9bc7de)
+      const u=x+.173*k
+      label([u,deck+1.053,.16+k*.29],[u,deck+1.053,.16-k*.29],.14,7)
+      box(x+1.31*k,deck+2.877,.16,.036,top-deck-2.877,.038,black)
+      const z=.16+.088*k
+      label([x-1.63*k,deck+2.338,z],[x+1.63*k,deck+2.338,z],.508,k>0?3:4)
+    }
+    box(x,deck+2.303,.16,3.33,.58,.164,0x22252c)
+    const [xw,,zw]=siiliWorld([x,deck,.16])
+    obstacles.push({stationId:SIILITIE,x:xw,z:zw,radius:.4})
   }
 
   const overhead=concourseSigns(hard,'Siilitie','Igelkottsvägen')
@@ -340,7 +395,15 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     box(upper-1.68,deck+.99,z,.042,.154,.092,iron)
     box(upper-1.703,deck+1.04,z,.009,.031,.067,offset>0?0x4fe699:0xe12221)
   }
-  box(upper-.8,deck+.003,centre,1.58,.005,3.54,0x93918c)
+  for(const lane of siiliMainBank.lanes){
+    box(upper-.813,deck+.003,lane,1.62,.007,siiliMainBank.pitch-.016,0x858280)
+    for(let i=1;i<34;i++){
+      const d=lane-.51+.03*i
+      box(upper-.815,deck+.01,d,1.593,.003,.012,0xafafab)
+    }
+    for(const x of [upper-.13,upper-.823,upper-1.53])
+      box(x,deck+.013,lane,.017,.002,1.046,0x56595d)
+  }
   box(upper-1.88,deck+.002,centre,.49,.005,3.75,0x625e56)
   if(high)for(let i=-17;i<=17;i++)for(let j=-1;j<=1;j++)
     round(upper-1.88+j*.134,deck+.009,centre+i*.103,.018,steel,1)
@@ -356,7 +419,36 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     box(.02,deck,z,.084,htop-deck,.082,iron)
     box(hallEnd,deck,z,.16,htop-deck,.11,painted)
   }
+  const gate=.16
   box(.06,deck+2.48,(hn+hp)/2,.16,.56,hp-hn,iron)
+  box(.06,deck+2.31,gate,.27,.171,4.52,trim)
+  box(-.09,deck+2.345,gate,.034,.064,.276,black)
+  for(const side of [-1,1]){
+    const left=side<0?hn:hp
+    const jamb=gate+side*2.21
+    window([0,deck+.16,left],[0,deck+.16,jamb],2.31)
+    for(const d of [1.06,1.63,2.21]){
+      const z=gate+d*side
+      box(0,deck,z,.09,2.31,.067,steel)
+      box(-.054,deck+.02,z,.022,2.285,.017,trim)
+    }
+    for(const d of [1.06,1.63]){
+      const z=gate+d*side,v=z+side*.57
+      window([0,deck+.084,z],[0,deck+.084,v],2.205)
+      box(0,deck+.014,(z+v)/2,.084,.07,.578,trim)
+      for(let k=0;k<4;k++)box(-.023,deck+1.04,z+side*(k+.5)*.142,.012,.029,.039,0xf6f2e7)
+    }
+    cylinder(-.103,gate+1.75*side,deck+.83,.018,.41,steel)
+    for(const y of [.83,1.24])box(-.072,deck+y,gate+1.75*side,.083,.035,.038,trim)
+    const u=gate+side*1.86
+    box(-.058,deck+2.996,u,.096,.225,.48,iron)
+    label([-.112,deck+3.01,u-.22],[-.112,deck+3.01,u+.22],.19,12)
+  }
+  for(const x of [-.26,.39]){
+    box(x,deck+.002,gate,.31,.003,4.43,0x7d7771)
+    for(let i=-16;i<=16;i++)for(const d of [-.069,.069])
+      round(x+d,deck+.008,gate+i*.132,.018,trim,1.22)
+  }
   label([-.036,deck+2.502,hn+.13],[-.036,deck+2.502,hp-.13],.51,11)
   label([.157,deck+2.56,hp-.14],[.157,deck+2.56,hn+.14],.38,8)
   for(let x=1.2;x<forwardGlass;x+=2.4)for(const z of [-1.36,.45,2.39]){
@@ -367,8 +459,8 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   }
   for(const z of [-.61,1.96]){
     const x=27.55
-    box(x,htop-.36,z,.052,.36,.57,black)
-    label([x-.03,htop-.342,z-.275],[x-.03,htop-.342,z+.275],.288,12)
+    box(x,htop-.321,z,.077,.321,.62,black)
+    label([x-.044,htop-.303,z-.291],[x-.044,htop-.303,z+.291],.25,12)
     box(x,htop-.047,z,.14,.039,.64,steel)
   }
   for(const x of [6,17,26]){
@@ -396,6 +488,19 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   }
   const lift=createSiiliLiftView(levels)
   const liftZ=siiliLiftCar.upperThreshold+.137
+  const sideX=siiliLiftCar.lowerThreshold+.113
+  for(const z of [-1.85,-1.23,-.61]){
+    const p=(u:number,h:number):Point=>[sideX,deck+h,z+u]
+    hard.quad(p(-.299,.065),p(.299,.065),p(.299,2.77),p(-.299,2.77),
+      [0x807d72,0x64645b,0xcdcbc6,0xbdbfbd],[.7,.84,1.3,1])
+  }
+  box(sideX,deck+.018,-1.25,.04,.095,1.98,painted)
+  box(sideX,deck+2.722,-1.25,.04,.061,1.98,steel)
+  box(sideX+.037,deck+.653,-1.25,.064,1.6,1.082,iron)
+  poster([sideX+.073,deck+.689,-.744],[sideX+.073,deck+.689,-1.756],1.53)
+  box(8.52,deck+.004,.496,.229,.003,.154,0x625e56)
+  box(8.52,deck+.007,.287,1.21,.004,.293,0x7d7771)
+  for(let i=-5;i<=5;i++)for(const d of [.224,.352])round(8.52+i*.103,deck+.013,d,.018,trim,1.13)
   box(siiliLiftCar.x-.074,deck+2.344,liftZ-.017,1.66,.25,.045,0x255c85)
   label([siiliLiftCar.x-.88,deck+2.369,liftZ+.011],[siiliLiftCar.x+.732,deck+2.369,liftZ+.011],.205,2)
   const signZ=kiosk.z+.14
@@ -406,6 +511,12 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   label([kiosk.s-.4,deck+.25,signZ+.29],[kiosk.s+.4,deck+.25,signZ+.29],.17,14)
   box(kiosk.s-.22,deck+.942,signZ+.34,.47,.42,.058,0x06355a)
   box(kiosk.s-.22,deck+1.026,signZ+.374,.36,.28,.036,0x192534)
+  box(kiosk.s-.22,deck+1.068,signZ+.396,.315,.221,.012,0x126898)
+  for(let i=0;i<3;i++){
+    box(kiosk.s-.22,deck+1.11+i*.057,signZ+.404,.265,.032,.006,i===0?0x8dd3e7:0xf9fcff)
+    box(kiosk.s+.265,deck+.814+i*.049,signZ+.33,.155,.018,.009,0xd1e4eb)
+  }
+  box(kiosk.s+.265,deck+1.065,signZ+.347,.093,.019,.016,0x7ff8b6)
   box(kiosk.s-.22,deck+.958,signZ+.395,.39,.066,.12,trim)
   box(kiosk.s-.22,deck+.595,signZ+.326,.352,.098,.023,black)
   box(kiosk.s+.265,deck+1.12,signZ+.331,.18,.13,.026,black)
@@ -452,6 +563,7 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   box(face,gTop-.25,centre,.14,.12,6.69,black)
   box(face,basis+2.42,centre,.13,.55,6.37,steel)
   label([face+.077,basis+2.449,centre+3.06],[face+.077,basis+2.449,centre-3.06],.498,9)
+  label([face-.072,basis+2.517,centre-1.42],[face-.072,basis+2.517,centre+1.42],.328,0)
   box(face+.06,basis+2.36,centre,.079,.065,6.09,trim)
   box(face+.11,basis+2.381,centre,.051,.056,.34,black)
   box(face+.108,basis+2.981,centre,.05,.54,.06,iron)
@@ -460,13 +572,22 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   for(const d of [-2,-1,0,1,2])box(46.68,gTop-.223,centre+d,1.42,.018,.032,iron)
   box(44.55,basis+.001,centre,5.68,.005,.187,0x645d54)
   box(44.55,basis+.006,centre-.09,5.68,.002,.023,trim)
-  bin(47.06,basis,centre-2.67,.234)
-  bin(47.45,basis,centre+3.06,.21)
+  for(const [x,z,r] of [[47.06,centre-2.67,.234],[47.45,centre+3.06,.21]]){
+    bin(x,basis,z,r)
+    cylinder(x,z,basis+.64,r+.006,.12,black)
+    cylinder(x,z,basis+.764,r+.016,.031,trim)
+    cylinder(x,z,basis+.135,r+.007,.472,z<0?0x2a363f:0x18619c)
+    poster([x+r+.012,basis+.211,z+.121],[x+r+.012,basis+.211,z-.121],.33)
+  }
   for(const d of [-2.9,-1.8,-1.03,1.03,1.8,2.9])box(face,basis,centre+d,.11,2.41,.084,trim)
   for(const s of [-1,1]){
     const near=centre+s*1.09,far=centre+s*2.88
     cylinder(face+.164,centre+s*1.94,basis+.89,.022,.46,trim)
     for(const y of [.89,1.34])box(face+.117,basis+y,centre+s*1.94,.104,.038,.045,trim)
+    for(let i=0;i<11;i++){
+      const d=near+s*(i+.54)*.16
+      box(face+.047,basis+.98,d,.013,.024,.036,0xeaf0f0)
+    }
     const z=centre+1.39*s
     poster([face+.078,basis+1.18,z+.133],[face+.078,basis+1.18,z-.133],.38)
     box(face+.09,basis+2.967,centre+s*1.45,.047,.55,.051,iron)
@@ -491,6 +612,10 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     box(42.4,gTop-.09,(z0+z1)/2,9.82,.094,z1-z0,iron)
     box(38.56,basis-.04,(z0+z1)/2,.28,3.63,z1-z0,0x605e58)
     if(z0<0){
+      for(const z of [-7.19,-5.51,-3.84]){
+        box(45.75,basis+2.49,z,.94,.074,.462,iron)
+        box(45.75,basis+2.477,z,.92,.014,.438,0xffffea)
+      }
       box(47.37,basis+2.23,(z0+z1)/2,.06,.27,z1-z0,0xffde20)
       box(46.6,basis,-4.94,.72,1.05,4.35,0x627061)
       for(let j=0;j<4;j++){
@@ -521,6 +646,13 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     const c:Point=[a[0]+.019,a[1]+.128,a[2]+d*.008],e:Point=[b[0]+.021,b[1]+.128,b[2]+d*.003]
     metroMark(d>0?e:c,d>0?c:e,.558)
   }
+  box(lower+.069,basis+2.583,centre,.14,.478,3.8,iron)
+  label([lower+.147,basis+2.626,centre+1.834],[lower+.147,basis+2.626,centre-1.834],.392,6)
+  for(const z of [centre-1.63,centre+1.63])box(lower+.062,basis+3.057,z,.043,.6,.046,steel)
+  for(const lane of siiliMainBank.lanes){
+    box(lower+.379,basis+.009,lane,.751,.005,1.075,0x898784)
+    for(let j=0;j<21;j++)box(lower+.37,basis+.014,lane+(j-10)*.048,.731,.002,.023,trim)
+  }
   ceiling(lower,face,gTop,centre-3.21,centre+3.46,0xcccbcb)
   for(const x of [42.45,44.04,45.62])for(const z of [-1.18,1.06,3.13]){
     round(x,gTop-.013,z,.092,0x7b8585,1.23)
@@ -542,13 +674,19 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
       const x=start+(stop-start)*i/n,u=start+(stop-start)*(i+1)/n,y=slopeY(x),v=slopeY(u)
       const h=k===1?deck:roof(x),r=k===1?deck:roof(u)
       for(const z of [wellLeft,wellRight]){
-        hard.quad([x,y-.45,z],[u,v-.45,z],[u,r,z],[x,h,z],0xa7aaa5,[.25,.24,.92,.95])
+        const sheen=(s:number)=>.57+.56*Math.cos(s*1.86)**2
+        hard.quad([x,y-.45,z],[u,v-.45,z],[u,r,z],[x,h,z],0xc7c8c0,[.18,.19,sheen(u),sheen(x)])
         const near=z+(z<centre?.012:-.012)
         for(const [a,b,tint] of [[.29,.34,steel],[.87,.905,trim],[.905,.932,white]]){
           const l=Math.min(y+a,h),m=Math.min(v+a,r)
           hard.quad([x,l,near],[u,m,near],[u,Math.min(v+b,r),near],[x,Math.min(y+b,h),near],tint)
         }
-        if(k===2)box(x,y-.07,z,.023,h-y+.07,.054,steel)
+        if(k===2){
+          box(x,y-.07,z,.014,h-y+.07,.035,0x67696a)
+          for(const [d,f,tint] of [[0,.09,painted],[.09,.135,white],[.135,.19,steel]]){
+            hard.quad([x,h-d,near],[u,r-d,near],[u,r-f,near],[x,h-f,near],tint)
+          }
+        }
       }
       hard.quad([x,y-.45,wellLeft],[u,v-.45,wellLeft],[u,v-.45,wellRight],[x,y-.45,wellRight],iron)
       if(k===2){
@@ -565,11 +703,12 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     box(lower+.05,basis+.042,(d+z)/2,.093,2.26,Math.abs(z-d)-.35,0x51585a)
     box(lower+.11,basis+.07,(d+z)/2,.044,2.18,Math.abs(z-d)-.47,steel)
     box(lower+.16,basis+1.01,(d+z)/2-.21,.08,.04,.17,iron)
-    if(z===wellRight)label([lower+.14,basis+1.55,(d+z)/2+.34],[lower+.14,basis+1.55,(d+z)/2-.34],.16,15)
+    box(lower+.14,basis+1.487,(d+z)/2,.022,.28,.747,z===wellRight?0x166c93:0x484d52)
+    if(z===wellRight)label([lower+.155,basis+1.55,(d+z)/2+.34],[lower+.155,basis+1.55,(d+z)/2-.34],.16,15)
   }
   const bFace=b.walkFrom,bTop=bLow+4.18
-  const bLight=(x:number,z:number)=>.52+.62*bell((x-11.45)/1.44)+.31*bell((x-26.55)/1.56)
-      +.41*bell((z-8.6)/1.76)+.42*bell((z+8.9)/2)+.18*Math.cos(z*.91)**2
+  const bLight=(x:number,z:number)=>.27+.63*bell((x-11.45)/1.3)+.37*bell((x-26.55)/1.56)
+      +.41*bell((z-8.6)/1.76)+.42*bell((z+8.9)/2)+.21*Math.cos(z*.91)**2-.22*bell((x-18.4)/.57)
   const steps=20,sections=18
   for(const f of aroundSiiliLift(bApron)){
     for(let i=0;i<steps;i++)for(let j=0;j<sections;j++){
@@ -602,6 +741,16 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   stoneWall(27.73,27.73,-9.16,8.28,bLow-.29,bTop)
   stoneWall(27.73,33.35,8.28,8.28,bLow-.52,gTop)
   stoneWall(27.73,33.35,-9.16,-9.16,bLow-.45,gTop)
+  for(const x of [bFace+.026,27.7]){
+    const side=x<15?1:-1
+    for(const z of [-8.7,-7.26,-5.82,-4.38,-2.94,.37,1.81,3.25,4.69,6.13,7.57]){
+      box(x,bLow-.21,z,.042,bTop-bLow+.21,.022,0x545353)
+    }
+    for(const y of [.65,1.52,2.39,3.26]){
+      for(const [l,r] of x<15?[[-9.16,bLeft],[bRight,8.28]]:[[-9.16,8.28]])
+        box(x+.009*side,bLow+y,(l+r)/2,.026,.026,r-l,steel)
+    }
+  }
   for(const z of [-5.95,1.93,8.02]){
     const x=18.41,y=siiliApronY(x,z,levels)
     box(x,y-.04,z,.246,bTop-y,.236,iron)
@@ -622,11 +771,10 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   for(const z of [-9.16,8.28])box(19.08,bTop-.28,z,17.36,.41,.114,black)
   box(19.05,bTop-.52,8.22,17.41,.25,.19,iron)
   label([17.27,bTop-.50,8.327],[20.71,bTop-.50,8.327],.21,16)
-  box(11.25,bTop-.99,8,.192,.93,1.07,iron)
-  for(const s of [-1,1]){
-    const x=11.25+s*.105
-    label([x,bTop-.96,8+s*.52],[x,bTop-.96,8-s*.52],.84,10)
-  }
+  box(11.96,bTop-1.025,8.03,2.93,.48,.187,iron)
+  for(const x of [10.86,13.07])box(x,bTop-.549,8.03,.044,.46,.046,steel)
+  label([10.551,bTop-.983,8.136],[13.369,bTop-.983,8.136],.39,10)
+  label([13.37,bTop-.983,7.93],[10.55,bTop-.983,7.93],.39,17)
   box((bFace+27.73)/2,bTop-.075,(8.28-9.16)/2,27.73-bFace,.39,17.44,iron)
   for(let i=0;i<12;i++){
     const x=bFace+i*1.44
@@ -649,8 +797,21 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   box((siiliLiftCar.lowerThreshold+bFace)/2,bLow+2.464,b.z,
     bFace-siiliLiftCar.lowerThreshold,.095,bRight-bLeft,painted)
   round(siiliLiftCar.lowerThreshold+.52,bLow+2.461,b.z,.078,white,1.72)
+  for(const z of [bLeft+.053,bRight-.053]){
+    box(bFace-.65,bLow+2.361,z,1.29,.073,.043,white)
+    const sill=(x:number,offset:number,y:number):Point=>[x,bLow+y,b.z+Math.sign(z-b.z)*offset]
+    const start=siiliLiftCar.lowerThreshold+.09,end=bFace-.055
+    hard.quad(sill(start,.53,.022),sill(start,.9,.071),sill(end,.9,.071),sill(end,.53,.022),steel,[.51,.37,.62,1])
+    hard.quad(sill(start,.53,.022),sill(start,.53,0),sill(end,.53,0),sill(end,.53,.022),iron)
+    hard.quad(sill(end,.53,.022),sill(end,.9,.071),sill(end,.9,0),sill(end,.53,0),painted)
+    box(bFace-.72,bLow+.059,z,1.36,.136,.067,painted)
+    for(const x of [bFace-.77,bFace-.24])
+      box(x,bLow+.198,z,.026,2.159,.032,trim)
+  }
   box(bFace+.132,bLow+1.08,bRight+.162,.03,.24,.14,steel)
   box(bFace+.154,bLow+1.173,bRight+.162,.026,.072,.077,0x73c3ab)
+  box(bFace+.047,bLow+.855,bRight+.922,.079,1.107,.766,iron)
+  poster([bFace+.091,bLow+.894,bRight+1.266],[bFace+.091,bLow+.894,bRight+.578],1.031)
   stoneWall(bFace,bFace,bLeft,bRight,bLow+3.03,bTop)
 
   for(const x of [15.2,17.9,20.6,23.3])for(const z of [-4.3,-1.7,.85,3.4,5.9,7.45]){
@@ -710,20 +871,17 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   }
   for(const f of aroundSiiliLift({start:0,end:bFace,left:hn,right:hp}))
     box((f.start+f.end)/2,bTop-.07,(f.left+f.right)/2,f.end-f.start,2.987,f.right-f.left,painted)
-  const draw=[hard,tiles,wood,gabion,rock,info,labels,screen,glass].map(batch=>batch.finish(group))
-  const lattice=group.children.at(-2),panes=group.children.at(-1)
-  if(lattice instanceof Mesh&&lattice.material instanceof MeshBasicMaterial){
-    lattice.material.alphaTest=.45
-    lattice.material.alphaToCoverage=true
-    lattice.material.needsUpdate=true
-  }
-  if(panes instanceof Mesh&&panes.material instanceof MeshBasicMaterial){
-    panes.material.transparent=true;panes.material.opacity=.235;panes.material.depthWrite=false
-    panes.material.forceSinglePass=true
+  const draw=[hard,tiles,wood,gabion,rock,info,labels,webs,screen].map(batch=>batch.finish(group))
+  draw.push(glass.finish(group,.89))
+  for(const mesh of group.children.slice(-3,-1)){
+    if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial){
+      mesh.material.alphaTest=.45
+      mesh.material.alphaToCoverage=true
+    }
   }
   group.add(lift.group)
   const probe=eastMeshProbe(group,lift.group)
   return {group,lift,probe,...siiliWalk(levels,probe,lift),obstacles,levels,bank:{lower,upper,run,rise},update(seconds:number){belt.update(seconds)},
     dispose(){group.removeFromParent();belt.dispose();lift.dispose();freeSigns();for(const d of draw)d()
-      for(const map of [maps.floor,maps.soffit,maps.gabion,maps.atlas,maps.screen,maps.rock,maps.info])map.dispose();group.clear()}}
+      for(const map of [maps.floor,maps.soffit,maps.gabion,maps.atlas,maps.screen,maps.web,maps.pane,maps.rock,maps.info])map.dispose();group.clear()}}
 }
