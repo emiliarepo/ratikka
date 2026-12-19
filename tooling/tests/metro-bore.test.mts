@@ -7,7 +7,7 @@ import {readMetro} from '../web/metrosilta/data.js'
 import {createMetrosilta} from '../web/metrosilta/index.js'
 import {compiledBoreRail,createBores} from '../web/metro/bore/index.js'
 import {alignment,type Direction} from '../web/metro/bore/alignment.js'
-import {createM300} from '../web/metro/m300/index.js'
+import {createM300,M300_LENGTH} from '../web/metro/m300/index.js'
 import type {Station} from '../web/metro/stations/index.js'
 
 test('both railheads continue through an open island and the bore closes beyond it',()=>{
@@ -182,4 +182,34 @@ test('the city and bore share one rail seam at both mouths and leave REDI clear'
     }
   }
   bore.dispose()
+})
+
+import {sidingBore} from '../web/metro/bore/siding.js'
+import type {TapiolaPocket} from '../web/metro/tapiola-service.js'
+
+test('Tapiola siding leaves the running tunnels lined towards Matinkylä',()=>{
+  const stations:Station[]=['2000104','2000103'].map((id,i)=>{
+    const x=i*1200
+    return {id,fi:id,sv:id,entrances:[],platform:[[x,1.1,8],[x+100,1.1,8],[x+100,1.1,-8],[x,1.1,-8]]}
+  })
+  const east=alignment({id:0,points:[[0,-500,0,10],[2000,1500,0,10]],
+    stops:[{station:'2000104',s:550},{station:'2000103',s:1750}]},stations)
+  const west=alignment({id:1,points:[[0,1500,0,-10],[2000,-500,0,-10]],
+    stops:[{station:'2000103',s:250},{station:'2000104',s:1450}]},stations)
+  const pocket:TapiolaPocket={west:[[0,1250,0,-10],[400,850,0,0]],east:[[0,850,0,0],[400,1250,0,10]],
+    westHold:100,eastHold:100,eastRelease:149}
+  const map=new T.DataTexture(),junction=sidingBore(pocket,east,west,map)
+  for(const x of [100,550,748,800,1020,1150,1240]){
+    const shared=x>=800&&x<=1020
+    assert.equal(junction.inJunction(east,x+500),shared)
+    assert.equal(junction.inJunction(west,1500-x),shared)
+  }
+  junction.group.updateMatrixWorld()
+  const toe=Math.floor(850+M300_LENGTH/2+1)
+  for(const z of [8.45,10,11.55]){
+    const ray=new T.Raycaster(new T.Vector3(toe+.5,2,z),new T.Vector3(0,1,0))
+    assert.ok(ray.intersectObject(junction.group).length,'missing roof above east running track')
+  }
+  junction.dispose()
+  map.dispose()
 })
