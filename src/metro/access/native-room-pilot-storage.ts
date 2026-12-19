@@ -20,6 +20,15 @@ export function localNativeRoomSaveQuarantine(revision:string|undefined,host:str
       'siilitie-a-same-world','siilitie-b-same-world','siilitie-joint-same-world'].some(key=>flags.has(key)))
 }
 
+/** Only isolated pilots, not an ordinary Stage with an admitted native
+ * station, may suspend the public session checkpoint. */
+export function nativeRoomCheckpointQuarantine(
+  revision:string|undefined,host:string,search:string,
+  rooms:{localItisWest:boolean;kulosaari:'local'|'public'|undefined},
+){
+  return rooms.localItisWest||rooms.kulosaari==='local'||localNativeRoomSaveQuarantine(revision,host,search)
+}
+
 export function isolateNativeRoomCheckpointStorage(quarantined:boolean,
   read:(key:string)=>unknown,write:(key:string,value:unknown)=>boolean,only?:string){
   const permits=(key:string)=>!quarantined&&(only===undefined||key===only)
