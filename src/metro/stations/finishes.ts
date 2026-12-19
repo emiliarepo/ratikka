@@ -85,20 +85,22 @@ const termini=[
 ] as const
 
 export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)=>void){
-  const rows=new Map<string,{plate:T;index:number;height:number}>()
-  const signs:{edge:Point[];h:number;index:number;length:number}[]=[]
-  const dist=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
-  function strip(edge:Point[],h:number,plate:T){
-    const length=edge.slice(1).reduce((sum,p,i)=>sum+dist(edge[i],p),0)
-    const height=Math.round(1024*h/length),key=JSON.stringify([plate,height])
-    const index=rows.get(key)?.index??rows.size
-    rows.set(key,{plate,index,height})
-    signs.push({index,edge,h,length})
-  }
+  const entries:{plate:T;edge:Point[];h:number}[]=[]
+  function strip(edge:Point[],h:number,plate:T){entries.push({plate,edge,h})}
   function face(a:Point,b:Point,h:number,plate:T){strip([a,b],h,plate)}
   function finish(group:Group,world:(p:Point)=>Point=p=>p,light?:number[]){
+    if(!entries.length||typeof document==='undefined')return ()=>{}
+    const rows=new Map<string,{plate:T;index:number;height:number}>()
+    const dist=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
+    const signs=entries.map(({plate,edge:local,h})=>{
+      const edge=local.map(world)
+      const length=edge.slice(1).reduce((sum,p,i)=>sum+dist(edge[i],p),0)
+      const height=Math.round(1024*h/length),key=JSON.stringify([plate,height])
+      const index=rows.get(key)?.index??rows.size
+      rows.set(key,{plate,index,height})
+      return {edge,h,index,length}
+    })
     const n=rows.size
-    if(!n||typeof document==='undefined')return ()=>{}
     const band=Math.min(192,Math.floor(4096/n))
     const map=paint(1024,band*n,c=>{
       for(const {plate,index,height} of rows.values()){
@@ -112,7 +114,7 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
         c.restore()
       }
     })
-    const panels=new Batch(world,map)
+    const panels=new Batch(p=>p,map)
     for(const {edge,h,index,length} of signs){
       const offset=(index+1/band)/n
       let u=0
