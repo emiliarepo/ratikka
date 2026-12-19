@@ -3,7 +3,7 @@ import {clock as timeOfDay} from '../../core/route.js'
 import {CanvasTexture,Group,RepeatWrapping,SRGBColorSpace} from 'three'
 import {tapiolaId,tapiolaScreens} from '../tapiola/layout.js'
 import {dropOffOnly,dwell,type Adjustments,type MetroRoute,type MetroService} from '../service.js'
-import type {DepartureScreen,StreetPortal} from '../access/street-portal.js'
+import type {BusConnection,DepartureScreen,StreetPortal} from '../access/street-portal.js'
 import {Batch,stationFrame,type Station,type Point} from '../stations/frame.js'
 
 export function departures(route:MetroRoute,index:number,clock:number,changes?:Adjustments,count=2){
@@ -101,6 +101,42 @@ function paintHall(c:CanvasRenderingContext2D,station:Station,next:Station[],row
   }
 }
 
+function paintAmber(c:CanvasRenderingContext2D,rows:Rows,minute:number,swedish:boolean){
+  c.fillStyle='#111114'
+  c.fillRect(0,0,1024,576)
+  c.textBaseline='middle'
+  c.fillStyle='#ffc45c'
+  c.textAlign='right';c.font='bold 54px monospace'
+  c.fillText(timeOfDay(minute*60),943,64)
+  for(const [i,row] of rows.entries()){
+    const top=149+i*80
+    c.fillStyle='#282220';c.fillRect(35,top,954,63)
+    c.fillStyle='#ffb741';c.font='bold 58px monospace';c.textAlign='left'
+    fitText(c,row.minutes<10?row.minutes+' min':timeOfDay(row.depart),53,top+34,230)
+    fitText(c,swedish?row.sv:row.fi,320,top+34,650)
+  }
+}
+
+function paintConnections(c:CanvasRenderingContext2D,links:readonly BusConnection[],minute:number){
+  c.fillStyle='#087db5';c.fillRect(0,0,1024,576)
+  c.fillStyle='#045486';c.fillRect(0,0,1024,72)
+  c.fillStyle='#fff';c.font='bold 40px Arial';c.textBaseline='middle'
+  c.textAlign='left';c.fillText('Bussit   Bussar',21,38)
+  c.textAlign='right';c.fillText(timeOfDay(minute*60),1000,38)
+  c.fillRect(510,72,4,504)
+  const size=Math.max(6,Math.ceil(links.length/2)),h=504/size
+  for(const [i,[line,destination,stop]] of links.entries()){
+    const x=i<size?0:512,y=72+i%size*h
+    c.fillStyle=i%2?'#09699c':'#087db5';c.fillRect(x+2,y,508,h)
+    c.textAlign='left';c.fillStyle='#fff';c.font='bold '+h*.55+'px Arial'
+    fitText(c,line,x+15,y+h*.51,115)
+    c.font='bold '+h*.4+'px Arial'
+    fitText(c,destination,x+148,y+h*.3,347)
+    c.fillStyle='#d5f7ff';c.font=h*.34+'px Arial'
+    fitText(c,stop,x+148,y+h*.75,347)
+  }
+}
+
 function paintDirection(c:CanvasRenderingContext2D,direction:0|1,rows:Rows,swedish:boolean){
   c.fillStyle='#0084c4'
   c.fillRect(0,0,768,1024)
@@ -152,7 +188,7 @@ function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[
 }
 
 function hallBoard(service:MetroService,room:StreetPortal,screen:DepartureScreen,quality:'light'|'high'){
-  const {direction}=screen
+  const {direction,connections,amber}=screen
   const calls=service.routes.flatMap(route=>{
     if(direction!==undefined&&route.id!==direction)return []
     const index=route.stations.findIndex(s=>s.id===room.station)
@@ -169,7 +205,7 @@ function hallBoard(service:MetroService,room:StreetPortal,screen:DepartureScreen
   }
   const group=new Group(),canvas=document.createElement('canvas')
   room.group.add(group)
-  group.name=station.fi+' · departures'
+  group.name=station.fi+(connections?' · buses':' · departures')
   const w=direction===undefined?1024:768,h=direction===undefined?576:1024
   const scale=quality==='high'?1:.5
   canvas.width=w*scale
@@ -186,13 +222,15 @@ function hallBoard(service:MetroService,room:StreetPortal,screen:DepartureScreen
     faces.quad([-w,0,v],[w,0,v],[w,height,v],[-w,height,v],0xffffff)
   }
   const release=[shell.finish(group),faces.finish(group)]
+  if(connections)return monitor(group,map,screen.at,release,()=>[],(_,minute)=>paintConnections(c,connections,minute))
   if(direction!==undefined)return monitor(group,map,screen.at,release,
     (clock,changes)=>departures(calls[0].route,calls[0].index,clock,changes,5),
     (rows,_,sv)=>paintDirection(c,direction,rows,sv),true)
+  const count=amber?5:4
   return monitor(group,map,screen.at,release,
-    (clock,changes)=>calls.flatMap(({route,index})=>departures(route,index,clock,changes,4))
-      .filter(r=>!r.dropOff).sort((a,b)=>a.depart-b.depart).slice(0,4),
-    (rows,minute)=>paintHall(c,station,next,rows,minute))
+    (clock,changes)=>calls.flatMap(({route,index})=>departures(route,index,clock,changes,count))
+      .filter(r=>!r.dropOff).sort((a,b)=>a.depart-b.depart).slice(0,count),
+    (rows,minute,sv)=>amber?paintAmber(c,rows,minute,sv):paintHall(c,station,next,rows,minute),amber)
 }
 
 function board(route:MetroRoute,index:number,quality:'light'|'high'){
