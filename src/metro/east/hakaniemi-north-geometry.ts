@@ -6,7 +6,7 @@ import {joinStationContact} from '../access/street-portal.js'
 import {createHakaniemiDeepBank,hakaniemiDeepCars,hakaniemiDeepSlots} from './hakaniemi-deep-lifts.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {createHakaniemiBStreetLift,hakaBHead,hakaBLevels,hakaBSlot} from './hakaniemi-b-street-lift.js'
-import {crossGallery,northFittings,hallFrontage,northFinish,northPanels} from './hakaniemi-north-finish.js'
+import {crossGallery,northGlazing,northFittings,hallFrontage,northFinish,northPanels} from './hakaniemi-north-finish.js'
 import {
   hakaniemiNorthAnchors as anchors,hakaniemiNorthBank as flights,
   hakaniemiNorthCrossHall as crossHall,hakaniemiNorthFlightFit as profile,
@@ -101,7 +101,7 @@ const comb=(i:number,top:boolean)=>{
 }
 rooms.push(...flights.flatMap((_,i)=>[comb(i,true),comb(i,false)]))
 const surfaces=[...rooms,...boxes.map(b=>b.surface)]
-const copper=0x624738,steel=0x748181,terrazzo=0xc9c3b7
+const copper=0x624738,steel=0x748181
 
 
 // The shaft straddles the concourse's inset wall. Subtract its
@@ -159,7 +159,9 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
   crossGallery(q,lowerY)
   for(const s of allRooms){
     const isUpper=s.name==='north-hall'
-    quads(s.plan,s.level,isUpper||s===approach?finish.slab:q,isUpper||s===approach?0xffffff:s.mode==='hall'?terrazzo:0xa8a6a0,
+    if(s===lowerApron)continue
+    const tiled=isUpper||s===approach||s.name==='cross-hall'
+    quads(s.plan,s.level,tiled?finish.slab:q,tiled?0xffffff:0xa8a6a0,
       isUpper?shaftSlots:[])
     if(s.mode==='comb')continue
     quads(s.plan,(x,z)=>s.level(x,z)+s.ceiling,s===approach||s.mode==='vestibule'?finish.roof:q,s===approach||s.mode==='vestibule'?0xfff9e9:isUpper?0x615d5b:0x908e84,
@@ -174,9 +176,14 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
         for(let i=0;i<n;i++){
           const a=i/n*2*Math.PI,b=(i+1)/n*2*Math.PI
           const place=(angle:number,h:number,r=.303):Point=>[x+r*Math.cos(angle),hallY+h,z+r*Math.sin(angle)]
-          const tone=(angle:number)=>.87+.17*Math.cos(angle-.55)+.11*Math.cos((angle-.28)*2)**6
-          q.quad(place(a,.086),place(b,.086),place(b,s.ceiling-.027),place(a,s.ceiling-.027),0xa7a9a9,
-            [tone(a),tone(b),tone(b)*1.03,tone(a)*1.03])
+          const tone=(angle:number)=>.36+.33*Math.cos(angle-.55)**2+.81*Math.cos((angle-.28)*2)**6
+          const shades=[0xa6a09a,0x9a958e,0x7487a2,0xe6e1d7,0xae5753,0x837675,0xd3cabb,0x93908d]
+          const heights=[.086,1.13,1.93,2.22,2.36,2.53,3.35,s.ceiling-.027]
+          for(let j=1;j<heights.length;j++){
+            const l=heights[j-1],r=heights[j]
+            const tint=[shades[j-1],shades[j-1],shades[j],shades[j]] as const
+            q.quad(place(a,l),place(b,l),place(b,r),place(a,r),tint,[tone(a),tone(b),tone(b),tone(a)])
+          }
           q.quad(place(a,0,.309),place(b,0,.309),place(b,.087,.309),place(a,.087,.309),0x555b5b)
         }
       }
@@ -193,7 +200,8 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
         const maxY=fit.level(u)
         const floor=(s:number,w:number,h=0)=>lift(xy(fit.frame(s,w)),maxY+h)
         if(!fit.belt||j!==2){
-          q.quad(floor(u,-d),floor(v,-d),floor(v,d),floor(u,d),0xbcb8b0)
+          if(i===3&&j===3)finish.slab.quad(floor(u,-d,.006),floor(v,-d,.006),floor(v,d,.006),floor(u,d,.006),0xffffff)
+          else q.quad(floor(u,-d),floor(v,-d),floor(v,d),floor(u,d),0xbcb8b0)
           const foot=fit.level(v)
           if(maxY>foot+.004){
             q.quad(floor(v,-d),floor(v,d),lift(xy(fit.frame(v,d)),foot),lift(xy(fit.frame(v,-d)),foot),0x565657)
@@ -204,7 +212,17 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
         const strip=(w:number,r:number,h:number,tone:number,batch=q)=>
           batch.quad(at(u,w-r,h),at(v,w-r,h),at(v,w+r,h),at(u,w+r,h),tone)
         const top=surface.ceiling
-        if(i<2||i===2&&j===1){
+        if(i===3){
+          if(j!==3)for(const side of [-1,1]){
+            const w=d*side,atDeck=(s:number)=>lift(xy(fit.frame(s,w)),platformY)
+            q.quad(atDeck(u),atDeck(v),at(v,w,.046),at(u,w,.046),0x29354a,[.3,.3,.9,.83])
+            q.quad(at(u,w,.046),at(v,w,.046),at(v,w,.269),at(u,w,.269),0x46525b)
+            if(j===1){
+              q.quad(at(u,w,.269),at(v,w,.269),at(v,w,1.34),at(u,w,1.34),0x273b58)
+              strip(w-side*.048,.053,1.35,0x939699)
+            }
+          }
+        }else if(i<2||i===2&&j===1){
           strip(0,d,top,0xfffcf5,finish.roof)
           if(i===2){
             strip(0,d,3.704,0xfffcf5,finish.roof)
@@ -216,14 +234,27 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
           if(quality==='high')for(let m=-Math.floor(d/.14);m<=Math.floor(d/.14);m++){
             strip(.14*m,.022,top-.028,0x746e6b)
           }
-          for(const centre of i===2?[-2.42,0,2.42]:[-.895,.895])
+          for(const centre of [-2.42,0,2.42])
             strip(centre,.105,top-.055,k%5===4?0x746e69:0xfff6df)
         }
         for(const side of [-1,1]){
           const w=side*(d-.032)
-          strip(w,.03,.13,0x434a4c)
+          if(i!==3)strip(w,.03,.13,0x434a4c)
+          if((i===0||i===3)&&j===2){
+            const rim=i===0?.16:.265
+            for(const lane of [-1,1]){
+              const edge=d*.5*lane+side*(d*.5-rim-.012)
+              q.quad(at(u,edge,.035),at(v,edge,.035),at(v,edge,.118),at(u,edge,.118),0x36ffbe)
+            }
+          }
           if(i===1){
             strip(side*(d-.11),.038,.947,0xd3dadb)
+            strip(side*(d-.11),.027,.69,0xbfc4c6)
+            if(k%5===0){
+              const t=side*(d-.11)
+              q.quad(at(u,t,.652),at(u,side*d,.652),at(u,side*d,.686),at(u,t,.686),steel)
+              q.quad(at(u,t,.683),at(u+.035,t,.683),at(u+.035,t,.92),at(u,t,.92),steel)
+            }
             const a=side*(d-.108)
             q.quad(at(u,a,.89),at(v,a,.89),at(v,a,.947),at(u,a,.947),steel)
           }
@@ -231,15 +262,28 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
       }
     }
   }
-  for(const door of [doors.A,doors.B])signs.entrance(door,door===doors.A?'A':'B')
+  for(const side of [-1,1]){
+    for(const z of [-1219.9,-1220.91]){
+      q.box(226.12+side*1.86,platformY,z,.039,.86,.039,0xb7b8b2)
+    }
+    q.box(226.12+side*1.86,platformY+.84,-1220.41,.039,.039,1.046,steel)
+    q.box(226.12+side*2.39,platformY+3.46,-1219.85,.049,2.49,.045,0x31343b)
+  }
+  q.box(226.12,platformY+3.285,-1219.85,5.48,.184,.174,0x636166)
+  q.box(226.12,platformY+2.25,-1219.85,3.69,.494,.259,0x24282e)
+  signs.face([226.12,-1219.986],[0,1],platformY+2.29,3.59,.41,'platform')
+  for(const s of [-1,1])q.box(226.12+s*1.24,platformY+2.74,-1219.85,.029,.55,.032,steel)
+  for(const door of [doors.A,doors.B]){
+    northGlazing(q,door,signs,door===doors.A?'A':'B')
+  }
   signs.hanging([205.59,-1282.54],[0,1],hallY,3.55,'platform',['A B','Toinen linja','Andra linjen','↑'],3.69)
   signs.hanging([226.27,-1232.61],[0,1],lowerY,2.8,'platform',['A B','Toinen linja','Andra linjen','←'],3.25)
   signs.hanging([215.17,-1235.47],[1,0],lowerY,2.54,'platform',['A B','Toinen linja','Andra linjen','↑'],3.45)
-  signs.hanging([194.47,-1287.31],[0,1],hallY,2.46,['A','Toinen linja','Andra linjen','↑'],'name',3.65)
-  signs.hanging([217.03,-1284.75],[0,1],hallY,2.42,['B','Porthaninkatu','Porthansgatan','↑'],'name',3.65)
+  signs.hanging([194.47,-1286.58],[0,1],hallY,2.46,['A','Toinen linja','Andra linjen','↑'],'platform',3.65)
+  signs.hanging([217.03,-1284.28],[0,1],hallY,2.42,['B','Porthaninkatu','Porthansgatan','↑'],'platform',3.65)
   signs.hanging([220.34,-1285.76],[1,0],hallY,1.98,'lift','tickets',3.6)
   for(const s of allSurfaces){
-    if(s.mode==='comb')continue
+    if(s.mode==='comb'||s===lowerApron||s===boxes[3].surface)continue
     const dir=side(s.plan)
     for(const [i,a] of s.plan.entries()){
       const b=s.plan[(i+1)%s.plan.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
@@ -276,7 +320,14 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
           const daylight=Math.max(0,Math.min(1,(h-1)/4))
           const gleam=.87+.14*Math.sin(m[1]*2+.32*m[0])
           const low=.57+.38*daylight
-          q.quad(t(u,0),t(v,0),t(v,s.ceiling),t(u,s.ceiling),0xb9c0c6,[low,low,gleam+.14,gleam])
+          const alongA=s===boxes[0].surface
+          if(alongA){
+            const colour=[0x4c6761,0x00d798,0x5f9690,0x909a9f,0xe1dacf],levels=[0,.67,1.21,2.02,s.ceiling]
+            for(let k=1;k<levels.length;k++){
+              const a=levels[k-1],b=levels[k],lo=colour[k-1],hi=colour[k]
+              q.quad(t(u,a),t(v,a),t(v,b),t(u,b),[lo,lo,hi,hi],[low,low,gleam,gleam])
+            }
+          }else q.quad(t(u,0),t(v,0),t(v,s.ceiling),t(u,s.ceiling),0xb9c0c6,[low,low,gleam+.14,gleam])
           const l:XY=[u[0]-.009*dz*dir/len,u[1]+.009*dx*dir/len],r:XY=[v[0]-.009*dz*dir/len,v[1]+.009*dx*dir/len]
           q.quad(t(l,1.97),t(r,1.97),t(r,1.982),t(l,1.982),0x586365)
           if(j%4===0){
@@ -294,23 +345,32 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
           hallFrontage(finish.metal,u,v,[-dz*dir/len,dx*dir/len],h,i,quality==='high')
         }
         if(s.name==='north-hall'&&i<7){
-          q.quad(t(u,2.51),t(v,2.51),t(v,2.65),t(u,2.65),0xeee9df)
-          q.quad(t(u,2.65),t(v,2.65),t(v,2.81),t(u,2.81),0xce3a23)
+          const edge=([x,z]:XY):XY=>[x-.052*dz*dir/len,z+.052*dx*dir/len]
+          const a=edge(u),b=edge(v)
+          q.quad(t(a,2.482),t(b,2.482),t(b,2.658),t(a,2.658),0xeee9df)
+          q.quad(t(a,2.658),t(b,2.658),t(b,2.834),t(a,2.834),0xce3a23)
         }
       }
     }
   }
+  if(bLift)q.box(220.134,hakaBLevels[0]+2.46,-1277.923,2.1,.56,.091,0x93989b)
   const release=q.finish(group)
   const disposeFinish=finish.finish(group),mesh=eastMeshProbe(group)
   const panels=northPanels(group,[
-    {point:[195.45,hallY,-1292.34],outward:Math.PI,half:1.55,bottom:2.00,height:.45,
-      top:'R-kioski',bottomLine:'Hakaniemi • Hagnäs'},
+    ...bLift?[{point:[220.134,hakaBLevels[0],-1277.90] as Point,outward:Math.PI,half:.658,bottom:2.33,height:.36,
+      top:'M  Lippuhalli',bottomLine:'Biljetthall'}]:[],
+    {point:[205.25,hallY,-1290.51],outward:Math.PI,half:1.35,bottom:1.99,height:.44,
+      top:'R-kioski',bottomLine:'',kind:'shop'},
+    {point:[226.12,platformY,-1219.85],outward:Math.PI,half:1.81,bottom:2.287,height:.411,
+      top:'Hakaniemi',bottomLine:'Hagnäs',kind:'platform'},
+    ...[[195.44,-1292.43],[202.81,-1290.56],[207.94,-1290.56],[216.97,-1292.43]].map(([x,z])=>({
+      point:[x,hallY,z] as Point,outward:Math.PI,half:2.43,bottom:2.482,height:.352,top:'Hakaniemi',bottomLine:'Hagnäs',kind:'hall' as const})),
     {point:[216.96,hallY,-1292.34],outward:Math.PI,half:1.74,bottom:2.00,height:.45,
-      top:'K-Market Lyyra',bottomLine:'Hakaniemi • Hagnäs'},
+      top:'K-Market Lyyra',bottomLine:'',kind:'shop'},
     {point:[211.44,hallY,-1283.95],outward:0,half:.61,bottom:2.12,height:.32,
       top:'WC  →',bottomLine:'Hissi • Hiss'},
-    {point:[220.134,hallY,-1280.04],outward:0,half:.78,bottom:2.33,height:.34,
-      top:'B  Porthaninkatu',bottomLine:'Porthansgatan'},
+    ...bLift?[{point:[220.134,hallY,-1280.04] as Point,outward:0,half:.78,bottom:2.33,height:.34,
+      top:'B  Porthaninkatu',bottomLine:'Porthansgatan'}]:[],
     ...deep?hakaniemiDeepCars.flatMap(c=>[
       {point:[c.x,hallY,c.z-.98] as Point,outward:0,half:.57,bottom:2.32,height:.36,top:'Hissi · Laiturit',bottomLine:'Hiss · Plattformar'},
       {point:[c.x,platformY,c.z+.98] as Point,outward:Math.PI,half:.57,bottom:2.32,height:.36,top:'Hissi · Lippuhalli',bottomLine:'Hiss · Biljetthall'},
@@ -331,7 +391,7 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
         return y!==undefined&&Math.abs(y-from[1])<.205?y:undefined
       }
       return bLift?.contact.floor(from,x,z)??(!slot(from,x,z)?mesh.contact(from,x,z,(foot,u,v)=>{
-        if(foot[1]===platformY&&v>=apronEdge&&v<apronEdge+.2&&u>west&&u<east)return platformY
+        if(Math.abs(foot[1]-platformY)<.025&&v>=lowerApron.plan[0][1]&&v<apronEdge+.2&&u>west&&u<east)return platformY
         const b=bankAt([u,foot[1],v])
         return b?passageFloor(b,[u,v]):undefined
       }):undefined)
