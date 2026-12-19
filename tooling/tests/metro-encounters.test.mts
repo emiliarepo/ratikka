@@ -81,11 +81,38 @@ test('Station routines follow the working day and the Helsinki seasons', () => {
     'berries', 'iceCream', 'bike', 'inspector', 'wayfinding', 'welcome', 'bun', 'kantele']) assert.ok(routines.has(act), act);
 });
 
+test('commuters bring the weather inside and follow the service day', () => {
+  const seen = new Set<string>();
+  for (const p of places) for (const season of ['summer', 'autumn', 'winter', 'spring']) {
+    for (const weather of ['rain', 'snow', 'mist', 'clear', 'overcast', 'clouds']) {
+      for (let hour = 0; hour < 24; hour += 0.5) {
+        const act: string | null = programme(p, { hour, weather, season });
+        if (!act) continue;
+        seen.add(act);
+        if (act === 'bakery') assert.ok(hour >= 6 && hour < 10);
+        if (act === 'soup') assert.ok(hour >= 10 && hour < 14);
+        if (act === 'yoyo') assert.ok(hour >= 14 && hour < 17);
+        if (act === 'floorball') assert.ok(hour >= 17 && hour < 21 && p.direction === undefined);
+        if (act === 'pizza') assert.ok(hour >= 21 || hour < 1);
+        if (act === 'boots') assert.ok(weather === 'rain' && p.direction === undefined);
+        if (act === 'sled') assert.ok(weather === 'snow' && season === 'winter' && p.direction === undefined);
+        if (act === 'glasses') assert.equal(weather, 'mist');
+        if (act === 'fan') assert.ok(weather === 'clear' && season === 'summer' && hour >= 11 && hour < 18);
+        if (act === 'reflector') assert.ok(weather === 'overcast' && (hour < 9 || hour >= 16) && season !== 'summer');
+      }
+    }
+  }
+  for (const act of ['bakery', 'soup', 'yoyo', 'floorball', 'pizza', 'boots', 'sled', 'glasses', 'fan', 'reflector']) {
+    assert.ok(seen.has(act), act);
+  }
+  assert.equal(seen.size, 48);
+});
+
 test('Both detail levels fit every prop in its batch and reproduce the same motion after a seek', () => {
   const examples = new Map<Act, [Place, CrowdFrame]>();
   for (const p of places) {
     for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
-      for (const weather of ['clear', 'rain'] as const) {
+      for (const weather of ['clear', 'rain', 'snow', 'mist', 'overcast'] as const) {
         for (let hour = 5; hour < 23; hour += 0.5) {
           const act = programme(p, { hour, season, weather });
           if (act && !examples.has(act)) examples.set(act, [p, { ...view(p, hour * 3600 + 26), weather, season }]);
@@ -93,6 +120,7 @@ test('Both detail levels fit every prop in its batch and reproduce the same moti
       }
     }
   }
+  assert.equal(examples.size, 48);
   for (const act of ['skis', 'star', 'parasol', 'balloons', 'violin', 'glider'] as const) assert.ok(examples.has(act), act);
   for (const high of [false, true]) {
     for (const [act, [p, input]] of examples) {
