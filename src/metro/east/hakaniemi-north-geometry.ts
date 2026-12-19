@@ -91,7 +91,7 @@ const boxes=flights.map((f,i)=>{
 })
 const belts=boxes.flatMap(({fit})=>fit.belt?[fit.belt]:[])
 export const hakaniemiStreetCuts=[doors.A.apron.plan,doors.B.apron.plan,doors.A.surface.plan,doors.B.surface.plan,boxes[0].surface.plan,boxes[1].surface.plan]
-const apronEdge=-1214.26,west=223.90,east=228.34
+const apronEdge=-1214.26,west=223.90,east=228.34,railEnd=-1219.9,footprint=.2
 const lowerApron=room('platform-apron','apron',[[west,-1218],[east,-1218],[east,apronEdge],[west,apronEdge]],platformY,3.25)
 const rooms=[
   doors.A.apron,doors.B.apron,doors.A.surface,doors.B.surface,room('north-hall','hall',hall,hallY,3.73),
@@ -314,7 +314,7 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
       q.box(x,y,z,.209,3.3,.57,steel)
       q.box(x,y,z-.29,.221,3.314,.03,0xa4a8a6)
     }
-    for(const z of [-1219.9,-1220.91]){
+    for(const z of [railEnd,-1220.91]){
       q.box(226.12+side*1.92,platformY,z,.039,.86,.039,0xb7b8b2)
     }
     q.box(226.12+side*1.92,platformY+.84,-1220.41,.039,.039,1.046,steel)
@@ -529,7 +529,8 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
         return y!==undefined&&Math.abs(y-from[1])<.205?y:undefined
       }
       return bLift?.contact.floor(from,x,z)??(!slot(from,x,z)?mesh.contact(from,x,z,(foot,u,v)=>{
-        if(Math.abs(foot[1]-platformY)<.025&&v>=lowerApron.plan[0][1]&&v<apronEdge+.2&&u>west&&u<east)return platformY
+        // The island owns the paving past the handrails. Contact samples extend 19 cm beyond the room edge.
+        if(Math.abs(foot[1]-platformY)<.025&&v>=railEnd&&v<apronEdge+footprint&&u>west-footprint&&u<east+footprint)return platformY
         const b=bankAt([u,foot[1],v])
         return b?passageFloor(b,[u,v]):undefined
       }):undefined)
