@@ -132,11 +132,8 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
   group.userData.stationId=station.id
   const high=quality==='high',atlas=signs(station,line),stone=keilaStone()
   const walls=new Batch(world,undefined,{floor:0}),rock=new Batch(world,maps.stone),
-    floors=Batch.platformFloor(world,stone,([x,,z])=>[x/4.8,z/4.8]),labels=new Batch(world,atlas.map)
-  function sign(a:Point,b:Point,h:number,row:number){
-    labels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,
-      [1.12,1.12,1.19,1.19],1,.97/atlas.rows,(row+.015)/atlas.rows)
-  }
+    floors=Batch.platformFloor(world,stone,([x,,z])=>[x/4.8,z/4.8])
+  const sign=atlas.face
   const fixtures:Obstacle[]=[]
   function block(x:number,z:number,radius:number){
     const [a,,c]=world([x,0,z]);fixtures.push({stationId:station.id,x:a,z:c,radius})
@@ -278,10 +275,11 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
     }
   }
   const panes=glass.finish(group,.29)
-  const releases=[walls,rock,labels,wayOut,floors].map(b=>b.finish(group))
+  const releases=[walls,rock,wayOut,floors].map(b=>b.finish(group))
+  releases.push(atlas.finish(group,world,[1.12,1.12,1.19,1.19]))
   polish(group,frame,reflection)
   return {group,centre:frame.centre,dispose(){
     releases.forEach(done=>done())
-    panes();seats();exits.dispose();atlas.map.dispose();stone.dispose();reflection.dispose()
+    panes();seats();exits.dispose();stone.dispose();reflection.dispose()
   }}
 }

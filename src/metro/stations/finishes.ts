@@ -1,7 +1,7 @@
-import {CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
+import {CanvasTexture,type Group,RepeatWrapping,SRGBColorSpace} from 'three'
 import {HAKANIEMI} from '../east/hakaniemi-access.js'
-import {platformStrip,exitBanks,exitBoard,stationName} from './wayfinding.js'
-import type {Station} from './frame.js'
+import {platformStrip,exitBanks,exitBoard,fitText,stationName} from './wayfinding.js'
+import {Batch,type Point,type Station} from './frame.js'
 
 export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
   const canvas=document.createElement('canvas')
@@ -22,7 +22,7 @@ export function destinationList(c:CanvasRenderingContext2D,y:number,w:number,h:n
   c.fillStyle='#d7edff';c.textAlign='left';c.textBaseline='middle'
   const step=h/lines.length
   c.font='bold '+Math.round(step*.66)+'px Arial'
-  lines.forEach((s,i)=>c.fillText(s,w*.025,y+(i+.5)*step,w*.94))
+  lines.forEach((s,i)=>fitText(c,s,w*.025,y+(i+.5)*step,w*.94))
 }
 
 export function nameplate(fi:string,sv:string){
@@ -84,23 +84,68 @@ const termini=[
   [['Kivenlahti','Stensvik'],['Tapiola','Hagalund']]
 ] as const
 
-function serviceBoard(c:CanvasRenderingContext2D,y:number,direction:number){
+export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)=>void){
+  const rows=new Map<string,{plate:T;index:number;height:number}>()
+  const signs:{edge:Point[];h:number;index:number;length:number}[]=[]
+  const dist=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
+  function strip(edge:Point[],h:number,plate:T){
+    const length=edge.slice(1).reduce((sum,p,i)=>sum+dist(edge[i],p),0)
+    const height=Math.round(1024*h/length),key=JSON.stringify([plate,height])
+    const index=rows.get(key)?.index??rows.size
+    rows.set(key,{plate,index,height})
+    signs.push({index,edge,h,length})
+  }
+  function face(a:Point,b:Point,h:number,plate:T){strip([a,b],h,plate)}
+  function finish(group:Group,world:(p:Point)=>Point=p=>p,light?:number[]){
+    const n=rows.size
+    if(!n||typeof document==='undefined')return ()=>{}
+    const band=Math.min(192,Math.floor(4096/n))
+    const map=paint(1024,band*n,c=>{
+      for(const {plate,index,height} of rows.values()){
+        c.save()
+        c.translate(0,(n-index-1)*band)
+        c.scale(1,band/height)
+        c.beginPath()
+        c.rect(0,0,1024,height)
+        c.clip()
+        draw(c,plate,height)
+        c.restore()
+      }
+    })
+    const panels=new Batch(world,map)
+    for(const {edge,h,index,length} of signs){
+      const offset=(index+1/band)/n
+      let u=0
+      for(let j=1;j<edge.length;j++){
+        const a=edge[j-1],b=edge[j],end=u+dist(a,b)/length
+        panels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,light,end,(1-2/band)/n,offset,u)
+        u=end
+      }
+    }
+    const dispose=panels.finish(group)
+    return ()=>{dispose();map.dispose()}
+  }
+  return {strip,face,finish}
+}
+
+function serviceBoard(c:CanvasRenderingContext2D,h:number,direction:number){
   c.fillStyle='#f6fafc'
-  c.fillRect(0,y,1024,160)
+  c.fillRect(0,0,1024,h)
   c.textAlign='left'
   c.textBaseline='middle'
+  const size=Math.min(61,h*.37)
   termini[direction].forEach(([fi,sv],index)=>{
-    const at=y+43+index*74
+    const at=h*(.25+index*.5)
     c.fillStyle='#ce391b'
-    c.fillRect(12,at-33,107,66)
+    c.fillRect(12,at-h*.21,107,h*.42)
     c.fillStyle='#fff'
-    c.font='bold 59px Arial'
-    c.fillText('M'+(index+1),22,at+3,88)
+    c.font='bold '+size+'px Arial'
+    fitText(c,'M'+(index+1),22,at,88)
     c.fillStyle='#182a3d'
-    c.fillText(fi,144,at+3,398)
+    fitText(c,fi,144,at,398)
     c.fillStyle='#34526c'
-    c.font='53px Arial'
-    c.fillText(sv,560,at+3,446)
+    c.font=size*.9+'px Arial'
+    fitText(c,sv,560,at,446)
   })
 }
 
@@ -109,51 +154,49 @@ export function signs(station:Station,line:readonly Station[]){
   const shared=station.id===HAKANIEMI&&second
   const left=1+station.entrances.length,right=left+1
   const eastbound=right+1,westbound=eastbound+1,diagram=eastbound+2
-  const combined=diagram+1,stripLeft=combined+1,stripRight=stripLeft+1,rows=stripRight+1
-  const at=(row:number)=>(rows-row-1)*160
-  const map=paint(1024,rows*160,c=>{
-    stationName(c,at(0),160,station.fi,station.sv)
-    station.entrances.forEach(({label},i)=>{
-      const bank=second?.[0].includes(label)?second:first
-      exitBoard(c,at(i+1),160,[label,bank[1],bank[2]],'↑')
-    })
+  const combined=diagram+1,stripLeft=combined+1,stripRight=stripLeft+1
+  const panels=signPanels<number>((c,row,h)=>{
+    if(row===0)return stationName(c,0,h,station.fi,station.sv)
+    if(row<left){
+      const {label}=station.entrances[row-1],bank=second?.[0].includes(label)?second:first
+      return exitBoard(c,0,h,[label,bank[1],bank[2]],'↑')
+    }
     function landing(y:number,height:number,arrow:'←'|'→'|'↑'){
       if(!shared)return exitBoard(c,y,height,first,arrow)
-      exitBoard(c,y,height,first,arrow,0,512,51.2,true)
-      exitBoard(c,y,height,shared,arrow,512,512,51.2,true)
+      exitBoard(c,y,height,first,arrow,0,512,height,true)
+      exitBoard(c,y,height,shared,arrow,512,512,height,true)
     }
-    for(const [row,arrow] of [[left,'←'],[right,'→'],[combined,'↑']] as const)
-      landing(at(row),160,arrow)
-    for(const [row,reverse] of [[stripLeft,false],[stripRight,true]] as const){
-      const y=at(row)
-      stationName(c,y,80,station.fi,station.sv,1024,20)
-      if(shared)landing(y+80,80,reverse?'→':'←')
-      else platformStrip(c,y+80,80,first,second,reverse)
+    if(row===left||row===right||row===combined)return landing(0,h,row===combined?'↑':row===left?'←':'→')
+    if(row===stripLeft||row===stripRight){
+      const reverse=row===stripRight
+      stationName(c,0,h/2,station.fi,station.sv)
+      if(shared)landing(h/2,h/2,reverse?'→':'←')
+      else platformStrip(c,h/2,h/2,first,second,reverse,1024,1024/h)
+      return
     }
-    serviceBoard(c,at(eastbound),0)
-    serviceBoard(c,at(westbound),1)
-    const y=at(diagram)
+    if(row===eastbound||row===westbound)return serviceBoard(c,h,row===eastbound?0:1)
     c.fillStyle='#f7f9fa'
-    c.fillRect(0,y,1024,160)
+    c.fillRect(0,0,1024,h)
     c.fillStyle='#df4220'
     const margin=512/line.length
-    c.fillRect(margin,y+76,1024-2*margin,8)
+    c.fillRect(margin,h/2-4,1024-2*margin,8)
     c.textAlign='center'
-    c.font=line.length>8?'bold 23px Arial':'bold 32px Arial'
+    c.textBaseline='middle'
+    c.font='bold '+Math.min(h*.21,line.length>8?23:32)+'px Arial'
     line.forEach((stop,j)=>{
       const x=(j+.5)*1024/line.length,here=stop.id===station.id
       c.fillStyle=here?'#ba2713':'#24354a'
       c.beginPath()
-      c.arc(x,y+80,here?13:9,0,Math.PI*2)
+      c.arc(x,h/2,here?13:9,0,Math.PI*2)
       c.fill()
-      c.fillText(stop.fi,x,y+(j%2?122:40),Math.min(2048/line.length-10,2*Math.min(x,1024-x)-12))
+      fitText(c,stop.fi,x,h*(j%2?.76:.24),Math.min(2048/line.length-10,2*Math.min(x,1024-x)-12))
       c.fillStyle='#faf9ed'
-      c.fillRect(x-4,y+76,8,8)
+      c.fillRect(x-4,h/2-4,8,8)
     })
   })
   function ribbon(side:number,x:number,landing:number){
     const towardEnd=(!second||shared)&&x<landing
     return (side>0)!==towardEnd?stripRight:stripLeft
   }
-  return {map,rows,left,right,eastbound,westbound,diagram,combined,ribbon}
+  return {...panels,left,right,eastbound,westbound,diagram,combined,ribbon}
 }

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import {Group} from 'three'
 import {test} from 'node:test'
 import {Batch,type Point,type Station} from '../web/metro/stations/frame.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {signs} from '../web/metro/stations/finishes.js'
+import {signPanels,signs} from '../web/metro/stations/finishes.js'
 import {arrivalBoards} from '../web/metro/stations/wayfinding.js'
 
 test('opposite island approaches have legible, correctly sided service boards',()=>{
@@ -22,49 +23,55 @@ test('opposite island approaches have legible, correctly sided service boards',(
   }
 })
 
-function platformLabels(station:Station){
+test('the same sign keeps its proportions on narrow, wide and curved panels',()=>{
+  const sizes:number[]=[]
+  const panels=signPanels<string>((_,__,h)=>sizes.push(h))
+  panels.face([0,0,0],[1,0,0],.5,'lift')
+  panels.face([0,0,4],[4,0,4],.5,'lift')
+  panels.strip([[0,0,0],[1,0,0],[1,0,1]],.5,'lift')
+  withStationCanvas(()=>panels.finish(new Group()))()
+  assert.deepEqual(sizes,[512,128,256])
+})
+
+function platformLabels(station:Station,side:number,at:number,exit:number){
   const printed:{name:string;x:number;y:number}[]=[]
   const arrows:{x:number;y:number;dx:number}[]=[]
   let x=0,y=0,start=0
-  const atlas=withStationCanvas(()=>signs(station,[station]),{
+  withStationCanvas(()=>{
+    const boards=signs(station,[station])
+    boards.face([0,0,0],[6,0,0],.6,boards.ribbon(side,at,exit))
+    return boards.finish(new Group())
+  },{
     fillText:(name,x,y)=>printed.push({name,x,y}),
     measureText:name=>({width:17*name.length} as TextMetrics),
     translate(u,v){x=u;y=v},
     moveTo(u){start=u},
     lineTo(u){if(Math.abs(u-start)>50)arrows.push({x,y,dx:u-start})},
-  })
-  return {atlas,printed,arrows}
+  })()
+  return {printed,arrows}
 }
 
 test('Aalto exit boards point at the same two streets from opposite walls',()=>{
   const station:Station={id:'2000102',fi:'Aalto-yliopisto',sv:'Aalto-universitetet',entrances:[],platform:[]}
-  const {atlas,printed,arrows}=platformLabels(station)
   for(const side of [-1,1]){
-    const row=atlas.rows-1-atlas.ribbon(side,42,4)
-    const board=printed.filter(word=>Math.floor(word.y/160)===row)
+    const {printed:board,arrows:pointers}=platformLabels(station,side,42,4)
     const position=(text:string)=>board.find(w=>w.name===text)!.x
     assert.ok(position('Aalto-yliopisto')<position('Aalto-universitetet'))
     assert.ok(position('Aalto-universitetet')<position('Aalto University'))
     for(const text of ['Tietotie','Datavägen','Ulos B'])assert.ok(side*(position(text)-512)>0)
     for(const text of ['Otaniementie','Otnäsvägen','Ulos A'])assert.ok(side*(position(text)-512)<0)
-    const pointers=arrows.filter(a=>Math.floor(a.y/160)===row)
     assert.ok(pointers.some(a=>a.x<50&&a.dx<0))
     assert.ok(pointers.some(a=>a.x>970&&a.dx>0))
   }
-  atlas.map.dispose()
 })
 
 test('Hakaniemi A and B have different street names but share the north landing',()=>{
-  const {atlas,printed,arrows}=platformLabels({id:'1000105',fi:'Hakaniemi',sv:'Hagnäs',entrances:[],platform:[]})
-  try{
-    for(const side of [1,-1])for(const x of [22,90]){
-      const row=atlas.rows-1-atlas.ribbon(side,x,83)
-      const board=printed.filter(word=>Math.floor(word.y/160)===row)
-      for(const name of ['Toinen linja','Andra linjen','Ulos A','Porthaninkatu','Porthansgatan','Ulos B'])
-        assert.ok(board.some(w=>w.name===name),name)
-      const pointers=arrows.filter(a=>Math.floor(a.y/160)===row)
-      const direction=x<83?-side:side
-      for(const half of [0,1])assert.ok(pointers.some(a=>Math.floor(a.x/512)===half&&a.dx*direction>0))
-    }
-  }finally{atlas.map.dispose()}
+  const station:Station={id:'1000105',fi:'Hakaniemi',sv:'Hagnäs',entrances:[],platform:[]}
+  for(const side of [1,-1])for(const x of [22,90]){
+    const {printed,arrows}=platformLabels(station,side,x,83)
+    for(const name of ['Toinen linja','Andra linjen','Ulos A','Porthaninkatu','Porthansgatan','Ulos B'])
+      assert.ok(printed.some(w=>w.name===name),name)
+    const direction=x<83?-side:side
+    for(const half of [0,1])assert.ok(arrows.some(a=>Math.floor(a.x/512)===half&&a.dx*direction>0))
+  }
 })

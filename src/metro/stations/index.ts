@@ -58,18 +58,15 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   const sornNorth=kurvi&&isSornainenNorthApron(sornNorthApron,station)?sornNorthApron:undefined
   const high=quality==='high'
   const boards=signs(station,line)
-  const {map:atlas,rows,left,right,eastbound,westbound,diagram,ribbon,combined}=boards
+  const {face:sign,left,right,eastbound,westbound,diagram,ribbon,combined}=boards
   const roof=island||narrow||harbour?undefined:{height:4.15,half:(x:number)=>half(x)-7}
   const solid=new Batch(world,undefined,{floor:0,roof})
   const rock=new Batch(world,maps.stone),tiles=Batch.platformFloor(world,kurvi?maps.stone:maps.floor)
-  const letters=new Batch(world,atlas),dots=new Batch(world,maps.tactile)
+  const dots=new Batch(world,maps.tactile)
   const box=solid.box.bind(solid)
   const period=length/Math.round(length/4)
   const landings=station.entrances.map(e=>local(e.landing))
   const shared=landings.length>1&&landings.every(([x,,z])=>Math.hypot(landings[0][0]-x,landings[0][2]-z)<2)
-  function sign(a:Point,b:Point,h:number,row:number){
-    letters.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,undefined,1,.97/rows,(row+.015)/rows)
-  }
   function block(x:number,z:number,radius:number){
     const [wx,,wz]=world([x,0,z])
     obstacles.push({stationId:station.id,x:wx,z:wz,radius})
@@ -579,7 +576,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
 
   return finish(()=>{seats?.();roofDispose?.()})
   function finish(release?:void|(()=>void)){
-    const dispose=[solid,rock,tiles,letters,dots].map(b=>b.finish(group))
+    const dispose=[solid,rock,tiles,dots].map(b=>b.finish(group))
+    dispose.push(boards.finish(group,world))
     if(opening?.length){
       const materials=new Set<Material>()
       for(const item of group.children)if(item instanceof Mesh&&!Array.isArray(item.material))materials.add(item.material)
@@ -602,7 +600,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
         }
       }
     }
-    return {mappedBank,group,centre,dispose(){for(const free of dispose)free();release?.();atlas.dispose()}}
+    return {mappedBank,group,centre,dispose(){for(const free of dispose)free();release?.()}}
   }
 }
 
