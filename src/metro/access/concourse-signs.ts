@@ -5,7 +5,7 @@ import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding
 import type {StreetThreshold} from './street-portal.js'
 import {add,normal,point,type Plan} from './passage.js'
 
-type Plate={letter:string;fascia?:boolean}|'name'|'metro'|'platform'|'tickets'|'lift'|readonly [string,string,string,Parameters<typeof exitBoard>[4]]
+type Plate={letter:string;fascia?:boolean;lift?:boolean;shelter?:boolean}|'name'|'metro'|'platform'|'tickets'|'lift'|readonly [string,string,string,Parameters<typeof exitBoard>[4]]
 const light=0xf5f2e7,metal=0xa2abae,ink=0x262a31
 export function concourseSigns(art:Batch,fi:string,sv:string){
   const rows=new Map<string,Plate>()
@@ -78,7 +78,7 @@ export function concourseSigns(art:Batch,fi:string,sv:string){
       if(plate==='platform')return hallStrip(c,y,h,fi,sv)
       if(plate==='name')return stationName(c,y,h,fi,sv)
       if(typeof plate==='object'&&'letter' in plate){
-        if(plate.fascia)return hallStrip(c,y,h,fi,sv,plate.letter)
+        if(plate.fascia)return hallStrip(c,y,h,fi,sv,plate.letter,plate)
         c.fillStyle='#007ac9'
         c.fillRect(0,y,1024,h)
         c.save()
