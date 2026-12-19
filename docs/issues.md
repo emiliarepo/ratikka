@@ -2,6 +2,8 @@
 
 ## Map and movement
 
+- **Keilaniemi street relief.** Run `python -m qa.street_relief CITY --centre -6465 -647` on both builds. The 3,632-tile city has six path candidates in 7,382 samples within 450 m. Path 1203631565 dips 54 cm below the lower of its two shoulders at (−6317.91, −1051.42). Path 620200501 rises 39 cm above both shoulders at (−6245.4, −860.7). The [audit](../qa/street_relief.py) compares ground four metres each way and reports excursions of at least 15 cm. It covers packed walking and traffic lines. Check other pavement separately. Verify steps, ramps and crossings before changing heights.
+
 - **Line 9 stays in Beta.** The 1.8.1 controller reached all 216 calls, but only six of eight trips passed the road checks. Repeat the full matrix on the current controller. Check completed trips, clearance and road progress independently. See the [earlier stalls](line-9-review.md).
 
 - **Länsi-Pasila.** Recheck the 18:16 weekday Line 11 → 13 handoff at Maistraatintori with live road traffic after street network changes.
