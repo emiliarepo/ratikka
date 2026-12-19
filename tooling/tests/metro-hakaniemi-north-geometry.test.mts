@@ -5,6 +5,7 @@ import type {Plan} from '../web/metro/access/passage.js'
 
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {crossedStreetPortal} from '../web/metro/access/street-portal.js'
 import {stationStep} from '../web/metro/access/walk-surface.js'
 import {createHakaniemiNorthGeometry} from '../web/metro/east/hakaniemi-north-geometry.js'
 import {hakaniemiNorthBank as flights,hakaniemiNorthFlightFit as profile} from '../web/metro/east/hakaniemi-north-fit.js'
@@ -49,11 +50,41 @@ test('A and B support the whole walk on the same mesh, in either direction and r
     }finally{g.dispose()}
   }
 })
+test('B has a level rest between stair flights and opens across the hall to the lift bank',()=>{
+  const north=createHakaniemiNorthGeometry('high',true,true)
+  try{
+    for(const x of [216.5,217.2])for(const z of [-1279.84,-1280.35,-1280.85]){
+      const foot=north.contact.floor([x,3.28,z],x,z)
+      assert.ok(foot!==undefined&&Math.abs(foot-3.28)<.015,'missing half landing at '+[x,z])
+    }
+    const p={x:216.5,y:.66,z:-1287.8,bearing:0,pitch:0}
+    for(const [x,z] of [[224.37,-1287.8],[224.37,-1281.74],[220.18,-1281.74]]){
+      const count=Math.ceil(Math.hypot(x-p.x,z-p.z)/.12)
+      const dx=(x-p.x)/count,dz=(z-p.z)/count
+      for(let i=0;i<count;i++){
+        const next=stationStep(north.contact,p,p.x+dx,p.z+dz)
+        assert.ok(next,'blocked across the east hall at '+[p.x,p.z])
+        ;[p.x,p.y,p.z]=next
+      }
+    }
+  }finally{north.dispose()}
+})
+
 test('correct room does not invent upper-floor support or let you cross a balustrade',()=>{
   const g=createHakaniemiNorthGeometry('high')
   try{
     assert.equal(g.contact.floor([205.6,5.6,-1286.35],205.6,-1286.35),undefined)
     assert.equal(g.contact.floor([217,-21,-1059],217,-1059),undefined,'south pavilion is not part of the north component')
+    for(const door of Object.values(g.doors))for(const side of [-1,1]){
+      const at=(d:number,edge:number):Point=>{
+        const [x,z]=approach(door,d,side*(door.halfWidth-edge))
+        return [x,door.point[1],z]
+      }
+      for(const gap of [.21,.36]){
+        const a=at(-.09,gap),b=at(.025,gap+.005)
+        assert.equal(!g.contact.obstructed(a,b),crossedStreetPortal(door,a,b,false),'jamb must meet the usable exit')
+      }
+    }
     const cut=profile(flights[2]),u=cut.run*.55,w=flights[2].halfWidth/3
     const a=cut.frame(u,w-.18),b=cut.frame(u,w+.18)
     assert.ok(g.contact.obstructed(a,b),'cannot walk through the separator from either side')

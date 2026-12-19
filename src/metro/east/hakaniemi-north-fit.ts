@@ -25,7 +25,7 @@ export const hakaniemiNorthAnchors={
   B:{id:'n10719145719',street:[216.817,5.93197,-1273.582] as Point,
     pavement:[218,5.88,-1271] as Point,
     mappedStairs:[[217.125,-1277.247],[216.742,-1283.966]] as readonly PlanPoint[],
-    firstComb:[217.23,5.90,-1275.07] as Point,shortFoot:[216.61,.660,-1284.19] as Point},
+    firstComb:[217.23,5.90,-1275.07] as Point,shortFoot:[216.513,.660,-1285.62] as Point},
 }
 // Building plan surveys the k1 hall. The lower landing has to reconnect to
 // the game elevation, so its vertical fit is deliberately separate.
@@ -46,11 +46,12 @@ export const hakaniemiNorthBank:readonly HakaniemiNorthFlight[]=[
 // Calibration outlines rather than survey authority. The center crossbar is
 // the shared aisle across two short approaches and three bank combs. The east
 // return widens to the lift lobby; avoid a rectangular station-sized void.
+const stairFoot=hakaniemiNorthAnchors.B.shortFoot[2]
 export const hakaniemiNorthHall:readonly PlanPoint[]=[
   [191.94,-1286.69],[191.94,-1292.45],[198.42,-1292.45],[200.13,-1290.58],
-  [210.62,-1290.58],[212.57,-1292.45],[221.17,-1292.45],[221.17,-1284.83],
-  [226.43,-1284.83],[226.43,-1276.64],[219.53,-1276.64],[219.53,-1284.21],
-  [213.42,-1284.21],[209.13,-1283.31],[201.93,-1283.31],[196.15,-1286.45],
+  [210.62,-1290.58],[212.57,-1292.45],[226.43,-1292.45],
+  [226.43,-1276.64],[219.53,-1276.64],[219.53,stairFoot],
+  [213.42,stairFoot],[209.13,-1283.31],[201.93,-1283.31],[196.15,-1286.45],
 ]
 export const hakaniemiCrossOverlap=4.35
 const longBank=hakaniemiNorthFlightFit(hakaniemiNorthBank[2])
@@ -73,14 +74,19 @@ export function hakaniemiNorthFlightFit(flight:HakaniemiNorthFlight){
   const cut=(s:number)=>section([x+dx*s,z+dz*s],[dx,dz],flight.halfWidth)
   const belt=flight.lanes?passage(cut(flat),cut(run-flat),y,v,{
     lanes:flight.lanes,skirt:flight.kind==='entry-pair'?'glass':'metal'}):undefined
-  const level=(s:number)=>belt?v+escalatorHeight(run-flat-s,belt.len,y-v):
-    y+(v-y)*Math.max(0,Math.min(1,(s-flat)/(run-2*flat)))
+  const rest=flight.kind==='entry-stairs'?1.38:0,climb=run-2*flat-rest
+  const pause=(run-rest)/2
+  const level=(s:number)=>{
+    if(belt)return v+escalatorHeight(run-flat-s,belt.len,y-v)
+    const active=s-flat-Math.max(0,Math.min(rest,s-pause))
+    return y+(v-y)*Math.max(0,Math.min(1,active/climb))
+  }
   const frame=(along:number,across=0):Point=>[x+dx*along-dz*across,level(along),z+dz*along+dx*across]
   const sample=(u:number,w:number)=>{
     const along=(u-x)*dx+(w-z)*dz, across=-(u-x)*dz+(w-z)*dx
     if(along>=-1e-6&&along<run+1e-6&&Math.abs(across)<flight.halfWidth)return level(along)
   }
-  return {run,level,frame,sample,belt,slope:belt?(level(run/2-.5)-level(run/2+.5)):Math.abs(v-y)/(run-2*flat)}
+  return {run,level,frame,sample,belt,landing:rest?[pause,pause+rest]:[],slope:belt?(level(run/2-.5)-level(run/2+.5)):Math.abs(v-y)/climb}
 }
 
 
@@ -92,6 +98,9 @@ function stairSoffit(f:HakaniemiNorthFlight,y:number){
     return [x,z]
   }
   return {vertices:[corner(0,-1),corner(end,-1),corner(end,1),corner(0,1)],y:[y-.012,y+.012] as const}
+}
+export function northWindow(label:'A'|'B',distance:number):PlanPoint{
+  return label==='A'?[197.45-.05*distance,-1271.54-distance]:[215.225-.051*distance,-1270.16-distance]
 }
 const northShells=[
   {owner:'b878828',tile:'0_-7',sourceFaces:62,prisms:[stairSoffit(hakaniemiNorthBank[0],5.48)],

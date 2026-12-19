@@ -261,21 +261,28 @@ export function createHakaniemiMarket(quality:'high'|'light'){
   }
   box(238,2.37,-1070.2,3.76,.86,.1,0x5a5b5e)
   finish.glass.quad([236.18,3.22,-1070.2],[239.82,3.22,-1070.2],[239.82,6.37,-1070.2],[236.18,6.37,-1070.2],0x526576)
-  function stairs([l,r,top,end]:Footprint,y:number,n:number){
+  function stairs(footprint:Footprint,y:number,n:number){
+    const [l,r,top,end]=footprint
     const landing=1.94,tread=(top-end-landing)/n,rise=(y-shopY)/n
     let a=top,h=y
     for(let i=0;i<=n;i++){
       const rest=i===n/2,b=a-(rest?landing:tread),low=h-(rest?0:rise)
-      flat(l,r,a,b,h,stone)
+      slab.quad([l,h,a],[r,h,a],[r,h,b],[l,h,b],0xc6c1b8)
       if(!rest){
         wall([l,b],[r,b],low,h,0x6a6661)
         flat(l,r,b,b+.044,h+.002,steel)
       }
       for(const x of [l+.115,r-.115]){
+        const besideEscalator=footprint===e&&x>l+.5
         if(i%4===0){
           const side=x>l+.5?.12:-.12
           box(x+side*.5,h+.71,a,.15,.033,.033,steel)
           box(x,h+.735,a,.036,.226,.036,steel)
+          if(besideEscalator)box(x+side*.66,h-.013,a,.047,.76,.047,steel)
+        }
+        if(besideEscalator){
+          const p=(z:number,y:number):Point=>[x+.085,y,z]
+          finish.glass.quad(p(a,h),p(b,low),p(b,low+.76),p(a,h+.76),0x526576)
         }
         q.quad([x,h+.94,a],[x,low+.94,b],[x,low+1,b],[x,h+1,a],aluminium)
         q.quad([x-.033,h+1,a],[x-.033,low+1,b],[x+.033,low+1,b],[x+.033,h+1,a],0xdfdfda)
@@ -294,6 +301,7 @@ export function createHakaniemiMarket(quality:'high'|'light'){
     }
     roof.quad([l,cap,head],[r,cap,head],[r,soffit,end],[l,soffit,end],0xffffff)
   }
+  signs.hanging([206.85,-1071.36],[.78,-.626],shopY,3.26,[...hakaniemiTramStops,'↑'],['E','Siltasaarenkatu','Broholmsgatan','↑'],3.05)
   signs.hanging([224.7,-1076.67],[1,0],shopY,3.26,[...hakaniemiTramStops,'↑'],['E','Siltasaarenkatu','Broholmsgatan','↑'],3.05)
   signs.hanging([238,-1076.84],[1,0],shopY,3.26,[...hakaniemiTramStops,'→'],[...hakaniemiTramStops,'←'],3.05)
   const boards=marketBoards(group,q,shopY,dY,eY),materials=finish.finish(group)

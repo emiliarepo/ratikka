@@ -163,6 +163,7 @@ export function marketShops(q:Batch,{bay,glass}:Finishes,y:number){
       glass.quad(p(a,.002,start),p(b,.002,start),p(b,.002,end),p(a,.002,end),color,[l,l,r,r])
     }
   }
+  for(const x of [230.6,238.4,246.2,254,261.8])columns.push([x,-1080.38])
   for(const [x,z] of columns){
     for(let i=0;i<20;i++){
       const p=(j:number,t:number):Point=>[x+.34*Math.cos(j*Math.PI/10),y+t,z+.34*Math.sin(j*Math.PI/10)]
@@ -207,6 +208,12 @@ export function marketShops(q:Batch,{bay,glass}:Finishes,y:number){
   box(201.25,y+.002,-1058.66,.25,.006,8.52,charcoal)
   for(const z of [-1064.15,-1064.23,-1064.31])box(197.64,y+.001,z,5.93,.009,.038,steel)
   box(201.25,y+.001,-1064.78,.25,.006,4.08,charcoal)
+  box(198.29,y+.001,-1066.63,5.93,.006,.25,charcoal)
+  for(const x of [195.45,199.2])box(x,y+.001,-1065.61,.25,.006,2.08,charcoal)
+  for(const [x,z] of [[201.25,-1066.61],[238,-1076.66],[219.5,-1076.7],[213.77,-1076.67]]){
+    box(x,y+.009,z,.54,.007,.54,0x767471)
+    for(let i=0;i<7;i++)box(x-.21+i*.07,y+.016,z,.022,.005,.435,0xb5b3ad)
+  }
   const p=(x:number,z:number):Point=>[x,y+.006,z]
   q.quad(p(201.125,-1066.82),p(201.375,-1066.82),p(213.83,-1076.54),p(213.55,-1076.84),charcoal)
   box(214.65,y+.001,-1076.7,2.04,.006,.31,charcoal)
@@ -307,7 +314,7 @@ export function marketEntrances(q:Batch,{glass}:Finishes,signs:ReturnType<typeof
 }
 
 export function marketBoards(group:Group,q:Batch,y:number,dY:number,eY:number){
-  const labels=['D','E','lift','shops','work','notice','cafe','kiosk','street-D','street-E'] as const
+  const labels=['D','E','lift','shops','work','notice','cafe','kiosk','street-D','street-E','to-D','to-E'] as const
   type Label=typeof labels[number]
   const atlas=typeof document==='undefined'?undefined:paint(1024,144*labels.length,c=>{
     labels.forEach((s,i)=>{
@@ -336,6 +343,9 @@ export function marketBoards(group:Group,q:Batch,y:number,dY:number,eY:number){
         exitBoard(c,t+72,72,['E','Siltasaarenkatu','Broholmsgatan'],'→',512,512,66,true)
       }else if(s==='lift'){
         exitBoard(c,t,144,['E','Siltasaarenkatu','Broholmsgatan'],'↑',0,1024,144,true)
+      }else if(s==='to-D'||s==='to-E'){
+        if(s==='to-D')exitBoard(c,t,144,[...hakaniemiTramStops,['tram']],'→')
+        else exitBoard(c,t,144,['E','Siltasaarenkatu','Broholmsgatan'],'←',0,1024,144,true)
       }else if(s==='D'||s==='E'){
         stationName(c,t,72,'Hakaniemi','Hagnäs')
         if(s==='D')exitBoard(c,t+72,72,[...hakaniemiTramStops,['tram']],'↑')
@@ -361,6 +371,8 @@ export function marketBoards(group:Group,q:Batch,y:number,dY:number,eY:number){
   face('notice',203.405,eY+1.04,-1049.95,1.12,.52,0,-1)
   face('D',238,y+2.41,-1072.72,3.62,.579,-1,0)
   face('E',197.12,y+2.403,-1063.63,5.96,.572,-1,0)
+  face('to-E',238,y+2.436,-1072.708,3.54,.522,1,0)
+  face('to-D',197.12,y+2.44,-1063.62,3.37,.497,1,0)
   face('lift',201.23,y+2.31,-1054.454,1.49,.304,-1,0)
   q.box(219.5,y+2.346,-1079.97,7.47,.621,.156,charcoal)
   for(const x of [216.19,222.81])q.box(x,y+2.946,-1079.97,.043,.104,.043,steel)
