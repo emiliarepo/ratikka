@@ -688,7 +688,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const p=camera.position
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
     if(metroNetwork&&onBoard&&onBoard!=='full'){
-      if(onBoard==='warm')city.update(camera,forward,ctx,heavyAdvance)
+      // Submit streamed geometry throughout the bore so the first street
+      // frame doesn't upload the entire view. The enclosed pass clears it.
+      const upload=tick%12===0
+      if(upload||onBoard==='warm')city.update(camera,forward,ctx,heavyAdvance)
+      if(upload){
+        rainlight.prepare()
+        optics.warmStreet(quality)
+      }
       lastMirror=false
       lastShadowChanged=-1
       sound.speaking(0)

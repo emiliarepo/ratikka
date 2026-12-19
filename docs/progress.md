@@ -471,3 +471,9 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 ### Metro extension service patterns, 20 December
 
 The first expansion step covers all eight remaining western stations and both three-station eastern branches. The [service inventory](metro-sources.md#full-service-patterns) reproduced all 3,838 dated trips in the pinned city's existing corridor, including platform order, times and destinations. New track grades, entrances and city tiles still need verification before passengers can use the extensions.
+
+### Western Metro bore, 20 December
+
+The first street frame after Keilaniemi uploaded 3,234 buffers in one profiled draw. The enclosed ride now submits the street into a one-pixel scissor every twelfth frame before drawing the tunnel. This uses the normal render target and leaves the street shadows and postprocessing off during warmup.
+
+To check the transition, ride Monday's eastbound M2 from Keilaniemi at 08:08 in cab view through Koivusaari arrival. Record every animation frame, including the tunnel and 08:11:18 approach, at 1× and 4×. In one local Chromium run per speed on an M1 Max at 1280×720 with the pinned city, peak gaps fell from 183.4 to 83.3 ms at 1× and from 416.6 to 66.7 ms at 4×. Lazy tunnel construction alone peaked at 83.5 and 66.7 ms. The fixed 4× ride averaged 110 draws per enclosed frame against 939 with lazy construction alone. These checks cover one desktop and route.
