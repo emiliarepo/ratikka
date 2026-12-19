@@ -14,7 +14,7 @@ export function finishes(near: boolean) {
   const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas');
   if (canvas) {
     canvas.width = 768;
-    canvas.height = 384;
+    canvas.height = 512;
   }
   const map = canvas ? new T.CanvasTexture(canvas) : new T.Texture();
   map.colorSpace = T.SRGBColorSpace;
@@ -35,15 +35,38 @@ export function finishes(near: boolean) {
   const glow = new T.MeshBasicMaterial(attrs);
   // Saloon lights stay on in tunnels. Shade the lining and seats by height and face direction.
   glow.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
+    shader.vertexShader = 'varying vec3 liningPoint; varying float mirroredStrip;\n' + shader.vertexShader.replace(
       '#include <color_vertex>',
       `
    #include <color_vertex>
-   float ambient = .75 + .13 * normal.y + .08 * normal.x;
+   liningPoint = position;
+   vec3 localEye = -modelViewMatrix[3].xyz * mat3(modelViewMatrix);
+   float path = 2.09 / max(.3, localEye.y - 1.1);
+   mirroredStrip = position.x + (position.x - localEye.x) * path;
+   float ambient = .81 + .13 * normal.y + .08 * normal.x;
    float pool = .92 + .08 * cos(position.z * 1.8);
    vColor.rgb *= position.y > 3.15 || position.y < 1.65 && abs(position.z) > 10.95
     ? 1. : ambient * pool * (.76 + .24 * smoothstep(1.1, 2.45, position.y));
   `,
+    );
+    shader.fragmentShader = 'varying vec3 liningPoint; varying float mirroredStrip;\n' + shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      float x = abs(liningPoint.x), y = liningPoint.y;
+      float lamp = .94 + .06 * cos(liningPoint.z * 1.9);
+      if (abs(y - 1.10) < .002) {
+        float openFloor = 1. - smoothstep(.26, .8, x);
+        float highlight = 1. - smoothstep(.01, .59, abs(abs(mirroredStrip)-1.01));
+        outgoingLight *= .33 + .51 * openFloor;
+        outgoingLight += vec3(.092, .083, .066) * openFloor * highlight * lamp;
+      } else if (abs(y - 3.251) < .002 && x < .58) {
+        outgoingLight *= .48 + .26 * x;
+        outgoingLight += vec3(.36, .34, .3) * lamp * (1. - smoothstep(0., .076, abs(x - .46)));
+      } else if (y > 1.15 && y < 3.175) {
+        outgoingLight *= lamp * (.7 + .30 * smoothstep(1.15, 2.25, y));
+      }
+      #include <opaque_fragment>
+      `,
     );
   };
   const materials = { paint, glass, glow, print: new T.MeshBasicMaterial({ ...attrs, map }) };
@@ -72,6 +95,23 @@ export function finishes(near: boolean) {
     c.textAlign = 'center';
     c.fillText(fi === 'Ei liikenteessä' ? fi.toUpperCase() : line + ' ' + fi.toUpperCase(), 384, 325, 719);
     c.textAlign = 'left';
+    c.fillStyle = '#f2f2eb';
+    c.fillRect(0, 384, 768, 128);
+    c.fillStyle = '#12569a';
+    c.fillRect(0, 384, 768, 24);
+    c.fillRect(0, 404, 112, 108);
+    c.fillRect(656, 404, 112, 108);
+    c.fillStyle = '#fff';
+    c.font = 'bold 35px Arial';
+    c.fillText('112', 24, 462);
+    c.fillText('HSL', 674, 462);
+    c.fillStyle = '#1f4a71';
+    c.font = 'bold 22px Arial';
+    c.fillText('Hätätilanteessa', 137, 439);
+    c.fillText('I en nödsituation', 393, 439);
+    c.font = '18px Arial';
+    c.fillText('Ota yhteys kuljettajaan', 137, 477);
+    c.fillText('Kontakta föraren', 393, 477);
     map.needsUpdate = true;
   }
   return { materials, map, setDestination };
@@ -81,8 +121,9 @@ type Materials = ReturnType<typeof finishes>['materials'];
 function saloon({ box, rod, strip }: Batch, doors: number[], start: number, end: number) {
   const mid = (start + end) / 2,
     len = end - start;
-  box(0x919aa1, 0, 1.08, mid, 3.06, 0.04, len, 'glow');
-  box(0xd5d9d9, 0, 3.29, mid, 3.05, 0.05, len, 'glow');
+  box(0x625e58, 0, 1.08, mid, 3.06, 0.04, len, 'glow');
+  box(0xe4e1d8, 0, 3.29, mid, 3.05, 0.05, len, 'glow');
+  box(0xaca298, 0, 3.258, mid, 1.16, 0.014, len, 'glow');
   for (const side of sides) {
     const screen = side === 1 ? end - 0.22 : start + 0.22;
     box(0xe4e1d8, 0, 3.144, screen, 1.38, 0.24, 0.072, 'glow');
@@ -98,11 +139,14 @@ function saloon({ box, rod, strip }: Batch, doors: number[], start: number, end:
         [-side * 0.338, 3.204, screen - side * 0.046],
       ],
       'print',
-      [0, 0, 1, 127 / 384],
+      [0, 128 / 512, 1, 255 / 512],
     );
     const x = side * 1.01;
-    box(0xb7bfc4, x, 3.25, mid, 0.39, 0.09, len, 'glow');
-    box(white, x, 3.2, mid, 0.245, 0.02, len, 'glow');
+    box(0xb7b3a9, x, 3.25, mid, 0.39, 0.09, len, 'glow');
+    strip(0xe4e1d8, [[side * 1.46, 2.865, start], [side * 1.46, 2.865, end]],
+      [[side * 1.18, 3.249, start], [side * 1.18, 3.249, end]], 'glow');
+    box(0x8e8477, side * 0.592, 3.241, mid, 0.036, 0.044, len, 'glow');
+    box(0xfffef2, x, 3.2, mid, 0.245, 0.02, len, 'glow');
     rod(0x899ba4, [side * 0.54, 3, start], [side * 0.54, 3, end], 0.024, 'glow');
     for (const z of doors) {
       for (const dir of sides) {
@@ -112,30 +156,44 @@ function saloon({ box, rod, strip }: Batch, doors: number[], start: number, end:
         box(0x99a9b0, x, 1.51, p, 0.91, 0.8, 0.046, 'glow');
         box(0xbfdde3, x, 2.15, p, 0.88, 0.48, 0.012, 'glass');
       }
+      strip(white, [[side * 1.406, 2.935, z - side * 0.81], [side * 1.406, 2.935, z + side * 0.81]],
+        [[side * 1.244, 3.157, z - side * 0.81], [side * 1.244, 3.157, z + side * 0.81]], 'print', [0, 0, 1, 127 / 512]);
       box(0xf1c752, side * 1.43, 1.103, z, 0.09, 0.006, 1.3, 'glow');
     }
     function row(seat: number, dir: number) {
       for (const split of sides) {
         const u = x + split * 0.225;
-        box(0xe24618, u, 1.535, seat, 0.436, 0.115, 0.45, 'glow');
+        box(0xff4416, u, 1.535, seat, 0.436, 0.115, 0.45, 'glow');
         rod(0xe24618, [u - 0.217, 1.536, seat - dir * 0.225], [u + 0.217, 1.536, seat - dir * 0.225], 0.057, 'glow');
-        box(0xf35924, u, 1.82, seat + dir * 0.226, 0.436, 0.63, 0.091, 'glow', -dir * 0.12);
-        box(0xbd3c15, u, 1.79, seat + dir * 0.277, 0.381, 0.46, 0.015, 'glow', -dir * 0.12);
+        box(0xff461a, u, 1.82, seat + dir * 0.226, 0.436, 0.63, 0.091, 'glow', -dir * 0.12);
+        box(0xf0390f, u, 1.79, seat + dir * 0.277, 0.381, 0.46, 0.015, 'glow', -dir * 0.12);
       }
-      rod(0xe1e8e8, [x - 0.41, 2.13, seat + dir * 0.28], [x + 0.41, 2.13, seat + dir * 0.28], 0.022, 'glow');
+      rod(0xff6a38, [x - 0.425, 2.13, seat + dir * 0.265], [x + 0.425, 2.13, seat + dir * 0.265], 0.045, 'glow');
     }
     for (const z of [doors[1] - 3.5, doors[1] + 3.5]) {
       box(0x56606a, x, 1.305, z, 0.73, 0.39, 4.59, 'glow');
       for (const dir of sides) for (const offset of [0.42, 1.25, 2.08]) row(z + dir * offset, dir);
     }
-    // Leave one side of each driving car free for bikes or wheelchairs.
     for (const dir of sides) {
       const wall = dir === 1 ? end : start;
       const gap = Math.abs(wall - (dir === 1 ? doors[0] : doors[2]));
-      if (gap < 2.5 || (gap < 3 && side !== dir)) continue;
-      const count = gap < 3 ? 1 : 2;
-      box(0x56606a, x, 1.305, wall - dir * (0.31 + count * 0.405), 0.73, 0.39, count * 0.81, 'glow');
-      for (let j = 0; j < count; j++) row(wall - dir * (0.71 + j * 0.83), dir);
+      if (gap < 2.5) continue;
+      const z = wall - dir * 0.36;
+      box(0xe5e2d9, side * 1.086, 2.067, z, 0.776, 1.93, 0.68, 'glow');
+      box(0x565554, side * 1.086, 1.155, z, 0.795, 0.109, 0.693, 'glow');
+      box(0x827e79, side * 1.11, 2.31, wall - dir * 0.71, 0.636, 1.294, 0.022, 'glow');
+      box(0xe4e1d7, side * 1.11, 2.31, wall - dir * 0.727, 0.623, 1.284, 0.017, 'glow');
+      rod(steel, [side * 0.814, 1.796, wall - dir * 0.83], [side * 0.814, 2.531, wall - dir * 0.83], 0.021, 'glow');
+      for (const k of sides) {
+        const h = 2.164 + k * 0.367;
+        rod(steel, [side * 0.814, h, wall - dir * 0.83], [side * 0.814, h + k * 0.06, wall - dir * 0.71], 0.021, 'glow');
+      }
+      if (gap < 3 && side !== dir) continue;
+      const span = gap - 1.73, centre = wall - dir * (0.756 + span / 2);
+      box(0x4d4b49, side * 1.305, 1.3, centre, 0.28, 0.4, span, 'glow');
+      box(0xf44b1e, side * 1.237, 1.549, centre, 0.452, 0.076, span, 'glow');
+      box(0xf44b1e, side * 1.423, 1.866, centre, 0.08, 0.581, span, 'glow');
+      rod(0xe7451a, [side * 1.012, 1.549, centre - span / 2], [side * 1.012, 1.549, centre + span / 2], 0.038, 'glow');
     }
   }
 }
@@ -209,7 +267,7 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
       [-d * 0.04, 3.438, d * 10.717],
     ],
     'print',
-    [0, 184 / 384, 1, 1],
+    [0, 312 / 512, 1, 1],
   );
   strip(
     white,
@@ -222,7 +280,7 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
       [d * 1.18, 1.329, d * 11],
     ],
     'print',
-    [0, 128 / 384, 1, 183 / 384],
+    [0, 256 / 512, 1, 311 / 512],
   );
   if (!near) return;
 
@@ -337,6 +395,10 @@ function slidingDoors(body: T.Group, materials: Materials, near: boolean, doors:
           'glass',
         );
         if (near) {
+          const inside = side * 1.526;
+          box(0xe5e2d9, inside, 1.416, z, 0.005, 0.626, 0.619, 'glow');
+          box(0xe5e2d9, inside, 3.019, z, 0.005, 0.219, 0.619, 'glow');
+          for (const k of sides) box(0xe5e2d9, inside, 2.32, z + k * 0.293, 0.005, 1.18, 0.044, 'glow');
           box(rubber, x, 2.116, centre + dir * 0.012, 0.071, 2.03, 0.02);
           box(0xe4e7e4, x, 1.35, z, 0.072, 0.054, 0.612);
         }
@@ -407,7 +469,6 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
     box(orange, side * 1.54, 3.264, mid, 0.094, 0.28, len);
     if (near) {
       box(0xacb7bd, side * 1.46, 3.204, mid, 0.072, 0.167, len, 'glow');
-      for (const u of [0.22, 0.29, 0.36, 0.43]) box(0x939fa5, side * u, 3.26, mid, 0.026, 0.015, len, 'glow');
       for (let z = -7; z <= 7; z += 2) box(0x929ca2, side * 0.54, 3.145, z, 0.032, 0.268, 0.07, 'glow');
     }
     let left = start;
@@ -479,7 +540,7 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
           [x, 3.21, z - side * 0.88],
         ],
         'print',
-        [0, 184 / 384, 1, 1],
+        [0, 312 / 512, 1, 1],
       );
     }
     if (side !== cabEnd) {
@@ -527,14 +588,15 @@ function cabPartition(body: T.Group, materials: Materials, cabEnd: number) {
 export function buildGangway(materials: Materials, near: boolean) {
   const group = new T.Group(),
     { box, finish } = batch(group, materials);
-  box(0x707980, 0, 1.063, 0, 1.49, 0.072, 0.98);
+  box(0x635f59, 0, 1.063, 0, 1.49, 0.072, 0.98, 'glow');
+  if (near) for (let i = -7; i <= 7; i++) box(steel, i * 0.088, 1.1, 0, 0.016, 0.005, 0.752, 'glow');
   box(0x494e54, 0, 3.19, 0, 2.03, 0.162, 0.98);
   for (const side of sides) {
     box(0x474e54, side * 0.84, 2.121, 0, 0.24, 2.121, 0.98);
     if (near)
       for (let k = -4; k <= 4; k++) {
         box(0x272c32, side * 0.987, 2.121, k * 0.092, 0.171, 2.125, 0.046);
-        box(0x989d9f, side * 0.717, 2.121, k * 0.092, 0.036, 2.068, 0.022);
+        box(0xbfb5ac, side * 0.717, 2.121, k * 0.092, 0.036, 2.068, 0.079, 'glow');
       }
   }
   finish();

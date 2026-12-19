@@ -34,9 +34,9 @@ function riders(car: number, seed: number, high: boolean) {
   if (car !== 0) {
     people.push({
       id: hash(seed + car * 32 + 16),
-      x: -side * 0.27,
+      x: -side * 0.78,
       y: 0,
-      z: -1.32,
+      z: 8.67,
       yaw: -side * 0.38,
       speed: 0,
       pose: 'stand',
