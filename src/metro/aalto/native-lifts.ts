@@ -1,11 +1,10 @@
 import {Group} from 'three'
 import {footprint} from '../access/footprint.js'
 import {bankLift} from '../access/inclined-lift.js'
-import {createLiftCar} from '../access/lift-car.js'
+import {orientedLift} from '../access/lift-car.js'
 import {add,normal,passage,section,type Plan} from '../access/passage.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {Batch,type Point} from '../stations/frame.js'
-import type {StationContact} from '../access/walk-surface.js'
 import type {PassageLayout} from '../passage/layout.js'
 import type {AaltoFlight,AaltoLevels} from './layout.js'
 
@@ -136,23 +135,11 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
       group.add(car.group)
       return {...car,update(){}}
     }
-    const car=createLiftCar({cx:0,cz:1,depth:1,width:carWidth,door:.69,upperSide:-1,levels:[f.base,level],
+    const car=orientedLift({cx:0,cz:1,depth:1,width:carWidth,door:.69,upperSide:-1,levels:[f.base,level],
       travel:Math.max(4,-f.rise*.78),name:label,cab:label+' cabin',hint,
-      destinations:upper?['A Bloc',hint]:['Lippuhalli · Biljetthall',hint]})
-    const [cx,cz]=at(0,d),frame=new Group()
-    frame.position.set(cx,0,cz)
-    frame.rotation.y=Math.atan2(axis[0],axis[1])
-    frame.add(car.group);group.add(frame)
-    const local=([u,y,v]:Point):Point=>[(u-cx)*axis[1]-(v-cz)*axis[0],y,(u-cx)*axis[0]+(v-cz)*axis[1]]
-    const c=car.contact
-    const contact:StationContact={
-      floor(p,x,z){const [u,,v]=local([x,0,z]);return c.floor(local(p),u,v)},
-      obstructed:(p,q)=>c.obstructed(local(p),local(q)),
-      advanceSupport:(p,dt)=>c.advanceSupport!(local(p),dt),
-      interaction:(p,a)=>c.interaction!(local(p),a),
-      ownsFloor:p=>c.ownsFloor!(local(p)),canSave:p=>c.canSave!(local(p))
-    }
-    return {contact,contains:(p:Point)=>car.contains(local(p)),update:car.update,dispose:car.dispose}
+      destinations:upper?['A Bloc',hint]:['Lippuhalli · Biljetthall',hint]},at(0,d),axis)
+    group.add(car.group)
+    return car
   })
   const free=[art.finish(group),sign.finish(group)]
   return {group,bank,cars,corridor,terrain,water,dispose(){cars.forEach(c=>c.dispose());free.forEach(d=>d());group.removeFromParent()}}

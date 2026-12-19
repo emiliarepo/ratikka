@@ -1,8 +1,9 @@
 import {clockHands} from '../east/kurvi-bank.js'
 import {westPanels} from './panels.js'
 import {paint} from '../stations/finishes.js'
+import {fitText} from '../stations/wayfinding.js'
 import {gateHalf,grille} from './lauttasaari-platform.js'
-import {gyldenGround as aSurface,gyldenHall as intermediate,gyldenAxes,gyldenVertical,gyldenInclines,otavantieSecond} from './lauttasaari-lifts.js'
+import {gyldenGround as aSurface,gyldenHall as intermediate,gyldenAxes,gyldenOut,gyldenVertical,gyldenInclines,otavantieSecond} from './lauttasaari-lifts.js'
 import {joinStationContact} from '../access/street-portal.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {inclineHalf} from '../access/inclined-lift.js'
@@ -44,7 +45,7 @@ const add=(a:XY,b:XY,t=1):XY=>[a[0]+b[0]*t,a[1]+b[1]*t]
 const diff=(a:XY,b:XY):XY=>[a[0]-b[0],a[1]-b[1]]
 const dot=(a:XY,b:XY)=>a[0]*b[0]+a[1]*b[1]
 const cross=(a:XY,b:XY)=>a[0]*b[1]-a[1]*b[0]
-const plan=(p:Point):XY=>[p[0],p[2]]
+const plan=(p:Readonly<Point>):XY=>[p[0],p[2]]
 const at=(p:XY,y:number):Point=>[p[0],y,p[1]]
 const unit=(a:XY):XY=>{const d=Math.hypot(...a);return [a[0]/d,a[1]/d]}
 const lerp=(a:XY,b:XY,t:number)=>add(a,diff(b,a),t)
@@ -138,18 +139,20 @@ const bSurface=4.69,deck=-25
 export const gyldenUpper=bank([-3857.231,aSurface,1220.632],[-3851.833,intermediate,1194.103],3,4.08)
 export const gyldenLower=bank([-3836.127,intermediate,1190.266],[-3812.022,deck,1182.032])
 export const otavantieMain=bank([-3640.617,bSurface,1126.238],[-3692.783,deck,1144.872])
-// The exact central linear part of the authored B flight crosses sea level;
-// mask only water fragments inside its covered interior, not a city tile.
-const B=otavantieMain,BSeaStart=1.61,BSeaEnd=B.run-6.6
-const BSlope=B.xyz(3)[1]-B.xyz(2)[1],BIntercept=B.xyz(2)[1]-2*BSlope
-export function lauttisBankDryAt(x:number,y:number,z:number){
-  const [s,d]=B.local([x,z]),floor=BIntercept+BSlope*s
-  const [l,r]=B.walls,roof=floor+5.34+.71*Math.cos(Math.PI*.5*d/Math.max(-l,r))
-  return s>BSeaStart&&s<BSeaEnd&&d>l+.015&&d<r-.015&&y>floor-.035&&y<roof-.038
-}
-function lauttisBankSeaCut(){
-  const n=(v:number)=>v.toFixed(8),[l,r]=B.walls
-  return `{
+export const otavantieHallBank=bank(at(add(otavantieMain.h,otavantieMain.u,7.13),bSurface),otavantieMain.low)
+const BSkirtX=-3648,BSkirtHalf=.008,BSkirtRow=960,BSkirtTile=192
+const headTiles=new Set(['-20_5','-19_5'])
+function bankEnvelope(B:Flight){
+  const BSeaStart=1.61,BSeaEnd=B.run-6.6
+  const BSlope=B.xyz(3)[1]-B.xyz(2)[1],BIntercept=B.xyz(2)[1]-2*BSlope
+  function lauttisBankDryAt(x:number,y:number,z:number){
+    const [s,d]=B.local([x,z]),floor=BIntercept+BSlope*s
+    const [l,r]=B.walls,roof=floor+5.34+.71*Math.cos(Math.PI*.5*d/Math.max(-l,r))
+    return s>BSeaStart&&s<BSeaEnd&&d>l+.015&&d<r-.015&&y>floor-.035&&y<roof-.038
+  }
+  function lauttisBankSeaCut(){
+    const n=(v:number)=>v.toFixed(8),[l,r]=B.walls
+    return `{
     vec2 bBank = vSurface.xz - vec2(${n(B.l[0])},${n(B.l[1])});
     float bAlong = dot(bBank, vec2(${n(B.u[0])},${n(B.u[1])}));
     float bAcross = dot(bBank, vec2(${n(B.n[0])},${n(B.n[1])}));
@@ -158,20 +161,16 @@ function lauttisBankSeaCut(){
     if(bAlong>${n(BSeaStart)} && bAlong<${n(BSeaEnd)} && bAcross>${n(l+.015)} && bAcross<${n(r-.015)}
       && vSurface.y>bFloor-0.035 && vSurface.y<bCeil-0.038) discard;
   }`
-}
-// One pair of rendered crack-prevention skirts penetrates the covered B
-// flight at the shared exact-city edge. They are not a ground surface.
-// Keep the top triangles and all other tiles (including their skirts).
-const BSkirtX=-3648,BSkirtHalf=.008,BSkirtRow=960,BSkirtTile=192
-export function lauttisBankSkirtAt(x:number,y:number,z:number,normal:Point){
-  const [nx,ny,nz]=normal
-  return Math.abs(x-BSkirtX)<BSkirtHalf&&Math.abs(ny)+Math.abs(nz)<.01*Math.abs(nx)&&lauttisBankDryAt(x,y,z)
-}
-function lauttisBankSkirtCut(){
-  const n=(v:number)=>v.toFixed(8),[l,r]=B.walls
-  // Screen derivatives are evaluated unconditionally. Do not place them
-  // inside an if whose branch changes between adjoining fragment lanes.
-  return `{
+  }
+  function lauttisBankSkirtAt(x:number,y:number,z:number,normal:Point){
+    const [nx,ny,nz]=normal
+    return Math.abs(x-BSkirtX)<BSkirtHalf&&Math.abs(ny)+Math.abs(nz)<.01*Math.abs(nx)&&lauttisBankDryAt(x,y,z)
+  }
+  function lauttisBankSkirtCut(){
+    const n=(v:number)=>v.toFixed(8),[l,r]=B.walls
+    // Screen derivatives are evaluated unconditionally. Do not place them
+    // inside an if whose branch changes between adjoining fragment lanes.
+    return `{
     vec3 bSkirtN=cross(dFdx(worldPos),dFdy(worldPos));
     vec2 bSkirt=worldPos.xz - vec2(${n(B.l[0])},${n(B.l[1])});
     float bSkirtS=dot(bSkirt,vec2(${n(B.u[0])},${n(B.u[1])}));
@@ -182,21 +181,17 @@ function lauttisBankSkirtCut(){
       && bSkirtS>${n(BSeaStart)} && bSkirtS<${n(BSeaEnd)} && bSkirtD>${n(l+.015)} && bSkirtD<${n(r-.015)}
       && worldPos.y>bSkirtFloor-0.035 && worldPos.y<bSkirtRoof-0.038)discard;
   }`
-}
-// The shallow covered head intersects the packed forecourt, not a
-// surveyed street route. Its original tiles and neighbors stay intact.
-// Reserve only the room's physical air and thin wall/roof return.
-const headStart=B.run-15,headEnd=BSeaEnd,headReturn=.064,headRoofReturn=.045
-const headTiles=new Set(['-20_5','-19_5'])
-export function lauttisBankHeadAir(x:number,y:number,z:number){
-  const [s,d]=B.local([x,z]),[l,r]=B.walls
-  if(s<=headStart||s>=headEnd||d<=l-headReturn||d>=r+headReturn)return false
-  const floor=BIntercept+BSlope*s,roof=floor+5.34+.71*Math.cos(Math.PI*.5*d/Math.max(-l,r))
-  return y>floor-.035&&y<roof+headRoofReturn
-}
-function lauttisBankHeadAirCut(){
-  const n=(v:number)=>v.toFixed(8),[l,r]=B.walls
-  return `{
+  }
+  const headStart=B.run-(B===otavantieHallBank?18:15),headEnd=BSeaEnd,headReturn=.064,headRoofReturn=.045
+  function lauttisBankHeadAir(x:number,y:number,z:number){
+    const [s,d]=B.local([x,z]),[l,r]=B.walls
+    if(s<=headStart||s>=headEnd||d<=l-headReturn||d>=r+headReturn)return false
+    const floor=BIntercept+BSlope*s,roof=floor+5.34+.71*Math.cos(Math.PI*.5*d/Math.max(-l,r))
+    return y>floor-.035&&y<roof+headRoofReturn
+  }
+  function lauttisBankHeadAirCut(){
+    const n=(v:number)=>v.toFixed(8),[l,r]=B.walls
+    return `{
     vec2 bShaftAir=worldPos.xz-vec2(${n(B.l[0])},${n(B.l[1])});
     float bAirS=dot(bShaftAir,vec2(${n(B.u[0])},${n(B.u[1])}));
     float bAirD=dot(bShaftAir,vec2(${n(B.n[0])},${n(B.n[1])}));
@@ -205,7 +200,17 @@ function lauttisBankHeadAirCut(){
     if(bAirS>${n(headStart)}&&bAirS<${n(headEnd)}&&bAirD>${n(l-headReturn)}&&bAirD<${n(r+headReturn)}
       &&worldPos.y>bAirFloor-0.035&&worldPos.y<bAirRoof+${n(headRoofReturn)})discard;
   }`
+  }
+  return {lauttisBankDryAt,lauttisBankSeaCut,lauttisBankSkirtAt,lauttisBankSkirtCut,lauttisBankHeadAir,lauttisBankHeadAirCut}
 }
+const originalShaft=bankEnvelope(otavantieMain),hallShaft=bankEnvelope(otavantieHallBank)
+export const {lauttisBankDryAt,lauttisBankSkirtAt,lauttisBankHeadAir}=originalShaft
+
+const front:XY=[...gyldenOut],across:XY=[front[1],-front[0]]
+const inGyldenSlot=(p:XY)=>gyldenAxes.some(q=>{
+  const delta=diff(p,[...q])
+  return Math.abs(dot(delta,across))<.82&&Math.abs(dot(delta,front))<.93
+})
 function gyldenWater(){
   const f=gyldenUpper,n=(x:number)=>x.toFixed(7),slope=f.xyz(3)[1]-f.xyz(2)[1]
   return `{
@@ -215,8 +220,10 @@ function gyldenWater(){
     float yA=${n(f.xyz(2)[1]-2*slope)}+sA*${n(slope)};
     if(sA>1.55 && sA<18.0 && dA>${n(f.walls[0])} && dA<${n(f.walls[1])}
       && vSurface.y>yA-0.032 && vSurface.y<min(2.23,yA+6.04))discard;
-    ${gyldenAxes.map(([x,z])=>`if(abs(vSurface.x-(${n(x)}))<.8 && abs(vSurface.z-${n(z)})<.92
-      && vSurface.y>${n(intermediate)} && vSurface.y<${n(aSurface)})discard;`).join('')}
+    vec2 liftA=vec2(${n(front[0])},${n(front[1])});
+    ${gyldenAxes.map(([x,z])=>`{vec2 q=vSurface.xz-vec2(${n(x)},${n(z)});
+      if(abs(dot(q,vec2(liftA.y,-liftA.x)))<.8 && abs(dot(q,liftA))<.92
+      && vSurface.y>${n(intermediate)} && vSurface.y<${n(aSurface)})discard;}`).join('')}
   }`
 }
 const mallFloor=8.62
@@ -238,7 +245,7 @@ export const gyldenStart:Point=[-3845.52,aSurface,1226.98],otavantieStart:Point=
 const westFoot:Point=[-3809.138,deck,1181.013],eastFoot:Point=[-3695.884,deck,1146.106]
 const gyldenHull:Area=[[-3857.61,1207.38],[-3845.02,1209.92],[-3846.44,1216.94],[-3847.3,1216.77],[-3849.45,1227.32],[-3848.6,1227.56],[-3848.95,1229.29],[-3861.54,1226.74]]
 const bCenter:XY=[-3642.43,1113.2],bShaftMouth:XY=[-3641.23,1119.53]
-const bHallCap=(p:XY)=>{
+const originalBCap=(p:XY)=>{
   const u=Math.max(0,Math.min(1,(-3637.9-p[0])/4.2))
   return bSurface+5.09+1.87*u*u*(3-2*u)
 }
@@ -296,6 +303,14 @@ function granite(){
 function lauttasaariOwners(quality:'light'|'high',station:Station,
     {withMall,withBIncline,nativeMall,complete=false}:{withMall:boolean;withBIncline:boolean;nativeMall:boolean;complete?:boolean}){
   if(station.id!==lauttasaariStation||station.platforms||station.platform.some(p=>delta(p[1],deck)>.023))throw Error('Lauttasaari requires its packed shared island')
+  const eastBank=complete?otavantieHallBank:otavantieMain
+  const {lauttisBankSeaCut,lauttisBankHeadAir,lauttisBankHeadAirCut,lauttisBankSkirtCut}=complete?hallShaft:originalShaft
+  const segments=Math.ceil(eastBank.run/1.26)
+  const wellStart=eastBank.run*(segments-10)/segments
+  const liftWindow=eastBank.run*(segments-6)/segments
+  const rotundaCentre=plan(eastBank.xyz(53.35,-2.52))
+  const rotunda=disk(rotundaCentre,7.58,7.58,40)
+  const bHallCap=complete?(p:XY)=>bSurface+(sqm(diff(p,rotundaCentre))<8.23**2?6.96:5.09):originalBCap
   const island=stationFrame(station)
   const joinA=island.world([.96,0,0]),joinB=island.world([island.length-.96,0,0]);joinA[1]=joinB[1]=deck
   function approach(which:'A'|'B'){
@@ -353,16 +368,16 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       }
     }):undefined
     const suspended=new Batch(p=>p,ceilingMap,undefined,([x,,z])=>[(x*.94-z*.34)/2.62,(x*.34+z*.94)/2.62])
-    const notice=complete&&typeof document!=='undefined'?paint(768,192,c=>{
-      c.fillStyle='#114979';c.fillRect(0,0,768,192)
+    const notice=complete&&typeof document!=='undefined'?paint(700,192,c=>{
+      c.fillStyle='#114979';c.fillRect(0,0,700,192)
       c.fillStyle='#e7f2ff';c.textBaseline='middle'
       for(const [j,label] of ['Laiturialue','Plattformsområde','Platform area'].entries()){
         c.font=(j?'':'bold ')+'41px Arial'
-        c.fillText(label,72,49+j*44,422)
+        fitText(c,label,48,49+j*44,421)
       }
-      c.fillStyle='#90b7de';c.fillRect(523,16,2,160)
-      c.font='bold 54px Arial';c.fillText('HSL',574,72)
-      c.font='42px Arial';c.fillText('HRT',574,124)
+      c.fillStyle='#90b7de';c.fillRect(499,16,2,160)
+      c.font='bold 54px Arial';c.fillText('HSL',538,72)
+      c.font='42px Arial';c.fillText('HRT',542,124)
     }):undefined
     const fareArea=new Batch(p=>p,notice)
     function column([x,z]:XY,y:number,h:number,r:number){
@@ -374,23 +389,47 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         body.quad(p(i,h),p(i+1,h),[x,y+h,z],[x,y+h,z],0x8d8986)
       }
     }
+    function toilets(area:BuildingLevel,f:Flight,s:number,d:number,y:number,count:1|3){
+      const w=count===1?1.74:3.14,height=west?3.56:3.72
+      const p=(u:number,h:number,t=0)=>at(plan(f.xyz(s+t,d+u)),y+h)
+      const depth=1.8
+      area.holes.push([plan(p(-w,0)),plan(p(w,0)),plan(p(w,0,depth)),plan(p(-w,0,depth))])
+      for(const k of [-w,w]){
+        body.quad(p(k,0),p(k,0,depth),p(k,height,depth),p(k,height),0x6a6d72)
+      }
+      body.quad(p(-w,0),p(w,0),p(w,height),p(-w,height),0x697176)
+      const rect=(a:number,b:number,lo:number,hi:number,t:number,color:number)=>
+        detail.quad(p(a,lo,t),p(b,lo,t),p(b,hi,t),p(a,hi,t),color)
+      for(let j=0;j<count;j++){
+        const c=count===1?0:[-1.74,.44,2.1][j],r=j===0?.621:.49
+        rect(c-r-.058,c+r+.058,0,2.241,-.016,0x353934)
+        skin?.panel('steel',p(c-r,.024,-.027),p(c+r,.024,-.027),p(c+r,2.181,-.027),p(c-r,2.181,-.027))
+        rect(c-r,c+r,.037,.195,-.036,0x65696a)
+        rect(c+r-.146,c+r-.11,.848,1.203,-.072,0x343b3c)
+        rect(c-r-.27,c-r-.098,.91,1.232,-.039,0x272e33)
+        rect(c-r-.237,c-r-.13,1.11,1.173,-.043,0x7fdfbf)
+      }
+      rect(-w,w,2.313,2.741,-.052,0x12263a)
+      signs.face(plan(p(0,0,-.071)),f.u,y+2.35,w*2-.08,.355,'wc')
+      rect(-w,w,2.76,2.8,-.028,0xfdf6e3)
+    }
     function ticketHall(area:BuildingLevel,f:Flight){
       const y=f.high[1],h=west?3.56:3.72
       const p=(s:number,d:number,t:number)=>at(plan(f.xyz(f.run+s,d)),y+t)
-      const holes=area.holes.slice()
+      const holes=west?area.holes.slice():[section(lauttisLink,0,lauttisLink.run)]
       if(!west){
-        const opening=disk([-3645.14,1114.68],4.63,5.66,20)
+        const opening=rotunda
         holes.push(opening)
         rim({add:area.add,holes},(a,b)=>{
           const m=lerp(a,b,.5),n=perp(unit(diff(b,a)))
           if(contains(opening,add(m,n,.006))===contains(opening,add(m,n,-.006)))return
           const length=Math.hypot(...diff(b,a))
-          lattice.quad(at(a,y+h),at(b,y+h),at(b,bHallCap(b)),at(a,bHallCap(a)),0x4a4b4d,[1,.93,.67,.67],length*2,5.8)
+          lattice.quad(at(a,y+h),at(b,y+h),at(b,y+6.97),at(a,y+6.97),0x4a4b4d,[1,.93,.67,.67],length*2,5.8)
           skin?.panel('steel',at(a,y+h-.062),at(b,y+h-.062),at(b,y+h),at(a,y+h),0xadb3bd)
         })
       }
       surfaces({add:area.add,holes},suspended,()=>y+h,0xdedcda)
-      for(let i=-1;i<=(west?13:19);i++)for(let j=west?-13:-17;j<=6;j++){
+      for(let i=west?-1:-9;i<=(west?13:19);i++)for(let j=west?-13:-17;j<=6;j++){
         const a=i*1.52+(j%2)*.49,d=j*1.52
         if(![a,a+.642].every(s=>inside({add:area.add,holes},plan(p(s,d,0)))))continue
         const at=(s:number,d:number)=>p(s,d,h-.013)
@@ -410,7 +449,10 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         for(const sign of [-1,1]){
           const a=sign<0?end:.69,b=sign<0?.69:end
           const point=(s:number,u:number)=>p(s,d+sign*.012,u)
-          fareArea.quad(point(a,.519),point(b,.519),point(b,.819),point(a,.819),0xffffff)
+          const mid=(a+b)/2
+          const label=(k:number,t:number)=>p(mid+sign*k*.51,d+sign*.018,t)
+          detail.quad(point(a,.519),point(b,.519),point(b,.819),point(a,.819),0x114979)
+          fareArea.quad(label(-1,.529),label(1,.529),label(1,.809),label(-1,.809),0xffffff)
           detail.quad(point(a,.819),point(b,.819),point(b,.856),point(a,.856),0xbab9ba)
         }
       }
@@ -424,14 +466,16 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         guidance([-3849.92,1190.16],[-3840.93,1191.35],y)
         guidance([-3846.03,1207.44],[-3845.52,1190.92],y)
       }else{
-        column(plan(p(3.81,-2.61,0)),y,h,.225)
-        column(plan(p(5.58,2.82,0)),y,h,.224)
-        guidance([-3644.07,1112.14],[-3642.51,1120.17],y)
-        guidance([-3642.51,1120.17],plan(p(3,-1.69,0)),y)
+        column(plan(p(.47,-2.61,0)),y,h,.225)
+        const turn=plan(p(2.94,-5.24,0))
+        guidance([-3646.81,1112.78],[-3643.63,1112.84],y)
+        guidance([-3643.63,1112.84],plan(p(-4.52,-5.24,0)),y)
+        guidance(plan(p(-6.48,-5.24,0)),turn,y)
+        guidance(turn,plan(p(2.94,-1.69,0)),y)
       }
     }
     const lattice=new Batch(p=>p,grid),wallMaps:(()=>void)[]=[]
-    const flights=west?[gyldenUpper,gyldenLower]:[otavantieMain,lauttisLink]
+    const flights=west?[gyldenUpper,gyldenLower]:[eastBank,lauttisLink]
     group.name=`Lauttasaari · ${west?'A Gyldénintie':'B Otavantie / Lauttis'} · street to same island`
     const volumes:{area:BuildingLevel;y:number}[]=[]
     const mallPlazaCuts:Area[]=[],verticalSlots:Area[]=[]
@@ -445,27 +489,26 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         strip([-3840.7,1191.65],plan(lower.xyz(lower.run+2,1.02)),3.05,3.0),
       ],[section(u,0,7.3),section(lower,lower.run-6.57,lower.run)])
       if(complete){
-        for(const [x,z] of gyldenAxes){
-          const slot=strip([x,z-.91],[x,z+.91],.806)
+        const corridor=(s:number,d:number)=>plan(u.xyz(s,d))
+        landing.add.push([corridor(-4.65,-9.98),corridor(14.91,-9.98),corridor(14.91,-2.16),corridor(-4.65,-2.16)])
+        for(const c of gyldenAxes){
+          const slot=strip(add([...c],front,-.91),add([...c],front,.91),.806)
           verticalSlots.push(slot)
           upper.holes.push(slot)
           landing.holes.push(slot)
-          landing.add.push(strip([x,z], [x,1205.5],1.13))
         }
-        landing.add.push(strip([-3847.31,1206.5],[-3845.52,1190.44],2.42,2.38),
-          strip(plan(lower.xyz(lower.run+2,0)),plan(lower.xyz(lower.run+1,-5.45)),2.25))
+        landing.add.push(strip(plan(lower.xyz(lower.run+2,0)),plan(lower.xyz(lower.run+1,-5.45)),2.25))
         landing.add.push([plan(lower.xyz(lower.run+.4,-6.47)),plan(lower.xyz(lower.run+8,-6.47)),
           plan(lower.xyz(lower.run+9,.44)),plan(lower.xyz(lower.run+.4,.44))])
         liftHeads(landing)
         ticketHall(landing,lower)
+        toilets(landing,u,13.54,-4.081,intermediate,1)
       }
       room(landing,intermediate,()=>intermediate+5.36,()=>stone,flights)
       if(!complete)signs.hanging([-3841.2,1191.34],[.98,.2],intermediate,3.54,'platform',exit,5.36)
       ticketMachine([-3848.79,intermediate,1186.38])
       signs.hanging([-3851.4,1192.65],u.u,intermediate,3.48,exit,'platform',5.36)
       if(complete){
-        signs.hanging([-3846.8,1203.6],[0,1],intermediate,2.52,'lift','platform',5.36)
-        signs.hanging([-3847.22,1212.2],[0,-1],aSurface+.68,3.44,'lift',exit,5.91)
         bench(-3856.7,aSurface,1226.7)
       }
       const eave=(d:number)=>{
@@ -534,7 +577,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       }
       rim(floorUnion([gyldenHull],verticalSlots),(a,b)=>{
         const m=lerp(a,b,.5)
-        if(gyldenAxes.some(([x,z])=>Math.abs(x-m[0])<.82&&Math.abs(z-m[1])<.93))return
+        if(inGyldenSlot(m))return
         const base=gyldenUpper.local(m)[0]<14.2?2.226:aSurface-2.14
         body.quad(at(a,base),at(b,base),at(b,aSurface-.085),at(a,aSurface-.085),0x454549)
       })
@@ -548,17 +591,27 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           body.quad(pane(a,2.24),pane(a+.068,2.24),pane(a+.068,h),pane(a,h),0xcccbc4)
           for(const y of [2.28,3.54,6.71])detail.quad(pane(a,y),pane(b,y),pane(b,y+.084),pane(a,y+.084),0x797777)
         }
-        for(const [x,z] of gyldenAxes){
-          const p=(u:number,h:number)=>at([x+u,z+1.043],aSurface+h)
-          for(const s of [-1,1]){
-            skin?.panel('steel',p(.596*s,0),p(.891*s,0),p(.891*s,2.732),p(.596*s,2.732))
-            for(const h of [1,1.24])detail.box(x+s*.722,aSurface+h,z+1.065,.083,.061,.022,0x346380)
+        const centre=lerp([...gyldenAxes[0]],[...gyldenAxes[1]],.5)
+        for(const k of [1,-1]){
+          const y=k===1?aSurface:intermediate,height=k===1?4.17:3.56
+          const p=(u:number,h:number,t=1.043)=>at(add(add(centre,front,t*k),across,u),y+h)
+          for(const d of [-.92,.92]){
+            for(const s of [-1,1]){
+              const a=d+.596*s,b=d+.92*s
+              skin?.panel('steel',p(a,0),p(b,0),p(b,2.4),p(a,2.4))
+              detail.quad(p(a,.09,1.05),p(a+.043*s,.09,1.05),p(a+.043*s,2.36,1.05),p(a,2.36,1.05),black)
+            }
+            skin?.panel('steel',p(d-.92,2.212),p(d+.92,2.212),p(d+.92,2.461),p(d-.92,2.461))
           }
-          skin?.panel('steel',p(-.89,2.735),p(.89,2.735),p(.89,3.2),p(-.89,3.2))
-          lattice.quad(p(-.89,3.2),p(.89,3.2),p(.89,5.48),p(-.89,5.48),0x696b75,undefined,3.56,4.56)
-          for(const s of [-1,1])detail.box(x+s*.88,aSurface+2.735,z+1.053,.066,2.91,.094,0x585860)
-          for(const h of [3.23,4.42,5.48])detail.box(x,aSurface+h,z+1.053,1.81,.063,.071,0x55595e)
-          signs.face([x,z+1.081],[0,-1],aSurface+3.99,1.726,.216,'name')
+          skin?.panel('steel',p(-1.84,2.44),p(1.84,2.44),p(1.84,3.04),p(-1.84,3.04))
+          lattice.quad(p(-1.84,3.04),p(1.84,3.04),p(1.84,height),p(-1.84,height),0x696b75,undefined,7.36,2*(height-3.04))
+          const axis:XY=[-k*front[0],-k*front[1]]
+          const pc=plan(p(0,0,1.115))
+          signs.face(pc,axis,y+2.704,3.69,.258,'name')
+          signs.face(pc,axis,y+2.442,3.69,.26,k===1?'lift':exit)
+          for(const [w,h,a,t,color] of [[.088,.205,.93,1.06,black],[.046,.044,1.03,1.071,0x89cef4],[.078,.124,1.88,1.06,black]]){
+            detail.quad(p(-w,a,t),p(w,a,t),p(w,a+h,t),p(-w,a+h,t),color)
+          }
         }
       }
       for(const d of [u.walls[0],u.walls[1]]){
@@ -574,28 +627,48 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       guidance(plan(u.xyz(29.62,-7.76)),plan(u.xyz(16.37,-7.76)),aSurface)
       guidance(plan(u.xyz(29.64,.7)),plan(u.xyz(28.48,.7)),aSurface)
     }else{
-      const main=otavantieMain,mall=lauttisLink
-      const hall=floorUnion([
-        disk(bCenter,6.17,6.15),throat(threshold,1.35,-4.6),strip([-3645,1113.1],[-3643.848,1110.701],2.96,3.48),
+      const main=eastBank,mall=lauttisLink
+      const ground=(s:number,d:number)=>plan(main.xyz(s,d))
+      const doorSide=perp(doorAxis(threshold))
+      const jamb=(k:number)=>add(plan(threshold.point),doorSide,k*threshold.halfWidth)
+      const passage=complete?[rotunda,
+        [jamb(-1),jamb(1),ground(56.55,-19.6),ground(65,-19.32),ground(71.5,-9.6),
+          ground(70.55,3.98),ground(52.36,3.98),ground(52.36,-1.9),ground(54.7,-7.42),ground(54.45,-11.72),ground(52.05,-12.3)],
+      ]:[disk(bCenter,6.17,6.15),strip([-3645,1113.1],[-3643.848,1110.701],2.96,3.48),
         strip([-3643.848,1110.701],bShaftMouth,3.52,3.64),strip(bShaftMouth,plan(main.xyz(main.run+2.55,.44)),3.64,3.1),disk([-3641.15,1120.03],4.64,3.8,20),section(main,main.run,main.run+9),
         strip([-3643.848,1110.701],[-3638.029,1108.060],3.5,3.72),disk([-3637.8,1108.2],3.76,3.74,20),
+      ]
+      const hall=floorUnion([
+        ...passage,...(complete?[]:[throat(threshold,1.35,-4.6)]),
         strip([-3638.029,1108.060],[-3633.811,1102.731],3.48,3.3),disk([-3633.811,1102.731],3.3,3.3,20),
         strip([-3633.811,1102.731],[-3625.890,1101.397],3.32,2.2),section(mall,-6.8,0),
         strip([-3625.89,1101.397],plan(mall.xyz(-.9)),2.29,1.67),
-      ],[section(main,main.run-5,main.run),section(mall,0,mall.run)])
+      ],[section(main,complete?wellStart:main.run-5,main.run),section(mall,0,mall.run)])
+      if(complete){
+        hall.holes.push([ground(wellStart,-3.39),ground(liftWindow,-3.39),
+          ground(liftWindow,-1.84),ground(wellStart,-1.84)])
+        const pane=(s:number,d:number,h:number)=>at(ground(s,d),bSurface+h)
+        body.quad(pane(wellStart,-3.32,-3.24),pane(wellStart,-1.88,-3.24),pane(wellStart,-1.88,.84),pane(wellStart,-3.32,.84),0xe2e1de)
+        body.quad(pane(liftWindow,-3.18,-1.27),pane(liftWindow,-1.88,-1.27),pane(liftWindow,-1.88,.84),pane(liftWindow,-3.18,.84),0xebeae5)
+        for(const [s,t] of [[wellStart,2.4],[liftWindow,3.8]]){
+          const a=pane(s,-3.25,.84),b=pane(s,-1.88,.84)
+          glass.quad(a,b,pane(s,-1.88,t),pane(s,-3.25,t),0xa4c6cf)
+        }
+      }
       if(incline){
         hall.add.push(otavantieUpperPocket)
         hall.holes.push(otavantieUpperHole)
       }
-      if(complete)hall.add.push([plan(main.xyz(main.run+.21,-9.6)),plan(main.xyz(main.run+4.18,-9.6)),
-        plan(main.xyz(main.run+4.18,1.19)),plan(main.xyz(main.run+.21,1.19))])
       liftHeads(hall)
-      if(complete)ticketHall(hall,main)
-      // Clear perimeter glazing against the station's distinctive tower-form column;
-      // the Lauttis wing uses darker ceilings, full-height steel mullions and exit strip.
-      room(hall,bSurface,bHallCap,p=>sqm(diff(p,bCenter))<41&&p[0]<bCenter[0]+.56?0x9dbdc4:0x565960,flights,threshold,true)
-      const stalk:XY=[-3644.89,1116.92]
-      const capRadii=[[0,.44],[4.4,.51],[5.15,.62],[5.7,.88],[6.23,1.26],[6.62,1.72],[6.89,1.92],[6.96,2.02]]
+      if(complete){
+        ticketHall(hall,main)
+        toilets(hall,main,69.78,-5.85,bSurface,3)
+      }
+      const glazed=(p:XY)=>complete?main.local(p)[0]<54.22||sqm(diff(p,rotundaCentre))<58
+        :sqm(diff(p,bCenter))<41&&p[0]<bCenter[0]+.56
+      room(hall,bSurface,bHallCap,p=>glazed(p)?0x9dbdc4:0x565960,flights,threshold,true)
+      const stalk:XY=complete?rotundaCentre:[-3644.89,1116.92]
+      const capRadii=[[complete?-2.41:0,.44],[4.4,.51],[5.15,.62],[5.7,.88],[6.23,1.26],[6.62,1.72],[6.89,1.92],[6.96,2.02]]
       for(let j=1;j<capRadii.length;j++){
         const [h,r]=capRadii[j-1],[k,s]=capRadii[j],a=disk(stalk,r,r,24),b=disk(stalk,s,s,24)
         for(let i=0;i<24;i++){
@@ -607,16 +680,20 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       }
       signs.hanging([-3641.8,1110.08],[.9,-.436],bSurface,3.47,['B','Kauppakeskus Lauttis','Köpcentret Lauttis','↑'],'platform',6.82)
       if(complete){
-        for(let j=0;j<68;j++){
-          const z=1108.4+j*.147,span=Math.sqrt(36-(z-bCenter[1])**2)
-          const right=-3642.18,left=bCenter[0]-span
-          detail.box((left+right)/2,bSurface+6.84,z,right-left,.116,.107,0x514d48)
-          if(j%17===7)light.box(-3644.54,bSurface+6.807,z,1.32,.036,.122,0xfff2d9)
+        for(let i=0;i<rotunda.length;i++){
+          const a=rotunda[i],b=rotunda[(i+1)%rotunda.length]
+          const centre=at(stalk,bSurface+6.934)
+          body.quad(at(a,centre[1]),at(b,centre[1]),centre,centre,0xe9e5e2,[.87,.88,.62,.62])
+          if(i%4===0){
+            const [x,z]=lerp(stalk,a,.78)
+            light.box(x,bSurface+6.89,z,.147,.044,.147,0xfff5dc)
+          }
         }
         bench(-3641.85,bSurface,1107.75)
       }
-      ticketMachine([-3633.52,bSurface,1106.76])
-      signs.hanging([-3642.91,1117.71],[.19,.982],bSurface+.73,3.6,'platform',exit,6.93)
+      ticketMachine(complete?at(ground(68.05,-12.28),bSurface):[-3633.52,bSurface,1106.76])
+      if(complete)signs.hanging(ground(57.17,-10.73),main.n,bSurface,3.6,'platform',exit,3.72)
+      else signs.hanging([-3642.91,1117.71],[.19,.982],bSurface+.73,3.6,'platform',exit,6.93)
       const mallStem:Area[]=[section(mall,mall.run,mall.run+2.75),
         strip(plan(mall.xyz(mall.run+1.7)),[-3612.219,1099.137],1.45,1.54),
         disk([-3612.219,1099.137],1.48,1.42,16),strip([-3612.219,1099.137],[-3611.622,1097.256],1.42,2.11)]
@@ -651,7 +728,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       signs.hanging([-3611.75,1098.72],[-.985,.17],mallFloor,2.55,'platform',['B','Lauttasaarentie','Drumsövägen','↑'],4.25)
 
     }
-    const principal=west?gyldenLower:otavantieMain
+    const principal=west?gyldenLower:eastBank
     const clocks:ReturnType<typeof clockHands>[]=[]
     const extend=west?10.95:10.3,entry:XY=plan(principal.xyz(-extend,0)),last=plan(r)
     const end=west?0:island.length,dir=west?-1:1
@@ -757,8 +834,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           strip(u+.255,u+1.28,d,d+.018,0xa2a3a9,.018)
         }
       }
-      signs.hanging(plan(f.xyz(f.run+1.8,.82)),[-f.u[0],-f.u[1]],f.high[1],3.8,'platform',
-        west?exit:['B','Otavantie','Karlavägen','←'],west?3.56:3.72)
+      if(west)signs.hanging(plan(f.xyz(f.run+1.8,.82)),[-f.u[0],-f.u[1]],f.high[1],3.8,'platform',exit,3.56)
       signs.hanging(plan(f.xyz(-1.82,.8)),f.u,deck+.48,3.48,exit,'platform',4.75)
       const [l,r]=f.walls
       for(const d of [l,.04,1.64,r]){
@@ -797,17 +873,21 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       }
       for(const [s,t,h,roof] of [[-1.88,.8,3.62,5.23],[f.run+5.73,-.84,2.95,west?3.56:3.72]]){
         const [x,y,z]=f.xyz(s,t,h)
-        const clock=clockHands({x,y:y-2.88,z,bearing:Math.atan2(f.u[0],-f.u[1])})
-        clock.update(0)
-        clocks.push(clock)
+        for(const offset of [0,.193]){
+          const [a,b,c]=f.xyz(s+offset,t,h)
+          const clock=clockHands({x:a,y:b-2.88,z:c,bearing:Math.atan2(f.u[0],-f.u[1])+(offset?Math.PI:0)})
+          clock.update(0)
+          clocks.push(clock)
+        }
         const dial=(j:number,r:number,d=.041)=>f.xyz(s+d,t+r*Math.sin(j*Math.PI/30),h+r*Math.cos(j*Math.PI/30))
         for(let i=0;i<60;i++){
           detail.quad(dial(i,0),dial(i,.284),dial(i+1,.284),dial(i+1,0),0xf7f8f6)
           detail.quad(dial(i,.284),dial(i,.31),dial(i+1,.31),dial(i+1,.284),0x626264)
           detail.quad(dial(i,.31),dial(i,.31,.149),dial(i+1,.31,.149),dial(i+1,.31),0x67696e)
-          detail.quad(dial(i,0,.149),dial(i,.31,.149),dial(i+1,.31,.149),dial(i+1,0,.149),0x515154)
+          detail.quad(dial(i,0,.149),dial(i,.284,.149),dial(i+1,.284,.149),dial(i+1,0,.149),0xf7f8f6)
+          detail.quad(dial(i,.284,.149),dial(i,.31,.149),dial(i+1,.31,.149),dial(i+1,.284,.149),0x626264)
           const r=i%5?.235:.198
-          detail.quad(dial(i,r,.026),dial(i,.269,.026),dial(i+.41,.269,.026),dial(i+.41,r,.026),0x252229)
+          for(const d of [.026,.164])detail.quad(dial(i,r,d),dial(i,.269,d),dial(i+.41,.269,d),dial(i+.41,r,d),0x252229)
         }
         detail.box(x+.083*f.u[0],y+.304,z+.083*f.u[1],.042,roof-h-.304,.042,0x787777)
       }
@@ -828,9 +908,19 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           light.quad(a(s,z),a(s-.41,z),a(s-.41,z+.066),a(s,z+.066),0xfefdfa)
         }
       }
-      const car=tracks[0]
-      signs.hanging(car.plan(-1.63,west?1.1:1.08),unit(diff(plan(car.toe),plan(car.head))),car.head[1],3.8,'lift','name',west?5.36:6.25)
       const landings=west?tracks:[{...otavantieFirst,...otavantieIncline,landing:otavantieLowerSill},...tracks]
+      const [first,second]=landings
+      const dir=unit(diff(plan(first.toe),plan(first.head)))
+      for(const level of [0,1] as const){
+        const outward=level===0?-1:1,y=level===0?first.head[1]:deck
+        const a=first.plan(first.sill(level)+outward*.2,0),b=second.plan(second.sill(level)+outward*.2,0)
+        const centre=lerp(a,b,.5),span=Math.hypot(...diff(b,a))+2.08
+        const axis:XY=[-outward*dir[0],-outward*dir[1]]
+        const edge=(side:number,h:number,back=.014)=>at(add(add(centre,axis,back),perp(axis),side*(span*.5+.034)),y+h)
+        detail.quad(edge(-1,2.38,.023),edge(1,2.38,.023),edge(1,3.35,.023),edge(-1,3.35,.023),0x43403e)
+        skin?.panel('steel',edge(-1,2.39),edge(1,2.39),edge(1,2.845),edge(-1,2.845))
+        signs.face(centre,axis,y+2.86,span,.45,level===0?'liftPair':exit)
+      }
       for(const t of landings){
         for(const level of [0,1] as const){
           const u=t.sill(level)+(level===0?-.153:.153),base=level===0?t.head[1]:deck
@@ -839,9 +929,21 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
             skin?.panel('steel',panel(s*.86,.08),panel(s,.08),panel(s,2.44),panel(s*.86,2.44))
             detail.quad(panel(s*.87,2.39),panel(s*.9,2.39),panel(s*.9,3.14),panel(s*.87,3.14),0x393435)
           }
-          skin?.panel('steel',panel(-1,2.74),panel(1,2.74),panel(1,3.2),panel(-1,3.2))
+          const indicator=(d:number,h:number)=>at(t.plan(u+(level===0?-.073:.073),d),base+h)
+          detail.quad(indicator(-.19,2.446),indicator(.19,2.446),indicator(.19,2.56),indicator(-.19,2.56),0x2a2420)
+          for(const d of [-.094,.094]){
+            const a=indicator(d-.034,level?2.47:2.537),b=indicator(d+.034,level?2.47:2.537)
+            const c=indicator(d,level?2.537:2.47)
+            light.quad(a,b,c,c,0xffab38)
+          }
+          light.quad(indicator(-.56,2.81),indicator(.56,2.81),indicator(.56,2.834),indicator(-.56,2.834),0xfff8d0)
           const h=level===1?5.23:west?5.36:bHallCap(t.plan(u,0))-base
-          lattice.quad(panel(-1,3.2),panel(1,3.2),panel(1,h),panel(-1,h),0x6a6b75,[.62,.73,1,.97],4,2*(h-3.2))
+          if(level===0&&!west){
+            glass.quad(panel(-1.08,3.2),panel(1.08,3.2),panel(1.08,h),panel(-1.08,h),0x83aabc)
+            for(const d of [-1.08,1.08]){
+              detail.quad(panel(d-.034,3.22),panel(d+.034,3.22),panel(d+.034,h),panel(d-.034,h),0x9d9a95)
+            }
+          }else lattice.quad(panel(-1,3.2),panel(1,3.2),panel(1,h),panel(-1,h),0x6a6b75,[.62,.73,1,.97],4,2*(h-3.2))
           if(!west&&level===0&&t!==otavantieSecond){
             for(let j=0;j<4;j++){
               const d=inclineHalf+.019
@@ -857,8 +959,6 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
             }
           }
         }
-        const p=t.plan(t.sill(1)+.52,0),dir=unit(diff([t.toe[0],t.toe[2]],[t.head[0],t.head[2]]))
-        signs.hanging(p,dir,deck,1.95,'platform','lift',5.23)
         for(let j=1;j<=6;j++){
           const [x,z]=lerp(t.landing,[...t.corner],j/7)
           light.box(x,deck+5.17,z,.92,.05,.17,0xf5f2e7)
@@ -876,8 +976,9 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       for(let i=0;i<n;i++){
         const a=i*f.run/n,d=(i+1)*f.run/n,[l,r]=f.walls
         const h=mall?3.5:5.34
-        const enclosedB=withMall&&nativeMall&&f===otavantieMain
-        const openWell=!enclosedB&&(f===gyldenUpper||f===otavantieMain)
+        const round=complete&&f===eastBank
+        const enclosedB=!round&&withMall&&nativeMall&&f===eastBank
+        const openWell=!enclosedB&&(f===gyldenUpper||f===eastBank)
         const arch=(x:number)=>h+.71*Math.cos(Math.PI*.5*x/Math.max(-l,r))
         function top(s:number,d:number){
           const p=f.xyz(s,d),bend=Math.max(0,Math.min(1,(s-f.run+2.6)/2.6))
@@ -885,12 +986,14 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         }
         const roof=(s:number,x:number)=>{
           if(enclosedB)return top(s,x)
+          if(round&&s>=wellStart-.001)return bSurface-.22-f.xyz(s,x)[1]+.184*Math.cos(Math.PI*.5*x/Math.max(-l,r))
           if(f===gyldenLower)return Math.min(arch(x),f.high[1]+5.33-f.xyz(s,x)[1])
           if(f===gyldenUpper)return Math.min(arch(x),2.24-f.xyz(s,x)[1])
           return arch(x)
         }
         const lining=(s:number,d:number)=>{
           if(f===gyldenUpper)return s<15?roof(s,d):f.high[1]+.07-f.xyz(s,d)[1]
+          if(round)return s<wellStart-.001?arch(d):bSurface+.84-f.xyz(s,d)[1]
           if(enclosedB)return top(s,d)
           if(f===gyldenLower)return roof(s,d)
           if(!openWell)return roof(s,d)
@@ -907,8 +1010,31 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           const wall=(s:number,y:number,u=0)=>f.xyz(s,v+k*u,y)
           const line=(y:number,h:number,u:number,c:number,batch=detail)=>
             batch.quad(wall(a,y,u),wall(d,y,u),wall(d,y+h,u),wall(a,y+h,u),c)
+          if(round&&v===l&&a>=wellStart-.001&&d<=liftWindow+.001){
+            const cap=(s:number)=>wall(s,3.22,.002)
+            body.quad(wall(a,-.22),wall(d,-.22),cap(d),cap(a),0xe2e1de,[.66,.68,1.08,1.08])
+            const edge=(s:number)=>wall(s,6.51,.002)
+            glass.quad(cap(a),cap(d),edge(d),edge(a),0x93bac4)
+            for(const h of [3.23,4.57,6.45])line(h,.026,.018,0xa0afb2)
+            detail.quad(cap(a),cap(a+.036),edge(a+.036),edge(a),0xabb9bd)
+            const bottom=(s:number,u:number)=>wall(s,3.2,u)
+            const back=(s:number)=>wall(s,3.2,-1.27-(liftWindow-s)*.029)
+            detail.quad(bottom(a,.002),bottom(d,.002),back(d),back(a),0xc9cbc5)
+            body.quad(back(a),back(d),wall(d,-.72,-1.27-(liftWindow-d)*.029),wall(a,-.72,-1.27-(liftWindow-a)*.029),0x6a6b75)
+            continue
+          }
           body.quad(wall(a,-.22),wall(d,-.22),wall(d,hd),wall(a,ha),iceSide?0x282730:0xc9ccd1,
             iceSide?[.51,.52,.9,.88]:[1.41,1.39,.66,.72])
+          if(round&&a>=wellStart-.001){
+            const p=(s:number,u:number,h:number)=>at(plan(wall(s,h,u)),bSurface+h)
+            const lining=(s:number,h:number)=>wall(s,h,.024)
+            detail.quad(lining(a,.47),lining(d,.47),p(d,.024,.715),p(a,.024,.715),0xe0dedc,[.66,.68,1.08,1.08])
+            detail.quad(lining(a,.47),lining(a+.018,.46),p(a+.018,.026,.72),p(a,.026,.72),0x97908b)
+            detail.quad(p(a,.021,.71),p(d,.021,.71),p(d,.021,.85),p(a,.021,.85),0x9d9e9a)
+            detail.quad(p(a,.04,.852),p(d,.04,.852),p(d,-.118,.852),p(a,-.118,.852),0xd9d3ca)
+            detail.quad(p(a,-.118,.01),p(d,-.118,.01),p(d,-.118,.852),p(a,-.118,.852),0xe4e0d9)
+            continue
+          }
           if(Math.min(ha,hd)<1.17)continue
           if(iceSide){
             const u=v+k*.049,ta=Math.min(ha-.052,4.52),td=Math.min(hd-.052,4.52)
@@ -928,13 +1054,14 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
             light.quad(wall(a,1.108,m),wall(d,1.108,m),wall(d,1.108,m+w),wall(a,1.108,m+w),c)
           }
         }
-        if(f===gyldenUpper?d<=15:enclosedB||!openWell||d<f.run-6.6){
-          // Länsimetro's B escalator photo shows an enclosed dark arch and
-          // tall, light side walls, all the way into the upper room. Join
-          // that shell to the existing roof along the real bank head, not
-          // to the street silhouette. Keep every tread, floor and sill.
+        if(f===gyldenUpper?d<=15:round?d<=wellStart+.001:enclosedB||!openWell||d<f.run-6.6){
           for(let j=0;j<8;j++){
             const x=l+(r-l)*j/8,y=l+(r-l)*(j+1)/8
+            if(round&&Math.abs(d-wellStart)<.001){
+              const lip=(k:number,t:number)=>at(plan(f.xyz(d,k)),bSurface+t)
+              body.quad(f.xyz(d,x,roof(d,x)),f.xyz(d,y,roof(d,y)),lip(y,.85),lip(x,.85),0xf0efea)
+              detail.quad(lip(x,.83),lip(y,.83),lip(y,.87),lip(x,.87),0x777777)
+            }
             body.quad(f.xyz(a,x,roof(a,x)),f.xyz(d,x,roof(d,x)),f.xyz(d,y,roof(d,y)),f.xyz(a,y,roof(a,y)),i%13<3?0xccced0:black,[.68,.78,.85,.77])
           }
           for(const z of [l+.45,r-.45]){
@@ -952,7 +1079,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           light.quad(at(l,y),at(r,y),f.xyz(s-.028,r,y+.033),f.xyz(s-.028,l,y+.033),0xd6e1ea)
         }
         if(f===gyldenUpper)joint(0,3.54,6.12)
-        else if(!mall)joint(f.run,west?3.54:3.71,west?5.36:bHallCap(f.h)-bSurface)
+        else if(!mall&&f!==eastBank)joint(f.run,3.54,5.36)
       }
       if(mall){
         const [l,r]=f.walls
@@ -1023,7 +1150,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         return .84+scatter+.22*Math.cos(x*.94-z*.34)**6
       }
       surfaces(area,floors,floor,y===deck?0xd4cfc5:y===intermediate?0xaaa9ac:y===aSurface?0x41444a:0x797875,complete?shade:undefined)
-      if(!window||!west)surfaces({add:area.add,holes:y===intermediate?verticalSlots:[]},body,roof,window?black:0x404550)
+      if(!window||!west)surfaces({add:area.add,holes:y===intermediate?verticalSlots:complete&&y===bSurface?[rotunda]:[]},body,roof,window?black:0x404550)
       const upright=(p:XY)=>gyldenUpper.local(p)[0]
       const wall=(a:XY,b:XY)=>{
         const m=lerp(a,b,.5),h=roof(a),k=roof(b)
@@ -1034,7 +1161,8 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         })))return
         const opening=doors.some(door=>{
           const normal=doorAxis(door),off=diff(m,plan(door.point))
-          return dot(off,normal)>.88&&Math.abs(cross(normal,off))<door.halfWidth+.06
+          const face=complete&&y===bSurface?-.013:.88
+          return dot(off,normal)>face&&Math.abs(cross(normal,off))<door.halfWidth+.06
         })
         if(opening)return
         const transparent=window&&paint(m)===(west?0xa9bbc0:0x9dbdc4)
@@ -1057,8 +1185,9 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           const line=(height:number,t:number,color:number)=>detail.quad(at(u,y+height),at(v,y+height),at(v,y+height+t),at(u,y+height+t),color)
           line(.012,.136,0x4c494d)
           line(.15,.024,0xb6b8bf)
+          const [along,sideways]=eastBank.local(m)
           const counter=y===intermediate?m[0]>-3848&&m[0]<-3841&&m[1]<1188.35
-            :y===bSurface&&m[0]>-3638&&m[0]<-3636&&m[1]>1111.68&&m[1]<1117.36
+            :y===bSurface&&along<54.72&&sideways< -8&&sideways> -12.3
           if(counter){
             for(let j=0;j<num;j++){
               const a=lerp(u,v,j/num),b=lerp(u,v,(j+.99)/num)
@@ -1154,6 +1283,9 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           }
           lattice.quad(point(-.91,-w+.46,.009),point(-.91,w-.46,.009),point(.97,w-.46,.009),point(.97,-w+.46,.009),0x969da1,undefined,6,5)
           if(!west&&doors.length===1){
+            const apron=floorUnion([throat(door,1.35,0)])
+            volumes.push({area:apron,y})
+            surfaces(apron,floors,()=>y,0xaba9a4)
             detail.quad(point(.053,1.15,3.57),point(.053,-1.15,3.57),point(.053,-1.15,4.15),point(.053,1.15,4.15),0x283135)
             skin?.panel('board',point(.064,1.13,3.63),point(.064,-1.13,3.63),point(.064,-1.13,4.11),point(.064,1.13,4.11))
             for(const k of [-1,1]){
@@ -1184,7 +1316,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         }
       }
     }
-    const disposeBody=body.finish(group),disposeGlass=glass.finish(group,.315),disposeGrid=lattice.finish(group)
+    const disposeBody=body.finish(group),disposeGlass=glass.finish(group,west?.315:.225),disposeGrid=lattice.finish(group)
     const disposeFloors=floors.finish(group)
     const moving=new Group()
     for(const car of cars)moving.add(car.group)
@@ -1212,6 +1344,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       }
     }
     const pedestrian:StationContact={
+      ownsFloor:p=>complete&&delta(p[1],deck)<.08&&inside(low,plan(p)),
       floor(from,x,z){
         const b=onBank([x,z],from[1]);if(b){
           if(b.i<0||delta(b.h,from[1])>.203)return
@@ -1230,7 +1363,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
     }
     const contact=cars.reduce<StationContact>((next,c)=>joinStationContact(c.contact,next),pedestrian)
     const cuts=west?[gyldenHull,...verticalSlots,section(gyldenUpper,gyldenUpper.run-8,gyldenUpper.run)]:[
-      ...volumes.filter(v=>v.y===bSurface).flatMap(v=>v.area.add),section(otavantieMain,otavantieMain.run-7,otavantieMain.run),section(lauttisLink,0,lauttisLink.run),...mallPlazaCuts,
+      ...volumes.filter(v=>v.y===bSurface).flatMap(v=>v.area.add),section(eastBank,eastBank.run-7,eastBank.run),section(lauttisLink,0,lauttisLink.run),...mallPlazaCuts,
     ]
     const terrainCut=(x?:number,z?:number,size=0)=>{
       const vs=cuts.flat(),xs=vs.map(p=>p[0]),zs=vs.map(p=>p[1])
@@ -1255,29 +1388,47 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         new Plane(new Vector3(0,-1,0),deck+.028),new Plane(new Vector3(0,1,0),-deck-(complete?2.225:5.77))]
     }
     const nativeHead=!west&&withMall&&nativeMall
-    // Keep only the two reviewed height fields (by reference) from fitting
-    // the tiles; no path, mesh or saved-world height is rewritten.
+    function forecourt(tile:Tile):Tile{
+      const h=tile.h.slice()
+      for(let z=1111;z<=1133;z++){
+        for(let x=Math.max(tile.x,-3654);x<=Math.min(tile.x+192,-3639);x++){
+          const i=x-tile.x+(z-tile.z)*193
+          if(z<=1115){
+            if(x===-3649||x===-3648)h[i]=Math.round(bSurface*100)
+            continue
+          }
+          if(x> -3647&&sqm(diff([x,z],rotundaCentre))>9.2**2)continue
+          const grade=Math.max(0,-3647-x)*.036+Math.max(0,z-1127)*.03
+          h[i]=Math.min(h[i],Math.round(100*(bSurface-grade)))
+        }
+      }
+      return {...tile,h}
+    }
     const headPaving=nativeHead?new Map<string,Pick<Tile,'key'|'h'|'ground'|'blocked'|'dim'|'factor'|'x'|'z'>>():undefined
     const streetSurface:StreetPortal['streetSurface']=headPaving?(x,z)=>{
-      if(x< -3657||x> -3642||z<1124||z>1138)return
+      if(x< -3657||x> -3625||z<1116||z>1138)return
       const tile=headPaving.get(cellKey(x,z))
       if(!tile)return
       const p=localSurface(tile,x,z)
       // A first-person city walker cannot stand on a trimmed piece of
       // pavement occupying the room. The native station still owns body
       // contact on its own treads via the actual entrance.
-      if(lauttisBankHeadAir(x,p.y,z))return {...p,kind:'metro-structure',blocked:true}
+      if(lauttisBankHeadAir(x,p.y,z)||complete&&volumes.some(v=>v.y===bSurface&&v.area.add.some(a=>contains(a,[x,z]))))return {...p,kind:'metro-structure',blocked:true}
     }:undefined
     const portal:StreetPortal={
       entrance:west?gyldenDoor:otavantieDoor,station:lauttasaariStation,label:which,surfaceKey:'12-0',
       streetStart:street,streetName:west?'Gyldénintie 2a':'Otavantie 9',threshold,group,contact,
       ...(west?{replaces:[gyldenShell]}:{fitTile:tile=>{
         if(headPaving&&headTiles.has(tile.key)){
+          if(complete)tile=forecourt(tile)
           const {key,h,ground,blocked,dim,factor,x,z}=tile
           headPaving.set(key,{key,h,ground,blocked,dim,factor,x,z})
         }
         return cutStreetShell(tile,withMall?{...otavantieOpening,
-          boxes:[...otavantieOpening.boxes,...mallShellCuts]}:otavantieOpening)
+          boxes:[...otavantieOpening.boxes,...mallShellCuts],
+          prisms:complete?[{vertices:rotunda,y:[5.84,11.67]},
+            {vertices:section(eastBank,53,70.54),y:[5.84,9.78]},
+            {vertices:strip(plan(eastBank.xyz(54,-5.32)),plan(eastBank.xyz(70.36,-5.32)),3.66),y:[5.84,9.78]}]:undefined}:otavantieOpening)
       }}),terrainCut,stationRoomCut,pavementApron:.9,
       ...(streetSurface?{streetSurface}:{}),
       seaCut:complete?()=>tracks.map(t=>t.water()).join('')+(west?gyldenWater():otavantieInclineSeaCut()+lauttisBankSeaCut()):

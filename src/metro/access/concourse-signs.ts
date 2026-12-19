@@ -4,7 +4,7 @@ import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../stations/wa
 import type {StreetThreshold} from './street-portal.js'
 import {add,normal,point,type Plan} from './passage.js'
 
-type Plate={letter:string;fascia?:boolean;lift?:boolean;shelter?:boolean}|'name'|'metro'|'platform'|'tickets'|'lift'|'wc'|readonly [string,string,string,Parameters<typeof exitBoard>[4]]
+type Plate={letter:string;fascia?:boolean;lift?:boolean;shelter?:boolean}|'name'|'metro'|'platform'|'tickets'|'lift'|'liftPair'|'wc'|readonly [string,string,string,Parameters<typeof exitBoard>[4]]
 const light=0xf5f2e7,metal=0xa2abae,ink=0x262a31
 export function concourseSigns(art:Batch,fi:string,sv:string){
   const panels=signPanels(draw)
@@ -68,6 +68,19 @@ export function concourseSigns(art:Batch,fi:string,sv:string){
   }
   function draw(c:CanvasRenderingContext2D,plate:Plate,h:number){
     if(plate==='platform')return hallStrip(c,0,h,fi,sv)
+    if(plate==='liftPair'){
+      const cell=h*.5
+      stationName(c,0,cell,fi,sv,1024,undefined,false,false)
+      c.fillStyle='#fffcf4'
+      c.fillRect(0,cell,1024,cell)
+      for(const mid of [256,768]){
+        signSymbol(c,'M',mid-1.5*cell,cell,cell)
+        signSymbol(c,'lift',mid-.5*cell,cell,cell)
+        signSymbol(c,'access',mid+.5*cell,cell,cell)
+      }
+      signSymbol(c,'escape',1024-cell,cell,cell)
+      return
+    }
     if(plate==='wc'){
       c.fillStyle='#174887';c.fillRect(0,0,1024,h)
       signSymbol(c,'access',0,0,h)

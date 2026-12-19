@@ -22,6 +22,21 @@ export function glazedLeaf(group:Group,world:(p:Point)=>Point,side:number,width:
 type CarSpec={cx:number;cz:number;depth:number;width:number;door:number;levels:readonly[number,number];
   upperSide:-1|1;travel:number;name:string;cab:string;hint:string;destinations:readonly[string,string];
   atBottom?:boolean;streetFront?:boolean;glazed?:boolean;intermediate?:{y:number;label:string}}
+export function orientedLift(spec:CarSpec,[x,z]:readonly[number,number],[dx,dz]:readonly[number,number]){
+  const car=createLiftCar(spec),c=car.contact
+  car.group.position.set(x,0,z)
+  car.group.rotation.y=Math.atan2(dx,dz)
+  const local=([u,y,v]:Point):Point=>[(u-x)*dz-(v-z)*dx,y,(u-x)*dx+(v-z)*dz]
+  const contact:StationContact={
+    floor(p,x,z){const [u,,v]=local([x,0,z]);return c.floor(local(p),u,v)},
+    obstructed:(p,q)=>c.obstructed(local(p),local(q)),
+    advanceSupport:(p,dt)=>c.advanceSupport!(local(p),dt),
+    interaction:(p,a)=>c.interaction!(local(p),a),
+    ownsFloor:p=>c.ownsFloor!(local(p)),canSave:p=>c.canSave!(local(p)),
+  }
+  return {...car,contact,contains:(p:Point)=>car.contains(local(p))}
+}
+
 export function createLiftCar(spec:CarSpec){
   const {cx,cz,depth,width,door,levels}=spec,body=.215
   const group=new Group(),cab=new Group(),release:(()=>void)[]=[]

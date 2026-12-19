@@ -13,7 +13,7 @@ export const otavantieIncline={
 } as const
 const {toe}=otavantieIncline
 export const otavantieFirst=inclinedLift({
-  ...otavantieIncline,name:'Lauttasaari B',hint:'Lauttasaari · lift B',upper:'Otavantie · Karlavägen',lower:'Laituri · Plattform',coveredHead:5.4,
+  ...otavantieIncline,name:'Lauttasaari B',hint:'Lauttasaari · lift B',upper:'Otavantie · Karlavägen',lower:'Laituri · Plattform',coveredHead:5.4,glazedDoors:true,
 })
 const {sill,strip,plan,projected,dryAt,water,create}=otavantieFirst
 export const otavantieUpperPocket=strip(-2.15,sill(0)+.012,inclineHalf)

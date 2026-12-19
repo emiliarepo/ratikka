@@ -5,7 +5,7 @@ import {add,dist,dot,inPassage,normal,passage,passageCarry,passageEscalators,pas
   type Passage,type Plan,type Section} from '../access/passage.js'
 import {footprint} from '../access/footprint.js'
 import {concourseSigns} from '../access/concourse-signs.js'
-import {createLiftCar} from '../access/lift-car.js'
+import {orientedLift} from '../access/lift-car.js'
 import {joinStationContact,type StreetThreshold} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
@@ -66,24 +66,9 @@ function blueGlass(){
 }
 
 function shaft(f:Frame,s:number,d:number,levels:readonly[number,number],out:1|-1,name:string,lower:boolean){
-  const car=createLiftCar({cx:0,cz:0,width:.96,depth:1,door:.65,glazed:true,levels,upperSide:out,
+  return orientedLift({cx:0,cz:0,width:.96,depth:1,door:.65,glazed:true,levels,upperSide:out,
     travel:Math.max(6,levels[0]-levels[1]),name,cab:name+' · Hissi / Hiss',hint:'Hissi · Hiss',
-    destinations:lower?['Lippuhalli · Biljetthall','Laituri · Plattform']:['Katutaso · Gatuplan','Lippuhalli · Biljetthall']})
-  car.group.position.set(...point(f.at(s,d),0))
-  car.group.rotation.y=Math.atan2(f.axis[0],f.axis[1])
-  const local=([x,y,z]:Point):Point=>{
-    const [a,b]=f.local([x,z])
-    return [(d-b)*f.sign,y,a-s]
-  }
-  const c=car.contact
-  const contact:StationContact={
-    floor(from,x,z){const [u,,v]=local([x,from[1],z]);return c.floor(local(from),u,v)},
-    obstructed:(a,b)=>c.obstructed(local(a),local(b)),
-    advanceSupport:(a,dt)=>c.advanceSupport!(local(a),dt),
-    interaction:(a,apply)=>c.interaction!(local(a),apply),
-    ownsFloor:a=>c.ownsFloor!(local(a)),canSave:a=>c.canSave!(local(a)),
-  }
-  return {...car,contact}
+    destinations:lower?['Lippuhalli · Biljetthall','Laituri · Plattform']:['Katutaso · Gatuplan','Lippuhalli · Biljetthall']},f.at(s,d),f.axis)
 }
 
 export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side:StreetThreshold,quality:'light'|'high'){
