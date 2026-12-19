@@ -8,10 +8,9 @@ import type {StreetPortal,StreetThreshold} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {shotcrete} from './harbour-vault.js'
-import {furnishTicketHall} from '../passage/hall.js'
 import {harbourFrieze,landingBoard} from './harbour-ceramic.js'
 import {ticketHall,lightHall} from './harbour-hall.js'
-import {harbourClock} from './clock.js'
+import {suspendedClock} from './clock.js'
 import {westPanels} from './panels.js'
 import {HARBOUR_A,HARBOUR_B} from './junction.js'
 import {createHarbourLifts,harbourLiftBack,harbourLiftCarHalfWidth,harbourLiftDoors,harbourLiftFront} from './ruoholahti-lifts.js'
@@ -58,7 +57,7 @@ type XY=[number,number]
 const west=-17.48,south=6.45,stripe=-3.77,other=2.12,cap=6.47
 const tubeCrown=(s:number,d:number)=>{
   const f=k(s),arch=.30*Math.sin(Math.PI*(d-stripe)/(other-stripe))
-  return Math.max(f+2.18+arch,Math.min(upper[1]-.21,f+4.74+arch))
+  return Math.min(upper[1]-.21,f+4.74+arch)
 }
 const springHeight=2.29,haunch=.91
 const curveSpan=(s:number)=>Math.max(0,Math.min(haunch,tubeCrown(s,stripe)-k(s)-springHeight))
@@ -92,7 +91,7 @@ export function harbourNativeSeaCut(){
     if(rh.x>${n(seaLinearLo)}&&rh.x<${n(seaLinearHi)}&&rh.y>${n(stripe)}&&rh.y<${n(other)}){
       float rhFloor=${n(seaIntercept)}+(${n(seaSlope)})*rh.x;
       float rhArch=.30*sin(3.141592654*(rh.y-(${n(stripe)}))/${n(other-stripe)});
-      float rhRoof=max(rhFloor+2.18+rhArch,min(${n(upper[1]-.21)},rhFloor+4.74+rhArch));
+      float rhRoof=min(${n(upper[1]-.21)},rhFloor+4.74+rhArch);
       float rhSpring=rhFloor+${n(springHeight)};
       float rhSpan=min(${n(haunch)},${n(upper[1]-.21)}-rhSpring);
       float rhInset=min(rh.y-(${n(stripe)}),${n(other)}-rh.y);
@@ -108,18 +107,15 @@ const edge=(s:number,d:number):XY=>{
   return [x,z]
 }
 const left=edge(0,stripe),right=edge(0,other),rail=edge(cap,other)
-const streetHall:XY[]=[
-  [west,-3.22],[-15.55,-4.12],[-10.8,-5.192],[-5.48,-5.76],[-1.85,-5.43],left,right,
-  [-1.1,3.88],[-3.19,4.48],[-8.9,4.48],[-12.8,2.74],[-12.92,south],[-15.43,south],
-  [-15.5,1.49],[west,1.82],
-]
-const h=(s:number,d:number)=>{
-  if(s>-12.78||s< -15.52)return upper[1]
-  const f=Math.max(0,Math.min(1,(d-2.80)/(south-2.80)))
+const returnWall=-6.66,gradeStart=4.05
+const hallFront:XY[]=[[west,left[1]],left]
+const bay:XY[]=[[returnWall,harbourLiftFront],[returnWall,south],[west,south]]
+const h=(_s:number,d:number)=>{
+  const f=Math.max(0,Math.min(1,(d-gradeStart)/(south-gradeStart)))
   return upper[1]+(harbourB.point[1]-upper[1])*f*f*(3-2*f)
 }
 export const harbourHallPoint=(s:number,d=0):Point=>world([s,h(s,d),d])
-const planContains=(p:XY,poly:XY[]=streetHall)=>poly.reduce((inside,[i,j],idx)=>{
+const planContains=(p:XY,poly:XY[])=>poly.reduce((inside,[i,j],idx)=>{
   const [k,l]=poly[(idx+1)%poly.length];return inside!==((j>p[1])!==(l>p[1])&&p[0]<(k-i)*(p[1]-j)/(l-j)+i)
 },false)
 const vector=(yaw:number)=>[Math.sin(yaw),-Math.cos(yaw)] as XY
@@ -159,10 +155,10 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   const island=stationFrame(station),model=new Group()
   const lifts=withLifts?createHarbourLifts({world,local,levels:[upper[1],foot[1]]},station):undefined
   if(lifts)model.add(lifts.group)
-  const plan:XY[]=lifts?[...streetHall.slice(0,7),rail,[8.05,1.15],
-    [8.05,harbourLiftFront],[.66,harbourLiftFront],[-1.13,4.13],...streetHall.slice(8)]:streetHall
+  const landing:XY[]=lifts?[rail,[8.05,rail[1]],[8.05,harbourLiftFront]]:[right,[-1.1,harbourLiftFront]]
+  const plan=[...hallFront,...(lifts?[right]:[]),...landing,...bay]
   const inHall=(p:XY)=>planContains(p,plan)
-  const ceilingPlan=[...plan.slice(0,6),edge(cap,stripe),rail,...plan.slice(lifts?8:6)]
+  const ceilingPlan=[...hallFront,edge(cap,stripe),rail,...landing.slice(lifts?1:0),...bay]
   const covered=(p:XY)=>planContains(p,ceilingPlan)
   model.name='Ruoholahti: Itämerenkatu and Itämerenkuja into one hall'
   const stone=hallStone(),wall=new Batch(world),glass=new Batch(world),fixtures=new Batch(world)
@@ -170,23 +166,18 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   const relative=([s,y,d]:Point)=>world([s,y+upper[1],d])
   const skin=typeof document==='undefined'?undefined:westPanels(relative,station,'A',quality==='high')
   const dark=0x303435,pale=0xe6e5db,steel=0xa4a4a1,rock=0x616061,granite=0xdedbd1
-  const body=wall.box.bind(wall),trim=fixtures.box.bind(fixtures)
+  const body=wall.box.bind(wall)
   const sidesWall=new Batch(flight),detail=new Batch(flight)
   const bankBox=sidesWall.box.bind(sidesWall),bankTrim=detail.box.bind(detail)
   const ceil=upper[1]+3.63
-  const meshLevels=[2.80,3.075,3.35,3.69,4.06,4.44,4.82,5.2,5.57,5.95,6.23,6.45]
+  const meshLevels=Array.from({length:11},(_,i)=>gradeStart+(south-gradeStart)*i/10)
   const apronA:XY[]=[[west-1.2,-2.935],[west,-2.935],[west,1.535],[west-1.2,1.535]]
   const apronB:XY[]=[[-15.348,south],[-12.988,south],[-12.988,south+1.2],[-15.348,south+1.2]]
-  // Split B's short grade into actual rendered cuts; the rest of the hall is
-  // flat. No floor correction moves the player off either original pavement.
-  const gradeIndex=plan.findIndex(p=>p[1]===south)
-  const flatPlan:XY[]=[...plan.slice(0,gradeIndex),[-12.80,2.8],[-15.47,2.8],...plan.slice(gradeIndex+2)]
+  const flatPlan:XY[]=[...plan.slice(0,-2),[returnWall,gradeStart],[west,gradeStart]]
   triangleFloor(floor,flatPlan,()=>upper[1],0xbdb9b2)
   for(let i=1;i<meshLevels.length;i++){
     const a=meshLevels[i-1],b=meshLevels[i]
-    const l=(d:number)=>-15.47+(d-2.80)*.04/(south-2.80)
-    const r=(d:number)=>-12.80-(d-2.80)*.12/(south-2.80)
-    triangleFloor(floor,[[l(a),a],[r(a),a],[r(b),b],[l(b),b]],p=>h(...p),granite)
+    triangleFloor(floor,[[west,a],[returnWall,a],[returnWall,b],[west,b]],p=>h(...p),granite)
   }
   for(const apron of [apronA,apronB]){
     triangleFloor(floor,apron,q=>h(...q),0x959797)
@@ -215,10 +206,17 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
       }
       if(view){
         face(wall,0,.48,0xa9a8a2)
-        face(glass,.48,3.09,0x889da7)
-        wall.quad(pt(a,ay+3.09),pt(b,by+3.09),pt(b,ceil),pt(a,ceil),dark)
-        for(const y of [.45,1.03,2.63,3.075])face(fixtures,y,y+.047,steel)
+        face(glass,.48,3.44,0x7992a4)
+        wall.quad(pt(a,ay+3.44),pt(b,by+3.44),pt(b,ceil),pt(a,ceil),dark)
+        for(const y of [.45,1.68,2.84,3.397])face(fixtures,y,y+.047,steel)
         body(a[0],ay,a[1],.07,ceil-ay,.064,dark)
+        if(i%3===0){
+          body(a[0],ay,a[1]+.065,.36,ceil-ay,.32,0xcac8c0)
+          if(skin)for(const y of [0,1.81]){
+            const p=(s:number,h:number):Point=>[a[0]+s,h,a[1]+.229]
+            skin.panel('tile',p(.18,y),p(-.18,y),p(-.18,y+1.81),p(.18,y+1.81),0xffffff,[.86,.65,1.17,.92],[0,.107,0,.93])
+          }
+        }
       }else{
         face(wall,0,.14,0x676866)
         const w=Math.hypot(b[0]-a[0],b[1]-a[1])
@@ -237,112 +235,42 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     if(a===left||a===right&&b===rail)continue
     const A=a[0]===west&&b[0]===west,B=a[1]===south&&b[1]===south
     const cabin=withLifts&&a[1]===harbourLiftFront&&b[1]===harbourLiftFront
-    outline(a,b,0xd6d4cc,A?[{axis:1,a:-2.935,b:1.535}]:B?[{axis:0,a:-15.348,b:-12.988}]:
-      cabin?harbourLiftDoors.map(s=>({axis:0,a:s-.64,b:s+.64,height:2.16})):[],A||B||i<5)
+    outline(a,b,0xd6d4cc,A?[{axis:1,a:-4.17,b:2.77,height:3.22}]:B?[{axis:0,a:-15.348,b:-12.988,height:3.14}]:
+      cabin?harbourLiftDoors.map(s=>({axis:0,a:s-.64,b:s+.64,height:2.16})):[],i===0)
   }
   const textures:(()=>void)[]=[]
   const hardware=new Batch(p=>p),signs=concourseSigns(hardware,station.fi,station.sv)
   const along:XY=[u,v],back:XY=[-u,-v],north:XY=[-nx,-nz],out:XY=[nx,nz]
   const xy=(s:number,d:number):XY=>{const [x,,z]=world([s,0,d]);return [x,z]}
-  signs.face(xy(west-.152,-.7),along,6.22,3.82,.5,{letter:'A',fascia:true})
-  signs.face(xy(west-.16,-2.74),along,6.47,.247,.25,'metro')
-  signs.face(xy(-14.18,south+.122),north,6.29,2.58,.385,{letter:'B',fascia:true})
-  signs.face(xy(west+.109,-.7),back,6.26,2.83,.4,['A','Itämerenkatu','Östersjögatan','↑'])
-  signs.face(xy(-14.18,south-.12),out,6.31,2.48,.36,['B','Itämerenkuja','Östersjögränden','↑'])
-  signs.face(xy(-6.02,4.381),out,upper[1]+2.567,3.54,.224,'name')
-  signs.hanging(xy(-12.1,.15),along,upper[1],2.36,'platform',['B','Itämerenkuja','Östersjögränden','←'],3.63)
+  const doorA=upper[1]+2.25,doorB=harbourB.point[1]+2.24
+  signs.face(xy(west-.151,-.7),along,doorA,2.88,.482,{letter:'A',fascia:true,lift:true,shelter:true})
+  signs.face(xy(-14.168,south+.189),north,doorB,2.27,.435,{letter:'B',fascia:true,lift:true})
+  signs.face(xy(west+.127,-.7),back,doorA,2.93,.48,['A','Itämerenkatu','Östersjögatan','↑'])
+  signs.face(xy(-14.168,south-.131),out,doorB,2.26,.435,['B','Itämerenkuja','Östersjögränden','↑'])
+  signs.face(xy(-10.65,south-.093),out,doorB+.224,3.54,.224,'name')
+  signs.hanging(xy(-12.15,1.12),along,upper[1],2.42,'platform',['B','Itämerenkuja','Östersjögränden','←'],3.63)
   if(lifts){
-    signs.face(xy(1.86,harbourLiftFront-.147),out,upper[1]+2.35,1.52,.211,'liftPair')
+    signs.face(xy(2.898,3.138),back,upper[1]+2.352,.914,.421,['A-B','','','↑'])
+    signs.face(xy(5.35,harbourLiftFront-.147),out,upper[1]+2.566,3.65,.224,'name')
     signs.hanging(xy(7.84,12.65),back,foot[1],2.42,['A-B','Hissit','Hissar','→'],'platform',4.12)
   }
-  let dial:ReturnType<typeof harbourClock>|undefined
+  let dial:ReturnType<typeof suspendedClock>|undefined
   if(skin){
     const plain=new Batch(relative)
-    const hall=furnishTicketHall(station,'A',-11.35,2.28)
-    hall.ceiling=ceil-upper[1]
-    dial=harbourClock(hall,plain,skin,relative,model)
-    skin.panel('map',[-5.20,.85,4.38],[-6.84,.85,4.38],[-6.84,2.05,4.38],[-5.20,2.05,4.38])
-    plain.box(-6.02,.81,4.431,1.72,1.28,.074,dark)
+    dial=suspendedClock([-8.52,3.29,-.56],plain,relative,model)
+    skin.panel('map',[-6.74,1.03,4.28],[-6.74,1.03,5.92],[-6.74,2.23,5.92],[-6.74,2.23,4.28])
+    plain.box(-6.69,.99,5.1,.075,1.28,1.72,dark)
     for(let s=-17.27;s<8.05;s+=.65)for(let d=-5.74;d<6.32;d+=.65){
       if(!covered([s,d])||!covered([s+.65,d+.65])||!covered([s+.65,d])||!covered([s,d+.65]))continue
-      const y=hall.ceiling-.009
+      const y=3.621
       skin.panel('grid',[s,y,d],[s+.65,y,d],[s+.65,y,d+.65],[s,y,d+.65],0xffffff,undefined,[0,1/7,0,.25])
     }
-    textures.push(skin.finish(model),plain.finish(model))
+    textures.push(plain.finish(model))
   }
-  for(const z of [-3.04,1.63])body(west-.036,upper[1],z,.091,2.83,.093,dark)
-  body(west-.017,6.178,-.7,.236,.588,5.65,dark)
-  for(const k of sides){
-    const d=-.7+k*2.35
-    trim(west-.142,6.22,d,.01,.25,.881,pale)
-    trim(west-.142,6.47,d,.01,.25,.881,0xd91f20)
-    const end=-.7+k*2.847
-    body(west-.063,upper[1]-.042,end,.31,3.682,.256,dark)
-    body(west-.19,upper[1],d,.089,.51,.55,0x44494c)
-    body(west-.12,upper[1]+.5,end-k*.269,.21,.062,.357,steel)
-    trim(west-.125,upper[1],d,.102,2.43,.052,steel)
-    trim(west-.164,upper[1]+1.07,d,.054,.047,.523,steel)
-    trim(west-.48,upper[1]+3.512,d,.531,.036,.71,0xfffcf4)
-  }
-  for(let i=0;i<8;i++)trim(west-.145,6.84+i*.059,-.7,.138,.027,5.23,0x5d6062)
-  body(west+.45,upper[1]+3.59,-.73,4.36,.225,6.26,dark)
-  for(let x=west-1.51;x<west+2.55;x+=.21)trim(x,upper[1]+3.568,-.73,.037,.054,6.22,0x677372)
-  for(const z of [-3.59,2.31])body(west-1.42,upper[1]-.045,z,.194,3.7,.194,0x484b4b)
-  for(const s of [-15.42,-12.91])body(s,harbourB.point[1],south+.033,.073,2.71,.096,dark)
-  body(-14.18,6.25,south,2.69,.46,.17,dark)
-  for(let i=0;i<5;i++)trim(-14.18,6.72+i*.046,south+.048,2.54,.022,.094,steel)
-  for(const s of [-15.435,-12.89]){
-    body(s,harbourB.point[1]-.052,south,.172,3.23,.166,dark)
-    trim(s,harbourB.point[1],south+.095,.093,.51,.051,steel)
-  }
-  for(let j=0;j<19;j++)trim(-15.27+j*.122,harbourB.point[1]+.002,south+.386,.069,.004,.719,0x4f5659)
-  body(-14.18,harbourB.point[1]+3.13,south-.12,2.76,.17,1.65,dark)
-  textures.push(ticketHall(model,relative,covered,([s,y,d])=>pt(edge(s,d),y)))
-  for(const y of [.04,.27,2.06,2.21])trim(-3.87,upper[1]+y,4.42,1.15,.036,.035,steel)
-  body(-3.87,upper[1],4.45,1.14,2.21,.06,dark)
-  trim(-3.87,upper[1]+.045,4.41,1.06,2.124,.043,0xa7a9a8)
-  trim(-3.48,upper[1]+1,4.365,.174,.043,.071,steel)
-  body(-7.74,upper[1],3.37,.43,.91,.43,0x254338)
-  trim(-7.74,upper[1]+.91,3.37,.46,.042,.46,steel)
-  trim(-7.74,upper[1]+.953,3.37,.395,.01,.395,0x171f20)
-  for(const d of [-2.86,1.46]){
-    trim(west+.01,upper[1],d,.121,2.704,.063,steel)
-    trim(west-.091,upper[1]+.84,d,.066,.38,.032,dark)
-  }
-  for(let i=0;i<32;i++)trim(west-.29,upper[1]+.002,-2.83+.137*i,.53,.005,.076,0x797977)
-  for(const d of [-3.57,-1.81,-.02,1.78]){
-    bankBox(-1.37,upper[1]+.92,d,2.34,.043,.049,dark)
-    bankTrim(-1.37,upper[1]+.958,d,2.34,.015,.049,0xd4d8da)
-    bankBox(-.33,upper[1],d,.054,.926,.051,steel)
-    bankBox(-2.51,upper[1],d,.082,.92,.085,steel)
-  }
-  for(const d of [-3.714,1.963])bankTrim(-1.21,upper[1]+.003,d,2.43,.009,.12,0xcfac68)
-  for(const s of [-8.3,-5.06,-2.03])for(const d of [-4.94,3.22]){
-    if(!inHall([s,d]))continue
-    const n=quality==='high'?32:16,r=.188
-    const light=(a:number)=>.22+.58*Math.cos(a)**6+.92*Math.sin(a*3+1)**16
-    for(let j=0;j<n;j++){
-      const a=j/n*2*Math.PI,b=(j+1)/n*2*Math.PI
-      const p=(t:number,y:number):Point=>[s+r*Math.cos(t),y,d+r*Math.sin(t)]
-      for(const [low,high,tint] of [[0,.81,0xa9a5a1],[.81,.85,0xcacccd],[.85,2.24,0x73787f],[2.24,2.28,0xb6b8b8],[2.28,3.63,0x868589]]){
-        wall.quad(p(a,upper[1]+low),p(b,upper[1]+low),p(b,upper[1]+high),p(a,upper[1]+high),tint,
-          [light(a),light(b),light(b)*1.23,light(a)*1.23])
-      }
-    }
-  }
-  // Stored as distinct, closed modeled lift doors, not fake interactive
-  // transfers or an invented east exit through the opposite tunnel.
-  if(!withLifts)for(const s of [-3.2,-1.83]){
-    body(s,upper[1]+.018,3.89,1.16,2.55,.18,0x646c6c)
-    trim(s,upper[1]+.05,3.78,1.06,2.28,.04,0x8a918e)
-    trim(s,upper[1]+.05,3.752,.015,2.28,.022,dark)
-    trim(s-.62,upper[1]+1.02,3.73,.087,.23,.04,0x176583)
-  }
-  if(lifts){
-    trim(4.33,upper[1]+2.566,harbourLiftFront-.115,7.34,.226,.052,0xce241a)
-    trim(4.33,upper[1]+2.34,harbourLiftFront-.115,7.34,.226,.052,pale)
-    signs.face(xy(5.35,harbourLiftFront-.145),out,upper[1]+2.567,3.8,.224,'name')
-  }
+  const hall={west,south,north:left[1],returnWall,doorRise:harbourB.point[1]-upper[1],front:harbourLiftFront,lifts:withLifts,lanes:harbourLaneCenters}
+  textures.push(ticketHall(model,relative,covered,([s,y,d])=>pt(edge(s,d),y),hall,skin))
+  body((west+.23+left[0])/2,.965+upper[1],left[1]+.172,left[0]-west-.23,.058,.068,steel)
+  for(let s=west+.79;s<left[0];s+=1.17)body(s,.94+upper[1],left[1]+.083,.044,.058,.167,steel)
   outline(left,edge(cap,stripe),pale,[],true)
   if(lifts){
     const base=upper[1]
@@ -353,6 +281,13 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     const panel=(s:number,y:number)=>pt(edge(s,other),base+y)
     glass.quad(panel(0,.15),panel(cap,.15),panel(cap,.943),panel(0,.943),0x92b0b4)
   }else outline(right,rail,pale)
+  if(skin)textures.push(skin.finish(model))
+  bankTrim(-2.51,upper[1]+.003,-.875,.155,.004,5.674,0xd7b56e)
+  for(const d of [-3.64,1.89])bankTrim(-1.21,upper[1]+.003,d,2.43,.006,.137,0xcfac68)
+  for(let j=0;j<38;j++){
+    const s=-.938+j*.024,y=upper[1]+.004
+    detail.quad([s,y,-3.55],[s+.023,y,-3.55],[s+.023,y,1.76],[s,y,1.76],j%2?0xa9a9a5:0x949390)
+  }
   const lintel=tubeCrown(cap,stripe)
   // Match the lower covered roof to the head bulkhead. An elevated tunnel
   // crown let the baked road plane run across the first escalator flight.
@@ -361,6 +296,9 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     sidesWall.quad([cap,tubeCrown(cap,a),a],[cap,tubeCrown(cap,b),b],[cap,ceil,b],[cap,ceil,a],0xd7d8d0)
   }
   harbourFrieze(detail,cap-.015,lintel+.053,(stripe+other)/2,other-stripe-.067,ceil-lintel-.105,-1)
+  const panelSpan=-1.24-stripe
+  bankBox(cap+.055,upper[1]-.18,stripe+panelSpan/2,.095,3.8,panelSpan,0x53565a)
+  for(let i=0;i<7;i++)bankTrim(cap+.103,upper[1]+.17+i*.49,stripe+panelSpan/2,.013,.018,panelSpan,dark)
   const belt=createEscalator({run,rise,width:5.4,lanes:3,quality,skirt:'metal'})
   belt.group.position.set(...foot);belt.group.rotation.y=Math.atan2(tz,-tx);model.add(belt.group)
   const finish=typeof document!=='undefined'?shotcrete(quality==='high'?256:128):undefined
@@ -372,10 +310,9 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
     const light=(s:number)=>.67+.34*Math.cos(s*Math.PI/4.72)**8
     for(const d of [sideL,sideR]){
       const inset=d===sideL?1:-1,l=light(a),r=light(b),z=d+.009*inset
-      const top=(s:number)=>s<cap?upper[1]+.067:tubeCrown(s,d)
-      const A=top(a),B=top(b),h=Math.min(1.05,A-f),t=Math.min(1.05,B-g)
+      const y=(s:number)=>a<cap?upper[1]+.067:Math.min(tubeCrown(s,d),k(s)+springHeight)
+      const h=Math.min(1.05,y(a)-f),t=Math.min(1.05,y(b)-g)
       sidesWall.quad([a,f-.2,d],[b,g-.2,d],[b,g+t,d],[a,f+h,d],0x9ca5a6,[.19,.25,r,l])
-      const y=(s:number)=>Math.min(top(s),k(s)+springHeight)
       concrete.quad([a,f+h,d],[b,g+t,d],[b,y(b),d],[a,y(a),d],0xb9b4a9,[l,r,r*1.35,l*1.35])
       detail.quad([a,f+h-.097,z],[b,g+t-.097,z],[b,g+t,z],[a,f+h,z],0x55514f)
       detail.quad([a,f,z],[a+.018,f,z],[a+.018,f+h,z],[a,f+h,z],0x494945)
@@ -469,7 +406,7 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   const paving=model.children.at(-1)
   if(paving instanceof Mesh&&paving.material instanceof MeshBasicMaterial){
     paving.material.setValues({polygonOffset:true,polygonOffsetUnits:-1})
-    if(quality==='high'&&stone)lightHall(paving.material,along)
+    if(quality==='high'&&stone)lightHall(paving.material,along,hall)
   }
   textures.push(sidesWall.finish(model))
   const wallOff=wall.finish(model),glassOff=glass.finish(model,.17)
@@ -520,14 +457,13 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   function terrainCut(x?:number,z?:number,size=0){
     if(x!==undefined&&z!==undefined&&(x> -1742||x+size< -1771||z>755||z+size<739))return ''
     const f=(n:number)=>n.toFixed(7)
-    const poly=plan.map(([s,d],i)=>{
-      const [a,b]=plan[(i+1)%plan.length]
+    const poly=ceilingPlan.map(([s,d],i)=>{
+      const [a,b]=ceilingPlan[(i+1)%ceilingPlan.length]
       return d===b?'':`if((${f(d)}>z)!=(${f(b)}>z)&&s<${f(s)}+(${f(a-s)})*(z-(${f(d)}))/(${f(b-d)})) inside=!inside;`
     }).join('')
     const shafts=lifts?harbourLiftDoors.map(a=>`||(abs(s-(${f(a)}))<.88&&z>${f(harbourLiftFront-.03)}&&z<${f(harbourLiftBack+.04)})`).join(''):''
     const aprons=[apronA,apronB].map(([[x,z],,[u,v]])=>`||(s>${f(x)}&&s<${f(u)}&&z>${f(z)}&&z<${f(v)})`).join('')
-    const mouth=`vec2 m=worldPos.xz-vec2(${f(head[0])},${f(head[2])});float t=dot(m,vec2(${f(tx)},${f(tz)})),w=dot(m,vec2(${f(-tz)},${f(tx)}));`
-    return `{vec2 q=worldPos.xz-vec2(${f(upper[0])},${f(upper[2])});float s=dot(q,vec2(${f(u)},${f(v)})),z=dot(q,vec2(${f(nx)},${f(nz)}));bool inside=false;${poly}${mouth}if(inside||(t>-.01&&t<8.7&&w> -3.79&&w<2.14)${aprons}${shafts})discard;}`
+    return `{vec2 q=worldPos.xz-vec2(${f(upper[0])},${f(upper[2])});float s=dot(q,vec2(${f(u)},${f(v)})),z=dot(q,vec2(${f(nx)},${f(nz)}));bool inside=false;${poly}if(inside${aprons}${shafts})discard;}`
   }
   const belongs=(p:Point)=>{
     const [x,,z]=local(p),q:XY=[x,z],[s,y,d]=onFlight(p)
@@ -535,13 +471,20 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
       s>=-.083&&s<=run+.089&&d>=stripe-.035&&d<=other+.035&&Math.abs(y-k(s))<.29||
       s>=run-.036&&s<=run+4.36&&Math.abs(y-foot[1])<.14&&(planContains([s,d],lower)||nearDeck(p)&&Math.abs(d)<1.40)
   }
-  const common={group:model,station:station.id,surfaceKey:'12-0',roomName:'Ruoholahti ticket hall',contact,pavementApron:.74,
+  const common={group:model,station:station.id,
+    departureScreens:[{at:flight([-.33,upper[1]+2.49,.9]),bearing:Math.atan2(tx,-tz),width:1.17,roof:ceil}],
+    surfaceKey:'12-0',roomName:'Ruoholahti ticket hall',contact,pavementApron:.74,
     terrainCut,stationRoomCut,contains:belongs,
+    streetMove(from:Point,x:number,z:number):false|undefined{
+      const target:Point=[x,from[1],z], [s,y,d]=local(target)
+      if(Math.abs(y-upper[1])>.48||s<west-2||s>8.5||d<left[1]-.65||d>south+.5)return
+      if(covered([s,d])||probe.body(from,target,false))return false
+    },
     additionalStationRoomCuts:lifts?()=>[lifts.roomCut()]:undefined,
     fitTile:(tile:Parameters<typeof cutStreetShell>[0])=>cutStreetShell(tile,{...shell,prisms:[
       {vertices:ceilingPlan.map(([s,d])=>xy(s,d)),y:[upper[1]-.02,ceil+.04]},
     ]}),
-    streetSight(p:Point){const [s,y,d]=local(p);return (s<4.37||!!lifts&&d>=2.43&&d<harbourLiftFront+.03)&&y>upper[1]-1.92},
+    streetSight(p:Point){return p[1]>upper[1]-1.92},
     update(clock:number){belt.update(clock);dial?.update(clock);lifts?.update();model.updateMatrixWorld(true)},
     dispose(){dial?.dispose();floorOff();stone?.dispose();wallOff();glassOff();fixturesOff();for(const d of textures)d();belt.dispose();lifts?.dispose();model.removeFromParent();model.clear()},
   }
