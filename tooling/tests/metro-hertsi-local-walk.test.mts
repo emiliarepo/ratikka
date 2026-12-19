@@ -16,7 +16,8 @@ import {eastRoutes} from '../web/metro/east-access/routes.js'
 import {easternAccessScene} from '../web/metro/east-access/scene.js'
 import {easternRooms} from '../web/metro/east-access/rooms.js'
 import {publishedEastDock} from '../web/metro/east-access/dock-study.js'
-import {M300_DOORS,m300DoorFrame} from '../web/metro/m300/geometry.js'
+import {m300DoorFrame} from '../web/metro/m300/geometry.js'
+import {stockGeometry,type MetroStock} from '../web/metro/stock.js'
 import type {Plan} from '../web/metro/access/passage.js'
 import {doorwayOffsets,HERTSI,type AccessRoute} from '../web/metro/east-access/geometry.js'
 import {fitEastTile} from '../web/metro/east-access/masks.js'
@@ -398,7 +399,7 @@ test('the public island ends at a barrier between the two track openings',()=>{
   }finally{art.dispose()}
 })
 
-test('all four Herttoniemi thresholds lead to live M300 doors and back on either track',{skip:!geometryDir},async t=>{
+test('all four Herttoniemi thresholds reach M300 doors and both halls serve mixed stock on either track',{skip:!geometryDir},async t=>{
   const world=geometry(['24_-15'])
   const routes=verifyEastInventory(world.data,eastRoutes(true)).filter(r=>r.station===HERTSI)
   const {fit}=await publishedEastDock()
@@ -411,9 +412,13 @@ test('all four Herttoniemi thresholds lead to live M300 doors and back on either
   assert.deepEqual(network.gates.map(g=>g.label).sort(),['A','B','C','C'])
   const plan=([x,,z]:Point):Plan=>[x,z]
   const at=(x:number,z:number)=>plan(hertsiWorld([x,0,z]))
-  for(const gate of network.gates)for(const d of [0,1] as const){
+  function roundTrip(gate:typeof network.gates[number],d:0|1,stock:MetroStock){
     const c=gate.label==='C',off=d?.24:-.24
-    const w=start(gate,off,d,1.3,25372)
+    const route=world.service.routes[d],index=route.stations.findIndex(s=>s.id===HERTSI)
+    const run=route.runs.find(r=>r.stock===stock&&r.calls[index].depart>=25440)
+    assert.ok(run)
+    const call=run.calls[index]
+    const w=start(gate,off,d,1.3,call.arrive-56)
     const path=[approach(gate.threshold,-.41,off),...gate.route.legs[0].slice(2).map(p=>{
       const [x,,z]=hertsiLocal(p)
       return at(x+.09,z+.43*off)
@@ -428,20 +433,21 @@ test('all four Herttoniemi thresholds lead to live M300 doors and back on either
     const island={...w.person}
     const j=w.resume()
     assert.deepEqual(w.person,island)
-    const route=j.service.routes[d],stop=route.stops[j.index(d)]
-    const slot=c===(d===0)?1:M300_DOORS.length-2
-    const frame=m300DoorFrame(route,stop.s,slot,stop.side,1)!
+    const stop=route.stops[index],train=stockGeometry(stock)
+    const slot=c===(d===0)?1:train.doors.length-2
+    const frame=m300DoorFrame(route,stop.s,slot,stop.side,1,train)!
     const out=(dist:number):Plan=>[frame.sill.x+frame.out.x*dist,frame.sill.z+frame.out.z*dist]
     w.go(out(1.95))
     w.go(out(1.13))
     assert.ok(Math.abs(w.person.y-6.9)<.02)
-    while(j.clock<25434)w.step()
+    while(j.clock<(call.arrive+call.depart)/2)w.step()
     assert.ok(j.canBoard(true))
     const {bearing,pitch}=w.person
     const forward=-frame.out.x*Math.sin(bearing)+frame.out.z*Math.cos(bearing)
     const right=-frame.out.x*Math.cos(bearing)-frame.out.z*Math.sin(bearing)
     for(let i=0;i<60&&j.walking;i++)w.step({forward,right})
-    assert.equal(j.nativeRideDoor?.door,M300_DOORS[slot])
+    assert.equal(j.train?.run.id,run.id)
+    assert.equal(j.nativeRideDoor?.door,train.doors[slot])
     assert.equal(j.direction,d)
     for(let i=0;i<120&&!j.canAlight();i++)w.step()
     assert.ok(j.canAlight()&&j.rider&&Math.abs(j.rider.x)<1.6)
@@ -456,5 +462,10 @@ test('all four Herttoniemi thresholds lead to live M300 doors and back on either
     w.walk(path.reverse())
     w.go(approach(gate.threshold,1.4,off))
     assert.deepEqual(w.crossings,['in '+gate.label,'out '+gate.label])
+  }
+  for(const d of [0,1] as const){
+    for(const gate of network.gates)roundTrip(gate,d,'M300')
+    roundTrip(network.gates.find(g=>g.label==='A')!,d,'M100')
+    roundTrip(network.gates.find(g=>g.label==='C')!,d,'M200')
   }
 })

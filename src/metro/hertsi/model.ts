@@ -1,5 +1,6 @@
 import {concourseSigns} from '../access/concourse-signs.js'
 import {passageEscalators} from '../access/passage.js'
+import {escalatorHeight} from '../escalator/index.js'
 import {hertsiBelts,hertsiPublicLabel,hertsiTransport} from './access.js'
 import {clockHands} from '../east/kurvi-bank.js'
 import {exitBoard,platformStrip,signSymbol,stationName} from '../stations/wayfinding.js'
@@ -12,7 +13,7 @@ import {
   HERTSI_PORTALS,HERTSI_SHAFTS,hertsiArtEdge,hertsiBearing,hertsiFloorTiles,hertsiLocal,hertsiWorld,
 } from './survey.js'
 
-const pine=0x658362,darkPine=0x344c39,ply=0xf2bc5c,steel=0xc6c7c7,
+const pine=0x506c51,darkPine=0x2d4435,ply=0xf2bc5c,steel=0xc6c7c7,
   darkSteel=0x5c6166,concrete=0xb6aca0,tiles=0xccc6bc,red=0xd91f20,
   black=0x313435,brokenWhite=0xe6e1d6,white=0xfff9e9
 const {hall,platform}=HERTSI_LEVELS, {west,east}=HERTSI_PLATFORM_ART
@@ -109,8 +110,8 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   const enamel=texture(128,256,c=>{
     const image=c.createImageData(128,256)
     for(let j=0;j<512;j+=2)for(let i=0;i<512;i+=4){
-      const gleam=.67+.09*Math.sin(i*.024+j*.001)+.46*Math.exp(-((j-163-23*Math.sin(i*.009))**2)/631)
-        +.11*Math.cos(i*.021+j*.001)**18+.22*Math.exp(-((j-369)**2)/2500)
+      const gleam=.79+.045*Math.sin(i*.024+j*.001)+.33*Math.exp(-((j-163-23*Math.sin(i*.009))**2)/631)
+        +.065*Math.cos(i*.021+j*.001)**18+.16*Math.exp(-((j-369)**2)/2500)
       const pixel=j*256+i
       image.data[pixel]=83*gleam
       image.data[pixel+1]=52*gleam
@@ -213,7 +214,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
     const section=(i:number)=>{
       const angle=Math.PI*2*i/n,cos=Math.cos(angle),sin=Math.sin(angle)
       const x=r*(u*cos-v*dy/len*sin),y=-r*plan/len*sin,z=r*(v*cos+u*dy/len*sin)
-      const light=color===white||color===0xfff0cc?1.76:n>=24?
+      const light=color===white?1.82:n>=24?
         .19+.45*Math.cos(angle*3)**4+1.17*Math.sin(angle*5)**18:
         .53+.36*Math.max(0,.64*cos-.56*sin)+.28*Math.max(0,-cos*.67-sin*.71)**7
       const ring=([l,h,k]:Point):Point=>[l+x,h+y,k+z]
@@ -373,28 +374,106 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
     }
     for(const a of [.06,h])rod(p(-length/2,a),p(length/2,a),a===h?.038:.026,h>2?darkPine:steel)
   }
+  function liftLanding(x:number,y:number,z:number,dir:number){
+    const u=x+dir*.077,v=z+dir*.76
+    solid.box(u-dir*.024,y+.844,v,.052,.377,.119,darkSteel)
+    end(satin,v-.053,v+.053,y+.851,y+1.215,u+dir*.006,0xffffff)
+    rod([u+dir*.007,y+1.008,v],[u+dir*.03,y+1.008,v],.042,black,12)
+    rod([u+dir*.029,y+1.008,v],[u+dir*.033,y+1.008,v],.04,0x88e0ff,12)
+    end(solid,v-.032,v+.032,y+1.092,y+1.163,u+dir*.009,black)
+    end(solid,v-.011,v+.011,y+1.106,y+1.146,u+dir*.011,0x6ee99e)
+    for(const depth of [-.048,-.008,.032,.072])
+      solid.box(x+dir*depth,y+.006,z,.032,.004,1.14,depth<0?darkSteel:steel)
+  }
+  const lacquer=0x462e28
+  function serviceBooth(){
+    const booth=texture(512,256,c=>{
+      c.fillStyle='#14191b';c.fillRect(0,0,512,256)
+      c.fillStyle='#2e3739';c.fillRect(26,32,396,158)
+      c.fillStyle='#111416';c.fillRect(153,101,142,88);c.fillRect(211,188,23,30)
+      c.fillStyle='#232b2e';c.fillRect(163,110,122,68)
+      c.fillStyle='#534d44';c.fillRect(0,216,512,9)
+      for(const x of [6,41,108,243,302,435,484]){
+        c.fillStyle='#aac1d01b';c.fillRect(x,0,x%29+5,256)
+        c.fillStyle='#becedc37';c.fillRect(x,0,3,256)
+      }
+      for(const x of [73,126,179]){
+        c.fillStyle='#d5a3476b';c.fillRect(x,191,49,26)
+        c.fillStyle='#161d22';c.fillRect(x,199,49,1);c.fillRect(x,207,49,1)
+      }
+      for(let j=0;j<14;j++){
+        const x=6+j*37,y=71-j*3
+        c.fillStyle='#163a2599';c.fillRect(x,y-38,5,39)
+        c.fillStyle='#fefbf296';c.fillRect(x,y,5,6)
+      }
+      c.fillStyle='#c9d6d959';c.fillRect(0,151,512,3);c.fillRect(0,17,512,3)
+    })
+    const edge=-4.17,inner=-1.46,office=(edge+inner)/2
+    solid.box(office,hall,-4.08,inner-edge,2.68,1.94,lacquer)
+    end(enamel,-5.021,-3.131,hall+.121,hall+.724,edge-.005,0xfff5ef)
+    side(enamel,edge+.014,inner-.014,hall+.121,hall+.724,-5.053,0xfff5ef)
+    solid.box(-3.11,hall,-2.14,.92,2.51,1.94,lacquer)
+    end(booth,-2.46,-1.92,hall+1.07,hall+2.17,-3.589,0xdbebf4)
+    for(const v of [-2.62,-1.76])solid.box(-3.576,hall,v,.017,2.265,.032,0x211815)
+    solid.box(-3.601,hall+.92,-2.516,.066,.181,.045,black)
+    rod([-3.643,hall+1.01,-2.516],[-3.643,hall+1.01,-2.336],.019,steel)
+    solid.box(-3.602,hall+2.083,-2.19,.015,.062,.28,brokenWhite)
+    shadow(edge,hall,-4.08,.71,1.41)
+    end(booth,-5.007,-3.153,hall+.76,hall+2.376,edge-.012,0xf2f9fd)
+    for(const v of [-5.01,-4.08,-3.15])solid.box(edge,hall+.722,v,.038,1.693,.044,black)
+    side(booth,edge+.024,inner-.024,hall+.76,hall+2.376,-5.06,0xffffff,[.65,.81,1.31,1.14])
+    for(const u of [edge+.022,edge+.94,edge+1.82,inner-.022])solid.box(u,hall+.73,-5.06,.034,1.666,.037,black)
+    end(satin,-5.041,-3.117,hall,hall+.119,edge-.015,0xf5ebdf)
+    side(satin,edge,inner,hall,hall+.119,-5.066,0xf5ebdf)
+    for(const dy of [.725,2.386]){
+      solid.box(office,hall+dy,-5.06,inner-edge,.051,.041,darkSteel)
+      solid.box(edge,hall+dy,-4.08,.044,.051,1.96,darkSteel)
+    }
+    const ac=office-.59
+    for(const d of [-1,1]){
+      solid.box(ac+.34*d,hall+2.68,-4.1,.036,.217,.45,steel)
+      solid.box(ac,hall+2.856,-4.1+.219*d,.874,.044,.033,steel)
+    }
+    solid.box(ac,hall+2.902,-4.1,.842,.588,.491,0xddd8d0)
+    for(let j=0;j<10;j++)solid.box(ac,hall+2.958+j*.046,-4.35,.775,.021,.029,black)
+    rod([ac-.101,hall+3.19,-4.36],[ac-.101,hall+3.19,-4.383],.222,black,20)
+    for(let i=0;i<9;i++){
+      const angle=Math.PI*i/9
+      const dx=Math.cos(angle)*.222,dy=Math.sin(angle)*.222
+      rod([ac-.101-dx,hall+3.19-dy,-4.39],[ac-.101+dx,hall+3.19+dy,-4.39],.006,steel,4)
+    }
+  }
+  function kiosk(kioskZ:number){
+    solid.box(-3.23,hall,kioskZ,3.32,3.32,2.09,lacquer)
+    shadow(-4.75,hall,kioskZ,.88,1.15)
+    end(shopWindow,kioskZ-.93,kioskZ+.93,hall+.425,hall+2.405,-4.902,0xfffcf4)
+    for(const v of [kioskZ-.93,kioskZ+.93,kioskZ-.17])solid.box(-4.92,hall+.39,v,.048,2.06,.044,darkSteel)
+    for(const dy of [.077,.409,1.036,2.421])solid.box(-4.93,hall+dy,kioskZ,.053,.055,2.06,steel)
+    sign([-4.921,hall+2.516,kioskZ-.89],[-4.921,hall+2.516,kioskZ+.89],.366,'R-kioski')
+    const windowZ=kioskZ+1.057
+    for(const u of [-4.04,-2.424]){
+      side(shopWindow,u-.784,u+.784,hall+.659,hall+2.396,windowZ,0xe3e1d3)
+      for(const dx of [-.795,0,.795])solid.box(u+dx,hall+.64,windowZ,.044,1.81,.071,darkSteel)
+    }
+    for(const dy of [.068,.636,.975,2.412])solid.box(-3.23,hall+dy,windowZ,3.32,.053,.078,steel)
+    sign([-4.77,hall+2.516,windowZ],[-3.04,hall+2.516,windowZ],.366,'R-kioski')
+    const poster=texture(256,320,c=>{
+      c.fillStyle='#f0eee3';c.fillRect(0,0,256,320)
+      for(const [x,y,r] of [[17,98,97],[66,237,85]]){
+        c.fillStyle='#a6531f';c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()
+        for(let i=0;i<36;i++){
+          c.fillStyle=i%3?'#d99252':'#6d311e'
+          c.beginPath();c.arc(x+Math.cos(i*3.7)*i*1.93,y+Math.sin(i*3.7)*i*1.91,7,0,Math.PI*2);c.fill()
+        }
+      }
+      c.fillStyle='#f5bd27';c.fillRect(191,234,65,56)
+      c.fillStyle='#303564';c.font='bold 23px Arial'
+      c.fillText('Kahvi',140,89);c.fillText('& välipala',127,118)
+    })
+    end(poster,kioskZ-.11,kioskZ+.89,hall+.442,hall+2.386,-4.913,0xe8ecf5)
+  }
   function core(){
     const {x,z,depth,width}=HERTSI_LIFTS.AB
-    const lacquer=0x462e28
-    const booth=texture(512,256,c=>{
-      c.fillStyle='#192327';c.fillRect(0,0,512,256)
-      c.fillStyle='#354345';c.fillRect(0,40,385,141)
-      for(let shelf=0;shelf<3;shelf++)for(let j=0;j<21;j++){
-        c.fillStyle=['#a59973','#7d6948','#42504c','#a0b7bc'][Math.floor(Math.abs(Math.cos(j*2.9+shelf))*4)%4]
-        c.fillRect(15+j*17,54+shelf*38,12,31)
-      }
-      c.fillStyle='#111416';c.fillRect(149,90,142,82);c.fillRect(205,172,26,38)
-      c.fillStyle='#32393b';c.fillRect(169,97,102,64);c.fillRect(123,204,182,12)
-      c.fillStyle='#857a66';c.fillRect(0,216,512,12)
-      c.fillStyle='#5677932f';c.fillRect(0,0,512,256)
-      c.fillStyle='#110e0d70';c.fillRect(0,0,512,256)
-      for(const i of [25,131,227,341,477]){
-        c.fillStyle='#a1ccfd1a';c.fillRect(i,0,48,256)
-        c.fillStyle='#f8fdff39';c.fillRect(i,0,6,256)
-      }
-      c.fillStyle='#f3fff373';c.fillRect(0,38,512,5);c.fillRect(204,11,214,3)
-      c.fillStyle='#fdffff36';c.fillRect(0,164,512,23)
-    })
     const front=x-depth-.127,back=x+depth+.127
     const capY=hall+3.475
     solid.box(x,capY,z,2*depth+.34,.162,2*width+.29,0xb7aa9c)
@@ -424,68 +503,45 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
         solid.box(u,h+.026,v,.045,2.24,.099,steel)
         end(satin,v-.038,v+.038,h+.032,h+2.261,u+axis*.026,0xfffefa)
       }
-      const call=z+axis*.797
-      solid.box(u+axis*.034,h+.848,call,.061,.34,.153,0x444549)
-      rod([u+axis*.063,h+1.011,call],[u+axis*.082,h+1.011,call],.046,0x81d8fc,12)
+      liftLanding(u,h,z,axis)
       solid.box(u,h+2.267,z,.063,.436,1.55,0x282425)
       const face=u+axis*.039
       sign([face,h+2.298,z+axis*.753],[face,h+2.298,z-axis*.753],.372,h===hall?'Hissi':'Hissi A-B')
       shadow(u+.56*axis,h,z,.66,1.33)
     }
-    const kioskZ=z+width+1.184
-    solid.box(-3.23,hall,kioskZ,3.32,3.32,2.09,lacquer)
-    shadow(-4.75,hall,kioskZ,.88,1.15)
-    end(shopWindow,kioskZ-.93,kioskZ+.93,hall+.425,hall+2.405,-4.902,0xfffcf4)
-    for(const v of [kioskZ-.93,kioskZ+.93,kioskZ-.17])solid.box(-4.92,hall+.39,v,.048,2.06,.044,darkSteel)
-    for(const dy of [.077,.409,1.036,2.421])solid.box(-4.93,hall+dy,kioskZ,.053,.055,2.06,steel)
-    sign([-4.921,hall+2.516,kioskZ-.89],[-4.921,hall+2.516,kioskZ+.89],.366,'R-kioski')
-    const windowZ=kioskZ+1.057
-    for(const u of [-4.04,-2.424]){
-      side(shopWindow,u-.784,u+.784,hall+.659,hall+2.396,windowZ,0xe3e1d3)
-      for(const dx of [-.795,0,.795])solid.box(u+dx,hall+.64,windowZ,.044,1.81,.071,darkSteel)
+    serviceBooth()
+    kiosk(z+width+1.184)
+    const pane=z-width-.167,centreX=x-.392
+    side(solid,centreX-.47,centreX+.47,hall+.184,hall+2.819,pane,0x141819)
+    const pulley=hall+2.265
+    for(const [dz,r,color] of [[.013,.366,0x39745b],[.027,.308,0x142320],[.041,.124,0x295a4c],[.057,.045,steel]]){
+      rod([centreX,pulley,pane-dz],[centreX,pulley,pane-dz-.013],r,color,20)
     }
-    for(const dy of [.068,.636,.975,2.412])solid.box(-3.23,hall+dy,windowZ,3.32,.053,.078,steel)
-    sign([-4.77,hall+2.516,windowZ],[-3.04,hall+2.516,windowZ],.366,'R-kioski')
-    const edge=-4.17,inner=-1.46,office=(edge+inner)/2
-    solid.box(office,hall,-4.08,inner-edge,2.68,1.94,lacquer)
-    solid.box(-3.11,hall,-2.14,.92,2.51,1.94,lacquer)
-    end(booth,-2.46,-1.92,hall+1.07,hall+2.17,-3.589,0xdbebf4)
-    for(const v of [-2.62,-1.76])solid.box(-3.576,hall,v,.017,2.265,.032,0x211815)
-    solid.box(-3.601,hall+.92,-2.516,.066,.181,.045,black)
-    shadow(edge,hall,-4.08,.71,1.41)
-    end(booth,-5.007,-3.153,hall+.76,hall+2.376,edge-.012,0xf2f9fd)
-    for(const v of [-5.01,-4.08,-3.15])solid.box(edge,hall+.722,v,.038,1.693,.044,black)
-    side(booth,edge+.024,inner-.024,hall+.76,hall+2.376,-5.06,0xffffff,[.65,.81,1.31,1.14])
-    for(const u of [edge+.022,edge+.94,edge+1.82,inner-.022])solid.box(u,hall+.73,-5.06,.034,1.666,.037,black)
-    for(const dy of [.064,.725,2.386]){
-      solid.box(office,hall+dy,-5.06,inner-edge,.051,.041,dy<.1?steel:darkSteel)
-      solid.box(edge,hall+dy,-4.08,.044,.051,1.96,dy<.1?steel:darkSteel)
+    for(let i=0;i<8;i++){
+      const angle=Math.PI*i/4,dx=Math.sin(angle),dy=Math.cos(angle)
+      rod([centreX+.11*dx,pulley+.11*dy,pane-.036],[centreX+.32*dx,pulley+.32*dy,pane-.036],.024,0x39745b,6)
+      rod([centreX+.292*dx,pulley+.292*dy,pane-.047],[centreX+.292*dx,pulley+.292*dy,pane-.061],.014,steel,6)
     }
-    const fan=(x:number,y:number,z:number,r:number,colour:number)=>{
-      rod([x,y,z],[x,y,z-.04],r,colour,24)
-      for(let i=0;i<14;i++){
-        const angle=Math.PI*i/7
-        rod([x,y,z-.05],[x+Math.sin(angle)*r,y+Math.cos(angle)*r,z-.05],.009,steel,4)
-      }
-      rod([x,y,z-.04],[x,y,z-.062],.049,steel,12)
-    }
-    solid.box(office,hall+2.68,-4.1,.842,.588,.491,0xaeaca9)
-    for(let j=0;j<10;j++)solid.box(office,hall+2.733+j*.046,-4.35,.775,.021,.029,black)
-    fan(office-.101,hall+2.974,-4.36,.222,black)
-    const pane=z-width-.167
-    side(solid,x-.47,x+.47,hall+.184,hall+2.819,pane,0x1d2829)
-    fan(x,hall+2.265,pane-.012,.369,0x127657)
-    for(const dx of [-.35,-.23,-.11,.12,.19])solid.box(x+dx,hall+.31,pane-.032,.043,1.48,.041,darkSteel)
-    side(satin,x-.12,x+.351,hall+.34,hall+1.646,pane-.062,0xa7a699)
-    side(glass,x-.47,x+.47,hall+.184,hall+2.819,pane-.098,0x8caaab,[.55,1.51,.74,1.3])
-    for(const dy of [.151,1.153,1.787,2.799])solid.box(x,hall+dy,pane-.097,.958,.053,.045,lacquer)
-    for(const dx of [-.478,.478])solid.box(x+dx,hall+.151,pane-.097,.041,2.701,.045,lacquer)
+    for(const dx of [-.365,-.342,-.11,.12,.342,.365])solid.box(centreX+dx,hall+.29,pane-.032,.013,1.976,.021,darkSteel)
+    side(satin,centreX-.12,centreX+.328,hall+.34,hall+1.646,pane-.062,0xa7a699)
+    side(glass,centreX-.47,centreX+.47,hall+.184,hall+2.819,pane-.098,0x8caaab,[.55,1.51,.74,1.3])
+    for(const dy of [.151,1.153,1.787,2.799])solid.box(centreX,hall+dy,pane-.097,.958,.053,.045,lacquer)
+    for(const dx of [-.478,.478])solid.box(centreX+dx,hall+.151,pane-.097,.041,2.701,.045,lacquer)
+    const kit=front+.166
+    solid.box(kit,hall+1.274,pane-.061,.257,.322,.149,0x24583e)
+    side(solid,kit-.109,kit+.109,hall+1.298,hall+1.571,pane-.14,0xc0d570)
+    side(solid,kit-.093,kit+.093,hall+1.321,hall+1.442,pane-.142,brokenWhite)
+    solid.box(kit,hall+1.366,pane-.145,.073,.021,.003,0x1b6844)
+    solid.box(kit,hall+1.341,pane-.145,.021,.071,.003,0x1b6844)
     const wc=-2.08
     solid.box(wc,hall,-.52,1.24,3.19,6.17,lacquer)
     for(const centre of [-2.39,-.82,.75]){
       const u=wc+.633
       solid.box(u,hall,centre,.046,2.34,1.24,darkSteel)
-      end(satin,centre-.545,centre+.545,hall+.062,hall+2.282,u+.027,0xfffefa,[.52,.68,1.29,.89])
+      end(satin,centre-.545,centre+.545,hall+.062,hall+2.282,u+.027,0xcac5be,[.42,.51,1.09,.86])
+      for(const d of [-1,1])end(enamel,centre+d*.557,centre+d*.777,hall+.063,hall+2.357,u+.029,0xffffff)
+      solid.box(u+.063,hall+.905,centre-.481,.053,.346,.062,black)
+      solid.box(u+.093,hall+1.195,centre-.481,.009,.011,.036,0x66cb74)
       const bar=centre-.401
       for(const y of [.89,1.27])rod([u,hall+y,bar],[u+.11,hall+y,bar],.017,steel)
       rod([u+.11,hall+.89,bar],[u+.11,hall+1.27,bar],.022,steel)
@@ -493,10 +549,18 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       end(enamel,centre-.766,centre+.766,hall+2.348,hall+3.172,u,0xfffffb)
     }
     wayfinding.face([-1.412,-2.39],[-1,0],hall+2.5,1.28,.302,'wc')
-    for(const d of [-1,1]){
-      const u=d<0?-5.38:-1.43
-      for(const v of [d<0?-1.57:-3.62,3.37])post(u,hall,v,HERTSI_HALLS.AB.ceiling-.82)
+    for(const [u,v] of [[-5.38,-1.57],[-1.43,-3.62]]){
+      for(const at of [v,3.37])post(u,hall,at,HERTSI_HALLS.AB.ceiling-.82)
+      const face=v-.279
+      solid.box(u,hall+.943,v-.214,.211,.316,.122,0x136b97)
+      side(reader,u+.1,u-.1,hall+.956,hall+1.246,face,0xffffff)
+      rod([u,hall,v-.192],[u,hall+.958,v-.192],.021,steel)
     }
+    const rail=-1.237
+    for(const v of [-3.19,-1.67])rod([rail,hall,v],[rail,hall+.98,v],.021,black)
+    for(const h of [.46,.976])rod([rail,hall+h,-3.19],[rail,hall+h,-1.67],.023,steel)
+    horizontal(mesh,-1.218,.16,hall+.006,-4.13,-2.889,0xbeb9b1,.5)
+    horizontal(solid,-1.274,.171,hall+.004,-2.873,-2.814,0xe9aa34)
     const centre=z+.35
     rod([-5.27,hall+3.32,centre],[-5.27,hall+3.84,centre],.027,black)
     rod([-5.36,hall+3.104,centre],[-5.18,hall+3.104,centre],.318,black,32)
@@ -576,7 +640,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
     }
     for(const {z} of cFlight.lanes){
       const x=-111.13
-      validator(-110.96,cLift.z+Math.sign(z)*.80,'west')
+      validator(-110.96,cLift.z+Math.sign(z)*.951,'west')
       horizontal(tactile,x-.31,x+.09,hall+.007,z-.52,z+.52,0xe4c888,.63)
       horizontal(solid,x+.083,x+.133,hall+.009,z-.55,z+.55,0xdba347)
     }
@@ -694,18 +758,20 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
         solid.box(u,shadeY-.052,mid,.057,.063,reach,0x96948a)
         horizontal(soffit,u-.029,u+.029,shadeY-.053,z,z+dir*reach,0xada595)
       }
+      const rim=z+dir*(reach-.22)
+      solid.box(q,shadeY-.193,rim,w,.079,.159,darkPine)
       const bays=ab?12:2
       for(let i=0;i<bays;i++){
         const end=z+dir*reach,u=q-w/2+w*i/bays
         rod([u,shadeY+.11,z],[u,shadeY+.66,z],.041,pine)
         rod([u,shadeY+.65,z],[u,shadeY+.089,end],.024,darkPine)
         solid.box(u,shadeY-.174,mid,.098,.182,reach,pine)
-        if(ab)for(const d of [.126,.78]){
-          const v=z+dir*(d*reach)
-          rod([u,shadeY-.38,v],[u,shadeY-.159,v],.089,0xd3cdbf)
-          rod([u,shadeY-.394,v],[u,shadeY-.379,v],.084,white)
+        lamp(u+.055,u+w/bays-.055,shadeY-.201,rim,.095)
+        if(ab){
+          const v=z+dir*.45
+          rod([u,shadeY-.28,v],[u,shadeY-.159,v],.089,0xd3cdbf)
+          rod([u,shadeY-.294,v],[u,shadeY-.279,v],.084,white)
         }
-        else lamp(u+.022,u+w/bays-.08,shadeY-.081,mid,.088)
       }
       for(const d of [1,3])solid.box(q,shadeY-.157,z+dir*reach*d/4,w,.133,.093,pine)
       if(!ab)planter(q,shadeY+.12,z+dir*(reach-.12),w,dir)
@@ -728,11 +794,18 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       for(const s of [-1,1]){
         const u=q+s*.765,edge=q+s*halfWidth,leaf=(u+edge)/2
         solid.box(u,hall+.035,z,.061,2.38,.129,steel)
+        for(const d of [-1,1]){
+          side(satin,u-.03,u+.03,hall+.039,hall+2.341,z+d*.069,0xfffcf6)
+          side(solid,u+s*.031,u+s*.043,hall+.051,hall+2.341,z+d*.042,black)
+        }
         side(glass,u,edge,hall+.152,hall+2.396,z,0x8298a7)
         for(const h of [.075,2.321])solid.box(leaf,hall+h,z,halfWidth-.765,.083,.104,steel)
         for(const d of [-1,1]){
           side(satin,u,edge,hall+.114,hall+.296,z+d*.036,0xe5e7db)
-          for(const h of [.95,1.289])side(solid,u,edge,hall+h,hall+h+.024,z+d*.021,brokenWhite)
+          for(const h of [.95,1.289])for(let i=0;i<5;i++){
+            const start=u+(edge-u)*(.12+i*.168)
+            side(solid,start,start+s*.033,hall+h,hall+h+.031,z+d*.021,brokenWhite)
+          }
           const x=u+s*.105
           rod([x,hall+.828,z+d*.104],[x,hall+1.317,z+d*.104],.019,steel)
           for(const h of [.828,1.317])rod([x,hall+h,z],[x,hall+h,z+d*.104],.019,steel)
@@ -747,9 +820,18 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
           sign([x+dir*.212,hall+2.206,inside],[x-dir*.212,hall+2.206,inside],.181,'Hätäuloskäynti')
         }
       }
-      if(ab)horizontal(solid,q-1.21,q+1.21,hall+.005,inner-.68,inner+.68,0x373837)
+      if(ab){
+        horizontal(mesh,q-1.21,q+1.21,hall+.005,inner-.68,inner+.68,0xbfb8ab,.59)
+        for(const d of [-1,1]){
+          solid.box(q,hall+.005,inner+d*.681,2.44,.004,.021,darkSteel)
+          solid.box(q+d*1.21,hall+.005,inner,.021,.004,1.37,darkSteel)
+        }
+      }
       for(const x of [q0+.051,q1-.051])solid.box(x,hall+.17,z,.036,2.28,.165,darkSteel)
-      solid.box(q,hall+2.38,z,halfWidth*2,.056,.22,pine)
+      solid.box(q,hall+2.38,z,halfWidth*2,.056,.22,darkPine)
+      solid.box(q,hall+2.354,z,halfWidth*2,.026,.153,darkSteel)
+      solid.box(q,hall+2.846,z,halfWidth*2+.92,.102,.276,darkSteel)
+      lamp(q-halfWidth,q+halfWidth,hall+2.349,z,.052)
       for(const x of [q0+.27,q1-.27]){
         solid.box(x,hall+2.545,z+inward*3.1,.23,.145,.045,0x368457)
         side(solid,x-.077,x+.077,hall+2.583,hall+2.602,z+inward*3.4,white,[1.15,1.15,1.15,1.15])
@@ -757,7 +839,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
     }
     function facade(z:number,q:number,label:'A'|'B'|'C'){
       for(const [a,b] of [[x1,q-halfWidth],[q+halfWidth,x2]]){
-        side(glass,a,b,hall+(ab?.177:.65),ceiling-.192,z,0x829b9b,[.61,.76,1.14,1.32])
+        side(glass,a,b,hall+(ab?.177:.65),ceiling-.192,z,0x7d9696,[.46,.63,1.11,1.22])
         for(let x=a;x<b;x+=ab?1.86:1.25){
           const u=Math.min(x+(ab?1.86:1.25),b)
           if(u-x<.25)continue
@@ -766,7 +848,10 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
           side(glass,x,u,hall+.711,hall+.92,v,0xdde8e9,[.6,1.23,.9,.51])
         }
         side(solid,a,b,hall,hall+(ab?.184:.65),z,ab?0x536050:0x505c52,[.57,.79,1.25,1.1])
-        for(const y of [.15,.63,1.14,2.43])solid.box((a+b)/2,hall+y,z,b-a,.055,.119,pine)
+        for(const y of [.15,.63,1.14,2.43]){
+          solid.box((a+b)/2,hall+y,z,b-a,.055,.119,pine)
+          solid.box((a+b)/2,hall+y-.017,z,b-a,.017,.089,darkPine)
+        }
         if(ab)for(const [lo,hi] of lightWells){
           if(a>=hi||b<=lo)continue
           const v=z+Math.sign(z)*.064
@@ -802,7 +887,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       for(const x of [-6.19,-.25]){
         for(let i=-5;i<=5;i++){
           const z=i*1.22,u=x+.183*Math.sin(i*.62)
-          const drop=.996+.251*Math.cos(i*.97+x)
+          const drop=1.146+.282*Math.cos(i*.97+x)
           if(Math.abs(z)<5.33)pendant(u,ceiling,z,drop)
           for(const d of [-1,1]){
             const branch=u+d*.53
@@ -814,12 +899,14 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       }
       for(const bank of HERTSI_BANKS.slice(0,2)){
         const sign=Math.sign(bank.lower-bank.upper)
+        const run=Math.abs(bank.lower-bank.upper),rise=hall-platform,top=ceiling-.129
         for(let i=0;i<10;i++){
           const u=bank.upper+sign*(i+.64)*.81
           for(const d of [-2,-1,0,1,2]){
             const z=.21+d*(.712+.057*Math.cos(i*1.45))
-            const length=1.326+.449*i+.174*Math.sin(2.42*i+d)
-            pendant(u+.176*Math.cos(i+d),ceiling-.129,z,length,.36)
+            const x=u+.176*Math.cos(i+d),along=Math.min(run,Math.abs(bank.lower-x)+.21)
+            const below=platform+Math.max(escalatorHeight(along,run,rise),rise*along/run)
+            pendant(x,top,z,top-below-2.43+.139*Math.sin(2.42*i+d),.395)
           }
         }
       }
@@ -955,22 +1042,37 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   }
   function pendant(x:number,top:number,z:number,length:number,body=.325){
     const y=top-length
-    rod([x,y+body,z],[x,top,z],.007,black,4)
-    rod([x,y,z],[x,y+body,z],.061,0x294332,high?10:6)
-    rod([x,y-.161,z],[x,y,z],.058,0xfff0cc,high?12:6)
-    side(glow,x-.23,x+.23,y-.30,y+.16,z,0xffe6c6)
-    end(glow,z-.23,z+.23,y-.30,y+.16,x,0xffe6c6)
+    rod([x,y+body,z],[x,top,z],.008,black,4)
+    rod([x,y+body-.01,z],[x,y+body+.045,z],.021,black,6)
+    rod([x,y,z],[x,y+body,z],.069,0x294334,high?14:8)
+    rod([x,y-.158,z],[x,y,z],.067,white,high?12:8)
+    side(glow,x-.211,x+.211,y-.29,y+.132,z,0xf5fcff)
+    end(glow,z-.211,z+.211,y-.29,y+.132,x,0xf5fcff)
+  }
+  function platformSpots(x:number,y:number,z:number,crown:number){
+    for(const dir of [-1,1]){
+      const u=x+dir*.553,v=z+dir*.553
+      solid.box(u,y,z,.044,.055,1.15,0xbfb8ab)
+      solid.box(x,y,v,1.062,.055,.044,0xbfb8ab)
+      solid.box(u,y+.054,z,.033,crown-y-.054,.032,black)
+      for(const [a,b] of [[u,z],[x,v]]){
+        rod([a,y-.284,b],[a,y+.035,b],.055,0x273b28,high?12:8)
+        rod([a,y-.299,b],[a,y-.283,b],.048,white,8)
+        const h=y-.295
+        glow.quad([a-.23,h,b-.23],[a+.23,h,b-.23],[a+.23,h,b+.23],[a-.23,h,b+.23],0xfffcf6)
+      }
+    }
   }
   function platformCeiling(){
     const crown=platform+4.55
     const openings=[...HERTSI_BANKS.map(b=>b.cut),...HERTSI_SHAFTS,...lightWells,...flankWells]
     const roofBands=hertsiFloorTiles([west,east,-maxHalf-4.45,maxHalf+4.45],openings)
-    for(const [a,b,c,d] of roofBands)horizontal(soffit,a,b,crown,c,d,0x655b54,2,[.57,.79,.78,.64])
+    for(const [a,b,c,d] of roofBands)horizontal(soffit,a,b,crown,c,d,0x83796b,2,[.62,.87,.92,.79])
     const ribs=[-10.59,-8.58,-6.49,-4.47,-2.62,-.68,1.37,3.37,5.47,7.44,9.49,10.59]
     for(const z of ribs){
       for(const [a,b] of hertsiFloorTiles([west,east,z-.078,z+.078],openings)){
         const bright=Math.abs(z)<5.6
-        solid.box((a+b)/2,crown-.55,z,b-a,.55,.156,bright?0xa29580:0x554e45)
+        solid.box((a+b)/2,crown-.55,z,b-a,.55,.156,bright?0xad9b88:0x6a5e50)
         horizontal(soffit,a,b,crown-.551,z-.078,z+.078,bright?0xd4c0a5:0x857162)
       }
     }
@@ -978,8 +1080,8 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
     for(let i=0;i<bays;i++){
       const x=west+step*i
       for(const [a,b,c,d] of hertsiFloorTiles([x,x+.156,ribs[0],ribs.at(-1)!],openings)){
-        solid.box((a+b)/2,crown-.548,(c+d)/2,b-a,.548,d-c,0x756760)
-        horizontal(soffit,a,b,crown-.549,c,d,0xc3ac91,2,[.48,.57,.65,.59])
+        solid.box((a+b)/2,crown-.548,(c+d)/2,b-a,.548,d-c,0x8d7f6d)
+        horizontal(soffit,a,b,crown-.549,c,d,0xc3ac91,2,[.76,.81,.92,.79])
       }
       for(const dir of [-1,1]){
         const a=x+.16,b=x+step,z=.44+dir*3.956
@@ -1010,7 +1112,10 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
         solid.box(x,platform-1.29,rib,.185,5.75,.155,0x80766b)
         side(concreteWall,x-.094,x+.094,platform-1.26,crown-.49,rib-dir*.081,0xb7afa4,[.38,.22,.52,.71])
         side(solid,x,b,platform+2.49,platform+2.55,face-dir*.207,darkSteel)
-        side(solid,x,b,platform+.13,platform+1.93,face-dir*.202,0x4c4947,[.52,.68,.81,.76])
+        const panel=face-dir*.202
+        side(solid,x,b,platform+.13,platform+1.93,panel,well?0x687a92:0x484742,[.39,.53,.88,.69])
+        side(satin,x-.012,x+.012,platform+.13,platform+1.91,panel-dir*.006,0xaaaaaa)
+        side(solid,x+.012,x+.033,platform+.13,platform+1.91,panel-dir*.005,0x241e1b)
         for(const y of [.096,1.89])solid.box((x+b)/2,platform+y,face-dir*.212,b-x,.048,.045,0x999591)
         solid.box((x+b)/2,platform-.86,face-dir*.38,b-x,.073,.12,0x926b26)
         side(solid,x,b,platform+2.2,platform+2.52,face-dir*.22,red,[tint,.94,1.17,.83])
@@ -1024,28 +1129,25 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
         }
       }
     }
-    const centre=.39,y=platform+3.41
+    const centre=.39,y=platform+3.46
     for(let i=0;i<13;i++){
       const x=-86.24+5.23*i
       const a=x-1.28,b=x+1.28
-      for(let k=0;k<4;k++){
-        const v=centre-2.25+k*1.125
-        horizontal(mesh,a,b,y,v,v+1.106,0x7d886b,.82,[.37,.57,.79,.59])
-        solid.box(x,y-.019,v-.012,b-a,.099,.026,0x768069)
-      }
-      for(const u of [a,b]){
-        solid.box(u,y-.023,centre,.052,.134,4.52,darkPine)
-        end(solid,centre-2.25,centre+2.25,y+.052,y+.076,u+Math.sign(u-x)*.028,0x9fa893)
-        for(const d of [-1,1])solid.box(u,y+.11,centre+d*1.54,.02,.99,.02,black)
-      }
-      const bar=x+2.615
+      horizontal(solid,a,b,y+.123,centre-2.25,centre+2.25,0x151713)
       for(const d of [-1,1]){
-        solid.box(bar+d*.63,y+.66,centre,.063,.078,3.54,steel)
-        solid.box(bar,y+.66,centre+d*1.77,1.32,.078,.073,steel)
-        lamp(bar-.58,bar+.58,y+.636,centre+d*1.74,.043)
-        for(const v of [-1.34,.04,1.32])pendant(bar+d*.45,y+.765,centre+v,.37+.12*d*Math.cos(v*3),.20)
+        const v=centre+d*1.126
+        horizontal(mesh,a,b,y,v-1.11,v+1.11,0x8d9374,.48,[.54,.64,.85,.67])
+        solid.box(x,y-.009,v,2.55,.063,.021,0x768069)
+        solid.box(x,y-.017,v+d*1.12,2.58,.089,.033,darkPine)
+        const u=x+d*1.28
+        solid.box(u,y-.023,centre,.052,.134,4.52,darkPine)
+        end(solid,centre-2.25,centre+2.25,y+.052,y+.076,u+d*.028,0x9fa893)
+        for(const z of [-1.54,1.54])solid.box(u,y+.11,centre+z,.02,.99,.02,black)
       }
-      for(const v of [-.7,.76])pendant(bar,y+.765,centre+v,.538,.23)
+      solid.box(x,y-.017,centre,2.58,.099,.037,0xbcbcac)
+      solid.box(x,y-.012,centre,.033,.062,4.5,0x9fa18f)
+      const bar=x+2.615
+      for(const d of [-1,1])platformSpots(bar,y+.473,centre+d*.942,crown)
     }
   }
   function lower(){
@@ -1058,7 +1160,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       const levels=[0,.092,.159,.265,.388,.49,.61,.725,.833,.92,1]
       const tint=[1.54,1.38,1.66,.72,.91,1.19,.87,.73,1.63,1.34,1.54]
       const lane=(u:number,v:number,t:number)=>u+(v-u)*t
-      const brightness=(x:number)=>.83+.31*Math.cos((x+83.625)*Math.PI*2/5.23)+
+      const brightness=(x:number)=>.96+.38*Math.cos((x+83.625)*Math.PI*2/5.23)+
         .74*Math.exp(-((x+19)**2)/18)+.78*Math.exp(-((x-15)**2)/35)
       const gap=HERTSI_SHAFTS.find(([lo,hi])=>lo<(a+b)/2&&(a+b)/2<hi)
       const f=brightness(a),g=brightness(b)
@@ -1069,7 +1171,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
         }
         for(let i=1;i<levels.length;i++){
           const l=p(a,i-1),r=p(b,i-1),u=p(b,i),v=p(a,i)
-          if(l[2]!==v[2]||r[2]!==u[2])floor.quad(l,r,u,v,0xb6b8b2,[f*tint[i-1],g*tint[i-1],g*tint[i],f*tint[i]])
+          if(l[2]!==v[2]||r[2]!==u[2])floor.quad(l,r,u,v,0xbfbcb2,[f*tint[i-1],g*tint[i-1],g*tint[i],f*tint[i]])
         }
       }
       for(const dir of [-1,1]){
@@ -1079,8 +1181,8 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
             color,undefined,(b-a)/reps,1)
         }
         ribbon(floor,.98,.013,platform+.002,0xebe4d6,1)
-        ribbon(tactile,.955,.572,platform+.004,0xe8c983,.62)
-        ribbon(solid,1.04,.966,platform+.004,0xe5a73b,1)
+        ribbon(tactile,.955,.572,platform+.004,0xf2c465,.62)
+        ribbon(solid,1.04,.966,platform+.004,0xe5aa40,1)
         solid.quad([a,platform-1.14,edgeA(dir)],[b,platform-1.14,edgeB(dir)],
           [b,platform,edgeB(dir)],[a,platform,edgeA(dir)],0x716b63,[.51,.56,1,1])
       }
@@ -1209,9 +1311,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
         solid.box(x,y,v,.082,2.261,.084,steel)
         end(satin,v-.038,v+.038,y+.076,y+2.182,x+dir*.048,0xffffff)
       }
-      const call=k.z+dir*.613
-      solid.box(x+dir*.072,y+.854,call,.066,.328,.126,darkSteel)
-      rod([x+dir*.074,y+1,call],[x+dir*.114,y+1,call],.043,0xa0e6f4,12)
+      liftLanding(x,y,k.z,dir)
       end(satin,k.z-.683,k.z+.683,y+2.68,y+2.859,x,0xf8f8fc)
     }
     for(const z of [-1.34,2.38]){
@@ -1273,13 +1373,14 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       for(let i=0;i<steps;i++){
         const a=lower+run*i/steps,b=lower+run*(i+1)/steps
         const y=lo+(hi-lo)*i/steps, h=(hi-lo)/steps
-        const lit=bank.id==='C'&&z>0?1.62:1
-        horizontal(floor,Math.min(a,b),Math.max(a,b),y,z0,z1,0x948b7f,.7,[1.36*lit,lit,.83*lit,1.22*lit])
-        end(solid,z0,z1,y,y+h,b,0x716757,[.45*lit,.51*lit,1.13*lit,lit])
-        const nose=a+Math.sign(run)*.027
-        horizontal(solid,Math.min(nose,a),Math.max(nose,a),y+.002,z0,z1,bank.id==='C'?0xaba395:0xb1a99d)
-        if(high)for(const edge of [z0+.026,z1-.071])
-          horizontal(solid,Math.min(nose,a),Math.max(nose,a),y+.004,edge,edge+.042,0xffc735)
+        const lit=bank.id==='C'&&z>0?1.28:1+.17*Math.cos(i*.79)
+        horizontal(floor,Math.min(a,b),Math.max(a,b),y,z0,z1,0x938e85,.7,[1.34*lit,lit,.94*lit,1.24*lit])
+        end(solid,z0,z1,y,y+h,b,0x494647,[.32*lit,.41*lit,1.11*lit,lit])
+        end(solid,z0,z1,y+h-.014,y+h,b-Math.sign(run)*.002,0xb5ab94)
+        const nose=a+Math.sign(run)*.036
+        horizontal(solid,Math.min(nose,a),Math.max(nose,a),y+.002,z0,z1,0xc0b29d)
+        for(const edge of [z0+.026,z1-.096])
+          horizontal(solid,Math.min(nose,a),Math.max(nose,a),y+.004,edge,edge+.07,0xffc735)
       }
       for(const zz of [z0-.07,z1+.07]){
         const section=bank.id==='C'?solid:satin
