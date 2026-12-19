@@ -1,4 +1,4 @@
-import {approach,geometry,geometryDir,platformModels,walkingRoom} from './fixtures/metro-geometry.mjs'
+import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {hakaniemiNorthPublic} from '../web/metro/access/native-central-area.js'
 import {hakaniemiDeepCars} from '../web/metro/east/hakaniemi-deep-lifts.js'
 import type {Plan} from '../web/metro/access/passage.js'
@@ -8,7 +8,8 @@ import {test} from 'node:test'
 import {stationStep} from '../web/metro/access/walk-surface.js'
 import {createHakaniemiNorthGeometry} from '../web/metro/east/hakaniemi-north-geometry.js'
 import {hakaniemiNorthBank as flights,hakaniemiNorthFlightFit as profile} from '../web/metro/east/hakaniemi-north-fit.js'
-import type {Point} from '../web/metro/stations/frame.js'
+import {stationFrame,type Point} from '../web/metro/stations/frame.js'
+import {Raycaster,Vector3} from 'three'
 
 function samples(i:number,across=0){
   const p=profile(flights[i]),n=Math.ceil(p.run/.85)
@@ -99,4 +100,43 @@ test('both northern street crossings reach the released island by belt or access
       assert.deepEqual(lift.crossings,['in B','out B'])
     }
   }finally{room.dispose();a.dispose()}
+})
+
+test('the vaulted roof and gallery clear both boarding aisles and the full height of each flight',{skip:!geometryDir},()=>{
+  const {data}=geometry([])
+  const [door]=withStationCanvas(()=>hakaniemiNorthPublic.build('high',data.stations,{vuorikatuCover:true}))
+  const station=data.stations.find(s=>s.id===door.station)!
+  const frame=stationFrame(station),cuts=[door.stationRoomCut!(),...door.additionalStationRoomCuts!()]
+  const room=platformModels([station],'high',false,data.stations,new Map([[station.id,cuts]]))
+  try{
+    door.update(48)
+    room.group.updateMatrixWorld(true)
+    door.group.updateMatrixWorld(true)
+    const cast=new Raycaster()
+    function clear(from:Point,to:Point){
+      const start=new Vector3(...from),delta=new Vector3(...to).sub(start)
+      cast.set(start,delta.clone().normalize())
+      cast.far=delta.length()
+      const hit=cast.intersectObjects([room.group,door.group],true)[0]
+      assert.ok(!hit,'Obstruction at '+hit?.point.toArray()+' between '+from+' and '+to)
+    }
+    for(const z of [-3.23,3.23])for(const h of [.31,1.05,1.82]){
+      clear(frame.world([.6,h,z]),frame.world([frame.length-.6,h,z]))
+    }
+    for(const [i,lanes] of [[-.875,.875],[0],[-2.42,0,2.42],[-.895,.895]].entries()){
+      for(const lane of lanes){
+        const path=samples(i,lane).map(([x,y,z]):Point=>[x,y+1.93,z])
+        for(let j=1;j<path.length;j++)clear(path[j-1],path[j])
+      }
+    }
+    for(const x of [225.23,227.01])for(let z=-1217.85;z<=-1214;z+=.23){
+      cast.set(new Vector3(x,-20.8,z),new Vector3(0,-1,0))
+      cast.far=.21
+      const hit=cast.intersectObject(room.group,true)[0]
+      assert.ok(hit&&Math.abs(hit.point.y+21)<.001,'Missing platform at '+[x,z])
+    }
+    clear([194.21,2.59,-1287.8],[216.61,2.59,-1287.8])
+    clear([207.5,-14.67,-1235.43],[227.15,-14.67,-1235.43])
+    clear([224.83,-19.07,-1276.06],[224.83,-19.07,-1265])
+  }finally{room.dispose();door.dispose()}
 })

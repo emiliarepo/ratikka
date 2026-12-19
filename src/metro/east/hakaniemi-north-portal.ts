@@ -26,9 +26,9 @@ export function createHakaniemiNorthPortals(quality:'high'|'light',withStreetLif
   const terrainCut=(x?:number,z?:number,size=0)=>
     x!==undefined&&z!==undefined&&(x>222.5||x+size<190.5||z>-1271.9||z+size<-1286.9)?'':holes
   const stationRoomCut=()=>[
-    new Plane(new Vector3(-1,0,0),222.94),new Plane(new Vector3(1,0,0),-229.17),
-    new Plane(new Vector3(0,0,-1),-1233.69),new Plane(new Vector3(0,0,1),1213.79),
-    new Plane(new Vector3(0,-1,0),-20.947),
+    new Plane(new Vector3(-1,0,0),224.32),new Plane(new Vector3(1,0,0),-228.14),
+    new Plane(new Vector3(0,0,-1),-1233.69),new Plane(new Vector3(0,0,1),1226.46),
+    new Plane(new Vector3(0,-1,0),-16.94),new Plane(new Vector3(0,1,0),15.39),
   ]
   const streetSight=([x,y,z]:Point)=>y>4.4||y>1&&z< -1275&&(x<197||x>215&&x<219)
   const update=geometry.update
