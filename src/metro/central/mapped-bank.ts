@@ -1,5 +1,6 @@
 import {CanvasTexture,Group,Plane,SRGBColorSpace,Vector3} from 'three'
 import {escalatorHeight,escalatorSpeed,createEscalator} from '../escalator/index.js'
+import {retailEdge,retailLintel} from './kompass-atrium.js'
 import {createKompassFinish,kompassPanels,kompassFronts,kompassShopEdge} from './kompass-finish.js'
 import {createKompassUpperBacking} from './kompass-upper-backing.js'
 import {createLiftCar} from '../access/lift-car.js'
@@ -627,7 +628,9 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
         geometry.box(u,floor,d,.7,4.53,.76,0xb0a99b)
     }
     if(through){
-      for(const k of [-1,1])geometry.box(back,floor,k*(edge+eastCompassHalf)/2,.19,3.39,edge-eastCompassHalf,lining)
+      geometry.box(back,floor,-(edge+eastCompassHalf)/2,.19,3.39,edge-eastCompassHalf,lining)
+      geometry.box(back,floor,(edge+retailEdge)/2,.19,3.39,edge-retailEdge,lining)
+      geometry.box(back,floor+retailLintel,(retailEdge+eastCompassHalf)/2,.19,3.39-retailLintel,retailEdge-eastCompassHalf,lining)
       for(const k of [-1,1]){
         for(const [s,d] of [[.68,6.94],[15.35,6.17]]){
           geometry.box(end+s,floor+roof-.32,k*d,2.2,.32,2.1,0x968974)
@@ -750,7 +753,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       if(through&&s>=end+compassLiftGap[0]+.2&&s<=end+compassLiftGap[1]-.2&&Math.abs(d)>=12.91&&Math.abs(d)<=13.2&&
           Math.abs(from[1]-centralBankHead[1])<.15)return centralBankHead[1]
       if(through&&deepCars.some(({cx,cz,upperSide})=>Math.abs(z-cz+upperSide*1.17)<.1&&Math.abs(x-cx)<.89)&&Math.abs(from[1]-centralBankFoot[1])<.15)return centralBankFoot[1]
-      if(through&&s>=end+eastCompassStart-.25&&s<=end+eastCompassStart&&Math.abs(d)<eastCompassHalf-.22&&Math.abs(from[1]-centralBankHead[1])<.2)
+      if(through&&s>=end+eastCompassStart-.25&&s<=end+eastCompassStart&&d>-eastCompassHalf+.22&&d<retailEdge-.22&&Math.abs(from[1]-centralBankHead[1])<.2)
         return centralBankHead[1]
       return probe.contact(from,x,z,through?(p,x,z)=>westGallery.seam(p,x,z):undefined)
     },

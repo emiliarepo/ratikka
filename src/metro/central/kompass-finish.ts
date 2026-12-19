@@ -1,5 +1,6 @@
 import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {compassLiftGap,eastCompassHalf,eastCompassStart} from './compass-side-bank.js'
+import {kompassShopEdge,retailEdge} from './kompass-atrium.js'
 import {Batch,type Point} from '../stations/frame.js'
 
 type Quality='light'|'high'
@@ -13,7 +14,8 @@ export const kompassFronts:readonly Front[]=[
   {side:-1,start:16.56,end:19.85,name:'R-kioski',fascia:'#e8bb39',interior:'#d1c5a1',stock:['#c05b39','#4e7481','#c4b272','#6d5440']},
   {side:1,start:4.15,end:18.97,name:'KARKKITORI',fascia:'#2a2633',interior:'#463545',stock:['#dc875a','#a7b532','#ad557a','#6e6c89']},
 ]
-export const kompassFinishEdge=13.2,kompassShopEdge=10.14
+export {kompassShopEdge}
+export const kompassFinishEdge=13.2
 export const compactCompassCentre=11.15, compactCompassRing=2.94
 const floorSkinRise=.007
 const floorFrame={from:-9,run:eastCompassStart+9,half:13.2} as const
@@ -263,7 +265,7 @@ export function createKompassFinish(world:(p:Point)=>Point,{end,floor,quality,th
   }
   for(let j=0;j<(through?8:11);j++)for(let i=0;i<42;i++){
     const a=-13.01+i*.624,b=a+.613,s=end+eastCompassStart-.099
-    if(through&&a<eastCompassHalf&&b>-eastCompassHalf)continue
+    if(through&&a<retailEdge&&b>-eastCompassHalf)continue
     const y=floor+.08+j*.416
     skin.quad([s,y,a],[s,y,b],[s,y+.405,b],[s,y+.405,a],
       [0x938579,0x938174,0x938278,0x9a8b7b][(i*3+j)%4],[.74,.81,1,.95])

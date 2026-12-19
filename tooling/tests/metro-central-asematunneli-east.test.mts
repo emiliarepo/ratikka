@@ -260,6 +260,35 @@ test('both granite lanes and both outer belts join K1 directly to Kompassitaso',
   }finally{bank.dispose();east.dispose()}
 })
 
+test('the K2 Citycenter passage returns to the compass under the K1 balcony and ends at the retail threshold',()=>{
+  const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
+  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const contact=joinStationContact(east.contact,bank.contact)
+  const foot=(s:number,d:number)=>centralBankWorld([centralBankRun+s,17.8,d])
+  try{
+    for(const [hz,d,q] of [[15,6.51,.91],[60,9.12,2.82]]){
+      const start=foot(11,0),turn=foot(13,8.4),aisle=foot(17.6,8.4)
+      const route=(s:number)=>foot(27.62+s*.872-q*.489,6.61+s*.489+q*.872)
+      const end=route(11.42)
+      const p=pose(start)
+      follow(p,turn,contact,hz)
+      follow(p,aisle,contact,hz)
+      follow(p,foot(25.47,d),contact,hz)
+      follow(p,route(.9),contact,hz)
+      follow(p,end,contact,hz)
+      assert.ok(east.contains(end))
+      assert.ok(contact.obstructed(end,route(12.1)))
+      follow(p,route(.9),contact,hz)
+      follow(p,foot(25.47,d),contact,hz)
+      follow(p,aisle,contact,hz)
+      follow(p,turn,contact,hz)
+      follow(p,start,contact,hz)
+    }
+    assert.ok(contact.obstructed(foot(19.2,-7),foot(20.3,-7)))
+    assert.ok(contact.obstructed(foot(23.5,6.7),foot(23.5,7.95)))
+  }finally{bank.dispose();east.dispose()}
+})
+
 test('native Central street lifts and Kaivokatu stairs support off-centre return walks',{skip:!geometryDir},async()=>{
   const city=geometry(['-2_-1','-1_-1','-3_0'])
   const doors=createCentralStreetPortals('light',true,true,true,true,true,true,true,true,true,true)
