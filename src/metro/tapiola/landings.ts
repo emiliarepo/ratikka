@@ -7,7 +7,7 @@ import {publicLifts,publicDoors} from './public-plan.js'
 const metal=0x9ca5aa,ink=0x32353a
 
 export function liftSurrounds(solid:Batch,labels:Batch){
-  for(const {cx,cz,levels:[top,bottom],yaw,width,depth,upperSide} of publicLifts){
+  for(const {cx,cz,levels:[top,bottom],yaw,width,depth,upperSide,stops,intermediate} of publicLifts){
     const u:Plan=[Math.cos(yaw),-Math.sin(yaw)]
     const p=(x:number,y:number,d:number)=>point(add(add([cx,cz],u,x),normal(u),d),y)
     for(const k of [-1,1]){
@@ -41,7 +41,19 @@ export function liftSurrounds(solid:Batch,labels:Batch){
           0xdee2e1,[.65,.96,.78,1.03])
       }
     }
-    for(const [y,k] of [[top,upperSide],[bottom,-upperSide]]){
+    for(const {y,side:k} of stops){
+      if(intermediate){
+        const h=y+2.252,v=k>0?4.08:-3.46
+        const plate=k>0?'helma':y===intermediate.y?'terminal':'island'
+        const left=.34+k*.87,right=.34-k*.87
+        board(labels,p(left,h,v),p(right,h,v),.321,plate)
+        const z=v+k*.016
+        for(const u of [-.32,.99]){
+          const [a,,b]=p(u,h,z)
+          solid.box(a,h+.34,b,.031,.87,.031,metal)
+        }
+        solid.quad(p(left,h-.03,z),p(right,h-.03,z),p(right,h+.351,z),p(left,h+.351,z),ink)
+      }
       const d=(depth+.133)*k
       for(const s of [-1,1]){
         const a=.837*s,b=.998*s

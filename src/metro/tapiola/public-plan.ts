@@ -27,13 +27,13 @@ export function outside({point:[x,y,z],outward}:StreetThreshold,d:number):Point{
 }
 
 function lift(name:string,cx:number,cz:number,levels:[number,number],upperSide:1|-1,
-              destinations:[string,string],yaw=0){
-  return {cx,cz,levels,upperSide,travel:Math.max(4,(levels[0]-levels[1])/2),name,cab:name,hint:'Tapiola · Hagalund',
+              destinations:[string,string],yaw=0,intermediate?:{y:number;label:string}){
+  const stops=(intermediate?[...levels,intermediate.y]:levels).map((y,i)=>({y,side:i===0?upperSide:-upperSide}))
+  return {cx,cz,levels,upperSide,stops,intermediate,travel:Math.max(4,(levels[0]-levels[1])/2),name,cab:name,hint:'Tapiola · Hagalund',
     destinations,yaw,depth:1.18,width:.99,door:.75}
 }
 export const publicLifts=[
-  lift('Helmakuja',-7845.486,-550.409,[one,L],1,['1 · H','L · Lippuhalli / Biljetthall'],hShaftYaw),
-  lift('Helmakuja · Linja-autot',-7848.5,-544.5,[one,T],-1,['1 · H','G · 10–11']),
+  lift('Helmakuja',-7845.486,-550.409,[one,L],1,['1 · H','L · Lippuhalli / Biljetthall'],hShaftYaw,{y:T,label:'T · G · 10–11'}),
   lift('Itätuulenkuja',-7848.5,-550.409,[T,L],1,['G · 10–11','L · Lippuhalli / Biljetthall']),
   lift('AINOA',-7946,-585,[T,L],-1,['A · 1–7','L · Lippuhalli / Biljetthall']),
   lift('Länsi · Väst',-7923,-574.4,[L,M],1,['L · A–D','M · Laituri / Plattform']),
@@ -90,8 +90,7 @@ export function publicPlan(){
   room('west lift',L,1.54,[[-7946,-585],[-7946,-572]])
   room('west island lift',L,1.62,[[-7923,-574.4],[-7923,-571.5]])
   room('east island lift',L,1.62,[[-7848,-595],[-7848,-591]])
-  room('H terminal lift',one,1.52,[[-7843.98,-546.56],[-7848.5,-546.56],[-7848.5,-544.5]])
-  room('G terminal lift',T,1.64,[[-7844,-546.073],[-7844,-542],[-7848.5,-542],[-7848.5,-544.5]])
+  room('H terminal lift',T,1.52,[...lowerHRoute.slice(0,3).map(([x,,z]):Plan=>[x,z]),[-7842.8,-548.609],[-7844,-548.609]])
   room('east lift',L,1.48,[[-7848.5,-550.409],[-7848.5,-552.728],[-7846.112,-552.728]])
   room('Tuulikinsilta lift',T,1.8,[[-7812,-616],[-7812,-620]])
   room('bay 1',T,1.8,[[-7949,-592],[-7949,-589]])
@@ -112,9 +111,9 @@ export function publicPlan(){
     const [[a,b],[d,c]]=mitredSections([low,high],bankWidth(lanes)/2+.065)
     for(const y of [low[1],high[1]])openings.push([a,b,c,d].map(([x,,z])=>[x,y,z]))
   }
-  for(const {cx,cz,levels,yaw,width,depth} of publicLifts){
+  for(const {cx,cz,stops,yaw,width,depth} of publicLifts){
     const c=Math.cos(yaw),s=Math.sin(yaw)
-    for(const y of levels)openings.push([[-width,-depth],[width,-depth],[width,depth],[-width,depth]]
+    for(const {y} of stops)openings.push([[-width,-depth],[width,-depth],[width,depth],[-width,depth]]
       .map(([u,v])=>[cx+c*u+s*v,y,cz-s*u+c*v]))
   }
   return {...plan,openings}

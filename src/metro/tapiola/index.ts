@@ -79,17 +79,23 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     vestibules(plain,glass)
     streetRails(plain,screen)
     for(const {threshold,label,name} of publicDoors){
-      if(label==='H')continue
+      if(label==='H'){
+        const {point:[x,y,z],outward}=threshold
+        const a=x-1.446*Math.cos(outward),b=z-1.446*Math.sin(outward)
+        plain.box(a,y+2.94,b,.086,.36,.086,steel)
+        plain.box(a,y+3.263,b,.65,1.04,.65,0xd91f20)
+        for(const axis of [[1,0],[0,1],[-1,0],[0,-1]] as const)
+          directions.face([a-axis[0]*.329,b-axis[1]*.329],axis,y+3.65,.65,.65,'metro')
+        continue
+      }
       const {point:[,y],outward}=threshold,[x,,z]=outside(threshold,-2)
       const [fi,sv]=name.split(' · ')
       directions.hanging([x,z],[Math.sin(outward),-Math.cos(outward)],y,2.96,
         [label,fi,sv,'↑'],'platform',3.47)
     }
-    for(const {cx,cz,levels,upperSide,yaw} of publicLifts){
-      levels.forEach((y,i)=>{
-        const k=i===0?upperSide:-upperSide,s=Math.sin(yaw)*k,c=Math.cos(yaw)*k
-        directions.face([cx+s*1.35,cz+c*1.35],[-s,-c],y+2.39,1.94,.31,'lift')
-      })
+    for(const {cx,cz,stops,yaw} of publicLifts)for(const {y,side} of stops){
+      const s=Math.sin(yaw)*side,c=Math.cos(yaw)*side
+      directions.face([cx+s*1.35,cz+c*1.35],[-s,-c],y+2.39,1.94,.31,'lift')
     }
     for(const {id,high:[x,y,z],low:[a,,b],kind} of plan.banks){
       const length=Math.hypot(x-a,z-b),u=(x-a)/length,v=(z-b)/length
