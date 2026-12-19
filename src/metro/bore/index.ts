@@ -1,6 +1,8 @@
-import {Color,DataTexture,Group,LinearMipmapLinearFilter,RepeatWrapping} from 'three'
-import {Batch,type Point} from '../stations/frame.js'
+import {Color,DataTexture,Group,LinearMipmapLinearFilter,RepeatWrapping,type Object3D} from 'three'
+import {Batch,stationRoom,type Point} from '../stations/frame.js'
 import type {Station} from '../stations/index.js'
+import {sidingBore} from './siding.js'
+import type {TapiolaPocket} from '../tapiola-service.js'
 import {alignment,type Direction} from './alignment.js'
 
 type Track=ReturnType<typeof alignment>
@@ -30,13 +32,15 @@ function aggregate(){
 }
 
 function section(track:Track,start:number,end:number,hall:boolean,high:boolean,map:DataTexture,
-                 entry?:Portal,exit?:Portal){
+                 entry?:Portal,exit?:Portal,junction?:ReturnType<typeof sidingBore>){
   const group=new Group(),{world}=track
   const solid=new Batch(world),rock=new Batch(p=>p,map)
   const box=solid.box.bind(solid)
+  const branch=track===junction?.approach||track===junction?.departure
+  const fork=(s:number)=>branch||junction?.inJunction(track,s)
   const count=Math.ceil((end-start)/2)
   const portalDistance=(s:number)=>Math.min(...track.halls.flatMap(h=>[Math.abs(h.entry.s-s),Math.abs(h.exit.s-s)]))
-  const fade=(s:number)=>Math.min(1,s/65,(track.end-s)/65)**2
+  const fade=(s:number)=>branch?1:Math.min(1,s/65,(track.end-s)/65)**2
   function light(s:number,r:number){
     if(hall)return .75+.13*Math.cos(s*1.6)
     const lamp=Math.round(s/18)
@@ -99,7 +103,7 @@ function section(track:Track,start:number,end:number,hall:boolean,high:boolean,m
     strip(1.31,.16,1.49,.16,0xe2bb77)
     strip(1.31,.16,1.31,.05,0x81725f)
     strip(1.31,.05,1.49,.05,0x413e39)
-    if(hall)continue
+    if(hall||fork((a+b)/2))continue
     for(let j=1;j<arch.length;j++){
       const [u,,r]=arch[j-1],[v,,t]=arch[j]
       const gain=(n:number,s:number,x:number)=>light(s,x)*(n===0||n===arch.length-1?.28:.64+.36*Math.abs(x)/2.82)
@@ -119,7 +123,7 @@ function section(track:Track,start:number,end:number,hall:boolean,high:boolean,m
   }
   for(let i=Math.ceil(start/.65);i*.65<end;i++){
     const s=i*.65
-    if(s<track.start+.2||s>track.limit-.2)continue
+    if(!branch&&(s<track.start+.2||s>track.limit-.2))continue
     const l=light(s,0)
     const tint=new Color(0x756d68).multiplyScalar(l).getHex()
     const shade=(color:number)=>new Color(color).multiplyScalar(fade(s)).getHex()
@@ -134,7 +138,7 @@ function section(track:Track,start:number,end:number,hall:boolean,high:boolean,m
   if(!hall){
     for(let i=Math.ceil(start/bay);i*bay<end;i++){
       const s=i*bay
-      if(track.daylight(s)<7||Math.min(s,track.end-s)<38||portalDistance(s)<4)continue
+      if(fork(s)||track.daylight(s)<7||Math.min(s,track.end-s)<38||portalDistance(s)<4)continue
       const lit=i%3===0,k=i%2===0?1:-1
       for(let j=1;j<arch.length;j++){
         const [,h,r]=arch[j-1],[,v,u]=arch[j]
@@ -172,7 +176,7 @@ function section(track:Track,start:number,end:number,hall:boolean,high:boolean,m
         for(const k of sides){
           solid.quad([s,-.52,k*1.42],[s,-.52,k*1.75],[s,-.51,k*1.75],[s,-.14,k*1.42],0x4f4c48)
         }
-      }else if(s===0||s===track.end){
+      }else if(!branch&&(s===0||s===track.end)){
         solid.quad([s,-1,-3],[s,-1,3],[s,6,3],[s,6,-3],0x000000)
       }
     }
@@ -182,32 +186,74 @@ function section(track:Track,start:number,end:number,hall:boolean,high:boolean,m
   return {group,centre,radius:(end-start)/2,dispose(){for(const free of release)free()}}
 }
 
-export function createBores(directions:readonly Direction[],stations:readonly Station[],quality:'light'|'high'){
-  const group=new Group(),map=aggregate(),chunks:ReturnType<typeof section>[]=[]
+export type BoreDrawChunk={
+  readonly direction:0|1;readonly a:number;readonly b:number;readonly hall?:string
+  readonly track:Track;readonly entry?:Portal;readonly exit?:Portal
+}
+/** Exact draw inputs, also used to inspect output ownership without
+ * inventing a second set of rail boundaries. */
+export function boreDrawPlan(directions:readonly Direction[],stations:readonly Station[]){
+  const out:BoreDrawChunk[]=[],shells=stations.map(station=>stationRoom(station).shell)
   for(const direction of directions){
     const other=directions.find(d=>d.id!==direction.id)
     const mouth=other?.bore?.[1-other.id]
     const sample=other?.points.find(p=>p[0]===mouth)
-    const track=alignment(direction,stations,sample&&[sample[1],sample[2],sample[3]])
-    function span(start:number,end:number,hall:boolean,entry?:Portal,exit?:Portal){
+    const track=alignment(direction,shells,sample&&[sample[1],sample[2],sample[3]])
+    function span(start:number,end:number,hall?:string,entry?:Portal,exit?:Portal){
       const n=Math.ceil((end-start)/72)
       for(let i=0;i<n;i++){
-        const a=start+(end-start)*i/n,b=i+1===n?end:start+(end-start)*(i+1)/n
-        const part=section(track,a,b,hall,quality==='high',map,i===0?entry:undefined,i===n-1?exit:undefined)
-        group.add(part.group)
-        chunks.push(part)
+        const a=start+(end-start)*i/n,b=i===n-1?end:start+(end-start)*(i+1)/n
+        out.push({direction:direction.id,a,b,hall,track,entry:i===0?entry:undefined,exit:i===n-1?exit:undefined})
       }
     }
     let previous:Portal|undefined
     for(const hall of track.halls){
-      span(previous?.s??track.start,hall.entry.s,false,previous,hall.entry)
-      span(hall.entry.s,hall.exit.s,true,hall.entry,hall.exit)
+      span(previous?.s??track.start,hall.entry.s,undefined,previous,hall.entry)
+      span(hall.entry.s,hall.exit.s,hall.station,hall.entry,hall.exit)
       previous=hall.exit
     }
-    span(previous?.s??track.start,track.limit,false,previous)
+    span(previous?.s??track.start,track.limit,undefined,previous)
   }
-  return {group,
+  return out
+}
+
+type CompiledBore=(ReturnType<typeof section>)&{readonly owner:BoreDrawChunk}
+const authoredBores=new WeakMap<object,{directions:readonly Direction[];stations:readonly Station[];group:Group;chunks:readonly CompiledBore[]}>()
+const authoredBoreObjects=new WeakSet<Object3D>()
+export const isCompiledBoreRail=(part:Object3D)=>authoredBoreObjects.has(part)
+
+/** Return only the actual compiled chunk from the same archive and unchanged
+ * source hierarchy. Structural lookalikes and detached/disposed chunks fail. */
+export function compiledBoreRail(source:object|undefined,directions:readonly Direction[],stations:readonly Station[],dir:0|1,s:number){
+  const owner=source&&authoredBores.get(source)
+  if(!owner||owner.directions!==directions||owner.stations!==stations)return
+  const chunk=owner.chunks.find(c=>c.owner.direction===dir&&c.owner.a<=s&&s<c.owner.b)
+  if(!chunk||chunk.group.parent!==owner.group||!chunk.group.children.length)return
+  return {root:owner.group,group:chunk.group,a:chunk.owner.a,b:chunk.owner.b,hall:chunk.owner.hall}
+}
+
+export function createBores(directions:readonly Direction[],stations:readonly Station[],quality:'light'|'high',pocket?:TapiolaPocket){
+  const group=new Group(),map=aggregate()
+  const plan=boreDrawPlan(directions,stations)
+  const track=(id:number)=>plan.find(p=>p.direction===id)!.track
+  const junction=pocket?sidingBore(pocket,track(0),track(1),map):undefined
+  const rails=junction?.rails.map(({track,from,to})=>
+    section(track,from,to,false,quality==='high',map,undefined,undefined,junction))??[]
+  if(junction){
+    group.add(junction.group)
+    for(const rail of rails)junction.group.add(rail.group)
+  }
+  const chunks=plan.map(owner=>{
+    const {track,a,b,hall,entry,exit}=owner
+    const part=section(track,a,b,!!hall,quality==='high',map,entry,exit,junction)
+    group.add(part.group)
+    authoredBoreObjects.add(part.group)
+    return Object.freeze({...part,owner:Object.freeze(owner)})
+  })
+  authoredBoreObjects.add(group)
+  const result={group,chunks:Object.freeze(chunks),
     update({x,y,z}:{x:number;y:number;z:number}){
+      if(junction)junction.group.visible=junction.visible(x,y)
       for(const {group,centre,radius} of chunks){
         group.visible=Math.abs(y-centre.y)<15&&Math.hypot(x-centre.x,z-centre.z)<190+radius
       }
@@ -215,8 +261,13 @@ export function createBores(directions:readonly Direction[],stations:readonly St
     dispose(){
       group.removeFromParent()
       group.clear()
+      junction?.dispose()
+      for(const rail of rails)rail.dispose()
       for(const chunk of chunks)chunk.dispose()
       map.dispose()
+      authoredBores.delete(result)
     }
   }
+  authoredBores.set(result,{directions,stations,group,chunks})
+  return result
 }

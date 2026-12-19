@@ -72,7 +72,7 @@ function penthouse(b:Site,x:number){
   b.plant(x-7,x+7,z-7,z-.13,43.5,46.14,stone)
 }
 
-export function urho(b:Site){
+export function urho(b:Site,metroD=false){
   const w=b.wall(0,79.48),gap=b.wall(0,76.45)
   for(let i=0;i<3;i++){
     const a=-193.33+i*42,r=a+28.47,end=i===2?-67.2:a+42
@@ -111,7 +111,13 @@ export function urho(b:Site){
   shops(west,45.46,79.48,5,18.55,base,3)
   west.canopy(46,78.8,23.87,2.1,6)
   sign(west,69.28,22.17,1.23,.29)
-  b.wall(-187.33,0,0,1).pane(30,45.46,8,base,smoke)
+  const below=b.wall(-187.33,0,0,1)
+  if(metroD){
+    below.pane(30,36.73,8,base,smoke)
+    below.pane(44.35,45.46,8,base,smoke)
+    below.pane(36.73,44.35,8,10.22,smoke)
+    below.pane(36.73,44.35,14.18,base,smoke)
+  }else below.pane(30,45.46,8,base,smoke)
   b.wall(0,45.46,-1).panel(187.33,193.33,8,base,steel)
   if(b.detail)for(let k=0;k<3;k++){
     const x=-158.1+42*k

@@ -3,6 +3,7 @@ import {
   Mesh, MeshBasicMaterial, SRGBColorSpace, type Group,
 } from 'three'
 import type {Point} from '../stations/frame.js'
+import {fitText} from '../stations/wayfinding.js'
 import {KOIVUSAARI, LAUTTASAARI, RUOHOLAHTI} from './layout.js'
 
 // One sheet for the visible vestibule. The texture's top two panes are
@@ -58,7 +59,7 @@ function artwork({id,fi,sv}:StationNames,door:string,high:boolean,sheet:Sheet){
     fill(g,x,y,w,h)
   }
   function type(t:string,x:number,y:number,size:number,width:number,color='#fff',bold=true){
-    c.font=(bold?'bold ':'')+size+'px Arial, sans-serif';c.fillStyle=color;c.fillText(t,x,y,width)
+    c.font=(bold?'bold ':'')+size+'px Arial, sans-serif';c.fillStyle=color;fitText(c,t,x,y,width)
   }
   function grain(w:number,h:number,n:number){
     if(sheet!==hallSheet)n=Math.ceil(n/5)
@@ -230,6 +231,24 @@ function artwork({id,fi,sv}:StationNames,door:string,high:boolean,sheet:Sheet){
   return map
 }
 
+type Panel=[Point,Point,Point,Point]
+export function fitPanel([a,b,c,d]:Panel,aspect:number,border?:(quad:Panel,side:0|1|2|3)=>void):Panel{
+  const span=(p:Point,q:Point)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])
+  const width=span(a,b)+span(d,c),height=span(a,d)+span(b,c)
+  const scale=width/(height*aspect)
+  if(!Number.isFinite(scale)||scale<=0||Math.abs(scale-1)<.0001)return [a,b,c,d]
+  const t=(1-Math.min(scale,1/scale))/2
+  const inset=(p:Point,q:Point):Point=>[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])]
+  if(scale>1){
+    const l=inset(a,b),r=inset(b,a),u=inset(d,c),v=inset(c,d)
+    border?.([a,l,u,d],0);border?.([r,b,c,v],1)
+    return [l,r,v,u]
+  }
+  const l=inset(a,d),r=inset(b,c),u=inset(d,a),v=inset(c,b)
+  border?.([a,b,r,l],2);border?.([u,v,c,d],3)
+  return [l,r,v,u]
+}
+
 // Unlike the repeating floor batches, a pane may need a horizontal crop,
 // e.g. to carry the horizon around a segmented glass drum without restarting.
 export class WestPanels {
@@ -241,14 +260,25 @@ export class WestPanels {
   panel(key:Finish,a:Point,b:Point,c:Point,d:Point,color=0xffffff,light:Shade=[1,1,1,1],crop=[0,1,0,1]){
     const rect=this.sheet.panels[key]
     if(!rect)throw Error('Missing western finish: '+key)
-    const [x,y,w,h]=rect,tint=new Color(color),i=this.xyz.length/3
-    for(const [j,p] of [a,b,c,d].entries()){
-      this.xyz.push(...this.world(p))
-      this.colors.push(tint.r*light[j],tint.g*light[j],tint.b*light[j])
-      const u=crop[j===0||j===3?0:1],v=crop[j<2?2:3]
-      this.uv.push((x+1+u*(w-2))/1024,1-(y+h-1-v*(h-2))/this.sheet.height)
+    const [x,y,w,h]=rect,tint=new Color(color)
+    const stamp=(points:Panel,region=crop)=>{
+      const i=this.xyz.length/3
+      for(const [j,p] of points.entries()){
+        this.xyz.push(...p)
+        this.colors.push(tint.r*light[j],tint.g*light[j],tint.b*light[j])
+        const u=region[j===0||j===3?0:1],v=region[j<2?2:3]
+        this.uv.push((x+1+u*(w-2))/1024,1-(y+h-1-v*(h-2))/this.sheet.height)
+      }
+      this.indices.push(i,i+1,i+2,i,i+2,i+3)
     }
-    this.indices.push(i,i+1,i+2,i,i+2,i+3)
+    const quad:Panel=[this.world(a),this.world(b),this.world(c),this.world(d)]
+    if(key!=='blade'&&key!=='board'&&key!=='map')return stamp(quad)
+    const aspect=(w-2)*Math.abs(crop[1]-crop[0])/((h-2)*Math.abs(crop[3]-crop[2]))
+    stamp(fitPanel(quad,aspect,(edge,side)=>{
+      const uv=crop.slice()
+      uv[side^1]=uv[side]
+      stamp(edge,uv)
+    }))
   }
   finish(group:Group){
     const geo=new BufferGeometry()

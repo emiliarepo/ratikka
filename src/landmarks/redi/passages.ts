@@ -10,7 +10,7 @@ const light=0xffefcd
 
 // Use the approach material models, winding and section profiles through the
 // landmark. Junatie supplies the foot and cycle strips on top of this slab.
-export function passages(group:Group){
+export function passages(group:Group,streetA=false,southLift=false,extended=false){
   const m=new Batch()
   function strip(a:number,b:number,z:number,y:number,v:number,h:number,colour:number){
     m.quad([a,y,z],[a,h,v],[b,h,v],[b,y,z],colour)
@@ -30,13 +30,33 @@ export function passages(group:Group){
     if(z===35)strip(a,b,z,12.8,z,13.69,concrete)
   }
   strip(87,93,35,13.2,35,13.69,concrete)
-  for(const z of [-2,15.8,34.45])section(-38,222,z,z+.55,12.8,13.69,concrete,z!==34.45)
+  for(const z of [-2,15.8,34.45]){
+    const gap=extended?(z===-2?[33.48,36.52]:z===34.45?[126.48,129.52]:undefined):undefined
+    for(const [a,b] of gap?[[-38,gap[0]],[gap[1],222]]:[[-38,222]])
+      section(a,b,z,z+.55,12.8,13.69,concrete,z!==34.45)
+  }
   for(const z of [6.8,10.2,21.3,24.7]){
     for(let x=-37;x<219;x+=12)strip(x,x+5,z,12.825,z+.14,12.825,chalk)
   }
   for(const z of [-1.6,4,10,16,22,28,33.85])section(-38,20,z,z+1.05,10.44,11.42,0x797e7e)
   const split=m.i.length
-  section(-78,207,-22.6,-3.1,10.5,11.91,concrete)
+  if(streetA){
+    // Two short outer-edge cuts, leaving the carried deck continuously
+    // under both tracks. Split the actual shell rather than hide its draw.
+    section(-78,-30.99,-22.6,-3.1,10.5,11.91,concrete)
+    section(-30.99,-30.58,-22.6,-5.58,10.5,11.91,concrete)
+    section(-30.58,-22.95,-20.64,-5.58,10.5,11.91,concrete)
+    section(-22.95,-22.31,-22.6,-5.58,10.5,11.91,concrete)
+    if(southLift){
+      // South car outside the rail/sleeper and native boarding footprints.
+      section(-22.31,-21.76,-22.6,-3.66,10.5,11.91,concrete)
+      if(extended){
+        section(-21.76,30.18,-22.6,-3.1,10.5,11.91,concrete)
+        section(30.18,59.15,-22.6,-5.45,10.5,11.91,concrete)
+        section(59.15,207,-22.6,-3.1,10.5,11.91,concrete)
+      }else section(-21.76,207,-22.6,-3.1,10.5,11.91,concrete)
+    }else section(-22.31,207,-22.6,-3.1,10.5,11.91,concrete)
+  }else section(-78,207,-22.6,-3.1,10.5,11.91,concrete)
   for(const [z,sign] of [[-15.95,-1],[-12.1,1]]){
     strip(-78,207,z-1.42,12.06,z+1.42,12.06,0x605e5a)
     for(const side of [-1,1]){
@@ -65,7 +85,7 @@ export function passages(group:Group){
   mesh.geometry.addGroup(0,split,0)
   mesh.geometry.addGroup(split,m.i.length-split,1)
   mesh.userData.range=Infinity
-  return ()=>{road.dispose();rail.dispose()}
+  return {mesh,dispose(){road.dispose();rail.dispose()}}
 }
 
 // The noise screens flare out of the covered road on a bias. Each rib follows
@@ -97,7 +117,7 @@ function vault(kit:Kit,start:number,length:number,skew:number,left:number,right:
   }
 }
 
-export function porticoes(kit:Kit){
+export function porticoes(kit:Kit,extended=false){
   const {part,wall,beam}=kit
   // East and west glass aprons, then the smaller independent metro roof.
   vault(kit,199,26,-21,-1.73,34.73,17.92,4.35,13.69,10)
@@ -109,12 +129,15 @@ export function porticoes(kit:Kit){
   part(207,17.92,-14.01,.44,1.47,10.64,steel)
   part(207,18.64,-14.01,.57,.17,10.8,zinc)
   for(const [a,b,z,dir] of [[-14,225,-1.73,-1],[-14,204,34.73,1]]){
-    const edge=wall((a+b)/2,z,dir,0)
-    edge.pane(0,b-a,13.69,17.86,.035,.045,0x799aa4)
-    for(const h of [13.71,15.13,17.72])edge.panel(0,b-a,h,h+.11,.12,.19,iron)
+    const door=dir<0?35:128
+    for(const [start,end] of extended?[[a,door-1.52],[door+1.52,b]]:[[a,b]]){
+      const edge=wall((start+end)/2,z,dir,0)
+      edge.pane(0,end-start,13.69,17.86,.035,.045,0x799aa4)
+      for(const h of [13.71,15.13,17.72])edge.panel(0,end-start,h,h+.11,.12,.19,iron)
+    }
     const end=b-26
     part((20+end)/2,18.69,z,end-20,1.74,.39,0x939e9f)
-    for(let x=23;x<end;x+=5.5)part(x,15.77,z,.17,4.16,.19,steel)
+    for(let x=23;x<end;x+=5.5)if(!extended||Math.abs(x-door)>1.65)part(x,15.77,z,.17,4.16,.19,steel)
   }
   // The concrete spine carries the soffit over three lanes in each direction.
   // Leave the raised pedestrian and cycle strips either side unobstructed.

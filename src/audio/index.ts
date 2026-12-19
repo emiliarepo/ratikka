@@ -41,7 +41,7 @@ const ramp = (x: number, a: number, b: number) => {
 
 export function createSoundscape(onCaption: (line: string | null) => void = () => {}) {
   let ctx: AudioContext | undefined, mix: ReturnType<typeof build> | undefined;
-  let closed = false, paused = false, silent = false;
+  let closed = false, unavailable = false, paused = false, silent = false;
   let stock: TramVoice = 'x54', pauseId = 0;
   let previous: Motion | undefined;
   let lastBell = -Infinity, nextBird = 9, joint = 17, axle = 0, stride = 0, side = 1;
@@ -338,8 +338,12 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
 
   let state: SoundFrame = {};
   function context() {
-    if (closed) return;
-    return ctx ??= new AudioContext();
+    if (closed || unavailable) return;
+    try {
+      return ctx ??= new AudioContext();
+    } catch {
+      unavailable = true;
+    }
   }
   return {
     context,
@@ -359,8 +363,10 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       return ctx?.resume();
     },
     async start() {
+      if (closed) return;
+      unavailable = false;
       const audio = context();
-      if (!audio) return;
+      if (!audio) throw new Error('Audio unavailable');
       if (!mix) {
         mix = build(audio);
         mix.frame(state);

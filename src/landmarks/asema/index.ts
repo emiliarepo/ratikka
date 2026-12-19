@@ -3,13 +3,14 @@ import {atelier,PI,cos,sin,stone,shade,slate,seam,bronze,plinth,type Point3} fro
 import {lighting} from './light.js'
 import {clocks} from './clock.js'
 import {portal} from './portal.js'
+import {hallBacking,railFrontage} from './hall-frontage.js'
 import {wings} from './wings.js'
 
 export const replacedIds=['b739621','b873275','b873276','b873277','b873278']
 
 // RATU 324. Survey axes rotated into local metres, +z towards Kaivokatu.
 // All levels retain the city model's N2000 datum.
-export function createAsema(){
+export function createAsema(openPublicHall=false){
   const group=new T.Group()
   group.name='Helsingin päärautatieasema'
   group.position.set(-200,0,-100)
@@ -19,7 +20,7 @@ export function createAsema(){
   const {roof,gallery,platforms,west,east,hotel,hotelEntrance,windowBay}=wings(g)
 
   wall(-47.5,0)
-  portal(g,clock,true)
+  portal(g,clock,true,openPublicHall)
   // Barrel vault and its north lunette.
   for(let i=0;i<32;i++){
     const p=(j: number,z: number): Point3=>[10.93*cos(j*PI/32),12.75+11.46*sin(j*PI/32),z]
@@ -28,7 +29,17 @@ export function createAsema(){
     face(seam,p(i,1.58),p(i,-37.34),[p(i,0)[0],p(i,0)[1]+.067,-37.34],
       [p(i,0)[0],p(i,0)[1]+.067,1.58])
   }
-  block(0,21.88,1.39,12.76,-1.62,-37.33,stone,true)
+  if(openPublicHall){
+    const l=-10.94,r=10.94,y=1.39,h=12.76,a=-1.62,b=-37.33
+    const {left,right,back}=railFrontage.stair
+    hallBacking(g,r,y,h,a,stone)
+    panel(0,r-l,y,h,b,stone)
+    face(stone,[l,y,b,.56],[l,y,a],[l,h,a],[l,h,b,.56])
+    face(stone,[r,y,a],[r,y,b,.56],[r,h,b,.56],[r,h,a])
+    for(const [x0,x1,end] of [[l,left,a],[left,right,back],[right,r,a]] as const)
+      face(stone,[x0,y,b,.58],[x1,y,b,.58],[x1,y,end,.82],[x0,y,end,.82])
+    face(stone,[l,h,-23.25],[r,h,-23.25],[r,h,b],[l,h,b])
+  }else block(0,21.88,1.39,12.76,-1.62,-37.33,stone,true)
   for(const s of [-1,1])block(s*11.54,1.22,1.48,15.92,.17,-15,shade,true)
   wall(-47.5,-37.32,PI)
   ring(0,12.76,0,9.98,.08,.08,0x557483,32,0,PI,'dim')
@@ -54,7 +65,18 @@ export function createAsema(){
     block(0,14.83,16.38,16.61,.26,-.16,seam)
   }
   wall(-47.5,-12.1)
-  block(0,110.22,1.35,15.59,-.78,-24.76,stone,true)
+  if(openPublicHall){
+    // The original solid backing block crosses the middle of the real
+    // hall. Split only its face at the room's measured side-wall envelope;
+    // keep both wing masses, the bottom and the entire rear skin. The independent vault
+    // remains the visible outer roof.
+    const sides:[number,number]=[-12.20,11.42]
+    const a=110.22/2
+    block((-a+sides[0])/2,sides[0]+a,1.35,15.59,-.78,-24.76,stone,true)
+    block((a+sides[1])/2,a-sides[1],1.35,15.59,-.78,-24.76,stone,true)
+    block((sides[0]+sides[1])/2,sides[1]-sides[0],1.35,15.59,-24.70,-24.76,stone,true)
+    block((sides[0]+sides[1])/2,sides[1]-sides[0],1.35,4.12,-.78,-24.76,stone,true)
+  }else block(0,110.22,1.35,15.59,-.78,-24.76,stone,true)
   for(const s of [-1,1]){
     gallery(s*32.85,28.76,7,15.85,3.55)
     gallery(s*51.41,7.86,2,15.86,3.55)

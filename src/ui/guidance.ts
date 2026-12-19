@@ -1,8 +1,9 @@
+import {driverReadout} from '../core/driver-controls.js'
 import type {Session,SessionTraffic} from '../core/session.js'
 import type {ShiftSummary} from '../core/shift.js'
 import {displayService} from '../core/depot.js'
 import {interior} from '../core/stock.js'
-import {clock,kmh,clamp} from '../core/route.js'
+import {clock,clamp} from '../core/route.js'
 
 const metres=(d:number)=>d<999.5?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
 
@@ -44,10 +45,8 @@ export function journey(g:Session){
     else status='Next · '+metres(distance)
   }
   const action=g.interaction()
-  const speedKmh=kmh(speed),limit=drive?g.route.pose(t.s).limit:0
-  const over=drive&&speedKmh>limit+.5
-  const closing=drive&&!t.open&&t.doors>0
-  const locking=drive&&!t.open&&(closing||(t.interlock??0)>0)
+  const readout=driverReadout(speed,drive?g.route.pose(t.s).limit:0,t.open,drive?t.doors:0,drive?t.interlock??0:0)
+  const {closing,locking,limit}=readout,over=drive&&readout.over
   const doors=drive&&(here||t.doors>0||locking)
   const boarding=board?boardingDirection(g,board):null
   const nearby=!!near&&near.distance<11
@@ -73,7 +72,57 @@ export function journey(g:Session){
   }
   const onward=card?g.continuation():null
   return {card,onward,drive,walk,ride,here,near,nearby,board,boarding,line:shown.line,name:stop?.name??stop?.code,status,progress,
-    action,doors,closing,locking,warning,detail,limit,over,speed:Math.round(speedKmh),
+    action,doors,closing,locking,doorLabel:readout.label,warning,detail,limit,over,speed:readout.speed,
     terminal:!walk&&g.atEnd&&!locking&&!t.open,
     transfer:typeof action==='number'?'Sit · '+(action+1):action==='stand'?'Stand up':action==='take'?'Drive':'Step out'}
+}
+
+export function metroGuidance(g:import('../metro/journey.js').MetroJourney){
+  const t=g.train,drive=g.mode==='drive',ride=g.mode==='ride',walk=g.walking
+  const stop=t?.stop,here=stop!==undefined,index=stop??t?.next??g.index()
+  const station=g.route.stations[index]??g.station
+  const board=walk&&g.canBoard(true),lift=g.lift()
+  const readout=g.manualReadout
+  const terminal=g.canTurn||g.canChangeCab
+  const near=walk&&!g.aboveMappedPlatform&&!lift&&!board?g.next(g.nearerTrack()):undefined
+  const left=here&&t?Math.max(0,Math.ceil(g.seconds(t,stop))):0
+  const distance=t&&!g.turning?Math.max(0,(g.route.stops[index]?.s??t.s)-t.s):0
+  const previous=g.route.stops[index-1],target=g.route.stops[index]
+  const progress=walk?0:here?1:target&&previous?clamp(1-distance/(target.s-previous.s),0,1):0
+  const take=g.canTakeOver,exit=!g.crossing&&g.canAlight()
+  const action=lift?.label?'lift':exit?'exit':null
+  let status=station.sv,detail='',warning=''
+  if(walk){
+    if(lift)detail=lift.hint??''
+    else if(near)detail=near.trip.line+' '+near.trip.fi+' · '+clock(near.depart)
+  }else if(t){
+    if(g.turning){
+      const wait=g.shuntWait
+      status=g.canChangeCab?'Change ends':wait?'Departs in '+wait+' s':'Shunting'
+      detail='Tapiola · Turnback siding'
+      if(g.changingEnds){
+        status=g.crossing?'Cab access':take?'Return cab':'Return cab · '+metres(g.returnCabDistance)
+        detail=g.crossing||take?'':'Walk to the opposite end of the train'
+      }
+    }else if(g.crossing)status=drive?'Cab access':'Doorway'
+    else if(here){
+      const last=stop===g.route.stops.length-1
+      status=last?'Terminus':left?'Departs in '+left+' s':t.run.trip.fi
+      if(drive&&last&&!terminal){
+        if(g.turnbackGap){
+          status='Forward · '+g.turnbackGap.toFixed(2)+' m'
+          detail='Ease forward to the turnback mark'
+        }else detail=t.doors?'Step out, or close the doors':left?'Wait '+left+' s for departure':'Open the doors to step out'
+      }
+      if(ride&&!exit)detail='Walk to an open door to step out.'
+      if(ride&&!g.canReachCab&&!last)detail=g.needsFrontCar?'Board the front car from the platform to drive.':'Walk to the front of the train to drive.'
+    }else{
+      status='Next · '+metres(distance)
+      if(drive&&t.speed>1&&distance<t.speed*t.speed/2.5+t.speed*.8)warning='Brake for stop'
+    }
+  }
+  const transfer=lift?.label??'Step out'
+  return {drive,walk,ride,here,nearby:!!near,board,boarding:null,line:t?.run.trip.line??'M',name:station.fi,
+    status,progress,action,take,doors:drive&&here&&!g.crossing,locking:readout.locking,doorLabel:readout.label,
+    warning,detail,limit:readout.limit,over:readout.over,speed:readout.speed,terminal,transfer,card:null,onward:null}
 }

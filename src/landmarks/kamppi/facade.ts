@@ -4,6 +4,7 @@ import {Batch,type Point} from '../../view/mesh.js'
 export const steel=0x465059,ink=0x252c35,stone=0x797771,trim=0xb3bec0,
   blue=0x7696aa,smoke=0x4c6976,pearl=0xfff6dd,roof=0x687075
 export type Plan=[u:number,v:number]
+export const kamppiDLeaf={centre:41.001,half:1.96,bottom:10.318,top:13.17} as const
 
 export class Site {
   readonly shell=new Batch()

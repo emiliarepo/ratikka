@@ -1,5 +1,7 @@
+import {isTapiolaH,tapiolaH} from '../tapiola/h-route.js'
 import {runSpeed,walkSpeed,type WalkInput} from '../../core/stride.js'
 import {clamp} from '../../core/route.js'
+import {KompassWalk,kompassDoors,kompassStation} from '../central/kompass-walk.js'
 import type {MetroWalker} from '../journey.js'
 import {harbourMouth,harbourWall} from '../west/junction.js'
 import {resolveHallCollision} from './hall.js'
@@ -32,17 +34,30 @@ export class PassageWalk {
   private speed=0
   private sideLeg=false
   private finalStreet?:string
-  private readonly startOffset:number
+  private startOffset:number
+  private compass?:KompassWalk
 
-  constructor(readonly route:Layout,readonly entrance:string,readonly inbound:boolean,p:MetroWalker){
+  constructor(public route:Layout,public entrance:string,readonly inbound:boolean,p:MetroWalker,
+              private readonly localRoute?:(entrance:string)=>Layout|undefined,
+              private readonly steadyLook=false,
+              private readonly permittedKeilaStreet?:string){
     this.s=inbound?0:route.length
     const link=route.keila?.link??route.harbour
     this.sideLeg=!!(inbound&&link&&entrance===link.b)
-    const a=this.sideLeg?link!.side(0):route.sample(this.s)
+    const start=route.sample(this.s)
+    if(this.steadyLook&&inbound&&(route.keila||route.aalto||this.steadyHelma)){
+      const mouth=route.keila&&this.sideLeg?route.keila.link.side(0):start
+      if(!this.sideLeg||route.keila)
+        this.s=clamp((p.x-mouth.x)*Math.sin(mouth.bearing)-(p.z-mouth.z)*Math.cos(mouth.bearing),0,.25)
+    }
+    const a=this.sideLeg?link!.side(this.s):route.sample(this.s)
     this.offset=clamp((p.x-a.x)*Math.cos(a.bearing)+(p.z-a.z)*Math.sin(a.bearing),-.95,.95)
     this.startOffset=Math.abs(this.offset)
-    p.bearing=a.bearing+(inbound?0:Math.PI)
+    if(!this.freeKompass&&!this.steadyLook)p.bearing=a.bearing+(inbound?0:Math.PI)
   }
+  private get steadyHelma(){return this.steadyLook&&this.route.entrance===tapiolaH&&!!this.route.lift&&isTapiolaH(this.route.station)}
+  private get freeKompass(){return this.route.station.id===kompassStation&&this.localRoute!==undefined}
+  get inKompassitaso(){return !!this.compass}
   get remaining(){
     const keila=this.route.keila?.link,hub=keila??this.route.harbour
     if(hub&&this.sideLeg)return this.inbound?hub.sideLength-this.s+this.route.length-hub.gateS+(keila?.gateD??this.route.harbour!.gateZ):this.s
@@ -118,6 +133,20 @@ export class PassageWalk {
   }
   step(p:MetroWalker,input:WalkInput,dt:number){
     if(this.reached)return
+    if(this.compass){
+      const gate=this.compass.step(p,input,dt)
+      if(!gate)return
+      const next=gate==='metro'?this.route:this.localRoute?.(kompassDoors[gate==='A'?0:1])
+      if(!next)return
+      this.route=next;this.entrance=next.entrance
+      this.s=gate==='metro'?next.hall!.end+.003:next.flights[1].s+next.flights[1].run-.003
+      const a=next.sample(this.s)
+      this.offset=(p.x-a.x)*Math.cos(a.bearing)+(p.z-a.z)*Math.sin(a.bearing)
+      this.startOffset=Math.max(this.startOffset,Math.abs(this.offset))
+      this.speed=0
+      this.compass=undefined
+      return
+    }
     const lift=this.route.lift,trip=this.liftTrip
     if(lift&&trip){
       p.bearing+=(input.turn??0)*dt
@@ -132,7 +161,7 @@ export class PassageWalk {
         this.s=trip.to
         const now=this.route.sample(this.s)
         this.offset=trip.offset*Math.cos(old-now.bearing)
-        p.bearing+=Math.atan2(Math.sin(now.bearing-old),Math.cos(now.bearing-old))
+        if(!this.steadyHelma)p.bearing+=Math.atan2(Math.sin(now.bearing-old),Math.cos(now.bearing-old))
         this.liftTrip=undefined
       }
       return
@@ -153,6 +182,17 @@ export class PassageWalk {
     if(lift){
       if(this.s<=lift.top&&s>lift.top){s=lift.top;this.speed=0}
       if(this.s>=lift.bottom&&s<lift.bottom){s=lift.bottom;this.speed=0}
+    }
+    if(this.freeKompass){
+      const main=this.route.hall!.end
+      const side=this.route.flights[1].s+this.route.flights[1].run
+      if(this.s>=main&&s<main||this.s<=side&&s>side){
+        const gate=this.s>=main?'metro':this.entrance===kompassDoors[0]?'A':'B'
+        this.compass=new KompassWalk(this.route,p,gate)
+        this.s=(main+side)/2
+        this.speed=0
+        return
+      }
     }
     const b=this.route.sample(s)
     let offset=this.offset+pace*(forward*Math.sin(angle)+right*Math.cos(angle))*dt
@@ -214,11 +254,15 @@ export class PassageWalk {
     const nextHalf=halfAt(nextS)
     this.offset=clamp(resolved.offset,-nextHalf,cap(nextS,nextHalf))
     const q=this.route.sample(nextS,this.offset)
-    p.bearing+=q.bearing-a.bearing
-    const tilt=.62*Math.atan(q.slope)*Math.cos(angle)
-    const adjust=(tilt-this.tilt)*-Math.expm1(-4*dt)
-    p.pitch=clamp(p.pitch+adjust,-1.34,1.34)
-    this.tilt+=adjust
+    // Verified physical Aalto and Helmakuja walks preserve the player's
+    // heading and tilt; the rails and common hall still constrain motion.
+    if(!this.freeKompass&&!this.steadyHelma&&!(this.steadyLook&&this.route.aalto)){
+      p.bearing+=q.bearing-a.bearing
+      const tilt=.62*Math.atan(q.slope)*Math.cos(angle)
+      const adjust=(tilt-this.tilt)*-Math.expm1(-4*dt)
+      p.pitch=clamp(p.pitch+adjust,-1.34,1.34)
+      this.tilt+=adjust
+    }
     this.s=nextS
     p.x=q.x;p.y=q.y;p.z=q.z
     if(nextS===0&&distance<0){this.finalStreet=hub?.a;this.reached='street'}
@@ -254,7 +298,7 @@ export class PassageWalk {
       }
       this.s=clamp(S,0,link.sideLength)
       this.offset=d
-      if(S<=0&&travel<0){this.finalStreet=link.b;this.reached='street'}
+      if(S<=0&&travel<0&&(!this.permittedKeilaStreet||this.permittedKeilaStreet===link.b)){this.finalStreet=link.b;this.reached='street'}
     }else{
       const limit=link.gateD,l=link.sign
       const fromD=this.offset*l,toD=D*l
@@ -301,14 +345,16 @@ export class PassageWalk {
       const r=resolveHallCollision(plan.hall,s,d)
       this.s=clamp(r.s,0,plan.length)
       this.offset=r.offset
-      if(S<=0&&travel<0){this.finalStreet=link.a;this.reached='street'}
+      if(S<=0&&travel<0&&(!this.permittedKeilaStreet||this.permittedKeilaStreet===link.a)){this.finalStreet=link.a;this.reached='street'}
       if(S>=plan.length&&travel>0)this.reached='platform'
     }
     const q=this.sideLeg?link.side(this.s,this.offset):plan.sample(this.s,this.offset)
-    p.bearing+=Math.atan2(Math.sin(q.bearing-a.bearing),Math.cos(q.bearing-a.bearing))
-    const tilt=.54*Math.atan(q.slope)*Math.cos(angle),dy=(tilt-this.tilt)*-Math.expm1(-4*dt)
-    p.pitch=clamp(p.pitch+dy,-1.34,1.34)
-    this.tilt+=dy
+    if(!this.steadyLook){
+      p.bearing+=Math.atan2(Math.sin(q.bearing-a.bearing),Math.cos(q.bearing-a.bearing))
+      const tilt=.54*Math.atan(q.slope)*Math.cos(angle),dy=(tilt-this.tilt)*-Math.expm1(-4*dt)
+      p.pitch=clamp(p.pitch+dy,-1.34,1.34)
+      this.tilt+=dy
+    }
     Object.assign(p,pointPosition(q))
   }
   private stepSide(p:MetroWalker,input:WalkInput,dt:number){

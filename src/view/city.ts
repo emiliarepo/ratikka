@@ -1,10 +1,13 @@
+import {itisBallastRenderPlants,itisBallastTerrainFragment,type ItisBallastMode} from '../metro/itakeskus/ballast-view.js'
 import {hydrate} from '../core/spatial.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../metro/east-access/contract.js'
 import type {EasternScene} from '../metro/east-access/scene.js'
 import {createEastTracks} from '../metro/east/tracks.js'
 import type {createBranchLining} from '../metro/east/branch-lining.js'
 import {eastShells,fitEastTile} from '../metro/east-access/masks.js'
-import {isTapiolaH} from '../metro/tapiola/h-route.js'
+import {createTapiola} from '../metro/tapiola/index.js'
+import {fitsHApproach,hApproachCell} from '../metro/tapiola/h-approach.js'
+import {H_HALL_Y,H_POINT,isTapiolaH} from '../metro/tapiola/h-route.js'
 import {helmakujaDeck} from '../metro/tapiola/h-deck.js'
 import {AALTO} from '../metro/aalto/layout.js'
 import {KEILANIEMI,keilaReplacementIds} from '../metro/keilaniemi/geometry.js'
@@ -18,6 +21,7 @@ import {createRata} from '../rata/index.js'
 import {createRedi,replacedWays} from '../landmarks/redi/index.js'
 import {createKalasatama} from '../metro/kalasatama/index.js'
 import {createKulosaari} from '../metro/kulosaari/index.js'
+import {kulosaariPavedIslandTerrain} from '../metro/kulosaari/island-ground-render.js'
 import type {Station} from '../metro/stations/index.js'
 import type {Direction} from '../metro/bore/alignment.js'
 import {createTripla} from '../landmarks/tripla/index.js'
@@ -26,7 +30,7 @@ import {addVallila} from '../vallila/index.js'
 import {addPassageLights} from '../jokeri/passages.js'
 import {addKansi} from '../kansi/index.js'
 import {createHalli} from '../landmarks/halli/index.js'
-import {kaisaMesh} from '../landmarks/kaisa/index.js'
+import {kaisaMesh,vuorikatuLegacyCover} from '../landmarks/kaisa/index.js'
 import {createPiers} from '../piers/index.js'
 import {createAteneum} from '../landmarks/ateneum/index.js'
 import {createTori} from '../landmarks/tori/index.js'
@@ -146,6 +150,7 @@ export class CityView {
   kulosaari?:ReturnType<typeof createKulosaari>
   tripla?:ReturnType<typeof createTripla>
   tapiola?:ReturnType<typeof helmakujaDeck>
+  tapiolaRoom?:ReturnType<typeof createTapiola>
   readonly east?:EasternScene
   readonly eastTrack?:ReturnType<typeof createEastTracks>
   readonly eastLining?:ReturnType<typeof createBranchLining>
@@ -177,7 +182,11 @@ export class CityView {
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
   constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,weather:Sky,quality:Quality=1,mobile=false,
-    metro?:{directions:readonly Direction[];stations:readonly Station[]}){
+    metro?:{directions:readonly Direction[];stations:readonly Station[]},
+    stationCut?:(x?:number,z?:number,size?:number)=>string,stationShells:readonly string[]=[],
+    private readonly fitStreetTile?:(tile:Tile)=>Promise<Tile>,openUniversityA=false,openUniversityF=false,railwayHall=false,kalaStreetA=false,kalaNorthLift=false,kamppiD=false,
+    nearTerrainFragment?:(x:number,z:number,size:number)=>string,kalaSouthLift=false,private readonly itisBallastVisual?:ItisBallastMode,private readonly itisPlatformPlantVisual=false,kulosaariNative=false,
+    private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false){
     const daylight=!!metro?.directions[0].surface
     this.scene=scene
     this.meta=meta
@@ -191,6 +200,7 @@ export class CityView {
     this.ground.piers=this.piers
     const expanded=!!paths.routes?.['15-0']&&!!paths.routes['15-1']
     this.replacements=cityReplacements(expanded)
+    if(stationShells.length)this.replacements=new Set([...this.replacements,...stationShells])
     if(metro?.stations.some(s=>s.id===KEILANIEMI))
       this.replacements=new Set([...this.replacements,...keilaReplacementIds])
     if(metro?.stations.some(s=>s.id===AALTO))
@@ -214,19 +224,22 @@ export class CityView {
     this.halli=createHalli()
     this.ground.halli=this.halli
     this.university=campus(mobile,()=>{
-      const model=createYliopisto()
-      if(paths.kaisa)model.group.add(kaisaMesh(paths.kaisa))
+      const model=createYliopisto(openUniversityA)
+      if(paths.kaisa){
+        const cover=openUniversityF?vuorikatuLegacyCover(paths.kaisa):undefined
+        model.group.add(kaisaMesh(cover?paths.kaisa.filter(part=>!cover.has(part)):paths.kaisa))
+      }
       return model
     })
     this.square=[createAteneum(),createTori()]
-    this.terminus=createTerminus(paths.yard,quality,mobile)
+    this.terminus=createTerminus(paths.yard,quality,mobile,railwayHall)
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
     this.layers={terrain,buildings,landmarks,trees,bridges,objects}
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
-    this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli)
+    this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli,kamppiD)
     this.jokeri=createJokeriSites(expanded)
     this.aalto=createAalto(expanded)
     this.neighbours=createJokeriNeighbours(expanded,mobile?0:quality)
@@ -236,25 +249,36 @@ export class CityView {
     if(this.east)this.layers.landmarks.add(this.east.group)
     if(this.eastTrack)this.layers.landmarks.add(this.eastTrack.group)
     if(this.eastLining)this.layers.landmarks.add(this.eastLining.group)
-    if(metro&&'helmakuja' in metro&&metro.helmakuja&&metro.stations.some(isTapiolaH)){
-      const deck=this.tapiola=helmakujaDeck()
+    const hStation=metro?.stations.find(isTapiolaH)
+    if(hStation&&metro&&'helmakuja' in metro&&metro.helmakuja){
+      const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
+      const connected=(connectApprovedHelmakuja||local)&&fitsHApproach(metro)
+      const deck=this.tapiola=helmakujaDeck(connected,()=>this.ground.tiles.has(hApproachCell))
+      if(connected){
+        const room=this.tapiolaRoom=createTapiola(hStation,quality?'high':'light',
+          {platform:hStation.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1},true,connectApprovedHelmakuja)
+        room.group.name='Tapiola · signed Helmakuja vestibule, lift, hall and island'
+        this.layers.landmarks.add(room.group)
+      }
       this.ground.tapiola=deck
       this.layers.bridges.add(deck.group)
     }
+    let kuloIsland:ReturnType<typeof kulosaariPavedIslandTerrain>
     if(paths.pasila){
       this.pasila=createPasilansilta(paths,weather)
       if(!this.pasila)throw Error('Missing compiled Pasila deck')
       this.ground.pasila=this.pasila
       this.rata=createRata(paths,true)
       this.ground.rata=this.rata??undefined
-      this.redi=this.ground.redi=createRedi(daylight)
+      this.redi=this.ground.redi=createRedi(daylight,kalaStreetA,kalaNorthLift,kalaSouthLift,extendedRedi)
       if(daylight){
-        this.kalasatama=createKalasatama(quality?'high':'light')
+        this.kalasatama=createKalasatama(quality?'high':'light',kalaStreetA,extendedRedi)
         this.layers.landmarks.add(this.kalasatama.group)
         const island=metro?.stations.find(s=>s.id==='1000108')
         if(island){
-          this.kulosaari=createKulosaari(island,quality?'high':'light')
+          this.kulosaari=createKulosaari(island,quality?'high':'light',kulosaariNative)
           this.layers.landmarks.add(this.kulosaari.group)
+          if(kulosaariNative)kuloIsland=kulosaariPavedIslandTerrain(island)
         }
       }
       this.tripla=this.ground.tripla=createTripla(paths.pasila.rows)
@@ -265,15 +289,19 @@ export class CityView {
       addPassageLights(this.crossings.root,paths)
       addKanava(this.crossings.root,paths)
       addKansi(this.crossings.root,paths)
-      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta,daylight,metro?.directions)
+      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta,daylight,metro?.directions,kulosaariNative)
       if(this.ground.junatie){
         this.junatie=createJunatie(this.ground.junatie)
         this.crossings.root.add(this.junatie.group)
       }
     }
     const approach=this.eastTrack?.westFormation,prior=this.metrosilta?.terrainCut
-    this.terrain=terrainKit(meta,horizon,weather,approach?
-      (x,z,size)=>(prior?.(x,z,size)??'')+approach.cut(x,z,size):prior,approach?.cut())
+    const hertsiFragment=this.east?.hertsiTerrainFragment,itisFragment=!!this.itisBallastVisual&&!!atlas
+    this.terrain=terrainKit(meta,horizon,weather,approach||stationCut?
+      (x,z,size)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??''):prior,
+      (approach?.cut()??'')+(stationCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
+        (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
+          (itisFragment?itisBallastTerrainFragment(x,z,size,this.itisBallastVisual):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment)
     this.layers.terrain.add(this.terrain.distant)
     if(this.piers)this.layers.bridges.add(this.piers.group)
     for(const g of [
@@ -357,10 +385,15 @@ export class CityView {
       const next=this.loadQueue.shift()
       if(!next)break
       const {key}=next
-      const bytes=eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
-      const task=(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key)).then(tile=>{
-        if(this.desired.has(key))this.loaded.set(key,fitEastTile(tile,this.eastAtlas))
-      }).catch(e=>{this.failed.add(key);console.error(key,e)}).finally(()=>{
+      const bytes=this.scopedTileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
+      const task=(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key)).then(async raw=>{
+        const tile=fitEastTile(raw,this.eastAtlas)
+        const fitted=this.fitStreetTile?await this.fitStreetTile(tile):tile
+        if(this.desired.has(key))this.loaded.set(key,fitted)
+      }).catch(e=>{
+        if(this.desired.has(key))this.failed.add(key)
+        console.error(key,e)
+      }).finally(()=>{
         this.pending.delete(key)
         this.pump()
       })
@@ -414,12 +447,14 @@ export class CityView {
   grow(tile:Tile,level:Quality){
     // Use the same billboard at every resident LOD and in the horizon.
     // In near tiles, fade from it to detailed crowns continuously per tree.
-    const tall=tile.plants.filter(item=>item[3]>=2.2)
+    const plants=this.itisBallastVisual&&this.eastAtlas?
+      itisBallastRenderPlants(tile,this.itisPlatformPlantVisual,this.itisBallastVisual):tile.plants
+    const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&this.lod().high>34
     const groups=tall.length?[this.flora.makeTile(tall,2,blended)]:[]
     if(blended&&tall.length)groups.push(this.flora.makeTile(tall,0,true))
     if(level<2){
-      const small=tile.plants.filter(item=>item[3]<2.2)
+      const small=plants.filter(item=>item[3]<2.2)
       if(small.length)groups.push(this.flora.makeTile(small,2,'small'))
     }
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
@@ -461,6 +496,7 @@ export class CityView {
     freezeStatic(this.zoo.group)
   }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false){
+    this.failed.clear()
     this.select(p.x,p.z,p.tx,p.tz)
     this.terminus.prepare(p)
     this.university.prepare(p)
@@ -481,6 +517,10 @@ export class CityView {
   }
   update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false){
     const p=camera.position
+    if(this.tapiolaRoom){
+      const active=this.tapiolaRoom.group.visible=Math.hypot(p.x-H_POINT[0],p.z-H_POINT[2])<180&&p.y<25
+      if(active)this.tapiolaRoom.update(ctx.time)
+    }
     this.east?.visible(p)
     this.east?.animate(ctx.time)
     this.eastTrack?.update(p)

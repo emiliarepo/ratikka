@@ -195,7 +195,7 @@ export class Neighbours{
     this.motorway=createItavayla(city.ground.junatie)
     if(this.motorway)this.group.add(this.motorway.group)
   }
-  update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point){
+  update(game:StreetGame&{metroSurfaceActive?:boolean},ctx:StreetTime,eye:T.Camera,fwd:Point){
     lamp.emissiveIntensity=ctx.night*2.7
     const focus=eye.position,clock=game.clock
     this.motorway?.update(clock,ctx.night,focus)
@@ -216,7 +216,7 @@ export class Neighbours{
       const dx=pose.x-focus.x,dz=pose.z-focus.z
       if(dx*dx+dz*dz<340*340)corridors.push({...pose,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors})
     }
-    if(game.mode!=='walk'){
+    if(game.mode!=='walk'&&!game.metroSurfaceActive){
       const {s,speed,doors,doorSide,flip,open}=game.train
       const until='until' in game.train?game.train.until:undefined
       trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip,open,until,player:true})
@@ -224,7 +224,7 @@ export class Neighbours{
       corridors.push({...pose,key:game.key,s,flip,speed,doors})
     }
     // Feed the whole approach to crossing pedestrians before applying draw limits.
-    const actors=this.traffic?.update({dt:game.mode==='menu'&&elapsed>0&&elapsed<=1?elapsed:0,
+    const actors=this.traffic?.update({dt:game.mode==='menu'&&!game.metroSurfaceActive&&elapsed>0&&elapsed<=1?elapsed:0,
       focus,trams:corridors,limit:Infinity})??[]
     this.roadUsers=actors
     const cars=[],cycles=[]
@@ -250,11 +250,13 @@ export class Neighbours{
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){
       const c=corridors[i]
-      this.threats.push({x:c.x,z:c.z,speed:c.speed,radius:5.5})
+      this.threats.push({x:c.x,y:c.y,z:c.z,speed:c.speed,radius:5.5})
     }
     if(game.walker&&game.mode==='walk'){
-      this.threats.push({x:game.walker.x,z:game.walker.z,speed:game.pace,radius:1.4})
+      this.threats.push({x:game.walker.x,y:game.walker.y,z:game.walker.z,speed:game.pace,radius:1.4})
     }
+    for(const a of this.cars)if(a.speed>1)this.threats.push({x:a.x,y:a.y,z:a.z,speed:a.speed,radius:2.4})
+    for(const p of this.people)if(p.speed>.3&&!p.aboard)this.threats.push({x:p.x,y:p.y,z:p.z,speed:p.speed,radius:.9})
     this.wildlife.update({
       dt:elapsed>0&&elapsed<=1?elapsed:0,
       clock,

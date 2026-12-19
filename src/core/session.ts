@@ -1,10 +1,11 @@
-import {aisle,openAtRest,sideOf,cabEnd,beside} from '../interior/index.js'
+import {aisle,openAtRest,sideOf,cabEnd,beside,walkingThroughDoor} from '../interior/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,type Stock} from './stock.js'
 import * as cityArtic from '../x34/interior.js'
 import * as pub from '../sparakoff/interior.js'
 import * as valmet from '../valmet/interior.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
 import {Separation,drive,spacing,turnbackOccupied} from './separation.js'
+import type {StreetSurface} from './spatial.js'
 import {stepWalker} from './stride.js'
 import {displayService} from './depot.js'
 import {ShiftTracker,type ShiftSummary} from './shift.js'
@@ -29,12 +30,17 @@ export interface Continuation {
   how:string
 }
 export type JourneyMode='walk'|'ride'|'drive'
+
+/** Identity, not a copied timetable or a synthetic pedestrian. Only the
+ * owner which began this Stage surface clock can advance or release it. */
+export type MetroSurfaceLease=Readonly<{kind:'metro-manual-surface-clock'}>
 export type TrainView='cab'|'saloon'|'aisle'|'exterior'|'chase'|'front'
 export type JourneyView=TrainView|'walk'|'follow'
 export type JourneyInput=DriveInput & WalkInput
 export type JourneyTable=Timetable & TrafficTable
 export interface Pedestrian extends Position,Rider {}
 export interface JourneyGround extends PlatformGround,WalkGround<Pedestrian> {
+  passageSurface?:StreetSurface
   spawn(x:number,z:number,radius:number):Position|null
 }
 
@@ -225,6 +231,9 @@ const zero=()=>({x:0,z:0})
 export class Session{
   stock:Stock='x54'
   private assignment?:Assignment
+  private metroSurface?:{owner:MetroSurfaceLease;previous:{
+    clock:number;rate:number;separation:Separation;elapsed:number;traffic:SessionTraffic[]
+  }}
   routes:Routes
   table:JourneyTable
   ground?:JourneyGround
@@ -292,6 +301,7 @@ export class Session{
   }
   get interior(){return interior(this.stock)}
   get route(){return this.routes[this.key]}
+  get metroSurfaceActive(){return this.metroSurface!==undefined}
   get walking(){return this.mode==='walk'}
   get standing(){return this.mode==='ride'&&this.view==='aisle'}
   get seated(){return this.mode==='ride'&&this.view==='saloon'}
@@ -335,11 +345,18 @@ export class Session{
     const s=this.train.s
     return !this.walking&&!this.ride?.run.next&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
   }
-  start({mode,key,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,queue,rider}:StartOptions){
+  start(options:StartOptions){
+    this.begin(options)
+  }
+  startOnFoot(time:number,person:Pedestrian,previous?:Extract<SessionSave,{mode:'walk'}>){
+    this.begin({key:this.key,...previous,mode:'walk',view:'walk',time},person)
+  }
+  private begin({mode,key,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,queue,rider}:StartOptions,supported?:Pedestrian){
     if(!knownRoute(key,this.routes)||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
     index=clamp(index|0,0,mode==='ride'?route.serviceCount-2:route.stops.length-1)
     const fromTitle=this.mode==='menu'
+    this.cancelMetroSurface()
     // A map jump to a live tram keeps that session's delayed chart.
     if(!queue&&rideId&&time===this.clock)queue=this.separation.save()
     this.key=key
@@ -410,10 +427,10 @@ export class Session{
       const look:Horizontal & Partial<Pedestrian>=point??stopPoint(route,index)
       // A deliberately selected raised H approach stays on the verified
       // deck. Ordinary map pins still select terrain at the given x/z.
-      const deck=point&&finite(point.y)?this.ground?.surface(point.x,point.z,point.y):null
-      const p=(deck?.kind==='helmakuja'||deck?.kind==='metro-access')&&!deck.blocked?{x:look.x,y:deck.y,z:look.z}:this.ground?.spawn(look.x,look.z,point?51:7)
+      const deck=!supported&&point&&finite(point.y)?this.ground?.surface(point.x,point.z,point.y):null
+      const p=supported??((deck?.kind==='helmakuja'||deck?.kind==='metro-access')&&!deck.blocked?{x:look.x,y:deck.y,z:look.z}:this.ground?.spawn(look.x,look.z,point?51:7))
       if(!p)throw Error('Choose a point on land, closer to the tram line.')
-      this.walker={...p,bearing:look.bearing??0,pitch:look.pitch??-.048}
+      this.walker=supported??{...p,bearing:look.bearing??0,pitch:look.pitch??-.048}
       this.view=view==='follow'?'follow':'walk'
       this.train=still()
     }
@@ -427,18 +444,18 @@ export class Session{
     if(mode==='ride')this.train=this.sample()
     this.advanceRoads(0)
   }
-  private advanceRoads(dt:number){
+  private advanceRoads(dt:number,metroFocus?:Horizontal){
     if(!this.roads)return
     const trams:(Car & {flip?:boolean;doors?:number})[]=[]
     for(const t of this.traffic){
       if(t.uid===this.controlled||t.uid===this.displaced)continue
       trams.push(t.stock?t:{key:t.key,uid:t.uid,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,stock:'x54'})
     }
-    if(!this.walking){
+    if(!this.walking&&!metroFocus){
       const {s,speed,flip}=this.train
       trams.push({key:this.key,uid:this.controlled??'own',s,speed,flip,doors:this.train.doors,stock:this.stock})
     }
-    this.roads.advance(dt,trams,this.pose)
+    this.roads.advance(dt,trams,metroFocus??this.pose)
   }
   follow(entry:Ride,view:JourneyView){
     if(this.clock!==this.separation.time)this.separation=new Separation(this.table,this.clock)
@@ -676,8 +693,107 @@ export class Session{
     this.refresh()
     return true
   }
+  /** Fresh normal Drive may borrow the original title Stage only before a
+   * street trip is active. The timetable/road world starts at the actual
+   * selected cab time and looks from its real eye; there is no tram or
+   * pedestrian body for the Metro controller to create. */
+  beginMetroSurface(clock:number,focus:Horizontal):MetroSurfaceLease|undefined{
+    if(this.mode!=='menu'||this.metroSurface||this.walker||this.controlled||this.displaced||this.parked||this.ride||
+       !finite(clock)||!Number.isSafeInteger(Math.trunc(clock/STEP))||!finite(focus.x)||!finite(focus.z))return
+    const owner=Object.freeze({kind:'metro-manual-surface-clock' as const})
+    const {clock:oldClock,rate,separation,elapsed,traffic}=this
+    const previous={clock:oldClock,rate,separation,elapsed,traffic}
+    try{
+      this.clock=clock
+      this.rate=1
+      this.separation=new Separation(this.table,clock)
+      this.elapsed=0
+      this.roads?.begin?.()
+      this.refresh()
+      this.advanceRoads(0,focus)
+    }catch(error){
+      Object.assign(this,previous)
+      throw error
+    }
+    this.metroSurface={owner,previous}
+    return owner
+  }
+  stepMetroSurface(owner:MetroSurfaceLease,clock:number,focus:Horizontal){
+    if(this.metroSurface?.owner!==owner||this.mode!=='menu'||!finite(clock)||!finite(focus.x)||!finite(focus.z)||
+       clock<this.clock||clock-this.clock>.5)return false
+    const start=this.clock,span=clock-start,n=Math.ceil(span/.05)
+    try{
+      for(let i=1;i<=n;i++){
+        const target=i===n?clock:start+i*span/n,dt=target-this.clock
+        this.clock=target
+        this.elapsed+=dt
+        this.refresh()
+        this.advanceRoads(dt,focus)
+      }
+    }catch(error){
+      this.cancelMetroSurface()
+      throw error
+    }
+    return true
+  }
+  /** Finish the already admitted terminal walk without rolling back to
+   * the unrelated title clock. The caller owns the exact Stage camera,
+   * mounted station, open sill and island contact; this is only the
+   * one-shot state transfer for the live session. */
+  ownsMetroSurface(owner:MetroSurfaceLease){return this.metroSurface?.owner===owner}
+  completeMetroSurfaceWalk(owner:MetroSurfaceLease,clock:number,walker:Pedestrian,velocity:Horizontal){
+    if(this.metroSurface?.owner!==owner||this.mode!=='menu'||this.walker||this.controlled||
+       this.displaced||this.parked||this.ride||this.rate!==1||this.clock!==clock||
+       ![clock,walker.x,walker.y,walker.z,walker.bearing,walker.pitch,velocity.x,velocity.z].every(finite))
+      return false
+    this.metroSurface=undefined
+    this.mode=this.view='walk'
+    this.walker=walker
+    Object.assign(this.velocity,velocity)
+    return true
+  }
+  releaseMetroSurface(owner:MetroSurfaceLease){
+    if(owner!==this.metroSurface?.owner)return false
+    this.cancelMetroSurface()
+    return true
+  }
+  cancelMetroSurface(){
+    const room=this.metroSurface
+    if(!room)return
+    this.metroSurface=undefined
+    Object.assign(this,room.previous)
+  }
+  // The neighbouring walk owns input and contact. Keep this very surface
+  // session (and its parked vehicle, separation and road actors) running
+  // against the shared clock, without stepping footsteps a second time.
+  shareWalk(clock:number,point?:Pedestrian,velocity?:Horizontal,focus?:Horizontal){
+    if(!this.walking||!this.walker||!Number.isFinite(clock)||clock<this.clock)return false
+    if(point)Object.assign(this.walker,point)
+    if(velocity)Object.assign(this.velocity,velocity)
+    const span=clock-this.clock
+    if(!span)return true
+    if(span>.5){
+      // A timetable jump (wait/skip) resamples in the same separation
+      // manager; do not make a single oversized road or parked-cab step.
+      this.clock=clock
+      this.elapsed+=span
+      this.refresh()
+      this.advanceRoads(0,focus)
+      return true
+    }
+    const n=Math.ceil(span/.05), start=this.clock
+    for(let i=1;i<=n;i++){
+      const target=i===n?clock:start+i*span/n,dt=target-this.clock
+      this.clock=target
+      this.parked?.cab.step(dt)
+      this.refresh()
+      this.advanceRoads(dt,focus)
+    }
+    return true
+  }
   stride(dt:number,input:WalkInput){
     if(!this.walker||!this.ground)throw Error('Missing walking surface')
+    this.ground.passageSurface?.advanceStreetLifts?.(this.walker,dt)
     this.meters+=stepWalker(this.walker,this.velocity,input,dt,this.ground)
   }
   advance(real:number,input:JourneyInput={}){
@@ -726,9 +842,10 @@ export class Session{
       const entry=this.boardable()
       if(entry&&!entry.parked){
         const door=interior(entry.stock).entrance(this.routes[entry.key],entry,this.walker)
-        if(door&&door.out<1.54&&Math.abs(door.along)<door.d.width/2-.17){
-          const {yaw,side}=door.d
-          if((this.velocity.x*Math.cos(yaw)-this.velocity.z*Math.sin(yaw))*side<-.05)this.board(entry)
+        if(door){
+          const {yaw,side,width}=door.d
+          const outward=(this.velocity.x*Math.cos(yaw)-this.velocity.z*Math.sin(yaw))*side
+          if(walkingThroughDoor(door.out,door.along,width/2,outward))this.board(entry)
         }
       }
     }
@@ -743,6 +860,7 @@ export class Session{
     }
     const off:OffService={rider:null,rideId:undefined,offset:undefined}
     if(mode==='walk'&&walker&&!isTrainView(view)){
+      if(this.ground?.passageSurface?.canSave?.(walker)===false)return null
       return {...base,...off,mode,view,point:{...walker},manual:null,
         parked:parked?{key:parked.key,number:parked.number,cab:parked.cab.save()}:null}
     }

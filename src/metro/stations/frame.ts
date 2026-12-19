@@ -55,6 +55,37 @@ export function stationFrame(station:Station){
   return {length,half,world,local,centre:world([length/2,0,0])}
 }
 
+export const kamppiWestEnd=-51.04
+export const kamppiWestInset=(x:number)=>1.13*(Math.min(0,x)/kamppiWestEnd)**2
+
+export function stationRoom(station:Station){
+  const packed=stationFrame(station)
+  const extend=(frame:ReturnType<typeof stationFrame>,x:number)=>{
+    const west=(s:number)=>frame.world([x,0,s*frame.half(x)])
+    return {...station,platform:[west(1),station.platform[1],station.platform[2],west(-1)]}
+  }
+  if(station.id==='1000101'&&packed.length<135){
+    const shell=extend(packed,packed.length-135)
+    return {shell,frame:stationFrame(shell)}
+  }
+  if(station.id==='1000105'||station.id==='1000106'){
+    // The boarding polygon stops before the north lifts. The bore portals and island share their end wall.
+    const end=station.id==='1000105'?143.73:135
+    const north=(side:number)=>packed.world([end,0,side*packed.half(end)])
+    const shell={...station,platform:[station.platform[0],north(1),north(-1),station.platform[3]]}
+    return {shell,frame:stationFrame(shell)}
+  }
+  if(station.id==='1000102'){
+    const world=([x,y,z]:Point)=>{
+      const inset=kamppiWestInset(x)*Math.min(1,Math.max(0,(-z-8.4)/8.54))
+      return packed.world([x,y,z+inset])
+    }
+    const frame={...packed,world}
+    return {shell:extend(frame,kamppiWestEnd),frame}
+  }
+  return {shell:station,frame:packed}
+}
+
 interface Enclosure {
   floor:number
   roof?:{height:number;half:(x:number)=>number}
@@ -63,18 +94,27 @@ interface Enclosure {
 export class Batch {
   private positions:number[]=[]
   private panels:number[]=[]
+  private polished=false
+  static platformFloor(world:(p:Point)=>Point,map:Texture,projectUV?:(p:Point)=>[number,number]){
+    const batch=new Batch(world,map,undefined,projectUV)
+    batch.polished=true
+    return batch
+  }
   private colors:number[]=[]
   private uv:number[]=[]
   private indices:number[]=[]
-  constructor(private world:(p:Point)=>Point,private map?:Texture,private enclosure?:Enclosure){}
-  quad(a:Point,b:Point,c:Point,d:Point,color:number,light=[1,1,1,1],u=1,v=1,offset=0){
-    const i=this.positions.length/3,base=new Color(color)
+  constructor(private world:(p:Point)=>Point,private map?:Texture,private enclosure?:Enclosure,
+              private projectUV?:(p:Point)=>[number,number]){}
+  quad(a:Point,b:Point,c:Point,d:Point,color:number|readonly [number,number,number,number],light=[1,1,1,1],u=1,v=1,offset=0,startU=0){
+    const i=this.positions.length/3,base=new Color(typeof color==='number'?color:0)
     if(!this.map)this.panels.push(this.indices.length)
     for(const [j,p] of [a,b,c,d].entries()){
       this.positions.push(...p)
+      if(typeof color!=='number')base.setHex(color[j])
       this.colors.push(base.r*light[j],base.g*light[j],base.b*light[j])
     }
-    this.uv.push(0,offset,u,offset,u,v+offset,0,v+offset)
+    if(this.projectUV)for(const p of [a,b,c,d])this.uv.push(...this.projectUV(p))
+    else this.uv.push(startU,offset,u,offset,u,v+offset,startU,v+offset)
     this.indices.push(i,i+1,i+2,i,i+2,i+3)
   }
   box(x:number,y:number,z:number,w:number,h:number,depth:number,color:number){
@@ -92,8 +132,10 @@ export class Batch {
     }
     if(y!==this.enclosure?.floor)this.quad(a,c,d,e,color,[.36,.36,.36,.36])
   }
-  finish(group:Group){
-    const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false})
+  finish(group:Group,opacity=1){
+    const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,
+      transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
+    if(this.polished)material.userData.platformFloor=true
     const p=this.positions
     // Resolve shared faces before the island's taper or track curvature separates their vertices.
     const geometry=panelGeometry({p,c:this.colors,i:this.indices,project:this.world},this.panels,material)??new BufferGeometry()

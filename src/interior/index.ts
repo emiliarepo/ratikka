@@ -58,22 +58,28 @@ export function aisle(z=0,bearing=0,pitch=-.105,x=0):Rider{
 export function beside(p:{z:number},side:number){
   return doors.find(d=>d.side===side&&Math.abs(p.z-d.z)<d.width/2-.17)
 }
-const corridor:WalkGround<Walker>={
-  move(p,dx,dz){
-    const z=clamp(p.z+dz,-limit,limit),x=p.x+dx
-    if(Math.abs(x)>.14&&!beside({z},Math.sign(x))){
-      // Slide around the vestibule rail when turning into the narrow aisle.
-      if(dz&&Math.abs(p.x)>.14){
-        p.x=Math.sign(p.x)*Math.max(.14,Math.abs(p.x)-Math.abs(dz))
+export function aisleFloor(length:number,clearance:number,edge:number,vestibule:(z:number,x:number)=>boolean):WalkGround<Walker>{
+  return {move(p,dx,dz){
+    const z=clamp(p.z+dz,-length,length),x=p.x+dx
+    const width=vestibule(z,x)?edge:clearance
+    if(Math.abs(x)>width){
+      if(!dz)return false
+      if(Math.abs(p.x)>width){
+        p.x=Math.sign(p.x)*Math.max(width,Math.abs(p.x)-Math.abs(dz))
         return true
       }
-      return false
     }
-    p.x=clamp(x,-1,1)
+    p.x=clamp(x,-width,width)
     p.z=z
     return true
-  }
+  }}
 }
+const corridor=aisleFloor(limit,.14,1,(z,x)=>!!beside({z},Math.sign(x)))
+
+export function walkingThroughDoor(distance:number,along:number,halfWidth:number,speed:number){
+  return distance<1.54&&Math.abs(along)<halfWidth-.17&&speed<-.05
+}
+
 export function stride(p:Walker,velocity:Horizontal,input:WalkInput,dt:number){
   stepWalker(p,velocity,input,dt,corridor)
 }

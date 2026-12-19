@@ -1,3 +1,4 @@
+import {reflectFloor,drawReflection} from './reflection.js'
 import * as T from 'three'
 import {paving,glazing} from './shaders.js'
 import type {Sky,Season,Weather} from '../view/weather.js'
@@ -107,19 +108,8 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
       list.push(obj)
     }
     if(body)list.push(...body)
-    const previous=display.getRenderTarget(),face=display.getActiveCubeFace(),mip=display.getActiveMipmapLevel()
-    const shadow=display.shadowMap,auto=shadow.autoUpdate,needs=shadow.needsUpdate
-    try{
-      shadow.autoUpdate=shadow.needsUpdate=false
-      display.setRenderTarget(target)
-      display.render(pass,eye)
-      source.last=tick
-    }finally{
-      list.length=0
-      display.setRenderTarget(previous,face,mip)
-      shadow.autoUpdate=auto
-      shadow.needsUpdate=needs
-    }
+    drawReflection(display,pass,eye,target)
+    source.last=tick
   }
 
   function carData(car:Car):CarData{
@@ -219,18 +209,7 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
           Math.abs(camera.quaternion.dot(lastRotation))<.995)))){
         streetEye.copy(p)
         lastRotation.copy(camera.quaternion)
-        eye.copy(camera,false)
-        eye.position.y=2*floor-p.y
-        camera.getWorldDirection(direction)
-        direction.y*=-1
-        eye.up.set(0,1,0).applyQuaternion(camera.quaternion)
-        eye.up.y*=-1
-        eye.lookAt(aim.copy(eye.position).add(direction))
-        // Reflection reverses handedness. Flip the asymmetric horizontal
-        // frustum too, leaving some room for motion between refreshes.
-        const m=eye.projectionMatrix.elements
-        m[0]*=.89;m[5]*=.89;m[8]*=-1
-        eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
+        reflectFloor(camera,eye,floor)
         draw(street,high?384:288,high?216:162,nearest&&!inside?carData(nearest).body:null)
         drewStreet=true
       }

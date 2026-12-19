@@ -197,7 +197,7 @@ export class Fleet{
     }
   }
   update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false,deferSpawn=false){
-    const inCar=game.mode==='drive'||game.mode==='ride'||game.mode==='menu'
+    const inCar=!game.metroSurfaceActive&&(game.mode==='drive'||game.mode==='ride'||game.mode==='menu')
     this.player.group.visible=inCar
     this.passengers.length=0
     if(inCar){
@@ -235,7 +235,7 @@ export class Fleet{
         this.visible.push({entry,train,pos,dist})
         continue
       }
-      const detail=dist<100*100&&game.mode==='walk'?'high':'low'
+      const detail=dist<100*100&&(game.mode==='walk'||game.metroSurfaceActive)?'high':'low'
       const stock=entry.stock??'x54'
       const key=detail==='high'?detail+'/'+stock+'/'+fleetFor(route.line)+'/'+numberFor(entry):detail+'/'+stock+'/'+fleetFor(route.line)
       let cars=this.pool.get(key)

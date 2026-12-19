@@ -84,6 +84,20 @@ are stylised and baked, not live reflections. Check the glazing in both directio
 when revising the floor plans. The galleries, doors and non-interactive lift
 surrounds are scaled reconstructions, not measurements of as-built dimensions.
 
+## Platform headroom follow-up
+
+The operator’s platform photos show dark upper vaults above the brighter
+track-edge finishes. Koivusaari has hanging drum lights and taller white
+baleens; Lauttasaari has a separate field of 700 suspended lights over the
+central island, with a much lower edge strip. Replace the shared flat
+5.8 m roof with separate photo-fitted profiles: 7.05 m at the Koivusaari
+crown, 7.45 m at Lauttasaari, with track-edge wall tops near 5.9 m and
+5.75 m respectively. These are game dimensions inferred from proportion,
+not measurements. Keep the floor, rail openings, escalator landings and
+walkable extents unchanged. Compare at standing eye height from the same
+two platform positions on each build; also verify the signs and platforms
+in motion.
+
 ## Strict map check (17 December 2026)
 
 Reopened all three current PDFs from the HSL index and compared their full maps

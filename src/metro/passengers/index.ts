@@ -1,21 +1,28 @@
+import {classicRows} from '../classic/geometry.js'
+import {stockGeometry,type MetroStock} from '../stock.js'
 import * as T from 'three';
 import type { StreetPerson } from '../../life/index.js';
 import { seed as hash, shape, transform, type Part } from '../../life/kit.js';
 import { pedestrians } from '../../life/people.js';
-import { M300_WIDTH, type createM300 } from '../m300/index.js';
+import { M300_WIDTH, type createMetroTrain } from '../m300/index.js';
 
-type Train = ReturnType<typeof createM300>;
+type Train = ReturnType<typeof createMetroTrain>;
 
 // Coordinates relative to the middle door. Each bay has three rows either side of its centre.
-function riders(car: number, seed: number, high: boolean) {
+function riders(car: number, seed: number, high: boolean,stock:MetroStock) {
+  const sign=car%2?1:-1
+  const rows=stock==='M300'?undefined:classicRows(stock)
+  const {centres,doors}=stockGeometry(stock)
+  const middle=centres[car]-doors[car*3+1]
   const people: StreetPerson[] = [];
   function seat(bay: number, side: number, row: number, aisle = false) {
-    const dir = Math.sign(row);
+    const classic=rows?.[(bay>0?8:2)+(row<0?row+3:row+2)]
+    const dir = classic?-sign*classic.dir:Math.sign(row);
     people.push({
       id: hash(seed + car * 32 + people.length),
-      x: side * (aisle ? 0.785 : 1.12),
+      x: side * (aisle ? .773 : 1.12),
       y: 0,
-      z: bay * 3.5 + dir * (0.42 + (Math.abs(row) - 1) * 0.83),
+      z: classic?sign*classic.z-middle:bay * 3.5 + dir * (0.42 + (Math.abs(row) - 1) * 0.83),
       yaw: dir > 0 ? 0 : Math.PI,
       speed: 0,
       pose: 'sit',
@@ -31,12 +38,12 @@ function riders(car: number, seed: number, high: boolean) {
     seat(-1, -side, 1);
     if (car !== 3) seat(1, side, 3);
   }
-  if (car !== 0) {
+  if (car !== 0 && !rows) {
     people.push({
       id: hash(seed + car * 32 + 16),
-      x: -side * 0.27,
+      x: -side * 0.78,
       y: 0,
-      z: -1.32,
+      z: 8.67,
       yaw: -side * 0.38,
       speed: 0,
       pose: 'stand',
@@ -47,7 +54,7 @@ function riders(car: number, seed: number, high: boolean) {
 }
 
 // Bake the shared articulated poses once. Only the car frame and the blend change during a trip.
-function saloons(seed: number, high: boolean) {
+function saloons(seed: number, high: boolean, stock:MetroStock) {
   const parts: { geometry: T.BufferGeometry; matrix: T.Matrix4; tint: T.Color; seated: boolean }[] = [];
   let seated = false;
   const part: Part = (_, build) => {
@@ -62,7 +69,7 @@ function saloons(seed: number, high: boolean) {
     normal = new T.Vector3(),
     rgb = new T.Color();
   return [0, 1, 2, 3].map((car) => {
-    const cast = riders(car, seed, high);
+    const cast = riders(car, seed, high,stock);
     const mesh = new T.BufferGeometry();
     function pose(time: number) {
       parts.length = 0;
@@ -80,7 +87,7 @@ function saloons(seed: number, high: boolean) {
         const normals = new T.Matrix3().getNormalMatrix(matrix);
         for (let i = 0; i < a.position.count; i++) {
           point.fromBufferAttribute(a.position, i).applyMatrix4(matrix);
-          // The street bench is 45 cm high. Raise the lap to the M300 cushion while keeping shoes planted.
+          // The street bench is 45 cm high. Raise the lap to the train cushion while keeping shoes planted.
           if (seated) point.y += 0.043 * T.MathUtils.smoothstep(point.y, 0.1, 0.45);
           positions.setXYZ(offset + i, point.x, point.y, point.z);
           if (colors) {
@@ -107,10 +114,10 @@ function saloons(seed: number, high: boolean) {
   });
 }
 
-export function createCarriage(quality: 'light' | 'high', seed: number) {
+export function createCarriage(quality: 'light' | 'high', seed: number, stock:MetroStock='M300') {
   const group = new T.Group();
   const material = new T.MeshBasicMaterial({ vertexColors: true });
-  const cars = saloons(seed, quality === 'high').map((geometry) => new T.Mesh(geometry, material));
+  const cars = saloons(seed, quality === 'high', stock).map((geometry) => new T.Mesh(geometry, material));
   group.add(...cars);
   const right = new T.Vector3(),
     up = new T.Vector3(),

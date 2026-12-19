@@ -211,3 +211,18 @@ test('only the shared University hall supports switching A ↔ B, not Kamppi or 
     assert.equal(walk.atExitChoice,false)
   }
 })
+
+test('solid city centre cores leave the boarding aisles and the crossing at each bank clear',()=>{
+  for(const station of [railway,kamppi]){
+    const frame=stationFrame(station),b=new Batch(frame.world)
+    const blocks:((x:number,z:number)=>boolean)[]=[]
+    centralPlatform({station,frame,landings:station.entrances.map(e=>frame.local(e.landing)),solid:b,
+      block:(x,z,r)=>blocks.push((u,v)=>Math.hypot(u-x,v-z)<r+.25),bench(){},sign(){},diagram:5,high:false,mappedBank:true})
+    const clear=(x:number,z:number)=>!blocks.some(block=>block(x,z))
+    for(const x of station===railway?[12,28,58,102,112]:[24,38,64,90])assert.equal(clear(x,0),false,station.fi+' '+x)
+    for(const x of station===railway?[42,46,95]:[14,50,80,103]){
+      for(let d=-frame.half(x)+1;d<frame.half(x)-1;d+=.14)assert.ok(clear(x,d),station.fi+' '+[x,d])
+    }
+    for(let x=1;x<frame.length-1;x+=.24)for(const k of [-1,1])assert.ok(clear(x,k*(frame.half(x)-2.5)))
+  }
+})

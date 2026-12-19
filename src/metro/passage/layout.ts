@@ -42,11 +42,11 @@ export interface PassageLayout {
   lift?:ReturnType<typeof tapiolaHRoute>['lift']
 }
 
-export function passage(station:Station, point:Door, deck:0|1):PassageLayout {
+export function passage(station:Station, point:Door, deck:0|1, fitKeilaA=false,fitKeilaG=false,fitKeilaF=false):PassageLayout {
   if(point.entrance===tapiolaH&&isTapiolaH(station))return tapiolaHRoute(station)
   const platform = platformFor(station,deck)
   const door = platform.entrances.find(e => e.id === point.entrance)!
-  const keila=station.id===KEILANIEMI?keilaniemiFit(station,door,accessPoints([station])):undefined
+  const keila=station.id===KEILANIEMI?keilaniemiFit(station,door,accessPoints([station],fitKeilaA,false,fitKeilaG,fitKeilaF)):undefined
   if(keila)return {length:keila.length,sample:keila.sample,flights:keila.flights,breaks:keila.breaks,
     station,entrance:door.id,label:door.label,hall:keila.hall,harbour:undefined,keila}
   const harbour=station.id===RUOHOLAHTI?harbourFit(station,door,accessPoints([station])):undefined

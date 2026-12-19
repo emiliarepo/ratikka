@@ -1,3 +1,4 @@
+import { islandCanopy } from '../web/metro/stations/islands.js';
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {CanvasTexture,Group,Mesh,Raycaster,Texture,Vector3} from 'three'
@@ -247,6 +248,27 @@ for(const high of [false,true])test('Ruoholahti has enclosed galleries and a rea
   }
 })
 
+test('West entrance lettering and maps keep their proportions on tall and wide frames',()=>{
+  const g=new Group(),skin=new WestPanels(([x,y,z])=>[x*1.35,y,z],new CanvasTexture())
+  for(const [key,w,h] of [['map',2.2,.83],['blade',2.64,.42],['board',1.81,.31]] as const)
+    skin.panel(key,[0,0,0],[w,0,0],[w,h,0],[0,h,0])
+  const release=skin.finish(g)
+  try{
+    const panel=g.children[0]
+    assert(panel instanceof Mesh)
+    const p=panel.geometry.getAttribute('position'),uv=panel.geometry.getAttribute('uv')
+    let printed=0
+    for(let i=0;i<p.count;i+=4){
+      const w=uv.getX(i+1)-uv.getX(i),h=uv.getY(i+3)-uv.getY(i)
+      if(w<.01||h<.01)continue
+      const ratio=(p.getX(i+1)-p.getX(i))/(p.getY(i+3)-p.getY(i))
+      assert(Math.abs(ratio*h/w-1)<.001,`physical ${ratio}, artwork ${w/h}`)
+      printed++
+    }
+    assert.equal(printed,3)
+  }finally{release()}
+})
+
 test('Ruoholahti hall clock tracks the game minute and releases the hands',()=>{
   const [{hall}]=routes(ruoho)
   const group=new Group(),map=new CanvasTexture(),skin=new WestPanels(p=>p,map)
@@ -273,3 +295,13 @@ test('Ruoholahti hall clock tracks the game minute and releases the hands',()=>{
   }
   assert.equal(group.children.length,0)
 })
+
+test('western island vaults retain low track edges and open above the boarding aisle', () => {
+    assert.ok(islandCanopy('ice', 0) > islandCanopy('sea', 0));
+    for (const theme of ['ice', 'sea'] as const) {
+        assert.ok(islandCanopy(theme, 0) - islandCanopy(theme, 1) > 1);
+        assert.equal(islandCanopy(theme, -.5), islandCanopy(theme, .5));
+        assert.ok(islandCanopy(theme, .5) > 6.7);
+        assert.ok(islandCanopy(theme, 1) < 6);
+    }
+});

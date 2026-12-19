@@ -10,7 +10,7 @@ export interface PadPreferences {
   padSwap?:boolean
 }
 export interface PadPlayer {
-  metro?:{journey:{mode:'drive'|'ride'|'walk'},look(dx:number,dy:number):void,zoom(delta:number):void}
+  metro?:{journey:{mode:'drive'|'ride'|'walk'},inputMode?:'drive'|'ride'|'walk',look(dx:number,dy:number):void,zoom(delta:number):void}
   playing:boolean
   loading:boolean
   game:Session
@@ -21,6 +21,9 @@ export interface PadPlayer {
   action:(name:PadAction)=>void
   back:()=>void
 }
+
+// Input presentation is independent from ownership of a stopped train.
+export const metroControlMode=(metro:PadPlayer['metro'])=>metro?.inputMode??metro?.journey.mode
 
 function navigation(action:PadAction|PadNavigation):action is PadNavigation{
   return action==='back'||action==='accept'||action==='left'||action==='right'||action==='up'||action==='down'
@@ -114,7 +117,7 @@ export class GamepadInput extends Controller{
     let pads
     try{pads=navigator.getGamepads?.()}catch{return this.reset()}
     if(!pads)return this.reset()
-    const mode=!app.playing?'ui':app.metro?.journey.mode??(game.mode==='menu'?'ui':lens.bird?'bird':game.mode)
+    const mode=!app.playing?'ui':metroControlMode(app.metro)??(game.mode==='menu'?'ui':lens.bird?'bird':game.mode)
     const action=this.sample(pads,mode,now,!!settings.padSwap)
     if(mode==='ui'){
       if(action&&navigation(action)){
@@ -140,7 +143,7 @@ export class GamepadInput extends Controller{
     if(axes.zoom)(app.metro??lens).zoom(axes.zoom*dt)
     if(action&&!navigation(action)){
       app.action(action)
-      if(!app.playing||(app.metro?.journey.mode??(lens.bird?'bird':game.mode))!==mode)this.reset()
+      if(!app.playing||(metroControlMode(app.metro)??(lens.bird?'bird':game.mode))!==mode)this.reset()
     }
   }
 }

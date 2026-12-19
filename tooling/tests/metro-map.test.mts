@@ -43,6 +43,28 @@ test('Kaivopiha map pin is an approach north toward B, not the Kaivokatu entranc
     [point.entrance,point.label,point.x,point.z,point.bearing])
 })
 
+test('only registered physical doors can supplement a packed station inventory',()=>{
+  const station={
+    id:'1000103',fi:'Rautatientori',sv:'Järnvägstorget',platform:[],entrances:[
+      {id:'n1369465775',label:'B',x:-305,z:42,y:4.25,landing:[0,0,0] as [number,number,number]}
+    ]
+  }
+  const proxy={station:station.id,entrance:'n1369465775',label:'B',x:-303.4,z:42,y:4.234,bearing:1.53,key:'12-0'}
+  const physical={...proxy,entrance:'public-kaivokatu',x:-308.51,z:-26.13,
+    physicalPortal:{streetName:'Kaivokatu / Brunnsgatan'}}
+  const unverified={...proxy,entrance:'not-a-door'}
+  const unserved={...physical,entrance:'unknown-station',station:'not-a-station'}
+  const offMap={...physical,entrance:'outside-streamed-city',x:2000}
+  const {entrances}=metroLayer({
+    stations:[station],week:'',directions:[{id:0,trips:[],limits:[],points:[[0,-325,-22,-55],[20,-305,-22,-57]],
+      stops:[{station:station.id,s:9,side:'left',code:'x',stopId:'x'}]}]
+  },[proxy,physical,unverified,unserved,offMap],x=>x<0)
+  assert.deepEqual(entrances.map(p=>[p.entrance,p.towards,p.name]),[
+    ['n1369465775',true,'M Rautatientori · Kaivopiha / Brunnsgården · ↑ B'],
+    ['public-kaivokatu',false,'M Rautatientori B · Kaivokatu / Brunnsgatan']
+  ])
+})
+
 test('the route stops exactly at the boarding positions between track samples',()=>{
   const points:[number,number,number,number][]=[[0,-40,1,0],[40,0,1,0],[60,0,1,20],[80,20,1,20]]
   const stops=[25,49,61.25].map(s=>({s,station:'stop',side:'left' as const,code:'xx',stopId:'x'}))

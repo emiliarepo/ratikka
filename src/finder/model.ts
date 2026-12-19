@@ -1,3 +1,4 @@
+import {lineStock} from '../metro/stock.js'
 import type {Routes} from '../core/route.js'
 import type {Session,SessionTraffic,StartOptions} from '../core/session.js'
 import type {Tile} from '../core/spatial.js'
@@ -28,7 +29,7 @@ export const fold=(s:unknown)=>String(s??'').normalize('NFD').replace(/\p{M}/gu,
 
 export function metroDirection(metro:MetroLine){
   const {key,line,destination,stops}=metro
-  const dir:FinderDirection={key,line,destination,ride:true,metro,alias:fold('Metro M300 '+destination),stops:[]}
+  const dir:FinderDirection={key,line,destination,ride:true,metro,alias:fold(['Metro',...lineStock[line],destination].join(' ')),stops:[]}
   dir.stops=stops.map((s,index)=>({...s,dir,index,alias:fold(s.name+' '+s.name_sv)}))
   return dir
 }

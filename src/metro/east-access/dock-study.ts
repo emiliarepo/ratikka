@@ -1,6 +1,6 @@
 import {record,list} from '../../core/rc.js'
 import {hertsiArtEdge,hertsiLocal,HERTSI_LEVELS,HERTSI_PLATFORM_ART} from '../hertsi/survey.js'
-import {itisLocal,ITAKESKUS,platformY} from '../itakeskus/layout.js'
+import {itisLocal,ITAKESKUS,platformY,westPlatformEdge} from '../itakeskus/layout.js'
 import type {ItisBoardNear} from '../itakeskus/platform.js'
 import {islandLength,siiliEdges,siiliLocal,siiliStudyLevels,SIILITIE} from '../siilitie/survey.js'
 import type {SiiliDeckEdges} from '../siilitie/model.js'
@@ -171,7 +171,7 @@ export function eastDockStudy(digest:string,routes:readonly StudyRoute[]){
   const siiliE=make(SIILITIE,0,'left',siiliStudyLevels.platform,siiliLocal,[2.9,4.2],[-islandLength,0],-1,x=>siiliEdges(x).max)
   const siiliW=make(SIILITIE,1,'left',siiliStudyLevels.platform,siiliLocal,[-3.9,-2.8],[-islandLength,0],1,x=>siiliEdges(x).min)
   const itisE=make(ITAKESKUS,0,'right',platformY,itisLocal,[16.3,17.1],[-46.52,88.14],1,()=>15.99)
-  const itisW=make(ITAKESKUS,1,'left',platformY,itisLocal,[-1.2,-.7],[-45.88,90.55],1,()=>.56)
+  const itisW=make(ITAKESKUS,1,'left',platformY,itisLocal,[-1.2,-.7],[-45.88,90.55],1,westPlatformEdge)
   const {west,east}=HERTSI_PLATFORM_ART,y=HERTSI_LEVELS.platform
   const hertsiE=make('1000109',0,'left',y,hertsiLocal,[5.6,6.3],[west,east],-1,x=>hertsiArtEdge(x,1))
   const hertsiW=make('1000109',1,'left',y,hertsiLocal,[-5.3,-4.5],[west,east],1,x=>hertsiArtEdge(x,-1))

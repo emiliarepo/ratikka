@@ -1,3 +1,10 @@
+import {isolateNativeRoomCheckpointStorage} from './metro/access/native-room-pilot-storage.js'
+import {localUniversityNativeDepth} from './metro/central/university-native-frame.js'
+import {kalaContinueSlot} from './metro/kalasatama/checkpoint.js'
+import {localCentralStreet} from './metro/central/street-runtime.js'
+import {localCentralQNativeDepth} from './metro/central/railway-native-depth.js'
+import {localLauttaBIncline,localLauttisJointNative,localLauttisMallNative} from './metro/west/lauttasaari-b-admission.js'
+import {lauttisContinueSlot} from './metro/west/lauttasaari-b-checkpoint.js'
 import {cabCheckpoint,eastCabPracticeSlot,eastJourneySlot,journeySlot,legacyCabJourney,legacyEastCabPreview,
   readCabCheckpoint,releasedEast} from './metro/menu-mode.js'
 import {installCodes} from './ui/codes.js'
@@ -14,8 +21,13 @@ import {Pages} from './ui/pages.js'
 import {Controls,type ControlSettings} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
 import {Score,type ScoreSettings} from './audio/score.js'
-import {Cab,DOOR_DOCKING_METRES} from './core/drive.js'
+import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
+import {cityRevision} from './core/city-url.js'
+import {nativeEastPilotSlot} from './metro/east-access/pilot-slot.js'
+import {itisDSlot,readItisDOutdoorCheckpoint} from './metro/itakeskus/a-preview.js'
+import {wholeMapNativeStreetRelease} from './metro/access/whole-map-native-roster.js'
+import {readSiiliJointContinue,siiliJointCheckpoints,siiliJointContinueSlot,siiliJointSaveKind} from './metro/siilitie/joint-checkpoints.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
 import type {MetroClient} from './metro/client.js'
@@ -80,6 +92,7 @@ export class Player{
   saved:SessionSave|MetroSave|null
   savedCabPractice:MetroSave|null
   readonly savedLegacyCab:MetroSave|null
+  private readonly nativeRoomStorage:ReturnType<typeof isolateNativeRoomCheckpointStorage>
   private cabReadOnly=false
   private surfaceAfterCab=false
   private metroRestart?:ReturnType<MetroClient['restartPlan']>
@@ -136,22 +149,36 @@ export class Player{
     document.addEventListener('pointerdown',unlock,true)
     document.addEventListener('keydown',unlock,true)
     document.addEventListener('click',unlock,true)
-    const product=releasedEast(stage.metro),slot=journeySlot(stage.metro)
-    const regular=(v:unknown)=>isSessionSave(v,stage.routes)?v:stage.metro&&isMetroSaveLike(v)?v:null
-    const ordinary=getItem('session')
-    this.savedLegacyCab=product?legacyCabJourney(ordinary):null
-    this.savedCabPractice=product?readCabCheckpoint(getItem(eastCabPracticeSlot)):null
-    if(product){
+    const product=releasedEast(stage.metro),slot=nativeEastPilotSlot(stage)??journeySlot(stage.metro)
+    const regular=(v:unknown)=>isSessionSave(v,stage.routes)?v:stage.metro&&isMetroSaveLike(v)&&(!v.itisA||stage.itisAPilot)&&(!v.siiliA||stage.siiliAPilot)&&(!v.kalaA||stage.kalaContinuePilot)&&(!v.lauttis||stage.lauttisContinuePilot)?v:null
+    const checkpoint=this.nativeRoomStorage=isolateNativeRoomCheckpointStorage(stage.nativeRoomCheckpointQuarantine,getItem,putItem,
+      stage.itisDPilot?itisDSlot:undefined)
+    const ordinary=stage.itisDPilot?null:checkpoint.read('session')
+    this.savedLegacyCab=product&&!stage.metroNetwork?legacyCabJourney(ordinary):null
+    this.savedCabPractice=product&&!stage.metroNetwork&&!stage.itisDPilot?readCabCheckpoint(checkpoint.read(eastCabPracticeSlot)):null
+    if(stage.nativeRoomCheckpointQuarantine){
+      this.saved=null
+    }else if(stage.itisDPilot){
+      this.saved=readItisDOutdoorCheckpoint(checkpoint.read(itisDSlot),stage.routes)
+    }else if(stage.siiliJointPilot){
+      this.saved=readSiiliJointContinue(checkpoint.read,regular)
+    }else if(stage.kalaContinuePilot){
+      this.saved=regular(checkpoint.read(kalaContinueSlot))
+    }else if(stage.lauttisContinuePilot){
+      this.saved=regular(checkpoint.read(lauttisContinueSlot))
+    }else if(stage.metroNetwork){
+      this.saved=regular(checkpoint.read(slot))??regular(ordinary)??readCabCheckpoint(checkpoint.read(eastCabPracticeSlot))
+    }else if(product){
       // A stale or missing new slot does not destroy a working legacy
       // checkpoint. Manual trains and held duties need explicit migration.
-      const current=getItem(slot)
+      const current=checkpoint.read(slot)
       this.saved=(legacyCabJourney(current)?null:regular(current))??
         (this.savedLegacyCab?null:regular(ordinary))
     }else if(unavailableMetro(stage)){
-      this.saved=[getItem(fallbackTramSlot),getItem(eastJourneySlot),ordinary].find(
+      this.saved=[checkpoint.read(fallbackTramSlot),checkpoint.read(eastJourneySlot),ordinary].find(
         (v):v is SessionSave=>isSessionSave(v,stage.routes))??null
     }else{
-      const previous=getItem(slot)??(slot==='session'||legacyEastCabPreview(stage.metro)?null:ordinary)
+      const previous=checkpoint.read(slot)??(slot==='session'||legacyEastCabPreview(stage.metro)?null:ordinary)
       this.saved=regular(previous)
     }
     this.loading=false
@@ -247,7 +274,24 @@ export class Player{
     return [label,at.name,clock(save.time)].join(' · ')
   }
   save(){
+    if(this.stage.nativeRoomCheckpointQuarantine)return
     if(this.loading)return
+    if(this.stage.itisDPilot){
+      // D has no cold interior permit. Never promote it to a normal ride,
+      // cab or Metro checkpoint; retain just its isolated outdoor walk.
+      if(this.metro||!this.game.walking||this.surfaceAfterCab)return
+      const outdoor=this.game.save()
+      if(outdoor?.mode==='walk'){
+        this.saved=outdoor
+        this.checkpointItem(itisDSlot,outdoor)
+      }
+      return
+    }
+    if(this.stage.siiliJointPilot&&this.subway?.siiliJointContinueBlocked){
+      this.saved=null
+      if(getItem(siiliJointContinueSlot)!=='blocked-b')this.checkpointItem(siiliJointContinueSlot,'blocked-b')
+      return
+    }
     if(this.metro){
       const snap=this.subway?.save()
       if(!snap)return
@@ -262,55 +306,90 @@ export class Player{
       // Walking out of a practice station returns to the ordinary city,
       // but doesn't overwrite a different tram or scheduled Metro run.
       if(this.game.mode==='menu'||this.surfaceAfterCab)return
-      this.saved=this.game.save()
+      const snapshot=this.game.save()
+      if(!snapshot)return
+      this.saved=this.subway?.cityJourney?.streetCheckpoint(snapshot)??snapshot
     }
-    this.checkpointItem(unavailableMetro(this.stage)?fallbackTramSlot:journeySlot(this.stage.metro),this.saved)
+    if(this.stage.siiliJointPilot){
+      if(!this.saved)return
+      const kind=siiliJointSaveKind(this.saved)
+      if(kind==='blocked-b'){
+        this.saved=null
+        this.checkpointItem(siiliJointContinueSlot,kind)
+      }else if(this.checkpointItem(siiliJointCheckpoints[kind],this.saved))this.checkpointItem(siiliJointContinueSlot,kind)
+      return
+    }
+    const slot=this.stage.kalaContinuePilot?kalaContinueSlot:this.stage.lauttisContinuePilot?lauttisContinueSlot:nativeEastPilotSlot(this.stage)??
+      (unavailableMetro(this.stage)?fallbackTramSlot:journeySlot(this.stage.metro))
+    this.checkpointItem(slot,this.saved)
   }
   keepRegularCheckpoint(preserve:boolean){this.surfaceAfterCab=preserve}
   private checkpointItem(slot:string,value:unknown){
-    if(!putItem(slot,value)&&!this.warned){
+    if(this.stage.nativeRoomCheckpointQuarantine)return false
+    const saved=this.nativeRoomStorage.write(slot,value)
+    if(!saved&&!this.warned){
       this.warned=true
       tell('Storage unavailable. This session will stay in memory only.')
     }
+    return saved
+  }
+  // The first animation callback still runs before paint. Wait through it
+  // so synchronous scene construction cannot swallow the loading screen.
+  async loadJourney(label:string,prepare:()=>void|Promise<void>,measured=false){
+    if(this.loading)return
+    this.loading=true
+    loading(label,false,measured)
+    try{
+      await nextPaint()
+      await nextPaint()
+      await prepare()
+      await nextPaint()
+      reveal()
+    }catch(error){fatal(error)}
+    finally{this.loading=false}
   }
   private async continueMetro(saved:MetroSave,practice=false,migrate=false){
     // Stop title tile eviction while resolving an east access snapshot.
     if(this.loading||this.metro)return
-    this.loading=true
-    const preview=saved.eastAccess!==undefined
-    if(preview)loading('Preparing your metro journey')
-    const previous=this.cabReadOnly
-    this.cabReadOnly=migrate&&this.savedCabPractice!==null
-    let restored=false
-    try{
-      await this.connectMetro()
-      const metro=this.subway
-      restored=!!metro&&(!preview||await metro.prepareEastRestore(saved))&&metro.restore(saved,practice)
-      if(!restored&&releasedEast(this.stage.metro)){
-        this.metroRestart=metro?.restartPlan(saved)
-        const reason=metro?.resumeIssue==='ride-timetable-mismatch'
-          ?'This save doesn’t contain the delay needed to put the train back on its timetable.'
-          :'This train can’t be put back at its saved position.'
-        if(this.metroRestart){
-          hideMenu()
-          this.pages.metro('<header><h2 tabindex="-1" id="heading">Metro trip couldn’t resume</h2></header>'+
-            '<div class="scroll"><p class="explain">'+reason+' Your original save is unchanged.</p>'+
-            '<nav class="options"><button data-do="plan-metro-restart">Plan a new scheduled ride from <span id="metro-restart-station"></span></button>'+
-            '<button data-do="back">Back to main menu</button></nav></div>')
-          get('metro-restart-station').textContent=this.metroRestart.name
-        }else tell(reason+' Your original save is unchanged.',4800)
-      }else if(!restored)tell('Saved metro trip is no longer available.',4200)
-      else if(this.cabReadOnly)tell('Playing your older Metro save without replacing your Cab Practice checkpoint.',4500)
-    }catch(error){
-      console.warn('Saved metro journey unavailable',error)
-      this.stale=true
-      tell('The saved metro journey could not load. Try Continue again.')
-    }finally{
-      if(!restored)this.cabReadOnly=previous
-      this.loading=false
-      if(preview)reveal()
-    }
-    if(restored&&practice)this.save()
+    await this.loadJourney('Resuming your Metro journey',async()=>{
+      const previous=this.cabReadOnly
+      this.cabReadOnly=migrate&&this.savedCabPractice!==null
+      let restored=false
+      try{
+        await this.connectMetro()
+        const metro=this.subway
+        restored=!!metro&&await metro.continueJourney(saved,practice)
+        if(!restored&&saved.kalaA){
+          tell('This Kalasatama walk can’t resume here. Your save is unchanged.',4800)
+        }else if(!restored&&saved.lauttis){
+          tell('This Lauttasaari walk can’t resume here. Your save is unchanged.',4800)
+        }else if(!restored&&releasedEast(this.stage.metro)){
+          this.metroRestart=metro?.restartPlan(saved)
+          const reason=metro?.resumeIssue==='ride-timetable-mismatch'
+            ?'This save doesn’t contain the delay needed to put the train back on its timetable.'
+            :'This train can’t be put back at its saved position.'
+          if(this.metroRestart){
+            hideMenu()
+            this.pages.metro('<header><h2 tabindex="-1" id="heading">Metro trip couldn’t resume</h2></header>'+
+              '<div class="scroll"><p class="explain">'+reason+' Your original save is unchanged.</p>'+
+              '<nav class="options"><button data-do="plan-metro-restart">Plan a new scheduled ride from <span id="metro-restart-station"></span></button>'+
+              '<button data-do="back">Back to main menu</button></nav></div>')
+            get('metro-restart-station').textContent=this.metroRestart.name
+          }else tell(reason+' Your original save is unchanged.',4800)
+        }else if(!restored)tell('Saved metro trip is no longer available.',4200)
+        else{
+          metro?.frame(performance.now(),0)
+          if(this.cabReadOnly)tell('Playing your older Metro save without replacing your Cab Practice checkpoint.',4500)
+        }
+      }catch(error){
+        console.warn('Saved metro journey unavailable',error)
+        this.stale=true
+        tell('The saved metro journey could not load. Try Continue again.')
+      }finally{
+        if(!restored)this.cabReadOnly=previous
+      }
+    })
+    if(this.metro&&practice)this.save()
   }
   setting(name:string,value:unknown){
     if(!preference(settings,name,value))return
@@ -352,14 +431,15 @@ export class Player{
     this.playing=true
     this.hidden=false
     this.last=0
-    document.body.dataset.mode=this.game.mode
+    document.body.dataset.mode=this.metro?.journey.mode??this.game.mode
     this.hud.refresh()
     get('world').focus({preventScroll:true})
     this.stage.sound.resume()?.catch(()=>{})
   }
   open(type:Page){
     if(this.loading)return
-    if(this.metro){this.subway?.pause();return}
+    if(this.metro&&!this.metro.shared){this.subway?.pause();return}
+    this.metro?.silence()
     if(this.stage.lens.bird)return this.stage.lens.bird.leave(type)
     if(this.stage.lens.free)this.inspect(false)
     if(this.playing)this.save()
@@ -414,30 +494,35 @@ export class Player{
     // Capture the active journey above, before disposing the subway. Its
     // surface session can still describe a much earlier street entrance.
     // Block further checkpoints until the destination is ready.
-    this.loading=true
-    if(this.metro)this.subway?.end()
-    this.playing=false
-    this.input.clear()
     const label=({drive:'Preparing tram',ride:'Finding departure',walk:'Arriving in Helsinki',menu:'Helsinki'})[options.mode]
-    loading(label)
-    hideMenu()
-    this.hud.refresh()
-    this.pages.hide()
-    const prev=this.saved&&!('kind' in this.saved)?this.saved:null
-    try{
-      await nextPaint()
-      await this.stage.prepare(options,n=>progress(.1+.78*n))
-      await nextPaint()
-      this.stage.frame(0,{})
-      progress(.97)
-      await nextPaint()
-      if(home)this.menu()
-      else {this.hintUntil=performance.now()+8000;this.play();this.save()}
-      reveal()
-    }catch(error){
-      this.loading=false
-      if(options.mode==='walk'&&message(error).includes('closer')){
+    let started=false
+    await this.loadJourney(label,async()=>{
+      if(this.metro)this.subway?.end()
+      this.playing=false
+      this.input.clear()
+      hideMenu()
+      this.hud.refresh()
+      this.pages.hide()
+      const prev=this.saved&&!('kind' in this.saved)?this.saved:null
+      try{
+        if(this.stage.metroNetwork)await this.connectMetro()
+        if(this.subway?.cityJourney&&!this.subway.cityJourney.loadStreet(options)){
+          if(former!=='menu')await this.stage.prepare({mode:'menu'})
+          this.menu()
+          tell('This save uses a different Metro timetable. Your save is unchanged.',4800)
+          return
+        }
+        await this.stage.prepare(options,n=>progress(.1+.78*n))
+        await nextPaint()
+        this.stage.frame(0,{})
+        progress(.97)
+        if(home)this.menu()
+        else {this.hintUntil=performance.now()+8000;this.play();started=true}
+      }catch(error){
+        if(options.mode!=='walk'||!message(error).includes('closer'))throw error
+        // Recovery uses the same cover while restoring the previous scene.
         if(former!=='menu'&&prev){
+          this.subway?.cityJourney?.loadStreet(prev)
           await this.stage.prepare(prev)
           this.play()
           this.open('map')
@@ -445,10 +530,10 @@ export class Player{
           await this.stage.prepare({mode:'menu'})
           this.menu();this.open('walk')
         }
-        reveal()
         tell(message(error),3900)
-      }else fatal(error)
-    }
+      }
+    },true)
+    if(started)this.save()
   }
   adjustClock(t:number){
     const g=this.game
@@ -463,12 +548,6 @@ export class Player{
     }else g.clock=t
     g.refresh()
     this.stale=true
-  }
-  changeRole(ok:unknown,message:string){
-    if(!ok){tell(message);return}
-    this.stage.lens.reset()
-    this.play()
-    this.save()
   }
   async inspect(enable:boolean){
     this.input.clear()
@@ -491,6 +570,7 @@ export class Player{
     if(this.loading)return
     if(this.subway?.action(a,b))return
     const {game:g,stage:s}=this
+    const w=this.metro?.shared?this.metro:undefined
     if(s.lens.bird)return s.lens.bird.action(a)
     if(a==='bird'&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return new Bird(this)
     if(this.pages.type&&b&&this.pages.act(a,b))return
@@ -538,7 +618,22 @@ export class Player{
     if(a==='mute')return this.setting('muted',!settings.muted)
     if(a==='seats'&&g.walking)return
     if(pageAction(a))return this.open(a)
-    if(a==='take')return this.changeRole(g.takeOver(),'Take the controls while riding a tram.')
+    const effect=this.playing||a==='take'?journeyCommand(a,g,w):undefined
+    if(effect){
+      if(effect.message)tell(effect.message,effect.duration)
+      if(effect.transition){
+        if(!this.playing)this.play()
+        return this.transition()
+      }
+      if(effect.cab||effect.save)this.input.clear()
+      if(effect.cab){
+        if(w)w.choose('cab')
+        else s.lens.choose(g,'cab')
+      }
+      if(effect.save)this.save()
+      this.hud.timer=0
+      return
+    }
     if(!this.playing||!a)return
     if(a==='inspect')return this.inspect(!s.lens.free)
     if(a==='hud'){
@@ -555,56 +650,18 @@ export class Player{
       s.lens.reset()
       if(g.walking&&g.walker)g.walker.pitch=-.055
       if(g.standing&&g.rider){g.rider.pitch=-.105;g.rider.bearing=g.train.flip?Math.PI:0}
-    }else if(a==='doors'&&g.mode==='drive'&&g.train instanceof Cab){
-      const result=g.train.toggleDoors()
-      if(result==='moving')tell('Come to a complete stop first.')
-      if(result==='platform')tell('Stop within '+DOOR_DOCKING_METRES+' m of a platform marker.')
-    }else if(a==='reverse'&&g.mode==='drive'&&g.train instanceof Cab){
-      if(g.atEnd&&!g.train.open&&g.train.doors===0&&g.turnBack()){
-        this.input.clear()
-        s.lens.choose(g,'cab')
-        tell(g.route.line+' · '+g.route.destination)
-        this.save()
-      }else if(g.train.reverse()){
-        this.input.clear()
-        s.lens.choose(g,'cab')
-        tell(g.stock!=='x54'?(g.train.direction<0?'Reverse shunt':'Forward'):
-          g.train.direction<0?'Rear cab · reverse':'Front cab · forward')
-      }else tell('Stop and close the doors to change direction.')
     }else if(a==='bell'&&g.mode==='drive'){this.score.soften(2.9);s.sound.bell();g.lastBellTime=s.ctx.time}
-    else if(a==='transfer'||a==='board'){
-      const action=g.interaction()
-      if(action==='take')return this.action('take')
-      if(g.walking){
-        if(!g.board())return tell('Wait on the platform beside an open tram.')
-      }else if(action==='stand')g.stand()
-      else if(typeof action==='number'&&Number.isInteger(action)){
-        g.seat=action
-        g.view='saloon'
-      }else if(!g.alight())return tell(g.standing?'Look down at a free seat or walk to the active cab.':'Step out when the doors are open at a stop.')
-      this.transition()
-    }else if(a==='wait'&&g.walking){
-      if(g.wait())tell('Next tram · '+clock(g.clock),1500)
-      else tell('Stand closer to a tram stop.')
-    }else if(a==='rate'&&g.mode==='ride'){
-      g.rate=g.rate>=8?1:g.rate*2
-      tell('Journey speed · '+g.rate+'×',1300)
-    }else if(a==='return'&&g.atEnd){
-      if(g.mode==='drive'){
-        if(!g.turnBack())return tell('Stop at the terminus to change direction.')
-        this.input.clear()
-        s.lens.choose(g,'cab')
-        tell(g.route.line+' · '+g.route.destination)
-        this.save()
-      }else if(g.mode!=='menu')this.start({mode:g.mode,key:s.table.turns[g.key]?.to??other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
-    }
+    else if(a==='return'&&!w&&g.mode==='ride'&&g.atEnd)
+      this.start({mode:g.mode,key:s.table.turns[g.key]?.to??other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
     this.hud.timer=0
   }
   transition(){
     // Stay in first person across a threshold without dropping held movement or mouse lock.
-    if(this.game.mode==='drive')this.input.clear()
-    this.stage.lens.reset()
-    document.body.dataset.mode=this.game.mode
+    const mode=this.metro?.journey.mode??this.game.mode
+    if(mode==='drive')this.input.clear()
+    if(this.metro?.shared)this.metro.reset()
+    else this.stage.lens.reset()
+    document.body.dataset.mode=mode
     this.hud.refresh()
     this.save()
   }
@@ -622,7 +679,7 @@ export class Player{
     const dt=this.last?clamp((now-this.last)/1000,0,.33):0
     this.last=now
     this.input.pad.poll(this,now,dt)
-    if(this.metro){
+    if(this.metro&&!this.metro.shared){
       if(!document.hidden&&!this.loading){
         if(this.playing)this.score.update({night:0,watery:0})
         this.subway?.frame(now,dt)
@@ -634,24 +691,29 @@ export class Player{
     }
     if(!this.loading&&!document.hidden&&(this.playing||g.mode==='menu')){
       const ctx=this.stage.ctx
-      const doors=g.train?.doors??0
+      const doors=this.metro?.journey.train?.doors??g.train?.doors??0
       if(this.playing&&doors>0&&doors<1)this.score.soften(1.25)
       this.score.update({night:ctx?.night??0,watery:ctx?.watery??0,weather:ctx?.weather,season:ctx?.season})
     }
     if(!this.loading){
       if(this.playing){
-        const mode=g.mode
-        this.stage.frame(dt,this.input.sample(dt))
-        if(mode!==g.mode)this.transition()
-        if(g.mode==='drive'&&Math.abs(g.train.speed)>.3)this.hintUntil=0
+        const input=this.input.sample(dt),m=this.metro?.journey
+        if(m)this.subway?.frame(now,dt,input)
+        else{
+          const mode=g.mode
+          this.stage.frame(dt,input)
+          if(mode!==g.mode)this.transition()
+          this.subway?.surface()
+        }
+        const active=m??g
+        if(active.mode==='drive'&&Math.abs(active.train?.speed??0)>.3)this.hintUntil=0
         if(!this.stage.lens.bird)this.hud.update(dt)
         if(this.stage.lens.free)this.inspector?.update(dt)
-        this.subway?.surface()
         if(!this.stage.lens.free)this.checkpoint(now)
       }else if(this.pages.type){
         get('enter-metro').hidden=true
         if(now>this.nextMap){this.pages.update();this.nextMap=now+1000}
-        if(this.stale)this.stage.frame(0,{})
+        if(this.stale){if(this.metro)this.subway?.frame(now,0);else this.stage.frame(0,{})}
       }else{
         if(this.stale||!g.paused&&!settings.reduced)this.stage.frame(dt,{})
         this.title.tick()
@@ -665,7 +727,53 @@ export class Player{
 async function boot(){
   document.documentElement.classList.toggle('reduce',settings.reduced)
   loading('Preparing Helsinki',true)
-  const stage=await makeStage(get('world',HTMLCanvasElement),settings,progress)
+  const flags=new URLSearchParams(location.search)
+  const pilot=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&flags.has('qa')
+  const lauttisJoint=localLauttisJointNative(cityRevision,location.hostname,location.search)
+  const [central,koivu,lautta,haka,ruoho,university,kala,kamppi,kamppiD]=await Promise.all([
+    localCentralStreet()?import('./metro/central/street-portals.js'):undefined,
+    pilot&&flags.has('koivusaari-street')?import('./metro/west/koivusaari-street.js'):undefined,
+    pilot&&flags.has('lauttasaari-street')&&(!flags.has('lauttis-joint-b-qa')||lauttisJoint)?import('./metro/west/lauttasaari-street.js'):undefined,
+    pilot&&flags.has('hakaniemi-north')?import('./metro/east/hakaniemi-north-portal.js'):undefined,
+    pilot&&flags.has('ruoholahti-street')?import('./metro/west/ruoholahti-street.js'):undefined,
+    pilot&&flags.has('university-street')?import('./metro/central/university-public-portal.js'):undefined,
+    pilot&&cityRevision==='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'&&
+      flags.has('kalasatama-street-a')?import('./metro/kalasatama/street-a.js'):undefined,
+    pilot&&cityRevision==='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'&&
+      flags.has('kamppi-west-street')?import('./metro/kamppi/west-street.js'):undefined,
+    pilot&&cityRevision==='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'&&
+      flags.has('kamppi-east-street')?import('./metro/kamppi/east-street.js'):undefined,
+  ])
+  const stage=await makeStage(get('world',HTMLCanvasElement),settings,progress,(central||koivu||lautta||haka||ruoho||university||kala||kamppi||kamppiD)?(quality,stations,artwork)=>{
+    const publicDoors=central?[...central.createCentralStreetPortals(quality,
+      flags.has('central-kaivotalo'),flags.has('central-tram-island'),flags.has('central-sokos'),flags.has('central-lasipalatsi'),flags.has('central-simonkatu'),flags.has('central-east-k'),flags.has('central-forum-gh'),flags.has('central-east-l'),flags.has('central-east-j'),localCentralQNativeDepth(cityRevision,location))]:[]
+    const koivus=koivu&&stations.find(s=>s.id===koivu.koivusaariStation)
+    if(koivu&&koivus)publicDoors.push(koivu.createKoivusaariStreet(quality,koivus).portal)
+    const lauttas=lautta&&stations.find(s=>s.id===lautta.lauttasaariStation)
+    if(lautta&&lauttas){
+      const {a,b}=lautta.createLauttasaariStreet(quality,lauttas,lauttisJoint||flags.has('lauttis-upper-qa'),
+        lauttisJoint||localLauttaBIncline(cityRevision,location.hostname,location.search),
+        lauttisJoint||localLauttisMallNative(cityRevision,location.hostname,location.search))
+      publicDoors.push(a.portal,b.portal,...b.mallPortals)
+    }
+    if(haka&&stations.some(s=>s.id==='1000105'))publicDoors.push(...haka.createHakaniemiNorthPortals(quality,
+      flags.has('hakaniemi-b-street-lift')&&cityRevision===haka.hakaniemiLiftArchive,
+      flags.has('hakaniemi-north-deep-lifts')&&cityRevision===haka.hakaniemiLiftArchive))
+    const harbour=ruoho&&stations.find(s=>s.id===ruoho.ruoholahtiStreetStation)
+    if(ruoho&&harbour)publicDoors.push(...ruoho.createRuoholahtiStreet(quality,harbour,flags.has('ruoholahti-lifts')).doors)
+    const campus=university&&stations.find(s=>s.id==='1000104')
+    if(university&&campus)publicDoors.push(...university.createUniversityPublicPortals(quality,campus,flags.has('university-kaisa'),flags.has('university-vuori')&&artwork.vuorikatuCover,
+      flags.has('university-opintoputki')&&cityRevision===university.opintoputkiArchive,
+      flags.has('university-kaisaniemenkatu-east')&&cityRevision===university.opintoputkiArchive,
+      flags.has('university-fennia')&&cityRevision===university.opintoputkiArchive,localUniversityNativeDepth(cityRevision,location)))
+    const fish=kala&&stations.find(s=>s.id===kala.kalaStreetStation)
+    if(kala&&fish)publicDoors.push(...kala.createKalasatamaStreetA(quality,fish,flags.has('kalasatama-north-lift'),flags.has('kalasatama-south-lift')).doors)
+    const west=kamppi&&stations.find(s=>s.id===kamppi.kamppiStation)
+    if(kamppi&&west)publicDoors.push(...kamppi.createKamppiWestStreet(quality,west,!!kamppiD&&flags.has('kamppi-east-lift')))
+    const eastKamppi=kamppiD&&stations.find(s=>s.id===kamppiD.kamppiStation)
+    if(kamppiD&&eastKamppi)publicDoors.push(...kamppiD.createKamppiEastStreet(quality,eastKamppi,flags.has('kamppi-east-lift')))
+    return publicDoors
+  }:undefined,wholeMapNativeStreetRelease)
   const player=new Player(stage)
   if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))
     window.ratikka=player

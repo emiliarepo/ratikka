@@ -122,3 +122,34 @@ test('Side platforms use their own track edge and landing through walks and seed
     }
   }
 });
+
+test('The two sides of a five metre island share one waiting aisle clear of both tracks', () => {
+  const island: Station = { ...station, entrances: [], platform: [[0, 0, 2.5], [138, 0, 2.5], [138, 0, -2.5], [0, 0, -2.5]] };
+  for (let seed = 0; seed < 16; seed++) {
+    const aisle: number[] = [];
+    for (const { people, at, side } of cast(island, [], true, seed)) {
+      assert.ok(people.length);
+      for (const p of people) {
+        const [x, , z] = at(p.x, p.inset);
+        assert.ok(side * z >= 0 && Math.abs(z) <= 0.2);
+        assert.ok(aisle.every(other => Math.abs(x - other) >= 0.85));
+        aisle.push(x);
+      }
+    }
+  }
+});
+
+test('A column at the midpoint moves a scene to a clear bay and keeps both people together', () => {
+  const poles = [1, -1].map(side => ({ stationId: station.id, x: 60, z: side * 8, radius: 3 }));
+  const withColumn = cast(station, poles, true, 15);
+  for (const { direction, at, people } of withColumn) {
+    const actors = people.filter(p => p.role.kind === 'scene');
+    const original = cast(station, [], true, 15)[direction].people.filter(p => p.role.kind === 'scene');
+    assert.equal(actors.length, original.length);
+    for (const p of actors) {
+      const [x] = at(p.x, p.inset);
+      assert.ok(Math.abs(x - 60) > 3);
+    }
+  }
+  assert.ok(withColumn.some(({ people }) => people.some(p => p.role.kind === 'scene')));
+});

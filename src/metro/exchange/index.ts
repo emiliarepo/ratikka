@@ -1,13 +1,14 @@
 import {seed as hash} from '../../life/kit.js'
-import {ramp,type Person} from '../crowd/cast.js'
+import {smooth as ramp} from '../../core/route.js'
+import type {Person} from '../crowd/cast.js'
 import {rigs} from '../crowd/rig.js'
-import {M300_DOORS,M300_WIDTH,type createM300,type M300Pose,type M300Side} from '../m300/index.js'
-import {doorSeconds,type MetroFrame,type MetroService} from '../service.js'
+import {M300_DOORS,M300_WIDTH,type createMetroTrain,type M300Pose,type M300Side} from '../m300/index.js'
+import {doorSeconds,dropOffOnly,outOfService,type MetroFrame,type MetroService} from '../service.js'
 
 interface Car {
   direction:0|1
   frame:MetroFrame
-  model:Pick<ReturnType<typeof createM300>,'door'>
+  model:Pick<ReturnType<typeof createMetroTrain>,'door'>
 }
 interface Rider extends Person {
   lane:number
@@ -22,12 +23,14 @@ function rider(key:number,lane:number):Rider{
 // One centre doorway per car. The paths diverge only beyond the jambs.
 // Positive distance is onto the platform, positive offset is towards the cab.
 const doors=[1,4,7,10]
-const stride=1.41
+const stride=1.41,standingOffset=.57
+const inside=M300_WIDTH/2-standingOffset
 export function crossing(u:number,lane:number,boarding:boolean,scale:number){
   // Ease the first and last steps without slowing down on the sill.
   const end=Math.min(u,1-u)
   const eased=end<.12?end*end/.24:end-.06
-  const distance=2*stride*((u<.5?eased:.88-eased)/.88-.5)
+  const reach=2*stride*((u<.5?eased:.88-eased)/.88-.5)
+  const distance=reach+(stride-inside)*ramp(-reach/stride)
   const bend=ramp((distance-.38)/1.07)
   const offset=lane*1.03*bend
   const walking=ramp(u*8)*ramp((1-u)*8)
@@ -56,10 +59,10 @@ interface Call {
 const duration=2.65
 const boardAt=3.12
 
-function visit(seat:Seat,bay:Bay,clock:number,doors:number){
+function visit(seat:Seat,bay:Bay,clock:number,doors:number,dropOff:boolean){
   const outgoing=bay.waiting.length<2?seat.aboard:undefined
   if(outgoing)outgoing.lane=-(bay.waiting[0]?.lane??1)
-  const incoming=outgoing||!seat.aboard?bay.waiting[0]:undefined
+  const incoming=!dropOff&&(outgoing||!seat.aboard)?bay.waiting[0]:undefined
   const delay=((outgoing??incoming)?.style??0)%73/100
   // Recover the opening instant between samples, including 4x simulation.
   const start=clock-(doors-.9)*doorSeconds+delay
@@ -119,12 +122,25 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
     const dt=Math.max(0,clock-previous)
     previous=clock
     batch.begin()
+    const liningUp=new Map<M300Pose,number>()
+    function atDoor(bay:Bay,door:M300Pose){
+      const p=bay.sill,dx=door.x-p.x,dz=door.z-p.z
+      const gap=Math.hypot(dx,dz),step=1.35*dt
+      if(gap>step+.001){
+        p.x+=dx*step/gap
+        p.z+=dz*step/gap
+        liningUp.set(p,Math.atan2(dx,dz))
+        return false
+      }
+      Object.assign(p,door)
+      return true
+    }
     function draw(p:Rider,sill:M300Pose,side:M300Side,u:number,boarding:boolean,doors=1){
       const m=crossing(u,p.lane,boarding,p.scale)
       const sign=side==='right'?-1:1
       // Return to the same aisle position and heading as the doors close.
-      const pivot=side==='right'?ramp(1-doors/.9)*ramp(-m.distance/stride):0
-      const distance=sign*(m.distance-pivot*(M300_WIDTH-2*stride)),offset=m.offset
+      const pivot=side==='right'?ramp(1-doors/.9)*ramp(-m.distance/inside):0
+      const distance=sign*(m.distance-2*pivot*standingOffset),offset=m.offset
       const {x,y,z,tx,tz}=sill
       const position=[x+tz*distance+tx*offset,y,z-tx*distance+tz*offset]
       // Turn back towards the door after arriving, lifting alternate feet in place.
@@ -134,23 +150,32 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
         m.walking=.43*Math.sin(Math.PI*turn)
         m.step=turn*4*Math.PI
       }
-      batch.draw(p,m,clock,Math.atan2(sign*tz,-sign*tx)+sign*m.turn+pivot*Math.PI,position,eye)
+      const along=liningUp.get(sill)
+      if(along!==undefined){
+        m.walking=1
+        m.step=clock*6.2
+      }
+      batch.draw(p,m,clock,along??(Math.atan2(sign*tz,-sign*tx)+sign*m.turn+pivot*Math.PI),position,eye)
     }
     const active=new Set<string>()
     const boarding=new Map<Rider,{u:number;sill:M300Pose;doors:number}>()
     for(const {model,direction,frame:f} of cars){
+      if(outOfService(f))continue
+      const dropOff=dropOffOnly(f.run,f.stop)
       const key=direction+'/'+f.run.id+'/'+f.offset
       active.add(key)
       let seats=trains.get(key)
       if(!seats){
         const id=hash(f.run.calls[0].depart+direction+seed)
-        seats=doors.map(door=>({aboard:rider(id+door,1)}))
+        const empty=f.run.trip.tapiolaCall==='pick-up only'&&f.stop===0
+        seats=doors.map(door=>empty?{}:{aboard:rider(id+door,1)})
         trains.set(key,seats)
       }
       for(const [j,seat] of seats.entries()){
         const bay=f.stop===undefined?undefined:platforms[direction][f.stop].bays[j]
         if(seat.call?.bay!==bay)seat.call=undefined
-        if(bay&&!seat.call&&f.doors>=.9)seat.call=visit(seat,bay,clock,f.doors)
+        if(bay&&!seat.call&&atDoor(bay,model.door(doors[j],bay.side))&&f.doors>=.9)
+          seat.call=visit(seat,bay,clock,f.doors,dropOff)
         const call=seat.call
         if(call){
           advance(call,seat,clock,dt,f.doors)

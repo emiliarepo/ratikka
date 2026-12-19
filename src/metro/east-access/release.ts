@@ -61,7 +61,7 @@ export async function releasedMetroFiles(revision:string,appSource:string,load:(
   insist(keySet(rolesIndex,[...baselineNames,...extras,...tiles]),'Missing or surplus immutable city roles')
   const lowerIndex=Object.fromEntries(Object.entries(hashMap).filter(([k])=>k!=='metro.rc'&&k!=='metro-world.rc'))
   insist(await releaseHash(encoded(lowerIndex))===releasedEast.world,'Wrong compact world inventory')
-  return {appSource,checked,city,cityBytes,hashMap}
+  return {revision,appSource,checked,city,cityBytes,hashMap}
 }
 export type MetroReleaseFiles=NonNullable<Awaited<ReturnType<typeof releasedMetroFiles>>>
 
@@ -83,5 +83,5 @@ export async function verifyMetroCompanion(files:MetroReleaseFiles,bytes:ArrayBu
   const {sections,sectionSha256}=c
   const verified=await Promise.all(roles.map(async k=>sha(sectionSha256[k])&&await seal(k+'-section',sections[k])===sectionSha256[k]))
   insist(verified.every(Boolean),'Metro companion section digest mismatch')
-  return {sections,sectionSha256,guards}
+  return {sections,sectionSha256,guards,approvalReceiptSha256:w.approvalReceiptSha256}
 }

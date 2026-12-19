@@ -1,7 +1,22 @@
-import {CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
-import type {Station} from './frame.js'
+import {CanvasTexture,type Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace,type Texture} from 'three'
+import {HAKANIEMI} from '../east/hakaniemi-access.js'
+import {platformStrip,exitBanks,exitBoard,fitText,stationName} from './wayfinding.js'
+import {Batch,type Point,type Station} from './frame.js'
 
-function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
+export function ticketMachine(b:Batch,s:number,z:number){
+  const box=b.box.bind(b)
+  box(s,0,z,.89,1.88,.69,0x174989)
+  box(s,.16,z+.354,.85,.58,.033,0xddd8c9)
+  box(s,.26,z+.375,.32,.14,.02,0x26578d)
+  box(s,.82,z+.36,.49,.108,.028,0x202c33)
+  box(s-.141,1.12,z+.37,.41,.37,.056,0x202c33)
+  box(s-.14,1.15,z+.41,.35,.29,.02,0x5ca7cc)
+  box(s+.243,1.27,z+.383,.22,.21,.03,0xa9b4b8)
+  box(s+.24,1.33,z+.407,.14,.07,.035,0x202c33)
+  box(s,1.776,z+.339,.79,.095,.08,0xfff6d8)
+}
+
+export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
   const canvas=document.createElement('canvas')
   canvas.width=w
   canvas.height=h
@@ -13,7 +28,21 @@ function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
   return map
 }
 
-export function finishes(){
+export function destinationList(c:CanvasRenderingContext2D,y:number,w:number,h:number,lines:string[]){
+  const pane=c.createLinearGradient(0,y,0,y+h)
+  pane.addColorStop(0,'#1c3465');pane.addColorStop(.24,'#0c2255');pane.addColorStop(1,'#081638')
+  c.fillStyle=pane;c.fillRect(0,y,w,h)
+  c.fillStyle='#d7edff';c.textAlign='left';c.textBaseline='middle'
+  const step=h/lines.length
+  c.font='bold '+Math.round(step*.66)+'px Arial'
+  lines.forEach((s,i)=>fitText(c,s,w*.025,y+(i+.5)*step,w*.94))
+}
+
+export function nameplate(fi:string,sv:string){
+  if(typeof document!=='undefined')return paint(1024,96,c=>stationName(c,0,96,fi,sv))
+}
+
+export function terrazzo(){
   let seed=43
   const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const stone=paint(512,512,c=>{
@@ -32,11 +61,16 @@ export function finishes(){
     }
     c.putImageData(pixels,0,0)
   })
+  return {stone,noise}
+}
+
+export function finishes(){
+  const {stone,noise}=terrazzo()
   const floor=paint(512,512,c=>{
-    c.fillStyle='#989898'
+    c.fillStyle='#b9b9b9'
     c.fillRect(0,0,512,512)
     for(let x=0;x<512;x+=64)for(let y=0;y<512;y+=64){
-      const v=Math.floor(235+noise()*20)
+      const v=Math.floor(243+noise()*12)
       c.fillStyle='rgb('+v+','+v+','+v+')'
       c.fillRect(x,y,63,63)
     }
@@ -63,97 +97,141 @@ const termini=[
   [['Kivenlahti','Stensvik'],['Tapiola','Hagalund']]
 ] as const
 
-function serviceBoard(c:CanvasRenderingContext2D,y:number,direction:number){
+export function polished(batch:Batch,group:Group,axis:readonly number[],body:string,opacity=1,reflection?:Texture){
+  const dispose=batch.finish(group,opacity),mesh=group.children.at(-1)
+  if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial&&mesh.material.map){
+    mesh.material.customProgramCacheKey=()=>body
+    mesh.material.onBeforeCompile=shader=>{
+      shader.uniforms.stationAxis={value:axis}
+      if(reflection)shader.uniforms.stationSign={value:reflection}
+      shader.vertexShader='uniform vec2 stationAxis; varying vec3 eyeRay;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec3 delta = position + modelViewMatrix[3].xyz * mat3(modelViewMatrix);
+        eyeRay = vec3(dot(delta.xz,stationAxis),delta.y,dot(delta.zx,stationAxis*vec2(1.,-1.)));
+        `)
+      shader.fragmentShader=(reflection?'uniform sampler2D stationSign;':'')+'varying vec3 eyeRay;\n'+shader.fragmentShader.replace(
+        '#include <opaque_fragment>',body+'\n#include <opaque_fragment>')
+    }
+  }
+  return dispose
+}
+
+export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)=>void){
+  const entries:{plate:T;edge:Point[];h:number}[]=[]
+  function strip(edge:Point[],h:number,plate:T){entries.push({plate,edge,h})}
+  function face(a:Point,b:Point,h:number,plate:T){strip([a,b],h,plate)}
+  function finish(group:Group,world:(p:Point)=>Point=p=>p,light?:number[]){
+    if(!entries.length||typeof document==='undefined')return ()=>{}
+    const rows=new Map<string,{plate:T;index:number;height:number}>()
+    const dist=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
+    const signs=entries.map(({plate,edge:local,h})=>{
+      const edge=local.map(world)
+      const length=edge.slice(1).reduce((sum,p,i)=>sum+dist(edge[i],p),0)
+      const height=Math.round(1024*h/length),key=JSON.stringify([plate,height])
+      const index=rows.get(key)?.index??rows.size
+      rows.set(key,{plate,index,height})
+      return {edge,h,index,length}
+    })
+    const n=rows.size
+    const band=Math.min(192,Math.floor(4096/n))
+    const map=paint(1024,band*n,c=>{
+      for(const {plate,index,height} of rows.values()){
+        c.save()
+        c.translate(0,(n-index-1)*band)
+        c.scale(1,band/height)
+        c.beginPath()
+        c.rect(0,0,1024,height)
+        c.clip()
+        draw(c,plate,height)
+        c.restore()
+      }
+    })
+    const panels=new Batch(p=>p,map)
+    for(const {edge,h,index,length} of signs){
+      const offset=(index+1/band)/n
+      let u=0
+      for(let j=1;j<edge.length;j++){
+        const a=edge[j-1],b=edge[j],end=u+dist(a,b)/length
+        panels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,light,end,(1-2/band)/n,offset,u)
+        u=end
+      }
+    }
+    const dispose=panels.finish(group)
+    return ()=>{dispose();map.dispose()}
+  }
+  return {strip,face,finish}
+}
+
+function serviceBoard(c:CanvasRenderingContext2D,h:number,direction:number){
+  c.fillStyle='#f6fafc'
+  c.fillRect(0,0,1024,h)
+  c.textAlign='left'
+  c.textBaseline='middle'
+  const size=Math.min(61,h*.37)
   termini[direction].forEach(([fi,sv],index)=>{
-    const at=y+43+index*74
+    const at=h*(.25+index*.5)
     c.fillStyle='#ce391b'
-    c.fillRect(12,at-33,107,66)
+    c.fillRect(12,at-h*.21,107,h*.42)
     c.fillStyle='#fff'
-    c.font='bold 59px Arial'
-    c.fillText('M'+(index+1),22,at+3,88)
-    c.fillText(fi,144,at+3,398)
-    c.fillStyle='#f3e7d2'
-    c.font='53px Arial'
-    c.fillText(sv,560,at+3,446)
+    c.font='bold '+size+'px Arial'
+    fitText(c,'M'+(index+1),22,at,88)
+    c.fillStyle='#182a3d'
+    fitText(c,fi,144,at,398)
+    c.fillStyle='#34526c'
+    c.font=size*.9+'px Arial'
+    fitText(c,sv,560,at,446)
   })
 }
 
 export function signs(station:Station,line:readonly Station[]){
-  const east=line[line.length-1],west=line[0]
-  const exits=station.entrances.map(e=>e.label).join(' · ')+'    Ulos'
-  const atJunction=station.id==='1000104'||station.id==='1000106'||station.id==='2000101'
-  const turns=atJunction?[['←   '+exits,'Utgång'],['→   '+exits,'Utgång']]:[]
+  const [first,second]=exitBanks(station)
+  const shared=station.id===HAKANIEMI&&second
   const left=1+station.entrances.length,right=left+1
-  const eastbound=left+turns.length
-  const westbound=eastbound+1,diagram=eastbound+2,poster=eastbound+3,combined=eastbound+4
-  const rows=[
-    [station.fi,station.sv],
-    ...station.entrances.map(e=>['↑   '+e.label+'    Ulos','Utgång']),
-    ...turns,
-    ['Itään  ·  '+east.fi,east.sv],['Länteen  ·  '+west.fi,west.sv],['',''],['',''],
-    ['↑   '+exits,'Utgång']
-  ]
-  const map=paint(1024,rows.length*160,c=>{
-    rows.forEach(([fi,sv],i)=>{
-      const y=(rows.length-i-1)*160
-      if(i===diagram){
-        c.fillStyle='#eee9dc'
-        c.fillRect(0,y,1024,160)
-        c.fillStyle='#242627'
-        c.font='bold 24px Arial'
-        const westExtension=line.length>8
-        if(!westExtension)c.fillText('Metro',30,y+34)
-        c.fillStyle='#df4220'
-        const margin=512/line.length
-        c.fillRect(margin,y+86,1024-2*margin,8)
-        c.textAlign='center'
-        c.font=westExtension?'bold 27px Arial':'bold 32px Arial'
-        line.forEach((stop,j)=>{
-          const x=(j+.5)*1024/line.length,here=stop.id===station.id
-          c.fillStyle=here?'#ba2713':'#343233'
-          c.beginPath()
-          c.arc(x,y+90,here?13:9,0,Math.PI*2)
-          c.fill()
-          const width=westExtension?2048/line.length-10:346
-          c.fillText(stop.fi,x,y+(j%2?132:55),Math.min(width,2*Math.min(x,1024-x)-12))
-          c.fillStyle='#faf9ed'
-          c.fillRect(x-4,y+86,8,8)
-        })
-        c.textAlign='start'
-        return
-      }
-      if(i===poster){
-        c.fillStyle='#adc9ca'
-        c.fillRect(0,y,1024,160)
-        c.fillStyle='#fff0c2'
-        c.beginPath()
-        c.ellipse(745,y+60,85,39,0,0,Math.PI*2)
-        c.fill()
-        for(let j=0;j<25;j++){
-          c.fillStyle=['#a7644d','#d29362','#75665e','#5b7682'][j%4]
-          const h=30+21*Math.sin(j*27)
-          c.fillRect(j*45,y+117-h,48,h)
-        }
-        c.fillStyle='#284556'
-        c.fillRect(0,y+115,1024,45)
-        c.fillStyle='#f9deac'
-        for(let j=0;j<36;j++)c.fillRect((j*193)%1024,y+119+(j*13)%37,47,2)
-        return
-      }
-      c.fillStyle=i===0?'#c93320':i<eastbound||i===combined?'#124b41':'#18232b'
-      c.fillRect(0,y,1024,160)
-      c.textBaseline='middle'
-      if((atJunction||station.id==='2000102')&&(i===eastbound||i===westbound)){
-        serviceBoard(c,y,i-eastbound)
-        return
-      }
-      c.fillStyle='#f8f7ed'
-      c.font=i===0?'bold 88px Arial':'bold 78px Arial'
-      c.fillText(fi,32,y+85,550)
-      c.font=i===0?'62px Arial':'55px Arial'
-      c.fillStyle='#f3e7d2'
-      c.fillText(sv,610,y+85,386)
+  const eastbound=right+1,westbound=eastbound+1,diagram=eastbound+2
+  const combined=diagram+1,stripLeft=combined+1,stripRight=stripLeft+1
+  const panels=signPanels<number>((c,row,h)=>{
+    if(row===0)return stationName(c,0,h,station.fi,station.sv)
+    if(row<left){
+      const {label}=station.entrances[row-1],bank=second?.[0].includes(label)?second:first
+      return exitBoard(c,0,h,[label,bank[1],bank[2]],'↑',0,1024,h,station.fi==='Aalto-yliopisto')
+    }
+    function landing(y:number,height:number,arrow:'←'|'→'|'↑'){
+      if(!shared)return exitBoard(c,y,height,first,arrow)
+      exitBoard(c,y,height,first,arrow,0,512,height,true)
+      exitBoard(c,y,height,shared,arrow,512,512,height,true)
+    }
+    if(row===left||row===right||row===combined)return landing(0,h,row===combined?'↑':row===left?'←':'→')
+    if(row===stripLeft||row===stripRight){
+      const reverse=row===stripRight
+      stationName(c,0,h/2,station.fi,station.sv)
+      if(shared)landing(h/2,h/2,reverse?'→':'←')
+      else platformStrip(c,h/2,h/2,first,second,reverse,1024,1024/h)
+      return
+    }
+    if(row===eastbound||row===westbound)return serviceBoard(c,h,row===eastbound?0:1)
+    c.fillStyle='#f7f9fa'
+    c.fillRect(0,0,1024,h)
+    c.fillStyle='#df4220'
+    const margin=512/line.length
+    c.fillRect(margin,h/2-4,1024-2*margin,8)
+    c.textAlign='center'
+    c.textBaseline='middle'
+    c.font='bold '+Math.min(h*.21,line.length>8?23:32)+'px Arial'
+    line.forEach((stop,j)=>{
+      const x=(j+.5)*1024/line.length,here=stop.id===station.id
+      c.fillStyle=here?'#ba2713':'#24354a'
+      c.beginPath()
+      c.arc(x,h/2,here?13:9,0,Math.PI*2)
+      c.fill()
+      fitText(c,stop.fi,x,h*(j%2?.76:.24),Math.min(2048/line.length-10,2*Math.min(x,1024-x)-12))
+      c.fillStyle='#faf9ed'
+      c.fillRect(x-4,h/2-4,8,8)
     })
   })
-  return {map,rows:rows.length,left,right,eastbound,westbound,diagram,poster,combined}
+  function ribbon(side:number,x:number,landing:number){
+    const towardEnd=(!second||shared)&&x<landing
+    return (side>0)!==towardEnd?stripRight:stripLeft
+  }
+  return {...panels,left,right,eastbound,westbound,diagram,combined,ribbon}
 }

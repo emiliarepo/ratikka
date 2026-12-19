@@ -1,10 +1,11 @@
+import {hakaniemiPlatformData} from './east/hakaniemi-access.js'
 import {terminalLead} from './east/terminal-tail.js'
 import {tapiolaService} from './tapiola-service.js'
 import type {M300Pose} from './m300/index.js'
 import {alignment} from './bore/alignment.js'
 import {platformFor} from './stations/frame.js'
 import type {MetroData,MetroDirection,MetroTrip} from './data.js'
-import {M300_LENGTH} from './m300/index.js'
+import {lineStock,stockGeometry,type MetroStock} from './stock.js'
 
 export const week=604800
 export const dwell=12
@@ -38,6 +39,7 @@ function tail(length:number,limit:number){
 }
 
 export interface MetroRun {
+  stock:MetroStock
   order:number
   id:string
   trip:MetroTrip
@@ -56,6 +58,13 @@ export interface MetroFrame {
   next:number
   path?:{pose(s:number):M300Pose}
   fitTail?:true
+}
+
+export const dropOffOnly=(run:MetroRun,index:number|undefined)=>
+  run.trip.tapiolaCall==='drop-off only'&&index===run.calls.length-1
+
+export function outOfService(frame:MetroFrame){
+  return !!frame.path&&!frame.fitTail
 }
 
 // The first slot is the route entrance. Remaining slots are departures.
@@ -86,17 +95,14 @@ export function doorsAt(seconds:number,elapsed=dwell-seconds){
   return Math.max(0,Math.min(1,(seconds-.45)/doorSeconds,(elapsed-.35)/doorSeconds))
 }
 
-function line(data:MetroData,d:MetroDirection,eastCabPractice:boolean){
+function line(data:MetroData,d:MetroDirection,mixed:boolean){
+  const longest=stockGeometry(mixed?'M200':'M300').length
   const {stops,id}=d
   const stations=data.stations.map(s=>platformFor(s,id))
   if(id===1)stations.reverse()
   const track=alignment(d,stations)
   const length=track.end,last=stops.length-1
-  function pose(s:number){
-    const p=track.pose(s),a=track.pose(s-1),b=track.pose(s+1)
-    const dx=b.x-a.x,dz=b.z-a.z,n=Math.hypot(dx,dz)
-    return {...p,tx:dx/n,tz:dz/n}
-  }
+  const pose=track.railPose
   function limit(s:number){
     let value=d.limits[0][1]
     for(const [at,n] of d.limits){
@@ -115,12 +121,12 @@ function line(data:MetroData,d:MetroDirection,eastCabPractice:boolean){
     }
     return speed
   }
-  const entryLength=stops[0].s-M300_LENGTH/2
+  const entryLength=stops[0].s-longest/2
   const approach=tail(entryLength,limit(0))
   const restartSeconds=Math.ceil(approach.seconds+Math.min(limit(0),14)/(2*acceleration))
   const restart=flight(entryLength,restartSeconds,Math.min(limit(0),14))
   const restartExtra=restartSeconds-approach.seconds
-  const exit=tail(length-stops[last].s-M300_LENGTH/2,limit(length))
+  const exit=tail(length-stops[last].s-longest/2,limit(length))
   function branch(key:'M1'|'M2'){
     if(!d.eastLeadouts)return
     const lead=terminalLead(d.eastLeadouts[key],id,pose)
@@ -143,6 +149,7 @@ function line(data:MetroData,d:MetroDirection,eastCabPractice:boolean){
   const centre=stations.findIndex(s=>s.id==='1000103')
   const anchor=centre<0?Math.floor(last/2):centre
   const preceding=stops.map(()=>-Infinity)
+  const assigned={M1:0,M2:0}
   const runs:MetroRun[]=d.trips.map((trip,order)=>{
     const day=(Date.parse(trip.date)-epoch)/1000
     // The feed rounds times to minutes. Work out from Rautatientori
@@ -157,7 +164,9 @@ function line(data:MetroData,d:MetroDirection,eastCabPractice:boolean){
       preceding[i]=depart
       return {arrive:depart-dwell,depart}
     })
-    return {order,trip,id:trip.date+'/'+trip.id,calls,
+    const rotation=lineStock[trip.line]
+    const stock=mixed?rotation[assigned[trip.line]++%rotation.length]:'M300'
+    return {order,trip,stock,id:trip.date+'/'+trip.id,calls,
       start:calls[0].arrive-(trip.tapiolaCall==='pick-up only'?0:
         id===1?fitted[trip.line]?.motion.seconds??approach.seconds:approach.seconds),
       end:calls[last].depart+(trip.tapiolaCall==='drop-off only'?0:
@@ -243,7 +252,7 @@ function line(data:MetroData,d:MetroDirection,eastCabPractice:boolean){
       }
       if(timing?.shifts[0]){
         const p=restart(here-run.start+restartExtra)
-        return {run,offset,s:M300_LENGTH/2+p.s,speed:p.speed,doors:0,next:0}
+        return {run,offset,s:longest/2+p.s,speed:p.speed,doors:0,next:0}
       }
       const p=approach.at(arrive-here)
       return {run,offset,s:stops[0].s-p.s,speed:p.speed,doors:0,next:0}
@@ -275,10 +284,10 @@ function line(data:MetroData,d:MetroDirection,eastCabPractice:boolean){
         // A temporary live hold cannot create a row already moving out of
         // a partly visible entrance. The fitted east lead starts hidden;
         // keep the queued service off the rendered path until it is due.
-        if(eastCabPractice&&id===1&&t<run.start+shift(run,offset,-1,changes))break
+        if((fitted.M1&&id===1||run.trip.tapiolaCall==='pick-up only')&&t<run.start+shift(run,offset,-1,changes))break
         if(t<run.start+shift(run,offset,-1,changes)-restartExtra){
           // Only the first waiting service can be inside the mouth.
-          if(rows.length&&rows[rows.length-1].s<1.5*M300_LENGTH+3)break
+          if(rows.length&&rows[rows.length-1].s<1.5*longest+3)break
           rows.push(sample(run,clock,offset,changes))
           break
         }
@@ -293,15 +302,15 @@ export type MetroRoute=ReturnType<typeof line>
 export function metroService(data:MetroData){return service(data,false)}
 export function metroEastCabPractice(data:MetroData){return service(data,true)}
 function service(data:MetroData,eastCabPractice:boolean){
+  const serviceDate=data.week
+  data=hakaniemiPlatformData(data)
   if(eastCabPractice&&((!data.eastProvenance&&!data.releaseWorld)||data.stations.length!==16||data.directions.some(d=>!d.eastLeadouts)))
     throw Error('Eastern cab practice needs the qualified through tracks')
-  const routes=data.directions.map(d=>line(data,d,eastCabPractice))
-  // A held manual train cannot also execute its original timed physical
-  // depot duty. Private cab practice keeps published passenger calls
-  // and ordinary Dispatch on the running tracks, with independent
-  // synthetic fleet entry/exit beyond the passenger section.
+  const mixed=!!data.releaseWorld&&!eastCabPractice&&!data.tapiolaCabPractice
+  const routes=data.directions.map(d=>line(data,d,mixed))
   const tapiolaCabPractice=data.tapiolaCabPractice===true
-  return {stations:data.stations,routes,tapiolaCabPractice,eastCabPractice,
+  return {stations:data.stations,routes,tapiolaCabPractice,eastCabPractice,serviceDate,
+    throughService:!!data.releaseWorld&&!eastCabPractice,
     tapiola:!eastCabPractice&&!tapiolaCabPractice&&data.tapiolaPocket?tapiolaService(data.tapiolaPocket,routes,flight,week):undefined}
 }
 export type MetroService=ReturnType<typeof metroService>

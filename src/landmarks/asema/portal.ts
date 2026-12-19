@@ -2,10 +2,11 @@ import {letters} from './letters.js'
 import {PI,cos,sin,sqrt,stone,light,shade,plinth,brass,bronze,ink,copper,edge,seam,cream,noise,type atelier,type Point3,type LoftSlice} from './atelier.js'
 import type {clocks} from './clock.js'
 import {bearers} from './bearers.js'
+import {hallBacking,railFrontage} from './hall-frontage.js'
 
 // Fanlight over a broad bronze marquee. Each vertical stops at the actual
 // arch, and a stepped return separates the stone voussoirs from the glazing.
-export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<typeof clocks>,'dial'>,main=false){
+export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<typeof clocks>,'dial'>,main=false,openPublicLeaves=false){
   const {face,panel,block,ring,loft,bar}=g
   const r=main?6.24:5.7,y=main?12.75:10.72,w=main?10.92:8.56
   const z=main?1.14:0,back=z-2.37,top=main?24.28:21.94
@@ -39,7 +40,9 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
     panel(0,2.12,9.65,11.73,back+.33,bronze)
     clock.dial(0,10.69,back+.51,.874)
   }
-  panel(0,r*2,1.5,8,back+.27,ink)
+  if(main&&openPublicLeaves){
+    hallBacking(g,r,1.5,8,back+.27,ink)
+  }else panel(0,r*2,1.5,8,back+.27,ink)
   for(let i=0;i<4;i++){
     const h=(main?4.15:3.88)-i*.128
     block(0,2*r+.24,h-.19,h,(main?3.14:1.55)+i*.45,back-.2,i%2?plinth:shade)
@@ -49,8 +52,8 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
     panel(x,.79,4.14,7.23,back+.31,bronze)
     for(let i=-1;i<=1;i++)panel(x+i*.226,.137,4.28,7.04,back+.37,cream,'dim')
   }
-  for(let j=-2;j<=2;j++){
-    const x=j*2.15
+  const leaves=main&&openPublicLeaves?[-.84,1.51]:[-4.30,-2.15,0,2.15,4.30]
+  for(const x of leaves){
     block(x,2.04,3.6,sill,back+.37,back+.26,0x8e532e)
     for(const s of [-1,1]){
       const a=x+s*.48
@@ -63,6 +66,21 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
         ring(a,h,0,.172,back+.52,back+.52,0x516575,8,0,2*PI,'warm')
       }
       block(x+s*.16,.046,4.84,5.65,back+.57,back+.42,cream)
+    }
+  }
+  if(main&&openPublicLeaves)for(const {x:w} of railFrontage.leaves){
+    const x=w-railFrontage.archCenter,half=railFrontage.leafHalf
+    block(x,2*half+.19,7.12,sill,back+.37,back+.26,bronze)
+    // Leaves open inward against their genuine jambs, with the same
+    // bronze/wood palette and not an opaque quad detached from the arch.
+    for(const side of [-1,1]){
+      const jamb=x+side*(half+.025),z0=back+.19,z1=z0-.68
+      block(jamb,.087,4.16,7.13,back+.46,z0,bronze)
+      face(0x704831,[jamb,4.17,z0],[jamb,4.17,z1],[jamb,7.10,z1],[jamb,7.10,z0])
+      for(const h of [4.89,5.63,6.36]){
+        face(0x516575,[jamb+side*.013,h,z0-.16],[jamb+side*.013,h,z1+.14],
+          [jamb+side*.013,h+.28,z1+.14],[jamb+side*.013,h+.28,z0-.16],'warm')
+      }
     }
   }
   arch(r,r,-2.36,-.62,shade)

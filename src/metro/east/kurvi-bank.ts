@@ -130,6 +130,9 @@ export function kurviGallery(h:TicketHall,f:FlightSpan,end:number,plain:Batch,ti
 // the two hands; only upload their transforms when the minute changes.
 export function kurviClock(f:FlightSpan,sample:(s:number,d:number)=>{x:number;y:number;z:number;bearing:number}){
   const pos=sample(f.s-3.94,1.48)
+  return clockHands(pos)
+}
+export function clockHands(pos:{x:number;y:number;z:number;bearing:number}){
   const hands=new InstancedMesh(new BoxGeometry(),new MeshBasicMaterial({color:ink}),2)
   hands.position.set(pos.x,pos.y+2.88,pos.z)
   hands.rotation.y=-pos.bearing
