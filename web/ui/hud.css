@@ -1,6 +1,6 @@
 /* Journey signs share one edge, type scale and set of controls across all views. */
 #hud,#underground,#touch,#bird{
-  --night:#0c3034f5;--sign:#fbf9effa;--rim:#ffffff21;--glow:#ffd365;
+  --night:#0c3034f5;--sign:#fbf9effa;--sign-ink:#122f32;--sign-muted:#425f5f;--rim:#ffffff21;--glow:#ffd365;
   --soft:0 2px 6px #03191821,0 6px 21px #03191816;
   --roof:max(env(safe-area-inset-top),clamp(14px,2.8vh,29px));
   --floor:max(env(safe-area-inset-bottom),clamp(17px,3.2vh,33px));
@@ -13,7 +13,7 @@
 :is(#hud,#underground) button,#touch button,#joystick{pointer-events:auto}
 :is(#hud,#underground) button:focus-visible,#touch button:focus-visible{outline:3px solid var(--glow);outline-offset:1px}
 #journey-sign{position:absolute;top:var(--roof);left:var(--west);max-width:calc(100% - var(--west) - var(--east) - 245px)}
-:is(#hud-station,.metro-here){color:#122f32;background:var(--sign);border-radius:var(--radius);box-shadow:var(--soft);width:max-content;max-width:100%;
+:is(#hud-station,.metro-here){color:var(--sign-ink);background:var(--sign);border-radius:var(--radius);box-shadow:var(--soft);width:max-content;max-width:100%;
   overflow:hidden}
 :is(#stop-line,.metro-here){position:relative;display:flex;align-items:center;gap:12px;padding:8px 17px 9px 9px}
 :is(#hud-station,.metro-here) .line-no{display:grid;place-items:center;flex:none;width:44px;height:44px;font:700 26px/1 var(--title);
@@ -22,7 +22,7 @@
 .next-stop{display:grid;align-content:center;min-width:0;gap:2px}
 :is(#stop-tag,#metro-route),:is(#stop-title,#metro-station){font-family:var(--title);line-height:1.04}
 :is(#stop-title,#metro-station){font-weight:630;font-size:23px;letter-spacing:-.022em;overflow-wrap:anywhere}
-:is(#stop-tag,#metro-route){font-size:12px;color:#425f5f;letter-spacing:.063em;font-weight:600;text-transform:uppercase;
+:is(#stop-tag,#metro-route){font-size:12px;color:var(--sign-muted);letter-spacing:.063em;font-weight:600;text-transform:uppercase;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #to-next{position:absolute;bottom:0;left:0;right:0;height:3px;background:#1a61552a}
 #to-next i{display:block;width:100%;height:100%;background:#00966b;transform-origin:0 50%;transition:transform .12s linear}
@@ -174,9 +174,8 @@
 #inspection button:not(.tool){background:#ffffff1a;border-radius:4px;padding:6px}
 #inspection button:hover{color:var(--amber)}
 
-[data-theme=dark] #hud{--sign:#10272bf7;--night:#0b2327f7;--rim:#d8fff033}
+[data-theme=dark] :is(#hud,#underground){--sign:#10272bf7;--sign-ink:var(--ink);--sign-muted:var(--grey);--night:#0b2327f7;--rim:#d8fff033}
 [data-theme=dark] :is(#hud,#underground).contrast{--sign:#031517;--night:#031517;--rim:#ffffff80}
-[data-theme=dark] #hud:not(.alert) :is(#stop-tag,#metro-route){color:var(--grey)}
 [data-theme=dark] #hud:not(.alert) #to-next{background:var(--faint)}
 [data-theme=dark] #hud:not(.alert) #to-next i{background:var(--jade)}
 #scorecard{position:absolute;top:calc(100% + 66px);left:0;width:min(340px,calc(100vw - var(--west) - var(--east)));padding:12px 14px;
