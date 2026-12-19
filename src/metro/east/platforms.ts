@@ -213,26 +213,3 @@ export function rediLight(b:Batch,v:(d:number)=>number,high:boolean) {
     }
   }
 }
-
-// Kulosaari: patterned suspended screen under the central spine. The two
-// translucent wings stay over the tracks, not over the entire island.
-export function kulosaariSoffit(b:Batch,west:number,east:number,high:boolean) {
-  const mid=(east+west)/2,len=east-west
-  const count=high?25:13
-  for(const side of [-1,1]) {
-    const w=2.15/count
-    for(let i=0;i<count;i++){
-      const z=i*w*side, z1=z+w*.76*side
-      b.quad([west,3.52,z],[east,3.52,z],[east,3.52,z1],[west,3.52,z1],i%5===1?0x878683:0x72716d)
-    }
-    for(let x=west;x<east;x+=2){
-      b.box(x,3.504,side*1.07,.042,.025,2.13,dark)
-      if((x-west)%4===0){
-        const z=side*1.15
-        b.box(x+2,3.476,z,3.68,.04,.135,0xadb3b7)
-        b.quad([x+.2,3.47,z-.053],[x+3.8,3.47,z-.053],[x+3.8,3.47,z+.053],[x+.2,3.47,z+.053],pale,bright)
-      }
-    }
-    b.box(mid,3.436,side*2.17,len,.448,.069,0x424649)
-  }
-}

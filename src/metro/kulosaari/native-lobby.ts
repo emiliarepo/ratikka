@@ -30,7 +30,7 @@ const laneSection=(s:number)=>{
 }
 const bank=passage(laneSection(head),laneSection(toe),upper,lower,{lanes:[-1,1],skirt:'metal'})
 
-export function nativeALobby(){
+export function nativeALobby([x,,z]:Point){
   const root=new Group(),solid=new Batch(lobbyWorld),glass=new Batch(lobbyWorld)
   root.name='Kulosaari A · Lippuhalli · Biljetthall'
   const car=createLiftCar({cx:0,cz:0,width:shaftHalf,depth:liftHalf,door:doorHalf,upperSide:1,
@@ -43,7 +43,7 @@ export function nativeALobby(){
     const [s,d]=lobbyLocal([x,z])
     return [liftD-d,y,s-liftS]
   }
-  const clean=dressHall(root,solid,glass,plan,lobbyWorld)
+  const clean=dressHall(root,solid,glass,plan,lobbyWorld,lobbyLocal([x,z])[0])
   const release=[solid.finish(root),glass.finish(root,.24)]
   const witness=eastMeshProbe(root,car.group)
   const belts=passageEscalators(root,[bank],'high')

@@ -3,44 +3,72 @@ import {concourseSigns} from '../access/concourse-signs.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
 import type {plan} from './native-lobby.js'
-import {clockFace,departureBoard,paving} from './panels.js'
+import {clockFace,departureBoard,hallDetails,paving} from './panels.js'
 
 const steel=0x9ca5a7,trim=0xc3c6c1,ink=0x252b30,light=0xfffaeb,white=0xe6e5df
-export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world:(at:Point)=>Point){
-  const {toe,head,axis,lower:lo,upper:hi,upperDoor:door,liftD,liftFront:front,liftBack:back,linkEnd}=p
+export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world:(at:Point)=>Point,island:number){
+  const {toe,head,axis,lower:lo,upper:hi,upperDoor:door,liftD,liftFront:front,liftBack:back}=p
   const box=solid.box.bind(solid)
   const signs=concourseSigns(solid,'Kulosaari','Brändö')
   function plate(s:number,y:number,d:number,ds:number,dd:number,w:number,h:number,text:Parameters<typeof signs.face>[5]){
     const [x,,z]=world([s,y,d]),[u,,v]=world([s+ds,y,d+dd])
     signs.face([x,z],[u-x,v-z],y,w,h,text)
   }
+  const artwork=typeof document==='undefined'?undefined:paint(1024,1024,hallDetails)
+  const panels=new Batch(world,artwork)
+  function detail(s:number,y:number,d:number,ds:number,dd:number,w:number,h:number,row:number){
+    const p=(u:number,v:number):Point=>[s+ds*w*u,y+v*h,d+dd*w*u]
+    panels.quad(p(-.5,0),p(.5,0),p(.5,1),p(-.5,1),0xffffff,undefined,1,.246,.752-row*.25)
+  }
   const tile=paving()
   const stone=new Batch(world,tile,undefined,([s,,d])=>[s/2.4,d/2.4])
   function floor(a:number,b:number,l:number,r:number,y:number,c:number){
     const n=Math.ceil((b-a)/.68),m=Math.ceil((r-l)/.66)
     const shade=(s:number,d:number)=>{
-      const sun=1.1*(1-Math.min(1,Math.abs(s-12.5+d*.33)/2.8))
+      const sun=y===hi?.78*Math.max(0,1-Math.abs(s-22+d*.57)/2.1):.56*Math.max(0,1-Math.abs(s-13.2+d*.33)/1.94)
       const lamps=.12*Math.cos((s-.5)*Math.PI/1.24)
-      return (.96+lamps+sun)*(1-.31*Math.max(0,Math.abs(d)-1.9))
+      return (.86+lamps+sun)*(1-.51*Math.max(0,Math.abs(d)-1.91))
     }
     for(let i=0;i<n;i++)for(let j=0;j<m;j++){
       const s=a+(b-a)*i/n,t=a+(b-a)*(i+1)/n,u=l+(r-l)*j/m,v=l+(r-l)*(j+1)/m
       stone.quad([s,y,u],[t,y,u],[t,y,v],[s,y,v],c,[shade(s,u),shade(t,u),shade(t,v),shade(s,v)])
     }
   }
-  floor(0,toe,-3,3,lo,0x927c6c)
-  floor(toe,front,1.1,3,lo,0x927c6c)
+  floor(0,toe,-3,3,lo,0x8f7565)
+  floor(toe,front,1.1,3,lo,0x8f7565)
   floor(back,head,1.1,2.84,hi,0xaaa79c)
   floor(head,door,-2.27,2.84,hi,0xb7b5a9)
-  floor(door,linkEnd,-1.62,2,hi,0xc0bfb4)
+  floor(door,island-.05,-1.62,2,hi,0xb7b5a9)
+  box(island,hi-.028,.19,.124,.036,3.62,steel)
+  box((door+island)/2,hi-1.3,.19,island-door,1.296,3.72,0x646869)
   box(-.41,lo-.055,0,.82,.055,2.07,0x635e58)
   for(let i=0;i<26;i++)box(-.41,lo+.001,i*.078-.97,.814,.004,.013,steel)
   for(const d of [axis-.8,axis+.8])for(let s=.38;s<toe;s+=.57)
     box(s,lo+.001,d,.265,.003,.042,0xe5cc8a)
-  box(11.31,lo+.002,0,.095,.005,5.97,0xe59341)
+  box(11.31,lo+.002,0,.095,.005,5.97,0xd9752c)
+  for(const d of [axis-.8,axis+.8])for(const base of [toe-1.03,head]){
+    const y=base===head?hi:lo
+    box(base+.513,y+.001,d,1.025,.004,1.49,0x878482)
+    for(let i=0;i<38;i++)box(base+.515,y+.006,d-.713+i*.038,1.012,.003,.012,0x4d4c50)
+    for(const s of [.044,.974])box(base+s,y+.009,d,.027,.005,1.48,steel)
+  }
   for(const d of [-3,3]){
     box(toe/2,lo,d,toe,.14,.12,ink)
-    box(toe/2,lo+.14,d,toe,3.8,.09,d<0?white:0xd9ae72)
+    box(toe/2,lo+.14,d,toe,3.8,.09,white)
+    if(d>0){
+      for(let j=0;j<20;j++){
+        const a=toe*j/20,b=toe*(j+1)/20
+        const flare=(s:number)=>.92+.19*Math.cos(s*2.85)+.68*Math.max(0,1-Math.abs(s-12)/2)
+        solid.quad([a,lo+.14,2.944],[b,lo+.14,2.944],[b,lo+2.6,2.944],[a,lo+2.6,2.944],
+          0xe7b56e,[.36,.42,flare(b),flare(a)])
+      }
+      glass.quad([9.1,lo+2.56,2.936],[10.23,lo+2.56,2.936],[12.69,lo+1.6,2.936],[11.52,lo+1.6,2.936],0xfff6d5)
+      for(const s of [4.23,9.1]){
+        box(s,lo+.046,2.879,.075,3.64,.075,steel)
+        for(const y of [.29,1.88,3.14])box(s,lo+y,2.879,.102,.039,.127,ink)
+        box(s,lo+3.65,2.56,.075,.075,.71,steel)
+      }
+    }
     box(toe/2,lo+2.6,d*.993,toe,1.32,.081,white)
     for(let s=.14;s<toe;s+=2.18)box(s,lo+.14,d*.98,.025,2.46,.026,steel)
   }
@@ -83,9 +111,11 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     box(-.023,lo+.069,1.245*sign,.084,.061,.67,trim)
     box(-.06,lo+2.185,1.459*sign,.078,.073,2.94,trim)
   }
+  glass.quad([0,lo+2.34,-2.97],[0,lo+2.34,2.97],[0,ceiling,2.97],[0,ceiling,-2.97],0x819f9c)
+  box(-.113,lo+2.21,0,.066,.132,.376,ink)
+  box(-.145,lo+2.25,0,.026,.043,.075,0xb92127)
   box(-.22,lo+2.19,0,.14,.52,3.94,ink)
-  plate(-.298,lo+2.211,0,1,0,3.89,.475,{letter:'A',fascia:true})
-  plate(-.302,lo+2.214,-1.81,1,0,.236,.227,'metro')
+  detail(-.298,lo+2.211,0,0,1,3.89,.475,0)
   for(const d of [-1.7,-.58,.58,1.7])box(-.22,lo+2.71,d,.026,.067,.026,steel)
   box(2.4,lo+2.21,0,.115,.47,4.63,ink)
   plate(2.465,lo+2.237,1.14,-1,0,2.26,.416,['A','Svinhufvudintie','Svinhufvudsvägen','←'])
@@ -97,7 +127,10 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   for(let j=0;j<4;j++){
     const s=.89+1.24*j
     box(s,lo+.04,-2.842,1.18,.54,.057,0xf5c15b)
-    box(s,lo+.59,-2.842,1.18,1.76,.054,0x557174)
+    detail(s,lo+.075,-2.806,1,0,1.153,.468,2)
+    box(s,lo+.59,-2.842,1.18,1.76,.054,0x395154)
+    box(s-.62,lo,-2.72,.05,2.37,.102,steel)
+    box(s,lo+2.29,-2.79,1.09,.043,.076,light)
     for(const h of [.88,1.31,1.74]){
       box(s,lo+h,-2.79,1.18,.035,.075,trim)
       for(let k=0;k<5;k++)box(s-.44+k*.21,lo+h+.036,-2.795,.155,.091,.054,k%2?0xce9359:0xe9bb76)
@@ -108,6 +141,11 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     box(s,lo+.11,2.31,.66,1.56,.075,0x146086)
     box(s,lo+1.01,2.26,.51,.464,.03,ink)
     box(s,lo+1.06,2.238,.44,.365,.027,0x7bc2d2)
+    detail(s,lo+1.072,2.218,-1,0,.428,.344,3)
+    box(s+.243,lo+.797,2.226,.074,.222,.069,ink)
+    box(s+.243,lo+.952,2.187,.042,.024,.021,0x87f6db)
+    box(s,lo+.54,2.199,.46,.028,.141,steel)
+    box(s,lo+.019,2.61,.91,.095,.622,ink)
     box(s,lo+.81,2.24,.39,.066,.059,trim)
     box(s,lo+.54,2.24,.44,.088,.07,ink)
   }
@@ -122,11 +160,20 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   }
   for(const s of [6,10.07,13.13])box(s,lo,-2.56,.36,3.8,.8,white)
   box(10.153,lo+2.31,-2.12,.072,.052,.48,steel)
+  box(10.37,lo+.88,-2.096,1.93,.038,.045,steel)
+  box(11.32,lo,-2.096,.041,.88,.045,steel)
+  box(9.42,lo,-2.096,.041,.88,.045,steel)
+  box(9.27,lo+.9,-2.611,.38,.45,.181,0x9b2622)
+  box(9.27,lo+1.425,-2.695,.29,.145,.041,0xc52c24)
+  box(9.27,lo+1.453,-2.663,.164,.093,.025,light)
   for(const d of [-2.036,2.69]){
+    box(11.32,lo,d,.163,.028,.162,steel)
     box(11.32,lo,d,.075,1.08,.075,steel)
     box(11.32,lo+1.04,d,.17,.32,.187,0x037db6)
     box(11.219,lo+1.115,d,.046,.199,.161,ink)
     box(11.19,lo+1.182,d,.014,.058,.103,0x6fd7ff)
+    box(11.21,lo+1.039,d,.093,.061,.17,0x0071ad)
+    box(11.18,lo+1.282,d,.016,.009,.099,0xa9f4dc)
   }
   for(const [d,c] of [[axis,0xff361b],[axis+1.54,0x47ee85]]){
     box(toe-.25,lo,d,.101,1.15,.095,steel)
@@ -136,6 +183,19 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   box(12.37,lo+.94,axis,1.9,.054,.047,steel)
   box(11.46,lo,axis,.055,.95,.055,steel)
   box(12.37,lo+.57,axis,1.79,.36,.038,0x146086)
+  for(const k of [-1,1])detail(12.37,lo+.58,axis+.024*k,k,0,1.74,.34,1)
+  for(const k of [-1,1]){
+    const s=k>0?back:front,y=k>0?hi:lo
+    box(s+k*.125,y+.003,liftD,.182,.009,1.117,trim)
+    for(const a of [.06,.12,.18])box(s+k*a,y+.012,liftD,.012,.003,1.111,ink)
+    for(const j of [-1,1]){
+      const d=liftD+.68*j
+      box(s+k*.058,y+.03,d,.035,.15,.198,0x464d51)
+      for(let i=0;i<5;i++)box(s+k*.085,y+.055+i*.024,d,.021,.009,.193,trim)
+      box(s+k*.065,y+2.05,d,.043,.079,.153,ink)
+      box(s+k*.093,y+2.078,d,.01,.024,.075,0x94cdda)
+    }
+  }
   box(11.53,lo+2.354,2.085,.129,.73,1.59,ink)
   box(11.536,lo+2.62,2.91,.083,.148,.18,steel)
   box(11.53,lo+3.084,2.65,.054,.696,.054,steel)
@@ -190,8 +250,20 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     const z=.16+d*1.67
     box(door,hi,z,.14,2.89,1.48,ink)
     box(door,hi,.16+d*.954,.197,2.2,.073,steel)
-    box((door+linkEnd)/2,hi,.19+d*1.81,linkEnd-door,1.03,.095,ink)
-    box((door+linkEnd)/2,hi+1.03,.19+d*1.81,linkEnd-door,.078,.099,steel)
+    for(const k of [-1,1]){
+      const u=door+k*.077
+      solid.quad([u,hi+.09,z-.678],[u,hi+.09,z+.678],[u,hi+2.139,z+.678],[u,hi+2.139,z-.678],
+        0x7db0bb,[.24,.39,.86,.54])
+      box(u,hi+.074,z,.028,.059,1.37,trim)
+      box(u,hi+.092,z,.034,2.05,.045,steel)
+      box(u,hi+2.173,z,.067,.102,1.47,steel)
+      for(let i=-6;i<=6;i++)box(u+k*.019,hi+.96,z+i*.1,.01,.054,.054,0xd0d5ce)
+    }
+    const mid=(island+door)/2,end=.19+d*1.81
+    box(mid,hi,end,island-door,.29,.099,0x5d6161)
+    box(mid,hi+1.03,end,island-door,.078,.099,steel)
+    glass.quad([door,hi+.29,end],[island,hi+.29,end],[island,hi+1.03,end],[door,hi+1.03,end],0x55919b)
+    for(let j=0;j<=4;j++)box(door+(island-door)*j/4,hi+.28,end,.054,.75,.062,steel)
   }
   plate(door+.32,hi+2.312,.15,-1,0,3.91,.427,['A','Ukko-Pekan porras','Ukko-Pekkas trappstig','↓'])
   plate(door-.118,hi+2.312,.15,1,0,3.91,.427,'platform')
@@ -214,6 +286,6 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     screens.quad(dial(j,10),dial(j+1,10),dial(j,10,0),dial(j,10,0),0xffffff)
   }
   screens.quad([7.91,lo+1.59,-2.704],[8.39,lo+1.59,-2.704],[8.39,lo+2,-2.704],[7.91,lo+2,-2.704],0xffffff)
-  const dispose=[stone.finish(root),signs.finish(root),screens.finish(root)]
-  return ()=>{dispose.forEach(f=>f());tile?.dispose();board?.dispose()}
+  const dispose=[stone.finish(root),signs.finish(root),screens.finish(root),panels.finish(root)]
+  return ()=>{dispose.forEach(f=>f());tile?.dispose();board?.dispose();artwork?.dispose()}
 }

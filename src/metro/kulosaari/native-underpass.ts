@@ -1,6 +1,7 @@
 import {Group} from 'three'
 import type {Ground} from '../../core/spatial.js'
 import type {MetroData,MetroDirection} from '../data.js'
+import {concourseSigns} from '../access/concourse-signs.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import {paving} from './panels.js'
@@ -107,13 +108,14 @@ export function nativeUnderpass(g:Ground){
   const group=new Group(),b=new Batch(world),tile=paving()
   const stone=new Batch(world,tile,undefined,([s,,l])=>[s/2.4,l/2.4])
   group.name='Ukko-Pekan porras · public underpass and retained headspace'
-  const light=(s:number)=>.63+.14*Math.cos((s-1.5)*Math.PI*.8)+
+  const light=(s:number)=>.5+.18*Math.cos((s-1.5)*Math.PI*.8)+
     .6*Math.max(0,1-Math.min(s,56.7-s)/6)+.33*Math.max(0,1-Math.abs(s-doorS)/4)
   const slab=(s:number,t:number,l:number,r:number,p:number,q:number)=>{
-    const shade=(h:number,d:number)=>light(h)*(1-.19*Math.max(0,Math.abs(d+.83)-3))
+    const shade=(h:number,d:number)=>light(h)*(1-.46*Math.max(0,Math.abs(d+.83)-3))*
+      (1+.11*Math.cos(d*Math.PI)*Math.cos((h-1.5)*Math.PI*.8))
     const cycleway=r<split,road=cycleway?b:stone
     road.quad([s,floor(s,l),l],[t,floor(t,p),p],[t,floor(t,q),q],[s,floor(s,r),r],
-      cycleway?0x67696a:0xbcb8b5,[shade(s,l),shade(t,p),shade(t,q),shade(s,r)])
+      cycleway?0x626568:0xb1aaa5,[shade(s,l),shade(t,p),shade(t,q),shade(s,r)])
   }
   const ds=.40
   const knots=[start,0,.65,1.35,8,19.5,31.6,34.5,40,44,49,54,56.7,57.8,fitted.northMouth,end,doorS-3.02,doorS+3.02].sort((a,b)=>a-b)
@@ -146,7 +148,14 @@ export function nativeUnderpass(g:Ground){
       // The one documented recess in the east wall; no second access.
       if(sign&&s>=doorS-3.02001&&t<=doorS+3.02001)continue
       const l=sign?z:a,r=sign?d:c
-      b.quad([s,floor(s,l),l],[t,floor(t,r),r],[t,roof(t),r],[s,roof(s),l],0xbcbab6,[light(s)*.59,light(t)*.59,light(t)*1.13,light(s)*1.13])
+      const base=floor(s,l),next=floor(t,r),k=sign?-1:1
+      b.quad([s,base,l],[t,next,r],[t,next+.27,r],[s,base+.27,l],0x777777,
+        [light(s)*.35,light(t)*.35,light(t),light(s)])
+      b.quad([s,base+.27,l],[t,next+.27,r],[t,roof(t),r],[s,roof(s),l],0xcac9c6,
+        [light(s)*.63,light(t)*.63,light(t)*1.28,light(s)*1.28])
+      for(const h of [.28,1.42]){
+        b.quad([s,base+h,l+k*.006],[t,next+h,r+k*.006],[t,next+h+.012,r+k*.006],[s,base+h+.012,l+k*.006],0x888684)
+      }
     }
   }
   for(let s=1.5;s<56.4;s+=2.5){
@@ -162,6 +171,45 @@ export function nativeUnderpass(g:Ground){
       b.box(s,sectionFloor(l),l,.081,y-sectionFloor(l),.046,0x767771)
     }
   }
+  const signs=concourseSigns(b,'Kulosaari','Brändö')
+  const trim=0x9ca1a1,steel=0x3b4145
+  for(const [s,k] of [[.65,1],[56.7,-1]]){
+    const y=roof(s),[a,d]=corridorLimits(s),mid=(a+d)*.5
+    b.box(s,y,mid,.71,.64,d-a+1.07,0x93908d)
+    b.box(s,y+.55,mid,.83,.116,d-a+1.24,trim)
+    b.box(s-k*.363,y+.11,mid,.019,.027,d-a+.97,steel)
+    for(const l of [a-.255,d+.255]){
+      b.box(s,sectionFloor(l)-.29,l,.71,y-sectionFloor(l)+.29,.53,0x9a9893)
+      b.box(s-k*.36,sectionFloor(l)-.15,l,.021,.41,.534,0x656462)
+      for(let j=0;j<4;j++)b.box(s-k*.363,sectionFloor(l)+.57+j*.44,l,.016,.009,.52,0x656462)
+    }
+    const signL=.75
+    b.box(s-k*.417,y+.018,signL,.138,.465,3.54,steel)
+    signs.face(xy(s-k*.493,signL),[u*k,v*k],y+.038,3.482,.418,'platform')
+    const m=xy(s-k*.39,d-.065)
+    b.box(s-k*.39,y+.536,d-.065,.062,.27,.059,trim)
+    b.box(s-k*.39,y+.792,d-.065,.632,.64,.632,0xcd2c20)
+    for(const [dx,dz] of [[u,v],[v,-u],[-u,-v],[-v,u]])
+      signs.face([m[0]-.321*dx,m[1]-.321*dz],[dx,dz],y+.802,.62,.62,'metro')
+  }
+  for(const s of [40.7,53.01]){
+    const limit=corridorLimits(s)[1]
+    b.box(s+1.2,sectionFloor(limit)-.024,limit-.11,2.52,.144,.158,steel)
+    for(let i=0;i<5;i++){
+      const x=s+i*.6,l=limit-.73,y=sectionFloor(l)
+      for(const d of [l-.43,l+.43]){
+        b.box(x,sectionFloor(d)-.022,d,.041,.81,.041,trim)
+        b.box(x,sectionFloor(d),d,.12,.031,.12,steel)
+      }
+      b.box(x,y+.76,l,.041,.047,.903,trim)
+      b.box(x,y+.36,l,.03,.044,.85,trim)
+    }
+  }
+  const blade=doorS+2.47
+  b.box(blade,roof(blade)-.52,1.897,.112,.481,.481,0xd91f20)
+  b.box(blade,roof(blade)-.048,1.897,.05,.058,.045,steel)
+  for(const k of [-1,1])signs.face(xy(blade-.064*k,1.897),[u*k,v*k],roof(blade)-.511,.459,.459,'metro')
+  const freeSigns=signs.finish(group)
   const dispose=b.finish(group),release=stone.finish(group),mesh=eastMeshProbe(group)
   function move(from:Point,x:number,z:number){
     const [s,l]=sl(x,z),[a,c]=sl(from[0],from[2])
@@ -187,6 +235,6 @@ export function nativeUnderpass(g:Ground){
       const [x,z]=xy(s,l)
       return {x,z,y:native(x,z).y}
     },
-    dispose(){group.removeFromParent();dispose();release();tile?.dispose();group.clear()},
+    dispose(){group.removeFromParent();dispose();release();freeSigns();tile?.dispose();group.clear()},
   }
 }
