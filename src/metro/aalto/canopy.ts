@@ -24,6 +24,7 @@ export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high
   const pools=new Batch(world,glow)
   const n=Math.ceil(length/4.6),m=8
   const width=(x:number)=>half(x)-.038
+  const trackRoof=3.75,portalRoof=5.25-1.1 // Bore heights are relative to the rail.
   function section(i:number,t:number):number{
     if(i<=0)return 0
     if(i>=n)return length
@@ -72,8 +73,13 @@ export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high
       solid.quad(p(x,3,.006),p(x+.012,3,.006),p(x+.012,a[1]-.23,.006),p(x,a[1]-.23,.006),0x767578)
       solid.quad(p(x,2.93,.11),p(u,2.93,.11),p(u,3.045,.11),p(x,3.045,.11),0x231e21)
       const pit=(a:number,y:number,d:number):Point=>[a,y,s*(half(a)+d)]
-      solid.quad(pit(x,2.4,-.21),pit(u,2.4,-.21),pit(u,3.75,.028),pit(x,3.75,.028),0x181818)
-      solid.quad(pit(x,3.75,.028),pit(u,3.75,.028),pit(u,3.75,4.7),pit(x,3.75,4.7),0x131318)
+      const inner=(v:number)=>pit(v,trackRoof,v===0||v===length?0:.028)
+      solid.quad(pit(x,2.4,-.21),pit(u,2.4,-.21),inner(u),inner(x),0x181818)
+      solid.quad(inner(x),inner(u),pit(u,trackRoof,4.7),pit(x,trackRoof,4.7),0x131318)
+      if(i===0||i===2*n-1){
+        const end=i===0?0:length
+        solid.quad(inner(end),pit(end,trackRoof,4.7),pit(end,portalRoof,4.7),pit(end,portalRoof,0),0x131318)
+      }
       solid.quad(pit(x,2.397,-.265),pit(u,2.397,-.265),pit(u,2.397,-.121),pit(x,2.397,-.121),0xffe6bd,[1.32,1.32,1.32,1.32])
       if(i%6===3){
         solid.box(x,3.24,s*(width(x)-.24),1.31,.18,.31,0x2b2a30)
