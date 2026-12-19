@@ -12,7 +12,7 @@ import {Batch,type Point,type Station} from '../stations/frame.js'
 import {destinationList,paint} from '../stations/finishes.js'
 import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
 import {ticketReader} from '../aalto/guide.js'
-import {glazedVestibule,islandOpenings} from './vestibule.js'
+import {glazedVestibule,islandOpenings,platformLifts as lower,streetLifts as upper} from './vestibule.js'
 import {keilaStone} from './platform.js'
 import {KEILA_A,KEILA_B,KEILA_F,keilaShells,direction,radians} from './geometry.js'
 
@@ -29,19 +29,19 @@ function keilaGrille(){
     c.fillStyle='#222024';c.fillRect(0,0,512,512)
     for(let i=0;i<128;i++)for(let j=0;j<64;j++){
       const x=j*8+4*(i%2),y=i*4
-      c.fillStyle='#78726d';c.fillRect(x,y,6,3)
-      c.fillStyle='#aaa49d';c.fillRect(x,y,5,1.4)
+      c.fillStyle='#655f59';c.fillRect(x,y,6,3)
+      c.fillStyle='#968e86';c.fillRect(x,y,5,1.4)
     }
     for(let i=0;i<512;i+=128){
       c.fillStyle='#373438';c.fillRect(i,0,1.5,512);c.fillRect(0,i,512,1.5)
       c.fillStyle='#c0bdb4';c.fillRect(i+2,0,1,512);c.fillRect(0,i+2,512,1)
     }
-    for(const [x,y] of [[64,128],[320,384]]){
+    for(const [x,y] of [[64,64],[320,320]]){
       for(let j=12;j>0;j--){
         c.fillStyle='#fff5d90c'
-        c.fillRect(x-48-j,y-j,96+2*j,2*j)
+        c.fillRect(x-j,y-48-j,2*j,96+2*j)
       }
-      c.fillStyle='#fffcf5';c.fillRect(x-49,y-4,98,8)
+      c.fillStyle='#fffcf5';c.fillRect(x-4,y-49,8,98)
     }
   })
 }
@@ -66,7 +66,7 @@ function blueGlass(){
 }
 
 function shaft(f:Frame,s:number,d:number,levels:readonly[number,number],out:1|-1,name:string,lower:boolean){
-  const car=createLiftCar({cx:0,cz:0,width:.96,depth:1,door:.65,levels,upperSide:out,
+  const car=createLiftCar({cx:0,cz:0,width:.96,depth:1,door:.65,glazed:true,levels,upperSide:out,
     travel:Math.max(6,levels[0]-levels[1]),name,cab:name+' · Hissi / Hiss',hint:'Hissi · Hiss',
     destinations:lower?['Lippuhalli · Biljetthall','Laituri · Plattform']:['Katutaso · Gatuplan','Lippuhalli · Biljetthall']})
   car.group.position.set(...point(f.at(s,d),0))
@@ -126,7 +126,8 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   const volumes:ReturnType<typeof footprint>[]=[]
   const paths:Passage[]=[],cars:ReturnType<typeof shaft>[]=[]
   const blue=0x143f83,pale=0xf5ffec,steel=0x98a4aa,black=0x262d30
-  const columns=[5,13,21]
+  const near=north?-6:-3,far=north?24:23.5,link=north?-2.6:4.2
+  const columns=north?[4.2,12.6,21]:[4.8,13,21.2]
   const blockers:Plan[]=[],validators:Plan[]=[]
   function wall(p:Plan,q:Plan,y:number,h=3.45,color=blue){
     const count=Math.ceil(dist(p,q)/3),axis=unit(p,q),run=dist(p,q)/count
@@ -141,7 +142,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     const p=(u:number,k:number)=>point(f.at(u,d+k*width/2),y+.004)
     solid.quad(p(s,-1),p(e,-1),p(e,1),p(s,1),0xdad7c8)
   }
-  function slab(u:Section,v:Section,y:number,h=3.45,kind?:'underpass'|'island'|'hall'){
+  function slab(u:Section,v:Section,y:number,h=3.45,kind?:'underpass'|'link'|'island'|'hall'){
     const path=passage(u,v,y)
     paths.push(path)
     const [p,q,r,t]=path.poly
@@ -154,21 +155,21 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       return m.at(a+(b-a)*(offset-d)/(e-d),offset)
     }
     const a=mouth?joinIsland(p):p,b=mouth?joinIsland(q):q
-    if(kind!=='hall')floor.quad(point(a,y),point(b,y),point(r,y),point(t,y),kind==='underpass'?0x494547:0x67636a,
+    if(kind!=='hall')floor.quad(point(a,y),point(b,y),point(r,y),point(t,y),kind==='underpass'?0x494547:0x686867,
       mouth?[2.52,2.52,.83,.88]:[.84,1.07,1.16,.94])
     if(kind==='hall'){
       const shade=(s:number,d:number)=>{
         const col=Math.hypot(Math.abs(s-48)-3,Math.min(...columns.map(v=>Math.abs(v-d))))
-        const edge=Math.min(s-42,54-s,d+5,25-d)
+        const edge=Math.min(s-42,54-s,d-near,far-d)
         const light=.71*Math.exp(-((s-48)**2+(d-13)**2)/14)+.13*Math.cos(s*1.35+d*.38)
         return (.96+light)*(1-.68*Math.exp(-col*col/.59))*(1-.39*Math.exp(-edge*edge/.75))
       }
-      for(let i=0;i<24;i++)for(let j=0;j<60;j++){
-        const s=42+i*.5,d=-5+j*.5,at=(x:number,z:number)=>point(m.at(x,z),y)
-        floor.quad(at(s,d),at(s+.5,d),at(s+.5,d+.5),at(s,d+.5),0x67636a,
+      for(let i=0;i<24;i++)for(let j=0;j<(far-near)*2;j++){
+        const s=42+i*.5,d=near+j*.5,at=(x:number,z:number)=>point(m.at(x,z),y)
+        floor.quad(at(s,d),at(s+.5,d),at(s+.5,d+.5),at(s,d+.5),0x686867,
           [shade(s,d),shade(s+.5,d),shade(s+.5,d+.5),shade(s,d+.5)])
       }
-      const x=[42,46.2,49.8,54],z=[-5,11,15,25]
+      const x=[42,46.2,49.8,54],z=[near,11,15,far]
       const at=(i:number,j:number,rise=0)=>point(m.at(x[i],z[j]),y+h+rise)
       for(let i=0;i<3;i++)for(let j=0;j<3;j++){
         const well=i===1&&j===1
@@ -182,8 +183,8 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
           solid.quad(at(1,1,1.1),at(2,1,1.1),at(2,2,1.1),at(1,2,1.1),0xf6fdff)
         }
       }
-    }else ceiling.quad(point(p,y+h),point(q,y+h),point(r,y+h),point(t,y+h),y===deck?0xa9a4a1:0xe0dfe4)
-    if(kind==='underpass'){
+    }else ceiling.quad(point(p,y+h),point(q,y+h),point(r,y+h),point(t,y+h),y===deck?0x8c8987:0xe0dfe4)
+    if(kind==='underpass'||kind==='link'){
       wall(p,t,y,h,pale);wall(r,q,y,h,blue)
       const dir=unit(q,r),offset=normal(dir)
       const at=(u:number,v:number,z:number)=>point(add(add(q,dir,u),offset,v),y+z)
@@ -194,7 +195,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
         solid.quad(at(.1,.092,level+.049),at(run-.1,.092,level+.049),at(run-.1,.047,level+.049),at(.1,.047,level+.049),steel)
       }
       for(let d=.6;d<run;d+=2.1)solid.quad(at(d,.01,.62),at(d,.084,.62),at(d,.084,1.01),at(d,.01,1.01),steel)
-      for(const [a,b] of [[p,t],[q,r]] as const){
+      if(kind==='underpass')for(const [a,b] of [[p,t],[q,r]] as const){
         const axis=unit(a,b),inner=normal(axis),k=a===p?-1:1
         for(const u of [.25,dist(a,b)-2.15]){
           const panel=(d:number,h:number)=>point(add(add(a,axis,d),inner,k*.018),y+h)
@@ -217,7 +218,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       levels[1]-.12,levels[0]+.72))
     for(const [i,y] of levels.entries()){
       const k=i===0?out:-out
-      const gap=f===b?1.23:1.5
+      const gap=f===b?1.23:1.14
       for(const sign of [-1,1])wall(f.at(s+k,d+sign*1.02),f.at(s+k,d+sign*gap),y,f===b?3.05:3.45,steel)
       const top=f===b?3.05:3.45
       const jamb=(side:number,h:number)=>point(f.at(s+k,d+side*1.02),y+h)
@@ -230,7 +231,29 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       }
       frame.box(s+k*1.09,y+2.285,d,.138,.42,1.91,black)
       frame.box(s+k*1.19,y+2.242,d,.052,.04,1.63,0xfffaeb)
-      signs.face(f.at(s+k*1.18,d),[-k*f.axis[0],-k*f.axis[1]],y+2.32,1.67,.31,'lift')
+      const face:Plan=[-k*f.axis[0],-k*f.axis[1]]
+      if(f===b)signs.face(f.at(s+k*1.18,d),face,y+2.32,1.67,.31,'lift')
+      else{
+        frame.box(s+k*1.102,y+2.41,d,.123,1.04,2.28,0x151f2c)
+        for(const v of [-1,1])frame.box(s+k*1.123,y,d+v*1.045,.098,2.45,.182,0x233541)
+        frame.box(s+k*1.186,y+2.092,d,.055,.16,.254,0x343b3c)
+        frame.box(s+k*1.225,y+2.152,d,.022,.023,.074,0xf5ebca)
+      }
+    }
+  }
+  function pair(bank:typeof upper,s:number,levels:readonly[number,number],out:1|-1,name:string){
+    const d=bank.centre,width=bank.end-bank.start
+    bank.doors.forEach((v,i)=>lift(m,s,v,levels,out,name+' '+(i+1),bank===lower))
+    for(const [i,y] of levels.entries()){
+      const k=i===0?out:-out,face:Plan=[-k*m.axis[0],-k*m.axis[1]]
+      const at=m.at(s+k*1.236,d)
+      art.box(s+k*1.19,y+2.393,d,.086,.49,width,black)
+      signs.face(at,face,y+2.64,width,.215,'name')
+      signs.face(at,face,y+2.422,width,.218,'lift')
+      art.box(s+k*1.18,y,d,.072,2.395,.235,0x44484a)
+      art.box(s+k*1.224,y+.87,d,.028,.41,.136,0x878a8b)
+      art.box(s+k*1.245,y+1.014,d,.022,.082,.08,0x133546)
+      art.box(s+k*1.258,y+1.031,d,.007,.047,.046,0xe9eff5)
     }
   }
   function flight(f:Frame,s:number,end:number,d:number,y:number,target:number,bank:boolean,lintel?:number){
@@ -307,20 +330,26 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   if(main.secondOffset)rect(a,-.24,2.4,-main.secondOffset-main.halfWidth+.22,-main.secondOffset+main.halfWidth-.22,high,0)
   flight(m,22,38,20,high,hall,true)
-  lift(m,23,15.3,[high,hall],-1,primary)
-  rect(m,24,38,13.8,16.8,hall)
-  for(const d of [13.8,16.8])wall(m.at(24,d),m.at(38,d),hall)
-  rect(m,38,42,13.8,22.7,hall)
-  wall(m.at(38,16.8),m.at(38,17.3),hall)
-  for(const d of [13.8,22.7])wall(m.at(38,d),m.at(42,d),hall)
-  slab([m.at(42,-5),m.at(42,25)],[m.at(54,-5),m.at(54,25)],hall,3.45,'hall')
-  for(const [p,q] of [[-5,-1.2],[4.2,4.6],[7.6,13.8],[22.7,25]])wall(m.at(42,p),m.at(42,q),hall)
-  for(const d of [-5,25])wall(m.at(42,d),m.at(54,d),hall)
-  for(const [p,q] of [[-5,-2],[2,25]])wall(m.at(54,p),m.at(54,q),hall)
+  const shaftS=north?32:32.8,sill=shaftS+1,toe=shaftS-1
+  const liftMid=(7+toe)/2
+  pair(upper,23,[high,hall],-1,primary)
+  rect(m,24,sill,lower.end,upper.end,hall)
+  rect(m,sill,38,lower.start,upper.end,hall)
+  rect(m,38,42,lower.start,22.7,hall)
+  wall(m.at(24,lower.end),m.at(24,upper.start),hall)
+  wall(m.at(24,lower.end),m.at(sill,lower.end),hall)
+  wall(m.at(sill,lower.start),m.at(42,lower.start),hall)
+  wall(m.at(24,upper.end),m.at(38,upper.end),hall)
+  wall(m.at(38,upper.end),m.at(38,17.3),hall)
+  wall(m.at(38,22.7),m.at(42,22.7),hall)
+  slab([m.at(42,near),m.at(42,far)],[m.at(54,near),m.at(54,far)],hall,3.45,'hall')
+  for(const [p,q] of [[near,-1.2],[4.2,lower.start],[22.7,far]])wall(m.at(42,p),m.at(42,q),hall)
+  for(const d of [near,far])wall(m.at(42,d),m.at(54,d),hall)
+  for(const [p,q] of [[near,link-2],[link+2,far]])wall(m.at(54,p),m.at(54,q),hall)
   flight(m,42,7,1.5,hall,deck,true)
-  lift(m,41,6.1,[hall,deck],1,primary+' '+secondary,true)
-  rect(m,7,40,4.6,7.6,deck)
-  for(const d of [4.6,7.6])wall(m.at(7,d),m.at(40,d),deck,3.45,pale)
+  pair(lower,shaftS,[hall,deck],1,primary+' '+secondary)
+  rect(m,7,toe,lower.start,lower.end,deck)
+  for(const d of [lower.start,lower.end])wall(m.at(7,d),m.at(toe,d),deck,3.45,d===lower.start?0x7c8680:0x717e7b)
   const {bank,divider,lift:liftSide,panels}=islandOpenings
   slab([m.at(3.8,bank),m.at(3.8,liftSide)],[m.at(7,bank),m.at(7,liftSide)],deck,3.45,'island')
   for(const d of [bank,liftSide])wall(m.at(3.84,d),m.at(7,d),deck,3.45,pale)
@@ -330,11 +359,13 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     art.box(3.805,deck,d,.095,3.46,.06,0x151618)
     art.box(3.753,deck,d,.028,2.46,.017,0x888684)
   }
-  guide(m,3.55,7,6.1,deck)
+  guide(m,3.55,7,lower.centre,deck)
   guide(m,3.55,7,1.5,deck)
-  wall(m.at(7,4.2),m.at(7,4.6),deck)
-  signs.hanging(m.at(7.5,6.1),m.axis,deck,2.6,'lift','platform',3.45)
-  signs.hanging(m.at(37.4,15.3),m.axis,hall,2.6,'platform','lift',3.45)
+  wall(m.at(7,4.2),m.at(7,lower.start),deck)
+  for(const h of [.72,.98]){
+    art.box(30.92,hall+h,upper.end-.104,13.62,.043,.058,0xbec5c8)
+    for(let i=25;i<38;i+=1.55)art.box(i,hall+h-.078,upper.end-.054,.032,.096,.112,0x64666a)
+  }
   rect(b,1.1,2.4,-1.42,3.76,other,0)
   lift(b,3.4,2.65,[other,hall],-1,secondary)
   rect(b,4.4,17,1.42,3.88,hall,3.05)
@@ -350,20 +381,22 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   rect(b,17,20,-1.42,3.88,hall,3.05)
   for(const d of [-1.42,3.88])wall(b.at(17,d),b.at(20,d),hall,3.05)
-  slab([b.at(20,3.88),b.at(20,-1.42)],section(m.at(54),[-m.axis[0],-m.axis[1]],2),hall,3.05,'underpass')
-  solid.quad(point(m.at(54,-2),hall+3.05),point(m.at(54,2),hall+3.05),
-    point(m.at(54,2),hall+3.45),point(m.at(54,-2),hall+3.45),pale)
+  const bend=m.at(north?58.5:59.2,north?-3.4:.35)
+  const bendFace=section(bend,unit(b.at(20,1.23),bend),north?2.25:2.1)
+  slab([b.at(20,3.88),b.at(20,-1.42)],bendFace,hall,3.05,'underpass')
+  slab(bendFace,section(m.at(54,link),[-m.axis[0],-m.axis[1]],2),hall,3.05,'link')
+  solid.quad(point(m.at(54,link-2),hall+3.05),point(m.at(54,link+2),hall+3.05),
+    point(m.at(54,link+2),hall+3.45),point(m.at(54,link-2),hall+3.45),pale)
   signs.hanging(b.at(18.5,1),b.axis,hall,3.8,'platform',sideExit,3.05)
-  for(const [i,s,d,direction] of [[0,39.5,20,-1],[1,53.35,0,1]]){
+  for(const [i,s,d,direction] of [[0,39.5,20,-1],[1,53.35,link,1]]){
     const u=s-direction*.084,k=direction*m.sign
     art.box(s,hall+2.274,d,.15,.586,3.68,black)
     for(const j of [-1,1])art.box(s,hall+2.86,d+j*1.25,.031,.59,.031,steel)
-    info.quad([u,hall+2.3,d-k*1.81],[u,hall+2.3,d+k*1.81],[u,hall+2.836,d+k*1.81],[u,hall+2.836,d-k*1.81],
+    info.quad([u,hall+2.288,d-k*1.81],[u,hall+2.288,d+k*1.81],[u,hall+2.847,d+k*1.81],[u,hall+2.847,d-k*1.81],
       0xffffff,[1.09,1.1,1.09,1.1],1,158/800,(641-i*160)/800)
-    signs.face(m.at(s+direction*.084,d),[-m.axis[0]*direction,-m.axis[1]*direction],hall+2.3,3.62,.536,'platform')
+    signs.face(m.at(s+direction*.084,d),[-m.axis[0]*direction,-m.axis[1]*direction],hall+2.288,3.62,.559,'platform')
   }
   signs.hanging(m.at(43.6,1.5),m.axis,hall,4.4,sideExit,'platform',3.45)
-  signs.hanging(m.at(43.6,6.1),m.axis,hall,3.8,[primary,mainExit[1],mainExit[2],north?'←':'→'],'lift',3.45)
   for(const [s,d] of [[38.35,20],[42.34,1.5]]){
     for(const k of [-1,1]){
       const v=d+.9*k
@@ -374,38 +407,38 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     art.box(s,hall+2.99,d,.208,.084,.208,0xd7d5d3)
     art.box(s,hall+2.876,d,.141,.119,.141,black)
   }
-  for(const d of [11.4,23.75]){
-    const s=42.27
+  for(const [s,d,side] of [[sill+.23,10.78,1],[53.59,12.78,-1]]){
     art.box(s,hall+2.05,d,.235,.76,1.96,black)
     for(const i of [-1,1])art.box(s,hall+2.81,d+i*.66,.049,.64,.051,black)
-    const at=(k:number,h:number):Point=>[s+.12,hall+h,d-m.sign*k*.93]
-    info.quad(at(-1,2.099),at(1,2.099),at(1,2.756),at(-1,2.756),0xffffff,[1.29,1.12,1.12,1.29],1,349/800,129/800)
+    const at=(k:number,h:number):Point=>[s+.12*side,hall+h,d-m.sign*side*k*.93]
+    info.quad(at(-1,2.11),at(1,2.11),at(1,2.744),at(-1,2.744),0xffffff,[1.29,1.12,1.12,1.29],1,349/800,129/800)
   }
   signs.hanging(m.at(20,20),m.axis,high+.49,4.95,'platform',mainExit,4.49)
   for(const d of [.14,2.89]){
     const p=(u:number,h:number):Point=>[7.016,deck+h,d+u*m.sign]
     art.box(7.13,deck+3.095,d,.177,.339,.627,black)
-    info.quad(p(-.29,3.124),p(.29,3.124),p(.29,3.405),p(-.29,3.405),
+    info.quad(p(-.29,3.116),p(.29,3.116),p(.29,3.405),p(-.29,3.405),
       0xffffff,[1.34,1.34,1.34,1.34],255/1024,127/800,.5/800)
   }
   guide(b,17,20,1.23,hall)
   guide(b,4.4,17,2.65,hall)
   for(const h of [.72,.98]){
-    art.box(23.5,deck+h,7.495,33,.046,.048,0xcac9c6)
-    for(let i=8;i<40;i+=1.65)art.box(i,deck+h-.09,7.55,.028,.102,.107,0x64666a)
+    art.box(liftMid,deck+h,lower.end-.105,toe-7,.046,.048,0xcac9c6)
+    for(let i=8;i<toe;i+=1.65)art.box(i,deck+h-.09,lower.end-.05,.028,.102,.107,0x64666a)
   }
-  for(const s of [-1,1])art.box(23.5,deck+.004,6.1+1.29*s,33,.003,.075,0xb7b2a8)
-  guide(m,7,40,6.1,deck)
-  guide(m,24,42,15.3,hall)
-  guide(m,48.22,54,0,hall)
+  for(const s of [-1,1])art.box(liftMid,deck+.004,lower.centre+2.07*s,toe-7,.003,.075,0xb7b2a8)
+  guide(m,7,toe,lower.centre,deck)
+  guide(m,24,42,upper.centre,hall)
+  guide(m,48.22,54,link,hall)
+  guide(m,sill,47.78,lower.centre,hall)
   guide(m,38,47.78,20,hall)
   guide(m,42,47.78,1.5,hall)
-  art.box(48,hall+.002,10,.44,.004,20.45,0xd5cfbf)
-  for(const i of [-1,1])art.box(48+i*.27,hall+.002,10,.034,.004,20.45,0xe5dfcf)
+  const firstGuide=Math.min(1.5,link),span=20-firstGuide+.45
+  art.box(48,hall+.002,10+firstGuide/2,.44,.004,span,0xd5cfbf)
+  for(const i of [-1,1])art.box(48+i*.27,hall+.002,10+firstGuide/2,.034,.004,span,0xe5dfcf)
   const topP=(d:number,h:number)=>point(m.at(22,d),high+h)
-  wall(m.at(22,13.8),m.at(22,14.28),high,4.95)
-  wall(m.at(22,16.32),m.at(22,17.3),high,4.95)
-  lining.quad(topP(14.28,3.45),topP(16.32,3.45),topP(16.32,4.95),topP(14.28,4.95),blue)
+  wall(m.at(22,upper.end),m.at(22,17.3),high,4.95)
+  lining.quad(topP(upper.start,3.45),topP(upper.end,3.45),topP(upper.end,4.95),topP(upper.start,4.95),blue)
   for(const d of [17.3,22.7]){
     art.box(21.86,high,d,.14,4.95,.128,0x777777)
     art.box(21.76,high,d,.06,4.92,.045,0xd5cfc4)
@@ -457,32 +490,41 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       blockers.push(m.at(s,d))
     }
   }
-  art.box(53.93,hall,15,.12,2.38,1.58,steel)
-  art.box(53.84,hall,15,.07,2.25,1.39,black)
-  art.box(53.78,hall+1.01,15.48,.06,.045,.36,steel)
-  signs.face(m.at(53.78,15),m.axis,hall+2.42,3.1,.43,['WC','Esteetön WC','Tillgänglig toalett','↑'])
-  for(const d of [8,9]){
-    art.box(42.47,hall,d,.79,1.86,.87,0x0076af)
-    art.box(42.88,hall+1.02,d,.067,.5,.68,black)
-    art.box(42.92,hall+1.09,d,.02,.36,.56,0xbce0e7)
-    art.box(42.88,hall+.66,d,.081,.09,.46,steel)
-    art.box(42.887,hall+.078,d,.031,.437,.877,0xe0e2d9)
-    art.box(42.896,hall+1.654,d,.038,.15,.891,0xe6e9e9)
-    art.box(42.922,hall+.749,d,.06,.065,.51,black)
-    art.box(42.932,hall+.943,d+.21,.031,.068,.12,0xffc840)
-    art.box(42.926,hall+1.147,d-.309,.018,.235,.087,steel)
-    for(const j of [-1,0,1])art.box(42.939,hall+1.264+j*.064,d-.308,.011,.036,.056,black)
-    blockers.push(m.at(42.47,d))
+  const washS=north?54:24,inward=north?-1:1,mid=north?19:10.85
+  for(const [u,w] of (north?[[-1.42,1.3],[-.2,1.08],[.91,1.08],[2.02,1.08]]:[[-.67,1.42],[.66,1.17]])){
+    const d=mid+u
+    const front=(depth:number)=>washS+inward*depth
+    art.box(front(.027),hall,d,.053,2.4,w,0x1f282d)
+    art.box(front(.063),hall+.02,d,.03,2.29,w-.067,0xc0c1c1)
+    art.box(front(.087),hall+.84,d-w*.33,.019,.31,.054,0x424648)
+    art.box(front(.106),hall+1.01,d-w*.33+.08,.042,.034,.21,steel)
+    art.box(front(.099),hall+1.91,d,.026,.153,.127,0x1762a1)
   }
-  signs.face(m.at(42.13,8.5),[-m.axis[0],-m.axis[1]],hall+2.22,2.42,.4,'tickets')
+  const wcAxis:Plan=[-m.axis[0]*inward,-m.axis[1]*inward]
+  signs.face(m.at(washS+.093*inward,mid),wcAxis,hall+2.42,north?4.6:3.26,.39,'wc')
+  for(const [d,s,k] of [[10.26,sill,1],[12.78,54,-1]]){
+    const part=(x:number,y:number,z:number,w:number,h:number,l:number,c:number)=>art.box(s+k*x,hall+y,z,w,h,l,c)
+    part(.47,0,d,.79,1.86,.87,0x0076af)
+    part(.88,1.02,d,.067,.5,.68,black)
+    part(.92,1.09,d,.02,.36,.56,0xbce0e7)
+    part(.88,.66,d,.081,.09,.46,steel)
+    part(.887,.078,d,.031,.437,.877,0xe0e2d9)
+    part(.896,1.654,d,.038,.15,.891,0xe6e9e9)
+    part(.922,.749,d,.06,.065,.51,black)
+    part(.932,.943,d+.21,.031,.068,.12,0xffc840)
+    part(.926,1.147,d-.309,.018,.235,.087,steel)
+    for(const j of [-1,0,1])part(.939,1.264+j*.064,d-.308,.011,.036,.056,black)
+    blockers.push(m.at(s+.47*k,d))
+    signs.face(m.at(s+.953*k,d),[-m.axis[0]*k,-m.axis[1]*k],hall+1.649,.89,.147,'tickets')
+  }
   signs.hanging(m.at(48,10),[m.side[0]*m.sign,m.side[1]*m.sign],hall,4.4,[primary,mainExit[1],mainExit[2],north?'→':'←'],[secondary,sideExit[1],sideExit[2],north?'←':'→'],3.45)
   const directory=keilaDirectory(),mapCentre=8.39,mapWidth=3.12
   release.push(mountKeilaDirectory(group,directory,([u,h,v])=>m.world([51+v,hall+h,mapCentre-m.sign*u]),mapWidth))
   const belts=passageEscalators(group,paths,quality)
   release.push(signs.finish(group),...[solid,art,stairs,concrete,shaftRoof,ceiling,info,readers,lining].map(o=>o.finish(group)))
-  reflectGrille(group,grille,m.axis,m.sign,m.at(0),'glass')
+  reflectGrille(group,grille,m.axis,m.sign,m.at(0),'glass',{shaftS,hall,deck})
   release.push(floor.finish(group))
-  reflectGrille(group,grille,m.axis,m.sign,m.at(0),'stone')
+  reflectGrille(group,grille,m.axis,m.sign,m.at(0),'stone',{shaftS,hall,deck})
   function surface([,y]:Point,x:number,z:number){
     const p:Plan=[x,z]
     for(const path of paths){
@@ -514,7 +556,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   const contact=cars.reduce((c,car)=>joinStationContact(car.contact,c),base)
   const contains=(p:Point)=>contact.floor(p,p[0],p[2])!==undefined
-  return {group,contact,contains,m,b,lobby:{...lobby,grille,directory},volumes,
+  return {group,contact,contains,m,b,lobby:{...lobby,grille,directory,ceiling:hall+3.45},volumes,
     update(seconds:number){belts.update(seconds);cars.forEach(c=>c.update())},
     dispose(){belts.dispose();cars.forEach(c=>c.dispose());release.forEach(f=>f());grille.dispose();stone.dispose();directory.dispose();enamel.dispose();fixtures.dispose();group.clear()}}
 }

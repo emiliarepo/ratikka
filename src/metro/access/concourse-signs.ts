@@ -4,7 +4,7 @@ import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../stations/wa
 import type {StreetThreshold} from './street-portal.js'
 import {add,normal,point,type Plan} from './passage.js'
 
-type Plate={letter:string;fascia?:boolean;lift?:boolean;shelter?:boolean}|'name'|'metro'|'platform'|'tickets'|'lift'|readonly [string,string,string,Parameters<typeof exitBoard>[4]]
+type Plate={letter:string;fascia?:boolean;lift?:boolean;shelter?:boolean}|'name'|'metro'|'platform'|'tickets'|'lift'|'wc'|readonly [string,string,string,Parameters<typeof exitBoard>[4]]
 const light=0xf5f2e7,metal=0xa2abae,ink=0x262a31
 export function concourseSigns(art:Batch,fi:string,sv:string){
   const panels=signPanels(draw)
@@ -68,6 +68,17 @@ export function concourseSigns(art:Batch,fi:string,sv:string){
   }
   function draw(c:CanvasRenderingContext2D,plate:Plate,h:number){
     if(plate==='platform')return hallStrip(c,0,h,fi,sv)
+    if(plate==='wc'){
+      c.fillStyle='#174887';c.fillRect(0,0,1024,h)
+      signSymbol(c,'access',0,0,h)
+      c.fillStyle='#fff'
+      c.font='600 '+h*.55+'px Manrope,Arial'
+      c.textBaseline='middle'
+      fitText(c,'WC',h*1.14,h*.52,h*1.38)
+      c.font='500 '+h*.34+'px Manrope,Arial'
+      fitText(c,'Esteetön   Tillgänglig   Accessible',h*2.7,h*.52,1003-h*2.7)
+      return
+    }
     if(plate==='name')return stationName(c,0,h,fi,sv)
     if(typeof plate==='object'&&'letter' in plate){
       if(plate.fascia)return hallStrip(c,0,h,fi,sv,plate.letter,plate)
@@ -87,6 +98,11 @@ export function concourseSigns(art:Batch,fi:string,sv:string){
     const cell=Math.min(h,254)
     signSymbol(c,'↑',0,(h-cell)/2,cell)
     signSymbol(c,plate,cell+2,(h-cell)/2,cell)
+    if(plate==='lift'&&cell*12<1024){
+      signSymbol(c,'access',1024-3*cell,0,cell)
+      signSymbol(c,'escapeUp',1024-2*cell,0,cell)
+      signSymbol(c,'escape',1024-cell,0,cell)
+    }
     const titles=plate==='lift'?['Hissi','Hiss','Lift']:['Liput','Biljetter','Tickets']
     c.fillStyle='#101419'
     c.textBaseline='middle'

@@ -2,8 +2,8 @@ import {Group,Mesh,MeshBasicMaterial,type Texture} from 'three'
 import {islandOpenings} from './vestibule.js'
 import {aaltoSeating} from '../aalto/furniture.js'
 import {Batch,stationFrame,type Obstacle,type Point,type Station} from '../stations/frame.js'
-import {finishes,paint,signs} from '../stations/finishes.js'
-import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
+import {finishes,paint,signPanels,signs} from '../stations/finishes.js'
+import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
 
 const sides=[-1,1],cap=5.24,slot=3.64,ridge=7.06,black=0x141519,metal=0xa7acb1
 type Frame=ReturnType<typeof stationFrame>
@@ -139,23 +139,21 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
     const [a,,c]=world([x,0,z]);fixtures.push({stationId:station.id,x:a,z:c,radius})
   }
   const seats=aaltoSeating(frame,walls,group,station,line,block)
-  const exits=paint(1472,512,c=>{
-    for(const i of [0,1,2,3]){
-      const south=i>=2,accessible=i%2===1,y=i*128,w=accessible?899:1440
-      stationName(c,y,64,station.fi,station.sv,w)
-      c.fillStyle='#fffcfb';c.fillRect(0,y+64,w,64)
-      const names=south?['A, F','Keilaniementie','Kägeluddsvägen','Keilasatama','Kägelhamnen']:
-        ['B, G','Keilaportti','Kägelporten','Keilaranta','Kägelstranden']
-      const col=accessible?504:610
-      exitBoard(c,y+64,64,[names[0],names[1],names[2]],'↑',0,col,64,accessible?true:'escalator')
-      c.fillStyle='#192127';c.textAlign='left';c.textBaseline='alphabetic'
-      c.font='650 23.68px Manrope,Arial';c.fillText(names[3],col,y+92,211)
-      c.font='450 23.68px Manrope,Arial';c.fillText(names[4],col,y+117,211)
-      signSymbol(c,'escapeUp',w-129,y+64,63,64)
-      signSymbol(c,'escape',w-64,y+64,64)
-    }
+  const wayOut=signPanels<number>((c,row,h)=>{
+    const south=row>=2,accessible=row%2===1,half=h/2
+    stationName(c,0,half,station.fi,station.sv)
+    c.fillStyle='#fffcfb';c.fillRect(0,half,1024,half)
+    const names=south?['A, F','Keilaniementie','Kägeluddsvägen','Keilasatama','Kägelhamnen']:
+      ['B, G','Keilaportti','Kägelporten','Keilaranta','Kägelstranden']
+    const col=accessible?510:446
+    exitBoard(c,half,half,[names[0],names[1],names[2]],'↑',0,col,half,accessible?true:'escalator')
+    c.fillStyle='#192127';c.textAlign='left';c.textBaseline='alphabetic'
+    c.font='650 '+half*.37+'px Manrope,Arial';fitText(c,names[3],col,h*.72,1020-col-h)
+    c.font='450 '+half*.37+'px Manrope,Arial';fitText(c,names[4],col,h*.918,1020-col-h)
+    signSymbol(c,'escapeUp',1024-h,half,half)
+    signSymbol(c,'escape',1024-half,half,half)
   })
-  const wayOut=new Batch(world,exits),glass=new Batch(world)
+  const glass=new Batch(world)
   paving(frame,floors,fixtures)
   obstacles.push(...fixtures)
   const reflection=lightWeave(frame,walls,high)
@@ -266,8 +264,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
       walls.box(end-.015*f,2.53,(a+b)/2,.145,.49,b-a-.02,0x2a2a2c)
       const inner=(y:number,t:number):Point=>[end-f*.11,y,f>0?a+t*(b-a):b-t*(b-a)]
       sign(inner(2.545,0),inner(2.545,1),.48,atlas.ribbon(f,a,0))
-      wayOut.quad(p(2.545,0),p(2.545,1),p(3.025,1),p(3.025,0),0xffffff,
-        [1.12,1.12,1.12,1.12],(i?898:1439)/1472,127/512,(384.5-128*row)/512)
+      wayOut.face(p(2.545,0),p(2.545,1),.48,row)
       glass.quad(p(3.06,0),p(3.06,1),p(3.44,1),p(3.44,0),0x6f8587)
       walls.box(end,2.489,(a+b)/2,.183,.022,b-a-.1,0xfffaeb)
       walls.box(end,2.455,(a+b)/2,.073,.035,.87,0x202327)
@@ -275,11 +272,11 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
     }
   }
   const panes=glass.finish(group,.29)
-  const releases=[walls,rock,wayOut,floors].map(b=>b.finish(group))
-  releases.push(atlas.finish(group,world,[1.12,1.12,1.19,1.19]))
+  const releases=[walls,rock,floors].map(b=>b.finish(group))
+  releases.push(atlas.finish(group,world,[1.12,1.12,1.19,1.19]),wayOut.finish(group,world,[1.12,1.12,1.12,1.12]))
   polish(group,frame,reflection)
   return {group,centre:frame.centre,dispose(){
     releases.forEach(done=>done())
-    panes();seats();exits.dispose();stone.dispose();reflection.dispose()
+    panes();seats();stone.dispose();reflection.dispose()
   }}
 }
