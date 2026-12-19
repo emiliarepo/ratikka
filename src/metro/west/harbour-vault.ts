@@ -11,7 +11,7 @@ export function shotcrete(n:number){
     for(let grid=4;grid<=n/2;grid*=2){
       const noise=Float32Array.from({length:grid*grid},sample)
       const q=(i:number,j:number)=>noise[(i%grid)+(j%grid)*grid]
-      const s=n/grid,scale=grid===4?77:grid===8?55:grid<64?44:34
+      const s=n/grid,scale=grid===4?58:grid===8?38:grid<64?24:21
       for(let y=0;y<n;y++)for(let x=0;x<n;x++){
         const a=Math.floor(x/s),b=Math.floor(y/s),tx=x/s-a,ty=y/s-b
         const u=tx*tx*(3-2*tx),v=ty*ty*(3-2*ty)
@@ -21,7 +21,7 @@ export function shotcrete(n:number){
     }
     for(let i=0;i<grain.length;i++){
       const slope=grain[(i+n+1)%grain.length]-grain[i]
-      const v=172+grain[i]+sample()*51+slope*.86
+      const v=173+grain[i]+sample()*37+slope*.61
       stone.data[i*4]=v+grain[i]*.15
       stone.data[i*4+1]=v
       stone.data[i*4+2]=v-grain[i]*.16
@@ -49,10 +49,10 @@ export function harbourVault({frame:{length,half,world},group,high,solid}:Platfo
     const lobby=Math.exp(-((x-centre)**2)/119)
     const wash=Math.exp(-((x-west-2.03)**2)/8.5-z*z/23)
     const grey=.086+.041*Math.sin(x*.67+z*.43)+.09*rough(x,z)
-    const light=grey+.43*aisle+.59*lobby+1.81*wash+.079*Math.cos(x*1.35+z)**2-.056*Math.max(0,5-y)
+    const light=grey+.39*aisle+.53*lobby+.92*wash+.079*Math.cos(x*1.35+z)**2-.056*Math.max(0,5-y)
     return Math.max(.073,light)*(.41+.59*Math.min(1,x/9,(length-x)/9))
   }
-  const tint=([x,,z]:Point)=>Math.abs(z)<10?x>centre-5?0x8c999e:0xaaa9a1:Math.abs(x-centre)<9?0x958e88:0xafa08c
+  const tint=([x,,z]:Point)=>Math.abs(z)<10?0x879ba6:Math.abs(x-centre)<9?0x8d9598:0xa8a098
   for(const s of [-1,1]){
     for(let i=1;i<cuts.length;i++){
       const a=cuts[i-1],b=cuts[i]

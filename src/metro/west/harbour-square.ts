@@ -19,7 +19,7 @@ function glaze(floor:MeshBasicMaterial,axis:number[],origin:number[],size:number
       vec2 deck = vMapUv*2.4;
       vec2 ray = eyeRay.xz / max(.05,-eyeRay.y);
       vec2 hit = deck + ray*lampGrid.z + (grain-.91)*vec2(.55,.3);
-      vec2 lamp = clamp(floor(hit/lampGrid.xy+.5),vec2(-1.),vec2(1.,2.));
+      vec2 lamp = clamp(floor(hit/lampGrid.xy+.5),vec2(-1.),vec2(1.,1.));
       vec2 d = hit-lamp*lampGrid.xy;
       float blur = .18+.14*length(ray);
       float pool = 1.-smoothstep(.06,blur+.26,length(d));
@@ -38,13 +38,13 @@ function glaze(floor:MeshBasicMaterial,axis:number[],origin:number[],size:number
       float glass = (1.-smoothstep(.15,.83,abs(cove.x+.16*(side-5.8)*(side-5.8))))*
         smoothstep(2.6,4.,side)*(1.-smoothstep(7.5,8.7,side));
       vec3 direct = vec3(.87,.93,1.)*(strip*.41+pool*.62*step(.5,length(lamp)));
-      outgoingLight += gloss*(direct+vec3(1.,.87,.63)*centre*.38+vec3(1.,.5,.4)*panel+glass*.94);
+      outgoingLight += gloss*(direct+vec3(1.,.97,.91)*centre*.21+vec3(1.,.5,.4)*panel+glass*.49);
       #include <opaque_fragment>
       `)
   }
 }
 
-export function square({frame:{world,length,half},group,solid,block,maps,high}:PlatformInterior,x:number,z:number){
+export function square({frame:{world,length,half},group,solid,block,maps,high}:PlatformInterior,x:number,z:number,bay:number){
   const floor=Batch.platformFloor(world,maps.floor,([a,,b])=>[(a-x)/2.4,(b-z)/2.4])
   const falloff=(d:number,s:number)=>Math.exp(-(d*d)/(s*s))
   const glow=([a,,b]:Point)=>{
@@ -56,8 +56,9 @@ export function square({frame:{world,length,half},group,solid,block,maps,high}:P
     const beam=falloff(dx-Math.round(dx/pitchX)*pitchX,2.1)*falloff(dz-Math.round(dz/pitchZ)*pitchZ,1.7)
     const light=.31+(.54+.055*Math.cos(a*2.1))*lamp+piazza*(.32+.21*beam)+
       .017*Math.cos(b+a)+glass*.34+glint*falloff(dx+6.6,4)*.25
+    const lift=bay&&b>0?falloff(a-6,5.7)*falloff(b-7.45,3.8):0
     const shadow=1-.76*falloff(Math.max(0,d-1.23),.29)-.18*falloff(Math.max(0,d-1.23),.97)
-    return light*shadow*(1-.67*falloff(v-4.8,.81)*(1-piazza))
+    return (light+.48*lift)*shadow*(1-.67*falloff(v-4.8,.81)*(1-Math.max(piazza,lift)))
   }
   const cuts=[0,...Array.from({length:Math.floor(length/2)},(_,i)=>2*i+1).filter(u=>Math.abs(u-x)>4.4),
     ...Array.from({length:29},(_,i)=>x+(i-14)*.3),length].sort((a,b)=>a-b)
@@ -65,7 +66,7 @@ export function square({frame:{world,length,half},group,solid,block,maps,high}:P
   for(let i=1;i<cuts.length;i++){
     const a=cuts[i-1],b=cuts[i],dx=Math.abs((a+b)/2-x)
     const row=(u:number)=>[...rim.map(v=>v-half(u)),...Array.from({length:21},(_,j)=>z+(j-10)*.3),
-      ...rim.map(v=>half(u)-v).reverse()]
+      ...(a<bay?[3.65,4.22,5.26,6.12,7.48]:[]),...rim.map(v=>half(u)-v).reverse()]
     const l=row(a),r=row(b)
     for(let j=1;j<l.length;j++){
       const p:Point=[a,0,l[j-1]],q:Point=[b,0,r[j-1]],t:Point=[b,0,r[j]],u:Point=[a,0,l[j]]
@@ -106,7 +107,7 @@ export function square({frame:{world,length,half},group,solid,block,maps,high}:P
       face(h,h+.009,r,r+.012,bronze)
       face(h+.009,h+.018,r+.012,r+.009,pale)
       const top=h+.018
-      solid.quad(ring(l,top,r+.009),ring(t,top,r+.009),ring(t,top,inner),ring(l,top,inner),0xebe4da,[1.12,1.12,.78,.78])
+      solid.quad(ring(l,top,r+.009),ring(t,top,r+.009),ring(t,top,inner),ring(l,top,inner),0xbdb7aa,[.83,.83,.43,.43])
       if(i%Math.round(n/4)===0&&inner>0)solid.quad(ring(l,top+.001,r),ring(l+.004,top+.001,r),ring(l+.004,top+.001,inner),ring(l,top+.001,inner),0x726963)
     }
   }
@@ -126,18 +127,21 @@ export function square({frame:{world,length,half},group,solid,block,maps,high}:P
   }
   for(const i of [-1,1])for(const j of [-1,1]){
     const a=x+i*.857,b=z+j*.857
-    box(a,5.48,b,1.696,.09,1.696,0xb6a988)
-    solid.quad([a-.82,5.474,b-.82],[a+.82,5.474,b-.82],[a+.82,5.474,b+.82],[a-.82,5.474,b+.82],0xefe2bb,[1.15,.88,1.13,.97])
+    box(a,5.48,b,1.696,.09,1.696,0x57595b)
+    solid.quad([a-.82,5.474,b-.82],[a+.82,5.474,b-.82],[a+.82,5.474,b+.82],[a-.82,5.474,b+.82],0xd3cfc2,[.92,.74,.96,.78])
     box(a,5.57,b,.024,1.32,.024,navy)
     for(const side of [-1,1]){
-      box(a+side*.277,5.459,b,.012,.014,1.65,bronze)
-      box(a,5.459,b+side*.277,1.65,.014,.012,bronze)
+      box(a+side*.277,5.459,b,.012,.014,1.65,0xf2eed9)
+      box(a,5.459,b+side*.277,1.65,.014,.012,0xf2eed9)
     }
     box(a,5.68,b,.074,.089,2.31,navy)
-    pendant(x+i*1.29,z+j*1.29,5.24,5.57)
+    box(a,5.39,b,.162,.083,.162,navy)
+    box(a,5.379,b,.093,.011,.093,0xffffff)
     pendant(x+i*.857,z+j*1.94,5.29,5.73)
   }
-  for(const i of [-1,0,1])for(const j of [-1,0,1,2]){
+  box(x,5.39,z,.163,.083,.163,navy)
+  box(x,5.379,z,.093,.011,.093,0xffffff)
+  for(const i of [-1,0,1])for(const j of [-1,0,1]){
     if(i===0&&j===0)continue
     pendant(x+i*pitchX,z+j*pitchZ,pendantHeight,6.91)
   }

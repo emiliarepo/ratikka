@@ -1,4 +1,4 @@
-import type {Point} from '../stations/frame.js'
+import {Batch,type Point} from '../stations/frame.js'
 import type {PlatformInterior} from '../stations/interior.js'
 import {core,galleries} from './harbour-gallery.js'
 import {harbourVault} from './harbour-vault.js'
@@ -10,35 +10,52 @@ const navy=0x182c50,silver=0xb3b4b1,pale=0xe6e6db,red=0xd91f20
 type XY=[number,number]
 
 export function interior(room:PlatformInterior){
-  const {frame:{length},solid,rock,block,sign,boards,high}=room
+  const {frame:{length,world},solid,rock,block,sign,boards,high}=room
+  const glazing=new Batch(world)
   const [u]=room.frame.local(foot),west=u+1.23,east=u+26
   const centre=u+12.86,axis=0
-  const gallery=galleries(room,west,east)
-  const paving=square(room,centre,axis)
+  const flare=harbourLiftFlare.map(([s,d])=>{
+    const [x,,z]=room.frame.local(harbourHallPoint(s,d))
+    return [x,z] as XY
+  })
+  const bay=room.opening?.[1]?flare[1][0]:0
+  const gallery=galleries(room,west,east,bay)
+  const paving=square(room,centre,axis,bay)
   const vault=harbourVault(room,centre,west,east)
   const box=solid.box.bind(solid)
   function cladding(a:XY,b:XY,normal:XY,next=normal,lit=false){
     const p=(u:XY,y:number):Point=>[u[0],y,u[1]]
     const band=(y:number,h:number,c:number,l=1,r=1)=>solid.quad(p(a,y),p(b,y),p(b,h),p(a,h),c,[l,l,r,r])
     if(lit){
-      const westSide=a[0]<centre
-      const sparkle=.71+.58*Math.cos(a[0]*2+a[1])**6
-      const lamp=westSide?.29+1.59*Math.max(0,normal[0]-.18*normal[1]):.13
-      for(const [low,top,color,tint,l,r] of [
-        [0,.31,0x282e38,0x535e6e,.72,.83],[.31,.86,0x535e6e,0x918b8e,.83,.92],
-        [.86,1.48,0x918b8e,0xadd7d9,.92,1.03],[1.48,2.06,0xadd7d9,0xc3d1cf,1.03,1.27],
-        [2.06,2.31,0xc3d1cf,0xfff4d8,1.27,1.92],
-      ] as const){
-        rock.quad(p(a,low),p(b,low),p(b,top),p(a,top),[color,color,tint,tint],
-          [l*sparkle*lamp,l*lamp,r*lamp,r*sparkle*lamp],.53,(top-low)*.71,low*.71)
+      const onLeft=a[0]<centre&&a[1]>0
+      const rear=(q:XY,n:XY,y:number,r:number):Point=>[q[0]-n[0]*r,y,q[1]-n[1]*r]
+      const reveal=(y:number,r:number,h:number,t:number,tint:number,l:number,v:number)=>
+        solid.quad(rear(a,normal,y,r),rear(b,next,y,r),rear(b,next,h,t),rear(a,normal,h,t),tint,[l,l,v,v])
+      reveal(.01,0,.01,.58,0x514f4d,.62,.34)
+      reveal(.01,.58,.23,.58,0x141823,.42,.71)
+      reveal(.23,.58,.23,.65,0x9f9e99,.63,.89)
+      reveal(.23,.65,.36,.65,0x67696e,.34,.82)
+      const glint=(q:XY,n:XY)=>.45+.49*Math.cos(q[0]*2+q[1]*.3)**8+.66*n[0]**6
+      const u=glint(a,normal),v=glint(b,next)
+      for(const [low,top,l,r] of [[.36,1.08,.32,.76],[1.08,1.86,.76,1.04],[1.86,2.29,1.04,1.76]]){
+        const tint=onLeft?0xc1bdba:0x5c5e65
+        rock.quad(rear(a,normal,low,.65),rear(b,next,low,.65),rear(b,next,top,.65),rear(a,normal,top,.65),
+          tint,[u*l,v*l,v*r,u*r],.36,(top-low)*.68,low*.68)
+      }
+      reveal(2.29,.65,2.31,0,0xfffcdd,onLeft?1.44:.58,.97)
+      for(const [y,h,tint] of [[.01,.31,0x242b3d],[.31,.86,0x636e76],[.86,1.56,0x9ba6af],[1.56,2.31,0xa7c3c0]])
+        glazing.quad(p(a,y),p(b,y),p(b,h),p(a,h),tint,[.63*u,.63*v,v,u])
+      if(high){
+        const h=1.39+.22*normal[0]
+        const z=1.39+.22*next[0]
+        glazing.quad(p(a,h),p(b,z),p(b,z+.028),p(a,h+.028),0xfff8e6,[u,v,v,u])
       }
     }else{
-      band(0,.263,0x9e9186,.43,.86)
+      band(0,.263,0xb0a79e,.45,.89)
       band(.263,.304,0x454954,.63,.94)
-      band(.304,.89,0x9eada2,.53,.94)
-      band(.89,1.35,0xb5c4ba,.8,.93)
-      band(1.35,1.82,0xafbcbb,.71,.83)
-      band(1.82,2.31,0xd6dfda,.7,.98)
+      const specular=.09*Math.cos(a[0]*1.49+a[1])**4
+      for(const [y,h,color] of [[.304,.79,0xc0caca],[.79,1.22,0xa1b3b0],[1.22,1.77,0xb5c4ba],[1.77,2.31,0xd6dfda]])
+        band(y,h,color,.47+.17*y+specular,.48+.17*h+specular)
     }
     band(2.31,2.335,0x7e8184,.82,1.02)
     band(2.335,2.54,pale,.75,.91)
@@ -78,28 +95,35 @@ export function interior(room:PlatformInterior){
       for(const y of [.615,.731,.84])box(x+i*.53,y,s*(core+.332-.215*y),.5,.008,.01,0x8e613b)
     }
   }
-  const flare=harbourLiftFlare.map(([s,d])=>{
-    const [x,,z]=room.frame.local(harbourHallPoint(s,d))
-    return [x,z] as XY
-  })
   for(const s of [-1,1]){
     let startX=0
-    if(s>0&&room.opening?.[1]){
+    if(s>0&&bay){
       const [[x,z],[end]]=flare
       startX=end
       const corner:XY=[end,core]
       cladding([0,core],[0,z],[1,0])
       cladding([0,z],[x,z],[0,1])
+      for(let j=0;j<5;j++)mullion([0,z+j*(core-z)/5])
+      for(let j=1;j<=4;j++)mullion([j*1.12,z])
       cladding([x,z],corner,[-.79,.61],[0,1])
       mullion([x,z])
       for(let j=1;j<6;j++)mullion([x+(end-x)*j/6,z+(core-z)*j/6])
       const p=(u:number,d:number):Point=>[u,4.12,d]
       solid.quad([0,2.77,z],[0,2.77,core],p(0,core),p(0,z),0x363834)
-      solid.quad(p(0,z),p(x,z),p(end,core+.3),p(0,core+.3),0x343a42)
+      solid.quad(p(0,z),p(x,z),p(end,core+.3),p(0,core+.3),0x33363c)
+      for(let i=0;i<16;i++){
+        const d=z+(core-z)*i/16,span=x+(end-x)*i/16
+        box(span/2,4.092,d,span,.026,.027,0x15181c)
+      }
+      for(let j=0;j<7;j++){
+        const a=x*j/6
+        box(a,4.087,(core+z)/2,.035,.032,core-z,0x7d7e82)
+      }
       for(const d of [z+1,z+3.63])for(let i=0;i<6;i++){
         const a=i*x/6,b=a+x/6-.06
         box((a+b)/2,4.063,d,b-a,.06,.24,navy)
-        box((a+b)/2,4.046,d,b-a-.04,.017,.19,0xfffbec)
+        for(const v of [-.055,.055])solid.quad([a,4.054,d+v-.038],[b,4.054,d+v-.038],
+          [b,4.054,d+v+.038],[a,4.054,d+v+.038],0xfffdf7,[1.32,1.32,1.32,1.32])
       }
     }
     for(const [a,b,base,k] of [[startX,west,west,1],[east,length,east,-1]]){
@@ -124,6 +148,10 @@ export function interior(room:PlatformInterior){
       for(let i=0;i<count;i++){
         cladding(at(i),at(i+1),normal(i),normal(i+1),true)
         if(!high||i%2===0)mullion(at(i))
+      }
+      if(k>0&&s>0)for(let i=0;i<4;i++){
+        const theta=(i+.5)*Math.PI/4,d=r-.38
+        gallery.exhibit(base+d*Math.sin(theta),mid+d*Math.cos(theta),theta,i)
       }
       mullion(at(count))
       block(base,mid,r)
@@ -164,6 +192,6 @@ export function interior(room:PlatformInterior){
       }
     }
   }
-  const ceiling=vault.finish()
-  return ()=>{ceiling();gallery();paving()}
+  const ceiling=vault.finish(),glass=glazing.finish(room.group,.28),cases=gallery.finish()
+  return ()=>{ceiling();cases();paving();glass()}
 }
