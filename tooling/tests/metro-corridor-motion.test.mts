@@ -1,3 +1,4 @@
+import {metroGuidance} from '../web/ui/guidance.js'
 import {stockGeometry} from '../web/metro/stock.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
@@ -100,6 +101,19 @@ test('Every served platform accepts the train doors and a walk after Continue',{
         snapshot.train!.stock=stock
         assert.equal(newJourney().restore(snapshot,true),false)
       }
+      const rear=newJourney(),back=m300DoorFrame(route,route.stops[0].s,0,route.stops[0].side,1,stockGeometry(stock))!
+      const foot=back.sill.addScaledVector(back.out,1.08)
+      rear.start({mode:'walk',direction,index:0,time:run.calls[0].depart-8,entrance},
+        {person:{x:foot.x,y:first.platform[0][1],z:foot.z,bearing:.7,pitch:-.07},velocity:{x:0,z:0}})
+      assert.ok(rear.board(true))
+      rear.advance(1,{})
+      const resumed=newJourney()
+      assert.ok(resumed.restore(JSON.parse(JSON.stringify(rear.save())),true))
+      assert.deepEqual(resumed.rider,rear.rider)
+      assert.equal(resumed.takeOver(),false)
+      assert.equal(resumed.needsFrontCar,stock!=='M300')
+      assert.equal(metroGuidance(resumed).detail.includes('platform'),stock!=='M300')
+      assert.ok(resumed.alight())
       assert.ok(j.takeOver())
       j.advance(5,{})
       for(const [index,stop] of route.stops.entries()){

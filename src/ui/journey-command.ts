@@ -14,6 +14,7 @@ export function journeyCommand(name:string,game:Session,metro?:Pick<Underground,
     return {}
   }
   if(name==='take'){
+    if(train?.needsFrontCar)return {message:'Step out at a stop and board the front car to drive.'}
     if(train?.changingEnds&&!train.canTakeOver)return {message:'Walk to the opposite cab.'}
     return active.takeOver()?{transition:true}:{message:train?
       'Walk to the front car at a stop with the doors open.':'Take the controls while riding a tram.'}

@@ -115,7 +115,7 @@ export function metroGuidance(g:import('../metro/journey.js').MetroJourney){
         }else detail=t.doors?'Step out, or close the doors':left?'Wait '+left+' s for departure':'Open the doors to step out'
       }
       if(ride&&!exit)detail='Walk to an open door to step out.'
-      if(ride&&!g.canReachCab&&!last)detail='Walk to the front car to drive.'
+      if(ride&&!g.canReachCab&&!last)detail=g.needsFrontCar?'Board the front car from the platform to drive.':'Walk to the front of the train to drive.'
     }else{
       status='Next · '+metres(distance)
       if(drive&&t.speed>1&&distance<t.speed*t.speed/2.5+t.speed*.8)warning='Brake for stop'
