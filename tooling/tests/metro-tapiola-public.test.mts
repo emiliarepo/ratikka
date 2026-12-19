@@ -4,7 +4,7 @@ import {Group,Raycaster,Scene,Vector3} from 'three'
 import {geometry,geometryDir,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
 import {TAPIOLA_GROUP,TAPIOLA_DOORS} from '../web/metro/access/native-tapiola.js'
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
-import {sample,type Plan} from '../web/metro/access/passage.js'
+import {add,sample,type Plan} from '../web/metro/access/passage.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {bankWidth} from '../web/metro/tapiola/layout.js'
 import {createTapiola} from '../web/metro/tapiola/index.js'
@@ -94,13 +94,28 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
   for(const [key,t] of ground.tiles)ground.tiles.set(key,await h.fitTile!(t))
   const start=walkingRoom(fixture,doors,undefined,tapiolaRoom.obstacles)
   assert.deepEqual(doors.map(d=>d.label).sort(),Object.keys(paths))
-  for(const {label,steps} of approaches){
-    const [u,v]=steps.axis,[x,z]=steps.start,d=steps.len+1.6
-    const p=ground.surface(x+u*d,z+v*d),end:Plan=[p.x,p.z]
+  function walkPavement(label:string,street:Plan,turn:Plan,door:Plan){
+    const p=ground.surface(...street)
     assert.ok(!p.blocked,label)
-    for(const [a,b] of [steps.start,approach(doors.find(o=>o.label===label)!.threshold,.2),steps.start,end]){
-      const n=Math.ceil(Math.hypot(a-p.x,b-p.z)/.06),dx=(a-p.x)/n,dz=(b-p.z)/n
-      for(let i=0;i<n;i++)assert.ok(ground.move(p,dx,dz),label+' pavement')
+    for(const [x,z] of [turn,door,turn,street]){
+      const n=Math.ceil(Math.hypot(x-p.x,z-p.z)/.06),dx=(x-p.x)/n,dz=(z-p.z)/n
+      for(let i=0;i<n;i++){
+        const y=p.y
+        assert.ok(ground.move(p,dx,dz),label+' pavement')
+        assert.ok(Math.abs(y-p.y)<.215,label+' pavement grade')
+      }
+    }
+  }
+  for(const {label,deck,steps,landing} of approaches){
+    const {threshold}=doors.find(o=>o.label===label)!
+    walkPavement(label,add(steps.start,steps.axis,steps.len+1.6),steps.start,approach(threshold,.2))
+    for(const lane of [.225,.775]){
+      const [x,z]=sample(landing,.65,lane),p=ground.surface(x,z)
+      const ray=new Raycaster(new Vector3(x,p.y+.35,z),new Vector3(0,-1,0),0,.7)
+      const tread=ray.intersectObject(scene,true)[0]
+      assert.ok(tread&&Math.abs(tread.point.y-p.y)<.001,label+' landing contact')
+      const street=add(sample(steps,1,lane),steps.axis,1.6)
+      walkPavement(label,street,sample(steps,0,lane),sample(deck,.08,lane))
     }
   }
   const accessible:Record<string,(Plan|number)[]>={
@@ -135,6 +150,8 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
   for(const {cx,cz,levels:[top,bottom],upperSide,yaw,travel,name} of publicLifts){
     const station=(y:number,k:number):Point=>[cx+Math.sin(yaw)*k*upperSide,y,cz+Math.cos(yaw)*k*upperSide]
     const c=h.contact,wait=station(bottom,-1.85)
+    const panel=(d:number):Point=>[cx+Math.cos(yaw)*d,top,cz-Math.sin(yaw)*d]
+    assert.ok(c.obstructed(panel(1.34),panel(1.11)),name+' side cladding')
     assert.equal(c.interaction!(wait,true)?.handled,true,name)
     assert.equal(c.obstructed(wait,station(bottom,-1.13)),true,name)
     c.advanceSupport!(wait,travel+2)

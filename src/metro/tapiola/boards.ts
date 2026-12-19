@@ -3,10 +3,10 @@ import {paint} from '../stations/finishes.js'
 import type {Batch,Point} from '../stations/frame.js'
 import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
 
-const rows=['west','east','name','north','south','city','coast','fire','escape','helma','terminal','island'] as const
+const rows=['west','east','name','north','south','city','coast','fire','escape','helma','terminal','island','helmaLift','busLift'] as const
 const west=['A–D','AINOA · Heikintori','Laiturit / Plattformar 1–7'] as const
 const east=['E–I','Itätuulenkuja · Helmakuja','Laiturit / Plattformar 10–11'] as const
-const rowHeight=192,panelHeight=1536,total=rows.length*rowHeight+panelHeight
+const rowHeight=192,panelHeight=1408,total=rows.length*rowHeight+panelHeight
 export function printSigns(){
   if(typeof document==='undefined')return new Texture()
   return paint(1024,total,c=>{
@@ -17,7 +17,13 @@ export function printSigns(){
     }
     for(const [i,row] of rows.entries()){
       const y=i*rowHeight
-      if(row==='helma'){
+      if(row==='helmaLift'||row==='busLift'){
+        const h=row==='helmaLift'
+        rect(0,y,1024,192,'#f9fbff')
+        signSymbol(c,'lift',0,y,192)
+        text(h?'1   H  Helmakuja':'T   G  Itätuulenkuja',222,y+60,66,771,'#101419')
+        text(h?'T   G  10–11':'10–11   Linja-autot · Bussar',222,y+137,56,771,'#101419')
+      }else if(row==='helma'){
         exitBoard(c,y,192,['H','Helmakuja','Fållgränden'],'←')
       }else if(row==='terminal'){
         exitBoard(c,y,192,['G','Laiturit 10–11','Plattformar 10–11',['bus']],'→')
@@ -41,10 +47,13 @@ export function printSigns(){
         rect(222,y+10,789,172,'#1c40a1')
         signSymbol(c,'M',15,y+9,177,174)
         const city=row==='city'
-        text('M1',243,y+55,47,83)
-        text(city?'Vuosaari / Nordsjö':'Kivenlahti / Stensvik',352,y+55,48,633)
-        text('M2',243,y+137,47,83)
-        text(city?'Mellunmäki / Mellungsbacka':'Tapiola / Hagalund',352,y+137,48,633)
+        const m1=city?y+55:y+96
+        text('M1',243,m1,47,83)
+        text(city?'Vuosaari / Nordsjö':'Kivenlahti / Stensvik',352,m1,city?48:58,633)
+        if(city){
+          text('M2',243,y+137,47,83)
+          text('Mellunmäki / Mellungsbacka',352,y+137,48,633)
+        }
       }else if(row==='fire'){
         rect(0,y,1024,192,'#be2027');text('Hätäpuhelin    Nödtelefon',23,y+97,85,961)
       }else{
@@ -78,10 +87,10 @@ export function printSigns(){
     }
     rect(31,y+747,961,112,'#204493')
     text('M    Reitti    Rutt',57,y+808,51,905)
-    rect(148,y+947,23,448,'#ea452e')
+    rect(148,y+922,23,448,'#ea452e')
     for(const [i,title] of ['Matinkylä   Mattby','Niittykumpu   Ängskulla','Tapiola   Hagalund',
       'Aalto-yliopisto   Aalto-universitetet','Keilaniemi   Kägeludden'].entries()){
-      const h=y+947+i*112
+      const h=y+922+i*112
       if(i===2)rect(210,h-47,753,94,'#bbd9ef')
       c.beginPath();c.arc(159,h,i===2?39:28,0,Math.PI*2);c.fillStyle=i===2?'#142742':'#ea452e';c.fill()
       text(title,238,h,49,711,'#243845')

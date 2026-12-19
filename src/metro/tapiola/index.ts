@@ -57,7 +57,8 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
   })
   const screen=new Batch(p=>p,screenMap)
   const trim=new Batch(frame.world,labels),high=quality==='high'
-  const obstacles=tapiolaPlatform(station,high,deck,island,trim,studs,nativeDepth?plan.banks:[],publicRoom)
+  const overlook=publicRoom?plan.rooms.find(r=>r.kind==='overlook'):undefined
+  const obstacles=tapiolaPlatform(station,high,deck,island,trim,studs,nativeDepth?plan.banks:[],overlook)
 
   function facingBox(a:Point,b:Point,low:number,high:number,c:number,lit=false){
     plain.quad(yPlus(a,low),yPlus(b,low),yPlus(b,high),yPlus(a,high),c,lit?daylight:undefined)
@@ -75,7 +76,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
 
   const directions=concourseSigns(plain,'Tapiola','Hagalund')
   if(publicRoom){
-    liftSurrounds(plain,name)
+    liftSurrounds(plain,name,ceilingGrid)
     vestibules(plain,glass)
     streetRails(plain,screen)
     for(const {threshold,label,name} of publicDoors){
@@ -93,9 +94,13 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
       directions.hanging([x,z],[Math.sin(outward),-Math.cos(outward)],y,2.96,
         [label,fi,sv,'↑'],'platform',3.47)
     }
-    for(const {cx,cz,stops,yaw} of publicLifts)for(const {y,side} of stops){
+    for(const {cx,cz,stops,yaw,cab} of publicLifts)for(const {y,side} of stops){
       const s=Math.sin(yaw)*side,c=Math.cos(yaw)*side
-      directions.face([cx+s*1.35,cz+c*1.35],[-s,-c],y+2.39,1.94,.31,'lift')
+      const x=cx+s*1.35,z=cz+c*1.35
+      if(y===profile.hall&&(cab==='Helmakuja'||cab==='Itätuulenkuja')){
+        const at=(d:number):Point=>[x+c*d,y+2.39,z-s*d]
+        board(name,at(-.97),at(.97),.31,cab==='Helmakuja'?'helmaLift':'busLift')
+      }else directions.face([x,z],[-s,-c],y+2.39,1.94,.31,'lift')
     }
     for(const {id,high:[x,y,z],low:[a,,b],kind} of plan.banks){
       const length=Math.hypot(x-a,z-b),u=(x-a)/length,v=(z-b)/length
@@ -107,6 +112,19 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
         id==='AINOA south'?['F I','Merituulentori','Havsvindstorget']:['A B','Laiturit 1–7','Plattformar 1–7']
       directions.hanging([x+u*.36,z+v*.36],[u,v],y,3.04,[way[0],way[1],way[2],'↑'],'platform',3.44)
     }
+    for(const [id,i,letter,reverse,front] of [
+      ['terminalWest',1,'A',false,'platform'],['Tuulikki turn',2,'C',true,'platform'],
+      ['AINOA north',2,'D',false,'lift'],['E',2,'E',false,'lift'],
+      ['F',2,'F',false,'platform'],['terminalEast',2,'G',true,'platform'],
+      ['helmakujaLiftL',2,'H',false,'platform'],['bus south',1,'I',false,'platform'],
+    ] as const){
+      const {waypoints,half}=plan.rooms.find(r=>r.id===id)!
+      const a=waypoints[i],b=waypoints[i+1],d=magnitude(a,b)*(reverse?-1:1)
+      const [x,y,z]=LERP(a,b,.5)
+      const [fi,sv]=publicDoors.find(d=>d.label===letter)!.name.split(' · ')
+      directions.hanging([x,z],[(b[0]-a[0])/d,(b[2]-a[2])/d],y,Math.min(3.02,2*half-.21),
+        front,[letter,fi,sv,'↑'],3.47)
+    }
     for(const x of [-7915,-7887,-7859]){
       const z=-564.766-(x+7946.433)*.26578
       directions.hanging([x,z],[.966,-.257],profile.hall,3.2,
@@ -115,7 +133,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
   }
   for(const {room,cover} of cells){
     const hub=room.kind==='east'||room.kind==='west'
-    const warm=room.kind==='terminal'
+    const warm=room.kind==='terminal'||room.waypoints[0][1]===profile.terminal
     const ceiling=room.kind==='overlook'?3.13:3.47
     for(const poly of cover){
       cap(poly,0,warm?0xc7bca9:0xe2d8be,terrazzo)
@@ -169,6 +187,10 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
         if(room.id==='B'){
           screen.quad(p(0,.1,-.078),p(span,.1,-.078),p(span,2.669,-.078),p(0,2.669,-.078),
             0xf7f9ef,[.44,.52,.97,.99],Math.round(span/.306),9)
+        }else{
+          plain.quad(p(0,.115,-.04),p(span,.115,-.04),p(span,2.65,-.04),p(0,2.65,-.04),0x6a8a91,[.31,.48,.96,.79])
+          plain.quad(p(0,2.27,-.015),p(span,2.27,-.015),p(span,2.33,-.015),p(0,2.33,-.015),0xc9d2cd)
+          glass.quad(p(.08,.14,.012),p(.23,.14,.012),p(span,2.64,.012),p(span-.15,2.64,.012),0xb8cdda)
         }
         glass.quad(yPlus(q,.12),yPlus(r,.12),yPlus(r,2.65),yPlus(q,2.65),0xa7c3c1)
         facingBox(q,r,1.08,1.125,steel)

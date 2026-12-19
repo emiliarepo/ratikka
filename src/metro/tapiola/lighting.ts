@@ -123,7 +123,7 @@ export function domeCanopy(solid:Batch,length:number,high:boolean,columns:number
 
 export function marker(solid:Batch,x:number){
   type Ring=[y:number,across:number,forward:number,width:number,depth:number]
-  function carve(rows:Ring[],colour=pearl,n=18,flute=0){
+  function carve(rows:Ring[],colour:number|number[]=pearl,n=18,flute=0){
     function p([y,u,v,w,d]:Ring,i:number):Point{
       const a=i*Math.PI*2/n,f=1+flute*Math.cos(a*11)*Math.max(0,1.56-y)
       const l=u+Math.cos(a)*w*f,r=v+Math.sin(a)*d*f
@@ -131,15 +131,19 @@ export function marker(solid:Batch,x:number){
     }
     for(let i=0;i<n;i++)for(let j=1;j<rows.length;j++){
       const a=rows[j-1],b=rows[j]
-      const tilt=(a[3]-b[3])/(.04+Math.abs(a[0]-b[0]))
-      const shade=(j:number)=>{
-        const angle=j*Math.PI*2/n
+      const shade=(u:number,v:number)=>{
+        const angle=u*Math.PI*2/n
+        const l=rows[Math.max(0,v-1)],r=rows[Math.min(rows.length-1,v+1)]
+        const tilt=(l[3]-r[3])/(.04+Math.abs(l[0]-r[0]))
+        const drape=2.2*flute*Math.cos(angle*11)*Math.max(0,1.56-rows[v][0])
         const direct=.53+.21*Math.sin(angle+.35)+.12*Math.min(1,Math.max(-2,tilt))
-        const rim=.18*Math.max(0,Math.cos(angle-.4))**6
-        return direct+rim
+        return direct+drape+.18*Math.max(0,Math.cos(angle-.4))**6
       }
-      const l=shade(i),r=shade(i+1)
-      solid.quad(p(a,i),p(a,i+1),p(b,i+1),p(b,i),colour,[l*.94,r*.94,r,l])
+      const paint=(u:number,v:number)=>typeof colour==='number'?colour:
+        colour[Math.abs(Math.round(Math.sin(u*.75+v*.45)*2+Math.cos(u*.4-v)*4)+v)%colour.length]
+      const ink=typeof colour==='number'?colour:[paint(i,j-1),paint(i+1,j-1),paint(i+1,j),paint(i,j)] as const
+      solid.quad(p(a,i),p(a,i+1),p(b,i+1),p(b,i),ink,
+        [shade(i,j-1),shade(i+1,j-1),shade(i+1,j),shade(i,j)])
     }
   }
   for(const k of [-1,1]){
@@ -152,7 +156,7 @@ export function marker(solid:Batch,x:number){
   carve([[1.024,0,0,.042,.063],[1.024,0,0,.49,.342],[1.046,0,0,.51,.352],[1.124,.01,0,.494,.341],
     [1.451,.02,0,.381,.264],[1.72,.026,0,.312,.221],[1.92,.013,0,.319,.208],
     [2.148,0,0,.404,.239],[2.242,-.021,0,.44,.227],[2.355,-.03,0,.341,.174],
-    [2.414,0,0,.145,.154],[2.61,0,0,.137,.134]],pearl,44,.078)
+    [2.414,0,0,.145,.154],[2.61,0,0,.137,.134]],pearl,44,.16)
   carve([[2.399,.003,.129,0,0],[2.418,.003,.129,.117,.123],[2.509,.002,.122,.201,.19],
     [2.612,0,.098,.263,.232],[2.681,0,.085,.293,.267],[2.767,0,.065,.306,.259],
     [2.831,0,.058,.312,.281],[2.932,0,.043,.31,.277],[3.046,0,.018,.28,.266],
@@ -188,13 +192,13 @@ export function marker(solid:Batch,x:number){
     [2.214,.437,.056,.194,.16],[2.311,.331,.022,.148,.114],[2.35,.289,0,0,0]])
   carve([[2.038,.653,.103,.032,.054],[2.101,.653,.136,.128,.113],[2.178,.666,.161,.121,.112],
     [2.391,.708,.241,.104,.089],[2.564,.751,.323,.078,.073]])
-  const glaze=[0x006ace,0x0aaa71,0xffdb0b,0xef421b,0xe6e1d8]
+  const glaze=[0x006ace,0x0aaa71,0xffdb0b,0xef421b,0xe6e1d8,0xffb400,0x1042aa,0x4ab624,0xf5f2e7]
+  carve([[2.527,.759,.323,.087,.067],[2.558,.752,.328,.085,.075],
+    [2.598,.76,.325,.104,.079],[2.631,.759,.33,.111,.075],
+    [2.667,.756,.329,.122,.07],[2.714,.759,.326,.124,.068],
+    [2.738,.759,.335,.106,.051]],glaze,18)
   for(let i=0;i<5;i++){
-    const y=2.527+i*.041
-    carve([[y,.759,.323,.093+i*.008,.077],[y+.043,.76,.32,.101+i*.008,.077]],glaze[i],12)
-  }
-  for(let i=0;i<5;i++){
-    const u=.755+.054*(i-2),t=i===0?-.066:(i-2)*.012,h=2.895-.033*(i-2)**2
+    const u=.755+.054*(i-2),t=i===0?-.066:(i-2)*.012,h=2.922-.03*(i-2)**2
     carve([[2.719,u,.322,.034,.057],[h-.035,u+t,.36,.025,.027],[h,u+t,.359,0,0]],glaze[i],10)
   }
 }

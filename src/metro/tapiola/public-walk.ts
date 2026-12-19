@@ -17,12 +17,22 @@ function car(spec:typeof publicLifts[number]){
   function local([x,y,z]:Point):Point{
     return [(x-cx)*cos-(z-cz)*sin,y,(x-cx)*sin+(z-cz)*cos]
   }
+  function blocked(a:Point,b:Point){
+    if(a[1]<spec.levels[1]-.14||a[1]>spec.levels[0]+2.4)return false
+    const to=local(b),[x,y,z]=to
+    if(Math.abs(x)<spec.width+.28&&Math.abs(z)<spec.depth+.26){
+      if(Math.abs(x)>spec.width-.15)return true
+      const stop=spec.stops.find(s=>Math.abs(y-s.y)<.15)
+      if(stop&&z*stop.side<-spec.depth+.15)return true
+    }
+    return c.obstructed(local(a),to)
+  }
   const contact:StationContact={
     floor:(from,x,z)=>{
       const [u,,v]=local([x,from[1],z])
       return c.floor(local(from),u,v)
     },
-    obstructed:(a,b)=>a[1]>=spec.levels[1]-.14&&a[1]<=spec.levels[0]+2.4&&c.obstructed(local(a),local(b)),
+    obstructed:blocked,
     advanceSupport:(a,dt)=>c.advanceSupport!(local(a),dt),
     interaction:(a,apply)=>c.interaction!(local(a),apply),
     ownsFloor:a=>c.ownsFloor!(local(a)),
@@ -97,7 +107,8 @@ export function publicWalk(){
     return cars.some(c=>c.inside(p))||!!bankAt(...p)||floor(p,p[0],p[2])!==undefined
   }
   function blocksNativePlatformAt(p:Point){
-    return blocked(p)||cars.some(c=>c.inside(p))||banks.some(b=>Math.abs(b.y+b.rise-p[1])<.18&&inPassage(b,[p[0],p[2]]))
+    return blocked(p)||cars.some(c=>c.inside(p)||c.contact.obstructed(p,p))||
+      banks.some(b=>Math.abs(b.y+b.rise-p[1])<.18&&inPassage(b,[p[0],p[2]]))
   }
   return {group,contact,contains,blocksNativePlatformAt,dispose(){cars.forEach(c=>c.dispose());group.removeFromParent()}}
 }

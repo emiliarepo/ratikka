@@ -1,16 +1,26 @@
 import {escalatorHeight} from '../escalator/index.js'
 import {M300_DOORS} from '../m300/geometry.js'
-import type {Bank} from './layout.js'
+import {bankWidth,type Bank,type Gallery} from './layout.js'
 import {Batch,stationFrame,type Station,type Obstacle,type Point} from '../stations/frame.js'
 import {board} from './boards.js'
 import {domeCanopy,marker,type islandFinishes} from './lighting.js'
 
 const ivory=0xf3f2ef, steel=0x9ca5aa, ink=0x1e2228
 
+function gallerySection(frame:ReturnType<typeof stationFrame>,{waypoints:[a,b],half}:Gallery){
+  const u=b[0]-a[0],v=b[2]-a[2],length=Math.hypot(u,v)
+  const offset=([x,,z]:Point)=>((z-a[2])*u-(x-a[0])*v)/length
+  return (x:number)=>{
+    const origin=frame.world([x,0,0]),start=offset(origin),span=offset(frame.world([x,0,1]))-start
+    return {glass:(-half-start)/span,rock:(half-start)/span,floor:a[1]-origin[1]}
+  }
+}
+
 export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,island:ReturnType<typeof islandFinishes>,signs:Batch,grip:Batch,
-                                nativeBanks:readonly Bank[]=[],overlook=false){
+                                nativeBanks:readonly Bank[]=[],gallery?:Gallery){
   const {floor:stone,mirror,lining}=island
   const frame=stationFrame(station),L=frame.length
+  const overlook=gallery&&gallerySection(frame,gallery)
   const to=frame.world,half=frame.half, obstacles:Obstacle[]=[]
   const box=solid.box.bind(solid)
   function block(x:number,z:number,r:number){
@@ -82,16 +92,19 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,island:
       const a=i*L/count,b=(i+1)*L/count
       const glow=.90+.11*Math.cos(i*.74)
       const south=s>0&&overlook
-      const panel=(x:number,y:number)=>{
-        const pitch=south?Math.max(0,y-4.13)/2.59:0
-        return plane(x,y,pitch*(6.26-x*.0098))
+      const panel=(x:number,y:number,seam=0):Point=>{
+        if(!south)return plane(x,y)
+        const {glass,floor}=south(x),t=(y-4.13)/2.59
+        return [x,4.13+t*(floor-.128-4.13)-seam,fascia+(glass-fascia)*t*t]
       }
       for(const [low,top,l,r] of [[4.13,4.57,1.42,.77],[4.57,5.55,.77,.53],[5.55,6.38,.53,.74],[6.38,6.72,.74,1.28]]){
         solid.quad(panel(a,low),panel(b,low),panel(b,top),panel(a,top),ivory,[l*glow,l,r,r*glow])
+        if(south)solid.quad(panel(a,low,.007),panel(a+.014,low,.007),
+          panel(a+.014,top,.007),panel(a,top,.007),0xaba9a4)
       }
       if(south){
-        const seam=(x:number,y:number):Point=>[x,y-.006,panel(x,y)[2]]
-        solid.quad(seam(a,4.13),seam(a+.012,4.13),seam(a+.012,6.72),seam(a,6.72),0xaba9a4)
+        const lip=(x:number,h:number):Point=>[x,h,south(x).glass]
+        solid.quad(lip(a,9.93),lip(b,9.93),lip(b,10.72),lip(a,10.72),ink)
         continue
       }
       box(a,4.15,fascia,.009,2.57,.013,0xb2b1ad)
@@ -185,7 +198,7 @@ export type EndStrip = [x:number,lo:number,hi:number,bottom:number,top:number]
 type Opening=[lo:number,hi:number,bottom:number,top:number]
 
 
-export function tapiolaEndLining(station:Station,banks:readonly Bank[],overlook=false):EndStrip[]{
+export function tapiolaEndLining(station:Station,banks:readonly Bank[],overlook?:ReturnType<typeof gallerySection>):EndStrip[]{
   const out:EndStrip[]=[]
   if(!banks.length)return out
   const frame=stationFrame(station)
@@ -201,10 +214,13 @@ export function tapiolaEndLining(station:Station,banks:readonly Bank[],overlook=
     const run=Math.hypot(bank.high[0]-bank.low[0],bank.high[2]-bank.low[2])
     const y=escalatorHeight(portion*run,run,bank.high[1]-bank.low[1])
     const lateral=(p[0]-a)*u+(p[2]-b)*v
-    const wing=overlook?2.69:3.23
+    const wing=overlook?bankWidth(bank.lanes)/2+.065:3.23
     const holes:Opening[]=[[-half-4.705,-half,-1.50,4.16],[half,half+4.705,-1.50,4.16],
       [lateral-wing,lateral+wing,y-.35,overlook?10.27:y+3.51]]
-    if(overlook)holes.push([2.35,7.27,6.8,9.93])
+    if(overlook){
+      const {glass,rock,floor}=overlook(x)
+      holes.push([glass,rock,floor,floor+3.13])
+    }
     const B=-1.70,T=10.725,O=14.17
     const edges=(n:number[])=>[...new Set(n)].sort((a,b)=>a-b)
     const yy=edges([B,T,...holes.flatMap(([, ,a,b])=>[a,b])])
