@@ -9,9 +9,10 @@ import {contactShadows,validator} from '../kamppi/materials.js'
 import {clockHands} from '../east/kurvi-bank.js'
 import {Batch} from '../stations/frame.js'
 import {exitBoard} from '../stations/wayfinding.js'
-import {paint} from '../stations/finishes.js'
+import {paint,finishes} from '../stations/finishes.js'
+import {polished} from '../central/university-finishes.js'
 import {escalatorHeight} from '../escalator/index.js'
-import {bankHalf,lobbyWidth,bankPosts,stationBins} from './north-apron.js'
+import {bankHalf,lobbyWidth,bankPosts,stationBins,warningStuds} from './north-apron.js'
 import {kurviStreets,stairPartition,type kurviPassages} from './kurvi.js'
 
 function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSigns>,s:Passage){
@@ -85,7 +86,7 @@ function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSign
         const ray=(j:number,t:number,r:number)=>p(-.36-t,2.49+Math.sin(j*Math.PI/6)*r,d+v+Math.cos(j*Math.PI/6)*r)
         for(let j=0;j<12;j++){
           art.quad(ray(j,.007,.085),ray(j+1,.007,.085),ray(j+1,.009,.041),ray(j,.009,.041),go?0x098575:0x8c3424)
-          art.quad(ray(j,.009,.041),ray(j+1,.009,.041),ray(j,.009,0),ray(j,.009,0),go?0x7affdd:0xff7c61)
+          art.quad(ray(j,.009,.041),ray(j+1,.009,.041),ray(j,.009,0),ray(j,.009,0),go?0xb8ffee:0xffcbad,[2.8,2.8,2.8,2.8])
         }
       }
     }
@@ -107,7 +108,7 @@ function gateFixtures(group:Group,art:Batch,gate:Passage,bins:Passage){
     row.box(d-.25,.012,v,.26,.002,.274,0x267dba)
   }
   for(const d of [.10,2.25,4.47]){
-    row.box(d,2.753,0,.24,.215,2*lobbyWidth,0xcac7bf)
+    row.box(d,2.753,0,.24,.215,2*lobbyWidth,0xada99f)
     const w=lobbyWidth-.05
     row.quad([d-.04,2.748,-w],[d+.04,2.748,-w],[d+.04,2.748,w],[d-.04,2.748,w],light)
   }
@@ -347,11 +348,18 @@ function lighting(group:Group,main:Passage[],east:Passage[],head:number){
         pools.quad(p(m-reach,d,head-1.42),p(m+reach,d,head-1.42),p(m+reach,d,head+.97),p(m-reach,d,head+.97),0xf5ebca)
       }
       if(shaft){
-        for(const v of [.012,.988]){
-          pools.quad(p(m-reach,v,1.67),p(m+reach,v,1.67),p(m+reach,v,2.4),p(m-reach,v,2.4),0xffeed9)
+        for(const v of [.003,.997]){
+          pools.quad(p(m-reach,v,1.67),p(m+reach,v,1.67),p(m+reach,v,2.4),p(m-reach,v,2.4),0xffeed9,[2,2,2,2])
+          pools.quad(p(m-reach,v,.32),p(m-.34*reach,v,.32),p(m+reach,v,2.61),p(m+.34*reach,v,2.61),0xc7e4f2,[.58,.72,1.52,1.38])
         }
       }
     }
+  }
+  for(const [part,t,tint] of [[main[9],.8,0xaccdff],[main[10],.72,0x397dff],[main[10],.935,0xe6a28e]] as const){
+    const a=sample(part,t,0),b=sample(part,1,0),axis=unit(a,b)
+    const p=(u:number,v:number,y:number)=>point(add(add(a,axis,u),normal(axis),-v),part.y+y)
+    pools.quad(p(-1.6,.02,.014),p(1.6,.02,.014),p(1.6,3,.014),p(-1.6,3,.014),tint)
+    pools.quad(p(-1.85,.012,1),p(1.85,.012,1),p(1.85,.012,2.91),p(-1.85,.012,2.91),tint)
   }
   const bank=main[12],n=normal(bank.axis)
   const glow=(x:number,y:number,d:number)=>point(add(add(bank.start,bank.axis,x),n,d),bank.y+y)
@@ -359,6 +367,8 @@ function lighting(group:Group,main:Passage[],east:Passage[],head:number){
     const tint=lane===1?0x4dffcf:0xff483a,d=(i-1)*bank.laneWidth
     const light=(v:number,h:number)=>glow(-.393,h,d+v)
     pools.quad(light(-.53,1.97),light(.53,1.97),light(.53,3.01),light(-.53,3.01),tint)
+    for(const x of [-.132,.132])
+      pools.quad(light(x-.23,2.26),light(x+.23,2.26),light(x+.23,2.72),light(x-.23,2.72),tint,[3,3,3,3])
     const floor=(x:number,v:number)=>glow(x,.017,d+v)
     pools.quad(floor(-.1,-.38),floor(-.1,.38),floor(-3.48,.38),floor(-3.48,-.38),tint)
   }
@@ -432,7 +442,7 @@ function stationClock(group:Group,art:Batch,gate:Passage){
   return {update(time:number){for(const c of clocks)c.update(time)},dispose(){for(const c of clocks)c.dispose()}}
 }
 
-function hallPanels(group:Group,art:Batch,head:number){
+function hallPanels(group:Group,art:Batch,head:number,tileAxis:Plan){
   const panel=typeof document==='undefined'?undefined:paint(256,512,c=>{
     const wash=c.createLinearGradient(0,0,0,512)
     for(const [stop,colour] of [[0,'#86827f'],[.11,'#e1e0df'],[.46,'#fffdfa'],[.89,'#dfdedf'],[1,'#73706d']] as const)
@@ -452,11 +462,11 @@ function hallPanels(group:Group,art:Batch,head:number){
   })
   const fins=typeof document==='undefined'?undefined:paint(256,512,c=>{
     const tint=c.createLinearGradient(0,0,0,512)
-    for(const [stop,colour] of [[0,'#83807d'],[.47,'#b5b2ae'],[.5,'#fffdef'],[.53,'#b5b2ae'],[1,'#83807d']] as const)
+    for(const [stop,colour] of [[0,'#615e5d'],[.47,'#898783'],[.5,'#fffdef'],[.53,'#898783'],[1,'#615e5d']] as const)
       tint.addColorStop(stop,colour)
     c.fillStyle=tint
     c.fillRect(0,0,256,512)
-    c.fillStyle='#30312f53'
+    c.fillStyle='#25272a68'
     for(let i=0;i<512;i+=16)c.fillRect(0,i,256,5)
     c.fillRect(0,0,1,512)
     c.fillStyle='#424144'
@@ -465,8 +475,10 @@ function hallPanels(group:Group,art:Batch,head:number){
     c.fillRect(0,250,256,12)
   })
   const walls=new Batch(p=>p,panel)
+  const tile=typeof document==='undefined'?undefined:finishes(),cross=normal(tileAxis)
   const ceilings=new Map<Plan,Batch>()
-  function ceiling(s:Passage,axis:Plan,start=0,extra=0){
+  const floor=new Batch(p=>p,tile?.floor,undefined,([x,,z])=>[dot(tileAxis,[x,z])/4.8,dot(cross,[x,z])/4.8])
+  function surfaces(s:Passage,axis:Plan,start=0,extra=0){
     const from=start/s.len,across=normal(axis)
     const roof=ceilings.get(axis)??new Batch(p=>p,fins,undefined,([x,,z])=>[dot(across,[x,z])/1.34,dot(axis,[x,z])/2.56])
     ceilings.set(axis,roof)
@@ -474,6 +486,12 @@ function hallPanels(group:Group,art:Batch,head:number){
     const quad=(u:number,v:number,t:number,w:number)=>{
       const x=mix(a,b,t),y=mix(a,b,w),z=mix(d,c,w),r=mix(d,c,t)
       roof.quad(point(x,u),point(y,u),point(z,v),point(r,v),0xffffff,[t===0?.73:1,w===1?.73:1,w===1?.73:1,t===0?.73:1])
+    }
+    if(!s.step){
+      const foot=(t:number,v:number)=>point(sample(s,t,v),s.y)
+      for(const [l,r,g,k] of [[0,.16,.47,.89],[.16,.84,.89,.92],[.84,1,.92,.46]]){
+        floor.quad(foot(0,l),foot(0,r),foot(1,r),foot(1,l),0xd6cfc2,[g,k,k,g])
+      }
     }
     const low=s.y+head+s.rise*from,high=s.y+head+s.rise
     const u=low+(s.step?0:extra),v=high+extra
@@ -491,7 +509,7 @@ function hallPanels(group:Group,art:Batch,head:number){
       const a=sample(s,0,side),b=sample(s,1,side),length=dist(a,b)
       const n=normal(unit(a,b)),sign=side?1:-1
       const pt=(t:number,h:number,d=0)=>point(add(mix(a,b,t),n,d*sign),s.y+h)
-      const colour=pale?0xc2bdb2:paid?0x4c423e:0x544945
+      const colour=pale?0xbab5a8:paid?0x372d2b:0x423838
       const bays=Math.max(1,Math.round(length/1.16))
       for(let j=0;j<bays;j++){
         const u=j/bays,v=(j+1)/bays
@@ -502,13 +520,28 @@ function hallPanels(group:Group,art:Batch,head:number){
       art.quad(pt(0,.003),pt(1,.003),pt(1,.003,.048),pt(0,.003,.048),0x201c1c,[.56,.54,.79,.78])
     }
   }
-  return {draw,ceiling,finish(){
+  return {draw,surfaces,finish(){
     const release=[walls.finish(group),...[...ceilings.values()].map(roof=>roof.finish(group))]
-    return ()=>{for(const drop of release)drop();panel?.dispose();fins?.dispose()}
+    release.push(polished(floor,group,[...tileAxis],`
+      vec2 p = vMapUv*4.8;
+      float grain = texture2D(map,vMapUv).g;
+      vec2 ray = eyeRay.xz/max(-eyeRay.y,.14);
+      float lamp = p.x+ray.x*(2.97+.54*(grain-.85));
+      float dist = abs(mod(lamp,2.56)-1.28);
+      float grazing = 1.-abs(normalize(eyeRay).y);
+      float strip = 1.-smoothstep(.0,.44+.1*abs(ray.x),dist);
+      outgoingLight *= .885+.035*cos((p.x-1.28)*2.454);
+      outgoingLight += vec3(.089,.094,.092)*grain*strip*(.17+.83*grazing*grazing);
+    `))
+    return ()=>{
+      for(const drop of release)drop()
+      panel?.dispose();fins?.dispose()
+      if(tile)for(const map of [tile.floor,tile.stone,tile.tactile])map.dispose()
+    }
   }}
 }
 
-function floorGuides(art:Batch,main:Passage[],s:Passage[]){
+function floorGuides(group:Group,art:Batch,main:Passage[],s:Passage[]){
   const gate=main[11],h=gate.y
   function strip(a:Plan,b:Plan,l:number,r:number,y:number,tint:number){
     const n=normal(unit(a,b)),p=(u:Plan,t:number)=>point(add(u,n,t),h+y)
@@ -522,15 +555,8 @@ function floorGuides(art:Batch,main:Passage[],s:Passage[]){
     }
   }
   const [a,b]=gate.poly
-  function tactile(a:Plan,b:Plan,start:number){
-    const axis=unit(a,b),n=normal(axis),count=Math.round(dist(a,b)/.09)
-    for(let i=0;i<count;i++){
-      const m=mix(a,b,(i+.5)/count)
-      const p=(u:number,v:number)=>point(add(add(m,n,u+start),axis,v),h+.013)
-      for(const x of [0,.072,.144])art.quad(p(x,-.018),p(x,.018),p(x+.032,.018),p(x+.032,-.018),0xb4b3ad,[.58,.69,1,.95])
-    }
-  }
-  tactile(a,b,.09)
+  const tactile=warningStuds(group,h+.013)
+  tactile.lay(a,b,.09,3)
   for(const [start,end,c] of [[0,.264,0x46454a],[.264,.278,0xe3b83c],[.278,1,0x625e60]]){
     const p=(u:number,v:number)=>point(sample(gate,u,v),h+.011)
     art.quad(p(start,0),p(start,1),p(end,1),p(end,0),c,[.57,.82,1,.87])
@@ -546,8 +572,9 @@ function floorGuides(art:Batch,main:Passage[],s:Passage[]){
     const [a,b]=[part.poly[3],part.poly[2]]
     strip(a,b,0,.51,.009,0x535052)
     strip(a,b,.51,.52,.01,0xbeb9ac)
-    tactile(a,b,.28)
+    tactile.lay(a,b,.28,3)
   }
+  return tactile.finish()
 }
 
 export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurviPassages>,head:number,threshold:StreetThreshold,tile:Tile){
@@ -556,7 +583,7 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
   const facade=passageFinish(art,{stone:0xd3cfc1,way:0x413f41,walls:0x50443e,ceiling:0x9c988e},head)
   const vault=passageFinish(art,{stone:0x67615a,way:0x424248,walls:0x302938,ceiling:0x342f30},head)
   const shops=[main[6],s[22]]
-  const lining=hallPanels(group,art,head)
+  const lining=hallPanels(group,art,head,main[2].axis)
   stairWindow(art,screens,facade,main[2],main[6],head)
   const street=streetSigns(group,art,signs,tile),frames=[street.entrance(threshold,'A',main[0])]
   for(const part of [...main,...s]){
@@ -574,11 +601,13 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
     if(part===main[12]){vault.finish(part);continue}
     if(part.kind==='hall'){
       const lobby=part===main[1],gate=part===main[11]
-      facade.finish({...part,kind:'landing',walls:[false,false]},undefined,part.len)
-      if(lobby)continue
+      if(lobby){
+        facade.finish({...part,kind:'landing',walls:[false,false]},undefined,part.len)
+        continue
+      }
       const axis=gate||part===main[10]?main[12].axis:s.indexOf(part)>=22?s[22].axis:main[2].axis
       const high=part===main[3]||part===main[4]||part===main[5]
-      lining.ceiling(part,axis,0,high?stairVoid:0)
+      lining.surfaces(part,axis,0,high?stairVoid:0)
       if(part===main[5]){
         const [a,,,b]=part.poly,y=part.y+head
         art.quad(point(a,y),point(b,y),point(b,y+stairVoid),point(a,y+stairVoid),0xc7c3b9)
@@ -591,7 +620,7 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
     if(part===main[2]||part===s[6]){
       const start=part===main[2]?wellLength:0
       facade.finish(part,undefined,part.len)
-      lining.ceiling(part,main[2].axis,start,part===main[2]?stairVoid:0)
+      lining.surfaces(part,main[2].axis,start,part===main[2]?stairVoid:0)
       for(const v of [0,1] as const)if(part.walls[v])
         facade.wall(sample(part,start/part.len,v),sample(part,1,v),part.y+part.rise*start/part.len,part.y+part.rise,'light')
       continue
@@ -664,7 +693,7 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
   const signals=bankSignals(group,art,signs,main[12])
   const gate=main[11],h=gate.y
   const fixtures=gateFixtures(group,art,gate,main[10])
-  floorGuides(art,main,s)
+  const guides=floorGuides(group,art,main,s)
   const board=(part:Passage,t:number,exit:Parameters<typeof signs.hanging>[5],width=2.76,reverse=false)=>{
     const [x,z]=part.axis
     signs.hanging(sample(part,t,.5),reverse?[-x,-z]:part.axis,part.y,width,'platform',exit,head)
@@ -691,7 +720,7 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
   const clock=stationClock(group,art,gate)
   const directory=[main[7],s[22],s[19],s[25]].map<Section>(p=>[p.poly[1],p.poly[2]])
   directory.push([main[4].poly[3],main[3].poly[0]],[main[9].poly[3],sample(main[9],.566,0)])
-  const release=[signals,lining.finish(),ticketHall(group,art,main),lighting(group,main,s,head),...frames,street.finish(),
+  const release=[signals,guides,lining.finish(),ticketHall(group,art,main),lighting(group,main,s,head),...frames,street.finish(),
     fixtures.dispose,screens.finish(group,.45),pavilion(group,art,main[1],main[2]),
     maps(group,art,h,directory),glazing(group,art,shops,s[6]),art.finish(group),facade.disposeWith(group),
     vault.disposeWith(group),signs.finish(group),clock.dispose]
