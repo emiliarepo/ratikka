@@ -1,7 +1,7 @@
 import type {Group,Texture} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
-import {signSymbol} from '../stations/wayfinding.js'
+import {fitText,signSymbol} from '../stations/wayfinding.js'
 
 export function keilaDirectory(){
   return paint(1200,480,c=>{
@@ -39,7 +39,7 @@ export function keilaDirectory(){
     }
     c.fillStyle='#123953';c.font='650 21px Manrope,Arial'
     c.fillText('← Tapiola   Hagalund',27,404)
-    c.fillText('Itäkeskus   Östra centrum →',342,404,302)
+    fitText(c,'Itäkeskus   Östra centrum →',342,404,302)
     signSymbol(c,'tram',1095,80,54)
     signSymbol(c,'bus',1095,271,54)
   })

@@ -47,7 +47,7 @@ export function fitKeilaGWallTile<T extends Pick<Tile,'key'|'walls'>>(tile:T):T{
  * Keep the vestibule and both sides of the slab, not a false shelf at the
  * original y-level above the treads. Coordinates are across/outdoor-positive.
  */
-export function keilaGSlabSections(footprint:readonly XZ[],strip=1.70,firstRiser=-1.55,lift?:number){
+export function keilaGSlabSections(footprint:readonly XZ[],strip=1.70,firstRiser=-1.55,lift?:readonly [number,number]){
   const clip=(poly:readonly XZ[],axis:0|1,edge:number,sign:1|-1)=>{
     const out:XZ[]=[]
     for(let i=0;i<poly.length;i++){
@@ -67,7 +67,7 @@ export function keilaGSlabSections(footprint:readonly XZ[],strip=1.70,firstRiser
   if(lift===undefined)return [vestibule,...sides].filter(r=>r.length>=3)
   const sections=sides.flatMap(poly=>{
     const sill=firstRiser-2,front=clip(poly,1,sill,1)
-    return [clip(poly,1,sill,-1),clip(front,0,lift-.96,-1),clip(front,0,lift+.96,1)]
+    return [clip(poly,1,sill,-1),clip(front,0,lift[0],-1),clip(front,0,lift[1],1)]
   })
   return [vestibule,...sections]
     .filter(r=>r.length>=3)

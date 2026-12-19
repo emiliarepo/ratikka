@@ -5,6 +5,12 @@ import {direction,KEILA_A,KEILA_B,keilaShells,right,slide,type XZ} from './geome
 
 export const vestibuleBay=4.34
 
+const pair=(start:number)=>({
+  start,end:start+4.56,centre:start+2.28,doors:[start+1.14,start+3.42],
+})
+export const streetLifts=pair(12.53)
+export const platformLifts=pair(4.6)
+
 export function glazedVestibule(north:boolean,door:StreetThreshold){
   const [x,y,z]=door.point,origin:XZ=[x,z],yaw=door.outward
   const forward=direction(yaw),across=right(yaw)
@@ -32,11 +38,11 @@ export function glazedVestibule(north:boolean,door:StreetThreshold){
     const rel=sub(p,origin),u=dot(rel,across),v=dot(rel,forward)
     if(v> -1.02&&v<.3&&u> -half-.24&&u<second+half+.24)return openingDistance(door,u)>door.halfWidth-.22
     if(!inside(p,s,d))return false
-    if(s>21.59&&!(Math.abs(d-20)<2.47||Math.abs(d-15.3)<.66))return true
+    if(s>21.59&&!(Math.abs(d-20)<2.47||streetLifts.doors.some(u=>Math.abs(d-u)<.66)))return true
     return panes.some(({p:a,n})=>dot(sub(p,a),n)<.32)
   }
   return {rim,mouth,door,notice,blocksNotice,inside,blocks,limit,back,terrain:cuts.terrain}
 }
 export type GlazedVestibule=ReturnType<typeof glazedVestibule>
 
-export const islandOpenings={bank:-1.2,divider:4.4,lift:7.6,panels:[-1.11,2.4,4.4,7.51]} as const
+export const islandOpenings={bank:-1.2,divider:4.4,lift:platformLifts.end,panels:[-1.11,2.4,4.4,platformLifts.end-.09]} as const

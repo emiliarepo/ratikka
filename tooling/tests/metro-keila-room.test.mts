@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {Raycaster,Vector3} from 'three'
 import assert from 'node:assert/strict'
 import {keilaniemiDoors,keilaniemiGroup} from '../web/metro/access/native-keilaniemi.js'
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
@@ -24,19 +25,27 @@ test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to 
     const m=(s:number,d=0)=>slide([x,z],radians(north?22.5:202.5),s,north?-d:d)
     const inside=(s:number,d=0)=>approach(door.threshold,-s,-d)
     const side='FG'.includes(door.label)
-    for(const lift of [false,true]){
+    const shaft=north?32:32.8,hallJoin=north?-2.6:4.2
+    for(const path of (side?[0,1]:[0,1,2])){
+      const lift=path>0
+      const upperD=path===1?13.67:15.95,lowerD=path===1?5.74:8.02
       const walk=start(door,lift?.43:-.43,lift?1:0)
       const route:(Plan|number)[]=side?
         [inside(1.65),...(lift?[inside(1.65,2.65),inside(3.4,2.65),11,inside(3.4,2.65),inside(18.5,2.65)]:[inside(18.5)]),
-          inside(19,1),m(53),m(47,1.5)]:
-        [inside(1.7,-.3),inside(6),m(18,16),...(lift?[m(20,15.3),m(23,15.3),11,m(23,15.3),m(36,15.3),m(47,15.3)]:
+          inside(19,1),m(53,hallJoin),m(47,1.5)]:
+        [inside(1.7,-.3),inside(6),m(18,16),...(lift?[m(20,upperD),m(23,upperD),11,m(23,upperD),m(36,upperD),m(47,upperD)]:
           [m(19,20),m(40,20),m(47,20)]),m(47,6)]
       if(!lift)cross.set(door.label,route)
       walk.walk(route)
       assert.equal(walk.person.y,north?-2.2:-1.1)
-      const lower:(Plan|number)[]=lift?[m(47,6.1),m(44,6.1),m(41,6.1),22,m(41,6.1),m(5.5,6.1)]:
+      if(path===2){
+        walk.walk([m(37,6.65),m(35.5,12),m(28.1,14.4)])
+        walk.resume()
+        walk.walk([m(35.8,14.4),m(37,6.3),m(47,6)])
+      }
+      const lower:(Plan|number)[]=lift?[m(47,lowerD),m(44,lowerD),m(shaft,lowerD),22,m(shaft,lowerD),m(27,lowerD+.34),m(5.5,lowerD)]:
         [m(45,1.5),m(5.5,1.5)]
-      const lane=lift?6.1:.3
+      const lane=lift?lowerD:.3
       walk.walk([...lower,m(4,lane),m(-2,lane)])
       assert.equal(walk.person.y,station.platform[0][1])
       walk.walk([m(4,lane),...lower.reverse(),...route.slice().reverse(),approach(door.threshold,1.6,lift?-.4:.4)])
@@ -52,11 +61,11 @@ test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to 
   }
   const walk=start(doors[0],.35)
   const m=(s:number,d:number)=>slide([-6488.611,-591.374],radians(202.5),s,d)
-  walk.walk([...cross.get('A')!,m(45,1.5),m(5.5,1.5),m(2,1.5),m(2,6.1),m(39.3,6.1)])
+  walk.walk([...cross.get('A')!,m(45,1.5),m(5.5,1.5),m(2,1.5),m(2,5.74),m(31.1,5.74)])
   const before=walk.at()
   walk.lift(22)
   assert.equal(walk.person.y,before[1])
-  walk.walk([m(41,6.1),22,m(44,6.1)])
+  walk.walk([m(32.8,5.74),22,m(44,5.74)])
   assert.equal(walk.person.y,-1.1)
   model.dispose()
   doors[0].dispose()
@@ -88,6 +97,15 @@ test('Keilaniemi pairs have two clear crossings separated by a solid pier',{skip
     const [x,z]=approach(t,-1,offset/2)
     assert.ok(Math.hypot(blocked.person.x-x,blocked.person.z-z)>.94)
     const hall=north?-2.2:-1.1
+    door.group.updateMatrixWorld(true)
+    const pavilion=door.group.getObjectByName(door.entrance)
+    assert.ok(pavilion)
+    for(const d of [17.5,19.25,20,20.75,22.5]){
+      const [hx,hz]=at(48,d),[tx,tz]=at(38.1,d)
+      const line=new Vector3(tx-hx,0,tz-hz)
+      const ray=new Raycaster(new Vector3(hx,hall+3.08,hz),line.clone().normalize(),0,line.length())
+      assert.equal(ray.intersectObject(pavilion,true).length,0,'Pavilion cuts the ceiling over '+door.label)
+    }
     for(let run=0;run<=16;run+=.1)for(const d of [17.36,18.19,19.93,21.8,22.64]){
       const [x,z]=at(22+run,d),{y}=ground.surface(x,z)
       const tread=t.point[1]+(hall-t.point[1])*run/16

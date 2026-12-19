@@ -4,7 +4,7 @@ import {Batch,type Point} from '../stations/frame.js'
 import {keilaGSlabSections as sideStairSlabSections} from './g-approach.js'
 import {reflectGrille} from './lighting.js'
 import {glassFront,keilaFascia} from './glass-front.js'
-import type {GlazedVestibule} from './vestibule.js'
+import {streetLifts,type GlazedVestibule} from './vestibule.js'
 import {keilaStone} from './platform.js'
 import {direction,right,type keilaShells} from './geometry.js'
 
@@ -13,7 +13,7 @@ const graphite=0x484b51,stone=0x535f64,edge=0x626368,bronze=0x273238
 
 export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,high:boolean,openRealSide=false,fPhotoFinish=false,
     opening?:{local(p:readonly[number,number]):readonly[number,number];at(s:number,d:number):readonly[number,number]},
-    lobby?:GlazedVestibule&{grille:Texture;directory:Texture}){
+    lobby?:GlazedVestibule&{grille:Texture;directory:Texture;ceiling:number}){
   const main=shell.label==='A'||shell.label==='B'
   const fCabinet=openRealSide&&fPhotoFinish&&shell.label==='F'
   const surround=fCabinet?0x272e32:graphite, frameEdge=fCabinet?0x343d3e:edge,
@@ -70,7 +70,9 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,hig
       const a=flat(A[0],soffit(A),A[2]),b=flat(B[0],soffit(B),B[2])
       const so=main?(.88+.22*Math.sin(i+k*.37)):.90
       if(!mouth){
-        body.quad(flat(A[0],lower,A[2]),flat(B[0],lower,B[2]),B,A,stone,[.62,.65,1,1])
+        const overHall=lobby&&opening&&opening.local([x+(A[0]+B[0])/2,z+(A[2]+B[2])/2])[0]>22
+        const base=overHall?Math.max(lower,lobby.ceiling+.06-y):lower
+        body.quad(flat(A[0],base,A[2]),flat(B[0],base,B[2]),B,A,stone,[.62,.65,1,1])
         const glazed=lobby?i>1&&i<ring.length-1:mid.v>-.42*Math.hypot(mid.u,mid.v)||(!main&&i%2===0)
         if(glazed){
           glass.push(...A,...B,...b,...A,...b,...a)
@@ -128,7 +130,7 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,hig
   const slab=opening?sideStairSlabSections(outline.map(p=>{
     const [s,d]=opening.local(p)
     return [d-(main?20:0),-s]
-  }),main?2.7:1.42,main?-22:-2.4,main?15.3-20:2.65).map(poly=>poly.map(([u,v]):Point=>{
+  }),main?2.7:1.42,main?-22:-2.4,main?[streetLifts.start-20,streetLifts.end-20]:[2.65-.96,2.65+.96]).map(poly=>poly.map(([u,v]):Point=>{
     const [a,b]=opening.at(-v,u+(main?20:0))
     return [a-x,lobby?-.003:-.032,b-z]
   })):openRealSide?sideStairSlabSections(ring.map(([a,b])=>{
@@ -149,7 +151,7 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,hig
   const makeFront=()=>{
     const w=shell.width, h=main?2.73:2.51
     const panel=document.createElement('canvas')
-    panel.width=768;panel.height=opening?118:112
+    panel.width=768;panel.height=opening?Math.round(.323*768/(2*w-.084)):112
     const g=panel.getContext('2d')!
     if(opening)keilaFascia(g,shell.label,panel.width,panel.height)
     else{

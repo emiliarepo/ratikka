@@ -5,7 +5,7 @@ import {Group} from 'three'
 
 type CarSpec={cx:number;cz:number;depth:number;width:number;door:number;levels:readonly[number,number];
   upperSide:-1|1;travel:number;name:string;cab:string;hint:string;destinations:readonly[string,string];
-  atBottom?:boolean;streetFront?:boolean;intermediate?:{y:number;label:string}}
+  atBottom?:boolean;streetFront?:boolean;glazed?:boolean;intermediate?:{y:number;label:string}}
 export function createLiftCar(spec:CarSpec){
   const {cx,cz,depth,width,door,levels}=spec,body=.215
   const group=new Group(),cab=new Group(),release:(()=>void)[]=[]
@@ -70,8 +70,19 @@ export function createLiftCar(spec:CarSpec){
     const slices=([-1,1] as const).map(s=>{
       const g=new Group(),m=new Batch(world)
       g.name=moving?'Car door leaf':'Landing door leaf'
-      m.box(s*door/2,y+.021,z+s*.0025,door+.012,2.169,.046,moving?steel:0x7b8284)
-      if(!moving){
+      if(spec.glazed){
+        const pane=new Batch(world)
+        for(const v of [.05,.5,.95])m.box(s*v*door,y+.02,z,.087,2.17,.052,trim)
+        for(const h of [.021,2.046])m.box(s*door/2,y+h,z,door+.009,.144,.049,steel)
+        for(const v of [.25,.75]){
+          const x=s*v*door
+          pane.quad([x-.132,y+.158,z],[x+.132,y+.158,z],[x+.132,y+2.057,z],[x-.132,y+2.057,z],0x769db4,
+            [.55,.72,1.22,1.45])
+          for(const j of [-1,1])m.box(x+j*.122,y+.148,z+side(f)*.019,.016,1.93,.014,0x44484c)
+        }
+        release.push(pane.finish(g,.24))
+      }else m.box(s*door/2,y+.021,z+s*.0025,door+.012,2.169,.046,moving?steel:0x7b8284)
+      if(!moving&&!spec.glazed){
         const pane=(u:number,h:number):Point=>[s*u*door,y+h,z+s*.0025+side(f)*.026]
         const reflection=[.55,.92,1.34,.88,.67,.95,.69]
         for(let i=0;i<reflection.length-1;i++){

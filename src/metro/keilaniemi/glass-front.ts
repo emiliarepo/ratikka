@@ -85,7 +85,7 @@ function streetDirectory(site:Group,lobby:GlazedVestibule&{directory:Texture},li
   posts.box(1.58,-.12,0,.063,1.94,.075,0xa9a7a5)
   posts.box(1.58,.72,0,.79,1.39,.14,0xb6b8bf)
   posts.box(1.58,.76,.072,.732,1.32,.031,0x293034)
-  panel.quad([1.93,.79,.092],[1.23,.79,.092],[1.23,2.045,.092],[1.93,2.045,.092],0xffffff)
+  panel.quad([1.93,.848,.092],[1.23,.848,.092],[1.23,1.986,.092],[1.93,1.986,.092],0xffffff)
   for(let i=0;i<16;i++){
     const p=(j:number,y:number,r=.207):Point=>[.719+r*Math.sin(j*Math.PI/8),y,r*Math.cos(j*Math.PI/8)]
     const v=.51+.39*Math.cos(i*.72)
