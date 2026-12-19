@@ -47,14 +47,19 @@ export const universityHallCenter:readonly Point[]=[
 // [72.925,-257.920].
 export const universityB={
   marker:[72.995,-255.514] as PlanPoint,
-  door:[72.92,6.035,-255.59] as Point,
-  sidewalk:[72.90,6.014,-253.67] as Point,
-  bankHead:[73.46,6.035,-257.52] as Point,
-  slopeBend:[78.35,4.39,-251.31] as Point,
+  door:[71.16,6.035,-255.59] as Point,
+  sidewalk:[71.16,6.014,-253.67] as Point,
+  vuorikatu:{point:[74.04,6.13,-260.49] as Point,outward:Math.PI/2,halfWidth:1.105},
+  lift:{x:72.925,z:-257.92,top:6.13},
+  stairHead:[67.70,6.13,-264.90] as Point,
+  stairFoot:[67.70,y,-251.50] as Point,
   toe:[86.525,y,-230.401] as Point,
   recessOwner:'b741008',shellTile:'0_-2',faces:104,
   sha256:'95d6452f3bb480af8e44838664f77c1d7f6558361b8935160c605591ad755758',
 } as const
+export const universityBThreshold={
+  point:universityB.door,halfWidth:1.105,outward:Math.PI,corner:universityB.vuorikatu,
+}
 export const universityA={
   // The HSL/OSM marker is on the forecourt. The built opening is between
   // the leaves on the authored Vuorikatu façade ~5 m beyond the marker.

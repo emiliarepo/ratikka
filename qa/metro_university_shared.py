@@ -176,7 +176,8 @@ with chromium() as c:
         }))
       }
       const aLabels=['door','inside','intermediate','comb','short-middle','short-foot','lower-junction','hall-south','hall-bend','hall-retail','hall-mid','bank-approach','bank-head','bank-foot','island']
-      const bLabels=['door','vestibule','turn','ramp','hall-level','hall-toe','retail','bank-turn','bank-approach','bank-head','bank-foot','island']
+      const bLabels=['door','vestibule','turn','lift-corridor','return','stair-head','stair-middle','stair-foot',
+        'landing','bend','hall-toe','retail','bank-turn','bank-approach','bank-head','bank-foot','island']
       const midway=(id,path)=>{
         const p=path.at(-3),q=path.at(-2)
         return {name:id+'-main-bank',point:p.map((x,i)=>(x+q[i])/2),radius:.2,heightTolerance:.3,capture:true,steerEvery:3.8}

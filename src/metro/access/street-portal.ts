@@ -5,19 +5,32 @@ import { advanceWalkSupport,stationStep,type StationContact,type WalkPose } from
 
 // The lateral axis is positive to the right for a visitor looking out.
 // All values are game metres. The plane itself is on the usable apron.
-export interface StreetThreshold {
+interface StreetOpening {
   point:Point
   outward:number
   halfWidth:number
   secondOffset?:number
 }
 
-export function validApertures({halfWidth,secondOffset}:StreetThreshold){
-  return halfWidth>=.26&&halfWidth<=18&&(secondOffset===undefined||
-    Math.abs(secondOffset)>2*halfWidth&&Math.abs(secondOffset)+halfWidth<=18)
+export interface StreetThreshold extends StreetOpening {
+  corner?:StreetOpening
 }
 
-export function openingDistance({secondOffset}:StreetThreshold,lateral:number){
+function validOpening({point,outward,halfWidth,secondOffset}:StreetOpening){
+  return [...point,outward,halfWidth].every(Number.isFinite)&&halfWidth>=.26&&halfWidth<=18&&
+    (secondOffset===undefined||Math.abs(secondOffset)>2*halfWidth&&Math.abs(secondOffset)+halfWidth<=18)
+}
+
+export function validApertures(door:StreetThreshold){
+  const {corner,point:[x,y,z]}=door
+  if(!validOpening(door))return false
+  if(corner===undefined)return true
+  return validOpening(corner)&&Math.abs(corner.point[1]-y)<.35&&
+    Math.hypot(corner.point[0]-x,corner.point[2]-z)+corner.halfWidth<=8&&
+    corner.secondOffset===undefined&&Math.abs(Math.cos(door.outward-corner.outward))<.2
+}
+
+export function openingDistance({secondOffset}:StreetOpening,lateral:number){
   return secondOffset===undefined?Math.abs(lateral):Math.min(Math.abs(lateral),Math.abs(lateral-secondOffset))
 }
 export interface StreetGeometry {
@@ -52,7 +65,7 @@ export interface StreetGeometry {
   dispose():void
 }
 
-function doorCoordinates(door:StreetThreshold,[x,y,z]:Point){
+function doorCoordinates(door:StreetOpening,[x,y,z]:Point){
   const [a,b,c]=door.point,dx=x-a,dz=z-c,s=Math.sin(door.outward),n=Math.cos(door.outward)
   return {side:dx*s-dz*n,lateral:dx*n+dz*s,height:y-b}
 }
@@ -65,6 +78,10 @@ function doorCoordinates(door:StreetThreshold,[x,y,z]:Point){
  */
 export function crossedStreetPortal(door:StreetThreshold,from:Point,to:Point,inbound:boolean){
   if(Math.hypot(to[0]-from[0],to[1]-from[1],to[2]-from[2])>2.05)return false
+  return crosses(door,from,to,inbound)||!!door.corner&&crosses(door.corner,from,to,inbound)
+}
+
+function crosses(door:StreetOpening,from:Point,to:Point,inbound:boolean){
   const a=doorCoordinates(door,from),b=doorCoordinates(door,to)
   const sign=inbound?1:-1
   if(a.side*sign<0||b.side*sign>=0)return false
@@ -75,8 +92,13 @@ export function crossedStreetPortal(door:StreetThreshold,from:Point,to:Point,inb
 }
 
 export function nearStreetPortal(door:StreetThreshold,pose:WalkPose){
-  const {side,lateral,height}=doorCoordinates(door,[pose.x,pose.y,pose.z])
-  return Math.abs(side)<8&&openingDistance(door,lateral)<door.halfWidth+3&&Math.abs(height)<2
+  const at:Point=[pose.x,pose.y,pose.z]
+  return near(door,at,8,3,2)||!!door.corner&&near(door.corner,at,8,3,2)
+}
+
+function near(door:StreetOpening,at:Point,reach:number,extra:number,level:number){
+  const {side,lateral,height}=doorCoordinates(door,at)
+  return Math.abs(side)<reach&&openingDistance(door,lateral)<door.halfWidth+extra&&Math.abs(height)<level
 }
 
 export function streetPortalSupport(contact:StationContact,p:WalkPose){
@@ -87,17 +109,24 @@ export function streetPortalSupport(contact:StationContact,p:WalkPose){
 // The public pavement stays on the city footing. Only the exact doorway
 // overlap is authoritative in Ground.move; elsewhere return undefined so
 // the ordinary terrain, façade and tile sweeps still apply.
-export function streetPavementStep(geometry:Pick<StreetGeometry,'threshold'|'contact'|'facadeHalfWidth'|'pavementApron'>,from:Point,x:number,z:number){
-  const to:Point=[x,from[1],z],a=doorCoordinates(geometry.threshold,from),b=doorCoordinates(geometry.threshold,to)
-  const apron=geometry.pavementApron??0,lateral=openingDistance(geometry.threshold,b.lateral)
+type Pavement=Pick<StreetGeometry,'threshold'|'contact'|'facadeHalfWidth'|'pavementApron'>
+
+export function streetPavementStep(geometry:Pavement,from:Point,x:number,z:number){
+  const t=geometry.threshold
+  return apronStep(geometry,t,from,x,z)??(t.corner&&apronStep(geometry,t.corner,from,x,z))
+}
+
+function apronStep(geometry:Pavement,door:StreetOpening,from:Point,x:number,z:number){
+  const to:Point=[x,from[1],z],a=doorCoordinates(door,from),b=doorCoordinates(door,to)
+  const apron=geometry.pavementApron??0,lateral=openingDistance(door,b.lateral)
   if(Math.abs(b.height)>.34||b.side>Math.max(.3,apron)||b.side< -1.05||a.side>1.3||
-     lateral>(geometry.facadeHalfWidth??geometry.threshold.halfWidth+.06))return
+     lateral>(geometry.facadeHalfWidth??door.halfWidth+.06))return
   // Adjacent glass and frames obstruct exactly where the modeled surfaces
   // are. Outside those meshes the original city sidewalk owns contact.
   if(geometry.contact.obstructed(from,to))return false
-  if(b.side>0&&(!apron||lateral>geometry.threshold.halfWidth-.22))return
-  if(lateral>geometry.threshold.halfWidth+.06)return
-  if(lateral>geometry.threshold.halfWidth-.22)return false
+  if(b.side>0&&(!apron||lateral>door.halfWidth-.22))return
+  if(lateral>door.halfWidth+.06)return
+  if(lateral>door.halfWidth-.22)return false
   const p={x:from[0],y:from[1],z:from[2],bearing:0,pitch:0},probe=stationStep(geometry.contact,p,x,z)
   return probe?.[1]??(b.side>0?undefined:false)
 }
@@ -204,10 +233,7 @@ export class StreetPortals {
     if(matches.length<=1)return matches
     // A shared concourse owns several real exits. Only name one door when
     // the visitor is at its specific opening, not throughout the room.
-    const local=matches.filter(({threshold})=>{
-      const {side,lateral,height}=doorCoordinates(threshold,at)
-      return Math.abs(side)<1.6&&openingDistance(threshold,lateral)<threshold.halfWidth+.15&&Math.abs(height)<.3
-    })
+    const local=matches.filter(({threshold:t})=>near(t,at,1.6,.15,.3)||!!t.corner&&near(t.corner,at,1.6,.15,.3))
     return local.length===1?local:matches
   }
   nearby(p:WalkPose){

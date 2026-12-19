@@ -29,7 +29,8 @@ test('B jamb to packed landing stays supported by one physical hall, both ways a
     const g=createUniversityPublicGeometry(quality)
     try{
       for(const outbound of [false,true])for(const stride of [.06,.14]){
-        const path:Point[]=[[72.91,6.035,-255.09],...walk.slice(1)]
+        const [x0,y0,z0]=recess.door
+        const path:Point[]=[[x0-.01,y0,z0+.5],...walk.slice(1)]
         if(outbound)path.reverse()
         const [x,y,z]=path[0],pose={x,y,z,bearing:-1.61,pitch:.18}
         let count=0

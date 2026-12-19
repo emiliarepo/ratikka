@@ -1,3 +1,4 @@
+import {vilhonkatuCorner,cornerSurfaces} from './university-vilhonkatu.js'
 import {landingBoard,mirrorCeiling,polished} from './university-finishes.js'
 import type {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
@@ -6,7 +7,7 @@ import {paint} from '../stations/finishes.js'
 import {stationName,exitBoard,signSymbol} from '../stations/wayfinding.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {universityEast} from './university-east.js'
-import {universityBank,universityHallPlan as plan,universityPublicLevels} from './university-public-fit.js'
+import {universityB,universityBank,universityHallPlan as plan,universityPublicLevels} from './university-public-fit.js'
 
 const {hall,platform}=universityPublicLevels
 const steel=0xa9aeb1,ink=0x23252b,white=0xfff9ed,blue=0x1669af
@@ -388,12 +389,33 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   sign.hanging([86,-167],[0,-1],hall,4.25,'platform',['A D F','Vuorikatu','Berggatan','↑'],3.66)
   sign.hanging([86.68,-186],[0,-1],hall,3.29,['C G','Mikonkatu','Mikaelsgatan','←'],['C G','Mikonkatu','Mikaelsgatan','→'],3.66)
   sign.hanging([87.48,-221],[0,-1],hall,3.14,['B E','Vilhonkatu','Vilhelmsgatan','↑'],'platform',3.66)
-  sign.hanging([73.05,-257.22],[0,-1],6.13,2.22,'lift',['B','Vilhonkatu','Vilhelmsgatan','↑'],2.92)
-  sign.hanging([75.4,-259.05],[1,0],6.21,1.83,'platform',['B','Vilhonkatu','Vilhelmsgatan','↑'],3.01)
-  sign.face([75.48,-257.84],[0,1],8.54,1.27,.342,'lift')
-  sign.face([75.48,-255.714],[0,-1],hall+2.34,1.38,.334,'lift')
-  sign.face([72.92,-255.476],[0,-1],8.31,2.28,.265,'name')
-  sign.entrance({point:[72.92,6.035,-255.59],outward:Math.PI,halfWidth:1.105},'B',true)
+  const corner=textured(768,768,cornerSurfaces)
+  vilhonkatuCorner(art,corner,high)
+  const {lift,door,vuorikatu}=universityB
+  for(const [z,id] of [[-257.42,1],[-260.44,0],[-263.18,2]]){
+    art.box(69.367,6.608,z,.074,1.887,1.285,0x353434)
+    const face=(w:number,y:number):Point=>[69.406,y,z-w]
+    ads.quad(face(-.591,6.659),face(.591,6.659),face(.591,8.448),face(-.591,8.448),white,undefined,1,.331,id/3+.001)
+    art.box(69.399,8.47,z,.11,.025,1.189,steel)
+  }
+  for(const [offset,id] of [[.186,0],[.419,2],[.652,1]]){
+    const ahead=unit([66.22,-247.27],[82.27,-231.14]),inward=normal(ahead)
+    const centre=add([66.22,-247.27],ahead,offset*22.75)
+    const edge=(u:number,y:number,d:number)=>point(add(add(centre,ahead,u),inward,-d),hall+y)
+    art.quad(edge(-.695,1.02,.051),edge(.695,1.02,.051),edge(.695,2.954,.051),edge(-.695,2.954,.051),ink)
+    ads.quad(edge(-.628,1.08,.056),edge(.628,1.08,.056),edge(.628,2.91,.056),edge(-.628,2.91,.056),white,undefined,1,.331,id/3+.001)
+  }
+  sign.face([70.69,-267.671],[0,-1],8.31,2.06,.318,'platform')
+  sign.hanging([70.55,-262.1],[0,-1],6.13,2.24,'platform',['B','Vilhonkatu','Vilhelmsgatan','↑'],3.17)
+  sign.hanging([67.70,-250.24],[0,1],hall,2.44,'platform',['B','Vilhonkatu','Vilhelmsgatan','↑'],3.02)
+  sign.face([lift.x,lift.z-1.085],[0,1],8.49,1.27,.342,'lift')
+  sign.face([lift.x,lift.z+1.085],[0,-1],hall+2.35,1.38,.334,'lift')
+  art.box(door[0],door[1]+2.48,door[2],2.31,.758,.28,0x44403b)
+  art.box(vuorikatu.point[0],vuorikatu.point[1]+2.48,vuorikatu.point[2],.238,.712,2.31,0x44403b)
+  sign.face([door[0],door[2]-.147],[0,1],8.57,2.24,.368,['B','Vilhonkatu','Vilhelmsgatan','↑'])
+  sign.face([vuorikatu.point[0]-.13,vuorikatu.point[2]],[1,0],8.67,2.24,.368,['B','Vuorikatu','Berggatan','↑'])
+  sign.face([door[0],door[2]+.548],[0,-1],8.5,3.45,.49,{letter:'B',fascia:true,lift:true,shelter:true})
+  sign.face([vuorikatu.point[0]+.345,vuorikatu.point[2]],[-1,0],8.61,3.45,.49,{letter:'B',fascia:true,lift:true,shelter:true})
   if(kaisa){
     for(const x of [90.64,92.68]){
       sign.face([x,-142.86],[0,1],8.71,1.31,.344,'lift')
@@ -589,7 +611,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     lower.box(s,.006,w,.303,.003,.303,0x626264)
   lower.box(10.65,.008,.56,.293,.004,8.48,0x81776f)
 
-  release.push(art.finish(group),head.finish(group),lower.finish(group))
+  release.push(corner.finish(group,.998),art.finish(group),head.finish(group),lower.finish(group))
   return {finish(){
     release.push(()=>redSurface?.dispose(),polished(redStone,group,[...walk],`
       vec2 p = vMapUv*2.4;

@@ -6,7 +6,7 @@ import {createCentralStreetPortals} from '../central/street-portals.js'
 import {centralCompassNativeOrigin,centralQNativeOrigin,centralRailwayNativeOrigin} from '../central/railway-native-depth.js'
 import {createUniversityPublicPortals} from '../central/university-public-portal.js'
 import {universityNativeOwner} from '../central/university-native-frame.js'
-import {universityStation} from '../central/university-public-fit.js'
+import {universityBThreshold,universityStation} from '../central/university-public-fit.js'
 import {hakaniemiNativeFrame,hakaniemiNativeStation} from '../east/hakaniemi-native-frame.js'
 import {createHakaniemiNorthPortals} from '../east/hakaniemi-north-portal.js'
 import {makeKamppiPublicD} from './native-kamppi-d.js'
@@ -76,7 +76,7 @@ const yli=(entrance:string,label:string,p:Point,yaw:number,half:number,packed:bo
   ...centralAreaLeaf(universityStation,'3-0',entrance,label,p,yaw,half,packed,universityRole),replaces:['b832798'],
 })
 export const universitySharedPublic=centralAreaFamily('university-a-b-c-d-e-f-g',universityRole,[
-    yli('n2246154380','B',[72.92,6.035,-255.59],Math.PI,1.105,true),
+    {...yli('n2246154380','B',universityBThreshold.point,universityBThreshold.outward,universityBThreshold.halfWidth,true),threshold:universityBThreshold},
     yli('n4435014124','A',[87.42025,6.34,-155.05499999999998],-.049958395721942765,.786,true),
     yli('n3083184147','F',[88.412,11.203,-131.418],3.0959713523749812,1.319,false),
     yli('n189427137','D',[97.96,5.315,-5.812],3.0780171986911626,1.052,false),
