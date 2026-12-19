@@ -239,6 +239,16 @@ function vestibuleShell(group:Group) {
     b.box(u,top-.238,20.04,.124,.022,2.27,0xfff6de)
   }
   for(const zz of [18.52,21.56]){
+    if(zz>20){
+      const a=106.49,e=l,v=zz+.115
+      b.quad([a,10.69,v],[e,10.69,v],[e,top,v],[a,top,v],0x81949a,[.22,.18,.96,.72])
+      for(let i=0;i<4;i++){
+        const u=a+(i+.5)*(e-a)/4
+        b.box(u,bottom+.162,v-.036,.958,1.98,.039,i%2?0xa9aea8:0xbcb8af)
+        b.box(u,bottom+1.692,v-.062,.881,.288,.021,0xdedbc8)
+        b.box(u,bottom+2.199,v-.04,.914,.046,.054,0xf6ebdc)
+      }
+    }
     const t=zz
     b.quad([106.49,10.69,t],[l,10.69,t],[l,bottom,t],[106.49,bottom,t],0x5d6363)
     b.box((106.49+l)*.5,bottom,t,l-106.49,.075,.132,0x8f8b80)
@@ -269,14 +279,39 @@ function vestibuleShell(group:Group) {
   return ()=>{a();d();signs()}
 }
 
+export function streetPavers(){
+  return typeof document==='undefined'?null:paint(512,512,c=>{
+    c.fillStyle='#959594';c.fillRect(0,0,512,512)
+    for(let i=-1;i<8;i++)for(let j=0;j<16;j++){
+      const v=Math.floor(239+14*Math.sin(i*17+j*161))
+      c.fillStyle='rgb('+v+','+v+','+v+')'
+      c.fillRect(i*64+(j%2)*32,j*32,62,30)
+    }
+  })
+}
+
+function pavementEdges(b:Batch){
+  const outer=new Map<number,[number,number]>()
+  for(const [a,d,c] of streetFaces){
+    for(const [i,j] of [[a,d],[d,c],[c,a]]){
+      const key=Math.min(i,j)*streetVerts.length+Math.max(i,j)
+      if(!outer.delete(key))outer.set(key,[i,j])
+    }
+  }
+  for(const [i,j] of outer.values()){
+    const a=streetVerts[i],c=streetVerts[j]
+    b.quad(a,c,[c[0],10.19,c[2]],[a[0],10.19,a[2]],0x827a6e,[1,1,.46,.51])
+  }
+}
+
 export function buildItisStreetProof(group:Group){
   const xyz:number[]=[],rgb:number[]=[],uv:number[]=[]
   const color=new Color()
   for(const [a,b,c,tint] of streetFaces){
-    color.setHex(colors[tint])
     for(const i of [a,b,c]){
       xyz.push(...itisWorld(streetVerts[i]))
       const [x,,z]=streetVerts[i],variation=.94+.082*Math.cos(x*13+z*2.7)**2
+      color.setHex(z< -8.7&&x<0?colors[4]:colors[tint])
       uv.push(x*.41,z*.41)
       rgb.push(color.r*variation,color.g*variation,color.b*variation)
     }
@@ -285,19 +320,14 @@ export function buildItisStreetProof(group:Group){
   geo.setAttribute('position',new Float32BufferAttribute(xyz,3))
   geo.setAttribute('color',new Float32BufferAttribute(rgb,3))
   geo.setAttribute('uv',new Float32BufferAttribute(uv,2))
-  const map=typeof document==='undefined'?null:paint(512,512,c=>{
-    c.fillStyle='#959594';c.fillRect(0,0,512,512)
-    for(let i=-1;i<8;i++)for(let j=0;j<16;j++){
-      const v=Math.floor(239+14*Math.sin(i*17+j*161))
-      c.fillStyle='rgb('+v+','+v+','+v+')'
-      c.fillRect(i*64+(j%2)*32,j*32,62,30)
-    }
-  })
+  const map=streetPavers()
   const mat=new MeshBasicMaterial({side:DoubleSide,vertexColors:true,map})
   const mesh=new Mesh(geo,mat)
   group.add(mesh)
-  const vestibule=vestibuleShell(group)
-  return ()=>{mesh.removeFromParent();geo.dispose();mat.dispose();map?.dispose();vestibule()}
+  const edges=new Batch(itisWorld)
+  pavementEdges(edges)
+  const vestibule=vestibuleShell(group),rim=edges.finish(group)
+  return ()=>{mesh.removeFromParent();geo.dispose();mat.dispose();map?.dispose();vestibule();rim()}
 }
 
 /** Reserved for an isolated layered Ground assay. This is intentionally not

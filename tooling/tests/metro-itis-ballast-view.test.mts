@@ -16,7 +16,7 @@ import {paint} from '../web/view/mesh.js'
 import {itisAReviewed} from '../web/metro/itakeskus/a-approach-study.js'
 import {fitItisWestCover,itisBallastHidesTerrain,itisBallastRenderPlants,itisBallastSourceTiles,itisBallastTerrainFragment,
   itisCentralBallast,localItisBallastPreview} from '../web/metro/itakeskus/ballast-view.js'
-import {itisLocal,itisWorld,platformY,shoulderY,streetY} from '../web/metro/itakeskus/layout.js'
+import {ceilingY,itisLocal,itisWorld,platformY,shoulderY,streetY,tallinnanaukioCover} from '../web/metro/itakeskus/layout.js'
 import {buildItisPlatforms} from '../web/metro/itakeskus/platform.js'
 
 const city=process.env.METRO_ITIS_A_CITY
@@ -76,6 +76,40 @@ test('the station mask clears the westbound sleepers only where the platform mod
     }
   }finally{dispose()}
 })
+test('both covered rail alignments stay on ballast and below a clear slab under Tallinnanaukio',{skip:!geometryDir},async()=>{
+  const {data,ground}=geometry(['38_-24']),group=new Group()
+  const dispose=buildItisPlatforms(group,'light',(await publishedEastDock()).fit.itis)
+  try{
+    const probe=eastMeshProbe(group),tile=ground.tiles.get('38_-24')!
+    const {start,end}=tallinnanaukioCover
+    for(const dir of data.directions){
+      const track=alignment(dir,data.stations)
+      const section=dir.id?dir.corridorSections![0]:dir.corridorSections!.at(-1)!
+      assert.equal(section.kind,'covered')
+      let count=0
+      for(let s=section.fromS;s<section.toS;s+=.38){
+        const [u]=itisLocal(track.world([s,0,0]))
+        if(u<start+.1||u>end-.1)continue
+        for(const lateral of [-1.76,0,1.76]){
+          const [x,y,z]=track.world([s,0,lateral])
+          const groundY=localSurface(tile,x,z).y
+          assert.ok(!itisBallastHidesTerrain([x,groundY,z]))
+          assert.ok(itisBallastHidesTerrain([x,groundY,z],'station'))
+          const low=probe.renderedFloor([x,shoulderY,z],x,z)
+          const high=probe.renderedFloor([x,ceilingY-.32,z],x,z)
+          assert.ok(low!==undefined&&Math.abs(low-shoulderY)<.001)
+          assert.ok(high!==undefined&&high-y>3.97)
+        }
+        for(const h of [.04,2.1])assert.ok(!probe.body(track.world([s,h,-1.76]),track.world([s,h,1.76])),probe.debug())
+        count++
+      }
+      assert.ok(count>94)
+    }
+    for(const p of [[end+.1,5.2,0],[start+1,platformY,0],[end-1,5.2,21],[end-1,5.2,-6.8]] as const)
+      assert.ok(!itisBallastHidesTerrain(itisWorld([...p]),'station'))
+  }finally{dispose()}
+})
+
 test('both western tracks clear the terrain only over their physical bed, with or without the optional formation',{skip:!geometryDir},()=>{
   const {data,ground}=geometry(['37_-24']),mat=paint()
   const ray=new Raycaster(),eye=new Vector3(),down=new Vector3(0,-1,0)

@@ -18,7 +18,7 @@ const bankList=Object.values(banks)
 const y=streetY
 const ticketMachines=[[-36.83,6.1],[-36.83,14.18],[97.65,-1.69]]
 const kioskFront=-38.93
-const directions=[[-10.1,8.48,1,-1],[-10.1,14.14,2,-1],[88.38,.88,4,1],[84.74,19.94,5,1],
+const directions=[[-10.1,8.48,1,-1],[-10.1,14.14,2,-1],
   [99.05,1.52,4,1],[99.05,20.06,5,1]] as const
 const bearing=Math.PI/2-itisYaw
 export const itisDepartureScreens:readonly DepartureScreen[]=[
@@ -376,12 +376,16 @@ function rail(b:Batch,lo:number,hi:number,z:number){
   for(let s=lo+.08;s<hi;s+=1.46)b.box(s,y,z,.043,1.02,.056,0xb0b1ad)
 }
 
+function singleDirection(f:Bank){
+  return f===banks.westW?1:-1
+}
+
 function belt(f:Bank){
   const dir=Math.sign(f.bottom-f.top)
   const w=escalatorWidth(f)/2,z=f.z-f.half+w
   const edge=(x:number)=>section([x,z],[dir,0],w)
   return passage(edge(f.top),edge(f.bottom),y,platformY,{
-    lanes:f.lanes===3?[-1,-1,1]:[-1],skirt:f.zone==='east'?'metal':'glass',
+    lanes:f.lanes===3?[-1,-1,1]:[singleDirection(f)],skirt:f.zone==='east'?'metal':'glass',
   })
 }
 
@@ -474,6 +478,18 @@ function stair(b:Batch,slab:Batch,f:Bank){
   }
   stairBase(b,slab,f)
   const run=escalatorWidth(f),axis=f.z-f.half+run/2
+  if(f===banks.westW||f===banks.westE){
+    const x=f.top-.762,h=y+2.406,down=singleDirection(f)>0
+    const centre=down?2.36:19.67
+    b.box(x,h,centre,.146,.235,.718,iron)
+    b.box(x-.078,h+.02,centre,.022,.195,.687,0x29302d)
+    b.box(x,h+.235,centre,.043,1.52,.045,trim)
+    for(const k of [-1,1]){
+      const circle=(i:number):Point=>[x-.093,h+.117+.047*Math.sin(i*Math.PI/6),centre+k*.213+.047*Math.cos(i*Math.PI/6)]
+      for(let i=0;i<6;i++)b.quad(circle(i),circle(i+1),circle(11-i),circle(12-i),
+        down?0x09ec78:k<0?0x323331:0xff293a)
+    }
+  }
   const cw=f.stairWidth,stepsZ=f.z+run/2
   for(const [x,h,k] of [[f.bottom,platformY,sgn],[f.top,y,-sgn]]){
     b.box(x+k*.379,h+.001,axis,.751,.005,run-.05,0x443f3c)
@@ -487,6 +503,8 @@ function stair(b:Batch,slab:Batch,f:Bank){
   }
   if(f.zone==='east')for(const v of [-1,1]){
     const z=axis+v*run/2,x=f.bottom-.71
+    const light=z-v*.126
+    truss(b,[f.bottom,platformY+.13,light],[f.top,y+.13,light],.012,0x95edbe)
     for(const k of [-1,1])b.box(x+k*.62,platformY,z,.041,.832,.04,0xc0c1ba)
     b.box(x,platformY+.828,z,1.276,.043,.042,0xc0c1ba)
   }
@@ -579,15 +597,14 @@ function plazaScreen(b:Batch,g:Windows,high:boolean){
   b.box(x-.038,y+2.55,.96,.49,.5,3.12,trim)
 }
 
-const toilets=[
-  {x:-21.42,z:15.16,base:y,across:false,accessible:true},
-  {x:-15.27,z:4.44,base:platformY,across:true,accessible:false},
-  {x:-11.94,z:18.04,base:platformY,across:false,accessible:false},
-  {x:-39.86,z:20.33,base:platformY,across:false,accessible:false},
+export const toilets=[
+  {x:-21.42,z:15.16,base:y,across:false,accessible:true,width:2.54,depth:2.41},
+  {x:-15.27,z:4.44,base:platformY,across:true,accessible:false,width:1.75,depth:1.95},
+  {x:-11.94,z:18.04,base:platformY,across:false,accessible:false,width:1.75,depth:1.95},
+  {x:-39.86,z:20.33,base:platformY,across:false,accessible:false,width:1.75,depth:1.95},
 ]
 
-function toilet(b:Batch,{x,z,base,across,accessible}:typeof toilets[number]){
-  const width=accessible?2.54:1.75,depth=accessible?2.41:1.95
+function toilet(b:Batch,{x,z,base,across,accessible,width,depth}:typeof toilets[number]){
   const steel=0x9ca6a8
   function box(u:number,h:number,d:number,w:number,rise:number,length:number,c:number){
     if(across)b.box(x-d,base+h,z+u,length,rise,w,c)
@@ -754,11 +771,30 @@ function fixtures(b:Batch,g:Windows){
   }
   for(const z of [9.18,11.31])b.box(-26.04,y+.004,z,16.58,.005,.111,0xa9a18f)
   b.box(-17.69,y+.004,10.48,.117,.005,7.99,0xa9a18f)
+  b.box(-13.68,y+.004,9.18,7.91,.005,.111,0xa9a18f)
+  for(const z of [8.14,9.18]){
+    b.box(-9.166,y+.81,z,.246,.897,.98,0x505150)
+    b.box(-9.295,y+.858,z,.031,.794,.918,z>9?0xede2c9:0x202c3b)
+    if(z>9){
+      for(const d of [-.35,.35])b.box(-9.334,y+1.019,z+d,.039,.458,.046,0x324657)
+      b.box(-9.334,y+1.24,z,.039,.042,.729,0x324657)
+      for(const h of [.966,1.478])for(const d of [-.27,.27])b.box(-9.347,y+h,z+d,.035,.108,.174,0x176d99)
+    }else{
+      for(let j=0;j<6;j++){
+        const h=y+1.51-.105*j
+        b.box(-9.321,h,z-.309,.018,.058,.158,0xf5b659)
+        b.box(-9.321,h,z+.043,.018,.037,.39-.045*(j%3),0xf5ecd1)
+        b.box(-9.321,h,z+.34,.018,.043,.082,0xf5b659)
+      }
+    }
+  }
   b.box(-34.41,y+.004,10.24,.146,.005,7.01,0xa9a18f)
   for(const {x,z,zone} of lifts){
     for(const k of [-1,1]){
       const side=z+k*(liftWidth+.101)
       b.box(x,y,side,1.74,2.61,.026,zone==='west'?0x9d302a:0x9b9f9e)
+      b.box(x,y+1.496,side+.023*k,1.617,.429,.027,trim)
+      if(zone==='west')for(const h of [.59,1.97])b.box(x,y+h,side+.019*k,1.746,.038,.018,trim)
       for(const h of [.19,1.03,1.16,2.19,2.56])b.box(x,y+h,side+k*.021,1.77,.028,.031,0xbdc1c3)
       b.box(x-liftDepth+.02,y,side,.084,2.63,.068,0x353a41)
       b.box(x,y+.006,side,1.822,.15,.058,0x4c5052)
@@ -766,6 +802,16 @@ function fixtures(b:Batch,g:Windows){
     }
     const rear=x-liftDepth
     b.box(rear-.064,y,z,.044,2.63,1.77,0x959b99)
+    for(let i=0;i<16;i++){
+      const v=z-.876+i*.1095
+      const gloss=(j:number)=>.56+.61*Math.cos(j*.466)**8
+      b.quad([rear-.09,y+.124,v],[rear-.09,y+.124,v+.1095],
+        [rear-.09,y+2.54,v+.1095],[rear-.09,y+2.54,v],
+        0xb8b8b2,[gloss(i)*.67,gloss(i+1)*.67,gloss(i+1),gloss(i)])
+    }
+    b.box(rear-.129,y+1.482,z,.038,.452,1.574,trim)
+    b.box(rear-.116,y+1.985,z,.044,.063,1.548,iron)
+    b.box(rear-.128,y+1.977,z,.053,.019,1.499,warm)
     for(const h of [.12,1.12,2.19,2.54])b.box(rear-.108,y+h,z,.061,.041,1.75,0xc0c0b4)
     for(const k of [-1,1]){
       const h=k>0?y:platformY
@@ -784,6 +830,8 @@ function fixtures(b:Batch,g:Windows){
       b.box(u+k*.052,h+.855,t,.022,.453,.137,0x9ca7a9)
       b.box(u+k*.068,h+1.19,t,.015,.057,.086,0x143457)
       b.box(u+k*.073,h+.988,t,.026,.067,.064,0x69daea)
+      b.box(u+k*.062,h+.008,z,.111,.008,1.14,0xb7b9b6)
+      for(const d of [.027,.068])b.box(u+k*d,h+.017,z,.009,.005,1.112,0x413e39)
       for(let j=-5;j<=5;j++)b.box(x+k*1.39,h+.006,z+.1*j,.32,.013,.041,0xe1bb64)
     }
   }
@@ -893,7 +941,7 @@ export function tallinnanaukioSign(c:CanvasRenderingContext2D,h:number,face:'C'|
 }
 
 function drawSigns(group:Group){
-  const rows=9,h=144
+  const rows=11,h=144
   const map=paint(1024,rows*h,a=>{
     tallinnanaukioSign(a,h,'vestibule')
     a.save();a.translate(0,h*6)
@@ -908,6 +956,8 @@ function drawSigns(group:Group){
       a.fillStyle='#15314b';a.textBaseline='middle';a.textAlign='center'
       a.font='bold 69px Arial';a.fillText('Hissi  Hiss  Lift',i===7?736:512,v+76,528)
     }
+    for(const [i,symbol] of (['M','lift','access'] as const).entries())signSymbol(a,symbol,i*342,9*h,340,h)
+    for(const [i,symbol] of (['escape','escapeUp'] as const).entries())signSymbol(a,symbol,i*512,10*h,512,h)
     for(const i of [1,2,4,5]){
       const v=i*h,west=i===1||i===4,right=i===2
       stationName(a,v,77,'Itäkeskus','Östra centrum')
@@ -925,11 +975,18 @@ function drawSigns(group:Group){
     b.quad(p,q,[q[0],q[1]+h,q[2]],[p[0],p[1]+h,p[2]],0xffffff,undefined,1,1/rows-.002,from)
   }
   sign([105.53,y+2.58,2.465],[105.53,y+2.58,-.545],6,.429)
+  for(const z of [.69,2.53]){
+    const x=88.3
+    b.box(x,y+2.629,z,.111,.319,.607,trim)
+    b.box(x,y+2.948,z,.043,1.226,.041,trim)
+    sign([x-.059,y+2.651,z-.273],[x-.059,y+2.651,z+.273],10,.274)
+  }
   for(const {x,z,zone} of lifts){
     const side=zone==='west'?(z<10?1:-1):zone==='east'?-1:1
     const t=z+side*.988,u=x-liftDepth-.15,h=y+1.53,row=side===1?8:7
     sign([x-.77*side,h,t],[x+.77*side,h,t],row,.357)
-    sign([u,h,z-.77],[u,h,z+.77],row,.357)
+    if(zone==='east')sign([u-.018,h,z-.565],[u-.018,h,z+.565],9,.374)
+    else sign([u-.018,h,z-.77],[u-.018,h,z+.77],row,.357)
   }
   // D at the street remains lettered; the guide repeats the metro name
   // without D on the inward ticket-hall face. Read each side independently.

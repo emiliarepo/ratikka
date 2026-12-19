@@ -1,9 +1,9 @@
 import {exitBoard,stationName,signSymbol} from '../stations/wayfinding.js'
 import {nameplate,paint} from '../stations/finishes.js'
-import {Batch,type Point} from '../stations/frame.js'
+import {Batch,type Point,type Obstacle} from '../stations/frame.js'
 import type {Group} from 'three'
-import {banks,lifts,liftOpening,itisMallSides,itisWorld,platformY,railY,streetY,ceilingY,shoulderY,westPlatformEdge,wellStart} from './layout.js'
-import {paving,stoneFinish,stoneUV} from './halls.js'
+import {ITAKESKUS,banks,lifts,liftWidth,liftOpening,itisMallSides,itisWorld,platformY,railY,streetY,ceilingY,shoulderY,tallinnanaukioCover,westPlatformEdge,wellStart} from './layout.js'
+import {paving,toilets,stoneFinish,stoneUV} from './halls.js'
 
 const iron=0x433934,chrome=0xc0c1ba
 const sides=[-1,1]
@@ -18,6 +18,39 @@ const columns=piers.flatMap(x=>{
 const seats=[[10.15,3.78],[24.9,3.78],[55.2,3.78],[10.15,20.13],[16.77,20.13],[39.24,20.13],[47.34,20.13],[55.13,20.13]]
 const vendingSites=[[20.62,3.78],[43.32,3.78],[28.27,20.02]]
 const cases=[[13.09,3.78],[36.16,3.78],[51.14,3.78],[13.09,20.35],[36.16,20.35],[51.14,20.35]]
+
+const wells=Object.values(banks)
+const holes=wells.map(f=>[
+  f.zone==='mall'?f.bottom-.15:wellStart(f),Math.max(f.top,f.bottom),f.z-f.half-.02,f.z+f.half+.02,
+])
+for(const l of lifts)holes.push(liftOpening(l,0))
+const holeAt=(x:number,z:number,w:number,h:number)=>
+  holes.some(([a,e,l,r])=>x-w/2<e&&x+w/2>a&&z-h/2<r&&z+h/2>l)
+const supports=columns.filter(([x,z])=>!holeAt(x,z,1.98,.86))
+const hasBin=(x:number,z:number)=>x>=8&&x<=61&&z!==5.93
+
+export function itisPlatformObstacles():Obstacle[]{
+  function disc(u:number,v:number,radius:number){
+    const [x,,z]=itisWorld([u,platformY,v])
+    return {stationId:ITAKESKUS,x,z,radius}
+  }
+  function row(x:number,z:number,width:number,radius:number){
+    const span=width-2*radius
+    if(span<=0)return [disc(x,z,radius)]
+    const n=Math.ceil(span/Math.min(2*radius,radius+.24))
+    return Array.from({length:n+1},(_,i)=>disc(x+span*(i/n-.5),z,radius))
+  }
+  return [
+    ...supports.flatMap(([x,z])=>hasBin(x,z)?[disc(x,z,.412),disc(x,z-.48,.18)]:[disc(x,z,.412)]),
+    ...seats.flatMap(([x,z])=>row(x,z,1.8,z<10?.47:.25)),
+    ...cases.flatMap(([x,z])=>row(x,z,2.77,.12)),
+    ...vendingSites.map(([x,z])=>disc(x,z,.53)),
+    ...lifts.map(({x,z})=>disc(x,z,liftWidth)),
+    ...toilets.filter(t=>t.base===platformY).map(({x,z,width,depth,across})=>
+      disc(across?x+depth/2:x,across?z:z+depth/2,width/2)),
+    ...wells.flatMap(f=>row((f.top+f.bottom)/2,f.z,Math.abs(f.top-f.bottom),f.half)),
+  ]
+}
 
 function bench(b:Batch,x:number,z:number){
   const y=platformY
@@ -128,7 +161,8 @@ function tiledBrick(b:Batch,wall:Batch,a:number,e:number,z:number,ceil:number){
 
 function information(group:Group,b:Batch,ceil:number){
   const y=platformY
-  const map=paint(1024,1536,c=>{
+  const height=1704
+  const map=paint(1024,height,c=>{
     c.fillStyle='#192331';c.fillRect(0,0,1024,1024)
     for(const [i,pair] of [['M1   Kivenlahti   Stensvik','M2   Tapiola   Hagalund'],
       ['M1   Vuosaari   Nordsjö','M2   Mellunmäki   Mellungsbacka']].entries()){
@@ -143,22 +177,28 @@ function information(group:Group,b:Batch,ceil:number){
       ['A B','Bussit ja raitiovaunu','Bussar och spårvagn'],
       ['C','Tallinnanaukio','Revalsplan'],
       ['D','Itis','Tallinnanaukio / Revalsplan'],
+      ['A B','Bussit ja raitiovaunu','Bussar och spårvagn'],
     ] as const).entries()){
       const y=384+i*168
       stationName(c,y,84,'Itäkeskus','Östra centrum')
-      exitBoard(c,y+84,84,exit,'↑',0,854)
-      signSymbol(c,'access',856,y+84,83,84)
-      signSymbol(c,'lift',941,y+84,83,84)
+      exitBoard(c,y+84,84,exit,'↑',0,768)
+      signSymbol(c,'access',770,y+84,83,84)
+      signSymbol(c,'lift',855,y+84,83,84)
+      c.save()
+      c.fillStyle='#007ac9';c.fillRect(940,y+84,84,84)
+      c.translate(982,y+126);c.rotate(i<2?Math.PI/4:-Math.PI/4)
+      signSymbol(c,'↑',-29,-29,58)
+      c.restore()
     }
-    stationName(c,888,96,'Itäkeskus','Östra centrum')
-    c.fillStyle='#fffcf3';c.fillRect(0,984,1024,40)
-    c.fillStyle='#bd241b';c.fillRect(0,1024,1024,512)
+    stationName(c,1056,96,'Itäkeskus','Östra centrum')
+    c.fillStyle='#fffcf3';c.fillRect(0,1152,1024,40)
+    c.fillStyle='#bd241b';c.fillRect(0,1192,1024,512)
     for(const [i,title] of ['B   Itäkeskus','Östra centrum'].entries()){
       const x=512*i
-      c.fillStyle=i?'#1185b2':'#cf2d1f';c.fillRect(x,1024,512,512)
-      c.fillStyle='#fff';c.font='bold 34px Arial';c.fillText(title,x+13,1055,489)
+      c.fillStyle=i?'#1185b2':'#cf2d1f';c.fillRect(x,1192,512,512)
+      c.fillStyle='#fff';c.font='bold 34px Arial';c.fillText(title,x+13,1223,489)
       for(let j=0;j<4;j++)for(let k=0;k<2;k++){
-        const a=x+j*125+8,v=1084+k*225
+        const a=x+j*125+8,v=1252+k*225
         c.fillStyle='#fffdf8';c.fillRect(a,v,119,215)
         c.fillStyle=i?'#005884':'#f8963b';c.fillRect(a+2,v+3,115,23)
         for(let l=0;l<14;l++){
@@ -177,13 +217,15 @@ function information(group:Group,b:Batch,ceil:number){
       b.box(x,y+2.3+h,z+s*w*.34,.034,ceil-y-2.27-h,.038,iron)
       const u=x-s*.081,a=z-s*w/2,e=z+s*w/2,v=y+2.31
       const i=s===1?row:reverse,top=i<2?i*192:384+(i-2)*168
-      const scale=(i<2?192:168)/1536
-      panel.quad([u,v,a],[u,v,e],[u,v+h,e],[u,v+h,a],0xffffff,undefined,1,scale-.002,1-top/1536-scale+.001)
+      const scale=(i<2?192:168)/height
+      panel.quad([u,v,a],[u,v,e],[u,v+h,e],[u,v+h,a],0xffffff,undefined,1,scale-.002,1-top/height-scale+.001)
     }
   }
   for(const z of [1.39,17.73]){
     const east=z>10
     for(const x of [9.5,32.88,55.33])hanging(x,z,east?1:0,east?1:0)
+    const back=east?banks.westReturnE:banks.westReturnW
+    hanging(back.bottom-1.42,back.z,5,east?1:0)
     hanging(5.17,east?18.7:3.96,east?4:3,2)
     hanging(east?66.98:68.54,east?18.83:1.75,east?4:3,2)
   }
@@ -192,9 +234,9 @@ function information(group:Group,b:Batch,ceil:number){
     for(const k of sides)b.box(x+k*1.08,y,z,.082,.687,.081,chrome)
     for(const k of z<10?sides:[-1]){
       const a=x-k*1.34,e=x+k*1.34,v=z+k*.068
-      for(const [lo,hi,top,scale] of [[.729,1.693,1024,512],[1.711,1.964,888,136]])
+      for(const [lo,hi,top,scale] of [[.729,1.693,1192,512],[1.711,1.964,1056,136]])
         panel.quad([a,y+lo,v],[e,y+lo,v],[e,y+hi,v],[a,y+hi,v],0xffffff,undefined,1,
-          (scale-3)/1536,1-(top+scale-1.5)/1536)
+          (scale-3)/height,1-(top+scale-1.5)/height)
       b.box(x,y+1.68,v,2.71,.033,.077,0xfff6df)
     }
   }
@@ -284,7 +326,7 @@ function vending(b:Batch,x:number,z:number){
 /** Station shoulder only: beneath both running beds and the platform edge,
  * bounded by the existing slab and outward retaining side. Native rail and
  * approach lining are separate surfaces. No secondary track or threshold. */
-function ballastShoulder(group:Group,b:Batch){
+function ballastShoulder(group:Group,b:Batch,covered:boolean){
   const gravel=typeof document==='undefined'?undefined:paint(512,512,c=>{
     let seed=5011
     const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -302,13 +344,37 @@ function ballastShoulder(group:Group,b:Batch){
     batch.quad([a,shoulderY,l],[e,shoulderY,l],[e,shoulderY,r],[a,shoulderY,r],
       gravel?0xc2c3c6:0x494647,[.75,.8,.93,.8],(e-a)/2.69,(r-l)/2.69)
   }
-  for(const x of [a,e]){
+  if(covered){
+    const {end,north,south}=tallinnanaukioCover
+    batch.quad([e,shoulderY,north-.2],[end,shoulderY,north-.2],[end,shoulderY,south],[e,shoulderY,south],
+      gravel?0xc2c3c6:0x494647,[.75,.28,.3,.81],(end-e)/2.69,(south-north+.2)/2.69)
+  }
+  for(const x of covered?[a]:[a,e]){
     const top=railY+.05
     batch.quad([x,shoulderY,7],[x,shoulderY,13.05],[x,top,13.05],[x,top,7],
       gravel?0xa2978d:0x524a43,[.51,.52,.78,.87],2.25,.23)
   }
   const dispose=gravel?batch.finish(group):undefined
   return ()=>{dispose?.();gravel?.dispose()}
+}
+
+function plazaUnderside(b:Batch){
+  const {start,end,north,south}=tallinnanaukioCover
+  const top=ceilingY-.32,panels=Math.ceil((end-start)/3)
+  for(let i=0;i<panels;i++){
+    const a=start+(end-start)*i/panels,e=start+(end-start)*(i+1)/panels
+    const light=(1-i/panels)**2
+    b.quad([a,top,north],[e,top,north],[e,top,south],[a,top,south],
+      0x918777,[.064+.53*light,.046+.38*light,.046+.38*light,.064+.53*light])
+    for(const z of [north,south]){
+      const k=z<0?1:-1
+      b.quad([a,shoulderY,z],[e,shoulderY,z],[e,top,z],[a,top,z],
+        0x80766b,[.093+.44*light,.071+.37*light,.12+.71*light,.14+.72*light])
+      b.box(a,shoulderY,z+.054*k,.104,top-shoulderY,.127,0x443f39)
+      for(const h of [.72,.88])b.box((a+e)/2,railY+h,z+k*.169,e-a,.052,.044,0x2d2925)
+      if(i%3===0)b.box((a+e)/2,top-.24,z+k*.174,.93,.068,.084,0xd3cfc2)
+    }
+  }
 }
 
 function dWellBacking(b:Batch){
@@ -349,14 +415,6 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
   if(stone)finish.push(()=>stone.dispose())
   if(brick)finish.push(()=>brick.dispose())
   if(tile)finish.push(()=>tile.dispose())
-  const wells=Object.values(banks)
-  const holes=wells.map(f=>[
-    f.zone==='mall'?f.bottom-.15:wellStart(f),Math.max(f.top,f.bottom),f.z-f.half-.02,f.z+f.half+.02,
-  ])
-  for(const l of lifts)holes.push(liftOpening(l,0))
-  const holeAt=(x:number,z:number,w:number,h:number)=>
-    holes.some(([a,e,l,r])=>x-w/2<e&&x+w/2>a&&z-h/2<r&&z+h/2>l)
-  const supports=columns.filter(([x,z])=>!holeAt(x,z,1.98,.86))
   const shadows=[...seats,...vendingSites,...cases,...supports,...lifts.map(({x,z})=>[x,z])]
   for(const f of wells){
     const count=Math.ceil(Math.abs(f.top-f.bottom))
@@ -419,7 +477,8 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
     if(deck!==b)finish.push(deck.finish(group))
   }
 
-  finish.push(ballastShoulder(group,b))
+  finish.push(ballastShoulder(group,b,!!boarding))
+  if(boarding)plazaUnderside(b)
   dWellBacking(b)
   b.box(77.78,shoulderY,22.07,20.72,y-shoulderY,3,0x736b60)
   b.box(66.55,shoulderY,22.07,1.74,y-shoulderY,3,0x736b60)
@@ -466,7 +525,7 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
   }
   for(const [x,z] of supports){
     column(b,slab,x,z,ceil-.31,high)
-    if(x<8||x>61||z===5.93)continue
+    if(!hasBin(x,z))continue
     const bin=(i:number,h:number,r:number):Point=>[x+Math.sin(i*Math.PI/8)*r,y+h,z-.48+Math.cos(i*Math.PI/8)*r]
     for(let i=0;i<16;i++){
       const l=.34+.75*Math.cos(i*.79)**4
