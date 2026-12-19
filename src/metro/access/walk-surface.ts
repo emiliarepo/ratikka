@@ -37,6 +37,13 @@ export function displaceCarrier(contact:StationContact|undefined,p:WalkPose,dt:n
   p.x+=step[0];p.y+=step[1];p.z+=step[2]
 }
 
+export function advanceWalkSupport(contact:StationContact|undefined,p:WalkPose,dt:number){
+  displaceCarrier(contact,p,dt)
+  const y=contact?.advanceSupport?.(at(p),dt)
+  if(y!==undefined)p.y=y
+  return contact?.carry?.(at(p))
+}
+
 export class StationWalkSurface {
   constructor(readonly contact:StationContact,readonly velocity:Horizontal){}
   move(p:WalkPose,dx:number,dz:number){
@@ -46,10 +53,7 @@ export class StationWalkSurface {
     return true
   }
   step(p:WalkPose,input:WalkInput,dt:number){
-    displaceCarrier(this.contact,p,dt)
-    const raised=this.contact.advanceSupport?.(at(p),dt)
-    if(raised!==undefined)p.y=raised
-    const drift=this.contact.carry?.(at(p))
+    const drift=advanceWalkSupport(this.contact,p,dt)
     if(drift)this.move(p,drift.x*dt,drift.z*dt)
     return stepWalker(p,this.velocity,input,dt,this)
   }

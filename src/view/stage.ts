@@ -16,6 +16,8 @@ import {universityStation} from '../metro/central/university-public-fit.js'
 import {aaltoBTerrainCut,aaltoBWaterCut} from '../metro/aalto/b-native-clearance.js'
 import {kamppiEastNativeSeaCut,localKamppiEastNativeDepth} from '../metro/kamppi/east-native-frame.js'
 import {kamppiD,kamppiStation} from '../metro/kamppi/east-fit.js'
+import {HAKANIEMI_D,hakaniemiAccess} from '../metro/east/hakaniemi-access.js'
+import {createHakaniemiMarket} from '../metro/east/hakaniemi-front.js'
 import {hakaniemiNativeSeaCut, hakaniemiNativeStation, localHakaniemiNativeDepth} from '../metro/east/hakaniemi-native-frame.js'
 import {allowAaltoSouth,fitAaltoSouthPassage} from '../metro/aalto/south-approach.js'
 import {aaltoSouthTerrainCut,fitAaltoSouthFacade} from '../metro/aalto/south-render.js'
@@ -314,6 +316,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const southCut=aaltoSouth&&aLayout?aaltoSouthTerrainCut(fitAaltoSouthPassage(aLayout)):undefined
   const nativeCenter=admission.mode==='public'?metro:undefined
   const stagedHaka=nativeCenter&&hakaniemiNorthPublic.staged(portals,scene,nativeCenter)
+  const market=stagedHaka&&preparedStreet&&nativeCenter&&hakaniemiAccess(nativeCenter.week,hakaniemiNativeStation,HAKANIEMI_D)==='market-hall-only'
+    ?createHakaniemiMarket(quality):undefined
+  if(portals&&market){
+    portals.streetConcourse=market
+    scene.add(market.group)
+  }
   const stagedKamppi=nativeCenter&&kamppiDPublic.staged(portals,scene,nativeCenter)
   const stagedUniversity=nativeCenter&&universitySharedPublic.staged(portals,scene,nativeCenter)
   const stagedHarbour=nativeCenter&&ruoholahtiWestPublic.staged(portals,scene,nativeCenter)
@@ -329,7 +337,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const hShaft=!!stagedH||!!exactManifest&&!!metro&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&
     fitsHApproach({stations:metro.stations,helmakuja:metro.helmakuja})
   const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===universityDepthOwner?d.seaCut?.()??'':'').join('')+aSea+bSea+gSea+fSea+
-    (hakaniemiNativeDepth?hakaniemiNativeSeaCut():'')+(kamppiEastNativeDepth?kamppiEastNativeSeaCut():'')+(hShaft?hShaftSeaCut():'')+(stagedHarbour?harbourNativeSeaCut():''))
+    (hakaniemiNativeDepth?hakaniemiNativeSeaCut():'')+(market?.seaCut()??'')+(kamppiEastNativeDepth?kamppiEastNativeSeaCut():'')+(hShaft?hShaftSeaCut():'')+(stagedHarbour?harbourNativeSeaCut():''))
   const centralStreet=portals&&centralDoors.length?{portals,doors:centralDoors,
     bank:(await import('../metro/central/mapped-bank.js')).createMappedCentralBank(quality,true,
       new Set(centralDoors.flatMap(d=>d.entrance===centralStreetDoor?['A' as const]:d.entrance==='n2261292458'?['B' as const]:[])),
@@ -355,9 +363,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     (hShaft?hShaftTerrainFragment(x,z,size):''):siiliTerrain
   const city=new CityView(scene,meta,paths,horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
     metro,portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>components.map(d=>d.terrainCut(x,z,size)).join('')+
-      (keilaCut?.(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):'')+(fFit?keilaFTerrainCut(x,z,size):'')+(aaltoA?aaltoATerrainCut(x,z,size):'')+(bTerrain?.(x,z,size)??'')+(southCut?.(x,z,size)??''):undefined,
+      (market?.terrainCut(x,z,size)??'')+(keilaCut?.(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):'')+(fFit?keilaFTerrainCut(x,z,size):'')+(aaltoA?aaltoATerrainCut(x,z,size):'')+(bTerrain?.(x,z,size)??'')+(southCut?.(x,z,size)??''):undefined,
     portals?[...new Set(doors.flatMap(d=>d.replaces??[]))]:undefined,
-    localCorridor||keilaCut||gFit||fFit||bLayout||portals&&components.some(d=>d.fitTile)?async tile=>{
+    localCorridor||keilaCut||gFit||fFit||bLayout||market||portals&&components.some(d=>d.fitTile)?async tile=>{
       const fitted=portals?await portals.fitTile(tile):tile
       const a=keilaCut?fitKeilaAWallTile(fitted):fitted
       const g=localCorridor?localCorridor.keilaG.fitTile(a):gFit?fitKeilaGWallTile(a):a
@@ -397,7 +405,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(closedEast?.some(r=>!sourceEast?.canEnter(r.id)&&crossedStreetPortal({point:r.street,outward:r.outward,halfWidth:1.32},from,[x,from[1],z],true)))return false
     return portals?.pavement(from,x,z)
   }
-  if(portals&&components.some(d=>d.streetSurface))city.ground.passageSurface=portals
+  if(portals)city.ground.passageSurface=portals
   city.flora.canopyLight.value=sky.u.canopyLight.value
   progress(.45)
   await nextPaint()
@@ -625,6 +633,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       weather:activeWeather,wind:seasonalWind(activeSeason,activeWeather,time),night:sky.u.night.value}
     if(lens.bird?.sunset)Object.assign(ctx,{hour:21.51,season:'summer',weather:'clouds'})
     centralStreet?.bank.update(game.clock)
+    market?.update(game.clock)
     for(const door of components)door.update(game.clock)
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking&&!metroCab)fleet.player.pose(game.train.s,game.train,ctx)

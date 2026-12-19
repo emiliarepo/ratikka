@@ -1,7 +1,7 @@
 import {driverDemand,driverReadout,passengerDoorCommand,passengerDoorFrame} from '../core/driver-controls.js'
 import {hakaniemiAccess} from './east/hakaniemi-access.js'
 import {centralBankStation} from './central/mapped-bank.js'
-import {displaceCarrier,stationStep,type StationContact} from './access/walk-surface.js'
+import {advanceWalkSupport,stationStep,type StationContact} from './access/walk-surface.js'
 import {isKalaSnapshotLike,type KalaSnapshot} from './kalasatama/checkpoint.js'
 import type {StreetPortal} from './access/street-portal.js'
 import {isItisASnapshotLike,type ItisASnapshot} from './itakeskus/a-preview.js'
@@ -946,11 +946,7 @@ export class MetroJourney {
         continue
       }
       if(!f){
-        const contact=this.mappedWalk?.contact,p=this.person
-        displaceCarrier(contact,p,tick)
-        const lift=contact?.advanceSupport?.([p.x,p.y,p.z],tick)
-        if(lift!==undefined)p.y=lift
-        const c=contact?.carry?.([p.x,p.y,p.z])
+        const c=advanceWalkSupport(this.mappedWalk?.contact,this.person,tick)
         if(c)this.move(this.person,c.x*tick,c.z*tick)
         stepWalker(this.person,this.velocity,input,tick,this)
         if(this.through&&Math.hypot(this.velocity.x,this.velocity.z)>.1){

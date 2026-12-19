@@ -262,6 +262,10 @@ export interface Deck extends WalkPoint {
 }
 export interface Surface extends Deck {tile:string; missing?:boolean}
 interface SurfaceProvider {surface(x:number,z:number,y:number):Deck|null|undefined}
+export interface StreetSurface extends SurfaceProvider {
+  advanceStreetLifts?(p:Position,dt:number):void
+  canSave?(p:Position):boolean
+}
 interface FlatBarrier {blocks(x:number,z:number):boolean}
 interface Barrier {blocks(x:number,z:number,y:number):boolean}
 export interface GroundMeta {
@@ -429,7 +433,7 @@ export class Ground{
   declare rata?:SurfaceProvider
   declare tapiola?:SurfaceProvider
   declare eastAccess?:SurfaceProvider
-  declare passageSurface?:SurfaceProvider
+  declare passageSurface?:StreetSurface
   declare passageContact?:(from:[number,number,number],x:number,z:number)=>number|false|undefined
   declare tripla?:Barrier
   declare redi?:Barrier

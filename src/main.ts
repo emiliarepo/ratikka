@@ -697,7 +697,7 @@ export class Player{
           const mode=g.mode
           this.stage.frame(dt,input)
           if(mode!==g.mode)this.transition()
-          this.subway?.surface(dt)
+          this.subway?.surface()
         }
         const active=m??g
         if(active.mode==='drive'&&Math.abs(active.train?.speed??0)>.3)this.hintUntil=0
