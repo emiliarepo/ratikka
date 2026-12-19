@@ -39,7 +39,7 @@ function posters(){
   })
 }
 
-export function galleries({frame:{world,length,half},solid,rock,boards,high,group,sign,block,landings}:PlatformInterior,west:number,east:number){
+export function galleries({frame:{world,length,half},solid,rock,boards,high,group,sign,block,landings}:PlatformInterior,west:number,east:number,bay:number){
   const box=solid.box.bind(solid)
   const perforated=paint(64,64,c=>{
     c.fillStyle='#deded6';c.fillRect(0,0,64,64)
@@ -144,6 +144,7 @@ export function galleries({frame:{world,length,half},solid,rock,boards,high,grou
         strip(a,a+.19,3.86,1.34,3.6,silver)
         strip(a+.04,a+.15,3.851,1.63,3.31,0xfffaf0,1.7)
       }
+      if(s>0&&m<bay)continue
       if(m<west||m>east){
         const arc=(x:number,t:number):Point=>[x,2.77+1.69*Math.sin(t),s*(core+2.35*(1-Math.cos(t)))]
         const n=high?10:6
@@ -176,6 +177,17 @@ export function galleries({frame:{world,length,half},solid,rock,boards,high,grou
       }
     }
   }
-  const free=grille.finish(group),release=prints.finish(group)
-  return ()=>{free();perforated.dispose();release();paper.dispose()}
+  const free=grille.finish(group)
+  return {
+    exhibit(x:number,z:number,angle:number,i:number){
+      const p=(s:number,y:number):Point=>[x+s*Math.cos(angle),y,z-s*Math.sin(angle)]
+      const w=.49
+      prints.quad(p(-w,.63),p(w,.63),p(w,1.94),p(-w,1.94),0xf8ecda,[.64,.7,.98,1.24],1,.248,.001+.25*i)
+      for(const s of [-w,w])box(p(s,0)[0],.46,p(s,0)[2],.023,1.67,.023,silver)
+    },
+    finish(){
+      const release=prints.finish(group)
+      return ()=>{free();perforated.dispose();release();paper.dispose()}
+    },
+  }
 }
