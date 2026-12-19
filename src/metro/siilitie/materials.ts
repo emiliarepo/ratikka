@@ -37,9 +37,9 @@ export function siiliMaterialMaps(){
     c.fillStyle='#393834';c.fillRect(0,0,512,512)
     for(let k=0;k<1400;k++){
       const x=next()*512,y=next()*512,r=3+next()*11
-      const value=80+Math.round(next()*72)
+      const value=78+Math.round(next()*56)
       for(const s of [-512,0,512])for(const t of [-512,0,512]){
-        c.fillStyle=tone(value,Math.round(next()*10-7),Math.round(next()*12-10))
+        c.fillStyle=tone(value,Math.round(next()*12-10),Math.round(next()*19-14))
         c.beginPath()
         for(let i=0;i<5;i++){
           const a=i/5*Math.PI*2+k*.31,px=x+s+Math.cos(a)*r,py=y+t+Math.sin(a)*r*.77
@@ -110,16 +110,37 @@ export function siiliMaterialMaps(){
     c.fillStyle='#fff9ee';c.fillRect(12,82,488,590)
     c.font='bold 34px Arial';c.fillText('M   Siilitie',20,49)
     c.font='26px Arial';c.fillText('Igelkottsvägen',214,49)
-    const stops=['Itäkeskus','Siilitie','Herttoniemi','Kulosaari','Kalasatama','Sörnäinen','Hakaniemi','Helsingin yliopisto','Rautatientori','Kamppi','Ruoholahti']
-    c.fillStyle='#e44722';c.fillRect(58,118,9,500)
-    for(const [i,name] of stops.entries()){
-      const y=118+i*50
-      c.fillStyle=i===1?'#bd201c':'#23394b'
-      c.beginPath();c.arc(62,y,i===1?17:10,0,Math.PI*2);c.fill()
-      c.font=i===1?'bold 36px Arial':'27px Arial';c.fillText(name,94,y+9)
-      c.fillStyle='#fff';c.fillRect(58,y-4,8,8)
+    const navy='#17334b',blue='#0877b8'
+    function row(name:string,x:number,y:number,size:number,width:number,colour=navy){
+      c.font='bold '+size+'px Arial';c.fillStyle=colour;c.fillText(name,x,y,width)
     }
-    c.font='bold 26px Arial';c.fillText('Laituri    Plattform    Platform',23,730)
+    const stops=['Itäkeskus','Siilitie','Herttoniemi','Kulosaari','Kalasatama','Sörnäinen','Hakaniemi','Helsingin yliopisto','Rautatientori','Kamppi','Ruoholahti']
+    c.fillStyle='#e44722';c.fillRect(50,119,8,388)
+    for(const [i,name] of stops.entries()){
+      const y=119+i*38.8
+      c.fillStyle=i===1?'#bd201c':navy
+      c.beginPath();c.arc(54,y,i===1?13:7,0,Math.PI*2);c.fill()
+      row(name,78,y+7,i===1?26:19,185,i===1?'#bd201c':navy)
+      c.fillStyle='#fff';c.fillRect(51,y-3,6,6)
+    }
+    c.fillStyle='#e2f1f2';c.fillRect(271,96,212,427)
+    for(const [i,letter,title,sv] of [[0,'A','Siilitie','Igelkottsvägen'],[1,'B','Hissi','Hiss / Lift']] as const){
+      const y=111+i*208
+      c.fillStyle=blue;c.fillRect(281,y,55,55)
+      row(letter,292,y+42,42,37,'white')
+      row(title,346,y+24,22,121)
+      row(sv,346,y+49,16,130)
+      signSymbol(c,i?'lift':'escalator',284,y+69,58)
+      signSymbol(c,i?'access':'bus',348,y+69,58)
+      row(i?'Pyörät':'79  ·  79B',284,y+160,24,189,blue)
+      row(i?'Cyklar':'Laiturit 2 / 3',284,y+185,17,188)
+    }
+    for(const [i,text] of ['1    Itään   /   Österut','2    Keskustaan   /   Mot centrum'].entries()){
+      const y=537+i*58
+      c.fillStyle=navy;c.fillRect(31,y,450,52)
+      row(text,52,y+35,24,418,'white')
+    }
+    row('Laituri    Plattform    Platform',23,730,26,450,'white')
   })
   const signs=[
     ['A   Ulos   Ut   Exit','#007db9','#ffffff'],null,null,null,null,
