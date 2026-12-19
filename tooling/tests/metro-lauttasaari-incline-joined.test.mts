@@ -12,7 +12,7 @@ import {localSiiliJointPreview} from '../web/metro/siilitie/joint-admission.js'
 import {privateSiiliBCabinTerrain} from '../web/metro/siilitie/b-floor-cut.js'
 import {createLauttasaariStreet} from '../web/metro/west/lauttasaari-street.js'
 import {lauttaBEntrance,lauttaBInclineArchive,lauttaBNativeOrigin,lauttaBStation,localLauttaBIncline} from '../web/metro/west/lauttasaari-b-admission.js'
-import {otavantieInclineSeaCut,otavantieUpperPocket} from '../web/metro/west/lauttasaari-incline-b.js'
+import {otavantieIncline,otavantieInclineDryAt,otavantieInclineSeaCut,otavantieUpperPocket} from '../web/metro/west/lauttasaari-incline-b.js'
 import {displaceCarrier,type StationContact} from '../web/metro/access/walk-surface.js'
 import {joinStationContact,StreetPortals} from '../web/metro/access/street-portal.js'
 import {hakaniemiNativeSeaCut} from '../web/metro/east/hakaniemi-native-frame.js'
@@ -68,7 +68,11 @@ test('combined native sea shader adds exactly one local B block; existing statio
   for(const name of ['bLift','bAlong','bAcross','bLevel'])assert.ok(!previous.includes(name))
   assert.doesNotMatch(scope,/\bworldPos\b/)
   assert.match(scope,/bAlong>\.65 && bAlong<[\d.]+ && abs\(bAcross\)<0\.99500000/)
-  assert.match(scope,/vSurface\.y>bLevel-\.034 && vSurface\.y<bLevel\+/)
+  const depth=Number(scope.match(/vSurface\.y>bLevel-([\d.]+) && vSurface\.y<bLevel\+/)?.[1])
+  const {head,toe}=otavantieIncline
+  const [x,y,z]=head.map((v,i)=>(v+toe[i])/2)
+  assert(otavantieInclineDryAt(x,y-depth+.001,z))
+  assert(!otavantieInclineDryAt(x,y-depth-.001,z))
   const siili=privateSiiliBCabinTerrain(lauttaBInclineArchive,releasedEast.metro,'127.0.0.1',flag+joint)
   assert.ok(siili)
   assert.equal(siili(-3750,1070,192),'','the distinct Siilitie terrain proof has no coverage at Lauttasaari')
