@@ -14,7 +14,7 @@ function at(u:number,v:number):Plan{
   return [x,z]
 }
 function room(){
-  const data=geometry(['8_-11','9_-11'])
+  const data=geometry(['8_-11','9_-11','9_-10'])
   const doors=kalaStreetGroup.build('high',data.service.stations,{vuorikatuCover:false})
   const deck=createKalasatama('high',true,true)
   const redi=createRedi(true,true,true,true,true)
@@ -49,6 +49,72 @@ for(const [direction,z,outer,deck] of [[0,-3.86,-8.63,-8.18],[1,-24.2,-27.1,-19.
   })
 }
 
+test('Kalasatamankatu reaches each metro platform and bay 21 through REDI',{skip:!geometryDir},()=>{
+  const {start,doors,dispose}=room()
+  try{
+    for(const direction of [0,1] as const){
+      const w=start(doors[4],direction?-.53:.42,direction?0:1)
+      const z=direction?-24.2:-3.86,outer=direction?-27.1:-8.63
+      w.walk([at(61.5,-19.05),at(61.5,outer),at(26,outer),at(26,z),at(29.56,z-.08),9,at(31.3,z-.13),9,
+        at(35,z),at(35.14,direction?-19.78:-8.12)])
+      assert.equal(w.j.direction,direction)
+      assert.equal(w.person.y,13.3)
+      if(!direction){
+        w.walk([at(35.27,.64),at(141,.68)])
+        assert.equal(w.person.y,12.86)
+        const pose={...w.person}
+        w.resume()
+        assert.deepEqual(w.person,pose)
+        w.walk([at(34.85,.7),at(34.85,-3.82)])
+      }else w.go(at(35,z))
+      w.walk([at(37.39,z+.64),at(60.81,z+.64),at(60.81,-18.95),at(96,-19.45)])
+      assert.deepEqual(w.crossings,['in C/D','out C/D'])
+    }
+  }finally{dispose()}
+})
+
+test('the separate A lift and two escalator flights lead from Kalasatamankatu to bay 22',{skip:!geometryDir},()=>{
+  const {start,doors,dispose}=room()
+  try{
+    const w=start(doors[5],.49)
+    w.walk([at(131,49),at(131,43.13),at(133.6,43.12),9,at(135.2,43.11)])
+    assert.equal(w.j.save(),null)
+    w.walk([9,at(128.27,43),at(128.27,32),at(163,32.43)])
+    assert.equal(w.person.y,12.86)
+    w.resume()
+    w.walk([at(127.78,32),at(127.78,45.68),at(111.2,45.68),at(111.2,42.1),at(127,42.1),at(127,44.38),
+      at(112,44.38),at(112,40.86),at(127,40.86),at(127,49),at(104,48.66)])
+    assert.deepEqual(w.crossings,['in 22','out 22'])
+    const back=start(doors[5],-.45)
+    back.walk([at(112,49),at(112,45.62),at(127,45.62),at(127,40.86),at(111,40.86),at(111,49),at(128,49),
+      at(128,43),at(135.2,43),9,at(131,43),at(131,49),at(104,49)])
+    assert.deepEqual(back.crossings,['in 22','out 22'])
+  }finally{dispose()}
+})
+
+test('the level 2 crossing links both metro banks to the lift for bay 22 without crossing the tracks',{skip:!geometryDir},()=>{
+  const {start,doors,dispose}=room()
+  try{
+    const w=start(doors[4],-.34)
+    w.walk([at(61,-19),at(61,-24.94),at(48.52,-24.94),at(48.52,-27.5),at(26,-27.5),
+      at(26,7.36),at(99.6,7.36)])
+    assert.equal(w.person.y,8.12)
+    w.resume()
+    w.walk([at(129,7.36),at(129,43),at(133.62,43.06),9,at(135.2,43.14),9,at(128,43),
+      at(128,32.4),at(163,32.4)])
+    assert.equal(w.person.y,12.86)
+    w.walk([at(128,32),at(128,43),at(135.2,43),at(135.2,43.51),9,at(129,43)])
+    assert.equal(w.person.y,8.12)
+    w.walk([at(129,6.52),at(26,6.52),at(26,-7),at(48.55,-7),at(48.55,-4.58),at(37.54,-4.58),at(35,-3.86),at(35,-8.1)])
+    assert.equal(w.j.direction,0)
+    assert.equal(w.person.y,13.3)
+    w.walk([at(35,-3.86),at(37.56,-3.12),at(61.5,-3.12),at(61.5,-19),at(99.45,-19),at(99.45,49),
+      at(112,49),at(112,45.62),at(127,45.62)])
+    assert.equal(w.person.y,8.12)
+    assert.deepEqual(w.crossings,['in C/D','out C/D','in 22'])
+  }finally{dispose()}
+})
+
 test('the REDI shell leaves the B doorway, north lift lobby and both escalator banks clear',{skip:!geometryDir},()=>{
   const {doors,deck,redi,dispose}=room()
   const roots=[doors[0].group,deck.group,redi.group]
@@ -60,6 +126,21 @@ test('the REDI shell leaves the B doorway, north lift lobby and both escalator b
     assert.equal(hits.length,0,'Obstruction from '+a+' to '+b+' in '+hits[0]?.object.parent?.name)
   }
   try{
+    for(const d of [-.61,.61]){
+      clear(at(95,-19+d),at(61,-19+d),3.19)
+      clear(at(104,49+d),at(131,49+d),3.05)
+      clear(at(35+d,-7),at(35+d,.8),13.3)
+      clear(at(128+d,43),at(128+d,32),13.3)
+      clear(at(26+d,-27),at(26+d,7),8.12)
+      clear(at(26,7+d),at(129,7+d),8.12)
+      clear(at(129+d,7),at(129+d,43),8.12)
+      clear(at(35,.71+d),at(141,.71+d),12.86)
+      clear(at(128,32+d),at(163,32+d),12.86)
+    }
+    for(const d of [-.74,.74]){
+      clear(at(114,41.5+d),at(123.75,41.5+d),13.3,8.12)
+      clear(at(114,45+d),at(123.75,45+d),3.05,8.12)
+    }
     clear(at(-33,-26),at(-33,-17.3),3.97,3.741)
     clear(at(-33,-17.3),at(-24.48,-17.3),3.741)
     clear(at(-24.48,-20.4),at(-24.48,-3.11),3.741)
@@ -102,6 +183,15 @@ test('A, B and REDI leave room for an off-centre walk but stop at frames, reader
     assert(!allowed(19.94,3.19,-7.53))
     assert(allowed(-33.87,3.97,-23.8))
     assert(!allowed(-34.27,3.97,-23.8))
+    assert(!allowed(93,3.19,-17.4))
+    assert(!allowed(107,3.05,47.4))
+    assert(!allowed(135.2,8.12,44.26))
+    assert(!allowed(139,12.86,-1))
+    assert(!allowed(161,12.86,34))
+    for(const [y,z] of [[13.3,45.74],[3.05,40.76]]){
+      assert(allowed(119,y,z))
+      assert.equal(contact.carry?.(kalaWorld([119,y,z])),undefined)
+    }
     for(const z of [-3.86,-24.2]){
       assert(allowed(48.55,8.12,z-1.42))
       assert(!allowed(49.27,8.12,z-1.42))

@@ -317,14 +317,33 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
     if(extended&&i===2)inset.splice(0,1,[22.4,-2.12],[65,-2.12],[65,-3])
     const opening=(plan:Plan[]):Plan[]=>extended&&i===0?
       [...plan.slice(0,-1),[65,plan.at(-1)![1]],[65,-30],[plan[0][0],-30]]:plan
-    prism(opening(inset),-1,8.35,glass,retail)
+    const foot=opening([...inset])
+    const mezzanine=opening([...inset])
+    if(extended){
+      if(i===0){
+        foot.splice(4,2,[93,-21.55],[65,-21.55])
+        box(65,-16.45,28,13.45,-1,8.35,glass,retail)
+      }
+      if(i===2)mezzanine.splice(0,4,[22.4,-2.12],[22.87,-2.12],[22.87,10.15],[93,10.15])
+      if(i===3){
+        foot.push([107,52.15],[136.4,52.15],[136.4,38.85],[107,38.85])
+        mezzanine.push([107,52.15],[136.4,52.15],[136.4,38.85],[132.15,38.85],[132.15,3.85],[107,3.85])
+      }
+    }
+    const split=extended&&(i===2||i===3)
+    prism(foot,-1,split?7.81:8.35,glass,retail)
     solids[solids.length-1]=[p,-1,8.35]
-    prism(opening(inset),8.35,8.8,steel)
-    prism(opening(inset),8.8,10.45,bronze,screen)
+    if(split)prism(mezzanine,7.81,8.35,glass,retail)
+    prism(mezzanine,8.35,8.8,steel)
+    prism(mezzanine,8.8,10.45,bronze,screen)
     // The upper walls stop at the two elevated corridors. Intersect the
     // oblique east face with the cut instead of pulling the corner south.
     const trimmed:Plan[]=i<2?p.map(([x,z])=>[x,Math.min(z,-22.14)]):
       p.map(([x,z])=>[x===206?southCorner:x,Math.max(z,35)])
+    if(extended&&i===3){
+      trimmed.splice(0,1,[136.4,35])
+      trimmed.push([107,52.15],[136.4,52.15])
+    }
     if(i<2){
       prism(opening(trimmed),10.45,14.4,bronze,screen)
       prism(opening(trimmed),14.4,top,stone,office,0x93978a)
@@ -338,7 +357,7 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
     box(x,z,w,d,x<100?13.2:14.4,h,stone,x<100?screen:office,0x94988e)
   }
   const releasePark=bryga(group,kit,prism)
-  porticoes(kit)
+  porticoes(kit,extended)
   kit.flush('Bryga – katokset ja runko',610,'openEnds')
   if(streetA)solids.push([rect(-36,-24,15,22),-1,10.5])
   else{

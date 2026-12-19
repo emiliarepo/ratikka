@@ -17,6 +17,8 @@ const outside=Math.atan2(C,-S)
 export const kalaExtensions=[
   {entrance:'kalasatama-b',label:'B',streetName:'Hermannin rantatie · B',threshold:{point:kalaWorld([-33.2,3.97,-24]),outward:theta,halfWidth:1.28}},
   {entrance:'kalasatama-redi',label:'C/D',streetName:'REDI · Hermannin rantatie',threshold:{point:kalaWorld([20,3.19,-8.63]),outward:theta-Math.PI/2,halfWidth:1.37}},
+  {entrance:'kalasatama-katu',label:'C/D',streetName:'REDI · Kalasatamankatu',threshold:{point:kalaWorld([93,3.19,-19]),outward:outside,halfWidth:1.55}},
+  {entrance:'kalasatama-ita',label:'22',streetName:'REDI · Kalasatamankatu · Itäväylä',threshold:{point:kalaWorld([107,3.05,49]),outward:theta-Math.PI/2,halfWidth:1.55}},
 ] as const
 const centres=[-16.878,-10.579] as const
 const threshold=(i:0|1):StreetThreshold=>({point:kalaWorld([i===0?-21.458:-21.375,i===0?3.701:3.742,centres[i]]),
@@ -29,7 +31,7 @@ const {inner,west,lower:lowerLane,upper:upperLane,half}=south
 const banks=[south,north] as const
 const roof=16.73
 const dark=0x344449,metal=0x617780,light=0xf5f2d9,ash=0xb5b6ae,brick=0x745b50
-const terrazzo=0x9d9587
+const terrazzo=0xb19d83
 const saturate=(t:number)=>Math.min(1,Math.max(0,t))
 const between=(v:number,a:number,b:number)=>v>=a&&v<=b
 const lever=(u:number,{inner,west}:Bank)=>saturate((u-west)/(inner-west))
@@ -83,9 +85,11 @@ function granules(){
   let seed=2607
   for(let y=0;y<256;y++)for(let x=0;x<256;x++){
     seed=Math.imul(seed,1664525)+1013904223>>>0
-    const i=(x+y*256)*4,g=seed>>>24,seam=x%64===0||y%32===0
+    const i=(x+y*256)*4,g=seed>>>24,offset=((x>>5)%2)*32
+    const seam=x%32===0||(y+offset)%64===0
     const light=12*Math.sin(Math.PI*x/256)*Math.sin(Math.PI*y/256)
-    const t=seam?162:206+g*.089-(g<19?22:0)+light
+    const variation=((x>>5)*17+((y+offset)>>6)*13)%11
+    const t=seam?168:199+variation+g*.099-(g<19?22:0)+light
     im.data[i]=t;im.data[i+1]=t;im.data[i+2]=t-5;im.data[i+3]=255
   }
   p.putImageData(im,0,0)
@@ -142,7 +146,22 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   if(redi)g.add(redi.group)
   const frees:(()=>void)[]=[]
   function quad(a:Point,b:Point,c:Point,d:Point,t:number){solid.quad(a,b,c,d,t,[.76,.83,1,.92])}
-  function floor(a:number,b:number,l:number,r:number,y:number,t=ash){tile.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],t)}
+  function floor(a:number,b:number,l:number,r:number,y:number,t=ash){
+    if(!extended||t!==terrazzo||r-l<3||b-a<3){
+      tile.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],t)
+      return
+    }
+    const falloff=(x:number,z:number)=>{
+      const edge=Math.min(1,(x-a+.2)*1.25)
+      const lane=Math.min(1,Math.abs(x+25.1)/1.31)
+      return .63+.25*edge+.36*lane*(.52+.48*Math.cos(z*3.46+(x< -25?1.66:-1.66)))
+    }
+    const cols=9,rows=22
+    for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+      const u=a+i*(b-a)/cols,v=l+j*(r-l)/rows,x=u+(b-a)/cols,z=v+(r-l)/rows
+      tile.quad([u,y,v],[x,y,v],[x,y,z],[u,y,z],t,[falloff(u,v),falloff(x,v),falloff(x,z),falloff(u,z)])
+    }
+  }
   function wall(a:number,l:number,b:number,r:number,y:number,h:number,t:number){
     const p:Point=[a,y,l],q:Point=[b,y,r],s:Point=[b,h,r],v:Point=[a,h,l]
     if(t===brick&&brickTex)masonry.quad(p,q,s,v,0x93716b,[.81,.85,1,.96])
@@ -472,6 +491,14 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
       panel(-24.73,zFace+d*.046,0,-d,6.148,.724,.201,'lift')
       for(const u of [-25.01,-24.45])box(u,6.38,zFace,.019,.81,.021,metal)
     }
+    const posterX=-27.55,posterZ=-20.32
+    box(posterX,ground+.77,posterZ,.074,1.42,.72,dark)
+    box(posterX,ground+.798,posterZ,.087,1.363,.663,0xf5dfaa)
+    box(posterX+.048,ground+1.995,posterZ,.016,.083,.46,0xfffcf4)
+    for(let j=0;j<7;j++){
+      const f=.28-.03*j
+      box(posterX+.052,ground+1.12+.09*j,posterZ,.021,.073,.51-f,j%2?0xa35e2e:0xd08b4d)
+    }
     const machines=[-14.56,-13.51]
     const rear=-28.44
     for(const v of machines){
@@ -688,10 +715,14 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   }
   const streetStart=(i:0|1)=>{const [u,y,v]=kalaLocal(kalaADoors[i].point);return kalaWorld([u+1.93,y,v])}
   function terrainCut(x?:number,z?:number,size=0){
-    if(x!==undefined&&z!==undefined&&(x>(redi?1815:1729)||x+size<1708||z>(redi?-1926:-1947)||z+size< -1980))return ''
-    return `{vec2 p=worldPos.xz-vec2(1742.,-1942.);float u=dot(p,vec2(${C.toFixed(8)},${S.toFixed(8)})),v=dot(p,vec2(${(-S).toFixed(8)},${C.toFixed(8)}));if((u> -30.94&&u< -21.46&&v> -19.94&&v< -2.02)||(u> -30.56&&u< -22.84&&v> -23.89&&v< -19.88)${lift?'||(u> -25.30&&u< -22.71&&v> -24.23&&v< -22.48)':''}${redi?'||(u> -34.86&&u< -31.54&&v> -24.0&&v< -18.95)||(u> -34.86&&u< -28.42&&v> -18.96&&v< -15.75)||(u>20.&&u<64.&&v> -11.3&&v< -5.96)||(u>23.&&u<64.&&v> -28.2&&v< -2.27)':''}) discard;}`
+    if(x!==undefined&&z!==undefined&&(x>(redi?1880:1729)||x+size<1708||z>(redi?-1858:-1947)||z+size< -1980))return ''
+    return `{vec2 p=worldPos.xz-vec2(1742.,-1942.);float u=dot(p,vec2(${C.toFixed(8)},${S.toFixed(8)})),v=dot(p,vec2(${(-S).toFixed(8)},${C.toFixed(8)}));if((u> -30.94&&u< -21.46&&v> -19.94&&v< -2.02)||(u> -30.56&&u< -22.84&&v> -23.89&&v< -19.88)${lift?'||(u> -25.30&&u< -22.71&&v> -24.23&&v< -22.48)':''}${redi?'||(u> -34.86&&u< -31.54&&v> -24.0&&v< -18.95)||(u> -34.86&&u< -28.42&&v> -18.96&&v< -15.75)||(u>20.&&u<64.&&v> -11.3&&v< -5.96)||(u>23.&&u<64.&&v> -28.2&&v< -2.27)||(u>63.99&&u<93.&&v> -21.5&&v< -16.5)||(u>107.&&u<136.&&v>39.&&v<52.)||(u>30.29&&u<61.&&v>3.99&&v<10.01&&worldPos.y>7.94)':''}) discard;}`
   }
   const common={station:station.id,surfaceKey:'13-0',label:'A',group:g,contact,pavementApron:.75,terrainCut,
+    departureScreens:redi?[
+      {at:kalaWorld([38.15,15.25,-23.11]),bearing:theta+Math.PI/2,width:.94,roof:17.29},
+      {at:kalaWorld([38.15,15.25,-4.77]),bearing:theta+Math.PI/2,width:.93,roof:17.29,amber:true},
+    ] as const:undefined,
     roomName:redi?'Hermannin rantatie · REDI':'Hermannin rantatie street hall',
     contains(p:Point){const [u,y,v]=kalaLocal(p);return lifts.some(car=>car.contains(p))||supports(u,v,y)!==undefined},
     streetSight(p:Point){return p[1]<4.35},
