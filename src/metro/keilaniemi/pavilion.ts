@@ -11,6 +11,44 @@ import {direction,right,type keilaShells} from './geometry.js'
 type Shell=NonNullable<(typeof keilaShells)[string]>
 const graphite=0x484b51,stone=0x535f64,edge=0x626368,bronze=0x273238
 
+function sideMat(frame:Batch,label:'F'|'G',w:number){
+  const across=[-w*1.175,-w,0,.36,.72,w,w*1.175]
+  // Pavement millimetres relative to the signed sill at 0, 0.8 and 1.21 m outside.
+  const [sill,ribs,lip]=label==='F'?[
+    [27,26,21,19,16,12,10],[19,18,8,5,2,-6,-11],[5,6,1,-5,-11,-22,-28],
+  ]:[
+    [-40,-38,-10,12,33,78,98],[-37,-34,-10,-1,27,78,106],[-38,-36,-10,-1,26,81,111],
+  ]
+  const edge=(a:Point,b:Point)=>{
+    const down=([x,y,z]:Point):Point=>[x,y-.042,z]
+    frame.quad(a,b,down(b),down(a),graphite)
+  }
+  let back=across.map((d):Point=>[d,-.003,-.43])
+  function rim(){
+    for(let i=1;i<back.length;i++)edge(back[i-1],back[i])
+  }
+  function strip(s:number,row:number[],part:'base'|'bevel'|'rib'='base'){
+    const front=across.map((d,i):Point=>[d,.008+.001*row[i]+(part!=='base'&&Math.abs(d)<=w?.004:0),s])
+    for(let i=1;i<front.length;i++){
+      const rib=part==='rib'&&i>1&&i<front.length-1
+      frame.quad(back[i-1],back[i],front[i],front[i-1],rib?0x353537:stone)
+    }
+    for(const i of [0,front.length-1])edge(back[i],front[i])
+    back=front
+  }
+  rim()
+  strip(0,sill)
+  for(let i=0;i<7;i++){
+    for(const [delta,part] of [[-.028,'base'],[-.023,'bevel'],[.023,'rib'],[.028,'base']] as const){
+      const s=.08+i*.108+delta
+      strip(s,sill.map((y,j)=>y+(ribs[j]-y)*s/.8),part)
+    }
+  }
+  strip(.8,ribs)
+  strip(1.21,lip)
+  rim()
+}
+
 export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,high:boolean,openRealSide=false,fPhotoFinish=false,
     opening?:{local(p:readonly[number,number]):readonly[number,number];at(s:number,d:number):readonly[number,number]},
     lobby?:GlazedVestibule&{grille:Texture;directory:Texture;ceiling:number}){
@@ -206,11 +244,11 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,hig
         doorFrame.box(k*(w-inset+.084),.84,.132,.025,.51,.035,0xebe4d9)
         doorFrame.box(k*w,.015,.17,.055,h-.02,.055,0xcac6b9)
       }
-      for(let i=0;i<7;i++)doorFrame.box(0,-.002,.08+i*.108,2*w,.004,.046,0x353537)
       doorFrame.box(0,h-.067,.077,w*2,.031,.148,0xfff8de)
       doorFrame.box(0,h+.387,.06,w*2+.33,.042,.355,0x232527)
     }
-    doorFrame.box(0,-.045,.39,w*2.35,.042,1.64,stone)
+    if(opening&&(shell.label==='F'||shell.label==='G'))sideMat(doorFrame,shell.label,w)
+    else doorFrame.box(0,-.045,.39,w*2.35,.042,1.64,stone)
     doorFrame.box(0,h,0,w*2+.38,.38,.27,surround)
     doorFrame.box(0,h-.039,.18,w*2+.26,.039,.127,fCabinet?0x9ba39d:0xe4e4d8)
     for(const k of [-1,1]){

@@ -104,6 +104,33 @@ test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to 
   doors[0].dispose()
 })
 
+test('Keilaniemi side mats and their ribs follow the sloping pavement',{skip:!geometryDir},()=>{
+  const {ground,data}=geometry(tiles)
+  const doors=withStationCanvas(()=>keilaniemiGroup.build('light',data.stations,{vuorikatuCover:false}))
+  doors[0].group.updateMatrixWorld(true)
+  for(const {threshold,entrance,label} of doors.filter(d=>'FG'.includes(d.label))){
+    const pavilion=doors[0].group.getObjectByName(entrance)!
+    function gap(s:number,d:number){
+      const [x,z]=approach(threshold,s,d),{y}=ground.surface(x,z)
+      const ray=new Raycaster(new Vector3(x,y+.1,z),new Vector3(0,-1,0),0,.2)
+      const hit=ray.intersectObject(pavilion,true)[0]
+      assert.ok(hit,label+' missing mat at '+s+', '+d)
+      const h=hit.point.y-y
+      assert.ok(h>.001&&h<.018,label+' mat clearance '+h+' at '+s+', '+d)
+      return h
+    }
+    for(const s of [.04,.38,.72,.95,1.20]){
+      for(const d of [-.95,-.5,0,.25,.5,.75,.95])gap(s,d)
+      if(s>.2)for(const d of [-1.44,-1.23,1.23,1.44])gap(s,d)
+    }
+    for(const d of [-.93,0,.93])for(let i=0;i<7;i++){
+      const s=.08+i*.108
+      assert.ok(gap(s,d)>gap(s+.054,d)+.001,label+' buried rib at '+s+', '+d)
+    }
+  }
+  doors[0].dispose()
+})
+
 test('Keilaniemi pairs have two clear crossings separated by a solid pier',{skip:!geometryDir},async()=>{
   const fixture=geometry(tiles)
   const {ground,data}=fixture
