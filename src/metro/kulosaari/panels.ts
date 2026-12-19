@@ -24,6 +24,14 @@ export function paving(){
     speckle(c,512,512,32000)
   })
 }
+export function underpassFinish(c:Canvas){
+  c.fillStyle='#dedbd6';c.fillRect(0,0,512,512)
+  for(let i=0;i<32;i++){
+    c.fillStyle=i%3?'#131a2104':'#f9fcff1c'
+    c.fillRect(i*16,0,8+(i*7)%8,512)
+  }
+  speckle(c,512,512,56000)
+}
 
 export function exitStrip(c:Canvas,y:number,side:number){
   c.fillStyle='#fafbfc';c.fillRect(0,y,1024,128)
@@ -189,8 +197,8 @@ export function hallDetails(c:Canvas){
     signSymbol(c,i?'→':'←',i?960:0,1152,64,128)
     if(!i)signSymbol(c,'bus',66,1152,64,128)
     c.textAlign=i?'right':'left';c.fillStyle='#202326'
-    c.font='650 52px Manrope,Arial';c.fillText(fi,i?942:147,1206,352)
-    c.font='450 52px Manrope,Arial';c.fillText(sv,i?942:147,1260,352)
+    c.font='650 52px Manrope,Arial';c.fillText(fi,i?942:147,1187,352)
+    c.font='450 49px Manrope,Arial';c.fillText(sv,i?942:147,1244,352)
   }
   for(const [i,s] of (['M','lift','access'] as const).entries())signSymbol(c,s,342*i,1280,340,256)
   runningMan(c,2048)
@@ -198,4 +206,40 @@ export function hallDetails(c:Canvas){
     stationName(c,row*256,128,'Kulosaari','Brändö',1024,row===6?7:11.4)
     exitBoard(c,row*256+128,128,['A','',''],row===6?'↓':'↑',0,1024,row===6?135:90,true)
   }
+  const reflection=c.createLinearGradient(0,2176,0,2688)
+  for(const [t,col] of [[0,'#3f5961'],[.052,'#81a6ab'],[.19,'#bad7db'],[.32,'#c7e5df'],
+    [.42,'#94beb6'],[.55,'#65857c'],[.58,'#506865'],[.71,'#657c73'],[.73,'#748e87'],
+    [.75,'#344442'],[.9,'#516564'],[1,'#243338']] as const)reflection.addColorStop(t,col)
+  c.fillStyle=reflection;c.fillRect(0,2176,1024,512)
+  for(let i=0;i<8;i++){
+    const x=i*157-92
+    c.fillStyle='#192e3928';c.fillRect(x,2176,9,512)
+    c.fillStyle='#ddf2ef55';c.fillRect(x+9,2176,3,512)
+    c.fillStyle='#d3ebe54d';c.fillRect(x,2336,155,3)
+    c.fillStyle='#effffb1b';c.fillRect(x,2435,155,72)
+    c.fillStyle='#142d3a33'
+    c.beginPath();c.moveTo(x,2176);c.lineTo(x+36,2176);c.lineTo(x+165,2308);c.fill()
+  }
+  for(const x of [154,335,404,492,1070]){
+    const flare=c.createLinearGradient(x-40,2176,x+9,2202)
+    flare.addColorStop(0,'#f8fffb00');flare.addColorStop(.9,'#f8fffb3d');flare.addColorStop(1,'#f8fffb00')
+    c.fillStyle=flare;c.fillRect(0,2176,1024,512)
+  }
+  c.fillStyle='#343233';c.fillRect(0,2688,1024,384)
+  for(let i=0;i<128;i++)for(let j=0;j<48;j++){
+    const x=i*8,y=2688+j*8
+    c.fillStyle='#242225';c.fillRect(x,y,7,7)
+    c.fillStyle='#99918a';c.fillRect(x,y,7,1)
+    c.fillStyle='#766e6c';c.fillRect(x,y,1,7)
+  }
+  const glow=c.createLinearGradient(0,2688,0,3072)
+  glow.addColorStop(0,'#fff2e000');glow.addColorStop(.43,'#fff2e02e');glow.addColorStop(1,'#fff2e000')
+  c.fillStyle=glow;c.fillRect(0,2688,1024,384)
+  c.fillStyle='#065480';c.fillRect(0,3072,1024,256)
+  c.save();c.translate(0,3328);c.rotate(-Math.PI/2)
+  c.fillStyle='#fff';c.textAlign='center';c.font='bold 54px Arial'
+  c.fillText('Liput',128,76)
+  c.font='47px Arial';c.fillText('Biljetter',128,139);c.fillText('Tickets',128,196)
+  for(const [j,glyph] of (['tickets','bus','M','tram','rail'] as const).entries())signSymbol(c,glyph,70,268+j*133,116)
+  c.restore()
 }

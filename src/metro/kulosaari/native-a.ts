@@ -52,7 +52,8 @@ export function fitKulosaariShell(tile:Tile){
     sourceSha256:'958a0b643b98725ef732492749f9da607ca4f96c90211d647705a6e1a363a6c9',
     prisms:[
       prism(plan.lightwell,plan.toe,-2.21,2.77,[11.76,11.90]),
-      prism(plan.toe-.08,plan.head+.04,plan.axis-1.59,plan.axis+1.59,[11.76,11.90]),
+      prism(plan.toe,plan.liftFront,1.08,2.77,[11.76,11.90]),
+      prism(plan.toe-.08,plan.head+.04,-2.21,1.14,[11.76,11.90]),
       prism(plan.liftFront-.075,plan.liftBack+.075,plan.liftD-.89,plan.liftD+.89,[11.76,11.90]),
       prism(plan.upperDoor-.15,plan.upperDoor+.43,-2.24,2.77,[fitted.deck-.012,fitted.deck+2.88]),
     ],
@@ -93,7 +94,8 @@ const hallCuts=[
   [-.95,plan.toe,-3.04,3.04,transom.soffit+.02],
   [-4.84,0,-2.8,2.8,transom.soffit+.02],
   [plan.lightwell,plan.toe,-2.21,2.77,12.58],
-  [plan.toe,plan.head,plan.axis-1.6,plan.axis+1.6,12.5],
+  [plan.toe,plan.liftFront,1.08,3.04,12.58],
+  [plan.toe,plan.head,-2.21,1.14,12.5],
   [plan.liftFront,plan.liftBack,plan.liftD-.87,plan.liftD+.87,12.5],
 ] as const
 export function kulosaariTerrainWouldCut(x:number,y:number,z:number){
@@ -176,6 +178,7 @@ export function createKulosaariNativeA(ground:Ground,station:Station):StreetPort
       (s>=-1.19&&s<=plan.linkEnd+.40&&Math.abs(d)<=3.17||corridorNear(p,.04)&&Math.abs(p[1]-fitted.floor)<.22)
   }
   const portal:StreetPortal={group,contact,contains,threshold,terrainCut,
+    departureScreens:lobby.departureScreens,
     entrance:A.entrance,station:A.station,label:'A',surfaceKey:'12-0',facadeHalfWidth:3.8,pavementApron:.82,
     streetStart:native,streetStartBearing:Math.atan2(u,-v),streetName:'Ukko-Pekan porras',roomName:'Kulosaari',
     aboveGround:true,streetSight:()=>false,
