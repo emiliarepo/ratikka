@@ -11,7 +11,7 @@ from .space import tile_key
 from .building_heights import storeys
 from .facades import RENDER_EXCLUDED, consolidate
 from .perustus import FITTED, SPECIAL, fit
-from .leikkaus import collapsed, replacement
+from .leikkaus import collapsed, replacement, resolves_taper, tapered
 
 CUSTOM = {73877:'paanu',73878:'paanu',324:'station',401:'ateneum',310:'teatteri'}
 
@@ -150,6 +150,13 @@ class Buildings:
                     n = 0
                 else:
                     self.city.issue(f,'refinedShell','Replaced collapsed shell with finer municipal LoD2')
+                    mesh = fine
+            elif (f.id not in SPECIAL and f.id not in RENDER_EXCLUDED
+                  and f.get('ratu') not in FITTED and f.get('ratu') not in CUSTOM
+                  and not f.get('soffit') and not f.get('trimmed') and tapered(mesh)):
+                fine = replacement(f)
+                if fine is not None and resolves_taper(mesh, fine):
+                    self.city.issue(f,'refinedShell','Replaced tapered walls with finer municipal LoD2')
                     mesh = fine
             base = float(mesh[:,:,1].min())
             top = float(mesh[:,:,1].max())

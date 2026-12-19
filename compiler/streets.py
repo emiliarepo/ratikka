@@ -8,7 +8,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 import shapely as sh
 from .geo import GRID, X0,Z0,X1,Z1, points_at
-from .layout import width,main_surface
+from .layout import width,main_surface,municipal,CURB
 from .landings import ease
 
 MAJOR={'trunk','primary','secondary','tertiary','unclassified','residential','living_street'}
@@ -103,8 +103,68 @@ def fit(city,g):
     return h,~void
 
 
+def correct_reversals(city,g,height,active,survey):
+    """Interpolate short reversals where the raster disagrees with the fitted bed."""
+    land=city.land
+    y=land.height(g[:,:2])
+    # Three guide intervals span about 4–5 m each way. Require both sides
+    # to return to a common grade on the same uninterrupted, dry way.
+    ds=np.diff(g[:,4])
+    chain=np.cumsum(np.r_[True,(ds<=0)|(ds>2.1)] | ~active)
+    left,mid,right=y[:-6],y[3:-3],y[6:]
+    sign=np.sign(mid-height[3:-3])
+    candidates=np.flatnonzero((chain[:-6]==chain[6:]) & active[:-6] &
+        (abs(left-right)<.35) & ((mid-left)*sign>.25) & ((mid-right)*sign>.25) &
+        (abs(mid-height[3:-3])>.20) & (abs(mid-height[3:-3])<1.))+3
+    patches=[]
+    for i in candidates:
+        # A long, steady climb followed by a descent can have the same
+        # amplitude as a survey spike. Only intervene if a local segment
+        # also exceeds the grade used by the road-bed fitter.
+        limit=.079 if g[i,6]>.45 else .119
+        if not np.any(abs(np.diff(survey[i-3:i+4])) > limit*ds[i-3:i+3]):
+            continue
+        segment=sh.LineString(g[i-2:i+3,:2])
+        if city.tracks.touches(segment,5) or city.bridges.touches(segment,2):
+            continue
+        if any(f.get('entrance') or f.get('kerb') or f.get('door')
+               for f in city.nodes.near(segment,2)):
+            continue
+        if any(f.get('highway')=='steps' or f.get('incline') or f.get('railway') or
+               f.get('barrier') or not main_surface(f) or f.get('layer','0')!='0' or
+               f.get('covered')=='yes' or f.get('service')=='driveway' or
+               f.get('level','0') not in ('0','0.0') or f.get('indoor')
+               for f in city.ways.near(segment,2)):
+            continue
+        if any(municipal(f)==CURB or f.get('alatyyppi')=='Portaat' for f in city.streets.near(segment,2)):
+            continue
+        # Taper across the pavement and at both ends to limit the edit
+        # to the centre of the through way.
+        radius=min(1.6,g[i,5]+.5)
+        x0,z0,x1,z1=segment.bounds
+        z,x=np.mgrid[int(np.floor(z0-radius)):int(np.ceil(z1+radius))+1,
+                     int(np.floor(x0-radius)):int(np.ceil(x1+radius))+1]
+        points=sh.points(x,z)
+        along=sh.line_locate_point(segment,points)
+        d=sh.distance(segment,points)
+        target=np.interp(along,g[[i-3,i+3],4]-g[i-2,4],y[[i-3,i+3]])
+        w=ease((radius-d)/.8)*ease(np.minimum(along,segment.length-along)/2)
+        take=(w>0)&~land.water[z-Z0,x-X0]
+        patches.append(((z[take]-Z0)*GRID[1]+x[take]-X0,w[take],target[take]))
+    if not patches:
+        return
+    # Overlapping windows share one target and one displacement limit.
+    cells,weights,targets=map(np.concatenate,zip(*patches))
+    cells,group=np.unique(cells,return_inverse=True)
+    total=np.bincount(group,weights)
+    target=np.bincount(group,weights*targets)/total
+    h=land.h.flat[cells]
+    land.h.flat[cells]=h+np.minimum(total,1.)*np.clip(target-h,-.8,.8)
+
+
 def road_bed(city):
     g=guides(city)
+    survey=city.land.height(g[:,:2])
     height,active=fit(city,g)
     active&=~city.land.in_water(g[:,:2])
     h=city.land.h
@@ -137,4 +197,5 @@ def road_bed(city):
         # A steep hillside beside a road should survive beyond the pavement.
         strength=ease((w-.018)/.32) if sigma<2 else ease((w-.038)/.49)*.63
         h+=target*strength*~city.land.water
+    correct_reversals(city,g,height,active,survey)
     city.counts['street_sections']=int(active.sum())
