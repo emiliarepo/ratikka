@@ -165,8 +165,9 @@ export function stationWalk(doors:readonly StreetPortal[],core?:Pick<StreetGeome
 // physical entrances can be registered even if the historical station
 // record omitted them. Substitution of an outdated visual/map marker is
 // an explicit same-station mapping, independent of the display letter.
+export type DepartureScreen={at:Point;bearing:number;width:number;direction?:0|1}&({wall:true}|{wall?:false;roof:number})
 export interface StreetPortal extends StreetGeometry {
-  readonly departureScreen?:{at:Point;bearing:number;width:number}&({wall:true}|{wall?:false;roof:number})
+  readonly departureScreens?:readonly DepartureScreen[]
   readonly entrance:string
   readonly station:string
   readonly label:string

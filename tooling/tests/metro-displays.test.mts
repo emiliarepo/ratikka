@@ -106,7 +106,7 @@ test('suspended boards per track, shared faces, cached repaints and complete rel
   assert.equal(boards.length,0)
 })
 
-test('The Kamppi E monitor uses both real directions in departure order on a 16:9 panel',packed,t=>{
+test('Hall boards sort both directions together or show one per portrait screen',packed,t=>{
   const data=service(),[door]=makeKamppiPublicD().build('light',data.stations,{vuorikatuCover:false})
   t.after(()=>door.dispose())
   const painted:string[]=[]
@@ -114,7 +114,7 @@ test('The Kamppi E monitor uses both real directions in departure order on a 16:
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
   const count=door.group.children.length,displays=createDisplays(data,'light',[door])
-  const [x,y,z]=door.departureScreen!.at,eye={x,y:y-.81,z}
+  const [x,y,z]=door.departureScreens![0].at,eye={x,y:y-.81,z}
   const hall=door.group.children.at(-1)!
   assert.equal(door.group.children.length,count+1)
   const time=13*3600+1215
@@ -136,5 +136,28 @@ test('The Kamppi E monitor uses both real directions in departure order on a 16:
   displays.update(eye,time+60)
   assert.ok(painted.length)
   displays.dispose()
+  assert.equal(door.group.children.length,count)
+
+  const screens=([0,1] as const).map(direction=>({at:door.departureScreens![0].at,direction,
+    bearing:Math.PI/2,width:1.2,wall:true as const}))
+  const pair=createDisplays(data,'high',[{...door,departureScreens:screens}])
+  assert.equal(door.group.children.length,count+2)
+  for(const panel of door.group.children.slice(count)){
+    const face=panel.children[1]
+    assert.ok(face instanceof Mesh)
+    const p=face.geometry.getAttribute('position')
+    assert.equal(p.count,4)
+    assert.ok(Math.abs((p.getZ(1)-p.getZ(0))/(p.getY(2)-p.getY(1))-3/4)<.001)
+    assert.ok(Math.abs(p.getX(0)-x+.155)<.001)
+  }
+  for(const [clock,field] of [[46800,'fi'],[46808,'sv']] as const){
+    painted.length=0
+    pair.update(eye,clock)
+    const stops=data.routes.flatMap(r=>departures(r,r.stations.findIndex(s=>s.id===door.station),clock,undefined,5))
+    const names=stops.map(row=>row[field])
+    assert.equal(names.length,10)
+    assert.deepEqual(painted.filter(s=>names.includes(s)),names)
+  }
+  pair.dispose()
   assert.equal(door.group.children.length,count)
 })

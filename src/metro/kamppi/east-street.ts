@@ -395,7 +395,7 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
       'if((inRoom||u>=0.&&u<1.12&&abs(v-41.001)<1.97)&&worldPos.y>10.19&&worldPos.y<14.05)discard;}'
   }
   const door:StreetPortal={group,contact,contains,terrainCut,stationRoomCut:eastRoomCut,additionalStationRoomCuts:()=>lifts.map(car=>car.roomCut()),
-    departureScreen:{at:narinkkaWorld([-51.97,E+2.335,v0-3.98]),bearing:-narinkkaYaw-1.09,width:1.75,roof:ceiling},
+    departureScreens:[{at:narinkkaWorld([-51.97,E+2.335,v0-3.98]),bearing:-narinkkaYaw-1.09,width:1.75,roof:ceiling}],
     threshold:narinkkaDoor,streetStart:narinkkaStart,
     streetStartBearing:narinkkaDoor.outward+Math.PI,entrance:kamppiD,station:kamppiStation,label:'D',surfaceKey:'7-0',
     streetName:'Narinkka',roomName:'Kamppi east · E level',facadeHalfWidth:eastVestibuleHalf+.16,pavementApron:.94,
