@@ -494,6 +494,10 @@ Local Line 12 cab checks counted escalator instance writes over five frames afte
 
 Run the mapped bank and eastern rooms tests to compare the first visible tread positions with an unconditional update at the same clock.
 
+### Isolated tram extras, 20 December
+
+The local [isolated extras command](rebuilding.md#refresh-a-separate-tram-bake) stages the standard compilers against a separate bake. Run `python -m pytest -q tests/test_isolated_extras.py tests/test_rebuild.py` to check protected paths, failed builds and manifest order. Small fixtures also exercised atlas relief and the compiled traffic and walking tools. The expanded city still needs a full run after baking.
+
 ## 2026-12-20 — Western Metro journeys
 
 The owner flagged early and late cross-branch trips. Checked the HSL trip labels and [ran the western selector locally](metro-matinkyla-track.md#ride-locally) with the archived city. Boarded Monday's 22:03 M2 at Matinkylä and started the 21:47 M1 from Tapiola in the cab. The local extension retains Tapiola turnbacks. Street access and release pairing remain open.

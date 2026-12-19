@@ -29,6 +29,12 @@ On Windows use `.venv\Scripts\python.exe` for the project interpreter. FFmpeg an
 
 Add `--mac` to build the local macOS app. The optional colour pass fetches additional tiles and runs the city compiler twice. It leaves local estimates in the input cache. Ordinary builds reuse those estimates if present. A first build without that pass uses the default palette. The independent game requires no logo file. A local unbranded marker is created on first build, and the static edition excludes the private asset.
 
+## Refresh a separate tram bake
+
+After `compiler.bake` finishes, keep the same `RATIKKA_LINES` and geodata settings. With the client already compiled, run `.venv/bin/python scripts/isolated_extras.py .local/trial` using your bake directory in place of `.local/trial`. The command needs symlink support. It stages the map, piers, fronts, traffic, walkers, marine fleet and optional signals in a temporary directory inside the bake. It installs the files after all compilers succeed and replaces `city.json` last. Keep the directory idle during installation.
+
+Run this before adding Metro or packaging a release. To check the result, run `RATIKKA_OUT=.local/trial .venv/bin/python -m compiler.validate` with the same line profile. The helper leaves the standard build receipt unchanged.
+
 ## What to preserve
 
 The acquisition code, survey controls, overrides, validation and game assets live in Git. Raw snapshots stay in `.local/sources`. The city tiles, network, atlas and dependent layers go to `web/city`. Rebuild them together after changing alignments, surfaces or wall geometry. A fresh cache chooses a complete service week available from HSL. To select a specific Monday covered by that snapshot use `--fetch --week YYYY-MM-DD`.
