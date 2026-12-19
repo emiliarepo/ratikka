@@ -2,6 +2,7 @@ import {Group} from 'three'
 import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../aalto/layout.js'
 import {aaltoAFits,aaltoAThreshold,aaltoAPavement} from '../aalto/a-approach.js'
 import {aaltoBThreshold,aaltoBPavement,aaltoTietotieBuilding,fitAaltoBWallTile} from '../aalto/b-approach.js'
+import {campusRoofs,campusSkylight,fitSkylightTile,skylightCut} from '../aalto/skylight.js'
 import {aaltoATerrainCut,aaltoAWaterCut} from '../aalto/a-native-clearance.js'
 import {aaltoBTerrainCut,aaltoBWaterCut} from '../aalto/b-native-clearance.js'
 import {AALTO_SOUTHEAST,aaltoSouthThreshold,aaltoSouthPaving,fitAaltoSouthPassage} from '../aalto/south-approach.js'
@@ -20,7 +21,7 @@ import type {Point} from '../stations/frame.js'
 
 export const aaltoDoors:readonly NativeStreetDoor[]=[
   {station:AALTO,surfaceKey:'12-0',label:'A',entrance:AALTO_CAMPUS,threshold:aaltoAThreshold,
-    owner:{kind:'packed',packedId:AALTO_CAMPUS},renderer:'aalto-a-depth'},
+    owner:{kind:'packed',packedId:AALTO_CAMPUS},renderer:'aalto-a-depth',replaces:campusRoofs},
   {station:AALTO,surfaceKey:'12-0',label:'A',entrance:AALTO_SOUTHEAST,threshold:aaltoSouthThreshold,
     owner:{kind:'world'},renderer:'aalto-a-depth'},
   {station:AALTO,surfaceKey:'15-0',label:'B',entrance:AALTO_TIETOTIE,threshold:aaltoBThreshold,
@@ -87,14 +88,16 @@ function component(route:PassageLayout,quality:'light'|'high'){
   const base:StationContact={floor,obstructed:(_,p)=>blocked.some(f=>f(p)),
     carry([x,,z]){for(const {bank} of banks)if(inPassage(bank,[x,z]))return passageCarry(bank,[x,z])}}
   const contact=cars.reduce((c,car)=>joinStationContact(car.contact,c),base)
+  const roof=a&&campusSkylight(group)
+  const fitTile:StreetPortal['fitTile']=a?async tile=>fitSkylightTile(tile):async tile=>fitAaltoBWallTile(tile)
   const southCut=south&&aaltoSouthTerrainCut(south)
-  const mainCut=a?(x?:number,z?:number,size?:number)=>aaltoATerrainCut(x,z,size)+southCut!(x,z,size):aaltoBTerrainCut(route)
-  const terrainCut=(x?:number,z?:number,size?:number)=>mainCut(x,z,size)+banks[0].terrain!(x,z,size)
+  const mainCut=a?(x?:number,z?:number,size?:number)=>aaltoATerrainCut(x,z,size)+skylightCut(x,z,size)+southCut!(x,z,size):aaltoBTerrainCut(route)
+  const terrainCut=(x?:number,z?:number,size?:number)=>mainCut(x,z,size)+(banks[0].terrain?.(x,z,size)??'')
   const water=(a?aaltoAWaterCut(route):aaltoBWaterCut(route))+banks.map(b=>b.water?.()??'').join('')+cars.map(c=>'water' in c?c.water():'').join('')
-  return {group,contact,departureScreens:[hallDeparture(route)],terrainCut,seaCut:()=>water,pavementApron:.75,
+  return {group,contact,fitTile,departureScreens:[hallDeparture(route)],terrainCut,seaCut:()=>water,pavementApron:.75,
     contains:(p:Point)=>cars.some(c=>c.contains(p))||floor(p,p[0],p[2])!==undefined,
     update(clock:number){escalators.update(clock);cars.forEach(c=>c.update())},
-    dispose(){group.removeFromParent();banks.forEach(b=>b.dispose());escalators.dispose();art.forEach(d=>d.dispose());group.clear()}}
+    dispose(){group.removeFromParent();banks.forEach(b=>b.dispose());escalators.dispose();if(roof)roof();art.forEach(d=>d.dispose());group.clear()}}
 }
 
 export const aaltoFactory:NativeStreetFactoryGroup={
@@ -108,8 +111,7 @@ export const aaltoFactory:NativeStreetFactoryGroup={
     return aaltoDoors.map((door,i):StreetPortal=>{
       const {x,z,bearing}=[aaltoAPavement,aaltoSouthPaving,aaltoBPavement][i]
       return {...door,...(i===2?tietotie:campus),streetName:i===2?'Tietotie':'Otaniementie',
-        streetStart:[x,door.threshold.point[1],z],streetStartBearing:bearing,
-        fitTile:i===2?async tile=>fitAaltoBWallTile(tile):undefined}
+        streetStart:[x,door.threshold.point[1],z],streetStartBearing:bearing}
     })
   }
 }

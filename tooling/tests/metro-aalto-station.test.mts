@@ -182,6 +182,13 @@ test('The actual original landmark facade is opened only within the visible A ca
     assert(hits.length>0)
     assert(hits.every(h=>h.object.name===aaltoAShellOwner&&aaltoAShellContains(h.point)))
   }
+  for(const s of [24,28,31,34])for(const u of [-2,1.3,5.4,6.52]){
+    const at=new Vector3(x-s*Math.sin(b)+u*Math.cos(b),1.11,z+s*Math.cos(b)+u*Math.sin(b))
+    const hits=new Raycaster(at,new Vector3(0,1,0),.04,5).intersectObject(group)
+    if(s<33)assert.ok(hits.length)
+    for(const h of hits)assert(h.object.name===aaltoAShellOwner&&aaltoAShellContains(h.point))
+    assert(!aaltoAShellContains({x:at.x,y:8.11,z:at.z}))
+  }
   assert(!aaltoAShellContains({x:x-1,y:y+1,z:z+1}))
   assert(!aaltoAShellContains({x:x-6.9,y:y+4.5,z:z+8.4}))
   assert(!aaltoAShellContains({x:-6946.5,y:10,z:-1721}))

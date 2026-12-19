@@ -1,4 +1,5 @@
 import {Group} from 'three'
+import {windowExtension} from './skylight.js'
 import {footprint} from '../access/footprint.js'
 import {bankLift} from '../access/inclined-lift.js'
 import {orientedLift} from '../access/lift-car.js'
@@ -34,13 +35,16 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
   const name='Aalto '+plan.door+(upper?' street':' platform')
   const hint=upper?'Lippuhalli · Biljetthall':'Laituri · Plattform'
   const shaft=(a:number,b:number)=>[at(a,edge),at(a,end),at(b,end),at(b,edge)]
-  const terrain=upper?footprint([shaft(-2,campus?f.run:9)],f.base-.018,f.base+1.6).terrain:undefined
+  const extra=campus?windowExtension(route.sample(f.s+f.run,end)):0
+  const spread=(s:number)=>extra*(s-2)/(f.run-2)
+  const terrain=upper&&!campus?footprint([shaft(-2,9)],f.base-.018,f.base+1.6).terrain:undefined
   const rear=f.run-campusBay.depth
   const side=(s:number,inset=0)=>section(at(s,(campusBay.edge+campusBay.end)/2),axis,(campusBay.end-campusBay.edge)/2-inset)
   const bay=campus?passage(side(rear+.24,.21),side(f.run,.21),level):undefined
+  const aisle=[at(2,edge),at(2,end),at(f.run,end-extra),at(f.run,edge)]
   const water=!inclined&&level<.25&&f.base+3>0?
-    footprint([shaft(0,level+3.1>0?f.run:2.06),...(bay?[passage(side(rear),side(f.run),level).poly]:[])],level,f.base+3.1).water:undefined
-  const floor=(s:number)=>section(at(s,centre),axis,width/2-.21)
+    footprint([shaft(0,2.06),...(level+3.1>0?[aisle]:[]),...(bay?[passage(side(rear),side(f.run),level).poly]:[])],level,f.base+3.1).water:undefined
+  const floor=(s:number)=>section(at(s,centre-spread(s)/2),axis,(width+spread(s))/2-.21)
   const corridor=inclined?undefined:passage(floor(2),floor(f.run),level)
   if(inclined){
     for(const dir of [-1,1]){
@@ -121,14 +125,16 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
         panel(2.1,d-2.245,d-.055,y+1.35,y+1.41,0x161718)
       }
     }
+    const aisleWall=(s:number,h:number,inset=0)=>p(s,h,end-spread(s)+inset)
+    const head=(s:number)=>route.sample(f.s+s).y-level+3.72+2.42*s/f.run
     const n=Math.ceil((f.run-2)/1.4)
     for(let i=0;i<n;i++){
       const s=2+(f.run-2)*i/n,t=2+(f.run-2)*(i+1)/n
       const light=.83+.34*Math.cos((s+t)*.74)**4
-      art.quad(p(s,0,edge),p(t,0,edge),p(t,0,end),p(s,0,end),0xb8b3a5,[.82*light,.91*light,light,1.14*light])
+      art.quad(p(s,0,edge),p(t,0,edge),aisleWall(t,0),aisleWall(s,0),0xb8b3a5,[.82*light,.91*light,light,1.14*light])
       ceiling(s,t,centre-.04,centre+.04,.003,0xe3e1d8)
       for(const d of [centre-1.52,centre,centre+1.52])ceiling(s,t,d-.004,d+.004,.004,0x827d78)
-      ceiling(s,s+.009,edge,end,.004,0x928e87)
+      ceiling(s,s+.009,edge,end-spread(s),.004,0x928e87)
       if(!campus){
         const beam=i%3===0
         ceiling(s,t,edge,end,3.51,0x231e21)
@@ -145,33 +151,37 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
         }
       }
       for(const d of [edge,end]){
-        if(campus&&d===edge)continue
-        const h=campus?high+3.88:3.51
+        if(campus){
+          if(d===edge)continue
+          const a=head(s),b=head(t)
+          const light=(v:number)=>.38+1.2*Math.cos((v-2)*.57)**6
+          const panel=(low:number,high:number,inset:number,tint:number)=>
+            art.quad(aisleWall(s,low,inset),aisleWall(t,low,inset),aisleWall(t,Math.min(b,high),inset),aisleWall(s,Math.min(a,high),inset),tint,
+              [light(s),light(t),light(t)+.38,light(s)+.38])
+          panel(0,.15,.016,0x383c40)
+          panel(.15,12,0,0xb7ae9f)
+          for(let l=1;l*1.25<Math.min(a,b);l++)panel(l*1.25,l*1.25+.009,.009,0x757570)
+          art.quad(aisleWall(s,.14,.012),aisleWall(s+.012,.14,.012),aisleWall(s+.012,a,.012),aisleWall(s,a,.012),0x6a665e)
+          art.quad(p(s,a,end),p(t,b,end),aisleWall(t,b),aisleWall(s,a),0x694839,[.54,.66,.85,.82])
+          continue
+        }
+        const h=3.51
         const inset=Math.sign(centre-d)
-        wall(d+inset*.014,s,t,0,h,campus?0xb4afa5:d===edge?0x899496:0xd9d8d1)
+        wall(d+inset*.014,s,t,0,h,d===edge?0x899496:0xd9d8d1)
         const inside=d+inset*.032
         wall(inside,s,t,0,.13,0x383c40)
         wall(inside,s,s+.012,.13,h,0x7d7e7b)
-        if(campus){
-          const wash=(x:number)=>.42+.54*Math.cos((x-2)*.68)**6
-          art.quad(p(s,.16,inside-.006),p(t,.16,inside-.006),p(t,h,inside-.006),p(s,h,inside-.006),0xb7ae9f,
-            [wash(s),wash(t),wash(t)*1.46,wash(s)*1.46])
-          for(let l=1;l<8;l++)wall(inside,s,t,l*1.25,l*1.25+.009,0x757570)
-          wall(inside,s,t,.134,.172,0xe3dbc9)
-        }else{
-          const k=Math.sign(centre-d)
-          for(const y of [1.18,2.4])wall(inside,s,t,y,y+.014,0x727677)
-          if(d===end){
-            wall(d+k*.088,s,t,.878,.938,0xbec5c1)
-            wall(d+k*.088,s,s+.045,.764,.914,0x555859)
-            if(i%3===1){
-              wall(d+k*.085,s+.42,t-.42,2.38,2.56,0x252426)
-              wall(d+k*.09,s+.47,t-.47,2.398,2.466,0xfff3db)
-            }
-            ceiling(s,t,d,d+k*.19,.084,0xffefd7)
-          }else{
-            wall(inside,s,t,2.41,2.452,0xf5ebd8)
+        for(const y of [1.18,2.4])wall(inside,s,t,y,y+.014,0x727677)
+        if(d===end){
+          wall(d+inset*.088,s,t,.878,.938,0xbec5c1)
+          wall(d+inset*.088,s,s+.045,.764,.914,0x555859)
+          if(i%3===1){
+            wall(d+inset*.085,s+.42,t-.42,2.38,2.56,0x252426)
+            wall(d+inset*.09,s+.47,t-.47,2.398,2.466,0xfff3db)
           }
+          ceiling(s,t,d,d+inset*.19,.084,0xffefd7)
+        }else{
+          wall(inside,s,t,2.41,2.452,0xf5ebd8)
         }
       }
     }

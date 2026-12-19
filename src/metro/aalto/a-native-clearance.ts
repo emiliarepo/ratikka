@@ -3,9 +3,6 @@ import {aaltoAThreshold} from './a-approach.js'
 import {roomCells,waterCut} from './clearance.js'
 import type {Layout} from '../passage/walk.js'
 
-// The original Aalto landmark's opaque facade cuts the inside gallery
-// about 12m from the mapped A sill. Cut only its observed volume, never
-// the exterior approach, the rest of the building or a collision ring.
 export const aaltoAShellOwner='bhsy103532949J'
 export const aaltoAOuterOwners=['bhsy101792024N','bhsy101792024N windows'] as const
 const [x,y,z]=aaltoAThreshold.point,a=aaltoAThreshold.outward
@@ -15,7 +12,8 @@ const inner=(p:string)=>`vec2 aDelta=${p}.xz-vec2(${x},${z});
   float aU=dot(aDelta,vec2(${across.join(',')}));`
 export function aaltoAShellContains(p:{x:number;y:number;z:number}){
   const dx=p.x-x,dz=p.z-z,s=dx*along[0]+dz*along[1],u=dx*across[0]+dz*across[1]
-  return s>9.55&&s<14.5&&u>-4.34&&u<4.74&&p.y>y-.08&&p.y<10.79
+  return s>9.55&&s<14.5&&u>-4.34&&u<4.74&&p.y>y-.08&&p.y<10.79||
+    s>21.3&&s<35&&u> -3.76&&u<10.63&&p.y>5.38&&p.y<7.48
 }
 function cutOwners(group:Group,owners:readonly string[],volume:string){
   const matches=group.children.filter((o):o is Mesh=>o instanceof Mesh&&owners.includes(o.name))
@@ -36,7 +34,8 @@ ${volume}`
   }
 }
 export function fitAaltoAShell(group:Group){
-  cutOwners(group,[aaltoAShellOwner],'if(aS>9.55&&aS<14.5&&aU>-4.34&&aU<4.74&&aPos.y>6.61&&aPos.y<10.79)discard;')
+  cutOwners(group,[aaltoAShellOwner],`if(aS>9.55&&aS<14.5&&aU>-4.34&&aU<4.74&&aPos.y>6.61&&aPos.y<10.79)discard;
+    if(aS>21.3&&aS<35.0&&aU> -3.76&&aU<10.63&&aPos.y>5.38&&aPos.y<7.48)discard;`)
 }
 export function aaltoAOuterContains(p:{x:number;y:number;z:number}){
   const dx=p.x-x,dz=p.z-z,s=dx*along[0]+dz*along[1],u=dx*across[0]+dz*across[1]
@@ -58,7 +57,7 @@ export function aaltoATerrainCut(cellX?:number,cellZ?:number,size=0){
   return `{${inner('worldPos')}
     if(aS>.09&&aS<32.0&&worldPos.y>6.67&&worldPos.y<8.41){
       float aFlare=clamp((aS-.7)/3.3,0.,1.), bank=clamp((aS-15.)/2.1,0.,1.);
-      if(aU>-(1.88+2.97*aFlare-1.11*bank)&&aU<1.88+2.55*aFlare+2.29*bank)discard;
+      if(aU>-(1.88+2.97*aFlare-1.11*bank)&&aU<1.88+2.55*aFlare+2.29*bank+.26*max(0.,aS-23.5))discard;
     }}`
 }
 
