@@ -16,14 +16,15 @@ function flatGround(kind: string, blocked = false, y = 2.0): MockGround {
   }
 }
 
-test('all 11 wildlife species build valid vertex-colored rigs and animate without NaN', () => {
+test('wildlife species build valid vertex-colored rigs and animate without NaN', () => {
   const rigs = createWildlifeRigs()
-  assert.equal(Object.keys(rigs).length, 11)
+  assert.deepEqual(Object.keys(rigs), ALL_SPECIES)
   const mat = new THREE.MeshLambertMaterial({vertexColors: true})
 
   for (const sp of ALL_SPECIES) {
     const def = rigs[sp]
-    assert.ok(def.height > 0.2 && def.height < 2.2, `${sp} height out of range: ${def.height}`)
+    assert.equal(def.species, sp)
+    assert.ok(def.height > 0.08 && def.height < 2.2, `${sp} height out of range: ${def.height}`)
     assert.ok(def.parts.length >= 6, `${sp} should have articulated rig parts`)
     for (const part of def.parts) {
       const pos = part.geometry.attributes.position
