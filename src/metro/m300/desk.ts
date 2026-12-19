@@ -1,3 +1,4 @@
+import {stockGeometry,type MetroStock} from '../stock.js';
 import * as T from 'three';
 import { batch } from '../../tram/geometry.js';
 
@@ -15,11 +16,11 @@ export interface DeskState {
   ready: boolean;
 }
 
-export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1]) {
-  // Right-hand CAF M300 combined traction/brake master controller (VETO forward, JARRUTUS back).
+export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1],stock:MetroStock='M300') {
+  const classic=stock!=='M300', {cabX,cabZ}=stockGeometry(stock).cab;
   const lever = new T.Group();
-  lever.name = 'M300 controller';
-  lever.position.set(0.56, 2.032, -10.06);
+  lever.name = stock+' controller';
+  lever.position.set(cabX+(classic?.516:.56), 2.032, classic?cabZ-.575:-10.06);
   body.add(lever);
   const kit = batch(lever, materials);
   kit.rod(0xadb4bd, [0, 0, 0], [0, 0.165, 0], 0.017, 'glow');
@@ -61,7 +62,7 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1])
   // Bay 1 (0..256, 0..206): TCMS Train Diagnostics screen
   rect(4, 4, 248, 198, '#16212c');
   rect(12, 12, 232, 22, '#223344');
-  label('M300 TCMS · 750V DC', 128, 23, 14, 220, cyan);
+  label(stock+' TCMS · 750V DC', 128, 23, 14, 220, cyan);
   // 4-car consist outline
   for (let i = 0; i < 4; i++) {
     rect(18 + i * 40, 56, 36, 26, '#293e52');
@@ -168,7 +169,7 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1])
   const positions: number[] = [],
     indices: number[] = [],
     uv: number[] = [];
-  const scaleX = M300_PANEL_WIDTH / 1024,
+  const scaleX = (classic?1.38:M300_PANEL_WIDTH) / 1024,
     scaleY = 0.00108;
   function quad(x: number, y: number, w: number, h: number, tw = w, th = h) {
     const n = positions.length / 3;
@@ -180,9 +181,9 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1])
     ]) {
       const dy = (103 - y - h * v) * scaleY;
       positions.push(
-        (x + w * u - 512) * scaleX,
-        2.138 + dy * Math.cos(0.32),
-        -10.376 + (n >= 4 ? 0.002 : 0) - dy * Math.sin(0.32),
+        cabX+(x + w * u - 512) * scaleX,
+        (classic?2.135:2.138) + dy * Math.cos(0.32),
+        (classic?cabZ-.654:-10.376) + (n >= 4 ? 0.002 : 0) - dy * Math.sin(0.32),
       );
       uv.push(0, 0);
     }
@@ -231,7 +232,7 @@ export function buildDesk(body: T.Group, materials: Parameters<typeof batch>[1])
   const coords = new T.Float32BufferAttribute(uv, 2);
   geometry.setAttribute('uv', coords);
   const panel = new T.Mesh(geometry, material);
-  panel.name = 'M300 instruments';
+  panel.name = stock+' instruments';
   body.add(panel);
 
   let stop: string | undefined,

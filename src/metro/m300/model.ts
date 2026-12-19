@@ -1,3 +1,4 @@
+import type {MetroStock,StockGeometry} from '../stock.js';
 import {m300CabLayout as cabLayout} from './cab-layout.js';
 import {M300_LEAF_TRAVEL} from './geometry.js';
 import * as T from 'three';
@@ -10,7 +11,7 @@ const orange = 0xff4c15,
   pane = 0x28414d,
   white = 0xfaffff;
 const sides = [-1, 1];
-export function finishes(near: boolean) {
+export function finishes(near: boolean,stock:MetroStock = 'M300') {
   const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas');
   if (canvas) {
     canvas.width = 768;
@@ -45,7 +46,7 @@ export function finishes(near: boolean) {
    mirroredStrip = position.x + (position.x - localEye.x) * path;
    float ambient = .81 + .13 * normal.y + .08 * normal.x;
    float pool = .92 + .08 * cos(position.z * 1.8);
-   vColor.rgb *= position.y > 3.15 || position.y < 1.65 && abs(position.z) > 10.95
+   vColor.rgb *= position.y > 3.15 || position.y < 1.65 && abs(position.z) > 10.67
     ? 1. : ambient * pool * (.76 + .24 * smoothstep(1.1, 2.45, position.y));
   `,
     );
@@ -62,14 +63,14 @@ export function finishes(near: boolean) {
       } else if (abs(y - 3.251) < .002 && x < .58) {
         outgoingLight *= .48 + .26 * x;
         outgoingLight += vec3(.36, .34, .3) * lamp * (1. - smoothstep(0., .076, abs(x - .46)));
-      } else if (y > 1.15 && y < 3.175) {
+      } else if (y > 1.15 && y < 3.175 && abs(liningPoint.z) < 10.67) {
         outgoingLight *= lamp * (.7 + .30 * smoothstep(1.15, 2.25, y));
       }
       #include <opaque_fragment>
       `,
     );
   };
-  const materials = { paint, glass, glow, print: new T.MeshBasicMaterial({ ...attrs, map }) };
+  const materials = { paint, glass, glow, print: new T.MeshBasicMaterial({ ...attrs, map, alphaTest: .39 }) };
   function setDestination(line: string, fi: string, sv: string) {
     const c = canvas?.getContext('2d');
     if (!c) return;
@@ -82,12 +83,19 @@ export function finishes(near: boolean) {
     c.font = 'bold 82px Arial';
     c.fillText(fi.toUpperCase(), 176, 53, 578);
     c.fillText(sv.toUpperCase(), 176, 146, 578);
-    c.fillStyle = '#ff4c15';
-    c.fillRect(0, 200, 768, 56);
+    if (stock === 'M300') {
+      c.fillStyle = '#ff4c15';
+      c.fillRect(0, 200, 768, 56);
+    } else c.clearRect(0, 200, 768, 56);
     c.fillStyle = 'white';
     c.font = 'bold 49px Arial';
     c.fillText('HSL  HRT', 8, 230);
-    c.fillText('309-D', 600, 230);
+    if (stock === 'M300') c.fillText('309-D', 600, 230);
+    else {
+      c.textAlign = 'center';
+      for (let i=0;i<4;i++) c.fillText(String((stock === 'M100' ? 147 : 205)+i),376+112*i,230);
+      c.textAlign = 'left';
+    }
     c.fillStyle = '#10100d';
     c.fillRect(0, 256, 768, 128);
     c.fillStyle = '#ffb51f';
@@ -116,7 +124,7 @@ export function finishes(near: boolean) {
   }
   return { materials, map, setDestination };
 }
-type Materials = ReturnType<typeof finishes>['materials'];
+export type Materials = ReturnType<typeof finishes>['materials'];
 
 function saloon({ box, rod, strip }: Batch, doors: number[], start: number, end: number) {
   const mid = (start + end) / 2,
@@ -404,6 +412,10 @@ function slidingDoors(body: T.Group, materials: Materials, near: boolean, doors:
         }
       }
   finish();
+  return doorMotion(moving, doors);
+}
+
+export function doorMotion(moving:T.Group, doors:number[], travel=M300_LEAF_TRAVEL, throwX=.077) {
   // Two relative morphs move the paired leaves, including their glass, in one draw per finish.
   const meshes: T.Mesh[] = [];
   for (const m of moving.children) {
@@ -417,7 +429,7 @@ function slidingDoors(body: T.Group, materials: Materials, near: boolean, doors:
         if (Math.sign(p.getX(i)) !== side) continue;
         const z = p.getZ(i),
           centre = doors.find((c) => Math.abs(c - z) < 0.7)!;
-        delta.setXYZ(i, side * 0.077, 0, Math.sign(z - centre) * M300_LEAF_TRAVEL);
+        delta.setXYZ(i, side * throwX, 0, Math.sign(z - centre) * travel);
       }
       return delta;
     });
@@ -559,10 +571,10 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
 // Opaque M300 cab/saloon leaf seen at both ends of unit 311. Its
 // pane was a legacy visual placeholder. Use the same near lining materials
 // as the retained seats, shell and cab instead of a QA mesh/material path.
-function cabPartition(body: T.Group, materials: Materials, cabEnd: number) {
-  const partition = new T.Group(), hinge = new T.Group(), l=cabLayout;
-  partition.name='M300 cab partition';
-  hinge.name='M300 saloon-swing cab leaf';
+export function cabPartition(body: T.Group, materials: Materials, cabEnd: number, l:StockGeometry['cab']=cabLayout, stock:MetroStock='M300') {
+  const partition = new T.Group(), hinge = new T.Group();
+  partition.name=stock+' cab partition';
+  hinge.name=stock+' saloon-swing cab leaf';
   if(cabEnd>0)partition.rotation.y=Math.PI;
   body.add(partition);partition.add(hinge);
   hinge.position.set(l.left,0,l.partitionZ);
