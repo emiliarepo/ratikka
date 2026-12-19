@@ -13,7 +13,7 @@ import {EastWalk} from '../web/metro/east-access/walk.js'
 import {siiliWorld,siiliLocal,siiliThresholds as limits,siiliStudyLevels as levels,SIILI_A,SIILI_B,SIILITIE} from '../web/metro/siilitie/survey.js'
 import {siiliASignedRoute,siiliASignedLanes} from '../web/metro/siilitie/a-belts.js'
 import {siiliAPath} from '../web/metro/siilitie/path.js'
-import {siiliTerrainTile} from '../web/metro/siilitie/surface.js'
+import {siiliApronY,siiliSillY,siiliTerrainTile} from '../web/metro/siilitie/surface.js'
 import {localSiiliAPreview,siiliASaveVersion,siiliASlot} from '../web/metro/siilitie/a-preview.js'
 import {siiliAReviewed,fitsSiiliAStageLeg,siiliAMountedMouth,siiliAThreshold,siiliAExitGate,siiliARouteDecision,validateSiiliAOwnership} from '../web/metro/siilitie/a-dispatch.js'
 import {doors as itisDoors,ITAKESKUS} from '../web/metro/itakeskus/layout.js'
@@ -25,7 +25,7 @@ import {isMetroSaveLike} from '../web/metro/journey.js'
 import {crossedStreetPortal} from '../web/metro/access/street-portal.js'
 import type {Point} from '../web/metro/stations/frame.js'
 
-import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
+import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {createSiilitieStudy} from '../web/metro/siilitie/model.js'
 import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {siiliBThreshold} from '../web/metro/siilitie/b-dispatch.js'
@@ -314,4 +314,19 @@ test('Siilitie A and B share a walkable hall, with two up belts, one down and a 
       model.dispose()
     }
   }finally{restore()}
+})
+
+test('Siilitie keeps the glass wings and cycle shelter obstacles out of the street approaches',()=>{
+  const model=withStationCanvas(()=>createSiilitieStudy('light'))
+  try{
+    const blocked=(s:number,z:number)=>model.streetBlocked(
+      siiliWorld([s,(s>35?siiliSillY:siiliApronY)(s,z,levels),z]))
+    for(const [s,z] of [[45.97,-.21],[45.97,2.52],[45.97,2.04],[10.45,-.49],[10.45,3.01],
+      [18.41,1.93],[15.2,3.4],[15.26,6.11],[27.49,-4],[47.06,-1.524]])assert.ok(blocked(s,z),[s,z].join())
+    for(const side of [-1,1]){
+      for(let s=45.6;s<48.8;s+=.065)assert.ok(!blocked(s,1.146+side*.66))
+      for(let s=10.16;s<12;s+=.065)assert.ok(!blocked(s,-1.268+side*.48))
+      for(let z=-8;z<9.5;z+=.065)assert.ok(!blocked(12+side*.61,z))
+    }
+  }finally{model.dispose()}
 })

@@ -3,7 +3,7 @@ import type {StationContact} from '../access/walk-surface.js'
 import type {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {siiliLiftCar,siiliLiftMotion} from './lift.js'
 import {siiliLiftViewFootprint,type createSiiliLiftView} from './lift-view.js'
-import {siiliPublicFloor} from './surface.js'
+import {bApron,siiliPublicFloor} from './surface.js'
 import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import {bend,line,join,surface,type XZ} from '../keilaniemi/geometry.js'
 import type {Point} from '../stations/frame.js'
@@ -129,5 +129,13 @@ export function siiliWalk(levels:SiiliLevels,probe:ReturnType<typeof eastMeshPro
     },
     ownsFloor:contains,
   }
-  return {contact,contains}
+  function streetBlocked(at:Point){
+    const [s,y,z]=siiliLocal(at)
+    const sweep=(ds:number,dz:number,dy=0)=>probe.body(
+      siiliWorld([s-ds,y+dy,z-dz]),siiliWorld([s+ds,y+dy,z+dz]))
+    const shoulder=.26,rackHeight=.66
+    if(sweep(shoulder,0)||sweep(0,shoulder))return true
+    return s<=bApron.end&&(sweep(shoulder,0,rackHeight-.31)||sweep(0,shoulder,rackHeight-.31))
+  }
+  return {contact,contains,streetBlocked}
 }
