@@ -55,6 +55,7 @@ export function createCentralEastStreetPortals(quality:'high'|'light',openL=fals
   const portals=registered.map(({door,label,entrance,apron,streetName}):StreetPortal=>({
     group,contact,contains,terrainCut,seaCut,fitTile,streetSight,entrance,station:centralStreetStation,
     label,surfaceKey:'12-0',streetName,streetStart:[...apron],streetMove,streetSurface,
+    streetStartBearing:label==='J'?Math.atan2(-door.outward[0],door.outward[1]):undefined,
     pavementApron:label==='J'?.62:['P','Q','R'].includes(label)?.30:undefined,
     threshold:{...door,outward:label==='R'?-1.6178204586376432:Math.atan2(door.outward[0],-door.outward[1])},facadeHalfWidth:1.64,
     update(clock){hall.update(clock);group.updateMatrixWorld(true)},

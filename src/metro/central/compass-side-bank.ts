@@ -136,7 +136,10 @@ export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top
 
 export const compassLiftGap=[.87,3.14] as const
 const aLiftX=-319.65,bLiftX=-315.7
-const bLift=inclinedLift({head:[bLiftX,4.2,-28.75],toe:[bLiftX,-4.2,-41.15],
+const head:Point=[bLiftX,4.2,-28.75],toe:Point=[bLiftX,-4.2,-41.15]
+const middle={y:-.8,side:1,label:'Asematunneli · Stationstunneln'} as const
+export const bMiddleZ=head[2]+(toe[2]-head[2])*(head[1]-middle.y)/(head[1]-toe[1])
+const bLift=inclinedLift({head,toe,middle,
   name:'Kaivotalo B',hint:'Vinohissi · Snedhiss',upper:'Kaivokatu',lower:'Kompassitaso'})
 export const bLiftWater=bLift.water
 

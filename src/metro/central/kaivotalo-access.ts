@@ -1,5 +1,8 @@
 import {northBalconySeam,southBalconyB} from './east-north-balcony.js'
-import {CanvasTexture,Group,SRGBColorSpace,type Mesh,type MeshBasicMaterial} from 'three'
+import {Group} from 'three'
+import {bMiddleZ} from './compass-side-bank.js'
+import {balconyTiles} from './paving.js'
+import {concourseSigns} from '../access/concourse-signs.js'
 import {escalatorHeight,escalatorSpeed,createEscalator} from '../escalator/index.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
@@ -8,7 +11,7 @@ import type {StationContact} from '../access/walk-surface.js'
 // This is HSL's B in the south Kaivokatu / Kaivotalo arcade, not the
 // existing more distant Kaivopiha approach to B. OSM node 2261292458 and
 // way 23648432 fix horizontal anchors. Deck levels and dimensions are
-// model fits, pending integration with the actual arcade pavement.
+// model fits, with a separate arcade to the public pavement.
 export const kaivotaloDoorId='n2261292458'
 const streetY=4.20
 export const kaivotaloFoot=[-308.981636,-.8,-37.687382] as const
@@ -26,10 +29,11 @@ export function kaivotaloLocal([x,y,z]:Point):Point{
   const a=x-kaivotaloFoot[0],b=z-kaivotaloFoot[2]
   return [a*tx+b*tz,y-kaivotaloFoot[1],-a*tz+b*tx]
 }
-const [threshold,,offset]=kaivotaloLocal(centralKaivotaloThreshold.point)
+const [threshold]=kaivotaloLocal(centralKaivotaloThreshold.point)
 const streetside=threshold+1.15
 const galleryY=kaivotaloFoot[1]
 export const kaivotaloStoneLane=-2.69
+export const kaivotaloFacade=2.58
 // Short walkway from west/high lip of the southern compass bank, not a
 // new passage underneath the neighboring buildings.
 const balcony=[
@@ -37,27 +41,30 @@ const balcony=[
   [-314.22,-310.0,-48.12,-40.87],
   [-314.22,-305.16,-40.87,-37.35],
 ] as const
-const inBalcony=(x:number,z:number,slop=0)=>
-  balcony.some(([a,b,c,d])=>x>=a-slop&&x<=b+slop&&z>=c-slop&&z<=d+slop)
-export function centralKaivotaloContains(p:Point){
+const middleLobby=[-314.675,-311.04,-37.35,-34.85] as const
+const withLift=[...balcony,middleLobby]
+const inBalcony=(x:number,z:number,lift:boolean,slop=0)=>
+  (lift?withLift:balcony).some(([a,b,c,d])=>x>=a-slop&&x<=b+slop&&z>=c-slop&&z<=d+slop)
+export function centralKaivotaloContains(p:Point,lift=false){
   const [x,y,z]=p,[s,h,d]=kaivotaloLocal(p)
   return y>=galleryY-.24&&y<=streetY+.23&&(
-    y<galleryY+.23&&inBalcony(x,z,.12)||
+    y<galleryY+.23&&inBalcony(x,z,lift,.12)||
     s>=-1.6&&s<=streetside&&d>=-3.63&&d<=3.02&&h>=-.24&&h<=rise+.23)
 }
 export function centralKaivotaloTerrainCut(x?:number,z?:number,size=0){
   // Follow the completed stair void, not the whole block or an off-axis
   // rectangle. The low run still showed a grass slice in the arcade view.
-  if(x!==undefined&&z!==undefined&&(x> -304.4||x+size< -317||z> -26.42||z+size< -38.8))return ''
+  if(x!==undefined&&z!==undefined&&(x> -301.29||x+size< -317||z> -23.55||z+size< -38.8))return ''
   return `{vec2 p=worldPos.xz-vec2(${kaivotaloFoot[0].toFixed(6)},${kaivotaloFoot[2].toFixed(6)});
     float s=dot(p,vec2(${tx.toFixed(7)},${tz.toFixed(7)})),d=dot(p,vec2(${(-tz).toFixed(7)},${tx.toFixed(7)}));
-    if(worldPos.x > -316.71 && worldPos.x < -310.58 && worldPos.z > -27.8 && worldPos.z < -26.24 || worldPos.x > -316.71 && worldPos.x < -314.69 && worldPos.z > -34. && worldPos.z < -27.77)discard;
-    if(s > -.40 && s < ${(kaivotaloRun+.17).toFixed(7)} && d > -3.60 && d < 3.03)discard;
+    if(worldPos.x > -316.71 && worldPos.x < -310.58 && worldPos.z > -27.8 && worldPos.z < -26.24 || worldPos.x > -316.71 && worldPos.x < -314.69 && worldPos.z > -34.7 && worldPos.z < -27.77)discard;
+    if(worldPos.x > -304.70 && worldPos.x < -301.30 && worldPos.z > -36.38 && worldPos.z < -23.55)discard;
+    if(s > ${kaivotaloFacade} && s < ${(kaivotaloRun+.17).toFixed(7)} && d > -3.60 && d < 1.94)discard;
   }`
 }
-export function centralKaivotaloSeaCut(){
+export function centralKaivotaloSeaCut(lift=false){
   // B's dry lower gallery crosses the elevation of the infinite sea plane.
-  const rects=balcony.map(([a,b,c,d])=>`(vSurface.x >= ${a.toFixed(6)} && vSurface.x <= ${b.toFixed(6)}
+  const rects=(lift?withLift:balcony).map(([a,b,c,d])=>`(vSurface.x >= ${a.toFixed(6)} && vSurface.x <= ${b.toFixed(6)}
     && vSurface.z >= ${c.toFixed(6)} && vSurface.z <= ${d.toFixed(6)})`).join(' || ')
   return `{vec2 p=vSurface.xz-vec2(${kaivotaloFoot[0].toFixed(6)},${kaivotaloFoot[2].toFixed(6)});
     float s=dot(p,vec2(${tx.toFixed(7)},${tz.toFixed(7)})),d=dot(p,vec2(${(-tz).toFixed(7)},${tx.toFixed(7)}));
@@ -71,6 +78,8 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
   belt.group.position.set(...kaivotaloFoot)
   belt.group.rotation.y=Math.atan2(-tz,tx)
   group.add(belt.group)
+  const tiles=balconyTiles(),signs=concourseSigns(gallery,'Rautatientori','Järnvägstorget')
+  signs.hanging([-312.08,-41.34],[0,1],galleryY,3.54,['B','Kaivopiha','Brunnsgården','↑'],'platform',2.8)
   const stone=0x9d9790,steel=0xaeb0ae,soffit=0xd9d8d1,light=0xfcf7e8,trim=0x575958
   const slab=(a:number,b:number,l:number,r:number,y:number,color=stone)=>
     g.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],color)
@@ -85,22 +94,19 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
     g.quad([s,y-rise/n,-3.52],[s,y-rise/n,-1.92],[s,y,-1.92],[s,y,-3.52],0x7d7770)
     slab(s,s+.023,-3.52,-1.92,y+.001,0x57514d)
   }
-  for(const d of [-3.6,1.93])for(let i=0;i<20;i++){
-    const a=kaivotaloRun*i/20,b=kaivotaloRun*(i+1)/20
-    const u=escalatorHeight(a,kaivotaloRun,rise),v=escalatorHeight(b,kaivotaloRun,rise)
-    const shade=i%3===0?0xa9acab:steel
-    g.quad([a,u-.19,d],[b,v-.19,d],[b,v+2.72,d],[a,u+2.72,d],shade,[.56,.60,.92,.89])
-    if(d<0){
-      const rail=d+.13
-      g.quad([a,u+.98,rail],[b,v+.98,rail],[b,v+1.037,rail],[a,u+1.037,rail],0x686b68)
-    }
-  }
+  const lowerCeiling=3.68
   for(let i=0;i<20;i++){
     const a=kaivotaloRun*i/20,b=kaivotaloRun*(i+1)/20
     const u=escalatorHeight(a,kaivotaloRun,rise),v=escalatorHeight(b,kaivotaloRun,rise)
-    g.quad([a,u+2.72,-3.6],[b,v+2.72,-3.6],[b,v+2.72,1.93],[a,u+2.72,1.93],soffit)
+    const h=Math.max(lowerCeiling,u+2.72),k=Math.max(lowerCeiling,v+2.72)
+    const shade=i%3===0?0xa9acab:steel
+    for(const d of [-3.6,1.93])
+      g.quad([a,u-.19,d],[b,v-.19,d],[b,k,d],[a,h,d],shade,[.56,.60,.92,.89])
+    g.quad([a,u+.98,-3.47],[b,v+.98,-3.47],[b,v+1.037,-3.47],[a,u+1.037,-3.47],0x686b68)
+    g.quad([a,h,-3.6],[b,k,-3.6],[b,k,1.93],[a,h,1.93],soffit)
     for(const d of [-2.7,-.85,.85])
-      g.quad([a,u+2.702,d-.052],[b,v+2.702,d-.052],[b,v+2.702,d+.052],[a,u+2.702,d+.052],light)
+      g.quad([a,h-.018,d-.052],[b,k-.018,d-.052],[b,k-.018,d+.052],[a,h-.018,d+.052],light)
+    g.box(a,h-.025,-.835,.028,.023,5.53,0xaaa9a1)
   }
   // The actual doorway set back within the arcade has a clear opening and
   // fixed adjacent glazed panels. No opaque proxy board backs the threshold.
@@ -108,6 +114,8 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
   const doorWorld=([x,y,z]:Point):Point=>[ox+x*tz-z*tx,oy+y,oz-x*tx-z*tz]
   const door=new Batch(doorWorld),glass=new Batch(doorWorld)
   door.box(0,2.34,.04,5.36,.54,.27,trim)
+  const [sx,,sz]=doorWorld([0,0,-.156])
+  signs.face([sx,sz],[-tx,-tz],oy+2.357,2.94,.389,{letter:'B',fascia:true})
   door.box(0,2.49,-.109,5.18,.27,.078,0xc41f23)
   door.box(0,2.37,-.115,5.18,.11,.08,0xebebe3)
   for(const k of [-1,1]){
@@ -128,43 +136,43 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
 
   // Assemble the rectangular gallery union with walls only on exterior
   // edges. Its north end opens at the physically correct high side bank.
-  const xs=[...new Set(balcony.flatMap(r=>[r[0],r[1]]))].sort((a,b)=>a-b)
-  const zs=[...new Set([...balcony.flatMap(r=>[r[2],r[3]]),...sharedWestBalcony?[-50.91,-48.79]:[],...openSouth?[southBalconyB.north[2],southBalconyB.south[2]]:[]])].sort((a,b)=>a-b)
+  const rooms=sharedWestBalcony?withLift:balcony
+  const inside=(x:number,z:number)=>inBalcony(x,z,sharedWestBalcony)
+  const xs=[...new Set([...rooms.flatMap(r=>[r[0],r[1]]),-310.89,-305.37])].sort((a,b)=>a-b)
+  const zs=[...new Set([...rooms.flatMap(r=>[r[2],r[3]]),...sharedWestBalcony?[-50.91,-48.79,bMiddleZ-.58,bMiddleZ+.58]:[],...openSouth?[southBalconyB.north[2],southBalconyB.south[2]]:[]])].sort((a,b)=>a-b)
   for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
     const a=xs[i],b=xs[i+1],c=zs[j],d=zs[j+1],x=(a+b)/2,z=(c+d)/2
-    if(!inBalcony(x,z))continue
-    for(const [y,color] of [[galleryY,stone],[galleryY+2.8,soffit]])
-      gallery.quad([a,y,c],[b,y,c],[b,y,d],[a,y,d],color)
+    if(!inside(x,z))continue
+    const flight=x>-310.89&&z>-40.87
+    const roof=galleryY+(flight?lowerCeiling+.01:2.8)
+    tiles.floor.quad([a,galleryY,c],[b,galleryY,c],[b,galleryY,d],[a,galleryY,d],0xe2dfd8)
+    gallery.quad([a,roof,c],[b,roof,c],[b,roof,d],[a,roof,d],soffit)
     const wall=(l:number,m:number,n:number,o:number)=>
-      gallery.quad([l,galleryY-.04,m],[n,galleryY-.04,o],[n,galleryY+2.8,o],[l,galleryY+2.8,m],0x998e84)
-    if(!inBalcony(a-.01,z)&&!(sharedWestBalcony&&a===-314.22&&z>-50.91&&z<-48.79))wall(a,c,a,d)
-    if(!inBalcony(b+.01,z)&&!(openSouth&&b===-310&&z>southBalconyB.north[2]&&z<southBalconyB.south[2])&&!(b===-311.85&&z<-48.12))wall(b,d,b,c)
-    if(!inBalcony(x,c-.01))wall(b,c,a,c)
-    if(!inBalcony(x,d+.01)&&d!==-37.35)wall(a,d,b,d)
-    if(b-a>.9&&d-c>.9)gallery.box(x,galleryY+2.74,z,Math.min(b-a-.2,.78),.038,.46,light)
+      gallery.quad([l,galleryY-.04,m],[n,galleryY-.04,o],[n,roof,o],[l,roof,m],0x998e84)
+    if(flight&&a===-310.89)
+      gallery.quad([a,galleryY+2.8,c],[a,galleryY+2.8,d],[a,roof,d],[a,roof,c],soffit)
+    if(flight&&inside(x,c-.01))
+      gallery.quad([a,galleryY+2.8,c],[b,galleryY+2.8,c],[b,roof,c],[a,roof,c],soffit)
+    const liftDoor=sharedWestBalcony&&a===middleLobby[0]&&Math.abs(z-bMiddleZ)<.58
+    if(liftDoor)gallery.box(a,galleryY+2.47,z,.025,.33,d-c,0x998e84)
+    if(!inside(a-.01,z)&&!liftDoor&&!(sharedWestBalcony&&a===-314.22&&z>-50.91&&z<-48.79))wall(a,c,a,d)
+    if(!inside(b+.01,z)&&!(openSouth&&b===-310&&z>southBalconyB.north[2]&&z<southBalconyB.south[2])&&!(b===-311.85&&z<-48.12))wall(b,d,b,c)
+    if(!inside(x,c-.01))wall(b,c,a,c)
+    if(!inside(x,d+.01)&&!(d===-37.35&&x>-310.89&&x<-305.37))wall(a,d,b,d)
+    if(flight){
+      for(const u of [-309.92,-308.2,-306.35])if(u>a&&u<b)
+        gallery.box(u,roof-.045,z,.104,.04,d-c,light)
+    }else if(b-a>.9&&d-c>.9)gallery.box(x,roof-.06,z,Math.min(b-a-.2,.78),.038,.46,light)
   }
 
-  const disposers=[g.finish(group),gallery.finish(group),door.finish(group),glass.finish(group)]
-  const glazing=(group.children.at(-1) as Mesh).material as MeshBasicMaterial
-  glazing.transparent=true;glazing.opacity=.30;glazing.depthWrite=false
+  if(sharedWestBalcony)
+    signs.face([-312.72,-34.86],[0,1],galleryY+2.24,2.6,.38,['B','Kaivokatu','Brunnsgatan','→'])
+  const disposers=[g.finish(group),gallery.finish(group),door.finish(group),glass.finish(group,.30),
+    tiles.finish(group),signs.finish(group)]
   const probe=eastMeshProbe(group)
-  if(typeof document!=='undefined'){
-    const c=document.createElement('canvas');c.width=1024;c.height=64
-    const ctx=c.getContext('2d')
-    if(ctx){
-      ctx.fillStyle='#be2721';ctx.fillRect(0,0,1024,64)
-      ctx.fillStyle='#f9f8ef';ctx.font='bold 34px sans-serif';ctx.fillText('M',12,45)
-      ctx.font='italic 29px sans-serif'
-      ctx.fillText('Rautatientori / Järnvägstorget / Central Railway Station',69,44)
-      const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace
-      const sign=new Batch(doorWorld,t)
-      sign.quad([2.57,2.496,-.151],[-2.57,2.496,-.151],[-2.57,2.758,-.151],[2.57,2.758,-.151],0xffffff)
-      disposers.push(sign.finish(group),()=>t.dispose())
-    }
-  }
   const contact:StationContact={
     floor(from,x,z){
-      if(!centralKaivotaloContains([x,from[1],z]))return
+      if(!centralKaivotaloContains([x,from[1],z],sharedWestBalcony))return
       const [s,,d]=kaivotaloLocal([x,from[1],z]),[,,old]=kaivotaloLocal(from)
       if(s>0&&s<kaivotaloRun&&d>=-1.8&&d<1.8){
         if(Math.abs(Math.abs(d)-.9)>.52||Math.abs(old)<1.8&&Math.sign(d)!==Math.sign(old))return
@@ -173,7 +181,10 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
       }
       if(s>0&&s<kaivotaloRun&&d<-1.8&&d>=-1.92)return
       if(sharedWestBalcony&&s>=kaivotaloRun&&s<threshold&&d>1.91&&d<=2.25&&Math.abs(from[1]-streetY)<.18)return streetY
-      return probe.contact(from,x,z,openSouth?(_,u,v)=>northBalconySeam(u,v,southBalconyB,true):undefined)
+      return probe.contact(from,x,z,(_,u,v)=>{
+        if(sharedWestBalcony&&u<middleLobby[0]&&u>=middleLobby[0]-.2&&Math.abs(v-bMiddleZ)<.58)return galleryY
+        if(openSouth)return northBalconySeam(u,v,southBalconyB,true)
+      })
     },
     obstructed(from,to){return probe.body(from,to,false)},
     carry(p){

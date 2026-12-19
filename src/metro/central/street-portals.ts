@@ -46,8 +46,8 @@ export function createCentralStreetPortals(quality:'light'|'high',includeKaivota
   const second:StreetPortal={group,contact,station,entrance:kaivotaloDoorId,label:'B',surfaceKey:'12-0',
     streetName:'Kaivokatu / Brunnsgatan',streetStart:[...kaivotaloArcadeStart],streetStartBearing:Math.PI,
     threshold:{...b,outward:Math.atan2(b.outward[0],-b.outward[1])},facadeHalfWidth:2.6,
-    contains:p=>centralKaivotaloContains(p)||centralKaivotaloArcadeContains(p),
-    terrainCut:centralKaivotaloTerrainCut,seaCut:centralKaivotaloSeaCut,fitTile:cutKaivotaloArcade,
+    contains:p=>centralKaivotaloContains(p,openBalcony)||centralKaivotaloArcadeContains(p),
+    terrainCut:centralKaivotaloTerrainCut,seaCut:()=>centralKaivotaloSeaCut(openBalcony),fitTile:cutKaivotaloArcade,
     update(clock){upper.update(clock);group.updateMatrixWorld(true)},
     dispose(){upper.dispose();arcade.dispose();group.removeFromParent();group.clear()},
     streetSurface(x,z,near){
@@ -67,7 +67,7 @@ export function createCentralStreetPortals(quality:'light'|'high',includeKaivota
   if(!openBalcony)return withEast([first,second])
   const o=centralOThreshold,stairs=createCentralTramIslandAccess(includeSokos)
   const third:StreetPortal={...stairs,station,entrance:centralOId,label:'O',surfaceKey:'12-0',
-    streetName:'Kaivokatu tram island',streetStart:[...centralOApron],
+    streetName:'Kaivokatu tram island',streetStart:[...centralOApron],streetStartBearing:Math.atan2(-o.outward[0],o.outward[1]),
     threshold:{...o,outward:Math.atan2(o.outward[0],-o.outward[1])},
     contains:centralOContains,terrainCut:centralOTerrainCut,seaCut:centralOSeaCut,
     facadeHalfWidth:1.28,update(){},

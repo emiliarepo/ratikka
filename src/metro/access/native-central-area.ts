@@ -1,5 +1,7 @@
 import type {Scene} from 'three'
 import type {MetroData} from '../data.js'
+import {kaivotaloDoorId} from '../central/kaivotalo-access.js'
+import {centralOId} from '../central/tram-island-access.js'
 import {createCentralStreetPortals} from '../central/street-portals.js'
 import {centralCompassNativeOrigin,centralQNativeOrigin,centralRailwayNativeOrigin} from '../central/railway-native-depth.js'
 import {createUniversityPublicPortals} from '../central/university-public-portal.js'
@@ -107,7 +109,7 @@ export const centralWesternDoors=[
 export const centralK1AdditionalDoors=[
   ...centralWesternDoors,
   central('n315279614','J',[-250.507029382238,4.15,-98.05218507507816],3.089592653589793,.77,'central-railway-depth'),
-  central('n315279616','J',[-242.71757260617696,4.15,-98.45760230938983],3.089592653589793,.77,undefined,'geometry-only'),
+  central('n315279616','J',[-242.71757260617696,4.15,-98.45760230938983],3.089592653589793,.77,'central-railway-depth'),
   central('central-citycenter-r','R',[-269.2,4.1095,-42.25],-1.6178204586376432,1.08,'central-west-depth'),
   central('central-citycenter-p','P',[-188.9,3.08,-39.55],Math.PI/2,1.46,'central-west-depth'),
   central('n4733960685','Q',[-217.48,3.707,-44.22],1.5238570278840915,1.08,'central-west-depth'),
@@ -123,8 +125,16 @@ export function mountedCentralK1Additional(registry:StreetPortals,scene:Scene,da
     return !!centralCompassNativeOrigin(scene,doors,'n189437356',true)&&doors.includes(portal)&&
       centralWesternDoors.every(d=>ownsNativeStreetRenderer(registry,scene,data,doors.find(p=>p.entrance===d.entrance),'central-west-depth'))
   }
-  if(portal.entrance==='n315279614')return centralRailwayNativeOrigin(scene,doors,portal.entrance,true)===portal&&
-    ownsNativeStreetRenderer(registry,scene,data,portal,'central-railway-depth')
+  if(portal.entrance===kaivotaloDoorId||portal.entrance===centralOId){
+    const a=centralCompassNativeOrigin(scene,doors,'n189437356',true)
+    const b=doors.find(d=>d.entrance===kaivotaloDoorId)
+    const o=doors.find(d=>d.entrance===centralOId&&d.label==='O')
+    return !!a&&!!b&&!!o&&(portal===b||portal===o)&&o.group!==a.group&&o.group!==b.group&&
+      o.contact!==a.contact&&o.contact!==b.contact&&[a,b,o].every(d=>
+        ownsNativeStreetRenderer(registry,scene,data,d,'central-west-depth'))
+  }
+  if(portal.label==='J')return centralRailwayNativeOrigin(scene,doors,portal.entrance,true)===portal&&
+    doors.filter(d=>d.label==='J').every(d=>ownsNativeStreetRenderer(registry,scene,data,d,'central-railway-depth'))
   return centralQNativeOrigin(scene,doors,portal.entrance,true)===portal&&
     ownsNativeStreetRenderer(registry,scene,data,portal,'central-west-depth')
 }

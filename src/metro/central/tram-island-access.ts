@@ -1,4 +1,7 @@
-import {Group,type Mesh,type MeshBasicMaterial} from 'three'
+import {Group} from 'three'
+import {concourseSigns} from '../access/concourse-signs.js'
+import {passageFinish} from '../access/passage-finish.js'
+import {balconyTiles} from './paving.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
 import type {StationContact} from '../access/walk-surface.js'
@@ -52,7 +55,7 @@ export function centralOTerrainCut(x?:number,z?:number,size=0){
   // Cut only the open stair well between its granite shoulders, not the
   // nearby track, boarding edge or the covered lower flight. This is
   // intentionally independent of the later shared balcony footprint.
-  const a=upperFoot-.14,b=run-.08
+  const a=upperFoot-.14,b=run+1.19
   if(x!==undefined&&z!==undefined&&(x>oStreet[0]+2||x+size< -328.33||z> -49.9||z+size< -53.1))return ''
   const x0=oFoot[0],z0=oFoot[2]
   return `{vec2 cO=worldPos.xz-vec2(${x0},${z0});float o=dot(cO,vec2(${tx},${tz}));float w=dot(cO,vec2(${-tz},${tx}));if(o>${a}&&o<${b}&&abs(w)<${half})discard;}`
@@ -73,11 +76,13 @@ export function createCentralTramIslandAccess(openSokos=false){
   const group=new Group(),g=new Batch(centralOWorld),t=new Batch(p=>p)
   group.name='Rautatientori · real O tram-island stairs and shared west balcony'
   const granite=0x9a7466,shadow=0x73584e,nose=0x524c46,bronze=0x706041,stone=0xb3a99d,light=0xffefcf
+  const tiles=balconyTiles(),signs=concourseSigns(t,'Rautatientori','Järnvägstorget')
+  const shop=passageFinish(t,{stone,walls:granite,ceiling:shadow,way:bronze},2.74)
   const slab=(a:number,b:number,y:number,color=granite)=>
     g.quad([a,y,-half],[b,y,-half],[b,y,half],[a,y,half],color)
   slab(-1.39,.009,0,stone)
   slab(lowerHead-.009,upperFoot+.008,landingY)
-  slab(run-.008,run+1.22,topY,stone)
+  g.box(run+.61,topY-.10,0,1.22,.094,2*half,stone)
   const flight=(a:number,b:number,u:number,v:number)=>{
     const count=Math.ceil((v-u)/.173),step=(b-a)/count,dh=(v-u)/count
     for(let i=0;i<count;i++){
@@ -96,35 +101,48 @@ export function createCentralTramIslandAccess(openSokos=false){
   for(const d of [-half,half])for(let i=0;i<n;i++){
     const a=upperFoot+(run-upperFoot)*i/n,b=upperFoot+(run-upperFoot)*(i+1)/n
     const u=landingY+(topY-landingY)*i/n,v=landingY+(topY-landingY)*(i+1)/n
-    const crown=topY+1.02,dir=Math.sign(d)
+    const crown=topY+.79,dir=Math.sign(d)
     g.quad([a,u-.19,d],[b,v-.19,d],[b,crown-.07,d],[a,crown-.07,d],granite,[.55,.59,.9,.98])
     g.quad([a,u-.19,d+dir*.14],[b,v-.19,d+dir*.14],[b,crown-.07,d+dir*.14],[a,crown-.07,d+dir*.14],
       shadow,[.63,.67,.95,.94])
     g.box((a+b)/2,crown-.08,d+dir*.065,b-a,.08,.19,bronze)
+    if(i%2===0)g.box(a+.06,crown,d+dir*.065,.054,.21,.054,bronze)
+    g.box((a+b)/2,crown+.21,d+dir*.065,b-a,.074,.098,bronze)
+    if(i===n-1){
+      g.box(b-.031,crown,d+dir*.065,.062,.21,.062,bronze)
+      g.box(b,topY-.08,d+dir*.07,.075,.79,.142,granite)
+      g.box(b+.025,topY-.04,d+dir*.07,.061,.2,.148,shadow)
+      g.box(b-.015,topY+.98,d,.034,.07,.17,0x777a76)
+    }
+    g.box(a,u,d-dir*.003,.012,crown-u-.08,.009,shadow)
     const inset=d-dir*.075
     g.quad([a,u+1.02,inset],[b,v+1.02,inset],[b,v+1.074,inset],[a,u+1.074,inset],0x777a76)
   }
-  // The roof plate over the lower flight meets the open well without
-  // capping the street view. Tile seams stop at the two comb edges.
-  for(const d of [-half,half])
-    g.quad([-.02,-.16,d],[upperFoot,landingY-.13,d],[upperFoot,landingY+2.55,d],
-      [-.02,2.55,d],granite,[.6,.6,1,1])
-  g.quad([-.02,2.61,-half],[upperFoot,landingY+2.61,-half],
-    [upperFoot,landingY+2.61,half],[-.02,2.61,half],0xc3b7a4)
-  g.box(upperFoot-.39,landingY+2.56,0,.47,.048,.29,light)
-  g.box(.39,2.58,0,.41,.043,.31,light)
-
-  // Build a single floor union with solid perimeter but open documented
-  // apertures. The west port is closed explicitly in this fixture until
-  // the later Sokos/Forum continuation is connected by the city runtime.
+  g.box(upperFoot-.07,landingY+2.55,0,.14,topY-landingY-1.82,half*2+.28,granite)
+  g.box(upperFoot-.07,topY+.73,0,.18,.06,half*2+.28,bronze)
+  g.box(upperFoot-.07,topY+1,0,.098,.074,half*2+.28,bronze)
+  const [x,,z]=centralOWorld([upperFoot+.013,0,0])
+  signs.face([x,z],[-tx,-tz],balconyY+landingY+2.59,2.18,.32,{letter:'O',fascia:true})
+  for(const [a,b,u,v] of [[-.28,lowerHead,0,landingY],[lowerHead,upperFoot,landingY,landingY]]){
+    for(const d of [-half,half]){
+      g.quad([a,u-.19,d],[b,v-.19,d],[b,v+2.62,d],[a,u+2.62,d],granite,[.55,.59,.9,.98])
+      const inset=d-Math.sign(d)*.075
+      g.quad([a,u+1.02,inset],[b,v+1.02,inset],[b,v+1.074,inset],[a,u+1.074,inset],0x999994)
+    }
+    g.quad([a,u+2.61,-half],[b,v+2.61,-half],[b,v+2.61,half],[a,u+2.61,half],0x706961)
+    for(const d of [-.7,.7])
+      g.quad([a,u+2.59,d],[b,v+2.59,d],[b,v+2.59,d+.09],[a,u+2.59,d+.09],light)
+  }
   const xs=[...new Set(rooms.flatMap(r=>[r[0],r[1]]))].sort((a,b)=>a-b)
   const zs=[...new Set(rooms.flatMap(r=>[r[2],r[3]]))].sort((a,b)=>a-b)
   for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
     const a=xs[i],b=xs[i+1],c=zs[j],d=zs[j+1],x=(a+b)/2,z=(c+d)/2
     if(!inside(x,z))continue
-    for(const [h,color] of [[balconyY,stone],[balconyY+2.74,0xa29685]])
-      t.quad([a,h,c],[b,h,c],[b,h,d],[a,h,d],color)
+    const roof=balconyY+2.74
+    tiles.floor.quad([a,balconyY,c],[b,balconyY,c],[b,balconyY,d],[a,balconyY,d],0xe4e1df)
+    t.quad([a,roof,c],[b,roof,c],[b,roof,d],[a,roof,d],0x6a6561)
     const panel=(l:number,m:number,n:number,o:number)=>{
+      if(m===-60.16&&o===m&&Math.abs(n-l)>.5)return shop.wall([l,m],[n,o],balconyY,balconyY,'shop')
       t.quad([l,balconyY-.08,m],[n,balconyY-.08,o],[n,balconyY+.21,o],[l,balconyY+.21,m],shadow)
       t.quad([l,balconyY+.21,m],[n,balconyY+.21,o],[n,balconyY+2.51,o],[l,balconyY+2.51,m],granite,[.82,.81,.93,.97])
       t.quad([l,balconyY+2.51,m],[n,balconyY+2.51,o],[n,balconyY+2.74,o],[l,balconyY+2.74,m],0xc3b7a4)
@@ -134,9 +152,12 @@ export function createCentralTramIslandAccess(openSokos=false){
       panel(b,d,b,c)
     if(!inside(x,c-.01)&&!(c===-73.12&&x>=-317.14&&x<=-314.11))panel(b,c,a,c)
     if(!inside(x,d+.01))panel(a,d,b,d)
-    if(b-a>.6&&d-c>.6){
-      const size=Math.min(.91,b-a-.18),v=Math.min(.47,d-c-.18)
-      t.box(x,balconyY+2.66,z,size,.05,v,light)
+    const nx=Math.ceil((b-a)/1.66),nz=Math.ceil((d-c)/1.66),w=(b-a)/nx,len=(d-c)/nz
+    for(let k=0;k<nx;k++)for(let j=0;j<nz;j++){
+      const u=a+w*k,v=c+len*j
+      if(w>.45)t.box(u+.06,roof-.09,v+len/2,.12,.09,len,0xcac1b2)
+      if(len>.45)t.box(u+w/2,roof-.09,v+.06,w,.09,.12,0xcac1b2)
+      if(w>.5&&len>.5)t.box(u+w/2,roof-.073,v+.22,w-.27,.07,.14,light)
     }
   }
 
@@ -145,18 +166,20 @@ export function createCentralTramIslandAccess(openSokos=false){
   // side leaves, not a transfer plane that lets one cross the glazing.
   const leafZ=-53.086,leafX=-334.85
   t.box(leafX,balconyY+2.38,leafZ,2.86,.34,.15,bronze)
+  signs.face([leafX,leafZ-.079],[0,1],balconyY+2.4,2.6,.295,['O','Kaivokatu','Brunnsgatan','↑'])
+  signs.hanging([-334.85,-55.65],[0,-1],balconyY,2.39,'platform',['O','Kaivokatu','Brunnsgatan','↑'],2.74)
+  signs.hanging([-321.2,-58.24],[1,0],balconyY,2.96,'platform',['O','Kaivokatu','Brunnsgatan','↑'],2.74)
   const glazing=new Batch(p=>p)
   for(const k of [-1,1]){
     const x=leafX+k*.642
     t.box(x,balconyY,leafZ,.078,2.39,.111,bronze)
     t.box(leafX+k*1.35,balconyY,leafZ,.074,2.38,.12,bronze)
     t.box(leafX+k*.99,balconyY,leafZ,.66,.15,.11,bronze)
+    t.box(x+k*.113,balconyY+.9,leafZ,.031,.32,.18,0xa9a79c)
     glazing.quad([leafX+k*.689,balconyY+.153,leafZ],[leafX+k*1.309,balconyY+.153,leafZ],
       [leafX+k*1.309,balconyY+2.38,leafZ],[leafX+k*.689,balconyY+2.38,leafZ],0x8c9797)
   }
-  const disposers=[g.finish(group),t.finish(group),glazing.finish(group)]
-  const pane=(group.children.at(-1) as Mesh).material as MeshBasicMaterial
-  pane.transparent=true;pane.opacity=.35;pane.depthWrite=false
+  const disposers=[g.finish(group),t.finish(group),tiles.finish(group),shop.disposeWith(group),glazing.finish(group,.35),signs.finish(group)]
   const probe=eastMeshProbe(group)
   const contact:StationContact={
     floor(from,x,z){
