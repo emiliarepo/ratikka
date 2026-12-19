@@ -10,30 +10,21 @@ import {concourseSigns} from '../access/concourse-signs.js'
 import {exitBanks} from '../stations/wayfinding.js'
 import {joinStationContact,type StreetPortal} from '../access/street-portal.js'
 import {Batch,stationFrame,type Point,type Station} from '../stations/frame.js'
+import {KOIVUSAARI,sotkatieShaftHead,sotkatieShaftRun,sotkatieShaftRise,sotkatieWorld,sotkatieLocal,
+  sotkatieApronEnd as apronEnd,sotkatieDeck as bottom,sotkatieAxis} from './layout.js'
 
-export const koivusaariStation='1000119',sotkatieDoor='n4107592801'
+export {sotkatieShaftHead,sotkatieShaftRun,sotkatieShaftRise,sotkatieWorld,sotkatieLocal}
+export const koivusaariStation=KOIVUSAARI,sotkatieDoor='n4107592801'
 export const sotkatieShell='bw92137700'
 export function localKoivusaariStreet(host=globalThis.location?.hostname,search=globalThis.location?.search){
   if(host!=='localhost'&&host!=='127.0.0.1'&&host!=='[::1]')return false
   const flags=new URLSearchParams(search)
   return flags.has('qa')&&flags.has('koivusaari-street')
 }
-// 489577771 fixes the shaft azimuth and lower lip. Extend its upper
-// end along the same tangent for the 2013 section's ~30° incline.
-// HSL: one uninterrupted shaft discharges to the east of the island.
-export const sotkatieShaftHead:Point=[-5017.324287,.34,725.395281]
-export const sotkatieShaftRun=54.7,sotkatieShaftRise=30.34
-const dirX=38.883/Math.hypot(38.883,12.82),dirZ=12.82/Math.hypot(38.883,12.82)
+const [dirX,dirZ]=sotkatieAxis
 const bx=dirZ,bz=-dirX
-export function sotkatieWorld([s,h,d]:Point):Point{
-  return [sotkatieShaftHead[0]+s*dirX+d*bx,sotkatieShaftHead[1]+h,sotkatieShaftHead[2]+s*dirZ+d*bz]
-}
-export function sotkatieLocal([x,y,z]:Point):Point{
-  const a=x-sotkatieShaftHead[0],b=z-sotkatieShaftHead[2]
-  return [a*dirX+b*dirZ,y-sotkatieShaftHead[1],a*bx+b*bz]
-}
 const rise=sotkatieShaftRise,run=sotkatieShaftRun
-const floor=-rise,bottom=-run-5.22,edge=2.15,well=-3.68,apronEnd=bottom-1.1
+const floor=-rise,edge=2.15,well=-3.68
 const upper=-10,lower=-run,liftToe=upper-rise-2*inclineCarEnd,liftWall=well-4*inclineHalf-.12,liftBack=-14
 const opening=-11,wallReturn=-7.126
 export const sotkatieLifts=[well-inclineHalf-.04,liftWall+inclineHalf+.04].map((d,i)=>({
