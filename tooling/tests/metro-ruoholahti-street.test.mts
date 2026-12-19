@@ -1,5 +1,6 @@
 import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {harbourLiftCentre,harbourLiftDoors} from '../web/metro/west/ruoholahti-lifts.js'
+import {boreDrawPlan} from '../web/metro/bore/index.js'
 import {ruoholahtiWestPublic} from '../web/metro/access/native-ruoholahti-area.js'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -27,7 +28,7 @@ for(const quality of ['light','high'] as const)for(const hz of [15,60]){
     try{
       for(const [index,door] of doors.entries())for(const reverse of [false,true]){
         const {threshold:t}=door,d=reverse?-.9:.9
-        const a=[at(t,.94),at(t,-.58),index?H(-14.17,4.2):H(-16.09,-.7),H(-14.10,-.66),H(-11,-.57),H(-5.83,d),H(-1.15,d),
+        const a=[at(t,.94),at(t,-.58),index?H(-14.17,4.2):H(-16.09,-.7),H(-14.10,-.66),H(-11,-.57),F(-5.83,d),F(-1.15,d),
           ...Array.from({length:Math.ceil(R/1.8)+1},(_,j)=>F(Math.min(j*1.8,R),d)),F(R+1.04,d),join]
         if(reverse)a.reverse()
         const walker=new StationWalkSurface(door.contact,{x:0,z:0}),p=pose(a[0]),dt=1/hz
@@ -112,6 +113,20 @@ test('Only the exact lower office shell is cut; source and roof keep their ident
   }finally{a.dispose()}
 })
 
+test('Both rail tunnels start beyond the lift doors and meet the 135 m platform', {skip:!geometryDir},()=>{
+  const {data}=geometry(['-10_3'])
+  const plans=boreDrawPlan(data.directions,data.stations),frame=stationFrame(data.stations.find(s=>s.id===station.id)!)
+  for(const dir of [0,1]){
+    const rail=plans.find(p=>p.hall===station.id&&p.direction===dir&&(dir?p.exit:p.entry))
+    const end=dir?rail?.exit:rail?.entry
+    assert(end)
+    const x=frame.length-135
+    const [a,y,b]=frame.world([x,0,frame.half(x)*(dir?-1:1)])
+    const [u,h,v]=end.point(1.1,0)
+    assert(Math.hypot(u-a,h-y,v-b)<.01)
+  }
+})
+
 for(const quality of ['light','high'] as const)test(`Off-centre walks use both lifts, turn back on the escalators and reach both galleries (${quality})`,{skip:!geometryDir},async()=>{
   const city=geometry(['-10_3'])
   const doors=withStationCanvas(()=>ruoholahtiWestPublic.build(quality,city.data.stations,{vuorikatuCover:true}))
@@ -122,7 +137,15 @@ for(const quality of ['light','high'] as const)test(`Off-centre walks use both l
   const frame=stationFrame(packed)
   const deck=(u:number,v:number)=>{const [x,,z]=frame.world([u,0,v]);return [x,z] as const}
   const at=(s:number,d:number)=>{const [x,,z]=H(s,d);return [x,z] as const}
+  const stair=(s:number,d:number)=>{const [x,,z]=F(s,d);return [x,z] as const}
   try{
+    const middle=frame.local(F(R,harbourLaneCenters[1]))
+    assert(Math.abs(middle[2])<.1,`Middle escalator is ${middle[2]} m off the platform axis`)
+    const left=H(3.21,2.95),right=F(3.21,-.9)
+    const eye=new Vector3(left[0],left[1]+1.6,left[2]),across=new Vector3(right[0],eye.y,right[2]).sub(eye)
+    const view=new Raycaster(eye,across.clone().normalize(),0,across.length())
+    assert(!view.intersectObject(a.group,true).some(hit=>'material' in hit.object&&
+      (hit.object.material as {transparent?:boolean}).transparent===false),'Open view over the hall rail')
     for(const lane of harbourLaneCenters){
       const [x,y,z]=F(R-13.5,lane)
       const ray=new Raycaster(new Vector3(x,y+.22,z),new Vector3(0,1,0),0,6)
@@ -137,12 +160,12 @@ for(const quality of ['light','high'] as const)test(`Off-centre walks use both l
         at(-14.18,-.56),at(-10,-.62)]
       const down=start(entry,offset,i)
       const lane=i?-2.56:-1.04
-      down.walk([...path(entry),at(-5,.78),at(-.52,.78),at(4.1,.78),at(-.82,.78)])
+      down.walk([...path(entry),stair(-5,.78),stair(-.52,.78),stair(4.1,.78),stair(-.82,.78)])
       assert(Math.abs(down.person.y-upper[1])<.001)
-      down.walk([at(R+1,.78),at(R+5,0),at(R+8,1)])
+      down.walk([stair(R+1,.78),stair(R+5,0),stair(R+8,1)])
       assert.equal(down.person.y,foot[1])
-      const side=i?-1:1,seat=deck(63,-2.75)
-      down.go(deck(60,-2.75))
+      const side=i?-1:1,seat=deck(63,0)
+      down.go(deck(60,0))
       for(let tick=0;tick<120;tick++){
         const {x,z,bearing}=down.person
         const turn=Math.atan2(seat[0]-x,z-seat[1])-bearing
@@ -150,17 +173,22 @@ for(const quality of ['light','high'] as const)test(`Off-centre walks use both l
       }
       const distance=Math.hypot(down.person.x-seat[0],down.person.z-seat[1])
       assert(distance>1.3&&distance<1.7,'Walk up to the tiled seat without passing through it')
-      down.walk([deck(60,-2.75),deck(60,side*11.4),deck(5,side*11.4),deck(118,side*12.3),
-        deck(65.4,side*12.3),deck(65.4,-side*12),deck(60,-side*12),deck(60,-2.75)])
-      down.walk([at(R+4,0),at(R+.66,lane),at(R-3.85,lane),at(R+.74,lane)])
+      down.walk([deck(60,0),deck(60,side*11.4),deck(5,side*11.4),deck(-9,side*12.3)])
+      down.resume()
+      down.walk([deck(118,side*12.3),
+        deck(65.4,side*12.3),deck(65.4,-side*12),deck(60,-side*12),deck(60,0)])
+      down.walk([stair(R+4,0),stair(R+.66,lane),stair(R-3.85,lane),stair(R+.74,lane)])
       assert.equal(down.person.y,foot[1])
-      down.walk([at(-.71,lane),at(-5,lane),...path(exit).reverse()])
+      down.walk([stair(-.71,lane),stair(-5,lane),...path(exit).reverse()])
       assert.deepEqual(down.crossings,['in '+entry.label,'out '+exit.label])
       const ride=start(entry,-offset,i)
       const s=harbourLiftDoors[i]+.13
       const top=[at(-4.68,-.1),at(-4.68,2.52),at(-1.3,2.63),at(.68,3),at(s,3.04)]
-      const bottom=[at(s,6.99),at(6.56,8.05),at(7.5,9.7),at(9.7,12.12),at(12.1,12.28)]
-      ride.walk([...path(entry,-offset),...top,...(i?[29]:[]),at(s,harbourLiftCentre),29,...bottom,at(18,13.4)])
+      const aisle=i?14.83:12.06
+      const bottom=[at(s,6.99),at(s,aisle),at(9.7,aisle),at(12.1,aisle)]
+      ride.walk([...path(entry,-offset),...top,...(i?[29]:[]),at(s,harbourLiftCentre),29,...bottom])
+      ride.resume()
+      ride.go(at(18,13.4))
       assert.equal(ride.person.y,foot[1])
       ride.walk([...bottom.reverse(),at(s,harbourLiftCentre),29,...top.reverse(),...path(exit).reverse()])
       assert.deepEqual(ride.crossings,['in '+entry.label,'out '+exit.label])

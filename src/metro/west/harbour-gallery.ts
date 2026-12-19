@@ -1,5 +1,7 @@
 import {Batch,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
+import {fitText} from '../stations/wayfinding.js'
+import {fitPanel} from './panels.js'
 import type {PlatformInterior} from '../stations/interior.js'
 
 const navy=0x172b4c,silver=0xb9bdbb,red=0xd91f20
@@ -29,7 +31,7 @@ function posters(){
         }
         c.fillStyle=sea[i];c.fillRect(i===0?36:139,82,8,66)
       }
-      c.fillStyle='#f6ead6';c.font='bold 22px Arial';c.fillText(title,12,39,165)
+      c.fillStyle='#f6ead6';c.font='bold 22px Arial';fitText(c,title,12,39,165)
       c.font='13px Arial';c.fillText(['Helsingfors','Gräsviken','Kaapelitehdas','Busholmen'][i],13,57)
       for(let j=0;j<12;j++)c.fillRect((j*37)%140,180+j*4,7+(j*11)%31,1)
       c.restore()
@@ -45,14 +47,14 @@ export function galleries({frame:{world,length,half},solid,rock,boards,high,grou
     for(let i=0;i<8;i++)for(let j=0;j<8;j++)c.fillRect(i*8+(j%2)*3,j*8,4,4)
   })
   const paper=posters(),prints=new Batch(world,paper),grille=new Batch(world,perforated)
-  const axis=landings[0][2]-.825
   for(const s of [-1,1]){
-    const kiosk=west+.89,side=axis+s*2.675
+    const kiosk=west+.89,side=s*2.675
     block(kiosk,side,.303)
     box(kiosk,.004,side,.18,2.29,.715,0x15181e)
     box(kiosk+.058,.13,side,.078,2.09,.677,0x343b46)
     const face=(z:number,h:number):Point=>[kiosk+.102,h,side+z]
-    prints.quad(face(.314,.48),face(-.314,.48),face(-.314,2.163),face(.314,2.163),
+    const poster=fitPanel([face(.314,.48),face(-.314,.48),face(-.314,2.163),face(.314,2.163)],192/(1024*.248))
+    prints.quad(...poster,
       0xffffff,[1.17,1.3,1.5,1.48],1,.248,s>0?.251:.501)
     box(kiosk+.096,.337,side,.017,.041,.44,0x8d9395)
     if(s<0){
@@ -90,7 +92,8 @@ export function galleries({frame:{world,length,half},solid,rock,boards,high,grou
           const l=a+j*span/3+.03,r=l+span/3-.06
           if((i*3+j)%7<2)continue
           const x=s>0?r:l,u=s>0?l:r
-          prints.quad(p(x,.69,-4.555),p(u,.69,-4.555),p(u,2.23,-4.555),p(x,2.23,-4.555),
+          const art=fitPanel([p(x,.69,-4.555),p(u,.69,-4.555),p(u,2.23,-4.555),p(x,2.23,-4.555)],192/(1024*.248))
+          prints.quad(...art,
             0xf3eadf,[.42,.51,.73,.68],1,.248,.001+((i*7+j)%4)/4)
         }
       }

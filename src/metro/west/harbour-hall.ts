@@ -1,6 +1,7 @@
 import type {MeshBasicMaterial,Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
+import {fitPanel} from './panels.js'
 import {floorView} from './harbour-ceramic.js'
 
 const ink=0x20242a,steel=0xa9aba8,blue=0x0085c8
@@ -24,7 +25,7 @@ export function lightHall(floor:MeshBasicMaterial,axis:number[]){
       float edge = smoothstep(2.1,4.2,abs(floorPos.y))*(1.-smoothstep(-15.,-13.,floorPos.x));
       float side = smoothstep(1.7,4.2,abs(floorPos.y));
       float column = min(min(abs(floorPos.x+8.3),abs(floorPos.x+5.06)),abs(floorPos.x+2.03));
-      float clearance = length(vec2(column,abs(floorPos.y-.105)-3.115));
+      float clearance = length(vec2(column,abs(floorPos.y+.86)-4.08));
       outgoingLight *= (.55+.22*pool-.27*side+.16*edge)*mix(.25,1.,smoothstep(.17,.61,clearance));
       outgoingLight += vec3(.90,.95,1.)*reflected*grain*.076*(1.-smoothstep(2.,3.59,abs(hit.y)));
       #include <opaque_fragment>
@@ -47,49 +48,50 @@ function labels(){
     c.fillText('HSL   HRT',26,159);c.fillText('Lähimaksu',29,238)
     c.fillStyle='#ffae12';c.fillRect(160,128,384,112)
     c.fillStyle='#fff';c.font='bold 74px Arial';c.fillText('Otto.',239,190)
-    c.font='bold 63px Arial';c.fillText('WC',590,190)
-    c.fillStyle='#c9221d';c.fillRect(0,384,768,128)
-    c.fillStyle='#fff';c.font='bold 65px Arial';c.fillText('Ruoholahti',41,452,338)
-    c.font='62px Arial';c.fillText('Gräsviken',403,452,334)
+    c.fillStyle='#007abd';c.fillRect(544,128,224,112)
+    c.fillStyle='#fff';c.font='bold 63px Arial';c.fillText('WC',598,190)
     c.font='bold 33px Arial';c.fillText('Liput     Biljetter     Tickets',226,300)
   })
 }
 
-export function ticketHall(group:Group,world:(p:Point)=>Point,inHall:(p:[number,number])=>boolean){
+export function ticketHall(group:Group,world:(p:Point)=>Point,inHall:(p:[number,number])=>boolean,bank:(p:Point)=>Point){
   const fittings=new Batch(world),box=fittings.box.bind(fittings)
   const sheet=typeof document==='undefined'?undefined:labels()
   const uv=new WeakMap<Point,[number,number]>()
   const prints=new Batch(world,sheet,undefined,p=>uv.get(p)!)
   const page=(a:Point,b:Point,h:number,y:number,height:number,x=0,width=768)=>{
     if(!sheet)return
-    const l:Point=[a[0],a[1]+h,a[2]],r:Point=[b[0],b[1]+h,b[2]]
+    const topAt=([x,t,z]:Point):Point=>[x,t+h,z]
+    const [l,r,tr,tl]=fitPanel([a,b,topAt(b),topAt(a)],(width-2)/(height-2))
     const u=(x+1)/768,v=(x+width-1)/768,top=1-(y+1)/512,bottom=1-(y+height-1)/512
-    uv.set(a,[u,bottom]).set(b,[v,bottom]).set(r,[v,top]).set(l,[u,top])
-    prints.quad(a,b,r,l,0xffffff)
+    uv.set(l,[u,bottom]).set(r,[v,bottom]).set(tr,[v,top]).set(tl,[u,top])
+    prints.quad(l,r,tr,tl,0xffffff)
   }
-  for(const s of lamps)for(const d of [-2.89,-1.52,-.15,1.22,2.59]){
-    if(s>0?d>1.3:!inHall([s,d-.64])||!inHall([s,d+.64]))continue
+  for(const s of lamps)for(const d of [-4.26,-2.89,-1.52,-.15,1.22,2.59]){
+    if(!inHall([s,d-.64])||!inHall([s,d+.64]))continue
     box(s,3.563,d,.21,.057,1.37,ink)
     for(const side of [-1,1]){
       const x=s+side*.043,y=3.556
       fittings.quad([x-.035,y,d-.643],[x+.035,y,d-.643],[x+.035,y,d+.643],[x-.035,y,d+.643],0xfffcf6)
     }
   }
+  const readers=new Batch(p=>world(bank(p)))
+  const label=(a:Point,b:Point,h:number,y:number,height:number,x=0,width=768)=>page(bank(a),bank(b),h,y,height,x,width)
   for(const d of [-3.57,-1.81,-.02,1.78]){
-    box(-2.51,.85,d,.13,.324,.194,blue)
-    box(-2.583,.934,d,.025,.222,.173,ink)
-    page([-2.599,.946,d-.065],[-2.599,.946,d+.065],.192,128,256,0,156)
+    readers.box(-2.51,.85,d,.13,.324,.194,blue)
+    readers.box(-2.583,.934,d,.025,.222,.173,ink)
+    label([-2.599,.946,d-.065],[-2.599,.946,d+.065],.192,128,256,0,156)
     for(const [x,r,c] of [[-2.58,.037,steel],[-2.584,.031,0x354752],[-2.588,.027,0xe5ebed]]){
       const p=(j:number):Point=>[x,.896+r*Math.cos(j*Math.PI/8),d+r*Math.sin(j*Math.PI/8)]
-      for(let j=0;j<16;j++)fittings.quad(p(j),p(j+1),[x,.896,d],[x,.896,d],c)
+      for(let j=0;j<16;j++)readers.quad(p(j),p(j+1),[x,.896,d],[x,.896,d],c)
     }
     if(d===-1.81||d===-.02){
-      box(-1.37,.575,d,1.86,.309,.021,blue)
-      page([-.45,.59,d-.013],[-2.29,.59,d-.013],.282,0,119)
-      page([-2.29,.59,d+.013],[-.45,.59,d+.013],.282,0,119)
+      readers.box(-1.37,.575,d,1.86,.309,.021,blue)
+      label([-.45,.59,d-.013],[-2.29,.59,d-.013],.282,0,119)
+      label([-2.29,.59,d+.013],[-.45,.59,d+.013],.282,0,119)
     }
-    box(-2.51,.008,d,.16,.029,.16,steel)
-    if(d<1.78)box(-2.51,.002,d+.89,.17,.012,1.79,0xd7b56e)
+    readers.box(-2.51,.008,d,.16,.029,.16,steel)
+    if(d<1.78)readers.box(-2.51,.002,d+.89,.17,.012,1.79,0xd7b56e)
   }
   for(const [x,z,len] of [[-6.04,4.39,5.71],[-10.6,3.60,3.73]]){
     const slope=z>4?0:.446
@@ -102,7 +104,6 @@ export function ticketHall(group:Group,world:(p:Point)=>Point,inHall:(p:[number,
     for(const [h,c] of [[2.34,0xf5f2ea],[2.566,0xd92220]])
       fittings.quad([a,h,z],[b,h,t],[b,h+.226,t],[a,h+.226,z],c,[.78,.86,1.03,.86])
   }
-  page([-4.876,2.567,4.384],[-7.17,2.567,4.384],.224,384,128)
   page([-3.64,2.34,4.384],[-4.09,2.34,4.384],.224,128,112,544,224)
   page([-9.91,3.027,3.899],[-10.55,3.027,3.614],.196,128,112,161,382)
   box(-10.23,.035,3.59,.732,1.94,.39,0x8e9296)
@@ -119,6 +120,6 @@ export function ticketHall(group:Group,world:(p:Point)=>Point,inHall:(p:[number,
     box(x,.79,z-.28,.335,.043,.045,ink)
     page([x+.36,1.499,z-.229],[x-.36,1.499,z-.229],.146,245,114,200,568)
   }
-  const free=fittings.finish(group),release=prints.finish(group)
-  return ()=>{free();release();sheet?.dispose()}
+  const free=fittings.finish(group),gates=readers.finish(group),release=prints.finish(group)
+  return ()=>{free();gates();release();sheet?.dispose()}
 }

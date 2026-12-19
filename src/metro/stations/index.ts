@@ -17,7 +17,7 @@ import {harbourPlatform} from '../west/harbour.js'
 import {hakaniemiSeating,kurviAbutment,kurviEnds,kurviLanding} from '../east/platforms.js'
 import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north-apron.js'
 import {type Material,type Plane,Group,Mesh} from 'three'
-import {Batch,stationFrame,type Station,type Obstacle,type Point} from './frame.js'
+import {Batch,stationFrame,stationShell,type Station,type Obstacle,type Point} from './frame.js'
 import {islandCeiling} from './islands.js'
 import {finishes,signs} from './finishes.js'
 import {getStationProfile,type StationProfile} from './profiles.js'
@@ -49,7 +49,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   const group=new Group()
   group.name=station.fi
   group.userData.stationId=station.id
-  const frame=stationFrame(station)
+  const frame=stationFrame(stationShell(station))
   const {world,half,length,local,centre}=frame
   const hall=profile,island=profile.island,corten=island==='corten'
   const grid=profile.ceilingStyle==='grid',blue=profile.pierStyle==='blue-pier'
@@ -81,7 +81,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
 
   const interior=mappedBank?mappedInteriors.get(station.id):undefined
   if(interior)return finish(interior({
-    station,line,frame,maps,boards,high,group,solid,rock,dots,tiles,landings,sign,block,bench,
+    station,line,frame,maps,boards,high,group,solid,rock,dots,tiles,landings,sign,block,bench,opening,
   }))
   const roofDispose=corten?aaltoCrown(frame,solid,rock,high,group):undefined
   if(island&&island!=='corten')islandCeiling(island,frame,solid,rock,high)
