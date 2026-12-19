@@ -1,3 +1,4 @@
+import {concourseSigns} from '../access/concourse-signs.js'
 import {CanvasTexture,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace} from 'three'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import type {StreetPortal,StreetThreshold} from '../access/street-portal.js'
@@ -225,7 +226,9 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   // above clean stone bands. The opening-era photo supports this finish,
   // not a surveyed December 2026 ceiling plan.
   for(let v=-18.92;v<-6;v+=1.82){
-    reserve(-27.75,-22.14,v,v+1.78,hallCeil-.067,0x606565)
+    reserve(-27.75,-22.14,v,v+1.78,hallCeil-.067,extended?0xaba8a1:0x606565)
+    if(extended&&quality==='high')for(let j=0;j<31;j++)
+      reserve(-27.75,-22.14,v+j*.057,v+j*.057+.008,hallCeil-.069,0x686661)
     for(const u of [-27.30,-22.75])
       box(u,hallCeil-.085,v+.9,.054,.027,1.76,0xa5a6a1)
     for(const [u,d] of [[-26.31,v+.48],[-23.56,v+1.28]]){
@@ -240,7 +243,18 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
       for(let f=0;f<8;f+=2)quad([u,hallCeil-.161,d],disk(f+2),disk(f+1),disk(f),light)
     }
   }
-  for(const v of [-17.53,-9.0,-6.01]){
+  for(const v of extended?[-18.5,-8.23,-6.01]:[-17.53,-9.0,-6.01]){
+    if(extended){
+      box(-26.7,ground,v,.245,.052,.23,dark)
+      box(-26.7,ground+.051,v,.112,.944,.122,0xaab5b5)
+      box(-26.7,ground+.906,v,.193,.326,.219,dark)
+      for(const d of [-1,1]){
+        box(-26.7,ground+.92,v+d*.11,.183,.287,.046,0x028dc9)
+        box(-26.7,ground+1.029,v+d*.141,.121,.133,.029,0x172b33)
+        box(-26.7,ground+.964,v+d*.14,.065,.028,.021,0xc0ebe4)
+      }
+      continue
+    }
     box(-26.7,ground,v,.175,.91,.15,0x7b8480)
     box(-26.69,ground+.86,v,.245,.184,.222,0x155f91)
   }
@@ -337,6 +351,101 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
     // Lights under the upper flight and on each turn keep the stairs legible.
     for(let u=west+.48;u<inner-.18;u+=1.20)box(u,stepY(i,u,b)+2.58,v,.78,.038,.088,light)
   }
+  if(extended){
+    const way=concourseSigns(solid,'Kalasatama','Fiskehamnen')
+    const panel=(u:number,v:number,x:number,z:number,y:number,w:number,h:number,plate:Parameters<typeof way.face>[5])=>
+      way.face([u,v],[x,z],y,w,h,plate)
+    for(const [z,s] of [[-18.79,-1],[-6.85,1]]){
+      const x=-25.19
+      box(x,6.12,z,3.54,.48,.166,dark)
+      for(const d of [-1.25,1.25])box(x+d,6.6,z,.05,.53,.05,metal)
+      sign([x+1.73*s,6.157,z-s*.09],[x-1.73*s,6.157,z-s*.09],
+        s>0?'2    Itään · Österut':'1    Keskusta · Centrum',s>0?'Vuosaari · Mellunmäki':'Kivenlahti · Tapiola',.406)
+      panel(x,z+s*.09,0,-s,6.157,3.46,.406,['A','Hermannin rantatie','Hermanstads strandväg',s>0?'→':'←'])
+      for(const a of [-27.41,-23.41])box(a,ground+.006,z,3.97,.008,.087,0xe6e1d3)
+    }
+    for(const [a,b] of [[-19.85,-19.45],[-14.35,-13.11],[-8,-5.7]]){
+      const z=(a+b)/2
+      wall(-23.415,a,-23.415,b,ground,7.16,brick)
+      box(-23.435,ground,z,.074,.228,b-a,metal)
+      for(const d of [a,b])box(-23.45,ground,d,.071,3.417,.058,metal)
+      if(b-a<1)continue
+      box(-23.478,ground+.91,z,.084,1.34,b-a-.22,dark)
+      box(-23.527,ground+.94,z,.024,1.28,b-a-.28,0xdedbc5)
+      panel(-23.55,z,1,0,ground+1.89,b-a-.34,.224,'name')
+      for(let j=0;j<8;j++)box(-23.543,ground+1.09+j*.081,z,.01,.028,b-a-.47,j%2?0x48798d:0x80584a)
+    }
+    const machines=[-14.56,-13.51]
+    const rear=-28.44
+    for(const v of machines){
+      box(rear+.36,ground,v,.71,.12,.87,dark)
+      box(rear+.364,ground+.12,v,.68,1.84,.93,0xaab3b4)
+      box(rear+.42,ground+1.96,v,.6,.11,.93,metal)
+      box(rear+.71,ground+.18,v,.044,1.71,.85,0x26373e)
+      box(rear+.739,ground+1.03,v+.068,.031,.51,.547,0x178dc0)
+      for(const d of [-.09,.09])box(rear+.756,ground+1.13+d*.4,v+.069,.013,.055,.403,0xd7e9ef)
+      box(rear+.761,ground+.66,v,.084,.144,.57,0x111f22)
+      box(rear+.804,ground+.652,v,.078,.025,.59,0x91a0a4)
+      box(rear+.755,ground+1.2,v-.294,.066,.136,.105,0xe1b342)
+      for(let j=0;j<4;j++)box(rear+.766,ground+.9+j*.069,v-.30,.05,.049,.048,0x77c5b3)
+      panel(rear+.742,v,-1,0,ground+1.65,.814,.142,'tickets')
+    }
+    box(rear+.28,ground+2.17,-14.05,.51,.382,2.01,dark)
+    panel(rear+.544,-14.05,-1,0,ground+2.192,1.96,.331,'tickets')
+    for(const v of [-10.94,-8.51]){
+      box(rear+.062,ground+.58,v,.123,1.73,2.12,dark)
+      box(rear+.124,ground+.62,v,.033,1.65,2.02,0xf2f1e8)
+      panel(rear+.147,v,-1,0,ground+2.01,1.96,.208,'platform')
+      for(let j=0;j<5;j++){
+        const d=v+.778-.388*j
+        box(rear+.159,ground+1.73,d,.013,.157,.334,0x137ba1)
+        for(let k=0;k<11;k++)box(rear+.158,ground+.724+k*.087,d,.013,.025,.329-(j*11+k*5)%8*.011,k%3?0x83969f:dark)
+      }
+      box(rear+.18,ground+2.35,v,.126,.041,1.99,0xffecc8)
+    }
+    for(const z of [-19.42,-15.71,-12.59,-9.61,-6.02]){
+      box(rear+.046,ground,z,.086,3.38,.093,metal)
+      box(rear+.11,6.68,z,.162,.09,.121,dark)
+    }
+    box(rear+.08,ground,-10.65,.14,.196,9.96,metal)
+    for(const [a,b] of [[-15.73,-5.71],[-19.8,-19.02]])box(rear+.13,6.67,(a+b)/2,.087,.048,b-a,0xfff1de)
+    for(const [i,t] of kalaADoors.entries()){
+      const [u,y,v]=kalaLocal(t.point)
+      for(const d of [-1,1]){
+        const x=u-.15,z=v+d*1.218
+        box(x,y,z,.135,2.61,.156,0x8e989c)
+        box(x-.094,y+.78,z,.062,.64,.04,0xcac9be)
+        box(x-.09,y+.09,z,.13,.14,.118,metal)
+        box(u-.46,y+2.49,v+d*.645,.11,.049,1.17,light)
+        box(u-.516,y+.049,v+d*.57,1.13,.011,1.091,0x464342)
+      }
+      box(u-.081,y+2.66,v,.17,.62,2.68,dark)
+      panel(u-.17,v,1,0,y+2.721,2.55,.423,['A','Hermannin rantatie','Hermanstads strandväg','↑'])
+      panel(u+.01,v,-1,0,y+2.721,2.55,.423,{letter:'A',fascia:true})
+      box(u+.26,y+3.26,v,.98,.131,3.08,metal)
+      box(u+.69,y+3.24,v,.089,.056,3,light)
+      if(!i)panel(rear+.14,-19.42,-1,0,6.35,.76,.198,['B','','','→'])
+    }
+    const head=[[-25.2,-22.42,-6.64,1],[-25.37,-23.23,-20.53,-1]]
+    for(const [a,b,z,s] of head){
+      const x=(a+b)/2
+      box(x,top+2.35,z,b-a,.46,.21,dark)
+      box(x,top+2.33,z,.91*(b-a),.032,.22,light)
+      panel(x,z-s*.114,0,s,top+2.392,b-a-.093,.376,['A B','Hermannin rantatie','Hermanstads strandväg','↓'])
+      for(const j of [a,b]){
+        box(j,top,z,.118,2.367,.16,metal)
+        box(j,top+.87,z-s*.11,.068,.47,.045,0xd3d1c9)
+        box(j,top,z,.132,.224,.165,dark)
+      }
+      box(x,top+.014,z+s*.312,b-a-.173,.013,.71,0x444444)
+      for(const i of [-1,1])box(x+i*(b-a)*.36,top+2.81,z,.055,1.19,.063,dark)
+    }
+    const plates=new Group()
+    plates.position.set(...kalaWorld([0,0,0]))
+    plates.rotation.y=-theta
+    g.add(plates)
+    frees.push(way.finish(plates))
+  }
   function sign(a:Point,b:Point,title:string,note:string,height=.40){
     if(typeof document==='undefined')return
     const c=document.createElement('canvas');c.width=768;c.height=101
@@ -347,7 +456,7 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
     const q=new Batch(kalaWorld,t);q.quad(a,b,[b[0],b[1]+height,b[2]],[a[0],a[1]+height,a[2]],0xffffff)
     const off=q.finish(g);frees.push(()=>{off();t.dispose()})
   }
-  for(const i of [0,1] as const){
+  if(!extended)for(const i of [0,1] as const){
     const v=centres[i],u=kalaLocal(kalaADoors[i].point)[0]
     sign([u+.033,6.43,v-1.27],[u+.033,6.43,v+1.27],'M Kalasatama · Fiskehamnen','A  Hermannin rantatie')
     sign([u-.03,6.52,v+1.04],[u-.03,6.52,v-1.04],'Ulos · Utgång','A  Hermannin rantatie',.29)
@@ -356,9 +465,9 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   // The old route is closed, but the actual stair continues sideways over
   // this landing. Give the visitor a legible wall sign, not a ghost doorway.
   sign([-22.389,middle+1.32,-4.26],[-22.389,middle+1.32,-5.38],'Ei kulkua','Ingen passage',.26)
-  sign([-23.65,15.62,-6.57],[-24.9,15.62,-6.57],'Ulos · Utgång','A  Hermannin rantatie',.32)
+  if(!extended)sign([-23.65,15.62,-6.57],[-24.9,15.62,-6.57],'Ulos · Utgång','A  Hermannin rantatie',.32)
   sign([-27.53,6.47,-19.87],[-23.18,6.47,-19.87],'Länteen · Västerut','Keskusta / Tapiola',.31)
-  sign([-25.20,15.45,-20.55],[-23.42,15.45,-20.55],'Ulos · Utgång','A  Hermannin rantatie',.32)
+  if(!extended)sign([-25.20,15.45,-20.55],[-23.42,15.45,-20.55],'Ulos · Utgång','A  Hermannin rantatie',.32)
   sign([-22.967,middle+1.2,-21.38],[-22.967,middle+1.2,-22.86],'Ei kulkua','Ingen passage',.25)
   const floors=tile.finish(g)
   if(tex){const mesh=g.children.at(-1) as Mesh,pos=mesh.geometry.getAttribute('position'),uv:number[]=[]
@@ -380,6 +489,10 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   for(const car of lifts)g.add(car.group)
 
   function supports(u:number,v:number,y:number,margin=0){
+    if(redi&&Math.abs(y-ground)<.16){
+      if(u< -27.54&&between(v,-15.17,-12.91))return
+      if(between(u,-23.67,-21.45)&&(between(v,-14.38,-13.08)||between(v,-8.04,-5.67)))return
+    }
     if(redi&&(u>18||u< -28.15)){
       const h=redi.floor([u,y,v])
       if(h!==undefined&&Math.abs(h-y)<.18)return h

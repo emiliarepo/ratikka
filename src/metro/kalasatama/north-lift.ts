@@ -53,6 +53,21 @@ function createKalaLift(bank:Side,{world,local,levels}:Setup){
   framing(glass,v,grade+2.30,top-.062,-.018)
   steelwork.box(door,grade+2.20,v,.068,.16,1.64,steel)
   steelwork.box(door,top+2.20,v,.068,.16,1.64,steel)
+  for(const d of [v-side,v+side]){
+    for(let i=1;i<6;i++)steelwork.box(u,grade+i*1.94,d,1.56,.058,.068,0x8e9ca1)
+    steelwork.box(back-.13,grade,d,.056,top-grade+2.36,.063,dark)
+  }
+  for(const y of levels){
+    steelwork.box(door-.025,y+2.287,v,.064,.416,1.51,dark)
+    steelwork.box(door-.074,y+2.28,v,.102,.049,1.47,0xfff3ce)
+    for(const s of [-1,1]){
+      const z=v+s*.657
+      steelwork.box(door-.068,y+.08,z,.026,2.11,.039,0xc0c6c6)
+      steelwork.box(door-.085,y+.024,z,.031,.13,.117,dark)
+      steelwork.box(door-.065,y+.997,z,.032,.082,.113,amber)
+    }
+    for(let j=0;j<3;j++)steelwork.box(door-.089-.029*j,y+.004,v,.006,.003,1.165,dark)
+  }
   const carSolid=new Batch(world)
   const carGlass=new Batch(world)
   carSolid.box(u,-.085,v,1.52,.085,1.506,0x555e5d)
@@ -77,6 +92,9 @@ function createKalaLift(bank:Side,{world,local,levels}:Setup){
       const z=v+sign*(leaf/2+.015),x=door+offset
       for(const d of [z-leaf*.48,z+leaf*.48])frame.box(x,y+.027,d,.062,2.155,.055,steel)
       for(const h of [y+.028,y+.86,y+2.165])frame.box(x,h,z,.068,.052,leaf-.014,steel)
+      for(const dz of [-.175,-.088,0,.088,.175])
+        frame.box(x-.006,y+1.28,z+dz,.014,.026,.057,0xc4d2d0)
+      frame.box(x,y+.055,z,.067,.099,leaf-.011,0x96a3a4)
       pane.quad([x,y+.082,z-leaf*.43],[x,y+.082,z+leaf*.43],
         [x,y+2.165,z+leaf*.43],[x,y+2.165,z-leaf*.43],clean)
       releases.push(frame.finish(panel))
