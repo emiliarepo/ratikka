@@ -1,352 +1,410 @@
-import * as THREE from 'three'
-import {shape} from '../life/kit.js'
-import {EYE, NOSE, cone, cyl, mergeColored, spineLoft} from './geometry.js'
-import type {AnimalRigDef, Species} from './models.js'
+import {Color,Vector3,Float32BufferAttribute} from 'three'
+import {seed,shape,sides,type ShapeKit} from '../life/kit.js'
+import {EYE,NOSE,mergeColored,spineLoft} from './geometry.js'
+import type {AnimalRigDef,PartDef} from './models.js'
 
-function buildSquirrel(): AnimalRigDef {
-  const fur = 0xc65b26, furDark = 0x9c4017, belly = 0xf4ead8, acorn = 0x7c4f28, cap = 0x4f3219
+type Section=readonly [height:number,fore:number,width:number,depth:number,coat:number,belly?:number,back?:number]
+const cream=0xefe5cd,umber=0x50342b
 
-  const body = spineLoft([
-    {y: 0.042, z: -0.055, rx: 0.042, ry: 0.036, color: fur, belly},
-    {y: 0.088, z: -0.032, rx: 0.064, ry: 0.058, color: fur, belly, flatBottom: 0.3},
-    {y: 0.145, z: 0.006, rx: 0.058, ry: 0.054, color: fur, belly},
-    {y: 0.195, z: 0.032, rx: 0.042, ry: 0.04, color: fur, belly},
-  ], 8)
+function coat(rows:readonly Section[],segments=10){
+  return spineLoft(rows.map(([y,z,rx,ry,color,belly,top])=>({y,z,rx,ry,color,belly,top})),segments)
+}
 
-  const head = mergeColored([
-    spineLoft([
-      {y: -0.008, z: -0.015, rx: 0.038, ry: 0.034, color: fur},
-      {y: 0.018, z: 0.006, rx: 0.048, ry: 0.044, color: fur, belly},
-      {y: 0.014, z: 0.048, rx: 0.03, ry: 0.026, color: fur, belly},
-      {y: 0.01, z: 0.072, rx: 0.014, ry: 0.012, color: belly},
-    ], 8),
-    shape(k => {
-      k.ball(NOSE, 0, 0.012, 0.078, 0.009, 0.008, 0.008)
-      for (const s of [-1, 1]) {
-        k.ball(EYE, s * 0.038, 0.028, 0.034, 0.0105, 0.0105, 0.0105)
-        cone(k, fur, s * 0.03, 0.068, -0.004, 0.015, 0.042, -0.14, 0, -s * 0.18, 6)
-        cone(k, furDark, s * 0.035, 0.09, -0.008, 0.007, 0.024, -0.18, 0, -s * 0.2, 5)
-      }
-    }),
-  ])
-
-  const tail = spineLoft([
-    {y: 0.0, z: 0.0, rx: 0.022, ry: 0.022, color: fur},
-    {y: 0.035, z: -0.048, rx: 0.036, ry: 0.038, color: fur, tiltX: -0.5},
-    {y: 0.105, z: -0.078, rx: 0.048, ry: 0.052, color: furDark, top: fur, tiltX: -0.2},
-    {y: 0.185, z: -0.072, rx: 0.052, ry: 0.056, color: fur, top: furDark, tiltX: 0.25},
-    {y: 0.242, z: -0.032, rx: 0.036, ry: 0.038, color: fur, tiltX: 0.7},
-    {y: 0.258, z: 0.014, rx: 0.012, ry: 0.012, color: furDark, tiltX: 1.0},
-  ], 8)
-
-  const arms = shape(k => {
-    for (const s of [-1, 1]) {
-      cyl(k, fur, s * 0.034, -0.012, 0.022, 0.014, 0.012, 0.052, 0.95, 0, -s * 0.25, 6)
+function legs(end:'F'|'B',offset:number,pivot:number,z:number,rows:readonly Section[]):PartDef[]{
+  const limb=shape(k=>{
+    const n=8
+    const mesh=k.loft(0,rows.map(([y,d,w,r])=>[y-pivot,w,r,d]),n)
+    for(const [j,row] of rows.entries()){
+      const c=new Color(row[4])
+      for(let i=0;i<n;i++)mesh.attributes.color.setXYZ(j*n+i,c.r,c.g,c.b)
     }
-    k.ball(acorn, 0, -0.022, 0.052, 0.018, 0.022, 0.018)
-    k.ball(cap, 0, -0.006, 0.052, 0.02, 0.009, 0.02)
   })
+  return [
+    {name:'leg'+end+'L',parent:'body',pivot:[-offset,pivot,z],geometry:limb},
+    {name:'leg'+end+'R',parent:'body',pivot:[offset,pivot,z],geometry:limb.clone()},
+  ]
+}
 
-  const makeHind = (s: -1 | 1) => shape(k => {
-    cyl(k, fur, s * 0.012, -0.022, 0.005, 0.026, 0.018, 0.058, 0.35, 0, 0, 6)
-    k.box(furDark, s * 0.01, -0.052, 0.028, 0.022, 0.014, 0.054)
-  })
-
-  return {
-    species: 'squirrel',
-    name: 'Red Squirrel (Orava)',
-    habitat: 'Parks & woods',
-    category: 'mammal',
-    height: 0.34,
-    parts: [
-      {name: 'body', pivot: [0, 0, 0], geometry: body},
-      {name: 'head', parent: 'body', pivot: [0, 0.205, 0.035], geometry: head},
-      {name: 'tail', parent: 'body', pivot: [0, 0.068, -0.052], geometry: tail},
-      {name: 'arms', parent: 'body', pivot: [0, 0.168, 0.038], geometry: arms},
-      {name: 'legBL', parent: 'body', pivot: [-0.044, 0.06, -0.015], geometry: makeHind(-1)},
-      {name: 'legBR', parent: 'body', pivot: [0.044, 0.06, -0.015], geometry: makeHind(1)},
-    ],
+function eyes(k:ShapeKit,x:number,y:number,z:number,r:number,rim:number,iris=EYE){
+  for(const s of sides){
+    k.ball(rim,s*x,y,z,r*.77,r*1.35,r*1.5,0,-s*.55)
+    k.ball(iris,s*(x+r*.23),y,z+r*.16,r*.79,r,r*1.11,0,-s*.55)
+    if(iris!==EYE)k.ball(EYE,s*(x+r*.52),y,z+r*.36,r*.58,r*.64,r*.8,0,-s*.55)
+    k.ball(0xebf0da,s*(x+r*.66),y+r*.4,z+r*.76,r*.19,r*.18,r*.19)
   }
 }
 
-function buildHare(): AnimalRigDef {
-  const fur = 0xa8927c, furLight = 0xc7b6a3, belly = 0xf2ece2, earIn = 0xd99b9b, tailC = 0xf7f5f0
-
-  const body = mergeColored([
-    spineLoft([
-      {y: 0.095, z: -0.155, rx: 0.055, ry: 0.052, color: fur},
-      {y: 0.125, z: -0.065, rx: 0.095, ry: 0.09, color: fur, belly, flatBottom: 0.45},
-      {y: 0.138, z: 0.035, rx: 0.082, ry: 0.08, color: fur, belly, flatBottom: 0.4},
-      {y: 0.162, z: 0.102, rx: 0.062, ry: 0.064, color: furLight, belly},
-    ], 8),
-    shape(k => {
-      k.ball(tailC, 0, 0.105, -0.172, 0.038, 0.038, 0.038)
-    }),
-  ])
-
-  const head = mergeColored([
-    spineLoft([
-      {y: -0.006, z: -0.025, rx: 0.048, ry: 0.046, color: fur},
-      {y: 0.018, z: 0.012, rx: 0.058, ry: 0.054, color: fur, belly: furLight},
-      {y: 0.012, z: 0.058, rx: 0.038, ry: 0.032, color: furLight},
-      {y: 0.008, z: 0.088, rx: 0.018, ry: 0.016, color: furLight},
-    ], 8),
-    shape(k => {
-      k.ball(0xd68989, 0, 0.012, 0.094, 0.011, 0.009, 0.008)
-      for (const s of [-1, 1]) {
-        k.ball(EYE, s * 0.044, 0.03, 0.036, 0.012, 0.012, 0.011)
+function buildSquirrel():AnimalRigDef{
+  const red=0xad4821,rust=0x803a22,ginger=0xce682b,bib=0xffeed1
+  const body=coat([
+    [.032,-.041,.024,.021,rust,bib],
+    [.047,-.034,.046,.039,red,bib,rust],
+    [.078,-.027,.049,.043,ginger,bib,red],
+    [.111,-.013,.041,.039,ginger,bib,red],
+    [.141,.008,.032,.031,red,bib,rust],
+    [.164,.021,.022,.023,red,bib],
+  ],12)
+  const head=mergeColored([
+    coat([
+      [.003,-.022,.019,.018,rust],[.01,-.01,.032,.031,red,bib,rust],
+      [.012,.014,.034,.032,ginger,bib,red],[.005,.034,.024,.021,ginger,bib],
+      [-.001,.052,.011,.01,red,bib],
+    ]),
+    ...sides.map(s=>coat([
+      [.0,0,.009,.006,red],[.017,-.003,.011,.007,red,0xda8b65,rust],
+      [.029,-.006,.009,.005,rust,red],[.042,-.011,.003,.002,umber],
+    ],7).rotateZ(-s*.22).translate(s*.018,.03,-.003)),
+    shape(k=>{
+      k.ball(NOSE,0,.001,.053,.007,.004,.004)
+      eyes(k,.028,.018,.026,.008,0xe49e62)
+      for(const s of sides){
+        k.ball(bib,s*.009,-.005,.043,.01,.008,.01)
+        k.rod(rust,new Vector3(s*.023,.052,-.007),new Vector3(s*.033,.071,-.02),.005,.0005,4)
       }
     }),
   ])
-
-  const makeEar = (s: -1 | 1) => mergeColored([
-    spineLoft([
-      {y: 0.0, z: 0.0, rx: 0.016, ry: 0.012, color: fur},
-      {y: 0.055, z: -0.014, rx: 0.022, ry: 0.014, color: fur, belly: earIn},
-      {y: 0.115, z: -0.032, rx: 0.018, ry: 0.011, color: fur, belly: earIn},
-      {y: 0.148, z: -0.042, rx: 0.008, ry: 0.006, color: fur},
-    ], 6),
-    shape(k => {
-      k.box(earIn, 0, 0.072, -0.012, 0.016, 0.088, 0.005, -0.27, 0, -s * 0.05)
+  const tail=coat([
+    [0,0,.011,.012,rust],[.014,-.032,.02,.019,rust,ginger],
+    [.05,-.05,.033,.032,red,ginger,rust],[.073,-.053,.038,.038,rust,red,0x542c26],
+    [.096,-.052,.041,.042,rust,red,0x542c26],[.117,-.047,.042,.044,rust,red,0x693024],
+    [.137,-.036,.041,.041,rust,ginger,0x693024],[.151,-.023,.037,.036,red,ginger,rust],
+    [.162,-.006,.031,.032,red,ginger,rust],
+    [.169,.018,.02,.021,ginger,red,rust],[.162,.041,.003,.004,red],
+  ])
+  const arms=mergeColored([
+    ...sides.map(s=>spineLoft([
+      {x:s*.021,y:.007,z:-.005,rx:.009,ry:.008,color:red},
+      {x:s*.026,y:-.005,z:0,rx:.012,ry:.014,color:red},
+      {x:s*.03,y:-.017,z:.008,rx:.012,ry:.014,color:red},
+      {x:s*.029,y:-.022,z:.018,rx:.011,ry:.011,color:ginger},
+      {x:s*.024,y:-.017,z:.031,rx:.009,ry:.01,color:ginger},
+      {x:s*.016,y:-.009,z:.046,rx:.006,ry:.008,color:red},
+      {x:s*.013,y:-.004,z:.054,rx:.006,ry:.008,color:rust},
+      {x:s*.01,y:-.003,z:.062,rx:.005,ry:.006,color:rust},
+      {x:s*.006,y:0,z:.067,rx:.003,ry:.003,color:umber},
+    ],8)),
+    shape(k=>{
+      k.ball(0x9c5e30,0,-.005,.057,.013,.017,.013)
+      k.ball(0x533c2a,0,.005,.057,.014,.007,.014)
+      k.rod(umber,new Vector3(0,.009,.057),new Vector3(.003,.016,.053),.002,.001,4)
     }),
   ])
-
-  const makeFrontLeg = () => shape(k => {
-    cyl(k, furLight, 0, -0.042, 0.008, 0.016, 0.014, 0.084, 0.12, 0, 0, 6)
-    k.box(furLight, 0, -0.082, 0.022, 0.026, 0.016, 0.038)
-  })
-
-  const makeHindLeg = () => shape(k => {
-    cyl(k, fur, 0, -0.032, -0.01, 0.038, 0.024, 0.076, -0.25, 0, 0, 7)
-    k.box(furLight, 0, -0.078, 0.022, 0.032, 0.018, 0.082)
-  })
-
-  return {
-    species: 'hare',
-    name: 'City Hare (Citykani)',
-    habitat: 'Parks & meadows',
-    category: 'mammal',
-    height: 0.40,
-    parts: [
-      {name: 'body', pivot: [0, 0, 0], geometry: body},
-      {name: 'head', parent: 'body', pivot: [0, 0.195, 0.105], geometry: head},
-      {name: 'earL', parent: 'head', pivot: [-0.028, 0.058, -0.004], geometry: makeEar(-1)},
-      {name: 'earR', parent: 'head', pivot: [0.028, 0.058, -0.004], geometry: makeEar(1)},
-      {name: 'legFL', parent: 'body', pivot: [-0.038, 0.095, 0.095], geometry: makeFrontLeg()},
-      {name: 'legFR', parent: 'body', pivot: [0.038, 0.095, 0.095], geometry: makeFrontLeg()},
-      {name: 'legBL', parent: 'body', pivot: [-0.068, 0.092, -0.068], geometry: makeHindLeg()},
-      {name: 'legBR', parent: 'body', pivot: [0.068, 0.092, -0.068], geometry: makeHindLeg()},
-    ],
-  }
+  return {species:'squirrel',name:'Red Squirrel (Orava)',habitat:'Parks & woods',category:'mammal',height:.24,parts:[
+    {name:'body',pivot:[0,0,0],geometry:body},
+    {name:'tail',parent:'body',pivot:[0,.048,-.054],geometry:tail},
+    {name:'head',parent:'body',pivot:[0,.157,.021],geometry:head},
+    {name:'arms',parent:'body',pivot:[0,.127,.014],geometry:arms},
+    ...legs('B',.037,.057,-.016,[
+      [0,.013,.01,.033,rust],[.007,.014,.013,.037,rust],[.015,-.006,.013,.019,red],
+      [.037,.005,.02,.03,ginger],[.055,.003,.021,.031,red],[.067,-.002,.018,.024,red],[.078,-.008,.006,.011,rust],
+    ]),
+  ]}
 }
 
-function buildFox(): AnimalRigDef {
-  const orange = 0xd45e22, orangeDark = 0xb54b18, dark = 0x242226, white = 0xf5f0e6
+function buildLeporid(species:'hare'|'rabbit'):AnimalRigDef{
+  const hare=species==='hare'
+  const brown=hare?0xa16836:0x877668,tan=hare?0xbc8549:0xa08c75,dark=hare?0x614130:0x594e49
+  const buff=hare?0xd4a164:0xc2ae92,white=0xf2e9dc,tip=0x241e1d
+  const body=coat(hare?[
+    [.169,-.265,.046,.058,brown,white],[.175,-.245,.071,.089,brown,white,dark],[.183,-.214,.085,.103,brown,white,dark],
+    [.196,-.125,.094,.111,tan,white,dark],[.199,-.035,.079,.094,brown,cream,dark],
+    [.211,.074,.072,.089,tan,buff,brown],[.231,.107,.068,.086,tan,buff,brown],[.252,.132,.066,.075,brown,buff,dark],
+    [.308,.163,.048,.05,brown,tan,dark],
+  ]:[
+    [.10,-.18,.042,.049,brown,white],[.105,-.162,.063,.078,brown,white,dark],[.113,-.133,.075,.09,brown,white,dark],
+    [.117,-.061,.079,.093,tan,white,dark],[.115,.018,.066,.078,brown,cream,dark],
+    [.129,.066,.062,.074,tan,cream,brown],[.149,.094,.056,.064,tan,cream,brown],[.181,.116,.044,.044,brown,buff],
+  ],12)
+  const tail=coat([
+    [.006,-.039,.006,.006,white],[.011,-.022,.022,.021,white,white,hare?tip:dark],
+    [.004,.003,.027,.027,white,white,hare?tip:brown],[0,.029,.016,.012,brown,white],
+  ]).translate(0,hare?.157:.085,hare?-.274:-.184)
+  const head=mergeColored([
+    coat([
+      [.001,-.034,.035,.038,brown,buff,dark],[.016,-.009,.053,.055,brown,buff,dark],
+      [.014,.028,.05,.052,tan,cream,dark],[-.001,.062,.039,.037,brown,cream,tan],
+      [-.014,.092,.03,.024,tan,white,brown],[-.013,.106,.017,.014,buff,white],
+    ],12),
+    shape(k=>{
+      for(const s of sides)k.ball(cream,s*.014,-.021,.091,.017,.016,.019)
+      k.ball(umber,0,-.009,.107,.013,.008,.006)
+      eyes(k,.046,.026,.035,.012,buff,hare?0xab6d28:EYE)
+    }),
+  ])
+  if(!hare)head.scale(.89,.88,.79)
+  const ears=sides.map((s):PartDef=>{
+    const ear=coat([
+      [0,0,.012,.009,dark],[.035,-.007,.018,.011,brown,0xbc8065,dark],
+      [.085,-.021,.026,.012,cream,0xac8068,dark],[.125,-.033,.021,.011,buff,0x725449,dark],
+      [.141,-.039,.016,.008,hare?tip:brown,hare?tip:0xb17464,hare?tip:dark],
+      [.157,-.043,.005,.003,hare?tip:dark],
+    ])
+    if(!hare)ear.scale(.81,.59,.65)
+    return {name:s<0?'earL':'earR',parent:'head',pivot:[s*(hare?.024:.021),hare?.055:.048,-.005],
+      geometry:ear.rotateZ(-s*(hare?.18:.1)).rotateX(s<0?-.09:.02)}
+  })
+  return {species,name:hare?'European Hare (Rusakko)':'European Rabbit (Villikani)',habitat:hare?'Parks & meadows':'Lawns & thickets',
+    category:'mammal',height:hare?.525:.325,parts:[
+      {name:'body',pivot:[0,0,0],geometry:mergeColored([body,tail])},
+      {name:'head',parent:'body',pivot:hare?[0,.313,.178]:[0,.184,.131],geometry:head},
+      ...ears,
+      ...legs('F',hare?.046:.035,hare?.204:.129,hare?.116:.075,hare?[
+        [0,.027,.013,.032,buff],[.013,.026,.017,.037,tan],[.028,.002,.013,.016,buff],
+        [.086,-.005,.012,.013,tan],[.135,-.026,.016,.021,tan],[.18,-.011,.023,.031,brown],[.224,.004,.012,.017,brown],
+      ]:[
+        [0,.022,.013,.027,buff],[.012,.021,.015,.029,tan],[.025,0,.012,.015,tan],
+        [.077,-.012,.013,.016,brown],[.109,-.008,.021,.027,tan],[.145,0,.019,.017,brown],
+      ]),
+      ...legs('B',hare?.069:.056,hare?.194:.12,hare?-.158:-.102,hare?[
+        [0,.014,.017,.073,buff],[.014,.013,.021,.078,buff],[.027,-.038,.017,.029,tan],
+        [.072,-.018,.021,.033,brown],[.117,.035,.033,.055,tan],[.166,.021,.044,.081,brown],
+        [.205,.003,.042,.072,brown],[.245,-.016,.023,.049,brown],[.264,-.027,.007,.017,brown],
+      ]:[
+        [0,.015,.015,.052,buff],[.012,.015,.02,.056,buff],[.025,-.017,.02,.03,tan],
+        [.064,.008,.032,.058,tan],[.109,.002,.037,.065,brown],[.147,-.008,.025,.049,brown],[.163,-.009,.012,.03,brown],
+      ]),
+    ]}
+}
 
-  const body = spineLoft([
-    {y: 0.315, z: -0.245, rx: 0.068, ry: 0.072, color: orange, belly: white},
-    {y: 0.335, z: -0.145, rx: 0.094, ry: 0.092, color: orange, belly: white, flatBottom: 0.3},
-    {y: 0.322, z: -0.02, rx: 0.084, ry: 0.082, color: orange, belly: white, flatBottom: 0.35},
-    {y: 0.338, z: 0.115, rx: 0.098, ry: 0.102, color: orange, belly: white, flatBottom: 0.25},
-    {y: 0.365, z: 0.21, rx: 0.078, ry: 0.088, color: white, top: orange},
-    {y: 0.425, z: 0.255, rx: 0.056, ry: 0.062, color: orange, belly: white},
-  ], 8)
-
-  const head = mergeColored([
-    spineLoft([
-      {y: -0.015, z: -0.03, rx: 0.056, ry: 0.054, color: orange, belly: white},
-      {y: 0.025, z: 0.015, rx: 0.082, ry: 0.064, color: orange, belly: white},
-      {y: 0.012, z: 0.075, rx: 0.048, ry: 0.04, color: orange, belly: white},
-      {y: 0.004, z: 0.145, rx: 0.024, ry: 0.02, color: orange, belly: white},
-      {y: 0.002, z: 0.182, rx: 0.013, ry: 0.012, color: NOSE},
-    ], 8),
-    shape(k => {
-      for (const s of [-1, 1]) {
-        k.ball(EYE, s * 0.048, 0.04, 0.058, 0.012, 0.012, 0.012)
-        cone(k, orange, s * 0.052, 0.11, -0.008, 0.03, 0.092, -0.08, 0, -s * 0.2, 5)
-        cone(k, dark, s * 0.058, 0.138, -0.011, 0.016, 0.044, -0.08, 0, -s * 0.2, 5)
-        cone(k, white, s * 0.05, 0.10, 0.004, 0.016, 0.056, -0.08, 0, -s * 0.2, 5)
+function buildHedgehog():AnimalRigDef{
+  const quill=0x5b4639,mask=0x51392f,fawn=0xae8761
+  const n=38
+  const rows:Section[]=[
+    [.069,-.13,.007,.008,mask],[.069,-.126,.03,.028,quill,fawn],
+    [.07,-.115,.05,.042,quill,fawn],[.071,-.1,.06,.05,quill,fawn],
+    [.071,-.084,.067,.057,quill,fawn],[.071,-.068,.072,.062,quill,fawn],
+    [.07,-.051,.075,.064,quill,fawn],[.07,-.035,.076,.065,quill,fawn],
+    [.07,-.019,.075,.064,quill,fawn],[.069,-.003,.073,.062,quill,fawn],
+    [.068,.013,.07,.058,quill,fawn],[.066,.028,.064,.055,quill,fawn],
+    [.065,.042,.06,.051,quill,fawn],[.064,.055,.056,.047,quill,fawn],
+    [.064,.067,.049,.043,quill,fawn],[.062,.078,.035,.034,mask,fawn],
+  ]
+  const body=coat(rows,n)
+  const pos=Array.from(body.attributes.position.array),rgb=Array.from(body.attributes.color.array)
+  const tips=[0xf5ddb0,0x806044,0xb19065,0xd3ad75].map(hex=>new Color(hex))
+  const faces:number[]=[]
+  for(let j=1;j<rows.length;j++)for(let i=0;i<n;i++){
+    const a=(j-1)*n+i,b=j*n+i,c=(j-1)*n+(i+1)%n,d=c+n
+    const t=(i+.5)*Math.PI*2/n
+    if(Math.cos(t)<-.42||j===rows.length-1){
+      faces.push(a,b,c,c,b,d)
+      continue
+    }
+    const tip=pos.length/3,pattern=seed(b)
+    const r=.009+.009*(pattern&255)/255
+    const angle=t+((pattern>>8&255)/255-.5)*.51
+    const lean=.012*(pattern>>16&255)/255
+    const midpoint=(k:number)=>(pos[3*a+k]+pos[3*b+k]+pos[3*c+k]+pos[3*d+k])*.25
+    pos.push(midpoint(0)+r*Math.sin(angle),midpoint(1)+r*Math.cos(angle),midpoint(2)-.016+j*.001-lean)
+    const shade=tips[pattern>>>30]
+    rgb.push(shade.r,shade.g,shade.b)
+    faces.push(a,b,tip,b,d,tip,d,c,tip,c,a,tip)
+  }
+  faces.push(...body.index!.array.slice((rows.length-1)*n*6))
+  body.setAttribute('position',new Float32BufferAttribute(pos,3))
+  body.setAttribute('color',new Float32BufferAttribute(rgb,3))
+  body.setIndex(faces)
+  body.computeVertexNormals()
+  const head=mergeColored([
+    coat([
+      [.003,-.015,.043,.039,mask,fawn],[.004,.012,.043,.038,fawn,0xccab82,quill],
+      [-.003,.036,.034,.027,mask,fawn,0x896046],[-.016,.057,.018,.016,mask,fawn],
+      [-.023,.074,.009,.009,mask],
+    ],12),
+    shape(k=>{
+      k.ball(NOSE,0,-.021,.078,.01,.009,.008)
+      eyes(k,.029,.003,.035,.0065,0x795339)
+      for(const s of sides){
+        k.ball(0x714833,s*.038,.02,.016,.011,.014,.006,0,s*.48,-s*.4)
+        k.ball(0xb77a58,s*.04,.021,.02,.007,.009,.003,0,s*.48,-s*.4)
       }
     }),
   ])
-
-  const tail = spineLoft([
-    {y: 0.0, z: 0.0, rx: 0.036, ry: 0.036, color: orange},
-    {y: -0.022, z: -0.095, rx: 0.064, ry: 0.062, color: orange, top: orangeDark},
-    {y: -0.052, z: -0.205, rx: 0.072, ry: 0.068, color: orange, top: orangeDark},
-    {y: -0.062, z: -0.315, rx: 0.054, ry: 0.052, color: white},
-    {y: -0.052, z: -0.395, rx: 0.016, ry: 0.016, color: white},
-  ], 8)
-
-  const makeLeg = (hind: boolean) => mergeColored([
-    spineLoft([
-      {y: 0.025, z: 0.0, rx: hind ? 0.046 : 0.04, ry: 0.038, color: orange},
-      {y: -0.045, z: hind ? -0.012 : 0.004, rx: 0.032, ry: 0.032, color: orange},
-      {y: -0.145, z: hind ? -0.022 : 0.0, rx: 0.022, ry: 0.022, color: orange},
-      {y: -0.165, z: hind ? -0.018 : 0.0, rx: 0.02, ry: 0.02, color: dark},
-      {y: -0.275, z: 0.004, rx: 0.017, ry: 0.017, color: dark},
-    ], 7),
-    shape(k => {
-      k.box(dark, 0, -0.288, 0.016, 0.034, 0.022, 0.048)
-    }),
-  ])
-
-  return {
-    species: 'fox',
-    name: 'Red Fox (Kettu)',
-    habitat: 'Forests & parks',
-    category: 'mammal',
-    height: 0.60,
-    parts: [
-      {name: 'body', pivot: [0, 0, 0], geometry: body},
-      {name: 'head', parent: 'body', pivot: [0, 0.435, 0.258], geometry: head},
-      {name: 'tail', parent: 'body', pivot: [0, 0.318, -0.238], geometry: tail},
-      {name: 'legFL', parent: 'body', pivot: [-0.062, 0.298, 0.145], geometry: makeLeg(false)},
-      {name: 'legFR', parent: 'body', pivot: [0.062, 0.298, 0.145], geometry: makeLeg(false)},
-      {name: 'legBL', parent: 'body', pivot: [-0.064, 0.298, -0.155], geometry: makeLeg(true)},
-      {name: 'legBR', parent: 'body', pivot: [0.064, 0.298, -0.155], geometry: makeLeg(true)},
-    ],
-  }
+  const foot:Section[]=[
+    [0,.006,.008,.015,mask],[.007,.007,.01,.017,mask],[.015,-.002,.007,.008,mask],
+    [.035,0,.012,.012,0x75513b],[.059,0,.015,.017,fawn],
+  ]
+  return {species:'hedgehog',name:'European Hedgehog (Siili)',habitat:'Gardens & hedges',category:'mammal',height:.152,parts:[
+    {name:'body',pivot:[0,0,0],geometry:body},
+    {name:'head',parent:'body',pivot:[0,.061,.071],geometry:head},
+    ...legs('F',.035,.051,.041,foot),
+    ...legs('B',.04,.05,-.076,foot),
+  ]}
 }
 
-function buildDeerFamily(opts: {
-  species: Species
-  name: string
-  habitat: string
-  scale: number
-  coat: number
-  coatDark: number
-  belly: number
-  antlers: 'none' | 'roe' | 'whitetail'
-  whiteTail: boolean
-}): AnimalRigDef {
-  const s = opts.scale
-  const {coat, coatDark, belly} = opts
-  const white = 0xf4efe6
-  const hoof = 0x2a2522
-  const antlerC = 0xdfd4bf
-
-  const body = mergeColored([
-    spineLoft([
-      {y: 0.67 * s, z: -0.35 * s, rx: 0.095 * s, ry: 0.105 * s, color: opts.whiteTail ? coat : white, top: coat},
-      {y: 0.69 * s, z: -0.22 * s, rx: 0.145 * s, ry: 0.155 * s, color: coat, top: coatDark, belly, flatBottom: 0.25},
-      {y: 0.67 * s, z: -0.02 * s, rx: 0.132 * s, ry: 0.145 * s, color: coat, top: coatDark, belly, flatBottom: 0.3},
-      {y: 0.69 * s, z: 0.18 * s, rx: 0.148 * s, ry: 0.162 * s, color: coat, top: coatDark, belly, flatBottom: 0.2},
-      {y: 0.74 * s, z: 0.31 * s, rx: 0.102 * s, ry: 0.118 * s, color: coat, belly: white},
-    ], 8),
-  ])
-
-  const head = mergeColored([
-    spineLoft([
-      {y: -0.03 * s, z: -0.04 * s, rx: 0.088 * s, ry: 0.092 * s, color: coat, belly: white},
-      {y: 0.12 * s, z: 0.02 * s, rx: 0.068 * s, ry: 0.072 * s, color: coat, belly: white},
-      {y: 0.26 * s, z: 0.075 * s, rx: 0.062 * s, ry: 0.064 * s, color: coat, belly: white},
-      {y: 0.32 * s, z: 0.115 * s, rx: 0.074 * s, ry: 0.068 * s, color: coat, top: coatDark},
-      {y: 0.295 * s, z: 0.215 * s, rx: 0.044 * s, ry: 0.04 * s, color: coat, belly: white},
-      {y: 0.275 * s, z: 0.285 * s, rx: 0.026 * s, ry: 0.024 * s, color: white, top: coatDark},
-    ], 8),
-    shape(k => {
-      k.ball(NOSE, 0, 0.275 * s, 0.295 * s, 0.019 * s, 0.016 * s, 0.016 * s)
-      for (const side of [-1, 1]) {
-        k.ball(EYE, side * 0.056 * s, 0.335 * s, 0.155 * s, 0.014 * s, 0.014 * s, 0.014 * s)
-        k.box(coat, side * 0.082 * s, 0.415 * s, 0.088 * s, 0.036 * s, 0.125 * s, 0.024 * s, -0.18, side * 0.28, -side * 0.52)
-        k.box(white, side * 0.08 * s, 0.412 * s, 0.097 * s, 0.02 * s, 0.092 * s, 0.01 * s, -0.18, side * 0.28, -side * 0.52)
-
-        if (opts.antlers === 'roe') {
-          cyl(k, antlerC, side * 0.034 * s, 0.445 * s, 0.112 * s, 0.01 * s, 0.013 * s, 0.145 * s, -0.1, 0, -side * 0.18, 6)
-          cyl(k, antlerC, side * 0.056 * s, 0.49 * s, 0.132 * s, 0.007 * s, 0.01 * s, 0.075 * s, 0.35, 0, -side * 0.35, 6)
-        } else if (opts.antlers === 'whitetail') {
-          const a0 = new THREE.Vector3(side * 0.032 * s, 0.38 * s, 0.115 * s)
-          const a1 = new THREE.Vector3(side * 0.095 * s, 0.50 * s, 0.085 * s)
-          const a2 = new THREE.Vector3(side * 0.155 * s, 0.575 * s, 0.145 * s)
-          const a3 = new THREE.Vector3(side * 0.125 * s, 0.615 * s, 0.245 * s)
-          k.rod(antlerC, a0, a1, 0.014 * s, 0.012 * s, 6)
-          k.rod(antlerC, a1, a2, 0.012 * s, 0.01 * s, 6)
-          k.rod(antlerC, a2, a3, 0.01 * s, 0.006 * s, 6)
-          k.rod(antlerC, a0.clone().lerp(a1, 0.42), new THREE.Vector3(side * 0.045 * s, 0.50 * s, 0.175 * s), 0.009 * s, 0.005 * s, 5)
-          k.rod(antlerC, a1.clone().lerp(a2, 0.45), new THREE.Vector3(side * 0.135 * s, 0.645 * s, 0.11 * s), 0.009 * s, 0.005 * s, 5)
-          k.rod(antlerC, a2, new THREE.Vector3(side * 0.175 * s, 0.695 * s, 0.18 * s), 0.008 * s, 0.004 * s, 5)
-        }
+function buildFox():AnimalRigDef{
+  const red=0xc65b27,amber=0xde813e,sable=0x733727,soot=0x272221,white=0xf5ebd7
+  const body=coat([
+    [.34,-.278,.036,.042,sable,amber],[.338,-.241,.083,.086,red,amber,sable],
+    [.339,-.165,.098,.11,red,amber,0x924226],[.343,-.064,.085,.097,red,cream,0xa34b25],
+    [.334,.04,.092,.114,amber,cream,red],[.335,.123,.093,.122,red,white,red],
+    [.352,.182,.087,.114,amber,white,sable],[.395,.233,.076,.084,amber,white,red],
+    [.431,.274,.061,.067,red,cream,red],
+  ],12)
+  const head=mergeColored([
+    coat([
+      [.003,-.04,.048,.045,red,cream],[.01,-.015,.074,.066,red,white,sable],
+      [.012,.024,.079,.065,red,white,red],[.004,.062,.059,.05,amber,white,red],
+      [-.012,.094,.035,.032,red,white,amber],[-.024,.141,.024,.022,cream,white,red],
+      [-.018,.162,.017,.015,cream,cream,sable],
+    ],12),
+    ...sides.map(s=>coat([
+      [0,0,.033,.019,soot,amber],[.029,-.006,.032,.02,sable,cream,soot],
+      [.066,-.013,.018,.012,soot,0xba8361,soot],[.092,-.021,.003,.002,soot],
+    ],8).rotateZ(-s*.27).rotateY(s*.3).translate(s*.044,.048,-.008)),
+    shape(k=>{
+      k.ball(NOSE,0,-.014,.166,.019,.013,.012)
+      eyes(k,.052,.022,.069,.011,0x472722,0xb86b26)
+      for(const s of sides){
+        k.ball(white,s*.054,-.02,.04,.025,.019,.043,0,-s*.53,s*.08)
+        k.ball(sable,s*.043,.008,.087,.008,.006,.021,.39,-s*.5,0)
+        k.ball(amber,s*.052,.04,.057,.012,.006,.023,.16,-s*.58,0)
       }
+      k.ball(umber,0,-.039,.13,.021,.003,.026)
     }),
   ])
-
-  const tail = opts.whiteTail
-    ? spineLoft([
-        {y: 0.0, z: 0.0, rx: 0.028 * s, ry: 0.022 * s, color: coat, belly: white},
-        {y: -0.065 * s, z: -0.032 * s, rx: 0.048 * s, ry: 0.032 * s, color: coat, belly: white},
-        {y: -0.145 * s, z: -0.045 * s, rx: 0.038 * s, ry: 0.024 * s, color: white, top: coatDark},
-        {y: -0.20 * s, z: -0.038 * s, rx: 0.014 * s, ry: 0.012 * s, color: white},
-      ], 7)
-    : spineLoft([
-        {y: 0.0, z: 0.0, rx: 0.025 * s, ry: 0.022 * s, color: white},
-        {y: -0.032 * s, z: -0.025 * s, rx: 0.02 * s, ry: 0.018 * s, color: white},
-      ], 6)
-
-  const makeLeg = (hind: boolean) => mergeColored([
-    spineLoft([
-      {y: 0.055 * s, z: 0.0, rx: (hind ? 0.064 : 0.052) * s, ry: (hind ? 0.072 : 0.058) * s, color: coat},
-      {y: -0.095 * s, z: (hind ? -0.022 : 0.008) * s, rx: (hind ? 0.044 : 0.036) * s, ry: (hind ? 0.052 : 0.04) * s, color: coat},
-      {y: -0.26 * s, z: (hind ? -0.042 : 0.0) * s, rx: 0.026 * s, ry: 0.028 * s, color: coat},
-      {y: -0.44 * s, z: (hind ? -0.018 : 0.0) * s, rx: 0.021 * s, ry: 0.022 * s, color: belly},
-      {y: -0.56 * s, z: 0.005 * s, rx: 0.019 * s, ry: 0.02 * s, color: belly},
-      {y: -0.615 * s, z: 0.012 * s, rx: 0.022 * s, ry: 0.025 * s, color: hoof},
-    ], 7),
+  const tail=coat([
+    [0,0,.033,.036,red],[-.037,-.07,.052,.053,red,sable,amber],
+    [-.105,-.161,.069,.071,red,sable,amber],[-.165,-.264,.073,.078,0xa54422,sable,amber],
+    [-.198,-.34,.056,.063,sable,sable,red],[-.209,-.366,.05,.058,cream,0xe7d2ab,white],
+    [-.219,-.422,.03,.035,white],[-.217,-.458,.006,.008,white],
   ])
+  return {species:'fox',name:'Red Fox (Kettu)',habitat:'Forests & parks',category:'mammal',height:.573,parts:[
+    {name:'body',pivot:[0,0,0],geometry:body},
+    {name:'head',parent:'body',pivot:[0,.435,.273],geometry:head},
+    {name:'tail',parent:'body',pivot:[0,.341,-.25],geometry:tail},
+    ...legs('F',.059,.315,.131,[
+      [0,.021,.017,.03,soot],[.018,.019,.023,.035,soot],[.038,.003,.015,.018,soot],
+      [.092,-.003,.014,.014,soot],[.153,-.009,.016,.017,0x3e2721],[.178,-.013,.02,.022,sable],
+      [.229,-.023,.026,.032,red],[.282,0,.035,.049,amber],[.346,0,.033,.044,red],[.375,0,.013,.018,red],
+    ]),
+    ...legs('B',.065,.322,-.178,[
+      [0,-.018,.018,.034,soot],[.02,-.018,.023,.037,soot],[.038,-.038,.015,.017,soot],
+      [.106,-.069,.016,.017,soot],[.13,-.072,.02,.02,sable],[.187,-.036,.025,.034,red],
+      [.23,.009,.036,.052,amber],[.281,.009,.047,.07,red],[.337,0,.041,.067,red],[.38,-.006,.014,.028,red],
+    ]),
+  ]}
+}
 
-  return {
-    species: opts.species,
-    name: opts.name,
-    habitat: opts.habitat,
-    category: 'mammal',
-    height: (opts.antlers === 'whitetail' ? 1.52 : 1.24) * s,
-    parts: [
-      {name: 'body', pivot: [0, 0, 0], geometry: body},
-      {name: 'head', parent: 'body', pivot: [0, 0.74 * s, 0.295 * s], geometry: head},
-      {name: 'tail', parent: 'body', pivot: [0, 0.695 * s, -0.345 * s], geometry: tail},
-      {name: 'legFL', parent: 'body', pivot: [-0.088 * s, 0.615 * s, 0.195 * s], geometry: makeLeg(false)},
-      {name: 'legFR', parent: 'body', pivot: [0.088 * s, 0.615 * s, 0.195 * s], geometry: makeLeg(false)},
-      {name: 'legBL', parent: 'body', pivot: [-0.092 * s, 0.615 * s, -0.22 * s], geometry: makeLeg(true)},
-      {name: 'legBR', parent: 'body', pivot: [0.092 * s, 0.615 * s, -0.22 * s], geometry: makeLeg(true)},
-    ],
+function antlers(k:ShapeKit,roe:boolean){
+  for(const s of sides){
+    const base=0x735341,bone=0xb79464,ivory=0xe6cf9d
+    const p=(x:number,y:number,z:number)=>new Vector3(s*x,y,z)
+    const root=p(.043,.071,.016),brow=p(.058,.148,0)
+    k.rod(base,root,brow,.018,.014,7)
+    if(roe){
+      const fork=p(.078,.245,-.027)
+      k.rod(bone,brow,fork,.015,.011,7)
+      k.rod(ivory,fork,p(.073,.34,.003),.011,.001,6)
+      k.rod(bone,brow,p(.077,.236,.069),.01,.001,6)
+      k.rod(ivory,fork,p(.091,.302,-.074),.009,.001,6)
+    }else{
+      const beam=p(.197,.217,-.058),bend=p(.284,.273,.026),point=p(.24,.308,.162)
+      k.rod(base,brow,beam,.016,.018,7)
+      k.rod(bone,beam,bend,.018,.015,7)
+      k.rod(bone,bend,point,.015,.011,7)
+      k.rod(ivory,point,p(.136,.31,.267),.011,.001,6)
+      k.rod(bone,brow,p(.037,.279,.082),.012,.002,6)
+      for(const [a,b,c] of [
+        [beam,p(.223,.337,-.085),p(.199,.427,-.048)],
+        [bend,p(.301,.345,.013),p(.271,.416,.043)],
+        [point,p(.242,.365,.155),p(.214,.39,.188)],
+      ]){
+        k.rod(bone,a,b,.012,.008,6)
+        k.rod(ivory,b,c,.008,.001,5)
+      }
+    }
   }
 }
 
-export const mammals = {
-  squirrel: {speed: 1.55, rig: buildSquirrel},
-  hare: {speed: 1.85, rig: buildHare},
-  fox: {speed: 2.35, rig: buildFox},
-  roe_deer: {speed: 2.55, rig: (): AnimalRigDef => buildDeerFamily({
-      species: 'roe_deer',
-      name: 'Roe Deer (Metsäkauris)',
-      habitat: 'Forests & woods',
-      scale: 0.96,
-      coat: 0xb98554,
-      coatDark: 0x996b40,
-      belly: 0xd9b791,
-      antlers: 'roe',
-      whiteTail: false,
-    })},
-  whitetail_buck: {speed: 2.65, rig: (): AnimalRigDef => buildDeerFamily({
-      species: 'whitetail_buck',
-      name: 'White-tailed Buck (Pukki)',
-      habitat: 'Deep forests',
-      scale: 1.18,
-      coat: 0xa47c56,
-      coatDark: 0x826040,
-      belly: 0xe6dac8,
-      antlers: 'whitetail',
-      whiteTail: true,
-    })},
-  whitetail_doe: {speed: 2.6, rig: (): AnimalRigDef => buildDeerFamily({
-      species: 'whitetail_doe',
-      name: 'White-tailed Doe (Naaras)',
-      habitat: 'Forests & clearings',
-      scale: 1.08,
-      coat: 0xb08963,
-      coatDark: 0x8f6b49,
-      belly: 0xebe0cf,
-      antlers: 'none',
-      whiteTail: true,
-    })},
+function buildDeer(species:'roe_deer'|'whitetail_buck'|'whitetail_doe'):AnimalRigDef{
+  const roe=species==='roe_deer',buck=species==='whitetail_buck'
+  const scale=roe?.744:buck?1.055:.94
+  const brown=roe?0xbb6638:buck?0x845d43:0x9f704d
+  const dark=roe?0x824227:buck?0x543b31:0x714832
+  const tan=roe?0xd88d56:buck?0xb58d66:0xc49163
+  const light=roe?0xe6c893:0xe6d4ae,white=0xf5ebd6,hoof=0x302a27
+  const body=coat([
+    [.766,-.544,.073,.097,white],[.774,-.521,.115,.144,roe?white:tan,white,dark],
+    [.781,-.467,.162,.193,brown,roe?light:white,dark],[.788,-.354,.183,.212,brown,light,dark],
+    [.766,-.22,.161,.194,brown,light,dark],[.742,-.083,.165,.20,brown,cream,dark],
+    [.734,.081,.176,.216,brown,cream,dark],[.732,.212,.176,.241,brown,light,dark],
+    [.736,.315,.153,.231,tan,light,brown],[.736,.405,.113,.163,brown,cream,brown],
+    [.748,.459,.067,.088,tan,cream],
+  ],12)
+  const neck=coat([
+    [-.077,-.046,.134,.128,brown,light,dark],[.016,.005,.145,.158,brown,light,dark],
+    [.13,.075,.132,.153,brown,light,dark],[.262,.154,.103,.119,brown,tan,dark],
+    [.347,.21,.089,.097,brown,roe?light:white,dark],[.436,.273,.077,.082,brown,white,dark],
+    [.487,.306,.054,.06,brown,white,dark],
+  ],12)
+  if(!buck)neck.scale(.82,1,1)
+  const head=mergeColored([
+    coat([
+      [.017,-.052,.059,.068,brown,light,dark],[.018,-.005,.099,.098,brown,white,dark],
+      [.011,.055,.098,.103,brown,white,dark],[-.008,.109,.081,.088,tan,light,brown],
+      [-.049,.167,.06,.066,brown,cream,dark],[-.082,.233,.047,.05,tan,cream,brown],
+      [-.095,.272,.048,.045,light,white,dark],[-.091,.293,.038,.03,cream,white,dark],
+    ],12),
+    ...sides.map(s=>coat([
+      [0,0,.019,.016,brown],[.056,-.014,.042,.022,dark,light,brown],
+      [.109,-.026,.05,.024,dark,cream,brown],[.157,-.012,.03,.019,dark,light,tan],
+      [.195,.004,.004,.003,dark],
+    ]).rotateZ(-s*(roe?.73:.97)).rotateY(s*.16).translate(s*.075,.052,-.014)),
+    shape(k=>{
+      k.ball(NOSE,0,-.08,.291,.042,.027,.023)
+      k.ball(umber,0,-.116,.27,.043,.005,.031)
+      eyes(k,.081,.021,.104,.018,roe?0xdbc39c:0xe5d1a9,0x56372b)
+      for(const s of sides){
+        k.ball(cream,s*.079,.048,.094,.008,.007,.036,.36,-s*.43,0)
+        k.ball(0x55382e,s*.076,.006,.125,.007,.008,.027,.6,-s*.43,0)
+      }
+      if(roe||buck)antlers(k,roe)
+    }),
+  ])
+  const tail=roe?coat([
+    [0,0,.029,.031,cream],[-.036,-.02,.022,.023,white],[-.058,-.026,.006,.008,white],
+  ]):coat([
+    [0,0,.034,.033,brown,dark,white],[-.062,-.038,.052,.044,brown,dark,white],
+    [-.138,-.058,.061,.041,cream,brown,white],[-.215,-.065,.044,.026,white,tan,white],
+    [-.257,-.071,.009,.009,white],
+  ])
+  const parts:PartDef[]=[
+    {name:'body',pivot:[0,0,0],geometry:body},
+    {name:'neck',parent:'body',pivot:[0,.715,.365],geometry:neck},
+    {name:'head',parent:'neck',pivot:[0,.46,.29],geometry:head},
+    {name:'tail',parent:'body',pivot:[0,.837,-.524],geometry:tail},
+    ...legs('F',.111,.704,.269,[
+      [0,.03,.025,.048,hoof],[.026,.026,.028,.049,hoof],[.061,.014,.026,.03,hoof],
+      [.065,.01,.024,.027,light],[.111,-.008,.024,.026,tan],[.16,-.009,.018,.021,tan],
+      [.287,0,.025,.028,tan],[.327,0,.028,.031,brown],[.453,-.033,.038,.042,brown],
+      [.532,-.056,.048,.061,tan],[.638,-.007,.065,.091,brown],[.742,.006,.068,.107,brown],
+      [.841,-.012,.023,.04,brown],
+    ]),
+    ...legs('B',.122,.725,-.363,[
+      [0,.001,.025,.047,hoof],[.024,-.002,.027,.051,hoof],[.059,-.015,.026,.028,hoof],
+      [.064,-.017,.024,.028,light],[.114,-.042,.024,.025,tan],[.16,-.046,.019,.022,tan],
+      [.298,-.084,.025,.027,brown],[.339,-.094,.027,.031,brown],[.378,-.069,.032,.04,tan],
+      [.453,-.009,.044,.058,tan],[.538,.038,.062,.105,brown],[.635,.024,.077,.143,brown],
+      [.735,-.003,.078,.147,brown],[.834,-.019,.059,.106,brown],[.911,-.018,.013,.042,brown],
+    ]),
+  ]
+  for(const part of parts){
+    const [x,y,z]=part.pivot
+    part.pivot=[x*scale,y*scale,z*scale]
+    part.geometry.scale(scale,scale,scale)
+  }
+  return {species,name:roe?'Roe Deer (Metsäkauris)':buck?'White-tailed Buck (Valkohäntäpeura)':'White-tailed Doe (Valkohäntäpeura)',
+    habitat:roe?'Woodland edges':'Forests & clearings',category:'mammal',height:scale*(roe?1.515:buck?1.602:1.34),parts}
+}
+
+export const mammals={
+  squirrel:{speed:1.55,rig:buildSquirrel},
+  hare:{speed:1.85,rig:()=>buildLeporid('hare')},
+  rabbit:{speed:1.4,rig:()=>buildLeporid('rabbit')},
+  hedgehog:{speed:.48,rig:buildHedgehog},
+  fox:{speed:2.35,rig:buildFox},
+  roe_deer:{speed:2.55,rig:()=>buildDeer('roe_deer')},
+  whitetail_buck:{speed:2.65,rig:()=>buildDeer('whitetail_buck')},
+  whitetail_doe:{speed:2.6,rig:()=>buildDeer('whitetail_doe')},
 }
