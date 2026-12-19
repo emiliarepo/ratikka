@@ -205,10 +205,13 @@ function directions(c:CanvasRenderingContext2D){
   west.forEach(([fi,sv],i)=>stop(1108+i*56.1,y,fi,sv,i%2===0,i===0))
 }
 
-const front=-6.93,doorHalf=5.28,leaf=1.008
+const front=-6.93,doorHalf=5.28,corner=5.09
 export const vestibule={
-  front,leaf,
-  frames:[-doorHalf,-3.3,-1.37,1.37,3.3,doorHalf].map(z=>[front,z])
+  front,
+  frames:[-1,1].flatMap(k=>[
+    ...[[1.37,1.26],[1.52,.88],[3.3,.88],[3.45,.81],[corner,.81]].map(([d,length])=>[front,d*k,1,0,length]),
+    ...[front,-5.16,-5.01,-3.23].map(x=>[x,doorHalf*k,0,k,.87]),
+  ]).map(([x,z,u,v,length])=>({x,z,u,v,length}))
 }
 
 function lobby(b:Batch,group:Group){
@@ -218,24 +221,35 @@ function lobby(b:Batch,group:Group){
   box(side,2.32,0,3.8,1.87,10.65,0x423b39)
   for(const z of [-5.16,-3.78,0,3.78,5.16])box(side,2.306,z,3.61,.014,.026,0xd8d5c6)
   for(let i=0;i<130;i++)for(const x of [front-.065,-3.16])box(x,2.889,(i-64.5)*.081,.027,1.29,.033,0x645853)
-  for(const [x,z] of vestibule.frames){
-    for(const d of [x,x+leaf]){
-      box(d,0,z,.087,2.32,.112,bronze)
-      box(d-.046,.08,z,.013,2.21,.018,0xe0d5c3)
+  for(const {x,z,u,v,length} of vestibule.frames){
+    const p=(s:number,y:number,d=0):Point=>[x+s*u-d*v,y,z+s*v+d*u]
+    const trim=(s:number,y:number,d:number,w:number,h:number,t:number,c:number)=>{
+      const [a,,l]=p(s,y,d)
+      box(a,y,l,u?w:t,h,u?t:w,c)
     }
-    glass.quad([x,.07,z],[x+leaf,.07,z],[x+leaf,2.27,z],[x,2.27,z],0x93aeb3,[.74,1.08,1.61,.62])
-    for(const y of [.04,2.224])box(x+leaf/2,y,z,leaf,.08,.08,bronze)
+    for(const s of [0,length]){
+      trim(s,0,0,.087,2.32,.1,bronze)
+      trim(s-.046,.08,0,.013,2.21,.018,0xe0d5c3)
+    }
+    glass.quad(p(0,.07),p(length,.07),p(length,2.27),p(0,2.27),0x92abaa,[.74,1.08,1.61,.62])
+    for(const y of [.04,2.224])trim(length/2,y,0,length,.08,.08,bronze)
     for(const k of [-1,1]){
-      box(x+.852,.798,z+k*.104,.027,.598,.034,0xe6e1d3)
-      for(const y of [.817,1.374])box(x+.852,y,z+k*.05,.03,.025,.102,0xb7b9b6)
+      const arm=length-.14
+      trim(arm,.798,k*.072,.027,.598,.034,0xe6e1d3)
+      for(const y of [.817,1.374])trim(arm,y,k*.037,.03,.025,.074,0xb7b9b6)
+      trim(length/2,2.133,k*.044,length-.08,.018,.02,0xcacaba)
     }
-    for(const y of [.9,1.33])for(let i=1;i<=7;i++)box(x+i*.106,y,z,.041,.028,.023,0xdedbd2)
+    for(const y of [.9,1.33])for(let i=1;i<=7;i++)trim(length*i/9,y,0,.041,.028,.023,0xdedbd2)
+  }
+  for(let i=0;i<50;i++)box(front+.061+i*.073,2.302,0,.022,.018,10.43,0x645249)
+  for(const x of [front+.53,front+3.1]){
+    box(x,2.239,0,.144,.069,.139,0xe6e4da)
+    box(x,2.209,0,.098,.039,.096,0x2b2b29)
   }
   for(const k of [-1,1]){
-    const z=k*doorHalf
-    box(-3.23,0,z,.081,2.33,.105,bronze)
+    box(front,0,k*(doorHalf+corner)/2,.072,2.32,doorHalf-corner,bronze)
     for(const d of [k*4.05,k*2.08])box(side,2.291,d,3.44,.024,.094,0xfffcf6)
-    for(let i=0;i<6;i++)box(side,2.297,k*(.11+i*.32),3.49,.018,.036,0x6a5a51)
+    for(const x of [front+.09,-3.39])box(x,2.294,k*3.86,.066,.015,2.7,0x75624f)
     box(-.12,2.994,k*3.59,.66,1.204,.151,0x423a37)
     const a=front-.089
     for(const [h,c] of [[2.367,0xe7f5ff],[2.617,0xd92320]]){
@@ -316,18 +330,18 @@ function centralSigns(group:Group,geometry:Batch,through:boolean){
   c.font='italic 73px Arial'
   c.fillText('Central Railway Station',1673,341,655)
   c.fillRect(0,395,2048,117)
-  for(const [i,symbol] of (['↑','rail','access','lift','→'] as const).entries()){
-    signSymbol(c,symbol,(i<2?i*117:1463+i*117),396,116,116)
+  for(const [i,symbol] of (['↑','escalator','tram','bus','access','lift','→'] as const).entries()){
+    signSymbol(c,symbol,i<4?i*104:1736+(i-4)*104,400,103,103)
   }
   c.fillStyle='#172c42'
   c.font='bold 49px Arial'
-  for(const x of [396,1535])c.fillText('Ulos A–S',x,427)
+  for(const x of [546,1568])c.fillText('Ulos A–S',x,427)
   c.font='44px Arial'
-  for(const x of [396,1535])c.fillText('Ut  Exit',x,482)
+  for(const x of [546,1568])c.fillText('Ut  Exit',x,482)
   c.font='bold 46px Arial'
-  c.fillText('Päärautatieasema',946,427)
+  c.fillText('Päärautatieasema',1038,427)
   c.font='42px Arial'
-  c.fillText('Centralstationen    Central Railway Station',946,482,746)
+  c.fillText('Centralstationen    Central Railway Station',1038,482,704)
   cityPanel(c)
   if(through){
     c.fillStyle='#175181';c.fillRect(0,936,2048,344)
@@ -357,7 +371,6 @@ function centralSigns(group:Group,geometry:Batch,through:boolean){
     geometry.box(border+.066,3.322,d,.104,.035,.186,0x222326)
     geometry.box(border+.119,3.297,d,.016,.045,.086,0x585457)
   }
-  geometry.box(border,2.435,0,.223,.88,.036,0x29272b)
   for(const d of [-3.12,0,3.12])geometry.box(border,3.34,d,.047,.84,.054,0x6a6d68)
   face(border+.101,2.45,-7.56,.868,0,284)
   face(border-.101,2.45,7.56,.868,284,512)
@@ -383,6 +396,17 @@ function centralSigns(group:Group,geometry:Batch,through:boolean){
   geometry.box(centralBankRun-.094,rise+4.47,0,.044,.022,11.86,0x9b9b95)
   for(const d of [-5.62,-3.78,0,3.78,5.62])geometry.box(centralBankRun,rise+4.48,d,.04,1.86,.04,0x74716a)
   face(centralBankRun+.149,rise+2.65,-8.79,1.72,512,920)
+  if(through){
+    const tones=[0x302c30,0x645f60,0x918989,0xbfb8b4,0xd4cdc4,0xc5beb7,0xb3ada9,0x959392,0x706f72,0x454246]
+    for(let i=0;i<60;i++){
+      const z=7.21*(i/60-.5)
+      const point=(d:number,h:number):Point=>[centralBankRun-.125,rise+h,z+d]
+      geometry.quad(point(0,2.564),point(.121,2.564),point(.121,3.132),point(0,3.132),tones[i%10],[.61,.64,1,.95])
+    }
+    for(const [z,tone] of [[-2.67,0x84b938],[0,0xb474ba],[2.67,0x71a4d3]])
+      geometry.box(centralBankRun-.134,rise+2.56,z,.012,.576,.035,tone)
+    for(const k of [-1,1])geometry.box(centralBankRun-.134,rise+2.84,k*1.35,.012,.04,.62,k<0?0xde5937:0xf9cd3e)
+  }
   if(through)for(const d of readerOffsets){
     const x=centralBankRun+.46
     for(const k of [-1,1]){
@@ -437,17 +461,50 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     for(let i=0;i<n;i++){
       const a=i*end/n,b=(i+1)*end/n
       const u=escalatorHeight(a,end,rise),v=escalatorHeight(b,end,rise)
+      const panel=i%2===1&&i>1&&i<n-2
       for(const k of [-1,1]){
         const d=k*3.65
-        geometry.quad([a,u-.55,d],[b,v-.55,d],[b,v+clear,d],[a,u+clear,d],skin,[.63,.69,.97,.98])
-        const z=d-k*.012
-        geometry.quad([a,u+.59,z],[b,v+.59,z],[b,v+2.94,z],[a,u+2.94,z],0x28252b,[.96,.97,.42,.49])
+        const pane=(x:number,y:number,h:number,inset:number):Point=>[x,y+h,d-k*inset]
+        const strip=(lo:number,hi:number,inset:number,tone:number,l:number,t:number)=>{
+          geometry.quad(pane(a,u,lo,inset),pane(b,v,lo,inset),pane(b,v,hi,inset),pane(a,u,hi,inset),tone,[l,l,t,t])
+        }
+        strip(-.55,clear,0,skin,.59,.79)
+        strip(.59,2.94,.012,0x292329,1.38,.46)
+        strip(.91,.934,.017,0xafa197,.45,1.37)
+        strip(2.64,2.93,.017,0x564f4b,.37,1.23)
+        strip(clear-.23,clear-.17,.17,0xf5ebd6,.58,1.27)
         geometry.box(a+.04,u+.598,d-k*.019,.015,2.33,.02,0x625a55)
-        const e=d-k*.17
-        geometry.quad([a,u+clear-.23,e],[b,v+clear-.23,e],[b,v+clear-.17,e],[a,u+clear-.17,e],0xfff0cf,[1.34,1.34,1.34,1.34])
+        if(panel){
+          const x=(a+b)/2,y=(u+v)/2
+          geometry.box(x,y+1.09,d-k*.035,.57,1.26,.051,0x15151b)
+          geometry.box(x,y+1.12,d-k*.073,.51,1.19,.027,0x9c8b7b)
+          const light=(w:number,h:number):Point=>[x+w,y+h,d-k*.092]
+          geometry.quad(light(-.215,1.158),light(.215,1.158),light(.215,2.274),light(-.215,2.274),0xfff1cc,[.89,1,1.16,.94])
+          if(quality==='high')for(const h of [1.124,2.29])
+            geometry.box(x,y+h,d-k*.096,.465,.023,.014,0x7d7772)
+        }
+      }
+      if(i>1&&i<n-2)for(const z of [-1.8,0,1.8]){
+        const cap=(x:number,t:number):Point=>[x,escalatorHeight(x,end,rise)+.918,z+t]
+        geometry.quad(cap(a,-.117),cap(b,-.117),cap(b,.117),cap(a,.117),0x43383c,panel?[.71,1.81,1.89,.59]:[1.82,.81,.62,1.82])
+        if(panel){
+          const p=(j:number,t:number):Point=>{
+            const q=j*Math.PI/6
+            const [x,h,d]=cap((a+b)*.5+Math.cos(q)*t,Math.sin(q)*t)
+            return [x,h+.003,d]
+          }
+          const tone=[0xc9dabe,0xe47e4c,0xcac9a0,0x97aabf][(i+3)/2%4]
+          for(let j=0;j<12;j++){
+            geometry.quad(p(j,.087),p(j+1,.087),p(j+1,.054),p(j,.054),tone)
+          }
+        }
       }
       geometry.quad([a,u+clear,-3.65],[b,v+clear,-3.65],[b,v+clear,3.65],[a,u+clear,3.65],dark,[.76,.86,.92,.72])
       geometry.box(a+.052,u+clear-.105,0,.074,.109,7.3,0x1f2227)
+      if(quality==='high')for(const k of [-1,1]){
+        const p=(x:number,y:number,d:number):Point=>[x,y+clear-.106,k*d]
+        geometry.quad(p(a,u,.82),p(b,v,.82),p(b,v,.887),p(a,u,.887),0x574e48)
+      }
     }
     const releaseGlass=lobby(geometry,group)
     for(const k of [-1,1]){
