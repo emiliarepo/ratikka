@@ -2,7 +2,7 @@ import {exitBoard,stationName} from '../stations/wayfinding.js'
 import {Group} from 'three'
 import {Batch,stationFrame,type Station,type Point,type Obstacle} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
-import {canopyAndStone,departureBoard,exitStrip,information,runningMan} from './panels.js'
+import {canopyAndStone,exitStrip,information,runningMan} from './panels.js'
 
 const iron=0x293740,steel=0x91a0a5,concrete=0x747476,light=0xfff7dc
 
@@ -10,18 +10,15 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   const group=new Group(),obstacles:Obstacle[]=[]
   group.name=station.fi
   const {world,length,half,centre}=stationFrame(station)
-  const rows=16
+  const rows=12
   const atlas=typeof document==='undefined'?undefined:paint(1024,128*rows,c=>{
     function drawRow(i:number){
       if(!i)return stationName(c,0,128,station.fi,station.sv)
-      if(i===3||i===4)return exitBoard(c,i*128,128,['A','Ukko-Pekan porras','Ukko-Pekkas trappstig'],i===3?'↓':'↑')
-      if(i===1||i===2||i===7||i===8)return departureBoard(c,128*i,1024,128,i%2?
-        ['M1   Vuosaari / Nordsjö','M2   Mellunmäki / Mellungsbacka']:
-        ['M1   Kivenlahti / Stensvik','M2   Tapiola / Hagalund'],i<3?-1:1)
-      if(i===9||i===10)return exitStrip(c,128*i,i===9?1:-1)
-      if(i===11)return runningMan(c,128*i)
-      if(i===13)return information(c,128*i)
-      if(i===12){
+      if(i===1||i===2)return exitBoard(c,i*128,128,['A','Ukko-Pekan porras','Ukko-Pekkas trappstig'],i===1?'↓':'↑')
+      if(i===5||i===6)return exitStrip(c,128*i,i===5?1:-1)
+      if(i===7)return runningMan(c,128*i)
+      if(i===9)return information(c,128*i)
+      if(i===8){
         const y=i*128
         c.fillStyle='#be1c24';c.fillRect(0,y,1024,128)
         c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle'
@@ -36,9 +33,9 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
       c.fillStyle='#f5faff'
       c.fillRect(0,i*128,1024,128)
       c.fillStyle='#152e44'
-      c.fillText(i===5?'Hissi    Hiss':'Ei kulkua    Ej genomgång',512,i*128+66,960)
+      c.fillText(i===3?'Hissi    Hiss':'Ei kulkua    Ej genomgång',512,i*128+66,960)
     }
-    for(let i=0;i<=13;i++)drawRow(i)
+    for(let i=0;i<=9;i++)drawRow(i)
   })
   const floor=typeof document==='undefined'?undefined:paint(1024,2048,canopyAndStone)
   const solid=new Batch(world),glass=new Batch(world),deck=new Batch(world,floor,undefined,([x,y,z])=>
@@ -171,10 +168,10 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
         box(x+.68+j*.52,.14,k*.251,.024,.98,.033,0xbec5c8)
         box(x+.68+j*.056,.47,k*.26,.036,.16,.034,iron)
       }
-      label(x+.68,.75,k*.26,k,0,.69,.198,12)
+      label(x+.68,.75,k*.26,k,0,.69,.198,8)
       box(x+.68,2.73,k*1.54,.119,.286,.791,iron)
       box(x+.68,3.016,k*1.54,.06,.51,.064,steel)
-      for(const s of [-1,1])label(x+.68+s*.07,2.747,k*1.54,0,-s,.756,.248,11)
+      for(const s of [-1,1])label(x+.68+s*.07,2.747,k*1.54,0,-s,.756,.248,7)
     }
   }
   // Paired uprights in the centre of the island, clear of the landing and both door aisles.
@@ -194,23 +191,13 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
       for(const s of [-1,1]){
         box(x+3+s*1.857,0,0,.07,2.22,.13,steel)
         box(x+3+s*1.857,.004,0,.17,.029,.175,steel)
-        label(x+3,.8,s*.059,s,0,3.582,1.338,13,3)
+        label(x+3,.8,s*.059,s,0,3.582,1.338,9,3)
         label(x+3,2.88,s*.079,s,0,3.575,.346,0)
-        label(x+3,2.516,s*.079,s,0,3.575,.36,s>0?9:10)
+        label(x+3,2.516,s*.079,s,0,3.575,.36,s>0?5:6)
       }
       for(const d of [1.53,4.47])box(x+d,3.26,0,.05,.26,.05,steel)
     }
   }
-  for(const x of [6,30,54,78]){
-    for(const k of [-1,1]){
-      box(x,2.43,k*1.52,.16,.555,2.53,iron)
-      for(const s of [-1,1]){
-        label(x+s*.089,2.462,k*1.52,0,-s,2.464,.494,(s===k?6:0)+(k>0?1:2))
-        box(x,2.985,k*1.52+s*.92,.038,s===k?.91:.54,.038,steel)
-      }
-    }
-  }
-
   if(!nativeA){
   // Upper escalator mouths and adjacent lift. The transfer to street level is discrete.
   box(-6,-1.35,0,11.98,.14,6.25,iron)
@@ -238,15 +225,15 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   }
   box(.015,.01,2.12,.05,2.53,1.45,iron)
   for(const z of [1.82,2.47])box(.056,.02,z,.04,2.2,.62,steel)
-  label(.08,2.27,2.13,0,-1,1.25,.31,5)
+  label(.08,2.27,2.13,0,-1,1.25,.31,3)
   box(.03,2.67,0,.19,.76,5.92,iron)
-  label(.14,2.72,0,0,-1,5.82,.66,4)
+  label(.14,2.72,0,0,-1,5.82,.66,2)
   }
   // Guard the east end in front of the mapped emergency stair.
   for(const z of [-3,-1,1,3])box(length-.1,0,z,.08,1.19,.08,steel)
   for(const h of [.15,.67,1.17])box(length-.1,h,0,.08,.06,6,steel)
   box(length-.1,.69,0,.1,.4,2.24,iron)
-  label(length-.16,.72,0,0,1,2.18,.34,6)
+  label(length-.16,.72,0,0,1,2.18,.34,4)
 
   const release=[solid.finish(group),deck.finish(group),letters.finish(group),glass.finish(group,.26)]
   return {group,centre,obstacles,dispose(){

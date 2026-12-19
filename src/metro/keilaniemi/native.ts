@@ -6,10 +6,9 @@ import {createLiftCar} from '../access/lift-car.js'
 import {joinStationContact,type StreetThreshold} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {destinationList,paint} from '../stations/finishes.js'
 import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
 import {ticketReader} from '../aalto/guide.js'
-import {departureBoard} from '../kulosaari/panels.js'
 import {keilaStone} from './platform.js'
 import {KEILA_A,KEILA_B,direction,radians} from './geometry.js'
 
@@ -162,7 +161,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       c.fillRect(976,y+113,10,19);c.fillRect(979,y+116,13,5)
       c.fillRect(973,y+130,8,7);c.fillRect(983,y+128,7,10);c.fillRect(988,y+135,9,5)
     }
-    departureBoard(c,320,1024,352,['M1   Kivenlahti  /  Stensvik','M2   Tapiola  /  Hagalund',
+    destinationList(c,320,1024,352,['M1   Kivenlahti  /  Stensvik','M2   Tapiola  /  Hagalund',
       'M1   Vuosaari  /  Nordsjö','M2   Mellunmäki  /  Mellungsbacka'])
   })
   const info=new Batch(m.world,fixtures)

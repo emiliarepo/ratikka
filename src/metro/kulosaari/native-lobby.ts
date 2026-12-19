@@ -43,7 +43,7 @@ export function nativeALobby([x,,z]:Point){
     const [s,d]=lobbyLocal([x,z])
     return [liftD-d,y,s-liftS]
   }
-  const clean=dressHall(root,solid,glass,plan,lobbyWorld,lobbyLocal([x,z])[0])
+  const hall=dressHall(root,solid,glass,plan,lobbyWorld,lobbyLocal([x,z])[0])
   const release=[solid.finish(root),glass.finish(root,.24)]
   const witness=eastMeshProbe(root,car.group)
   const belts=passageEscalators(root,[bank],'high')
@@ -70,7 +70,9 @@ export function nativeALobby([x,,z]:Point){
     if(command?.label)return {label:command.label,handled:command.handled}
     return command
   }
-  return {root,witness,movingFloor,carry,obstructed,interaction,update:belts.update,
+  return {root,witness,movingFloor,carry,obstructed,interaction,
+    canSave:(at:Point)=>car.contact.canSave!(local(at)),
+    update(clock:number){hall.update(clock);belts.update(clock)},
     advanceSupport:(at:Point,dt:number)=>car.contact.advanceSupport!(local(at),dt),
-    dispose(){root.removeFromParent();belts.dispose();car.dispose();clean();release.forEach(fn=>fn());root.clear()}}
+    dispose(){root.removeFromParent();belts.dispose();car.dispose();hall.dispose();release.forEach(fn=>fn());root.clear()}}
 }

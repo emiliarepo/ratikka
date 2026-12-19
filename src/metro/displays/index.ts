@@ -12,26 +12,31 @@ export function departures(route:MetroRoute,index:number,clock:number,changes?:A
   }))
 }
 
-function paint(c:CanvasRenderingContext2D,rows:ReturnType<typeof departures>,minute:number){
-  c.fillStyle='#111820'
-  c.fillRect(0,0,1024,256)
+export function clockDial(c:CanvasRenderingContext2D,x:number,y:number,r:number,minute:number){
+  const unit=r/100
   c.fillStyle='#f7fbff'
   c.beginPath()
-  c.arc(124,128,100,0,2*Math.PI)
+  c.arc(x,y,r,0,2*Math.PI)
   c.fill()
   c.strokeStyle='#122235'
   c.lineCap='round'
   function hand(angle:number,start:number,end:number,width:number){
-    const x=Math.sin(angle),y=-Math.cos(angle)
+    const dx=Math.sin(angle)*unit,dy=-Math.cos(angle)*unit
     c.beginPath()
-    c.lineWidth=width
-    c.moveTo(124+x*start,128+y*start)
-    c.lineTo(124+x*end,128+y*end)
+    c.lineWidth=width*unit
+    c.moveTo(x+dx*start,y+dy*start)
+    c.lineTo(x+dx*end,y+dy*end)
     c.stroke()
   }
   for(let i=0;i<60;i++)hand(i*Math.PI/30,i%5?89:77,94,i%5?2:6)
   hand(minute*Math.PI/360,-10,52,10)
   hand(minute*Math.PI/30,-13,72,6)
+}
+
+function paint(c:CanvasRenderingContext2D,rows:ReturnType<typeof departures>,minute:number){
+  c.fillStyle='#111820'
+  c.fillRect(0,0,1024,256)
+  clockDial(c,124,128,100,minute)
   c.textBaseline='middle'
   for(const [i,row] of rows.entries()){
     const y=68+i*119
