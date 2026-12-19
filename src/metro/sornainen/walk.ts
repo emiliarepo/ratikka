@@ -3,7 +3,7 @@ import type {StationContact} from '../access/walk-surface.js'
 import type {Point} from '../stations/frame.js'
 import {add,dist,dot,inPassage,mix,normal,passageCarry,passageFloor,point,sub,type Passage,type Plan} from '../access/passage.js'
 import type {SornainenNorthApron} from './north-apron.js'
-import type {kurviLifts,kurviPassages} from './kurvi.js'
+import {streetLiftOffset,streetLiftDoor,type kurviLifts,type kurviPassages} from './kurvi.js'
 
 export function kurviWalk(strips:readonly Passage[],apron:SornainenNorthApron,cars:ReturnType<typeof kurviLifts>,inclines:InclineCar[],
                            entries:ReturnType<typeof kurviPassages>['entrances'],blocked:(p:Plan)=>boolean){
@@ -25,7 +25,13 @@ export function kurviWalk(strips:readonly Passage[],apron:SornainenNorthApron,ca
       return u>=-.52&&u<=.01&&Math.abs(dot(q,normal(s.axis)))<=s.laneWidth/2
     })
   }
+  const [b]=entries,doorB=b.at(0),acrossB=normal(b.axis)
   function supported(p:Plan,y:number){
+    if(Math.abs(y-b.y)<.2){
+      const offset=sub(p,doorB),v=Math.abs(dot(offset,acrossB))
+      if(v<=b.door.threshold.halfWidth&&Math.abs(dot(offset,b.axis))<.43&&
+         Math.abs(v-streetLiftOffset)>streetLiftDoor-.215)return false
+    }
     if(blocked(p))return false
     for(const [a,b] of [[.28,0],[-.28,0],[0,.28],[0,-.28]]){
       const q:Plan=[p[0]+a,p[1]+b]
@@ -97,11 +103,17 @@ export function kurviWalk(strips:readonly Passage[],apron:SornainenNorthApron,ca
     ownsFloor:at=>owns(at)||apron.contains(at)||!!carAt(at)||slopeAt(at),
     canSave:at=>!carAt(at)&&inclines.every(c=>c.contact.canSave!(at)),
   }
+  const glazed=[streets[0],entries[1].street]
   function streetMove(from:Point,x:number,z:number){
+    for(const s of glazed){
+      if(Math.abs(from[1]-s.y)>.6)continue
+      const v=sub([x,z],mix(s.poly[2],s.poly[3],.5)),u=dot(v,s.axis)
+      if(u>-.855&&u<0&&Math.abs(Math.abs(dot(v,normal(s.axis)))-s.laneWidth/2)<.33)return false
+    }
     for(const {at,axis,y,door} of entries.slice(2)){
       if(Math.abs(from[1]-y)>.6)continue
       const v=sub([x,z],at(0)),u=dot(v,axis)
-      if(u>-.22&&u<8.42&&Math.abs(dot(v,normal(axis)))<door.threshold.halfWidth+.32)return false
+      if(u>-.29&&u<8.49&&Math.abs(dot(v,normal(axis)))<door.threshold.halfWidth+.48)return false
     }
   }
   return {contact,streetMove}

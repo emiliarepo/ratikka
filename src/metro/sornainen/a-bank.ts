@@ -5,7 +5,7 @@ import {crossedStreetPortal,type StreetPortal,type StreetThreshold} from '../acc
 import {add,unit,normal,section,passage,passageEscalators,passageFloor,inPassage,point,type Section} from '../access/passage.js'
 import type {Point} from '../stations/frame.js'
 import {longTop,lobbyWidth,bankHalf,bankLanes,type SornainenNorthApron} from './north-apron.js'
-import {kurviLifts,kurviPassages,kurviStreets,stairPartition,westJunction} from './kurvi.js'
+import {streetLiftOffset,kurviLifts,kurviPassages,kurviStreets,stairPartition,westJunction} from './kurvi.js'
 import {kurviOpenings} from './openings.js'
 import {kurviWalk} from './walk.js'
 import {kurviHall} from './hall.js'
@@ -94,7 +94,7 @@ export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick
   const doors=east.entrances.map(({door,street,at},i):StreetPortal=>Object.freeze({...room,
     streetLift:door.label==='B',label:door.label,entrance:door.entrance,threshold:door.threshold,surfaceKey:door.surfaceKey,
     streetName:kurviStreets[door.label][0],
-    streetStart:point(i===0?add(at(-.91),normal(street.axis),1.04):at(-.91),street.y),streetStartBearing:door.threshold.outward+Math.PI,
+    streetStart:point(i===0?add(at(-.91),normal(street.axis),streetLiftOffset):at(-.91),street.y),streetStartBearing:door.threshold.outward+Math.PI,
   }))
   return Object.freeze({group,apron,threshold,contact,contains:contact.ownsFloor!,tile,privatePortal,doors,
     crossed:(a:Point,b:Point,inbound:boolean)=>crossedStreetPortal(threshold,a,b,inbound),

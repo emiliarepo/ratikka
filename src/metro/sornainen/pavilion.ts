@@ -1,7 +1,7 @@
 import {elevation,type Tile} from '../../core/spatial.js'
 import type {concourseSigns} from '../access/concourse-signs.js'
 import type {StreetThreshold} from '../access/street-portal.js'
-import {kurviStreets} from './kurvi.js'
+import {kurviStreets,streetLiftOffset} from './kurvi.js'
 import {paint} from '../stations/finishes.js'
 import {stationName} from '../stations/wayfinding.js'
 import {signBlue,signSymbol} from '../stations/symbols.js'
@@ -12,6 +12,13 @@ import {Batch,type Point} from '../stations/frame.js'
 export const wellLength=6.06
 const sill=20.48,lintel=23.23
 const silver=0xacb6af,flashing=0x536163
+const streetFace=(x:number,offset=0):Plan=>[x,-1999.18+(872.76-x)*2.17/7.24+offset]
+const jambs=[streetFace(872.42),streetFace(869.83)] as const
+export const hameentieWindow={
+  edge:jambs,
+  cut:{vertices:[...jambs.map(([x])=>streetFace(x,-.08)),...jambs.map(([x])=>streetFace(x,.08)).reverse()],
+    y:[20.36,22.26] as const},
+}
 export function pavilionWindows(landing:Passage){
   const n=normal(landing.axis)
   const corner=(s:number,side:number)=>add(add(landing.start,landing.axis,s),n,side)
@@ -32,14 +39,15 @@ export function pavilion(group:Group,art:Batch,landing:Passage,stair:Passage){
     const a=sample(landing,0,k),b=sample(stair,0,k),c=sample(stair,end,k)
     const outer=at(.023,dir*2.97),back=at(10.03,w)
     pane(art,a,b,y-.11,sill,0xe6e1d3)
-    art.quad(point(b,y-.37),point(c,cap-.32),point(c,sill),point(b,sill),0xd6d0be,[.87,.52,.76,1.05])
+    art.quad(point(b,y-.37),point(c,cap-.32),point(c,sill),point(b,sill),0xbcb9ad,[.66,.35,.76,1.01])
     pane(art,a,outer,y-.13,sill,flashing)
     sheet(a,b,at(landing.len,w),outer,sill,silver)
     sheet(b,c,back,at(landing.len,w),sill,silver)
     pane(art,back,c,sill,lintel,silver)
+    sheet(at(0,w),at(9.95,w),at(9.95,dir*3.052),at(0,dir*3.052),sill,flashing)
     for(let i=0;i<7;i++){
       const s=.004+i*1.411,t=s+1.411
-      pane(glass,at(s,w),at(t,w),sill,lintel,0xc3e7f2,[.57,.82,1.56,1.21])
+      pane(glass,at(s,w),at(t,w),sill,lintel,0x83a5b4,[.38,.69,1.47,1.23])
       pane(glass,at(s+.055,w-dir*.01),at(s+.17,w-dir*.01),sill,lintel,0xb5c7c4)
       pane(art,at(s,w),at(t,w),sill,sill+.062,flashing)
       pane(art,at(s,w),at(t,w),lintel-.08,lintel,flashing)
@@ -84,7 +92,15 @@ export function pavilion(group:Group,art:Batch,landing:Passage,stair:Passage){
     sheet(at(s+.022,-2.58),at(s+.022,2.58),at(s+.093,2.58),at(s+.093,-2.58),lintel-.157,0xfffffa)
   }
   const left=sample(stair,end,0),right=sample(stair,end,1)
-  pane(art,left,right,cap+2.94,lintel,0xd3cdbf)
+  pane(art,left,right,cap+2.94,lintel,0xbfbeb6,[.51,.64,1,.92])
+  for(const v of [-1.88,0,1.88]){
+    const w=v===0?.024:.068
+    for(const k of [-1,1])pane(art,at(0,v+k*w),at(9.96,v+k*w),lintel-.193,lintel,silver)
+    sheet(at(0,v-w),at(0,v+w),at(9.96,v+w),at(9.96,v-w),lintel-.193,flashing)
+  }
+  const [x,z]=at(9.46,.17)
+  art.box(x,lintel-.222,z,.147,.21,.147,flashing)
+  art.box(x,lintel-.263,z,.113,.053,.113,graphite)
   for(const k of [-1,1]){
     const p=(s:number,v:number)=>add(add(stair.start,stair.axis,s),normal(stair.axis),v*k)
     const a=p(wellLength-.031,.055),b=p(wellLength-.031,1.817)
@@ -108,10 +124,10 @@ export function pavilion(group:Group,art:Batch,landing:Passage,stair:Passage){
   pane(art,at(-.122,-3),at(-.122,3),lintel+.114,lintel+.149,graphite)
   pane(art,at(-.145,-3),at(-.145,3),lintel-.033,lintel,graphite)
   for(const s of [.13,.21,.29,.37,.45,.53,.61,.69])sheet(at(s,-1.245),at(s,1.245),at(s+.066,1.245),at(s+.066,-1.245),y+.012,flashing)
-  sheet(at(0,-3.05),at(0,3.05),at(10.23,3.05),at(10.23,-3.05),lintel,0xe4e1d9)
+  sheet(at(0,-3.05),at(0,3.05),at(10.23,3.05),at(10.23,-3.05),lintel,0xb7b6ac)
   for(let s=0;s<10.12;s+=.095){
     const light=Math.abs(s%2.47-1.22)<.055
-    sheet(at(s,-2.88),at(s,2.88),at(s+.032,2.88),at(s+.032,-2.88),lintel-.012,light?0xffffff:0x9a9994)
+    sheet(at(s,-2.88),at(s,2.88),at(s+.032,2.88),at(s+.032,-2.88),lintel-.012,light?0xffffff:0x706f69)
   }
   return glass.finish(group,.43)
 }
@@ -213,7 +229,7 @@ export function streetSigns(group:Group,art:Batch,signs:ReturnType<typeof concou
     c.fillText(letter,w-43,y+h-17)
     c.textAlign='left'
   }))
-  const panels=new Batch(p=>p,label)
+  const panels=new Batch(p=>p,label),leaves=new Batch(p=>p)
   function entrance(door:StreetThreshold,letter:Letter,street:Passage){
     const {point:[x,y,z],outward,halfWidth}=door
     const axis:Plan=[-Math.sin(outward),Math.cos(outward)],side=normal(axis)
@@ -228,9 +244,28 @@ export function streetSigns(group:Group,art:Batch,signs:ReturnType<typeof concou
     margins.threshold(street)
     for(const k of [-1,1]){
       const out:Plan=[side[0]*k,side[1]*k]
-      if(a)margins.course(p(-.11,k*front),p(28.31,k*front),out)
+      if(a){
+        margins.course(p(-.11,k*front),p(28.31,k*front),out)
+        if(k<0)for(const d of [.48,.96,1.44])margins.course(p(-.11,-front-d),p(11.04,-front-d),out)
+      }
       if(open)margins.course(p(0,k*(halfWidth+.137)),p(8.17,k*(halfWidth+.137)),out)
-      else margins.course(p(-.122,k*halfWidth),p(-.122,k*front),back,.58)
+      else if(letter!=='C')margins.course(p(-.122,k*halfWidth),p(-.122,k*front),back,.58)
+    }
+    if(letter==='C'){
+      const [left,right]=graniteApron(street)
+      margins.course(left,right,back,1.13)
+      margins.course(p(0,-halfWidth-.115),streetFace(865.52),back,1.98)
+      margins.course(p(0,halfWidth+.115),[883.35,-1999.62],back,1.98)
+      const band=(l:number,r:number,h:number,g:number,c:number,d=.034)=>{
+        const q=(x:number,y:number)=>point(streetFace(x,d),y)
+        art.quad(q(l,h),q(r,h),q(r,g),q(l,g),c,[.64,.52,.93,.95])
+      }
+      const [[near],[far]]=jambs,[base,cap]=hameentieWindow.cut.y
+      band(near+.19,far-.55,y-.21,base,flashing)
+      band(near+.19,far-.55,cap,y+2.97,flashing)
+      band(near+.19,near,base,cap,flashing)
+      band(far,far-.55,base,cap,flashing)
+      for(let j=0;j<7;j++)band(far-.067*j,far-.067*j-.019,y-.15,y+2.97,aluminium,.054)
     }
     if(open)margins.course(p(8.22,-halfWidth),p(8.22,halfWidth),axis)
     art.box(post[0],y-.15,post[1],.094,top+.18,.094,aluminium)
@@ -251,6 +286,14 @@ export function streetSigns(group:Group,art:Batch,signs:ReturnType<typeof concou
         frame.box(-.165,.115,k*(halfWidth+.079),.008,.043,.045,0x93f28c)
         frame.box(-.061,2.39+height,k*half*.74,.036,(letter==='C'?3:3.54)-height-2.39,.036,aluminium)
       }
+      if(!b)for(const k of [-1,1]){
+        const v=k*(halfWidth+.025),pane=(u:number,h:number)=>point(p(-u,v),y+h)
+        leaves.quad(pane(.084,.09),pane(.568,.09),pane(.568,2.24),pane(.084,2.24),0x6a959b,[.45,.81,1.15,.85])
+        for(const h of [.028,.93,2.24])frame.box(-.323,h,v,.512,.062,.047,aluminium)
+        for(const x of [-.08,-.57])frame.box(x,.018,v,.056,2.285,.056,flashing)
+        frame.box(-.48,.714,v-k*.068,.034,.714,.032,silver)
+        for(const h of [.73,1.389])frame.box(-.48,h,v-k*.046,.033,.025,.069,flashing)
+      }
       if(b){
         frame.box(-.084,-.126,0,.198,2.534,.225,graphite)
         frame.box(-.192,0,0,.031,2.358,.162,aluminium)
@@ -258,8 +301,11 @@ export function streetSigns(group:Group,art:Batch,signs:ReturnType<typeof concou
         frame.box(-.225,.983,0,.013,.067,.067,0x7dcfec)
         frame.box(-.225,1.109,0,.013,.103,.096,0x233d47)
         for(const k of [-1,1]){
-          const v=k*1.04
+          const v=k*streetLiftOffset
           frame.box(-.114,2.176,v,.153,.177,1.85,graphite)
+          frame.box(-.192,2.191,v,.016,.028,1.72,silver)
+          frame.box(-.11,2.169,v,.104,.007,1.29,0xfffcde)
+          for(let j=0;j<6;j++)frame.box(-.19+j*.026,.018,v,.012,.008,1.424,graphite)
           frame.box(-.045,-.107,k*2.557,.128,3.72,.583,graphite)
           for(let j=0;j<8;j++)
             frame.box(-.119,-.107,k*(2.315+j*.069),.041,3.60,.024,aluminium)
@@ -287,7 +333,7 @@ export function streetSigns(group:Group,art:Batch,signs:ReturnType<typeof concou
     return frame.finish(group)
   }
   return {entrance,finish(){
-    const dispose=panels.finish(group),trim=margins.finish(group)
-    return ()=>{dispose();trim();label?.dispose()}
+    const dispose=panels.finish(group),trim=margins.finish(group),glass=leaves.finish(group,.38)
+    return ()=>{dispose();trim();glass();label?.dispose()}
   }}
 }

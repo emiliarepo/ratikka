@@ -142,9 +142,13 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
   }
   const b=doors.find(d=>d.label==='B')!
   const fromB=(s:number)=>approach(b.threshold,s,1.04)
-  const divider=walkFrom(b)
-  for(let i=0;i<80;i++)divider.step({forward:1})
-  assert.deepEqual(divider.crossings,[])
+  for(const offset of [0,-.14,.14]){
+    const divider=walkFrom(b,offset)
+    for(let i=0;i<80;i++)divider.step({forward:1})
+    assert.deepEqual(divider.crossings,[])
+    const [x,z]=approach(b.threshold,0,offset),{outward}=b.threshold
+    assert.ok((divider.person.x-x)*Math.sin(outward)-(divider.person.z-z)*Math.cos(outward)>.38)
+  }
   const first=walkFrom(b,1.04)
   first.walk([fromB(-1),9.5,fromB(-2.66)])
   const next=walkFrom(b,1.04)
@@ -154,6 +158,29 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
   next.go(fromB(-1))
   assert.deepEqual(next.crossings,['in B'])
   assert.match(next.j.mappedWalk!.contact.interaction!(next.at())!.label!,/Lippuhalli/)
+})
+
+test('Reloading Kurvi preserves the packed façade repairs and both street openings',{skip:!geometryDir},async t=>{
+  const key='4_-11',{ground,data}=geometry([key])
+  const apron=createSornainenNorthApron(data.stations.find(s=>s.id===a.station)!)!
+  const room=await createSornainenABank(apron,ground,ground.tiles.get(key)!,a.threshold)
+  assert.ok(room)
+  t.after(()=>{room.dispose();apron.dispose()})
+  const fit=room.privatePortal('8-0')!.fitTile!
+  const fresh=geometry([key]).ground.tiles.get(key)!
+  const restored=await fit(fresh),initial=room.tile
+  for(const id of ['b741943','b763474']){
+    const source=initial.buildings.find(b=>b.id===id)!
+    const copy=restored.buildings.find(b=>b.id===id)!
+    assert.deepEqual(copy.renderTri,source.renderTri)
+    assert.deepEqual(copy.renderSource,source.renderSource)
+  }
+  const facade=fresh.buildings.find(b=>b.id==='b741943')!
+  for(const values of [facade.renderTri!,facade.renderSource!,fresh.blocked]){
+    values[0]++
+    await assert.rejects(fit(fresh),/original Kurvi/)
+    values[0]--
+  }
 })
 
 test('The Kurvi doors have clear sightlines and the glass reveals the adjacent flights',{skip:!geometryDir},async t=>{
@@ -210,6 +237,8 @@ test('The Kurvi doors have clear sightlines and the glass reveals the adjacent f
     }
     if(label==='B')assert.ok(sight(approach(threshold,.63),threshold.point[1],axis,1).length)
   }
+  const flightC=s[6],n=normal(flightC.axis)
+  glass(sight(sample(flightC,.092,.68),flightC.y+flightC.rise*.092,[-n[0],-n[1]],2.3))
   for(const [index,t,side] of [[2,.94,-1],[12,.472,1],[12,.472,-1]]){
     const flight=room.stairFit[index],axis=normal(flight.axis)
     glass(sight(sample(flight,t,.5),flight.y+flight.rise*t,[side*axis[0],side*axis[1]],3.4))

@@ -36,11 +36,12 @@ export function kurviEntrance(door:KurviDoor,ground:Pick<Ground,'surface'>){
 }
 
 const liftXs=839
+export const streetLiftOffset=1.04,streetLiftDoor=.63
 export function kurviLifts(hall:number,b:ReturnType<typeof kurviEntrance>){
   const n=normal(b.axis)
-  return [-1.04,1.04].map((v,i)=>{
+  return [-streetLiftOffset,streetLiftOffset].map((v,i)=>{
     const centre=add(b.at(1),n,v)
-    const car=createLiftCar({cx:0,cz:0,depth:1,width:.95,door:.63,levels:[kurviDoors[0].threshold.point[1],hall],
+    const car=createLiftCar({cx:0,cz:0,depth:1,width:.95,door:streetLiftDoor,levels:[kurviDoors[0].threshold.point[1],hall],
       upperSide:1,streetFront:true,glazed:true,travel:7.1,name:'Vaasanpuistikko B '+(i+1),cab:'Hissi · Hiss',hint:'Lift B',
       destinations:['Vaasanpuistikko','Lippuhalli · Biljetthall']})
     car.group.position.set(centre[0],0,centre[1])

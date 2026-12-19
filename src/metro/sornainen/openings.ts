@@ -1,4 +1,4 @@
-import {graniteApron,pavilionWindows,wellLength} from './pavilion.js'
+import {hameentieWindow,graniteApron,pavilionWindows,wellLength} from './pavilion.js'
 import {SIZE,type Tile} from '../../core/spatial.js'
 import {footprint} from '../access/footprint.js'
 import {add,sample,section,type Passage,type Plan,type Quad,type Section} from '../access/passage.js'
@@ -12,8 +12,15 @@ function apron([a,b]:Section,dir:Plan):Quad{
 function run(s:Passage,len:number):Quad{
   return [s.poly[0],s.poly[1],sample(s,len/s.len,1),sample(s,len/s.len,0)]
 }
-const equal=(a:ArrayLike<number>,b:ArrayLike<number>)=>a.length===b.length&&
-  Array.prototype.every.call(a,(v:number,i:number)=>v===b[i])
+function equal(a:ArrayLike<number>|undefined,b:ArrayLike<number>|undefined){
+  if(!a||!b)return a===b
+  return a.length===b.length&&Array.prototype.every.call(a,(v:number,i:number)=>v===b[i])
+}
+function sameFacade(raw:Tile,input:Tile,id:string){
+  const before=raw.buildings.filter(b=>b.id===id),after=input.buildings.filter(b=>b.id===id)
+  return before.length===1&&after.length===1&&equal(before[0].renderTri,after[0].renderTri)&&
+    equal(before[0].renderSource,after[0].renderSource)
+}
 
 export function kurviOpenings(main:Passage[],east:ReturnType<typeof kurviPassages>,raw:Tile){
   const [outside,vestibule,steps]=main
@@ -38,7 +45,7 @@ export function kurviOpenings(main:Passage[],east:ReturnType<typeof kurviPassage
     return cutStreetShell(west,{tile:key,owner:'b741943',sourceFaces:229,
       sourceSha256:'cc5246df5cfea5f60661bd14c7704428d2f555d6e9ea0ec51b92bf4126c51bee',
       faceIds:[13,14,201,202,198,199,200,...Array.from({length:18},(_,i)=>84+i)],
-      prisms:[{vertices:apron(c.rim(0),c.axis),y:doorY},{vertices:kiosk,y:[18.60,18.99]}]})
+      prisms:[hameentieWindow.cut,{vertices:apron(c.rim(0),c.axis),y:doorY},{vertices:kiosk,y:[18.60,18.99]}]})
   }
   return cut(raw).then(tile=>({
     tile,cutsTerrain:openings.contains,seaCut:sea.water,
@@ -49,7 +56,7 @@ export function kurviOpenings(main:Passage[],east:ReturnType<typeof kurviPassage
       if(input===raw||input===tile)return tile
       if(input.version!==raw.version||input.factor!==raw.factor||input.dim!==raw.dim||input.x!==raw.x||input.z!==raw.z||
          !equal(input.h,raw.h)||!equal(input.ground,raw.ground)||!equal(input.blocked,raw.blocked)||
-         input.buildings.some(b=>(b.id==='b763474'||b.id==='b741943')&&b.renderTri!==undefined))
+         !sameFacade(raw,input,'b763474')||!sameFacade(raw,input,'b741943'))
         throw Error('Sörnäinen needs the original Kurvi buildings and paving')
       return cut(input)
     },

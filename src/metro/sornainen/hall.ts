@@ -1,4 +1,4 @@
-import {pavilion,streetSigns,wellLength} from './pavilion.js'
+import {hameentieWindow,pavilion,streetSigns,wellLength} from './pavilion.js'
 import type {Tile} from '../../core/spatial.js'
 import type {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
@@ -58,6 +58,16 @@ function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSign
       else{
         exits.quad(door(-1.01,2.31),door(1.01,2.31),door(1.01,2.561),door(-1.01,2.561),0xf5ebd7)
         art.quad(door(-1.01,2.561),door(1.01,2.561),door(1.01,2.764),door(-1.01,2.764),0xc42e1e)
+        const hood=(v:number,y:number,x=0)=>p(-.158-x-(y-2.765)*.86,y,d+Math.sign(d)*v)
+        art.quad(hood(-1.01,2.765),hood(1.01,2.765),hood(1.01,3.43),hood(-1.01,3.43),0x212125)
+        for(let j=0;j<7;j++){
+          const h=2.775+j*.096
+          art.quad(hood(-.994,h,.013),hood(.993,h,.013),hood(.993,h+.032,.006),hood(-.994,h+.032,.006),0x454441,[.1,.19,1.41,1.22])
+        }
+        for(const v of [-1,-.38,.31,.96]){
+          const rib=(u:number,h:number)=>hood(u,h,.032)
+          art.quad(rib(v,2.765),rib(v+.038,2.765),rib(v+.038,3.43),rib(v,3.43),0x53514e)
+        }
       }
       for(const dir of [-1,1]){
         const v=d+dir*.94
@@ -199,7 +209,7 @@ function maps(group:Group,art:Batch,floor:number,sections:Section[]){
   return ()=>{done();paper.dispose()}
 }
 
-function glazing(group:Group,art:Batch,shops:Passage[],stairs:Passage){
+function glazing(group:Group,art:Batch,shops:Passage[]){
   if(typeof document==='undefined')return ()=>{}
   const map=paint(768,512,c=>{
     const tint=c.createLinearGradient(0,60,348,475)
@@ -255,22 +265,31 @@ function glazing(group:Group,art:Batch,shops:Passage[],stairs:Passage){
       for(const h of [.84,1.56])art.quad(p(t,.018,h),p(t+v,.018,h),p(t+v,.063,h),p(t,.063,h),ink)
     }
   }
-  const p=(t:number,h:number,d=.033)=>point(add(sample(stairs,t,1),normal(stairs.axis),d),stairs.y+stairs.rise*t+h)
-  for(let i=0;i<5;i++){
-    const a=i*.058,b=a+.056
-    art.quad(p(a,2.785),p(a,1.589),p(b,1.589),p(b,2.785),0xd6e8f4,[1.58,1.2,.83,1.46])
-    art.quad(p(a,1.541),p(a,1.589),p(b,1.589),p(b,1.541),steel)
-    art.quad(p(a,1.541),p(b,1.541),p(b,1.53),p(a,1.53),ink)
-    art.quad(p(a,1.589),p(a,2.785),p(a,2.785,.086),p(a,1.589,.086),steel)
-    art.quad(p(a,1.589,.086),p(a,2.785,.086),p(a+.004,2.785,.086),p(a+.004,1.589,.086),light)
-    art.quad(p(a,1.589),p(b,1.589),p(b,1.589,.126),p(a,1.589,.126),light)
-  }
   const done=windows.finish(group)
   return ()=>{done();map.dispose()}
 }
 
+function polishedRail(art:Batch,s:Passage,d:number,l:number,r:number){
+  const strip=(u:number,v:number,h:number)=>point(add(add(s.start,s.axis,u),normal(s.axis),d+v),
+    s.y+s.rise+escalatorHeight(s.len-u,s.len,-s.rise)+h)
+  const count=Math.ceil(s.len/.32),bays=Math.round(s.len/2.82)
+  const shine=(t:number)=>.37+1.12*Math.cos((t-.5)*Math.PI)**8+.23*Math.sin(3.2*t)
+  for(let i=0;i<count;i++){
+    const a=.219+i*(s.len-.438)/count,b=.219+(i+1)*(s.len-.438)/count
+    const x=shine(i*bays/count),y=shine((i+1)*bays/count)
+    art.quad(strip(a,l,.928),strip(a,r,.928),strip(b,r,.928),strip(b,l,.928),0xeae6dc,[x,.74*x,.74*y,y])
+    if(s.lanes.length===2)
+      art.quad(strip(a,r,.928),strip(b,r,.928),strip(b,r,.04),strip(a,r,.04),0xc3bfb9,[x,y,.18,.24])
+  }
+}
+
 function stairSkirts(art:Batch,s:Passage){
   const n=s.lanes.length
+  if(s.skirt==='metal'){
+    if(n===2)polishedRail(art,s,0,-.12,.154)
+    else for(const d of [-bankHalf,-bankHalf/3,bankHalf/3,bankHalf])
+      polishedRail(art,s,d,d===-bankHalf?.012:-.12,d===bankHalf?-.012:.12)
+  }
   for(let i=1;i<n;i++){
     if(s.lanes[i]&&s.lanes[i-1])continue
     const edge=(t:number,belt:boolean)=>{
@@ -288,6 +307,30 @@ function stairSkirts(art:Batch,s:Passage){
     const y=s.y+s.rise*t
     art.quad(p(t,0),p(t,1),point(sample(s,t,1),y),point(sample(s,t,0),y),0x535553)
   }
+}
+
+function hameentieStair(art:Batch,screens:Batch,finish:ReturnType<typeof passageFinish>,s:Passage,head:number){
+  const [a,b]=hameentieWindow.edge,[sill,lintel]=hameentieWindow.cut.y
+  const outer=(t:number,h:number,offset=0)=>point(add(mix(a,b,t),[0,1],offset),h)
+  const fraction=(t:number)=>(mix(a,b,t)[0]-s.poly[1][0])/(s.poly[2][0]-s.poly[1][0])
+  const floor=(t:number)=>s.y+s.rise*fraction(t)
+  const inner=(t:number,h:number)=>point(sample(s,fraction(t),1),h)
+  const top=(t:number)=>inner(t,floor(t)+head-.11)
+  finish.wall(s.poly[1],sample(s,fraction(0),1),s.y,floor(0),'light')
+  finish.wall(sample(s,fraction(1),1),s.poly[2],floor(1),s.y+s.rise,'light')
+  art.quad(inner(0,floor(0)-.28),inner(1,floor(1)-.28),inner(1,sill),inner(0,sill),0xbab5a9,[.29,.34,.79,.96])
+  art.quad(top(0),top(1),inner(1,floor(1)+head),inner(0,floor(0)+head),ink)
+  art.quad(inner(0,sill),inner(1,sill),outer(1,sill),outer(0,sill),steel)
+  art.quad(top(0),top(1),outer(1,lintel),outer(0,lintel),0xbab8af,[.61,.62,1.14,1.09])
+  for(const t of [0,1])art.quad(inner(t,sill),top(t),outer(t,lintel),outer(t,sill),steel)
+  screens.quad(outer(0,sill),outer(1,sill),outer(1,lintel),outer(0,lintel),0xa3c7d7,[.52,.62,1.29,1.07])
+  for(const t of [0,.5,1]){
+    const p=(v:number,h:number)=>outer(t+v,h,.024)
+    art.quad(p(-.015,sill),p(.015,sill),p(.015,lintel),p(-.015,lintel),ink)
+    art.quad(p(-.013,sill),p(-.013,lintel),outer(t-.013,lintel,-.046),outer(t-.013,sill,-.046),steel)
+  }
+  for(const h of [sill,lintel-.072])
+    art.quad(outer(0,h,.031),outer(1,h,.031),outer(1,h+.072,.031),outer(0,h+.072,.031),steel)
 }
 
 function stairWindow(art:Batch,screens:Batch,finish:ReturnType<typeof passageFinish>,stair:Passage,hall:Passage,head:number){
@@ -620,8 +663,8 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
       const start=part===main[2]?wellLength:0
       facade.finish(part,undefined,part.len)
       lining.surfaces(part,main[2].axis,start,part===main[2]?stairVoid:0)
-      for(const v of [0,1] as const)if(part.walls[v])
-        facade.wall(sample(part,start/part.len,v),sample(part,1,v),part.y+part.rise*start/part.len,part.y+part.rise,'light')
+      facade.wall(sample(part,start/part.len,0),part.poly[3],part.y+part.rise*start/part.len,part.y+part.rise,'light')
+      if(part===s[6])hameentieStair(art,screens,facade,part,head)
       continue
     }
     facade.finish(part)
@@ -651,6 +694,13 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
       art.quad(point(a,y+.37),point(b,y+.37),point(end,y+.37),point(outer,y+.37),0xb7b4ab)
       band(a,b,.37,.45,steel)
       band(a,b,1.04,1.105,steel)
+      band(outer,end,1.04,1.105,steel)
+      art.quad(point(a,y+1.105),point(b,y+1.105),point(end,y+1.105),point(outer,y+1.105),0xc7c8bf)
+      const [x,z]=mix(a,outer,.5)
+      art.box(x,y-.23,z,.212,.779,.212,0x44484a)
+      art.box(x,y+.549,z,.221,.038,.221,steel)
+      art.box(x,y+.587,z,.168,.52,.168,0x7f8583)
+      art.box(x,y+1.107,z,.183,.034,.183,light)
       band(add(a,n,-.009*dir),add(b,n,-.009*dir),.075,.288,ink)
       band(add(a,n,-.012*dir),add(b,n,-.012*dir),.106,.266,light)
       for(let j=0;j<=7;j++){
@@ -658,8 +708,15 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
         art.box(x,y+.34,z,.052,.77,.052,steel)
         if(j===7)break
         const u=mix(a,b,(j+1)/7),l=add(v,n,-dir*.016)
-        screens.quad(point(v,y+.45),point(u,y+.45),point(u,y+1.04),point(v,y+1.04),
-          glass,[.65,.88,1.67,1.5])
+        if(door.label==='D'){
+          screens.quad(point(v,y+.45),point(u,y+.45),point(u,y+1.04),point(v,y+1.04),
+            glass,[.65,.88,1.67,1.5])
+        }else{
+          band(v,u,.45,1.04,0xc0c0b9)
+          const front=mix(outer,end,j/7),back=mix(outer,end,(j+1)/7)
+          band(front,back,.37,1.04,0xb5b7b2)
+          band(add(front,n,dir*.007),add(add(front,n,dir*.007),axis,.026),.37,1.04,0x536163)
+        }
         band(l,add(l,axis,.016),-3.98,.075,0x535553)
         band(add(l,axis,.02),add(l,axis,.035),-3.98,.075,0xdbd6ca)
       }
@@ -721,7 +778,7 @@ export function kurviHall(group:Group,main:Passage[],east:ReturnType<typeof kurv
   directory.push([main[4].poly[3],main[3].poly[0]],[main[9].poly[3],sample(main[9],.566,0)])
   const release=[signals,guides,lining.finish(),ticketHall(group,art,main),lighting(group,main,s,head),...frames,street.finish(),
     fixtures.dispose,screens.finish(group,.45),pavilion(group,art,main[1],main[2]),
-    maps(group,art,h,directory),glazing(group,art,shops,s[6]),art.finish(group),facade.disposeWith(group),
+    maps(group,art,h,directory),glazing(group,art,shops),art.finish(group),facade.disposeWith(group),
     vault.disposeWith(group),signs.finish(group),clock.dispose]
   const display=(a:Plan,b:Plan,t:number,width:number,height:number):DepartureScreen=>{
     const [dx,dz]=unit(a,b)
