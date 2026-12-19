@@ -3,11 +3,11 @@ import {passageEscalators} from '../access/passage.js'
 import {escalatorHeight} from '../escalator/index.js'
 import {hertsiBelts,hertsiPublicLabel,hertsiTransport} from './access.js'
 import {clockHands} from '../east/kurvi-bank.js'
-import {exitBoard,platformStrip,signSymbol,stationName} from '../stations/wayfinding.js'
+import {exitBoard,fitText,hallStrip,platformStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {Group,Mesh,MeshBasicMaterial} from 'three'
 import {HERTSI} from '../east-access/geometry.js'
 import {Batch,type Point,type Obstacle} from '../stations/frame.js'
-import {finishes,paint} from '../stations/finishes.js'
+import {finishes,paint,signPanels} from '../stations/finishes.js'
 import {
   HERTSI_BANKS,HERTSI_HALLS,HERTSI_LEVELS,HERTSI_LIFTS,HERTSI_PLATFORM_ART,
   HERTSI_PORTALS,HERTSI_SHAFTS,hertsiArtEdge,hertsiBearing,hertsiFloorTiles,hertsiLocal,hertsiWorld,
@@ -30,6 +30,60 @@ const flankWells=HERTSI_BANKS.slice(0,2).flatMap(({upper,lower,cut}):[number,num
 const inLightWell=(x:number)=>lightWells.some(([a,b])=>x>a&&x<b)
 
 type Surface='all'|'platform'|'AB'|'C'
+
+type Message='Herttoniemi'|'WC'|'Liput   Biljetter'|'Ulos A-B'|'Ulos C'|'Hissi'|'Hissi A-B'|
+  'A'|'B'|'C'|'Laituri'|'R-kioski'|'Hätäuloskäynti'|'← A-B   C →'|'← C   A-B →'
+
+function drawSign(c:CanvasRenderingContext2D,title:Message,h:number){
+  const half=h/2
+  if(title==='Herttoniemi')return stationName(c,0,h,'Herttoniemi','Hertonäs')
+  if(title==='Ulos A-B'||title==='Ulos C'||title==='Hissi A-B'){
+    stationName(c,0,half,'Herttoniemi','Hertonäs')
+    return exitBoard(c,half,half,title==='Ulos C'?['C','Hertta','Hertta',['trunk']]:['A-B','Bussit','Bussar',['bus']],
+      '↑',0,1024,half,title==='Ulos A-B'?'escalator':true)
+  }
+  if(title==='← A-B   C →'||title==='← C   A-B →')
+    return platformStrip(c,0,h,['A-B','','',['bus']],['C','','',['trunk']],title==='← C   A-B →',1024,512/h)
+  if(title==='A'||title==='B'||title==='C')return hallStrip(c,0,h,'Herttoniemi','Hertonäs',title,{lift:true})
+  if(title==='Hissi'){
+    signSymbol(c,'M',0,0,half)
+    c.save();c.translate(half,0)
+    stationName(c,0,half,'Herttoniemi','Hertonäs',1024-half)
+    c.restore()
+    c.fillStyle='#fff';c.fillRect(0,half,1024,half)
+    signSymbol(c,'lift',0,half,half)
+    signSymbol(c,'access',half,half,half)
+    c.fillStyle='#171d25';c.font='650 '+half*.57+'px Manrope,Arial'
+    c.textAlign='left';c.textBaseline='middle'
+    return fitText(c,'Hissi   Hiss   Lift',h*1.13,h*.76,1000-h*1.13)
+  }
+  if(title==='Laituri'){
+    c.fillStyle='#fff';c.fillRect(0,0,1024,h)
+    signSymbol(c,'↓',0,0,h);signSymbol(c,'M',h,0,h)
+    c.textAlign='left';c.textBaseline='middle';c.fillStyle='#171d25'
+    c.font='650 '+h*.36+'px Manrope,Arial';fitText(c,'Laituri',h*2.14,h*.26,1000-h*2.14)
+    c.font='450 '+h*.33+'px Manrope,Arial';fitText(c,'Plattform   Platform',h*2.14,h*.72,1000-h*2.14)
+    return
+  }
+  if(title==='R-kioski'){
+    c.fillStyle='#292d64';c.fillRect(0,0,1024,h)
+    c.fillStyle='#ffbf16';c.beginPath();c.arc(200,half,h*.47,0,Math.PI*2);c.fill()
+    c.fillStyle='#fff';c.textAlign='left';c.textBaseline='middle'
+    c.font='bold '+h*.8+'px Arial';fitText(c,'kioski',326,h*.55,674)
+    c.fillStyle='#292d64';c.textAlign='center';c.fillText('R',200,h*.55)
+    return
+  }
+  if(title==='Hätäuloskäynti'){
+    c.fillStyle='#009c59';c.fillRect(0,0,1024,h)
+    c.save();c.translate(512,h);c.rotate(Math.PI)
+    signSymbol(c,'escapeUp',0,0,h)
+    c.restore()
+    return signSymbol(c,'escape',512,0,h)
+  }
+  c.fillStyle='#007ac9';c.fillRect(0,0,1024,h)
+  c.fillStyle='#fff';c.font='bold '+h*.6+'px Arial';c.textAlign='center';c.textBaseline='middle'
+  fitText(c,title,512,h*.51,966)
+}
 
 export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='all',
     fitted?:typeof hertsiArtEdge,hasCorridorRails=false){
@@ -232,77 +286,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       prev=next
     }
   }
-  const messages=['Herttoniemi','WC','Liput   Biljetter',
-    'Ulos A-B','Ulos C','Hissi','Hissi A-B','A','B','C','Laituri','R-kioski','Hätäuloskäynti',
-    '← A-B   C →','← C   A-B →'] as const
-  type Message=typeof messages[number]
-  const count=messages.length
-  const marker=paint(1024,224*count,ctx=>{
-    for(const [i,title] of messages.entries()){
-      const y=i*224
-      if(title==='Herttoniemi'){stationName(ctx,y,224,'Herttoniemi','Hertonäs');continue}
-      if(title==='Ulos A-B'||title==='Ulos C'||title==='Hissi A-B'){
-        const main=title!=='Ulos C'
-        stationName(ctx,y,112,'Herttoniemi','Hertonäs')
-        exitBoard(ctx,y+112,112,main?['A-B','Bussit','Bussar',['bus']]:['C','Hertta','Hertta',['trunk']],'↑',0,1024,112,title==='Ulos A-B'?'escalator':true)
-        continue
-      }
-      if(title==='← A-B   C →'||title==='← C   A-B →'){
-        platformStrip(ctx,y,224,['A-B','','',['bus']],['C','','',['trunk']],title==='← C   A-B →',1024,11)
-        continue
-      }
-      if(title==='Hissi'||title==='A'||title==='B'||title==='C'){
-        ctx.fillStyle='#d91f20';ctx.fillRect(0,y,1024,112)
-        ctx.fillStyle='#fff';ctx.fillRect(0,y+112,1024,112)
-        signSymbol(ctx,'M',0,y,112)
-        signSymbol(ctx,'lift',0,y+112,112)
-        signSymbol(ctx,'access',112,y+112,112)
-        ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='middle'
-        ctx.font='650 81px Manrope,Arial';ctx.fillText('Herttoniemi',133,y+58,468)
-        ctx.font='450 81px Manrope,Arial';ctx.fillText('Hertonäs',645,y+58,355)
-        if(title==='Hissi'){
-          ctx.fillStyle='#171d25';ctx.font='650 64px Manrope,Arial';ctx.fillText('Hissi   Hiss   Lift',255,y+170)
-        }else{
-          signSymbol(ctx,'camera',798,y+112,112)
-          ctx.fillStyle='#007ac9';ctx.fillRect(912,y+112,112,112)
-          ctx.fillStyle='#fff';ctx.font='650 97px Manrope,Arial';ctx.fillText(title,931,y+170)
-        }
-        continue
-      }
-      if(title==='Laituri'){
-        ctx.fillStyle='#fff';ctx.fillRect(0,y,1024,224)
-        signSymbol(ctx,'↓',0,y,224);signSymbol(ctx,'M',225,y,224)
-        ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#171d25'
-        ctx.font='650 80px Manrope,Arial';ctx.fillText('Laituri',478,y+58)
-        ctx.font='450 74px Manrope,Arial';ctx.fillText('Plattform   Platform',478,y+161,518)
-        continue
-      }
-      if(title==='R-kioski'){
-        ctx.fillStyle='#292d64';ctx.fillRect(0,y,1024,224)
-        ctx.fillStyle='#ffbf16';ctx.beginPath();ctx.arc(200,y+112,106,0,Math.PI*2);ctx.fill()
-        ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='middle'
-        ctx.font='bold 179px Arial';ctx.fillText('kioski',326,y+125)
-        ctx.fillStyle='#292d64';ctx.fillText('R',136,y+125)
-        continue
-      }
-      if(title==='Hätäuloskäynti'){
-        ctx.fillStyle='#03985b';ctx.fillRect(0,y,1024,224)
-        ctx.save();ctx.translate(411,y+112);ctx.rotate(Math.PI)
-        signSymbol(ctx,'escapeUp',-102,-112,205,224)
-        ctx.restore()
-        signSymbol(ctx,'escape',514,y,205,224)
-        continue
-      }
-      ctx.fillStyle='#007ac9';ctx.fillRect(0,y,1024,224)
-      ctx.fillStyle='#fff';ctx.font='bold 134px Arial';ctx.textAlign='center';ctx.textBaseline='middle'
-      ctx.fillText(title,512,y+115,966)
-    }
-  })
-  const lettering=new Batch(hertsiWorld,marker)
-  function sign(a:Point,b:Point,h:number,message:Message){
-    const row=messages.indexOf(message)
-    lettering.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,undefined,1,218/(count*224),1-(row+.986)/count)
-  }
+  const {face:sign,finish:finishSigns}=signPanels(drawSign)
   function exitStrip(x:number,y:number,z:number,dir:number){
     sign([x+dir*1.64,y,z],[x-dir*1.64,y,z],.146,dir>0?'← A-B   C →':'← C   A-B →')
   }
@@ -1409,8 +1393,8 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   if(surface==='all'||surface==='AB')upper('AB')
   if(surface==='all'||surface==='C')upper('C')
   for(const b of HERTSI_BANKS)if(surface==='all'||surface==='platform'||(b.id==='C'?surface==='C':surface==='AB'))bank(b)
-  resources.push(wayfinding.finish(local),fixtures.finish(local))
-  for(const batch of [solid,metal,concreteWall,soffit,lettering,...textures])resources.push(batch.finish(group,batch===guard?.94:1))
+  resources.push(wayfinding.finish(local),fixtures.finish(local),finishSigns(group,hertsiWorld))
+  for(const batch of [solid,metal,concreteWall,soffit,...textures])resources.push(batch.finish(group,batch===guard?.94:1))
   if(surface==='all'||surface==='C'){
     resources.push(cPlinth.finish(group))
     group.children.at(-1)!.name='Herttoniemi C interior glazing plinth'
@@ -1427,7 +1411,6 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
     group.removeFromParent()
     for(const resource of resources)resource()
     for(const map of Object.values(maps))map.dispose()
-    marker.dispose()
     group.clear()
   }}
 }
