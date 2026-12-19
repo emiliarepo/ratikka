@@ -31,6 +31,16 @@ export function underpassFinish(c:Canvas){
     c.fillRect(i*16,0,8+(i*7)%8,512)
   }
   speckle(c,512,512,56000)
+  for(const x of [0,256]){
+    const edge=c.createLinearGradient(x,0,x+78,0)
+    edge.addColorStop(0,'#2d292634');edge.addColorStop(.08,'#554d4520');edge.addColorStop(1,'#77695b00')
+    c.fillStyle=edge;c.fillRect(x,0,78,512)
+    c.fillStyle='#41403e26';c.fillRect(x,0,2,512)
+    for(const y of [68,224,422]){
+      c.fillStyle='#f9f4e671';c.beginPath();c.arc(x+19,y+1,3,0,Math.PI*2);c.fill()
+      c.fillStyle='#201f1d74';c.beginPath();c.arc(x+19,y,2.6,0,Math.PI*2);c.fill()
+    }
+  }
 }
 
 export function exitStrip(c:Canvas,y:number,side:number){
@@ -107,10 +117,10 @@ export function information(c:Canvas,y:number){
 export function canopyAndStone(c:Canvas){
   let seed=671
   const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
-  c.fillStyle='#838075';c.fillRect(0,0,1024,1712)
+  c.fillStyle='#b9b6aa';c.fillRect(0,0,1024,1712)
   for(let i=0;i<16;i++)for(let j=0;j<20;j++){
-    const n=(j<2||j>=18?189:155)+Math.floor(noise()*15)
-    c.fillStyle='rgb('+n+','+(n-2)+','+(n-7)+')'
+    const n=(j<2||j>=18?169:137)+Math.floor(noise()*19)
+    c.fillStyle='rgb('+(n-4)+','+n+','+(n-1)+')'
     c.fillRect(i*64+1,j*86+1,63,85)
     c.fillStyle='#f0e2d03d';c.fillRect(i*64+1,j*86+1,63,1)
   }
@@ -137,7 +147,8 @@ export function canopyAndStone(c:Canvas){
   }
   for(const x of [0,512,1024])for(const y of [214,1496]){
     const halo=c.createRadialGradient(x,y,0,x,y,99)
-    halo.addColorStop(0,'#ffecac92');halo.addColorStop(.52,'#ffe5aa23');halo.addColorStop(1,'#ffdfa000')
+    halo.addColorStop(0,'#ffebb1e3');halo.addColorStop(.24,'#ffe7a76f')
+    halo.addColorStop(.63,'#ffc98022');halo.addColorStop(1,'#ffdfa000')
     c.fillStyle=halo;c.fillRect(x-99,y-99,198,198)
   }
   c.fillStyle='#29292a';c.fillRect(0,1720,1024,1352)

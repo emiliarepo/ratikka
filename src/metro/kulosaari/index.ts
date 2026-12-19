@@ -63,10 +63,12 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
     const shade=(x:number,d:number)=>{
       const column=x<11?0:Math.max(0,1-Math.abs(x%8-4)/.76)
       const seat=d>1?0:seats.some(at=>Math.abs(x-at)<1.36)?.46*(1-d):0
-      const sun=s<0?1+.16*Math.min(2,d):1
-      return sun*(1-.63*column*Math.max(0,1-d)-seat)*(.97+.063*Math.cos(x*.68))
+      const sun=s<0?.93+.08*Math.min(2,d):.97
+      const light=.13*Math.cos(x*Math.PI)*Math.max(0,1-Math.abs(d-2.52)*1.25)
+      const shadow=.19*Math.max(0,1-Math.abs(d-1.6))*Math.max(0,1-Math.abs((x+1)%4-1))
+      return sun*(1-.63*column*Math.max(0,1-d)-seat-shadow)*(.94+.064*Math.cos(x*.68)+light)
     }
-    const bands=[[0,.5],[.5,1.3],[1.3,1.9],[1.9,half(0)]],steps=Math.round(length*2)
+    const bands=[[0,.5],[.5,1.3],[1.3,1.9],[1.9,2.52],[2.52,half(0)]],steps=Math.round(length*2)
     for(let i=0;i<steps;i++)for(const [a,b] of bands){
       const x=length*i/steps,t=length*(i+1)/steps
       deck.quad([x,0,s*a],[t,0,s*a],[t,0,s*b],[x,0,s*b],0xffffff,
@@ -78,10 +80,14 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
     box(mid,-3.6,z,span,3.57,.23,0x535154)
     box(mid,-.044,z,span,.058,.255,0x9b9792)
     for(let x=west;x<east;x+=2){
-      const cool=x%6===0?0x659f9a:0x9dcacb
+      const cool=x%6===0?0x548984:0x85b8b2,r=z-s*.02
       glass.quad([x,0,z],[x+2,0,z],[x+2,3.8,z],[x,3.8,z],cool,[.32,.56,1.47,1.12])
-      const r=z-s*.02
-      glass.quad([x,.07,r],[x+.36,.07,r],[x+1.91,3.76,r],[x+1.55,3.76,r],0xdde8ec,[.8,.82,1.27,1.3])
+      glass.quad([x,.07,r],[x+2,.07,r],[x+2,1.32,r],[x,1.19,r],0x40655d,[.21,.22,.74,.57])
+      glass.quad([x,.07,r],[x+.12,.07,r],[x+1.67,3.76,r],[x+1.55,3.76,r],0xdde8ec,[.48,.65,1.18,1.3])
+      for(const h of [1.25,2.5]){
+        glass.quad([x,h-.163,r],[x+2,h-.163,r],[x+2,h,r],[x,h,r],0x779f9d,[.24,.28,1.4,1.6])
+        box(x+1,h-.046,z,.019,.074,.065,steel)
+      }
       if(x%4){
         box(x,0,z,.075,3.82,.095,iron)
         for(const y of [.09,1.21,2.45,3.65])box(x,y,z,.17,.072,.16,iron)
@@ -89,17 +95,29 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
     }
     const wing=(x:number,d:number):Point=>[x,3.84+(d-2)*.079,s*d]
     glass.quad(wing(west,2),wing(east,2),wing(east,8.6),wing(west,8.6),0xe5f0ec,[1.81,1.81,1.39,1.39])
-    for(const h of [1.25,2.5,3.75])box(mid,h,z,span,.021,.027,steel)
+    for(const h of [1.25,2.5,3.75]){
+      box(mid,h,z,span,.023,.045,0x596c69)
+      box(mid,h+.025,z,span,.009,.055,0xb7d3cb)
+    }
     for(const d of [2.14,3.64,5.1,6.6,8.6])box(mid,wing(0,d)[1]-.062,s*d,span,.103,.071,steel)
     for(let x=west;x<=east;x+=2){
       if(x%4===0||x===east){
         box(x,-.06,z,.13,3.86,.15,iron)
-        box(x,3.39,s*5.35,.15,.4,6.45,iron)
+        box(x,3.39,s*5.35,.122,.4,6.45,iron)
         box(x,3.379,s*5.35,.203,.04,6.45,0x41494b)
+        box(x,3.77,s*5.35,.19,.04,6.45,0x607172)
+        solid.quad([x-.102,3.378,s*2.15],[x+.102,3.378,s*2.15],[x+.102,3.378,s*8.57],
+          [x-.102,3.378,s*8.57],0x536363,[.56,.63,1.05,1.14])
       }
       box(x,3.25,s*2.335,.066,.059,.32,steel)
       box(x,3.25,s*2.17,.066,.19,.065,steel)
       box(x,3.08,s*2.48,.235,.316,.242,0xb0aba4)
+      if(quality==='high')for(const side of [-1,1]){
+        const a=x+.119*side
+        solid.quad([a,3.09,s*2.36],[a,3.09,s*2.6],[a,3.39,s*2.6],[a,3.39,s*2.36],
+          0xbfb9ad,[.29,.49,1.2,.82])
+        box(x+side*.048,3.057,s*2.48,.012,.014,.219,0x393e3d)
+      }
       box(x,3.062,s*2.48,.224,.018,.231,iron)
       solid.quad([x-.09,3.059,s*2.39],[x+.09,3.059,s*2.39],
         [x+.09,3.059,s*2.57],[x-.09,3.059,s*2.57],light,[1.35,1.35,1.35,1.35])
@@ -236,7 +254,10 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   label(.14,2.72,0,0,-1,5.82,.66,2)
   }
   if(nativeA){
-    const door=94.23
+    // The existing b786151 shell continues past the canopy. Keep the stair cladding on its outside faces.
+    const door=94.23,store=east-door,end=105.46,stair=end-east,cladding=(end+east)/2
+    box(cladding,3.588,0,stair+.11,.066,2.99,steel)
+    box(end,-1.23,0,.04,4.82,2.92,0x78898b)
     box((door+length)/2,-1.31,0,door-length,1.306,6.58,concrete)
     box(door+.08,0,0,.18,3.52,2.97,iron)
     for(let i=0;i<2;i++)label(door-.012,1.75*i,0,0,1,2.85,1.75,12,4)
@@ -250,8 +271,16 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
           0xb7b0a1,[shade(a),shade(b),shade(-b),shade(-a)])
       }
       box(door-.08,0,k*1.41,.2,3.52,.144,iron)
-      box(door+.96,0,k*1.467,1.94,3.42,.051,iron)
-      for(let j=0;j<2;j++)label(door+.96,1.7*j,k*1.504,k,0,1.93,1.7,12,4)
+      box(door+store/2,0,k*1.467,store,3.63,.051,iron)
+      for(let j=0;j<2;j++)label(door+store/2,1.8*j,k*1.504,k,0,store,1.8,12,4)
+      box(cladding,-1.23,k*1.443,stair,4.82,.036,0x78898b)
+      box(cladding,1.11,k*1.47,6.41,.97,.04,iron)
+      for(let j=-2;j<=2;j++){
+        const s=cladding+j*1.26
+        glass.quad([s-.6,1.16,k*1.498],[s+.6,1.16,k*1.498],[s+.6,2.03,k*1.498],
+          [s-.6,2.03,k*1.498],0xa7cec9,[.42,.5,1.41,.84])
+        box(s-.62,2.09,k*1.462,.018,1.50,.021,steel)
+      }
       box(door-.07,2.57,k*1.657,.043,.046,.528,steel)
       box(door-.077,2.29,k*1.713,.115,.294,.532,iron)
       label(door-.139,2.312,k*1.713,0,1,.49,.249,7)
