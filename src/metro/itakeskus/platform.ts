@@ -2,7 +2,7 @@ import {exitBoard,stationName,signSymbol} from '../stations/wayfinding.js'
 import {nameplate,paint} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import type {Group} from 'three'
-import {banks,lifts,liftDepth,liftWidth,itisMallSides,itisWorld,platformY,railY,streetY} from './layout.js'
+import {banks,lifts,liftDepth,liftWidth,itisMallSides,itisWorld,platformY,railY,streetY,ceilingY,shoulderY,westPlatformEdge} from './layout.js'
 import {paving,stoneFinish,stoneUV} from './halls.js'
 
 const iron=0x433934,chrome=0xc0c1ba
@@ -278,8 +278,6 @@ function vending(b:Batch,x:number,z:number){
   }
 }
 
-const shoulderY=railY-.56
-
 /** Station shoulder only: beneath both running beds and the platform edge,
  * bounded by the existing slab and outward retaining side. Native rail and
  * approach lining are separate surfaces. No secondary track or threshold. */
@@ -323,7 +321,7 @@ export type ItisBoardNear=(island:'west'|'east',x:number,baseline:number)=>numbe
 // until the operational geometry supplies its actual tangent.
 export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:ItisBoardNear){
   const high=quality==='high',b=new Batch(itisWorld)
-  const y=platformY,ceil=y+3.68
+  const y=platformY,ceil=ceilingY
   const westEdge=.56,eastEdge=15.99
   const finish:(()=>void)[]=[],stone=stoneFinish(high),brick=bricks()
   const slab=stone?new Batch(itisWorld,stone,undefined,stoneUV):b
@@ -343,7 +341,10 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
   const shadows=[...seats,...vendingSites,...cases,...columns]
   for(const [a,e,f,g] of [[-45.88,90.55,westEdge,7.065],[-46.52,88.14,eastEdge,20.56]]){
     const west=f===westEdge
-    const front=(x:number)=>boarding?.(west?'west':'east',x,f)??f
+    const front=(x:number)=>{
+      const edge=west?westPlatformEdge(x):f
+      return boarding?.(west?'west':'east',x,edge)??edge
+    }
     const point=(x:number,z:number):Point=>[x,y,z]
     const deck=tile?new Batch(itisWorld,tile,undefined,([x,,z])=>[(x+z)/3.96,(x-z)/3.96]):b
     const n=Math.ceil((e-a)/.45)
@@ -468,7 +469,7 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
     for(let j=1;j<m;j++)
       b.box(x+j*span/m,railY+.231,divider.z,high?.016:.019,1.095,.019,mesh)
   }
-  for(const [x,a,e] of [[-45.39,.86,6.85],[-46.13,17.14,20.36],[90.25,.84,6.91],[87.93,16.77,20.36]]){
+  for(const [x,a,e] of [[-45.39,.86,6.85],[-46.13,17.14,20.36],[90.45,-.66,6.91],[87.93,16.77,20.36]]){
     const z=(a+e)/2
     b.box(x,y,z,.082,1.04,e-a,0x4c5753)
     b.box(x,y+1.04,z,.108,.073,e-a,0xe2bc47)

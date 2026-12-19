@@ -5,6 +5,8 @@ export const railY=5.205,surveyPlatformY=6.255,streetY=10.9
 // Existing survey platform is 1.05m over rail; the M300's model floor
 // is 1.10m over it. Keep the 5cm reproduction offset explicit.
 export const platformY=railY+1.10
+export const shoulderY=railY-.56,ceilingY=platformY+3.68
+export const westPlatformEdge=(x:number)=>Math.max(-.93,.56-.14*Math.max(0,x-57))
 export type XY=readonly [number,number]
 type Label='A'|'B'|'C'|'D'
 type Zone='west'|'east'|'mall'
