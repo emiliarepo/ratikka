@@ -56,11 +56,15 @@ export function sidingBore(pocket:TapiolaPocket,east:Track,west:Track,map:DataTe
   const {approach,departure,sharedTail}=pocketRails(pocket)
   const group=new Group(),stone=new Batch(p=>p,map),fixtures=new Batch(p=>p)
   group.name='Tapiola · kääntöraide'
-  const first=east.halls[0].entry.s,last=west.halls.at(-1)!.exit.s
+  const first=east.halls.find(h=>h.station==='2000103')!.entry.s
+  const last=west.halls.find(h=>h.station==='2000103')!.exit.s
   const p0=approach.pose(approach.end)
   const xStart=Math.ceil(Math.max(east.pose(first-approachToPoints).x,west.pose(last+approachToPoints).x))+7
   const xEnd=Math.floor(p0.x)-overrun
-  const inMain={pose:west.pose,start:last,end:west.end},outMain={pose:east.pose,start:0,end:first}
+  // Only the straight approach beside the pocket is monotone in X.
+  const span=approach.end+overrun+100
+  const inMain={pose:west.pose,start:last,end:Math.min(west.end,last+span)}
+  const outMain={pose:east.pose,start:Math.max(0,first-span),end:first}
   const through=[inMain,outMain]
   const limits=through.map(ax=>Math.floor(Math.min(ax.pose(ax.start).x,ax.pose(ax.end).x)))
   const toe=Math.floor(p0.x+sharedTail+1)
@@ -77,7 +81,11 @@ export function sidingBore(pocket:TapiolaPocket,east:Track,west:Track,map:DataTe
     const a=cross(x),b=cross(x-1)
     if(x===limits[0])a.shift()
     if(x===limits[1])a.pop()
-    if(x===toe+1)b.push(b.at(-1)!)
+    if(x===toe+1){
+      // The pocket merges into the approach, between the two running tracks.
+      const approachIndex=x-1>=limits[0]?1:0
+      b.splice(approachIndex,0,b[approachIndex])
+    }
     for(const [i,p] of a.entries()){
       const q=b[i]
       for(const side of [-1,1]){
@@ -112,7 +120,9 @@ export function sidingBore(pocket:TapiolaPocket,east:Track,west:Track,map:DataTe
       {track:approach,from:149,to:approach.end+overrun-5},
       {track:departure,from:sharedTail,to:departure.end-pocket.eastRelease},
     ],
-    inJunction:(track:Track,s:number)=>track===west?s>=last+approachToPoints:track===east&&s<=first-approachToPoints,
+    inJunction:(track:Track,s:number)=>
+      (track===west?s>=last+approachToPoints&&s<=inMain.end:
+        track===east&&s<=first-approachToPoints&&s>=outMain.start)&&track.pose(s).x>=xEnd+2,
     visible:(x:number,y:number)=>x<xStart+200&&x>xEnd-200&&Math.abs(y-p0.y)<17,
     dispose:()=>{for(const free of dispose)free()},
   }
