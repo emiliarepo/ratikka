@@ -87,7 +87,7 @@ export function doorsAt(seconds:number,elapsed=dwell-seconds){
   return Math.max(0,Math.min(1,(seconds-.45)/doorSeconds,(elapsed-.35)/doorSeconds))
 }
 
-function line(data:MetroData,d:MetroDirection,eastCabPractice:boolean){
+function line(data:MetroData,d:MetroDirection){
   const {stops,id}=d
   const stations=data.stations.map(s=>platformFor(s,id))
   if(id===1)stations.reverse()
@@ -276,7 +276,7 @@ function line(data:MetroData,d:MetroDirection,eastCabPractice:boolean){
         // A temporary live hold cannot create a row already moving out of
         // a partly visible entrance. The fitted east lead starts hidden;
         // keep the queued service off the rendered path until it is due.
-        if(eastCabPractice&&id===1&&t<run.start+shift(run,offset,-1,changes))break
+        if((fitted.M1&&id===1||run.trip.tapiolaCall==='pick-up only')&&t<run.start+shift(run,offset,-1,changes))break
         if(t<run.start+shift(run,offset,-1,changes)-restartExtra){
           // Only the first waiting service can be inside the mouth.
           if(rows.length&&rows[rows.length-1].s<1.5*M300_LENGTH+3)break
@@ -298,13 +298,10 @@ function service(data:MetroData,eastCabPractice:boolean){
   data=hakaniemiPlatformData(data)
   if(eastCabPractice&&((!data.eastProvenance&&!data.releaseWorld)||data.stations.length!==16||data.directions.some(d=>!d.eastLeadouts)))
     throw Error('Eastern cab practice needs the qualified through tracks')
-  const routes=data.directions.map(d=>line(data,d,eastCabPractice))
-  // A held manual train cannot also execute its original timed physical
-  // depot duty. Private cab practice keeps published passenger calls
-  // and ordinary Dispatch on the running tracks, with independent
-  // synthetic fleet entry/exit beyond the passenger section.
+  const routes=data.directions.map(d=>line(data,d))
   const tapiolaCabPractice=data.tapiolaCabPractice===true
   return {stations:data.stations,routes,tapiolaCabPractice,eastCabPractice,serviceDate,
+    throughService:!!data.releaseWorld&&!eastCabPractice,
     tapiola:!eastCabPractice&&!tapiolaCabPractice&&data.tapiolaPocket?tapiolaService(data.tapiolaPocket,routes,flight,week):undefined}
 }
 export type MetroService=ReturnType<typeof metroService>
