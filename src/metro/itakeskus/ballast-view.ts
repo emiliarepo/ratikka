@@ -2,7 +2,7 @@ import type {Tile} from '../../core/spatial.js'
 import {subtractShellVolumes} from '../access/shell-opening.js'
 import type {Point} from '../stations/frame.js'
 import {itisAReviewed} from './a-approach-study.js'
-import {itisDeckAt,itisLocal,itisWorld,platformY,shoulderY,type XY} from './layout.js'
+import {itisDeckAt,itisLocal,itisWorld,platformY,shoulderY,tallinnanaukioCover,type XY} from './layout.js'
 
 // Only the already-modelled ballast underneath the covered station. Stop
 // short of the concrete ends and retaining edges. The filled rail shoulder
@@ -14,7 +14,9 @@ export const itisCentralBallast=Object.freeze({
 const west={x0:-105,x1:itisCentralBallast.x0,y0:4.86,y1:itisCentralBallast.y1,z0:-5.68,z1:18.28}
 const beds={
   preview:[itisCentralBallast],
-  station:[{...itisCentralBallast,z1:16.9},{...itisCentralBallast,z0:-6.51,z1:.65},
+  station:[{...itisCentralBallast,x1:tallinnanaukioCover.end,z1:16.9},
+    {...itisCentralBallast,x1:tallinnanaukioCover.end,z0:-6.51,z1:.65},
+    {...itisCentralBallast,x0:tallinnanaukioCover.start,x1:tallinnanaukioCover.end,z0:.64,z1:20.58},
     west,{...west,x0:-90,x1:-69,z0:18.27,z1:18.55}],
 }
 export type ItisBallastMode=keyof typeof beds

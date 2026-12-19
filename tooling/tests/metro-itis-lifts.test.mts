@@ -8,7 +8,7 @@ import {eastRoutes} from '../web/metro/east-access/routes.js'
 import {buildItisHalls} from '../web/metro/itakeskus/halls.js'
 import {buildItisPlatforms} from '../web/metro/itakeskus/platform.js'
 import {buildItisStreetProof} from '../web/metro/itakeskus/street-proof.js'
-import {lifts,itisDeckAt,itisLocal,itisWorld,platformY,streetY,type XY} from '../web/metro/itakeskus/layout.js'
+import {banks,escalatorWidth,lifts,itisDeckAt,itisLocal,itisWorld,platformY,streetY,type XY} from '../web/metro/itakeskus/layout.js'
 import {stationStep,StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {joinStationContact} from '../web/metro/access/street-portal.js'
 import type {Point} from '../web/metro/stations/frame.js'
@@ -71,6 +71,23 @@ test('all four Itäkeskus cars can be called from the hall, ridden to their own 
       assert.ok(Math.abs(p.y-y)<.025)
     }
   }finally{street();h.dispose();deck()}
+})
+
+test('the west hall carries riders down to the centre-bound platform and up from the eastern services',()=>{
+  const hall=buildItisHalls(new Group(),'light')
+  try{
+    for(const bank of [banks.westW,banks.westE]){
+      const x=(bank.top+bank.bottom)/2,y=(streetY+platformY)/2
+      const lane=bank.z-bank.half+escalatorWidth(bank)/2
+      const [u,h,v]=itisWorld([x,y,lane])
+      const speed=hall.contact.carry!([u,h,v])
+      assert.ok(speed)
+      const [next,,z]=itisLocal([u+speed.x,h,v+speed.z])
+      assert.ok(bank===banks.westW?next>x:next<x)
+      assert.ok(Math.abs(z-lane)<.001)
+      assert.equal(hall.contact.carry!(itisWorld([x,y,bank.z+bank.half-bank.stairWidth/2])),undefined)
+    }
+  }finally{hall.dispose()}
 })
 
 test('all four WC doors have a clear approach and stop the walker before the enclosure',async()=>{
