@@ -5,6 +5,7 @@ import {eastAccess,eastPortal,nativeStreetPair} from '../east-access/contract.js
 import {HERTSI,type AccessRoute} from '../east-access/geometry.js'
 import {releasedEast,type MetroReleaseFiles} from '../east-access/release.js'
 import type {EasternScene} from '../east-access/scene.js'
+import {easternRooms} from '../east-access/rooms.js'
 import {itisDLeaves} from '../itakeskus/d-native.js'
 import {doors,ITAKESKUS,itisLocal,itisWorld} from '../itakeskus/layout.js'
 import {itisStreetRoute} from '../itakeskus/street-proof.js'
@@ -106,18 +107,31 @@ export async function prepareSourceEastAccess(files:MetroReleaseFiles,data:Metro
     const hertsiMounted=hertsi?.mounted(data,atlas,ground,scene,landmarks)
     if(hertsi&&!hertsiMounted?.leaves.every(r=>r.route.station===HERTSI&&r.active()))
       throw Error('Original Herttoniemi entrances require their real Station Hall contact')
-    const admitted=new Set<string>([
-      ...hertsiMounted?.leaves.map(x=>x.route.id)??[],
-      ...(siili?[SIILI_A,SIILI_B]:[]),...[...itis.values()].map(r=>r.id),
+    const access=easternRooms(atlas,ground,[
+      ...hertsiMounted?.leaves.map(x=>x.route)??[],...(siili||[]),...itis.values(),
     ])
+    const admitted=new Set(access.gates.map(g=>g.route.id))
+    const live=()=>inWorld(atlas,landmarks)&&ground.eastAccess===surface
+    const mounted=(station:string)=>live()&&nested(atlas,station===ITAKESKUS?atlas.itisArtwork:
+      station===SIILITIE?atlas.siiliArtwork:atlas.hertsiArtwork)
     bound={atlas,ground,landmarks}
-    return Object.freeze({selected,surface,
-      canEnter:(id:string)=>admitted.has(id)&&inWorld(atlas,landmarks)&&ground.eastAccess===surface,
+    return Object.freeze({selected,surface,gates:access.gates,
+      room:(id:string)=>mounted(id)?access.rooms.get(id):undefined,
+      crossing(from:Point,to:Point,entering:boolean,station?:string){
+        if(!live())return
+        if(entering){
+          const leaf=hertsiMounted?.crossed(from,to)
+          if(leaf)return leaf.route
+        }else if(station===HERTSI)return hertsiMounted?.leaves.find(p=>p.returns(from,to))?.route
+        const route=access.crossing(from,to,entering,station)?.route
+        if(route&&route.station!==HERTSI&&mounted(route.station))return route
+      },
+      canEnter:(id:string)=>admitted.has(id)&&live(),
       hasSiiliOwner:(stage:Object3D|null,group:Group)=>selected.siili&&stage===scene&&group===atlas.siiliArtwork&&
         nested(atlas,group)&&inWorld(atlas,landmarks)&&ground.eastAccess===surface,
       hertsi:hertsiMounted,
       itisWest:()=>!!itisWest?.mounted(data,atlas,ground,scene,landmarks),
-      live:()=>inWorld(atlas,landmarks)&&ground.eastAccess===surface,
+      live,
       itisDLeaves:dMouths,
     })
   }

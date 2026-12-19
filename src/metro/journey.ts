@@ -241,17 +241,13 @@ export class MetroJourney {
   get mappedWalk(){return this.mappedWalks.get(this.station.id)}
   private get mappedDeckOffset(){
     const offset=this.person.y-this.station.platform[0][1]
-    // This station starts below its elevated decks. Keep the signed
-    // height ownership that existing underground stations and lifts use.
-    return this.station.id==='1000107'||this.station.id==='1000108'?Math.abs(offset):offset
+    return Math.abs(offset)
   }
   get aboveMappedPlatform(){
     if(!this.mappedWalk||!this.walking)return false
     if(this.mappedDeckOffset>.12)return true
-    // Hakaniemi's lift gallery and Kulosaari's upper vestibule are level
-    // with the island but distinct from the boarding surface.
     const {x,y,z}=this.person
-    return (this.station.id==='1000105'||this.station.id==='1000108')&&!!this.mappedWalk.contact.ownsFloor?.([x,y,z])
+    return !!this.mappedWalk.contact.ownsFloor?.([x,y,z])
   }
   get changes(){return this.dispatch.changes}
   seconds(f:MetroFrame,i:number){

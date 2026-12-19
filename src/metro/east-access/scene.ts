@@ -1,11 +1,13 @@
 import {Group} from 'three'
+import {joinStationContact} from '../access/street-portal.js'
+import type {MappedStationWalk} from '../journey.js'
 import {createHerttoniemiStudy} from '../hertsi/model.js'
 import {hertsiArtworkVisible,hertsiHallTerrainFragment} from '../hertsi/hall-ground-render.js'
 import {buildItisHalls} from '../itakeskus/halls.js'
 import {buildItisPlatforms} from '../itakeskus/platform.js'
 import {buildItisInterchange} from '../itakeskus/surface.js'
 import {buildItisStreetProof,itisProofSurface} from '../itakeskus/street-proof.js'
-import {ITAKESKUS,itisLocal} from '../itakeskus/layout.js'
+import {ITAKESKUS,itisLocal,itisDeckAt,itisHallAt} from '../itakeskus/layout.js'
 import {createSiilitieStudy} from '../siilitie/model.js'
 import {siiliPublicFloor} from '../siilitie/surface.js'
 import {siiliStudyLevels,siiliLocal,siiliMainBank,SIILITIE} from '../siilitie/survey.js'
@@ -15,7 +17,7 @@ import {eastMeshProbe} from './mesh-probe.js'
 import type {eastDockStudy} from './dock-study.js'
 import type {Deck,Ground} from '../../core/spatial.js'
 import {HERTSI,type AccessRoute} from './geometry.js'
-import {hertsiCheckpointSeam,hertsiRawFoot} from './hertsi-ground.js'
+import {hertsiCheckpointSeam,hertsiFloor,hertsiRawFoot} from './hertsi-ground.js'
 import type {EastPoseProof} from './walk.js'
 
 export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<typeof eastDockStudy>,withHertsi=false,hasCorridorRails=false){
@@ -27,7 +29,7 @@ export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<type
   const hertsi=withHertsi?createHerttoniemiStudy(quality,'all',trial?.hertsi,hasCorridorRails):undefined
   if(hertsi)group.add(hertsi.group)
   group.updateMatrixWorld(true)
-  const i=eastMeshProbe(itis),s=eastMeshProbe(siili.group,siili.lift.group)
+  const i=eastMeshProbe(itis,halls.dynamic),s=siili.probe
   function siiliFloor(from:Point,x:number,z:number,signedBelts=false){
     const l=siiliStudyLevels,b=siiliMainBank,[u,,v]=siiliLocal([x,from[1],z])
     // Use the same continuous contact curve as the animated middle belt.
@@ -40,19 +42,46 @@ export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<type
     }
     return s.contact(from,x,z)
   }
-  const h=hertsi&&eastMeshProbe(hertsi.group)
-  const westAndEastItisContact={floor:i.contact,obstructed:i.body,debug:i.debug}
+  const h=hertsi&&eastMeshProbe(hertsi.group,hertsi.dynamic)
+  const westAndEastItisContact={...joinStationContact(halls.contact,{floor:i.contact,obstructed:i.body}),debug:i.debug}
+  function hertsiContact(routes:readonly AccessRoute[],ground?:Pick<Ground,'surface'>){
+    if(!hertsi||!h)return
+    const approaches=ground?routes.map(route=>hertsiRawFoot(route,ground)):[]
+    const backing=(from:Point,x:number,z:number)=>{
+      for(const apron of approaches){
+        const y=apron(from,x,z)
+        if(y!==undefined)return y
+      }
+    }
+    const engine=h
+    return joinStationContact(hertsi.contact,{
+      floor:(from,x,z)=>hertsiFloor(engine,from,x,z,backing),obstructed:engine.body,
+    })
+  }
+  function room(id:string,routes:readonly AccessRoute[],ground:Pick<Ground,'surface'>):MappedStationWalk|undefined{
+    if(!routes.length||!routes.every(r=>r.station===id))return
+    if(id===SIILITIE)return {contact:siili.contact,contains:siili.contains}
+    if(id===ITAKESKUS){
+      const hall=westAndEastItisContact
+      const contact={...hall,ownsFloor:(p:Point)=>hall.ownsFloor?.(p)||itisDeckAt(p)===undefined}
+      return {contact,platformDeckAt:itisDeckAt,
+        contains:p=>itisHallAt(p)!==undefined||contact.floor(p,p[0],p[2])!==undefined}
+    }
+    if(id===HERTSI){
+      const contact=hertsiContact(routes,ground)
+      if(contact)return {contact,contains:p=>contact.floor(p,p[0],p[2])!==undefined}
+    }
+  }
   function walker(id:string,route?:AccessRoute,ground?:Pick<Ground,'surface'>,signedBelts=false):EastPoseProof&{debug():string|undefined}|undefined{
     // All Itis mouths have distinct planes; their floors and body checks
     // belong to one Stage artwork/contact object, not a second hall copy.
     if(id===ITAKESKUS)return westAndEastItisContact
-    const engine=id===SIILITIE?s:id===HERTSI?h:undefined
-    if(!engine)return
-    const raw=id===HERTSI&&route&&ground?{route,ground}:undefined
-    const foot=raw?hertsiRawFoot(raw.route,raw.ground):undefined
-    return {floor:id===SIILITIE?(from,x,z)=>siiliFloor(from,x,z,signedBelts):(from,x,z)=>engine.contact(from,x,z,foot),obstructed:engine.body,debug:engine.debug,
-      ...(raw?{checkpointSeam:hertsiCheckpointSeam(raw.route,raw.ground)}:{}),
-      ...(id===SIILITIE?{lift(state){siili.lift.update(state);siili.lift.group.updateMatrixWorld(true)}}:{})}
+    if(id===SIILITIE)return {floor:(from,x,z)=>siiliFloor(from,x,z,signedBelts),obstructed:s.body,debug:s.debug,
+      lift(state){siili.lift.update(state);siili.lift.group.updateMatrixWorld(true)}}
+    if(id===HERTSI&&h){
+      const contact=hertsiContact(route?[route]:[],ground)
+      if(contact)return {...contact,debug:h.debug,...(route&&ground?{checkpointSeam:hertsiCheckpointSeam(route,ground)}:{})}
+    }
   }
   function platform(id:string,direction:0|1,foot:Point,to?:Point){
     const engine=id===ITAKESKUS?i:id===SIILITIE?s:id===HERTSI?h:undefined
@@ -77,9 +106,9 @@ export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<type
     if(s.contact([x,h,z],x,z)===undefined)return null
     return {x,y:h,z,id:6,kind:'metro-access',object:street,source:'east-access',blocked:false}
   }}
-  return {group,itisArtwork:itis,siiliArtwork:siili.group,hertsiArtwork:hertsi?.group,street,walker,platform,obstacles:siili.obstacles,
+  return {group,itisArtwork:itis,siiliArtwork:siili.group,hertsiArtwork:hertsi?.group,street,room,walker,platform,obstacles:siili.obstacles,
     hertsiTerrainFragment:hertsi?hertsiHallTerrainFragment:undefined,
-    animate(time:number){halls.update(time);siili.update(time);group.updateMatrixWorld(true)},
+    animate(time:number){halls.update(time);siili.update(time);hertsi?.update(time);group.updateMatrixWorld(true)},
     visible(eye:{x:number;y:number;z:number}){
       itis.visible=Math.hypot(eye.x-7300,eye.z+4488)<325
       siili.group.visible=Math.hypot(eye.x-5425,eye.z+3917)<240

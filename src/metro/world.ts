@@ -114,6 +114,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const mappedWalks=new Map<string,MappedStationWalk>(),openings=new Map<string,T.Plane[][]>()
   if(bank)openings.set(centralBankStation,[centralBankCut(),...bank.through?centralLiftCuts():[]])
   for(const station of data.stations){
+    const eastRoom=stage.sourceEast?.room(station.id)
+    if(eastRoom){
+      mappedWalks.set(station.id,eastRoom)
+      continue
+    }
     // G's capability proves only the original pavement sill. Putting its
     // bounded contact in MappedWalk would intercept the existing passage's
     // last step (and strand the player just off the original island).
@@ -141,6 +146,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const harbourHost=new T.Group()
   harbourHost.name='Ruoholahti original platform and live Metro actors in the city Stage'
   // This ownership grant has no detached copy to render or walk against.
+  sourceEastWalk=sourceEastWalk||!!stage.sourceEast?.live()
   const east=hertsiWalk||sourceEastWalk?undefined:atlas?.scene(quality)
   if(east)scene.add(east.group)
   const easternObstacles=(hertsiWalk||sourceEastWalk?stage.city.east:east)?.obstacles
