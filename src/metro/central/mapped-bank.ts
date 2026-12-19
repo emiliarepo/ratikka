@@ -607,7 +607,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       }
       const signs=concourseSigns(geometry,'Rautatientori','Järnvägstorget')
       for(const k of [-1,1]){
-        signs.hanging([end+1.47,k*5.92],[-1,0],floor,2.66,
+        signs.hanging([end+1.47,k*7.24],[-1,0],floor,2.66,
           k>0?'lift':['A','Asema-aukio','Stationsplatsen','→'],'platform',roof-.28)
       }
       const localSigns=new Group()
@@ -654,6 +654,12 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
         brushedPanel(cladding,[cx-1.004,y+2.74,cz+1.158*k],[x,y+2.74,cz+1.158*k],h-2.74)
         signs.face([cx,cz+1.221*k],[0,-k],y+2.336,1.27,.342,'lift')
         cladding.box(cx,y+2.318,cz+1.2*k,1.33,.385,.026,0x272b31)
+        cladding.box(cx,y+2.746,cz+1.44*k,2.062,.062,.64,0x8e8b87)
+        cladding.box(cx,y+2.806,cz+1.742*k,2.077,.018,.036,0xe2dbce)
+        for(const side of [-1,1]){
+          cladding.box(cx+side*.964,y+.11,cz+1.10*k,.108,2.63,.068,0x9b9794)
+          cladding.box(cx+side*.996,y+.135,cz+1.138*k,.029,2.56,.022,0xdedbd4)
+        }
         cladding.box(cx,y+.012,cz+1.25*k,1.23,.014,.19,0xadada5)
       }
     }

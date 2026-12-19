@@ -140,7 +140,9 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
   const door=new Batch(doorWorld),glass=new Batch(doorWorld)
   door.box(0,2.34,.04,5.36,.54,.27,trim)
   const [sx,,sz]=doorWorld([0,0,-.156])
-  signs.face([sx,sz],[-tx,-tz],oy+2.357,2.94,.389,{letter:'B',fascia:true})
+  signs.face([sx,sz],[-tx,-tz],oy+2.357,2.94,.389,'platform')
+  const [bx,,bz]=doorWorld([1.37,0,-.165])
+  signs.face([bx,bz],[-tx,-tz],oy+2.357,.194,.194,{letter:'B'})
   door.box(0,2.49,-.109,5.18,.27,.078,0xc41f23)
   door.box(0,2.37,-.115,5.18,.11,.08,0xebebe3)
   for(const k of [-1,1]){

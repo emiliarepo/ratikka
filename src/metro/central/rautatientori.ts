@@ -9,6 +9,7 @@ type Block=PlatformInterior['block']
 const sides=[-1,1]
 const beam=0x594f4b,steel=0xc6c7c3,ink=0x272428,ivory=0xffefcf,clay=0xb36a48
 const pitch=3.1,grid=3.54
+const reliefs=[-1.5,-.5,.5,1.5].map(i=>({x:85.43,z:i*pitch}))
 const at=(p:Plan,y:number):Point=>[p[0],y,p[1]]
 
 function barrier(block:Block,a:Plan,b:Plan,r=.21){
@@ -23,9 +24,12 @@ function floor({frame:{length,half},dots}:PlatformInterior,{paving}:Surface,axis
       Math.exp(-((Math.max(0,a-x,x-b)/.65)**2+(Math.max(0,l-z,z-r)/.55)**2))
     const contact=Math.max(core(0,23.5,-9.1,9.1),core(30.2,36.1,-9,-4.1),core(30.2,36.1,4.1,9),
       core(46,78,-7.95,7.95),core(86,length,-9,9),core(42,45,axis-5.3,axis+5.3)*.14)
-    const lamp=(.5+.5*Math.cos(Math.PI*2*x/pitch))**2
+    const lamp=(.5+.5*Math.cos(Math.PI*2*x/pitch))**4
+    const base=reliefs.reduce((shade,p)=>Math.max(shade,
+      Math.exp(-(((p.x-x)/.61)**2+((p.z-z)/.61)**2))),0)
+    const bounce=.16*Math.exp(-((Math.abs(z)-5.29)**2)/.26)*Math.exp(-((x-40)**2)/19)
     const bright=.34*Math.exp(-((d-1.11)**2)/.26)+lamp*(d>1.3?.27:.07)
-    return (.646+bright+.036*Math.sin(z*.85+x*.64))*(1-contact*.77)
+    return (.611+bright+bounce+.042*Math.sin(z*.85+x*.64))*(1-contact*.77)*(1-.68*base)
   }
   const bands=[0,.47,.77,.867,1.08,1.35,1.92,2.7,3.55,3.9,4.16,4.42,4.95,5.28,5.56,6,6.8,7.8,8.5,9.15,9.68,10.45,11.44,12.5]
   for(const s of sides)for(let i=0;i<240;i++)for(let j=0;j<bands.length;j++){
@@ -67,7 +71,7 @@ function cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:S
         solid.quad(edge(end,y,a),edge(end,h,b),edge(end,bottom,b),edge(end,bottom,a),0x433e3e)
       }
     }
-    wall(.17,2.51,5.6,0xbeb4a8,.52)
+    wall(.17,2.51,5.6,0x928982,.39)
     wall(.205,3.145,3.213,0x6a6561)
     wall(.209,3.514,3.642,0x47413f)
     wall(.23,2.49,3.145,ink)
@@ -101,6 +105,14 @@ function cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:S
     for(const [z,y,w,h,tone] of [[8.39,grid,.13,.19,beam],[3.94,grid,.127,.19,beam],
       [10.33,4.39,.072,.077,0xd3cfc6],[9.65,4.41,.054,.06,0x928e89]]){
       box(length/2,y,s*z,length,w,h,tone)
+    }
+  }
+  for(const x of [pitch*10,pitch*11,pitch*12,pitch*13,pitch*26,pitch*27]){
+    for(const k of sides){
+      const z=1.95*k
+      box(x+.46,3.8,z,.071,.38,2.48,0xb8b3ab)
+      box(x+.47,3.787,z,.095,.017,2.49,0x696668)
+      box(x-.14,3.734,z,.022,.042,3.78,0x484140)
     }
   }
   for(let i=0;i<=40;i++){
@@ -221,6 +233,60 @@ function pier({solid,block,sign}:PlatformInterior,{panel,round,face,placard}:Ret
   }
 }
 
+function liftLobby({rock,solid,high,block}:PlatformInterior){
+  const box=solid.box.bind(solid)
+  box(reliefs[0].x,grid,0,.19,.152,12.31,beam)
+  for(const [i,{x,z}] of reliefs.entries()){
+    box(x,grid-.019,z,.17,.031,.18,0x353434)
+    box(x,grid-.025,z-.33,.056,.025,.404,0xfffbf4)
+    const n=high?16:10
+    const ring=(j:number,y:number,r:number):Point=>[x+r*Math.cos(j*2*Math.PI/n),y,z+r*Math.sin(j*2*Math.PI/n)]
+    for(let j=0;j<n;j++){
+      const segment=(h:number,r:number,v:number,t:number,c:number)=>{
+        const shade=(l:number)=>.64+.43*Math.cos(l*2*Math.PI/n+.4)**2
+        solid.quad(ring(j,h,r),ring(j+1,h,r),ring(j+1,v,t),ring(j,v,t),c,
+          [shade(j)*.67,shade(j+1)*.67,shade(j+1),shade(j)])
+      }
+      segment(0,.27,.059,.27,0x292931)
+      segment(.059,.27,.081,.049,0x544e4f)
+      segment(.081,.038,grid,.038,0x504b4c)
+    }
+    const bands=[.034,.137,.166,.196,.183,.199,.172,.181,.128,.029]
+    const point=(j:number,k:number):Point=>{
+      const a=j*2*Math.PI/n,b=a+.16*Math.sin(.93*k+i)
+      const r=bands[k]*(1+.17*Math.sin(a*5+21*k+61*i)+.1*Math.cos(a*3-5*k-12*i))
+      return [x+r*Math.cos(b)+.03*Math.sin(i+k*.64),
+        1.04+.092*k+.023*Math.sin(a*3+i*k),z+r*Math.sin(b)]
+    }
+    for(let j=0;j<n;j++)for(let k=0;k<bands.length-1;k++){
+      const glow=(a:number,b:number)=>.72+.48*Math.sin(a*Math.PI/n)**2+.19*Math.sin(3*a+5*b+i)
+      const tint=(j+5*k+2*i)%41===0?0xc58553:[0x897569,0xbaa98c,0x927966,0x8c8279][(j+2*k+i)%4]
+      rock.quad(point(j,k),point(j+1,k),point(j+1,k+1),point(j,k+1),tint,
+        [glow(j,k),glow(j+1,k),glow(j+1,k+1),glow(j,k+1)],.14,.11)
+    }
+    block(x,z,.275)
+  }
+  for(let i=0;i<2;i++)for(let j=0;j<6;j++){
+    const x=82.53+i*.878,z=-6.93+j*.526
+    for(const k of sides){
+      box(x,.002,z+k*.255,.865,.002,.009,0x5c5352)
+      box(x+k*.429,.002,z,.007,.002,.51,0x625957)
+      box(x+k*.329,.004,z+.175,.028,.001,.036,0x404040)
+    }
+  }
+  box(86.491,.012,0,.225,.412,16.08,0x7d7774)
+  box(86.371,.368,0,.023,.042,16.08,0xa69e90)
+  for(let i=0;i<30;i++){
+    const rim=(j:number,y:number):Point=>[86.423-.094*Math.sin(j*3.1+y*.87)**2-.024*Math.cos(j*.8-y*.52),y,
+      -8.06+j*16.12/30]
+    for(const [y,h] of [[.42,1.14],[1.14,2.72],[2.72,4.23]]){
+      const glow=(j:number,y:number)=>.7+.39*Math.sin(j*1.52+y*.71)**2
+      rock.quad(rim(i,y),rim(i+1,y),rim(i+1,h),rim(i,h),0xc9bfb1,
+        [glow(i,y),glow(i+1,y),glow(i+1,h),glow(i,h)],.29,(h-y)*.57,y*.57)
+    }
+  }
+}
+
 function cores(room:PlatformInterior,surface:Surface,axis:number){
   const {frame:{length},solid,block,sign,boards,rock}=room
   const {tile,flute}=surface
@@ -298,24 +364,22 @@ function cores(room:PlatformInterior,surface:Surface,axis:number){
   for(let i=0;i<34;i++)for(let j=0;j<26;j++){
     const tone=(i+j)%2===0?0x362b26:i<16?j<13?0xe8c98c:0x55413b:j<13?0x483a37:0xb6a384
     const z=1.48+i*.13,y=.187+j*.133
-    solid.quad([23.55,y,z],[23.55,y,z+.13],[23.55,y+.133,z+.13],[23.55,y+.133,z],tone,[.66,.6,1,.96])
+    const relief=.034*Math.sin(i*.71+j*.11)
+    const shade=.91+.19*Math.cos(j*.2+i*.46)
+    solid.quad([23.57,y,z],[23.57+relief,y,z+.128],[23.57+relief,y+.13,z+.128],
+      [23.57,y+.13,z],tone,[.64*shade,.59*shade,1.15*shade,.98*shade])
   }
   for(const z of [.62,7.05]){
     box(23.54,.02,z,.072,2.35,1.42,ink)
-    box(23.59,.05,z,.061,2.22,1.31,0x766758)
+    box(23.59,.05,z,.061,2.22,1.31,0x574739)
+    for(const k of sides)box(23.628,.063,z+.61*k,.014,2.19,.023,0x8c7967)
+    box(23.664,.94,z+.43,.071,.032,.205,steel)
+    box(23.639,.88,z+.523,.042,.149,.055,0x9a8b7b)
+    box(23.641,.055,z,.014,.19,1.19,0x63574e)
   }
   sign([78.342,2.46,3.31],[78.342,2.46,-3.31],.61,boards.combined)
   sign([78.342,1.13,3.31],[78.342,1.13,-3.31],.96,boards.diagram)
-  for(let i=0;i<5;i++){
-    const z=(i-2)*2.56
-    box(85.83,0,z,.47,.077,.47,ink)
-    box(85.83,.07,z,.054,3.53,.054,steel)
-    for(const [j,w] of [.19,.33,.41,.42,.355,.29,.16].entries()){
-      const x=85.77+.07*Math.sin(i+j*.51)
-      box(x,1.23+j*.096,z,.234,w*.11+.059,w,0x756960)
-    }
-    block(85.83,z,.275)
-  }
+  liftLobby(room)
 }
 
 export function interior(room:PlatformInterior){
