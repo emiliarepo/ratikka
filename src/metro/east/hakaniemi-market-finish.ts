@@ -12,7 +12,7 @@ const canvas=(f:(g:Canvas)=>void)=>typeof document!=='undefined'?paint(512,512,f
 const project=([x,,z]:Point):[number,number]=>[x/4,(z+1)/4]
 
 function lining(g:Canvas){
-  g.fillStyle='#a1896b';g.fillRect(0,0,512,512)
+  g.fillStyle='#997b59';g.fillRect(0,0,512,512)
   for(let i=0;i<512;i++){
     g.fillStyle='rgba(80,57,38,'+(.055+.05*Math.sin(i*i))+')'
     g.fillRect(i,0,1,512)
@@ -26,7 +26,7 @@ function lining(g:Canvas){
   for(let j=0;j<512;j+=256)g.fillRect(0,j,512,.8)
   for(const x of [72,340])for(const y of [74,437]){
     const halo=g.createRadialGradient(x,y,0,x,y,70)
-    halo.addColorStop(0,'#ffffff8e');halo.addColorStop(1,'#ffffff00')
+    halo.addColorStop(0,'#ffffff60');halo.addColorStop(1,'#ffffff00')
     g.fillStyle=halo;g.fillRect(x-70,y-70,140,140)
     for(const [r,c] of [[11,'#443933'],[9,'#b3b0aa'],[8,'white']] as const){
       g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()
@@ -41,16 +41,16 @@ export function hakaniemiWindows(g:Canvas){
   const sky=g.createLinearGradient(0,0,0,512)
   sky.addColorStop(0,'#15222d');sky.addColorStop(.24,'#526169');sky.addColorStop(.61,'#303537');sky.addColorStop(.96,'#62605a')
   g.fillStyle=sky;g.fillRect(0,0,512,512)
-  for(let i=0;i<3;i++)for(let j=0;j<2;j++){
-    const x=88+i*170,y=128+j*256
-    g.strokeStyle=(i+j)%2===0?'#142d63':'#e0e0df'
-    g.lineWidth=44
-    g.beginPath();g.arc(x,y,74,i*2.7,i*2.7+(i===j?2:1.04)*Math.PI);g.stroke()
+  for(const [x,y,r,start,end,blue] of [
+    [74,103,63,0,2,1],[203,48,35,0,2,0],[322,139,112,.51,1.56,0],[442,92,52,1,2.38,1],
+    [78,284,97,1.49,2.62,0],[266,376,73,0,2,1],[415,422,51,0,2,0],[436,268,75,.48,1.62,1],
+  ]){
+    g.strokeStyle=blue?'#142d63':'#e0e0df'
+    g.lineWidth=r*.62
+    g.beginPath();g.arc(x,y,r,start*Math.PI,end*Math.PI);g.stroke()
   }
-  for(let i=0;i<8;i++){
-    g.fillStyle='#ded9b450';g.fillRect(18+66*i,199,3,7)
-    g.fillStyle='#e961514d';g.fillRect(18+66*i,190,20,7)
-    g.fillStyle='#bcc8d439';g.fillRect(18+66*i,185,20,4)
+  for(const [y,color] of [[145,'#e55f5b5c'],[155,'#e3eaed63'],[161,'#096dbe77']] as const){
+    g.fillStyle=color;g.fillRect(77,y,121,7);g.fillRect(391,y,49,6)
   }
   for(let i=0;i<6;i++){
     g.fillStyle='#efeaea29';g.fillRect(18+i*103,0,2,512)
@@ -61,15 +61,15 @@ export function hakaniemiWindows(g:Canvas){
 export function marketFinishes(){
   const floor=canvas(g=>{
     const {stone}=terrazzo()
-    g.fillStyle='#c9c7c0';g.fillRect(0,0,512,512)
+    g.fillStyle='#b8b2a7';g.fillRect(0,0,512,512)
     g.globalAlpha=.19;g.drawImage(stone.image,0,0);stone.dispose()
     g.globalAlpha=1
-    for(let i=0;i<512;i+=64){
-      g.fillStyle='#635e5650';g.fillRect(0,i,512,1);g.fillRect(i,0,1,512)
+    for(let i=0;i<512;i+=128){
+      g.fillStyle='#635e563e';g.fillRect(0,i,512,1);g.fillRect(i,0,1,512)
     }
     for(const x of [72,340])for(const y of [74,437]){
       const shine=g.createRadialGradient(x,y,0,x,y,73)
-      shine.addColorStop(0,'#f8ffff9b');shine.addColorStop(.18,'#f8ffff59');shine.addColorStop(1,'#f8ffff00')
+      shine.addColorStop(0,'#f8ffff65');shine.addColorStop(.18,'#f8ffff38');shine.addColorStop(1,'#f8ffff00')
       g.fillStyle=shine;g.fillRect(x-73,y-73,146,146)
     }
   })
@@ -95,60 +95,92 @@ type Finishes=ReturnType<typeof marketFinishes>
 export function marketShops(q:Batch,{bay,glass}:Finishes,y:number){
   const box=q.box.bind(q)
   const h=y+3.05,columns=[[215,-1081.2],[223,-1081.2],[215.6,-1073.4],[223.8,-1073.4],[235.35,-1073.46]]
-  for(const [a,b,z,side] of [[215.2,236.18,-1072.6,-1],[239.82,265,-1072.6,-1],[227,265,-1080.9,1]]){
+  for(const [a,b,z,side] of [[215.1,236.18,-1072.6,-1],[239.82,265,-1072.6,-1],[227,265,-1080.9,1]]){
     const count=Math.ceil((b-a)/1.36),w=(b-a)/count
+    const p=(u:number,v:number,d:number):Point=>[u,y+v,z+side*d]
+    const pane=(l:number,r:number,t:number,h:number,d:number,c:number,light=[1,1,1,1],batch=q)=>
+      batch.quad(p(l,t,d),p(r,t,d),p(r,h,d),p(l,h,d),c,light)
+    pane(a,b,0,3.05,-1.62,0x444547,[.26,.21,1,.81])
+    for(const v of [0,2.89])q.quad(p(a,v,0),p(b,v,0),p(b,v,-1.62),p(a,v,-1.62),0x6a6259)
+    for(const x of [a+.016,b-.016])q.quad(p(x,0,0),p(x,2.96,0),p(x,2.96,-1.62),p(x,0,-1.62),charcoal)
     for(let i=0;i<count;i++){
       const x=a+w*i,l=x+w,m=x+w*.5
       const cafe=side===1&&i<6,kiosk=side===-1&&x<223.6
+      const retail=kiosk||cafe||side===1&&i>=12&&i<=19||side===-1&&x>253&&x<260
       if(cafe){
-        box(m,y+.065,z+.042,w,2.925,.073,0x344348)
-        box(m,y+.75,z+.12,w,1.99,.042,i%2?0x4d4641:0x52453c)
-        for(let k=0;k<4;k++)box(x+(k+.5)*w/4,y+1.15,z+.147,.082,.084,.021,k%2?0x734834:0xbd8340)
-        box(m,y,z+side*.08,w,.73,.11,0x966d42)
-        box(m,y+.732,z+side*.17,w,.078,.26,charcoal)
-        for(let k=0;k<5;k++)box(x+(k+.5)*w/5,y+.81,z+side*.17,.025,2.09,.043,charcoal)
-        for(let k=0;k<6;k++)box(m,y+.85+.31*k,z+side*.18,w,.03,.033,charcoal)
-      }else if(kiosk){
-        box(m,y,z+.03,w,2.96,.061,0x212933)
-        const palette=[0xefb95d,0xcac1ab,0x775250,0x677c8e,0x658465,0xa77b65,0x336079]
+        pane(x,l,.17,2.66,-1.45,0x604c40,[.24,.33,.79,.53])
+        pane(x,l,0,.79,-.46,0x966d42)
+        box(m,y+.732,z-side*.43,w,.078,.26,charcoal)
+        for(let k=0;k<4;k++)box(x+(k+.5)*w/4,y+.81,z-side*.52,.082,.128,.021,k%2?0x734834:0xf9dd9a)
+        box(m,y+1.94,z-side*.71,.28,.112,.28,0xffc478)
+        box(m,y+2.052,z-side*.71,.02,.848,.02,steel)
+      }else if(retail){
+        const palette=[0xefb95d,0xcac1ab,0xb64439,0x677c8e,0x658465,0xa77b65,0x336079]
+        const door=kiosk&&(i===2||i===3||i===4)
+        const depth=door?-1.49:(i%4)*.31-1.26
         for(let row=0;row<5;row++){
-          const base=y+.25+row*.35
-          box(m,base,z+side*.074,w,.048,.095,steel)
-          for(let j=0;j<8;j++){
-            const start=x+j*w/8,c=palette[(row*4+j*3+i)%7],top=base+.23+.06*((i+j+row)%2)
-            const p=(u:number,v:number):Point=>[start+u,v,z+side*.08]
-            q.quad(p(.01,base),p(w/8,base),p(w/8,top),p(.01,top),c)
+          const base=.25+row*.35
+          if(!door||row<2)pane(x,l,base-.034,base,depth+.07,steel)
+          for(let j=0;j<7;j++){
+            const start=x+j*w/7,c=palette[(row*4+j*3+i)%7],top=base+.23+.06*((i+j+row)%2)
+            if(!door||row<2)pane(start+.018,start+w/7-.02,base,top,depth,c,[.37,.47,1.19,1.05])
           }
         }
-        box(m,y+2.01,z-.14,w,.5,.21,0x184678)
-        box(m,y+2.46,z-.25,w,.06,.021,0xffd837)
+        pane(x+.06,l-.06,2.09,2.176,-1.22,0xfffedf)
+        if(kiosk){
+          pane(x,l,2.236,2.719,.18,0x202935)
+          pane(x+.01,l-.01,2.29,2.61,.192,0xffda19)
+          pane(x+.02,l-.02,2.255,2.282,.192,0xfffcd2)
+        }
+        if(door){
+          pane(x+.21,l-.21,.93,1.48,-1.47,0x354968)
+          pane(x+.24,l-.25,.98,1.42,-1.459,i===3?0xffcb49:0xce6952)
+          for(let j=0;j<9;j++)pane(x+.11+j*.126,x+.16+j*.126,1.18,1.225,.17,white)
+          box(x+.136,y+.52,z+side*.189,.031,1.33,.047,steel)
+        }
       }else{
-        const p=(u:number,v:number):Point=>[u,y+v,z+side*.036]
-        bay.quad(p(x,.12),p(l,.12),p(l,2.93),p(x,2.93),0xffffff,[.42,.51,1.08,.76],.78)
+        const u=(x-215)/4.59
+        bay.quad(p(x,.12,.02),p(l,.12,.02),p(l,2.93,.02),p(x,2.93,.02),0xffffff,
+          [.42,.51,1.08,.76],u+w/4.59,1,0,u)
+        if(i%8===1){
+          pane(x+.38,l-.38,1.07,1.8,.047,0xe2dfd9)
+          pane(x+.42,l-.42,1.62,1.76,.051,0x2d4d69)
+          for(let k=0;k<6;k++)pane(x+.46,l-.48,1.22+k*.052,1.235+k*.052,.055,0x616668)
+        }
       }
-      if(kiosk||cafe){
-        glass.quad([x,y,z+side*.27],[l,y,z+side*.27],[l,y+2.9,z+side*.27],[x,y+2.9,z+side*.27],0x57839d,[.11,.16,.47,.23])
-        box(m,y+1.893,z+side*.27,w*.69,.019,.01,0x647074)
+      if(retail){
+        pane(x,l,0,2.9,.05,0x497587,[.02,.06,.47,.23],glass)
+        pane(x+.067,l-.045,1.93,1.97,.055,0xadc3d4,[.37,.42,.81,.63],glass)
       }
-      box(x,y,z+side*.1,.071,3.04,.115,charcoal)
-      box(m,y,z+side*.101,w,.108,.103,steel)
-      box(m,y+2.87,z+side*.108,w,.165,.22,charcoal)
+      box(x,y,z+side*.079,.058,3.04,.115,charcoal)
+      pane(x,x+.016,.05,2.9,.143,steel)
+      box(m,y,z+side*.079,w,.108,.103,steel)
+      box(m,y+2.87,z+side*.071,w,.165,.22,charcoal)
     }
-    box((a+b)/2,y+2.19,z+side*.124,b-a,.033,.034,0x5c605f)
-
+    box((a+b)/2,y+2.194,z+side*.124,b-a,.033,.034,0x5c605f)
+    for(const [start,end] of [[.11,.42],[.42,.97]]){
+      const color=0x9f9884,l=.12+start*.9,r=.12+end*.9
+      glass.quad(p(a,.002,start),p(b,.002,start),p(b,.002,end),p(a,.002,end),color,[l,l,r,r])
+    }
   }
   for(const [x,z] of columns){
     for(let i=0;i<20;i++){
       const p=(j:number,t:number):Point=>[x+.34*Math.cos(j*Math.PI/10),y+t,z+.34*Math.sin(j*Math.PI/10)]
-      const tone=(j:number)=>.35+Math.cos(j*Math.PI/10+.7)**2
-      q.quad(p(i,0),p(i+1,0),p(i+1,1.06),p(i,1.06),0x958877,[tone(i)*.56,tone(i+1)*.56,tone(i+1),tone(i)])
-      q.quad(p(i,1.06),p(i+1,1.06),p(i+1,3.05),p(i,3.05),0xf5f2ee,[tone(i)*.94,tone(i+1)*.94,tone(i+1),tone(i)])
+      const tone=(j:number)=>.42+.47*Math.cos(j*Math.PI/10+.7)**2+.75*Math.cos(j*Math.PI/5)**8
+      q.quad(p(i,0),p(i+1,0),p(i+1,1.06),p(i,1.06),0x968e82,[tone(i)*.56,tone(i+1)*.56,tone(i+1),tone(i)])
+      q.quad(p(i,1.06),p(i+1,1.06),p(i+1,3.05),p(i,3.05),0xdedbd4,[tone(i)*.94,tone(i+1)*.94,tone(i+1),tone(i)])
     }
   }
   for(const z of [-1076.88,-1076.51])box(240,y+.004,z,49,.005,.034,0x4b504f)
   box(240,y+.004,-1076.7,49,.006,.31,0x3b3836)
   box(238,y+.004,-1074.6,.33,.007,3.8,0x3b3836)
-  for(let x=218;x<265;x+=8.7){
+  box(219.5,y+.003,-1080.61,.31,.004,7.83,0x3b3836)
+  for(const z of [-1081.79,-1078.18]){
+    box(219.5,y+.003,z+.48,.67,.006,.42,0xb8b2a7)
+    for(let i=0;i<9;i++)for(let j=0;j<5;j++)
+      box(219.22+i*.07,y+.009,z+.338+j*.07,.026,.004,.026,steel)
+  }
+  for(const x of [215,223.7,232.4,241.1,249.8,258.5]){
     const z=x<227?-1079.3:-1076.75,w=x<227?13.38:8.33
     box(x,h-.087,z,.22,.077,w,charcoal)
     q.quad([x-.026,h-.089,z-w/2],[x+.026,h-.089,z-w/2],[x+.026,h-.089,z+w/2],[x-.026,h-.089,z+w/2],white)
@@ -156,6 +188,16 @@ export function marketShops(q:Batch,{bay,glass}:Finishes,y:number){
   for(let i=0;i<9;i++){
     box(211.13+i*1.869,y,-1085.96,.044,3.05,.094,steel)
     box(264.956,y,-1080.47+i*.926,.094,3.05,.044,steel)
+  }
+  for(let i=0;i<2;i++){
+    const x=i?264.946:218.7,z=i?-1076.77:-1085.94,len=i?8.23:16.49
+    for(const t of [.22,2.26]){
+      box(x,y+t,z,i?.025:len,.086,i?len:.025,0xe7bd2a)
+      for(let j=.1;j<len-.143;j+=.31){
+        const p=(u:number,v:number):Point=>[i?x-.017:x+u-len/2,y+t+v,i?z+u-len/2:z+.017]
+        q.quad(p(j,0),p(j+.118,0),p(j+.2,.086),p(j+.082,.086),charcoal)
+      }
+    }
   }
   for(const z of [-1085.86,-1080.8]){
     const x=z<-1081?218.7:230.11
@@ -179,7 +221,19 @@ export function marketShops(q:Batch,{bay,glass}:Finishes,y:number){
 
 export function marketEntrances(q:Batch,{glass}:Finishes,signs:ReturnType<typeof concourseSigns>,dY:number,eY:number){
   const box=q.box.bind(q)
-  signs.face([202.976,-1047.28],[1,0],eY+2.538,3.55,.391,['E','Siltasaarenkatu','Broholmsgatan','↑'])
+  const jamb=202.149
+  box(jamb,eY+2.439,-1047.28,.116,.61,3.978,charcoal)
+  signs.face([jamb-.061,-1047.28],[1,0],eY+2.538,3.55,.391,['E','Siltasaarenkatu','Broholmsgatan','↑'])
+  for(const [a,b] of [[-1051.9,-1049.24],[-1045.32,-1044.65]]){
+    box(jamb,eY,(a+b)/2,.124,3.05,b-a,0x39464d)
+    for(let z=a;z<b;z+=.52)box(jamb-.07,eY,z,.057,3.05,.053,charcoal)
+    for(const h of [.11,.89,2.42])box(jamb-.07,eY+h,(a+b)/2,.044,.049,b-a,steel)
+    box(202.679,eY,b< -1048?b:a,1.11,2.44,.062,charcoal)
+  }
+  for(const z of [-1049.24,-1045.32])box(202.66,eY+2.406,z,1.1,.068,.123,steel)
+  box(202.66,eY+2.447,-1047.28,1.11,.056,3.901,charcoal)
+  box(202.59,eY+2.428,-1047.28,.074,.026,3.82,white)
+  for(const x of [202.45,202.52,202.59,202.66,202.73,202.8])box(x,eY+.011,-1047.28,.044,.006,2.09,steel)
   signs.face([201.23,-1051.939],[0,-1],eY+2.37,1.23,.312,'lift')
   box(201.23,eY+2.33,-1052,1.29,.40,.093,charcoal)
   box(199.26,eY+.003,-1047.28,7.68,.005,.26,charcoal)
@@ -187,6 +241,12 @@ export function marketEntrances(q:Batch,{glass}:Finishes,signs:ReturnType<typeof
   for(const z of [-1051.2,-1051.28,-1051.36])box(197.09,eY+.007,z,5.71,.003,.038,steel)
   const pole=240.17
   box(pole,dY-.12,-1058.85,.092,4.55,.092,steel)
+  box(pole,dY-.14,-1058.85,.166,.39,.166,charcoal)
+  box(238,dY+3.018,-1058.878,3.6,.431,.031,0x40525e)
+  for(const x of [236.194,237.435,238.565,239.806])
+    box(x,dY+3.011,-1058.84,.047,.455,.072,charcoal)
+  box(238,dY+3.448,-1058.813,3.85,.136,.11,charcoal)
+  for(const h of [1.01,2.46,3.386])box(238,dY+h,-1070.115,3.58,.042,.093,steel)
   box(pole,dY+4.16,-1058.85,.68,1.05,.68,0xd32721)
   for(const [x,z] of [[0,1],[0,-1],[-1,0],[1,0]])
     signs.face([pole-.342*x,-1058.85-.342*z],[x,z],dY+4.51,.676,.68,'metro')
@@ -227,8 +287,16 @@ export function marketEntrances(q:Batch,{glass}:Finishes,signs:ReturnType<typeof
       trim(sign*.556,2.326,-.07,1.04,.022,.041,white)
       for(let j=1;j<5;j++)trim(edge,1.32,-j*.156,.036,.038,.038,white)
     }
-    trim(0,0,-.08,2.15,.011,.44,0x525354)
-    for(let i=0;i<9;i++)trim(0,.01,-.26+i*.044,2.08,.005,.009,steel)
+    for(const side of sides){
+      trim(side*1.351,.014,.19,.432,.126,.055,steel)
+      trim(side*1.351,.977,.169,.458,.049,.041,steel)
+      for(let j=0;j<4;j++)trim(side*(1.151+j*.119),1.324,.168,.044,.042,.018,white)
+      trim(side*1.209,.77,.186,.101,.233,.056,0x727d7b)
+      trim(side*1.209,.87,.219,.069,.069,.016,0xe68c34)
+      if(streetD)trim(side*1.779,.004,.094,.084,3.409,.158,charcoal)
+    }
+    trim(0,0,-.44,2.15,.011,1.15,0x525354)
+    for(let i=0;i<26;i++)trim(0,.01,-.98+i*.044,2.08,.005,.009,steel)
   }
   for(let i=0;i<5;i++){
     box(203.36,eY-.04,-1051.75+i*.525,.06,2.514,.067,charcoal)
@@ -239,7 +307,7 @@ export function marketEntrances(q:Batch,{glass}:Finishes,signs:ReturnType<typeof
 }
 
 export function marketBoards(group:Group,q:Batch,y:number,dY:number,eY:number){
-  const labels=['D','E','lift','work','notice','cafe','kiosk','street-D','street-E'] as const
+  const labels=['D','E','lift','shops','work','notice','cafe','kiosk','street-D','street-E'] as const
   type Label=typeof labels[number]
   const atlas=typeof document==='undefined'?undefined:paint(1024,144*labels.length,c=>{
     labels.forEach((s,i)=>{
@@ -262,6 +330,10 @@ export function marketBoards(group:Group,q:Batch,y:number,dY:number,eY:number){
         c.fillStyle=s==='cafe'?'#cadac7':'#ffffff';c.textAlign='center';c.textBaseline='middle'
         c.font=s==='cafe'?'bold 92px Georgia':'bold 120px Arial'
         c.fillText(s==='cafe'?'ESPRESSO HOUSE':'R-kioski',512,t+79,967)
+      }else if(s==='shops'){
+        stationName(c,t,72,'Hakaniemi','Hagnäs')
+        exitBoard(c,t+72,72,[...hakaniemiTramStops,['tram']],'←',0,512,66)
+        exitBoard(c,t+72,72,['E','Siltasaarenkatu','Broholmsgatan'],'→',512,512,66,true)
       }else if(s==='lift'){
         exitBoard(c,t,144,['E','Siltasaarenkatu','Broholmsgatan'],'↑',0,1024,144,true)
       }else if(s==='D'||s==='E'){
@@ -269,11 +341,9 @@ export function marketBoards(group:Group,q:Batch,y:number,dY:number,eY:number){
         if(s==='D')exitBoard(c,t+72,72,[...hakaniemiTramStops,['tram']],'↑')
         else exitBoard(c,t+72,72,['E','Siltasaarenkatu','Broholmsgatan'],'↑',0,1024,72,true)
       }else{
+        c.textBaseline='alphabetic'
         hallStrip(c,t,144,'Hakaniemi','Hagnäs',s.slice(-1))
-        c.save();c.translate(72,0);stationName(c,t,72,'Hakaniemi','Hagnäs',952);c.restore()
-        signSymbol(c,'M',0,t,72)
-        signSymbol(c,s==='street-D'?'↓':'access',801,t+72,71)
-        signSymbol(c,'camera',875,t+72,71)
+        signSymbol(c,s==='street-D'?'↓':'access',802,t+72,71)
       }
     })
   })
@@ -292,8 +362,12 @@ export function marketBoards(group:Group,q:Batch,y:number,dY:number,eY:number){
   face('D',238,y+2.41,-1072.72,3.62,.579,-1,0)
   face('E',197.12,y+2.403,-1063.63,5.96,.572,-1,0)
   face('lift',201.23,y+2.31,-1054.454,1.49,.304,-1,0)
-  face('kiosk',219.5,y+2.039,-1072.899,3.56,.374,-1,0)
-  face('cafe',231,y+.17,-1080.687,3.22,.393,1,0)
+  q.box(219.5,y+2.346,-1079.97,7.47,.621,.156,charcoal)
+  for(const x of [216.19,222.81])q.box(x,y+2.946,-1079.97,.043,.104,.043,steel)
+  face('shops',219.5,y+2.371,-1080.052,7.36,.573,-1,0)
+  face('work',219.5,y+2.385,-1079.889,3.82,.548,1,0)
+  face('kiosk',219.5,y+2.237,-1072.899,2.09,.47,-1,0)
+  face('cafe',231,y+2.31,-1080.687,3.22,.393,1,0)
   face('work',218.7,y+1.37,-1085.9,3.43,.67,1,0)
   face('work',264.92,y+1.37,-1076.77,3.43,.67,0,1)
   const dispose=b.finish(group)

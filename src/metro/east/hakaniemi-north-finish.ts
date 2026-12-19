@@ -1,12 +1,14 @@
 import {ClampToEdgeWrapping,Float32BufferAttribute,Mesh,type Group} from 'three'
 import type {concourseSigns} from '../access/concourse-signs.js'
 import {paint} from '../stations/finishes.js'
+import {clockHands} from './kurvi-bank.js'
+import {hakaniemiNorthCrossHall as crossHall,hakaniemiNorthHall as hall,type hakaniemiNorthFlightFit} from './hakaniemi-north-fit.js'
 import {hakaniemiWindows} from './hakaniemi-market-finish.js'
 import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {Batch,type Point} from '../stations/frame.js'
 
 type XY=readonly [number,number]
-const rust=0x875236,steel=0x99a0a2
+const rust=0x975e42,steel=0x99a0a2
 const xz=([x,z]:XY,y:number):Point=>[x,y,z]
 const mix=(a:XY,b:XY,t:number):XY=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
 type Paint=(g:CanvasRenderingContext2D)=>void
@@ -84,23 +86,24 @@ export function northFinish(){
   const stone=texture(terrazzo),light=texture(diffuser),front=texture(glazing),wrap=texture(hakaniemiWindows)
   const facade=new Batch(p=>p,front,undefined,([x,y,z])=>[(x-z*.51)/4.3,(y-5.46)/6.7])
   const windows=new Batch(p=>p,wrap,undefined,([x,y])=>[x/2.69,(y-.68)/2.43])
-  const slab=new Batch(p=>p,stone),roof=new Batch(p=>p,light),metal=new Batch(p=>p)
+  const slab=new Batch(p=>p,stone),roof=new Batch(p=>p,light),metal=new Batch(p=>p),glass=new Batch(p=>p)
   return {
-    slab,roof,metal,facade,windows,
+    slab,roof,metal,facade,windows,glass,
     finish(group:Group){
-      const cleanup=[slab,roof,metal,facade,windows].map((b,i)=>{
-        const dispose=b.finish(group),mesh=group.children.at(-1),tex=i===0?stone:i===1?light:undefined
+      const cleanup=[slab,roof,metal,facade,windows,glass].map((b,i)=>{
+        const dispose=b.finish(group,b===glass?.23:1),mesh=group.children.at(-1),tex=i===0?stone:i===1?light:undefined
         if(mesh instanceof Mesh&&tex){
           const p=mesh.geometry.getAttribute('position'),uv=new Float32Array(p.count*2),scale=i===0?.71:1.04
           for(let j=0;j<p.count;j++){
             uv[j*2]=p.getX(j)*scale;uv[j*2+1]=p.getZ(j)*scale
             if(i===0){
               const c=mesh.geometry.getAttribute('color')
-              const shade=.67+.35*Math.exp(-((p.getZ(j)+1286.7)**2)/17)
-              c.setXYZ(j,shade,shade,shade)
+              const z=p.getZ(j),y=p.getY(j)
+              const shade=y<0?.55+.13*Math.cos(p.getX(j)*1.5)**2:.58+.42*Math.exp(-((z+1286.7)**2)/17)
+              c.setXYZ(j,shade,y<0?shade*1.04:shade,y<0?shade*1.17:shade)
             }else{
               const x=p.getX(j),z=p.getZ(j)
-              const pool=.66+.53*Math.cos(1.34*x)**2*Math.cos(1.28*z)**2
+              const pool=.82+.44*Math.cos(1.34*x)**2*Math.cos(1.28*z)**2
               mesh.geometry.getAttribute('color').setXYZ(j,pool,pool*.984,pool*.94)
             }
           }
@@ -120,9 +123,6 @@ export function hallFrontage(q:Batch,windows:Batch,a:XY,b:XY,inward:XY,y:number,
   }
   const d=Math.hypot(a[0]-b[0],a[1]-b[1])
   if(d<.03)return
-  // Put shop glazing in the long upper north hall only. Rendered doors
-  // here do not pretend to add interiors to the actual retail businesses.
-  const shop=index===1||index===3||index===5
   const quad=(lo:number,hi:number,bot:number,top:number,depth:number,c:number,
               tone=[1,1,1,1])=>q.quad(t(lo,bot,depth),t(hi,bot,depth),t(hi,top,depth),t(lo,top,depth),c,tone)
   const band=high?.067:.11,n=Math.max(1,Math.ceil(d/band))
@@ -130,36 +130,8 @@ export function hallFrontage(q:Batch,windows:Batch,a:XY,b:XY,inward:XY,y:number,
     const lo=i/n,hi=(i+.32)/n
     quad(lo,hi,2.82,3.70,.034,rust,[.72,.89,1.11,1.03])
   }
-  if(shop){
-    const bay=Math.floor(a[0]*4)
-    const door=Math.abs(a[0]-196.72)<.95||Math.abs(a[0]-202.13)<.93||Math.abs(a[0]-219.07)<.91
-    quad(0,1,.15,2.47,.013,0x405059,[.37,.57,.97,.45])
-    const palette=[0xd6b444,0xa9d2cd,0x9b4435,0x567398,0x346774,0xdbd6c3]
-    if(!door)for(let i=0;i<5;i++){
-      const height=.39+.292*i
-      quad(0,1,height-.04,height,.025,0xd3cdbf)
-      const n=high?4:2
-      for(let j=0;j<n;j++){
-        const key=bay+j+5*i
-        quad((j+.07)/n,(j+.92)/n,height,height+.113+.021*(key%6),.022,palette[key%6],[.51,.49,.93,.87])
-      }
-    }
-    if(door){
-      quad(0,1,.19,2.25,.022,0x61798a,[.33,.26,.88,.72])
-      quad(.06,.87,.82,1.52,.024,0x454746)
-      quad(.08,.14,.41,1.92,.025,steel)
-      quad(.42,.51,1.18,1.24,.029,0xe8f0ed)
-    }
-    const tone=.48+.31*Math.cos(a[0]*3)
-    quad(.06,.17,.23,2.28,.031,0x9fbabe,[.35,.32,tone,.62])
-    quad(0,1,1.82,1.859,.028,0xc3d5cd,[.33,.61,.92,.71])
-    quad(0,1,.14,.303,.028,0x11548a)
-    quad(0,1,2.29,2.45,.031,0x393e3e)
-    if(bay%4===0){
-      quad(0,.18,.01,2.46,.035,0x282e32)
-      quad(0,.041,.01,2.46,.036,steel)
-    }
-  }else if(index===12||index===14){
+  if(lyyraWindow(index))return
+  if(index===12||index===14){
     windows.quad(t(0,.12,.021),t(1,.12,.021),t(1,2.45,.021),t(0,2.45,.021),0xd6e9d8,[.48,.46,.99,.97])
     if(Math.floor(a[0])!==Math.floor(b[0]))quad(0,.112,.12,2.45,.026,0x272b2d)
     quad(0,1,2.45,2.51,.051,0x252327)
@@ -171,6 +143,103 @@ export function hallFrontage(q:Batch,windows:Batch,a:XY,b:XY,inward:XY,y:number,
   quad(0,1,.021,.17,.027,0x554f49)
 }
 
+export const lyyraWindow=(i:number)=>i===0||i===1||i===3
+
+export function lyyraShops({metal:q,glass}:ReturnType<typeof northFinish>,y:number,high:boolean){
+  const rand=seed(704),frame=0x292c30
+  for(const [i,a] of hall.entries()){
+    if(!lyyraWindow(i))continue
+    const b=hall[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1])
+    const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,count=Math.round(len/1.09)
+    const p=(u:number,h:number,d:number):Point=>[a[0]+u*dx-d*dz,y+h,a[1]+u*dz+d*dx]
+    const pane=(l:number,r:number,h:number,v:number,d:number,color:number,light=[1,1,1,1],batch=q)=>
+      batch.quad(p(l,h,d),p(r,h,d),p(r,v,d),p(l,v,d),color,light)
+    pane(0,len,0,2.52,-1.62,0x444645,[.46,.32,.82,.59])
+    for(const h of [0,2.47])q.quad(p(0,h,0),p(len,h,0),p(len,h,-1.62),p(0,h,-1.62),0x6a6259)
+    for(const x of [0,len])q.quad(p(x,0,0),p(x,2.48,0),p(x,2.48,-1.62),p(x,0,-1.62),frame)
+    for(let k=0;k<count;k++){
+      const left=k*len/count,right=(k+1)*len/count,centre=Math.floor(count/2),door=k===centre||k===centre-1
+      const shelf=door?-1.44:-.67
+      for(let j=0;j<(door?2:5);j++){
+        const h=.29+j*.336,n=high?8:4
+        const goods=[0xc9a233,0x9ca49a,0xd35838,0xc0b898,0x8bac6e,0x426b91,0x78442c,0x583f52]
+        for(let l=0;l<n;l++){
+          const x=left+(right-left)*l/n,v=left+(right-left)*(l+1)/n
+          const c=goods[Math.floor(rand()*goods.length)]
+          pane(x+.008,v-.009,h,h+.176+.11*rand(),shelf,c,[.62,.59,1.31,1.07])
+          if(high)pane(x+.014,v-.017,h+.075,h+.115,shelf+.006,0xd9d6c3)
+        }
+        pane(left,right,h-.05,h,shelf+.09,0xb7b9b1)
+      }
+      pane(left+.04,right-.04,2.15,2.23,-.83,0xffffec)
+      pane(left,right,0,2.46,.013,0x5790a0,[.18,.24,.71,.24],glass)
+      pane(left+.06,right-.08,1.84,1.877,.026,0xecfff7,[.16,.33,.74,.58],glass)
+      pane(left,left+.056,0,2.48,.041,frame)
+      pane(left+.01,left+.024,.08,2.43,.044,steel)
+      pane(left,right,.008,.117,.037,frame)
+      pane(left,right,2.28,2.48,.044,frame)
+      if(door){
+        pane(left+.17,right-.17,1.15,1.71,-1.34,frame)
+        pane(left+.206,right-.21,1.17,1.68,-1.33,k===centre?0xd4bb59:0xad594c)
+        const x=k===centre?left+.145:right-.134
+        pane(x,x+.044,.45,1.81,.079,steel)
+        for(let j=0;j<9;j++)pane(left+.087+j*.103,left+.123+j*.103,1.25,1.288,.057,0xf5ebde)
+      }else if(i===3)pane(left,right,.121,.253,.045,0x16629b)
+    }
+    const l=.04,r=len-.04
+    glass.quad(p(l,.003,.032),p(r,.003,.032),p(r,.003,.88),p(l,.003,.88),0xb5a38c,[.08,.12,1.12,1.13])
+  }
+}
+
+export function lyyraClocks(group:Group,q:Batch,y:number){
+  const clocks=[202.31,208.83].flatMap(x=>{
+    const z=-1283.63
+    q.box(x,y+2.971,z,.027,.79,.027,steel)
+    return [-1,1].map(side=>{
+      const clock=clockHands({x,y:y-.179,z:z+side*.099,bearing:side===1?0:Math.PI})
+      group.add(clock.hands)
+      const p=(a:number,r:number,d=.08):Point=>[x+Math.sin(a)*r,y+2.701+Math.cos(a)*r,z+side*d]
+      for(let k=0;k<60;k++){
+        const a=k*Math.PI/30,b=(k+1)*Math.PI/30
+        q.quad(p(a,.277),p(b,.277),p(b,.277,0),p(a,.277,0),steel)
+        q.quad(p(a,.277),p(b,.277),p(b,.255),p(a,.255),0x3e4246)
+        q.quad(p(a,.255),p(b,.255),p(0,0),p(0,0),0xfbfbf5)
+        const r=k%5?.226:.196,w=k%5?.018:.059
+        q.quad(p(a,.25,.083),p(a+w,.25,.083),p(a+w,r,.083),p(a,r,.083),0x222833)
+      }
+      return clock
+    })
+  })
+  return {update(time:number){for(const c of clocks)c.update(time)},dispose(){for(const c of clocks)c.dispose()}}
+}
+
+export function bankSoffit(q:Batch,roof:Batch,fit:ReturnType<typeof hakaniemiNorthFlightFit>,d:number,
+                           end:number,clearance:number,high:boolean){
+  const top=fit.level(0)+3.704,base=fit.level(end)+clearance,r=1.27
+  const p=(s:number,w:number,y:number):Point=>{
+    const [x,,z]=fit.frame(s,w)
+    return [x,y,z]
+  }
+  roof.quad(p(0,-d,top),p(end,-d,top),p(end,d,top),p(0,d,top),0xfffcf5)
+  function lining(length:number,wall:(s:number,h:number,inset:number)=>Point){
+    const n=Math.ceil(length/(high?.066:.136))
+    for(let k=0;k<n;k++){
+      const a=length*k/n,b=length*(k+1)/n,c=a+(b-a)*.49
+      const dim=.52+.36*Math.cos(a*.49)**2
+      q.quad(wall(a,0,0),wall(b,0,0),wall(b,1,0),wall(a,1,0),0x352522)
+      q.quad(wall(a,0,.022),wall(c,0,.022),wall(c,1,.022),wall(a,1,.022),0xaa6444,[.38,.49,dim*1.14,dim])
+    }
+  }
+  for(const side of [-1,1]){
+    lining(end,(s,h,inset)=>p(s,side*(d-inset),fit.level(s)+(top-fit.level(s))*h))
+    const w=side*(d-.27)
+    q.quad(p(0,w,top-.011),p(end,w,top-.011),p(end,side*d,top-.011),p(0,side*d,top-.011),0x242226)
+    lining(Math.PI*r/2,(s,h,inset)=>p(end-r+(r-inset)*Math.sin(s/r),
+      side*(d-r+(r-inset)*Math.cos(s/r)),base+h*(top-base)))
+  }
+  lining((d-r)*2,(s,h,inset)=>p(end-inset,s-d+r,base+h*(top-base)))
+}
+
 interface Panel {
   point:Point
   outward:number
@@ -179,7 +248,7 @@ interface Panel {
   height:number
   top:string
   bottomLine:string
-  direction?:'left'|'straight'|'split'
+  direction?:'left'|'straight'
   kind?:'metro'|'lift'|'shop'|'platform'|'hall'|'street'|'cab'|'junction'
 }
 export function northPanels(group:Group,from:readonly Panel[]){
@@ -216,9 +285,9 @@ export function northPanels(group:Group,from:readonly Panel[]){
         continue
       }
       if(p.kind==='junction'){
-        const a=p.direction==='straight'?'↑':'←',b=p.direction==='split'?'→':a
+        const a=p.direction==='straight'?'↑':'←'
         exitBoard(g,y,144,['A','Toinen linja','Andra linjen'],a,0,512,84)
-        exitBoard(g,y,144,['B','Porthaninkatu','Porthansgatan'],b,512,512,84,p.direction==='split')
+        exitBoard(g,y,144,['B','Porthaninkatu','Porthansgatan'],a,512,512,84)
         continue
       }
       if(p.kind==='hall'||p.kind==='platform'){
@@ -272,8 +341,8 @@ export function northFittings(q:Batch,y:number){
   for(let i=0;i<13;i++)for(const s of [-1,1]){
     const x=193.45+i*2.166,z=s===1?-1284.43:-1290.33
     if(s===1&&(i===1||i===11||i===0||i===12))continue
-    box(x,y+3.525,z,.095,.154,.095,graphite)
-    box(x,y+3.512,z,.074,.016,.074,0xfffcf4)
+    box(x,y+3.575,z,.095,.156,.095,graphite)
+    box(x,y+3.569,z,.074,.016,.074,0xfffcf4)
   }
   for(const x of [197.15,211.45,218.15]){
     stripe(x,-1286.35,.26,.26,0x626264)
@@ -283,9 +352,8 @@ export function northFittings(q:Batch,y:number){
   stripe(207.57,-1287.8,25.9,.26,0x403e40,.009)
   stripe(mid,-1284.43,6.12,.084,0xd39841,.012)
   stripe(mid,-1283.72,6.48,.31,0x747477,.011)
-  for(const s of [-1,1]){
-    const x=mid+s*1.22
-    stripe(x,-1286.11,.81,.38,0x505664)
+  for(const offset of [-3.02,-1.22,1.22,3.02]){
+    const x=mid+offset
     for(const z of [-1285.65,-1283.59]){
       box(x,y,z,.135,.041,.135,graphite)
       box(x,y+.04,z,.064,.98,.064,steel)
@@ -294,19 +362,23 @@ export function northFittings(q:Batch,y:number){
     box(x,y+.55,-1284.62,.038,.35,2.01,blue)
     box(x,y+.98,-1284.62,.042,.044,2.04,steel)
     for(const t of [-1,1]){
-      const z=x+t*.021
-      for(let j=0;j<12;j++){
-        const a=-1285.51+j*.15
-        q.quad([z,y+.73,a],[z,y+.73,a+.116],[z,y+.76,a+.116],[z,y+.76,a],0xfcfcff)
-      }
+      const at=(u:number,h:number):Point=>[x+t*.021,y+h,-1284.62+t*u]
+      const line=(u:number,w:number,h:number,v:number,c:number)=>
+        q.quad(at(u,h),at(u+w,h),at(u+w,h+v),at(u,h+v),c)
+      line(-.933,.123,.674,.175,0xf5fbfe)
+      line(-.905,.066,.693,.073,blue)
+      for(let j=0;j<3;j++)line(-.738,1.32-.18*j,.812-.074*j,.021,0xbdd9ea)
     }
-    for(const z of [-1285.66,-1281.27]){
-      box(x,y,z,.06,1.06,.062,steel)
-      box(x,y+.95,z,.176,.32,.153,graphite)
-      box(x,y+1.12,z-.079,.138,.103,.012,blue)
-      box(x,y+1.02,z-.079,.054,.054,.011,0x7ffcbb)
-      box(x,y+1.24,z,.163,.029,.152,0x1eaeed)
-    }
+    if(Math.abs(offset)>2)continue
+    stripe(x,-1286.11,.81,.38,0x505664)
+    box(x,y+.95,-1285.66,.176,.32,.153,graphite)
+    box(x,y+1.12,-1285.739,.138,.103,.012,blue)
+    box(x,y+1.02,-1285.739,.054,.054,.011,0x7ffcbb)
+    box(x,y+1.24,-1285.66,.163,.029,.152,0x1eaeed)
+    box(x,y,-1281.27,.077,1.54,.062,steel)
+    box(x,y+1.36,-1281.313,.054,.065,.028,offset<0?0xff4034:0x28ffa5)
+  }
+  for(const s of [-1,1]){
     for(let i=0;i<7;i++){
       const z=-1283+i*1.04
       box(mid+s*3.23+.042*i,y+3.606,z,.158,.17,.15,graphite)
@@ -315,44 +387,82 @@ export function northFittings(q:Batch,y:number){
   }
 }
 
-export function crossGallery(q:Batch,y:number){
-  const box=q.box.bind(q)
-  box(216.62,y+3.391,-1235.505,25.44,.05,3.308,0x282628)
-  for(let i=0;i<34;i++){
-    const z=-1237.1+i*.096
-    box(216.62,y+3.348,z,25.44,.044,.046,0x655f59)
-  }
-  for(let i=0;i<17;i++){
-    const x=204.64+1.49*i
-    for(const s of [-1,1]){
-      box(x,y+3.327,-1235.48+s*.89,1.389,.031,.169,0xfff8ec)
-      if(s>0&&i>13||s<0&&i<5)continue
-      const z=s>0?-1233.9:-1237.11
-      for(const h of [-1,1]){
-        const left=x+.3725*h-.365,right=left+.73,v=z-s*.026
-        const glow=.83+.36*Math.cos(i+h*.24)**2
-        q.quad([left,y+.12,v],[right,y+.12,v],[right,y+2.28,v],[left,y+2.28,v],0xcac5be,[.51,.59,glow,glow])
-      }
-      box(x,y+2.295,z,1.49,.14,.075,0xd73421)
-      box(x,y+.813,z-s*.085,1.49,.047,.046,steel)
-      box(x,y+.758,z-s*.052,.038,.061,.092,0x545356)
-      for(let j=0;j<17;j++){
-        const a=x-.733+j*.087
-        q.quad([a,y+2.46,z],[a+.032,y+2.46,z],[a+.032,y+3.389,z],[a,y+3.389,z],0x906952,[.79,1.01,.79,.63])
-      }
+export function crossGallery(q:Batch,y:number,signs:ReturnType<typeof concourseSigns>){
+  const box=q.box.bind(q),[[west,lip],start,[east,north],[,south]]=crossHall,centre=(north+south)/2
+  const navy=0x20345b,slate=0x343338,cream=0xfff9ef
+  const wall=(a:XY,b:XY)=>{
+    const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),n=Math.ceil(length/.84)
+    const p=(u:number,h:number,inset=0):Point=>[a[0]+dx*u-dz*inset/length,y+h,a[1]+dz*u+dx*inset/length]
+    const strip=(x:number,v:number,h:number,k:number,tint:number,gain=1)=>
+      q.quad(p(x,h),p(v,h),p(v,k),p(x,k),tint,[.51,.59,gain,gain*.95])
+    strip(0,1,0,3.22,slate)
+    for(let i=0;i<n;i++){
+      const left=i/n,right=(i+.988)/n,glow=.78+.32*Math.cos(i*1.41)**2
+      const panel=(h:number,k:number,col:number,l=glow)=>
+        q.quad(p(left,h,.01),p(right,h,.01),p(right,k,.01),p(left,k,.01),col,[.56*l,.68*l,l,l])
+      panel(0,.26,0x948b82)
+      panel(.26,2.25,navy)
+      panel(2.25,2.46,cream,1.56)
+      panel(2.46,2.68,0xce2418,1.46)
+      panel(2.68,3.22,navy,.58)
     }
   }
-  for(const z of [-1235.46,-1235.4,-1235.34]){
-    box(216.82,y+.002,z,18.55,.006,.035,0x545353)
+  wall(start,[217.95,north])
+  wall([east,north],[east,south])
+  wall([east,south],[228.08,south])
+  wall([217.95,south],[west,south])
+  wall([west,south],[west,lip])
+  box(207.31,y+3.18,-1241.31,7.31,1.29,.34,slate)
+  for(const z of [north,south]){
+    const a=217.93,b=z===north?east:224.51,mid=(a+b)/2
+    box(mid,y-.015,z,b-a,.312,.126,0x736c6c)
+    const count=Math.ceil((b-a)/1.34)
+    for(let i=0;i<=count;i++)box(a+(b-a)*i/count,y+.28,z,.042,.76,.049,steel)
+    box(mid,y+1,z,b-a,.051,.056,0xe2dfd8)
+    box(mid,y+.31,z,b-a,.043,.052,0xbebebb)
+    box(mid,y+3.13,z,b-a,.101,.21,slate)
+  }
+  for(const x of [213.34,214.31,215.05,216.02])box(x,y,south-.107,.073,1.15,.082,steel)
+  for(const z of [north+.053,south-.053]){
+    box(211.68,y+1.02,z,1.22,.048,.075,steel)
+    box(217.36,y+1.02,z,1.14,.048,.075,steel)
+    box(217.37,y+.582,z,.345,.455,.198,0x75797a)
+    box(217.37,y+1.041,z,.361,.056,.223,slate)
+  }
+  signs.face([214.36,south-.035],[0,1],y+2.25,4.52,.43,'platform')
+  signs.face([214.36,north+.035],[0,-1],y+2.25,4.52,.43,'platform')
+  signs.face([229.302,centre],[1,0],y+2.25,4.52,.43,'platform')
+  for(const z of [centre-1.68,centre+1.68]){
+    box(229.31,y+.07,z,.087,2.09,1.08,0x141d2a)
+    box(229.263,y+.16,z,.014,1.91,.944,0x202c42)
+    box(229.23,y+1.03,z-.35,.05,.052,.17,steel)
+  }
+  for(const x of [212.48,214.07,215.66]){
+    box(x,y+.51,north+.049,1.44,1.49,.067,steel)
+    box(x,y+.56,north+.088,1.34,1.39,.018,cream)
+    signs.face([x,north+.113],[0,-1],y+1.72,1.33,.217,'name')
+    for(let i=0;i<5;i++){
+      const w=i===4?.65:1.04
+      box(x-.52+w/2,y+1.46-i*.157,north+.11,w,.066,.012,i%2?steel:0x227ab0)
+    }
+  }
+  box(216.52,y+3.175,centre,25.64,.04,7.91,0x282628)
+  for(let i=0;i<77;i++)box(216.52,y+3.14,north+.06+i*.1025,25.64,.035,.068,0x978e81)
+  for(let i=0;i<13;i++){
+    const x=204.88+i*1.94
+    for(const z of [centre-2.37,centre,centre+2.37]){
+      box(x,y+3.112,z,1.83,.051,.34,slate)
+      box(x,y+3.104,z,1.72,.012,.276,cream)
+    }
   }
 }
 
-export function northGlazing(q:Batch,facade:Batch,door:{point:Point;outward:number;halfWidth:number},signs:ReturnType<typeof concourseSigns>,letter:'A'|'B'){
+export function northGlazing(q:Batch,{facade,glass}:ReturnType<typeof northFinish>,door:{point:Point;outward:number;halfWidth:number;post:number},signs:ReturnType<typeof concourseSigns>,letter:'A'|'B'){
   const {point:[x,y,z],outward,halfWidth:w}=door,s=Math.sin(outward),c=Math.cos(outward)
   const at=(u:number,h:number,d:number):Point=>[x+u*c+d*s,y+h,z+u*s-d*c]
   const round=letter==='A'
-  const depth=(u:number)=>round?.661+.013*u-.012*Math.min(2.35,Math.abs(u))**2:.418+.028*Math.max(0,-u)
-  const head=round?.79:.596,post=round?.524:.344
+  const depth=(u:number)=>round?.75-.56*Math.max(0,Math.abs(u)-.56)**2/(1+Math.abs(u)):.418+.028*Math.max(0,-u)
+  const head=round?.79:.596,post=door.post
   const pole=at(-.63,3.59,1.14)
   const [u,h,v]=pole
   q.box(u,h-.258,v,.522,1.036,.522,0xcf211b)
@@ -404,18 +514,18 @@ export function northGlazing(q:Batch,facade:Batch,door:{point:Point;outward:numb
       const glow=.36+Math.sin(angle*1.5+.7)**4
       q.quad(p(angle,0),p(angle+Math.PI/6,0),p(angle+Math.PI/6,2.41),p(angle,2.41),0xa2a19b,[glow*.76,glow,glow*1.17,glow])
     }
-    const a=k*(w-.049),b=k*(w-.011)
-    q.quad(at(a,.023,.097),at(b,.023,post+.092),at(b,2.33,post+.092),at(a,2.33,.097),0x5b7276,[.2,.43,.75,.93])
+    const a=k*w,b=k*(w+.048)
+    glass.quad(at(a,.023,.097),at(b,.023,post+.092),at(b,2.33,post+.092),at(a,2.33,.097),0x5b7276,[.2,.43,.75,.93])
     for(const h of [.031,1.027,2.277])q.quad(at(a,h,.053),at(b,h,post+.107),at(b,h+.064,post+.107),at(a,h+.064,.053),0x272d30)
     q.quad(at(a,.804,post-.04),at(a,.804,post+.017),at(a,1.322,post+.017),at(a,1.322,post-.04),0xd6d2c8)
-    const edge=k*(w-.027)
-    const base=at(edge,.07,.22)
+    const edge=k*(w+.017)
+    const base=at(edge,.07,post+.091)
     q.box(base[0],base[1],base[2],.062,2.29,.062,0x333333)
     for(let m=0;m<8;m++){
       const v=.96+m*.094
       q.quad(at(edge,v,.256),at(edge,v,.36),at(edge,v+.026,.36),at(edge,v+.026,.256),steel)
     }
-    q.quad(at(edge,.015,.32),at(k*w,.015,-.22),at(k*w,2.32,-.22),at(edge,2.32,.32),0xafbabd,[.39,.51,1.07,.83])
+    q.quad(at(a,.013,.087),at(b,.013,post+.08),at(b,.09,post+.08),at(a,.09,.087),steel)
   }
   const corner=round?left:right,dir=round?1:-1
   const turn=(d:number,h:number):Point=>round?[197.45-.05*d,y+h,-1271.54-d]:[215.225-.051*d,y+h,-1270.16-d]

@@ -104,7 +104,7 @@ for(const q of ['high','light'] as const)test('both public Haka deep lift paths 
   }
   g.dispose()
 })
-test('strip the station end wall only inside one cut and keep the previous north bank/2 public doors',()=>{
+test('the island ends at the two lift doors with a clear floor and solid returns',()=>{
   const open=createHakaniemiNorthPortals('light',true,true),prior=createHakaniemiNorthPortals('light',true)
   const describe=(a:typeof open)=>a.map(x=>[x.entrance,x.label,x.threshold])
   assert.deepEqual(describe(open),describe(prior))
@@ -112,17 +112,22 @@ test('strip the station end wall only inside one cut and keep the previous north
   assert.equal(open[0].additionalStationRoomCuts?.().length,1)
   assert.equal(prior[0].additionalStationRoomCuts,undefined)
   const clips=(at:Point)=>hakaniemiDeepOpening().every(p=>p.distanceToPoint(new Vector3(...at))<0)
-  assert(clips([224.87,-19.38,-1269.41]))
-  assert(!clips([224.87,-21,-1269.41]))
-  assert(!clips([219.8,-19.38,-1269.23]))
-  assert(!clips([230,-19.38,-1269.62]))
+  for(const {x,z} of hakaniemiDeepCars){
+    assert(clips([x,-19.38,z+.98]))
+    assert(!clips([x,-21,z+.98]))
+  }
+  assert(!clips([224.87,-19.38,-1269.41]))
+  assert(!clips([221.3,-19.38,-1278.02]))
+  assert(!clips([225.9,-19.38,-1278.18]))
   assert(!clips([226,-19.38,-1217.91]))
   assert(!hakaniemiDeepFloor(219.2,-1276.5))
   assert(!hakaniemiDeepFloor(229.2,-1276.5))
+  assert(!hakaniemiDeepFloor(226.91,-1278.039))
+  assert(!hakaniemiDeepFloor(220.45,-1277.70))
   open[0].dispose();prior[0].dispose()
 })
 
-test('exact ordinary MetroJourney walks both ways through the same island join without board/wait in the gallery',
+test('exact ordinary MetroJourney walks both ways to the lifts without boarding or waiting beyond the boarding area',
   {skip:!process.env.HAKANIEMI_PACK},()=>{
     const bytes=readFileSync(process.env.HAKANIEMI_PACK!)
     assert.equal(createHash('sha256').update(bytes).digest('hex'),'abf4c2ba56e5ff651af7ebf65b68fa2bc95e5d7afa034bb98fe7b467d196fafa')
@@ -146,6 +151,11 @@ test('exact ordinary MetroJourney walks both ways through the same island join w
     for(const p of points)drive(p)
     assert(j.aboveMappedPlatform&&!j.canBoard())
     assert.equal(j.wait(),false)
+    const save=j.save()
+    assert(save)
+    drive([221.31,deck,-1276.18])
+    assert(j.restore(JSON.parse(JSON.stringify(save))))
+    assert.deepEqual(j.person,save.person)
     for(const p of [...points.slice(0,-1).reverse(),[225.04,deck,-1265.96] as Point])drive(p)
     assert.equal(j.station,raw)
     assert(!j.aboveMappedPlatform)

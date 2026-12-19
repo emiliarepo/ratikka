@@ -68,6 +68,13 @@ export function stationRoom(station:Station){
     const shell=extend(packed,packed.length-135)
     return {shell,frame:stationFrame(shell)}
   }
+  if(station.id==='1000105'){
+    // The boarding polygon stops before the north lifts. The bore portals and island share their end wall.
+    const end=143.73
+    const north=(side:number)=>packed.world([end,0,side*packed.half(end)])
+    const shell={...station,platform:[station.platform[0],north(1),north(-1),station.platform[3]]}
+    return {shell,frame:stationFrame(shell)}
+  }
   if(station.id==='1000102'){
     const world=([x,y,z]:Point)=>{
       const inset=kamppiWestInset(x)*Math.min(1,Math.max(0,(-z-8.4)/8.54))
