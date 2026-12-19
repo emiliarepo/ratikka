@@ -196,7 +196,7 @@ export class MetroClient {
   private readonly hud=get('underground')
   constructor(private readonly app:Player,readonly data:MetroData){
     const atlas=eastAccess(data)
-    this.separateCabPractice=releasedEast(data)&&!app.stage.metroNetwork
+    this.separateCabPractice=releasedEast(data)&&!app.stage.metroNetwork&&data.stations[0].id===tapiolaId
     this.defaultService=!this.separateCabPractice&&legacyEastCabPreview(data)?this.cabService():metroService(data)
     const old=atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations
     this.fitKeilaA=localKeilaAApproach(location)&&data.releaseWorld?.manifestSha256===keilaATestedCity&&keilaAFits(data.stations)

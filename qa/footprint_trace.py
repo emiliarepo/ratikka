@@ -16,7 +16,7 @@ import shapely as sh
 
 from compiler.facades import shells
 from compiler.geo import HEL, registry
-from compiler.leikkaus import local
+from compiler.leikkaus import local, replacement, wall_projection
 from compiler.space import tile_key
 
 
@@ -48,7 +48,12 @@ def trace(feature, source, tile, point, radius):
             if np.ptp(xyz[:, 1]) >= 1 and probe.distance(projection) <= radius:
                 faces.append(dict(index=i, cut=i in cuts, sourceParent=face_key(face) in original,
                                   projectedM2=round(projection.area, 3), xyz=xyz.round(3).tolist()))
-    return dict(id=feature.id, tile=key, registryXZ=vertices(sh.get_coordinates(feature.g)),
+    fine = replacement(feature)
+    projections = {name: round(float(wall_projection(mesh)[0]), 3)
+                   for name, mesh in [('source', source), ('fine', fine), ('packed', packed / 100)]
+                   if mesh is not None}
+    return dict(id=feature.id, tile=key, tiltedWallM2=projections,
+                registryXZ=vertices(sh.get_coordinates(feature.g)),
                 packedXZ=vertices(np.concatenate([ring for polygon in item['rings'] for ring in polygon])),
                 unmatchedPackedFaces=sum(face_key(face) not in original for face in packed), faces=faces)
 

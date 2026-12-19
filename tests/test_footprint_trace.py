@@ -15,6 +15,7 @@ def test_source_bend_and_straight_wall_survive_packing():
                 **building_data(source[:, ::-1], origin))
     tile = dict(i=-3, k=-1, buildings=[item])
     result = trace(feature, source, tile, [-475, -96], .1)
+    assert result['tiltedWallM2'] == {'source': 10, 'packed': 10}
     assert result['unmatchedPackedFaces'] == 0
     assert [face['projectedM2'] for face in result['faces']] == [0, 10]
     assert all(face['sourceParent'] and not face['cut'] for face in result['faces'])
