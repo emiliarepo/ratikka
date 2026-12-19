@@ -1,12 +1,13 @@
 import {Group} from 'three'
 import {createLiftCar} from '../access/lift-car.js'
-import {inPassage,passage,passageCarry,passageFloor,section,unit,type Plan} from '../access/passage.js'
+import {dot,inPassage,normal,passage,passageCarry,passageFloor,section,sub,unit,type Plan} from '../access/passage.js'
 import {joinStationContact} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
 import type {Point} from '../stations/frame.js'
+import {bankWidth} from './layout.js'
 import {galleryGuards} from './gallery.js'
 import {galleryCells} from './cells.js'
-import {publicLifts,publicPlan,publicDoors} from './public-plan.js'
+import {eastScreen,fareLines,publicLifts,publicPlan,publicDoors,publicProfile} from './public-plan.js'
 
 function car(spec:typeof publicLifts[number]){
   const {cx,cz,yaw}=spec,cos=Math.cos(yaw),sin=Math.sin(yaw)
@@ -48,10 +49,30 @@ export function publicWalk(){
   const levels=[...new Set(plan.rooms.map(r=>r.waypoints[0][1]))]
   const banks=plan.banks.map(b=>{
     const a:Plan=[b.high[0],b.high[2]],d:Plan=[b.low[0],b.low[2]],axis=unit(a,d)
-    const w=b.lanes===3?2.625:1.8
+    const w=bankWidth(b.lanes)/2
     return passage(section(a,axis,w),section(d,axis,w),b.high[1],b.low[1],
       {lanes:b.lanes===3?[-1,-1,1]:[-1,1]})
   })
+  const gates=[...fareLines(plan.rooms).map(line=>({...line,from:2.06,to:3.31})),
+    {...eastScreen,side:normal(eastScreen.axis),from:1.02,to:1.89}]
+  function blocked([x,y,z]:Point){
+    const p:Plan=[x,z]
+    if(Math.abs(y-publicProfile.hall)<.19&&gates.some(g=>{
+      const delta=sub(p,g.middle),across=Math.abs(dot(delta,g.side))
+      return across>g.from&&across<g.to&&Math.abs(dot(delta,g.axis))<.28
+    }))return true
+    return banks.some(b=>{
+      if(y<b.y+b.rise-.19||y>b.y+.19)return false
+      const delta=sub(p,b.start),along=dot(delta,b.axis)
+      const end=b.len+(b.lanes.length===3?.36:0)
+      if(along<-.215||along>end+.215)return false
+      const across=Math.abs(dot(delta,normal(b.axis))),half=b.laneWidth*b.lanes.length/2
+      if(Math.hypot(Math.max(-along,along-end,0),Math.max(0,across-half-.065))>.213)return false
+      if(across>half-.29)return true
+      const toRail=(across+half)%b.laneWidth
+      return toRail<.29||toRail>b.laneWidth-.29
+    })
+  }
   function bankAt(x:number,y:number,z:number){
     const p:Plan=[x,z]
     return banks.find(b=>inPassage(b,p)&&y>=b.y+b.rise-.24&&y<=b.y+.24&&
@@ -65,7 +86,7 @@ export function publicWalk(){
     return apron(x,z,y)
   }
   const base:StationContact={
-    floor,obstructed:(_,to)=>guard(to),
+    floor,obstructed:(_,to)=>guard(to)||blocked(to),
     carry:([x,y,z])=>{
       const b=bankAt(x,y,z)
       if(b)return passageCarry(b,[x,z])
@@ -76,7 +97,7 @@ export function publicWalk(){
     return cars.some(c=>c.inside(p))||!!bankAt(...p)||floor(p,p[0],p[2])!==undefined
   }
   function blocksNativePlatformAt(p:Point){
-    return cars.some(c=>c.inside(p))||banks.some(b=>Math.abs(b.y+b.rise-p[1])<.18&&inPassage(b,[p[0],p[2]]))
+    return blocked(p)||cars.some(c=>c.inside(p))||banks.some(b=>Math.abs(b.y+b.rise-p[1])<.18&&inPassage(b,[p[0],p[2]]))
   }
   return {group,contact,contains,blocksNativePlatformAt,dispose(){cars.forEach(c=>c.dispose());group.removeFromParent()}}
 }

@@ -22,13 +22,14 @@ export function gallerySide(plain:Batch,stone:Batch,glass:Batch,a:Point,b:Point)
         const x=start+(end-start)*j/samples,h=k*3.13/9
         const base=p(x,h),phase=base[0]*2.33+.65*Math.sin(h*2.7+base[2])+.23*Math.sin(base[0]*6.4-h)
         const rough=Math.sin(phase)+.63*Math.cos(phase*2.15+h*3)
-        const d=.087+.044*rough+.11*(h/3.13)**5
-        const uplight=Math.exp(-(((j/samples-.5)*2.8/(1+h))**2))
-        return {p:p(x,h,d),l:.61+rough*.091+uplight*(.8-h*.15)}
+        const d=.082+.039*rough+.38*(h/3.13)**3
+        const angle=(j/samples-.5)*3.95/(1+h*.24)+.34*rough
+        const uplight=Math.exp(-(angle**2))
+        return {p:p(x,h,d),l:.32+rough*.084+uplight*(.52+h*.097)+h*.048}
       }
       for(let j=0;j<samples;j++)for(let k=0;k<9;k++){
         const l=q(j,k),r=q(j+1,k),t=q(j+1,k+1),d=q(j,k+1)
-        stone.quad(l.p,r.p,t.p,d.p,0xf6f3eb,[l.l,r.l,t.l,d.l],.28,.34)
+        stone.quad(l.p,r.p,t.p,d.p,0xe1dbc7,[l.l,r.l,t.l,d.l],.097,.125)
       }
       plain.quad(p(start,.012),p(end,.012),p(end,.012,rail),p(start,.012,rail),0x554f48)
       const x=(start+end)/2
@@ -40,8 +41,11 @@ export function gallerySide(plain:Batch,stone:Batch,glass:Batch,a:Point,b:Point)
       band(-.13,.089,0,0x383939)
       glass.quad(p(start,.089),p(end,.089),p(end,3.027),p(start,3.027),0x8fa6ab,[.31,.48,.88,.71])
       band(3.027,3.13,0,0x242525)
-      const [x,y,z]=p(start,0,.071)
-      plain.box(x,y,z,.082,3.122,.082,0x626568)
+      const pipe=(j:number,h:number)=>p(start+.065*Math.sin(j*Math.PI/6),h,.083+.065*Math.cos(j*Math.PI/6))
+      for(let j=0;j<12;j++){
+        const light=.5+.4*Math.sin(j*Math.PI/6)
+        plain.quad(pipe(j,0),pipe(j+1,0),pipe(j+1,3.122),pipe(j,3.122),0x6a6c68,[light*.8,light*.8,light,light])
+      }
     }
     const [x,y,z]=p(start,0,rail)
     plain.box(x,y,z,.03,.992,.03,0x9ca5a8)

@@ -1,10 +1,10 @@
-import {add,point,type Plan} from '../access/passage.js'
+import {add,normal,point,unit,type Plan} from '../access/passage.js'
 import type {StreetThreshold} from '../access/street-portal.js'
 import type {Point} from '../stations/frame.js'
 import {hApproachThreshold} from './h-approach.js'
 import {H_HALL_Y,H_PLATFORM_Y,H_POINT,lowerHRoute,upperHRoute,tapiolaH} from './h-route.js'
 import {hShaftYaw} from './h-shaft-optics.js'
-import {mitredSections,tapiolaPlan,type Gallery} from './layout.js'
+import {bankWidth,mitredSections,tapiolaPlan,type Gallery} from './layout.js'
 
 const T=1,L=H_HALL_Y,M=H_PLATFORM_Y,one=H_POINT[1],two=12.8
 export const publicProfile={platform:M,hall:L,westHalf:-9,terminal:T}
@@ -44,8 +44,23 @@ export const publicLifts=[
   lift('Heikintori',-7958,-588,[one,T],1,['1 · E','A · 1–7']),
 ]
 
+export function fareLines(rooms:Gallery[]){
+  return rooms.filter(r=>r.kind==='west'||r.kind==='east').map(r=>{
+    const west=r.kind==='west'
+    const [[x,y,z],[a,,b]]=r.waypoints.slice(1)
+    const axis=unit([x,z],[a,b]),side=normal(axis)
+    const middle=add([x,z],axis,west?4.6:18)
+    const at=(d:number,s=0)=>point(add(add(middle,side,d),axis,s),y)
+    return {middle,axis,side,at,west}
+  })
+}
+export const eastScreen={middle:[-7823.90,-566.38] as Plan,axis:unit([0,0],[.266,.964])}
+
 export function publicPlan(){
   const plan=tapiolaPlan(publicProfile)
+  const gallery=plan.rooms.find(r=>r.kind==='overlook')!
+  gallery.half=1.76
+  gallery.waypoints=gallery.waypoints.map(([x,y,z])=>[x+.129,y,z+.483])
   function room(id:string,y:number,half:number,path:Plan[],kind:Gallery['kind']='vestibule'){
     plan.rooms.push({id,waypoints:path.map(p=>point(p,y)),half,kind,source:[]})
   }
@@ -69,7 +84,7 @@ export function publicPlan(){
   door('C',2.6,[-7802,-625],[-7812,-625],[-7812,-620])
   door('D',2.6,[-7852,-625])
   room('east link',one,2.4,[[-7949,-525],[-7890,-545],[-7890,-562],[-7884,-565],[-7884,-589],[-7877,-605]])
-  room('bus west',T,2.75,[[-7943.389,-589.016],[-7948,-590.2],[-7949,-592],[-7958,-592],[-7962,-592],[-7962,-581],[-7958,-581]])
+  room('bus west',T,2.75,[[-7943.389,-589.016],[-7946,-589.68],[-7947.35,-590.95],[-7949,-592],[-7958,-592],[-7962,-592],[-7962,-581],[-7957,-581]])
   room('bus north',T,3.2,[[-7943.389,-589.016],[-7935,-592],[-7853,-613],[-7812,-616]])
   room('AINOA lift',T,1.6,[[-7943.389,-589.016],[-7946,-588],[-7946,-585]])
   room('west lift',L,1.54,[[-7946,-585],[-7946,-572]])
@@ -85,8 +100,8 @@ export function publicPlan(){
   door('G',1.9,[-7844,-546.073],[-7844,-548.609],[-7848.5,-548],[-7848.5,-550.409])
   for(const [id,a,b,low,high] of [
     ['Sammon',[-7933,-585.76],[-7944,-585.76],one,two],
-    ['Heikintori',[-7958,-581],[-7942,-581],T,one],
-    ['Tuulikki',[-7825,-614.95],[-7825,-598],T,one],
+    ['Heikintori',[-7957,-581],[-7942,-581],T,one],
+    ['Tuulikki',[-7825,-613.95],[-7825,-598],T,one],
     ['AINOA south',[-7896,-537],[-7896,-554],T,one],
   ] as const)plan.banks.push({id,low:point(a,low),high:point(b,high),kind:'upper',lanes:2,source:0})
   room('bay 10 turn',one,2,[[-7896,-554],[-7896,-557],[-7890,-557]])
@@ -94,7 +109,7 @@ export function publicPlan(){
   room('Tuulikki turn',one,2.5,[[-7825,-598],[-7825,-595],[-7802,-595],[-7802,-625]])
   const openings:Point[][]=[]
   for(const {low,high,lanes} of plan.banks){
-    const [[a,b],[d,c]]=mitredSections([low,high],lanes===3?2.69:1.865)
+    const [[a,b],[d,c]]=mitredSections([low,high],bankWidth(lanes)/2+.065)
     for(const y of [low[1],high[1]])openings.push([a,b,c,d].map(([x,,z])=>[x,y,z]))
   }
   for(const {cx,cz,levels,yaw,width,depth} of publicLifts){

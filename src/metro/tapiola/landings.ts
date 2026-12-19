@@ -1,5 +1,6 @@
-import {add,normal,point,type Plan} from '../access/passage.js'
+import {add,normal,point,sample,type Plan} from '../access/passage.js'
 import type {Batch,Point} from '../stations/frame.js'
+import {approaches} from './street.js'
 import {board} from './boards.js'
 import {publicLifts,publicDoors} from './public-plan.js'
 
@@ -45,10 +46,11 @@ export function liftSurrounds(solid:Batch,labels:Batch){
       for(const s of [-1,1]){
         const a=.837*s,b=.998*s
         solid.quad(p(a,y,d),p(b,y,d),p(b,y+2.31,d),p(a,y+2.31,d),metal,[.39,.89,.97,.51])
-        const [x,,z]=p(.915*s,y,d+.02*k)
-        solid.box(x,y+.928,z,.104,.255,.045,ink)
-        solid.box(x,y+1.01,z+k*.028,.059,.06,.021,0x68cfdd)
+        const v=depth*k
+        solid.quad(p(s,y+2.722,v),p(s,y+2.722,v+.67*k),p(s,y+2.805,v+.67*k),p(s,y+2.805,v),ink)
       }
+      const far=(depth+.67)*k,h=y+2.758
+      solid.quad(p(-1.1,h,d),p(1.1,h,d),p(1.1,h,far),p(-1.1,h,far),ink)
       solid.quad(p(-1,y+2.253,d),p(1,y+2.253,d),p(1,y+2.808,d),p(-1,y+2.808,d),ink)
     }
   }
@@ -78,4 +80,60 @@ export function vestibules(solid:Batch,glass:Batch){
     const length=label==='H'?1.26:label==='B'?8.55:label==='G'?5.66:2.86
     solid.quad(p(.12,.011,-.145),p(.12,.011,.145),p(length,.011,.145),p(length,.011,-.145),0xece7df)
   }
+}
+
+export function streetRails(solid:Batch,screen:Batch){
+  for(const {label,deck,steps} of approaches)for(const path of [deck,steps]){
+    const bridge=label==='B'&&path===deck
+    const p=(s:number,v:number,h:number)=>point(sample(path,s,v),path.y+s*path.rise+h)
+    const n=Math.max(2,Math.round(path.len/1.26))
+    for(const k of [0,1]){
+      const inner=(1-2*k)*.012
+      const panel=(a:number,b:number,h:number,y:number,d:number,tint:number,light:number[])=>
+        solid.quad(p(a,d,h),p(b,d,h),p(b,d,y),p(a,d,y),tint,light)
+      panel(0,1,-.38,.13,k,ink,[.41,.4,.7,.69])
+      for(let j=0;j<n;j++){
+        const a=j/n,b=(j+1)/n,end=b-.011/path.len
+        panel(a,end,.13,1.08,k,bridge?0x485752:0x939b95,[.51,.49,.93,.95])
+        panel(end,b,.13,1.08,k,ink,[.4,.4,.6,.6])
+        if(bridge){
+          screen.quad(p(a,k,1.08),p(b,k,1.08),p(b,k,2.964),p(a,k,2.964),
+            0x54a34d,[1.55,1.52,.62,.56],4,6)
+          panel(end,b,1.08,2.964,k+inner*.1,ink,[.9,.9,.42,.42])
+          const [x,y,z]=p(a,k+inner,0)
+          solid.box(x,y,z,.054,1.033,.054,metal)
+        }
+      }
+      solid.quad(p(0,k,1.08),p(1,k,1.08),p(1,k+inner*2,1.08),p(0,k+inner*2,1.08),metal)
+      panel(0,1,1.02,1.08,k+inner*2,metal,[.62,.65,1,1])
+      if(path===deck)panel(0,1,.91,.963,k+inner*3,metal,[.55,.59,1.15,1.14])
+    }
+    if(!bridge)continue
+    for(let i=0;i<n;i++){
+      const a=i/n,b=(i+1)/n,m=(a+b)/2
+      screen.quad(p(a,0,2.964),p(b,0,2.964),p(b,1,2.964),p(a,1,2.964),
+        0x589f51,[.5,1.1,1.1,.5],4,10)
+      for(const k of [.25,.75])
+        solid.quad(p(m-.006,k-.014,2.952),p(m+.006,k-.014,2.952),p(m+.006,k+.014,2.952),p(m-.006,k+.014,2.952),0xffffff)
+    }
+  }
+}
+
+export function ainoa(art:Batch,p:(u:number,h:number)=>Point){
+  function stroke(u:number,y:number,v:number,h:number){
+    const norm=.034/Math.hypot(u-v,y-h),x=(h-y)*norm,z=(u-v)*norm
+    const a=(u:number,h:number)=>p(u,3.431+h)
+    art.quad(a(u-x,y-z),a(u+x,y+z),a(v+x,h+z),a(v-x,h-z),0x131413)
+  }
+  for(const u of [-2.18,1.37]){
+    stroke(u,0,u+.38,.69)
+    stroke(u+.46,.535,u+.77,0)
+    stroke(u+.27,.193,u+.65,.193)
+  }
+  stroke(-1.102,0,-1.102,.69)
+  stroke(-.48,0,-.48,.46)
+  stroke(-.48,.675,.175,0)
+  stroke(.175,.255,.175,.69)
+  const circle=(i:number)=>[.783+.328*Math.cos(i*Math.PI/18),.345+.328*Math.sin(i*Math.PI/18)] as const
+  for(let i=0;i<36;i++)stroke(...circle(i),...circle(i+1))
 }
