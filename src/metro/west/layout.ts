@@ -1,4 +1,4 @@
-import type {Station} from '../stations/frame.js'
+import type {Point,Station} from '../stations/frame.js'
 import {concourseFor} from '../stations/profiles.js'
 import type {FlightSpan,TicketHall,TicketHallFixture,TicketHallObstacle} from '../passage/hall.js'
 
@@ -16,10 +16,30 @@ export function isWestern(id:string){
 // The 2013 HKL east section shows a ~30° incline. A 30.34 m packed
 // drop therefore needs 52.55 m of tangent plus 2.15 m of transitions
 // and flat combs. The traced way alone is too short. See metro-west-rebuild.
-export const sotkatieAzimuth=Math.atan2(-38.883,12.82)
+export const sotkatieShaftHead:Point=[-5017.324287,.34,725.395281]
+export const sotkatieShaftRun=54.7,sotkatieShaftRise=30.34
+const tangent=Math.hypot(38.883,12.82)
+export const sotkatieAxis=[38.883/tangent,12.82/tangent] as const
+const [dirX,dirZ]=sotkatieAxis
+const bx=dirZ,bz=-dirX
+export function sotkatieWorld([s,h,d]:Point):Point{
+  return [sotkatieShaftHead[0]+s*dirX+d*bx,sotkatieShaftHead[1]+h,sotkatieShaftHead[2]+s*dirZ+d*bz]
+}
+export function sotkatieLocal([x,y,z]:Point):Point{
+  const a=x-sotkatieShaftHead[0],b=z-sotkatieShaftHead[2]
+  return [a*dirX+b*dirZ,y-sotkatieShaftHead[1],a*bx+b*bz]
+}
+export const sotkatieAzimuth=Math.atan2(-dirX,dirZ)
+export const sotkatieDeck=-sotkatieShaftRun-5.22,sotkatieApronEnd=sotkatieDeck-1.1
+
+export function sotkatieSetback(station:Station){
+  if(station.id!==KOIVUSAARI||station.platforms)return 0
+  const overhang=(i:number)=>sotkatieLocal(station.platform[i])[0]-sotkatieApronEnd
+  return Math.max(0,overhang(1),overhang(2))
+}
 export const sotkatieLanding=5.2
 export const westernPlans={
-  n4107592801:[1.65,71.05,3.8,-5.15,0,0,54.7],
+  n4107592801:[1.65,71.05,3.8,-5.15,0,0,sotkatieShaftRun],
   n4169114696:[2.5,2.5,-6,6,13,38,0],
   n4709018766:[2.5,2.5,6,6,0,50,0],
   n2399857026:[2.5,60,-4,4,0,0,44],

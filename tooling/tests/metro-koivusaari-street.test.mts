@@ -4,6 +4,8 @@ import {geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from 
 import {koivusaariPublic} from '../web/metro/access/native-koivusaari.js'
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
 import {Raycaster,Vector3} from 'three'
+import {berthTolerance} from '../web/metro/journey.js'
+import {stockGeometry} from '../web/metro/stock.js'
 import {m300DoorFrame,M300_DOORS} from '../web/metro/m300/geometry.js'
 import {StationWalkSurface,stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
 import {crossedStreetPortal,streetPavementStep} from '../web/metro/access/street-portal.js'
@@ -250,6 +252,17 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island
       const route=fixture.service.routes[direction],stop=route.stops.find(s=>s.station===door.station)!
       const cast=new Raycaster(),island=[door.group,model.group]
       for(const group of island)group.updateMatrixWorld(true)
+      for(const stock of ['M100','M200','M300'] as const){
+        const geometry=stockGeometry(stock),allowed=berthTolerance(station,direction,true,stock)
+        const jamb=(offset:number)=>{
+          const sign=direction?-1:1,outer=direction?0:geometry.doors.length-1
+          const gate=m300DoorFrame(route,stop.s+sign*offset,outer,stop.side,1,geometry)!
+          const point=gate.sill.clone().addScaledVector(gate.forward,sign*geometry.doorWidth/2).addScaledVector(gate.out,1.12)
+          return sotkatieLocal([point.x,point.y,point.z])[0]
+        }
+        assert.ok(allowed>0&&jamb(allowed)<limit-.25,stock+' last open doorway clears the lobby')
+        assert.ok(jamb(allowed+1)>limit-.25,stock+' keeps the last usable stopping metre')
+      }
       const mouths=M300_DOORS.map((_,i)=>{
         const gate=m300DoorFrame(route,stop.s,i,stop.side,1)!
         const foot=gate.sill.clone().addScaledVector(gate.out,1.22)

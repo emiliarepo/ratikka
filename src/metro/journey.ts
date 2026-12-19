@@ -6,6 +6,7 @@ import {isKalaSnapshotLike,type KalaSnapshot} from './kalasatama/checkpoint.js'
 import type {StreetPortal} from './access/street-portal.js'
 import {isItisASnapshotLike,type ItisASnapshot} from './itakeskus/a-preview.js'
 import {isLauttisSnapshotLike,type LauttisSnapshot} from './west/lauttasaari-b-checkpoint.js'
+import {sotkatieSetback} from './west/layout.js'
 import {lauttaBStation} from './west/lauttasaari-b-admission.js'
 import {isSiiliASnapshotLike,type SiiliASnapshot} from './siilitie/a-preview.js'
 import {readEastCheckpoint,type EastCheckpoint,type EastWalk} from './east-access/walk.js'
@@ -19,7 +20,7 @@ import {saloonFor,type Crossing} from './m300/saloon.js'
 import {stockGeometry,type MetroStock} from './stock.js'
 import type {JourneyInput,MetroSurfaceLease,Session,SessionSave} from '../core/session.js'
 import {stationFrame,type Obstacle,type Point,type Station} from './stations/frame.js'
-import {M300_DOOR_WIDTH,M300_FLOOR} from './m300/index.js'
+import {M300_FLOOR} from './m300/index.js'
 import type {Duty} from './tapiola-service.js'
 import {Dispatch,isSavedHolds,type SavedHold} from './dispatch.js'
 import {doorSeconds,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
@@ -180,7 +181,8 @@ export function berthTolerance(station:Station,direction:DirectionId,eastPractic
   const platform=station.platform
   const length=(a:number,b:number)=>Math.hypot(platform[a][0]-platform[b][0],platform[a][2]-platform[b][2])
   const span=Math.min(length(0,1),length(2,3))
-  const clear=span/2-platformEndClearance-stockGeometry(stock).doors.at(-1)!-M300_DOOR_WIDTH/2
+  const train=stockGeometry(stock)
+  const clear=span/2-sotkatieSetback(station)-platformEndClearance-train.doors.at(-1)!-train.doorWidth/2
   const nominal=Math.min(12,Math.max(0,Math.floor(clear)))
   // Measured on the actual articulated mesh, both jambs on every door.
   // Taper loss exceeds 20 cm at +5.4 m (Siilitie E), -5.6 m (Siilitie W)
