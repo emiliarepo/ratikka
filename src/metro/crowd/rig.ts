@@ -6,6 +6,8 @@ export interface Gesture {
   left?: Point;
   right?: Point;
   look?: number;
+  nod?: number;
+  eyesClosed?: boolean;
   lean?: number;
   bob?: number;
   coat?: number;
@@ -98,12 +100,12 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
     if (mesh !== shade) mesh.setColorAt(mesh.count, color.setHex(c));
     mesh.count++;
   }
-  function limb(c: number, x: number, y: number, z: number, a: number, b: number, d: number, r: number) {
+  function limb(c: number, x: number, y: number, z: number, a: number, b: number, d: number, r: number, overlap = 0.065) {
     const len = vector.set(a - x, b - y, d - z).length();
     rotation.setFromUnitVectors(axis, vector.normalize());
     local
       .makeRotationFromQuaternion(rotation)
-      .scale(size.set(r, len + 0.065, r))
+      .scale(size.set(r, len + overlap, r))
       .setPosition((a + x) / 2, (b + y) / 2, (d + z) / 2);
     rounded.setMatrixAt(rounded.count, matrix.multiplyMatrices(root, local));
     rounded.setColorAt(rounded.count++, color.setHex(c));
@@ -151,10 +153,13 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
     const scarf = action?.scarf ?? (style % 5 === 0 ? cream : coats[(style + 4) % coats.length]);
     part(rounded, scarf, sway, hip + 0.536, 0, 0.307, 0.14, 0.302);
     const nod = 0.018 * Math.sin(t * 2.7) + g * (act === 'watch' || act === 'map' ? 0.055 : 0);
-    if (action?.look) {
+    if (action?.look || action?.nod) {
+      const pivot = hip + 0.548;
       neck.copy(root);
-      root.multiply(local.makeTranslation(sway, 0, nod)).multiply(local.makeRotationY(action.look))
-        .multiply(local.makeTranslation(-sway, 0, -nod));
+      root.multiply(local.makeTranslation(sway, pivot, nod))
+        .multiply(local.makeRotationY(action.look ?? 0))
+        .multiply(local.makeRotationX(action.nod ?? 0))
+        .multiply(local.makeTranslation(-sway, -pivot, -nod));
     }
     part(rounded, face, sway, hip + 0.702, 0.029 + nod, 0.227, 0.293, 0.235);
     part(rounded, locks, sway, hip + 0.738, -0.028 + nod, 0.234, 0.252, 0.225);
@@ -170,9 +175,9 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
       part(rounded, scarf, sway, hip + 0.793, 0.012 + nod, 0.273, 0.074, 0.29);
     } else if (style % 4 === 1) part(rounded, locks, sway, hip + 0.62, -0.096 + nod, 0.231, 0.32, 0.153);
     part(rounded, face, sway, hip + 0.686, 0.141 + nod, 0.04, 0.055, 0.04);
-    const blink = Math.cos(1.43 * t) > 0.997 ? 0.005 : 0.019;
+    const blink = action?.eyesClosed || Math.cos(1.43 * t) > 0.997;
     for (const s of [-1, 1]) {
-      part(rounded, charcoal, sway + s * 0.045, hip + 0.716, 0.132 + nod, 0.022, blink, 0.017);
+      part(rounded, charcoal, sway + s * 0.045, hip + 0.716, 0.132 + nod, blink ? 0.034 : 0.022, blink ? 0.005 : 0.019, 0.017);
       if (near) {
         part(rounded, locks, sway + s * 0.049, hip + 0.742, 0.133 + nod, 0.054, 0.012, 0.012, -s * 0.09);
         part(rounded, face, sway + s * 0.103, hip + 0.684, 0.028 + nod, 0.044, 0.083, 0.052);
@@ -185,7 +190,7 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
     }
     const singing = action?.singing;
     part(rounded, singing ? 0x672b27 : 0x884a3f, sway, hip + 0.643, 0.137 + nod, 0.056, singing ?? 0.012, 0.018);
-    if (action?.look) root.copy(neck);
+    if (action?.look || action?.nod) root.copy(neck);
     if (high) {
       part(hard, charcoal, sway, hip + 0.25, 0.153, 0.013, 0.451, 0.013);
       if (near) {
@@ -202,8 +207,8 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
       const lift = 0.12 * walking * Math.max(0, -s * Math.sin(step));
       const knee = stride * 0.5 + 0.038 + lift + Math.sqrt(Math.max(0, -0.31 * (action?.bob ?? 0)));
       const x = s * 0.112;
-      limb(pants, x, hip, 0, x, 0.47 + lift * 0.5, knee, 0.185);
-      limb(pants, x, 0.47 + lift * 0.5, knee, x, 0.086 + lift, stride, 0.139);
+      limb(pants, x, hip, 0, x, 0.47 + lift * 0.5, knee, 0.185, 0.102);
+      limb(pants, x, 0.47 + lift * 0.5, knee, x, 0.086 + lift, stride, 0.149, 0.103);
       part(rounded, style % 5 === 1 ? cream : charcoal, x, 0.073 + lift, stride + 0.044, 0.151, 0.146, 0.299);
       if (near) {
         part(rounded, style % 5 === 1 ? charcoal : cream, x, 0.024 + lift, stride + 0.047, 0.151, 0.044, 0.31);
@@ -286,7 +291,7 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
     stand,
     oval: prop(rounded),
     box: prop(hard),
-    line: (c: number, a: Point, b: Point, width: number) => limb(c, ...a, ...b, width),
+    line: (c: number, a: Point, b: Point, width: number) => limb(c, ...a, ...b, width, Math.min(0.023, width * 0.55)),
     shadow: (x: number, z: number, w: number, d: number) => part(shade, 0, x, 0.014, z, w, 1, d),
     begin() {
       for (const mesh of meshes) mesh.count = 0;

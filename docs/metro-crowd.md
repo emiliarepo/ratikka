@@ -14,11 +14,11 @@ A seeded draw can leave a side quiet. Otherwise the encounter repeats on a 90-se
 
 ## Ticket halls and platforms
 
-The through service passes `places` to `createCrowd`. Each entry names a station, a floor point in city coordinates, the direction the people face in radians and three possible acts. A platform entry also names the track direction. Keep each group clear of the tactile path, moving steps, lift doors, furniture and the boarding strip. The platform crowd leaves these spots free even during a quiet visit.
+The through service passes `places` to `createCrowd`. Each entry names a station, a floor point in city coordinates, the direction the people face in radians and three regular acts. The timetable also selects routines by time of day, season and weather. See the [encounter list](events.md#metro-halls-and-platforms). A platform entry also names the track direction. Keep each group clear of the tactile path, moving steps, lift doors, furniture and the boarding strip. The platform crowd leaves these spots free even during a quiet visit.
 
 Each visit uses the service clock and the station location to choose a performance. Rain can bring an umbrella, spring balloons and winter skis or a star lantern. The cast can look towards the player, catch a tumbling stack of books or cheer an arriving train. All motion uses absolute time. A jump of more than three minutes or leaving the area starts a new visit.
 
-The choir and violin share the existing bus with the accordion and guitar. Only the strongest nearby performance plays. The train muffles it. It stops outside 19 metres, on another level, on pause or when the player mutes effects or street conversations.
+The choir, violin and kantele share the existing audio bus with the accordion and guitar. The kantele player follows the same five-string melody as the synthesizer. Only the strongest nearby performance plays. The train muffles it. It stops outside 19 metres, on another level, on pause or when the player mutes effects or street conversations.
 
 ## Repeat the checks
 

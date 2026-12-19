@@ -7,12 +7,18 @@ import type { Place } from './places.js';
 import type { Solo } from './music.js';
 import { rigs } from './rig.js';
 import { performanceAt } from './performance.js';
-import { violin, mirror, choir, supporters, keepUps, juggle } from './performers.js';
+import { kantele, violin, mirror, choir, supporters, keepUps, juggle } from './performers.js';
 import { glider, plant, pinwheel, books, parcel, tram } from './passing.js';
 import { buckets, flowers, instantPhoto, luggage, scarf, thermos } from './travellers.js';
 import { balloons, parasol, skis, star } from './seasonal.js';
+import { inspector, paper, wayfinding, cleaner } from './routines.js';
+import { welcome, sleepy, bun, bike } from './waiting.js';
+import { student, iceCream, berries, chanterelles } from './harvest.js';
+import { skates, mittens, gifts } from './winter.js';
 
 const acts = {
+  kantele, inspector, paper, wayfinding, cleaner, welcome, sleepy, bun, bike, student, iceCream,
+  berries, chanterelles, skates, mittens, gifts,
   violin, mirror, choir, supporters, keepUps, juggle, glider, plant, pinwheel, books, parcel, tram,
   buckets, flowers, instantPhoto, luggage, scarf, thermos, balloons, parasol, skis, star,
 };
@@ -24,10 +30,20 @@ export function programme(place: Place, ctx: GateContext): Act | null {
   const platform = place.direction !== undefined;
   const offset = pickMoment([0, 1, 2, 3, 4, 5, 6, 7], place.key, 0);
   const slot = mod(Math.floor(hour * 2) + offset, 8);
-  if (slot === 2 || (slot === 5 && (platform || hour < 6 || hour >= 22))) return null;
-  if (slot === 1 || slot === 6) return second;
+  const pick = (options: readonly Act[]) => pickMoment(options, place.key, hour);
+  if (isGateOpen({ fromHour: 21, toHour: 6 }, ctx)) {
+    if (slot === 2 || slot === 5 || slot === 3) return null;
+    return pick(platform ? ['sleepy', 'thermos', 'luggage', 'welcome'] : ['sleepy', 'cleaner', 'wayfinding', 'welcome']);
+  }
+  if (slot === 2 || (slot === 5 && platform)) return null;
+  if (slot === 1) return second;
   if (slot === 4) return third;
-  if (platform) return first;
+  if (slot === 0 && hour >= 9) {
+    if (season === 'winter') return pick(['skates', 'gifts', 'mittens']);
+    if (season === 'summer') return pick(['berries', 'iceCream']);
+    if (season === 'spring') return pick(['student', 'flowers']);
+    return pick(['chanterelles', 'scarf']);
+  }
   if (slot === 5) {
     if (weather === 'rain') return 'parasol';
     if (season === 'winter') return hour >= 16 || hour < 8 ? 'star' : 'skis';
@@ -35,10 +51,12 @@ export function programme(place: Place, ctx: GateContext): Act | null {
     if (season === 'summer') return 'pinwheel';
     return 'scarf';
   }
-  if (slot === 7) {
-    if (isGateOpen({ fromHour: 6, toHour: 9 }, ctx)) return 'thermos';
-    if (isGateOpen({ fromHour: 15, toHour: 18 }, ctx)) return 'luggage';
-    return third;
+  if (slot === 7 && hour < 9) return platform ? first : 'thermos';
+  if (slot === 6 || slot === 7) {
+    if (hour < 10) return pick(['paper', 'bun', 'wayfinding', 'inspector']);
+    if (hour < 15) return pick(['kantele', 'wayfinding', 'bun', 'inspector', platform ? 'welcome' : 'bike']);
+    if (hour < 19) return pick(['welcome', 'inspector', 'wayfinding', 'luggage', platform ? 'thermos' : 'bike']);
+    return pick(['welcome', 'kantele', 'supporters', 'thermos']);
   }
   return first;
 }
@@ -83,10 +101,10 @@ export function encounter(place: Place, group: Group, high: boolean) {
     const p = performanceAt(batch, at, yaw, salt >>> 0, eye, clock, arrival, inside);
     acts[act](p);
     batch.finish();
-    if (audio && (act === 'violin' || act === 'choir') && distance < 19 && Math.abs(height - 1.4) < 3.8) {
+    if (audio && (act === 'violin' || act === 'choir' || act === 'kantele') && distance < 19 && Math.abs(height - 1.4) < 3.8) {
       const volume = smooth(1 - distance / 19) * (inside ? 0.23 : 0.77);
       if (act === 'choir') return { act, volume: volume * (0.62 + arrival * 0.21), t: p.time };
-      return { act: arrival > 0.45 ? 'refrain' : act, volume, t: p.time };
+      return { act: act === 'violin' && arrival > 0.45 ? 'refrain' : act, volume, t: p.time };
     }
   }
   return { update, dispose: () => batch?.dispose() };

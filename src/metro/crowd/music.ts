@@ -1,6 +1,19 @@
 import type { CrowdFrame } from './cast.js';
 
+const strings = [62, 64, 66, 67, 69];
+const melody = [0, 2, 4, 3, 2, 1, 0, -1, 3, 2, 1, 3, 2, 1, 0, -1];
+const pluckDuration = 0.28;
+
+export function pluck(time: number) {
+  const t = time / pluckDuration;
+  const beat = Math.floor(t), f = t - beat;
+  const here = melody[beat % melody.length], next = melody[(beat + 1) % melody.length];
+  const a = here < 0 ? 0 : here;
+  return { string: a + (next < 0 ? 0 : next - a) * f * f * (3 - 2 * f), lift: Math.sin(f * Math.PI) };
+}
+
 const phrases = {
+  kantele: melody.map(i => strings[i] ?? 0),
   guitar: [50, 57, 62, 65, 64, 57, 60, 55, 53, 60, 65, 69, 67, 62, 57, 0],
   violin: [62, 69, 71, 74, 73, 69, 64, 0, 62, 66, 69, 71, 69, 66, 64, 0],
   refrain: [74, 73, 71, 69, 66, 69, 71, 0, 76, 74, 73, 71, 69, 64, 62, 0],
@@ -70,16 +83,19 @@ export function music() {
     const now = context.currentTime;
     output.gain.setTargetAtTime(volume, now, 0.04);
     const bow = act === 'violin' || act === 'refrain';
-    const beat = Math.floor(t / (bow ? 0.32 : act === 'guitar' ? 0.31 : act === 'choir' ? 0.6 : 0.38));
+    const kantele = act === 'kantele', plucked = act === 'guitar' || kantele;
+    const duration = kantele ? pluckDuration : bow ? 0.32 : plucked ? 0.31 : act === 'choir' ? 0.6 : 0.38;
+    const beat = Math.floor(t / duration);
     if (last === act + beat) return;
     last = act + beat;
     if (act === 'choir') return hum(context, output, beat);
-    const note = phrases[act][beat % 16];
+    const phrase = phrases[act], note = phrase[beat % phrase.length];
     if (!note) return;
-    for (const interval of [0, bow ? 7 : act === 'guitar' ? 12 : -12]) {
+    const end = now + (kantele ? 1.42 : 0.68);
+    for (const interval of kantele ? [0, 12, 19] : [0, bow ? 7 : plucked ? 12 : -12]) {
       const voice = context.createOscillator(),
         gain = context.createGain();
-      voice.type = act === 'guitar' || (bow && interval !== 0) ? 'sine' : 'triangle';
+      voice.type = plucked || (bow && interval !== 0) ? 'sine' : 'triangle';
       voice.frequency.value = 440 * 2 ** ((note + interval - 69) / 12);
       if (bow) {
         voice.detune.setValueAtTime(-7, now);
@@ -87,11 +103,12 @@ export function music() {
         voice.detune.linearRampToValueAtTime(-2, now + 0.28);
       }
       gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(interval === 0 ? 0.104 : 0.038, now + (act === 'guitar' ? 0.012 : 0.067));
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.68);
+      gain.gain.linearRampToValueAtTime(interval === 0 ? 0.104 : interval === 19 ? 0.017 : 0.038,
+        now + (plucked ? 0.012 : 0.067));
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
       voice.connect(gain).connect(output);
       voice.start(now);
-      voice.stop(now + 0.7);
+      voice.stop(end + 0.02);
     }
   }
   return { play, silence };
