@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Group} from 'three'
+import {Group,Ray,Vector3} from 'three'
+import {localSurface} from '../web/core/spatial.js'
 import {M300_DOORS,m300DoorFrame} from '../web/metro/m300/geometry.js'
 import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
 import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {createUniversityPublicPortals} from '../web/metro/central/university-public-portal.js'
 import {universityAWalk as A,universityBWalk as B,universityCWalk as C,universityDWalk as D,
-  universityEWalk as E,universityFWalk as F,universityGWalk as G} from '../web/metro/central/university-public-geometry.js'
+  universityEWalk as E,universityFWalk as F,universityGWalk as G,vilhonkatuRamp} from '../web/metro/central/university-public-geometry.js'
 import {universityBank as bank} from '../web/metro/central/university-public-fit.js'
 import {stationFrame,type Point} from '../web/metro/stations/frame.js'
 import {add,dist,normal,point,unit,type Plan} from '../web/metro/access/passage.js'
@@ -21,9 +22,45 @@ function setup(quality:'high'|'light'='high'){
   const doors=withStationCanvas(()=>createUniversityPublicPortals(quality,station,true,true,true,true,true,true))
   const cuts=new Map([[station.id,[doors[0].stationRoomCut!()]]])
   const platform=platformModels([station],quality,false,fixture.data.stations,cuts)
-  return {doors,start:walkingRoom(fixture,doors,undefined,platform.obstacles),frame:stationFrame(station),
+  return {doors,ground:fixture.ground,start:walkingRoom(fixture,doors,undefined,platform.obstacles),frame:stationFrame(station),
     platform,dispose(){doors[0].dispose();platform.dispose()}}
 }
+
+test('Vilhonkatu and Kaisaniemenkatu east clear the archived wall, pavement and slab only inside the passage',{skip:!geometryDir},async()=>{
+  const {doors,ground,dispose}=setup('light')
+  try{
+    const tile=ground.tiles.get('0_-2')!,fitted=await doors[0].fitTile!(tile)
+    assert.equal(fitted.walls,tile.walls)
+    for(const [owner,a,b] of [['b741008',B[2],B[3]],['b740978',E[2],E[4]]] as const){
+      const source=tile.buildings.find(o=>o.id===owner)!,cut=fitted.buildings.find(o=>o.id===owner)!
+      assert.equal(source.tri,cut.tri)
+      const delta=new Vector3(...b).sub(new Vector3(...a)),length=delta.length()
+      const side=new Vector3(-delta.z,0,delta.x).normalize()
+      const hits=(mesh:ArrayLike<number>,offset:number,height:number)=>{
+        const start=new Vector3(...a).addScaledVector(side,offset)
+        start.y+=height
+        const ray=new Ray(start,delta.clone().normalize())
+        const vertex=(i:number)=>new Vector3(tile.x+96+mesh[i]/100,mesh[i+1]/100,tile.z+96+mesh[i+2]/100)
+        for(let i=0;i<mesh.length;i+=9){
+          const p=ray.intersectTriangle(vertex(i),vertex(i+3),vertex(i+6),false,new Vector3())
+          if(p&&start.distanceTo(p)<length)return true
+        }
+        return false
+      }
+      for(const offset of [-2.1,-.38,0,.38])for(const height of [.09,.86,1.63]){
+        assert.ok(hits(source.tri,offset,height),owner+' original '+offset+' '+height)
+        assert.equal(hits(cut.renderTri!,offset,height),offset===-2.1,owner+' fitted '+offset+' '+height)
+      }
+    }
+    for(const [x,z] of [[78.71,-255.47],[79.82,-251.82],[80.4,-249.99]]){
+      const {y}=localSurface(tile,x,z)
+      assert.ok(vilhonkatuRamp.contains([x,y,z]))
+      assert.ok(!vilhonkatuRamp.contains([x-2,y,z]))
+      assert.ok(!vilhonkatuRamp.contains([x+2,y,z]))
+    }
+    assert.ok(!vilhonkatuRamp.contains([82.22,6,-244.46]))
+  }finally{dispose()}
+})
 
 test('Both University boarding aisles open onto one clear crossing at the escalator landing',{skip:!geometryDir},()=>{
   for(const quality of ['high','light'] as const){
