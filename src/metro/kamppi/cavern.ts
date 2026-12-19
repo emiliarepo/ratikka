@@ -1,0 +1,177 @@
+import {paint} from '../stations/finishes.js'
+import {Batch,type Point} from '../stations/frame.js'
+import type {PlatformInterior} from '../stations/interior.js'
+
+export const west=12.18,east=90.91,coreStart=32,coreEnd=77,coreHalf=8.4
+const outer=21.55,lip=3.04
+const trackAxis=(x:number,k:number)=>k>0?coreHalf:x<west?12.03:x>east?15.02:coreHalf
+
+function shotcrete(){
+  let seed=217
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5
+  return paint(512,512,c=>{
+    const pixels=c.createImageData(512,512)
+    const grey=new Float32Array(512*512).fill(205)
+    for(let n=4;n<=512;n*=2){
+      const samples=Float32Array.from({length:n*n},random)
+      const sample=(x:number,y:number)=>samples[(y%n)*n+x%n]
+      const weight=n===512?58:n>=128?25:22
+      for(let y=0;y<512;y++){
+        const v=y*n/512,b=Math.floor(v),t=v-b
+        for(let x=0;x<512;x++){
+          const u=x*n/512,a=Math.floor(u),s=u-a
+          const p=sample(a,b)*(1-s)+sample(a+1,b)*s
+          const q=sample(a,b+1)*(1-s)+sample(a+1,b+1)*s
+          grey[y*512+x]+=weight*(p*(1-t)+q*t)
+        }
+      }
+    }
+    for(let i=0;i<grey.length;i++){
+      pixels.data.fill(grey[i],4*i,4*i+3)
+      pixels.data[4*i+3]=255
+    }
+    c.putImageData(pixels,0,0)
+  })
+}
+
+const pulse=(x:number)=>Math.exp(-x*x)
+const cut=(x:number)=>x>=west&&x<=coreStart||x>=coreEnd&&x<=east
+function crossing(x:number){
+  const t=x<coreStart?(coreStart-x)/(coreStart-west):(x-coreEnd)/(east-coreEnd)
+  return lip+3.45*Math.sqrt(Math.max(0,1-(1-1.42*t)**2))
+}
+
+function vaultHeight(x:number,z:number,inner:number){
+  const w=Math.abs(z),v=Math.max(0,Math.min(1,(w-inner)/(outer-inner)))
+  const barrel=lip+(inner>14?2.45:4.07)*2*Math.sqrt(v*(1-v))
+  const cross=cut(x)&&inner===coreHalf?crossing(x)-.19*Math.max(0,w-inner)**2:lip
+  const ribs=w>=inner&&inner===coreHalf&&x>=43&&x<=66?5.34-.22*(w-inner):0
+  const raw=Math.max(barrel,cross,ribs)
+  const ripple=.092*Math.sin(x*1.95+z)*Math.cos(1.7*z)+.039*Math.sin(4.5*x-3.1*z)+.11*Math.sin(.63*x+.54*z)
+  return raw+ripple*Math.min(1,(raw-lip)*2)
+}
+
+function roots({solid,high}:PlatformInterior,x:number,z:number,phase:number){
+  const h=vaultHeight(x,z,coreHalf)
+  const n=high?49:23
+  for(let i=0;i<n;i++){
+    const a=phase+i*2.4,tilt=.25+.99*((i*17)%47)/46
+    const l=.72+.78*Math.sin(2.23*i+phase)**2
+    const p=(u:number,v:number,t=0):Point=>{
+      const r=u*Math.sin(tilt)+t*Math.cos(tilt)
+      return [x+r*Math.cos(a)-v*Math.sin(a),h+.14-u*Math.cos(tilt)+t*Math.sin(tilt),z+r*Math.sin(a)+v*Math.cos(a)]
+    }
+    const color=[0x464349,0xdbd6d3,0x928982,0xeee9e4,0x706763][i%5]
+    const g=.54+.84*Math.cos(a)**6
+    solid.quad(p(0,-.074),p(l,-.074),p(l,.074),p(0,.074),color,[.12,g,g*.83,.18])
+    solid.quad(p(l,-.074),p(l+.115,0),p(l+.115,0),p(l,.074),color,[g,g,g,g*.83])
+    if(high){
+      solid.quad(p(.08,.074),p(l,.074),p(l,.074,.022),p(.08,.074,.022),0x554e49)
+      solid.quad(p(.39,-.017,-.004),p(l-.05,-.017,-.004),p(l-.05,.017,-.004),p(.39,.017,-.004),0x514b49)
+    }
+  }
+}
+
+function canopy({solid:b,frame:{length},high}:PlatformInterior,k:number){
+  const box=b.box.bind(b),z=(u:number)=>k*(13.81+u)
+  const count=Math.round(length/1.5)
+  const start=k<0?11:0,end=k<0?54:count
+  const panel=(a:number,r:number,y:number,d:number,t:number,c:number,l=1)=>{
+    b.quad([a,y,z(d)],[r,y,z(d)],[r,y,z(t)],[a,y,z(t)],c,[l,l,l,l])
+  }
+  const mid=(end+start)*.75,run=(end-start)*1.5
+  box(mid,3.83,z(0),run,.145,3.87,0x716e69)
+  for(const d of [-1.87,-1.47,0,1.47,1.87])box(mid,3.798,z(d),run,.042,.026,0xafa99c)
+  for(let i=start;i<end;i++){
+    const x=i*1.5
+    for(const s of [-1,1]){
+      const join=x+.75
+      for(let j=0;j<2;j++)panel(x+j*.75+.01,x+j*.75+.745,3.815,s*.016,s*1.454,0xcac5bb,.64+.15*Math.cos(join))
+      if(i%5!==4)panel(x+.072,x+1.428,3.79,s*1.505,s*1.84,0xfffcf6,1.48)
+      if(i%2===0)box(x+.08,3.97,z(s*1.74),.021,3.36,.021,0x393a3b)
+      if(i%5===4){
+        box(x+.72,3.681,z(s*1.68),.19,.15,.22,0x5a5757)
+        panel(x+.66,x+.78,3.675,s*1.61,s*1.75,0xfff8ec,1.65)
+      }
+    }
+    if(i%7===0){
+      box(x+.1,3.87,z(-2.78),.052,.065,1.77,0x504b49)
+      box(x+.1,3.68,z(-3.55),.14,.214,.14,0x333234)
+      panel(x+.045,x+.155,3.67,-3.605,-3.495,0xfff1de,1.74)
+    }
+  }
+  const steps=high?12:8
+  for(const [d,h,r] of [[3.06,5.67,.285],[3.77,5.53,.184]]){
+    const p=(x:number,a:number):Point=>[x,h+r*Math.sin(a),z(d+r*Math.cos(a))]
+    const light=(a:number)=>.5+.14*Math.cos(a)+.21*Math.sin(a)**6
+    for(let j=0;j<steps;j++){
+      const a=j*2*Math.PI/steps,r=(j+1)*2*Math.PI/steps
+      b.quad(p(0,a),p(length,a),p(length,r),p(0,r),0xe6e1d7,[light(a),light(a),light(r),light(r)])
+    }
+  }
+  for(let x=2;x<(k<0?east:length);x+=5)box(x,5.3,z(3.42),.095,.09,1.44,0x797470)
+}
+
+export function cavern(room:PlatformInterior){
+  const {frame:{world,length},group,high,solid}=room
+  const map=shotcrete()
+  const roof=new Batch(world,map,undefined,([x,y,z])=>{
+    const d=Math.min(1,Math.max(-1,(Math.abs(z)-15)/6.55))
+    return [(x+.12*y)/4.65,(z-Math.sign(z)*d*(y-lip)*.78)/4.65]
+  })
+  const ends=new Batch(world,map,undefined,([,y,z])=>[z/4.5,y/4.5])
+  const light=([x,y,z]:Point)=>{
+    const spots=.79*(pulse((x-coreEnd-1.7)/2.35)+pulse((x-coreStart+1.7)/2.35))*(.54+.46*Math.cos(z*1.36)**6)
+    return (.56+.105*Math.sin(.54*x+.61*z)+.14*Math.sin(z*1.6-x*.8)**2+.21*pulse((Math.abs(z)-10)/2)
+      +spots+.49*pulse((x-east)/2)*pulse((z+11)/3))*(1-.66*pulse((Math.abs(z)-19.45)/3.43))*(1-.47*pulse(y-lip))
+  }
+  for(const k of [-1,1]){
+    canopy(room,k)
+    for(const [a,b] of [[0,west],[west,coreStart],[coreStart,43],[43,66],[66,coreEnd],[coreEnd,east],[east,length]]){
+      const inner=trackAxis((a+b)/2,k),nx=Math.ceil((b-a)/(high?.67:1.28))
+      const across=(a===west||a===coreEnd),nz=high?24:14
+      const start=across?-(high?14:7):0
+      const sample=(i:number,j:number):Point=>{
+        const x=i===nx?b:a+(b-a)*i/nx
+        const z=k*(j<0?inner*(1-j/start):inner+(outer-inner)*(.5-.5*Math.cos(Math.PI*j/nz)))
+        return [x,vaultHeight(x,z,inner),z]
+      }
+      for(let j=start;j<nz;j++){
+        for(let i=0;i<nx;i++){
+          const q=[sample(i,j),sample(i+1,j),sample(i+1,j+1),sample(i,j+1)] as const
+          roof.quad(...q,0xebe0d0,q.map(light))
+        }
+        for(const [i,x] of [[0,a],[nx,b]]){
+          const p=sample(i,j),q=sample(i,j+1)
+          if(x===0||x===length){
+            const f=(z:number):Point=>[x,4.15,z]
+            ends.quad(p,q,f(q[2]),f(p[2]),0xa29483,[.34,.34,.18,.18])
+          }else if(across&&(x===west||x===east)){
+            const endInner=trackAxis(x+(x===west?-.1:.1),k)
+            const at=(z:number):Point=>[x,vaultHeight(x,z,endInner),z]
+            if(k<0)ends.quad(p,q,at(q[2]),at(p[2]),0xcbbfad,[.81,.81,.39,.39])
+            else if(j<0)ends.quad(p,q,[x,lip,q[2]],[x,lip,p[2]],0xcbbfad,[.81,.81,.39,.39])
+          }
+        }
+      }
+    }
+  }
+  for(const k of [-1,1])for(const x of [43,66]){
+    const p=(u:number,y:number):Point=>[x+u*(x===43?-1:1),y,k*coreHalf]
+    ends.quad(p(0,lip),p(.68,lip),p(.68,lip),p(0,5.64),0x9c917f)
+  }
+  for(const x of [30.44,78.35,88.36])for(const z of [-6.4,-3.16,0,3.16,6.4]){
+    roots(room,x+.56*Math.sin(z+x),z,x+z)
+  }
+  for(const x of [18.5,26.5,81,86]){
+    solid.box(x,4.56,0,.048,.045,20.7,0x726d65)
+    for(let j=-3;j<=3;j++){
+      const z=3*j
+      solid.box(x,4.55,z,.018,vaultHeight(x,z,coreHalf)-4.5,.018,0x605e58)
+      solid.box(x,4.38,z,.126,.18,.126,0x242326)
+      solid.box(x,4.365,z,.109,.019,.109,0xffffff)
+    }
+  }
+  const free=roof.finish(group),release=ends.finish(group)
+  return ()=>{free();release();map.dispose()}
+}

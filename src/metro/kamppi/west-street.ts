@@ -1,4 +1,4 @@
-import {hallMaterials,pillar,validator} from './materials.js'
+import {blueGlass,hallMaterials,pillar,validator} from './materials.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {westLiftGallery} from './west-lift.js'
 import {joinStationContact} from '../access/street-portal.js'
@@ -63,9 +63,9 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
   for(const [a,b,c] of ShapeUtils.triangulateShape(kamppiWestHall.map(p=>new Vector2(...p)),[])){
     const p=(i:number):Point=>{const [s,d]=kamppiWestHall[i];return [s,kamppiHallY(s,d)+.006,d]}
     const A=p(a),B=p(b),C=p(c)
-    textures.floor.quad(A,B,C,C,0xfffefa)
+    textures.floor.quad(A,B,C,C,0xeee9e4)
     const q=([x,,z]:Point):Point=>[x,roof,z]
-    textures.ceiling.quad(q(A),q(B),q(C),q(C),0xe2e1df)
+    textures.ceiling.quad(q(A),q(B),q(C),q(C),0xd1d2d3)
   }
   for(const a of aprons){
     // Millimetres of overlap are intentional at the architected sill. A's
@@ -118,20 +118,31 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
       structural.box(u[0],y,u[1],.042,2.62,.038,metal)
     }
   }
+  const cobalt=blueGlass(),wall=new Batch(kamppiWorld,cobalt,undefined,([s,y])=>[(s+9.56)/5.712,(y-high)/3.77])
   const blue=(s:number):XY=>[s,-5.64+.053*(s+7)**2]
   for(let i=0;i<34;i++){
     const s=-9.56+i*.168,a=blue(s),b=blue(s+.168)
     const p=(a:XY,y:number):Point=>[a[0],high+y,a[1]]
-    const shine=(k:number)=>.5+.65*Math.sin(k*.37)**6+(k%7===0?.37:0)
-    structural.quad(p(a,.09),p(b,.09),p(b,3.65),p(a,3.65),0x25538a,
+    const shine=(k:number)=>.64+.41*Math.sin(k*.37)**6+(k%7===0?.37:0)
+    wall.quad(p(a,.09),p(b,.09),p(b,3.75),p(a,3.75),cobalt?0xffffff:0x25538a,
       [shine(i)*.45,shine(i+1)*.45,shine(i+1),shine(i)])
     rect(a,b,high,high+.09,0xffedc4)
-    for(let k=0;k<6;k++){
-      const y=.32+k*.53+.17*Math.sin(i*.41+k*2.7)
-      const y1=.32+k*.53+.17*Math.sin((i+1)*.41+k*2.7)
-      const v:XY=[a[0],a[1]+.015],w:XY=[b[0],b[1]+.015]
-      structural.quad(p(v,y),p(w,y1),p(w,y1+.043),p(v,y+.074),0x4077a5,
-        [shine(i)*.68,shine(i+1),shine(i+1)*.48,shine(i)*.86])
+    if(i%6===0)structural.box(s,high,a[1]+.014,.016,3.76,.025,0x829397)
+    const v:XY=[a[0],a[1]+.022],w:XY=[b[0],b[1]+.022]
+    rect(v,w,high+.09,high+3.75,0x29416c,glazing)
+    if(i>7&&i<19){
+      rect(v,w,high+2.42,high+2.49,0x9f4d57,glazing)
+      rect(v,w,high+2.37,high+2.42,0xe6e1d4,glazing)
+    }
+    if(i%3===0)textures.shadow(s,a[1],high+.014,.94,.87)
+  }
+  const releaseWall=wall.finish(group)
+  frees.push(()=>{releaseWall();cobalt?.dispose()})
+  for(const s of [-14.45,-11.4,-7.85,-5.14]){
+    structural.box(s,roof-.076,-.93,.115,.07,8.17,0x191b21)
+    for(const z of [-4.47,-2.16,-.02,2.14]){
+      structural.box(s,roof-.128,z,.115,.06,.12,0x454746)
+      structural.box(s,roof-.134,z,.092,.012,.09,0xffffff)
     }
   }
   for(const d of [-3.88,2.95]){
@@ -201,8 +212,20 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
   // Existing native platform owns the floor between the two tracks. Only
   // the small apron/head liner joins it, without coplanar surfacing.
   flat(run-.02,platformS,-edge,edge,low-.012,0xc2c2b9)
-  flat(run,platformS,-edge,edge,low+3.48,ceil)
-  for(const d of [-edge,edge])rect([run,d],[platformS-.64,d],low-.06,low+3.48,0xbdc2bf)
+  textures.wave.quad([run,low+3.48,-edge],[platformS,low+3.48,-edge],[platformS,low+3.48,edge],[run,low+3.48,edge],0xf4eee7)
+  for(const d of [-edge,edge]){
+    const trim=d-Math.sign(d)*.016
+    for(const [a,b,color] of [[-.06,.72,0xafaa9e],[.72,2.28,0x4c3b2b],[2.28,2.61,0xf5ebd6],[2.61,2.93,0xd22d1e],[2.93,3.48,0x161519]])
+      rect([run,d],[platformS,d],low+a,low+b,color)
+    for(let i=0;i<42;i++){
+      const s=run+i*.079
+      rect([s,trim],[s+.054,trim],low+.76,low+2.26,0xa07e5d)
+    }
+  }
+  for(const s of [run+.5,platformS-.6])for(const d of [-2.9,-1.45,0,1.45,2.9]){
+    structural.box(s,low+3.452,d,.13,.027,.13,0x34363a)
+    flat(s-.052,s+.052,d-.052,d+.052,low+3.449,0xfffcf4)
+  }
   const sign=(a:XY,b:XY,y:number,txt:string,foot:string)=>{
     if(typeof document==='undefined')return
     const c=document.createElement('canvas');c.width=768;c.height=115

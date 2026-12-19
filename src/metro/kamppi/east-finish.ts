@@ -1,4 +1,5 @@
 import type {Group} from 'three'
+import {paint} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {eastHalf,eastHall,eastHead,eastLevel,eastV,eastVestibule,inEastHall,narinkkaWorld} from './east-fit.js'
 
@@ -79,15 +80,42 @@ export function finishKamppiEastHall(group:Group,quality:'high'|'light',withLift
     const A=arch(Math.PI*i/N),B=arch(Math.PI*(i+1)/N)
     detail.quad([...A],[...B],[B[0],E+3.765,B[2]],[A[0],E+3.765,A[2]],0xb7b2a1)
   }
-  for(let i=0;i<36;i++){
-    const a=Math.PI*i/18,b=Math.PI*(i+1)/18,center=lip+2.09
-    const path=(theta:number,r:number,h:number)=>[center+Math.cos(theta)*r*1.13,h,V+Math.sin(theta)*r] as Point
-    const A=path(a,2.01,E+3.57),B=path(b,2.01,E+3.57),C=path(b,2.19,E+3.67),D=path(a,2.19,E+3.67)
-    if([A,B,C,D].every(([u,,v])=>inEastHall(u,v))){
-      detail.quad(A,B,C,D,0xf7ecd3)
-      detail.quad(path(a,1.89,E+3.55),path(b,1.89,E+3.55),B,A,0xcec6a9)
+  const center=lip+2.87
+  const path=(theta:number,r:number,h:number):Point=>[center+Math.cos(theta)*r*1.17,E+h,V+Math.sin(theta)*r]
+  for(let i=0;i<64;i++){
+    const a=Math.PI*i/32,b=Math.PI*(i+1)/32
+    for(const [u,v,h,H,tint,l,r] of [[0,1.52,3.719,3.72,0x806956,.37,.85],[1.52,2.1,3.72,3.721,0xfff0cc,.4,1.55],
+      [2.1,2.56,3.721,3.69,0xfff2d5,1.55,1.29],[2.56,2.57,3.69,3.48,0xe9e0c3,1.19,.67],
+      [2.57,2.74,3.48,3.48,0xd3c4a4,1,.7],[2.74,2.75,3.48,3.768,0xbfb28e,.69,.43]]){
+      const A=path(a,u,h),B=path(b,u,h),C=path(b,v,H),D=path(a,v,H)
+      if([A,B,C,D].every(([u,,v])=>inEastHall(u,v)))detail.quad(A,B,C,D,tint,[l,l,r,r])
     }
   }
+  for(const s of ring){
+    detail.box(lip+.305,E+2.324,V+s*1.33,.038,.125,.19,0x22252c)
+    detail.box(lip+.332,E+2.369,V+s*1.33,.024,.047,.09,s<0?0x4ae8a6:0xff2916)
+    for(let i=0;i<3;i++)detail.box(lip+1.54,E+.017,V+s*(.13+i*.81),2.88,.006,.026,0xd8d5c9)
+  }
+  const sun=typeof document==='undefined'?undefined:paint(256,256,c=>{
+    c.fillStyle='#755023';c.fillRect(0,0,256,256)
+    for(let i=0;i<16;i++)for(let j=0;j<16;j++){
+      c.save()
+      c.translate(i*16+8,j*16+8)
+      c.rotate(.31*Math.sin(i+3*j))
+      c.fillStyle='#ac792e';c.fillRect(-7,-6,14,14)
+      c.fillStyle=['#e7be4f','#eac44c','#ffda62','#cfa143'][(i*3+j*j)%4]
+      c.fillRect(-7,-7,14,13)
+      c.restore()
+    }
+  })
+  const ceramic=new Batch(narinkkaWorld,sun)
+  for(const i of [8,9,10,12,13]){
+    const [x,z]=eastHall[i],[u,v]=eastHall[i+1]
+    const p=(s:number,h:number):Point=>[x+(u-x)*s+.033,E+h,z+(v-z)*s+.039]
+    const w=Math.hypot(u-x,v-z)
+    ceramic.quad(p(0,.15),p(1,.15),p(1,2.68),p(0,2.68),sun?0xf9edd7:0xdcbf59,[.44,.69,1.09,.83],w/1.26,2)
+  }
+  const trim=ceramic.finish(group)
   // Tactile strips stay out of the escalator comb and preserve its metal
   // sill. The short parallel direction starts at the physical entrance.
   for(let i=0;i<34;i++){
@@ -98,5 +126,6 @@ export function finishKamppiEastHall(group:Group,quality:'high'|'light',withLift
     const v=V-1.92+i*.196
     for(const d of ring)flat(lip+.98+d*.088-.025,lip+.98+d*.088+.025,v-.029,v+.029,E+.013,0xd8b465)
   }
-  return detail.finish(group)
+  const finish=detail.finish(group)
+  return ()=>{finish();trim();sun?.dispose()}
 }

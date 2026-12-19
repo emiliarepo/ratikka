@@ -54,8 +54,8 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   const ceiling=E+3.77
   for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
     const A=plan[a],B=plan[b],C=plan[c]
-    textures.floor.quad(put(A,E),put(B,E),put(C,E),put(C,E),0xf0f0eb)
-    textures.ceiling.quad(put(A,ceiling),put(B,ceiling),put(C,ceiling),put(C,ceiling),white)
+    textures.floor.quad(put(A,E),put(B,E),put(C,E),put(C,E),0xaba39a)
+    textures.ceiling.quad(put(A,ceiling),put(B,ceiling),put(C,ceiling),put(C,ceiling),0xb4a690)
   }
   const doorA=eastVestibule-eastVestibuleHalf,doorB=eastVestibule+eastVestibuleHalf
   flat(structural,-.17,0,doorA,doorB,E,stone)
@@ -277,6 +277,18 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
     for(const [inner,outer,tint] of [[0,.047,0x3f3933],[.047,.212,0x918b82],[.212,.245,0x544e49]])
       structural.quad(rimAt(a,inner),rimAt(b,inner),rimAt(b,outer),rimAt(a,outer),tint,[.64,.72,1,.96])
     structural.quad(ring(0,a),ring(0,b),rimAt(b,0),rimAt(a,0),0x726f68)
+  }
+  for(let j=0;j<16;j++){
+    const angle=Math.asin(2.325/3.44),span=Math.PI-2*angle
+    const a=angle+span*j/16,b=angle+span*(j+1)/16
+    const A=ring(-.163,a),B=ring(-.163,b)
+    glazing.quad(A,B,[B[0],E+2.325,B[2]],[A[0],E+2.325,A[2]],0x586261)
+  }
+  for(const d of [-1,1]){
+    const v=v0+d*rail*1.5
+    structural.box(lip+.2,E+.94,v,1.21,.068,.071,iron)
+    structural.box(lip+1.53,E+.94,v,1.41,.068,.071,iron)
+    structural.box(lip+2.21,E+.012,v,.068,.953,.074,iron)
   }
   flat(structural,lip+.045-.18,lip+.71,v0-rim,v0+rim,E-.009,stone)
   flat(structural,eastToe-3.4,eastToe+.018,v0-rim,v0+rim,M-.013,stone)
