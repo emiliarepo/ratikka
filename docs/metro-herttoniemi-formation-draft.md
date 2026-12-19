@@ -1,13 +1,26 @@
 # Herttoniemi: detached formation fitting recipe
 
-The [Stage](../src/view/stage.ts) can mount this render-only trial after [checking the app and city](../src/metro/access/local-hertsi-art.ts). The [lining](../src/metro/hertsi/formation-data/dry.ts) is still marked non-publishable. Resolve that status before releasing this branch. The shape is an estimate. It does not change collision, service or the city archive.
+Herttoniemi's overhead building data gives closed solids where the real
+railway has through openings. The game uses a **modelled retaining
+lining**, not surveyed underground structure. Its geometric basis is the
+original rail and three named city shell owners, published surface and
+roof measurements, and the narrowly bounded supported surfaces below.
+There is no new track, grade, doorway, collision surface or room.
+
+The historical assay produced detached, non-publishable local builds.
+The current production path is separate: it uses the checked current
+app/city companion and immutable source tiles, then mounts the modelled
+surfaces in the ordinary Stage only while the matching fitted tile
+owners are present. It neither reuses a local fixture as authority nor
+synthesizes an older release inventory. The experimental input files
+remain pinned so the fitted art and prior reference can be compared.
 
 ## Ownership and checked inputs
 
 `prepareHertsiFormationDraft(read)` takes a caller-supplied reader for the
 stable archive. It checks the known outer inventory and actual role bytes,
 then the two decoded original tiles. It independently checks exactly
-one named source owner per tile together with its existing original Int16
+the named source owners in each tile together with their original Int16
 triangles, effective render fragments, and original render indices. It
 rejects missing, reordered raw inputs, duplicate/different owners, a
 previously altered effective shell or any resulting byte drift. Reading
@@ -31,7 +44,14 @@ coordinates and renderer orientation. No terrain/sea mask or far visibility
 override is made. In particular, it does not alter the separate accepted
 Herttoniemi A/B hall ground-material fix.
 
-On the final package, check the fitted shell in the Stage landmarks, boarding and alighting on the same map, rail traffic and closed doors. Reproducing the archived mesh alone does not establish approval.
+Production preparation verifies the current released inventory without
+reading the archived companion. The old archive entry point remains
+available for offline reproduction. A prefetched but unmounted tile,
+a failed fit, or a retained tile after eviction cannot leave a detached
+lining floating in the original world. The committed release still needs
+an ordinary exact app-and-city gameplay check through Herttoniemi. The
+offline fit and previous separate browser witness do not certify a new
+release, the entire corridor, or a structural underside.
 
 ## Offline regeneration
 

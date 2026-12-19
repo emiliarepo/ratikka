@@ -6,6 +6,15 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'1.14.0',
+    date:'2026-12-19',
+    notes:[
+      'Walk between Helsinki’s streets, Metro ticket halls and platforms in the same city. The Tapiola–Itäkeskus corridor has new station details, entrance routes and bilingual signs.',
+      'Board and drive M100, M200 and M300 trains. Metro and trams now share driving controls and the cab HUD.',
+      'Find new encounters in Metro halls and on platforms, and more wildlife around the city.'
+    ]
+  },
+  {
     version:'1.13.0',
     date:'2026-12-17',
     notes:[
