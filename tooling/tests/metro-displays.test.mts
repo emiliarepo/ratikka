@@ -45,8 +45,11 @@ test('each platform keeps the delayed departure through its exact instant, inclu
 
 test('suspended boards per track, shared faces, cached repaints and complete release',packed,t=>{
   const data=service(),scene=new Scene()
-  const context={scale(){},fillRect(){},fillText(){},arc(){},beginPath(){},fill(){},stroke(){},moveTo(){},lineTo(){}}
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>{
+    const captions:string[]=[]
+    const context={scale(){},fillRect(){},fillText(s:string){captions.push(s)},arc(){},beginPath(){},fill(){},stroke(){},moveTo(){},lineTo(){}}
+    return {getContext:()=>context,captions}
+  }}})
   t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
   const displays=createDisplays(data,'light')
   scene.add(displays.group)
@@ -83,16 +86,24 @@ test('suspended boards per track, shared faces, cached repaints and complete rel
       if(map){
         const panels=compact?4:['1000102','2000103'].includes(station.id)?3:1
         assert.equal(pos.count,panels*8,station.fi)
+        const {captions}=map.image as {captions:string[]}
+        const next=departures(route,i,time,undefined,3)
+        assert.deepEqual(captions.filter(s=>s.includes(' / ')).slice(-3),next.map(r=>r.fi+' / '+r.sv))
+        const uv=mesh.geometry.getAttribute('uv')
         for(let j=0;j<pos.count;j+=4){
+          assert.equal(uv.getX(j+1)-uv.getX(j),1,station.fi+' shows a full face')
+          if(j%8===0)assert.notEqual(uv.getX(j),uv.getX(j+4),station.fi+' clock swaps sides')
           const width=Math.hypot(pos.getX(j)-pos.getX(j+1),pos.getZ(j)-pos.getZ(j+1))
           const height=pos.getY(j+2)-pos.getY(j)
           assert.ok(width>1.75&&Math.abs(width/height-4)<.005,station.fi)
         }
         map.addEventListener('dispose',()=>disposed++)
         const before=map.version
-        displays.update(eye,time-.1)
+        displays.update(eye,time)
         assert.equal(map.version,before)
         displays.update(eye,time+.1)
+        assert.equal(map.version,before+1)
+        displays.update(eye,time+.2)
         assert.equal(map.version,before+1)
         displays.update({...eye,y:cy+30},time)
         assert.ok(boards.every(b=>!b.visible))
@@ -151,6 +162,7 @@ test('Hall boards sort both directions together or show one per portrait screen'
     assert.ok(Math.abs(p.getX(0)-x+.155)<.001)
   }
   for(const [clock,field] of [[46800,'fi'],[46808,'sv']] as const){
+    pair.update(eye,clock-.1)
     painted.length=0
     pair.update(eye,clock)
     const stops=data.routes.flatMap(r=>departures(r,r.stations.findIndex(s=>s.id===door.station),clock,undefined,5))
