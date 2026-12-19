@@ -1,6 +1,6 @@
 import {
   BufferGeometry, Color, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
-  Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshPhongMaterial, RepeatWrapping,
+  type Camera, Frustum, Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshPhongMaterial, RepeatWrapping,
 } from 'three'
 import { Batch, type Point } from '../stations/frame.js'
 
@@ -51,6 +51,20 @@ function ribbedAluminium(high: boolean) {
   return map
 }
 
+// Only single-eye street frames can exclude treads. Walking probes and
+// secondary views need the ordinary unconditional update.
+let treadView: Frustum | undefined
+export function createEscalatorView(camera: Camera) {
+  const view = new Frustum(), matrix = new Matrix4()
+  return (update: () => void) => {
+    camera.updateWorldMatrix(true, false)
+    view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    const previous = treadView
+    treadView = view
+    try { update() } finally { treadView = previous }
+  }
+}
+
 function conveyor(run: number, rise: number, span: number, laneCentres: readonly number[], laneDirs: readonly number[], high: boolean) {
   const comb = landing(run) * .63
   const length = run - 2 * comb
@@ -89,6 +103,10 @@ function conveyor(run: number, rise: number, span: number, laneCentres: readonly
   steps.instanceMatrix.setUsage(DynamicDrawUsage)
   const transform = new Matrix4().makeScale(pitch, 1, 1), speed = escalatorSpeed(run, rise)
   function update(seconds: number) {
+    if (treadView && steps.boundingSphere && steps.frustumCulled && !steps.castShadow) {
+      steps.updateWorldMatrix(true, false)
+      if (!treadView.intersectsObject(steps)) return
+    }
     for (let lane = 0; lane < laneCount; lane++) {
       const sign = laneDirs[lane]
       const centre = laneCentres[lane]

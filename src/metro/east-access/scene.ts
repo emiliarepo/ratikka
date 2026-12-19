@@ -117,6 +117,10 @@ export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<type
     crowdObstacles:[...itisPlatformObstacles(),...(hertsi?.crowdObstacles??[])],
     hertsiTerrainFragment:hertsi?hertsiHallTerrainFragment:undefined,
     animate(time:number){halls.update(time);siili.update(time);hertsi?.update(time);group.updateMatrixWorld(true)},
+    updateStreet(eye:{x:number;y:number;z:number},time:number){
+      this.visible(eye)
+      if(itis.visible||siili.group.visible||hertsi?.group.visible)this.animate(time)
+    },
     visible(eye:{x:number;y:number;z:number}){
       itis.visible=Math.hypot(eye.x-7300,eye.z+4488)<325
       siili.group.visible=Math.hypot(eye.x-5425,eye.z+3917)<240
