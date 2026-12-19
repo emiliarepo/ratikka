@@ -104,3 +104,31 @@ test('the C escalator landing has platform under both sides of the comb and alon
     }
   }finally{dispose()}
 })
+
+test('the eastbound A/B lift has room to pass both flights without walking under the steps',async()=>{
+  const group=new Group(),h=buildItisHalls(group,'light')
+  const dispose=buildItisPlatforms(group,'light',(await publishedEastDock()).fit.itis)
+  try{
+    const mesh=eastMeshProbe(group,h.dynamic)
+    for(const z of [17.36,17.46]){
+      const west=itisWorld([-30,platformY,z]),east=itisWorld([6,platformY,z])
+      assert.ok(!mesh.body(west,east))
+      assert.ok(!mesh.body(east,west))
+    }
+    assert.ok(mesh.body(itisWorld([-11,platformY,18.86]),itisWorld([-7,platformY,18.86])))
+    const contact=joinStationContact(h.contact,{floor:mesh.contact,obstructed:mesh.body})
+    for(const z of [18.13,18.54,19.24,19.65]){
+      const [x,y,v]=itisWorld([3.63,platformY,z]),p={x,y,z:v,bearing:0,pitch:0}
+      for(const [to,level] of [[-10,streetY],[3.63,platformY]]){
+        const from=itisLocal([p.x,p.y,p.z])[0]
+        for(let i=1;i<=110;i++){
+          const [u,,w]=itisWorld([from+(to-from)*i/110,0,z])
+          const step=stationStep(contact,p,u,w)
+          assert.ok(step,'A/B flight at '+z+' '+mesh.debug())
+          ;[p.x,p.y,p.z]=step
+        }
+        assert.ok(Math.abs(p.y-level)<.03)
+      }
+    }
+  }finally{dispose();h.dispose()}
+})

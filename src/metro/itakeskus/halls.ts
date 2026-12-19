@@ -6,7 +6,7 @@ import {concourseSigns} from '../access/concourse-signs.js'
 import {createLiftCar} from '../access/lift-car.js'
 import {passage,section,inPassage,passageFloor,passageCarry,passageEscalators} from '../access/passage.js'
 import type {StationContact} from '../access/walk-surface.js'
-import {banks,lifts,liftDepth,liftWidth,itisLocal,doors,footprints,itisMallSides,itisWorld,itisYaw,platformY,streetY,type Bank,type XY} from './layout.js'
+import {banks,lifts,liftDepth,liftWidth,itisLocal,doors,footprints,itisMallSides,itisWorld,itisYaw,platformY,streetY,ceilingY,escalatorWidth,wellStart,type Bank,type XY} from './layout.js'
 
 const red=0x9e2521,trim=0x342c28,iron=0x4a4b49,silver=0x8e9694,warm=0xffeed4
 const white=0xe0ded3,rough=0x77736a
@@ -317,17 +317,54 @@ function rail(b:Batch,lo:number,hi:number,z:number){
 
 function belt(f:Bank){
   const dir=Math.sign(f.bottom-f.top)
-  const w=f.steps?f.half/2:f.half,z=f.steps?f.z-w:f.z
+  const w=escalatorWidth(f)/2,z=f.z-f.half+w
   const edge=(x:number)=>section([x,z],[dir,0],w)
   return passage(edge(f.top),edge(f.bottom),y,platformY,{
     lanes:f.lanes===3?[-1,-1,1]:[-1],skirt:f.zone==='east'?'metal':'glass',
   })
 }
 
+function stairBase(b:Batch,stone:Batch,{top,bottom,z,half}:Bank){
+  const rise=y-platformY,run=bottom-top,sign=Math.sign(run)
+  const low=platformY+.018,high=ceilingY-.315
+  const shoulder=top+run*(y-high-.28)/rise
+  const toe=bottom-run*.28/rise
+  const l=z-half,r=z+half
+  b.box(top+sign*.05,platformY,z,.1,high-platformY,2*half,trim)
+  const bays=Math.ceil(2*half/.88),w=2*half/bays
+  for(let i=0;i<bays;i++){
+    const v=l+w*(i+.5),x=top-sign*.031
+    b.box(x,low+.118,v,.072,2.053,w-.027,0x79332c)
+    b.box(x,low+.3,v,.076,1.661,w-.086,0x526266)
+    b.box(x,low+.347,v,.078,1.576,w-.117,0x384343)
+    for(const h of [.598,1.473])b.box(x-sign*.045,low+h,v,.016,.034,w-.04,0xa54e3b)
+  }
+  stone.box(top,low+2.214,z,.177,high-low-2.214,2*half,0x928678)
+  b.box(top-sign*.1,low+2.204,z,.135,.108,2*half,trim)
+  b.box(top-sign*.112,low+2.186,z,.104,.021,1.89*half,warm)
+  for(const k of [-1,1]){
+    const v=z+k*half
+    stone.quad([top,platformY,v],[shoulder,platformY,v],[shoulder,high,v],[top,high,v],
+      0x918577,[.39,.42,.71,.64])
+    const n=Math.ceil(Math.abs(toe-shoulder)/.84)
+    const edge=(t:number):Point=>[shoulder+(toe-shoulder)*t,high-(high-platformY)*t,v]
+    for(let i=0;i<n;i++){
+      const a=edge(i/n),e=edge((i+1)/n)
+      const lower=(p:Point):Point=>[p[0],platformY,p[2]]
+      stone.quad(lower(a),lower(e),e,a,0x9a8b7b,[.39,.48,.86,.74])
+      b.box(a[0],platformY,v,.018,a[1]-platformY,.017,0x544e45)
+    }
+    truss(b,edge(0),edge(1),.016,0x766e63)
+    b.box((top+toe)*.5,platformY,v,Math.abs(top-toe),.137,.034,0x514c44)
+    b.box(top,platformY,v,.088,high-platformY,.032,0x9c9b8e)
+  }
+  stone.quad([shoulder,high,l],[shoulder,high,r],[toe,platformY,r],[toe,platformY,l],0x62584d)
+}
+
 function stair(b:Batch,slab:Batch,f:Bank){
   const d=Math.abs(f.top-f.bottom),sgn=Math.sign(f.bottom-f.top)
   const low=Math.min(f.top,f.bottom),hi=Math.max(f.top,f.bottom)
-  const e=f.zone==='east'?73.98:f.zone==='mall'?69.68:low
+  const e=wellStart(f)
   if(f.zone!=='west'){
     const a=upperTiles[f.zone][0][0]
     const l=f.z-f.half-.09,r=f.z+f.half+.09
@@ -338,7 +375,7 @@ function stair(b:Batch,slab:Batch,f:Bank){
   }
   for(const k of [-1,1]){
     const z=f.z+k*(f.half+.09)
-    rail(b,e,hi,z)
+    if(k<0||f!==banks.westE)rail(b,e,hi,z)
     const A:Point=[f.top,y-.071,z],B:Point=[f.bottom,platformY+.04,z]
     const below=(q:Point):Point=>[q[0],q[1]-.31,q[2]]
     b.quad(A,B,below(B),below(A),rough,[1.08,.87,.62,.74])
@@ -349,36 +386,36 @@ function stair(b:Batch,slab:Batch,f:Bank){
       b.box(low+i,h,outer,.012,1.148,.012,0x786f60)
     }
     b.box((f.top+f.bottom)/2,y-.035,z,hi-low,.054,.21,0xc3b7a3)
-    if(k>0&&f.steps){
-      truss(b,[f.top,y+.88,z-k*.13],[f.bottom,platformY+.88,z-k*.13],.034,silver)
-      for(let s=.075;s<1;s+=.128)b.box(f.top+(f.bottom-f.top)*s,y-s*(y-platformY),z-k*.13,.045,.9,.047,silver)
+    if(k>0&&f.stairWidth){
+      const railZ=f.z+f.half
+      truss(b,[f.top,y+.88,railZ],[f.bottom,platformY+.88,railZ],.034,silver)
+      for(let s=.075;s<1;s+=.128)b.box(f.top+(f.bottom-f.top)*s,y-s*(y-platformY),railZ,.045,.9,.047,silver)
     }
   }
-  const soffit=(x:number,h:number,k:number):Point=>[x,h-.41,f.z+k*f.half]
-  slab.quad(soffit(f.top,y,1),soffit(f.top,y,-1),soffit(f.bottom,platformY,-1),soffit(f.bottom,platformY,1),0x756e63)
-  const run=f.steps?f.half:2*f.half,axis=f.z-f.half+run/2
+  stairBase(b,slab,f)
+  const run=escalatorWidth(f),axis=f.z-f.half+run/2
+  const cw=f.stairWidth,stepsZ=f.z+run/2
   for(const [x,h,k] of [[f.bottom,platformY,sgn],[f.top,y,-sgn]]){
     b.box(x+k*.379,h+.001,axis,.751,.005,run-.05,0x443f3c)
     for(let i=0;i<14;i++)b.box(x+k*(.045+i*.05),h+.006,axis,.018,.004,run-.096,0x5f5a53)
-    if(f.steps)b.box(x+k*.379,h+.001,f.z+f.half/2,.751,.006,f.half-.02,0x978c7a)
+    if(f.stairWidth)b.box(x+k*.379,h+.001,stepsZ,.751,.006,cw-.02,0x978c7a)
     if(f.zone==='mall')for(const v of [-1,1]){
       const t=axis+v*(f.half-.057)
       b.box(x+.374*k,h+.005,t,.081,.876,.082,silver)
       b.box(x+.37*k,h+.887,t,.088,.079,.094,0x9b2623)
     }
   }
-  if(f.steps){
+  if(f.stairWidth){
     const edgeZ=f.z+f.half+.022
     const base=platformY+.019
-    slab.quad([f.bottom,base,edgeZ],[f.top,base,edgeZ],[f.top,y+.604,edgeZ],
+    slab.quad([f.bottom,base,edgeZ],[f.top,y-.28,edgeZ],[f.top,y+.604,edgeZ],
       [f.bottom,base+.618,edgeZ],0xa4917d,[.56,.42,.83,1.05])
     truss(b,[f.bottom,base+.618,edgeZ],[f.top,y+.604,edgeZ],.044,0xbfb39f)
-    const cw=f.half,z=f.z+f.half/2
     const count=Math.ceil((y-platformY)/.155)
     for(let i=0;i<count;i++){
       const x=f.top+(i+.5)*sgn*d/count,h=y-(i+1)*(y-platformY)/count
-      slab.box(x,h-.23,z,d/count,.232,cw,i%4===0?0x7d746a:0x8f8475)
-      b.box(x-sgn*d/count*.39,h+.004,z,.019,.016,cw-.07,0xd3c5a5)
+      slab.box(x,h-.23,stepsZ,d/count,.232,cw,i%4===0?0x7d746a:0x8f8475)
+      b.box(x-sgn*d/count*.39,h+.004,stepsZ,.019,.016,cw-.07,0xd3c5a5)
     }
   }
 }

@@ -53,18 +53,26 @@ export interface Bank {
   z:number
   half:number
   lanes:1|3
-  steps:boolean
+  stairWidth:number
 }
 
 // The public way IDs anchor each bank. Fitted combs leave a landing clear of the lift doors.
 export const banks={
-  westW:{id:'w316314218',zone:'west',deck:'westbound',top:-9.48,bottom:3.08,z:3.97,half:1.55,lanes:1,steps:true},
-  westE:{id:'w52203599',zone:'west',deck:'eastbound',top:-9.2,bottom:2.82,z:18.72,half:1.34,lanes:1,steps:true},
-  westReturnW:{id:'w316314223',zone:'west',deck:'westbound',top:-17.73,bottom:-31.54,z:4.36,half:1.44,lanes:1,steps:true},
-  westReturnE:{id:'w316314224',zone:'west',deck:'eastbound',top:-17.73,bottom:-28.87,z:18.44,half:1.01,lanes:1,steps:false},
-  eastW:{id:'w52203611',zone:'east',deck:'westbound',top:88.02,bottom:69.84,z:1.72,half:1.55,lanes:1,steps:true},
-  eastE:{id:'w52203615',zone:'mall',deck:'eastbound',top:82.64,bottom:68.25,z:19.76,half:2.17,lanes:3,steps:false},
+  westW:{id:'w316314218',zone:'west',deck:'westbound',top:-9.48,bottom:3.08,z:3.97,half:1.55,lanes:1,stairWidth:1.55},
+  westE:{id:'w52203599',zone:'west',deck:'eastbound',top:-9.2,bottom:2.82,z:18.85,half:1.11,lanes:1,stairWidth:1.03},
+  westReturnW:{id:'w316314223',zone:'west',deck:'westbound',top:-17.73,bottom:-31.54,z:4.36,half:1.44,lanes:1,stairWidth:1.44},
+  westReturnE:{id:'w316314224',zone:'west',deck:'eastbound',top:-17.73,bottom:-28.87,z:18.68,half:.84,lanes:1,stairWidth:0},
+  eastW:{id:'w52203611',zone:'east',deck:'westbound',top:88.02,bottom:69.84,z:1.72,half:1.55,lanes:1,stairWidth:1.55},
+  eastE:{id:'w52203615',zone:'mall',deck:'eastbound',top:82.64,bottom:68.25,z:19.76,half:2.17,lanes:3,stairWidth:0},
 } as const satisfies Record<string,Bank>
+
+export function escalatorWidth(f:Bank){
+  return 2*f.half-f.stairWidth
+}
+
+export function wellStart(f:Bank){
+  return f.zone==='east'?73.98:f.zone==='mall'?69.68:Math.min(f.top,f.bottom)
+}
 
 export interface Walk {
   door:Label
@@ -80,7 +88,7 @@ export function localWalk(door:Label,deck:Island):Walk|undefined{
   if(!f)return
   const p=([x,z]:XY,y=streetY):Point=>[x,y,z]
   const sign=Math.sign(f.bottom-f.top),start=f.top-sign*.65
-  const lane=f.z+(f.steps?f.half/2:0)
+  const lane=f.z+(f.stairWidth?escalatorWidth(f)/2:0)
   const to=west?[[at[0],11.32],[-12.38,11.32],[-12.38,lane]] as const:
     [[start,at[1]]] as const
   // The C/D shared passage beyond the modeled door and isolated partial
