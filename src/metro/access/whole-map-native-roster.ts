@@ -19,12 +19,14 @@ export interface OwnedStreetRoom extends NativeStreetFactoryGroup {
 
 
 const centralStation='1000103'
-const centralBase=remediationNativeStreetContract.doors.filter(d=>d.station===centralStation)
+const corridorDoors=remediationNativeStreetContract.doors.map(d=>d.entrance==='n2261292458'||d.entrance==='n1003278927'
+  ?{...d,entry:undefined,renderer:'central-west-depth' as const}:d)
+const centralBase=corridorDoors.filter(d=>d.station===centralStation)
 const incidentOtherGroups=remediationNativeStreetGroups.filter(g=>g.name!=='central-compass-and-k1'&&g.name!=='kalasatama-original-dual-lift')
 export const reviewedCorridorRoomAdditions:readonly OwnedStreetRoom[]=[...westRooms,...centralAreaFactories,ruoholahtiWestPublic]
 const staticContract={
   ...remediationNativeStreetContract,
-  doors:[...remediationNativeStreetContract.doors,...centralK1AdditionalDoors,...kalaAdditionalDoors,...reviewedCorridorRoomAdditions.flatMap(group=>group.doors)],
+  doors:[...corridorDoors,...centralK1AdditionalDoors,...kalaAdditionalDoors,...reviewedCorridorRoomAdditions.flatMap(group=>group.doors)],
 }
 const staticGroups=[centralExpandedK1(centralBase),...incidentOtherGroups,kalaStreetGroup,...reviewedCorridorRoomAdditions]
 export const synchronousCorridorRooms=assembleNativeStreetRelease(staticContract,staticGroups)
