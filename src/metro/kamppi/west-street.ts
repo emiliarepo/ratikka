@@ -1,4 +1,5 @@
 import {blueGlass,hallMaterials,pillar,validator} from './materials.js'
+import {healthCentre} from './health-centre.js'
 import {healthBoard} from './graphics.js'
 import {paint} from '../stations/finishes.js'
 import {concourseSigns} from '../access/concourse-signs.js'
@@ -114,8 +115,8 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
         rect(u,v,y+1.38,y+1.415,metal)
         rect(u,v,y+2.55,roof,0xb6b9b7)
       }else {
-        rect(u,v,y+.25,y+1.33,0xc1c3be)
-        rect(u,v,y+1.34,roof,i>16?0xa6a7a5:0xdedfd8)
+        rect(u,v,y+.25,y+1.33,i===20||i===21?0x23252a:0xc1c3be)
+        rect(u,v,y+1.34,roof,i===20||i===21?0x24252a:i>16?0xa6a7a5:0xdedfd8)
       }
       structural.box(u[0],y,u[1],.042,2.62,.038,metal)
     }
@@ -172,15 +173,19 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
     const [x,,z]=kamppiWorld([s,high,d])
     signs.hanging([x,z],axis,kamppiHallY(s,d),w,'platform',back,3.77)
   }
+  board(-27.51,8.94,[westU,westV],2.65,['B','Runeberginkatu','Runebergsgatan','↑'])
   board(-8.21,-.37,[westU,westV],3.64,['A–C','Ulos','Utgång','↑'])
   board(-11.68,-7.5,[-westV,westU],2.97,['A','Salomonkatu','Salomonsgatan','↑'])
   board(-19,8.56,[westU,westV],2.83,['B','Runeberginkatu','Runebergsgatan','↑'])
   board(-13.1,12.86,[westV,-westU],2.98,['C','Kampinkuja','Kampgränden','↑'])
+  for(const [i,d] of kamppiWestDoors.entries()){
+    const z=[-3.54,.36,-1.59][i],s=-15.617-.066*z
+    const [x,,v]=kamppiWorld([s,high,z])
+    signs.face([x,v],[-westU,-westV],high+2.49,1.93,.366,
+      [d.label,d.name,['Salomonsgatan','Runebergsgatan','Kampgränden'][i],d.label==='A'?'→':'←'])
+  }
   for(const {d,remote,planar,half} of aprons){
-    const sill=kamppiThreshold(d)
     if(d.label==='A'){
-      const [s,v]=planar(remote,0)
-      signs.entrance({...sill,point:kamppiWorld([s,d.y,v])},d.label)
       for(const side of [-1,1]){
         for(let i=0;i<4;i++){
           const a=planar(i*remote/4,side*(half-.018)),b=planar((i+1)*remote/4-.013,side*(half-.018))
@@ -191,7 +196,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
         structural.box(d.s+side*.744,d.y+2.935,d.d-1.08,.089,.036,1.67,0x8c8a83)
         flat(d.s+side*.744-.036,d.s+side*.744+.036,d.d-1.85,d.d-.31,d.y+2.931,light)
       }
-    }else signs.entrance(sill,d.label)
+    }
     for(const k of [-1,1]){
       const post=planar(-.133,k*(half+.063))
       structural.box(post[0],d.y,post[1],.086,2.52,.087,0x778686)
@@ -327,6 +332,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station):S
   const glass=group.children.at(-1) as Mesh<never,MeshBasicMaterial>
   glass.material.transparent=true;glass.material.opacity=.31;glass.material.depthWrite=false
   const probe=eastMeshProbe(group,escalator.group)
+  frees.push(healthCentre(group))
   lifts.add()
   const isShaft=(s:number)=>s>.27&&s<run-.26
   const isLane=(d:number)=>Math.abs(center(d)-d)<.71

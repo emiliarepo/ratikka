@@ -58,7 +58,13 @@ export function polishedFloor(group:Group,world:World,surface:Surface){
         float lamp=row*pow(abs(cos(hit.y*1.46)),32.)*band(hit.y,-4.75,2.7);
         vec2 wall=deck+ray*1.88;
         lamps+=vec3(.85,.84,.83)*lamp+vec3(.02,.16,.35)*spot(wall.y+5.45,.75)*band(wall.x,-9.6,-3.85);
-        outgoingLight*=.82+.24*row;
+        float red=spot(wall.x+8.21,.68)*band(wall.y,-2.16,1.43)+spot(wall.y+7.5,.57)*band(wall.x,-13.,-10.34);
+        lamps+=vec3(.69,.09,.04)*red;
+        float rails=spot(abs(hit.x+13.16)-.898,.14)*band(hit.y,7.27,17.13)
+          +spot(abs(hit.x+11.39)-.898,.14)*band(hit.y,-14.54,-5.18);
+        float side=spot(abs(hit.y-8.92)-.898,.17)*band(hit.x,-35.68,-16.13);
+        lamps+=vec3(.86,.85,.82)*(rails*pow(abs(cos(hit.y*2.685)),13.)+side*pow(abs(cos(hit.x*2.685)),13.));
+        outgoingLight*=.71+.18*row;
       `:surface==='east'?`
         float cove=length((hit-vec2(-50.36,13.925))*vec2(.855,1.));
         float aisle=band(hit.x,-88.,0.)*spot(hit.y-40.9,.37);
