@@ -10,6 +10,7 @@ import {bankWidth} from '../web/metro/tapiola/layout.js'
 import {createTapiola} from '../web/metro/tapiola/index.js'
 import {publicLifts,publicPlan,publicProfile} from '../web/metro/tapiola/public-plan.js'
 import {approaches} from '../web/metro/tapiola/street.js'
+import {hShaftWorld} from '../web/metro/tapiola/h-shaft-optics.js'
 import {helmakujaDeck} from '../web/metro/tapiola/h-deck.js'
 import {isTapiolaH,upperHRoute,lowerHRoute} from '../web/metro/tapiola/h-route.js'
 import {attachTapiolaHStageOwner} from '../web/metro/tapiola/h-native-factory.js'
@@ -117,6 +118,20 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
     w.go(approach(door.threshold,1.6,offset))
     assert.deepEqual(w.crossings,['in '+label,'out '+label])
   }
+  const transfer=start(h,.58,0),helma=upperHRoute.slice(1).map(xz)
+  transfer.walk(helma)
+  transfer.go(xz(hShaftWorld(-.46,0,.03)))
+  transfer.lift(7)
+  assert.equal(transfer.person.y,publicProfile.terminal)
+  const toG:Plan[]=[...lowerHRoute.slice(1,3).map(xz),[-7842.8,-548.609],[-7844,-548.609],[-7843,-546]]
+  transfer.walk(toG)
+  transfer.walk([...toG].reverse())
+  transfer.go(helma.at(-1)!)
+  transfer.lift(7)
+  assert.equal(transfer.person.y,h.threshold.point[1])
+  transfer.walk([...helma].reverse())
+  transfer.go(approach(h.threshold,1.6,.58))
+  assert.deepEqual(transfer.crossings,['in H','out H'])
   for(const {cx,cz,levels:[top,bottom],upperSide,yaw,travel,name} of publicLifts){
     const station=(y:number,k:number):Point=>[cx+Math.sin(yaw)*k*upperSide,y,cz+Math.cos(yaw)*k*upperSide]
     const c=h.contact,wait=station(bottom,-1.85)

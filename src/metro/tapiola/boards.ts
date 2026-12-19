@@ -3,7 +3,7 @@ import {paint} from '../stations/finishes.js'
 import type {Batch,Point} from '../stations/frame.js'
 import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
 
-const rows=['west','east','name','north','south','city','coast','fire','escape'] as const
+const rows=['west','east','name','north','south','city','coast','fire','escape','helma','terminal','island'] as const
 const west=['A–D','AINOA · Heikintori','Laiturit / Plattformar 1–7'] as const
 const east=['E–I','Itätuulenkuja · Helmakuja','Laiturit / Plattformar 10–11'] as const
 const rowHeight=192,panelHeight=1536,total=rows.length*rowHeight+panelHeight
@@ -17,7 +17,17 @@ export function printSigns(){
     }
     for(const [i,row] of rows.entries()){
       const y=i*rowHeight
-      if(row==='escape'){
+      if(row==='helma'){
+        exitBoard(c,y,192,['H','Helmakuja','Fållgränden'],'←')
+      }else if(row==='terminal'){
+        exitBoard(c,y,192,['G','Laiturit 10–11','Plattformar 10–11',['bus']],'→')
+      }else if(row==='island'){
+        rect(0,y,1024,192,'#f9fbff')
+        signSymbol(c,'M',0,y,192)
+        text('Laiturille',237,y+56,70,564,'#101419')
+        text('Till plattformen',237,y+140,70,564,'#101419')
+        signSymbol(c,'→',832,y,192)
+      }else if(row==='escape'){
         for(const [j,glyph] of (['escapeUp','escape','escapeUp'] as const).entries()){
           c.save()
           c.translate(1024*(j+.5)/3,y+96)
