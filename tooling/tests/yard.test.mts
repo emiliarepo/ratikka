@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Box3,BufferAttribute,BufferGeometry,Mesh,Vector3} from 'three'
+import {Box3,BufferAttribute,BufferGeometry,Mesh,Raycaster,Vector3} from 'three'
 import {createYard,replacedIds} from '../web/landmarks/yard/index.js'
 import type {YardData,YardPoint} from '../web/landmarks/yard/data.js'
 
@@ -61,6 +61,24 @@ function load(input:unknown):Fixture{
   }
 }
 const data=process.env.YARD_JSON?load(JSON.parse(readFileSync(process.env.YARD_JSON,'utf8'))):fixture
+
+test('both rail feet clear the sleeper while the running surface stays at 3.55 m',()=>{
+  const yard=createYard(fixture)
+  yard.group.updateMatrixWorld()
+  function height(x:number){
+    const origin=yard.group.localToWorld(new Vector3(x,5,-264.24))
+    const ray=new Raycaster(origin,new Vector3(0,-1,0))
+    return ray.intersectObject(yard.group)[0].point.y
+  }
+  const sleeper=height(6)
+  assert.ok(Math.abs(sleeper-3.4)<.001)
+  for(const side of [-1,1]){
+    const head=height(6+side*.762),foot=height(6+side*.828)
+    assert.ok(Math.abs(head-3.55)<.001)
+    assert.ok(foot>sleeper+.001&&foot<head,`rail foot ${foot}, sleeper ${sleeper}`)
+  }
+  yard.dispose()
+})
 
 test('station transform, opaque track troughs, supports and disposal',()=>{
   const yard=createYard(data)
