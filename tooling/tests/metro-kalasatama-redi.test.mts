@@ -60,6 +60,15 @@ test('the REDI shell leaves the B doorway, north lift lobby and both escalator b
   }
   try{
     clear(at(-33,-26),at(-33,-17.3),3.97,3.741)
+    clear(at(-33,-17.3),at(-24.48,-17.3),3.741)
+    clear(at(-24.48,-20.4),at(-24.48,-3.11),3.741)
+    clear(at(-24.43,-3.11),at(-24.43,-8.13),13.3)
+    clear(at(-24.53,-23.19),at(-24.53,-19.34),13.3)
+    for(const offset of [-.50,0,.50]){
+      clear(at(-29.14,-23.135+offset),at(-24.84,-23.135+offset),10.91,13.3)
+      clear(at(-29.38,-4.669+offset),at(-25.01,-4.669+offset),10.91,13.3)
+    }
+    for(const z of [-8.32,-19.73])clear(at(-74,z),at(49,z),13.3)
     clear(at(18,-8.63),at(61,-8.63),3.19)
     for(const [z,v] of [[-3.86,-8.18],[-24.2,-19.76]]){
       clear(at(26,z),at(30,z),3.19)

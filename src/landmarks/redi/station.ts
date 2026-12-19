@@ -61,9 +61,7 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false,streetA=false
     const z=side<0?-22.57:-4.3
     const outer=wall(-28.5,z,side,0),inner=wall(-28.5,z,-side,0)
     const northMouth=streetA&&side<0,southMouth=streetA&&southLift&&side>0
-    const mouth=northMouth?[-5.42,-3.08]:southMouth?[3.45,4.67]:undefined
-    // The north stair opens in the original outer glazing plane. Split
-    // only its one window/panel bay. Beam crown and distant glazing stay.
+    const mouth=northMouth?[-5.42,extended?2.08:-3.08]:southMouth?[extended?-2.49:3.45,4.67]:undefined
     const runs=mouth?[[-48.5,mouth[0]],[mouth[1],48.5]]:[[-48.5,48.5]]
     for(const [a,b] of runs){
       const u=(a+b)/2,w=b-a
@@ -74,8 +72,11 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false,streetA=false
     }
     if(mouth)outer.pane((mouth[0]+mouth[1])/2,mouth[1]-mouth[0],16.08,17.92,.025,.048,0x73a5ad)
     outer.panel(0,97,17.72,17.92,.31,.53,white)
-    outer.panel(0,97,11.86,13.21,.17,.39,0xbcb2a2)
-    outer.panel(0,97,11.84,12.02,.24,.34,steel)
+    const sillRuns=extended?runs:[[-48.5,48.5]]
+    for(const [a,b] of sillRuns){
+      outer.panel((a+b)/2,b-a,11.86,13.21,.17,.39,0xbcb2a2)
+      outer.panel((a+b)/2,b-a,11.84,12.02,.24,.34,steel)
+    }
     for(const [a,b] of runs)outer.panel((a+b)/2,b-a,13.19,13.31,.35,.37,aluminium)
     outer.panel(0,97,17.91,18.05,1.45,1.55,aluminium)
     for(let i=0;i<=48;i++){
@@ -199,7 +200,7 @@ export function stationDetail({wall,part,flush}:Kit,daylight=false,streetA=false
     const y=z<0?10.495:11.415
     for(const x of [-16,-10,-4,2,8,14]){
       part(x,y-.044,z,4.99,.088,.45,graphite)
-      wall(x,z,1,0).lamp(0,4.65,y-.12,y-.088,.13,.26,0xffeac7)
+      wall(x,z,1,0).lamp(0,4.65,y-.11,y-.088,.13,.26,0xffeac7)
     }
   }
   // Crash parapet, drainage shadow, expansion joints and acoustic screen.
