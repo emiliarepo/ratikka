@@ -190,20 +190,12 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   box(-.113,lo+2.204,0,.066,.105,.114,ink)
   box(-.149,lo+2.21,0,.026,.096,.096,0xb92127)
   box(-.086,lo+2.362,0,.119,.037,.128,ink)
-  box(-.31,lo+2.971,0,.142,.578,4.14,ink)
-  detail(-.385,lo+2.989,0,0,1,4.096,.54,0)
-  for(const d of [-1.75,-.29,.29,1.75])post(-.31,lo+3.549,d,.014,.27)
-  for(const k of [-1,1]){
-    box(-.226,lo+2.995,k*1.025,.027,.529,2.038,0x667074)
-    for(const h of [3.02,3.47])box(-.209,lo+h,k*1.025,.015,.013,1.99,steel)
-  }
-  for(const d of [-1.48,-.77,0,.77,1.48])lamp(-.31,lo+2.97,d,.052)
-  for(const d of [-2.29,2.29])box(3.83,lo+2.98,d,.109,.59,.03,ink)
-  for(const h of [2.98,3.55])box(3.83,lo+h,0,.109,.024,4.61,ink)
-  detail(3.83,lo+3,0,0,-1,4.56,.55,4)
-  for(const s of [3.804,3.816])
-    glass.quad([s,lo+3,-2.28],[s,lo+3,2.28],[s,lo+3.55,2.28],[s,lo+3.55,-2.28],0x26373e,[.54,.72,.44,.28])
-  for(const d of [-1.87,1.87])box(3.83,lo+3.57,d,.025,.25,.025,steel)
+  const header=-.31
+  box(header,lo+2.971,0,.142,.578,4.14,ink)
+  detail(header-.075,lo+2.989,0,0,1,4.096,.54,0)
+  detail(header+.075,lo+2.989,0,0,-1,4.096,.54,4)
+  for(const d of [-1.75,-.29,.29,1.75])post(header,lo+3.549,d,.014,.27)
+  for(const d of [-1.48,-.77,0,.77,1.48])lamp(header,lo+2.97,d,.052)
   box(2.83,lo,-2.906,5.47,2.42,.09,ink)
   glass.quad([.135,lo+.55,-2.713],[5.53,lo+.55,-2.713],[5.53,lo+2.33,-2.713],[.135,lo+2.33,-2.713],0xb8ced0)
   for(let j=0;j<4;j++){
