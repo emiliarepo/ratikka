@@ -7,7 +7,7 @@ import {Batch,stationFrame,type Point,type Station} from '../stations/frame.js'
 import {ainoa,liftSurrounds,streetRails,vestibules} from './landings.js'
 import {galleryLights,gallerySide,galleryEdge} from './gallery.js'
 import {finishes,paint} from '../stations/finishes.js'
-import {galleryCells} from './cells.js'
+import {galleryCells,slabPanels} from './cells.js'
 import {bankWidth,mitredSections,tapiolaId,tapiolaPlan,type TapiolaProfile} from './layout.js'
 import {islandFinishes} from './lighting.js'
 import {tapiolaPlatform} from './platform.js'
@@ -135,7 +135,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     const hub=room.kind==='east'||room.kind==='west'
     const warm=room.kind==='terminal'||room.waypoints[0][1]===profile.terminal
     const ceiling=room.kind==='overlook'?3.13:3.47
-    for(const poly of cover){
+    for(const poly of cover.flatMap(slabPanels)){
       cap(poly,0,warm?0xc7bca9:0xe2d8be,terrazzo)
       // The mezzanine has a dark metal soffit over the platform, not the
       // visible underside of its top terrazzo. Offset a physical slab.
@@ -159,7 +159,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
   for(const {room,a,b} of boundary){
     const length=magnitude(a,b)
     if(length<.01)continue
-    if(room.kind==='overlook'){gallerySide(plain,rock,glass,a,b);continue}
+    if(room.kind==='overlook'){gallerySide(plain,rock,glass,a,b,station.platform);continue}
     const vertical=3.47
     const y=a[1]
     const isGlazed=publicRoom&&y>7.5&&length>1.3&&room.id!=='helmakujaEntrance'
@@ -356,7 +356,15 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
         const side=(s:number,d:number)=>pt(s,base(s)+d,k*wing)
         const panel=(low:number,top:number,c:number,from:number,to:number)=>
           plain.quad(side(a,low),side(e,low),side(e,top),side(a,top),c,[from,from,to,to])
-        panel(-.35,.17,0x4e5053,.39,.69)
+        const abuts=(h:number)=>publicRoom&&[a,(a+e)/2,e].some(s=>walkable(pt(s,h,k*(wing+.01))))
+        if(abuts(0)){
+          const toe=(s:number)=>pt(s,Math.min(0,base(s)-.35),k*wing)
+          plain.quad(toe(a),toe(e),side(e,.17),side(a,.17),0x4e5053,[.39,.39,.69,.69])
+        }else panel(-.35,.17,0x4e5053,.39,.69)
+        if(!tall&&abuts(rise)){
+          const top=(s:number)=>pt(s,3.47+rise,k*wing)
+          plain.quad(ceiling(a,k*wing),ceiling(e,k*wing),top(e),top(a),0xe9e9e5,[.62,.62,.85,.85])
+        }
         panel(.17,1.06,0xaaa6a4,.41,.76)
         const at=(s:number)=>pt(s,roof(s)-.108,k*wing)
         if(sammon&&k===1){

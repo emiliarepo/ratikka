@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Raycaster,Scene,Vector3} from 'three'
+import {Group,Mesh,Raycaster,Scene,Vector3} from 'three'
 import {geometry,geometryDir,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
 import {TAPIOLA_GROUP,TAPIOLA_DOORS} from '../web/metro/access/native-tapiola.js'
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
@@ -57,6 +57,20 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
       assert.equal(ray.intersectObject(scene,true).length,0,label+' blocked at '+d)
     }
   }
+  const {waypoints:[westEnd,eastEnd],half}=tapiolaRoom.plan.rooms.find(r=>r.kind==='overlook')!
+  const along=new Vector3(...eastEnd).sub(new Vector3(...westEnd))
+  const across=new Vector3(along.z,0,-along.x).normalize()
+  for(const [t,window] of [[.106,false],[.431,true],[.962,false]] as const){
+    const eye=new Vector3(...westEnd).addScaledVector(along,t)
+    eye.y+=1.62
+    const ray=new Raycaster(eye,across,0,half+.15)
+    const panel=ray.intersectObject(tapiolaRoom.group,true)[0]?.object
+    assert.ok(panel instanceof Mesh&&!Array.isArray(panel.material))
+    assert.equal(panel.material.transparent,window,'gallery glazing above the platform at '+t)
+  }
+  const atTurn=new Vector3(-7943,publicProfile.hall+1.62,-566)
+  const underBank=new Raycaster(atTurn,new Vector3(-1,-.12,-.3).normalize(),0,9)
+  assert.ok(underBank.intersectObject(tapiolaRoom.group,true).length,'gap under the west switchback')
   function clear(a:Vector3,b:Vector3,label:string){
     const delta=b.sub(a)
     const ray=new Raycaster(a,delta.clone().normalize(),0,delta.length())

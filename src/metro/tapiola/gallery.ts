@@ -1,6 +1,7 @@
 import {add,normal,point,unit,dist,type Plan} from '../access/passage.js'
 import type {Batch,Point} from '../stations/frame.js'
 import type {Gallery} from './layout.js'
+import {cross} from './cells.js'
 
 export function galleryEdge(a:Point,b:Point){
   const origin:Plan=[a[0],a[2]],end:Plan=[b[0],b[2]],u=unit(origin,end),v=normal(u)
@@ -9,7 +10,9 @@ export function galleryEdge(a:Point,b:Point){
   return {length,rock,p,rail}
 }
 
-export function gallerySide(plain:Batch,stone:Batch,glass:Batch,a:Point,b:Point){
+export function gallerySide(plain:Batch,stone:Batch,glass:Batch,a:Point,b:Point,platform:Point[]){
+  const [sw,se,ne,nw]=platform
+  const overTrack=(q:Point)=>cross(sw,nw,q)>0&&cross(ne,se,q)>0
   const {length,rock,p,rail}=galleryEdge(a,b)
   const count=Math.ceil(length/1.53)
   for(let i=0;i<count;i++){
@@ -39,7 +42,12 @@ export function gallerySide(plain:Batch,stone:Batch,glass:Batch,a:Point,b:Point)
       band(0,.084,rail,0x545450)
     }else{
       band(-.13,.089,0,0x383939)
-      glass.quad(p(start,.089),p(end,.089),p(end,3.027),p(start,3.027),0x8fa6ab,[.31,.48,.88,.71])
+      if(overTrack(p(start,0))&&overTrack(p(end,0))){
+        glass.quad(p(start,.089),p(end,.089),p(end,3.027),p(start,3.027),0x8fa6ab,[.31,.48,.88,.71])
+      }else{
+        band(.089,2.85,0,0xf0f0ed,[.49,.62,.75,.7])
+        band(2.85,3.027,0,0xf0f0ed,[.7,.75,1.34,1.29])
+      }
       band(3.027,3.13,0,0x242525)
       const pipe=(j:number,h:number)=>p(start+.065*Math.sin(j*Math.PI/6),h,.083+.065*Math.cos(j*Math.PI/6))
       for(let j=0;j<12;j++){
