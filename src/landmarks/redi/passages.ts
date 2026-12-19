@@ -30,7 +30,11 @@ export function passages(group:Group,streetA=false,southLift=false,extended=fals
     if(z===35)strip(a,b,z,12.8,z,13.69,concrete)
   }
   strip(87,93,35,13.2,35,13.69,concrete)
-  for(const z of [-2,15.8,34.45])section(-38,222,z,z+.55,12.8,13.69,concrete,z!==34.45)
+  for(const z of [-2,15.8,34.45]){
+    const gap=extended?(z===-2?[33.48,36.52]:z===34.45?[126.48,129.52]:undefined):undefined
+    for(const [a,b] of gap?[[-38,gap[0]],[gap[1],222]]:[[-38,222]])
+      section(a,b,z,z+.55,12.8,13.69,concrete,z!==34.45)
+  }
   for(const z of [6.8,10.2,21.3,24.7]){
     for(let x=-37;x<219;x+=12)strip(x,x+5,z,12.825,z+.14,12.825,chalk)
   }
@@ -113,7 +117,7 @@ function vault(kit:Kit,start:number,length:number,skew:number,left:number,right:
   }
 }
 
-export function porticoes(kit:Kit){
+export function porticoes(kit:Kit,extended=false){
   const {part,wall,beam}=kit
   // East and west glass aprons, then the smaller independent metro roof.
   vault(kit,199,26,-21,-1.73,34.73,17.92,4.35,13.69,10)
@@ -125,12 +129,15 @@ export function porticoes(kit:Kit){
   part(207,17.92,-14.01,.44,1.47,10.64,steel)
   part(207,18.64,-14.01,.57,.17,10.8,zinc)
   for(const [a,b,z,dir] of [[-14,225,-1.73,-1],[-14,204,34.73,1]]){
-    const edge=wall((a+b)/2,z,dir,0)
-    edge.pane(0,b-a,13.69,17.86,.035,.045,0x799aa4)
-    for(const h of [13.71,15.13,17.72])edge.panel(0,b-a,h,h+.11,.12,.19,iron)
+    const door=dir<0?35:128
+    for(const [start,end] of extended?[[a,door-1.52],[door+1.52,b]]:[[a,b]]){
+      const edge=wall((start+end)/2,z,dir,0)
+      edge.pane(0,end-start,13.69,17.86,.035,.045,0x799aa4)
+      for(const h of [13.71,15.13,17.72])edge.panel(0,end-start,h,h+.11,.12,.19,iron)
+    }
     const end=b-26
     part((20+end)/2,18.69,z,end-20,1.74,.39,0x939e9f)
-    for(let x=23;x<end;x+=5.5)part(x,15.77,z,.17,4.16,.19,steel)
+    for(let x=23;x<end;x+=5.5)if(!extended||Math.abs(x-door)>1.65)part(x,15.77,z,.17,4.16,.19,steel)
   }
   // The concrete spine carries the soffit over three lanes in each direction.
   // Leave the raised pedestrian and cycle strips either side unobstructed.

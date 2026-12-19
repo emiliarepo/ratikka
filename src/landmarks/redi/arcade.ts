@@ -73,7 +73,7 @@ function lobby(wall:Wall,facet:Facet,u:number,y:number,metro:boolean){
   }
 }
 
-export function arcade({wall,flush}:Kit,facet:Facet,streetA=false,extended=false){
+export function arcade({wall,flush,sheet,part}:Kit,facet:Facet,streetA=false,extended=false){
   const mall=wall(20,0,0,1),station=wall(-21,0,0,-1)
   const {panel,lamp,pane,label}=mall
   const corner=wall(20,-68,-1,0)
@@ -102,6 +102,60 @@ export function arcade({wall,flush}:Kit,facet:Facet,streetA=false,extended=false
     lobby(station,facet,10.56,3.72,true)
   }
   if(extended){
+    for(const [x,z,side] of [[93,-19,1],[107,49,-1]]){
+      const entry=wall(x,z,0,-side)
+      logo(entry,facet,0,6.12,.54,.27)
+      for(const d of [-1,1]){
+        entry.panel(d*3.72,.24,2.95,7.16,.11,.21,ink)
+        entry.label(d*1.72,.46,6.135,6.595,.29,'metro')
+        for(let i=0;i<8;i++){
+          const y=3.12+i*.48
+          entry.panel(d*4.86,2.02,y,y+.466,.045,.086,i%3===0?0x967e67:0xae9b89)
+        }
+        entry.lamp(d*3.42,.12,3.3,6.83,.17,.1,gold)
+        entry.panel(d*3.3,.16,7.17,10.39,.12,.19,frame)
+      }
+      entry.panel(0,11.8,7.22,7.41,.2,.48,ink)
+      for(let j=-14;j<=14;j++)entry.panel(j*.404,.061,7.43,10.37,.19,.16,rust)
+    }
+    for(const d of [-1,1]){
+      const entry=wall(100,d<0?4:10,d,0)
+      entry.panel(0,14,7.56,7.98,.094,.28,frame)
+      for(let j=0;j<9;j++)entry.lamp((j-4)*1.57,1.41,7.68,7.754,.119,.28,cream)
+      const street=wall(d<0?107:93,0,0,-d)
+      for(const [a,b] of [[-37,-24],[-14,2],[13,43],[55,71]]){
+        const n=Math.floor((b-a)/3)
+        for(let i=0;i<n;i++){
+          const u=(a+(i+.5)*(b-a)/n)*-d
+          street.panel(u,.127,3.16,7.73,.14,.18,ink)
+          street.lamp(u,2.94,7.69,7.76,.152,.19,gold)
+          if((i+1)%3)continue
+          street.panel(u,1.09,4,5.73,.19,.09,frame)
+          street.lamp(u,.98,4.06,5.67,.208,.043,i%2?0xa9dce0:0xf9dfb9)
+          if(a===-14&&d===1)street.label(u,.89,4.83,5.29,.239,'fashion')
+          else for(let j=0;j<5;j++)street.panel(u,.71-j*.042,4.25+j*.2,4.356+j*.2,.233,.061,j%2?ink:rust)
+        }
+      }
+    }
+    for(const [a,b,y] of [[-67,-39,18.3],[35,76,15.2]]){
+      const lo=a<0?87:93,hi=a<0?113:107
+      const pitch=(b-a)/8
+      for(let j=0;j<=8;j++){
+        const z=a+j*pitch
+        part(100,y,z,hi-lo,.36,.19,zinc)
+        if(j===8)break
+        sheet([lo,y+.2,z],[lo,y+.2,z+pitch],hi-lo,0x829eaa)
+        for(const d of [1,2,3])part(100,y+.14,z+d*pitch/4,hi-lo,.067,.068,frame)
+      }
+      for(let x=lo;x<=hi;x+=2)part(x,y+.13,(a+b)/2,.063,.078,b-a,frame)
+      for(const side of [-1,1]){
+        const face=wall(side<0?hi:lo,0,0,-side)
+        for(let i=0;i<11;i++){
+          const f=10.4+i*.428
+          face.panel(-side*(a+b)/2,b-a,f,f+.41,.06,.12,i%3===1?rust:0x874934)
+        }
+      }
+    }
     for(const s of [-1,1]){
       const u=-8.63+s*2.965
       pane(u,3.03,3.19,9.78,-.125,.035,0x749faf)

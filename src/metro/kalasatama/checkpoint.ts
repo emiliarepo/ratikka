@@ -24,7 +24,7 @@ export type KalaSnapshot=NativeRoomCheckpoint<typeof version,typeof asset,KalaDo
 export const isKalaSnapshotLike=(v:unknown):v is KalaSnapshot=>isNativeRoomCheckpointLike(v,lock)
 
 export function expandedKalaFit(doors:readonly StreetPortal[]){
-  return doors.length===4&&kalaExtensions.every(e=>doors.some(d=>d.entrance===e.entrance&&d.label===e.label&&
+  return doors.length===2+kalaExtensions.length&&kalaExtensions.every(e=>doors.some(d=>d.entrance===e.entrance&&d.label===e.label&&
     d.threshold.halfWidth===e.threshold.halfWidth&&d.threshold.outward===e.threshold.outward&&
     d.threshold.point.every((v,i)=>v===e.threshold.point[i])))
 }

@@ -5,8 +5,8 @@ import {concourseSigns} from '../access/concourse-signs.js'
 import {createLiftCar} from '../access/lift-car.js'
 import {inPassage,passage,passageCarry,passageEscalators,passageFloor,section,type Plan} from '../access/passage.js'
 import {Batch,type Point} from '../stations/frame.js'
+import {upper,shops,street,southStreet,rediTransfers,transferFloor} from './transfer.js'
 
-const upper=13.3,shops=8.12,street=3.19
 const firstComb=47.75,secondComb=49.35
 const banks=[
   {z:-3.86,edge:-5.47,side:1,letter:'D',lift:'C',wall:-9.24},
@@ -18,10 +18,22 @@ const within=(x:number,l:number,r:number)=>x>=l&&x<=r
 const cabin=([x,y,z]:Point):Point=>[-z,y,x]
 const grade=(v:number)=>3.741+.229*Math.max(0,Math.min(1,(-v-19)/5))
 
-const plates=['ramp','routes','upC','upD','toC','toD','window','deli','cafe','floor','directory','gallery',
-  'liftC','liftD','skone','stadi','b','cd','metro','display','clothes','info'] as const
-const panelHeight=184
-type Plate=typeof plates[number]
+const guides=[
+  ['to21','↑','21   Itäväylä','Österleden  /  Keskusta','bus'],
+  ['to22','↑','22   Itäväylä','Österleden  /  Itään','bus'],
+  ['right22','→','22   Itäväylä','Österleden  /  Itään','bus'],
+  ['left22','←','22   Itäväylä','Österleden  /  Itään','bus'],
+  ['toMetro','↑','Metro   C   D','Kalasatama  /  Fiskehamnen','M'],
+  ['rightMetro','→','Metro   C   D','Kalasatama  /  Fiskehamnen','M'],
+  ['leftMetro','←','Metro   C   D','Kalasatama  /  Fiskehamnen','M'],
+  ['street','↑','Kalasatamankatu','Fiskehamnsgatan',null],
+  ['toDlift','↑','Hissi D    Metro länteen','Hiss D   /   Västerut','lift'],
+  ['south','↑','3   Itäväylä   22','2   Metro   C / D','lift'],
+] as const
+const plates=['ramp','routes','reverse','upC','upD','toC','toD','window','deli','cafe','floor','directory','gallery',
+  'liftC','liftD','skone','stadi','b','cd','metro','clothes','info','liftA','bay21','bay22',...guides.map(([id])=>id)] as const
+const panelHeight=Math.floor(4096/plates.length)
+export type Plate=typeof plates[number]
 function retail(c:CanvasRenderingContext2D){
   c.scale(1,panelHeight/320)
   c.textBaseline='middle'
@@ -38,16 +50,29 @@ function retail(c:CanvasRenderingContext2D){
       c.fillText(s,x,y+h,w)
     }
     rect(0,0,1024,320,night)
-    if(plate==='display'){
+    if(plate==='bay21'||plate==='bay22'){
+      const north=plate==='bay21'
+      rect(0,0,1024,320,'#007ac9')
       c.textAlign='left'
-      rect(0,0,1024,320,'#003b76')
-      for(const [j,label] of ['Kivenlahti','Tapiola'].entries()){
-        text(j?'M2':'M1',25,78+152*j,'bold 85px',159)
-        text(label,209,55+152*j,'bold 81px',520)
-        text(j?'Hagalund':'Stensvik',209,122+152*j,'53px',470)
-        text('2',901,78+152*j,'bold 90px',80)
-        rect(0,152*j,1024,3,'#009bda')
-      }
+      text(north?'21':'22',32,166,'bold 222px',251)
+      text('Kalasatama (M)',326,78,'bold 82px',658)
+      text('Fiskehamnen (M)',326,165,'64px',658)
+      text(north?'Keskusta  /  Centrum':'Itään  /  Österut',326,254,'bold 55px',651,'#f9d993')
+      return
+    }
+    const guide=guides.find(([id])=>id===plate)
+    if(guide){
+      const [,arrow,label,detail,icon]=guide
+      c.save()
+      c.scale(1,1.86)
+      c.translate(0,y*(1/1.86-1))
+      signSymbol(c,arrow,13,y+20,131)
+      if(icon)signSymbol(c,icon,159,y+20,131)
+      c.textAlign='left'
+      const x=icon?322:165
+      text(label,x,59,'bold 71px',987-x)
+      text(detail,x,125,'48px',987-x,'#ededeb')
+      c.restore()
       return
     }
     if(plate==='clothes'){
@@ -163,11 +188,11 @@ function retail(c:CanvasRenderingContext2D){
       text('R E D I',512,174,'900 296px',932,gold)
       return
     }
-    if(plate==='liftC'||plate==='liftD'){
-      rect(0,0,268,320,plate==='liftC'?'#fa8800':'#198557')
-      text(plate==='liftC'?'C':'D',132,171,'bold 269px',243)
+    if(plate==='liftC'||plate==='liftD'||plate==='liftA'){
+      rect(0,0,268,320,plate==='liftC'?'#f78314':plate==='liftA'?'#78228e':'#198557')
+      text(plate.slice(-1),132,171,'bold 269px',243)
       text('Hissi   /   Hiss',638,92,'bold 106px',636)
-      text('1    2    3   Metro',639,235,'84px',636,gold)
+      text(plate==='liftA'?'1   2   3  Bussi 22':'1    2    3   Metro',639,235,'84px',636,gold)
       return
     }
     if(plate==='skone'||plate==='stadi'){
@@ -190,10 +215,10 @@ function retail(c:CanvasRenderingContext2D){
     c.save()
     c.scale(1,2.4)
     c.translate(0,-y*7/12)
-    if(plate==='routes'){
+    if(plate==='routes'||plate==='reverse'){
       for(const i of [0,1]){
-        const x=i*512
-        signSymbol(c,i?'→':'←',x+5,y+22,85)
+        const x=(plate==='routes'?i:1-i)*512
+        signSymbol(c,x?'→':'←',x+5,y+22,85)
         signSymbol(c,'lift',x+95,y+22,85)
         signSymbol(c,'M',x+185,y+22,85)
         text(i?'1   Itään':'2   Keskusta',x+389,41,'bold 42px',211)
@@ -211,10 +236,10 @@ function retail(c:CanvasRenderingContext2D){
       signSymbol(c,'escalator',105,y+23,87)
       signSymbol(c,'M',454,y+23,87)
       signSymbol(c,'bus',547,y+23,87)
-      text('Liikkeet   Shops',322,46,'bold 33px',239)
+      text('22    Itäväylä',322,46,'bold 33px',239)
       text('2. krs / 2nd floor',322,90,'26px',222)
       text('Ulos    Exit',826,31,'bold 35px',302)
-      text('Hermannin rantatie',826,73,'bold 32px',313)
+      text('Kalasatamankatu',826,73,'bold 32px',313)
       text('1. krs / 1st floor',826,108,'24px',282)
     }
     c.restore()
@@ -228,21 +253,27 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
   group.rotation.y=-Math.atan2(.222,.975)
   const signs=concourseSigns(art,'Kalasatama','Fiskehamnen')
   const box=art.box.bind(art)
-  const ramps=banks.flatMap(({z})=>{
-    const pair=(a:number,b:number,y:number,to:number)=>passage(section([a,z],[1,0],half),section([b,z],[1,0],half),
-      y,to,{lanes:[-1,1],skirt:'glass'})
-    return [pair(38,firstComb,upper,shops),pair(secondComb,59,shops,street)]
-  })
+  const flight=(x:number,end:number,z:number,y:number,to:number)=>{
+    const axis:Plan=[Math.sign(end-x),0]
+    return passage(section([x,z],axis,half),section([end,z],axis,half),y,to,{lanes:[-1,1],skirt:'glass'})
+  }
+  const ramps=banks.flatMap(({z})=>[flight(38,firstComb,z,upper,shops),flight(secondComb,59,z,shops,street)])
+  ramps.push(flight(114,123.75,41.5,upper,shops),flight(123.75,114,45,shops,southStreet))
+  const escalatorAt=(p:Plan,y:number)=>ramps.find(r=>y>=r.y+r.rise-.18&&y<=r.y+.18&&inPassage(r,p))
   const moving=passageEscalators(group,ramps,quality)
-  const cars=banks.map(({z,letter,lift})=>{
-    const car=createLiftCar({cx:-z,cz:31.3,width:.92,depth:1,door:.61,levels:[upper,street],upperSide:1,
+  const cars=[...banks.map(({z,letter,lift})=>
+    createLiftCar({cx:-z,cz:31.3,width:.92,depth:1,door:.61,levels:[upper,street],upperSide:1,
       travel:6,name:'REDI '+lift,cab:'Hissi · Hiss '+lift,hint:'REDI '+lift,
       intermediate:{y:shops,label:'2  Liikkeet · Butiker'},
-      destinations:['3  Metro '+letter,'1  Hermannin rantatie · Hermanstads strandväg']})
+      destinations:['3  Metro '+letter,'1  Hermannin rantatie · Hermanstads strandväg']})),
+    createLiftCar({cx:-43,cz:135.2,width:.92,depth:1,door:.61,levels:[upper,southStreet],
+      upperSide:-1,sameSide:true,travel:6,name:'REDI A',cab:'Hissi · Hiss A',hint:'REDI A',
+      intermediate:{y:shops,label:'2  Metro · Liikkeet',upperSide:true},
+      destinations:['3  Itäväylä · 22','1  Kalasatamankatu · Fiskehamnsgatan']})]
+  for(const car of cars){
     car.group.rotation.y=Math.PI/2
     group.add(car.group)
-    return car
-  })
+  }
   const map=typeof document==='undefined'?undefined:paint(1024,panelHeight*plates.length,retail)
   const panels=new Batch(p=>p,map)
   function panel(x:number,y:number,z:number,dx:number,dz:number,h:number,plate:Plate){
@@ -270,13 +301,14 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
   function tiles(a:number,b:number,l:number,r:number,y:number,joined:'near'|'far'|'none'='none'){
     const n=Math.ceil((b-a)/1.52),w=(b-a)/n
     box((a+b)/2,y-.13,(l+r)/2,b-a,.125,r-l,0x787777)
-    const shade=(x:number)=>.88+.08*Math.sin(1.7*x)+.07*Math.cos(.74*x)
-    const steps=[l,l+.31,(l+r)/2,r-.31,r]
+    const shade=(x:number)=>.85+.114*Math.sin(1.7*x)+.09*Math.cos(.74*x)
+    const steps=[l,l+.31,l+.35*(r-l),l+.65*(r-l),r-.31,r]
     for(let i=0;i<n;i++){
       const x=a+i*w
       for(let j=1;j<steps.length;j++){
         const z=steps[j-1],v=steps[j]
-        const f=j===1&&joined!=='near'?.59:1,g=j===4&&joined!=='far'?.61:1
+        const glow=(k:number)=>k===0&&joined!=='near'||k===5&&joined!=='far'?.46:k===1||k===4?1.13:.94
+        const f=glow(j-1),g=glow(j)
         tile.quad([x,y,z],[x+w,y,z],[x+w,y,v],[x,y,v],0xe8ddcf,
           [f*shade(x),f*shade(x+w),g*shade(x+w),g*shade(x)])
       }
@@ -364,9 +396,9 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     ceiling(30.29,secondComb,wall,edge,top,false)
     box(23,shops,(wall+outer)/2,.095,h,outer-wall,black)
     panel(23.057,shops+.34,z,0,-2.62,1.49,'directory')
-    box(26.65,shops,outer,7.3,h,.115,black)
-    box(36.175,shops,wall,26.35,h,.088,black)
-    for(let i=0;i<7;i++){
+    if(side<0)box(36.175,shops,wall,26.35,h,.088,black)
+    else box(39.82,shops,wall,19.06,h,.088,black)
+    for(let i=side<0?0:2;i<7;i++){
       const x=24.88+i*3.747
       box(x,shops,wall+.084,3.713,h-.145,.073,0x645651)
       panel(x,shops+.14,wall+.13,3.6,0,h-.49,
@@ -388,6 +420,11 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     }
     panel(23.057,shops+.41,mid,0,-3.47,1.48,'gallery')
     if(side<0)boardAtLevel(44.6,top-1.11,mid,3.1,'toC',top)
+    const transferHeight=side>0?shops+1.944:shops+2.42
+    box(40.76,transferHeight,mid,.092,.325,2.52,black)
+    panel(40.817,transferHeight+.009,mid,0,-2.46,.304,'to22')
+    panel(40.703,transferHeight+.009,mid,0,2.46,.304,'toMetro')
+    for(const d of [-1,1])box(40.76,transferHeight+.325,mid+d,.029,top-transferHeight-.325,.029,metal)
     screen(38,firstComb,edge,shops,h)
     screen(secondComb,59,edge,shops,1.18)
     for(const x of [firstComb,secondComb])box(x,shops,edge,.091,h,.108,black)
@@ -403,16 +440,28 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
       for(let j=-1;j<2;j++)box(30.21+j*.072,shops+.014,v,.034,.008,.413,0xb0a17b)
     }
     if(side<0){
-      panel(30.138,shops+2.323,z,0,1.24,.39,'liftD')
-      panel(30.15,shops+2.944,z,0,2.41,.648,'skone')
+      box(30.05,shops+2.25,z,.22,.46,3.01,0x16658a)
+      box(29.92,shops+2.688,z,.064,.043,3.06,0x8cdfeb)
+      panel(29.93,shops+2.276,z,0,2.78,.41,'liftD')
+      box(29.97,shops+2.24,z,.18,.04,2.95,white)
+      for(const d of [-1,1]){
+        box(30.15,shops+2.72,z+d*.73,.15,.93,1.42,0x435860)
+        box(30.055,shops+2.72,z+d*.73,.026,.057,1.33,metal)
+      }
+      box(28.32,shops+2.57,z,.1,.414,2.75,black)
+      for(const d of [-1,1])box(28.32,shops+2.98,z+d,.023,.71,.023,metal)
+      panel(28.265,shops+2.58,z,0,2.7,.39,'toDlift')
+      panel(28.375,shops+2.58,z,0,-2.7,.39,'to22')
     }else{
+      box(28.32,shops+2.016,z,.1,.263,1.86,black)
+      panel(28.265,shops+2.025,z,0,1.82,.245,'liftC')
+      panel(28.375,shops+2.025,z,0,-1.82,.245,'left22')
       box(30.18,shops+2.165,z,.136,.147,1.89,black)
       panel(30.108,shops+2.174,z,0,.61,.129,'liftC')
       for(const d of [-1,1])box(30.109,shops+2.184,z+d*.61,.021,.065,.51,white)
     }
-    panel(26.63,shops+.43,outer-.067,-5.27,0,1.59,'gallery')
-    box(26.63,shops+.33,outer-.094,5.37,.09,.092,metal)
-    const y=shops+1.79,x=secondComb+2.35
+    box(26.645,shops+2.27,outer,7.29,Math.max(.15,h-2.27),.15,black)
+    const y=shops+(side>0?1.88:2.25),x=secondComb+2.35
     box(x,y,z,.146,.39,2.66,black)
     panel(x+.08,y+.018,z,0,-2.62,.355,side>0?'upD':'upC')
     signs.face([x-.08,z],[1,0],y+.018,2.62,.355,
@@ -460,14 +509,19 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     box(32.535,upper+.86,-28.08,.273,.072,1.76,0xb6aea7)
     for(const d of [-.57,.14])box(32.59,upper+.94,-28.06+d,.111,.166,.291,0x868682)
     inlay(33,58.4,-27.61,upper,.72)
+    for(const a of [34.12,35.42]){
+      const edge=(t:number):Point=>[a+3.3*t,upper+.006,-22.79-4.82*t-.22*Math.sin(t*7)]
+      for(let j=0;j<46;j++){
+        const p=edge(j/46),q=edge((j+1)/46)
+        art.quad(p,q,[q[0]+.024,q[1],q[2]],[p[0]+.024,p[1],p[2]],j%3===0?0xc2bcb6:0x5c5a54)
+      }
+      box(a+.85,upper+3.91,-25.99,.045,.02,3.12,white)
+    }
     for(const x of [38.21,46.17,54.32]){
       column(x,skoneEdge-.19,.158,0x303237)
       box(x,upper+1.36,skoneEdge-.378,.18,.23,.09,0xcc2622)
       box(x,upper+1.42,skoneEdge-.428,.093,.092,.03,white)
     }
-    box(38.26,upper+2.16,-22.89,.108,.47,.925,black)
-    for(const s of [-1,1])panel(38.26+s*.061,upper+2.18,-22.89,0,-s*.887,.429,'display')
-    box(38.26,upper+2.63,-22.79,.073,1.36,.073,black)
     screen(38,59,skoneEdge,upper,1.17)
     box(48.5,upper+3.81,skoneEdge,21,.18,.164,black)
   }
@@ -491,6 +545,28 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
   for(const [a,b,l,r] of [[-34.87,-34.87,-24,-15.75],[-31.53,-31.53,-24,-18.95],
     [-34.87,-28.44,-15.75,-15.75],[-31.53,-28.44,-18.95,-18.95]])
     masonry.quad([a,3.72,l],[b,3.72,r],[b,7.19,r],[a,7.19,l],0x987265,[.63,.67,.95,1])
+  for(const [z,d] of [[-18.95,1],[-15.75,-1]]){
+    const u=-29.98
+    box(u,3.748,z+d*.053,3.08,.177,.087,metal)
+    box(u,4.633,z+d*.116,3.042,.059,.058,0xcac6b9)
+    box(u,6.78,z+d*.09,3.075,.066,.132,white)
+    for(const x of [-31.42,-29.95,-28.58]){
+      box(x,4.533,z+d*.058,.033,.104,.108,metal)
+      box(x,3.78,z+d*.041,.052,3.365,.044,metal)
+    }
+    box(u,4.93,z+d*.051,2.44,1.3,.082,black)
+    if(d===1)panel(u,4.946,z+.102,2.38,0,1.262,'gallery')
+    else{
+      box(u,4.955,z-.098,2.38,1.24,.031,0xe9eff0)
+      signs.face([u,z-.121],[0,1],5.931,2.32,.224,'platform')
+      for(let j=0;j<5;j++){
+        const x=u-.914+j*.455
+        box(x,5.742,z-.12,.386,.134,.023,0x007abe)
+        for(let i=0;i<8;i++)box(x,5.055+i*.073,z-.12,.374-(i*41+j*7)%7*.013,.023,.023,0x455665)
+      }
+    }
+    box(u,6.25,z+d*.114,2.48,.06,.112,0xffefd7)
+  }
   signs.hanging([-30,-17.35],[1,0],3.741,2.48,'platform',['B','Hermannin rantatie','Hermanstads strandväg','↑'],3.45)
   for(const x of [-34.08,-32.32]){
     box(x,6.73,-17.35,.032,.46,.033,metal)
@@ -520,11 +596,8 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     box(-33.2+sign*1.19,4.64,-23.7,.04,.63,.048,white)
     box(-33.2+sign*.5,3.978,-23.69,.955,.008,.62,0x444545)
   }
-  for(const [x,z,width] of [[19.71,-8.63,2.73],[-33.2,-24.29,2.45]]){
-    const y=x>0?street:3.97
-    const a=x>0?0:-width,b=x>0?width:0
-    panel(x,y+2.43,z,a,b,.217,x>0?'cd':'b')
-  }
+  panel(19.757,street+2.435,-8.928,0,2.52,.207,'cd')
+  panel(-32.928,3.97+2.435,-24.289,-2.36,0,.207,'b')
   for(const sign of [-1,1]){
     const z=-8.63+sign*2.08
     box(20.3,street,z,.09,4.13,1.41,black)
@@ -536,10 +609,10 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
   }
   for(const z of [-9.48,-7.78])inlay(22.02,59.7,z,street,.54)
   boardAtLevel(42,street+2.93,-8.63,3.46,'toD')
-  for(const z of [-12.85,-19.12,-6.9]){
-    const x=z> -11?63.88:30.17
+  for(const [x,z,plate] of [[30.17,-12.85,'gallery'],[30.17,-19.12,'gallery'],[63.88,-6.9,'gallery'],
+    [63.88,-12.04,'cafe'],[63.88,-14.97,'clothes']] as const){
     box(x,street+.52,z,.17,2.45,2.84,black)
-    panel(x-.091,street+.57,z,0,2.73,2.35,'gallery')
+    panel(x-.091,street+.57,z,0,2.73,2.35,plate)
     box(x,street+3,z,.21,.057,2.86,white)
   }
   panel(23.19,street+1.14,-12.94,0,-2.77,1.24,'directory')
@@ -585,14 +658,24 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     ceiling(x,x===23?30.29:64,-26,-11.3,7.27)
     const outside=x===23?23:64,inside=x===23?30.29:59
     if(x===23)box(outside,street,-19.75,.11,4.08,16.9,0x827875)
-    box(inside,street,-17.01,.11,4.08,11.42,0x827875)
+    box(inside,street,-17.01,.11,4.08,11.42,0x574e4c)
+    if(x===59){
+      for(const z of [-19.8,-16.3,-12.95]){
+        box(59.075,street+.43,z,.097,2.91,3.13,black)
+        panel(59.132,street+.49,z,0,-3.02,2.77,z< -19?'gallery':z< -16?'directory':'clothes')
+        box(59.16,street+3.33,z,.18,.058,3.06,white)
+        box(59.08,street+.07,z,.14,.18,3.13,metal)
+      }
+    }
     for(let i=0;i<8;i++){
+      if(x===59&&i>=2&&i<=5)continue
       const u=outside+(x===23?.11:-.11)
       box(u,street+.14,-12.33-i*1.82,.095,3.8,1.79,i%2?0xa38d72:0xaa9279)
       box(u,street+3.46,-12.33-i*1.82,.15,.043,1.63,white)
     }
   }
-  box(64,street,-15.22,.13,4.08,25.96,0x826f65)
+  for(const [a,b] of [[-28.2,-21.5],[-16.5,-2.24]])
+    box(64,street,(a+b)/2,.13,4.08,b-a,0x826f65)
   box(23,street,-4.115,.1,4.08,3.69,metal)
   box(21.5,street,-5.96,3,4.08,.11,black)
   box(21.5,street,-11.3,3,4.08,.11,black)
@@ -630,10 +713,11 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
       for(const d of [-1,1])box(x,street,z+d*1.394,.135,4.08,.159,0x686563)
     }
     const backdrop=z+side*(half+.26)
-    box(44.65,street,backdrop,28.7,side>0?14.12:shops-street-.14,.08,0x30414a)
+    box(44.65,street,backdrop,28.7,side>0?upper-street:shops-street-.14,.08,0x30414a)
+    if(side>0)for(const [a,b] of [[30.3,33.48],[36.52,59]])box((a+b)/2,upper,backdrop,b-a,4.01,.08,0x30414a)
     for(let i=0;i<14;i++){
       const x=31.315+i*2.05
-      for(const y of side>0?[4.1,8.8,13.4]:[4.1])box(x,y,backdrop-side*.07,1.95,3.59,.061,
+      for(const y of side>0?(i===1||i===2?[4.1,8.8]:[4.1,8.8,13.4]):[4.1])box(x,y,backdrop-side*.07,1.95,3.59,.061,
         [0x6a8b8b,0x89a6a7,0x486573,0x95afb2][i%4])
       for(const y of side>0?[7.56,12.12,16.18]:[7.56])box(x,y,backdrop-side*.11,1.71,.046,.054,white)
     }
@@ -736,7 +820,7 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
       panel(throat,y+2.92,z,0,-s*2.4,.649,side>0?'stadi':'skone')
       for(let j=-5;j<=5;j++)box(x+s*.51,y+.007,z+j*.106,.35,.007,.031,0xc0ad7b)
     }
-    const header=37.75
+    const header=37.94
     box(header,upper+2.63,z,.148,.383,2.94,black)
     panel(header-.081,upper+2.65,z,0,2.88,.342,'ramp')
     box(header,upper+2.616,z,.122,.018,2.91,white)
@@ -770,8 +854,10 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
         for(const h of [3.78,7.92,10.06,11.31])box(48.5,street+h,v,21,.076,.137,metal)
       }
     }
-    screen(30.29,side>0?38:32.3,z+side*half,upper,3.99)
+    screen(30.29,side>0?33.48:32.3,z+side*half,upper,3.99)
+    if(side>0)screen(36.52,38,z+half,upper,3.99)
   }
+  rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay})
   const frees=[art.finish(group),windows.finish(group,.22),signs.finish(group),panels.finish(group),()=>map?.dispose()]
   function floor(p:Point){
     const [x,y,z]=p
@@ -786,10 +872,13 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
       if(h!==undefined)return h
     }
     const at:Plan=[x,z]
-    for(const ramp of ramps)if(inPassage(ramp,at)){
+    const ramp=escalatorAt(at,y)
+    if(ramp){
       if(Math.abs(ramp.start[1]-z)>half-.29)return
       return passageFloor(ramp,at)
     }
+    const transfer=transferFloor(p)
+    if(transfer!==undefined)return transfer
     if(Math.abs(y-shops)<.18){
       for(const {z:v,wall} of banks){
         const edge=v-half
@@ -833,12 +922,12 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
   return {group,floor,
     blocked:(p:Point,q:Point)=>cars.some(c=>c.contact.obstructed(cabin(p),cabin(q))),
     carrying(p:Point){
-      const at:Plan=[p[0],p[2]],ramp=ramps.find(r=>inPassage(r,at))
+      const at:Plan=[p[0],p[2]],ramp=escalatorAt(at,p[1])
       if(!ramp)return
       const d=passageCarry(ramp,at)
       if(!d)return
       const a=-group.rotation.y
-      return {x:d.x*Math.cos(a),z:d.x*Math.sin(a)}
+      return {x:d.x*Math.cos(a)-d.z*Math.sin(a),z:d.x*Math.sin(a)+d.z*Math.cos(a)}
     },
     advance(p:Point,dt:number){
       const heights=cars.map(c=>c.contact.advanceSupport?.(cabin(p),dt))
