@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
@@ -243,10 +244,7 @@ test('proof in a separate scene, an unmounted model or a solid mouth cannot sati
 })
 
 test('A can physically join both packed deck heights through the existing authored western hall in the combined geometry fixture',()=>{
-  const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
-  const fakeCanvas={getContext:()=>({fillRect(){},fillText(){},arc(){},beginPath(){},ellipse(){},fill(){}})}
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>fakeCanvas}})
-  try {
+  withStationCanvas(()=>{
     for(const quality of ['high','light'] as const){
       const a=createItisAApproachStudy(itisAReviewed)!
       const h=buildItisHalls(a.group,quality),disposeDeck=buildItisPlatforms(a.group,quality)
@@ -277,10 +275,7 @@ test('A can physically join both packed deck heights through the existing author
         }
       } finally {disposeDeck();h.dispose();a.dispose()}
     }
-  } finally {
-    if(prior)Object.defineProperty(globalThis,'document',prior)
-    else Reflect.deleteProperty(globalThis,'document')
-  }
+  })
 })
 
 
@@ -304,11 +299,11 @@ test('raw exact west pavilion blocks both lower A flights, so authorized replace
       rooms.push({key:key+'/'+n.id,mesh})
     }
   }
-  const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>({fillRect(){},fillText(){},arc(){},beginPath(){},ellipse(){},fill(){}})})}})
   const a=createItisAApproachStudy(itisAReviewed)!
   try {
-    const hall=buildItisHalls(a.group,'light'),deck=buildItisPlatforms(a.group,'light')
+    const {hall,deck}=withStationCanvas(()=>({
+      hall:buildItisHalls(a.group,'light'),deck:buildItisPlatforms(a.group,'light'),
+    }))
     try {
       a.group.updateMatrixWorld(true)
       const probe=eastMeshProbe(a.group),ray=new Raycaster()
@@ -337,8 +332,6 @@ test('raw exact west pavilion blocks both lower A flights, so authorized replace
     } finally {deck();hall.dispose()}
   } finally {
     a.dispose();material.dispose();rooms.forEach(({mesh})=>mesh.geometry.dispose())
-    if(prior)Object.defineProperty(globalThis,'document',prior)
-    else Reflect.deleteProperty(globalThis,'document')
   }
 })
 

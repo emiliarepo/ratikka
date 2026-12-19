@@ -2,7 +2,7 @@ import {exitBoard,stationName,signSymbol} from '../stations/wayfinding.js'
 import {nameplate,paint} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import type {Group} from 'three'
-import {banks,lifts,liftDepth,liftWidth,itisMallSides,itisWorld,platformY,railY,streetY,ceilingY,shoulderY,westPlatformEdge} from './layout.js'
+import {banks,lifts,liftDepth,liftWidth,itisMallSides,itisWorld,platformY,railY,streetY,ceilingY,shoulderY,westPlatformEdge,wellStart} from './layout.js'
 import {paving,stoneFinish,stoneUV} from './halls.js'
 
 const iron=0x433934,chrome=0xc0c1ba
@@ -338,7 +338,17 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
   if(stone)finish.push(()=>stone.dispose())
   if(brick)finish.push(()=>brick.dispose())
   if(tile)finish.push(()=>tile.dispose())
-  const shadows=[...seats,...vendingSites,...cases,...columns]
+  const wells=Object.values(banks)
+  const shadows=[...seats,...vendingSites,...cases,...columns.filter(([x,z])=>
+    !wells.some(f=>Math.abs(z-f.z)<f.half+.61&&(x-f.top)*(x-f.bottom)<0)),
+    ...lifts.map(({x,z})=>[x,z])]
+  for(const f of wells){
+    const count=Math.ceil(Math.abs(f.top-f.bottom))
+    for(let i=0;i<count;i++){
+      const x=f.top+(f.bottom-f.top)*i/count
+      for(const k of sides)shadows.push([x,f.z+k*(f.half-.27)])
+    }
+  }
   for(const [a,e,f,g] of [[-45.88,90.55,westEdge,7.065],[-46.52,88.14,eastEdge,20.56]]){
     const west=f===westEdge
     const front=(x:number)=>{
@@ -394,8 +404,8 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
   paving(b,y,65.83,68.25,20.56,23.5,0xcac1b2)
 
   const lo=-48,hi=91,zl=-6.93,zr=21.4
-  const holes=Object.values(banks).map(f=>[
-    Math.min(f.top,f.bottom)-.15,Math.max(f.top,f.bottom)+.15,f.z-f.half-.02,f.z+f.half+.02,
+  const holes=wells.map(f=>[
+    f.zone==='mall'?f.bottom-.15:wellStart(f),Math.max(f.top,f.bottom),f.z-f.half-.02,f.z+f.half+.02,
   ])
   for(const l of lifts)holes.push([l.x-liftDepth,l.x+liftDepth,l.z-liftWidth,l.z+liftWidth])
   const holeAt=(x:number,z:number,w:number,h:number)=>
