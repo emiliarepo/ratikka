@@ -79,6 +79,7 @@ export function createYard(data: YardData){
         g.quad([x,3,a],[u,3,b],[u,4.1,b],[x,4.1,a],0x746e64)
     }else strip(bed,a,b,l,m,r,t,3.26,0x817469)
   }
+  const sleeperTop=3.4,footTop=sleeperTop+.008,headBase=3.525,headTop=3.55
   const sleepers: [x: number,z: number,yaw: number][]=[]
   for(const tr of [...data.tracks,...data.branches]){
     let next=.24
@@ -86,10 +87,12 @@ export function createYard(data: YardData){
       const [x,a]=tr.points[i-1],[u,b]=tr.points[i]
       const line=(lo: number,hi: number,y: number,color: number,target=g)=>strip(target,a,b,x+lo,u+lo,x+hi,u+hi,y,color)
       for(const d of [-.762,.762]){
-        line(d-.092,d+.092,3.4,steel)
-        for(const e of [-.028,.028])
-          g.quad([x+d+e,3.4,a],[u+d+e,3.4,b],[u+d+e,3.55,b],[x+d+e,3.55,a],steel)
-        line(d-.038,d+.038,3.55,0xd1cdc4)
+        line(d-.092,d+.092,footTop,steel)
+        for(const [width,low,high] of [[.092,sleeperTop,footTop],[.028,footTop,headBase],[.038,headBase,headTop]]){
+          for(const e of [d-width,d+width])
+            g.quad([x+e,low,a],[u+e,low,b],[u+e,high,b],[x+e,high,a],steel)
+        }
+        line(d-.038,d+.038,headTop,0xd1cdc4)
       }
       if(!tr.track)continue
       for(;next<a-b;next+=.61)
@@ -122,7 +125,7 @@ export function createYard(data: YardData){
   const ties=new T.InstancedMesh(new T.BoxGeometry(2.58,.15,.245),
     new T.MeshLambertMaterial({color:0x938e84}),sleepers.length)
   const matrix=new T.Matrix4()
-  sleepers.forEach(([x,z,yaw],i)=>ties.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(x,3.325,z)))
+  sleepers.forEach(([x,z,yaw],i)=>ties.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(x,sleeperTop-.075,z)))
   ties.receiveShadow=true
   group.add(ties)
   for(const target of [deck,bed,studs,g])target.finish()

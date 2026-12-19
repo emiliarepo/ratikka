@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry,Color,Group,Mesh,MeshStandardMaterial} from 'three'
 import {Batch,group,paint,linePose,xyz,lerp3} from '../web/view/mesh.js'
+import {railPair} from '../web/ura/index.js'
 import {batch,frame} from '../web/bridges/mesh.js'
 import {fitBridges,section} from '../web/bridges/index.js'
 import {deck} from '../web/bridges/deck.js'
@@ -34,8 +35,10 @@ test('scene batches keep precision until packing and dispose only owned geometry
   assert.ok(g.index)
   assert.equal(mesh.material,mat)
   assert.ok(mesh.castShadow&&mesh.receiveShadow)
-  assert.equal(g.attributes.position.count,22*4)
-  assert.equal(g.index.count,22*6)
+  assert.equal(m.p.length,22*4*3)
+  assert.equal(m.i.length,22*6)
+  assert.equal(g.attributes.position.count,25*4)
+  assert.equal(g.index.count,25*6)
   assert.equal(g.attributes.position.getX(0),Math.fround(a[0]))
   assert.deepEqual([...g.attributes.color.array.slice(0,3)],[.25,.5,.75])
   assert.ok(g.attributes.normal.array.every(Number.isFinite))
@@ -48,6 +51,35 @@ test('scene batches keep precision until packing and dispose only owned geometry
   assert.equal(child.children.length+root.children.length,0)
   mat.dispose()
   assert.equal(releases,2)
+})
+
+test('street rails close both shoulders against the crown and walls on a graded bend',()=>{
+  const a=linePose(-234,3.98,-58,-.05),b=linePose(-233,3.97,-58.05,-.04)
+  const street=new Batch(),bridge=new Batch()
+  railPair(street,a,b,100,101,false)
+  railPair(bridge,a,b,100,101,true)
+  for(const sign of [-1,1]){
+    for(const p of [a,b]){
+      const corners=(m:Batch,r:number,y:number)=>{
+        const [x,h,z]=xyz(p,sign*r,y)
+        let count=0
+        for(let i=0;i<m.p.length;i+=3){
+          if(m.p[i]===x&&m.p[i+1]===h&&m.p[i+2]===z)count++
+        }
+        return count
+      }
+      assert.equal(corners(street,.413,-.013),2)
+      assert.equal(corners(street,.612,-.011),2)
+      for(const r of [.510,.559]){
+        assert.equal(corners(street,r,.001),2)
+        assert.equal(corners(bridge,r,.001),2)
+      }
+      assert.equal(corners(bridge,.500,-.008),1)
+      assert.equal(corners(bridge,.500,-.011),1)
+    }
+  }
+  assert.equal(street.i.length,2*5*6)
+  assert.equal(bridge.i.length,2*8*6)
 })
 
 const span:RenderBridge & {s0:number;s1:number;r0:number;r1:number}={way:'fixture',name:'span',piers:[],a:0,b:10,left:5,right:9,kind:'slab',points:[[0,2,0,1,0],[10,2,0,1,0]],s0:1,s1:11,r0:1,r1:11}

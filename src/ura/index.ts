@@ -3,7 +3,7 @@ import {Batch, porcelain, xyz, type LinePose} from '../view/mesh.js'
 
 // Absolute lateral distances from the track axis, then the two edge heights.
 // The legacy linear colours are still used on bridge spans.
-const section = [
+const bridgeSection = [
   [.413, .468, -.013, -.013, 0x64564c],
   [.468, .500, -.011, -.011, 0x211d1e],
   [.500, .510, -.008,  .001, 0x7e736d],
@@ -14,16 +14,27 @@ const section = [
   [.612, .612, -.086, -.011, 0x5b4b42]
 ] as const
 
+// Filter the groove and bevels in the shader on a continuous surface.
+// Separate millimetre-wide faces leave gaps and change normals within a
+// single pixel at grazing angles. Keep the running crown and seam heights.
+const section = [
+  [.413, .510, -.013,  .001],
+  [.510, .559,  .001,  .001],
+  [.559, .612,  .001, -.011],
+  [.413, .413, -.013, -.086],
+  [.612, .612, -.086, -.011]
+] as const
+
 // Batch has one independent vertex per face corner. Reuse its RGB slot for
 // transverse mm, chainage and a negative tag. Leave indices and normals alone.
 export function railPair(batch:Batch, a:LinePose, b:LinePose, from:number, to:number, bridge:boolean){
   for(const sign of [-1,1]){
+    if(bridge){
+      for(const [l,r,y,h,ink] of bridgeSection)batch.stripe(a,b,sign*l,sign*r,y,ink,h)
+      continue
+    }
     const phase=sign<0?37:0
-    for(const [l,r,y,h,ink] of section){
-      if(bridge){
-        batch.stripe(a,b,sign*l,sign*r,y,ink,h)
-        continue
-      }
+    for(const [l,r,y,h] of section){
       const wall=l===r, tag=wall?-2:-1
       const u=1000*(wall?-y:l), v=1000*(wall?-h:r)
       const i=batch.p.length/3
