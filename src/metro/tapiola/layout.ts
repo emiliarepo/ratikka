@@ -20,6 +20,7 @@ const anchor={
   busA:[-7944.514,-593.331],sammonB:[-7954.182,-584.29],
   windG:[-7837.517,-546.073],helmaH:[-7841.472,-554.564],
 } satisfies Record<string,Anchor>
+export const galleryYaw=Math.atan2(anchor.westTurn[1]-anchor.eastTurn[1],anchor.eastTurn[0]-anchor.westTurn[0])
 type Key=keyof typeof anchor
 
 export const tapiolaEntrances=[

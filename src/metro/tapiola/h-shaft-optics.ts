@@ -1,11 +1,11 @@
-import {lowerHRoute,upperHRoute} from './h-route.js'
+import {lowerHRoute} from './h-route.js'
+import {galleryYaw} from './layout.js'
 import type {Point} from '../stations/frame.js'
 
 // The exact car shaft, not the whole H vestibule or the walk below it.
 // Width/depth follow the authored moving car plus its real side shell.
 export const hShaftCentre=lowerHRoute[0]
-const towards=upperHRoute.at(-2)!
-export const hShaftYaw=Math.atan2(towards[0]-hShaftCentre[0],towards[2]-hShaftCentre[2])
+export const hShaftYaw=galleryYaw
 const sine=Math.sin(hShaftYaw),cosine=Math.cos(hShaftYaw)
 const hx=1.006,hz=1.243
 // Exact -41_-3 terrain ranges 3.268–3.699 across this shaft. Allow

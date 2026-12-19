@@ -16,6 +16,16 @@ import {isTapiolaH,upperHRoute,lowerHRoute} from '../web/metro/tapiola/h-route.j
 import {attachTapiolaHStageOwner} from '../web/metro/tapiola/h-native-factory.js'
 import type {Point} from '../web/metro/stations/frame.js'
 
+test('Tapiola lift doors share the east wall and the island fronts follow the platform',()=>{
+  const [helma,g,,west,east]=publicLifts
+  assert.equal(helma.yaw,g.yaw)
+  assert.ok(Math.abs((helma.cx-g.cx)*Math.sin(helma.yaw)+(helma.cz-g.cz)*Math.cos(helma.yaw))<.001)
+  for(const car of [west,east]){
+    const [a,b]=publicPlan().rooms.find(r=>r.kind==='overlook')!.waypoints
+    assert.ok(Math.abs((b[0]-a[0])*Math.sin(car.yaw)+(b[2]-a[2])*Math.cos(car.yaw))<.01)
+  }
+})
+
 const banks=publicPlan().banks
 function down(name:string):Plan[]{
   const {low:[a,,b],high:[x,,z],lanes}=banks.find(v=>v.id===name)!
@@ -136,9 +146,9 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
   const alternatives:Record<string,(Plan|number)[]>={
     A:[[-7943,-589],[-7946,-588],[-7946,-585],12,[-7946,-585],[-7946,-572],[-7946,-565],
       [-7923,-571.5],[-7923,-574.4],7,[-7923,-574.4],[-7923,-576.4],[-7921.6,-577]],
-    G:[[-7843,-546],[-7844,-548],[-7848.5,-548],[-7848.5,-550.409],12,[-7848.5,-550.409],
-      [-7848.5,-552.728],...lowerHRoute.slice(1,8).map(xz),[-7848,-591.5],[-7848,-595],7,
-      [-7848,-595],[-7848,-596.65],[-7852,-596]],
+    G:[[-7843,-546],[-7844,-548],[-7847.36,-547.8],[-7847.92,-549.79],12,[-7847.92,-549.79],
+      [-7848.47,-552.1],...lowerHRoute.slice(1,8).map(xz),[-7850.99,-590.27],[-7851.97,-594.02],7,
+      [-7851.97,-594.02],[-7852.63,-596.55],[-7856,-597]],
     I:[[-7949,-518],[-7949,-525],[-7901,-541.3],[-7901,-557],[-7896,-557],...down('AINOA south'),
       [-7896,-534],[-7894,-534],[-7881.954,-548.333],...fromBay10],
   }
@@ -149,6 +159,19 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
     w.walk([...path].reverse())
     w.go(approach(door.threshold,1.6,offset))
     assert.deepEqual(w.crossings,['in '+label,'out '+label])
+  }
+  const bridge=doors.find(d=>d.label==='C')!
+  for(const via of [
+    [[-7782,-631],[-7782,-613],[-7786,-613]],
+    [[-7786,-631],[-7786,-621],6,[-7786,-621],[-7786,-613]],
+  ] as (Plan|number)[][]){
+    const w=start(bridge,.31)
+    const route:(Plan|number)[]=[[-7802,-628],[-7797,-631],...via,[-7812,-616]]
+    w.walk(route)
+    assert.equal(w.person.y,publicProfile.terminal)
+    w.walk([...route].reverse())
+    w.go(approach(bridge.threshold,1.6,.31))
+    assert.deepEqual(w.crossings,['in C','out C'])
   }
   const transfer=start(h,.58,0),helma=upperHRoute.slice(1).map(xz)
   transfer.walk(helma)

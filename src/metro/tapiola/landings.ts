@@ -2,12 +2,12 @@ import {add,normal,point,sample,type Plan} from '../access/passage.js'
 import type {Batch,Point} from '../stations/frame.js'
 import {approaches} from './street.js'
 import {board} from './boards.js'
-import {publicLifts,publicDoors} from './public-plan.js'
+import {eastHallFront,eastLiftSpan,publicLifts,publicDoors} from './public-plan.js'
 
 const metal=0x9ca5aa,ink=0x32353a
 
 export function liftSurrounds(solid:Batch,labels:Batch,ceiling:Batch){
-  for(const {cx,cz,levels:[top,bottom],yaw,width,depth,upperSide,stops,intermediate} of publicLifts){
+  for(const {cx,cz,name,levels:[top,bottom],yaw,width,depth,upperSide,stops,intermediate} of publicLifts){
     const u:Plan=[Math.cos(yaw),-Math.sin(yaw)]
     const p=(x:number,y:number,d:number)=>point(add(add([cx,cz],u,x),normal(u),d),y)
     const back=-(depth+.07)*upperSide,r=width+.095
@@ -37,7 +37,7 @@ export function liftSurrounds(solid:Batch,labels:Batch,ceiling:Batch){
         solid.box(x,bottom,z,.041,top-bottom+2.46,.041,metal)
       }
       if(top<0){
-        board(labels,p(k*(width+.11),bottom+2.464,k*sides),p(k*(width+.11),bottom+2.464,-k*sides),.312,'name')
+        board(labels,p(k*(width+.11),bottom+2.464,k*sides),p(k*(width+.11),bottom+2.464,-k*sides),.312,'shaft')
         const d=depth+.12
         board(labels,p(k*(width+.116),bottom+.429,k*.676),p(k*(width+.116),bottom+.429,-k*.676),1.904,'guide')
         const v=upperSide*d
@@ -46,9 +46,28 @@ export function liftSurrounds(solid:Batch,labels:Batch,ceiling:Batch){
       }
     }
     for(const {y,side:k} of stops){
+      if(eastHallFront(name,y)){
+        const frame=(u:number,a:number,v=0)=>p(u,y+a,-depth-.148-v)
+        const panel=(a:number,b:number,l:number,h:number,c:number,v=0)=>
+          solid.quad(frame(a,l,v),frame(b,l,v),frame(b,h,v),frame(a,h,v),c,[.64,.73,1.03,.86])
+        const edge=eastLiftSpan/2
+        for(const s of [-1,1]){
+          const outer=(intermediate?s:-s)>0?1.56:edge
+          panel(s*.825,s*outer,0,3.47,0x353439)
+          panel(s*.831,s*.858,0,2.24,0x8e8f8e,.004)
+          panel(s*1.14,s*1.151,0,3.47,0x1e1d21,.002)
+          panel(s*.86,s*outer,0,.098,0x232226,.005)
+        }
+        panel(-.825,.825,2.205,3.47,0x27262b)
+        panel(-.721,.721,2.198,2.213,0xf6f7ed,.004)
+        panel(.024,.042,2.273,2.363,0xef502b,.004)
+        panel(-.036,.042,2.273,2.29,0xef502b,.004)
+        board(labels,frame(1.086,2.426,.008),frame(-1.086,2.426,.008),.399,'hallLift')
+        continue
+      }
       if(intermediate){
         const h=y+2.252,v=k>0?4.08:-3.46
-        const plate=k>0?'helma':y===intermediate.y?'terminal':'island'
+        const plate=k>0?'helma':'terminal'
         const left=.34+k*.87,right=.34-k*.87
         board(labels,p(left,h,v),p(right,h,v),.321,plate)
         const z=v+k*.016

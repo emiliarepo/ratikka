@@ -1,10 +1,10 @@
-import {add,normal,point,unit,type Plan} from '../access/passage.js'
+import {add,normal,passage,point,section,unit,type Plan} from '../access/passage.js'
 import type {StreetThreshold} from '../access/street-portal.js'
 import type {Point} from '../stations/frame.js'
 import {hApproachThreshold} from './h-approach.js'
 import {H_HALL_Y,H_PLATFORM_Y,H_POINT,lowerHRoute,upperHRoute,tapiolaH} from './h-route.js'
-import {hShaftYaw} from './h-shaft-optics.js'
-import {bankWidth,mitredSections,tapiolaPlan,type Gallery} from './layout.js'
+import {hShaftCentre,hShaftWorld,hShaftYaw} from './h-shaft-optics.js'
+import {bankWidth,galleryYaw,mitredSections,tapiolaPlan,type Gallery} from './layout.js'
 
 const T=1,L=H_HALL_Y,M=H_PLATFORM_Y,one=H_POINT[1],two=12.8
 export const publicProfile={platform:M,hall:L,westHalf:-9,terminal:T}
@@ -32,17 +32,31 @@ function lift(name:string,cx:number,cz:number,levels:[number,number],upperSide:1
   return {cx,cz,levels,upperSide,stops,intermediate,travel:Math.max(4,(levels[0]-levels[1])/2),name,cab:name,hint:'Tapiola · Hagalund',
     destinations,yaw,depth:1.18,width:.99,door:.75}
 }
+export const eastLiftSpan=2.44
+const [gx,,gz]=hShaftWorld(-eastLiftSpan,L,0)
+const [hx,,hz]=hShaftCentre
+export const baySevenStairs=passage(section([-7782,-629],[0,1],1.45),section([-7782,-615],[0,1],1.45),one,T)
 export const publicLifts=[
-  lift('Helmakuja',-7845.486,-550.409,[one,L],1,['1 · H','L · Lippuhalli / Biljetthall'],hShaftYaw,{y:T,label:'T · G · 10–11'}),
-  lift('Itätuulenkuja',-7848.5,-550.409,[T,L],1,['G · 10–11','L · Lippuhalli / Biljetthall']),
+  lift('Helmakuja',hx,hz,[one,L],1,['1 · H','L · Lippuhalli / Biljetthall'],hShaftYaw,{y:T,label:'T · G · 10–11'}),
+  lift('Itätuulenkuja',gx,gz,[T,L],1,['G · 10–11','L · Lippuhalli / Biljetthall'],hShaftYaw),
   lift('AINOA',-7946,-585,[T,L],-1,['A · 1–7','L · Lippuhalli / Biljetthall']),
-  lift('Länsi · Väst',-7923,-574.4,[L,M],1,['L · A–D','M · Laituri / Plattform']),
-  lift('Itä · Öst',-7848,-595,[L,M],1,['L · E–I','M · Laituri / Plattform']),
+  lift('Länsi · Väst',-7923,-574.4,[L,M],1,['L · A–D','M · Laituri / Plattform'],galleryYaw),
+  lift('Itä · Öst',-7851.97,-594.02,[L,M],1,['L · E–I','M · Laituri / Plattform'],galleryYaw),
   lift('Sammonsilta',-7949,-589,[two,T],1,['2 · B','A · 1–7']),
   lift('Merituulentori',-7952,-520,[one,T],-1,['1 · F I','G · 10–11']),
   lift('Tuulikinsilta',-7812,-620,[one,T],-1,['1 · C D','A · 1–7']),
   lift('Heikintori',-7958,-588,[one,T],1,['1 · E','A · 1–7']),
+  lift('Tuulikinsilta · 7',-7786,-621,[one,T],-1,['1 · Tuulikinsilta','T · 7']),
 ]
+
+export function eastHallFront(name:string,y:number){
+  return y===L&&(name==='Helmakuja'||name==='Itätuulenkuja')
+}
+
+export function liftOutline({cx,cz,width,depth,yaw}:typeof publicLifts[number],margin=0):Plan[]{
+  const c=Math.cos(yaw),s=Math.sin(yaw),w=width+margin,d=depth+margin
+  return [[-w,-d],[w,-d],[w,d],[-w,d]].map(([u,v])=>[cx+c*u+s*v,cz-s*u+c*v])
+}
 
 export function fareLines(rooms:Gallery[]){
   return rooms.filter(r=>r.kind==='west'||r.kind==='east').map(r=>{
@@ -89,15 +103,23 @@ export function publicPlan(){
   room('bus north',T,3.2,[[-7943.389,-589.016],[-7935,-592],[-7853,-613],[-7812,-616]])
   room('AINOA lift',T,1.6,[[-7943.389,-589.016],[-7946,-588],[-7946,-585]])
   room('west lift',L,1.54,[[-7946,-585],[-7946,-572]])
-  room('west island lift',L,1.62,[[-7923,-574.4],[-7923,-571.5]])
-  room('east island lift',L,1.62,[[-7848,-595],[-7848,-591]])
+  for(const {cx,cz,name,yaw,levels} of publicLifts)if(levels[1]===M)
+    room(name,L,1.62,[[cx,cz],[cx+Math.sin(yaw)*4.3,cz+Math.cos(yaw)*4.3]])
   room('H terminal lift',T,1.52,[...lowerHRoute.slice(0,3).map(([x,,z]):Plan=>[x,z]),[-7842.8,-548.609],[-7844,-548.609]])
-  room('east lift',L,1.48,[[-7848.5,-550.409],[-7848.5,-552.728],[-7846.112,-552.728]])
+  const facade=(u:number,v:number):Plan=>{
+    const [x,,z]=hShaftWorld(u,L,v)
+    return [x,z]
+  }
+  room('east lift',L,2.77,[facade(-eastLiftSpan/2,-1.02),facade(-eastLiftSpan/2,-4.43)])
+  room('bay 7',T,3.2,[[-7812,-616],[-7786,-613],[-7780,-613]])
+  room('bay 7 lift',T,1.82,[[-7786,-613],[-7786,-621]])
+  room('Tuulikinsilta',one,2.35,[[-7802,-628],[-7797,-631],[-7780,-631]])
+  room('bay 7 bridge lift',one,1.82,[[-7786,-631],[-7786,-621]])
   room('Tuulikinsilta lift',T,1.8,[[-7812,-616],[-7812,-620]])
   room('bay 1',T,1.8,[[-7949,-592],[-7949,-589]])
   room('Heikintori lift',T,1.8,[[-7958,-592],[-7958,-588]])
   room('bus south',T,2.68,[[-7952,-520],[-7952,-515],[-7894,-534],[-7881.954,-548.333]])
-  door('G',1.9,[-7844,-546.073],[-7844,-548.609],[-7848.5,-548],[-7848.5,-550.409])
+  door('G',1.9,[-7844,-546.073],[-7844,-548.609],facade(-eastLiftSpan,2.32),[gx,gz])
   for(const [id,a,b,low,high] of [
     ['Sammon',[-7933,-585.76],[-7944,-585.76],one,two],
     ['Heikintori',[-7957,-581],[-7942,-581],T,one],
@@ -112,10 +134,8 @@ export function publicPlan(){
     const [[a,b],[d,c]]=mitredSections([low,high],bankWidth(lanes)/2+.065)
     for(const y of [low[1],high[1]])openings.push([a,b,c,d].map(([x,,z])=>[x,y,z]))
   }
-  for(const {cx,cz,stops,yaw,width,depth} of publicLifts){
-    const c=Math.cos(yaw),s=Math.sin(yaw)
-    for(const {y} of stops)openings.push([[-width,-depth],[width,-depth],[width,depth],[-width,depth]]
-      .map(([u,v])=>[cx+c*u+s*v,y,cz-s*u+c*v]))
-  }
+  for(const y of [one,T])openings.push(baySevenStairs.poly.map(p=>point(p,y)))
+  for(const car of publicLifts)for(const {y} of car.stops)
+    openings.push(liftOutline(car).map(p=>point(p,y)))
   return {...plan,openings}
 }
