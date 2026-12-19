@@ -2,11 +2,18 @@ import type {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {paint,terrazzo} from '../stations/finishes.js'
 
-export function hallMaterials(world:(p:Point)=>Point){
+export function hallMaterials(world:(p:Point)=>Point,tiles=false){
   const stone=typeof document==='undefined'?undefined:terrazzo().stone
   if(stone){
     const c=stone.image.getContext('2d')!
     c.fillStyle='rgba(184,180,171,.47)';c.fillRect(0,0,512,512)
+    if(tiles){
+      c.fillStyle='rgba(65,62,54,.36)'
+      for(let i=0;i<512;i+=64){
+        c.fillRect(0,i,512,1.8)
+        for(let j=i%128;j<512;j+=128)c.fillRect(j,i,1.8,64)
+      }
+    }
     stone.needsUpdate=true
   }
   const {shadow,finish:contact}=contactShadows(world)
