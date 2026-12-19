@@ -1,7 +1,8 @@
 import {M300_DOORS,M300_LENGTH,M300_LEAF_TRAVEL,M300_DOOR_WIDTH,m300CarCentres} from './m300/geometry.js'
 import {m300CabLayout} from './m300/cab-layout.js'
 
-export type MetroStock='M100'|'M200'|'M300'
+export const lineStock={M1:['M100','M300','M200'],M2:['M300']} as const
+export type MetroStock=typeof lineStock[keyof typeof lineStock][number]
 export type ClassicStock=Exclude<MetroStock,'M300'>
 
 const shared={doorWidth:M300_DOOR_WIDTH,leafTravel:M300_LEAF_TRAVEL}
