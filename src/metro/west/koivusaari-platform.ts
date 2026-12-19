@@ -18,13 +18,17 @@ function paving({frame:{world,length,half},dots}:PlatformInterior){
       c.fillStyle=i%6?'#61575513':'#796e6b35'
       c.fillRect(seed%512,(seed>>>16)%512,1+i%2,1.3)
     }
-    c.fillStyle='#70696970';c.fillRect(0,0,2,512);c.fillRect(0,0,512,2)
+    c.fillStyle='#716c6669'
+    for(let i=0;i<512;i+=128){
+      c.fillRect(i,0,1.3,512)
+      c.fillRect(0,i,512,1.3)
+    }
   })
   const floor=Batch.platformFloor(world,map,([x,,z])=>[x/3,z/3])
   const light=([x,,z]:Point)=>{
     const inset=half(x)-Math.abs(z)
     const pool=Math.cos(x*Math.PI/3.2)**4
-    const base=.69+.19*pool+.062*Math.sin(z*1.6)+.94*Math.exp(-((inset-1.08)**2)/1.07)
+    const base=.47+.16*pool+.052*Math.sin(z*1.6)+1.08*Math.exp(-((inset-1.08)**2)/1.07)
     const shadow=(xs:number[],w:number,d:number)=>Math.max(...xs.map(u=>
       Math.exp(-((Math.max(0,Math.abs(x-u)-w)/.44)**2+(Math.max(0,Math.abs(z)-d)/.45)**2))))
     return base*(1-.79*shadow(plinths,1.36,.94)-.63*shadow(directories,.09,.43))
@@ -38,7 +42,7 @@ function paving({frame:{world,length,half},dots}:PlatformInterior){
     for(let j=0;j<bands.length+4;j++){
       const p=(x:number,k:number):Point=>[x,0,s*z(x,k)]
       const pts=[p(a,j),p(b,j),p(b,j+1),p(a,j+1)] as const
-      const color=j===1&&door?0x605e5a:j>=bands.length&&plinths.some(x=>seated(x)&&Math.abs(x-a)<1.63)?0x8e8d91:j===2?0xffdd66:0xd9d8da
+      const color=j===1&&door?0x605e5a:j>=bands.length&&plinths.some(x=>seated(x)&&Math.abs(x-a)<1.63)?0x8e8d91:j===2?0xffdd66:0xdedbd6
       const batch=j===2?dots:floor
       batch.quad(...pts,color,pts.map(light),2*(b-a),.54)
     }
@@ -84,7 +88,7 @@ function relief({frame:{half,length},solid,rock,boards,sign,high}:PlatformInteri
     sign(edge(x+s*2.99,2.37,.352),edge(x-s*2.99,2.37,.352),.64,boards.ribbon(s,x,length))
   }
   const count=Math.round(length/.72),steps=high?10:6
-  const cool=[0x7e83ff,0x6463dd,0x494593,0x453e70,0x27253c]
+  const cool=[0x358bff,0x2061dc,0x2d437f,0x363557,0x212433]
   const profile=(t:number)=>cool[Math.round(4*t)]
   const back=(t:number)=>3.13+(crown-3.13)*t
   for(let k=0;k<4;k++)band(.018,back(k/4),back((k+1)/4),cool[k],cool[k+1])
@@ -93,12 +97,12 @@ function relief({frame:{half,length},solid,rock,boards,sign,high}:PlatformInteri
     const bend=.34+.21*Math.cos(x*.24)+.055*Math.sin(x*.72)
     const skin=(t:number)=>.47+.45*Math.exp(-((t-bend)**2)/.078)+.12*Math.sin(.32*x-4*t)
     const p=(t:number,u:number,d=skin(t))=>edge(x+u,back(t),d)
-    const shade=(t:number)=>.23+1.12*Math.exp(-((t-.13)**2)/.093)+.044*Math.sin(.57*x+t*3)
+    const shade=(t:number)=>.17+1.02*Math.exp(-((t-.09)**2)/.081)+.05*Math.sin(.57*x+t*3)
     for(let j=0;j<steps;j++){
       const a=j/steps,b=(j+1)/steps
       for(const k of sides){
         const d=k*.042
-        solid.quad(p(a,d,.018),p(a,d),p(b,d),p(b,d,.018),[profile(a),0xaeb9ff,0xbec5ff,profile(b)],
+        solid.quad(p(a,d,.018),p(a,d),p(b,d),p(b,d,.018),[profile(a),0x92baff,0x9cbaff,profile(b)],
           [.47,shade(a),shade(b),.47])
       }
       const l=.63+.14*Math.cos(6.4*a+.2*x)
@@ -142,11 +146,11 @@ function ceiling({solid,rock,high,frame:{length,half}}:PlatformInterior){
     }
     const inset=x===0?0:5
     panel(-w,w,0,inset?crown:4.24,0x262834)
-    panel(-w,w,4.24,crown,0x76717c,inset)
+    panel(-w,w,4.24,crown,0x5c595a,inset)
     for(const z of [-5.59,-3.56,-1.53,1.53,3.56,5.59]){
       for(let j=0;j<20;j++){
         const at=(k:number,r:number,d:number):Point=>[x+f*(inset+d),5.57+r*Math.cos(k*Math.PI/10),z+r*Math.sin(k*Math.PI/10)]
-        solid.quad(at(j,.43,.031),at(j+1,.43,.031),at(j+1,.33,.13),at(j,.33,.13),0x737372)
+        solid.quad(at(j,.43,.031),at(j+1,.43,.031),at(j+1,.33,.13),at(j,.33,.13),0x90928d,[.65,.69,1.37,1.14])
         solid.quad(at(j,.33,.13),at(j+1,.33,.13),[x+f*(inset+.015),5.57,z],[x+f*(inset+.015),5.57,z],ink)
       }
     }
@@ -302,16 +306,18 @@ export function interior(room:PlatformInterior){
     float edge = 8.44-hit.x*.0048;
     float depth = abs(hit.y)-edge;
     float strip = 1.-smoothstep(.06,.68,abs(depth));
-    float glow = (1.-smoothstep(.1,2.1,abs(depth)))*.56;
+    float glow = (1.-smoothstep(.1,2.1,abs(depth)))*.82;
     vec3 fascia = mix(vec3(1.,.96,.89),vec3(.86,.06,.03),smoothstep(-.18,.18,depth));
-    vec3 sheen = (strip*fascia+vec3(.24,.34,.86)*glow)*step(0.,hit.x)*step(hit.x,96.);
+    vec3 sheen = (strip*fascia+vec3(.14,.37,.98)*glow)*step(0.,hit.x)*step(hit.x,96.);
     vec2 lamp = p+ray*(4.54+scatter);
     float drum = length(vec2(${nearest('lamp.x')},lamp.y));
     sheen += vec3(.79,.88,1.)*(1.-smoothstep(.25,1.66,drum))*step(0.,lamp.x)*step(lamp.x,96.);
     vec2 rail = p+ray*(2.46+scatter);
     float bench = ${nearest('rail.x')};
     sheen += vec3(1.,.83,.56)*(1.-smoothstep(.05,.46,abs(abs(rail.y)-.8)))*(1.-smoothstep(1.3,1.65,bench));
-    outgoingLight += sheen*(.145+.28*pow(1.-abs(normalize(eyeRay).y),2.))*outgoingLight.r;
+    float lampBeam = smoothstep(5.41,7.17,abs(p.y));
+    outgoingLight *= mix(vec3(1.),vec3(1.15,1.08,.82),lampBeam);
+    outgoingLight += sheen*(.25+.46*pow(1.-abs(normalize(eyeRay).y),2.))*outgoingLight.r;
   `)
   for(const s of sides)relief(room,s)
   ceiling(room)

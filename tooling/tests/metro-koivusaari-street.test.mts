@@ -178,12 +178,28 @@ test('apron corrects only the physical mouth on the verified low pavement',()=>{
   assert.equal(localKoivusaariStreet('127.0.0.1','?koivusaari-street'),false)
 })
 
+test('the curved Sotkatie windows meet the yard without moving either zebra crossing',{skip:!geometryDir},async t=>{
+  const {ground}=geometry(['-27_3']),tile=ground.tiles.get('-27_3')!
+  const {portal}=createKoivusaariStreet('light')
+  t.after(()=>portal.dispose())
+  const fitted=await portal.fitTile!(tile)
+  ground.tiles.set(tile.key,fitted)
+  for(const [s,d] of [[-13,-17.5],[-6,-19.45],[1,-20.3],[6,-19.82],[8.9,-19.48]]){
+    const [x,y,z]=sotkatieWorld([s,0,d-.45])
+    assert.ok(Math.abs(ground.surface(x,z).y-y)<.04,'yard at '+s)
+  }
+  for(const [kind,x,y,z] of tile.props)if(kind==='zebra')
+    assert.ok(Math.abs(ground.surface(x,z).y-y)<.01)
+  assert.deepEqual((await portal.fitTile!(fitted)).h,fitted.h)
+})
+
 for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island and all four cars, direction '+direction,
-  {skip:!geometryDir},()=>{
+  {skip:!geometryDir},async ()=>{
     const fixture=geometry(['-27_3'])
     const quality=direction?'high':'light',line=fixture.service.routes[direction].stations
     const doors=withStationCanvas(()=>koivusaariPublic.build(quality,line,{vuorikatuCover:false}))
     const [door]=bindNativeStreetDoors(koivusaariPublic.doors,doors)
+    fixture.ground.tiles.set('-27_3',await door.fitTile!(fixture.ground.tiles.get('-27_3')!))
     const side=direction?-.14:.14
     const plan=(s:number,d:number):[number,number]=>{
       const [x,,z]=sotkatieWorld([s,0,d])
@@ -213,7 +229,7 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island
         assert.equal(walker.j.save(),null)
         walker.lift(8)
       }
-      walk(aisle)
+      walk([plan(-19.75+side,-13.1),plan(-19.75-side,-15.92),...aisle])
       galleryRide(out+side,'Yläkerta · Övre plan')
       walk([plan(6.91,out+side),plan(4.8,-7),plan(3.77,-2.61)])
       assert.ok(Math.abs(at()[1]-4.66)<.01)
@@ -286,7 +302,9 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island
       walk([plan(-41.31,up),ride,plan(-2,up)])
       assert.ok(Math.abs(at()[1]-.34)<.005)
       walk([plan(4,up),plan(4,.9+side),plan(1,.9+side),plan(-25,.9+side)])
-      const halfway=at()[1]
+      const midRide=at(),halfway=midRide[1]
+      walker.resume()
+      assert.deepEqual(at(),midRide)
       walk([plan(-19,.9+side)])
       assert.ok(at()[1]>halfway+2&&at()[1]<-6)
       walk([plan(-56,.9+side),plan(-57.7,0),plan(-66,0)])
@@ -294,6 +312,6 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island
       const lane=direction?-2.7+side:-.9+side
       walk([plan(-66,lane),plan(-57.7,lane),plan(-55.5,lane),plan(2,lane),plan(4.94,lane),
         ...aisle.toReversed(),plan(-19.75+side,-16.2)])
-      assert.deepEqual(crossings,['in A','out A'])
+      assert.deepEqual(crossings,['in A','out A','in A','out A'])
     }finally{model.dispose();door.dispose()}
   })

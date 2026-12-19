@@ -2,6 +2,7 @@ import {Group,Plane,ShapeUtils,Vector2,Vector3} from 'three'
 import {sotkatieConnections,sotkatieMaterials} from './koivusaari-finishes.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
+import {SIZE,type Tile} from '../../core/spatial.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {orientedLift} from '../access/lift-car.js'
 import {inclinedLift,inclineCarEnd,inclineHalf} from '../access/inclined-lift.js'
@@ -54,6 +55,24 @@ const hull:PlanPoint[]=[
   [29.586,-14.542],[29.351,2.681],[1.308,3.648],[-7.469,2.355],
   [wallReturn,edge],[opening,edge],[-20.136,.758],
 ]
+async function fitSotkatieYard(tile:Tile){
+  if(tile.key!=='-27_3')return tile
+  const sill=Math.round(sotkatieShaftHead[1]*100),h=tile.h.slice()
+  for(let i=0;i<h.length;i++){
+    if(h[i]<=sill)continue
+    const [s,,d]=sotkatieLocal([tile.x+i%(SIZE+1),0,tile.z+Math.floor(i/(SIZE+1))])
+    if(s< -18||s>17||d> -12||d< -27)continue
+    let clearance=Infinity
+    for(let j=2;j<6;j++){
+      const [x,z]=hull[j],[u,v]=hull[j+1],dx=u-x,dz=v-z
+      const t=Math.max(0,Math.min(1,((s-x)*dx+(d-z)*dz)/(dx*dx+dz*dz)))
+      clearance=Math.min(clearance,Math.hypot(s-x-t*dx,d-z-t*dz))
+    }
+    const slope=Math.max(0,clearance-1.64)
+    h[i]=Math.min(h[i],sill+Math.round(52*slope))
+  }
+  return {...tile,h}
+}
 function inside(x:number,z:number){
   let count=false
   for(let i=0,j=hull.length-1;i<hull.length;j=i++){
@@ -142,6 +161,17 @@ function slab(body:Batch,a:number,b:number,l:number,r:number,y:number,color:numb
   body.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],color)
 }
 
+function steelBin(body:Batch,s:number,y:number,d:number){
+  const at=(i:number,h:number,r=.186):Point=>[s+r*Math.cos(i*Math.PI/10),y+h,d+r*Math.sin(i*Math.PI/10)]
+  const glow=(i:number)=>.16+.48*Math.sin(i*.47)**4+.93*Math.cos(i*.63)**8
+  for(let i=0;i<20;i++){
+    const a=glow(i),b=glow(i+1)
+    body.quad(at(i,.16),at(i+1,.16),at(i+1,.846),at(i,.846),0xbbbdbb,[a*.56,b*.56,b,a])
+    body.quad(at(i,.846),at(i+1,.846),at(i+1,.93),at(i,.93),0x39393a)
+    body.quad(at(i,.93),at(i+1,.93),at(i+1,.93,.151),at(i,.93,.151),steel)
+    body.quad(at(i,.93,.151),at(i+1,.93,.151),at(i,.77,0),at(i,.77,0),0x222223)
+  }
+}
 function buildGallery(body:Batch,window:Batch,{paving:ground,grille,notice}:HallMaterials){
   const box=body.box.bind(body)
   function guard(a:number,b:number,d:number,e:number){
@@ -239,10 +269,19 @@ function buildGallery(body:Batch,window:Batch,{paving:ground,grille,notice}:Hall
     box(liftFront-.053,.02,d,.015,landing+3.61,.083,iron)
   }
   for(const y of [0,landing]){
+    const face=(t:number,h:number):Point=>[liftFront-.124,y+h,liftL+(liftR-liftL)*t]
+    const tint=(i:number)=>.32+1.03*Math.sin(.46*i)**8+.56*Math.sin(.23*i)**2
+    for(let i=0;i<32;i++){
+      const a=i/32,b=(i+1)/32,l=tint(i),r=tint(i+1)
+      for(const [low,high] of [[2.28,2.639],[2.65,3.514]])
+        body.quad(face(a,low),face(b,low),face(b,high),face(a,high),0xc0bdb5,[l,r,.63*r,.63*l])
+    }
+    const mid=(liftL+liftR)/2
+    box(liftFront-.075,y+.012,mid,.137,2.25,.331,steel)
+    for(const h of [.941,1.034])box(liftFront-.15,y+h,mid,.021,.063,.059,iron)
+    notice([liftFront-.151,y+1.285,mid+.132],[liftFront-.151,y+1.285,mid-.132],.264,'pair')
     for(const d of galleryCars){
-      box(liftFront+.022,y+2.29,d,.265,.59,2.01,steel)
-      window.quad([liftFront,y+2.88,d-1.02],[liftFront,y+2.88,d+1.02],
-        [liftFront,y+3.57,d+1.02],[liftFront,y+3.57,d-1.02],glass)
+      box(liftFront+.022,y+2.29,d,.265,1.28,2.01,steel)
       box(liftFront+.11,y+3.57,d,.28,.31,2.1,steel)
       for(const k of [-.6,.6])box(liftFront+.15,y+2.78,d+k,.07,.87,.07,iron)
     }
@@ -358,6 +397,7 @@ function buildTicketHall(body:Batch,{stone:ashlar,grille,sign,screen,notice}:Hal
   box(-6.07,3.167,-11.073,12.58,.071,2.576,0xadafab)
   box(-6.07,3.238,-11.076,12.51,.023,2.58,0xdfded6)
   const ticket=-9.81
+  steelBin(body,-11.98,0,-12.24)
   box(ticket,.006,-12.46,1.036,1.663,.717,0xefeee8)
   box(ticket,.007,-12.454,1.055,.15,.781,0x0569ad)
   box(ticket,.197,-12.831,.936,1.464,.047,0x0885c8)
@@ -463,15 +503,24 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
   ground.quad([pinX-1.32,.004,pinD-1.15],[pinX+1.32,.004,pinD-1.15],[pinX+1.32,.004,pinD],[pinX-1.32,.004,pinD],0xcac7c7)
   for(let i=0;i<hull.length;i++){
     const [a,d]=hull[i],[b,e]=hull[(i+1)%hull.length]
-    const len=Math.hypot(b-a,e-d),n=Math.ceil(len/1.53)
+    const len=Math.hypot(b-a,e-d),n=i===2?4:Math.ceil(len/1.53)
     if(!i){
       for(const [l,r] of [[a,pinX-1.13],[pinX+1.13,b]]){
         body.quad([l,-.13,d],[r,-.13,d],[r,2.7,d],[l,2.7,d],slate)
+      }
+      for(const side of [-1,1]){
+        const u=pinX+side*1.14,v=pinX+side*1.69
+        box((u+v)/2,0,d-.065,.55,2.43,.107,0x353639)
+        box(v,.01,d-.102,.063,2.42,.09,iron)
+        box((u+v)/2,.01,d-.14,.54,.085,.064,steel)
       }
       box(pinX,2.435,d+.026,3.45,.78,.39,iron)
       box(pinX,2.426,d-.044,2.37,.014,.17,0xfff9df)
       sign([pinX-1.67,2.54,d-.18],[pinX+1.67,2.54,d-.18],.49,'street')
       sign([pinX+1.67,2.54,d+.23],[pinX-1.67,2.54,d+.23],.49,'door')
+      box(pinX,2.268,d-.173,.32,.113,.11,iron)
+      box(pinX,2.273,d-.231,.19,.076,.02,0x15161a)
+      box(pinX+1.53,2.219,d-.148,.147,.122,.129,0xfffae7)
       const top=5.81
       body.quad([a,2.7,d],[b,2.7,e],[b,cap(b,e),e],[a,cap(a,d),d],0x211d1e)
       const lip=(k:number,t:number,r:number):Point=>{
@@ -488,7 +537,7 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
           box(x,y-.41,d-3.78,.089,.03,.13,0xfff7ce)
         }
       }
-      box(a+.17,-.14,d-.28,.12,5.63,.18,steel)
+      box(a+.025,-.14,d-.13,.081,5.63,.18,steel)
       for(const h of [3.12,5.36])box(pinX,h,d-.075,3.48,.082,.14,iron)
       for(const u of [-1,1]){
         const x=pinX+u*1.174
@@ -503,30 +552,54 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
       for(let j=0;j<18;j++){
         const y=3.24+j*.119
         for(let k=0;k<18;k++)for(const f of [-1,1]){
-          const p=(n:number,v:number):Point=>[a+.04+n*(b-a-.08)/18,y+.068*Math.sin(n*.46+j*.06)+v,d+f*(.073+.49*v)]
+          const p=(n:number,v:number):Point=>[a+.04+n*(b-a-.08)/18,y+.146*Math.sin(n*.35+j*.055)+v,d+f*(.115+.89*v)]
           const glint=(n:number)=>.35+1.24*Math.exp(-((n-10)**2)/7)
-          body.quad(p(k,0),p(k+1,0),p(k+1,.084),p(k,.084),0x716356,[.23,.23,glint(k+1),glint(k)])
+          body.quad(p(k,0),p(k+1,0),p(k+1,.084),p(k,.084),0x635954,[.17,.17,glint(k+1),glint(k)])
         }
       }
       for(let k=0;k<17;k++)slab(body,pinX-1.09,pinX+1.09,pinD+.03+k*.066,pinD+.086+k*.066,.002,0x53575e)
       continue
     }
+    if(i===2){
+      const door=(x:number,y:number):Point=>[x,y,d+(e-d)*(x-a)/(b-a)-.057]
+      for(const x of [a,a+1.39,a+2.78]){
+        const [,,z]=door(x,0)
+        box(x,.02,z,.061,2.61,.086,iron)
+      }
+      for(const y of [.023,2.46]){
+        body.quad(door(a,y),door(a+2.78,y),door(a+2.78,y+.106),door(a,y+.106),iron)
+      }
+      for(const y of [.89,1.35,1.419])for(let n=0;n<31;n++){
+        const x=a+.087+n*.087
+        body.quad(door(x,y),door(x+.035,y),door(x+.035,y+.031),door(x,y+.031),0xeeeee5)
+      }
+      slab(body,a,a+2.78,d-1.04,e-.04,.012,0x48494a)
+      for(let j=0;j<14;j++)slab(body,a,a+2.78,d-1.025+j*.062,d-1.013+j*.062,.015,0x27282b)
+    }
     const glazing=i>=1&&i<=7||i===13
     const sill=(s:number)=>{
       if(i===13)return 2.19+.037*(s+11)
-      if(i===14)return .22
       if(s<10.36)return .12
       if(s<15.58)return .12+.407*(s-10.36)
       return Math.max(Math.min(2.26,1.92+.044*(s-1.57)),2.22+.042*(s-23))
     }
     for(let j=0;j<n;j++){
       const l=j/n,r=(j+1)/n,u=a+(b-a)*l,v=a+(b-a)*r,f=d+(e-d)*l,g=d+(e-d)*r
-      const h=cap(u,f),k=cap(v,g)
+      const h=cap(u,f),k=cap(v,g),emergency=i===5&&(j===1||j===2)
+      if(i>=2&&i<=5&&u>=-15.2&&!emergency){
+        for(let l=0;l<9;l++){
+          const t=(l+.5+.31*Math.sin(u*19+l*15))/9,stem=u+(v-u)*t,base=f+(g-f)*t-.37-.19*Math.sin(37*stem)
+          for(let m=0;m<8;m++){
+            const twist=m*2.39+stem,x=stem+.17*Math.cos(twist),z=base+.14*Math.sin(twist)
+            const y=.074+.225*Math.cos(2.07*twist)**2
+            body.quad([stem-.017,0,base],[stem+.017,0,base],[x+.005,y,z],[x-.005,y,z],
+              m%2?0x989660:0x757844,[.21,.21,1.12,.96])
+          }
+        }
+      }
       const clerestory=i===9||i===10
-      const isBay=i===14
-      const crown=(y:number)=>clerestory||isBay?y-1.12:y
-      if(glazing||isBay){
-        const emergency=i===5&&(j===1||j===2)
+      const crown=(y:number)=>clerestory?y-1.12:y
+      if(glazing){
         const low=emergency?.1:sill(u),high=emergency?.1:sill(v)
         ashlar.quad([u,-.28,f],[v,-.28,g],[v,high,g],[u,low,f],0xc7c0bd,[.42,.51,1.05,1])
         const p=(s:number,d:number,y:number,k:number):Point=>[s+(g-f)*k,y,d+(u-v)*k]
@@ -534,8 +607,7 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
         body.quad(p(u,f,low+.022,-.025),p(v,g,high+.022,-.025),p(v,g,high+.022,.025),p(u,f,low+.022,.025),iron)
         if(emergency){
           const q=(t:number,y:number):Point=>[u+(v-u)*t,y,f+(g-f)*t+.051]
-          const back=(t:number,y:number):Point=>[u+(v-u)*t,y,f+(g-f)*t-.006]
-          body.quad(back(0,.1),back(1,.1),back(1,3.32),back(0,3.32),0x445661,[1.34,.66,.5,1.12])
+          window.quad(q(0,.1),q(1,.1),q(1,3.32),q(0,3.32),0x486778,[1.34,.66,.5,1.12])
           for(const [y,h] of [[.07,.11],[2.43,.17],[3.32,.08]]){
             body.quad(q(0,y),q(1,y),q(1,y+h),q(0,y+h),steel)
           }
@@ -570,7 +642,7 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
         const shade=(s:number)=>.73+2.42*Math.cos((s+20.04)*Math.PI/2.77)**6
         ashlar.quad([u,-.28,f],[v,-.28,g],[v,crown(k),g],[u,crown(h),f],0xbeb3a8,[.56,.54,shade(v),shade(u)])
       }
-      if(clerestory||isBay){
+      if(clerestory){
         window.quad([u,crown(h),f],[v,crown(k),g],[v,k,g],[u,h,f],glass)
         body.quad([u,crown(h)-.09,f],[v,crown(k)-.09,g],[v,crown(k),g],[u,crown(h),f],iron)
       }
@@ -723,7 +795,6 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
     return [x,z]
   }
   const up:PlanPoint=[dirX,dirZ]
-  signs.entrance({...sotkatieThreshold,point:sotkatieWorld([pinX,0,pinD-.32])},'A',true)
   sign([-8.17,2.583,-12.15],[-3.15,2.583,-12.15],.52,'turn')
   signs.face(plan(11.04,wcSide-.16),[bx,bz],2.79,2.22,.38,'wc')
   for(const h of [0,landing])for(const d of galleryCars)
@@ -848,7 +919,11 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
       for(const delta of [-.067,.067])box(a+delta,floor+h,liftWall+.038,.032,.031,.023,steel)
     }
     const left=(s:number,h:number):Point=>[s,floor+h,well-.047]
-    if(b>lower)grille.quad(left(Math.max(a,lower),.06),left(b,.06),left(b,high),left(Math.max(a,lower),high),0xf6f6ff,[.9,.97,1.39,1.18],1.3,4)
+    if(b>lower){
+      const start=Math.max(a,lower)
+      grille.quad(left(start,.06),left(b,.06),left(b,high),left(start,high),0xf6f6ff,[1.4,1.62,3.44,3.65],1.3,4)
+      for(const h of [.11,1.29,2.53,3.77])box((start+b)/2,floor+h,well-.052,b-start,.017,.024,steel)
+    }
     for(let j=0;j<4;j++){
       const z=liftWall+j*width/4,w=z+width/4,h=floor+high
       grille.quad([a,h,z],[b,h,z],[b,h,w],[a,h,w],0xb9b8ba,undefined,1.6,1.6)
@@ -860,17 +935,22 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
     box(liftMid,floor+high-.065,d,aisle,.055,.05,0xfffbe9)
   }
   for(const offset of [-.029,.029])box(liftMid,floor+.003,middle+offset,aisle,.004,.013,0x597362)
-  for(const h of [1.32,2.57])box((lower+liftToe)/2,floor+h,well-.05,liftToe-lower,.017,.024,0x9a9897)
   const fire=liftToe-3.26
   box(fire,floor+.05,well-.105,1.11,2.39,.082,steel)
   notice([fire-.54,floor+2.55,well-.325],[fire+.29,floor+2.55,well-.325],.264,'fire')
   box(fire,floor+.075,well-.16,1.02,2.31,.04,0x666569)
   box(fire+.37,floor+1.04,well-.22,.19,.037,.082,steel)
   box(fire-.12,floor+2.53,well-.18,.88,.304,.26,0xa62526)
-  box(fire-1.8,floor+.29,well-.233,.37,.617,.342,0x9c9b95)
-  box(fire-1.8,floor+.895,well-.233,.355,.021,.329,0x282828)
-  for(let i=0;i<5;i++)for(let j=0;j<4;j++)box(fire-1.934+j*.09,floor+.36+i*.1,well-.412,.056,.052,.013,0x363938)
-  box(liftToe,floor+2.93,middle,.16,high-2.93,width,0x787777)
+  steelBin(body,fire-1.8,floor,well-.24)
+  const cabinet=lower+1.85
+  box(cabinet,floor+.83,liftWall+.141,.455,.611,.241,0x3e4242)
+  notice([cabinet-.22,floor+.838,liftWall+.266],[cabinet+.22,floor+.838,liftWall+.266],.59,'aed')
+  box(cabinet-.16,floor+1.372,liftWall+.27,.061,.022,.021,0x93f1ba)
+  for(const z of [well-.087,liftWall+.085])for(let i=1;i<bays;i++){
+    const x=apronEnd+i*pitch
+    for(const y of [.35,1.32,2.51,3.72])box(x,floor+y,z,.032,.019,.019,steel)
+  }
+  box(liftToe,floor+2.93,middle,.16,high-2.93,width,0xada99e)
   for(const z of [-1.04,0,1.04])box(liftToe-.081,floor+2.93,middle+z,.01,high-2.93,.017,0x474648)
   box(liftToe,floor+high-.082,middle,.21,.076,width,0x1d1b1b)
   box(lower,floor+4.08,doorMid,.16,.17,edge-well,iron)
@@ -891,7 +971,7 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
     const led=(d:number,t:number,h:number,color:number)=>{
       body.quad(panel(a,u+t,d),panel(b,v+t,d),panel(b,v+t+h,d),panel(a,u+t+h,d),color)
     }
-    const luminosity=.75+.21*Math.cos(.83*a)
+    const luminosity=.62+.17*Math.cos(.83*a)
     for(const [d,r] of [[well,-3.6],[1.8,edge]]){
       body.quad(panel(a,u-.085,d),panel(b,v-.085,d),panel(b,v-.085,r),panel(a,u-.085,r),0x60676b)
     }
@@ -901,11 +981,11 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
       body.quad(panel(a,glassTop(a)),panel(b,glassTop(b)),panel(b,y(b)),panel(a,y(a)),0x26374d)
     }else body.quad(panel(a,u-.3,well+.042),panel(b,v-.3,well+.042),panel(b,y(b),well+.042),panel(a,y(a),well+.042),0x6a8291)
     water.quad(panel(a,u-.21,well+.056),panel(b,v-.21,well+.056),panel(b,top(b),well+.056),panel(a,top(a),well+.056),
-      0xf3fbff,[1.25,1.13,luminosity*.78,luminosity])
+      [0xffe6b9,0xffe6b9,0xf3fbff,0xf3fbff],[1.72,1.59,luminosity*.93,luminosity])
     const lowerLight=b<=-36
     const wall=lowerLight?body:ashlar
     wall.quad(panel(a,u-.3,edge),panel(b,v-.3,edge),panel(b,top(b),edge),panel(a,top(a),edge),
-      lowerLight?0xc2c3c6:0xbcb2b0,lowerLight?[.89,1,1.21,1.1]:[.67,.84,1.04,.89])
+      lowerLight?0xb1afb0:0xc2b6ab,lowerLight?[.65,.66,.49,.42]:[.87,1.07,.62,.56])
     if(a>=opening&&b<=upper){
       const h=(s:number)=>3.42*(s-opening)/(upper-opening)
       water.quad(panel(a,0,well+.056),panel(b,0,well+.056),panel(b,h(b),well+.056),panel(a,h(a),well+.056),0xe6f6ff)
@@ -938,10 +1018,10 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
         const d=well+t*(edge-well)
         return [s,ridge(s,d),d]
       }
-      const light=(s:number,t:number)=>.56+.64*t+.04*Math.cos(3*s)
+      const light=(s:number,t:number)=>.48+.38*t+.04*Math.cos(3*s)
       for(let j=0;j<6;j++){
         const d=j/6,e=d+1/6
-        const shade=b<=-42&&j>1?0xd4d3d5:b<=-36&&j>3?0x9a9a9d:0x16161b
+        const shade=b<=-42&&j>1?0x999596:b<=-36&&j>3?0x68676a:0x16161b
         const batch=b<=-51?grille:body
         batch.quad(p(a,d),p(b,d),p(b,e),p(a,e),shade,[light(a,d),light(b,d),light(b,e),light(a,e)])
         if(b<=-51&&j%2===0)led(well+(d+e)*.5*(edge-well),roofY(a)-u+.74*Math.sin((d+e)*Math.PI*.5)*Math.min(1,(a-lower)/4)-.09,.041,0xfffdfb)
@@ -1020,7 +1100,7 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
     entrance:sotkatieDoor,station:koivusaariStation,label:'A',
     departureScreens:[{...display(-11.15),connections:sotkatieConnections},{...display(-9.43),amber:true}],
     surfaceKey:'12-0',streetStart:sotkatiePavement,streetName:'Sotkatie 11',
-    facadeHalfWidth:1.37,pavementApron:.78,replaces:[sotkatieShell],
+    facadeHalfWidth:1.37,pavementApron:.78,replaces:[sotkatieShell],fitTile:fitSotkatieYard,
     contains:at=>sotkatieContains(at)||lifts.some(l=>l.contains(at)),terrainCut:sotkatieTerrainCut,seaCut:sotkatieSeaCut,
     blocksNativePlatformAt(at){
       const [s,,d]=sotkatieLocal(at)
