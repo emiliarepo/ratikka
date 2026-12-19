@@ -1,5 +1,5 @@
 import type {Group} from 'three'
-import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
+import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {paint,signPanels,polished} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 
@@ -13,6 +13,17 @@ export const sotkatieConnections=[
 
 function notices(world:(q:Point)=>Point){
   const sheet=typeof document==='undefined'?undefined:paint(1024,736,c=>{
+    c.fillStyle='#aba9a4';c.fillRect(394,642,88,88)
+    c.save()
+    c.beginPath();c.arc(438,686,43,0,Math.PI*2);c.clip()
+    signSymbol(c,'lift',395,643,86)
+    c.restore()
+    c.fillStyle='#252828';c.fillRect(901,558,120,164)
+    c.fillStyle='#f9fbff';c.font='bold 34px Arial';c.textAlign='center'
+    fitText(c,'AED',961,697,101)
+    c.beginPath();c.arc(943,607,25,0,Math.PI*2);c.arc(979,607,25,0,Math.PI*2);c.fill()
+    c.beginPath();c.moveTo(922,620);c.lineTo(961,658);c.lineTo(1000,620);c.fill()
+    c.fillStyle='#252828';c.font='bold 56px Arial';fitText(c,'ϟ',961,631,29)
     c.fillStyle='#007ac9';c.fillRect(776,0,248,555)
     c.fillStyle='white';c.textAlign='center';c.textBaseline='middle'
     for(const [i,title] of ['Liput','Biljetter','Tickets'].entries()){
@@ -71,7 +82,7 @@ function notices(world:(q:Point)=>Point){
   })
   const paper=new Batch(world,sheet)
   const cuts={machine:[778,2,244,551],map:[2,2,764,532],fire:[2,550,245,80],floor:[2,646,364,86],
-    wc:[257,550,207,80],wcReturn:[686,558,207,78],escape:[494,550,164,80]}
+    wc:[257,550,207,80],wcReturn:[686,558,207,78],escape:[494,550,164,80],aed:[903,560,116,160],pair:[395,643,86,86]}
   function face(a:Point,b:Point,h:number,kind:keyof typeof cuts){
     const [x,y,w,height]=cuts[kind]
     const top=([x,y,z]:Point):Point=>kind==='floor'?[x-h,y,z]:[x,y+h,z]
@@ -98,19 +109,20 @@ function pattern(surface:'water'|'gneiss'|'floor'){
       if(water){
         const tide=6*v+u+.29*Math.sin(7*u+v)+.17*vein+.81*curl
         const a=.43*Math.cos(tide)+.23*Math.sin(tide*3)+.21*vein+.27*curl
-        const value=Math.floor(2*Math.min(2,Math.max(0,1+a)))/4
-        const glow=17*Math.cos(u-2*v)+6*Math.sin(4*v)
-        im.data[i]=238-132*value+glow
-        im.data[i+1]=246-86*value+glow
-        im.data[i+2]=252-42*value+glow
+        const spray=(rand()-.5)*.49+.12*Math.sin(37*u+16*v+9*curl)
+        const value=Math.min(1,Math.max(0,.76*(a+spray-.23)))
+        const glow=12*Math.cos(u-2*v)+4*Math.sin(4*v)
+        im.data[i]=209-82*value+glow
+        im.data[i+1]=226-56*value+glow
+        im.data[i+2]=228-27*value+glow
       }else{
         const col=(x+(y%128<64?64:0))%512
         const joint=col%128<1||y%64<1
         const striae=10*Math.sin(48*v+4*u+8*vein)+9*Math.cos(21*v+7*curl)
         const sparkle=(rand()-.5)*38+17*cells[(col>>7)+4*(y>>6)]
         const a=Math.max(0,wall?vein-.45:Math.abs(vein+.6*curl)-1.48)
-        const tone=joint?wall?39:42:wall?65+striae*.49+sparkle+3*a:71+striae*.38+sparkle*.49+3*curl+1.7*vein
-        im.data[i]=tone+(wall?17:11)*a+(wall?10:7)
+        const tone=joint?39:wall?65+striae*.49+sparkle+3*a:63+striae*.43+sparkle*.49+3*curl+2.3*vein
+        im.data[i]=tone+(wall?12:19)*a+(wall?8:9)
         im.data[i+1]=tone+6*a+1
         im.data[i+2]=tone+(wall?4:-3)
       }
@@ -125,7 +137,7 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
   const floor=pattern('floor'),wall=pattern('gneiss'),wave=pattern('water')
   const paving=new Batch(world,floor,undefined,([s,y,d])=>[d/4.2,s/3.6+(y===aisle.landing?16:0)])
   const stone=new Batch(world,wall,undefined,([s,y,d])=>[(s+d)/3.3,y/3.3])
-  const water=new Batch(world,wave,undefined,([s,y])=>[s/6.3,y/4.4])
+  const water=new Batch(world,wave,undefined,([s,y])=>[s/10.8,(y-s*.56)/3.43])
   const screen=typeof document==='undefined'?undefined:paint(256,256,c=>{
     c.fillStyle='#484642';c.fillRect(0,0,256,256)
     c.fillStyle='#141216'
@@ -145,6 +157,7 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
   type Plate='landing'|'exit'|'lift'|'pair'|'street'|'fare'|'bank'|'turn'|'left'|'door'
   const directions=signPanels<Plate>((c,row,h)=>{
     const half=h/2
+    if(row==='street')return hallStrip(c,0,h,'Koivusaari','Björkholmen','A')
     if(row==='fare'){
       c.fillStyle='#005488';c.fillRect(0,0,1024,h)
       c.fillStyle='#fff'
@@ -154,7 +167,7 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
       return
     }
     c.fillStyle='#f9fbff';c.fillRect(0,0,1024,h)
-    stationName(c,0,half,'Koivusaari','Björkholmen',1024,1024/half,row==='street')
+    stationName(c,0,half,'Koivusaari','Björkholmen',1024,1024/half)
     if(row==='pair'){
       c.fillStyle='#484a47';c.fillRect(0,half,1024,half)
       for(const x of [18,1024-18-5*half]){
@@ -182,7 +195,7 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
         signSymbol(c,'escapeUp',1024-h,half,half)
         signSymbol(c,'escape',1024-half,half,half)
       }
-    }else if(row!=='street'){
+    }else{
       const icons=[row==='turn'?'→':row==='left'?'←':'↑','M'] as const
       icons.forEach((v,j)=>signSymbol(c,v,j*half,half,half))
       const x=icons.length*half+22
@@ -244,11 +257,11 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
       vec2 reflected = p+ray*(2.62+noise*.32);
       float liftSign = (1.-smoothstep(.05,.81,abs(reflected.x-(${(aisle.upper+.29).toFixed(2)}))))*(1.-smoothstep(1.7,2.34,abs(reflected.y+5.76)));
       float wallSign = (1.-smoothstep(.04,.54,abs(reflected.y+12.07)))*(1.-smoothstep(2.34,2.75,abs(reflected.x+5.66)));
-      outgoingLight *= .62+1.23*covered;
-      outgoingLight += vec3(.028,.045,.086)*seaLight+vec3(.074,.086,.099)*sun;
+      outgoingLight *= .65+.71*covered;
+      outgoingLight += vec3(.019,.028,.046)*seaLight+vec3(.079,.067,.041)*sun;
       outgoingLight += vec3(.14,.117,.072)*(pool+spot*.52);
       outgoingLight += shine*(.39+noise)*(vec3(.23,.39,.66)*glass+vec3(.89,.82,.59)*lamps+vec3(.63,.58,.49)*entry);
-      outgoingLight += vec3(.11,.14,.18)*shine*metal;
+      outgoingLight += vec3(.18,.18,.16)*shine*metal;
       outgoingLight += .145*shine*vec3(1.,.51,.44)*(liftSign+wallSign);
       outgoingLight *= (.19+.81*shade)*mix(.39+.17*dots,1.,shadow);
     `)
@@ -272,7 +285,7 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
       outgoingLight += visible*(.28*light+vec3(.11,.11,.08));
       outgoingLight *= .8+.19*smoothstep(.04,.74,${wall?'min(p.y,3.96-p.y)':'min(p.y+7.84,-3.68-p.y)'});
       float edge = smoothstep(.0,.6,abs(lateral-2.08));
-      outgoingLight = outgoingLight * (.92-factor*fade*strip)+factor*fade*fascia*(.45+.22*edge);
+      outgoingLight = outgoingLight * (.92-factor*fade*strip)+factor*fade*fascia*(.38+.24*edge);
     `)
     const frosted=polished(cabinet,group,axis,`
       vec2 p = vMapUv*vec2(1.225,2.79)-vec2(12.19,0.);
