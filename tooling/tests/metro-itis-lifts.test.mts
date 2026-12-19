@@ -73,6 +73,22 @@ test('all four Itäkeskus cars can be called from the hall, ridden to their own 
   }finally{street();h.dispose();deck()}
 })
 
+test('all four WC doors have a clear approach and stop the walker before the enclosure',async()=>{
+  const group=new Group(),hall=buildItisHalls(group,'light')
+  const deck=buildItisPlatforms(group,'light',(await publishedEastDock()).fit.itis)
+  try{
+    const mesh=eastMeshProbe(group,hall.dynamic)
+    for(const [x,y,z,dx,dz] of [[-21.42,streetY,15.16,0,1],[-15.27,platformY,4.44,1,0],
+        [-11.94,platformY,18.04,0,1],[-39.86,platformY,20.33,0,1]]){
+      const step=(d:number)=>itisWorld([x-dx*d,y,z-dz*d])
+      const front=step(.51)
+      assert.ok(mesh.contact(front,front[0],front[2]))
+      assert.ok(!mesh.body(step(1.12),front),String(x))
+      assert.ok(mesh.body(front,step(-.21)),String(x))
+    }
+  }finally{hall.dispose();deck()}
+})
+
 test('the C escalator carries a stationary passenger up and the outside D belt carries one down',()=>{
   const group=new Group(),h=buildItisHalls(group,'light')
   try{

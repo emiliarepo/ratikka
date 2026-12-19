@@ -379,11 +379,7 @@ test('A ownership cannot steal original B/C/D admission or walking exits, includ
 })
 
 test('old atlas art stays at the same Stage placement; positive A geometry selects only the observed +6.305m deck',()=>{
-  const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
-  const c={createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})}
-  const canvas={getContext:()=>new Proxy(c,{get:(o,k)=>Reflect.get(o,k)??(()=>{})})}
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>canvas}})
-  try {
+  withStationCanvas(()=>{
     const scene=new Scene(),landmarks=new Group(),atlas=easternAccessScene('light')
     scene.add(landmarks)
     landmarks.add(atlas.group)
@@ -421,10 +417,7 @@ test('old atlas art stays at the same Stage placement; positive A geometry selec
         assert.equal(observedItisADeck(path.landing,()=>true),undefined,path.key)
       }
     } finally {scout.dispose();atlas.dispose()}
-  } finally {
-    if(prior)Object.defineProperty(globalThis,'document',prior)
-    else Reflect.deleteProperty(globalThis,'document')
-  }
+  })
 })
 
 import {Route} from '../web/core/route.js'
@@ -488,12 +481,7 @@ import {nativeEastPilotSlot} from '../web/metro/east-access/pilot-slot.js'
 import {itisAExitGate,fitsItisWestLeg} from '../web/metro/itakeskus/a-dispatch.js'
 
 test('finite western exit admits both A and B banks at 15/60 Hz, preserving C/D legacy motion',()=>{
-  const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
-  const context={createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})}
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({
-    getContext:()=>new Proxy(context,{get:(o,k)=>Reflect.get(o,k)??(()=>{})})})
-  }})
-  try {
+  withStationCanvas(()=>{
     for(const quality of ['light','high'] as const){
     const atlas=easternAccessScene(quality), contact=atlas.walker('1000111')
     assert.ok(contact)
@@ -537,19 +525,11 @@ test('finite western exit admits both A and B banks at 15/60 Hz, preserving C/D 
       }
     }finally{atlas.dispose()}
     }
-  }finally{
-    if(prior)Object.defineProperty(globalThis,'document',prior)
-    else Reflect.deleteProperty(globalThis,'document')
-  }
+  })
 })
 
 test('B can only own its exact raised original stage sill, never A, other floors or a cloned atlas',()=>{
-  const prev=Object.getOwnPropertyDescriptor(globalThis,'document')
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({
-    getContext:()=>new Proxy({}, {get:(_t,k)=>k==='createLinearGradient'||k==='createRadialGradient'?
-      ()=>({addColorStop(){}}):()=>{}})
-  })}})
-  const scene=new Scene(),wrong=new Scene(),atlas=easternAccessScene('light')
+  const scene=new Scene(),wrong=new Scene(),atlas=withStationCanvas(()=>easternAccessScene('light'))
   try {
     scene.add(atlas.group)
     const b=eastRoutes().find(x=>x.key==='Itis B'&&x.deck===0)!
@@ -583,8 +563,6 @@ test('B can only own its exact raised original stage sill, never A, other floors
     assert.equal(itisARouteDecision({mount:own,target,motion:[pad(.12),pad(-.12)]}).kind,'untouched')
   }finally{
     atlas.dispose()
-    if(prev)Object.defineProperty(globalThis,'document',prev)
-    else Reflect.deleteProperty(globalThis,'document')
   }
 })
 
@@ -610,12 +588,7 @@ test('exact original Ground supports the public raised forecourt route to B and 
     assert.equal(sha(file),inventory[p],p)
     return JSON.parse((file[0]===31?gunzipSync(file):file).toString())
   }
-  const prev=Object.getOwnPropertyDescriptor(globalThis,'document')
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({
-    getContext:()=>new Proxy({}, {get:(_t,k)=>k==='createLinearGradient'||k==='createRadialGradient'?
-      ()=>({addColorStop(){}}):()=>{}})
-  })}})
-  const atlas=easternAccessScene('light')
+  const atlas=withStationCanvas(()=>easternAccessScene('light'))
   try {
     const g=new Ground(decoded('city.json'),decoded('paths.rc')),witness=itisStreetRoute('B').map(itisWorld)
     for(const k of new Set(witness.map(([x,,z])=>cellKey(x,z))))g.tiles.set(k,hydrate(decoded('tiles/'+k+'.rc')))
@@ -646,8 +619,6 @@ test('exact original Ground supports the public raised forecourt route to B and 
     console.log(steps,'actual archived Ground movement ticks through B bus forecourt')
   }finally{
     atlas.dispose()
-    if(prev)Object.defineProperty(globalThis,'document',prev)
-    else Reflect.deleteProperty(globalThis,'document')
   }
 })
 

@@ -6,6 +6,7 @@ import {concourseSigns} from '../access/concourse-signs.js'
 import {createLiftCar} from '../access/lift-car.js'
 import {passage,section,inPassage,passageFloor,passageCarry,passageEscalators} from '../access/passage.js'
 import type {StationContact} from '../access/walk-surface.js'
+import type {DepartureScreen} from '../access/street-portal.js'
 import {banks,lifts,liftDepth,liftWidth,liftOpening,itisLocal,doors,footprints,itisMallSides,itisWorld,itisYaw,platformY,streetY,ceilingY,escalatorWidth,wellStart,type Bank,type XY} from './layout.js'
 
 const red=0x9e2521,trim=0x342c28,iron=0x4a4b49,silver=0x8e9694,warm=0xffeed4
@@ -16,7 +17,27 @@ const zones=['west','east','mall'] as const
 const bankList=Object.values(banks)
 const y=streetY
 const ticketMachines=[[-36.83,6.1],[-36.83,14.18],[97.65,-1.69]]
-const directions=[[-10.87,7.36,1,-1],[-10.87,14.61,2,-1],[88.38,.68,4,1],[84.74,19.77,5,1]] as const
+const kioskFront=-38.93
+const directions=[[-10.1,8.48,1,-1],[-10.1,14.14,2,-1],[88.38,.88,4,1],[84.74,19.94,5,1],
+  [99.05,1.52,4,1],[99.05,20.06,5,1]] as const
+const bearing=Math.PI/2-itisYaw
+export const itisDepartureScreens:readonly DepartureScreen[]=[
+  {at:itisWorld([-9.66,y+2.32,3.98]),bearing,width:1.28,roof:y+3.72,amber:true,direction:1},
+  {at:itisWorld([-9.66,y+2.32,18.42]),bearing,width:1.28,roof:y+3.72,amber:true,direction:0},
+  {at:itisWorld([106.41,y+2.16,15.032]),bearing:Math.PI-itisYaw-.013,width:.96,wall:true,amber:true,direction:0},
+  {at:itisWorld([-33.99,y+2.26,10.06]),bearing:bearing-.13,width:1.41,roof:y+3.55,connections:[
+    ['80','Herttoniemi','15'],['82','Herttoniemi','15'],['92','Myllypuro','12'],
+    ['97','Mellunmäki','16'],['98','Rastila','14'],['500','Munkkivuori','13'],
+    ['805','Myllypuro','17'],['90A','Rautatientori','41'],['90N','Rautatientori','41'],
+    ['96N','Rautatientori','41'],
+  ]},
+  {at:itisWorld([-33.99,y+2.26,8.52]),bearing:bearing+.13,width:1.41,roof:y+3.55,connections:[
+    ['54','Pitäjänmäki','25'],['94','Kontulankaari','22'],['95','Keinutie','22'],
+    ['554','Westendinasema','25'],['561','Kivistö','26'],['562','Lentoasema','26'],
+    ['831','Landbo','21'],['841','Nikkilä','21'],['842','Eriksnäs','21'],
+    ['843','Kalkkiranta','21'],['844','Taasjärvi','21'],
+  ]},
+]
 
 export function windowBatch(){
   const data:number[]=[],tints:number[]=[]
@@ -76,16 +97,20 @@ function floor(b:Batch,z:Zone){
       const lo=xs[i-1],hi=xs[i],near=zs[j-1],far=zs[j]
       const x=(lo+hi)*.5,t=(near+far)*.5
       if(holes.some(([u,v,f,n])=>u<x&&x<v&&f<t&&t<n))continue
-      const tint=z==='mall'?0xbebab1:0xd0c8b7
-      paving(b,y,lo,hi,near,far,tint,.49,(x,t)=>{
-        const edge=Math.min(r-t,t-l),sun=Math.max(0,1-edge*.21)
-        const bars=Math.cos((x-t*.55)*Math.PI/2.48)**16
-        const vestibule=z==='west'&&x<-29
-        const beam=Math.cos((x-.48*t+5)*.51)**30
-        const skylight=z==='west'&&x>-20&&x<-9?beam:0
-        const post=Math.min(1,lifts.reduce((g,p)=>Math.min(g,Math.hypot(x-p.x,t-p.z)*.57),1))
-        return (.89+.086*Math.sin(x*.45+t*.28)+sun*(.95-bars*.93)+.19*Math.sin(t*1.3)**8+
-          .88*skylight)*(vestibule?.82:1)*(.51+.49*post)*(.61+.39*Math.min(1,edge*2))
+      const west=z==='west',mall=z==='mall',vestibule=west&&x<-29.68
+      paving(b,y,lo,hi,near,far,mall?0xc2bcb2:0xc9c5ba,.44,(x,t)=>{
+        const edge=Math.min(r-t,t-l)
+        const glass=mall?t-l:edge,sun=Math.max(0,1-glass*.23)
+        const bars=Math.cos((x-.44*t)*Math.PI/1.76)**12
+        const bulbs=Math.cos((x-.95)*Math.PI/3.02)**4*Math.cos((t-18.3)*Math.PI/3.4)**4
+        const skylight=west&&Math.abs(x-.42*(t-10.3)+13)<.82?1.54*(1-Math.cos(t*Math.PI/1.17)**6):0
+        const occlusion=lifts.reduce((d,p)=>Math.min(d,Math.hypot(x-p.x,t-p.z)-1),1.45)
+        const light=vestibule?.96+.11*Math.cos(t*2):.76+sun*(mall?.38:1.16)*(1-.83*bars)+skylight
+        const wc=toilets[0]
+        const recess=west?Math.min(1,Math.hypot(Math.max(0,Math.abs(x-wc.x)-1.21),
+          Math.max(0,wc.z-t,t-wc.z-2.41)),Math.hypot(x+9.26,Math.max(0,Math.abs(t-11.31)-5.13))):1
+        return (light+(mall?.37*bulbs:.07*Math.cos(2*x)))*(.45+.38*occlusion)*
+          (.58+.42*Math.min(1,edge*2))*(.47+.53*recess)
       })
       b.box(x,y-.23,t,hi-lo,.223,far-near,0x948f82)
     }
@@ -127,6 +152,7 @@ function facade(b:Batch,g:Windows,zone:Zone){
       const [x,,z]=at(s,0)
       b.box(x,lo,z,r,hi-lo,r,trim)
     }
+    if(zone==='west')panel(0,len,y-.39,y-.012,0x775e53)
     const cut=[0,len,...(center>0?[center-1.42,center+1.42]:[])].sort((u,v)=>u-v)
     for(let j=1;j<cut.length;j++){
       const lo=cut[j-1],hi=cut[j],mid=(lo+hi)/2
@@ -139,6 +165,10 @@ function facade(b:Batch,g:Windows,zone:Zone){
           g.add(at(u,y+.045),at(v,y+.045),at(v,y+2.52),at(u,y+2.52),0x6a8e97)
           panel(u,v,y+.06,y+.218,iron)
           panel(u,v,y+2.46,y+2.52,silver)
+          for(const d of [-.062,.062]){
+            panel(u+k*.071,u+k*.099,y+.8,y+1.43,0xc3c6c6,d)
+            for(const h of [.84,1.37])panel(u+k*.069,u+k*.178,y+h,y+h+.031,trim,d)
+          }
           stud(u,y+.043,y+2.54,.064)
         }
         stud(lo,y,wallTop,.12);stud(hi,y,wallTop,.12)
@@ -150,19 +180,19 @@ function facade(b:Batch,g:Windows,zone:Zone){
         // Western hall has alternating enamel service panels among the
         // larger clear panes. Itis-side link retains its blank mall wall.
         const mallWall=zone==='mall'&&a[1]===itisMallSides.mallZ&&e[1]===itisMallSides.mallZ
-        const opaque=zone==='west'&&(i===1||i===2&&j<11||i===7&&(j<3||j>9)||i===3||i===11)
+        const opaque=zone==='west'&&(i===1||i===2&&j<11||i===3||i===11)
         if(mallWall){
           panel(s,t,y,y+.12,0x6d6960)
-          panel(s,t,y+.12,y+1.79,white)
+          b.quad(at(s,y+.12),at(t,y+.12),at(t,y+1.79),at(s,y+1.79),white,[.63,.67,.91,1.04])
           panel(s,t,y+1.79,y+1.85,0xa9a397)
-          panel(s,t,y+1.85,wallTop-.072,0xe8e5da)
+          b.quad(at(s,y+1.85),at(t,y+1.85),at(t,wallTop-.072),at(s,wallTop-.072),
+            0xe8e5da,[1.03,.96,.78,1.12])
           panel(s,t,wallTop-.072,wallTop,0xaaa799)
-          stud(s,y,wallTop,.074)
+          panel(s,s+.046,y,wallTop,0x948f83,-.021)
+          panel(s+.046,s+.063,y,wallTop,0xf6f1e7,-.018)
           continue
         }
         panel(s,t,y,sill,zone==='mall'?0x464745:red)
-        panel(s,t,transom,transom+.063,trim)
-        panel(s,t,sill+.04,sill+.097,trim)
         panel(s,t,wallTop-.087,wallTop,zone==='west'?red:trim)
         if(opaque){
           for(let h=sill;h<wallTop-.08;h+=.482){
@@ -175,10 +205,19 @@ function facade(b:Batch,g:Windows,zone:Zone){
             }
           }
         }else{
+          panel(s,t,transom,transom+.063,trim)
+          panel(s,t,sill+.04,sill+.097,trim)
           g.add(at(s,sill),at(t,sill),at(t,wallTop-.061),at(s,wallTop-.061),zone==='mall'?0x6b899f:i%2===0?0x91aebb:0x98b7bf)
           panel(s,t,y+1.69,y+1.765,trim)
           panel(s,t,y+1.765,y+1.778,silver,.012)
-          g.add(at(s,sill+.16),at(t,y+1.287),at(t,y+1.48),at(s,sill+.353),0xb9c9d6)
+          if(zone!=='west'){
+            panel(s,t,y+.992,y+1.051,trim)
+            panel(s,t,y+1.052,y+1.066,silver,-.02)
+            g.add(at(s,sill),at(t,sill),at(t,y+1.002),at(s,y+1.002),0x355971)
+            g.add(at(s,y+2.867),at(t,y+2.867),at(t,wallTop-.061),at(s,wallTop-.061),0x456288)
+          }
+          g.add(at(s,sill+.13),at(t,y+1.07),at(t,y+1.23),at(s,sill+.29),0x6f91ad)
+          g.add(at(s,y+2.39),at(t,y+2.61),at(t,y+2.68),at(s,y+2.46),0xd6e8ed)
           panel(s,t,y+.26,y+.32,iron,.015)
         }
         stud(s,y,wallTop,.1)
@@ -221,23 +260,30 @@ function roof(b:Batch,g:Windows,zone:Zone,high:boolean){
   if(zone==='mall'){
     const [a,e,l,r]=[67.42,106.49,itisMallSides.glassZ,itisMallSides.mallZ]
     const strip=y+3.28,c=(l+r)/2
-    b.quad([a,strip,l],[e,strip,l],[e,strip,r],[a,strip,r],0xd0c8b7,[.91,1.02,1.08,.94])
+    b.quad([a,strip,l],[e,strip,l],[e,strip,r],[a,strip,r],0xbdb7ad,[.66,.82,.96,.77])
     if(high)for(let f=l+.14;f<r;f+=.133)
       b.quad([a,strip-.009,f],[e,strip-.009,f],[e,strip-.009,f+.011],[a,strip-.009,f+.011],0xada99c)
     for(let x=a+.44;x<e;x+=3.02){
       b.box(x,strip-.21,c,.079,.185,r-l,0xc0baac)
-      for(const t of [l+.079,r-.079])b.box(x,y+.021,t,.105,3.073,.106,0x625e58)
+      b.box(x,y+.021,l+.079,.105,3.073,.106,0x46484a)
+      b.box(x,y+.021,r-.079,.113,3.073,.128,0xbdb9b2)
+      if(x-.95>=a+.13)mallDownlight(b,x-.95,c,strip,high)
       for(const k of [-1,1]){
         // Two triangular roof brace bays read from either direction, set
         // next to (not inside) the existing transverse structural beam.
         const face=x+.116,span=c+k*2.7
-        const peak:Point=[face,strip-.033,c+k*1.51]
-        truss(b,[face,strip-.242,c+k*.20],peak,.022,0xaba698)
-        truss(b,peak,[face,strip-.242,span],.022,0xaba698)
+        const peak:Point=[face,strip-.029,c+k*1.51]
+        truss(b,[face,strip-.407,c+k*.20],peak,.022,0xddd8cd)
+        truss(b,peak,[face,strip-.407,span],.022,0xddd8cd)
+        b.box(face,strip-.435,c+k*1.45,.047,.058,2.52,0xcac5b9)
         // The first structural beam is near the end of the hall. Do
         // not hang a fitting beyond the retained roof at that end.
         if(x-.95>=a+.13)mallDownlight(b,x-.95,c+k*1.7,strip,high)
       }
+    }
+    for(const x of [81.02,90.08]){
+      b.box(x,y+2.794,c,.233,.423,r-l,0xc2bdb2)
+      for(const d of [-1,1])b.box(x,y+.096,c+d*3.411,.244,2.698,.227,d>0?0xc2bdb2:iron)
     }
     return
   }
@@ -275,22 +321,24 @@ function roof(b:Batch,g:Windows,zone:Zone,high:boolean){
   }
   const west=zone==='west',pitch=west?3.13:2.7
   for(let x=a+.82;x<e-.58;x+=pitch){
-    b.box(x,skin-.29,z,.068,.084,2*core,0xd1cabc)
+    const chord=skin-(west?.46:.32)
+    b.box(x,chord-.042,z,.088,.084,2*core,0xd1cabc)
     for(const k of [-1,1]){
       truss(b,[x,outer,z+k*half],[x,skin,z+k*core],.062,trim)
       b.box(x,y+3.03,z+k*half,.082,.23,.09,trim)
       for(let t=0;t<core-.7;t+=1.36){
         const edge=Math.min(t+1.36,core)
         const peak:Point=[x,skin-.035,z+k*(t+edge)/2]
-        truss(b,[x,skin-.25,z+k*t],peak,.023,0xd3cbbc)
-        truss(b,peak,[x,skin-.25,z+k*edge],.023,0xd3cbbc)
+        truss(b,[x,chord,z+k*t],peak,.023,0xd3cbbc)
+        truss(b,peak,[x,chord,z+k*edge],.023,0xd3cbbc)
       }
     }
     for(const d of west?[-6.3,-2.1,2.1,6.3]:[-2.2,0,2.2]){
-      const zz=z+d,low=skin-(west?.46:.64)
+      const zz=z+d,low=skin-(west?.70:.64)
       const width=west?2.36:1.55
       for(const s of [-1,1])b.box(x,low+.09,zz+s*width*.35,.016,skin-low-.09,.016,iron)
       b.box(x,low,zz,west?.21:.076,west?.132:.32,width,west?0xc9c5ba:0xa73429)
+      if(west)for(const k of [-1,1])b.box(x+k*.084,low-.021,zz,.027,.049,width,0x716d61)
       if(!west)b.box(x,low,zz-.034,1.58,.32,.068,0xa73429)
       b.quad([x-.039,low-.005,zz-width/2],[x+.039,low-.005,zz-width/2],
         [x+.039,low-.005,zz+width/2],[x-.039,low-.005,zz+width/2],warm,[1.55,1.55,1.55,1.55])
@@ -299,6 +347,19 @@ function roof(b:Batch,g:Windows,zone:Zone,high:boolean){
     }
   }
   for(const d of west?[-5.28,0,5.28]:[-1.28,1.28])b.box((a+e)/2,skin-.21,z+d,e-a,.13,.119,0xd1cabc)
+  if(west){
+    b.box(-9.66,skin-.51,11.31,.132,.125,15.46,0xbab5a8)
+    b.box(-18.75,skin-.568,11.31,21.88,.509,.143,0xada99c)
+    for(const t of [5.319,14.943]){
+      b.box(-34.22,y+3.098,t,9.23,.154,.147,trim)
+      g.add([-38.86,y+3.25,t],[-29.68,y+3.25,t],[-29.68,skin,t],[-38.86,skin,t],0x7697ab)
+      for(let x=-38.79;x<-29.6;x+=1.51){
+        b.box(x,y+3.25,t,.074,skin-y-3.25,.076,trim)
+        truss(b,[x,y+3.25,t],[x+.75,skin-.05,t],.035,0xbdb9aa)
+        truss(b,[x+.75,skin-.05,t],[x+1.51,y+3.25,t],.035,0xbdb9aa)
+      }
+    }
+  }
   if(west)for(const d of [-3.61,3.61]){
     for(let i=0;i<4;i++)b.box(-34.21,skin-.24,z+d+.092*i,12,.084,.086,i%2?0x8e8477:0xb8b1a3)
     for(const x of [-36.17,-32.74]){
@@ -444,10 +505,26 @@ function stair(b:Batch,slab:Batch,f:Bank){
   }
 }
 
-function kiosk(b:Batch,high:boolean){
-  const x=-45.1,z=9.79
-  b.box(x,y,z,4.76,2.83,6.41,red)
-  const face=x+2.4
+function kiosk(b:Batch,g:Windows,high:boolean){
+  const face=kioskFront-1.42,z=10.16
+  b.box(face-2.4,y,z,4.76,3.39,8.52,0x542b20)
+  b.box(kioskFront-.74,y+2.18,z,1.55,1.19,8.53,0x362a23)
+  b.box(kioskFront,y+2.45,z,.219,.578,2.79,0x123c63)
+  b.box(kioskFront,y+2.154,z,.18,.044,8.47,0xffe6ad)
+  b.box(kioskFront-.73,y,z,1.52,.083,8.49,trim)
+  for(const k of [-1,1])b.box(kioskFront-.73,y+.08,z+k*4.08,1.54,2.1,.327,red)
+  for(let i=-3;i<=3;i++){
+    const u=z+i*1.12
+    g.add([kioskFront,y+.08,u-.56],[kioskFront,y+.08,u+.56],[kioskFront,y+2.16,u+.56],[kioskFront,y+2.16,u-.56],0x769ca7)
+    b.box(kioskFront,y,u-.56,.077,2.17,.063,trim)
+    b.box(kioskFront,y+.91,u,.069,.056,1.119,trim)
+    if(Math.abs(i)!==1)continue
+    b.box(face+.95,y+.091,u,.66,.763,1.09,0xb2783e)
+    b.box(face+.95,y+.854,u,.703,.087,1.101,0xd4be9e)
+    b.box(face+.86,y+1.831,u,.017,.408,.017,trim)
+    b.box(face+.86,y+1.626,u,.29,.232,.298,0xf5b858)
+    b.box(face+.86,y+1.604,u,.26,.027,.275,0xffeac4)
+  }
   b.box(face,y+.41,z,.064,1.95,6.22,0x524634)
   b.box(face+.022,y+2.46,z,.082,.24,6.22,0x123c63)
   for(let i=-2;i<=2;i++){
@@ -458,9 +535,12 @@ function kiosk(b:Batch,high:boolean){
     for(let j=0;j<4;j++){
       const h=y+.63+j*.37
       b.box(face+.132,h,p,.14,.037,1.073,white)
-      for(let k=0;k<(high?6:3);k++)
-        b.box(face+.194,h+.05,p-.47+k*(high?.174:.365),.121,.13+.03*((i+j+k+3)%3),.12,
-          [0xca8e41,0x898662,0x615e5d,0xc5c5b0,0x995640][(i+j+k+5)%5])
+      for(let k=0;k<(high?6:3);k++){
+        const t=p-.47+k*(high?.174:.365)
+        b.box(face+.194,h+.05,t,.121,.13+.046*((i+j+k+3)%3),.12,
+          [0xf4922b,0x81934f,0xa33727,0xd7d8c8,0x40759f][(i+j+k+5)%5])
+        if(high)b.box(face+.256,h+.114,t,.013,.046,.098,0xffe2b9)
+      }
     }
   }
 }
@@ -468,9 +548,11 @@ function kiosk(b:Batch,high:boolean){
 function plazaScreen(b:Batch,g:Windows,high:boolean){
   const x=105.31,l=-2.4,r=4.96,h=y+7.13
   for(const [a,e,base] of [[l,-.48,y],[2.43,r,y],[-.48,2.43,y+3.06]]){
-    g.add([x,base,a],[x,base,e],[x,h,e],[x,h,a],0xcd482e)
+    g.add([x,base,a],[x,base,e],[x,h,e],[x,h,a],0x9f4b39)
     for(let i=base+.05;i<h;i+=high?.061:.123)b.quad(
-      [x+.018,i,a],[x+.018,i,e],[x+.018,i+.02,e],[x+.018,i+.02,a],0xae3b2e)
+      [x+.018,i,a],[x+.018,i,e],[x+.018,i+.011,e],[x+.018,i+.011,a],0x91352c)
+    if(high)for(let t=a+.055;t<e;t+=.106)b.quad(
+      [x+.012,base,t],[x+.012,base,t+.012],[x+.012,h,t+.012],[x+.012,h,t],0x743228)
     for(const z of [a,e])b.box(x,base,z,.21,h-base,.074,red)
     b.box(x,base,a+(e-a)/2,.33,.071,e-a,red)
   }
@@ -484,24 +566,89 @@ function plazaScreen(b:Batch,g:Windows,high:boolean){
   const m=1.28
   for(const k of [-1,1]){
     const a=m+k*2.82
-    b.box(x+.069,y+.36,a,.14,h-y-.36,.151,0xe9dfca)
-    truss(b,[x+.06,h,a],[x+.06,y+3.18,m],.097,0xd9d3c7)
+    b.box(x-.126,y+.36,a,.082,h-y-.36,.087,red)
+    truss(b,[x-.113,h,a],[x-.113,y+3.18,m],.034,red)
     b.box(x-.03,y,.96+k*1.52,.49,3.04,.159,trim)
+    b.box(x-.008,h-.37,m+k*3.77,.075,.069,.72,iron)
+    b.box(x-.008,h-.514,m+k*4.029,.184,.181,.166,0xb7bbb8)
+    b.box(x+.037,h-.576,m+k*4.029,.118,.074,.124,trim)
+    b.box(x+.31,y-.16,.96+k*1.738,.32,1.023,.337,0x354241)
+    b.box(x+.31,y+.856,.96+k*1.738,.353,.054,.375,0x596460)
+    b.box(x+.31,y+.912,.96+k*1.738,.298,.012,.302,0x262524)
   }
   b.box(x-.038,y+2.55,.96,.49,.5,3.12,trim)
+}
+
+const toilets=[
+  {x:-21.42,z:15.16,base:y,across:false,accessible:true},
+  {x:-15.27,z:4.44,base:platformY,across:true,accessible:false},
+  {x:-11.94,z:18.04,base:platformY,across:false,accessible:false},
+  {x:-39.86,z:20.33,base:platformY,across:false,accessible:false},
+]
+
+function toilet(b:Batch,{x,z,base,across,accessible}:typeof toilets[number]){
+  const width=accessible?2.54:1.75,depth=accessible?2.41:1.95
+  const steel=0x9ca6a8
+  function box(u:number,h:number,d:number,w:number,rise:number,length:number,c:number){
+    if(across)b.box(x-d,base+h,z+u,length,rise,w,c)
+    else b.box(x-u,base+h,z-d,w,rise,length,c)
+  }
+  box(0,0,-depth/2,width,2.77,depth,accessible?red:0x695a4c)
+  box(0,.012,.009,width,.139,.028,iron)
+  box(0,2.77,-depth/2,width+.045,.074,depth+.045,trim)
+  box(0,.014,.026,1.26,2.23,.064,trim)
+  box(0,.029,.065,1.09,2.155,.052,0xb2bbbb)
+  for(const k of [-1,1]){
+    box(k*.595,.028,.078,.073,2.203,.048,steel)
+    box(k*(width/2-.022),.009,.019,.064,2.755,.066,iron)
+  }
+  box(0,.062,.1,1.05,.215,.012,0x737c7e)
+  box(0,2.147,.11,1.17,.029,.067,warm)
+  box(0,1.36,.1,.475,.25,.015,iron)
+  box(.421,.81,.149,.034,.436,.034,0xe3e5e3)
+  for(const h of [.84,1.17])box(.421,h,.13,.033,.031,.083,steel)
+  box(.729,.86,.066,.136,.398,.098,0x283338)
+  box(.729,1.131,.12,.064,.046,.023,0x4ce69a)
+  box(.729,.976,.12,.077,.068,.017,steel)
+  if(accessible){
+    box(0,2.29,.082,2.232,.354,.08,iron)
+    for(const k of [-1,1]){
+      box(k*width/2,0,-depth/2,.055,.16,depth,trim)
+      for(const h of [.46,.94,1.42,1.9,2.38])box(k*width/2,h,-depth/2,.04,.027,depth,trim)
+      box(k*width/2,0,-depth/2,.036,2.78,.036,trim)
+    }
+  }else box(0,2.334,.373,.033,.307,.75,0x243035)
+}
+
+function safetyPost(b:Batch,x:number,z:number){
+  const rim=(i:number,h:number,r:number):Point=>[x+r*Math.cos(i*Math.PI/6),y+h,z+r*Math.sin(i*Math.PI/6)]
+  for(let i=0;i<12;i++){
+    const tone=[0xc3c2b9,0x67696b,0x9ba09d,0xcacbc6,0xa5aaa7,0x707877][i%6]
+    b.quad(rim(i,0,.056),rim(i+1,0,.056),rim(i+1,1.165,.056),rim(i,1.165,.056),tone,[.58,.65,1,1])
+    for(const [h,r,n,c] of [[.008,.067,.017,iron],[1.08,.058,.06,0xb07638]])
+      b.quad(rim(i,h,r),rim(i+1,h,r),rim(i+1,h+n,r),rim(i,h+n,r),c)
+    if(i<6)b.quad(rim(i,1.166,.056),rim(i+1,1.166,.056),rim(11-i,1.166,.056),rim(12-i,1.166,.056),silver)
+  }
+  for(const [h,c] of [[.603,red],[.674,0x007ab5],[.745,red],[.816,0x007ab5],[.927,0xff2164],[1.018,iron]]){
+    const disc=(j:number):Point=>[x+.057,y+h+.031*Math.sin(j*Math.PI/6),z+.031*Math.cos(j*Math.PI/6)]
+    for(let i=0;i<6;i++)b.quad(disc(i),disc(i+1),disc(11-i),disc(12-i),c)
+  }
+  for(const h of [.603,.745,.927])b.box(x+.058,y+h-.004,z,.003,.008,.043,warm)
 }
 
 function fixtures(b:Batch,g:Windows){
   for(const [x,z] of directions){
     const sign=x<0?1:-1
-    b.box(x+sign*.057,y+2.291,z,.099,.48,4.76,0x26292a)
-    for(const k of [-1,1])b.box(x,y+2.756,z+k*1.72,.041,x===84.74?.5:1.4,.039,iron)
+    b.box(x+sign*.057,y+2.291,z,.099,.58,3.35,0x26292a)
+    for(const k of [-1,1])b.box(x,y+2.87,z+k*1.19,.041,x>0&&z>10?.41:1.31,.039,iron)
   }
   const steel=0x9ca5a8,ink=0x253343
+  for(const k of [-1,1])safetyPost(b,banks.eastE.top+.834,banks.eastE.z+k*banks.eastE.half/3)
   const screen=(x:number,z:number,k:number)=>{
-    b.box(x,y,z,.54,.046,.53,iron)
+    b.box(x,y,z,.34,.031,.33,iron)
     b.box(x,y,z,.106,1.27,.104,steel)
     b.box(x,y+.92,z,.27,.374,.266,0x186bae)
+    b.box(x,y+1.29,z,.281,.035,.28,ink)
     b.box(x+k*.14,y+1,z,.027,.24,.207,ink)
     b.box(x+k*.157,y+1.092,z,.015,.1,.152,0x6ac9ec)
     b.box(x+k*.159,y+.992,z,.013,.024,.18,0x54f0ab)
@@ -545,17 +692,22 @@ function fixtures(b:Batch,g:Windows){
     b.box(x+.45,y+1.093,z,.023,.34,.42,0x99d5ee)
     for(const h of [.72,.88])b.box(x+.424,y+h,z,.05,.058,.24,iron)
   }
-  for(const z of [8.52,10.06]){
-    b.box(-33.99,y+2.294,z,.132,.812,1.536,0x171922)
-    b.box(-33.99,y+3.1,z,.073,1.07,.064,iron)
-  }
+  b.box(-33.99,y+3.52,9.29,.21,.103,3.06,iron)
+  b.box(-33.99,y+3.62,9.29,.081,.56,.107,trim)
   for(const z of [5.53,14.78]){
     b.box(-34.53,y+.009,z+(z>10?-.79:.79),3.12,.01,1.174,0x302f2c)
     for(const k of [-1,1]){
       const x=-34.53+k*1.319
       b.box(x,y+.107,z,.039,2.185,.044,silver)
       b.box(x,y+.827,z+(z>10?-.089:.089),.054,.824,.057,silver)
+      const d=z>10?1:-1
+      const t=z+d*.19
+      b.box(x,y+.069,t,.579,.287,.093,0x585956)
+      b.box(x,y+2.11,t,.579,.162,.085,0x666869)
+      b.box(x-.28*k,y+.056,t,.067,2.208,.095,0x858e91)
+      for(const h of [.28,1.17,2.16])b.box(x-.28*k,y+h,t,.097,.097,.133,0xc0c7ca)
     }
+    b.box(-34.51,y+2.393,z+(z>10?.269:-.269),6.31,.629,.094,iron)
     b.box(-34.51,y+2.39,z,8.48,.67,.15,red)
     for(const x of [-38.45,-36.18,-32.84,-30.33])b.box(x,y,z,.13,2.4,.15,steel)
     b.box(-34.51,y+2.32,z,8.48,.067,.24,warm)
@@ -568,6 +720,7 @@ function fixtures(b:Batch,g:Windows){
   b.box(-29.42,y+2.46,10.56,.161,.68,8.83,trim)
   for(const h of [2.351,3.147])b.box(-29.42,y+h,10.56,.178,.1,8.91,red)
   for(const z of [6.61,10.53,14.54])b.box(-29.42,y+3.25,z,.118,.92,.116,trim)
+  g.add([-29.42,y+3.24,6.61],[-29.42,y+3.24,14.54],[-29.42,y+4.16,14.54],[-29.42,y+4.16,6.61],0x81949a)
   for(const z of [7.08,11.33]){
     const x=-29.295,h=y+2.803
     b.box(x,h,z,.112,.279,.589,trim)
@@ -584,7 +737,7 @@ function fixtures(b:Batch,g:Windows){
     for(let i=0;i<28;i++)b.box(-30.17,y+.016,z-1.67+i*.123,.293,.013,.024,0xf6d379)
   }
   for(const z of [7.4,13.63]){
-    b.box(-38.52,y+.24,z,.48,2.1,2.26,red)
+    b.box(-38.52,y,z,.48,2.34,2.26,red)
     b.box(-38.26,y+.59,z,.084,1.56,2.05,0xf5ecd1)
     for(let i=0;i<5;i++){
       const d=z-.82+i*.406
@@ -592,24 +745,24 @@ function fixtures(b:Batch,g:Windows){
       for(let j=0;j<13;j++)b.box(-38.207,y+.71+j*.088,d,.031,.023,.34,j%5?0x9ca8a7:0x516a70)
     }
   }
-  for(const z of [5.92,16.75]){
-    b.box(-8.04,y+2.404,z,.18,.62,1.69,0x252a31)
-    b.box(-8.04,y+3.01,z,.061,1.16,.057,0x444645)
-    for(let i=0;i<4;i++){
-      const h=y+2.49+i*.13
-      for(const [offset,w] of [[-.64,.19],[-.13,.66],[.58,.31]])b.box(-8.14,h,z+offset,.021,.045,w,0xfcbb54)
-    }
-  }
   for(const z of [6.73,8.2,9.78,12.58,14.14]){
-    b.box(-29.42,y,z,.13,2.47,.128,steel)
+    b.box(-29.42,y,z,.13,2.47,.17,steel)
     b.box(-29.34,y+.68,z,.06,.91,.051,0xe5e4d7)
+    b.box(-29.32,y+.701,z,.023,.34,.077,0x525558)
+    b.box(-29.307,y+1.252,z,.019,.067,.053,0xd4e1d6)
+    b.box(-29.42,y+2.24,z,.258,.115,.196,0x545857)
   }
+  for(const z of [9.18,11.31])b.box(-26.04,y+.004,z,16.58,.005,.111,0xa9a18f)
+  b.box(-17.69,y+.004,10.48,.117,.005,7.99,0xa9a18f)
+  b.box(-34.41,y+.004,10.24,.146,.005,7.01,0xa9a18f)
   for(const {x,z,zone} of lifts){
     for(const k of [-1,1]){
       const side=z+k*(liftWidth+.101)
       b.box(x,y,side,1.74,2.61,.026,zone==='west'?0x9d302a:0x9b9f9e)
       for(const h of [.19,1.03,1.16,2.19,2.56])b.box(x,y+h,side+k*.021,1.77,.028,.031,0xbdc1c3)
       b.box(x-liftDepth+.02,y,side,.084,2.63,.068,0x353a41)
+      b.box(x,y+.006,side,1.822,.15,.058,0x4c5052)
+      b.box(x,y+2.609,side,1.875,.079,.065,trim)
     }
     const rear=x-liftDepth
     b.box(rear-.064,y,z,.044,2.63,1.77,0x959b99)
@@ -626,6 +779,11 @@ function fixtures(b:Batch,g:Windows){
       b.box(u+k*.046,h+2.267,z,.113,.029,1.745,0xf7eed4)
       b.box(u,h+2.651,z,.161,.119,1.842,0x414648)
       b.box(u+k*.037,h+2.301,z,.113,.353,1.605,trim)
+      const t=z+k*.704
+      b.box(u,h+.834,t,.091,.491,.16,0x41464a)
+      b.box(u+k*.052,h+.855,t,.022,.453,.137,0x9ca7a9)
+      b.box(u+k*.068,h+1.19,t,.015,.057,.086,0x143457)
+      b.box(u+k*.073,h+.988,t,.026,.067,.064,0x69daea)
       for(let j=-5;j<=5;j++)b.box(x+k*1.39,h+.006,z+.1*j,.32,.013,.041,0xe1bb64)
     }
   }
@@ -633,9 +791,10 @@ function fixtures(b:Batch,g:Windows){
 
 function wayfinding(group:Group){
   const b=new Batch(p=>p),s=concourseSigns(b,'Itäkeskus','Östra centrum')
+  for(const {x,z,base,accessible} of toilets)if(accessible)
+    s.face([x,z-.127],[0,1],base+2.31,2.19,.313,'wc')
   for(const {x,z} of lifts)for(const k of [-1,1]){
     const h=k>0?y:platformY
-    if(k<0)s.face([x-liftDepth-.15,z],[1,0],y+1.54,1.54,.34,'lift')
     s.face([x+k*(liftDepth+.208),z],[-k,0],h+2.326,1.48,.32,'lift')
   }
   for(const [z,k,letter,stops] of [[5.61,-1,'A','21–32'],[14.7,1,'B','11–19, 41–42']] as const){
@@ -645,12 +804,10 @@ function wayfinding(group:Group){
   s.face([-29.509,10.56],[1,0],y+2.51,8.31,.55,'name')
   for(const [x,z] of directions){
     const k=x<0?1:-1
-    s.face([x+k*.113,z],[-k,0],y+2.33,4.69,.41,x<0?['A B','Bussit','Bussar','↑']:
+    s.face([x+k*.113,z],[-k,0],y+2.33,3.29,.498,x<0?['A B','Bussit','Bussar','↑']:
       [z<10?'C':'D','Tallinnanaukio','Revalsplan','↑'])
   }
   s.face([104.99,.96],[1,0],y+2.58,3.01,.429,['C','Tallinnanaukio','Revalsplan','↑'])
-  s.hanging([99.05,1.52],[-1,0],y,3.45,'platform',['C','Tallinnanaukio','Revalsplan','↑'],4.04)
-  s.hanging([99.05,20.06],[-1,0],y,3.45,'platform',['D','Tallinnanaukio','Revalsplan','↑'],3.17)
   const art=b.finish(group),signs=s.finish(group)
   return ()=>{art();signs()}
 }
@@ -666,7 +823,7 @@ function printHall(group:Group){
       exitBoard(c,y+98,98,west?['A','Laiturit 21–32','Plattformar 21–32']:['B','Laiturit 11–19, 41–42','Plattformar 11–19, 41–42'],
         west?'→':'←',west?201:0,823)
       signSymbol(c,'bus',west?100:825,y+98,98,98)
-      signSymbol(c,west?'M':'trunk',west?0:925,y+98,98,98)
+      signSymbol(c,west?'tram':'trunk',west?0:925,y+98,98,98)
     }
     const ink='#143580',paper='#fbfcf1'
     c.fillStyle='#ffce2e';c.fillRect(0,392,1024,160)
@@ -677,21 +834,8 @@ function printHall(group:Group){
     c.font='bold 124px Arial';c.fillText('kioski',639,482,663)
     c.fillStyle=paper;c.fillRect(0,552,1024,148)
     c.fillStyle='#007abc';c.font='bold 99px Arial';c.fillText('Liput  Biljetter',512,628,937)
-    c.fillStyle='#122961';c.fillRect(0,700,1024,512)
-    c.textAlign='left'
-    for(const [i,[line,destination,stand]] of [
-      ['15','Keilaniemi   Kägeludden','31–32'],['54','Pitäjänmäki   Sockenbacka','25'],
-      ['80','Herttoniemi   Hertonäs','15'],['82','Herttoniemi   Hertonäs','15'],
-      ['92','Myllypuro   Kvarnbäcken','12'],['94','Kontulankaari   Gårdsbackabågen','22'],
-      ['95','Keinutie   Gungvägen','22'],['97','Mellunmäki   Mellungsbacka','16'],
-      ['500','Munkkivuori   Munkshöjden','13'],['554','Westendinasema   Westendstationen','25'],
-    ].entries()){
-      const y=700+51*i
-      c.fillStyle=i===0?'#089b8b':i===8?'#ef601c':'#1079bb'
-      c.fillRect(0,y,117,49)
-      c.font='bold 40px Arial';c.fillStyle=paper;c.fillText(line,21,y+28)
-      c.font='38px Arial';c.fillText(destination,138,y+28,653);c.fillText(stand,850,y+28)
-    }
+    c.fillStyle='#007ac9';c.fillRect(0,700,1024,512)
+    c.fillStyle=paper;c.font='bold 389px Arial';c.fillText('WC',512,982,870)
     c.fillStyle='#087ab7';c.fillRect(0,1212,1024,324)
     c.textAlign='center';c.fillStyle=paper;c.font='bold 122px Arial'
     c.fillText('HSL   HRT',512,1316)
@@ -707,12 +851,22 @@ function printHall(group:Group){
   }
   face(-29.318,12.68,y+2.49,4.21,.6,0,196)
   face(-29.318,8.43,y+2.49,4.21,.6,196,196)
-  face(-42.615,9.79,y+2.416,3.54,.532,392,160)
+  face(kioskFront+.116,10.16,y+2.468,2.71,.534,392,160)
   for(const [x,z] of ticketMachines){
     face(x+.401,z,y+1.654,.67,.113,552,148)
     face(x+.47,z,y+1.126,.434,.269,1212,324)
   }
-  for(const z of [8.52,10.06])face(-33.91,z,y+2.32,1.49,.764,700,512)
+  for(const {x,z,base,across,accessible} of toilets){
+    const face=(u:number,h:number,d:number):Point=>across?[x-d,base+h,z+u]:[x-u,base+h,z-d]
+    const plaque=(a:number,e:number,d:number)=>{
+      b.quad(face(a,1.37,d),face(e,1.37,d),face(e,1.595,d),face(a,1.595,d),0xffffff,undefined,1,510/1536,325/1536)
+    }
+    plaque(-.225,.225,.109)
+    if(!accessible)for(const k of [-1,1]){
+      const a=face(.018*k,2.351,.418+.274*k),e=face(.018*k,2.351,.418-.274*k)
+      b.quad(a,e,[e[0],base+2.625,e[2]],[a[0],base+2.625,a[2]],0xffffff,undefined,1,510/1536,325/1536)
+    }
+  }
   const dispose=b.finish(group)
   return ()=>{dispose();map.dispose()}
 }
@@ -739,13 +893,21 @@ export function tallinnanaukioSign(c:CanvasRenderingContext2D,h:number,face:'C'|
 }
 
 function drawSigns(group:Group){
-  const rows=7,h=144
+  const rows=9,h=144
   const map=paint(1024,rows*h,a=>{
     tallinnanaukioSign(a,h,'vestibule')
     a.save();a.translate(0,h*6)
     tallinnanaukioSign(a,h,'C')
     a.restore()
     exitBoard(a,3*h,h,['D','Tallinnanaukio','Revalsplan'],'↑')
+    for(const i of [7,8]){
+      const v=i*h
+      a.fillStyle='#fffcf2';a.fillRect(0,v,1024,h)
+      signSymbol(a,i===7?'←':'→',i===7?0:800,v,224,h)
+      signSymbol(a,'lift',i===7?226:0,v,224,h)
+      a.fillStyle='#15314b';a.textBaseline='middle';a.textAlign='center'
+      a.font='bold 69px Arial';a.fillText('Hissi  Hiss  Lift',i===7?736:512,v+76,528)
+    }
     for(const i of [1,2,4,5]){
       const v=i*h,west=i===1||i===4,right=i===2
       stationName(a,v,77,'Itäkeskus','Östra centrum')
@@ -763,6 +925,12 @@ function drawSigns(group:Group){
     b.quad(p,q,[q[0],q[1]+h,q[2]],[p[0],p[1]+h,p[2]],0xffffff,undefined,1,1/rows-.002,from)
   }
   sign([105.53,y+2.58,2.465],[105.53,y+2.58,-.545],6,.429)
+  for(const {x,z,zone} of lifts){
+    const side=zone==='west'?(z<10?1:-1):zone==='east'?-1:1
+    const t=z+side*.988,u=x-liftDepth-.15,h=y+1.53,row=side===1?8:7
+    sign([x-.77*side,h,t],[x+.77*side,h,t],row,.357)
+    sign([u,h,z-.77],[u,h,z+.77],row,.357)
+  }
   // D at the street remains lettered; the guide repeats the metro name
   // without D on the inward ticket-hall face. Read each side independently.
   const base=y+2.35
@@ -770,8 +938,8 @@ function drawSigns(group:Group){
   sign([106.57,base,21.47],[106.57,base,18.61],0)
   sign([106.41,base,18.61],[106.41,base,21.47],3)
   for(const [x,z,r,k] of directions){
-    const p:Point=[x,y+2.33,z+k*2.35],q:Point=[x,y+2.33,z-k*2.35]
-    sign(p,q,r)
+    const p:Point=[x,y+2.33,z+k*1.645],q:Point=[x,y+2.33,z-k*1.645]
+    sign(p,q,r,.498)
   }
   const dispose=b.finish(group)
   return ()=>{dispose();map.dispose()}
@@ -855,7 +1023,8 @@ export function buildItisHalls(group:Group,quality:Quality){
   }
   plazaScreen(b,g,high)
   fixtures(b,g)
-  kiosk(b,high)
+  for(const room of toilets)toilet(b,room)
+  kiosk(b,g,high)
   bankList.forEach(f=>stair(b,slab,f))
   const equipment=transport(group,quality)
   const info=wayfinding(equipment.local)

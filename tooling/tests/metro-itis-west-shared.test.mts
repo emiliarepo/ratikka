@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { test } from 'node:test'
 import { Scene } from 'three'
+import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import { MetroClient } from '../web/metro/client.js'
 import { Session } from '../web/core/session.js'
 import { Ground, cellKey, hydrate, type Surface } from '../web/core/spatial.js'
@@ -39,12 +40,7 @@ const shift=({point:[x,y,z],outward}:StreetThreshold,along=0,side=0,dy=0):Point=
 
 function fixture(quality:Quality,run:(x:{atlas:Atlas;scene:Scene;contact:Contact;
     mount:(door:Leaf,other?:Contact)=>ReturnType<typeof validateItisAOwnership>})=>void){
-  const saved=Object.getOwnPropertyDescriptor(globalThis,'document')
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({
-    getContext:()=>new Proxy({},{get:(_t,k)=>['createLinearGradient','createRadialGradient'].includes(String(k))?
-      ()=>({addColorStop(){}}):()=>{}}),
-  })}})
-  const atlas=easternAccessScene(quality),scene=new Scene()
+  const atlas=withStationCanvas(()=>easternAccessScene(quality)),scene=new Scene()
   scene.add(atlas.group)
   const contact=atlas.walker(ITAKESKUS)!
   const mount=(door:Leaf,other=contact)=>{
@@ -55,8 +51,6 @@ function fixture(quality:Quality,run:(x:{atlas:Atlas;scene:Scene;contact:Contact
   try{return run({atlas,scene,contact,mount})}
   finally{
     atlas.dispose()
-    if(saved)Object.defineProperty(globalThis,'document',saved)
-    else Reflect.deleteProperty(globalThis,'document')
   }
 }
 

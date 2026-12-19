@@ -90,6 +90,8 @@ function mallEntrance(b:Batch,x:number,z:number){
   function pane(l:number,r:number,a:number,e:number,tint:number,inset=0){
     b.quad(at(l,a,inset),at(r,a,inset),at(r,e,inset),at(l,e,inset),tint,[.51,.72,1.08,.87])
   }
+  pane(-6.72,6.72,9.98,y-.24,0x404346)
+  pane(-6.72,6.72,y-.29,y-.24,steel,.025)
   for(let i=-6;i<6;i++){
     const l=i*1.12,r=l+1.12
     if(i!==-1&&i!==0){
@@ -110,6 +112,15 @@ function mallEntrance(b:Batch,x:number,z:number){
     b.box(u,low,v,.066,roof-low,.088,i%3?frame:steel)
   }
   for(const h of [13.45,14.46,15.82,16.72])pane(-6.72,6.72,h,h+.047,steel,.095)
+  for(let i=0;i<5;i++){
+    const s=3.45+i*.638
+    pane(s,s+.604,11.081,13.418,0x354752,.026)
+    for(let j=0;j<4;j++)for(let k=0;k<15;k++){
+      const u=s+.025+j*.144,h=11.12+k*.151
+      pane(u,u+.134,h,h+.141,(j+k)%3?0x5b6d72:0x70858a,.041)
+      pane(u,u+.114,h+.122,h+.138,0xa0aaa8,.048)
+    }
+  }
   for(const d of [-3.35,3.35]){
     b.box(x+d,y-.19,z-.36,.114,roof-y+.19,.442,steel)
     b.box(x+d,13.417,z-.509,.826,3.312,.126,frame)
@@ -118,6 +129,11 @@ function mallEntrance(b:Batch,x:number,z:number){
   }
   b.box(x+2.24,y+.149,z-.202,.059,2.191,.037,frame)
   b.box(x,14.352,z-.497,6.69,.122,.923,frame)
+  for(let i=0;i<7;i++){
+    const u=x-3.24+i*1.08
+    b.box(u,14.438,z-.72,.036,.034,1.22,steel)
+    if(i>0)b.box(u-.54,14.463,z-.716,1.036,.025,1.19,0x8eaaaf)
+  }
   for(const d of [-2.84,-1.43,0,1.43,2.84])b.box(x+d,14.32,z-.597,.196,.033,.195,0xffefd7)
   b.box(x,13.47,z-.238,4.35,.567,.125,frame)
 }
@@ -174,7 +190,10 @@ function vestibuleShell(group:Group) {
   mallEntrance(b,x,z)
   for(const t of [16.21,17.55,18.86,20.23]){
     b.box(x,top-.192,t,3.31,.04,.074,0x5c6061)
-    for(const k of [-1,1])b.box(x+k*.89,top-.231,t,.256,.052,.134,0xfff6df)
+    for(const k of [-1,1]){
+      b.box(x+k*.89,top-.242,t,.318,.053,.219,0xb7b8b2)
+      b.box(x+k*.89,top-.255,t,.267,.015,.178,0xfff7df)
+    }
   }
   const seenFromFront=x
   // Explicit street-side door, then a short turn at the mall junction.
@@ -214,17 +233,34 @@ function vestibuleShell(group:Group) {
     for(let i=0;i<=n;i++)b.box(u,bottom+.1,z+(end-z)*i/n,.073,2.351,.036,0x616668)
   }
   b.box((r+106.49)*.5,top-.16,20.04,r-106.49,.14,3.02,0xaeaaa0)
+  for(let i=0;i<11;i++)b.box(106.59+i*.387,top-.181,20.04,.018,.026,3.02,0x7d817e)
+  for(const u of [107.52,109.64]){
+    b.box(u,top-.224,20.04,.171,.071,2.38,0x464b4f)
+    b.box(u,top-.238,20.04,.124,.022,2.27,0xfff6de)
+  }
   for(const zz of [18.52,21.56]){
     const t=zz
+    b.quad([106.49,10.69,t],[l,10.69,t],[l,bottom,t],[106.49,bottom,t],0x5d6363)
     b.box((106.49+l)*.5,bottom,t,l-106.49,.075,.132,0x8f8b80)
     g.add([106.49,bottom+.075,t],[l,bottom+.075,t],[l,top-.24,t],[106.49,top-.24,t],0x8dabae)
+    b.box((106.49+l)/2,top-.297,t,l-106.49,.143,.126,0x515e63)
+    for(const h of [.16,.984,1.097])b.box((106.49+l)/2,bottom+h,t,l-106.49,.038,.077,0x758993)
     for(let w=106.74;w<l;w+=1.17)b.box(w,bottom+.061,t,.044,top-bottom-.23,.077,0x494b47)
   }
   // w52087497 continues ahead into Itis. Retain the glazed reveal instead
   // of inventing an interior or turning it into a second Metro doorway.
   // The actual Metro branch leaves to the viewer's right here (decreasing x).
   b.box((l+r)*.5,bottom+.07,back,r-l,.153,.143,0x7d7e76)
+  b.quad([l,10.69,back-.069],[r,10.69,back-.069],[r,bottom+.07,back-.069],[l,bottom+.07,back-.069],0x505751)
   g.add([l,bottom+.208,back],[r,bottom+.208,back],[r,top-.19,back],[l,top-.19,back],0x769199)
+  g.add([l,bottom+.208,back-.011],[r,bottom+.208,back-.011],
+    [r,bottom+1.08,back-.011],[l,bottom+1.08,back-.011],0x344953)
+  for(const k of [-1,1]){
+    b.box(x+k*.545,bottom+.75,back,1.045,.038,.064,0x8c9795)
+    b.box(x+k*1.364,bottom+.23,back,.496,1.996,.081,0x344953)
+    b.box(x+k*1.364,bottom+.35,back-.045,.425,1.754,.027,k>0?0xb32750:0x7a4072)
+    for(let n=0;n<4;n++)b.box(x+k*1.364,bottom+1.661-.075*n,back-.069,.32-.051*n,.023,.013,0xf5ebca)
+  }
   for(const k of [-1,0,1])b.box(x+k*1.09,bottom+.17,back,.058,top-bottom-.27,.101,0x505751)
   b.box(x,bottom+2.45,back,r-l,.183,.123,0x3b4143)
   for(const h of [1.01,1.086,2.311])b.box(x,bottom+h,back,r-l,.042,.093,0x777e81)
