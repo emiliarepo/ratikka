@@ -46,7 +46,7 @@ import {createExchange} from './exchange/index.js'
 import {metroFleet} from './fleet.js'
 import {createMetroSound} from './sound/index.js'
 import {MetroJourney} from './journey.js'
-import type {MetroService} from './service.js'
+import {outOfService,type MetroService} from './service.js'
 import type {MetroData} from './data.js'
 import type {Stage} from '../view/stage.js'
 
@@ -444,7 +444,6 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const audible=!paused&&!settings.muted&&!!settings.volume
     updateStationTraffic(eye,!!own&&view!=='exterior',audible)
     if(mix){
-      mix.level(settings)
       const car=own??nearest
       if(car&&!paused){
         const {direction,frame:f}=car
@@ -617,12 +616,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     tunnels.update(eye);stations.update(eye)
     displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
-      if(frame.path)return []
+      if(outOfService(frame))return []
       const r=j.service.routes[direction]
       const i=frame.stop??frame.next,call=frame.run.calls[i]
       if(!call)return []
       return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]
     })
+    mix?.level(settings)
     crowd.update({clock:j.clock,eye,inside,stops,season:settings.season,weather:settings.weather,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
   }
@@ -640,18 +640,20 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     floors?.dispose();fleet.dispose();layer.clear()
     if(network)network.surface=undefined
   }
-  if(network)network.surface=(clock,eye)=>{
+  function attachAudio(ctx:AudioContext){mix??=audioMix(ctx,caption)}
+  if(network)network.surface=(clock,eye,concourseAudio)=>{
+    if(concourseAudio)attachAudio(concourseAudio)
     floors?.update(stage.display,0,reflectedActors)
     journey.clock=clock
     updateCars(eye)
     const near=[...cars.values()].filter(car=>car.near)
     for(const car of near)car.riders?.update(car.model,clock,car.frame.doors,false)
     exchange.update(clock,eye,near)
-    updateStationTraffic(eye,false)
+    updateStationTraffic(eye,false,!!concourseAudio)
   }
   return {journey,scene,camera,bank,render,look,reset,choose:eyes.choose,silence,dispose,east,prepareOrdinaryManual,advance,interactCabEgress,
     shared:!!network,
-    attachAudio(ctx:AudioContext){mix??=audioMix(ctx,caption)},
+    attachAudio,
     stepOff:eyes.stepOff,reverse:eyes.reverse,
     get ordinaryManual(){return manualStage},
     get inputMode(){return liveCabEgress||liveSill||seatRequested||journey.changingEnds||journey.rider&&journey.mode==='ride'?'walk' as const:journey.mode},

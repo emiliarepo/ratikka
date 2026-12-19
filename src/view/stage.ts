@@ -345,7 +345,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const streetAccess=portals?{portals,doors}:undefined
   const metroNetwork=nativeCenter&&preparedStreet&&streetAccess?{
     data:nativeCenter,root:new T.Group(),
-    surface:undefined as ((clock:number,eye:T.Vector3)=>void)|undefined,
+    surface:undefined as ((clock:number,eye:T.Vector3,concourseAudio?:AudioContext)=>void)|undefined,
   }:undefined
   if(metroNetwork){
     metroNetwork.root.name='Metro'
@@ -640,7 +640,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking&&!metroCab)fleet.player.pose(game.train.s,game.train,ctx)
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
-    if(!shared)metroNetwork?.surface?.(game.clock,camera.position)
+    const silent=menu||game.paused||settings.muted||lens.free||lens.bird
+    if(!shared&&metroNetwork?.surface){
+      const foot=game.walking&&!silent&&step>0&&settings.voices&&settings.volume&&settings.effects?game.walker:undefined
+      const hall=foot&&market?.streetSurface(foot.x,foot.z,foot.y)
+      metroNetwork.surface(game.clock,camera.position,hall?sound.context():undefined)
+    }
     camera.getWorldDirection(forward)
     // The camera can fly across a covered area while the timetable is paused.
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,menu,lens.bird?.sunset),elapsed)
@@ -655,7 +660,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     life.update(game,ctx,camera,forward)
     signals.update(ctx,camera.position,game,life.roadUsers)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
-    const silent=menu||game.paused||settings.muted||lens.free||lens.bird
     const speech=sound.speaking(silent?0:settings.volume*settings.speech)
     if(speech){
       if(game.walking||metroCab)calls.reset()
