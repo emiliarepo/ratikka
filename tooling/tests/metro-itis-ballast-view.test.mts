@@ -47,6 +47,20 @@ test('the station mask clears the westbound sleepers only where the platform mod
   const dispose=buildItisPlatforms(group,'light',(await publishedEastDock()).fit.itis)
   try{
     const probe=eastMeshProbe(group)
+    const middle=ground.tiles.get('38_-24')!
+    const plants=itisBallastRenderPlants(middle,true,'station')
+    for(const plant of middle.plants){
+      const [x,y,z,h]=plant
+      if(y>=platformY||y<=shoulderY){assert.ok(plants.includes(plant));continue}
+      const top=probe.renderedFloor([x,platformY,z],x,z)
+      if(top!==undefined&&Math.abs(top-platformY)<.006&&y+h>platformY)
+        assert.ok(!plants.includes(plant),'plant on the island at '+[x,y,z])
+      if(!plants.includes(plant)){
+        const bottom=probe.renderedFloor([x,shoulderY,z],x,z)
+        assert.ok(!!top&&Math.abs(top-platformY)<.006||!!bottom&&Math.abs(bottom-shoulderY)<.006,
+          'uncovered plant at '+[x,y,z])
+      }
+    }
     const [u,,v]=itisWorld([-28.19,0,-2.53]),tile=ground.tiles.get('37_-24')!
     const level=localSurface(tile,u,v).y
     assert.ok(level>5.087)

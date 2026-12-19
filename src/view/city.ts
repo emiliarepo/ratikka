@@ -445,7 +445,7 @@ export class CityView {
     // Use the same billboard at every resident LOD and in the horizon.
     // In near tiles, fade from it to detailed crowns continuously per tree.
     const plants=this.itisBallastVisual&&this.eastAtlas?
-      itisBallastRenderPlants(tile,this.itisBallastVisual==='station'||this.itisPlatformPlantVisual,this.itisBallastVisual):tile.plants
+      itisBallastRenderPlants(tile,this.itisPlatformPlantVisual,this.itisBallastVisual):tile.plants
     const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&this.lod().high>34
     const groups=tall.length?[this.flora.makeTile(tall,2,blended)]:[]
