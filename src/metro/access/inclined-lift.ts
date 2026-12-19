@@ -1,6 +1,6 @@
 import {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {verticalLift,type LiftFloor} from './vertical-lift.js'
+import {servedLift,type LiftFloor,type LiftStop} from './vertical-lift.js'
 import {add,normal,point,type Passage} from './passage.js'
 import type {StationContact} from './walk-surface.js'
 
@@ -18,6 +18,7 @@ interface Incline {
   first?:LiftFloor
   coveredHead?:number
   glazedSide?:-1|1
+  middle?:{y:number;side:-1|1;label:string}
 }
 
 export function inclinedLift(spec:Incline){
@@ -57,7 +58,9 @@ export function inclinedLift(spec:Incline){
   }
 
   function create(){
-    const clock=verticalLift([head[1],toe[1]],first,1.5*Math.hypot(run,rise)/1.6)
+    const {middle}=spec,opening=.58
+    const clock=servedLift([head[1],toe[1]],first,1.5*Math.hypot(run,rise)/1.6,middle?.y)
+    const landing=middle?run*(head[1]-middle.y)/rise:0
     const group=new Group(),car=new Group(),disposers:(()=>void)[]=[]
     group.name=name+' incline';car.name=name+' incline cabin'
     group.add(car)
@@ -65,9 +68,15 @@ export function inclinedLift(spec:Incline){
     const carBox=new Batch(p=>p),glass=new Batch(p=>world(...p)),window=new Batch(p=>p)
     const steel=0x898d8d,trim=0xccccca,base=0x4d5457
     const lining=(s:number,d:number,y:number):Point=>[s,yAt(Math.max(0,Math.min(run,s)))+y,d]
-    const segments=[[sill(0),0],[0,run],[run,sill(1)]] as const
+    const flight=middle?[[0,landing-opening],[landing-opening,landing+opening],[landing+opening,run]]:[[0,run]]
+    const segments=[[sill(0),0],...flight,[run,sill(1)]]
     for(const [a,b] of segments){
       for(const d of [-side,side]){
+        if(middle&&Math.sign(d)===middle.side&&a===landing-opening){
+          shell.quad(lining(a,d,-.6),lining(b,d,-.6),[b,middle.y,d],[a,middle.y,d],base)
+          shell.quad([a,middle.y+2.21,d],[b,middle.y+2.21,d],lining(b,d,ceiling),lining(a,d,ceiling),steel)
+          continue
+        }
         if(Math.sign(d)===spec.glazedSide){
           const count=Math.ceil((b-a)/1.34)
           const face=(batch:Batch,u:number,v:number,lo:number,hi:number,c:number,lit?:number[])=>
@@ -116,6 +125,11 @@ export function inclinedLift(spec:Incline){
     carBox.box(0,-.072,0,2*carEnd,.072,2*carSide,0x6c7069)
     carBox.box(0,2.29,0,2*carEnd,.095,2*carSide,steel)
     for(const d of [-.753,.753]){
+      if(middle&&Math.sign(d)===middle.side){
+        for(const k of [-1,1])carBox.box(k*(opening+carEnd)/2,0,d,carEnd-opening,2.29,.055,steel)
+        carBox.box(0,2.21,d,2*opening,.08,.055,steel)
+        continue
+      }
       const clear=Math.sign(d)===spec.glazedSide
       if(clear){
         carBox.box(0,0,d,2*carEnd,.68,.055,steel)
@@ -158,6 +172,25 @@ export function inclinedLift(spec:Incline){
         return {d,fixed,moving}
       })
     })
+    const sideDoors=middle?[-1,1].map(k=>{
+      const {y,side:dir}=middle,d=side*dir
+      const fixed=new Group(),moving=new Group(),outer=new Batch(p=>world(...p)),inner=new Batch(p=>p)
+      shell.box(landing+k*(opening+.08),y,d,.16,2.27,.15,base)
+      if(k===1){
+        shell.box(landing,y-.045,(side+carSide)*dir*.5,opening*2,.045,side-carSide+.05,trim)
+        shell.box(landing,y+2.21,d,1.48,.13,.15,steel)
+        shell.box(landing,y+2.34,d,1.48,.13,.15,0xbd3023)
+        shell.box(landing+.68,y+.9,d+dir*.09,.11,.34,.06,base)
+        shell.box(landing+.68,y+1.04,d+dir*.13,.05,.05,.03,0x18aada)
+      }
+      outer.box(landing+k*opening/2,y,d+.02*dir,opening,2.21,.045,steel)
+      outer.box(landing+k*opening/2,y+.33,d+.046*dir,opening*.65,1.69,.01,0x29302f)
+      inner.box(k*opening/2,0,.753*dir,opening,2.21,.044,steel)
+      inner.box(k*opening/2,.32,.726*dir,opening*.67,1.71,.008,0x444e4b)
+      group.add(fixed);car.add(moving)
+      disposers.push(outer.finish(fixed),inner.finish(moving))
+      return {k,fixed,moving}
+    }):[]
     disposers.push(shell.finish(group))
     function pose(){
       const r=clock.state(),s=run*(head[1]-r.y)/rise
@@ -170,13 +203,19 @@ export function inclinedLift(spec:Incline){
         fixed.position.set(-uz*slide,0,ux*slide);moving.position.z=slide
         moving.visible=fixed.visible=r.doors[i]<.995
       }
+      for(const {k,fixed,moving} of sideDoors){
+        const slide=k*r.doors[2]*opening
+        fixed.position.set(ux*slide,0,uz*slide);moving.position.x=slide
+        moving.visible=fixed.visible=r.doors[2]<.995
+      }
       group.updateMatrixWorld(true)
     }
     update()
 
     const yAtStop=(f:LiftFloor)=>f===0?head[1]:toe[1]
     const stopAt=(y:number):LiftFloor|undefined=>Math.abs(y-head[1])<.13?0:Math.abs(y-toe[1])<.13?1:undefined
-    const open=(f:LiftFloor)=>clock.state().doors[f]>.955
+    const atMiddle=(p:Point)=>middle&&Math.abs(p[1]-middle.y)<.13
+    const open=(f:LiftStop)=>clock.state().doors[f]>.955
     const within=(s:number,d:number,center:number,pad=0)=>Math.abs(s-center)<carEnd+pad&&Math.abs(d)<carSide+pad
     function inCar(p:Point,pad=0){
       const [s,d]=projected(p),{r,s:center}=pose()
@@ -187,6 +226,7 @@ export function inclinedLift(spec:Incline){
       floor(from,x,z){
         const p:Point=[x,from[1],z],[s,d]=projected(p),f=stopAt(from[1])
         if(inCar(p,.005))return clock.state().y
+        if(middle&&atMiddle(p)&&Math.abs(s-landing)<opening&&d*middle.side>=carSide-.01&&d*middle.side<=side+.05)return middle.y
         if(f!==undefined&&Math.abs(d)<leaf-body+.05&&(s-sill(f))*sign(f)>-.01&&(s-sill(f))*sign(f)<.23)return yAtStop(f)
       },
       obstructed(from,to){
@@ -195,6 +235,10 @@ export function inclinedLift(spec:Incline){
           if(Math.abs(from[1]-yAtStop(f))>.16||Math.min(Math.abs(z),Math.abs(d))>side+.13)continue
           const a=(x-sill(f))*sign(f),b=(s-sill(f))*sign(f)
           if((a>=0)!==(b>=0)&&(!open(f)||Math.abs(d)>leaf-body||Math.abs(z)>leaf-body+.08))return true
+        }
+        if(middle&&atMiddle(from)&&Math.max(z*middle.side,d*middle.side)>carSide-body&&
+          Math.min(z*middle.side,d*middle.side)<side+.02&&Math.min(Math.abs(s-landing),Math.abs(x-landing))<carEnd){
+          return !open(2)||Math.abs(s-landing)>opening-body||Math.abs(x-landing)>opening-body+.08
         }
         if(!prev&&!next)return false
         if(Math.abs(d)>carSide-body)return true
@@ -220,9 +264,21 @@ export function inclinedLift(spec:Incline){
         if(inCar(at)){
           if(r.phase!=='ready')return {hint:'Inclined lift · wait for the doors'}
           if(Math.abs(s-center)>carEnd-.28||Math.abs(d)>carSide-body)return {hint:'Step inside the inclined lift'}
-          const label='Inclined lift to '+(r.level===0?lower:upper)
-          if(!apply)return {label,hint}
-          const handled=clock.request(r.level===0?1:0);accepted=handled;return {label,handled}
+          const direct=r.level===0?1:0,bySide=middle&&d*middle.side>.2
+          const to=r.level===2?(s<center-.10?0:1):bySide?2:direct
+          const destinations=[upper,lower,middle?.label]
+          const label='Inclined lift to '+destinations[to]
+          if(!apply){
+            const other=r.level===2?(to===0?'Far end · '+lower:'Near end · '+upper):
+              bySide?'Centre · '+destinations[direct]:'Side door · '+middle?.label
+            return {label,hint:middle?other:hint}
+          }
+          const handled=clock.request(to);accepted=handled;return {label,handled}
+        }
+        if(middle&&atMiddle(at)&&Math.abs(s-landing)<carEnd&&d*middle.side>=carSide&&d*middle.side<side+1.4){
+          if(r.phase!=='ready')return {hint:'Inclined lift · wait for the doors'}
+          if(r.level===2)return {hint:'Step inside the inclined lift'}
+          return {label:'Call inclined lift',hint,handled:apply?clock.request(2):undefined}
         }
         if(f===undefined||Math.abs(d)>side)return
         const outside=(s-sill(f))*sign(f)
