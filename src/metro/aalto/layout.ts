@@ -1,6 +1,6 @@
 import {escalatorSpeed} from '../escalator/index.js'
 import {furnishTicketHall} from '../passage/hall.js'
-import type {Entrance,Station} from '../stations/frame.js'
+import {stationFrame,type Entrance,type Station} from '../stations/frame.js'
 
 export const AALTO='2000102'
 export const AALTO_CAMPUS='n4050038154'
@@ -8,14 +8,14 @@ export const AALTO_TIETOTIE='n4104851062'
 type XY=readonly [number,number]
 interface Approach {entrance:string;x:number;y:number;z:number;bearing:number}
 interface Segment {s:number;x:number;z:number;bearing:number;radius:number;length:number}
-export interface AaltoFlight {s:number;run:number;base:number;rise:number;speed:number;lanes:2|3}
+export interface AaltoFlight {s:number;liftLead:number;run:number;base:number;rise:number;speed:number;lanes:2|3}
 export interface AaltoLevels {machines:readonly {s:number;offset:number}[];door:'A'|'B';halls:[number,number];flights:AaltoFlight[];landings:[number,number];length:number}
 
 // ALA vertical schedule and OSM projected axes, tested against the packed
 // −16.5 m deck. The absolute vertical datum of the ALA sheet is unconfirmed.
 export const aaltoLevels={aHall:-.5,bCorridor:-12,aUpper:17.586,aLower:27.338,bUpper:34.504,bLower:11.652}
 const aTurn:XY=[-6694.4,-1641.6],aBendX=-6708.6
-const bTurn:XY=[-6922.10872,-1743.13259], bBend:XY=[-6868.95,-1644.716]
+const bTurn:XY=[-6922.10872,-1743.13259], bBend:XY=[-6866.3,-1646.58]
 const arctan=(a:XY,b:XY)=>Math.atan2(b[0]-a[0],a[1]-b[1])
 
 // Inward headings of the real first vestibules, from the entrance that the
@@ -74,11 +74,11 @@ export function aaltoApproach(station:Station,p:Approach,door:Entrance){
   hall.obstacles=obstacles
   let level=p.y
   const flights:AaltoFlight[]=[]
-  function flight(leg:number,offset:number,run:number,target:number,lanes:2|3){
+  function flight(leg:number,offset:number,run:number,target:number,lanes:2|3,liftLead=0){
     const t=legs[leg]
-    if(offset<0||t.length-offset-run<.25)throw Error('Aalto flight does not fit '+p.entrance)
+    if(offset<liftLead||t.length-offset-run<.25)throw Error('Aalto flight does not fit '+p.entrance)
     const rise=target-level
-    flights.push({s:t.s+offset,run,base:level,rise,speed:escalatorSpeed(run,Math.abs(rise)),lanes})
+    flights.push({s:t.s+offset,liftLead,run,base:level,rise,speed:escalatorSpeed(run,Math.abs(rise)),lanes})
     level=target
   }
   if(a){
@@ -86,7 +86,9 @@ export function aaltoApproach(station:Station,p:Approach,door:Entrance){
     flight(2,.62,aaltoLevels.aLower,y,3)
   }else{
     flight(1,.86,aaltoLevels.bUpper,aaltoLevels.bCorridor,3)
-    flight(2,1.14,aaltoLevels.bLower,y,3)
+    const leg=legs[2],[px,,pz]=stationFrame(station).world([0,0,0])
+    const platform=(px-leg.x)*Math.sin(leg.bearing)-(pz-leg.z)*Math.cos(leg.bearing)
+    flight(2,platform-3.25-aaltoLevels.bLower,aaltoLevels.bLower,y,3,13.7)
   }
   const landing:[number,number]=[flights[1].s+flights[1].run,length]
   const machines=a?[]:[machine,{s:flights[0].s+flights[0].run+4.21,offset:8.38}]

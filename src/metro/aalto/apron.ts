@@ -1,7 +1,28 @@
-import {stationFrame} from '../stations/frame.js'
+import {stationFrame,type Point} from '../stations/frame.js'
 import type {PassageLayout} from '../passage/layout.js'
 
 export const aaltoEndHalf=5.1
+
+export function endScreen(campus:boolean){
+  const centre=campus?.9:.66,half=.58,depth=1.04
+  const leaves=[-aaltoEndHalf+.07,-3.49,-1.41,centre-half,centre+half,...(campus?[2.76,4.14]:[2.94]),aaltoEndHalf-.07]
+  return {centre,half,depth,leaves}
+}
+
+export function endBarrier(route:PassageLayout){
+  const frame=stationFrame(route.station),campus=route.aalto!.door==='A'
+  const {centre,half,depth,leaves}=endScreen(campus)
+  const end=campus?frame.length:0
+  const [x,y,z]=frame.world([end,0,0]),[u,,v]=frame.world([end,0,1])
+  const dx=u-x,dz=v-z
+  return ([a,h,b]:Point)=>{
+    if(Math.abs(h-y)>.32)return false
+    const s=((a-x)*dz-(b-z)*dx)*(campus?1:-1)
+    if(s<-.3||s>depth+.3)return false
+    const d=(a-x)*dx+(b-z)*dz
+    return (s<.3&&Math.abs(d-centre)<half+.25)||leaves.some(l=>Math.abs(d-l)<.3)
+  }
+}
 
 const aprons=new WeakMap<PassageLayout,ReturnType<typeof fit>>()
 

@@ -1,6 +1,21 @@
 import {paint,signPanels} from '../stations/finishes.js'
-import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
-import type {Batch,Point} from '../stations/frame.js'
+import {exitBanks,exitBoard,fitText,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
+import type {Batch,Point,Station} from '../stations/frame.js'
+
+export function endSigns(station:Station){
+  const [west,east]=exitBanks(station)
+  return signPanels<{campus:boolean;lift:boolean}>((c,{campus,lift},height)=>{
+    const h=height/2,exit=campus?east!:west
+    stationName(c,0,h,station.fi,station.sv,1024,undefined,false,!lift)
+    c.fillStyle='#fffcf4'
+    c.fillRect(0,h,1024,h)
+    const w=lift?625:486
+    exitBoard(c,h,h,exit,'↑',0,w,h,lift?true:'escalator')
+    signSymbol(c,'escapeUp',w,h,h)
+    signSymbol(c,'escape',w+h,h,h)
+    if(lift)signSymbol(c,'access',w+2*h,h,h)
+  })
+}
 
 export function aaltoSigns(door:'A'|'B'){
   return signPanels<number>((c,row,h)=>{
@@ -12,7 +27,47 @@ export function aaltoSigns(door:'A'|'B'){
     c.textAlign='left'
     c.textBaseline='middle'
     if(row===0)return hallStrip(c,0,h,'Aalto-yliopisto','Aalto-universitetet')
-    if(row===1){
+    if(row===14){
+      c.fillStyle='#009c59';c.fillRect(0,0,1024,h)
+      signSymbol(c,'escapeUp',.455*h,0,h)
+      signSymbol(c,'escape',1024-1.455*h,0,h)
+      return
+    }
+    if(row===13){
+      stationName(c,0,h/2,'Aalto-yliopisto','Aalto-universitetet',1024,undefined,true,false)
+      c.fillStyle='#fffcf4';c.fillRect(0,h/2,1024,h/2)
+      return
+    }
+    if(row===12){
+      c.fillStyle='#e84828';c.fillRect(0,0,1024,h)
+      c.fillStyle='#fff'
+      text('Metro    Aalto-yliopisto    Aalto-universitetet',27,h*.086,h*.075,962)
+      for(const [i,line,fi,sv] of [[0,'M1','Kivenlahti','Stensvik'],[1,'M2','Tapiola','Hagalund'],
+        [2,'M1','Vuosaari','Nordsjö'],[3,'M2','Mellunmäki','Mellungsbacka']] as const){
+        const y=(.184+i*.191)*h
+        c.fillStyle='#f3f8fc';c.fillRect(21,y,982,h*.18)
+        c.fillStyle='#e74b27';c.fillRect(47,y+12,141,h*.18-24)
+        c.fillStyle='white';text(line,68,y+h*.09,h*.104,103)
+        c.fillStyle='#143952'
+        text(fi,221,y+h*.09,h*.09,349)
+        text(sv,601,y+h*.09,h*.079,384)
+      }
+      return
+    }
+    if(row===10||row===11){
+      const size=h/2
+      stationName(c,0,size,'Aalto-yliopisto','Aalto-universitetet',1024,undefined,false,false)
+      c.fillStyle='#fffcf4';c.fillRect(0,size,1024,size)
+      if(row===10){
+        for(const [i,s] of (['↑','M','lift','access'] as const).entries())signSymbol(c,s,i*size,size,size)
+        c.fillStyle='#192d38'
+        text('Laituri   Plattform   Platform',4.24*size,size*1.52,size*.54,970-4.24*size)
+      }else{
+        exitBoard(c,size,size,['B','Tietotie','Datavägen'],'↑',0,1024-size*4.2,size,true)
+        for(const [i,s] of (['escapeUp','escape','↑','access'] as const).entries())
+          signSymbol(c,s,1024-(4-i)*size,size,size)
+      }
+    }else if(row===1){
       c.fillStyle='#f6fafb';c.fillRect(0,0,1024,h)
       signSymbol(c,'↑',0,0,h);signSymbol(c,'M',h,0,h)
       c.fillStyle='#122933'

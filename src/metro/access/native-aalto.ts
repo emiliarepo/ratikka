@@ -8,8 +8,9 @@ import {aaltoBTerrainCut,aaltoBWaterCut} from '../aalto/b-native-clearance.js'
 import {AALTO_SOUTHEAST,aaltoSouthThreshold,aaltoSouthPaving,fitAaltoSouthPassage} from '../aalto/south-approach.js'
 import {drawAaltoSouthBranch,aaltoSouthTerrainCut,aaltoSouthWallOpening} from '../aalto/south-render.js'
 import {aaltoPortal} from '../aalto/entrances.js'
-import {aaltoApron} from '../aalto/apron.js'
-import {nativeBank} from '../aalto/native-lifts.js'
+import {aaltoApron,endBarrier} from '../aalto/apron.js'
+import {connectorDoors} from '../aalto/connector.js'
+import {liftBank,nativeBank,tietotieLobby} from '../aalto/native-lifts.js'
 import {createAaltoPassage,hallDeparture,landingCuts,nativeEnvelope,nativePoint,readerRails} from '../aalto/passage.js'
 import {passage,type PassageLayout} from '../passage/layout.js'
 import {joinStationContact,type StreetPortal} from './street-portal.js'
@@ -68,7 +69,12 @@ function component(route:PassageLayout,quality:'light'|'high'){
   const barriers=[...route.hall!.obstacles]
   for(const {s,offset,facing} of readerRails(route))
     barriers.push({s,offset:offset+facing*.47,halfS:.04,halfOffset:.43})
-  if(!a)barriers.push({...plan.machines[1],halfS:.44,halfOffset:.38})
+  if(!a){
+    barriers.push({...plan.machines[1],halfS:.44,halfOffset:.38})
+    for(const door of connectorDoors(route))barriers.push(...door.leaves)
+    const lower=plan.flights[1],{edge,end}=liftBank(plan,lower)
+    barriers.push({s:lower.s-lower.liftLead+tietotieLobby.overlook,offset:(edge+end)/2,halfOffset:(end-edge)/2,halfS:.064})
+  }
   const blocked=barriers.map(({s,offset,halfS,halfOffset})=>{
     const {x,y,z,bearing}=nativePoint(route,s,offset),sin=Math.sin(bearing),cos=Math.cos(bearing)
     return ([u,h,v]:Point)=>Math.abs(y-h)<.34&&Math.abs((u-x)*sin-(v-z)*cos)<halfS+.18&&
@@ -85,7 +91,8 @@ function component(route:PassageLayout,quality:'light'|'high'){
     }
     for(const cell of flats)if(Math.abs(y-cell.y)<.22&&inPassage(cell,[x,z]))return cell.y
   }
-  const base:StationContact={floor,obstructed:(_,p)=>blocked.some(f=>f(p)),
+  const screen=endBarrier(route)
+  const base:StationContact={floor,obstructed:(_,p)=>screen(p)||blocked.some(f=>f(p)),
     carry([x,,z]){for(const {bank} of banks)if(inPassage(bank,[x,z]))return passageCarry(bank,[x,z])}}
   const contact=cars.reduce((c,car)=>joinStationContact(car.contact,c),base)
   const roof=a&&campusSkylight(group)
@@ -94,7 +101,7 @@ function component(route:PassageLayout,quality:'light'|'high'){
   const mainCut=a?(x?:number,z?:number,size?:number)=>aaltoATerrainCut(x,z,size)+skylightCut(x,z,size)+southCut!(x,z,size):aaltoBTerrainCut(route)
   const terrainCut=(x?:number,z?:number,size?:number)=>mainCut(x,z,size)+(banks[0].terrain?.(x,z,size)??'')
   const water=(a?aaltoAWaterCut(route):aaltoBWaterCut(route))+banks.map(b=>b.water?.()??'').join('')+cars.map(c=>'water' in c?c.water():'').join('')
-  return {group,contact,fitTile,departureScreens:[hallDeparture(route)],terrainCut,seaCut:()=>water,pavementApron:.75,
+  return {group,contact,fitTile,blocksNativePlatformAt:screen,departureScreens:[hallDeparture(route)],terrainCut,seaCut:()=>water,pavementApron:.75,
     contains:(p:Point)=>cars.some(c=>c.contains(p))||floor(p,p[0],p[2])!==undefined,
     update(clock:number){escalators.update(clock);cars.forEach(c=>c.update())},
     dispose(){group.removeFromParent();banks.forEach(b=>b.dispose());escalators.dispose();if(roof)roof();art.forEach(d=>d.dispose());group.clear()}}

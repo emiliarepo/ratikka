@@ -1,5 +1,6 @@
 import {Batch,type Point} from '../stations/frame.js'
-import {aaltoEndHalf} from './apron.js'
+import type {endSigns} from './guide.js'
+import {aaltoEndHalf,endScreen} from './apron.js'
 
 const wall=0xe0ded8,black=0x262724,orange=0xd04121,skirt=0x9e9c95
 type Sign=(a:Point,b:Point,h:number,row:number)=>void
@@ -33,7 +34,7 @@ export function aaltoThreshold(solid:Batch,sign:Sign,index:number,front:number,s
   sign([face,3.18,z-s*w],[face,3.18,z+s*w],.43,index+1)
 }
 
-export function aaltoEnd(solid:Batch,glass:Batch,sign:Sign,block:(x:number,z:number,radius:number)=>void,x:number,half:number){
+export function aaltoEnd(solid:Batch,glass:Batch,signs:ReturnType<typeof endSigns>,block:(x:number,z:number,radius:number)=>void,x:number,half:number){
   const ahead=x===0?-1:1,face=(d:number)=>x-d*ahead
   const box=solid.box.bind(solid)
   const width=aaltoEndHalf
@@ -52,28 +53,45 @@ export function aaltoEnd(solid:Batch,glass:Batch,sign:Sign,block:(x:number,z:num
       box(face(.172),.026,d,.018,2.61,.011,0x786f62)
     }
   }
-  const centre=ahead>0?.9:.66
-  glass.quad(p(.016,.09,centre-.58),p(.016,.09,centre+.58),p(.016,2.7,centre+.58),p(.016,2.7,centre-.58),
-    0x7d9bac,[.87,.64,1.3,1.06])
-  for(const z of [centre-.58,centre+.58]){
-    box(face(.016),0,z,.113,2.736,.092,0x151719)
-    box(face(.081),.12,z+.028,.016,2.57,.013,0x606666)
+  const campus=ahead>0,{centre,half:leaf,leaves,depth}=endScreen(campus)
+  for(const z of leaves){
+    const hinge=z<centre?1:-1,d=z+.043*hinge
+    box(face(-.012),.005,z,.14,2.69,.097,0x151719)
+    box(face(.063),.071,z+.024,.017,2.556,.009,0x747573)
+    box(face(-depth),.014,d,.058,2.59,.061,0x131314)
+    for(const y of [.05,2.519])box(face(-depth/2),y,d,depth,.081,.067,0x141519)
+    glass.quad(p(-.04,.132,d),p(-depth,.132,d),p(-depth,2.52,d),p(-.04,2.52,d),0x6a868e,[.61,.91,1.31,.72])
+    const handle=d+.071*hinge
+    box(face(.17-depth),.78,handle,.038,.648,.033,0xdbcdb8)
+    for(const h of [.81,1.37])box(face(.17-depth),h,(handle+d)/2,.041,.039,.096,0xcbc4ad)
+    for(let i=0;i<8;i++){
+      const v=-depth*(i+.48)/8
+      box(face(v),1.25,d+.013*hinge,.057,.014,.006,0xd7d8ce)
+    }
   }
-  for(const y of [.034,2.607])box(face(.016),y,centre,.093,.092,1.16,0x141619)
+  glass.quad(p(.016,.09,centre-leaf),p(.016,.09,centre+leaf),p(.016,2.6,centre+leaf),p(.016,2.6,centre-leaf),
+    0x7d9bac,[.87,.64,1.3,1.06])
+  for(const y of [.034,2.522])box(face(.016),y,centre,.093,.092,2*leaf,0x141619)
+  box(face(.014),0,centre,.048,2.596,.04,0x151719)
   for(const z of [-.49,-.16,.16,.49])block(face(.04),centre+z,.18)
   for(let i=0;i<8;i++){
     const l=width*(i*.25-1),r=l+.25*width
-    glass.quad(p(.021,3.32,l),p(.021,3.32,r),p(.021,4.27,r),p(.021,4.27,l),
+    glass.quad(p(.021,3.18,l),p(.021,3.18,r),p(.021,4.27,r),p(.021,4.27,l),
       0x546a76,[1.12,1.28,.43,.48])
-    box(face(.036),3.29,l,.117,1.05,.05,0x1d1d1e)
+    box(face(.036),3.175,l,.117,1.16,.05,0x1d1d1e)
   }
-  box(face(.08),2.696,0,.151,.655,width*2+.24,0x1f1f22)
-  for(const side of [-1,1]){
-    const l=side<0?-width:0,r=side<0?0:width
-    const a=ahead>0?l:r,b=ahead>0?r:l
-    sign(p(.182,3.014,a),p(.182,3.014,b),.291,0)
-    sign(p(.182,2.738,a),p(.182,2.738,b),.276,ahead>0?1:2)
+  box(face(.08),2.585,0,.151,.621,width*2+.18,0x1f1f22)
+  for(const lift of [true,false]){
+    const split=centre-leaf,l=lift?split:-width,r=lift?width:split
+    const a=campus?l:r,b=campus?r:l
+    signs.face(p(.168,2.646,a),p(.168,2.646,b),.512,{campus,lift})
   }
-  solid.quad(p(.23,2.692,-width),p(.23,2.692,width),p(.02,2.692,width),p(.02,2.692,-width),0xfff1d8)
+  solid.quad(p(.23,2.584,-width),p(.23,2.584,width),p(.02,2.584,width),p(.02,2.584,-width),0xfff1d8)
+  const before=face(.58),l=centre-leaf-.035,r=-width+.026
+  for(let i=0;i<45;i++)for(let j=0;j<3;j++){
+    const u=.32+j*.124,d=r+(i+.5)*(l-r)/45
+    solid.quad(p(u-.03,.01,d),p(u,.01,d-.03),p(u+.03,.01,d),p(u,.01,d+.03),0xc4b49e,[.65,.53,1.31,1.64])
+  }
+  solid.quad([before,.006,l],[before,.006,r],p(.24,.006,r),p(.24,.006,l),0xfff1d3)
   box(face(.005),0,0,.195,.015,width*2,0xa7a297)
 }
