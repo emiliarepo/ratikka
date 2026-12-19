@@ -16,7 +16,7 @@ import {appendUniversityEast,universityEastContains,universityEastWaterSections,
 import {appendFennia,fenniaBank,fenniaContains,fenniaHallAperture,fenniaRouteC,fenniaRouteG,fenniaWaterSections} from './university-fennia.js'
 import {universityFPavilion} from './university-f-pavilion.js'
 import {universityStageWaterY,universityWaterSection,universityWaterShader,type WaterCell} from './university-native-water.js'
-import {universityA,universityB,universityF,universityFBearing,universityBank as bank,universityHallPlan,universityPublicLevels as levels,type PlanPoint} from './university-public-fit.js'
+import {hallPoint,universityA,universityB,universityF,universityFBearing,universityBank as bank,universityHallPlan,universityPublicLevels as levels,type PlanPoint} from './university-public-fit.js'
 
 type XY=PlanPoint
 type Bay={cornerLevels?:readonly number[];ring:readonly XY[];height:(p:XY)=>number;head:number;kind:'lift-lobby'|'hall'|'b-entrance'|'b-flight'|'bank'|'landing'|'apron'|'kaisa'|'kaisa-stairs'|'kaisa-junction'|'f-upper'|'f-west'|'f-return'}
@@ -30,6 +30,11 @@ const lift=([x,z]:XY,y:number):Point=>[x,y,z]
 const mix=(a:XY,b:XY,t:number):XY=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
 const clamp=(t:number)=>Math.max(0,Math.min(1,t))
 const minCeiling=2.87
+const gate=-15.3
+const columns=[
+  [-6.93,6.86,0xe0dcd2],[-6.93,-4.21,0x554b48],[gate,-1.11,0x534443],[gate,8.29,0xcdc6ba],
+  [1.32,-5.24,0x635655],[4.5,7.88,0xe6e1d8],
+] as const
 const grey=0xa7a5a0,ink=0x292e31,white=0xfff6dd
 function path(start:Point,end:Point):Path{
   const run=Math.hypot(end[0]-start[0],end[2]-start[2])
@@ -55,7 +60,8 @@ const orientation=(r:readonly XY[])=>Math.sign(r.reduce((sum,p,i)=>{
 },0))
 const flat=(y:number)=>(()=>y)
 const {door:B,vuorikatu,stairHead,stairFoot}=universityB
-const bHall:Point[]=[[86.88,levels.hall,-221.12],[87.02,levels.hall,-210.02],[88.60,levels.hall,-205.17],
+const readers=lift(hallPoint(-3.85,0),levels.hall)
+const bHall:Point[]=[[86.88,levels.hall,-221.12],lift(hallPoint(-2.87,-4.76),levels.hall),readers,
   bank.from,bank.to,bank.landing]
 const bLanding:Point=[67.7,levels.hall,-249.67]
 export const universityBWalk=[universityB.sidewalk,B,[B[0],6.077,-256.29],[70.7,6.13,-256.29],
@@ -63,7 +69,7 @@ export const universityBWalk=[universityB.sidewalk,B,[B[0],6.077,-256.29],[70.7,
   [75.12,levels.hall,-242.05],universityB.toe,...bHall] satisfies Point[]
 const bUpper:Bay={
   kind:'b-entrance',head:3.18,
-  ring:[[66.22,-264.90],[69.18,-264.90],[69.33,-264.90],[69.33,-255.59],[70.055,-255.59],[72.265,-255.59],
+  ring:[[66.22,-264.90],[69.18,-264.90],[69.33,-264.90],[69.33,-256.99],[69.33,-255.59],[70.055,-255.59],[72.265,-255.59],
     [74.04,-255.59],[74.04,-256.99],[71.885,-256.99],[71.885,-258.85],[74.04,-258.85],
     [74.04,-259.385],[74.04,-261.595],[73.57,-267.73],[66.22,-267.73]],
   height:([,z])=>6.035+.095*clamp((-255.59-z)/1.4),
@@ -82,6 +88,7 @@ export const vilhonkatuCut=footprint([[[66.22,-267.73],[73.57,-267.73],[74.04,-2
 const a=universityA
 const aHead=path(a.door,a.intermediate),aTurn=path(a.intermediate,a.comb),aStair=path(a.comb,a.foot)
 const shortHead=1.26,shortFoot=.64
+const aSections=[-.36,shortHead,aStair.run-shortFoot,aStair.run+.39]
 const kaisaBelt=passage([xy(aStair.point(shortHead,1.26)),xy(aStair.point(shortHead,-1.26))],
   [xy(aStair.point(aStair.run-shortFoot,1.26)),xy(aStair.point(aStair.run-shortFoot,-1.26))],
   a.comb[1],levels.hall,{lanes:[-1,1],skirt:'glass'})
@@ -113,23 +120,24 @@ const aPassage:Bay[]=[
   {ring:rect(aHead,-.04,3.57,-.786,.786),height:flat(a.door[1]+.025),head:2.62,kind:'kaisa'},
   {ring:rect(aHead,3.49,aHead.run+1.19,-1.08,1.13),height:flat(a.door[1]+.025),head:3.10,kind:'kaisa'},
   {ring:rect(aTurn,-.12,aTurn.run+1.25,-1.25,1.08),height:flat(a.door[1]+.025),head:3.10,kind:'kaisa'},
-  {ring:rect(aStair,-.36,aStair.run+.39,-1.26,1.26),height:p=>aY(aStair.along(p)),head:3.11,kind:'kaisa-stairs'},
+  {ring:rect(aStair,aSections[0],aSections[3],-1.26,1.26),height:p=>aY(aStair.along(p)),head:3.11,kind:'kaisa-stairs'},
   {ring:[[82.10,-154.61],[88.49,-154.61],[89.14,-156.42],[92.44,-156.42],[92.39,-160.89],[82.12,-160.89]],
     height:flat(levels.hall),head:3.46,kind:'kaisa-junction'},aUpper,aLower,
 ]
 export const universityAWalk=[a.sidewalk,a.door,aHead.point(.46),a.intermediate,aStair.point(.08,.63),aStair.point(aStair.run*.51,.63,aY(aStair.run*.51)),aStair.point(aStair.run+.24,.63,levels.hall),a.lowerHall,
   [85.8,levels.hall,-166.72],[86.51,levels.hall,-182.38],[86.97,levels.hall,-188.24],
-  [88.6,levels.hall,-197.21],[88.6,levels.hall,-205.17],bank.from,bank.to,bank.landing] satisfies Point[]
+  [88.6,levels.hall,-197.21],readers,bank.from,bank.to,bank.landing] satisfies Point[]
 const f=universityF
 const fUpper=path(f.door,f.intermediate),fTurn=path(f.intermediate,f.comb),fWest=path(f.comb,f.foot),fReturn=path(f.foot,a.lowerHall)
 const fAt=(p:Path,s:number,head:number,foot:number)=>p.start[1]+(p.end[1]-p.start[1])*clamp((s-head)/(p.run-head-foot))
 const westTreads=39
+const westSections=[-.32,1.29,fWest.run-.55,fWest.run+.41]
 const fUpY=(s:number)=>fAt(fUpper,s,.74,.60),fLowY=(s:number)=>fAt(fWest,s,1.29,.55)
 const fRooms:Bay[]=[
   {ring:rect(fUpper,-1.72,.035,-f.half,f.half),height:flat(f.door[1]+.024),head:0,kind:'apron'},
   {ring:rect(fUpper,-.09,fUpper.run+.46,-f.half,f.half),height:p=>fUpY(fUpper.along(p)),head:0,kind:'f-upper'},
   {ring:rect(fTurn,-.49,fTurn.run+1.21,-1.14,1.25),height:flat(f.comb[1]+.025),head:3.10,kind:'f-return'},
-  {ring:rect(fWest,-.32,fWest.run+.41,-1.25,1.25),height:p=>fLowY(fWest.along(p)),head:3.18,kind:'f-west'},
+  {ring:rect(fWest,westSections[0],westSections[3],-1.25,1.25),height:p=>fLowY(fWest.along(p)),head:3.18,kind:'f-west'},
   {ring:rect(fReturn,-1.16,fReturn.run+.31,-1.18,1.21),height:flat(levels.hall),head:3.41,kind:'f-return'},
 ]
 export const universityFWalk=[f.sidewalk,f.door,fUpper.point(.46,0,fUpY(.46)),
@@ -187,8 +195,8 @@ export function universityNativeWaterSections(extended=false){
   const bankCuts=[0,bank.flatAtEachEnd,bankPath.run-bank.flatAtEachEnd,bankPath.run]
   return [...[...bays,...aPassage,...fRooms].filter(b=>b.head>0&&!['bank','kaisa-stairs','f-west'].includes(b.kind)).flatMap(baySection),
     ...flight(bankPath,bankY,bankCuts,bank.half,3.65,Math.ceil((bankCuts[2]-bankCuts[1])/.28),bank.liftEdge),
-    ...flight(aStair,aY,[-.36,shortHead,aStair.run-shortFoot,aStair.run+.39],1.26,3.11,Math.ceil((aStair.run-shortHead-shortFoot)/.27)),
-    ...flight(fWest,fLowY,[-.32,1.29,fWest.run-.55,fWest.run+.41],1.25,3.18,westTreads),
+    ...flight(aStair,aY,aSections,1.26,3.11,Math.ceil((aStair.run-shortHead-shortFoot)/.27)),
+    ...flight(fWest,fLowY,westSections,1.25,3.18,westTreads),
     ...fenniaWaterSections(),...extended?[...opintoputkiWaterSections(),...universityEastWaterSections()]:[]]
 }
 export function universityNativeSeaCut(extended=false){
@@ -211,7 +219,7 @@ function stoneBatch(){
       g.fillStyle=rand()>.6?'rgba(250,247,233,'+a+')':'rgba(93,89,80,'+a+')'
       g.fillRect(rand()*256,rand()*256,.48+rand()*1.61,.63+rand()*1.74)
     }
-    g.fillStyle='#b9b1a3';g.fillRect(0,0,2,256);g.fillRect(0,0,256,2)
+    g.fillStyle='#a89f90';g.fillRect(0,0,3,256);g.fillRect(0,0,256,3)
   })
   const batch=new Batch(p=>p,tx,undefined,([x,,z])=>[x/.31,z/.31])
   const lining=new Batch(p=>p,tx,undefined,([x,y,z])=>[(x+z)/.58,y/.393])
@@ -227,17 +235,18 @@ function hallFloor(batch:Batch,group:Group){
     float lane = smoothstep(-204.,-194.,p.y)*(1.-smoothstep(-163.,-156.,p.y));
     float approach = (1.-smoothstep(3.,4.7,abs(bank.y-.48)))*smoothstep(-17.,-11.,bank.x)*(1.-smoothstep(-1.,1.,bank.x));
     float stripe = abs(fract((bank.x+3.475)/1.4+.5)-.5);
-    float ends = smoothstep(-15.1,-15.,bank.x)*(1.-smoothstep(-3.33,-3.32,bank.x));
-    float width = smoothstep(max(-4.26,-6.11-bank.x*.305),max(-4.24,-6.09-bank.x*.305),bank.y);
-    float green = ends*width*(1.-smoothstep(4.24,4.26,bank.y))*(1.-smoothstep(.107,.111+min(.21,fwidth(stripe)),stripe));
+    float ends = smoothstep(-21.05,-21.,bank.x)*(1.-smoothstep(-3.33,-3.32,bank.x));
+    float first = max(-3.74,-8.56-bank.x*.51);
+    float width = smoothstep(first,first+.023,bank.y);
+    float green = ends*width*(1.-smoothstep(5.04,5.06,bank.y))*(1.-smoothstep(.107,.111+min(.21,fwidth(stripe)),stripe));
     vec2 q = p+eyeRay.xz*3.48/max(.12,-eyeRay.y);
-    vec2 lights = abs(fract((q-vec2(83.,-233.))/vec2(1.29,1.37)+.5)-.5);
-    float lamp = exp(-11.*dot(lights,lights));
+    vec2 lights = abs(fract((q-vec2(83.,-233.))/vec2(1.65,1.94)+.5)-.5);
+    float lamp = exp(-27.*dot(lights,lights));
     lamp *= .27+.73*smoothstep(-.27,.28,sin(1.63*q.x+1.53*q.y));
     float aisle = 1.-smoothstep(1.1,4.35,abs(p.x-86.5));
     float glint = min(.43,pow(1.-abs(normalize(eyeRay).y),2.));
     float lit = max(approach,lane*aisle);
-    float gloss = (.013+glint*.095)*lit;
+    float gloss = (.026+glint*.226)*lit;
     float run = max(0.,-bank.x/max(.03,dot(eyeRay.xz,axis)));
     float spread = bank.y+dot(eyeRay.xz,side)*run;
     float rail = (1.-smoothstep(.05,.4,abs(fract((spread+1.59)/1.34)-.5)))*(1.-smoothstep(1.,4.,abs(spread+1.4)));
@@ -245,15 +254,41 @@ function hallFloor(batch:Batch,group:Group){
     vec3 glass = mix(vec3(.05,.09,.08),vec3(.11,.41,.29),rail);
     float edge = smoothstep(2.9,5.53,abs(bank.y-.45));
     float damper = .09*edge+.092*smoothstep(1.,4.7,abs(p.x-86.5))*lane;
-    vec3 base = outgoingLight*(.87+.16*lit+.042*sin(p.x*3.4)*cos(p.y*2.7)-damper);
-    outgoingLight = base*mix(vec3(1.),vec3(.54,.69,.43),green);
-    outgoingLight += vec3(.99,.97,1.)*lamp*gloss + glass*reflected*approach*.23;
+    float inlay = 1.-smoothstep(.11,.132,abs(p.x-clamp(83.45+(p.y+194.53)*.20,82.,86.35)));
+    inlay *= smoothstep(-195.1,-195.,p.y)*(1.-smoothstep(-163.,-162.9,p.y));
+    float pool = .54+.45*cos(p.x*3.8)*cos(p.y*3.24);
+    float shade = 0.;
+    ${columns.map(([s,w])=>`shade = max(shade,exp(-1.85*length(bank-vec2(${s},${w}))));`).join('\n')}
+    float ticket = length((bank-vec2(-6.93,5.84))*vec2(1.,.72));
+    shade = max(shade,exp(-2.7*ticket));
+    float light = .615+.065*pool+.12*lit-damper-.47*shade;
+    vec3 base = outgoingLight*light*mix(vec3(1.),vec3(.39,.62,.44),green);
+    outgoingLight = mix(base,vec3(.039,.032,.038),inlay);
+    outgoingLight += vec3(.91,.97,1.)*lamp*gloss + glass*reflected*approach*.23;
+    outgoingLight += vec3(.10,.033,.024)*smoothstep(2.5,3.2,-run*eyeRay.y)*(1.-smoothstep(3.2,3.55,-run*eyeRay.y))*approach;
+  `)
+}
+function metalCeiling(batch:Batch,group:Group){
+  return polished(batch,group,[1,0],`
+    vec2 p = vMapUv*vec2(.79,1.29);
+    vec2 cell = (p-vec2(83.,-233.))/vec2(1.65,1.94);
+    vec2 d = fract(cell+.5)-.5;
+    float lamp = exp(-12.*dot(d,d));
+    float opening = exp(-11.*dot(d*vec2(.68,1.),d*vec2(.68,1.)));
+    float panel = step(.5,mod(floor(cell.x+.5)+floor(cell.y+.5),2.));
+    float key = mix(lamp,opening,panel);
+    vec2 q = p+eyeRay.xz*1.1/max(.12,eyeRay.y);
+    float lit = exp(-7.*abs(dot(q-vec2(89.45,-204.35),vec2(${bankPath.direction}))));
+    lit *= 1.-smoothstep(4.,4.7,abs(dot(q-vec2(89.45,-204.35),vec2(${bankPath.normal}))-.61));
+    float shade = .52+.073*sin(p.x*1.1+p.y*.34)+.18*key;
+    outgoingLight *= shade;
+    outgoingLight += vec3(.19,.187,.213)*key + lit*vec3(.079,.025,.018);
   `)
 }
 function perforatedMetal(){
   const map=typeof document==='undefined'?undefined:paint(256,256,g=>{
     g.fillStyle='#e2ddcf';g.fillRect(0,0,256,256)
-    g.fillStyle='#594e41'
+    g.fillStyle='#62584b'
     for(let x=0;x<256;x+=8)for(let y=0;y<256;y+=8){
       g.beginPath();g.arc(x+4,y+4,2.1,0,Math.PI*2);g.fill()
     }
@@ -281,8 +316,15 @@ function liftLandings(q:Batch,kaisa:boolean){
   for(let i=0;i<10;i++)lamp(69.7+i*1.67,-248.33+i*1.67)
   for(const z of [-255.76,-253.45,-251.12])lamp(72.87,z)
   if(kaisa){
+    q.box(92.407,levels.hall,-160.55,.18,3.03,.31,0xb7b5ac)
+    q.box(89.37,a.comb[1],-143.72,.47,3.1,.42,0xb7b5ac)
+    q.box(89.427,levels.hall,-156.39,.12,3.16,.22,0x6e807c)
     for(let i=0;i<8;i++)lamp(94.87,-139.77-i*2.73)
     for(const z of [-139.68,-159.39])lamp(91.07,z)
+    for(const x of [83.4,86.7,89.6]){
+      q.box(x,levels.hall+3.388,-157.75,1.43,.055,.23,ink)
+      q.box(x,levels.hall+3.376,-157.75,1.34,.016,.165,white)
+    }
   }
 }
 function threshold(q:Batch,line:Path,half:number,sill:number,height:number){
@@ -325,7 +367,7 @@ function vilhonkatuStair(q:Batch){
   }
 }
 
-function entryLighting(q:Batch,kaisa:boolean){
+function entryLighting(q:Batch,kaisa:boolean,vuori:boolean){
   for(const p of [bEntry,bCorner])threshold(q,p,1.105,0,2.47)
   for(const [x,z] of [[70.54,-257.09],[70.56,-260.66],[70.56,-263.48],[72.88,-260.46],[67.73,-266.34]]){
     q.box(x,9.24,z,.395,.067,1.31,ink)
@@ -333,7 +375,7 @@ function entryLighting(q:Batch,kaisa:boolean){
   }
   if(kaisa){
     threshold(q,aHead,a.half,.025,2.5)
-    for(const p of [aHead,aTurn]){
+    for(const p of vuori?[aHead,aTurn,fTurn]:[aHead,aTurn]){
       for(let i=.84;i<p.run-.18;i+=1.58){
         const h=p===aHead&&i<3.63?2.62:3.10
         const lamp=(s:number,d:number,y:number)=>p.point(s,d,p.start[1]+h+y)
@@ -346,6 +388,27 @@ function entryLighting(q:Batch,kaisa:boolean){
   }
 }
 function floorDetails(q:Batch,metal:Batch,fine:boolean){
+  const at=(s:number,w:number,h:number)=>lift(hallPoint(s,w),levels.hall+h)
+  for(const [s,w,colour] of columns){
+    const radius=.382,n=fine?24:12
+    const p=(j:number,h:number,r:number)=>at(s+r*Math.cos(j*2*Math.PI/n),w+r*Math.sin(j*2*Math.PI/n),h)
+    const glint=(j:number)=>.47+.21*Math.cos(j*4*Math.PI/n)+.36*Math.pow(Math.sin(j*2*Math.PI/n),8)
+    for(let i=0;i<n;i++){
+      q.quad(p(i,0,.39),p(i+1,0,.39),p(i+1,.144,.39),p(i,.144,.39),0xc7c5c0,[glint(i),glint(i+1),glint(i+1)+.46,glint(i)+.46])
+      q.quad(p(i,.144,radius),p(i+1,.144,radius),p(i+1,3.66,radius),p(i,3.66,radius),colour,
+        [glint(i),glint(i+1),glint(i+1)+.32,glint(i)+.32])
+    }
+  }
+  const span=(s:number,h:number,w:number,r:number,tone:number)=>q.quad(at(s,w,h),at(s,r,h),at(s,r,3.66),at(s,w,3.66),tone)
+  for(const k of [-1,1]){
+    span(gate+k*.204,3.24,-1.11,8.29,0xddd8cd)
+    span(gate+k*.104,3.04,-.91,8.12,0x443d3b)
+    for(let i=0;i<5;i++){
+      const y=3.046+i*.038
+      q.quad(at(gate+k*.117,-.92,y),at(gate+k*.117,8.12,y),at(gate+k*.117,8.12,y+.023),at(gate+k*.117,-.92,y+.023),0xb9b2a7)
+    }
+  }
+  q.quad(at(gate-.2,-1.11,3.24),at(gate+.2,-1.11,3.24),at(gate+.2,8.29,3.24),at(gate-.2,8.29,3.24),0x554e46)
   const curve=(x:number,z:number,r:number,y:number):Point=>[86+x*r*3.4,hallCeiling+y,-178.4+z*r*4.58]
   const n=fine?44:24
   for(let i=0;i<n;i++){
@@ -359,22 +422,29 @@ function floorDetails(q:Batch,metal:Batch,fine:boolean){
   }
   // Off-white perforated-metal field with black lamp recesses and folded
   // louvres, and short polished soffit margins along the actual hall run.
-  for(let z=-233;z<-161;z+=1.37)for(let x=83;x<104;x+=1.29){
+  for(let z=-233;z<-161;z+=1.94)for(let x=83;x<104;x+=1.65){
+    const s=bankPath.along([x,z])
+    if((Math.abs(s+3.32)<.62||Math.abs(s-gate)<.59)&&Math.abs(x-90)<6)continue
     if(Math.hypot((x-86)/3.4,(z+178.4)/4.58)<1.17)continue
     if(![[-.42,0],[0,-.34],[.42,0],[0,.34]].every(([u,v])=>inside([x+u,z+v],universityHallPlan)))continue
-    if((Math.floor((x-81)/1.29)+Math.floor((z+235)/1.37))%3===1){
+    const id=Math.round((x-83)/1.65)+Math.round((z+233)/1.94)
+    if(id%2){
+      if(fine){
+        q.box(x-.59,hallCeiling-.087,z+.48,.039,.084,.039,0x787272)
+        q.box(x-.59,hallCeiling-.096,z+.48,.073,.018,.073,0xb7b9b4)
+      }
       for(let j=0;j<(fine?8:4);j++){
         const n=fine?8:4,a=-1+2*j/n,b=a+2/n
         const wing=(d:number,sz:number):Point=>[x+d*.51,hallCeiling-.018-.161*(1-d*d),z+sz]
-        metal.quad(wing(a,-.29),wing(b,-.29),wing(b,.29),wing(a,.29),0xfffaf7,[1.57,1.19,1.19,1.57])
+        metal.quad(wing(a,-.29),wing(b,-.29),wing(b,.29),wing(a,.29),0xfffaf7,[1.33+a*.58,1.33+b*.58,1.33+b*.58,1.33+a*.58])
         for(const k of [-1,1])q.quad(wing(a,k*.29),wing(b,k*.29),
-          [x+b*.51,hallCeiling-.01,z+k*.42],[x+a*.51,hallCeiling-.01,z+k*.42],white,[1.67,1.67,.88,.88])
+          [x+b*.51,hallCeiling-.01,z+k*.42],[x+a*.51,hallCeiling-.01,z+k*.42],0xedeaf5,[1.52,1.52,.47,.47])
       }
       continue
     }
-    q.box(x,hallCeiling-.084,z,.41,.071,.27,ink)
+    q.box(x,hallCeiling-.027,z,.41,.024,.27,ink)
     for(const k of [-1,1]){
-      const dot=(i:number,r:number):Point=>[x+k*.095+r*Math.cos(i),hallCeiling-.088,z+r*Math.sin(i)]
+      const dot=(i:number,r:number):Point=>[x+k*.095+r*Math.cos(i),hallCeiling-.031,z+r*Math.sin(i)]
       for(let j=0;j<10;j++){
         const a=j*Math.PI/5,b=a+Math.PI/5
         q.quad(dot(a,.091),dot(b,.091),dot(b,.064),dot(a,.064),0x8c8275,[.82,.81,1.78,1.96])
@@ -386,7 +456,7 @@ function floorDetails(q:Batch,metal:Batch,fine:boolean){
 const matching=(bay:Bay,p:XY)=>inside(p,bay.ring)
 function stepKaisa(q:Batch){
   const y=aY
-  for(const [l,r] of [[-.36,shortHead],[aStair.run-shortFoot,aStair.run+.39]]){
+  for(const [l,r] of [aSections.slice(0,2),aSections.slice(2)]){
     fill(q,rect(aStair,l,r,-1.26,1.26),flat(y(l)),0x999992)
   }
   for(let j=0;j<20;j++){
@@ -410,7 +480,8 @@ function stepVuorikatu(q:Batch){
       for(let j=0;j<count;j++){
         const s=a+(b-a)*j/count,t=a+(b-a)*(j+1)/count,y=level(s),v=level(t)
         const p=(d:number,x:number,h=y)=>line.point(d,x,h)
-        q.quad(p(s,-w),p(t,-w),p(t,w),p(s,w),upper?0xa8a398:0x8d918e,[.86,.86,.91,.91])
+        if(upper||i===2)q.quad(p(s,-w),p(t,-w),p(t,w),p(s,w),upper?0xa8a398:0x8d918e,[.86,.86,.91,.91])
+        else q.quad(p(s,-w,y-.004),p(t,-w,y-.004),p(t,w,y-.004),p(s,w,y-.004),0x8d918e)
         if(y-v>.001){
           q.quad(p(t,-w),p(t,w),p(t,w,v),p(t,-w,v),0x5b6364)
           for(const [l,r,c] of [[.084,.033,0x44484a],[.032,.003,0xe3dbbe]]){
@@ -420,6 +491,9 @@ function stepVuorikatu(q:Batch){
         }
         for(const k of [-1,1]){
           const d=k*w
+          if(!upper&&i===2&&t>line.run-1.6){
+            q.quad(p(s,d),p(t,d),p(t,d,levels.hall-.025),p(s,d,levels.hall-.025),0x67696a)
+          }
           if(upper&&s<line.run-.6){
             // Closed retaining walls below pavement; the canopy is glazing
             // above the fixed exterior stone curb, not a second hallway.
@@ -459,6 +533,7 @@ function stepVuorikatu(q:Batch){
   render(fWest,fLowY,1.29,.55,1.25,westTreads,false)
 }
 
+const panelCount=(length:number,fine:boolean)=>Math.ceil(length/(fine?.29:.43))
 function walls(q:Batch,lining:Batch,fine:boolean,rooms:readonly Bay[],opintoputki=false,fennia=false){
   for(const bay of rooms){
     if(bay.kind==='apron'||bay.kind==='f-upper'||bay.kind==='landing')continue
@@ -466,15 +541,16 @@ function walls(q:Batch,lining:Batch,fine:boolean,rooms:readonly Bay[],opintoputk
     for(const [i,a] of bay.ring.entries()){
       const b=bay.ring[(i+1)%bay.ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
       if(bay.kind==='bank'&&(i===1||i===3))continue
-      if(bay===bUpper&&[0,4,9,11].includes(i)||bay===bLobby&&i===7||
+      if(bay===bUpper&&[0,5,10,12].includes(i)||bay===bLobby&&i===7||
           bay.kind==='b-flight'&&(i===1||i===3)||
           bay===aPassage[1]&&i===3||(bay.kind==='kaisa-stairs'||bay.kind==='f-west')&&(i===1||i===3))continue
       const heights=bay.cornerLevels
       const floor=heights?([x,z]:XY)=>heights[i]+(heights[(i+1)%heights.length]-heights[i])*((x-a[0])*dx+(z-a[1])*dz)/(len*len):bay.height
-      const n=Math.ceil(len/(fine?.29:.43))
+      const n=panelCount(len,fine)
+      const outside=(bay===bUpper||bay.kind==='b-flight' ? .055 : .15)*orientationSign/len
       for(let j=0;j<n;j++){
         const u=mix(a,b,j/n),v=mix(a,b,(j+1)/n),m=mix(u,v,.5)
-        const p:XY=[m[0]+.15*dz*orientationSign/len,m[1]-.15*dx*orientationSign/len]
+        const p:XY=[m[0]+outside*dz,m[1]-outside*dx]
         if(opintoputki&&bay===aPassage[5]&&i===0&&opintoputkiHallAperture(m))continue
         if(fennia&&bay.kind==='hall'&&i===17&&fenniaHallAperture(m))continue
         if(bay.kind==='lift-lobby'&&i===0)continue
@@ -496,7 +572,7 @@ function walls(q:Batch,lining:Batch,fine:boolean,rooms:readonly Bay[],opintoputk
           span(2.81,bay.head,0xd3cfc5)
         }else{
           span(0,.146,ink)
-          const corner=bay===bUpper||bay===bLobby||bay.kind==='b-flight'
+          const corner=bay===bUpper||bay.kind==='lift-lobby'||bay.kind==='b-flight'||bay.kind==='f-return'||bay.kind==='kaisa-junction'||bay.kind==='f-west'
           if(corner){
             const glow=(p:XY)=>.785+.16*Math.cos((p[0]+p[1]+.65)*1.79)
             lining.quad(h(u,.146),h(v,.146),h(v,.761),h(u,.761),0xc7c0b9,[.47,.47,glow(v),glow(u)])
@@ -542,9 +618,22 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
   for(const bay of rooms){
     if(!['bank','b-flight','kaisa-stairs','f-upper','f-west'].includes(bay.kind))fill(stone.batch,bay.ring,bay.height,0xffffff,bay.cornerLevels)
     if(bay.kind==='hall')fill(ceiling.metal,bay.ring,flat(hallCeiling),0xffffff)
-    else if(bay===bUpper||bay===bLobby||bay.kind==='b-flight')fill(ceiling.metal,bay.ring,p=>bay.height(p)+bay.head,0xe9e5e0)
-    else if(bay.kind==='landing')fill(q,rect(landingPath,-.16,bank.mouth+.04,apronL,apronR),flat(levels.platform+3.61),ink)
-    else if(bay.kind==='bank'){
+    else if(bay.kind==='kaisa-stairs'||bay.kind==='f-west'){
+      const [a,b,c,d]=bay.ring,n=panelCount(Math.hypot(b[0]-a[0],b[1]-a[1]),fine)
+      const roof=(a:XY,b:XY,i:number)=>{
+        const p=mix(a,b,i/n)
+        return lift(p,bay.height(p)+bay.head)
+      }
+      for(let j=0;j<n;j++)ceiling.metal.quad(roof(a,b,j),roof(a,b,j+1),roof(d,c,j+1),roof(d,c,j),0xf2eee6)
+    }else if(bay===bUpper||bay.kind==='lift-lobby'||bay.kind==='b-flight'||bay.kind==='kaisa-junction'||bay.kind==='kaisa'||bay.kind==='f-return')
+      fill(ceiling.metal,bay.ring,p=>bay.height(p)+bay.head,0xe9e5e0)
+    else if(bay.kind==='landing'){
+      fill(q,rect(landingPath,-.16,bank.mouth+.04,apronL,apronR),flat(levels.platform+3.61),ink)
+      for(const w of [apronL,bank.divider,apronR]){
+        const [x,y,z]=bankPath.point(bankPath.run,w,levels.platform)
+        q.box(x,y,z,.192,3.62,.192,0x46525a)
+      }
+    }else if(bay.kind==='bank'){
       const at=(s:number,d:number)=>bankPath.point(s,d,bankY(s)+bay.head)
       for(let j=0;j<32;j++){
         const s=bankPath.run*j/32,t=bankPath.run*(j+1)/32
@@ -557,14 +646,14 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
   fill(q,rect(bankPath,0,23,-bank.half-.012,bank.liftEdge+.012),flat(hallCeiling),0xc7c2b7)
   vilhonkatuStair(q)
   liftLandings(q,kaisa)
-  entryLighting(q,kaisa)
+  entryLighting(q,kaisa,vuori)
   if(kaisa)stepKaisa(q)
   if(kaisa&&vuori)stepVuorikatu(q)
   floorDetails(q,ceiling.metal,fine)
   const connect=kaisa&&opintoputki
   walls(q,stone.lining,fine,rooms,connect,fennia)
   const cladding=stone.lining.finish(group)
-  const ground=q.finish(group),tiles=hallFloor(stone.batch,group),panels=ceiling.metal.finish(group)
+  const ground=q.finish(group),tiles=hallFloor(stone.batch,group),panels=metalCeiling(ceiling.metal,group)
   // D's signs are not collidable. As with A/B/F, insert the solid scope
   // before building the shared collision index rather than a second room.
   const d=connect?createOpintoputki(quality):undefined
@@ -622,7 +711,7 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
   const contains=([x,y,z]:Point)=>cars.some(c=>c.contains([x,y,z]))||
     rooms.some(o=>Math.abs(o.height([x,z])-y)<.311&&(o.kind==='bank'?inPassage(down,[x,z])||inPassage(up,[x,z]):matching(o,[x,z])))||
     connect&&opintoputkiContains([x,y,z])||kaisaniemenkatu&&universityEastContains([x,y,z])||fennia&&fenniaContains([x,y,z])
-  return {group,contact,contains,mesh,update:ramps.update,dispose(){
+  return {group,contact,contains,mesh,update(clock:number){ramps.update(clock);interior.update(clock)},dispose(){
     ground();tiles();cladding();stone.dispose();panels();ceiling.dispose();interior.dispose();canopy();d?.dispose();e?.dispose();cg?.dispose()
     ramps.dispose()
     for(const car of cars)car.dispose()

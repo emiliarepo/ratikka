@@ -1,3 +1,4 @@
+import {add,normal,unit} from '../access/passage.js'
 import type {Point,Station} from '../stations/frame.js'
 import {D,point as vuorikatu} from '../../core/vuorikatu.js'
 
@@ -27,21 +28,21 @@ export const universityBank={
   way:'35744433',mouth:12.95,half:3.61,flatAtEachEnd:.42,liftEdge:4.92,
   lifts:[1.89,3.91],up:[-2.93,-1.59],down:-.02,divider:.88,left:-.92,
 }
+const [x,,z]=universityBank.from,[u,,v]=universityBank.to
+export const hallAxis=unit([x,z],[u,v])
+export const hallPoint=(s:number,w:number)=>add(add([x,z],hallAxis,s),normal(hallAxis),w)
+export const wcFront=9.05
+
 // Main passage, its eastward retail return and bank throat. The crooked
 // footprint is fitted to the mapped traverse, not a 1:1 surveyed boundary.
 export const universityHallPlan:readonly PlanPoint[]=[
-  [82.14,-160.20],[90.16,-160.20],[90.34,-185.78],[92.95,-197.82],
-  [98.63,-201.59],[101.35,-209.16],[105.32,-217.78],[107.19,-226.14],[105.653,-226.84],
+  [82.14,-160.20],[90.16,-160.20],[90.34,-185.78],hallPoint(-11.25,8.95),
+  [98.63,-201.59],hallPoint(3,9.2),hallPoint(7.32,8.85),hallPoint(wcFront,8.56),hallPoint(wcFront,universityBank.liftEdge),
   // Notch the bank, or the ticket-hall slab clips through the upper flight.
-  [95.598,-206.114],[88.0626,-209.768],[98.5581,-231.4082],
-  [92.88,-235.22],[87.4,-236.05],[83.66,-234.75],[82.37,-221.10],[85.31,-208.88],
+  hallPoint(.42,universityBank.liftEdge),[88.0626,-209.768],[98.5581,-231.4082],
+  [92.88,-235.22],[87.4,-236.05],[83.66,-234.75],[82.37,-221.10],hallPoint(-1.6,-7.85),
   [83.53,-197.42],[81.76,-186.57],
 ]
-export const universityHallCenter:readonly Point[]=[
-  [85.684,y,-166.723],[86.507,y,-182.376],[87.768,y,-196.241],
-  [90.38,y,-205.251],[95.95,y,-213.05],[98.44,y,-223.46],[86.525,y,-230.401],
-]
-
 // Fit independently against the exact compiled shell. Do not equate its
 // static OSM marker or accessibility icon with the separate lift at
 // [72.925,-257.920].

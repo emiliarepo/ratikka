@@ -166,7 +166,13 @@ export function createYliopisto(openMetroA=false){
     ring.forEach((a,i)=>{
       if(!old&&i>=4&&i<9)return
       const {w,at,rect}=wall(a,ring[(i+1)%ring.length])
-      rect(0,w,3,y,0,old?0x8c5a48:brick)
+      const overStair=openMetroA&&old
+      if(overStair&&i===4){
+        // The F flight rises under the west wall to the shared A/F landing.
+        quad(at(0,D),at(5.15,9.54),at(5.15,y),at(0,y),0x8c5a48)
+        rect(5.15,8.35,9.54,y,0,0x8c5a48)
+        rect(8.35,w,3,y,0,0x8c5a48)
+      }else rect(0,w,overStair&&(i===2||i===3)?D:3,y,0,old?0x8c5a48:brick)
       if(old){
         // A shared ridge at each corner prevents open mitres.
         const ridge: Ring=[[76.44,-149.29],[76.44,-149.29],[76.44,-149.29],[76.57,-146.63],

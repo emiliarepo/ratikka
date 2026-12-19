@@ -1,4 +1,5 @@
 import {Plane,Vector3} from 'three'
+import {point} from '../access/passage.js'
 import type {StreetPortal} from '../access/street-portal.js'
 import {cutStreetShell} from '../access/shell-opening.js'
 import {stationStep} from '../access/walk-surface.js'
@@ -10,7 +11,7 @@ export {opintoputkiArchive} from './university-opintoputki.js'
 import {fitUniversityEastThreshold,universityEast as e,universityEastPaving,universityEastSight,universityEastTerrainCut} from './university-east.js'
 import {fenniaNativeCNearFragment,fenniaPublic,fenniaPaving,fenniaSight,fenniaTerrainCut,fitFenniaThresholds} from './university-fennia.js'
 import {createUniversityPublicGeometry,universityLiftTerrain,universityNativeSeaCut,vilhonkatuCut} from './university-public-geometry.js'
-import {universityA as a,universityB as b,universityBThreshold,universityF as f,universityFBearing as fBearing,universityBank as bank,universityEntranceEvidence as doors,universityStation as station,universityPublicPackMatches} from './university-public-fit.js'
+import {hallPoint,hallAxis,universityPublicLevels,universityA as a,universityB as b,universityBThreshold,universityF as f,universityFBearing as fBearing,universityBank as bank,universityEntranceEvidence as doors,universityStation as station,universityPublicPackMatches} from './university-public-fit.js'
 
 const vestibule=[
   [[69.99,5.94,-255.79],[72.33,8.84,-255.03]],
@@ -63,6 +64,8 @@ export function createUniversityPublicPortals(quality:'high'|'light',packed:Stat
   }
   const common={
     station,roomName:'Helsingin yliopisto shared hall',surfaceKey:'3-0',
+    departureScreens:[{at:point(hallPoint(-.67,-.805),universityPublicLevels.hall+2.275),
+      bearing:Math.atan2(hallAxis[0],-hallAxis[1]),width:1.02,roof:universityPublicLevels.hall+3.66}],
     group:geometry.group,contact:geometry.contact,contains:geometry.contains,dispose:geometry.dispose,
     seaCut:sharedDepth?()=>universityNativeSeaCut(opintoputki):undefined,
     nearTerrainFragment:sharedDepth?fenniaNativeCNearFragment:undefined,
