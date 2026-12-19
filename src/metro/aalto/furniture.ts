@@ -89,7 +89,7 @@ export function aaltoSeating({world,length}:Frame,solid:Batch,group:Group,statio
 export function aaltoPaving({length,half}:Frame,tiles:Batch,side:number){
   const bands=[0,.41,.55,.88,1.35,2.07,2.98,3.46,3.5,4.06,5.2,6.1,6.54,6.97]
   const centres=benchFractions.map(f=>f*length),cases=directories.map(f=>f*length),cans=bins.map(f=>f*length)
-  const xs=[...new Set([...Array.from({length:46},(_,i)=>length*i/45),...centres.flatMap(x=>[-2.7,-2,-1.7,-1.18,0,1.18,1.7,2,2.7].map(o=>x+o)),
+  const xs=[...new Set([.32,1.08,2.4,length-.32,length-1.08,length-2.4,...Array.from({length:46},(_,i)=>length*i/45),...centres.flatMap(x=>[-2.7,-2,-1.7,-1.18,0,1.18,1.7,2,2.7].map(o=>x+o)),
     ...[...cases,...cans].flatMap(x=>[x-.6,x-.18,x,x+.18,x+.6])])].sort((a,b)=>a-b)
   const shadow=(x:number,z:number)=>{
     const at=(u:number,w:number,r:number)=>Math.exp(-((Math.max(0,Math.abs(x-u)-w)/.44)**2+(z/r)**2))
@@ -99,14 +99,19 @@ export function aaltoPaving({length,half}:Frame,tiles:Batch,side:number){
   const light=(x:number,d:number,z:number)=>{
     const warm=Math.exp(-((d-1.11)**2)/1.46)*(.81+.19*Math.sin(.82*x+side)**2)
     const skylight=.04*Math.cos(.45*x)+.046*Math.sin(.31*x+z)
-    return shadow(x,z)*(.71+.405*warm+skylight)
+    const end=Math.exp(-(Math.min(x,length-x)**2)/1.76)*Math.max(0,Math.min(1,6.1-Math.abs(z)))
+    return shadow(x,z)*(.67+.405*warm+skylight+.83*end)
   }
+  const rail=side<0?-2.59:2.49
+  const path=(x:number,d:number):Point=>[x,.004,rail+d]
+  for(const [a,b,color] of side<0?[[-.22,.22,0xe6dec8],[.22,.25,0xeacf8d]]:[[-.025,.025,0xeacf8d]])
+    tiles.quad(path(0,a),path(length,a),path(length,b),path(0,b),color,[1.26,.98,.92,1.14],length/4,(b-a)/4)
   for(let i=1;i<xs.length;i++)for(let j=0;j<bands.length;j++){
     const a=xs[i-1],b=xs[i],u=bands[j],v=bands[j+1]
     const p=(x:number,d:number):Point=>[x,0,d===undefined?0:side*(half(x)-d)]
     const l=p(a,u),r=p(b,u),q=p(b,v),k=p(a,v)
     const colours=[0xd4cfc5,0xecc554,0xf2eee6,0xf3e7d0,0xeee3d1,0xded7d5,0xd5d1d1,0xffffff,0xdfdcd8]
-    const tint=colours[j]??0xc8c3c4
+    const tint=colours[j]??(a<1.09||b>length-1.09?0xd4cabe:0xc2bdbb)
     tiles.quad(l,r,q,k,tint,[l,r,q,k].map(([x,,z])=>light(x,half(x)-Math.abs(z),z)),(b-a)/4,((v??half(a))-u)/4,u/4)
   }
 }

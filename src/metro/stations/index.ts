@@ -10,6 +10,7 @@ import {H_HALL_Y,H_POINT,isTapiolaH} from '../tapiola/h-route.js'
 import {createKeilaniemiPlatform} from '../keilaniemi/platform.js'
 import {KEILANIEMI} from '../keilaniemi/geometry.js'
 import {aaltoPaving,aaltoSeating} from '../aalto/furniture.js'
+import {endSigns} from '../aalto/guide.js'
 import {aaltoCrown,aaltoEnd,aaltoFasciaInset,aaltoThreshold} from '../aalto/platform.js'
 import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../aalto/layout.js'
 import {centralPlatform,centralThreshold} from '../central/platform.js'
@@ -64,6 +65,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   const rock=new Batch(world,maps.stone),tiles=Batch.platformFloor(world,kurvi?maps.stone:maps.floor)
   const dots=new Batch(world,maps.tactile)
   const aaltoGlass=corten&&(nativeAaltoA||nativeAaltoB)?new Batch(world):undefined
+  const aaltoBoards=aaltoGlass?endSigns(station):undefined
   const box=solid.box.bind(solid)
   const period=length/Math.round(length/4)
   const landings=station.entrances.map(e=>local(e.landing))
@@ -273,7 +275,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   for(const x of [0,length]){
     const z=half(x)
     const at=landingsAtEnds.find(e=>e&&x===(e[0]<length/2?0:length))
-    if(at&&aaltoGlass){aaltoEnd(solid,aaltoGlass,sign,block,x,z);continue}
+    if(at&&aaltoGlass&&aaltoBoards){aaltoEnd(solid,aaltoGlass,aaltoBoards,block,x,z);continue}
     const northMouth=x===length?sornNorth:undefined
     const open=!!at||!!northMouth,centre=at?at[2]:0
     const clearHalf=northMouth?.wallHalf??1.95
@@ -578,7 +580,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   return finish(()=>{seats?.();roofDispose?.()})
   function finish(release?:void|(()=>void)){
     const dispose=[solid,rock,tiles,dots].map(b=>b.finish(group))
-    if(aaltoGlass)dispose.push(aaltoGlass.finish(group,.22))
+    if(aaltoGlass&&aaltoBoards)dispose.push(aaltoGlass.finish(group,.22),aaltoBoards.finish(group,world))
     dispose.push(boards.finish(group,world))
     if(opening?.length){
       const materials=new Set<Material>()

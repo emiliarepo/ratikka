@@ -3,11 +3,13 @@ import {Group} from 'three'
 import {fitPanel} from '../west/panels.js'
 import {windowEnd,windowExtension,windowSection} from './skylight.js'
 import {aaltoApron} from './apron.js'
-import {campusBay,liftBank} from './native-lifts.js'
+import {campusBay,liftBank,tietotieLobby} from './native-lifts.js'
 import {createEscalator} from '../escalator/index.js'
 import {finishes} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {bone,facet,metalTint,perforation,seam,sides,slate} from './material.js'
+import {tietotieAisle} from './lift-aisle.js'
+import {connectorWall,glazedDoors,landingBoards} from './connector.js'
 import {aaltoGallery} from './gallery.js'
 import type {AaltoLevels} from './layout.js'
 import type {passage} from '../passage/layout.js'
@@ -57,10 +59,10 @@ export function aaltoPassageEnvelope(route:Route,plan:AaltoLevels,x:number){
 
 export function landingCuts(plan:AaltoLevels){
   const [upper,lower]=plan.flights
-  const foot=upper.s+upper.run
+  const foot=upper.s+upper.run,lift=lower.s-lower.liftLead
   const approach=plan.door==='A'?[15,17.1,foot-campusBay.depth,foot+windowEnd*(lower.s-foot)]:[
     4.45,elbow,glazingEnd,upper.s-bankDepth,upper.s+4.28,
-    upper.s+upper.run+5.8,upper.s+upper.run+8,lower.s-6.75,lower.s-2.9]
+    foot+5.8,foot+8,lift-6.75,lift-2.9,lift,lift+tietotieLobby.doors,lift+tietotieLobby.overlook]
   return approach.concat(plan.flights.flatMap(f=>[f.s-2.1,f.s-1.65,f.s-1.4,f.s,f.s+f.run,f.s+f.run+1.54,f.s+f.run+2.1]))
 }
 
@@ -74,8 +76,8 @@ function tietotieWall(s:number){
 function landingSection(route:Route,s:number){
   const plan=route.aalto!,[upper,lower]=plan.flights
   const campus=plan.door==='A',street=!campus&&s<=upper.s
-  const start=campus?upper.s+upper.run:street?elbow:lower.s-6.75
-  const flight=street?upper:lower,end=flight.s
+  const flight=street?upper:lower,end=flight.s-flight.liftLead
+  const start=campus?upper.s+upper.run:street?elbow:end-6.75
   if(s<start||s>end)return
   const head=liftBank(plan,flight)
   const back=(d:number,run:number)=>{
@@ -87,10 +89,11 @@ function landingSection(route:Route,s:number){
   const a={s:start,l:route.sample(start,-front.neg),r:route.sample(start,front.pos),...front}
   const pier=head.neg+campusPier
   const outer=campus?pier+windowExtension(route.sample(end,-pier)):head.neg
-  const c={s:end,l:back(-outer,0),r:back(head.pos,0),neg:outer,pos:head.pos}
+  const side=campus||street?head.pos:head.edge
+  const c={s:end,l:back(-outer,0),r:back(side,0),neg:outer,pos:side}
   const corner=campus?undefined:street?
     {s:end-bankDepth,l:back(-head.neg,4.01),r:back(head.pos,.99),neg:3.96,pos:6.59}:
-    {s:end-2.9,l:back(-head.neg,2.25),r:back(head.pos,4.35),neg:head.neg,pos:head.pos}
+    {s:end-2.9,l:back(-head.neg,2.25),r:back(side,2.84),neg:head.neg,pos:side}
   const turn=street?{s:glazingEnd,l:route.sample(29.36,-front.neg),r:route.sample(23.41,1.31),neg:4.83,pos:3.38}:undefined
   const l=corner&&s>=corner.s?corner:turn&&s>=turn.s?turn:a
   const r=turn&&s<turn.s?turn:corner&&s<corner.s?corner:c
@@ -153,9 +156,10 @@ export function nativeEnvelope(route:Route,plan:AaltoLevels,x:number){
         flight:false,hall:true,tunnel:false}
     }
   }
-  if(x>=lower.s&&x<lower.s+lower.run){
-    const {left,right}=liftBank(plan,lower)
-    return {...shape,neg:-left,pos:right}
+  if(x>=lower.s-lower.liftLead&&x<lower.s+lower.run){
+    const {left,right,end}=liftBank(plan,lower),s=x-lower.s+lower.liftLead
+    const lobby=lower.liftLead>0&&s>=tietotieLobby.doors&&s<tietotieLobby.overlook
+    return {...shape,neg:-left,pos:lobby?end:right,hall:x<lower.s,tunnel:false,y:4.18}
   }
   const apron=aaltoApron(route)
   if(x>=lower.s+lower.run){
@@ -185,7 +189,8 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     const p=apron?nativePoint(route,s,d):route.sample(s,d)
     return [p.x,p.y+h,p.z]
   }
-  const b=new Batch(world),panes=new Batch(world),metal=new Batch(world,tex,undefined,([s,,d])=>[s/1.94,d/1.94])
+  const pitch=live?.82:1.94
+  const b=new Batch(world),panes=new Batch(world),metal=new Batch(world,tex,undefined,([s,,d])=>[s/pitch,d/pitch])
   const stonework=new Batch(world,stone,undefined,([s,h,d])=>[(s+.2*d)/4.3,h/3.5])
   const maps=new Batch(p=>p,info)
   const origin=route.sample(0),sin=Math.sin(origin.bearing),cos=Math.cos(origin.bearing)
@@ -273,14 +278,28 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
       const width=(j:typeof shape,k:number)=>k<0?-j.neg:j.pos
       const shaft=live&&A&&shape.flight&&mid<upper.s+upper.run
       if(!shape.flight){
-        const color=shape.tunnel?0xb7b9b8:shape.hall&&!A?0xb0a99c:shape.hall?0xb5afa5:0xbcb8b1
+        const onLink=live&&!A&&u>upper.s+upper.run
+        const color=shape.tunnel?(live?0xa2978b:0xb7b9b8):onLink?0x9e9082:!shape.hall?0xbcb8b1:A?0xb5afa5:0xb0a99c
         const knots=(p:typeof shape,x:number)=>{
+          if(apron&&x>=apron.begin){
+            const centre=liftBank(plan,lower).axis
+            const guide=centre+(A?-5.24:5.09)
+            return A?
+              [-p.neg,-p.neg+.27,guide-.025,guide+.025,centre-.22,centre+.22,p.pos-.32,p.pos]:
+              [-p.neg,-p.neg+.32,centre-.22,centre+.22,guide-.025,guide+.025,p.pos-.27,p.pos]
+          }
+          if(live&&shape.tunnel)return [-p.neg,-1.34,-.277,.228,.24,.271,p.pos-.18,p.pos]
           if(live&&shape.hall){
             const bend=A?Math.max(0,Math.min(1,(x-hallA-4)/2.6)):0
-            const d=A?.85-1.24*bend:x<=upper.s?-1.98+Math.min(1,Math.max(0,(x-24)/6))*2.83:x>lower.s-7?-.55:.88
+            const d=A?.85-1.24*bend:x<=upper.s?-1.98+Math.min(1,Math.max(0,(x-24)/6))*2.83:x>lower.s-lower.liftLead-7?0:.88
             const guide=A?-4.64:x<=upper.s?-4.36:4.7
             const lift=Math.max(-p.neg+.28,Math.min(p.pos-.31,guide))
-            if(!A&&x>upper.s)return [-p.neg,-1.34,d-.25,d+.25,lift-.015,lift+.015,p.pos-.12,p.pos]
+            if(!A&&x>upper.s){
+              const approach=Math.max(0,Math.min(1,(upper.s+upper.run+7.82-x)/2.16))
+              const stripe=d*approach
+              const rail=stripe+.255+(lift-d-.255)*approach
+              return [-p.neg,-1.34,stripe-.277,stripe+.228,rail-.015,rail+.015,p.pos-.18,p.pos]
+            }
             const lane=Math.max(lift+.37,d)
             return [-p.neg,-p.neg+.16,lift-.018,lift+.018,lane-.253,lane+.253,p.pos-.31,p.pos]
           }
@@ -288,13 +307,25 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
         }
         const left=knots(skin,s),right=knots(end,t)
         const light=(v:number,d:number)=>{
+          if(apron&&u>=apron.begin){
+            const glow=Math.exp(-((stop-v)**2)/2.17)
+            return .61+.74*glow+.13*Math.cos(d-.42)
+          }
+          if(live&&shape.tunnel){
+            const glow=Math.exp(-((2.16-d)**2)/.26)
+            return .26+.88*Math.cos(.98*(v-1.6)+.17*d)**4+.64*glow
+          }
           if(live&&shape.hall){
             const profile=v===s?skin:end
             const wall=Math.exp(-((d+profile.neg)**2)/.74)
             const pools=Math.cos((v-2)*.63+.32*d)**4
+            if(!A&&v>upper.s+upper.run){
+              const strip=Math.exp(-((d-profile.pos)**2)/.39)
+              return .24+.69*pools+.23*wall+.39*strip
+            }
             const shade=A?Math.exp(-((v-hallA-2.16)**2/8+(d-1)**2/22)):0
-            const bounce=!A&&v>upper.s&&v<upper.s+upper.run+6?.75*Math.exp(-((d-profile.pos)**2)/3):0
-            return (A?.48:.61)+(A?.51:.63)*pools+.69*wall-.44*shade+.08*Math.sin(1.6*v+d*.87)+bounce
+            const edge=A?.51:.6*Math.exp(-((d+profile.neg-1)**2)/5.5)
+            return (A?.36:.29)+(A?.72:.51)*pools+.55*wall-.24*shade+edge*.21+.08*Math.sin(1.6*v+d*.87)
           }
           const window=A&&shape.hall&&d<0?.11+.32*Math.pow(Math.cos((v-hallA-2)*Math.PI/2.6),6):0
           return .85+.115*Math.sin(v*.68+.21*d)+window+.109*Math.cos(v*1.5+d)
@@ -303,7 +334,8 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
           const a=left[l],b=right[l],c=right[l+1],d=left[l+1]
           const guide=l===2||l===4,edge=l===0||l===6
           const up=edge&&l===0?.73:1,down=edge&&l===6?.69:1
-          floorwork.quad([s,0,a],[t,0,b],[t,0,c],[s,0,d],guide?0xe7e6dc:color,
+          const fine=apron&&u>=apron.begin?l===(A?2:4):live&&shape.tunnel&&l===4
+          floorwork.quad([s,0,a],[t,0,b],[t,0,c],[s,0,d],fine?0xeacf8d:guide?0xe7e6d3:color,
             [light(s,a)*up,light(t,b)*up,light(t,c)*down,light(s,d)*down])
         }
       }else b.quad([s,-.28,-skin.neg],[t,-.28,-end.neg],[t,-.28,end.pos],[s,-.28,skin.pos],black)
@@ -342,6 +374,11 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
           continue
         }
         const bHall=!A&&shape.hall
+        if(live&&!A&&k>0&&u>=lower.s-lower.liftLead+tietotieLobby.overlook&&u<lower.s+lower.run)continue
+        if(live&&!A&&(shape.tunnel||bHall&&u>upper.s+upper.run+5.8&&u<lower.s-lower.liftLead-2.9)){
+          connectorWall(b,s,t,d,o,skin.y+.01,end.y+.01,i%3===0)
+          continue
+        }
         const seenThrough=bHall&&k<0&&u>4.45&&u<(live?upper.s:hallZ-3.92)
         if(live&&bHall&&u>upper.s+upper.run&&u<upper.s+upper.run+5.8){
           const wall=(a:number,v:number,y:number,h:number,inset:number,tint:number,light?:number[])=>{
@@ -399,7 +436,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
         const spill=(x:number)=>.5+.5*Math.cos(x*1.37)
         const shade=(x:number,y:number)=>{
           const pool=Math.pow(Math.cos((x-hallA-2)*Math.PI/2.6),6)
-          return .43+.27*y+2.6*pool*(1-y)**4
+          return .27+.28*y+3.156*pool*(1-y)**4
         }
         if(live&&daylight){
           const sample=(i:number,j:number):Point=>[s+(t-s)*i/4,-.19+(.19+h+(f-h)*i/4)*j/3,d+(o-d)*i/4]
@@ -455,7 +492,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
       }
 
       if(live&&shape.hall&&A)continue
-      const spans=shape.hall||shaft?8:shape.tunnel?2:4
+      const spans=shape.hall||shaft?8:shape.tunnel?(live?3:2):4
       for(let k=0;k<spans;k++){
         const point=(p:typeof shape,x:number,v:number):Point=>{
           const neg=shaft?-liftBank(plan,upper).end:p.neg
@@ -463,7 +500,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
           return [x,roof(p,d,x),d]
         }
         const a=point(skin,s,k),d=point(skin,s,k+1),q=point(end,t,k),r=point(end,t,k+1)
-        if(shape.campus||shape.tunnel)b.quad(a,q,r,d,shape.campus?0xc6c5cc:0x858280,[.72,.87,.94,.76])
+        if(shape.campus||shape.tunnel&&!live)b.quad(a,q,r,d,shape.campus?0xc6c5cc:0x858280,[.72,.87,.94,.76])
         else{
           const [l,h,v,m]=(k+i)%2?[a,q,r,d]:[q,r,d,a]
           b.quad(l,h,v,m,seam)
@@ -472,12 +509,13 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
             const gleam=(1+Math.cos(.54*x+ratio*1.4))/2
             return metalTint(Math.abs(ratio)**3*gleam,.46*gleam*(1-ratio*ratio),gleam)
           }
-          const level=shape.hall&&A?.78:shape.hall?.48:.76
+          const shaftLight=shape.hall?.43:.56
+          const level=shape.tunnel?.149:live&&!A&&mid>upper.s+upper.run?.224:shape.hall&&A?.64:live?shaftLight:.76
           facet(metal,l,h,v,light,level+.13*Math.cos(i*31+j+k*9))
           facet(metal,v,m,l,light,level+.15*Math.sin(i*17+j+k*19))
         }
       }
-      if(!(live&&(shape.flight||shape.hall))&&i%(shape.flight?5:shape.tunnel?4:3)===0&&t-s>.1){
+      if(!(live&&(shape.flight||shape.hall||shape.tunnel))&&i%(shape.flight?5:shape.tunnel?4:3)===0&&t-s>.1){
         const y=shape.y-(shape.hall&&A?.97:.32)
         lamp(u,shape.hall&&A?(i%2?-1.06:1.56):shape.glazed&&!A?-1.0:.32,y,shape.tunnel?.74:.53,shape.tunnel?.086:.108)
       }
@@ -611,8 +649,16 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
       box(x+3.92,.17,d-.018,1.17,1.21,.021,slate)
       for(let j=0;j<20;j++)box(x+3.92,.19+.06*j,d,1.17,.012,.017,steel)
     }
-    if(!live)board(upper.s+.14,0,5.29,2.85,0)
-    board(upper.s+upper.run+5.4,0,3.68,2.79,1)
+    if(live){
+      tietotieAisle(route,b,panes,metal,floorwork,signs,lightSlot)
+      const door=glazedDoors(route,b,panes,signs)
+      landingBoards(b,maps,signs,world,shapes,lower.s-lower.liftLead,door,info.image.width/info.image.height)
+      for(let x=upper.s+upper.run+9.62,i=0;x<lower.s-lower.liftLead-7.5;x+=3.21,i++)
+        lightSlot(x,i%2?-.21:.34,i%3===0?-.54:.32)
+    }else{
+      board(upper.s+.14,0,5.29,2.85,0)
+      board(upper.s+upper.run+5.4,0,3.68,2.79,1)
+    }
   }
 
   if(live){
@@ -687,7 +733,10 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     if(!A){
       for(const f of plan.machines)directoryPanel(b,signs,f.s,f.offset-.35*Math.sign(f.offset),3,.77,1.66,.136)
       for(const [v,d] of [[11.3,-1.32],[8.7,1.72],[5.49,3.98],[2.74,.34]])lightSlot(upper.s-v,d,.28)
-      for(const v of [1.55,3.51,5.82])lightSlot(lower.s-v,v===1.55?4.21:.1,v===1.55?-.55:.46)
+      const lift=lower.s-lower.liftLead
+      for(const v of [1.55,3.51,5.82])lightSlot(lift-v,.1,v===1.55?-.55:.46)
+      for(const v of [3.44,6.65])lightSlot(lift+v,5.14,v===3.44?-.48:.4)
+      for(let x=lift+1.23;x<lower.s;x+=2.63)lightSlot(x,.16,.47)
       for(const v of [1.32,3.56,5.12])lightSlot(upper.s+upper.run+v,v===3.56?1.32:4.89,v===3.56?-.54:.61)
     }else{
       board(start+.63,.89,3.43,4.21,0)
@@ -729,7 +778,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
   for(const o of hallFixtures(route))if(o.kind==='reader'&&(A||live))ticketReader(b,o.s,o.offset)
   if(!A)board(hallA+.49,0,3.23,2.78,0)
   const ss=lower.s+lower.run
-  if(!live||!A)board(ss+Math.min(2.63,(stop-ss)/2),0,3.32,2.87,2,true)
+  if(!live)board(ss+Math.min(2.63,(stop-ss)/2),0,3.32,2.87,2,true)
   if(!live)board(route.length-2.27,0,3.45,2.78,1)
   for(const f of plan.flights){
     const centre=live?liftBank(plan,f).axis:0

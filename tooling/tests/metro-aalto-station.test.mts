@@ -14,6 +14,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {accessPoints} from '../web/metro/entrances/index.js'
 import {passage} from '../web/metro/passage/index.js'
+import {aaltoApron} from '../web/metro/aalto/apron.js'
 import {nativePoint,nativeEnvelope} from '../web/metro/aalto/passage.js'
 import {PassageWalk} from '../web/metro/passage/walk.js'
 import {createStations} from '../web/metro/stations/index.js'
@@ -52,8 +53,20 @@ test('A Bloc below-street hall and Tietotie street hall model the HSL levels rat
   assert.deepEqual(a.flights.map(f=>f.run),[17.586,27.338])
   assert.deepEqual(b.flights.map(f=>f.run),[34.504,11.652])
   const [first,second]=b.flights
-  const connector=second.s-(first.s+first.run)
+  const forecourt=aaltoApron(b).s-(second.s+second.run)
+  assert.ok(forecourt>3&&forecourt<3.6,'B escalator foot to platform '+forecourt)
+  const landing=b.breaks.at(-2)!
+  const connector=landing-(first.s+first.run)
+  assert.ok(second.s-landing>18&&second.s-landing<19)
   assert.ok(connector>74&&connector<77)
+  const lift=second.s-b.aalto!.flights[1].liftLead
+  const aisle=aaltoApron(b).s-(lift+2)
+  assert.ok(aisle>26&&aisle<27)
+  assert.ok(nativeEnvelope(b,b.aalto!,lift-.5).pos<3)
+  assert.ok(nativeEnvelope(b,b.aalto!,lift+1).pos<3)
+  assert.ok(nativeEnvelope(b,b.aalto!,lift+3).pos>7)
+  assert.ok(nativeEnvelope(b,b.aalto!,lift+8).pos>7)
+  assert.ok(nativeEnvelope(b,b.aalto!,lift+9).pos<3)
   for(let s=first.s+first.run+.01;s<second.s;s+=.39)assert.equal(b.sample(s).y,-12)
   const frame=stationFrame(station)
   const [east,west]=station.entrances.map(e=>frame.local(e.landing)[0])
