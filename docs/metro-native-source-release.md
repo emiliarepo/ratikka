@@ -1,9 +1,6 @@
-# Source-owned Metro release caller (disabled until full corridor proof)
+# Metro release configuration
 
-The ordinary app now passes its source-selected configuration to the Stage.
-The selection is intentionally undefined. Do not enable a reviewed input
-subset as the public whole corridor. It is not selected by a query parameter,
-hostname, archive digest alone or environment variable.
+The ordinary app passes [wholeMapNativeStreetRelease](../src/metro/access/whole-map-native-roster.ts) to the Stage. The roster defines which doors to try. The application and city still need a matching, approved companion before the Stage can mount the rooms.
 
 The assembly helper takes an independently reviewed static contract and a
 partition of exact physical leaves by component builder. A group must generate
@@ -28,6 +25,4 @@ consists of the genuine Line 15-side glass pavilion and the previously
 walked G stairs/passages. The lower B island remains the original railway
 island. The role admits only a supported G crossing from the real
 Keilaranta pavement and explicitly retains the same city session on return.
-It does not grant B, A, F, transfers, or private cold saves. Current source
-default remains disabled; do not mistake composed CPU tests or the earlier
-standalone QA walk for an ordinary candidate's final hardware evidence.
+It does not grant B, A, F, transfers, or private cold saves. Test the normal entry point on the final package as well as the standalone walk.
