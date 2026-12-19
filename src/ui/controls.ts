@@ -219,10 +219,8 @@ export class Controls{
     this.last=key
     const t=this.touch
     t.hidden=!a.playing||!a.settings.touch||!!a.stage.lens.free||a.hidden
-    if(t.hidden){
-      for(const pointerId of this.holds.keys())this.release({pointerId})
-      return
-    }
+    for(const pointerId of this.holds.keys())this.release({pointerId})
+    if(t.hidden)return
     if(a.stage.lens.bird)t.innerHTML=birdPad
     else if(mode==='walk'||(!a.metro&&g.standing)){
       t.innerHTML=`<div id="joystick" data-hold="pad" aria-label="Walk"><i id="lever"></i></div>`

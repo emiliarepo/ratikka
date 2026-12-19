@@ -2023,11 +2023,15 @@ export class MetroClient {
     if(!w)return
     const a=this.app
     if(w.shared){
-      const j=w.journey,mode=j.mode,{x,y,z}=j.person
+      const j=w.journey,mode=j.mode,crossing=j.crossing,{x,y,z}=j.person
       if(a.playing){
         w.advance(dt,input??{})
         if(mode==='walk'&&j.walking&&this.leaveStation([x,y,z],w))return
         if(mode!==j.mode)a.transition()
+        else if(crossing&&!j.crossing){
+          a.input.draw()
+          a.save()
+        }
       }
       w.render(a.stage.display,dt,!a.playing)
       return

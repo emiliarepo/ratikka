@@ -307,7 +307,8 @@ export class Player{
       // but doesn't overwrite a different tram or scheduled Metro run.
       if(this.game.mode==='menu'||this.surfaceAfterCab)return
       const snapshot=this.game.save()
-      this.saved=snapshot&&this.subway?.cityJourney?this.subway.cityJourney.streetCheckpoint(snapshot):snapshot
+      if(!snapshot)return
+      this.saved=this.subway?.cityJourney?.streetCheckpoint(snapshot)??snapshot
     }
     if(this.stage.siiliJointPilot){
       if(!this.saved)return
@@ -505,7 +506,12 @@ export class Player{
       const prev=this.saved&&!('kind' in this.saved)?this.saved:null
       try{
         if(this.stage.metroNetwork)await this.connectMetro()
-        if(this.subway?.cityJourney&&!this.subway.cityJourney.loadStreet(options))throw Error('The saved Metro timetable no longer matches this city.')
+        if(this.subway?.cityJourney&&!this.subway.cityJourney.loadStreet(options)){
+          if(former!=='menu')await this.stage.prepare({mode:'menu'})
+          this.menu()
+          tell('This save uses a different Metro timetable. Your save is unchanged.',4800)
+          return
+        }
         await this.stage.prepare(options,n=>progress(.1+.78*n))
         await nextPaint()
         this.stage.frame(0,{})
