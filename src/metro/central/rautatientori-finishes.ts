@@ -1,7 +1,7 @@
 import {Batch,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
 import type {PlatformInterior} from '../stations/interior.js'
-import {exitBoard,exitBanks,metroRed} from '../stations/wayfinding.js'
+import {exitBanks,metroRed,stationName,platformStrip} from '../stations/wayfinding.js'
 
 const white=0xffffff
 type Paint=CanvasRenderingContext2D
@@ -102,18 +102,11 @@ export function finishes(room:PlatformInterior){
   const {world}=room.frame
   const ceramic=paint(512,512,glaze),metal=paint(256,16,ribs),posters=paint(1024,1280,c=>prints(c,room))
   const names=paint(1536,256,c=>{
-    c.fillStyle=metroRed;c.fillRect(0,0,1536,256)
-    for(const [dir,arrow] of (['←','→'] as const).entries()){
+    const [exit]=exitBanks(room.station)
+    for(const dir of [0,1]){
       const y=dir*128
-      c.textBaseline='middle'
-      c.textAlign='left'
-      c.fillStyle='white'
-      c.font='bold 47px Arial';c.fillText(room.station.fi,20,y+34,416)
-      c.font='47px Arial';c.fillText(room.station.sv,461,y+34,430)
-      c.font='italic 46px Arial';c.fillText('Central Railway Station',909,y+34,607)
-      c.fillRect(0,y+64,1536,64)
-      const [exit]=exitBanks(room.station)
-      exitBoard(c,y+64,64,exit,arrow,dir*968,568)
+      stationName(c,y,64,room.station.fi,room.station.sv,1536,29)
+      platformStrip(c,y+64,64,exit,undefined,dir===1,1536,14.5)
     }
   })
   const tile=new Batch(world,ceramic),flute=new Batch(world,metal)

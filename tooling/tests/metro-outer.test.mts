@@ -3,6 +3,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import {readMetro} from '../web/metro/data.js'
+import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {signs} from '../web/metro/stations/finishes.js'
 
 import {Raycaster,Vector3,Mesh} from 'three'
@@ -17,16 +18,13 @@ const path=process.env.METRO_FILE??'web/city/metro.rc'
 const packed={skip:!existsSync(path)}
 const pack=()=>readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()))
 
-test('each hall displays the loaded line in order and both endpoints',packed,t=>{
+test('each hall displays the loaded line in order and both endpoints',{skip:packed.skip&&!geometryDir},()=>{
   const labels:string[]=[]
-  const context={fillText:(name:string)=>labels.push(name),fillRect(){},beginPath(){},arc(){},fill(){},ellipse(){}}
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
-  t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
-  const {stations}=pack()
+  const {stations}=packed.skip?geometry([]).data:pack()
   for(const line of [stations,stations.filter(s=>s.id>='1000102'&&s.id<='1000104')]){
     for(const station of line){
       labels.length=0
-      signs(station,line).map.dispose()
+      withStationCanvas(()=>signs(station,line),{fillText:name=>labels.push(name)}).map.dispose()
       for(const e of station.entrances)assert.ok(labels.includes('Ulos '+e.label))
       assert.deepEqual(labels.slice(-line.length),line.map(s=>s.fi))
       const first=labels.indexOf('M1')
@@ -38,12 +36,7 @@ test('each hall displays the loaded line in order and both endpoints',packed,t=>
   }
 })
 
-test('both M300 door edges and centre open onto clear platform with reachable landings',packed,t=>{
-  const context={fillText(){},fillRect(){},beginPath(){},arc(){},fill(){},ellipse(){},drawImage(){},putImageData(){},
-    createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
-    createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)})}
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
-  t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
+test('both M300 door edges and centre open onto clear platform with reachable landings',packed,()=>withStationCanvas(()=>{
   const {stations,directions}=pack()
   const train=createM300()
   for(const quality of ['light','high'] as const){
@@ -113,4 +106,4 @@ test('both M300 door edges and centre open onto clear platform with reachable la
     assert.equal(halls.group.children.length,0)
   }
   train.dispose()
-})
+}))

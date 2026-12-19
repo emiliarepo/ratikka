@@ -360,18 +360,18 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
     return [x,z]
   }
   const up:PlanPoint=[dirX,dirZ],down:PlanPoint=[-dirX,-dirZ]
-  const [exit]=exitBanks({id:koivusaariStation,entrances:[]})
+  const [[letters,fi,sv]]=exitBanks({id:koivusaariStation,entrances:[]})
   signs.entrance({...sotkatieThreshold,point:sotkatieWorld([pinX,0,pinD-.32])},'A',true)
   signs.face(plan(pinX,pinD-.187),[bx,bz],2.79,2.16,.32,'name')
-  signs.face(plan(pinX,pinD+.2),[-bx,-bz],2.8,2.52,.31,[...exit,'↑'])
-  signs.hanging(plan(-16,-11),up,.34,3.45,'platform',[...exit,'↑'],cap(-16,-11)-.18)
-  signs.hanging(plan(2,-.8),down,.34,3.9,'platform',[...exit,'→'],cap(2,-.8)-.18)
+  signs.face(plan(pinX,pinD+.2),[-bx,-bz],2.8,2.52,.31,[letters,fi,sv,'↑'])
+  signs.hanging(plan(-16,-11),up,.34,3.45,'platform',[letters,fi,sv,'↑'],cap(-16,-11)-.18)
+  signs.hanging(plan(2,-.8),down,.34,3.9,'platform',[letters,fi,sv,'→'],cap(2,-.8)-.18)
   signs.face(plan(upper+.29,middle),down,2.795,3.95,.43,'platform')
   signs.face(plan(lower-.29,middle),up,-27.54,3.95,.43,'lift')
   const doorMid=(well+edge)/2
   const lowerSign=(s:number,d:number,w:number,lift:boolean)=>{
     box(s,floor+2.35,d,.246,.67,w,iron)
-    signs.face(plan(s-.132,d),up,-27.62,w-.11,.59,lift?'lift':[...exit,'↑'])
+    signs.face(plan(s-.132,d),up,-27.62,w-.11,.59,lift?'lift':[letters,fi,sv,'↑'])
     const p=(u:number,y:number):Point=>[s+.132,floor+y,d+u*(w-.11)]
     directions.quad(p(-.5,2.38),p(.5,2.38),p(.5,2.97),p(-.5,2.97),0xffffff)
     for(const k of [-1,1])box(s,floor+3.01,d+k*w*.31,.049,1.21,.048,steel)

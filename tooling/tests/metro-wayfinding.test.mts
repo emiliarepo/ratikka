@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Batch,type Point,type Station} from '../web/metro/stations/frame.js'
+import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {signs} from '../web/metro/stations/finishes.js'
 import {arrivalBoards} from '../web/metro/stations/wayfinding.js'
 
@@ -21,13 +22,18 @@ test('opposite island approaches have legible, correctly sided service boards',(
   }
 })
 
-test('Aalto exit boards point at the same two streets from opposite walls',t=>{
+test('Aalto exit boards point at the same two streets from opposite walls',()=>{
   const printed:{name:string;x:number;y:number}[]=[]
-  const context={fillText:(name:string,x:number,y:number)=>printed.push({name,x,y}),fillRect(){},beginPath(){},arc(){},fill(){}}
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
-  t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
+  const arrows:{x:number;y:number;dx:number}[]=[]
+  let x=0,y=0,start=0
   const station:Station={id:'2000102',fi:'Aalto-yliopisto',sv:'Aalto-universitetet',entrances:[],platform:[]}
-  const atlas=signs(station,[station])
+  const atlas=withStationCanvas(()=>signs(station,[station]),{
+    fillText:(name,x,y)=>printed.push({name,x,y}),
+    measureText:name=>({width:17*name.length} as TextMetrics),
+    translate(u,v){x=u;y=v},
+    moveTo(u){start=u},
+    lineTo(u){if(Math.abs(u-start)>50)arrows.push({x,y,dx:u-start})},
+  })
   for(const side of [-1,1]){
     const row=atlas.rows-1-atlas.ribbon(side,42,4)
     const board=printed.filter(word=>Math.floor(word.y/160)===row)
@@ -36,7 +42,9 @@ test('Aalto exit boards point at the same two streets from opposite walls',t=>{
     assert.ok(position('Aalto-universitetet')<position('Aalto University'))
     for(const text of ['Tietotie','Datavägen','Ulos B'])assert.ok(side*(position(text)-512)>0)
     for(const text of ['Otaniementie','Otnäsvägen','Ulos A'])assert.ok(side*(position(text)-512)<0)
-    assert.ok(position('←')<80&&position('→')>944)
+    const pointers=arrows.filter(a=>Math.floor(a.y/160)===row)
+    assert.ok(pointers.some(a=>a.x<50&&a.dx<0))
+    assert.ok(pointers.some(a=>a.x>970&&a.dx>0))
   }
   atlas.map.dispose()
 })

@@ -72,9 +72,9 @@ export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high
       solid.quad(p(x,3,.006),p(x+.012,3,.006),p(x+.012,a[1]-.23,.006),p(x,a[1]-.23,.006),0x767578)
       solid.quad(p(x,2.93,.11),p(u,2.93,.11),p(u,3.045,.11),p(x,3.045,.11),0x231e21)
       const pit=(a:number,y:number,d:number):Point=>[a,y,s*(half(a)+d)]
-      solid.quad(pit(x,2.18,-.21),pit(u,2.18,-.21),pit(u,3.75,.028),pit(x,3.75,.028),0x181818)
+      solid.quad(pit(x,2.4,-.21),pit(u,2.4,-.21),pit(u,3.75,.028),pit(x,3.75,.028),0x181818)
       solid.quad(pit(x,3.75,.028),pit(u,3.75,.028),pit(u,3.75,4.7),pit(x,3.75,4.7),0x131318)
-      solid.quad(pit(x,2.17,-.265),pit(u,2.17,-.265),pit(u,2.17,-.121),pit(x,2.17,-.121),0xffe6bd,[1.32,1.32,1.32,1.32])
+      solid.quad(pit(x,2.397,-.265),pit(u,2.397,-.265),pit(u,2.397,-.121),pit(x,2.397,-.121),0xffe6bd,[1.32,1.32,1.32,1.32])
       if(i%6===3){
         solid.box(x,3.24,s*(width(x)-.24),1.31,.18,.31,0x2b2a30)
         for(const d of [-.27,-.09,.09,.27])solid.box(x+d,3.412,s*(width(x)-.32),.077,.028,.082,0xffefd8)
