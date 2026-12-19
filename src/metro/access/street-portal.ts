@@ -165,7 +165,12 @@ export function stationWalk(doors:readonly StreetPortal[],core?:Pick<StreetGeome
 // physical entrances can be registered even if the historical station
 // record omitted them. Substitution of an outdated visual/map marker is
 // an explicit same-station mapping, independent of the display letter.
-export type DepartureScreen={at:Point;bearing:number;width:number;direction?:0|1}&({wall:true}|{wall?:false;roof:number})
+export type BusConnection=readonly [line:string,destination:string,stop:string]
+type DisplayContent=
+  | {direction?:0|1;amber?:never;connections?:never}
+  | {direction?:never;amber:true;connections?:never}
+  | {direction?:never;amber?:never;connections:readonly BusConnection[]}
+export type DepartureScreen=DisplayContent&{at:Point;bearing:number;width:number}&({wall:true}|{wall?:false;roof:number})
 export interface StreetPortal extends StreetGeometry {
   readonly departureScreens?:readonly DepartureScreen[]
   readonly entrance:string

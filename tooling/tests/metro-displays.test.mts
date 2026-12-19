@@ -3,6 +3,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import {Mesh,MeshBasicMaterial,Scene} from 'three'
+import {clock} from '../web/core/route.js'
 import {readMetro} from '../web/metro/data.js'
 import {metroService,week} from '../web/metro/service.js'
 import {stationFrame} from '../web/metro/stations/frame.js'
@@ -171,5 +172,23 @@ test('Hall boards sort both directions together or show one per portrait screen'
     assert.deepEqual(painted.filter(s=>names.includes(s)),names)
   }
   pair.dispose()
+  assert.equal(door.group.children.length,count)
+
+  const wall={wall:true as const,at:door.departureScreens![0].at,width:1.55,bearing:0}
+  const combined=createDisplays(data,'high',[{...door,departureScreens:[
+    {...wall,amber:true},{...wall,connections:[['22','Lauttasaari','H1036/H1038']]}
+  ]}])
+  for(const [time,field] of [[47040,'fi'],[47160,'sv']] as const){
+    painted.length=0
+    combined.update(eye,time)
+    const calls=data.routes.flatMap(r=>departures(r,r.stations.findIndex(s=>s.id===door.station),time,undefined,5))
+      .sort((a,b)=>a.depart-b.depart).slice(0,5)
+    const destinations=calls.map(r=>r[field])
+    assert.deepEqual(painted.filter(s=>destinations.includes(s)),destinations)
+    assert.ok(painted.includes(clock(time)))
+    assert.ok(painted.includes('H1036/H1038'))
+    for(const r of calls)assert.ok(painted.includes(r.minutes<10?r.minutes+' min':clock(r.depart)))
+  }
+  combined.dispose()
   assert.equal(door.group.children.length,count)
 })
