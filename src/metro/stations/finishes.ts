@@ -3,6 +3,19 @@ import {HAKANIEMI} from '../east/hakaniemi-access.js'
 import {platformStrip,exitBanks,exitBoard,fitText,stationName} from './wayfinding.js'
 import {Batch,type Point,type Station} from './frame.js'
 
+export function ticketMachine(b:Batch,s:number,z:number){
+  const box=b.box.bind(b)
+  box(s,0,z,.89,1.88,.69,0x174989)
+  box(s,.16,z+.354,.85,.58,.033,0xddd8c9)
+  box(s,.26,z+.375,.32,.14,.02,0x26578d)
+  box(s,.82,z+.36,.49,.108,.028,0x202c33)
+  box(s-.141,1.12,z+.37,.41,.37,.056,0x202c33)
+  box(s-.14,1.15,z+.41,.35,.29,.02,0x5ca7cc)
+  box(s+.243,1.27,z+.383,.22,.21,.03,0xa9b4b8)
+  box(s+.24,1.33,z+.407,.14,.07,.035,0x202c33)
+  box(s,1.776,z+.339,.79,.095,.08,0xfff6d8)
+}
+
 export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
   const canvas=document.createElement('canvas')
   canvas.width=w
