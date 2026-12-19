@@ -1,3 +1,4 @@
+import {interior as koivusaari} from '../west/koivusaari-platform.js'
 import {interior as ruoholahti} from '../west/ruoholahti-platform.js'
 import {interior as kamppi} from '../kamppi/platform.js'
 import {interior as rautatientori} from '../central/rautatientori.js'
@@ -22,7 +23,12 @@ export type {Station,Obstacle} from './frame.js'
 export {getStationProfile,stationProfiles,type StationProfile} from './profiles.js'
 
 type Quality='light'|'high'
-const mappedInteriors=new Map([['1000101',ruoholahti],['1000102',kamppi],['1000103',rautatientori]])
+const mappedInteriors=new Map([
+  ['1000119',koivusaari],
+  ['1000101',ruoholahti],
+  ['1000102',kamppi],
+  ['1000103',rautatientori],
+])
 const sides=[-1,1]
 const compiledRooms=new WeakMap<object,ReadonlyMap<Station,Group>>()
 export function exactCompiledIsland(source:object,station:Station){
@@ -601,7 +607,9 @@ export function createStations(stations:readonly Station[],quality:Quality,priva
     const room=station.id===KEILANIEMI?createKeilaniemiPlatform(station,line,quality,maps,obstacles):
       profile?build(station,profile,line,quality,maps,obstacles,openings.get(station.id),nativeAaltoA,nativeAaltoB,sornNorthApron):undefined
     if(room)sources.set(station,room.group)
-    return room?[room]:[]
+    if(!room)return []
+    const range=Math.max(14,...station.entrances.map(e=>Math.abs(e.y-room.centre[1])+3))
+    return [{...room,range}]
   })
   for(const room of rooms)group.add(room.group)
   const tap=privateTapiola?stations.find(isTapiolaH):undefined
@@ -610,7 +618,7 @@ export function createStations(stations:readonly Station[],quality:Quality,priva
   const result={group,obstacles,tapiola,
     update({x,y,z}:{x:number;y:number;z:number}){
       for(const room of rooms){
-        const [a,b,c]=room.centre,range='mappedBank' in room&&room.mappedBank?23:14
+        const [a,b,c]=room.centre,range=room.range
         room.group.visible=Math.abs(y-b)<range&&Math.hypot(x-a,z-c)<245
       }
       if(tapiola&&!externalTapiola)tapiola.group.visible=Math.hypot(x-H_POINT[0],z-H_POINT[2])<180&&y<16
