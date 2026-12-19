@@ -172,6 +172,22 @@ test('unmounted north seams remain solid and the same-level balcony never claims
   }finally{east.dispose();link.dispose();a.dispose()}
 })
 
+test('the K1 north and south galleries reach the glass above the compass and stop at the guard',()=>{
+  const north=createEastNorthBalcony(asemaNorthBalconySocket)
+  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
+  try{
+    for(const k of [-1,1]){
+      const contact=joinStationContact(k<0?north.contact:east.contact,bank.contact)
+      const at=(d:number)=>centralBankWorld([centralBankRun+7.61,21.2,k*d])
+      const p=pose(at(15.4)),edge=at(10.47),beyond=at(10.04)
+      follow(p,edge,contact,60)
+      assert.equal(stationStep(contact,p,beyond[0],beyond[2]),undefined)
+      follow(p,at(15.4),contact,60)
+    }
+  }finally{north.dispose();east.dispose();bank.dispose()}
+})
+
 test('exact A→K game seam clears the older upper north wall without opening its lower edge',async()=>{
   const old=createMappedCentralBank('light',true,new Set(['A','B']))
   const allowed=createMappedCentralBank('light',true,new Set(['A','B']),true)

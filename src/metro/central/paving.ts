@@ -214,7 +214,8 @@ export function arcadeWindow(name=''){
   const window=new Batch(p=>p,map)
   function wall(a:Point,b:Point,h:number,frame:Batch){
     const len=Math.hypot(a[0]-b[0],a[2]-b[2])
-    const n=Math.max(1,Math.round(len/1.26))
+    const repeats=Math.max(1,Math.round(len/(1.26*panes)))
+    const n=name?repeats*panes:Math.max(1,Math.round(len/1.26))
     const at=(t:number,y:number):Point=>[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])+y,a[2]+t*(b[2]-a[2])]
     window.quad(a,b,at(1,h),at(0,h),0xffffff,[.42,.51,1.22,1.16],n/panes)
     for(let i=0;i<n;i++){

@@ -1,4 +1,7 @@
 import {Group} from 'three'
+import {paint} from '../stations/finishes.js'
+import {signSymbol} from '../stations/symbols.js'
+import {concourseSigns} from '../access/concourse-signs.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import {railFrontage} from '../../landmarks/asema/hall-frontage.js'
 import {finishRailwayHall,type HallFloor} from './railway-hall-finish.js'
@@ -39,7 +42,7 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality,openPub
   group.name='Rautatientori · J Railway Station internal hall and bronze stair well'
   const bronze=0x786449,stone=0x8e8e88,plaster=0xd2c1a6,wood=0x413632,
     granite=0xa28c80,glow=0xffe7b6,dark=0x3e3934
-  const belt=createEscalator({run,rise,width:3.23,lanes:2,quality})
+  const belt=createEscalator({run,rise,width:3.23,lanes:2,quality,skirt:'metal'})
   const out=world([foot,0,-1.95]);belt.group.position.set(...out)
   belt.group.rotation.y=Math.atan2(socket.east[0],socket.east[1])
   group.add(belt.group)
@@ -68,27 +71,73 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality,openPub
   }
   floor(head+.004,far,rise)
   if(openPublicFront)hallFloors.push([head+.004,far,rise,rise,-half,right])
+  const gilding=typeof document==='undefined'?undefined:paint(512,256,c=>{
+    const sheen=c.createLinearGradient(0,0,512,24)
+    for(const [t,col] of [[0,'#805435'],[.11,'#aa7852'],[.21,'#946747'],[.39,'#dac097'],[.51,'#926641'],
+      [.73,'#62432f'],[.88,'#b5865c'],[1,'#805435']] as const)sheen.addColorStop(t,col)
+    c.fillStyle=sheen
+    c.fillRect(0,0,512,256)
+    for(let i=0;i<6200;i++){
+      c.fillStyle=i%2?'#ffffff0d':'#3e2d2424'
+      c.fillRect(512*(Math.sin(i*17.53)*.5+.5),i*37%256,1+i%48,1+i%3)
+    }
+  })
+  const panels=new Batch(world,gilding)
   const steps=Math.ceil(rise/.172),tread=run/steps
   for(let i=0;i<steps;i++){
     const a=foot+i*tread,b=a+tread,y=(i+1)*rise/steps,old=y-rise/steps
-    floor(a,b,y,-.20,safeWidth,0xa39d8f)
+    for(let j=0;j<4;j++){
+      const d=-.20+(safeWidth+.20)*j/4,r=d+(safeWidth+.20)/4
+      const light=.5+.51*i/steps
+      g.quad([a,y,d],[a,y,r],[b,y,r],[b,y,d],0xd3cabb,[light,light*1.04,light*.67,light*.76])
+      floor(a,b,y+.0005,d,d+.005,0x645d56)
+    }
     g.quad([a,old,-.20],[a,old,safeWidth],[a,y,safeWidth],[a,y,-.20],0x746a60)
     floor(a,a+.024,y+.0008,-.20,safeWidth,dark)
   }
-  // Warm plated bronze parapet: opaque low enclosure and only an open
-  // north head. It is also the physical barrier around the rim.
-  for(const k of [-1,1]){
+  function parapet(a:number,b:number,length:number,cross=false){
+    const p=(s:number,h:number,d:number):Point=>cross?[a+d,rise+h,b+s]:[a+s,rise+h,b+d]
+    const strip=(s:number,h:number,w:number,y:number,d:number,tint:number)=>
+      g.box(...p(s,h,0),cross?d:w,y,cross?w:d,tint)
+    strip(length/2,0,length,.793,.211,0x352820)
     for(let i=0;i<5;i++){
-      const y=rise+i*.178
-      g.box((rim+head)/2,y,k*safeWidth,head-rim,.17,.24,[0x6d5a44,0x877253,0x685943][i%3])
+      const y=i*.158
+      strip(length/2,y+.15,length,.009,.221,0xb28e6b)
+      for(const d of [-.109,.109])panels.quad(p(0,y,d),p(length,y,d),p(length,y+.15,d),p(0,y+.15,d),
+        0xffffff,[.46,.63,1.14,1.29],2,.20,i*.20)
     }
-    g.box((rim+head)/2,rise+.879,k*safeWidth,head-rim,.068,.29,0xae936b)
+    strip(length/2,.79,length,.025,.225,0xb49b77)
+    const n=Math.ceil(length/.79)
+    for(let i=0;i<=n;i++)strip(i*length/n,.81,.029,.127,.048,0xc0a37c)
+    strip(length/2,.935,length+.053,.049,.128,0xb3874d)
+    strip(length/2,.984,length+.053,.011,.133,0xf5c78c)
+  }
+  for(const k of [-1,1]){
+    parapet(rim,k*safeWidth,head-rim)
     g.quad([foot,-.08,k*safeWidth],[head,rise-.12,k*safeWidth],[head,rise+.17,k*safeWidth],
       [foot,.17,k*safeWidth],granite)
     g.quad([foot,.91,k*3.67],[head,rise+.91,k*3.67],[head,rise+.96,k*3.67],[foot,.96,k*3.67],0x918375)
+    for(let j=0;j<11;j++){
+      const t=j/11
+      g.box(foot+t*run,t*rise+.90,k*3.75,.034,.048,.193,bronze)
+    }
   }
-  for(let i=0;i<5;i++)g.box(rim,rise+i*.178,0,.23,.17,2*safeWidth,bronze)
-  g.box(rim,rise+.879,0,.28,.068,2*safeWidth,0xae936b)
+  parapet(rim,-safeWidth,2*safeWidth,true)
+  const direction=typeof document==='undefined'?undefined:paint(1024,64,c=>{
+    c.fillStyle='#15314e'
+    c.fillRect(0,0,1024,64)
+    signSymbol(c,'↓',282,0,64)
+    signSymbol(c,'M',348,0,64)
+    c.fillStyle='#f9f8ef'
+    c.font='600 35px Manrope,Arial,sans-serif'
+    c.fillText('Metro',432,45)
+    c.font='400 31px Manrope,Arial,sans-serif'
+    c.fillText('Asematunneli',560,43)
+  })
+  const strip=new Batch(world,direction)
+  g.box(rim,rise-.243,0,.24,.247,2*safeWidth,0x15314e)
+  strip.quad([rim+.123,rise-.237,1.84],[rim+.123,rise-.237,-1.84],
+    [rim+.123,rise-.006,-1.84],[rim+.123,rise-.006,1.84],0xffffff)
   if(openPublicFront){
     g.box(rim,rise-.31,0,.22,.322,2*safeWidth,stone)
     for(const d of [-safeWidth,safeWidth])g.box((rim+11.51)/2,rise-.31,d,11.51-rim,.313,.20,stone)
@@ -103,6 +152,17 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality,openPub
       [head,rise+.006,k*safeWidth],[rim,rise-.14,k*safeWidth],granite,[.52,.57,.76,.83])
   }
   const roof=2.60
+  const signs=concourseSigns(g,'Rautatientori','Järnvägstorget')
+  const [x,y,z]=world([-.024,roof+.07,0])
+  signs.face([x,z],[socket.east[1],-socket.east[0]],y,3.83,.43,['J','Päärautatieasema','Centralstationen','↑'])
+  g.box(.024,roof,0,.084,.74,safeWidth*2,0x73665e)
+  g.box(.02,roof+.043,0,.084,.481,3.91,0x232426)
+  for(let i=0;i<33;i++){
+    const a=i/33,b=(i+.64)/33,slab=(t:number,d:number):Point=>[t*rim,roof+(rise-.23-roof)*t-.009,d]
+    g.quad(slab(a,-safeWidth),slab(b,-safeWidth),slab(b,safeWidth),slab(a,safeWidth),0x897c71,[.56,.91,.94,.58])
+    if(i%5===3)for(const d of [-2,1.9])
+      g.box(a*rim,slab(a,d)[1]-.061,d,.14,.064,2.52,0xfff3d9)
+  }
   g.quad([0,roof,-safeWidth],[rim,rise-.23,-safeWidth],[rim,rise-.23,safeWidth],[0,roof,safeWidth],plaster)
   for(const k of [-1,1]){
     g.quad([0,0,k*safeWidth],[rim,rise*(rim-foot)/run,k*safeWidth],
@@ -151,7 +211,8 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality,openPub
   // Keep both attachment faces visibly closed until their packed joins fit.
   if(!openPublicFront)g.quad([frontage,rise,-half],[frontage,rise,half],[frontage,rise+8.65,half],[frontage,rise+8.65,-half],wood)
   g.quad([far,rise,-half],[far,rise,right],[far,rise+8.65,right],[far,rise+8.65,-half],plaster)
-  const dispose=g.finish(group),probe=eastMeshProbe(group)
+  const dispose=g.finish(group),releasePanels=panels.finish(group),releaseStrip=strip.finish(group)
+  const releaseSigns=signs.finish(group),probe=eastMeshProbe(group)
   const finish=openPublicFront?finishRailwayHall(group,world,hallFloors,rise,far,half,right,quality):undefined
   const onBelt=(p:Point)=>{
     const [s,h,d]=local(p)
@@ -185,5 +246,8 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality,openPub
   }
   return {group,contact,contains,renderedFloor:probe.renderedFloor,
     update(clock:number){belt.update(clock);group.updateMatrixWorld(true)},
-    dispose(){dispose();finish?.();belt.dispose();group.removeFromParent();group.clear()}}
+    dispose(){
+      dispose();releasePanels();releaseStrip();releaseSigns();finish?.();belt.dispose()
+      gilding?.dispose();direction?.dispose();group.removeFromParent();group.clear()
+    }}
 }
