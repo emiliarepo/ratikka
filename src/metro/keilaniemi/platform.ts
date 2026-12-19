@@ -170,11 +170,11 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
       strip(-1.32,0,0,0,0x606468)
       rock.quad(p(a,-1.32,-4.7),p(b,-1.32,-4.7),p(b,4.1,-4.7),p(a,4.1,-4.7),0x272429,[.78,.53,.46,.38],.44,1.35)
       strip(4.1,-4.7,4.1,.04,0x141215)
-      strip(4.1,.04,2.18,.18,black)
-      strip(2.18,.18,2.18,.27,0xffe6c6,1.43)
-      strip(2.18,.27,2.25,.27,black)
-      strip(2.25,.26,2.565,.26,0xf7fbff,1.08)
-      strip(2.565,.26,2.89,.26,0xe0201c)
+      strip(4.1,.04,2.35,.18,black)
+      strip(2.35,.18,2.35,.27,0xffe6c6,1.43)
+      strip(2.35,.27,2.41,.27,black)
+      strip(2.41,.26,2.65,.26,0xf7fbff,1.08)
+      strip(2.65,.26,2.89,.26,0xe0201c)
       strip(2.89,.27,2.942,.27,black)
       strip(2.942,.27,2.942,.11,0x303138)
       const g=.95+.038*Math.cos(i*.81)
@@ -195,10 +195,10 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
     const names=Math.round(length/13)
     for(let i=0;i<names;i++){
       const x=(i+.5)*length/names
-      sign(p(x+s*3.13,2.25,.273),p(x-s*3.13,2.25,.273),.64,atlas.ribbon(s,x,0))
+      sign(p(x+s*2.4,2.41,.273),p(x-s*2.4,2.41,.273),.48,atlas.ribbon(s,x,0))
       if(i>0&&i%2){
         const u=i*length/names
-        sign(p(u+s*1.87,2.25,.273),p(u-s*1.87,2.25,.273),.64,atlas.diagram)
+        sign(p(u+s*1.87,2.41,.273),p(u-s*1.87,2.41,.273),.48,atlas.diagram)
       }
     }
     const n=Math.round(length/4),x=(2*Math.round((n/2-1.5)/2)+1.5)*length/n

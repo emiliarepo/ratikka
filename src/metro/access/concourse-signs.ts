@@ -1,7 +1,7 @@
 import type {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
-import {exitBoard,hallStrip,metroRed,stationName} from '../stations/wayfinding.js'
+import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import type {StreetThreshold} from './street-portal.js'
 import {add,normal,point,type Plan} from './passage.js'
 
@@ -79,7 +79,7 @@ export function concourseSigns(art:Batch,fi:string,sv:string){
       if(plate==='name')return stationName(c,y,h,fi,sv)
       if(typeof plate==='object'&&'letter' in plate){
         if(plate.fascia)return hallStrip(c,y,h,fi,sv,plate.letter)
-        c.fillStyle='#0077bb'
+        c.fillStyle='#007ac9'
         c.fillRect(0,y,1024,h)
         c.save()
         c.scale(1024/h,1)
@@ -92,31 +92,21 @@ export function concourseSigns(art:Batch,fi:string,sv:string){
         return
       }
       if(typeof plate!=='string')return exitBoard(c,y,h,[plate[0],plate[1],plate[2]],plate[3])
-      c.fillStyle=plate==='metro'?metroRed:'#0077bb'
+      if(plate==='metro')return signSymbol(c,'M',0,y,1024,h)
+      c.fillStyle='#f9fbff'
       c.fillRect(0,y,1024,h)
+      signSymbol(c,'↑',0,y,h)
+      signSymbol(c,plate,h+2,y,h)
+      const titles=plate==='lift'?['Hissi','Hiss','Lift']:['Liput','Biljetter','Tickets']
+      c.fillStyle='#101419'
       c.textBaseline='middle'
-      c.fillStyle='#fff'
-      if(plate==='metro'){
-        c.save()
-        c.scale(1024/h,1)
-        c.textAlign='center'
-        c.font='900 131px Arial'
-        c.fillText('M',h/2,y+78,h*.87)
-        c.restore()
-      }else{
-        const label=plate==='lift'?'Hissi   Hiss   Lift':'Liput   Biljetter   Tickets'
-        c.textAlign='left'
-        c.fillStyle='#fff'
-        c.fillRect(h,y,1024-h,h)
-        c.fillStyle='#0077bb'
-        c.fillRect(h+14,y+11,h-22,h-22)
-        c.fillStyle='#fff'
-        c.font='bold 104px Arial'
-        c.fillText('↑',45,y+h/2-3,72)
-        c.fillText(plate==='lift'?'↕':'i',h+32,y+h/2+6,91)
-        c.fillStyle='#142c40'
-        c.font='bold 75px Arial'
-        c.fillText(label,h*2+9,y+h/2+4,703)
+      c.textAlign='left'
+      let x=h*2+32
+      for(const [j,label] of titles.entries()){
+        c.font=['650 ','450 ','italic 450 '][j]+'62px Manrope,Arial,sans-serif'
+        const w=Math.min([182,276,202][j],c.measureText?.(label)?.width||label.length*33)
+        c.fillText(label,x,y+h*.52,w)
+        x+=w+20
       }
     }))
     const panels=new Batch(p=>p,map)

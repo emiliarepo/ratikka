@@ -121,9 +121,10 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     }
     wall(-4.7,-1.7,island?5.9:4.73,island?0x171a20:0x454549)
     const face=corten?aaltoFasciaInset:island?-4.42:-4.6
-    wall(face-.02,2.21,.77,0x21252a)
-    wall(face,2.26,.34,0xf5f8ff,1.3)
-    wall(face,2.6,.33,red,1.08)
+    const boardH=corten?.48:.67,base=2.93-boardH
+    wall(face-.02,base-.05,boardH+.1,0x21252a)
+    wall(face,base,boardH/2,0xf5f8ff,1.3)
+    wall(face,base+boardH/2,boardH/2,red,1.08)
     if(!island){
       wall(-4.64,.35,.08,steel)
       wall(-4.63,-.52,.11,0xc59339)
@@ -158,9 +159,9 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     const names=Math.round(length/13)
     for(let i=0;i<names;i++){
       const m=(i+.5)*length/names
-      const w=corten||blue?3.48:3.02
+      const w=corten?2.4:blue?3.48:3.02
       const row=ribbon(s,m,landings[0]?.[0]??0)
-      sign(edge(m+s*w,2.26,face+.012),edge(m-s*w,2.26,face+.012),.67,row)
+      sign(edge(m+s*w,base,face+.012),edge(m-s*w,base,face+.012),boardH,row)
       if(island&&!corten)box(m,3.015,s*(half(m)+4.47),w*2-.55,.09,.21,black)
     }
     for(let i=0;i<Math.round(length/period);i++){

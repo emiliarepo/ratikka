@@ -1,5 +1,8 @@
 import type {Batch,Point} from './frame.js'
 
+import {metroRed,signBlue,signSymbol,type SignSymbol,type Arrow,type Connection} from './symbols.js'
+export {metroRed,signSymbol} from './symbols.js'
+
 type Sign=(a:Point,b:Point,h:number,row:number)=>void
 
 // The two decks use opposite approaches. +z always serves eastbound trains
@@ -19,161 +22,130 @@ export function arrivalBoards(b:Batch,sign:Sign,diagram:number,x:number,z:number
   }
 }
 
-type Exit=readonly [letters:string,fi:string,sv:string]
-
+type Exit=readonly [letters:string,fi:string,sv:string,connections?:readonly Connection[]]
+type Paint=CanvasRenderingContext2D
+const paper='#f9fbff',ink='#101419'
 const destinations:Record<string,readonly [Exit,Exit?]>={
-  '2000102':[['B','Tietotie','Datavägen'],['A','Otaniementie','Otnäsvägen']],
-  '2000101':[['B G','Keilaportti','Kägelporten'],['A F','Keilaniementori','Kägeluddstorget']],
+  '2000102':[['B','Tietotie','Datavägen'],['A','Otaniementie','Otnäsvägen',['trunk','bus']]],
+  '2000101':[['B, G','Keilaranta','Kägelstranden',['tram']],['A, F','Keilasatama','Kägelhamnen']],
   '1000119':[['A','Sotkatie','Dykandsvägen']],
   '1000118':[['A','Gyldénintie','Gyldénsvägen'],['B','Lauttis','Lauttis']],
-  '1000101':[['A B','Itämerenkatu','Östersjögatan']],
-  '1000102':[['A–C','Salomonkatu','Salomonsgatan'],['D','Narinkka','Narinken']],
-  '1000103':[['A–S','Rautatieasema','Järnvägsstation']],
-  '1000104':[['A–G','Kaisaniemenkatu','Kajsaniemigatan']],
-  '1000105':[['A B','Toinen linja','Andra linjen']],
-  '1000106':[['A–E','Hämeentie','Tavastvägen']],
+  '1000101':[['A-B','Itämerenkatu','Östersjögatan']],
+  '1000102':[['A-C','Salomonkatu','Salomonsgatan'],['D','Narinkka','Narinken']],
+  '1000103':[['A-S','Rautatieasema','Järnvägsstation',['rail']]],
+  '1000104':[['A-G','Kaisaniemenkatu','Kajsaniemigatan']],
+  '1000105':[['A-B','Toinen linja','Andra linjen']],
+  '1000106':[['A-E','Hämeentie','Tavastvägen']],
+  '1000108':[['A','Ukko-Pekan porras','Ukko-Pekkas trappstig']],
+  '1000109':[['C','Hertta','Hertta'],['A-B','Hiihtomäentie','Skidbacksvägen']],
+  '1000110':[['A-B','Siilitie','Igelkottsvägen']],
 }
 
 export function exitBanks(station:{id:string;entrances:{label:string}[]}):readonly [Exit,Exit?]{
-  return destinations[station.id]??[[[...new Set(station.entrances.map(e=>e.label))].join(' '),'','']]
+  return destinations[station.id]??[[[...new Set(station.entrances.map(e=>e.label))].join(', '),'','']]
 }
 
-export const metroRed='#d91f20'
-const signBlue='#0077bb',paper='#f7fbff',ink='#192d40'
-type Paint=CanvasRenderingContext2D
-
-export function stationName(c:Paint,y:number,height:number,fi:string,sv:string){
+const styles=['650 ','450 ','italic 450 ']
+function lettering(c:Paint,size:number,style:number){
+  c.font=styles[style]+size.toFixed(2)+'px Manrope,Arial,sans-serif'
+}
+function measure(c:Paint,name:string,size:number){
+  return c.measureText?.(name)?.width||name.length*.54*size
+}
+export function stationName(c:Paint,y:number,height:number,fi:string,sv:string,width=1024,aspect=width/height){
   const university=fi==='Helsingin yliopisto'
-  const english=university?'University of Helsinki':fi==='Aalto-yliopisto'?'Aalto University':''
+  const english=university?'University of Helsinki':fi==='Aalto-yliopisto'?'Aalto University':
+    fi==='Rautatientori'?'Central Railway Station':''
   const parts=[fi,university?'Helsingfors universitet':sv,english].filter(Boolean)
-  const gap=32,styles=['bold ','','italic ']
+  const unit=width/aspect,gap=unit*.58,size=height*.746
   c.fillStyle=metroRed
-  c.fillRect(0,y,1024,height)
+  c.fillRect(0,y,width,height)
   c.fillStyle='white'
   c.textAlign='left'
-  c.textBaseline='middle'
+  c.textBaseline='alphabetic'
   const widths=parts.map((name,i)=>{
-    c.font=styles[i]+'100px Arial, sans-serif'
-    return c.measureText?.(name)?.width??name.length*53
+    lettering(c,size,i)
+    return measure(c,name,size)
   })
   const total=widths.reduce((sum,w)=>sum+w,0)
-  const scale=Math.min(height*.0077,(982-gap*(parts.length-1))/total)
-  let x=(1024-total*scale-gap*(parts.length-1))/2
+  const scale=Math.min(1,unit/height,(width-unit*.5-gap*(parts.length-1))/total)
+  let x=unit*.25
   parts.forEach((name,i)=>{
     const w=widths[i]*scale
-    c.font=styles[i]+Math.round(height*.77)+'px Arial, sans-serif'
-    c.fillText(name,x,y+height*.535,w)
+    lettering(c,size,i)
+    c.fillText(name,x,y+height*185/240,w)
     x+=w+gap
   })
 }
 
-type Arrow='↑'|'←'|'→'|'↓'
+function exitLetters(s:string){
+  const letters=s.replace(/–/g,'-').split(' ')
+  if(letters.length===1||!letters.every(l=>/^[A-Z]$/.test(l)))return letters.join(' ')
+  const groups:string[]=[]
+  for(let i=0;i<letters.length;i++){
+    const first=letters[i]
+    while(i+1<letters.length&&letters[i+1].charCodeAt(0)===letters[i].charCodeAt(0)+1)i++
+    groups.push(first===letters[i]?first:first+'-'+letters[i])
+  }
+  return groups.join(', ')
+}
 
-export function exitBoard(c:Paint,y:number,height:number,exit:Exit,arrow:Arrow,x=0,width=1024){
-  const [letters,fi,sv]=exit
-  const right=arrow==='→',icon=Math.min(height,width*.16),gap=icon*.23
+export function exitBoard(c:Paint,y:number,height:number,exit:Exit,arrow:Arrow,x=0,width=1024,cell=height,ribbon=false){
+  const [letters,fi,sv,connections=[]]=exit
+  const right=arrow==='→',icons:SignSymbol[]=ribbon?[arrow,'lift','access',...connections]:[arrow]
+  const icon=Math.min(cell,width/(icons.length+3.4)),pad=icon*.2
   c.fillStyle=paper
   c.fillRect(x,y,width,height)
-  c.fillStyle=signBlue
-  const bx=right?x+width-icon:x
-  c.fillRect(bx,y,icon,height)
-  c.fillStyle='white'
-  c.textAlign='center'
-  c.textBaseline='middle'
-  c.font='bold '+Math.round(height*.87)+'px Arial, sans-serif'
-  c.fillText(arrow,bx+icon/2,y+height*.45,icon*.86)
-  const start=x+(right?gap:icon+gap)
-  const available=width-icon-2*gap
-  const split=fi?available*.38:available
+  icons.forEach((s,j)=>signSymbol(c,s,x+(right?width-icon*(j+1):icon*j),y,icon*.986,height))
+  const start=x+(right?0:icons.length*icon)+pad,available=width-icons.length*icon-2*pad
+  const size=height*.37,scale=Math.min(1,icon/height)
+  const title=letters?'Ulos '+exitLetters(letters):'Ulos'
   c.fillStyle=ink
-  c.textAlign='left'
-  function pair(first:string,second:string,at:number,w:number){
-    c.font='bold '+Math.round(height*.44)+'px Arial, sans-serif'
-    c.fillText(first,at,y+.29*height,w)
-    c.font=Math.round(height*.41)+'px Arial, sans-serif'
-    c.fillText(second,at,y+.75*height,w)
+  c.textAlign=right?'right':'left'
+  c.textBaseline='alphabetic'
+  const top=y+height*107/240,base=y+height*199/240
+  lettering(c,size,0)
+  const column=Math.min(fi?available*.47:available,Math.max(measure(c,title,size)*scale,icon*1.35))
+  const margin=start+(right?available:0)
+  c.fillText(title,margin,top,column)
+  lettering(c,size,1)
+  const ut=measure(c,'Ut',size)*scale
+  lettering(c,size,2)
+  const en=measure(c,'Exit',size)*scale
+  const half=Math.min(1,column/(ut+en+pad*.56))
+  c.fillText('Exit',right?margin:margin+(ut+pad*.56)*half,base,en*half)
+  lettering(c,size,1)
+  c.fillText('Ut',right?margin-(en+pad*.56)*half:margin,base,ut*half)
+  if(fi){
+    const space=column+icon*.42,cap=available-space
+    const dest=margin+(right?-space:space)
+    lettering(c,size,0)
+    c.fillText(fi,dest,top,Math.min(cap,measure(c,fi,size)*scale))
+    lettering(c,size,1)
+    c.fillText(sv,dest,base,Math.min(cap,measure(c,sv,size)*scale))
   }
-  pair(letters?'Ulos '+letters:'Ulos','Ut  Exit',right?start+available-split:start,split-gap)
-  if(fi)pair(fi,sv,right?start:start+split,available-split-gap)
+}
+
+export function platformStrip(c:Paint,y:number,height:number,first:Exit,second:Exit|undefined,reverse:boolean,width=1024,aspect=10){
+  const cell=width/(aspect*2)
+  if(second){
+    exitBoard(c,y,height,reverse?second:first,'←',0,width/2,cell,true)
+    exitBoard(c,y,height,reverse?first:second,'→',width/2,width/2,cell,true)
+  }else exitBoard(c,y,height,first,reverse?'→':'←',0,width,cell,true)
 }
 
 export function hallStrip(c:Paint,y:number,height:number,fi:string,sv:string,letter?:string){
   const half=height*.5
-  c.textBaseline='middle'
-  c.textAlign='left'
-  c.fillStyle=metroRed
-  c.fillRect(0,y,1024,half)
+  stationName(c,y,half,fi,sv)
   c.fillStyle=paper
   c.fillRect(0,y+half,1024,half)
-  c.font='bold '+Math.round(half*.73)+'px Arial, sans-serif'
-  const first=Math.min(515,c.measureText?.(fi)?.width??fi.length*half*.37)
-  c.fillText(fi,10,y+half*.545,515)
-  c.font=Math.round(half*.73)+'px Arial, sans-serif'
-  c.fillText(sv,first+34,y+half*.545,972-first)
-  c.fillStyle=signBlue
   if(letter){
+    c.fillStyle=signBlue
     c.fillRect(1024-half,y+half,half,half)
     c.fillStyle=paper
     c.textAlign='center'
-    c.font='bold '+Math.round(half*.84)+'px Arial'
-    c.fillText(letter,1024-half*.5,y+half*1.55,half*.89)
-    return
-  }
-  c.textAlign='center'
-  c.font='bold '+Math.round(half*.85)+'px Arial'
-  for(const [i,symbol] of ['↑','M','↕','♿︎'].entries()){
-    const x=(half+2)*i
-    c.fillStyle=i===1?metroRed:signBlue
-    c.fillRect(x,y+half,half,half)
-    c.fillStyle=paper
-    c.fillText(symbol,x+half*.5,y+half*(i?1.54:1.43),half*.87)
-  }
-}
-
-type Symbol='lift'|'access'|'bus'|'trunk'|'M'|'↑'|'←'|'→'
-
-export function signSymbol(c:Paint,s:Symbol,x:number,y:number,w:number,h:number){
-  const bg=s==='M'?metroRed:s==='trunk'?'#f67618':signBlue
-  c.fillStyle=bg;c.fillRect(x,y,w,h)
-  c.fillStyle=paper
-  if(s==='bus'||s==='trunk'){
-    c.fillRect(x+.16*w,y+.2*h,.68*w,.6*h)
-    for(const k of [.23,.655])c.fillRect(x+k*w,y+.8*h,.115*w,.1*h)
-    c.fillStyle=bg;c.fillRect(x+.22*w,y+.28*h,.56*w,.32*h)
-    for(const k of [.24,.68])c.fillRect(x+k*w,y+.68*h,.08*w,.064*h)
-  }else if(s==='lift'){
-    c.fillRect(x+.14*w,y+.31*h,.72*w,.61*h)
-    c.fillStyle=bg;c.fillRect(x+.19*w,y+.36*h,.62*w,.51*h)
-    c.fillStyle=paper
-    for(const u of [.355,.645]){
-      c.beginPath();c.arc(x+u*w,y+.465*h,w*.065,0,Math.PI*2);c.fill()
-      c.fillRect(x+(u-.075)*w,y+.54*h,.15*w,.17*h)
-      c.fillRect(x+(u-.05)*w,y+.69*h,.1*w,.13*h)
-      const dir=u<.5?-1:1
-      c.fillRect(x+(u-.027)*w,y+.048*h,.054*w,.236*h)
-      for(let j=0;j<7;j++)c.fillRect(x+(u-.02*j)*w,y+(.16+dir*(.112-.022*j))*h,(.03+.04*j)*w,.027*h)
-    }
-  }else{
-    c.textAlign='center';c.textBaseline='middle'
-    c.font='bold '+Math.round(h*(s==='access'?.8:.89))+'px Arial, sans-serif'
-    c.fillText(s==='access'?'♿︎':s,x+w*.5,y+h*(s==='M'?.55:.49),w*.93)
-  }
-}
-
-export function aaltoDirections(c:Paint,y:number,west:Exit,east:Exit){
-  c.fillStyle=paper;c.fillRect(0,y,1024,80)
-  for(const [i,[letters,fi,sv]] of [west,east].entries()){
-    const right=i===1,dir=right?-1:1
-    const icons:Symbol[]=[right?'→':'←','lift','access']
-    if(letters==='A')icons.push('trunk','bus')
-    const margin=48*icons.length
-    icons.forEach((s,j)=>signSymbol(c,s,right?1024-(j+1)*48:j*48,y,46,80))
-    const x=right?1024-margin-10:margin+10
-    c.fillStyle=ink;c.textBaseline='middle';c.textAlign=right?'right':'left'
-    for(const [index,name] of [fi,sv].entries()){
-      c.font=(index?'':'bold ')+'32px Arial, sans-serif'
-      c.fillText(index?'Ut  Exit':'Ulos '+letters,x,y+21+38*index,78)
-      c.fillText(name,x+dir*94,y+21+38*index,391-margin)
-    }
-  }
+    lettering(c,half*.8,0)
+    c.fillText(letter,1024-half*.5,y+half*1.79,half*.89)
+  }else for(const [i,s] of (['↑','M','lift','access'] as const).entries())
+    signSymbol(c,s,i*half,y+half,half*.986,half)
 }
