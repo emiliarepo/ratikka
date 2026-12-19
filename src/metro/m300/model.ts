@@ -74,22 +74,40 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
   function setDestination(line: string, fi: string, sv: string) {
     const c = canvas?.getContext('2d');
     if (!c) return;
-    c.fillStyle = '#11191e';
-    c.fillRect(0, 0, 768, 256);
-    c.textBaseline = 'middle';
-    c.fillStyle = '#f8fdff';
-    c.font = 'bold 105px Arial';
-    c.fillText(line, 12, 100, 147);
-    c.font = 'bold 82px Arial';
-    c.fillText(fi.toUpperCase(), 176, 53, 578);
-    c.fillText(sv.toUpperCase(), 176, 146, 578);
-    if (stock === 'M300') {
-      c.fillStyle = '#ff4c15';
-      c.fillRect(0, 200, 768, 56);
-    } else c.clearRect(0, 200, 768, 56);
-    c.fillStyle = 'white';
+    c.fillStyle = stock==='M100'?'#0c1722':'#11191e';
+    c.fillRect(0,0,768,256);
+    c.textBaseline='middle';
+    c.fillStyle='#f8fdff';
+    c.shadowColor=stock==='M100'?'#9cbcff':'#d0e7ff';
+    c.shadowBlur=stock==='M300'?3:14;
+    const face=stock==='M100'?'monospace':'Arial';
+    c.font='bold 124px '+face;
+    c.fillText(line,12,100,154);
+    c.font='bold 89px '+face;
+    c.fillText(fi.toUpperCase(),182,54,566);
+    c.fillText(sv.toUpperCase(),182,145,566);
+    c.shadowBlur=0;
+    c.fillStyle='rgba(16, 32, 54, .52)';
+    const grid=stock==='M100'?8:6;
+    for(let i=grid;i<768;i+=grid)c.fillRect(i,0,1.3,200);
+    for(let i=grid;i<200;i+=grid)c.fillRect(0,i,768,1.3);
+    c.clearRect(0,200,768,56);
+    c.fillStyle='white';
+    c.strokeStyle='white';
+    c.lineWidth=2;
+    c.beginPath();
+    c.arc(35,228,17,0,Math.PI*2);
+    c.stroke();
+    for(let k=0;k<8;k++){
+      c.beginPath();
+      c.arc(35+21*Math.cos(k*Math.PI/4),228+21*Math.sin(k*Math.PI/4),4,0,Math.PI*2);
+      c.stroke();
+    }
+    c.fillRect(77,205,2,47);
+    c.font='bold 25px Arial';
+    c.fillText('HSL',99,217);
+    c.fillText('HRT',99,240);
     c.font = 'bold 49px Arial';
-    c.fillText('HSL  HRT', 8, 230);
     if (stock === 'M300') c.fillText('309-D', 600, 230);
     else {
       c.textAlign = 'center';
@@ -275,7 +293,7 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
       [-d * 0.04, 3.438, d * 10.717],
     ],
     'print',
-    [0, 312 / 512, 1, 1],
+    [0, 315 / 512, 1, 1],
   );
   strip(
     white,
@@ -293,87 +311,82 @@ function cab({ box, rod, strip, grid }: Batch, d: number, near: boolean) {
   if (!near) return;
 
   box(0x525965, 0, 1.085, d * 9.39, 3, 0.03, 2.55, 'glow');
-  // CAF M300 cab interior: white sculpted fiberglass wrap-around cowling,
-  // stainless grab rails, 4-bay instrument hood, black control deck with
-  // OVET / TURVALLISUUS / ASETUKSET / emergency stop & right-hand controller bay.
-  const cowl = 0xe8ecef,
-    deck = 0x171b21,
-    hood = 0x12161c,
-    rail = 0xcfd6dc,
-    trim = 0xe4eaef;
-  box(cowl, 0, 1.88, d * 10.22, 2.24, 0.24, 0.86, 'glow');
-  box(cowl, 0, 1.995, d * 9.84, 1.68, 0.056, 0.09, 'glow');
-  box(cowl, 0, 2.282, d * 10.47, 1.72, 0.028, 0.16, 'glow');
-  box(hood, 0, 2.138, d * 10.425, 1.56, 0.245, 0.09, 'glow', d * 0.32);
-  // Lower angled black control deck
-  box(deck, -d * 0.02, 2.022, d * 10.07, 1.66, 0.03, 0.42, 'glow', d * 0.14);
-  // White silkscreened sub-panel border strips on the lower deck
-  box(trim, d * 0.20, 2.042, d * 10.06, 0.94, 0.004, 0.007, 'glow', d * 0.14);
-  box(trim, d * 0.20, 2.058, d * 9.92, 0.94, 0.004, 0.007, 'glow', d * 0.14);
-  box(trim, d * 0.20, 2.028, d * 10.20, 0.94, 0.004, 0.007, 'glow', d * 0.14);
-  // Left & center upper buttons (VALAISTUS / KUULUTUS / ASETUKSET)
-  const upperBtns: readonly [number, number, number][] = [
-    [0.58, 10.15, 0xf5d636],
-    [0.50, 10.15, 0x262c34],
-    [0.42, 10.15, 0xf5d636],
-    [0.34, 10.15, 0x28b85c],
-    [0.26, 10.15, 0xf5d636],
-    [0.18, 10.15, 0xf5d636],
-    [0.54, 10.10, 0xf5d636],
-    [0.40, 10.10, 0xf5d636],
-    [0.32, 10.10, 0xf5d636],
-    [0.22, 10.10, 0xd93228],
-    [0.08, 10.14, 0x262c34],
-    [0.00, 10.14, 0x262c34],
-    [-0.08, 10.14, 0xf5d636],
-    [-0.16, 10.14, 0x262c34],
+  const cowl=0xe0e1dc,rail=0xafb6b5,deck=0x2d3033,hood=0x202327,trim=0x828684;
+  box(cowl,0,1.881,d*10.216,2.24,.249,.855,'glow');
+  box(deck,0,2.007,d*10.074,1.62,.028,.496,'glow');
+  box(hood,0,2.138,d*10.428,1.56,.258,.09,'glow',d*.32);
+  box(cowl,0,2.279,d*10.467,1.72,.035,.157,'glow');
+  box(0x9ea5a7,0,2.263,d*10.391,1.658,.014,.024,'glow');
+  box(0x272929,0,2.326,d*10.583,.346,.108,.032,'glow');
+  box(0x36393b,0,2.326,d*10.563,.286,.076,.011,'glow');
+  box(0x141619,0,2.322,d*10.554,.255,.055,.008,'glow');
+  for(const s of sides){
+    const edge=(x:number):T.Vector3Tuple[]=>[[s*x,2.029,d*9.826],[s*x,2.086,d*9.853],
+      [s*x,2.202,d*10.069],[s*x,2.262,d*10.266],[s*x,2.293,d*10.441]];
+    strip(cowl,edge(.795),edge(1.104),'glow');
+    strip(0xb9bdbb,edge(.795),edge(.795).map(([x,,z]):T.Vector3Tuple=>[x,1.99,z]),'glow');
+    strip(cowl,edge(1.104),edge(1.104).map(([x,,z]):T.Vector3Tuple=>[x,1.99,z]),'glow');
+    box(cowl,s*.949,2.013,d*9.821,.315,.036,.014,'glow');
+    box(rubber,s*1.546,2.36,d*9.845,.086,1.25,.056);
+    box(orange,s*1.55,2.37,d*9.99,.1,.436,.228);
+    box(0xc9cbc8,s*1.192,2.543,d*10.526,.09,1.028,.116,'glow');
+    box(0x313739,s*1.099,2.554,d*10.522,.154,.329,.074,'glow');
+    box(0x141c21,s*1.099,2.554,d*10.478,.132,.299,.022,'glow');
+    box(0x455356,s*1.099,2.57,d*10.463,.111,.212,.013,'glow');
+    for(let j=0;j<4;j++)box(j?trim:0x4abc73,s*(1.056+j*.026),2.441,d*10.463,.014,.009,.012,'glow');
+    rod(rail,[s*1.1,2.314,d*10.52],[s*1.1,2.473,d*10.52],.016,'glow');
+  }
+  box(0x343a3c,d*.668,2.119,d*10.367,.121,.083,.012,'glow',d*.32);
+  for(let n=0;n<6;n++)box(0x14191c,d*.668,2.094+n*.011,d*(10.342+n*.0036),.089,.005,.009,'glow');
+  for(const x of [-.74,-.594,-.15,.173,.466,.72]){
+    box(0x101214,-d*x,2.138,d*10.378,.01,.238,.012,'glow',d*.32);
+    for(const y of [2.035,2.236]){
+      const z=10.372+(y-2.138)*.331;
+      rod(rail,[-d*x,y,d*z],[-d*x,y,d*(z-.009)],.005,'glow',8);
+    }
+  }
+  const yellow=0xe6b829,red=0xbe2921;
+  for(const [i,tint] of [red,yellow,yellow,red,yellow,yellow,hood,yellow,hood].entries()){
+    const x=-d*(.231+i%3*.083),y=2.21-Math.floor(i/3)*.07,z=10.371+(y-2.138)*.331;
+    rod(rail,[x,y,d*z],[x,y,d*(z-.018)],.023,'glow',16);
+    rod(tint,[x,y,d*(z-.018)],[x,y,d*(z-.023)],.018,'glow',16);
+    box(0xa6a59b,x,y-.029,d*(z-.019),.04,.002,.003,'glow');
+  }
+  for(const [i,tint] of [0xe8ecdb,0x68b145,red,yellow].entries())
+    box(tint,-d*(.53+i*.041),2.197,d*10.38,.025,.02,.012,'glow');
+  for(const [x,tint] of [[.537,hood],[.663,red]]){
+    rod(rail,[-d*x,2.11,d*10.36],[-d*x,2.11,d*10.349],.033,'glow',16);
+    rod(tint,[-d*x,2.11,d*10.349],[-d*x,2.11,d*10.309],.025,'glow',16);
+  }
+  box(0x1e2022,d*.277,2.023,d*10.063,.767,.008,.345,'glow');
+  for(const x of [.641,.476,.152,-.089])box(trim,d*x,2.029,d*10.06,.002,.002,.305,'glow');
+  for(const z of [9.908,10.212])box(trim,d*.277,2.029,d*z,.73,.002,.002,'glow');
+  const panel=[
+    [0x22a266,yellow,yellow,0,yellow,yellow,yellow,0],
+    [0,yellow,yellow,yellow,hood,yellow,0,0],
+    [red,-1,0,red,-1,hood,0,0x2894d8],
   ];
-  for (const [bx, bz, col] of upperBtns) {
-    const by = 2.037 - (bz - 10.07) * 0.14;
-    rod(col, [d * bx, by, d * bz], [d * bx, by + 0.016, d * bz], 0.015, 'glow', 10);
+  for(const [row,colors] of panel.entries())for(const [col,tint] of colors.entries()){
+    if(!tint)continue;
+    const x=d*(.604-col*.092),z=d*(10.155-row*.096);
+    rod(rail,[x,2.028,z],[x,2.033,z],.024,'glow',14);
+    rod(tint<0?hood:tint,[x,2.033,z],[x,2.039,z],.018,'glow',14);
+    if(tint<0)rod(0x101214,[x,2.036,z],[x,2.087,z+d*.004],.007,'glow',10);
+    box(trim,x,2.029,z+d*.032,.038,.002,.002,'glow');
   }
-  // Front-left OVET (doors) toggles + red close button
-  for (const [bx, col, isToggle] of [
-    [0.56, rail, true],
-    [0.46, 0xd93228, false],
-    [0.36, rail, true],
-  ] as const) {
-    rod(col, [d * bx, 2.050, d * 9.97], [d * bx, isToggle ? 2.082 : 2.066, d * 9.97], isToggle ? 0.008 : 0.017, 'glow', 10);
+  box(hood,-d*.255,2.035,d*10.045,.17,.029,.251,'glow');
+  box(0x101418,-d*.255,2.051,d*10.045,.037,.005,.173,'glow');
+  rod(rail,[-d*.392,2.023,d*10],[-d*.392,2.04,d*10],.015,'glow',12);
+  for(const x of [.482,.712]){
+    rod(rail,[-d*x,2.033,d*9.93],[-d*x,2.033,d*10.126],.009,'glow');
+    for(const z of [9.93,10.126])rod(rail,[-d*x,2.023,d*z],[-d*x,2.034,d*z],.01,'glow');
   }
-  // Front-center TURVALLISUUS safety row (green, blue, red, red, yellow)
-  for (const [i, col] of [0x26b858, 0x2282e8, 0xd93228, 0xd93228, 0xf5d636].entries()) {
-    const bx = 0.22 - i * 0.088;
-    rod(col, [d * bx, 2.050, d * 9.97], [d * bx, 2.066, d * 9.97], 0.018, 'glow', 12);
-  }
-  // Right-upper yellow collar + red emergency mushroom stop button
-  rod(0xf2ca24, [-d * 0.42, 2.048, d * 10.16], [-d * 0.42, 2.058, d * 10.16], 0.044, 'glow', 16);
-  rod(0xdc261c, [-d * 0.42, 2.058, d * 10.16], [-d * 0.42, 2.084, d * 10.16], 0.026, 'glow', 16);
-  rod(0xd93228, [-d * 0.31, 2.048, d * 10.17], [-d * 0.31, 2.062, d * 10.17], 0.014, 'glow', 10);
-  // Front horizontal stainless driver grab bar
-  rod(rail, [d * 0.56, 1.968, d * 9.79], [-d * 0.28, 1.968, d * 9.79], 0.015, 'glow', 12);
-  for (const bx of [0.52, -0.24]) {
-    rod(rail, [d * bx, 1.968, d * 9.79], [d * bx, 1.985, d * 9.84], 0.011, 'glow', 8);
-  }
-  // Driver seat
-  box(0x1d2125, 0, 1.55, d * 9.23, 0.54, 0.15, 0.55, 'glow');
-  box(0x252930, 0, 1.91, d * 8.95, 0.55, 0.88, 0.16, 'glow');
-  for (const side of sides) {
-    // Cab door pillar & exterior mirror housing
-    box(rubber, side * 1.546, 2.36, d * 9.845, 0.086, 1.25, 0.056);
-    box(orange, side * 1.55, 2.37, d * 9.99, 0.1, 0.436, 0.228);
-    // White wrap-around shoulder wings + curved stainless grab rails
-    box(cowl, side * 0.96, 2.06, d * 10.18, 0.28, 0.28, 0.72, 'glow');
-    rod(rail, [side * 0.90, 2.04, d * 9.92], [side * 0.86, 2.23, d * 10.22], 0.015, 'glow', 10);
-    rod(rail, [side * 0.86, 2.23, d * 10.22], [side * 0.82, 2.26, d * 10.36], 0.015, 'glow', 10);
-    // Right-hand master controller slot, wrist rest & cab key (on -d side => +X in leading cab)
-    if (side !== -d) continue;
-    box(0x101318, side * 0.56, 2.032, d * 10.06, 0.086, 0.032, 0.26, 'glow', d * 0.14);
-    for (let j = -3; j <= 3; j++)
-      box(j ? steel : trim, side * 0.495, 2.036 + j * 0.005, d * (10.06 + j * 0.034), 0.022, 0.004, 0.006, 'glow');
-    // Sculpted black wrist-rest pad + silver cab master key
-    box(0x22272e, side * 0.70, 2.052, d * 10.02, 0.14, 0.048, 0.24, 'glow', d * 0.14);
-    rod(rail, [side * 0.80, 2.03, d * 9.98], [side * 0.82, 2.065, d * 9.96], 0.008, 'glow', 8);
-  }
+  box(rubber,-d*.598,2.057,d*10.066,.045,.072,.062,'glow');
+  box(0x11151c,-d*.598,2.101,d*10.066,.073,.018,.062,'glow');
+  rod(0xe4aa37,[d*.61,1.956,d*9.769],[-d*.12,1.956,d*9.769],.017,'glow',12);
+  for(const x of [.61,-.12])rod(0xe4aa37,[d*x,1.956,d*9.769],[d*x,1.981,d*9.81],.017,'glow');
+  box(0x1d2125,0,1.55,d*9.23,.54,.15,.55,'glow');
+  box(0x252930,0,1.91,d*8.95,.55,.88,.16,'glow');
   rod(rubber, [-1.11, 1.81, d * 10.958], [0.22, 1.86, d * 10.952], 0.018);
   rod(rubber, [0.22, 1.86, d * 10.952], [1.03, 1.75, d * 10.961], 0.012);
 }
@@ -552,7 +565,7 @@ export function buildCar(materials: Materials, near: boolean, cabEnd: number, do
           [x, 3.21, z - side * 0.88],
         ],
         'print',
-        [0, 312 / 512, 1, 1],
+        [0, 315 / 512, 1, 1],
       );
     }
     if (side !== cabEnd) {

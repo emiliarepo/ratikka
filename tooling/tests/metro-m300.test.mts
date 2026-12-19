@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {
   createM300,
+  createMetroTrain,
   M300_DOORS,
   M300_LENGTH,
   M300_WIDTH,
@@ -96,26 +97,6 @@ test('cab, seats and doors follow separate rigid car chords on a rising curve', 
   close(Math.hypot(front.x - cab.x, front.y - cab.y, front.z - cab.z), Math.hypot(1.6, 1.42, 3.16));
   train.dispose();
 });
-test('disposal removes the train and releases shared resources once', () => {
-  const train = createM300(),
-    scene = new T.Scene();
-  scene.add(train.group);
-  train.desk(driving);
-  const resources = new Set<T.BufferGeometry | T.Material | T.Texture>();
-  train.group.traverse((obj) => {
-    if (!(obj instanceof T.Mesh)) return;
-    resources.add(obj.geometry);
-    resources.add(obj.material);
-    if (obj.material instanceof T.MeshBasicMaterial && obj.material.map) resources.add(obj.material.map);
-  });
-  assert.ok([...resources].some((r) => r instanceof T.Texture));
-  let released = 0;
-  for (const r of resources) r.addEventListener('dispose', () => released++);
-  train.dispose();
-  assert.equal(released, resources.size);
-  assert.equal(scene.children.length, 0);
-});
-
 const driving = {
   speed: 15,
   limit: 20,
@@ -128,41 +109,62 @@ const driving = {
   ready: true,
 };
 
-test('desk moves the controller independently of digit updates and reuses the atlas', () => {
-  const train = createM300();
-  train.desk(driving);
-  const controller = train.group.getObjectByName('M300 controller');
-  const panel = train.group.getObjectByName('M300 instruments');
-  assert.ok(controller && controller.rotation.x < 0);
-  assert.ok(panel instanceof T.Mesh && panel.material instanceof T.MeshBasicMaterial);
-  const atlas = panel.material.map;
-  assert.ok(atlas);
-  const version = atlas.version;
-  const uv = panel.geometry.getAttribute('uv');
-  const initial = uv.version;
-  train.desk({ ...driving, power: 0, brake: 1, clock: 1, speed: 15.01 });
-  assert.ok(controller.rotation.x > 0);
-  assert.equal(uv.version, initial);
-  for (const change of [{ speed: 1 }, { distance: 1 }, { limit: 1 }, { doors: 0.1 }, { ready: false }, { clock: 60 }]) {
-    const before = uv.array.slice();
-    train.desk({ ...driving, ...change });
-    assert.notDeepEqual(uv.array, before);
+for (const stock of ['M100', 'M200', 'M300'] as const) {
+  test(stock+' disposal removes the train and releases shared resources once', () => {
+    const train = createMetroTrain({stock}),
+      scene = new T.Scene();
+    scene.add(train.group);
     train.desk(driving);
-  }
-  assert.equal(atlas.version, version);
-  train.desk({ ...driving, stop: 'Pasila' });
-  assert.equal(atlas.version, version + 1);
-  train.dispose();
-});
+    const resources = new Set<T.BufferGeometry | T.Material | T.Texture>();
+    train.group.traverse((obj) => {
+      if (!(obj instanceof T.Mesh)) return;
+      resources.add(obj.geometry);
+      resources.add(obj.material);
+      if (obj.material instanceof T.MeshBasicMaterial && obj.material.map) resources.add(obj.material.map);
+    });
+    assert.ok([...resources].some((r) => r instanceof T.Texture));
+    let released = 0;
+    for (const r of resources) r.addEventListener('dispose', () => released++);
+    train.dispose();
+    assert.equal(released, resources.size);
+    assert.equal(scene.children.length, 0);
+  });
 
-test('far traffic never constructs the desk', () => {
-  const train = createM300({ detail: 'far' });
-  train.desk(driving);
-  assert.equal(train.group.getObjectByName('M300 instruments'), undefined);
-  assert.equal(train.group.getObjectByName('M300 controller'), undefined);
-  train.dispose();
-});
+  test(stock+' desk moves the controller independently of digit updates and reuses the atlas', () => {
+    const train = createMetroTrain({stock});
+    train.desk(driving);
+    const controller = train.group.getObjectByName(stock+' controller');
+    const panel = train.group.getObjectByName(stock+' instruments');
+    assert.ok(controller && controller.rotation.x < 0);
+    assert.ok(panel instanceof T.Mesh && panel.material instanceof T.MeshBasicMaterial);
+    const atlas = panel.material.map;
+    assert.ok(atlas);
+    const version = atlas.version;
+    const uv = panel.geometry.getAttribute('uv');
+    const initial = uv.version;
+    train.desk({ ...driving, power: 0, brake: 1, clock: 1, speed: 15.01 });
+    assert.ok(controller.rotation.x > 0);
+    assert.equal(uv.version, initial);
+    for (const change of [{ speed: 1 }, { distance: 1 }, { limit: 1 }, { doors: 0.1 }, { ready: false }, { clock: 60 }]) {
+      const before = uv.array.slice();
+      train.desk({ ...driving, ...change });
+      assert.notDeepEqual(uv.array, before);
+      train.desk(driving);
+    }
+    assert.equal(atlas.version, version);
+    train.desk({ ...driving, stop: 'Pasila' });
+    assert.equal(atlas.version, version + 1);
+    train.dispose();
+  });
 
+  test(stock+' far traffic never constructs the desk', () => {
+    const train = createMetroTrain({ stock, detail: 'far' });
+    train.desk(driving);
+    assert.equal(train.group.getObjectByName(stock+' instruments'), undefined);
+    assert.equal(train.group.getObjectByName(stock+' controller'), undefined);
+    train.dispose();
+  });
+}
 
 test('a physical passenger eye remains in the selected carriage through its own aligned doorway', () => {
   const t=createM300(), f=new T.Vector3(0.97,.06,.222);

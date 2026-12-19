@@ -124,18 +124,51 @@ export function cab({box,rod,strip}:Batch,stock:ClassicStock,front:number){
       rod(charcoal,[u,2.17,deskZ+.091],[u-.041,2.213,deskZ+.091],.006,'glow')
     }
   }
-  for(const side of sides){
-    box(light,side*1.32,2.549,front+.349,.146,1.316,.165,'glow')
-    for(let i=0;i<5;i++){
-      const u=x+side*(.095+i*.057)
-      for(let j=0;j<2;j++){
-        const p=deskZ+.217-j*.074
-        rod(rubber,[u,2.023,p],[u,2.036,p],.024,'glow',12)
-        rod([0xdcdada,0x2a8bdf,0xe5a724,0xdb4436,0x31a163][(j+i)%5],[u,2.036,p],[u,2.046,p],.017,'glow',12)
-      }
+  const brass=modern?0xc2cbcf:0xbdb6a4
+  const shoulders=modern?[-.62,-.182,.135,.502]:[-.656,-.215,.103,.434]
+  for(const s of sides){
+    box(light,s*1.32,2.549,front+.349,.146,1.316,.165,'glow')
+    box(0x44484a,s*1.307,2.472,front+.446,.085,.276,.021,'glow')
+  }
+  for(const dx of shoulders){
+    box(0x41484c,x+dx,2.133,deskZ+.088,.012,.232,.014,'glow',-.32)
+    for(const y of [2.043,2.227]){
+      const zz=deskZ+.095-(y-2.133)*.332
+      rod(brass,[x+dx,y,zz],[x+dx,y,zz+.006],.006,'glow')
     }
   }
-  rod(0xedd12a,[x+.375,2.02,deskZ+.167],[x+.375,2.045,deskZ+.167],.046,'glow',16)
-  rod(0xea2c25,[x+.375,2.045,deskZ+.167],[x+.375,2.109,deskZ+.167],.033,'glow',16)
+  box(modern?0x9ca6a8:0x57534d,x,2.276,deskZ+.018,1.467,.026,.13,'glow')
+  if(!modern){
+    box(charcoal,x-.493,2.027,deskZ+.24,.315,.015,.286,'glow')
+    for(let i=0;i<4;i++){
+      const u=x-.606+i*.075
+      rod(brass,[u,2.035,deskZ+.306],[u,2.043,deskZ+.306],.026,'glow')
+      rod(rubber,[u,2.043,deskZ+.306],[u,2.073,deskZ+.276],.011,'glow')
+      box(rubber,u,2.073,deskZ+.276,.037,.025,.02,'glow')
+    }
+  }
+  const colors=modern?[0xf5c62a,0xe8c843,0x346ab6,0x42484e,0xd6442d]:[0xd3cda9,0x28251f,0x5e9d55,0xd89329,0xbc3826]
+  for(const side of sides)for(let i=0;i<5;i++){
+    const u=x+side*(.064+i*.061)
+    for(let j=0;j<2;j++){
+      const p=deskZ+.296-j*.074+(modern?i*i*.0035:0)
+      rod(rubber,[u,2.022,p],[u,2.035,p],.026,'glow',14)
+      rod(brass,[u,2.035,p],[u,2.04,p],.022,'glow',14)
+      const tint=colors[(j*2+i)%5]
+      if(modern)rod(tint,[u,2.04,p],[u,2.049,p],.018,'glow',14)
+      else box(tint,u,2.044,p,.032,.017,.032,'glow')
+    }
+  }
+  const bank=modern?[-.662,.551,.643]:[.459,.555,.651]
+  for(const [j,dx] of bank.entries()){
+    const u=x+dx
+    for(let n=0;n<3;n++){
+      const y=2.178-.053*n,p=deskZ+.092-(y-2.135)*.331
+      rod(brass,[u,y,p],[u,y,p+.01],.021,'glow',14)
+      rod(colors[(n+j)%5],[u,y,p+.01],[u,y,p+.017],.016,'glow',14)
+    }
+  }
+  rod(0xedd12a,[x+.375,2.02,deskZ+.25],[x+.375,2.045,deskZ+.25],.046,'glow',16)
+  rod(0xea2c25,[x+.375,2.045,deskZ+.25],[x+.375,2.109,deskZ+.25],.033,'glow',16)
   box(rubber,x+.516,2.035,deskZ+.169,.078,.022,.236,'glow')
 }

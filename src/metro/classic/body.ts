@@ -47,7 +47,7 @@ function signUV(i:number):[number,number,number,number]{
 export function markings(kit:Batch,side:number,i:number,modern:boolean,z:number,near:boolean){
   printSide(kit,side,modern?3.11:1.56,modern?9.96:-9.69,.34,.17,signUV(i))
   if (!near)return
-  printSide(kit,side,1.56,modern?-9.74:-9.02,.76,.145,[0,.50,300/768,312/512])
+  printSide(kit,side,1.56,modern?-9.74:-9.02,.451,.144,[0,.50,167/768,312/512])
   if(modern)return
   const dot=(u:number,v:number)=>{
     const row=(dy:number):Point[]=>sides.map(a=>[side*1.6,1.74+v+dy,z+u+a*.021])
@@ -108,10 +108,10 @@ export function face(kit:Batch,modern:boolean,near:boolean,i:number,front:number
   const head=modern?1.376:1.195
   const sign=top-.224
   box(rubber,0,sign,z(sign)+.088,2.77,.418,.14,'paint',slope)
-  print(0,sign,1.83,.355,z(sign)+.013,[0,314/512,1,1])
+  print(0,sign,1.848,.363,z(sign)+.013,[0,314/512,1,1])
   box(0x0b1115,0,head,front-.011,2.82,.313,.04)
   print(-1.095,modern?1.129:1.57,.419,.197,front-.016,signUV(i))
-  print(-.5,modern?head:1.57,.649,.14,front-(modern?.033:.016),[0,.5,300/768,312/512])
+  print(-.5,modern?head:1.57,.443,.15,front-(modern?.033:.016),[0,.5,167/768,312/512])
   for(const side of sides){
     const x=side*1.23
     rod(charcoal,[x,head,front-.024],[x,head,front-.048],.131,'paint',18)
