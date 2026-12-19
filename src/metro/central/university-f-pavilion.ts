@@ -19,7 +19,7 @@ export function universityFPavilion(group:Group,high:boolean){
       const l=j*Math.PI/sections,h=(j+1)*Math.PI/sections
       const shade=.81+.22*Math.sin((l+h)*.5)
       glass.quad(arch(a,l),arch(b,l),arch(b,h),arch(a,h),0x8aabb0,[shade,shade,shade,shade])
-      if(j%2===0||high)frame.quad(arch(a,l,.018),arch(a+.035,l,.018),arch(a+.035,h,.018),arch(a,h,.018),steel)
+      frame.quad(arch(a,l,.018),arch(a+.035,l,.018),arch(a+.035,h,.018),arch(a,h,.018),steel)
       if(i===bays-1)frame.quad(arch(b-.039,l,.018),arch(b,l,.018),arch(b,h,.018),arch(b-.039,h,.018),steel)
     }
     for(const k of [-1,1]){
@@ -28,11 +28,28 @@ export function universityFPavilion(group:Group,high:boolean){
       frame.quad(at(a,dh,.32),at(b,dh,.32),at(b,dh,.39),at(a,dh,.39),steel)
       frame.quad(at(a,dh,eave-.052),at(b,dh,eave-.052),at(b,dh,eave),at(a,dh,eave),steel)
       frame.quad(at(a+.017,dh,.34),at(a+.049,dh,.34),at(a+.049,dh,eave),at(a+.017,dh,eave),steel)
+      const inside=1.38*k
+      frame.quad(at(a,inside,.39),at(b,inside,.39),at(b,inside,.45),at(a,inside,.45),steel)
+      frame.quad(at(a,inside,1.78),at(b,inside,1.78),at(b,inside,1.87),at(a,inside,1.87),steel)
+      frame.quad(at(a,inside,.36),at(a+.046,inside,.36),at(a+.046,inside,1.84),at(a,inside,1.84),steel)
+      frame.quad(at(a,inside,.33),at(b,inside,.33),at(b,dh,.33),at(a,dh,.33),0xbab5a8)
+      if(i%2===0){
+        const lamp=(s:number,h:number)=>at(s,k*1.35,h)
+        frame.quad(lamp(a+.14,1.779),lamp(b-.14,1.779),lamp(b-.14,1.837),lamp(a+.14,1.837),0xfff8d7)
+      }
       frame.quad(at(a,dh,-.016),at(b,dh,-.016),at(b,dh,.32),at(a,dh,.32),base,[.73,.77,1.02,.97])
     }
   }
+  for(let i=0;i<sections;i++){
+    const a=arch(length,i*Math.PI/sections),b=arch(length,(i+1)*Math.PI/sections)
+    glass.quad(a,b,at(length,0,eave),at(length,0,eave),0x92b0bc)
+  }
+  glass.quad(at(length,-half,.32),at(length,half,.32),at(length,half,eave),at(length,-half,eave),0x8eabb3)
+  for(const w of [-.47,.47])frame.quad(at(length-.021,w,.32),at(length-.021,w+.051,.32),
+    at(length-.021,w+.051,2.64),at(length-.021,w,2.64),steel)
+  frame.quad(at(-.056,-1.34,1.961),at(-.056,1.34,1.961),at(-.056,1.34,2.49),at(-.056,-1.34,2.49),0x353838)
+  frame.quad(at(.097,-1.34,1.961),at(.097,1.34,1.961),at(.097,1.34,2.49),at(.097,-1.34,2.49),steel)
   for(const s of [.033,length-.028]){
-    // Dark, slim return frames, not a solid head across the approach.
     frame.quad(at(s,-half,eave-.043),at(s,half,eave-.043),at(s,half,eave+.04),at(s,-half,eave+.04),steel)
     for(const w of [-half,half]){
       const lo=w-Math.sign(w)*.083
