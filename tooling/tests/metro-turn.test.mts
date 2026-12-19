@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {Raycaster,Vector3} from 'three'
 import {createBores} from '../web/metro/bore/index.js'
 import {MetroJourney} from '../web/metro/journey.js'
+import {MetroClient} from '../web/metro/client.js'
+import {Controls} from '../web/ui/controls.js'
 import {Dispatch} from '../web/metro/dispatch.js'
 import {shift,week} from '../web/metro/service.js'
 import {createM300} from '../web/metro/m300/index.js'
@@ -81,10 +83,20 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
     assert.deepEqual(fresh.save(),save)
     j=fresh
   }
+  const touch={innerHTML:''},saved:ReturnType<MetroJourney['save']>[]=[]
+  const world={
+    shared:true,get journey(){return j},get inputMode(){return j.changingEnds?'walk':j.mode},
+    advance(dt:number){j.advance(dt,{})},render(){},
+  }
+  const input=Object.assign(Object.create(Controls.prototype),{touch,holds:new Map(),
+    app:{metro:world,playing:true,settings:{touch:true},stage:{game:{},lens:{}}}})
+  const client=Object.assign(Object.create(MetroClient.prototype),{world,
+    app:{input,playing:true,stage:{},save(){saved.push(j.save())}}})
   let changed=false,waited=0,steps=0
   for(let step=0;j.turning&&step<18000;step++){
     const p=pose(),clock=j.clock
-    j.advance(.1,j.changingEnds?{forward:-1,right:.008}:{power:1})
+    if(j.crossing)client.frame(clock*1000,.1)
+    else j.advance(.1,j.changingEnds?{forward:-1,right:.008}:{power:1})
     if(j.canChangeCab){
       if(!waited)resume()
       waited++
@@ -103,11 +115,18 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
       if(j.canTakeOver){
         assert.ok(steps>330)
         assert(j.takeOver())
+        input.draw()
+        assert.match(touch.innerHTML,/id="joystick"/)
         assert.equal(j.direction,0)
         assert.equal(j.save(),null)
       }
     }else if(j.direction===0&&!j.changingEnds&&!changed){
       changed=true
+      assert.match(touch.innerHTML,/data-hold="power"/)
+      assert.match(touch.innerHTML,/data-hold="brake"/)
+      assert.equal(saved.length,2)
+      assert.deepEqual(saved[1],j.save())
+      assert.equal(saved[1]?.direction,0)
       resume()
     }
     const q=pose()
