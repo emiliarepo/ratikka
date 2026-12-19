@@ -2,9 +2,42 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { createSoundscape } from '../web/audio/index.js';
 import { metroCues, type MetroSoundFrame } from '../web/metro/sound/cues.js';
 import { readMetro } from '../web/metro/data.js';
 import { metroService, week } from '../web/metro/service.js';
+
+test('Metro entry and market frames can keep running after audio startup fails', async t => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'AudioContext', descriptor);
+    else Reflect.deleteProperty(globalThis, 'AudioContext');
+  });
+  Reflect.deleteProperty(globalThis, 'AudioContext');
+  const absent = createSoundscape();
+  await assert.rejects(absent.start());
+  assert.equal(absent.context(), undefined);
+
+  let attempts = 0;
+  class Unavailable {
+    constructor() {
+      attempts++;
+      throw new Error('No audio device');
+    }
+  }
+  Object.defineProperty(globalThis, 'AudioContext', { configurable: true, value: Unavailable });
+  const sound = createSoundscape();
+  await assert.rejects(sound.start());
+  for (let frame = 0; frame < 60; frame++) {
+    sound.update({ view: 'walk', dt: 1 / 60 });
+    assert.equal(sound.context(), undefined);
+  }
+  assert.equal(attempts, 1);
+  assert.equal(sound.speaking(1), undefined);
+  await assert.rejects(sound.start());
+  assert.equal(attempts, 2);
+  await sound.dispose();
+});
 
 const base: MetroSoundFrame = {
   view: 'saloon',
