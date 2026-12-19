@@ -67,6 +67,16 @@ const rims=bNodes.map((p,i)=>{
   const x=a[0]+b[0],z=a[1]+b[1],span=i===0?1.13:1.38,n=(x*b[0]+z*b[1])/span
   return [[p[0]-x/n,p[2]-z/n],[p[0]+x/n,p[2]+z/n]] as const
 })
+const rampRing=(i:number)=>[rims[i][0],rims[i+1][0],rims[i+1][1],rims[i][1]]
+export const vilhonkatuTurn=[1,2].map(i=>({vertices:rampRing(i),y:[5.94,9.30]} as const))
+const rampCut=[3,4].map(i=>{
+  const {start,end,run,direction:[x,z]}=bPaths[i],grade=(end[1]-start[1])/run
+  return footprint([rampRing(i)],5.94,start[1]+3.05,.014,[x*grade,z*grade])
+})
+export const vilhonkatuRamp={
+  terrain:(x?:number,z?:number,size?:number)=>rampCut.map(c=>c.terrain(x,z,size)).join(''),
+  contains:(p:Point)=>rampCut.some(c=>c.contains(p)),
+}
 const a=universityA
 const aHead=path(a.door,a.intermediate),aTurn=path(a.intermediate,a.comb),aStair=path(a.comb,a.foot)
 const shortHead=1.26,shortFoot=.64
@@ -133,7 +143,7 @@ const apronL=-3.68,apronR=bank.liftEdge+.06
 const bays:Bay[]=[
   {ring:universityHallPlan,height:flat(levels.hall),head:3.66,kind:'hall'},
   ...bPaths.map((p,i):Bay=>({
-    ring:[rims[i][0],rims[i+1][0],rims[i+1][1],rims[i][1]],
+    ring:rampRing(i),
     cornerLevels:[p.start[1],p.end[1],p.end[1],p.start[1]],
     height:q=>p.point(p.along(q))[1],head:3.03,kind:'ramp',
   })),
@@ -442,6 +452,8 @@ function walls(q:Batch,fine:boolean,rooms:readonly Bay[],opintoputki=false,fenni
       if(bay.kind==='bank'&&(i===1||i===3))continue
       if(bay.kind==='ramp'&&(i===1||i===3)||
           bay===aPassage[1]&&i===3||(bay.kind==='kaisa-stairs'||bay.kind==='f-west')&&(i===1||i===3))continue
+      const heights=bay.cornerLevels
+      const floor=heights?([x,z]:XY)=>heights[i]+(heights[(i+1)%heights.length]-heights[i])*((x-a[0])*dx+(z-a[1])*dz)/(len*len):bay.height
       const n=Math.ceil(len/(fine?.29:.43))
       for(let j=0;j<n;j++){
         const u=mix(a,b,j/n),v=mix(a,b,(j+1)/n),m=mix(u,v,.5)
@@ -450,11 +462,11 @@ function walls(q:Batch,fine:boolean,rooms:readonly Bay[],opintoputki=false,fenni
         if(fennia&&bay.kind==='hall'&&i===17&&fenniaHallAperture(m))continue
         if(bay.kind==='lift-lobby'&&i===0)continue
         if(bay.kind==='ramp'&&i===2&&m[0]>74.46&&m[0]<76.51&&Math.abs(m[1]+257.71)<.1)continue
-        const level=bay.height(m)
+        const level=floor(m)
         if(bay.kind==='hall'&&(i===8||i===9||i===10))continue
         const near=rooms.find(o=>o!==bay&&o.kind!=='apron'&&Math.abs(o.height(p)-level)<
           (bay===fRooms[4]&&o===fRooms[3] ? .91 : .306)&&matching(o,p))
-        const h=(a:XY,d:number)=>lift(a,bay.height(a)+d)
+        const h=(a:XY,d:number)=>lift(a,floor(a)+d)
         const span=(lo:number,hi:number,c:number,l?:number[])=>q.quad(h(u,lo),h(v,lo),h(v,hi),h(u,hi),c,l)
         if(near){
           const margin=near.head+near.height(p)-level
@@ -472,7 +484,7 @@ function walls(q:Batch,fine:boolean,rooms:readonly Bay[],opintoputki=false,fenni
           span(2.54,bay.head,0xcac6b9)
           if(bay.kind==='ramp'||bay.kind==='lift-lobby'||bay.kind==='kaisa'){
             const shift=(a:XY,d:number):XY=>[a[0]-d*dz*orientationSign/len,a[1]+d*dx*orientationSign/len]
-            const at=(a:XY,d:number,z:number)=>lift(shift(a,d),bay.height(a)+z)
+            const at=(a:XY,d:number,z:number)=>lift(shift(a,d),floor(a)+z)
             if(j%4===0){
               const t=mix(u,v,.055)
               q.quad(at(u,.003,.15),at(t,.003,.15),at(t,.003,2.54),at(u,.003,2.54),0x6b706d)

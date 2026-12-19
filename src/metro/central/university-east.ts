@@ -86,9 +86,13 @@ const source={
   sourceSha256:'03c48f038e1695da7f891f3b5c140f0de9df098a49e06e9943ded0f263bff059',
 } as const
 const notch=(s:number,w:number)=>xy(outer(s,w,0))
+const slabCut=(i:number,end:number)=>{
+  const side=(s:number,k:number)=>xy(trace(i,s,k*(mix(widths[i],widths[i+1],s/parts[i].run)+.012)))
+  return {vertices:[side(0,-1),side(end,-1),side(end,1),side(0,1)],y:[5.70,5.72]} as const
+}
 export const fitUniversityEastThreshold=(tile:Tile)=>cutStreetShell(tile,{
   ...source,prisms:[{vertices:[notch(-2.03,-1.333),notch(-2.03,1.333),notch(2.46,1.333),notch(2.46,-1.333)],
-    y:[5.735,8.630]}],
+    y:[5.735,8.630]},slabCut(1,parts[1].run),slabCut(2,.92)],
 })
 function doorLocal([x,,z]:Point){
   const delta:Plan=[x-door[0],z-door[2]]
@@ -218,6 +222,8 @@ export function appendUniversityEast(root:Group,quality:'high'|'light'){
         forW(t-.013,r-.014,y+.003),forW(t-.061,r-.014,y+.003),0x575950)
     }
   }
+  const lintel=(k:number,h:number)=>trace(1,0,k*widths[1],head[1]+h)
+  q.quad(lintel(-1,2.665),lintel(1,2.665),lintel(1,3.04),lintel(-1,3.04),brown)
   const floors=q.finish(group),panes=glass.finish(group),mesh=group.children.at(-1)
   if(mesh instanceof Mesh){mesh.material.transparent=true;mesh.material.opacity=.22;mesh.material.depthWrite=false;mesh.castShadow=false}
   let label=()=>{}
