@@ -2,7 +2,7 @@
 
 ## Map and movement
 
-- **Line 9 stays in Beta.** The 1.8.1 controller reached all 216 calls, but only six of eight trips passed the full road checks. 1.9.0 adds fixes for crossing queues, road wake and the Leppävaara cycle ring. Re-run the full acceptance matrix on the combined controller before removing Beta. The [earlier Line 9 review](line-9-review.md) records the long stalls.
+- **Line 9 stays in Beta.** The 1.8.1 controller reached all 216 calls, but only six of eight trips passed the road checks. Repeat the full matrix on the current controller. Check completed trips, clearance and road progress independently. See the [earlier stalls](line-9-review.md).
 
 - **Länsi-Pasila.** Recheck the 18:16 weekday Line 11 → 13 handoff at Maistraatintori with live road traffic after street network changes.
 - **Traffic and handoffs.** Recheck the West Terminal handoffs and the outbound Line 9 queue between H0822 and H0824 at Kampintori, including Saturday 11:13, at both simulation rates. Laajalahti remains proof-only and Katajanokka still needs a runtime fix; the [offline berth audit](road-berth-audit.md) does not change traffic behaviour. HRI traffic demand is now written by the standard traffic compiler (#315) within gridlock-safe `[0.55, 1.35]` bounds.
@@ -13,20 +13,24 @@
 - [The grade audit](landings.md) tracks remaining outliers. Check the changing Nihti shoreline, recent fill, crossing materials, and multi-level approaches such as Fabianinkatu and Pengerkatu in the field.
 - Off-route walking stops at unloaded cells, unsuitable surfaces and mapped obstructions. Collision is a height and occupancy model. Small street furniture, moving people and trams do not all block the player.
 - The timetable still lacks enforced signals and some conflicting moves. Depot runs and loop turnarounds work for mapped/tested duties; broader continuity remains to check. Off-camera road traffic has limited coverage. Long queues, sparse island buses and overlapping passenger groups at doors remain.
-- Mobile Safari returned to the loading screen at Ride startup and north of REDI on line 13. A separate launch crash was reported before a trip. Recheck both on a physical iPhone after [streaming the expanded city](memory.md#first-load-on-the-30-direction-city). The [mobile resource tests](memory.md) cover graphics interruptions and reduce retained allocations. The physical cause and sustained performance remain open.
+
 - **REDI.** Check distant glazing shimmer, lower walks and bridge edges in motion.
 - The [route table](roadmap.md#regular-routes-and-scenery) separates playable, locally built and lighter areas. Check narrow kerbs, shared platforms and through movements on 2 and 3. Verify weekend berth conflicts and the outer door gap on the tight Käpylä loop before extending service.
 - Bird mode suspends the journey. Low flights can clip small building details. Boarding thresholds and seat changes snap to position. Test the gamepad controls on physical hardware.
 
 ## Metro section
 
-- **Drive controls and HUD.** Manual M300 driving without intermediate platform auto-stopping, tram-matching keybinds/minimal HUD, and Metro session save/resume landed in #312 and #313. Physical gamepad and small-screen touch verification remain open.
-- [Koivusaari to Kulosaari](metro.md) remains in Beta. Recheck [street-to-platform transfers and alternate exits](metro-passage.md) after layout changes.
-- The [local Metro branch](progress.md#metro-and-wildlife-19-december-local-branch) extends to Tapiola and Itäkeskus and adds M100 and M200 trains. Full-city checks are still pending.
+- Verify [street-to-platform transfers and alternate exits](metro-passage.md) across the 16 stations from Tapiola to Itäkeskus. Test lift and escalator routes with adjacent streets loaded at 15 and 60 Hz. Check Keilaniemi A and F against the surrounding walls.
+- Test M100, M200 and M300 braking, overshoot recovery, doors, turnbacks and Continue. Switch between Drive, Ride and Walk on a physical gamepad and touch screen. Check labels and map controls at 320 px and in short landscape.
+
 - The planner shows the last playable station when the displayed service destination continues beyond the installed section.
-- Most dimensions outside the tracks and the M300 envelope are estimates. Check signs and seats again on small screens. WebKit emulation covers layout and controls. A long journey on physical Safari remains unverified.
+- Most dimensions outside the tracks and the M300 envelope are estimates. Check signs and seats against station evidence.
+
+- **Neighbourhood coverage.** The pinned 16-station city has six neighbours beyond the manifest at Tapiola and Itäkeskus. Inspect water-level structures `bw322040719`, `bw322040720` and `b750233`. Check podium support for `b792319` and `b876865` before changing foundations.
 
 ## Terrain and building support
+
+**Helsinki Central and Postitalo.** The owner reports unexpected curves on Postitalo and hills along the station foundations. Compare wall outlines with the source footprint and roof. Sample ground across each wall and the adjoining pavement. Check the packed result from both Line 12 approaches and on foot. On the 2.0.1 city, Postitalo `b739779` matches the municipal LoD2 triangles, including a tilted face near (−394, −159). Compare the model with street evidence before straightening either rounded corner. At station `b739621`, the packed ground rises 95 cm from (−227, −108) to (−226, −108). The municipal and national surveys disagree. Check the entrance steps before flattening the pavement.
 
 **Eastern line 12.** The terrain and buildings around the Yliskylä end have been reported as rough. Specific defects still need locating. Inspect both directions through the residential streets and terminus, using the [network review](roadmap.md#scenery-review-across-all-lines). Check pavement and cycleway ends against the [continuity plan](junctions.md#network-continuity-backlog).
 
@@ -50,13 +54,13 @@ For the next full review, log each affected tile, building ID and camera positio
 
 ## Visual and platform work
 
-- **Tree transitions.** Main adds species and seasonal crown variation, but 1.9.0 predates that renderer update and the new inventory needs a city bake. Visible transitions remain on the Line 13 moving view. Recheck [the matched foliage views](flora.md) on physical phones and in different seasons.
+- **Flicker in motion.** Compare both Central railway approaches and tram tracks at a low angle. Check the backs of the flower pots at Elielinaukio 5 and the Valmet dashboard. The Line 12 depth scan also flagged Korkeasaari. Confirm the affected object in motion before changing it. The [depth diagnostic](solid.md#visible-depth-ties) cannot rule out aliasing.
+- **Slow startup.** The owner reports a long wait before the Metro expansion and a further slowdown since. Measure the first usable screen on a cold and warm visit. Treat the 2.0.1 phone fixes as regression coverage unless startup crashes recur.
 
-- **Dashboard shimmer.** Verify Valmet motion and draw order separately using the [shared depth diagnostic](solid.md#visible-depth-ties).
+- **Tree transitions.** Recheck the visible changes on Line 13 with [matched foliage views](flora.md) in motion across seasons.
 
-- **Helsinki Central and city surfaces.** Some [rail corridor](rata.md) viaducts, service tracks and glass remain approximate; interior doors remain closed and station crowds do not follow the train schedule. Busy street joins, angular shoreline edges and tree transitions remain visible. A new city bake is needed for the compiler-side terrain, land-cover and foundation changes.
+- **Helsinki Central and city surfaces.** Some [rail corridor](rata.md) viaducts, service tracks and glass remain approximate; interior doors remain closed and station crowds do not follow the train schedule. Busy street joins, angular shoreline edges and tree transitions remain visible.
 - The high lighting pass approximates one mirrored plane for wet streets and one for the nearest tram. Pavement on steep slopes and the far car on a bend can reflect the wrong section of sky. Some decks and raised platforms still lack wet reflections.
-- Four seasonal appearances are available independently of time. Adhesion, road treatment, snow depth, weather sounds and other physical responses remain incomplete.
 - Cold shader and geometry work may stall a frame. Measure continuous turns and crossovers as well as standing views. A hidden WebKit run and emulated mobile view cannot establish Mac fullscreen performance, device heat, iOS memory use or gamepad feel.
 - The Mac app is a local ad hoc signed build. The [next graphics comparison](engines.md#next-graphics-comparison) includes both native studies. Windows and Linux test packages have only had archive checks, with neither OS run locally. There is no installer or notarised game binary. The browser test edition is independent of the Mac client.
 - Check every source and attribution obligation before distribution. The real aerial study, private identity guide and derived marks remain local.
