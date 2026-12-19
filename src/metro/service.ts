@@ -5,7 +5,7 @@ import type {M300Pose} from './m300/index.js'
 import {alignment} from './bore/alignment.js'
 import {platformFor} from './stations/frame.js'
 import type {MetroData,MetroDirection,MetroTrip} from './data.js'
-import {stockGeometry,type MetroStock} from './stock.js'
+import {lineStock,stockGeometry,type MetroStock} from './stock.js'
 
 export const week=604800
 export const dwell=12
@@ -149,8 +149,7 @@ function line(data:MetroData,d:MetroDirection,mixed:boolean){
   const centre=stations.findIndex(s=>s.id==='1000103')
   const anchor=centre<0?Math.floor(last/2):centre
   const preceding=stops.map(()=>-Infinity)
-  let ordinary=0
-  const rotation=['M100','M300','M200'] as const
+  const assigned={M1:0,M2:0}
   const runs:MetroRun[]=d.trips.map((trip,order)=>{
     const day=(Date.parse(trip.date)-epoch)/1000
     // The feed rounds times to minutes. Work out from Rautatientori
@@ -165,7 +164,8 @@ function line(data:MetroData,d:MetroDirection,mixed:boolean){
       preceding[i]=depart
       return {arrive:depart-dwell,depart}
     })
-    const stock=mixed&&trip.line==='M1'?rotation[ordinary++%rotation.length]:'M300'
+    const rotation=lineStock[trip.line]
+    const stock=mixed?rotation[assigned[trip.line]++%rotation.length]:'M300'
     return {order,trip,stock,id:trip.date+'/'+trip.id,calls,
       start:calls[0].arrive-(trip.tapiolaCall==='pick-up only'?0:
         id===1?fitted[trip.line]?.motion.seconds??approach.seconds:approach.seconds),
