@@ -521,8 +521,7 @@ export class CityView {
       const active=this.tapiolaRoom.group.visible=Math.hypot(p.x-H_POINT[0],p.z-H_POINT[2])<180&&p.y<25
       if(active)this.tapiolaRoom.update(ctx.time)
     }
-    this.east?.visible(p)
-    this.east?.animate(ctx.time)
+    this.east?.updateStreet(p,ctx.time)
     this.eastTrack?.update(p)
     this.eastLining?.update(p)
     if(this.force||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
