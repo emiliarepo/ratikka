@@ -1,6 +1,8 @@
 import {Group} from 'three'
 import {joinStationContact} from '../access/street-portal.js'
 import type {MappedStationWalk} from '../journey.js'
+import type {DepartureRoom} from '../displays/index.js'
+import {hertsiDepartureScreens} from '../hertsi/access.js'
 import {createHerttoniemiStudy} from '../hertsi/model.js'
 import {hertsiArtworkVisible,hertsiHallTerrainFragment} from '../hertsi/hall-ground-render.js'
 import {buildItisHalls} from '../itakeskus/halls.js'
@@ -106,7 +108,9 @@ export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<type
     if(s.contact([x,h,z],x,z)===undefined)return null
     return {x,y:h,z,id:6,kind:'metro-access',object:street,source:'east-access',blocked:siili.streetBlocked([x,h,z])}
   }}
-  return {group,itisArtwork:itis,siiliArtwork:siili.group,hertsiArtwork:hertsi?.group,street,room,walker,platform,obstacles:siili.obstacles,
+  const displayRooms:DepartureRoom[]=[]
+  if(hertsi)displayRooms.push({station:HERTSI,group:hertsi.group,departureScreens:hertsiDepartureScreens})
+  return {group,displayRooms,itisArtwork:itis,siiliArtwork:siili.group,hertsiArtwork:hertsi?.group,street,room,walker,platform,obstacles:siili.obstacles,
     hertsiTerrainFragment:hertsi?hertsiHallTerrainFragment:undefined,
     animate(time:number){halls.update(time);siili.update(time);hertsi?.update(time);group.updateMatrixWorld(true)},
     visible(eye:{x:number;y:number;z:number}){

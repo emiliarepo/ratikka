@@ -129,7 +129,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   },mappedWalks)
   const exchange=createExchange(service,quality,seed)
   let mix=context?audioMix(context,caption):undefined
-  const displays=createDisplays(journey.service,quality,street?.portals.components)
+  const displays=createDisplays(journey.service,quality,[
+    ...street?.portals.components??[],...(east??stage.city.east)?.displayRooms??[],
+  ])
   if(!network)scene.add(fill,key)
   else if(openings.size)stage.display.localClippingEnabled=true
   layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
