@@ -1,3 +1,5 @@
+import {M300_LENGTH} from '../m300/geometry.js'
+import type {TapiolaPocket,PocketPoint} from '../tapiola-service.js'
 import type {Station} from '../stations/index.js'
 import type {Point} from '../stations/frame.js'
 
@@ -28,6 +30,11 @@ export function alignment({points,id,stops,bore}:Direction,stations:readonly Sta
     const [a,x,y,z]=points[lo],[b,u,v,w]=points[hi],t=(s-a)/(b-a)
     return {x:x+(u-x)*t,y:y+(v-y)*t,z:z+(w-z)*t}
   }
+  function railPose(s:number){
+    const p=pose(s),a=pose(s-1),b=pose(s+1)
+    const dx=b.x-a.x,dz=b.z-a.z,n=Math.hypot(dx,dz)
+    return {...p,tx:dx/n,tz:dz/n}
+  }
   function world([s,h,r]:Point):Point{
     const p=pose(s),a=pose(s-1),b=pose(s+1)
     // The outdoor rails end square to the common mouth, slightly skew to each track.
@@ -54,5 +61,26 @@ export function alignment({points,id,stops,bore}:Direction,stations:readonly Sta
     const corners=stations.find(station=>station.id===stop.station)!.platform
     return {station:stop.station,entry:portal(corners,2*id,stop.s),exit:portal(corners,2*id+1,stop.s)}
   })
-  return {start,limit,daylight,end,pose,world,halls}
+  return {start,limit,daylight,end,pose,railPose,world,halls}
+}
+
+export function pocketRails(pocket:TapiolaPocket){
+  const approach=alignment({id:1,points:pocket.west,stops:[]},[])
+  const sharedTail=M300_LENGTH/2
+  const points:PocketPoint[]=[]
+  for(let i=pocket.west.length-1;i>=0;i--){
+    const [s,x,y,z]=pocket.west[i],r=approach.end-s
+    if(r>sharedTail)break
+    points.push([r,x,y,z])
+  }
+  for(const sample of pocket.east){
+    const [s,x,y,z]=sample
+    if(s<=sharedTail)continue
+    if(s>=2*sharedTail){points.push(sample);continue}
+    const p=approach.pose(approach.end-s),t=(s-sharedTail)/sharedTail
+    const a=t*t*(3-2*t)
+    points.push([s,p.x+a*(x-p.x),p.y+a*(y-p.y),p.z+a*(z-p.z)])
+  }
+  const departure=alignment({id:0,points,stops:[]},[])
+  return {approach,departure,sharedTail}
 }

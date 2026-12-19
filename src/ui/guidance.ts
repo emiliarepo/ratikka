@@ -97,13 +97,23 @@ export function metroGuidance(g:import('../metro/journey.js').MetroJourney){
     else if(near)detail=near.trip.line+' '+near.trip.fi+' · '+clock(near.depart)
   }else if(t){
     if(g.turning){
-      status=g.canChangeCab?'Change ends':t.speed?'Shunting':'Waiting for departure'
-      detail=g.canChangeCab?'R · Take the return cab':'Tapiola · Turnback siding'
+      const wait=g.shuntWait
+      status=g.canChangeCab?'Change ends':wait?'Departs in '+wait+' s':'Shunting'
+      detail='Tapiola · Turnback siding'
+      if(g.changingEnds){
+        status=g.crossing?'Cab access':take?'Return cab':'Return cab · '+metres(g.returnCabDistance)
+        detail=g.crossing||take?'':'Walk to the opposite end of the train'
+      }
     }else if(g.crossing)status=drive?'Cab access':'Doorway'
     else if(here){
       const last=stop===g.route.stops.length-1
       status=last?'Terminus':left?'Departs in '+left+' s':t.run.trip.fi
-      if(drive&&last&&!terminal)detail=t.doors?'Step out, or close the doors':'Open the doors to step out'
+      if(drive&&last&&!terminal){
+        if(g.turnbackGap){
+          status='Forward · '+g.turnbackGap.toFixed(2)+' m'
+          detail='Ease forward to the turnback mark'
+        }else detail=t.doors?'Step out, or close the doors':left?'Wait '+left+' s for departure':'Open the doors to step out'
+      }
       if(ride&&!exit)detail='Walk to an open door to step out.'
       if(ride&&!g.canReachCab&&!last)detail='Walk to the front car to drive.'
     }else{

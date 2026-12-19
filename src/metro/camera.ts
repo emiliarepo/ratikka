@@ -18,7 +18,7 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
   let wasWalking=false,lastWalkX=0,lastWalkZ=0,walkFov=0
   function look(dx:number,dy:number){
     const p=journey.person
-    if(journey.rider&&(journey.crossing||selected==='saloon')){
+    if(journey.rider&&(journey.crossing||journey.changingEnds||selected==='saloon')){
       const r=journey.rider
       r.bearing+=dx;r.pitch=clamp(r.pitch-dy,-1.34,1.34)
     }else if(journey.walking){
@@ -64,7 +64,7 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
     wasWalking=false;walkFov=0
     if(own&&journey.train){
       const rider=journey.rider
-      if(rider&&(journey.crossing||selected==='saloon')){
+      if(rider&&(journey.crossing||journey.changingEnds||selected==='saloon')){
         const p=own.model.aisleEye(rider.x,rider.z,journey.crossing?.eye??nativeWalkEyeHeight)
         camera.position.set(p.x,p.y,p.z)
         camera.rotation.set(rider.pitch,Math.atan2(-p.tx,-p.tz)-rider.bearing,0,'YXZ')
@@ -114,9 +114,10 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
   }
   return {frame,choose,reset,look,
     stepOff:()=>journey.alight(yaw,pitch-.12),
+    reverse:()=>journey.reverse(yaw,pitch-.12),
     seated(rider:{bearing:number;pitch:number}){yaw=rider.bearing;pitch=rider.pitch+.12},
     leaveDoor(){nativeRiderLook=undefined},
-    get view():View{return journey.walking?'platform':selected},
+    get view():View{return journey.walking?'platform':journey.changingEnds?'saloon':selected},
     zoom(delta:number){zoom=clamp(zoom*Math.exp(-delta*.001),.75,2)}
   }
 }

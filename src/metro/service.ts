@@ -93,11 +93,7 @@ function line(data:MetroData,d:MetroDirection){
   if(id===1)stations.reverse()
   const track=alignment(d,stations)
   const length=track.end,last=stops.length-1
-  function pose(s:number){
-    const p=track.pose(s),a=track.pose(s-1),b=track.pose(s+1)
-    const dx=b.x-a.x,dz=b.z-a.z,n=Math.hypot(dx,dz)
-    return {...p,tx:dx/n,tz:dz/n}
-  }
+  const pose=track.railPose
   function limit(s:number){
     let value=d.limits[0][1]
     for(const [at,n] of d.limits){

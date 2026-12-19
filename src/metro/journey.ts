@@ -15,7 +15,7 @@ import {stepWalker} from '../core/stride.js'
 import {walkingThroughDoor,type Rider} from '../interior/index.js'
 import {nativePassengerAperture} from './access/native-passenger-aperture.js'
 import {m300DoorFrame,m300Side,M300_WIDTH} from './m300/geometry.js'
-import {atDrivingEnd,besideDoor,leadingDoor,leaveControls,reachControls,saloonFloor,saloonFoot,stepIntoTrain,stepOutside,type Crossing} from './m300/saloon.js'
+import {atDrivingEnd,besideDoor,enterSaloon,leadingDoor,leaveControls,reachControls,saloonFloor,saloonFoot,stepIntoTrain,stepOutside,type Crossing} from './m300/saloon.js'
 import type {JourneyInput,MetroSurfaceLease,Session,SessionSave} from '../core/session.js'
 import {stationFrame,type Obstacle,type Point,type Station} from './stations/frame.js'
 import {M300_DOORS,M300_DOOR_WIDTH,M300_FLOOR} from './m300/index.js'
@@ -125,7 +125,7 @@ export function isMetroSaveLike(value:unknown):value is MetroSave{
   if(!plain(t)||typeof t.runId!=='string'||!t.runId)return false
   if(t.origin!==undefined&&(!plain(t.origin)||typeof t.origin.station!=='string'||!finite(t.origin.s)))return false
   if(!finite(t.offset)||!finite(t.s)||!finite(t.speed)||t.speed<0||!finite(t.doors)||t.doors<0||t.doors>1)return false
-  if(t.rider!==undefined&&(value.mode!=='ride'||!saloonFoot(t.rider)))return false
+  if(t.rider!==undefined&&(!saloonFoot(t.rider)||value.mode!=='ride'&&t.turning!==true))return false
   if(t.door!==undefined&&(!finite(t.door)||!M300_DOORS.includes(t.door)))return false
   if(typeof t.next!=='number'||!Number.isInteger(t.next)||typeof t.opening!=='boolean')return false
   if(t.turning!==undefined)return t.turning===true&&value.mode==='drive'&&t.next===-1&&
@@ -193,6 +193,7 @@ function restoredTurn(save:MetroSave,service:MetroService,changes:Adjustments){
   if(!duty)return
   const d=pocket.timing(duty,t.offset,changes),time=save.time-t.offset
   if(time<d.times[0]||time>=d.end)return
+  if(t.rider&&(save.direction!==1||!pocket.atPivot(d,time)))return
   const frame=pocket.frame(d,time,t.offset,save.direction)
   if(frame.run!==run||Math.abs(frame.s-t.s)>.001||Math.abs(frame.speed-t.speed)>.001)return
   return {duty,frame}
@@ -268,7 +269,7 @@ export class MetroJourney {
   private lastEntrance=''
   private physicallyBoardedDoor?:PhysicallyBoardedDoor
   rider?:Rider
-  private transit?:{movement:Crossing;to:MetroRole;foot?:MetroWalker}
+  private transit?:{movement:Crossing;to:MetroRole|'aisle';foot?:MetroWalker}
   get crossing(){return this.transit?.movement}
   get canReachCab(){return !this.rider||atDrivingEnd(this.rider)}
   get through(){return !!(this.service.throughService&&this.mappedWalk)}
@@ -445,7 +446,7 @@ export class MetroJourney {
     const route=this.service.routes[save.direction]
     const turn=restoredTurn(save,this.service,dispatch.changes)
     const t=save.train&&(turn?save.train:locateTrain(save.train,save.station,route))
-    if((t?.door!==undefined||t?.rider)&&!this.mappedWalks.has(save.station))return false
+    if(!turn&&(t?.door!==undefined||t?.rider)&&!this.mappedWalks.has(save.station))return false
     const run=t&&route.runs.find(r=>r.id===t.runId)
     if(save.train&&(!run||!t))return false
     if((verifyRideTimetable||t?.door!==undefined)&&save.mode==='ride'&&run&&t&&!rideTimetableMatches(route,run,t,save.time,dispatch.changes))
@@ -634,6 +635,7 @@ export class MetroJourney {
     return true
   }
   get canTakeOver(){
+    if(this.turn)return !this.transit&&this.direction===1&&!!this.rider&&this.returnCabDistance<=1
     if(this.transit||!this.canReachCab||this.mode!=='ride'||!this.train||this.train.stop===undefined||this.train.doors<.95||
        this.train.stop===this.route.stops.length-1)return false
     if(this.physicallyBoardedDoor&&!this.mappedWalk||!this.service.throughService&&(this.physicallyBoardedDoor||this.service.tapiola))return false
@@ -642,7 +644,13 @@ export class MetroJourney {
   takeOver(){
     if(!this.canTakeOver)return false
     this.rate=1
-    this.opening=true
+    if(this.turn&&this.rider){
+      const p=this.rider
+      this.direction=0
+      p.x=-p.x;p.z=-p.z;p.bearing-=Math.PI
+      this.velocity={x:0,z:0}
+      this.advanceTurn(this.train!.offset)
+    }else this.opening=true
     if(this.rider)this.transit={movement:reachControls(this.rider),to:'drive'}
     this.mode='drive'
     return true
@@ -749,22 +757,36 @@ export class MetroJourney {
       f.s===this.route.stops[last].s&&f.speed===0&&f.doors===0&&!this.opening&&this.handle.power===0
   }
   get turning(){return !!this.turn}
+  get changingEnds(){return !!this.turn&&!!this.rider}
+  get returnCabDistance(){return this.rider?Math.max(0,leadingDoor-this.rider.z):0}
   get canChangeCab(){
     const pocket=this.service.tapiola,f=this.train
-    return !!(this.turn&&pocket&&f&&this.direction===1&&
+    return !!(this.turn&&!this.rider&&pocket&&f&&this.direction===1&&
       pocket.atPivot(pocket.timing(this.turn,f.offset,this.changes),this.clock-f.offset))
   }
-  get canTurn(){
-    const f=this.train
-    return !!(this.service.throughService&&this.mode==='drive'&&this.direction===1&&f&&
-      f.stop===this.route.stops.length-1&&f.s===this.route.stops[f.stop].s&&f.speed===0&&
-      f.doors===0&&!this.opening&&this.seconds(f,f.stop)<=1e-6&&this.service.tapiola?.duty(f.run))
+  get shuntWait(){
+    const pocket=this.service.tapiola,f=this.train
+    if(!this.turn||!pocket||!f||f.speed||this.rider||this.canChangeCab)return 0
+    const {times}=pocket.timing(this.turn,f.offset,this.changes)
+    const t=this.clock-f.offset
+    return Math.ceil((times.find(s=>s>t)??t)-t)
   }
-  reverse(){
+  get turnbackGap(){
+    const f=this.train
+    if(!this.service.throughService||this.mode!=='drive'||this.direction!==1||!f||
+       f.stop!==this.route.stops.length-1||f.speed!==0||f.doors!==0||this.opening||
+       this.seconds(f,f.stop)>1e-6||!this.service.tapiola?.duty(f.run))return
+    return this.route.stops[f.stop].s-f.s
+  }
+  get canTurn(){return this.turnbackGap===0}
+  reverse(bearing=0,pitch=-.12){
     const f=this.train,pocket=this.service.tapiola
     if(!f||!pocket)return false
-    if(this.canChangeCab)this.direction=0
-    else if(this.canTurn){
+    if(this.canChangeCab){
+      this.rider=leaveControls(bearing,pitch)
+      this.transit={movement:enterSaloon(this.rider),to:'aisle'}
+      this.velocity={x:0,z:0}
+    }else if(this.canTurn){
       this.turn=pocket.duty(f.run)
       this.physicallyBoardedDoor=undefined
     }else return false
@@ -773,7 +795,7 @@ export class MetroJourney {
   }
   private advanceTurn(offset:number){
     const pocket=this.service.tapiola!,duty=this.turn!
-    if(this.direction===1)this.dispatch.waitForCab(duty,offset,this.clock)
+    if(this.direction===1||this.rider)this.dispatch.waitForCab(duty,offset,this.clock+.05)
     const d=pocket.timing(duty,offset,this.changes),t=this.clock-offset
     this.handle.power=0
     this.handle.brake=1
@@ -920,7 +942,7 @@ export class MetroJourney {
     rider.bearing+=(input.turn??0)*dt
     this.handle.power=0
     this.handle.brake=1
-    this.dispatch.protect(this.route,f,this.clock+doorSeconds+.2)
+    if(!this.turn)this.dispatch.protect(this.route,f,this.clock+doorSeconds+.2)
     if(!crossing.movement.advance(dt))return
     if(crossing.foot){
       const foot=crossing.foot
@@ -929,8 +951,10 @@ export class MetroJourney {
       this.train=undefined
       this.physicallyBoardedDoor=undefined
     }
-    if(crossing.to!=='ride')this.rider=undefined
-    this.mode=crossing.to
+    if(crossing.to!=='aisle'){
+      if(crossing.to!=='ride')this.rider=undefined
+      this.mode=crossing.to
+    }
     this.transit=undefined
   }
   advance(dt:number,input:JourneyInput,rate=1){
@@ -958,14 +982,14 @@ export class MetroJourney {
         }
         continue
       }
-      if(this.transit){
-        this.stepCrossing(f,tick/rate,input)
-      }else if(this.turn){
-        this.advanceTurn(f.offset)
+      if(this.transit||this.turn){
+        if(this.transit)this.stepCrossing(f,tick/rate,input)
+        else if(this.rider)stepWalker(this.rider,this.velocity,input,tick/rate,saloonFloor)
+        if(this.turn)this.advanceTurn(f.offset)
       }else if(this.mode==='drive'){
-        const previous=f.stop
+        const previous=this.station
         this.manual(f,tick,input)
-        this.dispatch.protect(this.route,f,this.clock,previous===undefined&&f.stop!==undefined?'arrive':undefined)
+        this.dispatch.protect(this.route,f,this.clock,this.station!==previous?'arrive':undefined)
       }else{
         if(this.rider&&f.stop===this.route.stops.length-1&&this.seconds(f,f.stop)<doorSeconds+.3)
           this.dispatch.protect(this.route,f,this.clock+doorSeconds+.3)

@@ -14,7 +14,7 @@ interface Host {
 }
 
 const choices=[
-  ['doors','Space','Open doors','door'],['return','','Return trip','swap'],
+  ['doors','Space','Open doors','door'],['return','R','Return trip','swap'],
   ['take','Q','Drive','drive'],['board','E','Board','board'],['wait','T','Wait for tram','clock'],
   ['transfer','E','Step out','alight'],['rate','X','1×','forward']
 ] as const satisfies readonly (readonly [string,string,string,IconName])[]
@@ -138,7 +138,7 @@ export class HUD{
     this.progress.style.transform='scaleX('+j.progress+')'
 
     const cab=view==='cab'
-    present(get('gauge'),drive&&!cab)
+    present(get('gauge'),drive&&!cab&&!m?.changingEnds)
     present(get('cab-limit'),drive&&s.touch&&cab)
     if(drive){
       this.node.classList.toggle('fast',j.over)
@@ -155,7 +155,7 @@ export class HUD{
     write('label-doors',j.doorLabel)
     write('label-transfer',j.transfer)
     write('label-wait',m?'Wait for train':'Wait for tram')
-    write('label-return',m?m.canChangeCab?'Change ends':'Turn back':'Return trip')
+    write('label-return',m?m.canChangeCab?'Leave cab':'Turn back':'Return trip')
     write('label-rate',rateValue+'×')
     write('label-board',boarding?'Board · '+boarding.distance:'Board')
     if(boarding)this.compass.style.transform='rotate('+boarding.angle+'deg)'

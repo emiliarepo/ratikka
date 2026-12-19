@@ -5,7 +5,7 @@ import type {Underground} from '../metro/world.js'
 
 type Effect={message?:string;duration?:number;transition?:boolean;cab?:boolean;save?:boolean}
 
-export function journeyCommand(name:string,game:Session,metro?:Pick<Underground,'journey'|'stepOff'>):Effect|undefined{
+export function journeyCommand(name:string,game:Session,metro?:Pick<Underground,'journey'|'stepOff'>&Partial<Pick<Underground,'reverse'>>):Effect|undefined{
   const train=metro?.journey,active=train??game
   if(name==='doors'&&active.mode==='drive'){
     const result=train?train.doorCommand():game.train instanceof Cab?game.train.toggleDoors():undefined
@@ -14,6 +14,7 @@ export function journeyCommand(name:string,game:Session,metro?:Pick<Underground,
     return {}
   }
   if(name==='take'){
+    if(train?.changingEnds&&!train.canTakeOver)return {message:'Walk to the opposite cab.'}
     return active.takeOver()?{transition:true}:{message:train?
       'Walk to the front car at a stop with the doors open.':'Take the controls while riding a tram.'}
   }
@@ -45,8 +46,11 @@ export function journeyCommand(name:string,game:Session,metro?:Pick<Underground,
   if((name==='reverse'||name==='return')&&active.mode==='drive'){
     if(train){
       const changing=train.canChangeCab
-      if(!train.reverse())return {message:'A terminating M2 can turn back at Tapiola after the doors close.'}
-      return {cab:changing,save:true,message:changing?'Return cab · '+train.train!.run.trip.fi:'Tapiola · Turnback siding'}
+      if(train.changingEnds)return {message:'Walk to the opposite cab and take the controls.'}
+      if(train.turnbackGap)return {message:'Move forward '+train.turnbackGap.toFixed(2)+' m to the turnback mark.'}
+      if(!(metro?.reverse?.()??train.reverse()))return {message:'A terminating M2 can turn back at Tapiola after the doors close.'}
+      return changing?{transition:true,message:'Walk through the train to the opposite cab.'}:
+        {save:true,message:'Tapiola · Turnback siding'}
     }
     const cab=game.train
     if(!(cab instanceof Cab))return

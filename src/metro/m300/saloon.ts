@@ -32,6 +32,9 @@ const fromSeat=[
 export function stepIntoTrain(p:Rider,side:M300Side){
   return crossing(p,[step(.94*m300Side(side),p.z)])
 }
+export function enterSaloon(p:Rider){
+  return crossing(p,fromSeat.slice(1),true)
+}
 export function reachControls(p:Rider){
   return crossing(p,[step(0,p.z),...fromSeat.slice().reverse()])
 }
