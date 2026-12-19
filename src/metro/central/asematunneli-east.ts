@@ -1,7 +1,7 @@
 import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {arcadeWindow} from './paving.js'
-import {createEastCompass} from './compass-side-bank.js'
+import {createEastCompass,eastCompassStart} from './compass-side-bank.js'
 import {centralBankRun,centralBankWorld} from './mapped-bank.js'
 import {joinStationContact} from '../access/street-portal.js'
 import {unit} from '../access/passage.js'
@@ -470,9 +470,9 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
     }
   }
   const disposeSigns=signs.finish(group)
-  const foot=xy(centralBankWorld([centralBankRun+13,17.8,0]))
+  const foot=xy(centralBankWorld([centralBankRun+eastCompassStart,17.8,0]))
   const link=openBalcony?createEastCompass(quality,foot,unit(xy(centralBankWorld([centralBankRun,17.8,0])),foot),
-    [xy(p(compassNorth)),xy(p(compassSouth))]):undefined
+    [xy(p(compassNorth)),xy(p(compassSouth))],privateQFit):undefined
   if(link)group.add(link.group)
   const disposeGeo=g.finish(group),disposeRetail=retail.finish(group)
   const probe=eastMeshProbe(group)

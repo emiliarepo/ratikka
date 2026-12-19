@@ -9,9 +9,9 @@ interface Front {side:-1|1; start:number; end:number; name:string; fascia:string
 // Offsets from the main bank's upper comb. The HSL street routes and both
 // short escalator wells are west of these wall-bound displays.
 export const kompassFronts:readonly Front[]=[
-  {side:-1,start:3.37,end:8.73,name:'HESBURGER',fascia:'#9b2b26',interior:'#c6b5a1',stock:['#c03e29','#97999a','#4d3e35']},
+  {side:-1,start:3.37,end:8.73,name:'HESBURGER',fascia:'#e8e3dc',interior:'#343533',stock:['#c03e29','#97999a','#4d3e35']},
   {side:-1,start:8.88,end:12.48,name:'R-kioski',fascia:'#e8bb39',interior:'#d1c5a1',stock:['#c05b39','#4e7481','#c4b272','#6d5440']},
-  {side:1,start:4.15,end:12.45,name:'KARKKITORI',fascia:'#973f4a',interior:'#baa0a0',stock:['#dc875a','#a7b532','#ad557a','#6e6c89']},
+  {side:1,start:4.15,end:12.45,name:'KARKKITORI',fascia:'#2a2633',interior:'#463545',stock:['#dc875a','#a7b532','#ad557a','#6e6c89']},
 ]
 export const kompassFinishEdge=13.2,kompassShopEdge=10.14
 // The compass sits in the clear lower aisle in the June 2026 operator
@@ -156,7 +156,7 @@ function shopTexture(quality:Quality){
       const n=i===1?4:8,step=width/n
       for(let j=0;j<n;j++){
         const x=step*j
-        c.fillStyle=j%3===0?'#ead9b6':'#b0a18d';c.fillRect(x+step*.055,20,step*.89,168)
+        c.fillStyle=i===0?'#312d2f':i===2?'#4b3546':j%3===0?'#ead9b6':'#b0a18d';c.fillRect(x+step*.055,20,step*.89,168)
         c.fillStyle='#f7eacd';c.fillRect(x+step*.15,54,step*.69,3)
         if((i===0&&j>=2&&j<=4)||(i!==0&&j!==0)){
           const levels=i===0?[100,126]:[89,111,135,156]
@@ -167,6 +167,20 @@ function shopTexture(quality:Quality){
               c.fillStyle=shop.stock[(k+j+r)%shop.stock.length]
               c.fillRect(x+step*(.14+.089*k),y+11-ht,step*.066,ht)
             }
+          }
+        }
+        if(i===2){
+          c.fillStyle=j%2===0?'#bed341':'#e69b25'
+          c.fillRect(x+step*.07,157,step*.86,29)
+          c.fillStyle=j%2===0?'#d83230':'#588045'
+          c.fillRect(x+step*.043,58,step*.90,23)
+          c.fillStyle='#ffecb6'
+          c.font='bold 14px sans-serif'
+          c.textAlign='center'
+          c.fillText('KarkkiTORI',x+step*.5,75,step*.81)
+          for(let w=0;w<11;w++){
+            c.fillStyle=shop.stock[(j+w)%shop.stock.length]
+            c.fillRect(x+step*(.09+w*.075),152-w%4*3,step*.068,12)
           }
         }
         if(i===0&&(j===0||j===1||j===6||j===7)){
@@ -184,9 +198,15 @@ function shopTexture(quality:Quality){
       }
       c.fillStyle='#514844';c.fillRect(0,187,width,9)
       c.fillStyle=shop.fascia;c.fillRect(0,1,width,35)
-      c.fillStyle=i===1?'#19334e':'#f4ecdb'
-      c.font=`700 ${i===1?26:24}px sans-serif`;c.textAlign='center'
-      c.fillText(shop.name,width/2,27,width*.82)
+      c.fillStyle=['#a5231f','#19334e','#f6bc2b'][i]
+      c.font='800 28px sans-serif';c.textAlign='center'
+      const count=i===1?1:i===0?2:3
+      for(let j=0;j<count;j++)c.fillText(shop.name,width*(j+.5)/count,29,width*.87/count)
+      if(i===0){
+        c.fillStyle='#271f1ce6';c.fillRect(0,128,width,43)
+        c.fillStyle='#f9f0e2';c.font='bold 29px sans-serif'
+        c.fillText(shop.name,width*.5,160,width*.71)
+      }
       c.restore()
     }
   })
@@ -218,7 +238,7 @@ export function createKompassFinish(world:(p:Point)=>Point,{end,floor,quality,th
     if(!through)skin.box(end+2,floor+.018,k*(edge-.103),21.84,.095,.028,0x534b47)
     skin.box(end+7.82,floor+3.20,k*(edge-.141),10.02,.035,.086,0xe6d7bd)
   }
-  for(let j=0;j<11;j++)for(let i=0;i<42;i++){
+  for(let j=0;j<(through?8:11);j++)for(let i=0;i<42;i++){
     const a=-13.01+i*.624,b=a+.613,s=end+12.901
     if(through&&a<eastCompassHalf&&b>-eastCompassHalf)continue
     const y=floor+.08+j*.416
@@ -250,6 +270,12 @@ export function createKompassFinish(world:(p:Point)=>Point,{end,floor,quality,th
     const v=(196/(204*kompassFronts.length)),offset=(kompassFronts.length-i-1)/kompassFronts.length+4/(204*kompassFronts.length)
     front.quad([l,floor+.125,face],[r,floor+.125,face],[r,floor+2.743,face],[l,floor+2.743,face],
       frontMap?0xffffff:[0x8f695c,0xa39773,0x896e65][i],undefined,1,v,offset)
+    const panels=i===1?4:8
+    for(let j=1;j<panels;j++){
+      const s=l+(r-l)*j/panels
+      skin.box(s,floor+.116,face,.027,2.13,.038,0x444342)
+      skin.box(s,floor+.137,face-k*.021,.014,2.09,.009,0xcac9c8)
+    }
     skin.box((a+b)/2,floor+2.741,d,b-a,.055,.063,0x5d5653)
     for(const s of [a,b])skin.box(s,floor+.10,d,.053,2.67,.066,0x4c4946)
   }

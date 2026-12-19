@@ -65,7 +65,7 @@ export function createCentralStreetPortals(quality:'light'|'high',includeKaivota
     },
   }
   if(!openBalcony)return withEast([first,second])
-  const o=centralOThreshold,stairs=createCentralTramIslandAccess(includeSokos)
+  const o=centralOThreshold,stairs=createCentralTramIslandAccess(includeSokos,includeEast)
   const third:StreetPortal={...stairs,station,entrance:centralOId,label:'O',surfaceKey:'12-0',
     streetName:'Kaivokatu tram island',streetStart:[...centralOApron],streetStartBearing:Math.atan2(-o.outward[0],o.outward[1]),
     threshold:{...o,outward:Math.atan2(o.outward[0],-o.outward[1])},

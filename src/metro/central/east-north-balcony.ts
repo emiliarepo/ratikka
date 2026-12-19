@@ -1,6 +1,7 @@
 import {Group} from 'three'
 import {centralBankLocal,centralBankRun,centralBankWorld} from './mapped-bank.js'
-import {arcadeWindow,balconyTiles} from './paving.js'
+import {eastCompassHalf,eastCompassStart,eastCompassHead,eastCompassLanding} from './compass-side-bank.js'
+import {arcadeWindow,balconyTiles,brushedPanel} from './paving.js'
 import {footprint} from '../access/footprint.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
@@ -43,47 +44,54 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
   const overlooks:Point[][]=[]
   const h=(p:Point,y:number):Point=>[p[0],p[1]+y,p[2]]
   const p=(a:Point,b:Point,t:number,y:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+y,a[2]+(b[2]-a[2])*t]
+  const rail=(left:Point,right:Point)=>{
+    const edge=(u:number,v:number,tint:number,batch=g)=>
+      batch.quad(h(left,u),h(right,u),h(right,v),h(left,v),tint,[.66,.61,.92,.99])
+    edge(.07,1.04,0xa6c0c6,glass)
+    edge(0,.07,0x646264)
+    edge(1.01,1.067,0xdedbcf)
+    edge(1.067,1.08,0x747470)
+    const n=Math.ceil(Math.hypot(left[0]-right[0],left[2]-right[2])/1.18)
+    for(let i=0;i<n;i++){
+      const [x,y,z]=p(left,right,i/n,0)
+      g.box(x,y,z,.052,1.02,.08,0xa7a6a1)
+      g.box(x,y+.059,z,.064,.073,.098,0x5d5c5b)
+    }
+  }
+  const start=3.36,corner=eastCompassStart+.10,lip=eastCompassStart+eastCompassHead,end=eastCompassStart+eastCompassLanding
+  const rim=(s:number,d:number)=>centralBankWorld([centralBankRun+s,21.2,south?d:-d])
+  rail(rim(corner,10.16),rim(corner,eastCompassHalf))
+  const solid=(a:Point,b:Point)=>g.quad(a,b,h(b,2.88),h(a,2.88),0xb3a38f,[.69,.55,1,.85])
   for(const [a,b,c,d] of cells){
     finish.floor.quad(a,b,c,d,0xe5e2e0,[south?.71:.52,south?.82:.61,south?.54:.84,south?.58:.76])
     g.quad(h(a,2.88),h(b,2.88),h(c,2.88),h(d,2.88),0x433e38)
-    for(const [j,l,r] of [[0,a,b],[1,d,c]] as const){
-      if(j===(south?1:0)){
-        shop.wall(south?r:l,south?l:r,2.77,g)
-        continue
-      }
-      const s=centralBankLocal(l)[0]-centralBankRun,t=centralBankLocal(r)[0]-centralBankRun
-      const u=Math.max(0,Math.min(1,(3.36-s)/(t-s))),v=Math.max(0,Math.min(1,(12.88-s)/(t-s)))
-      const band=(i:number,j:number,a:number,b:number,tint:number,batch=g)=>
-        batch.quad(p(l,r,i,a),p(l,r,j,a),p(l,r,j,b),p(l,r,i,b),tint,[.66,.61,.92,.99])
-      if(u>0)band(0,u,0,2.88,0xb3a38f)
-      if(v<1)band(v,1,0,2.88,0xb3a38f)
-      if(v<=u)continue
-      const inner=(q:number)=>centralBankWorld([centralBankRun+s+(t-s)*q,21.2,south?10.16:-10.16])
-      const a=p(l,r,u,0),b=p(l,r,v,0),c=inner(v),d=inner(u)
+    shop.wall(south?c:a,south?d:b,2.86,g)
+    const [l,r]=south?[a,b]:[d,c]
+    const s=centralBankLocal(l)[0]-centralBankRun,t=centralBankLocal(r)[0]-centralBankRun
+    const outer=(u:number)=>p(l,r,(u-s)/(t-s),0)
+    if(s<start)solid(l,outer(Math.min(t,start)))
+    if(t>end)solid(outer(Math.max(s,end)),r)
+    for(const [lo,hi,width] of [[start,corner,10.16],[corner,lip,eastCompassHalf],[lip,end,eastCompassHalf]]){
+      const u=Math.max(s,lo),v=Math.min(t,hi)
+      if(u>=v)continue
+      const a=outer(u),b=outer(v),c=rim(v,width),d=rim(u,width)
       overlooks.push([a,b,c,d])
       finish.floor.quad(a,b,c,d,0xe5e2e0,[.72,.72,.95,.93])
-      for(const [left,right] of [[a,d],[d,c],[c,b]]){
-        const edge=(u:number,v:number,tint:number,batch=g)=>
-          batch.quad(h(left,u),h(right,u),h(right,v),h(left,v),tint,[.66,.61,.92,.99])
-        edge(.07,1.04,0xa6c0c6,glass)
-        edge(0,.07,0x646264)
-        edge(1.01,1.067,0xdedbcf)
-        edge(1.067,1.08,0x747470)
-        const n=Math.ceil(Math.hypot(left[0]-right[0],left[2]-right[2])/1.18)
-        for(let i=0;i<n;i++){
-          const [x,y,z]=p(left,right,i/n,0)
-          g.box(x,y,z,.052,1.02,.08,0xa7a6a1)
-          g.box(x,y+.059,z,.064,.073,.098,0x5d5c5b)
+      if(u===start)rail(a,d)
+      if(v<=lip)rail(d,c)
+      if(v===end)brushedPanel(g,c,b,2.88)
+      g.quad(h(a,2.88),h(b,2.88),h(c,2.88),h(d,2.88),0x5d5956)
+      const n=Math.ceil((v-u)/1.1),m=Math.ceil(Math.hypot(a[0]-d[0],a[2]-d[2])/1.12)
+      const panel=(i:number,j:number,y:number)=>p(p(a,b,i/n,y),p(d,c,i/n,y),j/m,0)
+      for(let i=0;i<n;i++){
+        g.quad(panel(i,0,2.68),panel(i+.14,0,2.68),panel(i+.14,m,2.68),panel(i,m,2.68),0xc7bcab)
+        for(let j=0;j<m;j++){
+          g.quad(panel(i,j,2.69),panel(i+1,j,2.69),panel(i+1,j+.15,2.69),panel(i,j+.15,2.69),0xcfc4b6)
+          if(i%3===0)g.quad(panel(i+.32,j+.19,2.71),panel(i+.66,j+.19,2.71),
+            panel(i+.66,j+.95,2.71),panel(i+.32,j+.95,2.71),0xfffdf4)
         }
       }
-      band(u,v,2.72,2.89,0xbdb9b3)
-      g.quad(h(a,2.89),h(b,2.89),h(c,2.89),h(d,2.89),0x6a6561)
-      for(let i=0;i<9;i++){
-        const panel=(m:number,n:number,y:number)=>p(p(a,b,m/9,y),p(d,c,m/9,y),n,0)
-        g.quad(panel(i,0,2.68),panel(i+.14,0,2.68),panel(i+.14,1,2.68),panel(i,1,2.68),0xc7bcab)
-        for(let j=0;j<3;j++)
-          g.quad(panel(i,j/3,2.69),panel(i+1,j/3,2.69),panel(i+1,j/3+.046,2.69),panel(i,j/3+.046,2.69),0xcfc4b6)
-      }
+      if(u>=lip)g.quad(h(d,2.88),h(c,2.88),h(c,3.33),h(d,3.33),0x908679)
     }
     const mid=p(a,c,.5,0)
     signs.hanging([mid[0],mid[2]],[1,0],-.8,2.77,['J K L','Päärautatieasema','Centralstationen','↑'],
@@ -109,6 +117,9 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
       return probe.contact(from,x,z,(from,x,z)=>{
         const y=northBalconySeam(x,z,origin,false)??northBalconySeam(x,z,socket,true)
         if(y!==undefined&&Math.abs(from[1]-y)<.22)return y
+        const [u,h,d]=centralBankLocal([x,from[1],z])
+        if(u>centralBankRun+lip&&u<centralBankRun+end&&Math.abs(h-21.2)<.18&&
+          Math.abs(d-(south?1:-1)*eastCompassHalf)<.21)return -.8
       })
     },
     obstructed(from,to){return probe.body(from,to,false)},
