@@ -1,3 +1,4 @@
+import {ticketMachine} from '../stations/finishes.js'
 import {universityHall} from './university.js'
 import {pave} from './paving.js'
 import {kompassitaso} from './kompassi.js'
@@ -115,19 +116,6 @@ function eastPortal(hall:TicketHall,b:Batch){
     box(start-.29,1.53,k>0?1.91:-3.67,.11,.105,.17,k>0?0x89ffd9:0xef5230)
     box(start-.09,2.53,centre+k*1.21,.08,.096,2.45,0x383531)
   }
-}
-
-function ticketMachine(b:Batch,s:number,z:number){
-  const box=b.box.bind(b)
-  box(s,0,z,.89,1.88,.69,0x174989)
-  box(s,.16,z+.354,.85,.58,.033,0xddd8c9)
-  box(s,.26,z+.375,.32,.14,.02,0x26578d)
-  box(s,.82,z+.36,.49,.108,.028,ink)
-  box(s-.141,1.12,z+.37,.41,.37,.056,ink)
-  box(s-.14,1.15,z+.41,.35,.29,.02,0x5ca7cc)
-  box(s+.243,1.27,z+.383,.22,.21,.03,steel)
-  box(s+.24,1.33,z+.407,.14,.07,.035,ink)
-  box(s,1.776,z+.339,.79,.095,.08,warm)
 }
 
 export function centralHall(hall:TicketHall,batches:HallBatches,high:boolean){
