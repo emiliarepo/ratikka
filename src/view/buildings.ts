@@ -62,6 +62,7 @@ function building(value:unknown):value is Building {
     &&((value.renderTri===undefined&&value.renderSource===undefined)||
       (value.renderTri instanceof Float64Array&&value.renderSource instanceof Uint32Array&&
        value.renderTri.length===value.renderSource.length*9))
+    &&(value.postwar===undefined||typeof value.postwar==='boolean')
     &&(mesh===undefined||typeof mesh==='boolean')
     &&(facade==null||typeof facade==='string')&&(floors==null||finite(floors))
     &&(ratu==null||finite(ratu))&&(year==null||finite(year))
@@ -342,7 +343,12 @@ const head=vary+openingShader+`
     float transom=line(abs(inset.y-(shop?.727:.61)),.011,dd.y);
     if(newbuild&&!shop||works)transom*=.24;
     if(office||works)vertical=max(vertical,line(abs(abs(inset.x-.5)-.238),.009,dd.x));
-    if(rhythm>.8){
+    bool postwar=rhythm>.1&&rhythm<.25;
+    if(postwar){
+      // A narrow opening light beside the fixed picture window.
+      vertical=line(abs(inset.x-.5-halfW*.49),.017,dd.x);
+      transom*=smoothstep(.15,.19,inset.x-.5);
+    }else if(rhythm>.8){
       // A paired casement with a masonry pier and a common recessed head.
       float pier=line(x,.041,dd.x);
       wall=mix(wall,trim,pier*.26);
@@ -379,7 +385,11 @@ const head=vary+openingShader+`
       float posts=line(abs(fract(uv.x*13.)-.5),.11,dd.x*10.);
       float grille=posts*(1.-smoothstep(.012,.066,dd.x));
       vec3 screen=vec3(.168,.187,.178);
-      if(newbuild&&facade<5.){
+      if(postwar){
+        vec3 enamel=facade<3.?vec3(.052,.185,.185):facade<5.?vec3(.32,.107,.061):vec3(.19,.254,.318);
+        screen=enamel*(.79+.61*y+.15*grille);
+        grille=1.;
+      }else if(newbuild&&facade<5.){
         grille=.58+.39*line(abs(x-.205),.009,dd.x);
         screen=mix(vec3(.103,.166,.154),reflected,.42);
       }else if(facade>=5.){
@@ -432,7 +442,7 @@ const finish=`
 
 function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'helsinki-facade-5'
+  mat.customProgramCacheKey=()=> 'helsinki-facade-6'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
     shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -616,7 +626,8 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       const ground=j===0,top=j===levels-1
       const historic=typ===5||typ===6,office=typ===11
       const shop=ground&&p.spans>1&&(historic||typ===7||office||typ===9)
-      const entry=ground&&i===Math.floor(p.spans*.51)
+      const entranceBay=i===Math.floor(p.spans*.51)
+      const entry=ground&&entranceBay
       const balcony=typ>=8&&typ<=10&&!ground&&(i+b.seed%251)%3===0
       let width=shop?.417:office?.441:typ===1?.348:historic?.244:typ===7?.301:typ>=9?.319:typ===4?.242:typ===3?.258:.284
       let sill=shop?.103:balcony?.13:typ===1?.40:office?.205:.225
@@ -629,7 +640,10 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       const plainWidth=width,plainSill=sill,plainHead=head
       if(!ground&&pitch>=2.4){
         const phase=(i+b.seed%251)%5
-        if(typ>=7&&typ<=10&&!balcony){
+        if(b.postwar){
+          if(entranceBay){width=.173;sill=.16;head=.868;rhythm=170}
+          else{width=balcony?.354:.384;rhythm=42}
+        }else if(typ>=7&&typ<=10&&!balcony){
           if(phase===0){width=.172;sill=.16;head=.868;rhythm=170}
           else if(phase===2||phase===3){width=.372;rhythm=255}
           else if(top){sill=.306;head=.738}
