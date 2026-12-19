@@ -124,7 +124,7 @@ export function rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay,showca
   function threshold(x:number,z:number,y:number,side:number,half:number){
     const top=7.27,w=1.55
     box(x,y+2.39,z,.27,top-y-2.39,half*2,black)
-    panel(x+side*.143,y+2.58,z,0,-side*3.3,.57,side>0?'toMetro':'south')
+    panel(x+side*.143,y+2.44,z,0,-side*3.3,.47,side>0?'toMetro':'south')
     panel(x-side*.143,y+2.62,z,0,side*3.34,.57,'street')
     box(x,y+2.38,z,.58,.047,3.15,0xfff4dc)
     box(x-side*.9,y+.004,z,1.77,.018,2*w,0x36393c)
@@ -264,7 +264,6 @@ export function rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay,showca
     }
   }
   guide(111,49,southStreet,7.27,true,'south','street')
-  guide(128,36.1,upper,17.29,false,'toMetro','to22')
   guide(113.4,41.5,upper,17.29,true,'toMetro','left22')
   guide(111.9,44.4,upper,17.29,false,'left22','rightMetro')
   guide(132.46,43,upper,17.29,true,'liftA','right22',2.24)
