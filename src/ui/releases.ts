@@ -6,7 +6,7 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
-    version:'1.14.0',
+    version:'2.0.0',
     date:'2026-12-19',
     notes:[
       'Walk between Helsinki’s streets, Metro ticket halls and platforms in the same city. The Tapiola–Itäkeskus corridor has new station details, entrance routes and bilingual signs.',
