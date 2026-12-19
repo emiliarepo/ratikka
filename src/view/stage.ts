@@ -1,3 +1,4 @@
+import {queueMobileStartup} from './mobile-startup.js'
 import {prepareSourceEastAccess} from '../metro/access/source-east-atlas.js'
 import {attachTapiolaHStageOwner,sourceTapiolaHStageFit,tapiolaHDepthRole} from '../metro/tapiola/h-native-factory.js'
 import {harbourNativeSeaCut} from '../metro/west/ruoholahti-street.js'
@@ -44,7 +45,7 @@ import {expandedKalaFit,localKalaContinue} from '../metro/kalasatama/checkpoint.
 import {cityRevision,metroSource} from '../core/city-url.js'
 import {localLauttisMallContinue} from '../metro/west/lauttasaari-b-checkpoint.js'
 import {localLauttisJointNative} from '../metro/west/lauttasaari-b-admission.js'
-import {localNativeRoomSaveQuarantine} from '../metro/access/native-room-pilot-storage.js'
+import {nativeRoomCheckpointQuarantine as quarantineNativeRoomSaves} from '../metro/access/native-room-pilot-storage.js'
 import {localItisAPreview,localItisBPreview,localItisCPreview,localItisDPreview,localItisWestSharedPreview} from '../metro/itakeskus/a-preview.js'
 import {localItisBallastPreview,localItisPlatformPlantPreview} from '../metro/itakeskus/ballast-view.js'
 import {localSiiliAPreview} from '../metro/siilitie/a-preview.js'
@@ -120,11 +121,19 @@ function seasonalWind(season:SkyTime['season'],weather:SkyTime['weather'],t:numb
 export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,makeStreetPortals?:StreetPortalFactory,publicStreet?:NativeStreetActivation){
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
-  const display=new T.WebGLRenderer({canvas,antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance',alpha:false})
-  display.info.autoReset=false
-  display.toneMapping=T.NeutralToneMapping
-  display.shadowMap.enabled=true
-  display.shadowMap.type=T.PCFShadowMap
+  const pointer=matchMedia('(pointer:coarse)')
+  const mobileBoot=pointer.matches
+  const makeDisplay=()=>{
+    const display=new T.WebGLRenderer({canvas,antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance',alpha:false})
+    display.info.autoReset=false
+    display.toneMapping=T.NeutralToneMapping
+    display.shadowMap.enabled=true
+    display.shadowMap.type=T.PCFShadowMap
+    return display
+  }
+  // Do not keep a GPU context resident while large mobile startup bundles
+  // are being decoded and native entrance geometry is being assembled.
+  const earlyDisplay=mobileBoot?undefined:makeDisplay()
   const caption=document.getElementById('speech-caption')
   const calls=stopCalls()
   const sound=createSoundscape(line=>{
@@ -155,6 +164,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return undefined
   }):Promise.resolve(undefined)
   const read=(name:string)=>releaseP.then(r=>r?r.checked(name).then(decodeEastAsset):file(name))
+  const bulkLoad=queueMobileStartup(mobileBoot,nextPaint)
   const cityP=trackLoad(releaseP.then(r=>r?.city??file('city.json')),.5)
   const extrasP=cityP.then(async cityRaw=>{
     const extras=cityRaw&&typeof cityRaw==='object'&&'extras' in cityRaw&&Array.isArray(cityRaw.extras)?cityRaw.extras:[]
@@ -181,12 +191,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   })
   const [cityRaw,pathsRaw,horizonRaw,timetable,network,trafficRaw,walkersRaw,fronts,,[piersRaw,signalsRaw,boats,originalMetro]]=await Promise.all([
     cityP,
-    trackLoad(read('paths.rc'),4),
-    trackLoad(read('horizon.rc'),11),
+    trackLoad(bulkLoad(()=>read('paths.rc')),4),
+    trackLoad(bulkLoad(()=>read('horizon.rc')),11),
     trackLoad(read('timetable.rc'),1),
     trackLoad(read('network.rc'),.5),
-    trackLoad(read('traffic.rc'),2),
-    trackLoad(read('walkers.rc'),3),
+    trackLoad(bulkLoad(()=>read('traffic.rc')),2),
+    trackLoad(bulkLoad(()=>read('walkers.rc')),3),
     trackLoad(read('fronts.json').catch(error=>releaseP.then(r=>{if(r)throw error;return {tiles:{}}})),.5),
     loadOperatorMark().catch(()=>false),
     extrasP
@@ -203,7 +213,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   table.sharing=createSharing(paths.sharing)
   progress(.26)
   await nextPaint()
-  const pointer=matchMedia('(pointer:coarse)')
   const quality=settings.quality?'high':'light'
   // Keep loopback pilots separate from the final source-owned public
   // factory. No public factory is passed until the corridor is qualified.
@@ -338,6 +347,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     door=>stagedNativeStreetRenderer(portals,scene,nativeCenter,door,tapiolaHDepthRole))
   const hShaft=!!stagedH||!!exactManifest&&!!metro&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&
     fitsHApproach({stations:metro.stations,helmakuja:metro.helmakuja})
+  const display=earlyDisplay??makeDisplay()
   const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===universityDepthOwner?d.seaCut?.()??'':'').join('')+aSea+bSea+gSea+fSea+
     (hakaniemiNativeDepth?hakaniemiNativeSeaCut():'')+(market?.seaCut()??'')+(kamppiEastNativeDepth?kamppiEastNativeSeaCut():'')+(hShaft?hShaftSeaCut():'')+(stagedHarbour?harbourNativeSeaCut():''))
   const centralStreet=portals&&centralDoors.length?{portals,doors:centralDoors,
@@ -767,7 +777,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const itisDPilot=!!exactManifest&&!!city.east&&localItisDPreview(cityRevision,location.hostname,location.search)
   const lauttisJointPilot=local&&!!exactManifest&&localLauttisJointNative(cityRevision,location.hostname,location.search)
   const itisWestSharedPilot=signedItisWest||itisAPilot&&itisBPilot&&localItisWestSharedPreview(cityRevision,location.hostname,location.search)
-  const nativeRoomCheckpointQuarantine=itisWestSharedPilot||!!kulosaariNative||localNativeRoomSaveQuarantine(cityRevision,location.hostname,location.search)
+  const nativeRoomCheckpointQuarantine=quarantineNativeRoomSaves(cityRevision,location.hostname,location.search,{
+    localItisWest:itisWestSharedPilot,
+    kulosaari:kulosaariNative?(localCorridor||local?'local':'public'):undefined,
+  })
   const kalaContinuePilot=!!exactManifest&&!nativeRoomCheckpointQuarantine&&
     localKalaContinue(cityRevision,location.hostname,location.search)
   const lauttisContinuePilot=!!exactManifest&&!nativeRoomCheckpointQuarantine&&!itisDPilot&&!itisAPilot&&!itisBPilot&&!itisCPilot&&!siiliAPilot&&!siiliBPilot&&
