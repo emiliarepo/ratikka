@@ -21,7 +21,11 @@ export function westEscalators(group:Group,quality:'high'|'light',grille:Batch){
   const n=Math.ceil(run/(quality==='high'?.42:.74))
   const mid=run*.5
   const wave=(s:number)=>.13*Math.cos(.58*s)+.85*Math.exp(-(((s-mid+.58)/1.83)**4))-.24*Math.exp(-(((s-mid-2.8)/1.18)**2))
-  const wallTop=(s:number,d:number)=>height(s)+3.42+wave(s)+.087*(d/1.7)**2
+  const wallTop=(s:number,d:number)=>{
+    const rim=Math.max(0,Math.abs(d)-1.7),curve=.565
+    return height(s)+3.069+wave(s)+curve-Math.sqrt(Math.max(0,curve*curve-rim*rim))
+  }
+  const ceiling=[-edge,-2.265,-2.24,-2.18,-2.05,-1.89,-1.7,-1.133,-.566,0,.566,1.133,1.7,1.89,2.05,2.18,2.24,2.265,edge]
   for(let i=0;i<n;i++){
     const u=i*run/n,v=(i+1)*run/n,a=height(u),b=height(v)
     incline.quad([u,a-.24,-edge],[v,b-.24,-edge],[v,b-.24,edge],[u,a-.24,edge],0x55585b)
@@ -32,9 +36,9 @@ export function westEscalators(group:Group,quality:'high'|'light',grille:Batch){
         0x585661,[shade(u),shade(v),.12,.12])
       incline.quad([u,a-.1,rim],[v,b-.1,rim],[v,b+.94,rim],[u,a+.94,rim],0x16161b)
       const d=side*edge
-      const lightFall=(s:number,h:number)=>.36+(h===1.63?.62:.18)*(.39+.61*Math.cos(1.7*s)**4)
+      const lightFall=(s:number,h:number)=>.42+(h===1.63?.69:h===0?2.16:.17)*(.32+.68*Math.cos(1.89*s-.69)**4)
       for(const [lo,hi] of [[-.24,1.63],[1.63,0]]){
-        incline.quad([u,a+lo,d],[v,b+lo,d],[v,hi?b+hi:wallTop(v,d),d],[u,hi?a+hi:wallTop(u,d),d],0x19191e,
+        incline.quad([u,a+lo,d],[v,b+lo,d],[v,hi?b+hi:wallTop(v,d),d],[u,hi?a+hi:wallTop(u,d),d],0x272528,
           [lightFall(u,lo),lightFall(v,lo),lightFall(v,hi),lightFall(u,hi)])
       }
       const q=d-side*.012
@@ -50,33 +54,31 @@ export function westEscalators(group:Group,quality:'high'|'light',grille:Batch){
         }
       }
     }
-    for(let j=0;j<12;j++){
-      const l=-edge+j*edge/6,r=l+edge/6,p=(s:number,d:number):Point=>[s,wallTop(s,d),d]
-      const strip=j<2||j>=10
-      const illumination=(s:number)=>strip?.17+.1*Math.cos(s*.71):.97+.39*Math.cos(s*.71)
-      const surface=strip?incline:grille
-      surface.quad(p(u,l),p(v,l),p(v,r),p(u,r),strip?0x514f53:0xf0efeb,
+    const p=(s:number,d:number):Point=>[s,wallTop(s,d),d]
+    for(let j=1;j<ceiling.length;j++){
+      const l=ceiling[j-1],r=ceiling[j],side=Math.abs((l+r)*.5)>2.265
+      const illumination=(s:number)=>side?.22+.14*Math.cos(s*.71):1.21+.28*Math.cos(s*.71)
+      const surface=side?incline:grille
+      surface.quad(p(u,l),p(v,l),p(v,r),p(u,r),side?0x514f53:0xf0efeb,
         [illumination(u),illumination(v),illumination(v),illumination(u)])
-      if(j>=2&&j<10)incline.quad([u,wallTop(u,l)-.006,l],[v,wallTop(v,l)-.006,l],
-        [v,wallTop(v,l+.019)-.006,l+.019],[u,wallTop(u,l+.019)-.006,l+.019],0xc0beb9)
     }
   }
   const frieze=typeof document==='undefined'?undefined:paint(1152,386,c=>{
     const ground=c.createLinearGradient(0,0,85,386)
-    for(const [offset,color] of [[0,'#c9612d'],[.32,'#cc9f73'],[.69,'#8399ad'],[.94,'#263063'],[1,'#193461']] as const)
+    for(const [offset,color] of [[0,'#cb422e'],[.3,'#e7c592'],[.64,'#98a9b5'],[.8,'#748baa'],[.81,'#343c79'],[1,'#25285b']] as const)
       ground.addColorStop(offset,color)
     c.fillStyle=ground;c.fillRect(0,0,1152,386)
     for(let i=0;i<130;i++){
-      const u=i*9+17*Math.sin(i)
+      const u=i*9+24*Math.sin(i)
       c.lineWidth=2+i%4
       c.strokeStyle=['#ffd694','#f4acb5','#dce9ec','#355c9a','#f7a350'][i%5]
-      const peak=192+139*Math.cos(i*.61),bend=46*Math.sin(u*.017)
+      const peak=191+165*Math.cos(i*.61),bend=78*Math.sin(u*.017)
       c.beginPath();c.moveTo(u,387)
       c.bezierCurveTo(u-bend*.86,229,u+bend*3.1,49,u+bend,peak)
       c.stroke()
     }
     for(let i=0;i<18;i++){
-      const x=61*i+34,y=96+49*Math.sin(i)
+      const x=61*i+34,y=77+65*Math.sin(i)
       c.beginPath();c.moveTo(x,290);c.quadraticCurveTo(x-102,y+73,x-56,y)
       c.quadraticCurveTo(x+31,y+4,x,290);c.fillStyle=i%3?'#fdf2dca6':'#f5996ad9';c.fill()
     }
@@ -110,8 +112,8 @@ export function westEscalators(group:Group,quality:'high'|'light',grille:Batch){
       incline.quad([s,low+.76,trim],[s+.05,low+.76,trim],[s+.05,low+2.31,trim],[s,low+2.31,trim],0xb79a77,[l*.6,l,l*1.3,l*1.1])
     }
   }
-  for(let i=0;i<12;i++){
-    const a=-edge+i*edge/6,b=a+edge/6
+  for(let i=1;i<ceiling.length;i++){
+    const a=ceiling[i-1],b=ceiling[i]
     incline.quad([0,high+3.77,a],[0,high+3.77,b],[0,wallTop(0,b),b],[0,wallTop(0,a),a],0x36353a)
     incline.quad([run,low+3.48,a],[run,low+3.48,b],[run,wallTop(run,b),b],[run,wallTop(run,a),a],0x36353a)
   }

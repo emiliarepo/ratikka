@@ -1,6 +1,8 @@
 import {blueGlass,hallMaterials,pillar,validator} from './materials.js'
 import {healthCentre} from './health-centre.js'
 import {healthBoard,healthHeight,kampinkujaExit} from './graphics.js'
+import {suspendedClock} from '../west/clock.js'
+import {signSymbol} from '../stations/symbols.js'
 import {paint,polished} from '../stations/finishes.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {busHall} from './bus-hall.js'
@@ -147,6 +149,13 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
     const [s,d]=blueWall(u,r)
     return [s,h>3?high+h:kamppiHallY(s,d)+h,d]
   }
+  const downlight=(s:number,d:number,h:number,r:number)=>{
+    const rim=(i:number,r:number):Point=>[s+r*Math.cos(i*Math.PI/6),h,d+r*Math.sin(i*Math.PI/6)]
+    for(let i=0;i<12;i++){
+      structural.quad(rim(i,r),rim(i+1,r),rim(i+1,r+.018),rim(i,r+.018),0x47474a)
+      structural.quad(rim(i,r),rim(i+1,r),[s,h,d],[s,h,d],light,[1.12,1.12,2.1,2.1])
+    }
+  }
   const span=28,panes=21
   for(let i=0;i<panes*4;i++){
     const a=span*i/(4*panes),b=span*(i+1)/(4*panes)
@@ -161,6 +170,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
     panel(3.563,3.596,.026,light)
     panel(3.612,3.67,.048,0x393e41)
     structural.quad(blue(a,3.67,.02),blue(b,3.67,.02),blue(b,3.67,.32),blue(a,3.67,.32),0xd2d0cb)
+    if(i%3===0)downlight(...blueWall(a,.54),roof-.081,.087)
     if(i%4===0)structural.quad(blue(a,.06,.062),blue(a+.012,.06,.062),blue(a+.012,3.56,.062),blue(a,3.56,.062),0x11151c)
   }
   const releaseWall=polished(wall,group,[westU,westV],`
@@ -193,7 +203,22 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
   const badge=new Batch(kamppiWorld,health)
   structural.box(-11.19,high+2.807,-10,.112,.536,3.45,0x07090d)
   badge.quad([-11.127,high+2.82,-8.32],[-11.127,high+2.82,-11.68],[-11.127,high+3.319,-11.68],[-11.127,high+3.319,-8.32],0xffffff)
-  for(const d of [-11.41,-8.59])structural.box(-11.19,high+3.34,d,.022,.43,.022,0x32353b)
+  for(const d of [-11.41,-10,-8.59]){
+    structural.box(-11.19,high+3.34,d,.022,.43,.022,0x32353b)
+    structural.box(-11.247,high+2.807,d,.016,.536,.022,0x36383d)
+  }
+  structural.box(-11.253,high+2.846,-10,.014,.457,3.396,0x323539)
+  const exit=typeof document==='undefined'?undefined:paint(256,128,c=>{
+    signSymbol(c,'escape',0,0,128)
+    c.translate(256,0);c.rotate(Math.PI/2)
+    signSymbol(c,'escapeUp',0,0,128)
+  })
+  const way=new Batch(kamppiWorld,exit)
+  structural.box(-11.19,high+2.978,-7.42,.082,.289,.567,0x222926)
+  for(const d of [-7.58,-7.26])structural.box(-11.19,high+3.267,d,.016,.505,.016,metal)
+  way.quad([-11.143,high+2.99,-7.15],[-11.143,high+2.99,-7.69],[-11.143,high+3.26,-7.69],[-11.143,high+3.26,-7.15],0xffffff)
+  const releaseExit=way.finish(group)
+  frees.push(()=>{releaseExit();exit?.dispose()})
   const releaseBadge=badge.finish(group)
   frees.push(()=>{releaseBadge();health?.dispose()})
   for(const s of [-14.15,-11.71,-9.27,-6.83,-4.39,-1.95]){
@@ -203,9 +228,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
       if(!kamppiInHall(s,d)||!kamppiInHall(s,d-.58)||!kamppiInHall(s,d+.58))continue
       slots.push(d)
       structural.box(s,roof-.087,d,.118,.043,.157,0x353639)
-      const point=(j:number):Point=>[s+.049*Math.cos(Math.PI*j/6),roof-.091,d+.049*Math.sin(Math.PI*j/6)]
-      const middle:Point=[s,roof-.091,d]
-      for(let j=0;j<12;j++)structural.quad(middle,point(j),point(j+1),middle,light,[1.2,2,2,1.2])
+      downlight(s,d,roof-.091,.061)
     }
     const a=slots[0],b=slots[slots.length-1]
     structural.box(s,roof-.051,(a+b)*.5,.135,.064,b-a+1.16,0x16171b)
@@ -219,6 +242,17 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
     validator(structural,-5.27,d,high)
     textures.shadow(-5.27,d,high+.016,.36)
   }
+  for(const d of [-11.28,-4.87]){
+    for(const s of [-6.32,-5.47]){
+      structural.box(s,high,d,.055,1.026,.056,metal)
+      structural.box(s,high,d,.098,.036,.097,dark)
+    }
+    structural.box(-5.895,high+.995,d,.898,.066,.059,0xbebdb9)
+    structural.box(-5.895,high+1.061,d,.898,.006,.035,0xefe9d8)
+  }
+  const dial=suspendedClock([-1.79,high+3.09,-11.763],structural,kamppiWorld,group)
+  structural.box(-1.747,high+3.42,-11.763,.047,.35,.064,metal)
+  frees.push(dial.dispose)
   const screens=new Batch(p=>p),signs=concourseSigns(screens,'Kamppi','Kampen')
   const board=(s:number,d:number,axis:XY,w:number,back:Parameters<typeof signs.hanging>[5])=>{
     const [x,,z]=kamppiWorld([s,high,d])
@@ -253,7 +287,9 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
     }
   }
   const [headX,,headZ]=westBank.world([-.26,high,0])
-  signs.face([headX,headZ],westBank.axis,high+2.88,5.84,.43,'platform')
+  rect(westBank.plan(-.246,-edge),westBank.plan(-.246,edge),high+2.704,roof,0x13161d)
+  rect(westBank.plan(-.264,-2.99),westBank.plan(-.264,2.99),high+2.711,high+2.737,metal)
+  signs.face([headX,headZ],westBank.axis,high+2.756,6.12,.496,'platform')
   frees.push(screens.finish(group),signs.finish(group))
   for(let s=-15.3;s< -1.3;s+=.91)for(let d=-11.94;d<7.8;d+=.91){
     if(!kamppiInHall(s,d)||!kamppiInHall(s+.91,d)||!kamppiInHall(s,d+.91))continue
@@ -268,7 +304,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
     flat(a,b,x,z,high+.013,0x625f5b)
   const escalator=westEscalators(group,quality,textures.wave)
   const lifts=westLiftGallery(group,structural,station)
-  frees.push(textures.finish(group))
+  frees.push(textures.finish(group,sign))
   const freeMesh=structural.finish(group),freeGlass=glazing.finish(group)
   const glass=group.children.at(-1) as Mesh<never,MeshBasicMaterial>
   glass.material.transparent=true;glass.material.opacity=.31;glass.material.depthWrite=false
@@ -352,7 +388,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
     },
     additionalStationRoomCuts:lifts.cuts,
     terrainCut,streetSight:(at:Point)=>at[1]>13.8,streetMove,fitTile:(tile:Parameters<typeof fitKamppiWestOwner>[0])=>fitKamppiWestOwner(tile,withBusHall),stationRoomCut:kamppiWestRoomCut,
-    update(clock:number){bus?.update(clock);escalator.update(clock);group.updateMatrixWorld(true)},
+    update(clock:number){dial.update(clock);bus?.update(clock);escalator.update(clock);group.updateMatrixWorld(true)},
     dispose(){bus?.dispose();lifts.dispose();freeMesh();freeGlass();frees.forEach(f=>f());escalator.dispose();group.removeFromParent();group.clear()},
   }
   return kamppiWestDoors.map(door=>{
