@@ -220,9 +220,13 @@ export function createKompassFinish(world:(p:Point)=>Point,{end,floor,quality,th
     skin.quad([s,y,a],[s,y,b],[s,y+.405,b],[s,y+.405,a],
       [0x938579,0x938174,0x938278,0x9a8b7b][(i*3+j)%4],[.74,.81,1,.95])
   }
-  // Light up selected existing coffer bays instead of making the whole
-  // ceiling emit. Confine panels east of the comb, clear of both gallery
-  // openings and the centre above the moving escalators.
+  for(const row of [0,3,6,9])for(let i=-6;i<6;i++){
+    const x=end+.325+1.11*row,d=(i+.5)*1.05,y=floor+4.606
+    skin.quad([x-.38,y,d-.44],[x+.38,y,d-.44],[x+.38,y,d+.44],[x-.38,y,d+.44],0xe8dbbe,
+      [.6,.73,.75,.66])
+    skin.quad([x-.17,y-.005,d-.435],[x+.17,y-.005,d-.435],[x+.17,y-.005,d+.435],[x-.17,y-.005,d+.435],
+      0xfff0cc,[1.36,1.58,1.58,1.36])
+  }
   for(const dx of [2.1,4.32,6.54,8.76,10.98])for(const d of [-6.30,6.30]){
     const s=end+dx,y=floor+4.509
     skin.quad([s-.51,y,d-.17],[s+.51,y,d-.17],[s+.51,y,d+.17],[s-.51,y,d+.17],
