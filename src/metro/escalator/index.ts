@@ -151,7 +151,7 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
   const samples = [...stations].sort((a, b) => a - b)
   for (let idx = 0; idx < laneCount; idx++) {
     const centre = laneCentres[idx]
-    const direction = laneCount === 1 ? singleDirection : idx === 0 ? -1 : idx === laneCount - 1 ? 1 : 0
+    const outside = laneCount === 1 ? singleDirection : idx === 0 ? -1 : idx === laneCount - 1 ? 1 : 0
     for (const end of [0, run]) {
       const sign = end ? -1 : 1, y = height(end)
       frame.box(end + sign * comb / 2, y - .085, centre, comb, .088, span, 0x8b9599)
@@ -172,7 +172,7 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
         band(.145, 0, .16, .01, 0xffe6b2)
         band(.16, .01, .225, .055, 0xa2adb2, .38)
         band(.225, .055, .225, .16, 0xbec9cb)
-        if (direction !== 0 && side === direction) band(.225, .16, -.28, .16, 0x505962)
+        if (side === outside) band(.225, .16, -.28, .16, 0x505962)
         if (a < nose || b > run - nose) continue
         const A = point(a,.225,.084), B = point(b,.225,.084)
         const C = point(b,.91,.084), D = point(a,.91,.084)
@@ -232,7 +232,7 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
         frame.box(end + sign * .137, y + .72, z, .163, .039, .071, 0x84959b)
         frame.box(end + sign * .042, y + .53, z, .08, .19, .145, 0x101a1f)
         const led = (h: number, w: number): Point => [end + sign * .001, y + .625 + h, z + w]
-        if (sign === direction) {
+        if (sign === laneDirs[idx]) {
           for (const s of [-1, 1]) frame.quad(led(.065,0),led(.012,s*.052),led(-.014,s*.052),led(.036,0),0x51ffad)
           frame.quad(led(-.058,-.011),led(-.058,.011),led(.044,.011),led(.044,-.011),0x51ffad)
         } else frame.quad(led(-.015,-.05),led(-.015,.05),led(.015,.05),led(.015,-.05),0xff5843)
