@@ -1,7 +1,7 @@
 import {Mesh,MeshBasicMaterial,type Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {paint,polished} from '../stations/finishes.js'
-import {exitBoard,stationName,signSymbol,metroRed} from '../stations/wayfinding.js'
+import {exitBoard,fitText,stationName,signSymbol,metroRed} from '../stations/wayfinding.js'
 import {universityBank as bank} from './university-public-fit.js'
 import type {PlatformInterior} from '../stations/interior.js'
 
@@ -23,36 +23,46 @@ function panels(c:Draw){
   c.fillStyle='#968e85';c.fillRect(0,0,4,512);c.fillRect(0,0,512,4)
   c.fillStyle='#fffbec';c.fillRect(4,4,2,512);c.fillRect(4,4,512,2)
 }
+export const platformBoard={width:3.88,height:.636}
+export const trackBoard={width:8,height:.62}
+export const landingStrip={width:7.84,height:.619}
+
 function boards(c:Draw){
   for(const [i,[fi,sv]] of [['Vuosaari/Mellunmäki','Nordsjö/Mellungsbacka'],['Tapiola/Kivenlahti','Hagalund/Stensvik']].entries()){
     const track=String(i+1)
     for(const landing of [false,true]){
-      const y=160*(i+(landing?2:0)),left=i===1&&landing,w=landing?840:1536
-      const x=left?87:12
-      c.fillStyle='#f9fbff';c.fillRect(0,y,1536,160)
+      const y=160*(i+(landing?2:0)),left=i===1&&landing
+      const {width,height}=landing?platformBoard:trackBoard
+      const w=160*width/height,x=left?87:12
+      c.save()
+      c.translate(0,y)
+      c.scale((landing?840:1536)/w,1)
+      c.fillStyle='#f9fbff';c.fillRect(0,0,w,160)
       if(landing){
-        c.fillStyle=metroRed;c.fillRect(0,y,w,79)
+        c.fillStyle=metroRed;c.fillRect(0,0,w,79)
         c.fillStyle='white';c.font=(i?'650':'450')+' 61px Manrope,Arial'
-        c.fillText(i?'Helsingin yliopisto':'Helsingfors universitet',18,y+61,w-36)
-        signSymbol(c,left?'←':'→',left?0:w-79,y+81,79)
-      }else stationName(c,y,79,'Helsingin yliopisto','Helsingfors universitet',w,24)
-      c.fillStyle='#007ac9';c.fillRect(x,y+81,78,79)
-      c.fillStyle='white';c.font='650 64px Manrope,Arial';c.fillText(track,x+20,y+144)
-      c.fillStyle='#16171b';c.font='650 33px Manrope,Arial';c.fillText(fi,x+99,y+115)
-      c.font='450 33px Manrope,Arial';c.fillText(sv,x+99,y+151)
+        fitText(c,i?'Helsingin yliopisto':'Helsingfors universitet',18,61,w-36)
+        signSymbol(c,left?'←':'→',left?0:w-79,81,79)
+      }else stationName(c,0,79,'Helsingin yliopisto','Helsingfors universitet',w,2*width/height)
+      c.fillStyle='#007ac9';c.fillRect(x,81,78,79)
+      c.fillStyle='white';c.font='650 64px Manrope,Arial';c.fillText(track,x+20,144)
+      c.fillStyle='#16171b';c.font='650 33px Manrope,Arial';c.fillText(fi,x+99,115)
+      c.font='450 33px Manrope,Arial';c.fillText(sv,x+99,151)
       if(!landing){
-        c.fillStyle=metroRed;c.fillRect(633,y+86,104,68);c.fillRect(747,y+86,104,68)
+        c.fillStyle=metroRed;c.fillRect(633,86,104,68);c.fillRect(747,86,104,68)
         c.fillStyle='#fff';c.font='650 52px Manrope,Arial'
-        c.fillText('M1',643,y+139);c.fillText('M2',757,y+139)
+        c.fillText('M1',643,139);c.fillText('M2',757,139)
       }
+      c.restore()
     }
   }
-  landingBoard(c,640)
+  landingBoard(c,platformBoard,640)
 }
 
-export function landingBoard(c:Draw,y=0){
-  stationName(c,y,79,'Helsingin yliopisto','Helsingfors universitet',1536,24)
-  exitBoard(c,y+80,80,['A-G','Kaisaniemenkatu','Kajsaniemigatan',['tram','bus']],'↑',0,1536,62,true)
+export function landingBoard(c:Draw,{width,height}=landingStrip,y=0){
+  const aspect=2*width/height
+  stationName(c,y,79,'Helsingin yliopisto','Helsingfors universitet',1536,aspect)
+  exitBoard(c,y+80,80,['A-G','Kaisaniemenkatu','Kajsaniemigatan',['tram','bus']],'↑',0,1536,1536/aspect,true)
 }
 
 function gallery(c:Draw){

@@ -174,6 +174,10 @@ export function glazedTiles(c:Canvas,y:number){
   c.fillStyle=lamp;c.fillRect(0,y,1024,512)
 }
 
+export const fareDivider=[2.64,.34] as const
+export const bakeryPanel=[1.153,.468] as const
+export const ticketScreen=[.428,.344] as const
+
 export function hallDetails(c:Canvas){
   c.textBaseline='middle'
   c.fillStyle='#d91f20';c.fillRect(0,0,1024,128)
@@ -189,19 +193,31 @@ export function hallDetails(c:Canvas){
   c.fillStyle='#fff';c.textAlign='center';c.font='bold 112px Arial'
   c.fillText('A',987,201,57)
   signSymbol(c,'camera',874,128,73,128)
-  c.fillStyle='#094069';c.fillRect(0,256,1024,256)
-  c.fillStyle='#fff';c.font='bold 82px Arial';c.fillText('Matkustusalue',512,338)
-  c.font='65px Arial';c.fillText('Reseområde',512,439)
-  c.fillStyle='#f9c34e';c.fillRect(0,512,1024,256)
-  c.fillStyle='#392d2b';c.font='bold 70px Arial';c.fillText('LEIPOMO',512,591)
-  c.font='67px Arial';c.fillText('MYYMÄLÄ',512,689)
-  c.fillStyle='#0080b2';c.fillRect(0,768,1024,256)
-  c.fillStyle='#fff';c.font='bold 49px Arial'
-  c.fillText('Liput     Biljetter     Tickets',512,813)
-  for(const [j,l] of ['AB','BC','ABC','ABCD'].entries()){
-    c.fillStyle='#edf8ff';c.fillRect(24+249*j,870,227,126)
-    c.fillStyle='#1f4a66';c.font='bold 65px Arial';c.fillText(l,136+249*j,939)
+  function panel(row:number,[width,height]:readonly [number,number],background:string){
+    const w=252*width/height
+    c.fillStyle=background;c.fillRect(0,row*256,1024,256)
+    c.save()
+    c.translate(512,row*256+2)
+    c.scale(1024/w,1)
+    return w
   }
+  panel(1,fareDivider,'#094069')
+  c.fillStyle='#fff';c.font='bold 98px Arial';c.fillText('Matkustusalue',0,77)
+  c.font='82px Arial';c.fillText('Reseområde',0,179)
+  c.restore()
+  panel(2,bakeryPanel,'#f9c34e')
+  c.fillStyle='#392d2b';c.font='bold 77px Arial';c.fillText('LEIPOMO',0,80)
+  c.font='72px Arial';c.fillText('MYYMÄLÄ',0,181)
+  c.restore()
+  const cell=panel(3,ticketScreen,'#0080b2')/2
+  c.fillStyle='#fff';c.font='bold 34px Arial';c.fillText('Liput',0,24)
+  c.font='27px Arial';c.fillText('Biljetter · Tickets',0,57)
+  for(const [j,label] of ['AB','BC','ABC','ABCD'].entries()){
+    const x=(j%2-.5)*cell,y=118+83*Math.floor(j/2)
+    c.fillStyle='#edf8ff';c.fillRect(x-cell/2+6,y-36,cell-12,73)
+    c.fillStyle='#1f4a66';c.font='bold 43px Arial';c.fillText(label,x,y+3)
+  }
+  c.restore()
   stationName(c,1024,128,'Kulosaari','Brändö',1024,16)
   c.fillStyle='#fff';c.fillRect(0,1152,1024,128)
   for(const [i,[fi,sv]] of [['Svinhufvudintie','Svinhufvudsvägen'],['Kulosaaren puistotie','Brändö parkväg']].entries()){

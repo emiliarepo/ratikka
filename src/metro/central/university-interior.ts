@@ -1,5 +1,5 @@
 import {vilhonkatuCorner,cornerSurfaces} from './university-vilhonkatu.js'
-import {landingBoard,mirrorCeiling} from './university-finishes.js'
+import {landingBoard,landingStrip,mirrorCeiling} from './university-finishes.js'
 import type {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {add,dist,dot,normal,point,sub,unit,type Plan} from '../access/passage.js'
@@ -706,13 +706,15 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   lower.box(throat,3.52,.56,.36,.04,9.12,ink)
   lower.box(beam,2.74,.44,.17,.676,7.92,ink)
   for(const w of [-2.67,3.56])lower.box(beam,3.41,w,.055,.15,.048,steel)
+  const {width:stripWidth,height:stripHeight}=landingStrip
   const strip=textured(1816,160,c=>{
-    landingBoard(c)
+    landingBoard(c,{width:stripWidth*1536/1816,height:stripHeight})
     signSymbol(c,'escapeUp',1539,9,136,140)
     signSymbol(c,'escape',1679,9,136,140)
   })
   const front=(w:number,y:number)=>lp(beam+.094,.44+w,y)
-  strip.quad(front(3.92,2.77),front(-3.92,2.77),front(-3.92,3.389),front(3.92,3.389),white)
+  const edge=stripWidth/2
+  strip.quad(front(edge,2.77),front(-edge,2.77),front(-edge,2.77+stripHeight),front(edge,2.77+stripHeight),white)
   release.push(strip.finish(group))
   for(let i=0;i<8;i++)lower.box(beam-.095,2.784+i*.076,.44,.028,.023,7.84,0x635f59)
   const redSurface=typeof document==='undefined'?undefined:paint(512,512,c=>{
