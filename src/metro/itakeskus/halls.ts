@@ -648,7 +648,6 @@ function wayfinding(group:Group){
     s.face([x+k*.113,z],[-k,0],y+2.33,4.69,.41,x<0?['A B','Bussit','Bussar','↑']:
       [z<10?'C':'D','Tallinnanaukio','Revalsplan','↑'])
   }
-  s.face([105.53,.96],[-1,0],y+2.58,3.01,.429,{letter:'C',fascia:true})
   s.face([104.99,.96],[1,0],y+2.58,3.01,.429,['C','Tallinnanaukio','Revalsplan','↑'])
   s.hanging([99.05,1.52],[-1,0],y,3.45,'platform',['C','Tallinnanaukio','Revalsplan','↑'],4.04)
   s.hanging([99.05,20.06],[-1,0],y,3.45,'platform',['D','Tallinnanaukio','Revalsplan','↑'],3.17)
@@ -718,7 +717,8 @@ function printHall(group:Group){
   return ()=>{dispose();map.dispose()}
 }
 
-export function itisMallSign(c:CanvasRenderingContext2D,h:number,street:boolean){
+export function tallinnanaukioSign(c:CanvasRenderingContext2D,h:number,face:'C'|'D'|'vestibule'){
+  const west=face==='C'
   const cell=h/2
   signSymbol(c,'M',0,0,cell,cell)
   c.save()
@@ -729,19 +729,22 @@ export function itisMallSign(c:CanvasRenderingContext2D,h:number,street:boolean)
   signSymbol(c,'lift',0,cell,cell-1,cell)
   signSymbol(c,'access',cell,cell,cell,cell)
   c.fillStyle='#19273b';c.textAlign='left';c.textBaseline='middle'
-  c.font='bold 33px Arial';c.fillText('Vuosaari / Mellunmäki',2*cell+14,cell*1.27)
-  c.font='32px Arial';c.fillText('Nordsjö / Mellungsbacka',2*cell+14,cell*1.76)
-  if(street){
-    signSymbol(c,'→',1023-2*cell,cell,cell,cell)
+  c.font='bold 33px Arial';c.fillText(west?'Kivenlahti / Tapiola':'Vuosaari / Mellunmäki',2*cell+14,cell*1.27)
+  c.font='32px Arial';c.fillText(west?'Stensvik / Hagalund':'Nordsjö / Mellungsbacka',2*cell+14,cell*1.76)
+  if(face!=='vestibule'){
+    signSymbol(c,west?'↑':'→',1023-2*cell,cell,cell,cell)
     c.fillStyle='#007ac9';c.fillRect(1024-cell,cell,cell,cell)
-    c.fillStyle='white';c.font='bold 53px Arial';c.fillText('D',1024-cell+17,cell*1.55)
+    c.fillStyle='white';c.font='bold 53px Arial';c.fillText(face,1024-cell+17,cell*1.55)
   }
 }
 
 function drawSigns(group:Group){
-  const rows=6,h=144
+  const rows=7,h=144
   const map=paint(1024,rows*h,a=>{
-    itisMallSign(a,h,false)
+    tallinnanaukioSign(a,h,'vestibule')
+    a.save();a.translate(0,h*6)
+    tallinnanaukioSign(a,h,'C')
+    a.restore()
     exitBoard(a,3*h,h,['D','Tallinnanaukio','Revalsplan'],'↑')
     for(const i of [1,2,4,5]){
       const v=i*h,west=i===1||i===4,right=i===2
@@ -759,6 +762,7 @@ function drawSigns(group:Group){
     const from=1-(row+1)/rows+.001
     b.quad(p,q,[q[0],q[1]+h,q[2]],[p[0],p[1]+h,p[2]],0xffffff,undefined,1,1/rows-.002,from)
   }
+  sign([105.53,y+2.58,2.465],[105.53,y+2.58,-.545],6,.429)
   // D at the street remains lettered; the guide repeats the metro name
   // without D on the inward ticket-hall face. Read each side independently.
   const base=y+2.35
