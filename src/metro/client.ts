@@ -230,7 +230,8 @@ export class MetroClient {
     const approaches=this.restrictedNativeMetro?this.points.filter(p=>app.stage.sourceEast?.canEnter(p.entrance)||app.stage.sourceTapiolaHDoor?.entrance===p.entrance||mountedNativeStreetEntry(portals,app.stage.scene,data,p.entrance)):this.points
     app.pages.installMetro(this,app.pages.map.setMetro(data,approaches))
     this.entrances=createEntrances(old,app.settings.quality?'high':'light',(station,entrance)=>
-      this.restrictedNativeMetro||unsupportedD(station,entrance)||portals?.ownsArtwork(station,entrance)===true,(station,entrance,label)=>
+      this.restrictedNativeMetro||unsupportedD(station,entrance)||portals?.ownsArtwork(station,entrance)===true||
+      !!portals?.streetConcourse&&this.marketHallOnly.some(p=>p.entrance===entrance),(station,entrance,label)=>
       hakaniemiAccess(data.week,station,entrance,label)==='market-hall-only',this.fitKeilaA,this.fitAaltoA,this.fitKeilaG,this.fitKeilaF,this.fitAaltoB)
     app.stage.scene.add(this.entrances.group)
     if(app.stage.metroNetwork&&this.defaultService.throughService){
@@ -506,7 +507,7 @@ export class MetroClient {
     stage.frame(0,{})
     return true
   }
-  surface(dt=0){
+  surface(){
     const {app,sign}=this
     const {stage,game:g}=app
     this.entrances.update(stage.camera.position,stage.ctx.night)
@@ -515,7 +516,6 @@ export class MetroClient {
     if(this.aaltoBArt&&p&&Math.hypot(p.x-aaltoBPavement.x,p.z-aaltoBPavement.z)<90)this.aaltoBArt.update(g.clock)
     if(this.keilaFArt&&p&&Math.hypot(p.x-keilaFPavement.x,p.z-keilaFPavement.z)<70)this.keilaFArt.update(g.clock)
     const portals=stage.streetAccess?.portals
-    if(p&&g.walking)portals?.advanceStreetLifts(p,dt)
     const previousStreet=this.streetApproach
     this.streetApproach=portals&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z]:undefined
     if(this.network){

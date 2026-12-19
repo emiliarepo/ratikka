@@ -5,6 +5,7 @@ import * as pub from '../sparakoff/interior.js'
 import * as valmet from '../valmet/interior.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
 import {Separation,drive,spacing,turnbackOccupied} from './separation.js'
+import type {StreetSurface} from './spatial.js'
 import {stepWalker} from './stride.js'
 import {displayService} from './depot.js'
 import {ShiftTracker,type ShiftSummary} from './shift.js'
@@ -39,6 +40,7 @@ export type JourneyInput=DriveInput & WalkInput
 export type JourneyTable=Timetable & TrafficTable
 export interface Pedestrian extends Position,Rider {}
 export interface JourneyGround extends PlatformGround,WalkGround<Pedestrian> {
+  passageSurface?:StreetSurface
   spawn(x:number,z:number,radius:number):Position|null
 }
 
@@ -791,6 +793,7 @@ export class Session{
   }
   stride(dt:number,input:WalkInput){
     if(!this.walker||!this.ground)throw Error('Missing walking surface')
+    this.ground.passageSurface?.advanceStreetLifts?.(this.walker,dt)
     this.meters+=stepWalker(this.walker,this.velocity,input,dt,this.ground)
   }
   advance(real:number,input:JourneyInput={}){
@@ -857,6 +860,7 @@ export class Session{
     }
     const off:OffService={rider:null,rideId:undefined,offset:undefined}
     if(mode==='walk'&&walker&&!isTrainView(view)){
+      if(this.ground?.passageSurface?.canSave?.(walker)===false)return null
       return {...base,...off,mode,view,point:{...walker},manual:null,
         parked:parked?{key:parked.key,number:parked.number,cab:parked.cab.save()}:null}
     }

@@ -1,7 +1,7 @@
 import type { Group,Plane } from 'three'
 import type {Deck,Tile} from '../../core/spatial.js'
 import type { Point,Station } from '../stations/frame.js'
-import { stationStep,type StationContact,type WalkPose } from './walk-surface.js'
+import { advanceWalkSupport,stationStep,type StationContact,type WalkPose } from './walk-surface.js'
 
 // The lateral axis is positive to the right for a visitor looking out.
 // All values are game metres. The plane itself is on the usable apron.
@@ -156,6 +156,7 @@ const portalCell=(x:number,z:number)=>Math.floor(x/32)+':'+Math.floor(z/32)
 export class StreetPortals {
   readonly doors:readonly StreetPortal[]
   readonly components:readonly StreetPortal[]
+  streetConcourse?:Required<Pick<StreetGeometry,'contact'|'streetMove'|'streetSurface'|'fitTile'>>
   private readonly bins=new Map<string,StreetPortal[]>()
   constructor(doors:readonly StreetPortal[],allowed:ReadonlySet<string>,surfaceKeys:ReadonlySet<string>,
     private readonly exitOnly:ReadonlySet<string>=new Set(),
@@ -220,10 +221,21 @@ export class StreetPortals {
       const action=door.contact.interaction?.(at,apply)
       if(action)return action
     }
+    return this.streetConcourse?.contact.interaction?.(at,apply)
+  }
+  canSave(p:WalkPose){
+    return this.streetConcourse?.contact.canSave?.([p.x,p.y,p.z])!==false
   }
   advanceStreetLifts(p:WalkPose,dt:number){
     for(const door of this.nearby(p)){
       if(door.streetLift)door.contact.advanceSupport?.([p.x,p.y,p.z],dt)
+    }
+    const contact=this.streetConcourse?.contact
+    if(!contact)return
+    const drift=advanceWalkSupport(contact,p,dt)
+    if(drift){
+      const to=stationStep(contact,p,p.x+dt*drift.x,p.z+dt*drift.z)
+      if(to)[p.x,p.y,p.z]=to
     }
   }
   pavement(from:Point,x:number,z:number){
@@ -248,7 +260,7 @@ export class StreetPortals {
         owner=floor
       }
     }
-    return owner
+    return owner??this.streetConcourse?.streetMove(from,x,z)
   }
   surface(x:number,z:number,y:number){
     const components=new Set<Group>()
@@ -262,11 +274,13 @@ export class StreetPortals {
         found=surface
       }
     }
-    return found
+    if(found)return found
+    const deck=this.streetConcourse?.streetSurface(x,z,y)
+    if(deck)return {...deck,kind:'metro-access'}
   }
   async fitTile(tile:Tile){
     for(const door of this.components)if(door.fitTile)tile=await door.fitTile(tile)
-    return tile
+    return this.streetConcourse?.fitTile(tile)??tile
   }
   crossing(from:Point,p:WalkPose,entering:boolean,station?:string){
     const hits=this.nearby(p).filter(door=>(!station||door.station===station)&&this.usable(door.entrance,entering)&&
