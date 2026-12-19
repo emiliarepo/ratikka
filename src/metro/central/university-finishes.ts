@@ -46,8 +46,12 @@ function boards(c:Draw){
       }
     }
   }
-  stationName(c,640,79,'Helsingin yliopisto','Helsingfors universitet',1536,24)
-  exitBoard(c,720,80,['A-G','Kaisaniemenkatu','Kajsaniemigatan',['tram','bus']],'↑',0,1536,62,true)
+  landingBoard(c,640)
+}
+
+export function landingBoard(c:Draw,y=0){
+  stationName(c,y,79,'Helsingin yliopisto','Helsingfors universitet',1536,24)
+  exitBoard(c,y+80,80,['A-G','Kaisaniemenkatu','Kajsaniemigatan',['tram','bus']],'↑',0,1536,62,true)
 }
 
 function gallery(c:Draw){
@@ -148,7 +152,10 @@ export function finishes({frame:{world,half,length},maps,group}:PlatformInterior
     const t=(p:Point):Point=>[p[0],p[1]+h,p[2]]
     art.quad(a,b,t(b),t(a),0xffffff,undefined,row===2||row===3?840/1536:1,158/1536,(1377-160*row)/1536)
   }
-  return {grid,screen,art,safetySigns,stone,glass,board,finish(){
+  const mirror=new Batch(world,pictures,undefined,([x,,z])=>[x,z])
+  const vitrine=new Batch(world,maps.stone,undefined,([,y,z])=>[z,y])
+  return {grid,screen,art,safetySigns,stone,glass,mirror,vitrine,board,finish(centre:number){
+    const offset=centre.toFixed(5)
     const slabs=polished(stone,group,dir,`
       vec2 deck = vMapUv * 2.4;
       vec2 hit = vec2(deck.x,abs(deck.y)) + vec2(eyeRay.x,-sign(deck.y)*eyeRay.z)*3.76/max(.08,-eyeRay.y);
@@ -193,22 +200,78 @@ export function finishes({frame:{world,half,length},maps,group}:PlatformInterior
       outgoingLight += .13*ribbon*fascia + vec3(.095)*lamp + vec3(.10,.09,.08)*stone;
       outgoingLight += vec3(.028,.031,.038)*farWall*(1.-mullion) + vec3(.06)*rim+vec3(.11)*strip;
     `)
-    const release=[slabs,panes,...[grid,screen,art,safetySigns].map(b=>b.finish(group))]
+    const silver=polished(mirror,group,dir,`
+      vec2 p = vMapUv-vec2(0.,${offset});
+      vec2 t = fract(p/vec2(.89,.71));
+      vec2 ripple = vec2(sin(29.*p.x+2.5*p.y),sin(19.*p.y+4.*p.x));
+      vec2 bent = .054*(t-.5) + .015*ripple + .019*sin(p*6.+p.yx*3.);
+      vec2 ray = eyeRay.xz/max(eyeRay.y,.02)+bent;
+      vec2 floorAt = p+ray*3.55;
+      float red = (1.-smoothstep(4.5,4.7,floorAt.x))*(1.-smoothstep(4.1,4.3,abs(floorAt.y)));
+      vec3 tint = mix(vec3(.64,.56,.45),vec3(.35,.113,.065),red);
+      vec2 grout = abs(fract(floorAt/.30)-.5);
+      tint *= .90+.096*sin(2.4*floorAt.x)*cos(2.6*floorAt.y)-.07*smoothstep(.45,.5,max(grout.x,grout.y));
+      float side = max(abs(floorAt.y)-12.,max(floorAt.x-14.4,-floorAt.x));
+      tint = mix(tint,vec3(.068,.056,.055)+.009*ripple.y,smoothstep(.0,1.9,side));
+      float bank = (.75-p.x)/(ray.x+.00001);
+      float sideAt = p.y+bank*ray.y;
+      if(bank>0. && bank<3.55 && abs(sideAt)<4.26){
+        float rail = abs(fract((sideAt-.23)/1.44)-.5);
+        tint = mix(vec3(.03,.03,.036),vec3(.41,.36,.32),smoothstep(.31,.44,rail));
+        tint += vec3(.022,.52,.24)*(1.-smoothstep(.006,.026,abs(rail-.29)));
+        tint *= .66+.17*sin(157.*sideAt)+.24*sin(19.*bank);
+        tint = mix(tint,vec3(.09,.08,.07)+.12*sin(32.*sideAt),smoothstep(.14,.26,sideAt));
+        vec2 uv = vec2(.5-sideAt/7.84,1.-(bank-.15)/.63);
+        if(min(uv.x,uv.y)>0. && max(uv.x,uv.y)<1.)
+          tint = texture2D(map,vec2(uv.x,(737.+158.*uv.y)/1536.),.91).rgb*1.35;
+      }
+      float ds = (7.27-p.x)/(ray.x+.00001);
+      float offset = p.y+ds*ray.y;
+      vec2 screen = vec2(.5+(offset-sign(offset)*2.35)/3.88,1.-(ds-.414)/.636);
+      if(ds>.01 && ds<3.55 && min(screen.x,screen.y)>0. && max(screen.x,screen.y)<1.){
+        float row = mix(3.,2.,step(0.,offset));
+        vec2 uv = vec2(.547*screen.x,1.-(160.*row+158.*(1.-screen.y))/1536.);
+        if(ray.x<0.)uv = vec2(1.-screen.x,1.-(640.+158.*(1.-screen.y))/1536.);
+        tint = texture2D(map,uv,1.34).rgb*1.35;
+      }
+      vec2 seam = min(t,1.-t);
+      float joint = min(seam.x,seam.y);
+      float line = 1.-smoothstep(.001,.0035+fwidth(joint),joint);
+      float brightness = .88+.095*sin(floor(p.x/.89)*8.73+floor(p.y/.71)*24.1);
+      outgoingLight = mix(vec3(.016)+tint*brightness,vec3(.32,.29,.26),line*.78);
+    `)
+    const display=polished(vitrine,group,dir,`
+      vec2 gaze = eyeRay.zy/max(.25,eyeRay.x);
+      float col = fract(vMapUv.x/.945);
+      vec2 q = vMapUv-vec2(${offset},0.)+gaze*12.+.09*(col-.5)+.043*sin(7.*vMapUv.xy+4.*vMapUv.yx);
+      vec3 tint = mix(vec3(.47,.43,.36),vec3(.032,.024,.021),smoothstep(.09,.89,q.y));
+      float centre = 1.-smoothstep(3.21,4.41,abs(q.x));
+      float rail = abs(fract((q.x+.37)/1.44)-.5);
+      float eye = smoothstep(.7,1.08,q.y)*(1.-smoothstep(2.56,2.73,q.y));
+      float side = smoothstep(.09,.23,abs(fract(q.x/2.)-.5));
+      float shade = smoothstep(-.07,.1,q.x);
+      float zone = smoothstep(.03,.23,abs(q.x)-.24);
+      float grating = (1.-smoothstep(.023,.16,rail))*.18;
+      tint = mix(tint,vec3(.028,.052,.059)+.078*side,shade*eye*centre);
+      tint += vec3(.16,.15,.13)*eye*zone*grating;
+      tint += vec3(.11)*centre*(1.-smoothstep(.01,.048,rail));
+      tint += vec3(.01,.42,.18)*centre*(1.-smoothstep(.01,.067,rail))*(1.-smoothstep(1.81,2.4,q.y));
+      tint += vec3(.51,.029,.017)*(1.-smoothstep(.13,.25,abs(q.y-2.95)))*centre;
+      tint += vec3(.38)*(1.-smoothstep(.13,.26,abs(q.y-2.48)))*centre;
+      float strip = 1.-smoothstep(.01,.08,abs(vMapUv.y-1.11));
+      outgoingLight = tint*(.89+.027*sin(vMapUv.x*27.+vMapUv.y))+.01*col+strip*.023;
+    `)
+    const release=[slabs,panes,silver,display,...[grid,screen,art,safetySigns].map(b=>b.finish(group))]
     return ()=>{release.forEach(f=>f());for(const m of [mesh,panel,pictures,emergency])m.dispose()}
   }}
 }
 
 export function mirrorCeiling(group:Group,axis:readonly number[],at:(s:number,w:number,h:number)=>Point,
   length:number,sign:number){
-  const label=typeof document==='undefined'?undefined:paint(1024,128,c=>{
-    stationName(c,0,64,'Helsingin yliopisto','Helsingfors universitet')
-    exitBoard(c,64,64,['A–G','Kaisaniemenkatu','Kajsaniemigatan'],'↑')
-  })
+  const label=typeof document==='undefined'?undefined:paint(1536,160,landingBoard)
   const ceiling=new Batch(([s,h,w])=>at(s,w,h),label,undefined,([s,,w])=>[s,w])
-  const l=-3.68,r=4.98,h=3.55
+  const l=-3.68,r=4.98,h=3.546
   ceiling.quad([0,h,l],[length,h,l],[length,h,r],[0,h,r],0xffffff)
-  ceiling.quad([12.95,h,l],[length,h,l],[length,h,-8.4],[12.95,h,-8.4],0xffffff)
-  ceiling.quad([12.95,h,r],[length,h,r],[length,h,21.7],[12.95,h,21.7],0xffffff)
   const done=polished(ceiling,group,[...axis],`
     vec2 p = vMapUv;
     vec2 tile = fract(p/.72);
@@ -221,7 +284,7 @@ export function mirrorCeiling(group:Group,axis:readonly number[],at:(s:number,w:
     wall = min(wall,3.55);
     float bank = -p.x/(ray.x+.00001);
     float red = (1.-step(17.6,foot.x))*(1.-step(4.26,abs(foot.y-.65)));
-    vec3 floorTint = mix(vec3(.57,.48,.4),vec3(.46,.13,.06),red);
+    vec3 floorTint = mix(vec3(.57,.48,.4),vec3(.28,.11,.076),red);
     vec2 spot = abs(fract((foot-vec2(.3,-.42))/vec2(2.4,1.92))-.5);
     floorTint *= 1.-red*(1.-smoothstep(.068,.095,max(spot.x,spot.y)))*.59;
     vec3 tint = mix(vec3(.04,.067,.11),vec3(.35,.34,.33),smoothstep(.1,2.8,wall));

@@ -1,4 +1,4 @@
-import {mirrorCeiling,polished} from './university-finishes.js'
+import {landingBoard,mirrorCeiling,polished} from './university-finishes.js'
 import type {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {add,dist,dot,normal,point,sub,unit,type Plan} from '../access/passage.js'
@@ -445,7 +445,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   for(const [s,id] of [[2.3,1],[9.1,2],[13.2,0]])caseAt(s,id)
   const lp=(s:number,w:number,h:number)=>point(island(s,w),platform+h)
   const mouth=universityBank.mouth,beam=mouth+.75
-  release.push(mirrorCeiling(group,walk,lp,mouth+5.6,beam))
+  release.push(mirrorCeiling(group,walk,lp,mouth+.32,beam))
   const downlight=(s:number,w:number,r:number)=>{
     const rim=(i:number,d:number,h:number)=>lp(s+d*Math.cos(i),w+d*Math.sin(i),h)
     for(let i=0;i<12;i++){
@@ -482,9 +482,10 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   lower.box(mouth,3.52,.56,.36,.04,9.12,ink)
   lower.box(beam,2.74,.44,.17,.676,7.92,ink)
   for(const w of [-2.67,3.56])lower.box(beam,3.41,w,.055,.15,.048,steel)
-  sign.face(island(beam+.094,.44),opposite(walk),platform+3.063,7.84,.32,'name')
-  sign.face(island(beam+.094,2.42),opposite(walk),platform+2.77,3.88,.286,['A C D F G','Kaisaniemenkatu','Kajsaniemigatan','↑'])
-  sign.face(island(beam+.094,-1.5),opposite(walk),platform+2.77,3.96,.286,['B E','Vilhonkatu','Vilhelmsgatan','↑'])
+  const strip=textured(1536,160,landingBoard)
+  const front=(w:number,y:number)=>lp(beam+.094,.44+w,y)
+  strip.quad(front(3.92,2.77),front(-3.92,2.77),front(-3.92,3.389),front(3.92,3.389),white)
+  release.push(strip.finish(group))
   sign.face(island(beam-.1,.44),walk,platform+2.775,7.82,.582,'platform')
   const redSurface=typeof document==='undefined'?undefined:paint(512,512,c=>{
     c.fillStyle='#9e4735';c.fillRect(0,0,512,512)

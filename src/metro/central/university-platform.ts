@@ -171,7 +171,7 @@ function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,bo
   }
 }
 
-function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:PlatformInterior,{screen,grid,board}:Finish){
+function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:PlatformInterior,{screen,grid,board,mirror,vitrine}:Finish){
   const radius=(x:number)=>half(x)-width,box=b.box.bind(b)
   const travel=Math.hypot(bank.landing[0]-bank.to[0],bank.landing[2]-bank.to[2])
   const mouth:Point=[bank.to[0]+(bank.landing[0]-bank.to[0])*bank.mouth/travel,bank.landing[1],
@@ -186,7 +186,17 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
     }
     const p=(x:number,z:number,y:number):Point=>[x,y,k*z]
     const lo=radius(0)
-    tiles.quad(p(0,0,0),p(apron,0,0),p(apron,stop,0),p(0,lo,0),granite,[.98,.61,.6,.85],6,7)
+    for(let i=0;i<12;i++)for(let j=0;j<14;j++){
+      const at=(u:number,v:number)=>p(u*1.2,v*radius(u*1.2)/14,0)
+      const glow=(u:number,v:number)=>{
+        const shadow=Math.hypot(u*1.2-13.3,Math.abs(k*v*1.19-centre)-4.5)
+        return .57+.38*Math.sin(u/12*Math.PI)+.12*Math.cos(u*2.9)*Math.cos(v*3)-.45*Math.exp(-shadow*shadow)
+      }
+      tiles.quad(at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1),0xfff9eb,
+        [glow(i,j),glow(i+1,j),glow(i+1,j+1),glow(i,j+1)],.5,.5)
+    }
+    mirror.quad(p(0,0,3.55),p(apron,0,3.55),p(apron,stop,3.55),p(0,lo,3.55),0xffffff)
+    b.quad(p(0,lo,3.55),p(apron,stop,3.55),p(apron,stop,roof),p(0,lo,roof),0x564f49)
     const edge=(x:number)=>radius(x)
     for(let i=0;i<12;i++){
       const x=apron*i/12,l=apron*(i+1)/12
@@ -213,9 +223,9 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
     const panel=y===.17?tiles:b
     panel.quad([apron,y,-stop],[apron,y,stop],[apron,t,stop],[apron,t,-stop],tone,[.71,.69,1.03,1.04],13,1)
   }
-  for(const x of [-10.8,0,10.8]){
+  for(const x of [3.6,12.4]){
     sign([apron-.018,2.53,x-4.45],[apron-.018,2.53,x+4.45],.31,0)
-    if(x===0){
+    if(x===3.6){
       box(apron-.09,.61,x,.171,1.39,5.67,ink)
       sign([apron-.18,.67,x-2.78],[apron-.18,.67,x+2.78],1.27,boards.diagram)
     }else{
@@ -226,6 +236,47 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
         box(apron-.198,1.57,x+k*.62,.016,.16,.073,cream)
         box(apron-.2,1.46,x+k*.089,.042,.192,.032,steel)
       }
+    }
+  }
+  const mirrorWall=(z:number,y:number):Point=>[apron-.25,y,centre+z]
+  box(apron-.12,.04,centre,.23,3.54,10.5,0xcac1b2)
+  for(const z of [-5.2,-4,-2.8,-1.6,-.4,.8,2,3.2,4.4])
+    box(apron-.236,.04,centre+z,.006,3.46,.014,0x897c70)
+  for(const y of [.01,1.12,2.24,3.36])
+    box(apron-.236,y,centre,.008,.013,10.5,0x978a78)
+  vitrine.quad(mirrorWall(-3.78,.05),mirrorWall(3.78,.05),mirrorWall(3.78,2.81),mirrorWall(-3.78,2.81),0xffffff)
+  for(let i=0;i<9;i++){
+    box(apron-.253,.046,centre-3.78+.945*i,.014,2.77,.013,0x99978f)
+    box(apron-.261,.052,centre-3.776+.945*i,.008,2.74,.005,0xe2ddd5)
+  }
+  for(const t of [.86,2.81])box(apron-.262,t,centre,.03,.046,7.6,0x45413c)
+  for(const side of sides){
+    const x=apron-1.10,z=centre+side*4.29
+    block(x,z,.53)
+    for(let i=0;i<16;i++){
+      const rim=(j:number,y:number,r:number):Point=>[x+r*Math.cos(j*Math.PI/8),y,z+r*Math.sin(j*Math.PI/8)]
+      for(const [a,d,r,tone] of [[.025,.094,.452,ink],[.093,.98,.438,steel],[.98,2.12,.446,cream],[2.12,3.57,.428,steel]]){
+        const l=(j:number)=>tone===cream?1.26:.19+1.12*Math.pow(Math.sin(j*.83),6)+.14*Math.sin(j*.27)
+        b.quad(rim(i,a,r),rim(i+1,a,r),rim(i+1,d,r),rim(i,d,r),tone,[l(i),l(i+1),l(i+1)*1.13,l(i)*1.11])
+      }
+    }
+    const trash=z+side*.69
+    block(x,trash,.43)
+    box(x,.046,trash,.58,1.02,.58,0xe8e6d9)
+    box(x,.043,trash,.583,.08,.583,ink)
+    box(x-.296,.83,trash,.019,.118,.398,ink)
+    box(x-.301,.813,trash,.03,.019,.432,steel)
+    for(let i=0;i<12;i++){
+      const cap=(j:number,k:number):Point=>[x+.29*k,1.065+.278*Math.sin(j*Math.PI/12),trash+.289*Math.cos(j*Math.PI/12)]
+      const glow=.19+1.32*Math.pow(Math.sin(i*.68),6)
+      b.quad(cap(i,-1),cap(i,1),cap(i+1,1),cap(i+1,-1),steel,[glow,glow,.81,.94])
+      for(const k of sides)b.quad(cap(i,k),cap(i+1,k),[x+.29*k,1.065,trash],[x+.29*k,1.065,trash],steel)
+    }
+    for(let i=0;i<3;i++){
+      const icon=(a:number,r:number):Point=>[x-.31,.46+r*Math.sin(a),trash+r*Math.cos(a)]
+      const a=i*Math.PI*2/3-.54
+      b.quad(icon(a,.184),icon(a+.88,.176),icon(a+.88,.083),icon(a,.105),0x00875c)
+      b.quad(icon(a+.78,.215),icon(a+1.45,.141),icon(a+.79,.052),icon(a+.79,.052),0x00875c)
     }
   }
   const lamp=(s:number,z:number,r:number)=>{
@@ -262,12 +313,13 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
     const w=radius(x)-1.5,n=Math.ceil(2*w/2.1)
     for(let i=0;i<=n;i++)block(x,-w+2*w*i/n,1.53)
   }
-  for(let z=-stop+.5;z<stop;z+=.91)block(apron+.51,z,.59)
+  for(let z=-stop+.5;z<stop;z+=.91)block(apron+.21,z,.59)
+  return centre
 }
 
 export function interior(room:PlatformInterior){
   const surface=finishes(room)
   for(const k of sides)track(room,surface,k)
-  crossing(room,surface)
-  return surface.finish()
+  const centre=crossing(room,surface)
+  return surface.finish(centre)
 }
