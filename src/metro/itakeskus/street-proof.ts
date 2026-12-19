@@ -1,10 +1,10 @@
 import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
-import {signSymbol} from '../stations/wayfinding.js'
+import {exitBoard,signSymbol} from '../stations/wayfinding.js'
 import {doors,itisWorld,streetY} from './layout.js'
 import {derivedStreets,streetFaces,streetVerts} from './street-faces.js'
-import {itisMallSign,windowBatch} from './halls.js'
+import {tallinnanaukioSign,windowBatch} from './halls.js'
 
 type Door='A'|'B'|'C'|'D'
 type Face=[number,number,number,number]
@@ -124,8 +124,9 @@ function mallEntrance(b:Batch,x:number,z:number){
 
 function vestibuleSigns(group:Group,x:number,out:number,back:number){
   if(typeof document==='undefined')return ()=>{}
-  const map=paint(1024,1408,p=>{
-    itisMallSign(p,152,true)
+  const height=1696
+  const map=paint(1024,height,p=>{
+    tallinnanaukioSign(p,152,'D')
     p.fillStyle='#fffcf4';p.fillRect(0,152,1024,152)
     signSymbol(p,'M',0,152,152,152)
     signSymbol(p,'→',872,152,152,152)
@@ -144,16 +145,23 @@ function vestibuleSigns(group:Group,x:number,out:number,back:number){
     p.fillStyle='#37454e';p.fillRect(0,896,1024,512)
     p.fillStyle='#faf9ee';p.beginPath();p.arc(512,1152,230,0,Math.PI*2);p.fill()
     wordmark(304,1213,.4)
+    for(const [j,arrow] of (['↑','←'] as const).entries())
+      exitBoard(p,1408+j*144,144,['D','Tallinnanaukio','Revalsplan'],arrow)
   })
   const b=new Batch(itisWorld,map)
   function front(z:number,min:number,max:number,y:number,h:number,top:number,n:number){
     b.quad([max,y,z],[min,y,z],[min,y+h,z],[max,y+h,z],
-      0xffffff,undefined,1,(n-2)/1408,1-(top+n-1)/1408)
+      0xffffff,undefined,1,(n-2)/height,1-(top+n-1)/height)
   }
   front(out-.314,x-2.118,x+2.118,13.499,.509,0,152)
   front(back-.085,x-1.45,x+1.45,13.429,.317,152,152)
   front(out-.284,x-1.72,x+1.72,14.567,2.121,304,592)
   front(out-.195,x+1.153,x+3.307,11.86,1.076,896,512)
+  const y=13.319,z=out+.113,r=x+1.673
+  b.quad([x-1.37,y,z],[x+1.37,y,z],[x+1.37,y+.371,z],[x-1.37,y+.371,z],
+    0xffffff,undefined,1,142/height,145/height)
+  b.quad([r,y,18.64],[r,y,21.37],[r,y+.371,21.37],[r,y+.371,18.64],
+    0xffffff,undefined,1,142/height,1/height)
   const dispose=b.finish(group)
   return ()=>{dispose();map.dispose()}
 }
@@ -180,6 +188,8 @@ function vestibuleShell(group:Group) {
     b.box(w,bottom+.112,z+.032,.068,2.38,.053,0x767f77)
     b.box(seenFromFront+k*1.36,bottom+1.009,z+.038,.244,.041,.065,0x939e96)
   }
+  b.box(x,13.305,z+.078,2.77,.4,.052,0x2d3033)
+  b.box(r-.075,13.305,20.005,.071,.4,2.76,0x2d3033)
   b.box(x,bottom+2.42,z,r-l,.261,.122,0xb32c21)
   b.box(x,bottom+2.55,z-.056,2.93,.094,.035,0xffeee2)
   b.box((l+r)*.5,top-.16,(z+back)*.5,r-l,.151,back-z,0xafaaa0)
