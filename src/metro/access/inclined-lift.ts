@@ -1,5 +1,6 @@
 import {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
+import {glazedLeaf} from './lift-car.js'
 import {servedLift,type LiftFloor,type LiftStop} from './vertical-lift.js'
 import {add,normal,point,type Passage} from './passage.js'
 import type {StationContact} from './walk-surface.js'
@@ -18,6 +19,7 @@ interface Incline {
   first?:LiftFloor
   coveredHead?:number
   glazedSide?:-1|1
+  glazedDoors?:boolean
   middle?:{y:number;side:-1|1;label:string}
 }
 
@@ -82,7 +84,8 @@ export function inclinedLift(spec:Incline){
           const face=(batch:Batch,u:number,v:number,lo:number,hi:number,c:number,lit?:number[])=>
             batch.quad(lining(u,d,lo),lining(v,d,lo),lining(v,d,hi),lining(u,d,hi),c,lit)
           face(shell,a,b,-1.06,.185,0x35373c)
-          face(shell,a,b,ceiling-.19,ceiling+.86,0x302d31)
+          const edge=(s:number):Point=>[s,Math.min(head[1]+ceiling,yAt(s)+ceiling+.86),d]
+          shell.quad(lining(a,d,ceiling-.19),lining(b,d,ceiling-.19),edge(b),edge(a),0x302d31)
           for(let j=0;j<count;j++){
             const l=a+(b-a)*j/count,r=a+(b-a)*(j+1)/count
             face(shell,l,l+.063,.18,ceiling-.19,0x454345,[.45,.65,1.05,.74])
@@ -161,14 +164,20 @@ export function inclinedLift(spec:Incline){
       shell.box(s,h+2.37,0,.12,ceiling-2.37,2*side,base)
       shell.box(s+.059*sign(f),h+2.561,0,.10,.184,2*side,0xbd3023)
       return [-1,1].map(d=>{
-        const fixed=new Group(),moving=new Group(),fixedBox=new Batch(p=>world(...p)),movingBox=new Batch(p=>p)
+        const fixed=new Group(),moving=new Group()
         fixed.name=name+' incline fixed landing shutter';moving.name=name+' incline cabin shutter'
-        fixedBox.box(s+.028*sign(f)+.002*d,h+.010,d*leaf*.5,.033,2.22,leaf+.010,steel)
-        fixedBox.box(s+.047*sign(f)+.002*d,h+.26,d*leaf*.49,.009,1.83,leaf*.68,0x29302f)
-        fixedBox.box(s+.056*sign(f)+.002*d,h+.26,d*leaf*.49,.008,1.81,leaf*.60,0x444e4b)
-        movingBox.box(sign(f)*(carEnd-.041)+.002*d,.010,d*leaf*.5,.032,2.221,leaf+.010,steel)
+        if(spec.glazedDoors){
+          disposers.push(glazedLeaf(fixed,([x,y,z])=>world(s+sign(f)*(.028+z),h+y,x),d,leaf),
+            glazedLeaf(moving,([x,y,z])=>[sign(f)*(carEnd-.041+z),y,x],d,leaf))
+        }else{
+          const fixedBox=new Batch(p=>world(...p)),movingBox=new Batch(p=>p)
+          fixedBox.box(s+.028*sign(f)+.002*d,h+.010,d*leaf*.5,.033,2.22,leaf+.010,steel)
+          fixedBox.box(s+.047*sign(f)+.002*d,h+.26,d*leaf*.49,.009,1.83,leaf*.68,0x29302f)
+          fixedBox.box(s+.056*sign(f)+.002*d,h+.26,d*leaf*.49,.008,1.81,leaf*.60,0x444e4b)
+          movingBox.box(sign(f)*(carEnd-.041)+.002*d,.010,d*leaf*.5,.032,2.221,leaf+.010,steel)
+          disposers.push(fixedBox.finish(fixed),movingBox.finish(moving))
+        }
         group.add(fixed);car.add(moving)
-        disposers.push(fixedBox.finish(fixed),movingBox.finish(moving))
         return {d,fixed,moving}
       })
     })
