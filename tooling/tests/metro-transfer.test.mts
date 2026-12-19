@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict'
-import {test} from 'node:test'
+import {test,type TestContext} from 'node:test'
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {TileReader} from '../web/core/files.js'
+import {cellKey,type Tile} from '../web/core/spatial.js'
+import {CityView} from '../web/view/city.js'
+import {MetroClient} from '../web/metro/client.js'
+import type {MetroJourney,MetroSave} from '../web/metro/journey.js'
 import {tramSession} from './fixtures/tram-session.mjs'
 import {journeyCommand} from '../web/ui/journey-command.js'
 import {metroGuidance} from '../web/ui/guidance.js'
@@ -12,7 +19,46 @@ import {M300_DOORS} from '../web/metro/m300/index.js'
 import type {Plan} from '../web/metro/access/passage.js'
 import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 
-test('Walk through A, use an open door, drive one stop and walk out of A in both directions',{skip:!geometryDir},async()=>{
+async function retryOnBoard(t:TestContext,journey:MetroJourney,ride:MetroSave){
+  assert(ride.train?.door!==undefined)
+  const before=JSON.stringify(ride),game=tramSession('walk')
+  const {x,z}=journey.service.routes[ride.direction].pose(ride.train.s),key=cellKey(x,z)
+  const tile=readFileSync(join(geometryDir!,'tiles',key+'.rc'))
+  let reads=0,plays=0
+  t.mock.method(globalThis,'fetch',async(url:URL)=>{
+    assert(url.pathname.endsWith('/tiles/'+key+'.rc'))
+    return ++reads===1?new Response(null,{status:503}):new Response(tile)
+  })
+  const errors=t.mock.method(console,'error',()=>{})
+  const active=new Map<string,{tile:Tile;level:number}>()
+  const view:CityView=Object.assign(Object.create(CityView.prototype),{
+    ground:{keys:new Set([key])},quality:0,reader:new TileReader(),generation:0,
+    failed:new Set(),active,pending:new Map(),loaded:new Map(),
+    terminus:{prepare(){}},university:{prepare(){}},terrain:{cull(){}},
+    horizon:{update(){},pump(){},flush(){}},
+    make(tile:Tile,level:number){active.set(tile.key,{tile,level})},
+  })
+  const stage={routes:game.routes,sound:{context(){}},prepareEmergence:view.prepare.bind(view)}
+  const client:MetroClient=Object.assign(Object.create(MetroClient.prototype),{
+    app:{stage,game,play(){plays++}},network:{journey,reset(){}},sign:{hidden:false},
+  })
+  await assert.rejects(client.continueJourney(ride),/Missing city tiles/)
+  assert.match(String(errors.mock.calls[0]?.arguments[1]),/503/)
+  assert.equal(plays,0)
+  assert.equal(client.world,undefined)
+  view.select(x,z)
+  assert.equal(reads,1)
+  assert.equal(JSON.stringify(ride),before)
+  assert(!await client.continueJourney({...ride,train:{...ride.train,runId:'removed'}}))
+  assert.equal(reads,1)
+  assert(await client.continueJourney(ride))
+  assert.equal(reads,2)
+  assert.equal(plays,1)
+  assert.equal(JSON.stringify(ride),before)
+  assert.deepEqual(JSON.parse(JSON.stringify(journey.checkpoint(game))),ride)
+}
+
+test('Walk through A, use an open door, drive one stop and walk out of A in both directions',{skip:!geometryDir},async t=>{
   const world=geometry(['-35_-9','-37_-9','-36_-9','-37_-10','-36_-10','-34_-3','-34_-4'])
   const {data,ground,service}=world
   const [campus,keila]=data.stations.slice(1,3)
@@ -53,6 +99,8 @@ test('Walk through A, use an open door, drive one stop and walk out of A in both
     city.startOnFoot(j.clock,j.person)
     const ride=j.checkpoint(city)
     assert(ride?.surface&&isSessionSave(ride.surface,city.routes))
+    await t.test(`Retry the same onboard save after a tile failure at ${j.station.fi}, ${hz} Hz`,child=>
+      retryOnBoard(child,start(entry,.28,dir).j,JSON.parse(JSON.stringify(ride))))
     j=g.resume()
     city.startOnFoot(j.clock,j.person,ride.surface)
     assert.equal(city.walker,j.person)

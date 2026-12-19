@@ -785,7 +785,12 @@ export class MetroClient {
       if(save.eastAccess||save.itisA||save.siiliA||save.kalaA||save.lauttis)return false
       if(save.surface&&(!isSessionSave(save.surface,this.app.stage.routes)||save.surface.mode!=='walk'||save.surface.time!==save.time))return false
       if(!this.network.journey.restore(save,true))return false
-      await this.preparePosition(this.network)
+      try{
+        await this.preparePosition(this.network)
+      }catch(error){
+        this.network.journey.leaveControl()
+        throw error
+      }
       this.occupy(this.network,false,save.surface)
       return true
     }
