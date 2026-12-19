@@ -16,7 +16,7 @@ function mockService():MetroService{
   const stations=[mockStation('S0',0),mockStation('S1',600),mockStation('S2',1200)]
   const stops=stations.map((st,i)=>({s:i*600,side:'left' as const,station:st.id}))
   const run={
-    id:'r1',order:0,
+    id:'r1',order:0,first:0,last:2,stopCount:3,
     trip:{line:'M1' as const,fi:'S2',sv:'S2'},
     calls:[{arrive:43180,depart:43200},{arrive:43260,depart:43280},{arrive:43340,depart:43360}],
   }
