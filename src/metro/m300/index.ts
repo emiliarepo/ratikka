@@ -1,8 +1,10 @@
+import {buildClassicCar} from '../classic/index.js';
+import {stockGeometry,type MetroStock} from '../stock.js';
 import * as T from 'three';
 import { buildDesk, type DeskState } from './desk.js';
 import { buildCar, buildGangway, finishes, saloonLighting } from './model.js';
 
-import {M300_DOORS,M300_FLOOR,M300_WIDTH,m300CarCentres,m300CarFrame,m300Side,type M300Pose,type M300Rail,type M300Side} from './geometry.js';
+import {M300_FLOOR,M300_WIDTH,m300CarFrame,m300Side,type M300Pose,type M300Rail,type M300Side} from './geometry.js';
 export {M300_LENGTH,M300_WIDTH,M300_FLOOR,M300_DOOR_WIDTH,M300_DOORS,type M300Pose,type M300Side} from './geometry.js';
 interface Options {
   detail?: 'near' | 'far';
@@ -12,22 +14,33 @@ interface Options {
 }
 
 
+export function createM300(options:Options={}) {
+  return createMetroTrain({...options, stock:'M300'});
+}
+
 // Local +X is right and -Z points towards the leading cab.
-export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv = 'Stensvik' }: Options = {}) {
+export function createMetroTrain({stock='M300', detail = 'near', line = 'M1', fi = 'Kivenlahti', sv = 'Stensvik' }: Options & {stock?:MetroStock} = {}) {
   const group = new T.Group();
-  group.name = 'M300';
+  group.name = stock;
+  const geometry=stockGeometry(stock),{cab}=geometry;
   const near = detail === 'near';
-  const { materials, map, setDestination } = finishes(near);
+  const { materials, map, setDestination } = finishes(near,stock);
   setDestination(line, fi, sv);
-  const cars = m300CarCentres.map((centre, i) => {
-    const doors = M300_DOORS.slice(i * 3, i * 3 + 3).map((s) => centre - s);
-    const car = buildCar(materials, near, i === 0 ? 1 : i === 3 ? -1 : 0, doors);
+  const cars = geometry.centres.map((centre, i) => {
+    const doors = geometry.doors.slice(i * 3, i * 3 + 3).map((s) => centre - s);
+    const car = stock!=='M300' ? buildClassicCar(stock,materials,near,i,doors) : buildCar(materials, near, i === 0 ? 1 : i === 3 ? -1 : 0, doors);
     group.add(car.body);
     return { ...car, centre, doors };
   });
-  const link = buildGangway(materials, near);
-  const links = [link, link.clone(), link.clone()];
-  group.add(...links);
+  const links = new Map<number,T.Group>();
+  if (stock!=='M100') {
+    const link=buildGangway(materials,near);
+    if(stock==='M200')link.scale.z=1.26;
+    links.set(0,link);
+    if(stock==='M300')links.set(1,link.clone());
+    links.set(2,link.clone());
+    group.add(...links.values());
+  }
   const forward = new T.Vector3(),
     right = new T.Vector3(),
     up = new T.Vector3(),
@@ -37,7 +50,7 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
     leadingS = s + cars[3].centre;
     const open = T.MathUtils.clamp(doorOpenness, 0, 1);
     for (const car of cars) {
-      m300CarFrame(route, s, car.centre, car.body.position, forward, right, up);
+      m300CarFrame(route, s, car.centre, car.body.position, forward, right, up,geometry.bogie);
       car.body.quaternion.setFromRotationMatrix(axes.makeBasis(right, up, forward.negate()));
       car.open(side === 'left' ? open : 0, side === 'right' ? open : 0);
     }
@@ -45,11 +58,11 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
       const a = cars[i].body,
         b = cars[i + 1].body;
       right
-        .set(0, 0, i === 0 ? -11 : -11.055)
+        .set(0, 0, stock==='M200'||i === 0 ? -11 : -11.055)
         .applyQuaternion(a.quaternion)
         .add(a.position);
       forward
-        .set(0, 0, i === 2 ? 11 : 11.055)
+        .set(0, 0, stock==='M200'||i === 2 ? 11 : 11.055)
         .applyQuaternion(b.quaternion)
         .add(b.position);
       joint.position.lerpVectors(right, forward, 0.5);
@@ -78,14 +91,14 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
     return sample(cars.length - 1);
   }
   function door(index: number, side: M300Side) {
-    if (!Number.isInteger(index) || index < 0 || index >= M300_DOORS.length) throw new RangeError('M300 door index');
+    if (!Number.isInteger(index) || index < 0 || index >= geometry.doors.length) throw new RangeError(stock+' door index');
     const i = Math.floor(index / 3);
     return point(i, (m300Side(side) * M300_WIDTH) / 2, M300_FLOOR, cars[i].doors[index % 3]);
   }
   let instruments: ReturnType<typeof buildDesk> | undefined;
   function desk(state: DeskState) {
     if (!near) return;
-    instruments ??= buildDesk(cars[3].body, materials);
+    instruments ??= buildDesk(cars[3].body, materials,stock);
     instruments.update(state);
   }
   let lighting: ReturnType<typeof saloonLighting> | undefined;
@@ -108,7 +121,7 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
     group.clear();
   }
   return {
-    group,
+    group,geometry,
     leadCab:cars[3].partition?{car:cars[3].body,partition:cars[3].partition}:undefined,
     update,
     setDestination,
@@ -116,13 +129,13 @@ export function createM300({ detail = 'near', line = 'M1', fi = 'Kivenlahti', sv
     door,
     aisleEye,
     passengerDoorEye(index: number) {
-      if (!Number.isInteger(index) || index < 0 || index >= M300_DOORS.length) throw new RangeError('M300 door index');
+      if (!Number.isInteger(index) || index < 0 || index >= geometry.doors.length) throw new RangeError(stock+' door index');
       const car = Math.floor(index / 3);
       return point(car, 0, M300_FLOOR + 1.58, cars[car].doors[index % 3]);
     },
     desk,
     dispose,
-    cab: () => point(3, 0, 2.52, -9.36),
-    seat: (side: M300Side = 'right') => point(3, m300Side(side) * 1.17, 2.31, 5.55),
+    cab: () => point(3,cab.cabX,cab.cabY,cab.cabZ),
+    seat: (side: M300Side = 'right') => point(3, m300Side(side) * (stock==='M300'?1.17:1.2), 2.31, stock==='M300'?5.55:5.34),
   };
 }
