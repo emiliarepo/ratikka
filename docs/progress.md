@@ -477,3 +477,19 @@ The first expansion step covers all eight remaining western stations and both th
 The first street frame after Keilaniemi uploaded 3,234 buffers in one profiled draw. The enclosed ride now submits the street into a one-pixel scissor every twelfth frame before drawing the tunnel. This uses the normal render target and leaves the street shadows and postprocessing off during warmup.
 
 To check the transition, ride Monday's eastbound M2 from Keilaniemi at 08:08 in cab view through Koivusaari arrival. Record every animation frame, including the tunnel and 08:11:18 approach, at 1× and 4×. In one local Chromium run per speed on an M1 Max at 1280×720 with the pinned city, peak gaps fell from 183.4 to 83.3 ms at 1× and from 416.6 to 66.7 ms at 4×. Lazy tunnel construction alone peaked at 83.5 and 66.7 ms. The fixed 4× ride averaged 110 draws per enclosed frame against 939 with lazy construction alone. These checks cover one desktop and route.
+
+### Full-city audit after the shared surface repair, 20 December
+
+The merged client at `188d0d44` passed the build, typecheck and [city audit](city-quality.md) against the pinned 3,632-tile city. All 6,812 seams and 396 Tripla support and clearance samples passed. The audit flagged 2,524 wall candidates and 336 path candidates for review. These counts do not establish defects or improvement over an earlier city. There was no comparison report.
+
+### Aalto roof and startup checks, 20 December
+
+[The Aalto roof repair](https://github.com/emiliarepo/ratikka/pull/376) merged. In software WebGL with a pale background, all four views across both tracks and both platform ends showed zero gap pixels after the repair. Train clearance remained open through 4.84 m above rail.
+
+The owner prioritised overall performance before further expansion. In five alternating local Chromium runs per build, [on-demand bore construction](https://github.com/emiliarepo/ratikka/pull/378) reduced the median longest title frame gap from 4.52 to 1.05 seconds. Metro launch to the fourth interactive frame took 2.74 seconds versus 2.69 previously. These results isolate tunnel construction. Measure the combined release separately.
+
+### Metro animation during tram trips, 20 December
+
+Local Line 12 cab checks counted escalator instance writes over five frames after two seconds of driving from stop index 3 at noon. With the same 3,632-tile city and Metro metadata, both 15 and 60 Hz gave 8,218 writes per frame on `fecb0c47` and 7,729 with the eastern hall guard on `192f2aba`. Skipping off-camera treads reduced that to 414 on 12-0 and 5,454 on 12-1. Keilaniemi stayed inside the 12-1 camera frustum. Reflection redraws and walking still update all portal treads. These CPU counts exclude rendering and do not establish a frame-rate gain.
+
+Run the mapped bank and eastern rooms tests to compare the first visible tread positions with an unconditional update at the same clock.

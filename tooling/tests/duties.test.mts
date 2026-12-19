@@ -17,6 +17,20 @@ interface JourneyTimes {date: string; trip_id: string; departures: number[]; arr
 const gap=(p: Position,q: Position)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)
 const lengths=[8.8,5.15,6.1,5.15,8.8]
 
+test('simultaneous berth visits take the lowest UID, then the newest equivalent UID',()=>{
+  const week='2026-12-07',routes: Routes={}
+  for(const key of ['3-0','2-0']){
+    routes[key]=new Route(key,{line:key[0],length:140,first:20,last:120,
+      points:Array.from({length:141},(_,x): Point=>[x,0,0]),speed:Array(141).fill(30),
+      stops:[{s:20,side:1,code:'shared'},{s:120,side:1,code:key}]})
+  }
+  const trip=(trip_id:string)=>({date:week,trip_id,departures:[20000,20026],arrivals:[20000,20026]})
+  // Canonically equivalent spellings compare equal but identify distinct trips.
+  const table=new DutyTable(routes,{week,routes:{'3-0':[trip('third')],'2-0':[trip('ä'),trip('a\u0308')]}},{})
+  const visits=Array.from(table.byId.values()).sort((a,b)=>a.arrive[0]-b.arrive[0])
+  assert.deepEqual(visits.map(r=>[r.id,r.arrive[0]]),[['a\u0308',19971],['ä',20022],['third',20069]])
+})
+
 test('a shared through berth keeps recovery time at the platform',()=>{
   const keys=['2-1','3-0'],week='2026-12-07'
   const routes: Routes={},source: {week: string; routes: Record<string,JourneyTimes[]>}={week,routes:{}}

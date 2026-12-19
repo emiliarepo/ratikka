@@ -1,3 +1,4 @@
+import {InstancedMesh} from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {geometry,geometryDir,walkingNetwork,withStationCanvas} from './fixtures/metro-geometry.mjs'
@@ -52,5 +53,26 @@ test('one continuous walk can use another door, lift or bank in each eastern sta
     b.walk([at(9.64,-1.45),at(8.4,-1.45),11,at(8.4,.72),at(-2.65,.16),at(19,.74),at(27,2.056),
       at(42.3,2.056),at(45,.976),at(48.5,.976)])
     assert.deepEqual(b.crossings,['in B','out A'])
+  }finally{atlas.dispose()}
+})
+
+test('street animation skips hidden eastern halls and resumes on the first frame at each station',async()=>{
+  const {fit}=await publishedEastDock()
+  const atlas=withStationCanvas(()=>easternAccessScene('light',fit,true,true))
+  try{
+    const steps:InstancedMesh[]=[]
+    atlas.group.traverse(o=>{if(o instanceof InstancedMesh)steps.push(o)})
+    assert.ok(steps.length)
+    let time=100
+    for(const [x,z] of [[7300,-4488],[5425,-3917],[4690,-2760]]){
+      const versions=steps.map(o=>o.instanceMatrix.version)
+      atlas.updateStreet({x:0,y:8,z:0},time)
+      assert.deepEqual(steps.map(o=>o.instanceMatrix.version),versions)
+      time+=17.35
+      atlas.updateStreet({x,y:8,z},time)
+      const first=steps.map(o=>o.instanceMatrix.array.slice())
+      atlas.animate(time)
+      assert.deepEqual(first,steps.map(o=>o.instanceMatrix.array))
+    }
   }finally{atlas.dispose()}
 })
