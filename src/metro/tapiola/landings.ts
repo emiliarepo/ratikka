@@ -6,10 +6,14 @@ import {publicLifts,publicDoors} from './public-plan.js'
 
 const metal=0x9ca5aa,ink=0x32353a
 
-export function liftSurrounds(solid:Batch,labels:Batch){
+export function liftSurrounds(solid:Batch,labels:Batch,ceiling:Batch){
   for(const {cx,cz,levels:[top,bottom],yaw,width,depth,upperSide,stops,intermediate} of publicLifts){
     const u:Plan=[Math.cos(yaw),-Math.sin(yaw)]
     const p=(x:number,y:number,d:number)=>point(add(add([cx,cz],u,x),normal(u),d),y)
+    const back=-(depth+.07)*upperSide,r=width+.095
+    const cap=(u:number,v:number)=>p(u*r,top+3.46,back*v)
+    ceiling.quad(cap(-1,-1),cap(1,-1),cap(1,1),cap(-1,1),0xffffff)
+    solid.quad(p(-r,top,back),p(r,top,back),cap(1,1),cap(-1,1),metal,[.44,.59,1,.76])
     for(const k of [-1,1]){
       const wall=(a:number,b:number,y:number,z:number,tint:number,light:number[])=>{
         const x=k*(width+.095)
@@ -55,6 +59,12 @@ export function liftSurrounds(solid:Batch,labels:Batch){
         solid.quad(p(left,h-.03,z),p(right,h-.03,z),p(right,h+.351,z),p(left,h+.351,z),ink)
       }
       const d=(depth+.133)*k
+      if(top>=0){
+        solid.quad(p(-1.09,y+2.8,d),p(1.09,y+2.8,d),p(1.09,y+3.46,d),p(-1.09,y+3.46,d),metal,[.44,.55,.72,.69])
+        if(y===top)for(const edge of [-1.085,1.085]){
+          solid.quad(p(edge,y+2.46,-depth),p(edge,y+2.46,depth),p(edge,y+3.46,depth),p(edge,y+3.46,-depth),metal)
+        }
+      }
       for(const s of [-1,1]){
         const a=.837*s,b=.998*s
         solid.quad(p(a,y,d),p(b,y,d),p(b,y+2.31,d),p(a,y+2.31,d),metal,[.39,.89,.97,.51])
@@ -95,6 +105,15 @@ export function vestibules(solid:Batch,glass:Batch){
 }
 
 export function streetRails(solid:Batch,screen:Batch){
+  for(const {corners} of approaches){
+    solid.quad(...corners,0xbcb9ac,[.7,.74,.98,.91])
+    const [l,r,u,v]=corners
+    for(const [a,b] of [[l,v],[r,u],[u,v]]){
+      const curb=a===u?0:.28
+      solid.quad([a[0],a[1]+curb,a[2]], [b[0],b[1]+curb,b[2]],
+        [b[0],b[1]-.43,b[2]],[a[0],a[1]-.43,a[2]],0x625e5a)
+    }
+  }
   for(const {label,deck,steps} of approaches)for(const path of [deck,steps]){
     const bridge=label==='B'&&path===deck
     const p=(s:number,v:number,h:number)=>point(sample(path,s,v),path.y+s*path.rise+h)
@@ -108,9 +127,18 @@ export function streetRails(solid:Batch,screen:Batch){
         const a=j/n,b=(j+1)/n,end=b-.011/path.len
         panel(a,end,.13,1.08,k,bridge?0x485752:0x939b95,[.51,.49,.93,.95])
         panel(end,b,.13,1.08,k,ink,[.4,.4,.6,.6])
+        if(steps.rise>0){
+          const top=(t:number)=>1.08+Math.min(1.85,steps.rise*(path===deck?1:1-t))
+          solid.quad(p(a,k,1.08),p(b,k,1.08),p(b,k,top(b)),p(a,k,top(a)),
+            0xd8d7d0,[.48,.5,.92,.89])
+          solid.quad(p(a,k,top(a)),p(b,k,top(b)),p(b,k+inner,top(b)+.055),p(a,k+inner,top(a)+.055),metal)
+          solid.quad(p(end,k+inner*.1,1.08),p(b,k+inner*.1,1.08),p(b,k+inner*.1,top(b)),p(end,k+inner*.1,top(end)),metal)
+        }
         if(bridge){
           screen.quad(p(a,k,1.08),p(b,k,1.08),p(b,k,2.964),p(a,k,2.964),
             0x54a34d,[1.55,1.52,.62,.56],4,6)
+          screen.quad(p(a,k-inner,.13),p(b,k-inner,.13),p(b,k-inner,2.964),p(a,k-inner,2.964),
+            0xf6f7f2,[1,1,1.29,1.29],4,9)
           panel(end,b,1.08,2.964,k+inner*.1,ink,[.9,.9,.42,.42])
           const [x,y,z]=p(a,k+inner,0)
           solid.box(x,y,z,.054,1.033,.054,metal)

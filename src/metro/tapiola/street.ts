@@ -1,31 +1,49 @@
 import type {Tile} from '../../core/spatial.js'
 import {cutStreetShell} from '../access/shell-opening.js'
 import {footprint} from '../access/footprint.js'
-import {add,inPassage,passage,passageFloor,point,section,unit,type Plan} from '../access/passage.js'
+import {add,dist,dot,inPassage,normal,passage,passageFloor,point,sample,section,sub,unit,type Plan} from '../access/passage.js'
 import type {Point} from '../stations/frame.js'
 import {outside,publicDoors,publicLifts,publicPlan} from './public-plan.js'
 
-const pavement:Record<string,Point>={
-  A:[-7957.26,8.84,-606.54],B:[-7965,7.72,-573.82],
-  C:[-7787,4.33,-647],D:[-7861,12.12,-660],E:[-7978,6,-549],
-  F:[-7970,6.2,-525],G:[-7831.52,1.6,-546.073],I:[-7972,5.1,-518],
+const pavement:Record<string,[foot:Point,left:number,right:number]>={
+  A:[[-7957.26,8.84,-606.54],9.12,8.75],B:[[-7965,7.72,-573.82],7.6,7.42],
+  C:[[-7787,4.33,-647],4.3,4.5],D:[[-7861,12.12,-660],11.71,12.49],
+  E:[[-7978,5.96,-549],5.92,5.94],F:[[-7969.3,6.18,-524.05],6.17,6],
+  G:[[-7831.52,1.63,-546.073],1.71,1.85],I:[[-7972,5.1,-518],5.53,4.92],
 }
 export const approaches=publicDoors.filter(d=>d.label!=='H').map(({threshold,label})=>{
-  const [x,y,z]=outside(threshold,label==='B'?8.95:2.4),[a,h,b]=pavement[label],u:Plan=[x,z],v:Plan=[a,b]
-  const axis=unit(u,v),normal:Plan=[Math.sin(threshold.outward),-Math.cos(threshold.outward)]
+  const [x,y,z]=outside(threshold,label==='B'?8.95:2.4),[[a,h,b],left,right]=pavement[label],u:Plan=[x,z],v:Plan=[a,b]
+  const axis=unit(u,v),outward:Plan=[Math.sin(threshold.outward),-Math.cos(threshold.outward)]
   const q:Plan=[threshold.point[0],threshold.point[2]]
-  const deck=passage(section(q,normal,1.56),section(u,axis,1.56),y,y,{kind:'street'})
-  const steps=passage(section(u,axis,1.56),section(v,axis,1.56),y,h)
-  return {label,deck,steps,streetStart:point(add(v,axis,-.12),h),streetStartBearing:Math.atan2(-axis[0],axis[1])}
+  const deck=passage(section(q,outward,1.56),section(u,axis,1.56),y,y,{kind:'street'})
+  const foot=section(v,axis,1.56),end=section(add(v,axis,1.2),axis,1.56)
+  const steps=passage(section(u,axis,1.56),foot,y,h)
+  const landing=passage(foot,end,h,h,{kind:'street'})
+  const corners=[point(foot[0],h),point(foot[1],h),point(end[1],right),point(end[0],left)] as const
+  const level=(p:Plan)=>{
+    const delta=sub(p,v),t=dot(delta,axis)/landing.len
+    const w=.5-dot(delta,normal(axis))/landing.laneWidth
+    return h+(right-h)*Math.min(t,w)+(left-h)*Math.max(0,t-w)
+  }
+  const start=sample(landing,.38,.5)
+  return {label,deck,steps,landing,corners,level,streetStart:point(start,level(start)),streetStartBearing:Math.atan2(-axis[0],axis[1])}
 })
+function nearRail(p:Plan,a:Plan,b:Plan){
+  const axis=sub(b,a)
+  const t=Math.max(0,Math.min(1,dot(sub(p,a),axis)/dot(axis,axis)))
+  return dist(p,add(a,axis,t))<.29
+}
 export function streetSurface(x:number,z:number,y:number){
-  for(const {deck,steps} of approaches){
+  for(const {deck,steps,landing,level} of approaches){
     const p:Plan=[x,z]
-    const path=inPassage(deck,p)?deck:inPassage(steps,p)?steps:undefined
+    const path=inPassage(deck,p)?deck:inPassage(steps,p)?steps:inPassage(landing,p)?landing:undefined
     if(!path)continue
-    const h=passageFloor(path,p)
+    const [a,b,c,d]=path.poly
+    const blocked=path!==landing&&(nearRail(p,a,d)||nearRail(p,b,c))
+    const t=dot(sub(p,path.start),path.axis)/path.len
+    const h=path===landing?level(p):passageFloor(path,sample(path,t,.5))
     if(h!==undefined&&(!Number.isFinite(y)||Math.abs(y-h)<.38))
-      return {x,y:h,z,kind:'ainoa',blocked:false,object:path}
+      return {x,y:h,z,kind:'ainoa',blocked,object:path}
   }
 }
 
@@ -39,6 +57,10 @@ function volumes(){
     }))
   for(const {deck,steps} of approaches)for(const {poly,y,rise} of [deck,steps])
     strips.push({vertices:[...poly],y:[Math.min(y,y+rise)-.08,Math.max(y,y+rise)+2.96]})
+  for(const {landing,corners} of approaches){
+    const levels=corners.map(p=>p[1])
+    strips.push({vertices:[...landing.poly],y:[Math.min(...levels)-.2,Math.max(...levels)+.2]})
+  }
   for(const {cx,cz,levels} of publicLifts)if(levels[0]>=1&&cx!==publicLifts[0].cx)
     strips.push({vertices:[[cx-1,cz-1.2],[cx+1,cz-1.2],[cx+1,cz+1.2],[cx-1,cz+1.2]],y:[levels[1],levels[0]+2.5]})
   for(const {low:[a,y,b],high:[x,h,z]} of banks)if(h>=1){
