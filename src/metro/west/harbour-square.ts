@@ -1,19 +1,63 @@
 import {Batch,type Point} from '../stations/frame.js'
 import type {PlatformInterior} from '../stations/interior.js'
+import {Mesh,MeshBasicMaterial} from 'three'
+import {floorView} from './harbour-ceramic.js'
 
 const navy=0x101324,pale=0xfff8ea,bronze=0xad9973
+const pitchX=5.49,pitchZ=4.63,pendantHeight=4.14
+
+function glaze(floor:MeshBasicMaterial,axis:number[],origin:number[],size:number[]){
+  floor.onBeforeCompile=shader=>{
+    shader.uniforms.deckAxis={value:axis}
+    shader.uniforms.seat={value:origin}
+    shader.uniforms.deckSize={value:size}
+    shader.uniforms.lampGrid={value:[pitchX,pitchZ,pendantHeight]}
+    shader.vertexShader=floorView(shader.vertexShader)
+    shader.fragmentShader='uniform vec2 seat; uniform vec3 deckSize,lampGrid; varying vec3 eyeRay;\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+      float grain = texture2D(map,vMapUv).g;
+      vec2 deck = vMapUv*2.4;
+      vec2 ray = eyeRay.xz / max(.05,-eyeRay.y);
+      vec2 hit = deck + ray*lampGrid.z + (grain-.91)*vec2(.55,.3);
+      vec2 lamp = clamp(floor(hit/lampGrid.xy+.5),vec2(-1.),vec2(1.,2.));
+      vec2 d = hit-lamp*lampGrid.xy;
+      float blur = .18+.14*length(ray);
+      float pool = 1.-smoothstep(.06,blur+.26,length(d));
+      vec2 raft = abs(deck+ray*5.45);
+      float centre = 1.-smoothstep(1.38,1.96,max(raft.x,raft.y));
+      vec2 tray = deck+seat+ray*3.74;
+      float margin = mix(deckSize.y,deckSize.z,tray.x/deckSize.x)-abs(tray.y);
+      float lamps = abs(abs(margin-2.46)-1.81);
+      float inRoom = smoothstep(0.,2.,min(tray.x,deckSize.x-tray.x));
+      float strip = inRoom*(1.-smoothstep(.06,.41+blur*.66,lamps));
+      vec2 board = abs(deck+ray*3.24+vec2(13.13,0.));
+      float panel = 1.-smoothstep(.5,1.53,max(board.x,board.y*.27));
+      float gloss = (.19+.21*(1.-abs(normalize(eyeRay).y)))*grain*grain;
+      vec2 cove = deck+ray*2.08+vec2(8.44,0.);
+      float side = abs(cove.y);
+      float glass = (1.-smoothstep(.15,.83,abs(cove.x+.16*(side-5.8)*(side-5.8))))*
+        smoothstep(2.6,4.,side)*(1.-smoothstep(7.5,8.7,side));
+      vec3 direct = vec3(.87,.93,1.)*(strip*.41+pool*.62*step(.5,length(lamp)));
+      outgoingLight += gloss*(direct+vec3(1.,.87,.63)*centre*.38+vec3(1.,.5,.4)*panel+glass*.94);
+      #include <opaque_fragment>
+      `)
+  }
+}
+
 export function square({frame:{world,length,half},group,solid,block,maps,high}:PlatformInterior,x:number,z:number){
   const floor=new Batch(world,maps.floor,undefined,([a,,b])=>[(a-x)/2.4,(b-z)/2.4])
   const falloff=(d:number,s:number)=>Math.exp(-(d*d)/(s*s))
   const glow=([a,,b]:Point)=>{
     const dx=a-x,dz=b-z,d=Math.hypot(dx,dz),v=half(a)-Math.abs(b)
-    const lamp=falloff(v-1.6,1.96)+.62*falloff(v-4.1,.94)
-    const piazza=falloff(dx,9)
+    const lamp=falloff(v-1.6,1.82)+.56*falloff(v-3.7,1.04)
+    const piazza=falloff(dx,9.7)
     const glass=falloff(dx+8.8,2.4)*falloff(Math.abs(dz)-5,2.8)
     const glint=falloff(Math.abs(dz)-.95,.38)+.56*falloff(Math.abs(dz)-2.5,.4)
-    const light=.395+(.39+.11*Math.cos(a*2.1))*lamp+piazza*(.32+.076*Math.cos(b*2.5))+
-      .03*Math.cos(b+a)+glass*.42+glint*falloff(dx+6.6,4)*.36
-    return light*(1-.64*falloff(Math.max(0,d-1.23),.31))*(1-.58*falloff(v-4.8,.65)*(1-piazza))
+    const beam=falloff(dx-Math.round(dx/pitchX)*pitchX,2.1)*falloff(dz-Math.round(dz/pitchZ)*pitchZ,1.7)
+    const light=.31+(.54+.055*Math.cos(a*2.1))*lamp+piazza*(.32+.21*beam)+
+      .017*Math.cos(b+a)+glass*.34+glint*falloff(dx+6.6,4)*.25
+    const shadow=1-.76*falloff(Math.max(0,d-1.23),.29)-.18*falloff(Math.max(0,d-1.23),.97)
+    return light*shadow*(1-.67*falloff(v-4.8,.81)*(1-piazza))
   }
   const cuts=[0,...Array.from({length:Math.floor(length/2)},(_,i)=>2*i+1).filter(u=>Math.abs(u-x)>4.4),
     ...Array.from({length:29},(_,i)=>x+(i-14)*.3),length].sort((a,b)=>a-b)
@@ -27,7 +71,7 @@ export function square({frame:{world,length,half},group,solid,block,maps,high}:P
       const p:Point=[a,0,l[j-1]],q:Point=[b,0,r[j-1]],t:Point=[b,0,r[j]],u:Point=[a,0,l[j]]
       const dz=Math.abs((l[j-1]+l[j])/2-z),k=Math.min(j,l.length-j)
       const band=Math.max(dx,dz)
-      const tint=k===2?0x736c66:k===3?0xdaa540:band>1.8&&band<2.1?0x796f71:band<2.1?0xe4ded7:0xf6ebe1
+      const tint=k===2?0x736c66:k===3?0xdaa540:band>1.8&&band<2.1?0x796f71:band<2.1?0xddd8d3:0xf6f2ec
       if(k===3)solid.quad(p,q,t,u,tint,[.87,1,1.21,1.12])
       else if(k>3&&dz<3&&dx>3.9){
         const hue=([a,,b]:Point)=>Math.abs(a-x)>10?tint:b<z?0xffefe0:0xe9eff0
@@ -78,6 +122,7 @@ export function square({frame:{world,length,half},group,solid,block,maps,high}:P
       solid.quad(f(j,y,.108),f(j+1,y,.108),[a,y,b],[a,y,b],0xfffaeb,[1.6,1.6,2,2])
     }
     for(const d of [-1,1])box(a+d*.085,y+.31,b,.012,top-y-.31,.012,0x333333)
+    box(a,y+.301,b,.26,.013,.224,navy)
   }
   for(const i of [-1,1])for(const j of [-1,1]){
     const a=x+i*.857,b=z+j*.857
@@ -88,11 +133,17 @@ export function square({frame:{world,length,half},group,solid,block,maps,high}:P
       box(a+side*.277,5.459,b,.012,.014,1.65,bronze)
       box(a,5.459,b+side*.277,1.65,.014,.012,bronze)
     }
+    box(a,5.68,b,.074,.089,2.31,navy)
     pendant(x+i*1.29,z+j*1.29,5.24,5.57)
+    pendant(x+i*.857,z+j*1.94,5.29,5.73)
   }
   for(const i of [-1,0,1])for(const j of [-1,0,1,2]){
     if(i===0&&j===0)continue
-    pendant(x+i*5.49,z+j*4.63,4.14,6.91)
+    pendant(x+i*pitchX,z+j*pitchZ,pendantHeight,6.91)
   }
-  return floor.finish(group)
+  const release=floor.finish(group),slab=group.children.at(-1)
+  const [a,,b]=world([0,0,0]),[u,,v]=world([length,0,0])
+  if(high&&slab instanceof Mesh&&slab.material instanceof MeshBasicMaterial)
+    glaze(slab.material,[(u-a)/length,(v-b)/length],[x,z],[length,half(0),half(length)])
+  return release
 }

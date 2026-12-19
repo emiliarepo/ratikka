@@ -1,4 +1,4 @@
-import {approach,geometry,geometryDir,platformModels,walkingRoom} from './fixtures/metro-geometry.mjs'
+import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {harbourLiftCentre,harbourLiftDoors} from '../web/metro/west/ruoholahti-lifts.js'
 import {ruoholahtiWestPublic} from '../web/metro/access/native-ruoholahti-area.js'
 import {readFileSync} from 'node:fs'
@@ -112,13 +112,13 @@ test('Only the exact lower office shell is cut; source and roof keep their ident
   }finally{a.dispose()}
 })
 
-test('Off-centre street crossings connect both lifts and the three escalators to both boarding galleries',{skip:!geometryDir},async()=>{
+for(const quality of ['light','high'] as const)test(`Off-centre walks use both lifts, turn back on the escalators and reach both galleries (${quality})`,{skip:!geometryDir},async()=>{
   const city=geometry(['-10_3'])
-  const doors=ruoholahtiWestPublic.build('light',city.data.stations,{vuorikatuCover:true})
+  const doors=withStationCanvas(()=>ruoholahtiWestPublic.build(quality,city.data.stations,{vuorikatuCover:true}))
   const [a]=doors
   const packed=city.data.stations.find(s=>s.id===a.station)!
   const cuts=[a.stationRoomCut!(),...a.additionalStationRoomCuts!()]
-  const room=platformModels([packed],'light',false,city.data.stations,new Map([[packed.id,cuts]]))
+  const room=platformModels([packed],quality,false,city.data.stations,new Map([[packed.id,cuts]]))
   const frame=stationFrame(packed)
   const deck=(u:number,v:number)=>{const [x,,z]=frame.world([u,0,v]);return [x,z] as const}
   const at=(s:number,d:number)=>{const [x,,z]=H(s,d);return [x,z] as const}
@@ -137,7 +137,9 @@ test('Off-centre street crossings connect both lifts and the three escalators to
         at(-14.18,-.56),at(-10,-.62)]
       const down=start(entry,offset,i)
       const lane=i?-2.56:-1.04
-      down.walk([...path(entry),at(-5,.78),at(-.52,.78),at(R+1,.78),at(R+5,0),at(R+8,1)])
+      down.walk([...path(entry),at(-5,.78),at(-.52,.78),at(4.1,.78),at(-.82,.78)])
+      assert(Math.abs(down.person.y-upper[1])<.001)
+      down.walk([at(R+1,.78),at(R+5,0),at(R+8,1)])
       assert.equal(down.person.y,foot[1])
       const side=i?-1:1,seat=deck(63,-2.75)
       down.go(deck(60,-2.75))
@@ -150,7 +152,9 @@ test('Off-centre street crossings connect both lifts and the three escalators to
       assert(distance>1.3&&distance<1.7,'Walk up to the tiled seat without passing through it')
       down.walk([deck(60,-2.75),deck(60,side*11.4),deck(5,side*11.4),deck(118,side*12.3),
         deck(65.4,side*12.3),deck(65.4,-side*12),deck(60,-side*12),deck(60,-2.75)])
-      down.walk([at(R+4,0),at(R+.66,lane),at(-.71,lane),at(-5,lane),...path(exit).reverse()])
+      down.walk([at(R+4,0),at(R+.66,lane),at(R-3.85,lane),at(R+.74,lane)])
+      assert.equal(down.person.y,foot[1])
+      down.walk([at(-.71,lane),at(-5,lane),...path(exit).reverse()])
       assert.deepEqual(down.crossings,['in '+entry.label,'out '+exit.label])
       const ride=start(entry,-offset,i)
       const s=harbourLiftDoors[i]+.13

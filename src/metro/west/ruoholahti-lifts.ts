@@ -2,6 +2,7 @@ import {Batch,type Point} from '../stations/frame.js'
 import {createLiftCar} from '../access/lift-car.js'
 import {joinStationContact} from '../access/street-portal.js'
 import {concourseSigns} from '../access/concourse-signs.js'
+import {paint} from '../stations/finishes.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {Group,ShapeUtils,Vector2,Plane,Vector3} from 'three'
 
@@ -27,7 +28,15 @@ export function createHarbourLifts({world,local,levels}:Origin){
   const group=new Group(),closers: (()=>void)[]=[]
   group.name='Ruoholahti: two real through-car lift shafts and the western platform lobby'
   const station=new Batch(world)
-  const rt=harbourLiftLowerPath,low=levels[1]
+  const ceramic=typeof document==='undefined'?undefined:paint(128,128,c=>{
+    c.fillStyle='#b9b6b0';c.fillRect(0,0,128,128)
+    for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+      c.fillStyle=(i+3*j)%7?'#ece7dc':'#e6e2d9'
+      c.fillRect(i*16,j*16,15,15)
+    }
+  })
+  const rt=harbourLiftLowerPath,low=levels[1],slab=low-.005
+  const tiles=new Batch(world,ceramic,undefined,([x,y,z])=>y===slab?[x/2.4,z/2.4]:[(x+z)/1.2,y/1.2])
   // The lift exits to the outer edge on the eastbound side, not into the
   // escalator core or across either rail. Continue past the rightmost edge
   // on the exact packed platform level.
@@ -37,18 +46,36 @@ export function createHarbourLifts({world,local,levels}:Origin){
       batch.quad(f(a),f(b),f(c),f(c),tint)
     }
   }
-  polygon(station,rt,low-.005,0xbabbb0);polygon(station,rt,low+3.26,0x414d55)
+  polygon(tiles,rt,slab,0xd1cdc6);polygon(station,rt,low+3.26,0x36393d)
   for(let i=1;i<rt.length;i++){
     if(i===5)continue // existing platform, not a newly playable door
     const [a,b]=rt[i],[c,d]=rt[(i+1)%rt.length]
     const f=(x:number,z:number,y:number):Point=>[x,low+y,z]
-    for(const [lo,hi,tint] of [[0,.23,0x596368],[.23,2.43,0x9faeac],[2.43,2.59,0xc52d26],[2.59,3.26,0xb9c3c0]] as const)
-      station.quad(f(a,b,lo),f(c,d,lo),f(c,d,hi),f(a,b,hi),tint,[.76,.86,1,.9])
+    for(const [lo,hi,tint,l,r] of [[0,.23,0x6a7075,.4,.72],[.23,1.49,0xe3e6e5,.48,.96],[1.49,2.33,0xe3e6e5,.96,.8],
+      [2.33,2.54,0xedece3,.76,.98],[2.54,2.77,0xc52d26,.95,.64],[2.77,3.26,0x919397,.77,.41]]){
+      const batch=tint===0xe3e6e5?tiles:station
+      batch.quad(f(a,b,lo),f(c,d,lo),f(c,d,hi),f(a,b,hi),tint,[l,l,r,r])
+    }
+    station.box(a,low,b,.052,2.33,.052,0x273443)
   }
   for(const [a,b] of [[2.96,3.62],[4.90,5.80],[7.08,7.72]])station.box((a+b)/2,low,harbourLiftBack,b-a,3.24,.096,0x9faeac)
   for(const s of [3.61,5.38,7.0])station.box(s,low+3.19,7.82,1.30,.03,.11,0xf4f3e5)
   const origin=world([0,0,0]),east=world([1,0,0])
   const signs=concourseSigns(station,'Ruoholahti','Gräsviken')
+  const [[entry,left],[,right]]=rt.slice(5,7)
+  for(const z of [left,right]){
+    station.box(entry-.076,low,z,.221,2.37,.139,0x303f54)
+    station.box(entry+.041,low+.031,z,.023,2.27,.077,0xa0a5a7)
+  }
+  const centre=(left+right)/2
+  for(const [y,hue,h] of [[2.28,0x1b2532,.05],[2.33,0xefe9e2,.21],[2.54,0xc52d26,.23],[2.77,0x696e73,.61]])
+    station.box(entry-.026,low+y,centre,.19,h,right-left+.18,hue)
+  for(let i=0;i<6;i++)station.box(entry+.075,low+2.812+i*.082,centre,.04,.031,right-left+.11,0x2d3034)
+  const [x,,z]=world([entry+.096,0,centre])
+  const into:Along=[origin[0]-east[0],origin[2]-east[2]]
+  signs.face([x,z],into,low+2.33,1.43,.21,'lift')
+  signs.face([x,z],into,low+2.54,1.77,.23,'name')
+  station.box(entry-.87,low+3.25,centre-.081,1.74,.083,right-left+.27,0x454749)
   const shafts=harbourLiftDoors.map((s,ix)=>{
     const hint='Lift '+(ix+1)
     const car=createLiftCar({cx:s,cz:harbourLiftCentre,width:harbourLiftCarHalfWidth,depth:halfDepth,
@@ -70,7 +97,7 @@ export function createHarbourLifts({world,local,levels}:Origin){
     return car
   })
   for(const s of [8.44,10.36,11.67])station.box(s,low+3.18,s<9?11.58:12.32,.17,.052,1.34,0xfffcf6)
-  closers.push(station.finish(group),signs.finish(group))
+  closers.push(station.finish(group),tiles.finish(group),()=>ceramic?.dispose(),signs.finish(group))
   const cars=joinStationContact(shafts[0].contact,shafts[1].contact)
   const lobby=([s,y,d]:Point)=>Math.abs(y-low)<.13&&inside(s,d,rt)
   const contact:StationContact={
