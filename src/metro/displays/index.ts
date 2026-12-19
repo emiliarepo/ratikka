@@ -65,7 +65,7 @@ function paint(c:CanvasRenderingContext2D,rows:ReturnType<typeof departures>,min
 }
 
 type Rows=ReturnType<typeof departures>
-function paintHall(c:CanvasRenderingContext2D,station:Station,next:Station[],rows:Rows,minute:number){
+function paintHall(c:CanvasRenderingContext2D,station:Station,next:{station:Station;track:number}[],rows:Rows,minute:number){
   c.fillStyle='#005ba3';c.fillRect(0,0,1024,576)
   c.fillStyle='#044e8e';c.fillRect(715,0,309,576)
   c.fillStyle='#e2f6ff';c.fillRect(710,0,5,576)
@@ -91,10 +91,10 @@ function paintHall(c:CanvasRenderingContext2D,station:Station,next:Station[],row
   c.textAlign='center';c.font='bold 29px Arial'
   c.fillText('Seuraava asema',869,43)
   c.fillText('Nästa station',869,81)
-  for(const [i,s] of next.entries()){
-    const y=122+i*212
+  for(const [i,{station:s,track}] of next.entries()){
+    const y=next.length===1?227:122+i*212
     c.fillStyle='#b9e8ff';c.fillRect(730,y,276,2)
-    c.font='bold 27px Arial';fitText(c,'Laituri '+(i+1)+'   Plattform '+(i+1),869,y+43,275)
+    c.font='bold 27px Arial';fitText(c,'Laituri '+track+'   Plattform '+track,869,y+43,275)
     c.fillStyle='#fff';c.font='bold 35px Arial'
     fitText(c,s.fi,869,y+98,278)
     c.font='31px Arial';fitText(c,s.sv,869,y+147,278)
@@ -196,7 +196,10 @@ function hallBoard(service:MetroService,room:StreetPortal,screen:DepartureScreen
   })
   if(!calls.length)return
   const station=calls[0].route.stations[calls[0].index]
-  const next=calls.flatMap(({route,index})=>route.stations.slice(index+1,index+2))
+  const next=calls.flatMap(({route,index})=>{
+    const station=route.stations[index+1]
+    return station?[{station,track:route.id+1}]:[]
+  })
   const {at:[x,y,z],width,bearing}=screen
   const dx=Math.cos(bearing),dz=Math.sin(bearing)
   const world=([s,h,d]:Point):Point=>{
@@ -206,7 +209,8 @@ function hallBoard(service:MetroService,room:StreetPortal,screen:DepartureScreen
   const group=new Group(),canvas=document.createElement('canvas')
   room.group.add(group)
   group.name=station.fi+(connections?' · buses':' · departures')
-  const w=direction===undefined?1024:768,h=direction===undefined?576:1024
+  const portrait=direction!==undefined&&!screen.landscape
+  const w=portrait?768:1024,h=portrait?1024:576
   const scale=quality==='high'?1:.5
   canvas.width=w*scale
   canvas.height=h*scale
@@ -223,7 +227,7 @@ function hallBoard(service:MetroService,room:StreetPortal,screen:DepartureScreen
   }
   const release=[shell.finish(group),faces.finish(group)]
   if(connections)return monitor(group,map,screen.at,release,()=>[],(_,minute)=>paintConnections(c,connections,minute))
-  if(direction!==undefined)return monitor(group,map,screen.at,release,
+  if(portrait)return monitor(group,map,screen.at,release,
     (clock,changes)=>departures(calls[0].route,calls[0].index,clock,changes,5),
     (rows,_,sv)=>paintDirection(c,direction,rows,sv),true)
   const count=amber?5:4
