@@ -104,7 +104,7 @@ export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<type
     // player's already-selected level. No automatic pickup from below.
     if(h===undefined||!Number.isFinite(y)||Math.abs(h-y)>.18)return null
     if(s.contact([x,h,z],x,z)===undefined)return null
-    return {x,y:h,z,id:6,kind:'metro-access',object:street,source:'east-access',blocked:false}
+    return {x,y:h,z,id:6,kind:'metro-access',object:street,source:'east-access',blocked:siili.streetBlocked([x,h,z])}
   }}
   return {group,itisArtwork:itis,siiliArtwork:siili.group,hertsiArtwork:hertsi?.group,street,room,walker,platform,obstacles:siili.obstacles,
     hertsiTerrainFragment:hertsi?hertsiHallTerrainFragment:undefined,
