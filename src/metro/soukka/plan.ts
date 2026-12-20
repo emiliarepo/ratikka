@@ -1,5 +1,8 @@
+import type {SoukkaOpenings} from '../stations/ala.js'
 import {stationFrame,type Station,type Point} from '../stations/frame.js'
 import type {HallFloor} from '../west/contact.js'
+
+export const soukkaOpenings:SoukkaOpenings={west:[-5.1,4.7],east:[-3,5]}
 
 type Pair=[number,number]
 function axis([x,,z]:Point,dx:number,dz:number){

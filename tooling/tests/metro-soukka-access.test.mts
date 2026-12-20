@@ -3,7 +3,8 @@ import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
-import {soukkaAccess} from '../web/metro/soukka/access.js'
+import {soukkaPlan} from '../web/metro/soukka/plan.js'
+import {soukkaAccess,soukkaRoom} from '../web/metro/soukka/access.js'
 import {alaHall} from '../web/metro/stations/ala.js'
 import {signs} from '../web/metro/stations/finishes.js'
 import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
@@ -201,4 +202,25 @@ for(const hz of [15,60])test('Soukka M to A, B and C and back at '+hz+' Hz',()=>
   }
   room.dispose()
   for(const release of releases)release()
+})
+
+test('Soukka loopback stops at all three closed doors',()=>{
+  const room=soukkaRoom([station],'light')
+  const {contact,contains}=room.walk
+  room.group.updateMatrixWorld(true)
+  for(const {at,approach,label} of soukkaPlan(station).doors){
+    const inside=at(-.7)
+    assert.ok(contains(inside),label)
+    assert.match(contact.interaction!(inside)?.hint??'',/Street closed/)
+    for(const d of [-.15,0,.7]){
+      const [x,,z]=at(d)
+      assert.equal(contact.floor(inside,x,z),undefined,label)
+      assert.ok(!contains(at(d)),label)
+    }
+    const ray=new Raycaster(new Vector3(...at(-.7,0,1.5)),new Vector3(approach.dx,0,approach.dz),0,.72)
+    assert.ok(ray.intersectObject(room.group,true).length,label)
+  }
+  assert.equal(room.crossing(),undefined)
+  assert.equal(room.streetSight(),false)
+  room.dispose()
 })

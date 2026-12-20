@@ -6,7 +6,7 @@ import {exitBoard,stationName} from '../stations/wayfinding.js'
 import type {SoukkaPlan} from './plan.js'
 
 const bronze=0x886354,dark=0x342b2c,light=0xfff1d4,roof=4.19,lowerRoof=3.12
-export function soukkaView(group:Group,{west,east,long,flights,stairs,floors,doors,M,V,A,B,C,run}:SoukkaPlan){
+export function soukkaView(group:Group,{west,east,long,flights,stairs,floors,doors,M,V,A,B,C,run}:SoukkaPlan,closed:boolean){
   const solid=new Batch(p=>p),glass=new Batch(p=>p)
   const signs=signPanels<'A'|'B'|'C'|'A, B'>((c,label,h)=>{
     stationName(c,0,h/2,'Soukka','Sökö')
@@ -84,7 +84,8 @@ export function soukkaView(group:Group,{west,east,long,flights,stairs,floors,doo
   signs.face(long.world(-.1,V+2.9,-2.4),long.world(-.1,V+2.9,6.8),.87,'C')
   for(const {at,halfWidth:w,label,length} of doors){
     const ceiling=label==='B'?lowerRoof:roof
-    solid.quad(at(0,-w),at(0,w),at(length,w),at(length,-w),0xaba8a3)
+    if(closed)solid.quad(at(0,-w),at(0,w),at(0,w,2.45),at(0,-w,2.45),dark)
+    else solid.quad(at(0,-w),at(0,w),at(length,w),at(length,-w),0xaba8a3)
     solid.quad(at(0,-w,2.45),at(0,w,2.45),at(0,w,ceiling),at(0,-w,ceiling),bronze)
     signs.face(at(-.05,-w,2.55),at(-.05,w,2.55),.46,label)
   }
