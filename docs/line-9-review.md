@@ -1,6 +1,71 @@
 # Line 9 on the expanded city
 
-**Line 9 remains Beta.** All eight passenger replays on the local `matin-fixed21`
+**Line 9 remains Beta.** Saturday's 11:13 outbound ride exposed a
+persistent road queue on `matin40`. Inspect Ilmalantori and the roads
+below it before promotion.
+
+## Local review on matin40
+
+The [Line 6 review](line-6-review.md#local-review-on-matin40) identifies
+the client, city files and shared traffic protocol results. The feed
+matched 724 outbound and 701 inbound trips. All eight origins and eight
+independent transfers passed. Saturday's H0824 change to 7-0 took
+269.13 s at 15 Hz and 226.00 s at 60 Hz. All four separate approaches
+from H0623 to H0622 continued as 9-1 with a peak delay of 1.67 s.
+
+All eight passenger rides passed all 216 calls. The four inbound rides
+continued as 7-0 at H0239. The longest hold and peak delay both occurred
+on Monday inbound at 15 Hz.
+
+| Published departure | Longest hold in s, 15 / 60 Hz | Peak delay in s, 15 / 60 Hz |
+| --- | ---: | ---: |
+| Mon 9-0 11:07 | 12.00 / 12.05 | 33.98 / 33.93 |
+| Sat 9-0 11:13 | 6.67 / 6.73 | 12.99 / 12.94 |
+| Mon 9-1 11:14 | 20.87 / 8.08 | 52.21 / 31.64 |
+| Sat 9-1 11:17 | 15.40 / 15.48 | 21.90 / 21.98 |
+
+The network scan found no failures or missing spans in 59,689 outbound
+and 60,073 inbound samples. Three of five door probes reached H0257
+and H0652. The other 16 warnings concerned terrain at Simonkatu,
+Sturenkatu, Asemapäällikönkatu, Esterinportti, Eevanmäki and Länsilinkki.
+
+Repeat the [visual and pedestrian checks](#repeat-the-visual-checks)
+on this bake. Verify both terminal signs after the destination correction
+and compare the selector with the map. From H0622 inspect the plaza edge,
+then walk the lower road. Check the two footway ends beyond the Hakamäentie
+deck outlines and the intermediate railway level separately. The earlier
+captures below predate this bake.
+
+### Saturday outbound road cycle
+
+Seven of eight full traffic sweeps passed. Saturday outbound passed at
+15 Hz and failed at 60 Hz. Both Saturday 11:49:42 inbound starts passed
+at both rates, from the platform and between stops.
+
+From the [temporary review directory](#reproduce-the-expanded-city-checks)
+run `node "$root/qa/flow_sweep.mjs" --case=9-0,5,11:13,0,26,board --hz=60`.
+The tram served all 27 calls. The road observer recorded the same two
+cars blocking each other from 11:45:20 through 11:46:05 on way `73849836`.
+A second run with request tracing reproduced the same cycle and times.
+
+| Car | Local x, z in metres | Next way after 73849836 | First blocked sample |
+| --- | --- | --- | ---: |
+| 12000893 | −88.50, −2555.91 | 73852088 | 13 m |
+| 12001048 | −97.85, −2545.62 | 73852092 | 11 m |
+
+Both cars approached the rails before either secured room to leave.
+Car 12001048 advanced from (−98.7, −2544.6) while 12000893 waited
+at the crossing. Once the rail holds cleared, each driver's
+planned path still met the other car's padded body before the 16 m exit.
+The [controller](../src/traffic/index.ts) set both movement limits to zero
+in `request`, before arbitration. Neither driver qualified for
+`breakExitCycles`, which can release a courtesy hold only with clear
+space beyond the exit. Check the approach before both cars reach their
+stop lines. The blocked samples measure predicted overlap. The sweep detected no contact.
+
+## Passenger and traffic review on matin-fixed21
+
+All eight passenger replays on the local `matin-fixed21`
 bake passed all 216 calls. Both inbound departures continued as 7-0 at
 H0239 at both rates. Four separate connector checks passed from H0623
 to H0622 into 9-1, with a peak delay of 1.67 s. All eight origins and
