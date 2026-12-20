@@ -971,3 +971,7 @@ need work. The platform wait prompt now identifies a train.
 ### Local M1 journeys to Vuosaari
 
 The [eastern M1 branch](metro-vuosaari.md) uses dated trips from Itäkeskus through Puotila and Rastila to Vuosaari. The local client covers eight entrances and return boarding at 15 and 60 Hz. The station notes record the HSL diagrams and transfer bays. Through service in the shared selector, full street connections, surveyed levels and the west lift count at Rastila still need verification.
+
+### Eastern M2 station journeys
+
+The [local M2 branch](metro-mellunmaki.md) adds Myllypuro, Kontula and Mellunmäki with seven entrances, six lifts and 1,906 dated trips. The optional scenery adds 48 cells beside the archived city. Myllypuro B stays closed. Through service in the shared selector, terminal reversal and onward street access remain open work.

@@ -1,0 +1,46 @@
+import type {Tile} from '../../core/spatial.js'
+import {footprint} from '../access/footprint.js'
+import {subtractShellVolumes} from '../access/shell-opening.js'
+import {alignment} from '../bore/alignment.js'
+import type {MetroDirection} from '../data.js'
+
+// Keep the city height grid and collision walls. Only remove faces in the train envelope.
+const affected=new Set([37087931,37087913,37087918,35473292,27125835,35465573,6269231,35465570,
+  35361698,35361697,6269232,179138088,19854816,35323562])
+const shells=new Map([[6269231,'bw666255535'],[35465570,'bw666255535'],
+  [6269232,'bw8041408'],[179138088,'bw8041408']])
+
+export function branchClearance(directions:readonly MetroDirection[]){
+  const cuts:ReturnType<typeof footprint>[]=[]
+  const openings=new Map<string,{vertices:[number,number][];y:[number,number]}[]>()
+  for(const d of directions){
+    const {world}=alignment({id:d.id,points:d.points,stops:[]},[])
+    for(const {way,fromS,toS,kind} of d.corridorSections??[]){
+      if(!way||!affected.has(way))continue
+      const width=kind==='covered'?2.54:1.84
+      for(let s=fromS;s<toS;s+=16){
+        const end=Math.min(s+16,toS)
+        const points=[world([s,0,-width]),world([end,0,-width]),world([end,0,width]),world([s,0,width])]
+        const vertices=points.map(([x,,z]):[number,number]=>[x,z])
+        const y:[number,number]=[Math.min(points[0][1],points[1][1])-.49,Math.max(points[0][1],points[1][1])+4.46]
+        cuts.push(footprint([vertices],...y))
+        const shell=shells.get(way)
+        if(shell){
+          if(!openings.has(shell))openings.set(shell,[])
+          openings.get(shell)!.push({vertices,y})
+        }
+      }
+    }
+  }
+  return {
+    nearTerrainFragment:(x:number,z:number,size:number)=>cuts.map(c=>c.terrain(x,z,size)).join(''),
+    async fitTile(tile:Tile){
+      if(!tile.buildings.some(b=>openings.has(b.id)))return tile
+      const buildings=tile.buildings.map(b=>{
+        const volumes=openings.get(b.id)
+        return volumes?subtractShellVolumes(b,[],tile.x+96,tile.z+96,volumes):b
+      })
+      return {...tile,buildings}
+    },
+  }
+}
