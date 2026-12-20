@@ -31,7 +31,10 @@ function resolveKey(params) {
   const bundle = /^(?:paths|timetable|network|horizon|kartta|piers|traffic|walkers|marine|signals|metro)\.rc$/
   const tile = /^tiles\/-?\d+_-?\d+\.rc$/
   const known = ['city.json', 'fronts.json', 'map.webp'].includes(name)
-  if (!known && !bundle.test(name) && !tile.test(name) && !(revision && (name === 'release.json' || name === 'metro-world.rc'))) return null
+  const regional = /^(?:service\.rc|(?:matinkyla|kivenlahti|vuosaari|mellunmaki)\.json)$/
+  const archive = /^trunk\/(?:(?:release|city)\.json|metro(?:-world)?\.rc|tiles\/(?:-41_-3|24_-15|28_-2[12]|36_-23|37_-2[34]|38_-2[45])\.rc)$/
+  const pinned = revision && (name === 'release.json' || name === 'metro-world.rc' || regional.test(name) || archive.test(name))
+  if (!known && !bundle.test(name) && !tile.test(name) && !pinned) return null
   return 'city/' + key
 }
 
