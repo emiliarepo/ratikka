@@ -11,6 +11,8 @@ const c=Math.cos(Math.PI/8),s=Math.sin(Math.PI/8)
 export function westWorld([u,y,v]:Point):Point{
   return [-11544.699-c*u-s*v,y,1131.155+s*u-c*v]
 }
+// Skewed edge of the packed island in the western hall frame.
+export const westEdge=(v:number)=>1.69810+(v+7.85229)*(2.89446-1.69810)/(7.37311+7.85229)
 export const westLevels=[-20,-10.48,.28,8.6] as const
 const [platform,turn,hall,street]=westLevels
 const landing=westWorld([0,platform,0])

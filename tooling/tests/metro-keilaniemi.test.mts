@@ -408,7 +408,7 @@ test('G-only street motion reaches client admission from both original ground ti
   const game={clock:3600,walking:true,walker:traveler,pace:2.2,view:'walk'}
   const lens={bird:false,free:false},calls:unknown[][]=[]
   const c=Object.assign(Object.create(MetroClient.prototype),{
-    app:{stage:{scene,lens,camera:{position:{}},ctx:{night:0},city:{ground:{surface:()=>({blocked,kind:'pavement',y:traveler.y})}}},
+    app:{stage:{scene,lens,westRooms:[],camera:{position:{}},ctx:{night:0},city:{ground:{surface:()=>({blocked,kind:'pavement',y:traveler.y})}}},
       game,playing:true,hidden:false,settings:{}},
     sign:{hidden:false,disabled:false,textContent:''},points:[entry],data:{stations:[station,{id:'control'}]},
     entrances:{update(){}},keilaGArt:{group:{parent:scene},update(){}},

@@ -198,7 +198,7 @@ export class MetroClient {
     const atlas=eastAccess(data)
     this.separateCabPractice=releasedEast(data)&&!app.stage.metroNetwork&&data.stations[0].id===tapiolaId
     this.defaultService=!this.separateCabPractice&&legacyEastCabPreview(data)?this.cabService():metroService(data)
-    const old=atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations
+    const old=data.stations.filter(s=>!(atlas&&eastStation(s.id))&&!app.stage.westRooms.some(room=>room.station===s.id))
     this.fitKeilaA=localKeilaAApproach(location)&&data.releaseWorld?.manifestSha256===keilaATestedCity&&keilaAFits(data.stations)
     this.fitAaltoA=localAaltoAApproach(location)&&data.releaseWorld?.manifestSha256===aaltoATestedCity&&aaltoAFits(data.stations)
     const portals=app.stage.streetAccess?.portals
@@ -208,6 +208,7 @@ export class MetroClient {
     this.fitKeilaF=!!app.stage.keilaFStation&&data.stations.includes(app.stage.keilaFStation)
     this.fitAaltoB=!!app.stage.localCorridor?.aaltoB.mounted(app.stage.scene,data)
     const points:Point[]=accessPoints(old,this.fitKeilaA,this.fitAaltoA,this.fitKeilaG,this.fitKeilaF,this.fitAaltoB)
+    for(const room of app.stage.westRooms)if('points' in room)points.push(...room.points)
     const south=this.fitAaltoA&&allowAaltoSouth(data.stations,data.releaseWorld?.manifestSha256,location)
     if(south){
       const [x,y,z]=aaltoSouthThreshold.point
@@ -518,11 +519,11 @@ export class MetroClient {
     if(this.keilaFArt&&p&&Math.hypot(p.x-keilaFPavement.x,p.z-keilaFPavement.z)<70)this.keilaFArt.update(g.clock)
     const portals=stage.streetAccess?.portals
     const previousStreet=this.streetApproach
-    this.streetApproach=(portals||stage.westRoom)&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z]:undefined
-    if(stage.westRoom&&previousStreet&&this.streetApproach&&p){
-      const door=stage.westRoom.crossing(previousStreet,p,true)
+    this.streetApproach=(portals||stage.westRooms.length)&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z]:undefined
+    if(previousStreet&&this.streetApproach&&p)for(const room of stage.westRooms){
+      const door=room.crossing(previousStreet,p,true)
       if(door){
-        const index=this.defaultService.routes[0].stations.findIndex(s=>s.id===stage.westRoom?.station)
+        const index=this.defaultService.routes[0].stations.findIndex(s=>s.id===room.station)
         if(index>=0)this.begin({mode:'walk',time:g.clock,direction:0,index,entrance:door.id},p,undefined,false,true)
         return
       }
@@ -552,7 +553,7 @@ export class MetroClient {
          (source?.itisA&&this.enterOwnedItisWest(last,now,p))){this.hall.clear();return}
     }
     const entry=p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?
-      this.points.find(q=>(!this.restrictedNativeMetro||this.sourceEast?.canEnter(q.entrance)||this.sourceTapiolaH(q.entrance)||mountedNativeStreetEntry(portals,stage.scene,this.data,q.entrance))&&Math.abs(p.y-q.y)<((q.entrance==='n6901808975'||eastStation(q.station))?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
+      this.points.find(q=>!stage.westRooms.some(room=>room.station===q.station)&&(!this.restrictedNativeMetro||this.sourceEast?.canEnter(q.entrance)||this.sourceTapiolaH(q.entrance)||mountedNativeStreetEntry(portals,stage.scene,this.data,q.entrance))&&Math.abs(p.y-q.y)<((q.entrance==='n6901808975'||eastStation(q.station))?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
     if(entry){
       const station=this.data.stations.find(s=>s.id===entry.station)!
       const arrow=this.mapLink(entry.entrance)?.towards?' ↑ ':' '
@@ -1026,7 +1027,7 @@ export class MetroClient {
     this.kalaContinueDoor=walker&&viaStreet?this.claimKalaDoor(start.entrance):undefined
     // The local extension returns the walker to the through timetable.
     // It has no public native passenger receiver or shared Stage renderer.
-    const localThrough=viaStreet&&stage.westRoom?.station===station.id&&j.mappedWalk===stage.westRoom.walk
+    const localThrough=viaStreet&&stage.westRooms.some(room=>room.station===station.id&&j.mappedWalk===room.walk)
     this.streetSession=viaStreet&&!localThrough||!!nativeItis||!!hertsi||this.nativeSiiliStage||retainPhysical
     this.nativeKamppiFromD=viaStreet&&atNarinkka(start.entrance)&&stage.kamppiEastNativeDepth
     this.nativeAaltoB=openNativeB&&retainPhysical
@@ -1238,8 +1239,8 @@ export class MetroClient {
   }
   private stepStreet(from:XYZ){
     const a=this.app,portals=a.stage.streetAccess?.portals,j=this.world?.journey
-    const west=a.stage.westRoom
-    if(j&&west&&j.station.id===west.station&&west.crossing(from,j.person,false)){
+    const west=a.stage.westRooms.find(room=>room.station===j?.station.id)
+    if(j&&west&&west.crossing(from,j.person,false)){
       const p=j.person,ground=a.stage.city.ground.surface(p.x,p.z,p.y)
       if(ground.blocked||ground.missing||Math.abs(ground.y-p.y)>.15)return
       if(!a.game.shareWalk(j.clock,p,j.walkVelocity)){
@@ -1586,6 +1587,8 @@ export class MetroClient {
       if(trip||this.restrictedNativeMetro&&this.streetSession)return blocked(trip?'Walk to an open eastbound train door, or follow the exit signs.':
         'Follow the exit signs. Choose Ride along from the main menu for other Metro journeys.')
       if(j.mappedWalk&&j.station.id==='1000107')return blocked()
+      if(this.app.stage.westRooms.some(room=>room.walk===j.mappedWalk))
+        return blocked('Follow the signs to street level.')
       if(j.exitDistance()<=3)return {kind:'legacy-exit'} as const
       return blocked('Move closer to an open door or exit.')
     }
@@ -1840,7 +1843,7 @@ export class MetroClient {
     const e=this.points.find(e=>e.entrance===id&&e.station===j.station.id)
     if(!j.walking||!e)return
     if(this.nativeAaltoA&&e.entrance!==AALTO_CAMPUS)return tell('Return to the campus entrance A.')
-    if(j.exitDistance()>3||this.physicalDoor(e.entrance)||this.app.stage.streetAccess?.portals.ownsArtwork(e.station,e.entrance))
+    if(j.exitDistance()>3||this.app.stage.westRooms.some(room=>room.station===e.station)||this.physicalDoor(e.entrance)||this.app.stage.streetAccess?.portals.ownsArtwork(e.station,e.entrance))
       return tell('Follow the exit signs to street level.')
     if(eastStation(e.station)){
       const route=eastPortal(this.data,e.entrance,j.direction)
@@ -2112,7 +2115,7 @@ export class MetroClient {
   dispose(){
     this.network?.dispose()
     if(this.world!==this.network)this.world?.dispose()
-    this.app.stage.westRoom?.dispose()
+    for(const room of this.app.stage.westRooms)room.dispose()
     this.hall.dispose()
     this.entrances.dispose()
     this.aaltoSouthArt?.dispose()

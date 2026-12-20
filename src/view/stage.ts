@@ -249,6 +249,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const localWestHall=expandedWest&&await releaseHash(await getBytes('city.json'))===
     '82b72051d026096e5eb62a5d35c76da6db99555e39cc9fa9bccfb62324e4a1f6'
     ?await import('../metro/west/urheilupuisto.js'):undefined
+  const matinkyla=localWestHall?await import('../metro/matinkyla/room.js'):undefined
   const westCut=localWestHall?.urheiluCut
   const restrictedNativeMetro=!!publicStreet
   const local=!restrictedNativeMetro&&admission.mode==='qa'
@@ -378,7 +379,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const hShaft=!!stagedH||!!exactManifest&&!!metro&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&
     fitsHApproach({stations:metro.stations,helmakuja:metro.helmakuja})
   const display=earlyDisplay??makeDisplay()
-  const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===universityDepthOwner?d.seaCut?.()??'':'').join('')+aSea+bSea+gSea+fSea+(localWestHall?.seaCut??'')+
+  const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===universityDepthOwner?d.seaCut?.()??'':'').join('')+aSea+bSea+gSea+fSea+(localWestHall?.seaCut??'')+(matinkyla?.seaCut??'')+
     (hakaniemiNativeDepth?hakaniemiNativeSeaCut():'')+(market?.seaCut()??'')+(kamppiEastNativeDepth?kamppiEastNativeSeaCut():'')+(hShaft?hShaftSeaCut():'')+(stagedHarbour?harbourNativeSeaCut():''))
   const centralStreet=portals&&centralDoors.length?{portals,doors:centralDoors,
     bank:(await import('../metro/central/mapped-bank.js')).createMappedCentralBank(quality,true,
@@ -406,16 +407,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     (siiliTerrain?.(x,z,size)??'')+streetTerrain.map(d=>d.nearTerrainFragment?.(x,z,size)??'').join('')+
     (hShaft?hShaftTerrainFragment(x,z,size):''):siiliTerrain
   const city=new CityView(scene,meta,paths,horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
-    metro,westCut||portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>(westCut?.(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
+    metro,westCut||portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaWestTerrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
       (market?.terrainCut(x,z,size)??'')+(keilaCut?.(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):'')+(fFit?keilaFTerrainCut(x,z,size):'')+(aaltoA?aaltoATerrainCut(x,z,size):'')+(bTerrain?.(x,z,size)??'')+(southCut?.(x,z,size)??''):undefined,
     localWestHall?[localWestHall.shell]:portals?[...new Set(doors.flatMap(d=>d.replaces??[]))]:undefined,
-    localCorridor||sourceHertsi||keilaCut||gFit||fFit||bLayout||market||portals&&components.some(d=>d.fitTile)?async tile=>{
+    matinkyla||localCorridor||sourceHertsi||keilaCut||gFit||fFit||bLayout||market||portals&&components.some(d=>d.fitTile)?async tile=>{
       const fitted=portals?await portals.fitTile(tile):tile
       const a=keilaCut?fitKeilaAWallTile(fitted):fitted
       const g=localCorridor?localCorridor.keilaG.fitTile(a):gFit?fitKeilaGWallTile(a):a
       const f=fFit?fitKeilaFWallTile(g):g
       const b=localCorridor?.aaltoB.fitTile(f)??f
-      return localCorridor?localCorridor.hertsi.fitTile(b):sourceHertsi?sourceHertsi.fitTile(b):b
+      const h=localCorridor?localCorridor.hertsi.fitTile(b):sourceHertsi?sourceHertsi.fitTile(b):b
+      return matinkyla?matinkyla.fitMatinkylaWestTile(await h):h
     }:undefined,
     portals?.ownsArtwork('1000104','n4435014124')??false,portals?.ownsArtwork('1000104','n3083184147')??false,
     centralDoors.some(d=>d.entrance==='n315279614'),kalaDoors.some(d=>d.aboveGround),
@@ -468,8 +470,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }else if(!metro||!exactManifest)throw Error('Western service needs the verified trunk')
     Object.assign(metro,await westernTracks(metro,inner,outer))
   }
-  const westRoom=localWestHall?.westHall(city.ground,quality)
-  if(westRoom)scene.add(westRoom.group)
+  const westRooms=localWestHall&&matinkyla&&metro?
+    [localWestHall.westHall(city.ground,quality),matinkyla.westHall(metro.stations,quality)]:[]
+  for(const room of westRooms)scene.add(room.group)
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
   const weatherFX=showers(scene,sky)
@@ -860,7 +863,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     localKalaContinue(cityRevision,location.hostname,location.search)
   const lauttisContinuePilot=!!exactManifest&&!nativeRoomCheckpointQuarantine&&!itisDPilot&&!itisAPilot&&!itisBPilot&&!itisCPilot&&!siiliAPilot&&!siiliBPilot&&
     localLauttisMallContinue(cityRevision,location.hostname,location.search)
-  return {westRoom,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,metroUnavailable,restrictedNativeMetro,nativeRoomFailures,
+  return {westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,metroUnavailable,restrictedNativeMetro,nativeRoomFailures,
     hakaniemiNativeDepth,kamppiEastNativeDepth,universityDepthOwner,itisAPilot,itisBPilot,itisCPilot,itisDPilot,itisWestSharedPilot,siiliJointPilot,siiliAPilot,siiliBPilot,
     kalaContinuePilot,lauttisContinuePilot,lauttisJointPilot,nativeRoomCheckpointQuarantine,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,localCorridor,sourceTapiolaHDoor,sourceEast,metroApproaches:localCorridor?paths.metrosilta:undefined,keilaFStation:fFit?fStation:undefined,surface,fleet,life,marine,hetki,signals,track,layers,forward,

@@ -133,10 +133,11 @@ export function espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false){
   }
   for(const end of [-1,1]){
     const x=end<0?0:length,w=half(x),face=x-end*.11
-    if(rings&&westOpen&&end<0){
+    if((rings||clouds)&&westOpen&&end<0){
       const cross=(z:number)=> (z-room.frame.world([0,0,0])[2])*Math.hypot(1,.8726/16.0574)
-      const l=cross(-547.5),r=cross(-534.5)
-      for(const [a,b,y] of [[-w,l,0],[r,w,0],[l,r,4]])
+      // Matinkylä's local v runs north along the skewed west edge.
+      const l=clouds?w-12.972:cross(-547.5),r=clouds?w-2.018:cross(-534.5)
+      for(const [a,b,y] of [[-w,l,0],[r,w,0],[l,r,clouds?3.65:4]])
         solid.quad([x,y,a],[x,y,b],[x,portalTop,b],[x,portalTop,a],charcoal)
       continue
     }
