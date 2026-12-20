@@ -104,8 +104,8 @@ class PackedCity:
         return heights,materials
 
 
-def bottom(b,origin,*,rendered=False):
-    """Lowest horizontal foot of each near-vertical panel, including extensions."""
+def bottom(b,origin,*,rendered=False,max_normal_y=.04):
+    """Lowest horizontal foot per directed edge. Set max_normal_y=1 to include tilted faces."""
     t = np.frombuffer(b64decode(b['tri']),'<i4' if b.get('wide') else '<i2')
     t = t.reshape(-1,3,3).astype(np.int64)
     if rendered and b.get('cuts'):
@@ -122,7 +122,7 @@ def bottom(b,origin,*,rendered=False):
     n = np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0])
     ids = np.flatnonzero((((t[:,:,1]==low[:,None]).sum(axis=1)==2)
                           & (low<=round(b['base']*100))
-                          & (abs(n[:,1])<=.04*np.linalg.norm(n,axis=1))))
+                          & (abs(n[:,1])<=max_normal_y*np.linalg.norm(n,axis=1))))
     high = t[ids,:,1].argmax(axis=1)
     edges = t[ids[:,None],(high[:,None]+[2,1])%3][:,:,[0,2]]
     by_edge = {}
