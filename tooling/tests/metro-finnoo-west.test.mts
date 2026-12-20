@@ -1,3 +1,11 @@
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {Ground,hydrate,type Tile} from '../web/core/spatial.js'
+import {MetroJourney} from '../web/metro/journey.js'
+import {metroService} from '../web/metro/service.js'
+import {westernTracks} from '../web/metro/west-extension.js'
+import {archivedTrunk} from './fixtures/metro-trunk.mjs'
+import {platformModels} from './fixtures/metro-geometry.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Mesh,MeshBasicMaterial,Raycaster,Texture,Vector3} from 'three'
@@ -6,7 +14,7 @@ import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {finnooWestPortals} from '../web/metro/finnoo/finnoonsilta.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {meritiePortals} from '../web/metro/finnoo/meritie.js'
-import {createFinnooWest,finnooWestRoom,fitFinnooWest} from '../web/metro/finnoo/west.js'
+import {createFinnooWest,finnooTerrainRoom,finnooWestRoom,fitFinnooWest} from '../web/metro/finnoo/west.js'
 import {pesInterior} from '../web/metro/stations/finnoo-kaitaa.js'
 import {Batch,stationFrame,type Station,type Point} from '../web/metro/stations/frame.js'
 import {signs} from '../web/metro/stations/finishes.js'
@@ -552,6 +560,16 @@ test('Finnoonsilta relief stays behind the walking edge and closes the bend at V
   t.after(scene.dispose)
   scene.group.updateMatrixWorld(true)
   const {world,high}=scene.plan
+  for(const offset of [-4,-1.5,-.9,0,.9,1.5,4]){
+    const p=world(62+offset,high,95.5)
+    const open=Math.abs(offset)<1
+    assert.equal(scene.contact.floor(p,p[0],p[2]),open?high:undefined)
+    for(const h of [.15,1.6,2.25]){
+      const eye=new Vector3(...world(62+offset,high+h,95))
+      const dir=new Vector3(...world(62+offset,high+h,96)).sub(eye).normalize()
+      assert.equal(new Raycaster(eye,dir,0,1).intersectObject(scene.group).length===0,open)
+    }
+  }
   // The added rock bay must not pull the centre stripe toward its wall.
   for(const t of [.25,.5,.75]){
     const x=22.7+39.3*t,z=11.5+84*t
@@ -690,4 +708,199 @@ test('Finnoo signs face arrivals and point back to the common bank from opposite
   read(hall.world(0,B+1.6,4),hall.world(0,B+2.9,.25),/Ulos B/)
   read(long.world(-3,V+1.6,0),long.world(-.75,V+2.8,0),/Ulos A, B/)
   read(long.world(run-2,B+.7,0),long.world(run+.64,B+2.8,0),/Ulos A, B/)
+})
+
+const inner=process.env.METRO_WEST_FILE,outer=process.env.METRO_KIVENLAHTI_FILE
+const city=process.env.KIVENLAHTI_CITY
+function finnooGround(packed?:string){
+  const cells=['-69_9','-69_10']
+  const ground=new Ground({cells,sea:0,materials:['ground']},{bridges:[],platforms:[]})
+  for(const key of cells){
+    const [i,k]=key.split('_').map(Number)
+    const tile:Tile=packed?hydrate(JSON.parse(gunzipSync(readFileSync(packed+'/tiles/'+key+'.rc')).toString())):
+      {version:1,key,i,k,x:192*i,z:192*k,factor:1,dim:194,h:new Int16Array(193**2).fill(204),
+        ground:new Uint8Array(194**2),blocked:new Uint8Array(4657),edgePixels:null,props:[],plants:[],buildings:[],walls:[]}
+    assert.equal(tile.key,key)
+    ground.tiles.set(key,tile)
+  }
+  return ground
+}
+
+test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!outer},async t=>{
+  const data=await archivedTrunk()
+  const bytes=(path:string)=>Uint8Array.from(readFileSync(path)).buffer
+  Object.assign(data,await westernTracks(data,bytes(inner!),bytes(outer!)))
+  const stop=data.stations.find(s=>s.id===station.id)!
+  const service=metroService(data)
+  const island=platformModels([stop],'light',false,[stop],new Map([[station.id,[]]]))
+  t.after(island.dispose)
+  const model=createFinnooWest(stop,'light')
+  t.after(model.dispose)
+  const {plan:{world,local,low,high:V},meritie:{hall,long,A,B,run},finnoonsilta:c}=model
+  for(const hz of [15,60])for(const direction of [0,1] as const)for(const north of [true,false]){
+    await t.test([hz+' Hz',direction?'west':'east',north?'C':'B and A'].join(' '),t=>{
+      const ground=finnooGround(city)
+      if(!city)ground.tiles.get('-69_9')!.h.fill(211)
+      const room=finnooWestRoom([stop],'light',ground)
+      t.after(room.dispose)
+      assert.deepEqual(room.points.map(p=>p.label),['A','B','C'])
+      const journey=new MetroJourney(service,island.obstacles,undefined,new Map([[station.id,room.walk]]))
+      const index=(d:number)=>service.routes[d].stations.indexOf(stop)
+      journey.start({mode:'ride',direction,index:index(direction)-1,time:43200,line:'M1'})
+      const first=journey.train!.run.trip.id
+      for(let i=0;i<240*hz&&!journey.walking;i++){
+        journey.advance(1/hz,{})
+        if(journey.station===stop)journey.alight()
+      }
+      assert.ok(journey.walking&&journey.station===stop)
+      const p=journey.person,door:Point=[p.x,p.y,p.z]
+      let outside=false
+      const crossings:string[]=[]
+      function go([x,,z]:Point){
+        const n=Math.ceil(Math.hypot(x-p.x,z-p.z)*hz/1.5)
+        for(let i=n;i>0;i--){
+          const from:Point=[p.x,p.y,p.z],dx=(x-p.x)/i,dz=(z-p.z)/i
+          assert.ok((outside?ground:journey).move(p,dx,dz),JSON.stringify({from,x,z,outside}))
+          const hit=room.crossing(from,p,outside)
+          if(hit){
+            crossings.push(hit.label)
+            if(outside)journey.start({mode:'walk',direction:0,index:index(0),time:journey.clock,entrance:hit.id},
+              {person:p,velocity:{x:0,z:0}})
+            else{
+              const deck=ground.surface(p.x,p.z,p.y)
+              assert.ok(!deck.blocked&&Math.abs(deck.y-p.y)<.15)
+            }
+            outside=!outside
+          }
+          if(outside)journey.clock+=1/hz
+          else journey.advance(1/hz,{})
+        }
+      }
+      function lift(y:number){
+        assert.ok(journey.lift(true)?.handled,JSON.stringify(p))
+        for(let i=0;i<130*hz;i++){
+          journey.advance(1/hz,{})
+          if(Math.abs(p.y-y)<.00001)break
+        }
+        journey.advance(2,{})
+        assert.ok(Math.abs(p.y-y)<.00001)
+      }
+      const [u,v]=local(p.x,p.z),side=Math.sign(v)*2.95
+      go(world(u,low,side))
+      go(world(2,low,side))
+      go(world(2,low,1.45))
+      go(world(18.3,low,1.45))
+      lift(V)
+      go(world(22.5,V,1.45))
+      if(north){
+        const {offset}=c.cars[0]
+        const path:[number,number][]=[[22.7,11.5],[62,95.5],...c.rearPath(0),offset(0)]
+        for(const [a,b] of path)go(world(a,V,b))
+        const C=room.points.find(p=>p.label==='C')!.y
+        if(!city)assert.ok(Math.abs(C-2.11)<.00001)
+        lift(C)
+        const street=[offset(0),offset(c.depth+.6),c.lobby,c.door]
+        for(const [a,b] of street)go(world(a,C,b))
+        go(c.path[1])
+        for(const [a,b] of street.reverse())go(world(a,C,b))
+        lift(V)
+        for(const [a,b] of path.reverse())go(world(a,V,b))
+      }else{
+        const bottom=[world(22.5,V,-15),world(26,V,-24),long.world(-3,V,4.5),long.world(.97,V,4.5)]
+        bottom.forEach(go)
+        lift(B)
+        const middle=[long.world(70,B,4.5),hall.world(-6,B,11),hall.world(0,B,5)]
+        middle.forEach(go)
+        go(hall.world(0,B,-3))
+        go(hall.world(0,B,4.45))
+        go(hall.world(12.7,B,4.45))
+        lift(A)
+        const top=[hall.world(22,A,4.45),hall.world(29,A,8.82),hall.world(35,A,8.82)]
+        top.forEach(go)
+        top.slice(0,-1).reverse().forEach(go)
+        go(hall.world(12.7,A,4.45))
+        lift(B)
+        middle.reverse().forEach(go)
+        go(long.world(run-.97,B,4.5))
+        lift(V)
+        bottom.reverse().forEach(go)
+      }
+      assert.deepEqual(crossings,north?['C','C']:['B','B','A','A'])
+      go(world(22.5,V,1.45))
+      go(world(18.3,V,1.45))
+      lift(low)
+      go(world(2,low,1.45))
+      go(world(2,low,side))
+      go(world(u,low,side))
+      go(door)
+      const next=service.routes[direction].next(index(direction),journey.clock+10)
+      journey.advance(next.depart-8-journey.clock,{})
+      assert.ok(journey.board(true))
+      assert.equal(journey.train!.run.trip.id,next.trip.id)
+      journey.advance(4,{})
+      assert.equal(journey.mode,'ride')
+      assert.equal(journey.direction,direction)
+      assert.notEqual(next.trip.id,first)
+      t.diagnostic(first+' to '+next.trip.id)
+    })
+  }
+})
+
+test('Finnoo checks resident street grades, obstructions and neighbouring contacts before opening',async t=>{
+  const model=createFinnooWest(station,'light')
+  t.after(model.dispose)
+  const portals=finnooWestPortals(model,'15-0')
+  for(const fault of ['missing','high','low','mismatch','blocked','water','wall','clear']){
+    const ground=finnooGround(),meritie=ground.tiles.get('-69_10')!,north=ground.tiles.get('-69_9')!
+    const [x,,z]=model.meritie.paths.B[1]
+    if(fault==='missing')ground.tiles.delete(north.key)
+    if(fault==='high')north.h.fill(310)
+    if(fault==='low')meritie.h.fill(80)
+    if(fault==='mismatch')meritie.h.fill(235)
+    if(fault==='water')north.ground.fill(255)
+    if(fault==='blocked'){
+      const i=Math.round(x-meritie.x)+193*Math.round(z-meritie.z)
+      meritie.blocked[i>>3]|=1<<(i&7)
+    }
+    if(fault==='wall')meritie.walls=[['other',[[[x-1,z-1],[x+1,z-1],[x+1,z+1],[x-1,z+1]]]]]
+    const existing:NonNullable<Ground['passageSurface']>={
+      surface:(x,z,y)=>x===0?{x,y,z,blocked:false,kind:'neighbour'}:undefined,
+      canSave:p=>p.x!==0,
+      advanceStreetLifts:p=>{if(p.x===0)p.y++},
+    }
+    ground.passageSurface=existing
+    ground.passageContact=(_,x)=>x===0?false:undefined
+    const reader={async read(key:string){
+      const tile=ground.tiles.get(key)
+      if(!tile)throw Error('Missing fixture')
+      return tile
+    }}
+    const suppressed=new Set(['other']),copy=structuredClone(station)
+    const room=await finnooTerrainRoom([copy],'light',{ground,reader,suppressed})
+    const clear=fault==='clear'
+    assert.equal(room.points.length,clear?3:0,fault)
+    assert.equal(copy.entrances.length,clear?3:0)
+    assert.equal(suppressed.size,clear?3:1)
+    for(const {threshold:{point:[a,b,c],outward}} of portals){
+      const from:Point=[a-.3*Math.sin(outward),b,c+.3*Math.cos(outward)]
+      const hint=room.walk.contact.interaction!(from)?.hint
+      assert.equal(hint?.includes('Street closed'),!clear,fault)
+      assert.equal(room.walk.contact.obstructed(from,[a,b,c]),!clear)
+    }
+    const p={x:0,y:0,z:0}
+    assert.equal(ground.passageSurface.surface(0,0,0)?.kind,'neighbour')
+    assert.equal(ground.passageSurface.canSave?.(p),false)
+    ground.passageSurface.advanceStreetLifts?.(p,.1)
+    assert.equal(p.y,1)
+    assert.equal(ground.passageContact([0,0,0],0,0),false)
+    const before=ground.passageContact
+    const later:NonNullable<Ground['passageContact']>=(p,x,z)=>x===1?10:before(p,x,z)
+    ground.passageContact=later
+    room.dispose()
+    assert.deepEqual([...suppressed],['other'])
+    assert.equal(copy.entrances.length,0)
+    assert.equal(ground.passageSurface,existing)
+    assert.equal(ground.passageContact,later)
+    assert.equal(later([x,3.4,z],x,z),undefined)
+  }
 })

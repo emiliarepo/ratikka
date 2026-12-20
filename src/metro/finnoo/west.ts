@@ -1,6 +1,10 @@
 import {Group} from 'three'
+import {cellKey,localSurface,type Ground,type StreetSurface,type Tile} from '../../core/spatial.js'
+import {occupied} from '../../core/walls.js'
+import {StreetPortals} from '../access/street-portal.js'
+import {registerHallDoors} from '../west/registration.js'
 import {orientedLift} from '../access/lift-car.js'
-import type {StationContact} from '../access/walk-surface.js'
+import type {StationContact,WalkPose} from '../access/walk-surface.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import {Batch,stationFrame,type Point,type Station} from '../stations/frame.js'
 import {hallContact} from '../west/contact.js'
@@ -111,20 +115,24 @@ function buildWest(station:Station,quality:'light'|'high',levels:typeof finnooLe
 // Only finished surfaces can establish a street join. A ground raster under
 // the bridge, or one good door with an unresolved neighbour, cannot do so.
 type StreetLayer='deck'|'plaza'
-type StreetSample=(x:number,z:number,layer:StreetLayer)=>number|undefined
+type StreetSample=(x:number,z:number,layer:StreetLayer,oldGrade?:number)=>number|undefined
+// L4131E at each Meritie path vertex, starting at the threshold.
+const subgrade={A:[2.296,2.117,2.193,1.92],B:[1.973,2.151,1.773]}
 
 export function fitFinnooWest(station:Station,quality:'light'|'high',sample:StreetSample){
   const west=finnooWestPlan(station)
   const {paths}=meritiePlan(west)
   function level(label:keyof typeof finnooLevels,points:Point[]){
     const layer=label==='A'?'deck':'plaza'
-    const [x,,z]=points[0],y=sample(x,z,layer)
+    const base=label==='C'?undefined:subgrade[label]
+    const [x,,z]=points[0],y=sample(x,z,layer,base?.[0])
     if(y===undefined||!Number.isFinite(y)||Math.abs(y-finnooLevels[label])>.3)return
     for(let i=1;i<points.length;i++){
       const [a,,b]=points[i-1],[c,,d]=points[i]
-      const n=Math.ceil(Math.hypot(c-a,d-b))
-      for(let j=1;j<=n;j++){
-        const h=sample(a+(c-a)*j/n,b+(d-b)*j/n,layer)
+      const length=Math.hypot(c-a,d-b),n=Math.ceil(length/.25)
+      for(let j=0;j<=n;j++)for(const w of [-.35,0,.35]){
+        const grade=base&&base[i-1]+(base[i]-base[i-1])*j/n
+        const h=sample(a+(c-a)*j/n+w*(d-b)/length,b+(d-b)*j/n-w*(c-a)/length,layer,grade)
         if(h===undefined||!Number.isFinite(h)||Math.abs(h-y)>.15)return
       }
     }
@@ -135,14 +143,78 @@ export function fitFinnooWest(station:Station,quality:'light'|'high',sample:Stre
   return buildWest(station,quality,{A,B,C})
 }
 
-// The archived loopback city has no street tiles at Finnoo. Keep the
-// thresholds closed and overlap the island's 0.55 m end clearance.
-export function finnooWestRoom(stations:readonly Station[],quality:'light'|'high'){
+const shells=['bw737312588','bw988405304']
+const tileKeys=['-69_9','-69_10']
+
+// Keep unrelated walls and wet or blocked paving out of the doorway overlap.
+// The old MML ground under Meritie is about 1.7–2.3 m. Only the surveyed
+// approach on that footprint gets the separate Espoo 7480/002A finishes.
+function streetSample(tiles:ReadonlyMap<string,Tile>):StreetSample{
+  const walls=new Map(tileKeys.map(key=>[key,{
+    walls:tiles.get(key)?.walls?.filter(([id])=>!shells.includes(id)),
+  }]))
+  return (x,z,layer,oldGrade)=>{
+    const key=cellKey(x,z),tile=tiles.get(key),barriers=walls.get(key)
+    if(!tile||tile.key!==key||!barriers||occupied(barriers,x,z))return
+    const {id,blocked,y}=localSurface(tile,x,z)
+    if(!Number.isFinite(y)||id===255||blocked&&!occupied(tile,x,z))return
+    if(oldGrade===undefined)return y
+    if(Math.abs(y-oldGrade)>.35)return
+    return layer==='deck'?finnooLevels.A:finnooLevels.B
+  }
+}
+
+export async function finnooTerrainRoom(stations:readonly Station[],quality:'light'|'high',
+  city?:{ground:Ground;reader:{read(key:string):Promise<Tile>};suppressed:Set<string>}){
+  if(!city||!tileKeys.every(k=>city.ground.keys.has(k)))return finnooWestRoom(stations,quality)
+  const tiles=await Promise.all(tileKeys.map(k=>city.reader.read(k))).catch(()=>undefined)
+  if(!tiles)return finnooWestRoom(stations,quality)
+  const room=finnooWestRoom(stations,quality,city.ground,new Map(tiles.map(tile=>[tile.key,tile])))
+  if(!room.points.length)return room
+  const replaced=shells.filter(id=>!city.suppressed.has(id))
+  for(const id of replaced)city.suppressed.add(id)
+  return {...room,dispose(){
+    for(const id of replaced)city.suppressed.delete(id)
+    room.dispose()
+  }}
+}
+
+// Without a verified approach the loopback stops at the indoor doors.
+export function finnooWestRoom(stations:readonly Station[],quality:'light'|'high',ground?:Ground,tiles=ground?.tiles){
   const station=stations.find(s=>s.id==='2000107')
   if(!station)throw Error('Missing Finnoo platform')
-  const scene=createFinnooWest(station,quality)
+  const fitted=ground&&tiles&&fitFinnooWest(station,quality,streetSample(tiles))
+  const scene=fitted??createFinnooWest(station,quality)
   const {group,contact,plan:{local},dispose}=scene
-  const doors=finnooWestPortals(scene,'').map(({threshold:{point:[x,y,z],outward},label})=>{
+  const portals=finnooWestPortals(scene,'15-0')
+  const streets=fitted
+    ?new StreetPortals(portals,new Set([station.id]),new Set(['15-0'])):undefined
+  const landing=scene.plan.world(-2,scene.plan.low,2.95)
+  const entrances=portals.map(({entrance:id,label,threshold:{point:[x,y,z]}})=>({id,label,x,y,z,landing}))
+  let restore:(()=>void)|undefined
+  if(ground&&streets){
+    const original=station.entrances
+    registerHallDoors(stations,station.id,entrances)
+    const registered=station.entrances
+    const previous=ground.passageSurface,pavement=ground.passageContact
+    let active=true
+    const surface:StreetSurface={
+      surface:(x,z,y)=>previous?.surface(x,z,y)??(active?streets.surface(x,z,y):undefined),
+      canSave:p=>(!active||!streets.surface(p.x,p.z,p.y))&&(previous?.canSave?.(p)??true),
+      advanceStreetLifts:(p,dt)=>previous?.advanceStreetLifts?.(p,dt),
+    }
+    const move:NonNullable<Ground['passageContact']>=(from,x,z)=>
+      pavement?.(from,x,z)??(active?streets.pavement(from,x,z):undefined)
+    ground.passageSurface=surface
+    ground.passageContact=move
+    restore=()=>{
+      active=false
+      if(station.entrances===registered)station.entrances=original
+      if(ground.passageSurface===surface)ground.passageSurface=previous
+      if(ground.passageContact===move)ground.passageContact=pavement
+    }
+  }
+  const doors=streets?[]:portals.map(({threshold:{point:[x,y,z],outward},label})=>{
     const c=Math.cos(outward),s=Math.sin(outward)
     const width=label==='C'?1.98:1.36,height=label==='C'?2.52:2.61
     const leaves=new Batch(([u,h,v])=>[x+c*u-s*v,y+h,z+s*u+c*v])
@@ -160,7 +232,13 @@ export function finnooWestRoom(stations:readonly Station[],quality:'light'|'high
       {hint:'Street closed · Return to the platform via V'}:contact.interaction?.(p,a)}
   const walk={contains,contact:indoor}
   const [x,,z]=station.platform[0]
-  return {station:station.id,group,walk,dispose(){for(const door of doors)door.release();dispose()},crossing:()=>undefined,streetSight:()=>false,
+  return {station:station.id,group,walk,points:streets?.mapPoints([])??[],
+    dispose(){restore?.();for(const door of doors)door.release();dispose()},
+    crossing(from:Point,to:WalkPose,inward:boolean){
+      const door=streets?.crossing(from,to,inward,station.id)
+      if(door)return entrances.find(e=>e.id===door.entrance)
+    },
+    streetSight:([,y]:Point)=>!!streets&&y>0,
     update(eye:{x:number;z:number},seconds:number){
       group.visible=Math.hypot(eye.x-x,eye.z-z)<300
       if(group.visible)scene.update(seconds)
