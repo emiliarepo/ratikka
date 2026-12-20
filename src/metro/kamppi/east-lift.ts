@@ -180,13 +180,8 @@ export function createNarinkkaMetroLift(u0=eastLiftU){
     interaction(at,apply){
       const [u,y,v]=narinkkaLocal(at),f=levelAt(y),q=lift.state()
       if(cabin(u,y,v)){
-        if(q.phase!=='ready')return {hint:q.phase==='travelling'?'Lift moving':'Lift doors'}
-        if(Math.abs(u-u0)>width-body||v>face-.24||v<v0-depth+.23)return {hint:'Step all the way inside'}
-        const panel=u>u0+.37
-        const centre=q.level===1?0:1,side=q.level===2?0:2
-        const target=panel?side:centre
-        const hint=(panel?'Centre':'By the buttons')+' · '+labels[panel?centre:side]
-        return {label:'Lift to '+labels[target],hint,handled:apply?lift.request(target):undefined}
+        if(q.phase==='ready'&&(Math.abs(u-u0)>width-body||v>face-.24||v<v0-depth+.23))return {hint:'Step all the way inside'}
+        return lift.cabin(labels,q.level===1?0:1,apply,'Lift to ')
       }
       if(f===undefined||outside(v,f)<0||outside(v,f)>1.6||
         (Math.abs(u-u0)>width+.24&&Math.abs(u-callU)>.24))return

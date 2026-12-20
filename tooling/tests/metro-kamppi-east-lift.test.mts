@@ -154,7 +154,14 @@ for(const fps of [15,60])test('Kamppi through-car opens only the served landing 
     for(const [from,to,offset] of [[eastLevel,K,.59],[K,eastLevel,.59],[eastLevel,eastPlatform,.17],
       [eastPlatform,K,.59],[K,eastPlatform,.17]]){
       const on=at(from,eastLiftV,offset)
-      assert.equal(contact.interaction?.(on,true)?.handled,true)
+      const cue=contact.interaction?.(on)
+      const centre=contact.interaction?.(at(from))
+      assert.ok(cue?.alternate)
+      assert.equal(cue.label,centre?.label)
+      assert.equal(cue.alternate.label,centre?.alternate?.label)
+      if(to===K||from===K&&to===eastLevel)assert.equal(cue.alternate.action(),true)
+      else assert.equal(contact.interaction?.(on,true)?.handled,true)
+      assert.equal(cue.alternate.action(),false)
       let h=from
       for(let i=0;i<21*fps;i++){
         const next=contact.advanceSupport?.([on[0],h,on[2]],1/fps)!
@@ -206,7 +213,8 @@ test('Both K aisles link D, the escalators and each rear car door to the Metro i
     assert.equal(stationStep(door.contact,w.person,jamb[0],jamb[2]),undefined)
     w.walk([9,cab,20,xy(u+off,eastLiftFace+.88)])
     assert.equal(w.person.y,eastPlatform)
-    w.walk([cab,xy(u+.61,eastLiftV),20])
+    w.walk([cab])
+    w.lift(20,'L')
     assert.equal(w.person.y,deck)
     w.walk([cab,entry,...aisle(-1).reverse(),terminal(end+2,-1.08+off),terminal(-48,-1.08+off)])
     assert.equal(w.person.y,eastLevel)
