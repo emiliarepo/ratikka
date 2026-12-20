@@ -1,3 +1,4 @@
+from base64 import b64decode
 import unittest
 from unittest.mock import patch
 import gzip
@@ -33,6 +34,53 @@ class Gaps(unittest.TestCase):
             grid[:,16:] = GRASS
             self.assertEqual(list(sections(grid,0,0)),[])
             self.assertEqual(repair(fixture(m),'x',m,BOUNDS).get('material'),m)
+
+    def test_one_metre_municipal_walk_packed(self):
+        from compiler.objects import encode
+        from compiler.space import Space
+
+        city = fixture(PAVE)
+        city.counts = {}
+        banks = [Feature(str(i), g, dict(material=PAVE, priority=14))
+                 for i, g in enumerate((sh.box(1, 3, 4, 4), sh.box(14/3, 3, 8, 4)))]
+        city.streets = city.surfaces = Layer(banks)
+        self.assertIsNone(repair(city, 'x', PAVE, (4, 3, 5, 4)))
+        space = SimpleNamespace(city=city, trackbeds=Layer([]))
+
+        def packed():
+            raw = encode(Space.textures(space, 0, 0, 3))
+            return np.frombuffer(b64decode(raw), np.uint8).reshape(32, 32)
+
+        with patch('compiler.path_gaps.T', 10), patch('compiler.space.T', 10), \
+                patch('compiler.path_gaps.cells', return_value=[(0, 0, sh.box(0, 0, 10, 10))]):
+            expected = packed().copy()
+            self.assertTrue((expected[10:13, 13:15] == GROUND).all())
+            city.tracks = Layer([Feature('track', sh.Point(4.5, 3.5), {})])
+            complete(city)
+            np.testing.assert_array_equal(packed(), expected)
+            city.tracks = Layer([])
+            expected[10:13, 13:15] = PAVE
+            complete(city)
+            np.testing.assert_array_equal(packed(), expected)
+            self.assertEqual(city.counts['path_gaps'], 1)
+
+    def test_narrow_walk_limits(self):
+        grid = np.full((24, 36), PAVE, np.uint8)
+        grid[7:10, 15:17] = GROUND
+        self.assertEqual(list(sections(grid.T, 0, 0)), [('z', PAVE, (7/3, 5, 10/3, 17/3))])
+        for material in (ROAD, CYCLE):
+            self.assertFalse(list(sections(np.where(grid == PAVE, material, grid), 0, 0)))
+        grid[9, 15:17] = PAVE
+        self.assertFalse(list(sections(grid, 0, 0)))
+
+        city = fixture(PAVE)
+        bounds = (0, 0, 1/3, 1)
+        self.assertIsNotNone(repair(city, 'x', PAVE, bounds))
+        left, right = city.streets
+        left.p['source'] = 'way'
+        city.ways = Layer([Feature('way', sh.LineString([(-2, .5), (0, .5)]), {})])
+        city.streets = Layer([right])
+        self.assertIsNone(repair(city, 'x', PAVE, bounds))
 
     def test_seam(self):
         def load(key):
