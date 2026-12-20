@@ -12,6 +12,13 @@ export interface Direction {
   stops: readonly {code:string, name:string, name_sv?:string}[]
 }
 
+export function directionLabel(d:Direction){
+  if(d.vehicle!=='sm5'||d.stops[0]?.name!==d.destination)return d.destination
+  const airport=d.stops.findIndex(s=>s.name==='Lentoasema')
+  const via=d.stops.slice(0,Math.max(0,airport)).find(s=>s.name==='Tikkurila'||s.name==='Myyrmäki')
+  return via?via.name+' → Lentoasema → '+d.destination:d.destination
+}
+
 export function playableLines(directions:readonly Direction[]):string[]{
   return [...new Set(directions.filter(d=>d.ride&&!isNonRevenueLine(d.line)).map(d=>d.line))]
 }

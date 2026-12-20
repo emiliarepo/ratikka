@@ -20,7 +20,7 @@ export function journeyCommand(name:string,game:Session,metro?:Pick<Underground,
       'Walk to the front car at a stop with the doors open.':'Take the controls while riding a tram.'}
   }
   if(name==='transfer'||name==='board'){
-    if(train?.crossing||train?.lift(true))return {}
+    if(train?.crossing||train?.lift(true)||(!train&&game.walking&&game.railLift?.(true)))return {}
     const action=train?null:game.interaction()
     if(action==='take')return journeyCommand('take',game)
     if(active.walking){

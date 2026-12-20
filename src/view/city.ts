@@ -302,9 +302,10 @@ export class CityView {
     }
     const approach=this.eastTrack?.westFormation,prior=this.metrosilta?.terrainCut
     const hertsiFragment=this.east?.hertsiTerrainFragment,itisFragment=!!this.itisBallastVisual&&!!atlas
-    this.terrain=terrainKit(meta,horizon,weather,approach||stationCut?
-      (x,z,size)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??''):prior,
-      (approach?.cut()??'')+(stationCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
+    const railCut=this.rata?.terrainCut
+    this.terrain=terrainKit(meta,horizon,weather,approach||stationCut||railCut?
+      (x,z,size)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):prior,
+      (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
           (itisFragment?itisBallastTerrainFragment(x,z,size,this.itisBallastVisual):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment)
     this.layers.terrain.add(this.terrain.distant)

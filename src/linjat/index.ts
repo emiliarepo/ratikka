@@ -1,6 +1,6 @@
 import {icon} from '../ui/glyphs.js'
 import {colour} from '../kartta/palette.js'
-import {lineRows,runningDays,isBeta,reverse,stationConnections,type Direction} from './model.js'
+import {directionLabel,lineRows,runningDays,isBeta,reverse,stationConnections,type Direction} from './model.js'
 
 function button(label:string,action?:()=>void){
   const b=document.createElement('button')
@@ -68,7 +68,7 @@ function directory<T extends Direction>(directions:readonly T[],current:T|null,c
     row.setAttribute('aria-pressed',String(d.key===current?.key))
     const names=document.createElement('span'),small=document.createElement('small')
     const days=runningDays(d.line)
-    names.textContent=platform?d.destination:d.stops[0].name+' – '+d.destination
+    names.textContent=platform?directionLabel(d):d.stops[0].name+' – '+directionLabel(d)
     small.textContent=platform?'From '+d.stops[0].name:d.vehicle==='sm5'?'Sm5':d.line.startsWith('M')?'Metro':days
     if(isBeta(d))addBeta(names)
     if(small.textContent)names.append(small)
@@ -138,11 +138,11 @@ export function lineBar<T extends Direction>(root:HTMLElement,directions:readonl
   const sign=document.createElement('span'),small=document.createElement('small'),strong=document.createElement('strong')
   const days=current&&runningDays(current.line)
   small.textContent=current?(current.ride?'From ':'Map only · ')+current.stops[0].name+(days?' · '+days:''):'City map'
-  strong.textContent=current?'→ '+current.destination:'Whole network'
+  strong.textContent=current?'→ '+directionLabel(current):'Whole network'
   if(current&&isBeta(current))addBeta(small)
   sign.append(small,strong)
   if(current)field.append(disc(current.line))
-  field.setAttribute('aria-label',current?'Choose a line. Line '+current.line+(isBeta(current)?', Beta':'')+' from '+current.stops[0].name+' to '+current.destination:'Choose a line. Whole network')
+  field.setAttribute('aria-label',current?'Choose a line. Line '+current.line+(isBeta(current)?', Beta':'')+' from '+current.stops[0].name+' to '+directionLabel(current):'Choose a line. Whole network')
   field.append(sign)
   field.insertAdjacentHTML('beforeend',icon('down'))
   face.append(field)

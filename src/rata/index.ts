@@ -1,3 +1,10 @@
+import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
+import {dixi,dixiData,type Dixi} from './dixi.js'
+import {airportTunnel,type AirportTunnel} from './airport.js'
+import {kivisto} from './kivisto.js'
+import {malminkartano} from './malminkartano.js'
+import {railLift,liftData,type Lift} from './lift.js'
+import {accessData,accessDeck,type Access} from './access.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,BufferAttribute,DataTexture,RepeatWrapping,LinearMipmapLinearFilter,ShapeUtils,Vector2,type Group,type Mesh,type BufferGeometry,type MeshLambertMaterial,type Sphere} from 'three'
 import {shelter,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
@@ -10,7 +17,7 @@ type Axis=[x:number,z:number][]
 type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
 type Island={points:Point[],ids:string[],canopy?:Canopy,seams?:number[],faces?:number[][]}
-type RataData={lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
+type RataData={myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
 type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,next:number}
 type Tie=[x:number,y:number,z:number,yaw:number,depot:boolean|undefined]
 type Eye={x:number,z:number}
@@ -51,8 +58,17 @@ function island(value:unknown):value is Island{
     face.every(i=>Number.isInteger(i)&&i>=0&&i<n),1))return false
   return (value.seams===undefined||numbers(value.seams))&&rows(value.ids,(id):id is string=>typeof id==='string',1)
 }
+function tunnel(value:unknown):value is AirportTunnel{
+  return record(value)&&rows(value.tubes,(path):path is Point[]=>rows(path,point,2))&&value.tubes.length===6&&
+    rows(value.airport,point,2)&&rows(value.aviapolis,point,2)
+}
 function rataData(value:unknown):value is RataData{
-  return record(value)&&rows(value.lines,line)&&rows(value.points,turnout)&&rows(value.portals,mast)&&
+  return record(value)&&(value.myyrmaki===undefined||myyrmakiData(value.myyrmaki))&&
+    (value.dixi===undefined||dixiData(value.dixi)&&rows(value.dixiFlights,accessData,3))&&(value.airportTunnel===undefined||tunnel(value.airportTunnel))&&(value.kivisto===undefined||
+    rows(value.kivisto,(path):path is Point[]=>rows(path,point,2))&&value.kivisto.length===2)&&
+    (value.rockStation===undefined||
+    rows(value.rockStation,point,2)&&value.rockStation.length===2&&length(value.rockStation[0],value.rockStation[1])>1)&&
+    (value.lift===undefined||liftData(value.lift))&&(value.access===undefined||rows(value.access,accessData))&&rows(value.lines,line)&&rows(value.points,turnout)&&rows(value.portals,mast)&&
     rows(value.spans,deck)&&rows(value.islands,island)&&rows(value.footbridge,point,2)
 }
 
@@ -332,8 +348,28 @@ export function createRata(paths:unknown,stream=false){
     throw Error('Station fixture outside platform')
   }
   const barriers=data.islands.flatMap(i=>i.canopy?[shelter(i.canopy,root,station,level)]:[])
+  if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
+  const concourse=data.dixi&&data.dixiFlights&&dixi(data.dixi,data.dixiFlights,station,root)
+  if(concourse)barriers.push(concourse.blocked)
+  const cave=data.rockStation&&malminkartano(data.rockStation,station,root)
+  const covers=data.kivisto&&kivisto(data.kivisto,station,root)
+  const mouths=data.airportTunnel&&airportTunnel(data.airportTunnel,root,structures)
+  const terrainCut=(x?:number,z?:number,size?:number)=>
+    (cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.(x,z,size)??'')
+  if(cave)barriers.push(cave.blocked)
+  const car=data.lift&&railLift(data.lift)
+  if(car)root.add(car.group)
+  const links=data.access?.slice().sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
   const walk=crossing(data.footbridge,bridge)
   function surface(x:number,z:number,y:number){
+    const hall=concourse?.surface(x,z,y)
+    if(hall)return hall
+    const cabin=car?.surface(x,z,y)
+    if(cabin)return cabin
+    if(links)for(const link of links){
+      const hit=link(x,z,y)
+      if(hit)return hit
+    }
     for(const sample of islands){
       const hit=sample(x,z,y)
       if(hit){
@@ -390,6 +426,7 @@ export function createRata(paths:unknown,stream=false){
     }
   }
   function dispose(){
+    car?.dispose()
     root.userData.dispose()
     tieShape.dispose()
     tiePaint.dispose()
@@ -397,5 +434,6 @@ export function createRata(paths:unknown,stream=false){
     gravel.dispose()
     mat.dispose()
   }
-  return {group:root,update,surface,dispose}
+  return {group:root,update,surface,dispose,terrainCut:cave||covers||mouths?terrainCut:undefined,lift:car?.lift,contact:car?.contact,
+    advanceStreetLifts:car?.advanceStreetLifts,canSave:car?.canSave}
 }

@@ -44,7 +44,8 @@ export function journey(g:Session){
       g.atEnd?'Terminus':t.doors>.78&&drive?(t.doorSide>0?'Doors right':'Doors left'):stop.code?'At stop · '+stop.code:'At stop'
     else status='Next · '+metres(distance)
   }
-  const action=g.interaction()
+  const lift=walk?g.railLift?.():undefined
+  const action=lift?.label?'lift':g.interaction()
   const readout=driverReadout(speed,drive?g.route.pose(t.s).limit:0,t.open,drive?t.doors:0,drive?t.interlock??0:0)
   const {closing,locking,limit}=readout,over=drive&&readout.over
   const doors=drive&&(here||t.doors>0||locking)
@@ -70,11 +71,12 @@ export function journey(g:Session){
     const arr=g.table.nextAt(berth(route,near.stop),g.clock,1,near.key)[0]
     if(arr)detail=arr.line+' '+arr.destination+' · '+clock(arr.departure)
   }
+  if(lift)detail=lift.hint??''
   const onward=card?g.continuation():null
   return {card,onward,drive,walk,ride,here,near,nearby,board,boarding,line:shown.line,name:stop?.name??stop?.code,status,progress,
     action,doors,closing,locking,doorLabel:readout.label,warning,detail,limit,over,speed:readout.speed,
     terminal:!walk&&g.atEnd&&!locking&&!t.open,
-    transfer:typeof action==='number'?'Sit · '+(action+1):action==='stand'?'Stand up':action==='take'?'Drive':'Step out'}
+    transfer:lift?.label??(typeof action==='number'?'Sit · '+(action+1):action==='stand'?'Stand up':action==='take'?'Drive':'Step out')}
 }
 
 export function metroGuidance(g:import('../metro/journey.js').MetroJourney){

@@ -266,6 +266,10 @@ export interface StreetSurface extends SurfaceProvider {
   advanceStreetLifts?(p:Position,dt:number):void
   canSave?(p:Position):boolean
 }
+export interface RailSurface extends StreetSurface {
+  contact?(from:[number,number,number],x:number,z:number):number|false|undefined
+  lift?(p:Position,apply?:boolean):{label?:string,hint?:string}|undefined
+}
 interface FlatBarrier {blocks(x:number,z:number):boolean}
 interface Barrier {blocks(x:number,z:number,y:number):boolean}
 export interface GroundMeta {
@@ -430,7 +434,7 @@ export class Ground{
   declare terminus?:SurfaceProvider & FlatBarrier
   declare piers?:SurfaceProvider
   declare pasila?:SurfaceProvider
-  declare rata?:SurfaceProvider
+  declare rata?:RailSurface
   declare tapiola?:SurfaceProvider
   declare eastAccess?:SurfaceProvider
   declare passageSurface?:StreetSurface
@@ -476,7 +480,7 @@ export class Ground{
     dx/=count;dz/=count
     let {x,y,z}=p
     for(let i=0;i<count;i++){
-      const authored=this.passageContact?.([x,y,z],x+dx,z+dz)
+      const authored=this.passageContact?.([x,y,z],x+dx,z+dz)??this.rata?.contact?.([x,y,z],x+dx,z+dz)
       if(authored===false)return false
       if(authored!==undefined){x+=dx;y=authored;z+=dz;continue}
       const tile=this.tiles.get(cellKey(x,z))
