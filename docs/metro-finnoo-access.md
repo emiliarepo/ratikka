@@ -33,38 +33,80 @@ Dates below are capture dates from the [operator album](https://www.flickr.com/p
 
 ## Local vestibule check
 
-The [west vestibule](../src/metro/finnoo/west.ts) connects M and V to the [Meritie halls](../src/metro/finnoo/meritie.ts). The 6.4 m rise, 14.4 m run and two through cars are estimates. The south side of V now opens to Meritie. The north side opens to the Finnoonsilta C corridor. The default island remains closed.
+The [west vestibule](../src/metro/finnoo/west.ts) connects M and V to the [Meritie halls](../src/metro/finnoo/meritie.ts). The model now climbs 4.6 m from the packed island to V. The 14.4 m run and two through cars are estimates. The south side of V now opens to Meritie. The north side opens to the Finnoonsilta C corridor. The default island remains closed.
 
-After building, run `node --test tests/metro-finnoo-*.test.mjs`. For an isolated WebGL inspection, pass `openFinnooWest: true` to the Finnoo PES interior and attach the vestibule group to the same scene. Use a 70° vertical field of view, 800 × 450 and the plan's world coordinates with heights relative to M. Look from (−4, 1.63, −3) to (9, 2.4, −3) through the screen and from (2, 1.63, −2.95) to (15, 6, −3) up the escalators. Check the right wall for depth ties. Reverse from (22, 8, −3) towards (12, 4, −3). Face the lift lobby from (12, 1.65, 2.8) towards (18, 1.65, 2.8).
+After building, run `node --test tests/metro-finnoo-*.test.mjs`. For an isolated WebGL inspection, pass `openFinnooWest: true` to the Finnoo PES interior and attach the vestibule group to the same scene. Use a 70° vertical field of view, 800 × 450 and the plan's world coordinates with heights relative to M. Look from (−4, 1.63, −3) to (9, 2.4, −3) through the screen and from (2, 1.63, −2.95) to (15, 6, −3) up the escalators. Check the right wall for depth ties. Reverse from (22, 6.2, −3) towards (12, 4, −3). Face the lift lobby from (12, 1.65, 2.8) towards (18, 1.65, 2.8).
 
 ## Local Meritie check
 
 The 1 October 2026 HSL map above sets the order of the transfers. Reproduce the horizontal fit with `python -m compiler.metro_finnoo_access .local/sources/extent/osm/Helsinki.osm.pbf /tmp/kivenlahti21.json`. The two long escalator traces on ways 1107365163 and 1107365164 give a centreline run of about 66 m. The November 2022 view down the bank shows a middle lane between them. The inclined car follows way 1107365165. Compare the lower landing with the July 2026 Metro arrow view.
 
-The B entrance at (−13148.41, 1954.32) faces the lower plaza. A at (−13175.42, 1940.04) opens onto the raised approach. The two local escalators follow ways 1563523062 and 1563523063. Both glazed through cars stop at B and A. They sit beside the bank near nodes 14231558758 and 14231558759. The model uses a 34.5 m rise between V and B and an estimated 5.6 m between B and A. The resulting 5.2 m and 10.8 m levels need N2000 confirmation. The corridor bends, car dimensions, door sides and canopy lengths remain estimates.
+The B entrance at (−13148.41, 1954.32) faces the lower plaza. A at (−13175.42, 1940.04) opens onto the raised approach. The two local escalators follow ways 1563523062 and 1563523063. Both glazed through cars stop at B and A. They sit beside the bank near nodes 14231558758 and 14231558759. The model keeps the published 34.5 m rise between V and B. The [plaza plans](#meritienaukio-deck-and-lower-plaza) suggest about 6.3 m between B and A. The corridor bends, car dimensions, door sides and canopy lengths remain estimates.
 
-The focused tests walk through the west screen to both canopies and back at 15 and 60 Hz. Repeat each journey on lifts alone. Check that the closed landing doors stop a walker before calling the car. These tests end at the local approaches. They do not establish terrain continuity, train access or the C transfer.
+The focused tests walk through the west screen to both canopies and back at 15 and 60 Hz. Repeat each journey on lifts alone. Check that the closed landing doors stop a walker before calling the car. These tests end at the local approaches. The separate C test covers the lift change. Street and train continuity still need a packed city.
 
 Use the same camera as above. Pass the first and third coordinates to the indicated frame, and add the second coordinate to the M height.
 
 | Frame | Eye | Target | Check |
 | --- | --- | --- | --- |
-| `plan.world` | 22.4, 8, −2 | 22.4, 8, −17 | Turn off V, destination board and floor seam |
-| `meritie.long.world` | −3, 8, 4.5 | 1, 8, 4.5 | Inclined car header and clear sill |
-| `meritie.long.world` | 60, 39, 0 | 30, 24, 0 | Return view down the shaft and ceiling grid |
-| `meritie.hall.world` | −5, 42.5, 5 | 11, 43, 7 | B lift pair left of A escalators |
-| `meritie.hall.world` | 4, 42.5, 6 | 0, 43, 0 | WC wall and lower street doors |
-| `meritie.hall.world` | 21, 48.13, 8 | 29, 48.13, 8.8 | Clock, upper glazing and canopy |
+| `plan.world` | 22.4, 6.2, −2 | 22.4, 6.2, −17 | Turn off V, destination board and floor seam |
+| `meritie.long.world` | −3, 6.2, 4.5 | 1, 6.2, 4.5 | Inclined car header and clear sill |
+| `meritie.long.world` | 60, 37.2, 0 | 30, 22.2, 0 | Return view down the shaft and ceiling grid |
+| `meritie.hall.world` | −5, 40.7, 5 | 11, 41.2, 7 | B lift pair left of A escalators |
+| `meritie.hall.world` | 4, 40.7, 6 | 0, 41.2, 0 | WC wall and lower street doors |
+| `meritie.hall.world` | 21, 47.03, 8 | 29, 47.03, 8.8 | Clock, upper glazing and canopy |
 
 For the software WebGL check, freeze the escalators at one second and shift both eye and target 0.1 mm along the first axis. Compare the two frames for solid patches that change colour. The first pass exposed a depth tie above the inclined lift. The revised header clears the lift casing. Fine tile joints and step edges still alias at distance. The isolated scene omits the surrounding plaza and uses simplified glazing.
+
+## Meritienaukio deck and lower plaza
+
+[Espoo’s street project](https://www.espoo.fi/fi/hankkeet/meritien-ja-ridarinreitin-katusuunnitelma-syvansalmenmetsan-puistosuunnitelma)
+explains why the ground raster misses the entrances. The city raised Meritie
+above the old Hylkeenpyytäjäntie grade. The board approved the plans on
+13 December 2023. Read the circled design heights separately from the
+existing heights on [7480/002A](https://admin.espoo.fi/sites/default/files/2024-02/7480_002A%20Meritie.pdf).
+
+| Surface | Evidence and model choice |
+| --- | --- |
+| A | The upper plan pairs +9.7 with old +2.2 near the station. Use +9.7 m for the level deck and door. The street side slopes away. Stop the local walk before the bus stops. |
+| B | The lower inset marks +3.4 on the paved bike plaza and +3.0 by the path. Use +3.4 m at B and under the deck. End before the downgrade. |
+| Stair | [7480/401](https://admin.espoo.fi/sites/default/files/2024-02/7480_401%20Meritienaukion%20kansirakenne.pdf) shows three flights, turns, branching canopy supports and 700 mm concrete piers. The +7.83 line marks the underside. Neither that line nor the +5 section reference is a landing. |
+| V | Subtract the published 34.5 m from B to get −31.1 m. Keep M at −35.7 m. The inclined car, four C cars and common lift pair meet at V. |
+
+These are design anchors. No finished sill survey was available. The model
+approximates the rounded stair with two square turns and 36 equal rises.
+It estimates the pier spacing, canopy framing, bicycle stands and glass
+returns. Walk from A along the deck to (42, 14), turn down through
+(42, 7.58) and (47.6, 7.58), then cross (47.6, −2.8) to (0, −2.8) and B.
+Look back from the lower flight at the underside and the rails. Compare
+the two October photos and the November B views above.
+
+Use `fitFinnooWest(station, quality, sample)` only with validated N2000
+finished surfaces. The callback receives world x, z and either `deck` or
+`plaza`. Return undefined for a missing layer. A bare terrain raster cannot
+supply the elevated walk. The fit samples each approach at intervals of
+at most one metre. A missing or nonfinite sample, a door more than 30 cm
+from its design anchor or a path more than 15 cm from its door rejects the
+whole fit before scene allocation. These are local modelling tolerances.
+A valid fit moves the halls, lifts, stairs and portal contacts together.
+The isolated factory keeps the design defaults. The loopback doors remain
+closed and the fit has no public caller.
+
+The focused CPU suite passed 32 tests on 20 December 2026. At 15 and 60 Hz
+it covers both local cars, the incline, the four C cars, both common cars,
+all escalator lanes, the outside stair and all three thresholds. The
+direction checks trace rays to sign faces and record canvas drawing calls.
+They check the left turn from C and the right turn from Meritie toward M.
+Check legibility, stair framing, the revised short bank and actual street
+joins in WebGL after the bake. The older render notes below predate this fit.
 
 ## Isolated Meritie street handoffs
 
 Call `meritiePortals(scene, surfaceKey)` with one `createFinnooWest` scene and the host's surface key. Both doors share the group's contact, update and disposal. Mount and advance it once. Keep the west island opening enabled in an isolated scene. The factory leaves the station inventory and public registry unchanged.
 
-The [1 October 2026 A approach](https://www.flickr.com/photos/lansimetro/55564285893/) and [view up the outside stair](https://www.flickr.com/photos/lansimetro/55564338389/) show how the pale guardrail turns past the branching canopy supports. The upper walk passes north of the opening in OSM relation 21457927, between outer way 1563523074 and inner way 1563523073. In hall coordinates walk from (50, 14.95) through (36, 14.95) and (36, 8.82) to A. The [B front](https://www.flickr.com/photos/lansimetro/52516534875/) and [reverse view](https://www.flickr.com/photos/lansimetro/52515580717/) show the flush paving at the lower doors. Follow way 1569649057 from (−0.3, −9.6) across the path at (0, −3.09) to B. These are bounded portions of the plazas. The outside stair, bike parking and onward street paths remain outside the model.
+The [1 October 2026 A approach](https://www.flickr.com/photos/lansimetro/55564285893/) and [view up the outside stair](https://www.flickr.com/photos/lansimetro/55564338389/) show how the pale guardrail turns past the branching canopy supports. The upper walk passes north of the opening in OSM relation 21457927, between outer way 1563523074 and inner way 1563523073. In hall coordinates walk from (50, 14.95) through (36, 14.95) and (36, 8.82) to A. The [B front](https://www.flickr.com/photos/lansimetro/52516534875/) and [reverse view](https://www.flickr.com/photos/lansimetro/52515580717/) show the flush paving at the lower doors. Follow way 1569649057 from (−0.3, −9.6) across the path at (0, −3.09) to B. These are bounded portions of the plazas. The new outside stair and bike stands occupy the lower plaza. Onward street paths remain outside the model.
 
-The matin40 city stops at x = −12096. Neither door has a packed street tile. To reproduce the ground check, convert (25497000 + x, 6673000 − z) from EPSG:3879 to EPSG:3067 and sample the containing cell of MML L4131E. The A threshold and walk start give 2.325 and 1.986 m N2000. B gives 2.059 and 1.691 m. Neither pair establishes the finished plaza grade. Retain the estimated 10.8 and 5.2 m floors until a survey and expanded city support the joins. Keep the handoffs out of public routing.
+The matin40 city stops at x = −12096. Neither door has a packed street tile. To reproduce the ground check, convert (25497000 + x, 6673000 − z) from EPSG:3879 to EPSG:3067 and sample the containing cell of MML L4131E. The A threshold and walk start give 2.325 and 1.986 m N2000. B gives 2.059 and 1.691 m. Neither pair establishes the finished plaza grade. The city plans above supersede the earlier 10.8 and 5.2 m estimates. Keep the handoffs out of public routing.
 
 Run `node --test tests/metro-finnoo-*.test.mjs` after building. The CPU checks cross both thresholds in both directions at 15 and 60 Hz, probe the floor and overhead space, and check the glass, canopy posts and stair opening.
 
@@ -72,14 +114,14 @@ Run `node --test tests/metro-finnoo-*.test.mjs` after building. The CPU checks c
 
 Use the 21-station supplement and the extent PBF with the inventory command above. Sample the containing cells of `extent/helsinki/raw/terrain.tif` at (25497000 + x, 6673000 − z). The companion `coverage.tif` reads 2 throughout. The 1 m output grid resamples the same MML 2 m ground source, so this is an independent check of the fit using the expanded input, not a second survey.
 
-| Hall points from street to door | Ground in m N2000 | Provisional floor in m |
+| Hall points from street to door | Ground in m N2000 | Previous floor in m |
 | --- | --- | --- |
 | A (50, 14.95), (36, 14.95), (36, 8.82), (29.25, 8.82) | 1.920, 2.193, 2.117, 2.296 | 10.8 |
 | B (−0.3, −9.6), (0, −3.09), (0, 0) | 1.773, 2.151, 1.973 | 5.2 |
 
-The mapped thresholds fall in the same cells as the model doors. The ground difference between doors is only 0.32 m. It cannot resolve the two storeys shown by HSL and the operator. Keep both approaches level at their respective doors pending finished plaza heights.
+The mapped thresholds fall in the same cells as the model doors. The ground difference between doors is only 0.32 m. It cannot resolve the two storeys shown by HSL and the operator. The later plan-based fit keeps the two approaches separate.
 
-Render the high-detail group in Chromium WebGL 2 at the settings above, 1.6 m above each walk point facing the next. Look out from (21, 8) at A and (0, 4) at B. Look across the stair opening from (36, 8.82) toward (42, 11) and along B from (5, −2) toward (−4, −1). The software render showed both openings clear and the upper guardrail turning around the void. Compare the A stair photo with the [B canopy underside](https://www.flickr.com/photos/lansimetro/52516602818/). Low diagonal braces crossed walkable space beside the posts. A now forks above the 2.25 m clearance check and B uses straight roof beams. The framing dimensions are estimates. The isolated view still exposes the shaft beyond the deck edge and lacks the exterior stair, surrounding ground and transparent canopy glazing. The 15 and 60 Hz checks exercise walking and clearance separately from the still views.
+Render the high-detail group in Chromium WebGL 2 at the settings above, 1.6 m above each walk point facing the next. Look out from (21, 8) at A and (0, 4) at B. Look across the stair opening from (36, 8.82) toward (42, 11) and along B from (5, −2) toward (−4, −1). The software render showed both openings clear and the upper guardrail turning around the void. Compare the A stair photo with the [B canopy underside](https://www.flickr.com/photos/lansimetro/52516602818/). Low diagonal braces crossed walkable space beside the posts. A now forks above the 2.25 m clearance check and B uses straight roof beams. The framing dimensions are estimates. That earlier isolated view exposed the shaft beyond the deck edge and lacked the exterior stair, surrounding ground and transparent canopy glazing. The 15 and 60 Hz checks exercise walking and clearance separately from the still views.
 
 ## Isolated Finnoonsilta C and lift change at V
 

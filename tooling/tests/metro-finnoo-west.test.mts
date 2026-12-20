@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Group,Raycaster,Texture,Vector3} from 'three'
+import {Group,Mesh,MeshBasicMaterial,Raycaster,Texture,Vector3} from 'three'
 import {advanceWalkSupport,StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {finnooWestPortals} from '../web/metro/finnoo/finnoonsilta.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {meritiePortals} from '../web/metro/finnoo/meritie.js'
-import {createFinnooWest,finnooWestRoom} from '../web/metro/finnoo/west.js'
+import {createFinnooWest,finnooWestRoom,fitFinnooWest} from '../web/metro/finnoo/west.js'
 import {pesInterior} from '../web/metro/stations/finnoo-kaitaa.js'
 import {Batch,stationFrame,type Station,type Point} from '../web/metro/stations/frame.js'
 import {signs} from '../web/metro/stations/finishes.js'
@@ -62,7 +62,7 @@ test('Finnoo opens two west bays and keeps the central pier and eastern service 
   assert.ok(Math.abs(ray.intersectObject(group)[0].distance-.93)<.01)
 })
 
-test('three belts carry walkers across both combs with clear overhead and solid steps',t=>{
+for(const hz of [15,60])test('three belts carry walkers across both combs at '+hz+' Hz',t=>{
   const scene=createFinnooWest(station,'high')
   t.after(scene.dispose)
   const {world,local,low,high,head,foot,lanes}=scene.plan
@@ -71,12 +71,12 @@ test('three belts carry walkers across both combs with clear overhead and solid 
     const down=i===0,start=down?head:foot,finish=down?foot:head
     const {walk,p,surface,at}=walker(scene,world(start+(down?1:-1),down?high:low,v))
     walk(start+(down?-.1:.1),v)
-    for(let step=0;step<550;step++){
-      const drift=advanceWalkSupport(scene.contact,p,1/15)
+    for(let step=0;step<37*hz;step++){
+      const drift=advanceWalkSupport(scene.contact,p,1/hz)
       if(!drift)break
-      assert.ok(surface.move(p,drift.x/15,drift.z/15))
-      if(step%30===0){
-        scene.update(step/15)
+      assert.ok(surface.move(p,drift.x/hz,drift.z/hz))
+      if(step%(2*hz)===0){
+        scene.update(step/hz)
         const eye=new Vector3(...at())
         eye.y+=1.6
         const hit=(dy:number)=>new Raycaster(eye,new Vector3(0,dy,0)).intersectObject(scene.group)[0]
@@ -171,6 +171,15 @@ test('Meritie spans the mapped V–B traces with full headroom on all three lane
   t.after(scene.dispose)
   scene.group.updateMatrixWorld(true)
   const {long,V,B,run,flights}=scene.meritie
+  for(const {axis,start,run:span,low,rise,lanes} of flights){
+    const y=low+escalatorHeight(span/2,span,rise)
+    for(const lane of lanes){
+      const on=axis.world(start+span/2,y,lane)
+      const [x,,z]=axis.world(start+span/2,y,lane+.9)
+      assert.equal(scene.contact.floor(on,x,z),undefined)
+      assert.equal(scene.contact.carry?.([x,y,z]),undefined)
+    }
+  }
   const [x,,z]=long.world(run,B,0)
   assert.ok(Math.hypot(x+13117.73555,z-1933.3011)<.01)
   assert.equal(B-V,34.5)
@@ -189,8 +198,9 @@ test('Meritie spans the mapped V–B traces with full headroom on all three lane
   }
 })
 
-for(const hz of [15,60])for(const accessible of [true,false]){
-  test(`Finnoo M to B and A and back by ${accessible?'lifts':'escalators'} at ${hz} Hz`,t=>{
+for(const hz of [15,60])for(const route of ['first lift','second lift','middle belt','outer belt']){
+  const accessible=route.endsWith('lift')
+  test(`Finnoo M to B and A and back by ${route} at ${hz} Hz`,t=>{
     const scene=createFinnooWest(station,'light')
     t.after(scene.dispose)
     const {plan,contact,meritie:{hall,long,A,B,V,run,cars}}=scene
@@ -217,7 +227,7 @@ for(const hz of [15,60])for(const accessible of [true,false]){
       }
       assert.ok(Math.abs(p.y-y)<.00001,'arrived at '+at()+' expected '+y)
     }
-    const localCar=cars[hz===15?0:1],v=accessible?1.45:-2.95
+    const localCar=cars[route==='first lift'?0:1],v=accessible?1.45:route==='middle belt'?-2.95:-1.15
     go(plan.world(2,plan.low,accessible?2.95:-2.95))
     go(plan.world(2,plan.low,v))
     go(plan.world(accessible?18.3:5.1,plan.low,v))
@@ -225,7 +235,7 @@ for(const hz of [15,60])for(const accessible of [true,false]){
     go(plan.world(22.5,V,v))
     go(plan.world(22.5,V,-15))
     go(plan.world(26,V,-24))
-    const lane=accessible?4.5:0
+    const lane=accessible?4.5:route==='middle belt'?0:1.8
     go(long.world(-3,V,lane))
     go(long.world(accessible?.97:.1,V,lane))
     ride(B)
@@ -267,7 +277,7 @@ for(const hz of [15,60])for(const accessible of [true,false]){
   })
 }
 
-test('Meritie street arrivals call empty cars and enter only after the doors open',t=>{
+for(const hz of [15,60])test('Meritie empty landing doors block entry at '+hz+' Hz',t=>{
   const scene=createFinnooWest(station,'high')
   t.after(scene.dispose)
   const {contact,meritie:{hall,long,A,B,run,cars}}=scene
@@ -281,7 +291,7 @@ test('Meritie street arrivals call empty cars and enter only after the doors ope
     assert.ok(contact.interaction!(at(),true)?.handled)
     for(let i=0;i<12;i++)surface.move(p,dx,dz)
     assert.ok(Math.hypot(p.x-inside[0],p.z-inside[2])>.95)
-    for(let i=0;i<wait*15;i++)advanceWalkSupport(contact,p,1/15)
+    for(let i=0;i<wait*hz;i++)advanceWalkSupport(contact,p,1/hz)
     for(let i=24;i>0;i--)assert.ok(surface.move(p,(inside[0]-p.x)/i,(inside[2]-p.z)/i))
     assert.ok(contact.interaction!(at(),true)?.handled)
   }
@@ -303,7 +313,10 @@ for(const hz of [15,60])test('Finnoo plazas to halls and back at '+hz+' Hz',t=>{
     const [x,,z]=path[0],p={x,y,z,bearing:.7,pitch:-.1}
     const surface=new StationWalkSurface(contact,{x:0,z:0})
     assert.equal(streets.surface(x,z,y)?.y,y)
-    assert.equal(streets.surface(x,z,upper?B:A),undefined)
+    // The lower bike plaza continues underneath the raised A approach.
+    if(upper)assert.equal(streets.surface(x,z,B)?.y,B)
+    else assert.equal(streets.surface(x,z,A),undefined)
+    assert.equal(streets.surface(x,z,(A+B)/2),undefined)
     let inside=false
     for(const inbound of [true,false]){
       for(const [a,,b] of path.slice(1)){
@@ -539,6 +552,15 @@ test('Finnoonsilta relief stays behind the walking edge and closes the bend at V
   t.after(scene.dispose)
   scene.group.updateMatrixWorld(true)
   const {world,high}=scene.plan
+  // The added rock bay must not pull the centre stripe toward its wall.
+  for(const t of [.25,.5,.75]){
+    const x=22.7+39.3*t,z=11.5+84*t
+    for(const offset of [-.6,0,.6]){
+      const ray=new Raycaster(new Vector3(...world(x+offset,high+1,z)),new Vector3(0,-1,0))
+      const hit=ray.intersectObject(scene.group)[0]
+      assert.ok(Math.abs(hit.distance-(offset===0?.995:1))<.002)
+    }
+  }
   for(const [x,z,u,v] of [[20,5.95,20,12],[17.8,13.02,56.8,97.02]]){
     const len=Math.hypot(u-x,v-z)
     const depths:number[]=[]
@@ -558,4 +580,114 @@ test('Finnoonsilta relief stays behind the walking edge and closes the bend at V
     }
     assert.ok(Math.max(...depths)-Math.min(...depths)>.05)
   }
+})
+
+test('Finnoo requires finished surfaces across all approaches before fitting street levels',t=>{
+  assert.equal(fitFinnooWest(station,'light',()=>2.1),undefined)
+  const survey=(x:number,z:number,layer:string)=>layer==='deck'?9.63:z>1900?3.48:2.11
+  for(const missing of [undefined,NaN,Infinity,2.1]){
+    assert.equal(fitFinnooWest(station,'light',(x,z,layer)=>
+      layer==='deck'&&x<-13185?missing:survey(x,z,layer)),undefined)
+  }
+  for(const north of [true,false]){
+    assert.equal(fitFinnooWest(station,'light',(x,z,layer)=>
+      layer==='plaza'&&(z<1900)===north?undefined:survey(x,z,layer)),undefined)
+  }
+  const fitted=fitFinnooWest(station,'light',survey)
+  assert.ok(fitted)
+  t.after(fitted.dispose)
+  assert.deepEqual(finnooWestPortals(fitted,'test').map(p=>p.threshold.point[1]),[9.63,3.48,2.11])
+  assert.equal(fitted.meritie.B-fitted.plan.high,34.5)
+  assert.equal(fitted.finnoonsilta.V,fitted.plan.high)
+})
+
+for(const hz of [15,60])test('Meritie exterior stair turns between the raised deck and lower plaza at '+hz+' Hz',t=>{
+  const scene=createFinnooWest(station,'light')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {meritie:{hall:{world,local},A,B,plaza,piers},contact}=scene
+  assert.deepEqual([A,B],[9.7,3.4])
+  const path=[[36,8.82],[36,14],[42,14],[42,7.58],[47.6,7.58],[47.6,-2.8],[0,-2.8],[0,2]]
+  const {p,surface,at}=walker(scene,world(36,A,8.82))
+  for(const target of [B,A]){
+    for(const [u,v] of path.slice(1)){
+      const [x,,z]=world(u,0,v)
+      const n=Math.ceil(Math.hypot(x-p.x,z-p.z)*hz/1.5)
+      for(let j=n;j>0;j--){
+        const old=p.y
+        assert.ok(surface.move(p,(x-p.x)/j,(z-p.z)/j),'blocked at '+[...local(p.x,p.z),p.y])
+        assert.ok(Math.abs(old-p.y)<.2)
+        assert.ok(contact.ownsFloor!(at()))
+        if(old===p.y&&j%hz!==0)continue
+        // At a riser either tread can win the ray after float32 packing.
+        const [a,b]=local(p.x,p.z)
+        const tread=scene.meritie.stair.find(t=>Math.abs(t.y-p.y)<1e-6&&
+          Math.abs(t.x-a)<t.w/2+.001&&Math.abs(t.z-b)<t.d/2+.001)
+        const eye=tread?new Vector3(...world(tread.x,p.y+1.6,tread.z)):new Vector3(p.x,p.y+1.6,p.z)
+        const down=new Raycaster(eye,new Vector3(0,-1,0)).intersectObject(scene.group)[0]
+        assert.ok(down&&Math.abs(down.distance-1.6)<.02,'floor at '+[...local(p.x,p.z),p.y])
+        assert.equal(new Raycaster(eye,new Vector3(0,1,0),0,.65).intersectObject(scene.group).length,0)
+      }
+    }
+    assert.ok(Math.abs(p.y-target)<1e-6)
+    path.reverse()
+  }
+  for(const [x,z] of piers)assert.equal(plaza(x,z,B),undefined)
+  assert.equal(plaza(44.7,10,B),undefined)
+  assert.equal(plaza(8,-1,B),undefined)
+  assert.equal(plaza(46,7.58,B),undefined)
+  assert.equal(plaza(42,7.58,B),undefined)
+  assert.equal(plaza(47.6,5,B),undefined)
+  assert.equal(plaza(41.1,11,A-.7),undefined)
+  assert.equal(plaza(45,12.25,A),undefined)
+  assert.equal(plaza(42,14,B),B)
+  assert.equal(plaza(42,14,A),A)
+})
+
+test('Finnoo signs face arrivals and point back to the common bank from opposite sides',t=>{
+  const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
+  t.after(()=>{
+    if(prior)Object.defineProperty(globalThis,'document',prior)
+    else Reflect.deleteProperty(globalThis,'document')
+  })
+  const lettering=new Map<unknown,string[]>()
+  function createElement(){
+    const words:string[]=[]
+    const gradient=()=>({addColorStop(){}})
+    const ctx=new Proxy({measureText:()=>({width:150}),createLinearGradient:gradient,createRadialGradient:gradient,
+      fillText:(s:string)=>words.push(s),
+      moveTo(x:number,y:number){
+        if(y===50&&(x===23||x===77))words.push(x===23?'→':'←')
+      },
+    },{get:(o,k)=>Reflect.has(o,k)?Reflect.get(o,k):()=>{}})
+    const canvas={getContext:()=>ctx}
+    lettering.set(canvas,words)
+    return canvas
+  }
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement}})
+  const scene=createFinnooWest(station,'light')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  function read(from:Point,to:Point,expected:RegExp){
+    const eye=new Vector3(...from),dir=new Vector3(...to).sub(eye)
+    const hit=new Raycaster(eye,dir.normalize(),0,10).intersectObject(scene.group)[0]
+    assert.ok(hit?.object instanceof Mesh&&hit.object.material instanceof MeshBasicMaterial)
+    const canvas=hit.object.material.map?.image
+    assert.match(lettering.get(canvas)?.join(' ')??'',expected,from+' toward '+to)
+  }
+  const {plan:{world,high:V},meritie:{hall,long,A,B,run},finnoonsilta:{door:[u,v],C}}=scene
+  read(world(22.7,V+1.6,-4),world(22.7,V+2.8,-7),/Meritie.*Sjövägen/)
+  read(world(22.7,V+1.6,-11),world(22.7,V+2.8,-7.08),/→/)
+  read(world(22.7,V+1.6,4),world(22.7,V+2.8,7),/Finnoonsilta.*Finnobron/)
+  read(world(22.7,V+1.6,11),world(22.7,V+2.8,7.08),/←/)
+  read(world(62,V+1.6,92),world(62,V+2.8,95.5),/C .*Vaihda hissiä.*Byt hiss/)
+  read(world(62,V+1.6,98),world(62,V+2.8,95.58),/M .*Vaihda hissiä.*Byt hiss/)
+  read(world(u,C+1.6,v-5),world(u,C+2.8,v-2.18),/Finno C/)
+  read(world(u,C+1.6,v+7),world(u,C+2.8,v+4.08),/Ulos C/)
+  read(hall.world(33,A+1.6,8.82),hall.world(29.5,A+2.9,8.82),/Finno A/)
+  read(hall.world(24,A+1.6,8.82),hall.world(29,A+2.9,8.82),/Ulos A/)
+  read(hall.world(0,B+1.6,-4),hall.world(0,B+2.9,-.25),/Finno B/)
+  read(hall.world(0,B+1.6,4),hall.world(0,B+2.9,.25),/Ulos B/)
+  read(long.world(-3,V+1.6,0),long.world(-.75,V+2.8,0),/Ulos A, B/)
+  read(long.world(run-2,B+.7,0),long.world(run+.64,B+2.8,0),/Ulos A, B/)
 })

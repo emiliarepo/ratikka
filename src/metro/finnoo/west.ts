@@ -4,29 +4,33 @@ import type {StationContact} from '../access/walk-surface.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import {Batch,stationFrame,type Point,type Station} from '../stations/frame.js'
 import {hallContact} from '../west/contact.js'
-import {createFinnoonsilta,finnooWestPortals} from './finnoonsilta.js'
-import {createMeritie} from './meritie.js'
+import {createFinnoonsilta,finnooWestPortals,finnoonsiltaPath} from './finnoonsilta.js'
+import {createMeritie,meritiePlan,meritieRise,finnooLevels} from './meritie.js'
 import {finishVestibule} from './west-view.js'
 
 // HSL 1 Oct 2026 establishes M–V connectivity only. All dimensions beyond
 // the packed west edge, including the through-car arrangement, are inferred.
 // u runs west perpendicular to that edge, v runs north along it.
-export function finnooWestPlan(station:Station){
+export function finnooWestPlan(station:Station,levels=finnooLevels){
   if(station.id!=='2000107')throw Error('Expected Finnoo')
   const frame=stationFrame(station),half=frame.half(0)
   const [x,low,z]=frame.world([0,0,0]),[a,,b]=frame.world([0,0,-1])
   const dx=b-z,dz=x-a
   const world=(u:number,y:number,v:number):Point=>[x+dx*u-dz*v,y,z+dz*u+dx*v]
   const local=(X:number,Z:number)=>[(X-x)*dx+(Z-z)*dz,(Z-z)*dx-(X-x)*dz] as const
-  const foot=5,run=14.4,rise=6.4,head=foot+run,high=low+rise
+  const foot=5,run=14.4,high=levels.B-meritieRise,rise=high-low,head=foot+run
   const pitch=1.8,centre=-2.95
   const lanes=[centre-pitch,centre,centre+pitch]
-  return {world,local,dx,dz,half,low,high,foot,head,run,rise,pitch,centre,lanes,
+  return {levels,world,local,dx,dz,half,low,high,foot,head,run,rise,pitch,centre,lanes,
     cars:[1.45,3.95],depth:1.1,end:head+6,wall:5.95,roof:4.19}
 }
 
 export function createFinnooWest(station:Station,quality:'light'|'high'){
-  const plan=finnooWestPlan(station)
+  return buildWest(station,quality,finnooLevels)
+}
+
+function buildWest(station:Station,quality:'light'|'high',levels:typeof finnooLevels){
+  const plan=finnooWestPlan(station,levels)
   const {world,local,dx,dz,half,low,high,foot,head,run,rise,pitch,centre,lanes,cars,depth,end,wall}=plan
   const group=new Group(),room=new Group()
   room.position.set(...world(0,0,0))
@@ -102,6 +106,33 @@ export function createFinnooWest(station:Station,quality:'light'|'high'){
     finish()
     group.clear()
   }}
+}
+
+// Only finished surfaces can establish a street join. A ground raster under
+// the bridge, or one good door with an unresolved neighbour, cannot do so.
+type StreetLayer='deck'|'plaza'
+type StreetSample=(x:number,z:number,layer:StreetLayer)=>number|undefined
+
+export function fitFinnooWest(station:Station,quality:'light'|'high',sample:StreetSample){
+  const west=finnooWestPlan(station)
+  const {paths}=meritiePlan(west)
+  function level(label:keyof typeof finnooLevels,points:Point[]){
+    const layer=label==='A'?'deck':'plaza'
+    const [x,,z]=points[0],y=sample(x,z,layer)
+    if(y===undefined||!Number.isFinite(y)||Math.abs(y-finnooLevels[label])>.3)return
+    for(let i=1;i<points.length;i++){
+      const [a,,b]=points[i-1],[c,,d]=points[i]
+      const n=Math.ceil(Math.hypot(c-a,d-b))
+      for(let j=1;j<=n;j++){
+        const h=sample(a+(c-a)*j/n,b+(d-b)*j/n,layer)
+        if(h===undefined||!Number.isFinite(h)||Math.abs(h-y)>.15)return
+      }
+    }
+    return y
+  }
+  const A=level('A',paths.A),B=level('B',paths.B),C=level('C',finnoonsiltaPath(west).path)
+  if(A===undefined||B===undefined||C===undefined)return
+  return buildWest(station,quality,{A,B,C})
 }
 
 // The archived loopback city has no street tiles at Finnoo. Keep the
