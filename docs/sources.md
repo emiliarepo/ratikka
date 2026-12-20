@@ -186,3 +186,21 @@ The two platform polygons enclose two stair wells. The canopy overhangs
 the southeast end by about 0.9 m. The posts, glazing, seating, lights
 and signs follow the platform photos above. Their spacing and heights
 are estimates. The compiled outline measures 90.94 by 6.29 m.
+
+### Ring Rail station diagrams
+
+See the [dated HSL inventory and layout audit](ring-stations.md) for all
+24 stations, source URLs and SHA-256 hashes. The directory's Oulunkylä
+edition of 11 August 2025 replaces the older PDF found through search.
+The current map includes tram 15. The directory opened through the web
+reader and all 24 originals downloaded from HSL's static file host.
+
+The outer overlay uses OSM ways 852607669 and 852607670 at Huopalahti.
+At Oulunkylä the two sides are composed of 34858637, 34858638, 34858640,
+462401132–462401134 and 479889310–479889312. The branch profiles continue
+the 20 m samples from the Helsinki municipal terrain, excluding the street
+crossings. These are fitted rail heights. The photographs show
+[Oulunkylä tracks 3 and 4](https://mediani.fi/product/asemamainonta-oulunkylan-rautatieasema-2-pystynayttoa/3614/),
+[the length of its roof](https://commons.wikimedia.org/wiki/File:Oulunkyl%C3%A4_station.JPG)
+and Huopalahti's [timber supports](https://vaunut.org/kuva/288) and
+[platform ends](https://vaunut.org/kuva/161).

@@ -9,7 +9,7 @@ type Portal={z:number,y:number,posts:number[],tracks:number[]}
 type Axis=[x:number,z:number][]
 type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
-type Island={points:Point[],ids:string[],canopy?:Canopy,seams?:number[]}
+type Island={points:Point[],ids:string[],canopy?:Canopy,seams?:number[],faces?:number[][]}
 type RataData={lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
 type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,next:number}
 type Tie=[x:number,y:number,z:number,yaw:number,depot:boolean|undefined]
@@ -45,7 +45,11 @@ function island(value:unknown):value is Island{
   const roof=value.canopy
   if(roof!==undefined&&!(record(roof)&&typeof roof.id==='string'&&typeof roof.name==='string'&&
     finite(roof.width)&&roof.width>0&&rows(roof.axis,point,2)&&roof.axis.length===2&&length(roof.axis[0],roof.axis[1])>10))return false
-  return (value.seams===undefined||numbers(value.seams))&&rows(value.points,point,4)&&rows(value.ids,(id):id is string=>typeof id==='string',1)
+  if(!rows(value.points,point,4))return false
+  const n=value.points.length-1
+  if(value.faces!==undefined&&!rows(value.faces,(face):face is number[]=>numbers(face)&&face.length===3&&
+    face.every(i=>Number.isInteger(i)&&i>=0&&i<n),1))return false
+  return (value.seams===undefined||numbers(value.seams))&&rows(value.ids,(id):id is string=>typeof id==='string',1)
 }
 function rataData(value:unknown):value is RataData{
   return record(value)&&rows(value.lines,line)&&rows(value.points,turnout)&&rows(value.portals,mast)&&
@@ -263,11 +267,11 @@ function crossing(axis:Point[],m:Batch){
   }
 }
 
-function platform({points,ids,seams}:Island,m:Batch){
+function platform({points,ids,seams,faces:packed}:Island,m:Batch){
   const rim=points.slice(0,-1)
   const east=rim.map(p=>p[0]),south=rim.map(p=>p[2])
   const x0=Math.min(...east),x1=Math.max(...east),z0=Math.min(...south),z1=Math.max(...south)
-  const faces=ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
+  const faces=packed??ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
   const k=m.p.length/3
   for(const a of rim)m.vertex(a,0xb4afa4)
   for(const [a,b,c] of faces)m.i.push(k+a,k+c,k+b)

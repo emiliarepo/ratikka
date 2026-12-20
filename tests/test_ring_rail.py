@@ -49,7 +49,7 @@ def test_packed_corridor():
     if 'I-0' not in paths['routes']:
         pytest.skip('This city has no Ring Rail overlay')
     islands = [sh.Polygon(np.array(i['points'])[:, ::2]) for i in paths['rata']['islands']]
-    if len(paths['routes']['I-0']['stops']) == 3:
+    if len(paths['routes']['I-0']['stops']) >= 3:
         halves = [i for i in paths['rata']['islands'] if 'seams' in i]
         assert len(halves) == 2 and all(i['seams'] for i in halves)
         deck = sh.union_all([sh.Polygon(np.array(i['points'])[:, ::2]) for i in halves])
@@ -61,9 +61,9 @@ def test_packed_corridor():
     for key, tracks in {'I-0': ['1', '2'], 'I-1': ['10', '18'],
                         'P-0': ['17', '11'], 'P-1': ['1', '2']}.items():
         route = paths['routes'][key]
-        if len(route['stops']) == 3:
+        for _ in route['stops'][2:]:
             extra = {'I-0': '3', 'I-1': '3', 'P-0': '4', 'P-1': '4'}[key]
-            tracks.insert(0 if key.endswith('1') else 2, extra)
+            tracks.insert(0 if key.endswith('1') else len(tracks), extra)
         assert [s['platform'] for s in route['stops']] == tracks
         assert route['first'] >= 41.99 and route['length']-route['last'] >= 41.99
         points = np.array(route['points'])
@@ -80,3 +80,12 @@ def test_packed_corridor():
                 landing = sh.Point(p.coords[0]+outward*2.39)
                 island, = [i for i in islands if i.contains(landing)]
                 assert p.distance(island) == pytest.approx(1.8, abs=.02)
+                deck = paths['rata']['islands'][islands.index(island)]
+                if stop['name'] == 'Pasila':
+                    continue
+                xyz = np.array(deck['points'])
+                triangles = xyz[np.array(deck['faces'])]
+                face, = [f for f in triangles if sh.Polygon(f[:, ::2]).covers(landing)]
+                weights = np.linalg.solve(np.vstack((face[:, ::2].T, np.ones(3))), [landing.x, landing.y, 1])
+                y = np.interp(s, np.linspace(0, route['length'], len(points)), points[:, 1])
+                assert weights @ face[:, 1] == pytest.approx(y+.55, abs=.035)

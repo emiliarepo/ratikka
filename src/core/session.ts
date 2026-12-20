@@ -11,7 +11,7 @@ import {stepWalker} from './stride.js'
 import {displayService} from './depot.js'
 import {ShiftTracker,type ShiftSummary} from './shift.js'
 import {Cab,FixedClock,STEP} from './drive.js'
-import {clamp,mod} from './route.js'
+import {berth,clamp,mod} from './route.js'
 
 import {finite,list,record} from './rc.js'
 import type {PlatformGround,Position,Rider} from '../interior/index.js'
@@ -621,9 +621,12 @@ export class Session{
       for(let index=0;index<route.serviceCount-1;index++){
         const stop=route.stops[index]
         const mid=route.pose(stop.s,stop.side*2.41)
-        if(Math.abs(mid.y-p.y)>2||Math.hypot(mid.x-p.x,mid.z-p.z)>max+25)continue
-        const hit=route.nearest(p.x,p.z,stop.s-18,stop.s+18)
-        const dist=Math.hypot(hit.lateral-stop.side*2.41,Math.max(0,Math.abs(hit.s-stop.s)-16))
+        const half=route.vehicle==='sm5'?37.6:16
+        if(Math.abs(mid.y-p.y)>2||Math.hypot(mid.x-p.x,mid.z-p.z)>max+half+9)continue
+        const hit=route.nearest(p.x,p.z,stop.s-half-2,stop.s+half+2)
+        const edge=route.vehicle==='sm5'?route.pose(clamp(hit.s,stop.s-half,stop.s+half),stop.side*2.41):null
+        const dist=edge?Math.hypot(edge.x-p.x,edge.z-p.z):
+          Math.hypot(hit.lateral-stop.side*2.41,Math.max(0,Math.abs(hit.s-stop.s)-half))
         const cost=Math.min(Math.hypot(mid.x-p.x,mid.z-p.z),dist)+.009*Math.abs(hit.s-stop.s)
         if(cost>=max)continue
         const candidate={key,index,stop,distance:cost}
@@ -638,7 +641,7 @@ export class Session{
     const p=this.nearby(11)
     if(!p?.stop.code)return false
     const when=this.clock+10
-    const first=this.table.nextAt(p.stop.code,when,1,this.key)[0]
+    const first=this.table.nextAt(berth(this.routes[p.key],p.stop),when,1,this.key)[0]
     if(!first)return false
     const trip=this.table.ride(first.key,first.index,when)
     const time=Math.max(this.clock,trip.time)
