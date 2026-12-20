@@ -1022,3 +1022,17 @@ The network and duty checks covered 18,827 weekly tram trips at 15 and 60 Hz.
 The isolated extras step exceeded the default Node heap. It completed with
 `NODE_OPTIONS=--max-old-space-size=12288`. Check the Vuosaari bridge over
 the omitted sea cell `47_-22` before accepting the Metro overlay.
+||||||| parent of 535aa1b8 (Exercise 19-stop eastern journeys, lift landings and cold Continue in WebGL)
+
+### Eastern Metro through journeys on geometry20
+
+The [local browser check](metro-east-through.md) passed 16 complete
+19-stop journeys between Tapiola and each eastern terminal. Ride and
+Drive kept the same dated working across Itäkeskus in both directions
+at 15 and 60 Hz. Both roles resumed after reload. At each rate the
+station checks covered 13 platform lift round trips and 10 door boarding
+and alighting cases. Line 12 passed a short cab smoke check in both
+directions at both rates. The M2 ground extension needed its own horizon
+to avoid a WebGL texture error. Each branch runs separately. Regional
+terrain, street round trips and transfers between branches remain open.
+No change to the public edition.
