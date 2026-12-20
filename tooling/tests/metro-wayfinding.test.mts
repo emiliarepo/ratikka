@@ -23,6 +23,28 @@ test('opposite island approaches have legible, correctly sided service boards',(
   }
 })
 
+test('touch startup paints each sign atlas once, on its first visible frame',t=>{
+  const before=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:true})})
+  t.after(()=>{
+    if(before)Object.defineProperty(globalThis,'matchMedia',before)
+    else Reflect.deleteProperty(globalThis,'matchMedia')
+  })
+  withStationCanvas(()=>{
+    const group=new Group(),sizes:number[]=[]
+    const boards=signPanels<string>((_,__,h)=>sizes.push(h))
+    boards.face([0,0,0],[4,0,0],.5,'lift')
+    const dispose=boards.finish(group)
+    assert.deepEqual(sizes,[])
+    const mesh=group.children[0]
+    Reflect.apply(mesh.onBeforeRender,mesh,[])
+    assert.deepEqual(sizes,[128])
+    Reflect.apply(mesh.onBeforeRender,mesh,[])
+    assert.deepEqual(sizes,[128])
+    dispose()
+  })
+})
+
 test('the same sign keeps its proportions on narrow, wide and curved panels',()=>{
   const sizes:number[]=[]
   const panels=signPanels<string>((_,__,h)=>sizes.push(h))
