@@ -128,3 +128,17 @@ Municipal Helsinki street polygons do not extend to these stations.
 Meritie A door and walk start sample 2.325 and 1.986 m N2000. B samples
 2.059 and 1.691 m. These are containing DEM cells. The finished plaza
 levels, packed walk surfaces and connections to the doors remain unverified.
+
+## Ring Rail
+
+Run `python -m compiler.ring_rail .local/sources .local/ring.json` for the
+[HSL week](hsl.md) beginning 14 December 2026. The compiler joins
+[OpenStreetMap relation 358139](https://www.openstreetmap.org/relation/358139)
+and [357191](https://www.openstreetmap.org/relation/357191) separately.
+The input is `osm/Helsinki.osm.pbf`, SHA-256
+`46686832838e0abf876d372330a4d1f7749d6ccb5930363a22b33e2009f67b09`,
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+The output records both source hashes. Preserve null speed limits for review.
+Stop distances are ordered projections of HSL coordinates. Some reference
+points lie at the buffers or across the yard. Fit the train to the platform
+before using these distances for boarding.
