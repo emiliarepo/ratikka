@@ -723,6 +723,15 @@ function planPair(a:Request,b:Request,work:Work){
     cache?.set(b.actor.p,bounds)
   }
   let {stopA,stopB}=bounds
+  // On a tight bend both paths can clip the planning margin, yet one
+  // still clears the other body. Keep that passage open while the
+  // driver waits for traffic ahead. All movement limits still apply.
+  if(bounds.trapped){
+    const clearA=!a.path.some(p=>overlaps(p,b.actor.p,.32))
+    const clearB=!b.path.some(p=>overlaps(p,a.actor.p,.32))
+    if(clearA&&!clearB&&!b.actor.speed)stopB=1
+    if(clearB&&!clearA&&!a.actor.speed)stopA=1
+  }
   if(stopA<=Math.max(2,a.exit)&&stopB<=Math.max(2,b.exit)){
     const left=firstStep(a,b,stopA),right=firstStep(b,a,stopB)
     if(left&&(!right||movementOrder(a,b)<0))stopA=3

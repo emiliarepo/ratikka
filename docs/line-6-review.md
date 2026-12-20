@@ -1,6 +1,10 @@
 # Line 6 passenger and road checks
 
-**Line 6 remains Beta.** Six of eight full replays passed on the local
+**Line 6 remains Beta.** After the tight-bend correction, the Saturday 11:19 inbound replay served all 21 calls at both 15 and 60 Hz with no persistent road cycle or tram stall. The controller keeps the only physically clear turn available when both paths clip the wider planning margin. The [queue regression](../tooling/tests/queue-exit.test.mts) checks both vehicle orderings and body clearance. Repeat the full matrix and inspect the street approaches before promotion.
+
+## Before the tight-bend correction
+
+Six of eight full replays passed on the local
 `matin-fixed21` bake. All eight served every passenger stop (176 calls)
 without a 30-second tram stall. On Saturday’s 11:19 departure in direction
 6-1, road users `12000065` and `12001015` blocked each other from 11:35:00
