@@ -2,9 +2,9 @@ import {Group} from 'three'
 import {orientedLift} from '../access/lift-car.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
-import {stationFrame,type Point,type Station} from '../stations/frame.js'
+import {Batch,stationFrame,type Point,type Station} from '../stations/frame.js'
 import {hallContact} from '../west/contact.js'
-import {createFinnoonsilta} from './finnoonsilta.js'
+import {createFinnoonsilta,finnooWestPortals} from './finnoonsilta.js'
 import {createMeritie} from './meritie.js'
 import {finishVestibule} from './west-view.js'
 
@@ -56,7 +56,7 @@ export function createFinnooWest(station:Station,quality:'light'|'high'){
     const extension=meritie.floor(from,x,z)??c.floor(from,u,v)
     if(extension!==undefined)return extension
     if(u>=20.24&&u<=end-.25&&Math.abs(v)<=wall&&Math.abs(v)>wall-.25&&Math.abs(from[1]-high)<.24)return high
-    if(u<-.35||u>end-.25||Math.abs(v)>wall-.25)return
+    if(u<-.7||u>end-.25||Math.abs(v)>wall-.25)return
     if(u<.36&&Math.abs(Math.abs(v)-half*.42)>half*.225-.25)return
     let y:number
     if(u>=head){
@@ -102,4 +102,36 @@ export function createFinnooWest(station:Station,quality:'light'|'high'){
     finish()
     group.clear()
   }}
+}
+
+// The archived loopback city has no street tiles at Finnoo. Keep the
+// thresholds closed and overlap the island's 0.55 m end clearance.
+export function finnooWestRoom(stations:readonly Station[],quality:'light'|'high'){
+  const station=stations.find(s=>s.id==='2000107')
+  if(!station)throw Error('Missing Finnoo platform')
+  const scene=createFinnooWest(station,quality)
+  const {group,contact,plan:{local},dispose}=scene
+  const doors=finnooWestPortals(scene,'').map(({threshold:{point:[x,y,z],outward},label})=>{
+    const c=Math.cos(outward),s=Math.sin(outward)
+    const width=label==='C'?1.98:1.36,height=label==='C'?2.52:2.61
+    const leaves=new Batch(([u,h,v])=>[x+c*u-s*v,y+h,z+s*u+c*v])
+    leaves.box(0,0,0,width*2,height,.04,0x80969e)
+    leaves.box(0,0,0,.065,height,.07,0x292a30)
+    for(const h of [.94,1.03,1.51])leaves.box(0,h,0,width*2,.029,.056,0xfffdf3)
+    const near=([a,b,d]:Point,reach:number)=>Math.abs(b-y)<.2&&
+      Math.abs((a-x)*c+(d-z)*s)<width+.22&&Math.abs((a-x)*s-(d-z)*c)<reach
+    return {near,release:leaves.finish(group)}
+  })
+  const contains=(p:Point)=>local(p[0],p[2])[0]>=-.7||!!contact.ownsFloor?.(p)
+  const indoor:StationContact={...contact,
+    obstructed:(p,q)=>contact.obstructed(p,q)||doors.some(d=>d.near(q,.24)),
+    interaction:(p,a)=>doors.some(d=>d.near(p,2))?
+      {hint:'Street closed · Return to the platform via V'}:contact.interaction?.(p,a)}
+  const walk={contains,contact:indoor}
+  const [x,,z]=station.platform[0]
+  return {station:station.id,group,walk,dispose(){for(const door of doors)door.release();dispose()},crossing:()=>undefined,streetSight:()=>false,
+    update(eye:{x:number;z:number},seconds:number){
+      group.visible=Math.hypot(eye.x-x,eye.z-z)<300
+      if(group.visible)scene.update(seconds)
+    }}
 }
