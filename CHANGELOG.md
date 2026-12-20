@@ -1,5 +1,10 @@
 # RATIKKA changelog
 
+## 2.1.1 · 2026-12-20
+
+- Lines 4 and 10 have left Beta. All tram lines are now out of Beta in both the driving menu and the Explore map.
+- Cyclists approaching the bend at Korppaanmäki from opposite directions can now pass without getting stuck.
+
 ## 2.1.0 · 2026-12-20
 
 - Explore the rebuilt AINOA shopping centre at Tapiola. Follow the new shopfronts through the mall, step out onto the plaza or fly above the rooftop gardens.
