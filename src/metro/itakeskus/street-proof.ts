@@ -1,6 +1,6 @@
 import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork,paint} from '../stations/finishes.js'
 import {exitBoard,signSymbol} from '../stations/wayfinding.js'
 import {doors,itisWorld,streetY} from './layout.js'
 import {derivedStreets,streetFaces,streetVerts} from './street-faces.js'
@@ -141,7 +141,7 @@ function mallEntrance(b:Batch,x:number,z:number){
 function vestibuleSigns(group:Group,x:number,out:number,back:number){
   if(typeof document==='undefined')return ()=>{}
   const height=1696
-  const map=paint(1024,height,p=>{
+  const map=batchArtwork(1024,height,p=>{
     tallinnanaukioSign(p,152,'D')
     p.fillStyle='#fffcf4';p.fillRect(0,152,1024,152)
     signSymbol(p,'M',0,152,152,152)

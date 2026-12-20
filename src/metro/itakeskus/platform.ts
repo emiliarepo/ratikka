@@ -1,5 +1,5 @@
 import {exitBoard,stationName,signSymbol} from '../stations/wayfinding.js'
-import {nameplate,paint} from '../stations/finishes.js'
+import {batchArtwork,nameplate,paint} from '../stations/finishes.js'
 import {Batch,type Point,type Obstacle} from '../stations/frame.js'
 import type {Group} from 'three'
 import {ITAKESKUS,banks,lifts,liftWidth,liftOpening,itisMallSides,itisWorld,platformY,railY,streetY,ceilingY,shoulderY,tallinnanaukioCover,westPlatformEdge,wellStart} from './layout.js'
@@ -162,7 +162,7 @@ function tiledBrick(b:Batch,wall:Batch,a:number,e:number,z:number,ceil:number){
 function information(group:Group,b:Batch,ceil:number){
   const y=platformY
   const height=1704
-  const map=paint(1024,height,c=>{
+  const map=batchArtwork(1024,height,c=>{
     c.fillStyle='#192331';c.fillRect(0,0,1024,1024)
     for(const [i,pair] of [['M1   Kivenlahti   Stensvik','M2   Tapiola   Hagalund'],
       ['M1   Vuosaari   Nordsjö','M2   Mellunmäki   Mellungsbacka']].entries()){

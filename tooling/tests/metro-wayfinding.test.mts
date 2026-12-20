@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import {Group} from 'three'
+import {CanvasTexture,Group} from 'three'
 import {test} from 'node:test'
 import {Batch,type Point,type Station} from '../web/metro/stations/frame.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {batchArtwork,paint,signPanels,signs} from '../web/metro/stations/finishes.js'
+import {batchArtwork,paint,polished,signPanels,signs} from '../web/metro/stations/finishes.js'
+import {printSigns} from '../web/metro/tapiola/boards.js'
 import {arrivalBoards} from '../web/metro/stations/wayfinding.js'
 
 test('opposite island approaches have legible, correctly sided service boards',()=>{
@@ -57,6 +58,41 @@ test('static artwork paints once at full size for the first visible batch only',
     composite.dispose()
     desktop.dispose()
   })
+})
+
+test('Tapiola glass can draw before the signs without uploading a blank reflection',t=>{
+  const before=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:true})})
+  t.after(()=>{
+    if(before)Object.defineProperty(globalThis,'matchMedia',before)
+    else Reflect.deleteProperty(globalThis,'matchMedia')
+  })
+  let words=0
+  withStationCanvas(()=>{
+    const group=new Group(),labels=printSigns(),version=labels.version
+    const face=new Batch(p=>p,labels)
+    face.box(0,0,0,1,1,1,0xffffff)
+    const releaseFace=face.finish(group)
+    const glass=batchArtwork(64,64,()=>{}),pane=new Batch(p=>p,glass)
+    pane.box(0,0,0,1,1,1,0xffffff)
+    const releaseGlass=polished(pane,group,[1,0],'',1,labels)
+    assert.equal(words,0)
+    const [sign,mirror]=group.children
+    Reflect.apply(mirror.onBeforeRender,mirror,[])
+    assert.ok(words>0)
+    assert.equal(glass.image.width,64)
+    assert.ok(labels instanceof CanvasTexture)
+    assert.equal(labels.image.width,1024)
+    assert.equal(labels.image.height,5440)
+    const printed=words
+    Reflect.apply(sign.onBeforeRender,sign,[])
+    assert.equal(words,printed)
+    assert.equal(labels.version,version+1)
+    releaseFace()
+    releaseGlass()
+    labels.dispose()
+    glass.dispose()
+  },{fillText(){words++}})
 })
 
 test('touch startup paints each sign atlas once, on its first visible frame',t=>{
