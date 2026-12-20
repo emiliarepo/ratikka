@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
 import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
-import {espoonlahtiAccess} from '../web/metro/espoonlahti/access.js'
+import {espoonlahtiAccess,espoonlahtiRoom} from '../web/metro/espoonlahti/access.js'
 import {cars,centre,foot,hall,head,platform,square,transfer} from '../web/metro/espoonlahti/plan.js'
 import {alaHall} from '../web/metro/stations/ala.js'
 import {signs} from '../web/metro/stations/finishes.js'
@@ -126,5 +126,20 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
     walk(2,w)
   }
   for(const release of releases)release()
+  room.dispose()
+})
+
+test('Espoonlahti loopback connects both platform ends without a street crossing',()=>{
+  const room=espoonlahtiRoom([station],'light')
+  const {world,length}=stationFrame(station)
+  for(const end of [0,length]){
+    const direction=end===0?-1:1
+    const inside=world([end-direction*.3,0,-1.9])
+    const [x,,z]=world([end+direction*.3,0,-1.9])
+    assert.ok(room.walk.contains(inside))
+    assert.equal(room.walk.contact.floor(inside,x,z),platform)
+  }
+  assert.equal(room.crossing(),undefined)
+  assert.equal(room.streetSight(),false)
   room.dispose()
 })
