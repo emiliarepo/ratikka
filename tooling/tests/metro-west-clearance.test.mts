@@ -68,13 +68,15 @@ function surroundings(){
 
 test('expanded M1 cab clears both approaches and stays under cover',{skip:!file||!city},async t=>{
   const trunk=await archivedTrunk()
-  const data={...trunk,...await westernTracks(trunk,Uint8Array.from(readFileSync(file!)).buffer)}
+  const outer=process.env.METRO_KIVEN_FILE
+  const bytes=(path:string)=>Uint8Array.from(readFileSync(path)).buffer
+  const data={...trunk,...await westernTracks(trunk,bytes(file!),outer?bytes(outer):undefined)}
   const paths=JSON.parse(gunzipSync(readFileSync(city+'/paths.rc')).toString())
   const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),paths)
   const {stations,directions}=data
   const rooms=[urheilupuisto(ground,'high'),niittykumpu(stations,'high',ground),matinkyla(stations,'high')]
   const openings=new Map(rooms.map(room=>[room.station,'openings' in room?room.openings:[]]))
-  const islands=platformModels(stations.slice(0,3),'high',false,stations,openings)
+  const islands=platformModels(stations.filter(s=>openings.has(s.id)),'high',false,stations,openings)
   const bores=createBores(directions,stations,'high',data.tapiolaPocket,'visible')
   t.after(()=>{for(const model of [...rooms,islands,bores])model.dispose()})
   const service=metroService(data)
@@ -91,6 +93,19 @@ test('expanded M1 cab clears both approaches and stays under cover',{skip:!file|
     scene.add(island,'island',openings.get(station.id))
     scene.add(room.group,'access')
     assert.ok(room.group.visible)
+    if(room.station==='2000106')await t.test('Matinkylä east screen opens only on the mapped island',()=>{
+      const closed=platformModels([station],'high',false,stations)
+      try{
+        const screen=surroundings()
+        screen.add(exactCompiledIsland(closed,station)!,'island')
+        for(const v of [-3.6,-1.3,1.2,3]){
+          const origin=new Vector3(...eastWorld([0,-18.4,v]))
+          const ray=new Ray(origin,new Vector3(...eastWorld([4,-18.4,v])).sub(origin).normalize())
+          assert.ok(screen.intersects(ray,4,'island'),String(v))
+          assert.ok(!scene.intersects(ray,4,'island'),String(v))
+        }
+      }finally{closed.dispose()}
+    })
     if(room.station==='2000106')await t.test('Matinkylä north bore clears both east lift approaches',()=>{
       const ray=new Ray(new Vector3(),new Vector3(0,1,0))
       for(const car of eastCars.slice(0,2))for(let u=3;u<car.u;u+=.25)for(const offset of [-.85,0,.85]){

@@ -204,7 +204,18 @@ test('Matinkylä through M1, street walk and physical reboarding',{skip:!city||!
     for(const lift of [true,false])await t.test([direction,hz,point.label,lift?'lift':'belt'].join(' '),()=>{
       const j=new MetroJourney(service,island.obstacles,undefined,new Map([[room.station,room.walk]]))
       const index=service.routes[direction].stations.findIndex(s=>s.id===room.station)
-      j.start({mode:'ride',direction,index,time:43200,line:'M1'})
+      function arrive(stop:number){
+        const id=service.routes[direction].stations[stop].id,run=j.train!.run.id
+        for(let i=0;i<240*hz;i++){
+          j.advance(1/hz,{})
+          if(j.station.id===id&&j.canAlight())break
+        }
+        assert.equal(j.station.id,id)
+        assert.equal(j.train!.run.id,run)
+        assert.ok(j.canAlight())
+      }
+      j.start({mode:'ride',direction,index:index-1,time:43200,line:'M1'})
+      arrive(index)
       const train=j.train!.run.id
       assert.ok(j.alight())
       for(let i=0;i<5*hz&&!j.walking;i++)j.advance(1/hz,{})
@@ -263,5 +274,6 @@ test('Matinkylä through M1, street walk and physical reboarding',{skip:!city||!
       for(let i=0;i<5*hz&&j.crossing;i++)j.advance(1/hz,{})
       assert.equal(j.mode,'ride')
       assert.equal(j.crossing,undefined)
+      arrive(index+1)
     })
 })

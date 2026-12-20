@@ -54,6 +54,12 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
       else wall(a,b,roof,0xbdb6ad)
     }
   }
+  // Keep the glazed overlight and mullions above the clear walking height.
+  batch.box(3,platform+2.55,-.36,.16,1.1,10.96,0x35434d)
+  wall([1.98,platform+2.45,-5.84],[3,platform+2.45,-5.84],1.2,0x35434d)
+  for(let i=0;i<=8;i++)batch.box(2.89,platform+2.55,-5.84+i*1.37,.06,1.1,.07,0x22292c)
+  batch.box(2.87,platform+2.45,-.36,.12,.16,10.96,0xe6462a)
+  sign([2.77,platform+2.92,-.36],-Math.PI/2,6,'D E')
   // Meet the tapered island's actual west edge, including the skew across its width.
   room(platform,[[westEdge(-5.84),-5.84],[6.16,-5.84],[6.16,-.24],[27.2,-.24],[27.2,.16],
     [27.2,5.12],[westEdge(5.12),5.12]],[1,4,6])

@@ -11,6 +11,26 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
   function wall(a:Point,b:Point,h:number,tint:number){
     batch.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],tint,[.68,.68,1,1])
   }
+  // The terminal widens towards the bus bays. Fit the stone joints and
+  // recessed lights to the two diverging edges of the C passage.
+  const terminal=floors[2].plan
+  function passage(t:number,side:number,h:number):Point{
+    const [x,z]=terminal[14],[a,b]=terminal[15],[u,v]=terminal[21],[c,d]=terminal[20]
+    const left=x+t*(a-x),near=z+t*(b-z)
+    return [left+(u+t*(c-u)-left)*side,hall+h,near+(v+t*(d-v)-near)*side]
+  }
+  for(let i=1;i<16;i++){
+    const t=i/16
+    batch.quad(passage(t,0,.009),passage(t,1,.009),passage(t+.001,1,.009),passage(t+.001,0,.009),0x908b82)
+    for(const side of [.006,.994]){
+      wall(passage(t,side,0),passage(t+.002,side,0),roof,0x878888)
+      wall(passage(t-1/16,side,0),passage(t,side,0),.18,steel)
+    }
+    if(i%2===0)for(const [h,inset,tint] of [[roof-.06,.12,steel],[roof-.09,.17,0xfff7dc]]){
+      batch.quad(passage(t,inset,h),passage(t,1-inset,h),passage(t+.009,1-inset,h),
+        passage(t+.009,inset,h),tint)
+    }
+  }
   for(const {y,plan,open} of floors){
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
     for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
@@ -57,7 +77,8 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
   for(let u=6;u<45;u+=4)lights(u,platform,-2.45,3.8,true)
   for(let u=4;u<45;u+=1.3){
     batch.box(u,platform+.005,-2.45,.013,.005,4.58,0xb7b4ae)
-    for(const z of [-4.73,-.17])batch.box(u,platform+.04,z,.018,3.55,.026,0x918d86)
+    batch.box(u,platform+.04,-4.73,.018,3.55,.026,0x918d86)
+    if(u>9.6)batch.box(u,platform+.04,-.17,.018,3.55,.026,0x918d86)
   }
   for(const z of [-4.68,-.22])batch.box(27.5,platform,z,35.6,.14,.08,steel)
   for(const z of [-4.45,-.48])batch.box(25,platform+.012,z,39,.01,.085,0x817e78)
@@ -75,12 +96,24 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
   batch.box(51.92,hall+3.45,-36.6,8,.13,.28,0xee4b2b)
   sign(51.92,hall,-36.76,Math.PI,'M   Matinkylä','M   Mattby',6.5)
   sign(51.92,hall,-36.44,0,'← A    ↑ B C   Bussit','← A    ↑ B C   Bussar',6.5)
-  for(let v=-48;v>=-63;v-=1.5){
-    const u=45+(v+46)*2/17.5
-    batch.box(u+.24,hall,v,.16,2.76,.08,steel)
-    batch.box(u+.25,hall+2.72,v,.17,.16,1.52,0xa37143)
-    batch.box(u+.25,hall+.16,v,.16,2.52,1.44,0x587488)
-    batch.box(u+.36,hall+2.53,v,.08,.05,1.45,0xffecc0)
+  // The two shopfronts follow the oblique walls into the terminal.
+  for(let i=0;i<12;i++){
+    const edge=(t:number,side:number,h:number,inset=0):Point=>
+      [45-2*t+side*7+(side?-1:1)*(.055+inset),hall+h,-46-17.5*t]
+    for(const side of [0,1]){
+      const l=i/12,r=(i+1)/12
+      wall(edge(l,side,0),edge(r,side,0),2.76,steel)
+      wall(edge(l+.002,side,.16,.02),edge(r-.002,side,.16,.02),2.48,side?0x96765e:0x516979)
+      wall(edge(l,side,2.72,.05),edge(r,side,2.72,.05),.37,side?0x393e43:0xa37143)
+      wall(edge(l,side,2.58,.04),edge(r,side,2.58,.04),.055,0xffecc0)
+      wall(edge(l,side,.96,.04),edge(r,side,.96,.04),.04,0xdacbaf)
+      if(i%4===2)for(const d of [-.08,.08]){
+        const [u,y,v]=edge((i+.5)/12,side,.84,.075)
+        batch.box(u,y,v+d,.05,.51,.04,0xd9d8d0)
+      }
+    }
+    const t=i/12
+    batch.quad(edge(t,0,.009),edge(t,1,.009),edge(t+.001,1,.009),edge(t+.001,0,.009),0x837f78)
   }
   for(let v=-10;v> -35;v-=1.5){
     batch.box(39.3,hall+.005,v,5.35,.006,.014,0x89857e)
@@ -132,7 +165,13 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
         const x=a.u+(b.u-a.u)*t+k*(a.half+(b.half-a.half)*t-.1)
         const y=a.y+(b.y-a.y)*t,z=a.v+(b.v-a.v)*t
         batch.box(x,y,z,.16,3.35,.13,steel)
-        if(j%2===0)batch.box(x-k*.19,y+2.88,z,.48,.12,.48,0xfff3cf)
+        if(j%2===0){
+          const lamp=(n:number):Point=>[x-k*.19+.28*Math.cos(n*Math.PI/6),y+2.88,z+.28*Math.sin(n*Math.PI/6)]
+          for(let n=0;n<12;n++){
+            wall(lamp(n),lamp(n+1),.13,0xffdf96)
+            batch.quad(lamp(n),lamp(n+1),lamp(n+1),[x-k*.19,y+2.88,z],0xfff7d8)
+          }
+        }
       }
     }
   }
@@ -141,11 +180,27 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
       const [x,z]=local(d,out)
       return [x,y+h,z]
     }
+    // The packed exterior also renders from inside. Line the inner face
+    // without extending the opening or covering the outside cladding.
+    const limits=label==='B'?[2.15,7.6]:[2.35,2.35]
     for(const side of [-1,1]){
+      const limit=limits[side<0?0:1]
+      const [x,z]=local(side*half)
+      const [u,v]=label==='A'?terminal[side<0?4:9]:local(side*limit)
+      const count=Math.ceil(Math.hypot(u-x,v-z)/1.2)
+      const pane=(i:number,h:number,depth:number):Point=>label==='A'?
+        [x+(u-x)*i/count,y+h,z+(v-z)*i/count+depth-.06]:at(side*(half+(limit-half)*i/count),h,depth)
+      for(let j=0;j<count;j++){
+        wall(pane(j,0,-.045),pane(j+1,0,-.045),roof,steel)
+        wall(pane(j+.03,.17,-.06),pane(j+.97,.17,-.06),2.29,0x526c77)
+        wall(pane(j,1,-.07),pane(j+1,1,-.07),.054,0xf2dda4)
+      }
       wall(at(side*(half-.12),0),at(side*half,0),2.65,steel)
       wall(at(side*(half-.12),0),at(side*(half-.12),0,.32),2.65,steel)
     }
-    wall(at(-half,2.55),at(half,2.55),roof-2.55,steel)
+    wall(at(-half,2.55,-.05),at(half,2.55,-.05),roof-2.55,steel)
+    batch.quad(at(-half,.015,-.18),at(half,.015,-.18),at(half,.015,.25),at(-half,.015,.25),0x787777)
+    batch.quad(at(-half,2.55,-.06),at(half,2.55,-.06),at(half,2.55,.34),at(-half,2.55,.34),steel)
     wall(at(-half,2.56,.33),at(half,2.56,.33),.62,0xd93e23)
     const [x,z]=local(0,.35),[a,b]=local(1,.35)
     const [u,v]=local(0,-.4)

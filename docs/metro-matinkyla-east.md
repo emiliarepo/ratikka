@@ -40,3 +40,15 @@ node --test --test-concurrency=1 tests/metro-matinkyla-{east,west}.test.mjs test
 ```
 
 The train check starts on a scheduled M1, alights through a door, follows the [shared waypoints](../tooling/tests/fixtures/matinkyla-route.mts), walks two metres beyond each handoff and returns to a different run in the same direction. Both directions, five exits, lifts or escalators and 15 or 60 Hz give 40 trips. The checks use fixed movement steps and exercise the actual lift and belt contacts. They do not measure rendering speed or establish accessibility compliance.
+
+Run the browser matrix from the same shell with Playwright available.
+
+```sh
+python3 -m qa.metro_matinkyla_through --local "$METRO_LOCAL" \
+  --terrain "$MATINKYLA_CITY" --matinkyla "$METRO_WEST_FILE" \
+  --kivenlahti "$METRO_KIVEN_FILE" --output .local/matinkyla-through
+```
+
+The train starts at Finnoo or Niittykumpu and must reach the other after reboarding at Matinkylä. The replay drives the running client's journey and ground controllers, including the Metro-to-street and street-to-Metro transitions. It checks each step for a position jump. With `--keys --doors ABC` the real W and S inputs replace the two-metre street excursion. The keys are released when the controller changes. The movement rate applies to the simulated legs, while the key presses run at the browser's own frame rate. Use [the D/E replay](metro-matinkyla-west.md) for the separate westbound arrival, both pairs of lifts and M2 return.
+
+The default replay saves the street approaches looking back in. A separate session uses fixed cameras at 960 × 540 and −0.09 rad pitch, followed by two cab starts. The [camera list](../qa/metro_matinkyla_through.py) gives each local position and compass heading. No camera placements are used to complete the gameplay tests.
