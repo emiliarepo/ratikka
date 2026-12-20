@@ -3,7 +3,7 @@ import type {Session,SessionTraffic} from '../core/session.js'
 import type {ShiftSummary} from '../core/shift.js'
 import {displayService} from '../core/depot.js'
 import {interior} from '../core/stock.js'
-import {clock,clamp} from '../core/route.js'
+import {berth,clock,clamp} from '../core/route.js'
 
 const metres=(d:number)=>d<999.5?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
 
@@ -67,7 +67,7 @@ export function journey(g:Session){
     const boardShown=board.parked?null:displayService(g.routes[board.key],board.run,board)
     detail=board.parked?(board.stock==='sm5'?'Your train · ':'Your tram · ')+(g.parked?.number??g.number):boardShown!.line+' · '+boardShown!.destination
   }else if(near&&nearby&&near.stop.code){
-    const arr=g.table.nextAt(near.stop.code,g.clock,1,near.key)[0]
+    const arr=g.table.nextAt(berth(route,near.stop),g.clock,1,near.key)[0]
     if(arr)detail=arr.line+' '+arr.destination+' · '+clock(arr.departure)
   }
   const onward=card?g.continuation():null

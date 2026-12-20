@@ -94,7 +94,7 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
       doorSide:state.flip?-state.doorSide:state.doorSide,line:shown.line,destination:shown.destination,time:ctx.time,
       weather:ctx.weather,clock:ctx.clock,limit:route.pose(s).limit,
       wireHeight:ctx.contactHeight?.(contact)??5.5,
-      nextStop:next.name,nextStopSV:next.name_sv,distance:Math.abs(next.s-s)})
+      nextStop:next.name,nextStopSV:next.name_sv,nextStopCode:next.code,distance:Math.abs(next.s-s)})
     tram.group.updateMatrixWorld()
     return sections
   }

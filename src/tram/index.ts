@@ -25,6 +25,7 @@ export interface Instruments {
   wireHeight: number;
   nextStop?: string;
   nextStopSV?: string;
+  nextStopCode?: string;
   distance: number;
 }
 export type VehicleState = Partial<Omit<Train, 'doorSide'> & Omit<Service, 'detail'> & Instruments>;

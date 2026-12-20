@@ -1,6 +1,6 @@
 import {icon} from '../ui/glyphs.js'
 import {colour} from '../kartta/palette.js'
-import {lineRows,runningDays,isBeta,reverse,atPlatform,type Direction} from './model.js'
+import {lineRows,runningDays,isBeta,reverse,stationConnections,type Direction} from './model.js'
 
 function button(label:string,action?:()=>void){
   const b=document.createElement('button')
@@ -160,9 +160,10 @@ export function lineBar<T extends Direction>(root:HTMLElement,directions:readonl
 }
 
 export function connections<T extends Direction>(directions:readonly T[],row:{code:string,dir:T,name:string},choose:(d:T)=>void){
-  const routes=atPlatform(directions,row.code)
+  const routes=stationConnections(directions,row.code)
   if(routes.length<2)return null
-  const bar=button('At this stop',()=>directory(routes,row.dir,d=>{if(d)choose(d)},row.name))
+  const transfer=routes.some(d=>!d.stops.some(s=>s.code===row.code))
+  const bar=button(transfer?'At this station':'At this stop',()=>directory(routes,row.dir,d=>{if(d)choose(d)},row.name))
   bar.className='connections'
   bar.setAttribute('aria-haspopup','dialog')
   const lines=[...new Set([row.dir.line,...routes.map(d=>d.line)])]

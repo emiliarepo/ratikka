@@ -1,4 +1,4 @@
-import {clamp,mod,type Route,type Routes,type Stop} from './route.js'
+import {berth,clamp,mod,type Route,type Routes,type Stop} from './route.js'
 import {list,numbers,record} from './rc.js'
 
 // A chart can also bind bare timings in a simulation without a GTFS identity.
@@ -295,11 +295,13 @@ export class Timetable {
     for(const [key,route] of Object.entries(routes)){
       const chart=this.charts[key]=new RunningChart(route)
       const count=route.serviceCount
-      route.stops.slice(0,count-1).forEach(({code},index)=>{
-        if(!code)return
-        const entries=this.platforms.get(code)??[]
-        entries.push({key,index})
-        this.platforms.set(code,entries)
+      route.stops.slice(0,count-1).forEach((stop,index)=>{
+        if(!stop.code)return
+        for(const code of new Set([stop.code,berth(route,stop)])){
+          const entries=this.platforms.get(code)??[]
+          entries.push({key,index})
+          this.platforms.set(code,entries)
+        }
       })
       this.runs[key]=Array.from({length:7},()=>[])
       for(const row of source.routes[key]){
