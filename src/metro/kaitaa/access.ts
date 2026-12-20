@@ -7,7 +7,7 @@ import type {Point,Station} from '../stations/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {kaitaaView} from './view.js'
 import {apronHeight,besideDoor,entrance,halfWidth,normalU,normalV,pavement,
-  bank,cars,depth,floors,hall,liftU,opening,platform,readers} from './plan.js'
+  bank,cars,depth,floors,hall,liftU,opening,platform,readers,underpass} from './plan.js'
 
 export function kaitaaAccess(station:Station,quality:'light'|'high'){
   if(station.id!=='2000108')throw Error('Expected Kaitaa')
@@ -31,23 +31,28 @@ export function kaitaaAccess(station:Station,quality:'light'|'high'){
   })
   const group=new Group()
   group.add(view.group,...lifts.map(l=>l.group))
-  const {run,rise,centre}=bank
+  const {run,rise,centre,foot,head}=bank
   function belt(u:number,v:number,y:number){
     const direction=v<centre?-1:1
-    if(u<0||u>run||Math.abs(v-centre-direction*.9)>.49)return
-    const height=platform+escalatorHeight(u,run,rise)
+    if(u<foot||u>head||Math.abs(v-centre-direction*.9)>.49)return
+    const height=platform+escalatorHeight(u-foot,run,rise)
     if(Math.abs(y-height)<.18)return {height,speed:direction*escalatorSpeed(run,rise)}
   }
   const contains=([x,,z]:Point)=>{
     const [u,v]=plan(x,z)
-    return u>-.55&&u<42&&v> -15.4&&v<2.8
+    return u>-.55&&u<42&&v> -15.4&&v<2.8||
+      u>foot-.55&&u<=-.55&&Math.abs(v-centre)<2.15
   }
   const walk:MappedStationWalk={contains,contact:hallContact(lifts,contains,'Kaitaa · A · Kaitaantie',
     (from,x,z)=>{
       const [u,v]=plan(x,z),y=from[1]
       const lane=belt(u,v,y)
       if(lane)return lane.height
-      if(u<=0&&u>=-6&&Math.abs(v)<span/2-.4&&Math.abs(y-platform)<.15)return platform
+      if(u<=0&&u>=foot-2&&Math.abs(v)<span/2-.4&&Math.abs(y-platform)<.15){
+        if(u>-.25&&(v<opening.left+.25||v>opening.right-.25))return
+        if(u>=foot&&u<underpass+.25&&Math.abs(v-centre)<2.15)return
+        return platform
+      }
       const outside=pavement(u,v,y)
       if(outside!==undefined)return outside
       if(Math.abs(y-hall)<.15){

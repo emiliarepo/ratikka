@@ -4,7 +4,7 @@ import {signPanels} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {exitBoard,hallStrip,liftPair,stationName} from '../stations/wayfinding.js'
 import {suspendedClock} from '../west/clock.js'
-import {apronEnd,apronHeight,apronWidth,entrance,halfWidth,bank,floors,hall,lower,platform,readers,upper} from './plan.js'
+import {apronEnd,apronHeight,apronWidth,entrance,halfWidth,bank,floors,hall,lower,platform,readers,upper,opening,underpass} from './plan.js'
 
 const roof=4.19,dark=0x25282c,steel=0x969da0,light=0xfffaeb,concrete=0xd4cfc5
 
@@ -51,8 +51,20 @@ export function kaitaaView(quality:'light'|'high'){
       }
     }
   }
-  solid.box(-.07,platform+3.16,-1.475,.15,1.03,8.45,dark)
-  signs.face([-.16,platform+3.23,-5.56],[-.16,platform+3.23,2.61],.88,'exit')
+  // The island crosswalk passes under the shaft before the lift lobby.
+  const {run,rise,centre,foot}=bank
+  const {shaftEnd}=opening
+  for(const v of [opening.right,opening.shaftRight]){
+    solid.box((foot+underpass)/2,platform,v,underpass-foot,6.6,.12,concrete)
+    solid.box((underpass+shaftEnd)/2,platform+3.5,v,shaftEnd-underpass,3.1,.12,concrete)
+  }
+  solid.box(underpass,platform,centre,.12,3.5,3.8,concrete)
+  solid.box((underpass+shaftEnd)/2,platform+3.45,centre,shaftEnd-underpass,.05,3.8,dark)
+  solid.box(shaftEnd,platform+3.5,centre,.12,3.1,3.8,concrete)
+  solid.box(foot,platform+3.16,centre,.15,3.44,3.8,dark)
+  signs.face([foot-.09,platform+3.23,-.97],[foot-.09,platform+3.23,2.67],.88,'exit')
+  solid.box(-.07,platform+3.16,-3.375,.15,1.03,4.65,dark)
+  signs.face([-.16,platform+3.23,-5.56],[-.16,platform+3.23,-1.19],.88,'lift')
   // Opposite faces of the same two through cars. The shared lift supplies the sills.
   for(const [x,y,side] of [[lower,platform,-1],[upper,hall,1]]){
     solid.box(x,y+2.45,-3.375,.15,roof-2.45,4.65,dark)
@@ -65,15 +77,14 @@ export function kaitaaView(quality:'light'|'high'){
       solid.box(u,y+.004,-3.375,.055,.003,4.58,0x818082)
     }
   }
-  const {run,rise,centre}=bank
   const stairs=createEscalator({run,rise,width:3.6,lanes:2,skirt:'metal',quality})
-  stairs.group.position.set(0,platform,centre)
+  stairs.group.position.set(foot,platform,centre)
   group.add(stairs.group)
   // Formwork joints and paired tie holes follow the incline. The ceiling has
   // a perforated centre field with black recessed lighting channels either side.
   const height=(x:number)=>platform+escalatorHeight(x,run,rise)
-  const p=(x:number,v:number,h:number):Point=>[x,height(x)+h,centre+v]
-  const count=54
+  const p=(x:number,v:number,h:number):Point=>[foot+x,height(x)+h,centre+v]
+  const count=Math.ceil(run/.5)
   for(let i=0;i<count;i++){
     const a=run*i/count,b=run*(i+1)/count
     const band=(l:number,r:number,h:number,tint:number)=>
@@ -84,15 +95,15 @@ export function kaitaaView(quality:'light'|'high'){
     if(i%6===2)band(-1.24,1.24,roof-.038,light)
     for(const s of [-1,1]){
       const v=s*1.895
-      solid.quad(p(a,v,0),p(b,v,0),p(b,v,roof),p(a,v,roof),i%8<4?concrete:0xd9d4ca,[.46,.46,1,1])
+      solid.quad(p(a,v,-.24),p(b,v,-.24),p(b,v,roof),p(a,v,roof),i%8<4?concrete:0xd9d4ca,[.46,.46,1,1])
       if(i%4===0){
-        solid.box(a,height(a),centre+s*1.889,.018,roof,.018,0xa39e96)
+        solid.box(foot+a,height(a),centre+s*1.889,.018,roof,.018,0xa39e96)
         for(const h of [1.54,2.95])for(const offset of [.29,1.62]){
           const x=a+offset
-          if(x<run)solid.box(x,height(x)+h,centre+s*1.889,.045,.045,.019,0x89857e)
+          if(x<run)solid.box(foot+x,height(x)+h,centre+s*1.889,.045,.045,.019,0x89857e)
         }
       }
-      if(i%3===0)solid.box(a,height(a)+roof-.12,centre+s*1.55,.105,.04,.105,light)
+      if(i%3===0)solid.box(foot+a,height(a)+roof-.12,centre+s*1.55,.105,.04,.105,light)
     }
   }
   // The head and the canopy span the opening. No sill or glass at foot level.

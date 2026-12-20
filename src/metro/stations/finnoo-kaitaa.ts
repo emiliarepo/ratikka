@@ -9,7 +9,7 @@ type Room=Pick<PlatformInterior,'frame'|'solid'|'tiles'|'dots'|'boards'|'block'|
 export type PesHall='finnoo'|'kaitaa'
 const black=0x202126,white=0xfffdf5,steel=0x93989b
 
-type KaitaaOpening={left:number;right:number}
+type KaitaaOpening={left:number;right:number;foot:number;shaftEnd:number;shaftRight:number}
 
 export function pesHall(theme:PesHall,room:Room&Pick<PlatformInterior,'group'>,tile:number,opening?:KaitaaOpening){
   const map=paint(2048,512,theme==='finnoo'?finnooPanels:kaitaaRoots)
@@ -24,7 +24,20 @@ export function pesInterior(theme:PesHall,room:Room,tile:number,art:Batch,openin
   const {length,half}=frame
   const finnoo=theme==='finnoo',landing=finnoo?0:length
   const wall=(x:number)=>half(x)+4.7
-  solid.quad([0,6.6,-wall(0)],[length,6.6,-wall(length)],[length,6.6,wall(length)],[0,6.6,wall(0)],0x111215)
+  const shaft=finnoo?undefined:opening
+  const mouth=shaft?length+shaft.foot:length
+  function ceiling(a:number,b:number,left=-Infinity,right=Infinity){
+    const l=(x:number):Point=>[x,6.6,Math.max(left,-wall(x))]
+    const r=(x:number):Point=>[x,6.6,Math.min(right,wall(x))]
+    solid.quad(l(a),l(b),r(b),r(a),0x111215)
+  }
+  ceiling(0,mouth)
+  if(shaft){
+    const end=length+shaft.shaftEnd
+    ceiling(mouth,end,-Infinity,shaft.right)
+    ceiling(mouth,end,shaft.shaftRight)
+    ceiling(end,length)
+  }
   if(finnoo)finnooWaves(frame,solid)
   for(const s of [-1,1]){
     const edge=(x:number,y:number,d:number):Point=>[x,y,s*(half(x)+d)]
@@ -60,9 +73,10 @@ export function pesInterior(theme:PesHall,room:Room,tile:number,art:Batch,openin
       }
     }
   }
-  for(const s of [-1,1])solid.box(length/2,6.18,s*.45,length,.19,.19,0x37383d)
+  for(const s of [-1,1])solid.box(mouth/2,6.18,s*.45,mouth,.19,.19,0x37383d)
   for(let i=0;i<24;i++){
     const x=(i+.5)*length/24
+    if(shaft&&x+1.9>mouth&&x<length+shaft.shaftEnd+1)continue
     const z=half(x)-.7
     for(const s of [-1,1]){
       const p=(u:number,v:number):Point=>[x+u+(finnoo?0:v*.19),5.58,v*s]
@@ -75,6 +89,7 @@ export function pesInterior(theme:PesHall,room:Room,tile:number,art:Batch,openin
     }
   }
   for(const fraction of [.17,.5,.83]){
+    if(length*fraction+2.6>mouth)continue
     for(const s of [-1,1])for(const dx of [-1.52,1.52])bench(length*fraction+dx,.37*s,s)
   }
   for(const x of [length/3,2*length/3]){
