@@ -4,6 +4,7 @@ import {Group,Raycaster,Texture,Vector3} from 'three'
 import {advanceWalkSupport,StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {finnooWestPortals} from '../web/metro/finnoo/finnoonsilta.js'
+import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {meritiePortals} from '../web/metro/finnoo/meritie.js'
 import {createFinnooWest,finnooWestRoom} from '../web/metro/finnoo/west.js'
 import {pesInterior} from '../web/metro/stations/finnoo-kaitaa.js'
@@ -16,14 +17,14 @@ const station:Station={id:'2000107',fi:'Finnoo',sv:'Finno',entrances:[],platform
   [-12964.574,-35.7,1815.436],[-13046.9339,-35.7,1851.7243],
 ]}
 
-function walker(scene:ReturnType<typeof createFinnooWest>,start:Point){
+function walker(scene:ReturnType<typeof createFinnooWest>,start:Point,step=.065){
   const {contact,plan:{world,local}}=scene
   const p={x:start[0],y:start[1],z:start[2],bearing:0,pitch:0}
   const at=():Point=>[p.x,p.y,p.z]
   const surface=new StationWalkSurface(contact,{x:0,z:0})
   function walk(u:number,v:number){
     const [x,,z]=world(u,p.y,v)
-    const n=Math.ceil(Math.hypot(x-p.x,z-p.z)/.065)
+    const n=Math.ceil(Math.hypot(x-p.x,z-p.z)/step)
     for(let i=n;i>0;i--)assert.ok(surface.move(p,(x-p.x)/i,(z-p.z)/i),
       'blocked at '+local(p.x,p.z)+' toward '+[u,v])
   }
@@ -162,6 +163,29 @@ test('the lift corridor backing stays behind the escalator wall',t=>{
     const hits=ray.intersectObject(room.group).filter(hit=>hit.distance>=.249) // exclude raised trim
     assert.ok(Math.abs(hits[0].distance-.25)<.001)
     assert.ok(hits.length>1&&hits[1].distance-hits[0].distance>.02)
+  }
+})
+
+test('Meritie spans the mapped V–B traces with full headroom on all three lanes',t=>{
+  const scene=createFinnooWest(station,'high')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {long,V,B,run,flights}=scene.meritie
+  const [x,,z]=long.world(run,B,0)
+  assert.ok(Math.hypot(x+13117.73555,z-1933.3011)<.01)
+  assert.equal(B-V,34.5)
+  const height=(d:number)=>escalatorHeight(d,run,B-V)
+  // Follow the curved walking profile. The operator's 78 m includes the full frame.
+  let distance=0
+  for(let i=1;i<=1000;i++)
+    distance+=Math.hypot(run/1000,height(run*i/1000)-height(run*(i-1)/1000))
+  assert.ok(Math.abs(distance-74.78)<.02)
+  assert.equal(flights[0].lanes.length,3)
+  for(const lane of flights[0].lanes)for(let d=0;d<=run;d+=1.5){
+    const from=long.world(d,V+height(d)+.25,lane)
+    const ray=new Raycaster(new Vector3(...from),new Vector3(0,1,0),0,4.1)
+    const ceiling=ray.intersectObject(scene.group)[0]
+    assert.ok(ceiling&&ceiling.distance>2, 'missing or low ceiling at '+[d,lane])
   }
 })
 
@@ -361,9 +385,9 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
   for(let i=0;i<4;i++){
     const scene=createFinnooWest(station,'light')
     t.after(scene.dispose)
-    const {plan:{world,low,head,cars,depth},finnoonsilta:{door,lobby,C,V,cars:street},contact}=scene
+    const {plan:{world,low,head,cars,depth},finnoonsilta:{door,lobby,C,V,cars:street,rearPath,depth:carDepth},contact}=scene
     const {offset}=street[i],common=cars[i%2]
-    const {at,p,walk}=walker(scene,world(door[0],C,door[1]-3))
+    const {at,p,walk}=walker(scene,world(door[0],C,door[1]-3),1.4/hz)
     function activate(label:RegExp,seconds:number,y:number){
       assert.match(contact.interaction!(at())?.label??'',label)
       assert.ok(contact.interaction!(at(),true)?.handled)
@@ -372,15 +396,35 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
     }
     walk(...door)
     walk(...lobby)
-    walk(...offset(1.7))
+    walk(...offset(carDepth+.6))
+    assert.match(contact.interaction!(at())?.hint??'',/40 hlö .*3 000 kg/)
     const [x,z]=offset(1)
     assert.ok(contact.obstructed(at(),world(x,C,z)))
+    function opening(side:number){
+      scene.group.updateMatrixWorld(true)
+      for(const w of [-.5,0,.5])for(const h of [.12,1.6,2.1]){
+        const [u,v]=offset(0,w),[a,b]=offset(side*(carDepth+.5),w)
+        const eye=new Vector3(...world(u,p.y+h,v))
+        const dir=new Vector3(...world(a,p.y+h,b)).sub(eye).normalize()
+        const ray=new Raycaster(eye,dir,0,carDepth+.5)
+        assert.equal(ray.intersectObject(scene.group).length,0)
+        ray.ray.direction.negate()
+        assert.ok(ray.intersectObject(scene.group).length)
+      }
+    }
     activate(/Call lift/,38,C)
+    opening(1)
     walk(...offset(0))
     activate(/V .*Vaihda hissiä .*Byt hiss/,38,V)
-    walk(...offset(1.7))
-    walk(...lobby)
+    opening(-1)
+    walk(...offset(-carDepth-.6))
+    const path=rearPath(i)
+    for(const point of [...path].reverse())walk(...point)
     walk(62,95.5)
+    // Cross from the centre stripe into the recessed dark paving and back.
+    walk(42.35,53.5)
+    walk(38.4,54.51)
+    walk(42.35,53.5)
     walk(22.7,11.5)
     walk(22.7,common)
     walk(head+.6,common)
@@ -397,14 +441,32 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
     walk(22.7,common)
     walk(22.7,11.5)
     walk(62,95.5)
-    walk(...lobby)
-    walk(...offset(1.7))
+    for(const point of path)walk(...point)
+    walk(...offset(-carDepth-.6))
     walk(...offset(0))
     activate(/^C .*Finnobron/,38,C)
-    walk(...offset(1.7))
+    walk(...offset(carDepth+.6))
     walk(...lobby)
     walk(...door)
     walk(door[0],door[1]-3)
+  }
+})
+
+test('Finnoonsilta rear guide clears the walls, signs and shafts on both sides',t=>{
+  const scene=createFinnooWest(station,'high')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {plan:{world},finnoonsilta:{V,rearPath}}=scene
+  const path=rearPath(3)
+  for(let i=1;i<path.length;i++){
+    const [x,z]=path[i-1],[u,v]=path[i]
+    const len=Math.hypot(u-x,v-z)
+    for(const w of [-.65,0,.65])for(const h of [.12,1.6,2.1]){
+      const a=w*(v-z)/len,b=w*(x-u)/len
+      const eye=new Vector3(...world(x+a,V+h,z+b))
+      const dir=new Vector3(...world(u+a,V+h,v+b)).sub(eye).normalize()
+      assert.equal(new Raycaster(eye,dir,0,len).intersectObject(scene.group).length,0)
+    }
   }
 })
 
@@ -431,5 +493,31 @@ test('Finnoo loopback overlaps both platform bays and closes all three street th
     const eye=new Vector3(...inside)
     eye.y+=1.6
     assert.ok(new Raycaster(eye,direction,0,.4).intersectObject(room.group).length)
+  }
+})
+
+test('Finnoonsilta relief stays behind the walking edge and closes the bend at V',t=>{
+  const scene=createFinnooWest(station,'high')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {world,high}=scene.plan
+  for(const [x,z,u,v] of [[20,5.95,20,12],[17.8,13.02,56.8,97.02]]){
+    const len=Math.hypot(u-x,v-z)
+    const depths:number[]=[]
+    for(let i=1;i<40;i++){
+      const a=x+(u-x)*i/40,b=z+(v-z)*i/40
+      for(const h of [.3,1.6,2.2,3.8]){
+        const eye=new Vector3(...world(a+(v-z)/len,high+h,b-(u-x)/len))
+        const dir=new Vector3(...world(a,high+h,b)).sub(eye).normalize()
+        const hit=new Raycaster(eye,dir,0,1.25).intersectObject(scene.group)[0]
+        if(h>3){
+          assert.ok(hit&&hit.distance<1,'rock curves inward over the path')
+          continue
+        }
+        assert.ok(hit&&hit.distance>=.998,'no opening or protrusion into path')
+        depths.push(hit.distance)
+      }
+    }
+    assert.ok(Math.max(...depths)-Math.min(...depths)>.05)
   }
 })
