@@ -1,9 +1,10 @@
 # Service acceptance
 
-The [expanded-city journeys](full-replays.md) and [line 8 review](line-8-review.md)
-support removing Beta from 5, 5T, 7 and 8. [Line 9](line-9-review.md)
-still stalls on four sampled rides. The measurements below describe
-the earlier central city and its controller.
+The [selector](../src/linjat/model.ts) lists tram lines 1, 1T, 4, 6, 9 and 10
+as Beta. The [expanded-city journeys](full-replays.md) and [Line 8 review](line-8-review.md)
+record the checks for 5, 5T, 7 and 8. [Line 6](line-6-review.md) and
+[Line 9](line-9-review.md) each passed eight local geometry20 rides.
+Check road progress, clearance and street access separately before changing a label.
 
 ## Reproduce
 
@@ -34,6 +35,8 @@ The original reference city below failed the network scan. The central audit inc
 - `--at` takes direction and metres along the track. It starts a fresh traffic snapshot about 60 m before the target, applies the queue at zero elapsed time and follows the car to 60 m beyond. It records that initial correction separately from section displacement in metres and yaw change in radians per step. The network scan independently checks decks, approach geometry, terrain, buildings and landings. Inspect its failures, warnings and missing spans for each direction.
 
 ## Central release audit
+
+The results and label recommendations below belong to earlier builds. The route reviews above supersede them for the sampled departures.
 
 The recovered rides used client `c68b766` for the week of 14 December
 2026. Its package still said 1.2.0. The only changes under `src` through
@@ -231,10 +234,10 @@ The longest continuous freeze was 32.27 seconds. On 5-0 the delay grew from abou
 
 The Saturday 07:51 departure `1005T_20261211_La_1_0751` from H0238 near (-1672,2108) moved 407 seconds later during duty planning. That is a timetable finding. The full weekend replay used the 11:08 departure. Separate transfer probes succeeded at both rates from 5 to 4 at H0403 and to 2 at H0406, and from 5T to 4 at H0409 and to 6 at H0302. The H0409 change took about 319 seconds against a planned departure gap of 180 seconds.
 
-## Track and street review
+### Track and street review
 
 - The network scan found no hard failures on 5. Simonkatu still has rail surface warnings near (-642,130) and (-657,101). Cab frames show the curve and crossing, but a still cannot resolve millimetre-scale surface overlap.
 - At Kampintori, 5T-0 changed track heading by 0.148829 radians near (-850.73,370.46) and 5T-1 by 0.110011 near (-851.40,365.29). Both exceed the scan's 0.1 limit. The Valmet bodies crossed without a displacement failure. The largest per-step section yaw there was 0.01435 radians at 15 Hz and 0.00360 at 60 Hz. The cab views show continuous rails. The two measurements use different distances and should not be compared as equivalent angles.
 - The Crusellinsilta passenger views show the deck and cables through the side windows. The West Terminal view shows the shared berth. The Saukonkatu walking view shows a jagged red cycleway edge and a bare parcel. The Kampintori side street has plain block façades. The browser uses the existing line 3 Valmet camera fixture, so the interior sign and stationary road scene do not represent the sampled duties.
 - The scan reported no overhead deck on 5 or 5T. The linked 1T Velodromi crossing and line 8 railway underpass near (-489,-1736) remained open in both cab views and in all 12 short weekday or weekend probes at 15 and 60 Hz. Starting mid-route on Saturday 8 reconstructed a queue about 131 m behind the nominal position outbound and 16 m behind inbound. This is a snapshot correction before movement. A fresh approach cannot substitute for a full ride.
-- Other network failures include 7, 8 and 9. The original review covered only 5 and 5T. Remaining work includes manual driving, every street and platform view, door-by-door access, road contact envelopes, the full through journey on 1T, and further day and time samples. Use the [release criteria](roadmap.md#release-priorities) for the label decision.
+- The original network scan also flagged 7, 8 and 9. The review of 5 and 5T left several checks open, including manual driving, every street and platform view, door-by-door access, road contact envelopes, the full through journey on 1T, and further day and time samples. Use the [release criteria](roadmap.md#release-priorities) for the label decision.

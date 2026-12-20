@@ -1,5 +1,10 @@
 # Street traffic
 
+For current checks, start with the [controller](traffic-controller.md),
+[city replays](#release-city-replays) and [traffic sweep](flow-sweep.md).
+Earlier runs below used different city profiles and some allowed a tram to
+creep through a blockage. [Clearance now remains binding](#clearance-remains-binding).
+
 ## Build and inspect
 
 Run from the root with the repository Python environment, Node 20+ and the active compiled Helsinki city. The city is read-only. Each tool accepts an optional first argument pointing to a different compiled web directory. The offline source is the Helsinki PBF acquired by the existing sources/acquire.py workflow.
@@ -182,15 +187,14 @@ the two runs recorded no contacts, jumps or losses within 85 m.
 
 ## Traffic rewrite backlog
 
-Players still report stalled journeys. Rebuild how vehicles claim crossings, merges and shared lanes. Require room to leave a junction before entering it. Prevent a stopped queue from claiming space through its leader. Resolve circular waits deterministically and check that continuously eligible vehicles eventually get a turn.
+Check how the [reservation controller](traffic-controller.md) handles crossings, merges and shared lanes. Require room to leave a junction before entering it. Prevent a stopped queue from claiming space through its leader. Resolve circular waits deterministically and check that continuously eligible vehicles eventually get a turn.
 
 - Exercise a blocked exit, a circular queue, competing turns, a bus merging across traffic, a cyclist and an articulated tram on a tight curve. For small fixtures enumerate vehicle orderings and check mutual exclusion and bounded progress once the exit clears.
-- Extend [journey replays](../qa/road-ride.mjs) to all 30 playable directions with appropriate service days, multiple start times and 15 and 60 Hz steps. Keep the 17:32 Nihti, Karhupuisto, Hakaniemi and Havis Amanda approaches from the original departures. Exercise both driving and scheduled rides. Log the duty, time, position, blocked actor IDs and who is waiting for whom.
-- Require every scheduled stop in order, actual progress between stops, no contacts, teleports or disappearing nearby vehicles and zero emergency passes on normal fixtures. Separate scheduled dwell, intentional braking and tram spacing from road stalls. Set a maximum permitted wait for each scenario and fail the replay on timeout.
-- Retain [road-only recovery](separation.md#road-queue-recovery) for unavoidable blocks. Test it separately with a deliberately blocked lane. Verify it preserves tram spacing, doors and braking. Count every activation even if the journey completes.
+- Run [journey replays](../tooling/qa/road-ride.mts) on every playable tram direction in the selected city with appropriate service days, multiple start times and 15 and 60 Hz steps. Keep the 17:32 Nihti, Karhupuisto, Hakaniemi and Havis Amanda approaches from the original departures. Exercise both driving and scheduled rides. Log the duty, time, position, blocked actor IDs and who is waiting for whom.
+- Require every scheduled stop in order, actual progress between stops, no contacts, teleports or disappearing nearby vehicles and no movement through occupied crossings. Separate scheduled dwell, intentional braking and tram spacing from road stalls. Set a maximum permitted wait for each scenario and fail the replay on timeout.
+- Test the [stall alarm](separation.md#road-queue-recovery) with a deliberately blocked lane. Check that the tram waits beyond the timeout and resumes only when the lane clears.
 
-The owner wants tram priority to work across the network. A stopped
-tram with a real request to move must keep its place while the existing
+A stopped tram with a real request to move must keep its place while the existing
 queue leaves. New arrivals must wait until the tram passes, and the
 queue must then resume. Exercise this with both travel directions,
 different crossing distances and the queue head needing to cross
@@ -531,8 +535,8 @@ The longest holds fell from 153.53 and 153.67 seconds to 30.07 and
 
 The H0344 to H0239 leg passed 6,152 and 24,614 road-user observations
 without contacts, jumps, nearby losses or recovery. Both full rides
-still used the existing recovery before H0344 near 2,770, 2,796, 3,138,
-3,164 and 8,915.5 metres. These earlier queues remain unresolved.
+used the former fallback before H0344 near 2,770, 2,796, 3,138,
+3,164 and 8,915.5 metres. See the [later Line 9 results](line-9-review.md) for the same service on geometry20.
 
 ### Clearance remains binding
 

@@ -1,13 +1,34 @@
 # Line 9 on the expanded city
 
-**Keep Beta.** Four of eight full rides passed. The passenger reached
+**Line 9 remains Beta.** With the [shared-track turn fix](traffic-controller.md#shared-track-turns)
+merged in #401, the local geometry20 replay passed all eight rides.
+Both directions ran on Monday and Saturday at 15 and 60 Hz. The trams
+served all 216 calls. The longest hold was 15.48 s and the maximum delay
+was 24.34 s.
+
+Run the matrix against a prepared city with its matching service feed.
+Check the selected trips before comparing results.
+
+```sh
+npm run build
+node qa/service_acceptance.mjs web/city 9 --list
+node qa/service_acceptance.mjs web/city 9
+```
+
+Check road progress separately with the [traffic sweep](flow-sweep.md).
+A tram can finish while road users remain blocked. The ride totals alone
+do not establish vehicle clearance, street access or public release status.
+
+## Historical review on 1.4.0
+
+Four of eight full rides passed. The passenger reached
 154 of 216 calls. Four trips stopped in road queues for at least 180 s.
 
 Local review of 1.4.0 at `2b792ee4750c3149ee2f6373f3590369fb89bdb6`.
 The [release criteria](roadmap.md#release-priorities) apply to the service
 in both directions. The review changes no label or published file.
 
-## Reproduce
+### Original inputs and commands
 
 Use the expanded 3,632-cell city for 14–20 December 2026. SHA-256 prefixes
 are `baa222724f6d` for paths, `221cf918a4d1` for timetable, `80863c6c2dde`
@@ -33,7 +54,7 @@ nice -n 12 node --test --test-concurrency=1 tests/civic.test.mjs tests/approache
 nice -n 12 .venv/bin/python qa/line9_review.py
 ```
 
-## Coverage
+### Coverage on 1.4.0
 
 The feed and timetable match for 724 trips from West Terminal 2 and
 701 from Ilmala. All four selected starts match published departures.
@@ -72,7 +93,7 @@ samples to 7-1 at H0665. The H0824 change took 226 s in both trials.
 The full Saturday ride stalled before that stop. Starting at the
 platform tests the interchange only.
 
-## Track and street observations
+### Track and street observations
 
 The network scan covered 59,689 outbound and 60,073 inbound samples
 without failures or missing spans. The largest support gaps were 72.3 mm
@@ -112,7 +133,7 @@ sidestep towards the tram, 3 m along the platform and a return to the
 original line cleared all seven both ways. The Kampintori side street
 passed 153 steps each way. These static ground walks omit moving crowds.
 
-## Reproducing the blocked crossings
+### Blocked crossings on 1.4.0
 
 ```sh
 for hz in 15 60; do

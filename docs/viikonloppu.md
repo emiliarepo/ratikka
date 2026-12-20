@@ -1,27 +1,15 @@
 # Weekday 1 and weekend 1T and 5T
 
-Local horizontal prototype for the 14 December 2026 request. Keep HSL service
-dates, both directions, through rail and weekday exclusions intact. The
-integration lead owns terrain, grades, traffic control and release. No city
-bake, visual review or public update here.
+The [central compiler](../compiler/central.py) includes 1, 1T and 5T with
+`include1=True` for both routes and turns. See [service acceptance](service-acceptance.md)
+for calendar checks and the [expanded-city journeys](full-replays.md) for 5T.
 
-## Compiler hooks
+## Original prototype, 14 December 2026
 
-Append `viikonloppu.routes(service, include1=False)` after 2/3 and 5/7.
-Pass the full matched service map. Even standalone 5T needs both 1T
-shapes for 65 m of incoming rail and 45 m of outgoing rail.
-Use the same flag with `viikonloppu.turns(table, include1=False)`.
-Only 5T-0 has a next leg in standalone mode. End at H0239.
-With `include1=True` the returned order is 5T-0, 5T-1, 1-0, 1-1,
-1T-0, 1T-1. No previous line or trip array changes.
-
-In Alignment apply `viikonloppu.correct(key,code,side,station,lead)` once
-after clipped projection and earlier corrections, before rounding. Merge
-`viikonloppu.PLATFORMS` ahead of generic layout fitting. Keep earlier
-routes first for the existing shared edges. At H0285 use
-`viikonloppu.platform_pose(track,stop,seq)` in Land.platform and
-`viikonloppu.platform_pose(rail,stop,seq)` for exported platform points in
-layout.platform_geometry. Keep running geometry unchanged.
+These notes describe the horizontal alignment experiment and its standalone
+5T option. The experiment did not include terrain, live traffic or visual review.
+Even standalone 5T needed both 1T shapes for 65 m of incoming rail and
+45 m of outgoing rail. Only 5T-0 had a next leg in standalone mode.
 
 ## Calls and duty boundaries
 
