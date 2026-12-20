@@ -609,3 +609,33 @@ Checked the [isolated west vestibule](metro-finnoo-access.md#local-vestibule-che
 ### Kaitaa A access in isolation
 
 The northeast platform opening accepts the ticket hall, two escalators and two through lifts in local tests. The public platform stays closed. Walking and clearance checks cover 15 and 60 Hz. In Chromium WebGL at 800 × 450, reversing mesh order changed 81 pixels by over 50 channel levels at the lower lift sign. Projecting the panel beyond the door frame cleared all six sampled views. Recheck from local (1, 1.63, −3) relative to platform height toward (10, 1.5, −3) with a 70° vertical field of view. Heights remain provisional and the street connection is pending.
+
+### Expanded city through Matinkylä, 20 December 2026
+
+Local `matin40` used compiler `71a23b42`, the 16-line profile, offline extent
+`--tiles -63 -39 40 13` and isolated extras. The SHA-256 of `city.json` is
+`ec99cdce941eac2fc3e56ea8db886646a88bff750aa0dd641c71c0875ed319c3`.
+The bake took 3,303 seconds before extras. The highest logged process group
+RSS was 9.05 GiB at 20-second intervals. The two-second guard never observed
+more than 23 GiB. Sampling can miss transient peaks.
+
+Compiler validation counted 4,732 cells, 8,972 joins and 53,663 buildings.
+The duty check covered 656 platform visits, 18,827 trips and 17,986 handoffs.
+Using the Matinkylä supplement, west access inventory and geometry20 trunk,
+`qa.metro_neighbourhoods` covered 19 stations, 230 tiles and 332 seams.
+All three missing Itäkeskus tiles are present. Five building findings
+remain. The audit still exits 2 because the Metro is not installed.
+
+For Line 9, run `python -m qa.terrain_sections CITY GEODATA/osm/features.jsonl
+w38325505 w1069057028 w25361757`. Maximum longitudinal ground steps on
+Ilmalanrinne fell from 53, 69 and 61 cm to 6, 8 and 11 cm respectively.
+Recheck the deck edges in the client before changing the Beta label.
+
+All 32 directions passed the network audit. The standard city quality
+comparison against `matin-fixed21` passed with 396 anchors, no lost ground
+samples and no new path candidates. Of the previously flagged buildings,
+282 now meet the foundation tolerance. Strict review remains open for
+two added candidates (`bw19728582`, `bw296439551`) and Aleksis Kiven katu 3
+(`b748293`). Its maximum gap changed from 56.08 to 61.40 cm at a different
+sample location with the same base height. Compare both points before
+attributing the change to terrain.
