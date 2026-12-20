@@ -808,3 +808,12 @@ returned at 15 and 60 Hz. The H lift, L hall and east platform lift also
 worked in both directions. Eye-height rays cleared the north and south
 aisles on centre and 1.6 m to either side. These CPU checks leave client
 views and the exact positions of the shopfronts open.
+
+### Kivenlahti terrain and local station journeys
+
+The 6,508-tile bake passed compiler validation, network checks and the
+18,827-trip duty check. Local Kivenlahti QA accepts its pinned manifest.
+In Metal WebGL at 15 and 60 Hz, passengers left M1 at Kaitaa and Soukka,
+rode the lifts, returned to the platform and boarded again. Soukka included
+both the V–C inclined lift and the A–B transfer. Outdoor handoffs remain
+closed. The public city and release checks are unchanged.

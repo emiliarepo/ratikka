@@ -244,7 +244,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     nativeStreetPair(metro),publicStreet?.contract,metro?.stations??[])
   const west=qaFlags.get('west')
   const westernRide=admission.mode==='qa'&&(west==='matinkyla'||west==='kivenlahti')
-  const westManifest=meta.cells.length===4732?'ec99cdce941eac2fc3e56ea8db886646a88bff750aa0dd641c71c0875ed319c3':
+  const westManifest=meta.cells.length===6508?'b49cd5cd28204459b20e004ebd28c03cfd4c6223546081b98a51a27b1cc2095e':
+    meta.cells.length===4732?'ec99cdce941eac2fc3e56ea8db886646a88bff750aa0dd641c71c0875ed319c3':
     meta.cells.length===4685?'82b72051d026096e5eb62a5d35c76da6db99555e39cc9fa9bccfb62324e4a1f6':undefined
   const expandedWest=westernRide&&qaFlags.has('localTerrain')&&westManifest&&
     cityRevision===undefined&&cityProducer===undefined&&!metro&&!metroUnavailable
@@ -476,9 +477,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const terrainRooms=localWestHall&&matinkyla&&niitty&&metro?
     [localWestHall.registeredWestHall(metro.stations,quality,city.ground),matinkyla.westHall(metro.stations,quality),
       niitty.westHall(metro.stations,quality,city.ground)]:[]
-  const finnoo=westernRide&&west==='kivenlahti'&&metro?
-    (await import('../metro/finnoo/west.js')).finnooWestRoom(metro.stations,quality):undefined
-  const westRooms=finnoo?[...terrainRooms,finnoo]:terrainRooms
+  const westRooms=westernRide&&west==='kivenlahti'&&metro?[
+    ...terrainRooms,
+    (await import('../metro/finnoo/west.js')).finnooWestRoom(metro.stations,quality),
+    (await import('../metro/kaitaa/access.js')).kaitaaRoom(metro.stations,quality),
+    (await import('../metro/soukka/access.js')).soukkaRoom(metro.stations,quality),
+    (await import('../metro/espoonlahti/access.js')).espoonlahtiRoom(metro.stations,quality),
+  ]:terrainRooms
   for(const room of westRooms)scene.add(room.group)
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)

@@ -8,7 +8,7 @@ import {apronEnd,apronHeight,apronWidth,entrance,halfWidth,bank,floors,hall,lowe
 
 const roof=4.19,dark=0x25282c,steel=0x969da0,light=0xfffaeb,concrete=0xd4cfc5
 
-export function kaitaaView(quality:'light'|'high'){
+export function kaitaaView(quality:'light'|'high',closed=false){
   const group=new Group(),solid=new Batch(p=>p),glass=new Batch(p=>p)
   const signs=signPanels<'lift'|'A'|'WC'|'exit'>((c,plate,h)=>{
     if(plate==='lift')liftPair(c,h,'Kaitaa','Kaitans')
@@ -106,7 +106,7 @@ export function kaitaaView(quality:'light'|'high'){
       if(i%3===0)solid.box(foot+a,height(a)+roof-.12,centre+s*1.55,.105,.04,.105,light)
     }
   }
-  // The head and the canopy span the opening. No sill or glass at foot level.
+  // The loopback archive ends at the outer doors.
   function door(d:number,l:number,h:number):Point{
     const [u,v]=entrance(d,l)
     return [u,hall+h,v]
@@ -117,6 +117,13 @@ export function kaitaaView(quality:'light'|'high'){
   }
   solid.quad(door(0,-halfWidth,2.55),door(0,halfWidth,2.55),
     door(0,halfWidth,roof),door(0,-halfWidth,roof),dark)
+  if(closed){
+    const panel=(a:number,b:number,y:number,h:number,d:number,color:number)=>
+      solid.quad(door(d,a,y),door(d,b,y),door(d,b,y+h),door(d,a,y+h),color)
+    panel(-halfWidth,halfWidth,0,2.55,0,0x80969e)
+    panel(-.04,.04,0,2.55,-.02,dark)
+    for(const y of [.94,1.03,1.51])panel(-halfWidth,halfWidth,y,.03,-.03,light)
+  }
   for(const [a,b] of [[0,5.305],[5.305,apronEnd]]){
     const edge=(d:number,l:number)=>door(d,l,apronHeight(d)-hall)
     solid.quad(edge(a,-apronWidth),edge(a,apronWidth),edge(b,apronWidth),edge(b,-apronWidth),0x999995)

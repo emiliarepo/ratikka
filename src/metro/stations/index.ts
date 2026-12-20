@@ -19,7 +19,10 @@ import {hakaniemiSeating,kurviAbutment,kurviEnds,kurviLanding} from '../east/pla
 import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north-apron.js'
 import {type Material,type Plane,Group,Mesh} from 'three'
 import {Batch,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
+import {opening as espoonlahtiOpening} from '../espoonlahti/plan.js'
+import {soukkaOpenings} from '../soukka/plan.js'
 import {alaHall} from './ala.js'
+import {opening as kaitaaOpening} from '../kaitaa/plan.js'
 import {pesHall} from './finnoo-kaitaa.js'
 import {espooHall} from './espoo.js'
 import {islandCeiling} from './islands.js'
@@ -89,10 +92,12 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     station,line,frame,maps,boards,high,group,solid,rock,dots,tiles,landings,sign,block,bench,opening,
   }))
   if(island==='finnoo'||island==='kaitaa'){
-    return finish(pesHall(island,{openFinnooWest:mappedBank,group,frame,solid,tiles,dots,boards,block,bench},hall.tile))
+    return finish(pesHall(island,{openFinnooWest:mappedBank,group,frame,solid,tiles,dots,boards,block,bench},hall.tile,
+      mappedBank&&island==='kaitaa'?kaitaaOpening:undefined))
   }
   if(island==='soukka'||island==='espoonlahti'||island==='kivenlahti'){
-    alaHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile)
+    const access={soukka:soukkaOpenings,espoonlahti:espoonlahtiOpening,kivenlahti:undefined}
+    alaHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile,mappedBank?access[island]:undefined)
     return finish()
   }
   if(island==='rings'||island==='meadow'||island==='clouds'){
