@@ -85,3 +85,17 @@ def test_deck_footway_reaches_landing_without_a_crosswise_rail(outside, reverse)
     if outside:
         assert any(line.centroid.y < Z0+15 for line in rails)
     assert upper[22, 55] == 18
+
+
+def test_surveyed_deck_fringe_does_not_leave_a_ridge_across_the_lower_road():
+    upper = np.full((60, 100), 34.)
+    floor = np.full_like(upper, 18.)
+    # The upper raster still contains part of the slab beyond its mapped rim.
+    upper[:16] = 18
+    upper[12:16] = np.array([21., 25., 29., 33.])[:, None]
+    wall = Feature('wall', sh.LineString([(X0+45, Z0+10), (X0+45, Z0+16)]),
+                   dict(barrier='retaining_wall'))
+    separate(Layer([*site(), wall]), Layer([]), upper, floor)
+    assert upper[10:17, 55].max() < 19
+    assert upper[13, 45] == 25
+    assert upper[13, 20] == 25
