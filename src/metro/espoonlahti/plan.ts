@@ -1,25 +1,70 @@
-import type {HallFloor} from '../west/contact.js'
+import type {Point} from '../stations/frame.js'
 
 // Design levels only. u points out of each end, w towards the lift passage.
-export const platform=-13.5,hall=13.2,square=20
+export const platform=-13.5,hall=13.2,square=22.37,solmutori=20
 export const rise=hall-platform,run=rise*Math.sqrt(3)+2*.55+1.05
 export const foot=3.5,head=foot+run,centre=-2,roof=4.19
 export const cars=[1.9,4.1],depth=1.15
 export const transfer={u:68,w:-28.8}
 export const opening={left:-5.2,right:4.8,height:roof}
 type Corner=[number,number]
-export function endPlan(west:boolean,near:Corner,far:Corner){
+export type Letter='A'|'B'|'C'|'D'
+export interface StreetFit {
+  entrance:string
+  point:Point
+  outward:number
+  halfWidth:number
+  clearApron:number
+}
+
+export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:number)=>Corner,
+  world:(u:number,y:number,w:number)=>Point,fits:readonly StreetFit[]){
+  function door(label:Letter,entrance:string,streetName:string,x:number,y:number,z:number,du:number,dw:number){
+    const [u,w]=plan(x,z),halfWidth=1.5
+    const at=(d:number,v=0):Corner=>[u+du*d-dw*v,w+dw*d+du*v]
+    const [a,,b]=world(u+du,y,w+dw)
+    const outward=Math.atan2(a-x,z-b)
+    const open=fits.some(f=>f.entrance===entrance&&Math.hypot(f.point[0]-x,f.point[2]-z)<.12&&
+      Math.abs(f.point[1]-y)<.1&&Math.cos(f.outward-outward)>.995&&
+      Number.isFinite(f.halfWidth)&&f.halfWidth>=halfWidth&&Number.isFinite(f.clearApron)&&f.clearApron>=3)
+    const local=(i:number,j:number):Corner=>[(i-u)*du+(j-w)*dw,(j-w)*du-(i-u)*dw]
+    return {label,entrance,streetName,u,w,y,at,local,open,halfWidth,outward,point:world(u,y,w)}
+  }
+  const low=west?door('D','n9610710880','Espoonlahdenkatu',-16195.54,12.27,2123.469,0,1):
+    door('B','n9610710878','Espoonlahdenkatu',-16078.275,12.87,2250.828,0,1)
+  const du=.465,dw=-Math.sqrt(1-du*du)
+  const high=west?door('C','n9620280839','Espoonlahdentori',-16299.807,square,2172.881,du,dw):
+    door('A','n9620280842','Solmutori',-16087.213,solmutori,2339.537,0,-1)
   const lift=west?31.9:29.5
   const lower=lift-depth,upper=lift+depth
+  const bank=west?{u:80.8,w:-39.4,du,dw,lanes:3,run:18.1}:{u:86.55,w:6,du:1,dw:0,lanes:2,run:14.9}
+  const half=bank.lanes*.9
+  function lane(d:number,v:number):Corner{
+    return [bank.u+bank.du*d-bank.dw*v,bank.w+bank.dw*d+bank.du*v]
+  }
   const branch:Corner[]=west?
-    [[58,-13],[65,-27.65],[66.85,-27.65],[69.15,-27.65],[72,-27.65],[59,-4.8]]:
-    [[54,-13],[59,-13]]
-  const floors:HallFloor[]=[
-    {y:platform,plan:[[0,-4.8],[foot,-4.8],[foot,.8],[lower,.8],[lower,5.2],[0,5.2]],open:[1,3,5]},
-    {y:hall,plan:[[upper,.8],[head,.8],[head,-4.8],
-      [54,-4.8],[west?55.5:54,-8],near,far,...branch,[59,5.2],[upper,5.2]],
-      open:west?[1,5,9,14]:[1,5,10]},
+    [[58,-13],[65,-27.65],[66.85,-27.65],[69.15,-27.65],lane(-bank.run,-half),lane(-bank.run,half),[59,-4.8],[59,5.2]]:
+    [[54,-13],[59,-13],[59,3],lane(-bank.run,-half),lane(-bank.run,half),
+     [71.65,8.85],[82.85,8.85],[82.85,11.15],[58,11.15]]
+  const junction=west?47.5:35.6
+  const hallPlan:Corner[]=[[upper,.8],[head,.8],[head,-4.8],
+    [54,-4.8],[west?55.5:54,-8],near,far,...branch,
+    [junction+2.6,36],[junction-2.6,36],[53,5.2],[upper,5.2]]
+  const top:Corner[]=west?
+    [[66.85,-29.95],[65.6,-34],[74,-45],high.at(-4,-2.5),high.at(0,-2.5),high.at(0,2.5),
+     high.at(-4,2.5),[85,-42],lane(0,half),lane(0,-half),[69.15,-29.95]]:
+    [lane(0,-half),[91,4],high.at(-4,-2.5),high.at(0,-2.5),high.at(0,2.5),
+     high.at(-4,2.5),[98,11.15],[85.15,11.15],[85.15,8.85],lane(0,half)]
+  const slope=(w:number)=>hall+(low.y-hall)*(w-36)/(low.w-36)
+  function deck(y:number,plan:Corner[],passages:number[],lifts:number[],height?:(w:number)=>number){
+    return {y,plan,open:[...passages,...lifts],lifts,height}
+  }
+  const floors=[
+    deck(platform,[[0,-4.8],[foot,-4.8],[foot,.8],[lower,.8],[lower,5.2],[0,5.2]],[1,5],[3]),
+    deck(hall,hallPlan,[1,5,west?11:10,hallPlan.length-4],[west?9:13,hallPlan.length-1]),
+    deck(high.y,top,west?[4,8]:[3,9],[west?10:7]),
+    deck(low.y,[[junction+2.6,36],low.at(0,-2.5),low.at(0,2.5),[junction-2.6,36]],[1,3],[],slope),
   ]
-  if(west)floors.push({y:square,plan:[[66.85,-29.95],[66.85,-34],[69.15,-34],[69.15,-29.95]],open:[3]})
-  return {lift,floors}
+  return {lift,floors,low,high,bank,lane,slope,junction}
 }
+export type EndPlan=ReturnType<typeof endPlan>

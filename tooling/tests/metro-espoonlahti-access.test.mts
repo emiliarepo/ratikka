@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
+import {crossedStreetPortal} from '../web/metro/access/street-portal.js'
 import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
 import {espoonlahtiAccess,espoonlahtiRoom} from '../web/metro/espoonlahti/access.js'
-import {cars,centre,foot,hall,head,platform,square,transfer} from '../web/metro/espoonlahti/plan.js'
+import {cars,centre,foot,hall,head,platform,solmutori,square,transfer,type StreetFit} from '../web/metro/espoonlahti/plan.js'
 import {alaHall} from '../web/metro/stations/ala.js'
 import {signs} from '../web/metro/stations/finishes.js'
 import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
@@ -12,15 +13,22 @@ const station:Station={id:'2000110',fi:'Espoonlahti',sv:'Esboviken',entrances:[]
   [-16215.983,-13.5,2205.8809],[-16154.5337,-13.5,2271.6379],
   [-16143.1609,-13.5,2261.158],[-16203.8311,-13.5,2194.6815]]}
 
-for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west?'C–F':'A–B')+' '+hz+' Hz',()=>{
-  const high=hz===60,room=espoonlahtiAccess(station,high?'high':'light')
+const fits:StreetFit[]=[
+  {entrance:'n9620280842',point:[-16087.213,20,2339.537],outward:-2.315,halfWidth:1.5,clearApron:3},
+  {entrance:'n9610710878',point:[-16078.275,12.87,2250.828],outward:.826,halfWidth:1.5,clearApron:3},
+  {entrance:'n9620280839',point:[-16299.807,22.37,2172.881],outward:-1.827,halfWidth:1.5,clearApron:3},
+  {entrance:'n9610710880',point:[-16195.54,12.27,2123.469],outward:.826,halfWidth:1.5,clearApron:3},
+]
+
+for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west?'C–D':'A–B')+' '+hz+' Hz',()=>{
+  const high=hz===60,room=espoonlahtiAccess(station,high?'high':'light',fits)
   const {walk:{contact}}=room,group=new Group(),frame=stationFrame(station)
   const solid=new Batch(frame.world),tiles=new Batch(frame.world),dots=new Batch(frame.world)
   alaHall('espoonlahti',{frame,solid,tiles,dots,high,boards:signs(station,[station]),block(){},bench(){}},
     0xcccccc,room.opening)
   const releases=[solid,tiles,dots].map(batch=>batch.finish(group))
   group.add(room.group)
-  const {world,lift}=west?room.west:room.east
+  const {world,lift,layout}=west?room.west:room.east
   const [x,y,z]=world(-.4,platform,0),p={x,y,z,bearing:0,pitch:0}
   const at=():Point=>[p.x,p.y,p.z]
   room.update(3)
@@ -46,6 +54,7 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
   }
   let ticks=0
   function move(x:number,z:number){
+    assert.ok(room.walk.contains([x,p.y,z]),JSON.stringify({p,x,z}))
     const q=stationStep(contact,p,x,z)
     assert.ok(q,JSON.stringify({p,x,z}))
     ;[p.x,p.y,p.z]=q
@@ -74,7 +83,7 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
     walk(up?head+2:2,w)
   }
   function car(up:boolean,w:number,local=false){
-    const approach=(d:number)=>local?walk(transfer.u,transfer.w-d):walk(lift+d,w)
+    const approach=(d:number)=>local?(west?walk(transfer.u,transfer.w-d):walk(84+d,10)):walk(lift+d,w)
     function wait(){
       for(let i=0;i<16*hz;i++){
         advanceWalkSupport(contact,p,1/hz)
@@ -91,7 +100,7 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
     approach(0)
     assert.equal(contact.interaction!(at(),true)?.handled,true)
     wait()
-    assert.equal(p.y,local?(up?square:hall):(up?hall:platform))
+    assert.equal(p.y,local?(up?(west?square:solmutori):hall):(up?hall:platform))
     approach(up?1.8:-1.8)
   }
   for(const w of cars){
@@ -104,27 +113,82 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
     ride(lane)
     ride(-1.8)
   }
+  function doorWalk(upper:boolean){
+    const door=upper?layout.high:layout.low
+    const portal=room.portals('fixture').find(p=>p.label===door.label)
+    assert.ok(portal,door.label)
+    const atDoor=(d:number,v=0)=>{const [u,w]=door.at(d,v);return world(u,door.y,w)}
+    walk(...door.at(-3.5))
+    walk(...door.at(-1))
+    assert.match(contact.interaction!(at())?.hint??'',/Metro M/)
+    walk(...door.at(2.8))
+    assert.ok(crossedStreetPortal(portal.threshold,atDoor(-.1),atDoor(.1),false))
+    assert.ok(crossedStreetPortal(portal.threshold,atDoor(.1),atDoor(-.1),true))
+    assert.ok(portal.streetSurface!(p.x,p.z,p.y))
+    assert.equal(portal.streetSurface!(p.x,p.z,p.y+1),undefined)
+    assert.equal(contact.floor([p.x,p.y+1,p.z],p.x,p.z),undefined)
+    const [a,,b]=atDoor(.05,1.35)
+    assert.equal(portal.streetMove!(at(),a,b),false)
+    assert.equal(contact.floor(at(),a,b),undefined)
+    const [i,h,j]=atDoor(-3.5,1.4)
+    assert.equal(contact.floor([i,h,j],i,j),undefined)
+    walk(...door.at(-1))
+    walk(...door.at(-3.5))
+  }
+  function change(up:boolean){
+    const route=west?[[56,-4],[68,-25]]:[[56,6],[66,10],[80,10]]
+    const top=west?[[68,-33],[75,-43],[79,-44]]:[[89,10],[95,6]]
+    if(up){
+      for(const [u,w] of route)walk(u,w)
+      car(true,0,true)
+      for(const [u,w] of top)walk(u,w)
+      assert.match(contact.interaction!(at())?.hint??'',/change for Metro M/)
+      doorWalk(true)
+    }else{
+      for(const [u,w] of top.reverse())walk(u,w)
+      car(false,0,true)
+      for(const [u,w] of route.reverse())walk(u,w)
+    }
+  }
   for(const w of cars){
     walk(2,w)
     car(true,w)
     walk(56,w)
-    if(west){
-      walk(56,-4)
-      walk(68,-25)
-      car(true,0,true)
-      walk(68,-33)
-      assert.match(contact.interaction!(at())?.hint??'',/change for Metro M/)
-      const [x,,z]=world(68,square,-34.1)
-      assert.equal(contact.floor(at(),x,z),undefined)
-      car(false,0,true)
-      walk(68,-25)
-      walk(56,-4)
-      walk(56,w)
-    }
+    const low=west?[[56,6],[47.5,36]]:[[56,8],[35.6,36]]
+    for(const [u,v] of low)walk(u,v)
+    doorWalk(false)
+    for(const [u,v] of low.reverse())walk(u,v)
+    walk(56,w)
+    change(true)
+    change(false)
+    walk(56,w)
     car(false,w)
     walk(2,w)
     walk(-.4,w)
     walk(2,w)
+  }
+  ride(0)
+  walk(56,west?0:6)
+  const {lane,bank}=layout
+  for(const offset of west?[0,1.8]:[-.9]){
+    for(const up of [true,false]){
+      const v=up?offset:west?-1.8:.9
+      if(up)walk(65,west?-17:6)
+      walk(...lane(up?-bank.run-1:1,v))
+      walk(...lane(up?-bank.run+.01:-.01,v))
+      for(let i=0;i<hz*40;i++){
+        const drift=advanceWalkSupport(contact,p,1/hz)
+        if(!drift)break
+        move(p.x+drift.x/hz,p.z+drift.z/hz)
+      }
+      assert.equal(p.y,up?layout.high.y:hall)
+      walk(...lane(up?1:-bank.run-1,v))
+      if(up){
+        walk(west?80:92,west?-43:6)
+        doorWalk(true)
+        walk(west?80:92,west?-43:6)
+      }else walk(65,west?-17:6)
+    }
   }
   for(const release of releases)release()
   room.dispose()
@@ -177,5 +241,40 @@ for(const hz of [15,60])test('Lippulaiva · east hall to C and back at '+hz+' Hz
     assert.equal(contact.floor(mid,x,z),undefined)
   }
   assert.equal(contact.floor([mid[0],platform,mid[2]],mid[0],mid[2]),undefined)
+  room.dispose()
+})
+
+test('Espoonlahti closes unverified street openings and rejects mismatched fits',()=>{
+  const room=espoonlahtiAccess(station,'light',[
+    {...fits[0],point:[-16087.213,10.06,2339.537]}, {...fits[1],clearApron:2},
+    {...fits[2],outward:0}, {...fits[3],halfWidth:1}, {...fits[3],entrance:'E'},
+  ])
+  assert.deepEqual(room.portals('fixture'),[])
+  room.group.updateMatrixWorld(true)
+  for(const end of [room.west,room.east])for(const door of [end.layout.low,end.layout.high]){
+    const [u,w]=door.at(-.6)
+    const inside=end.world(u,door.y,w)
+    assert.match(room.walk.contact.interaction!(inside)?.hint??'',/closed/)
+    const [x,,z]=door.point
+    assert.equal(room.walk.contact.floor(inside,x,z),undefined)
+    const origin=new Vector3(...inside)
+    origin.y+=1.6
+    const ray=new Raycaster(origin,new Vector3(x,origin.y,z).sub(origin).normalize(),0,1)
+    assert.ok(ray.intersectObject(room.group,true).length)
+  }
+  room.dispose()
+})
+
+test('A fit opens only its own threshold and leaves the terminal outside the room',()=>{
+  const room=espoonlahtiAccess(station,'light',[fits[1]])
+  const portals=room.portals('fixture')
+  assert.deepEqual(portals.map(p=>p.label),['B'])
+  const [x,y,z]=portals[0].threshold.point
+  assert.ok(Math.hypot(x+16078.275,z-2250.828)<.001)
+  assert.equal(y,12.87)
+  for(const [x,z] of [[-16218.897,2095.749],[-16229.958,2105.674],[-16271.5,2054.449]]){
+    assert.equal(room.walk.contains([x,hall,z]),false)
+    assert.equal(room.walk.contact.floor([x,hall,z],x,z),undefined)
+  }
   room.dispose()
 })

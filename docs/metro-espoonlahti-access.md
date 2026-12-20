@@ -2,13 +2,15 @@
 
 Start with the [HSL asemakartta dated 12 August 2024](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/espoonlahti_865x1180_12.08.2024.pdf). North points left and slightly up in the cutaway. On the street plan the line runs northwest toward Kivenlahti and southeast toward Soukka. [Länsimetro](https://www.lansimetro.fi/asemat/espoonlahti/) confirms direct lifts and escalators between each platform end and Lippulaiva. The bus terminal joins the west hall. Check [HSL terminal 2000110](https://reittiopas.hsl.fi/terminaalit/HSL%3A2000110?locale=fi) before fitting street paths. The diagram includes temporary works.
 
+See the [current station fit](#street-vestibules-and-lift-changes) for the latest estimates and opening checks. Earlier loopback runs below cover the original closed C lobby.
+
 ## Street to platform
 
 The inventory uses M for the island, 1 for the halls and 2 for upper approaches. These correspond to OpenStreetMap levels −1, 0 and 1 here. HSL names level 2 after Espoonlahdentori. A shares its inventory floor code because its mapped corridor rises one floor above the hall. Equal codes do not establish equal elevations.
 
 | Exit | Approach and transfer | Door node and local x, z in metres |
 | --- | --- | --- |
-| A | Solmutori. Follow corridor 1052020192 to the short escalator 1052020193. Descend to 1 and turn toward the east hall along 1052020194. HSL marks A accessible. The local step-free link remains unresolved. | 9620280842 at −16087.2, 2339.5 |
+| A | Solmutori. Follow corridor 1052020192 to the short escalator 1052020193. Descend to 1 and turn toward the east hall along 1052020194. HSL marks A accessible. The mall plans support a local lift. Its exact position remains unresolved. | 9620280842 at −16087.2, 2339.5 |
 | B | Espoonlahdenkatu by the taxi side. Enter on 1. Turn off 1046553718 at 9624162316 toward the same east hall. | 9610710878 at −16078.3, 2250.8 |
 | C | Espoonlahdentori. Enter on 2 via corridor 1113045319. Take lift 10183443696 or one of three escalators 1113045316 to 1113045318 down to 1. Walk along 1046553717 to the west hall. Change lifts here for M. | 9620280839 at −16299.8, 2172.9. The upper corridor establishes the floor. |
 | D | Espoonlahdenkatu by Ulappakatu. On 1 turn at 9624203617 toward the west hall. | 9610710880 at −16195.5, 2123.5 |
@@ -45,7 +47,7 @@ The graph tests isolate each vertical connection. Escalator paths describe physi
 
 Before modelling, obtain street and inside returns for each letter, both short banks, all lift landings, the E and F thresholds and the step-free route at A. Capture both tunnel mouths from the cab. In the client repeat each photographed view at 1.6 m eye height. Walk each route to both boarding sides and back at 15 and 60 Hz. Check door clearance, lift changes, ceiling transitions and both train approaches. These visual checks remain open.
 
-## Interior fit
+## Original interior fit
 
 The [2011 architectural sections A–A and B–B, figure 30](https://www.lansimetro.fi/wp/wp-content/uploads/2017/03/2_suunnitelmaraportti_05_2011.pdf#page=34)
 put the island at −13.50, the west hall at +14.50 and the square at +20.00 m.
@@ -151,3 +153,82 @@ junction follow the blue line away from the escalators to reach C.
 Check that the landing cue gives way to the lift controls. On 2 check
 the reminder to change at 1 for M. Repeat in the client before accepting
 the visual fit, especially the turn, sign faces and ceiling at the join.
+
+## Street vestibules and lift changes
+
+The local model extends the joined halls to four closed street doors.
+The 12 August 2024 HSL sheet above places B and D on the lower approach.
+Compare Lippulaiva's [floor directory](https://lippulaiva.fi/pohjakartta/),
+[ground plan](https://lippulaiva.fi/app/uploads/sites/16/2026/06/Lippulaiva-g-2026-06-24-RVb.svg)
+and [next floor](https://lippulaiva.fi/app/uploads/sites/16/2026/04/Lippulaiva-f1-2026-03-3.svg).
+Both plans mark `elevator.1` beside the east end of escalator 4. This
+supports a lift change for A. The through car at east (84, 10) is an
+estimate. No mapped shaft or verified door orientation fixes that position.
+
+KUVIO's 15 August 2022 [street elevation](https://images.squarespace-cdn.com/content/v1/6229fb309fa99740585939ad/1686807123214-NUXNX2B1CI7BXCLQRV57/220815_Espoonlahdenkatu_8_067-2_web.JPG),
+[oblique view](https://images.squarespace-cdn.com/content/v1/6229fb309fa99740585939ad/1686807121903-9GBNUOK05LE1FVJOWPSA/220815_Espoonlahdenkatu_8_057-2_web.JPG),
+[corner](https://images.squarespace-cdn.com/content/v1/6229fb309fa99740585939ad/1686807119258-XXASLBZRE6ENH8PO1GAP/220815_Espoonlahdenkatu_8_023_web.JPG)
+and [front](https://images.squarespace-cdn.com/content/v1/6229fb309fa99740585939ad/1686807124728-QCTQYGG8LZSISJS7BB7Z/220815_Espoonlahdenkatu_8_071-2_web.JPG)
+show the dark mullions, tall glazed base and change of grade. Compare
+the glazed approach above with the [bank facing the shops](https://images.squarespace-cdn.com/content/v1/6229fb309fa99740585939ad/1686807127175-MEXAHK2OVS8M3OLB9OIT/220815_Espoonlahdenkatu_8_088_web.JPG)
+for the warm displays and ceiling strips. [Projektiuutiset](https://projektiuutiset.fi/kaupunkikeskus-lippulaiva-innovatiivisia-rakenne-ja-energiaratkaisuja/)
+identifies weathering steel at the Metro entries. The display bays,
+3.5 m vestibules, 3 m openings, guide stripes and lane directions are
+illustrative. The views do not identify every letter or car.
+
+### Heights and approaches
+
+The [building outline](https://www.openstreetmap.org/way/972283013)
+and the corridor ways in the table above fix the door centres and turns.
+Use the local end frames in [plan.ts](../src/metro/espoonlahti/plan.ts).
+Only the island comes from the packed station. The following heights use
+small L4131E ground samples and design estimates. None is a landing survey.
+
+- At A the ground cell reads +10.06 m. The mapped upper approach and
+  [14.9 m bank](https://www.openstreetmap.org/way/1052020193) support a
+  climb from +13.20 m. Keep +20 m provisional. Reject the ground cell
+  as a street connection until the raised Solmutori deck is verified.
+- B and D descend from +13.20 m over the final 26 m to +12.87 and +12.27 m.
+  The slopes approximate the transition to the street.
+- C uses +22.37 m instead of the earlier +20 m assumption. The 18.1 m
+  flight allows a 9.17 m climb with flat ends at approximately 30 degrees.
+  The mapped flights span about 15.5 m. Check both landings against
+  as-built sections before accepting the longer run. The separate lift
+  follows node 10183443696. On the way back follow blue to the lift,
+  select 1, continue past the escalators and turn toward the M lifts.
+- E and F remain closed. The six platform nodes 10595931761 through
+  10595931756 mark bus bays E4081 through E4086. The unlettered entrances
+  [10595932733](https://www.openstreetmap.org/node/10595932733) and
+  [10595932734](https://www.openstreetmap.org/node/10595932734) lie near
+  the terminal lifts, both before bay 1 along the corridor. Neither
+  establishes a door beyond bay 6. Check the terminal returns in person
+  or against a lettered floor plan before assigning either threshold.
+
+### Opening checks and integrated QA
+
+Pass verified street fits to `espoonlahtiAccess(station,quality,fits)`.
+Each fit must identify the OSM node with its `n` prefix. Supply the actual
+deck point, outward bearing in radians, free half width and clear apron
+length in metres. Only supply fits after the city shell, pavement and
+overhead clearance pass inspection. The local gate requires less than
+12 cm horizontal error, less than 10 cm vertical error, a direction
+cosine above 0.995, at least 1.5 m each side and 3 m clear outside.
+These are model tolerances. The gate cannot inspect the city itself.
+`room.portals(surfaceKey)` returns only accepted doors. Update and dispose
+the shared room once. The existing loopback supplies no fits.
+
+The focused access tests use synthetic clear approaches. At 15 and 60 Hz
+they cover both hall directions, all Metro cars, both local lift changes,
+the short and long banks, both sides of each threshold, body clearance,
+wrong levels and blocked doors. The ALA tests check the closed screens
+and boarding edges. Repeat after integration with the prepared city.
+
+1. Check the shell cuts, adjacent pavement and overhead space at each
+   door. Walk across each jamb sideways. Try the same x and z one
+   floor away. Confirm E and F cannot trigger a crossing.
+2. At 1.6 m eye height walk both ways between the street and both boarding
+   edges at each rate. Check the turn at east (56, 6), the transfer at
+   west (68, −25), and each return sign in both light and high quality.
+3. Repeat the loopback ride above with both train directions. Inspect
+   shop reflections, grade changes, platform ends and tunnel mouths
+   from the cab. The local checks omit live tiles, browser and GPU work.
