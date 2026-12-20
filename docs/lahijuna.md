@@ -125,3 +125,16 @@ reach the next station at the modelled speed.
 The north ends are local survey builds. Terrain cuts, overpasses, adjacent
 tracks, station shelters, signs and routes to the street need more work.
 The remaining loop lacks compiled grades and passenger platforms.
+
+### Oulunkylä and Huopalahti
+
+Use `--outer` instead of `--north` for the six-station local build.
+I departs Helsinki for Oulunkylä and Huopalahti for Helsinki. P runs
+the opposite way on each arm. The two services remain clipped before
+the unbuilt parts of the loop. Each run has four stops. Both outer
+stations have fitted train platforms. The buildings by the underpasses,
+vertical access and line 15 walking transfers still need work.
+
+Run `qa/ring_rail.py` against that build to check each scheduled
+boarding position and all 96 train door landings. The check restores
+individual calls. It does not drive each journey from end to end.

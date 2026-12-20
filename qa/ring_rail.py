@@ -39,6 +39,15 @@ def check_landings(page, key):
 
 def remaining_calls(page, key):
     count = page.evaluate("key => ratikka.game.routes[key].serviceCount", key)
+    for index in range(count-1):
+        boarded = page.evaluate("""async ([key, index]) => {
+            const a = ratikka, g = a.game
+            await a.start({key, index, mode:'walk', time:28790})
+            const near = g.nearby(11)
+            return near?.key === key && near.index === index &&
+                g.wait() && g.board() && g.key === key && g.mode === 'ride'
+        }""", [key, index])
+        assert boarded, (key, index)
     for index in range(1, count):
         page.evaluate("""async ([key, index]) => {
             const a = ratikka, g = a.game

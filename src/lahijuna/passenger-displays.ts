@@ -1,3 +1,4 @@
+import {tramConnection} from './transfers.js'
 import * as T from 'three'
 import type {VehicleState} from '../tram/index.js'
 import {centres,doors} from './interior.js'
@@ -65,11 +66,11 @@ export function passengerDisplays(){
   c.lineTo(870,292)
   c.stroke()
   let previous=''
-  function draw({nextStop='',nextStopSV,line='',destination='',clock=0}:VehicleState){
+  function draw({nextStop='',nextStopSV,nextStopCode,line='',destination='',clock=0}:VehicleState){
     const sv=nextStopSV||nextStop
     const name=Math.floor(clock/4)%2?sv:nextStop
     const time=new Date(Math.floor(clock)*1000).toISOString().slice(11,16)
-    const key=[name,nextStop,sv,line,destination,time].join('|')
+    const key=[name,nextStop,sv,nextStopCode,line,destination,time].join('|')
     if(previous===key)return
     previous=key
     c.fillStyle='#bcbeb6'
@@ -104,6 +105,12 @@ export function passengerDisplays(){
     c.beginPath()
     c.arc(42,335,11,0,Math.PI*2)
     c.fill()
+    if(tramConnection(nextStopCode)){
+      c.fillStyle='#008f92'
+      c.fillRect(19,441,68,54)
+      text('15',31,481,36,49,'white')
+      text('Ratikka / Spårvagn',98,478,24,226,'#132b44')
+    }
     text(time,342,488,33,111,'#132b44')
     texture.needsUpdate=true
   }

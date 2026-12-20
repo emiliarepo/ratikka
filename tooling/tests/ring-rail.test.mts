@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Route,routesFrom,type Point} from '../web/core/route.js'
+import {berth,Route,routesFrom,type Point} from '../web/core/route.js'
 import {DutyTable,surfaceRoutes} from '../web/core/duties.js'
 import {isSessionSave,Session} from '../web/core/session.js'
 import {displayService} from '../web/core/depot.js'
@@ -75,6 +75,11 @@ test('local city resolves both legs of each train without a crossover',t=>{
     assert(run.arrive.at(-1)!>=run.trip.arrivals.at(-1)!)
     assert.equal(table.turns[key],undefined)
     assert.equal(displayService(routes[key],run).line,key[0])
+    for(const [index,stop] of routes[key].stops.slice(0,-1).entries()){
+      const departures=table.nextAt(berth(routes[key],stop),28800,4)
+      assert.equal(departures.length,4)
+      assert(departures.every(d=>d.key===key&&d.index===index))
+    }
     const session=new Session(routes,table)
     session.start({mode:'ride',key,time:run.start-10})
     assert.equal(session.stock,'sm5')
