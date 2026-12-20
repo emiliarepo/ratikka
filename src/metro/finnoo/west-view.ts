@@ -69,7 +69,7 @@ export function finishVestibule(group:Group,plan:Plan){
   // Keep the corridor backing clear of the sloped wall at v = 0.
   const divider=.15
   for(const [a,b,y,z] of [[0,foot,low,-wall],[0,liftFace,low,wall],[foot,liftFace,low,divider],
-    [head,end,high,-wall],[head,end,high,wall]]){
+    [head,20,high,-wall],[head,end,high,wall]]){
     const side=z===wall?-1:1
     box((a+b)/2,y,z-side*.05,b-a,roof,.1,z===divider?0x393638:concrete)
     box((a+b)/2,y,z+side*.01,b-a,.13,.02,steel)

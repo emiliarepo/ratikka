@@ -1,0 +1,269 @@
+import {CircleGeometry,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,Vector2} from 'three'
+import {escalatorHeight} from '../escalator/index.js'
+import {Batch,type Point} from '../stations/frame.js'
+import {paint} from '../stations/finishes.js'
+import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
+import type {HallFloor} from '../west/contact.js'
+import type {Meritie} from './meritie.js'
+import type {finnooWestPlan} from './west.js'
+
+const stone=0xded9cc,steel=0xa9adaf,dark=0x292a30,light=0xfffdf3
+type West=ReturnType<typeof finnooWestPlan>
+
+export function finishMeritie(group:Group,west:West,plan:Meritie){
+  const {long,hall,V,B,A,run,foot,head,centre,depth,shaft,passage,lower,upper}=plan
+  const release:(()=>void)[]=[]
+  function room(axis:Pick<West,'world'|'dx'|'dz'>){
+    const node=new Group(),mesh=new Batch(p=>p)
+    node.position.set(...axis.world(0,0,0))
+    node.rotation.y=Math.atan2(-axis.dz,axis.dx)
+    group.add(node)
+    release.push(()=>node.removeFromParent())
+    function board(u:number,y:number,v:number,angle:number,label:'A'|'B'|'A, B'|'M'|'WC',width=4.8){
+      const side=angle===1||angle===-1
+      const x=u-(side?angle*.046:0),z=v-(side?0:angle===2?-.046:.046)
+      mesh.box(x,y-.016,z,side?.06:width+.04,width/8+.032,side?width+.04:.06,dark)
+      if(typeof document==='undefined')return
+      const map=paint(1024,128,c=>{
+        stationName(c,0,64,'Finnoo','Finno')
+        if(label==='M'||label==='WC'){
+          c.fillStyle='#fffcf4'
+          c.fillRect(0,64,1024,64)
+          if(label==='M'){
+            signSymbol(c,'↑',0,64,64)
+            signSymbol(c,'M',64,64,64)
+          }else{
+            c.fillStyle='#12689b'
+            c.font='bold 54px sans-serif'
+            c.fillText('WC',470,115)
+          }
+        }else exitBoard(c,64,64,[label,'Meritie','Sjövägen'],'↑',0,1024,64,true)
+      })
+      const face=new Mesh(new PlaneGeometry(width,width/8),new MeshBasicMaterial({map,fog:false}))
+      face.rotation.y=angle*Math.PI/2
+      face.position.set(u,y+width/16,v)
+      node.add(face)
+      release.push(()=>{face.geometry.dispose();face.material.dispose();map.dispose()})
+    }
+    function shell({plan,y,open}:HallFloor,top:number,glass:number[],rails:number[]=[]){
+      const points=plan.map(([x,z])=>new Vector2(x,z))
+      for(const [a,b,c] of ShapeUtils.triangulateShape(points,[])){
+        for(const h of [y,top]){
+          const p=(i:number):Point=>[plan[i][0],h,plan[i][1]]
+          mesh.quad(p(a),p(b),p(c),p(c),h===y?0xbab7b0:dark)
+        }
+      }
+      // Clip the joints to each concave hall so no grid crosses a well.
+      for(const swap of [true,false]){
+        const rows=points.map(p=>swap?new Vector2(p.y,p.x):p)
+        const edges=rows.map(p=>p.x)
+        for(let x=Math.ceil(Math.min(...edges));x<Math.max(...edges);x++){
+          const cuts:number[]=[]
+          rows.forEach((a,i)=>{
+            const b=rows[(i+1)%rows.length]
+            if((x<a.x)!==(x<b.x))cuts.push(a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x))
+          })
+          cuts.sort((a,b)=>a-b)
+          for(let j=0;j<cuts.length;j+=2){
+            const len=cuts[j+1]-cuts[j],mid=cuts[j]+len/2
+            if(len<.02)continue
+            mesh.box(swap?mid:x,y+.001,swap?x:mid,swap?len:.012,.001,swap?.012:len,0x928e88)
+          }
+        }
+      }
+      plan.forEach(([x,z],i)=>{
+        if(open.includes(i)||rails.includes(i))return
+        const [u,v]=plan[(i+1)%plan.length],len=Math.hypot(u-x,v-z)
+        const p=(s:number,h:number):Point=>[x+(u-x)*s,h,z+(v-z)*s]
+        const glazing=glass.includes(i)
+        mesh.quad(p(0,y),p(1,y),p(1,top),p(0,top),glazing?0x9eb7c2:stone,
+          glazing?[.46,.57,1.44,1.23]:[.67,.67,1.05,1.05])
+        const n=Math.ceil(len/(glazing?1.26:1.55))
+        for(let j=0;j<n;j++){
+          const [a,,b]=p(j/n,y)
+          if(glazing){
+            mesh.box(a,y,b,.08,top-y,.08,0x44484c)
+            for(let k=1;k<5;k++){
+              const [l,,r]=p((j+k/5)/n,y)
+              mesh.box(l,y+2.94,r,.024,top-y-2.94,.024,steel)
+            }
+          }else for(let h=.56;h<top-y;h+=1.17)mesh.box(a,y+h,b,.034,.034,.034,0x827d75)
+        }
+      })
+    }
+    return {mesh,box:mesh.box.bind(mesh),board,shell,finish:()=>release.push(mesh.finish(node))}
+  }
+  const corridor=room(west)
+  corridor.shell(passage,V+west.roof,[])
+  function guide(batch:Batch,y:number,a:number,b:number,x:number,z:number){
+    const len=Math.hypot(x-a,z-b)
+    const p=(u:number,v:number,w:number):Point=>[u+(z-b)*w/len,y+.006,v+(a-x)*w/len]
+    for(const [l,r,col] of [[-.5,.5,0x424449],[-.55,-.5,0xfff1a4]])
+      batch.quad(p(a,b,l),p(a,b,r),p(x,z,r),p(x,z,l),col)
+  }
+  guide(corridor.mesh,V,22.4,-5.95,22.4,-16)
+  guide(corridor.mesh,V,22.4,-16,26.8,-25.5)
+  guide(corridor.mesh,V,26.8,-25.5,32.25,-27.95)
+  for(let i=0;i<22;i++){
+    const u=i<10?22.6:22.6+(i-10)*.47
+    corridor.box(u,V+4.12,-6.45-i,3.8,.046,.048,i%3===0?light:steel)
+  }
+  corridor.board(22.7,V+2.6,-7,0,'A, B',4.4)
+  corridor.board(22.7,V+2.6,-7.08,2,'M',4.4)
+  for(const z of [-7,-7.08])for(const x of [21.1,24.3])corridor.box(x,V+3.16,z,.032,1.03,.032,steel)
+  corridor.finish()
+
+  const shaftRoom=room(long)
+  const {mesh,box,board}=shaftRoom
+  // The concrete reveal follows the comb transitions. Keep the lamp rows
+  // below the dark acoustic grid, including at the change of pitch.
+  const height=(d:number)=>V+escalatorHeight(d,run,B-V)
+  const n=Math.ceil(run/.63)
+  for(let i=0;i<n;i++){
+    const a=run*i/n,b=run*(i+1)/n
+    const p=(d:number,h:number,v:number):Point=>[d,height(d)+h,v]
+    for(const [h,c] of [[-.24,dark],[4.19,0x494a50]])
+      mesh.quad(p(a,h,-3.1),p(a,h,3.1),p(b,h,3.1),p(b,h,-3.1),c)
+    for(const s of [-1,1]){
+      const z=s*3.1
+      mesh.quad(p(a,-.24,z),p(b,-.24,z),p(b,4.19,z),p(a,4.19,z),stone,[.65,.65,1.12,1.12])
+      for(const h of [.16,1.61,3.06]){
+        const v=z-s*.012
+        mesh.quad(p(a,h,v),p(b,h,v),p(b,h+.014,v),p(a,h+.014,v),0x928e87)
+        if(i%2===0)for(const d of [a+.11,a+.49])box(d,height(d)+h+.32,v,.045,.045,.03,0x78746e)
+      }
+      box(a,height(a)+4.08,2.96*s,.06,.085,.24,dark)
+    }
+    for(let k=-4;k<=4;k++){
+      const v=k*.62
+      mesh.quad(p(a,4.174,v),p(b,4.174,v),p(b,4.174,v+.018),p(a,4.174,v+.018),0x77787e)
+    }
+    box(a,height(a)+4.13,0,.026,.045,5.84,steel)
+    if(i%5===1)box(a,height(a)+4.06,i%2?1.22:-1.22,.09,.05,2.7,light)
+  }
+  for(const [u,y,s,roof] of [[0,V,-1,V+4.19],[run,B,1,A+4.19]]){
+    for(const [l,r] of [[3.1,3.49],[5.51,5.7]])box(u+s*.025,y,(l+r)/2,.14,roof-y,r-l,steel)
+    box(u+s*.012,y+2.92,4.5,.135,roof-y-2.92,2.02,dark)
+    if(s>0)box(u,y+4.19,0,.14,roof-y-4.19,6.2,0x667882)
+    for(const v of [-2.7,-.9,.9,2.7]){
+      box(u+s*.14,y,v,.105,1.16,.11,steel)
+      box(u+s*.2,y+1,v,.036,.095,.086,0xc43228)
+    }
+    for(const v of [-2,2])box(u+s*.74,y+3.1,v,.034,roof-y-3.1,.034,dark)
+    board(u+s*.75,y+2.51,0,s,s>0?'M':'A, B')
+    board(u+s*.64,y+2.51,0,-s,s>0?'A, B':'M')
+    board(u+s*.19,y+2.56,4.5,s,s>0?'M':'A, B',2.1)
+  }
+  shaftRoom.finish()
+
+  const street=room(hall),slab=street.box,roof=A+4.19
+  street.shell(lower,roof,[7,8,10])
+  street.shell(upper,roof,[4,5,7,8],[1])
+  for(const [u,v,y,angle] of [[0,0,B,0],[29.25,8.82,A,-1]]){
+    for(const s of [-1,1]){
+      slab(u+(angle?0:s*2.35),y,v+(angle?s*2.35:0),angle?.42:.15,2.65,angle?.15:.42,steel)
+      slab(u+(angle?0:s*1.35),y,v+(angle?s*1.35:0),.08,2.65,.08,dark)
+    }
+    for(const side of [-1,1]){
+      const x=u+(angle?0:side*1.83),z=v+(angle?side*1.83:0)
+      slab(x,y,z,angle?.052:.92,2.61,angle?.92:.052,0x80969e)
+      for(const h of [.94,1.03,1.51])slab(x,y+h,z,angle?.067:.92,.029,angle?.92:.067,light)
+    }
+    slab(u,y+2.61,v,angle?.45:4.83,roof-y-2.61,angle?4.83:.45,0x7d939e)
+    street.board(u+angle*.25,y+2.62,v+(angle?0:.25),angle,angle?'A':'B')
+    street.board(u-angle*.25,y+2.62,v-(angle?0:.25),angle?1:2,'M')
+  }
+  for(let i=0;i<3;i++){
+    const u=4.02+1.53*i
+    slab(u,B,.09,1.5,2.66,.18,steel)
+    slab(u-.56,B+1,.196,.05,.27,.055,dark)
+    slab(u,B+1.68,.19,.16,.21,.03,0x444c57)
+  }
+  street.board(5.55,B+2.68,.22,0,'WC',4.6)
+  for(const [u,y,s] of [[shaft-depth,B,-1],[shaft+depth,A,1]]){
+    slab(u,y+2.72,5.45,.18,roof-y-2.72,4.2,0x47535d)
+    for(const v of [3.4,5.53,7.53])slab(u,y,v,.13,roof-y,.16,steel)
+    street.board(u+s*.2,y+2.56,5.45,s,s<0?'A':'B',4.1)
+  }
+
+  for(const z of [7.53,11.13]){
+    const p=(u:number,h:number):Point=>[u,B+escalatorHeight(u-foot,head-foot,A-B)+h,z]
+    for(let i=0;i<24;i++){
+      const a=foot+(head-foot)*i/24,b=foot+(head-foot)*(i+1)/24
+      street.mesh.quad(p(a,-.22),p(b,-.22),p(b,1),p(a,1),steel)
+    }
+  }
+  slab((foot+head)/2,roof,centre,head-foot,.14,3.6,dark)
+  slab((foot+head)/2,B,11.22,head-foot,roof-B,.14,stone)
+  slab((foot+shaft+depth)/2,B,7.45,shaft+depth-foot,A-B,.14,0x434a4f)
+  slab((shaft+depth+head)/2,A-.18,7.49,head-shaft-depth,1.14,.12,steel)
+  slab((shaft+depth+head)/2,A+.96,7.49,head-shaft-depth,.06,.15,0x8e7051)
+  slab((shaft+depth+foot)/2,roof,7.38,shaft+depth-foot,.12,.34,dark)
+  slab(shaft,B+2.8,5.46,2*depth,roof-B-2.8,4.16,0x47535d)
+  for(const z of [7.4,11.31]){
+    for(const u of [foot+.15,head-.15])slab(u,u<head?B:A,z,.18,roof-(u<head?B:A),.18,steel)
+  }
+  for(let i=0;i<19;i++)slab(foot+.35+i*.66,roof-.09,centre,.034,.07,4.1,i%5===1?light:steel)
+  for(const [u,y,s] of [[foot,B,-1],[head,A,1]]){
+    for(const v of [7.85,10.85])slab(u+s*.63,y+3.02,v,.046,roof-y-3.02,.046,steel)
+    street.board(u+s*.63,y+2.53,centre,s,s<0?'A':'B',3.7)
+  }
+  for(const v of [4.1,8.25,12.4])for(let u=-4;u<29;u+=3.6)slab(u,roof-.09,v,.18,.065,.18,light)
+  for(let i=0;i<9;i++)slab(-23+i*2.1,roof-.1,26-i*1.9,.92,.063,.12,light)
+  guide(street.mesh,B,-25.9,26.4,-5.7,9)
+  guide(street.mesh,B,-5.7,9,0,6.7)
+  slab(0,B+.003,3.35,.055,.004,6.7,0xffeeac)
+  slab(5.77,B+.003,5.46,11.54,.004,.054,0xffeeac)
+  slab(23.95,A+.003,8.82,10.6,.004,.055,0xffeeac)
+  // Upper clock and the canopy over each threshold. Keep both approaches
+  // outside the door leaves clear for a later connection to street walking.
+  slab(23.1,A+3.03,6,.053,roof-A-3.03,.053,dark)
+  if(typeof document!=='undefined'){
+    const dial=paint(256,256,c=>{
+      c.fillStyle='#25262a'
+      c.fillRect(0,0,256,256)
+      c.fillStyle='#f6f3eb'
+      c.beginPath()
+      c.arc(128,128,118,0,2*Math.PI)
+      c.fill()
+      c.translate(128,128)
+      c.fillStyle='#222328'
+      for(let i=0;i<60;i++){
+        c.fillRect(-2,-110,4,i%5===0?18:7)
+        c.rotate(Math.PI/30)
+      }
+      c.rotate(1.05)
+      c.fillRect(-3,-96,6,104)
+      c.rotate(-2)
+      c.fillRect(-5,-66,10,75)
+    })
+    const clock=new Mesh(new CircleGeometry(.4,48),new MeshBasicMaterial({map:dial}))
+    clock.position.set(...hall.world(23.1,A+2.75,6))
+    clock.rotation.y=Math.atan2(-hall.dz,hall.dx)-Math.PI/2
+    group.add(clock)
+    release.push(()=>{clock.removeFromParent();clock.geometry.dispose();clock.material.dispose();dial.dispose()})
+  }
+  slab(29.15,B-1,8.6,.18,A-B+1,17.2,0x535960)
+  slab(24.19,A-.23,8.6,10.12,.21,17.2,0x65696c)
+  for(const side of [-1,1]){
+    const z=8.82+side*3.4
+    slab(34.25,A,z,10,.21,.13,steel)
+    slab(34.25,A+1.05,z,10,.065,.09,steel)
+    for(let i=0;i<80;i++)slab(29.34+i*.125,A+.2,z,.028,.86,.036,steel)
+  }
+  for(const [u,v,y,w,d] of [[0,-2.5,B,12,5],[34.25,8.82,A,10,7]]){
+    slab(u,y-.19,v,w,.19,d,0xaca9a3)
+    slab(u,y+3.55,v,w,.12,d,steel)
+    for(const side of [-1,1]){
+      const x=u?u:u+side*5.4,z=u?v+side*3.12:v-1.6
+      slab(x,y,z,.16,3.55,.16,steel)
+      for(const direction of [-1,1]){
+        const a=x+direction*2
+        street.mesh.quad([x-.09,y+1,z],[x+.09,y+1,z],[a+.09,y+3.55,z],[a-.09,y+3.55,z],steel)
+      }
+      slab(u,y+3.48,v+side*1.12,w,.07,.08,light)
+    }
+  }
+  street.finish()
+  return ()=>release.forEach(f=>f())
+}
