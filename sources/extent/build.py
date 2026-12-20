@@ -155,7 +155,14 @@ LINE_FEATURES = {'place','covered','segregated','building','sidewalk:left','side
 
 def osm_properties(tags):
     floors = tags.get('building:levels','')
-    return dict(building=tags['building'], floors=int(floors) if floors.isdecimal() else None,
+    material = tags.get('building:material', '').strip().lower()
+    props = {}
+    if material in ('wood','brick','glass','concrete','stone','plaster','metal'):
+        props['facade'] = 'sheet metal' if material == 'metal' else material
+    colour = tags.get('building:colour','').strip()
+    if len(colour)==7 and colour[0]=='#' and all(c in '0123456789abcdefABCDEF' for c in colour[1:]):
+        props['wall_rgb'] = int(colour[1:],16)
+    return dict(**props, building=tags['building'], floors=int(floors) if floors.isdecimal() else None,
                 **{k:tags[k] for k in ('historic','heritage','start_date','layer','location','parking',
                                           'min_height','building:min_level',
                                           'building:part','bridge','tunnel') if k in tags})
