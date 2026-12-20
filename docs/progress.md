@@ -518,4 +518,10 @@ Separated the deployed client commit from the immutable city's producer so clien
 
 The local bake produced 4,685 tiles. At Postitalo the projected area of tilted walls fell from 24.103 m² to zero. The [Keilaniemi audit](issues.md#map-and-movement) found three excursions above 15 cm, down from six within the same radius. The path samples changed from 7,382 to 7,405. These are local packed results.
 
+The retry preserved all three walker file hashes. Network checks passed in 32 directions. Duty checks covered 18,827 trips and 17,986 handoffs. The city audit checked 8,883 terrain seams and 396 anchors. All 330 additional building candidates and 22 new pavement candidates fall on new tiles. Fourteen previously mapped buildings have new or larger measured foundation gaps.
+
+### Matinkylä loopback ride
+
+The [local terrain check](metro-matinkyla-track.md#ride-locally) ran on Metal-backed Chromium with the 4,685-tile bake. The 21:47 M1 kept the same run through Tapiola, Urheilupuisto, Niittykumpu and Matinkylä. Tile `-60_5` supplied a terrain mesh with a ground elevation of 8.78 m N2000 at the train’s coordinates. The archive alone still opened with 3,632 tiles. This check covers train service and terrain loading. The western street connections and public release pairing remain open.
+
 The first extras run wrote the pedestrian network to the checkout's scratch cache because the walker compiler followed a directory symlink. Stage a copy of the compiler so its default output stays in the temporary tree. Run `.venv/bin/python -m pytest -q tests/test_isolated_extras.py` to check cache isolation on both failure and success.

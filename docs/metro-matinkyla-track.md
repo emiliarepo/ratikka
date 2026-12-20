@@ -39,6 +39,16 @@ HSL diagrams establish boarding sides and connections. The operator’s photogra
 
 With the archived geometry20 city in `.local/geometry20` and its pinned sources in `.local/sources`, run `npm run build` and then `.venv/bin/python -m qa.metro_matinkyla`. Open the printed loopback address. The temporary server pairs the archived trunk with its original release metadata and generates the three-station supplement offline. The client verifies the supplement and shifts eastbound distances to start at zero. This does not update the public city.
 
+To use the separate 4,685-tile bake, run the following check after building the client.
+
+```sh
+.venv/bin/python -m qa.metro_matinkyla --terrain .local/matin-fixed21 --check
+```
+
+Use `--local DIR` if another checkout holds `geometry20` and `sources`. With a saved supplement, pass `--matinkyla FILE` to skip compilation. The server checks the terrain manifest and serves the bake at `/city/` without release metadata. The client verifies the original Metro archive separately at `/trunk/`. Neither directory receives writes.
+
+The check selects M1 in Chromium, advances the same train through all four calls from Tapiola to Matinkylä and loads the terrain mesh above its final stop. Omit `--check` to explore the printed address.
+
 For Monday, select Ride, M2 eastbound at Matinkylä and 22:00. The 22:03 train runs toward Mellunmäki. The playable section ends at Itäkeskus. For the other direction, choose Drive, M1 westbound at Tapiola and 21:45. The 21:47 train runs toward Kivenlahti and the playable section ends at Matinkylä.
 
 HSL labels the 67 Kivenlahti to Mellunmäki trips M2 and the 87 reverse trips M1 in the 14–20 December feed. The trip's actual calls determine whether it serves the extension. A time window would miss daytime exceptions. The three western platforms still lack street connections.
