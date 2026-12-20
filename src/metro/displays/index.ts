@@ -192,7 +192,7 @@ export type DepartureRoom=Pick<StreetPortal,'station'|'group'|'departureScreens'
 
 function hallBoard(service:MetroService,room:DepartureRoom,screen:DepartureScreen,quality:'light'|'high'){
   const {direction,connections,amber}=screen
-  const calls=service.routes.flatMap(route=>{
+  const calls=service.corridors.flat().flatMap(route=>{
     if(direction!==undefined&&route.id!==direction)return []
     const index=route.stations.findIndex(s=>s.id===room.station)
     return index<0?[]:[{route,index}]
@@ -240,8 +240,8 @@ function hallBoard(service:MetroService,room:DepartureRoom,screen:DepartureScree
     (rows,minute,sv)=>amber?paintAmber(c,rows,minute,sv):paintHall(c,station,next,rows,minute),amber)
 }
 
-function board(route:MetroRoute,index:number,quality:'light'|'high'){
-  const station=route.stations[index],deck=station.platforms
+function board(routes:MetroRoute[],index:number,quality:'light'|'high'){
+  const route=routes[0],station=route.stations[index],deck=station.platforms
   const {length,world,half}=stationFrame(station)
   // Even ceiling bays carry the static exit and direction signs.
   const bays=Math.round(length/4),bay=2*Math.round((bays/2-1.5)/2)+1
@@ -276,12 +276,16 @@ function board(route:MetroRoute,index:number,quality:'light'|'high'){
   }
   const release=[shell.finish(group),faces.finish(group)]
   return monitor(group,map,world([x,2.85,z]),release,
-    (clock,changes)=>departures(route,index,clock,changes,3),(rows,minute)=>paint(c,rows,minute,route.id+1))
+    (clock,changes)=>routes.flatMap(r=>departures(r,index,clock,changes,3)).sort((a,b)=>a.depart-b.depart).slice(0,3),
+    (rows,minute)=>paint(c,rows,minute,route.id+1))
 }
 
 export function createDisplays(service:MetroService,quality:'light'|'high',rooms:readonly DepartureRoom[]=[]){
   const group=new Group()
-  const boards=service.routes.flatMap(route=>route.stations.map((_,i)=>board(route,i,quality)))
+  const boards=service.routes.flatMap(({id,stations})=>stations.flatMap((_,i)=>{
+    const routes=service.corridors.map(pair=>pair[id])
+    return routes.every(r=>r.stations[i].id===stations[i].id)?[board(routes,i,quality)]:routes.map(r=>board([r],i,quality))
+  }))
   group.add(...boards.map(b=>b.group))
   for(const room of rooms)for(const screen of room.departureScreens??[]){
     const hall=hallBoard(service,room,screen,quality)

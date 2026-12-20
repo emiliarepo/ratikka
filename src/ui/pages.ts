@@ -284,10 +284,11 @@ export class Pages{
     const practice=mode==='drive'&&!!metro&&this.transit?.separateCabPractice
     const route=metro??this.stage.routes[f.key],count=metro?.stops.length??this.stage.routes[f.key].serviceCount
     const last=free?route.stops.length-1:count-2
-    f.index=clamp(f.index,0,last)
+    const first=free?0:metro?.firstBoarding??0
+    f.index=clamp(f.index,first,last)
     const stop=route.stops[f.index],place=f.point
     checkStop(stop)
-    const options=route.stops.slice(0,last+1).map<Option>((s,i)=>{checkStop(s);return [i,s.name]})
+    const options=route.stops.slice(first,last+1).map<Option>((s,i)=>{checkStop(s);return [i+first,s.name]})
     const entrances=mode==='walk'?this.map.entrances():[]
     const entrance=place&&entrances.find(e=>e.x===place.x&&e.z===place.z)
     for(const e of entrances)options.push([e.entrance,e.name])
@@ -340,7 +341,7 @@ export class Pages{
   private departure(time:number){
     const {key,index}=this.form,metro=this.line(key)?.metro
     if(metro&&(this.type==='ride'||this.type==='drive')){
-      const slot=this.transit?.plannerService(this.type).routes[metro.id].next(index,time,undefined,metro.line)
+      const slot=this.transit?.plannerService(this.type).forLine(metro.line)[metro.id].next(index,time,undefined,metro.line)
       return slot&&{kind:metro.line,stock:slot.run.stock,start:slot.depart,end:slot.run.calls.at(-1)!.arrive+slot.offset}
     }
     if(this.type!=='ride')return

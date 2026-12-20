@@ -10,13 +10,13 @@ const affected=new Set([37087931,37087913,37087918,35473292,27125835,35465573,62
 const shells=new Map([[6269231,'bw666255535'],[35465570,'bw666255535'],
   [6269232,'bw8041408'],[179138088,'bw8041408']])
 
-export function branchClearance(directions:readonly MetroDirection[]){
+export function branchClearance(directions:readonly MetroDirection[],branch:'mellunmaki'|'vuosaari'='mellunmaki'){
   const cuts:ReturnType<typeof footprint>[]=[]
   const openings=new Map<string,{vertices:[number,number][];y:[number,number]}[]>()
   for(const d of directions){
     const {world}=alignment({id:d.id,points:d.points,stops:[]},[])
     for(const {way,fromS,toS,kind} of d.corridorSections??[]){
-      if(!way||!affected.has(way))continue
+      if(!way||(branch==='vuosaari'?kind==='covered':!affected.has(way)))continue
       const width=kind==='covered'?2.54:1.84
       for(let s=fromS;s<toS;s+=16){
         const end=Math.min(s+16,toS)

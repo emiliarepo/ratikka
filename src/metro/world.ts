@@ -396,7 +396,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     let light=own?fleet.desk(own,view,dt,previousSpeed):1
     // Warm the same city tiles used by trams while the train is still
     // in the bore. Use the actual eye when it passes the portal.
-    const {surface,underpass,corridorSections}=data.directions[j.direction]
+    const {surface,underpass,corridorSections}=j.route.direction
     let daylight=-Infinity
     let cover=0
     let eastCoveredRail=false
@@ -482,7 +482,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       const car=own??nearest
       if(car&&!paused){
         const {direction,frame:f}=car
-        const r=j.service.routes[direction]
+        const r=j.routeFor(direction,f.run)
         const path=f.path??r
         const a=path.pose(f.s-5),b=path.pose(f.s+5),p=path.pose(f.s)
         const dx=p.x-eye.x,dz=p.z-eye.z
@@ -500,7 +500,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       floors?.update(display,settings.reflections?settings.quality:0,reflectedActors)
       const step=paused?0:dt
       const surfaceMode=own&&j.train&&!j.walking&&!j.train.path&&!connector&&!drawExterior&&(view==='cab'||view==='saloon')
-        ?metroRideSurface(data.directions[j.direction],j.route.pose,j.train.s,eye):'full'
+        ?metroRideSurface(j.route.direction,j.route.pose,j.train.s,eye):'full'
       const presented=j.walking?stage.frameSharedWalk(step,j.clock,j.person,j.walkVelocity,camera)
         :stage.frameSharedMetroRide(step,j.clock,camera,surfaceMode)
       if(!presented)throw Error('Metro and street clocks diverged')
@@ -654,7 +654,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []
-      const r=j.service.routes[direction]
+      const r=j.routeFor(direction,frame.run)
       const i=frame.stop??frame.next,call=callAt(frame.run,i)
       if(!call)return []
       return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]

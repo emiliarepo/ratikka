@@ -51,7 +51,7 @@ function join(base:MetroDirection,branch:MetroDirection){
 export async function easternTracks(base:MetroData,name:Branch,bytes:ArrayBuffer){
   if(await releaseHash(bytes)!==hashes[name])throw Error('Unrecognised eastern supplement')
   const branch:MetroData&{surroundings?:Surroundings}=JSON.parse(new TextDecoder().decode(bytes))
-  if(base.week!==branch.week||base.stations.length!==16)throw Error('Wrong eastern service baseline')
+  if(base.week!==branch.week||base.stations.at(-1)?.id!=='1000111')throw Error('Wrong eastern service baseline')
   const directions=base.directions.map(d=>join(d,branch.directions[d.id]))
   const stations=[...base.stations,...branch.stations.slice(1)]
   return {branch,tracks:{stations,directions,tapiolaPocket:name==='vuosaari'?undefined:base.tapiolaPocket,easternBranch:name}}
@@ -63,7 +63,31 @@ async function load(path:string){
   return response.arrayBuffer()
 }
 
-export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Branch,meta:T){
+export async function combinedEasternTracks(base:MetroData,vuosaari:ArrayBuffer,mellunmaki:ArrayBuffer){
+  const [south,north]=await Promise.all([easternTracks(base,'vuosaari',vuosaari),easternTracks(base,'mellunmaki',mellunmaki)])
+  for(const d of base.directions){
+    const runs=new Set(d.trips.map(key))
+    for(const part of [south,north])for(const t of part.tracks.directions[d.id].trips)
+      if(!runs.delete(key(t)))throw Error('Duplicate eastern working')
+    if(runs.size)throw Error('Incomplete eastern timetable')
+  }
+  const tracks={...north.tracks,easternBranch:'both' as const,vuosaariDirections:south.tracks.directions,
+    stations:[...north.tracks.stations,...south.branch.stations.slice(1)]}
+  return {tracks,south:south.branch,north:north.branch}
+}
+
+export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Branch|'both',meta:T){
+  if(name==='both'){
+    const [v,m]=await Promise.all([load('vuosaari.json'),load('mellunmaki.json')])
+    const {tracks,south,north}=await combinedEasternTracks(base,v,m)
+    const {easternScenery}=await import('./east-scenery.js')
+    const a=easternScenery('mellunmaki',north,tracks.directions,base.directions)
+    const b=easternScenery('vuosaari',{...south,surroundings:undefined},tracks.vuosaariDirections,base.directions)
+    a.group.add(b.group)
+    const scenery={group:a.group,doors:[...a.doors,...b.doors],walks:new Map([...a.walks,...b.walks]),
+      obstacles:[...a.obstacles,...b.obstacles],update(dt:number){a.update(dt);b.update(dt)}}
+    return {tracks,scenery}
+  }
   const {branch,tracks}=await easternTracks(base,name,await load(name+'.json'))
   const {easternScenery}=await import('./east-scenery.js')
   const scenery=easternScenery(name,branch,tracks.directions,base.directions)

@@ -104,8 +104,7 @@ export function doorsAt(seconds:number,elapsed=dwell-seconds){
 function line(data:MetroData,d:MetroDirection,mixed:boolean){
   const longest=stockGeometry(mixed?'M200':'M300').length
   const {stops,id}=d
-  const stations=data.stations.map(s=>platformFor(s,id))
-  if(id===1)stations.reverse()
+  const stations=stops.map(stop=>platformFor(data.stations.find(s=>s.id===stop.station)!,id))
   const track=alignment(d,stations)
   const length=track.end,last=stops.length-1
   const pose=track.railPose
@@ -314,7 +313,7 @@ function line(data:MetroData,d:MetroDirection,mixed:boolean){
     if(groups.length>1)rows.sort((a,b)=>b.s-a.s)
     return rows
   }
-  return {id,stops,stations,tapiola,length,pose,limit,speedCeiling,runs,next,sample,at,restartExtra}
+  return {id,direction:d,stops,stations,tapiola,length,pose,limit,speedCeiling,runs,next,sample,at,restartExtra}
 }
 export type MetroRoute=ReturnType<typeof line>
 export function metroService(data:MetroData){return service(data,false)}
@@ -326,9 +325,23 @@ function service(data:MetroData,eastCabPractice:boolean){
     throw Error('Eastern cab practice needs the qualified through tracks')
   const mixed=!!data.releaseWorld&&!eastCabPractice&&!data.tapiolaCabPractice
   const routes=data.directions.map(d=>line(data,d,mixed))
+  const vuosaari=data.vuosaariDirections?.map(d=>line(data,d,mixed))
+  const corridors=vuosaari?[routes,vuosaari]:[routes]
+  // The trip order on the shared tracks is independent of branch chainage.
+  const trunk=vuosaari?routes.map(route=>{
+    const i=route.stops.findIndex(s=>s.station==='1000111')
+    const runs=route.runs.concat(vuosaari[route.id].runs).sort((a,b)=>callAt(a,i).depart-callAt(b,i).depart)
+    return {...route,runs}
+  }):routes
+  const junction=new Map<MetroRun,{previous:MetroRun;next:MetroRun;route:MetroRoute}>()
+  if(vuosaari)for(const {id,runs} of trunk)for(const [i,run] of runs.entries()){
+    const route=routes[id].runs[run.order]===run?routes[id]:vuosaari[id]
+    junction.set(run,{previous:runs.at(i-1)!,next:runs[(i+1)%runs.length],route})
+  }
   const tapiolaCabPractice=data.tapiolaCabPractice===true
-  return {stations:data.stations,routes,easternBranch:data.easternBranch,tapiolaCabPractice,eastCabPractice,serviceDate,
+  const forLine=(line?:MetroTrip['line'])=>line==='M1'&&vuosaari?vuosaari:routes
+  return {stations:data.stations,routes,corridors,forLine,junction,easternBranch:data.easternBranch,tapiolaCabPractice,eastCabPractice,serviceDate,
     throughService:!!data.releaseWorld&&!eastCabPractice,
-    tapiola:!eastCabPractice&&!tapiolaCabPractice&&data.tapiolaPocket?tapiolaService(data.tapiolaPocket,routes,flight,week):undefined}
+    tapiola:!eastCabPractice&&!tapiolaCabPractice&&data.tapiolaPocket?tapiolaService(data.tapiolaPocket,trunk,flight,week):undefined}
 }
 export type MetroService=ReturnType<typeof metroService>

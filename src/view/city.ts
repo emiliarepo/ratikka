@@ -191,7 +191,8 @@ export class CityView {
     stationCut?:(x?:number,z?:number,size?:number)=>string,stationShells:readonly string[]=[],
     private readonly fitStreetTile?:(tile:Tile)=>Promise<Tile>,openUniversityA=false,openUniversityF=false,railwayHall=false,kalaStreetA=false,kalaNorthLift=false,kamppiD=false,
     nearTerrainFragment?:(x:number,z:number,size:number)=>string,kalaSouthLift=false,private readonly itisBallastVisual?:ItisBallastMode,private readonly itisPlatformPlantVisual=false,kulosaariNative=false,
-    private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false){
+    private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false,
+    private readonly regionalTerrain=false){
     const daylight=!!metro?.directions[0].surface
     this.scene=scene
     this.meta=meta
@@ -390,7 +391,7 @@ export class CityView {
       const next=this.loadQueue.shift()
       if(!next)break
       const {key}=next
-      const bytes=this.scopedTileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
+      const bytes=this.scopedTileBytes?.(key)??(this.regionalTerrain?undefined:eastAsset(this.eastAtlas,'tiles/'+key+'.rc'))
       const task=(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key)).then(async raw=>{
         const tile=fitEastTile(raw,this.eastAtlas)
         const fitted=this.fitStreetTile?await this.fitStreetTile(tile):tile

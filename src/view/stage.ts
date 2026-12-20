@@ -255,7 +255,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const niitty=localWestHall?await import('../metro/niittykumpu/room.js'):undefined
   const westCut=localWestHall?.urheiluCut
   const east=qaFlags.get('east')
-  const branch=admission.mode==='qa'&&!west&&exactManifest&&(east==='vuosaari'||east==='mellunmaki')?east:undefined
+  const regionalEast=admission.mode==='qa'&&east==='both'&&!cityRevision&&!cityProducer&&!metro&&!metroUnavailable&&
+    await releaseHash(await getBytes('city.json'))==='6b5df094c907f405d2bf5bf4c29225c9fbc599d4e13f5ab346c726d5a14ac780'
+  if(regionalEast){
+    metro=await (await import('../metro/west-extension.js')).archivedTrunk()
+    // The railway supplement owns both tracks and the deck. The generic
+    // arched crossing otherwise puts pavement through the train floor.
+    paths.crossings=paths.crossings.filter(d=>d.way!=='w466088453')
+  }
+  const branch=regionalEast?'both':admission.mode==='qa'&&!west&&exactManifest&&(east==='vuosaari'||east==='mellunmaki')?east:undefined
   const restrictedNativeMetro=!!publicStreet&&!branch
   const local=!restrictedNativeMetro&&admission.mode==='qa'
   const artwork={vuorikatuCover:!!vuorikatuLegacyCover(paths.kaisa)}
@@ -287,8 +295,22 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     metro.stations=kuloLayout.stations
     metro.directions=kuloLayout.directions
   }
-  const eastern=branch&&metro
-    ?await (await import('../metro/east-extension.js')).prepareEast(metro,branch,meta):undefined
+  async function prepareWestern(){
+    const {westernTracks,archivedTrunk}=await import('../metro/west-extension.js')
+    const load=async(name:string)=>{
+      const response=await fetch('./'+name+'.json',{redirect:'error'})
+      if(!response.ok)throw Error('Missing local supplement '+name)
+      return response.arrayBuffer()
+    }
+    const [inner,outer]=await Promise.all([load('matinkyla'),west==='kivenlahti'?load('kivenlahti'):undefined])
+    if(qaFlags.has('localTerrain')&&cityRevision===undefined&&cityProducer===undefined&&!metro&&!metroUnavailable){
+      metro=await archivedTrunk()
+    }else if(!metro||!exactManifest&&!regionalEast)throw Error('Western service needs the verified trunk')
+    return westernTracks(metro,inner,outer)
+  }
+  const easternBase=regionalEast&&westernRide&&metro?{...metro,...await prepareWestern()}:metro
+  const eastern=branch&&easternBase
+    ?await (await import('../metro/east-extension.js')).prepareEast(easternBase,branch,meta):undefined
   const eastScenery=eastern?.scenery
   if(eastern?.ground)Object.assign(meta,eastern.ground.meta)
   for(const id of eastScenery?.walks.keys()??[])continuous.add(id)
@@ -442,7 +464,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     itisBallast,
     !!exactManifest&&localItisPlatformPlantPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
     !!kulosaariNative,eastern?.ground?(key=>eastern.ground.scopedTileBytes(key)??tileBytes?.(key)):tileBytes,!!stagedH,
-    nativeKalaFit&&expandedKalaFit(kalaDoors))
+    nativeKalaFit&&expandedKalaFit(kalaDoors),regionalEast)
   localCorridor?.hertsi.mount(city.layers.landmarks)
   sourceHertsi?.mount(city.layers.landmarks,city.replacements)
   // Detached eastern approaches are not street collision providers in this
@@ -471,18 +493,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await nextPaint()
   const details=decorate(city,fronts)
   // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
-  if(westernRide){
-    const {westernTracks,archivedTrunk}=await import('../metro/west-extension.js')
-    const load=async(name:string)=>{
-      const response=await fetch('./'+name+'.json',{redirect:'error'})
-      if(!response.ok)throw Error('Missing local supplement '+name)
-      return response.arrayBuffer()
-    }
-    const [inner,outer]=await Promise.all([load('matinkyla'),west==='kivenlahti'?load('kivenlahti'):undefined])
-    if(qaFlags.has('localTerrain')&&cityRevision===undefined&&cityProducer===undefined&&!metro&&!metroUnavailable){
-      metro=await archivedTrunk()
-    }else if(!metro||!exactManifest)throw Error('Western service needs the verified trunk')
-    Object.assign(metro,await westernTracks(metro,inner,outer))
+  if(westernRide&&!regionalEast){
+    const tracks=await prepareWestern()
+    if(metro)Object.assign(metro,tracks)
   }
   // The archived scenery above still uses the original Itäkeskus chainages.
   if(eastern&&metro){
