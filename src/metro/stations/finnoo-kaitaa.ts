@@ -9,15 +9,17 @@ type Room=Pick<PlatformInterior,'frame'|'solid'|'tiles'|'dots'|'boards'|'block'|
 export type PesHall='finnoo'|'kaitaa'
 const black=0x202126,white=0xfffdf5,steel=0x93989b
 
-export function pesHall(theme:PesHall,room:Room&Pick<PlatformInterior,'group'>,tile:number){
+type KaitaaOpening={left:number;right:number}
+
+export function pesHall(theme:PesHall,room:Room&Pick<PlatformInterior,'group'>,tile:number,opening?:KaitaaOpening){
   const map=paint(2048,512,theme==='finnoo'?finnooPanels:kaitaaRoots)
   const art=new Batch(room.frame.world,map)
-  pesInterior(theme,room,tile,art)
+  pesInterior(theme,room,tile,art,opening)
   const release=art.finish(room.group)
   return ()=>{release();map.dispose()}
 }
 
-export function pesInterior(theme:PesHall,room:Room,tile:number,art:Batch){
+export function pesInterior(theme:PesHall,room:Room,tile:number,art:Batch,opening?:KaitaaOpening){
   const {frame,solid,tiles,dots,boards,block,bench}=room
   const {length,half}=frame
   const finnoo=theme==='finnoo',landing=finnoo?0:length
@@ -86,6 +88,14 @@ export function pesInterior(theme:PesHall,room:Room,tile:number,art:Batch){
       solid.quad([x+d*inset,y,z-width/2],[x+d*inset,y,z+width/2],
         [x+d*inset,y+h,z+width/2],[x+d*inset,y+h,z-width/2],color)
     panel(0,4.19,2*wall(x),2.41,0,0x414246)
+    if(!finnoo&&x===landing&&opening){
+      const {left,right}=opening
+      for(const [a,b] of [[-w,left],[right,w]]){
+        panel((a+b)/2,0,b-a,4.19,0,black)
+        panel((a+b)/2,.12,b-a-.16,3.94,.04,0x485962)
+      }
+      continue
+    }
     const open=finnoo&&x===0&&room.openFinnooWest
     if(open){
       panel(0,0,w*.07,4.19,0,0xaaa79f)

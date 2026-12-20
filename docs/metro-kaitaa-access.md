@@ -34,3 +34,15 @@ Run from the repository root with the extent extract and supplement available. T
 python -m compiler.metro_kaitaa_access .local/sources/extent/osm/Helsinki.osm.pbf /tmp/kivenlahti21.json
 METRO_LOCAL=.local python -m pytest -q tests/test_metro_kaitaa_access.py
 ```
+
+## Isolated northeast room
+
+The [access module](../src/metro/kaitaa/access.ts) takes the packed island without mutating its entrances. For an integrated scene, construct `kaitaaAccess(station, quality)`, supply its `opening` as the fourth argument to `pesHall` for Kaitaa, mount its group, and use its mapped walk and update/dispose callbacks. The current caller omits the opening, so both existing station shells remain unchanged. The access contact overlaps the island up to 0.55 m at the northeast end. The integrated walker must still use the platform's own floor and obstacles beyond that seam. The glazing at A is closed to the street.
+
+Use the midpoint of packed vertices 1 and 2 as zero. Positive u runs perpendicular to that edge towards A and positive v points towards E0015. The local inventory placed A at (40.30, −12.02), the split at (31.94, −5.25), and the lift nodes at (11.10, −3.64) and (11.09, −2.19). Estimated car centres at v −4.55 and −2.25 allow two separate through cars. Upper doors face northeast. Lower doors face the island. Their spacing, door faces, 12 s travel and 4.19 m ceiling are modelling choices.
+
+The two mapped feet at u −4.24 and −4.31 would occupy the finished platform. The model starts the two opposing lanes at the screen, u 0, and ends them at u 26.50. It retains the crosswalk at u ≈ −5.33. **M −14.70 m and 1 +2.30 m are provisional**. The resulting 17 m rise over 26.5 m of plan is steep, especially with flat comb plates. Refit the incline and street threshold together when elevations are available.
+
+The operator photos above informed the glazed corner and inner doors, dark frames, stone floor bands, ticket readers, clock, WC and display recess, concrete panel joints, steel skirts, recessed lights and A sign. The close lift views remain missing. The exterior canopy, street, rendered comparisons, cab and tunnel checks remain outstanding.
+
+After compilation run `node --test tests/metro-kaitaa-access.test.mjs tests/metro-finnoo-kaitaa.test.mjs`. The isolated CPU fixture follows the December 2026 supplement at 15 and 60 Hz. It checks each lift, both powered lanes, both crosswalk ends, return to A, the closed southwest partition and sampled head and body clearance. The other test retains the default closed screens and train envelopes. No city bake, registration or activation is part of this module.
