@@ -1276,3 +1276,19 @@ checks at 15 and 60 Hz. It exercised 13 lift cars and six escalators.
 The replay keeps the train at the stop during the walk. Street geometry
 outside the checked landings, onward bus transfers and architectural
 details without matching photographs remain open. Local work only.
+
+### Regional data package, 21 December 2026
+
+The [offline V3 preflight](web-edition.md#check-the-regional-candidate-offline)
+verified 18,329 objects for the unified Sm5, tram and Metro candidate.
+The client decoded all 18,298 compact tiles. Local checks rejected changes
+to the service, a western supplement, the archived Metro, an archived guard
+tile and two regional tiles. The Pages Function resolved every inventory
+path against a local bucket fixture. Live routing and western entrance
+walks remain separate checks. No upload, pin change or deployment occurred.
+
+The combined client passed 36 northern Vantaa journeys after correcting
+a solid baked wall under the Vehkala shelter. A local server using the
+release revision in HTML and no QA flags showed I, P, M1 and M2 in the
+same selector and launched M1 at Kivenlahti. Public deployment, legacy
+street exits and save compatibility still need verification.
