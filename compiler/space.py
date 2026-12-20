@@ -21,9 +21,12 @@ def tile_key(x,z):
 
 
 def burned(entries,shape=GRID,transform=VERTICES):
-    if not entries:
-        return np.zeros(shape,dtype=np.uint8)
-    return rasterize(entries,out_shape=shape,transform=transform,dtype='uint8')
+    # Rasterio materializes the coordinate tuples and a GDAL copy of every
+    # shape. Keep the same painter order and grid across bounded batches.
+    grid = np.zeros(shape, dtype=np.uint8)
+    for start in range(0, len(entries), 8192):
+        rasterize(entries[start:start+8192], out=grid, transform=transform)
+    return grid
 
 
 def street_entries(city):
