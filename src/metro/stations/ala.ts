@@ -1,3 +1,4 @@
+import {platformFascia} from './fascia.js'
 import type {Point} from './frame.js'
 import type {PlatformInterior} from './interior.js'
 
@@ -21,15 +22,7 @@ export function alaHall(theme:AlaHall,room:Room,tile:number){
       solid.quad(edge(0,y,d),edge(length,y,d),edge(length,top,d),edge(0,top,d),color)
     wall(0,-1.55,0,0x68676a)
     wall(4.7,-1.7,roof,wallColor)
-    for(const y of [2.38,3.02]){
-      solid.quad(edge(0,y,4.42),edge(length,y,4.42),edge(length,y,4.7),edge(0,y,4.7),0x6a7074)
-    }
-    wall(4.42,2.38,2.7,white)
-    wall(4.42,2.7,3.02,0xdf3425)
-    for(let i=0;i<7;i++){
-      const m=(i+.5)*length/7
-      boards.face(edge(m+s*2.7,2.7,4.38),edge(m-s*2.7,2.7,4.38),.32,0)
-    }
+    platformFascia(room,s,roof,terminal?white:pool?0xb7b6b2:0x67504b,terminal?length:0)
     const bays=Math.round(length/2)
     for(let i=0;i<bays;i++){
       const a=i*length/bays,b=(i+1)*length/bays
@@ -48,9 +41,7 @@ export function alaHall(theme:AlaHall,room:Room,tile:number){
       band(1.63,4.22,tile)
       band(4.22,4.71,pool?(s>0?blue:tile):terminal?0x383748:tile)
       band(4.71,Infinity,tile)
-      const tint=terminal?white:pool?0x375475:0x67504b
-      solid.quad(edge(a,3.03,4.61),edge(b,3.03,4.61),edge(b,roof,4.61),edge(a,roof,4.61),
-        tint,[1,.92,.35,.42])
+
     }
     endScreen(theme,room,s)
   }
@@ -97,7 +88,7 @@ function poolCeiling({frame:{length,half},solid,high}:Room){
   for(const s of [-1,1]){
     const point=(i:number,j:number):Point=>{
       const x=length*i/bays,t=j/8
-      return [x,6.45-.94*t+.055*Math.sin(x*2+j*3),s*(3.52+(half(x)+1.08)*t)]
+      return [x,6.45-.94*t+.055*Math.sin(x*2+j*3),s*(3.52+(half(x)-3.76)*t)]
     }
     const light=(i:number,j:number)=>.76+.18*Math.sin(i*2.3+j*5)+.12*Math.cos(j*2.1)
     for(let i=0;i<bays;i++)for(let j=0;j<8;j++){

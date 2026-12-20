@@ -33,6 +33,8 @@ for(const theme of ['soukka','espoonlahti','kivenlahti'] as const)for(const high
         const origin=new Vector3(...frame.world([x,1.6,s*(frame.half(x)+d)]))
         return new Raycaster(origin,new Vector3(0,dy,0)).intersectObject(group)[0]
       }
+      assert.ok(Math.abs(ray(-.3,1).point.y-level-2.4)<.002)
+      assert.ok(Math.abs(ray(1.64,1).point.y-level-3.92)<.002)
       for(const inset of [.23,.7,1.9,4.4]){
         assert.ok(Math.abs(ray(-inset,-1).point.y-level)<1e-5)
         assert.ok(ray(-inset,1).point.y-level>3)

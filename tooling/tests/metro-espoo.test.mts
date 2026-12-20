@@ -25,6 +25,8 @@ for(const [id,theme] of [['2000104','rings'],['2000105','meadow'],['2000106','cl
       const ray=(z:number,d:number)=>new Raycaster(new Vector3(x,1.6,s*z),new Vector3(0,d,0)).intersectObject(group)[0]
       assert.ok(Math.abs(ray(edge-.24,-1).point.y)<1e-6)
       assert.equal(ray(edge+.04,-1),undefined)
+      assert.ok(Math.abs(ray(edge-.3,1).point.y-2.4)<.002)
+      assert.ok(Math.abs(ray(edge+1.64,1).point.y-3.92)<.002)
       for(const inset of [.4,2,4.52])assert.ok(ray(edge-inset,1).point.y>3)
       for(const offset of [.08,1.64,3.2]){
         // Packed railhead is 1.10 m below the island surface.
