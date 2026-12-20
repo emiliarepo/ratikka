@@ -381,6 +381,10 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
     walk(...offset(1.7))
     walk(...lobby)
     walk(62,95.5)
+    // Cross from the centre stripe into the recessed dark paving and back.
+    walk(42.35,53.5)
+    walk(38.4,54.51)
+    walk(42.35,53.5)
     walk(22.7,11.5)
     walk(22.7,common)
     walk(head+.6,common)
@@ -439,7 +443,7 @@ test('Finnoonsilta relief stays behind the walking edge and closes the bend at V
   t.after(scene.dispose)
   scene.group.updateMatrixWorld(true)
   const {world,high}=scene.plan
-  for(const [x,z,u,v] of [[20,5.95,20,12],[20,12,59,96]]){
+  for(const [x,z,u,v] of [[20,5.95,20,12],[17.8,13.02,56.8,97.02]]){
     const len=Math.hypot(u-x,v-z)
     const depths:number[]=[]
     for(let i=1;i<40;i++){

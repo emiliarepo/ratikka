@@ -133,3 +133,9 @@ From west-local (22.7, 11.5) on V look toward (62, 95.5) at eye height.
 Reverse the view at the lift bank. Check that the joints of the pale floor
 stop at the guide and the wall meets the ceiling without blocking travel.
 Run the Finnoo west tests for clearance and the round trip at both rates.
+
+The V corridor keeps its pale full-width floor and centre stripe aligned
+with the lobby opening. The owner’s photograph shows the dark paving in
+a separate recess beyond the downlights. Its modelled depth of about
+2.4 m is an estimate. The round-trip test crosses the strip into the
+recess and back at both simulation rates.

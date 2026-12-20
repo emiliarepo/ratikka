@@ -43,9 +43,14 @@ export function createFinnoonsilta(group:Group,west:West){
   const room=finnooRooms(group,release)(west)
   const {mesh,box,board}=room
   const steel=0xa9adaf,dark=0x34363b
-  const seam:Pair[]=[[22.745,11.5],[62.045,95.5]]
-  room.shell(passage,V+roof,[6,8,10],[0,1,15],
-    [...passage.plan.slice(0,2),...seam,...passage.plan.slice(2)])
+  // Keep the full corridor centred on the lift approach. The dark
+  // floor is an additional bay outside the straight ceiling line.
+  const recess:Pair[]=[[17.8,13.02],[56.8,97.02]]
+  room.shell(passage,V+roof,[6,8,10],[0,1,15])
+  const walkingBay:HallFloor={y:V,open:passage.open.map(i=>i+2),plan:[...passage.plan.slice(0,2),...recess,...passage.plan.slice(2)]}
+  const bay=(t:number,w:number,h:number):Point=>[17.8+39*t+2.2*w,V+h,13.02+84*t-1.02*w]
+  mesh.quad(bay(0,0,roof),bay(1,0,roof),bay(1,1,roof),bay(0,1,roof),dark)
+  for(const t of [0,1])mesh.quad(bay(t,0,0),bay(t,1,0),bay(t,1,roof),bay(t,0,roof),dark)
   // The concrete side catches the end of each transverse ceiling light.
   const concrete=(t:number,h:number,inset=0):Point=>[end+(65-end)*t-inset,V+h,11+84*t+inset*.47]
   const bays=31
@@ -77,7 +82,7 @@ export function createFinnoonsilta(group:Group,west:West){
   const finish=rockFinish()
   const rock=new Batch(([a,h,b])=>west.world(a,h,b),finish)
   for(const i of [0,1]){
-    const [x,z]=passage.plan[i],[u,v]=passage.plan[i+1]
+    const [[x,z],[u,v]]=i===1?recess:passage.plan
     const len=Math.hypot(u-x,v-z),nx=(v-z)/len,nz=(x-u)/len
     const columns=Math.ceil(len/.22),rows=20,lamps=Math.round(len/3)
     const point=(j:number,k:number)=>{
@@ -115,15 +120,15 @@ export function createFinnoonsilta(group:Group,west:West){
         }
       }
       if(i===1){
-        const edge=5.28+.32*d/len
-        panel(d-.065,d+.065,2.4,edge,roof-.21,0xfffcf6)
+        const edge=7.7+.32*d/len
+        panel(d-.065,d+.065,2.85,edge,roof-.21,0xfffcf6)
         for(let k=0;k<4;k++){
           const a=(j+k/4)*pitch
-          panel(a+.012,a+pitch/4-.012,2.22,edge,roof-.17,0x53535b)
+          panel(a+.012,a+pitch/4-.012,2.7,edge,roof-.17,0x53535b)
         }
       }
     }
-    panel(.01,len-.01,1.14,2.21,roof-.19,0x18181e)
+    panel(.01,len-.01,1.14,i===1?2.69:2.21,roof-.19,0x18181e)
   }
   release.push(rock.finish(group),()=>finish.dispose())
   room.shell(street,C+roof,[1,2,6,8,10,14,15])
@@ -154,9 +159,8 @@ export function createFinnoonsilta(group:Group,west:West){
     mesh.quad(p(x,z,-.28),p(x,z,.28),p(u,v,.28),p(u,v,-.28),dark)
   }
   strip(V,22.7,wall,22.7,11.5)
-  // Dark paving reaches the rock face. The narrow light strip marks the join.
-  const paving=(x:number,z:number):Point=>[x,V,z]
-  const tile=(t:number,w:number)=>paving(20+39*t+w*(2.7+.3*t),12+84*t-.5*w)
+  strip(V,22.7,11.5,62,95.5)
+  const tile=(t:number,w:number)=>bay(t,w,0)
   for(let j=0;j<160;j++){
     const t=j/160,next=(j+1)/160
     for(let k=0;k<8;k++){
@@ -165,7 +169,6 @@ export function createFinnoonsilta(group:Group,west:West){
       mesh.quad(tile(t,l),tile(next,l),tile(next,r),tile(t,r),0x494848,[shade,shade,shade,shade])
     }
   }
-  mesh.quad(paving(22.7,11.5),paving(62,95.5),paving(...seam[1]),paving(...seam[0]),0xfffbd6)
   strip(V,62,95.5,...lobby)
   function suspended(x:number,y:number,z:number,out:'C'|'return',back:'left'|'change'){
     board(x,y+2.55,z,2,out,4.5)
@@ -201,7 +204,7 @@ export function createFinnoonsilta(group:Group,west:West){
     return Math.abs(y-C)<.24&&z<=v+.25&&z>=v-3.75&&Math.abs(x-u)<1.7
   }
   function floor(from:Point,x:number,z:number){
-    if(Math.abs(from[1]-V)<.24&&z>=wall&&insideFloor(passage,x,z))return V
+    if(Math.abs(from[1]-V)<.24&&z>=wall&&insideFloor(walkingBay,x,z))return V
     if(Math.abs(from[1]-C)>=.24)return
     if(apron(x,z,from[1]))return C
     if(Math.hypot(x-69,z-100)<.53||z<v+.25&&Math.abs(x-u)>1.7)return
