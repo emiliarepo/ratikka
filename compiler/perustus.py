@@ -201,7 +201,7 @@ def extrusion_foot(city, f, shape, base, origin):
     ring = np.asarray(shape.exterior.coords)[:,:2]
     packed = np.rint((ring-origin)*100)*.01+origin
     edges = np.stack((packed[:-1],packed[1:]),axis=1)
-    points,_ = trace(edges)
+    points,owner = trace(edges)
     grade = elevation(city.land.h,points)
     if grade is None or not np.isfinite(grade).all():
         return low
@@ -209,9 +209,20 @@ def extrusion_foot(city, f, shape, base, origin):
     # Limit the extra skirt to one more foundation depth. Larger drops
     # need evidence of a basement rather than another storey of solid wall.
     if (bottom<35 or not 2<=round(low*100)-bottom<=160
-            or city.land.in_water(points).any() or protected(city,shape)
-            or protected_edges(city,sh.linestrings(edges)).any()):
+            or city.land.in_water(points).any() or protected(city,shape,separate_doors=True)):
         return low
+    lines = sh.linestrings(edges)
+    if protected_edges(city,lines).any():
+        return low
+    # Lowering the whole prism must stay underground along every wall
+    # near a mapped door, including both sides of a corner.
+    for node in city.nodes.near(shape,.65):
+        if not node.get('entrance'):
+            continue
+        distance = sh.distance(lines,node.g)
+        if (node.get('entrance') not in ('main','yes') or distance.min()>.35
+                or np.any(grade[distance[owner]<=1.9] < round(low*100)+8)):
+            return low
     city.counts['supportedExtrusions'] += 1
     return (np.floor(bottom)-8)*.01
 
