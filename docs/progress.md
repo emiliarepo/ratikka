@@ -505,3 +505,7 @@ The owner flagged early and late cross-branch trips. Checked the HSL trip labels
 ## 2026-12-20 — Bake memory on a 32 GB Mac
 
 The Matinkylä run reached a 102.8 GiB peak physical footprint before tile output. Preserve full survey detail while reducing temporary geometry. For an isolated raster check, load the 111,612 classified municipal street shapes in their original order in a fresh process, then paint the 9,985 by 19,585 grid. Batches of 8,192 reduced peak footprint from 1,050,641,680 to 614,040,560 bytes. Both byte grids had SHA-256 `e9ff38b79d4f3b3b82264afe7c09c08a0eb686d863b4cdc9c258487a99d9ace7`. Source parsing peaked higher in both runs. Full-bake savings remain unmeasured.
+
+## 2026-12-20 — Kivenlahti offline rail
+
+Prepared the [five-stop extension](metro-kivenlahti-track.md) in both directions. Verified the terminal continuations, 240 door jambs and all six HSL patterns locally. The six focused tests passed with the pinned inputs. The Matinkylä rebuild matched the supplied JSON byte for byte. Platform levels come from the 2012 design and still need as-built confirmation. No selector change, city bake or public release.

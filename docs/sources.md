@@ -66,3 +66,7 @@ height in metres at the projected EPSG:3067 position. The command exits
 with an error for missing sheets, incomplete platform pairs or invalid
 samples. Ground coverage at these points establishes neither rail heights
 nor coverage between stations.
+
+## Kivenlahti rail levels
+
+The [offline supplement](metro-kivenlahti-track.md) reuses the pinned Metro OSM and HSL inputs. The 2012 Länsimetro project plan linked there has SHA-256 `165aca1235e52059b71fe97a0862236622147336e0038bcee6647d89b6d134e4`. Only the five platform design levels enter the compiler. Keep the report, diagrams and photographs outside the game. No redistribution rights assumed.

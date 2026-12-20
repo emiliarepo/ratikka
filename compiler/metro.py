@@ -57,10 +57,18 @@ def require(condition, context):
         raise ValueError(f'Check metro {context}')
 
 
+def running_ways(track, direction):
+    """Include the physical continuation beyond the last passenger stop."""
+    ways = list(track['ways'])
+    if 'terminal_way' in track:
+        ways.insert(len(ways) if direction else 0, track['terminal_way'])
+    return ways
+
+
 def read_osm(path, spec):
     tracks = spec['tracks']
     stations = spec['stations']
-    ids = {w for track in tracks for w in track['ways']}
+    ids = {w for i, track in enumerate(tracks) for w in running_ways(track, i)}
     ids.update(w for station in stations for w in station['platforms'])
     access = [pair for station in stations for pair in station.get('access', [])]
     ids.update(w for _, w in access)
@@ -96,7 +104,7 @@ def read_osm(path, spec):
             start = platforms.index(expected[0])
             require(platforms[start:start+len(expected)] == expected, rid)
         rail = []
-        for w in track['ways']:
+        for w in running_ways(track, direction):
             tunnel = w not in track.get('surface', [])
             require(tags[w]['railway'] == 'subway' and (tags[w].get('tunnel') == 'yes') == tunnel, w)
             require(not rail or rail[-1] == refs[w][0], w)
