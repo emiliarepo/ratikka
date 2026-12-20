@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Group,Raycaster,Vector3} from 'three'
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {gunzipSync} from 'node:zlib'
+import {Ground,hydrate,type Tile} from '../web/core/spatial.js'
+import {Group,ShapeUtils,Vector2,Raycaster,Vector3} from 'three'
+import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {MetroJourney} from '../web/metro/journey.js'
 import {metroService} from '../web/metro/service.js'
-import {kivenlahtiAccess,kivenlahtiRoom} from '../web/metro/kivenlahti/access.js'
+import {fitKivenlahtiStreet,kivenlahtiAccess,kivenlahtiRoom} from '../web/metro/kivenlahti/access.js'
 import {back,banks,cars,front,hall,middle,platform} from '../web/metro/kivenlahti/plan.js'
 import {platformModels} from './fixtures/metro-geometry.mjs'
 import {stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
@@ -13,6 +18,34 @@ import {stationFrame,type Point,type Station} from '../web/metro/stations/frame.
 const station:Station={id:'2000111',fi:'Kivenlahti',sv:'Stensvik',entrances:[],platform:[
   [-17240.9603,-24,1538.8287],[-17160.5792,-24,1579.3117],
   [-17153.0047,-24,1564.8229],[-17233.2615,-24,1524.094]]}
+
+const city=process.env.KIVEN_CITY
+function packedTile(){
+  return hydrate(JSON.parse(gunzipSync(readFileSync(join(city!,'tiles/-90_8.rc'))).toString()))
+}
+
+function streetFixture(){
+  const ring:[number,number][]=[[-17152.886,1614.519],[-17145.859,1622.346],[-17138.208,1631],
+    [-17115.254,1585.456],[-17127.212,1579.452],[-17124.365,1573.808],[-17134.955,1568.479],
+    [-17146.808,1591.99],[-17142.599,1594.108],[-17151.072,1610.93]]
+  const vertex=(i:number,y:number)=>[Math.round((ring[i][0]+17184)*100),y,Math.round((ring[i][1]-1632)*100)]
+  const faces=ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[]).flatMap(f=>f.flatMap(i=>vertex(i,1800)))
+  for(let i=0;i<ring.length;i++){
+    const j=(i+1)%ring.length
+    faces.push(...vertex(i,900),...vertex(i,1800),...vertex(j,1800),...vertex(i,900),...vertex(j,1800),...vertex(j,900))
+  }
+  const id='bw925828083'
+  const tile:Tile={version:1,key:'-90_8',i:-90,k:8,x:-17280,z:1536,factor:1,dim:194,
+    h:new Int16Array(193**2).fill(1013),ground:new Uint8Array(194**2),blocked:new Uint8Array(4657),
+    edgePixels:null,props:[],plants:[],buildings:[{id,rings:[[ring]],tri:new Int16Array(faces)}],walls:[[id,[ring]]]}
+  return tile
+}
+
+function nativeGround(tile:Tile){
+  const ground=new Ground({cells:[tile.key],sea:0,materials:['ground']},{bridges:[],platforms:[],crossings:[]})
+  ground.tiles.set(tile.key,tile)
+  return ground
+}
 
 test('inclination including comb transitions',()=>{
   for(const {run,rise} of banks){
@@ -24,8 +57,16 @@ test('inclination including comb transitions',()=>{
   }
 })
 
-for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz+' Hz',()=>{
-  const high=hz===60,room=kivenlahtiAccess(station,high?'high':'light')
+for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz+' Hz',async()=>{
+  const high=hz===60
+  const fit=await fitKivenlahtiStreet(station,high?'high':'light','kiven-test',city?packedTile():streetFixture())
+  assert.ok(fit.open,fit.reason)
+  const {room,door,tile}=fit
+  const streets=new StreetPortals([door],new Set([station.id]),new Set([door.surfaceKey]))
+  const ground=nativeGround(tile)
+  ground.passageSurface=streets
+  ground.passageContact=(from,x,z)=>streets.pavement(from,x,z)
+  let inside=false,crossings=0
   const {world,walk:{contact}}=room
   const scene=new Group(),frame=stationFrame(station)
   const island=platformModels([station],high?'high':'light',false,[station],new Map([[station.id,[]]]))
@@ -54,7 +95,9 @@ for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz
   room.update(0)
   scene.updateMatrixWorld(true)
   const ray=new Raycaster()
-  const [x,y,z]=world(33,hall,38)
+  const [x,,z]=room.streetPoint(18)
+  const {y,blocked,kind}=ground.surface(x,z)
+  assert.ok(!blocked&&kind!=='metro-access')
   const p={x,y,z,bearing:0,pitch:0},at=():Point=>[p.x,p.y,p.z]
   let ticks=0
   function clear(){
@@ -67,20 +110,27 @@ for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz
     }
   }
   function move(x:number,z:number){
-    const q=stationStep(contact,p,x,z)
-    assert.ok(q,JSON.stringify({p,x,z}))
-    ;[p.x,p.y,p.z]=q
+    const from=at()
+    if(inside){
+      const q=stationStep(contact,p,x,z)
+      assert.ok(q,JSON.stringify({p,x,z}))
+      ;[p.x,p.y,p.z]=q
+    }else assert.ok(ground.move(p,x-p.x,z-p.z),JSON.stringify({p,x,z}))
+    if(!inside)assert.ok(Math.abs(from[1]-p.y)<.05)
+    if(streets.crossing(from,p,!inside,station.id)===door){inside=!inside;crossings++}
     if(++ticks%Math.ceil(hz)===0)clear()
   }
   function walk(u:number,v:number){
-    const [x,,z]=world(u,0,v)
+    walkTo(world(u,0,v))
+  }
+  function walkTo([x,,z]:Point){
     const n=Math.ceil(Math.hypot(x-p.x,z-p.z)*hz/1.65)
     for(let i=n;i>0;i--)move(p.x+(x-p.x)/i,p.z+(z-p.z)/i)
     clear()
   }
   function ride(upper:boolean,lane:number){
     const up=lane>=0,{run,y,rise}=banks[upper?1:0]
-    const approach=(s:number)=>upper?walk(34.5-lane,2+s):walk(s,-5+lane)
+    const approach=(s:number)=>upper?walk(34.5-lane,banks[1].v+s):walk(s,-5+lane)
     approach(up?-.6:run+.6)
     approach(up?.01:run-.01)
     for(let i=0;i<60*hz;i++){
@@ -128,7 +178,22 @@ for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz
     const [x,,z]=world(u,0,v)
     return [x,z]
   }
+  function enter(){
+    walkTo(door.streetStart!)
+    walkTo(room.streetPoint(3))
+    walkTo(room.streetPoint(-3.6))
+    assert.ok(inside)
+  }
+  function exit(){
+    walkTo(room.streetPoint(-3.6))
+    walkTo(room.streetPoint(3))
+    walkTo(door.streetStart!)
+    walkTo(room.streetPoint(18))
+    assert.ok(!inside)
+    assert.equal(p.y,y)
+  }
   for(const lane of [0,1.8]){
+    enter()
     walk(36.3,33)
     ride(true,-1.8)
     walk(28,-2)
@@ -140,9 +205,11 @@ for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz
     walk(29,-2)
     walk(34.5-lane,-2)
     ride(true,lane)
-    walk(33,34)
+    walk(34.5,33)
+    exit()
   }
   for(const v of cars){
+    enter()
     walk(27,32)
     walk(26,v)
     lift(false,v)
@@ -150,8 +217,9 @@ for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz
     walk(-4.8,v)
     lift(true,v)
     walk(27,32)
-    walk(33,38)
+    exit()
   }
+  assert.equal(crossings,8)
   room.dispose()
   island.dispose()
 })
@@ -224,4 +292,77 @@ test('Kivenlahti without a mapped room keeps the east screen closed',()=>{
     assert.ok(new Raycaster(origin,dir,0,.7).intersectObject(island.group,true)[0])
   }
   island.dispose()
+})
+
+test('Kivenlahti rejects missing, stale, steep and obstructed approaches',async()=>{
+  const tile=streetFixture(),reference=kivenlahtiAccess(station,'light')
+  async function closed(input:Tile|undefined,reason:RegExp){
+    const fit=await fitKivenlahtiStreet(station,'light','kiven-test',input)
+    assert.equal(fit.open,false)
+    assert.match(fit.reason,reason)
+    const p=reference.streetPoint(-.45),[x,,z]=reference.streetPoint(-.15)
+    assert.equal(fit.room.walk.contact.floor(p,x,z),undefined)
+    assert.match(fit.room.walk.contact.interaction!(p)?.hint??'',/Street closed/)
+    assert.equal(fit.room.crossing(),undefined)
+    fit.room.dispose()
+  }
+  await closed(undefined,/Missing/)
+  await closed({...tile,buildings:[]},/alignment/)
+  const owner=tile.buildings[0],tri=owner.tri.slice()
+  tri[0]+=20
+  await closed({...tile,buildings:[{...owner,tri}]},/revision/)
+  await closed({...tile,h:tile.h.map(()=>1100)},/level/)
+  const [x,,z]=reference.streetPoint(6)
+  await closed({...tile,walls:[...tile.walls!,['fence',[[[x,z],[x+1,z],[x,z+1]]]]]},/Blocked/)
+  const roof=new Int16Array([[x,z],[x+1,z],[x,z+1]].flatMap(([a,b])=>
+    [Math.round((a+17184)*100),1210,Math.round((b-1632)*100)]))
+  await closed({...tile,buildings:[owner,{id:'roof',rings:[],tri:roof}]},/Obstructed/)
+  reference.dispose()
+})
+
+test('Kivenlahti glazing, lintels and vestibule returns stop the body on both sides',async()=>{
+  const raw=city?packedTile():streetFixture()
+  const fit=await fitKivenlahtiStreet(station,'light','kiven-test',raw)
+  assert.ok(fit.open,fit.reason)
+  const {room,door,tile}=fit
+  const streets=new StreetPortals([door],new Set([station.id]),new Set([door.surfaceKey]))
+  room.group.updateMatrixWorld(true)
+  const [x,,z]=door.threshold.point
+  assert.ok(Math.hypot(x+17145.859,z-1622.346)<.01)
+  const [a,,b]=door.streetStart!
+  assert.ok(Math.hypot(a+17157.24,b-1635.731)<.02)
+  assert.equal(streets.surface(a,b,platform),undefined)
+  assert.equal(streets.surface(a,b,middle),undefined)
+  assert.ok(door.terrainCut(-17280,1536,192))
+  assert.equal(door.terrainCut(0,0,192),'')
+  assert.equal(tile.walls,raw.walls)
+  assert.ok(nativeGround(raw).surface(x,z).blocked)
+  for(const [i,item] of tile.buildings.entries()){
+    if(item.id==='bw925828083'){
+      assert.ok(item.renderTri)
+      assert.equal(item.tri,raw.buildings[i].tri)
+      assert.equal(item.rings,raw.buildings[i].rings)
+    }else assert.equal(item,raw.buildings[i])
+  }
+  for(const level of [middle,platform,hall+.4]){
+    const [x,,z]=room.streetPoint(.1),[u,,v]=room.streetPoint(-.1)
+    const from:Point=[x,level,z]
+    assert.equal(door.contact.floor(from,u,v),undefined)
+    assert.equal(streets.crossing(from,{x:u,y:level,z:v,bearing:0,pitch:0},true,station.id),undefined)
+  }
+  for(const d of [0,-2.5])for(const side of [-1,1]){
+    for(const l of [-2,-1,0,1,2]){
+      const p=room.streetPoint(d+side*.5,l),q=room.streetPoint(d-side*.5,l)
+      assert.equal(door.contact.obstructed(p,q),Math.abs(l)>1.5)
+      for(const h of [.15,1.3,2.1,2.8]){
+        const origin=new Vector3(...p),target=new Vector3(...q)
+        origin.y=target.y=hall+h
+        const ray=new Raycaster(origin,target.sub(origin).normalize(),0,1)
+        assert.equal(!!ray.intersectObject(room.group,true).length,Math.abs(l)>1.5||h>2.55)
+      }
+    }
+    assert.ok(door.contact.obstructed(room.streetPoint(d+.45,side*1.6),room.streetPoint(d-.45,side*.9)))
+    assert.ok(door.contact.obstructed(room.streetPoint(-1,side*2.7),room.streetPoint(-1,side*3.7)))
+  }
+  room.dispose()
 })
