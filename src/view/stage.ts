@@ -410,7 +410,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     (siiliTerrain?.(x,z,size)??'')+streetTerrain.map(d=>d.nearTerrainFragment?.(x,z,size)??'').join('')+
     (hShaft?hShaftTerrainFragment(x,z,size):''):siiliTerrain
   const city=new CityView(scene,meta,paths,horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
-    metro,westCut||portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaWestTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
+    metro,westCut||portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
       (market?.terrainCut(x,z,size)??'')+(keilaCut?.(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):'')+(fFit?keilaFTerrainCut(x,z,size):'')+(aaltoA?aaltoATerrainCut(x,z,size):'')+(bTerrain?.(x,z,size)??'')+(southCut?.(x,z,size)??''):undefined,
     localWestHall&&niitty?[localWestHall.shell,...niitty.underpassShells]:portals?[...new Set(doors.flatMap(d=>d.replaces??[]))]:undefined,
     matinkyla||localCorridor||sourceHertsi||keilaCut||gFit||fFit||bLayout||market||portals&&components.some(d=>d.fitTile)?async tile=>{
@@ -420,7 +420,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const f=fFit?fitKeilaFWallTile(g):g
       const b=localCorridor?.aaltoB.fitTile(f)??f
       const h=localCorridor?localCorridor.hertsi.fitTile(b):sourceHertsi?sourceHertsi.fitTile(b):b
-      const m=matinkyla?matinkyla.fitMatinkylaWestTile(await h):h
+      const m=matinkyla?matinkyla.fitMatinkylaTile(await h):h
       return niitty?niitty.fitNiittykumpuTile(await m):m
     }:undefined,
     portals?.ownsArtwork('1000104','n4435014124')??false,portals?.ownsArtwork('1000104','n3083184147')??false,
@@ -475,7 +475,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     Object.assign(metro,await westernTracks(metro,inner,outer))
   }
   const terrainRooms=localWestHall&&matinkyla&&niitty&&metro?
-    [localWestHall.registeredWestHall(metro.stations,quality,city.ground),matinkyla.westHall(metro.stations,quality),
+    [localWestHall.registeredWestHall(metro.stations,quality,city.ground),matinkyla.matinkylaRoom(metro.stations,quality),
       niitty.westHall(metro.stations,quality,city.ground)]:[]
   const westRooms=westernRide&&west==='kivenlahti'&&metro?[
     ...terrainRooms,
