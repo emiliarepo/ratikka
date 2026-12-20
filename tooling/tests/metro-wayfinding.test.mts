@@ -131,6 +131,7 @@ function platformLabels(station:Station,side:number,at:number,exit:number){
   const printed:{name:string;x:number;y:number}[]=[]
   const arrows:{x:number;y:number;dx:number}[]=[]
   let x=0,y=0,start=0
+  const escalators:number[]=[]
   withStationCanvas(()=>{
     const boards=signs(station,[station])
     boards.face([0,0,0],[6,0,0],.6,boards.ribbon(side,at,exit))
@@ -140,10 +141,21 @@ function platformLabels(station:Station,side:number,at:number,exit:number){
     measureText:name=>({width:17*name.length} as TextMetrics),
     translate(u,v){x=u;y=v},
     moveTo(u){start=u},
+    arc(u,v,r){if(u===38&&v===20&&r===7)escalators.push(x)},
     lineTo(u){if(Math.abs(u-start)>50)arrows.push({x,y,dx:u-start})},
   })()
-  return {printed,arrows}
+  return {printed,arrows,escalators}
 }
+
+test('Niittykumpu directs A and C passengers to the southwest escalators and northeast lifts',()=>{
+  const station:Station={id:'2000105',fi:'Niittykumpu',sv:'Ängskulla',entrances:[],platform:[]}
+  for(const side of [-1,1]){
+    const {printed,escalators}=platformLabels(station,side,42,0)
+    assert.deepEqual(printed.filter(w=>w.name.startsWith('Ulos')).map(w=>w.name),['Ulos A, C','Ulos A, C'])
+    assert.equal(escalators.length,1)
+    assert.ok(side*(escalators[0]-512)>0)
+  }
+})
 
 test('Aalto exit boards point at the same two streets from opposite walls',()=>{
   const station:Station={id:'2000102',fi:'Aalto-yliopisto',sv:'Aalto-universitetet',entrances:[],platform:[]}
