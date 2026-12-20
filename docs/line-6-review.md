@@ -1,6 +1,67 @@
 # Line 6 passenger and road checks
 
-**Line 6 remains Beta.** After the tight-bend correction, the Saturday 11:19 inbound replay served all 21 calls at both 15 and 60 Hz with no persistent road cycle or tram stall. The controller keeps the only physically clear turn available when both paths clip the wider planning margin. The [queue regression](../tooling/tests/queue-exit.test.mts) checks both vehicle orderings and body clearance. Repeat the full matrix and inspect the street approaches before promotion.
+**Line 6 remains Beta.** After the tight-bend correction, the Saturday 11:19 inbound replay served all 21 calls at both 15 and 60 Hz with no persistent road cycle or tram stall. The controller keeps the only physically clear turn available when both paths clip the wider planning margin. The [queue regression](../tooling/tests/queue-exit.test.mts) checks both vehicle orderings and body clearance. Inspect the street approaches and labels before promotion.
+
+## Local review on matin40
+
+Client `9ca4c8f2971e` used the 4,732-cell city for the week of 14 December
+2026. SHA-256 prefixes for paths, traffic, timetable, network and service
+were `5245a8eee029`, `5b5d57aa50fd`, `221cf918a4d1`, `c4fbdb17cef8` and
+`4a20749acba2`. The timetable matched all 676 outbound and 674 inbound
+trips in the feed. All eight origins, eight transfers and four connector
+checks matched the [platform results](#platform-checks).
+
+All eight rides passed all 176 calls without a 30-second tram stall or
+a 45-second road cycle. Saturday's 11:19 inbound tram cleared the earlier
+queue site at both rates. Its delay peaked at H0312 and fell below two
+seconds by H0310. All four outbound rides continued as 8-1 at H0327.
+
+| Published departure | Calls per ride | Longest hold in s, 15 / 60 Hz | Peak delay in s, 15 / 60 Hz |
+| --- | ---: | ---: | ---: |
+| Mon 6-0 11:13 | 23 | 0.00 / 0.00 | 2.43 / 2.39 |
+| Sat 6-0 11:09 | 23 | 0.00 / 0.00 | 1.73 / 1.68 |
+| Mon 6-1 11:09 | 21 | 0.00 / 0.00 | 3.43 / 3.33 |
+| Sat 6-1 11:19 | 21 | 7.53 / 7.57 | 19.20 / 19.13 |
+
+The network scan found no failures or missing spans in 50,533 outbound
+and 49,351 inbound samples. Four of five door probes reached H0807.
+Three reached H0321, H0330, H0320 and H0802. Eight terrain warnings
+clustered at Erottaja, Ylioppilastalo and Päärautatieasema.
+
+Before promotion, inspect every stop from the cab, passenger seat and
+street in both directions at 15 and 60 Hz. Walk the approaches at the
+five flagged platforms. Check rail clearance at the terrain warnings,
+the waterfront and Hämeentie side streets, and the menu and map labels
+together. This review used no rendered frames.
+
+### Traffic protocol for both lines
+
+The [bounded checks](../.agents/skills/verify-traffic-protocol/SKILL.md)
+covered 1,548 cycles, including 336 with no eligible exit. All five
+failure lists were empty. Each of the five mutations produced a witness.
+All nine Python tests and 118 Node tests passed across the runs. The
+Leppävaara and two Fredrikinkatu regressions used the historical fixture
+with paths `baa222724f6d` and traffic `fac36ca1c6cf`. The route replays
+used `matin40` throughout.
+
+### Reproduce the network scan for both lines
+
+The scanner loads client modules beside the city directory. For an
+external bake, set `CITY` to its absolute path and run this after `npm ci`
+from the repository root.
+
+```sh
+(
+  set -eu
+  review=$(mktemp -d)
+  trap 'rm -f "$review"/* && rmdir "$review"' EXIT
+  for entry in "$PWD"/web/*; do
+    [ "${entry##*/}" = city ] || ln -s "$entry" "$review/"
+  done
+  ln -s "$CITY" "$review/city"
+  node qa/network.mjs "$review/city"
+)
+```
 
 ## Before the tight-bend correction
 
