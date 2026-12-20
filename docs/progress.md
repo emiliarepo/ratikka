@@ -883,3 +883,10 @@ section shows the covered ramp width but leaves its floor profile unresolved.
 The fitted hall datum keeps pedestrians below the intact road. Check the
 replacement terrain independently when its bake is complete. Nothing was
 activated, merged or deployed.
+
+### Line 6 leaves Beta locally
+
+The [Saturday replays and street checks](line-6-review.md#line-6-leaves-beta)
+passed on geometry20 at 15 and 60 Hz. The client aligns the old H0807
+berth with 1T. Both cities passed the door and crossing checks. The
+selector and map now list Line 6 without a badge. No city files changed.

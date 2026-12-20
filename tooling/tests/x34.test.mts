@@ -75,9 +75,6 @@ test('X34 landing and boarding on packed city platforms', { skip: !routes }, () 
   const ground = {
     surface: (x: number, z: number, y: number) => levels.at(x, z, y) ?? { kind: 'void', blocked: true, y },
   };
-  let stops = 0,
-    landings = 0,
-    misses = 0;
   for (const route of Object.values(routes)) {
     if (!valmetLine(route.line)) {
       assert.ok(route.line === '12' || route.line === '15', route.key);
@@ -86,24 +83,15 @@ test('X34 landing and boarding on packed city platforms', { skip: !routes }, () 
     for (const [stop, { s, side: doorSide }] of route.stops.entries()) {
       assert.equal(doorSide, 1);
       const t = { s, doorSide, stop, doors: 1, speed: 0 };
-      stops++;
-      let found = 0;
       for (const d of walk.doors) {
         const p = walk.landing(route, t, ground, d.z);
         assert.ok(p, route.key + ' ' + stop);
         const rider = walk.board(route, t, p);
         assert.ok(rider && walk.beside(rider));
-        if (walk.beside(rider) === d) found++;
-        else {
-          misses++;
-          assert.deepEqual([route.key, route.stops[stop].code, d.z], ['6-0', 'H0807', -11.9]);
-        }
+        assert.equal(walk.beside(rider), d, route.key + ' ' + stop + ' door ' + d.z);
       }
-      if (found) landings++;
     }
   }
-  console.log({ stops, landings, alternateDoors: misses });
-  assert.equal(stops, landings);
 });
 
 test('X34 chord, lateral swing and longitudinal overhang at metre intervals', { skip: !routes }, () => {

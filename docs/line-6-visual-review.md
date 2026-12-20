@@ -58,7 +58,7 @@ Repeat after changing the berth or platform and check the opposite stop H0808.
 Line 6 now uses the same crossing-safe berth as 1T at H0807, seven metres
 earlier at 1,304.667 m. A replay with the corrected positions in memory
 cleared all 225 doors per vehicle for Valmet and X34. The original matin40
-files still reproduce the overrun. Repeat the visual check after baking.
+files still reproduce the overrun. The [geometry20 check](line-6-review.md#line-6-leaves-beta) covers the client correction. Repeat it after baking.
 
 ## Packed access check
 
@@ -69,7 +69,7 @@ and run the [focused test](../tooling/qa/line-6-access.mts) from the repository 
 node qa/line-6-access.mjs "$CITY"
 ```
 
-Record the printed `paths.rc` SHA-256 and expect 34 passes. The original
+Record the printed `paths.rc` SHA-256 and expect 34 passes. Before the client correction, the original
 matin40 file `5245a8eee029` passed 29. The old H0807 berth and both cars'
 front doors at 15 and 60 Hz account for all five failures. A temporary copy
 `820beb6884f8` passed all 34 after recalculating only the 6-0 H0807 stop

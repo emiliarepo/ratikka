@@ -26,7 +26,7 @@ RATIKKA uses HSL timetables, municipal building surveys, laser scans and OpenStr
 
 ## Routes in the browser edition
 
-- **Trams** run on lines 1–13 and 15. On weekends choose 1T and 5T in place of 1 and 5. Lines 1, 1T, 4, 6, 9 and 10 are playable in Beta. The [route guide](docs/roadmap.md#regular-routes-and-scenery) lists endpoints and areas still being detailed.
+- **Trams** run on lines 1–13 and 15. On weekends choose 1T and 5T in place of 1 and 5. Lines 1, 1T, 4, 9 and 10 are playable in Beta. The [route guide](docs/roadmap.md#regular-routes-and-scenery) lists endpoints and areas still being detailed.
 - **[Metro](docs/metro.md)** covers 16 stations between Tapiola and Itäkeskus on M1 and M2, both in Beta. The timetable includes M100, M200 and M300 trains. A train can display a destination beyond the playable section. Use the planner to check your trip and marked entrances to reach the street. Some doors, lifts and shopping passages are still closed.
 - The [western extension](docs/metro-kivenlahti-track.md) through Matinkylä to Kivenlahti is being tested locally. It is not in the public route selector.
 
