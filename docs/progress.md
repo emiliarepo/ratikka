@@ -532,6 +532,10 @@ Run `python -m qa.support_delta OLD_CITY OLD_REPORT NEW_CITY NEW_REPORT` with th
 
 Of the 14 new or larger gaps on shared tiles, eight had different surveyed wall edges and four had higher extrusion bases. Terrain alone explained two increases, 0.63 cm at `bw110001929` and 1.88 cm at `bw322040223`. At Urho Kekkosen katu 2 the finer survey exposed an 11 cm gap over unchanged ground. The replay does not establish whether the wall or ground needs correction.
 
+### Niittykumpu ticket hall
+
+The [A and C routes](metro-niittykumpu-access.md) passed eight standalone tests with the expanded local city. The checks cover both walking directions at 15 and 60 Hz, lift and escalator clearance and the two outside walking points. The mall walls still block the mapped doors. Intermediate heights are estimates. B needs a verified underpass grade before it opens.
+
 ### Offline Metro neighbourhoods
 
 Run `python -m qa.metro_neighbourhoods CITY --supplement /tmp/matinkyla21.json --west-access /tmp/west-access.json --trunk .local/geometry20/metro.rc` after generating the [western door inventory](metro-west-access.md). Without the inventory, the supplement supplies only platform centres. The audit reads all tiles from CITY. Reference entrances never count as installed. Check `tileCoverageComplete` for the requested rings and `withoutEntrancePoints` for stations checked only at the platform.
