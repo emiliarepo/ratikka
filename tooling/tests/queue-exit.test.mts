@@ -150,3 +150,32 @@ for(const hz of [15,60])for(const through of [true,false]){
     assert.ok(rows.every(a=>Math.hypot(a.x,a.z)>30),'all drivers clear the junction')
   })
 }
+
+// Opposite turns on ways 36732496 and 76040740. The first car holds
+// the bus briefly. Its follower must leave room for the bus's nose.
+const innerBend=street([
+  [-70.95,-24.38],[-35.2,-11.69],[-10.93,-3.08],[-1.01,.53],[-.35,.85],[.19,1.27],
+  [.62,1.77],[.94,2.35],[1.18,3],[1.41,4.08],[1.52,5.24],[1.56,6.32],[1.58,8.49],
+  [1.62,9.29],[2.42,21.64],[6,200]
+],0,4.2)
+const outerBend=street([
+  [5.73,25.44],[4.4,5.1],[4.33,4.3],[4.21,3.52],[3.95,2.37],[3.58,1.28],[3.26,.59],
+  [3.08,.28],[2.89,-.04],[2.45,-.63],[1.95,-1.16],[1.38,-1.63],[1.06,-1.83],
+  [.74,-2.02],[.03,-2.34],[-9.9,-5.95],[-34.18,-14.56],[-200,-73]
+],0,4.2)
+for(const hz of [15,60])test('an opposing queue leaves the bus room to turn at '+hz+' Hz',()=>{
+  for(const busFirst of [true,false]){
+    const modes={bus:[innerBend],car:[outerBend]}
+    const sim=createTraffic({version:1,modes},{surface:()=>null},{},[
+      {id:busFirst?1:2,kind:'bus',edge:0,s:70.207,speed:0},
+      {id:busFirst?2:1,kind:'car',edge:0,s:14.569,speed:0},
+      {id:3,kind:'car',edge:0,s:30,speed:2}
+    ])
+    for(let i=0;i<20*hz;i++){
+      sim.advance(1/hz,[])
+      checkBodies(sim,3)
+    }
+    const rows=sim.inspect({x:0,z:0},Infinity)
+    assert.ok(rows.every(a=>Math.hypot(a.x,a.z)>30),JSON.stringify(rows))
+  }
+})
