@@ -11,7 +11,7 @@ interface Frame extends Viewport {dpr:number}
 interface AtlasData {
   bounds:Bounds
   sea:XY[][]
-  layers:Record<string,[number,XY[],string|null][]>
+  layers:Record<string,[number|`hsy:${string}`,XY[],string|null][]>
   names:[number,string,number,number,string][]
   relief:{bounds:Bounds;png:string}
   platforms:{points:number[][];width:number}[]
@@ -27,7 +27,10 @@ export function assertAtlas(raw:unknown):asserts raw is AtlasData{
   for(const [key,ways] of Object.entries(raw.layers)){
     if(key in Object.prototype||!list(ways))throw Error('Invalid layer '+key)
     for(const way of ways){
-      if(!list(way)||!finite(way[0])||!path(way[1])||!(way[2]===null||typeof way[2]==='string'))
+      if(!list(way))throw Error('Invalid way in '+key)
+      const id=way[0]
+      const municipal=key==='green'&&typeof id==='string'&&/^hsy:\S+$/.test(id)
+      if((!finite(id)&&!municipal)||!path(way[1])||!(way[2]===null||typeof way[2]==='string'))
         throw Error('Invalid way in '+key)
     }
   }
