@@ -46,11 +46,12 @@ On touchscreens use the movement pad and drag elsewhere to look around. If a tri
 Install Node.js 20 or newer with npm and Python 3.11 or newer. From the repository root, run
 
 ```sh
+export RATIKKA_LINES=12,13,11
 python3 scripts/setup.py
 npm start
 ```
 
-Open [the local game](http://127.0.0.1:8123). Setup creates a Python environment, installs dependencies, downloads source data and compiles a local city. Allow several GB of disk space. The default build covers a smaller area than the browser edition. Read [rebuilding](docs/rebuilding.md) and [expanded terrain](docs/extent.md) before choosing a larger build. Keep experiments in a separate output directory to avoid overwriting a working city.
+Open [the local game](http://127.0.0.1:8123). Setup creates a Python environment, installs dependencies, downloads source data and compiles a local city. Allow several GB of disk space. This three-line build avoids the additional pinned surveys required by the default central build. Keep the same line profile for later rebuilds. Read [rebuilding](docs/rebuilding.md) and [expanded terrain](docs/extent.md) before choosing a larger build. Keep experiments in a separate output directory to avoid overwriting a working city.
 
 For client changes, run `npm run build && npm run typecheck`. With a prepared city you can also build the [macOS app](native/macos/build.sh) or try the [Windows and Linux packages](docs/desktop.md).
 
