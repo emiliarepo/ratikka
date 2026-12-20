@@ -273,21 +273,49 @@ entrance buildings remain missing.
 
 ### Lentoasema and Aviapolis
 
-Both July 2026 maps put P on 1 and I on 2 at a shared central island.
-Lentoasema has a terminal entrance and a Tietotie entrance. Aviapolis
-connects to Tikkurilantie and Aviabulevardi. Use the diagrams above
-for the different lift, stair and escalator arrangements at each end.
-See [VR’s airport view](https://www.vr.fi/en/railway-stations-and-routes/helsinki-airport),
-[the 2026 platform photograph](https://commons.wikimedia.org/wiki/File:Helsinki_Airport_railway_station_platform_(Lentoasema,_Vantaa,_Finland)_Jun_4,_2026.jpg)
-and [PES Architects’ station photographs](https://www.pesark.com/keharata.html).
+On 21 December 2026 I checked both [HSL station diagrams](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat)
+again. The July 2026 [Aviapolis](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/aviapolis_700x1000_07_2026.pdf)
+and [Lentoasema](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/lentoasema_700x1000_07_2026.pdf)
+files match the hashes above. P uses track 1 and I uses track 2 on each island.
 
-Both local halls have a ribbed vault, continuous lights and numbered
-signs. The [fitted levels](sources.md#airport-tunnel-and-island-heights)
-are provisional. The individual bores use estimated clearances. The
-vertical circulation, information centres, artwork, street exits and
-link to the terminal remain missing. Neither interchange has an
-accessible end-to-end journey yet.
+The [PES Architects photographs](https://www.pesark.com/keharata.html)
+show the Aviapolis pavilions and ochre red escalator wells in views 3 to 13.
+Views 14 to 22 show the airport rock walls, blue wells and Tietotie glazing.
+[Finavia](https://www.finavia.fi/en/newsroom/2021/renewed-helsinki-airport-finavia-open-spectacular-terminal-1-december)
+dates the new travel centre to December 2021. The HSL diagram takes precedence
+over older photographs of the airport approach. All finishes and wall art are
+procedural. No photographs are in the client.
 
+The [access plan](../src/rata/airport-plan.ts) follows OpenStreetMap in the
+local EPSG:3879 frame. At Aviapolis, ways 462123857 and 462128913 trace the
+corridors. The inclined cars follow the banks beside 462123855 and 462128907.
+The pavilions replace buildings 275038602 and 275038601. At Lentoasema the
+two upper flights follow 1006424517 and 1006424516. Tietotie has four
+switchback flights within the entrance of building 355761291. The short,
+overlapping OSM step lines there do not give credible runs for the rise, so
+the landing spacing is estimated. The [fitted levels](sources.md#airport-tunnel-and-island-heights)
+remain provisional. The model uses two moving lanes per bank and one vertical
+car per lift bank. It does not reproduce every parallel machine.
+
+The terminal link follows way 1006424521 through the travel centre to door
+9310842905. Two bounded openings in shell `br18943528` preserve the terminal
+above the passage. Recheck the shell hash on tile `5_-86` after refreshing
+the regional source.
+
+Run `python -m qa.airport_stations CANDIDATE` with the regional candidate
+directory containing `city`, `trunk` and the four Metro manifests. The check
+prepares Line 12 in both directions. At each I and P call it checks the
+six door landings, alights, walks up the escalators, steps beyond the street
+threshold, returns by lift, rides back up, walks down and boards a scheduled
+train. It repeats at 15 and 60 Hz. The walk uses swept ground moves between
+waypoints. Lift clocks and escalator carry run at the selected step rate.
+The script saves platform, bank, hall and entrance views in
+`.local/captures/airport`.
+
+Recheck the roof joins, side entrances, pavilion glazing and wall art against
+recent photographs before calling these stations complete. No independent
+measurements confirm the transfer levels, the width of the terminal openings
+or the switchback landings.
 
 ### Main line access checks, 21 December 2026
 

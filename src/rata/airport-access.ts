@@ -86,6 +86,8 @@ export function airportAccess(root:Group,structures:Batch[]){
       if(i===0){
         openings.push(w,landing(p,0,7.6,-4,4,true))
         platformBoard(root,m,p,0,2.95,-.35,'↑',name,sv)
+        const liftSide=name==='Aviabulevardi'||name==='Tietotie'?-1:1
+        platformBoard(root,m,p,liftSide*3.86,3.2,1.6,'↕','Hissi','Hiss · Lift')
         platformBoard(root,m,p,0,p.rise+2.87,p.length+.32,'↓','Raiteet 1–2','Spår · Tracks')
       }else if(i===1){
         landing(p,-8,0,-6,avi?7:6,false)
@@ -109,6 +111,20 @@ export function airportAccess(root:Group,structures:Batch[]){
           }
           platformBoard(root,m,q,0,3.41,7,'↑','Terminaali','Terminal · Bussit')
           platformBoard(root,m,q,0,3.41,24,'↓','Junat','Tåg · Trains')
+          const lobby=run(street[2],street[3])
+          m.axis(lobby,0,2.52,-5.7,12,5.08,.24,0xb7aa93)
+          m.axis(lobby,0,5.03,-2.86,12,.21,5.8,0xdbd6c6)
+          m.axis(lobby,0,-.08,-2.86,12,.16,5.8,0xc4c3b9)
+          for(let j=-11;j<=11;j++){
+            m.axis(lobby,j*.5,2.49,-5.53,.1,4.99,.16,0x8e6947)
+          }
+          m.axis(lobby,0,2.56,-5.31,7.23,1.52,.26,0x1e2d41)
+          platformBoard(root,m,lobby,0,2.56,-5.12,'←','Junat','Tåg · Trains')
+          const door=run(street[3],street[4])
+          for(const r of [-2.56,2.56])m.axis(door,r,1.71,0,.24,3.42,.51,steel)
+          m.axis(door,0,3.45,0,5.34,.26,.56,steel)
+          m.axis(door,0,4.42,1.31,7.7,.18,3.5,0xc3b194)
+          platformBoard(root,m,door,0,3.87,.36,'J','Terminaali','Terminal · Junat')
         }
       }else if(i>0){
         const next=flights[i],r=across(p,next.x,next.z)
@@ -131,7 +147,7 @@ export function airportAccess(root:Group,structures:Batch[]){
           m.beam(xyz(p,r*.63,h-.15),xyz(p,r*.63,p.rise+h-.15,len),.14,.08,light)
           if(len<7)continue
           const a=i===1?3:2.5,b=len-2.5
-          if(outside)m.beam(xyz(p,r,h/2,a),xyz(p,r,p.rise+h/2,b),.15,h,outside?0x73949e:0x949390)
+          if(outside)m.beam(xyz(p,r,h/2,a),xyz(p,r,p.rise+h/2,b),.15,h,0x73949e)
           m.beam(xyz(p,r-side*.1,1,a),xyz(p,r-side*.1,p.rise+1,b),.1,.18,accent)
           for(let s=a;s<=b;s+=1.75){
             m.axis(p,r,h/2+p.rise*s/len,s,.24,h,.095,outside?ink:steel)

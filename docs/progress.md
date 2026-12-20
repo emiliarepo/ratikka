@@ -1228,3 +1228,14 @@ access. All 12 station replays passed with the timetable held during walks.
 Filtered plants at the new entrances and ramp edges, then inspected both
 Louhela signs and the Myyrmäki west ramp in WebGL. The earlier full I/P
 boarding replay passed both directions before these west Vantaa updates.
+
+
+### Lentoasema and Aviapolis · local regional candidate
+
+Connected both ends of each island to the street, including the terminal
+travel centre. The [airport station checks](ring-stations.md#lentoasema-and-aviapolis)
+cover scheduled I and P alighting and boarding, escalators and lifts at
+15 and 60 Hz. All 16 round trips passed, along with both Line 12 starts,
+40 lift rides and 48 belt checks. Recheck the pavilion and hall joins and
+the estimated dimensions against field evidence. No activation, city bake
+or public release.

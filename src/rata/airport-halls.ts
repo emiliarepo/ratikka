@@ -1,7 +1,9 @@
 import type {Group} from 'three'
+import type {Tile} from '../core/spatial.js'
+import {cutStreetShell} from '../metro/access/shell-opening.js'
 import {xyz,type Batch,type Point} from '../view/mesh.js'
 import {platformBoard} from './platform-boards.js'
-import {end,run,type Run} from './airport-plan.js'
+import {end,entrances,run,type Run} from './airport-plan.js'
 
 const steel=0x455158,white=0xe7e6dd,light=0xfffaeb
 export function pavilion(root:Group,m:Batch,glass:Batch,upper:Run,name:string,street:Point[]){
@@ -59,22 +61,24 @@ export function enclose(m:Batch,walks:Walk[],accent:number){
     m.stripe(p,{...p,x,y,z},left,right,3.62,white)
     function edge(a:Point,b:Point){
       const q=run(a,b),n=Math.ceil(q.length/.25)
+      const center=xyz(p,(left+right)/2,0,p.length/2)
+      const outward=Math.sign((q.x-center[0])*(-q.tz)+(q.z-center[2])*q.tx)
       let start=0
       for(let i=0;i<=n;i++){
-        const [u,h,v]=xyz(q,0,0,(i+.5)*q.length/n)
+        const [u,h,v]=xyz(q,outward*.035,0,(i+.5)*q.length/n)
         const gap=i===n||walks.some(other=>{
           if(other===w)return false
           const t=other.axis,s=(u-t.x)*t.tx+(v-t.z)*t.tz,r=(v-t.z)*t.tx-(u-t.x)*t.tz
-          return s>=-.12&&s<=t.length+.12&&r>=other.left-.12&&r<=other.right+.12&&
+          return s>=-.005&&s<=t.length+.005&&r>=other.left-.005&&r<=other.right+.005&&
             Math.abs(h-t.y-t.rise*s/t.length)<(other.steps?3.5:.55)
         })
         if(!gap)continue
         if(start<i){
           const length=(i-start)*q.length/n,mid=(i+start)*q.length/(2*n)
-          m.axis(q,0,1.8,mid,.13,3.66,length+.025,0xa7a6a2)
-          m.axis(q,0,.35,mid,.16,.7,length+.025,steel)
-          m.axis(q,0,2.58,mid,.17,.13,length+.025,accent)
-          m.axis(q,0,3.33,mid,.17,.09,length+.025,light)
+          m.axis(q,0,1.8,mid,.13,3.66,length+.08,0xa7a6a2)
+          m.axis(q,0,.35,mid,.16,.7,length+.08,steel)
+          m.axis(q,0,2.58,mid,.17,.13,length+.08,accent)
+          m.axis(q,0,3.33,mid,.17,.09,length+.08,light)
         }
         start=i+1
       }
@@ -83,4 +87,21 @@ export function enclose(m:Batch,walks:Walk[],accent:number){
     edge(xyz(p,left),xyz(p,right))
     edge(end(p,left),end(p,right))
   }
+}
+
+// OSM way 1006424521 crosses the terminal facade twice, at the rail link
+// and again at the sliding doors to the bus forecourt.
+export function fitTerminal(tile:Tile){
+  if(tile.key!=='5_-86')return
+  const street=entrances.find(e=>e.name==='Lentoasema')!.street
+  const prisms=[1,2].map(i=>{
+    const p=run(street[i],street[i+1]),half=i===1?5.84:2.6
+    const vertices=[[-half,-1],[half,-1],[half,p.length+1.6],[-half,p.length+1.6]].map(([r,s])=>{
+      const [x,,z]=xyz(p,r,0,s)
+      return [x,z] as const
+    })
+    return {vertices,y:[48.85,i===1?54.3:52.55] as const}
+  })
+  return cutStreetShell(tile,{owner:'br18943528',tile:tile.key,sourceFaces:1034,
+    sourceSha256:'053e32d24a4de2efa8b8ec0b91c28fda24e7674f940bdaad517f7414b5538743',prisms})
 }

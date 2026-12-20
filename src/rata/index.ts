@@ -7,6 +7,7 @@ import {stationLifts} from './station-lifts.js'
 import {westVantaa} from './west-vantaa.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
 import {dixi,dixiData,type Dixi} from './dixi.js'
+import {fitTerminal} from './airport-halls.js'
 import {airportTunnel,type AirportTunnel} from './airport.js'
 import {kivisto} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
@@ -497,7 +498,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     gravel.dispose()
     mat.dispose()
   }
-  return {group:root,update,surface,dispose,shells,roofs,keepPlant:car.keepPlant,terrainCut:data.dixi||data.myyrmaki||car.roofs.length||cave||covers||mouths||eastern.roofs.length||eastern.lifts.length?terrainCut:undefined,
+  return {group:root,update,surface,dispose,shells,roofs,fitTerminal:mouths?fitTerminal:undefined,keepPlant:car.keepPlant,terrainCut:data.dixi||data.myyrmaki||car.roofs.length||cave||covers||mouths||eastern.roofs.length||eastern.lifts.length?terrainCut:undefined,
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
     contact(from:Point,x:number,z:number){return mouths?.contact(from,x,z)??car.contact(from,x,z)},
     advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt)},

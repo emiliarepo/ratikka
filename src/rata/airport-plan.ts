@@ -34,7 +34,7 @@ function airport(terminal:boolean):Entrance{
     const last=run([1230.2,33,-16350.4],[1261,49.5,-16378])
     return {station:'Lentoasema',name:'Lentoasema',sv:'Flygplatsen · Airport',platform,
       hall:[end(platform),[1304,16.3,-16341],[1292.7,16.3,-16344.7],xyz(first,0,0,-3.6)],
-      flights:[first,last],street:[end(last),[1264,49.5,-16381],[1240,49.26,-16406],[1229.5,49.24,-16394],[1224,49.21,-16388]],
+      flights:[first,last],street:[end(last),[1264,49.5,-16381],[1229.5,49.09,-16418.6],[1217.1,49.09,-16407.3],[1212.2,49.09,-16402.8]],
       shells:['1005656122','1006102638']}
   }
   const first=run([1238.3,16.3,-15997.8],[1224,24.15,-16013.5])

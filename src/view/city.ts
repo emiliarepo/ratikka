@@ -397,7 +397,9 @@ export class CityView {
       const bytes=this.regionalTrunk?undefined:this.scopedTileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
       const task=(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key)).then(async raw=>{
         const tile=fitEastTile(raw,this.regionalTrunk??this.eastAtlas)
-        const fitted=this.fitStreetTile?await this.fitStreetTile(tile):tile
+        const street=this.fitStreetTile?await this.fitStreetTile(tile):tile
+        const terminal=this.rata?.fitTerminal?.(street)
+        const fitted=terminal?await terminal:street
         const roofs=this.rata?.roofs
         if(roofs&&fitted.walls?.some(([id])=>roofs.has(id))){
           fitted.walls=fitted.walls.filter(([id])=>!roofs.has(id))
