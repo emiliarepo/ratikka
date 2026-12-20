@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {packedEntrances} from '../qa/metro-matinkyla-entrances.mjs'
+import {checkedCrossings,packedEntrances} from '../qa/metro-matinkyla-entrances.mjs'
 import {decodeTile,probe} from '../qa/metro-matinkyla-guards.mjs'
 import {Ground,cellKey} from '../web/core/spatial.js'
 import {westHall as matinkyla,fitMatinkylaWestTile} from '../web/metro/matinkyla/room.js'
@@ -32,11 +32,26 @@ test('offline records pair each mapped door with its own outward street handoff'
   }
 })
 
+test('street handoffs tolerate reordering and reject lost, duplicated or shifted points',()=>{
+  const data=packedEntrances()
+  data.points.reverse()
+  data.stations.reverse()
+  assert.deepEqual(checkedCrossings(data),checkedCrossings(packedEntrances()))
+  const removed=data.points.pop()!
+  assert.throws(()=>checkedCrossings(data),assert.AssertionError)
+  data.points.push(data.points[0])
+  assert.throws(()=>checkedCrossings(data),assert.AssertionError)
+  data.points.pop()
+  data.points.push({...removed,x:removed.x+.1})
+  assert.throws(()=>checkedCrossings(data),assert.AssertionError)
+})
+
 const root=process.env.MATINKYLA_HERTSI_CANDIDATE
 test('six packed crossings match the halls and clear both city encodings',{skip:!root},async t=>{
   const bytes=readFileSync(root+'/matinkyla.json')
   const {stations}=await westernTracks(await archivedTrunk(),Uint8Array.from(bytes).buffer)
-  const data=packedEntrances()
+  const data=JSON.parse(JSON.stringify(packedEntrances())) as ReturnType<typeof packedEntrances>
+  assert.equal(checkedCrossings(data).length,6)
   assert.deepEqual(stations.slice(0,3).map(s=>[s.id,s.entrances]),data.stations.map(s=>[s.id,[]]))
   const raw=(process.env.METRO_LOCAL??'.local')+'/matin40',compact=root+'/city'
   const ground=new Ground(JSON.parse(readFileSync(compact+'/city.json','utf8')),

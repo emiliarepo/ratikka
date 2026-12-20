@@ -60,3 +60,20 @@ The replay steers with forward and lateral input between landmarks. It uses W an
 **Fit and limits.** On tiles `-48_-3` and `-49_-3`, shell `bw396699873` blocks the two OSM door centres. Ground at A (−9205.993, −557.193) measures 3.688 m and B (−9234.830, −558.370) measures 3.716 m. Both samples one metre outward are clear. A short sill joins the estimated 3.74 m hall to paving before the 1.24 m outward crossing plane. The platform is at −20 m. Way 489592921 runs from (−9225.58, −537.25) to (−9187.58, −536.70). Its three moving lanes use a shared height profile. The two lift centres follow the mapped nodes and the hall follows ways 489592922–925. The through-car orientation, widths, headroom, escalator directions and lift travel times are estimates.
 
 The [operator angles](metro-station-references.md#urheilupuisto--idrottsparken) guide the projecting patterned glass, blue walls and lift pair. Compare the [lower landing](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/25719043508_083d3ba9fb_o.jpg) and [reverse platform view](https://hkp.fi/wp-content/uploads/2015/03/190123_Jousenpuistonkatu_2_003.jpg). The façade, pavement, ticket equipment, lower concourse and tunnel transitions still need closer comparison. The baked plaza shows grass between paths. No C link or public activation is included.
+
+### Offline entrance records
+
+After building, export the six implemented entrances and check the saved
+file against the client by station and door ID.
+
+```sh
+node qa/metro-matinkyla-entrances.mjs > .local/west-doors.json
+node qa/metro-matinkyla-entrances.mjs .local/west-doors.json
+MATINKYLA_HERTSI_CANDIDATE=/tmp/ratikka-hertsi46 node --test tests/metro-matinkyla-entrances.test.mjs
+```
+
+The crossing test uses the local geometry20 archive and matin40 bake.
+The records cover Urheilupuisto A/B, Niittykumpu A/C and Matinkylä D/E.
+The terrain audit checks the same street points. It still reports three
+stations with empty entrances in the track supplement. Registering the
+records twice would conflict with the halls that install their own doors.

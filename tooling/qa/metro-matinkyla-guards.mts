@@ -17,9 +17,8 @@ import {activateReleasedEast,eastAccess} from '../web/metro/east-access/contract
 import {releasedMetroFiles,verifyMetroCompanion} from '../web/metro/east-access/release.js'
 import {readReleasedTrench} from '../web/metro/east/itis-trench-receipt.js'
 import {dStudyCut} from '../web/metro/itakeskus/d-study-cut.js'
-import {westDoors} from '../web/metro/matinkyla/west.js'
+import {checkedCrossings,packedEntrances} from './metro-matinkyla-entrances.mjs'
 import {fitMatinkylaWestTile} from '../web/metro/matinkyla/west-openings.js'
-import {niittykumpuDoors} from '../web/metro/niittykumpu/access.js'
 import {fitNiittykumpuTile} from '../web/metro/niittykumpu/openings.js'
 import {westernTracks} from '../web/metro/west-extension.js'
 
@@ -102,15 +101,12 @@ function meshChanges(before:Tile,after:Tile,cells:Set<string>,candidate:(key:str
 }
 
 async function westernThresholds(candidate:(key:string)=>Tile){
-  // Urheilupuisto hands off 1.24 m beyond the mapped wall in west/urheilupuisto.ts.
-  const doors=[
-    {kind:'handoff',station:'2000104',label:'A',x:-9205.993+1.24,y:3.74,z:-557.193},
-    {kind:'handoff',station:'2000104',label:'B',x:-9234.83-1.24,y:3.74,z:-558.37},
-    ...[...niittykumpuDoors,...westDoors].flatMap(({entrance,point})=>[
-      {kind:'door',station:point.station,label:entrance.label,x:entrance.x,y:entrance.y,z:entrance.z},
-      {kind:'handoff',station:point.station,label:point.label,x:point.x,y:point.y,z:point.z},
-    ]),
-  ]
+  const doors=checkedCrossings(packedEntrances()).flatMap(({entrance,point})=>{
+    const handoff={kind:'handoff',station:point.station,label:point.label,x:point.x,y:point.y,z:point.z}
+    // Urheilupuisto hands off outside the wall. Only the other halls cut the street tile.
+    if(point.station==='2000104')return [handoff]
+    return [{kind:'door',station:point.station,label:entrance.label,x:entrance.x,y:entrance.y,z:entrance.z},handoff]
+  })
   return Promise.all(doors.map(async door=>{
     const {x,z}=door,key=cellKey(x,z),tile=candidate(key)
     const fitted=await fitMatinkylaWestTile(await fitNiittykumpuTile(tile))
