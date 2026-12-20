@@ -1,18 +1,12 @@
 # Eiran sairaala • Laivurinkatu 29
 
-14 December 2026, local scratch build. The owner asked for distinctive architecture on the newly activated lines 2 and 3. This site belongs to the line 3 bend. Acceptance here covers both direction views through the cab and passenger window, the street entrances, the silhouette above nearby roofs, night lighting, paving and the alley passage. Southern city integration and release checks remain with the integration lead.
+The 14 December 2026 review covered distinctive architecture on lines 2 and 3. This site belongs to the line 3 bend. Check both directions from the cab and passenger window. Inspect the street entrances, the silhouette above nearby roofs, night lighting, paving and the alley passage.
 
 ## Integration
 
-- Use [createEira](../src/landmarks/eira/index.ts) and its exported `replacedIds` in the landmark collection and generic building filter. The only replacement is `b744793`. Keep the separate extension `b750684` and the municipal wall data. All coordinates are already in the game frame.
-- Add the returned `group` to the scene and pass the scalar `ctx.night` to `update`. Call `dispose()` on removal. This detaches the group and releases all four geometries and materials. The garden walls, gate, entry stair and planters use `blocks(x,z)`. Include this in the flat barrier query. The seven steps are decorative, with collision at their outer edge. No interior is accessible.
-- In `compiler/walls.py`, inside `building_walls` before `compile_walls`, apply the [ground-floor correction](../compiler/eira.py) to the registry polygon. The scratch copy leaves all shared call sites unchanged.
+The [southern landmark layer](../src/landmarks/south.ts) loads [Eira](../src/landmarks/eira/index.ts) around (−248, 1347) and updates its lighting with the night fraction. It replaces only `b744793`. The extension `b750684` stays in the city. The garden walls, gate, entry stair and planters block walkers on the ground even when the mesh is unloaded. The check skips separate decks above the site. The seven steps are decorative, with collision at their outer edge. No interior is accessible.
 
-```python
-from .eira import HOSPITAL, hospital_base
-if HOSPITAL in city.buildings.by_id:
-    overrides[HOSPITAL] = outlines(hospital_base(city.buildings.by_id[HOSPITAL].g))
-```
+[The wall compiler](../compiler/walls.py) applies the [hospital footprint correction](../compiler/eira.py) before compiling the wall rings.
 
 Huvilakuja runs below a first-floor corridor. Both the registry and the 142-triangle LoD2 solid occupy the alley at (−219, 1330). The override clips the elevated span at the hospital abutment, from (−221.879, 1328.114) to (−220.31, 1335.18). Raw floor projection measured 704.22 m², registry 693.83 m² and corrected ground floor 658.06 m². Check the coarse placement mask and the playable walking surface separately after baking. The photograph shows a passage and the measured terrain continues beneath it. The aperture and arch profile are inferred.
 
@@ -49,15 +43,17 @@ Local input SHA-256 values for repeatability
 npm run build
 npm run typecheck
 node --test tests/eira.test.mjs
-.venv/bin/python qa/eira_access.py
-.venv/bin/python qa/eira.py
-.venv/bin/python qa/eira.py cab0 cab1 seat0 seat1 entrance corner night
+node --test tests/landmark-replacements.test.mjs
 ```
 
-The [WebGL fixture](../qa/eira.py) accepts camera names or renders all 13 into the ignored .local/captures/eira folder. It samples a 196 m square of real terrain, street classes and adjacent LoD2 buildings. The four moving views use the game's Route, articulated tram, makeCar and cameraInCar. Each advances seven poses at 0.5 m intervals, 7.5 m/s and 15 Hz. The stop label, clock and speeds are fixture inputs. The local track elevation uses a smoothed DEM estimate. The static views include east, west, gate, alley, yard and above. Corner eye (−267, 10.8, 1309) looks towards (−239, 16.3, 1335), vertical FOV 42°. Entrance eye (−253, 10.4, 1351) looks towards (−244, 12.37, 1348), FOV 57°. Exact vehicle positions, look offsets and all other cameras are in CAMS.
+With a prepared city, walk both pavements and Huvilakuja and check the entrance and corner views below. The Node tests do not sample the packed terrain.
 
-Inspected on Chromium 160 with ANGLE Metal, Apple M1 Max, 1024 × 640. Four single-material draws in the ordinary colour pass, 16,332 triangles, one shadow caster. No timing or physical phone test. The [Node checks](../tests/eira.test.mjs) cover bounds, vertical ray hits on roofs and under the arch, deterministic indexed geometry, material changes, disposal, barriers and walking sweeps in both directions at 15 and 60 Hz. All three passed.
+## Local review, 14 December 2026
 
-[Access probes](../qa/eira_access.py) sampled 201 positions per path. The 0.32 m walking radius fits inside each of the two mapped pavements. Minimum centreline distances to the corrected hospital shell were 2.88 m on Tehtaankatu (s460633), 2.16 m on Laivurinkatu (s459093) and 2.71 m through the alley. Largest nearest-cell terrain changes measured 0.07, 0.11 and 0.07 m respectively. The north paving comes within 0.029 m of the bay and west paving within 0.638 m of the shell. Preserve the walking radius at the bay. No major grade defect appeared on the three tested lines. Raw terrain rose from about 8.89 to 9.75 m toward the west door and swallowed the first stair design. The revised 10.36 m threshold and seven treads fit the local inspection scene.
+The original WebGL fixture rendered 13 views. It sampled a 196 m square of real terrain, street classes and adjacent LoD2 buildings. The four moving views use the game's Route, articulated tram, makeCar and cameraInCar. Each advances seven poses at 0.5 m intervals, 7.5 m/s and 15 Hz. The stop label, clock and speeds are fixture inputs. The local track elevation uses a smoothed DEM estimate. The static views include east, west, gate, alley, yard and above. Corner eye (−267, 10.8, 1309) looks towards (−239, 16.3, 1335), vertical FOV 42°. Entrance eye (−253, 10.4, 1351) looks towards (−244, 12.37, 1348), FOV 57°.
+
+Inspected on Chromium 160 with ANGLE Metal, Apple M1 Max, 1024 × 640. Four single-material draws in the ordinary colour pass, 16,332 triangles, one shadow caster. No timing or physical phone test. The [Node checks](../tooling/tests/eira.test.mts) cover bounds, vertical ray hits on roofs and under the arch, deterministic indexed geometry, material changes, disposal, barriers and walking sweeps in both directions at 15 and 60 Hz. All three passed.
+
+Local access probes sampled 201 positions per path. The 0.32 m walking radius fits inside each of the two mapped pavements. Minimum centreline distances to the corrected hospital shell were 2.88 m on Tehtaankatu (s460633), 2.16 m on Laivurinkatu (s459093) and 2.71 m through the alley. Largest nearest-cell terrain changes measured 0.07, 0.11 and 0.07 m respectively. The north paving comes within 0.029 m of the bay and west paving within 0.638 m of the shell. Preserve the walking radius at the bay. No major grade defect appeared on the three tested lines. Raw terrain rose from about 8.89 to 9.75 m toward the west door and swallowed the first stair design. The revised 10.36 m threshold and seven treads fit the local inspection scene.
 
 The first review also caught plaster poking through the conical cap, roof gaps at the curved bays, obscured door panels and a cab camera aimed outside the bend. These were corrected and recaptured. Remaining limitations include faceted masonry, abstract notice boards, simple rear elevations, opaque panes and emissive windows without light spill. The fixture has coarse paving edges, bare neighbouring buildings and no trees, platforms, shelter or other street furniture. The opposing passenger view sees the lower arches between seat backs. Recheck all sight lines, the wall and stair bases, the gate, alley entry and compiled walking heights in the southern bake.

@@ -1,10 +1,10 @@
 # Helsinki Central platform roof
 
-Local model and scratch renders, 14 December 2026. The requested canopy covers tracks 4–11. The station, platform paving, trackwork, wires, signs, collision registration and distant culling belong to the host. This work has no main-branch or public release status.
+Local model and scratch renders, 14 December 2026. The requested canopy covers tracks 4–11.
 
 ## Placement
 
-Import `createLaiturikatos` from `web/landmarks/laiturikatos/index.js`. Add its group beside Asema. Both use the world translation (−200, 0, −100) and yaw 0.052 radians. Feed the same daylight context to `update(ctx)` and call `dispose()` on removal. Each entry in `columns` gives the local x, local z and radius in metres. Apply the station transform once for world collision.
+The [station layer](../src/landmarks/terminus.ts) adds [the canopy](../src/landmarks/laiturikatos/index.ts) beside Asema. Both use the world translation (−200, 0, −100) and yaw 0.052 radians. The station layer includes the local column positions and radii in its collision checks. After `npm run build`, run `node --test tests/laiturikatos-geometry.test.mjs`.
 
 The roof runs from the south eaves at z −53.3 to z −218.3. The four barrel crowns reach +15.84 m N2000. The taller transverse glazing starts at the hall and ends at z −65. Including trim, the model spans x −81.968 to −13.232, z −218.506 to −53.232 and y +4.09 to +16.865. The feet bed 10 mm into the +4.10 m platform.
 
@@ -37,4 +37,4 @@ Chromium with Metal, 1200 × 750, clear summer sky, Asema, three Sm5 sets and pr
 | Skyline | −152, 81, −267 | −45, 11, −121 | 47° | 15 |
 | Evening | −60.9, 5.78, −133 | −65, 9, −100 | 64° | 23 |
 
-The sky reflection is approximate and the glazing can look too clear from above. Fine ties still merge at the far end of the hall. Night light warms the steel locally and leaves the platform lighting to the host. The scratch scene shows grass between temporary slabs. Final yard integration, moving low-frame-rate views and line 12 regression checks remain open.
+The sky reflection is approximate and the glazing can look too clear from above. Fine ties still merge at the far end of the hall. Night light warms the steel locally and leaves the platform lighting to the host. The scratch scene shows grass between temporary slabs. Recheck the completed yard in motion at low frame rates and from line 12.

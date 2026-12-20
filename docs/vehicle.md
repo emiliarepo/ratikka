@@ -1,6 +1,6 @@
 # Helsinki tram models
 
-[createTram](../web/tram/index.js) is a synchronous browser ES module. Map `three` to Three.js 0.187.0. All meshes and display textures are generated locally. The model uses a DOM canvas and the Three.js WebGL renderer.
+[createTram](../src/tram/index.ts) is a synchronous browser ES module. Map `three` to Three.js 0.187.0. All meshes and display textures are generated locally. The model uses a DOM canvas and the Three.js WebGL renderer.
 
 ```js
 import { createTram } from './tram/index.js';

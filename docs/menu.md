@@ -1,8 +1,6 @@
 # Title and Pause
 
-The 15 December update adds more prints and live views. The public edition is tracked separately in [progress](progress.md).
-
-The owner clarified that the title should stay in 3D throughout. Each live camera runs for 28 seconds, starting with the original bridge shot, then tracking from behind and looking down across the water. All three share the same tram, stage and streamed bridge span. The existing fade masks each cut. Only loading uses the five [travel prints](prints.md). It changes prints every 5.5 seconds and never waits on the next image. Reduced motion stops automatic changes.
+The title screen shows live 3D views. Each live camera runs for 28 seconds, starting with the original bridge shot, then tracking from behind and looking down across the water. All three share the same tram, stage and streamed bridge span. The existing fade masks each cut. Only loading uses the five [travel prints](prints.md). It changes prints every 5.5 seconds and never waits on the next image. Reduced motion stops automatic changes.
 
 The title stays inert behind Settings, Controls, Credits and What’s new. Closing restores the opener and the selected journey. On narrow portrait screens the sheet covers the menu. Use the D-pad to scroll history and B to return.
 
@@ -16,10 +14,10 @@ With local city and score files installed, run these checks serially from the re
 npm ci
 npm run build
 npm run typecheck
-python3 qa/menu.py
-python3 qa/gamepad.py
-python3 qa/release_history.py
-python3 qa/appearance.py
+.venv/bin/python qa/menu.py
+.venv/bin/python qa/gamepad.py
+.venv/bin/python qa/release_history.py
+.venv/bin/python qa/appearance.py
 ```
 
 The menu check captures live shots one second into each camera move, dialogs and journey controls at desktop and phone sizes in `.local/captures/menu/{chromium,webkit}/`. It holds the loading UI at 47% to verify all five prints and the reduced-motion stop. Controller checks use standard-layout snapshots. Phone sizes exercise browser layouts and touch events. Hardware controllers and physical iPhones still need hands-on checks.

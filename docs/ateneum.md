@@ -1,6 +1,6 @@
 # Ateneum, Rautatientori
 
-[The landmark module](../web/landmarks/ateneum/index.js) exports `replacedIds` (compiler building `b739940`, tile `-1_-1`) and `createAteneum()`. Add its group once to the landmarks layer, pass the current sky context to `update(ctx)` before rendering, remove the group and call `dispose()` on teardown. Integration must exclude both the ordinary building at all distances and the RATU 401 survey scene. Retain the compiler's ground and collision data. The live renderer now uses the new model at every drawing distance.
+[CityView](../src/view/city.ts) creates [Ateneum](../src/landmarks/ateneum/index.ts) alongside Tori. The [replacement set](../src/landmarks/replacements.ts) excludes `b739940` (RATU 401, tile `-1_-1`) at street and skyline distances. The compiled ground and collision data remain.
 
 ## Measurements and references
 
@@ -18,6 +18,7 @@ Playwright Chromium on Apple M1 Max via ANGLE Metal, 1500 × 940, quality 1, res
 
 - Cab at 12-0 stop 0, eye (−53.005, 3.990, −153.100). Also inspect 12-1 at the last stop and 94 m before it at 17:32. The earlier approach faces away from the gallery. Both terminal views tested at 0.066 s per frame as well as a 0.016 s outbound check. These are simulation steps, not measured frame rates.
 - Walk at x,z (−108, −95), bearing 3.093, pitch 0.182 radians. Eye height was 3.817 m. The close entrance view uses eye (−99, 4.6, −64), target (−106, 13, −43), vertical FOV 64°. For sculpture use (−106, 4, −70) towards (−106, 19, −44), 32°.
-- Local comparison command from the project root, with the ignored harness present, is `.venv/bin/python .local/ateneum/check.py after cab cab-43200 cab-79200 cab-3600 slow arrival return walk walk-43200 walk-79200 walk-3600 door relief`. Substitute `before` for the survey. All captures remain under the ignored scratch directory.
+
+After `npm run build`, run `node --test tests/ateneum-geometry.test.mjs`.
 
 The final geometry has 24,309 triangles including the two inscription triangles, four meshes and finite positions. The facade stays readable in afternoon shade. At dusk the cornices catch light while the central window warms. Trees still mask the central entrance from the departing cab. Up close, the sculpture is faceted, portraits are symbolic, and the glazing uses gradients with emissive panes. There is no modelled interior. The park and rear ranges use simplified regular windows and omit courtyard recesses. The building is intended for street views, with the higher ridge set back to keep the stone pediment visible.

@@ -1,12 +1,11 @@
 # Stockmann, Helsinki centre
 
-Local implementation and WebGL review, 14 December 2026. The line 2 and 3 request covers the department store, its street displays and entrances, the meeting clock and the view from both sides of the tram. The later Christmas window and gathering are reserved for a separate change after the surrounding streets improve. This work has no main-branch or public release status.
+Local implementation and WebGL review, 14 December 2026. The line 2 and 3 request covers the department store, its street displays and entrances, the meeting clock and the view from both sides of the tram.
 
 ## Integration
 
-- Import `createStocka` and `replacedIds` from [the TypeScript entry point](../src/landmarks/stocka/index.ts) via `../landmarks/stocka/index.js` in the view. Include `...replacedIds` in the common landmark replacement set for close buildings, generic shop decoration and distant geometry. Ignore the emitted `/web/landmarks/stocka/` in Git.
-- Add the returned `group` to the landmark layer at identity. Pass `update(ctx.night, ctx.clock)` each frame, in Helsinki simulation seconds. The four clock faces share one 32-vertex buffer for their hands. A time jump or reversal is supported. Remove the group and call `dispose()` on teardown.
-- Keep the ordinary city walls and ground. No extra collision provider is required. The shop is closed to interior exploration. The covered pavement at the main doors remains open on both sides. A reasonable distance check for the parent layer is centred on x,z (−216,162), allowing for the skyline chimney.
+- The [southern landmark layer](../src/landmarks/south.ts) loads [Stockmann](../src/landmarks/stocka/index.ts) around (−222, 160) with a 1,350 m desktop radius. It passes the night fraction and Helsinki simulation seconds to the model. The four clock faces share one 32-vertex buffer for their hands. A time jump or reversal is supported.
+- Keep the ordinary city walls and ground. No extra collision provider is required. The shop is closed to interior exploration. The covered pavement at the main doors remains open on both sides.
 - Run `npm run build`, `npm run typecheck` and `node --test tests/stocka.test.mjs`. All passed in the scratch copy. The two ground tests use four optional city cells and skip without them. The 25,113 triangles use three single-material meshes in the colour pass. The opaque shell also casts shadows. No textures, DOM, font downloads or new light sources are required.
 
 ## Site and field references
@@ -38,9 +37,9 @@ SHA-256 of local measurements, relative to `.local/sources/`
 
 ## Checks and limitations
 
-The projected union of all triangles, including canopy and clock, clears municipal carriageways 56661, 56662, 57100 and 470878 by 4.79, 5.33, 4.41 and 3.25 m respectively. Distances to supplied tram centrelines in order 2-0, 2-1, 3-0, 3-1 are 7.84, 4.82, 20.65 and 23.78 m. These are static horizontal gaps. The [Node checks](../tests/stocka.test.mjs) cover gear ratios, direction, time seeks, resource release, pedestrian-height vertices, the six frontages, approach to the closed doors and spectator points. Compiled collision holds pedestrians back from the recessed portal by up to about 1.3 m plus walker radius. The tests retain that boundary.
+The projected union of all triangles, including canopy and clock, clears municipal carriageways 56661, 56662, 57100 and 470878 by 4.79, 5.33, 4.41 and 3.25 m respectively. Distances to supplied tram centrelines in order 2-0, 2-1, 3-0, 3-1 are 7.84, 4.82, 20.65 and 23.78 m. These are static horizontal gaps. The [Node checks](../tooling/tests/stocka.test.mts) cover gear ratios, direction, time seeks, resource release, pedestrian-height vertices, the six frontages, approach to the closed doors and spectator points. Compiled collision holds pedestrians back from the recessed portal by up to about 1.3 m plus walker radius. The tests retain that boundary.
 
-The scratch copy of the eleven city contains the actual Stockmann block and municipal walls. Its compiled routes cover 11, 12 and 13. The ignored `.local/stocka/qa/stocka.py` fixture uses local HSL 2/3 shapes within 205 m of (25496760,6672850), samples city ground + 0.04 m and places the game X54 sections and driver or side seat with `cameraInCar`. Look direction is aimed at the landmark. Timetable service, final track heights, Valmet sightlines and moving traffic still need integration checks. No city bake, physical phone test or performance run.
+The 14 December fixture used municipal walls and terrain from the lines 11–13 build. It followed local HSL 2/3 shapes within 205 m of (25496760,6672850), sampled city ground + 0.04 m and placed the game X54 sections and driver or side seat with `cameraInCar`. Look direction is aimed at the landmark. Timetable service, final track heights, Valmet sightlines and moving traffic still need integration checks. No city bake, physical phone test or performance run.
 
 Chromium 160 WebGL 2, Apple M1 Max ANGLE Metal. Clear summer, quality 2 at 1280 × 780 with shadows and optics, reflections off. Also checked quality 0 at 860 × 490 and scale 0.82 without shadows or optics for 3-1 cab, 2-0 seat and the eastern shop window. Cameras are game x,y,z and vertical field of view.
 

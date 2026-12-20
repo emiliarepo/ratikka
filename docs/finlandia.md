@@ -1,10 +1,10 @@
 # Finlandia Hall from the tram
 
-Local integration candidate, 14 December 2026. A preliminary check of the surveyed paths, building outlines, terrain and approximate tree crowns found sightlines to the upper roof on 4, 10, 1, 1T and 2. At 4-0 distance 3085.7 m the north ridge was about 118 m from the tram, almost directly to the right. The reverse view at 4-1 distance 4858 m was about 121 m to the left. The Opera House is outside this change.
+Local review, 14 December 2026. A preliminary check of the surveyed paths, building outlines, terrain and approximate tree crowns found sightlines to the upper roof on 4, 10, 1, 1T and 2. At 4-0 distance 3085.7 m the north ridge was about 118 m from the tram, almost directly to the right. The reverse view at 4-1 distance 4858 m was about 121 m to the left. The Opera House is outside this change.
 
 ## Registration and geometry
 
-Use [createFinlandia](../src/landmarks/finlandia/index.ts) in the southern landmark layer at (-690, -670), radius 1600 m. Pass zero on mobile and the usual quality elsewhere. Call update with the night fraction and dispose on retirement. Include the exported replacedIds in southIds before building the street and skyline. Only b739694 is replaced. Retain the compiled terrain and both cells' collision walls. No ground or compiler override is needed.
+The [southern landmark layer](../src/landmarks/south.ts) loads [Finlandia Hall](../src/landmarks/finlandia/index.ts) around (−690, −670) with a 1,600 m desktop radius and selects quality 0 on mobile. Only b739694 is replaced. Retain the compiled terrain and both cells' collision walls. No ground or compiler override is needed.
 
 [Helsinki municipal register and LoD2 data](helsinki-sources.md) © City of Helsinki, Urban Measurement Services, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The record at Mannerheimintie 13e is RATU 3034, VTJ-PRT 1032092665, BID_a1212feb-336e-4d01-a439-dada4d89d759. The model uses rounded measurements and a new procedural skin. Coordinates are east and south from E 25496310 N 6673670 in EPSG:3879. The low roof is 16.86 m N2000, the northern terrace 18.85, the chamber 20.05 and the folded auditorium ridge 34.68 to 35.60.
 
@@ -14,12 +14,12 @@ Both presets use two indexed meshes, no textures or local light sources. Preset 
 
 ## Verification
 
-Run the following with a local city fixture. The last of the [three tests](../tests/finlandia.test.mjs) needs tiles -4_-4 and -4_-3. The [camera check](../qa/finlandia.py) accepts a separate surveyed paths.rc when the local city lacks 4 and 10.
+Run the following with a local city fixture. The last of the [three tests](../tooling/tests/finlandia.test.mts) needs tiles -4_-4 and -4_-3. The [camera check](../qa/finlandia.py) accepts a separate surveyed paths.rc when the local city lacks 4 and 10.
 
     npm run build
     npm run typecheck
     node --test tests/finlandia.test.mjs
-    python3 qa/finlandia.py .local/dev/network/legs/paths.rc
+    python3 qa/finlandia.py
 
 All three tests passed, including 90 eye-height probes around the 30 wall segments. The local WebGL 2 pass used Chromium 160 on ANGLE Metal with the ten-direction city, static decoration and X54 gameplay cameras on the surveyed routes. The isolated check registered the building before loading the city. It omitted the service simulation and track and wire layers.
 

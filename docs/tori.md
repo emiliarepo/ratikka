@@ -1,6 +1,6 @@
 # Rautatientori street furniture · 13 December 2026
 
-Use [createTori](../web/landmarks/tori/index.js) once in CityView. Add its group to the landmark layer, forward update(ctx) and dispose(). Include its exported replacedIds in the building kit's isSpecial filter for all levels, including the horizon where applicable. Keep both records in the compiler and walk mask. Filtering by RATU would remove unrelated buildings because both values are null. The host now applies the same replacements in both the detailed tiles and the skyline.
+[CityView](../src/view/city.ts) creates [Tori](../src/landmarks/tori/index.ts) alongside Ateneum. Keep both records in the compiler and walk mask. Filtering by RATU would remove unrelated buildings because both values are null. The host now applies the same replacements in both the detailed tiles and the skyline.
 
 ## Evidence and geometry
 
@@ -33,7 +33,7 @@ City [WMS](https://kartta.hel.fi/ws/geoserver/avoindata/wms) GetMap 1.1.1, avoin
 
 ## Repeatable visual check
 
-Local scratch harness .local/tori/render.py, PYTHONPATH=qa, argument before or final. Uses makeStage on the Helsinki worktree, Chromium Metal 1280×800, quality 1, shadows, summer clouds at 17:32, five steps of 1/24 s per view. This is a fixed-step visual test. No throughput claim. Default driver FOV 66, 12-0 at first and first + 242 m, 12-1 at last − 65 m. Free cameras in XYZ with target and vertical FOV
+After `npm run build`, run `node --test tests/tori-geometry.test.mjs`. The original review used makeStage, Chromium Metal 1280×800, quality 1, shadows, summer clouds at 17:32, five steps of 1/24 s per view. This is a fixed-step visual test. No throughput claim. Default driver FOV 66, 12-0 at first and first + 242 m, 12-1 at last − 65 m. Free cameras in XYZ with target and vertical FOV
 
 | View | Eye | Target | FOV |
 | --- | --- | --- | --- |

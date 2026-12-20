@@ -1,12 +1,10 @@
 # Helsinki encounters
 
-Use this list to choose small, legible moments. A single ride should be enough to catch the payoff. The city still needs quiet stretches. English and Finnish both fit Helsinki.
-
-**Availability.** Prefer the season the player picks in the game. Keep seasonal scenes available throughout that season, including when the real date falls outside it. Give any date-based event at least one full month. Ordinary neighbourhood moments can run all year. Location, time of day and weather can change how a scene plays. Vary individual appearances and keep each one stable while the player watches.
+Choose the season and time in the game. A stop can be quiet on one visit and busy on the next. For [street conversations](speech-playback.md), approach a visible speaker with speech enabled. The [idea library](#idea-library) lists proposals separately.
 
 ## On the street
 
-The [ten existing encounters](hetki.md) include four on line 12. At Rautatientori a visitor with luggage gets directions. At Korkeasaari a preschool group waves, and on autumn evenings children have blinking cat ears. A child at Yliskylä has a model tram. Keep the preschool wave as the one special bell interaction.
+The [original ten encounters](hetki.md) include four on line 12. At Rautatientori a visitor with luggage gets directions. At Korkeasaari a preschool group waves, and on autumn evenings children have blinking cat ears. A child at Yliskylä has a model tram. Ring the bell with **B** between 09:00 and 16:00 to see the preschool group wave back.
 
 Three more are on the northern corridor. A gardener carries a crate of seasonal flowers at Nylanderinpuisto. Two riders spin track wheels by Velodromi. A pigeon balances on a traveller's head at Pasilan asema.
 
@@ -14,18 +12,33 @@ On lines 2 and 3, look for the suitcase procession at Olympia, a swaying fringed
 
 ## Kamppi at Simonkatu
 
-At H0232 one group performs at a time. The quiet visit is intentional. On line 9 towards Ilmala, compare 09:00, noon, 15:00 and 17:00 from the same side of the car.
+At [platform H0232](hetki.md#kamppi-at-simonkatu), you can see one of three performances or a quiet platform. On line 9 towards Ilmala, compare 09:00, noon, 15:00 and 17:00 from the same side of the car.
 
-- **The human clock.** [Local build](hetki.md#kamppi-at-simonkatu). Two friends point in opposite directions. A third wears a giant clock and turns the middle friend around.
-- **The great escape.** [Local build](hetki.md#kamppi-at-simonkatu). A gust takes a giant silver balloon. A bystander catches the trailing ribbon, only to be handed the entire bunch.
-- **Silent disco.** [Local build](hetki.md#kamppi-at-simonkatu). Three people in headphones dance in perfect sync. Someone waiting with a shopping bag joins in two beats late.
-- **The wrong queue.** Planned. A line forms behind someone tying a shoelace. When they stand up and walk away, everyone looks around for what they were queuing for.
+- **The human clock.** Two friends point in opposite directions. A third wears a giant clock and turns the middle friend around.
+- **The great escape.** A gust takes a giant silver balloon. A bystander catches the trailing ribbon, only to be handed the entire bunch.
+- **Silent disco.** Three people in headphones dance in perfect sync. Someone waiting with a shopping bag joins in two beats late.
 
-Pick the first scene by how clearly the joke reads during one tram pass. Reuse props and actors, keep the platform and cycleway clear, then use the [checks below](#checks-for-new-scenes) before adding another location.
+**The wrong queue** runs separately on Simonkatu from 08:00 to 22:00. Three people line up behind someone tying a shoelace. When the person walks away, the others look around in confusion. A quiet visit at the platform leaves this scene running.
+
+## Seasonal street scenes
+
+- In winter on line 12, look for a tram inside a snow globe at H0888 between 09:00 and 20:00. In autumn, look for a mushroom at H0883 between 08:00 and 17:00.
+- In winter on line 13, look for a thermos at H0859 between 07:00 and 17:00 in snow or cloudy weather.
+- From 16:00 to 08:00 in winter, watch the Lucia procession on Aleksanterinkatu. In strong wind and rain, look for an umbrella turning inside out at Kauppatori between 06:00 and 23:00.
+
+The [platform scenes](../src/hetki/seasons.ts) can have quiet visits. The [street performances](../src/hetki/setpieces.ts) follow their own schedules. After building, run `node --test tests/hetki-seasonal-events.test.mjs tests/hetki-setpieces.test.mjs`. The platform checks need a compiled city.
+
+## Wildlife
+
+Look for pigeons, crows and magpies in squares. In woodland, watch for squirrels, hares, foxes and pairs of deer. Outside winter, look for swans and ducks swimming near the shore. To find hedgehogs, enter a park between 19:00 and 06:00 outside winter.
+
+The game picks animals when it first samples a tile. Waiting in one place until dusk keeps the same animals. Walk towards a flock to see how it reacts. Nearby trams, cars and pedestrians can also disturb animals.
+
+See [habitat selection](../src/wildlife/habitat.ts) and [animal movement](../src/wildlife/motion.ts). After building, run `node --test tests/wildlife.test.mjs` to check habitats, seasonal changes and movement.
 
 ## Idea library
 
-The numbers preserve the original design discussion. Some locations have moved to streets within the playable network. An idea here is a candidate, even when a smaller version of the scene is already running.
+Keep seasonal scenes available throughout the selected season, regardless of the real date. Give date-based events at least one full month. The numbers preserve the original design discussion. Some locations have moved to streets within the playable network. An idea here is a candidate, even when a smaller version of the scene is already running.
 
 ### The eastbound journey
 
@@ -120,11 +133,11 @@ Select winter in the game at any time of year. The Christmas window runs all day
 
 Five more original Lux works share the same winter hours. Look for a turquoise tide at Nihti, a flower opening among the trees at Hesperian puisto, a pair of sails at Länsiterminaali 2, a weaving of lilac and ice blue at Vanha talvitie, and two intersecting orbits at Kauppatori. Spectators stand on the sampled surface and give way to the player and passing crowds. The artwork uses unlit geometry. It casts no light onto the surrounding snow.
 
-Run `python qa/hetki_season.py window ribbons tide bloom sails loom orbit` after building with local city tiles. Repeat with `--side -1 --hz 60`. Check for spectators, a visible base, a clear walking route, and a steady display. The camera may move to a nearby legal spawn. Tree branches can cross the flower and a stop sign can hide part of the ribbons. Switch back to summer to clear the displays and their audiences.
+Run `.venv/bin/python qa/hetki_season.py window ribbons tide bloom sails loom orbit` after building with local city tiles. Repeat with `--side -1 --hz 60`. Check for spectators, a visible base, a clear walking route, and a steady display. The camera may move to a nearby legal spawn. Tree branches can cross the flower and a stop sign can hide part of the ribbons. Switch back to summer to clear the displays and their audiences.
 
 ## Local neighbourhood cast
 
-These 16 scenes join the Christmas window and the Lux walk in the local batch of 18. They run from 07:00 to 22:00 in all seasons except the spring willow branches. The physical stop, route key, arrival half-hour and visit seed choose between the cast and a quiet platform. The choice starts within 96 metres and holds out to 104 metres until a route change or a clock jump. Pause holds the pose. Loading a trip reconstructs the motion from the game clock. A fresh load after a half-hour boundary can select a different cast because the arrival latch belongs to the view.
+These 16 scenes share the same visit rules. They run from 07:00 to 22:00 in all seasons except the spring willow branches. The physical stop, route key, arrival half-hour and visit seed choose between the cast and a quiet platform. The choice starts within 96 metres and holds out to 104 metres until a route change or a clock jump. Pause holds the pose. Loading a trip reconstructs the motion from the game clock. A fresh load after a half-hour boundary can select a different cast because the arrival latch belongs to the view.
 
 | Stop | Gallery name | Look for |
 | --- | --- | --- |
@@ -147,11 +160,11 @@ These 16 scenes join the Christmas window and the Lux walk in the local batch of
 
 Run `node --test --test-concurrency=1 tests/hetki*.test.mjs` after `npm run build`. The city tests need the local compiled network. They sample the moving geometry against the physical boarding strip and check repeated game-clock poses at 15 and 60 Hz.
 
-Run `python qa/hetki_season.py` for the pavement gallery. Use `--view saloon window lens move cake fox scarf books cup` for the passenger views or `--view cab --side -1 lens wind willow` for the return cab. The script selects a non-quiet arrival, saves the actual game frame under `.local/captures/season`, and compares it with a second render with Hetki hidden. Passing vehicles, seat backs and cab pillars can obscure individual performances. The difference covers every nearby encounter, so inspect the image when two are in range.
+Run `.venv/bin/python qa/hetki_season.py` for the pavement gallery. Use `--view saloon window lens move cake fox scarf books cup` for the passenger views or `--view cab --side -1 lens wind willow` for the return cab. The script selects a non-quiet arrival, saves the actual game frame under `.local/captures/season`, and compares it with a second render with Hetki hidden. Passing vehicles, seat backs and cab pillars can obscure individual performances. The difference covers every nearby encounter, so inspect the image when two are in range.
 
 ## Local collection for Helsinki and Espoo
 
-These 17 additions bring the local total to 48 with line 15 loaded. The smaller city keeps its 31 earlier encounters and adds the eight below. All use the same 07:00–22:00 visit rules as the neighbourhood cast. The three seasonal scenes follow the season selected for the ride.
+Eight scenes use central stops. The other nine require line 15. All use the same 07:00–22:00 visit rules as the neighbourhood cast. The three seasonal scenes follow the season selected for the ride.
 
 | Line and stop | Gallery name | Look for |
 | --- | --- | --- |
@@ -178,14 +191,14 @@ These 17 additions bring the local total to 48 with line 15 loaded. The smaller 
 
 ### Replay the collection
 
-Use a client built for the loaded city. The gallery skips unloaded platforms when run without names. For the expanded city, repeat these views with the four landmark replacements enabled.
+Use a client built for the loaded city. The gallery skips unloaded platforms when run without names. With line 15 loaded, run this sequence in a POSIX shell.
 
 ```sh
-central="nesting bargain beacon otter orrery midway forecast gallop"
-north="regatta studio reeds cello harvest yarn podium dragon heifer"
+set -- nesting bargain beacon otter orrery midway forecast gallop \
+  regatta studio reeds cello harvest yarn podium dragon heifer
 for view in cab saloon walk; do
-  python qa/hetki_season.py --view "$view" --quality 0 --hz 15 $central $north
-  python qa/hetki_season.py --view "$view" --quality 2 --hz 60 --side -1 --phase 22 $central $north
+  .venv/bin/python qa/hetki_season.py --view "$view" --quality 0 --hz 15 "$@"
+  .venv/bin/python qa/hetki_season.py --view "$view" --quality 2 --hz 60 --side -1 --phase 22 "$@"
 done
 ```
 
@@ -193,7 +206,7 @@ The phase is the number of seconds into an active half hour. Compare 2.25 and 22
 
 ## Pocket theatres
 
-Local build. Sixteen more stops bring the expanded city to 64 encounters and the smaller city to 47. The eight on line 15 need the expanded city. Each performer has one role. The table gives the first active QA arrival from noon on the listed service, 2.25 seconds into that half hour. Choose summer except for the spring swan.
+Eight of these sixteen stops require line 15. Each performer has one role. The table gives the first active QA arrival from noon on the listed service, 2.25 seconds into that half hour. Choose summer except for the spring swan.
 
 | Stop | Service | Role | QA arrival | What to watch for |
 | --- | --- | --- | --- | --- |
@@ -217,10 +230,10 @@ Local build. Sixteen more stops bring the expanded city to 64 encounters and the
 A live session draws one seed. Each street gets its own sequence of visits, including quiet ones. Crossing the half hour or closing time while watching keeps the original decision. Starting a new service or jumping the clock resets it. The gallery uses `?qa` (seed zero) to preserve the published half-hour replays. The typed test uses seed 42 to compare repeated visits at both frame rates.
 
 ```sh
-python qa/hetki_season.py punnet granite tug encore cygnet relay semaphore kiln mill honey gate vinyl felt forge keep floatplane
+.venv/bin/python qa/hetki_season.py punnet granite tug encore cygnet relay semaphore kiln mill honey gate vinyl felt forge keep floatplane
 for hz in 15 60; do
   for side in 1 -1; do
-    python qa/hetki_season.py --view cab --hz "$hz" --side "$side" punnet granite
+    .venv/bin/python qa/hetki_season.py --view cab --hz "$hz" --side "$side" punnet granite
   done
 done
 ```

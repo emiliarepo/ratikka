@@ -1,11 +1,11 @@
 # Länsiterminaali 2
 
-Local implementation and review, 14 December 2026. The requested common landmark for 7, 9, 1T and 5T replaces the generic terminal and passenger bridges. Acceptance covers both platform approaches, the door banks on foot, the side streets and the open lanes under the raised hall. Host integration, a new city bake and the public edition remain separate.
+Local implementation and review, 14 December 2026. The requested common landmark for 7, 9, 1T and 5T replaces the generic terminal and passenger bridges. Acceptance covers both platform approaches, the door banks on foot, the side streets and the open lanes under the raised hall.
 
 ## Integration
 
-- Add `replacedIds` from [the entry point](../src/landmarks/lansi/index.ts) to the shared street and skyline replacements. Register `createLansi(quality)` near (−1712.7, 2186.3). Allow for the northern end of the east gallery, 533 m from the entrance. Attach `group`, call `update(night, clockSeconds)` with night in 0…1, detach and call `dispose()` on retirement.
-- Use the exported `blocks(x,z,y)` at walking height for the shelter legs, wing corners, piers and enclosed cores. It works independently of the visible meshes. Before `compile_walls` in the wall compiler, import `lansi` from the compiler package and apply `overrides.update(lansi.wall_overrides())`. The [override](../compiler/lansi.py) breaks up the east gallery’s continuous ground wall. Older tiles still obstruct the crossing service roads. Rebuild the affected wall tiles together.
+- The [southern landmark layer](../src/landmarks/south.ts) includes [West Terminal 2](../src/landmarks/lansi/index.ts) in the street and skyline replacements. It loads the model around (−1712.7, 2186.3) and updates the night lighting and clock. The east gallery extends 533 m from the entrance.
+- The layer checks `blocks(x,z,y)` at walking height for the shelter legs, wing corners, piers and enclosed cores even when the mesh is unloaded. The [wall compiler](../compiler/walls.py) applies the [gallery override](../compiler/lansi.py) before compiling the rings. Older tiles still obstruct the crossing service roads. Rebuild the affected wall tiles together.
 - Build the TypeScript with `npm run build` and run `node --test --test-concurrency=1 tests/lansi.test.mjs`. The local terrain test skips without the southern tiles. It substitutes the new wall polygons in memory so the original city remains untouched.
 
 ## Survey and interpretation

@@ -1,12 +1,12 @@
 # Hetki
 
-The original ten encounters are visible from the platforms, passing trams and nearby streets in this build. The preschool group near the zoo responds to the tram bell.
+Look for the original ten encounters from platforms, passing trams and nearby streets. See [Helsinki encounters](events.md) for seasonal performances, wildlife and street conversations.
 
 At Rautatientori, three people point the way for a traveller laden with suitcases. At Korkeasaari, a preschool group waves on one side and autumn evening visitors wear blinking cat ears on the other. At Yliskylä a child shows off a miniature tram alongside a grandparent. These are platform performances. They do not board vehicles, play dialogue or alter the timetable.
 
 ## Kamppi at Simonkatu
 
-This local build adds three performances at the back of H0232, eight metres before the stop centre. Look right on 5, 5T, 7 or 9 in direction 0, or left across the other track in direction 1. No input or bell is needed. The opposite island is too narrow for this cast.
+Look for three performances at the back of H0232, eight metres before the stop centre. Look right on 5, 5T, 7 or 9 in direction 0, or left across the other track in direction 1. No input or bell is needed. The opposite island is too narrow for this cast.
 
 The route key and half-hour of arrival select one scene or a quiet visit between 08:00 and 22:00 in all four seasons. The choice holds inside the 96 m viewing radius, including across a half-hour boundary. Changing route or jumping the clock by more than three minutes resets it. Leave the area before trying a new arrival. The actors yield to walkers and nearby passengers.
 
@@ -17,13 +17,13 @@ The route key and half-hour of arrival select one scene or a quiet visit between
 | 15:00 | The platform has its usual passengers. |
 | 17:00 | Two friends disagree on the direction. The one wearing a clock turns the middle friend around. |
 
-Run `npm run build` and `node --test --test-concurrency=1 tests/hetki*.test.mjs` with the compiled city. Run `python qa/hetki_kamppi.py` for the moving Valmet cab, window and walking views at 15 and 60 Hz with Light and High scenery. The script compares each frame with the same view minus Hetki. Use `--quality 0 --hz 15 escape-return escape-catch escape-bunch` for a short repeatable sequence under `.local/captures/kamppi/q0-15/`.
+Run `npm run build` and `node --test --test-concurrency=1 tests/hetki*.test.mjs` with the compiled city. Run `.venv/bin/python qa/hetki_kamppi.py` for the moving Valmet cab, window and walking views at 15 and 60 Hz with Light and High scenery. The script compares each frame with the same view minus Hetki. Use `--quality 0 --hz 15 escape-return escape-catch escape-bunch` for a short repeatable sequence under `.local/captures/kamppi/q0-15/`.
 
 Passing trams can completely hide the return view. Seat backs, window pillars and the roof can mask part of the cast or a high balloon. The clock turn is a timed gesture without hand contact. The balloons follow a scripted arc. There is no wind simulation.
 
 ## Lines 2 and 3
 
-The three new scenes are local to this branch. Look out of a side window on the way in or as the tram leaves. All three are visible between 09:00 and 20:00 in any season. There is no prompt or bell action.
+Look out of a side window on the way in or as the tram leaves. All three are visible between 09:00 and 20:00 in any season. There is no prompt or bell action.
 
 | Stop | Hours | Offset from stop centre | What to look for |
 | --- | --- | --- | --- |
@@ -47,21 +47,20 @@ Look to the right before the shelter. During the shared 07:00–21:00 window a s
 | Velodromi H0618 | 06–22 | −33 m | Two helmeted riders spin three-spoke track wheels in opposite phases. Watch the coloured patches on the rims. |
 | Pasilan asema H0664 | 05–23 | −24 m | A traveller has both hands full of luggage. A pigeon balances on their head and flaps to stay aboard, with Tripla behind. |
 
-The new choreography and geometry live in `src/hetki/sattuma.ts`. Build with `npm run build`. Platform samples are resolved at stage construction using the loaded city, including deck height and source ID. A missing, blocked or mismatched surface suppresses the scene. The same 96 m radius, 22 m height limit and pedestrian checks apply. The bags get extra clearance. The cast stands on the Pasila-bound platforms only. Crowds can briefly hide individual actors.
+The choreography and geometry live in `src/hetki/sattuma.ts`. Build with `npm run build`. Platform samples are resolved at stage construction using the loaded city, including deck height and source ID. A missing, blocked or mismatched surface suppresses the scene. The same 96 m radius, 22 m height limit and pedestrian checks apply. The bags get extra clearance. The cast stands on the Pasila-bound platforms only. Crowds can briefly hide individual actors.
 
-Run `.venv/bin/python qa/sattuma.py` with the compiled two-line city. It captures the actual cab, a track approach and a close inspection camera at noon, plus winter at H0853, in `.local/captures/sattuma/`. Each view advances eight 15 Hz ticks and checks for movement and WebGL errors. The local Apple M1 Max ANGLE Metal run showed 15, 24 and 15 instances in 9, 8 and 9 visible batches respectively in summer. Winter at H0853 used 16 in 10. These are visible Hetki batches before extra passes, not GPU timings.
+Run `.venv/bin/python qa/sattuma.py` with line 13 in the compiled city. It captures the actual cab, a track approach and a close inspection camera at noon, plus winter at H0853, in `.local/captures/sattuma/`. Each view advances eight 15 Hz ticks and checks for movement and WebGL errors. The local Apple M1 Max ANGLE Metal run showed 15, 24 and 15 instances in 9, 8 and 9 visible batches respectively in summer. Winter at H0853 used 16 in 10. These are visible Hetki batches before extra passes, not GPU timings.
 
 The pigeon is easiest to see up close. The wheel spin is stylised and the free hand does not simulate each push. Recheck after the valley and Pasila terrain changes are baked together. The local renders used the phone branch city.
 
-## Stage integration
+## Timing and sound
 
-- Import `createHetki` from `web/hetki/index.js`. Construct once with `{paths,routes,ground:city.ground}` and add its `group` to the scene.
-- After updating street life call `hetki.update({...ctx,people:life.people},camera.position,game)`. The eye argument is a world-space vector. Actor poses use simulation seconds from `ctx.time`, while the schedule uses `ctx.hour` and `ctx.season`.
-- In the existing driver bell action set `game.lastBellTime = stage.ctx.time` alongside the sound call. Leave it unset until the first ring. Only the preschool group uses it, for a staggered four-second response.
-- Call `hetki.dispose()` at teardown. Geometry and colours use the shared street-life instancing kit and original primitives. No downloads or media licences are needed.
+The [stage](../src/view/stage.ts) supplies the game clock, season, weather and nearby pedestrians to [Hetki](../src/hetki/index.ts). The original scenes use simulation time for movement. Simonkatu and the seasonal performances use the service clock. The preschool group at H0872 responds to the bell for four seconds between 09:00 and 16:00.
+
+The stage passes the nearest eligible speaker to the [speech player](speech-playback.md). The original ten encounters have no dialogue.
 
 ## Acceptance checks
 
 Run `node --test tests/hetki.test.mjs` for platform height, blocked surfaces, player and pedestrian clearance, culling, disposal, seasonal scheduling, scoped bell response and pose agreement at 15 and 60 Hz. In the city, check both route directions from track and platform height. Confirm the boarding strip stays clear and avoid placing a nearby walker inside a figure.
 
-Run `python qa/moments.py` against the compiled game. The test visits the same locations on both directions, compares the positions of the waving arms with and without a bell action at a fixed clock time, checks the autumn visitors and observes ferry movement across three light conditions. The pre-integration harness also matched final transforms at 15 and 60 simulation updates per second.
+Run `.venv/bin/python qa/moments.py` against the compiled game. The test visits the same locations on both directions, compares the positions of the waving arms with and without a bell action at a fixed clock time, checks the autumn visitors and observes ferry movement across three light conditions. The pre-integration harness also matched final transforms at 15 and 60 simulation updates per second.

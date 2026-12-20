@@ -1,10 +1,10 @@
 # Kampin keskus
 
-Local branch, 14 December 2026. The owner requested the Kamppi shopping centre and asked to leave this first version as it stands. Check both tram approaches, the shop windows, the walk under the canopies, the night entrance and the roof from Bird. Integration into main and the public edition are separate steps.
+Local review, 14 December 2026. The owner requested the Kamppi shopping centre and asked to leave this first version as it stands. Check both tram approaches, the shop windows, the walk under the canopies, the night entrance and the roof from Bird.
 
 ## Fit and registration
 
-Import `createKamppi` and `replacedIds` from [the entry point](../src/landmarks/kamppi/index.ts) in the southern landmark layer. Spread the IDs into `southIds` before building the street and skyline. Register at (−728, 83), radius 1450 m, with `createKamppi(mobile ? 0 : quality)`, `update(ctx.night, ctx.clock)` and the normal site disposal. Keep the existing compiled walls and ground.
+The [southern landmark layer](../src/landmarks/south.ts) loads [Kamppi](../src/landmarks/kamppi/index.ts) around (−728, 83) with a 1,450 m desktop radius. It passes the Kamppi D setting and uses quality 0 on mobile. Keep the existing compiled walls and ground.
 
 One municipal record, **b739782**, contains both wings. The registry gives RATU 47550, VTJ-PRT 103055979D, Urho Kekkosen katu 3, WFS 33260. The [centre's visitor address](https://www.kamppihelsinki.fi/en/arrival) is Urho Kekkosen katu 1. The adjacent terminal pavilion b831733, kiosk b786015 and Scandic Simonkenttä b740374 retain their own models. The large rounded corner across the lane belongs to the hotel. Kamppi has three smaller curved profiles above its brick offices.
 
@@ -18,7 +18,7 @@ The [City of Helsinki survey](helsinki-sources.md) and untextured 3D tiles are f
 
 ## Local checks
 
-Run `npm run build`, `npm run typecheck` and `node --test tests/kamppi.test.mjs`. All four [tests](../tests/kamppi.test.mjs) passed with the ten-direction city. The optional wall test needs cells −4/0, −4/−1 and −5/0. Five walks in both directions at 15 and 60 simulated steps per second stayed open. Walkers stopped at all five closed entrances. The local geometry audit found no overlapping axis-aligned coplanar triangles above 0.0001 m². Projecting each triangle with a vertex below 26 m onto the plan and comparing with the graded centrelines for 5, 5T, 7 and 9 gave a minimum horizontal gap of 6.435 m.
+Run `npm run build`, `npm run typecheck` and `node --test tests/kamppi.test.mjs`. All four [tests](../tooling/tests/kamppi.test.mts) passed with the ten-direction city. The optional wall test needs cells −4/0, −4/−1 and −5/0. Five walks in both directions at 15 and 60 simulated steps per second stayed open. Walkers stopped at all five closed entrances. The local geometry audit found no overlapping axis-aligned coplanar triangles above 0.0001 m². Projecting each triangle with a vertex below 26 m onto the plan and comparing with the graded centrelines for 5, 5T, 7 and 9 gave a minimum horizontal gap of 6.435 m.
 
 Both presets use three opaque meshes, without textures or a reflection pass. The clock moves eight vertices once a minute. These are geometry counts, excluding GPU driver allocations and the rest of the city.
 
