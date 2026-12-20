@@ -11,3 +11,25 @@ The [HSL station plan dated 11 August 2025](https://staticfiles.hsl.fi/globalass
 ## Repeat the views
 
 Use the public Tapiola station group in high quality with a 67° vertical field of view, 980 × 590 pixels and eye height 1.62 m above each room. Look along AINOA north from (−7925, −583.3) toward (+1, −0.46), then back from (−7895, −597) toward (−1, +0.1). Check bus north from (−7925, −594.5) toward (+1, −0.256). Verify both faces of the suspended signs, visibility through the glazing and open intersections. Run the public Tapiola route tests with the matching city fixture to check access.
+
+## Merituulentori exterior
+
+The structure immediately behind the F and I stairs is the ventilation
+enclosure, OSM [713931445](https://www.openstreetmap.org/way/713931445).
+[EMMA’s site photograph and account](https://emmamuseum.fi/merituulentorille-valmistunut-elina-aution-seinamaalaus-on-vuorovaikutuksessa-tapiolan-arkkitehtuurin-kanssa/)
+show dark louvres and a light parapet. The game uses an original simplified
+line pattern. The return wall treatment and the adjacent low service building
+[1234020175](https://www.openstreetmap.org/way/1234020175) are estimates.
+A single material covers the two fitted triangle sets without a second
+coplanar wall. Compare the long elevations from both sides since their
+surveyed directions differ slightly.
+
+On geometry20, set the flight camera to (−7963, 29, −486), yaw 0,
+pitch −0.392 radians, vertical field of view 48°. Drop to
+(−7967, 6.1, −505), yaw 0.65, pitch −0.035 radians and 67° for the
+street approach. Run the mesh and entrance tests after building.
+
+```sh
+RATIKKA_GEOMETRY_DIR="$PWD/.local/geometry20" node --test \
+  tests/metro-merituulentori.test.mjs tests/metro-tapiola-public.test.mjs
+```
