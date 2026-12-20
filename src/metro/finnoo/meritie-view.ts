@@ -17,14 +17,14 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
     node.rotation.y=Math.atan2(-axis.dz,axis.dx)
     group.add(node)
     release.push(()=>node.removeFromParent())
-    function board(u:number,y:number,v:number,angle:number,label:'portalC'|'toLifts'|'left'|'C'|'change'|'return'|'A'|'B'|'A, B'|'M'|'WC',width=4.8){
+    function board(u:number,y:number,v:number,angle:number,label:'portalA'|'portalB'|'portalC'|'toLifts'|'left'|'right'|'C'|'change'|'return'|'A'|'B'|'A, B'|'M'|'WC',width=4.8){
       const side=angle===1||angle===-1
       const x=u-(side?angle*.046:0),z=v-(side?0:angle===2?-.046:.046)
       mesh.box(x,y-.016,z,side?.06:width+.04,width/8+.032,side?width+.04:.06,dark)
       if(typeof document==='undefined')return
       const map=paint(1024,128,c=>{
-        if(label==='portalC'||label==='toLifts'){
-          hallStrip(c,0,128,'Finnoo','Finno',label==='portalC'?'C':undefined)
+        if(label.startsWith('portal')||label==='toLifts'){
+          hallStrip(c,0,128,'Finnoo','Finno',label==='toLifts'?undefined:label.slice(-1),{lift:true})
           return
         }
         stationName(c,0,64,'Finnoo','Finno')
@@ -34,11 +34,11 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
           c.fillStyle='#18202a'
           c.font='bold 43px sans-serif'
           c.fillText(label==='change'?'M  ↑  Vaihda hissiä  /  Byt hiss':'C  ↑  Vaihda hissiä  /  Byt hiss',32,112)
-        }else if(label==='M'||label==='left'||label==='WC'){
+        }else if(label==='M'||label==='left'||label==='right'||label==='WC'){
           c.fillStyle='#fffcf4'
           c.fillRect(0,64,1024,64)
           if(label!=='WC'){
-            signSymbol(c,label==='left'?'←':'↑',0,64,64)
+            signSymbol(c,label==='left'?'←':label==='right'?'→':'↑',0,64,64)
             signSymbol(c,'M',64,64,64)
           }else{
             c.fillStyle='#12689b'
@@ -124,7 +124,7 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
     corridor.box(u,V+4.12,-6.45-i,3.8,.046,.048,i%3===0?light:steel)
   }
   corridor.board(22.7,V+2.6,-7,0,'A, B',4.4)
-  corridor.board(22.7,V+2.6,-7.08,2,'M',4.4)
+  corridor.board(22.7,V+2.6,-7.08,2,'right',4.4)
   for(const z of [-7,-7.08])for(const x of [21.1,24.3])corridor.box(x,V+3.16,z,.032,1.03,.032,steel)
   corridor.finish()
 
@@ -232,7 +232,7 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
     }
     slab(u,y+2.61,v,angle?.45:4.83,roof-y-2.61,angle?4.83:.45,0x7d939e)
     street.board(u+angle*.25,y+2.62,v+(angle?0:.25),angle,angle?'A':'B')
-    street.board(u-angle*.25,y+2.62,v-(angle?0:.25),angle?1:2,'M')
+    street.board(u-angle*.25,y+2.62,v-(angle?0:.25),angle?1:2,angle?'portalA':'portalB')
   }
   for(let i=0;i<3;i++){
     const u=4.02+1.53*i
@@ -268,6 +268,7 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   for(const [u,y,s] of [[foot,B,-1],[head,A,1]]){
     for(const v of [7.85,10.85])slab(u+s*.63,y+3.02,v,.046,roof-y-3.02,.046,steel)
     street.board(u+s*.63,y+2.53,centre,s,s<0?'A':'B',3.7)
+    street.board(u+s*.52,y+2.53,centre,-s,s<0?'M':'A',3.7)
   }
   for(const v of [4.1,8.25,12.4])for(let u=-4;u<29;u+=3.6)slab(u,roof-.09,v,.18,.065,.18,light)
   for(let i=0;i<9;i++)slab(-23+i*2.1,roof-.1,26-i*1.9,.92,.063,.12,light)
@@ -282,28 +283,74 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   slab(29.15,B-1,8.6,.18,A-B+1,17.2,0x535960)
   slab(24.19,A-.23,8.6,10.12,.21,17.2,0x65696c)
   for(const {plan:edge,y} of plan.approaches){
+    const underside=y===A?A-1.1:B-1.75
     const points=edge.map(([x,z])=>new Vector2(x,z))
     const at=(i:number,h:number):Point=>[edge[i][0],h,edge[i][1]]
     for(const [a,b,c] of ShapeUtils.triangulateShape(points,[])){
       street.mesh.quad(at(a,y),at(b,y),at(c,y),at(c,y),0xaca9a3)
-      street.mesh.quad(at(a,y-.19),at(b,y-.19),at(c,y-.19),at(c,y-.19),steel)
+      street.mesh.quad(at(a,underside),at(b,underside),at(c,underside),at(c,underside),steel)
     }
     for(let i=0;i<edge.length;i++){
       const j=(i+1)%edge.length
-      street.mesh.quad(at(i,y),at(j,y),at(j,y-.19),at(i,y-.19),steel)
+      street.mesh.quad(at(i,y),at(j,y),at(j,underside),at(i,underside),steel)
     }
+  }
+  // Lower frontage continues beneath the upper hall and returns at the deck.
+  slab(20.37,B,.07,17.4,A-B,.14,0x535960)
+  for(let x=12;x<29;x+=1.4){
+    slab(x,B+.44,-.012,1.34,2.52,.02,0x799198)
+    slab(x,B+1.48,-.028,1.34,.04,.025,light)
+    slab(x-.68,B,-.018,.06,A-B,.05,steel)
+  }
+  for(const x of plan.racks){
+    for(const z of [-1.46,-.54])slab(x,B,z,.055,.83,.055,steel)
+    slab(x,B+.83,-1,.055,.055,.98,steel)
+  }
+  for(const [x,z] of plan.piers)slab(x,B,z,.7,A-B-1.1,.7,0xaaa79f)
+  for(const x of [30.1,37,44,50.4]){
+    const from=x<40?5.7:x<48?12.23:10.4
+    slab(x,A-1.87,(from+17)/2,.9,.77,17-from,stone)
+  }
+  for(const {x,z,w,d,y} of plan.stair){
+    const landing=w===2&&d===2
+    if(landing)slab(x,B,z,.7,y-B-.32,.7,stone)
+    if(y>B)slab(x,y-.32,z,w,.32,d,0xbab7b0)
+    if(landing)continue
+    for(const side of [-1,1]){
+      const a=x+(w===2?side*.96:0),b=z+(d===2?side*.96:0)
+      slab(a,y,b,.045,1.04,.045,steel)
+      slab(a,y+1,b,w===2?.07:w,.055,d===2?.07:d,steel)
+    }
+  }
+  for(const [x,z,w,d] of [[41,7.58,.06,2],[42,6.58,2,.06],[47.6,8.58,2,.06],[48.6,7.58,.06,2]]){
+    const h=x<45?A-(A-B)/3:B+(A-B)/3
+    slab(x,h,z,w,1.07,d,steel)
   }
   const {rail}=plan
   for(let i=1;i<rail.length;i++){
+    if(i===7)continue
     const [x,z]=rail[i-1],[u,v]=rail[i],n=Math.ceil(Math.hypot(u-x,v-z)/.125)
     for(const [lo,hi] of [[0,.21],[1.05,1.115]])
       street.mesh.quad([x,A+lo,z],[u,A+lo,v],[u,A+hi,v],[x,A+hi,z],steel)
     for(let j=0;j<n;j++)slab(x+(u-x)*j/n,A+.21,z+(v-z)*j/n,.032,.84,.032,steel)
   }
-  for(const [u,v,y,w,d] of [[0,-2.5,B,12,5],[34.25,8.82,A,10,7]]){
-    slab(u,y+3.55,v,w,.12,d,steel)
-    if(y===A)for(const side of [-1,1])slab(u,y+3.48,v+side*1.12,w,.07,.08,light)
+  slab(40.13,A,17.12,21.75,.16,.12,steel)
+  slab(40.13,A+1.05,17.12,21.75,.07,.08,steel)
+  for(let x=29.4;x<51;x+=.16)slab(x,A+.16,17.12,.032,.89,.032,steel)
+  // Narrow roof lights continue past the forked supports above the stair.
+  for(let i=0;i<5;i++){
+    const z=5.98+i*1.52
+    slab(39.25,A+3.55,z,20,.14,1.26,0x928a80)
+    for(const x of [31,36,41,46])slab(x,A+3.53,z,.13,.025,.13,light)
   }
+  for(const x of [30,34.25,39,44.7,49])slab(x,A+3.43,9.02,.1,.12,7.36,steel)
+  const [mx,mz]=plan.mast
+  slab(mx,B,mz,.36,A-B+3.43,.36,steel)
+  for(const x of [41,48.4])for(const z of [6,12]){
+    street.mesh.quad([mx-.1,A+2.3,mz],[mx+.1,A+2.3,mz],[x+.1,A+3.55,z],[x-.1,A+3.55,z],steel)
+  }
+  for(let z=-4.95;z<0;z+=.36)slab(0,B+3.55,z,12,.06,.12,steel)
+  slab(0,B+3.36,-5,12,.26,.12,dark)
   // B has straight roof framing. Only the raised A approach has forked posts.
   for(let x=-5.4;x<6;x+=1.2)slab(x,B+3.39,-2.55,.09,.16,4.9,dark)
   slab(0,B+3.32,-.28,11,.07,.08,light)

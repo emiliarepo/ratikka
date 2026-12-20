@@ -12,6 +12,10 @@ import type {createFinnooWest,finnooWestPlan} from './west.js'
 type West=ReturnType<typeof finnooWestPlan>
 type Pair=[number,number]
 
+// Espoo 7480/002A, upper deck and lower plaza. C uses the local MML sample.
+export const finnooLevels:Readonly<Record<'A'|'B'|'C',number>>={A:9.7,B:3.4,C:2.04}
+export const meritieRise=34.5
+
 function axis([x,z]:Pair,a:number,b:number){
   const length=Math.hypot(a,b),dx=a/length,dz=b/length
   const world=(u:number,y:number,v:number):Point=>[x+dx*u-dz*v,y,z+dz*u+dx*v]
@@ -25,7 +29,11 @@ function axis([x,z]:Pair,a:number,b:number){
 export function meritiePlan(west:West){
   const long=axis([-13062.57055,1896.8481],-55.165,36.453)
   const hall=axis([-13148.4135,1954.3186],-27.0094,-5.28)
-  const V=west.high,B=V+34.5,A=B+5.6
+  const {high:V,levels:{A,B}}=west
+  const paths={
+    A:[hall.world(29.25,A,8.82),hall.world(36,A,8.82),hall.world(36,A,14.95),hall.world(50,A,14.95)],
+    B:[hall.world(0,B,0),hall.world(0,B,-3.09),hall.world(-.3,B,-9.6)],
+  }
   // Länsimetro quotes a frame length of about 78 m. The comb-to-comb
   // horizontal span follows the mapped traces, independently of the frame.
   const run=66.12,foot=6.35,head=19.12,centre=9.35
@@ -48,15 +56,32 @@ export function meritiePlan(west:West){
     [shaft+depth,3.35],[shaft+depth,7.55],[head,7.55],[head,11.15],
     [head,17.2],[29.25,17.2],[29.25,11.22],[29.25,6.42],[29.25,0],[shaft+depth,0],
   ]}
-  // Keep the walk north of the outside stair void (OSM relation 21457927).
-  // The lower strip ends inside way 1107365153, before Ridarinreitti.
+  // OSM 21457927. Leave a two-metre break for the public stair in the deck.
   const rail:Pair[]=[[29.25,5.42],[37.9,5.42],[38.18,8.83],[37.93,9.89],[38.07,11.29],[39.2,12.14],
-    [40.84,12.17],[47.83,12.19],[49.29,11.99],[49.73,11.29],[49.86,10.16]]
+    [41,12.18],[43,12.18],[47.83,12.19],[49.29,11.99],[49.73,11.29],[49.86,10.16]]
   const approaches:HallFloor[]=[
-    {y:B,open:[0],plan:[[-2.4,0],[2.4,0],[6,0],[6,-10.35],[-6,-10.35],[-6,0]]},
-    {y:A,open:[0],plan:[[29.25,11.22],[29.25,6.42],
+    {y:B,open:[0],plan:[[-2.4,0],[2.4,0],[29.25,0],[29.25,17.19],[51,17.19],
+      [51,-5],[6,-5],[6,-10.35],[-6,-10.35],[-6,0]]},
+    {y:A,open:[0,8],plan:[[29.25,11.22],[29.25,6.42],
       ...rail,[51,10.16],[51,17.19],[29.25,17.19]]},
   ]
+  // Three flights around an open centre, with level turns (Espoo 7480/401).
+  // Each rectangle owns both its tread surface and the walkable contact.
+  const stair:{x:number;z:number;w:number;d:number;y:number}[]=[]
+  const count=12,step=(A-B)/(3*count)
+  function flight(x:number,z:number,dx:number,dz:number,start:number){
+    for(let i=0;i<count;i++)stair.push({x:x+dx*(i+.5),z:z+dz*(i+.5),
+      w:Math.abs(dx)||2,d:Math.abs(dz)||2,y:start+i+1===3*count?B:A-step*(start+i+1)})
+  }
+  flight(42,12.18,0,-.3,0)
+  stair.push({x:42,z:7.58,w:2,d:2,y:A-step*count})
+  flight(43,7.58,.3,0,count)
+  stair.push({x:47.6,z:7.58,w:2,d:2,y:A-step*2*count})
+  flight(47.6,6.58,0,-.3,2*count)
+  const piers:Pair[]=[[30.1,6.3],[30.1,16.3],[37,6.3],[37,16.3],[44,13.3],[44,16.3],
+    [50.4,11.4],[50.4,16.3]]
+  const mast:Pair=[44.7,10]
+  const racks=Array.from({length:9},(_,i)=>8+i*1.1)
   const posts:Point[]=[[34.25,A,5.7],[34.25,A,11.94],[-5.4,B,-1.6],[5.4,B,-1.6]]
   function glass(u:number,v:number,y:number){
     const jamb=(d:number)=>Math.abs(d)>1.08&&Math.abs(d)<2.65
@@ -65,8 +90,27 @@ export function meritiePlan(west:West){
   }
   function plaza(u:number,v:number,y:number){
     if(glass(u,v,y))return
+    if(Math.abs(y-B)<.21){
+      if(Math.hypot(u-mast[0],v-mast[1])<.52)return
+      if(Math.abs(v+1)<.76&&racks.some(x=>Math.abs(u-x)<.29))return
+      if(piers.some(([x,z])=>Math.abs(u-x)<.6&&Math.abs(v-z)<.6))return
+    }
+    if(u>=40.74&&u<=48.86&&v>=2.72&&v<=12.44){
+      for(const {x,z,w,d,y:h} of stair){
+        const a=Math.abs(x-u),b=Math.abs(z-v)
+        if(a>w/2+1e-8||b>d/2+1e-8||Math.abs(y-h)>=.21)continue
+        if(w===2&&d===2){
+          if(x===42?(u<41.26||v<6.84):(u>48.34||v>8.32))return
+        }else if(w===2?a>.74:b>.74)return
+        return h
+      }
+      // A walker below the stair needs full headroom under the stringers.
+      if(Math.abs(y-B)<.21&&stair.some(({x,z,w,d,y:h})=>
+        Math.abs(x-u)<w/2+.24&&Math.abs(z-v)<d/2+.24&&
+        (h>B&&h-B<2.25+.32||w===2&&d===2)))return
+    }
     for(const deck of approaches){
-      if(Math.abs(y-deck.y)>.17||!insideFloor(deck,u,v))continue
+      if(Math.abs(y-deck.y)>.21||!insideFloor(deck,u,v))continue
       if(posts.some(([a,h,b])=>h===deck.y&&Math.hypot(u-a,v-b)<.36))return
       return deck.y
     }
@@ -75,7 +119,7 @@ export function meritiePlan(west:West){
     {axis:long,start:0,run,low:V,rise:B-V,lanes:[-1.8,0,1.8]},
     {axis:hall,start:foot,run:head-foot,low:B,rise:A-B,lanes:[centre-.9,centre+.9]},
   ]
-  return {long,hall,V,B,A,run,foot,head,centre,lift,cars,depth,shaft,passage,lower,upper,approaches,rail,posts,glass,plaza,flights}
+  return {long,hall,paths,V,B,A,run,foot,head,centre,lift,cars,depth,shaft,passage,lower,upper,approaches,rail,stair,piers,mast,racks,posts,glass,plaza,flights}
 }
 export type Meritie=ReturnType<typeof meritiePlan>
 
@@ -137,8 +181,8 @@ export function createMeritie(group:Group,west:West,quality:'light'|'high'){
 
 // Both doors share the existing hall, lift state and disposal owner.
 export function meritiePortals(scene:ReturnType<typeof createFinnooWest>,surfaceKey:string):StreetPortal[]{
-  const {group,contact,update,dispose,meritie:{hall,A,B,plaza,glass}}=scene
-  const {dx,dz,world}=hall
+  const {group,contact,update,dispose,meritie:{hall,paths,plaza,glass}}=scene
+  const {dx,dz}=hall
   const shared={
     station:'2000107',streetName:'Meritie 10',roomName:'Finnoo · Meritie',surfaceKey,
     group,contact,update,dispose,pavementApron:.75,facadeHalfWidth:2.4,
@@ -156,9 +200,9 @@ export function meritiePortals(scene:ReturnType<typeof createFinnooWest>,surface
     },
   }
   return [
-    {...shared,label:'A',entrance:'n14231558796',streetStart:world(50,A,14.95),
-      threshold:{point:world(29.25,A,8.82),outward:Math.atan2(dx,-dz),halfWidth:1.3}},
-    {...shared,label:'B',entrance:'n10110998633',streetStart:world(-.3,B,-9.6),
-      threshold:{point:world(0,B,0),outward:Math.atan2(dz,dx),halfWidth:1.3}},
+    {...shared,label:'A',entrance:'n14231558796',streetStart:paths.A.at(-1)!,
+      threshold:{point:paths.A[0],outward:Math.atan2(dx,-dz),halfWidth:1.3}},
+    {...shared,label:'B',entrance:'n10110998633',streetStart:paths.B.at(-1)!,
+      threshold:{point:paths.B[0],outward:Math.atan2(dz,dx),halfWidth:1.3}},
   ]
 }

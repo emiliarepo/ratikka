@@ -12,12 +12,17 @@ import type {createFinnooWest,finnooWestPlan} from './west.js'
 type Pair=[number,number]
 type West=ReturnType<typeof finnooWestPlan>
 
+export function finnoonsiltaPath(west:West){
+  const door=west.local(-13138.7944,1799.2806),[u,v]=door
+  return {door,path:[west.world(u,west.levels.C,v),west.world(u,west.levels.C,v-3)]}
+}
+
 // OSM 10110998628 and 10132487407–10. The four cars fan out around
 // the lobby. The V doors open onto the outside of the fan.
 export function createFinnoonsilta(group:Group,west:West){
   const {local,dx,dz,high:V,wall,end,roof}=west
-  const C=2.04,depth=1.65
-  const door=local(-13138.7944,1799.2806)
+  const C=west.levels.C,depth=1.65
+  const {door,path}=finnoonsiltaPath(west)
   const lobby=local(-13140.247,1792.3886)
   const anchors:Pair[]=[[-13141.8029,1782.4546],[-13145.9055,1783.261],
     [-13149.7849,1785.1046],[-13153.23,1789.2453]]
@@ -305,11 +310,11 @@ export function createFinnoonsilta(group:Group,west:West){
     if(Math.abs(z-rail)<.28&&lateral>1.82&&lateral<3.68)return
     if(insideFloor(street,x,z))return C
   }
-  return {plan:{C,V,door,lobby,cars,depth,rearPath,apron,clearHalf},lifts,floor,dispose:()=>release.forEach(f=>f())}
+  return {plan:{C,V,door,path,lobby,cars,depth,rearPath,apron,clearHalf},lifts,floor,dispose:()=>release.forEach(f=>f())}
 }
 
 export function finnooWestPortals(scene:ReturnType<typeof createFinnooWest>,surfaceKey:string):StreetPortal[]{
-  const {plan:{world,local,dx,dz},finnoonsilta:{door:[u,v],C,apron,clearHalf}}=scene
+  const {plan:{local,dx,dz},finnoonsilta:{path,C,apron,clearHalf}}=scene
   const meritie=meritiePortals(scene,surfaceKey)
   const [base]=meritie
   const shared={
@@ -325,7 +330,7 @@ export function finnooWestPortals(scene:ReturnType<typeof createFinnooWest>,surf
     },
   }
   return [...meritie.map(door=>({...door,...shared})),{
-    ...base,...shared,streetName:'Finnoonsilta 36',label:'C',entrance:'n10110998628',streetStart:world(u,C,v-3),
-    threshold:{point:world(u,C,v),outward:Math.atan2(dz,dx),halfWidth:clearHalf},
+    ...base,...shared,streetName:'Finnoonsilta 36',label:'C',entrance:'n10110998628',streetStart:path[1],
+    threshold:{point:path[0],outward:Math.atan2(dz,dx),halfWidth:clearHalf},
   }]
 }
