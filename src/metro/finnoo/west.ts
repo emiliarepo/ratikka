@@ -4,6 +4,7 @@ import type {StationContact} from '../access/walk-surface.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import {stationFrame,type Point,type Station} from '../stations/frame.js'
 import {hallContact} from '../west/contact.js'
+import {createMeritie} from './meritie.js'
 import {finishVestibule} from './west-view.js'
 
 // HSL 1 Oct 2026 establishes M–V connectivity only. All dimensions beyond
@@ -31,6 +32,7 @@ export function createFinnooWest(station:Station,quality:'light'|'high'){
   room.rotation.y=Math.atan2(-dz,dx)
   group.add(room)
   const finish=finishVestibule(room,plan)
+  const meritie=createMeritie(group,plan,quality)
   const bank=createEscalator({run,rise,width:3*pitch,lanes:3,skirt:'metal',quality})
   bank.group.position.set(foot,low,centre-pitch/2)
   room.add(bank.group)
@@ -42,12 +44,16 @@ export function createFinnooWest(station:Station,quality:'light'|'high'){
     group.add(lift.group)
     return lift
   })
+  lifts.push(...meritie.lifts)
   const liftFace=head-2*depth
   const atDoor=(v:number)=>cars.some(c=>Math.abs(c-v)<.45)
   const lane=(v:number)=>lanes.findIndex(c=>Math.abs(v-c)<.39)
   const speed=escalatorSpeed(run,rise)
   function floor(from:Point,x:number,z:number){
     const [u,v]=local(x,z)
+    const extension=meritie.floor(from,x,z)
+    if(extension!==undefined)return extension
+    if(u>=20.24&&u<=end-.25&&v>=-wall&&v<-wall+.25&&Math.abs(from[1]-high)<.24)return high
     if(u<-.35||u>end-.25||Math.abs(v)>wall-.25)return
     if(u<.36&&Math.abs(Math.abs(v)-half*.42)>half*.225-.25)return
     let y:number
@@ -67,16 +73,26 @@ export function createFinnooWest(station:Station,quality:'light'|'high'){
     }
     if(Math.abs(y-from[1])<.24)return y
   }
-  const contact:StationContact=hallContact(lifts,p=>{
+  const base=hallContact(lifts,p=>{
     const [u]=local(p[0],p[2])
-    return u>=0&&(floor(p,p[0],p[2])!==undefined||lifts.some(l=>l.contains(p)))
-  },'Finnoo · M / V',floor,([x,y,z])=>{
+    return meritie.incline.contains(p)||u>=0&&(floor(p,p[0],p[2])!==undefined||lifts.some(l=>l.contains(p)))
+  },'Finnoo · M / V · Meritie A, B',floor,([x,y,z])=>{
+    const drift=meritie.carry([x,y,z])
+    if(drift)return drift
     const [u,v]=local(x,z),i=lane(v)
     if(i<0||u<foot||u>head||Math.abs(y-low-escalatorHeight(u-foot,run,rise))>.24)return
     const signed=i===0?-speed:speed
     return {x:dx*signed,z:dz*signed}
   })
-  return {group,contact,plan,update:bank.update,dispose(){
+  const incline=meritie.incline.contact
+  const contact:StationContact={...base,advanceCarrier:incline.advanceCarrier,
+    obstructed:(p,q)=>incline.obstructed(p,q)||base.obstructed(p,q),
+    interaction:(p,a)=>incline.interaction!(p,a)??base.interaction!(p,a)}
+  return {group,contact,plan,meritie:meritie.plan,update(seconds:number){
+    bank.update(seconds)
+    meritie.update(seconds)
+  },dispose(){
+    meritie.dispose()
     group.removeFromParent()
     for(const lift of lifts)lift.dispose()
     bank.dispose()

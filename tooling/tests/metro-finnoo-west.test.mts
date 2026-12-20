@@ -161,3 +161,101 @@ test('the lift corridor backing stays behind the escalator wall',t=>{
     assert.ok(hits.length>1&&hits[1].distance-hits[0].distance>.02)
   }
 })
+
+for(const hz of [15,60])for(const accessible of [true,false]){
+  test(`Finnoo M to B and A and back by ${accessible?'lifts':'escalators'} at ${hz} Hz`,t=>{
+    const scene=createFinnooWest(station,'light')
+    t.after(scene.dispose)
+    const {plan,contact,meritie:{hall,long,A,B,V,run,cars}}=scene
+    const {p,at,surface}=walker(scene,plan.world(-.2,plan.low,accessible?2.95:-2.95))
+    function go([x,,z]:Point){
+      const n=Math.ceil(Math.hypot(x-p.x,z-p.z)*hz/1.5)
+      for(let i=n;i>0;i--){
+        assert.ok(surface.move(p,(x-p.x)/i,(z-p.z)/i),
+          'blocked at '+at()+' heading to '+[x,z])
+        if(plan.local(p.x,p.z)[0]>=0)assert.ok(contact.ownsFloor!(at()))
+      }
+    }
+    function ride(y:number){
+      if(accessible)assert.ok(contact.interaction!(at(),true)?.handled)
+      for(let i=0;i<130*hz;i++){
+        const drift=advanceWalkSupport(contact,p,1/hz)
+        if(!accessible){
+          if(!drift)break
+          assert.ok(surface.move(p,drift.x/hz,drift.z/hz))
+        }else if(Math.abs(p.y-y)<.00001&&!contact.interaction!(at())?.hint?.includes('wait')){
+          for(let j=0;j<2*hz;j++)advanceWalkSupport(contact,p,1/hz)
+          break
+        }
+      }
+      assert.ok(Math.abs(p.y-y)<.00001,'arrived at '+at()+' expected '+y)
+    }
+    const localCar=cars[hz===15?0:1],v=accessible?1.45:-2.95
+    go(plan.world(2,plan.low,accessible?2.95:-2.95))
+    go(plan.world(2,plan.low,v))
+    go(plan.world(accessible?18.3:5.1,plan.low,v))
+    ride(V)
+    go(plan.world(22.5,V,v))
+    go(plan.world(22.5,V,-15))
+    go(plan.world(26,V,-24))
+    const lane=accessible?4.5:0
+    go(long.world(-3,V,lane))
+    go(long.world(accessible?.97:.1,V,lane))
+    ride(B)
+    go(long.world(70,B,lane))
+    go(hall.world(-6,B,11))
+    go(hall.world(0,B,5))
+    go(hall.world(0,B,.08))
+    assert.ok(Math.hypot(p.x+13148.4135,p.z-1954.3186)<.1)
+    go(hall.world(0,B,-3))
+    const up=accessible?localCar:10.25
+    go(hall.world(0,B,up))
+    go(hall.world(accessible?12.7:6.45,B,up))
+    ride(A)
+    go(hall.world(22,A,up))
+    go(hall.world(29.17,A,8.82))
+    assert.ok(Math.hypot(p.x+13175.4229,p.z-1940.0386)<.12)
+    go(hall.world(35,A,8.82))
+    go(hall.world(29,A,8.82))
+    const down=accessible?localCar:8.45
+    go(hall.world(22,A,down))
+    go(hall.world(accessible?12.7:19,A,down))
+    ride(B)
+    go(hall.world(0,B,down))
+    go(hall.world(-6,B,11))
+    const back=accessible?4.5:-1.8
+    go(long.world(70,B,back))
+    go(long.world(run-(accessible?.97:.1),B,back))
+    ride(V)
+    go(long.world(-3,V,back))
+    go(plan.world(26,V,-24))
+    go(plan.world(22.5,V,-15))
+    const m=accessible?1.45:-4.75
+    go(plan.world(22.5,V,m))
+    go(plan.world(accessible?18.3:19.3,V,m))
+    ride(plan.low)
+    go(plan.world(2,plan.low,m))
+    go(plan.world(2,plan.low,accessible?2.95:-2.95))
+    go(plan.world(-.2,plan.low,accessible?2.95:-2.95))
+  })
+}
+
+test('Meritie street arrivals call empty cars and enter only after the doors open',t=>{
+  const scene=createFinnooWest(station,'high')
+  t.after(scene.dispose)
+  const {contact,meritie:{hall,long,A,B,run,cars}}=scene
+  for(const [outside,inside,wait] of [
+    [long.world(run+.55,B,4.5),long.world(run-.97,B,4.5),75],
+    ...cars.map(v=>[hall.world(14.35,A,v),hall.world(12.7,A,v),9] as const),
+  ] as const){
+    const {at,p,surface}=walker(scene,outside)
+    const dx=(inside[0]-outside[0])/24,dz=(inside[2]-outside[2])/24
+    assert.match(contact.interaction!(at())!.label!,/^Call/)
+    assert.ok(contact.interaction!(at(),true)?.handled)
+    for(let i=0;i<12;i++)surface.move(p,dx,dz)
+    assert.ok(Math.hypot(p.x-inside[0],p.z-inside[2])>.95)
+    for(let i=0;i<wait*15;i++)advanceWalkSupport(contact,p,1/15)
+    for(let i=24;i>0;i--)assert.ok(surface.move(p,(inside[0]-p.x)/i,(inside[2]-p.z)/i))
+    assert.ok(contact.interaction!(at(),true)?.handled)
+  }
+})
