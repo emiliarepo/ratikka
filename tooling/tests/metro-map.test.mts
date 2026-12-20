@@ -109,19 +109,9 @@ test('surface pins use the exact packed street approaches and bearings',{skip:!e
 })
 
 import {westernTracks} from '../web/metro/west-extension.js'
-import {activateReleasedEast} from '../web/metro/east-access/contract.js'
+import {archivedTrunk} from './fixtures/metro-trunk.mjs'
 import {metroService} from '../web/metro/service.js'
 import {MetroJourney} from '../web/metro/journey.js'
-import {releasedMetroFiles} from '../web/metro/east-access/release.js'
-async function archivedTrunk(){
-  const local=process.env.METRO_LOCAL??'.local'
-  const files=await releasedMetroFiles(
-    '2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb',
-    'd808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7',
-    async name=>Uint8Array.from(readFileSync(local+'/geometry20/'+name)).buffer)
-  assert.ok(files)
-  return activateReleasedEast(files)
-}
 const supplement=process.env.METRO_WEST_FILE
 test('Matinkylä keeps both eastern branches and ends westbound M2 at Tapiola',{skip:!supplement},async()=>{
   const trunk=await archivedTrunk()

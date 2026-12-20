@@ -15,6 +15,17 @@ METRO_LOCAL=.local python -m pytest -q tests/test_metro_west_extension.py
 
 Use the pinned [OSM and HSL inputs](metro-sources.md) and geometry20/metro.rc. The supplement leaves the original city untouched. OSM M1 relations 2390282 and 2390310 supply the running ways and paired platform outlines. The compiler checks the HSL platform codes against the OSM refs. All 1,043 through trips per direction include Matinkylä. The 876 short trips per direction still begin or end at Tapiola. Preserve original headsigns beyond the playable area. Matinkylä is a simulation boundary with over 350 m of track beyond the berth on each side of the island. No physical crossover or invented scheduled reversal there. The Niittykumpu–Urheilupuisto leg has both 60 and 120 second feed times. Runtime pacing remains a client check.
 
+### Cab and portal checks
+
+After `npm run build`, run the [clearance sweep](../tooling/tests/metro-west-clearance.test.mts) with the archived trunk under `.local/geometry20`, the supplement above and the expanded terrain.
+
+```sh
+METRO_LOCAL=.local METRO_WEST_FILE=/tmp/matinkyla21.json MATINKYLA_CITY=.local/matin-fixed21 \
+  node --test tests/metro-west-clearance.test.mjs
+```
+
+Check that all six track cases and the Niittykumpu turn run. Missing supplement or terrain variables skip the suite. The test samples the M300 cab every 25 cm from 105 m before each stop to 105 m beyond it. Vertical rays check overhead cover and angled rays check both portal views. This covers the high-detail meshes and does not measure rendered lighting or continuous clearance between samples.
+
 ## Geometry and evidence
 
 [Länsimetro’s depth table](https://www.lansimetro.fi/uutiset/kuinka-syvalla-ollaan/) gives approximate platform depths below sea level. Subtract the game’s 1.10 m floor rise for railhead. Heights and the cubic blends from the existing −26.90 m level are estimates without surveyed datum or intermediate tunnel controls. The generated peak grades are 10.15‰ eastbound and 10.31‰ westbound, below the game limit of 32‰.

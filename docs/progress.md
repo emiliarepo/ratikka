@@ -589,3 +589,7 @@ The shared stage applies the fitted openings and trim, pavement and sea cuts, an
 ### Expanded tram acceptance
 
 On matin-fixed21, [Line 6](line-6-review.md) served all 176 calls but left two road users blocked on Saturday inbound at both rates. [Line 9](line-9-review.md) passed 216 calls and four connector checks. Both retain Beta status pending the remaining checks.
+
+### Western cab clearance
+
+The [expanded station sweep](metro-matinkyla-track.md#cab-and-portal-checks) found no cab intersections or uncovered roof samples at 5,046 positions across both tracks at Urheilupuisto, Niittykumpu and Matinkylä. The Niittykumpu escalator turn passed. These CPU checks leave rendered reverse cab inspection open.
