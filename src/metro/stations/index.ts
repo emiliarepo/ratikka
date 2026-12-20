@@ -20,6 +20,7 @@ import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north
 import {type Material,type Plane,Group,Mesh} from 'three'
 import {Batch,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
 import {opening as espoonlahtiOpening} from '../espoonlahti/plan.js'
+import {opening as kivenlahtiOpening} from '../kivenlahti/plan.js'
 import {soukkaOpenings} from '../soukka/plan.js'
 import {alaHall} from './ala.js'
 import {opening as kaitaaOpening} from '../kaitaa/plan.js'
@@ -96,7 +97,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       mappedBank&&island==='kaitaa'?kaitaaOpening:undefined))
   }
   if(island==='soukka'||island==='espoonlahti'||island==='kivenlahti'){
-    const access={soukka:soukkaOpenings,espoonlahti:espoonlahtiOpening,kivenlahti:undefined}
+    const access={soukka:soukkaOpenings,espoonlahti:espoonlahtiOpening,kivenlahti:kivenlahtiOpening}
     alaHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile,mappedBank?access[island]:undefined)
     return finish()
   }
