@@ -89,7 +89,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     station,line,frame,maps,boards,high,group,solid,rock,dots,tiles,landings,sign,block,bench,opening,
   }))
   if(island==='finnoo'||island==='kaitaa'){
-    return finish(pesHall(island,{group,frame,solid,tiles,dots,boards,block,bench},hall.tile))
+    return finish(pesHall(island,{openFinnooWest:mappedBank,group,frame,solid,tiles,dots,boards,block,bench},hall.tile))
   }
   if(island==='soukka'||island==='espoonlahti'||island==='kivenlahti'){
     alaHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile)

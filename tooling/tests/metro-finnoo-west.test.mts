@@ -5,7 +5,7 @@ import {advanceWalkSupport,StationWalkSurface} from '../web/metro/access/walk-su
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {finnooWestPortals} from '../web/metro/finnoo/finnoonsilta.js'
 import {meritiePortals} from '../web/metro/finnoo/meritie.js'
-import {createFinnooWest} from '../web/metro/finnoo/west.js'
+import {createFinnooWest,finnooWestRoom} from '../web/metro/finnoo/west.js'
 import {pesInterior} from '../web/metro/stations/finnoo-kaitaa.js'
 import {Batch,stationFrame,type Station,type Point} from '../web/metro/stations/frame.js'
 import {signs} from '../web/metro/stations/finishes.js'
@@ -405,5 +405,31 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
     walk(...lobby)
     walk(...door)
     walk(door[0],door[1]-3)
+  }
+})
+
+test('Finnoo loopback overlaps both platform bays and closes all three street thresholds',t=>{
+  const room=finnooWestRoom([station],'light'),scene=createFinnooWest(station,'light')
+  t.after(room.dispose)
+  t.after(scene.dispose)
+  const {walk:{contact,contains}}=room,{world,low}=scene.plan
+  for(const v of [-2.9,2.9]){
+    const p=world(-.6,low,v)
+    assert.ok(contains(p))
+    assert.equal(contact.floor(p,p[0],p[2]),low)
+    assert.equal(contains(world(-1,low,v)),false)
+    assert.equal(contact.interaction!(world(-1,low,v)),undefined)
+  }
+  const pier=world(0,low,0)
+  assert.equal(contact.floor(pier,pier[0],pier[2]),undefined)
+  room.group.updateMatrixWorld(true)
+  for(const {threshold:{point:[x,y,z],outward}} of finnooWestPortals(scene,'')){
+    const direction=new Vector3(Math.sin(outward),0,-Math.cos(outward))
+    const inside:Point=[x-direction.x*.3,y,z-direction.z*.3]
+    assert.match(contact.interaction!(inside)?.hint??'',/Street closed/)
+    assert.ok(contact.obstructed(inside,[x,y,z]))
+    const eye=new Vector3(...inside)
+    eye.y+=1.6
+    assert.ok(new Raycaster(eye,direction,0,.4).intersectObject(room.group).length)
   }
 })
