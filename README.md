@@ -19,7 +19,7 @@ Step into the cab of an Artic tram crossing Kruunuvuorensilta at sunset, take a 
 
 - **Real Helsinki & Espoo network** — Tram lines **1–13 and 15** (plus weekend **1T** and **5T**), driven by real HSL timetables and rolling stock (Artic, classic Valmet, turquoise X54, and orange M300 metro trains).
 - **Manual cab & passenger modes** — Drive with full traction/braking, doors, bell, and an end-of-shift **Shift Scorecard**, or ride as a passenger, walk the aisle, and step out onto the street at any stop.
-- **Helsinki Metro (Beta)** — Ten stations from **Koivusaari to Kulosaari** on **M1** and **M2**, with detailed M300 cab controls, underground stations, and the surface crossing to Kulosaari.
+- **Helsinki Metro (Beta)** — Sixteen stations from **Tapiola to Itäkeskus** on **M1** and **M2**, with detailed M300 cab controls, underground stations, and the surface crossing to Kulosaari.
 - **Living city & wildlife** — Four seasons, dynamic rain/snow/sunlight, bilingual Finnish/Swedish stop calls, an [original adaptive score](docs/score.md), [neighbourhood street scenes](docs/events.md), and **11 stylized Helsinki wildlife species** (pigeons, gulls, ducks, hooded crows, barnacle geese, red squirrels, city hares, red foxes, roe deer, and white-tailed deer) that forage and scatter as trams approach.
 - **Free exploration** — Walk or sprint anywhere on foot, or press **G** for [Bird mode](docs/lento.md) to freeze time and fly over the harbour.
 

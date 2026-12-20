@@ -1,6 +1,6 @@
 # Walking between metro doors and platforms
 
-Each of the 21 street doors has a fitted passage. Each Kalasatama door has two, one for each deck. Only the active route is present in the passage scene.
+The ten-station Koivusaari to Kulosaari build has 21 street doors. Each Kalasatama door has a fitted passage for each deck. Only the active route is present in the passage scene. For the shared city, check [street and platform connections](metro-acceptance-inventory.md) separately.
 
 ## Coordinates and travel
 

@@ -1,9 +1,6 @@
-# Eastern Metro access: inactive game integration
+# Eastern Metro access prototype
 
-Scope: Siilitie A/B and Itäkeskus A–D, on the private branch only. A 16-stop
-service is not installed. Ordinary Metro and the exact local Tapiola preview
-retain their archives and save slots. Herttoniemi’s separate measured studies,
-and the render-only eastern alignment, are **not** accepted as a Metro pack.
+This study tested Siilitie A and B and Itäkeskus A through D before the eastern extension joined the 16-station city. See the [Metro guide](metro.md) for current journeys.
 
 ## Player contract
 
