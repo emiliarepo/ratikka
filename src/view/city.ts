@@ -1,3 +1,6 @@
+import {ainoaResidences,towers as ainoaTowers} from '../metro/tapiola/residences.js'
+import {ainoaPodium,ainoaPodiumIds} from '../metro/tapiola/podium.js'
+import {ainoaGarden} from '../metro/tapiola/kirjokansi.js'
 import {squareFront,squareShells} from '../metro/tapiola/merituulentori.js'
 import {itisBallastRenderPlants,itisBallastTerrainFragment,type ItisBallastMode} from '../metro/itakeskus/ballast-view.js'
 import {hydrate} from '../core/spatial.js'
@@ -82,7 +85,7 @@ type Active={
   tile:Tile
   level:Quality
   field:ReturnType<TerrainKit['create']>
-  square?:T.Group
+  ainoa?:T.Group
   house:ReturnType<ReturnType<typeof buildingKit>['build']>
   trees:ReturnType<ReturnType<typeof createFlora>['makeTile']>[]
   props:T.Object3D|null|undefined
@@ -403,7 +406,7 @@ export class CityView {
     }
   }
   evict(key:string,row:Active){
-    for(const obj of [row.square,row.house,row.field,row.props,...row.trees])remove(obj)
+    for(const obj of [row.ainoa,row.house,row.field,row.props,...row.trees])remove(obj)
     this.terrain.mark(row.tile,false)
     this.ground.tiles.delete(key)
     this.active.delete(key)
@@ -413,15 +416,17 @@ export class CityView {
     const row=this.active.get(tile.key)
     const retained=row?.field.material
     const field=this.terrain.create(tile,level,this.mobile,retained)
-    let square=row?.square
-    const frontage=tile.key==='-42_-3'&&this.tapiolaRoom
-    if(!row&&frontage){
-      square=new T.Group()
-      square.userData.dispose=squareFront(tile,square)
-      this.layers.buildings.add(square)
-      freezeStatic(square)
+    let ainoa=row?.ainoa
+    let hidden=this.suppressed
+    if(!row&&this.tapiolaRoom&&tile.buildings.some(b=>squareShells.has(b.id)||ainoaPodiumIds.has(b.id)||ainoaTowers.has(b.id))){
+      ainoa=new T.Group()
+      const dispose=[squareFront(tile,ainoa),ainoaPodium(tile,ainoa),ainoaGarden(tile,ainoa),ainoaResidences(tile,ainoa)]
+      ainoa.userData.dispose=()=>dispose.forEach(release=>release?.())
+      this.layers.buildings.add(ainoa)
+      freezeStatic(ainoa)
+      hidden=new Set([...hidden,...squareShells,...ainoaPodiumIds])
     }
-    const house=row?row.house:this.buildings.build(tile,frontage?new Set([...this.suppressed,...squareShells]):this.suppressed)
+    const house=row?row.house:this.buildings.build(tile,hidden)
     if(house){
       if(!row){
         this.layers.buildings.add(house)
@@ -446,7 +451,7 @@ export class CityView {
     for(const obj of trees){
       if(!obj.parent){this.layers.trees.add(obj);freezeStatic(obj)}
     }
-    this.active.set(tile.key,{tile,level,field,trees,house,props,square})
+    this.active.set(tile.key,{tile,level,field,trees,house,props,ainoa})
     this.ground.tiles.set(tile.key,tile)
     if(!row)this.terrain.mark(tile,true)
     this.loaded.delete(tile.key)
