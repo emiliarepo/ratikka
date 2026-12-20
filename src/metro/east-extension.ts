@@ -26,13 +26,15 @@ function join(base:MetroDirection,branch:MetroDirection){
   const interval=([a,b]:readonly [number,number]):[number,number]=>[a+shift,b+shift]
   const append=<T>(trunk:T[],extension:T[])=>east?trunk.concat(extension):extension.concat(trunk)
   const runs=new Map(branch.trips.map(t=>[key(t),t]))
+  const assigned={M1:0,M2:0}
   const trips=base.trips.flatMap(t=>{
+    const trunkOrder=assigned[t.line]++
     const b=runs.get(key(t))
     if(!b)return []
     if(t.line!==b.line||t.departures.at(edge)!==b.departures.at(other)||t.arrivals.at(edge)!==b.arrivals.at(other))
       throw Error('Itäkeskus timetable mismatch '+key(t))
     const times=(field:'arrivals'|'departures')=>append(t[field],east?b[field].slice(1):b[field].slice(0,-1))
-    return [{...t,arrivals:times('arrivals'),departures:times('departures')}]
+    return [{...t,trunkOrder,arrivals:times('arrivals'),departures:times('departures')}]
   })
   if(trips.length!==branch.trips.length)throw Error('Missing eastern working')
   const points=(d:MetroDirection,n:number)=>d.points.map(([s,x,y,z]):MetroDirection['points'][number]=>[s+n,x,y,z])

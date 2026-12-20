@@ -166,6 +166,9 @@ export class Player{
       this.saved=regular(checkpoint.read(kalaContinueSlot))
     }else if(stage.lauttisContinuePilot){
       this.saved=regular(checkpoint.read(lauttisContinueSlot))
+    }else if(stage.metroNetwork&&stage.metro?.easternBranch==='both'){
+      this.saved=regular(checkpoint.read(slot))??regular(checkpoint.read(eastJourneySlot))??
+        regular(ordinary)??readCabCheckpoint(checkpoint.read(eastCabPracticeSlot))
     }else if(stage.metro?.easternBranch){
       this.saved=regular(checkpoint.read(slot))
     }else if(stage.metroNetwork){

@@ -30,6 +30,7 @@ export interface MetroTrip {
   sv:string
   departures:number[]
   arrivals:number[]
+  trunkOrder?:number
   tapiolaCall?:TapiolaCall
 }
 export interface MetroStop {

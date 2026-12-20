@@ -174,7 +174,7 @@ function line(data:MetroData,d:MetroDirection,mixed:boolean){
       return {arrive:depart-dwell,depart}
     })
     const rotation=lineStock[trip.line]
-    const stock=mixed?rotation[assigned[trip.line]++%rotation.length]:'M300'
+    const stock=mixed?rotation[(trip.trunkOrder??assigned[trip.line]++)%rotation.length]:'M300'
     return {order,first,last:final,stopCount:stops.length,trip,stock,id:trip.date+'/'+trip.id,calls,
       start:calls[0].arrive-(trip.tapiolaCall==='pick-up only'?0:
         id===1?fitted[trip.line]?.motion.seconds??approach.seconds:approach.seconds),
