@@ -169,7 +169,7 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
     m.axis(p,0,16.16,side*7.28,2*a,.07,.17,warm)
   }
 
-  for(const [r,face,name,sv] of [[-18,1,'Ratatie · Dixi','Bangatan'],[29,-1,'Jokiniemi','Ånäs']] as const){
+  for(const [r,face,name,sv] of [[-18,1,'Ratatie · Dixi','Banvägen'],[29,-1,'Jokiniemi','Ånäs']] as const){
     const q={...p,tx:-face*p.tz,tz:face*p.tx}
     const [x,y,z]=xyz(p,r,floor,8.6)
     platformBoard(root,m,{...q,x,y,z},0,3.15,0,'↑',name,sv)
@@ -248,6 +248,8 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
     }
     for(let j=0;j<=8;j++){
       const s=(l-3)*(j/4-1)
+      // Keep posts and seats off the southern stair and lift landings.
+      if((q.x-p.x)*p.tx+(q.z-p.z)*p.tz+s< -113)continue
       m.axis(q,0,1.72,s,.26,4.55,.29,iron)
       barrier(f,0,s,.26,.29)
       if(j===2||j===5){

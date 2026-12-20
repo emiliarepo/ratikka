@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group} from 'three'
 import {stationLifts} from '../web/rata/station-lifts.js'
-import {joinIslands,sandPaving} from '../web/rata/main-line.js'
+import {joinIslands,mainLine,islandOpenings,islandPaving} from '../web/rata/main-line.js'
 import {Batch,xyz} from '../web/view/mesh.js'
 
 for(const hz of [15,60])test('Independent through lifts at '+hz+' Hz',()=>{
@@ -29,8 +29,10 @@ for(const hz of [15,60])test('Independent through lifts at '+hz+' Hz',()=>{
 test('Hiekkaharju keeps paving on both sides of the south openings',()=>{
   const m=new Batch(),p={x:5742,z:-14905,y:26,tx:.224,tz:-Math.sqrt(1-.224**2)}
   const a=xyz(p,-5,0,-140),b=xyz(p,5,0,-140),c=xyz(p,5,0,-90),d=xyz(p,-5,0,-90)
-  sandPaving(m,[a,b,c])
-  sandPaving(m,[a,c,d])
+  const openings=islandOpenings(['w462493915'])
+  assert.ok(openings)
+  islandPaving(m,[a,b,c],openings)
+  islandPaving(m,[a,c,d],openings)
   let area=0
   for(let i=0;i<m.i.length;i+=3){
     const [u,v,w]=m.i.slice(i,i+3).map(k=>3*k)
@@ -48,6 +50,7 @@ test('Only the shared island edge loses its platform markings',()=>{
   assert.equal(joinIslands([west])[0],west)
   function xyzAt(x:number,z:number):[number,number,number]{return [x,20,z]}
 })
+<<<<<<< HEAD
 
 test('Puistola has no yellow edge between the seats despite different deck heights',()=>{
   const [a,b]=joinIslands([
@@ -57,3 +60,31 @@ test('Puistola has no yellow edge between the seats despite different deck heigh
   assert.deepEqual(a.seams,[0])
   assert.deepEqual(b.seams,[0])
 })
+||||||| parent of 7f6b0731 (Connect both Tikkurila underpasses and extend the Hiekkaharju and Tapanila exits)
+=======
+
+test('Tikkurila stairs and ramps meet both underpasses in either direction',()=>{
+  const station=mainLine([],new Batch(),new Group(),true)
+  const p={x:5485.475,y:0,z:-13714.488,tx:.2240284,tz:-.9745826}
+  for(const [r,start,end,top,bottom] of [
+    [-36.4,-118.1,-130.8,19.89,15.15],[-20,-119,-130.8,19.89,15.15],
+    [-2.55,-118.18,-130.8,19.89,15.15],[13.6,-116.1,-130.8,19.47,15.15],
+    [-21.88,130.5,191.55,20.4,15.1],[-3.65,130.5,191.55,20.4,15.1]
+  ]){
+    let y=top
+    for(const direction of [1,-1]){
+      const n=Math.ceil(Math.abs(end-start)*10)
+      for(let j=0;j<=n;j++){
+        const s=start+(end-start)*(direction===1?j:n-j)/n
+        const [x,,z]=xyz(p,r,0,s)
+        const hit=station.surface(x,z,y)
+        assert.ok(hit&&!hit.blocked&&Math.abs(hit.y-y)<.41,JSON.stringify({r,s,y,hit}))
+        y=hit.y
+      }
+      assert.ok(Math.abs(y-(direction===1?bottom:top))<.2)
+    }
+  }
+  assert.equal(station.lifts.length,2)
+  assert.equal(mainLine([],new Batch(),new Group(),false).cut(),'')
+})
+>>>>>>> 7f6b0731 (Connect both Tikkurila underpasses and extend the Hiekkaharju and Tapanila exits)

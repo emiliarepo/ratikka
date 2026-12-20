@@ -2,7 +2,7 @@ import {depot} from './depot.js'
 import {equipment} from './equipment.js'
 import type {Sky} from '../view/weather.js'
 import {puistola} from './puistola.js'
-import {joinIslands,mainLine,sandIsland,sandPaving} from './main-line.js'
+import {joinIslands,mainLine,islandOpenings,islandPaving} from './main-line.js'
 import {stationLifts} from './station-lifts.js'
 import {westVantaa} from './west-vantaa.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
@@ -295,8 +295,9 @@ function platform({points,ids,seams,faces:packed}:Island,m:Batch,deck=m){
   const east=rim.map(p=>p[0]),south=rim.map(p=>p[2])
   const x0=Math.min(...east),x1=Math.max(...east),z0=Math.min(...south),z1=Math.max(...south)
   const faces=packed??ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
-  if(sandIsland(ids)){
-    for(const [a,b,c] of faces)sandPaving(m,[rim[a],rim[c],rim[b]])
+  const openings=islandOpenings(ids)
+  if(openings){
+    for(const [a,b,c] of faces)islandPaving(m,[rim[a],rim[c],rim[b]],openings)
   }else{
     const k=deck.p.length/3
     for(const a of rim)deck.vertex(a,deck===m?0xb4afa4:0xffffff)
@@ -395,7 +396,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   const barriers=data.islands.flatMap(i=>i.canopy?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level)]:[])
   if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
-  const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root)
+  const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi)
   for(const id of eastern.roofs){shells.add(id);roofs.add(id)}
   const concourse=data.dixi&&data.dixiFlights&&dixi(data.dixi,data.dixiFlights,station,root)
   if(concourse)barriers.push(concourse.blocked)
@@ -492,6 +493,6 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     gravel.dispose()
     mat.dispose()
   }
-  return {group:root,update,surface,dispose,shells,roofs,terrainCut:data.myyrmaki||car.roofs.length||cave||covers||mouths||eastern.roofs.length?terrainCut:undefined,lift:car.lift,contact:car.contact,
+  return {group:root,update,surface,dispose,shells,roofs,terrainCut:data.dixi||data.myyrmaki||car.roofs.length||cave||covers||mouths||eastern.roofs.length?terrainCut:undefined,lift:car.lift,contact:car.contact,
     advanceStreetLifts:car.advanceStreetLifts,canSave:car.canSave}
 }

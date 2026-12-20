@@ -13,9 +13,25 @@ const across=(p:LinePose,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz
 const southSteps={r:-1.3,s:-108.5,w:3.1,l:20}
 const southLift={r:-1.3,s:-136,w:2.1,l:2.48}
 const openings=[southSteps,southLift]
-
-export function sandIsland(ids:string[]){
-  return ids.includes('w462493915')||ids.includes('w30744222')
+const tik={x:5485.475,y:0,z:-13714.488,tx:.2240284,tz:-.9745826}
+const south=[
+  {id:'w91325252',r:-36.4,start:-118.1,end:-128.8,top:19.89},
+  {id:'w666290383',r:-20,start:-119,end:-129.4,top:19.89},
+  {id:'w666290382',r:-2.55,start:-118.18,end:-129.7,top:19.89},
+  {id:'w666290755',r:13.6,start:-116.1,end:-129.33,top:19.47}
+]
+const north=[{id:'w91325250',r:-21.88},{id:'w91325242',r:-3.65}]
+const southCars=[-19.93,-2.61]
+const wells=[
+  ...south.map(({r,start,end})=>({r,s:(start+end)/2,w:2.6,l:start-end})),
+  ...southCars.map(r=>({r,s:-133.65,w:2.1,l:2.48})),
+  ...north.map(({r})=>({r,s:149.75,w:3.1,l:38.5}))
+]
+export function islandOpenings(ids:string[]){
+  if(ids.some(id=>['w395613886','w91325243','w462157300','w479885611','w479885609'].includes(id)))
+    return {pose:tik,holes:wells,colour:0xb4afa4}
+  if(ids.includes('w462493915')||ids.includes('w30744222'))
+    return {pose:sand,holes:openings,colour:0xb58d7c}
 }
 
 // Tracks 3 and 4 share an island. The common boundary has no kerb or warning stripe.
@@ -36,15 +52,15 @@ export function joinIslands(islands:Platform[]){
   })
 }
 
-// The packed island spans the full width of the south stairwell and lift.
-export function sandPaving(m:Batch,triangle:Point[]){
+// Clip each packed triangle around the station's stairwells, ramps and lifts.
+export function islandPaving(m:Batch,triangle:Point[],{pose,holes,colour}:NonNullable<ReturnType<typeof islandOpenings>>){
   let pieces=[triangle]
-  for(const {r,s,w,l} of openings){
+  for(const {r,s,w,l} of holes){
     const outside:Point[][]=[]
     for(let poly of pieces){
       for(const [axis,sign,edge] of [[across,1,r-w/2],[across,-1,r+w/2],[along,1,s-l/2],[along,-1,s+l/2]] as const){
         const keep:Point[]=[],discard:Point[]=[]
-        const distance=([x,,z]:Point)=>sign*(axis(sand,x,z)-edge)
+        const distance=([x,,z]:Point)=>sign*(axis(pose,x,z)-edge)
         for(let i=0;i<poly.length;i++){
           const a=poly[i],b=poly[(i+1)%poly.length],u=distance(a),v=distance(b)
           ;(u<0?keep:discard).push(a)
@@ -63,7 +79,7 @@ export function sandPaving(m:Batch,triangle:Point[]){
   }
   for(const poly of pieces){
     const start=m.p.length/3
-    for(const v of poly)m.vertex(v,0xb58d7c)
+    for(const v of poly)m.vertex(v,colour)
     for(let i=2;i<poly.length;i++)m.i.push(start,start+i-1,start+i)
   }
 }
@@ -96,7 +112,7 @@ function trim({axis:[a,b],name,width}:Canopy,m:Batch,root:Group){
   }
 }
 
-export function mainLine(canopies:Canopy[],m:Batch,root:Group){
+export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
   const lifts:StationLift[]=[],roofs:string[]=[]
   const paths:ReturnType<typeof accessDeck>[]=[]
   const cuts:{p:LinePose,r:number,s:number,w:number,l:number}[]=[]
@@ -104,13 +120,15 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group){
   for(const canopy of relevant)trim(canopy,m,root)
   const hasSand=relevant.some(c=>c.name==='Hiekkaharju')
   function path(p:LinePose,id:string,width:number,steps:number,...points:Point[]){
-    paths.push(accessDeck({id,width,steps,covered:false,points:points.map(([r,y,s])=>xyz(p,r,y,s))},m))
+    const deck=accessDeck({id,width,steps,covered:false,points:points.map(([r,y,s])=>xyz(p,r,y,s))},m)
+    if(steps)paths.unshift(deck)
+    else paths.push(deck)
   }
   function lift(p:LinePose,id:string,r:number,s:number,top:number,bottom:number,end:number){
     const [x,,z]=xyz(p,r,0,s)
-    const hint=p===sand?'Hiekkaharju · Sandkulla':'Tapanila · Mosabacka'
+    const hint=p===tik?'Tikkurila · Dickursby':p===sand?'Hiekkaharju · Sandkulla':'Tapanila · Mosabacka'
     lifts.push({id,hint,center:[x,z],direction:[end*p.tx,end*p.tz],levels:[top,bottom],
-      destinations:p===sand?['Raiteet 3–4','Alikulku']:['Ylikulku','Raiteet 3–4']})
+      destinations:p===tik?[r< -10?'Raiteet 2–3':'Raiteet 4–5','Alikulku']:p===sand?['Raiteet 3–4','Alikulku']:['Ylikulku','Raiteet 3–4']})
     m.axis(p,r,top+2.68,s,2.64,.24,3.08,steel)
     for(const side of [-1,1]){
       m.axis(p,r+side*1.11,(top+bottom)/2+1.26,s,.15,top-bottom+2.62,2.7,p===sand?white:blue)
@@ -141,15 +159,59 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group){
   function subway(p:LinePose,s:number,h:number,west:number,east:number){
     path(p,'Alikulku',5,0,[west,h,s],[east,h,s])
     cuts.push({p,r:(east+west)/2,s,w:east-west,l:5})
-    for(const r of [-10,10]){
-      for(const side of [-1,1]){
-        const mouth=p===moss&&r<0&&side<0
-        m.axis(p,mouth?-11.1:r,h+1.72,s+side*2.52,mouth?9.8:12,3.48,.24,0xb9b5ab)
-        m.axis(p,mouth?-11.1:r,h+1,s+side*2.38,mouth?9.8:12,.28,.05,p===sand?0x9f4e3a:blue)
+    const center=p===moss?-4.5:s<0?-1.3:1.3
+    for(const side of [-1,1]){
+      const intervals=p===moss&&side===1?[[-16,16]]:[[-16,center-1.6],[center+1.6,16]]
+      for(const [a,b] of intervals){
+        const r=(a+b)/2
+        m.axis(p,r,h+1.72,s+side*2.52,b-a,3.48,.24,0xb9b5ab)
+        m.axis(p,r,h+1,s+side*2.38,b-a,.28,.05,p===sand?0x9f4e3a:blue)
       }
-      m.axis(p,r,h+3.47,s,12,.23,5.3,0x8c8d89)
-      for(const offset of [-4,0,4])m.axis(p,r+offset,h+3.31,s,.14,.07,2.8,light)
     }
+    m.axis(p,0,h+3.47,s,32,.23,5.3,0x8c8d89)
+    for(let r=-14;r<=14;r+=4)m.axis(p,r,h+3.31,s,.14,.07,2.8,light)
+  }
+  if(hasDixi){
+    function tunnel(id:string,s:number,h:number,west:number,east:number,ports:number[]){
+      path(tik,id,5,0,[west,h,s],[east,h,s])
+      cuts.push({p:tik,r:(west+east)/2,s,w:east-west,l:5})
+      m.axis(tik,(west+east)/2,h+3.48,s,east-west,.28,5.4,steel)
+      for(let r=west+2;r<east;r+=5)m.axis(tik,r,h+3.3,s,.19,.06,3.8,light)
+      for(const side of [-1,1]){
+        let start=west
+        for(const edge of [...ports.map(r=>r-1.7),east]){
+          const r=(start+edge)/2
+          m.axis(tik,r,h+1.65,s+side*2.6,edge-start,3.4,.2,white)
+          m.axis(tik,r,h+1.1,s+side*2.48,edge-start,.3,.06,blue)
+          start=edge+3.4
+        }
+      }
+    }
+    tunnel('w30620090',-130.8,15.15,-52,18,south.map(f=>f.r))
+    path(tik,'w30620090',5,0,[-52,15.15,-130.8],[-78.58,18.09,-129.4])
+    cuts.push({p:tik,r:-65.3,s:-130.1,w:26.6,l:6.4})
+    path(tik,'Maalipolku',5,0,[18,15.15,-130.8],[20,15.15,-130.8])
+    for(const {id,r,start,end,top} of south){
+      path(tik,id,2.6,28,[r,top,start],[r,15.15,end])
+      path(tik,id,2.6,0,[r,15.15,end],[r,15.15,-130.8])
+      stairWalls(tik,r,start,end,top,15.15,2.7)
+    }
+    for(const r of southCars){
+      lift(tik,'Tikkurila '+(r< -10?'2–3':'4–5'),r,-133.65,19.84,15.15,-1)
+      path(tik,'Eteläinen alikulku',2.4,0,[r,15.15,-132.41],[r,15.15,-130.8])
+    }
+    tunnel('w30619677',191.55,15.1,-52,13,[-46.5,...north.map(f=>f.r)])
+    path(tik,'w30619558',5,0,[13,15.1,191.55],[20,14.95,191.68])
+    path(tik,'w1109220410',3,0,[-46.5,15.1,191.55],[-46.44,15.1,181.51])
+    path(tik,'w30619580',3,25,[-46.44,15.1,181.51],[-46.26,19.3,168.42])
+    cuts.push({p:tik,r:-46.4,s:180,w:3.3,l:23.2})
+    for(const {id,r} of north){
+      path(tik,id,3.1,0,[r,20.4,130.5],[r,15.1,191.55])
+      stairWalls(tik,r,130.5,189,20.4,15.1,3.2)
+      cuts.push({p:tik,r,s:161,w:3.1,l:61.1})
+      for(const side of [-1,1])m.beam(xyz(tik,r+side*1.48,21.4,130.5),xyz(tik,r+side*1.48,16.1,189),.09,.1,steel)
+    }
+    for(const o of wells)if(o.s<0)cuts.push({...o,p:tik})
   }
   if(hasSand){
     roofs.push('bw1458289082','bw1458289088','bw1458289089')
@@ -158,11 +220,19 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group){
     stairWalls(sand,.8,111.1,127,26.64,20.61,3.35)
     path(sand,'Eteläinen alikulku',3.2,0,[-1.3,19.74,-118.5],[-1.3,19.74,-134.76])
     subway(sand,-125,19.74,-24,13)
+    path(sand,'Urheilutie',4.8,0,[-35,20,-128.6],[-24,19.74,-125])
+    path(sand,'Hiekkaharjuntie',4.8,0,[13,19.74,-125],[20,20.3,-125])
+    path(sand,'w31568588',2.6,30,[-23.2,19.74,-128.81],[-23.21,24.94,-143.06])
+    path(sand,'w309594332',2.6,34,[-23.65,19.74,-117.09],[-23.37,25.57,-98.53])
+    path(sand,'w31568587',3,0,[-23.2,19.74,-128.81],[-23.65,19.74,-117.09])
+    cuts.push({p:sand,r:-23.4,s:-121,w:3.3,l:44.5})
     lift(sand,'Hiekkaharju etelä',-1.3,-136,25.73,19.74,-1)
     pavilion(sand,-1.3,-141,-98.5,25.85,4.35)
     path(sand,'w388709928',3.2,35,[.8,26.64,111.1],[.8,20.61,127])
     path(sand,'w1458289086',3,0,[.8,20.61,127],[1.75,20.61,136.76])
     subway(sand,132,20.61,-22,19)
+    path(sand,'w31568589',5,0,[-22,20.61,132],[-39.73,21.32,132.26])
+    path(sand,'w10795518',5,0,[19,20.61,132],[26.8,21.25,135.62])
     lift(sand,'w1458289088',1.75,138,26.6,20.61,1)
     path(sand,'w1458289090',3,0,[1.75,26.6,139.24],[1.75,26.6,141.5],[-2.8,26.6,141.5])
     pavilion(sand,.8,111,127,26.64,3.9)
@@ -180,6 +250,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group){
     path(moss,'w462150405',2.24,0,[-1.04,27.15,-87.3],[-1.04,27.15,-94])
     path(moss,'Ylikulku',2.24,0,[1.25,27.15,-88.54],[1.25,27.15,-94])
     path(moss,'w43759154',4.3,0,[0,27.15,-92],[-18,27.15,-92],[-36,26.39,-94])
+    path(moss,'w32760503',3.4,0,[-36,26.39,-94],[-41.37,26.22,-94.61])
     pavilion(moss,0,-94,-62,27.15,5.2)
     for(const side of [-1,1]){
       const r=side*2.6
@@ -203,7 +274,10 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group){
     subway(moss,151,17.42,-20,26)
     path(moss,'Pohjoinen alikulku',5,0,[-20,17.42,151],[-35,18.36,151])
     cuts.push({p:moss,r:-27.5,s:151,w:15,l:5})
-    cuts.push({p:moss,r:-2.65,s:117,w:6.8,l:68})
+    const [x,,z]=xyz(moss,-.8,0,83),[ex,,ez]=xyz(moss,-4.5,0,150.8)
+    const length=Math.hypot(ex-x,ez-z)
+    const ramp={x,y:0,z,tx:(ex-x)/length,tz:(ez-z)/length}
+    cuts.push({p:ramp,r:0,s:length/2,w:2.72,l:length})
     for(const side of [-1,1]){
       const r=side*1.48
       m.beam(xyz(moss,-.8+r,22.94,83),xyz(moss,-4.5+r,18.78,148.5),.2,3.35,0xa9a8a4)
@@ -211,15 +285,22 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group){
     }
     m.beam(xyz(moss,-.8,24.71,83),xyz(moss,-4.5,20.55,148.5),3.22,.21,steel)
     m.beam(xyz(moss,-.8,24.54,83),xyz(moss,-4.5,20.38,148.5),.16,.06,light)
-    pavilion(moss,13,135,152,17.42,4.25)
+    for(const side of [-1,1]){
+      m.beam(xyz(moss,-35,18.9,151+side*2.47),xyz(moss,-16,17.97,151+side*2.47),.18,1.3,steel)
+    }
+    path(moss,'w1076492880',3.4,0,[22,17.42,151],[22.03,17.5,128.31])
+    pavilion(moss,22,135,149,17.42,4.25)
   }
   function surface(x:number,z:number,y:number){
     if(!Number.isFinite(y)||(Math.abs(x-sand.x)>90||Math.abs(z-sand.z)>180)&&
-      (Math.abs(x-moss.x)>130||Math.abs(z-moss.z)>180))return null
+      (Math.abs(x-moss.x)>130||Math.abs(z-moss.z)>180)&&
+      (!hasDixi||Math.abs(x-tik.x)>130||Math.abs(z-tik.z)>220))return null
     for(const path of paths){
       const hit=path(x,z,y)
       if(hit)return hit
     }
+    if(hasDixi&&y>19&&wells.some(o=>Math.abs(across(tik,x,z)-o.r)<o.w/2&&Math.abs(along(tik,x,z)-o.s)<o.l/2))
+      return {x,z,y,blocked:true,kind:'steps',id:'Tikkurila'}
     if(hasSand&&y>24&&openings.some(o=>Math.abs(across(sand,x,z)-o.r)<o.w/2&&Math.abs(along(sand,x,z)-o.s)<o.l/2))
       return {x,z,y,blocked:true,kind:'steps',id:'Hiekkaharju'}
     return null
