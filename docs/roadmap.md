@@ -196,6 +196,10 @@ Open on an Sm5 cab powering out of Helsinki. Match cuts on closing doors, passin
 - **Metro.** [Into daylight](../cinema/metro/README.md) runs 96 seconds. The film follows an eastbound M300 from Rautatientori to Kalasatama. The 1080p and 720p files were delivered privately. The combined cut uses fresh metro footage.
 - Review a contact sheet first, then the whole cut with sound. Check legible captions, flicker, audio levels, credits and the play URL on a phone. Keep the original trailer available. Keep masters, raw captures and exports outside Git.
 
+### After the full network trailer · deferred
+
+Add events and encounters at the new Metro and Ring Rail stations and in their surrounding neighbourhoods. Include seasonal landmarks large enough to change the feel of a whole square, such as the large Christmas tree in Tapulikaupunki during the Christmas season. Verify the location against local photographs, check views from the station and street, keep walking routes clear and confirm the landmark disappears outside its season.
+
 ## Later projects
 
 - **Street detail.** Revisit the reusable [shopfronts](streetfront.md), ordinary façades, planting, winter ground treatment and vehicle contact shadows. Check existing work against the current city before rebuilding anything. Reserve bespoke entrances for visible sites.
