@@ -26,6 +26,8 @@ export function meritiePlan(west:West){
   const long=axis([-13062.57055,1896.8481],-55.165,36.453)
   const hall=axis([-13148.4135,1954.3186],-27.0094,-5.28)
   const V=west.high,B=V+34.5,A=B+5.6
+  // Länsimetro quotes a frame length of about 78 m. The comb-to-comb
+  // horizontal span follows the mapped traces, independently of the frame.
   const run=66.12,foot=6.35,head=19.12,centre=9.35
   const lift=4.5,cars=[4.45,6.62],depth=1.1,shaft=12.7
   function endAt(u:number,v:number,frame:Pick<West,'local'>):Pair{

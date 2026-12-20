@@ -4,6 +4,7 @@ import {Group,Raycaster,Texture,Vector3} from 'three'
 import {advanceWalkSupport,StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {finnooWestPortals} from '../web/metro/finnoo/finnoonsilta.js'
+import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {meritiePortals} from '../web/metro/finnoo/meritie.js'
 import {createFinnooWest,finnooWestRoom} from '../web/metro/finnoo/west.js'
 import {pesInterior} from '../web/metro/stations/finnoo-kaitaa.js'
@@ -162,6 +163,29 @@ test('the lift corridor backing stays behind the escalator wall',t=>{
     const hits=ray.intersectObject(room.group).filter(hit=>hit.distance>=.249) // exclude raised trim
     assert.ok(Math.abs(hits[0].distance-.25)<.001)
     assert.ok(hits.length>1&&hits[1].distance-hits[0].distance>.02)
+  }
+})
+
+test('Meritie spans the mapped V–B traces with full headroom on all three lanes',t=>{
+  const scene=createFinnooWest(station,'high')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {long,V,B,run,flights}=scene.meritie
+  const [x,,z]=long.world(run,B,0)
+  assert.ok(Math.hypot(x+13117.73555,z-1933.3011)<.01)
+  assert.equal(B-V,34.5)
+  const height=(d:number)=>escalatorHeight(d,run,B-V)
+  // Follow the curved walking profile. The operator's 78 m includes the full frame.
+  let distance=0
+  for(let i=1;i<=1000;i++)
+    distance+=Math.hypot(run/1000,height(run*i/1000)-height(run*(i-1)/1000))
+  assert.ok(Math.abs(distance-74.78)<.02)
+  assert.equal(flights[0].lanes.length,3)
+  for(const lane of flights[0].lanes)for(let d=0;d<=run;d+=1.5){
+    const from=long.world(d,V+height(d)+.25,lane)
+    const ray=new Raycaster(new Vector3(...from),new Vector3(0,1,0),0,4.1)
+    const ceiling=ray.intersectObject(scene.group)[0]
+    assert.ok(ceiling&&ceiling.distance>2, 'missing or low ceiling at '+[d,lane])
   }
 })
 
