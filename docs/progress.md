@@ -903,3 +903,15 @@ The [Saturday queue, platform and directory checks](line-9-review.md#line-9-leav
 passed on geometry20. The corridor scanner now includes Pasilansilta
 when checking rail support and platform exits. Hakamäentie footway
 repairs still need a full city check.
+
+### Line 1 leaves Beta locally
+
+Both [weekday rides](viikonloppu.md#weekday-journeys) passed at 15 and
+60 Hz on geometry20, including both turns, boarding and transfers.
+The drive selector and Explore map retain the weekday calendar.
+
+### Line 1T leaves Beta locally
+
+The [Saturday journeys](viikonloppu.md#weekend-journeys) passed at
+15 and 60 Hz on geometry20. The same vehicle continued between 1T and
+5T in both directions. The selector and map retain the weekend calendar.

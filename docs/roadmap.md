@@ -113,8 +113,8 @@ Use Koirasaaret and the line 13 street work as references. Automate coverage of 
 
 | Service | Termini in the working timetable | Play and building coverage |
 | --- | --- | --- |
-| 1 weekdays | Telakkakatu – Pohjolanaukio | Beta. Lighter along Telakkakatu and Käpylä. Check railway underpasses, Wallininkatu and the curved Pohjolanaukio platform. |
-| 1T weekends | Länsiterminaali 2 – Pohjolanaukio | Beta. Lighter on the west harbour arm and Ruoholahti canal. Check the through working with 5T. |
+| 1 weekdays | Telakkakatu – Pohjolanaukio | [Playable](viikonloppu.md#weekday-journeys). Lighter along Telakkakatu and Käpylä. |
+| 1T weekends | Länsiterminaali 2 – Pohjolanaukio | [Playable](viikonloppu.md#weekend-journeys). Lighter on the west harbour arm and Ruoholahti canal. |
 | 2 | Olympiaterminaali – Messukeskus | Playable. Olympia Terminal, Old Market Hall, Cathedral and Stockmann are modelled. Verify the western shopping streets, turns, Pasila approach and the exhibition grounds. |
 | 3 | Olympiaterminaali – Kuusitie | Playable. Eira Hospital, Kallio Church, Kallio Library, Kallio street cuts and the southern quays have dedicated work. Lighter in Alppila and around Kuusitie. Linked service with 2. |
 | 4 | Merisotilaantori – Saunalahdentie | Beta. Lighter on Katajanokka and in Munkkiniemi. [Paciuksenkatu](nelonen.md) has separate surfaces for the bay crossing and lower walking and cycling route. Shares Musiikkitalo, Oodi and the Opera with 10. |

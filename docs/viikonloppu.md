@@ -107,9 +107,65 @@ The middle doors need boarding treatment. Do not claim level accessibility.
 Run `python -m pytest -q tests/test_viikonloppu.py` with the platform hooks.
 Eight checks passed locally. These cover the Kampintori curves, schedule arrays and dates, selected
 keys, joins over ±30 m, right-hand edges, crossing centres, stationary walls
-and jambs, plus H0285 body walls sampled every 25 cm over ±30 m. Verify
-moving traffic, rendered boarding, walking and both directions at normal
-and low frame rates before release.
+and jambs, plus H0285 body walls sampled every 25 cm over ±30 m.
+
+## Weekday journeys
+
+The local client used geometry20 with paths `4d35b6e8b6aa`, traffic
+`69341ed46836` and the matching service week of 14 December 2026.
+The selector and Explore map showed “1 Telakkakatu – Käpylä” with
+the weekday calendar. The weekend pattern has its own entry.
+
+Run these checks with the matching service file beside the timetable.
+
+```sh
+for mode in list origin transfer; do
+  node qa/service_acceptance.mjs web/city 1 --"$mode"
+done
+node qa/service_acceptance.mjs web/city 1
+.venv/bin/python qa/corridor_review.py --keys 1-0 1-1 --sections 0
+node qa/line-6-access.mjs web/city
+```
+
+Monday’s 11:11 outbound and 11:16 inbound rides passed all 108 calls
+at 15 and 60 Hz. The same vehicle continued in the opposite direction
+at both terminals. All four origin checks and four transfers passed.
+At H0313 the passenger
+changed to 6-0 and at H0270 to 7-1. The Friday 07:07 queue check
+passed at both rates with `qa/flow_sweep.mjs --case=1-1,4,07:07,0,1`.
+
+Both directions passed the packed clearance, door and exit checks.
+The network scan flagged individual doors at H0813, H0282, H0802 and
+H0444. With the actual Valmet and X34 door positions, all 270 landings
+per vehicle allowed reboarding through the same door.
+The client rendered cab, window, platform and side views at 15 and
+60 Hz at every stop. For each deck and underpass in `geometry.json`,
+inspect both ends, the midpoint and 20 m beyond each end. The
+Pohjolanaukio walk follows the curved platform between X34 doors.
+
+## Weekend journeys
+
+On the same geometry20 build, repeat the service commands above with
+`1T 5T` in place of `1`. For the corridor review use `--keys 1T-0 1T-1`.
+The selector and Explore map showed “1T Länsiterminaali 2 – Käpylä”
+with the weekend calendar.
+
+All eight Saturday rides passed at 15 and 60 Hz. Each ride included
+alighting and reboarding at every call. The same vehicle continued
+as 5T at H0238 and as 1T at H0239. The samples start independently.
+
+| Departure | Calls per ride | Next service | Transfer |
+| --- | ---: | --- | --- |
+| 1T-0 11:16 | 28 | 1T-1 | H0278 to 3-1 |
+| 1T-1 11:15 | 27 | 5T-0 | H0106 to 10-1 |
+| 5T-0 11:08 | 18 | 5T-1 | H0409 to 4-1 |
+| 5T-1 11:15 | 18 | 1T-0 | H0302 to 6-1 |
+
+All eight origin checks and eight transfers passed. Both rates also
+passed the Sunday 10:50 start on 1T-0 and Saturday 07:30 start on 5T-0.
+The client rendered all 55 Line 1T calls and both canal approaches
+at both rates. All 275 Valmet and 275 X34 entrances allowed same-door
+reboarding on 1T, including the curved H0285 platform.
 
 ## Source inventory
 
