@@ -50,7 +50,6 @@ test('Only the shared island edge loses its platform markings',()=>{
   assert.equal(joinIslands([west])[0],west)
   function xyzAt(x:number,z:number):[number,number,number]{return [x,20,z]}
 })
-<<<<<<< HEAD
 
 test('Puistola has no yellow edge between the seats despite different deck heights',()=>{
   const [a,b]=joinIslands([
@@ -60,8 +59,6 @@ test('Puistola has no yellow edge between the seats despite different deck heigh
   assert.deepEqual(a.seams,[0])
   assert.deepEqual(b.seams,[0])
 })
-||||||| parent of 7f6b0731 (Connect both Tikkurila underpasses and extend the Hiekkaharju and Tapanila exits)
-=======
 
 test('Tikkurila stairs and ramps meet both underpasses in either direction',()=>{
   const station=mainLine([],new Batch(),new Group(),true)
@@ -87,4 +84,15 @@ test('Tikkurila stairs and ramps meet both underpasses in either direction',()=>
   assert.equal(station.lifts.length,2)
   assert.equal(mainLine([],new Batch(),new Group(),false).cut(),'')
 })
->>>>>>> 7f6b0731 (Connect both Tikkurila underpasses and extend the Hiekkaharju and Tapanila exits)
+
+test('Puistola selects the occupied car when both lift call zones overlap',()=>{
+  const bank=stationLifts(new Group(),[-1.17,1.17].map(x=>({
+    center:[x,0],direction:[0,1],levels:[18.98,13.65],id:String(x),
+    hint:'Puistola',destinations:['Raiteet 3–4','Alikulku']
+  })))
+  const walker={x:1.17,y:18.98,z:0}
+  assert.equal(bank.lift(walker,true)?.handled,true)
+  for(let i=0;i<600;i++)bank.advanceStreetLifts(walker,1/60)
+  assert.equal(walker.y,13.65)
+  assert.equal(bank.surface(-1.17,0,18.98)?.y,18.98)
+})

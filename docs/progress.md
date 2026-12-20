@@ -1216,3 +1216,7 @@ In the combined client, recheck Ilmala from (−1370, 37, −4210), bearing 0.7 
 Added four glazed windbreaks with paired timber seats based on the supplied platform photograph. Bay positions and dimensions are estimates. The shared edge between tracks 3 and 4 no longer draws a yellow stripe through the seats. Canopy lighting remains sun-dependent.
 
 In the combined local build, start I and P at Puistola, check the platform from (5025.7, −11798) facing 3.84 radians, then alight and reboard both services. Both 100 m boarding lanes passed contact checks every 10 cm at 3.1 m from the roof centre. Both Line 12 directions started at 15 and 60 Hz. Street access remains separate work.
+
+### 21 December 2026 — private regional station integration
+
+Integrated the Dixi concourse, both Tikkurila underpasses and the Hiekkaharju and Tapanila exits. Added both Puistola approaches and paired through lifts. The first client capture showed a solid baked wall across the doors despite passing walking tests. The replacement entrance now suppresses that shell. The regional replay covered both train directions and eleven independent lifts at 15 and 60 Hz. Both Puistola boarding lanes passed clearance checks. Onward bus transfers and street approaches remain open work. No release change.

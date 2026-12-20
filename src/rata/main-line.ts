@@ -5,6 +5,8 @@ import type {Canopy} from './canopy.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
 
+const park={x:5005,y:0,z:-11695.6,tx:.215,tz:-Math.sqrt(1-.215**2)}
+const parkNorth={x:5063.823,y:0,z:-11963.769,tx:.224,tz:-Math.sqrt(1-.224**2)}
 const sand={x:5742,y:0,z:-14905,tx:.224,tz:-Math.sqrt(1-.224**2)}
 const moss={x:4593,y:0,z:-10337,tx:.51,tz:-Math.sqrt(1-.51**2)}
 const steel=0x46525b,blue=0x244e8a,white=0xe0ded4,light=0xfff3cc
@@ -118,6 +120,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
   const cuts:{p:LinePose,r:number,s:number,w:number,l:number}[]=[]
   const relevant=canopies.filter(c=>['w1458289084','w1458289085','w1029012030'].includes(c.id))
   for(const canopy of relevant)trim(canopy,m,root)
+  const hasPark=canopies.some(c=>c.id==='w58530742')
   const hasSand=relevant.some(c=>c.name==='Hiekkaharju')
   function path(p:LinePose,id:string,width:number,steps:number,...points:Point[]){
     const deck=accessDeck({id,width,steps,covered:false,points:points.map(([r,y,s])=>xyz(p,r,y,s))},m)
@@ -126,9 +129,9 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
   }
   function lift(p:LinePose,id:string,r:number,s:number,top:number,bottom:number,end:number){
     const [x,,z]=xyz(p,r,0,s)
-    const hint=p===tik?'Tikkurila · Dickursby':p===sand?'Hiekkaharju · Sandkulla':'Tapanila · Mosabacka'
+    const hint=p===park?'Puistola · Parkstad':p===tik?'Tikkurila · Dickursby':p===sand?'Hiekkaharju · Sandkulla':'Tapanila · Mosabacka'
     lifts.push({id,hint,center:[x,z],direction:[end*p.tx,end*p.tz],levels:[top,bottom],
-      destinations:p===tik?[r< -10?'Raiteet 2–3':'Raiteet 4–5','Alikulku']:p===sand?['Raiteet 3–4','Alikulku']:['Ylikulku','Raiteet 3–4']})
+      destinations:p===park?['Raiteet 3–4','Alikulku']:p===tik?[r< -10?'Raiteet 2–3':'Raiteet 4–5','Alikulku']:p===sand?['Raiteet 3–4','Alikulku']:['Ylikulku','Raiteet 3–4']})
     m.axis(p,r,top+2.68,s,2.64,.24,3.08,steel)
     for(const side of [-1,1]){
       m.axis(p,r+side*1.11,(top+bottom)/2+1.26,s,.15,top-bottom+2.62,2.7,p===sand?white:blue)
@@ -170,6 +173,59 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     }
     m.axis(p,0,h+3.47,s,32,.23,5.3,0x8c8d89)
     for(let r=-14;r<=14;r+=4)m.axis(p,r,h+3.31,s,.14,.07,2.8,light)
+  }
+  if(hasPark){
+    // Southern island head. OSM 4575743330/1 are adjacent through cars.
+    // Spread their centres slightly to accommodate the shared cabin profile.
+    for(const [id,r] of [['4575743331',-1.17],['4575743330',1.17]] as const){
+      lift(park,id,r,0,18.98,13.65,1)
+      path(park,id+' landing',2.3,0,[r,18.98,1.24],[r,18.98,12.4])
+    }
+    path(park,'w25682058',2.47,30,[-3.63,18.98,9.3],[-3.63,13.65,.3])
+    path(park,'Puistola south landing',2.47,0,[-3.63,18.98,9.3],[-3.63,18.98,13])
+    path(park,'w25681934',2.47,0,[-3.63,13.65,.3],[-3.63,13.65,-14.8])
+    path(park,'w462171910',4.72,0,[0,13.65,-1.24],[0,13.65,-14.8])
+    path(park,'w25681883',4.9,0,[-27,13.74,-14.8],[0,13.65,-14.8],[12,13.45,-14.8])
+    path(park,'w25682056',2.65,23,[-27,13.74,-14.8],[-27,17.78,10.6])
+    // Replace the solid extrusion of the station building with the open
+    // platform end and a clad service wing above the subway.
+    roofs.push('bw192994318')
+    pavilion(park,-1.2,-22.6,11.9,18.98,7.44)
+    m.axis(park,-1.2,20.11,-12.1,7.39,4.29,20.9,0x985442)
+    for(const side of [-1,1]){
+      const r=-1.2+side*3.71
+      for(let j=0;j<10;j++){
+        const s=-21.45+j*2.08
+        m.axis(park,r,20.9,s,.09,1.53,1.98,0x486573)
+        m.axis(park,r,20.9,s,.12,1.54,.06,steel)
+      }
+      m.axis(park,r,20.1,-12.1,.19,.09,20.9,white)
+      m.axis(park,r,19.28,5.08,.14,1.16,13.21,blue)
+    }
+    for(const side of [-1,1])platformBoard(root,m,park,-1.2+side*1.95,21.73,11.55,side<0?'3':'4','Puistola','Parkstad')
+    stairWalls(park,-3.63,9.3,.3,18.98,13.65,2.52)
+    cuts.push({p:park,r:-1.24,s:-1.55,w:7.6,l:22.3},{p:park,r:-7.5,s:-14.8,w:39,l:5},
+      {p:park,r:-27,s:-2.1,w:2.72,l:25.4})
+    for(const r of [-4.94,2.43])m.axis(park,r,15.87,-6.8,.14,4.7,11.2,0xbab5a8)
+    m.axis(park,-1.25,17.52,-6.8,7.5,.32,11.2,steel)
+    for(const side of [-1,1]){
+      const ranges=side<0?[[-27,10]]:[[-25.55,-5],[2.43,10]]
+      for(const [a,b] of ranges){
+        m.axis(park,(a+b)/2,15.56,-14.8+side*2.52,b-a,4.12,.2,0xbcbab1)
+        m.axis(park,(a+b)/2,14.58,-14.8+side*2.4,b-a,.28,.05,blue)
+      }
+    }
+    m.axis(park,-8.5,17.52,-14.8,37,.32,5.1,steel)
+    for(let r=-25;r<10;r+=4)m.axis(park,r,17.31,-14.8,.15,.08,3.8,light)
+    for(let s=-11;s<-1;s+=3)m.axis(park,-1.24,17.31,s,5,.08,.14,light)
+    // The north pedestrian way passes beneath the railway at 13.17 m.
+    path(parkNorth,'w25682064',2.14,36,[.12,18.98,0],[.12,13.17,19.5])
+    path(parkNorth,'north turn',2.4,0,[.12,13.17,19.5],[-2.35,13.17,19.5])
+    path(parkNorth,'w87706977',2.25,0,[-2.35,13.17,19.5],[-2.35,13.17,1.2])
+    path(parkNorth,'w45110469',4,0,[-30,14.1,6],[-2.35,13.17,1.2],[21,13.6,-3.2])
+    cuts.push({p:parkNorth,r:-1.15,s:10,w:4.96,l:21.5})
+    stairWalls(parkNorth,.12,0,19.5,18.98,13.17,2.18)
+    pavilion(parkNorth,.12,0,19.5,18.98,2.6)
   }
   if(hasDixi){
     function tunnel(id:string,s:number,h:number,west:number,east:number,ports:number[]){
@@ -294,6 +350,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
   function surface(x:number,z:number,y:number){
     if(!Number.isFinite(y)||(Math.abs(x-sand.x)>90||Math.abs(z-sand.z)>180)&&
       (Math.abs(x-moss.x)>130||Math.abs(z-moss.z)>180)&&
+      (!hasPark||Math.abs(x-park.x)>105||Math.abs(z-park.z)>320)&&
       (!hasDixi||Math.abs(x-tik.x)>130||Math.abs(z-tik.z)>220))return null
     for(const path of paths){
       const hit=path(x,z,y)

@@ -8,6 +8,14 @@ from qa.metro_east_through import chromium, eastern_city
 # Coordinates are metres across and along the tracks. Each route starts at
 # the first height and must reach the second without resetting the walker.
 STATIONS = {
+    'Puistola north': (
+        [5063.823, -11963.769, .224],
+        [[18.98, 13.6, [.12, -2], [.12, 19.5], [-2.35, 19.5], [-2.35, 1.2], [21, -3.2]]], []),
+    'Puistola': (
+        [5005, -11695.6, .215],
+        [[18.98, 17.78, [-3.63, 14], [-3.63, -14.8], [-27, -14.8], [-27, 10.6]],
+         [13.65, 13.45, [0, -2], [0, -14.8], [12, -14.8]]],
+        [[-1.17, 0, 1, 18.98, 13.65], [1.17, 0, 1, 18.98, 13.65]]),
     'Tikkurila': (
         [5485.475, -13714.488, .2240284],
         [[31.02, 20.22, [-20, 1.52], [-23.1, 1.52], [-42.17, 1.45], [-42.17, 8.13], [-42.17, 33.87], [-36.5, 35]],
@@ -77,7 +85,7 @@ def main():
         page.wait_for_function('window.__ratikkaSmoke', timeout=120000)
         for key in ('I-0', 'P-0'):
             for name, station in STATIONS.items():
-                page.evaluate(CHECK, [key, name, *station])
+                page.evaluate(CHECK, [key, name.removesuffix(' north'), *station])
                 print(key, name, 'walks and lifts passed', flush=True)
 
 

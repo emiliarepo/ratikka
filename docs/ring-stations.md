@@ -303,3 +303,22 @@ It walks the listed paths out and back and rides nine lifts at 15 and
 continuous accessible journey from every train door to every bus stop.
 The western ends of the Tikkurila tunnels and the approaches beyond
 the Hiekkaharju street stairs still need a street-level survey.
+
+### Puistola access on the regional build
+
+The HSL diagram above places tracks 3 and 4 west to east. The coloured
+canopy and the south station building use opposite local axes. Both signs
+must identify the same track along the entire island.
+
+OSM ways 25682058, 25681883 and 25682056 connect the southern platform
+stairs to the Tapulikaupunki side. Nodes 4575743330 and 4575743331
+locate the two through lifts. Their centres are spread to fit the shared
+cabins. Replace the solid building bw192994318 only when drawing this
+entrance. Check from the south end of the coloured canopy looking south
+because the generic building can hide the entire entrance even if walks pass.
+At the north end use ways 25682064, 87706977 and 45110469. The lower
+levels, roof detailing and wall finishes are fitted estimates.
+
+Run python -m qa.main_line_access against the assembled regional directory.
+It covers both ends and both cars. Walks end on the authored approaches.
+The onward pavement and bus connections still need checking.

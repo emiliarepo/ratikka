@@ -19,10 +19,17 @@ export function stationLifts(root:Group,specs:StationLift[],existing?:ReturnType
     const car=orientedLift({name:id,cx:0,cz:0,width:.97,depth:1.24,door:.65,upperSide:1,
       levels,hint,destinations,glazed:true,cab:'Hissi',travel:5},center,direction)
     root.add(car.group)
-    return {id,car,near:(x:number,z:number)=>Math.abs(x-center[0])<3&&Math.abs(z-center[1])<3}
+    return {id,car,center}
   })
   const at=({x,y,z}:Position):Point=>[x,y,z]
-  const nearby=(x:number,z:number)=>cars.find(c=>c.near(x,z))
+  function nearby(x:number,z:number){
+    let best:typeof cars[number]|undefined,distance=18
+    for(const c of cars){
+      const dx=x-c.center[0],dz=z-c.center[1],d=dx*dx+dz*dz
+      if(Math.abs(dx)<3&&Math.abs(dz)<3&&d<distance){best=c;distance=d}
+    }
+    return best
+  }
   return {
     lift(p:Position,apply=false){
       return nearby(p.x,p.z)?.car.contact.interaction?.(at(p),apply)??existing?.lift(p,apply)
