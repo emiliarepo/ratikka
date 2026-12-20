@@ -90,7 +90,8 @@ export function createLiftCar(spec:CarSpec){
       b.box(s*(width-.033),y,z+side(f)*.045,.019,2.253,.07,0x41474a)
     }
     b.box(0,y+2.197,z,2*width+.003,.257,.10,steel)
-    b.box(0,y-.032,z+side(f)*.061,2*width-.016,.032,.286,trim)
+    // The sill overlaps the moving floor and landing. Keep its top 8 mm above both.
+    b.box(0,y-.032,z+side(f)*.061,2*width-.016,.040,.286,trim)
     b.box(0,y+2.322,z+side(f)*.077,1.207,.408,.044,bodywork)
     b.box(0,y+2.516,z+side(f)*.105,1.17,.18,.018,0xc62c2a)
     b.box(-.27*side(f),y+2.364,z+side(f)*.106,.55,.135,.018,0x237496)

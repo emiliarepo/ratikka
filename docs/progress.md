@@ -711,3 +711,15 @@ east ALA screen on request. The west end stays closed. The build and all
 escalator banks and through both lifts at 15 and 60 Hz. The L4131E pixel
 at the door sits 59 cm above the design hall floor. Street fitting, client
 views and activation remain open.
+
+### Shared lift threshold flicker
+
+The landing sill and cabin floor overlapped at the same height over an
+87 mm strip. The metal top now sits 8 mm above the floor. Walking heights
+and door motion stay unchanged. Run the lift sill test in
+`tests/metro-tapiola-public.test.mjs` after building to check all 23 stops
+on ten cars. With geometry20 loaded, all 23 sampled thresholds were clear.
+In isolated SwiftShader views, reversing cabin draw order at seven camera
+positions per car changed 1,010 red-channel samples before and seven after
+from inside, and 130 before and zero after from outside. This check covers
+vertical cars built by createLiftCar. Inclined lifts use separate meshes.
