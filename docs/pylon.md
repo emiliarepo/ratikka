@@ -8,7 +8,7 @@ The smallest retained coastline, OpenStreetMap way w1490624102, almost vanished 
 
 At 19/60 s into the title, hiding water exposed an intact terrain mesh. Hiding terrain removed the rock. The dropout survived disabling reflections, shadows and the optics pass including light shafts. It also occurred with antialiasing disabled on the direct WebGL path. Cell 16_-3 stayed loaded at the same detail level during the failure. Increasing the near clip from 0.065 to 0.6 m recovered the rock, as did subdividing the water alone at the original near clip.
 
-The depth comparison at a grazing angle was unstable with two triangles spanning the entire 20 km plane. [The sea mesh](../web/view/weather.js) now uses 100 divisions along each axis, keeping triangle legs to 200 m in one draw. This adds 19,998 triangles without changing the camera, shader, reflection cadence, water height or bridge footings.
+The depth comparison at a grazing angle was unstable with two triangles spanning the entire 20 km plane. [The sea mesh](../src/view/weather.ts) now uses 100 divisions along each axis, keeping triangle legs to 200 m in one draw. This adds 19,998 triangles without changing the camera, shader, reflection cadence, water height or bridge footings.
 
 ## Repeat the check
 

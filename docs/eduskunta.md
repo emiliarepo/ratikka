@@ -1,12 +1,12 @@
 # Eduskuntatalo on Arkadianmäki
 
-Local integration candidate, 14 December 2026. The request covers Parliament House at Mannerheimintie 30. The acceptance views are the roofline, colonnade and foot of the stairs from both tram directions, plus an unobstructed walk across the frontage and up to the doors. The host registration and public edition are separate work.
+Local review, 14 December 2026. The request covers Parliament House at Mannerheimintie 30. The acceptance views are the roofline, colonnade and foot of the stairs from both tram directions, plus an unobstructed walk across the frontage and up to the doors.
 
 ## Integration
 
-Use the exports of [the landmark](../src/landmarks/eduskunta/index.ts). Register `replacedIds` before the ordinary building and horizon meshes are built. Only `b739664` belongs to this kit. Its register polygon includes the two low wings. Retain its collision walls, the adjoining buildings, trees, paths, lawn and road.
+The [southern landmark layer](../src/landmarks/south.ts) registers [Parliament House](../src/landmarks/eduskunta/index.ts) and passes the night fraction and simulation clock to it. Only `b739664` belongs to this kit. Its register polygon includes the two low wings. Retain its collision walls, the adjoining buildings, trees, paths, lawn and road.
 
-Add `createEduskunta(quality).group` to the landmark layer, call the returned `update(night, clockSeconds)` with the normal night fraction and dispose the instance on removal. Import `eduskuntaSurface` from [ground.ts](../src/landmarks/eduskunta/ground.ts) for the final dry ground query after the existing wall and terrain checks. This entry point has no Three.js dependency. It preserves blocked points and unrelated surfaces. No change to a transport alignment or the compiled tile is required.
+[Ground](../src/core/spatial.ts) applies [eduskuntaSurface](../src/landmarks/eduskunta/ground.ts) after the wall and terrain checks. This entry point has no Three.js dependency. It preserves blocked points and unrelated surfaces. No change to a transport alignment or the compiled tile is required.
 
 The two presets use three indexed meshes each, with shared stone, glass and lit-window batches and no texture downloads. The local geometry totals below count position, colour, normal and index arrays. They exclude driver allocations and the rest of the city.
 
@@ -43,7 +43,7 @@ Photo references informed proportions, tone and ornament. No image pixels are in
     npm run typecheck
     node --test --test-concurrency=1 tests/eduskunta.test.mjs
 
-The [tests](../tests/eduskunta.test.mjs) cast rays at all 46 steps, the two side doors, the shafts and the bays. They check bounds, lighting, disposal, finite vertices, duplicate triangles and collapsed faces. With tile `-4_-2` available, the last test additionally exercises the normal wall sweep, the full front footway, both landings and return walks at 1.76 and 4.67 m/s at 15 and 60 Hz. These are simulation intervals. The local ten-direction fixture passed all five tests. A separate local projection check found zero overlapping pairs of axis-aligned triangles above 0.0001 m² in the detailed mesh.
+The [tests](../tooling/tests/eduskunta.test.mts) cast rays at all 46 steps, the two side doors, the shafts and the bays. They check bounds, lighting, disposal, finite vertices, duplicate triangles and collapsed faces. With tile `-4_-2` available, the last test additionally exercises the normal wall sweep, the full front footway, both landings and return walks at 1.76 and 4.67 m/s at 15 and 60 Hz. These are simulation intervals. The local ten-direction fixture passed all five tests. A separate local projection check found zero overlapping pairs of axis-aligned triangles above 0.0001 m² in the detailed mesh.
 
 For the visual check use [the stage](../qa/stage.py) with the regular city, decoration and replacement hooks, 1420 × 860, clear summer weather. The coordinates here are local `(u, y, v)`. Transform eye and target with the group matrix. The lens is vertical field of view in degrees.
 

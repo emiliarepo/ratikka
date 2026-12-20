@@ -1,12 +1,10 @@
 # Five more line 15 frontages
 
-Local branch only, tested on the initial 32-direction city. The request covers visible street architecture outside central Aalto. Keep measured walls, skyline, walking clearances and entrances. The [site records](../src/landmarks/jokeri-neighbours/sites.ts) use the compiler's local east/south metres and N2000 heights. Retain all original buildings and collision data. No replacement IDs are needed.
+First tested on the initial 32-direction city. The request covers visible street architecture outside central Aalto. Keep measured walls, skyline, walking clearances and entrances. The [site records](../src/landmarks/jokeri-neighbours/sites.ts) use the compiler's local east/south metres and N2000 heights. Retain all original buildings and collision data. No replacement IDs are needed.
 
-## Integrate
+## Registration
 
-Import `createJokeriNeighbours` from `../landmarks/jokeri-neighbours/index.js` in CityView. Set `this.neighbours=createJokeriNeighbours(expanded,quality)`, add `this.neighbours.group` to the landmark layer, call `this.neighbours.update(ctx,p)` with the camera position and dispose it alongside `jokeri`. Each site batches opaque surfaces and glazing separately. The camera distance limit is 330 m. Quality 0 omits secondary mullions and fine panelling. The construction quality stays fixed until the city reloads.
-
-Ignore the emitted `/web/landmarks/jokeri-neighbours/` and `/tests/jokeri-neighbours.test.mjs` at integration. For this isolated check only, I injected registration into generated CityView after compiling.
+[CityView](../src/view/city.ts) adds [the five frontages](../src/landmarks/jokeri-neighbours/index.ts) when both line 15 directions are present. Mobile uses quality 0. Each site batches opaque surfaces and glazing separately. The camera distance limit is 330 m. Quality 0 omits secondary mullions and fine panelling. The construction quality stays fixed until the city reloads.
 
 ## References and limits
 
@@ -30,6 +28,6 @@ Photos informed original geometry. No photos, logos or source assets are bundled
 
 ## Repeat the local check
 
-With registration and the packed city in place, run `npm ci`, `npm run typecheck`, `node --test tests/jokeri-neighbours.test.mjs` and `.venv/bin/python qa/jokeri_neighbours.py`. The [camera fixture](../qa/jokeri_neighbours.py) writes PNGs and results to `.local/captures/jokeri-neighbours`. Each pair advances one 15 Hz frame or four 60 Hz frames at the same pose. The 640 × 360 CSS viewport runs with touch at quality 0 and desktop at 2.
+With the packed city in place, run `npm ci`, `npm run typecheck`, `node --test tests/jokeri-neighbours.test.mjs` and `.venv/bin/python qa/jokeri_neighbours.py`. The [camera fixture](../qa/jokeri_neighbours.py) writes PNGs and results to `.local/captures/jokeri-neighbours`. Each pair advances one 15 Hz frame or four 60 Hz frames at the same pose. The 640 × 360 CSS viewport runs with touch at quality 0 and desktop at 2.
 
 All five walking views and four passenger views showed the additions in both directions. The metro hall was hidden from both tram cameras. Ogeli was out of frame in the Keilaniemi-bound cab. Both line 12 cab controls had zero changed pixels when hiding the group. These are short pose checks. They do not prove continuous walking routes or physical device performance. The optional menu audio returned HTTP 404 in the local build.

@@ -1,13 +1,12 @@
 # Kallion kirkko and the church hill
 
-14 December 2026, local scratch implementation for the line 3 review. The requested checks cover the Pitkäsilta sightline, Karhupuisto in both directions, the uphill approach, the stepped granite terraces and the street-level entries. No merge, service change or distribution is implied.
+Check the line 3 sightline from Pitkäsilta, Karhupuisto in both directions, the uphill approach, the stepped granite terraces and the street-level entries.
 
 ## Integration
 
-- [createKallio](../src/landmarks/kallio/index.ts) returns a group, `update(night)` with a number in [0,1] and `dispose()`. Add the group once at scene origin. Send `ctx.night` each frame. Retain the distant sightline. Remove the old `kallio` builder from the array in `web/landmarks/skyline/index.js` and retire its function. Keep ID `b740965` in the replacement set via the new `replacedIds` export, including horizon and decoration suppression. Keep the compiled wall polygons.
-- Apply [kallioSurface](../src/landmarks/kallio/ground.ts) to the normal result of `Ground.surface` in `src/core/spatial.ts`, alongside `teatteriSurface`. This engine-free helper preserves existing blocking and handles the step heights, terrace coping and stair cheeks. It never needs a call from the generic deck branch.
-- In `compiler/bake.py`, import [kallio](../compiler/kallio.py) and call `kallio.grade(city.land)` immediately after `yliopisto.grade(city.land)`. After the `plants=space.understory(...)` assignment in `tile`, add `if (i,k)==(1,-9): plants=kallio.clear_steps(plants)`. This removes generated undergrowth within the stair outline. Keep mapped trees. Run the normal city checks on the next integrated bake.
-- The six TypeScript files use the shared [mesh batch](../src/view/mesh.ts). Only compiled output belongs under web. Two indexed Lambert meshes hold 47,306 masonry and roof triangles and 1,104 glazing triangles. No photo textures, borrowed meshes, per-frame geometry work or remote assets. The two geometries and materials disposed and the group detached in a local lifecycle check.
+The [southern landmark layer](../src/landmarks/south.ts) keeps [Kallion kirkko](../src/landmarks/kallio/index.ts) visible at skyline distances and updates its lighting with the night fraction. The [replacement set](../src/landmarks/replacements.ts) excludes `b740965` from generic drawing. The compiled walls remain in place.
+
+[Ground](../src/core/spatial.ts) applies [kallioSurface](../src/landmarks/kallio/ground.ts) to ordinary ground. It preserves existing barriers and handles the step heights, terrace coping and stair cheeks. For southern builds the [city compiler](../compiler/bake.py) [grades the hill and clears the steps](../compiler/kallio.py). Only generated undergrowth in the stair outline on tile `1_-9` is removed. Mapped trees remain.
 
 ## Evidence and dimensions
 
@@ -44,21 +43,20 @@ Visual references on Wikimedia Commons, used for observation only. The image rig
 
 Three extra image requests for Kallion_kirkon_portaita_300508.jpg, Kallion_kirkon_torni_ja_muuri_300508.jpg and Tower_Kallio_Church_Helsinki.jpg returned error pages and were excluded.
 
-## Reproduction and limits
-
-The [WebGL harness](../qa/kallio.py) lists the target, FOV, decimal summer hour and any seat for every shot. It stages the real Valmet by `Route`, `tram.place`, `cabView` and `interiorCamera` and aims from that eye. The isolated review used the complete six-direction city for scenery, with only the two line 3 route records from the ten-direction partial bake. The partial city was never run. In scratch, the harness hides the old meshes and attaches the new landmark and ground query at runtime. The two local tile copies received the same grade and shrub functions as the proposed compiler hook. No city build was run. After integration use the normal paths file and omit the paths override below.
+## Checks
 
 ```sh
-npm run typecheck
 npm run build
-.venv/bin/python -B -m qa.kallio_ground --tiles base --paths .local/paths.rc
-.venv/bin/python -B qa/kallio.py --paths .local/paths.rc
-.venv/bin/python -B qa/kallio.py --paths .local/paths.rc --low
+node --test tests/panels.test.mjs tests/landmark-replacements.test.mjs
 ```
 
-The [grade check](../qa/kallio_ground.py) takes pre-adjustment tiles 0_-9 and 1_-9. It found 448 unique lowered vertices across the seam, no raises, maximum cut 3.72 m, closest line 3 rail sample 93.80 m, and identical seam columns. Only generated bush 740833173 at (213.42, −1614.68) was culled. Initial captures showed a paving ramp through the east wall, a gap under the north portal and a bush in the bottom steps on mobile. Rechecked after the cuts, porch foundation, stone apron and planting correction. Six Ground.move walks in .1 m increments completed, including three transverse positions on the east stair, descent, and the north doors. Coping and street probes passed.
+The [panel test](../tooling/tests/panels.test.mts) compares stonework coverage across independent builds. With a prepared city and browser environment, run `.venv/bin/python qa/depth_ties.py kallio` for the [fixed church view](../qa/depth_ties.py). Check the east stair, north doors and tile seam separately on foot.
 
-Chromium 160 WebGL 2 via ANGLE Metal on Apple M1 Max. Summer clouds, reflections off, 24 views each at 1200 × 800 high with shadows and 844 × 390 touch emulation low. Five frame steps of 1/60 s or 1/15 s respectively. No timed GPU measurements or physical phone test. No GL, tile or browser errors on the completed runs. Local captures are in `.local/captures/kallio` and excluded from Git.
+## Local review, 14 December 2026
+
+The original review staged a Valmet against six-direction scenery using line 3 poses from a partial ten-direction build. Two indexed Lambert meshes held 47,306 masonry and roof triangles and 1,104 glazing triangles. The local grade check compared tiles `0_-9` and `1_-9` before and after the hill correction. It found 448 unique lowered vertices across the seam, no raises, maximum cut 3.72 m, closest line 3 rail sample 93.80 m, and identical seam columns. Only generated bush 740833173 at (213.42, −1614.68) was culled. Initial captures showed a paving ramp through the east wall, a gap under the north portal and a bush in the bottom steps on mobile. Rechecked after the cuts, porch foundation, stone apron and planting correction. Six Ground.move walks in .1 m increments completed, including three transverse positions on the east stair, descent, and the north doors. Coping and street probes passed.
+
+Chromium 160 WebGL 2 via ANGLE Metal on Apple M1 Max. Summer clouds, reflections off, 24 views each at 1200 × 800 high with shadows and 844 × 390 touch emulation low. Five frame steps of 1/60 s or 1/15 s respectively. No timed GPU measurements or physical phone test. No GL, tile or browser errors on the completed runs. Local captures were stored in `.local/captures/kallio` and excluded from Git.
 
 | View | Eye X,Y,Z m | Aim X,Y,Z m | FOV |
 | --- | --- | --- | --- |

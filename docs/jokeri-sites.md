@@ -1,6 +1,6 @@
 # Four landmarks on line 15
 
-Local implementation for the expanded city. The integration lead owns registration. Keep the smaller network unchanged.
+[CityView](../src/view/city.ts) enables these models when both `15-0` and `15-1` are present.
 
 | Stop | Building ID | Owner cell | Reference and model detail |
 | --- | --- | --- | --- |
@@ -13,9 +13,7 @@ The photos informed original geometry and colours. No image, logo file or third-
 
 ## Registration
 
-Import `createJokeriSites` and `replacedIds` from `../landmarks/jokeri/index.js`. Pass the availability of both 15-0 and 15-1 to the factory. Add its group to the landmark layer, update it with the night fraction and dispose it with the city. When enabled, include the four IDs in the city's near buildings, horizon and generic decoration exclusions. Keep the shared replacement set immutable across cities. Retain the compiled collision walls.
-
-Ignore the generated paths `/web/landmarks/jokeri/index.js`, `/web/landmarks/jokeri/sites.js` and `/tests/jokeri-sites.test.mjs` in the integration commit.
+The expanded [replacement set](../src/landmarks/replacements.ts) excludes the four [Jokeri sites](../src/landmarks/jokeri/index.ts) from generic buildings, horizon and decoration. The smaller network keeps its original set. Both retain compiled collision walls.
 
 ## Repeat the checks
 
@@ -31,16 +29,8 @@ The local WebGL fixture uses X54 interiors, compiled terrain and simplified neig
 
 ## Combined production replay • initial local 32-direction build
 
-Use the expanded city in `web/city` with the nine line 15 roles from
-`c1c3e08` integrated. Run `npm ci`, then `.venv/bin/python qa/jokeri_gallery.py`.
-For the isolated base `43c7b19` only, insert this temporary build after npm ci.
-
-```sh
-mkdir -p .local/replay
-cp -cR src tsconfig.json package.json .local/replay
-git archive c1c3e08 src/hetki/{street,neighbourhood}.ts | tar -xf - -C .local/replay
-node_modules/.bin/tsc -p .local/replay --outDir web
-```
+With both line 15 directions in `web/city`, run `npm ci` and then
+`.venv/bin/python qa/jokeri_gallery.py` from the repository root.
 
 Look in `.local/captures/jokeri-gallery` for `contact.jpg`, the full PNGs and
 `results.json`. Filenames give subject, direction, view, quality and Hz.

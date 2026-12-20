@@ -1,6 +1,6 @@
 # Kartta
 
-The in-game Finnish map is an ES module in [web/kartta](../web/kartta/index.js). It uses the two playable RC paths, the timetable positions supplied by the game and the service shapes in network.rc. The map is north up. All positions, callbacks and focus lengths use the compiler’s local metres, X east and Z south.
+The in-game Finnish map is an ES module in [web/kartta](../src/kartta/index.ts). It uses the two playable RC paths, the timetable positions supplied by the game and the service shapes in network.rc. The map is north up. All positions, callbacks and focus lengths use the compiler’s local metres, X east and Z south.
 
 ## Build the detailed atlas
 

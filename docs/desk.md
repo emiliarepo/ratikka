@@ -1,4 +1,4 @@
-# Driver's desk
+# X54 driver's desk
 
 In Drive, select the driver camera with **1**. Drag on the windscreen to look down and left. Hold the grip and drag up for power or down for braking. Releasing it returns the command to neutral. **V** restores the forward view.
 
@@ -6,7 +6,7 @@ In Drive, select the driver camera with **1**. Drag on the windscreen to look do
 | --- | --- | --- |
 | Plus and minus between the screens | Hold for power or braking | W / S |
 | Amber key or round amber button | Ring bell | B |
-| Blue key or outer rocker | Change ends | R |
+| Blue key or outer rocker | Change ends when stopped with the doors closed | R |
 | Green key or round green button | Toggle doors | Space |
 | Round red button | Hold for emergency braking | F |
 
@@ -14,9 +14,9 @@ The wing keys repeat power, doors, bell and brake, starting at the inside of the
 
 ## Integration
 
-Create one `createDesk(stage, name => app.action(name))` from `web/desk/index.js` in Controls. Forward a playing canvas pointer to `down(event)` before starting a camera drag, unless a camera gesture is already underway. Forward `move(event)` before dragging. Both return true when consumed. Call `up(event)` for up, cancel and lost capture, `leave()` on pointer leave and `clear()` on input reset. Skip the canvas reset when `double(event)` is true. Call `sample(axes)` after reading keyboard and pedal inputs and before calculating the forward axis.
+Create one `createDesk(stage, name => app.action(name))` from [the desk module](../src/desk/index.ts) in Controls. Forward a playing canvas pointer to `down(event)` before starting a camera drag, unless a camera gesture is already underway. Forward `move(event)` before dragging. Both return true when consumed. Call `up(event)` for up, cancel and lost capture, `leave()` on pointer leave and `clear()` on input reset. Skip the canvas reset when `double(event)` is true. Call `sample(axes)` after reading keyboard and pedal inputs and before calculating the forward axis.
 
-Picking transforms the camera ray into the active end body's coordinates. The envelopes in `web/desk/parts.js` identify triangles in the existing paint and glow batches once per end. The nearest hit on the moving triangles wins, with the moulding and switch bases blocking hidden keys. Press and hover update the existing vertex attributes. The lever rotates around its boot and follows the combined input, including keyboard commands. The simulator still decides whether the tram can move, change ends or open doors.
+Picking transforms the camera ray into the active end body's coordinates. The envelopes in [the parts module](../src/desk/parts.ts) identify triangles in the existing paint and glow batches once per end. The nearest hit on the moving triangles wins, with the moulding and switch bases blocking hidden keys. Press and hover update the existing vertex attributes. The lever rotates around its boot and follows the combined input, including keyboard commands. The simulator still decides whether the tram can move, change ends or open doors.
 
 ## Repeatable checks
 

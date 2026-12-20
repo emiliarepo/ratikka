@@ -4,7 +4,9 @@ Street encounters use local Piper voices. Stop announcements use the separate sy
 
 ## Make an audition
 
-Install FFmpeg and use a Python with wheels for the [locked versions](../score/voices/requirements.txt).
+For playback, [install the reviewed package](#install-the-reviewed-speech-locally). Rebuilding the full audition is currently blocked. Run `python3 score/voices/test_voices.py` to reproduce the first failure. The [renderer](../score/voices/render.py) rejects the underscores in the voice name for `filmreel-en`. The [input ledger](../score/voices/sources.sha256) also lacks pins for `en_GB-northern_english_male-medium`, `en_GB-alba-medium` and `en_US-amy-medium`.
+
+Once the cast checks pass, install FFmpeg and use a Python with wheels for the [locked versions](../score/voices/requirements.txt).
 
 ```sh
 python3 -m venv .local/voices/env
@@ -24,7 +26,7 @@ The [input ledger](../score/voices/sources.sha256) pins the model cards, weights
 
 - Finnish uses [Harri](https://huggingface.co/rhasspy/piper-voices/blob/58a8b9408e89ae616f72cdef2df05ebce43aa58d/fi/fi_FI/harri/medium/MODEL_CARD). Its training data is listed as CC0.
 - Swedish uses [NST](https://huggingface.co/rhasspy/piper-voices/blob/58a8b9408e89ae616f72cdef2df05ebce43aa58d/sv/sv_SE/nst/medium/MODEL_CARD). The [National Library of Norway](https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-17/) lists the Swedish speech corpus under CC0.
-- English uses Joe, Kristin, LJSpeech and Mike. See the [English voice cards](https://huggingface.co/rhasspy/piper-voices/tree/58a8b9408e89ae616f72cdef2df05ebce43aa58d/en/en_US) for the public-domain and CC0 corpora and training details.
+- The ledger covers Joe, Kristin, LJSpeech and Mike for English. See the [English voice cards](https://huggingface.co/rhasspy/piper-voices/tree/58a8b9408e89ae616f72cdef2df05ebce43aa58d/en/en_US) for the public-domain and CC0 corpora and training details.
 
 [Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md) and ONNX Runtime run locally. Recheck [commercial use guidance](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md), the cards and source terms before substituting a voice or distributing an engine. The previous Supertonic 3 recordings remain subject to [their original terms](https://huggingface.co/Supertone/supertonic-3/blob/3cadd1ee6394adea1bd021217a0e650ede09a323/LICENSE). Keep the original notice with those older editions. The current stop inventory uses a new independent F1 performance, subject to the same original model terms. It is not a recording or clone of the HSL PA speaker.
 

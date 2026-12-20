@@ -4,7 +4,7 @@ Paanu opened on 1 December 2025. The 2026 scene shows the completed AFKS entranc
 
 ## Placement
 
-Import `createZoo` from `web/landmarks/zoo/index.js`, call `createZoo({ground})`, add the returned group directly to the world, pass normalized night intensity to `update({time,night})` and remove the group and call `dispose()` on unload. The ground callback takes world X,Z and only affects the buried skirt. The compiler should suppress both generic buildings by source_id. Exported `footprint` is the open canopy perimeter for spatial queries. Use `hall` and `security` separately for occupied space, keeping the passage clear.
+[CityView](../src/view/city.ts) loads [Paanu](../src/landmarks/zoo/index.ts) with a ground callback. The ground callback takes world X,Z and only affects the buried skirt. The compiler should suppress both generic buildings by source_id. Exported `footprint` is the open canopy perimeter for spatial queries. Use `hall` and `security` separately for occupied space, keeping the passage clear.
 
 | Helsinki source_id | RATU | VTJ-PRT | N2000 base | N2000 high point |
 | --- | --- | --- | ---: | ---: |
@@ -21,7 +21,7 @@ The combined east-west span is 114.84 m. Main door centre is approximately E 254
 
 ## Render review
 
-Chromium WebGL2 on Apple M1 Max Metal, Three.js r187, 1470 × 700, vertical FOV 49°, looking from the following world positions. Local QA only, with a flat +4.95 m plaza and a simple 34 m tram for scale. Run `PYTHONPATH=. .venv/bin/python .local/zoo/render.py` in the originating workspace. Six material batches including the planted roof, 66,038 model triangles before shadow passes. Both directions exercised over 20 and 60 equal time steps with a night ramp, 164 frames total. These are simulation samples, not measured frame rates or an integrated line 12 test.
+Chromium WebGL2 on Apple M1 Max Metal, Three.js r187, 1470 × 700, vertical FOV 49°, looking from the following world positions. Local QA only, with a flat +4.95 m plaza and a simple 34 m tram for scale. After `npm run build`, run `node --test tests/zoo-geometry.test.mjs`. Six material batches including the planted roof, 66,038 model triangles before shadow passes. Both directions exercised over 20 and 60 equal time steps with a night ramp, 164 frames total. These are simulation samples, not measured frame rates or an integrated line 12 test.
 
 | Capture | Eye | Target |
 | --- | --- | --- |

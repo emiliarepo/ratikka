@@ -1,6 +1,6 @@
 # Walking response and follow camera
 
-Local work for the 15 December request to smooth walking controls and reduce rigid animation. The public edition is unchanged.
+Use **1** for first person or **2** to follow your walker. See [tram controls](controls.md) for movement, mouse look and reduced motion.
 
 Movement runs on the existing 120 Hz clock. A turn uses the midpoint heading for travel and commits the full angle to the camera. Forward and sideways input share a speed limit. The touch stick blends through the outer fifth of its radius. Mouse and touch look still apply directly. The shared velocity response also applies in the aisle.
 
@@ -8,7 +8,7 @@ The follow avatar measures displacement after collision and tram corrections. Tu
 
 ## Repeat the checks
 
-After building, run `node --test tests/{stride,life,lens,gamepad,walls,steps,interior,session-save}.test.mjs` and `python3 qa/control_inputs.py`. With packed data also run `node --test --test-name-pattern='^12-[01] • walk, wait' tests/session.test.mjs`.
+After building, run `node --test tests/{stride,life,lens,gamepad,walls,steps,interior,session-save}.test.mjs` and `.venv/bin/python qa/control_inputs.py`. With packed data also run `node --test --test-name-pattern='^12-[01] • walk, wait' tests/session.test.mjs`.
 
 For matching WebGL frames, use clear summer noon, quality 0, 57° vertical field of view, follow view and no zoom. Start at stop index 0 on 12-0 and 12-1. For the stairs use 2-1 and the first packed flight in cell `-3_-19`. Start 0.35 m outside either end on its centreline, facing along the flight, with pitch −0.08 ascending and −0.56 descending. Hold forward for one second, release for 0.2 s and sample every 0.2 s. Compare 900 × 540 at 60 Hz with 390 × 760 touch emulation and reduced motion at 15 Hz.
 

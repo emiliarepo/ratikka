@@ -4,7 +4,7 @@ The passenger window near Yliskylän keskusta looks across the road to the west 
 
 ## Local model
 
-Register `createLaajasalo(quality)` from `src/landmarks/laajasalo/index.ts` with its exported `anchor`. Use the usual civic group, update and dispose hooks. Keep `replacedIds` empty. The municipal building supplies the roof, walls, door and ground contact. The added mesh draws the copper screen, glazed corners, timber mullions and detached tower. It adds no collision or path data.
+The [southern landmark layer](../src/landmarks/south.ts) uses the [Laajasalo anchor](../src/landmarks/laajasalo/index.ts) and adds no replacement IDs. The municipal building supplies the roof, walls, door and ground contact. The added mesh draws the copper screen, glazed corners, timber mullions and detached tower. It adds no collision or path data.
 
 Helsinki's building register identifies Reposalmentie 13 as RATU 47525, packed as `b741227` in tile `31_-5`. The municipal LoD2 vertices give the west screen top at 23.27 m N2000, the adjoining hall at 20.17 m and the lower wing near 12 m. The screen projects about a metre to cover the irregular stock frontage. The [OpenStreetMap tower footprint](https://www.openstreetmap.org/way/1444475007) comes from the local extract, © OpenStreetMap contributors, ODbL. The 26.82 m tower crown is an estimate based on the [published elevation](https://puuinfo.fi/wp-content/uploads/2020/07/laajasalojulkisivu500.jpg). [Puuinfo's photographs and project description](https://puuinfo.fi/arkkitehtuuri/public-buildings/laajasalo-church/?lang=en) informed the materials and openings. The louvers, pane divisions and night lighting are interpretations. The rear parish wing and low sacristy retain stock finishes.
 

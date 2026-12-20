@@ -1,13 +1,14 @@
-# Helsingin tuomiokirkko • local integration study, 14 December 2026
+# Helsingin tuomiokirkko
 
-The line 2 study covers the cathedral, both Hallituskatu pavilions, side walls, main flight and upper porticoes. No photograph, external model, image texture or runtime request is used. It has been exercised in a scratch copy of the complete six-direction city. The new ten-direction build, normal service, physical phones and the public edition remain unverified.
+The line 2 study covers the cathedral, both Hallituskatu pavilions, side walls, main flight and upper porticoes. No photograph, external model, image texture or runtime request is used.
 
 ## Integration
 
-1. Build the six modules in `src/landmarks/tuomiokirkko/` with the shared `src/view/mesh.ts` and `src/view/packed.ts`. Import `createTuomiokirkko` and `replacedIds` from the generated `./tuomiokirkko/index.js`. Remove the old `cathedral` from the skyline builder list. Keep Uspenski and Kallio. Add the three IDs to the common landmark replacement set so the far roofs and generic façades disappear too. Retain the compiler wall rings. Remove the old unused cathedral builder and footprint when retiring that implementation.
-2. Instantiate `const church=createTuomiokirkko(quality)` once. Add `church.group` to the landmark layer at the scene origin. Call `church.update(ctx.night)` with a number in [0,1] and `church.dispose()` at teardown. The model has its own local transform. Quality 0 packs normals and colour and simplifies curved surfaces, friezes, windows and stonework. If quality changes at runtime, recreate the model to change geometric detail. Full detail casts shadows when the renderer enables them. Both tiers receive shadows.
-3. In `src/core/spatial.ts`, import `tuomiokirkkoSurface` directly from `../landmarks/tuomiokirkko/ground.js` to keep Three.js out of the walking module. Wrap the final dry ground query in `tuomiokirkkoSurface(teatteriSurface(yliopistoSurface(...)))`. The point transformer preserves unrelated fields and existing obstruction checks. The model also exposes this function as `surface(point)` and the separate `blocks(x,z)` predicate. No further registration is required. The side walls, closed lower court and east basement block passage. The square, road and stops stay outside the new barriers.
-4. For the next bake, call `tuomiokirkko.grade(city.land)` beside `yliopisto.grade(city.land)` in `compiler/bake.py`. This small optional cut lowers the interpolated terrain under the pavilion plinths and connecting walls. The municipal pavement survey starts around v=53.34 west and 53.91 east. The local adjustment stops at v=60.35 before the carriageway (v=60.95). The current uncorrected 1 m terrain forms a pointed hump at X=408, Z=−2 with Y=10.07 m. The fitted pavement there is about 8.74 m. The scratch preview applied the hook to existing height samples and served the four modified tiles in memory. It changed 326 samples before centimetre rounding. No city rebuild was run.
+The [southern landmark layer](../src/landmarks/south.ts) creates [the cathedral](../src/landmarks/tuomiokirkko/index.ts) once and updates it with the night fraction. The [replacement set](../src/landmarks/replacements.ts) covers the cathedral and both pavilions (`b740432`, `b765817`, `b766658`). Their compiled wall rings remain. Quality 0 packs normals and colour and simplifies curved surfaces, friezes, windows and stonework. If quality changes at runtime, recreate the model to change geometric detail. Full detail casts shadows when the renderer enables them. Both tiers receive shadows.
+
+[Ground](../src/core/spatial.ts) applies [tuomiokirkkoSurface](../src/landmarks/tuomiokirkko/ground.ts) on ordinary ground. The point transformer preserves unrelated fields and existing obstruction checks. The model also exposes this function as `surface(point)` and the separate `blocks(x,z)` predicate. No further registration is required. The side walls, closed lower court and east basement block passage. The square, road and stops stay outside the new barriers.
+
+For southern builds the [city compiler](../compiler/bake.py) [lowers the terrain](../compiler/tuomiokirkko.py) under the pavilion plinths and connecting walls. The municipal pavement survey starts around v=53.34 west and 53.91 east. The local adjustment stops at v=60.35 before the carriageway (v=60.95). The original uncorrected 1 m terrain forms a pointed hump at X=408, Z=−2 with Y=10.07 m. The fitted pavement there is about 8.74 m. The scratch preview applied the hook to existing height samples and served the four modified tiles in memory. It changed 326 samples before centimetre rounding. No city rebuild was run.
 
 ## Evidence and dimensions
 
@@ -37,18 +38,19 @@ Street polygon 460008 records the lower portion of the stairs, u=−32.91…31.9
 
 ## Local verification
 
-From the scratch root after the integration edits, run the following.
+Run from the repository root.
 
 ```sh
 npm run build
 npm run typecheck
-node qa/tuomiokirkko.mjs
-PYTHONPATH=. .venv/bin/python qa/tuomiokirkko_grade.py
-.venv/bin/python qa/senaatti.py --grade square corner tram approach turn steps terrace night skyline
-.venv/bin/python qa/senaatti.py --grade --phone square seat0 seat1 night pav
+node --test tests/landmark-depth.test.mjs
 ```
 
-The Node check verifies finite geometry, valid indices, three registry IDs, teardown, side barriers and unchanged stop points. It checks every tread at u=−28.85, −23, −9, 0, 9, 23 and 28.85 m and calls the game's swept movement function uphill and downhill at 2.9 m/s with 15 and 60 steps per second. Passed. The grade check repeated the hook on the same input without further change.
+With a prepared city, run `node qa/tuomiokirkko.mjs`. The [walking check](../tooling/qa/tuomiokirkko.mts) reads `web/city/paths.rc`, `city.json` and tiles `1_-1`, `2_-1`, `1_0` and `2_0`. It verifies finite geometry, valid indices, three registry IDs, teardown, side barriers and unchanged stop points. It checks every tread at u=−28.85, −23, −9, 0, 9, 23 and 28.85 m and calls the game's swept movement function uphill and downhill at 2.9 m/s with 15 and 60 steps per second.
+
+## Local review, 14 December 2026
+
+The separate local grade check repeated the hook on the same input without further change.
 
 | Detail | Indexed triangles | Geometry buffer bytes | Batches |
 | --- | ---: | ---: | ---: |

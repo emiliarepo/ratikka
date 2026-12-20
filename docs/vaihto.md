@@ -4,7 +4,7 @@ The station simulation adds walkers between Tripla, the station and the boarding
 
 ## Stage integration
 
-Keep the existing Stage call to `life.update(game,ctx,camera,forward)`. The camera world matrix must be current, as it is after Stage calls `camera.getWorldDirection`. In [Neighbours](../web/view/street.js) import the [factory](../web/vaihto/index.js) and initialize once in its constructor after CityView has attached Pasilansilta and Tripla to Ground.
+Keep the existing Stage call to `life.update(game,ctx,camera,forward)`. The camera world matrix must be current, as it is after Stage calls `camera.getWorldDirection`. In [Neighbours](../src/view/street.ts) import the [factory](../src/vaihto/index.ts) and initialize once in its constructor after CityView has attached Pasilansilta and Tripla to Ground.
 
 ```js
 import {createVaihto} from '../vaihto/index.js'
