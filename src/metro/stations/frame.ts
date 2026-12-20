@@ -91,7 +91,25 @@ interface Enclosure {
   roof?:{height:number;half:(x:number)=>number}
 }
 
+const pendingPaint=new WeakMap<Texture,()=>void>()
+
+function firstDraw(map:Texture){
+  return function(this:Mesh){
+    const paint=pendingPaint.get(map)
+    if(paint){
+      paint()
+      map.needsUpdate=true
+      pendingPaint.delete(map)
+    }
+    this.onBeforeRender=Mesh.prototype.onBeforeRender
+  }
+}
+
 export class Batch {
+  static paintOnFirstDraw(map:Texture,paint:()=>void){
+    pendingPaint.set(map,paint)
+  }
+
   private positions:number[]=[]
   private panels:number[]=[]
   private polished=false
@@ -147,7 +165,9 @@ export class Batch {
       geometry.setIndex(this.indices)
     }
     if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
-    group.add(new Mesh(geometry,material))
+    const mesh=new Mesh(geometry,material)
+    if(this.map&&pendingPaint.has(this.map))mesh.onBeforeRender=firstDraw(this.map)
+    group.add(mesh)
     return ()=>{geometry.dispose();material.dispose()}
   }
 }

@@ -1,7 +1,7 @@
 import {exitBoard,stationName} from '../stations/wayfinding.js'
 import {Group} from 'three'
 import {Batch,stationFrame,type Station,type Point,type Obstacle} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork} from '../stations/finishes.js'
 import {canopyAndStone,exitStrip,glazedTiles,information,runningMan} from './panels.js'
 
 const iron=0x293740,steel=0x91a0a5,concrete=0x747476,light=0xfff7dc
@@ -11,7 +11,7 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   group.name=station.fi
   const {world,length,half,centre}=stationFrame(station)
   const rows=16
-  const atlas=typeof document==='undefined'?undefined:paint(1024,128*rows,c=>{
+  const atlas=typeof document==='undefined'?undefined:batchArtwork(1024,128*rows,c=>{
     function drawRow(i:number){
       if(!i)return stationName(c,0,128,station.fi,station.sv)
       if(i===1||i===2)return exitBoard(c,i*128,128,['A','Ukko-Pekan porras','Ukko-Pekkas trappstig'],i===1?'↓':'↑')
@@ -38,7 +38,7 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
     for(let i=0;i<=9;i++)drawRow(i)
     glazedTiles(c,12*128)
   })
-  const floor=typeof document==='undefined'?undefined:paint(1024,3072,canopyAndStone)
+  const floor=typeof document==='undefined'?undefined:batchArtwork(1024,3072,canopyAndStone)
   const solid=new Batch(world),glass=new Batch(world),deck=new Batch(world,floor,undefined,([x,y,z])=>
     [x/4,y===0?1-(855+z*256)/3072:(684+z*256)/3072]),letters=new Batch(world,atlas)
   const box=solid.box.bind(solid)

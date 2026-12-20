@@ -1,7 +1,7 @@
 import {CanvasTexture,SRGBColorSpace,type Group} from 'three'
 import type {TicketHall} from '../passage/hall.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork,paint} from '../stations/finishes.js'
 
 export const compassSize={length:27.8,halfWidth:15.3}
 const plan=(h:TicketHall)=>h.hasCompass?compassSize:{length:h.end-h.start,halfWidth:h.halfWidth}
@@ -167,7 +167,7 @@ export function balconyTiles(){
 
 export function arcadeWindow(name=''){
   const panes=8
-  const map=typeof document==='undefined'?undefined:paint(1536,512,c=>{
+  const map=typeof document==='undefined'?undefined:batchArtwork(1536,512,c=>{
     const rect=(x:number,y:number,w:number,h:number,tone:string)=>{
       c.fillStyle=tone
       c.fillRect(x,y,w,h)
