@@ -6,7 +6,7 @@ import {railPair,railFinish} from '../ura/index.js'
 import {Batch,group,paint,type Ink} from './mesh.js'
 import {clock,type Point,type Pose,type Route,type Routes} from '../core/route.js'
 import {platformProfile,pathPoint,stopPostAlong,offset,type Platform} from '../core/spatial.js'
-import {createStop,type StopOptions} from '../stops/index.js'
+import {createStop,type StopOptions,type SignRow} from '../stops/index.js'
 import type {Timetable} from '../core/service.js'
 import type {Turn} from '../core/duties.js'
 import type {Camera,Group} from 'three'
@@ -111,6 +111,19 @@ function nearestLine(route:Route){
     return route.nearest(p.x,p.z,(at-6)*route.step,(at+6)*route.step)
   }
 }
+const lineOrder=new Intl.Collator('fi',{numeric:true})
+function signRows(services:Route[]){
+  const rows:SignRow[]=[]
+  services.sort((a,b)=>lineOrder.compare(a.line??'',b.line??''))
+  for(const {line,destination,destinationSV=''} of services){
+    if(!line||!destination)continue
+    const row=rows.find(r=>r.destination===destination&&r.destinationSV===destinationSV)
+    if(!row)rows.push({lines:[line],destination,destinationSV})
+    else if(!row.lines.includes(line))row.lines.push(line)
+  }
+  return rows
+}
+
 type TrackOptions={mobile?:boolean;stream?:boolean;streamPlatforms?:boolean}
 export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,options:TrackOptions={}){
   const {mobile=false,stream=mobile,streamPlatforms=false}=options
@@ -261,12 +274,11 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
     if(streamPlatforms)defer(p,360,emit=>emit(platformMesh(d),stops,p,360))
     else block(platformMesh(d),stops,p,360)
     const origin=r.pose(d.s+(d.width<2?stopPostAlong:0),d.side*1.35)
+    // The platform track may be an empty extension or an arriving service.
     const services=schedule.platforms?.get(d.code)??[]
-    const lines=[...new Set(services.map(({key})=>routes[key].line))].sort((a,b)=>Number(a)-Number(b))
-    const target=r.destination
     const sign={
       name:d.name,nameSV:stop.name_sv,code:d.code,platform:stop.platform,side:d.side,
-      width:d.width,line:lines.join(' ')||r.line,destination:target,destinationSV:r.destinationSV,
+      width:d.width,rows:signRows(services.map(({key})=>routes[key])),
       scale:mobile?.5:1
     }
     furniture.push({p,d,sign,origin,fixture:null})
@@ -275,6 +287,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
     if(row.fixture)return row.fixture
     const {origin,sign}=row
     const fixture=row.fixture=createStop(sign)
+    row.lastTick=undefined
     fixture.group.position.set(origin.x,origin.y+.27,origin.z)
     fixture.group.rotation.y+=-origin.bearing
     stops.add(fixture.group)
