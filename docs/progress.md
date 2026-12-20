@@ -639,3 +639,14 @@ two added candidates (`bw19728582`, `bw296439551`) and Aleksis Kiven katu 3
 (`b748293`). Its maximum gap changed from 56.08 to 61.40 cm at a different
 sample location with the same base height. Compare both points before
 attributing the change to terrain.
+
+### Western journeys on the 4,732-tile bake
+
+The [local replay](metro-matinkyla-track.md#ride-locally) accepts the exact
+matin40 manifest alongside matin-fixed21. A one-byte change was rejected.
+Chromium on Apple M1 Max Metal completed all four M1 calls from Tapiola to
+Matinkylä on one train. The terminal tile `-60_5` loaded at 8.78 m N2000.
+Urheilupuisto A/B, Niittykumpu A/C and Matinkylä D/E passed at 15 and 60 Hz.
+Both Matinkylä returns boarded the M2 scheduled at 22:03 on 14 December,
+matching the pinned HSL trip from Kivenlahti to Mellunmäki. All 26 focused
+tests passed. The trunk still comes from a separate archive in local QA.

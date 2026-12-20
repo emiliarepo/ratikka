@@ -50,10 +50,16 @@ HSL diagrams establish boarding sides and connections. The operator’s photogra
 
 With the archived geometry20 city in `.local/geometry20` and its pinned sources in `.local/sources`, run `npm run build` and then `.venv/bin/python -m qa.metro_matinkyla`. Open the printed loopback address. The temporary server pairs the archived trunk with its original release metadata and generates the three-station supplement offline. The client verifies the supplement and shifts eastbound distances to start at zero. This does not update the public city.
 
-To use the separate 4,685-tile bake, run the following check after building the client.
+With the supplement saved as `/tmp/matinkyla21.json` and the 4,732-tile bake, run these checks after building the client. Substitute `.local/matin-fixed21` to compare the older 4,685-tile map. Both manifests are pinned by SHA-256.
 
 ```sh
-.venv/bin/python -m qa.metro_matinkyla --terrain .local/matin-fixed21 --check
+.venv/bin/python -m qa.metro_matinkyla --terrain .local/matin40 --check
+for station in urheilupuisto niittykumpu matinkyla_west; do
+  for hz in 15 60; do
+    .venv/bin/python -m "qa.metro_$station" --local .local --terrain .local/matin40 \
+      --matinkyla /tmp/matinkyla21.json --hz "$hz" --output ".local/$station-$hz" || exit 1
+  done
+done
 ```
 
 Use `--local DIR` if another checkout holds `geometry20` and `sources`. With a saved supplement, pass `--matinkyla FILE` to skip compilation. The server checks the terrain manifest and serves the bake at `/city/` without release metadata. The client verifies the original Metro archive separately at `/trunk/`. Neither directory receives writes.
