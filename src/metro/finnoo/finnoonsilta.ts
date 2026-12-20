@@ -1,9 +1,10 @@
 import {meritiePortals} from './meritie.js'
-import {CylinderGeometry,Group,Mesh,MeshBasicMaterial} from 'three'
+import {CylinderGeometry,Group,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {orientedLift} from '../access/lift-car.js'
 import type {StreetPortal} from '../access/street-portal.js'
 import {rockFinish} from './rock.js'
 import {Batch,type Point} from '../stations/frame.js'
+import {paint} from '../stations/finishes.js'
 import {insideFloor,type HallFloor} from '../west/contact.js'
 import {finnooRooms,hallClock} from './meritie-view.js'
 import type {createFinnooWest,finnooWestPlan} from './west.js'
@@ -12,10 +13,10 @@ type Pair=[number,number]
 type West=ReturnType<typeof finnooWestPlan>
 
 // OSM 10110998628 and 10132487407–10. The four cars fan out around
-// the lobby. Same-side doors at V are inferred from the mapped walk.
+// the lobby. The V doors open onto the outside of the fan.
 export function createFinnoonsilta(group:Group,west:West){
   const {local,dx,dz,high:V,wall,end,roof}=west
-  const C=2.04,depth=1.1
+  const C=2.04,depth=1.65
   const door=local(-13138.7944,1799.2806)
   const lobby=local(-13140.247,1792.3886)
   const anchors:Pair[]=[[-13141.8029,1782.4546],[-13145.9055,1783.261],
@@ -28,25 +29,50 @@ export function createFinnoonsilta(group:Group,west:West){
   })
   const lifts=cars.map(({x,z,normal},i)=>{
     const lift=orientedLift({cx:0,cz:0,width:1,depth,door:.69,levels:[C,V],upperSide:1,
-      sameSide:true,glazed:true,atBottom:true,travel:35,name:'Finnoonsilta C '+(i+1),
-      cab:'Finnoonsilta '+(i+1),hint:'C · Finnoonsilta / Finnobron · V',
+      glazed:true,atBottom:true,travel:35,name:'Finnoonsilta C '+(i+1),
+      cab:'Finnoonsilta '+(i+1),hint:'C · Finnoonsilta / Finnobron · V · 40 hlö / 3 000 kg',
       destinations:['C · Finnoonsilta / Finnobron','V · M · Vaihda hissiä / Byt hiss']},[x,z],normal)
     group.add(lift.group)
     return lift
   })
   const front=cars.flatMap(({offset})=>[offset(depth,-1),offset(depth,1)])
-  const passage:HallFloor={y:V,plan:[[20,wall],[20,12],[59,96],[55,99],[55,106],
-    ...front,[76,104],[69,95],[65,95],[end,11],[end,wall]],open:[5,7,9,11,17]}
+  // Walk around the end of the shafts to reach the opposite doors.
+  const rear=cars.flatMap(({offset})=>[offset(-depth,-1),offset(-depth,1)]).reverse()
+  const turn:Pair[]=[[...lobby],[56,103],[55.2,108],[56,111]]
+  const route=[...turn,...cars.map(({offset})=>offset(-4))]
+  const rearPath=(i:number)=>route.slice(0,turn.length+i+1)
+  const passage:HallFloor={y:V,plan:[[20,wall],[20,12],[59,96],[55,99],[53,104],
+    [53,111],[57,115],[66,117],[74,115],[80,110],[78,105],...rear,
+    [57.2,105],[63,101],[69,95],[65,95],[end,11],[end,wall]],open:[11,13,15,17,24]}
   const street:HallFloor={y:C,plan:[[door[0]+2.4,door[1]],[door[0]-2.4,door[1]],
     [57,door[1]],[55,99],[55,106],...front,[76,104],[73,97],[69,door[1]]],open:[0,5,7,9,11]}
   const release:(()=>void)[]=[]
+  if(typeof document!=='undefined'){
+    const map=paint(512,96,c=>{
+      c.fillStyle='#252830'
+      c.fillRect(0,0,512,96)
+      c.fillStyle='#fffef5'
+      c.font='bold 48px sans-serif'
+      c.textAlign='center'
+      c.fillText('40 hlö  /  3 000 kg',256,65)
+    })
+    const plate=new PlaneGeometry(.96,.18),ink=new MeshBasicMaterial({map})
+    for(const lift of lifts)for(const side of [-1,1]){
+      const sign=new Mesh(plate,ink)
+      sign.position.set(0,(side===1?C:V)+2.88,side*(depth+.07))
+      sign.rotation.y=side===1?0:Math.PI
+      lift.group.add(sign)
+    }
+    release.push(()=>{plate.dispose();ink.dispose();map.dispose()})
+  }
   const room=finnooRooms(group,release)(west)
   const {mesh,box,board}=room
   const steel=0xa9adaf,dark=0x34363b
   // Keep the full corridor centred on the lift approach. The dark
   // floor is an additional bay outside the straight ceiling line.
   const recess:Pair[]=[[17.8,13.02],[56.8,97.02]]
-  room.shell(passage,V+roof,[6,8,10],[0,1,15])
+  const lining=[4,5,6,7,8,9]
+  room.shell(passage,V+roof,[12,14,16],[0,1,22,...lining])
   const walkingBay:HallFloor={y:V,open:passage.open.map(i=>i+2),plan:[...passage.plan.slice(0,2),...recess,...passage.plan.slice(2)]}
   const bay=(t:number,w:number,h:number):Point=>[17.8+39*t+2.2*w,V+h,13.02+84*t-1.02*w]
   mesh.quad(bay(0,0,roof),bay(1,0,roof),bay(1,1,roof),bay(0,1,roof),dark)
@@ -131,31 +157,62 @@ export function createFinnoonsilta(group:Group,west:West){
     panel(.01,len-.01,1.14,i===1?2.69:2.21,roof-.19,0x18181e)
   }
   release.push(rock.finish(group),()=>finish.dispose())
+  // Grey ribbed panels and the continuous light follow the outer gallery.
+  for(const i of lining){
+    const [x,z]=passage.plan[i],[u,v]=passage.plan[i+1]
+    const len=Math.hypot(u-x,v-z),n=Math.ceil(len/.065)
+    const p=(t:number,h:number,inset=0):Point=>[
+      x+(u-x)*t+(v-z)*inset/len,V+h,z+(v-z)*t-(u-x)*inset/len]
+    mesh.quad(p(0,0),p(1,0),p(1,.15),p(0,.15),steel)
+    for(let j=0;j<n;j++){
+      const a=j/n,b=(j+1)/n
+      const light=.84+.16*Math.cos(11*a*len)
+      mesh.quad(p(a,.15),p(b,.15),p(b,roof),p(a,roof),0x828088,[.46,.65,1.3*light,.85*light])
+    }
+    mesh.quad(p(0,roof-.045,.37),p(1,roof-.045,.37),p(1,roof-.045,.47),p(0,roof-.045,.47),0xfff9f0)
+  }
   room.shell(street,C+roof,[1,2,6,8,10,14,15])
   for(const y of [C,V]){
+    const side=y===C?1:-1
     for(const {offset} of cars){
       const p=(w:number,h:number):Point=>{
-        const [u,v]=offset(depth,w)
+        const [u,v]=offset(side*depth,w)
         return [u,y+h,v]
       }
-      mesh.quad(p(-1,2.46),p(1,2.46),p(1,roof),p(-1,roof),dark)
+      mesh.quad(p(-1,2.44),p(1,2.44),p(1,roof),p(-1,roof),dark)
       for(const w of [-.96,-.48,0,.48,.96]){
-        const [u,v]=offset(depth+.035,w)
+        const [u,v]=offset(side*(depth+.035),w)
         box(u,y+2.75,v,.045,roof-2.75,.045,steel)
       }
     }
-    for(let v=98;v<=104;v+=2){
-      box(65,y+roof-.07,v,15,.05,.08,0xfffcf4)
-      box(65,y+roof-.02,v+1,15,.02,.025,steel)
-    }
-    for(const {offset} of cars){
-      const [x,z]=offset(depth)
-      strip(y,lobby[0],lobby[1],x,z)
-    }
   }
-  function strip(y:number,x:number,z:number,u:number,v:number){
+  for(let v=98;v<=104;v+=2){
+    box(65,C+roof-.07,v,15,.05,.08,0xfffcf4)
+    box(65,C+roof-.02,v+1,15,.02,.025,steel)
+  }
+  for(const {offset} of cars){
+    const [x,z]=offset(depth)
+    strip(C,lobby[0],lobby[1],x,z)
+  }
+  // Join the guide at shared cross sections so the bend has no overlapping faces.
+  const edges=route.map(([x,z],i)=>{
+    const [a,b]=route[Math.max(0,i-1)],[u,v]=route[Math.min(i+1,route.length-1)]
+    const angle=Math.atan2(v-b,u-a)
+    const point=(w:number):Point=>[x+w*Math.sin(angle),V+.005,z-w*Math.cos(angle)]
+    box(x,V+roof-.06,z,1.8,.04,.09,0xfffcf4)
+    if(i>=turn.length){
+      const [m,n]=cars[i-turn.length].offset(-depth)
+      strip(V,x,z,m,n,.007)
+    }
+    return [point(-.28),point(.28)]
+  })
+  for(let i=1;i<edges.length;i++){
+    const [a,b]=edges[i-1],[c,d]=edges[i]
+    mesh.quad(a,b,d,c,dark)
+  }
+  function strip(y:number,x:number,z:number,u:number,v:number,h=.005){
     const len=Math.hypot(u-x,v-z)
-    const p=(a:number,b:number,w:number):Point=>[a+w*(v-z)/len,y+.005,b-w*(u-x)/len]
+    const p=(a:number,b:number,w:number):Point=>[a+w*(v-z)/len,y+h,b-w*(u-x)/len]
     mesh.quad(p(x,z,-.28),p(x,z,.28),p(u,v,.28),p(u,v,-.28),dark)
   }
   strip(V,22.7,wall,22.7,11.5)
@@ -177,6 +234,9 @@ export function createFinnoonsilta(group:Group,west:West){
   }
   suspended(22.7,V,7,'C','left')
   suspended(62,V,95.5,'return','change')
+  board(55.2,V+2.55,106,2,'C',3.6)
+  board(55.2,V+2.55,106.08,0,'M',3.6)
+  for(const x of [54,56.4])box(x,V+3,106.04,.04,roof-3,.04,steel)
   const [u,v]=door
   strip(C,u,v,...lobby)
   box(u,C-.16,v-2,7,.16,4,0xb7b2aa)
@@ -210,7 +270,7 @@ export function createFinnoonsilta(group:Group,west:West){
     if(Math.hypot(x-69,z-100)<.53||z<v+.25&&Math.abs(x-u)>1.7)return
     if(insideFloor(street,x,z))return C
   }
-  return {plan:{C,V,door,lobby,cars,depth,apron},lifts,floor,dispose:()=>release.forEach(f=>f())}
+  return {plan:{C,V,door,lobby,cars,depth,rearPath,apron},lifts,floor,dispose:()=>release.forEach(f=>f())}
 }
 
 export function finnooWestPortals(scene:ReturnType<typeof createFinnooWest>,surfaceKey:string):StreetPortal[]{

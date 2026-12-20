@@ -92,8 +92,16 @@ angle, WC position and apron limits are estimates. No packed street joins it.
 Follow the 1 October 2026 HSL map and the C and V photo pairs above.
 The four glazed fronts follow nodes 10132487407–10, facing the walk at
 10132491423. Each car takes 35 seconds in motion from the OSM duration.
-The same-side openings below, the corridor bends and the fit to the existing
-V junction are inferred. There is no public stair or direct C–M car.
+The [8 December 2022 lift footage](https://www.youtube.com/watch?v=Vfi_wZ3JBlA&t=255s)
+and its description give four 40-person / 3,000 kg cars with glass doors.
+Compare the [landing and cabin](https://www.youtube.com/watch?v=Vfi_wZ3JBlA&t=215s)
+and the [walk around the bank](https://www.youtube.com/watch?v=hoLtugTkaks&t=840s)
+with the [reverse approach](https://www.youtube.com/watch?v=hoLtugTkaks&t=900s).
+The storyboard frames show a dark floor guide, grey lining and overhead strip
+lighting. The fitted 2 × 3.3 m cars open on opposite sides at C and V.
+The rear gallery wraps round the first shaft at V. Its exact curve, the side
+of the turn, car dimensions and plate positions are estimates. There is no
+public stair or direct C–M car.
 Follow “Vaihda hissiä / Byt hiss” to the common pair, turning left at M
 signage. Return through V towards Finnoonsilta / Finnobron.
 
@@ -102,9 +110,9 @@ three street crossings, call from C while the cabin is at V, call from V
 while the common cabin is at M, walk through the west screen and return.
 Repeat for all four cars at 15 and 60 Hz. For WebGL use the camera above
 with absolute heights in `plan.world`. Look from (62, 3.67, 96.5) towards
-(65, 4, 108) for the fanned doors and from (64, −27.67, 105) towards
-(62, −27, 95) for the transfer. Reverse from (62, −27.67, 91) towards
-(62, −27, 99). Compare the turn from (22.7, −27.67, 11) towards
+(65, 4, 108) for the fanned doors and from (55, −27.67, 111) towards
+(64, −27.6, 111) for the rear gallery. Reverse from (74, −27.67, 113)
+towards (62, −27.67, 110). Compare the turn from (22.7, −27.67, 11) towards
 (22, −27, 2). The isolated shell simplifies the reflective glass, fixtures
 and ceiling. Train boarding, both tunnel mouths and street continuity
 remain outside this check.

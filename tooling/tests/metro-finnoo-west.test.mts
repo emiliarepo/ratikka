@@ -17,14 +17,14 @@ const station:Station={id:'2000107',fi:'Finnoo',sv:'Finno',entrances:[],platform
   [-12964.574,-35.7,1815.436],[-13046.9339,-35.7,1851.7243],
 ]}
 
-function walker(scene:ReturnType<typeof createFinnooWest>,start:Point){
+function walker(scene:ReturnType<typeof createFinnooWest>,start:Point,step=.065){
   const {contact,plan:{world,local}}=scene
   const p={x:start[0],y:start[1],z:start[2],bearing:0,pitch:0}
   const at=():Point=>[p.x,p.y,p.z]
   const surface=new StationWalkSurface(contact,{x:0,z:0})
   function walk(u:number,v:number){
     const [x,,z]=world(u,p.y,v)
-    const n=Math.ceil(Math.hypot(x-p.x,z-p.z)/.065)
+    const n=Math.ceil(Math.hypot(x-p.x,z-p.z)/step)
     for(let i=n;i>0;i--)assert.ok(surface.move(p,(x-p.x)/i,(z-p.z)/i),
       'blocked at '+local(p.x,p.z)+' toward '+[u,v])
   }
@@ -385,9 +385,9 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
   for(let i=0;i<4;i++){
     const scene=createFinnooWest(station,'light')
     t.after(scene.dispose)
-    const {plan:{world,low,head,cars,depth},finnoonsilta:{door,lobby,C,V,cars:street},contact}=scene
+    const {plan:{world,low,head,cars,depth},finnoonsilta:{door,lobby,C,V,cars:street,rearPath,depth:carDepth},contact}=scene
     const {offset}=street[i],common=cars[i%2]
-    const {at,p,walk}=walker(scene,world(door[0],C,door[1]-3))
+    const {at,p,walk}=walker(scene,world(door[0],C,door[1]-3),1.4/hz)
     function activate(label:RegExp,seconds:number,y:number){
       assert.match(contact.interaction!(at())?.label??'',label)
       assert.ok(contact.interaction!(at(),true)?.handled)
@@ -396,14 +396,30 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
     }
     walk(...door)
     walk(...lobby)
-    walk(...offset(1.7))
+    walk(...offset(carDepth+.6))
+    assert.match(contact.interaction!(at())?.hint??'',/40 hlö .*3 000 kg/)
     const [x,z]=offset(1)
     assert.ok(contact.obstructed(at(),world(x,C,z)))
+    function opening(side:number){
+      scene.group.updateMatrixWorld(true)
+      for(const w of [-.5,0,.5])for(const h of [.12,1.6,2.1]){
+        const [u,v]=offset(0,w),[a,b]=offset(side*(carDepth+.5),w)
+        const eye=new Vector3(...world(u,p.y+h,v))
+        const dir=new Vector3(...world(a,p.y+h,b)).sub(eye).normalize()
+        const ray=new Raycaster(eye,dir,0,carDepth+.5)
+        assert.equal(ray.intersectObject(scene.group).length,0)
+        ray.ray.direction.negate()
+        assert.ok(ray.intersectObject(scene.group).length)
+      }
+    }
     activate(/Call lift/,38,C)
+    opening(1)
     walk(...offset(0))
     activate(/V .*Vaihda hissiä .*Byt hiss/,38,V)
-    walk(...offset(1.7))
-    walk(...lobby)
+    opening(-1)
+    walk(...offset(-carDepth-.6))
+    const path=rearPath(i)
+    for(const point of [...path].reverse())walk(...point)
     walk(62,95.5)
     // Cross from the centre stripe into the recessed dark paving and back.
     walk(42.35,53.5)
@@ -425,14 +441,32 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
     walk(22.7,common)
     walk(22.7,11.5)
     walk(62,95.5)
-    walk(...lobby)
-    walk(...offset(1.7))
+    for(const point of path)walk(...point)
+    walk(...offset(-carDepth-.6))
     walk(...offset(0))
     activate(/^C .*Finnobron/,38,C)
-    walk(...offset(1.7))
+    walk(...offset(carDepth+.6))
     walk(...lobby)
     walk(...door)
     walk(door[0],door[1]-3)
+  }
+})
+
+test('Finnoonsilta rear guide clears the walls, signs and shafts on both sides',t=>{
+  const scene=createFinnooWest(station,'high')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {plan:{world},finnoonsilta:{V,rearPath}}=scene
+  const path=rearPath(3)
+  for(let i=1;i<path.length;i++){
+    const [x,z]=path[i-1],[u,v]=path[i]
+    const len=Math.hypot(u-x,v-z)
+    for(const w of [-.65,0,.65])for(const h of [.12,1.6,2.1]){
+      const a=w*(v-z)/len,b=w*(x-u)/len
+      const eye=new Vector3(...world(x+a,V+h,z+b))
+      const dir=new Vector3(...world(u+a,V+h,v+b)).sub(eye).normalize()
+      assert.equal(new Raycaster(eye,dir,0,len).intersectObject(scene.group).length,0)
+    }
   }
 })
 
