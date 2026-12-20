@@ -77,3 +77,11 @@ The records cover Urheilupuisto A/B, Niittykumpu A/C and Matinkylä D/E.
 The terrain audit checks the same street points. It still reports three
 stations with empty entrances in the track supplement. Registering the
 records twice would conflict with the halls that install their own doors.
+
+Pass `--fit-hertsi --west-doors .local/west-doors.json` to
+`python -m scripts.stage_matinkyla` with a fresh output directory.
+Run `node qa/metro-matinkyla-itis.mjs .local CANDIDATE` there from the
+repository root, replacing CANDIDATE with that directory. The fitted
+audit verifies the inventory and the exported bytes against the client.
+It reports six staged handoffs separately from three stations missing
+entrances inside the track file. Exit 1 remains expected for that gap.

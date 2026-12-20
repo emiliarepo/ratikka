@@ -100,8 +100,8 @@ function meshChanges(before:Tile,after:Tile,cells:Set<string>,candidate:(key:str
   })
 }
 
-async function westernThresholds(candidate:(key:string)=>Tile){
-  const doors=checkedCrossings(packedEntrances()).flatMap(({entrance,point})=>{
+async function westernThresholds(candidate:(key:string)=>Tile,records:ReturnType<typeof packedEntrances>){
+  const doors=checkedCrossings(records).flatMap(({entrance,point})=>{
     const handoff={kind:'handoff',station:point.station,label:point.label,x:point.x,y:point.y,z:point.z}
     // Urheilupuisto hands off outside the wall. Only the other halls cut the street tile.
     if(point.station==='2000104')return [handoff]
@@ -142,6 +142,9 @@ export async function audit(local:string,root:string,digest:string,itis?:Readonl
     assert.equal(hash(data),files[name],name)
     return data
   }
+  const staged=Object.hasOwn(files,'west-doors.json')
+  const records=staged?parse(checked('west-doors.json')):packedEntrances()
+  assert.deepStrictEqual(records,packedEntrances(),'Western entrance export differs from client')
   const archive=await releasedMetroFiles(
     '2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb',
     'd808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7',
@@ -230,7 +233,8 @@ export async function audit(local:string,root:string,digest:string,itis?:Readonl
     }):[]
     return {station:s.id,id:e.id,label:e.label,route:route?.key,key,x,y,z,before:probe(before,x,z),after:probe(after,x,z),approach}
   }))
-  return {digest,notDeployable:true,fittedTiles:itis?[...itis.keys()]:[],tiles,facadeFits,entrances,hertsi,westernThresholds:await westernThresholds(candidate),
+  return {digest,notDeployable:true,fittedTiles:itis?[...itis.keys()]:[],tiles,facadeFits,entrances,hertsi,westernThresholds:await westernThresholds(candidate,records),
+    stagedHandoffs:staged?records.points.length:0,
     missingPackedEntrances:stations.filter(s=>!s.entrances.length).map(s=>s.id)}
 }
 
