@@ -1,5 +1,6 @@
 import {haaga,haagaOpenings} from './haaga.js'
 import {northIsland,northOpenings,northVantaa} from './north-vantaa.js'
+import {helsinki} from './helsinki.js'
 import {depot} from './depot.js'
 import {equipment} from './equipment.js'
 import type {Sky} from '../view/weather.js'
@@ -384,6 +385,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const f of [data.myyrmaki.one,data.myyrmaki.two])roofs.add('b'+f.id)
   }
   const station=new Batch(),bridge=new Batch()
+  if(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard)helsinki(root,station)
   const updateEquipment=equipment(data.equipment,root)
   const yard=depot(data.depotScene,root,station)
   for(const id of yard.shells)shells.add(id)

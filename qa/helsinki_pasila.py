@@ -1,0 +1,106 @@
+"""Scheduled I/P journeys via both Helsinki banks and Pasila, on an isolated city."""
+from argparse import ArgumentParser
+from base64 import b64decode
+from pathlib import Path
+from qa.browser import OUT, chromium
+from qa.metro_east_through import eastern_city
+
+
+JOURNEY = """async ([key,hz,stop])=>{
+  const {stage:s,game:g}=ratikka,gl=s.display.getContext(),shots={}
+  const index=stop<0?g.routes[key].stops.length+stop:stop
+  const {run,offset}=g.table.next(key,0,28800)[0]
+  await s.prepare({key,mode:'ride',time:run.arrive[index]+3+offset,rideId:run.uid,
+    offset,index,s:g.routes[key].stops[index].s,view:'aisle'})
+  s.frame(1/hz,{})
+  const track=g.route.stops[index].platform,central=g.route.stops[index].name==='Helsinki'
+  const angle=central?.052:.233,c=Math.cos(angle),t=Math.sin(angle)
+  const X=central?-200:-700,Z=central?-100:-3133
+  const local=({x,y,z})=>[(x-X)*c-(z-Z)*t,(x-X)*t+(z-Z)*c,y]
+  for(const d of g.interior.portals(g.route,g.train)){
+    const v=d.point(2.39),hit=g.ground.surface(v.x,v.z,d.y+.55)
+    if(hit.kind!=='platform'||hit.blocked)throw Error('Door '+JSON.stringify([track,local(v),hit.kind]))
+  }
+  if(!g.alight())throw Error('Alight '+key)
+  const p=g.walker,origin=local(p)
+  async function view(label,bearing,pitch=0){
+    p.bearing=bearing-angle;p.pitch=pitch;s.lens.adoptSharedWalkFloor(p)
+    await s.city.prepare(g.pose)
+    s.frame(1/hz,{})
+    if(gl.getError()||s.city.failed.size)throw Error('Render '+label)
+    if(hz===15)shots[label]=s.display.domElement.toDataURL('image/jpeg',.88).split(',')[1]
+  }
+  function walk([u,v,h]){
+    const x=X+u*c+v*t,z=Z-u*t+v*c
+    const n=Math.ceil(Math.hypot(x-p.x,z-p.z)/.2),dx=(x-p.x)/n,dz=(z-p.z)/n
+    for(let i=0;i<n;i++)if(!g.ground.move(p,dx,dz))
+      throw Error(JSON.stringify([key,track,local(p),'to',u,v]))
+    if(h!==undefined&&Math.abs(p.y-h)>.25)throw Error('Height '+JSON.stringify(local(p)))
+  }
+  await view('platform',Math.PI)
+  let outbound=key
+  if(central){
+    const east=Number(track)<=2,u=({'1':2.9,'2':-2,'17':-125.5,'18':-130.5})[track]
+    const path=east?[[u,-282],[u,-242],[23,-242,2.95]]:
+      [[u,-202],[-101,-202],[-101,-190],[-115,-190,4.05]]
+    path.forEach(walk)
+    await view('street',east?-Math.PI/2:Math.PI/2)
+    if(!stop){
+      const cross=[[-17,-242],[-17,-61],[-78,-61],[-78,-190]]
+      walk(east?path[1]:path[2])
+      if(!east)cross.reverse()
+      for(const q of cross){
+        walk(q)
+        if(q===cross[1])await view('concourse',east?-Math.PI/2:Math.PI/2)
+      }
+      walk(east?[-115,-190,4.05]:[23,-242,2.95])
+      cross.reverse().forEach(walk)
+    }
+    path.slice(0,-1).reverse().forEach(walk)
+    walk(origin)
+    if(stop===-1){
+      outbound=east?'I-0':'P-0'
+      walk(east?[3.58,-316.79]:[-124.79,-276.34])
+    }
+  }
+  if(!g.wait()||!g.board()||g.key!==outbound)throw Error('Board '+JSON.stringify([key,track,local(p)]))
+  s.frame(1/hz,{})
+  return {track,shots,outbound}
+}"""
+
+
+def check(page, url, stops):
+    output = OUT / 'helsinki-pasila'
+    output.mkdir(parents=True, exist_ok=True)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(e.stack))
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.goto(url, wait_until='commit')
+    page.wait_for_function('window.ratikka?.subway', timeout=90000)
+    page.evaluate("""async()=>{
+      const a=ratikka,s=a.stage,g=a.game,gl=s.display.getContext()
+      a.loading=true
+      if(!(gl instanceof WebGL2RenderingContext))throw Error('WebGL 2 required')
+      for(const key of ['12-0','12-1'])for(const hz of [15,60]){
+        await s.prepare({mode:'drive',key,index:0,time:30600,view:'cab'})
+        for(let i=0;i<5;i++)s.frame(1/hz,{})
+        if(g.key!==key||gl.getError()||s.city.failed.size)throw Error('Line 12 '+key)
+      }
+    }""")
+    print('Line 12 both directions at 15 and 60 Hz')
+    for hz in (15, 60):
+        for key in ('I-0', 'P-0'):
+            for stop in stops:
+                result = page.evaluate(JOURNEY, [key, hz, stop])
+                print(hz, key, stop, result['track'], result['outbound'])
+                for view, data in result['shots'].items():
+                    (output / f'{key}-{stop}-{view}.jpg').write_bytes(b64decode(data))
+    assert not errors, errors
+
+
+if __name__ == '__main__':
+    parser = ArgumentParser()
+    parser.add_argument('candidate', type=Path)
+    args = parser.parse_args()
+    with eastern_city(args.candidate, 'kivenlahti') as url, chromium() as browser:
+        check(browser.new_page(viewport={'width': 880, 'height': 550}), url, (0, -1))
