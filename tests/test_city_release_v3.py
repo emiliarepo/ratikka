@@ -73,7 +73,7 @@ def test_offline_stage_rejects_upload_links_and_surplus(tmp_path):
     (tmp_path / 'release.json').write_bytes(v3.marker({}))
     argv = ['sync_city_r2.py', '--prepared-v3', str(tmp_path)]
     with patch.object(sync_city_r2, 'approved_upload') as upload:
-        with patch('sys.argv', argv + ['--upload', v3.CANDIDATE]), pytest.raises(ValueError, match='offline'):
+        with patch('sys.argv', argv + ['--upload', v3.CANDIDATE]), pytest.raises(ValueError, match='Wrong regional inventory digest'):
             sync_city_r2.main()
         with patch('sys.argv', argv):
             (city / 'file').write_bytes(b'extra')
@@ -83,3 +83,20 @@ def test_offline_stage_rejects_upload_links_and_surplus(tmp_path):
             with pytest.raises(ValueError, match='link'):
                 sync_city_r2.main()
         upload.assert_not_called()
+
+
+def test_regional_upload_preserves_nested_keys_and_writes_marker_last(tmp_path):
+    city = tmp_path / 'city'
+    (city / 'trunk').mkdir(parents=True)
+    name = 'trunk/metro.rc'
+    (city / name).write_bytes(b'train')
+    marker = v3.marker({name: sync_city_r2.sha(b'train')})
+    rev = sync_city_r2.sha(marker)
+    with patch.object(v3, 'CANDIDATE', rev), patch.object(sync_city_r2, 'store') as store:
+        sync_city_r2.upload_city(city, marker, rev, {})
+        assert [c.args[0] for c in store.call_args_list] == [f'city/r/{rev}/{n}' for n in (name, 'release.json')]
+        store.reset_mock()
+        (city / name).write_bytes(b'changed')
+        with pytest.raises(ValueError, match='Staged asset changed'):
+            sync_city_r2.upload_city(city, marker, rev, {})
+        store.assert_not_called()

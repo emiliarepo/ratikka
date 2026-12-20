@@ -45,7 +45,7 @@ Both commands must print
 for the 21 December candidate. The first copies only public files, compares
 all compact tiles byte for byte and decodes each with the client. The second
 rechecks every file against the inventory and rejects staged symlinks.
-Neither command needs credentials. The V3 check rejects `--upload`.
+Neither command needs credentials. For staging after qualification, repeat the V3 check with `--upload "$REV"` and the R2 credentials below. Only the exact reviewed digest is accepted. The uploader writes the inventory last.
 
 The stage holds `release.json` beside `city/`. The marker is compact,
 sorted UTF-8 JSON with `format` equal to 3 and `files` mapping paths

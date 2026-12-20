@@ -94,6 +94,9 @@ def store(key, data, config):
 def upload_city(city, release, revision, config):
     require(sha(release) == revision, 'Prepared city differs from requested SHA-256')
     files = json.loads(release)
+    if files.get('format') == 3:
+        require(revision == v3.CANDIDATE, 'Unreviewed regional release')
+        files = files['files']
     prefix = f'city/r/{revision}/'
 
     def put(name):
@@ -121,7 +124,7 @@ def main():
     parser.add_argument("--approval-receipt", help="Exact independently verified external approval receipt SHA for the V2 companion")
     args = parser.parse_args()
     if args.prepared_v3 is not None:
-        require(args.upload is None and args.approval_receipt is None, "Regional preflight is offline only")
+        require(args.approval_receipt is None, "V2 receipt cannot qualify a regional stage")
         stage = args.prepared_v3
         city = stage / 'city'
         marker = stage / 'release.json'
@@ -132,6 +135,9 @@ def main():
         require(release == v3.marker(json.loads(inventory(city))), "Prepared V3 file inventory is not exact")
         v3.verify_v3(lambda n: release if n == 'release.json' else (city / n).read_bytes(),
                      revision, deep=True, expected_app=v3.PRODUCER)
+        if args.upload is not None:
+            require(args.upload == revision, 'Requested upload is not exact V3 revision')
+            return approved_upload(city, release, revision)
         print(f"Local V3 only: {revision} (no R2 action)")
         return
     if args.prepared_v2 is not None:
