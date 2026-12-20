@@ -24,7 +24,7 @@ Dates below follow [operator album metadata](https://www.flickr.com/photos/lansi
 | Bank | 5 Oct 2023 [upper landing](https://www.flickr.com/photos/lansimetro/53238255770/), [incline](https://www.flickr.com/photos/lansimetro/53238063603/), [platform reveal](https://www.flickr.com/photos/lansimetro/53236899487/), 19 Dec 2023 [reverse up the shaft](https://www.flickr.com/photos/lansimetro/53408004418/) and 8 Jun 2026 [lower approach beside train](https://www.flickr.com/photos/lansimetro/55321864060/). |
 | Island | 10 Nov 2022 [A sign](https://www.flickr.com/photos/lansimetro/52515653132/), 19 Dec 2023 [train and benches](https://www.flickr.com/photos/lansimetro/53408155249/) and [wall and ceiling](https://www.flickr.com/photos/lansimetro/53408258490/), [PES longitudinal view](https://www.pesark.com/assets/images/art/Finnoo-and-Kaitaa-metro-stations_02.jpg). |
 
-Still obtain close reverse views of both lift landings, the reserved end, both tunnel mouths and cab views. Before activation walk both routes to each side and back, check for collisions at the screen, and inspect ceiling joins from both driving directions. No client or city changes in this plan.
+Still obtain close reverse views of both lift landings, the reserved end, both tunnel mouths and cab views. Before activation walk both routes to each side and back, check for collisions at the screen, and inspect ceiling joins from both driving directions. The following sections record the isolated client work.
 
 ## Offline check
 
@@ -57,7 +57,7 @@ After compilation run `node --test tests/metro-kaitaa-access.test.mjs tests/metr
 
 Rechecked the operator-linked 14 August 2023 HSL diagram first and reviewed the 16 linked Flickr views above. The exterior approach, along-canopy and corner views show the glazed opening under dark projecting ribs. The reverse hall view shows the separate inner door line. The isolated model uses a fixed clear opening 3 m wide under a 2.4 m canopy. Both dimensions are estimates.
 
-The [asphalt walk](https://www.openstreetmap.org/way/1107073747) joins the shared path at (−14132.846, 2162.292) and ends at A (−14137.661, 2164.509). Both contacts match the extent extract within 1 cm on the supplied December island. Sample [NLS sheet L4131E](../sources/metro_ground.py) at EPSG:3879 (25482867.154, 6670837.708) and (25482862.339, 6670835.491) transformed to EPSG:3067. The respective 2 m raster cells give +10.233 and +10.433 m. The apron interpolates those endpoints. The latter replaces the previous +2.30 m guess, **8.133 m below the ground sample**. Neither cell measures a finished floor or door sill. No terrain cut, building replacement or packed sidewalk fit has been made.
+The [asphalt walk](https://www.openstreetmap.org/way/1107073747) joins the shared path at (−14132.846, 2162.292) and ends at A (−14137.661, 2164.509). Both contacts match the extent extract within 1 cm on the supplied December island. Sample [NLS sheet L4131E](../sources/metro_ground.py) at EPSG:3879 (25482867.154, 6670837.708) and (25482862.339, 6670835.491) transformed to EPSG:3067. The respective 2 m raster cells give +10.233 and +10.433 m. The first apron interpolated those endpoints. The latter replaces the previous +2.30 m guess, **8.133 m below the ground sample**. Neither cell measures a finished floor or door sill. The packed fit below supersedes that apron.
 
 The CPU walk now starts on the shared path, crosses A with street support, uses both powered lanes and both through lifts to visit both boarding sides, and exits to the same path. It checks portal ownership, rejected side glazing, sampled floor mesh, head and body clearance at both rates. The isolated test supplies a private surface key. Leave the live selector and portal registry unchanged.
 
@@ -66,3 +66,51 @@ The CPU walk now starts on the shared path, crosses A with street support, uses 
 Use the [Finnoo loopback setup](metro-finnoo-access.md#kivenlahti-loopback-ride) with the archived geometry20 trunk and both supplements. Choose Monday noon, M1 from Matinkylä towards Kivenlahti. Stay aboard through Finnoo. At Kaitaa walk northeast along the platform to the opening left of the escalators. Take the first lift to 1, continue past the ticket readers and check the closed street hint at A. Ride down to M and up again on the adjacent escalator. Call the second lift to 1, descend to M, return through the screen and reboard.
 
 Local Chromium on Metal completed this sequence at 15 and 60 Hz with journey movement, powered support and the live lift controls. Both runs arrived on 1122 and reboarded 1129. Compared the platform artwork and sign, incline walls, ticket hall and vestibule against the 16 operator photos above. The loopback doors are opaque and stop walking before the unverified sill. The isolated street fixture retains its open passage. Lift faces and the two-lane fit remain provisional. No public selector or street registration changed.
+
+## Validate A against the street tile
+
+The operator still links the HSL map dated 14 August 2023. Compare the PES plan
+and section above with M. Partanen's [street view](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kaitaan-siskaynti-970X545.jpg),
+[hall looking out](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kaitaa-sisatilat-970X545.jpg)
+and [island looking towards A](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kaitaa-asemalaituri-970X545.jpg).
+The street view shows the red name strip below the glazed canopy. The island
+view places the lifts on the left and escalators on the right when facing A.
+The lower lift approach now points to A. Looking back towards the trains,
+Helsinki is on the left and Kivenlahti on the right. The close trim, exact
+lettering and through-car door orientations remain inferred. The PES section
+shows three lanes. This room retains two powered lanes and the existing lower
+landing compromise. No client render was run during panic recovery.
+
+Use `await fitKaitaaStreet(station,quality,surfaceKey,tile)` with the hydrated
+`-74_11` tile for a packed check. Only an open result supplies a door and
+fitted tile. Use that result's room once for the walk, geometry and disposal.
+A missing tile, changed shell, wrong level, wall or low building face returns
+the closed loopback room and a reason. Keep the original tile in that case.
+The isolated `kaitaaAccess` fixture alone makes no claim about the city.
+
+The local fit reuses the shell digest and pavement profile from `5307b92b`.
+That earlier fit placed the packed path near +10.15 m and the apron end at
++10.124 m, 5.55 m out. The new check allows 5 cm at the shared path and
+10 cm across the outer edge to accommodate the earlier corner differences
+of up to 7 cm. It checks the full apron against collision outlines and a
+2.1 m body clearance against building triangles. The bounded shell edit
+replaces a 5.3 m frontage up to 3.22 m with side glazing and a lintel.
+Only the central 3 m by 2.55 m passage admits walkers. The original wall
+rings remain intact. The terrain mask follows the apron, hall, lift wells
+and upper incline. The sill and glazing dimensions remain model estimates.
+
+After compiling, run the focused test from the repository root.
+
+```sh
+KIVEN_CITY=/path/to/completed/city node --test tests/metro-kaitaa-access.test.mjs
+```
+
+This reads only `tiles/-74_11.rc`. It uses the December island fixture and
+omits the citywide bridge and deck index. Both rates start 7 m outside,
+cross the shared path, ride the escalators and each lift to both boarding
+sides and return to native ground. The packed case also compares wall and
+glazing rays, tests offsets of 1 m and 2 m and checks the original collision
+rings. Without `KIVEN_CITY`, the journeys use a synthetic street tile and
+the packed comparison skips. The current bake, street props, other deck
+contacts, cab views and live registration remain unchecked. Keep A closed
+in the shared runtime until those checks pass.
