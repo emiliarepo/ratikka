@@ -123,11 +123,12 @@ export function createFinnoonsilta(group:Group,west:West){
       const shoulder=Math.max(0,(h-.53)/.47)
       const curve=1.38*(1-Math.sqrt(1-shoulder*shoulder))
       const weight=Math.min(1,d,len-d)
-      const r=weight*((k===0?0:.12+.04*wave+.029*grain)-curve)
+      const fold=.5+.5*Math.sin(d*1.14+h*2.7+Math.sin(d*2.1))
+      const r=weight*((k===0?0:.09+.032*wave+.022*grain+.074*fold**3)-curve)
       const spot=Math.cos(2*Math.PI*lamps*t+Math.PI)
       const beam=Math.pow((spot+1)/2,1.3+5*h)
       const wash=.06+.22*Math.exp(-h*7)+.66*shoulder
-      const light=(.078+wash*(.22+.78*beam))*(1+.26*grain+.19*wave)
+      const light=(.064+wash*(.24+.76*beam))*(1+.25*grain+.17*wave)*(.68+.49*fold)
       const p:Point=[x+(u-x)*t-nx*r,V+roof*h,z+(v-z)*t-nz*r]
       return {p,light}
     }
@@ -152,7 +153,10 @@ export function createFinnoonsilta(group:Group,west:West){
       }
       if(i===1){
         const edge=7.7+.32*d/len
-        panel(d-.065,d+.065,2.85,edge,roof-.21,0xfffcf6)
+        panel(d-.09,d+.09,2.7,edge,roof-.2,0x15151a)
+        const split=j%3===0?5.25:edge
+        panel(d-.065,d+.065,2.95,split-.12,roof-.21,0xfffcf6)
+        if(split<edge)panel(d-.065,d+.065,split+.12,edge,roof-.21,0xfffcf6)
         for(let k=0;k<4;k++){
           const a=(j+k/4)*pitch
           panel(a+.012,a+pitch/4-.012,2.7,edge,roof-.17,0x53535b)
@@ -160,6 +164,10 @@ export function createFinnoonsilta(group:Group,west:West){
       }
     }
     panel(.01,len-.01,1.14,i===1?2.69:2.21,roof-.19,0x18181e)
+    if(i===1){
+      panel(0,len,2.36,2.39,roof-.2,steel)
+      for(let k=0;k<15;k++)panel(0,len,2.8+k*.31,2.82+k*.31,roof-.18,0x333339)
+    }
   }
   release.push(rock.finish(group),()=>finish.dispose())
   // Grey ribbed panels and the continuous light follow the outer gallery.
@@ -248,7 +256,25 @@ export function createFinnoonsilta(group:Group,west:West){
     for(const s of [-1,1])box(x+s*1.65,y+3.12,z+.04,.04,roof-3.12,.04,steel)
   }
   suspended(22.7,V,7,'C','left')
-  suspended(62,V,95.5,'return','change')
+  // The door stays on the guide axis. The side walls close the extra
+  // rock bay and the splayed lobby independently of the opening.
+  const gate=62,plane=95.5,jamb=1.28
+  suspended(gate,V,plane,'return','change')
+  const glass=new Batch(([a,h,b])=>west.world(a,h,b))
+  for(const s of [-1,1]){
+    const edge=gate+s*3
+    const end=s<0?17.8+39*(plane-13.02)/84:69-(plane-95)
+    box((edge+end)/2,V,plane,Math.abs(edge-end),roof,.15,s<0?dark:0xcecac1)
+    for(const d of [jamb,2.15,3])box(gate+s*d,V,plane,.075,d===3?roof:2.5,.12,dark)
+    const centre=gate+s*(3+jamb)/2
+    glass.box(centre,V,plane,3-jamb,2.5,.025,0x8da3aa)
+    for(const h of [.12,.97,1.05,1.52,2.45])
+      box(centre,V+h,plane,3-jamb,.035,.06,h<.2||h>2?dark:0xf9f8ed)
+  }
+  release.push(glass.finish(group,.38))
+  box(gate,V+2.49,plane,6,.06,.15,dark)
+  box(gate,V+3.12,plane,6,roof-3.12,.07,0x72787d)
+  for(const s of [-1,1])box(gate+s*2.63,V+2.55,plane,.74,.57,.07,0x72787d)
   board(55.2,V+2.55,106,2,'C',3.6)
   board(55.2,V+2.55,106.08,0,'M',3.6)
   for(const x of [54,56.4])box(x,V+3,106.04,.04,roof-3,.04,steel)
@@ -301,7 +327,10 @@ export function createFinnoonsilta(group:Group,west:West){
     return Math.abs(x-u)<(z<v-recessDepth-.25?plazaHalf-.25:clearHalf)
   }
   function floor(from:Point,x:number,z:number){
-    if(Math.abs(from[1]-V)<.24&&z>=wall&&insideFloor(walkingBay,x,z))return V
+    if(Math.abs(from[1]-V)<.24&&z>=wall){
+      if(Math.abs(z-plane)<.315&&Math.abs(x-gate)>jamb-.28)return
+      if(insideFloor(walkingBay,x,z))return V
+    }
     if(Math.abs(from[1]-C)>=.24)return
     if(apron(x,z,from[1]))return C
     const lateral=Math.abs(x-u)

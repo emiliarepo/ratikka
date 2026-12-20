@@ -10,6 +10,7 @@ import {m300CarCentres,m300CarFrame,M300_LENGTH,M300_WIDTH} from '../web/metro/m
 import {m300CabLayout} from '../web/metro/m300/cab-layout.js'
 import {eastCars,eastWorld} from '../web/metro/matinkyla/east.js'
 import {matinkylaRoom as matinkyla} from '../web/metro/matinkyla/room.js'
+import {finnooWestRoom} from '../web/metro/finnoo/west.js'
 import {niittykumpuRoute} from '../web/metro/niittykumpu/access.js'
 import {westHall as niittykumpu} from '../web/metro/niittykumpu/room.js'
 import {metroService} from '../web/metro/service.js'
@@ -68,13 +69,14 @@ function surroundings(){
 
 test('expanded M1 cab clears both approaches and stays under cover',{skip:!file||!city},async t=>{
   const trunk=await archivedTrunk()
-  const outer=process.env.METRO_KIVEN_FILE
+  const outer=process.env.METRO_KIVEN_FILE||process.env.METRO_KIVENLAHTI_FILE
   const bytes=(path:string)=>Uint8Array.from(readFileSync(path)).buffer
   const data={...trunk,...await westernTracks(trunk,bytes(file!),outer?bytes(outer):undefined)}
   const paths=JSON.parse(gunzipSync(readFileSync(city+'/paths.rc')).toString())
   const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),paths)
   const {stations,directions}=data
-  const rooms=[urheilupuisto(ground,'high'),niittykumpu(stations,'high',ground),matinkyla(stations,'high')]
+  const rooms=[urheilupuisto(ground,'high'),niittykumpu(stations,'high',ground),matinkyla(stations,'high'),
+    ...outer?[finnooWestRoom(stations,'high')]:[]]
   const openings=new Map(rooms.map(room=>[room.station,'openings' in room?room.openings:[]]))
   const islands=platformModels(stations.filter(s=>openings.has(s.id)),'high',false,stations,openings)
   const bores=createBores(directions,stations,'high',data.tapiolaPocket,'visible')

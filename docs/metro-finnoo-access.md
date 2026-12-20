@@ -213,3 +213,55 @@ with the lobby opening. The owner’s photograph shows the dark paving in
 a separate recess beyond the downlights. Its modelled depth of about
 2.4 m is an estimate. The round-trip test crosses the strip into the
 recess and back at both simulation rates.
+
+### Local street checks on 20 December 2026
+
+I checked the 1 October HSL station map, 15 operator photos and the
+owner’s view toward C against the client. The glazed opening on V sits
+at (62, 95.5) on the stripe. Stand at (56, 82) facing the opening to
+check the lettering and both jambs. The dark rock bay adds space on the
+right and leaves the door centred on the pale corridor.
+
+In local QA, tiles -69_9 and -69_10 must both decode before any entrance
+opens. The fit samples the centre and 35 cm to each side at intervals
+of at most 25 cm. Water, blocked paving and unrelated walls close the
+route. C follows the measured doorway height within 30 cm of the model
+and permits 15 cm of variation along the approach. At Meritie the ground
+must match the interpolated L4131E samples within 35 cm. The deck at
++9.70 m and plaza at +3.40 m use the separate Espoo plan elevations.
+These tolerances are modelling choices. Only the two replaced building
+shells are suppressed. Check the closed prompt with geometry20 alone
+and its absence on all three accepted approaches.
+
+After building, run the following against the archived service. Leave
+KIVENLAHTI_CITY unset for test ground. Set it to the completed kiven92
+city root to exercise the packed terrain and add
+`--terrain "$KIVENLAHTI_CITY"` to the client command.
+
+```sh
+export METRO_LOCAL=/path/to/.local
+export METRO_WEST_FILE="$METRO_LOCAL/matin-rebuilt22.json"
+export METRO_KIVENLAHTI_FILE="$METRO_LOCAL/kiven-rebuilt22.json"
+export MATINKYLA_CITY="$METRO_LOCAL/matin40"
+node --test --test-concurrency=1 tests/metro-finnoo-west.test.mjs \
+  tests/metro-finnoo-kaitaa.test.mjs tests/metro-west-clearance.test.mjs
+python -m qa.metro_matinkyla --local "$METRO_LOCAL" \
+  --matinkyla "$METRO_WEST_FILE" --kivenlahti "$METRO_KIVENLAHTI_FILE"
+```
+
+Chromium 160 on Metal at 1050 × 650 showed both platform approaches,
+the common bank, V corridor, lift landings, long escalators and the three
+entrances. For the island views face west from west-local (-36, 3) and
+east from (-3, -3). The line 12 check covered five frames per direction
+at each rate. The archived client returned from the closed C threshold
+at 15 and 60 Hz in both directions. With two injected test tiles the
+client also transferred to the street walker and back via C and via B
+then A at both rates. The scripted journeys used the actual December 14
+M1 runs 1155 to 1210 and 1122 to 1129. The archive returned a 404 for
+vehicle-mark.json during these runs.
+
+The full terrain bake was still running. Check height, occlusion,
+approach collisions and return boarding again on the packed streets.
+The model covers the entrance aprons and exterior stair. Onward walking
+to bus stops remains unverified. Glazing, rock lighting and landing
+finishes are simplified and distant guide edges still shimmer.
