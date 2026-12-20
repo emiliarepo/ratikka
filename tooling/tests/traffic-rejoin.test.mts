@@ -50,8 +50,8 @@ function fixture(offset:number,bikeOffset:number,reversed:boolean,arrivalSpeed=4
 }
 for(const hz of [15,60])test('mixed approach does not strand a rider when a motor wakes at '+hz+' Hz',()=>{
   for(const oncoming of [-1.4,-1.05,-.8])for(const bikeOffset of [-.15,0,.15])
-    for(const reversed of [false,true]){
-      const {sim,motor,rider}=fixture(oncoming,bikeOffset,reversed)
+    for(const reversed of [false,true])for(const speed of [0,4,5]){
+      const {sim,motor,rider}=fixture(oncoming,bikeOffset,reversed,speed)
       sim.advance(0,[],at)
       assert.deepEqual(sim.inspect(at,60).map(p=>p.id),[rider.id],'defer the incoming car, not the active rider')
       let moved=false
@@ -64,7 +64,7 @@ for(const hz of [15,60])test('mixed approach does not strand a rider when a moto
         const c=rows.find(p=>p.id===motor.id)!, b=rows.find(p=>p.id===rider.id)!
         if(c.z<260&&b.z<260){moved=true;break}
       }
-      assert.ok(moved,'both road users leave the crossing')
+      assert.ok(moved,JSON.stringify({oncoming,bikeOffset,reversed,speed,roads:sim.inspect(at,60)}))
     }
 })
 
