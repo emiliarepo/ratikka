@@ -222,7 +222,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     trackLoad(bulkLoad(()=>read('traffic.rc')),2),
     trackLoad(bulkLoad(()=>read('walkers.rc')),3),
     trackLoad(read('fronts.json').catch(error=>activeP.then(r=>{if(r)throw error;return {tiles:{}}})),.5),
-    loadOperatorMark().catch(()=>false),
+    inventoryP.then(r=>r?.regional?false:loadOperatorMark().catch(()=>false)),
     extrasP
   ])
   let metro=originalMetro
@@ -926,7 +926,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const itisDPilot=!!exactManifest&&!!city.east&&localItisDPreview(cityRevision,location.hostname,location.search)
   const lauttisJointPilot=local&&!!exactManifest&&localLauttisJointNative(cityRevision,location.hostname,location.search)
   const itisWestSharedPilot=signedItisWest||itisAPilot&&itisBPilot&&localItisWestSharedPreview(cityRevision,location.hostname,location.search)
-  const nativeRoomCheckpointQuarantine=westernRide||quarantineNativeRoomSaves(cityRevision,location.hostname,location.search,{
+  const nativeRoomCheckpointQuarantine=(westernRide&&!installed)||quarantineNativeRoomSaves(cityRevision,location.hostname,location.search,{
     localItisWest:itisWestSharedPilot,
     kulosaari:kulosaariNative?(localCorridor||local?'local':'public'):undefined,
   })
