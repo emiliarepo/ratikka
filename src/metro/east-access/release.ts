@@ -32,7 +32,7 @@ async function seal(role:string,v:unknown){
 
 /** A checked compact inventory, not a simulator or operating authority. */
 export async function releasedMetroFiles(revision:string,appSource:string,load:(name:string)=>Promise<ArrayBuffer>){
-  insist(sha(revision)&&sha(appSource),'Invalid Metro city or producer identifier')
+  insist(sha(revision)&&sha(appSource),'Invalid Metro city and producer identifiers')
   const inventoryBytes=await load('release.json')
   insist(inventoryBytes.byteLength<1_048_576&&await releaseHash(inventoryBytes)===revision,
     'Wrong immutable city release')

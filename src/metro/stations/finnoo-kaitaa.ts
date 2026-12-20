@@ -1,3 +1,4 @@
+import {platformFascia} from './fascia.js'
 import {Batch,type Point} from './frame.js'
 import {paint} from './finishes.js'
 import {finnooPanels,finnooWaves} from './finnoo.js'
@@ -30,17 +31,12 @@ export function pesInterior(theme:PesHall,room:Room,tile:number,art:Batch){
     }
     band(4.7,-1.7,8.3,0x151619)
     band(0,-1.55,1.55,0x777779)
-    band(4.02,2.32,.74,black)
-    band(3.99,2.37,.32,white)
-    band(3.99,2.69,.32,0xda2b26)
+    platformFascia(room,s,6.6,black,landing)
     if(!finnoo||s<0){
-      art.quad(edge(0,3.06,4.49),edge(length,3.06,4.49),edge(length,6.52,4.49),edge(0,6.52,4.49),white,
+      art.quad(edge(0,3.06,-.30),edge(length,3.06,-.30),edge(length,6.52,-.30),edge(0,6.52,-.30),white,
         [1,1,.91,.91],finnoo?7:5)
     }
-    for(let i=0;i<7;i++){
-      const m=(i+.5)*length/7
-      boards.face(edge(m+s*3,2.37,3.94),edge(m-s*3,2.37,3.94),.64,boards.ribbon(s,m,landing))
-    }
+
     const bands=[0,.43,.54,.87,2.34,2.87]
     for(let i=0;i<45;i++){
       const a=i*length/45,b=(i+1)*length/45

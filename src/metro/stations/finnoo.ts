@@ -5,7 +5,7 @@ export function finnooWaves({length,half}:PlatformInterior['frame'],solid:Batch)
   const count=Math.round(length/.11)
   const rib=(i:number,y:number):Point=>{
     const x=i*length/count
-    return [x,y,half(x)+4.31+.22*Math.cos(i*.135)]
+    return [x,y,half(x)-.42+.11*Math.cos(i*.135)]
   }
   for(let i=0;i<count;i++){
     const light=.76+.24*Math.cos(i*.135+1.3)+(i%2?.13:-.13)
