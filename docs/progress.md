@@ -1330,3 +1330,19 @@ cover 16 scheduled train-to-street returns at 15 and 60 Hz and four Line
 12 cab starts. The prepared city passed 27 focused client tests without
 skips. Pasila lift positions and passage heights are estimates. No city
 bake, activation or public release.
+
+### Unified Ring Rail integration, 21 December 2026
+
+On the 18,298-cell regional fixture, `qa.haaga` passed 28 round trips
+and eight reboardings. The subsequent I/P replay checked waiting,
+boarding, door landings and alighting in both directions. After merging
+Central and Pasila, `qa.helsinki_pasila` passed 16 scheduled journeys
+including all ten lifts. The combined station and landmark suite passed
+27 checks without skips. Pasila's hall still has sparse furnishings.
+These checks do not certify every step-free transfer.
+
+`python -m qa.regional_selector STAGE` exercised the normal menu and cold
+Continue at Kivenlahti on a local copy of the packaged site with the V3
+city pin. That check preceded the last six station integrations. Repeat
+it after restoring legacy Metro street access and before deployment.
+No release pins changed.
