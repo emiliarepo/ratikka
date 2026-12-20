@@ -237,5 +237,13 @@ export function routesFrom(data: unknown): Routes {
     const path = data.turns?.[key]?.connector ? {...r,serviceCount:r.stops.length-1} : r
     routes[key] = new Route(key,path,data.bridges)
   }
+  // The pinned city predates the compiler correction at Hietalahdentori.
+  const six=routes['6-0'],weekend=routes['1T-0']
+  const old=six?.stops[3],shared=weekend?.stops[4]
+  if(old?.code==='H0807'&&old.s===1311.667&&shared?.code===old.code&&shared.s===1986.22){
+    const s=old.s-7,a=six.pose(s),b=weekend.pose(shared.s)
+    if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.001)
+      six.stops=six.stops.with(3,{...old,s})
+  }
   return routes
 }

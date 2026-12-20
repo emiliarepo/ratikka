@@ -4,7 +4,6 @@
 
 - **Keilaniemi street relief.** Run `python -m qa.street_relief CITY --centre -6465 -647` on both builds. The 3,632-tile city has six path candidates in 7,382 samples within 450 m. Path 1203631565 dips 54 cm below the lower of its two shoulders at (−6317.91, −1051.42). Path 620200501 rises 39 cm above both shoulders at (−6245.4, −860.7). The [audit](../qa/street_relief.py) compares ground four metres each way and reports excursions of at least 15 cm. It covers packed walking and traffic lines. Check other pavement separately. Verify steps, ramps and crossings before changing heights.
 
-- **Line 6 stays in Beta.** The [tight-bend fix](https://github.com/emiliarepo/ratikka/pull/427) cleared Saturday’s 11:19 inbound queue at both rates. Repeat the [full matrix](line-6-review.md) and check street access and labels before promotion.
 - **Line 9 stays in Beta.** All 54 boarding points were reachable, seven with a sidestep around a pole. The [destination fix](https://github.com/emiliarepo/ratikka/pull/429) corrects both terminals. The [matin40 visual recheck](line-9-review.md#ilmalantori-visual-recheck-on-matin40) found two blocked footways and three wrong-level starts. Recheck both directions after repairs, including the missing intermediate railway and jagged slopes beside the lower road.
 
 - **Länsi-Pasila.** Recheck the 18:16 weekday Line 11 → 13 handoff at Maistraatintori with live road traffic after street network changes.
