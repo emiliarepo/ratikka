@@ -1,3 +1,5 @@
+import {depot} from './depot.js'
+import {equipment} from './equipment.js'
 import type {Sky} from '../view/weather.js'
 import {puistola} from './puistola.js'
 import {joinIslands,mainLine,sandIsland,sandPaving} from './main-line.js'
@@ -22,7 +24,7 @@ type Axis=[x:number,z:number][]
 type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
 type Island={points:Point[],ids:string[],canopy?:Canopy,seams?:number[],faces?:number[][]}
-type RataData={myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
+type RataData={equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
 type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,electrified?:boolean,next:number}
 type Tie=[x:number,y:number,z:number,yaw:number,depot:boolean|undefined]
 type Eye={x:number,z:number}
@@ -376,6 +378,10 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const f of [data.myyrmaki.one,data.myyrmaki.two])roofs.add('b'+f.id)
   }
   const station=new Batch(),bridge=new Batch()
+  const updateEquipment=equipment(data.equipment,root)
+  const yard=depot(data.depotScene,root,station)
+  for(const id of yard.shells)shells.add(id)
+  for(const id of yard.roofs)roofs.add(id)
   const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
   const paving=new Batch()
   const islands=joinIslands(data.islands).map(island=>platform(island,station,
@@ -444,6 +450,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   function update(_ctx:unknown,eye?:Eye|null){
     if(!eye)return
+    updateEquipment(eye.x,eye.z)
     for(const mesh of decks){
       const sphere=mesh.geometry.boundingSphere
       if(!sphere)continue

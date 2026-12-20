@@ -250,6 +250,10 @@ def main():
     data=paths['rata']
     count=extend(data,*survey(args.pbf),ground(args.city))
     print(count,'scenic sections',len(data['points']),'switches')
+    from .rail_equipment import build_equipment
+    from .rail_depot import build_depot
+    data["equipment"]=build_equipment(args.pbf,args.city,data["lines"])
+    data["depotScene"]=build_depot(args.pbf,args.city,data["lines"])
     if args.beds:
         fit_beds(args.city,args.output.parent,data)
     pack(args.output,paths)

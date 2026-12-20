@@ -1194,3 +1194,11 @@ The two Tapuliaukio blocks have preliminary brick retail finishes. Mapped materi
 ## 2026-12-21
 
 Regional railway scenery request, local equipment pass. The initial 1,488-line preview produced 1,934 gantries, 3,053 messenger spans and 414 scenic signals. Rebuild equipment after track grade changes. With temporary client wiring, drive 12, I and P in both directions at 15 and 60 Hz. Inspect the cab at Puistola and 255 m after the stop in each rail direction. Both approaches showed trusses and droppers clear of the track. Station and bridge exclusions leave gaps. No full regional visual survey or public activation.
+
+### Regional railway integration · local only, 21 December 2026
+
+Run `.venv/bin/python -m compiler.regional_rail HELSINKI_PBF PASSENGER_CITY NEW_DIRECTORY/paths.rc --beds` with the regional I/P city and an empty destination. Overlay its paths and changed tiles on a separate copy of the input. Preserve the regional atlas, Metro supplements and passenger timetable. Rebuild from the passenger city for each pass.
+
+The local preview adds 1,091 scenic sections, six Ilmala depot shells, 1,938 gantries, 3,070 overhead spans and 414 unlit signal models. Cross sections show four tracks at Puistola, Tapanila and Hiekkaharju and six at Tikkurila. All 1,456 neighbour comparisons around fitted terrain agreed. The 3.5% scenic grade limit is a modelling choice. These tracks do not introduce new drivable services.
+
+Integrated the Tapanila, Tikkurila, Hiekkaharju, Myyrmäki, Louhela and Martinlaakso access changes. Check both Ring Rail directions with the real client on the combined overlay. Inspect secondary entrances, depot wall collisions, bridge clearances and remaining gaps in overhead equipment before release. Finish the stations and tracks first, release the verified network, then make the trailer. Seasonal encounters follow separately.

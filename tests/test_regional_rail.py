@@ -37,3 +37,29 @@ def test_overpass_return_and_missing_tiles_do_not_create_cliffs_or_bridge_gaps()
         p=np.array(line['points'])
         assert np.max(np.abs(np.diff(p[:,1])/np.diff(p[:,2])))<.036
         assert np.all(p[:,2]>=-5100) or np.all(p[:,2]<=-5120)
+
+
+def test_scenic_bed_matches_across_compact_boundary_and_leaves_running_line(tmp_path):
+    import base64
+    import gzip
+    import json
+    from compiler.regional_rail import T, fit_beds, pack, planes, unpack_heights
+
+    out = tmp_path / 'overlay'
+    cells = ['0_0', '1_0']
+    (tmp_path / 'city.json').write_text(json.dumps(dict(cells=cells)))
+    flat = np.full((T+1,T+1),1000,dtype='<i2')
+    raw = base64.b64encode(flat.tobytes()).decode()
+    pack(tmp_path/'tiles/0_0.rc',dict(h=raw))
+    pack(tmp_path/'tiles/1_0.rc',dict(hPlanes=planes(raw)))
+    lines = [dict(points=[[T-12,10,50],[T+12,10,50]]),
+             dict(points=[[T-12,10.885,53],[T+12,10.885,53]],scenic=True,bridge=False),
+             dict(points=[[T-12,10.885,70],[T+12,10.885,70]],scenic=True,bridge=True)]
+    fit_beds(tmp_path,out,dict(lines=lines))
+    with gzip.open(out/'tiles/0_0.rc') as stream:
+        left = np.frombuffer(base64.b64decode(json.load(stream)['h']),'<i2').reshape(flat.shape)
+    with gzip.open(out/'tiles/1_0.rc') as stream:
+        right = unpack_heights(json.load(stream)['hPlanes'])
+    assert np.array_equal(left[:,-1],right[:,0])
+    assert left[53,-1]>1000
+    assert left[50,-1]==left[70,-1]==1000
