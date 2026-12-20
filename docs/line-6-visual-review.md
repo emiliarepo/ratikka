@@ -59,4 +59,32 @@ Line 6 now uses the same crossing-safe berth as 1T at H0807, seven metres
 earlier at 1,304.667 m. A replay with the corrected positions in memory
 cleared all 225 doors per vehicle for Valmet and X34. The original matin40
 files still reproduce the overrun. Repeat the visual check after baking.
-The separate X34 walking obstruction at H0285 remains open.
+
+## Packed access check
+
+With the client and QA tools compiled, set `CITY` to the new city directory
+and run the [focused test](../tooling/qa/line-6-access.mts) from the repository root.
+
+```sh
+node qa/line-6-access.mjs "$CITY"
+```
+
+Record the printed `paths.rc` SHA-256 and expect 34 passes. The original
+matin40 file `5245a8eee029` passed 29. The old H0807 berth and both cars'
+front doors at 15 and 60 Hz account for all five failures. A temporary copy
+`820beb6884f8` passed all 34 after recalculating only the 6-0 H0807 stop
+with `arabia.correct`. It reused the packed 1T platform and original tiles.
+The next full city still needs verification.
+
+The test checks all five doors by landing and boarding through the same
+entrance, then walks between them and off both ends and back at both rates.
+H0808 stayed at 6,824.005 m. The forward edges lie 18 m ahead of the corrected
+H0807 berth and 19 m ahead of H0808. The walk between ramps via the ends of
+zebra n292859320 passed both ways. Inspect the painted crossing in the client
+separately. At H0318 the direct path still meets the pole. Stepping 55 cm
+aside for the first 3 m clears it on the 12 m walk and return.
+
+H0285 is on Lines 1 and 1T. Two straight paths between adjacent X34 doors
+cut inside the curved platform onto asphalt pavement. Following the packed
+platform samples kept the walker on the platform for all four calls. Valmet
+passed the straight paths. No change to the loop or platform was needed.
