@@ -55,32 +55,48 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     root.add(face)
     m.axis(p,0,0,-.055,3.3,.67,.092,steel)
   }
+  function northRamp(id:string,a:Point,b:Point,name:string,exit:string,mural?:number[]){
+    const [x,,z]=a,[bx,h,bz]=b
+    const len=Math.hypot(bx-x,bz-z)
+    const q={x,y:a[1],z,tx:(bx-x)/len,tz:(bz-z)/len}
+    link(id,a,b,2.38)
+    cuts.push((cx,cz,size=0)=>{
+      if(cx!==undefined&&cz!==undefined&&(cx>Math.max(x,bx)+2||cx+size<Math.min(x,bx)-2||cz>z+2||cz+size<bz-2))return ''
+      return `{vec2 v=worldPos.xz-vec2(${x},${z}),t=vec2(${q.tx},${q.tz});
+        float s=dot(v,t);if(s>0.0&&s<${len}&&abs(dot(v,vec2(-t.y,t.x)))<1.18)discard;}`
+    })
+    for(const edge of [-1,1]){
+      if(mural){
+        m.beam(xyz(q,edge*1.29,-.3),xyz(q,edge*1.29,-.3,len-4),.22,.55,steel)
+        for(let j=0;j<32;j++){
+          const s=(len-4)*(j+.5)/32,base=(h-a[1])*s/len-.3
+          m.axis(q,edge*1.29,base/2,s,.21,-base,(len-4)/32+.01,0x9b9b93)
+          if(base< -2.4){
+            const height=1.48+.54*Math.sin(j*.7+edge)
+            const color=mural[Math.floor(j/3)%mural.length]
+            m.axis(q,edge*1.18,base+height/2,s,.025,height,(len-4)/32+.01,color)
+          }
+        }
+      }
+      m.beam(xyz(q,edge*1.14,-.38),xyz(q,edge*1.14,h-a[1]-.38,len),.12,1,0xa9a7a3)
+      for(let i=0;i<=16;i++){
+        const s=i*len/16,y=(h-a[1])*i/16
+        m.post(xyz(q,edge*1.14,y,s),.04,1.14,steel)
+        if(i%4===0)m.axis(q,edge*1.14,y+.83,s,.105,.17,.19,light)
+      }
+      for(const y of [.12,.66,1.13])m.beam(xyz(q,edge*1.14,y),xyz(q,edge*1.14,h-a[1]+y,len),.07,.07,0x29716b)
+    }
+    const [sx,sy,sz]=xyz(q,0,2.72,1)
+    for(const edge of [-1,1])m.post(xyz(q,edge*1.14,-.2,1),.05,3,steel)
+    board({...q,x:sx,y:sy,z:sz},name)
+    board({x:sx-q.tx*.11,y:sy,z:sz-q.tz*.11,tx:-q.tx,tz:-q.tz},'↑  '+exit)
+  }
   if(my){
     const p=myyrmakiExit(my)
     // The two narrow north platform tips have separate approaches to Liesikuja.
     for(const [track,x,z,bx,h] of [[1,-5048.585,-10302.142,-5053.5,31.45],[2,-5039.13,-10303.362,-5034.5,31.19]]){
       const a:Point=[x,34.996,z],b:Point=[bx,h,-10338]
-      const len=Math.hypot(b[0]-x,b[2]-z)
-      const q={x,y:a[1],z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
-      link(my.hall.id,a,b,2.38)
-      cuts.push((cx,cz,size=0)=>{
-        if(cx!==undefined&&cz!==undefined&&(cx>x+8||cx+size<x-8||cz>z+2||cz+size<b[2]-2))return ''
-        return `{vec2 v=worldPos.xz-vec2(${x},${z}),t=vec2(${q.tx},${q.tz});
-          float s=dot(v,t);if(s>0.0&&s<${len}&&abs(dot(v,vec2(-t.y,t.x)))<1.18)discard;}`
-      })
-      for(const edge of [-1,1]){
-        m.beam(xyz(q,edge*1.14,-.38),xyz(q,edge*1.14,h-a[1]-.38,len),.12,1,0xa9a7a3)
-        for(let i=0;i<=16;i++){
-          const s=i*len/16,y=(h-a[1])*i/16
-          m.post(xyz(q,edge*1.14,y,s),.04,1.14,steel)
-          if(i%4===0)m.axis(q,edge*1.14,y+.83,s,.105,.17,.19,light)
-        }
-        for(const y of [.12,.66,1.13])m.beam(xyz(q,edge*1.14,y),xyz(q,edge*1.14,h-a[1]+y,len),.07,.07,0x29716b)
-      }
-      const [sx,sy,sz]=xyz(q,0,2.72,1)
-      for(const edge of [-1,1])m.post(xyz(q,edge*1.14,-.2,1),.05,3,steel)
-      board({...q,x:sx,y:sy,z:sz},'Myyrmäki · '+track)
-      board({x:sx-q.tx*.11,y:sy,z:sz-q.tz*.11,tx:-q.tx,tz:-q.tz},'↑  Liesikuja · Eldstadsgränden')
+      northRamp(my.hall.id,a,b,'Myyrmäki · '+track,'Liesikuja · Eldstadsgränden')
     }
     link(my.hall.id,xyz(p,0,0,1.2),xyz(p,0,0,30),3.48)
     const [x,y,z]=xyz(p,0,3.19,27.23)
@@ -141,6 +157,11 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     if(!ids.has(a.id)||!ids.has(a.other))continue
     roofs.push(a.roof)
     const lou=a.name==='Louhela',accent=lou?0x1397ad:0xdc8356
+    const north:Point=lou?[-5144.056,37.825,-11372.226]:[-5139.441,39.54,-12176.46]
+    const dx=lou?-.245:.062,distance=lou?74:40
+    const base:Point=[north[0]+dx*distance,lou?31.4:34.9,north[2]-Math.sqrt(1-dx*dx)*distance]
+    northRamp(a.id,north,base,a.name+' · '+a.sv,lou?'Patotie · Dammvägen':'Kivivuorenkuja',
+      lou?[0x155482,0x097f91,0x238fba]:[0x196777,0x623874,0xca8740])
     const p={x:a.x,y:a.y,z:a.z,tx:a.dx,tz:-Math.sqrt(1-a.dx*a.dx)}
     const at=(r:number,h:number,s:number)=>xyz(p,r,h,s)
     const rise=a.y-a.street,run=14

@@ -1,6 +1,6 @@
 # West Vantaa station field notes
 
-Local preview only. On 20 December 2026 the HSL index returned a browser
+Local preview only. On 21 December 2026 the [HSL index](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat) returned a browser
 challenge. Direct HSL downloads matched the July 2026 diagrams and SHA-256
 values in [the station inventory](ring-stations.md).
 
@@ -10,28 +10,43 @@ values in [the station inventory](ring-stations.md).
 | [Louhela](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/louhela_700x1000_07_2026.pdf) | Island, southern lift and Uomatie interchange. [Survey pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_15_Louhela.pdf?sequence=16#page=5), [south stairs](https://dynamic-media-cdn.tripadvisor.com/media/photo-o/15/9c/57/ba/south-entrance.jpg), [east street frontage](https://dynamic-media-cdn.tripadvisor.com/media/photo-o/15/9c/57/cd/east-entrance-and-train.jpg). |
 | [Martinlaakso](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/martinlaakso_700x1000_07_2026.pdf) | Island, southern lift and bus terminal to the east. [Survey pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_18_Martinlaakso.pdf?sequence=19#page=5), [street view](https://www.kirkkojakaupunki.fi/documents/20147/0eb939ea-2cba-4829-6385-0cbf09cbf42e), [glazing and columns](https://www.kirkkojakaupunki.fi/documents/20147/7f61059f-8463-b65b-25e2-5d72d3d0e83d). |
 
-The photos establish materials and colours. They do not establish current
-conditions in every space. Mural patterns are original. Passage dimensions,
-lift positions and entrance elevations are fitted to the preview. Check the
-north exits, Myyrmäki escalators, individual bus bays, facade returns and
-street planting against new site views before release.
+## Local passenger routes
+
+HSL marks two ramps toward Liesikuja at Myyrmäki, one toward Patotie
+at Louhela and one toward Kivivuorenkuja at Martinlaakso. Each starts at
+the northern edge of its packed platform. The lower ends follow sampled
+terrain in the regional preview. At Louhela the handrails end before the
+Patotie zebra crossing. At Martinlaakso the ramp meets the transverse path.
+The Myyrmäki ramps reach terrain beside the track. The rest of the walk to
+Liesikuja and the shopping centre still needs a site comparison.
+
+Myyrmäki has an up and a down escalator beside each mapped stair.
+The two banks face opposite ways. The moving treads and passenger use the
+same speed and height profile. The lifts open onto separate landings above
+the connecting passage. Follow the central opening south toward the buses.
+
+The photos establish materials and colours. Mural patterns are original.
+The ramp endpoints, grades, escalator widths and lift positions are fitted
+to the preview. The diagrams do not establish these dimensions. The
+model does not establish accessibility compliance. Check bus bays, facade
+returns and planting against current site views before release. At Louhela
+foliage overlaps the west sign and part of the east entrance. A shrub
+reaches the edge of the west Myyrmäki ramp.
 
 ## Checks
 
 Build and run `node --test tests/west-vantaa.test.mjs tests/rata.test.mjs`.
-In the Kivenlahti private preview, start both directions of line 12 and I/P
-at 15 and 60 Hz. At each station alight, board again and alight. At Louhela
-and Martinlaakso follow the southern steps to the east portal and return.
-Check both faces of the entrance and the walk beyond the end of the apron.
-At Myyrmäki follow track 1 stairs through the passage to track 2, making
-a detour south through the central opening. Reverse the route. At each
-lift enter the cabin, descend, step clear, re-enter and return. Check
-the walker height and the WebGL error and failed tile counters.
+Run `python -m qa.west_vantaa PATH_TO_PRIVATE_PREVIEW` with the prepared
+regional directory containing `city`, `trunk` and the four Metro overlays.
+This uses the local Kivenlahti preview. No city build is required.
 
-The local Kivenlahti preview passed boarding, alighting and reboarding at all
-six calls, the two southern stair walks to the east pavement and back, the
-Myyrmäki stair transfer with a street detour, and four cabin round trips.
-The stair walks began on the platforms separately from the boarding probes.
-West portal elevations were sampled only. At Louhela tree trunks clear the
-east walk, but foliage still intersects the facade. The current model does
-not include all bus stops, secondary entrances or working escalators.
+The check starts both directions of line 12 at 15 and 60 Hz. At each I
+and P stop it alights, boards again and alights. Starting at that door,
+it follows the north ramp, rides the lift both ways, visits the southern
+entrance and returns to board. The order varies by station. Myyrmäki uses
+both escalator lanes and the south pavement. The islands use both ends of
+the southern passage and the northern cross path. The probe steps the
+ground movement directly and uses the walking clock for lifts and moving
+stairs. It holds the timetable during the walk so the original train is
+available on return. It checks height, boarding, page errors, failed tiles
+and WebGL errors. It does not simulate a timed transfer to the next service.
