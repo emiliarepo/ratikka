@@ -1,10 +1,6 @@
-# Private east expansion acceptance
+# Eastern Metro expansion tests
 
-The release target is **Tapiola → Itäkeskus**, with Herttoniemi and Siilitie
-in between. A private 14- or 15-stop artifact can help isolate bugs, not
-substitute for the complete target. The test baseline is the verified
-13-stop private branch and [its two separate modes](metro-tapiola-private-acceptance.md).
-Keep the actual current published city and the earlier archive unchanged.
+These checks compare the [13-stop prototype](metro-tapiola-private-acceptance.md) with the extension through Herttoniemi and Siilitie to Itäkeskus. Use the 14- and 15-stop fixtures to isolate faults. Use the [16-station checks](metro.md#reproduce-the-checks) for the full corridor.
 
 ## Independent identity check
 

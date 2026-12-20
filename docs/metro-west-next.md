@@ -1,6 +1,6 @@
-# West Metro expansion prep
+# Western Metro rail previews
 
-The existing deployment and the default ten-station `--metro` build are unchanged. The commands below generate rail-only previews. On their own they do not prove the station models, surface connections or availability of a release. To test the combined [Keilaniemi](metro-keilaniemi.md) and [Aalto-yliopisto](metro-aalto-station.md) scenes, use the [separate corridor checks](metro-corridor-qa.md). Do not copy them into the deployed city before the street-to-platform and visual gates pass. Tapiola remains the next target after the two additional western stations.
+These local fixtures record the early work on Keilaniemi, Aalto-yliopisto and Tapiola. The commands below test rail geometry. Use the [corridor checks](metro-corridor-qa.md) for the combined Keilaniemi and Aalto-yliopisto scenes and the [Metro guide](metro.md) for the 16-station city.
 
 ## Run locally
 

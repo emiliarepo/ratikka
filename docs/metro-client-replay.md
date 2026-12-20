@@ -15,7 +15,9 @@ nice -n 10 .venv/bin/python qa/metro_client.py --webkit --links --hz 60 phone
 nice -n 10 .venv/bin/python qa/metro_speech.py
 ```
 
-The client accepts three, five, six, seven, eight, nine and ten stations. Omit `--hz` for normal frame
+[This replay](../qa/metro_client.py) accepts the three-station route and the five- through twelve-station routes. For Tapiola to Itäkeskus, use the [16-station checks](metro.md#reproduce-the-checks).
+
+Omit `--hz` for normal frame
 timing. With a fixed rate each metro frame advances by one requested step.
 The Sörnäinen departure runs to the first open doors at Kalasatama with
 intermediate draws skipped. The screenshots before and after the trip use

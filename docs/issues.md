@@ -25,7 +25,7 @@
 - **Underground frame rate.** Compare enclosed rides against daylight approaches in both directions. Count surface draws, street updates and frame times. Keep the simulation clock running and prepare visible scenery before portals, with no loading screen. Check station exits and Continue for missing geometry or stalls.
 - **Menu responsiveness.** Time an actual menu action immediately after 100% on the normal release path. Record the longest frame gap as well as time to reveal. Check the first Metro entry for deferred stalls.
 
-- Verify [street-to-platform transfers and alternate exits](metro-passage.md) across the 16 stations from Tapiola to Itäkeskus. Test lift and escalator routes with adjacent streets loaded at 15 and 60 Hz. Check Keilaniemi A and F against the surrounding walls.
+- Verify [street-to-platform transfers and alternate exits](metro-acceptance-inventory.md) across the 16 stations from Tapiola to Itäkeskus. Test lift and escalator routes with adjacent streets loaded at 15 and 60 Hz. Check Keilaniemi A and F against the surrounding walls.
 - Test M100, M200 and M300 braking, overshoot recovery, doors, turnbacks and Continue. Switch between Drive, Ride and Walk on a physical gamepad and touch screen. Check labels and map controls at 320 px and in short landscape.
 
 - The planner shows the last playable station when the displayed service destination continues beyond the installed section.
