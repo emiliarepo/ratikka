@@ -1,3 +1,4 @@
+import {registerHallDoors} from '../west/registration.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {Group} from 'three'
 import {orientedLift} from '../access/lift-car.js'
@@ -26,9 +27,7 @@ function belt(u:number,v:number,y:number){
 }
 
 export function westHall(stations:readonly Station[],quality:'light'|'high'){
-  const station=stations.find(s=>s.id==='2000106')
-  if(!station||station.entrances.length)throw Error('Expected the Matinkylä platform supplement')
-  station.entrances=westDoors.map(d=>d.entrance)
+  const station=registerHallDoors(stations,'2000106',westDoors.map(d=>d.entrance))
   const view=createMatinkylaWest(quality,true)
   const {group,floors}=view
   const lifts=westLifts.flatMap((pair,i)=>pair.map(({u,v})=>{

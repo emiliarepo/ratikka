@@ -10,7 +10,7 @@ import {westHall as niittykumpu} from '../web/metro/niittykumpu/room.js'
 import {fitNiittykumpuTile} from '../web/metro/niittykumpu/openings.js'
 import type {Point} from '../web/metro/stations/frame.js'
 import {westernTracks} from '../web/metro/west-extension.js'
-import {westHall as urheilupuisto} from '../web/metro/west/urheilupuisto.js'
+import {registeredWestHall as urheilupuisto} from '../web/metro/west/urheilupuisto.js'
 import {archivedTrunk} from './fixtures/metro-trunk.mjs'
 
 test('offline records pair each mapped door with its own outward street handoff',()=>{
@@ -46,26 +46,26 @@ test('street handoffs tolerate reordering and reject lost, duplicated or shifted
   assert.throws(()=>checkedCrossings(data),assert.AssertionError)
 })
 
-const root=process.env.MATINKYLA_HERTSI_CANDIDATE
-test('six packed crossings match the halls and clear both city encodings',{skip:!root},async t=>{
+for(const [mode,root] of [['legacy',process.env.MATINKYLA_HERTSI_CANDIDATE],['staged',process.env.MATINKYLA_DOOR_CANDIDATE]] as const)
+test(mode+' crossings match the halls and clear both city encodings',{skip:!root},async t=>{
   const bytes=readFileSync(root+'/matinkyla.json')
   const {stations}=await westernTracks(await archivedTrunk(),Uint8Array.from(bytes).buffer)
-  const data=JSON.parse(JSON.stringify(packedEntrances())) as ReturnType<typeof packedEntrances>
+  const data=mode==='staged'?JSON.parse(readFileSync(root+'/west-doors.json','utf8')) as ReturnType<typeof packedEntrances>:packedEntrances()
   assert.equal(checkedCrossings(data).length,6)
   assert.deepEqual(stations.slice(0,3).map(s=>[s.id,s.entrances]),data.stations.map(s=>[s.id,[]]))
+  if(mode==='staged')for(const s of data.stations)stations.find(r=>r.id===s.id)!.entrances=structuredClone(s.entrances)
   const raw=(process.env.METRO_LOCAL??'.local')+'/matin40',compact=root+'/city'
   const ground=new Ground(JSON.parse(readFileSync(compact+'/city.json','utf8')),
     JSON.parse(gunzipSync(readFileSync(compact+'/paths.rc')).toString()))
-  const rooms=[matinkyla(stations,'light'),niittykumpu(stations,'light',ground),urheilupuisto(ground,'light')]
+  const rooms=[matinkyla(stations,'light'),niittykumpu(stations,'light',ground),urheilupuisto(stations,'light',ground)]
   t.after(()=>rooms.forEach(r=>r.dispose()))
   for(const room of rooms){
     const station=stations.find(s=>s.id===room.station)!
     const packed=data.stations.find(s=>s.id===room.station)!
     const points=data.points.filter(p=>p.station===room.station)
-    if('points' in room){
-      assert.deepEqual(packed.entrances,station.entrances)
-      assert.deepEqual(points,room.points)
-    }else{
+    assert.deepEqual(packed.entrances,station.entrances)
+    assert.deepEqual(points,room.points)
+    if(station.id==='2000104'){
       const [a,,,d]=station.platform
       for(const e of packed.entrances)assert.ok(e.landing.every((v,i)=>Math.abs(v-(a[i]+d[i])/2)<1e-9))
     }

@@ -75,12 +75,16 @@ MATINKYLA_HERTSI_CANDIDATE=/tmp/ratikka-hertsi46 node --test tests/metro-matinky
 The crossing test uses the local geometry20 archive and matin40 bake.
 The records cover Urheilupuisto A/B, Niittykumpu A/C and Matinkylä D/E.
 The terrain audit checks the same street points. It still reports three
-stations with empty entrances in the track supplement. Registering the
-records twice would conflict with the halls that install their own doors.
+stations with empty entrances in the track supplement. The three halls
+now keep exact preinstalled pairs or populate empty lists. Missing,
+duplicate or shifted doors in a nonempty pair fail registration. Set
+`MATINKYLA_DOOR_CANDIDATE` to the staged directory to exercise both
+formats in the crossing test. The test installs those records explicitly.
+The public client does not fetch this file.
 
 Pass `--fit-hertsi --west-doors .local/west-doors.json` to
 `python -m scripts.stage_matinkyla` with a fresh output directory.
-Run `node qa/metro-matinkyla-itis.mjs .local CANDIDATE` there from the
+Run `node qa/metro-matinkyla-itis.mjs .local CANDIDATE` from the
 repository root, replacing CANDIDATE with that directory. The fitted
 audit verifies the inventory and the exported bytes against the client.
 It reports six staged handoffs separately from three stations missing
