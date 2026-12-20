@@ -69,7 +69,7 @@ export function finishVestibule(group:Group,plan:Plan){
   // Keep the corridor backing clear of the sloped wall at v = 0.
   const divider=.15
   for(const [a,b,y,z] of [[0,foot,low,-wall],[0,liftFace,low,wall],[foot,liftFace,low,divider],
-    [head,20,high,-wall],[head,end,high,wall]]){
+    [head,20,high,-wall],[head,20,high,wall]]){
     const side=z===wall?-1:1
     box((a+b)/2,y,z-side*.05,b-a,roof,.1,z===divider?0x393638:concrete)
     box((a+b)/2,y,z+side*.01,b-a,.13,.02,steel)
@@ -142,7 +142,7 @@ export function finishVestibule(group:Group,plan:Plan){
     const u=head+1.4
     for(const s of [-1,1])box(u,high+3.25,v+s*1.85,.042,roof-3.25,.042,steel)
     board(u,high+2.62,v,5,-1,exits)
-    if(v===centre)board(u+.1,high+2.62,v,5,1,platform)
+    board(u+.1,high+2.62,v,5,1,platform)
   }
   release.push(mesh.finish(group))
   return ()=>release.forEach(dispose=>dispose())

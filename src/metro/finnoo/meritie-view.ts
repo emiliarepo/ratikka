@@ -10,34 +10,38 @@ import type {finnooWestPlan} from './west.js'
 const stone=0xded9cc,steel=0xa9adaf,dark=0x292a30,light=0xfffdf3
 type West=ReturnType<typeof finnooWestPlan>
 
-export function finishMeritie(group:Group,west:West,plan:Meritie){
-  const {long,hall,V,B,A,run,foot,head,centre,depth,shaft,passage,lower,upper}=plan
-  const release:(()=>void)[]=[]
-  function room(axis:Pick<West,'world'|'dx'|'dz'>){
+export function finnooRooms(group:Group,release:(()=>void)[]){
+  return function room(axis:Pick<West,'world'|'dx'|'dz'>){
     const node=new Group(),mesh=new Batch(p=>p)
     node.position.set(...axis.world(0,0,0))
     node.rotation.y=Math.atan2(-axis.dz,axis.dx)
     group.add(node)
     release.push(()=>node.removeFromParent())
-    function board(u:number,y:number,v:number,angle:number,label:'A'|'B'|'A, B'|'M'|'WC',width=4.8){
+    function board(u:number,y:number,v:number,angle:number,label:'left'|'C'|'change'|'return'|'A'|'B'|'A, B'|'M'|'WC',width=4.8){
       const side=angle===1||angle===-1
       const x=u-(side?angle*.046:0),z=v-(side?0:angle===2?-.046:.046)
       mesh.box(x,y-.016,z,side?.06:width+.04,width/8+.032,side?width+.04:.06,dark)
       if(typeof document==='undefined')return
       const map=paint(1024,128,c=>{
         stationName(c,0,64,'Finnoo','Finno')
-        if(label==='M'||label==='WC'){
+        if(label==='change'||label==='return'){
           c.fillStyle='#fffcf4'
           c.fillRect(0,64,1024,64)
-          if(label==='M'){
-            signSymbol(c,'↑',0,64,64)
+          c.fillStyle='#18202a'
+          c.font='bold 43px sans-serif'
+          c.fillText(label==='change'?'M  ↑  Vaihda hissiä  /  Byt hiss':'C  ↑  Vaihda hissiä  /  Byt hiss',32,112)
+        }else if(label==='M'||label==='left'||label==='WC'){
+          c.fillStyle='#fffcf4'
+          c.fillRect(0,64,1024,64)
+          if(label!=='WC'){
+            signSymbol(c,label==='left'?'←':'↑',0,64,64)
             signSymbol(c,'M',64,64,64)
           }else{
             c.fillStyle='#12689b'
             c.font='bold 54px sans-serif'
             c.fillText('WC',470,115)
           }
-        }else exitBoard(c,64,64,[label,'Meritie','Sjövägen'],'↑',0,1024,64,true)
+        }else exitBoard(c,64,64,label==='C'?['C','Finnoonsilta','Finnobron']:[label,'Meritie','Sjövägen'],'↑',0,1024,64,true)
       })
       const face=new Mesh(new PlaneGeometry(width,width/8),new MeshBasicMaterial({map,fog:false}))
       face.rotation.y=angle*Math.PI/2
@@ -93,6 +97,12 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
     }
     return {mesh,box:mesh.box.bind(mesh),board,shell,finish:()=>release.push(mesh.finish(node))}
   }
+}
+
+export function finishMeritie(group:Group,west:West,plan:Meritie){
+  const {long,hall,V,B,A,run,foot,head,centre,depth,shaft,passage,lower,upper}=plan
+  const release:(()=>void)[]=[]
+  const room=finnooRooms(group,release)
   const corridor=room(west)
   corridor.shell(passage,V+west.roof,[])
   function guide(batch:Batch,y:number,a:number,b:number,x:number,z:number){
@@ -217,31 +227,7 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   slab(23.95,A+.003,8.82,10.6,.004,.055,0xffeeac)
   // Upper clock and the canopy over each threshold.
   slab(23.1,A+3.03,6,.053,roof-A-3.03,.053,dark)
-  if(typeof document!=='undefined'){
-    const dial=paint(256,256,c=>{
-      c.fillStyle='#25262a'
-      c.fillRect(0,0,256,256)
-      c.fillStyle='#f6f3eb'
-      c.beginPath()
-      c.arc(128,128,118,0,2*Math.PI)
-      c.fill()
-      c.translate(128,128)
-      c.fillStyle='#222328'
-      for(let i=0;i<60;i++){
-        c.fillRect(-2,-110,4,i%5===0?18:7)
-        c.rotate(Math.PI/30)
-      }
-      c.rotate(1.05)
-      c.fillRect(-3,-96,6,104)
-      c.rotate(-2)
-      c.fillRect(-5,-66,10,75)
-    })
-    const clock=new Mesh(new CircleGeometry(.4,48),new MeshBasicMaterial({map:dial}))
-    clock.position.set(...hall.world(23.1,A+2.75,6))
-    clock.rotation.y=Math.atan2(-hall.dz,hall.dx)-Math.PI/2
-    group.add(clock)
-    release.push(()=>{clock.removeFromParent();clock.geometry.dispose();clock.material.dispose();dial.dispose()})
-  }
+  hallClock(group,release,hall.world(23.1,A+2.75,6),Math.atan2(-hall.dz,hall.dx)-Math.PI/2)
   slab(29.15,B-1,8.6,.18,A-B+1,17.2,0x535960)
   slab(24.19,A-.23,8.6,10.12,.21,17.2,0x65696c)
   for(const {plan:edge,y} of plan.approaches){
@@ -265,15 +251,47 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   }
   for(const [u,v,y,w,d] of [[0,-2.5,B,12,5],[34.25,8.82,A,10,7]]){
     slab(u,y+3.55,v,w,.12,d,steel)
-    for(const side of [-1,1])slab(u,y+3.48,v+side*1.12,w,.07,.08,light)
+    if(y===A)for(const side of [-1,1])slab(u,y+3.48,v+side*1.12,w,.07,.08,light)
   }
+  // B has straight roof framing. Only the raised A approach has forked posts.
+  for(let x=-5.4;x<6;x+=1.2)slab(x,B+3.39,-2.55,.09,.16,4.9,dark)
+  slab(0,B+3.32,-.28,11,.07,.08,light)
   for(const [x,y,z] of plan.posts){
-    slab(x,y,z,.16,3.55,.16,steel)
+    slab(x,y,z,.16,y===B?3.39:3.55,.16,steel)
+    if(y===B)continue
     for(const direction of [-1,1]){
       const a=x+direction*2
-      street.mesh.quad([x-.09,y+1,z],[x+.09,y+1,z],[a+.09,y+3.55,z],[a-.09,y+3.55,z],steel)
+      street.mesh.quad([x-.09,y+2.3,z],[x+.09,y+2.3,z],[a+.09,y+3.55,z],[a-.09,y+3.55,z],steel)
     }
   }
   street.finish()
   return ()=>release.forEach(f=>f())
+}
+
+export function hallClock(group:Group,release:(()=>void)[],point:Point,angle:number){
+  if(typeof document!=='undefined'){
+    const dial=paint(256,256,c=>{
+      c.fillStyle='#25262a'
+      c.fillRect(0,0,256,256)
+      c.fillStyle='#f6f3eb'
+      c.beginPath()
+      c.arc(128,128,118,0,2*Math.PI)
+      c.fill()
+      c.translate(128,128)
+      c.fillStyle='#222328'
+      for(let i=0;i<60;i++){
+        c.fillRect(-2,-110,4,i%5===0?18:7)
+        c.rotate(Math.PI/30)
+      }
+      c.rotate(1.05)
+      c.fillRect(-3,-96,6,104)
+      c.rotate(-2)
+      c.fillRect(-5,-66,10,75)
+    })
+    const clock=new Mesh(new CircleGeometry(.4,48),new MeshBasicMaterial({map:dial}))
+    clock.position.set(...point)
+    clock.rotation.y=angle
+    group.add(clock)
+    release.push(()=>{clock.removeFromParent();clock.geometry.dispose();clock.material.dispose();dial.dispose()})
+  }
 }
