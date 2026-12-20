@@ -67,3 +67,19 @@ test('surveyed Mikonkatu 11 and Yliopistonkatu 7 retain façades below the roof'
     assert.ok(roof>0&&front>0,id+' has visible walls and solid roof returns')
   }
 })
+
+test('Tapiola finishes follow clipped walls without changing the source shell',()=>{
+  const tri=new Int16Array([0,0,0,1200,0,0,1200,1600,0,0,0,0,1200,1600,0,0,1600,0])
+  const renderTri=new Float64Array(tri.slice(9))
+  const shell={kind:'classic',base:0,top:16,seed:2,tri,renderTri,renderSource:new Uint32Array([1])}
+  const podium={...shell,id:'bw542372266'}
+  const {houseInfo,position}=build(podium)
+  assert.equal(houseInfo.getX(0),11)
+  assert.equal(position.count,3)
+  assert.equal(position.getY(1),16)
+  assert.equal(podium.kind,'classic')
+  assert.equal(build({...shell,id:'bw713901959'}).houseInfo.getX(0),10)
+  assert.equal(build({...shell,id:'bw542372267'}).houseInfo.getX(0),5)
+  assert.equal(build({...podium,year:1880}).houseInfo.getX(0),5)
+  assert.equal(build({...podium,landmark:'station'}).houseInfo.getX(0),5)
+})
