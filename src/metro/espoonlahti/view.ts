@@ -26,7 +26,7 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
   for(const door of [low,high]){
     const p=(d:number,v:number,h:number):Point=>{
       const [u,w]=door.at(d,v)
-      return [u,door.y+h,w]
+      return [u,door.height(d)+h,w]
     }
     const panel=(d:number,a:number,b:number,h:number,k:number,color:number)=>
       solid.quad(p(d,a,h),p(d,b,h),p(d,b,k),p(d,a,k),color)

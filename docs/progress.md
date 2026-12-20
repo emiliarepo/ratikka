@@ -1084,3 +1084,29 @@ passed on kiven92 at 15 and 60 Hz in both directions. The local western
 client fits A, B and both C openings, including the covered B plaza.
 Fixed a lost contact at the stair turn. The elevated water feature beyond
 A still needs a compiler check. No public activation or city bake.
+
+### Western Metro on the compact regional city, 20 December 2026
+
+The local Kivenlahti ride now joins the eight western stations to
+regional terrain. Rechecked the HSL diagrams and photo references for
+[Kaitaa](metro-kaitaa-access.md) and [Espoonlahti](metro-espoonlahti-access.md).
+The map catalogue loaded only its app shell, so the linked PDF revisions
+could not be confirmed as the latest. Kaitaa A and Espoonlahti B, C and D
+use measured approaches. Espoonlahti A still lacks the raised deck.
+E and F remain bus connections without surveyed thresholds.
+
+Run `python -m qa.metro_west_regional /path/to/regional` after building.
+On compact manifest `6b5df094c907f405d2bf5bf4c29225c9fbc599d4e13f5ab346c726d5a14ac780`,
+38 scheduled M1 journeys passed on Metal WebGL 2 at 15 and 60 Hz. Each
+left a train, took lifts to native ground and returned to a later train.
+Both directions ran at through stations. Kivenlahti arrivals crossed to
+the departure side. Repeated all 12 Espoonlahti journeys after clearing
+terrain through the B and D corridors. Line 12 cab poses matched at both
+rates in each direction.
+
+Coverage samples one exit per station except Espoonlahti. Cab images
+cover arrivals. Full driving runs, every alternative doorway, the steep
+B approach and dark platform ends at Niittykumpu and Kaitaa still need
+review. The local ride uses the archived trunk and two western supplements.
+Only the compact city passed the eastern shell and trench checks.
+The raw regional bake failed four Itäkeskus guards. No public activation.

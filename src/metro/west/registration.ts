@@ -1,4 +1,7 @@
-import type {Entrance,Station} from '../stations/frame.js'
+import type {Ground,StreetSurface} from '../../core/spatial.js'
+import {StreetPortals,type StreetPortal} from '../access/street-portal.js'
+import type {WalkPose} from '../access/walk-surface.js'
+import type {Entrance,Point,Station} from '../stations/frame.js'
 
 function sameDoor(a:Entrance,b:Entrance){
   return a.id===b.id&&a.label===b.label&&a.x===b.x&&a.y===b.y&&a.z===b.z&&
@@ -15,4 +18,37 @@ export function registerHallDoors(stations:readonly Station[],id:string,doors:En
   else if(installed.length!==doors.length||!doors.every(d=>installed.some(e=>e&&sameDoor(e,d))))
     throw Error('Unexpected western entrances at '+id)
   return station
+}
+
+export function connectHall(station:Station,ground:Ground,doors:StreetPortal[],dispose:()=>void,
+  landing:(label:string)=>Point){
+  const streets=new StreetPortals(doors,new Set([station.id]),new Set(['15-0']))
+  const entrances=streets.doors.map(({entrance:id,label,threshold:{point:[x,y,z]}})=>
+    ({id,label,x,y,z,landing:landing(label)}))
+  const original=station.entrances
+  registerHallDoors([station],station.id,entrances)
+  const registered=station.entrances
+  const previous=ground.passageSurface,pavement=ground.passageContact
+  let active=true
+  const surface:StreetSurface={
+    surface:(x,z,y)=>previous?.surface(x,z,y)??(active?streets.surface(x,z,y):undefined),
+    canSave:p=>(!active||!streets.surface(p.x,p.z,p.y))&&(previous?.canSave?.(p)??true),
+    advanceStreetLifts:(p,dt)=>previous?.advanceStreetLifts?.(p,dt),
+  }
+  const move:NonNullable<Ground['passageContact']>=(from,x,z)=>
+    pavement?.(from,x,z)??(active?streets.pavement(from,x,z):undefined)
+  ground.passageSurface=surface
+  ground.passageContact=move
+  return {points:streets.mapPoints([]),
+    crossing(from:Point,to:WalkPose,inward:boolean){
+      const door=streets.crossing(from,to,inward,station.id)
+      return door&&entrances.find(e=>e.id===door.entrance)
+    },
+    dispose(){
+      active=false
+      if(station.entrances===registered)station.entrances=original
+      if(ground.passageSurface===surface)ground.passageSurface=previous
+      if(ground.passageContact===move)ground.passageContact=pavement
+      dispose()
+    }}
 }

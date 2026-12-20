@@ -1,8 +1,7 @@
 import {Group} from 'three'
-import {cellKey,type Ground,type StreetSurface,type Tile} from '../../core/spatial.js'
-import type {WalkPose} from '../access/walk-surface.js'
-import {registerHallDoors} from '../west/registration.js'
-import {StreetPortals,type StreetPortal} from '../access/street-portal.js'
+import {cellKey,type Ground,type Tile} from '../../core/spatial.js'
+import {connectHall} from '../west/registration.js'
+import type {StreetPortal} from '../access/street-portal.js'
 import {inclinedLift,inclineCarEnd} from '../access/inclined-lift.js'
 import {glazedLeaf,orientedLift} from '../access/lift-car.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
@@ -63,40 +62,13 @@ export async function soukkaTerrainRoom(stations:readonly Station[],quality:'lig
   const local=localRoom(station,room)
   if(!room.fit)return local
   const {walk,fit,plan:{east,west,M,C,pavement:apron}}=room
-  const streets=new StreetPortals(room.portals('15-0'),new Set([station.id]),new Set(['15-0']))
-  const entrances=streets.doors.map(({entrance:id,label,threshold:{point:[x,y,z]}})=>
-    ({id,label,x,y,z,landing:label==='C'?west.world(-2,M,2.9):east.world(-2,M,3)}))
-  const original=station.entrances
-  registerHallDoors(stations,station.id,entrances)
-  const registered=station.entrances
-  const {ground}=city,previous=ground.passageSurface,pavement=ground.passageContact
-  let active=true
-  const surface:StreetSurface={
-    surface:(x,z,y)=>previous?.surface(x,z,y)??(active?streets.surface(x,z,y):undefined),
-    canSave:p=>(!active||!streets.surface(p.x,p.z,p.y))&&(previous?.canSave?.(p)??true),
-    advanceStreetLifts:(p,dt)=>previous?.advanceStreetLifts?.(p,dt),
-  }
-  const move:NonNullable<Ground['passageContact']>=(from,x,z)=>
-    pavement?.(from,x,z)??(active?streets.pavement(from,x,z):undefined)
-  ground.passageSurface=surface
-  ground.passageContact=move
   // A fast approach can reach the sill before the outdoor tile has streamed in.
   const obstructed=walk.contact.obstructed
   walk.contact.obstructed=(from,to)=>obstructed(from,to)||
-    apron(to[0],to[2],to[1])!==undefined&&!ground.tiles.has(cellKey(to[0],to[2]))
-  return {...local,fit,points:streets.mapPoints([]),
-    crossing(from:Point,to:WalkPose,inward:boolean){
-      const door=streets.crossing(from,to,inward,station.id)
-      return door&&entrances.find(e=>e.id===door.entrance)
-    },
-    streetSight:([,y]:Point)=>y>C-2,
-    dispose(){
-      active=false
-      if(station.entrances===registered)station.entrances=original
-      if(ground.passageSurface===surface)ground.passageSurface=previous
-      if(ground.passageContact===move)ground.passageContact=pavement
-      room.dispose()
-    }}
+    apron(to[0],to[2],to[1])!==undefined&&!city.ground.tiles.has(cellKey(to[0],to[2]))
+  return {...local,fit,streetSight:([,y]:Point)=>y>C-2,
+    ...connectHall(station,city.ground,room.portals('15-0'),room.dispose,
+      label=>label==='C'?west.world(-2,M,2.9):east.world(-2,M,3))}
 }
 
 function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:ReturnType<typeof soukkaFit>){

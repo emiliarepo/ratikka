@@ -4,6 +4,7 @@ import {ainoaGarden} from '../metro/tapiola/kirjokansi.js'
 import {squareFront,squareShells} from '../metro/tapiola/merituulentori.js'
 import {itisBallastRenderPlants,itisBallastTerrainFragment,type ItisBallastMode} from '../metro/itakeskus/ballast-view.js'
 import {hydrate} from '../core/spatial.js'
+import type {MetroData} from '../metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../metro/east-access/contract.js'
 import type {EasternScene} from '../metro/east-access/scene.js'
 import {createEastTracks} from '../metro/east/tracks.js'
@@ -191,7 +192,8 @@ export class CityView {
     stationCut?:(x?:number,z?:number,size?:number)=>string,stationShells:readonly string[]=[],
     private readonly fitStreetTile?:(tile:Tile)=>Promise<Tile>,openUniversityA=false,openUniversityF=false,railwayHall=false,kalaStreetA=false,kalaNorthLift=false,kamppiD=false,
     nearTerrainFragment?:(x:number,z:number,size:number)=>string,kalaSouthLift=false,private readonly itisBallastVisual?:ItisBallastMode,private readonly itisPlatformPlantVisual=false,kulosaariNative=false,
-    private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false){
+    private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false,
+    private readonly regionalTrunk?:MetroData){
     const daylight=!!metro?.directions[0].surface
     this.scene=scene
     this.meta=meta
@@ -390,9 +392,9 @@ export class CityView {
       const next=this.loadQueue.shift()
       if(!next)break
       const {key}=next
-      const bytes=this.scopedTileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
+      const bytes=this.regionalTrunk?undefined:this.scopedTileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
       const task=(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key)).then(async raw=>{
-        const tile=fitEastTile(raw,this.eastAtlas)
+        const tile=fitEastTile(raw,this.regionalTrunk??this.eastAtlas)
         const fitted=this.fitStreetTile?await this.fitStreetTile(tile):tile
         if(this.desired.has(key))this.loaded.set(key,fitted)
       }).catch(e=>{
