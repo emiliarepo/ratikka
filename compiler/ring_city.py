@@ -24,7 +24,7 @@ def platform_ways(pbf):
 
     class Platform(osmium.SimpleHandler):
         def way(self, way):
-            if way.id in TRACK_11 or way.id in ring_north.PLATFORMS.values() or way.id == ring_north.ILMALA_ROOF:
+            if way.id in TRACK_11 or way.id in ring_north.WAYS:
                 coords = xz([PROJECT.transform(n.lon, n.lat) for n in way.nodes])
                 platforms[way.id] = sh.Polygon(coords)
 
@@ -77,7 +77,8 @@ def corridor(line, track, yard, inbound, calls):
         stops.append(dict(call, s=round(at, 3), side=side, offset=3,
                           x=round(p.x-3*side*dz, 3), z=round(p.y+3*side*dx, 3),
                           platform=pad['ref'] if terminal else call['platform'],
-                          name_sv={'Helsinki':'Helsingfors', 'Pasila':'Böle', 'Käpylä':'Kottby', 'Ilmala':'Ilmala'}[call['name']]))
+                          name_sv={'Helsinki':'Helsingfors', 'Pasila':'Böle', 'Käpylä':'Kottby', 'Ilmala':'Ilmala',
+                                   'Oulunkylä':'Åggelby', 'Huopalahti':'Hoplax'}[call['name']]))
     return dict(line=line, vehicle='sm5', length=length, first=stops[0]['s'], last=stops[-1]['s'],
                 destination=last['name'], destinationSV=stops[-1]['name_sv'], stops=stops,
                 points=np.column_stack((x, height(x, z), z)).round(3).tolist(), speed=speed)
@@ -99,7 +100,7 @@ def fit_edge(islands, route):
     island['points'] = np.column_stack((x, height(x, z)+.528, z)).round(3).tolist()
 
 
-def build(base, output, data, pbf, north=False):
+def build(base, output, data, pbf, north=False, outer=False):
     if output.exists():
         raise ValueError('Choose a new directory for the local city')
     def read(name):
@@ -110,7 +111,8 @@ def build(base, output, data, pbf, north=False):
         raise ValueError('City and Ring Rail must share a service week')
     platforms = platform_ways(pbf)
     paths['rata']['islands'].append(platform_11(platforms))
-    count = 3 if north else 2
+    north = north or outer
+    count = 4 if outer else 3 if north else 2
     branches = []
     for line, track in data['routes'].items():
         for inbound in (False, True):
@@ -145,5 +147,6 @@ if __name__ == '__main__':
     for name in ('base', 'output', 'ring', 'pbf'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--north', action='store_true', help='include the local Ilmala and Käpylä survey')
+    parser.add_argument('--outer', action='store_true', help='continue to Oulunkylä and Huopalahti')
     args = parser.parse_args()
-    build(args.base, args.output, json.loads(args.ring.read_text()), args.pbf, args.north)
+    build(args.base, args.output, json.loads(args.ring.read_text()), args.pbf, args.north, args.outer)

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {matches,playableLines,reverse,atPlatform,type Direction} from '../web/linjat/model.js'
+import {stationConnections,connectingStop,matches,playableLines,reverse,atPlatform,type Direction} from '../web/linjat/model.js'
 
 const directions: Direction[]=[
   {line:'A',key:'coast',ride:false,destination: 'Terminus',stops:[{code:'H1',name:'Stop H1'}]},
@@ -74,4 +74,17 @@ test('both Ring Rail arms stay visible and reversing returns to the departure st
   assert.equal(reverse(trains,trains[0]),trains[3])
   assert.equal(reverse(trains,trains[2]),trains[1])
   assert.deepEqual(lineRows(trains,null,'Kapyla'),[trains[0],trains[3]])
+})
+
+test('station transfers keep the destination platform and exclude the next tram stop',()=>{
+  for(const [rail,west,east] of [['H0073','H0727','H0726'],['H0079','H0745','H0744']]){
+    const train:Direction={...directions[1],line:'I',vehicle:'sm5',stops:[{code:rail,name:'station'}]}
+    const tram=(code:string):Direction=>({...directions[2],line:'15',stops:[{code,name:'tram'}]})
+    const a=tram(west),b=tram(east),other=tram('H0729')
+    assert.deepEqual(stationConnections([train,a,b,other],rail),[train,a,b])
+    assert.deepEqual(stationConnections([a,b,other],west),[a])
+    assert.equal(connectingStop(b.stops,rail)?.code,east)
+    assert.equal(connectingStop(train.stops,west)?.code,rail)
+    assert.equal(connectingStop(other.stops,rail),undefined)
+  }
 })

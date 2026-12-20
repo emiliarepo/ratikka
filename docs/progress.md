@@ -976,6 +976,35 @@ The [eastern M1 branch](metro-vuosaari.md) uses dated trips from Itäkeskus thro
 
 The [local M2 branch](metro-mellunmaki.md) adds Myllypuro, Kontula and Mellunmäki with seven entrances, six lifts and 1,906 dated trips. The optional scenery adds 48 cells beside the archived city. Myllypuro B stays closed. Through service in the shared selector, terminal reversal and onward street access remain open work.
 
+### Ring Rail platform departures and tram connections
+
+Waiting on a Ring Rail platform now uses both the station code and
+platform number. Station-wide timetable queries still include every
+platform. The local browser check walked to all eight departure
+positions in the north build, waited and boarded the expected service.
+It also checked the intermediate and final stops in both directions.
+
+The owner identified the outdated Oulunkylä reference by the absence
+of tram 15. Retrieved HSL's [current station diagrams](ring-stations.md)
+and checked the six local layouts against them. At Oulunkylä, compare
+tram platforms 11 and 12 with H0727 and H0726. The more distant
+21/22 labels conflict with the current feed's 1/2 for Oulunkylän keskusta.
+
+The outer local overlay reaches Oulunkylä and Huopalahti. Initial WebGL
+checks found four low landings at Ilmala. Ear clipping spanned a vertical
+curve. The compiler now writes constrained platform triangles shared by
+walking and rendering. At Ilmala all doors measured 55 cm above rail.
+The six-station client passed 12 walk/wait/board starts and 96 landings.
+The compiler tests check the packed deck height at each outer door.
+The interchanges and remaining loop are incomplete. No deployment.
+
+Oulunkylä and Huopalahti now show tram 15 on the Sm5 information
+screens and in the map's station menu. Select the rail stop, open
+“At this station” and choose 15 to Keilaniemi. The real client
+selected H0727 and H0745 respectively, both platform 11. The map
+moves its selection to the connecting stop. It does not imply a
+continuous pedestrian route. The lower passages still need modelling.
+
 ### Lines 4 and 10 leave Beta locally
 
 Both [western tram routes](nelonen.md#local-graduation-on-geometry20)

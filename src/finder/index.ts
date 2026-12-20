@@ -1,3 +1,5 @@
+import {interchange} from '../lahijuna/transfers.js'
+import {connectingStop} from '../linjat/model.js'
 import type {Session,StartOptions} from '../core/session.js'
 import type {ActiveRun} from '../core/service.js'
 import type {CityMap,MapSelection,MetroLine} from '../kartta/index.js'
@@ -192,7 +194,7 @@ export class Finder{
       this.filter=d
       this.bar(d)
       this.list()
-      const stop=d.stops.find(s=>s.code===row.code)
+      const stop=connectingStop(d.stops,row.code)
       if(stop)this.pick(stop)
       requireNode('find-dir').focus({preventScroll:true})
     }):null
@@ -217,7 +219,8 @@ export class Finder{
         return
       }
     }
-    status.textContent=row.entry?subtitle(row):row.code?row.code+' · '+direction(row.dir):'On foot · '+clock(g.clock)
+    const platform=row.code&&interchange(row.code)&&row.platform?' · Platform '+row.platform:''
+    status.textContent=row.entry?subtitle(row):row.code?row.code+platform+' · '+direction(row.dir):'On foot · '+clock(g.clock)
     go.disabled=false
     go.onclick=async()=>{
       if(this.selected!==row||!this.pages.live)return

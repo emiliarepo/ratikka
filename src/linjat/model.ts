@@ -1,3 +1,4 @@
+import {interchange} from '../lahijuna/transfers.js'
 import {isNonRevenueLine} from '../core/depot.js'
 
 // Keys identify services, not array positions or assumptions about a terminus.
@@ -26,6 +27,24 @@ export function reverse<T extends Direction>(directions:readonly T[],current:T):
 
 export function atPlatform<T extends Direction>(directions:readonly T[],code:string|null):T[]{
   return code?directions.filter(d=>d.stops.some(s=>s.code===code)):[]
+}
+
+// Keep physical boarding codes separate. A station transfer moves the
+// map selection to the actual stop on the chosen route.
+export function stationConnections<T extends Direction>(directions:readonly T[],code:string){
+  const stops=interchange(code)
+  if(!stops)return atPlatform(directions,code)
+  const rows=directions.filter(d=>d.ride&&(d.line==='15'||d.vehicle==='sm5')&&
+    d.stops.some(s=>stops.includes(s.code)))
+  if(!rows.some(d=>d.vehicle==='sm5'))return atPlatform(directions,code)
+  return [...new Set([...atPlatform(directions,code),...rows])]
+}
+
+export function connectingStop<T extends {code:string}>(stops:readonly T[],code:string){
+  const same=stops.find(s=>s.code===code)
+  if(same)return same
+  const hub=interchange(code)
+  return hub&&stops.find(s=>hub.includes(s.code))
 }
 
 const fold=(text:string)=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim()
