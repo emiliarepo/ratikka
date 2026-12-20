@@ -109,12 +109,22 @@ test('surface pins use the exact packed street approaches and bearings',{skip:!e
 })
 
 import {westernTracks} from '../web/metro/west-extension.js'
-import {readReleasedEastService} from '../web/metro/data.js'
+import {activateReleasedEast} from '../web/metro/east-access/contract.js'
 import {metroService} from '../web/metro/service.js'
+import {MetroJourney} from '../web/metro/journey.js'
+import {releasedMetroFiles} from '../web/metro/east-access/release.js'
+async function archivedTrunk(){
+  const local=process.env.METRO_LOCAL??'.local'
+  const files=await releasedMetroFiles(
+    '2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb',
+    'd808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7',
+    async name=>Uint8Array.from(readFileSync(local+'/geometry20/'+name)).buffer)
+  assert.ok(files)
+  return activateReleasedEast(files)
+}
 const supplement=process.env.METRO_WEST_FILE
 test('Matinkylä keeps both eastern branches and ends westbound M2 at Tapiola',{skip:!supplement},async()=>{
-  const base=JSON.parse(gunzipSync(readFileSync('.local/geometry20/metro.rc')).toString())
-  const trunk=readReleasedEastService(base,base.releaseWorld,'0'.repeat(64))
+  const trunk=await archivedTrunk()
   const bytes=Uint8Array.from(readFileSync(supplement!))
   const data={...trunk,...await westernTracks(trunk,bytes.buffer)}
   assert.equal(trunk.stations.length,16)
@@ -139,4 +149,67 @@ test('Matinkylä keeps both eastern branches and ends westbound M2 at Tapiola',{
   }
   bytes[0]^=1
   await assert.rejects(westernTracks(trunk,bytes.buffer),/Unrecognised/)
+})
+
+const kivenlahti=process.env.METRO_KIVENLAHTI_FILE
+test('Kivenlahti through trains and Tapiola turnbacks follow the archived week',{skip:!kivenlahti},async()=>{
+  const trunk=await archivedTrunk()
+  assert.ok(supplement)
+  const inner=Uint8Array.from(readFileSync(supplement))
+  const outer=Uint8Array.from(readFileSync(kivenlahti!))
+  const data={...trunk,...await westernTracks(trunk,inner.buffer,outer.buffer)}
+  outer[0]^=1
+  await assert.rejects(westernTracks(trunk,inner.buffer,outer.buffer),/Unrecognised Kivenlahti/)
+  assert.deepEqual(data.stations.slice(0,9).map(s=>s.fi),
+    ['Kivenlahti','Espoonlahti','Soukka','Kaitaa','Finnoo','Matinkylä','Niittykumpu','Urheilupuisto','Tapiola'])
+  const service=metroService(data)
+  const [east,west]=service.routes
+  assert.equal(service.tapiola?.duties.length,876)
+  for(const duty of service.tapiola!.duties){
+    assert.equal(duty.input.last,west.tapiola)
+    assert.equal(duty.output.first,east.tapiola)
+    assert.equal(east.at(duty.end).find(f=>f.run===duty.output)?.stop,east.tapiola)
+  }
+  for(const route of service.routes){
+    assert.equal(route.runs.filter(r=>r.calls.length===24).length,1043)
+    assert.equal(route.runs.filter(r=>r.calls.length===16).length,876)
+    for(const run of route.runs){
+      for(const [i,call] of run.calls.entries()){
+        const frame=route.sample(run,call.depart-5,0)
+        assert.equal(frame.stop,run.first+i)
+        assert.equal(frame.s,route.stops[run.first+i].s)
+        assert.equal(frame.speed,0)
+        assert.equal(frame.doors,1)
+        if(i){
+          const peak=route.sample(run,(run.calls[i-1].depart+call.arrive)/2,0)
+          assert.ok(peak.speed>0&&peak.speed<=route.limit(peak.s)&&peak.speed<=80/3.6)
+        }
+      }
+    }
+  }
+  assert.equal(east.runs.filter(r=>r.trip.line==='M2'&&r.first===0).length,67)
+  const {services}=metroLayer(data,[],()=>true)
+  assert.deepEqual(services.map(s=>s.key),['M1-0','M2-0','M1-1','M2-1'])
+  for(const {id,line,stops,path,destination} of services){
+    const route=service.routes[id]
+    assert.equal(destination,id===0?'Itäkeskus':line==='M1'?'Kivenlahti':'Tapiola')
+    assert.equal(stops.length,id===1&&line==='M2'?16:24)
+    assert.deepEqual(stops.map(s=>s.name),route.stations.slice(0,stops.length).map(s=>s.fi))
+    for(const i of [0,-1])assert.deepEqual(path.at(i),[stops.at(i)!.x,stops.at(i)!.z])
+    for(let i=0;i<stops.length-1;i++){
+      const {run}=route.next(i,43200,undefined,line)
+      assert.equal(run.trip.line,line)
+      assert.ok(run.first<=i&&i<run.last)
+    }
+    const journey=new MetroJourney(service,[])
+    journey.start({mode:'ride',direction:id,index:0,time:0,line})
+    const run=journey.train!.run
+    assert.equal(run.trip.line,line)
+    assert.equal(run.calls.length,stops.length)
+    for(const [i,call] of run.calls.entries()){
+      journey.advance(call.depart+journey.train!.offset-5-journey.clock,{})
+      assert.equal(journey.station.id,stops[i].station)
+      assert.equal(journey.train?.doors,1)
+    }
+  }
 })

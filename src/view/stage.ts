@@ -242,7 +242,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const qaFlags=new URLSearchParams(location.search)
   const admission=nativeStreetAdmission(location,{revision:cityRevision,appSource:metroSource},
     nativeStreetPair(metro),publicStreet?.contract,metro?.stations??[])
-  const westernRide=admission.mode==='qa'&&qaFlags.get('west')==='matinkyla'
+  const west=qaFlags.get('west')
+  const westernRide=admission.mode==='qa'&&(west==='matinkyla'||west==='kivenlahti')
   const restrictedNativeMetro=!!publicStreet
   const local=!restrictedNativeMetro&&admission.mode==='qa'
   const artwork={vuorikatuCover:!!vuorikatuLegacyCover(paths.kaisa)}
@@ -449,11 +450,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const details=decorate(city,fronts)
   // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
   if(westernRide){
-    if(!metro||!exactManifest)throw Error('Matinkylä needs the verified trunk')
+    if(!metro||!exactManifest)throw Error('Western service needs the verified trunk')
     const {westernTracks}=await import('../metro/west-extension.js')
-    const response=await fetch('./matinkyla.json',{redirect:'error'})
-    if(!response.ok)throw Error('Missing local Matinkylä supplement')
-    Object.assign(metro,await westernTracks(metro,await response.arrayBuffer()))
+    const load=async(name:string)=>{
+      const response=await fetch('./'+name+'.json',{redirect:'error'})
+      if(!response.ok)throw Error('Missing local supplement '+name)
+      return response.arrayBuffer()
+    }
+    const [inner,outer]=await Promise.all([load('matinkyla'),west==='kivenlahti'?load('kivenlahti'):undefined])
+    Object.assign(metro,await westernTracks(metro,inner,outer))
   }
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
