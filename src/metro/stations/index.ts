@@ -102,7 +102,8 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     return finish()
   }
   if(island==='rings'||island==='meadow'||island==='clouds'){
-    espooHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile,mappedBank)
+    espooHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile,mappedBank,
+      mappedBank&&island==='clouds'&&station.entrances.some(e=>e.id==='n4104714522'))
     return finish()
   }
   const roofDispose=corten?aaltoCrown(frame,solid,rock,high,group):undefined

@@ -890,3 +890,9 @@ The [Saturday replays and street checks](line-6-review.md#line-6-leaves-beta)
 passed on geometry20 at 15 and 60 Hz. The client aligns the old H0807
 berth with 1T. Both cities passed the door and crossing checks. The
 selector and map now list Line 6 without a badge. No city files changed.
+
+### Matinkylä through journeys on matin40
+
+Connected [Iso Omena and A–C](metro-matinkyla-east.md) to the same local M1 journey as D and E. A follows the covered path beneath Suomenlahdentie. B uses the upper mall landing and C follows the terminal. The facade cuts are tied to the packed Iso Omena owner. The first client views showed tunnel lining across one lift and the outside cladding inside the mall. Moved the cars and bank, added pedestrian clearance checks, lined the door returns and reviewed both cab starts.
+
+On matin40 the fixed-step checks and Chromium replay covered all five exits by lifts and escalators in both directions at 15 and 60 Hz. The separate keyboard checks crossed A–E and the western terminus replay boarded an M2. The covered grade at A and the landing heights remain fitted estimates. No public selector, release or packed city changed.

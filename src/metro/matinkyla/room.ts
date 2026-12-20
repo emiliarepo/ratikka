@@ -2,15 +2,17 @@ import {registerHallDoors} from '../west/registration.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {Group} from 'three'
 import {orientedLift} from '../access/lift-car.js'
-import {crossedStreetPortal} from '../access/street-portal.js'
+import {eastDoors,eastHall} from './east.js'
+import {crossedStreetPortal,joinStationContact} from '../access/street-portal.js'
 import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import type {MappedStationWalk} from '../journey.js'
 import type {Point,Station} from '../stations/frame.js'
 import {westBanks,westDoors,westEdge,westLevels,westLifts,westMouths,westPlan,westWorld} from './west.js'
 import {createMatinkylaWest} from './west-view.js'
-export {fitMatinkylaWestTile,matinkylaWestTerrainCut} from './west-openings.js'
+export {fitMatinkylaWestTile,matinkylaWestTerrainCut,fitMatinkylaTile,matinkylaTerrainCut} from './west-openings.js'
 
-export const seaCut='if(vSurface.x < -11560. && vSurface.x > -11660. && vSurface.z > 1115. && vSurface.z < 1175.)discard;'
+export const seaCut='if(vSurface.x < -11560. && vSurface.x > -11660. && vSurface.z > 1115. && vSurface.z < 1175.)discard;'+
+  'if(vSurface.x > -11438. && vSurface.x < -11405. && vSurface.z > 1045. && vSurface.z < 1090.)discard;'
 const [platform,,hall,street]=westLevels
 const [x0,,z0]=westWorld([0,0,0]),[x1,,z1]=westWorld([1,0,0])
 const axis:[number,number]=[x1-x0,z1-z0]
@@ -27,7 +29,16 @@ function belt(u:number,v:number,y:number){
 }
 
 export function westHall(stations:readonly Station[],quality:'light'|'high'){
-  const station=registerHallDoors(stations,'2000106',westDoors.map(d=>d.entrance))
+  return build(stations,quality,false)
+}
+
+export function matinkylaRoom(stations:readonly Station[],quality:'light'|'high'){
+  return build(stations,quality,true)
+}
+
+function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boolean){
+  const doors=isoOmena?[...westDoors,...eastDoors]:westDoors
+  const station=registerHallDoors(stations,'2000106',doors.map(d=>d.entrance))
   const view=createMatinkylaWest(quality,true)
   const {group,floors}=view
   const lifts=westLifts.flatMap((pair,i)=>pair.map(({u,v})=>{
@@ -39,6 +50,8 @@ export function westHall(stations:readonly Station[],quality:'light'|'high'){
   }))
   // The cars use world coordinates. Keep them outside the rotated hall.
   const root=new Group()
+  const east=isoOmena?eastHall(quality):undefined
+  if(east)root.add(east.group)
   root.add(group,...lifts.map(l=>l.group))
   const contains=([x,,z]:Point)=>{
     const [u,v]=westPlan(x,z)
@@ -49,7 +62,7 @@ export function westHall(stations:readonly Station[],quality:'light'|'high'){
       const y=from[1],[u,v]=westPlan(x,z)
       const lane=belt(u,v,y)
       if(lane)return lane.height
-      if(Math.abs(y-platform)<.15&&u<=westEdge(v)+.01&&v> -5.58&&v<4.86)return platform
+      if(Math.abs(y-platform)<.15&&u>westEdge(v)-.85&&u<=westEdge(v)+.01&&v> -5.58&&v<4.86)return platform
       if(Math.abs(y-street)<.25){
         const {D,E}=westMouths
         if(u>=111.85&&u<121.5&&v>D.left+.3&&v<D.right-.3)
@@ -68,17 +81,21 @@ export function westHall(stations:readonly Station[],quality:'light'|'high'){
       const lane=belt(...westPlan(x,z),y)
       if(lane)return {x:axis[0]*lane.speed,z:axis[1]*lane.speed}
     })}
-  return {station:station.id,group:root,walk,points:westDoors.map(d=>d.point),
+  const combined:MappedStationWalk=east?{
+    contains:p=>contains(p)||east.walk.contains(p),
+    contact:joinStationContact(east.walk.contact,walk.contact),
+  }:walk
+  return {station:station.id,group:root,openings:[],walk:combined,points:doors.map(d=>d.point),
     crossing(from:Point,to:{x:number;y:number;z:number},inward:boolean){
-      return westDoors.find(({point:p})=>crossedStreetPortal({
-        point:[p.x,p.y,p.z],outward:p.bearing,halfWidth:p.label==='D'?2.9:2.5,
+      return doors.find(({point:p})=>crossedStreetPortal({
+        point:[p.x,p.y,p.z],outward:p.bearing,halfWidth:p.label==='D'?2.9:p.label==='E'?2.5:p.label==='A'?2.38:1.65,
       },from,[to.x,to.y,to.z],inward))?.entrance
     },
     streetSight:([,y]:Point)=>y>3,
     update(eye:{x:number;z:number},seconds:number){
       root.visible=Math.hypot(eye.x-x0,eye.z-z0)<300
-      if(root.visible)view.update(seconds)
+      if(root.visible){view.update(seconds);east?.update(seconds)}
     },
-    dispose(){root.removeFromParent();view.dispose();for(const lift of lifts)lift.dispose()},
+    dispose(){root.removeFromParent();view.dispose();east?.dispose();for(const lift of lifts)lift.dispose()},
   }
 }

@@ -54,6 +54,12 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
       else wall(a,b,roof,0xbdb6ad)
     }
   }
+  // Keep the glazed overlight and mullions above the clear walking height.
+  batch.box(3,platform+2.55,-.36,.16,1.1,10.96,0x35434d)
+  wall([1.98,platform+2.45,-5.84],[3,platform+2.45,-5.84],1.2,0x35434d)
+  for(let i=0;i<=8;i++)batch.box(2.89,platform+2.55,-5.84+i*1.37,.06,1.1,.07,0x22292c)
+  batch.box(2.87,platform+2.45,-.36,.12,.16,10.96,0xe6462a)
+  sign([2.77,platform+2.92,-.36],-Math.PI/2,6,'D E')
   // Meet the tapered island's actual west edge, including the skew across its width.
   room(platform,[[westEdge(-5.84),-5.84],[6.16,-5.84],[6.16,-.24],[27.2,-.24],[27.2,.16],
     [27.2,5.12],[westEdge(5.12),5.12]],[1,4,6])
@@ -74,6 +80,22 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
     wall(a,d,roof,0x35485c)
     wall(b,c,roof,0x35485c)
     const band=(p:Point,h:number):Point=>[p[0],p[1]+h,p[2]]
+    for(const [start,end,side] of [[a,d,1],[b,c,-1]] as const){
+      const cross=start[0]===end[0]
+      function edge(t:number,h:number,inset:number):Point{
+        const d=side*inset
+        return [start[0]+(end[0]-start[0])*t+(cross?d:0),
+          start[1]+(end[1]-start[1])*t+h,start[2]+(end[2]-start[2])*t+(cross?0:d)]
+      }
+      const panels=Math.ceil(Math.hypot(end[0]-start[0],end[2]-start[2])/1.35)
+      for(let i=0;i<panels;i++){
+        const l=(i+.03)/panels,r=(i+.97)/panels
+        wall(edge(l,.15,.02),edge(r,.15,.02),2.37,0x597686)
+        wall(edge(l,1.04,.03),edge(r,1.04,.03),.07,0xf3db9a)
+        wall(edge(l,2.58,.04),edge(r,2.58,.04),.12,0xfff1cf)
+        wall(edge(l,2.76,.02),edge(r,2.76,.02),roof-2.76,0x996c49)
+      }
+    }
     wall(band(c,2.65),band(d,2.65),.23,0xd53529)
     wall(band(c,2.88),band(d,2.88),roof-2.88,0x303b45)
   }
