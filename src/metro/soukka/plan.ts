@@ -27,6 +27,12 @@ export function soukkaPlan(station:Station){
   const M=station.platform[0][1],V=M+5.8,A=31.72,B=28.19,C=25.59
   const run=Math.hypot(27.9,70.7)
   const long=axis([-15403.4,V,3084.3],-27.9/run,-70.7/run)
+  // The glazed bays end at the hall returns. The wider bronze skin follows the packed wall.
+  const fronts={
+    A:{left:-7.9,right:5.4,glassLeft:-5,glassRight:3.4,canopy:1.55,top:5.07,header:4.11},
+    B:{left:-8,right:8,glassLeft:-1.35,glassRight:1.7,canopy:0,top:3.84,header:3.04},
+    C:{left:-8.1,right:4.1,glassLeft:-6.05,glassRight:2.85,canopy:2.35,top:7,header:4.11},
+  }
   // OSM footway 1116459378, plaza 577802575 and path 1109614255.
   // B has no path centreline. Follow the normal of building 41446253.
   function door(label:'A'|'B'|'C',entrance:string,streetName:string,hall:typeof east,
@@ -43,7 +49,7 @@ export function soukkaPlan(station:Station){
       const [x,,z]=at(0,side*halfWidth+(side<0?(secondOffset??0):0))
       return hall.local(x,z)
     }
-    return {label,entrance,streetName,approach,point,length,halfWidth,secondOffset,lanes,depth,apron,leftEdge,at,left:jamb(-1),right:jamb(1)}
+    return {label,front:fronts[label],entrance,streetName,approach,point,length,halfWidth,secondOffset,lanes,depth,apron,leftEdge,at,left:jamb(-1),right:jamb(1)}
   }
   const a=door('A','n10151373799','Soukantori',east,[-15301.837,A,3119.51],[-15311.45,3116.442],31.74)
   const b=door('B','n10151373800','Soukantie',east,[-15283.337,B,3130.019],[-15278.557,3131.486],28.15)
@@ -101,8 +107,38 @@ export interface SoukkaShell {
   sourceSha256:string
 }
 
+const soukantori={owner:'bw41446253',sourceFaces:16,
+  sourceSha256:'d95dc8b12986a48a3f086d216ebea308fa20ede2151c742d2c8eee320129de19'}
+export const soukkaShells:readonly SoukkaShell[]=[
+  {label:'A',...soukantori},{label:'B',...soukantori},
+  {label:'C',owner:'bw897304227',sourceFaces:10,
+    sourceSha256:'9db9eb53540849eb9bf75c660cc56b32c943bf47ef4355d22fb4fe0c3b67630b'},
+]
+
+// The packed Soukantie canopy is a closed prism. Keep its roof and fascia.
+async function openCanopy(tile:Tile){
+  const owner='bw1109614273'
+  const opened=await cutStreetShell(tile,{tile:tile.key,owner,sourceFaces:10,
+    sourceSha256:'48340ae678d06f8b4afbd51d9aed581985374710283e42ef4467990d95b059d4',
+    boxes:[[[-15286,26,3117],[-15273,31.75,3139]]]})
+  const canopy={walls:tile.walls?.filter(([id])=>id===owner)}
+  const source=tile.buildings.find(b=>b.id===owner)
+  if(canopy.walls?.length!==1||JSON.stringify(canopy.walls[0][1])!==JSON.stringify(source?.rings[0]))
+    throw Error('Unexpected Soukantie canopy outline')
+  const others={walls:tile.walls?.filter(([id])=>id!==owner)}
+  const blocked=tile.blocked.slice()
+  for(let x=-15286;x<=-15273;x++)for(let z=3117;z<=3139;z++){
+    if(!occupied(canopy,x,z)||occupied(others,x,z))continue
+    const n=x-tile.x+193*(z-tile.z)
+    blocked[n>>3]&=~(1<<(n&7))
+  }
+  return {...opened,...others,blocked}
+}
+
 // Only a pinned facade may lose faces. Leave other floors and the original city tile intact.
 export async function fitSoukkaShells(plan:SoukkaPlan,tile:Tile,shells:readonly SoukkaShell[]){
+  if(tile.key===soukkaTileKeys[0]&&shells.some(s=>s.label==='B'&&s.owner===soukantori.owner))
+    tile=await openCanopy(tile)
   for(const {label,...source} of shells){
     const door=plan.doors.find(d=>d.label===label)
     if(!door)throw Error('Unknown Soukka door')
@@ -113,6 +149,11 @@ export async function fitSoukkaShells(plan:SoukkaPlan,tile:Tile,shells:readonly 
       const vertices=[at(-2.05,l),at(.55,l),at(.55,r),at(-2.05,r)].map(xz)
       return {vertices,y:[y-.08,y+2.6] as const}
     })
+    if(soukkaShells.some(s=>s.label===label&&s.sourceSha256===source.sourceSha256)){
+      const {glassLeft:l,glassRight:r,header}=door.front
+      const vertices=[at(-.32,l),at(.32,l),at(.32,r),at(-.32,r)].map(xz)
+      prisms.push({vertices,y:[y+.1,y+header]})
+    }
     tile=await cutStreetShell(tile,{...source,tile:tile.key,prisms})
   }
   return tile
@@ -139,8 +180,9 @@ export function soukkaFit(plan:SoukkaPlan,tiles:readonly Tile[]){
       for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
         const d=length*i/rows,v=leftEdge+(apron-leftEdge)*j/cols
         const [u,h,w]=at(d,v),ground=localSurface(tile,u,w)
+        // B shares a grid cell with the rear wall. Nearest-metre rounding spans half a diagonal.
         if(cellKey(u,w)!==tile.key||!(Math.abs(ground.y-h)<=.18)||
-          d>.55&&(ground.blocked||occupied(tile,u,w)))return false
+          d>.55&&occupied(tile,u,w)||d>(label==='B'?Math.SQRT1_2:.55)&&ground.blocked)return false
       }
       const inWay=(u:number,w:number)=>{
         const [d,v]=approach.local(u,w)

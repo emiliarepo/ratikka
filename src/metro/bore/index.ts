@@ -33,7 +33,14 @@ function aggregate(){
 
 function section(group:Group,track:Track,start:number,end:number,hall:boolean,high:boolean,map:DataTexture,
                  entry?:Portal,exit?:Portal,junction?:ReturnType<typeof sidingBore>){
-  const {world}=track
+  // At Kivenlahti the down escalator shares a wall with the inbound bore.
+  // Keep the lining and its fittings outside the shaft until the stairs clear the crown.
+  const last=track.halls.at(-1)
+  const terminal=!hall&&last?.station==='2000111'&&last.entry===exit
+  const world=terminal?([s,h,r]:Point)=>{
+    const inset=Math.min(1,Math.max(0,(s-end+14)/5))
+    return track.world([s,h,r+Math.max(0,-r-1.6)*.76*inset])
+  }:track.world
   const solid=new Batch(world),rock=new Batch(p=>p,map)
   const box=solid.box.bind(solid)
   const branch=track===junction?.approach||track===junction?.departure

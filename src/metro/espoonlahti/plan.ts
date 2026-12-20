@@ -15,6 +15,7 @@ export interface StreetFit {
   outward:number
   halfWidth:number
   clearApron:number
+  pavementY?:number
 }
 
 export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:number)=>Corner,
@@ -24,11 +25,12 @@ export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:num
     const at=(d:number,v=0):Corner=>[u+du*d-dw*v,w+dw*d+du*v]
     const [a,,b]=world(u+du,y,w+dw)
     const outward=Math.atan2(a-x,z-b)
-    const open=fits.some(f=>f.entrance===entrance&&Math.hypot(f.point[0]-x,f.point[2]-z)<.12&&
+    const fit=fits.find(f=>f.entrance===entrance&&Math.hypot(f.point[0]-x,f.point[2]-z)<.12&&
       Math.abs(f.point[1]-y)<.1&&Math.cos(f.outward-outward)>.995&&
-      Number.isFinite(f.halfWidth)&&f.halfWidth>=halfWidth&&Number.isFinite(f.clearApron)&&f.clearApron>=3)
+      (f.pavementY===undefined||Math.abs(f.pavementY-y)<1.5)&&Number.isFinite(f.halfWidth)&&f.halfWidth>=halfWidth&&Number.isFinite(f.clearApron)&&f.clearApron>=3)
     const local=(i:number,j:number):Corner=>[(i-u)*du+(j-w)*dw,(j-w)*du-(i-u)*dw]
-    return {label,entrance,streetName,u,w,y,at,local,open,halfWidth,outward,point:world(u,y,w)}
+    const height=(d:number)=>y+((fit?.pavementY??y)-y)*Math.max(0,d)/3
+    return {label,entrance,streetName,u,w,y,at,local,open:!!fit,height,halfWidth,outward,point:world(u,y,w)}
   }
   const low=west?door('D','n9610710880','Espoonlahdenkatu',-16195.54,12.27,2123.469,0,1):
     door('B','n9610710878','Espoonlahdenkatu',-16078.275,12.87,2250.828,0,1)

@@ -28,6 +28,7 @@ const paper='#f9fbff',ink='#101419'
 const destinations:Record<string,readonly [Exit,Exit?]>={
   '2000107':[['A-C','Meritie, Finnoonsilta','Sjövägen, Finnobron']],
   '2000108':[['A','Kaitaantie','Kaitansvägen']],
+  '2000109':[['C','Yläkartanontie','Övergårdsvägen'],['A, B','Soukantori · Soukantie','Sökötorget · Sökövägen']],
   '2000104':[['A, B','Jousenpuisto','Bågparken',['bus']],['C','Urheilupuisto','Idrottsparken']],
   '2000105':[['A, C','Niitty','Niitty',[],'escalator'],['A, C','Niitty','Niitty',[],'lift']],
   '2000106':[['D, E','Suomenlahdentie','Finnviksvägen'],['A-C','Iso Omena','Iso Omena',['bus']]],
