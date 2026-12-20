@@ -3,7 +3,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {metroLayer} from '../web/kartta/index.js'
 import {Dispatch} from '../web/metro/dispatch.js'
-import {MetroJourney} from '../web/metro/journey.js'
+import {isMetroSave,MetroJourney,metroResumeIssue} from '../web/metro/journey.js'
 import {westernTracks} from '../web/metro/west-extension.js'
 import {combinedEasternTracks,easternTracks} from '../web/metro/east-extension.js'
 import {journeySlot} from '../web/metro/menu-mode.js'
@@ -71,6 +71,8 @@ test('Both branches share Itäkeskus departures and keep their own terminal and 
     assert.equal(j.route.stations.at(-1)?.fi,line==='M1'?'Vuosaari':'Mellunmäki')
     const save=j.save()
     assert.ok(save)
+    assert.ok(isMetroSave(save,service))
+    assert.equal(metroResumeIssue(save,service),undefined)
     const resumed=new MetroJourney(service,[])
     assert.ok(resumed.restore(save,true))
     assert.equal(resumed.train?.run.id,next.id)

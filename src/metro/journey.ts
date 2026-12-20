@@ -210,9 +210,16 @@ function restoredTurn(save:MetroSave,service:MetroService,changes:Adjustments){
   return {duty,frame}
 }
 
+function savedCorridor(save:MetroSave,service:MetroService){
+  return service.corridors.find(pair=>save.train?pair[save.direction].runs.some(r=>r.id===save.train?.runId):
+    pair[save.direction].stations.some(s=>s.id===save.station))
+}
+
 export function isMetroSave(value:unknown,service:MetroService):value is MetroSave{
   if(!isMetroSaveLike(value)||service.tapiola&&!service.throughService&&(value.mode==='drive'||value.holds?.length))return false
-  const route=service.routes[value.direction]
+  const routes=savedCorridor(value,service)
+  if(!routes)return false
+  const route=routes[value.direction]
   if(!route.stations.some(s=>s.id===value.station))return false
   if(!value.train)return true
   const t=value.train
@@ -252,7 +259,7 @@ function rideTimetableMatches(route:MetroRoute,run:MetroRun,t:MetroTrainSave,clo
 
 export function metroResumeIssue(save:MetroSave,service:MetroService):'ride-timetable-mismatch'|undefined{
   if(save.mode!=='ride'||!save.train||!isMetroSave(save,service))return
-  const route=service.routes[save.direction],t=locateTrain(save.train,save.station,route)!
+  const route=savedCorridor(save,service)![save.direction],t=locateTrain(save.train,save.station,route)!
   const run=route.runs.find(r=>r.id===t.runId)!
   const dispatch=new Dispatch(service)
   if(dispatch.load(service,save.holds??[])&&!rideTimetableMatches(route,run,t,save.time,dispatch.changes))
@@ -469,10 +476,8 @@ export class MetroJourney {
       (this.validMappedPose(p,room)||Math.abs(p.y-this.station.platform[0][1])<.025&&this.usable(p.x,p.z))
   }
   restore(save:MetroSave,verifyRideTimetable=false):boolean{
-    if(this.physicallyBoardedDoor||!isMetroSaveLike(save))return false
-    const routes=this.service.corridors.find(pair=>save.train?pair[save.direction].runs.some(r=>r.id===save.train?.runId):
-      pair[save.direction].stations.some(s=>s.id===save.station))
-    if(!routes||!isMetroSave(save,{...this.service,routes}))return false
+    if(this.physicallyBoardedDoor||!isMetroSave(save,this.service))return false
+    const routes=savedCorridor(save,this.service)!
     if(save.mappedCentral&&!this.validMappedPose(save.person,this.mappedWalks.get(save.station)))return false
     if(save.eastAccess&&(!this.eastern||save.eastAccess.asset!==this.eastern.pack||
        save.direction!==save.eastAccess.deck||!this.eastern.supports(save.eastAccess.entrance,save.direction)))return false

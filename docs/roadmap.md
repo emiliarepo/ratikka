@@ -6,7 +6,7 @@ Updated 20 December 2026 against [2.0.1](../CHANGELOG.md). See [known issues](is
 
 **Western Metro and accessible journeys.** Verify the Kivenlahti bake and connect the new stations, including lift-only entrances. Keep the current bake safeguards. Further bake optimization is deferred. After the current [iPhone startup investigation](issues.md#visual-and-platform-work), leave performance work for the owner's separate follow-up.
 
-**Eastern Metro in parallel.** Extend M1 from Itäkeskus via Puotila and Rastila to Vuosaari and M2 via Myllypuro and Kontula to Mellunmäki. Check both branch patterns against the timetable and plan step-free street access from the first station onward. Repeat the [local through journeys](metro-east-through.md) on regional terrain and verify changes between the branches at Itäkeskus.
+**Eastern Metro.** Both branches run together on the [local regional candidate](metro-east-through.md). Verify complete street-to-train walks and returns for each door, side-street views, dark M2 interiors and remaining photo gaps before opening the extension.
 
 **Kivenlahti map bake.** Keep the candidate in a persistent isolated directory under `.local/`. Continue station modelling and visual checks during the guarded bake. Retain the working Matinkylä and public cities for comparison. Check seams and network integrity, then sample ordinary neighbourhoods and replay western lift journeys and Lines 6 and 9 before publication.
 

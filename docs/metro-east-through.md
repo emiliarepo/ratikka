@@ -1,31 +1,56 @@
-# Eastern Metro through journeys on geometry20
+# Both eastern Metro branches on the regional city
 
-The local client can run either Tapiola–Vuosaari or Tapiola–Mellunmäki. Each
-uses the existing 16-station trunk and adds three stations. Choose one corridor
-per page. The two branches do not run concurrently, so a change between M1
-and M2 at Itäkeskus still needs a combined network.
+The loopback selector runs M1 to Vuosaari and M2 to Mellunmäki at the
+same time. The shared timetable has 22 stations from Tapiola or 30 with
+the complete western extension. Walkers can take the next train from
+either branch at a shared stop.
 
 ## Reproduce
 
-Use the pinned geometry20 archive in `.local/geometry20`. Copy the existing
-`vuosaari.json`, `mellunmaki.json` and Mellunmäki `ground/` supplement into
-`.local/`, or symlink them. The [M1](metro-vuosaari.md) and
-[M2](metro-mellunmaki.md) notes describe the source files and compiler
-commands. Use the M1 file with surroundings. The M2 ground directory needs
-its own horizon, manifest and 48 additional cells.
+Use the read-only compact candidate. Its city/city.json SHA-256 is
+`6b5df094c907f405d2bf5bf4c29225c9fbc599d4e13f5ab346c726d5a14ac780`.
+The QA server mounts its `city/`, `trunk/`, `vuosaari.json`,
+`mellunmaki.json`, `matinkyla.json` and `kivenlahti.json` at the site root.
+The four supplements are siblings of the two directories.
 
 ```sh
+candidate=/Users/emialis/.t3/worktrees/ratikka/t3-f7b6b359-15e6cb008c255c9b/.local/regional
 npm run build
-VUOSAARI_FILE=.local/vuosaari.json node --test tests/metro-{east-through,vuosaari,mellunmaki}.test.mjs
-.venv/bin/python -m qa.metro_east_through
-.venv/bin/python -m qa.metro_east_through --serve
+fixtures=$(mktemp -d)
+ln -s "$candidate/trunk" "$fixtures/geometry20"
+for name in vuosaari mellunmaki matinkyla kivenlahti; do
+  ln -s "$candidate/$name.json" "$fixtures/$name.json"
+done
+METRO_LOCAL="$fixtures" node --test tests/metro-east-through.test.mjs
+.venv/bin/python -m qa.metro_east_through --candidate "$candidate"
+.venv/bin/python -m qa.metro_east_through --candidate "$candidate" --west kivenlahti
+.venv/bin/python -m qa.metro_east_through --candidate "$candidate" --west kivenlahti --audit .local/bridge
+.venv/bin/python -m qa.metro_east_through --candidate "$candidate" --serve
 ```
 
-The last command prints two loopback URLs. Select Ride or Drive, choose the
-line and swap directions. Compare the map endpoints with the station list.
-Continue uses a separate slot for each branch. The QA loader checks the
-archived manifest and supplement hashes. Leave the regular selector,
-published city and western overlay unchanged.
+Open the printed URL, choose Ride or Drive, then switch between M1 and M2
+and reverse each direction. Add `--west matinkyla` or `--west kivenlahti`
+to extend the route. The eastern pair uses `session-east-both`. Western
+QA keeps its existing checkpoint quarantine. The tests check in-memory
+restore with either configuration and cold Continue without the western flag.
+
+## Composition
+
+`combinedEasternTracks(base, vuosaariBytes, mellunmakiBytes)` in
+`src/metro/east-extension.ts` takes the archived trunk plus two ArrayBuffers.
+For western service pass `{...trunk, ...await westernTracks(trunk, inner, outer)}`
+as the base. The result exposes both source branches and a `tracks` object.
+Build the static trunk scene with the original trunk, then apply
+`Object.assign(trunk, tracks)` before constructing the timetable. Keep the
+original object so the archived access proof survives. Use
+`service.forLine('M1')` or `service.forLine('M2')` to get a direction pair.
+The latter also owns the Tapiola pocket.
+
+The regional client hydrates the selected city's tiles and calls
+`fitEastTile` once with archived access before applying street fits.
+The uncorrected regional input disagrees with the trench at 36_-23,
+37_-23 and 37_-24 and the aperture at 38_-25. Only the compact candidate
+is enabled. Do not mount archived tile bytes as city terrain.
 
 ## Junction and timetable
 
@@ -64,8 +89,14 @@ contain the dated drawings, transfer evidence and photo references.
 Some Commons photo downloads were rate limited. The shared wiring reuses
 the station models and leaves their measurement gaps open.
 
-Vuosaari uses the local ground mesh and entrance aprons. Mellunmäki uses
-registered doors and extra cells with a matching horizon. Recheck both
-against regional terrain, including tunnel mouths, bridge ends, clearance,
-station shells and the full street-to-train round trips at each entrance.
-The archive lacks optional vehicle-mark artwork.
+The regional audit loads all nine guarded cells from the city, checks
+pavement and contact on both sides of 15 thresholds, and steps Line 12
+for five frames per direction and rate. It captures the bridge approaches
+and the omitted sea cell 47_-22 in both directions from the cab and
+saloon. The rail deck replaces the generic crossing w466088453. The
+parallel road and footbridge stay in place. Pier spacing is approximate.
+The audit checks that the sea tile is never requested.
+
+Full walks between each street and train, side-street views and the
+remaining station photo gaps still need review. The optional vehicle
+mark is absent from the compact city.

@@ -1036,3 +1036,21 @@ directions at both rates. The M2 ground extension needed its own horizon
 to avoid a WebGL texture error. Each branch runs separately. Regional
 terrain, street round trips and transfers between branches remain open.
 No change to the public edition.
+
+## 2026-12-20 — Eastern Metro on the compact regional city
+
+Both branches now run in one local selector. The 3,838 dated workings
+include 876 Tapiola returns and 87 westbound M1 trips from Mellunmäki.
+The [regional checks](metro-east-through.md) cover changes in both
+directions between M1 and M2 at Itäkeskus and restoration on each route.
+The tests passed at 15 and 60 Hz with 19 calls per branch from Tapiola.
+With Kivenlahti attached, M1 made 27 calls and M2 retained 19.
+
+The regional client hydrates the city's own nine guarded tiles before the
+archived access fit. The raw regional build disagreed with four Itäkeskus
+sources. The compact candidate passed the same checks. Cleared turf from
+the rail approaches and removed the duplicate paved deck across the
+missing 47_-22 sea cell. Cab and saloon views cover both directions.
+Checked 15 thresholds, 13 lift banks, 10 boarding and alighting cases
+and short Line 12 controls. Complete walks through each station and some
+photo evidence remain open. No public release or city bake changed.
