@@ -4,17 +4,29 @@ import {signPanels} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {exitBoard,hallStrip,liftPair,stationName} from '../stations/wayfinding.js'
 import {suspendedClock} from '../west/clock.js'
-import {apronEnd,apronHeight,apronWidth,entrance,halfWidth,bank,floors,hall,lower,platform,readers,upper,opening,underpass} from './plan.js'
+import {apronEnd,apronHeight,apronWidth,entrance,halfWidth,bank,cars,floors,hall,lower,platform,readers,upper,opening,underpass} from './plan.js'
 
 const roof=4.19,dark=0x25282c,steel=0x969da0,light=0xfffaeb,concrete=0xd4cfc5
 
 export function kaitaaView(quality:'light'|'high',closed=false){
   const group=new Group(),solid=new Batch(p=>p),glass=new Batch(p=>p)
-  const signs=signPanels<'lift'|'A'|'WC'|'exit'>((c,plate,h)=>{
+  const signs=signPanels<'lift'|'A'|'WC'|'exit'|'stairs'|'tracks'>((c,plate,h)=>{
     if(plate==='lift')liftPair(c,h,'Kaitaa','Kaitans')
-    else if(plate==='exit'){
+    else if(plate==='tracks'){
+      c.fillStyle='#174984'
+      c.fillRect(0,0,1024,h)
+      c.fillStyle='white'
+      c.textAlign='center'
+      c.font='bold '+h*.41+'px sans-serif'
+      c.fillText('←  Helsinki',256,h*.47,470)
+      c.fillText('Kivenlahti  →',768,h*.47,470)
+      c.font=h*.37+'px sans-serif'
+      c.fillText('Helsingfors',256,h*.89,470)
+      c.fillText('Stensvik',768,h*.89,470)
+    }
+    else if(plate==='exit'||plate==='stairs'){
       stationName(c,0,h/2,'Kaitaa','Kaitans')
-      exitBoard(c,h/2,h/2,['A','Kaitaantie','Kaitansvägen'],'←',0,1024,h/2,true)
+      exitBoard(c,h/2,h/2,['A','Kaitaantie','Kaitansvägen'],'↑',0,1024,h/2,plate==='stairs'?'escalator':true)
     }
     else if(plate==='A')hallStrip(c,0,h,'Kaitaa','Kaitans','A',{lift:true})
     else{
@@ -62,15 +74,20 @@ export function kaitaaView(quality:'light'|'high',closed=false){
   solid.box((underpass+shaftEnd)/2,platform+3.45,centre,shaftEnd-underpass,.05,3.8,dark)
   solid.box(shaftEnd,platform+3.5,centre,.12,3.1,3.8,concrete)
   solid.box(foot,platform+3.16,centre,.15,3.44,3.8,dark)
-  signs.face([foot-.09,platform+3.23,-.97],[foot-.09,platform+3.23,2.67],.88,'exit')
+  signs.face([foot-.09,platform+3.23,-.97],[foot-.09,platform+3.23,2.67],.88,'stairs')
   solid.box(-.07,platform+3.16,-3.375,.15,1.03,4.65,dark)
-  signs.face([-.16,platform+3.23,-5.56],[-.16,platform+3.23,-1.19],.88,'lift')
+  signs.face([-.16,platform+3.23,-5.56],[-.16,platform+3.23,-1.19],.88,'exit')
+  signs.face([.02,platform+3.23,-1.19],[.02,platform+3.23,-5.56],.88,'tracks')
   // Opposite faces of the same two through cars. The shared lift supplies the sills.
   for(const [x,y,side] of [[lower,platform,-1],[upper,hall,1]]){
     solid.box(x,y+2.45,-3.375,.15,roof-2.45,4.65,dark)
     solid.box(x,y,-3.4,.15,2.45,.18,steel)
+    for(const v of cars){
+      for(const edge of [-1,1])solid.box(x+side*.096,y,v+edge*.99,.044,2.45,.07,dark)
+      solid.box(x+side*.13,y+2.66,v,.04,.055,1.9,light)
+    }
     solid.box(x+side*.19,y+2.81,-3.375,.08,.55,4.4,dark)
-    signs.face([x+side*.24,y+2.81,-3.375+side*2.2],[x+side*.24,y+2.81,-3.375-side*2.2],.55,'lift')
+    signs.face([x+side*.24,y+2.81,-3.375+side*2.2],[x+side*.24,y+2.81,-3.375-side*2.2],.55,side<0?'exit':'lift')
     for(let i=0;i<5;i++){
       const u=x+side*(1.2+i*1.9)
       solid.box(u,y+roof-.09,-3.375,.13,.06,4.57,light)
@@ -117,16 +134,23 @@ export function kaitaaView(quality:'light'|'high',closed=false){
   }
   solid.quad(door(0,-halfWidth,2.55),door(0,halfWidth,2.55),
     door(0,halfWidth,roof),door(0,-halfWidth,roof),dark)
+  const panel=(a:number,b:number,y:number,h:number,d:number,color:number)=>
+    solid.quad(door(d,a,y),door(d,b,y),door(d,b,y+h),door(d,a,y+h),color)
+  signs.face(door(.055,halfWidth,2.59),door(.055,-halfWidth,2.59),.57,'A')
+  for(const s of [-1,1]){
+    panel(s*halfWidth,s*apronWidth,0,.15,.025,dark)
+    panel(s*(apronWidth-.06),s*apronWidth,0,3.22,.025,dark)
+    for(const y of [.94,1.03,1.51])panel(s*halfWidth,s*apronWidth,y,.025,.025,light)
+  }
   if(closed){
-    const panel=(a:number,b:number,y:number,h:number,d:number,color:number)=>
-      solid.quad(door(d,a,y),door(d,b,y),door(d,b,y+h),door(d,a,y+h),color)
     panel(-halfWidth,halfWidth,0,2.55,0,0x80969e)
     panel(-.04,.04,0,2.55,-.02,dark)
     for(const y of [.94,1.03,1.51])panel(-halfWidth,halfWidth,y,.03,-.03,light)
   }
-  for(const [a,b] of [[0,5.305],[5.305,apronEnd]]){
-    const edge=(d:number,l:number)=>door(d,l,apronHeight(d)-hall)
-    solid.quad(edge(a,-apronWidth),edge(a,apronWidth),edge(b,apronWidth),edge(b,-apronWidth),0x999995)
+  const edge=(d:number,l:number,h=0)=>door(d,l,apronHeight(d)-hall+h)
+  solid.quad(edge(0,-apronWidth),edge(0,apronWidth),edge(apronEnd,apronWidth),edge(apronEnd,-apronWidth),0x999995)
+  for(const l of [-apronWidth,apronWidth]){
+    solid.quad(edge(0,l),edge(apronEnd,l),edge(apronEnd,l,-.2),edge(0,l,-.2),concrete)
   }
   glass.quad(door(0,-3,3.37),door(0,3,3.37),door(2.4,3,3.37),door(2.4,-3,3.37),0x7698ac)
   for(let l=-3;l<=3;l++){
@@ -142,7 +166,8 @@ export function kaitaaView(quality:'light'|'high',closed=false){
     solid.box(36,hall+1,(a+b)/2,.08,.08,b-a,steel)
   }
   solid.box(36,hall+2.55,-11.825,.19,.78,6.05,dark)
-  signs.face([35.89,hall+2.59,-14.58],[35.89,hall+2.59,-9.07],.69,'A')
+  signs.face([35.89,hall+2.59,-14.58],[35.89,hall+2.59,-9.07],.69,'exit')
+  signs.face([36.11,hall+2.59,-9.07],[36.11,hall+2.59,-14.58],.69,'A')
   solid.box(36,hall+.005,-11.925,2.15,.005,3.2,0x5c5b5b)
   for(let x=26;x<=34;x+=2){
     solid.box(x,hall+roof-.14,-6.1,.12,.08,17.35,light)
