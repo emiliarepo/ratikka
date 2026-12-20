@@ -733,13 +733,22 @@ The public selector, city and shared controls are unchanged.
 
 The landing sill and cabin floor overlapped at the same height over an
 87 mm strip. The metal top now sits 8 mm above the floor. Walking heights
-and door motion stay unchanged. Run the lift sill test in
-`tests/metro-tapiola-public.test.mjs` after building to check all 23 stops
-on ten cars. With geometry20 loaded, all 23 sampled thresholds were clear.
+and door motion stay unchanged. The original test covered 23 stops on ten
+Tapiola cars. With geometry20 loaded, all 23 sampled thresholds were clear.
 In isolated SwiftShader views, reversing cabin draw order at seven camera
 positions per car changed 1,010 red-channel samples before and seven after
 from inside, and 130 before and zero after from outside. This check covers
 vertical cars built by createLiftCar. Inclined lifts use separate meshes.
+
+The reported door-side flicker reproduced with the old flush sill. Reversing
+cabin draw order in SwiftShader changed pixels in the overlap at Helmakuja
+and Gyldénintie. With the existing 8 mm rise, the centre strip stayed stable
+at all 21 lateral eye positions per car. These were isolated upper landing
+views, not full station walkthroughs.
+
+After building, run `node --test tests/metro-lift-sills.test.mjs`. It checks
+the exposed cabin floor, the overlap and the outer sill on the installed
+vertical lifts at all 23 Tapiola stops and four Lauttasaari stops.
 
 ### Tapiola AINOA · local public-city orbit repair
 
