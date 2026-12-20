@@ -189,17 +189,14 @@ export function createLiftCar(spec:CarSpec){
     },
     interaction(at,apply){
       const r=state(),f=levelAt(at[1])
-      if(onCar(at)){
-        if(r.phase!=='ready')return {hint:r.phase==='travelling'?'Lift moving':'Lift doors'}
-        if(Math.abs(at[0]-cx)>width-body||Math.abs(at[2]-cz)>depth-.28)return {hint:'Step inside the lift'}
-        const alternate=middle&&at[0]<cx-.25
-        const stops=landings.map((_,i)=>i).filter(i=>landings[i]!==r.y)
-        const to=stops[alternate?1:0],other=stops[alternate?0:1]
-        const hint=middle?(alternate?'Centre':'By the panel')+' · '+destinations[other]:spec.hint
-        return {label:destinations[to],hint,handled:apply?request(landings[to]):undefined}
+      if(inPlan(at)&&onCar(at)){
+        const direct=r.level===0?1:0
+        // Preserve the panel-side E shortcut while exposing both choices everywhere.
+        const to=middle&&at[0]<cx-.25?(r.level===2?1:2):direct
+        return motion.cabin(destinations,to,apply)
       }
       if(f===undefined||Math.abs(at[0]-cx)>.77||cmp(at,f)<0||cmp(at,f)>1.18)return
-      if(r.phase!=='ready')return {hint:'Lift · wait for doors'}
+      if(r.phase!=='ready')return {hint:'Wait for the lift doors to open · '+destinations[r.target]}
       const target=landingAt(at[1])!
       if(r.y===target)return {hint:'Lift · enter the cabin'}
       return {label:'Call lift',hint:spec.hint,handled:apply?request(target):undefined}
