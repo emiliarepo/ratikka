@@ -27,10 +27,12 @@ if __package__:
     from .package_site import metro_source_digest
     from .city_release import sha, inventory, verify_release, require
     from .city_release_v2 import verify_v2
+    from . import city_release_v3 as v3
 else:
     from package_site import metro_source_digest
     from city_release import sha, inventory, verify_release, require
     from city_release_v2 import verify_v2
+    import city_release_v3 as v3
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -113,9 +115,25 @@ def upload_city(city, release, revision, config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--upload', metavar='SHA256', help='Stage exactly this prepared snapshot in R2')
-    parser.add_argument("--prepared-v2", type=Path, help="Pre-qualified local V2 folder containing city/ and release.json")
+    prepared = parser.add_mutually_exclusive_group()
+    prepared.add_argument("--prepared-v3", type=Path, help="Verify a local regional stage offline")
+    prepared.add_argument("--prepared-v2", type=Path, help="Pre-qualified local V2 folder containing city/ and release.json")
     parser.add_argument("--approval-receipt", help="Exact independently verified external approval receipt SHA for the V2 companion")
     args = parser.parse_args()
+    if args.prepared_v3 is not None:
+        require(args.upload is None and args.approval_receipt is None, "Regional preflight is offline only")
+        stage = args.prepared_v3
+        city = stage / 'city'
+        marker = stage / 'release.json'
+        require(stage.is_dir() and city.is_dir() and marker.is_file() and
+                not any(p.is_symlink() for p in (stage, city, marker)), "Unsafe prepared V3 paths")
+        release = marker.read_bytes()
+        revision = sha(release)
+        require(release == v3.marker(json.loads(inventory(city))), "Prepared V3 file inventory is not exact")
+        v3.verify_v3(lambda n: release if n == 'release.json' else (city / n).read_bytes(),
+                     revision, deep=True, expected_app=v3.PRODUCER)
+        print(f"Local V3 only: {revision} (no R2 action)")
+        return
     if args.prepared_v2 is not None:
         # Never route a V2 build through the historic raw staging directory.
         # Entries must be regular local files, verified before any key read.

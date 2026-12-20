@@ -14,7 +14,7 @@ function tile(path:string){
   return {data,obj}
 }
 
-const [source,packed]=process.argv.slice(2)
+const [source,packed,mode]=process.argv.slice(2)
 assert.ok(source&&packed,'Pass compiler and packaged tile directories')
 const files=readdirSync(source).filter(name=>name.endsWith('.rc')).sort()
 assert.ok(files.length)
@@ -24,6 +24,15 @@ for(const name of files){
   const src=tile(join(source,name)),dest=tile(join(packed,name))
   bytes+=src.data.length
   compact+=dest.data.length
+  if(mode==='--compact-source'){
+    assert.deepEqual(src.data,dest.data,name)
+    assert.equal(dest.obj.h,undefined,name)
+    const result=hydrate(dest.obj)
+    assert.equal(result.key+'.rc',name)
+    assert.equal(result.h.length,193*193,name)
+    samples+=result.h.length
+    continue
+  }
   const {h,...old}=src.obj,{hPlanes,...rest}=dest.obj
   assert.ok(typeof h==='string'&&typeof hPlanes==='string',name)
   assert.deepEqual(rest,old,name)
