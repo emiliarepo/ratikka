@@ -1,11 +1,13 @@
 import {Group} from 'three'
+import type {StreetPortal} from '../access/street-portal.js'
 import {orientedLift} from '../access/lift-car.js'
 import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import type {MappedStationWalk} from '../journey.js'
 import type {Point,Station} from '../stations/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {kaitaaView} from './view.js'
-import {bank,cars,depth,floors,hall,liftU,opening,platform,readers} from './plan.js'
+import {apronHeight,besideDoor,entrance,halfWidth,normalU,normalV,pavement,
+  bank,cars,depth,floors,hall,liftU,opening,platform,readers,underpass} from './plan.js'
 
 export function kaitaaAccess(station:Station,quality:'light'|'high'){
   if(station.id!=='2000108')throw Error('Expected Kaitaa')
@@ -29,24 +31,32 @@ export function kaitaaAccess(station:Station,quality:'light'|'high'){
   })
   const group=new Group()
   group.add(view.group,...lifts.map(l=>l.group))
-  const {run,rise,centre}=bank
+  const {run,rise,centre,foot,head}=bank
   function belt(u:number,v:number,y:number){
     const direction=v<centre?-1:1
-    if(u<0||u>run||Math.abs(v-centre-direction*.9)>.49)return
-    const height=platform+escalatorHeight(u,run,rise)
+    if(u<foot||u>head||Math.abs(v-centre-direction*.9)>.49)return
+    const height=platform+escalatorHeight(u-foot,run,rise)
     if(Math.abs(y-height)<.18)return {height,speed:direction*escalatorSpeed(run,rise)}
   }
   const contains=([x,,z]:Point)=>{
     const [u,v]=plan(x,z)
-    return u>-.55&&u<42&&v> -15.4&&v<2.8
+    return u>-.55&&u<42&&v> -15.4&&v<2.8||
+      u>foot-.55&&u<=-.55&&Math.abs(v-centre)<2.15
   }
   const walk:MappedStationWalk={contains,contact:hallContact(lifts,contains,'Kaitaa · A · Kaitaantie',
     (from,x,z)=>{
       const [u,v]=plan(x,z),y=from[1]
       const lane=belt(u,v,y)
       if(lane)return lane.height
-      if(u<=0&&u>=-6&&Math.abs(v)<span/2-.4&&Math.abs(y-platform)<.15)return platform
+      if(u<=0&&u>=foot-2&&Math.abs(v)<span/2-.4&&Math.abs(y-platform)<.15){
+        if(u>-.25&&(v<opening.left+.25||v>opening.right-.25))return
+        if(u>=foot&&u<underpass+.25&&Math.abs(v-centre)<2.15)return
+        return platform
+      }
+      const outside=pavement(u,v,y)
+      if(outside!==undefined)return outside
       if(Math.abs(y-hall)<.15){
+        if(besideDoor(u,v))return
         if(Math.abs(u-29)<.34&&readers.some(r=>Math.abs(v-r)<.35))return
         if(Math.abs(u-36)<.31&&((v< -13.29)||(v> -10.56&&v< -8.49)))return
         if(v< -14.46&&Math.abs(u-30)<1.02)return
@@ -57,6 +67,26 @@ export function kaitaaAccess(station:Station,quality:'light'|'high'){
       const lane=belt(...plan(x,z),y)
       if(lane)return {x:dx*lane.speed,z:dz*lane.speed}
     })}
-  return {group,walk,opening,world,update:view.update,
-    dispose(){group.removeFromParent();view.dispose();for(const lift of lifts)lift.dispose()}}
+  function dispose(){group.removeFromParent();view.dispose();for(const lift of lifts)lift.dispose()}
+  function streetPoint(d:number,lateral=0){
+    const [u,v]=entrance(d,lateral)
+    return world(u,apronHeight(d),v)
+  }
+  function portal(surfaceKey:string):StreetPortal{
+    const outward=Math.atan2(dx*normalU-dz*normalV,-dz*normalU-dx*normalV)
+    return {station:station.id,label:'A',entrance:'n10130123192',streetName:'Kaitaantie 14',
+      roomName:'Kaitaa · A',surfaceKey,group,contact:walk.contact,contains,update:view.update,dispose,
+      threshold:{point:streetPoint(0),outward,halfWidth},streetStart:streetPoint(5.305,-.103),
+      streetStartBearing:outward+Math.PI,terrainCut:()=>'',
+      streetSurface(x,z,y){
+        const floor=pavement(...plan(x,z),y)
+        if(floor!==undefined)return {x,y:floor,z,blocked:false,kind:'metro-access'}
+      },
+      streetMove(from,x,z){
+        const [u,v]=plan(x,z)
+        if(Math.abs(from[1]-hall)<.35&&besideDoor(u,v))return false
+        return pavement(u,v,from[1])
+      }}
+  }
+  return {group,walk,opening,world,streetPoint,portal,update:view.update,dispose}
 }
