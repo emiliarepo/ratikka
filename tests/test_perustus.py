@@ -168,13 +168,12 @@ def test_uphill_bank_does_not_hide_unsupported_street_edge():
     assert fit(city, f, b, origin) == 0
 
 
-def test_extruded_home_follows_downhill_wall_between_corners():
+def extrusion_fixture():
     from collections import defaultdict
     from compiler.objects import Buildings
 
     city,f,_,_ = fixture(5.)
     f.p = dict(building='house',high=8)
-    city.land.h[4,9] = 2.8
     model = Buildings.__new__(Buildings)
     model.city,model.colour = city,{}
     model.by_tile,model.skyline = defaultdict(list),defaultdict(list)
@@ -183,6 +182,13 @@ def test_extruded_home_follows_downhill_wall_between_corners():
         model.add(f,None)
         return next(iter(model.by_tile.values()))[-1]
 
+    return model,f,pack
+
+
+def test_extruded_home_follows_downhill_wall_between_corners():
+    model,f,pack = extrusion_fixture()
+    city = model.city
+    city.land.h[4,9] = 2.8
     home = pack()
     assert home['base']==5 and home['top']==13
     assert decode(home)[:,:,1].min()==272
@@ -213,3 +219,38 @@ def test_extruded_home_follows_downhill_wall_between_corners():
     city.land.h[4,9] = 2.8
     city.land.in_water = lambda p: np.ones(len(p),bool)
     assert pack()==control
+
+
+def test_buried_uphill_door_leaves_downhill_extrusion_supported():
+    model,f,pack_home = extrusion_fixture()
+    city = model.city
+    z,x = np.indices(city.land.h.shape)
+    city.land.h[:] = 5 - np.maximum(0, 2.2-.44*abs(x-9)-.4*abs(z-4))
+    city.land.height = lambda p: city.land.h[(p[:,1]-Z0).astype(int),(p[:,0]-X0).astype(int)]
+    terrain = city.land.h.copy()
+
+    def pack(*nodes):
+        city.nodes = Layer(nodes)
+        return pack_home()
+
+    supported = pack()
+    assert supported['base']==5 and supported['top']==13
+    assert decode(supported)[:,:,1].min()==272
+    uphill = Feature('up',sh.Point(X0+9,Z0+12),dict(entrance='main'))
+    assert decode(pack(uphill))[:,:,1].min()==272
+    assert pack(uphill)==supported
+    assert np.array_equal(city.land.h,terrain)
+
+    downhill = Feature('down',sh.Point(X0+5,Z0+4),dict(entrance='yes'))
+    blocked = pack(downhill)
+    assert decode(blocked)[:,:,1].min()==340
+    assert pack(uphill,downhill)==blocked
+    assert pack(Feature('corner',sh.Point(X0+4,Z0+4),dict(entrance='main')))==blocked
+    f.p['min_height'] = 2
+    assert pack(uphill)==blocked
+    del f.p['min_height']
+    assert pack(Feature('inside',sh.Point(X0+9,Z0+8),dict(entrance='yes')))==blocked
+    assert pack(Feature('garage',uphill.g,dict(entrance='garage')))==blocked
+    city.ways = Layer([Feature('passage',sh.LineString([(X0+9,Z0),(X0+9,Z0+16)]),
+                               dict(highway='footway',tunnel='building_passage'))])
+    assert pack(uphill)==blocked
