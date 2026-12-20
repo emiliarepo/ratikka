@@ -2,12 +2,13 @@ import {CanvasTexture,Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtil
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {hallStrip,liftPair} from '../stations/wayfinding.js'
-import {westBanks,westLevels,westLifts,westMouths,westWorld} from './west.js'
+import {westBanks,westEdge,westLevels,westLifts,westMouths,westWorld} from './west.js'
 
 type Plan=[number,number]
 const tiles=[0x243246,0x476879,0x839fa1,0x32465a,0x6a7285,0xa0ad7b,0x304559,0x517d88]
 
-export function createMatinkylaWest(quality:'light'|'high'){
+export function createMatinkylaWest(quality:'light'|'high',live=false){
+  const floors:{y:number;plan:Plan[];open:number[]}[]=[]
   const group=new Group(),batch=new Batch(p=>p)
   group.position.set(...westWorld([0,0,0]))
   group.rotation.y=-7*Math.PI/8
@@ -40,6 +41,7 @@ export function createMatinkylaWest(quality:'light'|'high'){
   }
   // The omitted edges are open to an adjacent room, shaft or street.
   function room(y:number,plan:Plan[],open:number[],stripes:number[]=[]){
+    floors.push({y,plan,open})
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
     for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
       batch.quad(at(a),at(b),at(c),at(c),0xd6cfc3)
@@ -53,9 +55,8 @@ export function createMatinkylaWest(quality:'light'|'high'){
     }
   }
   // Meet the tapered island's actual west edge, including the skew across its width.
-  const island=(v:number)=>1.69810+(v+7.85229)*(2.89446-1.69810)/(7.37311+7.85229)
-  room(platform,[[island(-5.84),-5.84],[6.16,-5.84],[6.16,-.24],[27.2,-.24],[27.2,.16],
-    [27.2,5.12],[island(5.12),5.12]],[1,4,6])
+  room(platform,[[westEdge(-5.84),-5.84],[6.16,-5.84],[6.16,-.24],[27.2,-.24],[27.2,.16],
+    [27.2,5.12],[westEdge(5.12),5.12]],[1,4,6])
   room(turn,[[27.94,-5.84],[37.6,-5.84],[37.6,21.39],[39.09,21.39],[39.09,26.99],
     [32.4,26.99],[32.4,-.24],[27.94,-.24]],[3,7])
   room(hall,[[29.5,.16],[36,.16],[36,7.8],[70,17.1],[70,21.14],[80.4,21.14],
@@ -128,7 +129,7 @@ export function createMatinkylaWest(quality:'light'|'high'){
     const count=Math.ceil(run/.27)
     for(let j=0;j<count;j++){
       const section=(k:number,side:number,h=0):Point=>[from+run*k/count,
-        low+escalatorHeight(run*k/count,run,rise)+h,v+side*2.8]
+        low+escalatorHeight(run*k/count,run,rise)+h,v+side*(i===0&&side===1?2.78:2.8)]
       const tint=new Color(0xffaf63).lerp(new Color(0x9a417e),j/count).getHex()
       for(const side of [-1,1]){
         wall(section(j,side),section(j+1,side),roof,i===0?tint:tiles[j%tiles.length])
@@ -139,7 +140,6 @@ export function createMatinkylaWest(quality:'light'|'high'){
     return bank
   })
   const cars=westLifts.map((pair,i)=>pair.map(({u,v})=>{
-    const car=new Group(),cab=new Batch(p=>p)
     const low=i?hall:platform,high=i?street:hall
     const left=i?102.8:27.2,right=i?105.1:29.5
     for(const side of [-1,1]){
@@ -152,6 +152,8 @@ export function createMatinkylaWest(quality:'light'|'high'){
     }
     wall([left,low+roof,v-1.14],[left,low+roof,v+1.14],high-low,0x545e68)
     wall([right,low,v-1.14],[right,low,v+1.14],high-low,0x545e68)
+    if(live)return
+    const car=new Group(),cab=new Batch(p=>p)
     cab.box(0,-.09,0,2.3,.09,2.24,0x9fa7a9)
     cab.box(0,2.36,0,2.3,.09,2.24,0xfffdf4)
     for(const sign of [-1,1])cab.box(0,0,sign*1.09,2.3,2.36,.05,0xb6bfc2)
@@ -161,7 +163,7 @@ export function createMatinkylaWest(quality:'light'|'high'){
     return {dispose,move(y:number){car.position.y=Math.max(low,Math.min(high,y))}}
   }))
   const release=batch.finish(group)
-  return {group,moveLift(bank:0|1,index:0|1,y:number){cars[bank][index].move(y)},
+  return {group,floors,moveLift(bank:0|1,index:0|1,y:number){cars[bank][index]?.move(y)},
     update(seconds:number){for(const b of banks)b.update(seconds)},
-    dispose(){group.removeFromParent();release();for(const releaseSign of signs)releaseSign();for(const b of banks)b.dispose();for(const car of cars.flat())car.dispose()}}
+    dispose(){group.removeFromParent();release();for(const releaseSign of signs)releaseSign();for(const b of banks)b.dispose();for(const car of cars.flat())car?.dispose()}}
 }

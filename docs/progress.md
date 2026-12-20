@@ -569,3 +569,9 @@ A local replay applied terrain differences to the packed Matinkylä map using si
 Connected the western island end to two working lifts, three escalators and the A/B street doors on the pinned expanded terrain. [Replay instructions and measured thresholds](metro-west-access.md#walk-the-local-ab-link). The first keyboard replay exposed a blocked boarding action after re-entering from Explore. The local room now returns to the through timetable while public street receivers retain their own controls.
 
 On Metal-backed Chromium, 15 and 60 Hz input replays stepped off westbound, crossed each street threshold both ways, rode one lift down and the other up, and boarded eastbound in the saloon. The separate through-service check retained one M1 from Tapiola to Matinkylä. No bake, public activation or deployment. The model still needs independent landing measurements, plaza and façade work, and reverse cab inspections.
+
+### Matinkylä D/E · expanded loopback only
+
+Connected the western island screen, three banks, both lift pairs and the two fitted street approaches to the local through service. The [D/E replay](metro-matinkyla-west.md#walk-the-local-de-link) passed at 15 and 60 Hz input steps in Chromium on Apple M1 Max Metal. Each run alighted westbound, crossed both doors into Explore and back, rode all four cars and boarded an eastbound train in the saloon. The Urheilupuisto A/B replay also passed at 60 Hz.
+
+Eight Matinkylä checks passed with matin-fixed21. The grass and trees near the street doors need comparison with exterior references. Landing heights remain estimates. No bake or public activation.

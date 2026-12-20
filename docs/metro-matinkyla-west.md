@@ -1,6 +1,6 @@
 # Matinkylä west walk
 
-Local station module for the [mapped D/E paths](metro-matinkyla-access.md), 20 December 2026. The facade fit is local to matin-fixed21. Journey registration and the public edition remain separate.
+Local station module for the [mapped D/E paths](metro-matinkyla-access.md), 20 December 2026. The facade fit is local to matin-fixed21. The expanded loopback journey opens both doors. The public edition is unchanged.
 
 ## Evidence
 
@@ -24,9 +24,22 @@ Use the [rail supplement](metro-matinkyla-track.md) island at −20 m, based on 
 | D | 7896284964, 8.67147 | 846354155 | 7896284963 at −11665.221, 8.68358, 1155.042 |
 | E | 7883434396, 8.50687 | 846354154 | 7899821158 at −11649.058, 8.44538, 1165.468 |
 
-1. Append each `westDoors[].entrance` from [west.ts](../src/metro/matinkyla/west.ts) to station 2000106. Return its paired `point` in the street access lookup. The D threshold lies on the edge of `br11591517`. The straight approaches from D and E to their outside nodes cross the first packed footprint of `bw1206435028` for 4.19 m and 2.39 m respectively. Both outside nodes clear those two footprints. Keep the route active over these final 6.56 and 3.24 m to the first outside nodes. Both points support ordinary asphalt walking. Apply both parts of the local facade fit below before enabling access.
-2. Select `westPassage(station,label)` for the regular PassageWalk. Both exits land at the same island crossway. The island renderer owns the end screen and boarding surfaces. Keep the opening clear between local v −5.84 and +5.12. Mount [createMatinkylaWest](../src/metro/matinkyla/west-view.ts) once per station in world space, call `update(seconds)` and `dispose()`. Suppress generic tunnels along these walks.
-3. For step-free motion use `westRoute(label,[lower,upper])` with indices 0 or 1. Its ordered legs start outside. Vertical legs use metres of rise as path distance and hold x,z fixed. Drive `moveLift(bank,index,sample(s).y)` on the selected cars, bank 0 below the hall and 1 above. The shared single-lift controller cannot drive both cars. Calling, door interlocks and route selection remain integration work.
+## Walk the local D/E link
+
+Start [the local server](metro-matinkyla-track.md#ride-locally) with the pinned terrain and Matinkylä supplement. Select Ride at Tapiola for Monday at 21:45 and take the 21:47 westbound M1 and press E at Matinkylä when the doors open. Walk west along the island through the screen. The warm escalators lead to a right turn, then a left turn to the next bank. Continue west across the striped hall and up the final bank for D straight ahead and E to the left. For step-free access use E to call a car, walk inside and press E again. Cross the diagonal corridor and ticket hall to the second pair. Both doors connect to Explore. Walk back through either opening, descend to the island, use T for the next departure and press E beside an open eastbound door.
+
+[The mapped room](../src/metro/matinkyla/room.ts) shares the rendered floor outlines, the three moving banks and four independent through cars with MetroJourney. It uses free walking so both doors and both lift pairs stay available at the same time. The isolated PassageWalk and westRoute paths remain clearance fixtures. The island opening spans local v −5.84 to +5.12. The crossing planes pass through the outside nodes, beyond 4.19 m and 2.39 m of packed frontage at D and E. The street session keeps the walker's pose and velocity.
+
+After building, replay with the same two local inputs as Urheilupuisto.
+
+```sh
+for hz in 15 60; do
+  .venv/bin/python -m qa.metro_matinkyla_west --local "$METRO_LOCAL" \
+    --matinkyla "$METRO_SUPPLEMENT" --hz "$hz" --output "/tmp/matinkyla-$hz"
+done
+```
+
+The Chromium replay accelerates the timetable and lift clocks, steers by input at the requested simulation step and uses real-time W/S for the street crossings. It returns through both thresholds, rides each car, descends the escalators and boards at a live door. The replay covers the western end of the island. Eastern access, cab inspections, exact landing dimensions and complete exterior references remain open. The packed surroundings show grass and trees near the approaches.
 
 ## Local verification
 
@@ -39,14 +52,14 @@ MATINKYLA_CITY=/Users/emialis/.t3/projects/ratikka/.local/matin-fixed21 node --t
 
 The six original checks passed. PassageWalk ran both directions at 15 and 60 Hz. CPU rays sampled the opposing lanes and all four lift combinations each way every 0.30 m, checking 0.32 m sideways at chest height and overhead to 2.11 m. Ground.move walked a metre out and back from each outside node. These checks cover the module in isolation. They do not prove an integrated street transition or full swept volume.
 
-Rendered the compiled client module in Chromium with SwiftShader, 73° vertical field of view, 400 × 250. Compare local camera positions (u, y, v) at (2.6, −18.4, −3) looking up, (25, −10, −3) looking down, (35, −8.9, 0) looking north, (66, 1.9, 23) and (82, 1.9, 23) facing each other, (109, 10.2, 12) looking north and (112, 10.2, 24) looking east. Lift headers now close the gaps above the openings. The transfer passages still have plain finishes. Cab clearances, both boarding sides, street facades and the shared station shell need an integrated walkthrough.
+Rendered the compiled client module in Chromium with SwiftShader, 73° vertical field of view, 400 × 250. Compare local camera positions (u, y, v) at (2.6, −18.4, −3) looking up, (25, −10, −3) looking down, (35, −8.9, 0) looking north, (66, 1.9, 23) and (82, 1.9, 23) facing each other, (109, 10.2, 12) looking north and (112, 10.2, 24) looking east. Lift headers now close the gaps above the openings. The transfer passages still have plain finishes. The integrated replay above covers westbound alighting and eastbound boarding. Reverse cab views and exterior finishes still need inspection.
 
 ## Local D and E facade fit
 
-Use [west-openings.ts](../src/metro/matinkyla/west-openings.ts) only with the local Matinkylä journey enabled. In the [stage](../src/view/stage.ts) construction of CityView, include that selection in both callback guards. Append `matinkylaWestTerrainCut(x,z,size)` to the station terrain shader, including the no-argument horizon call. Pass the result of the existing tile fits to `await fitMatinkylaWestTile(tile)` once per hydrated tile. CityView uses that result for both rendering and Ground. Mount the west view once as above. No source city files change.
+The [stage](../src/view/stage.ts) enables the [opening fits](../src/metro/matinkyla/west-openings.ts) with the verified local western journey. It applies the terrain cut to near and horizon meshes and fits each hydrated tile after earlier station fits. CityView uses the fitted tile for rendering and ground collision. No source city files change.
 
-The hotel mesh belongs to `-61_5` and the outer frontage to `-61_6`. Both tiles carry both collision outlines. The fit checks the original mesh hashes, keeps the corner between exits and opens only the covered approaches and street room to ordinary walking. Keep PassageWalk in control from the outside nodes through the bank. Free walking stops at the bank and lift shafts. The terrain shader clears the upper flight, both upper cars and the street floor. Ground retains the original heights.
+The hotel mesh belongs to `-61_5` and the outer frontage to `-61_6`. Both tiles carry both collision outlines. The fit checks the original mesh hashes, keeps the corner between exits and opens only the covered approaches and street room to ordinary walking. The mapped room handles free walking from the outside nodes to the escalators and lifts. The terrain shader clears the upper flight, both upper cars and the street floor. Ground retains the original heights.
 
 The [April 2026 reverse view](https://commons.wikimedia.org/wiki/File:Western_entrance_to_Matinkyl%C3%A4_metro_station_in_April_2026.jpg) shows pale paving, striped walls and the sign band facing the lifts. The blue reveals, outer signs, clear widths of 5.60 m and 4.75 m and 2.65 m headroom are estimates. The outer floor edges meet the packed pavement at approximately 8.68 m and 8.46 m. The outer frontage lacks confirmed photographs of each lettered door.
 
-The seventh test above compares rays through both original and fitted building meshes in both directions. It checks the jambs, lintels, corner, swept walking lanes and terrain along both upper lift routes and the escalator. Reproduce the SwiftShader views with the client building and terrain kits on both tiles, 400 × 250 at 73°. In local coordinates look from (122, 10.3, 24) towards (109, 10, 24) for D and from (109.5, 10, 5) towards (109.5, 10, 17) for E. Reverse both views. Check the upper flight between (107, 10.2, 23) and (97, 6.8, 23). These checks exclude shared journey admission, cab and platform integration.
+The seventh test above compares rays through both original and fitted building meshes in both directions. It checks the jambs, lintels, corner, swept walking lanes and terrain along both upper lift routes and the escalator. Reproduce the SwiftShader views with the client building and terrain kits on both tiles, 400 × 250 at 73°. In local coordinates look from (122, 10.3, 24) towards (109, 10, 24) for D and from (109.5, 10, 5) towards (109.5, 10, 17) for E. Reverse both views. Check the upper flight between (107, 10.2, 23) and (97, 6.8, 23). The eighth test checks signed street crossings, the bank divider and closed lift doors in the mapped room.
