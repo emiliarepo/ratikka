@@ -520,6 +520,13 @@ The local bake produced 4,685 tiles. At Postitalo the projected area of tilted w
 
 The first extras run wrote the pedestrian network to the checkout's scratch cache because the walker compiler followed a directory symlink. Stage a copy of the compiler so its default output stays in the temporary tree. Run `.venv/bin/python -m pytest -q tests/test_isolated_extras.py` to check cache isolation on both failure and success.
 
+### Offline Metro neighbourhoods
+
+Run `python -m qa.metro_neighbourhoods CITY --supplement /tmp/matinkyla21.json --west-access /tmp/west-access.json --trunk .local/geometry20/metro.rc` after generating the [western door inventory](metro-west-access.md). Without the inventory, the supplement supplies only platform centres. The audit reads all tiles from CITY. Reference entrances never count as installed. Check `tileCoverageComplete` for the requested rings and `withoutEntrancePoints` for stations checked only at the platform.
+
+The local matin-fixed21 audit checked 19 stations, 49 entrance points and 227 tiles. Only Itäkeskus lacked neighbours. Tiles `39_-23`, `39_-24` and `39_-25` fell outside the manifest. Five buildings need review across Keilaniemi, Hakaniemi and Kalasatama. The city also lacked metro.rc, so the installed Metro check failed independently.
+The first extras run wrote the pedestrian network to the checkout's scratch cache because the walker compiler followed a directory symlink. Stage a copy of the compiler so its default output stays in the temporary tree. Run `.venv/bin/python -m pytest -q tests/test_isolated_extras.py` to check cache isolation on both failure and success.
+
 ## 2026-12-20 — iPhone startup
 
 The owner still saw a crash near 26% after #406. The public site served `869b5f36` at the initial check and `3f7e9046` at the next check. Both have the same client source and city pin. Wireless Safari inspection of the RATIKKA tab showed memory pressure. The exit reason remains unknown.

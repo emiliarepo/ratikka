@@ -1,12 +1,14 @@
 from base64 import b64encode
 import gzip
 import json
+import sys
 
 import numpy as np
+import pytest
 
 from compiler.geo import ORIGIN, T
 from compiler.layout import GRASS, ROAD
-from qa.metro_neighbourhoods import audit, neighbourhood, PLATFORMS
+from qa.metro_neighbourhoods import audit, main, neighbourhood, PLATFORMS
 
 STATION = dict(id='1000104', name='Helsingin yliopisto')
 
@@ -67,3 +69,50 @@ def test_feature_locations_and_shared_border(tmp_path):
     assert rows['plant']['seed'] == 123 and rows['prop']['id'] == 'n1'
     seam = rows['terrain']
     assert (seam['neighbour'], seam['x'], seam['z'], seam['gap']) == ('1_-2', 192, -367, .06)
+
+
+def test_offline_supplement(tmp_path, monkeypatch, capsys):
+    city(tmp_path)
+    trunk = tmp_path/'trunk.rc'
+    (tmp_path/'metro.rc').rename(trunk)
+    supplement = tmp_path/'west.json'
+    corners = [[100, -20, -260], [180, -20, -260], [180, -20, -242], [100, -20, -242]]
+    stations = [dict(id=sid, fi=name, platform=corners, entrances=[]) for sid, name in
+                [('2000106', 'Matinkylä'), ('2000105', 'Niittykumpu'), ('2000104', 'Urheilupuisto')]]
+    supplement.write_text(json.dumps(dict(stations=stations)))
+    args = ['audit', str(tmp_path), '--trunk', str(trunk), '--supplement', str(supplement),
+            '--station', '2000106', '--station', STATION['id']]
+    monkeypatch.setattr(sys, 'argv', args)
+    assert main() == 2
+    report = json.loads(capsys.readouterr().out)
+    assert report['tileCoverageComplete'] and report['checkedTiles'] == 9
+    assert not report['installedMetroComplete'] and not report['complete']
+    assert report['withoutEntrancePoints'] == ['2000106']
+    west, east = report['stations']
+    assert west['platform'] == [140, -251] and west['name'] == 'Matinkylä'
+    assert east['entranceSource'] == 'trunk' and east['checkedEntrances'] == 1
+    assert not east['packed'] and east['entrances'] == 0
+
+    access = tmp_path/'access.json'
+    access.write_text(json.dumps(dict(nodes={'42': dict(xz=[193, -251])},
+                                     routes=[dict(station='2000106', door=42)])))
+    monkeypatch.setattr(sys, 'argv', args + ['--west-access', str(access)])
+    assert main() == 2
+    report = json.loads(capsys.readouterr().out)
+    assert not report['tileCoverageComplete'] and not report['withoutEntrancePoints']
+    assert report['stations'][0]['entranceSource'] == 'west-access'
+    assert report['missingTiles'] == {key: 'outside-manifest' for key in ('2_-1', '2_-2', '2_-3')}
+
+    monkeypatch.setattr(sys, 'argv', ['audit', str(tmp_path), '--station', '2000106'])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2
+
+
+def test_installed_entrances_take_priority(tmp_path):
+    city(tmp_path)
+    trunk = tmp_path/'trunk.rc'
+    pack(trunk, dict(stations=[dict(STATION, entrances=[dict(x=193, z=-251)])]))
+    report = audit(tmp_path, [STATION], trunk=trunk)
+    assert report['complete'] and report['checkedTiles'] == 9
+    assert report['stations'][0]['entranceSource'] == 'installed'
