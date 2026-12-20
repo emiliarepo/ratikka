@@ -21,6 +21,10 @@ export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>voi
   canvas.width=w
   canvas.height=h
   draw(canvas.getContext('2d')!)
+  return stationTexture(canvas)
+}
+
+function stationTexture(canvas:HTMLCanvasElement){
   const map=new CanvasTexture(canvas)
   map.wrapS=map.wrapT=RepeatWrapping
   map.anisotropy=4
@@ -135,7 +139,12 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
     })
     const n=rows.size
     const band=Math.min(192,Math.floor(4096/n))
-    const map=paint(1024,band*n,c=>{
+    const canvas=document.createElement('canvas')
+    const map=stationTexture(canvas)
+    function paintRows(){
+      canvas.width=1024
+      canvas.height=band*n
+      const c=canvas.getContext('2d')!
       for(const {plate,index,height} of rows.values()){
         c.save()
         c.translate(0,(n-index-1)*band)
@@ -146,7 +155,7 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
         draw(c,plate,height)
         c.restore()
       }
-    })
+    }
     const panels=new Batch(p=>p,map)
     for(const {edge,h,index,length} of signs){
       const offset=(index+1/band)/n
@@ -157,7 +166,14 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
         u=end
       }
     }
-    const dispose=panels.finish(group)
+    const dispose=panels.finish(group),mesh=group.children.at(-1)!
+    if(typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches){
+      mesh.onBeforeRender=()=>{
+        paintRows()
+        map.needsUpdate=true
+        mesh.onBeforeRender=Mesh.prototype.onBeforeRender
+      }
+    }else paintRows()
     return ()=>{dispose();map.dispose()}
   }
   return {strip,face,finish}
