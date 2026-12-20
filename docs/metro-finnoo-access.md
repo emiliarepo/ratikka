@@ -57,3 +57,13 @@ Use the same camera as above. Pass the first and third coordinates to the indica
 | `meritie.hall.world` | 21, 48.13, 8 | 29, 48.13, 8.8 | Clock, upper glazing and canopy |
 
 For the software WebGL check, freeze the escalators at one second and shift both eye and target 0.1 mm along the first axis. Compare the two frames for solid patches that change colour. The first pass exposed a depth tie above the inclined lift. The revised header clears the lift casing. Fine tile joints and step edges still alias at distance. The isolated scene omits the surrounding plaza and uses simplified glazing.
+
+## Isolated Meritie street handoffs
+
+Call `meritiePortals(scene, surfaceKey)` with one `createFinnooWest` scene and the host's surface key. Both doors share the group's contact, update and disposal. Mount and advance it once. Keep the west island opening enabled in an isolated scene. The factory leaves the station inventory and public registry unchanged.
+
+The [1 October 2026 A approach](https://www.flickr.com/photos/lansimetro/55564285893/) and [view up the outside stair](https://www.flickr.com/photos/lansimetro/55564338389/) show how the pale guardrail turns past the branching canopy supports. The upper walk passes north of the opening in OSM relation 21457927, between outer way 1563523074 and inner way 1563523073. In hall coordinates walk from (50, 14.95) through (36, 14.95) and (36, 8.82) to A. The [B front](https://www.flickr.com/photos/lansimetro/52516534875/) and [reverse view](https://www.flickr.com/photos/lansimetro/52515580717/) show the flush paving at the lower doors. Follow way 1569649057 from (−0.3, −9.6) across the path at (0, −3.09) to B. These are bounded portions of the plazas. The outside stair, bike parking and onward street paths remain outside the model.
+
+The matin40 city stops at x = −12096. Neither door has a packed street tile. To reproduce the ground check, convert (25497000 + x, 6673000 − z) from EPSG:3879 to EPSG:3067 and sample the containing cell of MML L4131E. The A threshold and walk start give 2.325 and 1.986 m N2000. B gives 2.059 and 1.691 m. Neither pair establishes the finished plaza grade. Retain the estimated 10.8 and 5.2 m floors until a survey and expanded city support the joins. Keep the handoffs out of public routing.
+
+Run `node --test tests/metro-finnoo-*.test.mjs` after building. The CPU checks cross both thresholds in both directions at 15 and 60 Hz, probe the floor and overhead space, and check the glass, canopy posts and stair opening. For the pending client inspection, use the walk points above at eye height 1.6 m and look back from inside each door. Check the guardrail turn and the gap between the canopy and the stair.
