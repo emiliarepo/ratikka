@@ -32,7 +32,8 @@ function mockService():MetroService{
     sample:()=>({run,offset:0,s:0,speed:0,doors:1,stop:0,next:1}),
     at:()=>[],
   }
-  return {stations,routes:[route,route]} as unknown as MetroService
+  const routes=[route,route]
+  return {routes,corridors:[routes],forLine:()=>routes,junction:new Map(),stations} as unknown as MetroService
 }
 
 test('manual metro driving passes intermediate platforms unless the driver brakes',()=>{

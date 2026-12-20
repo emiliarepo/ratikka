@@ -34,7 +34,7 @@ function mock():MetroService{
     return {stations:[s],stops:[{s:0,side:'right',station:s.id}],runs:[],
       pose:()=>({x,y,z,tx:1,tz:0}),next:()=>undefined,at:()=>[],limit:()=>22,speedCeiling:()=>22}
   })
-  return {routes,stations:[station]} as unknown as MetroService
+  return {routes,corridors:[routes],forLine:()=>routes,junction:new Map(),stations:[station]} as unknown as MetroService
 }
 
 for(const quality of ['light','high'] as const)for(const hz of [15,60])for(const withLift of [false,true])
