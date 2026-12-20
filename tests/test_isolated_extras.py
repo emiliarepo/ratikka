@@ -61,7 +61,7 @@ out.mkdir(parents=True, exist_ok=True)
 copyFileSync('.local/traffic/graph.json', '.local/traffic/traffic.rc')
 """)
     write('sources/walkers/compile.py', """from pathlib import Path
-out = Path('.local/walkers')
+out = Path(__file__).resolve().parents[2] / '.local/walkers'
 out.mkdir(parents=True, exist_ok=True)
 (out/'walkers.rc').write_bytes(Path('web/city/paths.rc').read_bytes())
 """)
@@ -81,6 +81,7 @@ out.mkdir(parents=True, exist_ok=True)
     with pytest.raises(subprocess.CalledProcessError):
         subprocess.run(cmd, cwd=tmp_path, check=True)
     assert manifest.read_bytes() == original
+    assert all(path.read_text() == 'original' for path in protected)
     assert not (city/'kartta.rc').exists()
     write('compiler/marine.py', """from .geo import OUT
 (OUT/'marine.rc').write_bytes((OUT/'piers.rc').read_bytes())

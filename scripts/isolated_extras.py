@@ -13,11 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def stage(root, city, work):
     # These tools resolve their output directories relative to __file__.
-    for name in ('compiler', 'sources/fronts'):
+    for name in ('compiler', 'sources/fronts', 'sources/walkers'):
         shutil.copytree(root/name, work/name, ignore=shutil.ignore_patterns('__pycache__'))
     (work/'scripts').mkdir()
     shutil.copyfile(root/'scripts/build.py', work/'scripts/build.py')
-    for name in ('qa', 'sources/traffic', 'sources/walkers', 'web/core', 'web/bridges'):
+    for name in ('qa', 'sources/traffic', 'web/core', 'web/bridges'):
         (work/name).parent.mkdir(exist_ok=True)
         (work/name).symlink_to(root/name, target_is_directory=True)
     cache = work/'.local/sources'
