@@ -1,5 +1,11 @@
 # RATIKKA changelog
 
+## 2.1.0 · 2026-12-20
+
+- Explore the rebuilt AINOA shopping centre at Tapiola. Follow the new shopfronts through the mall, step out onto the plaza or fly above the rooftop gardens.
+- Choose either destination inside a three-stop Metro lift. Tap a floor on screen or press E or L on the keyboard. You can now see when to step out.
+- Tram lines 1, 1T, 6 and 9 have left Beta. Try the weekend trip from Käpylä to the West Terminal and stay aboard as 1T becomes 5T.
+
 ## 2.0.1 · 2026-12-19
 
 - Reduced startup graphics work on phones. Metro stations load in smaller steps, and the game prepares shaders as it needs them instead of compiling the whole city at startup. Large map files load one at a time to reduce peak memory.
