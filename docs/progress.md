@@ -757,3 +757,45 @@ depth comparison flagged 3 pixels at the reported angle, 7 at 23 m and
 1 in the reverse view at 40 m. All three restored frames matched. The
 older H archive and manual handoff fixtures were unavailable. No public
 deployment or city rebuild.
+
+### Tapiola west plaza and retail frontage · local Geometry 20
+
+Grounded the hanging passage under F and I with display windows and a
+stone base. Granite courses replace unclassified grass around the stairs.
+The street obstacle follows the upper footprint. Existing slopes, mapped
+paving and door routes stay in place. See the [exterior photos](metro-station-references.md#tapiola--hagalund--ainoa-exterior).
+
+Replayed the orbit above and the street view at (−7953.745, 9.7, −508),
+yaw 0, pitch −0.06, FOV 66°. Switching opaque station depth comparison
+from less-or-equal to less changed zero pixels there and at the southwest
+approach, four at 29 m, three at 23 m and zero in the 40 m reverse.
+Restored frames matched. The low bus roof still projects into the plaza.
+Line 12 ran both directions at 15 and 60 Hz without WebGL errors.
+With RATIKKA_GEOMETRY_DIR pointing to geometry20, the public walking and
+architecture suites passed all nine tests, including the shop boundary,
+street approaches, both halls and island return. No bake or deployment.
+
+### Tapiola · AINOA interior walks, local geometry20
+
+The owner flagged abrupt turns in the shopping corridors. The level 1 west,
+north and south aisles now meet at a common junction. The Sammon landing
+branches off the west aisle. The south approach passes the escalator to bays
+10 and 11 without the former series of right angles.
+
+The [HSL map of 11 August 2025](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/tapiola_865x1180_11082025.pdf)
+sets the station levels and exits. Compare [AINOA's floor map](https://www.ainoatapiola.fi/pohjakartta)
+with its [exit plans](https://websites.cdn.hyperin.com/documents/d/ainoa-1/uloskaynnit-png?download=true)
+and [lift guide](https://www.ainoatapiola.fi/ainoan-opasteet-ovat-uudistuneet).
+Sarc + Sigge show the [junction](https://sarcsigge.fi/wp-content/uploads/2024/02/01_vaaka-1024x683.jpg),
+[long shopfront aisle](https://sarcsigge.fi/wp-content/uploads/2024/02/AINOA-Janne-Lainea-55-1024x683.jpg)
+and [escalator opening](https://sarcsigge.fi/wp-content/uploads/2024/02/03_vaaka-1024x683.jpg).
+The aisle widths, bends and junction positions are estimates fitted to the
+game's doors, banks and building shells. The plans establish connections
+without surveyed interior coordinates.
+
+After building, set `RATIKKA_GEOMETRY_DIR` to geometry20 and run
+`node --test tests/metro-tapiola-public.test.mjs`. All nine street walks
+returned at 15 and 60 Hz. The H lift, L hall and east platform lift also
+worked in both directions. Eye-height rays cleared the north and south
+aisles on centre and 1.6 m to either side. These CPU checks leave client
+views and the exact positions of the shopfronts open.

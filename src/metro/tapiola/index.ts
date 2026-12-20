@@ -1,4 +1,6 @@
+import {plazaFront} from './plaza.js'
 import {eastHallFront,eastPassage,liftOutline,publicPlan,publicDoors,publicLifts,outside,fareLines} from './public-plan.js'
+import {ainoaFloor,ainoaGallery} from './ainoa.js'
 import {fareReader,fireDoors,shopCorner,shopWidth,ticketHalls,upperGate} from './ticket-hall.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {board,printSigns} from './boards.js'
@@ -75,6 +77,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     }
   }
 
+  const mall=publicRoom?ainoaGallery(plain,glass,walkable):undefined
   const directions=concourseSigns(plain,'Tapiola','Hagalund')
   let releasePane:(()=>void)|undefined
   const tickets=publicRoom?ticketHalls(group,labels,directions,walkable):undefined
@@ -151,8 +154,9 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
       // The mezzanine has a dark metal soffit over the platform, not the
       // visible underside of its top terrazzo. Offset a physical slab.
       if(room.kind==='overlook' || hub)cap(poly,-.128,0x353b42)
-      cap(poly,ceiling,0xffffff,ceilingGrid)
       if(publicRoom&&poly[0][1]>=profile.terminal)cap(poly,roofTop,roofColour)
+      if(mall&&ainoaFloor(room))cap(poly,ceiling,warm?0xe9e8e4:0xf6ede4)
+      else cap(poly,ceiling,0xffffff,ceilingGrid)
       if(publicRoom&&room.kind==='overlook'){
         poly.forEach((v,i)=>facingBox(v,poly[(i+1)%poly.length],ceiling,3.47,0x303136))
       }
@@ -207,6 +211,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
       for(const [x,z] of [[a,l],[r,b]])if(magnitude(x,z)>.01)facingBox(x,z,0,vertical,white)
       continue
     }
+    if(mall?.wall(room,a,b))continue
     const bays=Math.max(1,Math.ceil(length/1.53))
     for(let i=0;i<bays;i++){
       const q=LERP(a,b,i/bays),r=LERP(a,b,(i+1)/bays)
@@ -263,6 +268,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
         }else strip(l,q,.19,0xf5f2ea,.012)
       }
       if(publicRoom&&r.kind==='east'&&i===2)continue
+      if(mall&&ainoaFloor(r)==='mall'){mall.ceiling(r,l,q);continue}
       const terminal=publicRoom&&l[1]===profile.terminal
       if(!terminal&&(r.kind==='east'||r.kind==='west'||r.kind==='terminal'||publicRoom&&l[1]>=1)){
         const tx=(q[0]-l[0])/span,tz=(q[2]-l[2])/span
@@ -426,7 +432,10 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
       }
     }
   }
+  const frontage=publicRoom?plazaFront(group,plain,screen,boundary):undefined
   const release=[plain,deck,studs,name,trim,ceilingGrid,rock,screen].map(batch=>batch.finish(group))
+  if(frontage)release.push(frontage)
+  if(mall)release.push(mall.finish(group))
   release.push(island.finish(group,labels),directions.finish(group),glass.finish(group,.19))
   function updateStreet(eye:{x:number;y:number;z:number},time:number,tiles:ReadonlyMap<string,unknown>){
     const near=Math.hypot(eye.x-H_POINT[0],eye.z-H_POINT[2])<180&&eye.y<25
