@@ -1,3 +1,4 @@
+import {plazaTile} from './plaza.js'
 import type {Tile} from '../../core/spatial.js'
 import {cutStreetShell} from '../access/shell-opening.js'
 import {footprint} from '../access/footprint.js'
@@ -97,5 +98,5 @@ const shells:readonly [string,string,number,string][]=[
 export async function fitTile(tile:Tile){
   for(const [key,owner,sourceFaces,sourceSha256] of shells)if(key===tile.key)
     tile=await cutStreetShell(tile,{tile:key,owner,sourceFaces,sourceSha256,prisms:strips})
-  return tile
+  return plazaTile(tile)
 }

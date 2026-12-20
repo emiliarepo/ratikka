@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {localSurface} from '../web/core/spatial.js'
+import {plazaTile} from '../web/metro/tapiola/plaza.js'
 import assert from 'node:assert/strict'
 import {Group,Mesh,Raycaster,Scene,Vector3} from 'three'
 import {createLiftCar} from '../web/metro/access/lift-car.js'
@@ -51,7 +53,7 @@ const west:Plan[]=[[-7943,-589],[-7932.848,-587.045],...down('westUpper'),[-7969
   ...down('westUpper2'),[-7944,-572],...down('westLower'),[-7917.672,-577.073]]
 const mall:Plan[]=[...down('Heikintori'),[-7962,-581],[-7962,-592],[-7949,-592],...west]
 const square:Plan[]=[[-7958,-549],[-7958,-576],[-7940,-576],[-7940,-581],...mall]
-const north:Plan[]=[[-7802,-625],[-7802,-595],[-7825,-595],...down('Tuulikki'),[-7853,-613],[-7935,-592],...west]
+const north:Plan[]=[[-7802,-625],[-7806,-604],[-7814,-595],[-7825,-595],...down('Tuulikki'),[-7853,-613],[-7935,-592],...west]
 const east:Plan[]=[...down('eastLower'),[-7855.413,-595.814]]
 const fromBay10:Plan[]=[[-7879,-548],...down('eastUpper'),[-7823,-562],[-7829.82,-596.74],[-7831.68,-601.779],...east]
 const fromHelmakuja=[...upperHRoute.slice(1).map(xz),16,...lowerHRoute.slice(0,7).map(xz)]
@@ -60,10 +62,10 @@ const paths:Record<string,(Plan|number)[]>={
   C:north,D:[[-7852,-625],...north],E:square,F:[[-7952,-525],[-7952,-549],...square],
   G:[[-7843,-546],[-7844,-548],[-7875,-547.6],...fromBay10],
   H:[...fromHelmakuja,[-7829.82,-596.74],[-7831.68,-601.779],...east],
-  I:[[-7949,-518],[-7949,-526],[-7952,-526],[-7952,-549],...square],
+  I:[[-7947,-518],[-7947,-525],[-7952,-525],[-7952,-549],...square],
 }
 
-test('Tapiola street, terminal and both ticket halls connect to the same island and back',{skip:!geometryDir},async()=>{
+for(const hz of [15,60] as const)test(`Tapiola streets and both ticket halls connect to the island and back at ${hz} Hz`,{skip:!geometryDir},async()=>{
   const fixture=geometry(['-41_-3','-42_-3','-41_-4','-42_-4']),{data,ground}=fixture
   const scene=new Scene(),layers={bridges:new Group(),landmarks:new Group()}
   const doors=bindNativeStreetDoors(TAPIOLA_DOORS,TAPIOLA_GROUP.build('light',data.stations,{vuorikatuCover:false}))
@@ -172,7 +174,7 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
     }
   }
   for(const [key,t] of ground.tiles)ground.tiles.set(key,await h.fitTile!(t))
-  const start=walkingRoom(fixture,doors,undefined,tapiolaRoom.obstacles)
+  const start=walkingRoom(fixture,doors,undefined,tapiolaRoom.obstacles,hz)
   assert.deepEqual(doors.map(d=>d.label).sort(),Object.keys(paths))
   function walkPavement(label:string,street:Plan,turn:Plan,door:Plan){
     const p=ground.surface(...street)
@@ -198,14 +200,27 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
       walkPavement(label,street,sample(steps,0,lane),sample(deck,.08,lane))
     }
   }
+  const northAisle:Plan[]=[[-7852,-625],[-7863,-614],[-7890,-604],[-7910,-590]]
+  const toSouth:Plan[]=[...northAisle,[-7898,-572],[-7896,-558]]
+  for(let i=1;i<toSouth.length;i++){
+    const [x,z]=toSouth[i-1],[a,b]=toSouth[i],length=Math.hypot(a-x,b-z)
+    for(const lane of [-1.6,0,1.6]){
+      const at=(u:number,v:number)=>new Vector3(u+(b-z)*lane/length,h.threshold.point[1]+1.62,v-(a-x)*lane/length)
+      clear(at(x,z),at(a,b),'AINOA aisle '+i+' lane '+lane)
+    }
+  }
+  const southBank:Plan[]=[...down('AINOA south'),[-7896,-534],[-7894,-534],[-7881.954,-548.333],...fromBay10]
+  const eastLift:(Plan|number)[]=[[-7829.82,-596.74],[-7832.46,-606.48],[-7842.06,-603.807],
+    [-7845.415,-602.881],7,[-7845.415,-602.881],[-7850.731,-601.412],[-7855.551,-600.081]]
   const alternatives:Record<string,(Plan|number)[]>={
     A:[[-7943,-589],[-7935.839,-582.783],[-7935.773,-576.504],[-7932.805,-577.324],16,
       [-7932.805,-577.324],[-7927.481,-578.794],[-7921.87,-581.018]],
     G:[[-7843,-546],[-7844,-548],[-7847.36,-547.8],[-7847.92,-549.79],12,[-7847.92,-549.79],
-      [-7848.47,-552.1],...lowerHRoute.slice(1,7).map(xz),[-7829.82,-596.74],[-7832.46,-606.48],
-      [-7842.06,-603.807],[-7845.415,-602.881],7,[-7845.415,-602.881],[-7850.731,-601.412],[-7855.551,-600.081]],
-    I:[[-7949,-518],[-7949,-525],[-7901,-541.3],[-7901,-557],[-7896,-557],...down('AINOA south'),
-      [-7896,-534],[-7894,-534],[-7881.954,-548.333],...fromBay10],
+      [-7848.47,-552.1],...lowerHRoute.slice(1,7).map(xz),...eastLift],
+    H:[...fromHelmakuja,...eastLift],
+    C:[[-7802,-625],...toSouth,...southBank],
+    D:[...northAisle,[-7930,-581],...mall],
+    I:[[-7947,-518],[-7947,-525],[-7908,-540],[-7896,-558],...southBank],
   }
   for(const [i,door] of doors.entries())for(const path of [paths[door.label],alternatives[door.label]].filter(Boolean)){
     const {label}=door,offset=i%2?.24:-.19,w=start(door,offset,i%2?0:1)
@@ -336,4 +351,15 @@ test('Tapiola lift sills stay visually distinct from the cabin floor at every st
       }
     }finally{lift.dispose()}
   }
+})
+
+test('AINOA shopfront blocks the lower footprint but preserves the sloping stair approach',{skip:!geometryDir},()=>{
+  const {ground}=geometry(['-42_-3'])
+  const original=ground.tiles.get('-42_-3')!,tile=plazaTile(original)
+  const before=localSurface(original,-7964,-510)
+  assert.equal(before.id,0)
+  assert.deepEqual(localSurface(tile,-7964,-510),{...before,id:10,blocked:false})
+  assert.equal(localSurface(tile,-7956,-518).blocked,true)
+  assert.equal(localSurface(tile,-7956,-515).blocked,false)
+  assert.deepEqual(localSurface(tile,-7952,-489),localSurface(original,-7952,-489))
 })
