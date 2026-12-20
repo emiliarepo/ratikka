@@ -4,10 +4,18 @@ import pytest
 import shapely as sh
 from shapely.ops import substring
 
-from compiler import arabia, korkeus, laiturit, layout, rail
+from compiler import arabia, korkeus, laiturit, layout, rail, viikonloppu
 from compiler.geo import CACHE, read, xz
 from compiler.terrain import Land
 from test_kolmonen import jambs
+
+
+def test_hietalahdentori_crossing():
+    # The usable edge ends 10 m ahead of the uncorrected HSL projection.
+    for family, key in ((viikonloppu, '1T-0'), (arabia, '6-0')):
+        assert family.correct(key, 'H0807', 1, 100., 0.) == (1, 92.)
+        assert family.PLATFORMS['H0807']['length'] == 36
+    assert arabia.correct('6-1', 'H0808', 1, 100., 0.) == (1, 95.)
 
 
 @pytest.fixture(scope='module')
@@ -50,11 +58,24 @@ def test_moves_and_levels(circuit, services):
             assert np.interp(r.line.project(crossing), r.station, y) > 10.7
 
 
-def test_doors(circuit, monkeypatch):
+@pytest.mark.parametrize('shared', [False, True])
+def test_doors(circuit, services, monkeypatch, shared):
     land = Land.__new__(Land)
     land.routes = list(circuit.values())
     monkeypatch.setattr(layout, 'BOUND', sh.box(-4608, -5568, 7104, 2496))
     monkeypatch.setattr(laiturit, 'PLATFORMS', arabia.PLATFORMS)
+    if shared:
+        # The first route at a stop owns its platform in the full city.
+        with monkeypatch.context() as patch:
+            if not rail.FULL:
+                patch.setattr(rail, 'correct', viikonloppu.correct)
+            weekend = viikonloppu.routes(services, include1=True)
+        for key in ('1T-0', '1T-1'):
+            route = weekend[key]
+            route.h = np.zeros_like(route.station)
+            route.finish()
+            land.routes.insert(0, route)
+        monkeypatch.setattr(laiturit, 'PLATFORMS', arabia.PLATFORMS | viikonloppu.PLATFORMS)
     tracks = layout.City.collect_tracks(land)
     spans = layout.platform_geometry(land, [], tracks)
     found = set()
@@ -66,12 +87,14 @@ def test_doors(circuit, monkeypatch):
             assert t['side'] == 1 and 30 < s < r.line.length-30
             f = spans.by_id[c]
             assert f.g.is_valid and not f.g.is_empty
-            path = substring(r.line, s-20, s+20)
+            owner = next(route for route in land.routes if route.key == f.get('track'))
+            marker = f.get('s')
+            path = substring(owner.line, marker-20, marker+20)
             doors = list(jambs(r, s, f.g))
             assert len(doors) == 10
             for point in doors:
                 d = path.project(point)-20
-                assert f.get('start') <= f.get('s')+d <= f.get('end'), (c, d)
+                assert f.get('start') <= marker+d <= f.get('end'), (c, d)
                 assert point.distance(f.g) < .41, c
     assert found == arabia.PLATFORMS.keys()
 
