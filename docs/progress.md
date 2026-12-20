@@ -975,3 +975,11 @@ The [eastern M1 branch](metro-vuosaari.md) uses dated trips from Itäkeskus thro
 ### Eastern M2 station journeys
 
 The [local M2 branch](metro-mellunmaki.md) adds Myllypuro, Kontula and Mellunmäki with seven entrances, six lifts and 1,906 dated trips. The optional scenery adds 48 cells beside the archived city. Myllypuro B stays closed. Through service in the shared selector, terminal reversal and onward street access remain open work.
+
+### Lines 4 and 10 leave Beta locally
+
+Both [western tram routes](nelonen.md#local-graduation-on-geometry20)
+passed the geometry20 ride, transfer, road and street checks at 15 and
+60 Hz. The drive selector and Explore map agree. The transfer probe
+allows the doors to finish opening at H0403. Two cyclists approaching
+the Korppaanmäki bend now keep a stable order and pass without contact.
