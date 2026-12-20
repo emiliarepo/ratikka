@@ -127,7 +127,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const westRooms=stage.westRooms
   for(const west of westRooms){
     mappedWalks.set(west.station,west.walk)
-    openings.set(west.station,[])
+    openings.set(west.station,'openings' in west?west.openings:[])
     layer.add(west.group)
   }
   const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
