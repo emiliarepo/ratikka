@@ -189,3 +189,36 @@ console.log(JSON.stringify(results))
         if stop:
             assert turning == [stop, stop, 'grant' if stop < case.limit else 'body', 2, 16], case
             assert gone == [16, 16, None, None, None], case
+
+
+def test_compiled_simultaneous_crossing_approaches():
+    # The two cars turn across the rails towards opposite approaches.
+    # A perpendicular car reaches 3.82 m at the planning margin. At a
+    # 5 m offset only the second metre of the other approach obstructs it.
+    cases = [(gap, rail_a, rail_b, speed) for gap in (4, 5, 6)
+             for rail_a in (True, False) for rail_b in (True, False) for speed in (2, 3, 4)]
+    probe = """
+const results = inputs.map(([gap, railA, railB, speed]) => {
+  function turn(id, rail, speed) {
+    const path = Array.from({length:lookahead+1}, (_, i) => {
+      const x = Math.min(i, 9), z = Math.max(0, i-9)
+      const sign = id === 1 ? 1 : -1
+      return {x:id===1?x:9+gap-x, y:0, z:id===1?z:12-z, tx:i<9?sign:0,
+              tz:i<9?0:sign, h:2.4, w:.97, i}
+    })
+    const actor = {id, crossing:false, speed, wait:0, lease:0, kind:'car', p:path[0]}
+    return {actor, path, exit:0, limit:25, independentLimit:25,
+            onRail:p=>rail && p.i>=4 && p.i<=20}
+  }
+  const a = turn(1, railA, 3), b = turn(2, railB, speed)
+  planPair(a, b, {pairs:0, cells:0})
+  return [a.limit, b.limit, a.independentLimit, b.independentLimit]
+})
+console.log(JSON.stringify(results))
+"""
+    for case, actual in zip(cases, run_controller(cases, probe), strict=True):
+        gap, rail_a, rail_b, speed = case
+        expected = [25, 25, 25, 25]
+        if gap < 6 and rail_a and rail_b:
+            expected[0 if speed > 3 else 1] = 1
+        assert actual == expected, case
