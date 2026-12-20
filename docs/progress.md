@@ -839,3 +839,12 @@ Run `.venv/bin/python -m pytest -q tests/test_streets.py tests/test_building_hei
 for the survey pit, ridges, disputed heights, matching skyline and unchanged
 shells. The local checks cover compiler output. A new bake and client inspection
 are pending.
+
+### Kivenlahti A on the local QA ride
+
+The local Kivenlahti ride now mounts [A](../src/metro/kivenlahti/README.md)
+after Espoonlahti. The west end and street remain closed. At 15 and 60 Hz
+the CPU checks covered both lifts, both escalator banks and a return to the
+next M1 on a synthetic timetable. The unmapped platform kept its east screen
+closed. The previous temporary bake was lost. Client views, the actual
+terminal timetable and the packed plaza still need verification.
