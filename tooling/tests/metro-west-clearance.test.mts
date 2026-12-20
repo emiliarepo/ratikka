@@ -8,7 +8,8 @@ import {alignment} from '../web/metro/bore/alignment.js'
 import {createBores} from '../web/metro/bore/index.js'
 import {m300CarCentres,m300CarFrame,M300_LENGTH,M300_WIDTH} from '../web/metro/m300/geometry.js'
 import {m300CabLayout} from '../web/metro/m300/cab-layout.js'
-import {westHall as matinkyla} from '../web/metro/matinkyla/room.js'
+import {eastCars,eastWorld} from '../web/metro/matinkyla/east.js'
+import {matinkylaRoom as matinkyla} from '../web/metro/matinkyla/room.js'
 import {niittykumpuRoute} from '../web/metro/niittykumpu/access.js'
 import {westHall as niittykumpu} from '../web/metro/niittykumpu/room.js'
 import {metroService} from '../web/metro/service.js'
@@ -90,6 +91,13 @@ test('expanded M1 cab clears both approaches and stays under cover',{skip:!file|
     scene.add(island,'island',openings.get(station.id))
     scene.add(room.group,'access')
     assert.ok(room.group.visible)
+    if(room.station==='2000106')await t.test('Matinkylä north bore clears both east lift approaches',()=>{
+      const ray=new Ray(new Vector3(),new Vector3(0,1,0))
+      for(const car of eastCars.slice(0,2))for(let u=3;u<car.u;u+=.25)for(const offset of [-.85,0,.85]){
+        ray.origin.set(...eastWorld([u,car.low+.1,car.v+offset]))
+        assert.ok(!scene.intersects(ray,1.9,'bore'),JSON.stringify({u,v:car.v+offset}))
+      }
+    })
     if(room.station==='2000105')await t.test('Niittykumpu island leaves the escalator approach open at the turn',()=>{
       const path=niittykumpuRoute('A')
       const ray=new Ray(new Vector3(),new Vector3(0,1,0))

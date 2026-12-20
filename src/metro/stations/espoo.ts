@@ -10,7 +10,7 @@ const glow=[2,2,2,2]
 
 // The lining closes independently of the suspended finishes. End walls share
 // its exact chords above the portal trim.
-export function espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false){
+export function espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false,eastOpen=false){
   const {frame:{half,length},solid,tiles,dots,boards,block,bench,high}=room
   const rings=theme==='rings',clouds=theme==='clouds'
   const height=clouds?4.34:rings?6.65:6.95
@@ -136,6 +136,15 @@ export function espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false){
     const x=end<0?0:length,w=half(x),face=x-end*.11
     if(theme==='meadow'&&westOpen){
       solid.quad([x,0,-w],[x,0,w],[x,portalTop,w],[x,portalTop,-w],charcoal)
+      continue
+    }
+    if(clouds&&eastOpen&&end>0){
+      const left=-w+1.447,right=-w+12.035
+      for(const [a,b,y] of [[-w,left,0],[right,w,0],[left,right,3.65]])
+        solid.quad([x,y,a],[x,y,b],[x,portalTop,b],[x,portalTop,a],charcoal)
+      solid.box(face,2.55,(left+right)/2,.14,1.1,right-left,0x35434d)
+      for(let j=0;j<=8;j++)solid.box(face-.08,2.55,left+j*(right-left)/8,.06,1.1,.07,charcoal)
+      solid.box(face-.1,2.45,(left+right)/2,.14,.16,right-left,0xe6462a)
       continue
     }
     if((rings||clouds)&&westOpen&&end<0){

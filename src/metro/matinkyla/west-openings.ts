@@ -1,3 +1,6 @@
+import {ShapeUtils,Vector2} from 'three'
+import {footprint} from '../access/footprint.js'
+import {eastCars,eastDoors,eastFloors,eastWorld,underpass} from './east.js'
 import type {Tile} from '../../core/spatial.js'
 import type {Polygon} from '../../core/walls.js'
 import {cutStreetShell} from '../access/shell-opening.js'
@@ -72,4 +75,55 @@ export function matinkylaWestTerrainCut(x?:number,z?:number,size=0){
   return `{vec2 mw=worldPos.xz-vec2(${a},${b});
     float u=dot(mw,vec2(${c-a},${s-b})),v=dot(mw,vec2(${b-s},${c-a}));
     if(worldPos.y>7.5&&worldPos.y<9.5&&(${cuts.join('||')}))discard;}`
+}
+
+const mall={owner:'bw8034765',tile:'-61_4',sourceFaces:271,
+  sourceSha256:'7f800d8323e5976c88c801fbe1d59d3982f9a22bf3bdc124647cf3d3a47c84c5'}
+
+export async function fitMatinkylaTile(tile:Tile){
+  const west=await fitMatinkylaWestTile(tile)
+  if(!['-60_5','-61_5','-60_4','-61_4'].includes(tile.key))return west
+  const fitted=await cutStreetShell(west,{...mall,prisms:[...eastDoors.map(({at,half,entrance:{y}})=>({
+    vertices:[at(-half,-.3),at(half,-.3),at(half,.3),at(-half,.3)],y:[y-.1,y+2.65] as const,
+  })),{vertices:rect(47.85,50.4,-15,-14),y:[8.43,12.18]}]})
+  const walls=fitted.walls
+  if(!walls?.some(([id])=>id===mall.owner))throw Error('Missing Iso Omena footprint')
+  return {...fitted,walls:walls.map(([id,poly]):[string,Polygon]=>{
+    if(id!==mall.owner)return [id,poly]
+    const [rim,...holes]=poly
+    const ring=rim.slice()
+    for(const {a,b,index,at,half,entrance} of eastDoors.toSorted((a,b)=>b.index-a.index)){
+      if(a.some((v,i)=>v!==rim[index]?.[i])||b.some((v,i)=>v!==rim[index+1]?.[i]))
+        throw Error('Iso Omena facade changed')
+      if(entrance.label!=='A')ring.splice(index+1,0,at(-half),at(-half,-.85),at(half,-.85),at(half))
+    }
+    return [id,[ring,...holes]]
+  })}
+}
+
+const upper=eastFloors.slice(2).map(({plan})=>{
+  const vertices=plan.map(([u,v])=>eastWorld([u,0,v]))
+  return ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])
+    .map(face=>face.map(i=>[vertices[i][0],vertices[i][2]] as XZ))
+})
+const eastCut=footprint([...upper[0],...eastCars.slice(0,2).map(({u,v})=>rect(u-1.15,u+1.15,v-1.15,v+1.15)),
+  ...underpass.slice(1).map((b,i)=>{
+    const a=underpass[i]
+    return ([[a,-1],[a,1],[b,1],[b,-1]] as const).map(([p,k]):XZ=>{
+      const [x,,z]=eastWorld([p.u+k*p.half,0,p.v])
+      return [x,z]
+    })
+  })],6.65,12.2,.005)
+const bridgeCut=footprint([...upper[1],rect(56.35,58.65,-72.45,-70.15),
+  rect(51.8,61.9,-68.4,-64.6)],7.5,13.2,.005)
+
+function rect(a:number,b:number,c:number,d:number){
+  return [[a,c],[b,c],[b,d],[a,d]].map(([u,v]):XZ=>{
+    const [x,,z]=eastWorld([u,0,v])
+    return [x,z]
+  })
+}
+
+export function matinkylaTerrainCut(x?:number,z?:number,size=0){
+  return matinkylaWestTerrainCut(x,z,size)+eastCut.terrain(x,z,size)+bridgeCut.terrain(x,z,size)
 }
