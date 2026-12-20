@@ -967,3 +967,7 @@ and benches, and no warning stripe along the island centre. Inspected
 both ways in WebGL. The two stair openings still lack landings,
 handrails and through access, and the adjacent road deck and terrain
 need work. The platform wait prompt now identifies a train.
+
+### Eastern M2 station journeys
+
+The [local M2 branch](metro-mellunmaki.md) adds Myllypuro, Kontula and Mellunmäki with seven entrances, six lifts and 1,906 dated trips. The optional scenery adds 48 cells beside the archived city. Myllypuro B stays closed. Through service in the shared selector, terminal reversal and onward street access remain open work.
