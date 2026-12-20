@@ -7,11 +7,13 @@ import {gunzipSync} from 'node:zlib'
 import {routesFrom} from '../web/core/route.js'
 import {stopPoint} from '../web/core/session.js'
 import {cellKey,Ground,hydrate,levelPaths,offset} from '../web/core/spatial.js'
+import * as x54 from '../web/interior/index.js'
+import {supportsX54} from '../web/core/stock.js'
 import * as valmet from '../web/valmet/interior.js'
 import * as x34 from '../web/x34/interior.js'
 
 const city=process.argv[2]
-assert(city,'Usage: node qa/line-6-access.mjs CITY')
+assert(city,'Usage: node qa/line-6-access.mjs CITY [DIRECTION ...]')
 const packed=readFileSync(join(city,'paths.rc'))
 console.log('paths SHA-256',createHash('sha256').update(packed).digest('hex'))
 const paths:unknown=JSON.parse(gunzipSync(packed).toString())
@@ -55,7 +57,11 @@ for(const hz of [15,60])test(`Hietalahdentori crossing at ${hz} Hz`,()=>{
 
 const calls=[
   ['6-0','H0807'],['6-1','H0808'],['6-1','H0318'],
-  ['1-0','H0285'],['1-1','H0285'],['1T-0','H0285'],['1T-1','H0285']
+  ['1-0','H0285'],['1-1','H0285'],['1T-0','H0285'],['1T-1','H0285'],
+  ...process.argv.slice(3).flatMap(key=>routes[key].stops.map(stop=>{
+    assert(stop.code,key)
+    return [key,stop.code] as const
+  }))
 ] as const
 for(const [key,code] of calls){
   const route=routes[key],stop=route.stops.findIndex(p=>p.code===code)
@@ -82,14 +88,18 @@ for(const [key,code] of calls){
       assert(ground.surface(pole.x,pole.z,y).blocked)
       roundTrip([at(0),at(0,.55),at(3,.55),at(3),at(12)],hz,code)
     })
-    for(const [name,car] of Object.entries({valmet,x34}))test(`${key} ${code} ${name} at ${hz} Hz`,()=>{
-      assert.equal(car.doors.length,5)
-      const doors=car.doors.map((door,i)=>{
+    const fleet=Object.entries({valmet,x34,x54}).filter(([,car])=>car!==x54||supportsX54(key,routes))
+    for(const [name,car] of fleet)test(`${key} ${code} ${name} at ${hz} Hz`,()=>{
+      const openings=car.portals(route,train)
+      assert.equal(openings.length,5)
+      const doors=openings.map((door,i)=>{
         const p=car.landing(route,train,ground,door.z)
         assert(p)
         assert.equal(ground.surface(p.x,p.z,p.y).source,code)
-        const rider=car.board(route,train,p)
-        assert(rider&&car.beside(rider)===door,`door ${i} used another entrance`)
+        if('board' in car){
+          const rider=car.board(route,train,p)
+          assert(rider&&car.beside(rider)===car.doors[i],`door ${i} used another entrance`)
+        }else assert.equal(car.entrance(route,train,p)?.d.z,door.z)
         return p
       }).reverse()
       const station=(p:Point)=>route.nearest(p.x,p.z,s-25,s+25).s

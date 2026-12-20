@@ -1004,3 +1004,11 @@ screens and in the map's station menu. Select the rail stop, open
 selected H0727 and H0745 respectively, both platform 11. The map
 moves its selection to the connecting stop. It does not imply a
 continuous pedestrian route. The lower passages still need modelling.
+
+### Lines 4 and 10 leave Beta locally
+
+Both [western tram routes](nelonen.md#local-graduation-on-geometry20)
+passed the geometry20 ride, transfer, road and street checks at 15 and
+60 Hz. The drive selector and Explore map agree. The transfer probe
+allows the doors to finish opening at H0403. Two cyclists approaching
+the Korppaanmäki bend now keep a stable order and pass without contact.

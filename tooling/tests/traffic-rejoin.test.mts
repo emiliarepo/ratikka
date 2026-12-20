@@ -219,3 +219,31 @@ test('unrelated parallel and grade-separated cars can still wake beside a leased
   })
 
 }
+
+const korppaanmaki:XYZ[][]=[
+  [[-2972.18,2.1,-3662.39],[-2967.86,2.07,-3659.88],[-2964.2,1.96,-3657.76],
+    [-2961.69,1.89,-3654.21],[-2961.15,1.88,-3653.66],[-2960.47,1.87,-3653.29],
+    [-2959.72,1.86,-3653.13],[-2958.95,1.84,-3653.18],[-2958.22,1.84,-3653.46],[-2920,2,-3676]],
+  [[-2953.98,1.84,-3657.21],[-2958.78,1.86,-3654.41],[-2959.49,1.87,-3654.21],
+    [-2959.86,1.87,-3654.29],[-2960.22,1.88,-3654.37],
+    [-2960.79,1.89,-3654.85],[-2963.44,1.96,-3658.59],[-2970.26,2.12,-3662.55],[-2971.63,2.11,-3663.34],
+    [-2971.8,2.11,-3663.73],[-2971.59,2.12,-3664.1],[-2930,2,-3683]]
+]
+for(const hz of [15,60])test('opposing cyclists pass the Korppaanmäki bend at '+hz+' Hz',()=>{
+  const focus={x:-2965,z:-3660}
+  const cycle=korppaanmaki.map((p,i)=>lane(1268239388,p,i,4.8))
+  for(const s of [0,.5,1,1.5,2]){
+    const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},[
+      {id:1,kind:'cycle',edge:0,s,speed:0},
+      {id:2,kind:'cycle',edge:1,s:4.7,speed:0}
+    ])
+    for(let i=0;i<15*hz;i++){
+      const rows=sim.update({dt:1/hz,focus,limit:2})
+      assert.equal(rows.length,2)
+      const [a,b]=rows.map(({x,y,z,yaw})=>({x,y,z,tx:-Math.sin(yaw),tz:-Math.cos(yaw),h:1,w:.38}))
+      assert.ok(!overlaps(a,b),'cyclist contact')
+    }
+    const [east,west]=sim.inspect(focus,150)
+    assert.ok(east.x>-2957&&west.z < -3665,JSON.stringify({s,east,west}))
+  }
+})

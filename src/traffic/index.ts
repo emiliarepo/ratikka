@@ -1090,7 +1090,13 @@ function arbitrate(requests:Request[],work:Work){
     while(a&&!ordered.has(a)){
       ordered.add(a)
       queue.push(a)
-      a=a.blocker&&'id' in a.blocker?approaches.get(a.blocker):undefined
+      const next:Request|undefined=a.blocker&&'id' in a.blocker?approaches.get(a.blocker):undefined
+      // Following both links reverses the lease holder on every tick.
+      // Keep movement order when two cyclists can both approach the bend.
+      if(next?.blocker===a.actor&&a.actor.kind==='cycle'&&next.actor.kind==='cycle'&&
+          a.reason==='body'&&next.reason==='body'&&a.limit>2&&next.limit>2&&
+          !a.exit&&!next.exit&&!a.actor.crossing&&!next.actor.crossing&&a.near.length===1&&next.near.length===1)break
+      a=next
     }
     while(queue.length)grantMove(queue.pop()!)
   }

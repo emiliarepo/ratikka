@@ -18,3 +18,60 @@ For each of the four crossings, intersect upper maintenance polygons with the de
 - At Tilkanvierto connect both mouths of w1103647933 to street grade. Keep the footways and advisory cycle lanes under the tram alignment. Immediately east, Helsinki’s [Tilkanvierto planning report, page 8](https://www.hel.fi/static/public/hela/Kaupunkisuunnittelulautakunta/Suomi/Paatos/2013/Ksv_2013-12-10_Kslk_34_Pk/A2A2B6B4-031F-4176-9287-21DA9E17F556/Ruskeasuo_ja_Laakso_Tilkanvierron_senioritalon_ase.pdf#page=8) describes an elevated link between the buildings. Municipal shell b794033, RATU 65226, used to reach the street across all five routes. Preserve its +18.70 m roof and infer a +14.85 m soffit and three support footprints from the outline. The space mask and pedestrian collision now use those supports. A survey change that moves a road against a support requires review.
 
 Run `python3 -m pytest -q tests/test_northwest.py` without city data. After a full build, run `node --test tests/approaches.test.mjs` to walk eight upper paths and seven lower passages both ways at 15 and 60 Hz. Run `python3 qa/northwest.py` for repeatable cab, window and street views including [Ilmalantori](ysi.md). Inspect the nearest kerb seams and sloping shoulders as well as the cross sections.
+
+## Local graduation on geometry20
+
+The drive selector and Explore map showed “4 Merisotilaantori – Munkkiniemi”
+and “10 Tarkk´ampujankatu – Pikku Huopalahti” without Beta badges.
+These are the public destinations. The timetable uses Saunalahdentie
+and Korppaanmäki as the terminal stops.
+
+Use geometry20 with paths `4d35b6e8b6aa`, traffic `69341ed46836` and the
+matched service week of 14 December 2026. Run from the repository root.
+
+```sh
+node qa/service_acceptance.mjs web/city 4 10
+for mode in list origin transfer; do
+  node qa/service_acceptance.mjs web/city 4 10 --"$mode"
+done
+node qa/service_acceptance.mjs web/city 4 --connector
+node qa/line-6-access.mjs web/city 4-0 4-1 10-0 10-1
+node --test tests/approaches.test.mjs tests/linjat.test.mjs tests/traffic-rejoin.test.mjs
+.venv/bin/python qa/corridor_review.py --keys 4-0 4-1 10-0 10-1
+.venv/bin/python qa/northwest.py
+for hz in 15 60; do
+  node qa/flow_sweep.mjs --hz="$hz" \
+    --case=4-0,0,11:13,0,21,board --case=4-1,0,11:08,0,22,board \
+    --case=10-0,0,11:13,0,17,board --case=10-1,0,11:12,0,17,board
+done
+```
+
+Monday and Saturday rides passed all 324 scheduled calls at 15 and
+60 Hz. All 16 origins, 16 transfers and four empty connector runs passed.
+At H0403 the correct tram's doors were only 17% open on the first sample.
+The transfer check now waits for that vehicle to become boardable within
+the scheduled dwell. It still fails if the doors miss departure.
+
+On Monday’s 11:12 inbound Line 10, cyclists 12002343 and 12002344 on
+way 1268239388 exchanged priority every tick. The tram finished its run,
+but the pair exceeded the 45-second road loop limit at both rates.
+The controller now keeps the lease holder first when two isolated
+cyclists have room to move toward each other off the tracks. Both pass
+the bend without contact in the regression. All eight Monday road
+replays above finished without a persistent loop.
+
+The Metal client rendered all 82 calls, including the connector, and
+177 bend, grade and deck locations at both rates. Compare cab, window,
+walking and side-street views. The deck checks include both ends, the
+midpoint and 20 m beyond each end. The lower passages at Paciuksenkatu
+and Tilkanvierto remained open. The steep shoulders beside the portals
+still look angular.
+
+The network scan used the client height decoder for the public tiles.
+It found no failures or missing spans. Inspect the 15 distant terrain
+warnings at Johanneksenkirkko, Ylioppilastalo and Kuusitie after the
+next bake. No broken track was visible there. Generic door probes
+missed H0143, H0148, H0144 and H0140 on Line 10. The five actual Valmet
+and X34 doors reached the correct platform at every call. Both ramp
+walks and same-door returns passed, including the tight H0148 curve.
+Line 4 also passed with the X54.
