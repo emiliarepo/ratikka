@@ -605,3 +605,7 @@ The compiler now fits paired beam decks from the municipal survey before blendin
 ### Finnoo M–V vestibule
 
 Checked the [isolated west vestibule](metro-finnoo-access.md#local-vestibule-check) with its three escalators and two lifts in Chromium WebGL. The first uphill view exposed a coincident corridor wall. Moving the backing 5 cm behind the incline removed the bands at the same camera pose. The street links and playable journey remain open work.
+
+### Kaitaa A access in isolation
+
+The northeast platform opening accepts the ticket hall, two escalators and two through lifts in local tests. The public platform stays closed. Walking and clearance checks cover 15 and 60 Hz. In Chromium WebGL at 800 × 450, reversing mesh order changed 81 pixels by over 50 channel levels at the lower lift sign. Projecting the panel beyond the door frame cleared all six sampled views. Recheck from local (1, 1.63, −3) relative to platform height toward (10, 1.5, −3) with a 70° vertical field of view. Heights remain provisional and the street connection is pending.
