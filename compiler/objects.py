@@ -80,6 +80,13 @@ OSM_FINISH = {
     'office': 'office',
     'apartments': 'modern',
     'service': 'works',
+    'industrial': 'works',
+    'warehouse': 'works',
+    'factory': 'works',
+    'school': 'campus',
+    'kindergarten': 'campus',
+    'college': 'campus',
+    'university': 'campus',
 }
 
 
@@ -94,7 +101,21 @@ def osm_finish(f, kind):
     # Keep the original inner-city fallback within the western edge of line 12.
     if kind == 'classic' and f.g.centroid.x >= -10*T:
         return kind
+    if f.get('building') == 'apartments' and date and int(date[:4]) <= 1998 and storeys(f) >= 3:
+        return 'postwar'
     return OSM_FINISH.get(f.get('building'), 'apartment')
+
+
+def local_brick(buildings, f):
+    """Use only original registry observations, even across a tile boundary."""
+    year, floors = f.get('year'), storeys(f)
+    if not year or year < 1950 or floors < 3 or f.get('tyyppi') != 'Asuinrakennus':
+        return False
+    peers = [p.get('facade') for p in buildings.near(f.g.centroid, 150)
+             if p.id != f.id and p.get('tyyppi') == 'Asuinrakennus'
+             and p.get('facade') and abs((p.get('year') or 0) - year) <= 10
+             and storeys(p) >= 3 and abs(storeys(p) - floors) <= 1]
+    return len(peers) >= 3 and all(material == 'brick' for material in peers)
 
 
 def style(f):
@@ -220,7 +241,14 @@ class Buildings:
                 # Residential detail also uses the original apartment classification.
                 item['postwar'] = True
             else:
-                item['kind'] = osm_finish(f, item['kind'])
+                preset = osm_finish(f, item['kind'])
+                if preset == 'postwar':
+                    item.update(kind='apartment', postwar=True)
+                else:
+                    item['kind'] = preset
+            if (not item['facade'] and item['kind'] in ('apartment', 'modern', 'waterfront')
+                    and local_brick(self.city.buildings, f)):
+                item['facade'] = 'brick'
         self.by_tile[i,k].append(item)
         self.city.counts['mesh' if n else 'extrusion']+=1
         self.city.counts['buildingFaces']+=len(mesh)

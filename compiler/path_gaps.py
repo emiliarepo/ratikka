@@ -35,10 +35,13 @@ def sections(grid, x, z):
                 continue
             spans.setdefault((c+1,end,m), []).append(r)
         for (start,end,m), lines in spans.items():
+            min_rows = 6 if MODES[m] == 'road' else 4
+            if MODES[m] == 'walk' and end-start <= 2:
+                min_rows = F
             first = last = lines[0]
             for r in [*lines[1:], lines[-1]+2]:
                 if r > last+1:
-                    if first > 0 and last+1 < len(a) and last-first+1 >= (6 if MODES[m]=='road' else 4):
+                    if first > 0 and last+1 < len(a) and last-first+1 >= min_rows:
                         lo, hi = first, last+1
                         b = (start,lo,end,hi) if axis=='x' else (lo,start,hi,end)
                         bounds = tuple(v/F+origin for v,origin in zip(b,(x,z,x,z)))
@@ -95,7 +98,10 @@ def classify_gap(city, axis, m, bounds):
     length,width = (u-x,v-z) if axis=='x' else (v-z,u-x)
     mode = MODES[m]
     max_len = (5/F if mode in ('walk', 'cycle') else 1/F) + 1e-6
-    if length > max_len or width > 7:
+    narrow_walk = mode == 'walk' and width < 4/F - 1e-6
+    if narrow_walk:
+        max_len = 2/F + 1e-6
+    if length > max_len or width > 7 or (narrow_walk and width < 1 - 1e-6):
         return 'unknown', 'span_out_of_bounds', None
     gap = sh.box(*bounds)
     nearby = city.surfaces.near(gap,.5)
@@ -117,6 +123,8 @@ def classify_gap(city, axis, m, bounds):
         banks.append(bank)
     if banks[0].id==banks[1].id:
         return 'rejected', 'same_bank', None
+    if narrow_walk and not all(f.id in city.streets.by_id for f in banks):
+        return 'unknown', 'missing_municipal_bank', None
     has_street = any(f.id in city.streets.by_id for f in banks)
     tpr_ids = tpr_support(city, gap, m) if not has_street else []
     if not has_street and not tpr_ids:
@@ -148,7 +156,7 @@ def classify_gap(city, axis, m, bounds):
 
 
 def repair(city, axis, m, bounds):
-    """Only close a single missing texel between mapped edges."""
+    """Close supported gaps between mapped edges."""
     _, _, patch = classify_gap(city, axis, m, bounds)
     return patch
 
