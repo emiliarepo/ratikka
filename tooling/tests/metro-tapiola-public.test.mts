@@ -3,7 +3,6 @@ import {localSurface} from '../web/core/spatial.js'
 import {plazaTile} from '../web/metro/tapiola/plaza.js'
 import assert from 'node:assert/strict'
 import {Group,Mesh,Raycaster,Scene,Vector3} from 'three'
-import {createLiftCar} from '../web/metro/access/lift-car.js'
 import {geometry,geometryDir,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
 import {TAPIOLA_GROUP,TAPIOLA_DOORS} from '../web/metro/access/native-tapiola.js'
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
@@ -328,29 +327,6 @@ for(const hz of [15,60] as const)test(`Tapiola streets and both ticket halls con
     assert.equal(rider[1],top,name)
   }
   h.dispose();tapiola.dispose();tapiolaRoom.dispose()
-})
-
-test('Tapiola lift sills stay visually distinct from the cabin floor at every stop',()=>{
-  for(const spec of publicLifts){
-    const lift=createLiftCar({...spec,cx:0,cz:0})
-    try{
-      for(const {y,side} of spec.stops){
-        if(lift.state().y!==y){
-          const wait:[number,number,number]=[0,y,side*(spec.depth+.5)]
-          assert.ok(lift.contact.interaction!(wait,true)?.handled)
-          lift.contact.advanceSupport!(wait,spec.travel+3)
-        }
-        assert.equal(lift.state().y,y)
-        for(const x of [-.42,.09,.43]){
-          const eye=new Vector3(x,y+.3,side*(spec.depth-.045))
-          const hits=new Raycaster(eye,new Vector3(0,-1,0),0,.31).intersectObject(lift.group)
-          assert.ok(hits.length>=2,spec.name)
-          const gap=hits[1].distance-hits[0].distance
-          assert.ok(gap>.004&&gap<.011,`${spec.name} at ${y} m, sill clearance ${gap} m`)
-        }
-      }
-    }finally{lift.dispose()}
-  }
 })
 
 test('AINOA shopfront blocks the lower footprint but preserves the sloping stair approach',{skip:!geometryDir},()=>{

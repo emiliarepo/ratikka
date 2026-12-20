@@ -154,7 +154,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
       // The mezzanine has a dark metal soffit over the platform, not the
       // visible underside of its top terrazzo. Offset a physical slab.
       if(room.kind==='overlook' || hub)cap(poly,-.128,0x353b42)
-      if(publicRoom&&poly[0][1]>=profile.terminal)cap(poly,roofTop,roofColour)
+      if(publicRoom&&poly[0][1]>=profile.terminal)cap(poly,roofTop,room.id==='bus south'?0xb3ada0:roofColour)
       if(mall&&ainoaFloor(room))cap(poly,ceiling,warm?0xe9e8e4:0xf6ede4)
       else cap(poly,ceiling,0xffffff,ceilingGrid)
       if(publicRoom&&room.kind==='overlook'){
@@ -192,7 +192,10 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     const vertical=3.47
     const y=a[1]
     if(publicRoom&&y>=profile.terminal){
-      facingBox(a,b,vertical,roofTop,0xcacbc6)
+      if(room.id==='bus south'){
+        facingBox(a,b,vertical,3.59,0x554f49)
+        facingBox(a,b,3.59,roofTop,0xbab5a8)
+      }else facingBox(a,b,vertical,roofTop,0xcacbc6)
       facingBox(a,b,-.32,0,0x646e70)
     }
     const isGlazed=publicRoom&&y>7.5&&length>1.3&&room.id!=='helmakujaEntrance'

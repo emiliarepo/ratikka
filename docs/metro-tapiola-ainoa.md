@@ -33,3 +33,22 @@ street approach. Run the mesh and entrance tests after building.
 RATIKKA_GEOMETRY_DIR="$PWD/.local/geometry20" node --test \
   tests/metro-merituulentori.test.mjs tests/metro-tapiola-public.test.mjs
 ```
+
+### Retail elevations and roof
+
+The three mall shells bw542372266, bw45768233 and bw713901958 follow the
+[Sarc + Sigge photographs](https://sarcsigge.fi/projects/ainoa-shopping-center/)
+and [Betoni construction account](https://betoni.com/wp-content/uploads/2016/05/BET1602_32-35.pdf).
+Use the 3.6 by 1.8 metre panel rhythm across the fitted walls. The adjacent
+Länsituuli shopping centre is separate. Sign positions and shop displays
+are illustrative. The upper floor masks the bus ceiling and the terrace
+outline is approximate. Kirjokansi planting and seats use the packed roof
+at 26.6 m and stay off the apartment footprints. A changed roof skips the
+garden until the fit is checked again. The five towers retain their packed
+shells beneath glazed balconies and timber eaves. Balcony depths and roof
+pitches are visual estimates.
+
+Use the F/I orbit above and compare the view over the courtyard from
+(-7925, 73, -564), bearing 1.1, pitch -0.82, vertical field 61 degrees.
+Run the metro-kirjokansi and metro-tapiola-podium tests with the same
+geometry directory to check clearance and preservation of the entrance cuts.
