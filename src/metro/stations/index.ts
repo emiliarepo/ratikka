@@ -19,6 +19,7 @@ import {hakaniemiSeating,kurviAbutment,kurviEnds,kurviLanding} from '../east/pla
 import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north-apron.js'
 import {type Material,type Plane,Group,Mesh} from 'three'
 import {Batch,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
+import {alaHall} from './ala.js'
 import {pesHall} from './finnoo-kaitaa.js'
 import {espooHall} from './espoo.js'
 import {islandCeiling} from './islands.js'
@@ -89,6 +90,10 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   }))
   if(island==='finnoo'||island==='kaitaa'){
     return finish(pesHall(island,{group,frame,solid,tiles,dots,boards,block,bench},hall.tile))
+  }
+  if(island==='soukka'||island==='espoonlahti'||island==='kivenlahti'){
+    alaHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile)
+    return finish()
   }
   if(island==='rings'||island==='meadow'||island==='clouds'){
     espooHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile)

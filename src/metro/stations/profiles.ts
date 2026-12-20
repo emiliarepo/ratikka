@@ -1,3 +1,4 @@
+import type {AlaHall} from './ala.js'
 import type {PesHall} from './finnoo-kaitaa.js'
 import type {EspooHall} from './espoo.js'
 import type {Island} from './islands.js'
@@ -41,7 +42,7 @@ export interface StationProfile {
   vaultStyle:VaultStyle
   ceilingStyle:CeilingStyle
   pierStyle:PierStyle
-  island?:Island|EspooHall|PesHall
+  island?:Island|EspooHall|PesHall|AlaHall
   rockRibs?:RockRibSpec
   signageBand:{color:number;accentStripe?:number}
   concourse:ConcourseSpec
@@ -61,13 +62,16 @@ const defaultConcourse:ConcourseSpec={
   hasCompass:false,
 }
 
-function espoo(id:string,island:EspooHall|PesHall,tile:number,accent:number,zone:FareZone='B'):StationProfile{
+function espoo(id:string,island:EspooHall|PesHall|AlaHall,tile:number,accent:number,zone:FareZone='B'):StationProfile{
   return {id,island,tile,accent,vault:0x212025,lining:0xe6e5e2,seat:0x37383b,ceiling:0x232327,trackPanel:0x17181b,
     vaultStyle:'island',ceilingStyle:'island',pierStyle:'island-kiosk',signageBand:{color:0xc93320},
     concourse:{...defaultConcourse,zone,wallTint:accent}}
 }
 
 export const stationProfiles:Readonly<Record<string,StationProfile>>={
+  '2000109':espoo('2000109','soukka',0xc7c5c3,0x76504a,'C'),
+  '2000110':espoo('2000110','espoonlahti',0xe8e5de,0x2257a0,'C'),
+  '2000111':espoo('2000111','kivenlahti',0xe1e1dc,0xdfdeda,'C'),
   '2000107':espoo('2000107','finnoo',0xc6beb0,0x71bacc,'C'),
   '2000108':espoo('2000108','kaitaa',0xc7c5c3,0x743875,'C'),
   '2000104':espoo('2000104','rings',0xb7b6b5,0x413782),
