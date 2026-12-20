@@ -29,9 +29,10 @@ The photos establish materials and colours. Mural patterns are original.
 The ramp endpoints, grades, escalator widths and lift positions are fitted
 to the preview. The diagrams do not establish these dimensions. The
 model does not establish accessibility compliance. Check bus bays, facade
-returns and planting against current site views before release. At Louhela
-foliage overlaps the west sign and part of the east entrance. A shrub
-reaches the edge of the west Myyrmäki ramp.
+returns and planting against current site views before release. The regional client excludes overlapping crowns from the cross passages
+and north ramps while these structures are active. Both Louhela signs
+and the Myyrmäki west ramp were clear in the approach views. Leaves
+still intersect the outer edge of the west facade at Louhela.
 
 ## Checks
 

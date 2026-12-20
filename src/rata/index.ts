@@ -493,6 +493,6 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     gravel.dispose()
     mat.dispose()
   }
-  return {group:root,update,surface,dispose,shells,roofs,terrainCut:data.dixi||data.myyrmaki||car.roofs.length||cave||covers||mouths||eastern.roofs.length||eastern.lifts.length?terrainCut:undefined,lift:car.lift,contact:car.contact,
+  return {group:root,update,surface,dispose,shells,roofs,keepPlant:car.keepPlant,terrainCut:data.dixi||data.myyrmaki||car.roofs.length||cave||covers||mouths||eastern.roofs.length||eastern.lifts.length?terrainCut:undefined,lift:car.lift,contact:car.contact,
     advanceStreetLifts:car.advanceStreetLifts,canSave:car.canSave}
 }

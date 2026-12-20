@@ -70,4 +70,16 @@ for(const side of [-1,1]){
 assert.equal(station.surface(0,29,29)?.kind,'passage')
 assert.equal(station.surface(0,29,34),undefined)
 station.dispose()
+
+// Packed Uomatie lindens on either side of the south entrance.
+{
+  const a=islands[0]
+  const station=(ids:string[])=>westVantaa(new Set(ids),undefined,new Batch(),new Group(),(_x,_z,y)=>y,undefined)
+  const open=station([a.id,a.other]),absent=station([])
+  for(const tree of [[-5078.06,31.58,-11188.2,12.5],[-5108.7,32.14,-11174.08,12.4],[-5106.66,31.81,-11172.7,11.2]] as const){
+    assert.equal(open.keepPlant(tree),false)
+    assert.equal(absent.keepPlant(tree),true)
+  }
+  assert.equal(open.keepPlant([-5110.6,32.41,-11183.41,10.4]),true)
+}
 Reflect.deleteProperty(globalThis,'document')

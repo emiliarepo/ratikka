@@ -1220,3 +1220,11 @@ In the combined local build, start I and P at Puistola, check the platform from 
 ### 21 December 2026 — private regional station integration
 
 Integrated the Dixi concourse, both Tikkurila underpasses and the Hiekkaharju and Tapanila exits. Added both Puistola approaches and paired through lifts. The first client capture showed a solid baked wall across the doors despite passing walking tests. The replacement entrance now suppresses that shell. The regional replay covered both train directions and eleven independent lifts at 15 and 60 Hz. Both Puistola boarding lanes passed clearance checks. Onward bus transfers and street approaches remain open work. No release change.
+
+### West Vantaa on the private regional build
+
+Integrated Myyrmäki escalators and north ramps, Louhela and Martinlaakso
+access. All 12 station replays passed with the timetable held during walks.
+Filtered plants at the new entrances and ramp edges, then inspected both
+Louhela signs and the Myyrmäki west ramp in WebGL. The earlier full I/P
+boarding replay passed both directions before these west Vantaa updates.

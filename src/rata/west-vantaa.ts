@@ -24,6 +24,20 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
   const walks:Walk[]=[],cars:ReturnType<typeof orientedLift>[]=[],roofs:string[]=[]
   const barriers:((x:number,z:number)=>boolean)[]=[],cuts:((x?:number,z?:number,size?:number)=>string)[]=[]
   const banks:ReturnType<typeof createEscalator>[]=[],rides:((walker:Position,dt:number)=>void)[]=[]
+  // Reserve only passages installed by this station overlay.
+  const clearances:((x:number,z:number,radius:number)=>boolean)[]=[]
+  function reserve(x:number,z:number,tx:number,tz:number,length:number,halfWidth:number){
+    clearances.push((px,pz,radius)=>{
+      const dx=px-x,dz=pz-z,s=dx*tx+dz*tz
+      if(s< -radius||s>length+radius)return false
+      return Math.abs(dx*tz-dz*tx)<halfWidth+radius
+    })
+  }
+  function keepPlant([x,,z,h]:readonly [number,number,number,number,...unknown[]]){
+    if(x< -5300||x> -4900||z> -10100||z< -12300)return true
+    const radius=Math.min(3.5,h*(h<2.2 ? .8 : .3))
+    return !clearances.some(hit=>hit(x,z,radius))
+  }
   let clock=0
   function lift(center:Point,p:{tx:number,tz:number},bottom:number,name:string,tracks:string,exit:string,sameSide=false){
     const car=orientedLift({cx:0,cz:0,width:.91,depth:1,door:.62,levels:[center[1],bottom],
@@ -60,6 +74,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     const len=Math.hypot(bx-x,bz-z)
     const q={x,y:a[1],z,tx:(bx-x)/len,tz:(bz-z)/len}
     link(id,a,b,2.38)
+    reserve(x,z,q.tx,q.tz,len,1.4)
     cuts.push((cx,cz,size=0)=>{
       if(cx!==undefined&&cz!==undefined&&(cx>Math.max(x,bx)+2||cx+size<Math.min(x,bx)-2||cz>z+2||cz+size<bz-2))return ''
       return `{vec2 v=worldPos.xz-vec2(${x},${z}),t=vec2(${q.tx},${q.tz});
@@ -220,6 +235,8 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     const [sx,sy,sz]=at(0,3.36,-1)
     board({...p,x:sx,y:sy,z:sz},'↓  '+a.exit)
     // The lower cross passage meets both pavements under the railway.
+    const [west,,south]=at(-19,-rise,-16)
+    reserve(west,south,-p.tz,p.tx,38,1.85)
     link(a.id,at(-3,-rise,-16),at(3,-rise,-16),3.7)
     for(const side of [-1,1]){
       const h=(lou?(side<0?32.36:31.22):(side<0?33.42:32.14))-a.y
@@ -292,7 +309,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
   }
   const near=(x:number,z:number)=>cars.find(({group:{position:p}})=>Math.abs(x-p.x)<3&&Math.abs(z-p.z)<3)
   const point=({x,y,z}:Position):Point=>[x,y,z]
-  return {roofs,barriers,cut:(x?:number,z?:number,size?:number)=>cuts.map(f=>f(x,z,size)).join(''),
+  return {roofs,barriers,keepPlant,cut:(x?:number,z?:number,size?:number)=>cuts.map(f=>f(x,z,size)).join(''),
     lift(p:Position,apply=false){return near(p.x,p.z)?.contact.interaction?.(point(p),apply)??old?.lift(p,apply)},
     canSave(p:Position){return near(p.x,p.z)?.contact.canSave?.(point(p))!==false&&old?.canSave(p)!==false},
     advanceStreetLifts(p:Position,dt:number){
