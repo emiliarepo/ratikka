@@ -1,0 +1,215 @@
+import {crossedStreetPortal} from '../access/street-portal.js'
+import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
+import {Group} from 'three'
+import type {Ground} from '../../core/spatial.js'
+import {orientedLift} from '../access/lift-car.js'
+import {concourseSigns} from '../access/concourse-signs.js'
+import type {MappedStationWalk} from '../journey.js'
+import {Batch,type Point} from '../stations/frame.js'
+
+const urheilupuisto='2000104'
+export const shell='bw396699873'
+export const seaCut='if(vSurface.x > -9226.0 && vSurface.x < -9209.0 && vSurface.z > -547.5 && vSurface.z < -534.4)discard;'
+const hall=3.74,deck=-20,top=-9225.58,bottom=-9187.58
+const exits=[
+  {x:-9205.993,z:-557.193,side:1,letter:'A',id:'n4104506147'},
+  {x:-9234.83,z:-558.37,side:-1,letter:'B',id:'n3995242872'},
+]
+const banks=[[-9218.514,-545.67],[-9218.528,-541.559]] as const
+const slope=(x:number)=>(x-top)/(bottom-top)
+const run=Math.hypot(bottom-top,.55),rise=hall-deck
+const elevation=(x:number)=>deck+escalatorHeight((1-slope(x))*run,run,rise)
+const axis=(x:number)=>-537.25+.55*slope(x)
+const lanes=[-1.42,0,1.42]
+const edge=(z:number)=>-9173.1559-(z+540.507)*.8726/16.0574
+
+export function urheiluCut(x?:number,z?:number,size=0){
+  if(x!==undefined&&z!==undefined&&(x> -9216||x+size< -9238||z> -534||z+size< -549))return ''
+  return `if((worldPos.x > -9225.62 && worldPos.x < -9216.4 && worldPos.z > -539.5 && worldPos.z < -534.8)
+    || (worldPos.x > -9219.75 && worldPos.x < -9217.24 && worldPos.z > -547.1 && worldPos.z < -540.25))discard;`
+}
+
+export function westHall(ground:Ground,quality:'light'|'high'){
+  const group=new Group(),art=new Batch(p=>p),glass=new Batch(p=>p)
+  group.name='Urheilupuisto · A/B'
+  const signs=concourseSigns(art,'Urheilupuisto','Idrottsparken')
+  const lifts=banks.map(([x,z])=>orientedLift({
+    cx:0,cz:0,width:1.04,depth:1.2,door:.77,levels:[hall,deck],upperSide:-1,travel:16,
+    name:'Urheilupuisto · Hissi',cab:'Hissikori',hint:'Urheilupuisto · A/B',destinations:['A / B','Metro'],atBottom:true,
+  },[x,z],[1,0]))
+  for(const lift of lifts)group.add(lift.group)
+  const contains=([x,,z]:Point)=>x<edge(z)+.65
+  const walk:MappedStationWalk={contains,contact:{
+    ownsFloor:contains,
+    canSave:()=>false,
+    floor(from,x,z){
+      const [u,y,v]=from
+      for(const lift of lifts){
+        const support=lift.contact.floor(from,x,z)
+        if(support!==undefined)return support
+      }
+      if(x>=top&&x<=bottom&&lanes.some(d=>Math.abs(z-axis(x)-d)<.47)&&Math.abs(y-elevation(x))<.15)
+        return elevation(x)
+      if(Math.abs(y-deck)<.15){
+        if(x>=-9217.32&&x<=edge(z)+.66&&z> -547.1&&z< -539.65)return deck
+        if(x>=bottom&&x<=edge(z)+.66&&z>=-539.65&&z< -534.86)return deck
+      }
+      // Never let an underground approach borrow the outdoor height field.
+      if(y<hall-.18&&u> -9235.68&&u< -9205.14&&v> -548&&v< -534)return
+      if(Math.abs(y-hall)<.18){
+        if(x> -9234.5&&x< -9206.32&&z> -560.18&&z< -555.48)return hall
+        if(x> -9236.9&&x< -9225.9&&z>=-555.48&&z< -535.47&&
+          (z> -554.55||x> -9234.5))return hall
+        if(x>=-9225.9&&x< -9219.71&&z> -547.1&&z< -539.77)return hall
+        if(x>=-9225.9&&x<top&&z>=-539.77&&z< -535.47)return hall
+      }
+      for(const door of exits){
+        const d=(x-door.x)*door.side
+        if(Math.abs(z-door.z)<1.17&&d>=-.4&&d<.85&&Math.abs(y-hall)<.18)return hall
+        if(d<.85&&d>-.4&&Math.abs(z-door.z)<2.8)return
+      }
+      const p={x:u,y,z:v}
+      if(ground.move(p,x-u,z-v))return p.y
+    },
+    obstructed:(p,q)=>lifts.some(l=>l.contact.obstructed(p,q)),
+    advanceSupport(p,dt){
+      const [a,b]=lifts.map(l=>l.contact.advanceSupport!(p,dt))
+      return a??b
+    },
+    interaction(p,apply){
+      for(const lift of lifts){
+        const cue=lift.contact.interaction!(p,apply)
+        if(cue)return cue
+      }
+      if(contains(p))return {hint:'Urheilupuisto · A / B · Metro'}
+    },
+    carry([x,y,z]){
+      if(x<=top||x>=bottom||Math.abs(y-elevation(x))>.1)return
+      const lane=lanes.find(d=>Math.abs(z-axis(x)-d)<.47)
+      if(lane===undefined)return
+      const speed=(lane<=0?-1:1)*escalatorSpeed(run,rise)*38/run
+      return {x:speed,z:speed*.55/38}
+    },
+  }}
+  const blue=0x343381,metal=0xa8b5bd,ink=0x282e36,white=0xf5f2ea
+  const box=art.box.bind(art)
+  function slab(a:number,b:number,l:number,r:number,y:number,color:number){
+    art.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],color,[.8,1,.95,.82])
+  }
+  function wall(a:number,b:number,z:number,y:number,h:number,c:number){
+    box((a+b)/2,y,z,b-a,h,.12,c)
+  }
+  // Opposed street doors and the perpendicular ticket hall.
+  slab(-9234.83,-9205.993,-560.55,-555.1,hall,0xb7b6b5)
+  slab(-9237.45,-9225.55,-555.1,-547.5,hall,0xb7b6b5)
+  slab(-9237.45,-9219.71,-547.5,-539.5,hall,0xb7b6b5)
+  slab(-9237.45,top,-539.5,-534.8,hall,0xb7b6b5)
+  slab(-9234.83,-9205.993,-560.55,-555.1,hall+4.4,white)
+  wall(-9234.83,-9205.993,-560.55,hall,4.4,metal)
+  wall(-9225.55,-9205.993,-555.1,hall,4.4,blue)
+  wall(-9237.45,-9234.83,-555.1,hall,5.9,blue)
+  box(-9225.55,hall,-551.27,.12,5.9,7.66,blue)
+  for(const {x,z,side,letter} of exits){
+    for(let i=0;i<18;i++){
+      const along=-560.43+i*.3
+      if(Math.abs(along-z)>1.53)box(x+side*.095,hall,along,.11,4.35,.043,white)
+      box(x+side*.52,hall+3.01,along,1.27,.1,.26,i%3?0x9caeaf:0xc2d6d7)
+    }
+    slab(x-.84,x+.84,z-1.42,z+1.42,hall-.015,metal)
+    signs.entrance({point:[x,hall,z],outward:side*Math.PI/2,halfWidth:1.46},letter)
+    for(const [a,b] of [[-560.55,z-1.46],[z+1.46,-555.1]])
+      box(x,hall,(a+b)/2,.14,4.4,b-a,metal)
+    box(x,hall+2.94,z,.14,1.46,2.92,ink)
+    signs.hanging([x-side*1.1,z],[side,0],hall,2.68,{letter},'platform',4.4)
+  }
+  for(let i=0;i<14;i++){
+    box(-9233.4+2*i,hall+4.34,-557.8,.12,.04,3.8,white)
+    box(-9233.4+2*i,hall+.006,-558.1,1.95,.002,.07,0xd7d3bf)
+  }
+  signs.hanging([-9231.9,-553.8],[0,1],hall,3.3,'platform',['A B','','','↑'],5.9)
+  wall(-9234.83,-9225.55,-555.1,hall+4.4,1.5,metal)
+  wall(-9225.55,-9216.4,-547.5,hall,5.9,blue)
+  box(-9216.4,hall,-543.5,.12,5.9,8,ink)
+  box(-9219.72,hall+4,-543.4,.11,1.9,8.2,ink)
+  wall(top,-9216.4,-539.5,hall,5.9,blue)
+  box(top,hall+4,-537.25,.1,1.9,4.5,blue)
+  for(let i=0;i<9;i++){
+    box(-9231.65,hall+5.83,-554+2.2*i,4.8,.05,.22,0xfffcdd)
+    box(-9236.95,hall+.002,-554+2.2*i,.56,.006,2.14,metal)
+  }
+  signs.hanging([-9229,-543.7],[1,0],hall,3.15,'liftPair','name',5.9)
+  // Patterned cantilever above the glazed west wall.
+  slab(-9239.8,-9216.35,-555.2,-534.7,hall+5.9,white)
+  wall(-9237.45,-9216.4,-534.8,hall,5.9,blue)
+  // Close the projecting fascia at the north and south ends.
+  for(const z of [-555.15,-534.85]){
+    art.quad([-9237.45,hall,z],[-9237.45,hall+5.9,z],[-9239.8,hall+5.9,z],[-9237.55,hall+.16,z],0x8db5b8)
+    for(let i=0;i<12;i++)
+      box(-9237.49-i*.096,hall+.33+i*.46,z,.06+i*.191,.12,.17,white)
+  }
+  for(let i=0;i<20;i++){
+    const z=-555.1+i
+    box(-9237.45,hall,z,.11,5.89,.062,ink)
+    glass.quad([-9237.45,hall,z],[-9237.45,hall,z+1],[-9237.45,hall+5.9,z+1],[-9237.45,hall+5.9,z],0x72adbc)
+    for(let j=0;j<12;j++){
+      const pane=(s:number,t:number):Point=>[-9237.45-.39*t,hall+t,z+s]
+      const h=j*.49
+      if((i*7+j*3)%11<5)art.quad(pane(.05,h),pane(.95,h),pane(.95,h+.44),pane(.05,h+.44),[0xa6c9c8,0x679499,0xd7e3de,0x88b4b8])
+    }
+  }
+  // Through lifts open east at platform level and west at street level.
+  for(const [x,y] of [[-9219.72,hall],[-9217.31,deck]]){
+    for(const [a,b] of [[-547.5,-546.71],[-544.63,-542.6],[-540.52,-539.3]])
+      box(x,y,(a+b)/2,.1,4,b-a,ink)
+    box(x,y+2.7,-543.4,.11,1.3,8.2,metal)
+  }
+  slab(-9217.32,bottom,-547.5,-539.3,deck,0xb7b6b5)
+  slab(-9217.32,bottom,-547.5,-539.3,deck+4,white)
+  wall(-9217.32,bottom,-547.5,deck,4,metal)
+  wall(-9217.32,bottom,-539.3,deck,4,blue)
+  for(const y of [deck,deck+4]){
+    const p=(z:number):Point=>[edge(z),y,z]
+    art.quad([bottom,y,-547.5],p(-547.5),p(-534.5),[bottom,y,-534.5],y===deck?0xb7b6b5:white)
+  }
+  for(const z of [-547.5,-534.5])wall(bottom,edge(z),z,deck,4,blue)
+  signs.hanging([-9175,-540.6],[-1,0],deck,4.1,['A B','','','↑'],'platform',4)
+  signs.hanging([-9185,-536.9],[-1,0],deck,3.45,['A B','','','↑'],'platform',4)
+  for(let i=0;i<22;i++){
+    box(-9216+2*i,deck+.002,-544.5,1.97,.003,.085,0xdedbc8)
+    box(-9216+2*i,deck+.18,-547.43,.04,3.74,.026,metal)
+  }
+  for(let i=0;i<10;i++)box(-9215+i*4.4,deck+3.94,-543.6,.24,.05,4,white)
+  const point=(x:number,h:number,d:number):Point=>[x,elevation(x)+h,axis(x)+d]
+  for(const d of [-2.2,2.2]){
+    art.quad(point(top,0,d),point(bottom,0,d),point(bottom,4,d),point(top,4,d),blue)
+    art.quad(point(top,3.56,d),point(bottom,3.56,d),point(bottom,3.63,d),point(top,3.63,d),white)
+  }
+  art.quad(point(top,4,-2.2),point(bottom,4,-2.2),point(bottom,4,2.2),point(top,4,2.2),0x524e9b)
+  const stairs=lanes.map(d=>{
+    const unit=createEscalator({run,rise,width:1.42,quality,lanes:1,singleDirection:d<=0?1:-1})
+    unit.group.position.set(bottom,deck,axis(bottom)+d)
+    unit.group.rotation.y=Math.atan2(.55,top-bottom)
+    group.add(unit.group)
+    return unit
+  })
+  const release=[art.finish(group),glass.finish(group,.32),signs.finish(group)]
+  // Cross on the first clear paving beyond the packed wall, retaining
+  // the current eye, heading and velocity in either direction.
+  function crossing(from:Point,to:{x:number;y:number;z:number},inward:boolean){
+    return exits.find(({x,z,side})=>crossedStreetPortal({
+      point:[x+side*1.24,hall,z],outward:side*Math.PI/2,halfWidth:1.34,
+    },from,[to.x,to.y,to.z],inward))
+  }
+  return {station:urheilupuisto,group,walk,crossing,
+    streetSight:([,y]:Point)=>y>1,
+    update(eye:{x:number;z:number},seconds:number){
+      group.visible=Math.hypot(eye.x+9200,eye.z+545)<270
+      if(group.visible)for(const unit of stairs)unit.update(seconds)
+    },
+    dispose(){
+      group.removeFromParent()
+      for(const unit of [...lifts,...stairs])unit.dispose()
+      for(const free of release)free()
+    },
+  }
+}

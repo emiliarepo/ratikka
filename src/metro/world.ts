@@ -124,6 +124,12 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const bank=central?.bank??(local&&flags.has('qa')&&flags.has('central-bank')?createMappedCentralBank(quality,true):undefined)
   if(bank&&!central)layer.add(bank.group)
   const {mappedWalks,openings}=stationRooms(data.stations,street?.portals,bank,stage.sourceEast?.room)
+  const west=stage.westRoom
+  if(west){
+    mappedWalks.set(west.station,west.walk)
+    openings.set(west.station,[])
+    layer.add(west.group)
+  }
   const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
   const publicAalto=!!westRoomFit(street?.portals,stage.scene,data,AALTO)
   const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations,
@@ -360,6 +366,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(doorEyeTransfer.step(camera,paused?0:dt))doorEyeTransfer=undefined
     }
     const eye=camera.position
+    west?.update(eye,j.clock)
     const near=[...cars.values()].filter(car=>car.near)
     for(const car of near)car.riders?.update(car.model,j.clock,car.frame.doors,car===own&&view==='saloon')
     exchange.update(j.clock,eye,near)
@@ -420,7 +427,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }
     }
     if(j.mappedWalk&&j.walking){
-      const outside=nearStreet||aboveStreet
+      const outside=nearStreet||aboveStreet||!!west&&j.station.id===west.station&&west.streetSight(position)
       daylight=outside?30:-165;cover=outside?0:1;eastCoveredRail=false
     }
     if(access?.route.lift&&access.s<1.6)daylight=0
@@ -659,6 +666,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     liveCabEgress=undefined;liveSill=undefined;seatRequested=partitionRequested=passengerRequested=false
     silence()
     if(!central)bank?.dispose()
+    if(west){stage.scene.add(west.group);west.group.visible=true}
     east?.dispose();stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();mix?.dispose()
     floors?.dispose();fleet.dispose();layer.clear()
     if(network)network.surface=undefined

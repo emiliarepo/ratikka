@@ -518,7 +518,15 @@ export class MetroClient {
     if(this.keilaFArt&&p&&Math.hypot(p.x-keilaFPavement.x,p.z-keilaFPavement.z)<70)this.keilaFArt.update(g.clock)
     const portals=stage.streetAccess?.portals
     const previousStreet=this.streetApproach
-    this.streetApproach=portals&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z]:undefined
+    this.streetApproach=(portals||stage.westRoom)&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z]:undefined
+    if(stage.westRoom&&previousStreet&&this.streetApproach&&p){
+      const door=stage.westRoom.crossing(previousStreet,p,true)
+      if(door){
+        const index=this.defaultService.routes[0].stations.findIndex(s=>s.id===stage.westRoom?.station)
+        if(index>=0)this.begin({mode:'walk',time:g.clock,direction:0,index,entrance:door.id},p,undefined,false,true)
+        return
+      }
+    }
     if(this.network){
       const cue=p&&this.streetApproach&&portals?.streetLift(p)
       if(cue)sign.textContent=cue.label?(app.settings.touch?'Tap':'E')+' · '+cue.label:cue.hint??''
@@ -1016,7 +1024,10 @@ export class MetroClient {
     this.siiliJointOwner=siiliJointOwner
     const retainPhysical=!!walker&&!!start.entrance&&this.physicalDoor(start.entrance)
     this.kalaContinueDoor=walker&&viaStreet?this.claimKalaDoor(start.entrance):undefined
-    this.streetSession=viaStreet||!!nativeItis||!!hertsi||this.nativeSiiliStage||retainPhysical
+    // The local extension returns the walker to the through timetable.
+    // It has no public native passenger receiver or shared Stage renderer.
+    const localThrough=viaStreet&&stage.westRoom?.station===station.id&&j.mappedWalk===stage.westRoom.walk
+    this.streetSession=viaStreet&&!localThrough||!!nativeItis||!!hertsi||this.nativeSiiliStage||retainPhysical
     this.nativeKamppiFromD=viaStreet&&atNarinkka(start.entrance)&&stage.kamppiEastNativeDepth
     this.nativeAaltoB=openNativeB&&retainPhysical
     this.nativeAaltoA=openNativeA&&retainPhysical
@@ -1227,6 +1238,18 @@ export class MetroClient {
   }
   private stepStreet(from:XYZ){
     const a=this.app,portals=a.stage.streetAccess?.portals,j=this.world?.journey
+    const west=a.stage.westRoom
+    if(j&&west&&j.station.id===west.station&&west.crossing(from,j.person,false)){
+      const p=j.person,ground=a.stage.city.ground.surface(p.x,p.z,p.y)
+      if(ground.blocked||ground.missing||Math.abs(ground.y-p.y)>.15)return
+      if(!a.game.shareWalk(j.clock,p,j.walkVelocity)){
+        a.stage.emerge({mode:'walk',key:a.game.key,time:j.clock,point:{...p}})
+        a.game.shareWalk(j.clock,p,j.walkVelocity)
+      }
+      this.end(true)
+      a.play(true)
+      return
+    }
     if(!portals||!j)return
     const p=j.person,near=portals.nearby(p).filter(d=>d.station===j.station.id)
     if(!near.length){this.streetExit=undefined;return}
@@ -2089,6 +2112,7 @@ export class MetroClient {
   dispose(){
     this.network?.dispose()
     if(this.world!==this.network)this.world?.dispose()
+    this.app.stage.westRoom?.dispose()
     this.hall.dispose()
     this.entrances.dispose()
     this.aaltoSouthArt?.dispose()
