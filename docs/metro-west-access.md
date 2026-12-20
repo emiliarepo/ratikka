@@ -41,3 +41,22 @@ The end points below are midpoints of the fitted platform end edges in local x,y
 [HKP reverse platform](https://hkp.fi/wp-content/uploads/2015/03/190123_Jousenpuistonkatu_2_003.jpg) shows column clearance. The [cantilever](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/25719043038_fab638db33_o.jpg), [hall](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/39560092472_277e1c59d3_o.jpg) and [blue escalator wall](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/25719043508_083d3ba9fb_o.jpg) identify the west approach. See [additional operator angles](metro-station-references.md) for the lift doors. None establishes the C interior.
 
 Photo links refer to the publishers’ galleries. Upload months in the URLs do not establish capture dates. No images are bundled.
+
+### Walk the local A/B link
+
+Only the pinned 4,685-cell local terrain with the verified western supplement opens this room. The archive by itself retains the end wall. Start [the local server](metro-matinkyla-track.md#ride-locally) with the terrain argument. Ride Monday’s 21:47 westbound M1 from Tapiola. Press E at Urheilupuisto with the doors open. Walk west past the white columns. Use the blue escalator bank or walk to the two lifts and press E to call or ride one. Turn north in the hall for A on the east and B on the west. Walk through either door to Explore and back. On the island, approach an open door and press E to board.
+
+After building, replay the loop twice with the same local inputs as the inventory. Keep screenshots outside the checkout.
+
+```sh
+for hz in 15 60; do
+  .venv/bin/python -m qa.metro_urheilupuisto --local "$METRO_LOCAL" \
+    --matinkyla "$METRO_SUPPLEMENT" --hz "$hz" --output "/tmp/urheilupuisto-$hz"
+done
+```
+
+The replay steers with forward and lateral input between landmarks. It uses W and S for both street crossings, E for the train and lifts, and T for the next eastbound departure. It advances the timetable and lift clocks between actions. The requested rate controls the replay steps. The browser handles keyboard input at its own frame rate.
+
+**Fit and limits.** On tiles `-48_-3` and `-49_-3`, shell `bw396699873` blocks the two OSM door centres. Ground at A (−9205.993, −557.193) measures 3.688 m and B (−9234.830, −558.370) measures 3.716 m. Both samples one metre outward are clear. A short sill joins the estimated 3.74 m hall to paving before the 1.24 m outward crossing plane. The platform is at −20 m. Way 489592921 runs from (−9225.58, −537.25) to (−9187.58, −536.70). Its three moving lanes use a shared height profile. The two lift centres follow the mapped nodes and the hall follows ways 489592922–925. The through-car orientation, widths, headroom, escalator directions and lift travel times are estimates.
+
+The [operator angles](metro-station-references.md#urheilupuisto--idrottsparken) guide the projecting patterned glass, blue walls and lift pair. Compare the [lower landing](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/25719043508_083d3ba9fb_o.jpg) and [reverse platform view](https://hkp.fi/wp-content/uploads/2015/03/190123_Jousenpuistonkatu_2_003.jpg). The façade, pavement, ticket equipment, lower concourse and tunnel transitions still need closer comparison. The baked plaza shows grass between paths. No C link or public activation is included.

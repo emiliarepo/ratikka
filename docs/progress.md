@@ -555,3 +555,9 @@ On coarse pointers, Metro sign panels now paint at full resolution before their 
 The compiler checks remote footways, trails, cycleways and service roads for abrupt reversals without grading the entire path. It leaves sustained slopes and sections near buildings, tracks, bridges and steps alone. Run `python -m pytest -q tests/test_streets.py tests/test_street_relief.py`.
 
 A local replay applied terrain differences to the packed Matinkylä map using simplified rail constraints. The eastern sample went from 30 flagged excursions to 26 and the western sample from 14 to 12. Neither sample added flags or seam differences. Repeat the [street relief audit](issues.md#map-and-movement) after a full bake to check the rest of the city.
+
+### Urheilupuisto A/B · local only
+
+Connected the western island end to two working lifts, three escalators and the A/B street doors on the pinned expanded terrain. [Replay instructions and measured thresholds](metro-west-access.md#walk-the-local-ab-link). The first keyboard replay exposed a blocked boarding action after re-entering from Explore. The local room now returns to the through timetable while public street receivers retain their own controls.
+
+On Metal-backed Chromium, 15 and 60 Hz input replays stepped off westbound, crossed each street threshold both ways, rode one lift down and the other up, and boarded eastbound in the saloon. The separate through-service check retained one M1 from Tapiola to Matinkylä. No bake, public activation or deployment. The model still needs independent landing measurements, plaza and façade work, and reverse cab inspections.
