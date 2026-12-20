@@ -118,6 +118,7 @@ export function espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false){
     }
   }
   for(const i of [2,4,8,10]){
+    if(westOpen&&theme==='meadow'&&(i===2||i===10))continue
     const x=length*i/12
     for(const s of [-1,1])bench(x,.37*s,s)
   }
@@ -133,6 +134,10 @@ export function espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false){
   }
   for(const end of [-1,1]){
     const x=end<0?0:length,w=half(x),face=x-end*.11
+    if(theme==='meadow'&&westOpen){
+      solid.quad([x,0,-w],[x,0,w],[x,portalTop,w],[x,portalTop,-w],charcoal)
+      continue
+    }
     if((rings||clouds)&&westOpen&&end<0){
       const cross=(z:number)=> (z-room.frame.world([0,0,0])[2])*Math.hypot(1,.8726/16.0574)
       // Matinkylä's local v runs north along the skewed west edge.

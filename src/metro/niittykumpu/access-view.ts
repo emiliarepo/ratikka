@@ -1,3 +1,4 @@
+import type {HallFloor} from '../west/contact.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point} from '../stations/frame.js'
@@ -6,7 +7,8 @@ import {angle,banks,hall,lifts,platform,street,turn,world,type Plan} from './acc
 
 const stripes=[0x05678c,0x243b76,0x058990,0x09739e,0x324d88,0x52a99d,0x0e4980]
 const roof=3.8
-export function createNiittykumpuAccess(quality:'light'|'high'){
+export function createNiittykumpuAccess(quality:'light'|'high',live=false){
+  const floors:HallFloor[]=[]
   const group=new Group(),batch=new Batch(p=>p)
   group.position.set(...world([0,0],0))
   group.rotation.y=-angle
@@ -31,6 +33,7 @@ export function createNiittykumpuAccess(quality:'light'|'high'){
     batch.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],color,[.69,.69,1,1])
   }
   function room(y:number,plan:Plan[],open:number[],blue:number[]=[]){
+    floors.push({y,plan,open})
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
     for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
       batch.quad(at(a),at(b),at(c),at(c),y===street?0x736f6a:0xd9d3c9)
@@ -158,15 +161,13 @@ export function createNiittykumpuAccess(quality:'light'|'high'){
     return bank
   })
   const cars=lifts.map((pair,i)=>pair.map(([x,z])=>{
-    const shaft=new Group(),car=new Group(),cab=new Batch(p=>p),frame=new Batch(p=>p)
+    const shaft=new Group(),frame=new Batch(p=>p)
     const low=i?hall:platform,high=i?street:hall
     shaft.position.set(x,0,z)
     shaft.rotation.y=i?0:.96
-    shaft.add(car)
     group.add(shaft)
     for(const side of [-1,1]){
       frame.box(0,low,side*1.14,2.32,high-low+roof,.06,0x344452)
-      cab.box(0,0,side*1.07,2.3,2.36,.05,0xb6bfc2)
       if(!i&&side===1){
         frame.box(1.15,low,0,.06,high-low+roof,2.24,0x65727a)
         continue
@@ -186,14 +187,19 @@ export function createNiittykumpuAccess(quality:'light'|'high'){
       const side=i&&y===high?1:-1
       frame.box(side*1.21,y-.08,0,.32,.073,1.9,0x808689)
     }
+    const disposeFrame=frame.finish(shaft)
+    if(live)return {dispose:disposeFrame}
+    const car=new Group(),cab=new Batch(p=>p)
+    shaft.add(car)
+    for(const side of [-1,1])cab.box(0,0,side*1.07,2.3,2.36,.05,0xb6bfc2)
     cab.box(0,-.09,0,2.3,.09,2.12,0x9fa7a9)
     cab.box(0,2.36,0,2.3,.09,2.12,0xfffdf4)
     car.position.y=low
-    const disposeCab=cab.finish(car),disposeFrame=frame.finish(shaft)
+    const disposeCab=cab.finish(car)
     return {dispose(){disposeCab();disposeFrame()},move(y:number){car.position.y=Math.max(low,Math.min(high,y))}}
   }))
   const release=batch.finish(group)
-  return {group,moveLift(bank:0|1,index:0|1,y:number){cars[bank][index].move(y)},
+  return {group,floors,moveLift(bank:0|1,index:0|1,y:number){cars[bank][index].move?.(y)},
     update(seconds:number){for(const b of belts)b.update(seconds)},
     dispose(){group.removeFromParent();release();releaseScreen();for(const releaseSign of signs)releaseSign();for(const b of belts)b.dispose();for(const car of cars.flat())car.dispose()}}
 }
