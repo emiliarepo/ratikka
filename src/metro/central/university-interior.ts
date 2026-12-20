@@ -4,7 +4,7 @@ import type {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {add,dist,dot,normal,point,sub,unit,type Plan} from '../access/passage.js'
 import {clockDial} from '../displays/index.js'
-import {paint,polished} from '../stations/finishes.js'
+import {batchArtwork,paint,polished} from '../stations/finishes.js'
 import {stationName,exitBoard,signSymbol} from '../stations/wayfinding.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {universityEast} from './university-east.js'
@@ -227,7 +227,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   const release:(()=>void)[]=[]
   const art=new Batch(p=>p),sign=concourseSigns(art,'Helsingin yliopisto','Helsingfors universitet')
   function textured(w:number,h:number,draw:(c:Paint)=>void){
-    const map=typeof document==='undefined'?undefined:paint(w,h,draw)
+    const map=typeof document==='undefined'?undefined:batchArtwork(w,h,draw)
     const b=new Batch(p=>p,map)
     release.push(()=>map?.dispose())
     return b

@@ -1,7 +1,7 @@
 import type {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork,paint} from '../stations/finishes.js'
 import type {plan} from './native-lobby.js'
 import {clockDial} from '../displays/index.js'
 import {transom} from './native-underpass.js'
@@ -18,7 +18,7 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
     signs.face([x,z],[u-x,v-z],y,w,h,text)
   }
   const atlasHeight=3328
-  const artwork=typeof document==='undefined'?undefined:paint(1024,atlasHeight,hallDetails)
+  const artwork=typeof document==='undefined'?undefined:batchArtwork(1024,atlasHeight,hallDetails)
   const panels=new Batch(world,artwork)
   function detail(s:number,y:number,d:number,ds:number,dd:number,w:number,h:number,row:number){
     const p=(u:number,v:number):Point=>[s+ds*w*u,y+v*h,d+dd*w*u]

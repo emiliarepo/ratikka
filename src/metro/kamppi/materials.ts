@@ -1,6 +1,6 @@
 import {Mesh,MeshBasicMaterial,type Group,type Texture} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint,terrazzo} from '../stations/finishes.js'
+import {batchArtwork,paint,terrazzo} from '../stations/finishes.js'
 import {gekkoCove} from './east-fit.js'
 import {westBank,westOffset,westToe} from './west-fit.js'
 
@@ -126,7 +126,7 @@ export function polishedFloor(group:Group,world:World,surface:Surface,exit?:Text
 
 export function shopWindows(world:World,art:Batch,y:number){
   const n=6
-  const imprint=typeof document==='undefined'?undefined:paint(768,384*n,c=>{
+  const imprint=typeof document==='undefined'?undefined:batchArtwork(768,384*n,c=>{
     let seed=412
     const random=()=>(seed=Math.imul(seed,16807)>>>0)/4294967296
     const ink=['#234665','#d4cda3','#60788a','#f7f2de','#293439','#cb5537','#cba35b','#9db8a1','#bfc9ce']
