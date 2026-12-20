@@ -1369,3 +1369,7 @@ and rejected a wrong producer, a modified inventory and six corrupted files.
 The optional metro-kulosaari fixture failed the existing terminal landing
 comparison. Full visual inspections, older save migration and deployment
 remain unverified. No upload or activation occurred.
+
+### Kontula shopping centre approach on the unified regional client
+
+The B hall replay previously turned at the plane of the glazing. The side doors now block movement at the jambs and windows. Approach the opening two metres inside the hall, then cross on its centreline. Run qa.regional_east_passengers against the staged V3 directory and inspect KontulaB-hall.jpg in both directions. The local Metal rerun passed at 15 and 60 Hz. Five branch tests passed and two optional surroundings fixtures were absent. This checks the bridge approach, not the onward shopping centre interior.

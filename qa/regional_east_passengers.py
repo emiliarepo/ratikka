@@ -129,7 +129,10 @@ async ({hz,lift,direction,capture})=>{
           }else{
             via(start-sign,.9);via(end+sign,.9);via(end+sign,2.4);via(aisle,2.4)
           }
-          if(aisle!==U)via(aisle,V)
+          if(aisle!==U){
+            const approach=door(-2)
+            via(aisle,approach[2]);via(approach[0],approach[2])
+          }
         }
         await shot('hall',Math.atan2(x-j.person.x,j.person.z-z))
         via(inside[0],inside[2])
