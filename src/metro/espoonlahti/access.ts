@@ -10,7 +10,7 @@ import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import type {MappedStationWalk} from '../journey.js'
 import {stationFrame,type Point,type Station} from '../stations/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
-import {cars,centre,depth,endPlan,foot,hall,head,opening,platform,rise,roof,run,transfer,type StreetFit} from './plan.js'
+import {piers,plaza,cars,centre,depth,endPlan,foot,hall,head,opening,platform,rise,roof,run,transfer,type StreetFit} from './plan.js'
 import {endView} from './view.js'
 
 export function espoonlahtiRoom(stations:readonly Station[],quality:'light'|'high'){
@@ -146,6 +146,13 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
     const streetMove:StreetPortal['streetMove']=(from,x,z)=>{
       for(const {door,end} of opened){
         const [d,v]=door.local(...end.plan(x,z))
+        if(door.label==='A'&&d>=0&&(d>.32||Math.abs(v)<=1.26)){
+          if(from[1]<door.y-.42&&from[1]>door.y-12&&piers.some(([a,b])=>Math.abs(a-d)<.6&&Math.abs(b-v)<.6))return false
+          for(const floor of plaza){
+            const y=floor.height(v)
+            if(Math.abs(from[1]-y)<.28&&insideFloor(floor,d,v))return y
+          }
+        }
         const y=door.height(d)
         if(Math.abs(from[1]-y)>.2)continue
         if(Math.abs(d)<.3&&Math.abs(v)>door.halfWidth-.24&&Math.abs(v)<2.6)return false
@@ -161,7 +168,7 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
       const [u,w]=door.at(2.8)
       return {station:station.id,label,entrance,streetName,surfaceKey,roomName:name,group,
         contact:walk.contact,contains,update,dispose,threshold:{point,outward,halfWidth},
-        streetStart:end.world(u,door.height(2.8),w),streetStartBearing:outward+Math.PI,
+        facadeHalfWidth:label==='A'?32:undefined,streetStart:end.world(u,door.height(2.8),w),streetStartBearing:outward+Math.PI,
         terrainCut:()=>'',streetSurface,streetMove}
     })
   }
@@ -179,6 +186,7 @@ const mall='-85_11',owner='bw972283013'
 
 // A is on the Solmutori deck. The packed ground below it is on another level.
 const approaches:StreetFit[]=[
+  {entrance:'n9620280842',point:[-16087.213,20,2339.537],outward:-2.31536,halfWidth:1.5,clearApron:3},
   {entrance:'n9610710878',point:[-16078.275,12.87,2250.828],outward:.826,halfWidth:1.5,clearApron:3},
   {entrance:'n9620280839',point:[-16299.807,22.37,2172.881],outward:-1.827,halfWidth:1.5,clearApron:3},
   {entrance:'n9610710880',point:[-16195.54,12.27,2123.469],outward:.826,halfWidth:1.5,clearApron:3},
@@ -188,7 +196,7 @@ export async function espoonlahtiTerrainRoom(stations:readonly Station[],quality
   city:{ground:Ground;reader:{read(key:string):Promise<Tile>}}){
   const station=stations.find(s=>s.id==='2000110')
   if(!station)throw Error('Missing Espoonlahti platform')
-  const tiles=await Promise.all([mall,'-84_11'].map(key=>city.reader.read(key))).catch(()=>undefined)
+  const tiles=await Promise.all([mall,'-84_11','-84_12'].map(key=>city.reader.read(key))).catch(()=>undefined)
   if(!tiles)return {room:espoonlahtiRoom(stations,quality)}
   const fits:StreetFit[]=[],cuts:ReturnType<typeof footprint>[]=[]
   const prisms:{vertices:[number,number][];y:[number,number]}[]=[]
@@ -199,6 +207,14 @@ export async function espoonlahtiTerrainRoom(stations:readonly Station[],quality
     const s=Math.sin(outward),c=Math.cos(outward)
     const at=(d:number,v:number):[number,number]=>[x+s*d+c*v,z-c*d+s*v]
     const strip=(a:number,b:number,w:number)=>[at(a,-w),at(a,w),at(b,w),at(b,-w)]
+    if(approach.entrance==='n9620280842'){
+      const join=at(25.5,14)
+      if(!occupied(tile,x,z)||occupied(tile,...at(2,0))||occupied(tile,...join)||
+        Math.abs(localSurface(tile,...join).y-plaza[1].height(-14))>.25)continue
+      fits.push(approach)
+      prisms.push({vertices:strip(-1,1,1.51),y:[y-.3,y+2.6]})
+      continue
+    }
     const pavementY=localSurface(tile,...at(3,0)).y
     if(!(Math.abs(pavementY-y)<1.5)||!occupied(tile,x,z))continue
     let clear=true
@@ -229,5 +245,5 @@ export async function espoonlahtiTerrainRoom(stations:readonly Station[],quality
   const terrainCut=(x?:number,z?:number,size?:number)=>cuts.map(c=>c.terrain(x,z,size)).join('')
   return {fit:{fitTile,terrainCut},room:{...localRoom(station,room),streetSight:([,y]:Point)=>y>10,
     ...connectHall(station,city.ground,room.portals('15-0'),room.dispose,
-      label=>(label==='B'?room.east:room.west).world(-3,platform,3))}}
+      label=>(label==='A'||label==='B'?room.east:room.west).world(-3,platform,3))}}
 }

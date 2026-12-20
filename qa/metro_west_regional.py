@@ -50,11 +50,12 @@ async ([n,d,hz,fixture,exit])=>{
     subway.leaveStation(from,a.metro)
    }else{
     check(ground.move(p,dx,dz),'ground to '+[x,z])
+    if(n===10&&label==='A')check(p.y>18&&Math.abs(p.y-from[1])<.25,'Solmutori grade')
     subway.surface()
    }
   }
  }
- let solmutori
+ const views=new Map()
  const legs=[],go=p=>legs.push(p),lift=()=>legs.push(null,legs.at(-1))
  const deck=(u,v)=>go(frame.world([u,0,v]))
  const [edge,,side]=frame.local([start.x,start.y,start.z])
@@ -100,26 +101,34 @@ async ([n,d,hz,fixture,exit])=>{
   go(doors[0].at(-.7));go(doors[0].at(doors[0].length))
  }else if(n===10){
   const {espoonlahtiAccess}=await import('/metro/espoonlahti/access.js'),r=espoonlahtiAccess(station,'light')
-  const west=label!=='B',upper=label==='C'
+  const west=label==='C'||label==='D',upper=label==='C'||label==='A'
   const {world,layout:{low,high,lift:u}}=west?r.west:r.east
   const sill=upper?high:low
   end(!west)
   const at=(u,v)=>go(world(u,0,v))
   for(const [x,z] of [[-3,1.9],[2,1.9],[u-1.8,1.9],[u,1.9]])at(x,z)
   lift();at(u+1.8,1.9);at(56,1.9)
-  if(label==='B'){
-   const branch=legs.length
+  if(label==='A'){
    at(56,6);at(66,10);at(80,10);at(82.2,10);at(84,10);lift()
-   at(85.8,10);at(89,10);at(95,6);at(...high.at(-3.5));at(...high.at(-1))
-   solmutori={branch,path:legs.splice(branch),height:high.y}
-  }
-  if(upper){
+   at(85.8,10);at(89,10);at(95,6)
+  }else if(upper){
    at(56,-4);at(68,-25);at(68,-27);at(68,-28.8);lift()
    at(68,-30.6);at(68,-33);at(75,-43);at(79,-44)
   }else{
    at(56,west?6:8);at(west?47.5:35.6,36)
   }
   for(const distance of [-3.5,-1,3.5])at(...sill.at(distance))
+  if(label==='A'){
+   for(const [d,v] of [[5.6,.3],[10,8.5],[14,6],[15,4],[17.6,2.9],[21.7,-8.4],[25.3,-13.4],[27,-14.5],[30.3,-13.4],[35,-13.4]]){
+    at(...high.at(d,v))
+    if(d===5.6||d===17.6)views.set(legs.at(-1),d===5.6?'Solmutori':'ramp')
+   }
+   const point=(d,v)=>{const [u,w]=high.at(d,v);return world(u,high.y,w)}
+   const [x,y,z]=point(5,0)
+   check(ground.surface(x,z,y).y===y&&ground.surface(x,z,10).y<14,'Solmutori levels')
+   const [a,,b]=point(9,0),[c,,e]=point(11,0)
+   check(!ground.move({x:a,y,z:b},c-a,e-b),'Solmutori barrier')
+  }
   r.dispose()
  }else if(n===11){
   const {kivenlahtiAccess}=await import('/metro/kivenlahti/access.js'),r=kivenlahtiAccess(station,'light')
@@ -129,22 +138,23 @@ async ([n,d,hz,fixture,exit])=>{
  }
  let lifts=0
  function step(p){
-  if(p)return walk(p)
+  if(p){
+   walk(p)
+   const view=views.get(p)
+   if(view){
+    check(!a.metro&&a.game.walking,'Solmutori street')
+    stage.lens.reset();stage.frame(0,{})
+    shots[view+'-'+lifts]=stage.display.domElement.toDataURL('image/jpeg',.82).split(',')[1]
+   }
+   return
+  }
   const k=a.metro.journey,from=k.person.y
   render('lift-'+(++lifts))
   check(k.lift(true)?.handled,'lift '+JSON.stringify(k.lift()))
   for(let i=0;i<110*hz;i++)k.advance(dt,{})
   check(Math.abs(from-k.person.y)>1,'lift did not move')
  }
- if(solmutori){
-  const {branch,path,height}=solmutori
-  legs.slice(0,branch).forEach(step)
-  path.forEach(step)
-  check(a.metro&&Math.abs(pos().y-height)<.01,'Solmutori landing')
-  render('Solmutori')
-  path.slice(0,-1).reverse().forEach(step)
-  legs.slice(branch-1).forEach(step)
- }else legs.forEach(step)
+ legs.forEach(step)
  check(!a.metro&&a.game.walking,'street')
  const street={...pos()}
  check(!ground.surface(street.x,street.z,street.y).blocked,'blocked street')
@@ -209,7 +219,7 @@ def check_western_city(url, output, stations):
         page.locator('#load').wait_for(state='hidden')
         page.evaluate('ratikka.frame=()=>{}')
         for n in stations:
-            for label in ('B', 'C', 'D') if n == 10 else (None,):
+            for label in ('A', 'B', 'C', 'D') if n == 10 else (None,):
                 for hz in (15, 60):
                     for direction in (1,) if n == 11 else (0, 1):
                         result = page.evaluate(TRIP, [n, direction, hz, module, label])

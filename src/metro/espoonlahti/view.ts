@@ -3,7 +3,7 @@ import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {signPanels} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {hallStrip,liftPair} from '../stations/wayfinding.js'
-import {centre,depth,foot,hall,head,platform,rise,roof,run,square,transfer,type EndPlan,type Letter} from './plan.js'
+import {piers,plaza,centre,depth,foot,hall,head,platform,rise,roof,run,square,transfer,type EndPlan,type Letter} from './plan.js'
 
 const blue=0x2356a0,steel=0xa7adb3,light=0xfffdf1,white=0xe6e4de,dark=0x272d35
 
@@ -43,7 +43,50 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
       panel(-.02,side*1.61,side*2.5,1.05,1.12,white)
       panel(-.02,side*2.32,side*2.5,0,roof,trim)
     }
-    if(!door.open){
+    if(door.open&&door.label==='A'){
+      for(const [d,v] of piers){
+        const [u,y,w]=p(d,v,-12)
+        solid.box(u,y,w,.68,11.6,.68,0x93908a)
+        solid.box(u,y+11,w,1.8,.6,1.8,0x736e67)
+      }
+      for(const floor of plaza){
+        const {plan,open,height}=floor
+        const edge=(i:number,h=0):Point=>{
+          const [d,v]=plan[i]
+          return p(d,v,height(v)-door.y+h)
+        }
+        for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(q=>new Vector2(...q)),[])){
+          solid.quad(edge(a),edge(b),edge(c),edge(c),0xbeb9ae)
+          solid.quad(edge(a,-.42),edge(b,-.42),edge(c,-.42),edge(c,-.42),0x726e69)
+        }
+        for(let i=0;i<plan.length;i++){
+          const j=(i+1)%plan.length
+          const band=(a:number,b:number,color:number)=>solid.quad(edge(i,a),edge(j,a),edge(j,b),edge(i,b),color)
+          if(floor===plaza[1]&&i!==7)band(-4,-.42,0x938e86)
+          if(open.includes(i))continue
+          band(-.42,.14,0x726e69)
+          band(1.05,1.13,dark)
+          glass.quad(edge(i,.14),edge(j,.14),edge(j,1.05),edge(i,1.05),0x92b7cc)
+          const [d,v]=plan[i],[x,z]=plan[j]
+          const count=Math.ceil(Math.hypot(x-d,z-v)/1.6)
+          for(let k=0;k<=count;k++){
+            const along=v+(z-v)*k/count
+            const [u,y,w]=p(d+(x-d)*k/count,along,height(along)-door.y)
+            solid.box(u,y,w,.08,1.13,.08,dark)
+          }
+        }
+      }
+      for(const side of [-1,1]){
+        const face=(v:number,h:number)=>p(.15,side*v,h)
+        solid.quad(face(2.5,0),face(5,0),face(5,4.2),face(2.5,4.2),0x435762)
+        for(const v of [1.58,2.5,3.75,5]){
+          const [u,y,w]=face(v,0)
+          solid.box(u,y,w,.14,4.25,.28,v===5?trim:dark)
+        }
+      }
+      solid.quad(p(0,-5,4.2),p(0,5,4.2),p(1,5,4.2),p(1,-5,4.2),trim)
+      panel(1,-5,5,3.95,4.25,trim)
+    }else if(!door.open){
       panel(0,-1.5,1.5,0,2.6,0x637b86)
       panel(-.02,-.04,.04,0,2.6,dark)
       panel(-.03,-1.5,1.5,1.05,1.12,white)

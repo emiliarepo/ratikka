@@ -70,3 +70,17 @@ export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:num
   return {lift,floors,low,high,bank,lane,slope,junction}
 }
 export type EndPlan=ReturnType<typeof endPlan>
+
+// Door-normal distance and distance southeast along Lippulaiva, in metres.
+// OSM 1233502864 and 1046825677. The open end meets Merenkulkijanpolku.
+// Espoo 6793/016 shows +20.2 on the upper walk, +17.8 below the steps.
+// Retain the estimated +20 sill and meet the V3 path at +18.4.
+export const plaza=[
+  {y:solmutori,plan:[[0,-10.4],[3.8,-10.4],[3.8,-29],[17.7,-29],[17.7,-25.5],[15.8,-24],
+    [9.4,-9],[8.4,-6],[10,-5],[9.7,0],[11.5,4],[17.5,4],[15.5,9.8],[13,13],
+    [12.5,17],[0,17],[0,6.4]] as Corner[],open:[0,1,10,16],height:(_v:number)=>solmutori},
+  {y:solmutori,plan:[[11.5,4],[16,0],[20.5,-11],[23,-14],[28,-14],[24,-8],[20,3],[17.5,4]] as Corner[],
+    open:[3,7],height:(v:number)=>solmutori-(4-v)*1.6/18},
+]
+
+export const piers:Corner[]=[[6,-24],[14,-26],[6,-13],[6,-3],[6,6],[10,14]]
