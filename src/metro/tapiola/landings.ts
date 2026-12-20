@@ -141,7 +141,16 @@ export function streetRails(solid:Batch,screen:Batch){
       const inner=(1-2*k)*.012
       const panel=(a:number,b:number,h:number,y:number,d:number,tint:number,light:number[])=>
         solid.quad(p(a,d,h),p(b,d,h),p(b,d,y),p(a,d,y),tint,light)
-      panel(0,1,-.38,.13,k,ink,[.41,.4,.7,.69])
+      // The street tread already includes a 22 cm curb along the deck.
+      if(path===deck){
+        panel(0,1,-.38,-.22,k,ink,[.41,.4,.53,.52])
+        panel(0,1,0,.13,k,ink,[.65,.64,.7,.69])
+      }else panel(0,1,-.38,.13,k,ink,[.41,.4,.7,.69])
+      if(label==='E'||label==='F'||label==='I'){
+        const foot=steps.y+steps.rise-.43
+        solid.quad(point(sample(path,0,k),foot),point(sample(path,1,k),foot),
+          p(1,k,-.38),p(0,k,-.38),0xa7a69f,[.47,.54,.79,.69])
+      }
       for(let j=0;j<n;j++){
         const a=j/n,b=(j+1)/n,end=b-.011/path.len
         panel(a,end,.13,1.08,k,bridge?0x485752:0x939b95,[.51,.49,.93,.95])

@@ -74,6 +74,29 @@ USE_FINISH = {
 }
 
 
+OSM_FINISH = {
+    'retail': 'office',
+    'commercial': 'office',
+    'office': 'office',
+    'apartments': 'modern',
+    'service': 'works',
+}
+
+
+def osm_finish(f, kind):
+    if (kind not in ('classic', 'apartment') or not f.id.startswith(('bw', 'br'))
+            or not f.id[2:].isdigit() or not f.get('building') or f.get('year')
+            or f.get('ratu') or f.get('tyyppi') or f.get('historic') or f.get('heritage')):
+        return kind
+    date = f.get('start_date')
+    if date and (not date[:4].isdecimal() or int(date[:4]) < 1950):
+        return kind
+    # Keep the original inner-city fallback within the western edge of line 12.
+    if kind == 'classic' and f.g.centroid.x >= -10*T:
+        return kind
+    return OSM_FINISH.get(f.get('building'), 'apartment')
+
+
 def style(f):
     construction=f.get('year') or 0
     use=f.get('tyyppi','') or ''
@@ -196,6 +219,8 @@ class Buildings:
                   and (item['year'] or 0) >= 1950 and storeys(f) >= 3):
                 # Residential detail also uses the original apartment classification.
                 item['postwar'] = True
+            else:
+                item['kind'] = osm_finish(f, item['kind'])
         self.by_tile[i,k].append(item)
         self.city.counts['mesh' if n else 'extrusion']+=1
         self.city.counts['buildingFaces']+=len(mesh)

@@ -740,3 +740,20 @@ In isolated SwiftShader views, reversing cabin draw order at seven camera
 positions per car changed 1,010 red-channel samples before and seven after
 from inside, and 130 before and zero after from outside. This check covers
 vertical cars built by createLiftCar. Inclined lifts use separate meshes.
+
+### Tapiola AINOA · local public-city orbit repair
+
+Reproduced the reported exposed stairs, lift and holes on geometry20 with
+the release metadata and no QA flag. In flight, look north from
+(−7963, 29, −486), pitch −0.392 radians, vertical FOV 48°. Above 25 m
+the room vanished while the street meshes and terrain cuts remained.
+The shell and street group now stay together while a station tile is
+loaded. The [exterior](metro-station-references.md#tapiola--hagalund--ainoa-exterior)
+follows the existing floor polygons and leaves the door and lift paths intact.
+
+The public fixture walked all nine entrances both ways. Line 12 rendered
+both ways at 15 and 60 Hz simulation steps. Changing the room’s opaque
+depth comparison flagged 3 pixels at the reported angle, 7 at 23 m and
+1 in the reverse view at 40 m. All three restored frames matched. The
+older H archive and manual handoff fixtures were unavailable. No public
+deployment or city rebuild.
