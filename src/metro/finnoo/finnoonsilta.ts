@@ -190,9 +190,19 @@ export function createFinnoonsilta(group:Group,west:West){
     box(65,C+roof-.07,v,15,.05,.08,0xfffcf4)
     box(65,C+roof-.02,v+1,15,.02,.025,steel)
   }
-  for(const {offset} of cars){
+  // End the four branches on the far edge of the tactile landing.
+  const [jx,jz]=lobby
+  const guide=(x:number,z:number,a:number,b:number)=>{
+    const y=C+.005
+    mesh.quad([x-.28,y,z],[x+.28,y,z],[a+.28,y,b],[a-.28,y,b],dark)
+  }
+  box(jx,C+.003,jz,2.4,.002,1.2,dark)
+  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+    box(jx+i*.135,C+.005,jz+j*.135,.042,.005,.042,0xe9e6d9)
+  }
+  for(const [i,{offset}] of cars.entries()){
     const [x,z]=offset(depth)
-    strip(C,lobby[0],lobby[1],x,z)
+    guide(jx+(i-1.5)*.6,jz+.6,x,z)
   }
   // Join the guide at shared cross sections so the bend has no overlapping faces.
   const edges=route.map(([x,z],i)=>{
@@ -238,17 +248,38 @@ export function createFinnoonsilta(group:Group,west:West){
   board(55.2,V+2.55,106.08,0,'M',3.6)
   for(const x of [54,56.4])box(x,V+3,106.04,.04,roof-3,.04,steel)
   const [u,v]=door
-  strip(C,u,v,...lobby)
-  box(u,C-.16,v-2,7,.16,4,0xb7b2aa)
-  box(u,C+2.52,v-1,5.1,.22,2.2,steel)
+  const plazaHalf=6,plazaDepth=6,recessDepth=2,clearHalf=1.7
+  const screenEnd=v+2.2,rail=v+3.45
+  box(u,C-.16,v-plazaDepth/2,2*plazaHalf,.16,plazaDepth,0xb7b2aa)
+  for(const d of [2.4,4.8])box(u,C+.001,v-d,2*plazaHalf,.002,.14,0x575654)
+  for(let i=-5;i<=5;i++)box(u+i,C,v-3,.012,.001,6,0x87847f)
+  box(u,C+.003,v-1,4.4,.002,2,0x827f79)
+  for(let i=1;i<20;i++)box(u,C+.005,v-i*.1,4.4,.002,.018,dark)
+  box(u,C+2.52,v-1,5.1,.7,recessDepth+.2,steel)
+  box(u+4.25,C+.6,v-.12,2.8,1.5,.15,dark)
+  for(const x of [3.58,4.92])box(u+x,C+.66,v-.2,1.29,1.38,.02,0xfffcf4)
   box(u,C+2.74,v,4.8,roof-2.74,.16,dark)
   for(const s of [-1,1]){
-    box(u+s*2.35,C,v-1,.1,2.52,2,dark)
-    box(u+s*2.12,C,v,.36,2.52,.12,steel)
+    box(u+s*2.35,C,v-1,.1,2.52,recessDepth,steel)
+    box(u+s*2.12,C,v,.36,2.52,.12,dark)
+    // Fixed side lights and the parked leaves of the inner doors.
+    box(u+s*2.35,C,v+1.1,.07,2.52,2.2,0x89a1aa)
+    box(u+s*2.12,C,screenEnd,.36,2.52,.08,0x76909b)
+    for(const x of [1.96,2.3])box(u+s*x,C,screenEnd,.04,2.52,.1,dark)
+    for(const h of [.12,1.1,2.45])box(u+s*2.35,C+h,v+1.1,.09,.05,2.2,dark)
+    for(const x of [2.1,3.4])box(u+s*x,C,rail,.07,1.05,.07,steel)
+    box(u+s*2.75,C+1,rail,1.3,.06,.07,steel)
+    box(u+s*2.75,C+.46,rail,1.24,.5,.04,0x087cad)
+    box(u+s*2.75,C+.83,rail,1.12,.025,.05,0xc0e2e8)
   }
-  board(u,C+2.76,v-.11,2,'C')
+  box(u,C+2.45,screenEnd,4.8,.12,.14,dark)
+  box(u,C+2.52,v+1.1,4.8,.1,2.2,steel)
+  for(const d of [-1.6,1.1])box(u,C+2.49,v+d,3.6,.03,.09,0xfffcf4)
+  board(u,C+2.57,v-recessDepth-.18,2,'portalC')
   board(u,C+2.76,v+.11,0,'C')
-  board(u,C+2.55,v+4,2,'change')
+  board(u,C+2.55,v+4,2,'toLifts')
+  guide(u,v,u,screenEnd)
+  guide(u,screenEnd,jx,jz-.6)
   board(u,C+2.55,v+4.08,0,'C')
   for(const s of [-1,1])box(u+s*1.7,C+3.16,v+4.04,.04,roof-3.16,.04,steel)
   box(56.7,C+3.28,103,.05,roof-3.28,.05,dark)
@@ -261,20 +292,24 @@ export function createFinnoonsilta(group:Group,west:West){
   box(58,C,v+.05,1.4,2.25,.1,steel)
   room.finish()
   function apron(x:number,z:number,y:number){
-    return Math.abs(y-C)<.24&&z<=v+.25&&z>=v-3.75&&Math.abs(x-u)<1.7
+    if(Math.abs(y-C)>=.24||z>v+.25||z<v-plazaDepth+.25)return false
+    return Math.abs(x-u)<(z<v-recessDepth-.25?plazaHalf-.25:clearHalf)
   }
   function floor(from:Point,x:number,z:number){
     if(Math.abs(from[1]-V)<.24&&z>=wall&&insideFloor(walkingBay,x,z))return V
     if(Math.abs(from[1]-C)>=.24)return
     if(apron(x,z,from[1]))return C
-    if(Math.hypot(x-69,z-100)<.53||z<v+.25&&Math.abs(x-u)>1.7)return
+    const lateral=Math.abs(x-u)
+    if(Math.hypot(x-69,z-100)<.53)return
+    if(z<screenEnd+.29&&lateral>=clearHalf&&lateral<2.64)return
+    if(Math.abs(z-rail)<.28&&lateral>1.82&&lateral<3.68)return
     if(insideFloor(street,x,z))return C
   }
-  return {plan:{C,V,door,lobby,cars,depth,rearPath,apron},lifts,floor,dispose:()=>release.forEach(f=>f())}
+  return {plan:{C,V,door,lobby,cars,depth,rearPath,apron,clearHalf},lifts,floor,dispose:()=>release.forEach(f=>f())}
 }
 
 export function finnooWestPortals(scene:ReturnType<typeof createFinnooWest>,surfaceKey:string):StreetPortal[]{
-  const {plan:{world,local,dx,dz},finnoonsilta:{door:[u,v],C,apron}}=scene
+  const {plan:{world,local,dx,dz},finnoonsilta:{door:[u,v],C,apron,clearHalf}}=scene
   const meritie=meritiePortals(scene,surfaceKey)
   const [base]=meritie
   const shared={
@@ -291,6 +326,6 @@ export function finnooWestPortals(scene:ReturnType<typeof createFinnooWest>,surf
   }
   return [...meritie.map(door=>({...door,...shared})),{
     ...base,...shared,streetName:'Finnoonsilta 36',label:'C',entrance:'n10110998628',streetStart:world(u,C,v-3),
-    threshold:{point:world(u,C,v),outward:Math.atan2(dz,dx),halfWidth:1.7},
+    threshold:{point:world(u,C,v),outward:Math.atan2(dz,dx),halfWidth:clearHalf},
   }]
 }

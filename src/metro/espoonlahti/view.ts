@@ -22,16 +22,25 @@ export function endView(west:boolean,floors:HallFloor[],lift:number,quality:'lig
       solid.quad(at(a),at(b),at(c),at(c),0xd6d4ce)
       solid.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),steel)
     }
+    if(y===hall){
+      const [u,w]=plan[5],[v,z]=plan[6]
+      const end=west?56.75:54
+      const bays=Math.ceil((end-(u+v)/2)/3)
+      for(let j=0;j<bays;j++){
+        const t=(j+.5)/bays
+        solid.box((u+v)/2*(1-t)+end*t,y+roof-.09,(w+z)/2*(1-t)-10.5*t,.12,.06,3.8,light)
+      }
+    }
     for(let i=0;i<plan.length;i++){
       const [x,z]=plan[i],[u,v]=plan[(i+1)%plan.length]
       const length=Math.hypot(u-x,v-z)
       if(open.includes(i)){
-        if(i===1||y===platform&&i===5)continue
+        if(i===1||i===5)continue
         const localLift=length<3
         const a:Point=[x,y+2.6,z],b:Point=[u,y+2.6,v]
         solid.quad(a,b,[u,y+roof,v],[x,y+roof,z],dark)
         const side=y===hall?1:-1
-        if(localLift)signs.face([x,y+2.81,z+side*.12],[u,y+2.81,v+side*.12],.46,'C')
+        if(localLift)signs.face([x,y+2.81,z+side*.12],[u,y+2.81,v+side*.12],.46,y===hall?'C':'lift')
         else signs.face([x+side*.12,y+2.81,3+side*2*s],[u+side*.12,y+2.81,3-side*2*s],.6,'lift')
         continue
       }
@@ -54,6 +63,10 @@ export function endView(west:boolean,floors:HallFloor[],lift:number,quality:'lig
     solid.box((a+b)/2,y+.006,3,b-a,.003,.29,blue)
   }
   if(west){
+    const guide=(u:number,w:number):Point=>[u,hall+.012,w]
+    solid.quad(guide(56.35,3),guide(56.65,3),guide(56.65,-4.8),guide(56.35,-4.8),blue)
+    solid.quad(guide(56.35,-4.8),guide(56.65,-4.8),guide(68.15,-25),guide(67.85,-25),blue)
+    solid.quad(guide(67.85,-25),guide(68.15,-25),guide(68.15,-27.65),guide(67.85,-27.65),blue)
     for(const side of [-1,1])solid.box(transfer.u+side*1.095,hall,transfer.w,.11,square-hall+2.6,depth*2,steel)
     for(let i=0;i<12;i++){
       const u=56.5+i*1.055,w=-5-i*1.95

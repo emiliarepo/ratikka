@@ -117,6 +117,30 @@ towards (62, −27.67, 110). Compare the turn from (22.7, −27.67, 11) towards
 and ceiling. Train boarding, both tunnel mouths and street continuity
 remain outside this check.
 
+### C street landing and approach
+
+The [July 2022 street view](https://www.flickr.com/photos/lansimetro/52214712190/)
+shows two pale display panels, dark paving bands, a metal recess and the
+C sign at its outer edge. The [operator view into the hall](https://www.lansimetro.fi/wp/wp-content/uploads/2024/08/finnoo-finnoonsilta.png)
+shows blue rails and a suspended lift sign. Compare the
+[PES view across the landing](https://www.pesark.com/assets/images/art/Finnoo-and-Kaitaa-metro-stations_10.jpg)
+for the studded junction, dark guides and column in front of the four cars.
+The guides fan out to all four calls in the model. The exact branches,
+inner door line and rail layout remain estimates. Both door sets stand open.
+
+The local slab measures 12 × 6 m in the model. The estimated 2 m recess
+and 2.2 m inner vestibule share a 3.4 m walking opening. The street contact
+ends 25 cm inside the slab perimeter. Neither the paving bands nor the
+terrain sample establish a connection to stop 11.
+
+Run `node --test tests/metro-finnoo-west.test.mjs` after compilation.
+At 15 and 60 Hz walk from both sides of the slab through C and back.
+Check the rails, screens and outer limits reject steps. The CPU rays
+sample the opening at ankle, eye and overhead heights and continue from
+the junction to each lift. For a future client check, face the portal
+from (63.42, 3.67, 86.9) and look back from (62.01, 3.67, 98.79).
+The revised approach still needs a WebGL review and a reverse photo.
+
 ## Kivenlahti loopback ride
 
 Run `python -m qa.metro_matinkyla --local PATH_TO_LOCAL --matinkyla /tmp/matinkyla21.json --kivenlahti /tmp/kivenlahti21.json` against the archived geometry20 directory under PATH_TO_LOCAL. Only the verified Kivenlahti extension on loopback with `?qa&west=kivenlahti` mounts the west room. A, B and C stop at closed doors. The archive has no Finnoo street continuation.
