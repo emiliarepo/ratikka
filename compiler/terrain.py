@@ -59,7 +59,7 @@ def apply_lidar_1m(base, path=None, max_delta=1.5, detail_cap=0.75):
     return out
 
 
-def dem():
+def dem(ways, sea):
     """Sample both surveys at common 1 m lattice vertices. Blend fine detail on
     old streets and prefer the newer model on rapidly developing Laajasalo."""
     mml = np.full(GRID,np.nan,dtype='float32')
@@ -81,9 +81,11 @@ def dem():
     city = apply_lidar_1m(city)
     from .ajotie import hallituskatu
     hallituskatu(city, mml)
+    from .dry_bridges import separate
+    profiles = separate(ways, sea, city, mml)
     w = (.22+.63*smooth((np.arange(X0,X1+1)-3100)/650)).astype('float32')
     city += (mml-city)*w[None,:]
-    return city
+    return city, profiles
 
 
 def project_rail(rail, xz):
@@ -124,7 +126,7 @@ class Land:
     def __init__(self,ways):
         self.sea,self.skerries,self.obsolete = completed_water(ways)
         self.water = stencil([f.g for f in self.sea]).astype(bool)
-        self.h = dem()
+        self.h, self.dry_bridges = dem(ways, self.sea)
         from .landings import prep
         prep(self)
         from .geo import FULL

@@ -1,9 +1,11 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 import shapely as sh
 
 from compiler.geo import Feature, Layer, X0, Z0
-from compiler.dry_bridges import separate, models
+from compiler.dry_bridges import landings, models, separate
 
 
 def site():
@@ -32,13 +34,24 @@ def test_paired_beams_separate_surveys_and_keep_lower_crossings():
     assert np.all(upper[16:45, 55] == 18)
     assert upper[8, 55] == upper[25, 10] == 34
 
+    upper[23, 10] = 31
+    upper[37, 85] = 35
+    landings(SimpleNamespace(h=upper, water=np.zeros_like(upper, bool)), decks)
+    assert 33.95 < upper[23, 10] < 34
+    assert 33.95 < upper[37, 85] < 34
+    assert np.all(upper[16:45, 55] == 18)
+    assert upper[8, 55] == 34
 
-@pytest.mark.parametrize('missing', ['deck1', 'lower', 'rail', 'road0', 'gap', 'dry'])
+
+@pytest.mark.parametrize('missing', ['deck1', 'lower', 'rail', 'road0', 'gap', 'dry', 'continuous'])
 def test_ambiguous_surveys_are_untouched(missing):
     upper = np.full((60, 100), 34.)
     floor = np.full_like(upper, 33. if missing == 'gap' else 18.)
+    if missing == 'continuous':
+        upper[23, 45:56] = 18
+    before = upper.copy()
     ways = Layer(w for w in site() if w.id != missing)
     water = Layer([Feature('lake', sh.box(X0+40, Z0+20, X0+42, Z0+22), {})]
                   if missing == 'dry' else [])
     assert not separate(ways, water, upper, floor)
-    assert np.all(upper == 34)
+    np.testing.assert_array_equal(upper, before)

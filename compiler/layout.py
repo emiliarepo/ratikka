@@ -267,7 +267,13 @@ class City:
         road_bed(self)
         self.land.adjust()
         self.shore = ShoreBridges(self,self.streets)
-        self.crossings = self.shore.layer
+        from .dry_bridges import landings, models
+        decks = list(models(self.land.dry_bridges, self.streets))
+        landings(self.land, decks)
+        self.crossings = Layer([*self.shore.layer, *decks])
+        # Only explicit members inherit the upper grade. Proximity includes lower rails.
+        for deck in decks:
+            self.shore.by_way.update(dict.fromkeys(deck.get('members'), deck))
         self.surfaces = self.collect_surfaces()
         self.trees = registry('trees')
         self.report_counts()
