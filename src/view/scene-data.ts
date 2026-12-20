@@ -39,7 +39,7 @@ function skylineRow(row:unknown):row is Horizon['skyline'][string][number] {
     (row[8]==null||text(row[8]))&&(row[9]==null||colour(row[9]))&&(row[10]===undefined||typeof row[10]==='boolean')&&
     (row[11]===undefined||!!row[8]&&list(row[11])&&row[11].every(numbers))
 }
-function horizonData(value:unknown):value is Horizon {
+export function horizonData(value:unknown):value is Horizon {
   return record(value)&&finite(value.step)&&value.step>0&&text(value.h)&&text(value.ground)&&
     record(value.skyline)&&Object.values(value.skyline).every(rows=>list(rows)&&rows.every(skylineRow))&&
     (value.crowns===undefined||record(value.crowns)&&Object.values(value.crowns).every(text))

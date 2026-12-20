@@ -97,7 +97,8 @@ function advance(call:Call,seat:Seat,clock:number,dt:number,doors:number){
 }
 
 export function createExchange(service:MetroService,quality:'light'|'high',seed:number){
-  const platforms=service.routes.map(route=>route.stops.map(({s,side},i)=>{
+  const routes=service.corridors.flat()
+  const platforms=routes.map(route=>route.stops.map(({s,side},i)=>{
     const station=route.stations[i]
     const platform=station.platforms?.[route.id]??station.platform
     const lateral=side==='right'?-M300_WIDTH/2:M300_WIDTH/2
@@ -162,6 +163,8 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
     for(const {model,direction,frame:f} of cars){
       if(outOfService(f))continue
       const dropOff=dropOffOnly(f.run,f.stop)
+      const shared=f.stop!==undefined&&routes[direction].stops[f.stop].station===routes[direction+2]?.stops[f.stop].station
+      const track=shared?direction:routes.findIndex(r=>r.id===direction&&r.runs[f.run.order]===f.run)
       const key=direction+'/'+f.run.id+'/'+f.offset
       active.add(key)
       let seats=trains.get(key)
@@ -172,7 +175,7 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
         trains.set(key,seats)
       }
       for(const [j,seat] of seats.entries()){
-        const bay=f.stop===undefined?undefined:platforms[direction][f.stop].bays[j]
+        const bay=f.stop===undefined?undefined:platforms[track][f.stop].bays[j]
         if(seat.call?.bay!==bay)seat.call=undefined
         if(bay&&!seat.call&&atDoor(bay,model.door(doors[j],bay.side))&&f.doors>=.9)
           seat.call=visit(seat,bay,clock,f.doors,dropOff)
@@ -191,7 +194,8 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
       }
     }
     for(const key of trains.keys())if(!active.has(key))trains.delete(key)
-    for(const route of platforms)for(const {centre,bays} of route){
+    for(const [k,route] of platforms.entries())for(const [i,{centre,bays}] of route.entries()){
+      if(k>=2&&routes[k].stops[i].station===routes[k-2].stops[i].station)continue
       if(Math.abs(eye.y-centre.y)>14||Math.hypot(eye.x-centre.x,eye.z-centre.z)>245)continue
       for(const {waiting,sill,side} of bays)for(const p of waiting){
         const move=boarding.get(p)

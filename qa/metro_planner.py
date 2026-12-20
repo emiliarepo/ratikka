@@ -22,6 +22,10 @@ def select_metro(page, mode, station, direction=None, line='M1', *, time='12:00'
         click('#route-bar [data-do=swap]')
     assert selected.evaluate('b=>b.value') == f'{line}-{direction}'
     index = size - 1 - station if direction else station
+    if page.evaluate('ratikka.stage.metro?.easternBranch === "both"'):
+        # The two branches share a station inventory but each picker lists just its own stops.
+        name = page.evaluate('i=>ratikka.subway.data.stations[i].fi', station)
+        index = page.locator('#station option', has_text=name).get_attribute('value')
     page.select_option('#station', str(index))
     assert page.input_value('#station') == str(index)
     if page.locator('[data-setting=real]').is_checked():

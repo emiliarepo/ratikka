@@ -34,8 +34,7 @@ export class Dispatch {
     for(const [run,row] of this.changes){
       const end=Math.max(run.end+row.shifts.at(-1)!,service.tapiola?.keepUntil(run,row.offset,this.changes)??-Infinity)
       if(end+row.offset<clock)continue
-      const direction=service.routes[0].runs[run.order]===run?0:1
-      const stops=service.routes[direction].stops
+      const {id:direction,stops}=service.corridors.flat().find(r=>r.runs[run.order]===run)!
       const section={first:stops[0].station,last:stops.at(-1)!.station,s:stops[0].s}
       rows.push({direction,runId:run.id,section,...row,shifts:[...row.shifts]})
     }
@@ -44,7 +43,9 @@ export class Dispatch {
   load(service:MetroService,rows:SavedHold[]){
     const restored=new Map<MetroRun,Adjustment>()
     for(const {direction,runId,section,...row} of rows){
-      const route=service.routes[direction],run=route.runs.find(r=>r.id===runId),{stops}=route
+      const route=service.corridors.map(pair=>pair[direction]).find(r=>r.runs.some(run=>run.id===runId))
+      if(!route)return false
+      const run=route.runs.find(r=>r.id===runId),{stops}=route
       if(!run||restored.has(run))return false
       let first=0,last=stops.length-1,delta=0
       if(section){
@@ -102,6 +103,20 @@ export class Dispatch {
   // train is still ahead on the extension.
   clearance(route:MetroRoute,frame:MetroFrame,clock:number){
     const {runs}=route,{run,offset}=frame
+    let shared=Infinity
+    const previous=this.service?.junction.get(run)?.previous
+    const other=previous&&this.service?.junction.get(previous)?.route
+    if(previous&&other&&other!==route){
+      const i=frame.stop??frame.next
+      if(route.stops[i].station===other.stops[i].station&&i>=previous.first&&i<=previous.last){
+        const epoch=offset-(callAt(previous,i).depart>callAt(run,i).depart?week:0)
+        if(clock<=previous.end+epoch+shift(previous,epoch,previous.last,this.changes)){
+          const leader=other.sample(previous,clock,epoch,this.changes)
+          const gap=leader.s-other.stops[i].s+route.stops[i].s-frame.s
+          shared=Math.max(0,gap-(stockGeometry(previous.stock).length+stockGeometry(run.stock).length)/2-3)
+        }
+      }
+    }
     let index=run.order,epoch=offset
     for(let n=1;n<runs.length;n++){
       if(!index)epoch-=week
@@ -111,11 +126,11 @@ export class Dispatch {
         const leader=ahead.first>0&&clock<epoch+ahead.start+shift(ahead,epoch,-1,this.changes)
           ?route.stops[ahead.first].s:route.sample(ahead,clock,epoch,this.changes).s
         const separation=(stockGeometry(ahead.stock).length+stockGeometry(run.stock).length)/2
-        return Math.max(0,leader-frame.s-separation-3)
+        return Math.min(shared,Math.max(0,leader-frame.s-separation-3))
       }
       if(ahead.last>=run.last)break
     }
-    return Infinity
+    return shared
   }
   // Hold a following train at the preceding platform or the route entrance.
   // Once the rear clears a platform, its previous block becomes available.
@@ -153,9 +168,19 @@ export class Dispatch {
       this.pending.delete(train)
       const epoch=this.changes.get(train)!.offset
       pocket.reserve(train,epoch,this.changes,hold)
-      const tracks=service.routes
-      const line=tracks[0].runs[train.order]===train?tracks[0]:tracks[1]
+      const line=service.corridors.flat().find(r=>r.runs[train.order]===train)!
       this.followers(line,train,epoch,0)
+      const next=service.junction.get(train)?.next
+      const other=next&&service.junction.get(next)?.route
+      if(!next||!other||other===line)continue
+      for(let i=Math.max(train.first,next.first);i<=Math.min(train.last,next.last);i++){
+        if(line.stops[i].station!==other.stops[i].station)continue
+        const delay=shift(train,epoch,i,this.changes)
+        if(!delay)continue
+        const depart=callAt(train,i).depart
+        const cycle=epoch+(callAt(next,i).depart<depart?week:0)
+        this.hold(next,cycle,i===next.first?-1:i-1,epoch+depart+delay+(i?0:other.restartExtra))
+      }
     }
   }
   private followers(route:MetroRoute,run:MetroRun,offset:number,first:number,clock?:number){

@@ -197,9 +197,10 @@ export class MetroClient {
   private readonly hud=get('underground')
   constructor(private readonly app:Player,readonly data:MetroData){
     const atlas=eastAccess(data)
-    this.separateCabPractice=releasedEast(data)&&!app.stage.metroNetwork&&data.stations[0].id===tapiolaId
+    this.separateCabPractice=!data.easternBranch&&releasedEast(data)&&!app.stage.metroNetwork&&data.stations[0].id===tapiolaId
     this.defaultService=!this.separateCabPractice&&legacyEastCabPreview(data)?this.cabService():metroService(data)
-    const old=data.stations.filter(s=>!(atlas&&eastStation(s.id))&&!app.stage.westRooms.some(room=>room.station===s.id))
+    const old=data.stations.filter(s=>!(atlas&&eastStation(s.id))&&!app.stage.eastScenery?.walks.has(s.id)&&
+      !app.stage.westRooms.some(room=>room.station===s.id))
     this.fitKeilaA=localKeilaAApproach(location)&&data.releaseWorld?.manifestSha256===keilaATestedCity&&keilaAFits(data.stations)
     this.fitAaltoA=localAaltoAApproach(location)&&data.releaseWorld?.manifestSha256===aaltoATestedCity&&aaltoAFits(data.stations)
     const portals=app.stage.streetAccess?.portals
@@ -585,7 +586,7 @@ export class MetroClient {
       const door=previousStreet&&portals.crossing(previousStreet,p,true)
       if(door){
         if(this.restrictedNativeMetro&&door.entrance===tapiolaH){
-          const index=this.service.routes[0].stations.findIndex(s=>s.id===door.station)
+          const index=this.service.corridors.map(pair=>pair[0].stations.findIndex(s=>s.id===door.station)).find(i=>i>=0)??-1
           if(index>=0&&previousStreet&&this.sourceTapiolaH(tapiolaH)===door&&sourceTapiolaHInward(door,previousStreet,p))
             this.begin({mode:'walk',time:g.clock,direction:0,index,entrance:tapiolaH},p,undefined,false,false,
               undefined,undefined,undefined,undefined,undefined,undefined,door)
@@ -593,7 +594,7 @@ export class MetroClient {
         }
         const mounted=this.restrictedNativeMetro?mountedNativeStreetEntry(portals,stage.scene,this.data,door.entrance):undefined
         if(this.restrictedNativeMetro&&mounted?.portal!==door)return
-        const index=this.service.routes[0].stations.findIndex(s=>s.id===door.station)
+        const index=this.service.corridors.map(pair=>pair[0].stations.findIndex(s=>s.id===door.station)).find(i=>i>=0)??-1
         if(door.entrance===KEILA_G){
           // The genuine G fitted PassageWalk is not the generic mapped room.
           // Only the current measured threshold may start it in this city.
@@ -895,7 +896,7 @@ export class MetroClient {
     a.score.scene(false)
     this.world??=underground(this.data,service,a.settings,ctx,this.caption,Math.floor(Math.random()*0x1000000),stage)
     const j=this.world.journey
-    if(!j.restore(save,this.separateCabPractice)){if(fresh)this.end();return false}
+    if(!j.restore(save,this.separateCabPractice||!!this.data.easternBranch)){if(fresh)this.end();return false}
     if(east){
       const {snap}=east,route=siili?siiliASignedRoute(east.route,snap.inbound):east.route
       const shape=(native?stage.city.east:this.world.east)?.walker(route.station,route,stage.city.ground,!!siili)
@@ -988,7 +989,9 @@ export class MetroClient {
     const fromSouth=start.entrance===AALTO_SOUTHEAST,fromF=this.fitKeilaF&&start.entrance===KEILA_F
     const fromB=this.fitAaltoB&&start.entrance===AALTO_TIETOTIE
     if((fromSouth||fromF||fromB)&&(start.mode!=='walk'||!walker||viaStreet||east||!this.physicalDoor(start.entrance!)))return
-    const station=this.defaultService.routes[start.direction].stations[start.index]
+    const station=start.entrance&&this.data.vuosaariDirections?
+      this.data.stations.find(s=>s.entrances.some(e=>e.id===start.entrance)):
+      this.defaultService.forLine(start.line)[start.direction].stations[start.index]
     // Native scope only admits the real signed street crossing. Do not
     // manufacture a Herttoniemi walk from a planner pin or a legacy save.
     if(hertsi?(!walker||this.world||!hertsi.active()||!this.mountedHertsi()?.leaves.includes(hertsi)||
@@ -1040,7 +1043,7 @@ export class MetroClient {
     this.kalaContinueDoor=walker&&viaStreet?this.claimKalaDoor(start.entrance):undefined
     // The local extension returns the walker to the through timetable.
     // It has no public native passenger receiver or shared Stage renderer.
-    const localThrough=viaStreet&&stage.westRooms.some(room=>room.station===station.id&&j.mappedWalk===room.walk)
+    const localThrough=viaStreet&&stage.westRooms.some(room=>room.station===station?.id&&j.mappedWalk===room.walk)
     this.streetSession=viaStreet&&!localThrough||!!nativeItis||!!hertsi||this.nativeSiiliStage||retainPhysical
     this.nativeKamppiFromD=viaStreet&&atNarinkka(start.entrance)&&stage.kamppiEastNativeDepth
     this.nativeAaltoB=openNativeB&&retainPhysical
@@ -1676,7 +1679,7 @@ export class MetroClient {
         return true
       }
       if(name==='ride'&&a.pages.type==='pause'){
-        const active=j.train?.run.trip.line
+        const active=this.data.vuosaariDirections?(j.routes===j.service.routes?'M2':'M1'):j.train?.run.trip.line
         const line=a.pages.finder.directions.find(d=>d.metro?.id===j.direction&&(!active||active===d.line))?.metro
         if(line)a.pages.planMetro(line,j.index(),j.clock)
         return true
@@ -1703,7 +1706,7 @@ export class MetroClient {
         this.exit(b?.dataset.exit)
       }else if(a.pages.type==='drive'||a.pages.type==='ride'||a.pages.type==='walk')return false
       else if(name==='ride'&&!this.inPublicCabPractice){
-        const active=j.train?.run.trip.line
+        const active=this.data.vuosaariDirections?(j.routes===j.service.routes?'M2':'M1'):j.train?.run.trip.line
         const line=a.pages.finder.directions.find(d=>d.metro?.id===j.direction&&(!active||active===d.line))?.metro
         if(line)a.pages.planMetro(line,j.index(),j.clock)
       }else if(name==='map')this.diagram()
@@ -1951,11 +1954,13 @@ export class MetroClient {
   private diagram(){
     const j=this.world!.journey,f=j.train
     const line=f?.run.trip.line??j.next()?.trip.line??'M1'
-    const key=line+'-'+j.direction
+    const corridor=this.data.vuosaariDirections&&j.routes===j.service.routes?'M2':line
+    const key=corridor+'-'+j.direction
     const {x,z,bearing}=j.person
     const player=f?(f.path??j.route).pose(f.s):{x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)}
     const current=j.turning?j.index():f?.stop??f?.next??j.index()
     const stops=j.route.stations.map((station,i)=>{
+      if(f&&(i<f.run.first||i>f.run.last))return ''
       const time=f?'<time>'+clock(j.clock+j.seconds(f,i))+'</time>':''
       const state=i===current?' aria-current="step"':''
       return '<button data-do="metro-stop" data-index="'+i+'" aria-pressed="false"'+state+'><span><strong lang="fi">'+safe(station.fi)+

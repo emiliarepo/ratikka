@@ -1143,3 +1143,44 @@ B approach and dark platform ends at Niittykumpu and Kaitaa still need
 review. The local ride uses the archived trunk and two western supplements.
 Only the compact city passed the eastern shell and trench checks.
 The raw regional bake failed four Itäkeskus guards. No public activation.
+
+### Eastern Metro through journeys on geometry20
+
+The [local browser check](metro-east-through.md) passed 16 complete
+19-stop journeys between Tapiola and each eastern terminal. Ride and
+Drive kept the same dated working across Itäkeskus in both directions
+at 15 and 60 Hz. Both roles resumed after reload. At each rate the
+station checks covered 13 platform lift round trips and 10 door boarding
+and alighting cases. Line 12 passed a short cab smoke check in both
+directions at both rates. The M2 ground extension needed its own horizon
+to avoid a WebGL texture error. Each branch runs separately. Regional
+terrain, street round trips and transfers between branches remain open.
+No change to the public edition.
+
+## 2026-12-20 — Eastern Metro on the compact regional city
+
+Both branches now run in one local selector. The 3,838 dated workings
+include 876 Tapiola returns and 87 westbound M1 trips from Mellunmäki.
+The [regional checks](metro-east-through.md) cover changes in both
+directions between M1 and M2 at Itäkeskus and restoration on each route.
+The tests passed at 15 and 60 Hz with 19 calls per branch from Tapiola.
+With Kivenlahti attached, M1 made 27 calls and M2 retained 19.
+
+The regional client hydrates the city's own nine guarded tiles before the
+archived access fit. The raw regional build disagreed with four Itäkeskus
+sources. The compact candidate passed the same checks. Cleared turf from
+the rail approaches and removed the duplicate paved deck across the
+missing 47_-22 sea cell. Cab and saloon views cover both directions.
+Checked 15 thresholds, 13 lift banks, 10 boarding and alighting cases
+and short Line 12 controls. Complete walks through each station and some
+photo evidence remain open. No public release or city bake changed.
+
+### Private regional preview with all three networks
+
+The local combined city uses the expanded atlas and Ring Rail overlay. Run
+`python -m qa.metro_east_through --candidate "$PRIVATE_PREVIEW" --west kivenlahti`
+and repeat with `--audit "$OUT"` for the bridge. Both branches passed in both
+roles and directions at 15 and 60 Hz. Line 12 and Sm5 I/P starts passed,
+followed by a reload and M1 ride from Kaitaa. The combined station inventory
+is longer than either route, so the QA picker matches physical station names.
+Station street access and architecture still need review before publication.
