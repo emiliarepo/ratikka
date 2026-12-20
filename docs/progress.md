@@ -669,3 +669,13 @@ Herttoniemi A and B blocked all twelve walks, while C1 and C2 passed all
 twelve. All six fitted western street handoffs cleared collision checks,
 but the three new stations still need packed entrances. The candidate uses
 a separate archived trunk and cannot be published as a city release.
+
+### Finnoo Meritie and western sign checks
+
+The isolated Finnoo west model now reaches Meritie A and B via escalators,
+an inclined lift and two local lifts. Levels are estimates and street access
+is pending. All 12 focused tests passed. Run
+`python qa/metro_sign_depth.py /tmp/kivenlahti21.json` with the generated
+western supplement after building. SwiftShader checked 164 sign faces
+across five island halls and two separate access models without a depth
+conflict. This does not cover overlaps between the separate models.
