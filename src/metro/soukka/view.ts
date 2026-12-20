@@ -74,12 +74,12 @@ export function soukkaView(group:Group,{west,east,long,flights,stairs,floors,M,V
       solid.quad(edge(0,1),edge(count,1),edge(count,1.07),edge(0,1.07),dark)
     }
   }
-  signs.face(west.world(.1,M+2.9,4),west.world(.1,M+2.9,-4),.84,'C')
-  signs.face(east.world(.1,M+2.9,2.8),east.world(.1,M+2.9,-4.8),.84,'A, B')
-  signs.face(long.world(-.1,V+2.9,6.8),long.world(-.1,V+2.9,-2.4),.87,'C')
+  signs.face(west.world(.1,M+2.9,-4),west.world(.1,M+2.9,4),.84,'C')
+  signs.face(east.world(.1,M+2.9,-4.8),east.world(.1,M+2.9,2.8),.84,'A, B')
+  signs.face(long.world(-.1,V+2.9,-2.4),long.world(-.1,V+2.9,6.8),.87,'C')
   signs.face(long.world(run+10,C+2.6,14.9),long.world(run+6.5,C+2.6,14.9),.48,'C')
-  signs.face(east.world(-.9,A+2.6,-8.6),east.world(-.9,A+2.6,-3.6),.61,'A')
-  signs.face(east.world(20.9,B+2.6,-1.3),east.world(20.9,B+2.6,-4.8),.48,'B')
+  signs.face(east.world(-.9,A+2.6,-3.6),east.world(-.9,A+2.6,-8.6),.61,'A')
+  signs.face(east.world(20.9,B+2.6,-4.8),east.world(20.9,B+2.6,-1.3),.48,'B')
   const release=[solid.finish(group),glass.finish(group,.28),signs.finish(group)]
   return ()=>{for(const dispose of release)dispose()}
 }
