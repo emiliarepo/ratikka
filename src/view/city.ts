@@ -1,3 +1,4 @@
+import {squareFront,squareShells} from '../metro/tapiola/merituulentori.js'
 import {itisBallastRenderPlants,itisBallastTerrainFragment,type ItisBallastMode} from '../metro/itakeskus/ballast-view.js'
 import {hydrate} from '../core/spatial.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../metro/east-access/contract.js'
@@ -81,6 +82,7 @@ type Active={
   tile:Tile
   level:Quality
   field:ReturnType<TerrainKit['create']>
+  square?:T.Group
   house:ReturnType<ReturnType<typeof buildingKit>['build']>
   trees:ReturnType<ReturnType<typeof createFlora>['makeTile']>[]
   props:T.Object3D|null|undefined
@@ -401,7 +403,7 @@ export class CityView {
     }
   }
   evict(key:string,row:Active){
-    for(const obj of [row.house,row.field,row.props,...row.trees])remove(obj)
+    for(const obj of [row.square,row.house,row.field,row.props,...row.trees])remove(obj)
     this.terrain.mark(row.tile,false)
     this.ground.tiles.delete(key)
     this.active.delete(key)
@@ -411,7 +413,15 @@ export class CityView {
     const row=this.active.get(tile.key)
     const retained=row?.field.material
     const field=this.terrain.create(tile,level,this.mobile,retained)
-    const house=row?row.house:this.buildings.build(tile,this.suppressed)
+    let square=row?.square
+    const frontage=tile.key==='-42_-3'&&this.tapiolaRoom
+    if(!row&&frontage){
+      square=new T.Group()
+      square.userData.dispose=squareFront(tile,square)
+      this.layers.buildings.add(square)
+      freezeStatic(square)
+    }
+    const house=row?row.house:this.buildings.build(tile,frontage?new Set([...this.suppressed,...squareShells]):this.suppressed)
     if(house){
       if(!row){
         this.layers.buildings.add(house)
@@ -436,7 +446,7 @@ export class CityView {
     for(const obj of trees){
       if(!obj.parent){this.layers.trees.add(obj);freezeStatic(obj)}
     }
-    this.active.set(tile.key,{tile,level,field,trees,house,props})
+    this.active.set(tile.key,{tile,level,field,trees,house,props,square})
     this.ground.tiles.set(tile.key,tile)
     if(!row)this.terrain.mark(tile,true)
     this.loaded.delete(tile.key)
