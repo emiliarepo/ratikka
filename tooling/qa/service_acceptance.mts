@@ -133,6 +133,8 @@ function transfer(run:DutyRun,hz:number){
   const {code,index,departure}=best,game=session(key)
   const time=departure-Math.min(8,(run.depart[index]-run.arrive[index])/2)
   game.start({mode:'walk',key,index,time})
+  // A shared berth can delay door opening into the scheduled dwell.
+  while(game.clock+1/hz<=departure&&game.boardable()?.uid!==run.vehicle)game.advance(1/hz)
   assert.equal(game.boardable()?.uid,run.vehicle,'transfer origin '+code)
   assert.ok(game.board()&&game.alight(),'cannot reach platform '+code)
   while(game.clock<departure+600){
