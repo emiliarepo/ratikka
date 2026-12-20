@@ -450,14 +450,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const details=decorate(city,fronts)
   // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
   if(westernRide){
-    if(!metro||!exactManifest)throw Error('Western service needs the verified trunk')
-    const {westernTracks}=await import('../metro/west-extension.js')
+    const {westernTracks,archivedTrunk}=await import('../metro/west-extension.js')
     const load=async(name:string)=>{
       const response=await fetch('./'+name+'.json',{redirect:'error'})
       if(!response.ok)throw Error('Missing local supplement '+name)
       return response.arrayBuffer()
     }
     const [inner,outer]=await Promise.all([load('matinkyla'),west==='kivenlahti'?load('kivenlahti'):undefined])
+    if(qaFlags.has('localTerrain')&&cityRevision===undefined&&cityProducer===undefined&&!metro&&!metroUnavailable){
+      metro=await archivedTrunk()
+    }else if(!metro||!exactManifest)throw Error('Western service needs the verified trunk')
     Object.assign(metro,await westernTracks(metro,inner,outer))
   }
   const lens=new Lens(camera,city.ground)
