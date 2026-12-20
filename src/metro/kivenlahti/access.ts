@@ -43,7 +43,7 @@ export function kivenlahtiAccess(station:Station,quality:'light'|'high'){
     const [u,v]=plan(x,z)
     return u>-.55&&u<44&&v> -8&&v<44
   }
-  const walk:MappedStationWalk={contains,contact:hallContact(lifts,contains,'Kivenlahti · A · Kivenlahdentori',
+  const contact=hallContact(lifts,contains,'Kivenlahti · A · Kivenlahdentori',
     (from,x,z)=>{
       const [u,v]=plan(x,z),y=from[1]
       const lane=belt(u,v,y)
@@ -54,11 +54,17 @@ export function kivenlahtiAccess(station:Station,quality:'light'|'high'){
         return platform
       }
       if(Math.abs(y-hall)<.15&&readers.some(r=>Math.hypot(u-r,v-31.4)<.36))return
-      if(Math.abs(y-hall)<.15&&u<back+.28&&v<6.2&&!cars.some(c=>Math.abs(v-c)<.58))return
-      if(Math.abs(y-platform)<.15&&u>front-.28&&v> -1.2&&!cars.some(c=>Math.abs(v-c)<.58))return
       for(const floor of floors)if(Math.abs(y-floor.y)<.15&&insideFloor(floor,u,v))return floor.y
     },
-    ([x,y,z])=>belt(...plan(x,z),y))}
+    ([x,y,z])=>belt(...plan(x,z),y))
+  // Check the jambs before the lift sill can supply a floor outside the car.
+  const walk:MappedStationWalk={contains,contact:{...contact,floor(from,x,z){
+    const [u,v]=plan(x,z)
+    const atHall=Math.abs(from[1]-hall)<.15&&u>=back&&u<back+.28&&v<6.2
+    const atPlatform=Math.abs(from[1]-platform)<.15&&u<=front&&u>front-.28&&v> -1.2
+    if((atHall||atPlatform)&&!cars.some(c=>Math.abs(v-c)<.58))return
+    return contact.floor(from,x,z)
+  }}}
   return {group,walk,opening,world,update:view.update,
     dispose(){group.removeFromParent();view.dispose();for(const lift of lifts)lift.dispose()}}
 }
