@@ -28,6 +28,11 @@ for(const theme of ['soukka','espoonlahti','kivenlahti'] as const)for(const high
       bench(x,z){assert.ok(Math.abs(z)+.5<frame.half(x)-2)}},0xffffff)
     assert.equal(blocks.length,3)
     for(const batch of [solid,tiles,dots])batch.finish(group)
+    for(const end of [0,frame.length]){
+      const origin=new Vector3(...frame.world([end===0?.5:end-.5,1.32,0]))
+      const dir=new Vector3(...frame.world([end,1.32,0])).sub(origin).normalize()
+      assert.ok(new Raycaster(origin,dir,0,.7).intersectObject(group)[0])
+    }
     for(const s of [-1,1])for(const x of [.02,5,12,23,45,67,78,85,frame.length-.02]){
       const ray=(d:number,dy:number)=>{
         const origin=new Vector3(...frame.world([x,1.6,s*(frame.half(x)+d)]))

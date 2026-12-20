@@ -48,7 +48,11 @@ export function kivenlahtiAccess(station:Station,quality:'light'|'high'){
       const [u,v]=plan(x,z),y=from[1]
       const lane=belt(u,v,y)
       if(lane)return lane.height
-      if(u<=0&&u>=-6&&Math.abs(v)<span/2-.4&&Math.abs(y-platform)<.15)return platform
+      if(u<=0&&u>=-6&&Math.abs(v)<span/2-.4&&Math.abs(y-platform)<.15){
+        // Keep the walker clear of the screen and centre pier on the island side too.
+        if(u>-.3&&(v<opening.left+.24||v>opening.right-.24||Math.abs(v+1.65)<.69))return
+        return platform
+      }
       if(Math.abs(y-hall)<.15&&readers.some(r=>Math.hypot(u-r,v-31.4)<.36))return
       if(Math.abs(y-hall)<.15&&u<back+.28&&v<6.2&&!cars.some(c=>Math.abs(v-c)<.58))return
       if(Math.abs(y-platform)<.15&&u>front-.28&&v> -1.2&&!cars.some(c=>Math.abs(v-c)<.58))return

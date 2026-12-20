@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Raycaster,Vector3} from 'three'
+import {Group,Raycaster,Vector3} from 'three'
 import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {kivenlahtiAccess} from '../web/metro/kivenlahti/access.js'
 import {banks,cars,hall,middle,platform} from '../web/metro/kivenlahti/plan.js'
-import type {Point,Station} from '../web/metro/stations/frame.js'
+import {alaHall} from '../web/metro/stations/ala.js'
+import {signs} from '../web/metro/stations/finishes.js'
+import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
 
 const station:Station={id:'2000111',fi:'Kivenlahti',sv:'Stensvik',entrances:[],platform:[
   [-17240.9603,-24,1538.8287],[-17160.5792,-24,1579.3117],
@@ -22,7 +24,34 @@ test('inclination including comb transitions',()=>{
 })
 
 for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz+' Hz',()=>{
-  const room=kivenlahtiAccess(station,'light'),{group:scene,world,walk:{contact}}=room
+  const high=hz===60,room=kivenlahtiAccess(station,high?'high':'light')
+  const {world,walk:{contact}}=room
+  const scene=new Group(),frame=stationFrame(station)
+  const solid=new Batch(frame.world,undefined,{floor:0}),tiles=new Batch(frame.world),dots=new Batch(frame.world)
+  const boards=signs(station,[station])
+  alaHall('kivenlahti',{frame,solid,tiles,dots,high,boards,block(){},bench(){}},0xcccccc,room.opening)
+  const releases=[solid,tiles,dots].map(batch=>batch.finish(scene))
+  scene.updateMatrixWorld(true)
+  // Check the screen itself before adding the divider, lifts and stair rails.
+  function screen(end:number,v:number,h=1.32){
+    const x=end>0?frame.length:0
+    const origin=new Vector3(...frame.world([x-end*.5,h,v]))
+    const dir=new Vector3(...frame.world([x,h,v])).sub(origin).normalize()
+    return new Raycaster(origin,dir,0,.7).intersectObjects(scene.children)[0]
+  }
+  assert.ok(screen(-1,0))
+  assert.ok(screen(1,-8))
+  assert.ok(screen(1,6.3))
+  assert.ok(screen(1,0,4.2))
+  for(const v of [-7.8,-6.8,-5,-3.2,.4,4.6,6.1]){
+    assert.ok(!screen(1,v))
+    assert.ok(!screen(1,v,4.18))
+  }
+  for(const v of [-1.65,6.5]){
+    const [x,,z]=world(-.05,platform,v)
+    assert.equal(contact.floor(world(-.15,platform,v),x,z),undefined)
+  }
+  scene.add(room.group)
   room.update(0)
   scene.updateMatrixWorld(true)
   const ray=new Raycaster()
@@ -118,4 +147,5 @@ for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz
     walk(33,38)
   }
   room.dispose()
+  for(const release of releases)release()
 })
