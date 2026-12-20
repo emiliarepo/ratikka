@@ -1,6 +1,6 @@
 # Packed rail network gate
 
-Local QA, 14 December 2026. Run from the checkout with Node 20.18 or newer and installed dependencies. Use a complete trusted web build with its matching city. The command loads the adjacent route, bridge, spatial and door modules without starting the stage or reading HTML.
+Run from the checkout with Node 20.18 or newer. Use `npm ci` on a fresh checkout or `npm run build` after source changes. Use a complete trusted web build with its matching city. The command loads the adjacent route, bridge, spatial and door modules without starting the stage or reading HTML.
 
 ```sh
 node --test tests/network.test.mjs tests/headways.test.mjs
@@ -21,11 +21,11 @@ The command prints JSON and exits 1 on a failed gate. A malformed stream, missin
 
 Warnings retain intervals without changing the exit status. Inspect coarse 2 and 4 m terrain conflicts, missed individual doors, ambiguous open meshes and building hits at ±1.6 m. The outer probes allow for sway and bends. Point samples can miss thin features and vehicle overhang. Custom landmark replacements, furniture, moving occupancy, overhead wires, visual seams, actual walking and frame pacing need separate checks. Platform reach uses the compiled platform surfaces and unloaded car pose. It does not simulate dispatch or passenger movement.
 
-## Local evidence
+## Local evidence from 14 December 2026
 
 The 689-cell line 12 bake passed 46,177 outbound and 45,631 inbound samples. All 125 door probes reached platforms across 25 directed stops. Two inbound 4 m terrain warnings remain near Kruunuvuori at 2937.97–2939.14 and 2943.97–2944.47 m. The worst coarse surface sits 4.22 mm below datum.
 
-A separate synthetic check used all six exported alignment profiles from the northern compiler, its Pasila rows and Kumpulanpuro triangles, and the earlier line 12 bridge and canal meshes. All required span interiors had deck coverage. The 13-0 profile exceeded the curvature limit at 4547.26–4547.76 m and the turn limit at 4559.76 m. The 11-0 turn at 8071.02 m also exceeded 0.1 rad. Both outbound findings are near Asemapäällikönkatu. The older canal meshes disagreed with the new heights in both directions, including up to 52 mm burial at Junonkadun silta and excessive gaps at Hiekkasilta. Recheck with the matching northern bake. This fixture establishes neither full northern stream acceptance nor public release status.
+A separate synthetic check used all six exported alignment profiles from the northern compiler, its Pasila rows and Kumpulanpuro triangles, and the earlier line 12 bridge and canal meshes. All required span interiors had deck coverage. The 13-0 profile exceeded the curvature limit at 4547.26–4547.76 m and the turn limit at 4559.76 m. The 11-0 turn at 8071.02 m also exceeded 0.1 rad. Both outbound findings are near Asemapäällikönkatu. The older canal meshes disagreed with the new heights in both directions, including up to 52 mm burial at Junonkadun silta and excessive gaps at Hiekkasilta. Use matching profiles and meshes when checking a new bake. This fixture establishes neither full northern stream acceptance nor public release status.
 
 ## Fitted bridge deck terrain coverage
 

@@ -4,7 +4,7 @@
 
 - **Keilaniemi street relief.** Run `python -m qa.street_relief CITY --centre -6465 -647` on both builds. The 3,632-tile city has six path candidates in 7,382 samples within 450 m. Path 1203631565 dips 54 cm below the lower of its two shoulders at (−6317.91, −1051.42). Path 620200501 rises 39 cm above both shoulders at (−6245.4, −860.7). The [audit](../qa/street_relief.py) compares ground four metres each way and reports excursions of at least 15 cm. It covers packed walking and traffic lines. Check other pavement separately. Verify steps, ramps and crossings before changing heights.
 
-- **Line 9 stays in Beta.** The 1.8.1 controller reached all 216 calls, but only six of eight trips passed the road checks. Repeat the full matrix on the current controller. Check completed trips, clearance and road progress independently. See the [earlier stalls](line-9-review.md).
+- **Line 9 stays in Beta.** After the [turn reservation fix](https://github.com/emiliarepo/ratikka/pull/401), all eight [road and passenger replays](line-9-review.md) passed on geometry20, covering 216 calls. Recheck the expanded city and inspect the route on foot before changing its label.
 
 - **Länsi-Pasila.** Recheck the 18:16 weekday Line 11 → 13 handoff at Maistraatintori with live road traffic after street network changes.
 - **Traffic and handoffs.** Recheck the West Terminal handoffs and the outbound Line 9 queue between H0822 and H0824 at Kampintori, including Saturday 11:13, at both simulation rates. Laajalahti remains proof-only and Katajanokka still needs a runtime fix; the [offline berth audit](road-berth-audit.md) does not change traffic behaviour. HRI traffic demand is now written by the standard traffic compiler (#315) within gridlock-safe `[0.55, 1.35]` bounds.
@@ -58,6 +58,8 @@ Test the entire load-bearing wall along each terrain triangle boundary, includin
 For the next full review, log each affected tile, building ID and camera position. Compare matching cab, passenger and street views in both directions. Check for unsupported walls, abrupt slopes and cracks at tile joins. Verify that repairs keep the pavements walkable and preserve intentional openings under bridges, overhangs and raised entrances.
 
 ## Visual and platform work
+
+- **iPhone startup at 26%.** The owner reported a crash on 2.0.1 after timetable preparation. Reproduce in the public build without QA flags. Record the device, iOS version, deployed commit and whether the browser reloads or shows an error. Verify a menu action, Metro departure and Continue. The [memory changes](https://github.com/emiliarepo/ratikka/pull/404) reduced retained memory in the desktop fixture. The cause on iPhone remains open. This does not block releases.
 
 - **Flicker in motion.** Compare both Central railway approaches and tram tracks at a low angle. Check the backs of the flower pots at Elielinaukio 5 and the Valmet dashboard. The Line 12 depth scan also flagged Korkeasaari. Confirm the affected object in motion before changing it. The [depth diagnostic](solid.md#visible-depth-ties) cannot rule out aliasing.
 - **Slow startup.** The owner reports a long wait before the Metro expansion and a further slowdown since. Measure the first usable screen on a cold and warm visit. Treat the 2.0.1 phone fixes as regression coverage unless startup crashes recur.

@@ -152,6 +152,20 @@ grid cells visited and `peakCells` is the maximum across one tick.
 Dense local queues still cost more than sparse traffic. The bound is
 per pair, with the number of neighbours set by the active street grid.
 
+## Shared-track turns
+
+When a driver on shared track stops for an opposing tram, another car
+can block the turn the first driver needs once the tram passes. In
+[#401](https://github.com/emiliarepo/ratikka/pull/401), the controller
+reserves the first overlap with the stopped driver's path on the rails.
+Check that the turn stays clear during the wait and both cars can leave
+afterwards. Keep the grade-separated control in the same test.
+
+Use the [traffic protocol checks](../.agents/skills/verify-traffic-protocol/SKILL.md)
+for the bounded fixtures. On a prepared city, repeat the [Line 9 rides](line-9-review.md)
+and inspect `stalledLoop` in the [traffic sweep](flow-sweep.md) independently
+of passenger arrival.
+
 ## Replaying the failures
 
 Build the client and tooling, then run the focused road tests.
@@ -162,11 +176,11 @@ node --test --test-concurrency=1 tests/road-clearance.test.mjs tests/traffic-par
 ```
 
 With the prepared city, these two bookings reproduced both failures
-before the rewrite. The commands below use the original host. Omit
-`--no-recovery` on a host with a permanent hard limit.
+before the rewrite. Keep the 30-second alarm enabled for a normal run.
+Use `--no-recovery` only to observe a longer wait. Clearance still applies.
 
 ```sh
-node qa/flow_sweep.mjs --hz=15 --no-recovery --case=1-1,4,07:07,0,1 --case=9-1,5,11:17,0,26
+node qa/flow_sweep.mjs --hz=15 --case=1-1,4,07:07,0,1 --case=9-1,5,11:17,0,26
 ```
 
 On the Friday departure, two consecutive cars on a folded lane each

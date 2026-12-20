@@ -7,7 +7,7 @@ suite. For example, `node qa/flow_sweep.mjs --case=5-0,0,11:13,0,4,board --hz=15
 starts at 11:12:52. The ordinary ride selector puts the passenger aboard at
 11:12:49. The three seconds change the starting road traffic.
 
-Build with `npm run build` and supply the public city in `web/city`. Run from
+Build with `npm run build` and supply the matching compiled city in `web/city`. Run from
 the repository root. Tests need no city.
 
 ```sh
@@ -40,7 +40,7 @@ each shard once, serially on a shared machine. Use the same resume name to
 restart an interrupted batch. Each completed case writes one JSON file
 atomically under ignored `.local/flow-sweep/<name>/`. Existing results,
 including failures, are emitted again. **Use a fresh name after changing
-code or city data.** The cache distinguishes frame rate, recovery mode
+code or city data.** The cache distinguishes simulation rate, stall reporting
 and frame-zero runs but does not fingerprint the build.
 
 ## Reproduce a finding
@@ -49,7 +49,7 @@ Each stdout line is a JSON object with a replay command. Any failure sets
 a nonzero exit status. Repeat `--case` to run multiple bookings. The fields
 are direction, service day (Monday 0 through Sunday 6), booking time
 (HH:MM or HH:MM:SS, including after-midnight service hours), zero-based
-boarding and final stop indices, then optional `mid`. The latter starts at
+boarding and final stop indices, then optional `board` or `mid`. The latter starts at
 the scheduled temporal midpoint of the first leg. A booking uses the
 next available trip. The result records the actual trip and vehicle IDs.
 
