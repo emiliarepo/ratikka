@@ -14,20 +14,20 @@ import numpy as np
 from pyproj import Transformer
 import rasterio
 
-from sources.extent.build import BASE_HASHES, CACHE, MML, PINS, check
+from sources.extent.build import BASE_HASHES, CACHE, MML, PINS, WEST_HASH, WEST_SHEET, check
 
 STATIONS = {
     'nls/2m/L4133F.tif': ('Puotila', 'Rastila', 'Vuosaari'),
     'extent/raw/L4134E.tif': ('Myllypuro', 'Kontula', 'Mellunmäki'),
     'extent/raw/L4131H.tif': ('Urheilupuisto', 'Niittykumpu'),
     'extent/raw/L4131G.tif': ('Matinkylä',),
-    'metro/L4131E.tif': ('Finnoo', 'Kaitaa', 'Soukka', 'Espoonlahti', 'Kivenlahti'),
+    WEST_SHEET: ('Finnoo', 'Kaitaa', 'Soukka', 'Espoonlahti', 'Kivenlahti'),
 }
 HASHES = {
     **PINS,
     **{'extent/raw/' + name: sha for sha, name in
        (line.split() for line in BASE_HASHES.with_name('sheets.sha256').read_text().splitlines())},
-    'metro/L4131E.tif': '4082e4803efcaa200a1ef31e754d3727c930ad4311de21c2ee9e2bd519c8fab9',
+    WEST_SHEET: WEST_HASH,
 }
 PROJECT = Transformer.from_crs(4326, 3067, always_xy=True)
 

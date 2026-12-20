@@ -123,3 +123,31 @@ def test_verify_required_bytes_independently_of_ground_inventory(tmp_path):
     sheet.unlink()
     with pytest.raises(FileNotFoundError):
         verify_base(tmp_path,pins)
+
+
+def test_western_extension_retains_existing_edges_and_includes_terminal_tracks():
+    from qa.kivenlahti_sources import expand
+    old = (-63,-39,40,13)
+    assert expand(old,[(-17521.23386,1407.4665),(-15000,3178.8632)]) == (-92,-39,40,17)
+    assert expand(old,[(-63*192,-39*192)]) == old
+    assert expand(old,[(40*192,13*192)]) == (-63,-39,41,14)
+
+
+def test_kivenlahti_dem_opt_in_and_priority(tmp_path, monkeypatch):
+    from sources.extent import build
+    monkeypatch.setattr(build,'PINS',{'nls/L4131.tif':'unused'})
+    monkeypatch.setattr(build,'__file__',str(tmp_path/'build.py'))
+    (tmp_path/'sheets.sha256').write_text('')
+    for name in ('nls/L4131.tif',build.WEST_SHEET):
+        path = tmp_path/name
+        path.parent.mkdir()
+        with rasterio.open(path,'w',driver='GTiff',width=2,height=2,count=1,dtype='float32',
+                           crs=3879,transform=rasterio.transform.from_origin(1,3,1,1)) as dst:
+            dst.write(np.ones((2,2),dtype='float32'),1)
+    area = sh.box(1,1,3,3)
+    assert list(build.sheets(area,True,cache=tmp_path)) == ['nls/L4131.tif']
+    with pytest.raises(ValueError,match='Unexpected SHA-256'):
+        build.sheets(area,True,cache=tmp_path,kivenlahti=True)
+    monkeypatch.setattr(build,'WEST_HASH',digest(tmp_path/build.WEST_SHEET))
+    assert list(build.sheets(area,True,cache=tmp_path,kivenlahti=True)) == [
+        'nls/L4131.tif',build.WEST_SHEET]

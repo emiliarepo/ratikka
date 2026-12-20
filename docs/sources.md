@@ -81,3 +81,41 @@ nor coverage between stations.
 ## Kivenlahti rail levels
 
 The [offline supplement](metro-kivenlahti-track.md) reuses the pinned Metro OSM and HSL inputs. The 2012 Länsimetro project plan linked there has SHA-256 `165aca1235e52059b71fe97a0862236622147336e0038bcee6647d89b6d134e4`. Only the five platform design levels enter the compiler. Keep the report, diagrams and photographs outside the game. No redistribution rights assumed.
+
+### Kivenlahti city source preflight
+
+Generate the [rail supplement](metro-kivenlahti-track.md) and point the
+read-only check at the previous extent manifest and pinned source cache.
+
+```sh
+python -m qa.kivenlahti_sources /tmp/kivenlahti21.json "$PREVIOUS/extent/manifest.json" --cache "$CACHE"
+```
+
+With Matinkylä's `-63 -39 40 13` grid, both track tails, all platform
+corners, mapped subway entrances within 300 m of each platform centre and
+the Meritie handoffs at cc9bee6d fit in `-92 -39 40 17` (7,392 tiles).
+The westmost track reaches x = −17521.234 and the southernmost reaches
+z = 3178.863. The source builder adds a 192 m border on every side.
+
+For a later assembly use a **separate checkout with its own writable
+.local/sources/extent**. Copy the pinned inputs including `extent/raw`
+and `metro/L4131E.tif` there first. The following command replaces extent
+outputs in that checkout.
+
+```sh
+python sources/extent/build.py --offline --kivenlahti --tiles -92 -39 40 17
+```
+
+The flag checks the Metro pin and overlays L4131E after the 10 m sheets.
+Without it, the old extent inventory stays unchanged. The padded MML scan
+found 47,014,227 one-metre cells outside fine coverage before municipal
+overlays. Coarse sheets cover the gaps. All five station centres, 12 mapped
+entrances and four Meritie probes have 2 m ground samples. Each has closed
+OSM building ways, roads and outdoor path candidates within 192 m. Counts
+exclude ways starting outside the probe envelope plus 384 m and omit
+multipolygon relations. They establish local source presence only.
+Municipal Helsinki street polygons do not extend to these stations.
+
+Meritie A door and walk start sample 2.325 and 1.986 m N2000. B samples
+2.059 and 1.691 m. These are containing DEM cells. The finished plaza
+levels, packed walk surfaces and connections to the doors remain unverified.
