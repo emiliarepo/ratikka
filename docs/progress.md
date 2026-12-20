@@ -1022,3 +1022,36 @@ The network and duty checks covered 18,827 weekly tram trips at 15 and 60 Hz.
 The isolated extras step exceeded the default Node heap. It completed with
 `NODE_OPTIONS=--max-old-space-size=12288`. Check the Vuosaari bridge over
 the omitted sea cell `47_-22` before accepting the Metro overlay.
+
+### Offline regional Metro staging
+
+After building the client, point `REGION` at the prepared regional city,
+`ARCHIVE` at geometry20 and `ROUTES` at the directory containing the four
+track supplements. Use a fresh output directory for each run.
+
+```sh
+.venv/bin/python -m scripts.stage_regional "$REGION" "$ARCHIVE" "$ROUTES" .local/regional-atlas --atlas "$TRAM_ATLAS"
+node qa/metro-regional-guards.mjs .local/regional-atlas "$ARCHIVE"
+.venv/bin/python -m pytest -q tests/test_stage_regional.py tests/test_stage_matinkyla.py
+```
+
+Omit `--atlas` to reproduce the original map. The expanded atlas retains
+the same 363 tram platforms. Only `city/kartta.rc` differs between the two
+18,328-file inventories. Keep the four JSON supplements beside `city/`
+and `trunk/`. Load the verified archive with `archivedTrunk()` and apply
+`fitEastTile` once to each hydrated regional tile using that trunk.
+The archive supplies the service and fit instructions. Stream all scenery
+from the regional city. Neither candidate has a city release marker.
+
+All 18,298 grids round-tripped before fitting. Staging restored Herttoniemi
+A/B and moved the single Itäkeskus mall shell back from 39_-25 to 38_-25
+after checking all 1,335 vertices. It restored 54 interior source heights
+by at most 2 cm so the original trench edit still applies. The nine guard
+tiles retain 11,237 height differences from geometry20. Both local audits
+matched every adjacent edge after fitting, all 1,030 trench targets, the
+rendered mall triangles and all 38 entrance heights across 16 stations.
+All 24 Herttoniemi walks passed. Network QA used unpacked equivalents of
+the compact tiles and passed 32 directions. Duty QA used the regional
+service sidecar separately and passed 656 platform visits and 18,827 trips
+at 15 and 60 Hz. Visual checks, extension entrances and the Vuosaari sea
+crossing remain separate integration work.
