@@ -1210,3 +1210,9 @@ Combined WebGL checks passed both Line 12 starts at 15 and 60 Hz and the I/P boa
 The regional overlay now cuts high ground under mapped auxiliary tracks and the four Dixi platform tracks. It leaves lower road voids intact. The corrected overlay regenerated 389 tiles with 1,546 matching shared-edge comparisons. Repeated compilation produced identical tile bytes.
 
 In the combined client, recheck Ilmala from (−1370, 37, −4210), bearing 0.7 and pitch −0.5, and alight from I at Tikkurila. The rock and grass no longer cover the rails in these views. The edge of the Ilmala cutting remains angular. Both Line 12 starts passed at 15 and 60 Hz. The packed airport join check now counts passenger endpoints separately from scenic sidings. Regenerate the December route fixture before testing to use Tikkurila track 205.
+
+### Puistola platform · regional preview
+
+Added four glazed windbreaks with paired timber seats based on the supplied platform photograph. Bay positions and dimensions are estimates. The shared edge between tracks 3 and 4 no longer draws a yellow stripe through the seats. Canopy lighting remains sun-dependent.
+
+In the combined local build, start I and P at Puistola, check the platform from (5025.7, −11798) facing 3.84 radians, then alight and reboard both services. Both 100 m boarding lanes passed contact checks every 10 cm at 3.1 m from the roof centre. Both Line 12 directions started at 15 and 60 Hz. Street access remains separate work.

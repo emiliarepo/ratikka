@@ -21,7 +21,7 @@ export function sandIsland(ids:string[]){
 // Tracks 3 and 4 share an island. The common boundary has no kerb or warning stripe.
 type Platform={ids:string[],points:Point[],seams?:number[],faces?:number[][]}
 export function joinIslands(islands:Platform[]){
-  const pairs=[['w462493915','w30744222'],['w167646258','w462148768']]
+  const pairs=[['w166810743','w462170320'],['w462493915','w30744222'],['w167646258','w462148768']]
   return islands.map(island=>{
     const pair=pairs.find(ids=>ids.some(id=>island.ids.includes(id)))
     if(!pair)return island

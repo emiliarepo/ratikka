@@ -48,3 +48,12 @@ test('Only the shared island edge loses its platform markings',()=>{
   assert.equal(joinIslands([west])[0],west)
   function xyzAt(x:number,z:number):[number,number,number]{return [x,20,z]}
 })
+
+test('Puistola has no yellow edge between the seats despite different deck heights',()=>{
+  const [a,b]=joinIslands([
+    {ids:['w166810743'],points:[[0,19,0],[0,19,5],[4,19,5],[0,19,0]]},
+    {ids:['w462170320'],points:[[0,19.004,5],[0,19.004,0],[-4,19,5],[0,19.004,5]]}
+  ])
+  assert.deepEqual(a.seams,[0])
+  assert.deepEqual(b.seams,[0])
+})

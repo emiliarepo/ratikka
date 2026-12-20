@@ -59,6 +59,41 @@ export function puistola(roof:Canopy,root:Group,m:Batch,floor:Batch,level:(x:num
     m.axis(p,side*1.78,top-.25,len/2,.17,.22,len,blue)
     m.axis(p,side*1.6,top-.34,len/2,.11,.08,len,0xfff4da)
   }
+  // Keep the outside boarding lanes clear. The paired seats face the trains.
+  const screens=new Batch(),shelters:number[]=[]
+  for(const bay of [2,6,10,14]){
+    if(bay>=bays)continue
+    const s=(posts[bay]+posts[bay+1])/2
+    const [u,,v]=xyz(p,0,0,s),h=level(u,v,y)-y
+    shelters.push(s)
+    for(const end of [-1,1]){
+      const along=s+end*1.72
+      for(const r of [-.79,.79]){
+        m.axis(p,r,h+1.16,along,.065,2.32,.07,blue)
+        m.axis(p,r,h+.08,along,.13,.16,.14,steel)
+      }
+      screens.axis(p,0,h+1.31,along,1.52,1.88,.018,0x82adb9)
+      for(const height of [.33,1.14,1.9,2.28])
+        m.axis(p,0,h+height,along,1.58,.055,.05,blue)
+      m.axis(p,0,h+.25,along,1.53,.3,.04,blue)
+      for(let j=-5;j<=5;j++)m.axis(p,j*.13,h+1.38,along,.052,.045,.026,0xe3edeb)
+    }
+    screens.axis(p,0,h+1.35,s,.02,1.8,3.4,0x9dbdc4)
+    m.axis(p,0,h+2.28,s,.075,.08,3.5,blue)
+    for(const side of [-1,1]){
+      for(let j=0;j<5;j++){
+        m.axis(p,side*(.21+j*.087),h+.46,s,.077,.055,2.94,0x995831)
+        m.axis(p,side*.14,h+.61+j*.085,s,.053,.075,2.94,0xb36a40)
+      }
+      for(const offset of [-1.4,-.48,.48,1.4]){
+        m.axis(p,side*.42,h+.215,s+offset,.115,.43,.075,steel)
+        m.axis(p,side*.42,h+.58,s+offset,.045,.22,.046,blue)
+        m.axis(p,side*.39,h+.69,s+offset,.39,.046,.046,blue)
+      }
+    }
+  }
+  const screenMat=new MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.32,depthWrite:false})
+  screens.add(groupRoot,screenMat,'Tuulensuojat')
   const panes=new MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.83,side:DoubleSide,depthWrite:false})
   const roofMesh=glass.add(groupRoot,panes,'Värilasi')
   if(sky&&roofMesh)roofMesh.onBeforeRender=()=>{
@@ -130,7 +165,10 @@ export function puistola(roof:Canopy,root:Group,m:Batch,floor:Batch,level:(x:num
     return ()=>{texture.dispose();ink.dispose();panel.dispose()}
   })
   const cleanup=groupRoot.userData.dispose
-  groupRoot.userData.dispose=()=>{cleanup();for(const release of signs)release();panes.dispose();map.dispose();transmission.dispose();paving.dispose()}
-  return (u:number,v:number)=>Math.abs(Math.abs((v-z)*p.tx-(u-x)*p.tz)-1.78)<.39&&
-    posts.some(s=>Math.abs((u-x)*p.tx+(v-z)*p.tz-s)<.41)
+  groupRoot.userData.dispose=()=>{cleanup();for(const release of signs)release();screenMat.dispose();panes.dispose();map.dispose();transmission.dispose();paving.dispose()}
+  return (u:number,v:number)=>{
+    const r=Math.abs((v-z)*p.tx-(u-x)*p.tz),along=(u-x)*p.tx+(v-z)*p.tz
+    return (Math.abs(r-1.78)<.39&&posts.some(s=>Math.abs(along-s)<.41))||
+      (r<1.09&&shelters.some(s=>Math.abs(along-s)<2.03))
+  }
 }
