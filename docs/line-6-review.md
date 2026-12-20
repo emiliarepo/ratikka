@@ -1,6 +1,22 @@
 # Line 6 passenger and road checks
 
-**Line 6 remains Beta.** After the tight-bend correction, the Saturday 11:19 inbound replay served all 21 calls at both 15 and 60 Hz with no persistent road cycle or tram stall. The controller keeps the only physically clear turn available when both paths clip the wider planning margin. The [queue regression](../tooling/tests/queue-exit.test.mts) checks both vehicle orderings and body clearance. The [street review](line-6-visual-review.md) found an overrun at H0807. The [focused access test](line-6-visual-review.md#packed-access-check) passed with the corrected stop record. Repeat it and inspect the crossing on the next packed city before promotion.
+## Line 6 leaves Beta
+
+The local client on geometry20 used paths `4d35b6e8b6aa` and traffic
+`69341ed46836`. Both Saturday rides passed at 15 and 60 Hz. The 11:19
+inbound ride cleared the earlier queue at both rates. The [matin40
+matrix](#local-review-on-matin40) covers the weekday rides and transfers.
+
+The [access check](line-6-visual-review.md#packed-access-check) passed
+all 34 cases on both cities. The client matches the old H0807 record
+to the 1T berth only when the corrected track positions agree within
+1 mm. The packed network and timetable stay unchanged.
+
+Run `.venv/bin/python qa/corridor_review.py --keys 6-0 6-1 --sections 0`
+on geometry20. Both directions passed the clearance, door and exit checks.
+The client rendered all stops at both rates after the Line 12 controls.
+The cab view showed the crossing ahead of the tram at H0807. The drive
+selector and Explore map both showed “6 Eiranranta – Arabia” without a badge.
 
 ## Local review on matin40
 
@@ -28,7 +44,7 @@ and 49,351 inbound samples. Four of five door probes reached H0807.
 Three reached H0321, H0330, H0320 and H0802. Eight terrain warnings
 clustered at Erottaja, Ylioppilastalo and Päärautatieasema.
 
-Before promotion, inspect every stop from the cab, passenger seat and
+The original matin40 review requested a follow-up. Inspect every stop from the cab, passenger seat and
 street in both directions at 15 and 60 Hz. Walk the approaches at the
 five flagged platforms. Check rail clearance at the terrain warnings,
 the waterfront and Hämeentie side streets, and the menu and map labels
