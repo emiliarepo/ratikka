@@ -1,3 +1,5 @@
+import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
+import {journeyCommand} from '../web/ui/journey-command.js'
 import {HUD} from '../web/ui/hud.js'
 import {Controls} from '../web/ui/controls.js'
 import {createCompassLifts} from '../web/metro/central/compass-side-bank.js'
@@ -35,6 +37,7 @@ function fakeDOM(t: TestContext){
         classList={toggle(){},add(){},remove(){}};
         querySelector(){return get('selector');}
         setAttribute(){}
+        replaceChildren(...parts:unknown[]){this.textContent=parts.filter(p=>typeof p==='string').join('')}
     }
     const get=(id: string)=>{
         if(!elements.has(id))elements.set(id,new Element());
@@ -312,5 +315,46 @@ test('Central A and inclined B offer the intermediate stop from the centre and t
         assert.match(cue()?.hint??'',/Step out/)
         assert.match([cue()?.label,cue()?.alternate?.label].join(' '),/Kompassitaso/)
         assert.match([cue()?.label,cue()?.alternate?.label].join(' '),/Kaivokatu|Asema-aukio/)
+    }
+})
+
+test('Shared lift controls reach every floor without offering boarding during travel',{skip:!geometryDir},t=>{
+    const node=fakeDOM(t)
+    const {service,data}=geometry([])
+    const redi=kalaStreetGroup.build('light',data.stations,{vuorikatuCover:false})[0]
+    const central=createCompassLifts((s,d)=>centralBankWorld([centralBankRun+s,17.8,d]))
+    t.after(()=>{redi.dispose();central.dispose()})
+    for(const [id,door,[x,y,z],middle,bottom,keys] of [
+        [station.kala,redi,kalaWorld([31.3,13.3,-3.86]),8.12,3.19,'LLE'],
+        [station.central,central,[-319.65,4.14,-86.35],-.8,-4.2,'LLE'],
+        [station.central,central,[-315.7,4.2,-28.75],-.8,-4.2,'LEE']
+    ] as const){
+        const j=new MetroJourney(service,[],undefined,new Map<string,MappedStationWalk>([[id,door]]))
+        j.start({mode:'walk',direction:0,index:service.routes[0].stops.findIndex(s=>s.station===id),time:43200})
+        Object.assign(j.person,{x,y,z})
+        const client=Object.assign(Object.create(MetroClient.prototype),{
+            world:{shared:true,journey:j},app:{playing:true,settings:{touch:true},stage:{game:{},lens:{}},
+                input:{draw(){},mouse:{locked:false}}}
+        })
+        const app=client.app
+        app.metro=client.world
+        app.hud=new HUD(app)
+        for(const [index,target] of [middle,bottom,y].entries()){
+            app.hud.refresh()
+            assert.match(node('tip').textContent,/Step out/)
+            const alternate=node('hot-lift-alternate')
+            assert.equal(alternate.hidden,false)
+            const label=node('label-lift-alternate').textContent
+            if(keys[index]==='L')assert(client.action('lift-alternate',{isConnected:true,textContent:label}))
+            else assert.deepEqual(journeyCommand('transfer',app.stage.game,client.world),{})
+            for(let i=0;i<20*15;i++){
+                j.advance(1/15,{})
+                if(i!==24)continue
+                app.hud.refresh()
+                assert.match(node('tip').textContent,/Lift moving/)
+                for(const key of ['board','wait','transfer','lift-alternate'])assert.equal(node('hot-'+key).hidden,true)
+            }
+            assert(Math.abs(j.person.y-target)<.001,JSON.stringify({id,x,target,y:j.person.y}))
+        }
     }
 })
