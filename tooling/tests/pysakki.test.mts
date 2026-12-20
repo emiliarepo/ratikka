@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Timetable} from '../web/core/service.js'
+import {createTrack} from '../web/view/track.js'
 import {Route} from '../web/core/route.js'
 import {Ground,platformHeight,stopPostAlong,stopPostInset,type Platform} from '../web/core/spatial.js'
 import {valmetSections,boardingPoints} from '../web/valmet/spec.js'
@@ -78,4 +80,32 @@ test('Korkeasaari ramps meet the paving across both ends and stay flat at the ou
     }
     for(const x of doors)for(const edge of [-.7,.7])assert.equal(ground.surface(x+edge,2.1).y,5.27)
   }
+})
+
+test('signs group passenger departures by bilingual destination, excluding arrivals and empty extensions',()=>{
+  function service(key:string,destination:string,destinationSV:string,codes:string[],serviceCount=codes.length){
+    return new Route(key,{line:key.split('-')[0],destination,destinationSV,serviceCount,
+      length:60,first:0,last:60,points:route.points,speed:Array<number>(61).fill(25),
+      stops:codes.map((code,i)=>({code,s:i*20,side:1}))})
+  }
+  const routes={
+    '9-0':service('9-0','Ilmala','Ilmala',['H0238','H0623','H0622'],2),
+    '9-1':service('9-1','Länsisatama','Västra hamnen',['H0622','H0238']),
+    '5T-0':service('5T-0','Katajanokan term.','Skatuddens term.',['H0238','end']),
+    '5-0':service('5-0','Katajanokan term.','Skatuddens term.',['H0238','end']),
+    '12-0':service('12-0','Laajasalo','Degerö',['H0342','end'])
+  }
+  const schedule=new Timetable(routes,{week:'2026-01-05',routes:Object.fromEntries(Object.keys(routes).map(k=>[k,[]]))})
+  const platforms=Object.values(routes).flatMap(r=>r.stops.map(stop=>({
+    ...d,track:r.key,code:stop.code!,name:'Test',s:stop.s
+  })))
+  const {furniture}=createTrack(routes,{platforms},schedule,{stream:true,streamPlatforms:true})
+  const rows=(code:string,track:string)=>furniture.find(f=>f.d.track===track&&f.d.code===code)?.sign.rows
+  assert.deepEqual(rows('H0622','9-0'),[{lines:['9'],destination:'Länsisatama',destinationSV:'Västra hamnen'}])
+  assert.deepEqual(rows('H0238','9-1'),[
+    {lines:['5','5T'],destination:'Katajanokan term.',destinationSV:'Skatuddens term.'},
+    {lines:['9'],destination:'Ilmala',destinationSV:'Ilmala'}
+  ])
+  assert.deepEqual(rows('H0623','9-0'),[])
+  assert.deepEqual(rows('H0342','12-0'),[{lines:['12'],destination:'Laajasalo',destinationSV:'Degerö'}])
 })
