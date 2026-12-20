@@ -8,6 +8,13 @@ import {xyz,type Batch,type Point} from '../view/mesh.js'
 export function kivisto(covers:Point[][],m:Batch,root:Group){
   const signs=islandSigns('Kivistö','Kivistö',root,m)
   const cuts:{a:Point,b:Point,width:number}[]=[]
+  // The straight shafts meet a curved ceiling sampled at six-metre intervals.
+  for(const p of kivistoEntries){
+    const h=5.86
+    for(const side of [-1,1])m.axis(p,side*3.96,h,p.run/2+2,2.88,.16,p.run+16,0xb8b7b2)
+    m.axis(p,0,h,-3,5.1,.16,10,0xb8b7b2)
+    m.axis(p,0,h,p.run+9,5.1,.16,7,0xb8b7b2)
+  }
   for(const [index,points] of covers.entries()){
     const hall=index===1,width=hall?12:8.6
     const frames=points.map(([x,y,z],i)=>{
@@ -40,6 +47,10 @@ export function kivisto(covers:Point[][],m:Batch,root:Group){
       }
       if(bright&&!opening){
         if(i%5===1)signs(a,6.37)
+        if(i%4===0){
+          m.post(xyz(a,0,6.28),1.41,.08,0x767a7c,1.41,32)
+          m.post(xyz(a,0,6.25),1.3,.04,0xfffcf0,1.3,32)
+        }
         m.stripe(a,b,-3,3,6.37,0xedece7)
         m.beam(xyz(a,-3,6.33),xyz(a,3,6.33),.06,.08,0x737376)
       }

@@ -51,10 +51,15 @@ export function northIsland(island:Island,islands:Island[]){
   const other=islands.find(row=>row.ids!==ids&&stationFor(row.ids)===station)
   if(!other)return island
   const shared=new Set(seams)
-  const key=([x,,z]:Point)=>x+','+z
-  const boundary=new Set(other.points.map(key))
+  // The compiler samples the two sides at different intervals, even on a common edge.
+  const boundary=points.map(([x,,z])=>other.points.some(([u,,v],i)=>{
+    if(!i)return false
+    const [a,,b]=other.points[i-1],dx=u-a,dz=v-b
+    const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)))
+    return Math.hypot(x-a-t*dx,z-b-t*dz)<.01
+  }))
   for(let i=1;i<points.length;i++){
-    if(boundary.has(key(points[i-1]))&&boundary.has(key(points[i])))shared.add(i-1)
+    if(boundary[i-1]&&boundary[i])shared.add(i-1)
   }
   return {...island,seams:[...shared]}
 }
@@ -64,6 +69,18 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
   const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[],shells:string[]=[]
   const banks:ReturnType<typeof createEscalator>[]=[],rides:((w:Walker,dt:number)=>void)[]=[]
   const cuts:Entrance[]=[]
+  const benches:LinePose[]=[]
+  function seats(p:LinePose,s:number){
+    const [x,y,z]=xyz(p,0,0,s)
+    benches.push({...p,x,y,z})
+    for(const side of [-1,1]){
+      for(const end of [-1,1])m.axis(p,side*.32,.23,s+end*1.14,.11,.46,.12,0x535a5c)
+      for(let j=-2;j<=2;j++){
+        m.axis(p,side*.35,.46,s+j*.58,.56,.08,.54,0xa7abad)
+        m.axis(p,side*.12,.72,s+j*.58,.08,.53,.54,0x878e91)
+      }
+    }
+  }
   const steel=0x46525b,light=0xfff6d8
   const glass=new Batch()
   let clock=0
@@ -71,6 +88,9 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
     if(!station.ids.some(id=>ids.has(id)))continue
     const {name,sv,entries}=station
     shells.push(...station.shells.map(id=>'bw'+id))
+    if(name==='Kivistö'){
+      for(const s of [-26,-56,46,74])seats(entries[1],s)
+    }
     if(name==='Vehkala'){
       const p=entries[0],signs=islandSigns(name,sv,root,m)
       m.axis(p,0,4.52,34,10.25,.18,100,steel)
@@ -83,13 +103,14 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
           m.axis(p,side*2.85,4.26,s,.21,.23,8,steel)
         }
       }
+      for(const s of [-10,34,78])seats(p,s)
       for(const s of [-9,33,78]){
         const [x,y,z]=xyz(p,0,0,s)
         signs({...p,x,y,z},4.51)
       }
     }
     for(const [index,p] of entries.entries()){
-      const {run,street,exit,tx,tz}=p,rise=street-p.y,down=rise<0,hall=entries===kivistoEntries
+      const {run,street,exit,tx,tz}=p,rise=street-p.y,down=rise<0,hall=name==='Kivistö'
       const id=name+' '+exit+' '+index
       const at=(r:number,s:number,h=0)=>xyz(p,r,h,s)
       function link(a:Point,b:Point,width:number,steps=0){
@@ -171,11 +192,12 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
       if(!down){
         for(const edge of [-1,1]){
           const r=edge*2.7
-          for(let s=0;s<run+5;s+=hall?.42:3){
+          const end=hall?run+.25:run+5
+          for(let s=0;s<end;s+=hall?.42:3){
             const h=hall?rise:rise*s/(run+5)
             m.axis(p,r,h+1.94,s,.095,3.88,.12,accent)
           }
-          glass.quad(at(r,0,hall?rise:0),at(r,0,hall?rise+3.85:3.85),at(r,run+5,rise+3.85),at(r,run+5,rise),0x6e9fa8)
+          glass.quad(at(r,0,hall?rise:0),at(r,0,hall?rise+3.85:3.85),at(r,end,rise+3.85),at(r,end,rise),0x6e9fa8)
           m.beam(at(r,0,hall?rise+3.9:3.9),at(r,run+5,rise+3.9),.22,.23,accent)
           if(!hall){
             const s=cross+edge*1.94
@@ -187,6 +209,15 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
               m.axis(p,side*13,rise/2-1,s,.65,rise+2,.65,0xa9a7a1)
             }
           }
+        }
+        if(hall){
+          for(const side of [-1,1]){
+            m.axis(p,side*2.7,rise-.83,run/2,.18,1.66,run,0x9b9792)
+            m.axis(p,side*2.6,rise+3.72,run/2,.13,.09,run,light)
+            for(const end of [0,run+5])m.post(at(side*2.7,end,rise),.095,4,steel)
+          }
+          m.axis(p,0,rise+3.5,run+5,5.75,.46,.21,accent)
+          platformBoard(root,m,p,0,rise+3.34,run+5.15,'J',name,exit)
         }
         m.beam(at(0,0,hall?rise+4:4),at(0,run+5,rise+4),5.65,.18,steel)
       }
@@ -209,6 +240,9 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
   const glazing=paint({transparent:true,opacity:.32,depthWrite:false})
   glass.add(root,glazing,'Asemien lasiseinät')
   return {lifts,shells,
+    blocked(x:number,z:number){
+      return benches.some(p=>Math.abs((x-p.x)*p.tx+(z-p.z)*p.tz)<1.53&&Math.abs((z-p.z)*p.tx-(x-p.x)*p.tz)<.75)
+    },
     surface(x:number,z:number,y:number){
       for(const walk of walks){
         const hit=walk(x,z,y)

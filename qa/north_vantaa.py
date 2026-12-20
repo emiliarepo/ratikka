@@ -62,7 +62,9 @@ WALK = """async ([name,key,hz,i])=>{
       if(!ground.rata.lift(w,true)?.handled)throw Error('lift '+[across(),along(),w.y])
       wait()
       if(Math.abs(w.y-level)>.01)throw Error('floor '+w.y)
-      if(level===street){go(at(r,shaft+2));go(at(r,shaft))}
+      if(level===street){
+        go(at(r,cross));go(at(reach,cross));go(at(r,cross));go(at(r,shaft))
+      }
     }
     go(at(r,shaft-2));go(at(hall?Math.sign(r)*3.1:r,shaft-2));go(at(hall?Math.sign(r)*3.1:r,-4.5))
   }

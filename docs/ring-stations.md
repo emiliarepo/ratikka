@@ -238,12 +238,14 @@ See [appendix 2, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/L
 for the white canopy, brick paving and separate platform 5.
 
 Vantaankoski’s July 2026 diagram shows a single island with stairs
-at both ends and a lift at the southern end. The
+and a lift at each end. The
 [former terminal](https://vaunut.org/kuva/475) predates the
 [through track construction](https://vaunut.org/kuva/71454).
 Use the [2013 view](https://commons.wikimedia.org/wiki/File:Vantaankosken_rautatieasema_2013-06-18.JPG)
-for the long canopy. The local model still lacks the roof, lift,
-stairs and bridge access.
+for the long canopy. The private model connects the island to
+Martinkyläntie and the northern footbridge toward Monsaksenraitti.
+The lift positions follow OSM nodes 2274053721 and 4729094486 with
+offsets to clear the stair flights and the train doors.
 
 ### Leinelä and Vehkala
 
@@ -253,14 +255,18 @@ Compare [the Leinelä canopy](https://tammet.fi/en/reference/leinela-train-stati
 and the [view across both tracks](https://en.wikipedia.org/wiki/Leinel%C3%A4_railway_station).
 Vehkala has track 1 west and 2 east. Stairs and lift serve the crossing
 beneath the island. See [the south approach](https://vaunut.org/kuva/103269)
-and [the platform](https://vaunut.org/kuva/130554). The boarding
-models omit the glazed canopies, vertical circulation and bus stops.
+and [the platform](https://vaunut.org/kuva/130554). The stairs and lifts
+flank the Härkähaantie and Sanomatie crossing. OSM nodes 3196365071
+and 3196365072 locate the two lift cores. At Leinelä the western
+footbridge has a separate street lift in addition to the island lifts
+at either end (3264182773, 3264164249 and 3264164242). The eastern
+connection leads to Leinelän puistotie.
 
 ### Kivistö
 
 The July 2026 sheet places track 1 to the northwest of the island
 and track 2 southeast. The three entrances are Vantaankoskentie,
-Topaasiaukio and Keimolantie. None is walkable yet. The [station
+Topaasiaukio and Keimolantie. The [station
 architect’s photographs](https://www.onearchitects.fi/projects/kivist%C3%B6-railway-station)
 show alternating grey concrete panels, long lights and suspended
 blue signs. Compare the [train-side view](https://www.joo-kodit.fi/joomag/kivisto).
@@ -268,8 +274,31 @@ The roof follows the mean of OSM ways 166666966 and 166666967.
 Ways 136413799 and 136413801 define the separate shorter cover.
 The platform height is a provisional fit to exposed rail either
 side of the box. The canopy cross section, light spacing and panel
-layout are visual estimates. Seats, skylights, lifts, escalators and
-entrance buildings remain missing.
+layout are visual estimates. Each entrance has two through lifts,
+a fixed stair and two moving escalators. The three facades replace
+OSM buildings 320317131, 320317134 and 452947236. The vertical fins,
+ceiling rings and seating are approximations.
+
+### Northern station replay
+
+On 21 December 2026 the HSL directory returned a browser challenge.
+All four July PDFs fetched from the directory links above matched
+their recorded SHA-256 hashes. The platform and exterior photographs
+above establish the general form. They do not cover every landing,
+lift interior or street approach. The private overlay fits the OSM
+stairs and lift nodes to the packed islands and the sampled regional
+ground. Bridge grades, headroom, signs and facade colours still need
+field confirmation. The surrounding bus bays and onward transfers
+have not been audited.
+
+Run `python -m qa.north_vantaa PREVIEW` after building the client.
+Use the private regional directory containing `city`, `trunk` and the
+western route files. The check starts with line 12 in both directions
+and both driving and riding modes. At each I and P call it leaves the
+train, walks each entrance, visits the street, rides the lifts and
+boards again at 15 and 60 Hz. It also checks both escalator directions
+at all three Kivistö entrances. The replay holds the train at the
+scheduled stop while testing access. It does not measure transfer times.
 
 ### Lentoasema and Aviapolis
 

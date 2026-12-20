@@ -10,6 +10,9 @@ test('Only common island edges lose their warning stripe',()=>{
   assert.equal(northIsland(west,[west]),west)
   assert.deepEqual(northIsland(west,[west,east]).seams,[0])
   assert.deepEqual(northIsland(east,[west,east]).seams,[0])
+  const split={...east,points:[b,[0,37,4] as Point,a,d,b]}
+  assert.deepEqual(northIsland(split,[west,split]).seams,[0,1])
+  assert.deepEqual(northIsland(west,[west,split]).seams,[0])
   const unrelated={...west,ids:['w166810743']}
   assert.equal(northIsland(unrelated,[unrelated,east]),unrelated)
 })

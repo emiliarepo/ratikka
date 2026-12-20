@@ -415,7 +415,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const original=stationLifts(root,[...(concourse?.lifts??[]),...eastern.lifts,...north.lifts,...vantaa.lifts],data.lift&&railLift(data.lift))
   const car=westVantaa(platformIds,data.myyrmaki,station,root,level,original)
   for(const id of car.roofs){roofs.add(id);shells.add(id)}
-  barriers.push(...car.barriers)
+  barriers.push(vantaa.blocked,...car.barriers)
   const terrainCut=(x?:number,z?:number,size?:number)=>
     car.cut(x,z,size)+(cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.cut(x,z,size)??'')+eastern.cut(x,z,size)+north.cut(x,z,size)+vantaa.cut(x,z,size)
   if(cave)barriers.push(cave.blocked)

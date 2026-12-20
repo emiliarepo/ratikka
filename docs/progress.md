@@ -1260,3 +1260,19 @@ lines the ramp with retaining walls.
 See [station evidence and limits](ring-stations.md#northern-helsinki-passenger-checks-21-december-2026).
 Malmi uses bridge entrances in place of mall interiors and fixed steps
 for the escalator. The public edition and city data have not changed.
+
+
+### 21 December 2026 — northern Ring Rail passenger journeys
+
+Connected both ends of Vantaankoski, Vehkala and Leinelä and all three
+Kivistö entrances on the private regional build. The first client views
+showed a wall across Leinelä and the walking replay caught a blocked
+approach at Vehkala. Replaced the overlapping shells and moved canopy
+supports clear of the stairways.
+
+The [station replay](ring-stations.md#northern-station-replay) passed
+line 12 drive and ride in both directions and all 36 I and P entrance
+checks at 15 and 60 Hz. It exercised 13 lift cars and six escalators.
+The replay keeps the train at the stop during the walk. Street geometry
+outside the checked landings, onward bus transfers and architectural
+details without matching photographs remain open. Local work only.
