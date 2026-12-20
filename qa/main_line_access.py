@@ -8,6 +8,13 @@ from qa.metro_east_through import chromium, eastern_city
 # Coordinates are metres across and along the tracks. Each route starts at
 # the first height and must reach the second without resetting the walker.
 STATIONS = {
+    'Ilmala': (
+        [-1383.35, -4221.3, -.695],
+        [[25.13, 30.71, [2.38, -125.3], [2.19, -152.05], [2.18, -155.37], [32.14, -153.73]],
+         [25.13, 31.07, [2.38, -125.3], [2.19, -152.05], [2.18, -155.37], [-9.77, -155.5]],
+         [25.6, 35.05, [.3, -36], [.3, -5.3], [2.8, -2.3], [3, 5.7]],
+         [25.58, 19.96, [.3, -26], [.3, -5], [.3, -3.2], [2.65, -3.2], [2.65, 3], [0, 3], [0, 12.6]]],
+        [[0, 0, 1, 35.05, 19.96, 25.53]]),
     'Puistola north': (
         [5063.823, -11963.769, .224],
         [[18.98, 13.6, [.12, -2], [.12, 19.5], [-2.35, 19.5], [-2.35, 1.2], [21, -3.2]]], []),
@@ -62,9 +69,21 @@ CHECK = """async ([key,name,[X,Z,t],routes,cars])=>{
             points.reverse()
         }
     }
-    for(const [r,s,side,top,bottom] of cars){
+    for(const [r,s,side,top,bottom,middle] of cars){
         const door=d=>[r,s+side*d]
         const p={...point(door(1.9)),y:top}
+        if(middle){
+            for(const hz of [15,60])for(const [target,exit] of [[middle,-1],[bottom,1],[top,1]]){
+                walk(p,door(0))
+                const cue=bank.lift(p)
+                if(!cue?.alternate)throw Error('Missing floor control at '+JSON.stringify(p))
+                if(!(target===top?bank.lift(p,true)?.handled:cue.alternate.action()))throw Error(name+' selection')
+                for(let i=0;i<hz*12;i++)bank.advanceStreetLifts(p,1/hz)
+                if(Math.abs(p.y-target)>.1)throw Error(name+' landing '+p.y)
+                walk(p,door(exit*1.9))
+            }
+            continue
+        }
         for(const hz of [15,60])for(const direction of [-1,1]){
             walk(p,door(0))
             if(!bank.lift(p,true)?.handled)throw Error(name+' lift '+r)

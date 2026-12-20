@@ -570,6 +570,13 @@ export class Player{
   }
   action(a='',b?:HTMLButtonElement):void|Promise<void>|Bird{
     if(this.loading)return
+    if(a==='lift-alternate'&&this.playing&&this.game.walking&&!this.subway?.world){
+      const other=this.game.railLift()?.alternate
+      if(other&&!this.stage.lens.bird&&!this.stage.lens.free){
+        if(!b||b.isConnected&&!b.hidden&&b.textContent?.includes(other.label))other.action()
+        return
+      }
+    }
     if(this.subway?.action(a,b))return
     const {game:g,stage:s}=this
     const w=this.metro?.shared?this.metro:undefined

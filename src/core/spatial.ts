@@ -268,7 +268,7 @@ export interface StreetSurface extends SurfaceProvider {
 }
 export interface RailSurface extends StreetSurface {
   contact?(from:[number,number,number],x:number,z:number):number|false|undefined
-  lift?(p:Position,apply?:boolean):{label?:string,hint?:string}|undefined
+  lift?(p:Position,apply?:boolean):{label?:string,hint?:string,alternate?:{label:string,action:()=>boolean}}|undefined
 }
 interface FlatBarrier {blocks(x:number,z:number):boolean}
 interface Barrier {blocks(x:number,z:number,y:number):boolean}

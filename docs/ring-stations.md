@@ -350,3 +350,9 @@ levels, roof detailing and wall finishes are fitted estimates.
 Run python -m qa.main_line_access against the assembled regional directory.
 It covers both ends and both cars. Walks end on the authored approaches.
 The onward pavement and bus connections still need checking.
+
+### Ilmala access on the regional city
+
+The February 2026 HSL plan above and the [station survey, pages 5 and 12](https://www.doria.fi/bitstream/handle/10024/186064/Liite_05_Ilmala.pdf?sequence=6) show the platform shelter and shared lift. The two street levels open toward the northwest, with tracks 3–4 on the opposite side in this model. Door orientation, the lower landing bypass and stair structures are estimates. The southeast footbridge uses the mapped ends of way 1443966365 with fitted heights. The two adjacent embankments are still angular.
+
+Run `python -m qa.main_line_access CITY` against the unified regional fixture. At Ilmala the test walks both bridge arms, the lower passage and Hakamäentie stairs both ways, then rides all three levels at 15 and 60 Hz. In the top cabin check that L offers Raiteet 3–4 alongside the street destination and that the prompt disappears during travel. These tests stop at the crossing ends.

@@ -73,7 +73,7 @@ export function journey(g:Session){
   }
   if(lift)detail=lift.hint??''
   const onward=card?g.continuation():null
-  return {card,onward,drive,walk,ride,here,near,nearby,board,boarding,line:shown.line,name:stop?.name??stop?.code,status,progress,
+  return {card,onward,railLift:lift,drive,walk,ride,here,near,nearby,board,boarding,line:shown.line,name:stop?.name??stop?.code,status,progress,
     action,doors,closing,locking,doorLabel:readout.label,warning,detail,limit,over,speed:readout.speed,
     terminal:!walk&&g.atEnd&&!locking&&!t.open,
     transfer:lift?.label??(typeof action==='number'?'Sit · '+(action+1):action==='stand'?'Stand up':action==='take'?'Drive':'Step out')}

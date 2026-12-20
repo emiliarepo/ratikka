@@ -5,6 +5,7 @@ import type {Canopy} from './canopy.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
 
+const ilmala={x:-1383.35,y:0,z:-4221.3,tx:.695,tz:Math.sqrt(1-.695**2)}
 const park={x:5005,y:0,z:-11695.6,tx:.215,tz:-Math.sqrt(1-.215**2)}
 const parkNorth={x:5063.823,y:0,z:-11963.769,tx:.224,tz:-Math.sqrt(1-.224**2)}
 const sand={x:5742,y:0,z:-14905,tx:.224,tz:-Math.sqrt(1-.224**2)}
@@ -120,6 +121,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
   const cuts:{p:LinePose,r:number,s:number,w:number,l:number}[]=[]
   const relevant=canopies.filter(c=>['w1458289084','w1458289085','w1029012030'].includes(c.id))
   for(const canopy of relevant)trim(canopy,m,root)
+  const hasIlmala=canopies.some(c=>c.id==='w1555932130')
   const hasPark=canopies.some(c=>c.id==='w58530742')
   const hasSand=relevant.some(c=>c.name==='Hiekkaharju')
   function path(p:LinePose,id:string,width:number,steps:number,...points:Point[]){
@@ -173,6 +175,75 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     }
     m.axis(p,0,h+3.47,s,32,.23,5.3,0x8c8d89)
     for(let r=-14;r<=14;r+=4)m.axis(p,r,h+3.31,s,.14,.07,2.8,light)
+  }
+  if(hasIlmala){
+    const p=ilmala,top=35.05,island=25.53,bottom=19.96
+    // Hakamäentie and Ilmalanrinne open northwest, tracks 3–4 southeast.
+    lifts.push({id:'4609883451',center:[p.x,p.z],direction:[-p.tx,-p.tz],levels:[top,bottom],
+      hint:'Ilmala',destinations:['Hakamäentie','Ilmalanrinne'],sameSide:true,
+      intermediate:{y:island,label:'Raiteet 3–4'}})
+    for(const side of [-1,1]){
+      m.axis(p,side*1.12,28.87,0,.2,17.92,2.77,steel)
+      for(let y=21;y<37;y+=2)m.axis(p,side*1.24,y,0,.09,.08,2.77,white)
+    }
+    m.axis(p,0,37.9,0,2.66,.25,3,steel)
+    path(p,'w466101184',2.52,0,[0,top,-1.24],[0,top,-3.3],[-3,top,-5.7])
+    path(p,'Ilmalanrinne',5.56,0,[-1.37,bottom,-12.8],[-1.37,bottom,-1.24])
+    path(p,'Ilmala middle landing',2.5,0,[0,island,1.24],[0,island,3.55])
+    path(p,'Ilmala lateral landing',6,0,[-3.4,island,2.64],[3.4,island,2.64])
+    // Rantaradan varsiraitti spans the railway between the two surveyed banks.
+    path(p,'w28520540',2.82,61,[-2.38,25.13,125.3],[-2.19,32.14,152.05])
+    path(p,'w1190817224',3,0,[-2.19,32.14,152.05],[-2.18,32.14,155.37])
+    path(p,'w1443966365',4.4,0,[-32.14,30.71,153.73],[-2.18,32.14,155.37],[9.77,31.07,155.5])
+    cuts.push({p,r:-2.2,s:144,w:4,l:37})
+    for(const side of [-1,1]){
+      const r=-2.3+side*1.41
+      m.beam(xyz(p,r,24.94,125.3),xyz(p,r,31.95,152.05),.18,.54,steel)
+      for(const [a,b,y,z,start,end] of [[-32.14,-2.18,30.71,32.14,153.73,155.37],[-2.18,9.77,32.14,31.07,155.37,155.5]]){
+        const edge=(f:number,h:number)=>xyz(p,a+(b-a)*f,y+(z-y)*f+h,start+(end-start)*f+side*2.12)
+        for(let i=0;i<20;i++){
+          const mid=a+(b-a)*(i+.5)/20
+          if(side<0&&Math.abs(mid+2.18)<1.9)continue
+          for(const h of [.4,.74,1.12])m.beam(edge(i/20,h),edge((i+1)/20,h),.058,.058,steel)
+          m.post(edge(i/20,0),.04,1.14,steel)
+        }
+        m.beam(edge(0,-.31),edge(1,-.31),.2,.6,steel)
+      }
+    }
+    platformBoard(root,m,p,-.3,28.09,35.65,'↑','Hakamäentie','Hakamäentie')
+    // The lower flight sits directly below the flight to the road bridge.
+    path(p,'w724036619',2.8,33,[-.3,bottom,5],[-.3,25.58,25.8])
+    path(p,'Ilmala lower landing',2.93,0,[-2.68,bottom,-1.24],[-2.68,bottom,5])
+    path(p,'Ilmala stair landing',2.59,0,[.08,bottom,1.24],[.08,bottom,5])
+    m.axis(p,-1.35,22.53,4.92,5.6,.18,.18,steel)
+    m.axis(p,-2.98,22.56,4.94,2.38,5.32,.2,steel)
+    m.axis(p,0,22.56,1.28,2.45,5.32,.1,steel)
+    cuts.push({p,r:-1.38,s:-3.9,w:5.7,l:17.8})
+    for(const r of [-4.16,1.43]){
+      m.axis(p,r,22.64,-3.94,.18,5.55,17.92,0xb6b8b4)
+      m.axis(p,r,20.18,-3.94,.24,.44,17.92,steel)
+      for(let s=-12;s<5;s+=2)m.axis(p,r,21.7,s,.196,3.58,.04,steel)
+    }
+    m.axis(p,-1.35,23.48,-7.12,5.65,.18,11.1,steel)
+    for(const r of [-2.7,.3])m.axis(p,r,23.35,-7.12,.14,.08,10.96,light)
+    path(p,'w1374748985',2.8,0,[-3.65,25.58,26],[3.5,25.58,26])
+    path(p,'w160401171',2.96,53,[-.3,25.6,35.6],[-.3,top,5.3])
+    path(p,'w466101182',2.9,0,[-.3,top,5.3],[-2.8,top,2.3],[-3,top,-5.7])
+    cuts.push({p,r:-.25,s:10.4,w:3.1,l:31.2})
+    for(const side of [-1,1]){
+      const r=-.3+side*1.56
+      m.axis(p,r,22.64,14.4,.15,5.8,23.1,steel)
+      for(let j=0;j<=10;j++){
+        const s=5.3+3.03*j,h=top-.945*j
+        m.axis(p,r,h+1.35,s,.12,3,.12,steel)
+        if(side===1){
+          m.axis(p,-.3,h+2.9,s,3.35,.13,.14,steel)
+          if(j<10)m.beam(xyz(p,-.3,h+2.99,s),xyz(p,-.3,h+2.045,s+3.03),3.38,.1,0x9bafb4)
+        }
+      }
+      m.beam(xyz(p,r,top+.12,5.3),xyz(p,r,25.72,35.6),.17,.54,steel)
+      m.beam(xyz(p,r,top+2.9,5.3),xyz(p,r,28.5,35.6),.18,.19,steel)
+    }
   }
   if(hasPark){
     // Southern island head. OSM 4575743330/1 are adjacent through cars.
@@ -350,6 +421,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
   function surface(x:number,z:number,y:number){
     if(!Number.isFinite(y)||(Math.abs(x-sand.x)>90||Math.abs(z-sand.z)>180)&&
       (Math.abs(x-moss.x)>130||Math.abs(z-moss.z)>180)&&
+      (!hasIlmala||Math.abs(x-ilmala.x)>145||Math.abs(z-ilmala.z)>145)&&
       (!hasPark||Math.abs(x-park.x)>105||Math.abs(z-park.z)>320)&&
       (!hasDixi||Math.abs(x-tik.x)>130||Math.abs(z-tik.z)>220))return null
     for(const path of paths){
