@@ -452,6 +452,44 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
   }
 })
 
+for(const hz of [15,60])test('Finnoonsilta plaza and vestibule clear both ways at '+hz+' Hz',t=>{
+  const scene=createFinnooWest(station,'light')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {plan:{world},finnoonsilta:{door:[u,v],C,lobby,cars,depth},contact}=scene
+  const streets=new StreetPortals(finnooWestPortals(scene,'15-0'),new Set([station.id]),new Set(['15-0']))
+  for(const s of [-1,1]){
+    const start=world(u+s*5,C,v-4)
+    assert.equal(streets.surface(start[0],start[2],C)?.y,C)
+    const {walk}=walker(scene,start,1.4/hz)
+    walk(u+s*1.35,v-4)
+    walk(u+s*1.35,v+2.7)
+    walk(u,v+3.45)
+    walk(...lobby)
+    walk(u,v+3.45)
+    walk(u+s*1.35,v+2.7)
+    walk(u+s*1.35,v-4)
+    walk(u+s*5,v-4)
+    for(const [w,d] of [[6,-4],[0,-6],[2.35,-1],[2.35,1],[2.1,2.2],[2.75,3.45]]){
+      const point=world(u+s*w,C,v+d)
+      assert.equal(contact.floor(point,point[0],point[2]),undefined)
+      assert.equal(streets.surface(point[0],point[2],C),undefined)
+    }
+  }
+  function clear(x:number,z:number,a:number,b:number,width:number){
+    const len=Math.hypot(a-x,b-z)
+    for(const w of [-width,0,width])for(const h of [.12,1.6,2.2]){
+      const dx=w*(b-z)/len,dz=w*(x-a)/len
+      const eye=new Vector3(...world(x+dx,C+h,z+dz))
+      const dir=new Vector3(...world(a+dx,C+h,b+dz)).sub(eye).normalize()
+      assert.equal(new Raycaster(eye,dir,0,len).intersectObject(scene.group).length,0)
+    }
+  }
+  clear(u,v-5,u,v+3.45,1.6)
+  clear(u,v+3.45,...lobby,.65)
+  for(const car of cars)clear(...lobby,...car.offset(depth+.6),.65)
+})
+
 test('Finnoonsilta rear guide clears the walls, signs and shafts on both sides',t=>{
   const scene=createFinnooWest(station,'high')
   t.after(scene.dispose)

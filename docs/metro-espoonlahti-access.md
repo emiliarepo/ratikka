@@ -125,3 +125,29 @@ blue lift passages and dark ceiling with the operator and ALA views above.
 The model leaves out the glazed screen doors and mall frontage. The C
 corridor and lift finishes are approximate. All street connections stay
 closed. Cab and tunnel transitions still need separate checks.
+
+## Level 1 mall walk and C transfer, 20 December 2026
+
+The 12 August 2024 HSL cutaway above places both Metro banks on the
+Lippulaiva level. The mapped corridors establish the hall turns. ALA’s
+[west mall view](https://ala.fi/wordpress/wp-content/uploads/2022/12/SS-2022-espoonlahden-metroasema_MG_2775_screen.jpg)
+shows a broad passage past the station frontage under repeated ceiling strips.
+The [east bank](https://ala.fi/wordpress/wp-content/uploads/2022/12/SS-2022-espoonlahden-metroasema_MG_1978_screen.jpg)
+and [operator return](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/espoonlahti-karuselli-07_netti.png)
+show blue floor guides at the escalators. Compare the operator’s red and
+yellow platform doors with the adjacent blue lift routes in the island views
+above. The red lanes in ALA’s bay 4 and waiting area views belong to the
+terminal. They do not establish the mall route.
+
+The model joins the halls with a simplified passage about 5 m wide, centred
+10.5 m from the island axis at its midpoint. Its alignment, lighting and
+the extension of the blue line to C are gameplay estimates. The photos
+do not establish a continuous stripe or a straight corridor. The mall
+frontage, terminal, short escalators and street exits remain closed.
+
+In the focused Espoonlahti access test, walk from the east bank across
+the mall midpoint to the C lift and back at 15 and 60 Hz. At the west
+junction follow the blue line away from the escalators to reach C.
+Check that the landing cue gives way to the lift controls. On 2 check
+the reminder to change at 1 for M. Repeat in the client before accepting
+the visual fit, especially the turn, sign faces and ceiling at the join.

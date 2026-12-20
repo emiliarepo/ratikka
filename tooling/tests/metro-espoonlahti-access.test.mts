@@ -113,6 +113,7 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
       walk(68,-25)
       car(true,0,true)
       walk(68,-33)
+      assert.match(contact.interaction!(at())?.hint??'',/change for Metro M/)
       const [x,,z]=world(68,square,-34.1)
       assert.equal(contact.floor(at(),x,z),undefined)
       car(false,0,true)
@@ -141,5 +142,40 @@ test('Espoonlahti loopback connects both platform ends without a street crossing
   }
   assert.equal(room.crossing(),undefined)
   assert.equal(room.streetSight(),false)
+  room.dispose()
+})
+
+for(const hz of [15,60])test('Lippulaiva · east hall to C and back at '+hz+' Hz',()=>{
+  const room=espoonlahtiAccess(station,'light')
+  const {east,west,walk:{contact,contains}}=room
+  const [x,y,z]=east.world(56,hall,3)
+  const p={x,y,z,bearing:0,pitch:0}
+  const at=():Point=>[p.x,p.y,p.z]
+  const hint=()=>contact.interaction!(at())?.hint??''
+  function walk([x,,z]:Point){
+    const steps=Math.ceil(Math.hypot(x-p.x,z-p.z)*hz/1.65)
+    for(let i=steps;i>0;i--){
+      const next=stationStep(contact,p,p.x+(x-p.x)/i,p.z+(z-p.z)/i)
+      assert.ok(next,JSON.stringify(p))
+      assert.ok(contains(next))
+      assert.equal(next[1],hall)
+      ;[p.x,p.y,p.z]=next
+    }
+  }
+  const frame=stationFrame(station)
+  const mid=frame.world([frame.length/2,hall-platform,10.5])
+  const route=[east.world(56,hall,3),east.world(56,hall,-10.5),mid,
+    west.world(59.75,hall,-10.5),west.world(68,hall,-25)]
+  for(const point of route)walk(point)
+  assert.match(hint(),/C .*lift to 2/i)
+  walk(west.world(68,hall,-27))
+  assert.match(hint(),/enter the cabin/)
+  for(const point of route.reverse())walk(point)
+  assert.match(hint(),/west hall/)
+  for(const offset of [7.9,13.1]){
+    const [x,,z]=frame.world([frame.length/2,0,offset])
+    assert.equal(contact.floor(mid,x,z),undefined)
+  }
+  assert.equal(contact.floor([mid[0],platform,mid[2]],mid[0],mid[2]),undefined)
   room.dispose()
 })

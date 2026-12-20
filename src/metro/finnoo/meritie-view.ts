@@ -2,7 +2,7 @@ import {CircleGeometry,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,Vec
 import {escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
-import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
+import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import type {HallFloor} from '../west/contact.js'
 import type {Meritie} from './meritie.js'
 import type {finnooWestPlan} from './west.js'
@@ -17,12 +17,16 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
     node.rotation.y=Math.atan2(-axis.dz,axis.dx)
     group.add(node)
     release.push(()=>node.removeFromParent())
-    function board(u:number,y:number,v:number,angle:number,label:'left'|'C'|'change'|'return'|'A'|'B'|'A, B'|'M'|'WC',width=4.8){
+    function board(u:number,y:number,v:number,angle:number,label:'portalC'|'toLifts'|'left'|'C'|'change'|'return'|'A'|'B'|'A, B'|'M'|'WC',width=4.8){
       const side=angle===1||angle===-1
       const x=u-(side?angle*.046:0),z=v-(side?0:angle===2?-.046:.046)
       mesh.box(x,y-.016,z,side?.06:width+.04,width/8+.032,side?width+.04:.06,dark)
       if(typeof document==='undefined')return
       const map=paint(1024,128,c=>{
+        if(label==='portalC'||label==='toLifts'){
+          hallStrip(c,0,128,'Finnoo','Finno',label==='portalC'?'C':undefined)
+          return
+        }
         stationName(c,0,64,'Finnoo','Finno')
         if(label==='change'||label==='return'){
           c.fillStyle='#fffcf4'
