@@ -719,3 +719,12 @@ in isolated WebGL and walked both ways at 15 and 60 Hz. Raised A’s canopy
 forks and replaced B’s protruding braces with straight framing. The expanded
 ground raster cannot establish finished plaza heights. Both street joins
 remain provisional and outside public routing.
+
+### Finnoo C lift change, local only
+
+Connected the isolated Finnoonsilta entrance to V with four separately
+callable lifts. Finnish and Swedish signs guide the change to the M pair
+and the return to C. All three street crossings and the eight C round trips
+passed at 15 and 60 Hz. Chromium WebGL 2 rendered 48 call and ride endpoints
+without GL errors. See the [camera checks and inferred levels](metro-finnoo-access.md#isolated-finnoonsilta-c-and-lift-change-at-v).
+The public selector, city and shared controls are unchanged.

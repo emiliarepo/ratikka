@@ -29,11 +29,11 @@ Dates below are capture dates from the [operator album](https://www.flickr.com/p
 - Keep [the compiled island](../compiler/metro_kivenlahti.py) on ways 1107365177 and 1107365178. Its −35.70 m is a [2012 design level](metro-kivenlahti-track.md), not an as-built survey. [Extension assembly](../compiler/metro_west_extension.py) currently emits empty entrances. Add separate A, B and C threshold anchors and shared landing nodes in compiler coordinates. Survey footprints and N2000 thresholds first. Never scale the cutaway.
 - In [stationFrame](../src/metro/stations/frame.ts), x runs east from 0 to length (nominally 90 m). Facing west, blue waves are left on +z, south toward Helsinki via Matinkylä (2441601). Art panels are right on −z, north toward Kivenlahti via Kaitaa (2441602). Preserve the eastern service wall. In [pesInterior](../src/metro/stations/finnoo-kaitaa.ts) cut through the solid backing at x = 0 behind the two decorative glazed bays for Finnoo only. Continue the vestibule west beyond the island. Keep Kaitaa’s opposite landing unchanged.
 - Still obtain measured floor levels, shaft centres, corridor bends and widths, bank runs, door clearances and overhead sections. Missing angles include C from inside toward the street, C doors at V, the reverse corridor, A lift controls, both tunnel mouths and cab views. The transfer at B is a conservative routing assumption. Verify lift stop lists and whether passengers can stay aboard from A.
-- After implementation walk A, B and C to both edges and back by each available mode. Repeat step-free with escalators disabled. Check thresholds against both plaza grades, collisions through the west glazing, readable return signs at V and clear train doors. Recreate the linked island views and ride both directions through the ceiling transitions. No client or packed-city verification was performed for this plan.
+- After implementation walk A, B and C to both edges and back by each available mode. Repeat step-free with escalators disabled. Check thresholds against both plaza grades, collisions through the west glazing, readable return signs at V and clear train doors. Recreate the linked island views and ride both directions through the ceiling transitions. The isolated checks below cover parts of this plan. Packed-city verification remains open.
 
 ## Local vestibule check
 
-The [west vestibule](../src/metro/finnoo/west.ts) connects M and V to the [Meritie halls](../src/metro/finnoo/meritie.ts). The 6.4 m rise, 14.4 m run and two through cars are estimates. The south side of V now opens to Meritie. Finnoonsilta C remains separate. The default island remains closed.
+The [west vestibule](../src/metro/finnoo/west.ts) connects M and V to the [Meritie halls](../src/metro/finnoo/meritie.ts). The 6.4 m rise, 14.4 m run and two through cars are estimates. The south side of V now opens to Meritie. The north side opens to the Finnoonsilta C corridor. The default island remains closed.
 
 After building, run `node --test tests/metro-finnoo-*.test.mjs`. For an isolated WebGL inspection, pass `openFinnooWest: true` to the Finnoo PES interior and attach the vestibule group to the same scene. Use a 70° vertical field of view, 800 × 450 and the plan's world coordinates with heights relative to M. Look from (−4, 1.63, −3) to (9, 2.4, −3) through the screen and from (2, 1.63, −2.95) to (15, 6, −3) up the escalators. Check the right wall for depth ties. Reverse from (22, 8, −3) towards (12, 4, −3). Face the lift lobby from (12, 1.65, 2.8) towards (18, 1.65, 2.8).
 
@@ -80,3 +80,31 @@ Use the 21-station supplement and the extent PBF with the inventory command abov
 The mapped thresholds fall in the same cells as the model doors. The ground difference between doors is only 0.32 m. It cannot resolve the two storeys shown by HSL and the operator. Keep both approaches level at their respective doors pending finished plaza heights.
 
 Render the high-detail group in Chromium WebGL 2 at the settings above, 1.6 m above each walk point facing the next. Look out from (21, 8) at A and (0, 4) at B. Look across the stair opening from (36, 8.82) toward (42, 11) and along B from (5, −2) toward (−4, −1). The software render showed both openings clear and the upper guardrail turning around the void. Compare the A stair photo with the [B canopy underside](https://www.flickr.com/photos/lansimetro/52516602818/). Low diagonal braces crossed walkable space beside the posts. A now forks above the 2.25 m clearance check and B uses straight roof beams. The framing dimensions are estimates. The isolated view still exposes the shaft beyond the deck edge and lacks the exterior stair, surrounding ground and transparent canopy glazing. The 15 and 60 Hz checks exercise walking and clearance separately from the still views.
+
+## Isolated Finnoonsilta C and lift change at V
+
+Use `finnooWestPortals(scene, surfaceKey)` for A, B and C together. The three
+thresholds share one contact and one scene. C starts three metres outside
+OSM node 10110998628 at (−13138.7944, 1799.2806). Its 2.04 m floor rounds
+the 2.038 m L4131E terrain sample at that node. The finished level, facade
+angle, WC position and apron limits are estimates. No packed street joins it.
+
+Follow the 1 October 2026 HSL map and the C and V photo pairs above.
+The four glazed fronts follow nodes 10132487407–10, facing the walk at
+10132491423. Each car takes 35 seconds in motion from the OSM duration.
+The same-side openings below, the corridor bends and the fit to the existing
+V junction are inferred. There is no public stair or direct C–M car.
+Follow “Vaihda hissiä / Byt hiss” to the common pair, turning left at M
+signage. Return through V towards Finnoonsilta / Finnobron.
+
+After building, run `node --test tests/metro-finnoo-*.test.mjs`. Check the
+three street crossings, call from C while the cabin is at V, call from V
+while the common cabin is at M, walk through the west screen and return.
+Repeat for all four cars at 15 and 60 Hz. For WebGL use the camera above
+with absolute heights in `plan.world`. Look from (62, 3.67, 96.5) towards
+(65, 4, 108) for the fanned doors and from (64, −27.67, 105) towards
+(62, −27, 95) for the transfer. Reverse from (62, −27.67, 91) towards
+(62, −27, 99). Compare the turn from (22.7, −27.67, 11) towards
+(22, −27, 2). The isolated shell simplifies the reflective glass, fixtures
+and ceiling. Train boarding, both tunnel mouths and street continuity
+remain outside this check.
