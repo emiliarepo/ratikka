@@ -403,18 +403,19 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const cave=data.rockStation&&malminkartano(data.rockStation,station,root)
   const covers=data.kivisto&&kivisto(data.kivisto,station,root)
   const mouths=data.airportTunnel&&airportTunnel(data.airportTunnel,root,structures)
+  for(const id of mouths?.shells??[]){roofs.add(id);shells.add(id)}
   const original=stationLifts(root,[...(concourse?.lifts??[]),...eastern.lifts],data.lift&&railLift(data.lift))
   const car=westVantaa(new Set(data.islands.flatMap(i=>i.ids)),data.myyrmaki,station,root,level,original)
   for(const id of car.roofs){roofs.add(id);shells.add(id)}
   barriers.push(...car.barriers)
   const terrainCut=(x?:number,z?:number,size?:number)=>
-    car.cut(x,z,size)+(cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.(x,z,size)??'')+eastern.cut(x,z,size)
+    car.cut(x,z,size)+(cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.cut(x,z,size)??'')+eastern.cut(x,z,size)
   if(cave)barriers.push(cave.blocked)
   const links=data.access?.slice().sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
   const hallBelow=data.myyrmaki?.hall
   const walk=crossing(data.footbridge,bridge)
   function surface(x:number,z:number,y:number){
-    const cabin=car.surface(x,z,y)
+    const cabin=mouths?.surface(x,z,y)??car.surface(x,z,y)
     if(cabin)return cabin
     const passage=eastern.surface(x,z,y)
     if(passage)return passage
@@ -451,6 +452,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   function update(_ctx:unknown,eye?:Eye|null){
     if(!eye)return
+    if(mouths&&record(_ctx)&&finite(_ctx.time))mouths.update(eye.x,eye.z,_ctx.time)
     updateEquipment(eye.x,eye.z)
     for(const mesh of decks){
       const sphere=mesh.geometry.boundingSphere
@@ -485,6 +487,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     }
   }
   function dispose(){
+    mouths?.dispose()
     car.dispose()
     root.userData.dispose()
     tieShape.dispose()
@@ -493,6 +496,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     gravel.dispose()
     mat.dispose()
   }
-  return {group:root,update,surface,dispose,shells,roofs,keepPlant:car.keepPlant,terrainCut:data.dixi||data.myyrmaki||car.roofs.length||cave||covers||mouths||eastern.roofs.length||eastern.lifts.length?terrainCut:undefined,lift:car.lift,contact:car.contact,
-    advanceStreetLifts:car.advanceStreetLifts,canSave:car.canSave}
+  return {group:root,update,surface,dispose,shells,roofs,keepPlant:car.keepPlant,terrainCut:data.dixi||data.myyrmaki||car.roofs.length||cave||covers||mouths||eastern.roofs.length||eastern.lifts.length?terrainCut:undefined,
+    lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
+    contact(from:Point,x:number,z:number){return mouths?.contact(from,x,z)??car.contact(from,x,z)},
+    advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt)},
+    canSave(p:Eye & {y:number}){return mouths?.canSave(p)!==false&&car.canSave(p)}}
 }

@@ -1,6 +1,9 @@
 import type {Group} from 'three'
-import {Batch,xyz,type Point,type LinePose} from '../view/mesh.js'
+import {Batch,paint,xyz,type Point,type LinePose} from '../view/mesh.js'
 import {islandSigns} from './rail-signs.js'
+
+import {airportAccess} from './airport-access.js'
+import {platformBoard} from './platform-boards.js'
 
 export type AirportTunnel={tubes:Point[][],airport:Point[],aviapolis:Point[]}
 
@@ -56,9 +59,8 @@ function endWall(m:Batch,p:LinePose,rise:number,tracks:LinePose[]){
   }
 }
 
-function hall(points:Point[],airport:boolean,root:Group,structures:Batch[],bores:Point[][]){
+function hall(points:Point[],airport:boolean,root:Group,material:ReturnType<typeof paint>,bores:Point[][]){
   const m=new Batch()
-  structures.push(m)
   const poses=frames(points)
   const sign=airport?islandSigns('Lentoasema','Flygplatsen',root,m):islandSigns('Aviapolis','Aviapolis',root,m)
   const width=13.5,rise=airport?10.3:13.9
@@ -84,17 +86,47 @@ function hall(points:Point[],airport:boolean,root:Group,structures:Batch[],bores
       m.beam(xyz(a,side*3.7,5.17,.23),xyz(b,side*3.7,5.17,-.23),.24,.09,0xffffee)
       m.beam(xyz(a,side*3.7,5.38),xyz(a,side*3.7,rise+.9),.055,.055,0x616163)
     }
-    if(i%5===3)sign(a,rise+1)
+    const clear=airport?i>=14&&i<=25:i>=16&&i<=31
+    if(clear&&i%5===3)sign(a,rise+1)
+    if(clear&&i%6===0){
+      for(const side of [-1,1]){
+        platformBoard(root,m,a,side*4.38,3.54,0,side<0?'1':'2',side<0?'P  Tikkurila':'I  Myyrmäki','Helsinki · Helsingfors')
+        m.axis(a,side*4.38,4.59,0,.065,1.42,.065,0x44484a)
+      }
+    }
+    for(const side of [-1,1]){
+      m.beam(xyz(a,side*3.82,5.25),xyz(b,side*3.82,5.25),.055,.084,airport?0x2d99ca:0xd54d2d)
+      if(!airport)continue
+      for(let j=0;j<12;j++){
+        const s=i*12+j,theta=.16*s+.62*Math.sin(s*.052)
+        const vein=(p:LinePose,t:number,h:number)=>{
+          const phi=.45+.21*Math.cos(t*.16+.62*Math.sin(t*.052))+h
+          return xyz(p,side*13.32*Math.cos(phi),1.2+10.14*Math.sin(phi))
+        }
+        const u={...a,x:a.x+(b.x-a.x)*j/12,z:a.z+(b.z-a.z)*j/12}
+        const v={...u,x:u.x+(b.x-a.x)/12,z:u.z+(b.z-a.z)/12}
+        for(const h of [-.08,0,.055,.09])m.quad(vein(u,s,h),vein(v,s+1,h),vein(v,s+1,h+.025),vein(u,s,h+.025),
+          Math.cos(theta*.26+h*8)>0?0xc57959:0x89a6b0)
+      }
+    }
   }
+  m.add(root,material,airport?'Lentoasema':'Aviapolis')
 }
 
 export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[]){
   for(const path of data.tubes)tube(path,structures)
-  hall(data.aviapolis,false,root,structures,data.tubes.slice(0,4))
-  hall(data.airport,true,root,structures,data.tubes.slice(2))
+  const access=airportAccess(root,structures),lining=paint()
+  lining.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 stationPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nstationPosition=position;')
+    shader.fragmentShader='varying vec3 stationPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
+      '{vec3 worldPos=stationPosition;'+access.openings+'}')
+  }
+  hall(data.aviapolis,false,root,lining,data.tubes.slice(0,4))
+  hall(data.airport,true,root,lining,data.tubes.slice(2))
   const portals=[data.tubes[0],data.tubes[1],data.tubes[4].slice().reverse(),data.tubes[5].slice().reverse()]
   const mouths=portals.map(p=>frames(p)[0])
-  return (east?:number,south?:number,size=0)=>{
+  const cut=(east?:number,south?:number,size=0)=>{
     let code=''
     for(const {x,y,z,tx,tz} of mouths){
       if(east!==undefined&&south!==undefined&&
@@ -103,6 +135,7 @@ export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[]){
         float s=dot(rel,axis),r=abs(dot(rel,vec2(-axis.y,axis.x)));
         if(s> -5.0 && s<30.0 && r<4.05 && worldPos.y<${(y+7.3).toFixed(3)})discard;}`
     }
-    return code
+    return code+access.cut(east,south,size)
   }
+  return {...access,cut,dispose(){lining.dispose();access.dispose()}}
 }
