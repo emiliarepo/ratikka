@@ -262,13 +262,13 @@ class City:
         self.platforms = platform_geometry(self.land,self.ways,self.tracks)
         from .crossings import ShoreBridges
         self.streets = registry('streets')
+        self.buildings = self.collect_buildings()
         from .streets import road_bed
         road_bed(self)
         self.land.adjust()
         self.shore = ShoreBridges(self,self.streets)
         self.crossings = self.shore.layer
         self.surfaces = self.collect_surfaces()
-        self.buildings = self.collect_buildings()
         self.trees = registry('trees')
         self.report_counts()
 

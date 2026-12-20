@@ -543,3 +543,9 @@ The local matin-fixed21 audit checked 19 stations, 49 entrance points and 227 ti
 The owner still saw a crash near 26% after #406. The public site served `869b5f36` at the initial check and `3f7e9046` at the next check. Both have the same client source and city pin. Wireless Safari inspection of the RATIKKA tab showed memory pressure. The exit reason remains unknown.
 
 On coarse pointers, Metro sign panels now paint at full resolution before their first draw. In local WebKit with an iPhone viewport and the pinned city, canvases requesting a context by 45% represented 835 MiB before and 394 MiB after, counting each canvas once at width × height × four bytes. This estimates pixel storage, not process memory. Verify cold and warm starts on the [public site](https://ratikka.emiliarepo.dev/) without QA flags, then a menu action, Metro departure, signs on approach and Continue.
+
+### Isolated terrain repairs beyond tram routes
+
+The compiler checks remote footways, trails, cycleways and service roads for abrupt reversals without grading the entire path. It leaves sustained slopes and sections near buildings, tracks, bridges and steps alone. Run `python -m pytest -q tests/test_streets.py tests/test_street_relief.py`.
+
+A local replay applied terrain differences to the packed Matinkylä map using simplified rail constraints. The eastern sample went from 30 flagged excursions to 26 and the western sample from 14 to 12. Neither sample added flags or seam differences. Repeat the [street relief audit](issues.md#map-and-movement) after a full bake to check the rest of the city.

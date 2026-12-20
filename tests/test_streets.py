@@ -99,3 +99,13 @@ def test_remote_reversal_at_structure(street, layer):
     before = h.copy()
     streets.road_bed(street)
     np.testing.assert_array_equal(h, before)
+
+
+def test_remote_crest_with_steeper_approaches(street):
+    street.mainline = sh.LineString([(-17,500),(17,500)])
+    h = street.land.h
+    distance = abs(np.arange(-24,25))
+    h += np.interp(distance, [0, 3.4, 5.1, 10], [.65, .38, .08, 0])
+    before = h.copy()
+    streets.road_bed(street)
+    np.testing.assert_array_equal(h, before)

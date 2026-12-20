@@ -15,18 +15,19 @@ MAJOR={'trunk','primary','secondary','tertiary','unclassified','residential','li
 
 
 def guides(city):
-    """Sample every ground street with its own local tangent and design width."""
+    """Separate fitted road beds from ways eligible only for local repairs."""
     rails=city.mainline.simplify(.35).buffer(290)
     sh.prepare(rails)
     records=[]
+    isolated=[]
     for f in city.ways:
         kind=f.get('highway','')
         major=kind.removesuffix('_link') in MAJOR
-        if not major and kind not in ('cycleway','service','footway','pedestrian'):
+        if not major and kind not in ('cycleway','service','footway','pedestrian','path'):
             continue
         if not main_surface(f) or f.get('area')=='yes' or f.get('indoor') or f.get('level','0') not in ('0','0.0'):
             continue
-        if f.get('access')=='private' or not major and not rails.intersects(f.g):
+        if f.get('access')=='private':
             continue
         if f.g.length<1.6:
             continue
@@ -44,9 +45,11 @@ def guides(city):
         valid=(centre[:,0]>X0+2)&(centre[:,1]>Z0+2)&(centre[:,0]<X1-2)&(centre[:,1]<Z1-2)
         if not valid.any():
             continue
-        records.append(np.column_stack((centre[valid],normal[valid],along[valid],np.full(valid.sum(),radius),
-                                        np.full(valid.sum(),strength))))
-    return np.concatenate(records)
+        bed=major or (kind!='path' and rails.intersects(f.g))
+        rows=records if bed else isolated
+        rows.append(np.column_stack((centre[valid],normal[valid],along[valid],np.full(valid.sum(),radius),
+                                    np.full(valid.sum(),strength))))
+    return tuple(np.concatenate(rows) if rows else np.empty((0,7)) for rows in (records,isolated))
 
 
 def fit(city,g):
@@ -114,6 +117,7 @@ def correct_reversals(city,g,height,active,survey):
     left,mid,right=y[:-6],y[3:-3],y[6:]
     sign=np.sign(mid-height[3:-3])
     candidates=np.flatnonzero((chain[:-6]==chain[6:]) & active[:-6] &
+        ((mid-y[2:-4])*sign>=0) & ((mid-y[4:-2])*sign>=0) &
         (abs(left-right)<.35) & ((mid-left)*sign>.25) & ((mid-right)*sign>.25) &
         (abs(mid-height[3:-3])>.20) & (abs(mid-height[3:-3])<1.))+3
     patches=[]
@@ -122,21 +126,23 @@ def correct_reversals(city,g,height,active,survey):
         # amplitude as a survey spike. Only intervene if a local segment
         # also exceeds the grade used by the road-bed fitter.
         limit=.079 if g[i,6]>.45 else .119
-        if not np.any(abs(np.diff(survey[i-3:i+4])) > limit*ds[i-3:i+3]):
+        if not np.any(abs(np.diff(survey[i-2:i+3])) > limit*ds[i-2:i+2]):
             continue
-        segment=sh.LineString(g[i-2:i+3,:2])
-        if city.tracks.touches(segment,5) or city.bridges.touches(segment,2):
+        segment=sh.LineString(g[i-3:i+4,:2])
+        if (city.tracks.touches(segment,5) or city.bridges.touches(segment,2)
+                or city.buildings.touches(segment,2)):
             continue
         if any(f.get('entrance') or f.get('kerb') or f.get('door')
                for f in city.nodes.near(segment,2)):
             continue
         if any(f.get('highway')=='steps' or f.get('incline') or f.get('railway') or
-               f.get('barrier') or not main_surface(f) or f.get('layer','0')!='0' or
+               f.get('barrier') or f.get('building') or not main_surface(f) or f.get('layer','0')!='0' or
                f.get('covered')=='yes' or f.get('service')=='driveway' or
                f.get('level','0') not in ('0','0.0') or f.get('indoor')
                for f in city.ways.near(segment,2)):
             continue
-        if any(municipal(f)==CURB or f.get('alatyyppi')=='Portaat' for f in city.streets.near(segment,2)):
+        if any(municipal(f)==CURB or (f.get('alatyyppi') or '').lower().endswith('portaat')
+               or f.get('paatyyppi')=='Silta' for f in city.streets.near(segment,2)):
             continue
         # Taper across the pavement and at both ends to limit the edit
         # to the centre of the through way.
@@ -147,7 +153,7 @@ def correct_reversals(city,g,height,active,survey):
         points=sh.points(x,z)
         along=sh.line_locate_point(segment,points)
         d=sh.distance(segment,points)
-        target=np.interp(along,g[[i-3,i+3],4]-g[i-2,4],y[[i-3,i+3]])
+        target=np.interp(along,g[[i-3,i+3],4]-g[i-3,4],y[[i-3,i+3]])
         w=ease((radius-d)/.8)*ease(np.minimum(along,segment.length-along)/2)
         take=(w>0)&~land.water[z-Z0,x-X0]
         patches.append(((z[take]-Z0)*GRID[1]+x[take]-X0,w[take],target[take]))
@@ -162,11 +168,7 @@ def correct_reversals(city,g,height,active,survey):
     land.h.flat[cells]=h+np.minimum(total,1.)*np.clip(target-h,-.8,.8)
 
 
-def road_bed(city):
-    g=guides(city)
-    survey=city.land.height(g[:,:2])
-    height,active=fit(city,g)
-    active&=~city.land.in_water(g[:,:2])
+def paint_bed(city,g,height,active):
     h=city.land.h
     weight=np.zeros_like(h)
     total=np.zeros_like(h)
@@ -197,5 +199,19 @@ def road_bed(city):
         # A steep hillside beside a road should survive beyond the pavement.
         strength=ease((w-.018)/.32) if sigma<2 else ease((w-.038)/.49)*.63
         h+=target*strength*~city.land.water
-    correct_reversals(city,g,height,active,survey)
-    city.counts['street_sections']=int(active.sum())
+
+
+def road_bed(city):
+    bed,isolated=guides(city)
+    city.counts['street_sections']=0
+    for g in (bed,isolated):
+        if not len(g):
+            continue
+        survey=city.land.height(g[:,:2])
+        height,active=fit(city,g)
+        active&=~city.land.in_water(g[:,:2])
+        # Remote minor ways and trails retain their survey outside each repair.
+        if g is bed:
+            paint_bed(city,g,height,active)
+            city.counts['street_sections']=int(active.sum())
+        correct_reversals(city,g,height,active,survey)
