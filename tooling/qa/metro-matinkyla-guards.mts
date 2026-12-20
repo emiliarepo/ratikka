@@ -140,7 +140,7 @@ export async function audit(local:string,root:string,digest:string){
   assert.equal(hash(inventory),digest)
   const index=parse(inventory)
   assert.ok(record(index)&&index.schema==='ratikka:matinkyla-offline:v1'&&index.notDeployable===true&&record(index.files))
-  const files=index.files
+  const files=index.files, fittedHertsi=index.hertsiOpenings===true
   const checked=(name:string)=>{
     const data=readFileSync(join(root,name))
     assert.equal(hash(data),files[name],name)
@@ -174,7 +174,20 @@ export async function audit(local:string,root:string,digest:string){
     const name=role(key)
     const tile=decodeTile(checked('city/'+name),key,'hPlanes')
     const source=decodeTile(readFileSync(join(local,'matin40',name)),key,'h')
-    assert.deepEqual(tile,source,'Lossy compaction '+key)
+    if(fittedHertsi&&key==='24_-15'){
+      const donor=decodeTile(checked('trunk/'+name),key,'hPlanes')
+      const hall='b743328'
+      const opened=donor.buildings.find(b=>b.id===hall)
+      const wall=donor.walls?.find(w=>w[0]===hall)
+      assert.ok(opened&&wall)
+      const {renderTri,renderSource,...shell}=opened
+      assert.ok(renderTri&&renderSource)
+      assert.deepEqual(source.buildings.find(b=>b.id===hall),shell)
+      assert.deepEqual(tile,{...source,
+        buildings:source.buildings.map(b=>b.id===hall?opened:b),
+        walls:source.walls?.map(w=>w[0]===hall?wall:w),
+      },'Unexpected Herttoniemi change')
+    }else assert.deepEqual(tile,source,'Lossy compaction '+key)
     cache.set(key,tile)
     return tile
   }
