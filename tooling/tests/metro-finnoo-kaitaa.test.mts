@@ -27,10 +27,12 @@ for(const theme of ['finnoo','kaitaa'] as const){
         const ray=(z:number,d:number)=>new Raycaster(new Vector3(x,1.6,s*z),new Vector3(0,d,0)).intersectObject(group)[0]
         assert.ok(Math.abs(ray(edge-.24,-1).point.y)<1e-6)
         assert.equal(ray(edge+.04,-1),undefined)
+        assert.ok(Math.abs(ray(edge-.3,1).point.y-2.4)<.002)
+        assert.ok(Math.abs(ray(edge+1.64,1).point.y-3.92)<.002)
         for(const inset of [.4,2,4.52])assert.ok(ray(edge-inset,1).point.y>3)
         for(const offset of [.08,1.64,3.2])assert.ok(ray(edge+offset,1).point.y>4.84-1.10)
-        const across=new Raycaster(new Vector3(x,4,s*edge),new Vector3(0,0,s)).intersectObject(group)[0]
-        assert.ok(across.distance>3.2&&across.distance<4.7)
+        const across=new Raycaster(new Vector3(x,4,s*(edge-1)),new Vector3(0,0,s)).intersectObject(group)[0]
+        assert.ok(across.distance>.4&&across.distance<.8)
       }
     }
   })

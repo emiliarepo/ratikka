@@ -1,3 +1,4 @@
+import {platformFascia} from './fascia.js'
 import type {Point} from './frame.js'
 import type {PlatformInterior} from './interior.js'
 
@@ -28,16 +29,8 @@ export function espooHall(theme:EspooHall,room:Room,tile:number){
     const wall=(d:number,y:number,top:number,color:number)=>
       solid.quad(edge(0,y,d),edge(length,y,d),edge(length,top,d),edge(0,top,d),color)
     wall(4.7,-1.7,height,0x151619)
-    if(clouds)wall(4.62,3.02,height,0xeeeef1)
-    wall(4.43,2.32,3.06,charcoal)
-    wall(4.39,2.37,2.69,white)
-    wall(4.39,2.69,3.01,0xda2b26)
     wall(0,-1.55,0,0x747578)
-    const names=Math.round(length/13)
-    for(let i=0;i<names;i++){
-      const m=(i+.5)*length/names
-      boards.face(edge(m+s*3,2.37,4.36),edge(m-s*3,2.37,4.36),.64,boards.ribbon(s,m,0))
-    }
+    platformFascia(room,s,clouds?6.65:height,clouds?0xeeeef1:charcoal,0)
     // Clip every paving band to the island centre even on narrow tapers.
     const bands=[0,.43,.54,.87,1.52,3.1,Infinity]
     const bays=Math.round(length/2)
@@ -53,7 +46,7 @@ export function espooHall(theme:EspooHall,room:Room,tile:number){
           (b-a)/(j===3?.62:4),j===3?1:(Math.min(r,half(a))-l)/4,l/4)
       }
     }
-    if(rings)shards(length,5,(x,t)=>edge(x,3.08+3.51*t,4.59))
+    if(rings)shards(length,5,(x,t)=>edge(x,3.08+3.51*t,-.30))
     if(theme==='meadow'){
       const palette=s>0?[0x298751,0x63ad53,0x9aca45,0xcddd54,0xffcf66]:[0xe65783,0xf47677,0xf69055,0xf5b246,0xc9d54a]
       const count=Math.round(length/.61)
@@ -62,7 +55,7 @@ export function espooHall(theme:EspooHall,room:Room,tile:number){
         const swatch=(j:number)=>palette[Math.max(0,Math.min(4,Math.floor(1.7+1.25*Math.sin(i*.22+j*.52)+1.2*Math.cos(i*1.78+j*2)+j*.16)))]
         for(let j=0;j<5+(i%3?1:0);j++){
           const y=3.04+j*.61
-          solid.quad(edge(a,y,4.61),edge(b,y,4.61),edge(b,y+.61,4.61),edge(a,y+.61,4.61),swatch(j),[1.16,1.16,.94,.94])
+          solid.quad(edge(a,y,-.30),edge(b,y,-.30),edge(b,y+.61,-.30),edge(a,y+.61,-.30),swatch(j),[1.16,1.16,.94,.94])
         }
       }
       for(let i=0;i<bays;i++){
