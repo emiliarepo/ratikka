@@ -3,7 +3,7 @@
 Checked on 21 December 2026. The [HSL station map index](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat)
 now links the [11 August 2025 diagram](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/espoonlahti_865x1180_11082025.pdf).
 It retains the accessible A approach from Solmutori and Merenkulkijanpolku.
-The [earlier hall and photograph inventory](../../../docs/metro-espoonlahti-access.md)
+The [earlier hall and photograph inventory](metro-espoonlahti-access.md)
 describes the lift change on level 1 and the unresolved terminal doors E and F.
 Keep both closed. The exact local lift position remains estimated.
 
