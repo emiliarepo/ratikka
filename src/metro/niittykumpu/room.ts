@@ -7,8 +7,9 @@ import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import type {MappedStationWalk} from '../journey.js'
 import type {Point,Station} from '../stations/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
-import {angle,banks,hall,lifts,niittykumpuDoors,platform,street,turn,world,type Plan} from './access.js'
-import {createNiittykumpuAccess} from './access-view.js'
+import {angle,banks,hall,lifts,niittykumpuDoors,passageFixtures,platform,portals,roof,street,turn,world,type Plan} from './access.js'
+export {underpassShells} from './access-view.js'
+import {createNiittykumpuAccess,createUnderpassCovers} from './access-view.js'
 export {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuWaterCut} from './openings.js'
 
 const [x0,,z0]=world([0,0],0),c=Math.cos(angle),s=Math.sin(angle)
@@ -50,11 +51,18 @@ export function westHall(stations:readonly Station[],quality:'light'|'high',grou
     const [x,,z]=world([u,v],0),yaw=i?0:.96
     if(!i)openings.push(opening([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
       [u+1.15*(a*Math.cos(yaw)+b*Math.sin(yaw)),v+1.15*(b*Math.cos(yaw)-a*Math.sin(yaw))])))
-    return orientedLift({cx:0,cz:0,width:1.04,depth:1.15,door:.77,upperSide:i?1:-1,sameSide:!i,
+    const car=orientedLift({cx:0,cz:0,width:1.04,depth:1.15,door:.77,upperSide:i?1:-1,sameSide:!i,
       levels:i?[street,hall]:[hall,platform],travel:i?6:14,atBottom:true,
-      name:'Niittykumpu · Hissi',cab:'Hissikori',hint:'Niittykumpu · A/C',
-      destinations:i?['A / C','Ticket hall']:['Ticket hall','Metro']},[x,z],[Math.cos(angle-yaw),Math.sin(angle-yaw)])
+      name:'Niittykumpu · Hissi',cab:'Hissikori',hint:i?'Ticket hall −1 / Niitty A, C · 1':'Metro −3 / Ticket hall −1',
+      destinations:i?['Niitty A, C · 1','Ticket hall −1']:['Ticket hall −1','Metro −3']},[x,z],[Math.cos(angle-yaw),Math.sin(angle-yaw)])
+    // The lower shafts end beneath the mall's step-free approach.
+    if(!i){
+      const {obstructed}=car.contact
+      car.contact.obstructed=(a,b)=>a[1]<hall+roof&&obstructed(a,b)
+    }
+    return car
   }))
+  const releaseCovers=createUnderpassCovers(group,quality)
   group.add(view.group,...cars.map(car=>car.group))
   const first=banks[0]
   const contains=([x,y,z]:Point)=>{
@@ -78,19 +86,21 @@ export function westHall(stations:readonly Station[],quality:'light'|'high',grou
         }
         return
       }
-      if(y>3.5&&(v< -8||v>40)){
-        const north=v<0,end=north?-11.56:43.38,h=north?4.19306:4.31
-        if(north?v>=end:v<=end){
-          if(Math.abs(u-21)<(Math.abs(v-end)<.4?1.9:3.1))return street+(h-street)*(v-(north?-8:40))/(end-(north?-8:40))
+      if(y>3.5&&(v<=portals[0].z||v>=portals[1].z)){
+        const index=v<0?0:1,{end,y:h,z:start,side}=portals[index]
+        if((v-end)*side<=0){
+          if(Math.abs(u-21)<(Math.abs(v-end)<.4?1.9:3.1))return street+(h-street)*(v-start)/(end-start)
           return
         }
-        const {point:q}=niittykumpuDoors[north?0:1]
+        const {point:q}=niittykumpuDoors[index]
         const lateral=(x-q.x)*Math.cos(q.bearing)+(z-q.z)*Math.sin(q.bearing)
         if(Math.abs(lateral)>1.6)return
         const pose={x:from[0],y,z:from[2]}
         if(ground.move(pose,x-pose.x,z-pose.z))return pose.y
         return
       }
+      if(Math.abs(y-hall)<.15&&u< -59&&passageFixtures.some(f=>
+        Math.abs(u-f.x)<f.width/2+.24&&Math.abs(v-f.z)<f.depth/2+.24))return
       if(Math.abs(y-hall)<.15&&[-7.3,-.6].some(a=>Math.abs(u-a)<.46&&v>5.55&&v<7.42))return
       if(Math.abs(y-street)<.15&&[18.5,23.5].some(a=>Math.abs(u-a)<.44&&[-5,1,7].some(b=>
         !(a===18.5&&b===1)&&Math.abs(v-b)<.44)))return
@@ -107,6 +117,6 @@ export function westHall(stations:readonly Station[],quality:'light'|'high',grou
       group.visible=Math.hypot(eye.x-x0,eye.z-z0)<300
       if(group.visible)view.update(seconds)
     },
-    dispose(){group.removeFromParent();view.dispose();for(const car of cars)car.dispose()},
+    dispose(){group.removeFromParent();releaseCovers();view.dispose();for(const car of cars)car.dispose()},
   }
 }

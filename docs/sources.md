@@ -78,6 +78,23 @@ with an error for missing sheets, incomplete platform pairs or invalid
 samples. Ground coverage at these points establishes neither rail heights
 nor coverage between stations.
 
+## Niittykumpu reference material
+
+The [station notes](metro-niittykumpu-access.md) link the HSL sheet, Espoo
+drawings and reference photographs checked on 20 December 2026. Keep these
+outside the game. The covered approaches use the existing packed footprints
+and the [OSM extract](https://api.openstreetmap.org/api/0.6/map.json?bbox=24.7611,60.1702,24.7634,60.1719)
+(© OpenStreetMap contributors, ODbL). The API returns current data. Compare
+object IDs and the L4131H samples before revising the fitted level.
+
+| Reference | SHA-256 of local copy |
+| --- | --- |
+| HSL 11 August 2025 | `24ca61d8328757de331bb4beb97ed52c8af5302a7bcd56ed1b094e15d017f9a9` |
+| Espoo 6916/002 | `20755cdc1fbb6137f78c6b7fb622158b994fd0043d2e44e3e5cff87f95e7e35a` |
+| Espoo 6916/010A | `0d362c250769ac3c483b1376bd66bea91af39da392a4e0ab28cd363231a2e378` |
+| Espoo 7470/902A | `656cea8ed606ded0456e553c0dd2543e64ec2b15611dc4e8b8ae961699173eb2` |
+| OSM JSON | `f45765d77508f73eeb0b233296a53739180ab173ee693ba1c69c32c8a0a6cc2e` |
+
 ## Tapiola façades
 
 The [HSL station map of 11 August 2025](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/tapiola_865x1180_11082025.pdf) locates the entrances around AINOA.
