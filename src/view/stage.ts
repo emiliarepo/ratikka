@@ -476,9 +476,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const terrainRooms=localWestHall&&matinkyla&&niitty&&metro?
     [localWestHall.registeredWestHall(metro.stations,quality,city.ground),matinkyla.westHall(metro.stations,quality),
       niitty.westHall(metro.stations,quality,city.ground)]:[]
-  const finnoo=westernRide&&west==='kivenlahti'&&metro?
-    (await import('../metro/finnoo/west.js')).finnooWestRoom(metro.stations,quality):undefined
-  const westRooms=finnoo?[...terrainRooms,finnoo]:terrainRooms
+  const westRooms=westernRide&&west==='kivenlahti'&&metro?[
+    ...terrainRooms,
+    (await import('../metro/finnoo/west.js')).finnooWestRoom(metro.stations,quality),
+    (await import('../metro/kaitaa/access.js')).kaitaaRoom(metro.stations,quality),
+  ]:terrainRooms
   for(const room of westRooms)scene.add(room.group)
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
