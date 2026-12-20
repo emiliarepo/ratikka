@@ -650,3 +650,22 @@ Urheilupuisto A/B, Niittykumpu A/C and Matinkylä D/E passed at 15 and 60 Hz.
 Both Matinkylä returns boarded the M2 scheduled at 22:03 on 14 December,
 matching the pinned HSL trip from Kivenlahti to Mellunmäki. All 26 focused
 tests passed. The trunk still comes from a separate archive in local QA.
+
+### Matinkylä candidate checks before publication
+
+Build the [western supplement](metro-matinkyla-track.md#ride-locally) and client first.
+Choose a new directory outside the source cities and use the inventory digest
+printed by the first command in place of SHA256.
+
+```sh
+.venv/bin/python -m scripts.stage_matinkyla .local /tmp/matinkyla21.json .local/candidate40
+node qa/metro-matinkyla-guards.mjs .local .local/candidate40 SHA256
+```
+
+The first offline candidate failed the audit with exit 1. In nine protected
+tiles, 9,306 terrain samples changed. The trench at (7102, −4396) measures
+569 cm against 570 cm. The Itäkeskus D facade moved to tile 39_-25.
+Herttoniemi A and B blocked all twelve walks, while C1 and C2 passed all
+twelve. All six fitted western street handoffs cleared collision checks,
+but the three new stations still need packed entrances. The candidate uses
+a separate archived trunk and cannot be published as a city release.
