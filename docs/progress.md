@@ -855,8 +855,15 @@ The [Finnoo QA ride](metro-finnoo-access.md#local-street-checks-on-20-december-2
 keeps the V opening on the guide beside the extra rock recess. A, B and C
 open together after both approach tiles pass the fit checks. Chromium
 returned to M1 in both directions at 15 and 60 Hz from the closed archive
-threshold and from all three entrances with test terrain. The packed
-kiven92 streets still need the same checks. No public activation changed.
+threshold and from all three entrances with test terrain.
+
+On kiven92 the C approach fell 18 cm over 3 m, closing all three doors.
+The local fit now follows the falling setts. Two sloping paths reach
+native ground and terrain and water no longer cross the C lobby or
+Meritie escalators. The [packed checks](metro-finnoo-access.md#packed-street-checks-on-20-december-2026)
+cover all nine lifts, both M1 sides, return boarding, street saves and
+line 12 controls. A uses the exterior stair or the indoor lift to B for
+onward travel. Public activation and the city bake are unchanged.
 
 ### Ring Rail local work, 20 December
 
@@ -1022,3 +1029,58 @@ The network and duty checks covered 18,827 weekly tram trips at 15 and 60 Hz.
 The isolated extras step exceeded the default Node heap. It completed with
 `NODE_OPTIONS=--max-old-space-size=12288`. Check the Vuosaari bridge over
 the omitted sea cell `47_-22` before accepting the Metro overlay.
+
+### Kivenlahti terminal and inbound bore
+
+The [Monday replay](../src/metro/kivenlahti/README.md#terminal-replay)
+uses the archived trunk and both western supplements. It covers the M1
+arrival, lift return and opposite-side boarding at 15 and 60 Hz. A local
+Metal client descent exposed tunnel lining inside the lower down lane.
+The bore now clears the stair wall in the CPU replay.
+
+Kivenlahti A now connects to the local western ride when its terrain and
+building checks pass. The reader columns have collision, signs face both
+ways and the closed west end has a glazed screen. Reviewed the HSL map
+and the [station photos](../src/metro/kivenlahti/README.md#reference-views).
+The screen framing, ceiling pattern and sill height remain estimates.
+
+In the local Metal client, checked both cab directions, the island, both
+through lifts, both escalator banks and boarding M1 1225. Replayed Line 12
+both ways at 15 and 60 Hz. A smoke tile with empty transport layers exposed
+hills through the window bays. Extended pavement and terrain clearance
+across the canopy, then walked out and back with W. The fixture used a
+local test override for the missing cell. The full kiven92 shell, adjacent
+streets and plaza seams still need a clean run. Public admission is unchanged.
+
+### Kivenlahti A on the packed plaza
+
+The [local replay](../src/metro/kivenlahti/README.md#local-qa-ride)
+now uses kiven92 and both verified supplements without tile overrides.
+The old fit expected a ten-corner building. The packed hall has eight
+corners, and the separate canopy blocked the entrance down to ground
+level. The local fit opens the underside and replaces the apartment
+windows with a stepped station roof. The eight adjacent tiles pass
+through unchanged. The public selector and city files are unchanged.
+
+Chromium 160 on Metal at 1050 × 650 ran Monday M1 from Espoonlahti at
+15 and 60 Hz simulation steps. At each rate, both lifts travelled up and
+down, both banks carried passengers through −1 and W crossed A in both
+directions. At 19 m from the glass the walker stood on unblocked native
+pavement at +10.12 m. The lift-only and combined journeys boarded eastbound
+runs 1210 and 1218. Reviewed the plaza from both sides, the lift approaches,
+both island ends and cab views entering and leaving the terminal. Line 12
+ran five control frames each way at both rates.
+
+The roof setback, guide strips and sill levels remain estimates. Rough
+terrain remains beside the outer wings. No onward bus transfer was tested.
+The broader packed replay also found no registered A–C doors at Finnoo.
+All eight Finnoo street journeys failed the same way on unmodified
+d137f60b. The Kivenlahti fit leaves those doors alone.
+
+### Soukka local street checks, 20 December 2026
+
+The [Soukka round trip](metro-soukka-access.md#packed-streets-20-december-2026)
+passed on kiven92 at 15 and 60 Hz in both directions. The local western
+client fits A, B and both C openings, including the covered B plaza.
+Fixed a lost contact at the stair turn. The elevated water feature beyond
+A still needs a compiler check. No public activation or city bake.

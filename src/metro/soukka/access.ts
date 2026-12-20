@@ -1,6 +1,8 @@
 import {Group} from 'three'
-import type {Tile} from '../../core/spatial.js'
-import type {StreetPortal} from '../access/street-portal.js'
+import {cellKey,type Ground,type StreetSurface,type Tile} from '../../core/spatial.js'
+import type {WalkPose} from '../access/walk-surface.js'
+import {registerHallDoors} from '../west/registration.js'
+import {StreetPortals,type StreetPortal} from '../access/street-portal.js'
 import {inclinedLift,inclineCarEnd} from '../access/inclined-lift.js'
 import {glazedLeaf,orientedLift} from '../access/lift-car.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
@@ -8,7 +10,7 @@ import type {MappedStationWalk} from '../journey.js'
 import {servedLift} from '../access/vertical-lift.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
-import {soukkaOpenings as openings,fitSoukkaShells,soukkaFit,soukkaPlan,type SoukkaPlan,type SoukkaShell} from './plan.js'
+import {soukkaOpenings as openings,fitSoukkaShells,soukkaFit,soukkaPlan,soukkaShells,soukkaTileKeys,type SoukkaPlan,type SoukkaShell} from './plan.js'
 import {soukkaView} from './view.js'
 
 export function soukkaAccess(station:Station,quality:'light'|'high',tiles:readonly Tile[]=[]){
@@ -20,7 +22,7 @@ export async function prepareSoukka(station:Station,quality:'light'|'high',tiles
   const plan=soukkaPlan(station),fitted:Tile[]=[]
   const ready=new WeakSet<Tile>()
   async function prepare(tile:Tile){
-    if(ready.has(tile))return tile
+    if(ready.has(tile)||!soukkaTileKeys.some(k=>k===tile.key))return tile
     const result=await fitSoukkaShells(plan,tile,shells)
     ready.add(result)
     return result
@@ -37,13 +39,63 @@ export async function prepareSoukka(station:Station,quality:'light'|'high',tiles
 export function soukkaRoom(stations:readonly Station[],quality:'light'|'high'){
   const station=stations.find(s=>s.id==='2000109')
   if(!station)throw Error('Missing Soukka platform')
-  const room=soukkaAccess(station,quality)
+  return localRoom(station,soukkaAccess(station,quality))
+}
+
+function localRoom(station:Station,room:ReturnType<typeof soukkaAccess>){
   const {group,walk,dispose}=room
   const [x,,z]=station.platform[1]
   return {station:station.id,group,walk,dispose,crossing:()=>undefined,streetSight:()=>false,
     update(eye:{x:number;z:number},seconds:number){
       group.visible=Math.hypot(eye.x-x,eye.z-z)<300
       if(group.visible)room.update(seconds)
+    }}
+}
+
+export async function soukkaTerrainRoom(stations:readonly Station[],quality:'light'|'high',
+  city?:{ground:Ground;reader:{read(key:string):Promise<Tile>}}){
+  const station=stations.find(s=>s.id==='2000109')
+  if(!station)throw Error('Missing Soukka platform')
+  if(!city||!soukkaTileKeys.every(k=>city.ground.keys.has(k)))return soukkaRoom(stations,quality)
+  const tiles=await Promise.all(soukkaTileKeys.map(k=>city.reader.read(k))).catch(()=>undefined)
+  if(!tiles)return soukkaRoom(stations,quality)
+  const room=await prepareSoukka(station,quality,tiles,soukkaShells)
+  const local=localRoom(station,room)
+  if(!room.fit)return local
+  const {walk,fit,plan:{east,west,M,C,pavement:apron}}=room
+  const streets=new StreetPortals(room.portals('15-0'),new Set([station.id]),new Set(['15-0']))
+  const entrances=streets.doors.map(({entrance:id,label,threshold:{point:[x,y,z]}})=>
+    ({id,label,x,y,z,landing:label==='C'?west.world(-2,M,2.9):east.world(-2,M,3)}))
+  const original=station.entrances
+  registerHallDoors(stations,station.id,entrances)
+  const registered=station.entrances
+  const {ground}=city,previous=ground.passageSurface,pavement=ground.passageContact
+  let active=true
+  const surface:StreetSurface={
+    surface:(x,z,y)=>previous?.surface(x,z,y)??(active?streets.surface(x,z,y):undefined),
+    canSave:p=>(!active||!streets.surface(p.x,p.z,p.y))&&(previous?.canSave?.(p)??true),
+    advanceStreetLifts:(p,dt)=>previous?.advanceStreetLifts?.(p,dt),
+  }
+  const move:NonNullable<Ground['passageContact']>=(from,x,z)=>
+    pavement?.(from,x,z)??(active?streets.pavement(from,x,z):undefined)
+  ground.passageSurface=surface
+  ground.passageContact=move
+  // A fast approach can reach the sill before the outdoor tile has streamed in.
+  const obstructed=walk.contact.obstructed
+  walk.contact.obstructed=(from,to)=>obstructed(from,to)||
+    apron(to[0],to[2],to[1])!==undefined&&!ground.tiles.has(cellKey(to[0],to[2]))
+  return {...local,fit,points:streets.mapPoints([]),
+    crossing(from:Point,to:WalkPose,inward:boolean){
+      const door=streets.crossing(from,to,inward,station.id)
+      return door&&entrances.find(e=>e.id===door.entrance)
+    },
+    streetSight:([,y]:Point)=>y>C-2,
+    dispose(){
+      active=false
+      if(station.entrances===registered)station.entrances=original
+      if(ground.passageSurface===surface)ground.passageSurface=previous
+      if(ground.passageContact===move)ground.passageContact=pavement
+      room.dispose()
     }}
 }
 
@@ -125,7 +177,7 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
     if(step)return step.height
     for(const {axis,low,rise,run} of stairs){
       const [u,v]=axis.local(x,z),h=low+rise*u/run
-      if(u>=0&&u<=run&&Math.abs(v)<.95&&Math.abs(h-y)<.2)return h
+      if(u>=-1e-8&&u<=run+1e-8&&Math.abs(v)<.95&&Math.abs(h-y)<.2)return h
     }
     if(blocked([x,y,z]))return
     for(const {axis,floor} of floors){

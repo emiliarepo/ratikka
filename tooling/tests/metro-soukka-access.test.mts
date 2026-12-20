@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
-import type {Tile} from '../web/core/spatial.js'
+import {Ground,hydrate,type Tile} from '../web/core/spatial.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
-import {soukkaPlan} from '../web/metro/soukka/plan.js'
-import {prepareSoukka,soukkaAccess,soukkaRoom} from '../web/metro/soukka/access.js'
+import {soukkaPlan,soukkaTileKeys} from '../web/metro/soukka/plan.js'
+import {prepareSoukka,soukkaAccess,soukkaRoom,soukkaTerrainRoom} from '../web/metro/soukka/access.js'
+import {exitBanks} from '../web/metro/stations/wayfinding.js'
 import {alaHall} from '../web/metro/stations/ala.js'
 import {signs} from '../web/metro/stations/finishes.js'
 import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
@@ -397,6 +400,75 @@ for(const hz of [15,60])test('Soukka landing calls keep passengers out of empty 
     assert.ok(entry(call),JSON.stringify(call))
     const [u,,v]=call.other
     assert.equal(contact.floor(call.other,u,v),undefined)
+  }
+  room.dispose()
+})
+
+const city=process.env.KIVENLAHTI_CITY
+test('Soukka packed streets support both directions, including the covered B plaza',{skip:!city},async()=>{
+  const ground=new Ground({cells:[...soukkaTileKeys],sea:0,materials:['ground']},{bridges:[],platforms:[]})
+  const reader={async read(key:string){
+    return hydrate(JSON.parse(gunzipSync(readFileSync(city+'/tiles/'+key+'.rc')).toString()))
+  }}
+  const stop=structuredClone(station)
+  assert.deepEqual(exitBanks(stop).map(bank=>bank?.[0]),['C','A, B'])
+  const original=stop.entrances
+  const room=await soukkaTerrainRoom([stop],'light',{ground,reader})
+  assert.ok('fit' in room)
+  assert.deepEqual(room.points.map(p=>p.label),['A','B','C'])
+  const {doors}=soukkaPlan(stop)
+  const pose=([x,y,z]:Point)=>({x,y,z,bearing:0,pitch:0})
+  assert.ok(room.walk.contact.obstructed(doors[0].at(-.08),doors[0].at(.08)))
+  for(const key of soukkaTileKeys){
+    const raw=await reader.read(key)
+    const before=raw.blocked.slice()
+    const tile=await room.fit.fitTile(raw)
+    assert.deepEqual(raw.blocked,before)
+    assert.ok(!raw.buildings.some(b=>b.renderTri))
+    assert.ok(tile.buildings.some(b=>b.renderTri))
+    ground.tiles.set(key,tile)
+  }
+  for(const {at,label,lanes,length,approach} of doors)for(const lane of lanes){
+    const inside=at(-.08,lane),outside=at(.08,lane),p=pose(outside)
+    assert.equal(room.crossing(inside,p,false)?.label,label)
+    assert.ok(!room.walk.contact.obstructed(inside,outside))
+    assert.equal(ground.passageSurface?.canSave?.(p),false)
+    const distance=label==='B'?12:length+1
+    const n=Math.ceil(distance*10)
+    for(const sign of [1,-1]){
+      const step=sign*(distance-.08)/n
+      for(let i=0;i<n;i++)assert.ok(ground.move(p,approach.dx*step,approach.dz*step),label+' '+i)
+      if(sign===1)assert.equal(ground.passageSurface?.canSave?.(p),true)
+    }
+    const from:Point=[p.x,p.y,p.z]
+    assert.ok(ground.move(p,-approach.dx*.16,-approach.dz*.16))
+    assert.equal(room.crossing(from,p,true)?.label,label)
+  }
+  const changed=await reader.read(soukkaTileKeys[0])
+  changed.buildings.find(b=>b.id==='bw1109614273')!.tri[0]++
+  await assert.rejects(room.fit.fitTile(changed),/shell revision/)
+  room.dispose()
+  assert.equal(stop.entrances,original)
+  assert.equal(ground.passageContact,undefined)
+  assert.equal(ground.passageSurface,undefined)
+})
+
+test('Soukka stair endpoints stay on the landing at exact tenth-metre steps',()=>{
+  const room=soukkaAccess(station,'light')
+  const {east,B}=room.plan
+  let [x,y,z]=east.world(8,room.plan.A,-7.4)
+  for(const [u,v,level] of [[18.2,-7.4,B+.9],[18.2,-3,B]]){
+    const [a,,b]=east.world(u,level,v)
+    for(let i=Math.ceil(Math.hypot(a-x,b-z)*10);i>0;i--){
+      const p={x,y,z,bearing:0,pitch:0}
+      x+=(a-x)/i
+      z+=(b-z)/i
+      assert.ok(room.walk.contains([x,y,z]),JSON.stringify([x,y,z]))
+      const step=stationStep(room.walk.contact,p,x,z)
+      assert.ok(step)
+      y=step[1]
+    }
+    assert.ok(Math.abs(y-level)<1e-8)
   }
   room.dispose()
 })

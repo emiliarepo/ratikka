@@ -249,11 +249,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     meta.cells.length===4685?'82b72051d026096e5eb62a5d35c76da6db99555e39cc9fa9bccfb62324e4a1f6':undefined
   const expandedWest=westernRide&&qaFlags.has('localTerrain')&&westManifest&&
     cityRevision===undefined&&cityProducer===undefined&&!metro&&!metroUnavailable
-  const localWestHall=expandedWest&&await releaseHash(await getBytes('city.json'))===westManifest
+  const urheilu=expandedWest&&await releaseHash(await getBytes('city.json'))===westManifest
     ?await import('../metro/west/urheilupuisto.js'):undefined
+  const finnooAccess=westernRide&&west==='kivenlahti'?await import('../metro/finnoo/west.js'):undefined
+  const finnooTerrain=finnooAccess&&urheilu&&meta.cells.length===6508
+  const localWestHall=urheilu&&{...urheilu,seaCut:urheilu.seaCut+(finnooTerrain?finnooAccess.finnooSeaCut:'')}
   const matinkyla=localWestHall?await import('../metro/matinkyla/room.js'):undefined
   const niitty=localWestHall?await import('../metro/niittykumpu/room.js'):undefined
-  const westCut=localWestHall?.urheiluCut
+  let soukkaFit:ReturnType<typeof import('../metro/soukka/plan.js').soukkaFit>
+  let finnooCut:((x?:number,z?:number,size?:number)=>string)|undefined
+  const westCut=localWestHall?(x?:number,z?:number,size?:number)=>
+    localWestHall.urheiluCut(x,z,size)+(soukkaFit?.terrainCut(x,z,size)??'')+(finnooCut?.(x,z,size)??''):undefined
   const restrictedNativeMetro=!!publicStreet
   const local=!restrictedNativeMetro&&admission.mode==='qa'
   const artwork={vuorikatuCover:!!vuorikatuLegacyCover(paths.kaisa)}
@@ -382,7 +388,24 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const hShaft=!!stagedH||!!exactManifest&&!!metro&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&
     fitsHApproach({stations:metro.stations,helmakuja:metro.helmakuja})
   const display=earlyDisplay??makeDisplay()
-  const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===universityDepthOwner?d.seaCut?.()??'':'').join('')+aSea+bSea+gSea+fSea+(localWestHall?.seaCut??'')+(matinkyla?.seaCut??'')+(niitty?.niittykumpuWaterCut()??'')+
+  const western=westernRide?await (async()=>{
+    let base=metro
+    const {westernTracks,archivedTrunk}=await import('../metro/west-extension.js')
+    const load=async(name:string)=>{
+      const response=await fetch('./'+name+'.json',{redirect:'error'})
+      if(!response.ok)throw Error('Missing local supplement '+name)
+      return response.arrayBuffer()
+    }
+    const [inner,outer]=await Promise.all([load('matinkyla'),west==='kivenlahti'?load('kivenlahti'):undefined])
+    if(qaFlags.has('localTerrain')&&cityRevision===undefined&&cityProducer===undefined&&!metro&&!metroUnavailable){
+      base=await archivedTrunk()
+    }else if(!base||!exactManifest)throw Error('Western service needs the verified trunk')
+    return {base,extension:await westernTracks(base,inner,outer)}
+  })():undefined
+  const kiven=western&&localWestHall&&west==='kivenlahti'&&meta.cells.includes('-90_8')
+    ?await (await import('../metro/kivenlahti/access.js')).kivenlahtiStreet(western.extension.stations,quality,
+      await file('tiles/-90_8.rc').then(hydrate).catch(error=>{console.warn(error);return undefined})):undefined
+  const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===universityDepthOwner?d.seaCut?.()??'':'').join('')+aSea+bSea+gSea+fSea+(localWestHall?.seaCut??'')+(matinkyla?.seaCut??'')+(niitty?.niittykumpuWaterCut()??'')+(kiven?.door?.seaCut()??'')+
     (hakaniemiNativeDepth?hakaniemiNativeSeaCut():'')+(market?.seaCut()??'')+(kamppiEastNativeDepth?kamppiEastNativeSeaCut():'')+(hShaft?hShaftSeaCut():'')+(stagedHarbour?harbourNativeSeaCut():''))
   const centralStreet=portals&&centralDoors.length?{portals,doors:centralDoors,
     bank:(await import('../metro/central/mapped-bank.js')).createMappedCentralBank(quality,true,
@@ -410,7 +433,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     (siiliTerrain?.(x,z,size)??'')+streetTerrain.map(d=>d.nearTerrainFragment?.(x,z,size)??'').join('')+
     (hShaft?hShaftTerrainFragment(x,z,size):''):siiliTerrain
   const city=new CityView(scene,meta,paths,horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
-    metro,westCut||portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
+    metro,westCut||portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+(kiven?.door?.terrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
       (market?.terrainCut(x,z,size)??'')+(keilaCut?.(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):'')+(fFit?keilaFTerrainCut(x,z,size):'')+(aaltoA?aaltoATerrainCut(x,z,size):'')+(bTerrain?.(x,z,size)??'')+(southCut?.(x,z,size)??''):undefined,
     localWestHall&&niitty?[localWestHall.shell,...niitty.underpassShells]:portals?[...new Set(doors.flatMap(d=>d.replaces??[]))]:undefined,
     matinkyla||localCorridor||sourceHertsi||keilaCut||gFit||fFit||bLayout||market||portals&&components.some(d=>d.fitTile)?async tile=>{
@@ -421,7 +444,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const b=localCorridor?.aaltoB.fitTile(f)??f
       const h=localCorridor?localCorridor.hertsi.fitTile(b):sourceHertsi?sourceHertsi.fitTile(b):b
       const m=matinkyla?matinkyla.fitMatinkylaTile(await h):h
-      return niitty?niitty.fitNiittykumpuTile(await m):m
+      const n=niitty?niitty.fitNiittykumpuTile(await m):m
+      const plaza=soukkaFit?soukkaFit.fitTile(await n):n
+      return kiven?.door?kiven.door.fitTile(await plaza):plaza
     }:undefined,
     portals?.ownsArtwork('1000104','n4435014124')??false,portals?.ownsArtwork('1000104','n3083184147')??false,
     centralDoors.some(d=>d.entrance==='n315279614'),kalaDoors.some(d=>d.aboveGround),
@@ -433,6 +458,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     !!exactManifest&&localItisPlatformPlantPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
     !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):(preparedStreet||sourceHertsi)?(key=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key)):undefined,!!stagedH,
     nativeKalaFit&&expandedKalaFit(kalaDoors))
+  for(const id of kiven?.door?.replaces??[])city.suppressed.add(id)
   localCorridor?.hertsi.mount(city.layers.landmarks)
   sourceHertsi?.mount(city.layers.landmarks,city.replacements)
   // Detached eastern approaches are not street collision providers in this
@@ -451,39 +477,36 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(centralStreet)scene.add(centralStreet.bank.group)
   if(portals)scene.add(...components.map(d=>d.group))
   const sourceTapiolaHDoor=stagedH&&nativeCenter&&attachTapiolaHStageOwner(stagedH,scene,nativeCenter,city)?stagedH:undefined
-  if(portals||closedEast?.length)city.ground.passageContact=(from,x,z)=>{
+  if(portals||kiven?.streets||closedEast?.length)city.ground.passageContact=(from,x,z)=>{
     if(closedEast?.some(r=>!sourceEast?.canEnter(r.id)&&crossedStreetPortal({point:r.street,outward:r.outward,halfWidth:1.32},from,[x,from[1],z],true)))return false
-    return portals?.pavement(from,x,z)
+    return kiven?.streets?.pavement(from,x,z)??portals?.pavement(from,x,z)
   }
-  if(portals)city.ground.passageSurface=portals
+  const plaza=kiven?.streets
+  city.ground.passageSurface=plaza&&portals?{
+    surface:(x,z,y)=>plaza.surface(x,z,y)??portals.surface(x,z,y),
+    canSave:portals.canSave.bind(portals),
+    advanceStreetLifts:portals.advanceStreetLifts.bind(portals),
+  }:plaza??portals
   city.flora.canopyLight.value=sky.u.canopyLight.value
   progress(.45)
   await nextPaint()
   const details=decorate(city,fronts)
   // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
-  if(westernRide){
-    const {westernTracks,archivedTrunk}=await import('../metro/west-extension.js')
-    const load=async(name:string)=>{
-      const response=await fetch('./'+name+'.json',{redirect:'error'})
-      if(!response.ok)throw Error('Missing local supplement '+name)
-      return response.arrayBuffer()
-    }
-    const [inner,outer]=await Promise.all([load('matinkyla'),west==='kivenlahti'?load('kivenlahti'):undefined])
-    if(qaFlags.has('localTerrain')&&cityRevision===undefined&&cityProducer===undefined&&!metro&&!metroUnavailable){
-      metro=await archivedTrunk()
-    }else if(!metro||!exactManifest)throw Error('Western service needs the verified trunk')
-    Object.assign(metro,await westernTracks(metro,inner,outer))
-  }
+  if(western)metro=Object.assign(western.base,western.extension)
   const terrainRooms=localWestHall&&matinkyla&&niitty&&metro?
     [localWestHall.registeredWestHall(metro.stations,quality,city.ground),matinkyla.matinkylaRoom(metro.stations,quality),
       niitty.westHall(metro.stations,quality,city.ground)]:[]
-  const westRooms=westernRide&&west==='kivenlahti'&&metro?[
+  const finnoo=metro&&await finnooAccess?.finnooTerrainRoom(metro.stations,quality,finnooTerrain?city:undefined)
+  finnooCut=finnoo?.terrainCut
+  const soukka=finnoo&&metro?await (await import('../metro/soukka/access.js')).soukkaTerrainRoom(metro.stations,quality,localWestHall&&meta.cells.length===6508?city:undefined):undefined
+  if(soukka&&'fit' in soukka)soukkaFit=soukka.fit
+  const westRooms=finnoo&&soukka&&metro?[
     ...terrainRooms,
-    await (await import('../metro/finnoo/west.js')).finnooTerrainRoom(metro.stations,quality,localWestHall?city:undefined),
+    finnoo,
     (await import('../metro/kaitaa/access.js')).kaitaaRoom(metro.stations,quality),
-    (await import('../metro/soukka/access.js')).soukkaRoom(metro.stations,quality),
+    soukka,
     (await import('../metro/espoonlahti/access.js')).espoonlahtiRoom(metro.stations,quality),
-    (await import('../metro/kivenlahti/access.js')).kivenlahtiRoom(metro.stations,quality),
+    kiven?.room??(await import('../metro/kivenlahti/access.js')).kivenlahtiRoom(metro.stations,quality),
   ]:terrainRooms
   for(const room of westRooms)scene.add(room.group)
   const lens=new Lens(camera,city.ground)
