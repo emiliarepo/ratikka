@@ -4,7 +4,8 @@ import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {readRC} from './ajot.mjs'
 import {measurements,stations,terrain} from './headways.mjs'
-import {requiredSpans,structures,surface} from './network.mjs'
+import {createPasilansilta} from '../web/pasilansilta/index.js'
+import {pasilaData,requiredSpans,structures,surface} from './network.mjs'
 import {fittings,record} from './waychecks/paths.mjs'
 import {routesFrom,type Route,type Stop} from '../web/core/route.js'
 import {dutyRoutes} from '../web/core/duties.js'
@@ -75,7 +76,7 @@ function review(dir:string,keys:string[]){
   assert(record(paths)&&record(meta)&&!meta.partial&&typeof meta.sea==='number','Expected a complete packed city')
   const routes=routesFrom(paths),geometry=fittings(paths),sea=meta.sea
   const duties=paths.turns?dutyRoutes(routes,paths.turns):undefined
-  const mesh=structures({...geometry,routes},{fitBridges,deck,contains})
+  const mesh=structures({...geometry,routes,pasila:pasilaData(paths.pasila)},{fitBridges,deck,contains})
   paths.bridges=fitBridges(geometry.bridges,routes)
   assert(levelPaths(paths))
   const ground=new class extends Ground{
@@ -84,6 +85,7 @@ function review(dir:string,keys:string[]){
       return super.surface(x,z,y)
     }
   }(meta,paths,section)
+  ground.pasila=createPasilansilta(paths)??undefined
   function tileAt(x:number,z:number):ReturnType<typeof hydrate>|undefined{
     const key=cellKey(x,z)
     if(!ground.keys.has(key))return

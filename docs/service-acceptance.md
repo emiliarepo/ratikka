@@ -1,10 +1,10 @@
 # Service acceptance
 
-The [selector](../src/linjat/model.ts) lists tram lines 1, 1T, 4, 9 and 10
+The [selector](../src/linjat/model.ts) lists tram lines 1, 1T, 4 and 10
 as Beta. The [expanded-city journeys](full-replays.md) and [Line 8 review](line-8-review.md)
 record the checks for 5, 5T, 7 and 8. [Line 6](line-6-review.md) and
 [Line 9](line-9-review.md) each passed eight local geometry20 rides.
-Check road progress, clearance and street access separately before changing a label.
+Both services have left Beta. Their reviews cover road traffic, clearance and street access.
 
 ## Reproduce
 
