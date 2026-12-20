@@ -513,3 +513,9 @@ Prepared the [five-stop extension](metro-kivenlahti-track.md) in both directions
 ## 2026-12-20 — Automatic client deployments
 
 Separated the deployed client commit from the immutable city's producer so client-only merges can deploy automatically. The [web edition checks](web-edition.md) verify both identities. New V2 uploads still require the producer checkout and approval receipt. Local policy change only.
+
+## 2026-12-20 — Matinkylä terrain and walker staging
+
+The local bake produced 4,685 tiles. At Postitalo the projected area of tilted walls fell from 24.103 m² to zero. The [Keilaniemi audit](issues.md#map-and-movement) found three excursions above 15 cm, down from six within the same radius. The path samples changed from 7,382 to 7,405. These are local packed results.
+
+The first extras run wrote the pedestrian network to the checkout's scratch cache because the walker compiler followed a directory symlink. Stage a copy of the compiler so its default output stays in the temporary tree. Run `.venv/bin/python -m pytest -q tests/test_isolated_extras.py` to check cache isolation on both failure and success.
