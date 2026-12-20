@@ -26,7 +26,12 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
 
   // The barrel runs across the tracks. Leave the underside clear for the trains.
   const hall=d.hall,p=frame(hall),a=hall.width/2,b=hall.length/2
-  m.axis(p,0,hall.bottom+.42,0,2*a,.84,2*b,iron)
+  const floor=hall.bottom+.84
+  // Leave the west escalator well open through both layers of the slab.
+  for(const [lo,hi,start,end] of [[-a,a,-b,-.2],[-a,a,3.2,b],[-23.1,a,-.2,3.2]]){
+    m.axis(p,(lo+hi)/2,hall.bottom+.42,(start+end)/2,hi-lo,.84,end-start,iron)
+    m.axis(p,(lo+hi)/2,floor+.006,(start+end)/2,hi-lo,.012,end-start,0xc4bfb7)
+  }
   const spring=hall.top-3
   for(let i=0;i<24;i++){
     const edge=(j:number,r:number)=>xyz(p,r,spring+3*Math.sin(j*Math.PI/24),b*Math.cos(j*Math.PI/24))
@@ -35,7 +40,6 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
     for(const side of [-1,1])m.quad(edge(i,a*side),edge(i+1,a*side),
       xyz(p,a*side,spring,b*Math.cos((i+1)*Math.PI/24)),xyz(p,a*side,spring,b*Math.cos(i*Math.PI/24)),glass)
   }
-  const floor=hall.bottom+.84
   function direction(r:number,s:number,face:number,number:string,lift=false){
     const board=document.createElement('canvas')
     board.width=768
@@ -123,6 +127,19 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
     direction(r,end*(b-.23),-end,['2–3','4–5','6','↗'][i],true)
     return {r,end,gap:length}
   })
+  // Level 1 turns north inside the retail block before descending to Ratatie.
+  const west=-42.17,mezzanine=25.65
+  function route(id:string,width:number,steps:number,...points:Point[]){
+    landings.push(accessDeck({id,width,steps,covered:false,points:points.map(([r,y,s])=>xyz(p,r,y-p.y,s))},m))
+  }
+  route('w1132594806',5,0,[-38,p.y+floor,8.67],[-46.2,p.y+floor,8.54])
+  route('w395613731',3.3,30,[-23.1,p.y+floor,1.52],[west,mezzanine,1.45])
+  route('w395613729',4,0,[west,mezzanine,1.45],[west,mezzanine,8.13])
+  route('w395613733',3.3,34,[west,mezzanine,8.13],[west,19.65,33.87])
+  route('w1005574357',3.4,0,[west,19.65,33.87],[-36.5,20.22,35])
+  route('w675716162',3.2,0,[32.94,p.y+floor,-.21],[42.9,p.y+floor,-.2])
+  route('w675716163',3.1,62,[42.9,p.y+floor,-.2],[55.22,19.56,-5.84])
+  route('Jokiniemi',3.2,0,[55.22,19.56,-5.84],[63,19.55,-5.84])
   for(const side of [-1,1]){
     const s=side*b
     const doors=[...stairs,...towers].filter(f=>f.end===side).map(f=>f.r).sort((a,b)=>a-b)
@@ -140,12 +157,24 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
       start=r+1.82
     }
     wall(start,a)
-    m.axis(p,side*a,13.86,0,.2,6.3,2*b,glass)
+    const lo=side<0?-1:-1.9,hi=side<0?11:1.5
+    for(const [u,v] of [[-b,lo],[hi,b]])m.axis(p,side*a,13.86,(u+v)/2,.2,6.3,v-u,glass)
+    m.axis(p,side*a,15.95,(lo+hi)/2,.2,2.1,hi-lo,silver)
+    if(side<0)for(const s of [-.25,3.25]){
+      m.axis(p,-31.32,floor+.53,s,16.44,1.06,.08,glass)
+      m.axis(p,-31.32,floor+1.09,s,16.44,.07,.12,silver)
+    }
     m.axis(p,0,floor+.012,side*4,2*a,.02,.22,0x97918b)
     m.axis(p,0,16.3,side*5,2*a,.23,4.7,0x777e84)
     m.axis(p,0,16.16,side*7.28,2*a,.07,.17,warm)
   }
-  m.axis(p,0,floor-.025,0,2*a,.06,2*b,0xc4bfb7)
+
+  for(const [r,face,name,sv] of [[-18,1,'Ratatie · Dixi','Bangatan'],[29,-1,'Jokiniemi','Ånäs']] as const){
+    const q={...p,tx:-face*p.tz,tz:face*p.tx}
+    const [x,y,z]=xyz(p,r,floor,8.6)
+    platformBoard(root,m,{...q,x,y,z},0,3.15,0,'↑',name,sv)
+    for(const s of [7.6,9.6])m.axis(p,r,15.03,s,.05,1.98,.05,iron)
+  }
   for(let i=0;i<=16;i++){
     const r=a*(i/8-1)
     for(let j=0;j<16;j++){
@@ -154,10 +183,6 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
     }
   }
 
-  const tint=paint({transparent:true,opacity:.37,depthWrite:false})
-  glazing.add(windows,tint,'Asemasilta')
-  const release=windows.userData.dispose
-  windows.userData.dispose=()=>{tint.dispose();release()}
 
   // Letter colours and the green recess at the crown identify the north approach.
   const canvas=document.createElement('canvas')
@@ -183,13 +208,22 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
   for(const f of [d.shops,d.offices]){
     const q=frame(f),r=f.width/2,h=f.top,l=f.length/2
     const base=f===d.shops?5:17
-    m.axis(q,0,(base+h)/2,0,f.width,h-base,f.length,iron)
+    if(f===d.offices)m.axis(q,0,(base+h)/2,0,f.width,h-base,f.length,iron)
     if(f===d.shops){
-      m.axis(q,-3,2,0,f.width-6,6,f.length,0x939599)
-      for(let s=-l+3;s<l;s+=8)m.axis(q,r-1,2,s,.85,6,.85,silver)
+      m.axis(q,-4.5,8,0,f.width-9,20,f.length,iron)
+      m.axis(q,r-4.5,17,0,9,2,f.length,iron)
+      for(const [u,v] of [[-l,-19],[21,l]])m.axis(q,r-4.5,10,(u+v)/2,9,10,v-u,iron)
+      for(let j=-2;j<19;j+=3)m.axis(q,r-4.5,15.82,j,7,.08,.23,warm)
+      for(let s=-l+3;s<l;s+=8)if(Math.abs(s-19)>2)m.axis(q,r-1,2,s,.85,6,.85,silver)
     }
-    for(let y=base+1;y<h;y+=3.5)m.axis(q,r,y,0,.1,1.8,f.length,glass)
+    for(let y=base+1;y<h;y+=3.5){
+      const bays=f===d.shops?[[-l,-19],[21,l]]:[[-l,l]]
+      for(const [u,v] of bays)m.axis(q,r,y,(u+v)/2,.1,1.8,v-u,glass)
+      m.axis(q,-r,y,0,.1,1.8,f.length,glass)
+    }
     for(let s=-l+.5;s<l;s+=1.35){
+      m.axis(q,-r-.14,(base+h)/2,s,.35,h-base,.77,silver)
+      if(f===d.shops&&s>-19&&s<21)continue
       m.axis(q,r+.14,(base+h)/2,s,.35,h-base,.77,silver)
       if(f===d.shops)m.axis(q,r+.15,9,s,.39,3.8,.78,s<0?0xc55334:0xb6b8bf)
     }
@@ -229,6 +263,10 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
       for(const side of [-1,1])m.beam(xyz(q,0,3,s),xyz(q,side*r,4,s),.16,.13,iron)
     }
   }
+  const tint=paint({transparent:true,opacity:.37,depthWrite:false})
+  glazing.add(windows,tint,'Asemasilta')
+  const release=windows.userData.dispose
+  windows.userData.dispose=()=>{tint.dispose();release()}
   const openings=[...stairs,...towers]
   function surface(x:number,z:number,y:number){
     if(!Number.isFinite(y)||Math.abs(x-p.x)>65||Math.abs(z-p.z)>65)return null
@@ -242,7 +280,8 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
     }
     if(Math.abs(y-p.y-floor)>.55)return null
     const r=(z-p.z)*p.tx-(x-p.x)*p.tz,s=(x-p.x)*p.tx+(z-p.z)*p.tz
-    const inside=Math.abs(r)<a-.35&&Math.abs(s)<b-.35
+    const well=r< -23.1&&s>-.25&&s<3.25
+    const inside=!well&&Math.abs(r)<a-.35&&Math.abs(s)<b-.35
     const opening=openings.some(f=>Math.abs(r-f.r)<1.5&&s*f.end>=b-.4&&s*f.end<b+f.gap+.1)
     return {x,z,y:p.y+floor,blocked:!inside&&!opening,kind:'passage',id:hall.id,object:p}
   }
