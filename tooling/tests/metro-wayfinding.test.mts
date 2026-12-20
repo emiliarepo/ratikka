@@ -3,7 +3,7 @@ import {Group} from 'three'
 import {test} from 'node:test'
 import {Batch,type Point,type Station} from '../web/metro/stations/frame.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {signPanels,signs} from '../web/metro/stations/finishes.js'
+import {batchArtwork,paint,signPanels,signs} from '../web/metro/stations/finishes.js'
 import {arrivalBoards} from '../web/metro/stations/wayfinding.js'
 
 test('opposite island approaches have legible, correctly sided service boards',()=>{
@@ -21,6 +21,42 @@ test('opposite island approaches have legible, correctly sided service boards',(
     },diagram,20,z,forward)
     assert.deepEqual(seen.sort(),[diagram-2,diagram-1])
   }
+})
+
+test('static artwork paints once at full size for the first visible batch only',t=>{
+  let coarse=true
+  const before=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:coarse})})
+  t.after(()=>{
+    if(before)Object.defineProperty(globalThis,'matchMedia',before)
+    else Reflect.deleteProperty(globalThis,'matchMedia')
+  })
+  withStationCanvas(()=>{
+    const group=new Group(),draws:string[]=[]
+    const map=batchArtwork(1024,3072,()=>draws.push('shared'))
+    const version=map.version
+    const release=[0,1].map(x=>{
+      const batch=new Batch(p=>p,map)
+      batch.box(x,0,0,1,1,1,0xffffff)
+      return batch.finish(group)
+    })
+    const composite=paint(64,64,()=>draws.push('composite'))
+    assert.deepEqual(draws,['composite'])
+    for(const mesh of group.children.slice().reverse()){
+      Reflect.apply(mesh.onBeforeRender,mesh,[])
+      assert.deepEqual(draws,['composite','shared'])
+      assert.equal(map.version,version+1)
+      assert.equal(map.image.width,1024)
+      assert.equal(map.image.height,3072)
+    }
+    coarse=false
+    const desktop=batchArtwork(512,512,()=>draws.push('desktop'))
+    assert.deepEqual(draws,['composite','shared','desktop'])
+    for(const free of release)free()
+    map.dispose()
+    composite.dispose()
+    desktop.dispose()
+  })
 })
 
 test('touch startup paints each sign atlas once, on its first visible frame',t=>{
