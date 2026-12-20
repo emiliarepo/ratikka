@@ -1,4 +1,5 @@
 import {Group} from 'three'
+import type {StreetPortal} from '../access/street-portal.js'
 import {inclinedLift,inclineCarEnd} from '../access/inclined-lift.js'
 import {orientedLift} from '../access/lift-car.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
@@ -11,8 +12,8 @@ import {soukkaView} from './view.js'
 
 export function soukkaAccess(station:Station,quality:'light'|'high'){
   const plan=soukkaPlan(station)
-  const {west,east,long,M,V,A,B,C,run,flights,stairs,floors}=plan
-  const openings:SoukkaOpenings={west:[-5.1,4.7],east:[-5,3]}
+  const {west,east,long,M,V,A,B,C,run,flights,stairs,floors,doors,pavement}=plan
+  const openings:SoukkaOpenings={west:[-5.1,4.7],east:[-3,5]}
   const group=new Group(),finish=soukkaView(group,plan)
   const lifts:ReturnType<typeof orientedLift>[]=[]
   function addLift(axis:typeof west,u:number,v:number,levels:[number,number],destinations:[string,string],
@@ -25,7 +26,7 @@ export function soukkaAccess(station:Station,quality:'light'|'high'){
     group.add(car.group)
   }
   for(const v of [1.8,4])addLift(west,11.4,v,[V,M],['V · C','M · Metro'],[west.dx,west.dz],false)
-  for(const u of [9.3,11.5,13.7,15.9])addLift(east,u,0,[A,M],['A · Soukantori','M · Metro'],[east.dz,-east.dx],true)
+  for(const u of [9.3,11.5,13.7,15.9])addLift(east,u,0,[A,M],['A · Soukantori','M · Metro'],[east.dz,-east.dx],false)
   for(const u of [3.1,5.3])addLift(east,u,-10.7,[A,B],['A · Soukantori','B · Soukantie'],[-east.dz,east.dx],true)
   const inclines=[3.9,6.05].map(v=>{
     const car=inclinedLift({toe:long.world(inclineCarEnd,V,v),head:long.world(run-inclineCarEnd,C,v),
@@ -64,6 +65,7 @@ export function soukkaAccess(station:Station,quality:'light'|'high'){
     for(const {axis,floor} of floors){
       if(Math.abs(y-floor.y)<.15&&insideFloor(floor,...axis.local(x,z)))return floor.y
     }
+    return pavement(x,z,y)
   }
   function contains(p:Point){
     if(Math.abs(p[1]-M)<.15){
@@ -95,7 +97,7 @@ export function soukkaAccess(station:Station,quality:'light'|'high'){
       return a??b
     },
   }}
-  return {group,walk,openings,plan,
+  const room={group,walk,openings,plan,
     update(seconds:number){for(const bank of banks)bank.update(seconds)},
     dispose(){
       group.removeFromParent()
@@ -103,4 +105,26 @@ export function soukkaAccess(station:Station,quality:'light'|'high'){
       for(const item of [...lifts,...inclines,...banks])item.dispose()
       group.clear()
     }}
+
+  const streetSurface:StreetPortal['streetSurface']=(x,z,y)=>{
+    const h=pavement(x,z,y)
+    if(h!==undefined)return {x,y:h,z,blocked:false,kind:'metro-access'}
+  }
+  const streetMove:StreetPortal['streetMove']=(from,x,z)=>{
+    for(const {approach,halfWidth,point} of doors){
+      const [d,v]=approach.local(x,z)
+      if(Math.abs(from[1]-point[1])<.35&&Math.abs(d)<.3&&Math.abs(v)>halfWidth-.24&&Math.abs(v)<3)return false
+    }
+    return pavement(x,z,from[1])
+  }
+  function portals(surfaceKey:string):StreetPortal[]{
+    return doors.map(({label,entrance,streetName,point,approach,halfWidth,at,length})=>{
+      const outward=Math.atan2(approach.dx,-approach.dz)
+      return {station:station.id,label,entrance,streetName,surfaceKey,roomName:'Soukka',group,
+        contact:walk.contact,contains,update:room.update,dispose:room.dispose,streetSurface,streetMove,
+        threshold:{point,outward,halfWidth},streetStart:at(length),streetStartBearing:outward+Math.PI,
+        terrainCut:()=>''}
+    })
+  }
+  return {...room,portals}
 }
