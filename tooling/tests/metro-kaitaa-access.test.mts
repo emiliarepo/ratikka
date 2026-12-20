@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
+import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
 import {kaitaaAccess} from '../web/metro/kaitaa/access.js'
 import {cars,hall,platform} from '../web/metro/kaitaa/plan.js'
@@ -25,7 +26,16 @@ for(const hz of [15,60])test('Kaitaa A and both boarding sides at '+hz+' Hz',()=
   room.update(0)
   scene.updateMatrixWorld(true)
   const ray=new Raycaster()
-  const [x,y,z]=world(39.6,hall,-12)
+  const door=room.portal('kaitaa-test')
+  const streets=new StreetPortals([door],new Set([station.id]),new Set([door.surfaceKey]))
+  const [x,y,z]=door.streetStart!
+  assert.ok(Math.hypot(x+14132.846,z-2162.292)<.01)
+  assert.ok(Math.abs(streets.surface(x,z,y)!.y-y)<1e-6)
+  assert.equal(streets.surface(x,z,platform),undefined)
+  const [a,,b]=door.threshold.point
+  assert.ok(Math.hypot(a+14137.661,b-2164.509)<.01)
+  assert.equal(door.contact,contact)
+  let inside=false
   const p={x,y,z,bearing:0,pitch:0},at=():Point=>[p.x,p.y,p.z]
   let ticks=0
   function clear(){
@@ -37,13 +47,28 @@ for(const hz of [15,60])test('Kaitaa A and both boarding sides at '+hz+' Hz',()=
     }
   }
   function move(x:number,z:number){
-    const q=stationStep(contact,p,x,z)
+    const from=at()
+    const street=inside?undefined:streets.pavement(from,x,z)
+    const q=inside?stationStep(contact,p,x,z):typeof street==='number'?[x,street,z]:undefined
     assert.ok(q,JSON.stringify({p,x,z}))
     ;[p.x,p.y,p.z]=q
-    if(++ticks%Math.ceil(hz/4)===0)clear()
+    const hit=streets.crossing(from,p,!inside,station.id)
+    if(hit){
+      assert.equal(hit,door)
+      inside=!inside
+    }
+    if(++ticks%Math.ceil(hz/4)===0){
+      clear()
+      if(!inside||hit){
+        ray.set(new Vector3(p.x,p.y+1.6,p.z),new Vector3(0,-1,0))
+        ray.far=1.62
+        const ground=ray.intersectObject(scene,true)[0]
+        assert.ok(ground&&Math.abs(ground.distance-1.6)<.02)
+      }
+    }
   }
-  function walk(u:number,v:number){
-    const [x,,z]=world(u,0,v)
+  function walk(u:number,v:number){walkTo(world(u,0,v))}
+  function walkTo([x,,z]:Point){
     const n=Math.ceil(Math.hypot(x-p.x,z-p.z)*hz/1.65)
     for(let i=n;i>0;i--)move(p.x+(x-p.x)/i,p.z+(z-p.z)/i)
     clear()
@@ -85,6 +110,13 @@ for(const hz of [15,60])test('Kaitaa A and both boarding sides at '+hz+' Hz',()=
     assert.equal(stationStep(contact,{...p,x:world(12.3,hall,v)[0],z:world(12.3,hall,v)[2]},x,z),undefined,
       'a car waiting at M leaves its upper landing shut')
   }
+  for(const l of [-2,2]){
+    const [a,,b]=room.streetPoint(.04,l)
+    assert.equal(streets.pavement(room.streetPoint(.14,l),a,b),false)
+    assert.equal(contact.floor(room.streetPoint(-.14,l),a,b),undefined)
+  }
+  walkTo(room.streetPoint(-.6))
+  assert.ok(inside)
   walk(35,-12)
   walk(31.94,-5.25)
   walk(30,-.05)
@@ -104,8 +136,11 @@ for(const hz of [15,60])test('Kaitaa A and both boarding sides at '+hz+' Hz',()=
     walk(31.94,-5.25)
   }
   walk(35,-12)
-  walk(39.6,-12)
-  assert.equal(p.y,hall)
+  walkTo(room.streetPoint(-.6))
+  assert.ok(inside)
+  walkTo(door.streetStart!)
+  assert.equal(inside,false)
+  assert.ok(Math.abs(p.y-y)<1e-6)
   const blocked=(u:number,y:number,v:number)=>{
     const [x,,z]=world(u,y,v)
     assert.equal(contact.floor(world(u-.1,y,v),x,z),undefined)

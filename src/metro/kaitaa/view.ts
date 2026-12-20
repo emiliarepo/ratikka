@@ -4,7 +4,7 @@ import {signPanels} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {exitBoard,hallStrip,liftPair,stationName} from '../stations/wayfinding.js'
 import {suspendedClock} from '../west/clock.js'
-import {bank,floors,hall,lower,platform,readers,upper} from './plan.js'
+import {apronEnd,apronHeight,apronWidth,entrance,halfWidth,bank,floors,hall,lower,platform,readers,upper} from './plan.js'
 
 const roof=4.19,dark=0x25282c,steel=0x969da0,light=0xfffaeb,concrete=0xd4cfc5
 
@@ -35,7 +35,7 @@ export function kaitaaView(quality:'light'|'high'){
       if(open.includes(i))continue
       const j=(i+1)%plan.length
       const [x,,z]=at(i),[u,,v]=at(j)
-      const glazed=y===hall&&(i===2||i===3||i===4)
+      const glazed=y===hall&&(i===2||i===3||i===5||i===6)
       const count=Math.ceil(Math.hypot(u-x,v-z)/(glazed?1.55:2.4))
       const p=(n:number,h:number):Point=>[x+(u-x)*n/count,y+h,z+(v-z)*n/count]
       for(let n=0;n<count;n++){
@@ -95,6 +95,26 @@ export function kaitaaView(quality:'light'|'high'){
       if(i%3===0)solid.box(a,height(a)+roof-.12,centre+s*1.55,.105,.04,.105,light)
     }
   }
+  // The head and the canopy span the opening. No sill or glass at foot level.
+  function door(d:number,l:number,h:number):Point{
+    const [u,v]=entrance(d,l)
+    return [u,hall+h,v]
+  }
+  {
+    const [u,v]=entrance(0,-halfWidth)
+    solid.box(u,hall,v,.105,roof,.105,dark)
+  }
+  solid.quad(door(0,-halfWidth,2.55),door(0,halfWidth,2.55),
+    door(0,halfWidth,roof),door(0,-halfWidth,roof),dark)
+  for(const [a,b] of [[0,5.305],[5.305,apronEnd]]){
+    const edge=(d:number,l:number)=>door(d,l,apronHeight(d)-hall)
+    solid.quad(edge(a,-apronWidth),edge(a,apronWidth),edge(b,apronWidth),edge(b,-apronWidth),0x999995)
+  }
+  glass.quad(door(0,-3,3.37),door(0,3,3.37),door(2.4,3,3.37),door(2.4,-3,3.37),0x7698ac)
+  for(let l=-3;l<=3;l++){
+    solid.quad(door(0,l,3.24),door(2.4,l,3.24),door(2.4,l,3.37),door(0,l,3.37),dark)
+  }
+  solid.quad(door(2.4,-3,3.24),door(2.4,3,3.24),door(2.4,3,3.37),door(2.4,-3,3.37),dark)
   // Street hall. Glazed inner doors flank the clear approach to the split.
   for(const v of [-14.85,-13.6,-10.25,-8.8]){
     solid.box(36,hall,v,.14,roof,.14,dark)
