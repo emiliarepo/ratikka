@@ -107,14 +107,51 @@ def check_tram_road_protocol(*, exempt_claimed_stopped_tram=True, bound=3) -> li
     return failures
 
 
+@dataclass(frozen=True)
+class Turn:
+    first: int = 2
+    limit: int = 10
+    opposed: bool = True
+    stopped: bool = True
+    shared: bool = True
+    rail_overlap: bool = True
+    crossing: bool = False
+    exit: int = 0
+
+    def reservation(self) -> int | None:
+        if self.crossing or self.exit or self.limit <= 2:
+            return None
+        if self.opposed and self.stopped and self.shared and self.rail_overlap and 0 < self.first <= self.limit:
+            return self.first
+        return None
+
+
+def check_shared_turn(*, protect=True, bound=3) -> list[dict]:
+    """The approach can occupy the turn if its grant reaches the first conflict."""
+    failures = []
+    for first in range(1, 9):
+        turn = Turn(first)
+        limit = (turn.reservation() if protect else None) or turn.limit
+        grant = max(0, limit - 2)
+        if grant >= first:
+            failures.append({'first': first, 'grant': grant, 'failure': 'turn obstructed'})
+            continue
+        failure = stalled_schedule({'tram': None, 'turn': 'tram', 'approach': 'turn'}, bound)
+        if failure:
+            failures.append({'first': first, **failure})
+    return failures
+
+
 def main() -> int:
     current = {
+        'shared_turn': check_shared_turn(),
         'ring': check_ring_protocol(),
         'three_way': check_three_way_exit_yield(),
         'cycle_release': check_mixed_wait_cycles(),
         'tram_road': check_tram_road_protocol(),
     }
     mutations = {
+        'unprotected_turn': check_shared_turn(protect=False),
         'ring_without_cycle_breaker': check_ring_protocol(break_cycles=False),
         'three_way_without_cycle_breaker': check_three_way_exit_yield(break_cycle=False),
         'exit_only_traversal': check_mixed_wait_cycles(exit_only=True),
