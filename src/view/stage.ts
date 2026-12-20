@@ -43,7 +43,7 @@ import {westRoomFit} from '../metro/access/native-west.js'
 import {sourceKalaStageFit} from '../metro/access/native-room-owners.js'
 import {releasedMetroFiles} from '../metro/east-access/release.js'
 import {expandedKalaFit,localKalaContinue} from '../metro/kalasatama/checkpoint.js'
-import {cityRevision,metroSource} from '../core/city-url.js'
+import {cityRevision,cityProducer} from '../core/city-url.js'
 import {localLauttisMallContinue} from '../metro/west/lauttasaari-b-checkpoint.js'
 import {localLauttisJointNative} from '../metro/west/lauttasaari-b-admission.js'
 import {nativeRoomCheckpointQuarantine as quarantineNativeRoomSaves} from '../metro/access/native-room-pilot-storage.js'
@@ -180,7 +180,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!response.ok)throw Error('Missing released city role '+name)
     return response.arrayBuffer()
   }
-  const releaseP=cityRevision&&metroSource?releasedMetroFiles(cityRevision,metroSource,getBytes).catch(error=>{
+  const releaseP=cityRevision&&cityProducer?releasedMetroFiles(cityRevision,cityProducer,getBytes).catch(error=>{
     metroUnavailable=true
     console.warn('Metro release unavailable',error)
     return undefined
@@ -240,7 +240,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // factory. No public factory is passed until the corridor is qualified.
   const continuous=new Set(exactManifest&&metro?.stations.length===16?metro.stations.map(s=>s.id):[])
   const qaFlags=new URLSearchParams(location.search)
-  const admission=nativeStreetAdmission(location,{revision:cityRevision,appSource:metroSource},
+  const admission=nativeStreetAdmission(location,{revision:cityRevision,appSource:cityProducer},
     nativeStreetPair(metro),publicStreet?.contract,metro?.stations??[])
   const west=qaFlags.get('west')
   const westernRide=admission.mode==='qa'&&(west==='matinkyla'||west==='kivenlahti')
@@ -294,7 +294,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       portals=new StreetPortals(bindNativeStreetDoors(available,candidates),continuous,surfaceKeys,
         new Set(available.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
         new Set(available.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
-      registerNativeStreetRenderers(portals,scene,metro,location,{revision:cityRevision,appSource:metroSource},publicStreet.contract,nativeRoomFailures)
+      registerNativeStreetRenderers(portals,scene,metro,location,{revision:cityRevision,appSource:cityProducer},publicStreet.contract,nativeRoomFailures)
       if(preparedStreet&&kuloRelease){
         const exactPortals=portals
         try{

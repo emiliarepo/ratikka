@@ -2,7 +2,7 @@ import {record} from '../../core/rc.js'
 
 const sha=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)
 // These are the reviewed compact world and clean operational archive. The
-// selected Pages revision must also bind the companion and actual app tree.
+// selected Pages revision must also bind the companion and its producer tree.
 export const releasedEast={
   manifest:'8e65766c25c7d3fd07bb1ece2af05d1f5ee5e4807c45da8d596291ed87e8ff9f',
   world:'4d3fd1b2576549639724812af4dadc281fbac3bc6c08afb336a3007ea33098d1',
@@ -32,7 +32,7 @@ async function seal(role:string,v:unknown){
 
 /** A checked compact inventory, not a simulator or operating authority. */
 export async function releasedMetroFiles(revision:string,appSource:string,load:(name:string)=>Promise<ArrayBuffer>){
-  insist(sha(revision)&&sha(appSource),'Invalid packaged Metro client identifiers')
+  insist(sha(revision)&&sha(appSource),'Invalid Metro city and producer identifiers')
   const inventoryBytes=await load('release.json')
   insist(inventoryBytes.byteLength<1_048_576&&await releaseHash(inventoryBytes)===revision,
     'Wrong immutable city release')
@@ -79,7 +79,7 @@ export async function verifyMetroCompanion(files:MetroReleaseFiles,bytes:ArrayBu
     c.appSourceSha256===files.appSource&&sha(c.reviewedInputsSha256)&&sha(c.evidenceSha256)&&
     record(c.checkedTiles)&&keySet(c.checkedTiles,guards)&&guards.every(k=>(c.checkedTiles as Record<string,unknown>)[k]===files.hashMap[k])&&
     record(c.sections)&&keySet(c.sections,roles)&&record(c.sectionSha256)&&keySet(c.sectionSha256,roles),
-    'Metro companion does not match this app and city')
+    'Metro companion does not match this producer and city')
   const {sections,sectionSha256}=c
   const verified=await Promise.all(roles.map(async k=>sha(sectionSha256[k])&&await seal(k+'-section',sections[k])===sectionSha256[k]))
   insist(verified.every(Boolean),'Metro companion section digest mismatch')

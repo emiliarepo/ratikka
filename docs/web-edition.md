@@ -6,6 +6,10 @@ GitHub Actions deploys the client, audio and Cloudflare Pages Function to the `r
 
 A Pages release is a **pair**: the checked-out app commit and the content digest in `deploy/city.sha256`. The client and data page take the same pin from their own packaged HTML, never from a mutable “current” manifest. Earlier commits without a pin and native/offline builds continue to use `/city/*`. All startup, map, download and streaming requests for a pinned build stay under `/city/r/<digest>/`. Unknown revisions and missing objects do not fall back to legacy files.
 
+Client-only merges leave both files in `deploy/` unchanged and deploy automatically. Both HTML pages identify the deployed Git commit in `ratikka-app` and its source tree in `ratikka-metro-source`. The source digest excludes the two release pins to avoid a circular dependency.
+
+The city has separate provenance. `ratikka-city` identifies the inventory. `ratikka-city-producer` identifies the source tree that produced the Metro companion. The browser and Pages preflight check that producer against the companion’s `core.appSourceSha256`. The current city came from commit `aeeddbe650c8fedeebba86375db040012278d9c4`. Its source digest matches the companion in geometry20. Earlier releases without a producer pin require the packaged tree itself to match.
+
 ## Prepare a complete city (local only)
 
 The published [Metro](metro.md) runs from Tapiola to Itäkeskus. Use the complete 16-station city and its matching Metro companion for release checks. The local `--metro koivusaari` compiler only builds the earlier ten-station section. Copying its `metro.rc` into a newer city breaks the pairing.
@@ -40,7 +44,9 @@ Each PUT uses `If-None-Match: *` and every object is read back and compared. The
 
 ## Promote and roll back
 
-1. Put the reviewed digest (one line, lowercase) in `deploy/city.sha256` in the **same commit as the release**. Never commit generated city files. A checked-out but uncommitted pin is deliberately ignored.
+For a new V2 city, use the reviewed producer checkout. Run `python3 scripts/sync_city_r2.py --prepared-v2 "$STAGE" --approval-receipt "$RECEIPT"` before adding `--upload "$REV"`. The stage contains `city/` and `release.json`. Both runs check the independent approval digest and the producer against HEAD. Detached candidate qualification also requires the publishing tree to match.
+
+1. Commit both pins together. Write the lowercase inventory digest to `deploy/city.sha256`. Write `<inventory digest> <producer digest>` on one line in `deploy/metro-release.sha256`. Use one space. Get the producer digest with `python3 -c 'from scripts.package_site import metro_source_digest; print(metro_source_digest("HEAD"))'`. Keep generated files out of Git. Packaging reads only committed pins.
 2. Run the exact client packaging and production-route preflight below from that commit. They do not publish. CI repeats these checks before invoking Wrangler. A missing completion marker, wrong digest, missing western tile, eight-stop metro, mixed service week or missing HRI layer blocks the deploy.
 3. Merge only the reviewed pair. CI checks the exact HTML app and city IDs, client loaders, OG card, pinned bundles and legacy tile access after deployment. Independently smoke-test cold and already-open clients, Drive/Ride in both directions and a late tile load on the canonical domain.
 4. To roll back, restore the previous Pages deployment or revert the **entire paired release**, then verify both HTML revision IDs and the old game. Keep both data revisions and the original `city/*` keys indefinitely for existing tabs. Do not roll back by changing R2 contents.

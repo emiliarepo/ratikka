@@ -509,3 +509,7 @@ The Matinkylä run reached a 102.8 GiB peak physical footprint before tile outpu
 ## 2026-12-20 — Kivenlahti offline rail
 
 Prepared the [five-stop extension](metro-kivenlahti-track.md) in both directions. Verified the terminal continuations, 240 door jambs and all six HSL patterns locally. The six focused tests passed with the pinned inputs. The Matinkylä rebuild matched the supplied JSON byte for byte. Platform levels come from the 2012 design and still need as-built confirmation. No selector change, city bake or public release.
+
+## 2026-12-20 — Automatic client deployments
+
+Separated the deployed client commit from the immutable city's producer so client-only merges can deploy automatically. The [web edition checks](web-edition.md) verify both identities. New V2 uploads still require the producer checkout and approval receipt. Local policy change only.
