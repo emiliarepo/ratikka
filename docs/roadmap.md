@@ -206,3 +206,5 @@ Open on an Sm5 cab powering out of Helsinki. Match cuts on closing doors, passin
 
 - **Complete the Metro.** Extend the current Tapiola to Itäkeskus corridor west to Kivenlahti and east to both Vuosaari and Mellunmäki. Check M1 and M2 service patterns, branch selection, turnbacks, street access and transfers in both directions. Verify the track profile and structures before opening each section.
 - **I/P Ring Rail Line.** Add both directions from Helsinki Central via Pasila, the airport and the two approaches through Tikkurila and Huopalahti. Start with track and platform coverage, timetable data and interchange walks. Check a full circuit each way, including the underground airport section. Keep the existing [parked trains](lahijuna.md) clear of active tracks.
+
+**Regional city coverage.** Bake both eastern Metro branches and the full Ring Rail alignment with a comfortable exploration margin. The regional preset targets at least 1.5 km beyond the tracks. Check the packed city and retain the previous bake. Keep I/P private until the complete loop is playable in both directions.

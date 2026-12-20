@@ -1012,3 +1012,13 @@ passed the geometry20 ride, transfer, road and street checks at 15 and
 60 Hz. The drive selector and Explore map agree. The transfer probe
 allows the doors to finish opening at H0403. Two cyclists approaching
 the Korppaanmäki bend now keep a stable order and pass without contact.
+
+### Regional source grid
+
+The [regional preset](sources.md#regional-metro-and-ring-rail-bake) covers 20,584 candidate tiles. The isolated terrain assembly filled all 780,337,152 padded raster pixels from municipal and national surveys. Run `python -m pytest -q tests/test_extent.py` to check bounds, source priority and changed-sheet rejection. This is a local source check. It does not establish packed city or public route availability.
+
+The local bake produced 18,298 cells and passed validation across 35,448 joins.
+The network and duty checks covered 18,827 weekly tram trips at 15 and 60 Hz.
+The isolated extras step exceeded the default Node heap. It completed with
+`NODE_OPTIONS=--max-old-space-size=12288`. Check the Vuosaari bridge over
+the omitted sea cell `47_-22` before accepting the Metro overlay.

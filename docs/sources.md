@@ -204,3 +204,19 @@ crossings. These are fitted rail heights. The photographs show
 [the length of its roof](https://commons.wikimedia.org/wiki/File:Oulunkyl%C3%A4_station.JPG)
 and Huopalahti's [timber supports](https://vaunut.org/kuva/288) and
 [platform ends](https://vaunut.org/kuva/161).
+
+### Regional Metro and Ring Rail bake
+
+For the complete I/P alignment and both Metro branches, use a separate writable
+copy of the Kivenlahti source cache and run `python sources/extent/build.py --regional`.
+Use `--offline` once the five additional sheets are cached. This preset includes
+the western survey. It retains 166 × 124 candidate cells at 192 m per cell,
+from (-100, -99) inclusive to (66, 25) exclusive. The outermost measured track
+points have at least 1.5 km to the boundary. The source raster includes another
+192 m on each side. Water-only cells can be omitted from the packed city.
+
+The [MML 2 m survey](https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L41/)
+adds L4134B, D and F for the northern loop. The [10 m survey](https://www.nic.funet.fi/index/geodata/mml/dem10m/2019/L4/L41/)
+adds L4141 and L4143 along the northern border. The assembler checks SHA-256
+pins in `REGIONAL_SHEETS` and applies coarse data before finer surveys.
+This changes terrain coverage only. Service and public release selection remain separate.

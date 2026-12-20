@@ -66,13 +66,27 @@ WEST_SHEET = 'metro/L4131E.tif'
 WEST_HASH = '4082e4803efcaa200a1ef31e754d3727c930ad4311de21c2ee9e2bd519c8fab9'
 
 
-def sheets(area, offline, *, cache=CACHE, kivenlahti=False):
+REGIONAL_TILES = (-100, -99, 66, 25)
+REGIONAL_SHEETS = {
+    'nls/L4141.tif': '58f2b6432c7d24320c1b03ae56d6ee56d01f1ddd806707787fb1544589cbd9a7',
+    'nls/L4143.tif': 'dbeea6ce4ca9bc08dfe58ff13399f99970fb1999dca3f0bb259977152f4596ec',
+    'extent/raw/L4134B.tif': '1b1d9c84240daf7c9909f3257d1b06fa1977bc525afcec292862be4889e842f0',
+    'extent/raw/L4134D.tif': '3deb1161bedba1bf61e4cc376e15c80fb4c53c639a89a34d3a58dbd88b82ecde',
+    'extent/raw/L4134F.tif': '0ed2529f290dcb87122bae3f7690ad9af3a70221af3ae8eea26fe6dc5fac2bef',
+}
+
+
+def sheets(area, offline, *, cache=CACHE, kivenlahti=False, regional=False):
     records = {name:dict(url=LAND[name],sha256=sha)
                for name,sha in PINS.items() if name.startswith('nls/')}
     for line in Path(__file__).with_name('sheets.sha256').read_text().splitlines():
         sha, filename = line.split()
         records['extent/raw/'+filename] = dict(url=MML+filename, sha256=sha)
-    if kivenlahti:
+    if regional:
+        for name, sha in REGIONAL_SHEETS.items():
+            base = MML.replace('dem2m/2008_latest', 'dem10m/2019') if name.startswith('nls/') else MML
+            records[name] = dict(url=base+Path(name).name, sha256=sha)
+    if kivenlahti or regional:
         records[WEST_SHEET] = dict(url=MML+Path(WEST_SHEET).name, sha256=WEST_HASH)
     selected = {}
     # Later surveys overwrite earlier ones. Only nls/*.tif is coarse.
@@ -81,7 +95,8 @@ def sheets(area, offline, *, cache=CACHE, kivenlahti=False):
         path = cache/name
         if name == WEST_SHEET:
             check(path, WEST_HASH)
-        if not path.exists() and name.startswith('extent/') and not offline:
+        download = name.startswith('extent/') or name in REGIONAL_SHEETS
+        if not path.exists() and download and not offline:
             path.parent.mkdir(exist_ok=True)
             tmp = path.with_suffix('.part')
             with urllib.request.urlopen(meta['url'], timeout=90) as response:
@@ -90,7 +105,7 @@ def sheets(area, offline, *, cache=CACHE, kivenlahti=False):
                 raise ValueError(name)
             tmp.write_bytes(data)
             check(tmp, meta['sha256']).replace(path)
-        if name.startswith('extent/'):
+        if download:
             check(path, meta['sha256'])
         with rasterio.open(path) as src:
             if area.intersects(sh.box(*transform_bounds(src.crs, 3879, *src.bounds))):
@@ -328,14 +343,14 @@ def vectors(area, city, tiles):
     write(OUT/'coverage.json',coverage(tiles,city,layers))
 
 
-def build(tiles, offline, *, kivenlahti=False):
+def build(tiles, offline, *, kivenlahti=False, regional=False):
     area = sh.box(*bounds(tiles)).buffer(T,join_style='mitre')
     city = sh.box(*KAARI_BOUNDS)
     if not area.covers(city):
         raise ValueError('Expansion must include the Kaari source extent')
     verify_base(CACHE,PINS)
     OUT.mkdir(exist_ok=True)
-    dem = sheets(area,offline,kivenlahti=kivenlahti)
+    dem = sheets(area,offline,kivenlahti=kivenlahti,regional=regional)
     (OUT/'manifest.json').unlink(missing_ok=True)
     counts = terrain(area,[CACHE/k for k in dem],BASE/'helsinki/raw/terrain.tif',HEL/'raw')
     print('Terrain pixels by source resolution',counts,flush=True)
@@ -353,9 +368,12 @@ def build(tiles, offline, *, kivenlahti=False):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--tiles',nargs=4,type=int,default=(-42,-39,39,13))
+    extent = parser.add_mutually_exclusive_group()
+    extent.add_argument('--tiles',nargs=4,type=int,default=(-42,-39,39,13))
+    extent.add_argument('--regional',action='store_true',help='cover both Metro branches and the complete Ring Rail loop')
     parser.add_argument('--offline',action='store_true')
     parser.add_argument('--kivenlahti',action='store_true',
                         help='include the pre-acquired 2 m sheet from sources.metro_ground')
     args = parser.parse_args()
-    build(args.tiles,args.offline,kivenlahti=args.kivenlahti)
+    build(REGIONAL_TILES if args.regional else args.tiles, args.offline,
+          kivenlahti=args.kivenlahti, regional=args.regional)
