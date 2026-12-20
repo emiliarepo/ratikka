@@ -115,3 +115,13 @@ export function westPassage(station:Station,label:WestExit):Layout{
   return {...westRoute(label),station,label,entrance:doors[label].id,hall:undefined,keila:undefined,
     aalto:undefined,harbour:undefined,lift:undefined}
 }
+
+// Clear spans at the hotel wall, continued through the outer frontage.
+export const westMouths={
+  D:{left:21.14,right:26.74,lip:113.93,end:118.27,grade:8.68,y:doors.D.door[1]},
+  E:{left:107.1,right:111.85,lip:11.48,end:9,grade:8.46,y:doors.E.door[1]},
+}
+export function westPlan(x:number,z:number):[number,number]{
+  const [a,,b]=westWorld([0,0,0])
+  return [-(x-a)*c+(z-b)*s,-(x-a)*s-(z-b)*c]
+}

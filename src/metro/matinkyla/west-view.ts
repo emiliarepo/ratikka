@@ -2,7 +2,7 @@ import {CanvasTexture,Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtil
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {hallStrip,liftPair} from '../stations/wayfinding.js'
-import {westBanks,westLevels,westLifts,westWorld} from './west.js'
+import {westBanks,westLevels,westLifts,westMouths,westWorld} from './west.js'
 
 type Plan=[number,number]
 const tiles=[0x243246,0x476879,0x839fa1,0x32465a,0x6a7285,0xa0ad7b,0x304559,0x517d88]
@@ -76,8 +76,22 @@ export function createMatinkylaWest(quality:'light'|'high'){
     wall(band(c,2.65),band(d,2.65),.23,0xd53529)
     wall(band(c,2.88),band(d,2.88),roof-2.88,0x303b45)
   }
-  apron([111.85,street,21.14],[111.85,street,26.74],[113.93,8.67147,26.74],[113.93,8.67147,21.14])
-  apron([107.1,street,15.47],[111.85,street,15.47],[111.85,8.50687,11.48],[107.1,8.50687,11.48])
+  const {D,E}=westMouths
+  apron([111.85,street,D.left],[111.85,street,D.right],[D.lip,D.y,D.right],[D.lip,D.y,D.left])
+  apron([E.left,street,15.47],[E.right,street,15.47],[E.right,E.y,E.lip],[E.left,E.y,E.lip])
+  // Line the cut through the outer building. Meet the packed street grade.
+  for(const mouth of [D,E]){
+    const {left,right,lip,end,y,grade}=mouth
+    const at=(d:number,w:number,h=y+2.65):Point=>mouth===D?[d,h,w]:[w,h,d]
+    batch.quad(at(lip,left,y),at(lip,right,y),at(end,right,grade),at(end,left,grade),0xb9b4ab)
+    wall(at(end,left,grade-.12),at(end,right,grade-.12),.12,0x948e87)
+    sign(at(end,(left+right)/2,y+3.01),mouth===D?Math.PI/2:Math.PI,right-left,mouth===D?'D':'E')
+    batch.quad(at(lip,left),at(lip,right),at(end,right),at(end,left),0xe5e2dc)
+    for(const w of [left,right]){
+      const a=at(lip,w),b=at(end,w)
+      wall([a[0],y-.25,a[2]],[b[0],y-.25,b[2]],2.90,0x35485c)
+    }
+  }
   sign([113.91,8.67147+3.01,23.94],-Math.PI/2,5.55,'D')
   sign([109.475,8.50687+2.96,11.50],0,4.7,'E')
   for(const [bank,pair] of westLifts.entries()){

@@ -552,7 +552,7 @@ On coarse pointers, Metro sign panels now paint at full resolution before their 
 
 ### Matinkylä west ticket hall
 
-The [D and E route module](metro-matinkyla-west.md) passed six checks on the expanded local map, including both walking directions at 15 and 60 Hz and the two outside walking points. The intermediate floor heights are estimates. Both approaches cross a packed building footprint. The hall still needs facade openings, lift controls and a complete walkthrough in the shared client before those entrances open.
+The [D and E route module](metro-matinkyla-west.md) passed six checks on the expanded local map, including both walking directions at 15 and 60 Hz and the two outside walking points. The intermediate floor heights are estimates. Both approaches cross a packed building footprint. A seventh check verifies the local facade openings, retained walls and upper landing clearances on both packed tiles. Lift controls and an integrated walkthrough remain open.
 
 ### Isolated terrain repairs beyond tram routes
 

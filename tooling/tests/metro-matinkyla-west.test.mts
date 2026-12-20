@@ -2,12 +2,15 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Raycaster,Vector3} from 'three'
+import {DoubleSide,Raycaster,Vector3} from 'three'
 import {Ground,hydrate} from '../web/core/spatial.js'
+import {buildingKit} from '../web/view/buildings.js'
+import {fitMatinkylaWestTile,matinkylaWestTerrainCut,westTerrainRects} from '../web/metro/matinkyla/west-openings.js'
 import {PassageWalk} from '../web/metro/passage/walk.js'
-import {westDoors,westPassage,westRoute} from '../web/metro/matinkyla/west.js'
+import {westDoors,westPassage,westRoute,westWorld,westPlan} from '../web/metro/matinkyla/west.js'
 import {createMatinkylaWest} from '../web/metro/matinkyla/west-view.js'
 
+const city=process.env.MATINKYLA_CITY
 const station={id:'2000106',fi:'Matinkylä',sv:'Mattby',platform:[],entrances:westDoors.map(d=>d.entrance)}
 for(const {point,entrance} of westDoors){
   const {label}=point
@@ -53,7 +56,6 @@ for(const {point,entrance} of westDoors){
     }
     view.dispose()
   })
-  const city=process.env.MATINKYLA_CITY
   test(label+' packed outdoor walking threshold',{skip:!city},()=>{
     const read=(file:string)=>JSON.parse(gunzipSync(readFileSync(city+'/'+file)).toString())
     const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),read('paths.rc'))
@@ -69,3 +71,77 @@ for(const {point,entrance} of westDoors){
     assert.ok(ground.move(p,-dx,-dz))
   })
 }
+
+test('Matinkylä packed hotel and frontage keep the jambs, corner and upper walls',{skip:!city},async()=>{
+  const read=(file:string)=>JSON.parse(gunzipSync(readFileSync(city+'/'+file)).toString())
+  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),read('paths.rc'))
+  const kit=buildingKit({})
+  const tiles=['-61_5','-61_6'].map(key=>hydrate(read('tiles/'+key+'.rc')))
+  const fitted=await Promise.all(tiles.map(fitMatinkylaWestTile))
+  for(const [i,tile] of fitted.entries()){
+    assert.equal(tile.h,tiles[i].h)
+    assert.ok(matinkylaWestTerrainCut(tile.x,tile.z,192))
+    ground.tiles.set(tile.key,tile)
+  }
+  assert.equal(matinkylaWestTerrainCut(0,0,192),'')
+  const meshes=(set:typeof tiles)=>set.map(tile=>{
+    const mesh=kit.build(tile,new Set())
+    assert.ok(mesh)
+    mesh.material.side=DoubleSide
+    return mesh
+  })
+  const before=meshes(tiles),after=meshes(fitted)
+  for(const {point:{label}} of westDoors){
+    const path=westRoute(label)
+    const at=(d:number,offset:number,h:number)=>{
+      const p=path.sample(d,offset)
+      return new Vector3(p.x,p.y+h,p.z)
+    }
+    const end=path.legs[0].run+1
+    for(const offset of [-.9,0,.9]){
+      const p=path.sample(0,offset),limit=path.flights[0].s-.5
+      for(const inbound of [true,false]){
+        for(let i=1;i<=100;i++){
+          const d=limit*(inbound?i:100-i)/100
+          const next=path.sample(d,offset)
+          assert.ok(ground.move(p,next.x-p.x,next.z-p.z),JSON.stringify({label,offset,d}))
+          assert.ok(Math.abs(next.y-p.y)<.12)
+        }
+      }
+    }
+    for(const pair of [undefined,[0,0],[1,1]] as const){
+      const route=westRoute(label,pair)
+      for(let d=0;d<route.length;d+=.1){
+        const {x,y,z}=route.sample(d)
+        if(y<3.8)break
+        const grade=ground.surface(x,z).y
+        if(grade<y-.1||grade>y+3.65)continue
+        const [u,v]=westPlan(x,z)
+        if(u>118.27||v<9)continue
+        assert.ok(grade>7.5&&grade<9.5)
+        assert.ok(westTerrainRects.some(([a,b,c,e])=>u>=a&&u<=b&&v>=c&&v<=e),JSON.stringify({label,d,u,v,grade}))
+      }
+    }
+    for(const offset of [-3.4,-1.25,0,1.25,3.4])for(const h of [.15,1.6,2.2,3.1]){
+      const a=at(0,offset,h),b=at(end,offset,h)
+      for(const [start,finish] of [[a,b],[b,a]]){
+        const ray=new Raycaster(start,finish.clone().sub(start).normalize(),0,start.distanceTo(finish))
+        for(const [i,mesh] of before.entries()){
+          const old=ray.intersectObject(mesh)
+          assert.ok(old.length,JSON.stringify({label,offset,h,i}))
+          const hits=ray.intersectObject(after[i])
+          if(Math.abs(offset)<2&&h<3)assert.equal(hits.length,0)
+          else assert.ok(hits.length&&Math.abs(hits[0].distance-old[0].distance)<.002)
+        }
+      }
+    }
+    for(const side of [-3.4,3.4]){
+      const p=path.sample(0,side),q=path.sample(end,side)
+      assert.equal(ground.move(p,q.x-p.x,q.z-p.z),false)
+    }
+  }
+  for(const [u,v] of [[113,16],[116,15],[115,30],[104,10]]){
+    const [x,,z]=westWorld([u,0,v])
+    assert.ok(ground.surface(x,z).blocked)
+  }
+})
