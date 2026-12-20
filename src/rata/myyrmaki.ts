@@ -53,7 +53,9 @@ export function myyrmaki(d:Myyrmaki,m:Batch,root:Group){
       m.axis(flight,edge*.94,h/2,(start+end)/2,.18,h,end-start,concrete)
       m.axis(flight,edge*.837,2.1,(start+end)/2,.035,.15,end-start,steel)
     }
-    m.axis(flight,0,h/2,-1.62,2.05,h,.14,concrete)
+    // The lift opens onto the same transverse landing on both levels.
+    m.axis(flight,0,platform+1.34,1.47,1.98,2.68,.12,steel)
+    const liftDoor=(bx-p.x)*p.tx+(bz-p.z)*p.tz
     m.axis(flight,0,h/2,run+1.18,2.05,h,.14,concrete)
     m.axis(flight,0,h-.19,run/2,.2,.1,run,light)
     m.axis(flight,0,.03,0,1.82,.12,3,concrete)
@@ -61,10 +63,16 @@ export function myyrmaki(d:Myyrmaki,m:Batch,root:Group){
     m.axis(p,-side*(r-1.45),platform-.13,door,3.2,.25,2.13,concrete)
     for(let i=0;i<18;i++){
       const s=l*((i+.5)/9-1)
-      if(Math.abs(s-door)<1.9)continue
+      if(Math.abs(s-door)<1.9||Math.abs(s-liftDoor)<1.9)continue
       m.axis(p,-side*r,platform+1.48,s,.1,3.16,wing.length/18,glass)
       m.axis(p,-side*(r+.09),platform+1.5,s-l/18,.12,3.18,.1,steel)
       m.axis(p,-side*(r+.06),platform+2.55,s,.05,.22,l/10,light)
+    }
+    for(let j=0;j<28;j++){
+      const s=(j-13.5)*wing.length/28
+      if(Math.abs(s-door)<1.9||Math.abs(s-liftDoor)<1.9)continue
+      for(let k=0;k<4;k++)m.axis(p,-side*(r+.07),platform+.16+k*.26,s,.055,.25,wing.length/28-.01,
+        [0x205070,0x12a6ad,0xd18c52,0x27477a,0x86b99b][(j+Math.floor(2*Math.sin(j*.6+k)) + 5)%5])
     }
     const span=roof.length/2,w=roof.width/2
     for(const end of [-1,1]){

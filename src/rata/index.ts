@@ -2,6 +2,7 @@ import type {Sky} from '../view/weather.js'
 import {puistola} from './puistola.js'
 import {joinIslands,mainLine,sandIsland,sandPaving} from './main-line.js'
 import {stationLifts} from './station-lifts.js'
+import {westVantaa} from './west-vantaa.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
 import {dixi,dixiData,type Dixi} from './dixi.js'
 import {airportTunnel,type AirportTunnel} from './airport.js'
@@ -395,10 +396,13 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const cave=data.rockStation&&malminkartano(data.rockStation,station,root)
   const covers=data.kivisto&&kivisto(data.kivisto,station,root)
   const mouths=data.airportTunnel&&airportTunnel(data.airportTunnel,root,structures)
+  const original=stationLifts(root,[...(concourse?.lifts??[]),...eastern.lifts],data.lift&&railLift(data.lift))
+  const car=westVantaa(new Set(data.islands.flatMap(i=>i.ids)),data.myyrmaki,station,root,level,original)
+  for(const id of car.roofs){roofs.add(id);shells.add(id)}
+  barriers.push(...car.barriers)
   const terrainCut=(x?:number,z?:number,size?:number)=>
-    (cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.(x,z,size)??'')+eastern.cut(x,z,size)
+    car.cut(x,z,size)+(cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.(x,z,size)??'')+eastern.cut(x,z,size)
   if(cave)barriers.push(cave.blocked)
-  const car=stationLifts(root,[...(concourse?.lifts??[]),...eastern.lifts],data.lift&&railLift(data.lift))
   const links=data.access?.slice().sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
   const hallBelow=data.myyrmaki?.hall
   const walk=crossing(data.footbridge,bridge)
@@ -481,6 +485,6 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     gravel.dispose()
     mat.dispose()
   }
-  return {group:root,update,surface,dispose,shells,roofs,terrainCut:cave||covers||mouths||eastern.roofs.length?terrainCut:undefined,lift:car.lift,contact:car.contact,
+  return {group:root,update,surface,dispose,shells,roofs,terrainCut:car.roofs.length||cave||covers||mouths||eastern.roofs.length?terrainCut:undefined,lift:car.lift,contact:car.contact,
     advanceStreetLifts:car.advanceStreetLifts,canSave:car.canSave}
 }
