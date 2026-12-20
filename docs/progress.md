@@ -915,3 +915,7 @@ The drive selector and Explore map retain the weekday calendar.
 The [Saturday journeys](viikonloppu.md#weekend-journeys) passed at
 15 and 60 Hz on geometry20. The same vehicle continued between 1T and
 5T in both directions. The selector and map retain the weekend calendar.
+
+### Local M1 journeys to Vuosaari
+
+The [eastern M1 branch](metro-vuosaari.md) uses dated trips from Itäkeskus through Puotila and Rastila to Vuosaari. The local client covers eight entrances and return boarding at 15 and 60 Hz. The station notes record the HSL diagrams and transfer bays. Through service in the shared selector, full street connections, surveyed levels and the west lift count at Rastila still need verification.
