@@ -132,8 +132,8 @@ building, lift and current condition of the passages need further work.
   I on 2. See [field photos, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_08_Kannelm%C3%A4ki.pdf?sequence=9#page=5).
   The earlier photos cannot establish that the bridge has reopened.
 
-Only boarding surfaces and approach tracks are modelled in this
-increment. Neither station has verified street access or furnishings.
+For Pukinmäki access, see the northern Helsinki checks below. Kannelmäki
+still needs a street walk and a furnishing survey.
 
 ### Malmi and Malminkartano
 
@@ -141,7 +141,7 @@ The August 2022 Malmi map shows tracks 3 and 4 on the same island
 between two concourses. The central lift and stairs connect to the
 shopping centre crossing. The southern crossing has its own stairs
 and lift. See [field photos, appendix 16](https://www.doria.fi/bitstream/handle/10024/186064/Liite_16_Malmi.pdf?sequence=17#page=5).
-These access structures and buildings still need modelling.
+The local bridge and lift checks below cover both ends of Malmi.
 
 The August 2025 Malminkartano map places 1 on the west, 2 on the
 east, with access at both ends. The 232 m rock cut uses the mean
@@ -356,3 +356,38 @@ The onward pavement and bus connections still need checking.
 The February 2026 HSL plan above and the [station survey, pages 5 and 12](https://www.doria.fi/bitstream/handle/10024/186064/Liite_05_Ilmala.pdf?sequence=6) show the platform shelter and shared lift. The two street levels open toward the northwest, with tracks 3–4 on the opposite side in this model. Door orientation, the lower landing bypass and stair structures are estimates. The southeast footbridge uses the mapped ends of way 1443966365 with fitted heights. The two adjacent embankments are still angular.
 
 Run `python -m qa.main_line_access CITY` against the unified regional fixture. At Ilmala the test walks both bridge arms, the lower passage and Hakamäentie stairs both ways, then rides all three levels at 15 and 60 Hz. In the top cabin check that L offers Raiteet 3–4 alongside the street destination and that the prompt disappears during travel. These tests stop at the crossing ends.
+
+
+### Northern Helsinki passenger checks, 21 December 2026
+
+Fetched all four diagrams again from the [HSL directory](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat).
+Their SHA-256 values match the table above. The station frames use the two
+packed platform outlines, with entrances measured against the regional OSM
+extract and heights checked against the local terrain. Roof profiles, colours,
+stair widths, bridge levels and finishes are estimates. Photos informed the
+geometry only. No photo textures ship.
+
+- Käpylä has separate Panuntie cars n4575441973 and n4575441972 and
+  southwest stairs w26504263 on track 3. The packed station buildings are
+  b755109 and b768947. Compare the [platform view](https://upload.wikimedia.org/wikipedia/commons/5/51/Train_arrived_to_K%C3%A4pyl%C3%A4_railway_station_in_K%C3%A4pyl%C3%A4%2C_Helsinki%2C_Finland%2C_2022_May.jpg) and
+  [opposite face](https://mediani.fi/media/product-images/6/MTV_Kolmiodraama_Kpyl_vko_10_diginytt-4.jpg).
+- Oulunkylä retains the northeast tram connection and adds the southwest
+  descent w30490642 to w19835389. Compare the [roof edge](https://upload.wikimedia.org/wikipedia/commons/b/b9/Oulunkyl%C3%A4_station.JPG)
+  and [underside](https://mediani.fi/media/product-images/6/Resurs_Bank_Oulunkyl_vk_13_diginytt-4.1200x800.jpg).
+- Pukinmäki has the Eskolantie lift n3273641432 and stairs w286249352,
+  the Kehä I stairs w233093256 and the southern flight w53016506.
+  Compare the [platform columns](https://mediani.fi/media/product-images/6/MTV_Suurmestari_Pukinmki_vko_11_diginytt-1.1200x800.jpg) and [bridge profile](https://upload.wikimedia.org/wikipedia/commons/6/6d/Pukinm%C3%A4ki_station.jpg).
+- Malmi has the southern crossing w34939391, stairs w25701122, a pair
+  of platform lifts at the north hall and exits toward both shopping centres.
+  Compare the [shelter](https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/Malmi_railway_station_in_February.jpg/1280px-Malmi_railway_station_in_February.jpg), [bridge](https://images.ctfassets.net/gshi3wijcp49/2uLkHj36E8QOjKQawuaizA/8df70abf131e95b19329d3cb30bc579b/malmi-station-header.jpg) and
+  [hall approach](https://stplattaprod.blob.core.windows.net/liikenneprod/styles/3_2_m/azure/malmi_21_019__1200x800.jpg?h=10d202d3&itok=oPBNNZol). The two outer shopping centre lifts stand at
+  the bridge thresholds because the packed malls have solid interiors.
+  The paired platform cars are spaced farther apart to separate their controls.
+  The escalator is a fixed flight. Mall interiors, full roadside connections
+  and exact facade and handrail clearances remain unverified.
+
+Run `python -m qa.north_main_access PATH_TO_FIXED` with the combined city.
+Each service uses its own train door, walks a route out and back, and reboards.
+Separate walks check the other exits and both directions of each car at
+15 and 60 Hz. The tests do not certify every route from the surrounding
+street network or a step-free transfer between every pair of stops.

@@ -1239,3 +1239,24 @@ cover scheduled I and P alighting and boarding, escalators and lifts at
 40 lift rides and 48 belt checks. Recheck the pavilion and hall joins and
 the estimated dimensions against field evidence. No activation, city bake
 or public release.
+
+
+## 2026-12-21 · Northern Helsinki commuter walks, local branch
+
+The owner requested train-to-street journeys on I and P at Käpylä,
+Oulunkylä, Pukinmäki and Malmi. The local client adds station roofs,
+seating, signs, stairs, underpasses, bridge decks and nine through lifts.
+Oulunkylä retains its existing tenth lift and tram 15 connection.
+
+Run `python -m qa.north_main_access PATH_TO_FIXED` against the combined
+regional city. All eight door-to-exit return walks reached the expected
+height and reboarded. The ten cars travelled both ways at 15 and 60 Hz.
+Both line 12 directions passed drive and ride starts at both rates in
+WebGL 2. Both rail services reached tram stops H0726 and H0727 and returned.
+The close views exposed two solid Käpylä shells and open terrain beside
+Oulunkylä’s ramp. The client now replaces the city registry shells and
+lines the ramp with retaining walls.
+
+See [station evidence and limits](ring-stations.md#northern-helsinki-passenger-checks-21-december-2026).
+Malmi uses bridge entrances in place of mall interiors and fixed steps
+for the escalator. The public edition and city data have not changed.

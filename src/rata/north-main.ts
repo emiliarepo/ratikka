@@ -70,6 +70,13 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
       }
     }
   }
+  function well(p:LinePose,r:number,width:number,a:number,b:number,floor:number,top:number){
+    for(const side of [-1,1]){
+      const x=r+side*width/2
+      m.axis(p,x,(top+floor)/2,(a+b)/2,.22,top-floor,b-a,0xb7b9b3)
+      m.axis(p,x,top+.02,(a+b)/2,.28,.13,b-a,steel)
+    }
+  }
   function canopy(p:LinePose,name:string,sv:string,r:number,a:number,b:number,y:number,slope:number,w:number,colour:number,tracks:string[]){
     const n=Math.round((b-a)/7),half=w/2
     const at=(s:number)=>y+s*slope
@@ -100,20 +107,29 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
   }
   if(ids.has('w26504264')){
     const p=kapyla
-    roofs.push('bw608624283','bw608624287','bw1556186592')
+    roofs.push('b755109','b768947','bw1556186592')
     canopy(p,'Käpylä','Kottby',-10.7,-47,42,27.12,.0015,4.7,blue,['3'])
     canopy(p,'Käpylä','Kottby',6.55,-47,42,27.12,.0015,4.3,blue,['4'])
     route(p,'Panuntie',5,0,[-50,33.3,130],[-6,34.2,123],[14,34.2,120],[40,33.9,116])
     route(p,'w26504262',2.55,45,[-8,27.24,121],[-8,34.2,135])
     route(p,'Panuntie 3',2.8,0,[-8,34.2,135],[-5.4,34.2,135])
-    route(p,'w32960270',2.3,44,[9,27.25,105],[9,34.2,120])
+    route(p,'w32960270',2.3,44,[9,27.25,105],[9,34.2,118.3])
     for(const [r,s,track,id] of [[-5.4,142.2,3,4575441973],[14,140.4,4,4575441972]]){
       const base=track===3?-5.7:10
       route(p,'Raide '+track,2.2,0,[base,27.24,115],[r,27.26,s-1])
-      route(p,'Panuntie '+track,3,0,[r,34.2,120],[r,34.2,s+3],[r-3,34.2,s+3],[r-3,34.2,119])
+      route(p,'Panuntie '+track,2.4,0,[r,34.2,120],[r,34.2,s-1.4])
+      route(p,'Hissi '+track,2.4,0,[r,34.2,s+1],[r,34.2,s+3],[r+3,34.2,s+3],[r+3,34.2,119])
+      for(const d of [-1,1]){
+        if(d<0&&track===3)continue
+        const edge=r+1.5+d*2.7
+        m.axis(p,edge,34.72,(s+124)/2,.12,1.05,s-116,blue)
+        m.axis(p,edge,35.28,(s+124)/2,.16,.09,s-116,steel)
+      }
       car(p,'n'+id,r,s,1,34.2,27.26,'Käpylä · Kottby',['Panuntie','Raide '+track])
-      cover(p,r-1.5,120,s+4,34.2,6.6,blue)
+      cover(p,r+1.5,120,s+4,34.2,6.6,blue)
     }
+    platformBoard(root,m,p,-8,36.94,134,'↑','Panuntie','Panuvägen')
+    for(const d of [-1,1])m.axis(p,-8+d,37.54,134,.06,.65,.06,blue)
     route(p,'w26504263',3,48,[-7.5,26.94,-123],[-6.2,34,-147.7])
     route(p,'Lisäpuistonpolku',4,0,[-46,31,-147.7],[-6.2,34,-147.7],[24,33.1,-147.7])
     cover(p,-7,-150,-124,34,4.4,blue)
@@ -125,14 +141,27 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     canopy(p,'Oulunkylä','Åggelby',-.15,-49,60,22.34,-.0018,7.8,0x768684,['3','4'])
     route(p,'w30490642',3.65,0,[-.2,22.45,-58],[-.2,18.2,-115])
     cuts.push({p,r:-.2,s:-86.5,w:3.7,l:57})
+    well(p,-.2,3.8,-112.5,-58,17.8,22.58)
+    m.axis(p,-.2,22.28,-101.25,3.95,.32,22.5,steel)
+    m.axis(p,-.2,22.08,-101.25,.18,.07,22.5,0xfff5cd)
     for(const d of [-1,1])for(const h of [.52,1.02])
       m.beam(xyz(p,-.2+d*1.78,22.45+h,-58),xyz(p,-.2+d*1.78,18.2+h,-113),.08,.08,steel)
     underpass(p,'w19835389',-115,18.2,-33,22)
+    m.axis(p,.25,19.86,-117.52,5.55,3.54,.22,cream)
+    platformBoard(root,m,p,-.2,20.23,-117.34,'↔','Ulos','Ut')
+    m.axis(p,.25,21.67,-115,5.55,.29,5.3,steel)
   }
   if(ids.has('w25701834')){
     const p=pukin
     roofs.push('bw1556192016')
     canopy(p,'Pukinmäki','Bocksbacka',.6,-92,93,15.9,.0055,5.25,0x82a69a,['3','4'])
+    well(p,.8,2.64,-91.5,-82.8,8.1,15.46)
+    well(p,1.2,2.73,6.1,25.2,7.5,16.04)
+    well(p,.2,4.87,94,104.5,9.85,16.4)
+    m.axis(p,1.2,12.25,9.5,2.85,.35,7.2,steel)
+    m.axis(p,1.2,12.04,9.5,.18,.07,6.9,0xfff5cd)
+    m.axis(p,1.2,14.12,12.95,2.7,3.8,.22,cream)
+    platformBoard(root,m,p,1.2,13.4,13.12,'↓','Kehä I','Ring I')
     route(p,'w53016506',2.5,49,[.8,15.45,-82.8],[.8,8.35,-94])
     underpass(p,'Savela',-94,8.35,-27,8)
     route(p,'w969258813',4,0,[8,8.35,-94],[21,10,-87])
@@ -162,34 +191,49 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     cover(p,-2,-81,-69,26,7,green)
     route(p,'w58650377',2.3,53,[1.9,18.25,60],[1.9,26,92.2])
     route(p,'w462333761',1.5,53,[0,18.25,60],[0,26,92.2])
-    route(p,'Asemasilta',7,0,[-54,26,80.2],[53,26,80.2])
-    route(p,'Asemahalli',6.5,0,[-2.8,26,80.2],[-2.8,26,104])
+    route(p,'Ylä-Malmi',7,0,[-54,26,80.2],[-1,26,80.2])
+    route(p,'Ala-Malmi',7,0,[3.2,26,80.2],[51,26,80.2])
+    route(p,'Malmin Nova',3.3,0,[4.9,26,80.2],[4.9,26,92.2],[2.3,26,92.2])
+    route(p,'Asemahalli',3.45,0,[-2.8,26,80.2],[-2.8,26,99.9])
     route(p,'Hissiaula',4,0,[-3.4,26,92.2],[2.3,26,92.2])
     for(const [r,id] of [[-2.3,4577379410],[2.3,4577379409]]){
       car(p,'n'+id,r,101.5,-1,26,18.25,'Malmi · Malm',['Malmin Nova','Raiteet 3–4'])
       route(p,'Hissi '+id,2.4,0,[r,26,92.2],[r,26,100.5])
     }
     route(p,'Pohjoispää',2.7,0,[-3.7,18.25,59],[-3.7,18.25,104],[2.3,18.25,104])
-    cover(p,-.6,63,106,26,10,green)
+    cover(p,.65,63,106,26,12,green)
     for(const [r,y] of [[-32.5,17.4],[15.4,16.4]]){
-      route(p,'Portaat '+r,3,56,[r,26,80.2],[r,y,96])
+      route(p,'Portaat '+r,3,56,[r,26,83.5],[r,y,96])
       route(p,'Aukio '+r,4,0,[r,y,96],[r,y,103],[r+4,y,103],[r+4,y,92])
     }
-    for(const [r,s,y,id] of [[-74.3,75.3,18,4577379400],[74.5,78.2,16.6,4577379396]]){
-      const edge=r<0?-54:53
-      route(p,'Silta '+id,4,0,[edge,26,80.2],[r,26,s-3],[r,26,s-1])
-      route(p,'Tori '+id,4,0,[r,y,s+1],[r,y,s+9])
-      car(p,'n'+id,r,s,-1,26,y,'Malmi · Malm',['Asemasilta',r<0?'Ylä-Malmi':'Ala-Malmi'])
+    // The packed malls have solid interiors. Place their public lifts at the bridge thresholds.
+    for(const [r,y,id] of [[-48,17.65,4577379400],[46,16.55,4577379396]]){
+      route(p,'Silta '+id,3,0,[r,26,83.5],[r,26,85])
+      route(p,'Tori '+id,4,0,[r,y,87],[r,y,101])
+      platformBoard(root,m,p,r,28.38,84.43,'↕',r<0?'Ylä-Malmi':'Ala-Malmi',r<0?'Övre Malm':'Nedre Malm')
+      car(p,'n'+id,r,86,-1,26,y,'Malmi · Malm',['Asemasilta',r<0?'Ylä-Malmi':'Ala-Malmi'])
     }
     car(p,'n12589924677',-3.7,-124.2,1,26,17.7,'Malmi · Malm',['Kirkonkyläntie','Malmin asematie'])
     route(p,'w1360067969',2.5,0,[-.8,26,-121],[-3.7,26,-121],[-3.7,26,-123.2])
     route(p,'w1360067968',2.5,0,[-3.7,17.7,-125.2],[-3.7,17.7,-131])
-    for(const [a,b] of [[-54,-6],[5,53]]){
+    for(const [a,b] of [[-54,-6],[5,51]]){
       m.axis(p,(a+b)/2,29.8,80.2,b-a,.35,7.7,cream)
       for(const d of [-1,1]){
-        m.axis(p,(a+b)/2,26.5,80.2+d*3.55,b-a,1,.2,cream)
-        for(let r=a;r<b;r+=2.8)m.axis(p,r,28,80.2+d*3.55,.14,3.65,.16,green)
+        const stair=a<0?-32.5:15.4
+        const lift=a<0?-48:46
+        const [first,last]=[Math.min(stair,lift),Math.max(stair,lift)]
+        const spans=d<0?[[a,b]]:[[a,first-1.6],[first+1.6,last-1.6],[last+1.6,b]]
+        for(const [left,right] of spans)m.axis(p,(left+right)/2,26.5,80.2+d*3.55,right-left,1,.2,cream)
+        for(let r=a;r<b;r+=2.8)if(d<0||Math.min(Math.abs(r-stair),Math.abs(r-lift))>1.55)m.axis(p,r,28,80.2+d*3.55,.14,3.65,.16,green)
       }
+    }
+    for(const side of [-1,1]){
+      const r=side<0?-5.1:6.4
+      for(const [a,b] of [[63,76.6],[84,106]]){
+        m.axis(p,r,26.5,(a+b)/2,.22,1,b-a,cream)
+        for(let s=a;s<b;s+=2.5)m.axis(p,r,27.8,s,.15,3.6,.15,green)
+      }
+      m.axis(p,r,29.52,84.5,.28,.35,43,green)
     }
     for(const s of [-44,-12,24,49])for(const side of [-1,1])
       platformBoard(root,m,p,side*1.72,21.14,s,side<0?'3':'4','Malmi','Malm')
