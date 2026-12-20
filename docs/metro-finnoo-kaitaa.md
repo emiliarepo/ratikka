@@ -12,6 +12,8 @@ The [Finnoo access plan](metro-finnoo-access.md) traces the two Meritie floors a
 
 ## Kaitaa / Kaitans
 
+The [Kaitaa access plan](metro-kaitaa-access.md) traces entrance A to both platform edges through the northeast end. The southwest entrance is reserved for future use.
+
 [HSL, 14 August 2023](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/kaitaa_865x1180_14.08.2023.pdf) shows the direct lift and escalator connection from the eastern end to Kaitaantie A. [Länsimetro](https://www.lansimetro.fi/asemat/kaitaa/) lists Iivisniemenkallio as a reservation. The August 2022 views show [A outside](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kaitaan-siskaynti-970X545.jpg), [the hall railing](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kaitaa-sisatilat-970X545.jpg), [paired screens](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kaitaa-asemalaituri-970X545.jpg) and [angled lights and seating](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kaitaan-asemalaituri-970X545.jpg). Compare [PES’s train-side view](https://www.pesark.com/assets/images/art/Finnoo-and-Kaitaa-metro-stations_02.jpg). Branching strokes on warm panels suggest Antti Tanttu’s *Juurtuminen* on both sides.
 
 ## Fit checks

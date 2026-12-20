@@ -1,0 +1,36 @@
+# Kaitaa / Kaitans access plan
+
+Start with the [HSL asemakartta dated 14 August 2023](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/kaitaa_865x1180_14.08.2023.pdf), linked by [Länsimetro](https://www.lansimetro.fi/asemat/kaitaa/). North points left and slightly up in the perspective. Use the lower street plan for orientation. Only **A, Kaitaantie 14** is public. Iivisniemenkallio at Hannuskallio 5 remains a reservation. Leave the southwest end closed. Recheck [HSL](https://reittiopas.hsl.fi/terminaalit/HSL%3A2000108?locale=fi) before fitting the street.
+
+## Walk and step-free route
+
+Coordinates below are rounded local metres (east, south) from the extent OSM extract and the compiled island. HSL supplies the floor names and connections. OSM layer −1 alone cannot identify a landing.
+
+- **1**. Approach the northeast corner of building [989146920](https://www.openstreetmap.org/way/989146920) from Kaitaantie. Enter [A](https://www.openstreetmap.org/node/10130123192) at (−14138, 2165), pass the glazed vestibule and continue south to the split at (−14139, 2175). Keep the WC on the street floor. This is the ticket hall. No intermediate public concourse or separate fixed passenger stair appears on the map.
+- **Lifts**. Follow the southwest branch to nodes 10130123188 and 10130123191 near (−14152, 2192). Each connects 1 directly to M. Keep distinct stops even at identical plan coordinates. From M follow 1107073740 or the feeder 1107073737 into that walk, southwest through the end partition to node 10130123172. Preserve a clear route independent of the bank.
+- **Escalators**. The other branch leads to the heads near (−14138, 2183). Ways 1107073741 and 1107073742 descend southwest to (−14159, 2206) and (−14161, 2205) respectively. Short walks 1107073738 and 1107073739 join the crosswalk. Two mapped traces establish the bank axis. Lane count and running directions remain open.
+- **M**. Crosswalk 1107073736 runs northwest to southeast inside the northeast end of the island. Its first node 10130123176 serves E0016 / 2441604 toward Soukka and Kivenlahti. Its last node 10130123175 serves E0015 / 2441603 toward Finnoo and Helsinki. Reverse either route to A.
+
+In [the existing hall](../src/metro/stations/finnoo-kaitaa.ts), Kaitaa's screen sits at local longitudinal coordinate `length`. Its compiled end midpoint is (−14157.30, 2201.69). The lift stops lie beyond this plane while the bank feet lie just inside. Fit a lower lobby beyond the screen and reconcile the bank with the partition before opening either passage. Keep the [existing platform](metro-finnoo-kaitaa.md) and tracks fixed. The [−14.70 m design level](metro-kivenlahti-track.md) is provisional. No surveyed N2000 thresholds, landing heights, lift door faces, shaft centres, slopes, clear widths or screen openings were established.
+
+## Photo checks
+
+Dates below follow [operator album metadata](https://www.flickr.com/photos/lansimetro/albums/72177720307592137/). The [architects’ gallery](https://www.pesark.com/finnoo_and_kaitaa_metro_stations.html) covers two stations. Keep Finnoo's lift photos separate.
+
+| Space | Views to reproduce |
+| --- | --- |
+| A outside | 10 Nov 2022 [approach](https://www.flickr.com/photos/lansimetro/52516395714/), [corner](https://www.flickr.com/photos/lansimetro/52516606920/), [cycle shelter](https://www.flickr.com/photos/lansimetro/52516675928/) and [along canopy](https://www.flickr.com/photos/lansimetro/52516606855/). Compare [elevated view](https://www.pesark.com/assets/images/art/Finnoo-and-Kaitaa-metro-stations_05.jpg) and 19 Dec 2023 [canopy underside](https://www.flickr.com/photos/lansimetro/53408004478/). |
+| Hall | 10 Nov 2022 [looking out](https://www.flickr.com/photos/lansimetro/52515653402/), 19 Dec 2023 [glazing and rails](https://www.flickr.com/photos/lansimetro/53406901247/) and 11 Mar 2025 [clock and display recess](https://www.flickr.com/photos/lansimetro/54381128902/). |
+| Bank | 5 Oct 2023 [upper landing](https://www.flickr.com/photos/lansimetro/53238255770/), [incline](https://www.flickr.com/photos/lansimetro/53238063603/), [platform reveal](https://www.flickr.com/photos/lansimetro/53236899487/), 19 Dec 2023 [reverse up the shaft](https://www.flickr.com/photos/lansimetro/53408004418/) and 8 Jun 2026 [lower approach beside train](https://www.flickr.com/photos/lansimetro/55321864060/). |
+| Island | 10 Nov 2022 [A sign](https://www.flickr.com/photos/lansimetro/52515653132/), 19 Dec 2023 [train and benches](https://www.flickr.com/photos/lansimetro/53408155249/) and [wall and ceiling](https://www.flickr.com/photos/lansimetro/53408258490/), [PES longitudinal view](https://www.pesark.com/assets/images/art/Finnoo-and-Kaitaa-metro-stations_02.jpg). |
+
+Still obtain close reverse views of both lift landings, the reserved end, both tunnel mouths and cab views. Before activation walk both routes to each side and back, check for collisions at the screen, and inspect ceiling joins from both driving directions. No client or city changes in this plan.
+
+## Offline check
+
+Run from the repository root with the extent extract and supplement available. The test isolates each vertical link and checks that walking alone cannot cross floors.
+
+```sh
+python -m compiler.metro_kaitaa_access .local/sources/extent/osm/Helsinki.osm.pbf /tmp/kivenlahti21.json
+METRO_LOCAL=.local python -m pytest -q tests/test_metro_kaitaa_access.py
+```
