@@ -58,13 +58,19 @@ export function createNiittykumpuAccess(quality:'light'|'high'){
   for(const [z,end,y,letter,side] of [[-8,-11.56,4.19306,'A',-1],[40,43.38,4.31,'C',1]] as const){
     const a:Point=[17.6,street,z],b:Point=[24.4,street,z],d:Point=[17.6,y,end],e:Point=[24.4,y,end]
     batch.quad(a,b,e,d,0x777878)
-    batch.box(21,y-.07,end+side*.175,4.3,.07,.35,0x8c9495)
+    batch.box(21,y-.07,end+side*.175,4.3,.092,.35,0x8c9495)
     const up=([x,h,v]:Point):Point=>[x,h+roof,v]
     batch.quad(up(a),up(b),up(e),up(d),0xcecdca)
     wall(a,d,roof,0x404c57)
     wall(b,e,roof,0x404c57)
     batch.box(21,y+2.55,end,6.8,roof-2.55,.14,0x293740)
-    for(const x of [18.78,23.22])batch.box(x,y,end,.14,2.55,.18,0x74818b)
+    // Line the inside of the packed facade, including the angled corner beside C.
+    for(const k of [-1,1]){
+      batch.box(21+k*2.22,y-.02,end,.14,2.57,.28,0x74818b)
+      batch.box(21+k*2.79,y-.06,end-side*.10,1.22,2.62,.05,0x354752)
+      for(const h of [.22,1.08,1.18])batch.box(21+k*2.84,y+h,end-side*.15,1.1,.035,.04,0xb7bdba)
+    }
+    sign([21,y+3.12,end+side*.16],side>0?0:Math.PI,4.28,letter)
     sign([21,y+3,end-side*.09],side>0?Math.PI:0,6.4,letter)
   }
   // Recessed circular fittings in the transfer hall and intermediate passage.

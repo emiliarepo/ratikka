@@ -2,12 +2,16 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Raycaster,Vector3} from 'three'
+import {DoubleSide,Raycaster,Vector3} from 'three'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {PassageWalk} from '../web/metro/passage/walk.js'
-import {niittykumpuDoors,niittykumpuPassage,niittykumpuRoute} from '../web/metro/niittykumpu/access.js'
+import {niittykumpuDoors,niittykumpuPassage,niittykumpuRoute,world} from '../web/metro/niittykumpu/access.js'
+import {buildingKit} from '../web/view/buildings.js'
+import {occupied} from '../web/core/walls.js'
+import {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuTerrainRects} from '../web/metro/niittykumpu/openings.js'
 import {createNiittykumpuAccess} from '../web/metro/niittykumpu/access-view.js'
 
+const city=process.env.MATINKYLA_CITY
 const station={id:'2000105',fi:'Niittykumpu',sv:'Ängskulla',platform:[],entrances:niittykumpuDoors.map(d=>d.entrance)}
 for(const {point,entrance} of niittykumpuDoors){
   const {label}=point
@@ -74,7 +78,6 @@ for(const {point,entrance} of niittykumpuDoors){
     }
     view.dispose()
   })
-  const city=process.env.MATINKYLA_CITY
   test(label+' packed outdoor walking threshold',{skip:!city},()=>{
     const read=(file:string)=>JSON.parse(gunzipSync(readFileSync(city+'/'+file)).toString())
     const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),read('paths.rc'))
@@ -90,3 +93,66 @@ for(const {point,entrance} of niittykumpuDoors){
     assert.ok(ground.move(p,-dx,-dz))
   })
 }
+
+test('Niitty mall openings preserve the lintels, neighbouring walls and packed grades',{skip:!city},async()=>{
+  const read=(file:string)=>JSON.parse(gunzipSync(readFileSync(city+'/'+file)).toString())
+  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),read('paths.rc'))
+  const kit=buildingKit({})
+  const tiles=['-53_-1','-54_-1','-53_0','-54_0'].map(key=>hydrate(read('tiles/'+key+'.rc')))
+  const fitted=await Promise.all(tiles.map(fitNiittykumpuTile))
+  for(const [i,tile] of fitted.entries()){
+    ground.tiles.set(tile.key,tile)
+    assert.equal(tile.h,tiles[i].h)
+    assert.equal(Boolean(niittykumpuTerrainCut(tile.x,tile.z,192)),i===0)
+    for(const {entrance:{x,z}} of niittykumpuDoors){
+      assert.ok(occupied(tiles[i],x,z))
+      assert.equal(occupied(tile,x,z),false)
+    }
+  }
+  const [before,after]=[tiles[0],fitted[0]].map(tile=>{
+    const mesh=kit.build(tile,new Set())
+    assert.ok(mesh)
+    mesh.material.side=DoubleSide
+    return mesh
+  })
+  for(const {point:{label},entrance} of niittykumpuDoors){
+    const path=niittykumpuRoute(label)
+    const limit=path.flights[0].s-.5
+    for(const offset of [-1.25,0,1.25]){
+      const p=path.sample(0,offset)
+      for(const inbound of [true,false])for(let i=1;i<=400;i++){
+        const d=limit*(inbound?i:400-i)/400,next=path.sample(d,offset)
+        assert.ok(ground.move(p,next.x-p.x,next.z-p.z),JSON.stringify({label,offset,d}))
+        assert.ok(Math.abs(next.y-p.y)<.13)
+      }
+    }
+    const v=label==='A'?-11.56:43.38
+    for(const u of [18.5,19,19.2,21,22.8,23,23.5]){
+      const start=world([u,v-1],entrance.y),end=world([u,v+1],entrance.y)
+      const outside=label==='A'?start:end,inside=label==='A'?end:start
+      const p=ground.surface(outside[0],outside[2])
+      assert.equal(ground.move(p,inside[0]-p.x,inside[2]-p.z),u>=19.2&&u<=22.8)
+      for(const h of [.12,1.6,2.4,2.8])for(const sign of [-1,1]){
+        const a=new Vector3(...world([u,v-sign],entrance.y+h))
+        const b=new Vector3(...world([u,v+sign],entrance.y+h))
+        const ray=new Raycaster(a,b.sub(a).normalize(),0,2)
+        const old=ray.intersectObject(before),hits=ray.intersectObject(after)
+        assert.ok(old.length)
+        if(u>=19&&u<=23&&h<2.55)assert.equal(hits.length,0)
+        else assert.ok(hits.length&&Math.abs(hits[0].distance-old[0].distance)<.002)
+      }
+    }
+    for(const pair of [undefined,[0,0],[1,1]] as const){
+      const route=niittykumpuRoute(label,pair)
+      const [x0,,z0]=world([0,0],0),[x1,,z1]=world([1,0],0)
+      for(let d=route.breaks[1];d<route.length;d+=.1){
+        const {x,y,z}=route.sample(d)
+        if(y<0)break
+        const u=(x-x0)*(x1-x0)+(z-z0)*(z1-z0),v=(z-z0)*(x1-x0)-(x-x0)*(z1-z0)
+        const grade=ground.surface(x,z).y
+        assert.ok(grade>3.5&&grade<5)
+        assert.ok(niittykumpuTerrainRects.some(([a,b,c,e])=>u>=a&&u<=b&&v>=c&&v<=e))
+      }
+    }
+  }
+})

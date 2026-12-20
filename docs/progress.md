@@ -570,6 +570,10 @@ Connected the western island end to two working lifts, three escalators and the 
 
 On Metal-backed Chromium, 15 and 60 Hz input replays stepped off westbound, crossed each street threshold both ways, rode one lift down and the other up, and boarded eastbound in the saloon. The separate through-service check retained one M1 from Tapiola to Matinkylä. No bake, public activation or deployment. The model still needs independent landing measurements, plaza and façade work, and reverse cab inspections.
 
+### Niittykumpu mall openings · local only
+
+Fitted A and C to the [Niitty mall](metro-niittykumpu-access.md#local-mall-openings) in matin-fixed21. The packed checks passed for all four collision copies, both street approaches and the neighbouring wall faces. SwiftShader views exposed a gap at C and sea across the upper bank. Rechecked both after lining the jambs and masking the sea. The shared stage and journeys remain unchanged. B still lacks an underpass grade.
+
 ### Matinkylä D/E · expanded loopback only
 
 Connected the western island screen, three banks, both lift pairs and the two fitted street approaches to the local through service. The [D/E replay](metro-matinkyla-west.md#walk-the-local-de-link) passed at 15 and 60 Hz input steps in Chromium on Apple M1 Max Metal. Each run alighted westbound, crossed both doors into Explore and back, rode all four cars and boarded an eastbound train in the saloon. The Urheilupuisto A/B replay also passed at 60 Hz.
