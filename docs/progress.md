@@ -669,3 +669,12 @@ Herttoniemi A and B blocked all twelve walks, while C1 and C2 passed all
 twelve. All six fitted western street handoffs cleared collision checks,
 but the three new stations still need packed entrances. The candidate uses
 a separate archived trunk and cannot be published as a city release.
+
+### Herttoniemi on the compact candidate
+
+Repeat the staging command with `--fit-hertsi` and a new output directory.
+Use the resulting digest in the same audit. Only `city/tiles/24_-15.rc`
+changed among 4,759 hashed files. All 24 Herttoniemi walks passed, including
+the twelve previously blocked at A/B. The original command still reproduces
+the closed shell. The overall audit still exits 1 for other open checks.
+This verifies collision and packed geometry. A visual replay remains open.

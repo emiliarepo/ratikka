@@ -70,3 +70,10 @@ test('offline Matinkylä fixture separates exact guard failures from raw wall hi
   assert.ok(report.westernThresholds.every(e=>!e.fitted.collision))
   assert.deepEqual(report.missingPackedEntrances,['2000106','2000105','2000104'])
 })
+
+const fitted=process.env.MATINKYLA_HERTSI_CANDIDATE
+test('staged Herttoniemi openings clear all walks without changing other compacted features',{skip:!fitted},async()=>{
+  const report=await audit(process.env.METRO_LOCAL??'.local',fitted!,process.env.MATINKYLA_HERTSI_SHA256!)
+  assert.deepEqual(report.hertsi.map(e=>e.after.filter(p=>p.blockedAt===null).length),[6,6,6,6])
+  assert.deepEqual(report.entrances.filter(e=>!e.before.collision&&e.after.collision),[])
+})
