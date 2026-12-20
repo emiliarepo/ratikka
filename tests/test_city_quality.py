@@ -1,4 +1,4 @@
-from base64 import b64encode
+from base64 import b64decode, b64encode
 from copy import deepcopy
 import numpy as np
 import pytest
@@ -7,7 +7,7 @@ import shapely as sh
 from qa.city_quality import compare, failures, signature
 from qa.perustus import bottom, PackedCity
 from qa.support_audit import assess, survey
-from tests.test_perustus_audit import adjacent
+from tests.test_perustus_audit import adjacent, encoded, tile
 
 
 def test_audit_covers_remote_tiles_but_skips_replaced_shells(tmp_path):
@@ -143,3 +143,59 @@ def test_threshold_and_identity_guards(tmp_path):
     ident = signature(tmp_path,keys)
     (tmp_path/'tiles/-1_0.rc').write_bytes(b'changed')
     assert signature(tmp_path,keys)!=ident
+
+
+def test_support_delta_separates_new_wall_coverage_from_regrading(tmp_path):
+    from qa.support_delta import investigate, load
+
+    old, new = tmp_path/'old', tmp_path/'new'
+    for root in (old,new):
+        adjacent(root)
+        for name in ('paths.rc','horizon.rc'):
+            (root/name).touch()
+    cities = [PackedCity(root) for root in (old,new)]
+    network = (('15-1',),sh.STRtree([sh.LineString([(0,1),(0,12)])]))
+
+    def report(city):
+        return dict(snapshot(),foundations=survey(city,network),
+                    geometrySHA256=signature(city.path,sorted(city.keys)))
+
+    baseline = report(cities[0])
+    assert investigate(cities,[baseline,report(cities[1])])==[]
+    assert load(old,baseline).path==old
+    # Lower the western neighbour, leaving the owning tile unchanged.
+    west = cities[1].tile('-1_0')[1].copy()
+    west[:,:-1] -= 15
+    tile(new,-1,0,west,material=0)
+    cities[1] = PackedCity(new)
+    with pytest.raises(ValueError,match='does not match'):
+        load(new,baseline)
+    row, = investigate(cities,[baseline,report(cities[1])])
+    assert row['before']==row['after']
+    assert row['after']['groundCm'][0]-row['after']['groundCm'][1]==15
+    assert row['oldAuditedFootDistanceCm']==0
+
+    # Restore the neighbour and move the surveyed wall west by one metre.
+    adjacent(new)
+    buildings,h,_,factor = PackedCity(new).tile('0_0')
+    tri = np.frombuffer(b64decode(buildings[0]['tri']),'<i2').reshape(-1,3).copy()
+    tri[:,0] -= 100
+    buildings[0]['tri'] = encoded(tri)
+    tile(new,0,0,h,buildings,factor=factor,material=2)
+    cities[1] = PackedCity(new)
+    row, = investigate(cities,[baseline,report(cities[1])])
+    assert row['oldAuditedFootDistanceCm']==100
+    for side in ('before','after'):
+        a,b = row[side]['maxGapCm']
+        assert a==b
+    assert row['before']['maxGapCm'][0]<row['after']['maxGapCm'][0]
+
+
+def test_tilted_foot_is_diagnostic_only_and_respects_visual_cuts():
+    tri = np.array([[[0,400,0],[100,400,0],[0,900,100]]],'<i2')
+    shell = dict(id='b1',base=4,tri=encoded(tri))
+    origin = np.zeros(3)
+    assert not len(bottom(shell,origin,rendered=True)[0])
+    assert len(bottom(shell,origin,rendered=True,max_normal_y=1)[0])==1
+    shell['cuts'] = [[0]]
+    assert not len(bottom(shell,origin,rendered=True,max_normal_y=1)[0])

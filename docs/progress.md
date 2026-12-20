@@ -526,6 +526,12 @@ The [local terrain check](metro-matinkyla-track.md#ride-locally) ran on Metal-ba
 
 The first extras run wrote the pedestrian network to the checkout's scratch cache because the walker compiler followed a directory symlink. Stage a copy of the compiler so its default output stays in the temporary tree. Run `.venv/bin/python -m pytest -q tests/test_isolated_extras.py` to check cache isolation on both failure and success.
 
+### Comparing foundation gaps
+
+Run `python -m qa.support_delta OLD_CITY OLD_REPORT NEW_CITY NEW_REPORT` with the two [city quality reports](city-quality.md). The replay samples both terrains under each version of the walls. It rejects a report from a different map.
+
+Of the 14 new or larger gaps on shared tiles, eight had different surveyed wall edges and four had higher extrusion bases. Terrain alone explained two increases, 0.63 cm at `bw110001929` and 1.88 cm at `bw322040223`. At Urho Kekkosen katu 2 the finer survey exposed an 11 cm gap over unchanged ground. The replay does not establish whether the wall or ground needs correction.
+
 ### Offline Metro neighbourhoods
 
 Run `python -m qa.metro_neighbourhoods CITY --supplement /tmp/matinkyla21.json --west-access /tmp/west-access.json --trunk .local/geometry20/metro.rc` after generating the [western door inventory](metro-west-access.md). Without the inventory, the supplement supplies only platform centres. The audit reads all tiles from CITY. Reference entrances never count as installed. Check `tileCoverageComplete` for the requested rings and `withoutEntrancePoints` for stations checked only at the platform.
