@@ -1,6 +1,7 @@
-"""OSM heavy rail between Helsinki's terminal and the north end of Pasila."""
+"""OSM heavy rail through Pasila and surveyed multi-level crossings."""
 import numpy as np
 import shapely as sh
+from shapely.ops import substring
 from scipy.spatial import cKDTree
 
 from . import yard, pasilansilta as ps
@@ -182,6 +183,74 @@ def platforms(city):
             yield dict(ids=keys,points=np.column_stack((x,h,z)).round(3).tolist())
 
 
+def intermediate(ways, land, pair):
+    """Fit a common railway bed from both banks under a pair of road beams."""
+    from .crossings import grade as deck_grade, traversable, vector
+    from .layout import main_surface
+
+    area = pair[0].poly.union(pair[1].poly)
+    # Include split spans whose end falls just outside the upper outline.
+    nearby = ways.near(area, 20)
+    rails = [w for w in nearby if w.get('railway') == 'rail']
+    bridges = [w for w in rails if w.get('layer') == '1' and traversable(w)]
+    runs = list(sh.get_parts(sh.line_merge(sh.MultiLineString([w.g for w in bridges]))))
+    if len(runs) < 2 or not all(g.intersects(area) for g in runs):
+        return
+    u = vector(runs[0])
+    v = np.array([-u[1], u[0]])
+    roads = sh.union_all([w.g for w in nearby
+                          if w.get('highway') in ('secondary', 'tertiary')
+                          and w.get('layer', '0') == '0' and main_surface(w)])
+    tracks, banks, lower = [], [], []
+    for run in runs:
+        crossing = run.intersection(roads)
+        if crossing.geom_type != 'Point' or crossing.is_empty or abs(vector(run)@u) < .99:
+            return
+        lower.append(land.at(crossing.x, crossing.y))
+        # MML follows the street through the gap and rounds off the banks.
+        # Sample 12–14 m back along connected track, past that transition.
+        approaches = []
+        for tip in run.boundary.geoms:
+            links = [w.g for w in rails if main_surface(w) and w.g.boundary.intersects(tip)]
+            if len(links) != 1 or links[0].length < 14:
+                return
+            line = links[0] if links[0].coords[0] == tip.coords[0] else sh.reverse(links[0])
+            approaches.append(substring(line, 0, 14))
+        path = sh.line_merge(sh.MultiLineString([*approaches, run]))
+        if path.geom_type != 'LineString':
+            return
+        if (np.array(path.coords[-1])-path.coords[0])@u < 0:
+            path = sh.reverse(path)
+        coords = sh.get_coordinates(path)
+        if np.ptp(coords@v) > 1 or np.any(np.diff(coords@u) <= 0):
+            return
+        samples = sh.get_coordinates(sh.line_interpolate_point(path, [0,1,2,-1,-2,path.length]))
+        banks.append(np.median(land.height(samples).reshape(2,3), axis=1))
+        tracks.append((next(w.id for w in bridges if run.covers(w.g)), path))
+
+    xy = sh.get_coordinates([path for _,path in tracks])
+    a,b = (xy@u).min(), (xy@u).max()
+    left,right = (xy@v).min()-3, (xy@v).max()+3
+    h0,h1 = np.median(banks,axis=0)
+    if (not np.isfinite(banks).all() or not np.isfinite(lower).all()
+            or right-left > 40 or np.max(abs(np.array(banks)-[h0,h1])) > .8
+            or abs(h1-h0) > .02*(b-a) or min(h0,h1)-max(lower) < 5.5
+            or min(deck_grade(p.axis,xy).min() for p in pair)-max(h0,h1) < 7):
+        return
+
+    def points(coords, offset):
+        y = h0+(coords@u-a)*(h1-h0)/(b-a)+offset
+        return np.column_stack((coords[:,0],y,coords[:,1])).round(3).tolist()
+
+    # Match the existing mainline ballast and slab offsets. Keep the terrain
+    # and pedestrian blockers at street level entirely independent of this span.
+    rim = np.array([[a,left],[b,left],[b,right],[a,right],[a,left]]) @ np.array([u,v])
+    span = dict(id=tracks[0][0], points=points(rim,.385-.36), direction=u.tolist(),
+                road=min(lower), thickness=1.04)
+    lines = [dict(id=key,points=points(sh.get_coordinates(path),.385)) for key,path in tracks]
+    return span, lines
+
+
 def prepare(city):
     city.rata,city.rata_blocks,city.rata_outline = None,[],None
     if not getattr(city,'pasila',None):
@@ -209,6 +278,13 @@ def prepare(city):
     foot = np.array(city.ways.by_id['w122872053'].g.coords)
     deck = np.column_stack((foot[:,0],np.interp(foot[:,0],[-457.097,-385.456],
                                                [14.86,15.57]),foot[:,1]))
+    beams = getattr(city.land, 'dry_bridges', [])
+    for pair in zip(beams[::2], beams[1::2]):
+        model = intermediate(city.ways, city.land, pair)
+        if model:
+            span, tracks = model
+            spans.append(span)
+            lines.extend(tracks)
     city.rata = dict(lines=lines,spans=spans,portals=list(portals(lines)),
                      points=list(switches(lines)),islands=islands,
                      footbridge=deck.round(3).tolist())
