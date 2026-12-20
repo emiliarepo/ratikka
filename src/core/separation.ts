@@ -58,6 +58,7 @@ export interface DrivingCab {
 
 // Vehicle centres on a directed route, in metres.
 export const spacing=39
+export const trainSpacing=80
 export function distance(a: Car,b: Car){
   return a.key===b.key?b.s-a.s:Infinity
 }
@@ -123,12 +124,12 @@ export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'
   return Number.isFinite(room)?direction*room:Infinity
 }
 
-function clearance(car: Car,others: readonly Car[],project: Projection,direction=1){
+function clearance(car: Car,others: readonly Car[],project: Projection,direction=1,gap=spacing){
   let room=Infinity
   for(const other of others){
     if(other===car)continue
     const d=project(car,other,direction)*direction
-    if(d>=0)room=Math.min(room,d-spacing)
+    if(d>=0)room=Math.min(room,d-gap)
   }
   return Math.max(0,room)
 }
@@ -160,7 +161,7 @@ function observeWait<K extends object|string>(
 export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: readonly Car[],project: Projection=distance,roadRoom?:RoadRoom,stock?:Stock){
   const dir=cab.direction,v=Math.abs(cab.speed)
   const car={key:cab.route.key,s:cab.s,speed:cab.speed,flip:cab.flip,uid:'own',stock}
-  const rail=clearance(car,traffic,project,dir)
+  const rail=clearance(car,traffic,project,dir,stock==='sm5'?trainSpacing:spacing)
   const road=roadRoom?.(car,dir)??Infinity
   const move=(input.power??0)>0&&!input.brake&&!input.emergency&&!cab.open&&!cab.doors&&!cab.interlock
   const demand=move&&road<=2&&rail>road&&rail>.05
@@ -224,7 +225,7 @@ function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,li
     if(!other||other.uid===e.uid)return false
     if(turnbackOccupied(table,other,e))return true
     const s=other.key===e.key?other.s:table.sharing?.map(other.key,e.key,other.s)
-    if(s!=null)return Math.abs(e.s-s)<spacing
+    if(s!=null)return Math.abs(e.s-s)<(table.routes[e.key].vehicle==='sm5'?trainSpacing:spacing)
     if(table.turns?.[other.key]?.to===e.key||table.sharedTurns?.get(other.key)?.has(e.key)){
       const incoming=table.routes[other.key]
       return incoming.last-other.s+e.s-table.routes[e.key].first<spacing
@@ -270,7 +271,7 @@ export class Separation{
     const saved=route.get(block)
     if(saved)return saved
     const sharing=this.table.sharing!
-    const lo=block*150,hi=lo+150+brakingRange+spacing
+    const lo=block*150,hi=lo+150+brakingRange+trainSpacing
     const result:Approach[]=[]
     for(const other of Object.keys(this.table.routes)){
       if(other===key){
@@ -380,16 +381,17 @@ export class Separation{
       for(const e of this.previous){
         if(e.uid===displaced)continue
         const held=this.held.get(e.uid)
+        const gap=this.table.routes[e.key].vehicle==='sm5'?trainSpacing:spacing
         let rail=Infinity
         if(indexed&&e.speed*dt+(e.speed+1.2*dt)**2/2<brakingRange){
           for(const {group,min,max} of this.approaches(e.key,e.s)){
             for(const other of group){
               if(other===e||other.s<min||other.s>max)continue
               const d=this.project(e,other,1)
-              if(d>=0)rail=Math.min(rail,Math.max(0,d-spacing))
+              if(d>=0)rail=Math.min(rail,Math.max(0,d-gap))
             }
           }
-        }else rail=clearance(e,held?traffic:leaders,this.project)
+        }else rail=clearance(e,held?traffic:leaders,this.project,1,gap)
         const train=roadRoom&&this.stockFor?
           {key:e.key,uid:e.uid,s:e.s,speed:e.speed,flip:e.flip,stock:this.stockFor(e)}:e
         const road=roadRoom?.(train)??Infinity
