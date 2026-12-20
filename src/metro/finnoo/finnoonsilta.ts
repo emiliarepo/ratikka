@@ -2,7 +2,8 @@ import {meritiePortals} from './meritie.js'
 import {CylinderGeometry,Group,Mesh,MeshBasicMaterial} from 'three'
 import {orientedLift} from '../access/lift-car.js'
 import type {StreetPortal} from '../access/street-portal.js'
-import type {Point} from '../stations/frame.js'
+import {rockFinish} from './rock.js'
+import {Batch,type Point} from '../stations/frame.js'
 import {insideFloor,type HallFloor} from '../west/contact.js'
 import {finnooRooms,hallClock} from './meritie-view.js'
 import type {createFinnooWest,finnooWestPlan} from './west.js'
@@ -43,33 +44,88 @@ export function createFinnoonsilta(group:Group,west:West){
   const {mesh,box,board}=room
   const steel=0xa9adaf,dark=0x34363b
   const seam:Pair[]=[[22.745,11.5],[62.045,95.5]]
-  room.shell(passage,V+roof,[6,8,10],[0,1],
+  room.shell(passage,V+roof,[6,8,10],[0,1,15],
     [...passage.plan.slice(0,2),...seam,...passage.plan.slice(2)])
-  // Carry the rough lining around the bend. Recess every facet behind
-  // the walking boundary and pin the perimeter to the original shell.
+  // The concrete side catches the end of each transverse ceiling light.
+  const concrete=(t:number,h:number,inset=0):Point=>[end+(65-end)*t-inset,V+h,11+84*t+inset*.47]
+  const bays=31
+  for(let i=0;i<bays;i++){
+    for(let k=0;k<8;k++){
+      const a=(i+k/8)/bays,b=a+1/(8*bays)
+      const wash=(s:number)=>.67+.78*Math.sin(s*Math.PI/8)**6
+      mesh.quad(concrete(a,0),concrete(b,0),concrete(b,roof),concrete(a,roof),
+        0xdedbd2,[.57,.57,wash(k+1),wash(k)])
+    }
+    const panel=(a:number,b:number,y:number,h:number,w:number,color:number)=>{
+      const p=(d:number,z:number)=>concrete((i+d)/bays,z,w)
+      mesh.quad(p(a,y),p(b,y),p(b,h),p(a,h),color)
+    }
+    panel(0,1,0,.13,.01,0x787777)
+    for(const s of [.18,.68])for(let h=.56;h<roof;h+=1.17)panel(s,s+.009,h,h+.028,.012,0x746e66)
+    if(i%8===5||i%8===7){
+      const door=i%8===7
+      panel(.28,.62,door ? .13 : .6,door?2.36:1.55,.025,0x636468)
+      panel(.295,.605,door ? .15 : .64,door?2.32:1.51,.045,0x8e8d8a)
+      panel(.56,.59,.98,1.05,.065,steel)
+      panel(.41,.5,2.56,2.84,.025,0xb51b17)
+      panel(.443,.467,2.6,2.77,.048,0xffffff)
+    }
+  }
+  // Recess the lower wall behind the walking edge. Roll its shoulder
+  // over the path above head height, meeting the suspended soffit.
+
+  const finish=rockFinish()
+  const rock=new Batch(([a,h,b])=>west.world(a,h,b),finish)
   for(const i of [0,1]){
     const [x,z]=passage.plan[i],[u,v]=passage.plan[i+1]
     const len=Math.hypot(u-x,v-z),nx=(v-z)/len,nz=(x-u)/len
-    const columns=Math.ceil(len/.36),rows=12,lamps=Math.round(len/3)
+    const columns=Math.ceil(len/.22),rows=20,lamps=Math.round(len/3)
     const point=(j:number,k:number)=>{
       const t=j/columns,h=k/rows,d=t*len
       const grain=Math.sin(d*11.7+k*7.3)*Math.cos(d*4.6-k*9.1)
       const wave=Math.sin(3.2*d+h*5)+.6*Math.cos(d*1.7-h*7)+.4*Math.sin(d*5+h*14)
-      const r=j>0&&j<columns&&k>0&&k<rows ? .12+.038*wave+.026*grain : 0
+      const shoulder=Math.max(0,(h-.53)/.47)
+      const curve=1.38*(1-Math.sqrt(1-shoulder*shoulder))
+      const weight=Math.min(1,d,len-d)
+      const r=weight*((k===0?0:.12+.04*wave+.029*grain)-curve)
       const spot=Math.cos(2*Math.PI*lamps*t+Math.PI)
-      const light=.49+.24*grain+.11*wave+(.27+.67*h)*Math.pow((spot+1)/2,3)
+      const beam=Math.pow((spot+1)/2,1.3+5*h)
+      const wash=.06+.22*Math.exp(-h*7)+.66*shoulder
+      const light=(.078+wash*(.22+.78*beam))*(1+.26*grain+.19*wave)
       const p:Point=[x+(u-x)*t-nx*r,V+roof*h,z+(v-z)*t-nz*r]
       return {p,light}
     }
     for(let j=0;j<columns;j++)for(let k=0;k<rows;k++){
       const a=point(j,k),b=point(j+1,k),c=point(j+1,k+1),d=point(j,k+1)
-      mesh.quad(a.p,b.p,c.p,d.p,0x514d49,[a.light,b.light,c.light,d.light])
+      const repeat=len/8.4/columns
+      rock.quad(a.p,b.p,c.p,d.p,0xffffff,[a.light,b.light,c.light,d.light],
+        repeat*(j+1),1/rows,k/rows,repeat*j)
     }
+    const at=(d:number,w:number,h:number):Point=>[x-nz*d+nx*w,V+h,z+nx*d+nz*w]
+    const panel=(start:number,stop:number,l:number,r:number,h:number,color:number)=>
+      mesh.quad(at(start,l,h),at(stop,l,h),at(stop,r,h),at(start,r,h),color)
+    const pitch=len/lamps
     for(let j=0;j<lamps;j++){
-      const t=(j+.5)/lamps
-      box(x+(u-x)*t+nx*.39,V+roof-.09,z+(v-z)*t+nz*.39,.11,.04,.11,0xfff4da)
+      const d=(j+.5)*pitch
+      for(const [w,h] of [[.85,.012],[1.84,roof-.23]]){
+        for(let k=0;k<12;k++){
+          const ring=(m:number,r:number):Point=>at(d+Math.cos(m*Math.PI/6)*r,w+Math.sin(m*Math.PI/6)*r,h)
+          mesh.quad(ring(k,.09),ring(k+1,.09),ring(k+1,.056),ring(k,.056),steel)
+          mesh.quad(ring(k,.056),ring(k+1,.056),at(d,w,h),at(d,w,h),0xfffef2)
+        }
+      }
+      if(i===1){
+        const edge=5.28+.32*d/len
+        panel(d-.065,d+.065,2.4,edge,roof-.21,0xfffcf6)
+        for(let k=0;k<4;k++){
+          const a=(j+k/4)*pitch
+          panel(a+.012,a+pitch/4-.012,2.22,edge,roof-.17,0x53535b)
+        }
+      }
     }
+    panel(.01,len-.01,1.14,2.21,roof-.19,0x18181e)
   }
+  release.push(rock.finish(group),()=>finish.dispose())
   room.shell(street,C+roof,[1,2,6,8,10,14,15])
   for(const y of [C,V]){
     for(const {offset} of cars){
@@ -100,13 +156,17 @@ export function createFinnoonsilta(group:Group,west:West){
   strip(V,22.7,wall,22.7,11.5)
   // Dark paving reaches the rock face. The narrow light strip marks the join.
   const paving=(x:number,z:number):Point=>[x,V,z]
-  mesh.quad(paving(20,12),paving(59,96),paving(62,95.5),paving(22.7,11.5),dark)
+  const tile=(t:number,w:number)=>paving(20+39*t+w*(2.7+.3*t),12+84*t-.5*w)
+  for(let j=0;j<160;j++){
+    const t=j/160,next=(j+1)/160
+    for(let k=0;k<8;k++){
+      const l=k/8,r=(k+1)/8
+      const shade=.74+.14*Math.sin(j*89+k*17)+.18*k/8
+      mesh.quad(tile(t,l),tile(next,l),tile(next,r),tile(t,r),0x494848,[shade,shade,shade,shade])
+    }
+  }
   mesh.quad(paving(22.7,11.5),paving(62,95.5),paving(...seam[1]),paving(...seam[0]),0xfffbd6)
   strip(V,62,95.5,...lobby)
-  for(let i=0;i<84;i++){
-    const u=22.7+39.3*i/84
-    box(u,V+roof-.06,11.5+i,4.6,.04,.06,i%4===0?0xfffcf4:steel)
-  }
   function suspended(x:number,y:number,z:number,out:'C'|'return',back:'left'|'change'){
     board(x,y+2.55,z,2,out,4.5)
     board(x,y+2.55,z+.08,0,back,4.5)

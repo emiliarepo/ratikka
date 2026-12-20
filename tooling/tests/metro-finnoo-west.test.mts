@@ -444,10 +444,14 @@ test('Finnoonsilta relief stays behind the walking edge and closes the bend at V
     const depths:number[]=[]
     for(let i=1;i<40;i++){
       const a=x+(u-x)*i/40,b=z+(v-z)*i/40
-      for(const h of [.3,1.6,3.8]){
+      for(const h of [.3,1.6,2.2,3.8]){
         const eye=new Vector3(...world(a+(v-z)/len,high+h,b-(u-x)/len))
         const dir=new Vector3(...world(a,high+h,b)).sub(eye).normalize()
         const hit=new Raycaster(eye,dir,0,1.25).intersectObject(scene.group)[0]
+        if(h>3){
+          assert.ok(hit&&hit.distance<1,'rock curves inward over the path')
+          continue
+        }
         assert.ok(hit&&hit.distance>=.998,'no opening or protrusion into path')
         depths.push(hit.distance)
       }

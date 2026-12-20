@@ -123,9 +123,11 @@ The [operator's low view of V](https://www.flickr.com/photos/lansimetro/52516055
 shows a dark, irregular surface under spotlights opposite pale concrete.
 The change of paving colour is flush with the pale guide. Compare the
 [platform lift landing](https://www.flickr.com/photos/lansimetro/52516533925/)
-before walking to the bend. The model puts the relief on the right when
-heading toward C. The photograph alone does not establish direction,
-the exact material or the shape of the recesses.
+before walking to the bend. [Continuous footage toward C](https://www.youtube.com/watch?v=hoLtugTkaks&t=750s)
+confirms the relief on the right. The owner's corridor photo shows the
+rock rolling over toward the black soffit, recessed uplights in dark
+paving and transverse lights over the concrete side. The curved profile,
+aggregate texture and fixture spacing are estimates.
 
 From west-local (22.7, 11.5) on V look toward (62, 95.5) at eye height.
 Reverse the view at the lift bank. Check that the joints of the pale floor
