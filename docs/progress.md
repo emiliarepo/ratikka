@@ -1410,3 +1410,9 @@ landings of the open entrances. All seven service tests passed with
 `METRO_FILE` set to the island archive. Use the original `geometry20`
 for the authenticated Kulosaari walking tests. Regional terrain has
 different hashes. No release or deployment changed.
+
+### Unified regional release checks
+
+Run `python -m qa.regional_selector STAGE --ring` after building. The pinned regional browser session uses the normal release loader with Metro present and starts both directions of tram 12 and Sm5 lines I and P. The scheduled stop replay passed for all 26 calls per direction, checking six door landings at each arrival and reboarding at intermediate stops. This is a sequence of station starts, not a continuous drive.
+
+After integrating the raised Solmutori approach, all 16 Espoonlahti A–D trips passed with `python -m qa.metro_west_regional STAGE --stations 10`. The separate `--rooms` selector check found 30 Metro stations, 92 trunk and eastern crossings and 21 western crossings. These are local results. The routing prerequisite deployed separately while the public edition retained its old city pin.

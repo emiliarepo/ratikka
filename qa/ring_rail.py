@@ -1,5 +1,8 @@
 """Render line 12 and a locally packed Ring Rail slice with the shared WebGL client."""
-from browser import ROOT, OUT, serve, chromium
+if __package__:
+    from .browser import ROOT, OUT, serve, chromium
+else:
+    from browser import ROOT, OUT, serve, chromium
 
 
 def controls(page):

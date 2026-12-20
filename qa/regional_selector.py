@@ -32,17 +32,39 @@ def pinned_city(stage, web):
             yield url
 
 
-def check(stage, web, rooms=False, legacy=False):
+def check_ring(page):
+    from qa.ring_rail import OUT, remaining_calls
+    (OUT / 'ring').mkdir(parents=True, exist_ok=True)
+    page.wait_for_function('window.player?.subway?.cityJourney')
+    page.evaluate('window.ratikka = window.player; true')
+    for key in ('12-0', '12-1', 'I-0', 'P-0'):
+        result = page.evaluate("""async key=>{
+          const a=window.player,g=a.game,run=g.table.next(key,0,28800)[0].run
+          await a.start({key,mode:'drive',time:run.start-20,number:36})
+          for(const hz of [15,60])for(let i=0;i<5;i++)a.stage.frame(1/hz,{})
+          return [g.stock,g.key,a.stage.gl.getError(),a.stage.city.failed.size]
+        }""", key)
+        assert result == ['x54' if key.startswith('12-') else 'sm5', key, 0, 0], result
+    for key in ('I-0', 'P-0'):
+        assert page.evaluate('key=>ratikka.game.routes[key].serviceCount', key) == 26
+        remaining_calls(page, key)
+        assert page.evaluate('!ratikka.stage.gl.getError() && !ratikka.stage.city.failed.size')
+        print(key, 'passed scheduled boarding, door and reboarding checks')
+
+
+def check(stage, web, rooms=False, legacy=False, ring=False):
     with pinned_city(stage, web) as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 1050, 'height': 750})
         page.set_default_timeout(90000)
         errors = []
         page.on('pageerror', lambda error: errors.append(error.stack))
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
-        if rooms or legacy:
+        if rooms or legacy or ring:
             from qa.regional_rooms import check_rooms, expose_player
             expose_player(page)
             page.goto(url, wait_until='commit')
+            if ring:
+                check_ring(page)
             if rooms:
                 check_rooms(page)
             if legacy:
@@ -73,5 +95,6 @@ if __name__ == '__main__':
     parser.add_argument('--web', type=Path, default=ROOT / 'web')
     parser.add_argument('--rooms', action='store_true', help='Check physical room crossings and line 12')
     parser.add_argument('--legacy', action='store_true', help='Resume V2 Metro checkpoints in the regional client')
+    parser.add_argument('--ring', action='store_true', help='Check all I/P calls alongside the regional Metro')
     args = parser.parse_args()
-    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy)
+    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy, args.ring)
