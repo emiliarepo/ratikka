@@ -10,7 +10,7 @@ const glow=[2,2,2,2]
 
 // The lining closes independently of the suspended finishes. End walls share
 // its exact chords above the portal trim.
-export function espooHall(theme:EspooHall,room:Room,tile:number){
+export function espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false){
   const {frame:{half,length},solid,tiles,dots,boards,block,bench,high}=room
   const rings=theme==='rings',clouds=theme==='clouds'
   const height=clouds?4.34:rings?6.65:6.95
@@ -133,6 +133,13 @@ export function espooHall(theme:EspooHall,room:Room,tile:number){
   }
   for(const end of [-1,1]){
     const x=end<0?0:length,w=half(x),face=x-end*.11
+    if(rings&&westOpen&&end<0){
+      const cross=(z:number)=> (z-room.frame.world([0,0,0])[2])*Math.hypot(1,.8726/16.0574)
+      const l=cross(-547.5),r=cross(-534.5)
+      for(const [a,b,y] of [[-w,l,0],[r,w,0],[l,r,4]])
+        solid.quad([x,y,a],[x,y,b],[x,portalTop,b],[x,portalTop,a],charcoal)
+      continue
+    }
     solid.quad([x,0,-w],[x,0,w],[x,portalTop,w],[x,portalTop,-w],0x52636c,[.52,.83,.49,.33])
     for(let i=-5;i<=5;i++)solid.box(face,0,w*i/5*.98,.12,portalTop,.075,charcoal)
     // The pack stops at the smoke doors. Show the lift landings and the
