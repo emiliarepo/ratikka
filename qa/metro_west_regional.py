@@ -144,7 +144,7 @@ async ([n,d,hz,fixture,exit])=>{
    if(view){
     check(!a.metro&&a.game.walking,'Solmutori street')
     stage.lens.reset();stage.frame(0,{})
-    shots[view+'-'+lifts]=stage.display.domElement.toDataURL('image/jpeg',.82).split(',')[1]
+    shots[view+(shots[view]?'-return':'')]=stage.display.domElement.toDataURL('image/jpeg',.82).split(',')[1]
    }
    return
   }

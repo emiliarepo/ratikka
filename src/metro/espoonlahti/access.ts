@@ -150,7 +150,13 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
           if(from[1]<door.y-.42&&from[1]>door.y-12&&piers.some(([a,b])=>Math.abs(a-d)<.6&&Math.abs(b-v)<.6))return false
           for(const floor of plaza){
             const y=floor.height(v)
-            if(Math.abs(from[1]-y)<.28&&insideFloor(floor,d,v))return y
+            if(Math.abs(from[1]-y)>.28)continue
+            if(insideFloor(floor,d,v))return y
+            // At the toe the ground is close enough to step through a rail.
+            if(floor===plaza[1]&&v> -14&&v<4){
+              const [a,b]=door.local(...end.plan(from[0],from[2]))
+              if(insideFloor(floor,a,b))return false
+            }
           }
         }
         const y=door.height(d)
@@ -196,8 +202,10 @@ export async function espoonlahtiTerrainRoom(stations:readonly Station[],quality
   city:{ground:Ground;reader:{read(key:string):Promise<Tile>}}){
   const station=stations.find(s=>s.id==='2000110')
   if(!station)throw Error('Missing Espoonlahti platform')
-  const tiles=await Promise.all([mall,'-84_11','-84_12'].map(key=>city.reader.read(key))).catch(()=>undefined)
+  const tiles=await Promise.all([mall,'-84_11'].map(key=>city.reader.read(key))).catch(()=>undefined)
   if(!tiles)return {room:espoonlahtiRoom(stations,quality)}
+  const upper=await city.reader.read('-84_12').catch(()=>undefined)
+  if(upper)tiles.push(upper)
   const fits:StreetFit[]=[],cuts:ReturnType<typeof footprint>[]=[]
   const prisms:{vertices:[number,number][];y:[number,number]}[]=[]
   for(const approach of approaches){

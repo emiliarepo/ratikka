@@ -44,6 +44,23 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
       panel(-.02,side*2.32,side*2.5,0,roof,trim)
     }
     if(door.open&&door.label==='A'){
+      // Granite bands follow the mapped turn, with the ramp starting at v=4.
+      const route=[[.1,0],[5.6,.3],[10,8.5],[13.2,7.4],[15.4,4],[17.6,2.9],[21.7,-8.4],[25.3,-13.9]]
+      for(let i=1;i<route.length;i++){
+        const [a,b]=route[i-1],[x,z]=route[i],length=Math.hypot(x-a,z-b)
+        const paving=(t:number,offset:number)=>{
+          const d=a+(x-a)*t-(z-b)*offset/length,v=b+(z-b)*t+(x-a)*offset/length
+          return p(d,v,(i>=5?plaza[1].height(v):door.y)-door.y+.012)
+        }
+        const count=Math.ceil(length/.8)
+        for(let j=0;j<count;j++){
+          const start=j/count,end=(j+1)/count-.004
+          for(const side of [-1,1]){
+            const a=side*.09,b=side*.24
+            solid.quad(paving(start,a),paving(start,b),paving(end,b),paving(end,a),j%4?0x827a70:0x9d6450)
+          }
+        }
+      }
       for(const [d,v] of piers){
         const [u,y,w]=p(d,v,-12)
         solid.box(u,y,w,.68,11.6,.68,0x93908a)
@@ -81,7 +98,7 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
         solid.quad(face(2.5,0),face(5,0),face(5,4.2),face(2.5,4.2),0x435762)
         for(const v of [1.58,2.5,3.75,5]){
           const [u,y,w]=face(v,0)
-          solid.box(u,y,w,.14,4.25,.28,v===5?trim:dark)
+          solid.box(u,y,w,.14,v===1.58?2.6:4.25,.28,v===5?trim:dark)
         }
       }
       solid.quad(p(0,-5,4.2),p(0,5,4.2),p(1,5,4.2),p(1,-5,4.2),trim)
