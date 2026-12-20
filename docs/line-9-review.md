@@ -1,23 +1,61 @@
 # Line 9 on the expanded city
 
-**Line 9 remains Beta.** With the [shared-track turn fix](traffic-controller.md#shared-track-turns)
-merged in #401, the local geometry20 replay passed all eight rides.
-Both directions ran on Monday and Saturday at 15 and 60 Hz. The trams
-served all 216 calls. The longest hold was 15.48 s and the maximum delay
-was 24.34 s.
+**Line 9 remains Beta.** All eight passenger replays on the local `matin-fixed21`
+bake passed all 216 calls. Both inbound departures continued as 7-0 at
+H0239 at both rates. Four separate connector checks passed from H0623
+to H0622 into 9-1, with a peak delay of 1.67 s. All eight origins and
+eight independent transfers passed. The longest interchange was Saturday
+at H0824 onto 7-0 (268.93 s at 15 Hz and 253.17 s at 60 Hz).
 
-Run the matrix against a prepared city with its matching service feed.
-Check the selected trips before comparing results.
+| Published departure | Calls per ride | Longest hold in s, 15 / 60 Hz | Peak delay in s, 15 / 60 Hz |
+| --- | ---: | ---: | ---: |
+| Mon 9-0 11:07 | 27 | 9.40 / 9.53 | 30.78 / 30.73 |
+| Sat 9-0 11:13 | 27 | 6.67 / 6.73 | 12.99 / 12.94 |
+| Mon 9-1 11:14 | 27 | 0 / 0 | 4.32 / 4.05 |
+| Sat 9-1 11:17 | 27 | 15.47 / 15.53 | 20.31 / 20.27 |
+
+Local client `3f7e9046c240`, week of 14 December 2026. SHA-256 prefixes
+for paths, traffic, timetable, network and the included service feed are
+`f5c4eca49104`, `8ab40d1805f5`, `221cf918a4d1`, `c4fbdb17cef8` and
+`4a20749acba2`. The feed matched 724 trips on 9-0 and 701 on 9-1.
+
+The separate traffic sweep passed all eight full rides and four short
+Saturday checks on 9-1 (mid-route and boarding starts at both rates).
+No 30-second road stall or 45-second blocking cycle triggered an alarm.
+Vehicle clearance, side streets, walking access and the menu and map
+labels still need inspection on this bake.
+
+## Reproduce the expanded city checks
+
+Set CITY to the absolute path of the prepared bake. The [traffic sweep](flow-sweep.md)
+reads `web/city` relative to its working directory.
 
 ```sh
 npm run build
-node qa/service_acceptance.mjs web/city 9 --list
-node qa/service_acceptance.mjs web/city 9
+for mode in list origin transfer connector; do
+  node qa/service_acceptance.mjs "$CITY" 9 "--$mode"
+done
+node qa/service_acceptance.mjs "$CITY" 9
+(
+  root=$PWD
+  review=$(mktemp -d) || exit 1
+  cd "$review" || exit 1
+  mkdir web && ln -s "$CITY" web/city || exit 1
+  trap 'unlink web/city && rmdir web && cd "$root" && rmdir "$review"' EXIT
+  failed=0
+  for hz in 15 60; do
+    node "$root/qa/flow_sweep.mjs" --hz="$hz" \
+      --case=9-0,0,11:07,0,26,board --case=9-0,5,11:13,0,26,board \
+      --case=9-1,0,11:14,0,26,board --case=9-1,5,11:17,0,26,board \
+      --case=9-1,5,11:49:42,11,12,mid --case=9-1,5,11:49:42,11,12,board || failed=1
+  done
+  exit "$failed"
+)
 ```
 
-Check road progress separately with the [traffic sweep](flow-sweep.md).
-A tram can finish while road users remain blocked. The ride totals alone
-do not establish vehicle clearance, street access or public release status.
+With the [shared-track turn fix](traffic-controller.md#shared-track-turns)
+merged in #401, the earlier geometry20 replay passed all eight rides.
+The longest hold was 15.48 s and the maximum delay was 24.34 s.
 
 ## Historical review on 1.4.0
 
