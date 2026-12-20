@@ -49,11 +49,12 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
       node.add(face)
       release.push(()=>{face.geometry.dispose();face.material.dispose();map.dispose()})
     }
-    function shell({plan,y,open}:HallFloor,top:number,glass:number[],rails:number[]=[]){
-      const points=plan.map(([x,z])=>new Vector2(x,z))
-      for(const [a,b,c] of ShapeUtils.triangulateShape(points,[])){
-        for(const h of [y,top]){
-          const p=(i:number):Point=>[plan[i][0],h,plan[i][1]]
+    function shell({plan,y,open}:HallFloor,top:number,glass:number[],rails:number[]=[],floorPlan=plan){
+      const points=floorPlan.map(([x,z])=>new Vector2(x,z))
+      for(const h of [y,top]){
+        const outline=h===y?points:plan.map(([x,z])=>new Vector2(x,z))
+        const p=(i:number):Point=>[outline[i].x,h,outline[i].y]
+        for(const [a,b,c] of ShapeUtils.triangulateShape(outline,[])){
           mesh.quad(p(a),p(b),p(c),p(c),h===y?0xbab7b0:dark)
         }
       }
@@ -95,7 +96,7 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
         }
       })
     }
-    return {mesh,box:mesh.box.bind(mesh),board,shell,finish:()=>release.push(mesh.finish(node))}
+    return {node,mesh,box:mesh.box.bind(mesh),board,shell,finish:()=>release.push(mesh.finish(node))}
   }
 }
 
@@ -125,33 +126,79 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
 
   const shaftRoom=room(long)
   const {mesh,box,board}=shaftRoom
-  // The concrete reveal follows the comb transitions. Keep the lamp rows
-  // below the dark acoustic grid, including at the change of pitch.
+  // Länsimetro 55377448400 and 52515579847, looking down from B.
+  // The three panel widths and alternating light slots follow the photographs.
+  // Bay spacing and lamp heights are estimates.
   const height=(d:number)=>V+escalatorHeight(d,run,B-V)
-  const n=Math.ceil(run/.63)
+  const p=(d:number,h:number,v:number):Point=>[d,height(d)+h,v]
+  const concrete=typeof document==='undefined'?undefined:paint(512,512,c=>{
+    const wash=c.createLinearGradient(0,0,0,512)
+    wash.addColorStop(0,'#999890')
+    wash.addColorStop(.14,'#f2f1e9')
+    wash.addColorStop(.63,'#dad8cd')
+    wash.addColorStop(1,'#888884')
+    c.fillStyle=wash
+    c.fillRect(0,0,512,512)
+    for(let i=0;i<512;i++){
+      c.fillStyle='rgba(77,65,56,'+(.022+.018*Math.sin(i*17))+')'
+      c.fillRect(i,0,1,512)
+    }
+    const glow=c.createRadialGradient(256,240,4,256,240,160)
+    glow.addColorStop(0,'#fffef7')
+    glow.addColorStop(1,'rgba(255,254,247,0)')
+    c.fillStyle=glow
+    c.fillRect(0,0,512,512)
+    c.fillStyle='#77746d'
+    c.fillRect(0,0,1,512)
+    c.fillRect(0,170,512,2)
+    for(let x=32;x<512;x+=64)for(let y=26;y<512;y+=57){
+      for(const offset of [2,0]){
+        c.fillStyle=offset?'#fffef1':'#64615b'
+        c.beginPath()
+        c.arc(x,y+offset,2.4,0,2*Math.PI)
+        c.fill()
+      }
+    }
+  })
+  const walls=new Batch(q=>q,concrete)
+  const bays=16,panels=6,n=bays*panels
   for(let i=0;i<n;i++){
     const a=run*i/n,b=run*(i+1)/n
-    const p=(d:number,h:number,v:number):Point=>[d,height(d)+h,v]
-    for(const [h,c] of [[-.24,dark],[4.19,0x494a50]])
-      mesh.quad(p(a,h,-3.1),p(a,h,3.1),p(b,h,3.1),p(b,h,-3.1),c)
+    mesh.quad(p(a,-.24,-3.1),p(a,-.24,3.1),p(b,-.24,3.1),p(b,-.24,-3.1),dark)
+    mesh.quad(p(a,4.19,-3.1),p(a,4.19,3.1),p(b,4.19,3.1),p(b,4.19,-3.1),0x16161a)
     for(const s of [-1,1]){
       const z=s*3.1
-      mesh.quad(p(a,-.24,z),p(b,-.24,z),p(b,4.19,z),p(a,4.19,z),stone,[.65,.65,1.12,1.12])
-      for(const h of [.16,1.61,3.06]){
-        const v=z-s*.012
-        mesh.quad(p(a,h,v),p(b,h,v),p(b,h+.014,v),p(a,h+.014,v),0x928e87)
-        if(i%2===0)for(const d of [a+.11,a+.49])box(d,height(d)+h+.32,v,.045,.045,.03,0x78746e)
+      walls.quad(p(a,-.24,z),p(b,-.24,z),p(b,4.19,z),p(a,4.19,z),
+        concrete?0xffffff:stone,undefined,(i+1)/panels,1,0,i/panels)
+      mesh.quad(p(a,4.04,s*2.7),p(b,4.04,s*2.7),p(b,4.19,s*2.7),p(a,4.19,s*2.7),dark)
+      mesh.quad(p(a,4.12,s*2.85),p(b,4.12,s*2.85),p(b,4.12,s*2.89),p(a,4.12,s*2.89),steel)
+      if(i%panels===panels/2){
+        box(a,height(a)+1.98,s*3.07,.15,.22,.07,dark)
+        box(a,height(a)+2.05,s*2.96,.14,.055,.26,steel)
+        box(a,height(a)+2.04,s*2.9,.15,.045,.18,0xffffff)
       }
-      box(a,height(a)+4.08,2.96*s,.06,.085,.24,dark)
     }
-    for(let k=-4;k<=4;k++){
-      const v=k*.62
-      mesh.quad(p(a,4.174,v),p(b,4.174,v),p(b,4.174,v+.018),p(a,4.174,v+.018),0x77787e)
+    for(const v of [-1.8,0,1.8]){
+      const l=v-.9,r=v+.9
+      mesh.quad(p(a,4.05,l),p(b,4.05,l),p(b,4.05,r),p(a,4.05,r),0x444449,[.84,.93,1,.95])
+      mesh.quad(p(a,4.04,l),p(b,4.04,l),p(b,4.04,l+.02),p(a,4.04,l+.02),0x77777b)
     }
-    box(a,height(a)+4.13,0,.026,.045,5.84,steel)
-    if(i%5===1)box(a,height(a)+4.06,i%2?1.22:-1.22,.09,.05,2.7,light)
+    mesh.quad(p(a,4.03,-2.7),p(a,4.03,2.7),p(a+.018,4.03,2.7),p(a+.018,4.03,-2.7),0x79797c)
+    if(i%panels===1){
+      const wide=i%(2*panels)===1
+      const left=wide?-2.7:.9,start=wide?-1.9:1.52
+      mesh.quad(p(a-.095,4,left),p(a+.095,4,left),p(a+.095,4,2.7),p(a-.095,4,2.7),0x101014)
+      mesh.quad(p(a-.065,3.98,start),p(a+.065,3.98,start),p(a+.065,3.98,2.58),p(a-.065,3.98,2.58),light)
+      if(!wide){
+        const centre=p(a,4.01,.57)
+        const rim=(angle:number)=>p(a+.085*Math.cos(angle),4.01,.57+.095*Math.sin(angle))
+        for(let j=0;j<12;j++)mesh.quad(centre,rim(j*Math.PI/6),rim((j+1)*Math.PI/6),centre,steel)
+      }
+    }
   }
+  release.push(walls.finish(shaftRoom.node),()=>concrete?.dispose())
   for(const [u,y,s,roof] of [[0,V,-1,V+4.19],[run,B,1,A+4.19]]){
+    box(u,y+4.05,0,.045,.14,5.4,dark)
     for(const [l,r] of [[3.1,3.49],[5.51,5.7]])box(u+s*.025,y,(l+r)/2,.14,roof-y,r-l,steel)
     box(u+s*.012,y+2.92,4.5,.135,roof-y-2.92,2.02,dark)
     if(s>0)box(u,y+4.19,0,.14,roof-y-4.19,6.2,0x667882)
@@ -159,7 +206,7 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
       box(u+s*.14,y,v,.105,1.16,.11,steel)
       box(u+s*.2,y+1,v,.036,.095,.086,0xc43228)
     }
-    for(const v of [-2,2])box(u+s*.74,y+3.1,v,.034,roof-y-3.1,.034,dark)
+    for(const v of [-2,0,2])box(u+s*.74,y+3.1,v,.034,roof-y-3.1,.034,dark)
     board(u+s*.75,y+2.51,0,s,s>0?'M':'A, B')
     board(u+s*.64,y+2.51,0,-s,s>0?'A, B':'M')
     board(u+s*.19,y+2.56,4.5,s,s>0?'M':'A, B',2.1)
