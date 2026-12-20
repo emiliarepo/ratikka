@@ -77,9 +77,19 @@ CLOUDFLARE_HEADERS = """/*
 """
 
 
+def module_sources(commit):
+    """Select compiler inputs without shipping colocated station documentation."""
+    for name in git('ls-tree','-r','--name-only',commit,'src/').decode().splitlines():
+        if name.endswith('/README.md'):
+            continue
+        if not name.endswith('.ts'):
+            raise ValueError('Unexpected source type '+name)
+        yield name
+
+
 def compiled_modules(commit):
     """Compile the selected Git tree with the locked compiler, away from local edits."""
-    sources = git('ls-tree','-r','--name-only',commit,'src/').decode().splitlines()
+    sources = list(module_sources(commit))
     if not sources:
         return
     version = json.loads(git('show',commit+':package.json'))['devDependencies']['typescript']
@@ -91,8 +101,6 @@ def compiled_modules(commit):
     with tempfile.TemporaryDirectory(dir=local_dir) as tmp:
         base=Path(tmp)
         for name in ['package.json','tsconfig.json',*sources]:
-            if name.startswith('src/') and not name.endswith('.ts'):
-                raise ValueError('Unexpected source type '+name)
             path=base/name
             path.parent.mkdir(parents=True,exist_ok=True)
             path.write_bytes(git('show',commit+':'+name))

@@ -183,3 +183,18 @@ class PublicSitePackage(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ModuleSources(unittest.TestCase):
+    def test_committed_tree_is_packagable(self):
+        modules = set(package_site.module_sources('HEAD'))
+        self.assertIn('src/view/stage.ts', modules)
+        self.assertTrue(all(name.endswith('.ts') for name in modules))
+
+    def test_station_notes_are_not_runtime_modules(self):
+        tree = b'src/metro/example/README.md\nsrc/metro/example/index.ts\n'
+        with patch.object(package_site, 'git', return_value=tree):
+            self.assertEqual(list(package_site.module_sources('HEAD')), ['src/metro/example/index.ts'])
+        with patch.object(package_site, 'git', return_value=tree+b'src/unexpected.js\n'):
+            with self.assertRaisesRegex(ValueError, 'Unexpected source type'):
+                list(package_site.module_sources('HEAD'))
