@@ -597,3 +597,7 @@ The [expanded-city walkthrough](line-9-review.md#visual-and-pedestrian-review-on
 ### Western cab clearance
 
 The [expanded station sweep](metro-matinkyla-track.md#cab-and-portal-checks) found no cab intersections or uncovered roof samples at 5,046 positions across both tracks at Urheilupuisto, Niittykumpu and Matinkylä. The Niittykumpu escalator turn passed. These CPU checks leave rendered reverse cab inspection open.
+
+### Paired road bridges above Ilmalanrinne
+
+The compiler now fits paired beam decks from the municipal survey before blending in lower MML ground. It requires a mapped intermediate rail crossing, a ground road and a measured height difference. On the local Hakamäentie subset, maximum one-metre steps on w38325505, w1069057028 and w25361757 fell from 53, 69 and 61 cm to 6, 7 and 11 cm respectively. The plaza wall stayed unchanged. Repeat the [terrain sections](../qa/terrain_sections.py) on the next full bake and inspect the short footway ends and intermediate rails. No published terrain change.

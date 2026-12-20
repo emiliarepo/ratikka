@@ -31,7 +31,7 @@ an Apple M1 Max. The drive selector and Explore map both showed
 “9 Länsiterminaali 2 – Ilmala Beta”. All eight independent transfers
 passed again, including H0664 to 2-1, H0824 to 7-0 and H0665 to 7-1.
 
-**Wrong departure sign at H0622.** Stand at the Ilmalantori boarding
+**Before the [destination correction](https://github.com/emiliarepo/ratikka/pull/429).** Stand at the Ilmalantori boarding
 point for 9-1 and face the pole beside the railing. It reads “9 Ilmala”
 at both rates. The departing tram goes to Länsisatama. The packed
 platform takes its track from the empty extension of 9-0 at 9,890.352 m.
