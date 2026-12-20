@@ -1,8 +1,8 @@
 # Line 9 on the expanded city
 
 **Line 9 remains Beta.** Saturday's 11:13 outbound ride exposed a
-persistent road queue on `matin40`. Inspect Ilmalantori and the roads
-below it before promotion.
+persistent road queue on `matin40`. Two pedestrian links at Ilmalantori
+also stop short of their connections.
 
 ## Local review on matin40
 
@@ -62,6 +62,30 @@ in `request`, before arbitration. Neither driver qualified for
 `breakExitCycles`, which can release a courtesy hold only with clear
 space beyond the exit. Check the approach before both cars reach their
 stop lines. The blocked samples measure predicted overlap. The sweep detected no contact.
+
+## Ilmalantori visual recheck on matin40
+
+Chromium 160 on M1 Max Metal, client `06bd591f`, at 15 and 60 Hz.
+Both directions and all 54 boarding points passed, with seven pole
+detours. H0622 showed Länsisatama and H0238 showed Ilmala. The selector
+and map agreed. This visual run did not retest Saturday traffic.
+
+Walk the centreline of each way from both ends in 10 cm steps. Check
+the selected surface and height at each end as well as completion.
+The same failures appeared at both rates. Coordinates are local X/Z metres.
+
+| Way | From the deck | Reverse start |
+| --- | --- | --- |
+| `w28520543` | Stops after 4.7 m at −1463.04, −4297.74 | Pavement at 25.43 m |
+| `w466101182` | Stops after 6.6 m at −1379.33, −4219.69 | Setts at 22.96 m |
+| `w466101184` | Completes at 35.05 m | Setts at 21.45 m |
+
+Both main deck paths and all three lower-road segments passed both ways.
+Maximum longitudinal steps on `w38325505`, `w1069057028` and `w25361757`
+fell from 53, 69 and 61 cm to 6, 8 and 11 cm respectively. Jagged slopes
+remain beside the lower road. The intermediate railway was missing at
+the inspected crossing. Preserve the separate road levels when repairing
+the approach paths.
 
 ## Passenger and traffic review on matin-fixed21
 
