@@ -538,6 +538,12 @@ Run `python -m qa.metro_neighbourhoods CITY --supplement /tmp/matinkyla21.json -
 
 The local matin-fixed21 audit checked 19 stations, 49 entrance points and 227 tiles. Only Itäkeskus lacked neighbours. Tiles `39_-23`, `39_-24` and `39_-25` fell outside the manifest. Five buildings need review across Keilaniemi, Hakaniemi and Kalasatama. The city also lacked metro.rc, so the installed Metro check failed independently.
 
+### Downhill walls on extruded homes
+
+The compiler now checks residential footprints from OpenStreetMap against the terrain triangles along the entire wall. Where the default 1.6 m foundation falls short by 2–160 cm, it extends the bottom of the prism below the lowest sample. The roof and façade datum stay fixed. Protected approaches, water and mapped elevated parts are excluded. Refresh the extent inputs to retain clearance tags from the raw building records.
+
+A local replay used the Matinkylä terrain, source footprints and simplified crossing and water checks. Of 258 repaired homes with byte-matched original meshes and complete audit samples, 161 were over 1 km from a tram route. Software WebGL comparisons covered bw17921248 and bw19832004. The next full bake must confirm the count with all exclusions active. Run `python -m pytest -q tests/test_perustus.py` and compare the [packed city reports](city-quality.md).
+
 ## 2026-12-20 — iPhone startup
 
 The owner still saw a crash near 26% after #406. The public site served `869b5f36` at the initial check and `3f7e9046` at the next check. Both have the same client source and city pin. Wireless Safari inspection of the RATIKKA tab showed memory pressure. The exit reason remains unknown.
@@ -547,3 +553,9 @@ On coarse pointers, Metro sign panels now paint at full resolution before their 
 ### Matinkylä west ticket hall
 
 The [D and E route module](metro-matinkyla-west.md) passed six checks on the expanded local map, including both walking directions at 15 and 60 Hz and the two outside walking points. The intermediate floor heights are estimates. Both approaches cross a packed building footprint. The hall still needs facade openings, lift controls and a complete walkthrough in the shared client before those entrances open.
+
+### Isolated terrain repairs beyond tram routes
+
+The compiler checks remote footways, trails, cycleways and service roads for abrupt reversals without grading the entire path. It leaves sustained slopes and sections near buildings, tracks, bridges and steps alone. Run `python -m pytest -q tests/test_streets.py tests/test_street_relief.py`.
+
+A local replay applied terrain differences to the packed Matinkylä map using simplified rail constraints. The eastern sample went from 30 flagged excursions to 26 and the western sample from 14 to 12. Neither sample added flags or seam differences. Repeat the [street relief audit](issues.md#map-and-movement) after a full bake to check the rest of the city.
