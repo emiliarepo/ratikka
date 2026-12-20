@@ -50,28 +50,60 @@ def candidates(tile, footprints):
         yield dict(row, feature='plant', y=p[1], kind=p[4], seed=p[5])
 
 
-def audit(path, stations):
+def packed_stations(file):
+    with gzip.open(file) as src:
+        return {s['id']: s for s in json.load(src)['stations']}
+
+
+def western_stations(supplement, access):
+    stations = read(supplement)['stations']
+    if [s['id'] for s in stations] != ['2000106', '2000105', '2000104']:
+        raise ValueError('Expected the Matinkylä to Urheilupuisto supplement')
+    doors = defaultdict(list)
+    if access:
+        inventory = read(access)
+        for route in inventory['routes']:
+            doors[route['station']].append(inventory['nodes'][str(route['door'])]['xz'])
+    result = []
+    for station in stations:
+        corners = np.asarray(station['platform'], dtype=float)
+        if corners.shape != (4, 3) or not np.isfinite(corners).all():
+            raise ValueError('Expected four finite x,y,z platform corners')
+        sid = station['id']
+        result.append(dict(id=sid, name=station['fi'], platform=corners[:, [0, 2]].mean(axis=0).tolist(),
+                           doors=doors[sid]))
+    return result
+
+
+def audit(path, stations, *, trunk=None):
     meta = read(path/'city.json')
     if meta['version'] != 1 or meta['tileSize'] != T or meta['origin'] != ORIGIN.tolist():
         raise ValueError('Expected RC v1 tiles in the Helsinki local coordinate system')
     cells = set(meta['cells'])
     metro = path/'metro.rc'
-    packed = {}
-    if metro.exists():
-        with gzip.open(metro) as src:
-            packed = {s['id']: s for s in json.load(src)['stations']}
+    packed = packed_stations(metro) if metro.exists() else {}
+    reference = packed_stations(trunk) if trunk else {}
 
     owners = defaultdict(list)
     coverage = []
     for station in stations:
         sid = station['id']
+        platform = station['platform'] if 'platform' in station else PLATFORMS[sid]
         entrances = packed.get(sid, {}).get('entrances', [])
-        points = [PLATFORMS[sid], *((e['x'], e['z']) for e in entrances)]
-        keys = sorted(neighbourhood(points))
+        points = [(e['x'], e['z']) for e in entrances]
+        source = 'installed' if points else None
+        if not points and station.get('doors'):
+            points = station['doors']
+            source = 'west-access'
+        if not points and sid in PLATFORMS and reference.get(sid, {}).get('entrances'):
+            points = [(e['x'], e['z']) for e in reference[sid]['entrances']]
+            source = 'trunk'
+        keys = sorted(neighbourhood([platform, *points]))
         for key in keys:
             owners[key].append(sid)
-        coverage.append(dict(id=sid, name=station['name'], platform=PLATFORMS[sid],
-                             packed=sid in packed, entrances=len(entrances), tiles=keys))
+        coverage.append(dict(id=sid, name=station['name'], platform=platform,
+                             packed=sid in packed, entrances=len(entrances), entranceSource=source,
+                             checkedEntrances=len(points), tiles=keys))
 
     tiles, missing = {}, {}
     for key in sorted(owners):
@@ -108,8 +140,10 @@ def audit(path, stations):
                 findings.append(dict(feature='terrain', reasons=['seam'], tile=key, neighbour=other,
                                      stations=sorted(set(owners[key]+owners[other])), gap=gap,
                                      x=(i+di)*T+dk*n, z=(k+dk)*T+di*n))
-    incomplete = bool(missing) or any(not s['entrances'] for s in coverage)
-    return dict(complete=not incomplete, stations=coverage, missingTiles=missing,
+    installed = all(s['entrances'] for s in coverage)
+    return dict(complete=installed and not missing, installedMetroComplete=installed,
+                tileCoverageComplete=not missing, stations=coverage, missingTiles=missing,
+                withoutEntrancePoints=[s['id'] for s in coverage if not s['checkedEntrances']],
                 checkedTiles=len(tiles), checkedSeams=seams,
                 checkedBuildings=sum(len(t['buildings']) for t in tiles.values()),
                 checkedPlants=sum(len(t['plants']) for t in tiles.values()),
@@ -121,9 +155,20 @@ def main():
     registry = read(Path(__file__).parent/'fixtures/metro-public-entrances.json')['stations']
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('city', type=Path)
-    parser.add_argument('--station', action='append', choices=[s['id'] for s in registry])
+    parser.add_argument('--supplement', type=Path, help='Offline Matinkylä rail supplement JSON')
+    parser.add_argument('--west-access', type=Path, help='Door inventory JSON from qa.metro_west_access')
+    parser.add_argument('--trunk', type=Path, help='Reference metro.rc for missing trunk entrances only')
+    parser.add_argument('--station', action='append')
     args = parser.parse_args()
-    report = audit(args.city, [s for s in registry if not args.station or s['id'] in args.station])
+    if args.west_access and not args.supplement:
+        parser.error('--west-access requires --supplement')
+    if args.supplement:
+        registry = western_stations(args.supplement, args.west_access) + registry
+    unknown = set(args.station or []) - {s['id'] for s in registry}
+    if unknown:
+        parser.error(f'Unknown station IDs: {sorted(unknown)}')
+    selected = [s for s in registry if not args.station or s['id'] in args.station]
+    report = audit(args.city, selected, trunk=args.trunk)
     print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
     return 2 if not report['complete'] else int(bool(report['findings']))
 
