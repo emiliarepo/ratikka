@@ -170,7 +170,10 @@ with strip lights, green railings and yellow post guards. The stair
 route joins 1 to 2. The wheelchair symbol on HSL’s map does not
 describe the current game. Neither lift, the paired escalators,
 the bus interchange, artwork nor street entrances are ready.
-Tapanila still has only boarding surfaces.
+Tapanila now has the southern overbridge, a through lift and stairs.
+The northern ramp leads to the underpass and the eastern footpath.
+The blue frames follow the survey photographs on pages 5–7. The
+southern pavement connection uses a simplified bend.
 
 ### Puistola and Louhela
 
@@ -205,9 +208,19 @@ bands follow those views. The [bridge hall](https://moodi.fi/kiinteistomme/liike
 has roof ribs, skylights, suspended panels and signs for 2–3, 4–5
 and 6. The [escalator approaches](https://www.rakennusfakta.fi/tikkurilan-toimisto-ja-liikekeskus-dixi/project.html)
 use fixed steps with a shared walking surface per pair. The stair
-towers, lifts and retail spaces are closed. The separate northern
-bridge and southern underpass still need work. Tracks 1–4 provide
-station context only. No extra services run there.
+towers use through lifts. The west stairs turn at the intermediate
+landing inside Dixi. The east stairs descend towards Jokiniemi.
+Retail interiors remain closed. Tracks 1–4 provide station context only.
+
+The northern crossing is an underpass. HSL labels the symbol
+`Alikulkutunneli`. OSM ways 30619677, 91325242 and 91325250 run
+below the tracks. The ramps join the two islands to the tunnel.
+The southern crossing follows way 30620090 with stairways and
+two lifts. The two southern lift positions follow the OSM nodes
+at the ends of ways 460795958 and 460795959. The four central
+cars still use the tower footprints. OSM puts the central lift nodes
+closer to the middle of the hall. Resolve the difference before
+claiming a surveyed fit. The mezzanine and tunnel heights are estimates.
 
 The July 2026 Martinlaakso diagram places 1 and 2 on one island.
 Both trains open right. The southern lift, stairs, covered waiting
@@ -218,7 +231,9 @@ area and bus interchange remain to be built. See the
 
 The July 2026 Hiekkaharju diagram puts 3 and 4 on the same island.
 Platform 5 lies further south and serves neither scheduled call.
-The lift at the southern end and the northern access remain unbuilt.
+Both ends now have stairs and through lifts. The south passage
+reaches the two flights beside Hiekkaharjuntie. The northern
+passage extends to the cycle paths on both sides.
 See [appendix 2, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_02_Hiekkaharju.pdf?sequence=3#page=5)
 for the white canopy, brick paving and separate platform 5.
 
@@ -272,3 +287,19 @@ are provisional. The individual bores use estimated clearances. The
 vertical circulation, information centres, artwork, street exits and
 link to the terminal remain missing. Neither interchange has an
 accessible end-to-end journey yet.
+
+
+### Main line access checks, 21 December 2026
+
+The HSL directory returned a challenge page on recheck. The three
+linked PDFs for Tikkurila, Hiekkaharju and Tapanila still matched
+the hashes above. Compare the Dixi hall, aerial view and entrance
+photographs from Moodi with the two platform surveys linked above.
+
+Run `python -m qa.main_line_access /path/to/fixed` with the regional
+city directory. The check starts at each station in both directions.
+It walks the listed paths out and back and rides nine lifts at 15 and
+60 Hz. It starts at the route and lift landings. It does not prove a
+continuous accessible journey from every train door to every bus stop.
+The western ends of the Tikkurila tunnels and the approaches beyond
+the Hiekkaharju street stairs still need a street-level survey.
