@@ -10,7 +10,7 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | City of Helsinki junction register | [Hopealaakso](opastin.md) junction 655, joined to OSM rail walks | Liikennevalot_piste, CC BY 4.0. Under construction. Head placement and timing are simulated. |
 | National Land Survey of Finland | Terrain support, especially east of the water | [Elevation models via Paituli](ground.md) CC BY 4.0. |
 | Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](crossings.md). Technical references only. |
-| Espoo, HSY and Finnish Transport Infrastructure Agency | Samples for future corridors | [Regional coverage](region.md). Not required by line 12. |
+| Espoo, HSY and Finnish Transport Infrastructure Agency | Regional samples and line 15 building footprints | The [extent assembler](extent.md) uses five HSY building windows from the [regional survey](region.md). |
 | Municipal aerial photography | Current construction and visual checks | [2026 flight](aerial.md). Internal reference only while distribution terms are unresolved. |
 | Valmet MLNRV II | Dimensions, equipment, interior and finish | [Vehicle references and assumptions](valmet.md). Original model and generated instrument faces. Keep the reference drawings and photographs out of builds. |
 | Helsinki operator identity | Optional local livery study | [Vehicle study](vehicle.md). Keep generated mark contours and guide outside public builds pending separate review. |
@@ -18,6 +18,17 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | Three.js | WebGL renderer | [Three.js](https://github.com/mrdoob/three), MIT. Preserve the bundled copyright notice. |
 
 The photos used to evaluate style, the handoff archive and the reference simulator never enter a data conversion. The code creates its own drawing, vehicle, map, loading and sound assets. Before supplying any generated city to third parties, review the applicable licence links, attribute providers visibly and satisfy the ODbL distribution or offer obligations for derived databases.
+
+## Optional local inputs
+
+The standard build reads these files under `.local/sources/hri/` when available. Setup does not fetch them. Preserve the files and their source metadata with the build. The [build receipt](../scripts/receipt.py) records the affected output hashes but omits these input hashes.
+
+| Cached input | Use | Source and processing |
+| --- | --- | --- |
+| `dem_1m.tif` | Fine terrain detail | [Helsinki 2021 LiDAR](../sources/hri/dem.py), EPSG:3879 and N2000, CC BY 4.0. The [terrain compiler](../compiler/terrain.py) checks the SHA-256 if the sidecar provides one. |
+| `landcover/` | Ground cover and atlas greenery | [HSY 2024 land cover](../sources/hri/fetch.py), CC BY 4.0. The [importer](../compiler/landcover.py) looks under the active survey directory first. |
+| `volumes/` | Relative traffic demand on OSM roads and cycleways | [Helsinki road and cyclist counts](../sources/hri/volumes.py), CC BY 4.0. The [traffic compiler](../sources/traffic/extract.py) uses road classes where counts are unavailable. |
+| `maritime/` | Buoys, beacons and lights in local waters | [Väylävirasto and Fintraffic](../sources/hri/maritime.py), CC BY 4.0. The [marine compiler](../compiler/marine.py) selects marks within the water geometry. |
 
 ## December street survey
 

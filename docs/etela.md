@@ -1,10 +1,10 @@
 # Southern Helsinki source extension
 
-14 December 2026, local acquisition and coverage checks only. The compiler, active game and public edition are unchanged. Keep all source data, manifests and derivatives under ignored `.local/sources/etela/`.
+The 14 December 2026 survey supplies the [five-line build](rebuilding.md#choose-a-line-profile) and the base for [Kaari](kaari.md). Keep all source data, manifests and derivatives under ignored `.local/sources/etela/`.
 
 ## Rebuild
 
-Run from the root with the [north snapshot](north.md), original [municipal raw data and DracoPy](helsinki-sources.md), [Helsinki PBF and ground inventory](ground.md), [matched routes](rails.md) and local `.local/sources/pubirata/routes.json`. Use the project Python environment on macOS or Linux. Preserve original bytes and sidecars for repeatability against changing services.
+Run from the root with the [north snapshot](north.md), original [municipal raw data and DracoPy](helsinki-sources.md), [Helsinki PBF and ground inventory](ground.md), [matched routes](rails.md) and [PUB-0](pubirata.md) in `.local/sources/pubirata/routes.json`. Use the project Python environment on macOS or Linux. Preserve original bytes and sidecars for repeatability against changing services.
 
 ```sh
 nice -n 15 .venv/bin/python -B sources/etela/build.py all

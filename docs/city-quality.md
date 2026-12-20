@@ -1,16 +1,16 @@
 # Comparing two packed cities
 
-Run these checks when changing the importer or refreshing a source. The directory can be a different checkout’s packed city. Build the client once before the comparison. The landmark probes load the **current** compiled client in both cases. To test a renderer change itself, produce the two reports in the two built checkouts instead.
+Run these checks when changing the importer or refreshing a source. The directory can be a different checkout’s packed city. Install the [Python dependencies](rebuilding.md#individual-steps) first. Set `prior` and `candidate` to complete city directories. Build the client once before the comparison. The landmark probes load the **current** compiled client in both cases. To test a renderer change itself, produce the two reports in the two built checkouts instead.
 
 ```sh
 npm ci
 mkdir -p .local/review
-python -m qa.city_quality "$prior" --json .local/review/before.json
-python -m qa.city_quality "$candidate" --baseline .local/review/before.json \
+.venv/bin/python -m qa.city_quality "$prior" --json .local/review/before.json
+.venv/bin/python -m qa.city_quality "$candidate" --baseline .local/review/before.json \
   --strict --json .local/review/after.json
 ```
 
-Set `prior` and `candidate` to complete city directories. Keep the two JSON reports and any renders outside Git. Each report includes a digest over the manifest, paths, skyline and every named tile. If the packed city changes during a run, the command refuses to write a mixed result. Comparing a city with a different extent can legitimately add candidates. Review them as a separate group.
+Write each report to a separate `.json` file outside the city under test. Keep reports and renders out of Git. Each report includes a digest over the manifest, paths, skyline and every named tile. The command stops if the digest changes between the initial read and the end of the geometry checks. Keep the city idle through the final surface scan. Comparing a city with a different extent can legitimately add candidates. Review them as a separate group.
 
 ## What fails the check
 
@@ -18,6 +18,8 @@ Set `prior` and `candidate` to complete city directories. Keep the two JSON repo
 - A comparison also stops on a lost tile, building, model, anchor or previously measurable ground. A deliberate removal or a move out of the selected extent needs review.
 - Strict comparison also reports new or worse wall candidates, new ambiguous or candidate path sections and a larger same-facing cross-draw area. These are review requests. A bridge, an open gallery and a second building can all explain a gap over the raw terrain.
 - The previous report stays readable even when its own city has defects. For example, 1.1.0 predates the ownership cuts and fails the current shell check. The new build must pass the geometry check on its own.
+
+The [surface scan](../qa/surface_sanity.py) adds a `sanity` section for steep surfaces, prop placement, buildings, plants, seams and narrow strips of bare ground. Review it separately. Its findings do not affect `failed` or the exit status, even with `--strict`.
 
 ## How to investigate
 

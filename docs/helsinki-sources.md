@@ -4,16 +4,14 @@ Downloaded 2026-12-13 UTC. The WFS records sampled report a 2026-12-10 service u
 
 ## Rebuild from the repository root
 
-Use the project Python environment with requests, numpy, pyproj, shapely 2 and rasterio. The separate local target keeps the additional Draco decoder out of the shared environment.
+Install the [project requirements](rebuilding.md#individual-steps), including DracoPy 2.2.0. The normalizer downloads missing inputs, including the 3D hierarchy.
 
 ```sh
-.venv/bin/python -m pip install --only-binary=:all: --target .local/sources/helsinki/draco DracoPy==2.2.0
-.venv/bin/python -B sources/helsinki/fetch.py
-PYTHONPATH=.local/sources/helsinki/draco .venv/bin/python -B sources/helsinki/normalize.py
+.venv/bin/python -B sources/helsinki/normalize.py
 shasum -a 256 .local/sources/helsinki/manifest.json
 ```
 
-Install the decoder once. The middle fetch command is optional. The normalizer also downloads missing inputs, including the 3D hierarchy. Subsequent runs verify and reuse raw bytes. To refresh, move the entire raw directory aside first. These are live services, so preserve the raw directory to reproduce this snapshot. No HSL or game files are required.
+Subsequent runs verify and reuse raw bytes. To refresh, move the entire raw directory aside first. These are live services, so preserve the raw directory to reproduce this snapshot. No HSL or game files are required.
 
 All paths below are relative to `.local/sources/helsinki/`. The request window is **25495900, 6672000 to 25504200, 6675800** in ETRS-GK25FIN, EPSG:3879, easting then northing in metres. Both HSL line 12 shapes from the 2026-12-12 feed fit with at least 847 m to the nearest edge. This covers Rautatientori, Kaisaniemi, Hakaniemi, Merihaka, Nihti, Korkeasaari, Kruunuvuorenranta and Yliskylä. A rectangular extract retains island and skyline context.
 
