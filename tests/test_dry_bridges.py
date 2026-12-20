@@ -55,3 +55,33 @@ def test_ambiguous_surveys_are_untouched(missing):
                   if missing == 'dry' else [])
     assert not separate(ways, water, upper, floor)
     np.testing.assert_array_equal(upper, before)
+
+
+@pytest.mark.parametrize('outside', [0., 1.7])
+@pytest.mark.parametrize('reverse', [False, True])
+def test_deck_footway_reaches_landing_without_a_crosswise_rail(outside, reverse):
+    def link(key, coords, layer='2'):
+        return Feature(key, sh.LineString(np.array(coords) + [X0, Z0]),
+                       dict(highway='footway', bridge='yes', layer=layer))
+
+    coords = [(48, 16-outside), (50, 24)]
+    paths = [link('walk', coords[::-1] if reverse else coords),
+             link('through', [(20, 24), (50, 24), (80, 24)]),
+             link('below', [(38, 15), (50, 24)], '1'),
+             link('unconnected', [(58, 15), (58, 24)]),
+             link('long', [(72, 12), (50, 24)])]
+    upper = np.full((60, 100), 34.)
+    profiles = separate(Layer([*site(), *paths]), Layer([]), upper, np.full_like(upper, 18.))
+    deck, other = models(profiles, Layer([]))
+    assert deck.g.contains(sh.Point(coords[0][0]+X0, coords[0][1]+Z0))
+    assert other.g.equals(profiles[1].poly)
+    assert 'below' not in deck.get('members')
+    for f in paths[2:]:
+        assert not deck.g.covers(sh.Point(f.g.coords[0]))
+    rim = deck.get('rim')
+    rails = [sh.LineString([a[:3:2], b[:3:2]]) for a, b in zip(rim, rim[1:]) if a[3]]
+    assert min(line.distance(paths[0].g) for line in rails) > .27
+    assert min(line.distance(sh.Point(X0+58, Z0+16)) for line in rails) < .01
+    if outside:
+        assert any(line.centroid.y < Z0+15 for line in rails)
+    assert upper[22, 55] == 18
