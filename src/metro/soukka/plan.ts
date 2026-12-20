@@ -1,3 +1,8 @@
+import {Box3,ShapeUtils,Triangle,Vector2,Vector3} from 'three'
+import {cellKey,localSurface,SIZE,type Tile} from '../../core/spatial.js'
+import {occupied} from '../../core/walls.js'
+import {cutStreetShell} from '../access/shell-opening.js'
+import {footprint} from '../access/footprint.js'
 import type {SoukkaOpenings} from '../stations/ala.js'
 import {stationFrame,type Station,type Point} from '../stations/frame.js'
 import type {HallFloor} from '../west/contact.js'
@@ -28,15 +33,17 @@ export function soukkaPlan(station:Station){
     point:Point,[x,z]:Pair,height:number){
     const dx=x-point[0],dz=z-point[2],length=Math.hypot(dx,dz)
     const approach=axis(point,dx/length,dz/length)
-    const halfWidth=1.35
+    const halfWidth=1.35,secondOffset=label==='C'?-4:undefined
+    const lanes=secondOffset?[0,secondOffset]:[0]
+    const apron=label==='B'?3.25:2.4,leftEdge=(secondOffset??0)-apron,depth=label==='B'?.65:1.55
     function at(d:number,v=0,h=0){
       return approach.world(d,point[1]+(height-point[1])*Math.max(0,d)/length+h,v)
     }
     function jamb(side:number){
-      const [x,,z]=at(0,side*halfWidth)
+      const [x,,z]=at(0,side*halfWidth+(side<0?(secondOffset??0):0))
       return hall.local(x,z)
     }
-    return {label,entrance,streetName,approach,point,length,halfWidth,at,left:jamb(-1),right:jamb(1)}
+    return {label,entrance,streetName,approach,point,length,halfWidth,secondOffset,lanes,depth,apron,leftEdge,at,left:jamb(-1),right:jamb(1)}
   }
   const a=door('A','n10151373799','Soukantori',east,[-15301.837,A,3119.51],[-15311.45,3116.442],31.74)
   const b=door('B','n10151373800','Soukantie',east,[-15283.337,B,3130.019],[-15278.557,3131.486],28.15)
@@ -45,7 +52,8 @@ export function soukkaPlan(station:Station){
   function pavement(x:number,z:number,y:number){
     for(const door of doors){
       const [d,v]=door.approach.local(x,z)
-      if(d<-.001||d>door.length+.001||Math.abs(v)>door.halfWidth-.24)continue
+      if(d<-.001||d>door.length+.001||v<door.leftEdge||v>door.apron)continue
+      if(d<.26&&!door.lanes.some(l=>Math.abs(v-l)<=door.halfWidth-.26))continue
       const h=door.at(d)[1]
       if(Math.abs(y-h)<.15)return h
     }
@@ -66,10 +74,11 @@ export function soukkaPlan(station:Station){
   deck(west,M,[[0,-4.7],[1,-4.7],[1,.7],[10.3,.7],[10.3,5.1],[0,5.1]],[1,3,5])
   deck(west,V,[[12.5,-4.7],[23,-4.7],[23,4],toe(-2.7),toe(7.1),[12.5,12],[12.5,5.1]],[3,6])
   deck(long,C,[[run,-2.7],[run+12,-2.7],[run+12,15],c.left,c.right,[run+3,15],[run+3,7.1],[run,7.1]],[3,7],[1,2,4])
-  // Ways 1119207184 through 1119207187 approach the south face on M. Way 1109614272 uses the north face at A.
+  // Ways 1119207184 through 1119207187 approach the south face on M. On A, 1109614272 and 1119207188 meet west of the bank.
   deck(east,M,[[0,5],[17,5],[17,1.1],[8.2,1.1],[8.2,-3],[0,-3]],[2,5])
   deck(east,A,[[-1,-9.6],[2,-9.6],[6.4,-9.6],[10,-9.6],[10,-8.6],[10,-6.2],
-    [17,-6.2],[17,-1.1],[8.2,-1.1],[-1,-1.1],a.left,a.right],[1,4,7,10],[9,11])
+    [17,-6.2],[17,-1.1],[8.2,-1.1],[8.2,1.1],[17,1.1],[17,3.8],
+    [5.9,3.8],[5.9,-1.1],[-1,-1.1],a.left,a.right],[1,4,7,9,15],[11,14,16])
   deck(east,B,[[1,-9.6],[2,-9.6],[6.4,-9.6],[9,-9.6],[9,-5],[17,-3.8],[19.4,-3.8],
     b.left,b.right,[20,-1.1],[1,-1.1]],[1,5,7],[6,8])
   const stairs=[
@@ -80,3 +89,118 @@ export function soukkaPlan(station:Station){
   return {west,east,long,M,V,A,B,C,run,flights,stairs,floors,doors,pavement}
 }
 export type SoukkaPlan=ReturnType<typeof soukkaPlan>
+
+export const soukkaTileKeys=['-80_16','-81_15'] as const
+
+const xz=([x,,z]:Point):Pair=>[x,z]
+
+export interface SoukkaShell {
+  label:'A'|'B'|'C'
+  owner:string
+  sourceFaces:number
+  sourceSha256:string
+}
+
+// Only a pinned facade may lose faces. Leave other floors and the original city tile intact.
+export async function fitSoukkaShells(plan:SoukkaPlan,tile:Tile,shells:readonly SoukkaShell[]){
+  for(const {label,...source} of shells){
+    const door=plan.doors.find(d=>d.label===label)
+    if(!door)throw Error('Unknown Soukka door')
+    const {at,point:[x,y,z],lanes,halfWidth}=door
+    if(cellKey(x,z)!==tile.key)continue
+    const prisms=lanes.map(lane=>{
+      const l=lane-halfWidth,r=lane+halfWidth
+      const vertices=[at(-2.05,l),at(.55,l),at(.55,r),at(-2.05,r)].map(xz)
+      return {vertices,y:[y-.08,y+2.6] as const}
+    })
+    tile=await cutStreetShell(tile,{...source,tile:tile.key,prisms})
+  }
+  return tile
+}
+
+// A single fit covers all three exits. Never cut the city for a partial room.
+export function soukkaFit(plan:SoukkaPlan,tiles:readonly Tile[]){
+  const {doors,floors,east,long,run,C,A,stairs}=plan
+  if(!tiles.length)return
+  // Keep the island ends within a body width of the mapped transfer and ticket halls.
+  const [wx,,wz]=plan.west.world(12.5,plan.V,0)
+  if(!(Math.abs(plan.M+13.7)<=.2&&Math.hypot(wx+15400.095,wz-3092.829)<=.25&&
+       Math.hypot(doors[0].left[0]+1,doors[0].left[1]+4.78)<=.25&&
+       Math.hypot(doors[1].left[0]-19.86,doors[1].left[1]+4.16)<=.25))return
+  function valid(tile:Tile){
+    if(tile.version!==1||tile.key!==tile.i+'_'+tile.k||tile.x!==tile.i*SIZE||tile.z!==tile.k*SIZE||
+       tile.h.length!==193**2||tile.blocked.length!==Math.ceil(193**2/8)||
+       (tile.factor!==1&&tile.factor!==3)||tile.dim!==SIZE*tile.factor+2||tile.ground.length!==tile.dim**2)return false
+    const cut=cuts.find(c=>c.key===tile.key)
+    if(!cut||cut.samples.some(([x,z])=>!cut.contains([x,localSurface(tile,x,z).y,z])))return false
+    for(const {point:[x,y,z],approach,apron,leftEdge,length,at,lanes,halfWidth,label} of doors){
+      if(cellKey(x,z)!==tile.key)continue
+      const rows=Math.ceil(length*3),cols=Math.ceil((apron-leftEdge)*3)
+      for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
+        const d=length*i/rows,v=leftEdge+(apron-leftEdge)*j/cols
+        const [u,h,w]=at(d,v),ground=localSurface(tile,u,w)
+        if(cellKey(u,w)!==tile.key||!(Math.abs(ground.y-h)<=.18)||
+          d>.55&&(ground.blocked||occupied(tile,u,w)))return false
+      }
+      const inWay=(u:number,w:number)=>{
+        const [d,v]=approach.local(u,w)
+        return d>-.5&&d<length+.5&&v>leftEdge-.5&&v<apron+.5
+      }
+      if(tile.props.some(([,u,,w])=>inWay(u,w))||tile.plants.some(([u,,w])=>inWay(u,w)))return false
+      // Even an unblocked height field can hide a rendered wall across the sill.
+      const boxes=lanes.map(lane=>new Box3(new Vector3(-2,y-.02,lane-halfWidth+.01),
+        new Vector3(.54,y+2.55,lane+halfWidth-.01)))
+      boxes.push(new Box3(new Vector3(.54,y-.02,leftEdge),new Vector3(length,y+2.55,apron)))
+      // The deep landing sits above B. Limit each check to its own occupied height.
+      const [back,l,r]=label==='C'?[-17,-5.5,2.4]:label==='B'?[-18,-6.8,1.3]:[-17,-8,3]
+      boxes.push(new Box3(new Vector3(back,y+.03,l),new Vector3(-2,y+2.2,r)))
+      const face=new Triangle()
+      for(const building of tile.buildings){
+        const mesh=building.renderTri??building.tri
+        for(let i=0;i<mesh.length;i+=9){
+          for(const [j,p] of [face.a,face.b,face.c].entries()){
+            const n=i+3*j
+            const [d,v]=approach.local(tile.x+96+mesh[n]*.01,tile.z+96+mesh[n+2]*.01)
+            p.set(d,mesh[n+1]*.01,v)
+          }
+          if(boxes.some(box=>box.intersectsTriangle(face)))return false
+        }
+      }
+    }
+    return true
+  }
+  const rims:Pair[][]=doors.map(({at,length,apron,leftEdge})=>
+    [at(0,leftEdge),at(length,leftEdge),at(length,apron),at(0,apron)].map(xz))
+  for(const {axis,floor:{plan,y}} of floors){
+    if(y<C)continue
+    for(const tri of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[]))
+      rims.push(tri.map(i=>xz(axis.world(plan[i][0],y,plan[i][1]))))
+  }
+  function rectangle(axis:SoukkaPlan['east'],a:number,b:number,l:number,r:number){
+    rims.push([[a,l],[a,r],[b,r],[b,l]].map(([u,v])=>xz(axis.world(u,0,v))))
+  }
+  for(const stair of stairs)rectangle(stair.axis,0,stair.run,-1.2,1.2)
+  rectangle(east,2,6.4,-11.8,-9.6)
+  rectangle(east,8.2,17,-1.1,1.1)
+  rectangle(long,run-12,run,-2.7,7.1)
+  const cuts=soukkaTileKeys.map(key=>{
+    const local=rims.filter(r=>cellKey(...r[0])===key)
+    const cut=footprint(local,key==='-81_15'?C-1:plan.B-1,key==='-81_15'?C+1:A+1,.003)
+    const points=local.flat(),xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+    const samples:Pair[]=[]
+    for(let x=Math.floor(Math.min(...xs));x<=Math.max(...xs);x++)
+      for(let z=Math.floor(Math.min(...zs));z<=Math.max(...zs);z++)
+        if(cut.contains([x,cut.low+.5,z]))samples.push([x,z])
+    return {...cut,key,samples}
+  })
+  for(const key of soukkaTileKeys){
+    const matches=tiles.filter(t=>t.key===key)
+    if(matches.length!==1||!valid(matches[0]))return
+  }
+  return {terrainCut:(x?:number,z?:number,size?:number)=>cuts.map(c=>c.terrain(x,z,size)).join(''),
+    cutsTerrain:(p:Point)=>cuts.some(c=>c.contains(p)),
+    async fitTile(tile:Tile){
+      if(soukkaTileKeys.some(k=>k===tile.key)&&!valid(tile))throw Error('Soukka street fit changed')
+      return tile
+    }}
+}
