@@ -32,18 +32,22 @@ def pinned_city(stage, web):
             yield url
 
 
-def check(stage, web, rooms=False):
+def check(stage, web, rooms=False, legacy=False):
     with pinned_city(stage, web) as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 1050, 'height': 750})
         page.set_default_timeout(90000)
         errors = []
         page.on('pageerror', lambda error: errors.append(error.stack))
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
-        if rooms:
+        if rooms or legacy:
             from qa.regional_rooms import check_rooms, expose_player
             expose_player(page)
             page.goto(url, wait_until='commit')
-            check_rooms(page)
+            if rooms:
+                check_rooms(page)
+            if legacy:
+                from qa.regional_legacy import check_legacy
+                check_legacy(page, url)
             assert not errors, errors
             return
         page.goto(url, wait_until='commit')
@@ -68,5 +72,6 @@ if __name__ == '__main__':
     parser.add_argument('stage', type=Path)
     parser.add_argument('--web', type=Path, default=ROOT / 'web')
     parser.add_argument('--rooms', action='store_true', help='Check physical room crossings and line 12')
+    parser.add_argument('--legacy', action='store_true', help='Resume V2 Metro checkpoints in the regional client')
     args = parser.parse_args()
-    check(args.stage.resolve(), args.web.resolve(), args.rooms)
+    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy)
