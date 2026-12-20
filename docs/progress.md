@@ -817,3 +817,25 @@ In Metal WebGL at 15 and 60 Hz, passengers left M1 at Kaitaa and Soukka,
 rode the lifts, returned to the platform and boarded again. Soukka included
 both the V–C inclined lift and the A–B transfer. Outdoor handoffs remain
 closed. The public city and release checks are unchanged.
+
+### Neighbourhood finishes and isolated survey errors
+
+The owner wants playable streets and locally recognisable buildings away from
+routes. The compiler now compares the Helsinki survey with MML before fitting
+structures. It repairs isolated one-vertex and 2 × 2 deviations only when a
+quiet surrounding ring agrees with MML. A local replay of 16 windows of
+512 × 512 samples changed 24 vertices. Larger defects still need separate
+evidence, particularly at stacked crossings.
+
+Mapped schools and industrial buildings can use the existing campus and works
+finishes. Dated 1950–1998 apartment blocks with three or more floors can use
+the postwar window and balcony treatment. For registry apartments missing a
+finish, require unanimous brick evidence from at least three multistorey homes
+within 150 m, ten years and one floor. Only the original records vote. In a
+local sample of 5,838 multistorey homes, this matched 352 of 362 known finishes
+where it voted and filled five blanks. It is an estimate.
+
+Run `.venv/bin/python -m pytest -q tests/test_streets.py tests/test_building_heights.py`
+for the survey pit, ridges, disputed heights, matching skyline and unchanged
+shells. The local checks cover compiler output. A new bake and client inspection
+are pending.

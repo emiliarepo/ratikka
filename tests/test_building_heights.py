@@ -93,7 +93,7 @@ def test_only_single_storey_garages_and_homes_use_the_estimate():
 
 def empty_buildings():
     model = Buildings.__new__(Buildings)
-    model.city = SimpleNamespace(counts=Counter(), land=SimpleNamespace(
+    model.city = SimpleNamespace(buildings=Layer([]), counts=Counter(), land=SimpleNamespace(
         height=lambda coords: np.full(len(coords), 11.)))
     model.colour = {}
     model.by_tile = defaultdict(list)
@@ -140,6 +140,10 @@ def test_postwar_finish_requires_a_dated_multistorey_apartment(props):
     ('bw542372266', 'retail', {}, 'office'),
     ('br42', 'commercial', {'start_date': '2023-05'}, 'office'),
     ('bw713901959', 'apartments', {}, 'modern'),
+    ('bw70', 'industrial', {}, 'works'),
+    ('br71', 'school', {}, 'campus'),
+    ('bw72', 'apartments', {'start_date':'1972'}, 'apartment'),
+    ('bw73', 'apartments', {'start_date':'2019'}, 'modern'),
     ('bw1', 'yes', {}, 'apartment'),
     ('bw2', 'retail', {'year': 1905}, 'jugend'),
     ('bw3', 'retail', {'historic': 'yes'}, 'classic'),
@@ -156,7 +160,8 @@ def test_western_osm_finish_preserves_packed_shell(uid, use, props, expected):
     model.add(Feature('control', footprint, tags), None)
     item, control = next(iter(model.by_tile.values()))
     assert item['kind'] == expected
-    assert next(iter(model.skyline.values()))[0][2] == expected
+    assert bool(item.get('postwar')) == (uid == 'bw72')
+    assert next(iter(model.skyline.values()))[0][2] == ('postwar' if uid == 'bw72' else expected)
     assert item['tri'] == control['tri']
 
 
@@ -165,3 +170,26 @@ def test_inner_city_undated_osm_keeps_the_historic_fallback():
     model.add(Feature('bw123', box(-300, 0, -280, 20), dict(high=15, building='retail')), None)
     item, = next(iter(model.by_tile.values()))
     assert item['kind'] == 'classic'
+
+
+def test_local_brick_character_crosses_tile_edges_without_overwriting_evidence():
+    peers = [house(i, x=210+25*i, floors=4, year=1974, facade='brick') for i in range(4)]
+
+    def packed(neighbours, **props):
+        model = empty_buildings()
+        target = house('target', x=165, floors=4, high=14, **props)
+        model.city.buildings = Layer([target, *neighbours])
+        model.add(target, None)
+        item, = next(iter(model.by_tile.values()))
+        assert next(iter(model.skyline.values()))[0][6] == item['facade']
+        return item
+
+    plain = packed([])
+    brick = packed(peers)
+    assert brick['facade'] == 'brick'
+    assert brick == plain | {'facade': 'brick'}
+    assert packed(peers[::-1]) == brick
+    assert packed(peers, facade='plaster')['facade'] == 'plaster'
+    assert packed(peers, year=2015)['facade'] is None
+    assert packed(peers[:2]) == plain
+    assert packed(peers[:2]+[house(8, floors=4, facade='plaster')]) == plain

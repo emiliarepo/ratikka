@@ -59,6 +59,46 @@ def apply_lidar_1m(base, path=None, max_delta=1.5, detail_cap=0.75):
     return out
 
 
+def repair_outliers(city, mml):
+    """Repair isolated survey spikes and pits before fitting roads or structures."""
+    # A bad survey return can span two vertices per axis after resampling.
+    # Scan bounded strips and defer writes so all rings see the original DEM.
+    patches = []
+    windows = np.lib.stride_tricks.sliding_window_view
+    for size in (1, 2):
+        width = size + 2
+        ring = np.ones((width, width), dtype=bool)
+        ring[1:-1, 1:-1] = False
+        survey = windows(city, (width, width))
+        ground = windows(mml, (size, size))
+        for start in range(1, len(city)-size, 128):
+            stop = min(start+128, len(city)-size)
+            delta = np.abs(city[start:stop, 1:-size] - mml[start:stop, 1:-size])
+            z, x = np.nonzero((delta > .3) & (delta <= 2))
+            if not len(z):
+                continue
+            z += start
+            x += 1
+            block = survey[z-1, x-1]
+            rim = block[:, ring]
+            level = rim.mean(axis=1)
+            base = ground[z, x]
+            diff = (block[:, 1:-1, 1:-1] - base).reshape(len(z), -1)
+            # All vertices must deviate in the same direction. Keep shores,
+            # continuing ridges, large structural steps and disputed levels.
+            ok = ((block.min(axis=(1, 2)) > SEA_LEVEL)
+                  & (np.ptp(rim, axis=1) < .20)
+                  & (np.abs(base-level[:, None, None]).max(axis=(1, 2)) < .1)
+                  & ((diff.min(axis=1) > .3) | (diff.max(axis=1) < -.3))
+                  & (np.abs(diff).max(axis=1) > .4)
+                  & (np.abs(diff).max(axis=1) <= 2))
+            if ok.any():
+                for dz, dx in np.ndindex(size, size):
+                    patches.append((z[ok]+dz, x[ok]+dx, level[ok]))
+    for z, x, level in patches:
+        city[z, x] = level
+
+
 def dem(ways, sea):
     """Sample both surveys at common 1 m lattice vertices. Blend fine detail on
     old streets and prefer the newer model on rapidly developing Laajasalo."""
@@ -78,6 +118,7 @@ def dem(ways, sea):
                   resampling=Resampling.bilinear,num_threads=2)
         missing = (city<-100) | ~np.isfinite(city)
         city[missing] = mml[missing]
+    repair_outliers(city, mml)
     city = apply_lidar_1m(city)
     from .ajotie import hallituskatu
     hallituskatu(city, mml)
