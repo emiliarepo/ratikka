@@ -857,3 +857,29 @@ open together after both approach tiles pass the fit checks. Chromium
 returned to M1 in both directions at 15 and 60 Hz from the closed archive
 threshold and from all three entrances with test terrain. The packed
 kiven92 streets still need the same checks. No public activation changed.
+
+### Ring Rail local work, 20 December
+
+The owner requested playable I and P trains starting between Helsinki and
+Pasila. The [offline compiler](sources.md#ring-rail) reads the complete
+directional tracks and service week. Run `python -m pytest -q tests/test_ring_rail.py`
+after extraction. Both directions have 26 calls including two visits to Pasila.
+The extract alone adds no playable territory.
+
+### Niittykumpu on the local western ride
+
+The [station replay](metro-niittykumpu-access.md#replay-the-local-journey)
+covers A and C, the B passage, three escalator banks, all four lift cars
+and both M1 cabs. The Apple M1 Max Metal client on matin40 completed the
+westbound arrival, both street round trips and eastbound boarding at 15 and
+60 Hz with both the Matinkylä and Kivenlahti supplements. The line 12
+baseline used both directions at both rates. The M300
+clearance sweep sampled 841 positions per track. The street captures exposed
+historic arches on the mall and an exterior skirt crossing the B ceiling.
+The local fit now uses glazed bays and keeps the covers above the passage.
+
+The B street approaches remain closed in the game. The municipal cross
+section shows the covered ramp width but leaves its floor profile unresolved.
+The fitted hall datum keeps pedestrians below the intact road. Check the
+replacement terrain independently when its bake is complete. Nothing was
+activated, merged or deployed.

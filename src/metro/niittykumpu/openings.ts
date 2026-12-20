@@ -1,7 +1,7 @@
 import type {Tile} from '../../core/spatial.js'
 import type {Polygon} from '../../core/walls.js'
 import {cutStreetShell} from '../access/shell-opening.js'
-import {angle,world,type Plan} from './access.js'
+import {angle,portals,world,type Plan} from './access.js'
 
 const mall={owner:'bw408574589',tile:'-53_-1',sourceFaces:58,
   sourceSha256:'0413ab2cf978d6394d5db9f9a14537f8cc2a73855cb4d988a39da5af65d1805a'}
@@ -39,11 +39,14 @@ export async function fitNiittykumpuTile(tile:Tile):Promise<Tile>{
     if(tile.key===mall.tile)throw Error('Missing Niitty collision outline')
     return tile
   }
-  const fitted=await cutStreetShell(tile,{...mall,prisms:[[-11.56,4.19306],[43.38,4.31]].map(([v,y])=>({
+  const fitted=await cutStreetShell(tile,{...mall,prisms:portals.map(({end:v,y})=>({
     vertices:[point(left,v-.2),point(right,v-.2),point(right,v+.2),point(left,v+.2)],
     y:[y-.18,y+2.55] as const,
   }))})
-  return {...fitted,walls:tile.walls.flatMap(([id,poly]):[string,Polygon][]=>
+  // The legacy tile assigns historic arches to Niitty. Use the existing
+  // glazed commercial bays behind the station's folded metal frontage.
+  const buildings=fitted.buildings.map(b=>b.id===mall.owner?{...b,kind:'office',facade:'metal'}:b)
+  return {...fitted,buildings,walls:tile.walls.flatMap(([id,poly]):[string,Polygon][]=>
     id===mall.owner?splitMall(poly).map(p=>[id,p]):[[id,poly]])}
 }
 
@@ -72,5 +75,5 @@ export function niittykumpuTerrainCut(x?:number,z?:number,size=0){
 export function niittykumpuWaterCut(){
   return `{vec2 p=vSurface.xz-vec2(${x0},${z0});
     float u=dot(p,vec2(${c},${s})),v=dot(p,vec2(${-s},${c}));
-    if(u> -21.0&&u<21.0&&v> -4.5&&v<31.0)discard;}`
+    if((u> -21.0&&u<21.0&&v> -4.5&&v<31.0)||(u> -85.0&&u< -12.0&&v> -30.0&&v<27.0))discard;}`
 }

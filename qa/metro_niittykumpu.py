@@ -1,4 +1,4 @@
-"""Replay the Niittykumpu A/C round trip on the pinned local western city."""
+"""Replay Niittykumpu A/C and the closed B approaches on the pinned local western city."""
 import argparse
 from math import atan2, cos, sin, pi
 from pathlib import Path
@@ -15,7 +15,8 @@ def check_access(page, url, output, hz):
     page.goto(url, wait_until='commit')
     page.wait_for_function('window.__ratikkaSmoke && window.ratikka?.subway')
     print(hardware(page), flush=True)
-    select_metro(page, 'ride', 3, 1, 'M1', time='21:45')
+    tapiola = page.evaluate("ratikka.subway.data.stations.findIndex(s=>s.fi==='Tapiola')")
+    select_metro(page, 'ride', tapiola, 1, 'M1', time='21:45')
     launch_metro(page, 'ride', 'M1')
     page.locator('#load').wait_for(state='hidden')
 
@@ -72,6 +73,13 @@ def check_access(page, url, output, hz):
       }
       throw Error('No westbound arrival')
     }""", hz)
+    def cab(name):
+        page.evaluate("ratikka.metro.choose('cab')")
+        assert page.evaluate("ratikka.metro.view") == 'cab'
+        shot(name + '-cab')
+        page.evaluate("ratikka.metro.choose('saloon')")
+
+    cab('westbound')
     shot('westbound')
     page.keyboard.press('e')
     page.wait_for_function('ratikka.metro.journey.walking')
@@ -102,6 +110,44 @@ def check_access(page, url, output, hz):
     go(-4, 8)
     look(.268)
     shot('hall')
+    go(-4, 9)
+    look(.268-pi/2)
+    shot('B-branch')
+    go(-14, 13)
+    go(-23.7, 14.05)
+    shot('B-passage')
+    go(-57, 17.3)
+    shot('B-door')
+    go(-60.56, 17.62)
+    go(-65.64, 15.64)
+    look(-.08)
+    shot('B-cycleway')
+    go(-69.17, 6.45)
+    go(-74.37, -7.65)
+    go(-79, -22)
+    shot('B-north')
+    go(-80.41, -26.61)
+    look(pi-.08)
+    shot('B-north-return')
+    go(-74.37, -7.65)
+    go(-69.17, 6.45)
+    go(-65.64, 15.64)
+    go(-67.84, 20.18)
+    look(-1.88)
+    shot('B-spiral')
+    go(-72.7, 23.25)
+    look(1.13)
+    shot('B-spiral-return')
+    go(-67.84, 20.18)
+    go(-65.64, 15.64)
+    look(pi/2+.268)
+    shot('B-hall-return')
+    go(-60.56, 17.62)
+    go(-23.7, 14.05)
+    go(-14, 13)
+    go(-4, 9)
+    assert page.evaluate("ratikka.metro.journey.station.id") == '2000105'
+    look(.268)
     go(-4, -1.6)
     bank(2, 0, True)
     go(21, -1.6)
@@ -126,9 +172,10 @@ def check_access(page, url, output, hz):
     go(4.9, 5)
     go(3.6, 8.7)
     go(10, 10)
+    look(1.56)
+    shot('lower-lifts')
     go(17.94, 9.28)
     look(.88)
-    shot('lower-lifts')
     lift()
     go(19.09, 7.64)
     lift()
@@ -155,14 +202,18 @@ def check_access(page, url, output, hz):
     bank(0, -1.8, False)
     island(21, 4.7)
     shot('platform')
+    look(-.964)
+    shot('screen')
     page.keyboard.press('t')
     target = page.evaluate("""async () => {
       const j=ratikka.metro.journey
       const {stockGeometry}=await import('/metro/stock.js')
       const {m300DoorFrame}=await import('/metro/m300/geometry.js')
-      const f=j.frames(0).find(f=>f.stop===1&&f.doors>.94)
+      const route=j.service.routes[0],stop=route.stops.findIndex(s=>s.station==='2000105')
+      const f=j.frames(0).find(f=>f.stop===stop&&f.doors>.94)
+      if(!f)throw Error('No eastbound train at Niittykumpu')
       const g=stockGeometry(j.stockFor(f))
-      const frame=m300DoorFrame(f.path??j.route,f.s,1,j.route.stops[1].side,f.doors,g)
+      const frame=m300DoorFrame(f.path??route,f.s,1,route.stops[stop].side,f.doors,g)
       return frame.sill.addScaledVector(frame.out,1).toArray()
     }""")
     print(target)
@@ -176,19 +227,50 @@ def check_access(page, url, output, hz):
       return j.mode==='ride'&&j.direction===0&&j.rider&&!j.crossing
     }""", timeout=10000)
     shot('eastbound')
+    cab('eastbound')
     if errors:
         raise RuntimeError(errors)
     print(page.evaluate('[ratikka.metro.view,ratikka.metro.journey.train.run.id]'))
+
+
+def check_street(page, url, output):
+    # Independent noon views. The timed journey below uses normal walking and service.
+    page.goto(url, wait_until='commit')
+    page.wait_for_function('window.__ratikkaSmoke && window.ratikka?.subway', timeout=120_000)
+    page.add_style_tag(content="body>*:not(#world){display:none!important} #world{filter:none!important}")
+    page.evaluate("""async()=>{
+      ratikka.frame=()=>{}
+      await ratikka.stage.prepare({mode:'walk',key:'15-0',time:43200,point:{x:-10222,y:3.8,z:-213}})
+    }""")
+    for name, *view in [
+        ('north', -10222, 5.55, -219, -10221, -190, .03),
+        ('ramp', -10234, 5.8, -164, -10219, -183, .03),
+        ('stair', -10203, 6, -149, -10211, -158, 0),
+        ('south', -10243, 6, -81, -10228, -95, 0),
+        ('above', -10236, 22, -118, -10226, -95, -.63),
+        ('A', -10118, 6, -124, -10124, -112, .09),
+        ('C', -10142, 6, -49, -10139, -59, .09),
+    ]:
+        page.evaluate("""([x,y,z,u,v,pitch])=>{
+          const s=ratikka.stage
+          s.lens.free={x,y,z,yaw:Math.atan2(x-u,z-v),pitch,fov:66}
+          s.frame(0,{})
+          if(s.gl.getError()||s.city.failed.size)throw Error('WebGL or city tile failure')
+        }""", view)
+        page.screenshot(path=output / f'street-{name}.jpg')
+    page.close()
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--local', type=Path, required=True)
     parser.add_argument('--matinkyla', type=Path, required=True)
+    parser.add_argument('--kivenlahti', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--hz', type=int, choices=[15, 60], default=60)
     parser.add_argument('--terrain', type=Path, help='override the default matin-fixed21 bake')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    with western_city(args.local, args.matinkyla, terrain=args.terrain or args.local / 'matin-fixed21') as address, chromium() as browser:
+    with western_city(args.local, args.matinkyla, args.kivenlahti, terrain=args.terrain or args.local / 'matin-fixed21') as address, chromium() as browser:
+        check_street(browser.new_page(viewport={'width': 920, 'height': 580}), address, args.output)
         check_access(browser.new_page(viewport={'width': 920, 'height': 580}), address, args.output, args.hz)

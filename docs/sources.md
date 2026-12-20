@@ -78,6 +78,23 @@ with an error for missing sheets, incomplete platform pairs or invalid
 samples. Ground coverage at these points establishes neither rail heights
 nor coverage between stations.
 
+## Niittykumpu reference material
+
+The [station notes](metro-niittykumpu-access.md) link the HSL sheet, Espoo
+drawings and reference photographs checked on 20 December 2026. Keep these
+outside the game. The covered approaches use the existing packed footprints
+and the [OSM extract](https://api.openstreetmap.org/api/0.6/map.json?bbox=24.7611,60.1702,24.7634,60.1719)
+(© OpenStreetMap contributors, ODbL). The API returns current data. Compare
+object IDs and the L4131H samples before revising the fitted level.
+
+| Reference | SHA-256 of local copy |
+| --- | --- |
+| HSL 11 August 2025 | `24ca61d8328757de331bb4beb97ed52c8af5302a7bcd56ed1b094e15d017f9a9` |
+| Espoo 6916/002 | `20755cdc1fbb6137f78c6b7fb622158b994fd0043d2e44e3e5cff87f95e7e35a` |
+| Espoo 6916/010A | `0d362c250769ac3c483b1376bd66bea91af39da392a4e0ab28cd363231a2e378` |
+| Espoo 7470/902A | `656cea8ed606ded0456e553c0dd2543e64ec2b15611dc4e8b8ae961699173eb2` |
+| OSM JSON | `f45765d77508f73eeb0b233296a53739180ab173ee693ba1c69c32c8a0a6cc2e` |
+
 ## Tapiola façades
 
 The [HSL station map of 11 August 2025](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/tapiola_865x1180_11082025.pdf) locates the entrances around AINOA.
@@ -128,3 +145,17 @@ Municipal Helsinki street polygons do not extend to these stations.
 Meritie A door and walk start sample 2.325 and 1.986 m N2000. B samples
 2.059 and 1.691 m. These are containing DEM cells. The finished plaza
 levels, packed walk surfaces and connections to the doors remain unverified.
+
+## Ring Rail
+
+Run `python -m compiler.ring_rail .local/sources .local/ring.json` for the
+[HSL week](hsl.md) beginning 14 December 2026. The compiler joins
+[OpenStreetMap relation 358139](https://www.openstreetmap.org/relation/358139)
+and [357191](https://www.openstreetmap.org/relation/357191) separately.
+The input is `osm/Helsinki.osm.pbf`, SHA-256
+`46686832838e0abf876d372330a4d1f7749d6ccb5930363a22b33e2009f67b09`,
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+The output records both source hashes. Preserve null speed limits for review.
+Stop distances are ordered projections of HSL coordinates. Some reference
+points lie at the buffers or across the yard. Fit the train to the platform
+before using these distances for boarding.
