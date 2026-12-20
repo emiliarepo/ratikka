@@ -6,6 +6,15 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.1.0',
+    date:'2026-12-20',
+    notes:[
+      'Explore the rebuilt AINOA shopping centre at Tapiola. Follow the new shopfronts through the mall, step out onto the plaza or fly above the rooftop gardens.',
+      'Choose either destination inside a three-stop Metro lift. Tap a floor on screen or press E or L on the keyboard. You can now see when to step out.',
+      'Tram lines 1, 1T, 6 and 9 have left Beta. Try the weekend trip from Käpylä to the West Terminal and stay aboard as 1T becomes 5T.'
+    ]
+  },
+  {
     version:'2.0.1',
     date:'2026-12-19',
     notes:[
