@@ -5,12 +5,14 @@ import type {Ground} from '../../core/spatial.js'
 import {orientedLift} from '../access/lift-car.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import type {MappedStationWalk} from '../journey.js'
+import {eastHall,eastTerrainCut} from './urheilupuisto-c.js'
 import {registerHallDoors} from './registration.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 
 const urheilupuisto='2000104'
 export const shell='bw396699873'
-export const seaCut='if(vSurface.x > -9226.0 && vSurface.x < -9209.0 && vSurface.z > -547.5 && vSurface.z < -534.4)discard;'
+export const seaCut='if(vSurface.x > -9226.0 && vSurface.x < -9209.0 && vSurface.z > -547.5 && vSurface.z < -534.4)discard;'+
+  'if(vSurface.x > -9075.2 && vSurface.x < -9073.3 && vSurface.z > -540.1 && vSurface.z < -536.48)discard;'
 const hall=3.74,deck=-20,top=-9225.58,bottom=-9187.58
 const exits=[
   {x:-9205.993,z:-557.193,side:1,letter:'A',id:'n4104506147'},
@@ -30,8 +32,9 @@ function approach({id,letter,x,z,side}:typeof exits[number]){
 }
 
 export function urheiluCut(x?:number,z?:number,size=0){
-  if(x!==undefined&&z!==undefined&&(x> -9216||x+size< -9238||z> -534||z+size< -549))return ''
-  return `if((worldPos.x > -9225.62 && worldPos.x < -9216.4 && worldPos.z > -539.5 && worldPos.z < -534.8)
+  const east=eastTerrainCut(x,z,size)
+  if(x!==undefined&&z!==undefined&&(x> -9216||x+size< -9238||z> -534||z+size< -549))return east
+  return east+`if((worldPos.x > -9225.62 && worldPos.x < -9216.4 && worldPos.z > -539.5 && worldPos.z < -534.8)
     || (worldPos.x > -9219.75 && worldPos.x < -9217.24 && worldPos.z > -547.1 && worldPos.z < -540.25))discard;`
 }
 
@@ -42,14 +45,16 @@ export function registeredWestHall(stations:readonly Station[],quality:'light'|'
 
 export function westHall(ground:Ground,quality:'light'|'high'){
   const group=new Group(),art=new Batch(p=>p),glass=new Batch(p=>p)
-  group.name='Urheilupuisto · A/B'
+  group.name='Urheilupuisto · A/B · C'
   const signs=concourseSigns(art,'Urheilupuisto','Idrottsparken')
+  const east=eastHall(art,glass,signs)
   const lifts=banks.map(([x,z])=>orientedLift({
     cx:0,cz:0,width:1.04,depth:1.2,door:.77,levels:[hall,deck],upperSide:-1,travel:16,
     name:'Urheilupuisto · Hissi',cab:'Hissikori',hint:'Urheilupuisto · A/B',destinations:['A / B','Metro'],atBottom:true,
   },[x,z],[1,0]))
+  lifts.push(...east.lifts)
   for(const lift of lifts)group.add(lift.group)
-  const contains=([x,,z]:Point)=>x<edge(z)+.65
+  const contains=(p:Point)=>p[0]<edge(p[2])+.65||east.contains(p)
   const walk:MappedStationWalk={contains,contact:{
     ownsFloor:contains,
     canSave:()=>false,
@@ -59,39 +64,42 @@ export function westHall(ground:Ground,quality:'light'|'high'){
         const support=lift.contact.floor(from,x,z)
         if(support!==undefined)return support
       }
+      if(east.contains([x,y,z]))return east.floor(y,x,z)
       if(x>=top&&x<=bottom&&lanes.some(d=>Math.abs(z-axis(x)-d)<.47)&&Math.abs(y-elevation(x))<.15)
         return elevation(x)
       if(Math.abs(y-deck)<.15){
         if(x>=-9217.32&&x<=edge(z)+.66&&z> -547.1&&z< -539.65)return deck
         if(x>=bottom&&x<=edge(z)+.66&&z>=-539.65&&z< -534.86)return deck
       }
-      // Never let an underground approach borrow the outdoor height field.
-      if(y<hall-.18&&u> -9235.68&&u< -9205.14&&v> -548&&v< -534)return
-      if(Math.abs(y-hall)<.18){
-        if(x> -9234.5&&x< -9206.32&&z> -560.18&&z< -555.48)return hall
-        if(x> -9236.9&&x< -9225.9&&z>=-555.48&&z< -535.47&&
-          (z> -554.55||x> -9234.5))return hall
-        if(x>=-9225.9&&x< -9219.71&&z> -547.1&&z< -539.77)return hall
-        if(x>=-9225.9&&x<top&&z>=-539.77&&z< -535.47)return hall
-      }
+      if(Math.abs(y-hall)>=.18)return
+      if(x> -9234.5&&x< -9206.32&&z> -560.18&&z< -555.48)return hall
+      if(x> -9236.9&&x< -9225.9&&z>=-555.48&&z< -535.47&&
+        (z> -554.55||x> -9234.5))return hall
+      if(x>=-9225.9&&x< -9219.71&&z> -547.1&&z< -539.77)return hall
+      if(x>=-9225.9&&x<top&&z>=-539.77&&z< -535.47)return hall
       for(const door of exits){
         const d=(x-door.x)*door.side
-        if(Math.abs(z-door.z)<1.17&&d>=-.4&&d<.85&&Math.abs(y-hall)<.18)return hall
-        if(d<.85&&d>-.4&&Math.abs(z-door.z)<2.8)return
+        if(Math.abs(z-door.z)>1.12)continue
+        if(d>=-.4&&d<.85)return hall
+        if(d>=.85&&d<1.8){
+          const p={x:u,y,z:v}
+          if(ground.move(p,x-u,z-v)&&Math.abs(p.y-hall)<.17)return p.y
+        }
       }
-      const p={x:u,y,z:v}
-      if(ground.move(p,x-u,z-v))return p.y
     },
-    obstructed:(p,q)=>lifts.some(l=>l.contact.obstructed(p,q)),
+    obstructed:(p,q)=>lifts.some(l=>l.contact.obstructed(p,q))||
+      q[2]< -559.78&&q[0]> -9222.68&&q[0]< -9220.12,
     advanceSupport(p,dt){
-      const [a,b]=lifts.map(l=>l.contact.advanceSupport!(p,dt))
-      return a??b
+      let support:number|undefined
+      for(const lift of lifts)support=lift.contact.advanceSupport!(p,dt)??support
+      return support
     },
     interaction(p,apply){
       for(const lift of lifts){
         const cue=lift.contact.interaction!(p,apply)
         if(cue)return cue
       }
+      if(east.contains(p))return {hint:p[1]>3.4?'C · Street closed · Metro ↓':'Urheilupuisto · C · Hissit / Hissar'}
       if(contains(p))return {hint:'Urheilupuisto · A / B · Metro'}
     },
     carry([x,y,z]){
@@ -115,7 +123,7 @@ export function westHall(ground:Ground,quality:'light'|'high'){
   slab(-9237.45,-9225.55,-555.1,-547.5,hall,0xb7b6b5)
   slab(-9237.45,-9219.71,-547.5,-539.5,hall,0xb7b6b5)
   slab(-9237.45,top,-539.5,-534.8,hall,0xb7b6b5)
-  slab(-9234.83,-9205.993,-560.55,-555.1,hall+4.4,white)
+  slab(-9234.83,-9205.993,-560.55,-555.1,hall+4.4,ink)
   wall(-9234.83,-9205.993,-560.55,hall,4.4,metal)
   wall(-9225.55,-9205.993,-555.1,hall,4.4,blue)
   wall(-9237.45,-9234.83,-555.1,hall,5.9,blue)
@@ -133,8 +141,22 @@ export function westHall(ground:Ground,quality:'light'|'high'){
     box(x,hall+2.94,z,.14,1.46,2.92,ink)
     signs.hanging([x-side*1.1,z],[side,0],hall,2.68,{letter},'platform',4.4)
   }
+  // Pale ceiling panels on dark joints above the ticket hall.
+  for(let i=0;i<29;i++)for(let j=0;j<6;j++){
+    const a=-9234.8+i*.99,b=-560.5+j*.89,k=(i*3+j*5)%7*.035
+    art.quad([a+k,hall+4.32,b],[a+.94,hall+4.32,b+.06],[a+.91-k,hall+4.32,b+.84],
+      [a+.03,hall+4.32,b+.77],white)
+  }
+  for(const x of [-9222,-9220.8]){
+    box(x,hall,-560.31,.88,1.96,.4,ink)
+    box(x,hall+.98,-560.1,.69,.66,.04,0x297ea4)
+    box(x,hall+.77,-560.08,.54,.08,.08,metal)
+    box(x,hall+.48,-560.1,.36,.15,.04,blue)
+  }
+  signs.face([-9221.4,-560.43],[0,-1],hall+2.18,2.4,.37,'tickets')
+  signs.hanging([-9228.8,-557.86],[1,0],hall,3.54,['A','Jousenpuisto','Bågparken','↑'],['B','','','↑'],4.4)
   for(let i=0;i<14;i++){
-    box(-9233.4+2*i,hall+4.34,-557.8,.12,.04,3.8,white)
+    box(-9233.4+2*i,hall+4.26,-557.8,.12,.04,3.8,white)
     box(-9233.4+2*i,hall+.006,-558.1,1.95,.002,.07,0xd7d3bf)
   }
   signs.hanging([-9231.9,-553.8],[0,1],hall,3.3,'platform',['A B','','','↑'],5.9)
@@ -192,7 +214,16 @@ export function westHall(ground:Ground,quality:'light'|'high'){
   for(let i=0;i<10;i++)box(-9215+i*4.4,deck+3.94,-543.6,.24,.05,4,white)
   const point=(x:number,h:number,d:number):Point=>[x,elevation(x)+h,axis(x)+d]
   for(const d of [-2.2,2.2]){
-    art.quad(point(top,0,d),point(bottom,0,d),point(bottom,4,d),point(top,4,d),blue)
+    if(d>0)art.quad(point(top,0,d),point(bottom,0,d),point(bottom,4,d),point(top,4,d),blue)
+    else{
+      art.quad(point(top,0,d-.1),point(bottom,0,d-.1),point(bottom,4,d-.1),point(top,4,d-.1),0x545e68)
+      for(let i=0;i<19;i++){
+        const a=top+2*i,b=a+2
+        glass.quad(point(a,0,d),point(b,0,d),point(b,4,d),point(a,4,d),0x92b7cc)
+        art.quad(point(a,0,d),point(a+.09,0,d),point(a+.09,4,d),point(a,4,d),metal)
+        art.quad(point(a,2.32,d),point(b,2.32,d),point(b,2.42,d),point(a,2.42,d),metal)
+      }
+    }
     art.quad(point(top,3.56,d),point(bottom,3.56,d),point(bottom,3.63,d),point(top,3.63,d),white)
   }
   art.quad(point(top,4,-2.2),point(bottom,4,-2.2),point(bottom,4,2.2),point(top,4,2.2),0x524e9b)
@@ -212,7 +243,7 @@ export function westHall(ground:Ground,quality:'light'|'high'){
       return crossedStreetPortal({point:[x,y,z],outward:bearing,halfWidth:1.34},from,[to.x,to.y,to.z],inward)
     })
   }
-  return {station:urheilupuisto,group,walk,crossing,
+  return {station:urheilupuisto,group,walk,crossing,openings:east.openings,
     streetSight:([,y]:Point)=>y>1,
     update(eye:{x:number;z:number},seconds:number){
       group.visible=Math.hypot(eye.x+9200,eye.z+545)<270
