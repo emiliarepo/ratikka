@@ -16,7 +16,7 @@ interface Host {
 const choices=[
   ['doors','Space','Open doors','door'],['return','R','Return trip','swap'],
   ['take','Q','Drive','drive'],['board','E','Board','board'],['wait','T','Wait for tram','clock'],
-  ['transfer','E','Step out','alight'],['rate','X','1×','forward']
+  ['transfer','E','Step out','alight'],['lift-alternate','L','Other floor','alight'],['rate','X','1×','forward']
 ] as const satisfies readonly (readonly [string,string,string,IconName])[]
 type Choice=typeof choices[number][0]
 
@@ -149,11 +149,14 @@ export class HUD{
       get('power').style.transform='scaleX('+(m?.handle.power??t.traction)+')'
       get('brake').style.transform='scaleX('+(m?.handle.brake??t.brake)+')'
     }
+    const lift='lift' in j?j.lift:undefined
     const show:Record<Choice,boolean>={
-      doors,take:'take' in j&&j.take,transfer:action!==null,board:!!j.board,wait:walk&&!j.board&&j.nearby,rate:ride,return:terminal&&!j.card
+      doors,'lift-alternate':!!lift?.alternate,take:'take' in j&&j.take,transfer:action!==null,board:!!j.board,wait:walk&&!j.board&&j.nearby,rate:ride,return:terminal&&!j.card
     }
     write('label-doors',j.doorLabel)
     write('label-transfer',j.transfer)
+    get('hot-transfer').dataset.do=lift?'station-lift':'transfer'
+    if(lift?.alternate)write('label-lift-alternate',lift.alternate.label)
     write('label-wait',m?'Wait for train':'Wait for tram')
     write('label-return',m?m.canChangeCab?'Leave cab':'Turn back':'Return trip')
     write('label-rate',rateValue+'×')
@@ -174,13 +177,13 @@ export class HUD{
       if(show[key])visible=true
     }
     const mouse=this.app.input.mouse
-    let tip=mouse.locked?mouse.tip(s.touch)||j.detail:j.detail
+    let tip=!lift&&mouse.locked?mouse.tip(s.touch)||j.detail:j.detail
     if((walk&&!j.nearby&&!j.board||standing&&!aimed&&action===null)&&!tip){
       tip=this.app.input.mouse.tip(s.touch)
     }else if(drive&&!visible&&!warning&&j.speed===0&&(this.app.hintUntil??0)>performance.now()){
       tip=s.touch?'Hold power to depart':'W for power · S to brake'
     }
-    const offer=!!tip&&s.hints
+    const offer=!!tip&&(s.hints||!!lift)
     if(offer)write('tip',tip)
     present(get('tip'),offer)
     present(get('hot'),visible)

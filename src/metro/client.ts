@@ -47,6 +47,7 @@ import {centralCompassNativeOrigin,centralQNativeOrigin,centralRailwayNativeOrig
 import {ownsNativeStreetRenderer} from './access/native-renderer.js'
 import {mountedNativeStreetEntry,sourceCentralOrigin,sourceKalaOrigin,sourceLauttisWestOrigin} from './access/native-room-owners.js'
 import {centralStreetStation} from './central/street-runtime.js'
+import type {StationCue} from './access/walk-surface.js'
 import type {StreetPortal} from './access/street-portal.js'
 import type {LocalHertsiWalkLeaf} from './access/local-hertsi-walk.js'
 import {eastAccess,eastPortal} from './east-access/contract.js'
@@ -509,6 +510,18 @@ export class MetroClient {
     stage.frame(0,{})
     return true
   }
+  private streetPrompt(cue?:StationCue|null){
+    const sign=this.sign
+    if(!cue&&sign.dataset?.do!=='street-lift')return
+    const other=get('street-lift-alternate',HTMLButtonElement)
+    write('street-lift-hint',cue?.label?cue.hint??'':'')
+    const prefix=(key:string)=>this.app.settings.touch?'':key+' · '
+    sign.dataset.do=cue?'street-lift':'enter-metro'
+    sign.disabled=!!cue&&!cue.label
+    if(cue)sign.textContent=cue.label?prefix('E')+cue.label:cue.hint??''
+    other.hidden=!cue?.alternate
+    if(cue?.alternate)other.textContent=prefix('L')+cue.alternate.label
+  }
   surface(){
     const {app,sign}=this
     const {stage,game:g}=app
@@ -530,7 +543,7 @@ export class MetroClient {
     }
     if(this.network){
       const cue=p&&this.streetApproach&&portals?.streetLift(p)
-      if(cue)sign.textContent=cue.label?(app.settings.touch?'Tap':'E')+' · '+cue.label:cue.hint??''
+      this.streetPrompt(cue)
       sign.hidden=!cue||app.hidden
       if(previousStreet&&this.streetApproach&&p)this.enterStation(this.network,previousStreet,p)
       return
@@ -563,8 +576,8 @@ export class MetroClient {
       this.marketHallOnly.find(q=>Math.abs(p.y-q.y)<2.1&&Math.hypot(p.x-q.x,p.z-q.z)<4.5)
     if(hallOnly)sign.textContent='Hakaniemi '+hallOnly.label+' · Shops only. Metro via A/B.'
     const lift=p&&atPhysical&&portals?.streetLift(p)
-    if(lift)sign.textContent=lift.label?(app.settings.touch?'Tap':'E')+' · '+lift.label:lift.hint??''
-    if(sign.disabled!==!!hallOnly)sign.disabled=!!hallOnly
+    this.streetPrompt(lift)
+    if(!lift&&sign.disabled!==!!hallOnly)sign.disabled=!!hallOnly
     sign.hidden=(!entry&&!hallOnly&&!lift)||app.hidden
     this.pickup=entry
     if(portals&&p&&this.streetApproach&&portals.nearby(p).length){
@@ -1547,7 +1560,7 @@ export class MetroClient {
       return 'Walk back through the A southeast entrance.'
     if(!this.app.playing)return
     const j=this.world?.journey
-    if(this.nativeHertsi&&['station-lift','east-lift','transfer','board','wait','doors','exits','reverse','take','metro-exit'].includes(name))
+    if(this.nativeHertsi&&['station-lift','lift-alternate','east-lift','transfer','board','wait','doors','exits','reverse','take','metro-exit'].includes(name))
       return ''
     if(j?.mappedWalk&&j.station.id==='1000107'&&['reverse','exits','metro-exit','wait'].includes(name))return ''
     if(j?.aboveMappedPlatform&&['board','wait','doors','exits','reverse','take','metro-exit'].includes(name))return ''
@@ -1606,10 +1619,27 @@ export class MetroClient {
   }
   action(name:string,b?:HTMLButtonElement){
     const a=this.app
+    const alternate=name==='lift-alternate'
+    // Re-read the live contact on input. A button can still show the last frame's floor.
+    const matchesFloor=(cue?:StationCue)=>{
+      const label=alternate?cue?.alternate?.label:cue?.label
+      return !!label&&(!b||b.isConnected&&!b.hidden&&b.textContent?.includes(label))
+    }
     if(!this.world){
+      if(alternate||name==='street-lift'){
+        const {stage,game}=a
+        if(a.playing&&game.walking&&game.walker&&!stage.lens.bird&&!stage.lens.free){
+          const portals=stage.streetAccess?.portals
+          const cue=portals?.streetLift(game.walker)
+          if(!matchesFloor(cue))return true
+          if(alternate)cue?.alternate?.action()
+          else portals?.streetLift(game.walker,true)
+        }
+        return true
+      }
       if(name!=='transfer'&&name!=='enter-metro')return false
       const street=a.stage.streetAccess
-      if(street&&a.playing&&a.game.walking&&a.game.walker&&street.portals.streetLift(a.game.walker,true))return true
+      if(street&&a.playing&&a.game.walking&&a.game.walker&&!a.stage.lens.bird&&!a.stage.lens.free&&street.portals.streetLift(a.game.walker,true))return true
       const e=this.pickup
       if(this.restrictedNativeMetro||!e||!a.playing||!a.game.walking||eastStation(e.station)||
          this.fitKeilaF&&e.entrance===KEILA_F||this.fitAaltoB&&e.entrance===AALTO_TIETOTIE||this.physicalDoor(e.entrance)||a.stage.streetAccess?.portals.ownsArtwork(e.station,e.entrance))return false
@@ -1625,6 +1655,17 @@ export class MetroClient {
     const blocked=this.actionBlock(name)
     if(blocked!==undefined){
       if(blocked)tell(blocked)
+      return true
+    }
+    if(alternate||name==='station-lift'){
+      if(a.playing&&j.walking&&!j.crossing){
+        const cue=j.lift()
+        if(!matchesFloor(cue))return true
+        if(alternate)cue?.alternate?.action()
+        else j.lift(true)
+        this.refresh=0
+        this.update()
+      }
       return true
     }
     if(w.shared){
@@ -1686,10 +1727,8 @@ export class MetroClient {
       else tell('Passenger doors stay secured while you leave the cab.')
       return true
     }
-    if(j.walking&&(name==='station-lift'||name==='transfer')){
-      const {x,y,z}=j.person, cue=j.mappedWalk?.contact.interaction?.([x,y,z],true)
-      if(cue){this.refresh=0;this.update();return true}
-      if(name==='station-lift')return true
+    if(j.walking&&name==='transfer'&&j.lift(true)){
+      this.refresh=0;this.update();return true
     }
     // E still belongs to the actual mapped lift when there is a cue.
     // With no cue, a mezzanine isn't a train boarding or exit surface.
@@ -1885,7 +1924,7 @@ export class MetroClient {
     const boarding=this.inPublicCabPractice?' Follow the exit signs, or return to the main menu to plan a scheduled ride.':
       this.actionBlock('wait')!==undefined?' Board only when an open doorway is marked. Otherwise, follow the signed exits or choose Ride along from the main menu.':
       kalaSameWorld||this.kulosaariSharedWalk?' Wait on the platform and use E to board at an open door.':' Use E to board at an open door. T waits for the next train on your side of the platform.'
-    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. '+walking+boarding+'</p><h3>On the train</h3><p>Press C or 1–3 to change views, H to toggle the HUD, M for the line diagram.'+driving+'</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
+    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. '+walking+boarding+'</p><h3>In a lift</h3><p>Press E to call the lift. Walk inside and tap a floor or use the key beside it. E selects the first floor shown and L selects the second.</p><h3>On the train</h3><p>Press C or 1–3 to change views, H to toggle the HUD, M for the line diagram.'+driving+'</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
   }
   locate(p:{x:number;z:number;index?:number},focus=false){
     if(this.nativeAaltoSouth){tell('Walk back through the A southeast entrance.');return false}
@@ -2026,8 +2065,12 @@ export class MetroClient {
       }
     }
     if(j.walking){
-      const {x,y,z}=j.person,cue=j.mappedWalk?.contact.interaction?.([x,y,z])
-      if(cue){buttons=cue.label?btn('station-lift',cue.label,'E'):'';hint=cue.hint??hint}
+      const cue=j.lift()
+      if(cue){
+        buttons=cue.label?btn('station-lift',safe(cue.label),'E'):''
+        if(cue.alternate)buttons+=btn('lift-alternate',safe(cue.alternate.label),'L')
+        hint=cue.hint??hint
+      }
     }
     if(this.world.ordinaryManual&&j.stoppedCabEgressReady()){
       const state=this.world.cabEgress

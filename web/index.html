@@ -62,7 +62,11 @@
   </main>
   <section id="hud" hidden aria-label="Trip controls"></section>
   <section id="underground" aria-label="Metro controls" hidden></section>
-  <button id="enter-metro" data-do="enter-metro" hidden></button>
+  <div id="street-prompts">
+    <span id="street-lift-hint"></span>
+    <button id="enter-metro" data-do="enter-metro" hidden></button>
+    <button id="street-lift-alternate" data-do="lift-alternate" hidden></button>
+  </div>
   <section id="touch" hidden aria-label="Touch controls"></section>
   <section id="inspection" hidden aria-label="City inspection"></section>
   <section id="notice" role="status" hidden></section>
