@@ -306,13 +306,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const western=westernRide?await (async()=>{
     let base=metro
-    const {westernTracks,archivedTrunk}=await import('../metro/west-extension.js')
-    const load=async(name:string)=>{
-      const response=await fetch('./'+name+'.json',{redirect:'error'})
-      if(!response.ok)throw Error('Missing local supplement '+name)
-      return response.arrayBuffer()
-    }
-    const [inner,outer]=await Promise.all([load('matinkyla'),west==='kivenlahti'?load('kivenlahti'):undefined])
+    const {westernTracks,archivedTrunk,localSupplement}=await import('../metro/west-extension.js')
+    const load=localSupplement
+    const [inner,outer]=await Promise.all([load('matinkyla.json'),west==='kivenlahti'?load('kivenlahti.json'):undefined])
     if(qaFlags.has('localTerrain')&&cityRevision===undefined&&cityProducer===undefined&&!metro&&!metroUnavailable){
       base=await archivedTrunk()
     }else if(!base||(!exactManifest&&!regionalEast))throw Error('Western service needs the verified trunk')

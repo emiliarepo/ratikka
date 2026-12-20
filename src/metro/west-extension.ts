@@ -66,15 +66,17 @@ export async function westernTracks(base:MetroData,matinkyla:ArrayBuffer,kivenla
 }
 
 // Keep the archive's world proofs and guarded tiles off the local terrain.
-export async function archivedTrunk():Promise<MetroData>{
+export async function localSupplement(path:string){
+  const response=await fetch('./'+path,{redirect:'error'})
+  if(!response.ok)throw Error('Missing local supplement '+path)
+  return response.arrayBuffer()
+}
+
+export async function archivedTrunk(load=localSupplement):Promise<MetroData>{
   const files=await releasedMetroFiles(
     '2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb',
     'd808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7',
-    async name=>{
-      const response=await fetch('./trunk/'+name,{redirect:'error'})
-      if(!response.ok)throw Error('Missing archived trunk file '+name)
-      return response.arrayBuffer()
-    })
+    name=>load('trunk/'+name))
   if(!files)throw Error('Missing verified western service baseline')
   return activateReleasedEast(files)
 }

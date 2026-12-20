@@ -1,3 +1,4 @@
+import {localSupplement} from './west-extension.js'
 import type {MetroData,MetroDirection,MetroTrip} from './data.js'
 import {decodeEastAsset} from './east-access/contract.js'
 import {horizonData} from '../view/scene-data.js'
@@ -57,11 +58,7 @@ export async function easternTracks(base:MetroData,name:Branch,bytes:ArrayBuffer
   return {branch,tracks:{stations,directions,tapiolaPocket:name==='vuosaari'?undefined:base.tapiolaPocket,easternBranch:name}}
 }
 
-async function load(path:string){
-  const response=await fetch('./'+path,{redirect:'error'})
-  if(!response.ok)throw Error('Missing local supplement '+path)
-  return response.arrayBuffer()
-}
+
 
 export async function combinedEasternTracks(base:MetroData,vuosaari:ArrayBuffer,mellunmaki:ArrayBuffer){
   const [south,north]=await Promise.all([easternTracks(base,'vuosaari',vuosaari),easternTracks(base,'mellunmaki',mellunmaki)])
@@ -76,7 +73,7 @@ export async function combinedEasternTracks(base:MetroData,vuosaari:ArrayBuffer,
   return {tracks,south:south.branch,north:north.branch}
 }
 
-export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Branch|'both',meta:T){
+export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Branch|'both',meta:T,load=localSupplement){
   if(name==='both'){
     const [v,m]=await Promise.all([load('vuosaari.json'),load('mellunmaki.json')])
     const {tracks,south,north}=await combinedEasternTracks(base,v,m)
