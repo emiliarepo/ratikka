@@ -47,7 +47,7 @@ export function lineRows<T extends Direction>(directions:readonly T[],current:T|
 }
 
 // Keep each variant listed until its own service and street checks pass.
-const betaLines=new Set(['1','1T','4','9','10','M1','M2'])
+const betaLines=new Set(['1','1T','4','10','M1','M2'])
 export function isBeta(d:Pick<Direction,'line'|'ride'>){
   return d.ride&&betaLines.has(d.line)
 }

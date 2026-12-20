@@ -1,11 +1,27 @@
 # Line 9 on the expanded city
 
-**Line 9 remains Beta pending a packed-city check.** The corrected turn
-priority (#463) passed the Saturday 11:13 outbound replay at 15 and 60 Hz.
-The Ilmalantori footway, railway and slope corrections (#452, #454, #455)
-passed on rebuilt subsets. Walk the connecting paths both ways and check
-the crossing levels on the next bake. Repeat the Saturday ride with its
-actual traffic data. The failures below describe earlier revisions.
+## Line 9 leaves Beta
+
+On geometry20, Saturday’s 11:13 outbound tram served all 27 calls at
+15 and 60 Hz without a persistent road cycle or tram stall. The
+[matin40 matrix](#local-review-on-matin40) covers both directions,
+transfers and the empty connector. The local selector and Explore map
+both showed “9 Länsiterminaali 2 – Ilmala” without a badge.
+
+Run `.venv/bin/python qa/corridor_review.py --keys 9-0 9-1 --sections 0`
+on geometry20. The client rendered all stops at both rates. The scan
+passed both directions with the Pasilansilta mesh and walking surface
+loaded. Omitting the bridge had put the rail comparison on the ground
+below the deck and blocked the H0664 and H0665 exit probes.
+Run `node --test tests/pasila2.test.mjs tests/approaches.test.mjs`
+for both levels at Pasila and the Ilmalantori loop and plaza.
+
+The [Hakamäentie footways](#ilmalantori-visual-recheck-on-matin40)
+north of the plaza still need a separate check after the compiler repairs
+reach a full bake. On geometry20 the walk along w28520543 was blocked.
+On matin40 the main deck paths and lower road passed both ways with
+the starting level specified, but the three short footways still had
+incorrect end levels. None forms part of the platform exits or tram loop.
 
 ## Local review on matin40
 
