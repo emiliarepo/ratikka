@@ -82,12 +82,13 @@ def test_independent_inventory_check(tmp_path):
         stage.verify(tmp_path, sha(raw))
 
 
-def test_staging_keeps_archive_separate_and_reproducible(tmp_path, monkeypatch):
+@pytest.fixture
+def staging_inputs(tmp_path, monkeypatch):
     city = tmp_path / 'matin40'
     archive = tmp_path / 'geometry20'
     city.mkdir()
     archive.mkdir()
-    cells = ['0_0', '1_0']
+    cells = ['24_-15', '1_0']
     monkeypatch.setattr(stage, 'TILE_COUNT', len(cells))
     raw = canonical(dict(cells=cells, partial=False, extras=sorted(stage.EXTRAS)))
     (city / 'city.json').write_bytes(raw)
@@ -112,6 +113,11 @@ def test_staging_keeps_archive_separate_and_reproducible(tmp_path, monkeypatch):
     (city / 'tiles').mkdir()
     for key in cells:
         (city / 'tiles' / (key + '.rc')).write_bytes(b'tile')
+    return city, west, raw
+
+
+def test_staging_keeps_archive_separate_and_reproducible(tmp_path, staging_inputs):
+    city, west, raw = staging_inputs
     first = tmp_path / 'first'
     second = tmp_path / 'second'
     stage.stage(tmp_path, west, first)
@@ -121,3 +127,34 @@ def test_staging_keeps_archive_separate_and_reproducible(tmp_path, monkeypatch):
     for name in ('release.json', 'metro-world.rc', 'metro.rc', 'service.rc'):
         assert not (first / 'city' / name).exists()
     assert (city / 'city.json').read_bytes() == raw
+
+
+@pytest.mark.parametrize('fit_hertsi', [False, True])
+def test_west_doors_add_only_one_inventory_entry(tmp_path, staging_inputs, monkeypatch, fit_hertsi):
+    _, west, _ = staging_inputs
+    doors = tmp_path / 'export.json'
+    data = b'{"notDeployable":true}\n'
+    doors.write_bytes(data)
+    monkeypatch.setattr(stage, 'WEST_DOORS', sha(data))
+    monkeypatch.setattr(stage.hertsi, 'fit', lambda tile, archived: b'fitted')
+    plain, packed = tmp_path / 'plain', tmp_path / 'packed'
+    stage.stage(tmp_path, west, plain, fit_hertsi=fit_hertsi)
+    stage.stage(tmp_path, west, packed, fit_hertsi=fit_hertsi, west_doors=doors)
+    expected = stage.v2.strict((plain / 'candidate.json').read_bytes())
+    assert 'west-doors.json' not in expected['files']
+    expected['files']['west-doors.json'] = sha(data)
+    assert (packed / 'candidate.json').read_bytes() == canonical(expected)
+    assert (packed / 'west-doors.json').read_bytes() == data
+    assert (packed / 'matinkyla.json').read_bytes() == west.read_bytes()
+    assert (packed / 'city/tiles/24_-15.rc').read_bytes() == (b'fitted' if fit_hertsi else b'tile')
+
+
+def test_reject_unverified_west_doors(tmp_path, staging_inputs):
+    _, west, _ = staging_inputs
+    doors, output = tmp_path / 'doors', tmp_path / 'output'
+    with pytest.raises(FileNotFoundError):
+        stage.stage(tmp_path, west, output, west_doors=doors)
+    doors.write_bytes(canonical(dict(notDeployable=True, stations=[], points=[])))
+    with pytest.raises(ValueError, match='western door'):
+        stage.stage(tmp_path, west, output, west_doors=doors)
+    assert not output.exists()

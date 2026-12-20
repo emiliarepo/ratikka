@@ -16,6 +16,8 @@ ARCHIVE = '2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb'
 PRODUCER = 'd808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7'
 TERRAIN = 'ec99cdce941eac2fc3e56ea8db886646a88bff750aa0dd641c71c0875ed319c3'
 SUPPLEMENT = '88170567afbef46fb7d4774e4ee60735711559025c4cbe98c089d0055585e15d'
+# Exact stdout of node qa/metro-matinkyla-entrances.mjs, including its newline.
+WEST_DOORS = 'b4ae726982f2b134bc18b6da28839511c6678952a1cc9dcf0deaca6fc4819980'
 TILE_COUNT = 4732
 WEST = ['2000106', '2000105', '2000104']
 EXTRAS = v2.EXTRAS - {'metro.rc', 'metro-world.rc'}
@@ -29,7 +31,7 @@ def pack_tile(data, key):
     return compact(data)
 
 
-def stage(local, supplement, output, *, fit_hertsi=False):
+def stage(local, supplement, output, *, fit_hertsi=False, west_doors=None):
     city, archive = local / 'matin40', local / 'geometry20'
     for source in (city, archive):
         v2.require(not output.resolve().is_relative_to(source.resolve()), 'Output inside input')
@@ -38,6 +40,9 @@ def stage(local, supplement, output, *, fit_hertsi=False):
     raw = (city / 'city.json').read_bytes()
     inner = supplement.read_bytes()
     v2.require(v2.sha(raw) == TERRAIN and v2.sha(inner) == SUPPLEMENT, 'Wrong terrain or supplement')
+    doors = west_doors.read_bytes() if west_doors is not None else None
+    if doors is not None:
+        v2.require(v2.sha(doors) == WEST_DOORS, 'Wrong western door export')
     meta = v2.strict(raw)
     cells = set(meta['cells'])
     v2.require(len(cells) == len(meta['cells']) == TILE_COUNT and not meta['partial'] and
@@ -61,6 +66,8 @@ def stage(local, supplement, output, *, fit_hertsi=False):
             hashes[name] = v2.sha(data)
 
         put('matinkyla.json', inner)
+        if doors is not None:
+            put('west-doors.json', doors)
         for name in sorted(TRUNK):
             put('trunk/' + name, read(name))
         put('city/city.json', v2.canonical(meta))
@@ -158,5 +165,6 @@ if __name__ == '__main__':
     parser.add_argument('supplement', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--fit-hertsi', action='store_true', help='restore archived A/B openings before hashing')
+    parser.add_argument('--west-doors', type=Path, help='include the exact metro-matinkyla-entrances export')
     args = parser.parse_args()
-    stage(args.local, args.supplement, args.output, fit_hertsi=args.fit_hertsi)
+    stage(args.local, args.supplement, args.output, fit_hertsi=args.fit_hertsi, west_doors=args.west_doors)
