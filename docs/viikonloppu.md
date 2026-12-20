@@ -143,6 +143,30 @@ The client rendered cab, window, platform and side views at 15 and
 inspect both ends, the midpoint and 20 m beyond each end. The
 Pohjolanaukio walk follows the curved platform between X34 doors.
 
+## Weekend journeys
+
+On the same geometry20 build, repeat the service commands above with
+`1T 5T` in place of `1`. For the corridor review use `--keys 1T-0 1T-1`.
+The selector and Explore map showed “1T Länsiterminaali 2 – Käpylä”
+with the weekend calendar.
+
+All eight Saturday rides passed at 15 and 60 Hz. Each ride included
+alighting and reboarding at every call. The same vehicle continued
+as 5T at H0238 and as 1T at H0239. The samples start independently.
+
+| Departure | Calls per ride | Next service | Transfer |
+| --- | ---: | --- | --- |
+| 1T-0 11:16 | 28 | 1T-1 | H0278 to 3-1 |
+| 1T-1 11:15 | 27 | 5T-0 | H0106 to 10-1 |
+| 5T-0 11:08 | 18 | 5T-1 | H0409 to 4-1 |
+| 5T-1 11:15 | 18 | 1T-0 | H0302 to 6-1 |
+
+All eight origin checks and eight transfers passed. Both rates also
+passed the Sunday 10:50 start on 1T-0 and Saturday 07:30 start on 5T-0.
+The client rendered all 55 Line 1T calls and both canal approaches
+at both rates. All 275 Valmet and 275 X34 entrances allowed same-door
+reboarding on 1T, including the curved H0285 platform.
+
 ## Source inventory
 
 The test reclips the cached BBBike Helsinki OSM PBF to E25494000–25499000,
