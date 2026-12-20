@@ -702,3 +702,12 @@ shift. At sample 4050 on 36_-23 the new source is 569 cm and the target
 remains 527 cm. All 1,030 trench targets matched. The minimum M300 clearance
 was 8.79 cm across 3,508,446 samples. All 24 Herttoniemi walks passed.
 These CPU checks leave visual verification and public activation open.
+
+### Kivenlahti A · local opt-in connection
+
+Connected the [isolated A room](../src/metro/kivenlahti/README.md) to the
+east ALA screen on request. The west end stays closed. The build and all
+11 ALA, Kivenlahti and Soukka CPU tests passed, including clearance on both
+escalator banks and through both lifts at 15 and 60 Hz. The L4131E pixel
+at the door sits 59 cm above the design hall floor. Street fitting, client
+views and activation remain open.

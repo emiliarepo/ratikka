@@ -1,0 +1,30 @@
+# Kivenlahti / Stensvik A
+
+The [HSL asemakartta](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/kivenlahti_865x1180_14082023.pdf) prints **12 August 2024** despite its filename. North points left and slightly up in the perspective. Use the street plan for orientation. The [operator](https://www.lansimetro.fi/asemat/kivenlahti/) lists Meriusva 7 at Kivenlahdentori as the public entrance and still describes the west entrance as closed.
+
+From A on level 1 walk northwest past the readers and descend to −1. Turn toward the westbound end of the building and descend to the east end of M. Cross the island for either boarding side. The step-free route follows the gallery beside the upper bank to two through lifts. Both bypass −1 and open toward the island via a long lower corridor. No separate public fixed stair is shown. The WC belongs on 1. Its interior and the external street connection remain outside this room.
+
+## Reference views
+
+The [ALA gallery](https://ala.fi/work/kivenlahti-metro-station/) includes the [site plan](https://ala.fi/wordpress/wp-content/uploads/2022/12/AR-KIL-SITE-PLAN-_1_2000_NO-TEXT_uusi-300x212.jpg) and [long section](https://ala.fi/wordpress/wp-content/uploads/2022/12/AR-KIL-MAIN-SECTION_1_1000_uusi-1024x724.jpg). The section shows both ends and only the longitudinal projection. Follow the HSL turn and mapped second flight. The [2012 project plan, PDF pages 59–62](https://www.lansimetro.fi/wp/wp-content/uploads/2017/03/1_matinkyla-kivenlahti_metro-hankesuunnittelu_web.pdf#page=59) predates the present entrance arrangement.
+
+Compare these 2022 gallery and operator views before activation. Months in the image URLs are upload dates.
+
+- [Street canopy](https://ala.fi/wordpress/wp-content/uploads/2022/07/31A1747_screen-214x300.jpg), [plaza](https://ala.fi/wordpress/wp-content/uploads/2022/07/31A2119-Pano_screen-300x134.jpg), [reverse facade](https://ala.fi/wordpress/wp-content/uploads/2022/07/31A2143-Pano_screen-300x132.jpg) and [street doors](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kivenlahdentorin-sisaankaynti.png).
+- [Readers and perforated ceiling](https://ala.fi/wordpress/wp-content/uploads/2022/12/SS-2022-kivenlahden-metroasema_MG_2441_screen-300x200.jpg), [upper comb facing out](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kivenlahdentorin-liukuportaat2_netti.png) and [lift approach beside glass](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kivenlahdentori-kulku-hisseille_netti.png).
+- [Incline](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kivenlahdentorin-liukuportaat_netti.png), [three lanes](https://ala.fi/wordpress/wp-content/uploads/2022/12/SS-2022-kivenlahden-metroasema_MG_2398_screen-300x200.jpg), [turn](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kivenlahdentorin-valitaso_netti.jpg) and [reverse landing](https://ala.fi/wordpress/wp-content/uploads/2022/12/SS-2022-kivenlahden-metroasema_MG_2412_screen-197x300.jpg).
+- [Island](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kivenlahden-asemalaituri_netti-1.jpg), [opposite end](https://www.lansimetro.fi/wp/wp-content/uploads/2022/08/kivenlahden-asemalaituri_netti.jpg) and [train side](https://ala.fi/wordpress/wp-content/uploads/2022/07/31A1847_screen-300x214.jpg). Close reverse views of the lower lift doors, cab views and tunnel mouths remain unverified.
+
+## Fit and integration
+
+Use the packed 2000111 island. Its east edge midpoint is (−17156.792, 1572.067) in local east and south metres. In the perpendicular frame, extent OSM door 8592065117 is near (33, 39.5) on building 925828083. Lift nodes 10188456677 and 10188456701 are near (22.3, 0.4) and (22.5, 4.6). Ways 1113636369–71 and 1113636379–81 give approximately 24.5 and 26.6 m of horizontal travel. Ways 1113636374–78 give the landing turn. The model regularises the banks to 25 and 28 m with 1.8 m lane pitch. M at −24 and A at +10 are design heights. The nearby L4131E terrain varies from about 10 to 17 m. Do not infer surveyed thresholds from it. The −8.05 m landing, mirrored door faces, widths and two-up assignment are estimates. Accounting for the flat combs and transitions gives 34.92° and 34.93° on the straight portions.
+
+### Street approach
+
+Extent OSM footway 1118903498 connects door 8592065117 (−17145.859, 1622.346) to plaza node 10235694027 (−17157.240, 1635.731). To reproduce, sample the containing pixels of MML L4131E after converting the local line from EPSG:3879 to EPSG:3067. At 0, 2, 4, 8, 12 and 17.57 m from the door the 2 m grid gives +10.588, +10.304, +10.341, +10.211, +10.114 and +10.130 m N2000. The grid at the door is 59 cm above the design hall floor. Check the packed plaza and finished threshold before opening the glazing. The room still ends indoors.
+
+### Opt-in island connection
+
+Construct `const access=kivenlahtiAccess(station,quality)` once. Pass `access.opening` as the fourth argument to `alaHall('kivenlahti',room,tile,access.opening)`. This removes the placeholder doors and opens only the east screen from −7.9 to +6.2 m up to the 4.19 m lintel. Omitting the argument keeps both screens closed. Mount the access group, update with elapsed seconds and dispose on unload. Use the mapped walk inside the room, retaining normal island collisions beyond the 0.55 m overlap. Advance support even while stationary. No registration is included.
+
+After compiling, run `node --test --test-concurrency=1 tests/metro-{ala,kivenlahti-access,soukka-access}.test.mjs`. The CPU check traverses both banks and both cars with the island and screen at 15 Hz (light) and 60 Hz (high). It samples 0.26 m lateral clearance at 1.32 m and a vertical ray from 0.16 to 2.04 m at waypoints and once per simulated second. Check benches, tunnel shells, rendered signs and train in the client before opening A.
