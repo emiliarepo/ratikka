@@ -365,7 +365,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   // The regional bake extrudes even open OSM shelter roofs as solid houses.
   // Match only the exact outlines rebuilt by this overlay, including tile halos.
-  const roofs=new Set(data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?['b'+i.canopy.id]:[]))
+  const roofs=new Set(data.islands.flatMap(i=>i.canopy?['b'+i.canopy.id]:[]))
   const shells=new Set(roofs)
   if(data.dixi){
     for(const id of ['bw395613727','bw395613728','bw395613730']){
@@ -400,7 +400,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level)]:[])
   if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
-  const eastern=mainLine(data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy]:[]),station,root,!!data.dixi)
+  const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi)
   const platformIds=new Set(data.islands.flatMap(i=>i.ids))
   const vantaa=northVantaa(platformIds,station,root)
   const north=northMain(platformIds,station,root)
