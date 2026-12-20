@@ -543,3 +543,7 @@ The local matin-fixed21 audit checked 19 stations, 49 entrance points and 227 ti
 The owner still saw a crash near 26% after #406. The public site served `869b5f36` at the initial check and `3f7e9046` at the next check. Both have the same client source and city pin. Wireless Safari inspection of the RATIKKA tab showed memory pressure. The exit reason remains unknown.
 
 On coarse pointers, Metro sign panels now paint at full resolution before their first draw. In local WebKit with an iPhone viewport and the pinned city, canvases requesting a context by 45% represented 835 MiB before and 394 MiB after, counting each canvas once at width × height × four bytes. This estimates pixel storage, not process memory. Verify cold and warm starts on the [public site](https://ratikka.emiliarepo.dev/) without QA flags, then a menu action, Metro departure, signs on approach and Continue.
+
+### Matinkylä west ticket hall
+
+The [D and E route module](metro-matinkyla-west.md) passed six checks on the expanded local map, including both walking directions at 15 and 60 Hz and the two outside walking points. The intermediate floor heights are estimates. Both approaches cross a packed building footprint. The hall still needs facade openings, lift controls and a complete walkthrough in the shared client before those entrances open.
