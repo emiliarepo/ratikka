@@ -1114,3 +1114,38 @@ for(const jitter of [false,true])test('Fredrikinkatu clears a shared-lane turn w
   assert.ok(observations>100,'the crossing was populated')
   assert.ok(cab.s>=target,'tram should clear the junction and reach the next stops: '+cab.s)
 })
+
+test('a waiting approach leaves room for a shared-lane turn after the opposing tram clears',()=>{
+  // Reduced West Harbour junction. The two road turns cross both tracks.
+  function track(key:string,points:Point[]){
+    const length=4*(points.length-1)
+    return new Route(key,{length,first:0,last:length,points,speed:points.map(()=>45),stops:[]})
+  }
+  const lines={
+    a:track('a',[[2.7,0,.47],[4.46,0,-3.12],[5.7,0,-6.91],[6.39,0,-10.85],[6.51,0,-14.85]]),
+    b:track('b',[[-9.7,0,-53.71],[-8.43,0,-49.91],[-7.17,0,-46.12],[-5.91,0,-42.32],
+      [-4.67,0,-38.52],[-3.47,0,-34.7],[-2.26,0,-30.89],[-1.06,0,-27.08],[.06,0,-23.24],
+      [1,0,-19.35],[1.6,0,-15.4],[1.65,0,-11.4],[1.15,0,-7.44],[.13,0,-3.57],
+      [-1.39,0,.13],[-3.38,0,3.59],[-5.69,0,6.86],[-8.15,0,10]])
+  }
+  function street(w:number,p:Edge['p']):Edge{
+    return {p,w,v:8.33,next:[[w,[p.at(-1)!,[80,0,80],p[0]]]]}
+  }
+  const car=[
+    street(0,[[-5.76,0,-20.28],[-5.15,0,-13.36],[-6.49,0,-5.53],[3.74,0,5.26],
+      [6.41,0,5.35],[10.35,0,-6.04],[10.35,0,-17.28],[8.29,0,-25.77],[-12.79,0,-90.19]]),
+    street(1,[[6.11,0,6.65],[6.49,0,4.22],[-3,0,-5.15],[-5.2,0,-4.73],[-58.62,0,62.77]])
+  ]
+  const focus={x:0,z:0},tram={key:'b',s:15,speed:0,doors:1}
+  const sim=createTraffic({version:1,modes:{car}},{surface:(_x,_z,y)=>({y})},lines,[
+    {id:1,kind:'car',edge:0,s:0,speed:7.47},{id:2,kind:'car',edge:1,s:0,speed:0}
+  ])
+  for(let i=0;i<180;i++){
+    sim.advance(.1,i<60?[tram]:[],focus)
+    const [a,b]=sim.inspect(focus,100).map(p=>({...p,h:2.4,w:.97,y:0}))
+    assert.ok(!overlaps(a,b),'turning cars keep physical clearance')
+    if(i<60)assert.ok(b.z>5,'turn waits for the opposing tram')
+  }
+  const [approach,turn]=sim.inspect(focus,100)
+  assert.ok(approach.x>5&&approach.z< -10&&turn.z>15,'both cars clear the junction')
+})

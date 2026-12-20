@@ -4,8 +4,10 @@ from pathlib import Path
 import subprocess
 
 from qa.verify_traffic_protocol import (
+    Turn,
     check_mixed_wait_cycles,
     check_ring_protocol,
+    check_shared_turn,
     check_three_way_exit_yield,
     check_tram_road_protocol,
     cycles,
@@ -136,3 +138,54 @@ console.log(JSON.stringify(grants))
     for case, actual in zip(cases, run_controller(cases, probe), strict=True):
         a, b, near = case
         assert actual == ['capacity', True, a == b == 'cycle' and not near, True], case
+
+
+def test_shared_turn_clears_after_the_tram():
+    assert check_shared_turn() == []
+    assert check_shared_turn(bound=2) == [
+        {'first': i, 'waiting': ['approach'], 'trace': ['tram', 'turn'], 'failure': 'bound'}
+        for i in range(1, 9)]
+    assert check_shared_turn(protect=False) == [
+        {'first': i, 'grant': 8, 'failure': 'turn obstructed'} for i in range(1, 9)]
+
+
+def test_compiled_shared_turn_reservation_and_release():
+    # Supply the approach's existing body constraint. The perpendicular turn
+    # at x=first+3 overlaps a car within 3.82 m at the .45 m margin.
+    cases = [Turn(first=i) for i in range(12)]
+    cases += [Turn(limit=2), Turn(opposed=False), Turn(stopped=False),
+              Turn(shared=False), Turn(rail_overlap=False), Turn(crossing=True), Turn(exit=4)]
+    probe = """
+const results = inputs.map(c => {
+  function request(id, crossing, pose) {
+    const path = Array.from({length:lookahead+1}, (_, i) => ({...pose(i), y:0, h:2.4, w:.97}))
+    const actor = {id, crossing, speed:0, wait:0, lease:0, kind:'car', path:[], p:path[0]}
+    return {actor, path, near:[], exit:0, limit:16, independentLimit:16, horizon:16,
+            onRail:()=>false, rails:[]}
+  }
+  function decide(phase) {
+    const a = request(1, c.crossing, x => ({x,z:0,tx:1,tz:0}))
+    const b = request(2, c.shared, d => ({x:c.first+3,z:d-8,tx:0,tz:1}))
+    b.actor.speed = c.stopped ? 0 : 1
+    b.onRail = p => p.z <= (c.rail_overlap ? 0 : -5)
+    a.exit = c.exit
+    if(phase !== 'gone'){
+      a.near.push(b.actor)
+      b.near.push(a.actor)
+      reserve(a,c.limit,b.actor,'body')
+      if(phase === 'waiting')reserve(b,0,{key:'tram'},c.opposed?'opposing':'rail')
+    }
+    arbitrate(phase === 'gone' ? [a] : [a,b], {cells:0,peakCells:0,pairs:0})
+    return [a.limit,a.independentLimit,a.reason,a.blocker?.id,phase === 'gone' ? null : b.limit]
+  }
+  return [decide('waiting'),decide('turning'),decide('gone')]
+})
+console.log(JSON.stringify(results))
+"""
+    results = run_controller([asdict(c) for c in cases], probe)
+    for case, (waiting, turning, gone) in zip(cases, results, strict=True):
+        stop = case.reservation()
+        assert waiting == [stop or case.limit, case.limit, 'exit' if stop else 'body', 2, 0], case
+        if stop:
+            assert turning == [stop, stop, 'grant' if stop < case.limit else 'body', 2, 16], case
+            assert gone == [16, 16, None, None, None], case
