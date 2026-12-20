@@ -5,7 +5,8 @@ import type {Ground} from '../../core/spatial.js'
 import {orientedLift} from '../access/lift-car.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import type {MappedStationWalk} from '../journey.js'
-import {Batch,type Point} from '../stations/frame.js'
+import {registerHallDoors} from './registration.js'
+import {Batch,type Point,type Station} from '../stations/frame.js'
 
 const urheilupuisto='2000104'
 export const shell='bw396699873'
@@ -21,12 +22,22 @@ const run=Math.hypot(bottom-top,.55),rise=hall-deck
 const elevation=(x:number)=>deck+escalatorHeight((1-slope(x))*run,run,rise)
 const axis=(x:number)=>-537.25+.55*slope(x)
 const lanes=[-1.42,0,1.42]
-const edge=(z:number)=>-9173.1559-(z+540.507)*.8726/16.0574
+const landing:Point=[-9173.1559,deck,-540.507]
+const edge=(z:number)=>landing[0]-(z-landing[2])*.8726/16.0574
+
+function approach({id,letter,x,z,side}:typeof exits[number]){
+  return {station:urheilupuisto,entrance:id,label:letter,x:x+side*1.24,y:hall,z,bearing:side*Math.PI/2,key:'15-0'}
+}
 
 export function urheiluCut(x?:number,z?:number,size=0){
   if(x!==undefined&&z!==undefined&&(x> -9216||x+size< -9238||z> -534||z+size< -549))return ''
   return `if((worldPos.x > -9225.62 && worldPos.x < -9216.4 && worldPos.z > -539.5 && worldPos.z < -534.8)
     || (worldPos.x > -9219.75 && worldPos.x < -9217.24 && worldPos.z > -547.1 && worldPos.z < -540.25))discard;`
+}
+
+export function registeredWestHall(stations:readonly Station[],quality:'light'|'high',ground:Ground){
+  registerHallDoors(stations,urheilupuisto,exits.map(({id,letter,x,z})=>({id,label:letter,x,y:hall,z,landing})))
+  return {...westHall(ground,quality),points:exits.map(approach)}
 }
 
 export function westHall(ground:Ground,quality:'light'|'high'){
@@ -196,9 +207,10 @@ export function westHall(ground:Ground,quality:'light'|'high'){
   // Cross on the first clear paving beyond the packed wall, retaining
   // the current eye, heading and velocity in either direction.
   function crossing(from:Point,to:{x:number;y:number;z:number},inward:boolean){
-    return exits.find(({x,z,side})=>crossedStreetPortal({
-      point:[x+side*1.24,hall,z],outward:side*Math.PI/2,halfWidth:1.34,
-    },from,[to.x,to.y,to.z],inward))
+    return exits.find(exit=>{
+      const {x,y,z,bearing}=approach(exit)
+      return crossedStreetPortal({point:[x,y,z],outward:bearing,halfWidth:1.34},from,[to.x,to.y,to.z],inward)
+    })
   }
   return {station:urheilupuisto,group,walk,crossing,
     streetSight:([,y]:Point)=>y>1,

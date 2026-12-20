@@ -1,3 +1,4 @@
+import {registerHallDoors} from '../west/registration.js'
 import {Group,Plane,ShapeUtils,Vector2,Vector3} from 'three'
 import type {Ground} from '../../core/spatial.js'
 import {orientedLift} from '../access/lift-car.js'
@@ -40,9 +41,7 @@ function opening(plan:Plan[]){
 }
 
 export function westHall(stations:readonly Station[],quality:'light'|'high',ground:Ground){
-  const station=stations.find(s=>s.id==='2000105')
-  if(!station||station.entrances.length)throw Error('Expected the Niittykumpu platform supplement')
-  station.entrances=niittykumpuDoors.map(d=>d.entrance)
+  const station=registerHallDoors(stations,'2000105',niittykumpuDoors.map(d=>d.entrance))
   const view=createNiittykumpuAccess(quality,true),group=new Group()
   const plan=view.floors.find(f=>f.y===turn)!.plan
   const openings=ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[]).map(t=>opening(t.map(i=>plan[i])))
