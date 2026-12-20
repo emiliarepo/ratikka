@@ -1,14 +1,19 @@
 # Line 6 passenger and road checks
 
-**Line 6 remains Beta.** All eight local rides passed all 176 calls. No tram triggered the 30-second
-road stall observer and no road queue formed a persistent blocking cycle.
+**Line 6 remains Beta.** Six of eight full replays passed on the local
+`matin-fixed21` bake. All eight served every passenger stop (176 calls)
+without a 30-second tram stall. On Saturday’s 11:19 departure in direction
+6-1, road users `12000065` and `12001015` blocked each other from 11:35:00
+through 11:35:45 at both rates. This failed the road check even though the
+tram reached H0826. The earlier geometry20 runs had no persistent cycle.
+
 All four 6-0 rides continued at H0327 on the assigned vehicle as 8-1
 (Monday 11:54, Saturday 11:48). The 6-1 connector was tested separately.
 
 | Published departure | Calls per ride | Longest hold in s, 15 / 60 Hz | Peak delay in s, 15 / 60 Hz |
 | --- | ---: | ---: | ---: |
 | Mon 6-0 11:13 | 23 | 0 / 0 | 2.43 / 2.39 |
-| Sat 6-0 11:09 | 23 | 0 / 0 | 1.73 / 1.68 |
+| Sat 6-0 11:09 | 23 | 1.00 / 1.22 | 10.60 / 10.65 |
 | Mon 6-1 11:09 | 21 | 0 / 0 | 3.43 / 3.33 |
 | Sat 6-1 11:19 | 21 | 7.53 / 7.57 | 19.20 / 19.13 |
 
@@ -16,12 +21,11 @@ Saturday's 6-1 delay peaked at H0312 and fell to 1.72 / 1.67 seconds at
 H0310. Monday reached H0312 with 1.67 seconds of delay at both rates.
 The sample covers four departures on one local bake.
 
-Local client `52a302056a38` on the 3,632-cell geometry20 bake, week of
-14 December 2026. SHA-256 prefixes for paths, traffic, timetable, network
-and service are `4d35b6e8b6aa`, `69341ed46836`, `221cf918a4d1`,
-`c4fbdb17cef8` and `53f7217e6372`. The bake omitted the service feed.
-The local web city's feed matched both directions of the baked timetable
-(676 trips on 6-0 and 674 on 6-1). The atlas matched the passenger stops.
+Local client `3f7e9046c240`, week of 14 December 2026. SHA-256 prefixes
+for paths, traffic, timetable, network and the included service feed are
+`f5c4eca49104`, `8ab40d1805f5`, `221cf918a4d1`, `c4fbdb17cef8` and
+`4a20749acba2`. The feed matched 676 trips on 6-0 and 674 on 6-1.
+Street access and menu and map labels still need inspection.
 
 ## Reproduce on an expanded bake
 
