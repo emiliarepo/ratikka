@@ -62,16 +62,25 @@ def write(path, data):
     tmp.replace(path)
 
 
-def sheets(area, offline):
+WEST_SHEET = 'metro/L4131E.tif'
+WEST_HASH = '4082e4803efcaa200a1ef31e754d3727c930ad4311de21c2ee9e2bd519c8fab9'
+
+
+def sheets(area, offline, *, cache=CACHE, kivenlahti=False):
     records = {name:dict(url=LAND[name],sha256=sha)
                for name,sha in PINS.items() if name.startswith('nls/')}
     for line in Path(__file__).with_name('sheets.sha256').read_text().splitlines():
         sha, filename = line.split()
         records['extent/raw/'+filename] = dict(url=MML+filename, sha256=sha)
+    if kivenlahti:
+        records[WEST_SHEET] = dict(url=MML+Path(WEST_SHEET).name, sha256=WEST_HASH)
     selected = {}
-    for name in sorted(records, key=lambda k: (k.count('/'), k)):
+    # Later surveys overwrite earlier ones. Only nls/*.tif is coarse.
+    for name in sorted(records, key=lambda k: (Path(k).parent != Path('nls'), k)):
         meta = records[name]
-        path = CACHE/name
+        path = cache/name
+        if name == WEST_SHEET:
+            check(path, WEST_HASH)
         if not path.exists() and name.startswith('extent/') and not offline:
             path.parent.mkdir(exist_ok=True)
             tmp = path.with_suffix('.part')
@@ -318,14 +327,14 @@ def vectors(area, city, tiles):
     write(OUT/'coverage.json',coverage(tiles,city,layers))
 
 
-def build(tiles, offline):
+def build(tiles, offline, *, kivenlahti=False):
     area = sh.box(*bounds(tiles)).buffer(T,join_style='mitre')
     city = sh.box(*KAARI_BOUNDS)
     if not area.covers(city):
         raise ValueError('Expansion must include the Kaari source extent')
     verify_base(CACHE,PINS)
     OUT.mkdir(exist_ok=True)
-    dem = sheets(area,offline)
+    dem = sheets(area,offline,kivenlahti=kivenlahti)
     (OUT/'manifest.json').unlink(missing_ok=True)
     counts = terrain(area,[CACHE/k for k in dem],BASE/'helsinki/raw/terrain.tif',HEL/'raw')
     print('Terrain pixels by source resolution',counts,flush=True)
@@ -345,5 +354,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tiles',nargs=4,type=int,default=(-42,-39,39,13))
     parser.add_argument('--offline',action='store_true')
+    parser.add_argument('--kivenlahti',action='store_true',
+                        help='include the pre-acquired 2 m sheet from sources.metro_ground')
     args = parser.parse_args()
-    build(args.tiles,args.offline)
+    build(args.tiles,args.offline,kivenlahti=args.kivenlahti)
