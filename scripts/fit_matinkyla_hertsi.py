@@ -17,9 +17,13 @@ ARCHIVE = 'fe618f568839479b8b34b690fa8551ed8136bf0d4e2a6b0f6ac407ffc477bd4f'
 
 
 def fit(candidate: bytes, archived: bytes) -> bytes:
-    require(sha(archived) == ARCHIVE, 'Unexpected Herttoniemi archive tile')
     tile = body(candidate)
     require(sha(canonical(tile)) == CANDIDATE, 'Unexpected Matinkylä source tile')
+    return restore_openings(tile, archived)
+
+
+def restore_openings(tile, archived):
+    require(sha(archived) == ARCHIVE, 'Unexpected Herttoniemi archive tile')
     donor = body(archived)
     hall, = (b for b in tile['buildings'] if b['id'] == HALL)
     opened, = (b for b in donor['buildings'] if b['id'] == HALL)
