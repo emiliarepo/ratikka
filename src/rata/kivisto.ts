@@ -1,4 +1,5 @@
 import type {Group} from 'three'
+import {kivistoEntries} from './north-vantaa.js'
 import {islandSigns} from './rail-signs.js'
 import {xyz,type Batch,type Point} from '../view/mesh.js'
 
@@ -17,7 +18,13 @@ export function kivisto(covers:Point[][],m:Batch,root:Group){
     for(let i=1;i<frames.length;i++){
       const a=frames[i-1],b=frames[i],bright=hall&&i>=9&&i<=62
       m.stripe(a,b,-width,width,-.44,0x353639)
-      m.stripe(a,b,-width,width,6.45,bright?0xb8b7b2:0x5d5e60)
+      const opening=hall&&kivistoEntries.some(p=>{
+        const s=(a.x-p.x)*p.tx+(a.z-p.z)*p.tz
+        return s> -6&&s<p.run+11
+      })
+      if(opening){
+        for(const side of [-1,1])m.stripe(a,b,side*3,side*width,6.45,0xb8b7b2)
+      }else m.stripe(a,b,-width,width,6.45,bright?0xb8b7b2:0x5d5e60)
       for(const side of [-1,1]){
         const edge=side*width
         for(let j=0;j<5;j++){
@@ -31,7 +38,7 @@ export function kivisto(covers:Point[][],m:Batch,root:Group){
           m.beam(xyz(a,side*3.1,5.64,.35),xyz(b,side*3.1,5.64,-.35),.17,.08,0xfffcf4)
         }
       }
-      if(bright){
+      if(bright&&!opening){
         if(i%5===1)signs(a,6.37)
         m.stripe(a,b,-3,3,6.37,0xedece7)
         m.beam(xyz(a,-3,6.33),xyz(a,3,6.33),.06,.08,0x737376)
