@@ -1,4 +1,5 @@
 import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
+import {createEscalator,escalatorHeight,escalatorSpeed} from '../metro/escalator/index.js'
 import {orientedLift} from '../metro/access/lift-car.js'
 import {xyz,type Batch,type Point} from '../view/mesh.js'
 import {accessDeck} from './access.js'
@@ -22,6 +23,8 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     level:(x:number,z:number,y:number)=>number,old:Pick<ReturnType<typeof railLift>,'lift'|'contact'|'surface'|'canSave'|'advanceStreetLifts'|'dispose'>|undefined){
   const walks:Walk[]=[],cars:ReturnType<typeof orientedLift>[]=[],roofs:string[]=[]
   const barriers:((x:number,z:number)=>boolean)[]=[],cuts:((x?:number,z?:number,size?:number)=>string)[]=[]
+  const banks:ReturnType<typeof createEscalator>[]=[],rides:((walker:Position,dt:number)=>void)[]=[]
+  let clock=0
   function lift(center:Point,p:{tx:number,tz:number},bottom:number,name:string,tracks:string,exit:string,sameSide=false){
     const car=orientedLift({cx:0,cz:0,width:.91,depth:1,door:.62,levels:[center[1],bottom],
       upperSide:1,travel:5,glazed:true,name,cab:'Hissi',hint:name,destinations:[tracks,exit],sameSide},
@@ -54,6 +57,31 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
   }
   if(my){
     const p=myyrmakiExit(my)
+    // The two narrow north platform tips have separate approaches to Liesikuja.
+    for(const [track,x,z,bx,h] of [[1,-5048.585,-10302.142,-5053.5,31.45],[2,-5039.13,-10303.362,-5034.5,31.19]]){
+      const a:Point=[x,34.996,z],b:Point=[bx,h,-10338]
+      const len=Math.hypot(b[0]-x,b[2]-z)
+      const q={x,y:a[1],z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
+      link(my.hall.id,a,b,2.38)
+      cuts.push((cx,cz,size=0)=>{
+        if(cx!==undefined&&cz!==undefined&&(cx>x+8||cx+size<x-8||cz>z+2||cz+size<b[2]-2))return ''
+        return `{vec2 v=worldPos.xz-vec2(${x},${z}),t=vec2(${q.tx},${q.tz});
+          float s=dot(v,t);if(s>0.0&&s<${len}&&abs(dot(v,vec2(-t.y,t.x)))<1.18)discard;}`
+      })
+      for(const edge of [-1,1]){
+        m.beam(xyz(q,edge*1.14,-.38),xyz(q,edge*1.14,h-a[1]-.38,len),.12,1,0xa9a7a3)
+        for(let i=0;i<=16;i++){
+          const s=i*len/16,y=(h-a[1])*i/16
+          m.post(xyz(q,edge*1.14,y,s),.04,1.14,steel)
+          if(i%4===0)m.axis(q,edge*1.14,y+.83,s,.105,.17,.19,light)
+        }
+        for(const y of [.12,.66,1.13])m.beam(xyz(q,edge*1.14,y),xyz(q,edge*1.14,h-a[1]+y,len),.07,.07,0x29716b)
+      }
+      const [sx,sy,sz]=xyz(q,0,2.72,1)
+      for(const edge of [-1,1])m.post(xyz(q,edge*1.14,-.2,1),.05,3,steel)
+      board({...q,x:sx,y:sy,z:sz},'Myyrmäki · '+track)
+      board({x:sx-q.tx*.11,y:sy,z:sz-q.tz*.11,tx:-q.tx,tz:-q.tz},'↑  Liesikuja · Eldstadsgränden')
+    }
     link(my.hall.id,xyz(p,0,0,1.2),xyz(p,0,0,30),3.48)
     const [x,y,z]=xyz(p,0,3.19,27.23)
     board({...p,x,y,z},'Myyrmäki · Myrbacka')
@@ -69,6 +97,43 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     const p={x,y:wing.deck,z,tx:(a-x)/len,tz:(b-z)/len}
     lift(xyz(p,0,0,-2.61),p,wing.center[1],'Myyrmäki · Myrbacka','Raide '+track,'Asematunneli',true)
     const lower={...p,y:wing.center[1]}
+    const start=1.86,run=len-start-1.08,rise=p.y-lower.y
+    const bank=createEscalator({run,rise,width:2.48,quality:'light'})
+    bank.group.position.set(...xyz(lower,-2.36,0,start))
+    bank.group.rotation.y=Math.atan2(-p.tz,p.tx)
+    root.add(bank.group)
+    banks.push(bank)
+    cuts.push((cx,cz,size=0)=>{
+      if(cx!==undefined&&cz!==undefined&&(cx>x+6||cx+size<x-6||cz>z+len+2||cz+size<z-len-2))return ''
+      return `{vec2 v=worldPos.xz-vec2(${x},${z}),t=vec2(${p.tx},${p.tz});
+        float s=dot(v,t),r=dot(v,vec2(-t.y,t.x));
+        if(s> -1.5&&s<${len}&&r> -3.72&&r<0.92)discard;}`
+    })
+    const speed=escalatorSpeed(run,rise)
+    const height=(s:number)=>lower.y+escalatorHeight(s,run,rise)
+    function lane(x:number,z:number,y:number){
+      const s=(x-p.x)*p.tx+(z-p.z)*p.tz-start
+      if(s<0||s>run)return
+      const r=(z-p.z)*p.tx-(x-p.x)*p.tz+2.36
+      if(Math.abs(r)>1.24||Math.abs(height(s)-y)>.62)return
+      return {s,r}
+    }
+    walks.push((x,z,y)=>{
+      const hit=lane(x,z,y)
+      if(!hit)return null
+      const edge=Math.abs(hit.r)
+      return {x,z,y:height(hit.s),blocked:edge<.16||edge>1.09,kind:'steps',id:wing.id,object:lower}
+    })
+    rides.push((walker,dt)=>{
+      const hit=lane(walker.x,walker.z,walker.y)
+      if(!hit||Math.abs(hit.r)<.16||Math.abs(hit.r)>1.09)return
+      const ds=Math.sign(hit.r)*speed*dt
+      walker.x+=ds*p.tx
+      walker.z+=ds*p.tz
+      walker.y=height(hit.s+ds)
+    })
+    link(wing.id,xyz(lower,-2.36,0,.1),xyz(lower,-2.36,0,start),2.48)
+    link(wing.id,xyz(p,-2.36,0,len-1.08),xyz(p,-2.36,0,len),2.48)
     link(wing.id,xyz(lower,0,0,-1.62),xyz(lower),1.8)
     link(wing.id,xyz(p,0,0,-.55),xyz(p,-4.4,0,-.55),2.16)
   }
@@ -139,6 +204,8 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
       const h=(lou?(side<0?32.36:31.22):(side<0?33.42:32.14))-a.y
       const [x,y,z]=at(side*17.1,h+3,-16)
       board({x,y,z,tx:-side*p.tz,tz:side*p.tx},a.name+' · '+a.sv)
+      const [px,py,pz]=at(side*15.8,h+2.92,-16)
+      board({x:px,y:py,z:pz,tx:side*p.tz,tz:-side*p.tx},lou?a.exit:side>0?a.exit:'Martinlaakso · Mårtensdal')
       // A low concrete bridge face at Louhela and a deeper, glazed
       // frontage with ribbon windows on Martinlaakso's terminal side.
       const bay=lou?5.4:8.4,base=h+3.46,band= -base-.62
@@ -166,6 +233,12 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
         if(!lou){
           m.axis(p,side*17.32,base+band*.61,mid,.09,.47,bay-.82,steel)
           m.axis(p,side*17.38,base+band*.61,mid,.04,.32,bay-1,0x547584)
+        }
+        if(!lou){
+          const foot=at(side*18.15,h,-16+end*2.52)
+          m.post(foot,.33,-h-.65,0xafb9b1)
+          for(let k=0;k<8;k++)m.post([foot[0],foot[1]+.28*k,foot[2]],.34,.27,
+            [0x468d88,0x296077,0xa94178,0xe29b60][Math.floor(k/2)])
         }
         m.axis(p,side*17,h+1.67,-16+end*1.87,.34,3.58,.27,blue)
         m.axis(p,side*17,h+.41,-16+end*1.87,.39,.82,.31,accent)
@@ -202,6 +275,9 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     lift(p:Position,apply=false){return near(p.x,p.z)?.contact.interaction?.(point(p),apply)??old?.lift(p,apply)},
     canSave(p:Position){return near(p.x,p.z)?.contact.canSave?.(point(p))!==false&&old?.canSave(p)!==false},
     advanceStreetLifts(p:Position,dt:number){
+      clock+=dt
+      for(const bank of banks)if(Math.abs(p.z-bank.group.position.z)<80)bank.update(clock)
+      for(const ride of rides)ride(p,dt)
       old?.advanceStreetLifts(p,dt)
       for(const car of cars){
         const y=car.contact.advanceSupport?.(point(p),dt)
@@ -223,6 +299,6 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
       }
       return old?.surface(x,z,y)
     },
-    dispose(){for(const car of cars)car.dispose();old?.dispose()}
+    dispose(){for(const bank of banks)bank.dispose();for(const car of cars)car.dispose();old?.dispose()}
   }
 }

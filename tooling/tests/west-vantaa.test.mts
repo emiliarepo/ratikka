@@ -49,6 +49,22 @@ for(const side of [-1,1]){
     for(let i=0;i<hz*8;i++)station.advanceStreetLifts(walker,1/hz)
     assert.equal(walker.y,target)
   }
+  for(const hz of [15,60]){
+    for(const direction of [1,-1]){
+      const x=side*(12-2.36+direction*.62)
+      const rider={x,y:direction>0?29:top,z:-side*(direction>0?1.9:11.9)}
+      for(let i=0;i<hz*25;i++){
+        station.advanceStreetLifts(rider,1/hz)
+        const floor=station.surface(x,rider.z,rider.y)
+        assert.ok(floor&&!floor.blocked&&Math.abs(floor.y-rider.y)<.01)
+      }
+      assert.equal(rider.y,direction>0?top:29)
+      assert.ok(Math.abs(rider.z+side*(direction>0?11.92:1.86))<.05)
+    }
+    const stairs={x:side*12,y:32,z:-side*6.5}
+    station.advanceStreetLifts(stairs,1/hz)
+    assert.equal(stairs.z,-side*6.5)
+  }
   assert.equal(station.surface(side*9,side*.55,top)?.y,top)
 }
 assert.equal(station.surface(0,29,29)?.kind,'passage')
