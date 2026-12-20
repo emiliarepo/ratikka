@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {Group} from 'three'
 import {Batch,xyz} from '../web/view/mesh.js'
+import type {Myyrmaki} from '../web/rata/myyrmaki.js'
 import {westVantaa,islands} from '../web/rata/west-vantaa.js'
 
 // Sign labels need a canvas in the browser. The walking fixture only exercises geometry.
@@ -34,4 +35,23 @@ for(const a of islands){
   }
   station.dispose()
 }
+// The mirrored pavilions share a passage but have separate lift clocks.
+const hall:Myyrmaki['hall']={id:'hall',center:[0,29,0],dir:[0,-1],width:18,length:29,bottom:0,top:5}
+const my:Myyrmaki={hall,one:hall,two:hall,
+  west:{...hall,id:'west',deck:34.8,stairs:[[-12,13],[-12,0]]},
+  east:{...hall,id:'east',deck:34.9,stairs:[[12,-13],[12,0]]}}
+const station=westVantaa(new Set(),my,new Batch(),new Group(),(_x,_z,y)=>y,undefined)
+for(const side of [-1,1]){
+  const walker={x:side*12,y:side<0?34.8:34.9,z:side*2.61}
+  const top=walker.y
+  for(const [hz,target] of [[15,29],[60,top]]){
+    assert.ok(station.lift(walker,true)?.handled)
+    for(let i=0;i<hz*8;i++)station.advanceStreetLifts(walker,1/hz)
+    assert.equal(walker.y,target)
+  }
+  assert.equal(station.surface(side*9,side*.55,top)?.y,top)
+}
+assert.equal(station.surface(0,29,29)?.kind,'passage')
+assert.equal(station.surface(0,29,34),undefined)
+station.dispose()
 Reflect.deleteProperty(globalThis,'document')

@@ -13,6 +13,12 @@ export function myyrmakiData(v:unknown):v is Myyrmaki{
   return record(v)&&footprint(v.hall)&&pavilion(v.west)&&pavilion(v.east)&&footprint(v.one)&&footprint(v.two)
 }
 
+export function myyrmakiExit(d:Myyrmaki){
+  const [x,z]=d.west.stairs[1],[east,south]=d.east.stairs[1]
+  const length=Math.hypot(east-x,south-z)
+  return {x:(x+east)/2,y:d.hall.center[1],z:(z+south)/2,tx:(z-south)/length,tz:(east-x)/length}
+}
+
 export function myyrmaki(d:Myyrmaki,m:Batch,root:Group){
   const concrete=0xa9a7a3,steel=0x424953,glass=0x527080,light=0xfff6d5,yellow=0xf9bd29
   const hall=frame(d.hall),posts:[number,number][]=[]
@@ -24,12 +30,31 @@ export function myyrmaki(d:Myyrmaki,m:Batch,root:Group){
   const cross={x,y:hall.y,z,tx:(east-x)/length,tz:(south-z)/length}
   const span=length-1.6
   for(const side of [-1,1]){
-    m.axis(cross,side*1.67,1.9,length/2,.21,4.25,span,concrete)
-    m.axis(cross,side*1.54,1.1,length/2,.06,.23,span,0x29716b)
-    m.axis(cross,side*1.54,2.1,length/2,.06,.08,span,steel)
+    const wall=side<0?span:(span-3.5)/2
+    for(const centre of side<0?[length/2]:[.8+wall/2,length-.8-wall/2]){
+      m.axis(cross,side*1.67,1.9,centre,.21,4.25,wall,concrete)
+      m.axis(cross,side*1.54,1.1,centre,.06,.23,wall,0x29716b)
+      m.axis(cross,side*1.54,2.1,centre,.06,.08,wall,steel)
+    }
     m.axis(cross,side*.95,3.54,length/2,.16,.08,span,light)
   }
   m.axis(cross,0,3.68,length/2,3.5,.19,span+.1,steel)
+
+  const exit=myyrmakiExit(d)
+  m.axis(exit,0,3.69,14.4,3.8,.22,25.5,steel)
+  for(const side of [-1,1]){
+    m.axis(exit,side*1.84,1.77,12.95,.18,3.74,22.65,concrete)
+    m.axis(exit,side*.93,3.52,14.4,.15,.07,25.4,light)
+    for(let i=0;i<36;i++){
+      const s=2+i*.62
+      const color=[0x08738b,0x237476,0xf2a641,0x1261a3,0x72bab6][(i+5+side)%5]
+      const h=1.2+.65*Math.sin(i*.47)
+      m.axis(exit,side*1.73,h/2,s,.06,h,.6,color)
+      m.axis(exit,side*1.73,h+.24,s,.06,.32,.6,steel)
+    }
+    m.axis(exit,side*1.74,1.74,26.8,.2,3.66,.25,steel)
+    m.axis(exit,side*1.74,.47,26.8,.24,.94,.29,yellow)
+  }
 
   for(const [side,wing,roof,number] of [[-1,d.west,d.one,1],[1,d.east,d.two,2]] as const){
     const p=frame(wing),q=frame(roof),r=wing.width/2,l=wing.length/2
