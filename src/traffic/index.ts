@@ -1005,6 +1005,15 @@ function arbitrate(requests:Request[],work:Work){
   for(const a of requests){
     const leader=a.blocker
     if(a.limit<=2||a.exit||a.actor.crossing)continue
+    // A driver already on shared track can be held by an opposing tram
+    // before requesting the next turn. Keep its path across the rails open.
+    if(leader&&'id' in leader&&leader.crossing&&!leader.speed){
+      const turn=approaches.get(leader)!
+      if(turn.reason==='opposing'){
+        const first=a.path.findIndex(p=>turn.path.some(q=>overlaps(p,q,.45)&&turn.onRail(q)))
+        if(first>0)reserve(a,first,leader,'exit')
+      }
+    }
     // A leader braking for a turn can still be rolling when its
     // follower reaches the far side of that same turn.
     const queued=leader&&'id' in leader&&(!leader.speed||leader.braking)?leader:undefined
