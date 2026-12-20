@@ -251,6 +251,15 @@ def test_buried_uphill_door_leaves_downhill_extrusion_supported():
     del f.p['min_height']
     assert pack(Feature('inside',sh.Point(X0+9,Z0+8),dict(entrance='yes')))==blocked
     assert pack(Feature('garage',uphill.g,dict(entrance='garage')))==blocked
+    city.land.h[12,6] = 3.45
+    assert pack(uphill)==blocked
+    city.land.h[4:13] = terrain[4:13][::-1]
+    assert pack(downhill)==supported
+    assert pack(uphill)==blocked
+    city.land.h[:] = terrain
+    city.ways = Layer([Feature('bank',sh.LineString([(X0+6,Z0+4),(X0+12,Z0+4)]),
+                               dict(barrier='retaining_wall'))])
+    assert pack(uphill)==blocked
     city.ways = Layer([Feature('passage',sh.LineString([(X0+9,Z0),(X0+9,Z0+16)]),
                                dict(highway='footway',tunnel='building_passage'))])
     assert pack(uphill)==blocked
