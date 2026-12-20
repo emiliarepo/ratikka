@@ -1,0 +1,153 @@
+import {branchGame} from '../web/metro/vuosaari/game.js'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {test} from 'node:test'
+import type {MetroData} from '../web/metro/data.js'
+import {metroService} from '../web/metro/service.js'
+
+const file=process.env.VUOSAARI_FILE
+const data:MetroData|undefined=file&&JSON.parse(readFileSync(file,'utf8'))
+test('HSL step-free entrances and signed daytime bus transfers',{skip:!data},()=>{
+  const {layouts}=branchGame(data!)
+  const exits=layouts.map(l=>l.ends.map(e=>{
+    assert.ok(e.lifts.length)
+    return Object.fromEntries(e.entries.map(d=>[d.label,d.bus??null]))
+  }))
+  assert.deepEqual(exits,[
+    [{B:'H4298 · H4343'},{A:'H4299'}],
+    [{A:'1',B:'2 · 4'},{C:null}],
+    [{C:null},{A:'11–16',B:null}],
+  ])
+})
+for(const hz of [15,60]){
+  test('Cab interlocks and braking at '+hz+' Hz',{skip:!data},()=>{
+    for(const direction of [0,1] as const){
+      for(let index=0;index<3;index++){
+        const {journey:j}=branchGame(data!)
+        j.start({mode:'drive',index,direction,time:30000})
+        const at=j.train!.s
+        for(let k=0;k<hz;k++)j.advance(1/hz,{power:1})
+        assert.equal(j.train!.s,at)
+        assert.ok(j.toggleDoors())
+        for(let k=0;k<8*hz;k++)j.advance(1/hz,{power:1})
+        assert.equal(j.train!.doors,0)
+        assert.ok(j.train!.s>at&&j.train!.speed>0)
+        assert.equal(j.toggleDoors(),false)
+        for(let k=0;k<12*hz;k++)j.advance(1/hz,{brake:1})
+        assert.equal(j.train!.speed,0)
+      }
+    }
+  })
+  test('M1 boarding and arrival at '+hz+' Hz',{skip:!data},()=>{
+    const service=metroService(data!)
+    for(const direction of [0,1] as const){
+      const route=service.routes[direction]
+      for(let index=0;index<3;index++){
+        const {journey:j}=branchGame(data!)
+        j.start({mode:'walk',direction,index,time:30000})
+        assert.ok(j.wait(direction))
+        assert.ok(j.board(true),route.stations[index].fi)
+        const arrival=j.train!.run.calls[index+1].arrive+j.train!.offset
+        while(j.clock<arrival+3)j.advance(1/hz,{})
+        if(!j.walking)assert.ok(j.alight(),route.stations[index+1].fi)
+        assert.equal(j.station.id,route.stations[index+1].id)
+        assert.ok(j.walking)
+      }
+    }
+  })
+  test('Round trips on every stair and lift at '+hz+' Hz',{skip:!data},()=>{
+    const service=metroService(data!)
+    for(const [index,station] of service.stations.entries()){
+      if(!index)continue
+      const {journey:j,layouts}=branchGame(data!)
+      const model=layouts[index-1]
+      for(const e of model.ends){
+        function start(z:number){
+          j.start({mode:'walk',direction:0,index:index-1,time:30000})
+          assert.ok(j.wait(0)&&j.board(true))
+          const arrival=j.train!.run.calls[index].arrive+j.train!.offset
+          while(j.clock<arrival+3)j.advance(1/hz,{})
+          assert.ok(j.alight())
+          const [x]=model.local([j.person.x,j.person.y,j.person.z])
+          go(x,2)
+          go(e.toe-e.sign,2)
+          go(e.toe-e.sign,z)
+        }
+        function go(x:number,z:number){
+          const p=j.person,[a,,b]=model.world([x,0,z])
+          const n=Math.ceil(Math.hypot(a-p.x,b-p.z)*hz/1.5)
+          for(let k=n;k>0;k--)assert.ok(j.move(p,(a-p.x)/k,(b-p.z)/k),
+            station.fi+' '+JSON.stringify(model.local([p.x,p.y,p.z]))+' to '+[x,z])
+        }
+        const lane=e.lane+.6
+        start(lane)
+        go(e.top+e.sign*.15,lane)
+        assert.ok(Math.abs(j.person.y-model.base-e.rise)<.01,station.fi+' '+[e.top,j.person.y,model.base,e.rise])
+        go(e.toe-e.sign,lane)
+        assert.ok(Math.abs(j.person.y-model.base)<.01)
+        for(const lift of e.lifts){
+          start(lift.z)
+          go(lift.x,lift.z)
+          for(const y of [e.rise,0]){
+            assert.ok(j.lift(true)?.handled)
+            for(let k=0;k<15*hz;k++)j.advance(1/hz,{})
+            assert.ok(Math.abs(j.person.y-model.base-y)<.01)
+            go(e.top-e.sign,lift.z)
+            if(y){
+              for(const d of e.entries){
+                const turn=e.top+e.sign*.15
+                const clear=e.lifts.at(-1)!.z+1.35
+                go(turn,lift.z)
+                go(turn,clear)
+                const junction=e.top+e.sign*3.4
+                go(junction,clear)
+                const path=d.side?[[junction,d.z-d.out*.7],[d.x,d.z-d.out*.7],[d.x,d.z+d.out*2]]:
+                  [[junction,d.z],[d.x+d.out*2,d.z]]
+                for(const [x,z] of path)go(x,z)
+                if(e.streetLift&&d.side){
+                  const {x,z}=e.streetLift
+                  go(d.x,z)
+                  go(x,z)
+                  for(const y of [d.y,model.base+e.rise]){
+                    assert.ok(j.lift(true)?.handled)
+                    for(let k=0;k<15*hz;k++)j.advance(1/hz,{})
+                    assert.ok(Math.abs(j.person.y-y)<.01)
+                    go(d.x,z)
+                    if(y===d.y){
+                      go(d.x,d.z-5)
+                      go(d.x,z)
+                      const stairs=e.stairs!
+                      go(stairs.to+1,stairs.z)
+                      assert.ok(Math.abs(j.person.y-model.base-e.rise)<.01)
+                      const upper=e.entries.find(entry=>!entry.side)!
+                      go(stairs.to+1,upper.z)
+                      go(upper.x-1,upper.z)
+                      go(stairs.to+1,upper.z)
+                      go(stairs.to+1,stairs.z)
+                      go(d.x,z)
+                      assert.ok(Math.abs(j.person.y-d.y)<.01)
+                      go(x,z)
+                    }
+                  }
+                }else{
+                  const reach=d.out*(d.apron![0]-.2)
+                  go(d.x+(d.side?0:reach),d.z+(d.side?reach:0))
+                  assert.ok(Math.abs(j.person.y-d.y)<.01)
+                }
+                for(const [x,z] of path.reverse())go(x,z)
+                go(junction,clear)
+                go(turn,clear)
+                go(turn,lift.z)
+              }
+              go(lift.x,lift.z)
+            }
+          }
+          go(e.toe-e.sign,lift.z)
+          go(e.toe-e.sign,-2)
+          go(model.length/2,-2)
+          assert.ok(j.wait(1)&&j.board(true),station.fi+' return')
+        }
+      }
+    }
+  })
+}
