@@ -4,7 +4,7 @@ import {Group,Raycaster,Vector3} from 'three'
 import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {kivenlahtiAccess} from '../web/metro/kivenlahti/access.js'
-import {banks,cars,hall,middle,platform} from '../web/metro/kivenlahti/plan.js'
+import {back,banks,cars,front,hall,middle,platform} from '../web/metro/kivenlahti/plan.js'
 import {alaHall} from '../web/metro/stations/ala.js'
 import {signs} from '../web/metro/stations/finishes.js'
 import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
@@ -113,6 +113,13 @@ for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz
     walk(up?26:-4.8,v)
   }
   for(const v of cars){
+    for(const [door,level,side] of [[back,hall,1],[front,platform,-1]]){
+      for(const offset of [-.7,-.5,.5,.7]){
+        const [x,y,z]=world(door+side*.3,level,v+offset)
+        const step=stationStep(contact,{...p,x,y,z},...xz(door+side*.19,v+offset))
+        assert.equal(!!step,Math.abs(offset)<.58,`door at ${level}, offset ${offset}`)
+      }
+    }
     const [x,y,z]=world(23.7,hall,v)
     const [a,,b]=world(23.59,hall,v)
     assert.equal(stationStep(contact,{...p,x,y,z},a,b),undefined)
