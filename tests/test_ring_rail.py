@@ -34,3 +34,35 @@ def test_december_walks():
         assert max(s['offset'] for s in stops) < 41
         assert 50300 < track['length'] < 50400
         assert all(len(run['departures']) == len(run['arrivals']) == 26 for run in track['runs'])
+
+
+def test_packed_corridor():
+    import gzip
+    import numpy as np
+    import shapely as sh
+
+    path = Path('web/city/paths.rc')
+    if not path.exists():
+        pytest.skip('Build the local Ring Rail city first')
+    with gzip.open(path) as stream:
+        paths = json.load(stream)
+    if 'I-0' not in paths['routes']:
+        pytest.skip('This city has no Ring Rail overlay')
+    islands = [sh.Polygon(np.array(i['points'])[:, ::2]) for i in paths['rata']['islands']]
+    for key, tracks in {'I-0': ['1', '2'], 'I-1': ['10', '18'],
+                        'P-0': ['17', '11'], 'P-1': ['1', '2']}.items():
+        route = paths['routes'][key]
+        assert [s['platform'] for s in route['stops']] == tracks
+        assert route['first'] >= 41.99 and route['length']-route['last'] >= 41.99
+        points = np.array(route['points'])
+        assert np.max(abs(np.diff(points[:, 1]))) < .04
+        axis = sh.LineString(points[:, ::2])
+        stop = next(s for s in route['stops'] if s['name'] == 'Pasila')
+        for door in [-27.55, -12.45, -4.95, 4.95, 12.45, 27.55]:
+            s = stop['s']-door
+            p = axis.interpolate(s)
+            dx, dz = np.subtract(axis.interpolate(s+1).coords[0], p.coords[0])
+            outward = np.array([-dz, dx])*stop['side']
+            landing = sh.Point(p.coords[0]+outward*2.39)
+            island, = [i for i in islands if i.contains(landing)]
+            assert p.distance(island) == pytest.approx(1.8, abs=.02)

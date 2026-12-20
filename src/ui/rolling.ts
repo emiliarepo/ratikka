@@ -4,14 +4,14 @@ import {supportsX54,supportsValmet,valmetNumber,x34Number,type Stock as Model} f
 type Stock=Exclude<Model,'sparakoff'>
 import {icon} from './art.js'
 
-export const labels:Record<Model,string>={x54:'Artic X54',x34:'Artic X34',valmet:'Valmet MLNRV II',sparakoff:'SpåraKOFF'}
+export const labels:Record<Model,string>={sm5:'Sm5',x54:'Artic X54',x34:'Artic X34',valmet:'Valmet MLNRV II',sparakoff:'SpåraKOFF'}
 const choices:readonly Stock[]=['x54','x34','valmet']
 
 // Keep fleet identities separate when the route changes or the player tries
 // the other tram. The vector preview works before its 3D model loads.
 export class RollingStock {
   preference:Stock='x54'
-  private readonly numbers:Record<Stock,number>={x54:638,x34:441,valmet:109}
+  private readonly numbers:Record<Stock,number>={sm5:36,x54:638,x34:441,valmet:109}
 
   constructor(private readonly routes:Routes,private readonly turns:Turns){}
 
@@ -20,6 +20,7 @@ export class RollingStock {
   }
 
   current(key:string):Stock{
+    if(this.routes[key]?.vehicle==='sm5')return 'sm5'
     if(!this.allows(key))return 'x54'
     if(this.preference==='x54'&&!supportsX54(key,this.routes))return 'valmet'
     return this.preference
@@ -32,7 +33,7 @@ export class RollingStock {
 
   number(key:string,value:number){
     const model=this.current(key)
-    if(model==='valmet'?valmetNumber(value):model==='x34'?x34Number(value):Number.isInteger(value)&&value>=638&&value<=647){
+    if(model==='sm5'?Number.isInteger(value)&&value>=1&&value<=81:model==='valmet'?valmetNumber(value):model==='x34'?x34Number(value):Number.isInteger(value)&&value>=638&&value<=647){
       this.numbers[model]=value
     }
   }
@@ -44,7 +45,7 @@ export class RollingStock {
 
   list(key:string):[number,string][]{
     const model=this.current(key)
-    const [first,length]=model==='x34'?[403,70]:model==='valmet'?[71,42]:[638,10]
+    const [first,length]=model==='sm5'?[1,81]:model==='x34'?[403,70]:model==='valmet'?[71,42]:[638,10]
     return Array.from({length},(_,i)=>{
       const number=first+i
       return [number,String(number)]

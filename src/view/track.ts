@@ -181,6 +181,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
     return steel.mesh(finish.material,'railhead '+route.key)
   }
   for(const route of Object.values(routes)){
+    if(route.vehicle==='sm5')continue
     const outbound=route===fwd
     const breaks=[...(joins.get(route.key)??[])].sort((a,b)=>a-b)
     const n=route.points.length-1

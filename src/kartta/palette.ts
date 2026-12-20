@@ -1,5 +1,5 @@
 const palette=['','#926634','#205da2','#b83865','#603fa6','#007794','#c04f27','#407039','#a02d8a','#a67006','#425686','#a23f32','#007055','#007d87','','#5c4086']
-export const colour=(line:string)=>line.startsWith('M')?'#cf3915':palette[parseInt(line,10)]||'#586982'
+export const colour=(line:string)=>line==='I'||line==='P'?'#8c4799':line.startsWith('M')?'#cf3915':palette[parseInt(line,10)]||'#586982'
 
 const bright=['','#ebb877','#8fc6ff','#ff8eb6','#c9aaff','#67def3','#ff9e70','#b1e698','#f695e6','#ffc455','#aabfff','#ff998d','#68efbd','#70dae3','','#ceadff']
 
@@ -22,7 +22,7 @@ const dark:typeof light={
   bridge:'#1c2d33',deck:'#627276',deckEdge:'#33474f',platform:'#a78142',platformEdge:'#3a3530',
   leader:'#9bb9bc',waterLabel:'#a7cdda',waterHalo:'#102e42',seaLabel:'#85b2ce',seaHalo:'#102e42',
   areaLabel:'#afc8c0',areaHalo:'#17292fe0',streetLabel:'#e0e6df',streetHalo:'#27363e',
-  route:line=>line.startsWith('M')?'#ff8c56':bright[parseInt(line,10)]||'#cad5e7'
+  route:line=>line==='I'||line==='P'?'#e495f2':line.startsWith('M')?'#ff8c56':bright[parseInt(line,10)]||'#cad5e7'
 }
 
 export function mapPalette(theme:string|undefined){

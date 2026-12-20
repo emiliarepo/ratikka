@@ -69,7 +69,7 @@ import {Session,stopPoint,type StartOptions,type JourneyInput,type Pedestrian,ty
 import {Cab,railAdhesion} from '../core/drive.js'
 import {shortPlatforms} from '../core/stock.js'
 import {routesFrom,mod} from '../core/route.js'
-import {DutyTable,dutyRoutes} from '../core/duties.js'
+import {DutyTable,surfaceRoutes} from '../core/duties.js'
 import {fitBridges} from '../bridges/index.js'
 import {createSoundscape} from '../audio/index.js'
 import {stopCalls} from '../audio/speech.js'
@@ -231,7 +231,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const signals=createSignals(signalsRaw)
   scene.add(signals.group)
   paths.bridges=fitBridges(paths.bridges,paths.routes)
-  const rails=routesFrom(paths),routes=dutyRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns)
+  const rails=routesFrom(paths),routes=surfaceRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns)
   table.sharing=createSharing(paths.sharing)
   progress(.26)
   await nextPaint()

@@ -80,7 +80,7 @@ export class Cab implements CabState {
   readonly #specificPower:number
   constructor(route:Route,station:number,initial:Partial<CabState>={},stock:Stock='x54'){
     const equipment=stock==='valmet'?valmetSpec:stock==='x34'?x34Spec:null
-    this.#specificPower=equipment?equipment.powerKW*1000/equipment.massKg:10.6
+    this.#specificPower=stock==='sm5'?2000/132:equipment?equipment.powerKW*1000/equipment.massKg:10.6
     this.route=route
     this.s=station
     this.approach=route.first
@@ -154,7 +154,7 @@ export class Cab implements CabState {
       ?clamp((demand-grip*.85)/(1-grip*.85),0,1):0
     const target=pull-brakeForce-rolling-9.80665*ground.grade*dir
     this.acceleration=approach(this.acceleration,target,dt*(emergency?5.8:1.11))
-    const next=clamp(v+this.acceleration*dt,0,dir>0?22.22:3.34)
+    const next=clamp(v+this.acceleration*dt,0,dir>0?(this.route.vehicle==='sm5'?160/3.6:22.22):3.34)
     if(!next && (this.brake>0||this.traction===0))this.holding=true
     this.speed=next*dir
     this.s+=dir*(next+v)*.5*dt

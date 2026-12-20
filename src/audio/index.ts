@@ -1,6 +1,6 @@
 import {createSpeech} from './speech.js';
 
-export type TramVoice = 'x34' | 'x54' | 'valmet' | 'sparakoff';
+export type TramVoice = 'sm5' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
 
 export interface SoundFrame {
   stock?: TramVoice;
