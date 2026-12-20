@@ -1,6 +1,6 @@
 # Line 6 passenger and road checks
 
-**All eight rides passed all 176 calls.** No tram triggered the 30-second
+**Line 6 remains Beta.** All eight local rides passed all 176 calls. No tram triggered the 30-second
 road stall observer and no road queue formed a persistent blocking cycle.
 All four 6-0 rides continued at H0327 on the assigned vehicle as 8-1
 (Monday 11:54, Saturday 11:48). The 6-1 connector was tested separately.

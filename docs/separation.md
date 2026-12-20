@@ -31,6 +31,13 @@ At the two trams’ closest approach their centres were 3.66 m apart. The old vi
 
 ## Road queue recovery
 
-If road traffic alone prevents departure for 30 simulated seconds at a standstill, the service tram can creep at up to 1.8 m/s past the blockage. The exception ends at clear road, an intervening tram, a direction change, a stop or after 26 m. Objects stay visible, so the exceptional passage may briefly overlap a road vehicle. The normal timetable, doors and spacing between trams still apply. In the cab, keep applying power to use the same release. Braking cancels it. A timetable seek starts a fresh wait.
+The 30-second road stall alarm is diagnostic. A cab or scheduled tram
+must wait for both road and rail clearance, even on accelerated rides.
+The old fallback that allowed a tram to creep through an occupied lane
+has been removed. In [road replays](traffic.md#release-city-replays),
+`--no-recovery` suppresses the alarm without changing movement.
 
-The 15 and 60 Hz fixtures in `tests/separation.test.mjs` check automatic recovery, the next platform visit, emergency braking and an occupied track.
+Run `node --test tests/separation.test.mjs` after building. At 15 and
+60 Hz the fixtures keep a lane blocked past the timeout, check driver
+input and tram spacing, then verify the scheduled service reaches the
+next platform once the obstruction clears.

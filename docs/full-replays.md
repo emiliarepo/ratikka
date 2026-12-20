@@ -80,6 +80,6 @@ the uneven cycleway edge near Saukonkatu and static door warnings.
 
 Together with the [line 8 check](line-8-review.md), the four services
 passed 24 journeys, 498 calls and 24 transfers. The tests sample one
-connection per departure and do not cover every duty. A successful
-handoff to line 9 does not clear the [remaining stalls](line-9-review.md)
-on that service. The public 1.4.0 client retains the old labels.
+connection per departure and do not cover every duty. The handoff to Line 9 tested the connection only.
+See the [Line 9 review](line-9-review.md) for the later full rides.
+The public 1.4.0 client still displayed the old labels at the time of this review.
