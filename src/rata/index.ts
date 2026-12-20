@@ -1,5 +1,6 @@
 import type {Sky} from '../view/weather.js'
 import {puistola} from './puistola.js'
+import {stationLifts} from './station-lifts.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
 import {dixi,dixiData,type Dixi} from './dixi.js'
 import {airportTunnel,type AirportTunnel} from './airport.js'
@@ -354,6 +355,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const roofs=new Set(data.islands.flatMap(i=>i.canopy?['b'+i.canopy.id]:[]))
   const shells=new Set(roofs)
   if(data.dixi){
+    for(const id of ['bw395613727','bw395613728','bw395613730']){
+      shells.add(id)
+      roofs.add(id)
+    }
+    for(const f of [data.dixi.north23,data.dixi.north45,data.dixi.east6,data.dixi.east])roofs.add('b'+f.id)
     for(const f of Object.values(data.dixi)){
       shells.add('b'+f.id)
       if(f.bottom>0)roofs.add('b'+f.id)
@@ -385,16 +391,15 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const terrainCut=(x?:number,z?:number,size?:number)=>
     (cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.(x,z,size)??'')
   if(cave)barriers.push(cave.blocked)
-  const car=data.lift&&railLift(data.lift)
-  if(car)root.add(car.group)
+  const car=stationLifts(root,concourse?.lifts??[],data.lift&&railLift(data.lift))
   const links=data.access?.slice().sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
   const hallBelow=data.myyrmaki?.hall
   const walk=crossing(data.footbridge,bridge)
   function surface(x:number,z:number,y:number){
+    const cabin=car.surface(x,z,y)
+    if(cabin)return cabin
     const hall=concourse?.surface(x,z,y)
     if(hall)return hall
-    const cabin=car?.surface(x,z,y)
-    if(cabin)return cabin
     if(links)for(const link of links){
       const hit=link(x,z,y)
       if(hit)return hit
@@ -459,7 +464,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     }
   }
   function dispose(){
-    car?.dispose()
+    car.dispose()
     root.userData.dispose()
     tieShape.dispose()
     tiePaint.dispose()
@@ -467,6 +472,6 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     gravel.dispose()
     mat.dispose()
   }
-  return {group:root,update,surface,dispose,shells,roofs,terrainCut:cave||covers||mouths?terrainCut:undefined,lift:car?.lift,contact:car?.contact,
-    advanceStreetLifts:car?.advanceStreetLifts,canSave:car?.canSave}
+  return {group:root,update,surface,dispose,shells,roofs,terrainCut:cave||covers||mouths?terrainCut:undefined,lift:car.lift,contact:car.contact,
+    advanceStreetLifts:car.advanceStreetLifts,canSave:car.canSave}
 }

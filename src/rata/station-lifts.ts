@@ -1,0 +1,57 @@
+import type {Group} from 'three'
+import {orientedLift} from '../metro/access/lift-car.js'
+import type {Point} from '../view/mesh.js'
+import type {railLift} from './lift.js'
+
+type Position={x:number,y:number,z:number}
+export type StationLift={
+  id:string
+  center:[number,number]
+  direction:[number,number]
+  levels:[number,number]
+  hint:string
+  destinations:[string,string]
+}
+
+export function stationLifts(root:Group,specs:StationLift[],existing?:ReturnType<typeof railLift>){
+  if(existing)root.add(existing.group)
+  const cars=specs.map(({id,center,direction,levels,hint,destinations})=>{
+    const car=orientedLift({name:id,cx:0,cz:0,width:.97,depth:1.24,door:.65,upperSide:1,
+      levels,hint,destinations,glazed:true,cab:'Hissi',travel:5},center,direction)
+    root.add(car.group)
+    return {id,car,near:(x:number,z:number)=>Math.abs(x-center[0])<3&&Math.abs(z-center[1])<3}
+  })
+  const at=({x,y,z}:Position):Point=>[x,y,z]
+  const nearby=(x:number,z:number)=>cars.find(c=>c.near(x,z))
+  return {
+    lift(p:Position,apply=false){
+      return nearby(p.x,p.z)?.car.contact.interaction?.(at(p),apply)??existing?.lift(p,apply)
+    },
+    advanceStreetLifts(p:Position,dt:number){
+      existing?.advanceStreetLifts(p,dt)
+      for(const {car} of cars){
+        const y=car.contact.advanceSupport?.(at(p),dt)
+        if(y!==undefined)p.y=y
+      }
+    },
+    canSave(p:Position){
+      return nearby(p.x,p.z)?.car.contact.canSave?.(at(p))!==false&&existing?.canSave(p)!==false
+    },
+    surface(x:number,z:number,y:number){
+      const lift=nearby(x,z)
+      if(!lift)return existing?.surface(x,z,y)
+      const object=lift.car.contact,h=object.floor([x,y,z],x,z)
+      if(h!==undefined)return {x,z,y:h,blocked:false,kind:'lift',id:lift.id,object}
+    },
+    contact(from:Point,x:number,z:number){
+      const c=nearby(x,z)?.car.contact
+      if(!c)return existing?.contact(from,x,z)
+      const y=c.floor(from,x,z)
+      return c.obstructed(from,[x,y??from[1],z])?false:y
+    },
+    dispose(){
+      existing?.dispose()
+      for(const {car} of cars)car.dispose()
+    }
+  }
+}

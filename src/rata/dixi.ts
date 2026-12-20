@@ -1,4 +1,6 @@
+import {platformBoard} from './platform-boards.js'
 import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
+import type {StationLift} from './station-lifts.js'
 import {record} from '../core/rc.js'
 import {footprint,frame,type Footprint} from './station-frame.js'
 import {accessDeck,type Access} from './access.js'
@@ -34,7 +36,7 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
       xyz(p,a*side,spring,b*Math.cos((i+1)*Math.PI/24)),xyz(p,a*side,spring,b*Math.cos(i*Math.PI/24)),glass)
   }
   const floor=hall.bottom+.84
-  function direction(r:number,s:number,face:number,number:string){
+  function direction(r:number,s:number,face:number,number:string,lift=false){
     const board=document.createElement('canvas')
     board.width=768
     board.height=144
@@ -43,12 +45,12 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
     ctx.fillRect(0,0,768,144)
     ctx.fillStyle='white'
     ctx.font='bold 112px Arial'
-    ctx.fillText('↓',25,105)
+    ctx.fillText(lift?'↕':'↓',25,105)
     ctx.fillText(number,500,111,250)
     ctx.font='bold 53px Arial'
-    ctx.fillText('Raiteet',135,63)
+    ctx.fillText(lift?'Hissi':'Raiteet',135,63)
     ctx.font='45px Arial'
-    ctx.fillText('Spår  ·  Tracks',135,118)
+    ctx.fillText(lift?'Hiss  ·  Lift':'Spår  ·  Tracks',135,118)
     const map=new CanvasTexture(board)
     map.colorSpace=SRGBColorSpace
     const panel=new Mesh(new PlaneGeometry(4.4,.825),new MeshBasicMaterial({map}))
@@ -82,9 +84,44 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
     m.beam(xyz(q,0,.91),xyz(q,0,.91+ey-y,len),.16,.16,iron)
     return {r,end,gap,step:accessDeck(f,m)}
   })
+  const lifts:StationLift[]=[]
+  const towers=[d.north23,d.north45,d.east6,d.east].map((f,i)=>{
+    const q=frame(f),r=(q.z-p.z)*p.tx-(q.x-p.x)*p.tz,s=(q.x-p.x)*p.tx+(q.z-p.z)*p.tz
+    const end=Math.sign(s),length=Math.abs(s)-b-1.24,mid=end*(b+length/2)
+    const lower=[20.22,20.22,20.10,19.65][i]
+    const destination=['Raiteet 2–3','Raiteet 4–5','Raide 6','Jokiniemi'][i]
+    const [x,,z]=xyz(p,r,0,s)
+    lifts.push({id:f.id,center:[x,z],direction:[-end*p.tx,-end*p.tz],levels:[p.y+floor,lower],
+      hint:'Tikkurila · Dickursby',destinations:['Asemasilta',destination]})
+    m.axis(p,r,floor-.2,mid,3.8,.4,length+.1,silver)
+    m.axis(p,r,floor+3.46,mid,4,.22,length+.1,iron)
+    m.axis(p,r,floor+3.32,mid,.2,.05,length,warm)
+    for(const side of [-1,1]){
+      const u=r+side*1.86
+      glazing.axis(p,u,floor+1.66,mid,.05,3.32,length,glass)
+      for(const h of [.12,1,3.25])m.axis(p,u,floor+h,mid,.12,.1,length,iron)
+      const edge=r+side*f.width/2
+      glazing.axis(p,edge,10,s,.08,20,f.length,glass)
+      for(let j=0;j<=6;j++)m.axis(p,edge,10,s+f.length*(j/6-.5),.17,20,.14,silver)
+      for(let h=1;h<20;h+=3)m.axis(p,edge,h,s,.23,.17,f.length,iron)
+      barrier(hall,edge,s,.17,f.length)
+      for(const face of [-1,1]){
+        const v=s+face*f.length/2
+        m.axis(p,r+side*(f.width/4+.9),10,v,f.width/2-1.8,20,.17,glass)
+        m.axis(p,r+side*1.8,10,v,.16,20,.22,silver)
+      }
+    }
+    m.axis(p,r,17.35,s,f.width,5.3,f.length,glass)
+    m.axis(p,r,20,s,f.width+.3,.31,f.length+.3,silver)
+    const approach=xyz(p,r,lower-p.y,s+end*1.24)
+    const exit=xyz(p,r,lower-p.y,s+end*(f.length/2+1.4))
+    landings.push(accessDeck({id:f.id,steps:0,covered:false,width:3.45,points:[approach,exit]},m))
+    direction(r,end*(b-.23),-end,['2–3','4–5','6','↗'][i],true)
+    return {r,end,gap:length}
+  })
   for(const side of [-1,1]){
     const s=side*b
-    const doors=stairs.filter(f=>f.end===side).map(f=>f.r).sort((a,b)=>a-b)
+    const doors=[...stairs,...towers].filter(f=>f.end===side).map(f=>f.r).sort((a,b)=>a-b)
     const wall=(lo:number,hi:number)=>{
       const mid=(lo+hi)/2
       glazing.quad(xyz(p,lo,10.7,s),xyz(p,hi,10.7,s),xyz(p,hi,17,s),xyz(p,lo,17,s),0x6a9cbb)
@@ -159,18 +196,6 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
     }
   }
 
-  for(const f of [d.north23,d.north45,d.east6,d.east,d.link23,d.link45,d.link6,d.linkEast]){
-    const q=frame(f),r=f.width/2,l=f.length/2,h=f.top-f.bottom,y=f.bottom+h/2
-    m.axis(q,0,y,0,f.width,h,f.length,glass)
-    m.axis(q,0,f.top,0,f.width+.2,.32,f.length+.2,silver)
-    for(const side of [-1,1]){
-      for(let j=0;j<=4;j++)m.axis(q,r*(j/2-1),y,side*l,.12,h,.16,iron)
-      for(let j=0;j<=6;j++)m.axis(q,side*r,y,l*(j/3-1),.16,h,.11,iron)
-      for(let j=0;j<h-3;j+=4)m.beam(xyz(q,side*r,f.bottom+j,-l),xyz(q,side*r,f.bottom+j+4,l),.14,.14,silver)
-    }
-    for(let j=0;j<h;j+=2)m.axis(q,0,f.bottom+j,0,f.width+.17,.11,f.length+.17,iron)
-    if(!f.bottom)barrier(f,0,0,f.width,f.length)
-  }
   for(const f of [d.roof23,d.roof45,d.roof6]){
     const q=frame(f),l=f.length/2,r=f.width/2
     m.axis(q,0,(f.top+f.bottom)/2,0,f.width,f.top-f.bottom,f.length,silver)
@@ -178,13 +203,29 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
       m.axis(q,side*r,4.12,0,.1,.25,f.length,iron)
       m.axis(q,side*(r-.25),3.97,0,.12,.065,f.length,warm)
     }
+    for(const s of [-l+8,l-8]){
+      const track=f===d.roof23?'2–3':f===d.roof45?'4–5':'6'
+      platformBoard(root,m,q,0,3.05,s,track,'Tikkurila','Dickursby')
+      for(const x of [-1,1])m.axis(q,x,3.7,s,.05,.66,.05,iron)
+    }
     for(let j=0;j<=8;j++){
       const s=(l-3)*(j/4-1)
       m.axis(q,0,1.72,s,.26,4.55,.29,iron)
       barrier(f,0,s,.26,.29)
+      if(j===2||j===5){
+        const seat=s+4
+        for(const side of [-1,1]){
+          for(let k=0;k<4;k++)m.axis(q,side*(.14+.11*k),.36,seat,.094,.065,3.2,0xa96a3d)
+          for(const v of [-1,1])m.axis(q,side*.3,.12,seat+v,.38,.49,.09,iron)
+        }
+        glazing.axis(q,0,1.08,seat,.04,2.38,3.3,glass)
+        for(const v of [-1,1])m.axis(q,0,1.08,seat+v*1.65,.085,2.38,.085,silver)
+        barrier(f,0,seat,1.08,3.4)
+      }
       for(const side of [-1,1])m.beam(xyz(q,0,3,s),xyz(q,side*r,4,s),.16,.13,iron)
     }
   }
+  const openings=[...stairs,...towers]
   function surface(x:number,z:number,y:number){
     if(!Number.isFinite(y)||Math.abs(x-p.x)>65||Math.abs(z-p.z)>65)return null
     for(const flight of stairs){
@@ -198,9 +239,9 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
     if(Math.abs(y-p.y-floor)>.55)return null
     const r=(z-p.z)*p.tx-(x-p.x)*p.tz,s=(x-p.x)*p.tx+(z-p.z)*p.tz
     const inside=Math.abs(r)<a-.35&&Math.abs(s)<b-.35
-    const opening=stairs.some(f=>Math.abs(r-f.r)<1.5&&s*f.end>=b-.4&&s*f.end<b+f.gap+.1)
+    const opening=openings.some(f=>Math.abs(r-f.r)<1.5&&s*f.end>=b-.4&&s*f.end<b+f.gap+.1)
     return {x,z,y:p.y+floor,blocked:!inside&&!opening,kind:'passage',id:hall.id,object:p}
   }
   const blocked=(x:number,z:number)=>Math.abs(x-p.x)<120&&Math.abs(z-p.z)<180&&blocks.some(block=>block(x,z))
-  return {surface,blocked}
+  return {surface,blocked,lifts}
 }
