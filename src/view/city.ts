@@ -206,7 +206,7 @@ export class CityView {
     this.ground=new Ground(meta,paths,section)
     this.ground.piers=this.piers
     const expanded=!!paths.routes?.['15-0']&&!!paths.routes['15-1']
-    this.rata=createRata(paths,true)
+    this.rata=createRata(paths,true,weather)
     this.replacements=cityReplacements(expanded)
     if(this.rata)this.replacements=new Set([...this.replacements,...this.rata.shells])
     if(stationShells.length)this.replacements=new Set([...this.replacements,...stationShells])

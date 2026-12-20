@@ -220,3 +220,7 @@ adds L4134B, D and F for the northern loop. The [10 m survey](https://www.nic.fu
 adds L4141 and L4143 along the northern border. The assembler checks SHA-256
 pins in `REGIONAL_SHEETS` and applies coarse data before finer surveys.
 This changes terrain coverage only. Service and public release selection remain separate.
+
+### Regional wall finishes
+
+Regional OSM footprints retain single recognised building:material values and explicit six-digit hexadecimal building:colour values during extent assembly. Registry buildings still take priority. Reassemble the source extent before recompiling to pick up these properties. No new download is required with the original PBF available. The private Puistola model uses the owner's replacement canopy photograph and the HSL diagram in [Ring Rail stations](ring-stations.md). Tapuliaukio brick and glazing are fitted estimates from the [local plaza photograph](https://kaupunginosat.fi/tapulikaupunki/wp-content/uploads/sites/43/2022/05/Tapulipaiva-2008-1.jpg) and [Helsinki street view](https://kerrokantasi.api.hel.fi/media/images/2022/08/41eZz6qZ.jpeg).

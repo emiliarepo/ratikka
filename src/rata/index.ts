@@ -1,3 +1,5 @@
+import type {Sky} from '../view/weather.js'
+import {puistola} from './puistola.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
 import {dixi,dixiData,type Dixi} from './dixi.js'
 import {airportTunnel,type AirportTunnel} from './airport.js'
@@ -283,14 +285,14 @@ function crossing(axis:Point[],m:Batch){
   }
 }
 
-function platform({points,ids,seams,faces:packed}:Island,m:Batch){
+function platform({points,ids,seams,faces:packed}:Island,m:Batch,deck=m){
   const rim=points.slice(0,-1)
   const east=rim.map(p=>p[0]),south=rim.map(p=>p[2])
   const x0=Math.min(...east),x1=Math.max(...east),z0=Math.min(...south),z1=Math.max(...south)
   const faces=packed??ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
-  const k=m.p.length/3
-  for(const a of rim)m.vertex(a,0xb4afa4)
-  for(const [a,b,c] of faces)m.i.push(k+a,k+c,k+b)
+  const k=deck.p.length/3
+  for(const a of rim)deck.vertex(a,deck===m?0xb4afa4:0xffffff)
+  for(const [a,b,c] of faces)deck.i.push(k+a,k+c,k+b)
   for(let i=1;i<points.length;i++){
     if(seams?.includes(i-1))continue
     const a=points[i-1],b=points[i]
@@ -315,7 +317,7 @@ function platform({points,ids,seams,faces:packed}:Island,m:Batch){
   }
 }
 
-export function createRata(paths:unknown,stream=false){
+export function createRata(paths:unknown,stream=false,sky?:Sky){
   if(!record(paths)||!paths.rata)return null
   const data=paths.rata
   if(!rataData(data))throw new Error('Bad RC Helsinki–Pasila railway')
@@ -353,7 +355,10 @@ export function createRata(paths:unknown,stream=false){
     for(const f of [data.myyrmaki.one,data.myyrmaki.two])roofs.add('b'+f.id)
   }
   const station=new Batch(),bridge=new Batch()
-  const islands=data.islands.map(island=>platform(island,station))
+  const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
+  const paving=new Batch()
+  const islands=data.islands.map(island=>platform(island,station,
+    coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
   function level(x:number,z:number,y:number){
     for(const sample of islands){
       const hit=sample(x,z,y)
@@ -361,7 +366,7 @@ export function createRata(paths:unknown,stream=false){
     }
     throw Error('Station fixture outside platform')
   }
-  const barriers=data.islands.flatMap(i=>i.canopy?[shelter(i.canopy,root,station,level)]:[])
+  const barriers=data.islands.flatMap(i=>i.canopy?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level)]:[])
   if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
   const concourse=data.dixi&&data.dixiFlights&&dixi(data.dixi,data.dixiFlights,station,root)
   if(concourse)barriers.push(concourse.blocked)

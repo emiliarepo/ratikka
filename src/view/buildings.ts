@@ -716,6 +716,9 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
 }
 
 function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array){
+  // The two wings facing Tapuliaukio share a brick arcade and commercial glazing.
+  if((b.id==='br1326897'||b.id==='bw37791445')&&!b.facade&&!b.landmark)
+    b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
   const {faces,levels,storey,typ}=layout(b,cx,cz,atlas,rows,h)
   const a=b.renderTri??b.tri,base=b.base
