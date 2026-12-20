@@ -116,6 +116,10 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
     const approach=xyz(p,r,lower-p.y,s+end*1.24)
     const exit=xyz(p,r,lower-p.y,s+end*(f.length/2+1.4))
     landings.push(accessDeck({id:f.id,steps:0,covered:false,width:3.45,points:[approach,exit]},m))
+    if(f===d.east6||f===d.east){
+      const cross=xyz(p,f===d.east6?10:34,lower-p.y,s+end*(f.length/2+1.4))
+      landings.push(accessDeck({id:f.id,steps:0,covered:false,width:3.1,points:[exit,cross]},m))
+    }
     direction(r,end*(b-.23),-end,['2–3','4–5','6','↗'][i],true)
     return {r,end,gap:length}
   })

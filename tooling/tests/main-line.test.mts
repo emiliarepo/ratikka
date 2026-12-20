@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {Group} from 'three'
+import {stationLifts} from '../web/rata/station-lifts.js'
+import {joinIslands,sandPaving} from '../web/rata/main-line.js'
+import {Batch,xyz} from '../web/view/mesh.js'
+
+for(const hz of [15,60])test('Independent through lifts at '+hz+' Hz',()=>{
+  const root=new Group()
+  const bank=stationLifts(root,[0,20].map(x=>({
+    center:[x,0],direction:[1,0],levels:[31,20],id:String(x),
+    hint:'Tikkurila',destinations:['Asemasilta','Raide 6']
+  })))
+  const walker={x:0,y:31,z:0}
+  assert.equal(bank.canSave(walker),false)
+  for(const height of [20,31]){
+    assert.equal(bank.lift(walker,true)?.handled,true)
+    for(let i=0;i<10*hz;i++)bank.advanceStreetLifts(walker,1/hz)
+    assert.equal(walker.y,height)
+    assert.equal(bank.surface(20,0,31)?.y,31)
+    const side=height===31?1:-1
+    assert.equal(bank.contact([1.2*side,height,0],1.3*side,0),height)
+    assert.equal(bank.contact([-1.2*side,height,0],-1.3*side,0),false)
+  }
+  bank.dispose()
+  assert.equal(root.children.length,0)
+})
+
+test('Hiekkaharju keeps paving on both sides of the south openings',()=>{
+  const m=new Batch(),p={x:5742,z:-14905,y:26,tx:.224,tz:-Math.sqrt(1-.224**2)}
+  const a=xyz(p,-5,0,-140),b=xyz(p,5,0,-140),c=xyz(p,5,0,-90),d=xyz(p,-5,0,-90)
+  sandPaving(m,[a,b,c])
+  sandPaving(m,[a,c,d])
+  let area=0
+  for(let i=0;i<m.i.length;i+=3){
+    const [u,v,w]=m.i.slice(i,i+3).map(k=>3*k)
+    area+=Math.abs((m.p[v]-m.p[u])*(m.p[w+2]-m.p[u+2])-(m.p[w]-m.p[u])*(m.p[v+2]-m.p[u+2]))/2
+  }
+  assert.ok(Math.abs(area-(500-20*3.1-2.1*2.48))<1e-6)
+})
+
+test('Only the shared island edge loses its platform markings',()=>{
+  const west={ids:['w167646258'],points:[xyzAt(0,0),xyzAt(1,0),xyzAt(1,5),xyzAt(0,0)]}
+  const east={ids:['w462148768'],points:[xyzAt(1,5),xyzAt(1,0),xyzAt(2,5),xyzAt(1,5)]}
+  const [a,b]=joinIslands([west,east])
+  assert.deepEqual(a.seams,[1])
+  assert.deepEqual(b.seams,[0])
+  assert.equal(joinIslands([west])[0],west)
+  function xyzAt(x:number,z:number):[number,number,number]{return [x,20,z]}
+})
