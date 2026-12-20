@@ -63,6 +63,58 @@ JOURNEY = """async ([key,hz,stop])=>{
       walk(east?[3.58,-316.79]:[-124.79,-276.34])
     }
   }
+  else{
+    const [lane,step,car,north,door]=({
+      '1':[66,63.7,60.35,62.6,45.2],'2':[59.1,63.7,60.35,62.6,45.2],
+      '10':[-16.35,-14,-10.52,-11,1.2],'11':[-30.4,-29.18,-25.55,-25,1.2]
+    })[track]
+    const side=({'1':65,'2':60,'10':-13.6,'11':-28})[track]
+    const northPath=[[lane,origin[1]],[lane,-202],[side,-211],[north+(side<north?-2:2),-315],
+      [north,-325],[north,-371.8,18],[north<0?-45:84,-371.8,north<0?17.85:17.73]]
+    for(const q of northPath){
+      walk(q)
+      if(q[1]===-325)await view('ramp',0,-.17)
+      if(q[1]===-371.8)await view(q[0]===north?'tunnel':'north',north<0?-Math.PI/2:Math.PI/2)
+    }
+    northPath.reverse().forEach(walk)
+    walk(origin)
+    const path=[[lane,origin[1]],[lane,-163],[step,-162]]
+    path.forEach(walk)
+    await view('stairs',Math.PI,.28)
+    walk([step,-138,31.94])
+    await view('gallery',door>step?Math.PI/2:-Math.PI/2)
+    const hall=[[step,-127],[door,-127],[door,-86],[door,-65],[door,-54,31.94]]
+    for(const q of hall){
+      walk(q)
+      if(q[1]===-86)await view('hall',Math.PI)
+    }
+    await view('square',0)
+    hall.reverse().forEach(walk)
+    const tick=()=>{for(let j=0;j<hz*15;j++)g.ground.rata.advanceStreetLifts(p,1/hz)}
+    function ride(from,to){
+      if(g.railLift(true)?.handled)tick()
+      walk([car,-142.44,from])
+      if(!g.railLift(true)?.handled)throw Error('Lift '+JSON.stringify(local(p)))
+      tick()
+      if(Math.abs(p.y-to)>.12)throw Error('Lift arrival '+JSON.stringify(local(p)))
+    }
+    walk([car,-138])
+    await view('lift',0)
+    walk([car,-140.44])
+    ride(31.94,24)
+    walk([car,-144.44])
+    const clear=track==='11'?-30.83:lane
+    const bypass=[[car,-150],[clear,-150],[clear,-163],[lane,-163]]
+    bypass.forEach(walk)
+    bypass.reverse().forEach(walk)
+    walk([car,-144.44])
+    ride(24,31.94)
+    walk([car,-140.44])
+    walk([car,-138])
+    walk([step,-138])
+    path.reverse().forEach(walk)
+    walk(origin)
+  }
   if(!g.wait()||!g.board()||g.key!==outbound)throw Error('Board '+JSON.stringify([key,track,local(p)]))
   s.frame(1/hz,{})
   return {track,shots,outbound}
@@ -103,4 +155,4 @@ if __name__ == '__main__':
     parser.add_argument('candidate', type=Path)
     args = parser.parse_args()
     with eastern_city(args.candidate, 'kivenlahti') as url, chromium() as browser:
-        check(browser.new_page(viewport={'width': 880, 'height': 550}), url, (0, -1))
+        check(browser.new_page(viewport={'width': 880, 'height': 550}), url, (1, -2, 0, -1))

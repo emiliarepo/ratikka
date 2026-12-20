@@ -30,7 +30,7 @@ function lettering(g:Frame,x:number,z:number){
   sign(g,'TRIPLA',x,28.94,z,.41,true)
 }
 
-export function ratapihantie(g:Frame){
+export function ratapihantie(g:Frame,open=false){
   g.wall(streetside,mid,-PI/2)
   for(const [north,south] of sections){
     const c=mid-(north+south)/2,width=south-north
@@ -76,8 +76,9 @@ export function ratapihantie(g:Frame){
     }
   }
   g.wall((59.9+streetside)/2,-141,PI)
-  g.panel(0,17.4,30.06,37,.016,limestone)
-  for(let i=-2;i<=2;i++){
+  if(open)g.panel(-4.65,8.1,30.06,37,.016,limestone)
+  else g.panel(0,17.4,30.06,37,.016,limestone)
+  for(let i=-2;i<=(open?-1:2);i++){
     g.panel(i*3.48,3.04,31.47,36.73,.085,slate)
     g.panel(i*3.48,2.88,31.58,36.64,.14,0x485a65,'window',.66,1)
   }

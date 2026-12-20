@@ -274,7 +274,7 @@ export class CityView {
     }
     let kuloIsland:ReturnType<typeof kulosaariPavedIslandTerrain>
     if(paths.pasila){
-      this.pasila=createPasilansilta(paths,weather)
+      this.pasila=createPasilansilta(paths,weather,this.rata?.openPasila)
       if(!this.pasila)throw Error('Missing compiled Pasila deck')
       this.ground.pasila=this.pasila
       this.ground.rata=this.rata??undefined
@@ -289,7 +289,7 @@ export class CityView {
           if(kulosaariNative)kuloIsland=kulosaariPavedIslandTerrain(island)
         }
       }
-      this.tripla=this.ground.tripla=createTripla(paths.pasila.rows)
+      this.tripla=this.ground.tripla=createTripla(paths.pasila.rows,'render',this.rata?.openPasila)
       this.layers.bridges.add(this.pasila.group)
       if(this.rata)this.layers.bridges.add(this.rata.group)
       this.layers.landmarks.add(this.redi.group,this.tripla.group)

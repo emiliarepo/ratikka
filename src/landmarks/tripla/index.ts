@@ -52,10 +52,11 @@ function tower(g: Atelier,[l,r,n,s,y,h,rows,nx,nz]: Tower,id: number){
 
 const fasciaDepth=.4
 
-function shops(g: Atelier,w: number,y: number,h: number,count: number){
+function shops(g: Atelier,w: number,y: number,h: number,count: number,doors:number[]=[]){
   const {block,panel,bar,ring}=g,step=w/count
   for(let i=0;i<count;i++){
     const u=(i+.5)*step-w/2
+    if(doors.some(x=>Math.abs(u-x)<3.2))continue
     panel(u,step-.07,y,h,.075,i%5===0?0x839692:0x446776,'window',.4,1.18)
     panel(u,step-.1,y+2.84,y+3.01,.12,ink)
     if(h-y>7)panel(u,step-.07,y+5.23,y+5.4,.11,ink)
@@ -65,6 +66,7 @@ function shops(g: Atelier,w: number,y: number,h: number,count: number){
   // the public shop windows. No characters or decals in the walking area.
   for(let i=1;i<count-1;i+=3){
     const u=(i+.5)*step-w/2
+    if(doors.some(x=>Math.abs(u-x)<3.2))continue
     panel(u,step*.94,y+.12,y+2.42,.09,i%2?0xa78f72:0x85999b,'window',.32,1.08)
     panel(u,step*.91,y+2.32,y+2.37,.11,0xf6ce94,'lamp')
     panel(u,step*.88,y+.2,y+.65,.119,ink)
@@ -79,10 +81,11 @@ function shops(g: Atelier,w: number,y: number,h: number,count: number){
   block(0,w,h-.3,h,fasciaDepth,-.01,ink)
 }
 
-function entrance(g: Atelier,x: number,y: number,w: number,label: string){
+function entrance(g: Atelier,x: number,y: number,w: number,label: string,open=false){
   const {panel,block,bar}=g
-  block(x,w+.9,y-.12,y+4.57,.51,.1,ink)
+  block(x,w+.9,open?y+3.26:y-.12,y+4.57,.51,.1,ink)
   for(let i=0;i<8;i++){
+    if(open&&i>=3&&i<=4)continue
     const u=x+w*((i+.5)/8-.5)
     panel(u,w/8-.075,y,y+3.29,.57,i%3?0x557683:0xbda577,'window',.4,1.1)
     panel(u,w/8-.12,y+1.31,y+1.38,.6,chalk)
@@ -104,13 +107,13 @@ function entrance(g: Atelier,x: number,y: number,w: number,label: string){
   }
 }
 
-function hall(g: Atelier){
+function hall(g: Atelier,open:boolean){
   const {wall,block,panel,face,bar}=g
   wall(24.2,-62)
-  block(0,71.4,30.05,54.8,0,-55,ink,true)
+  block(0,71.4,open?38:30.05,54.8,0,-55,ink,true)
   for(const [z,a] of [[-62,0],[-117,PI]]){
     wall(24.2,z,a)
-    shops(g,71.4,31.85,38,34)
+    if(!open||!a)shops(g,71.4,31.85,38,34,open?[-23,21]:[])
     for(let i=0;i<34;i++){
       const x=(i-17)*2.1
       for(const side of [-1,1]){
@@ -129,6 +132,7 @@ function hall(g: Atelier){
     }
     block(0,71.4,54.7,55.54,.16,-.32,metal,true)
     if(a===PI){
+      if(open)continue
       // A gallery over the railway, with no invented street doors at the north end.
       block(0,71.4,31.21,32.78,.41,0,metal)
       for(let i=-8;i<=8;i++){
@@ -143,8 +147,8 @@ function hall(g: Atelier){
     }
     sign(g,'PASILA  BÖLE',-23,56,.39,1.48)
     sign(g,'TRIPLA',21,56,.39,1.73,true)
-    entrance(g,-23,31.94,14,'TRIPLA')
-    entrance(g,21,31.94,14,'RAUTATIEASEMA')
+    entrance(g,-23,31.94,14,'TRIPLA',open)
+    entrance(g,21,31.94,14,'RAUTATIEASEMA',open)
     // Colour-block lightboxes in place of retail advertising.
     for(let i=0;i<6;i++)for(let j=0;j<2;j++){
       const x=(i-2.5)*2.1,y=32.15+j*2.6
@@ -225,7 +229,7 @@ function mall(g: Atelier){
   }
 }
 
-export function createTripla(rows?: ForecourtRows,mode:'render'|'solids'='render'){
+export function createTripla(rows?: ForecourtRows,mode:'render'|'solids'='render',open=false){
   const group=new T.Group()
   group.name='Pasila · Böle'
   group.position.set(-700,0,-3133)
@@ -233,9 +237,9 @@ export function createTripla(rows?: ForecourtRows,mode:'render'|'solids'='render
   const g=atelier(group)
   construction(g)
   if(rows)forecourtDetails(g,rows)
-  hall(g)
+  hall(g,open)
   for(const [id,[l,r,n,s]] of towers.slice(0,2).entries()){
-    podium(g,l,r,n,s,30,37,31.85,id===1 ? .32 : 0)
+    podium(g,l,r,open?-117:n,s,30,37,31.85,id===1 ? .32 : 0)
   }
   mall(g)
   towers.forEach((t,i)=>tower(g,t,i))
@@ -246,7 +250,7 @@ export function createTripla(rows?: ForecourtRows,mode:'render'|'solids'='render
     g.loft([[x,37.52,z,2.1],[x,37.81,z,3.97]],0xffe7c2,24,'lamp')
     g.loft([[x,36.16,z,.42],[x,36.38,z,.48]],0xffdb9d,20,'lamp')
   }
-  ratapihantie(g)
+  ratapihantie(g,open)
   const update=light(g.finish(mode))
   for(const mesh of group.children)mesh.name=mesh.name.replace('Asema','Tripla')
   update()
@@ -258,15 +262,17 @@ export function createTripla(rows?: ForecourtRows,mode:'render'|'solids'='render
       if(material instanceof T.Material)material.dispose()
     }
   }
-  return {group,update,dispose,blocks:(x: number,z: number,y=32)=>blocks(x,z,y,rows)}
+  return {group,update,dispose,blocks:(x: number,z: number,y=32)=>blocks(x,z,y,rows,open)}
 }
 
-function blocks(x: number,z: number,y: number,rows?: ForecourtRows){
+function blocks(x: number,z: number,y: number,rows?: ForecourtRows,open=false){
   const u=(x+700)*cos-(z+3133)*sin,v=(x+700)*sin+(z+3133)*cos
   if(eastWallBlocks(u,v,y))return true
   if(rows&&plazaBlocks(u,v,y))return true
   if(lowerBlocks(u,v,y))return true
   if(v> -14||v< -142||u< -261||u>78)return false
+  if(open&&y>=31.5&&y<37&&v< -117&&v>=-141&&u>=-29.1&&u<=77.3)return false
+  if(open&&y>=31.5&&y<38&&u>=-11.5&&u<=59.9&&v>=-117&&v<=-62)return false
   if(y>=29.9&&y<55.55&&u>=-11.5&&u<=59.9&&v>=-117&&v<=-62)return true
   if(y>=(u<=-107?26.8:29.3)&&y<43.4&&u>=-143.6&&u<=-43&&v>=-136.3&&v<=-45.6)return true
   if(y>=30&&y<44&&u>=-43&&u<=-29.1&&v>=-98&&v<=-72)return true
