@@ -1,6 +1,6 @@
 # Hakaniementori • entrance C and the market aisle
 
-Local work, 14 December 2026. The request was to identify the tan block beyond the stalls, match the service week, enrich the square and retain clear walking routes and views from both directions of line 12. Tested in a scratch copy of the surfaces worktree. No main-branch change or public build.
+Local work, 14 December 2026. The request was to identify the tan block beyond the stalls, match the service week, enrich the square and retain clear walking routes and views from both directions of line 12.
 
 ## Identification and dates
 
@@ -13,13 +13,13 @@ The sightline from the aisle hits **b761168** in RC 1_-6. Helsinki register feat
 
 ## Integration
 
-Copy the new landmark directory, test and this note into the surfaces checkout. Apply the local `.local/toriha/integration.patch` from the project root using an absolute patch path in the destination checkout. The single Halli hook registers the replacement, creates the meshes once, tests furniture occupancy and updates and disposes the shared sheet. Signage inherits the parent's market visibility, including Sunday, the 06.30–15.00 interval and deferred opening around a walker. One 1024² procedural sheet covers painted reflections, notices, Finnish produce cards, cloth motifs and illustrative prices. No copied photographs or commercial artwork. There is no underground interior. The reflections are static and repeat on adjacent sides.
+[Halli](../src/landmarks/halli/index.ts) registers the replacement, creates the meshes once, tests furniture occupancy and manages the shared sheet. Signage inherits the parent's market visibility, including Sunday, the 06.30–15.00 interval and deferred opening around a walker. One 1024² procedural sheet covers painted reflections, notices, Finnish produce cards, cloth motifs and illustrative prices. No copied photographs or commercial artwork. There is no underground interior. The reflections are static and repeat on adjacent sides.
 
-Use the surfaces grade rebuild before integrating. Tested tile SHA-256 `873e2cc7f79ac259bf0149f199509b299b7d50a2754f24039b4c6a2d0d5c505e`. Run `node --test tests/halli.test.mjs tests/toriha.test.mjs` there. Seven passed. The old root bundle with the excavated courtyard skips the seat-height check and would leave the northern seats floating. The rebuilt court still has a dip northeast of the pavilion near (286, −1078), about +0.8 m amid paving near +2.7 m. The north view exposes a strip of plinth. Review the west feather of compiler/market.py in a future bake. No renderer grade change.
+Run `npm run build` and `node --test tests/halli.test.mjs tests/toriha.test.mjs`. Check the seat heights with a city that includes the restored courtyard grade. The original seven checks passed with tile SHA-256 `873e2cc7f79ac259bf0149f199509b299b7d50a2754f24039b4c6a2d0d5c505e`. The old root bundle with the excavated courtyard skips the seat-height check and would leave the northern seats floating. The rebuilt court still has a dip northeast of the pavilion near (286, −1078), about +0.8 m amid paving near +2.7 m. The north view exposes a strip of plinth. Review the west feather of compiler/market.py in a future bake. No renderer grade change.
 
 ## Repeatable visual checks
 
-Scratch harness `.local/toriha/qa/toricheck.py` extends qa/stage.py with production decorate and fronts, without vehicles or UI. Local pre and final PNGs and logs stay outside Git. Chromium 160, ANGLE Metal on Apple M1 Max, 1440 × 900. Clear summer noon except the winter night. Times are elapsed milliseconds around three renders with animation callbacks, including first-use work, and vary with scheduling. They are unsuitable for estimating sustained frame rate.
+The local review extended [the stage](../qa/stage.py) with production decorate and fronts, without vehicles or UI. Local pre and final PNGs and logs stay outside Git. Chromium 160, ANGLE Metal on Apple M1 Max, 1440 × 900. Clear summer noon except the winter night. Times are elapsed milliseconds around three renders with animation callbacks, including first-use work, and vary with scheduling. They are unsuitable for estimating sustained frame rate.
 
 | View | Eye → aim, vertical degrees | Calls before → after | Triangles before → after | ms before → after |
 | --- | --- | --- | --- | --- |

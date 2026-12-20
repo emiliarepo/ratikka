@@ -21,7 +21,7 @@ Local SHA-256 fingerprints
 
 ## Integration and checks
 
-Add the group returned by `createBussikatos()` to the landmark layer, pass the weather context to `update`, include `blocks(x,z)` in walker queries and call `dispose` at teardown. The clock reads decimal hour when available and otherwise uses time in seconds. Obstacles include 0.32 m walker clearance. The scratch scene used the surfaces checkout and its generic surrounding buildings. Production registration is separate.
+The [station layer](../src/landmarks/terminus.ts) creates [the shelter](../src/landmarks/bussikatos/index.ts) with the platforms and includes its furniture in walking checks. The clock reads decimal hour when available and otherwise uses time in seconds. Obstacles include 0.32 m walker clearance.
 
 Run `node --test tests/bussikatos.test.mjs`. Four checks passed locally including both directions at 15 and 60 steps per second and pavement sampling with compiled tiles. Chromium WebGL 2 measured 7,294 triangles in four isolated draws with shadows off. Geometry count went from 207 to 211 and back to 207 on disposal. The opaque batch also participates in the city shadow pass.
 

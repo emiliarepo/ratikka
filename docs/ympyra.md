@@ -19,9 +19,9 @@ Glass uses a procedural skyline with eye-dependent reflections, shallow display 
 
 ## Integration and checks
 
-Import `createYmpyra` and `replacedIds` from `web/landmarks/ympyra/index.js`. Construct once in the browser, attach the already positioned group to the landmark layer, and filter ordinary tile buildings by **b.id** while the replacement is available. The existing suppression set keyed by RATU takes numbers. Use a separate ID predicate. Match visibility to active tile `0_-7` so the distant horizon can take over without overlap. Forward the normal weather context to `update` and detach the group and call `dispose` at teardown. Only night intensity is read directly. City lights and fog supply seasonal colour.
+[CityView](../src/view/city.ts) updates [Ympyrätalo](../src/landmarks/ympyra/index.ts) within 2,200 m of (236, −1166). The [replacement set](../src/landmarks/replacements.ts) uses building ID `b792319`. Only night intensity is read directly. City lights and fog supply seasonal colour.
 
-The local scratch overlay uses the real stage, shadows and weather with a Playwright response override for the building filter. Run `.venv/bin/python -B .local/ympyra/test.py day entry sunset late out in` from the project root when that local harness is present. Repeatable stage inputs at 1360 × 850 follow.
+After `npm run build`, run `node --test tests/ympyra-geometry.test.mjs`. Repeatable stage inputs at 1360 × 850 follow.
 
 | View | Eye XYZ | Aim XYZ | Vertical FOV | Hour, season, sky |
 | --- | --- | --- | --- | --- |

@@ -4,7 +4,7 @@ Local implementation and isolated GPU checks, 13 December 2026. The station requ
 
 ## Placing the train
 
-Import `createTrain` from [the module](../web/lahijuna/index.js) in the browser. Add its `group` to the scene and call `dispose()` on removal. Each detail level shares immutable geometry until its last user goes away. One generated 1024 × 512 sheet and one Phong material per train serve all five meshes. The four moving meshes each collect six leaves travelling in the same direction on one side.
+Import `createTrain` from [the module](../src/lahijuna/index.ts) in the browser. Add its `group` to the scene and call `dispose()` on removal. Each detail level shares immutable geometry until its last user goes away. One generated 1024 × 512 sheet and one Phong material per train serve all five meshes. The four moving meshes each collect six leaves travelling in the same direction on one side.
 
 ```js
 const train = createTrain({ line: 'I', destination: 'Lentoasema', number: 36, detail: 1 })

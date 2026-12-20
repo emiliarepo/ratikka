@@ -4,7 +4,7 @@ Local line 13 and 11 landmark study, 14 December 2026. The bridge entrances, fol
 
 ## Integration
 
-Use `createTripla()` and `replacedIds` from [index.js](../web/landmarks/tripla/index.js). Attach group once, drive update with night in [0,1], remove the group and dispose on unload. Call blocks(x,z,y) with the actual surface height. Keep the compiler's ground and deck queries. Filter the replaced IDs from both the ordinary building pass and generic occupancy, including any distant mesh pass. No deck or platform geometry is included.
+[CityView](../src/view/city.ts) passes `paths.pasila.rows` to [createTripla](../src/landmarks/tripla/index.ts) and shares the model with [Ground](../src/core/spatial.ts) for height-aware collision. The [replacement set](../src/landmarks/replacements.ts) excludes its generic buildings. Decks and platforms remain separate.
 
 - b873086 duplicates the wings of b873087. The latter's +23 m solid base would seal the rail corridor. Replace both. The measured hall roof is +54.8. The model uses a +30.05 underside and +31.94 entrance sills. The two office roofs at +78 are estimated from storeys because the west and east ranges end at +44 in the available mesh.
 - Replace b873090 and both b873089 and b873091. Their overlapping podium and tower ranges include walls down into Veturitie. Use the +43.4 terrace roof, +93 and +93.15 tower tops. The western skirt steps down away from the vehicle passage. The arcade sill is +32.3 even where the tracks fall below +30. The terrace needs a separate surface in the compiler.

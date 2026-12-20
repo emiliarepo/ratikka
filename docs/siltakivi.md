@@ -4,7 +4,7 @@ Refine the bridge and forecourt at H0664/H0665 without changing the route, walki
 
 ## Integration
 
-In [CityView](../web/view/city.js) pass the existing sky kit with `createPasilansilta(paths,weather)`. This one call site is outside the patch scope. The one-argument form still works for the isolated bridge fixture and renders dry. The slab uses the same Lambert lighting, shadows, fog and shared grain texture as the rest of the city. Wet tint approximates reflected sky. Snow settles more on footways than traffic lanes. The shader does not issue reflection passes. The three existing batches and walking query are preserved.
+In [CityView](../src/view/city.ts) pass the existing sky kit with `createPasilansilta(paths,weather)`. This one call site is outside the patch scope. The one-argument form still works for the isolated bridge fixture and renders dry. The slab uses the same Lambert lighting, shadows, fog and shared grain texture as the rest of the city. Wet tint approximates reflected sky. Snow settles more on footways than traffic lanes. The shader does not issue reflection passes. The three existing batches and walking query are preserved.
 
 ## Sources and dimensions
 

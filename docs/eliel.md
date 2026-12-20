@@ -1,6 +1,6 @@
 # Elielinaukio 5
 
-The west entrance to the [station yard](yard.md) runs beneath the hotel and offices at Elielinaukio 5. The station, trusses, columns, rail tops and platforms use a common coordinate frame with origin (−200, 0, −100) and yaw 0.052 radians. Elevations are N2000 metres. See [the integrated scene](../web/landmarks/terminus.js).
+The west entrance to the [station yard](yard.md) runs beneath the hotel and offices at Elielinaukio 5. The station, trusses, columns, rail tops and platforms use a common coordinate frame with origin (−200, 0, −100) and yaw 0.052 radians. Elevations are N2000 metres. See [the integrated scene](../src/landmarks/terminus.ts).
 
 ## Evidence
 

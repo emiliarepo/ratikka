@@ -1,6 +1,6 @@
 # Otaniemi campus on line 15
 
-Local implementation only. The owner asked for more than large red walls. Check that the tram-facing bays have visible reveals and stone sills, the brick courses remain visible near the doors, and the auditorium steps and library roof lights read from above. Keep the two open courts and all mapped approaches.
+[CityView](../src/view/city.ts) loads the campus with both line 15 directions present. The owner asked for more than large red walls. Check that the tram-facing bays have visible reveals and stone sills, the brick courses remain visible near the doors, and the auditorium steps and library roof lights read from above. Keep the two open courts and all mapped approaches.
 
 ## Sources and estimates
 

@@ -4,9 +4,9 @@ The station is modelled on all four sides including the railway approaches. Acce
 
 ## Integration
 
-[createAsema()](../web/landmarks/asema/index.js) returns a Three.js group, update(ctx) and dispose(). Attach once, pass decimal local simulation hours in ctx.hour and the sky's 0–1 night blend in ctx.night before rendering. Remove the group and dispose on teardown. The model generates its own geometry and materials. No station texture, font or network request is required.
+The [station layer](../src/landmarks/terminus.ts) creates [Asema](../src/landmarks/asema/index.ts) with the public hall setting. The clock reads local simulation hours and the lighting follows the night blend. The model generates its own geometry and materials. No station texture, font or network request is required.
 
-Use the exported replacedIds for both near and horizon buildings. Exclude RATU 324 from the survey loader at all distances. Preserve the compiler's ground and collision data. The terminal and administrative ranges use b739621. The four glazed wind lobbies, west to east, replace b873275 through b873278. Platform slabs, rail equipment and open-air platform vaults belong to the separate station works.
+The [replacement set](../src/landmarks/replacements.ts) excludes the generic buildings at street and horizon distances. The terminal and administrative ranges use b739621. The four glazed wind lobbies, west to east, replace b873275 through b873278. Platform slabs, rail equipment and open-air platform vaults belong to the separate station works.
 
 ## Survey and interpretation
 
@@ -23,7 +23,7 @@ Further visual checks used the [south portal](https://commons.wikimedia.org/wiki
 
 ## Local checks
 
-Use [qa/stage.py](../qa/stage.py) with these camera tuples after integrating the model. Positions and aims are game east, N2000 height and south, in metres. The scratch capture used Chromium on Metal, M1 Max, 1440 × 900.
+After `npm run build`, run `node --test tests/asema-geometry.test.mjs`. Use [qa/stage.py](../qa/stage.py) with these camera tuples. Positions and aims are game east, N2000 height and south, in metres. The scratch capture used Chromium on Metal, M1 Max, 1440 × 900.
 
 | View | Eye | Aim | Vertical FOV | Hour, season, weather |
 | --- | --- | --- | ---: | --- |

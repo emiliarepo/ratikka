@@ -1,12 +1,12 @@
 # Suomen Kansallisteatteri and the Aleksis Kivi memorial
 
-Local implementation and scratch GPU review, 13 December 2026. The request is to replace the photographic theatre with a distinctive model that reads from Rautatientori, the tram and street level. No release or main-branch integration is implied.
+Local implementation and scratch GPU review, 13 December 2026. The request is to replace the photographic theatre with a distinctive model that reads from Rautatientori, the tram and street level.
 
 ## Integration
 
-[The renderer](../web/landmarks/teatteri/index.js) exports `replacedIds=['b740009']` and `createTeatteri()`. Exclude this building at every LOD and omit RATU 310 from survey loading. Preserve ordinary building collision. Add the returned `group` to landmarks, pass sky context to `update(ctx)` each frame, remove the group and call `dispose()` on teardown.
+The [station layer](../src/landmarks/terminus.ts) creates [the theatre](../src/landmarks/teatteri/index.ts) alongside Asema. The [replacement set](../src/landmarks/replacements.ts) excludes `b740009` from generic drawing. After `npm run build`, run `node --test tests/teatteri-geometry.test.mjs`.
 
-Apply [teatteriSurface(p)](../web/landmarks/teatteri/ground.js) to the normal ground result after other local corrections. The helper shares the renderer's frame and tread heights and imports no graphics libraries. It blocks the monument's 4.07 × 4.86 m outer slab centred at x,z (−113.154, −201.727), yaw 0.054 radians about +Y. It also clips the handrails and doors and gives the three approaches a walkable landing. The ordinary surface at the monument centre is 2.629 m. Ground on the centreline rises from 2.277 m at local depth 6 m to 3.280 m at 1.5 m. The fitted treads rise from 2.55 to 3.95 m, then to 4.28 m outside the doors.
+[Ground](../src/core/spatial.ts) applies [teatteriSurface](../src/landmarks/teatteri/ground.ts) to ordinary ground. The helper shares the renderer's frame and tread heights and imports no graphics libraries. It blocks the monument's 4.07 × 4.86 m outer slab centred at x,z (−113.154, −201.727), yaw 0.054 radians about +Y. It also clips the handrails and doors and gives the three approaches a walkable landing. The ordinary surface at the monument centre is 2.629 m. Ground on the centreline rises from 2.277 m at local depth 6 m to 3.280 m at 1.5 m. The fitted treads rise from 2.55 to 3.95 m, then to 4.28 m outside the doors.
 
 ## Measured inputs and visual references
 
