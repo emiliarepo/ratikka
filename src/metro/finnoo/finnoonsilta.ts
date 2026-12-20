@@ -265,7 +265,7 @@ export function createFinnoonsilta(group:Group,west:West){
     const edge=gate+s*3
     const end=s<0?17.8+39*(plane-13.02)/84:69-(plane-95)
     box((edge+end)/2,V,plane,Math.abs(edge-end),roof,.15,s<0?dark:0xcecac1)
-    for(const d of [jamb,2.15,3])box(gate+s*d,V,plane,.075,roof,.12,dark)
+    for(const d of [jamb,2.15,3])box(gate+s*d,V,plane,.075,d===3?roof:2.5,.12,dark)
     const centre=gate+s*(3+jamb)/2
     glass.box(centre,V,plane,3-jamb,2.5,.025,0x8da3aa)
     for(const h of [.12,.97,1.05,1.52,2.45])

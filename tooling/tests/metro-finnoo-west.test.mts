@@ -739,7 +739,9 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
   const {plan:{world,local,low,high:V},meritie:{hall,long,A,B,run},finnoonsilta:c}=model
   for(const hz of [15,60])for(const direction of [0,1] as const)for(const north of [true,false]){
     await t.test([hz+' Hz',direction?'west':'east',north?'C':'B and A'].join(' '),t=>{
-      const ground=finnooGround(city),room=finnooWestRoom([stop],'light',ground)
+      const ground=finnooGround(city)
+      if(!city)ground.tiles.get('-69_9')!.h.fill(211)
+      const room=finnooWestRoom([stop],'light',ground)
       t.after(room.dispose)
       assert.deepEqual(room.points.map(p=>p.label),['A','B','C'])
       const journey=new MetroJourney(service,island.obstacles,undefined,new Map([[station.id,room.walk]]))
@@ -794,11 +796,13 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
         const {offset}=c.cars[0]
         const path:[number,number][]=[[22.7,11.5],[62,95.5],...c.rearPath(0),offset(0)]
         for(const [a,b] of path)go(world(a,V,b))
-        lift(c.C)
+        const C=room.points.find(p=>p.label==='C')!.y
+        if(!city)assert.ok(Math.abs(C-2.11)<.00001)
+        lift(C)
         const street=[offset(0),offset(c.depth+.6),c.lobby,c.door]
-        for(const [a,b] of street)go(world(a,c.C,b))
+        for(const [a,b] of street)go(world(a,C,b))
         go(c.path[1])
-        for(const [a,b] of street.reverse())go(world(a,c.C,b))
+        for(const [a,b] of street.reverse())go(world(a,C,b))
         lift(V)
         for(const [a,b] of path.reverse())go(world(a,V,b))
       }else{

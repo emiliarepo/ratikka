@@ -848,3 +848,12 @@ the CPU checks covered both lifts, both escalator banks and a return to the
 next M1 on a synthetic timetable. The unmapped platform kept its east screen
 closed. The previous temporary bake was lost. Client views, the actual
 terminal timetable and the packed plaza still need verification.
+
+### Finnoo local street checks
+
+The [Finnoo QA ride](metro-finnoo-access.md#local-street-checks-on-20-december-2026)
+keeps the V opening on the guide beside the extra rock recess. A, B and C
+open together after both approach tiles pass the fit checks. Chromium
+returned to M1 in both directions at 15 and 60 Hz from the closed archive
+threshold and from all three entrances with test terrain. The packed
+kiven92 streets still need the same checks. No public activation changed.
