@@ -1,3 +1,4 @@
+import type {PesHall} from './finnoo-kaitaa.js'
 import type {EspooHall} from './espoo.js'
 import type {Island} from './islands.js'
 
@@ -5,7 +6,7 @@ export type VaultStyle='island'|'narrow-barrel'|'twin-bore-rock'|'twin-bore-smoo
 export type CeilingStyle='island'|'narrow-batten'|'kurvi-ribbed'|'harbour-vault'|'grid'|'flat-baffle'
 export type PierStyle='island-kiosk'|'narrow-bench'|'harbour-drum'|'kurvi-enamel'|'wall-arch'|'grid-pier'|'blue-pier'
 export type ConcourseStyle='slatted-taupe'|'birch-retail'|'kompassi'|'modern-glass'
-export type FareZone='A'|'AB'|'B'
+export type FareZone='A'|'AB'|'B'|'C'
 
 export interface RockRibSpec {
   spacing:number
@@ -40,7 +41,7 @@ export interface StationProfile {
   vaultStyle:VaultStyle
   ceilingStyle:CeilingStyle
   pierStyle:PierStyle
-  island?:Island|EspooHall
+  island?:Island|EspooHall|PesHall
   rockRibs?:RockRibSpec
   signageBand:{color:number;accentStripe?:number}
   concourse:ConcourseSpec
@@ -60,13 +61,15 @@ const defaultConcourse:ConcourseSpec={
   hasCompass:false,
 }
 
-function espoo(id:string,island:EspooHall,tile:number,accent:number):StationProfile{
+function espoo(id:string,island:EspooHall|PesHall,tile:number,accent:number,zone:FareZone='B'):StationProfile{
   return {id,island,tile,accent,vault:0x212025,lining:0xe6e5e2,seat:0x37383b,ceiling:0x232327,trackPanel:0x17181b,
     vaultStyle:'island',ceilingStyle:'island',pierStyle:'island-kiosk',signageBand:{color:0xc93320},
-    concourse:{...defaultConcourse,zone:'B',wallTint:accent}}
+    concourse:{...defaultConcourse,zone,wallTint:accent}}
 }
 
 export const stationProfiles:Readonly<Record<string,StationProfile>>={
+  '2000107':espoo('2000107','finnoo',0xc6beb0,0x71bacc,'C'),
+  '2000108':espoo('2000108','kaitaa',0xc7c5c3,0x743875,'C'),
   '2000104':espoo('2000104','rings',0xb7b6b5,0x413782),
   '2000105':espoo('2000105','meadow',0xe8e5de,0x78ae50),
   '2000106':espoo('2000106','clouds',0xf3f2ee,0xdee0e1),
