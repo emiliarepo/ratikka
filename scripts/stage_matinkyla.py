@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 from . import city_release_v2 as v2
 from .compact_tiles import compact
+from . import fit_matinkyla_hertsi as hertsi
 
 ARCHIVE = '2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb'
 PRODUCER = 'd808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7'
@@ -28,7 +29,7 @@ def pack_tile(data, key):
     return compact(data)
 
 
-def stage(local, supplement, output):
+def stage(local, supplement, output, *, fit_hertsi=False):
     city, archive = local / 'matin40', local / 'geometry20'
     for source in (city, archive):
         v2.require(not output.resolve().is_relative_to(source.resolve()), 'Output inside input')
@@ -67,8 +68,11 @@ def stage(local, supplement, output):
             put('city/' + name, (city / name).read_bytes())
         for key in sorted(cells):
             name = f'tiles/{key}.rc'
-            put('city/' + name, pack_tile((city / name).read_bytes(), key))
-        finish(root, hashes)
+            data = pack_tile((city / name).read_bytes(), key)
+            if fit_hertsi and key == hertsi.TILE:
+                data = hertsi.fit(data, read(name))
+            put('city/' + name, data)
+        finish(root, hashes, fit_hertsi=fit_hertsi)
         root.rename(output)
 
 
@@ -132,7 +136,7 @@ def verify(root, digest):
         v2.require(v2.sha((root / name).read_bytes()) == expected, 'Changed candidate file ' + name)
 
 
-def finish(root, hashes):
+def finish(root, hashes, *, fit_hertsi=False):
     archive = (root / 'trunk/release.json').read_bytes()
     v2.require(v2.sha(archive) == ARCHIVE, 'Changed archive')
     index = v2.strict(archive)
@@ -140,6 +144,8 @@ def finish(root, hashes):
         v2.require(hashes['trunk/' + name] == index[name], 'Changed archived file ' + name)
     report = {'schema': 'ratikka:matinkyla-offline:v1', 'notDeployable': True,
               'sourceManifestSha256': TERRAIN, 'files': hashes, **inspect(root)}
+    if fit_hertsi:
+        report['hertsiOpenings'] = True
     raw = v2.canonical(report)
     (root / 'candidate.json').write_bytes(raw)
     verify(root, v2.sha(raw))
@@ -151,5 +157,6 @@ if __name__ == '__main__':
     parser.add_argument('local', type=Path)
     parser.add_argument('supplement', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--fit-hertsi', action='store_true', help='restore archived A/B openings before hashing')
     args = parser.parse_args()
-    stage(args.local, args.supplement, args.output)
+    stage(args.local, args.supplement, args.output, fit_hertsi=args.fit_hertsi)
