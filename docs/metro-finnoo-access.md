@@ -33,6 +33,27 @@ Dates below are capture dates from the [operator album](https://www.flickr.com/p
 
 ## Local vestibule check
 
-The [west vestibule](../src/metro/finnoo/west.ts) covers M to V only. The 6.4 m rise, 14.4 m run and two through cars are estimates. The long Meritie descent and the Finnoonsilta lifts are separate links. The default island remains closed.
+The [west vestibule](../src/metro/finnoo/west.ts) connects M and V to the [Meritie halls](../src/metro/finnoo/meritie.ts). The 6.4 m rise, 14.4 m run and two through cars are estimates. The south side of V now opens to Meritie. Finnoonsilta C remains separate. The default island remains closed.
 
 After building, run `node --test tests/metro-finnoo-*.test.mjs`. For an isolated WebGL inspection, pass `openFinnooWest: true` to the Finnoo PES interior and attach the vestibule group to the same scene. Use a 70° vertical field of view, 800 × 450 and the plan's world coordinates with heights relative to M. Look from (−4, 1.63, −3) to (9, 2.4, −3) through the screen and from (2, 1.63, −2.95) to (15, 6, −3) up the escalators. Check the right wall for depth ties. Reverse from (22, 8, −3) towards (12, 4, −3). Face the lift lobby from (12, 1.65, 2.8) towards (18, 1.65, 2.8).
+
+## Local Meritie check
+
+The 1 October 2026 HSL map above sets the order of the transfers. Reproduce the horizontal fit with `python -m compiler.metro_finnoo_access .local/sources/extent/osm/Helsinki.osm.pbf /tmp/kivenlahti21.json`. The two long escalator traces on ways 1107365163 and 1107365164 give a centreline run of about 66 m. The November 2022 view down the bank shows a middle lane between them. The inclined car follows way 1107365165. Compare the lower landing with the July 2026 Metro arrow view.
+
+The B entrance at (−13148.41, 1954.32) faces the lower plaza. A at (−13175.42, 1940.04) opens onto the raised approach. The two local escalators follow ways 1563523062 and 1563523063. Both glazed through cars stop at B and A. They sit beside the bank near nodes 14231558758 and 14231558759. The model uses a 34.5 m rise between V and B and an estimated 5.6 m between B and A. The resulting 5.2 m and 10.8 m levels need N2000 confirmation. The corridor bends, car dimensions, door sides and canopy lengths remain estimates.
+
+The focused tests walk through the west screen to both canopies and back at 15 and 60 Hz. Repeat each journey on lifts alone. Check that the closed landing doors stop a walker before calling the car. These tests end at the local approaches. They do not establish terrain continuity, train access or the C transfer.
+
+Use the same camera as above. Pass the first and third coordinates to the indicated frame, and add the second coordinate to the M height.
+
+| Frame | Eye | Target | Check |
+| --- | --- | --- | --- |
+| `plan.world` | 22.4, 8, −2 | 22.4, 8, −17 | Turn off V, destination board and floor seam |
+| `meritie.long.world` | −3, 8, 4.5 | 1, 8, 4.5 | Inclined car header and clear sill |
+| `meritie.long.world` | 60, 39, 0 | 30, 24, 0 | Return view down the shaft and ceiling grid |
+| `meritie.hall.world` | −5, 42.5, 5 | 11, 43, 7 | B lift pair left of A escalators |
+| `meritie.hall.world` | 4, 42.5, 6 | 0, 43, 0 | WC wall and lower street doors |
+| `meritie.hall.world` | 21, 48.13, 8 | 29, 48.13, 8.8 | Clock, upper glazing and canopy |
+
+For the software WebGL check, freeze the escalators at one second and shift both eye and target 0.1 mm along the first axis. Compare the two frames for solid patches that change colour. The first pass exposed a depth tie above the inclined lift. The revised header clears the lift casing. Fine tile joints and step edges still alias at distance. The isolated scene omits the surrounding plaza and uses simplified glazing.

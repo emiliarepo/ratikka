@@ -1,0 +1,116 @@
+import {Group} from 'three'
+import {inclinedLift,inclineCarEnd} from '../access/inclined-lift.js'
+import {orientedLift} from '../access/lift-car.js'
+import type {StationContact} from '../access/walk-surface.js'
+import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
+import type {Point} from '../stations/frame.js'
+import {insideFloor,type HallFloor} from '../west/contact.js'
+import {finishMeritie} from './meritie-view.js'
+import type {finnooWestPlan} from './west.js'
+
+type West=ReturnType<typeof finnooWestPlan>
+type Pair=[number,number]
+
+function axis([x,z]:Pair,a:number,b:number){
+  const length=Math.hypot(a,b),dx=a/length,dz=b/length
+  const world=(u:number,y:number,v:number):Point=>[x+dx*u-dz*v,y,z+dz*u+dx*v]
+  const local=(X:number,Z:number):Pair=>[(X-x)*dx+(Z-z)*dz,(Z-z)*dx-(X-x)*dz]
+  return {world,local,dx,dz}
+}
+
+// OSM 1107365163/64 and 1563523062/63, projected by compiler.metro_finnoo_access.
+// The long bank starts midway between the two outer traces. The local axis
+// starts at B and follows the facade towards A. Only the long rise is published.
+export function meritiePlan(west:West){
+  const long=axis([-13062.57055,1896.8481],-55.165,36.453)
+  const hall=axis([-13148.4135,1954.3186],-27.0094,-5.28)
+  const V=west.high,B=V+34.5,A=B+5.6
+  const run=66.12,foot=6.35,head=19.12,centre=9.35
+  const lift=4.5,cars=[4.45,6.62],depth=1.1,shaft=12.7
+  function endAt(u:number,v:number,frame:Pick<West,'local'>):Pair{
+    const [x,,z]=long.world(u,0,v)
+    const [a,b]=frame.local(x,z)
+    return [a,b]
+  }
+  const passage:HallFloor={y:V,open:[0,4],plan:[
+    [20,-west.wall],[west.end,-west.wall],[west.end,-14],[28,-20],
+    endAt(0,5.7,west),endAt(0,-3.1,west),[24,-31],[20,-17],
+  ]}
+  const lower:HallFloor={y:B,open:[0,4,6,9],plan:[
+    endAt(run,-3.1,hall),endAt(run,5.7,hall),[-5,17.2],[foot,17.2],[foot,11.15],
+    [foot,7.55],[shaft-depth,7.55],[shaft-depth,3.35],[shaft-depth,0],
+    [2.4,0],[-2.4,0],[-10,0],
+  ]}
+  const upper:HallFloor={y:A,open:[0,2,6],plan:[
+    [shaft+depth,3.35],[shaft+depth,7.55],[head,7.55],[head,11.15],
+    [head,17.2],[29.25,17.2],[29.25,11.22],[29.25,6.42],[29.25,0],[shaft+depth,0],
+  ]}
+  const approaches:HallFloor[]=[
+    {y:B,open:[0],plan:[[-2.4,0],[2.4,0],[5,-.5],[5,-5],[-5,-5],[-5,-.5]]},
+    {y:A,open:[0],plan:[[29.25,11.22],[29.25,6.42],[39.25,6.42],[39.25,11.22]]},
+  ]
+  const flights=[
+    {axis:long,start:0,run,low:V,rise:B-V,lanes:[-1.8,0,1.8]},
+    {axis:hall,start:foot,run:head-foot,low:B,rise:A-B,lanes:[centre-.9,centre+.9]},
+  ]
+  return {long,hall,V,B,A,run,foot,head,centre,lift,cars,depth,shaft,passage,lower,upper,approaches,flights}
+}
+export type Meritie=ReturnType<typeof meritiePlan>
+
+export function createMeritie(group:Group,west:West,quality:'light'|'high'){
+  const plan=meritiePlan(west)
+  const {long,hall,V,B,A,run,lift,cars,depth,shaft,passage,lower,upper,approaches,flights}=plan
+  const incline=inclinedLift({toe:long.world(inclineCarEnd,V,lift),head:long.world(run-inclineCarEnd,B,lift),
+    first:1,glazedDoors:true,name:'Finnoo · Meritie',hint:'V / B',upper:'B · Meritie',lower:'V · Metro'}).create()
+  group.add(incline.group)
+  const lifts=cars.map((v,i)=>{
+    const [x,,z]=hall.world(shaft,0,v)
+    const car=orientedLift({cx:0,cz:0,width:.97,depth,door:.66,levels:[A,B],upperSide:1,
+      travel:6,glazed:true,atBottom:true,name:'Meritie A–B '+(i+1),cab:'Meritie '+(i+1),
+      hint:'Meritie · A / B',destinations:['A · Meritie','B · Metro']},[x,z],[hall.dx,hall.dz])
+    group.add(car.group)
+    return car
+  })
+  const banks=flights.map(({axis,start,run,rise,low,lanes})=>{
+    const bank=createEscalator({run,rise,width:1.8*lanes.length,lanes:lanes.length,skirt:'metal',quality})
+    bank.group.position.set(...axis.world(start,low,lanes[0]+.9))
+    bank.group.rotation.y=Math.atan2(-axis.dz,axis.dx)
+    group.add(bank.group)
+    return bank
+  })
+  const finish=finishMeritie(group,west,plan)
+  function belt(x:number,z:number){
+    for(const {axis,start,run,rise,low,lanes} of flights){
+      const [u,v]=axis.local(x,z),d=u-start
+      if(d<0||d>run)continue
+      const lane=lanes.findIndex(c=>Math.abs(c-v)<.39)
+      if(lane<0)continue
+      const speed=(lane===0?-1:1)*escalatorSpeed(run,rise)
+      return {y:low+escalatorHeight(d,run,rise),x:axis.dx*speed,z:axis.dz*speed}
+    }
+  }
+  const floor:StationContact['floor']=(p,x,z)=>{
+    const car=incline.contact.floor(p,x,z)
+    if(car!==undefined)return car
+    const step=belt(x,z)
+    if(step&&Math.abs(step.y-p[1])<.24)return step.y
+    const [u,v]=hall.local(x,z)
+    if(Math.abs(p[1]-B)<.24&&Math.abs(v)<.26&&Math.abs(u)>1.08&&Math.abs(u)<2.65)return
+    if(Math.abs(p[1]-A)<.24&&Math.abs(u-29.25)<.26&&Math.abs(v-8.82)>1.08&&Math.abs(v-8.82)<2.65)return
+    for(const deck of approaches){
+      if(Math.abs(p[1]-deck.y)<.24&&insideFloor(deck,u,v))return deck.y
+    }
+    if(Math.abs(p[1]-B)<.24&&insideFloor(lower,u,v))return B
+    if(Math.abs(p[1]-A)<.24&&insideFloor(upper,u,v))return A
+    const [a,b]=west.local(x,z)
+    if(Math.abs(p[1]-V)<.24&&insideFloor(passage,a,b))return V
+  }
+  return {plan,lifts,incline,floor,carry([x,y,z]:Point){
+    const step=belt(x,z)
+    if(step&&Math.abs(step.y-y)<.24)return {x:step.x,z:step.z}
+  },update(seconds:number){for(const bank of banks)bank.update(seconds)},dispose(){
+    incline.dispose()
+    for(const bank of banks)bank.dispose()
+    finish()
+  }}
+}
