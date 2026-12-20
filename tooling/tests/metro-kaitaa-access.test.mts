@@ -77,12 +77,16 @@ for(const hz of [15,60])test('Kaitaa A and both boarding sides at '+hz+' Hz',()=
     const v=up?1.75:-.05
     walk(up?-.4:27,v)
     walk(up?.01:26.49,v)
-    for(let i=0;i<80*hz;i++){
+    let steepest=0
+    for(let i=0;i<90*hz;i++){
       const drift=advanceWalkSupport(contact,p,1/hz)
       if(!drift)break
       assert.equal(drift.x>0,up)
+      const y=p.y
       move(p.x+drift.x/hz,p.z+drift.z/hz)
+      steepest=Math.max(steepest,Math.atan2(Math.abs(p.y-y)*hz,Math.hypot(drift.x,drift.z))*180/Math.PI)
     }
+    assert.ok(Math.abs(steepest-30)<.1,`Kaitaa incline ${steepest}°`)
     assert.equal(p.y,up?hall:platform)
     walk(up?30:-5.33,v)
   }
