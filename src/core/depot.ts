@@ -86,7 +86,7 @@ export interface DisplaySample {
  *   (or past the final passenger stop on a connector loop such as Kuusitie).
  */
 export function displayService(
-  route: Pick<Route, 'key' | 'line' | 'destination' | 'destinationSV' | 'stops' | 'serviceCount'>,
+  route: Pick<Route, 'vehicle' | 'key' | 'line' | 'destination' | 'destinationSV' | 'stops' | 'serviceCount'>,
   run?: Partial<Pick<DutyRun, 'next' | 'arrive' | 'depart'>> | null,
   sample?: DisplaySample | null
 ): ServiceDisplay {
@@ -100,7 +100,7 @@ export function displayService(
   }
 
   // Only scheduled duties with no onward trip (run.arrive present and !run.next) run to the depot.
-  const terminating = !!run && Array.isArray(run.arrive) && !run.next
+  const terminating = route.vehicle !== 'sm5' && !!run && Array.isArray(run.arrive) && !run.next
   if (!terminating) {
     return {line: baseLine, destination: baseDest, destinationSV: baseSV, phase: 'service'}
   }

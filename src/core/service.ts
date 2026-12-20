@@ -230,6 +230,15 @@ export class RunningChart {
         return
       }
       const dwell=end===count-1?38:14
+      if(this.route.vehicle==='sm5'){
+        // HSL often gives the same minute for arrival and departure.
+        // Leave time for boarding at Pasila and keep the published departure.
+        const goal=end===count-1?trip.arrivals[end]:Math.min(trip.arrivals[end],trip.departures[end]-dwell)
+        const at=Math.max(depart[j]+leg.minimum,goal)
+        arrive.push(at)
+        depart.push(Math.max(at+dwell,trip.departures[end]))
+        return
+      }
       const goal=trip.arrivals[end]-(end===count-1?0:6)
       const t=Math.max(depart[j]+leg.minimum,Math.min(goal,depart[j]+leg.minimum*1.5))
       arrive.push(t)

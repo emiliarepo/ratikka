@@ -1,4 +1,5 @@
 import {BoxGeometry,Color,InstancedMesh,Matrix4,BufferAttribute,DataTexture,RepeatWrapping,LinearMipmapLinearFilter,ShapeUtils,Vector2,type Group,type Mesh,type BufferGeometry,type MeshLambertMaterial,type Sphere} from 'three'
+import {shelter,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 
@@ -8,7 +9,7 @@ type Portal={z:number,y:number,posts:number[],tracks:number[]}
 type Axis=[x:number,z:number][]
 type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
-type Island={points:Point[],ids:string[]}
+type Island={points:Point[],ids:string[],canopy?:Canopy,seams?:number[]}
 type RataData={lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
 type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,next:number}
 type Tie=[x:number,y:number,z:number,yaw:number,depot:boolean|undefined]
@@ -40,7 +41,11 @@ function deck(value:unknown):value is Span{
     (value.piers===undefined||rows(value.piers,pier))
 }
 function island(value:unknown):value is Island{
-  return record(value)&&rows(value.points,point,4)&&rows(value.ids,(id):id is string=>typeof id==='string',1)
+  if(!record(value))return false
+  const roof=value.canopy
+  if(roof!==undefined&&!(record(roof)&&typeof roof.id==='string'&&typeof roof.name==='string'&&
+    finite(roof.width)&&roof.width>0&&rows(roof.axis,point,2)&&roof.axis.length===2&&length(roof.axis[0],roof.axis[1])>10))return false
+  return (value.seams===undefined||numbers(value.seams))&&rows(value.points,point,4)&&rows(value.ids,(id):id is string=>typeof id==='string',1)
 }
 function rataData(value:unknown):value is RataData{
   return record(value)&&rows(value.lines,line)&&rows(value.points,turnout)&&rows(value.portals,mast)&&
@@ -258,19 +263,23 @@ function crossing(axis:Point[],m:Batch){
   }
 }
 
-function platform({points,ids}:Island,m:Batch){
+function platform({points,ids,seams}:Island,m:Batch){
   const rim=points.slice(0,-1)
+  const east=rim.map(p=>p[0]),south=rim.map(p=>p[2])
+  const x0=Math.min(...east),x1=Math.max(...east),z0=Math.min(...south),z1=Math.max(...south)
   const faces=ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
   const k=m.p.length/3
   for(const a of rim)m.vertex(a,0xb4afa4)
   for(const [a,b,c] of faces)m.i.push(k+a,k+c,k+b)
   for(let i=1;i<points.length;i++){
+    if(seams?.includes(i-1))continue
     const a=points[i-1],b=points[i]
     m.quad(a,b,lift(b,-1.15),lift(a,-1.15),0x75736e)
     m.beam(a,b,.19,.04,0xe2c069)
   }
   // Sample the rendered triangles including the graded north ends.
   return (x:number,z:number,y:number)=>{
+    if(x<x0||x>x1||z<z0||z>z1)return null
     for(const [i,j,k] of faces){
       const a=rim[i],b=rim[j],c=rim[k]
       const dx=x-a[0],dz=z-a[2],u=b[0]-a[0],v=b[2]-a[2],r=c[0]-a[0],s=c[2]-a[2]
@@ -311,11 +320,22 @@ export function createRata(paths:unknown,stream=false){
   }
   const station=new Batch(),bridge=new Batch()
   const islands=data.islands.map(island=>platform(island,station))
+  function level(x:number,z:number,y:number){
+    for(const sample of islands){
+      const hit=sample(x,z,y)
+      if(hit)return hit.y
+    }
+    throw Error('Station fixture outside platform')
+  }
+  const barriers=data.islands.flatMap(i=>i.canopy?[shelter(i.canopy,root,station,level)]:[])
   const walk=crossing(data.footbridge,bridge)
   function surface(x:number,z:number,y:number){
-    if(z< -3200&&z> -3480&&x> -820&&x< -620)for(const sample of islands){
+    for(const sample of islands){
       const hit=sample(x,z,y)
-      if(hit)return hit
+      if(hit){
+        hit.blocked=barriers.some(blocks=>blocks(x,z))
+        return hit
+      }
     }
     return walk(x,z,y)
   }

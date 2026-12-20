@@ -93,6 +93,8 @@ kbd{font:570 14px/1.1 var(--title);text-align:center;display:inline-flex;align-i
 .coach{position:relative;display:grid;gap:6px;padding:12px 10px;background:var(--raised);border:2px solid var(--faint);border-radius:12px}
 .coach:last-child{border-radius:12px 12px 50px 50px;padding-bottom:24px}
 .coach .row{display:grid;grid-template-columns:1fr 1fr .87fr 1fr 1fr;gap:5px}
+.seatplan.sm5{width:min(100%,316px)}
+.sm5 .coach .row{grid-template-columns:repeat(3,1fr) .68fr 1fr 1fr}
 .seat{height:36px;border-radius:7px;background:var(--surface);color:var(--ink);border-bottom:4px solid #99b4ac;font:600 16px/1 var(--title)}
 .seat.rev{border-bottom:0;border-top:4px solid #99b4ac}
 .seat:hover,.seat[aria-pressed=true]{background:var(--action);color:var(--on-action);border-color:#153335}

@@ -65,7 +65,7 @@ export function journey(g:Session){
     }
   }else if(board){
     const boardShown=board.parked?null:displayService(g.routes[board.key],board.run,board)
-    detail=board.parked?'Your tram · '+(g.parked?.number??g.number):boardShown!.line+' · '+boardShown!.destination
+    detail=board.parked?(board.stock==='sm5'?'Your train · ':'Your tram · ')+(g.parked?.number??g.number):boardShown!.line+' · '+boardShown!.destination
   }else if(near&&nearby&&near.stop.code){
     const arr=g.table.nextAt(near.stop.code,g.clock,1,near.key)[0]
     if(arr)detail=arr.line+' '+arr.destination+' · '+clock(arr.departure)

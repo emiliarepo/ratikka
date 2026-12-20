@@ -3,7 +3,7 @@
 import {shortPlatforms} from './compact.js'
 import {assignRestaurants} from './restaurant.js'
 import {protectStarts} from './start_slots.js'
-import {Route,angle,mix,smooth} from './route.js'
+import {Route,angle,mix,smooth,berth} from './route.js'
 import {Timetable} from './service.js'
 
 import type {Point,Routes} from './route.js'
@@ -312,7 +312,7 @@ function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>,v
   // Only release a visit once its incoming departure is final, including
   // the first leg after a paired terminal visit.
   function enqueue(run: DutyRun,i: number){
-    const code=table.routes[run.key].stops[i].code??''
+    const route=table.routes[run.key],code=berth(route,route.stops[i])
     const next=i===run.arrive.length-1?run.next:undefined
     let at=run.arrive[i]
     if(i)at=Math.max(at,run.depart[i-1]+table.charts[run.key].legs[i-1].minimum)
@@ -391,7 +391,8 @@ export class DutyTable extends Timetable{
     this.turns=turns
     for(let day=0;day<7;day++){
       const lines=new Map<string,string|undefined>(),shared=new Set<string>(),visits=new Map<string,number>()
-      for(const route of Object.values(routes))if(this.runs[route.key][day].length)for(const {code} of route.stops){
+      for(const route of Object.values(routes))if(this.runs[route.key][day].length)for(const stop of route.stops){
+        const code=berth(route,stop)
         if(!code)continue
         visits.set(code,(visits.get(code)??0)+1)
         if(lines.has(code)&&lines.get(code)!==route.line)shared.add(code)

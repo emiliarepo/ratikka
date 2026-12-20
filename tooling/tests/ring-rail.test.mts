@@ -1,3 +1,4 @@
+import * as sm5 from '../web/lahijuna/interior.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
@@ -5,6 +6,7 @@ import {gunzipSync} from 'node:zlib'
 import {Route,routesFrom,type Point} from '../web/core/route.js'
 import {DutyTable,surfaceRoutes} from '../web/core/duties.js'
 import {isSessionSave,Session} from '../web/core/session.js'
+import {displayService} from '../web/core/depot.js'
 import {Cab} from '../web/core/drive.js'
 import {drive} from '../web/core/separation.js'
 import {portals,entrance} from '../web/lahijuna/interior.js'
@@ -65,11 +67,60 @@ test('local city resolves both legs of each train without a crossover',t=>{
   const table=new DutyTable(routes,read('timetable'),paths.turns)
   for(const key of ['I-0','P-0','I-1','P-1']){
     const run=table.next(key,0,28800)[0].run
-    assert.equal(run.arrive[1],run.trip.arrivals[1])
+    for(let i=1;i<run.arrive.length;i++){
+      assert(run.depart[i]>=run.trip.departures[i])
+      assert(run.arrive[i]>=run.depart[i-1]+table.charts[key].legs[i-1].minimum-.001)
+      if(i<run.arrive.length-1)assert(run.depart[i]-run.arrive[i]>=14)
+    }
+    assert(run.arrive.at(-1)!>=run.trip.arrivals.at(-1)!)
     assert.equal(table.turns[key],undefined)
+    assert.equal(displayService(routes[key],run).line,key[0])
     const session=new Session(routes,table)
     session.start({mode:'ride',key,time:run.start-10})
     assert.equal(session.stock,'sm5')
     assert.equal(session.train.doorSide,routes[key].stops[0].side)
   }
+})
+
+test('Sm5 steps, offset aisle and door access stay aligned through all four sections',()=>{
+  for(const {z,side} of sm5.doors){
+    assert.equal(sm5.floorAt(z),.6)
+    const p=sm5.aisle(z),v={x:0,z:0}
+    for(let i=0;i<60;i++)sm5.stride(p,v,{right:side},1/60)
+    assert.equal(p.x,1.27*side)
+    for(let i=0;i<120;i++)sm5.stride(p,v,{forward:1},1/60)
+    assert(p.z<z-.5)
+    assert(Math.abs(p.x-sm5.lane)<.11)
+  }
+  for(const z of [-32,-17.55,0,17.55,32])assert(Math.abs(sm5.floorAt(z)-1.12)<.001)
+  for(const hz of [15,60]){
+    const p=sm5.aisle(33),v={x:0,z:0}
+    for(let i=0;i<32*hz;i++){
+      sm5.stride(p,v,{forward:1},1/hz)
+      assert.equal(p.x,sm5.lane)
+      assert(sm5.seats.every(s=>Math.abs(p.x-s.x)>.48))
+    }
+    assert.equal(p.z,-33)
+  }
+  for(const s of sm5.seats){
+    assert(sm5.doorCentres.every(z=>Math.abs(s.z-z)>1))
+    assert(Math.abs(sm5.floorAt(s.z)-sm5.floorAt(s.z-.22*s.facing))<.001)
+  }
+})
+
+test('opposing trains at Käpylä keep independent H0072 platform times',()=>{
+  const journey=(key:string,platform:string,other:string)=>{
+    const reverse=key==='P-1'
+    const a={s:42,side:-1 as const,code:reverse?'H0072':other,platform}
+    const b={s:3042,side:-1 as const,code:reverse?other:'H0072',platform}
+    return new Route(key,{vehicle:'sm5',line:key[0],first:42,last:3042,length:3084,
+      points:Array.from({length:1543},(_,i):Point=>[0,0,-2*i]),speed:Array(1543).fill(120),stops:[a,b]})
+  }
+  const trip=(id:string,t:number)=>({date:week,trip_id:id,arrivals:[t,t+240],departures:[t,t+240]})
+  const timetable=new DutyTable({'I-0':journey('I-0','3','H0086'),'P-1':journey('P-1','4','H0085')},
+    {week,routes:{'I-0':[trip('i',28800)],'P-1':[trip('p',29040)]}},{})
+  const inbound=timetable.next('I-0',0,28790)[0].run
+  assert.equal(inbound.arrive[1],29040)
+  assert.equal(inbound.layover,undefined)
+  assert.equal(timetable.next('P-1',0,28790)[0].run.start,29040)
 })

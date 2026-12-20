@@ -151,7 +151,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
       const valmet = requested === 'valmet', pub = requested === 'sparakoff';
       const short = requested === 'x34';
-      const next = short || valmet || pub ? requested : 'x54';
+      const next = requested;
       if (next !== stock) {
         stock = next;
         // A different door position is not a door event. Let audible tails decay.

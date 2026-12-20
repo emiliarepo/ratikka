@@ -49,20 +49,34 @@ def test_packed_corridor():
     if 'I-0' not in paths['routes']:
         pytest.skip('This city has no Ring Rail overlay')
     islands = [sh.Polygon(np.array(i['points'])[:, ::2]) for i in paths['rata']['islands']]
+    if len(paths['routes']['I-0']['stops']) == 3:
+        halves = [i for i in paths['rata']['islands'] if 'seams' in i]
+        assert len(halves) == 2 and all(i['seams'] for i in halves)
+        deck = sh.union_all([sh.Polygon(np.array(i['points'])[:, ::2]) for i in halves])
+        assert len(deck.interiors) == 2
+        canopy, = [i['canopy'] for i in halves if 'canopy' in i]
+        assert canopy['id'] == 'w1555932130'
+        assert canopy['width'] == pytest.approx(6.29, abs=.01)
+        assert sh.LineString(np.array(canopy['axis'])[:, ::2]).length == pytest.approx(90.94, abs=.01)
     for key, tracks in {'I-0': ['1', '2'], 'I-1': ['10', '18'],
                         'P-0': ['17', '11'], 'P-1': ['1', '2']}.items():
         route = paths['routes'][key]
+        if len(route['stops']) == 3:
+            extra = {'I-0': '3', 'I-1': '3', 'P-0': '4', 'P-1': '4'}[key]
+            tracks.insert(0 if key.endswith('1') else 2, extra)
         assert [s['platform'] for s in route['stops']] == tracks
         assert route['first'] >= 41.99 and route['length']-route['last'] >= 41.99
         points = np.array(route['points'])
         assert np.max(abs(np.diff(points[:, 1]))) < .04
         axis = sh.LineString(points[:, ::2])
-        stop = next(s for s in route['stops'] if s['name'] == 'Pasila')
-        for door in [-27.55, -12.45, -4.95, 4.95, 12.45, 27.55]:
-            s = stop['s']-door
-            p = axis.interpolate(s)
-            dx, dz = np.subtract(axis.interpolate(s+1).coords[0], p.coords[0])
-            outward = np.array([-dz, dx])*stop['side']
-            landing = sh.Point(p.coords[0]+outward*2.39)
-            island, = [i for i in islands if i.contains(landing)]
-            assert p.distance(island) == pytest.approx(1.8, abs=.02)
+        for stop in route['stops']:
+            if stop['name'] == 'Helsinki':
+                continue
+            for door in [-27.55, -12.45, -4.95, 4.95, 12.45, 27.55]:
+                s = stop['s']-door
+                p = axis.interpolate(s)
+                dx, dz = np.subtract(axis.interpolate(s+1).coords[0], p.coords[0])
+                outward = np.array([-dz, dx])*stop['side']
+                landing = sh.Point(p.coords[0]+outward*2.39)
+                island, = [i for i in islands if i.contains(landing)]
+                assert p.distance(island) == pytest.approx(1.8, abs=.02)

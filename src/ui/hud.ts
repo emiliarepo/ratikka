@@ -157,7 +157,8 @@ export class HUD{
     write('label-transfer',j.transfer)
     get('hot-transfer').dataset.do=lift?'station-lift':'transfer'
     if(lift?.alternate)write('label-lift-alternate',lift.alternate.label)
-    write('label-wait',m?'Wait for train':'Wait for tram')
+    const railway='near' in j&&j.near&&g.routes[j.near.key].vehicle==='sm5'
+    write('label-wait',m||railway?'Wait for train':'Wait for tram')
     write('label-return',m?m.canChangeCab?'Leave cab':'Turn back':'Return trip')
     write('label-rate',rateValue+'×')
     write('label-board',boarding?'Board · '+boarding.distance:'Board')

@@ -35,19 +35,20 @@ const services: [track: number,line: string,destination: string,number: number][
   [2,'K','Kerava',60],[5,'I','Lentoasema',36],[7,'R','Riihimäki',59],
   [10,'P','Lentoasema',79],[13,'E','Kauklahti',11],[15,'U','Kirkkonummi',51],[18,'A','Leppävaara',63]
 ]
-export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,openPublicHall=false): ReturnType<typeof centralStation>{
+export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,openPublicHall=false,ring=false): ReturnType<typeof centralStation>{
   const front=createEliel(data?.supports||[])
   return centralStation(mobile,[createAsema(openPublicHall),createTeatteri(),front],
-    group=>createPlatforms(group,data,quality,front))
+    group=>createPlatforms(group,data,quality,front,ring))
 }
 
-function createPlatforms(group: Group,data: TerminusData | null | undefined,quality: number,front: ReturnType<typeof createEliel>){
+function createPlatforms(group: Group,data: TerminusData | null | undefined,quality: number,front: ReturnType<typeof createEliel>,ring:boolean){
   const yard=data?createYard(data):null,roof=createLaiturikatos()
   const bus=createBussikatos(),stock: {sm5: ReturnType<typeof createTrain>; pad: RailPad}[]=[]
   const models: Model[]=[bus,roof]
   if(data&&yard){
     models.push(yard)
     for(const [index,line,destination,number] of services){
+      if(ring&&[2,5,10,18].includes(index))continue
       const pad=data.pads[index-1],sm5=createTrain({line,destination,number,detail:quality>0?1:0})
       yard.group.add(sm5.group)
       sm5.group.position.set(pad.x,pad.y,pad.z)
@@ -57,7 +58,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,qual
   }
   for(const item of models){item.group.visible=false;group.add(item.group)}
   const wires=data&&yard?traction(yard.group,data):null
-  const boards=data&&yard?createRaide(data,stock):null
+  const boards=data&&yard?createRaide(data,stock,ring):null
   if(boards&&yard)yard.group.add(boards.group)
   const posts=[...roof.columns,...wires?.bases||[],...boards?.posts||[]]
   const travellers=yard?createTravellers({stock,surface,blocks},data):null

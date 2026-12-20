@@ -159,3 +159,30 @@ The output records both source hashes. Preserve null speed limits for review.
 Stop distances are ordered projections of HSL coordinates. Some reference
 points lie at the buffers or across the yard. Fit the train to the platform
 before using these distances for boarding.
+
+### Ring Rail north of Pasila
+
+The optional local branch overlay uses the Helsinki 1 m municipal terrain
+mosaic `extent/helsinki/raw/terrain.tif` (SHA-256
+`c49f7e066a5b8a97b9bc1154c1feac72551b3a47def767d4cda03c3dfd490a13`).
+Sample the I and P paths every 20 m from Pasila in EPSG:3879. Read N2000
+ground levels, bridge over the upper street returns and add 0.36 m to
+estimate rail heads. The [control points](../compiler/ring_north.py) join
+the earlier profile at local z = −3480 m. OSM ways 479861045 and 724036616
+give the sides of Ilmala's island. Käpylä uses 26504264 and 479891318.
+© OpenStreetMap contributors, ODbL.
+
+The [Ilmala platform](https://pupupukaya.sblo.jp/s/article/190406551.html)
+and [oblique approach](https://commons.wikimedia.org/wiki/Category:Ilmala_railway_station)
+show the dark canopy, glass windscreens, adjacent bridge and signs.
+[Käpylä](https://mediani.fi/product/asemamainonta-kapylan-rautatieasema-2-pystynayttoa/3612/)
+shows side platforms with a fence between the tracks. A second Käpylä
+photo on Wikimedia returned HTML. The HSL printable map request returned
+a browser check. Station access layouts remain unverified. Reference
+photos stay local.
+
+Ilmala's canopy uses the hipped outline of OSM way 1555932130.
+The two platform polygons enclose two stair wells. The canopy overhangs
+the southeast end by about 0.9 m. The posts, glazing, seating, lights
+and signs follow the platform photos above. Their spacing and heights
+are estimates. The compiled outline measures 90.94 by 6.29 m.
