@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Texture,Vector3} from 'three'
 import {advanceWalkSupport,StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {StreetPortals} from '../web/metro/access/street-portal.js'
+import {meritiePortals} from '../web/metro/finnoo/meritie.js'
 import {createFinnooWest} from '../web/metro/finnoo/west.js'
 import {pesInterior} from '../web/metro/stations/finnoo-kaitaa.js'
 import {Batch,stationFrame,type Station,type Point} from '../web/metro/stations/frame.js'
@@ -258,4 +260,81 @@ test('Meritie street arrivals call empty cars and enter only after the doors ope
     for(let i=24;i>0;i--)assert.ok(surface.move(p,(inside[0]-p.x)/i,(inside[2]-p.z)/i))
     assert.ok(contact.interaction!(at(),true)?.handled)
   }
+})
+
+for(const hz of [15,60])test('Meritie plaza to hall and back at '+hz+' Hz',t=>{
+  const scene=createFinnooWest(station,'light')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {meritie:{hall:{world},A,B},contact}=scene
+  const doors=meritiePortals(scene,'15-0')
+  const streets=new StreetPortals(doors,new Set([station.id]),new Set(['15-0']))
+  assert.equal(streets.components.length,1)
+  for(const door of doors){
+    const upper=door.label==='A',y=upper?A:B
+    const path=upper?[door.streetStart!,world(36,A,14.95),world(36,A,8.82),world(27,A,8.82)]:
+      [door.streetStart!,world(0,B,-3.09),world(0,B,2)]
+    const [x,,z]=path[0],p={x,y,z,bearing:.7,pitch:-.1}
+    const surface=new StationWalkSurface(contact,{x:0,z:0})
+    assert.equal(streets.surface(x,z,y)?.y,y)
+    assert.equal(streets.surface(x,z,upper?B:A),undefined)
+    let inside=false
+    for(const inbound of [true,false]){
+      for(const [a,,b] of path.slice(1)){
+        const n=Math.ceil(Math.hypot(a-p.x,b-p.z)*hz/1.5)
+        for(let i=n;i>0;i--){
+          const from:Point=[p.x,y,p.z],dx=(a-p.x)/i,dz=(b-p.z)/i
+          if(inside)assert.ok(surface.move(p,dx,dz))
+          else{
+            assert.equal(streets.pavement(from,p.x+dx,p.z+dz),y,door.label+' at '+from)
+            p.x+=dx
+            p.z+=dz
+          }
+          const hit=streets.crossing(from,p,!inside,station.id)
+          if(hit){
+            assert.equal(hit,door)
+            assert.equal(inside,!inbound)
+            inside=!inside
+          }
+          if(i%Math.ceil(hz/5)===0||i===1){
+            const eye=new Vector3(p.x,y+1.6,p.z)
+            const down=new Raycaster(eye,new Vector3(0,-1,0)).intersectObject(scene.group)[0]
+            assert.ok(Math.abs(down.distance-1.6)<.02)
+            assert.equal(new Raycaster(eye,new Vector3(0,1,0),0,.65).intersectObject(scene.group).length,0)
+          }
+        }
+      }
+      assert.equal(inside,inbound)
+      path.reverse()
+    }
+    assert.equal(p.bearing,.7)
+    assert.equal(p.pitch,-.1)
+  }
+  for(const [x,y,z] of [world(42,A,10),world(34.25,A,11.94),world(5.4,B,-1.6),
+    world(52,A,15),world(0,B,-11)]){
+    assert.equal(streets.surface(x,z,y),undefined)
+    assert.equal(contact.floor([x,y,z],x,z),undefined)
+  }
+  for(const [from,to] of [[world(29.35,A,10.4),world(29.15,A,10.4)],[world(1.6,B,-.1),world(1.6,B,.1)]]){
+    assert.equal(streets.pavement(from,to[0],to[2]),false)
+  }
+})
+
+test('Meritie door leaves flank a clear opening and the upper deck leaves the stairwell open',t=>{
+  const scene=createFinnooWest(station,'high')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  for(const {threshold:{outward,point}} of meritiePortals(scene,'15-0')){
+    const direction=new Vector3(Math.sin(outward),0,-Math.cos(outward))
+    const across=new Vector3(-direction.z,0,direction.x)
+    for(const side of [-1.6,-1.08,0,1.08,1.6])for(const h of [.1,1.6,2.25]){
+      const start=new Vector3(...point).addScaledVector(across,side).addScaledVector(direction,-.5)
+      start.y+=h
+      const hits=new Raycaster(start,direction,0,1).intersectObject(scene.group)
+      assert.equal(hits.length===0,Math.abs(side)<=1.08)
+    }
+  }
+  const {hall,A}=scene.meritie
+  const over=new Vector3(...hall.world(42,A+1.6,10))
+  assert.equal(new Raycaster(over,new Vector3(0,-1,0),0,2).intersectObject(scene.group).length,0)
 })

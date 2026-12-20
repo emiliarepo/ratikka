@@ -215,8 +215,7 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   slab(0,B+.003,3.35,.055,.004,6.7,0xffeeac)
   slab(5.77,B+.003,5.46,11.54,.004,.054,0xffeeac)
   slab(23.95,A+.003,8.82,10.6,.004,.055,0xffeeac)
-  // Upper clock and the canopy over each threshold. Keep both approaches
-  // outside the door leaves clear for a later connection to street walking.
+  // Upper clock and the canopy over each threshold.
   slab(23.1,A+3.03,6,.053,roof-A-3.03,.053,dark)
   if(typeof document!=='undefined'){
     const dial=paint(256,256,c=>{
@@ -245,23 +244,34 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   }
   slab(29.15,B-1,8.6,.18,A-B+1,17.2,0x535960)
   slab(24.19,A-.23,8.6,10.12,.21,17.2,0x65696c)
-  for(const side of [-1,1]){
-    const z=8.82+side*3.4
-    slab(34.25,A,z,10,.21,.13,steel)
-    slab(34.25,A+1.05,z,10,.065,.09,steel)
-    for(let i=0;i<80;i++)slab(29.34+i*.125,A+.2,z,.028,.86,.036,steel)
+  for(const {plan:edge,y} of plan.approaches){
+    const points=edge.map(([x,z])=>new Vector2(x,z))
+    const at=(i:number,h:number):Point=>[edge[i][0],h,edge[i][1]]
+    for(const [a,b,c] of ShapeUtils.triangulateShape(points,[])){
+      street.mesh.quad(at(a,y),at(b,y),at(c,y),at(c,y),0xaca9a3)
+      street.mesh.quad(at(a,y-.19),at(b,y-.19),at(c,y-.19),at(c,y-.19),steel)
+    }
+    for(let i=0;i<edge.length;i++){
+      const j=(i+1)%edge.length
+      street.mesh.quad(at(i,y),at(j,y),at(j,y-.19),at(i,y-.19),steel)
+    }
+  }
+  const {rail}=plan
+  for(let i=1;i<rail.length;i++){
+    const [x,z]=rail[i-1],[u,v]=rail[i],n=Math.ceil(Math.hypot(u-x,v-z)/.125)
+    for(const [lo,hi] of [[0,.21],[1.05,1.115]])
+      street.mesh.quad([x,A+lo,z],[u,A+lo,v],[u,A+hi,v],[x,A+hi,z],steel)
+    for(let j=0;j<n;j++)slab(x+(u-x)*j/n,A+.21,z+(v-z)*j/n,.032,.84,.032,steel)
   }
   for(const [u,v,y,w,d] of [[0,-2.5,B,12,5],[34.25,8.82,A,10,7]]){
-    slab(u,y-.19,v,w,.19,d,0xaca9a3)
     slab(u,y+3.55,v,w,.12,d,steel)
-    for(const side of [-1,1]){
-      const x=u?u:u+side*5.4,z=u?v+side*3.12:v-1.6
-      slab(x,y,z,.16,3.55,.16,steel)
-      for(const direction of [-1,1]){
-        const a=x+direction*2
-        street.mesh.quad([x-.09,y+1,z],[x+.09,y+1,z],[a+.09,y+3.55,z],[a-.09,y+3.55,z],steel)
-      }
-      slab(u,y+3.48,v+side*1.12,w,.07,.08,light)
+    for(const side of [-1,1])slab(u,y+3.48,v+side*1.12,w,.07,.08,light)
+  }
+  for(const [x,y,z] of plan.posts){
+    slab(x,y,z,.16,3.55,.16,steel)
+    for(const direction of [-1,1]){
+      const a=x+direction*2
+      street.mesh.quad([x-.09,y+1,z],[x+.09,y+1,z],[a+.09,y+3.55,z],[a-.09,y+3.55,z],steel)
     }
   }
   street.finish()
