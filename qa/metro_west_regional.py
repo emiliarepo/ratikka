@@ -4,14 +4,15 @@ from base64 import b64decode, b64encode
 from pathlib import Path
 
 from qa.browser import OUT, ROOT, chromium, hardware
-from qa.metro_matinkyla import western_city
+from qa.regional_rooms import expose_player
+from qa.regional_selector import pinned_city
 from qa.metro_planner import launch_metro, select_metro
 
 TRIP = """
 async ([n,d,hz,fixture,exit])=>{
  const a=ratikka,{stage,subway}=a,ground=stage.city.ground
  const id=String(2000100+n),room=stage.westRooms.find(r=>r.station===id)
- const j=a.metro.journey,route=j.service.routes[d],index=route.stations.findIndex(s=>s.id===id)
+ const j=a.metro.journey,route=j.service.forLine('M1')[d],index=route.stations.findIndex(s=>s.id===id)
  const station=route.stations[index],dt=1/hz
  const {stationFrame}=await import('/metro/stations/frame.js'),frame=stationFrame(station)
  const pos=()=>a.metro?.journey.person??a.game.walker
@@ -21,6 +22,8 @@ async ([n,d,hz,fixture,exit])=>{
  await stage.city.prepare({...door,tx:0,tz:1})
  check(ground.tiles.has(Math.floor(door.x/192)+'_'+Math.floor(door.z/192)),'missing tile')
  j.start({mode:'ride',direction:d,index:index-1,time:43200,line:'M1'})
+ a.game.startOnFoot(j.clock,j.person)
+ a.metro.reset()
  const before=j.train.run.id,shots={}
  function render(name){
   a.metro.render(stage.display,dt,false)
@@ -30,9 +33,10 @@ async ([n,d,hz,fixture,exit])=>{
  a.metro.choose('cab')
  for(let i=0;i<300*hz&&!j.walking;i++){
   j.advance(dt,{})
+  if(!shots.approach&&j.train&&route.stops[index].s-j.train.s<120)render('approach')
   if(j.station.id===id&&j.canAlight()){render('cab');j.alight()}
  }
- check(j.walking,'alight')
+ check(j.walking&&shots.approach,'arrival')
  render('platform')
  const start={...j.person}
  const walk=([x,,z])=>{
@@ -43,13 +47,14 @@ async ([n,d,hz,fixture,exit])=>{
    if(k){
     check(k.move(p,dx,dz),'metro to '+[x,z])
     k.advance(dt,{})
-    subway.stepStreet(from)
+    subway.leaveStation(from,a.metro)
    }else{
     check(ground.move(p,dx,dz),'ground to '+[x,z])
     subway.surface()
    }
   }
  }
+ let solmutori
  const legs=[],go=p=>legs.push(p),lift=()=>legs.push(null,legs.at(-1))
  const deck=(u,v)=>go(frame.world([u,0,v]))
  const [edge,,side]=frame.local([start.x,start.y,start.z])
@@ -102,6 +107,12 @@ async ([n,d,hz,fixture,exit])=>{
   const at=(u,v)=>go(world(u,0,v))
   for(const [x,z] of [[-3,1.9],[2,1.9],[u-1.8,1.9],[u,1.9]])at(x,z)
   lift();at(u+1.8,1.9);at(56,1.9)
+  if(label==='B'){
+   const branch=legs.length
+   at(56,6);at(66,10);at(80,10);at(82.2,10);at(84,10);lift()
+   at(85.8,10);at(89,10);at(95,6);at(...high.at(-3.5));at(...high.at(-1))
+   solmutori={branch,path:legs.splice(branch),height:high.y}
+  }
   if(upper){
    at(56,-4);at(68,-25);at(68,-27);at(68,-28.8);lift()
    at(68,-30.6);at(68,-33);at(75,-43);at(79,-44)
@@ -116,14 +127,24 @@ async ([n,d,hz,fixture,exit])=>{
   at(-5,-6);at(-5,4.6);at(20.5,4.6);at(22.4,4.6);lift();at(26,4.6);at(27,32)
   go(r.streetPoint(-3.6));go(r.streetPoint(18));r.dispose()
  }
+ let lifts=0
  function step(p){
   if(p)return walk(p)
   const k=a.metro.journey,from=k.person.y
+  render('lift-'+(++lifts))
   check(k.lift(true)?.handled,'lift '+JSON.stringify(k.lift()))
   for(let i=0;i<110*hz;i++)k.advance(dt,{})
   check(Math.abs(from-k.person.y)>1,'lift did not move')
  }
- legs.forEach(step)
+ if(solmutori){
+  const {branch,path,height}=solmutori
+  legs.slice(0,branch).forEach(step)
+  path.forEach(step)
+  check(a.metro&&Math.abs(pos().y-height)<.01,'Solmutori landing')
+  render('Solmutori')
+  path.slice(0,-1).reverse().forEach(step)
+  legs.slice(branch-1).forEach(step)
+ }else legs.forEach(step)
  check(!a.metro&&a.game.walking,'street')
  const street={...pos()}
  check(!ground.surface(street.x,street.z,street.y).blocked,'blocked street')
@@ -135,15 +156,14 @@ async ([n,d,hz,fixture,exit])=>{
  const k=a.metro.journey,dir=n===11?0:d
  if(n===11){
   const {m300DoorFrame}=await import('/metro/m300/geometry.js'),{stockGeometry}=await import('/metro/stock.js')
-  const route=k.service.routes[0],stop=route.stops[0],stock=stockGeometry(k.next(0).run.stock)
+  const route=k.service.forLine('M1')[0],stop=route.stops[0],stock=stockGeometry(k.next(0).run.stock)
   const door=m300DoorFrame(route,stop.s,stock.doors.length-1,stop.side,1,stock)
   walk(door.sill.clone().addScaledVector(door.out,1.12).toArray())
  }else walk([start.x,start.y,start.z])
  check(k.wait(dir)&&k.board(true),'boarding')
  for(let i=0;i<5*hz;i++)k.advance(dt,{})
  check(k.mode==='ride'&&k.direction===dir&&k.train.run.id!==before,'return')
- a.metro.render(stage.display,dt,false)
- check(!stage.gl.getError()&&!stage.gl.isContextLost(),'train render')
+ render('reboard')
  return {trip:[station.fi,hz,d,label,street.y,before,k.train.run.id],shots}
 }
 """
@@ -157,10 +177,13 @@ def check_western_city(url, output, stations):
         page = browser.new_page(viewport={'width': 800, 'height': 480})
         page.set_default_timeout(120_000)
         errors = []
+        page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('console', lambda msg: errors.append(msg.text) if 'Shader Error' in msg.text else None)
+        expose_player(page)
         page.goto(url, wait_until='commit')
-        page.wait_for_function('window.__ratikkaSmoke && window.ratikka?.subway')
+        page.wait_for_function('window.player?.subway?.cityJourney')
+        page.evaluate('()=>{window.ratikka=window.player}')
         print(hardware(page), flush=True)
         for key in ('12-0', '12-1'):
             poses = []
@@ -179,7 +202,8 @@ def check_western_city(url, output, stations):
             assert poses[0] == poses[1], poses
             print(key, poses[0], flush=True)
         page.reload(wait_until='commit')
-        page.wait_for_function('window.__ratikkaSmoke && window.ratikka?.subway')
+        page.wait_for_function('window.player?.subway?.cityJourney')
+        page.evaluate('()=>{window.ratikka=window.player}')
         select_metro(page, 'ride', 5, 1, 'M1', time='12:00')
         launch_metro(page, 'ride', 'M1')
         page.locator('#load').wait_for(state='hidden')
@@ -203,5 +227,5 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, default=OUT / 'metro-west-regional')
     parser.add_argument('--stations', type=int, nargs='+', choices=range(4, 12), default=range(4, 12))
     args = parser.parse_args()
-    with western_city(candidate=args.candidate) as url:
+    with pinned_city(args.candidate.resolve(), ROOT / 'web') as url:
         check_western_city(url, args.output, args.stations)
