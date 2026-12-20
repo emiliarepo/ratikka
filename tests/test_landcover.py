@@ -87,3 +87,27 @@ def test_pbf_recovers_relation_with_hole_and_checks_source(tmp_path,monkeypatch)
     source.write_bytes(b'wrong edition')
     with pytest.raises(ValueError,match='OSM source changed'):
         list(landcover.relations())
+
+
+def test_coastal_cover_releases_query_indexes(monkeypatch):
+    import shapely as sh
+
+    sea = Layer([Feature('sea', box(-100,-100,100,0).difference(box(0,-10,10,0)), {})])
+    patches = [
+        Feature('inland', box(1,-8,9,-2), dict(material=WOOD, priority=-2)),
+        Feature('coast', box(20,-5,30,5), dict(material=WOOD, priority=-2)),
+        Feature('submerged', box(40,-5,50,-1), dict(material=WOOD, priority=-2)),
+    ]
+    monkeypatch.setattr(landcover, 'relations', lambda: ())
+    monkeypatch.setattr(landcover, 'hsy_features', lambda root: iter(patches))
+    empty = Layer([])
+    city = SimpleNamespace(surfaces=empty, counts={}, grass_beds=empty, tracks=empty,
+        platforms=empty, bridges=empty, crossings=empty, nodes=empty, ways=empty,
+        buildings=empty, trees=Layer([Feature('tree', Point(30.5,3), {})]),
+        land=SimpleNamespace(sea=sea))
+    landcover.complete(city)
+    assert [f.id for f in city.surfaces] == ['coast', 'inland']
+    assert city.surfaces.by_id['inland'].g.equals(patches[0].g)
+    expected = box(20,0,30,5).difference(Point(30.5,3).buffer(1, quad_segs=4))
+    assert city.surfaces.by_id['coast'].g.equals(expected)
+    assert not any(sh.is_prepared(f.g) for f in patches)
