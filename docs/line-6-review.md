@@ -1,6 +1,6 @@
 # Line 6 passenger and road checks
 
-**Line 6 remains Beta.** After the tight-bend correction, the Saturday 11:19 inbound replay served all 21 calls at both 15 and 60 Hz with no persistent road cycle or tram stall. The controller keeps the only physically clear turn available when both paths clip the wider planning margin. The [queue regression](../tooling/tests/queue-exit.test.mts) checks both vehicle orderings and body clearance. Inspect the street approaches and labels before promotion.
+**Line 6 remains Beta.** After the tight-bend correction, the Saturday 11:19 inbound replay served all 21 calls at both 15 and 60 Hz with no persistent road cycle or tram stall. The controller keeps the only physically clear turn available when both paths clip the wider planning margin. The [queue regression](../tooling/tests/queue-exit.test.mts) checks both vehicle orderings and body clearance. The [street review](line-6-visual-review.md) found an overrun at H0807. The corrected berth passed in memory. Confirm the front door and crossing on the next packed city before promotion.
 
 ## Local review on matin40
 

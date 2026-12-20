@@ -1,7 +1,7 @@
 # Line 6 street and passenger review on matin40
 
-All 44 passenger calls were reachable. **H0807 still fails the all-door
-check.** On 6-0 at 1,311.667 m, the first Valmet door opens beyond the
+All 44 passenger calls were reachable. **H0807 failed the all-door
+check on the original matin40 bake.** See the [subsequent fix](#compiler-correction-after-the-review). On 6-0 at 1,311.667 m, the first Valmet door opens beyond the
 marked platform at Hietalahdentori. The other four doors have landings.
 This leaves a door alignment issue, without stranding the passenger.
 

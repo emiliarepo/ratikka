@@ -1,8 +1,11 @@
 # Line 9 on the expanded city
 
-**Line 9 remains Beta.** Saturday's 11:13 outbound ride exposed a
-persistent road queue on `matin40`. Two pedestrian links at Ilmalantori
-also stop short of their connections.
+**Line 9 remains Beta pending a packed-city check.** The corrected turn
+priority (#463) passed the Saturday 11:13 outbound replay at 15 and 60 Hz.
+The Ilmalantori footway, railway and slope corrections (#452, #454, #455)
+passed on rebuilt subsets. Walk the connecting paths both ways and check
+the crossing levels on the next bake. Repeat the Saturday ride with its
+actual traffic data. The failures below describe earlier revisions.
 
 ## Local review on matin40
 
