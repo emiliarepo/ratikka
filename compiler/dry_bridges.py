@@ -5,8 +5,9 @@ from itertools import combinations
 import numpy as np
 import shapely as sh
 from scipy.ndimage import map_coordinates
+from shapely.ops import substring
 
-from .crossings import grade, lanes, projected, traversable, vector
+from .crossings import grade, lanes, projected, traversable, vector, walkway_width
 from .geo import BOUND, Feature, X0, Z0
 from .landings import Patch
 from .layout import main_surface
@@ -88,11 +89,49 @@ def separate(ways, sea, upper, floor):
     return profiles
 
 
+def _footway_ends(profile):
+    """Recover short side landings omitted by the beam outline."""
+    paths = [w for w in profile.members if w.get('highway') in ('footway', 'cycleway', 'path')]
+    for walk in paths:
+        if walk.get('highway') != 'footway':
+            continue
+        width = min(walkway_width(walk), 2.)
+        for line in (walk.g, sh.reverse(walk.g)):
+            tip, join = line.coords[0], line.coords[-1]
+            # Require a shared node on another upper path, not a projected crossing.
+            if not any(w is not walk and join in w.g.coords for w in paths):
+                continue
+            if (profile.poly.contains(sh.Point(tip)) or not profile.poly.contains(sh.Point(join))
+                    or line.difference(profile.poly).length > width):
+                continue
+            # Include the exact node after millimetre packing. The next steps
+            # or bank beyond it do not belong to this horizontal slab.
+            start = np.array(tip)
+            direction = start - np.array(line.interpolate(.05).coords[0])
+            cap = start + .05*direction/np.linalg.norm(direction)
+            end = substring(line, 0, 2*width)
+            strip = sh.LineString([cap, *end.coords[1:]]).buffer(width/2, cap_style='flat')
+            yield strip, sh.Point(tip)
+
+
 def models(profiles, streets):
     for p in profiles:
         name = next((w.get('name') for w in p.members if w.get('name')), '')
-        partitions = lanes(p.poly, streets, p.members)
-        yield span(p.key, name, p.poly, p.axis, .95, partitions, p.members, True)
+        ends = list(_footway_ends(p))
+        area = sh.union_all([p.poly, *(strip for strip, _ in ends)]) if ends else p.poly
+        partitions = lanes(area, streets, p.members)
+        deck = span(p.key, name, area, p.axis, .95, partitions, p.members, True)
+        if ends:
+            # Follow the sides of each new landing, leaving the end open.
+            # The beam axis alone would put a parapet across the path.
+            rim = deck.get('rim')
+            for a, b in zip(rim, rim[1:]):
+                edge = sh.LineString([a[:3:2], b[:3:2]])
+                if any(edge.distance(tip) < .3 for _, tip in ends):
+                    a[3] = 0.
+                elif edge.interpolate(.5, normalized=True).distance(p.poly) > .001:
+                    a[3] = 1.
+        yield deck
 
 
 def landings(land, decks):
