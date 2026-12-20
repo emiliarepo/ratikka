@@ -968,6 +968,12 @@ both ways in WebGL. The two stair openings still lack landings,
 handrails and through access, and the adjacent road deck and terrain
 need work. The platform wait prompt now identifies a train.
 
+### Local M1 journeys to Vuosaari
+
+The [eastern M1 branch](metro-vuosaari.md) uses dated trips from Itäkeskus through Puotila and Rastila to Vuosaari. The local client covers eight entrances and return boarding at 15 and 60 Hz. The station notes record the HSL diagrams and transfer bays. Through service in the shared selector, full street connections, surveyed levels and the west lift count at Rastila still need verification.
+
+### Ring Rail platform departures and tram connections
+
 Waiting on a Ring Rail platform now uses both the station code and
 platform number. Station-wide timetable queries still include every
 platform. The local browser check walked to all eight departure
