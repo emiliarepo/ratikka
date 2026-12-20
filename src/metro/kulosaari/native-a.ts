@@ -2,7 +2,7 @@ import {Group,type Scene} from 'three'
 import {hydrate,localSurface,SIZE,type Ground,type Tile} from '../../core/spatial.js'
 import type {MetroData} from '../data.js'
 import {decodeEastAsset,nativeStreetPair} from '../east-access/contract.js'
-import {releasedEast,releaseHash,type MetroReleaseFiles} from '../east-access/release.js'
+import {releasedEast,releaseHash,type MetroReleaseFiles,type RegionalTerrain} from '../east-access/release.js'
 import {cutStreetShell} from '../access/shell-opening.js'
 import type {StreetPortal,StreetPortals} from '../access/street-portal.js'
 import type {NativeStreetDoor} from '../access/native-activation.js'
@@ -199,16 +199,16 @@ export function createKulosaariNativeA(ground:Ground,station:Station):StreetPort
  * Does not install a second world or mutate the source timetable. Stage owns
  * the atomic grade assignment, reviewed factory registry and later mount. */
 export async function prepareSourceKulosaariA(files:MetroReleaseFiles,data:MetroData,
-  scene:Scene,footing:Ground,surfaceKeys:ReadonlySet<string>){
+  scene:Scene,footing:Ground,surfaceKeys:ReadonlySet<string>,terrain?:RegionalTerrain){
   if(!hasExactKulosaariSource(data,files)||!surfaceKeys.has(sourceKulosaariADoor.surfaceKey))
     throw Error('Kulosaari A needs the exact approved city, harbour approaches and service')
   const grade=gradePrototype(data),station=grade.stations.find(s=>s.id===A.station)
   if(!station||grade.directions.some((d,i)=>d.stops!==data.directions[i].stops||d.trips!==data.directions[i].trips))
     throw Error('Kulosaari A grade may not replace the archived timetable')
   const checked=new Map<string,{bytes:ArrayBuffer;tile:Tile}>()
-  for(const [role,digest] of Object.entries(kuloTiles)){
-    const key=role.slice(6,-3),bytes=await files.checked(role)
-    if(footing.tiles.has(key)||await releaseHash(bytes)!==digest)throw Error('Kulosaari source footing changed')
+  for(const role of Object.keys(kuloTiles)){
+    const key=role.slice(6,-3),bytes=await (terrain??files).checked(role)
+    if(footing.tiles.has(key)||await releaseHash(bytes)!==(terrain??files).hashMap[role])throw Error('Kulosaari source footing changed')
     const tile=hydrate(await decodeEastAsset(bytes))
     if(tile.key!==key)throw Error('Kulosaari source footing is mismatched')
     checked.set(key,{bytes,tile})

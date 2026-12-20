@@ -229,12 +229,16 @@ export class MetroClient {
     const unsupportedD=(station:string,id:string)=>deferKamppiNarinkka(station,id,portals)
     const platformPoints=points.filter(p=>!unsupportedD(p.station,p.entrance)&&
       hakaniemiAccess(data.week,p.station,p.entrance,p.label)==='platform')
-    const approvedEast=platformPoints.filter(p=>app.stage.sourceEast?.canEnter(p.entrance))
-    this.points=this.restrictedNativeMetro?[...(portals?.mapPoints([])??[]),...approvedEast]:portals?.mapPoints(platformPoints)??platformPoints
-    const approaches=this.restrictedNativeMetro?this.points.filter(p=>app.stage.sourceEast?.canEnter(p.entrance)||app.stage.sourceTapiolaHDoor?.entrance===p.entrance||mountedNativeStreetEntry(portals,app.stage.scene,data,p.entrance)):this.points
-    app.pages.installMetro(this,app.pages.map.setMetro(data,approaches))
+    const registered=this.restrictedNativeMetro||!!app.stage.metroNetwork
+    const west=new Set(app.stage.westRooms.map(room=>room.station))
+    const approaches=registered?platformPoints.filter(p=>west.has(p.station)||app.stage.sourceEast?.canEnter(p.entrance)):platformPoints
+    this.points=portals?.mapPoints(approaches)??approaches
+    const visible=registered?this.points.filter(p=>west.has(p.station)||app.stage.eastScenery?.walks.has(p.station)||
+      app.stage.sourceEast?.canEnter(p.entrance)||app.stage.sourceTapiolaHDoor?.entrance===p.entrance||
+      mountedNativeStreetEntry(portals,app.stage.scene,data,p.entrance)):this.points
+    app.pages.installMetro(this,app.pages.map.setMetro(data,visible))
     this.entrances=createEntrances(old,app.settings.quality?'high':'light',(station,entrance)=>
-      this.restrictedNativeMetro||unsupportedD(station,entrance)||portals?.ownsArtwork(station,entrance)===true||
+      registered||unsupportedD(station,entrance)||portals?.ownsArtwork(station,entrance)===true||
       !!portals?.streetConcourse&&this.marketHallOnly.some(p=>p.entrance===entrance),(station,entrance,label)=>
       hakaniemiAccess(data.week,station,entrance,label)==='market-hall-only',this.fitKeilaA,this.fitAaltoA,this.fitKeilaG,this.fitKeilaF,this.fitAaltoB)
     app.stage.scene.add(this.entrances.group)
@@ -484,24 +488,29 @@ export class MetroClient {
     }
   }
   private enterStation(w:Underground,from:XYZ,p:NonNullable<Player['game']['walker']>){
-    const {stage,game}=this.app,portals=stage.streetAccess?.portals
+    const {stage}=this.app,portals=stage.streetAccess?.portals
     const door=portals?.crossing(from,p,true)
     const east=door?undefined:this.sourceEast?.crossing(from,[p.x,p.y,p.z],true)
-    if(door){
+    if(door&&!stage.eastScenery?.doors.includes(door)){
       if(door.entrance===tapiolaH){
         if(this.sourceTapiolaH(tapiolaH)!==door||!sourceTapiolaHInward(door,from,p))return
       }else if(mountedNativeStreetEntry(portals,stage.scene,this.data,door.entrance)?.portal!==door)return
     }
     const entrance=door?.entrance??east?.id,station=door?.station??east?.station
     if(!station||!entrance||!w.journey.hasRoom(station))return
-    const direction=east?.deck??0,index=w.journey.service.routes[direction].stations.findIndex(s=>s.id===station)
-    if(index<0)return
+    this.enterRoom(w,p,station,entrance,east?.deck??0)
+  }
+  private enterRoom(w:Underground,p:NonNullable<Player['game']['walker']>,station:string,entrance:string,direction:0|1){
+    const {game}=this.app
+    const index=w.journey.service.corridors.map(pair=>pair[direction].stations.findIndex(s=>s.id===station)).find(i=>i>=0)
+    if(index===undefined)return
     w.journey.start({mode:'walk',time:game.clock,index,direction,entrance},{person:p,velocity:game.velocity})
     this.occupy(w,true)
   }
   private leaveStation(from:XYZ,w:Underground){
     const {stage,game}=this.app,j=w.journey,p=j.person,station=j.station.id
-    if(!stage.streetAccess?.portals.crossing(from,p,false,station)&&
+    if(!stage.westRooms.some(room=>room.station===station&&room.crossing(from,p,false))&&
+       !stage.streetAccess?.portals.crossing(from,p,false,station)&&
        !this.sourceEast?.crossing(from,[p.x,p.y,p.z],false,station))return false
     if(!game.shareWalk(j.clock,p,j.walkVelocity))return false
     w.silence()
@@ -537,6 +546,7 @@ export class MetroClient {
     if(previousStreet&&this.streetApproach&&p)for(const room of stage.westRooms){
       const door=room.crossing(previousStreet,p,true)
       if(door){
+        if(this.network)return this.enterRoom(this.network,p,room.station,door.id,0)
         const index=this.defaultService.routes[0].stations.findIndex(s=>s.id===room.station)
         if(index>=0)this.begin({mode:'walk',time:g.clock,direction:0,index,entrance:door.id},p,undefined,false,true)
         return

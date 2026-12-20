@@ -72,11 +72,15 @@ export async function localSupplement(path:string){
   return response.arrayBuffer()
 }
 
-export async function archivedTrunk(load=localSupplement):Promise<MetroData>{
+export async function archivedFiles(load=localSupplement){
   const files=await releasedMetroFiles(
     '2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb',
     'd808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7',
     name=>load('trunk/'+name))
   if(!files)throw Error('Missing verified western service baseline')
-  return activateReleasedEast(files)
+  return files
+}
+
+export async function archivedTrunk(){
+  return activateReleasedEast(await archivedFiles())
 }

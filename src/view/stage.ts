@@ -226,8 +226,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     extrasP
   ])
   let metro=originalMetro
+  const installed=(await inventoryP)?.regional
+  const trunkFiles=installed?await (await import('../metro/west-extension.js')).archivedFiles(installed.checked):await releaseP
+  if(installed&&trunkFiles)metro=await activateReleasedEast(trunkFiles)
   const exactManifest=eastAsset(metro,'city.json')
-  const {meta,paths,horizon,traffic,walkers}=readSceneData(exactManifest?await decodeEastAsset(exactManifest):cityRaw,
+  const {meta,paths,horizon,traffic,walkers}=readSceneData(!installed&&exactManifest?await decodeEastAsset(exactManifest):cityRaw,
     pathsRaw,horizonRaw,trafficRaw,walkersRaw)
   if(piersRaw)paths.piers=piersRaw
   const signals=createSignals(signalsRaw)
@@ -242,9 +245,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // factory. No public factory is passed until the corridor is qualified.
   const continuous=new Set(exactManifest&&metro?.stations.length===16?metro.stations.map(s=>s.id):[])
   const qaFlags=new URLSearchParams(location.search)
-  const admission=nativeStreetAdmission(location,{revision:cityRevision,appSource:cityProducer},
+  const stamp=installed&&trunkFiles?trunkFiles:{revision:cityRevision,appSource:cityProducer}
+  const admission=nativeStreetAdmission(location,stamp,
     nativeStreetPair(metro),publicStreet?.contract,metro?.stations??[])
-  const installed=(await inventoryP)?.regional
   const west=installed?'kivenlahti':qaFlags.get('west')
   const westernRide=!!installed||admission.mode==='qa'&&(west==='matinkyla'||west==='kivenlahti')
   const regional=meta.cells.length===18298
@@ -270,7 +273,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const regionalEast=!!installed||admission.mode==='qa'&&east==='both'&&!cityRevision&&!cityProducer&&!metro&&!metroUnavailable&&
     await releaseHash(await getBytes('city.json'))===regionalManifest
   if(regionalEast){
-    metro=await (await import('../metro/west-extension.js')).archivedTrunk(installed?.checked)
+    if(!installed)metro=await (await import('../metro/west-extension.js')).archivedTrunk()
     // The railway supplement owns both tracks and the deck. The generic
     // arched crossing otherwise puts pavement through the train floor.
     paths.crossings=paths.crossings.filter(d=>d.way!=='w466088453')
@@ -290,13 +293,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let sourceHertsi:Awaited<ReturnType<typeof prepareSourceHertsiArt>>|undefined
   const nativeRoomFailures=new Map<string,string>()
   if(localCorridor)metro=localCorridor.metro
-  const kuloRelease=await releaseP
-  const kuloLayout=!localCorridor&&local&&exactManifest?fitKulosaariPrivate(metro,kuloRelease,location):undefined
+  const kuloLayout=!localCorridor&&local&&exactManifest?fitKulosaariPrivate(metro,trunkFiles,location):undefined
   let kulosaariNative:ReturnType<typeof createKulosaariNativeA>|undefined=localCorridor?.kulo
-  if(kuloLayout&&metro&&kuloRelease){
+  if(kuloLayout&&metro&&trunkFiles){
     const footing=new Ground(meta,paths,section)
     for(const file of Object.keys(kuloTiles)){
-      const tile=hydrate(await decodeEastAsset(await kuloRelease.checked(file)))
+      const tile=hydrate(await decodeEastAsset(await trunkFiles.checked(file)))
       footing.tiles.set(tile.key,tile)
     }
     const room=kuloLayout.stations.find(s=>s.id==="1000108")
@@ -306,6 +308,23 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // this local derivative. Retain proof object identity (WeakMap).
     metro.stations=kuloLayout.stations
     metro.directions=kuloLayout.directions
+  }
+  // Prepare the Kulosaari grade before either extension copies the trunk stations.
+  let candidates:readonly StreetPortal[]=[]
+  if(!localCorridor&&admission.mode==='public'&&metro&&continuous.size&&publicStreet){
+    try{
+      if(publicStreet.prepare){
+        if(!trunkFiles)throw Error('Verified original Stage files are required for native rooms')
+        preparedStreet=await publicStreet.prepare({files:trunkFiles,terrain:installed,metro,scene,footing:new Ground(meta,paths,section),surfaceKeys})
+      }
+      candidates=pointer.matches&&preparedStreet?.buildCooperatively?
+        await preparedStreet.buildCooperatively(nextPaint,quality,metro.stations,artwork,admission.doors):
+        (preparedStreet?.build??publicStreet.build)(quality,metro.stations,artwork,admission.doors)
+    }catch(error){
+      preparedStreet?.dispose()
+      preparedStreet=undefined
+      console.warn('Native Metro preparation unavailable',error)
+    }
   }
   const western=westernRide?await (async()=>{
     let base=metro
@@ -323,30 +342,22 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const eastScenery=eastern?.scenery
   if(eastern?.ground)Object.assign(meta,eastern.ground.meta)
   for(const id of eastScenery?.walks.keys()??[])continuous.add(id)
-  if(!localCorridor&&(local||installed)&&metro&&continuous.size&&(makeStreetPortals||kulosaariNative||eastScenery)){
+  if(!localCorridor&&local&&metro&&continuous.size&&(makeStreetPortals||kulosaariNative||eastScenery)){
     const candidates=[...(eastScenery?.doors??[]),...(makeStreetPortals?.(quality,metro.stations,artwork)??[]),...(kulosaariNative?[kulosaariNative]:[])]
     if(candidates.length)portals=new StreetPortals(candidates,continuous,surfaceKeys)
-  }else if(!localCorridor&&admission.mode==='public'&&metro&&continuous.size&&publicStreet){
-    let candidates:readonly StreetPortal[]=[]
+  }else if(admission.mode==='public'&&metro&&publicStreet&&candidates.length){
     try{
-      if(publicStreet.prepare){
-        if(!kuloRelease)throw Error('Verified original Stage files are required for native rooms')
-        preparedStreet=await publicStreet.prepare({files:kuloRelease,metro,scene,footing:new Ground(meta,paths,section),surfaceKeys})
-      }
-      candidates=pointer.matches&&preparedStreet?.buildCooperatively?
-        await preparedStreet.buildCooperatively(nextPaint,quality,metro.stations,artwork,admission.doors):
-        (preparedStreet?.build??publicStreet.build)(quality,metro.stations,artwork,admission.doors)
       for(const [id,why] of preparedStreet?.unavailable??[])nativeRoomFailures.set(id,why)
       if(nativeRoomFailures.size)console.warn('Held native Metro entrances',JSON.stringify(Object.fromEntries(nativeRoomFailures)))
       const available=admission.doors.filter(d=>!nativeRoomFailures.has(d.entrance))
-      portals=new StreetPortals(bindNativeStreetDoors(available,candidates),continuous,surfaceKeys,
+      portals=new StreetPortals([...bindNativeStreetDoors(available,candidates),...(eastScenery?.doors??[])],continuous,surfaceKeys,
         new Set(available.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
         new Set(available.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
-      registerNativeStreetRenderers(portals,scene,metro,location,{revision:cityRevision,appSource:cityProducer},publicStreet.contract,nativeRoomFailures)
-      if(preparedStreet&&kuloRelease){
+      registerNativeStreetRenderers(portals,scene,metro,location,stamp,publicStreet.contract,nativeRoomFailures,eastScenery?.doors)
+      if(preparedStreet&&trunkFiles){
         const exactPortals=portals
         try{
-          sourceHertsi=await prepareSourceHertsiArt(kuloRelease,metro,scene,t=>exactPortals.fitTile(t))
+          sourceHertsi=await prepareSourceHertsiArt(trunkFiles,metro,scene,t=>exactPortals.fitTile(t),installed)
           if(sourceHertsi.tileKeys.some(k=>preparedStreet?.tileBytes(k)))throw Error('Native train art overlaps a street source tile')
         }catch(error){
           sourceHertsi=undefined
@@ -440,8 +451,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const kalaDoors=portals?.atStation('1000107')??[]
   const nativeKalaFit=!!localCorridor||admission.mode==='public'&&!!metro&&sourceKalaStageFit(portals,scene,metro)
-  const eastPrep=preparedStreet&&kuloRelease&&metro?await prepareSourceEastAccess(kuloRelease,metro,scene,
-    {hertsi:true,siili:true,itis:['AB','C','D']}).catch(error=>{console.warn('Original East Metro owners unavailable',error);return undefined}):undefined
+  const eastPrep=preparedStreet&&trunkFiles&&metro?await prepareSourceEastAccess(trunkFiles,metro,scene,
+    {hertsi:true,siili:true,itis:['AB','C','D']},installed).catch(error=>{console.warn('Original East Metro owners unavailable',error);return undefined}):undefined
   const itisBallast=eastPrep?.selected.itisA?'station':
     exactManifest&&localItisBallastPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search)?'preview':undefined
   const siiliTerrain=eastPrep?.selected.siili?siiliBCabinTerrainFragment:
@@ -450,14 +461,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const nearTerrain=hShaft||streetTerrain.length?(x:number,z:number,size:number)=>
     (siiliTerrain?.(x,z,size)??'')+streetTerrain.map(d=>d.nearTerrainFragment?.(x,z,size)??'').join('')+
     (hShaft?hShaftTerrainFragment(x,z,size):''):siiliTerrain
-  const tileBytes=localCorridor
+  const tileBytes=installed?undefined:localCorridor
     ?(key:string)=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)
     :preparedStreet||sourceHertsi?(key:string)=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key):undefined
   const city=new CityView(scene,meta,paths,eastern?.horizon??horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
     metro,westCut||portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
       (market?.terrainCut(x,z,size)??'')+(keilaCut?.(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):'')+(fFit?keilaFTerrainCut(x,z,size):'')+(aaltoA?aaltoATerrainCut(x,z,size):'')+(bTerrain?.(x,z,size)??'')+(southCut?.(x,z,size)??''):undefined,
     localWestHall&&niitty
-      ?[localWestHall.shell,...niitty.underpassShells,...(eastScenery?.doors??[]).flatMap(d=>d.replaces??[])]
+      ?[localWestHall.shell,...niitty.underpassShells,...doors.flatMap(d=>d.replaces??[])]
       :portals?[...new Set(doors.flatMap(d=>d.replaces??[]))]:undefined,
     matinkyla||localCorridor||sourceHertsi||keilaCut||gFit||fFit||bLayout||market||portals&&components.some(d=>d.fitTile)?async tile=>{
       const fitted=portals?await portals.fitTile(tile):tile
@@ -489,7 +500,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // incident scope. Closed lips keep the same ordinary sidewalk, not a portal.
   const closedEast=restrictedNativeMetro?eastAccess(metro)?.routes.filter(r=>!portals?.canEnter(r.id)):undefined
   let sourceEast:ReturnType<NonNullable<typeof eastPrep>['mount']>|undefined
-  if(restrictedNativeMetro){
+  if(restrictedNativeMetro||eastPrep){
     city.ground.eastAccess=undefined
     if(city.east&&eastPrep)try{
       sourceEast=eastPrep.mount(city.east,city.ground,city.layers.landmarks)

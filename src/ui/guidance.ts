@@ -110,6 +110,7 @@ export function metroGuidance(g:import('../metro/journey.js').MetroJourney){
     else if(here){
       const last=stop===g.route.stops.length-1
       status=last?'Terminus':left?'Departs in '+left+' s':t.run.trip.fi
+      if(ride&&!last&&g.service.corridors.length>1&&left)status=t.run.trip.fi+' · '+status
       if(drive&&last&&!terminal){
         if(g.turnbackGap){
           status='Forward · '+g.turnbackGap.toFixed(2)+' m'
