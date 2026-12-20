@@ -22,14 +22,14 @@ export function arrivalBoards(b:Batch,sign:Sign,diagram:number,x:number,z:number
   }
 }
 
-type Exit=readonly [letters:string,fi:string,sv:string,connections?:readonly Connection[]]
+type Exit=readonly [letters:string,fi:string,sv:string,connections?:readonly Connection[],access?:'escalator'|'lift']
 type Paint=CanvasRenderingContext2D
 const paper='#f9fbff',ink='#101419'
 const destinations:Record<string,readonly [Exit,Exit?]>={
   '2000107':[['A-C','Meritie, Finnoonsilta','Sjövägen, Finnobron']],
   '2000108':[['A','Kaitaantie','Kaitansvägen']],
   '2000104':[['A, B','Jousenpuisto','Bågparken',['bus']],['C','Urheilupuisto','Idrottsparken']],
-  '2000105':[['A-C','Niitty','Niitty'],['A-C','Niitty','Niitty']],
+  '2000105':[['A, C','Niitty','Niitty',[],'escalator'],['A, C','Niitty','Niitty',[],'lift']],
   '2000106':[['D, E','Suomenlahdentie','Finnviksvägen'],['A-C','Iso Omena','Iso Omena',['bus']]],
   '2000102':[['B','Tietotie','Datavägen'],['A','Otaniementie','Otnäsvägen',['trunk','bus']]],
   '2000101':[['B, G','Keilaranta','Kägelstranden',['tram']],['A, F','Keilasatama','Kägelhamnen']],
@@ -108,7 +108,7 @@ function exitLetters(s:string){
   return groups.join(', ')
 }
 
-export function exitBoard(c:Paint,y:number,height:number,exit:Exit,arrow:Arrow,x=0,width=1024,cell=height,withAccess:boolean|'escalator'=false){
+export function exitBoard(c:Paint,y:number,height:number,exit:Exit,arrow:Arrow,x=0,width=1024,cell=height,withAccess:boolean|'escalator'|'lift'=false){
   if(Math.abs(cell-height)>.001){
     c.save()
     c.translate(0,y)
@@ -155,8 +155,9 @@ export function exitBoard(c:Paint,y:number,height:number,exit:Exit,arrow:Arrow,x
 export function platformStrip(c:Paint,y:number,height:number,first:Exit,second:Exit|undefined,reverse:boolean,width=1024,aspect=10){
   const cell=width/(aspect*2)
   if(second){
-    exitBoard(c,y,height,reverse?second:first,'←',0,width/2,cell,true)
-    exitBoard(c,y,height,reverse?first:second,'→',width/2,width/2,cell,true)
+    const left=reverse?second:first,right=reverse?first:second
+    exitBoard(c,y,height,left,'←',0,width/2,cell,left[4]??true)
+    exitBoard(c,y,height,right,'→',width/2,width/2,cell,right[4]??true)
   }else exitBoard(c,y,height,first,reverse?'→':'←',0,width,cell,true)
 }
 

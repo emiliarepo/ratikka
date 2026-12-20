@@ -2,17 +2,32 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {DoubleSide,Raycaster,Vector3} from 'three'
+import {Box3,DoubleSide,Group,Mesh,Raycaster,Vector3} from 'three'
 import {Ground,hydrate} from '../web/core/spatial.js'
+import {MetroJourney} from '../web/metro/journey.js'
+import {metroService} from '../web/metro/service.js'
+import {westernTracks} from '../web/metro/west-extension.js'
+import {platformModels} from './fixtures/metro-geometry.mjs'
+import {archivedTrunk} from './fixtures/metro-trunk.mjs'
+import {stationStep} from '../web/metro/access/walk-surface.js'
+import type {Point} from '../web/metro/stations/frame.js'
 import {PassageWalk} from '../web/metro/passage/walk.js'
-import {niittykumpuDoors,niittykumpuPassage,niittykumpuRoute,world} from '../web/metro/niittykumpu/access.js'
+import {hall,niittykumpuDoors,niittykumpuPassage,niittykumpuRoute,roof,world} from '../web/metro/niittykumpu/access.js'
 import {buildingKit} from '../web/view/buildings.js'
 import {occupied} from '../web/core/walls.js'
 import {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuTerrainRects} from '../web/metro/niittykumpu/openings.js'
 import {westHall} from '../web/metro/niittykumpu/room.js'
-import {createNiittykumpuAccess} from '../web/metro/niittykumpu/access-view.js'
+import {createNiittykumpuAccess,createUnderpassCovers,underpassShells} from '../web/metro/niittykumpu/access-view.js'
 
 const city=process.env.MATINKYLA_CITY
+function groundForMall(){
+  const paths=process.env.NIITTY_TILES_ONLY==='1'?{bridges:[],platforms:[]}:
+    JSON.parse(gunzipSync(readFileSync(city+'/paths.rc')).toString())
+  return new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),paths)
+}
+function readTile(key:string){
+  return hydrate(JSON.parse(gunzipSync(readFileSync(city+'/tiles/'+key+'.rc')).toString()))
+}
 const station={id:'2000105',fi:'Niittykumpu',sv:'Ängskulla',platform:[],entrances:niittykumpuDoors.map(d=>d.entrance)}
 for(const {point,entrance} of niittykumpuDoors){
   const {label}=point
@@ -80,9 +95,8 @@ for(const {point,entrance} of niittykumpuDoors){
     view.dispose()
   })
   test(label+' packed outdoor walking threshold',{skip:!city},()=>{
-    const read=(file:string)=>JSON.parse(gunzipSync(readFileSync(city+'/'+file)).toString())
-    const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),read('paths.rc'))
-    const tile=hydrate(read('tiles/-53_-1.rc'))
+    const ground=groundForMall()
+    const tile=readTile('-53_-1')
     ground.tiles.set(tile.key,tile)
     const p=ground.surface(point.x,point.z)
     assert.equal(p.blocked,false)
@@ -96,10 +110,9 @@ for(const {point,entrance} of niittykumpuDoors){
 }
 
 test('Niitty mall openings preserve the lintels, neighbouring walls and packed grades',{skip:!city},async()=>{
-  const read=(file:string)=>JSON.parse(gunzipSync(readFileSync(city+'/'+file)).toString())
-  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),read('paths.rc'))
+  const ground=groundForMall()
   const kit=buildingKit({})
-  const tiles=['-53_-1','-54_-1','-53_0','-54_0'].map(key=>hydrate(read('tiles/'+key+'.rc')))
+  const tiles=['-53_-1','-54_-1','-53_0','-54_0'].map(readTile)
   const fitted=await Promise.all(tiles.map(fitNiittykumpuTile))
   for(const [i,tile] of fitted.entries()){
     ground.tiles.set(tile.key,tile)
@@ -110,6 +123,8 @@ test('Niitty mall openings preserve the lintels, neighbouring walls and packed g
       assert.equal(occupied(tile,x,z),false)
     }
   }
+  assert.equal(fitted[0].buildings.find(b=>b.id==='bw408574589')?.kind,'office')
+  for(const [i,b] of tiles[0].buildings.entries())if(b.id!=='bw408574589')assert.equal(fitted[0].buildings[i],b)
   const [before,after]=[tiles[0],fitted[0]].map(tile=>{
     const mesh=kit.build(tile,new Set())
     assert.ok(mesh)
@@ -159,9 +174,8 @@ test('Niitty mall openings preserve the lintels, neighbouring walls and packed g
 })
 
 test('Niittykumpu connects only A and C and interlocks the mall lifts',{skip:!city},async()=>{
-  const read=(file:string)=>JSON.parse(gunzipSync(readFileSync(city+'/'+file)).toString())
-  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),read('paths.rc'))
-  const tile=await fitNiittykumpuTile(hydrate(read('tiles/-53_-1.rc')))
+  const ground=groundForMall()
+  const tile=await fitNiittykumpuTile(readTile('-53_-1'))
   ground.tiles.set(tile.key,tile)
   const trim=tile.buildings.find(b=>b.id==='bw408574589')?.decorationCut
   assert.ok(trim)
@@ -190,6 +204,11 @@ test('Niittykumpu connects only A and C and interlocks the mall lifts',{skip:!ci
         assert.ok(contact.floor([a.x,a.y,a.z],b.x,b.z)!>3.5)
       }
     }
+    for(const [x,z] of [[18.5,-5],[23.5,1],[18.5,7]]){
+      const pillar=world([x,z],4.25),clear=world([x+.6,z],4.25)
+      assert.equal(contact.floor(clear,pillar[0],pillar[2]),undefined)
+      assert.equal(contact.floor(clear,clear[0],clear[2]),4.25)
+    }
     const landing=world([10.5,5],4.25),cab=world([8.44,5],4.25)
     assert.equal(contact.floor(landing,cab[0],cab[2]),undefined)
     assert.equal(contact.interaction!(landing,true)?.handled,true)
@@ -203,4 +222,182 @@ test('Niittykumpu connects only A and C and interlocks the mall lifts',{skip:!ci
     assert.ok(!clipped(new Vector3(...world([19.09,7.64],-25))))
     assert.ok(!clipped(new Vector3(...world([14,11.8],-18.05))))
   }finally{room.dispose()}
+})
+
+for(const hz of [15,60])test('A/C live room round trips at '+hz+' Hz',{skip:!city},async()=>{
+  const ground=groundForMall()
+  const tile=await fitNiittykumpuTile(readTile('-53_-1'))
+  ground.tiles.set(tile.key,tile)
+  const room=westHall([{...station,entrances:[]}],'light',ground)
+  const {contact,contains}=room.walk
+  try{
+    assert.deepEqual(room.points.map(p=>p.label),['A','C'])
+    for(const label of ['A','C'] as const)for(const pair of [undefined,[0,0],[1,1],[0,1],[1,0]] as const){
+      const path=niittykumpuRoute(label,pair)
+      for(const inbound of [true,false]){
+        const direction=inbound?1:-1,offset=pair?0:direction*.9
+        const start=path.sample(inbound?0:path.length,offset)
+        let at:Point=[start.x,start.y,start.z]
+        const legs=inbound?path.legs:path.legs.toReversed()
+        for(const [i,leg] of legs.entries()){
+          const sample=(t:number)=>path.sample(leg.s+(inbound?t:leg.run-t),offset)
+          if(leg.mode==='lift'){
+            assert.equal(contact.interaction!(at,true)?.handled,true)
+            const target=inbound?leg.b:leg.a
+            for(let tick=0;tick<16*hz;tick++){
+              const y=contact.advanceSupport!(at,1/hz)
+              assert.ok(y!==undefined&&Math.abs(y-at[1])<2.5/hz)
+              at=[at[0],y,at[2]]
+              if(tick===hz){
+                const approach=legs[i-1],outside=inbound?approach.a:approach.b
+                const q=at.map((n,j)=>n+(outside[j]-n)*1.25/approach.run)
+                assert.ok(contact.obstructed(at,[q[0],y,q[2]]))
+              }
+            }
+            assert.equal(at[1],target[1])
+            continue
+          }
+          const steps=Math.ceil(leg.run*hz/1.5)
+          let called=false
+          for(let j=1;j<=steps;j++){
+            const t=leg.run*j/steps,p=sample(t),to:Point=[p.x,p.y,p.z]
+            if(!called&&legs[i+1]?.mode==='lift'&&leg.run-t<1.95){
+              const cue=contact.interaction!(at,true)
+              assert.ok(cue?.handled||cue?.hint?.includes('enter the cabin'))
+              if(cue?.handled){
+                assert.ok(contact.obstructed(at,inbound?leg.b:leg.a))
+                for(let tick=0;tick<16*hz;tick++)contact.advanceSupport!(at,1/hz)
+              }
+              called=true
+            }
+            if(to[1]===-25&&!contains(to)){at=to;continue}
+            const next=stationStep(contact,{x:at[0],y:at[1],z:at[2],bearing:p.bearing,pitch:0},p.x,p.z)
+            assert.ok(next,JSON.stringify({label,pair,inbound,leg,t,at,to}))
+            assert.ok(Math.abs(next[1]-p.y)<.13)
+            if(leg.mode==='escalator'&&t>.5&&t<leg.run-.5){
+              const drift=contact.carry!(next)
+              assert.ok(drift&&direction*(drift.x*(leg.b[0]-leg.a[0])+drift.z*(leg.b[2]-leg.a[2]))>0)
+            }
+            at=next
+          }
+        }
+      }
+    }
+  }finally{room.dispose()}
+})
+
+test('A/C side glazing leaves the walking aperture clear on both faces',()=>{
+  const view=createNiittykumpuAccess('light')
+  try{
+    view.group.updateMatrixWorld()
+    for(const v of [-11.56,43.38])for(const side of [-1,1])for(const u of [18.4,21,23.6]){
+      const origin=new Vector3(...world([u,v+side*.6],5.8))
+      const axis=new Vector3(...world([u,v],5.8)).sub(origin).normalize()
+      const hits=new Raycaster(origin,axis,0,.59).intersectObject(view.group,true)
+      if(u===21)assert.equal(hits.length,0)
+      else{
+        const pane=hits[0]?.object
+        assert.ok(pane instanceof Mesh&&pane.material.transparent&&pane.material.opacity<1)
+      }
+    }
+  }finally{view.dispose()}
+})
+
+test('B reaches both underpass approaches below the intact road without a street handoff',{skip:!city},()=>{
+  const ground=groundForMall()
+  const tile=readTile('-54_-1')
+  ground.tiles.set(tile.key,tile)
+  const room=westHall([{...station,entrances:[]}],'light',ground)
+  const {contact}=room.walk
+  try{
+    const road=ground.surface(-10217.33,-133.84)
+    assert.equal(road.kind,'asphalt')
+    assert.ok(road.y>4&&!road.blocked)
+    room.group.updateMatrixWorld()
+    const ray=new Raycaster()
+    for(const [u,v] of [[-14,13],[-23.7,14.05],[-60.56,17.62],[-65.64,15.64],
+      [-69.17,6.45],[-74.37,-7.65],[-80.41,-26.61],[-72.7,23.25]]){
+      const eye=new Vector3(...world([u,v],-2.45+1.6))
+      for(const y of [-1,1]){
+        ray.set(eye,new Vector3(0,y,0))
+        const hit=ray.intersectObject(room.group,true)[0]
+        assert.ok(hit&&Math.abs(hit.distance-(y<0?1.6:u===-60.56?1.05:2.2))<.2,JSON.stringify({u,v,y}))
+      }
+    }
+    const hallPath=[[-4,9],[-14,13],[-23.7,14.05],[-60.56,17.62],[-65.64,15.64]]
+    for(const hz of [15,60])for(const branch of [[[-69.17,6.45],[-74.37,-7.65],[-80.41,-26.61]],
+      [[-67.84,20.18],[-72.7,23.25]]]){
+      const path=[...hallPath,...branch]
+      let p=world([-4,9],-2.45)
+      for(const [u,v] of [...path.slice(1),...path.toReversed().slice(1)]){
+        const [x,,z]=world([u,v],-2.45),[a,,b]=p,n=Math.ceil(Math.hypot(x-a,z-b)*hz/2)
+        for(let i=1;i<=n;i++){
+          const next=stationStep(contact,{x:p[0],y:p[1],z:p[2],bearing:0,pitch:0},a+(x-a)*i/n,b+(z-b)*i/n)
+          assert.ok(next,JSON.stringify({p,u,v}))
+          assert.equal(next[1],-2.45)
+          assert.equal(room.crossing(p,{x:next[0],y:next[1],z:next[2]},false),undefined)
+          p=next
+        }
+      }
+    }
+    for(const [u,v] of [[-83,-35],[-78,27],[-60.56,15.9],[-60.56,19.5],[-71.5,6]]){
+      const p=world([u,v],-2.45)
+      assert.equal(contact.floor(p,p[0],p[2]),undefined)
+    }
+  }finally{room.dispose()}
+})
+
+const inner=process.env.METRO_WEST_FILE,outer=process.env.METRO_KIVENLAHTI_FILE
+test('both scheduled M1 sides allow alighting and physical reboarding at Niittykumpu',{skip:!inner},async t=>{
+  const trunk=await archivedTrunk()
+  const bytes=(path:string)=>Uint8Array.from(readFileSync(path)).buffer
+  const data={...trunk,...await westernTracks(trunk,bytes(inner!),outer?bytes(outer):undefined)}
+  const room=westHall(data.stations,'light',new Ground({cells:[]},{bridges:[],platforms:[]}))
+  t.after(()=>room.dispose())
+  const stop=data.stations.find(s=>s.id===room.station)!
+  const island=platformModels([stop],'light',false,data.stations,new Map([[room.station,room.openings]]))
+  t.after(()=>island.dispose())
+  const service=metroService(data)
+  assert.ok(service.throughService)
+  for(const route of service.routes)for(const hz of [15,60]){
+    const j=new MetroJourney(service,island.obstacles,undefined,new Map([[room.station,room.walk]]))
+    const index=route.stations.findIndex(s=>s.id===room.station)
+    j.start({mode:'ride',direction:route.id,index,time:21*3600+45*60,line:'M1'})
+    const run=j.train!.run.id
+    assert.ok(j.alight())
+    for(let i=0;i<5*hz&&!j.walking;i++)j.advance(1/hz,{})
+    assert.ok(j.walking)
+    assert.equal(j.station.id,'2000105')
+    assert.equal(j.person.y,-25)
+    assert.ok(j.canBoard(true)&&j.board(true))
+    for(let i=0;i<5*hz&&j.crossing;i++)j.advance(1/hz,{})
+    assert.ok(j.rider&&!j.crossing)
+    assert.equal(j.nativeRideDoor?.direction,route.id)
+    assert.equal(j.nativeRideDoor?.runId,run)
+  }
+})
+
+test('B covers retain the three packed obstacles and leave the road clear',{skip:!city},async()=>{
+  const ground=groundForMall()
+  for(const key of ['-54_-1','-54_-2']){
+    const tile=await fitNiittykumpuTile(readTile(key))
+    ground.tiles.set(key,tile)
+  }
+  const owner=ground.tiles.get('-54_-1')!
+  for(const id of underpassShells)assert.ok(owner.buildings.some(b=>b.id===id))
+  for(const quality of ['light','high'] as const){
+    const group=new Group(),dispose=createUnderpassCovers(group,quality)
+    try{
+      group.updateMatrixWorld()
+      // A low skirt used to project through the passage ceiling at both shutters.
+      assert.ok(new Box3().setFromObject(group).min.y>hall+roof)
+      for(const [x,z,blocked] of [[-10221.5,-202,true],[-10220.5,-185,true],[-10210.65,-159,true],
+        [-10227.8,-101,true],[-10217.33,-133.84,false]] as const){
+        const surface=ground.surface(x,z)!
+        assert.equal(surface.blocked,blocked)
+        const ray=new Raycaster(new Vector3(x,12,z),new Vector3(0,-1,0),0,12-surface.y)
+        assert.equal(ray.intersectObject(group,true).length>0,blocked)
+      }
+    }finally{dispose()}
+  }
 })

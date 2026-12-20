@@ -12,14 +12,19 @@ const c=Math.cos(angle),s=Math.sin(angle)
 export function world([u,v]:Plan,y:number):Point{
   return [-10147.647+c*u-s*v,y,-106.774+s*u+c*v]
 }
+export const roof=3.8
 export const platform=-25,turn=-19.75,hall=-2.45,street=4.25
 const landing=world([-15.76,53.66],platform)
 const doors={
   A:{id:'n4104677175',door:[-10124.306,4.19306,-112.35],outside:[-10115.323,3.88108,-124.964]},
   C:{id:'n5922413734',door:[-10139.04,4.31,-59.425],outside:[-10144.238,4.22853,-43.377]},
 } satisfies Record<Exit,{id:string;door:Point;outside:Point}>
+export const portals=[
+  {letter:'A',side:-1,z:-8,end:-11.56,y:doors.A.door[1]},
+  {letter:'C',side:1,z:40,end:43.38,y:doors.C.door[1]},
+] as const
 const heading=(a:Point,b:Point)=>Math.atan2(b[0]-a[0],a[2]-b[2])
-export const niittykumpuDoors=(['A','C'] as const).map(label=>{
+export const niittykumpuDoors=portals.map(({letter:label})=>{
   const {id,door,outside}=doors[label], [x,y,z]=door
   const entrance:Entrance={id,label,x,y,z,landing}
   return {entrance,point:{station:'2000105',entrance:id,label,x:outside[0],y:outside[1],z:outside[2],
@@ -40,6 +45,12 @@ export const banks=[
 export const lifts:readonly [Plan,Plan][]=[
   [[19.09,7.64],[16.32,5.7]],
   [[8.44,5],[8.31,2.56]],
+]
+
+// Shared footprints for the B door returns and the cycle stands along the west wall.
+export const passageFixtures=[
+  ...[15.12,18.99].map(z=>({kind:'jamb' as const,x:-60.56,z:z+.565,width:.16,depth:1.13})),
+  ...Array.from({length:8},(_,i)=>({kind:'rack' as const,x:-71.5-i*.45,z:6-i*1.3,width:1.04,depth:.065})),
 ]
 
 type Mode='walk'|'escalator'|'lift'
