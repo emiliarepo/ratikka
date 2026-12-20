@@ -519,3 +519,9 @@ Separated the deployed client commit from the immutable city's producer so clien
 The local bake produced 4,685 tiles. At Postitalo the projected area of tilted walls fell from 24.103 m² to zero. The [Keilaniemi audit](issues.md#map-and-movement) found three excursions above 15 cm, down from six within the same radius. The path samples changed from 7,382 to 7,405. These are local packed results.
 
 The first extras run wrote the pedestrian network to the checkout's scratch cache because the walker compiler followed a directory symlink. Stage a copy of the compiler so its default output stays in the temporary tree. Run `.venv/bin/python -m pytest -q tests/test_isolated_extras.py` to check cache isolation on both failure and success.
+
+## 2026-12-20 — iPhone startup
+
+The owner still saw a crash near 26% after #406. The public site served `869b5f36` at the initial check and `3f7e9046` at the next check. Both have the same client source and city pin. Wireless Safari inspection of the RATIKKA tab showed memory pressure. The exit reason remains unknown.
+
+On coarse pointers, Metro sign panels now paint at full resolution before their first draw. In local WebKit with an iPhone viewport and the pinned city, canvases requesting a context by 45% represented 835 MiB before and 394 MiB after, counting each canvas once at width × height × four bytes. This estimates pixel storage, not process memory. Verify cold and warm starts on the [public site](https://ratikka.emiliarepo.dev/) without QA flags, then a menu action, Metro departure, signs on approach and Continue.
