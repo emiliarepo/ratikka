@@ -1,7 +1,6 @@
 import type {Group} from 'three'
 import {Batch,paint,xyz,type Point,type LinePose} from '../view/mesh.js'
 import {islandSigns} from './rail-signs.js'
-
 import {airportAccess} from './airport-access.js'
 import {platformBoard} from './platform-boards.js'
 
@@ -59,6 +58,32 @@ function endWall(m:Batch,p:LinePose,rise:number,tracks:LinePose[]){
   }
 }
 
+function information(m:Batch,root:Group,p:LinePose,side:number,airport:boolean){
+  const r=side*2.15,blue=0x172b5e
+  m.axis(p,r,1.82,0,1.04,2.54,5.6,blue)
+  m.axis(p,r,3.13,0,1.16,.11,5.76,0xcacbc6)
+  m.axis(p,r,.65,0,1.12,.2,5.7,0x353942)
+  for(const face of [-1,1]){
+    for(const s of [-1.77,-.59,.59,1.77]){
+      m.axis(p,r+face*.54,1.98,s,.05,1.32,1.04,0xe3e6e2)
+      m.axis(p,r+face*.58,2.54,s,.04,.16,1.03,0x3081ac)
+      for(let j=0;j<6;j++){
+        m.axis(p,r+face*.575,2.36-j*.16,s-.07,.023,.047,.73,0x7d8f99)
+        m.axis(p,r+face*.575,2.36-j*.16,s+.38,.023,.08,.08,j%2?0xb83c51:0x4490ac)
+      }
+    }
+    const s=face*4.85
+    for(const h of [.73,.99])m.axis(p,r,h,s,.62,.09,2.94,0x40464b)
+    for(const u of [-1.2,0,1.2])m.axis(p,r,.78,s+u,.45,.46,.085,0x9ca5a6)
+    for(const u of [-.24,0,.24])m.axis(p,r+u,1.05,s,.22,.077,2.96,0xaaa799)
+  }
+  platformBoard(root,m,p,r,3.66,0,'i',airport?'Lentoasema':'Aviapolis',airport?'Flygplatsen':'Info')
+  return (x:number,z:number)=>{
+    const u=(z-p.z)*p.tx-(x-p.x)*p.tz-r,s=Math.abs((x-p.x)*p.tx+(z-p.z)*p.tz)
+    return Math.abs(u)<.79&&s<3.05||Math.abs(u)<.59&&Math.abs(s-4.85)<1.72
+  }
+}
+
 function hall(points:Point[],airport:boolean,root:Group,material:ReturnType<typeof paint>,bores:Point[][]){
   const m=new Batch()
   const poses=frames(points)
@@ -110,7 +135,9 @@ function hall(points:Point[],airport:boolean,root:Group,material:ReturnType<type
       }
     }
   }
+  const blocked=information(m,root,poses[20],airport?1:-1,airport)
   m.add(root,material,airport?'Lentoasema':'Aviapolis')
+  return blocked
 }
 
 export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[]){
@@ -122,8 +149,8 @@ export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[]){
     shader.fragmentShader='varying vec3 stationPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
       '{vec3 worldPos=stationPosition;'+access.openings+'}')
   }
-  hall(data.aviapolis,false,root,lining,data.tubes.slice(0,4))
-  hall(data.airport,true,root,lining,data.tubes.slice(2))
+  const avi=hall(data.aviapolis,false,root,lining,data.tubes.slice(0,4))
+  const terminal=hall(data.airport,true,root,lining,data.tubes.slice(2))
   const portals=[data.tubes[0],data.tubes[1],data.tubes[4].slice().reverse(),data.tubes[5].slice().reverse()]
   const mouths=portals.map(p=>frames(p)[0])
   const cut=(east?:number,south?:number,size=0)=>{
@@ -137,5 +164,5 @@ export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[]){
     }
     return code+access.cut(east,south,size)
   }
-  return {...access,cut,dispose(){lining.dispose();access.dispose()}}
+  return {...access,cut,blocked:(x:number,z:number)=>avi(x,z)||terminal(x,z),dispose(){lining.dispose();access.dispose()}}
 }

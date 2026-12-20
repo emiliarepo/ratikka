@@ -3,8 +3,8 @@ import {Batch,paint,xyz,type Point} from '../view/mesh.js'
 import {platformBoard} from './platform-boards.js'
 import {end,entrances,run,type Run} from './airport-plan.js'
 import {airportLifts} from './airport-lifts.js'
+import {pavilion,enclose,type Walk} from './airport-halls.js'
 
-type Walk={axis:Run,left:number,right:number,steps:boolean}
 type Walker={x:number,y:number,z:number}
 const steel=0x9babb0,light=0xfffce9,ink=0x263344
 const near=(x:number,z:number)=>x>470&&x<770&&z< -14750&&z> -15200||x>1180&&x<1330&&z< -15950&&z> -16450
@@ -26,29 +26,47 @@ function escalator(root:Group,m:Batch,p:Run,accent:number,width:number,material:
       mesh.updateMatrix()
     }
   })
+  const [x,y,z]=end(p),top={...p,x,y,z}
   for(const r of [-width,0,width]){
-    m.stripe(p,{...p,x:end(p)[0],y:p.y+p.rise,z:end(p)[2]},r,r,-.12,steel,.92)
+    m.stripe(p,top,r,r,-.12,steel,.92)
     for(const h of [.08,.95])m.beam(xyz(p,r,h),xyz(p,r,p.rise+h,p.length),.14,.1,h>.5?ink:light)
   }
   for(const side of [-1,1]){
     const r=side*(width+.08)
-    m.beam(xyz(p,r,1.67),xyz(p,r,p.rise+1.67,p.length),.14,4.5,accent)
+    m.stripe(p,top,r,r,-.42,accent,3.8)
+    m.beam(xyz(p,r,3.74),xyz(p,r,p.rise+3.74,p.length),.16,.19,steel)
+    m.beam(xyz(p,r,1.08),xyz(p,r,p.rise+1.08,p.length),.16,.1,0xe7e6dd)
     m.beam(xyz(p,r*.94,3.33),xyz(p,r*.94,p.rise+3.33,p.length),.12,.09,light)
     for(let j=0;j<p.length;j+=1.6){
       const h=j*p.rise/p.length
       m.axis(p,r,h+1.66,j,.17,3.5,.04,steel)
     }
   }
-  m.beam(xyz(p,0,3.68),xyz(p,0,p.rise+3.68,p.length),width*2+.3,.18,0xedeee9)
+  m.stripe(p,top,-width-.15,width+.15,3.68,0xedeee9)
+  for(const s of [0,p.length]){
+    const h=s?p.rise:0
+    m.axis(p,0,h+3.6,s,width*2+.31,.22,.33,steel)
+    for(const side of [-1,1]){
+      m.axis(p,side*(width+.08),h+1.76,s,.22,3.63,.37,accent)
+      m.axis(p,side*.12,h+.82,s,.095,.095,.4,side*(s?-1:1)>0?0x5bea80:0xed3a32)
+    }
+  }
   return (time:number)=>{for(const move of bands)move(time)}
 }
 
 export function airportAccess(root:Group,structures:Batch[]){
   const lifts=airportLifts(root),material=paint(),walks:Walk[]=[],cuts:Walk[]=[],openings:Walk[]=[]
+  const glass=paint({transparent:true,opacity:.35,depthWrite:false})
   const animate:{p:Run,move:(time:number)=>void}[]=[]
   for(const {platform,station,name,sv,hall,flights,street} of entrances){
     const m=new Batch(),avi=station==='Aviapolis',accent=avi?0xb04532:0x287a8a
+    const start=walks.length
     structures.push(m)
+    if(name!=='Lentoasema'){
+      const panes=new Batch()
+      pavilion(root,m,panes,flights.at(-1)!,name,street)
+      panes.add(root,glass,name)
+    }
     function deck(axis:Run,left:number,right:number,colour=0xc4c3b9){
       const w={axis,left,right,steps:false}
       walks.push(w)
@@ -71,11 +89,27 @@ export function airportAccess(root:Group,structures:Batch[]){
         platformBoard(root,m,p,0,p.rise+2.87,p.length+.32,'↓','Raiteet 1–2','Spår · Tracks')
       }else if(i===1){
         landing(p,-8,0,-6,avi?7:6,false)
+        if(avi){
+          m.axis(p,4.7,3.2,0,4.72,1.08,.32,steel)
+          m.axis(p,4.7,2.77,-.19,4.36,.095,.075,light)
+          m.axis(p,2.49,1.36,0,.26,2.72,.23,steel)
+        }
         platformBoard(root,m,p,0,2.96,-.3,'↑',name,sv)
       }
       if(i===flights.length){
         cuts.push({...w,axis:run(xyz(p,0,p.rise-14*p.rise/p.length,p.length-14),end(p)),right:avi?7:width})
         cuts.push(landing(p,0,9,-7,7,true))
+        if(name==='Tietotie')cuts.push(landing(p,-1,2,6,11,true))
+        if(name==='Lentoasema'){
+          const q=run(street[1],street[2])
+          for(let s=1;s<q.length;s+=2.6){
+            const h=s*q.rise/q.length
+            m.axis(q,0,h+4.83,s,11.76,.14,.26,0xa97e59)
+            for(const r of [-5.47,5.47])m.axis(q,r,h+2.42,s,.19,4.89,.19,steel)
+          }
+          platformBoard(root,m,q,0,3.41,7,'↑','Terminaali','Terminal · Bussit')
+          platformBoard(root,m,q,0,3.41,24,'↓','Junat','Tåg · Trains')
+        }
       }else if(i>0){
         const next=flights[i],r=across(p,next.x,next.z)
         landing(p,0,5,Math.min(0,r)-width,Math.max(0,r)+width,true)
@@ -87,8 +121,9 @@ export function airportAccess(root:Group,structures:Batch[]){
         const p=run(points[i-1],points[i]),len=p.length
         const w=deck(p,-half,half)
         if(!outside)openings.push(w)
+        else cuts.push(w)
         if(i>1)landing(p,-1.7,.1,-half,half,false)
-        if(outside&&i===points.length-1)continue
+        if(outside&&(i===points.length-1||name!=='Lentoasema'))continue
         const h=outside?5:3.57
         m.beam(xyz(p,0,h),xyz(p,0,p.rise+h,len),half*2+.44,.22,outside?0xdbd6c6:0xd9dad5)
         for(const side of [-1,1]){
@@ -96,7 +131,7 @@ export function airportAccess(root:Group,structures:Batch[]){
           m.beam(xyz(p,r*.63,h-.15),xyz(p,r*.63,p.rise+h-.15,len),.14,.08,light)
           if(len<7)continue
           const a=i===1?3:2.5,b=len-2.5
-          m.beam(xyz(p,r,h/2,a),xyz(p,r,p.rise+h/2,b),.15,h,outside?0x73949e:0x949390)
+          if(outside)m.beam(xyz(p,r,h/2,a),xyz(p,r,p.rise+h/2,b),.15,h,outside?0x73949e:0x949390)
           m.beam(xyz(p,r-side*.1,1,a),xyz(p,r-side*.1,p.rise+1,b),.1,.18,accent)
           for(let s=a;s<=b;s+=1.75){
             m.axis(p,r,h/2+p.rise*s/len,s,.24,h,.095,outside?ink:steel)
@@ -107,6 +142,9 @@ export function airportAccess(root:Group,structures:Batch[]){
         if(len>12)platformBoard(root,m,p,0,h-.65,len*.52,'↑',name,sv)
       }
     }
+    const rooms=walks.slice(start)
+    if(avi)rooms.push({axis:flights[0],left:2.4,right:6.9,steps:true})
+    enclose(m,rooms,accent)
   }
   function find(x:number,z:number,y:number){
     if(!near(x,z)||!Number.isFinite(y))return
@@ -133,6 +171,7 @@ export function airportAccess(root:Group,structures:Batch[]){
     return code
   }
   return {
+    platforms:new Set(['w461307443','w388159322','w462109862','w388159323']),
     shells:entrances.flatMap(e=>e.shells.map(id=>'bw'+id)),
     cut:(x?:number,z?:number,size?:number)=>clip(cuts,x,z,size),
     openings:clip(openings),
@@ -164,6 +203,6 @@ export function airportAccess(root:Group,structures:Batch[]){
       if(!near(x,z))return
       for(const {p,move} of animate)if(Math.hypot(x-p.x,z-p.z)<140)move(time)
     },
-    dispose(){lifts.dispose();material.dispose()}
+    dispose(){lifts.dispose();material.dispose();glass.dispose()}
   }
 }

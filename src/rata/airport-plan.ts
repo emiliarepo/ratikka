@@ -33,8 +33,8 @@ function airport(terminal:boolean):Entrance{
     const first=run([1264.5,16.3,-16374.5],[1234.1,33,-16346.4])
     const last=run([1230.2,33,-16350.4],[1261,49.5,-16378])
     return {station:'Lentoasema',name:'Lentoasema',sv:'Flygplatsen · Airport',platform,
-      hall:[end(platform),[1304,16.3,-16341],[1292.7,16.3,-16344.7],xyz(first)],
-      flights:[first,last],street:[end(last),[1264,49.5,-16381],[1229.5,49.05,-16418.6],[1217.1,49.05,-16407.3],[1213,49.05,-16403.5]],
+      hall:[end(platform),[1304,16.3,-16341],[1292.7,16.3,-16344.7],xyz(first,0,0,-3.6)],
+      flights:[first,last],street:[end(last),[1264,49.5,-16381],[1240,49.26,-16406],[1229.5,49.24,-16394],[1224,49.21,-16388]],
       shells:['1005656122','1006102638']}
   }
   const first=run([1238.3,16.3,-15997.8],[1224,24.15,-16013.5])
@@ -42,7 +42,7 @@ function airport(terminal:boolean):Entrance{
   const third=run(xyz(first,0,15.7),xyz(first,0,23.55,first.length))
   const last=run(xyz(first,4.4,23.55,first.length),xyz(first,4.4,31.4))
   return {station:'Lentoasema',name:'Tietotie',sv:'Datavägen',platform,
-    hall:[end(platform),[1231,16.3,-16191],[1216,16.3,-16172],[1209,16.3,-16034],[1222,16.3,-16008],[1232,16.3,-15997],[1239.8,16.3,-15996.2],xyz(first)],
+    hall:[end(platform),[1231,16.3,-16191],[1216,16.3,-16172],[1209,16.3,-16034],[1222,16.3,-16008],[1233,16.3,-15993.5],xyz(first,0,0,-3.6)],
     flights:[first,second,third,last],street:[end(last),[1241,47.7,-15994.8],[1235.4,47.7,-15995],[1231.8,47.7,-15991.7]],
     shells:['355761291']}
 }

@@ -429,6 +429,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       const hit=sample(x,z,y)
       if(hit){
         hit.blocked=barriers.some(blocks=>blocks(x,z))
+        if(mouths&&mouths.platforms.has(hit.id))return {...hit,blocked:hit.blocked||mouths.blocked(x,z),object:mouths}
         // The hall walls are at street level below the Myyrmäki platforms.
         if(hallBelow&&hit.y>hallBelow.center[1]+hallBelow.top&&
           Math.hypot(x-hallBelow.center[0],z-hallBelow.center[2])<Math.hypot(hallBelow.length,hallBelow.width)/2+1)
