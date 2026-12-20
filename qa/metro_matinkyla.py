@@ -44,8 +44,11 @@ def western_city(local=ROOT / '.local', matinkyla=None, kivenlahti=None, *, terr
         else:
             terrain = terrain.resolve()
             manifest = (terrain / 'city.json').read_bytes()
-            if sha256(manifest).hexdigest() != '82b72051d026096e5eb62a5d35c76da6db99555e39cc9fa9bccfb62324e4a1f6':
-                raise ValueError('Expected the 4,685-tile Matinkylä bake')
+            if sha256(manifest).hexdigest() not in {
+                '82b72051d026096e5eb62a5d35c76da6db99555e39cc9fa9bccfb62324e4a1f6',
+                'ec99cdce941eac2fc3e56ea8db886646a88bff750aa0dd641c71c0875ed319c3',
+            }:
+                raise ValueError('Expected the 4,685 or 4,732 tile Matinkylä bake')
             (root / 'city').symlink_to(terrain)
             (root / 'trunk').symlink_to(city)
         (root / 'index.html').write_bytes(html)
@@ -71,7 +74,7 @@ def check_matinkyla(url):
         page.locator('#load').wait_for(state='hidden')
         result = page.evaluate("""async () => {
           const {stage,metro}=ratikka, j=metro.journey
-          if(stage.meta.cells.length!==4685 || !j.service.throughService || j.station.fi!=='Tapiola')
+          if(![4685,4732].includes(stage.meta.cells.length) || !j.service.throughService || j.station.fi!=='Tapiola')
             throw Error('Expected the local bake and a through service at Tapiola')
           const run=j.train.run, calls=[]
           for(let i=0;i<420*60;i++){
@@ -102,7 +105,7 @@ if __name__ == '__main__':
     parser.add_argument('--local', type=Path, default=ROOT / '.local', help='directory containing geometry20')
     parser.add_argument('--matinkyla', type=Path, help='use pinned Matinkylä JSON instead of compiling')
     parser.add_argument('--kivenlahti', type=Path, help='extend to Kivenlahti with the pinned second JSON')
-    parser.add_argument('--terrain', type=Path, help='serve the separate matin-fixed21 bake')
+    parser.add_argument('--terrain', type=Path, help='serve the separate matin40 or matin-fixed21 bake')
     parser.add_argument('--check', action='store_true', help='ride M1 and check terrain above Matinkylä')
     args = parser.parse_args()
     if args.check and (not args.terrain or args.kivenlahti):

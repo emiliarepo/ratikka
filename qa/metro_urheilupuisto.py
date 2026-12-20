@@ -132,7 +132,8 @@ if __name__ == '__main__':
     parser.add_argument('--matinkyla', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--hz', type=int, choices=[15, 60], default=60)
+    parser.add_argument('--terrain', type=Path, help='override the default matin-fixed21 bake')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    with western_city(args.local, args.matinkyla, terrain=args.local / 'matin-fixed21') as address, chromium() as browser:
+    with western_city(args.local, args.matinkyla, terrain=args.terrain or args.local / 'matin-fixed21') as address, chromium() as browser:
         check_access(browser.new_page(viewport={'width': 920, 'height': 580}), address, args.output, args.hz)
