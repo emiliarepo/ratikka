@@ -171,35 +171,30 @@ def protected(city):
             yield Feature(f.id,area_only(sh.Polygon(f.g)),{})
 
 
-def _cut_feature(f, reserves, layers, sea, extra_cuts=None, prebuffered=False):
+def _cut_feature(f, layers, sea, extra_cuts=None):
     geom = f.g
-    sh.prepare(geom)
+    # Layer.near prepares its query temporarily. Preparing geom here would
+    # retain GEOS indexes on the sorted inputs and unchanged outputs.
     cuts = []
-    for p in reserves.near(geom):
-        if geom.intersects(p.g):
+    for layer, margin in layers:
+        for p in layer.near(geom, margin):
+            cut = p.g
+            if margin:
+                cut = cut.buffer(margin, quad_segs=4)
+                if not geom.intersects(cut):
+                    continue
+            if cut.covers(geom):
+                return None
+            cuts.append(cut)
+    for p in sea.near(geom):
+        if p.g.covers(geom):
+            return None
+        cuts.append(p.g.intersection(geom.envelope))
+    if extra_cuts is not None:
+        for p in extra_cuts.near(geom):
             if p.g.covers(geom):
                 return None
             cuts.append(p.g)
-    for layer, margin in layers:
-        if prebuffered or not margin:
-            for p in layer.near(geom):
-                if geom.intersects(p.g):
-                    if p.g.covers(geom):
-                        return None
-                    cuts.append(p.g)
-        else:
-            cuts.extend(p.g.buffer(margin) for p in layer.near(geom, margin))
-    for p in sea.near(geom):
-        if geom.intersects(p.g):
-            if p.g.covers(geom):
-                return None
-            cuts.append(p.g.intersection(geom.envelope))
-    if extra_cuts is not None:
-        for p in extra_cuts.near(geom):
-            if geom.intersects(p.g):
-                if p.g.covers(geom):
-                    return None
-                cuts.append(p.g)
     if not cuts:
         g = geom
     elif len(cuts) == 1:
@@ -211,23 +206,19 @@ def _cut_feature(f, reserves, layers, sea, extra_cuts=None, prebuffered=False):
     return None
 
 
-def _prebuffer_layers(layers):
-    out = []
-    for layer, margin in layers:
-        if margin:
-            buffered = Layer([Feature(p.id, p.g.buffer(margin, quad_segs=4), {}) for p in layer])
-            out.append((buffered, 0))
-        else:
-            out.append((layer, 0))
-    return tuple(out)
+def _cut_layers(city):
+    # Reuse long track buffers, but buffer buildings and trees only where
+    # their existing spatial indexes find candidates near the patch.
+    tracks = Layer(Feature(p.id, p.g.buffer(3.25, quad_segs=4), {}) for p in city.tracks)
+    return ((Layer(protected(city)), 0), (tracks, 0), (city.platforms, 1.),
+            (city.bridges, 0), (city.crossings, 0), (city.buildings, 1.3),
+            (city.grass_beds, 0), (city.trees, 1.))
 
 
 def recover(city):
-    reserves = Layer(protected(city))
-    layers = _prebuffer_layers(((city.tracks,3.25),(city.platforms,1.),(city.bridges,0),
-                                (city.crossings,0),(city.buildings,1.3),(city.grass_beds,0),(city.trees,1.)))
+    layers = _cut_layers(city)
     for f in sorted(relations(),key=lambda f:f.id):
-        kept = _cut_feature(f, reserves, layers, city.land.sea, prebuffered=True)
+        kept = _cut_feature(f, layers, city.land.sea)
         if kept is not None:
             yield kept
 
@@ -236,12 +227,10 @@ def recover_hsy(city, root=None):
     features = sorted(hsy_features(root), key=lambda f: f.id)
     if not features:
         return
-    reserves = Layer(protected(city))
-    surveyed = Layer([f for f in city.surfaces if f.get('priority', 0) > 0])
-    layers = _prebuffer_layers(((city.tracks,3.25),(city.platforms,1.),(city.bridges,0),
-                                (city.crossings,0),(city.buildings,1.3),(city.grass_beds,0),(city.trees,1.)))
+    layers = _cut_layers(city)
+    surveyed = Layer(f for f in city.surfaces if f.get('priority', 0) > 0)
     for f in features:
-        kept = _cut_feature(f, reserves, layers, city.land.sea, extra_cuts=surveyed, prebuffered=True)
+        kept = _cut_feature(f, layers, city.land.sea, extra_cuts=surveyed)
         if kept is not None:
             if kept.get('material') == PAVE and hasattr(city.land, 'at'):
                 cx, cz = kept.g.representative_point().coords[0]
