@@ -60,3 +60,29 @@ function trainView(){
 assert.deepEqual(trainView(),trainView())
 compact.dispose()
 assert.equal(compact.group.children.length,0)
+
+// An east-west rail crossing needs abutments at the east and west banks.
+// A world-Z test puts full-height walls across both street approaches.
+const oblique=createRata({rata:{
+  lines:[],points:[],portals:[],islands:[],footbridge:[[100,15,0],[120,15,0]],
+  spans:[{direction:[1,0],road:17,thickness:1,
+    points:[[-20,24,-6],[20,24,-6],[20,24,6],[-20,24,6],[-20,24,-6]]}]
+}})
+assert.ok(oblique)
+const banks=new Set<number>()
+for(const child of oblique.group.children){
+  if(!(child instanceof Mesh))continue
+  const mesh:BufferGeometry=child.geometry
+  const vertices=mesh.attributes.position
+  const index=mesh.index
+  if(!index)continue
+  for(let i=0;i<index.count;i+=3){
+    const triangle:number[]=[index.getX(i),index.getX(i+1),index.getX(i+2)]
+    if(triangle.every(j=>vertices.getX(j)>80||vertices.getY(j)>17))continue
+    const x:number[]=triangle.map(j=>vertices.getX(j))
+    assert.equal(Math.max(...x),Math.min(...x))
+    banks.add(x[0])
+  }
+}
+assert.deepEqual(banks,new Set([-20,20]))
+oblique.dispose()

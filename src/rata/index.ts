@@ -7,7 +7,7 @@ type Switch=[x:number,y:number,z:number,tx:number,ty:number,tz:number]
 type Portal={z:number,y:number,posts:number[],tracks:number[]}
 type Axis=[x:number,z:number][]
 type Pier=[x:number,y:number,z:number,top:number]
-type Span={points:Point[],road:number,axes?:Axis[],thickness:number,piers?:Pier[]}
+type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
 type Island={points:Point[],ids:string[]}
 type RataData={lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
 type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,next:number}
@@ -35,6 +35,7 @@ function mast(value:unknown):value is Portal{
 }
 function deck(value:unknown):value is Span{
   return record(value)&&rows(value.points,point,4)&&finite(value.thickness)&&finite(value.road)&&
+    (value.direction===undefined||pair(value.direction))&&
     (value.axes===undefined||rows(value.axes,(axis):axis is Axis=>rows(axis,pair,2)))&&
     (value.piers===undefined||rows(value.piers,pier))
 }
@@ -188,7 +189,7 @@ function portal({z,y,posts,tracks}:Portal,m:Batch){
   }
 }
 
-function span({points,road,axes,thickness:thick,piers=[]}:Span,m:Batch){
+function span({points,road,axes,direction=[0,1],thickness:thick,piers=[]}:Span,m:Batch){
   const rim=points.slice(0,-1)
   const faces=ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
   for(const h of [0,-thick]){
@@ -200,7 +201,8 @@ function span({points,road,axes,thickness:thick,piers=[]}:Span,m:Batch){
     const a=points[i-1],b=points[i],u=lift(a,-thick),v=lift(b,-thick)
     m.quad(a,b,v,u,stone)
     if(axes)continue
-    if(Math.abs(b[2]-a[2])>Math.abs(b[0]-a[0])){
+    const dx=b[0]-a[0],dz=b[2]-a[2],[tx,tz]=direction
+    if(Math.abs(dx*tx+dz*tz)>Math.abs(dx*tz-dz*tx)){
       m.beam(a,b,.36,.33,0xc0bcae)
       m.beam(lift(a,1.12),lift(b,1.12),.065,.065,steel)
       const n=Math.ceil(length(a,b)/1.8)

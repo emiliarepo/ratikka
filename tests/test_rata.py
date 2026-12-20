@@ -89,3 +89,45 @@ def test_crossings(scene):
 def test_mesh(scene):
     subprocess.run(['node','tests/rata.test.mjs','--live'],cwd=geo.ROOT,check=True,
                    input=geo.compact(scene.rata))
+
+
+@pytest.mark.parametrize('missing', [None, 'bank', 'upper clearance', 'lower clearance', 'approach'])
+def test_intermediate_railway_uses_banks_and_preserves_street(missing):
+    def rail(key, z, a, b, **tags):
+        return geo.Feature(key, sh.LineString([(a,z),(b,z)]), dict(railway='rail', **tags))
+
+    bridge = dict(layer='1', bridge='yes')
+    ways = [rail('split', 0, -9, -1, **bridge), rail('continued', 0, -1, 9, **bridge),
+            rail('reverse', 6, 9, -9, **bridge),
+            geo.Feature('street', sh.LineString([(0,-12),(0,12)]), dict(highway='tertiary'))]
+    for z in (0,6):
+        ways.append(rail(f'west{z}', z, -32, -9))
+        if z or missing != 'approach':
+            ways.append(rail(f'east{z}', z, 32, 9))
+    upper = 30 if missing == 'upper clearance' else 35
+    pair = [SimpleNamespace(poly=sh.box(-5,z,5,z+6), axis=[0,-3,0,1,12,upper,upper,0])
+            for z in (-3,3)]
+    street = 21 if missing == 'lower clearance' else 17
+
+    def height(xy):
+        x,z = xy.T
+        bank = abs(x) > 20
+        if missing == 'bank':
+            bank &= (x < 0) | (z < 3)
+        return np.where(bank, 24+x*.01, street)
+
+    land = SimpleNamespace(height=height, at=lambda x,z: street)
+    result = rata.intermediate(geo.Layer(ways), land, pair)
+    if missing:
+        assert result is None
+        return
+    span, lines = result
+    assert {line['id'] for line in lines} == {'split', 'reverse'}
+    assert span['direction'] == [1,0]
+    assert span['road'] == street
+    assert min(y for x,y,z in span['points'])-span['thickness'] > street+5
+    footprint = sh.Polygon(np.array(span['points'])[:,::2])
+    for line in lines:
+        x,y,z = np.array(line['points']).T
+        assert footprint.covers(sh.LineString(np.column_stack((x,z))))
+        assert y == pytest.approx(24+.385+.01*x, abs=.011)
