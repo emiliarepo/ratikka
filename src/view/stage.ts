@@ -244,10 +244,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     nativeStreetPair(metro),publicStreet?.contract,metro?.stations??[])
   const west=qaFlags.get('west')
   const westernRide=admission.mode==='qa'&&(west==='matinkyla'||west==='kivenlahti')
-  const expandedWest=westernRide&&qaFlags.has('localTerrain')&&meta.cells.length===4685&&
+  const westManifest=meta.cells.length===4732?'ec99cdce941eac2fc3e56ea8db886646a88bff750aa0dd641c71c0875ed319c3':
+    meta.cells.length===4685?'82b72051d026096e5eb62a5d35c76da6db99555e39cc9fa9bccfb62324e4a1f6':undefined
+  const expandedWest=westernRide&&qaFlags.has('localTerrain')&&westManifest&&
     cityRevision===undefined&&cityProducer===undefined&&!metro&&!metroUnavailable
-  const localWestHall=expandedWest&&await releaseHash(await getBytes('city.json'))===
-    '82b72051d026096e5eb62a5d35c76da6db99555e39cc9fa9bccfb62324e4a1f6'
+  const localWestHall=expandedWest&&await releaseHash(await getBytes('city.json'))===westManifest
     ?await import('../metro/west/urheilupuisto.js'):undefined
   const matinkyla=localWestHall?await import('../metro/matinkyla/room.js'):undefined
   const niitty=localWestHall?await import('../metro/niittykumpu/room.js'):undefined
