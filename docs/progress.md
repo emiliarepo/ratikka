@@ -1388,7 +1388,12 @@ saved it with the regional origin. The test uses the archived timetable
 and current room contacts. It does not cover every historical walking
 pose, hold or turnback. An exploratory probe without room contacts
 rejected default walks at Ruoholahti and Kulosaari in both directions.
-Those positions need comparison with actual old player saves.
+A separate run loaded the full V2 geometry20 city in the current client.
+All 30 Ride saves and 30 walks captured immediately after alighting
+restored on V3, including both directions at those stations. The V2
+server reported a missing vehicle-mark.json during capture. The regional
+restore completed without page errors. The public selector also resumed
+M1 at Kivenlahti after a reload.
 
 An M2 rider had an available landing at each of the 16 trunk stations
 in both directions at 15 and 60 Hz. At Kulosaari the passenger left the
