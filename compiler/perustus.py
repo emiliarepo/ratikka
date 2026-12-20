@@ -4,7 +4,7 @@ from base64 import b64decode, b64encode
 import numpy as np
 import shapely as sh
 
-from .facades import REPLACED
+from .facades import RENDER_EXCLUDED, REPLACED
 from .slab_rim import surveyed_rim
 from .geo import ROOT, X0, Z0, read
 
@@ -183,6 +183,37 @@ def protected_edges(city, lines, clearance=.65):
                     geometry = area
             blocked |= sh.dwithin(lines,geometry,clearance)
     return blocked
+
+
+def extrusion_foot(city, f, shape, base, origin):
+    """Extend simple residential prisms without moving the facade or roof."""
+    low = base-1.6
+    if (f.get('building') not in {'apartments','house','residential','terrace','detached',
+                                   'duplex','semidetached_house'}
+            or f.get('layer') not in (None,'0') or f.get('location') not in (None,'surface')
+            or f.get('parking') or f.get('trimmed') or f.get('soffit')
+            or any(f.get(tag) not in (None,'0','no') for tag in
+                   ('min_height','building:min_level','building:part','bridge','tunnel'))
+            or f.id in RENDER_EXCLUDED or f.id in SPECIAL or f.get('ratu') in FITTED
+            or shape.geom_type!='Polygon' or shape.interiors or not shape.is_valid):
+        return low
+    # Trace the packed rim, including lows between vertices on long walls.
+    ring = np.asarray(shape.exterior.coords)[:,:2]
+    packed = np.rint((ring-origin)*100)*.01+origin
+    edges = np.stack((packed[:-1],packed[1:]),axis=1)
+    points,_ = trace(edges)
+    grade = elevation(city.land.h,points)
+    if grade is None or not np.isfinite(grade).all():
+        return low
+    bottom = grade.min()
+    # Limit the extra skirt to one more foundation depth. Larger drops
+    # need evidence of a basement rather than another storey of solid wall.
+    if (bottom<35 or not 2<=round(low*100)-bottom<=160
+            or city.land.in_water(points).any() or protected(city,shape)
+            or protected_edges(city,sh.linestrings(edges)).any()):
+        return low
+    city.counts['supportedExtrusions'] += 1
+    return (np.floor(bottom)-8)*.01
 
 
 def panels(edges, base, depth):
