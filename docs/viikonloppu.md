@@ -107,9 +107,41 @@ The middle doors need boarding treatment. Do not claim level accessibility.
 Run `python -m pytest -q tests/test_viikonloppu.py` with the platform hooks.
 Eight checks passed locally. These cover the Kampintori curves, schedule arrays and dates, selected
 keys, joins over ±30 m, right-hand edges, crossing centres, stationary walls
-and jambs, plus H0285 body walls sampled every 25 cm over ±30 m. Verify
-moving traffic, rendered boarding, walking and both directions at normal
-and low frame rates before release.
+and jambs, plus H0285 body walls sampled every 25 cm over ±30 m.
+
+## Weekday journeys
+
+The local client used geometry20 with paths `4d35b6e8b6aa`, traffic
+`69341ed46836` and the matching service week of 14 December 2026.
+The selector and Explore map showed “1 Telakkakatu – Käpylä” with
+the weekday calendar. The weekend pattern has its own entry.
+
+Run these checks with the matching service file beside the timetable.
+
+```sh
+for mode in list origin transfer; do
+  node qa/service_acceptance.mjs web/city 1 --"$mode"
+done
+node qa/service_acceptance.mjs web/city 1
+.venv/bin/python qa/corridor_review.py --keys 1-0 1-1 --sections 0
+node qa/line-6-access.mjs web/city
+```
+
+Monday’s 11:11 outbound and 11:16 inbound rides passed all 108 calls
+at 15 and 60 Hz. The same vehicle continued in the opposite direction
+at both terminals. All four origin checks and four transfers passed.
+At H0313 the passenger
+changed to 6-0 and at H0270 to 7-1. The Friday 07:07 queue check
+passed at both rates with `qa/flow_sweep.mjs --case=1-1,4,07:07,0,1`.
+
+Both directions passed the packed clearance, door and exit checks.
+The network scan flagged individual doors at H0813, H0282, H0802 and
+H0444. With the actual Valmet and X34 door positions, all 270 landings
+per vehicle allowed reboarding through the same door.
+The client rendered cab, window, platform and side views at 15 and
+60 Hz at every stop. For each deck and underpass in `geometry.json`,
+inspect both ends, the midpoint and 20 m beyond each end. The
+Pohjolanaukio walk follows the curved platform between X34 doors.
 
 ## Source inventory
 
