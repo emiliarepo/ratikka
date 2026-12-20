@@ -119,12 +119,21 @@ class CityRelease(unittest.TestCase):
         source = b'100644 blob ' + b'c'*40 + b'\tsrc/main.ts\0'
         pins = (b'100644 blob ' + b'a'*40 + b'\tdeploy/city.sha256\0' +
                 b'100644 blob ' + b'b'*40 + b'\tdeploy/metro-release.sha256\0')
-        with patch.object(package_site, 'git', return_value=pins+source) as tree:
+        producer = 'd'*64
+        with patch.object(package_site, 'git', side_effect=[pins+source, b'deploy/metro-release.sha256',
+                                                           f'{rev} {producer}\n'.encode()]):
             html = package_site.pinned_html(b'<head></head>', 'candidate', rev)
-            tree.assert_called_once_with('ls-tree', '-r', '-z', '--full-tree', 'candidate')
+        self.assertIn(f'name="ratikka-city-producer" content="{producer}"'.encode(), html)
         self.assertIn(b'name="ratikka-metro-source" content="' + hashlib.sha256(source).hexdigest().encode(), html)
         self.assertIn(b'name="ratikka-city" content="' + rev.encode(), html)
         self.assertIn(b'name="ratikka-app" content="candidate"', html)
+
+    def test_producer_pin_cannot_move_to_another_city(self):
+        for pin in ['a'*64+' '+'b'*64, 'f'*64+' bad', 'f'*64+' '+'b'*64+' extra']:
+            with patch.object(package_site, 'git', side_effect=[b'pin', pin.encode()]), self.assertRaises(ValueError):
+                package_site.city_producer('candidate', 'f'*64, 'c'*64)
+        with patch.object(package_site, 'git', return_value=b''):
+            self.assertEqual(package_site.city_producer('legacy', 'f'*64, 'c'*64), 'c'*64)
 
     def test_pages_pretty_url_only_for_credits(self):
         for path, target in [('data.html', 'data'), ('city/r/abc/metro.rc', 'city/metro.rc')]:

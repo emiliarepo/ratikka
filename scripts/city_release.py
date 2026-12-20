@@ -9,10 +9,10 @@ import time
 import urllib.request
 
 if __package__:
-    from .package_site import BUNDLES, git, metro_source_digest, pinned_city
+    from .package_site import BUNDLES, city_producer, git, metro_source_digest, pinned_city
     from .city_release_v2 import is_v2, verify_v2
 else:
-    from package_site import BUNDLES, git, metro_source_digest, pinned_city
+    from package_site import BUNDLES, city_producer, git, metro_source_digest, pinned_city
     from city_release_v2 import is_v2, verify_v2
 
 EXTRAS = {'signals.rc', 'metro.rc', 'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}
@@ -126,10 +126,11 @@ def check_pages(origin, dist, live):
         legacy = json.loads(fetch('city/city.json'))
         get_city = lambda name: fetch(f'city/r/{revision}/{name}')
         app_source = metro_source_digest(commit)
-        candidate = verify_release(get_city, revision, expected_app=app_source)
+        producer = city_producer(commit, revision, app_source)
+        candidate = verify_release(get_city, revision, expected_app=producer)
         # Verify the exact same ordinary URLs again with a warm edge path.
         # HEAD/cache-busters can report new bytes while normal clients get old.
-        require(verify_release(get_city, revision, expected_app=app_source)==candidate,
+        require(verify_release(get_city, revision, expected_app=producer)==candidate,
                 'Warmed city inventory drift')
         require(set(legacy['cells']) <= candidate, 'Missing legacy city tiles')
     for name in ('index.html', 'data.html'):
@@ -139,6 +140,8 @@ def check_pages(origin, dist, live):
             require(f'name="ratikka-city" content="{revision}"'.encode() in html, 'Wrong city pin')
             require(f'name="ratikka-metro-source" content="{app_source}"'.encode() in html,
                     'Wrong Metro client identity')
+            require(f'name="ratikka-city-producer" content="{producer}"'.encode() in html,
+                    'Wrong city producer identity')
         if live:
             require(fetch('' if name == 'index.html' else name) == html, 'Stale ' + name)
     if live:

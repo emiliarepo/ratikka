@@ -14,7 +14,7 @@ import re
 
 from scripts.city_release import validated_pages_preview
 from scripts.city_release_v2 import verify_v2
-from scripts.package_site import git, metro_source_digest, pinned_city
+from scripts.package_site import city_producer, git, metro_source_digest, pinned_city
 
 SHA = re.compile(r'[a-f0-9]{64}')
 GIT = re.compile(r'[a-f0-9]{40}')
@@ -47,7 +47,7 @@ def strict_json(raw):
     return json.loads(raw,object_pairs_hook=pairs,parse_constant=bad_constant)
 
 class Head(HTMLParser):
-    keys={'ratikka-app','ratikka-metro-source','ratikka-city'}
+    keys={'ratikka-city-producer','ratikka-app','ratikka-metro-source','ratikka-city'}
     def __init__(self, data):
         self.values={}
         super().__init__()
@@ -70,10 +70,15 @@ def describe_pair(dist, archive, commit, contract_path=None):
     require(city and SHA.fullmatch(city),'No exact versioned city pin')
     index,data=((dist/n).read_bytes() for n in ('index.html','data.html'))
     want={'ratikka-app':commit,'ratikka-metro-source':app,'ratikka-city':city}
+    producer=city_producer(commit,city,app)
+    if contract_path is not None:
+        require(producer==app,'New city must match the candidate source tree')
+    if 'ratikka-city-producer' in Head(index).values or producer!=app:
+        want['ratikka-city-producer']=producer
     require(Head(index).values==Head(data).values==want,'App/data HTML stamps do not match packaged Git tree')
     def read(name):
         return (archive/'release.json' if name=='release.json' else archive/'city'/name).read_bytes()
-    verify_v2(read,city,expected_app=app,deep=True)
+    verify_v2(read,city,expected_app=producer,deep=True)
     marker=strict_json(read('release.json'))
     result=dict(commit=commit,appSource=app,cityRevision=city,metroCompanion=marker['metro-world.rc'],
                 index=sha(index),data=sha(data))

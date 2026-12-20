@@ -12,5 +12,6 @@ export function asset(name:string){
   return url
 }
 
-export const metroSource=typeof document==='undefined'?undefined:
+export const cityProducer=typeof document==='undefined'?undefined:
+  document.querySelector?.<HTMLMetaElement>('meta[name="ratikka-city-producer"]')?.content??
   document.querySelector?.<HTMLMetaElement>('meta[name="ratikka-metro-source"]')?.content

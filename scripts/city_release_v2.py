@@ -106,7 +106,7 @@ def verify_v2(read, revision, *, deep=False, expected_approval=None, expected_ap
             all(identity(core[k]) for k in ('reviewedInputsSha256','appSourceSha256','evidenceSha256')),
             'Wrong Metro/world companion pairing')
     require(expected_app is None or core['appSourceSha256']==expected_app,
-            'Metro companion does not match the packaged client; refusing to publish without Metro')
+            'Metro companion does not match the expected producer source')
     guard=core['checkedTiles']
     require(set(guard)=={'tiles/'+k+'.rc' for k in GUARDS} and all(v==files[n] for n,v in guard.items()),
             'Wrong exact nine compact tiles')
