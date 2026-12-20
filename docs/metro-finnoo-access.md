@@ -116,3 +116,18 @@ Run `python -m qa.metro_matinkyla --local PATH_TO_LOCAL --matinkyla /tmp/matinky
 Choose Monday at noon, M1 from Matinkylä toward Kivenlahti. Step off at Finnoo and use the north opening in the west screen. Ride the first common lift from M to V, turn north and follow the floor stripe to the four C lifts. Ride to C and check the closed entrance hint. Call a different car to C, descend to V, walk back and call the other common lift to V. Ride to M and return to an open westbound train door.
 
 On 20 December 2026 the local Chromium Metal client completed that path at both 15 and 60 Hz with the journey movement and support methods and the live lift buttons. The arrival was M1 service 1122 and the next boarding was 1129. Compare the west screen, common bank, V turn and C lobby with the photos above. Door glazing and landing finishes remain simplified. The transfer distances and door orientation are still estimates.
+
+### The bend toward C
+
+The [operator's low view of V](https://www.flickr.com/photos/lansimetro/52516055141/)
+shows a dark, irregular surface under spotlights opposite pale concrete.
+The change of paving colour is flush with the pale guide. Compare the
+[platform lift landing](https://www.flickr.com/photos/lansimetro/52516533925/)
+before walking to the bend. The model puts the relief on the right when
+heading toward C. The photograph alone does not establish direction,
+the exact material or the shape of the recesses.
+
+From west-local (22.7, 11.5) on V look toward (62, 95.5) at eye height.
+Reverse the view at the lift bank. Check that the joints of the pale floor
+stop at the guide and the wall meets the ceiling without blocking travel.
+Run the Finnoo west tests for clearance and the round trip at both rates.

@@ -42,7 +42,34 @@ export function createFinnoonsilta(group:Group,west:West){
   const room=finnooRooms(group,release)(west)
   const {mesh,box,board}=room
   const steel=0xa9adaf,dark=0x34363b
-  room.shell(passage,V+roof,[6,8,10])
+  const seam:Pair[]=[[22.745,11.5],[62.045,95.5]]
+  room.shell(passage,V+roof,[6,8,10],[0,1],
+    [...passage.plan.slice(0,2),...seam,...passage.plan.slice(2)])
+  // Carry the rough lining around the bend. Recess every facet behind
+  // the walking boundary and pin the perimeter to the original shell.
+  for(const i of [0,1]){
+    const [x,z]=passage.plan[i],[u,v]=passage.plan[i+1]
+    const len=Math.hypot(u-x,v-z),nx=(v-z)/len,nz=(x-u)/len
+    const columns=Math.ceil(len/.36),rows=12,lamps=Math.round(len/3)
+    const point=(j:number,k:number)=>{
+      const t=j/columns,h=k/rows,d=t*len
+      const grain=Math.sin(d*11.7+k*7.3)*Math.cos(d*4.6-k*9.1)
+      const wave=Math.sin(3.2*d+h*5)+.6*Math.cos(d*1.7-h*7)+.4*Math.sin(d*5+h*14)
+      const r=j>0&&j<columns&&k>0&&k<rows ? .12+.038*wave+.026*grain : 0
+      const spot=Math.cos(2*Math.PI*lamps*t+Math.PI)
+      const light=.49+.24*grain+.11*wave+(.27+.67*h)*Math.pow((spot+1)/2,3)
+      const p:Point=[x+(u-x)*t-nx*r,V+roof*h,z+(v-z)*t-nz*r]
+      return {p,light}
+    }
+    for(let j=0;j<columns;j++)for(let k=0;k<rows;k++){
+      const a=point(j,k),b=point(j+1,k),c=point(j+1,k+1),d=point(j,k+1)
+      mesh.quad(a.p,b.p,c.p,d.p,0x514d49,[a.light,b.light,c.light,d.light])
+    }
+    for(let j=0;j<lamps;j++){
+      const t=(j+.5)/lamps
+      box(x+(u-x)*t+nx*.39,V+roof-.09,z+(v-z)*t+nz*.39,.11,.04,.11,0xfff4da)
+    }
+  }
   room.shell(street,C+roof,[1,2,6,8,10,14,15])
   for(const y of [C,V]){
     for(const {offset} of cars){
@@ -71,7 +98,10 @@ export function createFinnoonsilta(group:Group,west:West){
     mesh.quad(p(x,z,-.28),p(x,z,.28),p(u,v,.28),p(u,v,-.28),dark)
   }
   strip(V,22.7,wall,22.7,11.5)
-  strip(V,22.7,11.5,62,95.5)
+  // Dark paving reaches the rock face. The narrow light strip marks the join.
+  const paving=(x:number,z:number):Point=>[x,V,z]
+  mesh.quad(paving(20,12),paving(59,96),paving(62,95.5),paving(22.7,11.5),dark)
+  mesh.quad(paving(22.7,11.5),paving(62,95.5),paving(...seam[1]),paving(...seam[0]),0xfffbd6)
   strip(V,62,95.5,...lobby)
   for(let i=0;i<84;i++){
     const u=22.7+39.3*i/84

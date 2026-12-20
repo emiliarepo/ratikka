@@ -433,3 +433,25 @@ test('Finnoo loopback overlaps both platform bays and closes all three street th
     assert.ok(new Raycaster(eye,direction,0,.4).intersectObject(room.group).length)
   }
 })
+
+test('Finnoonsilta relief stays behind the walking edge and closes the bend at V',t=>{
+  const scene=createFinnooWest(station,'high')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {world,high}=scene.plan
+  for(const [x,z,u,v] of [[20,5.95,20,12],[20,12,59,96]]){
+    const len=Math.hypot(u-x,v-z)
+    const depths:number[]=[]
+    for(let i=1;i<40;i++){
+      const a=x+(u-x)*i/40,b=z+(v-z)*i/40
+      for(const h of [.3,1.6,3.8]){
+        const eye=new Vector3(...world(a+(v-z)/len,high+h,b-(u-x)/len))
+        const dir=new Vector3(...world(a,high+h,b)).sub(eye).normalize()
+        const hit=new Raycaster(eye,dir,0,1.25).intersectObject(scene.group)[0]
+        assert.ok(hit&&hit.distance>=.998,'no opening or protrusion into path')
+        depths.push(hit.distance)
+      }
+    }
+    assert.ok(Math.max(...depths)-Math.min(...depths)>.05)
+  }
+})

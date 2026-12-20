@@ -49,11 +49,12 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
       node.add(face)
       release.push(()=>{face.geometry.dispose();face.material.dispose();map.dispose()})
     }
-    function shell({plan,y,open}:HallFloor,top:number,glass:number[],rails:number[]=[]){
-      const points=plan.map(([x,z])=>new Vector2(x,z))
-      for(const [a,b,c] of ShapeUtils.triangulateShape(points,[])){
-        for(const h of [y,top]){
-          const p=(i:number):Point=>[plan[i][0],h,plan[i][1]]
+    function shell({plan,y,open}:HallFloor,top:number,glass:number[],rails:number[]=[],floorPlan=plan){
+      const points=floorPlan.map(([x,z])=>new Vector2(x,z))
+      for(const h of [y,top]){
+        const outline=h===y?points:plan.map(([x,z])=>new Vector2(x,z))
+        const p=(i:number):Point=>[outline[i].x,h,outline[i].y]
+        for(const [a,b,c] of ShapeUtils.triangulateShape(outline,[])){
           mesh.quad(p(a),p(b),p(c),p(c),h===y?0xbab7b0:dark)
         }
       }
