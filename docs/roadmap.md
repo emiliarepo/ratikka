@@ -180,6 +180,14 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 
 ## Launch trailer
 
+### Full network trailer
+
+Start production once every I/P station and the full Metro are playable. Make a fast-paced 60–120 second trailer with the best available in-game graphics. Aim for 90 seconds and show as many distinct builds and playable features as viewers can follow.
+
+Open on an Sm5 cab powering out of Helsinki. Match cuts on closing doors, passing trains and station lights to move between tram driving, Metro platforms and the airport loop. Follow a passenger through a transfer, a lift-only entrance and a street crossing. Intercut landmarks, neighbourhoods, detailed interiors and wide city views. Give the most distinctive spaces, including Finnoo’s rock gallery, a moment to breathe. Build the rhythm around an original score, door chimes, traction sounds and tram bells. End with a wide network reveal and a readable play address.
+
+### Original launch film
+
 [Yli veden](../cinema/README.md) is the 58-second launch film. Its first four seconds show the game’s Artic X54 in a Blender Cycles depot with ray-traced light and reflections. The rest uses the High WebGL renderer at 24 frames per second with choreographed camera and vehicle movement. The edit includes the playable network, the three trams, boarding and exploration, and credits with the public game address. The score and sound effects are original. Keep rendered media out of the game download and source repository.
 
 ### Expanded city and metro films
