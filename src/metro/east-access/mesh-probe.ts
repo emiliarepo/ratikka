@@ -9,41 +9,48 @@ const key=(x:number,z:number)=>x+':'+z
  * tray use their live matrices. No large facade scan on each 60Hz tick. */
 export function eastMeshProbe(root:Group,dynamicRoot?:Group){
   // Cells hold triples of offsets into the probe's double-precision world coordinates.
-  const positions:number[]=[],grid=new Map<string,number[]>(),moving:Object3D[]=[]
-  const p0=new Vector3(),p1=new Vector3(),p2=new Vector3(),ab=new Vector3(),ac=new Vector3()
-  function triangle(i:number,j:number,k:number){
-    p0.fromArray(positions,i);p1.fromArray(positions,j);p2.fromArray(positions,k)
-  }
+  const moving:Object3D[]=[],meshes:Mesh[]=[]
+  let length=0
   root.updateMatrixWorld(true)
   function collect(o:Object3D){
     if(o===dynamicRoot||o instanceof InstancedMesh){moving.push(o);return}
-    if(o instanceof Mesh){
-      const p=o.geometry.getAttribute('position'),index=o.geometry.index
-      if(p){
-        const n=index?.count??p.count
-        const start=positions.length
-        for(let i=0;i<p.count;i++){
-          p0.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld)
-          positions.push(p0.x,p0.y,p0.z)
-        }
-        const offset=(i:number)=>start+3*(index?.getX(i)??i)
-        for(let i=0;i+2<n;i+=3){
-          const a=offset(i),b=offset(i+1),c=offset(i+2)
-          triangle(a,b,c)
-          if(ab.subVectors(p1,p0).cross(ac.subVectors(p2,p0)).lengthSq()<1e-14)continue
-          const a0=gx(Math.min(p0.x,p1.x,p2.x)),a1=gx(Math.max(p0.x,p1.x,p2.x))
-          const b0=gx(Math.min(p0.z,p1.z,p2.z)),b1=gx(Math.max(p0.z,p1.z,p2.z))
-          for(let x=a0;x<=a1;x++)for(let z=b0;z<=b1;z++){
-            const k=key(x,z),g=grid.get(k)
-            if(g)g.push(a,b,c)
-            else grid.set(k,[a,b,c])
-          }
-        }
-      }
+    if(o instanceof Mesh&&o.geometry.hasAttribute('position')){
+      meshes.push(o)
+      length+=3*o.geometry.getAttribute('position').count
     }
     for(const c of o.children)collect(c)
   }
   collect(root)
+  const positions=new Float64Array(length),cells=new Map<string,number[]>()
+  let start=0
+  const p0=new Vector3(),p1=new Vector3(),p2=new Vector3(),ab=new Vector3(),ac=new Vector3()
+  function triangle(i:number,j:number,k:number){
+    p0.fromArray(positions,i);p1.fromArray(positions,j);p2.fromArray(positions,k)
+  }
+  for(const o of meshes){
+    const p=o.geometry.getAttribute('position'),index=o.geometry.index
+    const n=index?.count??p.count
+    for(let i=0;i<p.count;i++){
+      p0.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld)
+      p0.toArray(positions,start+3*i)
+    }
+    const offset=(i:number)=>start+3*(index?.getX(i)??i)
+    for(let i=0;i+2<n;i+=3){
+      const a=offset(i),b=offset(i+1),c=offset(i+2)
+      triangle(a,b,c)
+      if(ab.subVectors(p1,p0).cross(ac.subVectors(p2,p0)).lengthSq()<1e-14)continue
+      const a0=gx(Math.min(p0.x,p1.x,p2.x)),a1=gx(Math.max(p0.x,p1.x,p2.x))
+      const b0=gx(Math.min(p0.z,p1.z,p2.z)),b1=gx(Math.max(p0.z,p1.z,p2.z))
+      for(let x=a0;x<=a1;x++)for(let z=b0;z<=b1;z++){
+        const k=key(x,z),g=cells.get(k)
+        if(g)g.push(a,b,c)
+        else cells.set(k,[a,b,c])
+      }
+    }
+    start+=3*p.count
+  }
+  const grid=new Map<string,Uint32Array>()
+  for(const [k,cell] of cells)grid.set(k,new Uint32Array(cell))
   const ray=new Ray(),cast=new Raycaster(),a=new Vector3(),v=new Vector3(),hit=new Vector3(),down=new Vector3(0,-1,0)
   function floor(from:Point,x:number,z:number){
     a.set(x,from[1]+.245,z);ray.set(a,down)
