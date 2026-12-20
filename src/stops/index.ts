@@ -12,7 +12,9 @@ type Material=MeshStandardMaterial|MeshBasicMaterial
 type Caption=string|number
 type DisplayRow=readonly [line:Caption,destination:string,swedish:string,minutes:Caption]
 type Departure={line?:Caption|null,destination?:string|null,destinationSV?:string|null,minutes?:Caption|null}
+export type SignRow={lines:string[];destination:string;destinationSV:string}
 export interface StopOptions {
+  rows?:readonly SignRow[]
   name?:string;nameSV?:string;code?:string;platform?:Caption;line?:Caption;
   destination?:string;destinationSV?:string;zone?:string;width?:number;side?:number;compact?:boolean;scale?:number
 }
@@ -284,8 +286,7 @@ function canvas(w:number,h:number,scale:number) {
   return {map,ctx,rect,text}
 }
 
-function signs(name:string,nameSV:string,code:string,platform:Caption,line:Caption,destination:string,
-    destinationSV:string,zone:string,scale:number) {
+function signs(name:string,nameSV:string,code:string,platform:Caption,rows:readonly SignRow[],zone:string,scale:number) {
   const {map,ctx,rect,text}=canvas(2048,1024,scale)
   const black='#191b22'
   rect(0,0,2048,1024,white)
@@ -328,10 +329,15 @@ function signs(name:string,nameSV:string,code:string,platform:Caption,line:Capti
     disc(683,416,51,blue)
     text(zone,683,441,68,white,79,'center')
   }
-  text(line,36,616,147,black,177)
-  text(destination,233,destinationSV?550:584,53,black,497)
-  if(destinationSV) text(destinationSV,233,613,50,black,497,'left',400)
-  for(const y of [231,352,480,640]) rect(0,y,768,4,'#59615d')
+  const entries=rows.length?rows:[{lines:[],destination:'Päätepysäkki',destinationSV:'Ändhållplats'}]
+  const height=entries.length===1?156:264/entries.length
+  entries.forEach(({lines,destination,destinationSV},i)=>{
+    const y=484+i*height
+    text(lines.join(' '),36,y+.84*height,.93*height,black,177)
+    text(destination,233,y+(destinationSV?.43:.65)*height,.34*height,black,497)
+    if(destinationSV)text(destinationSV,233,y+.83*height,.32*height,black,497,'left',400)
+  })
+  for(const y of [231,352,480,484+height*entries.length]) rect(0,y,768,4,'#59615d')
   for(const x of [14,754]) for(const y of [36,201,293,415,560,706]) {
     disc(x,y,7,'#52595b')
     disc(x-1,y-2,4,'#b2b7bb')
@@ -340,12 +346,26 @@ function signs(name:string,nameSV:string,code:string,platform:Caption,line:Capti
   ctx.translate(768,0)
   ctx.scale(1280/1536,1)
   ctx.translate(-512,0)
-  // An illustrative printed schedule, independent of the live feed.
   rect(512,256,1536,102,ink)
-  text('Aikataulut  /  Tidtabeller',550,327,55,white,920)
+  text(rows.length===1?'Aikataulut  /  Tidtabeller':'Linjat  /  Linjer',550,327,55,white,920)
   text(code,2008,327,52,white,400,'right')
-  text(line,550,480,112,blue,193)
-  text(destination,778,470,72,ink,1176)
+  if(rows.length!==1){
+    const step=Math.min(210,650/entries.length)
+    entries.forEach(({lines,destination,destinationSV},i)=>{
+      const y=358+i*step
+      rect(512,y,1536,step,i%2?white:'#e0edf3')
+      text(lines.join(' '),550,y+.79*step,.72*step,blue,260)
+      text(destination,840,y+.44*step,.38*step,ink,1176)
+      text(destinationSV,840,y+.84*step,.34*step,ink,1176,'left',400)
+    })
+    ctx.restore()
+    return map
+  }
+  // An illustrative printed schedule, independent of the live feed.
+  const [{lines,destination,destinationSV}]=rows
+  text(lines.join(' '),550,480,112,blue,193)
+  text(destination,778,destinationSV?425:470,62,ink,1176)
+  if(destinationSV)text(destinationSV,778,490,56,ink,1176,'left',400)
   for(const [i,title] of ['Ma–Pe / Må–Fr','La / Lö','Su / Sö'].entries()) {
     const x=551+i*495
     rect(x,517,456,52,blue)
@@ -366,7 +386,7 @@ const translations:Record<string,string>={Laajasalo:'Degerö',Yliskylä:'Uppby',
 function swedish(destination:string) {return translations[destination] ?? ''}
 
 export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
-  platform='1',line='12',destination='Laajasalo',destinationSV=swedish(destination),zone='',width=3.8,side=1,compact=false,scale=1}:StopOptions={}) {
+  platform='1',rows,line='12',destination='Laajasalo',destinationSV=swedish(destination),zone='',width=3.8,side=1,compact=false,scale=1}:StopOptions={}) {
   if(!Number.isFinite(width)||width<1.4) throw new RangeError('Stop needs at least 1.4 m for a clear walking strip')
   const full=!compact && width>=2.85
   const shelter:Shelter=!full?'post':code==='H0872'||code==='H0873'?'korkeasaari':'standard'
@@ -383,7 +403,7 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   if(side<0) group.rotation.y=Math.PI
   const display=canvas(1024,576,scale)
   const printedBody=new MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.5})
-  const signMap=signs(name,nameSV,code,platform,line,destination,destinationSV,zone,scale)
+  const signMap=signs(name,nameSV,code,platform,rows??[{lines:[String(line)],destination,destinationSV}],zone,scale)
   const printedSigns=new MeshBasicMaterial({map:signMap,toneMapped:false})
   const ledDisplay=new MeshBasicMaterial({map:display.map,toneMapped:false})
   const materials:[id:Part,mat:Material,texture?:CanvasTexture][]=[
@@ -482,7 +502,7 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
     })
     map.needsUpdate=true
   }
-  update({night:0,departures:[{line,destination,minutes:'–'}]})
+  update({night:0,departures:rows?[]:[{line,destination,minutes:'–'}]})
   function dispose() {
     if(disposed) return
     disposed=true

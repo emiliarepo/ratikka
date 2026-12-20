@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, SRGBColorSpace, Vector3 } from 'three';
 import { Route } from '../web/core/route.js';
+import { createTrack, type TrackPaths } from '../web/view/track.js';
 import { centres, seats } from '../web/interior/layout.js';
 import { createTram } from '../web/tram/index.js';
 import { cameraInCar, loadOperatorMark, loadValmet, makeCar } from '../web/view/fleet.js';
@@ -170,4 +171,26 @@ test('public null decal and missing asset are optional, malformed records fail b
     if(path)Object.defineProperty(globalThis,'Path2D',path);
     else Reflect.deleteProperty(globalThis,'Path2D');
   }
+});
+
+test('returning to a streamed stop refreshes live departures even at the same clock time', () => {
+  const key = '12-0';
+  const stop = {code:'H0342', s:20, side:1} as const;
+  const route = new Route(key, {
+    length:40, first:0, last:40, speed:Array<number>(41).fill(25), stops:[stop],
+    points:Array.from({length:41}, (_,x) => [x,0,0]),
+  });
+  const paths:TrackPaths = {platforms:[{
+    ...stop, name:'Rautatientori', track:key, start:0, end:40, width:2.45,
+    points:Array.from({length:41}, (_,x) => [x,0,0,1,0]),
+  }]};
+  const calls:string[] = [];
+  const track = createTrack({[key]:route}, paths, {nextAt(code) { calls.push(code); return []; }});
+  const camera = new PerspectiveCamera();
+  for (const z of [0,0,400,0]) {
+    camera.position.set(20,0,z);
+    track.update(camera, {night:0, weather:'clear', season:'summer', time:46800});
+  }
+  assert.deepEqual(calls, ['H0342','H0342']);
+  track.furniture[0].fixture?.dispose();
 });
