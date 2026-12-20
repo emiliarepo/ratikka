@@ -63,3 +63,30 @@ def test_scenic_bed_matches_across_compact_boundary_and_leaves_running_line(tmp_
     assert np.array_equal(left[:,-1],right[:,0])
     assert left[53,-1]>1000
     assert left[50,-1]==left[70,-1]==1000
+
+
+def test_cut_yard_rock_and_platform_grass_without_filling_underpass(tmp_path):
+    import base64
+    import gzip
+    import json
+    from compiler.regional_rail import T, fit_beds, pack
+
+    (tmp_path/'city.json').write_text(json.dumps(dict(cells=['0_0'])))
+    grid = np.full((T+1,T+1),1000,dtype='<i2')
+    grid[40,50] += 154
+    grid[60,50] += 34
+    grid[80,50] -= 450
+    grid[100,50] += 600
+    grid[120,50] += 34
+    pack(tmp_path/'tiles/0_0.rc',dict(h=base64.b64encode(grid.tobytes()).decode()))
+
+    def track(z, **tags):
+        return dict(points=[[10,10.385,z],[100,10.385,z]],**tags)
+
+    lines = [track(40,scenic=True,bridge=False),track(60),track(80,id='w1'),
+             track(100,scenic=True,bridge=False),track(120,bridge=True)]
+    fit_beds(tmp_path,tmp_path/'out',dict(lines=lines,dixi=dict(hall=dict(center=[50,11,60]))))
+    with gzip.open(tmp_path/'out/tiles/0_0.rc') as stream:
+        result = np.frombuffer(base64.b64decode(json.load(stream)['h']),'<i2').reshape(grid.shape)
+    assert result[40,50]==result[60,50]==1000
+    assert np.array_equal(result[70:],grid[70:])

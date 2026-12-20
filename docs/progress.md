@@ -1204,3 +1204,9 @@ The local preview adds 1,091 scenic sections, six Ilmala depot shells, 1,938 gan
 Integrated the Tapanila, Tikkurila, Hiekkaharju, Myyrmäki, Louhela and Martinlaakso access changes. Check both Ring Rail directions with the real client on the combined overlay. Inspect secondary entrances, depot wall collisions, bridge clearances and remaining gaps in overhead equipment before release. Finish the stations and tracks first, release the verified network, then make the trailer. Seasonal encounters follow separately.
 
 Combined WebGL checks passed both Line 12 starts at 15 and 60 Hz and the I/P boarding, door and alighting sweep in both directions. The Puistola platform view shows the parallel tracks. Tikkurila still has grass through ballast, and the Ilmala approach at x −1370, z −4210 shows rock through a track underneath the road bridge. Recheck these with the local regional overlay after correcting the grade separation. Keep I/P private.
+
+### Ilmala and Tikkurila track beds · local correction
+
+The regional overlay now cuts high ground under mapped auxiliary tracks and the four Dixi platform tracks. It leaves lower road voids intact. The corrected overlay regenerated 389 tiles with 1,546 matching shared-edge comparisons. Repeated compilation produced identical tile bytes.
+
+In the combined client, recheck Ilmala from (−1370, 37, −4210), bearing 0.7 and pitch −0.5, and alight from I at Tikkurila. The rock and grass no longer cover the rails in these views. The edge of the Ilmala cutting remains angular. Both Line 12 starts passed at 15 and 60 Hz. The packed airport join check now counts passenger endpoints separately from scenic sidings. Regenerate the December route fixture before testing to use Tikkurila track 205.

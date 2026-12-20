@@ -126,7 +126,7 @@ def test_packed_corridor():
     if loop:
         tunnel = paths['rata']['airportTunnel']
         ends = [tuple(p) for line in paths['rata']['lines'] for p in (line['points'][0], line['points'][-1])
-                if p[2] < -16000]
+                if not line.get('scenic') and p[2] < -16000]
         assert len(ends) == 4 and len(set(ends)) == 2
         assert len(tunnel['tubes']) == 6
         for line in ['I', 'P']:

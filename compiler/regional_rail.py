@@ -195,12 +195,26 @@ def extend(rata, ways, switches, platforms, height):
 
 def fit_beds(city, output, rata):
     """Write changed tiles only. Keep the passenger formation and separate grades intact."""
+    # Earlier overlays have unlabelled auxiliary tracks beneath Dixi. Distinguish
+    # these short platform tracks from the through routes, including tunnels.
+    hall=rata.get('dixi',{}).get('hall',{}).get('center')
+    def auxiliary(line):
+        if line.get('scenic') or line.get('bridge'):
+            return False
+        if line.get('id') or line.get('platformTrack'):
+            return True
+        return hall is not None and all(np.hypot(x-hall[0],z-hall[2])<400
+                                        for x,_,z in line['points'])
+
     lines=[line for line in rata['lines'] if line.get('scenic') and not line['bridge']]
-    if not lines:
+    existing=[line for line in rata['lines'] if auxiliary(line)]
+    if not lines and not existing:
         return
-    rail=samples(lines)
+    new=samples(lines) if lines else np.empty((0,3))
+    rail=np.vstack((new,samples(existing))) if existing else new
     nearby=cKDTree(rail[:,::2])
-    passenger=cKDTree(samples([line for line in rata['lines'] if not line.get('scenic')])[:,::2])
+    protected=[line for line in rata['lines'] if not line.get('scenic') and not auxiliary(line)]
+    passenger=cKDTree(samples(protected)[:,::2] if protected else np.empty((0,2)))
     cells=set(json.loads((city/'city.json').read_text())['cells'])
     touched=set()
     for dx in (-5,5):
@@ -223,7 +237,13 @@ def fit_beds(city, output, rata):
         delta=rail[idx[mask],1]-.385-old
         clearance=passenger.query(xy[mask],distance_upper_bound=5)[0]
         weight=np.clip((4-dist[mask])/1.8,0,1)*np.clip((clearance-2.3)/1.2,0,1)
-        weight*=np.clip((1.25-abs(delta))/.55,0,1)
+        # Existing decks may cross lower streets, so only remove intrusions.
+        # A high terrain return above a siding needs a cut, whereas a large
+        # void below it must not be filled with an artificial embankment.
+        prior=idx[mask]>=len(new)
+        limit=np.where(prior,1.15,np.where(delta<0,2.9,1.25))
+        weight*=np.clip((limit-abs(delta))/.55,0,1)
+        weight[prior & (delta>0)]=0
         fitted=grid.copy()
         fitted[mask]=np.rint((old+weight*delta)*100).astype('<i2')
         if np.array_equal(grid,fitted):

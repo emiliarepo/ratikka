@@ -105,7 +105,7 @@ def tikkurila(platforms, railway, ways):
             raise ValueError(f'Disconnected Tikkurila tracks {ids}')
         coords = np.array(line.segmentize(4).coords)
         points = np.column_stack((coords[:, 0], level(coords)-.55, coords[:, 1]))
-        railway['lines'].append(dict(points=points.round(3).tolist()))
+        railway['lines'].append(dict(points=points.round(3).tolist(),platformTrack=True))
 
     flights = []
     for up, down in ESCALATORS:
