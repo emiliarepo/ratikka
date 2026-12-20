@@ -14,7 +14,7 @@ import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {finnooWestPortals} from '../web/metro/finnoo/finnoonsilta.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {meritiePortals} from '../web/metro/finnoo/meritie.js'
-import {createFinnooWest,finnooWestRoom,fitFinnooWest} from '../web/metro/finnoo/west.js'
+import {createFinnooWest,finnooTerrainRoom,finnooWestRoom,fitFinnooWest} from '../web/metro/finnoo/west.js'
 import {pesInterior} from '../web/metro/stations/finnoo-kaitaa.js'
 import {Batch,stationFrame,type Station,type Point} from '../web/metro/stations/frame.js'
 import {signs} from '../web/metro/stations/finishes.js'
@@ -560,6 +560,16 @@ test('Finnoonsilta relief stays behind the walking edge and closes the bend at V
   t.after(scene.dispose)
   scene.group.updateMatrixWorld(true)
   const {world,high}=scene.plan
+  for(const offset of [-4,-1.5,-.9,0,.9,1.5,4]){
+    const p=world(62+offset,high,95.5)
+    const open=Math.abs(offset)<1
+    assert.equal(scene.contact.floor(p,p[0],p[2]),open?high:undefined)
+    for(const h of [.15,1.6,2.25]){
+      const eye=new Vector3(...world(62+offset,high+h,95))
+      const dir=new Vector3(...world(62+offset,high+h,96)).sub(eye).normalize()
+      assert.equal(new Raycaster(eye,dir,0,1).intersectObject(scene.group).length===0,open)
+    }
+  }
   // The added rock bay must not pull the centre stripe toward its wall.
   for(const t of [.25,.5,.75]){
     const x=22.7+39.3*t,z=11.5+84*t
@@ -702,13 +712,13 @@ test('Finnoo signs face arrivals and point back to the common bank from opposite
 
 const inner=process.env.METRO_WEST_FILE,outer=process.env.METRO_KIVENLAHTI_FILE
 const city=process.env.KIVENLAHTI_CITY
-function finnooGround(){
+function finnooGround(packed?:string){
   const cells=['-69_9','-69_10']
   const ground=new Ground({cells,sea:0,materials:['ground']},{bridges:[],platforms:[]})
   for(const key of cells){
     const [i,k]=key.split('_').map(Number)
-    const tile:Tile=city?hydrate(JSON.parse(gunzipSync(readFileSync(city+'/tiles/'+key+'.rc')).toString())):
-      {version:1,key,i,k,x:192*i,z:192*k,factor:1,dim:194,h:new Int16Array(193**2),
+    const tile:Tile=packed?hydrate(JSON.parse(gunzipSync(readFileSync(packed+'/tiles/'+key+'.rc')).toString())):
+      {version:1,key,i,k,x:192*i,z:192*k,factor:1,dim:194,h:new Int16Array(193**2).fill(204),
         ground:new Uint8Array(194**2),blocked:new Uint8Array(4657),edgePixels:null,props:[],plants:[],buildings:[],walls:[]}
     assert.equal(tile.key,key)
     ground.tiles.set(key,tile)
@@ -729,7 +739,7 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
   const {plan:{world,local,low,high:V},meritie:{hall,long,A,B,run},finnoonsilta:c}=model
   for(const hz of [15,60])for(const direction of [0,1] as const)for(const north of [true,false]){
     await t.test([hz+' Hz',direction?'west':'east',north?'C':'B and A'].join(' '),t=>{
-      const ground=finnooGround(),room=finnooWestRoom([stop],'light',ground)
+      const ground=finnooGround(city),room=finnooWestRoom([stop],'light',ground)
       t.after(room.dispose)
       assert.deepEqual(room.points.map(p=>p.label),['A','B','C'])
       const journey=new MetroJourney(service,island.obstacles,undefined,new Map([[station.id,room.walk]]))
@@ -829,5 +839,64 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
       assert.notEqual(next.trip.id,first)
       t.diagnostic(first+' to '+next.trip.id)
     })
+  }
+})
+
+test('Finnoo checks resident street grades, obstructions and neighbouring contacts before opening',async t=>{
+  const model=createFinnooWest(station,'light')
+  t.after(model.dispose)
+  const portals=finnooWestPortals(model,'15-0')
+  for(const fault of ['missing','high','low','mismatch','blocked','water','wall','clear']){
+    const ground=finnooGround(),meritie=ground.tiles.get('-69_10')!,north=ground.tiles.get('-69_9')!
+    const [x,,z]=model.meritie.paths.B[1]
+    if(fault==='missing')ground.tiles.delete(north.key)
+    if(fault==='high')north.h.fill(310)
+    if(fault==='low')meritie.h.fill(80)
+    if(fault==='mismatch')meritie.h.fill(235)
+    if(fault==='water')north.ground.fill(255)
+    if(fault==='blocked'){
+      const i=Math.round(x-meritie.x)+193*Math.round(z-meritie.z)
+      meritie.blocked[i>>3]|=1<<(i&7)
+    }
+    if(fault==='wall')meritie.walls=[['other',[[[x-1,z-1],[x+1,z-1],[x+1,z+1],[x-1,z+1]]]]]
+    const existing:NonNullable<Ground['passageSurface']>={
+      surface:(x,z,y)=>x===0?{x,y,z,blocked:false,kind:'neighbour'}:undefined,
+      canSave:p=>p.x!==0,
+      advanceStreetLifts:p=>{if(p.x===0)p.y++},
+    }
+    ground.passageSurface=existing
+    ground.passageContact=(_,x)=>x===0?false:undefined
+    const reader={async read(key:string){
+      const tile=ground.tiles.get(key)
+      if(!tile)throw Error('Missing fixture')
+      return tile
+    }}
+    const suppressed=new Set(['other']),copy=structuredClone(station)
+    const room=await finnooTerrainRoom([copy],'light',{ground,reader,suppressed})
+    const clear=fault==='clear'
+    assert.equal(room.points.length,clear?3:0,fault)
+    assert.equal(copy.entrances.length,clear?3:0)
+    assert.equal(suppressed.size,clear?3:1)
+    for(const {threshold:{point:[a,b,c],outward}} of portals){
+      const from:Point=[a-.3*Math.sin(outward),b,c+.3*Math.cos(outward)]
+      const hint=room.walk.contact.interaction!(from)?.hint
+      assert.equal(hint?.includes('Street closed'),!clear,fault)
+      assert.equal(room.walk.contact.obstructed(from,[a,b,c]),!clear)
+    }
+    const p={x:0,y:0,z:0}
+    assert.equal(ground.passageSurface.surface(0,0,0)?.kind,'neighbour')
+    assert.equal(ground.passageSurface.canSave?.(p),false)
+    ground.passageSurface.advanceStreetLifts?.(p,.1)
+    assert.equal(p.y,1)
+    assert.equal(ground.passageContact([0,0,0],0,0),false)
+    const before=ground.passageContact
+    const later:NonNullable<Ground['passageContact']>=(p,x,z)=>x===1?10:before(p,x,z)
+    ground.passageContact=later
+    room.dispose()
+    assert.deepEqual([...suppressed],['other'])
+    assert.equal(copy.entrances.length,0)
+    assert.equal(ground.passageSurface,existing)
+    assert.equal(ground.passageContact,later)
+    assert.equal(later([x,3.4,z],x,z),undefined)
   }
 })
