@@ -22,8 +22,66 @@ for paths, traffic, timetable, network and the included service feed are
 The separate traffic sweep passed all eight full rides and four short
 Saturday checks on 9-1 (mid-route and boarding starts at both rates).
 No 30-second road stall or 45-second blocking cycle triggered an alarm.
-Vehicle clearance, side streets, walking access and the menu and map
-labels still need inspection on this bake.
+
+## Visual and pedestrian review on matin-fixed21
+
+On 20 December 2026 client `a41d420f012d` loaded 4,685 tiles in the
+city index. All five hashes above matched. Chromium 160 used Metal on
+an Apple M1 Max. The drive selector and Explore map both showed
+“9 Länsiterminaali 2 – Ilmala Beta”. All eight independent transfers
+passed again, including H0664 to 2-1, H0824 to 7-0 and H0665 to 7-1.
+
+**Wrong departure sign at H0622.** Stand at the Ilmalantori boarding
+point for 9-1 and face the pole beside the railing. It reads “9 Ilmala”
+at both rates. The departing tram goes to Länsisatama. The packed
+platform takes its track from the empty extension of 9-0 at 9,890.352 m.
+[Stop furniture](../src/view/track.ts) takes the destination from that
+track. Check the opposite terminal too. The H0238 shelter lists 9
+with other services under Länsisatama even though 9 leaves for Ilmala.
+Keep the directory labels separate from these static signs.
+
+**Terrain beyond the railing.** From H0622 at local (−1431.70, −4191.16)
+look left of the sign. Long, jagged earth faces flank the roads below
+the plaza. The 12 m platform walk itself had only 4.5 cm cumulative
+height change. Check the lower roads separately before treating those
+faces as traversable. Repeated façades and sparse harbour scenery remain.
+
+All 54 boarding points were clear at both render rates. The ground
+probe walked 12 m both ways at 47. At H0822, H0824, H0655, H0659,
+H0658, H0654 and H0231 it hit the pole 1.45 m along the platform.
+All seven passed both ways with a 55 cm sidestep towards the tram,
+3 m along and a return to the walking line. Kampintori passed 153
+steps each way. Ground probes use 10 cm steps independent of frame
+rate and omit moving crowds.
+
+For side views, offset the boarding point 8 m perpendicular to the
+track on each side at H0238, H0239, H0626, H0627, H0658, H0664,
+H0665, H0824 and H0825. Look back at the boarding point with a 65°
+field of view. Sixteen of 18 starts allowed the walk in both directions.
+Two offsets landed on obstacles at H0626 (−1488.58, −3719.03) and
+H0825 (−823.88, 224.16). Both stops were reachable from the opposite
+side. These probes include rail crossings and platform steps.
+
+### Repeat the visual checks
+
+With `web/city` pointing to the prepared bake, run
+`.venv/bin/python qa/line9_review.py`. Line 12 controls run first in
+both directions. The 14 Line 9 starts cover the harbour, Kamppi,
+Pasila, Ilmala and former queue sites at 15 and 60 Hz. All advanced
+under power with no tile or WebGL errors. Inspect the first and last
+frames and the platform views in `.local/captures/line9/`, especially
+`walk-9-1-H0622.png` and `walk-9-0-H0238.png`.
+
+The supplemental captures used 800 × 500, summer cloud at 13:00.
+Repeat the platform views with the low preset at 15 Hz. For each of
+the first 27 stops per direction, start a manual Valmet 20 m before
+the packed stop distance at quality 1 with shadows and optics off.
+At each rate take four full-power frames in cab then four in saloon
+seat 6. The 216 frames saved as `front-KEY-CODE-HZ.jpg` and
+`window-KEY-CODE-HZ.jpg` showed no broken approach. Passing trams
+obscured some windows, including H0610 and H0304. These short starts
+do not establish continuous clearance for every scheduled vehicle.
+Screenshots remain local. No service label or public build changed.
 
 ## Reproduce the expanded city checks
 
