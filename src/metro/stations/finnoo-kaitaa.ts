@@ -5,7 +5,7 @@ import {finnooPanels,finnooWaves} from './finnoo.js'
 import type {PlatformInterior} from './interior.js'
 import {kaitaaRoots} from './kaitaa.js'
 
-type Room=Pick<PlatformInterior,'frame'|'solid'|'tiles'|'dots'|'boards'|'block'|'bench'>
+type Room=Pick<PlatformInterior,'frame'|'solid'|'tiles'|'dots'|'boards'|'block'|'bench'>&{openFinnooWest?:boolean}
 export type PesHall='finnoo'|'kaitaa'
 const black=0x202126,white=0xfffdf5,steel=0x93989b
 
@@ -86,7 +86,11 @@ export function pesInterior(theme:PesHall,room:Room,tile:number,art:Batch){
       solid.quad([x+d*inset,y,z-width/2],[x+d*inset,y,z+width/2],
         [x+d*inset,y+h,z+width/2],[x+d*inset,y+h,z-width/2],color)
     panel(0,4.19,2*wall(x),2.41,0,0x414246)
-    panel(0,0,2*w,4.19,0,0xaaa79f)
+    const open=finnoo&&x===0&&room.openFinnooWest
+    if(open){
+      panel(0,0,w*.07,4.19,0,0xaaa79f)
+      for(const s of [-1,1])panel(s*w*.9025,0,w*.195,4.19,0,0xaaa79f)
+    }else panel(0,0,2*w,4.19,0,0xaaa79f)
     if(x!==landing){
       panel(0,0,2.1,2.33,.04,steel)
       panel(0,0,.05,2.33,.07,black)
@@ -94,12 +98,15 @@ export function pesInterior(theme:PesHall,room:Room,tile:number,art:Batch){
     }
     for(const s of [-1,1]){
       const z=s*w*.42
-      panel(z,0,w*.77,5.52,.04,black)
+      if(open){
+        panel(z,2.42,w*.77,3.10,.04,black)
+        for(const side of [-1,1])panel(z+side*w*.305,0,w*.16,2.42,.04,black)
+      }else panel(z,0,w*.77,5.52,.04,black)
       for(let j=-2;j<=2;j++){
         const centre=z+j*w*.15
-        panel(centre,.07,w*.14,2.35,.07,0x485962)
+        if(!open||Math.abs(j)===2)panel(centre,.07,w*.14,2.35,.07,0x485962)
         panel(centre,3.16,w*.14,2.27,.07,0x647580)
-        panel(centre+w*.056,.81,.045,.84,.09,steel)
+        if(!open||Math.abs(j)===2)panel(centre+w*.056,.81,.045,.84,.09,steel)
       }
       boards.face([x+d*.1,2.47,z+d*w*.37],[x+d*.1,2.47,z-d*w*.37],.64,0)
     }
