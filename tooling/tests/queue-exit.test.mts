@@ -179,3 +179,52 @@ for(const hz of [15,60])test('an opposing queue leaves the bus room to turn at '
     assert.ok(rows.every(a=>Math.hypot(a.x,a.z)>30),JSON.stringify(rows))
   }
 })
+
+// Translated turns from way 73849836. Neither car blocks the other yet,
+// but one simultaneous step closes both exits across the parallel rails.
+const opposingTurns=[
+  street([[15.06,3.24],[6.81,-3.82],[4.3,-6.09],[3.64,-6.59],[2.99,-6.98],
+    [2.36,-7.22],[1.76,-7.29],[1.19,-7.12],[.67,-6.7],[-4.73,-.43],[-5.07,.15],
+    [-5.15,.73],[-5,1.32],[-4.67,1.91],[-4.19,2.5],[-3.6,3.08],[-2.95,3.65],
+    [-.98,5.22],[70,65]],0,6),
+  street([[-9.84,10.17],[-5.55,5.2],[2.99,-4.71],[3.34,-5.29],[3.43,-5.89],
+    [3.3,-6.49],[2.99,-7.1],[2.54,-7.7],[1.98,-8.31],[-.48,-10.61],[-70,-80]],1,6)
+]
+for(const hz of [15,60])for(const id of [1,2])for(const speed of [3.8,6]){
+  test('simultaneous rail approaches retain an exit at '+hz+' Hz, first '+id+', speed '+speed,()=>{
+    const sim=createTraffic({version:1,modes:{car:opposingTurns}},{surface:()=>null},
+      {a:track(-3.83,-.85),b:track(.03,-.85)},[
+        {id,kind:'car',edge:0,s:8.91,speed:5.22},
+        {id:3-id,kind:'car',edge:1,s:5.36,speed}
+      ])
+    for(let i=0;i<15*hz;i++){
+      sim.advance(1/hz,[])
+      checkBodies(sim,2)
+    }
+    const cars=checkBodies(sim,2)
+    assert.ok(cars.every(a=>Math.abs(a.z)>20),JSON.stringify(cars))
+  })
+}
+
+for(const hz of [15,60])for(const id of [1,2]){
+  test('the clear turn passes a tram-held approach at '+hz+' Hz, first '+id,()=>{
+    const sim=createTraffic({version:1,modes:{car:opposingTurns}},{surface:()=>null},
+      {a:track(-3.83,-.85),b:track(.03,-.85)},[
+        {id,kind:'car',edge:0,s:8.91,speed:0},
+        {id:3-id,kind:'car',edge:1,s:5.36,speed:0}
+      ])
+    const tram={key:'b',s:23,speed:0,doors:1,stock:'x54' as const}
+    for(let i=0;i<10*hz;i++){
+      sim.advance(1/hz,[tram])
+      checkBodies(sim,2)
+    }
+    const cars=checkBodies(sim,2)
+    assert.equal(cars.find(a=>a.id===id)?.blockedBy,'b')
+    assert.ok(cars.some(a=>a.id!==id&&a.z< -20),JSON.stringify(cars))
+    for(let i=0;i<10*hz;i++){
+      sim.advance(1/hz,[])
+      checkBodies(sim,2)
+    }
+    assert.ok(checkBodies(sim,2).some(a=>a.id===id&&a.z>20))
+  })
+}

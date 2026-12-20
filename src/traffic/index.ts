@@ -709,6 +709,23 @@ function firstStep(a:Request,b:Request,stop:number){
   return stop===2&&!a.exit&&a.limit>2&&step*a.actor.speed<=1&&!overlaps(a.path[2],b.actor.p,.45)
 }
 
+// Test the approach at the two-metre stopping buffer. Only a crossing
+// extends a stop line beyond the ordinary two metres of clear road.
+function crossingExit(turn:Request,approach:Request){
+  const next=approach.path[2]
+  const contact=turn.path.findIndex(p=>overlaps(p,next,.45))
+  if(contact<0)return
+  const lines=stopLines(turn)
+  for(let i=0;i<contact-2;i++){
+    if(lines[i]<contact)continue
+    // A tram beyond braking range can already occupy the contested turn.
+    for(const {test} of turn.rails){
+      for(let d=1;d<=contact;d++)if(test(turn.path[d],.15))return 'held'
+    }
+    return 'clear'
+  }
+}
+
 function planPair(a:Request,b:Request,work:Work){
   work.pairs++
   // Positions and paths are immutable until the next movement. Cache only
@@ -723,6 +740,15 @@ function planPair(a:Request,b:Request,work:Work){
     cache?.set(b.actor.p,bounds)
   }
   let {stopA,stopB}=bounds
+  // Both bodies can be clear now but close both exits in the same tick.
+  // Prefer a clear turn, then speed and finally the lower ID.
+  if(bounds===unbounded&&!a.actor.crossing&&!b.actor.crossing){
+    const left=crossingExit(a,b),right=left&&crossingExit(b,a)
+    if(left&&right){
+      if(left===right?a.actor.speed>=b.actor.speed:left==='clear')stopB=1
+      else stopA=1
+    }
+  }
   // On a tight bend both paths can clip the planning margin, yet one
   // still clears the other body. Keep that passage open while the
   // driver waits for traffic ahead. All movement limits still apply.
