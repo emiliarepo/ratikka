@@ -20,7 +20,7 @@ def street(monkeypatch):
     land.h = np.full(terrain.GRID, 6., dtype=np.float32)
     path = Feature('walk', sh.LineString([(-17,0),(17,0)]), dict(highway='footway'))
     return SimpleNamespace(land=land, ways=Layer([path]), nodes=Layer([]), streets=Layer([]),
-                           bridges=Layer([]), tracks=Layer([]),
+                           buildings=Layer([]), bridges=Layer([]), tracks=Layer([]),
                            mainline=sh.LineString([(-17,23),(17,23)]), counts={})
 
 
@@ -73,3 +73,39 @@ def test_sustained_six_percent_grade_change_keeps_its_shape(street, sign):
     assert sign*(h[24,24]-6) > .55
     assert sign*(h[24,24]-h[24,20]) > .15
     assert np.abs(np.diff(h[:,24])).max() < .03
+
+
+@pytest.mark.parametrize('kind', ['footway', 'service', 'cycleway', 'path'])
+@pytest.mark.parametrize('delta', [-.65, .65])
+def test_isolated_reversal_far_from_rail(street, kind, delta):
+    street.mainline = sh.LineString([(-17,500),(17,500)])
+    street.ways.by_id['walk'].p['highway'] = kind
+    h = street.land.h
+    h += delta*np.maximum(0, 1-abs(np.arange(-24,25))/4)
+    before = h.copy()
+    streets.road_bed(street)
+    assert abs(h[24,24]-6) < .16
+    np.testing.assert_array_equal(h[:22], before[:22])
+    np.testing.assert_array_equal(h[26:], before[26:])
+
+
+@pytest.mark.parametrize('layer', ['buildings', 'bridges', 'tracks', 'ways'])
+def test_remote_reversal_at_structure(street, layer):
+    street.mainline = sh.LineString([(-17,500),(17,500)])
+    feature = Feature('protected', sh.box(-1,1,1,3), dict(highway='steps'))
+    setattr(street, layer, Layer([*getattr(street, layer), feature]))
+    h = street.land.h
+    h += .65*np.maximum(0, 1-abs(np.arange(-24,25))/4)
+    before = h.copy()
+    streets.road_bed(street)
+    np.testing.assert_array_equal(h, before)
+
+
+def test_remote_crest_with_steeper_approaches(street):
+    street.mainline = sh.LineString([(-17,500),(17,500)])
+    h = street.land.h
+    distance = abs(np.arange(-24,25))
+    h += np.interp(distance, [0, 3.4, 5.1, 10], [.65, .38, .08, 0])
+    before = h.copy()
+    streets.road_bed(street)
+    np.testing.assert_array_equal(h, before)
