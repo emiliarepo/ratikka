@@ -519,3 +519,9 @@ Separated the deployed client commit from the immutable city's producer so clien
 The local bake produced 4,685 tiles. At Postitalo the projected area of tilted walls fell from 24.103 m² to zero. The [Keilaniemi audit](issues.md#map-and-movement) found three excursions above 15 cm, down from six within the same radius. The path samples changed from 7,382 to 7,405. These are local packed results.
 
 The first extras run wrote the pedestrian network to the checkout's scratch cache because the walker compiler followed a directory symlink. Stage a copy of the compiler so its default output stays in the temporary tree. Run `.venv/bin/python -m pytest -q tests/test_isolated_extras.py` to check cache isolation on both failure and success.
+
+### Offline Metro neighbourhoods
+
+Run `python -m qa.metro_neighbourhoods CITY --supplement /tmp/matinkyla21.json --west-access /tmp/west-access.json --trunk .local/geometry20/metro.rc` after generating the [western door inventory](metro-west-access.md). Without the inventory, the supplement supplies only platform centres. The audit reads all tiles from CITY. Reference entrances never count as installed. Check `tileCoverageComplete` for the requested rings and `withoutEntrancePoints` for stations checked only at the platform.
+
+The local matin-fixed21 audit checked 19 stations, 49 entrance points and 227 tiles. Only Itäkeskus lacked neighbours. Tiles `39_-23`, `39_-24` and `39_-25` fell outside the manifest. Five buildings need review across Keilaniemi, Hakaniemi and Kalasatama. The city also lacked metro.rc, so the installed Metro check failed independently.
