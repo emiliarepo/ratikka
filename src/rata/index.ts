@@ -1,3 +1,4 @@
+import {centralPassage} from './central-passage.js'
 import {pasila,pasilaOpening,insidePasilaRamp} from './pasila.js'
 import {haaga,haagaOpenings} from './haaga.js'
 import {northIsland,northOpenings,northVantaa} from './north-vantaa.js'
@@ -387,7 +388,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const f of [data.myyrmaki.one,data.myyrmaki.two])roofs.add('b'+f.id)
   }
   const station=new Batch(),bridge=new Batch()
-  if(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard)helsinki(root,station)
+  const central=record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard?centralPassage(root,station):null
+  if(central)helsinki(root,station)
   const updateEquipment=equipment(data.equipment,root)
   const yard=depot(data.depotScene,root,station)
   for(const id of yard.shells)shells.add(id)
@@ -422,12 +424,12 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   for(const id of mouths?.shells??[]){roofs.add(id);shells.add(id)}
   const bole=data.islands.some(i=>i.ids.includes('w688162493'))?pasila(root,station,level):null
   if(bole)barriers.push(...bole.barriers)
-  const original=stationLifts(root,[...(concourse?.lifts??[]),...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[])],data.lift&&railLift(data.lift))
+  const original=stationLifts(root,[...(concourse?.lifts??[]),...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[]),...(central?.lifts??[])],data.lift&&railLift(data.lift))
   const car=westVantaa(platformIds,data.myyrmaki,station,root,level,original)
   for(const id of car.roofs){roofs.add(id);shells.add(id)}
   barriers.push(vantaa.blocked,...car.barriers)
   const terrainCut=(x?:number,z?:number,size?:number)=>
-    car.cut(x,z,size)+(cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.cut(x,z,size)??'')+eastern.cut(x,z,size)+north.cut(x,z,size)+vantaa.cut(x,z,size)+western.cut(x,z,size)+(bole?.cut(x,z,size)??'')
+    car.cut(x,z,size)+(cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.cut(x,z,size)??'')+eastern.cut(x,z,size)+north.cut(x,z,size)+vantaa.cut(x,z,size)+western.cut(x,z,size)+(bole?.cut(x,z,size)??'')+(central?.cut(x,z,size)??'')
   if(cave)barriers.push(cave.blocked)
   const links=data.access?.slice().sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
   const hallBelow=data.myyrmaki?.hall
@@ -435,7 +437,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   function surface(x:number,z:number,y:number){
     const cabin=mouths?.surface(x,z,y)??car.surface(x,z,y)
     if(cabin)return cabin
-    const passage=bole?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)
+    const passage=central?.surface(x,z,y)??bole?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)
     if(passage)return passage
     const hall=concourse?.surface(x,z,y)
     if(hall)return hall
@@ -516,7 +518,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     gravel.dispose()
     mat.dispose()
   }
-  return {group:root,update,surface,dispose,shells,roofs,fitTerminal:mouths?fitTerminal:undefined,keepPlant:car.keepPlant,openPasila:!!bole,terrainCut:bole||data.dixi||data.myyrmaki||car.roofs.length||cave||covers||mouths||eastern.roofs.length||eastern.lifts.length||north.hasCuts||vantaa.lifts.length||western.roofs.length?terrainCut:undefined,
+  return {group:root,update,surface,dispose,shells,roofs,fitTerminal:mouths?fitTerminal:undefined,keepPlant:car.keepPlant,openPasila:!!bole,terrainCut:central||bole||data.dixi||data.myyrmaki||car.roofs.length||cave||covers||mouths||eastern.roofs.length||eastern.lifts.length||north.hasCuts||vantaa.lifts.length||western.roofs.length?terrainCut:undefined,
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
     contact(from:Point,x:number,z:number){
       const cabin=mouths?.contact(from,x,z)??car.contact(from,x,z)

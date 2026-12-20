@@ -1,3 +1,4 @@
+import {centralWells,centralOpening} from '../../rata/central-passage.js'
 import * as T from 'three'
 import {batch} from '../laiturikatos/frame.js'
 import type {YardData} from './data.js'
@@ -59,7 +60,7 @@ function buffer(g: Batch,x: number,z: number){
   box(x,5.25,z+.05,.45,.1,.025,0xfff7df)
 }
 
-export function createYard(data: YardData){
+export function createYard(data: YardData,ring=false){
   const group=new T.Group()
   group.name='Helsinki Central • Raiteet 1–19'
   group.position.set(-200,0,-100)
@@ -74,7 +75,19 @@ export function createYard(data: YardData){
   }
   for(const [kind,,a,b,l,m,r,t] of data.spans){
     if(kind==='deck'){
-      strip(deck,a,b,l,m,r,t,4.1,0xcac1b2)
+      const wells=ring?centralWells.filter(w=>w.n<a&&w.b>b&&w.l>=Math.max(l,m)&&w.r<=Math.min(r,t)):[]
+      if(!wells.length)strip(deck,a,b,l,m,r,t,4.1,0xcac1b2)
+      const left=(z:number)=>l+(m-l)*(a-z)/(a-b)
+      const right=(z:number)=>r+(t-r)*(a-z)/(a-b)
+      let start=a
+      for(const w of wells.sort((u,v)=>v.b-u.b)){
+        const end=Math.min(a,w.b),next=Math.max(w.n,b)
+        if(start>end)strip(deck,start,end,left(start),left(end),right(start),right(end),4.1,0xcac1b2)
+        strip(deck,end,next,left(end),left(next),w.l,w.l,4.1,0xcac1b2)
+        strip(deck,end,next,w.r,w.r,right(end),right(next),4.1,0xcac1b2)
+        start=next
+      }
+      if(wells.length&&start>b)strip(deck,start,b,left(start),left(b),right(start),right(b),4.1,0xcac1b2)
       for(const [x,u] of [[l,m],[r,t]])
         g.quad([x,3,a],[u,3,b],[u,4.1,b],[x,4.1,a],0x746e64)
     }else strip(bed,a,b,l,m,r,t,3.26,0x817469)
@@ -132,6 +145,7 @@ export function createYard(data: YardData){
 
   function surface(x: number,z: number,y?: number){
     const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c
+    if(ring&&((y!==undefined&&y<1&&u> -104&&u< -3&&v> -265&&v< -181)||centralOpening(u,v)))return null
     if(u< -147||u>8.6||v< -500||v> -53.3)return null
     if(v> -58.2 && [[-76,6.1],[-54.4,4],[-40.5,4],[-19,6]].some(
       ([p,r])=>Math.abs(u-p)<r && v>(r>5?-58.2:-57.3)))return null

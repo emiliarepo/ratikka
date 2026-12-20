@@ -1317,3 +1317,16 @@ The WebGL run on the fixed regional city passed 28 round trips,
 48 Sm5 door landings and eight reboardings. Line 12 started in both
 directions in drive and ride modes at 15 and 60 Hz. These are local
 checks. They do not establish wheelchair access or tram boarding.
+
+### 21 December 2026 · Helsinki and Pasila, local I/P client
+
+Connected both Helsinki banks across the terminal and added the passenger
+passage with stairs and four lifts. At Pasila all six islands now reach
+Tripla by stairs and lift and the northern crossing by ramp. Kept the
+tram bridge and opened two routes through the existing frontage. Raised
+the Central passage above water and moved two flights clear of the edge
+markings. The [journey check and evidence](ring-stations.md#helsinki-and-pasila)
+cover 16 scheduled train-to-street returns at 15 and 60 Hz and four Line
+12 cab starts. The prepared city passed 27 focused client tests without
+skips. Pasila lift positions and passage heights are estimates. No city
+bake, activation or public release.

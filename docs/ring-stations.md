@@ -45,11 +45,11 @@ journeys still need individual checks.
 - **Helsinki**. Tracks 1–3 are on the Kaisaniemenpuisto side and 12–19 on
   the Elielinaukio side. The two local departures use 1 and 17 and arrivals
   use 2 and 18. The feed gives a range or no exact track here. These are
-  assigned berths within the appropriate banks. Check the step-free routes
-  via Bergbominkuja and Elielinaukio before claiming street access.
+  assigned berths within the appropriate banks. The [local journey check](#helsinki-and-pasila)
+  covers the two street approaches and the terminal crossing.
 - **Pasila**. The map shows five paired islands and single-sided track 11.
-  I uses 2 and 10 and P uses 11 and 1. The lifts to the upper concourse,
-  north access and transfers across Pasilansilta still need through checks.
+  I uses 2 and 10 and P uses 11 and 1. The same check covers the
+  upper concourse, Pasilansilta frontage and northern passage.
 - **Käpylä**. The separate faces are 3 and 4. Check both ends, especially
   the Panuntie access and the marked alternative at the southwest end.
 - **Oulunkylä**. The 11 August 2025 map supersedes the February 2020
@@ -457,3 +457,46 @@ looks back along the final leg.
   Compare w248446667 and w190644723 at the south and w672842645
   and w672842641 at the north. The northern rock bank remains steep.
   Portal surrounds, retaining walls, seats and finishes are estimates.
+
+## Helsinki and Pasila
+
+Reopened the HSL directory and downloaded both 7 November diagrams on
+21 December 2026. Both hashes match the table. The OSM IDs below refer to
+the [local Helsinki extract](sources.md). Photographs informed the shapes
+and finishes. No image or diagram is part of the client.
+
+At **Helsinki**, compare the [east approach](https://european-rail.com/train-service-from-helsinki-to-tampere-in-finland/),
+[tracks 17 and 18](https://commons.wikimedia.org/wiki/File:Platforms_17_and_18_at_Helsinki_Central_railway_station_on_a_March_morning.jpg)
+and [older yard views](https://www.ebe-data.com/Hobby/Jernbanebilder/Finland/Jernbane.htm).
+The I/P banks have level street routes. Cross by the buffer stops for a
+step-free transfer. The passenger passage follows w16759161, with stairs
+at w470004897 and w1148057158 and lifts near n4642563750, n4642563748,
+n4642563760 and n173248867. The stairs and lifts reach tracks 5–10.
+The west stair sits about six metres farther into the apron to clear the
+frontage. The west lift moved about four metres north. The middle flights
+clear the existing overhead equipment and edge markings. The passage
+floor is estimated at 0.37 m to clear the client's water plane. The
+separate Kaisantunneli cycle route and a continuous interior connection
+to the Metro are outside this check.
+
+At **Pasila**, compare the [VR station view](https://www.vr.fi/en/railway-stations-and-routes/pasila),
+[Tripla stair bank](https://d360a826i0u3o3.cloudfront.net/o/hyperin-portal/imageserver/tenants/2091/Tripla%20laituri%203%201000px.jpg)
+and [platform and roof photographs](https://www.tohology.com/en/travel-stories/events/the-mall-of-tripla-the-largest-in-northern-europe-is-now-open-in-helsinki/).
+The northern ramps follow w28477046, w28476984, w28476983, w28476986,
+w28857616 and w649127833 to the crossing at w60082977. The southern
+gallery groups the stairs and lifts near w730142816 and w1134256267,
+north of the packed bridge and podium. This shortens some transfers and
+moves some lift doors about 40 m from their mapped positions. Two bays
+lead to the bridge frontage. Escalators, other retail doors and onward
+boarding at individual street stops remain unverified. Check dimensions
+and finishes against current interior photographs before a public release.
+
+Run `python -m qa.helsinki_pasila CANDIDATE` with the directory containing
+`city`. The test serves a temporary unified city, checks every train door,
+walks from a scheduled I or P train to the street and boards again at
+15 and 60 Hz. At the terminus the return uses the adjoining departure
+track. The test visits all ten lift cars in both directions and checks
+the stair landings. Line 12 controls cover five cab frames in each
+direction at both rates. Inspect the 15 Hz views in
+`.local/captures/helsinki-pasila` for platform edge clearance, walls
+across doors and water in the passages.

@@ -41,20 +41,62 @@ JOURNEY = """async ([key,hz,stop])=>{
   let outbound=key
   if(central){
     const east=Number(track)<=2,u=({'1':2.9,'2':-2,'17':-125.5,'18':-130.5})[track]
-    const path=east?[[u,-282],[u,-242],[23,-242,2.95]]:
-      [[u,-202],[-101,-202],[-101,-190],[-115,-190,4.05]]
+    const path=east?[[u,-282],[u,-237],[23,-237,2.95]]:
+      [[u,-202],[-103,-202],[-103,-190],[-115,-190,4.05]]
     path.forEach(walk)
     await view('street',east?-Math.PI/2:Math.PI/2)
     if(!stop){
-      const cross=[[-17,-242],[-17,-61],[-78,-61],[-78,-190]]
+      const cross=[[-17,-237],[-17,-61],[-78,-61],[-78,-190]]
       walk(east?path[1]:path[2])
       if(!east)cross.reverse()
       for(const q of cross){
         walk(q)
         if(q===cross[1])await view('concourse',east?-Math.PI/2:Math.PI/2)
       }
-      walk(east?[-115,-190,4.05]:[23,-242,2.95])
+      walk(east?[-115,-190,4.05]:[23,-237,2.95])
       cross.reverse().forEach(walk)
+      const tunnel=[[1,-237],[1,-241.7],[-13,-241.7,.37],[-18,-243.5],[-24,-243.5],
+        [-31.1,-245],[-39,-244],[-47.1,-241.7],[-55,-240.5],[-62.9,-238.6],
+        [-69,-238.8],[-69,-235.84],[-87.5,-199],[-87.5,-196.5],[-88,-195.55],[-103,-195.55,4.1],[-103,-190]]
+      if(!east)tunnel.reverse()
+      const tick=()=>{for(let j=0;j<hz*15;j++)g.ground.rata.advanceStreetLifts(p,1/hz)}
+      function lift(x,z){
+        walk([x,z-2])
+        for(const [from,to,dir] of [[.37,4.1,1],[4.1,.37,-1]]){
+          if(g.railLift(true)?.handled)tick()
+          walk([x,z,from])
+          if(!g.railLift(true)?.handled)throw Error('Central lift '+JSON.stringify(local(p)))
+          tick()
+          walk([x,z+dir*2,to])
+        }
+      }
+      for(const q of tunnel){
+        walk(q)
+        if(q[1]===-241.7&&q[0]===1)await view('east-stair',-Math.PI/2,-.32)
+        if(q[0]===-103&&q[1]===-195.55)await view('west-stair',Math.PI/2,-.3)
+        if(q[0]===-18)await view('passage',-Math.PI/2)
+        if(q[1]===-235.84)await view('link',-2.68)
+        if(q[0]===-88){
+          walk([-88,-193])
+          walk([-95,-193])
+          lift(-95,-185)
+          walk([-95,-193])
+          walk([-88,-193])
+          walk(q)
+        }
+        for(const [x,z,end,stair] of [[-31.1,-241.1,-261.9,-31.1],[-47.1,-237.7,-262.1,-49.17],[-62.9,-234.6,-253.3,-65.18]]){
+          if(q[0]!==x)continue
+          lift(x,z)
+          walk(q)
+          walk([stair,q[1]])
+          if(x===-47.1)await view('transfer',0,.23)
+          walk([stair,end-1,4.1])
+          await view('island'+x,Math.PI,-.25)
+          walk([stair,q[1]])
+          walk(q)
+        }
+      }
+      tunnel.reverse().forEach(walk)
     }
     path.slice(0,-1).reverse().forEach(walk)
     walk(origin)
@@ -62,8 +104,7 @@ JOURNEY = """async ([key,hz,stop])=>{
       outbound=east?'I-0':'P-0'
       walk(east?[3.58,-316.79]:[-124.79,-276.34])
     }
-  }
-  else{
+  }else{
     const [lane,step,car,north,door]=({
       '1':[66,63.7,60.35,62.6,45.2],'2':[59.1,63.7,60.35,62.6,45.2],
       '10':[-16.35,-14,-10.52,-11,1.2],'11':[-30.4,-29.18,-25.55,-25,1.2]
@@ -91,12 +132,27 @@ JOURNEY = """async ([key,hz,stop])=>{
     await view('square',0)
     hall.reverse().forEach(walk)
     const tick=()=>{for(let j=0;j<hz*15;j++)g.ground.rata.advanceStreetLifts(p,1/hz)}
-    function ride(from,to){
+    function ride(from,to,x=car){
       if(g.railLift(true)?.handled)tick()
-      walk([car,-142.44,from])
+      walk([x,-142.44,from])
       if(!g.railLift(true)?.handled)throw Error('Lift '+JSON.stringify(local(p)))
       tick()
       if(Math.abs(p.y-to)>.12)throw Error('Lift arrival '+JSON.stringify(local(p)))
+    }
+    if(track==='2'){
+      for(const [x,stair] of [[41.7,45.3],[22.98,25.7],[2.6,5.8]]){
+        walk([x,-127])
+        walk([x,-140.44])
+        ride(31.94,24,x)
+        walk([x,-144.44])
+        ride(24,31.94,x)
+        walk([x,-140.44])
+        walk([x,-127])
+        walk([stair,-127])
+        walk([stair,-162,24.04])
+        walk([stair,-127,31.94])
+      }
+      walk([step,-127])
     }
     walk([car,-138])
     await view('lift',0)
