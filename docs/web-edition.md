@@ -8,12 +8,13 @@ A Pages release is a **pair**: the checked-out app commit and the content digest
 
 ## Prepare a complete city (local only)
 
-For the Koivusaari–Kulosaari release use a clean checkout, the [expanded city](extent.md), the reviewed 14 December 2026 service week and current HRI inputs (including HSY land cover, LiDAR and marine marks). The ordinary central build stops short of Koivusaari, and the old ten-stop pack predates the HRI layers. Do not copy just `metro.rc` onto either city.
+The published [Metro](metro.md) runs from Tapiola to Itäkeskus. Use the complete 16-station city and its matching Metro companion for release checks. The local `--metro koivusaari` compiler only builds the earlier ten-station section. Copying its `metro.rc` into a newer city breaks the pairing.
+
+Run these checks with the prepared city in `web/city` and the matching 14 December 2026 service week.
 
 ```sh
 export RATIKKA_LINES=12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15
 npm ci
-.venv/bin/python scripts/build.py --metro koivusaari
 node qa/network.mjs web/city > .local/network.json
 node qa/ajot.mjs web/city
 node qa/metro_service.mjs web/city/metro.rc
