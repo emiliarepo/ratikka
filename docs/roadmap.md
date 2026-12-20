@@ -13,6 +13,8 @@ Updated 20 December 2026 against [2.0.1](../CHANGELOG.md). See [known issues](is
 5. **Citywide repairs.** Recount [foundation, path and surface defects](city-quality.md) on the pinned city. Prioritize broken journeys, unsupported buildings along lines 11, 12 and 13, then remaining surface overlaps and paving seams. Compare each repair with an unaffected example and a fresh build.
 6. **Journey checks.** Check [Metro transfers and controls](issues.md#metro-section). Repeat the [Line 6](line-6-review.md) traffic matrix and inspect [Line 9](line-9-review.md) at Ilmalantori after the bridge rebake before reviewing their Beta labels. Protect Line 12 in both directions at 15 and 60 Hz.
 
+**Working lifts at every Metro station.** Check [lift-only routes and controls](metro-acceptance-inventory.md#lift-only-routes-and-controls) first at Finnoo C and Soukka A/B. Verify every served floor with keyboard and touch, including transfers and the return to the street. Track gaps separately from escalator access.
+
 **Metro expansion is underway.** Use the [full service patterns](metro-sources.md#full-service-patterns) to check the western extension and both eastern branches. The local selector reaches [Kivenlahti](metro-kivenlahti-track.md). Qualify the first three stops through Matinkylä against the expanded city, then the remaining five. Check both tracks, through trips, Tapiola turnbacks, platform halls, lifts and street entrances before opening each section. The [I/P Ring Rail Line](#expansion-after-the-current-tram-network) follows the Metro.
 
 ### Historical city audit

@@ -33,6 +33,28 @@ The combined eastern admission contract binds 18 directional paths to
 deck, and the other eight eastern doors serve both. A slice of platform
 matching is not evidence that every branch in the hall is walkable.
 
+## Lift-only routes and controls
+
+For each station, record a step-free trip from the street to each boarding
+edge and back. Identify the door, lift bank and floor names at every change.
+Keep isolated tests separate from trips through the public selector.
+A working escalator cannot qualify the lift route.
+
+| Entrance | Required route | What to check on the return |
+| --- | --- | --- |
+| [Finnoo C](metro-finnoo-access.md), Finnoonsilta | Take the street lift to V. Walk to the common lifts and descend to M. | At V follow C to the street lifts. The Meritie incline leads to A/B. |
+| [Soukka A](https://www.lansimetro.fi/asemat/soukka/), Soukantori | Use one of four direct lifts from floor 2 to M. | The deep cars stop at A and skip B. |
+| [Soukka B](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/soukka_865x1180_12082024.pdf), Soukantie | Ride the local lift up from 1 to 2, then change at A for M. | Change at A and descend one floor. Verify the whole trip without stairs. |
+
+At 15 and 60 Hz, repeat with keyboard and touchscreen. Start with the car
+away. Check that the call prompt names the lift, waiting is visible and
+the landing stays closed until arrival. Walk in and select each destination
+without having to discover a hidden position in the cabin. Verify that
+the buttons stay legible on a phone and that pressing twice cannot send
+the car back. Check the arrival floor, the side that opens and the next
+connection. Walk out, then call the empty car from the other end.
+Record a failed or unavailable connection even if another exit works.
+
 ## Different scopes of passing tests
 
 - `metro_entrances.py` draws signs and street approaches at selected
