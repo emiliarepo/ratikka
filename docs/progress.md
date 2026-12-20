@@ -550,6 +550,10 @@ The owner still saw a crash near 26% after #406. The public site served `869b5f3
 
 On coarse pointers, Metro sign panels now paint at full resolution before their first draw. In local WebKit with an iPhone viewport and the pinned city, canvases requesting a context by 45% represented 835 MiB before and 394 MiB after, counting each canvas once at width × height × four bytes. This estimates pixel storage, not process memory. Verify cold and warm starts on the [public site](https://ratikka.emiliarepo.dev/) without QA flags, then a menu action, Metro departure, signs on approach and Continue.
 
+### Matinkylä west ticket hall
+
+The [D and E route module](metro-matinkyla-west.md) passed six checks on the expanded local map, including both walking directions at 15 and 60 Hz and the two outside walking points. The intermediate floor heights are estimates. Both approaches cross a packed building footprint. A seventh check verifies the local facade openings, retained walls and upper landing clearances on both packed tiles. Lift controls and an integrated walkthrough remain open.
+
 ### Isolated terrain repairs beyond tram routes
 
 The compiler checks remote footways, trails, cycleways and service roads for abrupt reversals without grading the entire path. It leaves sustained slopes and sections near buildings, tracks, bridges and steps alone. Run `python -m pytest -q tests/test_streets.py tests/test_street_relief.py`.
