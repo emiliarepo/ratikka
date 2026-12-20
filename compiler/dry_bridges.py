@@ -73,18 +73,27 @@ def separate(ways, sea, upper, floor):
             continue
         # The city survey includes the slab. Only replace its elevated pixels
         # where MML resolves a separate floor. Keep the abutments on the banks.
-        x0, z0, x1, z1 = area.buffer(3).bounds
+        x0, z0, x1, z1 = area.buffer(8).intersection(BOUND).bounds
         z, x = np.mgrid[int(z0):int(z1)+1, int(x0):int(x1)+1]
         i, j = z-Z0, x-X0
         gap = upper[i, j]-floor[i, j]
-        d = sh.distance(sh.points(x, z), area)
+        points = sh.points(x, z)
+        d = sh.distance(points, area)
         ox, oz, u, v, length, *_ = pair[0].axis
         s = (x-ox)*u+(z-oz)*v
-        weight = smooth((3-d)/2)*smooth(np.minimum(s, length-s)/10)*smooth((gap-2)/3)
+        ends = smooth(np.minimum(s, length-s)/10)
+        weight = smooth((3-d)/2)*ends*smooth((gap-2)/3)
         lower = sh.union_all(roads)
         if not sh.dwithin(sh.points(x[weight == 1], z[weight == 1]), lower, 1).any():
             continue
-        upper[i, j] -= weight*gap
+        # The upper raster can include the slab several metres past the rim.
+        # Follow the lower survey across the road and taper into both banks.
+        shoulder = smooth((30-sh.distance(points, lower))/10)
+        walls = [w.g for w in ways.near(area, 16) if w.get('barrier') in ('wall', 'retaining_wall')]
+        if walls:
+            shoulder *= smooth((sh.distance(points, sh.union_all(walls))-4)/4)
+        fringe = smooth((8-d)/5)*shoulder*ends*smooth(gap/2)
+        upper[i, j] -= np.maximum(weight, fringe)*gap
         profiles.extend(pair)
     return profiles
 
