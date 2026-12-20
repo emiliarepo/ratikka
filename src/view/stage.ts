@@ -41,7 +41,7 @@ import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,nativeStreetAdmissio
 import {stagedNativeStreetRenderer,registerNativeStreetRenderers} from '../metro/access/native-renderer.js'
 import {westRoomFit} from '../metro/access/native-west.js'
 import {sourceKalaStageFit} from '../metro/access/native-room-owners.js'
-import {releaseHash,releasedMetroFiles} from '../metro/east-access/release.js'
+import {releaseHash,cityFiles,regionalManifest} from '../metro/east-access/release.js'
 import {expandedKalaFit,localKalaContinue} from '../metro/kalasatama/checkpoint.js'
 import {cityRevision,cityProducer} from '../core/city-url.js'
 import {localLauttisMallContinue} from '../metro/west/lauttasaari-b-checkpoint.js'
@@ -180,14 +180,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!response.ok)throw Error('Missing released city role '+name)
     return response.arrayBuffer()
   }
-  const releaseP=cityRevision&&cityProducer?releasedMetroFiles(cityRevision,cityProducer,getBytes).catch(error=>{
+  const inventoryP=cityRevision&&cityProducer?cityFiles(cityRevision,cityProducer,getBytes).catch(error=>{
     metroUnavailable=true
     console.warn('Metro release unavailable',error)
     return undefined
   }):Promise.resolve(undefined)
-  const read=(name:string)=>releaseP.then(r=>r?r.checked(name).then(decodeEastAsset):file(name))
+  const releaseP=inventoryP.then(r=>r?.legacy)
+  const activeP=inventoryP.then(r=>r?.legacy??r?.regional)
+  const read=(name:string)=>activeP.then(r=>r?r.checked(name).then(decodeEastAsset):file(name))
   const bulkLoad=queueMobileStartup(mobileBoot,nextPaint)
-  const cityP=trackLoad(releaseP.then(r=>r?.city??file('city.json')),.5)
+  const cityP=trackLoad(activeP.then(r=>r?.city??file('city.json')),.5)
   const extrasP=cityP.then(async cityRaw=>{
     const extras=cityRaw&&typeof cityRaw==='object'&&'extras' in cityRaw&&Array.isArray(cityRaw.extras)?cityRaw.extras:[]
     const has=(name:string)=>extras.includes(name)
@@ -219,7 +221,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     trackLoad(read('network.rc'),.5),
     trackLoad(bulkLoad(()=>read('traffic.rc')),2),
     trackLoad(bulkLoad(()=>read('walkers.rc')),3),
-    trackLoad(read('fronts.json').catch(error=>releaseP.then(r=>{if(r)throw error;return {tiles:{}}})),.5),
+    trackLoad(read('fronts.json').catch(error=>activeP.then(r=>{if(r)throw error;return {tiles:{}}})),.5),
     loadOperatorMark().catch(()=>false),
     extrasP
   ])
@@ -242,17 +244,18 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const qaFlags=new URLSearchParams(location.search)
   const admission=nativeStreetAdmission(location,{revision:cityRevision,appSource:cityProducer},
     nativeStreetPair(metro),publicStreet?.contract,metro?.stations??[])
-  const west=qaFlags.get('west')
-  const westernRide=admission.mode==='qa'&&(west==='matinkyla'||west==='kivenlahti')
+  const installed=(await inventoryP)?.regional
+  const west=installed?'kivenlahti':qaFlags.get('west')
+  const westernRide=!!installed||admission.mode==='qa'&&(west==='matinkyla'||west==='kivenlahti')
   const regional=meta.cells.length===18298
   const westManifest=regional?'4fdd13868edcbc90baa9e0528b56fef17e0e81a1e570c75b10155990160e2cf2':
     meta.cells.length===6508?'b49cd5cd28204459b20e004ebd28c03cfd4c6223546081b98a51a27b1cc2095e':
     meta.cells.length===4732?'ec99cdce941eac2fc3e56ea8db886646a88bff750aa0dd641c71c0875ed319c3':
     meta.cells.length===4685?'82b72051d026096e5eb62a5d35c76da6db99555e39cc9fa9bccfb62324e4a1f6':undefined
-  const expandedWest=westernRide&&qaFlags.has('localTerrain')&&westManifest&&
+  const expandedWest=!!installed||westernRide&&qaFlags.has('localTerrain')&&westManifest&&
     cityRevision===undefined&&cityProducer===undefined&&!metro&&!metroUnavailable
-  const terrainHash=expandedWest?await releaseHash(await getBytes('city.json')):undefined
-  const compactRegion=regional&&terrainHash==='6b5df094c907f405d2bf5bf4c29225c9fbc599d4e13f5ab346c726d5a14ac780'
+  const terrainHash=installed?regionalManifest:expandedWest?await releaseHash(await getBytes('city.json')):undefined
+  const compactRegion=regional&&terrainHash===regionalManifest
   const urheilu=terrainHash&&(terrainHash===westManifest||compactRegion)
     ?await import('../metro/west/urheilupuisto.js'):undefined
   const finnooAccess=westernRide&&west==='kivenlahti'?await import('../metro/finnoo/west.js'):undefined
@@ -264,10 +267,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const westCut=localWestHall?(x?:number,z?:number,size?:number)=>
     localWestHall.urheiluCut(x,z,size)+westFits.map(f=>f.terrainCut(x,z,size)).join(''):undefined
   const east=qaFlags.get('east')
-  const regionalEast=admission.mode==='qa'&&east==='both'&&!cityRevision&&!cityProducer&&!metro&&!metroUnavailable&&
-    await releaseHash(await getBytes('city.json'))==='6b5df094c907f405d2bf5bf4c29225c9fbc599d4e13f5ab346c726d5a14ac780'
+  const regionalEast=!!installed||admission.mode==='qa'&&east==='both'&&!cityRevision&&!cityProducer&&!metro&&!metroUnavailable&&
+    await releaseHash(await getBytes('city.json'))===regionalManifest
   if(regionalEast){
-    metro=await (await import('../metro/west-extension.js')).archivedTrunk()
+    metro=await (await import('../metro/west-extension.js')).archivedTrunk(installed?.checked)
     // The railway supplement owns both tracks and the deck. The generic
     // arched crossing otherwise puts pavement through the train floor.
     paths.crossings=paths.crossings.filter(d=>d.way!=='w466088453')
@@ -307,7 +310,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const western=westernRide?await (async()=>{
     let base=metro
     const {westernTracks,archivedTrunk,localSupplement}=await import('../metro/west-extension.js')
-    const load=localSupplement
+    const load=installed?.checked??localSupplement
     const [inner,outer]=await Promise.all([load('matinkyla.json'),west==='kivenlahti'?load('kivenlahti.json'):undefined])
     if(qaFlags.has('localTerrain')&&cityRevision===undefined&&cityProducer===undefined&&!metro&&!metroUnavailable){
       base=await archivedTrunk()
@@ -316,11 +319,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   })():undefined
   const easternBase=regionalEast&&western?{...western.base,...western.extension}:metro
   const eastern=branch&&easternBase
-    ?await (await import('../metro/east-extension.js')).prepareEast(easternBase,branch,meta):undefined
+    ?await (await import('../metro/east-extension.js')).prepareEast(easternBase,branch,meta,installed?.checked):undefined
   const eastScenery=eastern?.scenery
   if(eastern?.ground)Object.assign(meta,eastern.ground.meta)
   for(const id of eastScenery?.walks.keys()??[])continuous.add(id)
-  if(!localCorridor&&local&&metro&&continuous.size&&(makeStreetPortals||kulosaariNative||eastScenery)){
+  if(!localCorridor&&(local||installed)&&metro&&continuous.size&&(makeStreetPortals||kulosaariNative||eastScenery)){
     const candidates=[...(eastScenery?.doors??[]),...(makeStreetPortals?.(quality,metro.stations,artwork)??[]),...(kulosaariNative?[kulosaariNative]:[])]
     if(candidates.length)portals=new StreetPortals(candidates,continuous,surfaceKeys)
   }else if(!localCorridor&&admission.mode==='public'&&metro&&continuous.size&&publicStreet){

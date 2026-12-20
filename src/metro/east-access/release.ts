@@ -85,3 +85,36 @@ export async function verifyMetroCompanion(files:MetroReleaseFiles,bytes:ArrayBu
   insist(verified.every(Boolean),'Metro companion section digest mismatch')
   return {sections,sectionSha256,guards,approvalReceiptSha256:w.approvalReceiptSha256}
 }
+
+export const regionalManifest='6b5df094c907f405d2bf5bf4c29225c9fbc599d4e13f5ab346c726d5a14ac780'
+const supplements=['matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json']
+const archive=['release.json','city.json','metro.rc','metro-world.rc',...guards].map(name=>'trunk/'+name)
+
+/** Keep the regional tile inventory separate from its embedded 16-station archive. */
+export async function cityFiles(revision:string,producer:string,load:(name:string)=>Promise<ArrayBuffer>){
+  const bytes=await load('release.json')
+  insist(bytes.byteLength<2_097_152&&await releaseHash(bytes)===revision,'Wrong immutable city release')
+  const inventory=fromJSON(bytes)
+  if(!record(inventory)||inventory.format!==3){
+    const legacy=await releasedMetroFiles(revision,producer,name=>name==='release.json'?Promise.resolve(bytes):load(name))
+    return {legacy,regional:undefined}
+  }
+  insist(producer==='d808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7'&&
+    keySet(inventory,['format','files'])&&record(inventory.files)&&Object.values(inventory.files).every(sha),
+    'Invalid regional inventory or trunk producer')
+  const files=inventory.files as Readonly<Record<string,string>>
+  insist(files['city.json']===regionalManifest&&files['trunk/release.json']==='2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb',
+    'Unexpected regional city or Metro baseline')
+  const checked=async(name:string)=>{
+    insist(Object.hasOwn(files,name),'Missing regional role '+name)
+    const b=await load(name)
+    insist(await releaseHash(b)===files[name],'Changed regional role '+name)
+    return b
+  }
+  const city=fromJSON(await checked('city.json'))
+  insist(record(city)&&Array.isArray(city.cells)&&city.cells.length===18298,'Incomplete regional city')
+  const roles=[...baselineNames,...extras.filter(n=>!n.startsWith('metro')),'service.rc',
+    ...supplements,...archive,...city.cells.map(k=>'tiles/'+k+'.rc')]
+  insist(keySet(files,roles),'Unexpected regional file set')
+  return {legacy:undefined,regional:{city,checked,roles}}
+}
