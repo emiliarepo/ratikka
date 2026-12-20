@@ -4,7 +4,7 @@ This edition has 13 numbered lines, two weekend variants and 30 playable directi
 
 ## Rebuild
 
-Run `python3 scripts/setup.py` from a clean checkout. The default profile uses the [Kaari source grid](kaari.md). Build the whole city, including traffic, walkers, contact wiring and the horizon, against the same source edition. The route compiler reads the matched HSL departure week and OSM walks. Downloaded data and generated tile files stay out of Git. Older smaller profiles are available for regression tests using `RATIKKA_LINES`.
+Follow the [central build prerequisites](rebuilding.md#choose-a-line-profile) for the pinned surveys and PUB-0. The default profile uses the [Kaari source grid](kaari.md). Build the whole city, including traffic, walkers, contact wiring and the horizon, against the same source edition. The route compiler reads the matched HSL departure week and OSM walks. Downloaded data and generated tile files stay out of Git. Older smaller profiles are available for regression tests using `RATIKKA_LINES`.
 
 The first ten directions anchor the elevation solve. Five-line control fixtures deliberately use the smaller Etelä DEM. See [lines 5 and 7](vitoset.md), [line 9](ysi.md), [weekend variants](viikonloppu.md), [lines 4 and 10](nelonen.md) and [lines 6 and 8](arabia.md). The 7 and 9 interchange uses the forward through movement. The alternative line 7 loop is for a build without 9. HSL does not provide complete vehicle blocks. Through assignments are simulation choices.
 

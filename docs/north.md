@@ -1,6 +1,6 @@
 # Local source extension for lines 11 and 13
 
-14 December 2026, prepared against 777831f. Local acquisition only. The compiler, active datasets and public game are unchanged. Acceptance covers both directions of both lines, preservation of earlier records and valid 1 m terrain throughout the requested city.
+The 14 December 2026 survey used `777831f`. The [build](rebuilding.md) selects North for `RATIKKA_LINES=12,13` and `RATIKKA_LINES=12,13,11`. Acceptance covers both directions of both lines, preservation of earlier records and valid 1 m terrain throughout the requested city.
 
 ## Reproduce from the project root
 
@@ -11,7 +11,7 @@ nice -n 15 .venv/bin/python -B sources/north/build.py all
 nice -n 15 .venv/bin/python -B sources/north/build.py audit
 ```
 
-The independent stages are `municipal`, `osm` and `audit`. Each runs from the project root. Use normal Python assertions. The CLI writes under `.local/sources/north/`. Keep its manifests and audit.json alongside the cache. The ignored optional patch `.local/north/integration.patch` adds `RATIKKA_GEODATA="$PWD/.local/sources/north"` for these three inputs only. Tile extent selection is separate. Leave HSL, MML, rails and other sources on their existing paths.
+The independent stages are `municipal`, `osm` and `audit`. Each runs from the project root. Use normal Python assertions. The CLI writes under `.local/sources/north/`. Keep its manifests and audit.json alongside the cache. The compiler selects the tile bounds from the line profile. `RATIKKA_GEODATA` overrides the survey directory only. Leave HSL, MML, rails and other sources on their existing paths.
 
 - `helsinki/normalized/` contains buildings.geojson, buildings_lod2.npz, streets.geojson, trees.geojson and water.geojson. The street layer includes maintenance areas and ground labels.
 - `helsinki/raw/terrain.tif` is 9,200 × 5,200 float32 N2000 metres. No missing pixels. EPSG:3879 E,N bounds are (25495000, 6672000, 25504200, 6677200).

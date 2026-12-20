@@ -4,22 +4,9 @@ The game consumes static files. No running spatial server, proprietary map API, 
 
 ## Rebuild from the repository root
 
-Use the Python and npm environments from the README. Reserve several GB of temporary space for cached sources. A full rebuild reuses existing downloads. The dated feed week below describes this snapshot. Use a matching current week when refreshing the feed, then verify route IDs and chainage anchors.
+Follow the [setup and line profile instructions](rebuilding.md) before compiling. With a prepared cache and the matching profile, run `.venv/bin/python scripts/build.py`. This builds the client, bakes the city, generates dependent layers, validates the result and writes a local receipt. Running `compiler.bake` alone omits the dependent layers. Use a [separate output directory](rebuilding.md#refresh-a-separate-tram-bake) for experiments.
 
-```sh
-.venv/bin/python sources/acquire.py
-.venv/bin/python sources/osm/extract.py
-.venv/bin/python sources/hsl/convert.py
-.venv/bin/python sources/helsinki/normalize.py
-.venv/bin/python sources/rails/extract.py
-.venv/bin/python sources/rails/match.py
-.venv/bin/python sources/rails/test_match.py
-.venv/bin/python -m compiler.bake
-.venv/bin/python -m compiler.validate
-.venv/bin/python -m pytest -q tests
-```
-
-The [textured model study](textured.md) is offline reference material. The [station district](eliel.md), theatre and Ateneum use site-specific models with no photographic textures. See [ground](ground.md), [municipal sources](helsinki-sources.md), [HSL](hsl.md), [physical rails](rails.md) and [bridges](bridges.md) for attribution and hash policy. [Aerial checks](aerial.md) and [regional investigations](region.md) are separate, non-runtime inputs. Neither the old game nor personal files participate.
+The [textured model study](textured.md) is offline reference material. The [station district](eliel.md), theatre and Ateneum use site-specific models with no photographic textures. See [ground](ground.md), [municipal sources](helsinki-sources.md), [HSL](hsl.md), [physical rails](rails.md) and [bridges](bridges.md) for attribution and hash policy. [Aerial checks](aerial.md) use reference images only. The [line 15 extension](extent.md) uses five [regional](region.md) HSY building samples. Neither the old game nor personal files participate.
 
 ## Spatial ownership
 
@@ -36,26 +23,26 @@ The [manual corrections](../compiler/overrides/12.json) use a named source, dist
 
 ## File contract
 
-`web/city/city.json` is the index. It includes version, tile size, metre origin, coordinate system, material order and preview colours, extent, present cell keys, service week and source counts. Other than this index, the audit report, map and optional GLBs, every file is a gzip member containing compact UTF-8 JSON with version 1. Serve RC files as opaque bytes, without Content-Encoding. The loader decompresses them once. Byte strings use standard Base64 and little-endian arrays. A compressed tile is independently addressable. There are no JavaScript object serializations or engine scene dependencies.
+`web/city/city.json` is the index. It includes version, tile size, metre origin, coordinate system, material order and preview colours, extent, present cell keys, service week and source counts. Each `.rc` file is a gzip member containing compact UTF-8 JSON. Check the version for each layer. Core city files use version 1 and [signals](../compiler/signals.py) use version 2. The build also writes plain JSON files such as `fronts.json`. Serve RC files as opaque bytes, without Content-Encoding. The loader decompresses them once. Byte strings use standard Base64 and little-endian arrays. A compressed tile is independently addressable. There are no JavaScript object serializations or engine scene dependencies.
 
-- `paths.rc` stores both directions, physical boarding islands and decks. Route xyz samples include lead-in and run-out at uniform horizontal arc length, sample station = index × length / (N − 1). The tram coordinate is its centre. Use first and last for passenger service. Side signs are +1 on the right, −1 on the left. Island and deck tuples are [x,y,z,tx,tz] with unit forward tangent. Right normal in the ground plane is [−tz,tx].
-- `timetable.rc` holds dated HSL runs on the line. `service.rc` includes the larger regional schedule and variant shapes. Raw arrival and departure times are service-day seconds, sometimes beyond midnight or identical at adjacent stops. Do not divide by zero during interpolation. `network.rc` contains simplified display geometry and bilingual stop references.
+- `paths.rc` stores all compiled routes, physical boarding islands and decks. Route xyz samples include lead-in and run-out at uniform horizontal arc length, sample station = index × length / (N − 1). The tram coordinate is its centre. Use first and last for passenger service. Side signs are +1 on the right, −1 on the left. Island and deck tuples are [x,y,z,tx,tz] with unit forward tangent. Right normal in the ground plane is [−tz,tx].
+- `timetable.rc` holds dated HSL runs for the compiled routes. `service.rc` includes the larger regional schedule and variant shapes. Raw arrival and departure times are service-day seconds, sometimes beyond midnight or identical at adjacent stops. Do not divide by zero during interpolation. `network.rc` contains simplified display geometry and bilingual stop references.
 - `tiles/i_k.rc` covers [192i,192(i+1)] × [192k,192(k+1)] metres. The key uses mathematical floor, including negative values. h stores 193 × 193 signed 16-bit vertex elevations in centimetres, +X first, +Z down. ground is an unsigned byte material texture, (192 × factor + 2) square, with a one-texel guard band. blocked encodes row-major building occupancy bits, least significant bit first. Shared boundary samples are identical.
 - Building tri values are independent CCW triangle lists in XYZ order, signed 16-bit centimetre offsets from the cell centre at elevation zero. Godot reverses winding. Rings are absolute horizontal metre coordinates, outer contour then holes. mesh flags municipal LoD2 rather than a generated extrusion. Heights, year, facade and RATU fields allow renderers to style and replace individual records without changing geometry.
 - Plants use [x,y,z,height,type,seed,optional source id]. Props use [type,x,y,z,yaw,size,id]. Side rails, foot and vehicle lanes store an identifier and xyz polyline. `horizon.rc` includes the coarse elevation, ground and simplified nearby skyline by tile. `audit.json` logs checks and corrections. Pure sea cells can be absent.
-- `map.webp` is a north-up 2 m per pixel overview. Landmark replacements apply at both near and horizon detail from the first draw. The source buildings retain their IDs for inspection.
+- `map.webp` is a north-up 2 m per pixel overview. `kartta.rc` stores the [atlas](kartta.md) layers, relief and platforms. The `extras` array in `city.json` lists the piers, traffic, walkers, marine fleet and any installed signals or Metro layer. Landmark replacements apply at both near and horizon detail from the first draw. The source buildings retain their IDs for inspection.
 
 For the road solve, secondary decks, material codes 23–25, pier extension, rail contacts and measured exceptions see [streets and landings](landings.md).
 
 ### Web tile heights
 
-The compiler emits the signed `h` grid. For the web edition, `city.json` advertises `"tileHeights":"hPlanes"`. Each downloaded tile has exactly one of `h` and `hPlanes`. The two representations give identical heights, including the shared border vertices. Other tile fields retain their original values. To read a tile downloaded from the web edition with NumPy, run this from the repository root.
+The compiler emits the signed `h` grid. For the web edition, `city.json` advertises `"tileHeights":"hPlanes"`. Each downloaded tile has exactly one of `h` and `hPlanes`. The two representations give identical heights, including the shared border vertices. Other tile fields retain their original values. Save a compact tile as `.local/tile.rc`. Run this example from the repository root with the project Python environment.
 
 ```python
 import gzip, json
 from scripts.compact_tiles import unpack_heights
 
-with gzip.open('tiles/0_0.rc') as f:
+with gzip.open('.local/tile.rc') as f:
     heights = unpack_heights(json.load(f)['hPlanes'])
 print(heights.shape, heights[0, 0] / 100)
 ```
