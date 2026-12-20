@@ -1022,7 +1022,6 @@ The network and duty checks covered 18,827 weekly tram trips at 15 and 60 Hz.
 The isolated extras step exceeded the default Node heap. It completed with
 `NODE_OPTIONS=--max-old-space-size=12288`. Check the Vuosaari bridge over
 the omitted sea cell `47_-22` before accepting the Metro overlay.
-||||||| parent of 535aa1b8 (Exercise 19-stop eastern journeys, lift landings and cold Continue in WebGL)
 
 ### Eastern Metro through journeys on geometry20
 
