@@ -91,6 +91,8 @@ def test_real_assembly():
 
 def test_preserve_surface_buildings_and_exclude_garages_below_the_street():
     from sources.extent.build import below_street, osm_properties
+    for key in ('min_height','building:min_level','building:part','bridge','tunnel'):
+        assert osm_properties({'building':'apartments',key:'1'})[key]=='1'
     for use in ('garage', 'yes'):
         tags = dict(building=use, parking='underground', layer='-1')
         p = osm_properties(tags)

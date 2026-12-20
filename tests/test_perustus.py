@@ -31,7 +31,7 @@ def fixture(grade=3.5, wide=False):
 
 
 def decode(b):
-    return np.frombuffer(b64decode(b['tri']),'<i4' if b['wide'] else '<i2').reshape(-1,3,3).astype(int)
+    return np.frombuffer(b64decode(b['tri']),'<i4' if b.get('wide') else '<i2').reshape(-1,3,3).astype(int)
 
 
 def test_diagonal_and_interior_low_point():
@@ -166,3 +166,50 @@ def test_uphill_bank_does_not_hide_unsupported_street_edge():
     city, f, b, origin = fixture()
     city.land.h[3,5:14] -= .9
     assert fit(city, f, b, origin) == 0
+
+
+def test_extruded_home_follows_downhill_wall_between_corners():
+    from collections import defaultdict
+    from compiler.objects import Buildings
+
+    city,f,_,_ = fixture(5.)
+    f.p = dict(building='house',high=8)
+    city.land.h[4,9] = 2.8
+    model = Buildings.__new__(Buildings)
+    model.city,model.colour = city,{}
+    model.by_tile,model.skyline = defaultdict(list),defaultdict(list)
+
+    def pack():
+        model.add(f,None)
+        return next(iter(model.by_tile.values()))[-1]
+
+    home = pack()
+    assert home['base']==5 and home['top']==13
+    assert decode(home)[:,:,1].min()==272
+    assert pack()==home
+    assert next(iter(model.skyline.values()))[0][0]<=2.8
+    city.land.h[4,9] = 5
+    control = pack()
+    assert decode(control)[:,:,1].min()==340
+    assert np.array_equal(decode(home)[:,:,[0,2]],decode(control)[:,:,[0,2]])
+    city.land.h[4,9] = 2.8
+    for tag in ('trimmed','parking','soffit','layer','min_height','building:min_level',
+                'building:part','bridge','tunnel'):
+        f.p[tag] = True
+        assert pack()==control
+        del f.p[tag]
+    city.ways = Layer([Feature('way',sh.LineString([(X0+9,Z0),(X0+9,Z0+16)]),
+                               dict(highway='footway'))])
+    assert pack()==control
+    city.ways = Layer([])
+    city.nodes = Layer([Feature('door',sh.Point(X0+9,Z0+4),dict(entrance='yes'))])
+    assert pack()==control
+    city.nodes = Layer([])
+    city.bridges = Layer([Feature('bridge',f.g,{})])
+    assert pack()==control
+    city.bridges = Layer([])
+    city.land.h[4,9] = .5
+    assert pack()==control
+    city.land.h[4,9] = 2.8
+    city.land.in_water = lambda p: np.ones(len(p),bool)
+    assert pack()==control
