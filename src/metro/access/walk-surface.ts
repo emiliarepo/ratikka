@@ -2,6 +2,12 @@ import {stepWalker,type Horizontal,type WalkInput} from '../../core/stride.js'
 import type {Point} from '../stations/frame.js'
 
 export interface WalkPose {x:number;y:number;z:number;bearing:number;pitch:number}
+export interface StationCue {
+  label?:string
+  hint?:string
+  handled?:boolean
+  alternate?:{label:string;action:()=>boolean}
+}
 export interface StationContact {
   floor(from:Point,x:number,z:number):number|undefined
   obstructed(from:Point,to:Point):boolean
@@ -10,7 +16,7 @@ export interface StationContact {
   advanceSupport?(at:Point,dt:number):number|undefined
   // Signed finite delta of an admitted, physically moving cabin; not a target pose.
   advanceCarrier?(at:Point,dt:number):Point|undefined
-  interaction?(at:Point,apply?:boolean):{label?:string;hint?:string;handled?:boolean}|undefined
+  interaction?(at:Point,apply?:boolean):StationCue|undefined
   canSave?(at:Point):boolean
   ownsFloor?(at:Point):boolean
 }

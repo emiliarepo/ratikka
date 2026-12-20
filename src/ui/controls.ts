@@ -14,7 +14,7 @@ export interface ControlSettings extends PadPreferences {
   invert:boolean
   touch:boolean
 }
-export type ControlCommand=PadAction|DeskCommand|'escape'|'inspect'|`cam${0|1|2|3|4|5}`
+export type ControlCommand=PadAction|DeskCommand|'lift-alternate'|'escape'|'inspect'|`cam${0|1|2|3|4|5}`
 export interface ControlPlayer extends PadPlayer {
   stage:DeskStage&{lens:InputLens}
   settings:ControlSettings
@@ -28,7 +28,7 @@ export interface ControlPlayer extends PadPlayer {
 const endEvents:readonly ('pointerup'|'pointercancel'|'lostpointercapture')[]=['pointerup','pointercancel','lostpointercapture']
 const commands:Partial<Record<string,ControlCommand>>={
   KeyG:'bird',KeyO:'orbit',Escape:'escape',KeyP:'pause',KeyM:'map',KeyC:'camera',KeyH:'hud',KeyV:'reset',KeyK:'seats',
-  KeyE:'transfer',KeyT:'wait',KeyB:'bell',KeyR:'reverse',KeyX:'rate',KeyQ:'take',Space:'doors',F2:'inspect',
+  KeyE:'transfer',KeyL:'lift-alternate',KeyT:'wait',KeyB:'bell',KeyR:'reverse',KeyX:'rate',KeyQ:'take',Space:'doors',F2:'inspect',
   Digit1:'cam0',Digit2:'cam1',Digit3:'cam2',Digit4:'cam3',Digit5:'cam4',Digit6:'cam5'
 }
 const move=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyF','ShiftLeft','ShiftRight']

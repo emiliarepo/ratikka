@@ -61,6 +61,8 @@
 :is(#hot,#metro-actions) button:is(#hot-board,#hot-doors,#hot-wait,#hot-return){color:var(--glow)}
 :is(#hot,#metro-actions) kbd{font:600 13px/1 var(--title);color:var(--ivory);min-width:23px;height:23px;box-shadow:none;
   background:#ffffff0b;border:1px solid #d5ebdf66;border-radius:5px;padding:0 6px}
+#hot:has([data-do=station-lift]){flex-wrap:wrap}
+:is(#hot,#metro-actions) button:is([data-do=station-lift],[data-do=lift-alternate]){white-space:normal;max-width:100%;min-height:44px;line-height:1.2}
 #hot .icon,#hud.touch :is(#hot,#metro-actions) kbd{display:none}
 #hud.touch #hot .icon{display:block}
 #hud :is(#hot,#metro-actions) button#hot-board .icon{display:none}

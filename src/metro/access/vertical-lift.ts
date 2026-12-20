@@ -1,3 +1,5 @@
+import type {StationCue} from './walk-surface.js'
+
 export type LiftFloor=0|1
 export type LiftPhase='ready'|'closing'|'travelling'|'opening'
 const ease=(t:number)=>t*t*(3-2*t)
@@ -43,7 +45,8 @@ export function servedLift(floors:readonly [number,number],first:LiftFloor,trave
   let pair:readonly [LiftStop,LiftStop]=[0,1],motion=verticalLift(floors,first,travel)
   function state(){
     const r=motion.state(),level=pair[r.level],open=r.doors[r.level]
-    return {...r,level,doors:[level===0?open:0,level===1?open:0,level===2?open:0] as const}
+    const target=r.phase==='closing'||r.phase==='travelling'?pair[opposite(r.level)]:level
+    return {...r,level,target,doors:[level===0?open:0,level===1?open:0,level===2?open:0] as const}
   }
   function request(to:LiftStop){
     const from=state(),y=to===2?middle:floors[to]
@@ -54,5 +57,22 @@ export function servedLift(floors:readonly [number,number],first:LiftFloor,trave
     motion=verticalLift(down?[from.y,y]:[y,from.y],down?0:1,Math.max(2,span))
     return motion.request(down?1:0)
   }
-  return {state,request,step:(dt:number)=>{motion.step(dt);return state()}}
+  function cabin(destinations:readonly string[],to:LiftStop,apply?:boolean,prefix='',onRide?:()=>void):StationCue{
+    const {phase,target,level}=state()
+    if(phase==='opening')return {hint:destinations[level]+' · doors opening · wait to exit'}
+    if(phase!=='ready')return {hint:(phase==='closing'?'Doors closing':'Lift moving')+' · '+destinations[target]}
+    const current=motion
+    function ride(stop:LiftStop){
+      if(current!==motion||!request(stop))return false
+      onRide?.()
+      return true
+    }
+    const button=(stop:LiftStop)=>prefix+destinations[stop]
+    const label=button(to)
+    if(apply)return {label,handled:ride(to)}
+    const other=middle===undefined?undefined:([0,1,2] as const).find(i=>i!==level&&i!==to)
+    return {label,hint:destinations[level]+' · Step out or '+(other===undefined?'ride to the other floor':'choose a floor'),
+      alternate:other===undefined?undefined:{label:button(other),action:()=>ride(other)}}
+  }
+  return {state,request,cabin,step:(dt:number)=>{motion.step(dt);return state()}}
 }

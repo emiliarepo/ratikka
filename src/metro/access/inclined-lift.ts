@@ -233,6 +233,7 @@ export function inclinedLift(spec:Incline){
       const [s,d]=projected(p),{r,s:center}=pose()
       return Math.abs(p[1]-r.y)<.13&&within(s,d,center,pad)
     }
+    const destinations=[upper,lower,...(middle?[middle.label]:[])]
     let accepted=false
     const contact:StationContact={
       floor(from,x,z){
@@ -274,28 +275,19 @@ export function inclinedLift(spec:Incline){
       interaction(at,apply){
         const [s,d]=projected(at),f=stopAt(at[1]),{r,s:center}=pose()
         if(inCar(at)){
-          if(r.phase!=='ready')return {hint:'Inclined lift · wait for the doors'}
-          if(Math.abs(s-center)>carEnd-.28||Math.abs(d)>carSide-body)return {hint:'Step inside the inclined lift'}
           const direct=r.level===0?1:0,bySide=middle&&d*middle.side>.2
           const to=r.level===2?(s<center-.10?0:1):bySide?2:direct
-          const destinations=[upper,lower,middle?.label]
-          const label='Inclined lift to '+destinations[to]
-          if(!apply){
-            const other=r.level===2?(to===0?'Far end · '+lower:'Near end · '+upper):
-              bySide?'Centre · '+destinations[direct]:'Side door · '+middle?.label
-            return {label,hint:middle?other:hint}
-          }
-          const handled=clock.request(to);accepted=handled;return {label,handled}
+          return clock.cabin(destinations,to,apply,'Inclined lift to ',()=>{accepted=true})
         }
         if(middle&&atMiddle(at)&&Math.abs(s-landing)<carEnd&&d*middle.side>=carSide&&d*middle.side<side+1.4){
-          if(r.phase!=='ready')return {hint:'Inclined lift · wait for the doors'}
+          if(r.phase!=='ready')return {hint:'Inclined lift · wait for the doors · '+destinations[r.target]}
           if(r.level===2)return {hint:'Step inside the inclined lift'}
           return {label:'Call inclined lift',hint,handled:apply?clock.request(2):undefined}
         }
         if(f===undefined||Math.abs(d)>side)return
         const outside=(s-sill(f))*sign(f)
         if(outside<0||outside>1.40)return
-        if(r.phase!=='ready')return {hint:'Inclined lift · wait for the doors'}
+        if(r.phase!=='ready')return {hint:'Inclined lift · wait for the doors · '+destinations[r.target]}
         if(r.level===f)return {hint:'Step inside the inclined lift'}
         return {label:'Call inclined lift',hint,handled:apply?clock.request(f):undefined}
       },

@@ -81,7 +81,7 @@ export function metroGuidance(g:import('../metro/journey.js').MetroJourney){
   const t=g.train,drive=g.mode==='drive',ride=g.mode==='ride',walk=g.walking
   const stop=t?.stop,here=stop!==undefined,index=stop??t?.next??g.index()
   const station=g.route.stations[index]??g.station
-  const board=walk&&g.canBoard(true),lift=g.lift()
+  const lift=g.lift(),board=walk&&!lift&&g.canBoard(true)
   const readout=g.manualReadout
   const terminal=g.canTurn||g.canChangeCab
   const near=walk&&!g.aboveMappedPlatform&&!lift&&!board?g.next(g.nearerTrack()):undefined
@@ -122,7 +122,7 @@ export function metroGuidance(g:import('../metro/journey.js').MetroJourney){
     }
   }
   const transfer=lift?.label??'Step out'
-  return {drive,walk,ride,here,nearby:!!near,board,boarding:null,line:t?.run.trip.line??'M',name:station.fi,
+  return {drive,walk,ride,here,lift,nearby:!!near,board,boarding:null,line:t?.run.trip.line??'M',name:station.fi,
     status,progress,action,take,doors:drive&&here&&!g.crossing,locking:readout.locking,doorLabel:readout.label,
     warning,detail,limit:readout.limit,over:readout.over,speed:readout.speed,terminal,transfer,card:null,onward:null}
 }

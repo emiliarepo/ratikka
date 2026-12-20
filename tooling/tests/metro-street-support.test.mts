@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 import {tramSession} from './fixtures/tram-session.mjs'
+import {MetroClient} from '../web/metro/client.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {createHakaniemiMarket} from '../web/metro/east/hakaniemi-front.js'
 
@@ -33,7 +34,18 @@ test('Walk from Siltasaarenkatu to the shops by lift, Continue below ground and 
       walk(201.23,-1048)
       walk(201.23,-1053.18)
       const p=game.walker!
-      assert.equal(street.streetLift(p,true)?.handled,true)
+      const client=Object.assign(Object.create(MetroClient.prototype),{
+        app:{playing:true,game,stage:{lens:{},streetAccess:{portals:street}}}
+      })
+      const cue=street.streetLift(p)
+      assert.equal(cue?.label,'To shops')
+      assert.equal(cue?.alternate,undefined)
+      assert(client.action('lift-alternate'))
+      assert.equal(street.streetLift(p)?.label,'To shops')
+      assert(client.action('street-lift',{isConnected:true,textContent:'To shops'}))
+      assert.match(street.streetLift(p)?.hint??'',/closing/)
+      assert(client.action('transfer'))
+      assert.equal(street.streetLift(p)?.label,undefined)
       for(let i=0;i<120;i++){
         game.advance(1/15)
         if(i===60){
