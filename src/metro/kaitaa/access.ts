@@ -7,9 +7,26 @@ import type {Point,Station} from '../stations/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {kaitaaView} from './view.js'
 import {apronHeight,besideDoor,entrance,halfWidth,normalU,normalV,pavement,
-  bank,cars,depth,floors,hall,liftU,opening,platform,readers,underpass} from './plan.js'
+  bank,cars,depth,doorway,floors,hall,liftU,opening,platform,readers,underpass} from './plan.js'
 
 export function kaitaaAccess(station:Station,quality:'light'|'high'){
+  return buildAccess(station,quality,false)
+}
+
+export function kaitaaRoom(stations:readonly Station[],quality:'light'|'high'){
+  const station=stations.find(s=>s.id==='2000108')
+  if(!station)throw Error('Missing Kaitaa platform')
+  const room=buildAccess(station,quality,true)
+  const {group,walk,dispose}=room
+  const [x,,z]=station.platform[1]
+  return {station:station.id,group,walk,dispose,crossing:()=>undefined,streetSight:()=>false,
+    update(eye:{x:number;z:number},seconds:number){
+      group.visible=Math.hypot(eye.x-x,eye.z-z)<300
+      if(group.visible)room.update(seconds)
+    }}
+}
+
+function buildAccess(station:Station,quality:'light'|'high',closed:boolean){
   if(station.id!=='2000108')throw Error('Expected Kaitaa')
   // Positive u leaves the island perpendicular to its actual northeast edge.
   const [,b,c]=station.platform
@@ -20,7 +37,7 @@ export function kaitaaAccess(station:Station,quality:'light'|'high'){
   function plan(x:number,z:number):[number,number]{
     return [(x-x0)*dx+(z-z0)*dz,(z-z0)*dx-(x-x0)*dz]
   }
-  const view=kaitaaView(quality)
+  const view=kaitaaView(quality,closed)
   view.group.position.set(x0,0,z0)
   view.group.rotation.y=Math.atan2(-dz,dx)
   const lifts=cars.map(v=>{
@@ -53,6 +70,7 @@ export function kaitaaAccess(station:Station,quality:'light'|'high'){
         if(u>=foot&&u<underpass+.25&&Math.abs(v-centre)<2.15)return
         return platform
       }
+      if(closed&&Math.abs(y-hall)<.15&&doorway(u,v).d>-.24)return
       const outside=pavement(u,v,y)
       if(outside!==undefined)return outside
       if(Math.abs(y-hall)<.15){
@@ -67,6 +85,15 @@ export function kaitaaAccess(station:Station,quality:'light'|'high'){
       const lane=belt(...plan(x,z),y)
       if(lane)return {x:dx*lane.speed,z:dz*lane.speed}
     })}
+  if(closed){
+    const interaction=walk.contact.interaction
+    walk.contact.interaction=(p,apply)=>{
+      const {d,lateral}=doorway(...plan(p[0],p[2]))
+      if(Math.abs(p[1]-hall)<.15&&d> -2&&Math.abs(lateral)<halfWidth)
+        return {hint:'Street closed · Return to the platform via lift or escalator'}
+      return interaction?.(p,apply)
+    }
+  }
   function dispose(){group.removeFromParent();view.dispose();for(const lift of lifts)lift.dispose()}
   function streetPoint(d:number,lateral=0){
     const [u,v]=entrance(d,lateral)

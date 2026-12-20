@@ -7,6 +7,19 @@ import {hallContact,insideFloor} from '../west/contact.js'
 import {cars,centre,depth,endPlan,foot,hall,head,opening,platform,rise,run,square,transfer} from './plan.js'
 import {endView} from './view.js'
 
+export function espoonlahtiRoom(stations:readonly Station[],quality:'light'|'high'){
+  const station=stations.find(s=>s.id==='2000110')
+  if(!station)throw Error('Missing Espoonlahti platform')
+  const room=espoonlahtiAccess(station,quality)
+  const {group,walk,dispose}=room
+  const [x,,z]=station.platform[1]
+  return {station:station.id,group,walk,dispose,crossing:()=>undefined,streetSight:()=>false,
+    update(eye:{x:number;z:number},seconds:number){
+      group.visible=Math.hypot(eye.x-x,eye.z-z)<300
+      if(group.visible)room.update(seconds)
+    }}
+}
+
 export function espoonlahtiAccess(station:Station,quality:'light'|'high'){
   if(station.id!=='2000110'||station.platform.some(p=>Math.abs(p[1]-platform)>.01))
     throw Error('Expected Espoonlahti design island')

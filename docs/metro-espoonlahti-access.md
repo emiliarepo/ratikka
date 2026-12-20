@@ -45,7 +45,7 @@ The graph tests isolate each vertical connection. Escalator paths describe physi
 
 Before modelling, obtain street and inside returns for each letter, both short banks, all lift landings, the E and F thresholds and the step-free route at A. Capture both tunnel mouths from the cab. In the client repeat each photographed view at 1.6 m eye height. Walk each route to both boarding sides and back at 15 and 60 Hz. Check door clearance, lift changes, ceiling transitions and both train approaches. These visual checks remain open.
 
-## Isolated interior fit
+## Interior fit
 
 The [2011 architectural sections A–A and B–B, figure 30](https://www.lansimetro.fi/wp/wp-content/uploads/2017/03/2_suunnitelmaraportti_05_2011.pdf#page=34)
 put the island at −13.50, the west hall at +14.50 and the square at +20.00 m.
@@ -84,7 +84,7 @@ and attach `room.group` once. The two screens open from −5.2 to +4.8 m in
 station-frame z under a 4.19 m lintel. Blue marks the lift passage. Red
 marks the west escalators and yellow the east. The coloured surrounds
 simplify the photographed door banks. Omitting the argument keeps both
-screens closed. The live station still omits it.
+screens closed. Only the Kivenlahti loopback opens the screens.
 
 For an isolated walk use `room.walk` at both ends, advance support even when
 standing still, call `room.update` with elapsed seconds and dispose the room
@@ -107,3 +107,21 @@ through the hall turn at (56, −4) and the C approach at (68, −25). Check the
 signs above both landings and return to the island. The isolated cab angles
 show only the hall surrounds. Track, tunnel transitions, boarding and the
 street connection remain unverified.
+
+## Kivenlahti loopback ride, 20 December 2026
+
+Use the [Finnoo setup](metro-finnoo-access.md#kivenlahti-loopback-ride) with
+both pinned supplements. Choose Monday noon, M1 from Matinkylä toward
+Kivenlahti. Alight at Espoonlahti and follow the blue stripe at the west
+end. Ride to 1, turn past the escalators and follow the diagonal corridor
+to the separate C lift. Ride to 2 and stop inside the closed lobby. Return
+via 1 to M. Cross the island lengthwise and ride the east lift to 1 and
+back. Board the next westbound train.
+
+At 15 and 60 Hz simulation steps the Chromium client completed this route
+with the journey movement controls and live lift buttons. Both runs arrived
+on 1122 and reboarded 1129. Compare the red west and yellow east surrounds,
+blue lift passages and dark ceiling with the operator and ALA views above.
+The model leaves out the glazed screen doors and mall frontage. The C
+corridor and lift finishes are approximate. All street connections stay
+closed. Cab and tunnel transitions still need separate checks.

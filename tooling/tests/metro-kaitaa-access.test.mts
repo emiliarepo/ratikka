@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
-import {kaitaaAccess} from '../web/metro/kaitaa/access.js'
+import {kaitaaAccess,kaitaaRoom} from '../web/metro/kaitaa/access.js'
 import {cars,hall,platform} from '../web/metro/kaitaa/plan.js'
 import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
 import {pesInterior} from '../web/metro/stations/finnoo-kaitaa.js'
@@ -177,4 +177,27 @@ for(const hz of [15,60])test('Kaitaa A and both boarding sides at '+hz+' Hz',()=
   assert.deepEqual(station.entrances,[])
   room.dispose()
   for(const release of releases)release()
+})
+
+test('Kaitaa loopback closes the outer A doors without registering a street crossing',()=>{
+  const room=kaitaaRoom([station],'light')
+  const reference=kaitaaAccess(station,'light')
+  const {contact}=room.walk
+  for(const lateral of [-1,0,1]){
+    const from=reference.streetPoint(-.4,lateral)
+    const [x,,z]=reference.streetPoint(-.2,lateral)
+    assert.ok(room.walk.contains(from))
+    assert.match(contact.interaction!(from)?.hint??'',/Street closed/)
+    assert.equal(contact.floor(from,x,z),undefined)
+    assert.equal(reference.walk.contact.floor(from,x,z),hall)
+  }
+  assert.equal(room.crossing(),undefined)
+  assert.equal(room.streetSight(),false)
+  const [x,,z]=station.platform[1]
+  room.update({x,z},0)
+  assert.ok(room.group.visible)
+  room.update({x:x+500,z},1)
+  assert.ok(!room.group.visible)
+  room.dispose()
+  reference.dispose()
 })
