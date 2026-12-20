@@ -75,6 +75,18 @@ test('Tapiola street, terminal and both ticket halls connect to the same island 
   layers.landmarks.add(tapiolaRoom.group)
   assert.ok(attachTapiolaHStageOwner(h,scene,data,{ground,layers,tapiola,tapiolaRoom}))
   scene.updateMatrixWorld(true)
+  tapiolaRoom.updateStreet({x:0,y:30,z:0},43200,new Map())
+  assert.ok(!tapiolaRoom.group.visible&&!h.group.visible,'unloaded station')
+  for(const eye of [{x:-7963,y:29,z:-486},{x:-8040,y:23,z:-520},{x:-7963,y:23,z:-487}]){
+    tapiolaRoom.updateStreet(eye,43200,ground.tiles)
+    assert.ok(tapiolaRoom.group.visible&&h.group.visible,'the room must stay with the street furniture at '+JSON.stringify(eye))
+  }
+  // Sample off the triangulation diagonals so a shared edge is not a second hit.
+  for(const [x,z] of [[-7956.2,-518.23],[-7956.2,-525.23],[-7951.8,-520.17],[-7967.3,-549.24]]){
+    const hits=new Raycaster(new Vector3(x,16,z),new Vector3(0,-1,0),0,5).intersectObject(tapiolaRoom.group,true)
+    assert.ok(hits[0]?.point.y>11.7,'missing outer roof at '+[x,z])
+    assert.equal(hits.filter(h=>Math.abs(h.point.y-hits[0].point.y)<.001).length,1,'coplanar roof at '+[x,z])
+  }
   const screens=h.departureScreens??[]
   assert.equal(screens.filter(s=>s.amber).length,2)
   const buses=screens.filter(s=>s.connections)

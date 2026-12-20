@@ -1,4 +1,4 @@
-import {eastHallFront,eastPassage,publicPlan,publicDoors,publicLifts,outside,fareLines} from './public-plan.js'
+import {eastHallFront,eastPassage,liftOutline,publicPlan,publicDoors,publicLifts,outside,fareLines} from './public-plan.js'
 import {fareReader,fireDoors,shopCorner,shopWidth,ticketHalls,upperGate} from './ticket-hall.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {board,printSigns} from './boards.js'
@@ -13,7 +13,7 @@ import {bankWidth,mitredSections,tapiolaId,tapiolaPlan,type TapiolaProfile} from
 import {eastGlass,escalatorCanopy,islandFinishes} from './lighting.js'
 import {tapiolaPlatform} from './platform.js'
 import {sammonsilta} from './sammonsilta.js'
-import {isTapiolaH,upperHRoute,lowerHRoute} from './h-route.js'
+import {H_POINT,isTapiolaH,upperHRoute,lowerHRoute} from './h-route.js'
 import {helmakujaFront,helmakujaLift,helmakujaEastThreshold} from './h-architecture.js'
 
 const nativeHRooms=new WeakMap<object,{station:Station;group:Group}>()
@@ -134,6 +134,13 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
         ['E–I','Itätuulenkuja','Östanvindsgränden','↑'],['A–D','Heikintori','Heikstorget','↑'],3.13)
     }
   }
+  // The cut floor polygons also partition the roof without overlapping at
+  // junctions. Keep the dark grille on the inside and cap lift heads once.
+  const roofTop=3.68,roofColour=0x849194
+  if(publicRoom)for(const car of publicLifts){
+    const [y]=car.levels
+    if(y>=profile.terminal)cap(liftOutline(car).map(([x,z])=>[x,y,z]),roofTop,roofColour)
+  }
   for(const {room,cover} of cells){
     const hub=room.kind==='east'||room.kind==='west'
     const warm=room.kind==='terminal'||room.waypoints[0][1]===profile.terminal
@@ -145,6 +152,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
       // visible underside of its top terrazzo. Offset a physical slab.
       if(room.kind==='overlook' || hub)cap(poly,-.128,0x353b42)
       cap(poly,ceiling,0xffffff,ceilingGrid)
+      if(publicRoom&&poly[0][1]>=profile.terminal)cap(poly,roofTop,roofColour)
       if(publicRoom&&room.kind==='overlook'){
         poly.forEach((v,i)=>facingBox(v,poly[(i+1)%poly.length],ceiling,3.47,0x303136))
       }
@@ -179,6 +187,10 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     }
     const vertical=3.47
     const y=a[1]
+    if(publicRoom&&y>=profile.terminal){
+      facingBox(a,b,vertical,roofTop,0xcacbc6)
+      facingBox(a,b,-.32,0,0x646e70)
+    }
     const isGlazed=publicRoom&&y>7.5&&length>1.3&&room.id!=='helmakujaEntrance'
     const toPortal=portals.filter(o=>o.p[1]===y).find(({p,b:q})=>{
       const interval=(p[0]-a[0])*(b[0]-a[0])+(p[2]-a[2])*(b[2]-a[2])
@@ -416,7 +428,15 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
   }
   const release=[plain,deck,studs,name,trim,ceilingGrid,rock,screen].map(batch=>batch.finish(group))
   release.push(island.finish(group,labels),directions.finish(group),glass.finish(group,.19))
-  const result={group,plan,walkable,obstacles,moveLift:lift?.move,update(t:number){tickets?.update(t);for(const b of escalators)b.update(t)},
+  function updateStreet(eye:{x:number;y:number;z:number},time:number,tiles:ReadonlyMap<string,unknown>){
+    const near=Math.hypot(eye.x-H_POINT[0],eye.z-H_POINT[2])<180&&eye.y<25
+    // Keep the entire public assembly while any cut station tile is loaded.
+    // The animation radius alone misses west entrances and elevated cameras.
+    group.visible=near||publicRoom&&(tiles.has('-41_-3')||tiles.has('-42_-3')||tiles.has('-41_-4')||tiles.has('-42_-4'))
+    if(result.streetGroup)result.streetGroup.visible=group.visible
+    if(near)result.update(time)
+  }
+  const result={group,plan,walkable,obstacles,updateStreet,streetGroup:undefined as Group|undefined,moveLift:lift?.move,update(t:number){tickets?.update(t);for(const b of escalators)b.update(t)},
     dispose(){tickets?.dispose();releasePane?.();HFront?.dispose();HGlass?.dispose();lift?.dispose();westDoor?.dispose();for(const b of escalators)b.dispose(); for(const f of release)f(); for(const t of Object.values(maps))t.dispose()
       nativeHRooms.delete(result);labels.dispose();ceilingMap.dispose();screenMap.dispose();group.clear()}}
   if(nativeDepth&&activeH)nativeHRooms.set(result,{station,group})

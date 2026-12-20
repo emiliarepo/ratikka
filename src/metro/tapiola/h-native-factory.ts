@@ -89,6 +89,7 @@ export function attachTapiolaHStageOwner(portal:StreetPortal,scene:Scene,data:Me
   const source=sources.get(portal),fit={scene,city}
   if(!source||!data.stations.includes(source.station)||!mounted(fit,source.station,portal))return false
   if(source.fit&&(source.fit.city!==city||source.fit.scene!==scene))return false
+  if(city.tapiolaRoom)city.tapiolaRoom.streetGroup=portal.group
   source.fit=fit
   return true
 }
