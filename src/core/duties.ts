@@ -152,8 +152,14 @@ export function bodySections(route: Route,s: number,lengths: readonly number[],f
   return Route.prototype.sections.call({pose:d=>route.pose(s-d)},0,lengths)
 }
 
-export function dutyRoutes(routes: Routes,turns: unknown): DutyRoutes {
+// Clipped commuter runs end at the coverage boundary without a tram turn.
+export function surfaceRoutes(rails:Routes,turns:unknown):Routes{
+  return {...rails,...dutyRoutes(rails,turns)}
+}
+
+export function dutyRoutes(rails: Routes,turns: unknown): DutyRoutes {
   checkTurns(turns)
+  const routes=Object.fromEntries(Object.entries(rails).filter(([,r])=>r.vehicle!=='sm5'))
   const berths={...routes}
   for(const [key,route] of Object.entries(routes)){
     const turn=turns?.[key]

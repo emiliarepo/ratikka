@@ -1,10 +1,11 @@
 import {aisle,openAtRest,sideOf,cabEnd,beside,walkingThroughDoor} from '../interior/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,type Stock} from './stock.js'
+import * as sm5 from '../lahijuna/interior.js'
 import * as cityArtic from '../x34/interior.js'
 import * as pub from '../sparakoff/interior.js'
 import * as valmet from '../valmet/interior.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
-import {Separation,drive,spacing,turnbackOccupied} from './separation.js'
+import {Separation,trainSpacing,drive,spacing,turnbackOccupied} from './separation.js'
 import type {StreetSurface} from './spatial.js'
 import {stepWalker} from './stride.js'
 import {displayService} from './depot.js'
@@ -167,7 +168,8 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
   if(!record(value)||value.v!==1||!knownRoute(value.key,routes)||
     !finite(value.time)||!Number.isSafeInteger(Math.trunc(value.time/STEP))||
     !finite(value.s)||!finite(value.number)||!finite(value.meters)||
-    (value.stock!==undefined&&value.stock!=='x54'&&value.stock!=='x34'&&value.stock!=='valmet'&&value.stock!=='sparakoff')||
+    (value.stock!==undefined&&value.stock!=='x54'&&value.stock!=='x34'&&value.stock!=='valmet'&&value.stock!=='sparakoff'&&value.stock!=='sm5')||
+    ((value.stock==='sm5')!==(routes[value.key].vehicle==='sm5')&&(value.mode!=='walk'||value.parked!==null||value.stock==='sm5'))||
     !finite(value.seat)||!Number.isInteger(value.seat)||value.seat<0||value.seat>=interior(value.stock).seats.length||
     (value.stock==='sparakoff'&&(value.number!==175||!shortPlatforms(routes[value.key].line)))||
     (shortPlatforms(routes[value.key].line)&&(value.stock===undefined||value.stock==='x54'&&!supportsX54(value.key,routes))&&
@@ -180,7 +182,7 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
       !record(value.assignment)||typeof value.assignment.uid!=='string'||!value.assignment.uid||!finite(value.assignment.offset)))||
     (value.index!==undefined&&!finite(value.index))||!isQueue(value.queue)||
     (value.displaced!==null&&typeof value.displaced!=='string'))return false
-  const forward=value.stock!==undefined&&value.stock!=='x54'
+  const forward=value.stock!==undefined&&value.stock!=='x54'&&value.stock!=='sm5'
   if(value.mode==='walk'){
     const p=value.point,parked=value.parked
     if((value.view!=='walk'&&value.view!=='follow')||!record(p)||!finite(p.y)||!isRider(p))return false
@@ -198,7 +200,7 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
       (!forward||(!value.manual.flip&&value.manual.doorSide===1)))
 }
 
-const interiorForward=(stock:Exclude<Stock,'x54'>)=>stock==='x34'?cityArtic:stock==='valmet'?valmet:pub
+const interiorForward=(stock:Exclude<Stock,'x54'>)=>stock==='sm5'?sm5:stock==='x34'?cityArtic:stock==='valmet'?valmet:pub
 const DAY=86400
 export const numberFor=(entry:{number?:number,run:{start:number,number?:number}})=>entry.number??entry.run.number??638+mod(Math.floor(entry.run.start/50),10)
 export const other=(key:string)=>key.replace(/-([01])$/,(_:string,direction:string)=>'-'+(1-Number(direction)))
@@ -217,6 +219,10 @@ export function helsinkiTime(date=new Date()){
 }
 export function stopPoint(route:Route,index:number){
   const stop=route.stops[index]
+  if(route.vehicle==='sm5'){
+    const p=route.pose(stop.s+4.95,stop.side*2.39)
+    return {...p,y:p.y+.55,bearing:p.bearing-stop.side*Math.PI/2}
+  }
   const p=route.pose(stop.s+4.1,stop.side*2.39)
   // Look back down the platform, towards the approaching tram.
   return {...p,y:p.y+.27,bearing:p.bearing+Math.PI+stop.side*.31}
@@ -373,7 +379,7 @@ export class Session{
     const forward=active&&(required||stock==='valmet'||stock==='x34')&&
       supportsValmet(key,this.routes,this.table.turns)&&!cab?.flip&&cab?.doorSide!==-1&&(!parked||parked.key===key)
     if(required&&!forward)throw Error('Missing a right-hand stop or forward connection on '+key)
-    this.stock=!forward?'x54':stock==='x34'?'x34':stock==='sparakoff'&&compact?'sparakoff':'valmet'
+    this.stock=active&&route.vehicle==='sm5'?'sm5':!forward?'x54':stock==='x34'?'x34':stock==='sparakoff'&&compact?'sparakoff':'valmet'
     this.assignment=(this.stock!=='x54'||compact)&&mode==='walk'&&!parked?assignment:undefined
     this.seat=clamp(seat|0,0,this.interior.seats.length-1)
     this.paused=false
@@ -387,7 +393,7 @@ export class Session{
     this.parked=parked?{...parked,cab:new Cab(this.routes[parked.key],parked.cab.s,parked.cab,this.stock)}:null
     this.walker=null
     this.velocity=zero()
-    this.number=this.stock==='sparakoff'?175:this.stock==='valmet'?(valmetNumber(number)?number:109):
+    this.number=this.stock==='sm5'?sm5.unit(number):this.stock==='sparakoff'?175:this.stock==='valmet'?(valmetNumber(number)?number:109):
       this.stock==='x34'?(x34Number(number)?number:441):(valmetNumber(number)||x34Number(number)?638:number)
     this.mode=mode
     this.finished=false
@@ -406,7 +412,7 @@ export class Session{
         const adjacent=this.table.at(this.clock).find(entry=>{
           if(turnbackOccupied(this.table,entry,cab)||turnbackOccupied(this.table,cab,entry))return true
           const at=entry.key===key?entry.s:this.table.sharing?.map(entry.key,key,entry.s)
-          if(at!=null&&Math.abs(at-this.train.s)<spacing)return true
+          if(at!=null&&Math.abs(at-this.train.s)<(route.vehicle==='sm5'?trainSpacing:spacing))return true
           return entry.stop===0&&route.last-this.train.s<6.5&&
             (entry.key===next||!!this.table.sharedTurns?.get(key)?.has(entry.key))
         })
@@ -465,7 +471,10 @@ export class Session{
     this.ride={key:entry.key,uid:entry.run.uid,offset:entry.offset,run:entry.run}
     this.controlled=entry.uid
     this.displaced=null
-    if(this.stock!=='x54'&&(entry.run.flip||!supportsValmet(entry.key,this.routes,this.table.turns)))this.stock='x54'
+    if(this.route.vehicle==='sm5'){
+      this.stock='sm5'
+      this.number=sm5.unit(numberFor(entry))
+    }else if(this.stock!=='x54'&&(entry.run.flip||!supportsValmet(entry.key,this.routes,this.table.turns)))this.stock='x54'
     this.assignment=undefined
     if(this.stock==='x54'&&!shortPlatforms(this.route.line))this.number=numberFor(entry)
     if(this.stock==='sparakoff')this.number=175
@@ -508,6 +517,7 @@ export class Session{
     // walks on the platform. Other duties keep their own model and identity.
     const assignment=this.assignment
     const line=this.routes[t.key].line
+    if(this.routes[t.key].vehicle==='sm5')return {stock:'sm5',number:sm5.unit(numberFor(t))}
     if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&valmetLine(line)&&!t.flip)
       return {stock:this.stock,number:this.number}
     if(t.run.restaurant&&shortPlatforms(line)&&!t.flip)return {stock:'sparakoff',number:175}
@@ -593,10 +603,11 @@ export class Session{
       if(!entry.parked&&(entry.stop>=route.serviceCount-1||displayService(route,entry.run,entry).phase==='depot-leg'))continue
       const pos=route.pose(entry.s)
       const dx=p.x-pos.x,dz=p.z-pos.z
-      if(Math.abs(p.y-pos.y)>1.65||Math.hypot(dx,dz)>25)continue
-      const n=route.nearest(p.x,p.z,entry.s-20,entry.s+20)
+      const reach=route.vehicle==='sm5'?33:20
+      if(Math.abs(p.y-pos.y)>1.65||Math.hypot(dx,dz)>reach+5)continue
+      const n=route.nearest(p.x,p.z,entry.s-reach,entry.s+reach)
       const r=n.lateral*entry.doorSide,dist=Math.hypot(n.distance,Math.max(0,Math.abs(n.s-entry.s)-15))
-      if(r<.85||r>7.5||Math.abs(n.s-entry.s)>19.8)continue
+      if(r<.85||r>7.5||Math.abs(n.s-entry.s)>reach-.2)continue
       if(best&&(dist>near+.05||Math.abs(dist-near)<=.05&&!preferred(entry,best,this.key)))continue
       if(!interior(entry.stock).entrance(route,entry,p))continue
       best=entry;near=dist
@@ -845,7 +856,7 @@ export class Session{
         if(door){
           const {yaw,side,width}=door.d
           const outward=(this.velocity.x*Math.cos(yaw)-this.velocity.z*Math.sin(yaw))*side
-          if(walkingThroughDoor(door.out,door.along,width/2,outward))this.board(entry)
+          if(walkingThroughDoor(door.out-(entry.stock==='sm5'?.4:0),door.along,width/2,outward))this.board(entry)
         }
       }
     }

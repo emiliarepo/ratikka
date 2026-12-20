@@ -298,7 +298,7 @@ export class Pages{
       select('day','Service day',days.map((s,i)=>[i,s]),mod(Math.floor(time/86400),7),f.real?'disabled':''))
     const models=free||metro?'':this.stock.picker(f.key)
     const fleet=mode==='drive'&&!metro?select('number','Fleet number',this.stock.list(f.key),this.stock.options(f.key).number):''
-    const vehicle=models?'':fleet?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>Artic X54</div></div>`,fleet):''
+    const vehicle=models?'':fleet?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>${labels[this.stock.current(f.key)]}</div></div>`,fleet):''
     const stock=models?`<div class="select-stock">${models}${fleet}</div>`:''
     const scheduled=mode==='ride'||metro&&mode==='drive'
       ?'<div id="scheduled-departure">'+(this.scheduledHTML=this.scheduled(time))+'</div>':''

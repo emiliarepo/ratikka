@@ -41,3 +41,34 @@ Use the project's Three.js build with antialiasing and Neutral tone mapping at 1
 Chromium WebGL 2 on Apple M1 Max via ANGLE Metal measured 5 draws and 24,412 triangles at detail 1, 5 draws and 10,460 triangles at detail 0. Two near and four distant units together took 30 draws and 90,664 triangles, excluding five fixture boxes. Disposal left only those five geometries and zero textures. Both levels reached Y = 0 and 5.98 and Z = ±37.6 within float precision. Attribute values were finite. State sweeps at 15 and 60 steps per second opened the requested side only. These are geometry and state checks, with no measured integrated frame times.
 
 The close pass corrected stepped paint, detached trim, hard windshield facets and blocked vestibules. The glass still uses painted seat backs and a synthetic skyline, which repeat in long side views. Vestibules stop at partitions. The distant version loses mirrors, fine roof grilles, wipers, rounded side windows and suspension detail. Inspect the contact height and moving leaf clearance again against the compiled yard.
+
+## Local Ring Rail corridor
+
+After [extracting the week](sources.md#ring-rail), run
+`python -m compiler.ring_city BASE NEW_CITY .local/ring.json .local/sources/osm/Helsinki.osm.pbf`.
+BASE must contain the existing Central yard and Pasila railway for the same
+week. Use an empty worktree with no existing `web/city` and choose that path
+as NEW_CITY. The command copies unchanged assets and writes four local RC
+files. It leaves the original city alone.
+
+Each run supplies two separate journeys. I leaves Helsinki on track 1
+for Pasila 2 and returns from 10 to 18. P leaves 17 for 11 and returns
+from 1 to 2. Helsinki tracks follow the OSM relation ends within the HSL
+platform groups. The existing yard markers reserve 42 m from the buffers.
+The compiler uses the [rail height fit](../compiler/rata.py) and the lower
+adjacent posted speed on untagged links. At Pasila it adds OSM ways
+688162493 and 733305103 for platform 11 and fits each served edge to the
+yard's 1.8 m clearance. This is a simulation fit, not a platform survey.
+
+Run `python -m pytest -q tests/test_ring_rail.py` to check the packed
+berths, grades and all six door centres on each Pasila track. The northern
+loop, including the airport tunnel, has horizontal source geometry only.
+No public coverage changes.
+
+The shared session selects Sm5 for scheduled and manual journeys. The
+cab uses HSL's continuous 2,000 kW rating and 160 km/h design speed with
+an assumed running mass of 132 t. It retains the shared braking and door
+timings. Centre separation is 80 m for a single 75.2 m unit. Unit numbers
+1 to 81 are simulated. The seat layout is a subset for interaction and
+does not represent passenger capacity. Run
+`node --test tests/{interior,separation,ring-rail}.test.mjs` after the build.
