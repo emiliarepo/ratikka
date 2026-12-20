@@ -2,6 +2,7 @@ import {platformFascia} from './fascia.js'
 import type {Point} from './frame.js'
 import type {PlatformInterior} from './interior.js'
 
+export interface SoukkaOpenings {west:[number,number];east:[number,number]}
 export type AlaHall='soukka'|'espoonlahti'|'kivenlahti'
 type Room=Pick<PlatformInterior,'frame'|'solid'|'tiles'|'dots'|'high'|'boards'|'block'|'bench'>
 const dark=0x18191f,white=0xfaf9f4,blue=0x2257a0
@@ -10,7 +11,7 @@ const roof=6.9,portal=5.29-1.10
 
 // All three ALA halls have a column-free island. Keep the enclosing shell
 // independent of the suspended lighting and the reflective ceiling strips.
-export function alaHall(theme:AlaHall,room:Room,tile:number){
+export function alaHall(theme:AlaHall,room:Room,tile:number,access?:SoukkaOpenings){
   const {frame:{half,length},solid,tiles,dots,bench,block,boards}=room
   const pool=theme==='espoonlahti',terminal=theme==='kivenlahti'
   const wallColor=pool?0x11233d:dark
@@ -43,7 +44,7 @@ export function alaHall(theme:AlaHall,room:Room,tile:number){
       band(4.71,Infinity,tile)
 
     }
-    endScreen(theme,room,s)
+    endScreen(theme,room,s,theme==='soukka'?access:undefined)
   }
   if(pool)poolCeiling(room)
   else lights(room,terminal)
@@ -58,12 +59,18 @@ export function alaHall(theme:AlaHall,room:Room,tile:number){
   }
 }
 
-function endScreen(theme:AlaHall,{frame:{half,length},solid,boards}:Room,end:number){
+function endScreen(theme:AlaHall,{frame:{half,length},solid,boards}:Room,end:number,access?:SoukkaOpenings){
   const x=end<0?0:length,w=half(x)
   const point=(z:number,y:number,d=0):Point=>[x-end*d,y,z]
   const panel=(a:number,b:number,y:number,h:number,d:number,color:number)=>
     solid.quad(point(a,y,d),point(b,y,d),point(b,h,d),point(a,h,d),color)
   panel(-w-4.7,w+4.7,portal,roof,0,dark)
+  if(access){
+    const [a,b]=end<0?access.west:access.east
+    panel(-w,a,0,portal,0,0x35343a)
+    panel(b,w,0,portal,0,0x35343a)
+    return
+  }
   panel(-w,w,0,portal,0,theme==='kivenlahti'?0xd5d6d5:0x35343a)
   if(theme==='kivenlahti'&&end<0)return
   const lifts=theme==='soukka'&&end>0

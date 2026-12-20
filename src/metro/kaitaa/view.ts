@@ -14,7 +14,7 @@ export function kaitaaView(quality:'light'|'high'){
     if(plate==='lift')liftPair(c,h,'Kaitaa','Kaitans')
     else if(plate==='exit'){
       stationName(c,0,h/2,'Kaitaa','Kaitans')
-      exitBoard(c,h/2,h/2,['A','Kaitaantie','Kaitansvägen'],'↑',0,1024,h/2,true)
+      exitBoard(c,h/2,h/2,['A','Kaitaantie','Kaitansvägen'],'←',0,1024,h/2,true)
     }
     else if(plate==='A')hallStrip(c,0,h,'Kaitaa','Kaitans','A',{lift:true})
     else{
