@@ -56,6 +56,7 @@ export async function candidateItis(read:(name:string)=>Buffer){
   const inventory=read('candidate.json')
   assert.ok([
     'd9a53969067a7d21a7928dcfb2a540e23a616c9ac1aebde2457cd61aae3a7703',
+    'e39d6a4b9e44adf326ab585d0b78c76df4343f9dfb1a6ca7c48e9a961fd1a4d8',
     '6a90f94d82944781c0540969016656f0236bbe9ea10df5b795cf8214b2b02052',
   ].includes(sha(inventory)),'Unknown Matinkylä candidate')
   const index:unknown=JSON.parse(inventory.toString())

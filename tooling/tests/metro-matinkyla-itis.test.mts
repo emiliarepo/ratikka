@@ -132,9 +132,19 @@ test('all candidate trench targets match the archive and clear both M300 directi
 const hertsi=process.env.MATINKYLA_HERTSI_CANDIDATE
 test('combined candidate fits Itäkeskus without hiding outstanding release checks',{skip:!hertsi},async()=>{
   const report=await fittedAudit(process.env.METRO_LOCAL??'.local',hertsi!)
+  assert.equal(report.stagedHandoffs,0)
   assert.deepEqual(report.fittedTiles.sort(),['36_-23','37_-23','37_-24','39_-25'])
   assert.deepEqual(report.hertsi.map(e=>e.after.filter(p=>p.blockedAt===null).length),[6,6,6,6])
   assert.deepEqual(report.entrances.filter(e=>!e.before.collision&&e.after.collision),[])
+  assert.deepEqual(report.missingPackedEntrances,['2000106','2000105','2000104'])
+  assert.equal(report.notDeployable,true)
+})
+
+const staged=process.env.MATINKYLA_DOOR_CANDIDATE
+test('staged western crossings clear the compact map while track inventory stays separate',{skip:!staged},async()=>{
+  const report=await fittedAudit(process.env.METRO_LOCAL??'.local',staged!)
+  assert.equal(report.stagedHandoffs,6)
+  assert.equal(report.westernThresholds.filter(d=>d.kind==='handoff'&&!d.fitted.collision).length,6)
   assert.deepEqual(report.missingPackedEntrances,['2000106','2000105','2000104'])
   assert.equal(report.notDeployable,true)
 })
