@@ -1,4 +1,4 @@
-"""Exercise a staged regional release without QA flags or game internals."""
+"""Exercise a staged regional release without QA flags."""
 from argparse import ArgumentParser
 from hashlib import sha256
 from pathlib import Path
@@ -8,7 +8,7 @@ from qa.browser import ROOT, chromium, serve
 from scripts.city_release_v3 import CANDIDATE, PRODUCER
 
 
-def check(stage, web):
+def check(stage, web, rooms=False):
     assert sha256((stage / 'release.json').read_bytes()).hexdigest() == CANDIDATE
     with TemporaryDirectory() as folder:
         root = Path(folder)
@@ -32,6 +32,13 @@ def check(stage, web):
             errors = []
             page.on('pageerror', lambda error: errors.append(error.stack))
             page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
+            if rooms:
+                from qa.regional_rooms import check_rooms, expose_player
+                expose_player(page)
+                page.goto(url, wait_until='commit')
+                check_rooms(page)
+                assert not errors, errors
+                return
             page.goto(url, wait_until='commit')
             page.click('#menu [data-do=ride]')
             page.click('#route-dir')
@@ -53,5 +60,6 @@ if __name__ == '__main__':
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('stage', type=Path)
     parser.add_argument('--web', type=Path, default=ROOT / 'web')
+    parser.add_argument('--rooms', action='store_true', help='Check physical room crossings and line 12')
     args = parser.parse_args()
-    check(args.stage.resolve(), args.web.resolve())
+    check(args.stage.resolve(), args.web.resolve(), args.rooms)

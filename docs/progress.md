@@ -1346,3 +1346,26 @@ Continue at Kivenlahti on a local copy of the packaged site with the V3
 city pin. That check preceded the last six station integrations. Repeat
 it after restoring legacy Metro street access and before deployment.
 No release pins changed.
+
+## 2026-12-21
+
+Integrated the legacy street rooms locally on the pinned regional V3
+candidate. The archived V2 inventory authenticates the trunk and its room
+recipes. Regional paths, meshes and terrain still come from the V3 inventory.
+Prepare Kulosaari before extending the routes so the shared station keeps
+its grade. Limit horizon cuts to the visible patch to keep the combined
+shader manageable. Reviewed the [HSL index](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat)
+and [Tapiola diagram dated 11 August 2025](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/tapiola_865x1180_11082025.pdf)
+for the two regional shell identities. No station layout changed.
+
+Run `python -m qa.regional_selector STAGE` for the public picker and
+M1 Continue at Kivenlahti. Add `--rooms` for a separate instrumented
+client run. All 30 stations had walks. The street handler entered and
+returned through 92 trunk and eastern gates and 20 western gates across
+eight rooms. These are synthetic threshold steps, not complete walks from
+trains. Both line 12 directions rendered five cab frames at each of 15 and
+60 Hz without WebGL or streaming errors. A local loader probe admitted V2
+and rejected a wrong producer, a modified inventory and six corrupted files.
+The optional metro-kulosaari fixture failed the existing terminal landing
+comparison. Full visual inspections, older save migration and deployment
+remain unverified. No upload or activation occurred.
