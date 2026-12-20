@@ -265,13 +265,17 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   }
   for(const [u,v,y,w,d] of [[0,-2.5,B,12,5],[34.25,8.82,A,10,7]]){
     slab(u,y+3.55,v,w,.12,d,steel)
-    for(const side of [-1,1])slab(u,y+3.48,v+side*1.12,w,.07,.08,light)
+    if(y===A)for(const side of [-1,1])slab(u,y+3.48,v+side*1.12,w,.07,.08,light)
   }
+  // B has straight roof framing. Only the raised A approach has forked posts.
+  for(let x=-5.4;x<6;x+=1.2)slab(x,B+3.39,-2.55,.09,.16,4.9,dark)
+  slab(0,B+3.32,-.28,11,.07,.08,light)
   for(const [x,y,z] of plan.posts){
-    slab(x,y,z,.16,3.55,.16,steel)
+    slab(x,y,z,.16,y===B?3.39:3.55,.16,steel)
+    if(y===B)continue
     for(const direction of [-1,1]){
       const a=x+direction*2
-      street.mesh.quad([x-.09,y+1,z],[x+.09,y+1,z],[a+.09,y+3.55,z],[a-.09,y+3.55,z],steel)
+      street.mesh.quad([x-.09,y+2.3,z],[x+.09,y+2.3,z],[a+.09,y+3.55,z],[a-.09,y+3.55,z],steel)
     }
   }
   street.finish()

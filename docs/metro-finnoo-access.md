@@ -66,4 +66,17 @@ The [1 October 2026 A approach](https://www.flickr.com/photos/lansimetro/5556428
 
 The matin40 city stops at x = −12096. Neither door has a packed street tile. To reproduce the ground check, convert (25497000 + x, 6673000 − z) from EPSG:3879 to EPSG:3067 and sample the containing cell of MML L4131E. The A threshold and walk start give 2.325 and 1.986 m N2000. B gives 2.059 and 1.691 m. Neither pair establishes the finished plaza grade. Retain the estimated 10.8 and 5.2 m floors until a survey and expanded city support the joins. Keep the handoffs out of public routing.
 
-Run `node --test tests/metro-finnoo-*.test.mjs` after building. The CPU checks cross both thresholds in both directions at 15 and 60 Hz, probe the floor and overhead space, and check the glass, canopy posts and stair opening. For the pending client inspection, use the walk points above at eye height 1.6 m and look back from inside each door. Check the guardrail turn and the gap between the canopy and the stair.
+Run `node --test tests/metro-finnoo-*.test.mjs` after building. The CPU checks cross both thresholds in both directions at 15 and 60 Hz, probe the floor and overhead space, and check the glass, canopy posts and stair opening.
+
+### Isolated WebGL check, 20 December 2026
+
+Use the 21-station supplement and the extent PBF with the inventory command above. Sample the containing cells of `extent/helsinki/raw/terrain.tif` at (25497000 + x, 6673000 − z). The companion `coverage.tif` reads 2 throughout. The 1 m output grid resamples the same MML 2 m ground source, so this is an independent check of the fit using the expanded input, not a second survey.
+
+| Hall points from street to door | Ground in m N2000 | Provisional floor in m |
+| --- | --- | --- |
+| A (50, 14.95), (36, 14.95), (36, 8.82), (29.25, 8.82) | 1.920, 2.193, 2.117, 2.296 | 10.8 |
+| B (−0.3, −9.6), (0, −3.09), (0, 0) | 1.773, 2.151, 1.973 | 5.2 |
+
+The mapped thresholds fall in the same cells as the model doors. The ground difference between doors is only 0.32 m. It cannot resolve the two storeys shown by HSL and the operator. Keep both approaches level at their respective doors pending finished plaza heights.
+
+Render the high-detail group in Chromium WebGL 2 at the settings above, 1.6 m above each walk point facing the next. Look out from (21, 8) at A and (0, 4) at B. Look across the stair opening from (36, 8.82) toward (42, 11) and along B from (5, −2) toward (−4, −1). The software render showed both openings clear and the upper guardrail turning around the void. Compare the A stair photo with the [B canopy underside](https://www.flickr.com/photos/lansimetro/52516602818/). Low diagonal braces crossed walkable space beside the posts. A now forks above the 2.25 m clearance check and B uses straight roof beams. The framing dimensions are estimates. The isolated view still exposes the shaft beyond the deck edge and lacks the exterior stair, surrounding ground and transparent canopy glazing. The 15 and 60 Hz checks exercise walking and clearance separately from the still views.

@@ -338,3 +338,19 @@ test('Meritie door leaves flank a clear opening and the upper deck leaves the st
   const over=new Vector3(...hall.world(42,A+1.6,10))
   assert.equal(new Raycaster(over,new Vector3(0,-1,0),0,2).intersectObject(scene.group).length,0)
 })
+
+test('Meritie canopy supports clear walkers beside each post',t=>{
+  const scene=createFinnooWest(station,'high')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {hall,posts,plaza}=scene.meritie
+  const across=new Vector3(-hall.dz,0,hall.dx)
+  for(const [u,y,v] of posts)for(const side of [-1,1]){
+    for(const h of [1.6,1.9,2.25])for(const offset of [.45,.7,1]){
+      const x=u+side*offset
+      if(plaza(x,v,y)===undefined)continue
+      const eye=new Vector3(...hall.world(x,y+h,v-.2))
+      assert.equal(new Raycaster(eye,across,0,.4).intersectObject(scene.group).length,0)
+    }
+  }
+})
