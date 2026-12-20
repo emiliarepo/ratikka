@@ -135,7 +135,7 @@ function hertsiWalk(ground:Ground,route:AccessRoute){
   }))
 }
 
-export async function audit(local:string,root:string,digest:string){
+export async function audit(local:string,root:string,digest:string,itis?:ReadonlyMap<string,Tile>){
   const inventory=readFileSync(join(root,'candidate.json'))
   assert.equal(hash(inventory),digest)
   const index=parse(inventory)
@@ -203,6 +203,8 @@ export async function audit(local:string,root:string,digest:string){
   })
   const mall=candidate(dStudyCut.tile).buildings.find(b=>b.id===dStudyCut.owner)
   const facadeFits=mall?.tri instanceof Int32Array&&hash(new Uint8Array(mall.tri.buffer))===dStudyCut.originalTriangleSha
+  // Compare the unmodified packed data above. Walk the fitted surfaces below.
+  const walkTile=(key:string)=>itis?.get(key)??candidate(key)
   const paths=readFileSync(join(local,'geometry20/paths.rc'))
   assert.equal(hash(paths),archive.hashMap['paths.rc'])
   const original=new Ground(archive.city,parse(gunzipSync(paths)),section)
@@ -212,7 +214,7 @@ export async function audit(local:string,root:string,digest:string){
     const tile=old.get(key)
     assert.ok(tile)
     original.tiles.set(key,tile)
-    expanded.tiles.set(key,candidate(key))
+    expanded.tiles.set(key,walkTile(key))
     return {route:route.key,before:hertsiWalk(original,route),after:hertsiWalk(expanded,route)}
   })
   const entrances=trunk.stations.flatMap(s=>s.entrances.map(e=>{
@@ -224,7 +226,7 @@ export async function audit(local:string,root:string,digest:string){
       before=decodeTile(data,key,'hPlanes')
       old.set(key,before)
     }
-    const after=candidate(key)
+    const after=walkTile(key)
     const route=east.routes.find(r=>r.id===e.id&&r.station===s.id)
     const approach=route?[.1,.2,.3,.4,.5,.6,.67].map(distance=>{
       const u=x+distance*Math.sin(route.outward),v=z-distance*Math.cos(route.outward)
@@ -232,7 +234,7 @@ export async function audit(local:string,root:string,digest:string){
     }):[]
     return {station:s.id,id:e.id,label:e.label,route:route?.key,key,x,y,z,before:probe(before,x,z),after:probe(after,x,z),approach}
   }))
-  return {digest,notDeployable:true,tiles,facadeFits,entrances,hertsi,westernThresholds:await westernThresholds(candidate),
+  return {digest,notDeployable:true,fittedTiles:itis?[...itis.keys()]:[],tiles,facadeFits,entrances,hertsi,westernThresholds:await westernThresholds(candidate),
     missingPackedEntrances:stations.filter(s=>!s.entrances.length).map(s=>s.id)}
 }
 
