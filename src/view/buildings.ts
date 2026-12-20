@@ -110,8 +110,30 @@ function gradeSwatch(b:BuildingFinish,fallback:number,offset:0|2=0){
   const weight=support>=.65?.87:support>=.45?.59:.22
   return color.setHex(fallback).lerp(new T.Color(sample),weight).getHex()
 }
+// Geometry 20 predates the OSM use finishes. Keep the same swatches on rebuilt tiles.
+type TapiolaFinish='office'|'modern'|'apartment'|'works'
+const tapiola:ReadonlyMap<string,TapiolaFinish>=new Map<string,TapiolaFinish>([
+  ['bw45768233','office'],['bw45768241','office'],['bw542372266','office'],
+  ['bw713901958','office'],['bw791123148','office'],['bw1175012008','office'],
+  ['bw83631650','modern'],['bw129693726','modern'],['bw147105346','modern'],
+  ['bw496361774','modern'],['bw496361775','modern'],['bw496361776','modern'],
+  ['bw713901959','modern'],['bw713901960','modern'],['bw713901961','modern'],
+  ['bw931664030','modern'],['bw1012764543','modern'],['bw1012764544','modern'],
+  ['bw1012764545','modern'],['bw1012764546','modern'],['bw1177599780','modern'],
+  ['bw45768278','apartment'],['bw408585872','apartment'],['br384628','apartment'],
+  ['bw537343831','works'],
+])
+function tapiolaFinish(b:BuildingFinish & Pick<Building,'year'|'ratu'|'landmark'>){
+  if(b.year||b.ratu||b.landmark||b.facade||b.postwar)return
+  const finish=tapiola.get(b.id)
+  if(b.kind==='classic'||b.kind===finish)return finish
+}
+
 function swatch(b:BuildingFinish){
-  const k=b.kind
+  const finish=tapiolaFinish(b)
+  if(finish==='office')return gradeSwatch(b,0xe3e2da)
+  if(finish==='modern')return gradeSwatch(b,0xeeede7)
+  const k=finish??b.kind
   const brick=k==='campus'||k==='works'?
     [0x9a6050,0x9e5945,0xa26b58,0xb78064,0xa57462,0x934c40]:
     [0xd6c6b1,0xa86c57,0xb6977a,0xe1d8ce,0x98675b,0x856659,0xb78665,0xcbac8f,0xaa8268,0x977263,0xd3c6b5]
@@ -527,7 +549,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   const fitted=sashFlag(b)===2
   const grade=!b.landmark&&!b.sompa&&!rows?.length&&!fitted?h:undefined
   const base=b.base
-  const id=kind.indexOf(b.kind)
+  const id=kind.indexOf(tapiolaFinish(b)??b.kind)
   const typ=id===-1?8:id
   const height=b.top-base
   const floorH=(typ===3||typ===5?4.05:typ===6||typ===11?3.7:typ===1?4.6:3.18)

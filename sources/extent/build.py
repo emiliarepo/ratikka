@@ -141,7 +141,8 @@ LINE_FEATURES = {'place','covered','segregated','building','sidewalk:left','side
 def osm_properties(tags):
     floors = tags.get('building:levels','')
     return dict(building=tags['building'], floors=int(floors) if floors.isdecimal() else None,
-                **{k:tags[k] for k in ('layer','location','parking','min_height','building:min_level',
+                **{k:tags[k] for k in ('historic','heritage','start_date','layer','location','parking',
+                                          'min_height','building:min_level',
                                           'building:part','bridge','tunnel') if k in tags})
 
 

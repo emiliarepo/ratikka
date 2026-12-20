@@ -138,7 +138,7 @@ def test_postwar_finish_requires_a_dated_multistorey_apartment(props):
 
 @pytest.mark.parametrize('uid,use,props,expected', [
     ('bw542372266', 'retail', {}, 'office'),
-    ('br42', 'commercial', {}, 'office'),
+    ('br42', 'commercial', {'start_date': '2023-05'}, 'office'),
     ('bw713901959', 'apartments', {}, 'modern'),
     ('bw1', 'yes', {}, 'apartment'),
     ('bw2', 'retail', {'year': 1905}, 'jugend'),
@@ -158,3 +158,10 @@ def test_western_osm_finish_preserves_packed_shell(uid, use, props, expected):
     assert item['kind'] == expected
     assert next(iter(model.skyline.values()))[0][2] == expected
     assert item['tri'] == control['tri']
+
+
+def test_inner_city_undated_osm_keeps_the_historic_fallback():
+    model = empty_buildings()
+    model.add(Feature('bw123', box(-300, 0, -280, 20), dict(high=15, building='retail')), None)
+    item, = next(iter(model.by_tile.values()))
+    assert item['kind'] == 'classic'
