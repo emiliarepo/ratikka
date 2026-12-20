@@ -1373,3 +1373,35 @@ remain unverified. No upload or activation occurred.
 ### Kontula shopping centre approach on the unified regional client
 
 The B hall replay previously turned at the plane of the glazing. The side doors now block movement at the jambs and windows. Approach the opening two metres inside the hall, then cross on its centreline. Run qa.regional_east_passengers against the staged V3 directory and inspect KontulaB-hall.jpg in both directions. The local Metal rerun passed at 15 and 60 Hz. Five branch tests passed and two optional surroundings fixtures were absent. This checks the bridge approach, not the onward shopping centre interior.
+### Legacy Metro saves and Kulosaari passenger checks
+
+On the local regional candidate, Continue now checks the V2 trunk slot
+when the combined network has no current save. It keeps the old slot
+intact. Assigning stock by the original line order before splitting the
+branches restored ten rejected westbound checkpoints in the initial
+60-case test.
+
+After building, run `python -m qa.regional_selector STAGE --legacy`.
+The WebGL client resumed 90 generated V2 checkpoints across Ride, moving
+Ride and Drive. It also loaded an Itäkeskus trip through Continue and
+saved it with the regional origin. The test uses the archived timetable
+and current room contacts. It does not cover every historical walking
+pose, hold or turnback. An exploratory probe without room contacts
+rejected default walks at Ruoholahti and Kulosaari in both directions.
+Those positions need comparison with actual old player saves.
+
+An M2 rider had an available landing at each of the 16 trunk stations
+in both directions at 15 and 60 Hz. At Kulosaari the passenger left the
+train, took the lift down, crossed A to the street, returned by lift,
+boarded another train and alighted at Kalasatama. Other stations still
+need complete street walks. See the [10 August 2026 HSL plan](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/kulosaari_865x1180_10.8.2026.pdf)
+and [entrance and hall photos](metro-east-halls.md#kulosaari--brändö).
+No station layout changed.
+
+The optional island archive reproduced the terminal landing failure on
+657e2d6f. The test counted Hakaniemi D as a platform entrance during the
+December market-hall restriction. The corrected test checks the IDs and
+landings of the open entrances. All seven service tests passed with
+`METRO_FILE` set to the island archive. Use the original `geometry20`
+for the authenticated Kulosaari walking tests. Regional terrain has
+different hashes. No release or deployment changed.
