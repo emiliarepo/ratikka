@@ -1,18 +1,20 @@
 import {Raycaster,MathUtils,Vector2,type Camera,type Ray} from 'three'
 import {instruments,type Part as ArticPart,type DeskSection} from './parts.js'
 
+import type {TrainDesk} from '../lahijuna/desk.js'
 import type {Session} from '../core/session.js'
 import type {DriveInput} from '../core/drive.js'
 import type {Valmet} from '../valmet/index.js'
 import type {Lens} from '../view/lens.js'
 
 type ValmetDesk=NonNullable<Valmet['desk']>
-type Part=ArticPart|ValmetDesk['parts'][number]
+type Part=ArticPart|TrainDesk['parts'][number]|ValmetDesk['parts'][number]
 type DeskAction=Part['action']
 interface DeskCar {
   sections:readonly DeskSection[]
   spec?:Pick<Valmet['spec'],'doubleEnded'>
   desk?:ValmetDesk
+  trainDesk?:TrainDesk
 }
 export interface DeskSurfaceStage {
   game:Pick<Session,'mode'|'view'|'paused'> & {train:Pick<Session['train'],'direction'>}
@@ -86,7 +88,7 @@ export function createDesk(stage:DeskSurfaceStage,action:(command:DeskCommand)=>
     if(!player||!section){if(model)clear();return null}
     let next=cache.get(section)
     if(!next){
-      next=player.desk?bind(player.desk):bind(instruments(section))
+      next=player.trainDesk?bind(player.trainDesk):player.desk?bind(player.desk):bind(instruments(section))
       cache.set(section,next)
     }
     if(model!==next){clear();model=next}

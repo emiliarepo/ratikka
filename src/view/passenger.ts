@@ -1,3 +1,4 @@
+import {lane} from '../lahijuna/interior.js'
 import {interiorPose as shortPose} from '../x34/interior.js'
 import {interiorPose as restaurantPose} from '../sparakoff/interior.js'
 import {Vector3, Quaternion, type PerspectiveCamera} from 'three'
@@ -47,6 +48,11 @@ function seatEye(g:Session,yaw:number,pitch:number,touch:boolean):Eye{
   // The sideways folding seats already face the opposite door.
   if(native&&'fold' in s&&s.fold)return {x:native.x,z:native.z,drop:.41,
     bearing:-native.yaw-yaw,pitch:native.pitch+pitch}
+  if(g.stock==='sm5'){
+    const window=Math.abs(s.x)>1
+    return {x:s.x,z:s.z-.074*s.facing,drop:.44,
+      bearing:-forward+side*s.facing*(window?1.18:-.29)-yaw,pitch:-.066+pitch}
+  }
   const window=Math.abs(s.x)>.7
   const first=s.z===g.interior.seats[0].z
   const local=s.z-g.interior.centres[s.section]
@@ -88,7 +94,7 @@ function platformEye(g:Session,car:CameraCar,d:Door,world:Vector3,bearing:number
   const p=car.sections[d.section].group.worldToLocal(world.clone())
   const rider={x:p.x,z:p.z+g.interior.centres[d.section],bearing:bearing+d.yaw,pitch}
   const sill={...rider,z:laneAt(d)}
-  const height=g.stock==='x34'?shortPose(sill)?.y:
+  const height=g.stock==='sm5'?2.19:g.stock==='x34'?shortPose(sill)?.y:
     g.stock==='sparakoff'?restaurantPose(rider)?.y:
     g.stock==='valmet'?interiorPose(sill)?.y:1.98
   return {...rider,drop:(height??p.y)-p.y}
@@ -190,6 +196,7 @@ export class Passenger{
       const duty=g.traffic.find(t=>t.uid===this.duty)
       if(!duty||duty.doors<.78||Math.abs(duty.speed)>.01)this.clear()
     }
+    if(g.stock==='sm5'&&this.view!==view&&(this.view==='walk'||view==='walk'))this.clear()
     const changed=this.view!==view||view==='saloon'&&this.seat!==g.seat
     let from=this.point
     if(changed||reduced){
@@ -215,7 +222,7 @@ export class Passenger{
       to={...g.rider,drop:0}
     }else to=seatEye(g,yaw,pitch,touch)
     if(changed&&from&&!reduced){
-      this.move=new Move(from,to,g.stock==='valmet'?.19:0,this.fov-fov,this.door,this.view==='walk')
+      this.move=new Move(from,to,g.stock==='valmet'?.19:g.stock==='sm5'?lane:0,this.fov-fov,this.door,this.view==='walk')
     }
     const p=this.move?.sample(to,dt)
     if(!p)this.move=this.door=undefined

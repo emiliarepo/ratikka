@@ -186,7 +186,7 @@ export class Lens{
       }else cameraInCar(cam,fleet.player,mode,this,rev!==!!train.flip,g.seat,touch,lift)
       this.frame(vertical,0,-lift*.402)
     }else if(mode==='front'){
-      const a=route.pose(train.s+dir*(g.stock==='x34'?13.8:g.stock==='sparakoff'?5.393:g.stock==='valmet'?13.44:16.79))
+      const a=route.pose(train.s+dir*(g.stock==='sm5'?38:g.stock==='x34'?13.8:g.stock==='sparakoff'?5.393:g.stock==='valmet'?13.44:16.79))
       cam.position.set(a.x,a.y+2.01,a.z)
       cam.rotation.set(this.pitch-.119+Math.atan(a.grade)*dir,-a.bearing+this.yaw+(rev?Math.PI:0),0,'YXZ')
       this.frame(fov+1,0,0,.4)
@@ -194,7 +194,7 @@ export class Lens{
       const following=mode==='chase'
       const side=following?0:6.7
       const travel=dir*(following?-1:1)
-      const distance=following?30.7:32
+      const distance=g.stock==='sm5'?54:following?30.7:32
       const zoom=Math.exp(this.wheel*.43)
       const a=route.pose(train.s+travel*(10+(distance-10)*Math.cos(this.yaw)*zoom),
         side*Math.cos(this.yaw)+travel*(distance-10)*Math.sin(this.yaw)*zoom)

@@ -494,7 +494,7 @@ export class Player{
     // Capture the active journey above, before disposing the subway. Its
     // surface session can still describe a much earlier street entrance.
     // Block further checkpoints until the destination is ready.
-    const label=({drive:'Preparing tram',ride:'Finding departure',walk:'Arriving in Helsinki',menu:'Helsinki'})[options.mode]
+    const label=({drive:options.mode==='drive'&&this.stage.routes[options.key]?.vehicle==='sm5'?'Preparing train':'Preparing tram',ride:'Finding departure',walk:'Arriving in Helsinki',menu:'Helsinki'})[options.mode]
     let started=false
     await this.loadJourney(label,async()=>{
       if(this.metro)this.subway?.end()

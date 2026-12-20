@@ -237,7 +237,7 @@ export class CityView {
       return model
     })
     this.square=[createAteneum(),createTori()]
-    this.terminus=createTerminus(paths.yard,quality,mobile,railwayHall)
+    this.terminus=createTerminus(paths.yard,quality,mobile,railwayHall,!!paths.routes?.['I-0']&&!!paths.routes['P-0'])
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
     this.layers={terrain,buildings,landmarks,trees,bridges,objects}

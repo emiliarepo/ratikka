@@ -67,8 +67,61 @@ No public coverage changes.
 
 The shared session selects Sm5 for scheduled and manual journeys. The
 cab uses HSL's continuous 2,000 kW rating and 160 km/h design speed with
-an assumed running mass of 132 t. It retains the shared braking and door
+the 132 t tare mass in the Stadler brochure. It retains the shared braking and door
 timings. Centre separation is 80 m for a single 75.2 m unit. Unit numbers
 1 to 81 are simulated. The seat layout is a subset for interaction and
 does not represent passenger capacity. Run
 `node --test tests/{interior,separation,ring-rail}.test.mjs` after the build.
+
+Run `python qa/ring_rail.py` against the local overlay for a WebGL check of
+line 12 and all four I/P departures at 15 and 60 Hz. It captures the cab,
+exterior, chase, seat, aisle and platform in `.local/captures/ring` and
+checks the return to the train. These are departure checks. The Pasila
+platforms still need street access and furniture. Door transfers cut between views on this stock.
+
+### Sm5 driving desk
+
+The [wide photograph](https://vaunut.org/kuva/59729) and [instrument
+detail](https://vaunut.org/kuva/59738) at Leppävaara on 18 November 2009
+show the centre seat, sloping instrument faces, speedometer, air gauges,
+radio, left handset and right-hand controller. Both ends use original
+geometry and generated graphics based on these views. Drag the master
+controller, click the reverser or door button, or hold the emergency stop.
+The other key banks are scenery. The screens show the game's stop,
+distance, clock, door side and traction data. The brake pressure needles
+use illustrative values calculated from brake demand. The JKV panel
+shows the current track limit. No train protection logic is simulated.
+
+### Passenger layout
+
+The [vestibule and accessible WC](https://vaunut.org/kuva/115944) and
+[seat and luggage rack view](https://www.globalphotos.org/helsinki/20180705/IMG_2402.jpg)
+show an early interior with dark upholstery, burgundy headrests, glazed
+windbreaks and stainless handrails. The [manufacturer's data](https://junakalusto.fi/documents/sm5-flirt-brochure.pdf#page=2)
+give the low and raised floor heights of 600 and 1,120 mm. The three
+risers between them follow the vestibule photograph. The [2+3 seating
+arrangement](https://en.wikipedia.org/wiki/JKOY_Class_Sm5) shifts the
+aisle toward the smaller bank. These references stay outside the game.
+
+The four sections share a floor profile for steps, riders and seated
+passengers. The exact stair positions, berth of the accessible WC,
+folding seats and 202 selectable seats are estimates. The WC and folding
+seats are scenery. This is a reconstruction of one interior finish and
+does not reproduce every fleet variant. The operator's passenger count
+cannot be inferred from this layout. To inspect, start an I or P ride,
+stand up and walk through the train. Check the first lower seating bay,
+each gangway, the WC and the door landings in both directions.
+
+### Local extension via Pasila
+
+Append `--north` to the overlay command to build I between Helsinki and
+Käpylä and from Ilmala back to Helsinki, and P over the opposite arms.
+Use a fresh output directory. This option also fits the branch beds in
+the copied tiles. At Ilmala and Käpylä the station code serves both tracks.
+The scheduler reserves each platform separately and allows at least
+14 seconds to board at Pasila. Timings can slip when a service cannot
+reach the next station at the modelled speed.
+
+The north ends are local survey builds. Terrain cuts, overpasses, adjacent
+tracks, station shelters, signs and routes to the street need more work.
+The remaining loop lacks compiled grades and passenger platforms.

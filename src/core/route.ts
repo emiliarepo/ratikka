@@ -13,6 +13,11 @@ export interface Stop {
   z?: number
   offset?: number
 }
+// Opposite faces at Käpylä and Ilmala share the public station code.
+export function berth(route:Route,stop:Stop){
+  return route.vehicle==='sm5'&&stop.code&&stop.platform?stop.code+'/'+stop.platform:stop.code??''
+}
+
 export interface RouteData {
   length: number
   first: number

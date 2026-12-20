@@ -13,22 +13,48 @@ export const doors=doorCentres.flatMap(z=>[-1,1].map(side=>({section:sectionAt(z
 const layout={lengths,centres,doors,halfWidth:1.6,sill:.55,radius:39}
 export const minZ=-33
 export const unit=(number:number)=>number>=1&&number<=81?number:1+Math.abs(number-638)%81
-export const seats=[-31,-29.9,-25,-23.9,-22,-20.9,-10,-8.9,-7.8,-2.5,
-  2.5,7.8,8.9,10,20.9,22,23.9,25,29.9,31].flatMap((z,i)=>
-  [-1.12,-.64,.64,1.12].map(x=>({x,z,section:sectionAt(z),facing:i%2?1:-1})))
+// Distances from the middle of the unit to the first riser, in metres.
+// The low vestibules remain level across the full width of every door.
+export const stairs=[{at:2.55,up:-1},{at:14.48,up:1},{at:20.62,up:-1},{at:28.85,up:1}]
+export const tread=.295,rise=.52/3
+export function floorAt(z:number){
+  const d=Math.abs(z)
+  const {at,up}=stairs.reduce((a,b)=>Math.abs(a.at-d)<Math.abs(b.at-d)?a:b)
+  return .6+rise*clamp((d-at)*up/tread,0,3)
+}
+
+// The three-seat bank leaves the through aisle to the right of centre.
+export const lane=.215
+const rows=[-32.82,-31.62,-30.97,-29.77,-25.94,-24.74,-24.09,-22.89,-22.24,-21.04,
+  -19.28,-18.08,-17.02,-15.82,-10.97,-9.77,-9.17,-7.97,-7.37,-6.17,-1.55,-.35,
+  .35,1.55,6.27,7.47,8.07,9.27,9.87,11.07,15.82,17.02,18.08,19.28,
+  21.04,22.24,22.89,24.09,24.74,25.94,29.77,30.97,31.62,32.82]
+export const seats=rows.flatMap((z,i)=>{
+  const bank=z>5&&z<12?[.745,1.195]:[-1.195,-.745,-.295,.745,1.195]
+  return bank.map(x=>({x,z,section:sectionAt(z),facing:i%2?1:-1}))
+})
 export function freeSeat(number:number,index:number){
   return seats[index]&&!occupied(number,index)?index:seats.findIndex((_,i)=>!occupied(number,i))
 }
 export const seatInSight=(p:Rider,n:number)=>cabin.seatInSight(p,n,seats)
 export const beside=(p:{z:number},side:number)=>doors.find(d=>d.side===side&&Math.abs(d.z-p.z)<.48)
-const corridor=cabin.aisleFloor(-minZ,.26,1.27,(z,x)=>!!beside({z},Math.sign(x)))
-export function aisle(z=0,bearing=0,pitch=-.105,x=0){
-  const width=beside({z},Math.sign(x))?1.27:.26
-  return {x:clamp(x,-width,width),z:clamp(z,minZ,-minZ),bearing,pitch}
+export function aisle(z=0,bearing=0,pitch=-.105,x=lane){
+  const out=beside({z},Math.sign(x))
+  return {x:out?clamp(x,-1.27,1.27):clamp(x,lane-.105,lane+.105),z:clamp(z,minZ,-minZ),bearing,pitch}
 }
 export const stand=(i:number)=>aisle(seats[i].z,seats[i].facing===1?0:Math.PI)
 export function stride(p:Walker,velocity:Horizontal,input:WalkInput,dt:number){
-  stepWalker(p,velocity,input,dt,corridor)
+  stepWalker(p,velocity,input,dt,{move(point,dx,dz){
+    const target=aisle(point.z+dz,0,0,point.x+dx)
+    if(Math.abs(target.x-point.x)>Math.abs(dx)+.001){
+      if(!dz)return false
+      point.x+=clamp(target.x-point.x,-Math.abs(dz),Math.abs(dz))
+    }else{
+      point.x=target.x
+      point.z=target.z
+    }
+    return true
+  }})
 }
 type Car=BodyState & DoorState
 export const portals=(r:Route,t:Car)=>cabin.portals(r,t,layout)

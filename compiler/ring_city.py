@@ -11,6 +11,7 @@ import shapely as sh
 
 from sources.hsl.convert import PROJECT
 from .geo import pack, xz
+from . import ring_north
 from .rata import height, regions
 from shapely.ops import substring
 
@@ -18,16 +19,21 @@ from shapely.ops import substring
 TRACK_11 = {688162493, 733305103}
 
 
-def platform_11(pbf):
-    pieces = []
+def platform_ways(pbf):
+    platforms = {}
 
     class Platform(osmium.SimpleHandler):
         def way(self, way):
-            if way.id in TRACK_11:
+            if way.id in TRACK_11 or way.id in ring_north.PLATFORMS.values() or way.id == ring_north.ILMALA_ROOF:
                 coords = xz([PROJECT.transform(n.lon, n.lat) for n in way.nodes])
-                pieces.append(sh.Polygon(coords))
+                platforms[way.id] = sh.Polygon(coords)
 
     Platform().apply_file(pbf, locations=True)
+    return platforms
+
+
+def platform_11(platforms):
+    pieces = [platforms[ref] for ref in TRACK_11]
     shape = sh.union_all(pieces).intersection(regions())
     if len(pieces) != 2 or not isinstance(shape, sh.Polygon) or shape.is_empty:
         raise ValueError('Missing Pasila platform 11')
@@ -36,9 +42,10 @@ def platform_11(pbf):
                 points=np.column_stack((x, height(x, z)+.528, z)).round(3).tolist())
 
 
-def corridor(line, track, yard, inbound):
+def corridor(line, track, yard, inbound, calls):
     path = sh.LineString(track['points'])
-    first, last = track['stops'][-2:] if inbound else track['stops'][:2]
+    stations = track['stops'][calls]
+    first, last = stations[0], stations[-1]
     segment = track['segments'][-1 if inbound else 0]
     road, = [t for t in yard['tracks'] if f"w{segment['way']}" in t['ids']]
     pad = yard['pads'][road['track']-1]
@@ -57,22 +64,22 @@ def corridor(line, track, yard, inbound):
                                       next(v for v in limits[i+1:] if v)))
     stops = []
     length = end-start
-    for call in (first, last):
+    for call in stations:
         terminal = call['name'] == 'Helsinki'
         if terminal:
             at = length-berth if inbound else berth
             side = -pad['side'] if inbound else pad['side']
         else:
             at = call['s']-start
-            side = -1 if call['platform'] == '10' else 1
+            side = -1 if call['platform'] == '10' or call['name'] == 'Käpylä' else 1
         p = path.interpolate(start+at)
         dx, dz = np.subtract(path.interpolate(start+at+1).coords[0], p.coords[0])
         stops.append(dict(call, s=round(at, 3), side=side, offset=3,
                           x=round(p.x-3*side*dz, 3), z=round(p.y+3*side*dx, 3),
                           platform=pad['ref'] if terminal else call['platform'],
-                          name_sv='Helsingfors' if terminal else 'Böle'))
-    return dict(line=line, vehicle='sm5', length=length, first=stops[0]['s'], last=stops[1]['s'],
-                destination=last['name'], destinationSV=stops[1]['name_sv'], stops=stops,
+                          name_sv={'Helsinki':'Helsingfors', 'Pasila':'Böle', 'Käpylä':'Kottby', 'Ilmala':'Ilmala'}[call['name']]))
+    return dict(line=line, vehicle='sm5', length=length, first=stops[0]['s'], last=stops[-1]['s'],
+                destination=last['name'], destinationSV=stops[-1]['name_sv'], stops=stops,
                 points=np.column_stack((x, height(x, z), z)).round(3).tolist(), speed=speed)
 
 
@@ -92,7 +99,7 @@ def fit_edge(islands, route):
     island['points'] = np.column_stack((x, height(x, z)+.528, z)).round(3).tolist()
 
 
-def build(base, output, data, pbf):
+def build(base, output, data, pbf, north=False):
     if output.exists():
         raise ValueError('Choose a new directory for the local city')
     def read(name):
@@ -101,20 +108,27 @@ def build(base, output, data, pbf):
     paths, network, timetable, service = map(read, ['paths.rc', 'network.rc', 'timetable.rc', 'service.rc'])
     if any(d['week'] != data['week'] for d in (network, timetable, service)):
         raise ValueError('City and Ring Rail must share a service week')
-    paths['rata']['islands'].append(platform_11(pbf))
+    platforms = platform_ways(pbf)
+    paths['rata']['islands'].append(platform_11(platforms))
+    count = 3 if north else 2
+    branches = []
     for line, track in data['routes'].items():
         for inbound in (False, True):
             key = f'{line}-{int(inbound)}'
-            route = corridor(line, track, paths['yard'], inbound)
+            calls = slice(-count, None) if inbound else slice(count)
+            route = corridor(line, track, paths['yard'], inbound, calls)
+            if north:
+                branches.append(ring_north.extend(route, platforms, paths['rata']))
             fit_edge(paths['rata']['islands'], route)
             paths['routes'][key] = route
             shape = sh.LineString(np.array(route['points'])[:, ::2]).simplify(.5)
             network['routes'][key] = dict(line=line, shape=list(shape.coords), headsign=route['destination'],
                 headsign_sv=route['destinationSV'],
                 stops=[[s['code'], s['name'], s['x'], s['z'], s['name_sv']] for s in route['stops']])
-            calls = slice(-2, None) if inbound else slice(2)
             runs = [dict(r, arrivals=r['arrivals'][calls], departures=r['departures'][calls]) for r in track['runs']]
             timetable['routes'][key] = service['routes'][key] = runs
+    if north:
+        ring_north.ilmala(platforms, paths['rata'])
     output.mkdir(parents=True)
     for name, obj in [('paths', paths), ('network', network), ('timetable', timetable), ('service', service)]:
         pack(output/f'{name}.rc', obj)
@@ -122,11 +136,14 @@ def build(base, output, data, pbf):
         if not (output/file.name).exists():
             copy = shutil.copytree if file.is_dir() else shutil.copyfile
             copy(file, output/file.name)
+    if branches:
+        ring_north.grade(output, branches)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('base', 'output', 'ring', 'pbf'):
         parser.add_argument(name, type=Path)
+    parser.add_argument('--north', action='store_true', help='include the local Ilmala and Käpylä survey')
     args = parser.parse_args()
-    build(args.base, args.output, json.loads(args.ring.read_text()), args.pbf)
+    build(args.base, args.output, json.loads(args.ring.read_text()), args.pbf, args.north)
