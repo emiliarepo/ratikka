@@ -589,3 +589,7 @@ The shared stage applies the fitted openings and trim, pavement and sea cuts, an
 ### Expanded tram acceptance
 
 On matin-fixed21, [Line 6](line-6-review.md) served all 176 calls but left two road users blocked on Saturday inbound at both rates. [Line 9](line-9-review.md) passed 216 calls and four connector checks. Both retain Beta status pending the remaining checks.
+
+### Line 9 walking and sign review
+
+The [expanded-city walkthrough](line-9-review.md#visual-and-pedestrian-review-on-matin-fixed21) reached all 54 boarding points and repeated all eight transfers. Seven walking lines needed a sidestep. The static signs at H0622 and H0238 show the wrong direction for Line 9. The ground below Ilmalantori needs a separate check from the nearly level platform. Beta stays in place.
