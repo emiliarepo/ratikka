@@ -9,6 +9,7 @@ from . import kolmonen
 from .geo import CACHE, points_at, read, xz
 from .kierros import LEAD, TAIL, _check_join
 from .rail import Alignment
+from .viikonloppu import HIETALAHDENTORI_OUTBOUND
 
 CALLS = {'6-0': (23, 'H0827', 'H0327'), '6-1': (21, 'H0327', 'H0826'),
          '8-0': (15, 'H0128', 'H0327'), '8-1': (15, 'H0327', 'H0129')}
@@ -26,7 +27,7 @@ _EDGES = {
     'H0827': (0, 0, -21, 9, 2.3),
     'H0829': (732367545, 621705, -34.7, 16.6, 2.5),
     'H0831': (732367536, 621631, -29.6, 19.8, 2.1),
-    'H0807': (0, 468302, -27.4, 19, 2.1),
+    'H0807': HIETALAHDENTORI_OUTBOUND,
     'H0805': (209288660, 469255, -23.2, 19.2, 2.4),
     'H0315': (27176217, 61572, -40.9, 16.7, 2.2),
     'H0317': (28563365, 0, -30.3, 11.4, 1.8),

@@ -52,3 +52,11 @@ Repeat after changing the berth or platform and check the opposite stop H0808.
   with Beta. Front signs read “6 Arabia” at H0807 and “6 Eiranranta”
   at H0330. To repeat, look from 22 m ahead and 2.5 m to the side
   toward the track 16 m ahead, eye height 2.6 m, field of view 44°.
+
+## Compiler correction after the review
+
+Line 6 now uses the same crossing-safe berth as 1T at H0807, seven metres
+earlier at 1,304.667 m. A replay with the corrected positions in memory
+cleared all 225 doors per vehicle for Valmet and X34. The original matin40
+files still reproduce the overrun. Repeat the visual check after baking.
+The separate X34 walking obstruction at H0285 remains open.
