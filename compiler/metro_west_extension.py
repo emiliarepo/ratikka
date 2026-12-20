@@ -11,7 +11,7 @@ from scipy import sparse
 from scipy.sparse.linalg import spsolve
 from shapely import LineString, Point, Polygon
 
-from compiler.metro import CACHE, EDGE, TAIL, TRAIN, compile_patterns, read_osm, require, selection
+from compiler.metro import CACHE, EDGE, TAIL, TRAIN, compile_patterns, read_osm, require, running_ways, selection
 
 URHEILUPUISTO = dict(id='2000104', fi='Urheilupuisto', sv='Idrottsparken',
                      level=-20, stop_ids=['2214601', '2214602'], platforms=[559493969, 489592917])
@@ -29,11 +29,12 @@ TRACKS = [
 ]
 
 
-def extension_track(route, ways):
+def extension_track(route, ways, stations=STATIONS, tracks=TRACKS):
     i = route['id']
     # Fit outwards from the existing endpoint in both directions.
     step = 2*i-1
-    raw = LineString([p for w in TRACKS[i]['ways'] for p in ways[w].coords][::step])
+    running = running_ways(tracks[i], i)
+    raw = LineString([p for w in running for p in ways[w].coords][::step])
     end, neighbour = route['points'][-2:][::-1] if i else route['points'][:2]
     join = np.array(end[1::2])
     tangent = join - neighbour[1::2]
@@ -41,15 +42,16 @@ def extension_track(route, ways):
     start = raw.project(Point(join))
     require(raw.distance(Point(join)) < 2, 'western join')
     centres = []
-    for station in reversed(STATIONS):
+    for station in reversed(stations):
         outline = ways[station['platforms'][i]]
         require(outline.is_ring and Polygon(outline).is_valid, station['fi'])
         centres.append(Polygon(outline).centroid)
     spans = [raw.project(centre)-start for centre in centres]
-    require(min(np.diff([0, *spans])) > TAIL and start+spans[-1]+TAIL+105 < raw.length,
+    require(min(np.diff([0, *spans])) > TAIL and start+spans[-1]+TAIL+5 < raw.length,
             'western approaches')
 
-    offset = np.arange(0, spans[-1]+TAIL+105)
+    end_offset = spans[-1]+TAIL+5
+    offset = np.arange(0, min(end_offset+100, raw.length-start))
     samples = np.array([raw.interpolate(start+d).coords[0] for d in offset])
     fixed = offset < 2
     for span in spans:
@@ -60,14 +62,14 @@ def extension_track(route, ways):
     samples[:2] = join, join+tangent
     n = len(offset)
     bends = sparse.diags([1., -2., 1.], [0, 1, 2], shape=(n-2, n))
-    # A 41 m smoothing scale keeps the join above the trunk's 190 m radius.
-    system = (sparse.eye(n) + 41**4 * (bends.T @ bends)).tocsr()
+    # Minimise bending while holding the join and straight berths fixed.
+    system = (sparse.eye(n) + tracks[i].get('smoothing', 41)**4 * (bends.T @ bends)).tocsr()
     rhs = samples[~fixed] - system[~fixed][:, fixed] @ samples[fixed]
     samples[~fixed] = spsolve(system[~fixed][:, ~fixed], rhs)
-    samples = samples[:-100]
+    samples = samples[offset < end_offset]
     axis = LineString(samples)
     distances = [axis.project(centre) for centre in centres]
-    require(axis.is_simple and axis.length-distances[-1] >= TAIL, 'Matinkylä tail')
+    require(axis.is_simple and axis.length-distances[-1] >= TAIL, stations[0]['fi']+' tail')
     s = np.r_[0., np.linalg.norm(np.diff(samples, axis=0), axis=1).cumsum()]
     unit = np.diff(samples, axis=0) / np.diff(s)[:, None]
     curvature = np.linalg.norm(np.diff(unit, axis=0), axis=1) / ((s[2:]-s[:-2])/2)
@@ -77,7 +79,7 @@ def extension_track(route, ways):
     height = np.full_like(s, end[2])
     previous, level = 0., end[2]
     stops, edges = [], {}
-    for station, distance in zip(reversed(STATIONS), distances, strict=True):
+    for station, distance in zip(reversed(stations), distances, strict=True):
         t = np.clip((s-previous)/(distance-45-previous), 0, 1)
         rail = station['level']-TRAIN['floor']
         height += (rail-level)*t*t*(3-2*t)
@@ -129,18 +131,23 @@ def service_patterns(route, patterns, calls):
     return result
 
 
-def compile_west_extension(pack, sources=CACHE):
-    """Return a rail supplement to the 16-stop pack, leaving its pocket intact."""
+def extension_inputs(week, sources, stations, tracks):
     pins = selection(False)
     pbf, feed = sources/'osm/Helsinki.osm.pbf', sources/'hsl/hsl.zip'
-    require([r['id'] for r in pack['directions']] == [0, 1], 'both Metro directions')
-    require(pack['week'] == pins['week'], 'service week')
+    require(week == pins['week'], 'service week')
     for path, digest in [(pbf, pins['pbf']), (feed, pins['gtfs'])]:
         with path.open('rb') as file:
             require(hashlib.file_digest(file, 'sha256').hexdigest() == digest, path)
-    tags, _, ways = read_osm(pbf, dict(stations=STATIONS+[TAPIOLA], tracks=TRACKS))
+    tags, _, ways = read_osm(pbf, dict(stations=stations, tracks=tracks))
     with ZipFile(feed) as file:
-        patterns = compile_patterns(file, pack['week'])
+        patterns = compile_patterns(file, week)
+    return tags, ways, patterns
+
+
+def compile_west_extension(pack, sources=CACHE):
+    """Return a rail supplement to the 16-stop pack, leaving its pocket intact."""
+    require([r['id'] for r in pack['directions']] == [0, 1], 'both Metro directions')
+    tags, ways, patterns = extension_inputs(pack['week'], sources, STATIONS+[TAPIOLA], TRACKS)
     tracks, edges = [], []
     for route in pack['directions']:
         track, edge = extension_track(route, ways)
@@ -150,17 +157,21 @@ def compile_west_extension(pack, sources=CACHE):
         track['patterns'] = service_patterns(route, patterns, track['stops'])
         tracks.append(track)
         edges.append(edge)
+    return assemble_extension(pack['week'], STATIONS, tracks, edges)
+
+
+def assemble_extension(week, definitions, tracks, edges):
     stations = []
     axes = [LineString(np.asarray(track['points'])[:, [1, 3]]) for track in tracks]
     require(axes[0].distance(axes[1]) > TRAIN['width'], 'western running clearance')
-    for station in STATIONS:
+    for station in definitions:
         corners = np.vstack([edge[station['id']] for edge in edges]).round(4)
         island = Polygon(corners)
         require(island.is_valid and not island.buffer(-4).is_empty, station['fi'])
         require(all(abs(axis.distance(island)-EDGE) < .001 for axis in axes), 'island clearance')
         stations.append(dict(id=station['id'], fi=station['fi'], sv=station['sv'], entrances=[],
                              platform=[[x, station['level'], z] for x, z in corners]))
-    return dict(week=pack['week'], stations=stations, tracks=tracks)
+    return dict(week=week, stations=stations, tracks=tracks)
 
 
 if __name__ == '__main__':
