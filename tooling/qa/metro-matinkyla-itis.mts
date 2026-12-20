@@ -8,7 +8,10 @@ import {releasedMetroFiles,verifyMetroCompanion} from '../web/metro/east-access/
 import {correctItisTrench,readReleasedTrench} from '../web/metro/east/itis-trench-receipt.js'
 import {dStudyCut} from '../web/metro/itakeskus/d-study-cut.js'
 import {ceilingY,itisWorld,shoulderY,type XY} from '../web/metro/itakeskus/layout.js'
-import {decodeTile} from './metro-matinkyla-guards.mjs'
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {audit,decodeTile} from './metro-matinkyla-guards.mjs'
 
 const sha=(data:NodeJS.ArrayBufferView)=>createHash('sha256').update(data).digest('hex')
 
@@ -51,7 +54,10 @@ function fitMall(tile:Tile,original:Tile):Tile{
 
 export async function candidateItis(read:(name:string)=>Buffer){
   const inventory=read('candidate.json')
-  assert.equal(sha(inventory),'d9a53969067a7d21a7928dcfb2a540e23a616c9ac1aebde2457cd61aae3a7703')
+  assert.ok([
+    'd9a53969067a7d21a7928dcfb2a540e23a616c9ac1aebde2457cd61aae3a7703',
+    '6a90f94d82944781c0540969016656f0236bbe9ea10df5b795cf8214b2b02052',
+  ].includes(sha(inventory)),'Unknown Matinkylä candidate')
   const index:unknown=JSON.parse(inventory.toString())
   assert.ok(record(index)&&index.notDeployable===true&&record(index.files))
   const files=index.files
@@ -88,4 +94,19 @@ export async function candidateItis(read:(name:string)=>Buffer){
     fitted.set(key,corrected)
   }
   return fitted
+}
+
+export async function fittedAudit(local:string,root:string){
+  const read=(name:string)=>readFileSync(join(root,name))
+  const digest=sha(read('candidate.json'))
+  const tiles=await candidateItis(read)
+  return audit(local,root,digest,tiles)
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const report=await fittedAudit(process.argv[2],process.argv[3])
+  console.log(JSON.stringify(report,null,2))
+  if(report.missingPackedEntrances.length||report.hertsi.some(e=>e.after.some(p=>p.blockedAt!==null))||
+    report.entrances.some(e=>!e.before.collision&&e.after.collision)||
+    report.westernThresholds.some(e=>e.fitted.collision))process.exitCode=1
 }

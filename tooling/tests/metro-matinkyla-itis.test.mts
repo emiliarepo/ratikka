@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {test} from 'node:test'
 import {Ray,Vector3} from 'three'
-import {candidateItis} from '../qa/metro-matinkyla-itis.mjs'
+import {candidateItis,fittedAudit} from '../qa/metro-matinkyla-itis.mjs'
 import {decodeTile} from '../qa/metro-matinkyla-guards.mjs'
 import {cellKey,localSurface,SIZE,type Tile} from '../web/core/spatial.js'
 import {alignment} from '../web/metro/bore/alignment.js'
@@ -127,4 +127,14 @@ test('all candidate trench targets match the archive and clear both M300 directi
   }
   assert.ok(oldWheels>500&&oldSkirts>50&&tests>2e6)
   console.log('Candidate Itis M300 clearance',JSON.stringify({tests,min,oldWheels,oldSkirts,allCells:[...rows.keys()]}))
+})
+
+const hertsi=process.env.MATINKYLA_HERTSI_CANDIDATE
+test('combined candidate fits Itäkeskus without hiding outstanding release checks',{skip:!hertsi},async()=>{
+  const report=await fittedAudit(process.env.METRO_LOCAL??'.local',hertsi!)
+  assert.deepEqual(report.fittedTiles.sort(),['36_-23','37_-23','37_-24','39_-25'])
+  assert.deepEqual(report.hertsi.map(e=>e.after.filter(p=>p.blockedAt===null).length),[6,6,6,6])
+  assert.deepEqual(report.entrances.filter(e=>!e.before.collision&&e.after.collision),[])
+  assert.deepEqual(report.missingPackedEntrances,['2000106','2000105','2000104'])
+  assert.equal(report.notDeployable,true)
 })

@@ -678,3 +678,17 @@ changed among 4,759 hashed files. All 24 Herttoniemi walks passed, including
 the twelve previously blocked at A/B. The original command still reproduces
 the closed shell. The overall audit still exits 1 for other open checks.
 This verifies collision and packed geometry. A visual replay remains open.
+
+### Itäkeskus on the Herttoniemi candidate
+
+After building the client and staging with `--fit-hertsi`, run
+`node qa/metro-matinkyla-itis.mjs .local CANDIDATE` on the fitted directory.
+The report keeps the packed source comparisons and applies the four
+Itäkeskus tiles in memory for entrance probes. The command exits 1 while
+the three western stations lack packed entrances.
+
+The mall opening on 39_-25 retains its sill and lintel after a 9 cm shell
+shift. At sample 4050 on 36_-23 the new source is 569 cm and the target
+remains 527 cm. All 1,030 trench targets matched. The minimum M300 clearance
+was 8.79 cm across 3,508,446 samples. All 24 Herttoniemi walks passed.
+These CPU checks leave visual verification and public activation open.
