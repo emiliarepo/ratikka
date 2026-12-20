@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.1.1',
+    date:'2026-12-20',
+    notes:[
+      'Lines 4 and 10 have left Beta. All tram lines are now out of Beta in both the driving menu and the Explore map.',
+      'Cyclists approaching the bend at Korppaanmäki from opposite directions can now pass without getting stuck.'
+    ]
+  },
+  {
     version:'2.1.0',
     date:'2026-12-20',
     notes:[
