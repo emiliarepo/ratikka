@@ -47,7 +47,7 @@ export function alaHall(theme:AlaHall,room:Room,tile:number,access?:HallAccess){
     }
     let opening:[number,number]|undefined
     if(theme==='soukka'&&access&&'west' in access)opening=s<0?access.west:access.east
-    if(terminal&&s>0&&access&&'left' in access)opening=[access.left,access.right]
+    if((pool||terminal&&s>0)&&access&&'left' in access)opening=[access.left,access.right]
     endScreen(theme,room,s,opening)
   }
   if(pool)poolCeiling(room)
@@ -74,6 +74,13 @@ function endScreen(theme:AlaHall,{frame:{half,length},solid,boards}:Room,end:num
     const [a,b]=opening
     panel(-w,a,0,portal,0,color)
     panel(b,w,0,portal,0,color)
+    if(theme==='espoonlahti'){
+      const trim=end>0?0xf9cd12:0xd32932
+      panel(a-.18,a,0,portal,.05,blue)
+      panel(b,b+.18,0,portal,.05,trim)
+      panel(a-.18,-.8,portal,portal+.18,.05,blue)
+      panel(-.8,b+.18,portal,portal+.18,.05,trim)
+    }
     return
   }
   panel(-w,w,0,portal,0,color)
