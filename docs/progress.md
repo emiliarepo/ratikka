@@ -1292,3 +1292,28 @@ a solid baked wall under the Vehkala shelter. A local server using the
 release revision in HTML and no QA flags showed I, P, M1 and M2 in the
 same selector and launched M1 at Kivenlahti. Public deployment, legacy
 street exits and save compatibility still need verification.
+
+## 2026-12-21
+
+### Western I and P passenger journeys
+
+Local work on Huopalahti, Pohjois-Haaga, Kannelmäki and Malminkartano
+connects the train doors to the [station walks](ring-stations.md#western-branch-walks).
+The regional city remains unchanged. Four through lifts serve the two
+Pohjois-Haaga platforms and two Huopalahti crossings. Kannelmäki keeps
+the station bridge closed. Both Malminkartano portals have pedestrian
+approaches and a stone surround.
+
+Run `python -m qa.haaga PATH_TO_FIXED --output /tmp/haaga-views` from
+the project environment. Inspect the west office wall at Pohjois-Haaga,
+the Sitratie detour, both rock portals and the four outer stair and ramp
+ends at Huopalahti. The first local pass exposed a solid shelter across
+the platforms, an office wall in the walk and open terrain beside the
+stairs. The revised walks use the mapped shelter outlines, stop before
+the office and have retaining walls. The current facade details and
+street grades remain approximate.
+
+The WebGL run on the fixed regional city passed 28 round trips,
+48 Sm5 door landings and eight reboardings. Line 12 started in both
+directions in drive and ride modes at 15 and 60 Hz. These are local
+checks. They do not establish wheelchair access or tram boarding.

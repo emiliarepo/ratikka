@@ -63,7 +63,8 @@ journeys still need individual checks.
   tram 15 and must not be used for planning transfers.
 - **Huopalahti**. I/P use the island between 3 and 4. The diagram shows
   tram 15 below the railway, 11 to Keilaniemi (H0745) and 12 to Itäkeskus
-  (H0744). The lift and stairs between these levels are still unverified.
+  (H0744). See the [western branch walks](#western-branch-walks) for the
+  tram connection and the two other underpasses.
 - **Ilmala**. The 3/4 island, Hakamäentie crossing and southeast bridge
   are separate levels. Keep the two openings and verify the mapped lifts
   and stair connections. The canopy is independent of the crossings.
@@ -107,15 +108,15 @@ Do not count this route as a verified step-free connection to tram 15.
 The August 2025 HSL sheet shows two elevated side platforms. The west
 side is 1 (P toward Kannelmäki), the east side 2 (I toward Huopalahti).
 Both are left-hand boarding on the local I/P tracks. The diagram shows
-stairs on both sides, a lift on the west and a WC on the east.
+stairs and lifts on both sides and a WC on the east.
 The [Traficom and Väylävirasto field survey, pp. 5–11](https://www.doria.fi/bitstream/handle/10024/186064/Liite_24_Pohjois-Haaga.pdf?sequence=25#page=5)
 shows the paved edges, continuous screens, blue-green columns and
 shallow V roofs. The six platform polygons and four viaduct ways are
 in the overlay. Track height across the two spans is interpolated from
-the terrain at the abutments. Only the boarding interfaces have been
-checked in both directions. The clipped tracks end inside the extended
-platform footprint. The canopy, supports, street access, station
-building, lift and current condition of the passages need further work.
+the terrain at the abutments. The local station replaces the solid
+w27780124 extrusion with two lift and stair entrances, shelters and
+the walk beneath the tracks. The current facade and room dimensions
+remain estimates.
 
 ### Pukinmäki and Kannelmäki
 
@@ -132,8 +133,7 @@ building, lift and current condition of the passages need further work.
   I on 2. See [field photos, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_08_Kannelm%C3%A4ki.pdf?sequence=9#page=5).
   The earlier photos cannot establish that the bridge has reopened.
 
-For Pukinmäki access, see the northern Helsinki checks below. Kannelmäki
-still needs a street walk and a furnishing survey.
+For Pukinmäki see the northern Helsinki checks below. For Kannelmäki see the [western branch walks](#western-branch-walks).
 
 ### Malmi and Malminkartano
 
@@ -152,8 +152,7 @@ protective canopies are estimates from [the earlier survey, pp. 5–7](https://w
 [Kaupunkiliikenne’s 2 September 2026 update](https://kaupunkiliikenne.fi/hankkeet/liikenne-palaa-malminkartanon-juna-asemalle-perusparannustyot-jatkuvat/)
 describes lighter finishes, new lights and planned spring 2027 murals.
 The game omits the pre-renovation artwork. Check the finished surfaces,
-benches, lighting and both portal walks against newer photos. The two
-station models include no verified street connection yet.
+benches, lighting and both portal walks against newer photos. See the portal walks below.
 
 ### Tapanila and Myyrmäki
 
@@ -420,3 +419,41 @@ Each service uses its own train door, walks a route out and back, and reboards.
 Separate walks check the other exits and both directions of each car at
 15 and 60 Hz. The tests do not certify every route from the surrounding
 street network or a step-free transfer between every pair of stops.
+
+### Western branch walks
+
+On 21 December 2026 the four directory links still pointed to the
+editions and hashes in the table. The enlarged Pohjois-Haaga diagram
+shows a lift beside the WC as well as one on the west. Compare the
+[Huopalahti survey, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_03_Huopalahti.pdf?sequence=4#page=5)
+and the three surveys above. The photos predate the current works.
+
+Run `python -m qa.haaga PATH_TO_FIXED --output /tmp/haaga-views` from
+the project environment. Supply the regional directory containing
+`city`, `trunk` and the four Metro branch files. The check starts line
+12 both ways in drive and ride modes at 15 and 60 Hz. For I and P it
+checks six door landings, alights, walks each route out and back and
+reboards the same service. Lift travel uses 60 Hz. Each screenshot
+looks back along the final leg.
+
+- **Huopalahti** uses the existing w84722929 stairs and a new lift to
+  the two tram platforms. The packed tram wall rises above the railway.
+  Upper contact uses the rail platform over this wall. The car sits
+  4.5 m towards Helsinki from OSM n4548292513 to
+  keep its lower doors inside the lining. The southern crossing has
+  stairs w84948353 and lift n3522511513. The north uses w85547462.
+  Both outer underpass floors are estimates. The walks cover both exits of each
+  outer underpass. Boarding tram 15 remains unverified.
+- **Pohjois-Haaga** has separate 1 and 2 routes via stairs and lifts.
+  The two door pairs in OSM represent two cars. The west path ends
+  before the office at w38579281. The WC is an exterior detail.
+- **Kannelmäki** keeps the bridge closed. OSM w439866570 is its
+  elevated roof. Check the shorter stair connection at w331218055
+  and the longer street route via Sitratie and the northern crossing
+  w330716951. The eastern approach between Tahtipolku and w12374682
+  is approximate. Walkability alone does not establish wheelchair
+  grades, continuous pavement or current construction boundaries.
+- **Malminkartano** follows both sides beyond the two portals.
+  Compare w248446667 and w190644723 at the south and w672842645
+  and w672842641 at the north. The northern rock bank remains steep.
+  Portal surrounds, retaining walls, seats and finishes are estimates.
