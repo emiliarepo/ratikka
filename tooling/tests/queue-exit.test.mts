@@ -205,3 +205,26 @@ for(const hz of [15,60])for(const id of [1,2])for(const speed of [3.8,6]){
     assert.ok(cars.every(a=>Math.abs(a.z)>20),JSON.stringify(cars))
   })
 }
+
+for(const hz of [15,60])for(const id of [1,2]){
+  test('the clear turn passes a tram-held approach at '+hz+' Hz, first '+id,()=>{
+    const sim=createTraffic({version:1,modes:{car:opposingTurns}},{surface:()=>null},
+      {a:track(-3.83,-.85),b:track(.03,-.85)},[
+        {id,kind:'car',edge:0,s:8.91,speed:0},
+        {id:3-id,kind:'car',edge:1,s:5.36,speed:0}
+      ])
+    const tram={key:'b',s:23,speed:0,doors:1,stock:'x54' as const}
+    for(let i=0;i<10*hz;i++){
+      sim.advance(1/hz,[tram])
+      checkBodies(sim,2)
+    }
+    const cars=checkBodies(sim,2)
+    assert.equal(cars.find(a=>a.id===id)?.blockedBy,'b')
+    assert.ok(cars.some(a=>a.id!==id&&a.z< -20),JSON.stringify(cars))
+    for(let i=0;i<10*hz;i++){
+      sim.advance(1/hz,[])
+      checkBodies(sim,2)
+    }
+    assert.ok(checkBodies(sim,2).some(a=>a.id===id&&a.z>20))
+  })
+}
