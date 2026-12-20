@@ -5,6 +5,10 @@ import {Batch,group,paint,type Vertex} from '../../view/mesh.js'
 type Wall=readonly [number,number,number,number]
 export const walls={
   arena:[[228.28,-1136.77,250,-1152.81],[250,-1152.81,280.77,-1175.55]],
+  elanto:[[712.36,-1499.33,716.8,-1495.74],[715.94,-1504.79,712.36,-1499.33],
+    [718.79,-1502.84,715.94,-1504.79],[731.27,-1494.59,718.79,-1502.84],
+    [716.8,-1495.74,707.49,-1484.19],[707.49,-1484.19,758.92,-1442.78],
+    [758.92,-1442.78,784.77,-1422.02],[716.8,-1495.74,726.16,-1488.22]],
   kansa:[[992.12,-2054.36,980.43,-2011.98],[989.69,-2037.36,984.82,-2019.7]],
 } as const satisfies Record<string,readonly Wall[]>
 
@@ -169,19 +173,136 @@ function kansa(stone:Batch,lights:Batch){
   for(const u of [.14,width-.14])tower.ledge(u,26.13,.27,28.1,.17,0x585350)
 }
 
+// Elanto, Kaikukatu 2 (RATU 2003). Marit Henriksson's 2025 exterior
+// and the July 2025 Hämeentie reverse view on Commons show the two dials.
+// The northern wall bends just beyond the clock. Keep each panel on its facet.
+function elanto(stone:Batch,lights:Batch){
+  const [south,end,north,wing,front,side,tail,crown]=walls.elanto.map(edge=>face(edge,stone,lights))
+  const brick=0x8c4d3e,copper=0x49625b,gold=0xd4b470
+  const dials=[south,north]
+  // Trace the pitched roof intersection below the south parapet.
+  const ridge=[[0,31.29],[5.46,36.55],[8.22,37.89],[crown.w,31.42]]
+  for(let i=1;i<ridge.length;i++){
+    const [l,b]=ridge[i-1],[r,t]=ridge[i]
+    stone.quad(crown.p(l,b,.045),crown.p(r,t,.045),crown.p(r,43.54,.045),crown.p(l,43.54,.045),brick)
+  }
+  crown.ledge(crown.w/2,42.15,crown.w,.38,.23,bronze)
+  for(const x of [3.3,8.6])crown.pane(x,38.5,1.08,2.1,.1,glass[2])
+  // Close the seams where offset cladding meets at an outside corner.
+  for(const [a,b,top] of [[north,end,43.54],[end,south,43.54],[front,side,31.23]] as const){
+    stone.quad(a.p(a.w,8,.037),b.p(0,8,.037),b.p(0,top,.037),a.p(a.w,top,.037),brick)
+  }
+  for(const wall of [south,end,north,wing]){
+    const {w,pane,ledge}=wall
+    pane(w/2,8,w,35.54,.037,brick)
+    ledge(w/2,42.15,w,.38,.23,bronze)
+    pane(w/2,42.53,w,.13,.11,0xb87a54)
+    const u=w/2
+    if(wall===wing){
+      for(const x of [6.8,8.75])for(let i=0;i<5;i++)
+        pane(x,21+i*4.05,1,1.94,.085,glass[i])
+      continue
+    }
+    for(let i=0;i<6;i++){
+      if(wall!==end&&(i===5||i===0))continue
+      const y=wall===end?12.4+i*5.12:16.5+i*4.05
+      pane(u,y,1.18,2.4,.077,bronze)
+      pane(u,y+.12,.94,2.16,.112,glass[i%5])
+      pane(u,y,1.26,.105,.15,cream)
+    }
+  }
+  const u=south.w/2
+  south.pane(u,9.45,3.54,10.06,.08,bronze)
+  south.pane(u,9.6,2.94,9.51,.112,gold)
+  for(let i=-1;i<=1;i++)for(let j=0;j<8;j++){
+    const x=u+i*.94,y=9.74+j*1.16
+    south.pane(x,y,.76,.98,.145,black)
+    south.pane(x+(j%2?.13:-.13),y+.21,.38,.56,.178,0xb48b51,lights)
+  }
+  south.ledge(u,19.5,3.94,.23,.22,bronze)
+  for(const {w,p,pane} of dials){
+    const c=w/2
+    pane(c,36.98,3.4,3.6,.083,copper)
+    pane(c,40.58,3.44,.19,.16,bronze)
+    const radial=(angle:number,r:number,d:number)=>p(c+r*Math.sin(angle),38.78+r*Math.cos(angle),d)
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12,b=a+Math.PI/12
+      lights.quad(radial(a,.07,.12),radial(a,1.43,.12),radial(b,1.43,.12),radial(b,.07,.12),0xffe6ae)
+      if(i%2===0)stone.quad(radial(a-.054,1.06,.16),radial(a-.054,1.38,.16),
+        radial(a+.054,1.38,.16),radial(a+.054,1.06,.16),copper)
+    }
+  }
+  for(const wall of [front,side,tail]){
+    const {w,pane,ledge}=wall,n=wall===front?3:wall===side?14:7
+    pane(w/2,3,w,28.23,.038,brick)
+    ledge(w/2,30.85,w,.36,.23,bronze)
+    for(let i=0;i<n;i++){
+      const x=w*(i+.5)/n
+      const floor=wall===front?9.25:wall===side?9.25-4.1*x/w:5.15-1.6*x/w
+      pane(x,floor,2.62,12.5-floor,.081,bronze)
+      pane(x,floor+.15,2.27,12.12-floor,.12,glass[i%5])
+      pane(x,13.43,1.24,1.42,.09,glass[(i+2)%5])
+      if(wall===front||wall===side&&i<2){
+        ledge(x,15.77,2.21,11.67,.156,bronze)
+        for(let j=0;j<3;j++){
+          const y=16+j*3.94
+          pane(x,y,1.97,2.94,.19,glass[(i+j)%5])
+          pane(x,y,.082,2.94,.23,cream)
+          pane(x,y+2.25,1.97,.086,.22,copper)
+        }
+      }else for(let j=0;j<3;j++){
+        const y=16.42+j*3.94
+        pane(x,y,1.68,2.11,.083,glass[(i+j)%5])
+        pane(x,y,.085,2.11,.13,cream)
+      }
+      if(wall===front||i%2===0)pane(x,28.22,.78,1.54,.092,bronze)
+      else for(let j=0;j<12;j++){
+        const rim=(k:number,r:number)=>wall.p(x+r*Math.cos(k*Math.PI/6),29+r*Math.sin(k*Math.PI/6),.097)
+        stone.quad(rim(j,.38),rim(j,.61),rim(j+1,.61),rim(j+1,.38),gold)
+      }
+    }
+  }
+  return dials
+}
+
 export function createHameentie(){
   const root=group('Hämeentie'),solid=paint(),lit=paint()
-  const sites=[arena,kansa].map(build=>{
-    const node=group(build===arena?'Arena':'Kansa'),stone=new Batch(),lights=new Batch()
-    build(stone,lights)
+  const sites=([
+    ['Arena',254,-1156,arena],['Kansa',987,-2031,kansa],['Elanto',714,-1498,elanto]
+  ] as const).map(([name,x,z,build])=>{
+    const node=group(name),stone=new Batch(),lights=new Batch()
+    const dials=build(stone,lights)
     stone.add(node,solid,'Façade')
     lights.add(node,lit,'Entrance lights')
     root.add(node)
     node.visible=false
-    return {node,x:build===arena?254:987,z:build===arena?-1156:-2031}
+    function clockHands(minute:number){
+      const hands=new Batch()
+      if(dials)for(const {w,p} of dials)for(const period of [60,720]){
+        const a=minute*2*Math.PI/period,s=Math.sin(a),c=Math.cos(a)
+        const point=(r:number,t:number)=>p(w/2+r*s+t*c,38.78+r*c-t*s,period===60?.23:.196)
+        const length=period===60?1.27:.84
+        hands.quad(point(-.15,-.075),point(-.15,.075),point(length,.075),point(length,-.075),black)
+      }
+      return hands
+    }
+    const geometry=dials?clockHands(0).add(node,solid,'Clock hands')?.geometry:null
+    let last=0
+    return {node,x,z,update(hour:number){
+      const minute=Math.floor(hour*60)
+      if(!geometry||minute===last)return
+      last=minute
+      const positions=geometry.getAttribute('position')
+      positions.array.set(clockHands(minute).p)
+      positions.needsUpdate=true
+      geometry.computeBoundingSphere()
+    }}
   })
-  return {group:root,update({night}:{night:number},{x,z}:{x:number,z:number}){
-    for(const site of sites)site.node.visible=(x-site.x)**2+(z-site.z)**2<205**2
+  return {group:root,update({night,hour=0}:{night:number,hour?:number},{x,z}:{x:number,z:number}){
+    for(const site of sites){
+      site.node.visible=(x-site.x)**2+(z-site.z)**2<205**2
+      if(site.node.visible)site.update(hour)
+    }
     lit.emissive.setHex(0xffcc88).multiplyScalar(night*.76)
   },dispose(){
     root.removeFromParent()
