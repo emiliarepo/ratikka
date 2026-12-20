@@ -54,6 +54,13 @@ function add<T>(grid:Map<number,T[]>,points:readonly Point2[],item:T){
   }
 }
 
+export function pasilaData(value:unknown):Pasila|undefined{
+  if(value===undefined)return
+  if(!record(value)||typeof value.way!=='string'||!list(value.rows)||!value.rows.every(numbers))
+    throw Error('Bad Pasila mesh')
+  return {way:value.way,rows:value.rows}
+}
+
 export function pasilaMesh({rows,way}:Pasila){
   const c=Math.cos(.233),s=Math.sin(.233),index=deckIndex()
   const point=(r:readonly number[],k:number)=>{
@@ -314,12 +321,7 @@ export async function inspect(city:string){
   const paths=read('paths.rc'),routes=routesFrom(paths)
   if(!Object.keys(routes).length)throw Error('No routes')
   if(!record(paths))throw Error('Missing audit paths')
-  let pasila:Pasila|undefined
-  if(paths.pasila){
-    if(!record(paths.pasila)||typeof paths.pasila.way!=='string'||!list(paths.pasila.rows)||!paths.pasila.rows.every(numbers))
-      throw Error('Bad Pasila mesh')
-    pasila={way:paths.pasila.way,rows:paths.pasila.rows}
-  }
+  const pasila=pasilaData(paths.pasila)
   const geometry=fittings(paths)
   const world:World & {cells:number}={...stream(read('city.json'),read,contains),angle,portals,
     levels:new Levels({bridges:[],platforms:paths.platforms}),deck:structures({...geometry,routes,pasila},{fitBridges,deck,contains})}
