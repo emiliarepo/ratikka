@@ -1,6 +1,7 @@
 """Network-free preflight/conditional-write regressions; no account or private data."""
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -72,6 +73,42 @@ class V2TransportTests(TestCase):
         self.assertEqual(len(v2.verify_v2(get,ref,deep=True,expected_approval=REVIEW)),3632)
         self.assertEqual(set(seen),set(pack))
         self.assertEqual(len(legacy.verify_release(get,ref)),3632)
+
+    def test_client_update_uses_pinned_producer(self):
+        pack,ref=with_marker(kit())
+        app='e'*64
+        producer='d'*64
+        with TemporaryDirectory() as tmp:
+            dist=Path(tmp)
+            for name in ('index.html','data.html'):
+                (dist/name).write_text(f'<meta name="ratikka-app" content="{"1"*40}">'
+                                       f'<meta name="ratikka-city" content="{ref}">'
+                                       f'<meta name="ratikka-metro-source" content="{app}">'
+                                       f'<meta name="ratikka-city-producer" content="{producer}">')
+            def fetch(origin,path):
+                return pack['city.json' if path=='city/city.json' else path.removeprefix(f'city/r/{ref}/')]
+            with patch.object(legacy,'fetch_public',fetch), patch.object(legacy,'git',return_value=b'1'*40), \
+                 patch.object(legacy,'pinned_city',return_value=ref), patch.object(legacy,'metro_source_digest',return_value=app), \
+                 patch.object(legacy,'city_producer',return_value=producer) as pin:
+                legacy.check_pages('fixture',dist,False)
+                pin.return_value=app
+                with self.assertRaisesRegex(ValueError,'expected producer'):
+                    legacy.check_pages('fixture',dist,False)
+
+    def test_upload_rejects_another_producer(self):
+        pack,ref=with_marker(kit())
+        with TemporaryDirectory() as tmp:
+            stage=Path(tmp)
+            (stage/'release.json').write_bytes(pack.pop('release.json'))
+            (stage/'city/tiles').mkdir(parents=True)
+            for name,body in pack.items():
+                (stage/'city'/name).write_bytes(body)
+            with patch.object(s,'metro_source_digest',return_value='e'*64), \
+                 patch('sys.argv',['sync','--prepared-v2',tmp,'--approval-receipt',REVIEW,'--upload',ref]), \
+                 patch.object(s,'approved_upload') as upload:
+                with self.assertRaisesRegex(ValueError,'expected producer'):
+                    s.main()
+                upload.assert_not_called()
 
     def test_v2_warmed_wrong_body_caught_even_with_correct_marker(self):
         pack,ref=with_marker(kit())

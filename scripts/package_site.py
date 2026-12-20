@@ -215,14 +215,30 @@ def metro_source_digest(commit):
     return hashlib.sha256(source).hexdigest()
 
 
+def city_producer(commit, city, app_source):
+    """Older releases required the companion to match the packaged source tree."""
+    name = 'deploy/metro-release.sha256'
+    if not git('ls-tree', '--name-only', commit, name):
+        return app_source
+    pin = git('show', commit + ':' + name).decode()
+    match = re.fullmatch(r'([a-f0-9]{64}) ([a-f0-9]{64})\n?', pin)
+    if not match or match[1] != city:
+        raise ValueError('Invalid Metro producer pin for this city')
+    return match[2]
+
+
 def pinned_html(data, commit, city):
     if data.count(b'<head>') != 1 or any(b'name="' + k + b'"' in data
-                                               for k in (b'ratikka-app', b'ratikka-city', b'ratikka-metro-source')):
+                                               for k in (b'ratikka-app', b'ratikka-city', b'ratikka-metro-source',
+                                                         b'ratikka-city-producer')):
         raise ValueError('Unexpected public HTML head')
     tags = f'<head>\n  <meta name="ratikka-app" content="{commit}">'
     if city:
+        source = metro_source_digest(commit)
+        producer = city_producer(commit, city, source)
         tags += f'\n  <meta name="ratikka-city" content="{city}">'
-        tags += f'\n  <meta name="ratikka-metro-source" content="{metro_source_digest(commit)}">'
+        tags += f'\n  <meta name="ratikka-metro-source" content="{source}">'
+        tags += f'\n  <meta name="ratikka-city-producer" content="{producer}">'
     return data.replace(b'<head>', tags.encode())
 
 

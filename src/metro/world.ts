@@ -11,7 +11,7 @@ import type {JourneyInput} from '../core/session.js'
 import {ordinaryManualStage,qualifyOrdinaryManual} from './access/ordinary-manual-stage.js'
 import {resolveManualCommonRail} from './access/manual-span-inventory.js'
 import type {MetroStart} from './journey.js'
-import {cityRevision,metroSource} from '../core/city-url.js'
+import {cityRevision,cityProducer} from '../core/city-url.js'
 import type {LocalHertsiWalkLeaf} from './access/local-hertsi-walk.js'
 import {tapiolaId} from './tapiola/layout.js'
 import {startNativeDoorEye} from './access/native-door-eye.js'
@@ -257,7 +257,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
 
   function prepareOrdinaryManual(start:MetroStart){
     const signed=stage.localCorridor,seal=signed?.manualSeal
-    if(!signed||!seal||signed.metro!==data||seal.revision!==cityRevision||seal.appSource!==metroSource)return
+    if(!signed||!seal||signed.metro!==data||seal.revision!==cityRevision||seal.appSource!==cityProducer)return
     const approaches=stage.metroApproaches
     // This composed source has actual compiled bore and CityView eastern
     // rail identity. The four open-owner bands need separate mixed-portal

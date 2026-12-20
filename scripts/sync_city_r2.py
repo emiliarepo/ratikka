@@ -24,9 +24,11 @@ import urllib.parse
 import urllib.request
 
 if __package__:
+    from .package_site import metro_source_digest
     from .city_release import sha, inventory, verify_release, require
     from .city_release_v2 import verify_v2
 else:
+    from package_site import metro_source_digest
     from city_release import sha, inventory, verify_release, require
     from city_release_v2 import verify_v2
 
@@ -127,7 +129,7 @@ def main():
         require(inventory(city)==release, "Prepared V2 file inventory is not exact")
         require(re.fullmatch(r"[a-f0-9]{64}", args.approval_receipt or ""), "No exact independently verified approval receipt SHA")
         verify_v2(lambda n: release if n=="release.json" else (city/n).read_bytes(), revision, deep=True,
-                  expected_approval=args.approval_receipt)
+                  expected_approval=args.approval_receipt, expected_app=metro_source_digest("HEAD"))
         if args.upload is None:
             print(f"Local V2 only: {revision} (no R2 action)")
             return
@@ -145,7 +147,8 @@ def main():
                    cwd=ROOT, check=True)
     release = inventory(city)
     revision = sha(release)
-    verify_release(lambda name: release if name == 'release.json' else (city / name).read_bytes(), revision)
+    verify_release(lambda name: release if name == 'release.json' else (city / name).read_bytes(),
+                   expected_app=metro_source_digest("HEAD"), revision=revision)
     if args.upload is None:
         (stage / 'release.json').write_bytes(release)
         print(f'Local only. To stage the reviewed release: python3 scripts/sync_city_r2.py --upload {revision}')
@@ -161,7 +164,7 @@ def approved_upload(city, release, revision):
     config = (require_env('R2_BUCKET'), urllib.parse.urlparse(endpoint).netloc,
               require_env('AWS_ACCESS_KEY_ID'), require_env('AWS_SECRET_ACCESS_KEY'))
     upload_city(city, release, revision, config)
-    print(f'Staged only. Promote in the app release commit by setting deploy/city.sha256 to {revision}.')
+    print(f'Staged only. Promote in the app release commit by updating both release pins for {revision}.')
 
 
 if __name__ == '__main__':
