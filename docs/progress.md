@@ -501,3 +501,7 @@ The local [isolated extras command](rebuilding.md#refresh-a-separate-tram-bake) 
 ## 2026-12-20 — Western Metro journeys
 
 The owner flagged early and late cross-branch trips. Checked the HSL trip labels and [ran the western selector locally](metro-matinkyla-track.md#ride-locally) with the archived city. Boarded Monday's 22:03 M2 at Matinkylä and started the 21:47 M1 from Tapiola in the cab. The local extension retains Tapiola turnbacks. Street access and release pairing remain open.
+
+## 2026-12-20 — Bake memory on a 32 GB Mac
+
+The Matinkylä run reached a 102.8 GiB peak physical footprint before tile output. Preserve full survey detail while reducing temporary geometry. For an isolated raster check, load the 111,612 classified municipal street shapes in their original order in a fresh process, then paint the 9,985 by 19,585 grid. Batches of 8,192 reduced peak footprint from 1,050,641,680 to 614,040,560 bytes. Both byte grids had SHA-256 `e9ff38b79d4f3b3b82264afe7c09c08a0eb686d863b4cdc9c258487a99d9ace7`. Source parsing peaked higher in both runs. Full-bake savings remain unmeasured.
