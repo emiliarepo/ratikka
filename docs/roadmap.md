@@ -182,7 +182,7 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 
 ### Full network trailer
 
-Start production once every I/P station and the full Metro are playable. Make a fast-paced 60–120 second trailer with the best available in-game graphics. Aim for 90 seconds and show as many distinct builds and playable features as viewers can follow.
+Finish track geometry and station access, verify the full I/P loop and Metro, then release. Start trailer production after release. Seasonal events and encounters can follow the trailer and do not block release. Make a fast-paced 60–120 second trailer with the best available in-game graphics. Aim for 90 seconds and show as many distinct builds and playable features as viewers can follow.
 
 Open on an Sm5 cab powering out of Helsinki. Match cuts on closing doors, passing trains and station lights to move between tram driving, Metro platforms and the airport loop. Follow a passenger through a transfer, a lift-only entrance and a street crossing. Intercut landmarks, neighbourhoods, detailed interiors and wide city views. Give the most distinctive spaces, including Finnoo’s rock gallery, a moment to breathe. Build the rhythm around an original score, door chimes, traction sounds and tram bells. End with a wide network reveal and a readable play address.
 

@@ -12,7 +12,7 @@ import {shelter,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 
-type Line={points:Point[],depot?:boolean}
+type Line={points:Point[],depot?:boolean,electrified?:boolean}
 type Switch=[x:number,y:number,z:number,tx:number,ty:number,tz:number]
 type Portal={z:number,y:number,posts:number[],tracks:number[]}
 type Axis=[x:number,z:number][]
@@ -20,7 +20,7 @@ type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
 type Island={points:Point[],ids:string[],canopy?:Canopy,seams?:number[],faces?:number[][]}
 type RataData={myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
-type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,next:number}
+type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,electrified?:boolean,next:number}
 type Tie=[x:number,y:number,z:number,yaw:number,depot:boolean|undefined]
 type Eye={x:number,z:number}
 type RailMesh=Mesh<BufferGeometry,MeshLambertMaterial> & {userData:{dispose:()=>void}}
@@ -38,7 +38,7 @@ function pair(value:unknown):value is Axis[number]{return numbers(value)&&value.
 function pier(value:unknown):value is Pier{return numbers(value)&&value.length===4}
 function turnout(value:unknown):value is Switch{return numbers(value)&&value.length===6}
 function line(value:unknown):value is Line{
-  return record(value)&&rows(value.points,point,2)&&(value.depot===undefined||typeof value.depot==='boolean')
+  return record(value)&&rows(value.points,point,2)&&(value.depot===undefined||typeof value.depot==='boolean')&&(value.electrified===undefined||typeof value.electrified==='boolean')
 }
 function mast(value:unknown):value is Portal{
   return record(value)&&finite(value.z)&&finite(value.y)&&numbers(value.posts)&&value.posts.length>0&&numbers(value.tracks)
@@ -99,15 +99,15 @@ function aggregate(){
   return t
 }
 
-function track(line:Line,section:(z:number)=>Section){
+function track(line:Line,section:(x:number,z:number)=>Section){
   const {points:p,depot}=line
   const frames=p.map((q,i)=>pose(q,p[Math.max(0,i-1)],p[Math.min(i+1,p.length-1)]))
   let next=.31
   for(let i=1;i<p.length;i++){
     const a=frames[i-1],b=frames[i],n=length(p[i-1],p[i])
     if(n<.001)continue
-    const row=section((a.z+b.z)/2)
-    row.segments.push({a,b,n,depot,next})
+    const row=section((a.x+b.x)/2,(a.z+b.z)/2)
+    row.segments.push({a,b,n,depot,next,electrified:line.electrified})
     row.x0=Math.min(row.x0,a.x,b.x)
     row.x1=Math.max(row.x1,a.x,b.x)
     row.z0=Math.min(row.z0,a.z,b.z)
@@ -143,7 +143,7 @@ function ballast(row:Section,root:Group,gravel:MeshLambertMaterial,mat:MeshLambe
 
 function closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BoxGeometry,tiePaint:MeshLambertMaterial){
   const detail=new Batch(),ties:Tie[]=[]
-  for(const {a,b,n,depot,next} of row.segments){
+  for(const {a,b,n,depot,next,electrified} of row.segments){
     for(const s of [-1,1]){
       const r=s*.762
       detail.stripe(a,b,r-.088,r+.088,-.142,iron)
@@ -155,7 +155,7 @@ function closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:Box
       ties.push([a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u-.22,a.z+(b.z-a.z)*u,
         Math.atan2(a.x-b.x,a.z-b.z),depot])
     }
-    if(!depot||a.z> -2400){
+    if(electrified??(!depot||a.z> -2400)){
       const contact=(q:LinePose)=>xyz(q,0,q.z< -3020?5.518:5.98)
       detail.wire(contact(a),contact(b),.019,0x373c3b)
     }
@@ -322,8 +322,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const data=paths.rata
   if(!rataData(data))throw new Error('Bad RC Helsinki–Pasila railway')
   const root=group('Helsinki – Pasila'),parts=new Map<number,Section>()
-  const section=(z:number)=>{
-    const key=Math.floor(z/144)
+  const section=(x:number,z:number)=>{
+    const key=Math.floor(z/144)*65536+Math.floor(x/192)
     let row=parts.get(key)
     if(!row){
       row={segments:[],switches:[],portals:[],x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}
@@ -332,8 +332,17 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     return row
   }
   for(const line of data.lines)track(line,section)
-  for(const sw of data.points)section(sw[2]).switches.push(sw)
-  for(const row of data.portals)section(row.z).portals.push(row)
+  for(const sw of data.points)portalOrSwitch(sw[0],sw[2]).switches.push(sw)
+  for(const row of data.portals)portalOrSwitch(row.tracks[0]??row.posts[0],row.z).portals.push(row)
+  function portalOrSwitch(x:number,z:number){
+    let best:Section|undefined,d=Infinity
+    for(const row of parts.values()){
+      const distance=Math.hypot(Math.max(row.x0-x,0,x-row.x1),Math.max(row.z0-z,0,z-row.z1))
+      if(distance<d){best=row;d=distance}
+    }
+    if(!best)throw Error('Missing railway section')
+    return best
+  }
   const structures=[]
   for(const deck of data.spans){
     const batch=new Batch()

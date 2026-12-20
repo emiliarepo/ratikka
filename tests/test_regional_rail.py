@@ -1,0 +1,39 @@
+from copy import deepcopy
+
+import numpy as np
+import pytest
+from shapely import box
+
+from compiler.regional_rail import extend
+
+
+def test_parallel_formation_preserves_passenger_geometry_and_deduplicates_switch():
+    original = dict(points=[[100,10,-5000],[100,10,-5200]])
+    data = dict(lines=[deepcopy(original)],islands=[],points=[])
+    def way(key,x,ids):
+        return key,{},ids,np.array([[x,-5000],[x,-5100],[x,-5200]],float)
+    ways = [way('w1',100,[1,2,3]),way('w2',105,[4,5,6]),way('w3',110,[7,8,9]),
+            way('w4',115,[10,11,12]),('w5',{'service':'siding'},[5,13],
+                                      np.array([[105.,-5100],[110.,-5150]]))]
+    assert extend(data,ways,{5},[('w6',box(116.4,-5190,118.6,-5010))],lambda x,z:9.68)==4
+    assert data['lines'][0]==original
+    assert len(data['points'])==1
+    assert data['lines'][-1]['electrified'] is False
+    assert data['islands'][0]['ids']==['w6']
+    assert data['lines'][-1]['points'][0] in data['lines'][1]['points']
+    with pytest.raises(ValueError):
+        extend(data,ways,set(),[],lambda x,z:9.68)
+
+
+def test_overpass_return_and_missing_tiles_do_not_create_cliffs_or_bridge_gaps():
+    data=dict(lines=[dict(points=[[0,10,-5000],[0,10,-5200]])],islands=[],points=[])
+    def land(x,z):
+        if -5120<z<-5100:
+            return np.nan
+        return 36 if -5060<z<-5050 else 10
+    ways=[('w10',{},[1,2],np.array([[200.,-5000],[200.,-5200]]))]
+    assert extend(data,ways,set(),[],land)==2
+    for line in data['lines'][1:]:
+        p=np.array(line['points'])
+        assert np.max(np.abs(np.diff(p[:,1])/np.diff(p[:,2])))<.036
+        assert np.all(p[:,2]>=-5100) or np.all(p[:,2]<=-5120)
