@@ -728,3 +728,15 @@ and the return to C. All three street crossings and the eight C round trips
 passed at 15 and 60 Hz. Chromium WebGL 2 rendered 48 call and ride endpoints
 without GL errors. See the [camera checks and inferred levels](metro-finnoo-access.md#isolated-finnoonsilta-c-and-lift-change-at-v).
 The public selector, city and shared controls are unchanged.
+
+### Shared lift threshold flicker
+
+The landing sill and cabin floor overlapped at the same height over an
+87 mm strip. The metal top now sits 8 mm above the floor. Walking heights
+and door motion stay unchanged. Run the lift sill test in
+`tests/metro-tapiola-public.test.mjs` after building to check all 23 stops
+on ten cars. With geometry20 loaded, all 23 sampled thresholds were clear.
+In isolated SwiftShader views, reversing cabin draw order at seven camera
+positions per car changed 1,010 red-channel samples before and seven after
+from inside, and 130 before and zero after from outside. This check covers
+vertical cars built by createLiftCar. Inclined lifts use separate meshes.
