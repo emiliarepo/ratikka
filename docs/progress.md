@@ -1190,3 +1190,7 @@ Station street access and architecture still need review before publication.
 The new roof over tracks 3 and 4 uses paired blue posts and estimated pane spacing. The brick paving has no coloured pattern. Each fragment samples the pane between it and the sun and filters only direct diffuse light. Check the regional I/P overlay with roof w58530742 at (5025.7, −11798), facing 3.36 radians with pitch 0.16. Compare summer clear noon and 16:00 with overcast noon and midnight. The bands should move and then vanish. The approximation covers the platform, leaving trains and nearby ground outside this effect.
 
 The two Tapuliaukio blocks have preliminary brick retail finishes. Mapped material and wall colour ingestion and bounded harbour styling require a new source assembly and bake. Run tests/test_building_heights.py and tests/test_extent.py. No public activation.
+
+## 2026-12-21
+
+Regional railway scenery request, local equipment pass. The initial 1,488-line preview produced 1,934 gantries, 3,053 messenger spans and 414 scenic signals. Rebuild equipment after track grade changes. With temporary client wiring, drive 12, I and P in both directions at 15 and 60 Hz. Inspect the cab at Puistola and 255 m after the stop in each rail direction. Both approaches showed trusses and droppers clear of the track. Station and bridge exclusions leave gaps. No full regional visual survey or public activation.

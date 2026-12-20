@@ -224,3 +224,9 @@ This changes terrain coverage only. Service and public release selection remain 
 ### Regional wall finishes
 
 Regional OSM footprints retain single recognised building:material values and explicit six-digit hexadecimal building:colour values during extent assembly. Registry buildings still take priority. Reassemble the source extent before recompiling to pick up these properties. No new download is required with the original PBF available. The private Puistola model uses the owner's replacement canopy photograph and the HSL diagram in [Ring Rail stations](ring-stations.md). Tapuliaukio brick and glazing are fitted estimates from the [local plaza photograph](https://kaupunginosat.fi/tapulikaupunki/wp-content/uploads/sites/43/2022/05/Tapulipaiva-2008-1.jpg) and [Helsinki street view](https://kerrokantasi.api.hel.fi/media/images/2022/08/41eZz6qZ.jpeg).
+
+### Regional railway equipment
+
+[Rail equipment](../compiler/rail_equipment.py) reuses the BBBike Helsinki OSM extract (SHA-256 `46686832838e0abf876d372330a4d1f7749d6ccb5930363a22b33e2009f67b09`, © OpenStreetMap contributors, ODbL 1.0). Signal records retain the OSM node ID. Positions snap to a compiled track within 1.5 m and shift 3 m to a clear side. Side, orientation, dark double-sided heads and dimensions are scenic estimates. They convey no movement authority.
+
+The compiler estimates gantries at 48 m intervals with a 2.55 m minimum post offset from all track centrelines. It excludes the authored Helsinki approach, mapped bridges, railway tunnels, platforms and compiled station islands and decks. Wide yards and fragmented ways can have gaps. Messenger spans follow the compiled grade between supports on the same line up to 72 m apart. The sag and five intermediate droppers per span are illustrative.
