@@ -4,6 +4,8 @@ The [rail supplement](metro-kivenlahti-track.md) supplies the island edges, orie
 
 ## Finnoo / Finno
 
+The [Finnoo access plan](metro-finnoo-access.md) traces the two Meritie floors and the Finnoonsilta lifts to the shared west vestibule. The lift stop list at B still needs confirmation.
+
 [HSL, 1 October 2026](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/finnoo_865x1180_1.10.2026.pdf) and [Länsimetro](https://www.lansimetro.fi/asemat/finnoo/) put all exits at the west end. Meritie A and B share a hall with escalators and a lift to the intermediate level. The Finnoonsilta C lift bank also reaches that level. Continue by lift or escalator to the island. The operator’s August 2024 [lift bank](https://www.lansimetro.fi/wp/wp-content/uploads/2024/08/finnoo-finnoonsilta.png) and [eastward view with train](https://www.lansimetro.fi/wp/wp-content/uploads/2024/08/finnoo-asemalaituri.png) show the steel surrounds and plain east wall.
 
 [PES Architects, completed 2022](https://www.pesark.com/finnoo_and_kaitaa_metro_stations.html) identify the southern wall as the sea side. Compare the [westward view](https://www.pesark.com/assets/images/art/Finnoo-and-Kaitaa-metro-stations_08.jpg), [folded metal](https://www.pesark.com/assets/images/art/Finnoo-and-Kaitaa-metro-stations_06.jpg) and [north panels](https://www.pesark.com/assets/images/art/Finnoo-and-Kaitaa-metro-stations_07.jpg). The model uses original reed and lily patterns to suggest Leena Nio’s *Haavekuvia*. The [lift lobby](https://www.pesark.com/assets/images/art/Finnoo-and-Kaitaa-metro-stations_10.jpg) and [escalator](https://www.pesark.com/assets/images/art/Finnoo-and-Kaitaa-metro-stations_09.jpg) guide future work above the platform.
