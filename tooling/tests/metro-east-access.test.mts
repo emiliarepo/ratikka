@@ -38,6 +38,18 @@ test('unverified pack, loose source and neighboring immutable role cannot issue 
   assert.equal(eastSessionSlot({experimental:'tapiola-local-v1'} as MetroData),'session-tapiola-preview')
   assert.equal(eastSessionSlot({experimental:'tapiola-local-v1',tapiolaCabPractice:true} as MetroData),'session-tapiola-cab-practice')
 })
+test('large station meshes keep late floor and wall offsets across grid cells',()=>{
+  const root=new Group(),y=6.905000123
+  root.position.set(4600,y,-2700)
+  const deck=new Mesh(new PlaneGeometry(8,8,150,150).rotateX(-Math.PI/2))
+  const wall=new Mesh(new BoxGeometry(.1,2,4).toNonIndexed())
+  wall.position.set(3,1,2)
+  root.add(deck,wall)
+  const probe=eastMeshProbe(root)
+  assert.equal(probe.contact([4603,y,-2696.5],4603,-2696.5),y)
+  assert.equal(probe.body([4602,y,-2697],[4604,y,-2697]),true)
+  assert.equal(probe.body([4602,y,-2701],[4604,y,-2701]),false)
+})
 test('station contact keeps separate transformed floors and follows a moving door',()=>{
   const root=new Group(),door=new Group(),floor=new PlaneGeometry(4,4).rotateX(-Math.PI/2)
   const lower=new Mesh(floor),upper=new Mesh(floor.toNonIndexed())
