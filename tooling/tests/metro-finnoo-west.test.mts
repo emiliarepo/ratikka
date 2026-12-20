@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {Group,Raycaster,Texture,Vector3} from 'three'
 import {advanceWalkSupport,StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
+import {finnooWestPortals} from '../web/metro/finnoo/finnoonsilta.js'
 import {meritiePortals} from '../web/metro/finnoo/meritie.js'
 import {createFinnooWest} from '../web/metro/finnoo/west.js'
 import {pesInterior} from '../web/metro/stations/finnoo-kaitaa.js'
@@ -262,17 +263,18 @@ test('Meritie street arrivals call empty cars and enter only after the doors ope
   }
 })
 
-for(const hz of [15,60])test('Meritie plaza to hall and back at '+hz+' Hz',t=>{
+for(const hz of [15,60])test('Finnoo plazas to halls and back at '+hz+' Hz',t=>{
   const scene=createFinnooWest(station,'light')
   t.after(scene.dispose)
   scene.group.updateMatrixWorld(true)
   const {meritie:{hall:{world},A,B},contact}=scene
-  const doors=meritiePortals(scene,'15-0')
+  const doors=finnooWestPortals(scene,'15-0')
   const streets=new StreetPortals(doors,new Set([station.id]),new Set(['15-0']))
   assert.equal(streets.components.length,1)
   for(const door of doors){
-    const upper=door.label==='A',y=upper?A:B
-    const path=upper?[door.streetStart!,world(36,A,14.95),world(36,A,8.82),world(27,A,8.82)]:
+    const {C,door:[u,v]}=scene.finnoonsilta
+    const upper=door.label==='A',y=door.label==='C'?C:upper?A:B
+    const path=door.label==='C'?[door.streetStart!,scene.plan.world(u,C,v+2)]:upper?[door.streetStart!,world(36,A,14.95),world(36,A,8.82),world(27,A,8.82)]:
       [door.streetStart!,world(0,B,-3.09),world(0,B,2)]
     const [x,,z]=path[0],p={x,y,z,bearing:.7,pitch:-.1}
     const surface=new StationWalkSurface(contact,{x:0,z:0})
@@ -337,4 +339,71 @@ test('Meritie door leaves flank a clear opening and the upper deck leaves the st
   const {hall,A}=scene.meritie
   const over=new Vector3(...hall.world(42,A+1.6,10))
   assert.equal(new Raycaster(over,new Vector3(0,-1,0),0,2).intersectObject(scene.group).length,0)
+})
+
+test('Meritie canopy supports clear walkers beside each post',t=>{
+  const scene=createFinnooWest(station,'high')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {hall,posts,plaza}=scene.meritie
+  const across=new Vector3(-hall.dz,0,hall.dx)
+  for(const [u,y,v] of posts)for(const side of [-1,1]){
+    for(const h of [1.6,1.9,2.25])for(const offset of [.45,.7,1]){
+      const x=u+side*offset
+      if(plaza(x,v,y)===undefined)continue
+      const eye=new Vector3(...hall.world(x,y+h,v-.2))
+      assert.equal(new Raycaster(eye,across,0,.4).intersectObject(scene.group).length,0)
+    }
+  }
+})
+
+for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directions at '+hz+' Hz',t=>{
+  for(let i=0;i<4;i++){
+    const scene=createFinnooWest(station,'light')
+    t.after(scene.dispose)
+    const {plan:{world,low,head,cars,depth},finnoonsilta:{door,lobby,C,V,cars:street},contact}=scene
+    const {offset}=street[i],common=cars[i%2]
+    const {at,p,walk}=walker(scene,world(door[0],C,door[1]-3))
+    function activate(label:RegExp,seconds:number,y:number){
+      assert.match(contact.interaction!(at())?.label??'',label)
+      assert.ok(contact.interaction!(at(),true)?.handled)
+      for(let j=0;j<hz*seconds;j++)assert.equal(advanceWalkSupport(contact,p,1/hz),undefined)
+      assert.equal(p.y,y)
+    }
+    walk(...door)
+    walk(...lobby)
+    walk(...offset(1.7))
+    const [x,z]=offset(1)
+    assert.ok(contact.obstructed(at(),world(x,C,z)))
+    activate(/Call lift/,38,C)
+    walk(...offset(0))
+    activate(/V .*Vaihda hissiä .*Byt hiss/,38,V)
+    walk(...offset(1.7))
+    walk(...lobby)
+    walk(62,95.5)
+    walk(22.7,11.5)
+    walk(22.7,common)
+    walk(head+.6,common)
+    activate(/Call lift/,8,V)
+    walk(head-depth,common)
+    activate(/^M/,8,low)
+    walk(2,common)
+    walk(2,2.9)
+    walk(-.2,2.9)
+    walk(2,2.9)
+    walk(2,common)
+    walk(head-depth,common)
+    activate(/^V/,8,V)
+    walk(22.7,common)
+    walk(22.7,11.5)
+    walk(62,95.5)
+    walk(...lobby)
+    walk(...offset(1.7))
+    walk(...offset(0))
+    activate(/^C .*Finnobron/,38,C)
+    walk(...offset(1.7))
+    walk(...lobby)
+    walk(...door)
+    walk(door[0],door[1]-3)
+  }
 })
