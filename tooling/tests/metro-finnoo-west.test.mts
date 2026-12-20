@@ -1,3 +1,11 @@
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {Ground,hydrate,type Tile} from '../web/core/spatial.js'
+import {MetroJourney} from '../web/metro/journey.js'
+import {metroService} from '../web/metro/service.js'
+import {westernTracks} from '../web/metro/west-extension.js'
+import {archivedTrunk} from './fixtures/metro-trunk.mjs'
+import {platformModels} from './fixtures/metro-geometry.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Mesh,MeshBasicMaterial,Raycaster,Texture,Vector3} from 'three'
@@ -690,4 +698,136 @@ test('Finnoo signs face arrivals and point back to the common bank from opposite
   read(hall.world(0,B+1.6,4),hall.world(0,B+2.9,.25),/Ulos B/)
   read(long.world(-3,V+1.6,0),long.world(-.75,V+2.8,0),/Ulos A, B/)
   read(long.world(run-2,B+.7,0),long.world(run+.64,B+2.8,0),/Ulos A, B/)
+})
+
+const inner=process.env.METRO_WEST_FILE,outer=process.env.METRO_KIVENLAHTI_FILE
+const city=process.env.KIVENLAHTI_CITY
+function finnooGround(){
+  const cells=['-69_9','-69_10']
+  const ground=new Ground({cells,sea:0,materials:['ground']},{bridges:[],platforms:[]})
+  for(const key of cells){
+    const [i,k]=key.split('_').map(Number)
+    const tile:Tile=city?hydrate(JSON.parse(gunzipSync(readFileSync(city+'/tiles/'+key+'.rc')).toString())):
+      {version:1,key,i,k,x:192*i,z:192*k,factor:1,dim:194,h:new Int16Array(193**2),
+        ground:new Uint8Array(194**2),blocked:new Uint8Array(4657),edgePixels:null,props:[],plants:[],buildings:[],walls:[]}
+    assert.equal(tile.key,key)
+    ground.tiles.set(key,tile)
+  }
+  return ground
+}
+
+test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!outer},async t=>{
+  const data=await archivedTrunk()
+  const bytes=(path:string)=>Uint8Array.from(readFileSync(path)).buffer
+  Object.assign(data,await westernTracks(data,bytes(inner!),bytes(outer!)))
+  const stop=data.stations.find(s=>s.id===station.id)!
+  const service=metroService(data)
+  const island=platformModels([stop],'light',false,[stop],new Map([[station.id,[]]]))
+  t.after(island.dispose)
+  const model=createFinnooWest(stop,'light')
+  t.after(model.dispose)
+  const {plan:{world,local,low,high:V},meritie:{hall,long,A,B,run},finnoonsilta:c}=model
+  for(const hz of [15,60])for(const direction of [0,1] as const)for(const north of [true,false]){
+    await t.test([hz+' Hz',direction?'west':'east',north?'C':'B and A'].join(' '),t=>{
+      const ground=finnooGround(),room=finnooWestRoom([stop],'light',ground)
+      t.after(room.dispose)
+      assert.deepEqual(room.points.map(p=>p.label),['A','B','C'])
+      const journey=new MetroJourney(service,island.obstacles,undefined,new Map([[station.id,room.walk]]))
+      const index=(d:number)=>service.routes[d].stations.indexOf(stop)
+      journey.start({mode:'ride',direction,index:index(direction)-1,time:43200,line:'M1'})
+      const first=journey.train!.run.trip.id
+      for(let i=0;i<240*hz&&!journey.walking;i++){
+        journey.advance(1/hz,{})
+        if(journey.station===stop)journey.alight()
+      }
+      assert.ok(journey.walking&&journey.station===stop)
+      const p=journey.person,door:Point=[p.x,p.y,p.z]
+      let outside=false
+      const crossings:string[]=[]
+      function go([x,,z]:Point){
+        const n=Math.ceil(Math.hypot(x-p.x,z-p.z)*hz/1.5)
+        for(let i=n;i>0;i--){
+          const from:Point=[p.x,p.y,p.z],dx=(x-p.x)/i,dz=(z-p.z)/i
+          assert.ok((outside?ground:journey).move(p,dx,dz),JSON.stringify({from,x,z,outside}))
+          const hit=room.crossing(from,p,outside)
+          if(hit){
+            crossings.push(hit.label)
+            if(outside)journey.start({mode:'walk',direction:0,index:index(0),time:journey.clock,entrance:hit.id},
+              {person:p,velocity:{x:0,z:0}})
+            else{
+              const deck=ground.surface(p.x,p.z,p.y)
+              assert.ok(!deck.blocked&&Math.abs(deck.y-p.y)<.15)
+            }
+            outside=!outside
+          }
+          if(outside)journey.clock+=1/hz
+          else journey.advance(1/hz,{})
+        }
+      }
+      function lift(y:number){
+        assert.ok(journey.lift(true)?.handled,JSON.stringify(p))
+        for(let i=0;i<130*hz;i++){
+          journey.advance(1/hz,{})
+          if(Math.abs(p.y-y)<.00001)break
+        }
+        journey.advance(2,{})
+        assert.ok(Math.abs(p.y-y)<.00001)
+      }
+      const [u,v]=local(p.x,p.z),side=Math.sign(v)*2.95
+      go(world(u,low,side))
+      go(world(2,low,side))
+      go(world(2,low,1.45))
+      go(world(18.3,low,1.45))
+      lift(V)
+      go(world(22.5,V,1.45))
+      if(north){
+        const {offset}=c.cars[0]
+        const path:[number,number][]=[[22.7,11.5],[62,95.5],...c.rearPath(0),offset(0)]
+        for(const [a,b] of path)go(world(a,V,b))
+        lift(c.C)
+        const street=[offset(0),offset(c.depth+.6),c.lobby,c.door]
+        for(const [a,b] of street)go(world(a,c.C,b))
+        go(c.path[1])
+        for(const [a,b] of street.reverse())go(world(a,c.C,b))
+        lift(V)
+        for(const [a,b] of path.reverse())go(world(a,V,b))
+      }else{
+        const bottom=[world(22.5,V,-15),world(26,V,-24),long.world(-3,V,4.5),long.world(.97,V,4.5)]
+        bottom.forEach(go)
+        lift(B)
+        const middle=[long.world(70,B,4.5),hall.world(-6,B,11),hall.world(0,B,5)]
+        middle.forEach(go)
+        go(hall.world(0,B,-3))
+        go(hall.world(0,B,4.45))
+        go(hall.world(12.7,B,4.45))
+        lift(A)
+        const top=[hall.world(22,A,4.45),hall.world(29,A,8.82),hall.world(35,A,8.82)]
+        top.forEach(go)
+        top.slice(0,-1).reverse().forEach(go)
+        go(hall.world(12.7,A,4.45))
+        lift(B)
+        middle.reverse().forEach(go)
+        go(long.world(run-.97,B,4.5))
+        lift(V)
+        bottom.reverse().forEach(go)
+      }
+      assert.deepEqual(crossings,north?['C','C']:['B','B','A','A'])
+      go(world(22.5,V,1.45))
+      go(world(18.3,V,1.45))
+      lift(low)
+      go(world(2,low,1.45))
+      go(world(2,low,side))
+      go(world(u,low,side))
+      go(door)
+      const next=service.routes[direction].next(index(direction),journey.clock+10)
+      journey.advance(next.depart-8-journey.clock,{})
+      assert.ok(journey.board(true))
+      assert.equal(journey.train!.run.trip.id,next.trip.id)
+      journey.advance(4,{})
+      assert.equal(journey.mode,'ride')
+      assert.equal(journey.direction,direction)
+      assert.notEqual(next.trip.id,first)
+      t.diagnostic(first+' to '+next.trip.id)
+    })
+  }
 })

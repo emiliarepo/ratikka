@@ -479,7 +479,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       niitty.westHall(metro.stations,quality,city.ground)]:[]
   const westRooms=westernRide&&west==='kivenlahti'&&metro?[
     ...terrainRooms,
-    (await import('../metro/finnoo/west.js')).finnooWestRoom(metro.stations,quality),
+    (await import('../metro/finnoo/west.js')).finnooWestRoom(metro.stations,quality,localWestHall?city.ground:undefined),
     (await import('../metro/kaitaa/access.js')).kaitaaRoom(metro.stations,quality),
     (await import('../metro/soukka/access.js')).soukkaRoom(metro.stations,quality),
     (await import('../metro/espoonlahti/access.js')).espoonlahtiRoom(metro.stations,quality),
