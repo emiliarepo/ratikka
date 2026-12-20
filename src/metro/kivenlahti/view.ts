@@ -9,10 +9,10 @@ const roof=4.19,white=0xf2f1e9,stone=0xc8c3ba,black=0x252629,steel=0x82898c
 
 export function kivenlahtiView(quality:'light'|'high'){
   const group=new Group(),solid=new Batch(p=>p),glass=new Batch(p=>p)
-  const boards=signPanels<'lift'|'entry'|'exit'>((c,face,h)=>{
+  const boards=signPanels<'lift'|'entry'|'exit'|'liftExit'>((c,face,h)=>{
     if(face==='lift')liftPair(c,h,'Kivenlahti','Stensvik')
     else if(face==='entry')hallStrip(c,0,h,'Kivenlahti','Stensvik','A',{lift:true})
-    else exitBoard(c,0,h,['A','Kivenlahdentori','Stensviksplatsen'],'↑',0,1024,h,'escalator')
+    else exitBoard(c,0,h,['A','Kivenlahdentori','Stensviksplatsen'],'↑',0,1024,h,face==='liftExit'?true:'escalator')
   })
   for(const {plan,y,open} of floors){
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
@@ -49,7 +49,7 @@ export function kivenlahtiView(quality:'light'|'high'){
   for(const [x,y,side] of [[front,platform,-1],[back,hall,1]]){
     solid.box(x,y+2.45,2.5,.15,roof-2.45,7.4,stone)
     for(const [v,w] of [[-1.015,.37],[2.5,1.74],[6.015,.37]])solid.box(x,y,v,.15,2.45,w,steel)
-    boards.face([x+side*.1,y+2.6,2.5+side*3],[x+side*.1,y+2.6,2.5-side*3],.62,'lift')
+    boards.face([x+side*.1,y+2.6,2.5+side*3],[x+side*.1,y+2.6,2.5-side*3],.62,y===hall?'lift':'liftExit')
   }
   // The illuminated ceiling has an irregular black perforation pattern.
   function lights(batch:Batch,x:number,y:number,z:number,width:number,index:number){
@@ -71,7 +71,7 @@ export function kivenlahtiView(quality:'light'|'high'){
   solid.box(0,platform,-1.65,.12,roof,.9,stone)
   solid.box(0,platform+2.74,-.85,.18,.83,13.95,black)
   boards.face([-.1,platform+2.8,-7.77],[-.1,platform+2.8,-2.23],.7,'exit')
-  boards.face([-.1,platform+2.8,-1.1],[-.1,platform+2.8,6.1],.7,'lift')
+  boards.face([-.1,platform+2.8,-1.1],[-.1,platform+2.8,6.1],.7,'liftExit')
   boards.face([31.7,middle+2.8,2],[37.3,middle+2.8,2],.64,'exit')
   boards.face([37.3,hall+2.8,30],[31.7,hall+2.8,30],.64,'entry')
   const stairs=banks.map(({u,v,y,run,rise,turn})=>{
