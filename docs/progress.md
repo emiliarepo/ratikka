@@ -585,3 +585,7 @@ Eight Matinkylä checks passed with matin-fixed21. The grass and trees near the 
 Connected the Niitty mall to the local M1 journey. The [A/C replay](metro-niittykumpu-access.md#walk-the-local-ac-link) passed at 15 and 60 Hz input steps in Chromium on Apple M1 Max Metal. Both runs left a westbound train, crossed A and C into Explore and back, used all four lift cars and all three escalator banks, then boarded eastbound. The return walk uses the crossway in front of the escalator screen.
 
 The shared stage applies the fitted openings and trim, pavement and sea cuts, and clips the island ceiling around the turn, shafts and banks. B stays closed pending an underpass grade. The mall still has generic exterior finishes. Landing heights and reverse cab clearances need independent checks. No bake or public activation.
+
+### Expanded tram acceptance
+
+On matin-fixed21, [Line 6](line-6-review.md) served all 176 calls but left two road users blocked on Saturday inbound at both rates. [Line 9](line-9-review.md) passed 216 calls and four connector checks. Both retain Beta status pending the remaining checks.
