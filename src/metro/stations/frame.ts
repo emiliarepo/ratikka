@@ -93,14 +93,18 @@ interface Enclosure {
 
 const pendingPaint=new WeakMap<Texture,()=>void>()
 
-function firstDraw(map:Texture){
+function paintPending(map:Texture){
+  const paint=pendingPaint.get(map)
+  if(!paint)return
+  paint()
+  map.needsUpdate=true
+  pendingPaint.delete(map)
+}
+
+function firstDraw(map?:Texture,reflection?:Texture){
   return function(this:Mesh){
-    const paint=pendingPaint.get(map)
-    if(paint){
-      paint()
-      map.needsUpdate=true
-      pendingPaint.delete(map)
-    }
+    if(map)paintPending(map)
+    if(reflection)paintPending(reflection)
     this.onBeforeRender=Mesh.prototype.onBeforeRender
   }
 }
@@ -150,7 +154,7 @@ export class Batch {
     }
     if(y!==this.enclosure?.floor)this.quad(a,c,d,e,color,[.36,.36,.36,.36])
   }
-  finish(group:Group,opacity=1){
+  finish(group:Group,opacity=1,reflection?:Texture){
     const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,
       transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
     if(this.polished)material.userData.platformFloor=true
@@ -166,7 +170,9 @@ export class Batch {
     }
     if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
     const mesh=new Mesh(geometry,material)
-    if(this.map&&pendingPaint.has(this.map))mesh.onBeforeRender=firstDraw(this.map)
+    if((this.map&&pendingPaint.has(this.map))||(reflection&&pendingPaint.has(reflection))){
+      mesh.onBeforeRender=firstDraw(this.map,reflection)
+    }
     group.add(mesh)
     return ()=>{geometry.dispose();material.dispose()}
   }

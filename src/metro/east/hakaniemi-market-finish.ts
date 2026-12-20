@@ -1,6 +1,6 @@
 import type {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint,terrazzo} from '../stations/finishes.js'
+import {batchArtwork,paint,terrazzo} from '../stations/finishes.js'
 import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import type {concourseSigns} from '../access/concourse-signs.js'
 
@@ -387,7 +387,7 @@ export function marketEntrances(q:Batch,{glass}:Finishes,signs:ReturnType<typeof
 export function marketBoards(group:Group,q:Batch,y:number,dY:number,eY:number){
   const labels=['D','E','lift','shops','work','notice','cafe','kiosk','street-D','street-E','to-D','to-E','escape'] as const
   type Label=typeof labels[number]
-  const atlas=typeof document==='undefined'?undefined:paint(1024,144*labels.length,c=>{
+  const atlas=typeof document==='undefined'?undefined:batchArtwork(1024,144*labels.length,c=>{
     labels.forEach((s,i)=>{
       const t=144*(labels.length-i-1)
       if(s==='escape')signSymbol(c,'escapeUp',0,t,1024,144)

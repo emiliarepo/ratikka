@@ -24,8 +24,8 @@ export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>voi
   return stationTexture(canvas)
 }
 
-// Only for static maps sampled exclusively by Batch meshes. Canvas compositing
-// and shader uniforms can read a texture before its own mesh is visible.
+// Every consumer must register the texture with Batch, including reflected
+// signs. Maps used to composite another canvas must still paint eagerly.
 export function batchArtwork(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
   if(typeof matchMedia!=='function'||!matchMedia('(pointer:coarse)').matches)return paint(w,h,draw)
   const canvas=document.createElement('canvas'),map=stationTexture(canvas)
@@ -115,7 +115,7 @@ const termini=[
 ] as const
 
 export function polished(batch:Batch,group:Group,axis:readonly number[],body:string,opacity=1,reflection?:Texture){
-  const dispose=batch.finish(group,opacity),mesh=group.children.at(-1)
+  const dispose=batch.finish(group,opacity,reflection),mesh=group.children.at(-1)
   if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial&&mesh.material.map){
     mesh.material.customProgramCacheKey=()=>body
     mesh.material.onBeforeCompile=shader=>{

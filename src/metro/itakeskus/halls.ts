@@ -1,7 +1,7 @@
 import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {stationName,metroRed,exitBoard,signSymbol} from '../stations/wayfinding.js'
-import {paint,terrazzo} from '../stations/finishes.js'
+import {batchArtwork,paint,terrazzo} from '../stations/finishes.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {createLiftCar} from '../access/lift-car.js'
 import {passage,section,inPassage,passageFloor,passageCarry,passageEscalators} from '../access/passage.js'
@@ -861,7 +861,7 @@ function wayfinding(group:Group){
 }
 
 function printHall(group:Group){
-  const map=paint(1024,1536,c=>{
+  const map=batchArtwork(1024,1536,c=>{
     for(const [i,west] of [false,true].entries()){
       const y=i*196
       c.fillStyle=metroRed;c.fillRect(0,y,1024,98)
@@ -942,7 +942,7 @@ export function tallinnanaukioSign(c:CanvasRenderingContext2D,h:number,face:'C'|
 
 function drawSigns(group:Group){
   const rows=11,h=144
-  const map=paint(1024,rows*h,a=>{
+  const map=batchArtwork(1024,rows*h,a=>{
     tallinnanaukioSign(a,h,'vestibule')
     a.save();a.translate(0,h*6)
     tallinnanaukioSign(a,h,'C')

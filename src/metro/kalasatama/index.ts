@@ -1,5 +1,5 @@
 import {exitBoard,platformStrip,signSymbol,stationName} from '../stations/wayfinding.js'
-import {paint,terrazzo} from '../stations/finishes.js'
+import {batchArtwork,terrazzo} from '../stations/finishes.js'
 import {rediLight} from '../east/platforms.js'
 import {Group,Vector3,type Object3D,type Scene} from 'three'
 import {Batch,type Point,type Obstacle} from '../stations/frame.js'
@@ -263,7 +263,7 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
   group.updateMatrixWorld()
   const world=(x:number,z:number)=>group.localToWorld(new Vector3(x,13.3,z))
   function sheet(w:number,h:number,draw:(c:Canvas)=>void){
-    return typeof document==='undefined'?undefined:paint(w,h,draw)
+    return typeof document==='undefined'?undefined:batchArtwork(w,h,draw)
   }
   const floor=sheet(800,1000,paving),atlas=sheet(1024,128*rows.length,c=>signs(c,extended))
   const grid=extended?sheet(512,512,lattice):undefined,stone=extended?sheet(512,512,ballast):undefined

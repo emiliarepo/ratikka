@@ -1,6 +1,6 @@
 import {Texture} from 'three'
 import {islandLobby} from './layout.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork} from '../stations/finishes.js'
 import type {Batch,Point} from '../stations/frame.js'
 import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
 
@@ -10,7 +10,7 @@ const east=['E–I','Itätuulenkuja · Helmakuja','Laiturit / Plattformar 10–1
 const rowHeight=192,panelHeight=1408,total=rows.length*rowHeight+panelHeight
 export function printSigns(){
   if(typeof document==='undefined')return new Texture()
-  return paint(1024,total,c=>{
+  return batchArtwork(1024,total,c=>{
     const rect=(x:number,y:number,w:number,h:number,tint:string)=>{c.fillStyle=tint;c.fillRect(x,y,w,h)}
     const text=(s:string,x:number,y:number,h:number,w:number,tint='#ffffff')=>{
       c.textBaseline='middle';c.textAlign='left';c.fillStyle=tint
