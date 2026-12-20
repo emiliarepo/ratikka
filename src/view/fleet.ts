@@ -1,3 +1,5 @@
+import {runningTrain} from '../lahijuna/service.js'
+import * as sm5 from '../lahijuna/interior.js'
 import {createX34} from '../x34/index.js'
 import {interiorCamera as shortCamera} from '../x34/camera.js'
 import {aisle as shortAisle} from '../x34/interior.js'
@@ -43,6 +45,13 @@ export {loadOperatorMark}
 const q=new T.Quaternion(),tmp=new T.Vector3()
 const otherRotation=new T.Quaternion()
 export function aisleCamera(eye:T.Camera,tram:Car,p:Rider){
+  if(tram.stock==='sm5'){
+    const i=sm5.sectionAt(p.z),body=tram.sections[i].group
+    body.localToWorld(eye.position.set(p.x,sm5.floorAt(p.z)+1.62,p.z-sm5.centres[i]))
+    eye.rotation.set(p.pitch,-p.bearing,0,'YXZ')
+    eye.quaternion.premultiply(body.getWorldQuaternion(q))
+    return
+  }
   if(tram.stock==='x34')return shortCamera(eye,tram,p)
   if(tram.stock==='sparakoff')return restaurantCamera(eye,tram,p)
   if(tram.stock==='valmet')return interiorCamera(eye,tram,p)
@@ -64,7 +73,7 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
   const destination=route.destination
   if(stock==='valmet'&&(!kit||!valmetLine(route.line)))throw Error('Valmet needs a prepared loop service')
   const service={line:route.line,destination,number,detail}
-  const tram=stock==='x34'?createX34(service):
+  const tram=stock==='sm5'?runningTrain(service):stock==='x34'?createX34(service):
     stock==='sparakoff'?restaurantCar({detail,destination}):
     stock==='valmet'&&kit?kit.createValmet(service):
     createTram({line:route.line,destination,fleetNumber:number,detail})
@@ -85,7 +94,7 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
       doorSide:state.flip?-state.doorSide:state.doorSide,line:shown.line,destination:shown.destination,time:ctx.time,
       weather:ctx.weather,clock:ctx.clock,limit:route.pose(s).limit,
       wireHeight:ctx.contactHeight?.(contact)??5.5,
-      nextStop:next.name,distance:Math.abs(next.s-s)})
+      nextStop:next.name,nextStopSV:next.name_sv,distance:Math.abs(next.s-s)})
     tram.group.updateMatrixWorld()
     return sections
   }
@@ -122,7 +131,7 @@ export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=fal
   if(turn&&cab)eye.position.z*=-1
   car.localToWorld(eye.position)
   const yaw=(view==='aisle'?Math.PI:position.yaw)+(turn&&cab?Math.PI:0)
-  const pitch=view==='aisle'?-.09:cab?-.087:-.055
+  const pitch=view==='aisle'?-.09:cab?(tram.stock==='sm5'?-.187:-.087):-.055
   eye.rotation.set(pitch+look.pitch-lift*1.35,yaw+look.yaw,0,'YXZ')
   eye.quaternion.premultiply(car.getWorldQuaternion(q))
 }
@@ -151,7 +160,7 @@ export class Fleet{
     this.group.add(this.carriages.group)
   }
   setRoute(key:string,number=638,stock:Stock='x54'){
-    if(this.current?.stock===stock&&this.player.fleetNumber===number&&fleetFor(this.player.route.line)===fleetFor(this.routes[key].line)){
+    if(this.current?.stock===stock&&this.player.fleetNumber===number&&(stock!=='sm5'||this.player.route.key===key)&&fleetFor(this.player.route.line)===fleetFor(this.routes[key].line)){
       this.player.setRoute(this.routes[key])
       return
     }
@@ -181,7 +190,7 @@ export class Fleet{
   }
 
   warm(route:Route,stock:Stock='x54',count=2){
-    if(stock==='valmet'||stock==='sparakoff')return
+    if(stock==='valmet'||stock==='sparakoff'||stock==='sm5')return
     const stocks:Stock[]=fleetFor(route.line)==='city'?['x54','x34']:[stock]
     for(const s of stocks){
       const key='low/'+s+'/'+fleetFor(route.line)
@@ -199,6 +208,7 @@ export class Fleet{
   update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false,deferSpawn=false){
     const inCar=!game.metroSurfaceActive&&(game.mode==='drive'||game.mode==='ride'||game.mode==='menu')
     this.player.group.visible=inCar
+    if(this.player.livery==='sm5')this.player.inside(inCar&&['cab','saloon','aisle'].includes(game.view))
     this.passengers.length=0
     if(inCar){
       if(!posed)this.player.pose(game.train.s,game.train,ctx,game.mode==='ride'?game.ride?.run:null)
@@ -226,7 +236,7 @@ export class Fleet{
       if(forward&&!mirror&&dist>30*30&&dx*forward.x+dz*forward.z< -26)continue
       // Only the specific duty we just left owns the player's car.
       // Other cars on the same platform need independent articulated bodies.
-      if((entry.stock==='x34'||entry.stock==='valmet'||entry.stock==='sparakoff')&&game.ownsParkedCar(entry)){
+      if((entry.stock==='sm5'||entry.stock==='x34'||entry.stock==='valmet'||entry.stock==='sparakoff')&&game.ownsParkedCar(entry)){
         const train=this.player
         train.setRoute(route)
         train.group.visible=true
@@ -237,7 +247,7 @@ export class Fleet{
       }
       const detail=dist<100*100&&(game.mode==='walk'||game.metroSurfaceActive)?'high':'low'
       const stock=entry.stock??'x54'
-      const key=detail==='high'?detail+'/'+stock+'/'+fleetFor(route.line)+'/'+numberFor(entry):detail+'/'+stock+'/'+fleetFor(route.line)
+      const key=stock==='sm5'?detail+'/sm5/'+route.key+'/'+numberFor(entry):detail==='high'?detail+'/'+stock+'/'+fleetFor(route.line)+'/'+numberFor(entry):detail+'/'+stock+'/'+fleetFor(route.line)
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
       let train=cars.find(c=>c.uid===entry.uid&&!using.has(c))||cars.find(c=>!using.has(c))

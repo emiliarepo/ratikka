@@ -6,6 +6,7 @@ export interface Direction {
   line: string
   destination: string
   ride: boolean
+  vehicle?: 'sm5'
   alias?: string
   stops: readonly {code:string, name:string, name_sv?:string}[]
 }
@@ -15,6 +16,11 @@ export function playableLines(directions:readonly Direction[]):string[]{
 }
 
 export function reverse<T extends Direction>(directions:readonly T[],current:T):T|undefined {
+  if(current.vehicle==='sm5'){
+    const other=current.line==='I'?'P':'I'
+    return directions.find(d=>d.vehicle==='sm5'&&d.line===other&&d.ride===current.ride&&
+      d.stops[0].name===current.destination&&d.destination===current.stops[0].name)
+  }
   return directions.find(d=>d.line===current.line&&d.key!==current.key&&d.ride===current.ride)
 }
 
@@ -40,8 +46,9 @@ export function lineRows<T extends Direction>(directions:readonly T[],current:T|
   const grouped=new Map<string,T>()
   for(const d of directions){
     if(query&&!matches(d,query))continue
-    const saved=grouped.get(d.line)
-    if(!saved||d.ride&&!saved.ride||d.key===current?.key&&saved.ride===d.ride)grouped.set(d.line,d)
+    const key=d.vehicle==='sm5'?d.key:d.line
+    const saved=grouped.get(key)
+    if(!saved||d.ride&&!saved.ride||d.key===current?.key&&saved.ride===d.ride)grouped.set(key,d)
   }
   return [...grouped.values()]
 }

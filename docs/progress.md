@@ -903,3 +903,55 @@ The [Saturday queue, platform and directory checks](line-9-review.md#line-9-leav
 passed on geometry20. The corridor scanner now includes Pasilansilta
 when checking rail support and platform exits. Hakamäentie footway
 repairs still need a full city check.
+
+### Local Ring Rail journeys and Ilmala shelters
+
+The local Helsinki–Pasila overlay now uses the shared selector, departure
+clock, driving and riding sessions, four articulated bodies, moving doors,
+platform transfers and saves. All four train starts and both directions
+of line 12 passed [the WebGL departure check](../qa/ring_rail.py).
+The owner asked for closer Sm5 modelling, particularly the driving desk
+and saloon. Compare both cabs and passenger spaces against photographs.
+
+Rebuilt the Sm5 desk from the two [Leppävaara cab views](lahijuna.md#sm5-driving-desk).
+The client identified all seven mouse targets. Clicking the doors twice
+opened and closed them. Dragging the right controller moved the train.
+
+The [Sm5 passenger interior](lahijuna.md#passenger-layout) now has offset
+2+3 seating, raised floors with three steps, luggage racks, glazed
+partitions, handrails, a curved WC enclosure and working next-stop signs.
+Inspected the low deck, steps, accessible bay, windows and cab partition
+in WebGL. The 81 session, interior and clearance tests include walking the
+length of the train at 15 and 60 Hz and approaching all 12 door openings.
+
+The [optional local extension](lahijuna.md#local-extension-via-pasila)
+adds Ilmala and Käpylä. I and P use independent platform slots at shared
+station codes. The 08:06 I reached Käpylä at 08:13 in the chart after
+removing a false 22-second wait for the other track. Three compiler and
+six focused client tests passed. WebGL checks covered the four origins
+and restored all eight intermediate and final calls. All six door
+landings per visit were on platforms. The street connections, terrain
+cuts and overhead structures remain unresolved. No public release.
+
+The line directory lists all four local Sm5 journeys. Reversing an I
+journey selects P on the same arm and vice versa. Search for Sm5 in
+Drive, choose Helsinki to Käpylä and reverse to start from Käpylä.
+The shared client passed this menu check and 72 door landings across
+12 calls. The seat picker now places all 202 seats in the same banks
+as the model. The two-seat rows leave room for the accessible bay.
+
+The Sm5 vestibules now have working passenger information screens,
+ceiling indicators that alternate the Finnish and Swedish stop names,
+and modelled ticket readers. Check the aisle before Pasila. The screen
+should show Pasila and Böle together, and the sign above switches every
+four game seconds. The reader and accessible WC are scenery. The
+instrument and screen layouts use original drawings based on the
+[Sm5 references](sources.md). Local client only.
+
+Ilmala's two platform halves now share the canopy and keep both stair
+openings. In the local north build, walk southeast beside track 3
+and return along track 4. Check for clear doorways, solid columns
+and benches, and no warning stripe along the island centre. Inspected
+both ways in WebGL. The two stair openings still lack landings,
+handrails and through access, and the adjacent road deck and terrain
+need work. The platform wait prompt now identifies a train.

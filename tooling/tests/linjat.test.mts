@@ -62,3 +62,16 @@ test('Beta belongs to a playable expansion and its weekend pattern only',()=>{
   }
   for(const line of ['2','3','5','5T','6','7','8','9','11','12','13','H','N','15'])assert.equal(isBeta({line,ride:true}),false)
 })
+
+test('both Ring Rail arms stay visible and reversing returns to the departure station',()=>{
+  const train=(key:string,from:string,destination:string):Direction=>({
+    key,line:key[0],ride:true,destination,vehicle:'sm5',
+    stops:[{code:'a',name:from},{code:'b',name:'Pasila'},{code:'c',name:destination}]
+  })
+  const trains=[train('I-0','Helsinki','Käpylä'),train('I-1','Ilmala','Helsinki'),
+    train('P-0','Helsinki','Ilmala'),train('P-1','Käpylä','Helsinki')]
+  assert.deepEqual(lineRows(trains,null),trains)
+  assert.equal(reverse(trains,trains[0]),trains[3])
+  assert.equal(reverse(trains,trains[2]),trains[1])
+  assert.deepEqual(lineRows(trains,null,'Kapyla'),[trains[0],trains[3]])
+})
