@@ -8,6 +8,7 @@ import {buildingKit} from '../web/view/buildings.js'
 import {fitMatinkylaWestTile,matinkylaWestTerrainCut,westTerrainRects} from '../web/metro/matinkyla/west-openings.js'
 import {PassageWalk} from '../web/metro/passage/walk.js'
 import {westDoors,westPassage,westRoute,westWorld,westPlan} from '../web/metro/matinkyla/west.js'
+import {westHall} from '../web/metro/matinkyla/room.js'
 import {createMatinkylaWest} from '../web/metro/matinkyla/west-view.js'
 
 const city=process.env.MATINKYLA_CITY
@@ -144,4 +145,33 @@ test('Matinkylä packed hotel and frontage keep the jambs, corner and upper wall
     const [x,,z]=westWorld([u,0,v])
     assert.ok(ground.surface(x,z).blocked)
   }
+})
+
+test('Matinkylä mapped room keeps the two thresholds, dividers and lift doors physical',()=>{
+  const shell={...station,entrances:[]}
+  const room=westHall([shell],'light')
+  const {contact}=room.walk
+  try{
+    assert.deepEqual(shell.entrances,westDoors.map(d=>d.entrance))
+    for(const {point:p,entrance} of westDoors){
+      const dx=Math.sin(p.bearing)*.1,dz=-Math.cos(p.bearing)*.1
+      const outside={x:p.x+dx,y:p.y,z:p.z+dz}
+      const inside={x:p.x-dx,y:p.y,z:p.z-dz}
+      assert.equal(room.crossing([inside.x,p.y,inside.z],outside,false),entrance)
+      assert.equal(room.crossing([outside.x,p.y,outside.z],inside,true),entrance)
+      assert.equal(room.crossing([inside.x,p.y,inside.z],outside,true),undefined)
+      assert.equal(room.crossing([inside.x,p.y-1,inside.z],{...outside,y:p.y-1},false),undefined)
+    }
+    const at=westWorld([6.16,-20,-3.04])
+    const [x,,z]=westWorld([6.2,-20,-3.94])
+    assert.equal(contact.floor(at,x,z),undefined)
+    const landing=westWorld([106,8.6,19]),cab=westWorld([103.96,8.6,19])
+    assert.equal(contact.floor(landing,cab[0],cab[2]),undefined)
+    assert.equal(contact.interaction!(landing,true)?.handled,true)
+    contact.advanceSupport!(landing,10)
+    assert.equal(contact.floor(landing,cab[0],cab[2]),8.6)
+    assert.equal(contact.interaction!(cab,true)?.handled,true)
+    contact.advanceSupport!(cab,.6)
+    assert.equal(contact.obstructed(westWorld([105,8.6,19]),westWorld([105.2,8.6,19])),true)
+  }finally{room.dispose()}
 })
