@@ -65,6 +65,12 @@ const mappedRevisions={
   '1000109':'herttoniemi-halls-1',
   '1000110':'siilitie-halls-1',
   '1000111':'itakeskus-halls-1',
+  '1000112':'myllypuro-1',
+  '1000113':'kontula-1',
+  '1000114':'mellunmaki-1',
+  '1000115':'puotila-1',
+  '1000116':'rastila-1',
+  '1000117':'vuosaari-1',
   [centralBankStation]:'central-bank-hall-1',
   '1000119':'koivusaari-street-hall-1',
   '1000118':'lauttasaari-street-halls-1',
@@ -395,7 +401,7 @@ export class MetroJourney {
     this.opening=true
   }
   save():MetroSave|null{
-    if(this.physicallyBoardedDoor&&(!this.service.throughService||!this.mappedWalk))return null
+    if(this.physicallyBoardedDoor&&(!this.service.throughService||!this.mappedWalk&&!this.service.easternBranch))return null
     const {x,y,z}=this.person,at:Point=[x,y,z],contact=this.walking?this.mappedWalk?.contact:undefined
     if(this.transit||this.access||contact?.canSave?.(at)===false)return null
     const mapped=this.walking&&(this.mappedDeckOffset>.025||contact?.ownsFloor?.(at))?this.mappedWalk:undefined
@@ -463,7 +469,7 @@ export class MetroJourney {
     const route=this.service.routes[save.direction]
     const turn=restoredTurn(save,this.service,dispatch.changes)
     const t=save.train&&(turn?save.train:locateTrain(save.train,save.station,route))
-    if(!turn&&(t?.door!==undefined||t?.rider)&&!this.mappedWalks.has(save.station))return false
+    if(!turn&&!this.service.easternBranch&&(t?.door!==undefined||t?.rider)&&!this.mappedWalks.has(save.station))return false
     const run=t&&route.runs.find(r=>r.id===t.runId)
     if(save.train&&(!run||!t))return false
     if((verifyRideTimetable||t?.door!==undefined)&&save.mode==='ride'&&run&&t&&!rideTimetableMatches(route,run,t,save.time,dispatch.changes))

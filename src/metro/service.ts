@@ -327,7 +327,7 @@ function service(data:MetroData,eastCabPractice:boolean){
   const mixed=!!data.releaseWorld&&!eastCabPractice&&!data.tapiolaCabPractice
   const routes=data.directions.map(d=>line(data,d,mixed))
   const tapiolaCabPractice=data.tapiolaCabPractice===true
-  return {stations:data.stations,routes,tapiolaCabPractice,eastCabPractice,serviceDate,
+  return {stations:data.stations,routes,easternBranch:data.easternBranch,tapiolaCabPractice,eastCabPractice,serviceDate,
     throughService:!!data.releaseWorld&&!eastCabPractice,
     tapiola:!eastCabPractice&&!tapiolaCabPractice&&data.tapiolaPocket?tapiolaService(data.tapiolaPocket,routes,flight,week):undefined}
 }

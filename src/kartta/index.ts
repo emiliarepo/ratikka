@@ -76,7 +76,9 @@ export function metroLayer(data:MetroData,points:readonly Approach[],contains:(x
   })
   const services=tracks.flatMap((track,i)=>{
     const d=data.directions[i]
-    return [...new Set(d.trips.map(t=>t.line))].sort().map(line=>{
+    const lines=[...new Set(d.trips.map(t=>t.line))].sort()
+    // Local corridors can have one-way relief trips. The picker needs a return direction.
+    return lines.filter(line=>!data.easternBranch||data.directions.every(dir=>dir.trips.some(t=>t.line===line))).map(line=>{
       // Westbound services terminating at Tapiola have no western boarding calls.
       const last=d.id===1?Math.max(...d.trips.filter(t=>t.line===line).map(t=>t.departures.length)):track.stops.length
       const stops=track.stops.slice(0,last)

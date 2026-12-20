@@ -46,6 +46,7 @@ export interface MetroDirection extends Direction {
   stops:MetroStop[]
 }
 export interface MetroData {
+  easternBranch?:'vuosaari'|'mellunmaki'
   experimental?:typeof tapiolaPreview|typeof eastServicePreview
   eastProvenance?:{baseSha:string;citySha:string;railStudySha:string;branchReceiptSha:string;
     portalSha:string;deckSha:string;hertsiApertureOnly:string;worldQualificationPending:true;notDeployable:true}

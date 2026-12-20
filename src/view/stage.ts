@@ -254,7 +254,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const matinkyla=localWestHall?await import('../metro/matinkyla/room.js'):undefined
   const niitty=localWestHall?await import('../metro/niittykumpu/room.js'):undefined
   const westCut=localWestHall?.urheiluCut
-  const restrictedNativeMetro=!!publicStreet
+  const east=qaFlags.get('east')
+  const branch=admission.mode==='qa'&&!west&&exactManifest&&(east==='vuosaari'||east==='mellunmaki')?east:undefined
+  const restrictedNativeMetro=!!publicStreet&&!branch
   const local=!restrictedNativeMetro&&admission.mode==='qa'
   const artwork={vuorikatuCover:!!vuorikatuLegacyCover(paths.kaisa)}
   const surfaceKeys=new Set(Object.keys(routes))
@@ -285,8 +287,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     metro.stations=kuloLayout.stations
     metro.directions=kuloLayout.directions
   }
-  if(!localCorridor&&local&&metro&&continuous.size&&(makeStreetPortals||kulosaariNative)){
-    const candidates=[...(makeStreetPortals?.(quality,metro.stations,artwork)??[]),...(kulosaariNative?[kulosaariNative]:[])]
+  const eastern=branch&&metro
+    ?await (await import('../metro/east-extension.js')).prepareEast(metro,branch,meta):undefined
+  const eastScenery=eastern?.scenery
+  if(eastern?.ground)Object.assign(meta,eastern.ground.meta)
+  for(const id of eastScenery?.walks.keys()??[])continuous.add(id)
+  if(!localCorridor&&local&&metro&&continuous.size&&(makeStreetPortals||kulosaariNative||eastScenery)){
+    const candidates=[...(eastScenery?.doors??[]),...(makeStreetPortals?.(quality,metro.stations,artwork)??[]),...(kulosaariNative?[kulosaariNative]:[])]
     if(candidates.length)portals=new StreetPortals(candidates,continuous,surfaceKeys)
   }else if(!localCorridor&&admission.mode==='public'&&metro&&continuous.size&&publicStreet){
     let candidates:readonly StreetPortal[]=[]
@@ -409,7 +416,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const nearTerrain=hShaft||streetTerrain.length?(x:number,z:number,size:number)=>
     (siiliTerrain?.(x,z,size)??'')+streetTerrain.map(d=>d.nearTerrainFragment?.(x,z,size)??'').join('')+
     (hShaft?hShaftTerrainFragment(x,z,size):''):siiliTerrain
-  const city=new CityView(scene,meta,paths,horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
+  const tileBytes=localCorridor
+    ?(key:string)=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)
+    :preparedStreet||sourceHertsi?(key:string)=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key):undefined
+  const city=new CityView(scene,meta,paths,eastern?.horizon??horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
     metro,westCut||portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
       (market?.terrainCut(x,z,size)??'')+(keilaCut?.(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):'')+(fFit?keilaFTerrainCut(x,z,size):'')+(aaltoA?aaltoATerrainCut(x,z,size):'')+(bTerrain?.(x,z,size)??'')+(southCut?.(x,z,size)??''):undefined,
     localWestHall&&niitty?[localWestHall.shell,...niitty.underpassShells]:portals?[...new Set(doors.flatMap(d=>d.replaces??[]))]:undefined,
@@ -431,7 +441,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     nativeKalaFit||(qaFlags.has('kalasatama-south-lift')&&kalaDoors.some(d=>d.contact.advanceSupport)),
     itisBallast,
     !!exactManifest&&localItisPlatformPlantPreview(cityRevision,eastAccess(metro)?.pack,location.hostname,location.search),
-    !!kulosaariNative,localCorridor?(key=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)):(preparedStreet||sourceHertsi)?(key=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key)):undefined,!!stagedH,
+    !!kulosaariNative,eastern?.ground?(key=>eastern.ground.scopedTileBytes(key)??tileBytes?.(key)):tileBytes,!!stagedH,
     nativeKalaFit&&expandedKalaFit(kalaDoors))
   localCorridor?.hertsi.mount(city.layers.landmarks)
   sourceHertsi?.mount(city.layers.landmarks,city.replacements)
@@ -473,6 +483,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       metro=await archivedTrunk()
     }else if(!metro||!exactManifest)throw Error('Western service needs the verified trunk')
     Object.assign(metro,await westernTracks(metro,inner,outer))
+  }
+  // The archived scenery above still uses the original Itäkeskus chainages.
+  if(eastern&&metro){
+    Object.assign(metro,eastern.tracks)
+    scene.add(eastern.scenery.group)
   }
   const terrainRooms=localWestHall&&matinkyla&&niitty&&metro?
     [localWestHall.registeredWestHall(metro.stations,quality,city.ground),matinkyla.matinkylaRoom(metro.stations,quality),
@@ -876,7 +891,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     localKalaContinue(cityRevision,location.hostname,location.search)
   const lauttisContinuePilot=!!exactManifest&&!nativeRoomCheckpointQuarantine&&!itisDPilot&&!itisAPilot&&!itisBPilot&&!itisCPilot&&!siiliAPilot&&!siiliBPilot&&
     localLauttisMallContinue(cityRevision,location.hostname,location.search)
-  return {westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,metroUnavailable,restrictedNativeMetro,nativeRoomFailures,
+  return {eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro,metroUnavailable,restrictedNativeMetro,nativeRoomFailures,
     hakaniemiNativeDepth,kamppiEastNativeDepth,universityDepthOwner,itisAPilot,itisBPilot,itisCPilot,itisDPilot,itisWestSharedPilot,siiliJointPilot,siiliAPilot,siiliBPilot,
     kalaContinuePilot,lauttisContinuePilot,lauttisJointPilot,nativeRoomCheckpointQuarantine,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,localCorridor,sourceTapiolaHDoor,sourceEast,metroApproaches:localCorridor?paths.metrosilta:undefined,keilaFStation:fFit?fStation:undefined,surface,fleet,life,marine,hetki,signals,track,layers,forward,

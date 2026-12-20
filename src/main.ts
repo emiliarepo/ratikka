@@ -149,7 +149,7 @@ export class Player{
     document.addEventListener('pointerdown',unlock,true)
     document.addEventListener('keydown',unlock,true)
     document.addEventListener('click',unlock,true)
-    const product=releasedEast(stage.metro),slot=nativeEastPilotSlot(stage)??journeySlot(stage.metro)
+    const product=!stage.metro?.easternBranch&&releasedEast(stage.metro),slot=nativeEastPilotSlot(stage)??journeySlot(stage.metro)
     const regular=(v:unknown)=>isSessionSave(v,stage.routes)?v:stage.metro&&isMetroSaveLike(v)&&(!v.itisA||stage.itisAPilot)&&(!v.siiliA||stage.siiliAPilot)&&(!v.kalaA||stage.kalaContinuePilot)&&(!v.lauttis||stage.lauttisContinuePilot)?v:null
     const checkpoint=this.nativeRoomStorage=isolateNativeRoomCheckpointStorage(stage.nativeRoomCheckpointQuarantine,getItem,putItem,
       stage.itisDPilot?itisDSlot:undefined)
@@ -166,6 +166,8 @@ export class Player{
       this.saved=regular(checkpoint.read(kalaContinueSlot))
     }else if(stage.lauttisContinuePilot){
       this.saved=regular(checkpoint.read(lauttisContinueSlot))
+    }else if(stage.metro?.easternBranch){
+      this.saved=regular(checkpoint.read(slot))
     }else if(stage.metroNetwork){
       this.saved=regular(checkpoint.read(slot))??regular(ordinary)??readCabCheckpoint(checkpoint.read(eastCabPracticeSlot))
     }else if(product){

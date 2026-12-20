@@ -197,9 +197,10 @@ export class MetroClient {
   private readonly hud=get('underground')
   constructor(private readonly app:Player,readonly data:MetroData){
     const atlas=eastAccess(data)
-    this.separateCabPractice=releasedEast(data)&&!app.stage.metroNetwork&&data.stations[0].id===tapiolaId
+    this.separateCabPractice=!data.easternBranch&&releasedEast(data)&&!app.stage.metroNetwork&&data.stations[0].id===tapiolaId
     this.defaultService=!this.separateCabPractice&&legacyEastCabPreview(data)?this.cabService():metroService(data)
-    const old=data.stations.filter(s=>!(atlas&&eastStation(s.id))&&!app.stage.westRooms.some(room=>room.station===s.id))
+    const old=data.stations.filter(s=>!(atlas&&eastStation(s.id))&&!app.stage.eastScenery?.walks.has(s.id)&&
+      !app.stage.westRooms.some(room=>room.station===s.id))
     this.fitKeilaA=localKeilaAApproach(location)&&data.releaseWorld?.manifestSha256===keilaATestedCity&&keilaAFits(data.stations)
     this.fitAaltoA=localAaltoAApproach(location)&&data.releaseWorld?.manifestSha256===aaltoATestedCity&&aaltoAFits(data.stations)
     const portals=app.stage.streetAccess?.portals
@@ -895,7 +896,7 @@ export class MetroClient {
     a.score.scene(false)
     this.world??=underground(this.data,service,a.settings,ctx,this.caption,Math.floor(Math.random()*0x1000000),stage)
     const j=this.world.journey
-    if(!j.restore(save,this.separateCabPractice)){if(fresh)this.end();return false}
+    if(!j.restore(save,this.separateCabPractice||!!this.data.easternBranch)){if(fresh)this.end();return false}
     if(east){
       const {snap}=east,route=siili?siiliASignedRoute(east.route,snap.inbound):east.route
       const shape=(native?stage.city.east:this.world.east)?.walker(route.station,route,stage.city.ground,!!siili)

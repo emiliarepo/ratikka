@@ -1,0 +1,80 @@
+import type {MetroData,MetroDirection,MetroTrip} from './data.js'
+import {decodeEastAsset} from './east-access/contract.js'
+import {horizonData} from '../view/scene-data.js'
+import {releaseHash} from './east-access/release.js'
+import type {GroundMeta} from '../core/spatial.js'
+import {mellunmakiSurroundings} from './mellunmaki/surroundings.js'
+import type {Surroundings} from './vuosaari/ground.js'
+
+const hashes={
+  vuosaari:'2a0a94f5136cb12ce17c8f386345490dd4f8ed1dadc41a9cd09e120a725dbb5b',
+  mellunmaki:'f6c0d88a59aba7987cbfb7e086cacf847e22868c0097f0c31565b7d910005d13',
+}
+type Branch=keyof typeof hashes
+const key=(t:MetroTrip)=>t.date+'/'+t.id
+function join(base:MetroDirection,branch:MetroDirection){
+  const {id,bore,surface,underpass,bridge,corridorSections}=base
+  if(branch.id!==id||!bore||!surface||!underpass||!bridge||!corridorSections||!branch.corridorSections)
+    throw Error('Missing eastern track intervals')
+  const east=id===0,edge=east?-1:0,other=east?0:-1
+  const seam=base.points.at(edge)!,stop=base.stops.at(edge)!,call=branch.stops.at(other)!
+  const index=branch.points.findIndex(([,x,y,z])=>x===seam[1]&&y===seam[2]&&z===seam[3])
+  if(index<0||stop.station!=='1000111'||stop.station!==call.station||stop.code!==call.code||
+    stop.stopId!==call.stopId||stop.side!==call.side)throw Error('Itäkeskus junction mismatch')
+  const cut=branch.points[index][0],shift=east?0:cut,offset=east?seam[0]-cut:0
+  const interval=([a,b]:readonly [number,number]):[number,number]=>[a+shift,b+shift]
+  const append=<T>(trunk:T[],extension:T[])=>east?trunk.concat(extension):extension.concat(trunk)
+  const runs=new Map(branch.trips.map(t=>[key(t),t]))
+  const trips=base.trips.flatMap(t=>{
+    const b=runs.get(key(t))
+    if(!b)return []
+    if(t.line!==b.line||t.departures.at(edge)!==b.departures.at(other)||t.arrivals.at(edge)!==b.arrivals.at(other))
+      throw Error('Itäkeskus timetable mismatch '+key(t))
+    const times=(field:'arrivals'|'departures')=>append(t[field],east?b[field].slice(1):b[field].slice(0,-1))
+    return [{...t,arrivals:times('arrivals'),departures:times('departures')}]
+  })
+  if(trips.length!==branch.trips.length)throw Error('Missing eastern working')
+  const points=(d:MetroDirection,n:number)=>d.points.map(([s,x,y,z]):MetroDirection['points'][number]=>[s+n,x,y,z])
+  const extra=points(branch,offset)
+  const spans=branch.corridorSections.flatMap(c=>{
+    const fromS=(east?Math.max(c.fromS,cut):c.fromS)+offset
+    const toS=(east?c.toS:Math.min(c.toS,cut))+offset
+    return toS>fromS?[{...c,fromS,toS}]:[]
+  })
+  return {id,trips,bore:interval(bore),surface:interval(surface),bridge:interval(bridge),underpass:interval(underpass),
+    points:append(points(base,shift),east?extra.slice(index+1):extra.slice(0,index)),
+    stops:append(base.stops.map(s=>({...s,s:s.s+shift})),branch.stops.filter(s=>s!==call).map(s=>({...s,s:s.s+offset}))),
+    limits:base.limits.map(([s,v],i):[number,number]=>[i?s+shift:0,v]),
+    corridorSections:append(corridorSections.map(c=>({...c,fromS:c.fromS+shift,toS:c.toS+shift})),spans)}
+}
+
+export async function easternTracks(base:MetroData,name:Branch,bytes:ArrayBuffer){
+  if(await releaseHash(bytes)!==hashes[name])throw Error('Unrecognised eastern supplement')
+  const branch:MetroData&{surroundings?:Surroundings}=JSON.parse(new TextDecoder().decode(bytes))
+  if(base.week!==branch.week||base.stations.length!==16)throw Error('Wrong eastern service baseline')
+  const directions=base.directions.map(d=>join(d,branch.directions[d.id]))
+  const stations=[...base.stations,...branch.stations.slice(1)]
+  return {branch,tracks:{stations,directions,tapiolaPocket:name==='vuosaari'?undefined:base.tapiolaPocket,easternBranch:name}}
+}
+
+async function load(path:string){
+  const response=await fetch('./'+path,{redirect:'error'})
+  if(!response.ok)throw Error('Missing local supplement '+path)
+  return response.arrayBuffer()
+}
+
+export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Branch,meta:T){
+  const {branch,tracks}=await easternTracks(base,name,await load(name+'.json'))
+  const {easternScenery}=await import('./east-scenery.js')
+  const scenery=easternScenery(name,branch,tracks.directions,base.directions)
+  if(name==='vuosaari')return {tracks,scenery}
+  const tiles=new Map<string,ArrayBuffer>()
+  const manifest=JSON.parse(new TextDecoder().decode(await load('ground/surroundings.json')))
+  const ground=mellunmakiSurroundings(meta,manifest,key=>tiles.get(key)!)
+  await Promise.all(ground.meta.cells.slice(meta.cells.length).map(async key=>{
+    tiles.set(key,await load('ground/tiles/'+key+'.rc'))
+  }))
+  const horizon=await decodeEastAsset(await load('ground/horizon.rc'))
+  if(!horizonData(horizon))throw Error('Invalid Mellunmäki horizon')
+  return {tracks,scenery,ground,horizon}
+}
