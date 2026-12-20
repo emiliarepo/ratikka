@@ -10,7 +10,7 @@ from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
 from .building_heights import storeys
 from .facades import RENDER_EXCLUDED, consolidate
-from .perustus import FITTED, SPECIAL, fit
+from .perustus import FITTED, SPECIAL, extrusion_foot, fit
 from .leikkaus import collapsed, replacement, resolves_taper, tapered
 
 CUSTOM = {73877:'paanu',73878:'paanu',324:'station',401:'ateneum',310:'teatteri'}
@@ -124,6 +124,7 @@ class Buildings:
     def add(self,f,tri):
         x,z=f.g.centroid.coords[0]
         i,k=tile_key(np.clip(x,X0,X1-1),np.clip(z,Z0,Z1-1))
+        origin = np.array([i*T+T/2,0,k*T+T/2])
         n = f.get('mesh_count',0)
         g=f.g.simplify(.105)
         if n>0:
@@ -166,11 +167,11 @@ class Buildings:
             valid=samples[samples>.31]
             base=float(np.percentile(valid if len(valid) else samples,25))
             top=base+f.get('extrusion_height', f.get('high'))
-            mesh=np.concatenate([prism(p,base-1.6,top) for p in polygons(g)])
+            low = extrusion_foot(self.city,f,g,base,origin[[0,2]])
+            mesh=np.concatenate([prism(p,low,top) for p in polygons(g)])
         if top-base<1.6 or top<.4:
             self.city.issue(f,'noVolume','Mesh below grade or non-volumetric feature')
             return
-        origin = np.array([i*T+T/2,0,k*T+T/2])
         edges=[ [ring.round(2).tolist() for ring in rings(p)] for p in polygons(g)]
         address = f"{f.get('katunimi_suomi') or ''} {f.get('osoitenumero') or ''}".strip()
         custom=CUSTOM.get(f.get('ratu'))
@@ -201,13 +202,14 @@ class Buildings:
         if top-base < 6 and f.g.area<150:
             return
         skyline_kind = 'postwar' if item.get('postwar') else item['kind']
+        skyline_low = base-1.8 if n else min(base-1.8,low)
         simple = g.simplify(1.35)
         first=True
         for p in polygons(simple):
             if p.area<36:
                 continue
             outline = np.asarray(p.exterior.coords)[:-1,:2]
-            self.skyline[i,k].append([round(base-1.8,1),round(top,1),skyline_kind,
+            self.skyline[i,k].append([round(skyline_low,1),round(top,1),skyline_kind,
                                        outline.round(1).ravel().tolist(),item['id'],item['seed'],
                                        item['facade'],item['floors'],
                                        item['tri'] if n and first else None,item.get('colour')] +

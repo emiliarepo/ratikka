@@ -526,6 +526,12 @@ Run `python -m qa.metro_neighbourhoods CITY --supplement /tmp/matinkyla21.json -
 
 The local matin-fixed21 audit checked 19 stations, 49 entrance points and 227 tiles. Only Itäkeskus lacked neighbours. Tiles `39_-23`, `39_-24` and `39_-25` fell outside the manifest. Five buildings need review across Keilaniemi, Hakaniemi and Kalasatama. The city also lacked metro.rc, so the installed Metro check failed independently.
 
+### Downhill walls on extruded homes
+
+The compiler now checks residential footprints from OpenStreetMap against the terrain triangles along the entire wall. Where the default 1.6 m foundation falls short by 2–160 cm, it extends the bottom of the prism below the lowest sample. The roof and façade datum stay fixed. Protected approaches, water and mapped elevated parts are excluded. Refresh the extent inputs to retain clearance tags from the raw building records.
+
+A local replay used the Matinkylä terrain, source footprints and simplified crossing and water checks. Of 258 repaired homes with byte-matched original meshes and complete audit samples, 161 were over 1 km from a tram route. Software WebGL comparisons covered bw17921248 and bw19832004. The next full bake must confirm the count with all exclusions active. Run `python -m pytest -q tests/test_perustus.py` and compare the [packed city reports](city-quality.md).
+
 ## 2026-12-20 — iPhone startup
 
 The owner still saw a crash near 26% after #406. The public site served `869b5f36` at the initial check and `3f7e9046` at the next check. Both have the same client source and city pin. Wireless Safari inspection of the RATIKKA tab showed memory pressure. The exit reason remains unknown.
