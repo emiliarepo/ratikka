@@ -579,3 +579,9 @@ Fitted A and C to the [Niitty mall](metro-niittykumpu-access.md#local-mall-openi
 Connected the western island screen, three banks, both lift pairs and the two fitted street approaches to the local through service. The [D/E replay](metro-matinkyla-west.md#walk-the-local-de-link) passed at 15 and 60 Hz input steps in Chromium on Apple M1 Max Metal. Each run alighted westbound, crossed both doors into Explore and back, rode all four cars and boarded an eastbound train in the saloon. The Urheilupuisto A/B replay also passed at 60 Hz.
 
 Eight Matinkylä checks passed with matin-fixed21. The grass and trees near the street doors need comparison with exterior references. Landing heights remain estimates. No bake or public activation.
+
+### Niittykumpu A/C · expanded loopback only
+
+Connected the Niitty mall to the local M1 journey. The [A/C replay](metro-niittykumpu-access.md#walk-the-local-ac-link) passed at 15 and 60 Hz input steps in Chromium on Apple M1 Max Metal. Both runs left a westbound train, crossed A and C into Explore and back, used all four lift cars and all three escalator banks, then boarded eastbound. The return walk uses the crossway in front of the escalator screen.
+
+The shared stage applies the fitted openings and trim, pavement and sea cuts, and clips the island ceiling around the turn, shafts and banks. B stays closed pending an underpass grade. The mall still has generic exterior finishes. Landing heights and reverse cab clearances need independent checks. No bake or public activation.

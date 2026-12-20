@@ -19,20 +19,31 @@ Use the [western access audit](metro-west-access.md) for OSM attribution and way
 
 Both door nodes are blocked in the original tile `-53_-1`. Retain passage control to the free nodes, 15.49 and 16.87 m away. Use the local tile fit below before registration. B 10737974268 and node 5323357037 return 4.70 and 4.72 m on generic ground in `-54_-1`. These samples do not establish the underpass floor. Leave B closed until a continuous grade is available.
 
-- Append `niittykumpuDoors[].entrance` to 2000105 and use the paired street points. Select `niittykumpuPassage(station,label)` for PassageWalk. Both walks finish at crossway 4818325850. Keep the platform clear from there to the northeast lift crossway 5396172663.
-- Mount `createNiittykumpuAccess(quality)` once in world coordinates, suppress generic passages and duplicate end fittings, call `update(seconds)` and `dispose()`. Check the station ceiling and platform cuts around the rising southwest bank and northeast shafts in the combined scene.
-- For step-free travel use `niittykumpuRoute(label,[lower,upper])`. Cars 0 and 1 correspond to 4818325869/75 below and 4818325879/81 above. Drive `moveLift(bank,index,y)` from the selected vertical leg. Bank 0 serves platform to hall and bank 1 hall to mall. The shared controller still needs route selection, calls and door interlocks.
+The [local room](../src/metro/niittykumpu/room.ts) adds only A and C to station 2000105. The three escalator banks use the rendered lane centres and carry walkers in opposite directions. The lower lift pair opens on the same side at both levels. The upper cars open on opposite sides. The live room uses the shared lift doors, calls and moving floors in place of the standalone preview cars. The turn, lower banks and shafts cut the station lining above the platform. The island retains its boarding edges.
 
 ## Local mall openings
 
 Apply `await fitNiittykumpuTile(tile)` from `src/metro/niittykumpu/openings.ts` once after hydration, before Ground and building batches use the tile. The 58-face Niitty mesh `bw408574589` in `-53_-1` is pinned to matin-fixed21. The complete outline also appears in `-54_-1`, `-54_0` and `-53_0`. Keep all four copies consistent. Both 4.30 × 2.55 m openings follow the existing model jambs. Their dimensions and exterior signs are fitted, and the rest of the packed facade retains its generic finish.
 
-Append `niittykumpuTerrainCut(x,z,size)` to the near terrain cut and the no-argument result to the distant cut. Append `niittykumpuWaterCut()` to the sea mask or the sea plane crosses the transfer hall and escalators. Ground heights remain intact. Passage control owns the climb, lift cars and mall floor. These hooks are local and unregistered.
+Append `niittykumpuTerrainCut(x,z,size)` to the near terrain cut and the no-argument result to the distant cut. Append `niittykumpuWaterCut()` to the sea mask or the sea plane crosses the transfer hall and escalators. Ground heights remain intact. Passage control owns the climb, lift cars and mall floor. The stage enables these hooks only for the pinned expanded loopback city.
 
 ## Local checks
 
 After compiling, run `MATINKYLA_CITY=/Users/emialis/.t3/projects/ratikka/.local/matin-fixed21 node --test tests/metro-niittykumpu-access.test.mjs`. Without the city the outdoor checks skip. Test both directions at 15 and 60 Hz with PassageWalk and sample each vertical leg at 1 m/s. Ray checks cover the opposing lanes and all lift combinations every 0.30 m, including indoor walking surfaces above platform level. Ground.move checks one metre out and back from each free node.
 
-Chromium SwiftShader, 480 × 300, 73° vertical field of view, high detail. Recheck local (x,y,z) at (−14,−23.4,51) looking southwest, (−37,−18.15,59) up the long flight, (−10,−0.85,18) down it, (−4,−0.85,13) towards the green posts, (−4,−0.85,0) facing the upper flight, (2,−0.85,10) towards the lifts, (21,5.85,−7) towards C, (20,5.85,0) down to the hall and (21,5.85,35) facing C. The standalone render lacks city and platform surroundings. Both boarding sides, cab clearance and the street transitions in the shared stage need integrated verification.
+Chromium SwiftShader, 480 × 300, 73° vertical field of view, high detail. Recheck local (x,y,z) at (−14,−23.4,51) looking southwest, (−37,−18.15,59) up the long flight, (−10,−0.85,18) down it, (−4,−0.85,13) towards the green posts, (−4,−0.85,0) facing the upper flight, (2,−0.85,10) towards the lifts, (21,5.85,−7) towards C, (20,5.85,0) down to the hall and (21,5.85,35) facing C. The standalone render lacks city and platform surroundings. Use the integrated replay below to check both boarding sides and street transitions. Cab clearance still needs a separate inspection.
 
 For the packed street check use SwiftShader at 560 × 350 with the same lens, high detail, summer noon and clear weather. Load the near terrain, buildings and access group for `-53_-1`. Compare A from (23,5.75,−17) and (21,5.85,−7), C from (21,5.9,49) and (21,5.85,39), and both sills looking down at v = −12.5 and 44. Verify the upper bank from (20,5.85,0). The packed test checks both travel directions at offsets −1.25, 0 and 1.25 m, 32 cm body clearance at the jambs, unchanged lintel and side-wall ray distances and coverage of the upper lift and escalator routes. This check excludes distant surroundings, separate trim batches, trains and the shared stage.
+
+## Walk the local A/C link
+
+Run from the repository root with the QA Python environment, Chromium and a compiled client. The fixture checks the geometry20 release and matin-fixed21 manifest before serving them. Use the existing rail supplement.
+
+```sh
+for hz in 15 60; do
+  python -m qa.metro_niittykumpu --local /Users/emialis/.t3/projects/ratikka/.local \
+    --matinkyla /tmp/matinkyla21.json --hz "$hz" --output "/tmp/niittykumpu-$hz"
+done
+```
+
+The replay alights from the westbound M1, climbs all three banks, walks through A and C into Explore and back, takes one car in each pair down and the other up, then descends the opposite lanes and boards eastbound. The rate sets journey input steps. Keyboard crossings use live browser frames. Compare the inward views at A and C with the mall views, and check the striped turn, lift approaches, escalator ceilings and train sill. The mall facade still uses the generic packed finish. Verify its glazing, the underpass grade, individual landings and reverse cab views before any public activation.

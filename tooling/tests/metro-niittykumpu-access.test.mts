@@ -9,6 +9,7 @@ import {niittykumpuDoors,niittykumpuPassage,niittykumpuRoute,world} from '../web
 import {buildingKit} from '../web/view/buildings.js'
 import {occupied} from '../web/core/walls.js'
 import {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuTerrainRects} from '../web/metro/niittykumpu/openings.js'
+import {westHall} from '../web/metro/niittykumpu/room.js'
 import {createNiittykumpuAccess} from '../web/metro/niittykumpu/access-view.js'
 
 const city=process.env.MATINKYLA_CITY
@@ -155,4 +156,51 @@ test('Niitty mall openings preserve the lintels, neighbouring walls and packed g
       }
     }
   }
+})
+
+test('Niittykumpu connects only A and C and interlocks the mall lifts',{skip:!city},async()=>{
+  const read=(file:string)=>JSON.parse(gunzipSync(readFileSync(city+'/'+file)).toString())
+  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),read('paths.rc'))
+  const tile=await fitNiittykumpuTile(hydrate(read('tiles/-53_-1.rc')))
+  ground.tiles.set(tile.key,tile)
+  const trim=tile.buildings.find(b=>b.id==='bw408574589')?.decorationCut
+  assert.ok(trim)
+  for(const v of [-11.56,43.38]){
+    const piece=(u:number,y:number)=>[-.12,.12].flatMap(dx=>[-.05,.05].flatMap(dz=>
+      [-.1,.1].map(dy=>world([u+dx,v+dz],y+dy))))
+    assert.ok(trim(piece(21,5)))
+    assert.ok(!trim(piece(18,5)))
+    assert.ok(!trim(piece(21,7)))
+  }
+  const shell={...station,entrances:[]}
+  const room=westHall([shell],'light',ground)
+  const {contact}=room.walk
+  try{
+    assert.deepEqual(shell.entrances,niittykumpuDoors.map(d=>d.entrance))
+    for(const {point:p,entrance} of niittykumpuDoors){
+      const dx=Math.sin(p.bearing)*.1,dz=-Math.cos(p.bearing)*.1
+      const outside={x:p.x+dx,y:p.y,z:p.z+dz}
+      const inside={x:p.x-dx,y:p.y,z:p.z-dz}
+      assert.equal(room.crossing([inside.x,p.y,inside.z],outside,false),entrance)
+      assert.equal(room.crossing([outside.x,p.y,outside.z],inside,true),entrance)
+      assert.equal(room.crossing([inside.x,p.y,inside.z],outside,true),undefined)
+      const route=niittykumpuRoute(p.label)
+      for(let d=.1;d<route.legs[0].run;d+=.1){
+        const a=route.sample(d-.1),b=route.sample(d)
+        assert.ok(contact.floor([a.x,a.y,a.z],b.x,b.z)!>3.5)
+      }
+    }
+    const landing=world([10.5,5],4.25),cab=world([8.44,5],4.25)
+    assert.equal(contact.floor(landing,cab[0],cab[2]),undefined)
+    assert.equal(contact.interaction!(landing,true)?.handled,true)
+    contact.advanceSupport!(landing,10)
+    assert.equal(contact.floor(landing,cab[0],cab[2]),4.25)
+    assert.equal(contact.interaction!(cab,true)?.handled,true)
+    contact.advanceSupport!(cab,.6)
+    assert.ok(contact.obstructed(world([9.5,5],4.25),world([9.65,5],4.25)))
+    const clipped=(p:Vector3)=>room.openings.some(section=>section.every(plane=>plane.distanceToPoint(p)<0))
+    assert.ok(clipped(new Vector3(...world([19.09,7.64],-18.05))))
+    assert.ok(!clipped(new Vector3(...world([19.09,7.64],-25))))
+    assert.ok(!clipped(new Vector3(...world([14,11.8],-18.05))))
+  }finally{room.dispose()}
 })

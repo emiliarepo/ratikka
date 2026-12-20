@@ -1,3 +1,4 @@
+import {hallContact,insideFloor} from '../west/contact.js'
 import {Group} from 'three'
 import {orientedLift} from '../access/lift-car.js'
 import {crossedStreetPortal} from '../access/street-portal.js'
@@ -44,14 +45,9 @@ export function westHall(stations:readonly Station[],quality:'light'|'high'){
     const [u,v]=westPlan(x,z)
     return u>westEdge(v)-.7
   }
-  const walk:MappedStationWalk={contains,contact:{
-    ownsFloor:contains,canSave:()=>false,
-    floor(from,x,z){
+  const walk:MappedStationWalk={contains,contact:hallContact(lifts,contains,'Matinkylä · D / E · Metro',
+    (from,x,z)=>{
       const y=from[1],[u,v]=westPlan(x,z)
-      for(const lift of lifts){
-        const h=lift.contact.floor(from,x,z)
-        if(h!==undefined)return h
-      }
       const lane=belt(u,v,y)
       if(lane)return lane.height
       if(Math.abs(y-platform)<.15&&u<=westEdge(v)+.01&&v> -5.58&&v<4.86)return platform
@@ -66,36 +62,13 @@ export function westHall(stations:readonly Station[],quality:'light'|'high'){
       for(const floor of floors){
         if(Math.abs(y-floor.y)>.15)continue
         if(floor.y===hall&&[65.6,72,78,84].some(a=>Math.abs(u-a)<.47&&Math.abs(v-25.9)<.47))continue
-        let inside=false
-        const {plan,open}=floor
-        for(let i=0;i<plan.length;i++){
-          const [a,b]=plan[i],[c,d]=plan[(i+1)%plan.length]
-          if((b>v)!==(d>v)&&u<a+(v-b)*(c-a)/(d-b))inside=!inside
-          if(open.includes(i))continue
-          const t=Math.max(0,Math.min(1,((u-a)*(c-a)+(v-b)*(d-b))/((c-a)**2+(d-b)**2)))
-          if(Math.hypot(u-a-t*(c-a),v-b-t*(d-b))<.24)return
-        }
-        if(inside)return floor.y
+        if(insideFloor(floor,u,v))return floor.y
       }
     },
-    obstructed:(p,q)=>lifts.some(l=>l.contact.obstructed(p,q)),
-    advanceSupport(p,dt){
-      let height
-      for(const lift of lifts)height=lift.contact.advanceSupport!(p,dt)??height
-      return height
-    },
-    interaction(p,apply){
-      for(const lift of lifts){
-        const cue=lift.contact.interaction!(p,apply)
-        if(cue)return cue
-      }
-      if(contains(p))return {hint:'Matinkylä · D / E · Metro'}
-    },
-    carry([x,y,z]){
+    ([x,y,z])=>{
       const lane=belt(...westPlan(x,z),y)
       if(lane)return {x:axis[0]*lane.speed,z:axis[1]*lane.speed}
-    },
-  }}
+    })}
   return {station:station.id,group:root,walk,points:westDoors.map(d=>d.point),
     crossing(from:Point,to:{x:number;y:number;z:number},inward:boolean){
       return westDoors.find(({point:p})=>crossedStreetPortal({
