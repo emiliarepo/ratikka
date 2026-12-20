@@ -569,3 +569,7 @@ A local replay applied terrain differences to the packed Matinkylä map using si
 Connected the western island end to two working lifts, three escalators and the A/B street doors on the pinned expanded terrain. [Replay instructions and measured thresholds](metro-west-access.md#walk-the-local-ab-link). The first keyboard replay exposed a blocked boarding action after re-entering from Explore. The local room now returns to the through timetable while public street receivers retain their own controls.
 
 On Metal-backed Chromium, 15 and 60 Hz input replays stepped off westbound, crossed each street threshold both ways, rode one lift down and the other up, and boarded eastbound in the saloon. The separate through-service check retained one M1 from Tapiola to Matinkylä. No bake, public activation or deployment. The model still needs independent landing measurements, plaza and façade work, and reverse cab inspections.
+
+### Niittykumpu mall openings · local only
+
+Fitted A and C to the [Niitty mall](metro-niittykumpu-access.md#local-mall-openings) in matin-fixed21. The packed checks passed for all four collision copies, both street approaches and the neighbouring wall faces. SwiftShader views exposed a gap at C and sea across the upper bank. Rechecked both after lining the jambs and masking the sea. The shared stage and journeys remain unchanged. B still lacks an underpass grade.
