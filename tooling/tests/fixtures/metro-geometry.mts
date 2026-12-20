@@ -60,13 +60,13 @@ export function approach({point:[x,,z],outward:a}:StreetThreshold,d:number,v=0):
 }
 
 export function walkingRoom({service,ground}:ReturnType<typeof geometry>,doors:readonly StreetPortal[],
-                            core?:Parameters<typeof stationWalk>[1],obstacles:readonly Obstacle[]=[]){
+                            core?:Parameters<typeof stationWalk>[1],obstacles:readonly Obstacle[]=[],hz:15|60=60){
   const stations=new Set(doors.map(d=>d.station))
   const portals=new StreetPortals(doors,stations,new Set(doors.map(d=>d.surfaceKey)))
   ground.passageContact=(from,x,z)=>portals.pavement(from,x,z)
   ground.passageSurface=portals
   const walks=new Map([...stations].map(id=>[id,stationWalk(portals.componentsAt(id),core)!]))
-  return walkingNetwork({service,ground},obstacles,walks,portals)
+  return walkingNetwork({service,ground},obstacles,walks,portals,undefined,hz)
 }
 
 type StreetDoor=Pick<StreetPortal,'entrance'|'station'|'threshold'|'label'>
@@ -75,14 +75,14 @@ type Crossing=(from:Point,p:MetroJourney['person'],entering:boolean,station?:str
 export function walkingNetwork({service,ground}:Pick<ReturnType<typeof geometry>,'service'|'ground'>,
     obstacles:readonly Obstacle[],walks:ConstructorParameters<typeof MetroJourney>[3],
     portals:Partial<Pick<StreetPortals,'streetLift'|'advanceStreetLifts'>>&{crossing:Crossing},
-    east?:ConstructorParameters<typeof MetroJourney>[2]){
+    east?:ConstructorParameters<typeof MetroJourney>[2],hz:15|60=60){
   return function start(door:StreetDoor,offset=0,direction:DirectionId=0,start=1.6,time=47000){
     let j=new MetroJourney(service,obstacles,east,walks)
     const [x,z]=approach(door.threshold,start,offset),f=ground.surface(x,z,east?door.threshold.point[1]:undefined)
     assert.ok(!f.blocked&&!f.missing,'Missing or blocked pavement at '+door.entrance)
     let person={x,y:f.y,z,bearing:door.threshold.outward+Math.PI,pitch:-.12}
     const at=():Point=>[person.x,person.y,person.z]
-    const velocity={x:0,z:0},dt=1/60,crossings:string[]=[]
+    const velocity={x:0,z:0},dt=1/hz,crossings:string[]=[]
     let inside=false
     function step(input:WalkInput={}){
       const from=at()
