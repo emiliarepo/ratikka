@@ -9,7 +9,7 @@ import {orientedLift} from '../access/lift-car.js'
 import {joinStationContact,type StreetThreshold} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
-import {paint,signPanels} from '../stations/finishes.js'
+import {batchArtwork,paint,signPanels} from '../stations/finishes.js'
 import {ticketReader} from '../aalto/guide.js'
 import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
 import {glazedVestibule,islandOpenings,platformLifts as lower,streetLifts as upper,ticketHall} from './vestibule.js'
@@ -159,7 +159,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   const washWidth=north?2.54:1.635,washMid=north?mid+.226:mid
   const cubicles=north?[[-1.42,1.3],[-.2,1.08],[.91,1.08],[2.02,1.08]]:[[-.67,1.42],[.66,1.17]]
   const near=north?-6:-3,far=north?24:23.5,link=north?-2.6:4.2,turn=10.4
-  const fixtures=paint(1024,800,c=>{
+  const fixtures=batchArtwork(1024,800,c=>{
     {
       const [letter,fi,sv]=sideExit,y=160
       stationName(c,y,80,station.fi,station.sv)
