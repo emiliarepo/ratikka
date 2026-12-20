@@ -1,0 +1,111 @@
+"""Compile the two directional Ring Rail walks and HSL service week offline."""
+import argparse
+from datetime import date, timedelta
+from hashlib import sha256
+from pathlib import Path
+from zipfile import ZipFile
+
+import numpy as np
+import osmium
+from shapely import LineString
+
+from sources.hsl.convert import PROJECT, locate, rows, service_days, stop_times
+from .geo import compact, write, xz
+
+RELATIONS = {358139: 'I', 357191: 'P'}
+ROUTES = {'3001I': 'I', '3002P': 'P'}
+
+
+def railway(pbf):
+    walks, ways = {}, {}
+
+    class Relations(osmium.SimpleHandler):
+        def relation(self, relation):
+            line = RELATIONS.get(relation.id)
+            if line and relation.tags.get('ref') == line and relation.tags.get('route') == 'train':
+                walks[line] = [m.ref for m in relation.members if m.type == 'w' and not m.role]
+
+    Relations().apply_file(pbf)
+    if set(walks) != set(RELATIONS.values()):
+        raise ValueError('Missing I/P train relation')
+    wanted = set().union(*walks.values())
+
+    class Rails(osmium.SimpleHandler):
+        def way(self, way):
+            if way.id in wanted:
+                if way.tags.get('railway') != 'rail':
+                    raise ValueError(f'Expected railway on w{way.id}')
+                nodes = [(n.ref, *PROJECT.transform(n.lon, n.lat)) for n in way.nodes]
+                speed = way.tags.get('maxspeed')
+                ways[way.id] = (nodes, int(speed) if speed else None, way.tags.get('tunnel'))
+
+    Rails().apply_file(pbf, locations=True)
+    return {line: join(ids, ways) for line, ids in walks.items()}
+
+
+def join(ids, ways):
+    points, segments = [], []
+    last = None
+    for ref in ids:
+        nodes, speed, tunnel = ways[ref]
+        # Both relations leave the buffers towards increasing northing.
+        if (last is None and nodes[0][2] > nodes[-1][2]) or nodes[-1][0] == last:
+            nodes = nodes[::-1]
+        if last is not None and nodes[0][0] != last:
+            raise ValueError(f'Disconnected rail at w{ref} after n{last}')
+        last = nodes[-1][0]
+        segments.append(dict(way=ref, start=max(0, len(points)-1), speed=speed, tunnel=tunnel))
+        points.extend((x, y) for _, x, y in (nodes[1:] if points else nodes))
+    return dict(points=xz(points).round(3).tolist(), segments=segments)
+
+
+def timetable(feed, week, tracks):
+    days = service_days(rows(feed, 'calendar'), rows(feed, 'calendar_dates'),
+                        [week + timedelta(days=i) for i in range(7)])
+    trips = {t['trip_id']: t for t in rows(feed, 'trips')
+             if t['route_id'] in ROUTES and days[t['service_id']]}
+    calls = stop_times(feed, trips)
+    stops = {s['stop_id']: s for s in rows(feed, 'stops')}
+    for line, track in tracks.items():
+        runs = []
+        pattern = None
+        for key, trip in trips.items():
+            if ROUTES[trip['route_id']] != line:
+                continue
+            _, ids, arrivals, departures = zip(*sorted(calls[key]))
+            if pattern and pattern != ids:
+                raise ValueError(f'Unexpected stop pattern on {key}')
+            pattern = ids
+            for day in sorted(days[trip['service_id']]):
+                runs.append(dict(date=day, trip_id=key, arrivals=arrivals, departures=departures))
+        if not pattern:
+            raise ValueError(f'No {line} service for {week}')
+        platforms = [stops[i] for i in pattern]
+        coords = xz([PROJECT.transform(float(s['stop_lon']), float(s['stop_lat'])) for s in platforms])
+        matches, track["length"] = locate(track['points'], coords)
+        track['stops'] = [dict(id=s['stop_id'], code=s['stop_code'], name=s['stop_name'],
+                               platform=s['platform_code'].strip(), wheelchair=s['wheelchair_boarding'],
+                               s=round(float(at), 3), offset=round(float(error), 3))
+                          for s, (at, error) in zip(platforms, matches, strict=True)]
+        track['runs'] = sorted(runs, key=lambda r: (r['date'], r['departures'][0]))
+
+
+def compile_week(hsl, pbf, week):
+    tracks = railway(pbf)
+    with ZipFile(hsl) as feed:
+        timetable(feed, week, tracks)
+        source = next(rows(feed, 'feed_info'))
+    return dict(week=week.isoformat(), feed=source, routes=tracks,
+                hashes={p.name: sha256(p.read_bytes()).hexdigest() for p in (hsl, pbf)})
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('sources', type=Path)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--week', type=date.fromisoformat, default=date(2026, 12, 14))
+    args = parser.parse_args()
+    data = compile_week(args.sources/'hsl/hsl.zip', args.sources/'osm/Helsinki.osm.pbf', args.week)
+    write(args.output, compact(data))
+    for label, route in data['routes'].items():
+        print(label, round(LineString(route['points']).length), 'm', len(route['runs']), 'runs')

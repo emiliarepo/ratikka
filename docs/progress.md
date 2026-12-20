@@ -848,3 +848,11 @@ the CPU checks covered both lifts, both escalator banks and a return to the
 next M1 on a synthetic timetable. The unmapped platform kept its east screen
 closed. The previous temporary bake was lost. Client views, the actual
 terminal timetable and the packed plaza still need verification.
+
+### Ring Rail local work, 20 December
+
+The owner requested playable I and P trains starting between Helsinki and
+Pasila. The [offline compiler](sources.md#ring-rail) reads the complete
+directional tracks and service week. Run `python -m pytest -q tests/test_ring_rail.py`
+after extraction. Both directions have 26 calls including two visits to Pasila.
+The extract alone adds no playable territory.
