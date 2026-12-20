@@ -78,6 +78,15 @@ with an error for missing sheets, incomplete platform pairs or invalid
 samples. Ground coverage at these points establishes neither rail heights
 nor coverage between stations.
 
+## Tapiola façades
+
+The [HSL station map of 11 August 2025](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/tapiola_865x1180_11082025.pdf) locates the entrances around AINOA.
+[SarcSigge’s street view](https://sarcsigge.fi/wp-content/uploads/2024/02/2400px_002_AINOA_Espoo_2025_photo_SarcSigge_Vesa_Loikas-300x300.jpg) shows continuous shop glazing below pale perforated concrete.
+[The reverse view](https://sarcsigge.fi/wp-content/uploads/2024/02/2400px_010_AINOA_Espoo_2025_photo_SarcSigge_Vesa_Loikas-300x300.jpg) shows the light apartment end walls.
+The [architects’ gallery](https://sarcsigge.fi/projects/ainoa-shopping-center/) also shows glazed balconies facing the square. The game approximates these with existing window bays and pale swatches. No photographs are packaged.
+
+The [client](../src/view/buildings.ts) matches the 25 misclassified Geometry 20 shells by OSM way or relation ID. The [extent importer](../sources/extent/build.py) retains historic, heritage and start date tags for future builds. Refresh the normalized extent from the pinned PBF to include those tags.
+
 ## Kivenlahti rail levels
 
 The [offline supplement](metro-kivenlahti-track.md) reuses the pinned Metro OSM and HSL inputs. The 2012 Länsimetro project plan linked there has SHA-256 `165aca1235e52059b71fe97a0862236622147336e0038bcee6647d89b6d134e4`. Only the five platform design levels enter the compiler. Keep the report, diagrams and photographs outside the game. No redistribution rights assumed.

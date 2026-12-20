@@ -7,7 +7,7 @@ import type {createBranchLining} from '../metro/east/branch-lining.js'
 import {eastShells,fitEastTile} from '../metro/east-access/masks.js'
 import {createTapiola} from '../metro/tapiola/index.js'
 import {fitsHApproach,hApproachCell} from '../metro/tapiola/h-approach.js'
-import {H_HALL_Y,H_POINT,isTapiolaH} from '../metro/tapiola/h-route.js'
+import {H_HALL_Y,isTapiolaH} from '../metro/tapiola/h-route.js'
 import {helmakujaDeck} from '../metro/tapiola/h-deck.js'
 import {AALTO} from '../metro/aalto/layout.js'
 import {KEILANIEMI,keilaReplacementIds} from '../metro/keilaniemi/geometry.js'
@@ -517,10 +517,6 @@ export class CityView {
   }
   update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false){
     const p=camera.position
-    if(this.tapiolaRoom){
-      const active=this.tapiolaRoom.group.visible=Math.hypot(p.x-H_POINT[0],p.z-H_POINT[2])<180&&p.y<25
-      if(active)this.tapiolaRoom.update(ctx.time)
-    }
     this.east?.updateStreet(p,ctx.time)
     this.eastTrack?.update(p)
     this.eastLining?.update(p)
@@ -529,6 +525,7 @@ export class CityView {
       this.force=false
     }
     if(!skipProcess)this.process()
+    this.tapiolaRoom?.updateStreet(p,ctx.time,this.ground.tiles)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
     this.flora.update(ctx)
     this.bridges.update(ctx)
