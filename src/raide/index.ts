@@ -23,14 +23,14 @@ function boards(value:unknown):value is BoardData{
 const hall=[-15.6,-31.6,-47.6,-63.6,-79.6]
 const portal=[.46,-15.6,-31.6,-47.7,-63.7,-79.8,-95.8,-111.9,-127.9,-144]
 const swedish=new Map([
-  ['Kerava','Kervo'],['Lentoasema','Flygplatsen'],['Riihimäki','Riihimäki'],
+  ['Pasila','Böle'],['Kerava','Kervo'],['Lentoasema','Flygplatsen'],['Riihimäki','Riihimäki'],
   ['Kauklahti','Köklax'],['Kirkkonummi','Kyrkslätt'],['Leppävaara','Alberga']
 ])
 const ink=0x18202b,rail=0x485661,cap=0x909a9c
 const width=2048,height=1024
 const slot=(i:number):[number,number]=>[i%5*408+8,Math.floor(i/5)*204+8]
 
-function paint(data:BoardData,stock:readonly ParkedSet[]){
+function paint(data:BoardData,stock:readonly ParkedSet[],ring:boolean){
   const canvas=document.createElement('canvas')
   canvas.width=width
   canvas.height=height
@@ -72,7 +72,8 @@ function paint(data:BoardData,stock:readonly ParkedSet[]){
     p.restore()
     panel(136,256,'#172f79','#0c1a4c')
     const name=stock.find(s=>s.pad.track===pad.track)?.sm5.group.name
-    const service=/^Sm5 \d+ · ([A-Z]) (.+)$/.exec(name||'')
+    const departure=ring&&(pad.track===1?'I':pad.track===17?'P':null)
+    const service=departure?['',departure,'Pasila']:/^Sm5 \d+ · ([A-Z]) (.+)$/.exec(name||'')
     if(service){
       const [,line,fi]=service,sv=swedish.get(fi)
       p.fillStyle='#922074'
@@ -118,12 +119,12 @@ function paint(data:BoardData,stock:readonly ParkedSet[]){
   return map
 }
 
-export function createRaide(data:unknown,stock:readonly ParkedSet[]){
+export function createRaide(data:unknown,stock:readonly ParkedSet[],ring=false){
   if(!boards(data))throw new Error('Bad RC station sign pads')
   const group=new T.Group(),posts:Post[]=[],dials:Dial[]=[]
   group.name='Raiteet · Spår'
   const metal=batch(group,new T.MeshLambertMaterial({vertexColors:true}))
-  const map=paint(data,stock)
+  const map=paint(data,stock,ring)
   const light=new T.MeshBasicMaterial({map,toneMapped:false})
   const signs=batch(group,light)
   const {box}=metal

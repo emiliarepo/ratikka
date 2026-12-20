@@ -22,7 +22,7 @@ export interface FinderPages {
 
 const esc=(s:unknown)=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const direction=(d:FinderDirection)=>d.line+' → '+d.destination
-const title=(row:Selection)=>row.entry?'Tram '+row.number+' → '+row.dir.destination:row.name
+const title=(row:Selection)=>row.entry?(row.dir.vehicle?'Sm5 ':'Tram ')+row.number+' → '+row.dir.destination:row.name
 const subtitle=(row:SearchRow)=>row.entry?(row.entry.stop>=0?'At ':'Next · ')+row.stop.name:
   [row.code,row.name_sv,row.platform&&'Platform '+row.platform].filter(Boolean).join(' · ')
 
@@ -78,7 +78,7 @@ export class Finder{
     }
     const input=requireNode('find-place',HTMLInputElement)
     if(map.entrances().length){
-      input.placeholder='Stop, tram or metro'
+      input.placeholder=this.directions.some(d=>d.vehicle)?'Stop, tram, train or metro':'Stop, tram or metro'
       input.setAttribute('aria-label',input.placeholder)
       requireNode('find-kind',HTMLSelectElement).add(new Option('Metro','metro'))
     }
@@ -184,7 +184,7 @@ export class Finder{
     button?.scrollIntoView({block:'nearest'})
     if(row.dir)this.bar(row.dir)
     map.mark(row)
-    const label=row.entry?'Board tram '+row.number:row.dir?.metro?'Plan a ride':'Walk here'
+    const label=row.entry?(row.dir.vehicle?'Board Sm5 ':'Board tram ')+row.number:row.dir?.metro?'Plan a ride':'Walk here'
     detail.innerHTML='<strong>'+esc(title(row))+'</strong><p></p><button class="confirm" disabled>'+label+icon('arrow')+'</button>'
     const status=detail.querySelector('p'),go=detail.querySelector('button')
     if(!status||!go)throw Error("Missing map detail controls")

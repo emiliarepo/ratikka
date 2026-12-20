@@ -41,7 +41,8 @@ export function catalogue({network,routes,meta}:FinderStage){
   for(const [key,r] of Object.entries(network.routes)){
     const route=routes[key],last=r.stops[r.stops.length-1]
     const dir:FinderDirection={alias:"",stops:[],key,line:r.line,destination:route?.destination||r.headsign,ride:!!route&&!isNonRevenueLine(r.line)}
-    dir.alias=fold([dir.destination,route?.destinationSV,r.headsign_sv,last[1],last[4]].join(' '))
+    if(route?.vehicle==='sm5')dir.vehicle='sm5'
+    dir.alias=fold([dir.vehicle?'train Sm5 lähijuna':'',dir.destination,route?.destinationSV,r.headsign_sv,last[1],last[4]].join(' '))
     const stops:MapStop[]=route?route.stops.map(s=>{checkStop(s);return s}):
       r.stops.map(([code,name,x,z,name_sv])=>({code,name,x,z,name_sv}))
     if(!stops.length)throw Error('Missing compiled stops on '+key)
@@ -63,8 +64,8 @@ export function vehicles(directions:readonly FinderDirection[],g:Pick<Session,"t
     const route=g.routes[entry.key],{x,z}=route.pose(entry.s)
     const stop=dir.stops[entry.stop>=0?entry.stop:route.next(entry.s)]
     const number=entry.number??numberFor(entry)
-    const stock=entry.stock==='sparakoff'?'SpåraKOFF':entry.stock==='valmet'?'valmet':entry.stock==='x34'?'artic x34':'artic x54'
-    out.push({dir,entry,x,z,number,stop,alias:fold('tram '+stock+' '+number+' '+stop.alias)})
+    const stock=entry.stock==='sm5'?'Sm5':entry.stock==='sparakoff'?'SpåraKOFF':entry.stock==='valmet'?'valmet':entry.stock==='x34'?'artic x34':'artic x54'
+    out.push({dir,entry,x,z,number,stop,alias:fold((dir.vehicle?'train ':'tram ')+stock+' '+number+' '+stop.alias)})
   }
   return out
 }

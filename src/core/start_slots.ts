@@ -1,3 +1,4 @@
+import {berth} from './route.js'
 import type {DutyRun} from './duties.js'
 import {RunSection,type Timetable} from './service.js'
 import {spacing} from './separation.js'
@@ -9,7 +10,7 @@ export function protectStarts(table:Timetable,runs:DutyRun[]){
   const launches=new Map<string,DutyRun[]>()
   for(const run of runs){
     if(run.previousId)continue
-    const code=table.routes[run.key].stops[0].code
+    const route=table.routes[run.key],code=berth(route,route.stops[0])
     if(!code)continue
     const list=launches.get(code)??[]
     list.push(run)
@@ -17,7 +18,7 @@ export function protectStarts(table:Timetable,runs:DutyRun[]){
   }
   for(const run of runs){
     const chart=table.charts[run.key],route=chart.route
-    const code=route.stops.at(-1)?.code
+    const code=berth(route,route.stops[route.stops.length-1])
     const starts=code&&launches.get(code)
     if(!starts||run.layover)continue
     const leg=chart.legs.at(-1),start=run.depart.at(-2),arrival=run.arrive.at(-1)

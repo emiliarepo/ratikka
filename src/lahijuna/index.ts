@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {centres, doorCentres, sectionAt} from './interior.js';
 import { batch, type Batch, type Rect, type Vertex } from './batch.js';
 import { cab, join, lilac, pearl, rubber, slate, steel, violet } from './cab.js';
 import { finish, GLASS, SALOON, LED, STRIP, badge, pane, sign, button, plate } from './finish.js';
@@ -11,11 +12,11 @@ export const LENGTH = 75.2,
   FLOOR = 0.6,
   DOOR_WIDTH = 1.3,
   PANTOGRAPH_HEIGHT = 5.98;
-export const DOORS = Object.freeze([-27.55, -12.45, -4.95, 4.95, 12.45, 27.55]);
+export const DOORS = doorCentres;
 const white = 0xffffff,
   sides = [-1, 1];
-type Part = { geo: T.BufferGeometry } & ({ s: number; dir: number } | { s?: undefined; dir?: undefined });
-const cache = new Map<boolean, {parts: Part[]; refs: number}>();
+type Part = { geo: T.BufferGeometry; section?: number } & ({ s: number; dir: number } | { s?: undefined; dir?: undefined });
+const cache = new Map<number, {parts: Part[]; refs: number}>();
 interface TrainOptions {line?: string; destination?: string; number?: number; detail?: number}
 interface TrainFrame {night?: number; leading?: boolean; doors?: number; side?: number}
 
@@ -205,12 +206,42 @@ function build(high: boolean) {
   return [{ geo: body.build() }, ...leaves];
 }
 
-export function createTrain({ line = 'I', destination = 'Lentoasema', number = 36, detail = 1 }: TrainOptions = {}) {
+// Split complete faces at the Jacobs bogies. Static station sets retain the
+// original five batches. Running sets share one set of local section meshes.
+function split(part: Part): Part[] {
+  const {geo}=part, position=geo.getAttribute('position'), index=geo.getIndex()!;
+  const groups=centres.map(()=>[] as number[]);
+  for(let i=0;i<index.count;i+=3){
+    const a=index.getX(i), b=index.getX(i+1), c=index.getX(i+2);
+    const first=a-a%4;
+    const z=(position.getZ(first)+position.getZ(first+1)+position.getZ(first+2)+position.getZ(first+3))/4;
+    groups[sectionAt(z)].push(a,b,c);
+  }
+  return groups.map((indices,section)=>{
+    const mesh=new T.BufferGeometry();
+    const vertices=[...new Set(indices)];
+    const ids=new Map(vertices.map((v,i)=>[v,i]));
+    for(const [name,attr] of Object.entries(geo.attributes)){
+      const data=new Float32Array(vertices.length*attr.itemSize);
+      vertices.forEach((v,i)=>{
+        for(let j=0;j<attr.itemSize;j++)data[i*attr.itemSize+j]=attr.array[v*attr.itemSize+j];
+      });
+      mesh.setAttribute(name,new T.BufferAttribute(data,attr.itemSize));
+    }
+    mesh.setIndex(indices.map(v=>ids.get(v)!));
+    mesh.translate(0,0,-centres[section]);
+    return {...part,geo:mesh,section};
+  });
+}
+
+export function createTrain({ line = 'I', destination = 'Lentoasema', number = 36, detail = 1 }: TrainOptions = {}, sections?: readonly T.Group[]) {
   const high = !!detail;
-  let stock = cache.get(high);
+  const key=Number(high)+(sections?2:0);
+  let stock = cache.get(key);
   if (!stock) {
-    stock = {parts: build(high), refs: 0};
-    cache.set(high, stock);
+    const parts=build(high);
+    stock = {parts: sections?parts.flatMap(split):parts, refs: 0};
+    cache.set(key, stock);
   }
   const retained = stock;
   stock.refs++;
@@ -218,15 +249,18 @@ export function createTrain({ line = 'I', destination = 'Lentoasema', number = 3
   const group = new T.Group();
   group.name = 'Sm5 ' + number + ' · ' + line + ' ' + destination;
   const leaves: {mesh: T.Mesh; s: number; dir: number}[] = [];
-  for (const { geo, s, dir } of stock.parts) {
+  const shells:T.Mesh[]=[];
+  if(sections)group.add(...sections);
+  for (const { geo, s, dir, section } of stock.parts) {
     const mesh = new T.Mesh(geo, material);
     mesh.receiveShadow = true;
-    group.add(mesh);
+    (sections&&section!==undefined?sections[section]:group).add(mesh);
+    if(!s)shells.push(mesh);
     if (s && dir !== undefined) leaves.push({ mesh, s, dir });
   }
   let disposed = false;
   return {
-    group,
+    group, shells,
     update({ night = 0, leading = true, doors = 0, side = 1 }: TrainFrame = {}) {
       state.value.set(T.MathUtils.clamp(night, 0, 1), leading ? 1 : -1);
       for (const { mesh, s, dir } of leaves) {
@@ -242,7 +276,7 @@ export function createTrain({ line = 'I', destination = 'Lentoasema', number = 3
       material.dispose();
       if (--retained.refs === 0) {
         for (const { geo } of retained.parts) geo.dispose();
-        cache.delete(high);
+        cache.delete(key);
       }
     },
   };
