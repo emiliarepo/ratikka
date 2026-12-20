@@ -338,6 +338,20 @@ export function createRata(paths:unknown,stream=false){
     span(deck,batch)
     structures.push(batch)
   }
+  // The regional bake extrudes even open OSM shelter roofs as solid houses.
+  // Match only the exact outlines rebuilt by this overlay, including tile halos.
+  const roofs=new Set(data.islands.flatMap(i=>i.canopy?['b'+i.canopy.id]:[]))
+  const shells=new Set(roofs)
+  if(data.dixi){
+    for(const f of Object.values(data.dixi)){
+      shells.add('b'+f.id)
+      if(f.bottom>0)roofs.add('b'+f.id)
+    }
+  }
+  if(data.myyrmaki){
+    for(const f of Object.values(data.myyrmaki))shells.add('b'+f.id)
+    for(const f of [data.myyrmaki.one,data.myyrmaki.two])roofs.add('b'+f.id)
+  }
   const station=new Batch(),bridge=new Batch()
   const islands=data.islands.map(island=>platform(island,station))
   function level(x:number,z:number,y:number){
@@ -360,6 +374,7 @@ export function createRata(paths:unknown,stream=false){
   const car=data.lift&&railLift(data.lift)
   if(car)root.add(car.group)
   const links=data.access?.slice().sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
+  const hallBelow=data.myyrmaki?.hall
   const walk=crossing(data.footbridge,bridge)
   function surface(x:number,z:number,y:number){
     const hall=concourse?.surface(x,z,y)
@@ -374,6 +389,10 @@ export function createRata(paths:unknown,stream=false){
       const hit=sample(x,z,y)
       if(hit){
         hit.blocked=barriers.some(blocks=>blocks(x,z))
+        // The hall walls are at street level below the Myyrmäki platforms.
+        if(hallBelow&&hit.y>hallBelow.center[1]+hallBelow.top&&
+          Math.hypot(x-hallBelow.center[0],z-hallBelow.center[2])<Math.hypot(hallBelow.length,hallBelow.width)/2+1)
+          return {...hit,object:hallBelow}
         return hit
       }
     }
@@ -434,6 +453,6 @@ export function createRata(paths:unknown,stream=false){
     gravel.dispose()
     mat.dispose()
   }
-  return {group:root,update,surface,dispose,terrainCut:cave||covers||mouths?terrainCut:undefined,lift:car?.lift,contact:car?.contact,
+  return {group:root,update,surface,dispose,shells,roofs,terrainCut:cave||covers||mouths?terrainCut:undefined,lift:car?.lift,contact:car?.contact,
     advanceStreetLifts:car?.advanceStreetLifts,canSave:car?.canSave}
 }

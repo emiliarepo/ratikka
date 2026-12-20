@@ -206,7 +206,9 @@ export class CityView {
     this.ground=new Ground(meta,paths,section)
     this.ground.piers=this.piers
     const expanded=!!paths.routes?.['15-0']&&!!paths.routes['15-1']
+    this.rata=createRata(paths,true)
     this.replacements=cityReplacements(expanded)
+    if(this.rata)this.replacements=new Set([...this.replacements,...this.rata.shells])
     if(stationShells.length)this.replacements=new Set([...this.replacements,...stationShells])
     if(metro?.stations.some(s=>s.id===KEILANIEMI))
       this.replacements=new Set([...this.replacements,...keilaReplacementIds])
@@ -275,7 +277,6 @@ export class CityView {
       this.pasila=createPasilansilta(paths,weather)
       if(!this.pasila)throw Error('Missing compiled Pasila deck')
       this.ground.pasila=this.pasila
-      this.rata=createRata(paths,true)
       this.ground.rata=this.rata??undefined
       this.redi=this.ground.redi=createRedi(daylight,kalaStreetA,kalaNorthLift,kalaSouthLift,extendedRedi)
       if(daylight){
@@ -397,6 +398,10 @@ export class CityView {
       const task=(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key)).then(async raw=>{
         const tile=fitEastTile(raw,this.regionalTrunk??this.eastAtlas)
         const fitted=this.fitStreetTile?await this.fitStreetTile(tile):tile
+        const roofs=this.rata?.roofs
+        if(roofs&&fitted.walls?.some(([id])=>roofs.has(id))){
+          fitted.walls=fitted.walls.filter(([id])=>!roofs.has(id))
+        }
         if(this.desired.has(key))this.loaded.set(key,fitted)
       }).catch(e=>{
         if(this.desired.has(key))this.failed.add(key)

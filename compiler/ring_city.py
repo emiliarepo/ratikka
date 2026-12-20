@@ -19,11 +19,55 @@ from shapely.ops import substring
 TRACK_11 = {688162493, 733305103}
 
 
-def platform_ways(pbf):
+def platform_roofs(islands, roofs):
+    """Fit mapped open roofs only where a continuous platform supports the posts."""
+    names = {f'w{ref}': name for (name, _), refs in ring_north.PLATFORMS.items() for ref in refs}
+    groups = {}
+    for deck in islands:
+        name = next((names[i] for i in deck['ids'] if i in names), None)
+        if name:
+            groups.setdefault(name, []).append(deck)
+    for name, decks in groups.items():
+        if any('canopy' in d for d in decks):
+            continue
+        polygons = [sh.Polygon([(x, z) for x, _, z in d['points']]).buffer(0) for d in decks]
+        platform = sh.union_all(polygons)
+        sh.prepare(platform)
+        available = list(zip(decks, polygons))
+        for ref, roof in sorted(roofs.items(), key=lambda item: -item[1].area):
+            if not available or not platform.intersects(roof):
+                continue
+            rect = sh.oriented_envelope(roof)
+            if roof.area < .8*rect.area or platform.intersection(roof).area < .7*roof.area:
+                continue
+            a, b, c, d = np.array(rect.exterior.coords[:4])
+            if np.linalg.norm(b-a) > np.linalg.norm(c-b):
+                a, b, c, d = b, c, d, a
+            start, end = (a+b)/2, (c+d)/2
+            width = np.linalg.norm(a-b)
+            if not (3 <= width <= 15 and np.linalg.norm(end-start) >= 24):
+                continue
+            if not platform.covers(sh.LineString([start, end]).buffer(.85, cap_style='flat')):
+                continue
+            deck, poly = max(available, key=lambda pair: pair[1].intersection(roof).area)
+            if not poly.intersects(roof):
+                continue
+            y = float(np.median([v[1] for v in deck['points']]))
+            deck['canopy'] = dict(id=f'w{ref}', name=name, width=round(width, 3),
+                                  axis=[[round(x, 3), y, round(z, 3)] for x, z in (start, end)])
+            available.remove((deck, poly))
+
+
+def platform_ways(pbf, roofs=None):
     platforms, access = {}, {}
 
     class Platform(osmium.SimpleHandler):
         def way(self, way):
+            if (roofs is not None and way.tags.get('building') == 'roof'
+                    and way.is_closed() and len(way.nodes) >= 4 and way.id not in ring_buildings.WAYS):
+                polygon = sh.Polygon(xz([PROJECT.transform(n.lon, n.lat) for n in way.nodes]))
+                if polygon.is_valid and polygon.area >= 80:
+                    roofs[way.id] = polygon
             if way.id in ring_access.WAYS or way.id in ring_buildings.LINES:
                 coords = xz([PROJECT.transform(n.lon, n.lat) for n in way.nodes])
                 access[way.id] = (coords, int(way.tags.get('step_count', '0')))
@@ -132,7 +176,8 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
     paths, network, timetable, service = map(read, ['paths.rc', 'network.rc', 'timetable.rc', 'service.rc'])
     if any(d['week'] != data['week'] for d in (network, timetable, service)):
         raise ValueError('City and Ring Rail must share a service week')
-    platforms, access = platform_ways(pbf)
+    roofs = {}
+    platforms, access = platform_ways(pbf, roofs)
     paths['rata']['islands'].append(platform_11(platforms))
     haaga = haaga or terrain is not None
     outer = outer or haaga
@@ -185,6 +230,7 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
     links = ring_access.compile_access(access, paths['rata']) if outer else []
     if terrain is not None and pairs >= 3:
         ring_buildings.myyrmaki(platforms, paths['rata'], access)
+    platform_roofs(paths['rata']['islands'], roofs)
     output.mkdir(parents=True)
     for name, obj in [('paths', paths), ('network', network), ('timetable', timetable), ('service', service)]:
         pack(output/f'{name}.rc', obj)
