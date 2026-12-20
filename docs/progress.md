@@ -601,3 +601,7 @@ The [expanded station sweep](metro-matinkyla-track.md#cab-and-portal-checks) fou
 ### Paired road bridges above Ilmalanrinne
 
 The compiler now fits paired beam decks from the municipal survey before blending in lower MML ground. It requires a mapped intermediate rail crossing, a ground road and a measured height difference. On the local Hakamäentie subset, maximum one-metre steps on w38325505, w1069057028 and w25361757 fell from 53, 69 and 61 cm to 6, 7 and 11 cm respectively. The plaza wall stayed unchanged. Repeat the [terrain sections](../qa/terrain_sections.py) on the next full bake and inspect the short footway ends and intermediate rails. No published terrain change.
+
+### Finnoo M–V vestibule
+
+Checked the [isolated west vestibule](metro-finnoo-access.md#local-vestibule-check) with its three escalators and two lifts in Chromium WebGL. The first uphill view exposed a coincident corridor wall. Moving the backing 5 cm behind the incline removed the bands at the same camera pose. The street links and playable journey remain open work.
