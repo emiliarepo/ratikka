@@ -29,8 +29,10 @@ Use the packed 2000111 island. Its east edge midpoint is (−17156.792, 1572.067
 
 Extent OSM footway 1118903498 connects door 8592065117 (−17145.859, 1622.346) to plaza node 10235694027 (−17157.240, 1635.731). To reproduce, sample the containing pixels of MML L4131E after converting the local line from EPSG:3879 to EPSG:3067. At 0, 2, 4, 8, 12 and 17.57 m from the door the 2 m grid gives +10.588, +10.304, +10.341, +10.211, +10.114 and +10.130 m N2000. The grid at the door is 59 cm above the design hall floor. Check the packed plaza and finished threshold before opening the glazing. The room still ends indoors.
 
-### Opt-in island connection
+### Local QA ride
 
-Construct `const access=kivenlahtiAccess(station,quality)` once. Pass `access.opening` as the fourth argument to `alaHall('kivenlahti',room,tile,access.opening)`. This removes the placeholder doors and opens only the east screen from −7.9 to +6.2 m up to the 4.19 m lintel. Omitting the argument keeps both screens closed. Mount the access group, update with elapsed seconds and dispose on unload. Use the mapped walk inside the room, retaining normal island collisions beyond the 0.55 m overlap. Advance support even while stationary. No registration is included.
+On the [Kivenlahti loopback ride](../../../docs/metro-finnoo-access.md#kivenlahti-loopback-ride), use `?qa&west=kivenlahti`. The stage mounts A after Espoonlahti. Only the mapped room opens the east screen, from −7.9 to +6.2 m below the 4.19 m lintel. The west screen and street doors stay closed.
 
-After compiling, run `node --test --test-concurrency=1 tests/metro-{ala,kivenlahti-access,soukka-access}.test.mjs`. The CPU check traverses both banks and both cars with the island and screen at 15 Hz (light) and 60 Hz (high). It samples 0.26 m lateral clearance at 1.32 m and a vertical ray from 0.16 to 2.04 m at waypoints and once per simulated second. Check benches, tunnel shells, rendered signs and train in the client before opening A.
+After compiling, run `node --test --test-concurrency=1 tests/metro-{ala,kivenlahti-access,espoonlahti-access}.test.mjs`. At 15 and 60 Hz the CPU tests traverse both banks and both through lifts. A separate journey uses the packed island corners and a synthetic M1 schedule. Alight, walk through the east screen, ride to 1 and back, then return to the same door and board the next departure.
+
+Repeat in the client with the verified supplement. Compare both platform ends, lift approaches, the turn at −1 and the readers with the views above. Inspect tunnel clearance from the cab and the train side. Check the packed plaza before enabling any street crossing.

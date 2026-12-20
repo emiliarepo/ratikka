@@ -6,6 +6,18 @@ import {hallContact,insideFloor} from '../west/contact.js'
 import {back,banks,cars,depth,floors,front,hall,lanes,liftU,opening,pitch,platform,readers} from './plan.js'
 import {kivenlahtiView} from './view.js'
 
+export function kivenlahtiRoom(stations:readonly Station[],quality:'light'|'high'){
+  const station=stations.find(s=>s.id==='2000111')
+  if(!station)throw Error('Missing Kivenlahti platform')
+  const room=kivenlahtiAccess(station,quality)
+  const {group,walk,dispose}=room
+  return {station:station.id,group,walk,dispose,crossing:()=>undefined,streetSight:()=>false,
+    update(eye:{x:number;z:number},seconds:number){
+      group.visible=Math.hypot(eye.x-group.position.x,eye.z-group.position.z)<300
+      if(group.visible)room.update(seconds)
+    }}
+}
+
 export function kivenlahtiAccess(station:Station,quality:'light'|'high'){
   if(station.id!=='2000111'||station.platform.some(p=>Math.abs(p[1]-platform)>.01))
     throw Error('Expected Kivenlahti design platform')
