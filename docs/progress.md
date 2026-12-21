@@ -2,6 +2,10 @@
 
 ## 2026-12-21
 
+- Expanded the Finnoo backlog to cover the lift hall, through-car access and floor guide. Recorded minimal action prompts and shared transit systems as game-wide requirements. No gameplay changes or new verification in this entry.
+
+- Logged the [Finnoo entrance and river report](issues.md#finnoo-street-access-and-river-crossing) and the requested expansion-wide checks. Reproduction and fixes deferred at the owner’s request.
+
 - Regional desktop memory follow-up against 3a2087e4. Page the skyline and tree data on desktop and stream validated pedestrian loops into the index during startup. The title still renders the bridge and street life. Five alternating runs per build on pinned V3 in Chromium at 1440 × 900 gave median sampled peak JS heap plus backing storage of 1,427 → 1,116 MiB and post-GC menu usage of 994 → 862 MiB. Menu readiness took 8.05 → 9.65 s. These launch measurements preceded the final change to share one decoded buffer per page on desktop and touch. They exclude native Blob storage, GPU allocations and process overhead.
 - Run `.venv/bin/python -m qa.driving_frames PACKAGE --long` with the regional package. Before the final client started moving, post-GC memory measured 942 MiB on Line 12 and 882 MiB on M1, down from 1,092 and 1,022 in the previous cab run. Over 174 m and 819 m, respectively, the longest callback gaps were 22.7 and 22.3 ms. One run per route does not establish a frame rate guarantee. Check eviction, return, mixed skyline lengths and pedestrian decoding with `node --test tests/{horizon,skyline-residency,walkers}.test.mjs`.
 
