@@ -1,6 +1,7 @@
 import {CanvasTexture,Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point} from '../stations/frame.js'
+import {stoneEdge} from './stone.js'
 import type {HallFloor} from '../west/contact.js'
 import type {eastBanks,eastCars,eastDoors,underpass} from './east.js'
 
@@ -39,8 +40,7 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
     }
     for(let i=0;i<plan.length;i++){
       if(open.includes(i))continue
-      const a=at(i),b=at((i+1)%plan.length)
-      wall(a,b,roof,stone)
+      stoneEdge(batch,plan,i,y,roof,stone)
     }
   }
   function sign(x:number,y:number,z:number,yaw:number,fi:string,sv:string,width=3.6){
@@ -157,8 +157,11 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
     if(i<path.length-1)batch.quad(at(a,-1,3.35),at(a,1,3.35),at(b,1,3.35),at(b,-1,3.35),0x6a6b69)
     for(const k of [-1,1]){
       wall(at(a,k),at(b,k),i===path.length-1?1:3.35,0x486573)
-      if(i===path.length-1)wall(at(a,k,1),at(b,k,1),4.6,0xaaa79f)
-      if(i===path.length-1)continue
+      if(i===path.length-1){
+        // Retaining walls step down with the bank outside the deck.
+        batch.quad(at(a,k,1),at(b,k,1),at(b,k,1.15),at(a,k,3.6),0xaaa79f,[.7,.7,1,1])
+        continue
+      }
       const count=Math.ceil((b.v-a.v)/2)
       for(let j=0;j<count;j++){
         const t=(j+.5)/count

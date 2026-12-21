@@ -74,7 +74,9 @@ export function matinkylaWestTerrainCut(x?:number,z?:number,size=0){
   })
   return `{vec2 mw=worldPos.xz-vec2(${a},${b});
     float u=dot(mw,vec2(${c-a},${s-b})),v=dot(mw,vec2(${b-s},${c-a}));
-    if(worldPos.y>7.5&&worldPos.y<9.5&&(${cuts.join('||')}))discard;}`
+    if(worldPos.y>7.5&&worldPos.y<9.5&&(${cuts.join('||')}))discard;
+    // The tile border at z=1152 hangs its skirt through the upper hall.
+    if(worldPos.y<4.5&&u>=80.4&&u<=105.1&&v>=15.4&&v<=20.2)discard;}`
 }
 
 const mall={owner:'bw8034765',tile:'-61_4',sourceFaces:271,
@@ -86,9 +88,12 @@ export async function fitMatinkylaTile(tile:Tile){
   const fitted=await cutStreetShell(west,{...mall,prisms:[...eastDoors.map(({at,half,entrance:{y}})=>({
     vertices:[at(-half,-.3),at(half,-.3),at(half,.3),at(-half,.3)],y:[y-.1,y+2.65] as const,
   })),{vertices:rect(47.85,50.4,-15,-14),y:[8.43,12.18]}]})
+  // Continuous grey sheet stands in for the generic office windows.
+  const buildings=fitted.buildings.map(b=>b.id===mall.owner?
+    {...b,kind:'garage',facade:'metal',floors:4,colour:[0xc9cdcc,1,0x5c6468,1]}:b)
   const walls=fitted.walls
   if(!walls?.some(([id])=>id===mall.owner))throw Error('Missing Iso Omena footprint')
-  return {...fitted,walls:walls.map(([id,poly]):[string,Polygon]=>{
+  return {...fitted,buildings,walls:walls.map(([id,poly]):[string,Polygon]=>{
     if(id!==mall.owner)return [id,poly]
     const [rim,...holes]=poly
     const ring=rim.slice()

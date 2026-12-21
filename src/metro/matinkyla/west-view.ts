@@ -2,6 +2,7 @@ import {CanvasTexture,Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtil
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {hallStrip,liftPair} from '../stations/wayfinding.js'
+import {stoneEdge} from './stone.js'
 import {westBanks,westEdge,westLevels,westLifts,westMouths,westWorld} from './west.js'
 
 type Plan=[number,number]
@@ -51,7 +52,7 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
       if(open.includes(i))continue
       const a=at(i),b=at((i+1)%plan.length)
       if(stripes.includes(i))striped(a,b)
-      else wall(a,b,roof,0xbdb6ad)
+      else stoneEdge(batch,plan,i,y,roof,0xc6bfb5)
     }
   }
   // Keep the glazed overlight and mullions above the clear walking height.
@@ -124,7 +125,7 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
     for(const [x,y,side] of [[left,low,-1],[right,high,1]]){
       const half=bank?2.34:2.48
       wall([x,y+2.8,mid-half],[x,y+2.8,mid+half],roof-2.8,0x263646)
-      sign([x+side*.08,y+2.83,mid],side*Math.PI/2,half*1.94)
+      sign([x+side*.08,y+3.27,mid],side*Math.PI/2,half*1.94)
       batch.box(x,y,mid,.13,2.8,2*half-4.25,0x34445b)
     }
   }
