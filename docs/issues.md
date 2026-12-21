@@ -10,6 +10,16 @@ Player report, pending reproduction. An entrance foundation sits so high above t
 - Trace the road from both banks. Check the mapped crossing, rendered span and continuous travel surface. Inspect bank geometry up close and across tile boundaries after detail loads and on a return visit.
 - Repeat these checks beyond Tapiola–Itäkeskus, including both eastern branches. Other stations are at risk but unconfirmed. Compare the packed terrain with station overrides and runtime detail levels before choosing a shared fix.
 
+### Finnoo interior and shared passenger controls
+
+Player report, pending reproduction. Previous journey checks missed visible defects and confusing prompts. Verify the whole route at walking height in the public build with ordinary controls.
+
+- Follow the floor guide beyond the platform in both directions. Check both edges for constant width and continuous joins around every turn. Preserve the centre stripe through the normal corridor beside the rock recess.
+- Recheck the entire lift hall against the HSL plan and photographs from multiple angles. Check the room footprint, curved walls, landing depths and door alignment together. The lift bank should follow a smooth arc. Compare views from both ends and the centre.
+- A wall appears to block the far side of the through lifts. Check each car from both landings. Enter, ride and walk out the opposite door without repositioning. Verify visible openings, door animation and collision agree.
+- At Finnoo C the bottom hint combines Finnoonsilta / Finnobron, step-out advice, V, M and bilingual transfer instructions. Show only the currently usable key and a short localized action such as **[E] Ride lift**. Clear it during travel and on leaving. Walking out needs no prompt. Keep destination and transfer signage in the station.
+- Exercise the same interaction across tram, Metro and commuter rail. Share action selection, key bindings, prompt rendering and dismissal. Test boarding, riding, alighting and transfers across modes, including remapped controls and transitions where no action applies.
+
 ### Other map and movement checks
 
 - **Keilaniemi street relief.** Run `python -m qa.street_relief CITY --centre -6465 -647` on both builds. The 3,632-tile city has six path candidates in 7,382 samples within 450 m. Path 1203631565 dips 54 cm below the lower of its two shoulders at (−6317.91, −1051.42). Path 620200501 rises 39 cm above both shoulders at (−6245.4, −860.7). The [audit](../qa/street_relief.py) compares ground four metres each way and reports excursions of at least 15 cm. It covers packed walking and traffic lines. Check other pavement separately. Verify steps, ramps and crossings before changing heights.

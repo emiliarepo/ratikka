@@ -2,6 +2,8 @@
 
 ## 2026-12-21
 
+- Expanded the Finnoo backlog to cover the lift hall, through-car access and floor guide. Recorded minimal action prompts and shared transit systems as game-wide requirements. No gameplay changes or new verification in this entry.
+
 - Logged the [Finnoo entrance and river report](issues.md#finnoo-street-access-and-river-crossing) and the requested expansion-wide checks. Reproduction and fixes deferred at the owner’s request.
 
 - Regional desktop memory follow-up against 3a2087e4. Page the skyline and tree data on desktop and stream validated pedestrian loops into the index during startup. The title still renders the bridge and street life. Five alternating runs per build on pinned V3 in Chromium at 1440 × 900 gave median sampled peak JS heap plus backing storage of 1,427 → 1,116 MiB and post-GC menu usage of 994 → 862 MiB. Menu readiness took 8.05 → 9.65 s. These launch measurements preceded the final change to share one decoded buffer per page on desktop and touch. They exclude native Blob storage, GPU allocations and process overhead.

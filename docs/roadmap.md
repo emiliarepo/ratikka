@@ -2,6 +2,10 @@
 
 ## Active requests
 
+- **Rework Finnoo beyond the platform.** Fix the blocked through lifts, hall geometry, curved lift bank and broken floor guide. Verify the complete walk in both directions. See [interior checks](issues.md#finnoo-interior-and-shared-passenger-controls).
+
+- **Unify tram, Metro and train systems.** Default to shared implementations for equivalent behaviour. Identify duplicated logic first and keep mode-specific code only where behaviour genuinely differs. Start with passenger interactions and minimal, context-aware key hints. Show only the available action and its bound key.
+
 - **Restore street access at Finnoo.** Reproduce the raised entrance, interrupted river crossing and blocky banks on the public city. Then check every newer station west of Tapiola and east of Itäkeskus on both branches for the same failure modes. Prioritize blocked routes. See [terrain checks](issues.md#finnoo-street-access-and-river-crossing).
 
 - Lower memory during real journeys on Mac and phones. Measure whole-process memory on hardware and reduce the time spent compressing local scenery at launch.
