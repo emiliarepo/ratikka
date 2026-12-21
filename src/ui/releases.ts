@@ -6,6 +6,15 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.2.1',
+    date:'2026-12-21',
+    notes:[
+      'Look for the illuminated Christmas spruce in Tapulikaupunki and three new winter light installations around the region.',
+      'The game uses less memory at startup and loads more station scenery as you approach, especially on phones.',
+      'Fixed flickering Metro fleet numbers, Sm5 seats and passenger shadows.'
+    ]
+  },
+  {
     version:'2.2.0',
     date:'2026-12-21',
     notes:[
