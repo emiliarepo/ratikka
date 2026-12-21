@@ -1,5 +1,6 @@
-import {CanvasTexture,Group,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace} from 'three'
-import {Batch,type Point} from '../stations/frame.js'
+import {type CanvasTexture,ClampToEdgeWrapping,Group,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
+import {batchArtwork} from '../stations/finishes.js'
+import {Batch,bindArtwork,type Point} from '../stations/frame.js'
 import type {Layout} from './layout.js'
 
 const steel=0x878e94,white=0xe7e6de,black=0x24282d,red=0xc62528
@@ -10,18 +11,23 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
   const frame=terminal?white:buried?steel:0x394147
   const cars:(()=>void)[]=[]
   group.name=station.fi
+  const labels=new Map<string,CanvasTexture>()
   function sign(text:string,at:Point,width:number,across:boolean){
-    const canvas=document.createElement('canvas')
-    canvas.width=1024;canvas.height=112
-    const ctx=canvas.getContext('2d')!
-    ctx.fillStyle='#17488a';ctx.fillRect(0,0,1024,112)
-    ctx.fillStyle='#cc302b';ctx.fillRect(0,0,1024,16)
-    ctx.fillStyle='white';ctx.font='bold 64px sans-serif';ctx.textAlign='center'
-    ctx.fillText(text,512,87,986)
-    const map=new CanvasTexture(canvas)
-    map.colorSpace=SRGBColorSpace
+    let map=labels.get(text)
+    if(!map){
+      map=batchArtwork(1024,112,ctx=>{
+        ctx.fillStyle='#17488a';ctx.fillRect(0,0,1024,112)
+        ctx.fillStyle='#cc302b';ctx.fillRect(0,0,1024,16)
+        ctx.fillStyle='white';ctx.font='bold 64px sans-serif';ctx.textAlign='center'
+        ctx.fillText(text,512,87,986)
+      })
+      map.wrapS=map.wrapT=ClampToEdgeWrapping
+      map.anisotropy=1
+      labels.set(text,map)
+    }
     for(const side of [-1,1]){
       const mesh=new Mesh(new PlaneGeometry(width,width*.11),new MeshBasicMaterial({map}))
+      bindArtwork(mesh,map)
       mesh.rotation.y=-Math.atan2(dz,dx)+(across?Math.PI/2:0)+(side<0?Math.PI:0)
       mesh.position.set(...world(at))
       group.add(mesh)

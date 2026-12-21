@@ -24,8 +24,7 @@ test('opposite island approaches have legible, correctly sided service boards',(
   }
 })
 
-test('static artwork paints once at full size for the first visible batch only',t=>{
-  let coarse=true
+for(const coarse of [true,false])test(`static artwork paints once at full size on first draw (coarse ${coarse})`,t=>{
   const before=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
   Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:coarse})})
   t.after(()=>{
@@ -50,13 +49,9 @@ test('static artwork paints once at full size for the first visible batch only',
       assert.equal(map.image.width,1024)
       assert.equal(map.image.height,3072)
     }
-    coarse=false
-    const desktop=batchArtwork(512,512,()=>draws.push('desktop'))
-    assert.deepEqual(draws,['composite','shared','desktop'])
     for(const free of release)free()
     map.dispose()
     composite.dispose()
-    desktop.dispose()
   })
 })
 

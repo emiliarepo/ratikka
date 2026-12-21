@@ -2,7 +2,7 @@ import {elevation,type Tile} from '../../core/spatial.js'
 import type {concourseSigns} from '../access/concourse-signs.js'
 import type {StreetThreshold} from '../access/street-portal.js'
 import {kurviStreets,streetLiftOffset} from './kurvi.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork} from '../stations/finishes.js'
 import {stationName} from '../stations/wayfinding.js'
 import {signBlue,signSymbol} from '../stations/symbols.js'
 import type {Group} from 'three'
@@ -140,7 +140,7 @@ export function graniteApron(s:Passage,inset=0):Quad{
 }
 
 function graniteMargins(tile:Tile){
-  const stone=typeof document==='undefined'?undefined:paint(128,192,c=>{
+  const stone=typeof document==='undefined'?undefined:batchArtwork(128,192,c=>{
     c.fillStyle='#484a4b'
     c.fillRect(0,0,128,192)
     c.fillStyle='#a5a399'
@@ -183,7 +183,7 @@ export function streetSigns(group:Group,art:Batch,signs:ReturnType<typeof concou
   const margins=graniteMargins(tile)
   const letters=Object.keys(kurviStreets) as Letter[]
   const h=172,w=1536,rows=letters.length
-  const label=typeof document==='undefined'?undefined:paint(w,h*rows,c=>letters.forEach((letter,i)=>{
+  const label=typeof document==='undefined'?undefined:batchArtwork(w,h*rows,c=>letters.forEach((letter,i)=>{
     const y=h*(rows-1-i),icon=h/2
     c.fillStyle='#fffef9'
     c.fillRect(0,y,w,h)

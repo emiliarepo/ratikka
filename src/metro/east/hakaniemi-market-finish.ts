@@ -1,6 +1,6 @@
 import type {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {batchArtwork,paint,terrazzo} from '../stations/finishes.js'
+import {batchArtwork,terrazzo} from '../stations/finishes.js'
 import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import type {concourseSigns} from '../access/concourse-signs.js'
 
@@ -8,7 +8,7 @@ type Canvas=CanvasRenderingContext2D
 const charcoal=0x202529,steel=0x858889,white=0xfaffff
 const sides=[-1,1]
 export const hakaniemiTramStops=['D','Pysäkit 12–15','Hållplatser 12–15'] as const
-const canvas=(f:(g:Canvas)=>void)=>typeof document!=='undefined'?paint(512,512,f):undefined
+const canvas=(f:(g:Canvas)=>void)=>typeof document!=='undefined'?batchArtwork(512,512,f):undefined
 const project=([x,,z]:Point):[number,number]=>[x/4,(z+1)/4]
 
 function lining(g:Canvas){

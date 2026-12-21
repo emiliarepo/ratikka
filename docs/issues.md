@@ -59,7 +59,9 @@ For the next full review, log each affected tile, building ID and camera positio
 
 ## Visual and platform work
 
-- **Regional iPhone startup near 28%.** The owner reports a crash before the next progress update and slower Mac loading. The packaged desktop reproduction at `d35e85c3` went from 26% to 45% during station and city construction. Check the new 29%, 36% and 40% milestones in a fresh phone launch, then enter a station, return to the menu and reload. Record the last milestone and any WebKit termination report. Chromium touch emulation does not reproduce iOS memory limits.
+- **Regional iPhone startup after 36%.** The crash persisted after #511. This marker precedes mobile WebGL context creation. Recheck on iOS, including the first rendered frame. Chromium touch emulation does not establish a safe WebKit memory peak.
+
+  **Prior report at 28%.** The owner reports a crash before the next progress update and slower Mac loading. The packaged desktop reproduction at `d35e85c3` went from 26% to 45% during station and city construction. Check the new 29%, 36% and 40% milestones in a fresh phone launch, then enter a station, return to the menu and reload. Record the last milestone and any WebKit termination report. Chromium touch emulation does not reproduce iOS memory limits.
 
   **Earlier phone report.** A prior launch reached 85% before crashing. The public HTML advertised `d0219c07` when checked afterward. The exact phone build and cause remain unknown. On initial menu load, [stage preparation](../src/view/stage.ts) maps [nearby tile processing](../src/view/city.ts) to 65–92%. At 85%, roughly three quarters of those tiles are active or failed. Capture tile completion, horizon preparation and first draw separately because the last painted percentage can lag.
 

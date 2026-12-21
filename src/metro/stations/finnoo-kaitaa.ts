@@ -1,6 +1,6 @@
 import {platformFascia} from './fascia.js'
 import {Batch,type Point} from './frame.js'
-import {paint} from './finishes.js'
+import {batchArtwork} from './finishes.js'
 import {finnooPanels,finnooWaves} from './finnoo.js'
 import type {PlatformInterior} from './interior.js'
 import {kaitaaRoots} from './kaitaa.js'
@@ -12,7 +12,7 @@ const black=0x202126,white=0xfffdf5,steel=0x93989b
 type KaitaaOpening={left:number;right:number;foot:number;shaftEnd:number;shaftRight:number}
 
 export function pesHall(theme:PesHall,room:Room&Pick<PlatformInterior,'group'>,tile:number,opening?:KaitaaOpening){
-  const map=paint(2048,512,theme==='finnoo'?finnooPanels:kaitaaRoots)
+  const map=batchArtwork(2048,512,theme==='finnoo'?finnooPanels:kaitaaRoots)
   const art=new Batch(room.frame.world,map)
   pesInterior(theme,room,tile,art,opening)
   const release=art.finish(room.group)
