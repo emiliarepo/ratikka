@@ -36,10 +36,8 @@ test('steady frames earn a boost, sustained misses back off with increasing cool
 const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},{u:{}})
 const tile={key:'-1_1',x:-192,z:192,h:Int16Array.from({length:193**2},(_,i)=>i*173%1709-880),
   factor:1,dim:194,ground:new Uint8Array(194**2)}
-for(const mobile of [false,true])for(const level of [0,1,2] as const)test(
-  (mobile?'mobile':'desktop')+' ground '+level+' preserves every face, normal, outer skirt and winding',()=>{
-  const whole=kit.create(tile,level), split=kit.create(tile,level,mobile,whole.material)
-  assert.equal(split.children.length,(mobile?[9,4,0]:[4,0,0])[level])
+for(const level of [0,1,2] as const)test('rebuilt ground '+level+' keeps its material, faces, normals, skirt and winding',()=>{
+  const whole=kit.create(tile,level), rebuilt=kit.create(tile,level,whole.material)
   const ids=new Map<string,number>(),remaining=new Set<string>(),v=new Vector3()
   function check(field:Object3D,original:boolean){
     field.traverse(mesh=>{
@@ -64,33 +62,15 @@ for(const mobile of [false,true])for(const level of [0,1,2] as const)test(
     })
   }
   check(whole,true)
-  check(split,false)
+  check(rebuilt,false)
   assert.equal(remaining.size,0)
-  assert.equal(split.material,whole.material)
+  assert.equal(rebuilt.material,whole.material)
   let disposed=0
   whole.material.addEventListener('dispose',()=>disposed++)
   whole.userData.dispose(true)
   assert.equal(disposed,0)
-  split.userData.dispose()
+  rebuilt.userData.dispose()
   assert.equal(disposed,1)
-})
-
-test('a moving desktop eye skips offscreen dense ground and recovers it on reversal',()=>{
-  const field=kit.create(tile,0,false)
-  const eye=new PerspectiveCamera(50,16/9,.065,8000)
-  eye.position.set(tile.x+96,3,tile.z+96)
-  const seen=new Set<Object3D>()
-  for(const direction of [1,-1]){
-    eye.position.z=tile.z+96+direction*25
-    eye.lookAt(eye.position.x,3,eye.position.z+direction)
-    eye.updateMatrixWorld()
-    const clip=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
-    const visible=field.children.filter(patch=>clip.intersectsObject(patch))
-    assert.ok(visible.length>0&&visible.length<field.children.length)
-    for(const patch of visible)seen.add(patch)
-  }
-  assert.equal(seen.size,field.children.length)
-  field.userData.dispose()
 })
 
 test('packed static normals and colours retain signed values within half a step',()=>{
@@ -181,7 +161,7 @@ test('a missing neighbour joins the coarse profile without lowering the detail s
   heights[192*193+4]=270
   const tile={key:'-1_-1',x:-192,z:-192,h:heights,ground:new Uint8Array(193*193),dim:193,factor:1}
   for(const level of [0,1,2] as const){
-    const field=kit.create(tile,level,true)
+    const field=kit.create(tile,level)
     const ray=new Raycaster(new Vector3(-188,3, -1),new Vector3(0,0,1))
     assert.ok(ray.intersectObject(field).some(hit=>Math.abs(hit.point.z)<.001))
   }

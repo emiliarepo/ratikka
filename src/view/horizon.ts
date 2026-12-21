@@ -1,5 +1,6 @@
 import {decodeBase64} from '../edges/index.js'
 import {finite,list,numbers} from '../core/rc.js'
+import {registerFacts} from '../residential/typology.js'
 import type {HorizonData} from './distant.js'
 
 type Rows=HorizonData['skyline'][string]
@@ -13,7 +14,7 @@ export function skylineRow(row:unknown):row is Rows[number] {
   return list(row)&&finite(row[0])&&finite(row[1])&&text(row[2])&&numbers(row[3])&&text(row[4])&&
     (row[5]===undefined||finite(row[5]))&&(row[6]==null||text(row[6]))&&(row[7]==null||finite(row[7]))&&
     (row[8]==null||text(row[8]))&&(row[9]==null||colour(row[9]))&&(row[10]===undefined||typeof row[10]==='boolean')&&
-    (row[11]===undefined||!!row[8]&&list(row[11])&&row[11].every(numbers))
+    (row[11]==null||!!row[8]&&list(row[11])&&row[11].every(numbers))&&(row[12]===undefined||registerFacts(row[12]))
 }
 
 const encoder=new TextEncoder(),decoder=new TextDecoder()

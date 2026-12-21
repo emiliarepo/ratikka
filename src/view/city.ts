@@ -227,7 +227,7 @@ export class CityView {
       this.ground.eastAccess=this.east.street
       this.replacements=new Set([...this.replacements,...eastShells])
     }
-    this.buildings=buildingKit(weather,this.replacements)
+    this.buildings=buildingKit(weather,this.replacements,()=>this.mobile||this.quality===0)
     this.flora=createFlora()
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)
     this.bridges=createBridges(paths.bridges,weather)
@@ -514,7 +514,7 @@ export class CityView {
   make(tile:Tile,level:Quality){
     const row=this.active.get(tile.key)
     const retained=row?.field.material
-    const field=this.terrain.create(tile,level,this.mobile,retained)
+    const field=this.terrain.create(tile,level,retained)
     let ainoa=row?.ainoa
     let hidden=this.suppressed
     if(!row&&this.tapiolaRoom&&tile.buildings.some(b=>squareShells.has(b.id)||ainoaPodiumIds.has(b.id)||ainoaTowers.has(b.id))){

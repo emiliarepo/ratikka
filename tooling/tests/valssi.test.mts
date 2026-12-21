@@ -5,8 +5,8 @@ import { gunzipSync } from 'node:zlib';
 import { PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { Route, routesFrom } from '../web/core/route.js';
 import { createValmet } from '../web/valmet/index.js';
-import {interiorCamera, aisleCamera} from '../web/valmet/camera.js';
-import * as V from '../web/valmet/interior.js';
+import {saloonCamera} from '../web/interior/camera.js';
+import {valmet as V} from '../web/valmet/interior.js';
 
 const context = new Proxy({}, { get: (o, k) => Reflect.get(o,k) ?? (() => {}) });
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}});
@@ -19,7 +19,7 @@ const routes = [false, true].map(bend => new Route(bend ? 'curve' : 'straight', 
     ? [19 * Math.cos(i / 38), i * .008, 19 * Math.sin(i / 38)] : [0, 0, -i / 2]),
 }));
 function eyeHeight(p:NonNullable<ReturnType<typeof V.stand>>){
-  const pose=V.interiorPose(p);assert.ok(pose);return pose.y;
+  const pose=V.pose(p);assert.ok(pose);return pose.y;
 }
 const paths = new URL('../web/city/paths.rc', import.meta.url);
 if (existsSync(paths)) {
@@ -30,7 +30,7 @@ test('every native seat, including sideways folding seats, is aimable and faces 
   assert.equal(V.seats.length, 49);
   assert.equal(V.seats.filter(s => s.fold).length, 3);
   assert.deepEqual(V.seats.map(({ localZ, ...s }) => ({ ...s, z: localZ })), car.seats);
-  assert.equal(V.interiorPose(null, 49), null);
+  assert.equal(V.pose(null, 49), null);
   car.place(routes[1], 40);
   car.update();
   car.group.updateMatrixWorld(true);
@@ -49,7 +49,7 @@ test('every native seat, including sideways folding seats, is aimable and faces 
     assert.ok(busy!==undefined);
     assert.equal(V.seatInSight(p, busy), -1);
     assert.notEqual(V.freeSeat(busy, i), i);
-    assert.ok(interiorCamera(eye, car, null, i));
+    assert.ok(saloonCamera(eye, car, V, null, i));
     const g = car.sections[s.section].group;
     const pos = g.worldToLocal(eye.position.clone());
     close(pos.y, s.eyeY);
@@ -116,7 +116,7 @@ for (const route of routes) {
         for (let k = 1; k <= hz * 6; k++) {
           V.stride(p, v, { forward: 1, run: true }, 1 / hz);
           car.place(route, 40 + 4 * k / hz);
-          aisleCamera(eye, car, p);
+          saloonCamera(eye, car, V, p);
           if (k % (hz / 15) === 0) trace.push([p.x, p.z, ...eye.position, ...eye.quaternion]);
         }
         close(p.z, sign === 1 ? V.minZ : V.maxZ);
@@ -132,7 +132,7 @@ test('both bellows follow rendered end planes across a graded curve', () => {
   car.update();
   for (const [i, z] of [-3.2, 3.2].entries()) {
     const p = V.aisle(z);
-    aisleCamera(eye, car, p);
+    saloonCamera(eye, car, V, p);
     const a = car.sections[i], b = car.sections[i + 1];
     const expected = a.group.localToWorld(new Vector3(p.x, 2.5, a.length / 2 - .304))
       .lerp(b.group.localToWorld(new Vector3(p.x, 2.5, -b.length / 2 + .304)), .5);

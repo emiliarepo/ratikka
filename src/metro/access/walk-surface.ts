@@ -7,7 +7,6 @@ export interface WalkPose {x:number;y:number;z:number;bearing:number;pitch:numbe
 export interface StationCue {
   label:string
   handled?:boolean
-  alternate?:{label:string;action:()=>boolean}
 }
 export interface StationContact {
   floor(from:Point,x:number,z:number):number|undefined

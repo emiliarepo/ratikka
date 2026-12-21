@@ -28,7 +28,7 @@ const upper=(u:number,v:number)=>narinkkaWorld([u,eastApron(u,v)??eastLevel,v])
 const upperPath=[upper(.58,eastVestibule),upper(-2.0,eastVestibule),upper(-16,40.9),...eastLiftEWay.map(([u,v])=>upper(u,v))]
 const name='H72153 east same-side E/M lift'
 
-test(name+' keeps the rear doors shut during direct rides and rejects the jamb or an uncalled car',()=>{
+test(name+' opens each side only at its floor and rejects the jamb or an uncalled car',()=>{
   const w=createNarinkkaMetroLift(),{contact,snapshot}=w
   try{
     assert.deepEqual(eastLiftIdentity.sourceLevels,['M','K','E'])
@@ -51,9 +51,12 @@ test(name+' keeps the rear doors shut during direct rides and rejects the jamb o
     assert.ok(contact.interaction?.(board,true)?.handled)
     assert.equal(snapshot().phase,'closing')
     assert.ok(contact.obstructed(board,blocked))
-    const keep=contact.advanceSupport?.(board,7)!
+    assert.equal(contact.advanceSupport?.(board,21),eastLiftK)
+    assert.deepEqual(snapshot().doors,[0,0,1])
+    assert.ok(contact.interaction?.(wrong,true)?.handled)
+    const keep=contact.advanceSupport?.(wrong,7)!
     assert.equal(snapshot().phase,'travelling')
-    assert.ok(keep<eastLevel&&keep>eastPlatform)
+    assert.ok(keep<eastLiftK&&keep>eastPlatform)
     assert.deepEqual(snapshot().doors,[0,0,0])
     assert.ok(contact.obstructed([board[0],keep,board[2]],low))
     assert.equal(contact.advanceSupport?.([board[0],keep,board[2]],14),eastPlatform)
@@ -151,17 +154,14 @@ for(const fps of [15,60])test('Kamppi through-car opens only the served landing 
   const at=(y:number,v=eastLiftV,offset=.17)=>narinkkaWorld([eastLiftU+offset,y,v])
   const K=kamppiKStair.deck
   try{
-    for(const [from,to,offset] of [[eastLevel,K,.59],[K,eastLevel,.59],[eastLevel,eastPlatform,.17],
-      [eastPlatform,K,.59],[K,eastPlatform,.17]]){
+    for(const [from,to,offset] of [[eastLevel,K,.59],[K,eastPlatform,.17],[eastPlatform,eastLevel,.59]]){
       const on=at(from,eastLiftV,offset)
       const cue=contact.interaction?.(on)
       const centre=contact.interaction?.(at(from))
-      assert.ok(cue?.alternate)
-      assert.equal(cue.label,centre?.label)
-      assert.equal(cue.alternate.label,centre?.alternate?.label)
-      if(to===K||from===K&&to===eastLevel)assert.equal(cue.alternate.action(),true)
-      else assert.equal(contact.interaction?.(on,true)?.handled,true)
-      assert.equal(cue.alternate.action(),false)
+      assert.equal(cue?.label,'Ride lift')
+      assert.deepEqual(cue,centre)
+      assert.equal(contact.interaction?.(on,true)?.handled,true)
+      assert.equal(contact.interaction?.(on,true)?.handled,undefined)
       let h=from
       for(let i=0;i<21*fps;i++){
         const next=contact.advanceSupport?.([on[0],h,on[2]],1/fps)!
@@ -214,7 +214,8 @@ test('Both K aisles link D, the escalators and each rear car door to the Metro i
     w.walk([9,cab,20,xy(u+off,eastLiftFace+.88)])
     assert.equal(w.person.y,eastPlatform)
     w.walk([cab])
-    w.lift(20,'L')
+    w.lift(21)
+    w.lift(21)
     assert.equal(w.person.y,deck)
     w.walk([cab,entry,...aisle(-1).reverse(),terminal(end+2,-1.08+off),terminal(-48,-1.08+off)])
     assert.equal(w.person.y,eastLevel)

@@ -10,7 +10,7 @@ import type {Lens,LensSettings} from '../view/lens.js'
 
 export interface BirdPlayer {
   game:Pick<Session,'pose'|'paused'>
-  settings:Pick<LensSettings,'touch'|'fov'>&{hints:boolean}
+  settings:Pick<LensSettings,'touch'|'fov'>
   stage:{
     city:{ground:FlightGround; prepare(p:Vector3):Promise<unknown>}
     camera:PerspectiveCamera
@@ -35,7 +35,6 @@ export class Bird extends Flight{
   returnPoint:Vector3
   node:HTMLElement
   help:HTMLElement
-  timer:number
   dismiss:(e:PointerEvent)=>void
   declare lastCruise?:boolean
 
@@ -52,21 +51,18 @@ export class Bird extends Flight{
       ${button('reset','Centre view (V)','reset')}
       ${button('guide','Flight controls','help')}
       </nav>
-      <aside>Journey paused · Drag to look · ${app.settings.touch?
-        'Pinch to zoom · Left pad to fly · Arrows for height':
-        'Scroll to zoom<br>WASD fly · R / F height · Shift fast · Alt slow<br>Space cruise or hover · O orbit · H hide · G return'}</aside>
+      <aside>${app.settings.touch?'Left pad to fly · Arrows for height<br>Drag to look · Pinch to zoom':
+        'WASD fly · R / F height · Shift fast · Alt slow<br>Drag to look · Scroll to zoom · Space cruise · O orbit'}</aside>
       <footer><button data-do="pace">Glide</button><button data-do="cruise">Cruise</button><button data-do="orbit">Orbit</button></footer>`
     document.body.append(this.node)
     const help=this.node.querySelector('aside')
     if(!help)throw Error('Missing flight help')
     this.help=help
-    this.help.hidden=!app.settings.hints
-    const mobile=app.settings.touch&&matchMedia('(pointer:coarse)').matches
-    this.timer=setTimeout(()=>this.help.hidden=true,mobile?4000:8500)
+    this.help.hidden=true
     this.dismiss=e=>{
       if(!(e.target instanceof Element)||!e.target.closest('[data-do="guide"]'))this.help.hidden=true
     }
-    if(mobile)document.addEventListener('pointerdown',this.dismiss,true)
+    if(app.settings.touch)document.addEventListener('pointerdown',this.dismiss,true)
     requireNode('notice').hidden=true
     app.save()
     app.input.clear()
@@ -103,7 +99,6 @@ export class Bird extends Flight{
       this.node.hidden=app.hidden=!app.hidden
       app.input.draw()
     }else if(a==='guide'){
-      clearTimeout(this.timer)
       this.help.hidden=!this.help.hidden
     }else if(a==='pace'){
       this.speed=nextSpeed[this.speed]
@@ -126,7 +121,6 @@ export class Bird extends Flight{
     app.input.clear()
     app.playing=false
     app.input.draw()
-    clearTimeout(this.timer)
     document.removeEventListener('pointerdown',this.dismiss,true)
     this.node.hidden=false
     this.node.innerHTML='<aside>Returning to your journey…</aside>'
