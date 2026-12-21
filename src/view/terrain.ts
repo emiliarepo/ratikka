@@ -46,7 +46,9 @@ const head=`
     return min(D*G/(4.*nv*nl+.001),6.);
   }
   float grain(vec2 p){return texture2D(grains,p/256.).x;}
-  vec3 swatch(float id){return texture2D(rcTint,vec2((id+.5)/32.,.5)).rgb;}
+  // The compiler marks ponds and upper rivers with 255, outside the palette.
+  bool inlandWater(float id){return id>254.5;}
+  vec3 swatch(float id){return inlandWater(id)?vec3(.055,.098,.088):texture2D(rcTint,vec2((id+.5)/32.,.5)).rgb;}
   vec3 perimeter(){
     float variation=grain(worldPos.xz*.012)*.35+.82;
     vec3 base=mix(vec3(.167,.208,.126)*variation,vec3(.77,.8,.82),snow*.64);
@@ -310,6 +312,13 @@ const fragment=`
   float reflectivity=rain*(.16+moisture)*smoothstep(.28,.65,patina+speck*.24);
   albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);
   albedo*=1.-rain*.18;
+  bool pond=inlandWater(id);
+  if(pond){
+    // Still water: a dark body under broken sky colour. Ice carries snow.
+    float drift=grain(p*.31+vec2(t*.05,-t*.03));
+    albedo=mix(mix(base,skyMid*.30,.36)*(.90+.20*drift),vec3(.74,.79,.84)*(.9+.12*patina),snow*.85);
+    moisture=1.;
+  }
   // Saturated shoreline band and a narrow, wet granite edge.
   float wet=1.-smoothstep(.21,.89,worldPos.y);
   #ifndef RC_EDGES
@@ -322,7 +331,9 @@ const fragment=`
     bool slabM=id==6.||id==10.||id==12.||id==16.||id==19.;
     bool settM=id==11.||id==22.||id==13.||id==20.||id==17.;
     bool asphaltM=id==7.||id==8.||id==23.||id==24.;
-    if(vegetation){
+    if(pond){
+      rcRough=mix(.14,.8,snow);rcSpec=1.;
+    }else if(vegetation){
       rcRough=.95;rcSpec=0.;
     }else if(asphaltM){
       rcRough=clamp(.54+.20*(.5-fines.b),.34,.78);
@@ -340,7 +351,7 @@ const fragment=`
     }else{
       rcRough=.86;rcSpec=.06;
     }
-    if(!vegetation){
+    if(!vegetation&&!pond){
       float puddle=rain*smoothstep(.26,.62,patina+speck*.22)*(1.-snow);
       float damp=max(puddle,wet*.85);
       rcRough=mix(rcRough,.09,damp);
@@ -369,7 +380,7 @@ const farFragment=`
   // Two exterior axes meet beyond both detail strips. Keep the corner.
   if(outside<${transition}.&&min(beyond.x,beyond.y)==0.&&texture2D(excluded,uv/extent).r>.5)discard;
   float id=floor(texture2D(rcLand,(uv/8.+.5)/vec2(textureSize(rcLand,0))).r*255.+.5);
-  vec3 base=id==255.?vec3(.09,.127,.10):swatch(id);
+  vec3 base=inlandWater(id)?vec3(.09,.127,.10):swatch(id);
   if(id<3.5||id==14.)base=mix(base,base*vec3(1.42,.90,.70),autumn);
   base=mix(base,vec3(.77,.8,.82),snow*.64);
   float macro=.88+grain(worldPos.xz*.018)*.24;
@@ -385,7 +396,7 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
   const edgeMap=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
   const art=!far&&tileOptics, rcTileOptics={value:false}
   if(art)mat.onBeforeRender=(_renderer,scene)=>{rcTileOptics.value=art.activeIn(scene)}
-  mat.customProgramCacheKey=()=>(far?'horizon-3':edgeMap?'city-ground-edges-2':'city-ground-4')+cut+
+  mat.customProgramCacheKey=()=>(far?'horizon-4':edgeMap?'city-ground-edges-3':'city-ground-5')+cut+
     (art?'\nrcTileOptics:'+art.fragment:'')
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared,{rcLand:{value:map},rcOrigin:{value:origin}})
