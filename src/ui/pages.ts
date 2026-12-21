@@ -35,7 +35,7 @@ type Settings=ScoreSettings & {
   appearance:Appearance
   season:Season;weather:Weather;quality:number;ultra:boolean;resolution:number;shadows:boolean;reflections:boolean
   optics:boolean;fps:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
-  hints:boolean;gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
+  gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
   muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number
 }
 interface PagesStage extends FinderStage {
@@ -500,7 +500,7 @@ export class Pages{
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
         toggle('invert','Invert vertical look',s.invert)+toggle('touch','Touch controls',s.touch)+
-        toggle('reduced','Reduce camera motion',s.reduced)+toggle('hints','Control hints',s.hints)+
+        toggle('reduced','Reduce camera motion',s.reduced)+
         toggle('gamepad','Gamepad',s.gamepad!==false)+
         slider('padSpeed','Gamepad look speed',20,200,5,Math.round((s.padSpeed??1)*100))+
         toggle('padInvert','Invert gamepad vertical look',s.padInvert)+

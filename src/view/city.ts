@@ -56,6 +56,7 @@ import {createBridges,section} from '../bridges/index.js'
 import {createSouth} from '../landmarks/south.js'
 import {createSkyline} from '../landmarks/skyline/index.js'
 import {createFlora} from '../flora/index.js'
+import {createBlades} from '../flora/blades.js'
 import {createYmpyra} from '../landmarks/ympyra/index.js'
 import {createZoo} from '../landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from './weather.js'
@@ -134,6 +135,7 @@ export class CityView {
   terrain:TerrainKit
   buildings:ReturnType<typeof buildingKit>
   flora:ReturnType<typeof createFlora>
+  blades:ReturnType<typeof createBlades>
   horizon:ReturnType<typeof makeHorizon>
   bridges:ReturnType<typeof createBridges>
   crossings:ReturnType<typeof otherBridges>
@@ -360,6 +362,8 @@ export class CityView {
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
           (itisFragment?itisBallastTerrainFragment(x,z,size,this.itisBallastVisual):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment)
     this.layers.terrain.add(this.terrain.distant)
+    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
+    this.layers.terrain.add(this.blades.group)
     if(this.piers)this.layers.bridges.add(this.piers.group)
     for(const g of [
       this.bridges.group,this.crossings.root,this.pasila?.group,this.rata?.group,this.piers?.group,
@@ -677,6 +681,7 @@ export class CityView {
     if(this.halli.group.visible)this.halli.update(ctx)
     this.terrain.shared.rcHigh.value=this.quality===2&&!this.mobile
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
+    this.blades.update(camera,this.active,this.ultra,ctx.season)
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900
       if(this.zoo.group.visible)this.zoo.update(ctx)

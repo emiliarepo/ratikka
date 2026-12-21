@@ -57,20 +57,14 @@ export function servedLift(floors:readonly [number,number],first:LiftFloor,trave
     motion=verticalLift(down?[from.y,y]:[y,from.y],down?0:1,Math.max(2,span))
     return motion.request(down?1:0)
   }
-  function cabin(destinations:readonly string[],to:LiftStop,apply?:boolean,onRide?:()=>void):StationCue|undefined{
+  // Three stops run as a loop, so one key reaches every floor.
+  function cabin(apply?:boolean,onRide?:()=>void):StationCue|undefined{
     const {phase,level}=state()
     if(phase!=='ready')return
-    const current=motion
-    function ride(stop:LiftStop){
-      if(current!==motion||!request(stop))return false
-      onRide?.()
-      return true
-    }
-    if(middle===undefined)return {label:'Ride lift',handled:apply?ride(to):undefined}
-    const label=destinations[to]
-    if(apply)return {label,handled:ride(to)}
-    const other=([0,1,2] as const).find(i=>i!==level&&i!==to)!
-    return {label,alternate:{label:destinations[other],action:()=>ride(other)}}
+    const to:LiftStop=middle===undefined?level===0?1:0:level===0?2:level===2?1:0
+    const handled=apply?request(to):undefined
+    if(handled)onRide?.()
+    return {label:'Ride lift',handled}
   }
   return {state,request,cabin,step:(dt:number)=>{motion.step(dt);return state()}}
 }

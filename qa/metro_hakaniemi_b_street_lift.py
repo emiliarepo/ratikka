@@ -58,7 +58,7 @@ with chromium() as browser:
         page.screenshot(path=out/(name+'.png'),timeout=14000)
     try:
         route_walk(page,data['board'],shot)
-        action=page.locator('#metro-actions button[data-do=station-lift]').filter(has_text='To ticket hall')
+        action=page.locator('#prompt').filter(has_text='lift')
         action.wait_for(state='visible')
         page.wait_for_function("""()=>{
           const p=streetQA.snapshot().pose,k=[p.x,p.y,p.z,p.bearing,p.pitch].join(' ')
@@ -72,7 +72,7 @@ with chromium() as browser:
           requestAnimationFrame(loop)
         }""")
         page.keyboard.press('e')
-        page.wait_for_function("Math.abs(streetQA.snapshot().pose.y-.66)<.005&&document.querySelector('[data-do=station-lift]')?.textContent.includes('Porthaninkatu')")
+        page.wait_for_function("Math.abs(streetQA.snapshot().pose.y-.66)<.005&&document.querySelector('#prompt:not([hidden])')")
         rows=page.evaluate("()=>{BRideActive=false;return BRide}")
         assert len(rows)>65
         assert all(r['metro'] and r['station']=='1000105' and not r['loading'] and r['play'] for r in rows)

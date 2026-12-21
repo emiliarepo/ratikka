@@ -232,7 +232,6 @@ export function inclinedLift(spec:Incline){
       const [s,d]=projected(p),{r,s:center}=pose()
       return Math.abs(p[1]-r.y)<.13&&within(s,d,center,pad)
     }
-    const destinations=[upper,lower,...(middle?[middle.label]:[])]
     let accepted=false
     const contact:StationContact={
       floor(from,x,z){
@@ -274,9 +273,7 @@ export function inclinedLift(spec:Incline){
       interaction(at,apply){
         const [s,d]=projected(at),f=stopAt(at[1]),{r,s:center}=pose()
         if(inCar(at)){
-          const direct=r.level===0?1:0,bySide=middle&&d*middle.side>.2
-          const to=r.level===2?(s<center-.10?0:1):bySide?2:direct
-          return clock.cabin(destinations,to,apply,()=>{accepted=true})
+          return clock.cabin(apply,()=>{accepted=true})
         }
         if(middle&&atMiddle(at)&&Math.abs(s-landing)<carEnd&&d*middle.side>=carSide&&d*middle.side<side+1.4){
           if(r.phase!=='ready'||r.level===2)return
