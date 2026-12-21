@@ -2,6 +2,8 @@
 
 ## 2026-12-21
 
+- Local work gives the three rotating outdoor raves Phase Garden-inspired sets through the existing effects mixer. After building, run `node --test tests/hetki-setpieces.test.mjs` for meadow and schedule checks and `.venv/bin/python -m qa.audio` for Chromium stereo playback at 15 and 60 updates per second. The browser check feeds cues directly to the mixer. An in-city listening pass remains open.
+
 - Local regional V3 touch startup keeps the live bridge. The first surface journey or Metro street preparation loads roads and walking loops. Until then the title omits regional road traffic and pedestrian loops. Desktop keeps parallel requests. Touch startup also streams the horizon, bounds tile work and defers detailed Metro geometry on light settings.
 - Compare three Chromium launches per revision with `python -m qa.regional_startup STAGE --web DIST --touch`. Against #514, retained JS heap after collection fell from 345 to 226–227 MiB and backing storage from 461 to 445 MiB. Highest sampled heap readings went from 1,148–1,162 to 1,067–1,148 MiB. Sampling at progress changes misses shorter peaks. None of these counters measure phone process memory. The reported Safari reload around 80% remains unconfirmed on this build.
 - Add `--journeys` to check one request per network across Line 12 and I/P starts. One local run measured 2.28 s for the first Line 12 start including street setup. Desktop WebKit in a touch viewport rendered the animated title and started all four directions without GL errors. Check first-journey latency on device.

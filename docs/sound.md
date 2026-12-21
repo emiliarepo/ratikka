@@ -25,8 +25,10 @@ The client synthesizes tram and street effects with oscillators, filtered seeded
 
 The cab filters wheel and street noise more strongly than the saloon. Opening doors admits more street sound. Exterior distance reduces vehicle level and treble independently of local ambience. Stereo placement suggests the door side, curve, footsteps and gulls. The interface supplies no listener bearing, so the tram stays centred outdoors. The closing cue starts with motion because the input has no advance close request.
 
+The three [outdoor raves](events.md#pop-up-parks) rotate with the evening programme. Only a stage drawn on clear meadow ground supplies a cue. The camera determines distance and stereo position. The effects mixer creates one bus on first approach and schedules sixteenth notes on the audio clock. Treble and volume fall with distance and the stage fades out by 145 m. Each four-bar phrase pairs a two-bar melody with a softer repeat. The progression cycles after sixteen bars. Returning starts the set again.
+
 ## Chromium checks
 
 After building the client, run `.venv/bin/python -m qa.audio` from the repository root with Playwright Chromium installed. The [audio check](../qa/audio.py) starts one context from a click, tests suspension and resumption, then closes it twice.
 
-The offline check renders 34 seconds of stereo audio at 48 kHz with 15 and 60 updates per second. It checks peak level, muted output, distance attenuation, traction and source cleanup. For speech and caption checks, see [speech playback](speech-playback.md).
+The offline check renders 54 seconds of stereo audio at 48 kHz with 15 and 60 updates per second. It checks peak level, muted output, distance attenuation, traction and source cleanup. The last 20 seconds cover all three sets, stereo placement, a two-bar answer, distance, mute, zero volume and departure. For speech and caption checks, see [speech playback](speech-playback.md).

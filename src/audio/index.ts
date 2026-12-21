@@ -1,3 +1,4 @@
+import type {Rave} from '../hetki/popups.js';
 import {createSpeech} from './speech.js';
 
 export type TramVoice = 'sm5' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
@@ -22,7 +23,15 @@ export interface SoundFrame {
   muted?: boolean;
   watery?: number;
   city?: number;
+  rave?: {set: Rave['set']; distance: number; pan: number};
 }
+
+const sets = {
+  house: {bpm: 124, root: 55, kick: [0,4,8,12], bass: [2,6,10,14], calls: [0,3,7,14,18,23,26]},
+  breaks: {bpm: 164, root: 49, kick: [0,6,10,13], bass: [0,7,10], calls: [2,5,11,16,19,25,30]},
+  dub: {bpm: 96, root: 65.41, kick: [0,8,11], bass: [3,6,12], calls: [3,10,15,22,28]},
+};
+const changes = [0, -2, 3, -5], scale = [0, 7, 10, 3, 12, 15, 7];
 
 interface Motion {
   time: number;
@@ -145,10 +154,63 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
     const rainL = layer(street, .55, -.62), rainR = layer(street, .55, .62);
     const wash = layer(street, .9, -.4), traffic = layer(street, .9, .45);
 
+    let garden: ReturnType<typeof bus> | undefined;
+    let playing: Rave['set'] | undefined, nextStep = 0, tick = 0;
+    function music(cue?: SoundFrame['rave'], outside = 1) {
+      if (!cue || cue.distance >= 145) {
+        if (garden) glide(garden.input.gain, 0, .035);
+        playing = undefined;
+        return;
+      }
+      if (!garden) {
+        garden = bus(cue.pan);
+        garden.input.gain.value = 0;
+      }
+      const {distance, pan, set} = cue;
+      const near = (1 - ramp(distance, 85, 145)) / (1 + (distance / 32) ** 2);
+      glide(garden.input.gain, near * outside, .07);
+      glide(garden.cutoff, 480 + 8500 * Math.sqrt(near) * outside);
+      glide(garden.pan, pan);
+      const now = c.currentTime, score = sets[set], step = 15 / score.bpm;
+      if (playing !== set) {
+        playing = set;
+        nextStep = now + .01;
+        tick = 0;
+      }
+      // Skip missed sixteenths after a stall instead of replaying them at once.
+      if (nextStep < now) {
+        const skipped = Math.ceil((now - nextStep) / step);
+        tick += skipped;
+        nextStep += skipped * step;
+      }
+      while (nextStep < now + .16) {
+        const i = tick % 16, bar = Math.floor(tick / 16) % 16, delay = nextStep - now;
+        const root = score.root * 2 ** (changes[Math.floor(bar / 4)] / 12);
+        if (score.kick.includes(i)) hit(garden, 155, .23, .21, delay, 0, 43);
+        if (i === 4 || i === 12) hit(garden, 1800, .095, .14, delay, .7, 950);
+        if (i % 4 === 2 || (bar % 4 === 3 && i % 2)) hit(garden, 7400, .055, .065, delay, 1, 6200);
+        if (score.bass.includes(i)) {
+          hit(garden, root, .16, step * 2.6, delay);
+          hit(garden, root * 2, .055, step * 1.8, delay);
+        }
+        // Answer each two-bar call with the same notes at a softer level.
+        const note = score.calls.indexOf(i + 16 * (bar % 2));
+        if (note >= 0) {
+          const degree = (note + Math.floor(bar / 4)) % scale.length;
+          const hz = root * 8 * 2 ** (scale[degree] / 12);
+          const level = bar % 4 < 2 ? .075 : .04;
+          hit(garden, hz, level, .55, delay);
+          hit(garden, hz * 2.003, level * .33, .24, delay);
+        }
+        tick++;
+        nextStep += step;
+      }
+    }
+
     function frame({ time = 0, dt = 0, view = 'cab', speed = 0, traction = 0,
       brake = 0, curvature = 0, doors = 0, walking = 0, distance = 0,
       bridge = false, weather = 'clear', hour = 12, wind = 0, volume = 1,
-      muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
+      rave, muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
       const valmet = requested === 'valmet', pub = requested === 'sparakoff';
       const short = requested === 'x34';
       const next = requested;
@@ -166,6 +228,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       const near = 1 / (1 + d / 8);
       const open = inside ? (cab ? .13 : .21) + doors * (cab ? .24 : .54) : 1;
       const outside = open * (weather === 'snow' ? .66 : 1);
+      music(silent ? undefined : rave, outside);
       const cutoff = inside ? 650 + open * 7200 : 14000;
       glide(car.input.gain, inside ? (cab ? .72 : .91) : near);
       glide(car.cutoff, inside ? (cab ? 2400 : 3200) : 850 + near * 11500);
@@ -331,6 +394,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       },
       quiet(tau = .058) {
         speech.silence();
+        music();
         glide(master.gain, 0, tau);
       }
     };

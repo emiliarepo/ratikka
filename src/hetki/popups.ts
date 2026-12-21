@@ -10,15 +10,22 @@ export const lawns=[
   [3492,-1434],[-3954,-6600],[-552,-498],[624,-1170]
 ] as const
 const day=['kites','market','circus','pinwheels','chess','balloons'] as const
-const night=['rave','cinema','lanterns','planets','rave','jellyfish','tunnel','rave'] as const
-type Act=typeof day[number]|typeof night[number]
+const night=[{set:'house'},'cinema','lanterns','planets',{set:'breaks'},'jellyfish','tunnel',{set:'dub'}] as const
+type Show=typeof day[number]|typeof night[number]
+type Act=Extract<Show,string>|'rave'
+export type Rave=Exclude<Show,string>&{x:number,y:number,z:number}
 
-export function programme(site:number,hour:number,seed:number):Act|undefined{
+function booking(site:number,hour:number,seed:number):Show|undefined{
   if(hour>=2&&hour<10)return
   const evening=hour>=18||hour<2
   // Odd strides permute all sixteen sites. Midnight belongs to the same show.
   const slot=(site*(1+2*((seed>>>4)&7))+seed+(evening?0:7))&15
   return (evening?night:day)[slot]
+}
+
+export function programme(site:number,hour:number,seed:number):Act|undefined{
+  const show=booking(site,hour,seed)
+  return typeof show==='object'?'rave':show
 }
 
 const navy=0x202137,cream=0xffeed2,amber=0xffba47,pink=0xff457e,blue=0x5565ff,mint=0x40ecda
@@ -156,10 +163,12 @@ function props(part:Part){
 export function popups(part:Part,seed:number){
   let show:ReturnType<typeof props>|undefined
   return (eye:Pick<Anchor,'x'|'y'|'z'>,ground:Pick<Ground,'surface'>,hour:number,t:number,actor:(a:Anchor,time:number)=>void)=>{
+    // The 145 m drawing circles do not overlap.
     for(const [i,[x,z]] of lawns.entries()){
       if((eye.x-x)**2+(eye.z-z)**2>145**2)continue
-      const act=programme(i,hour,seed)
-      if(!act)continue
+      const event=booking(i,hour,seed)
+      if(!event)continue
+      const act=typeof event==='string'?event:'rave'
       const hit=ground.surface(x,z)
       if(hit.blocked||hit.kind!=='meadow'||Math.abs(eye.y-hit.y)>28)continue
       show??=props(part)
@@ -173,8 +182,7 @@ export function popups(part:Part,seed:number){
         if(p.blocked||p.kind!=='meadow'||Math.abs(p.y-hit.y)>.6)continue
         actor({x:px,y:p.y,z:pz,role:dancing?'disco':'watcher',i:j%5,yaw:Math.atan2(px-x,pz-z+2)},t+.13*j)
       }
-      return true
+      return {rave:typeof event==='object'?{...event,x,y:hit.y+1.5,z}:undefined}
     }
-    return false
   }
 }
