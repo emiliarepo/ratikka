@@ -5,7 +5,7 @@ import {Color,Group,Mesh} from 'three'
 import {createHash,randomBytes} from 'node:crypto'
 import {sha256} from '../web/core/sha256.js'
 import {decodeHorizon,readPage,type HorizonPages,type HorizonTerrain} from '../web/view/horizon.js'
-import {streamHorizon,type HorizonReply} from '../web/view/horizon-stream.js'
+import {openHorizon,streamHorizon,type HorizonReply} from '../web/view/horizon-stream.js'
 import {horizonData} from '../web/view/scene-data.js'
 import {skirtDrop,terrainKit} from '../web/view/terrain.js'
 import {makeHorizon} from '../web/view/buildings.js'
@@ -186,6 +186,29 @@ test('the skyline waits for the title to finish with the link',async()=>{
   resume()
   await done
   assert.deepEqual(replies,['terrain','pages'])
+})
+
+test('only the terrain is requested before the title, with or without range support',async()=>{
+  const file=Uint8Array.from({length:1000},(_,i)=>i*7),prefix={bytes:300,sha256:''}
+  for(const mode of ['ranges','whole','whole later']){
+    const asked:(string|null)[]=[]
+    const get:typeof fetch=async(_,init)=>{
+      const range=new Headers(init?.headers).get('range')
+      asked.push(range)
+      const honour=mode==='ranges'||mode==='whole later'&&asked.length===1
+      return new Response(!honour||!range?file:range==='bytes=0-299'?file.slice(0,300):file.slice(300),{status:honour?206:200})
+    }
+    let resume=()=>{}
+    const reader=(await openHorizon({url:'',sha256:'',prefix},new Promise<void>(resolve=>{resume=resolve}),get)).getReader()
+    const got:number[]=[]
+    const drained=(async()=>{for(;;){const {value,done}=await reader.read();if(done)return;got.push(...value)}})()
+    await new Promise(resolve=>setTimeout(resolve,5))
+    if(mode!=='whole')assert.deepEqual([asked.length,got.length],[1,300])
+    resume()
+    await drained
+    assert.deepEqual(Uint8Array.from(got),file,mode)
+    assert.deepEqual(asked,mode==='whole'?['bytes=0-299']:['bytes=0-299','bytes=300-'])
+  }
 })
 
 test('a slow skyline leaves the first view usable and joins the last eye',async()=>{
