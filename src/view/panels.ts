@@ -110,12 +110,20 @@ export function panelGeometry(source:Channels,offsets:number[],material:T.Materi
   const cuts=new Map<Face,Face[]>()
   for(const map of [...planes,...slopes,...caps])for(const list of map.values()){
     if(list.length<2)continue
-    list.sort((a,b)=>a.l-b.l)
+    // Long walls can share a horizontal interval across thousands of separate panels.
+    let width=0,height=0,left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity
+    for(const f of list){
+      width+=f.r-f.l;height+=f.t-f.b
+      left=Math.min(left,f.l);right=Math.max(right,f.r)
+      bottom=Math.min(bottom,f.b);top=Math.max(top,f.t)
+    }
+    const vertical=height*(right-left)<width*(top-bottom)
+    list.sort(vertical?(a,b)=>a.b-b.b:(a,b)=>a.l-b.l)
     for(let j=0;j<list.length;j++){
       const a=list[j]
-      for(let k=j+1;k<list.length&&list[k].l<a.r;k++){
+      for(let k=j+1;k<list.length&&(vertical?list[k].b<a.t:list[k].l<a.r);k++){
         const b=list[k]
-        if(a.t<=b.b||b.t<=a.b)continue
+        if(vertical?a.r<=b.l||b.r<=a.l:a.t<=b.b||b.t<=a.b)continue
         if(a.cap&&(!samePair(a.offset,b.offset,0,across)||!samePair(a.offset,b.offset,1,lastCorner)))continue
         // The intercept bucket is only a broad phase. Both endpoints must lie
         // on the same line in packed coordinates, with no distance tolerance.
@@ -135,6 +143,8 @@ export function panelGeometry(source:Channels,offsets:number[],material:T.Materi
   let extra=0,delta=0
   const changes=[...cuts].sort(([a],[b])=>a.offset-b.offset).map(([face,later])=>{
     let parts:Rect[]=[face]
+    // Preserve the original left-to-right subtraction order on either sweep.
+    if(later.length>1)later.sort((a,b)=>a.l-b.l||a.offset-b.offset)
     for(const cut of later){
       const next:Rect[]=[]
       for(const part of parts)subtract(part,cut,next)

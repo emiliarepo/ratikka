@@ -309,6 +309,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     metro.stations=kuloLayout.stations
     metro.directions=kuloLayout.directions
   }
+  progress(.29)
   // Prepare the Kulosaari grade before either extension copies the trunk stations.
   let candidates:readonly StreetPortal[]=[]
   if(!localCorridor&&admission.mode==='public'&&metro&&continuous.size&&publicStreet){
@@ -399,6 +400,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const doors=portals?.doors??[],components=portals?.components??[],centralDoors=portals?.atStation(centralStreetStation)??[]
   const aaltoSouth=aaltoA&&metro&&allowAaltoSouth(metro.stations,metro.releaseWorld?.manifestSha256,location)
   const aStation=aaltoA&&metro?.stations.find(s=>s.id===AALTO)
+  progress(.36)
   const aPoint=aStation&&accessPoints([aStation],false,true).find(p=>p.entrance===AALTO_CAMPUS)
   const aLayout=aStation&&aPoint?passage(aStation,aPoint,0):undefined
   const aSea=aLayout?aaltoAWaterCut(aLayout):''
@@ -464,6 +466,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const tileBytes=installed?undefined:localCorridor
     ?(key:string)=>localCorridor.keilaF.tileBytes(key)??localCorridor.keilaG.tileBytes(key)??localCorridor.hertsi.tileBytes(key)??localCorridor.aaltoB.tileBytes(key)
     :preparedStreet||sourceHertsi?(key:string)=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key):undefined
+  progress(.40)
+  await nextPaint()
   const city=new CityView(scene,meta,paths,eastern?.horizon??horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
     metro,westCut||portals||keilaCut||aaltoA||bLayout||gFit||fFit?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
       (market?.terrainCut(x,z,size)??'')+(keilaCut?.(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):'')+(fFit?keilaFTerrainCut(x,z,size):'')+(aaltoA?aaltoATerrainCut(x,z,size):'')+(bTerrain?.(x,z,size)??'')+(southCut?.(x,z,size)??''):undefined,

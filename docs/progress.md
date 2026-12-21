@@ -1436,3 +1436,16 @@ Run `python -m qa.temporal_flicker` with a prepared web build. The local regiona
 ### Regional flicker prevention, local
 
 The 36 fleet views exposed another overlap between the classic cab floor and curved nose. Insetting the floor reduced the largest affected patch from 32 pixels to 3. Keep the independent geometry tests because a single frame can miss coplanar digits. The regional sampler generated 77,771 cameras for 18,298 tiles. Only a sample was rendered. Follow the [release checks](web-edition.md#check-flicker-before-release) for repeatable off-route, fleet and map comparisons.
+
+### Regional loading on phones and desktop, local
+
+The owner reported another phone crash around 28% and slower Mac startup. Station builders now discard scratch arrays after upload into geometry buffers. Collision probes retain static mesh transforms and membership but defer the triangle grid to first contact. The panel overlap test sweeps along the less crowded axis and preserves subtraction order. Railway spans and airport tunnel sections use the track approach and eviction distances. Other station meshes still build at startup.
+
+Compared packaged d35e85c3 and 29a6550d with the same pinned regional V3 files on M1 Max Chromium, localhost, fresh browser per run, no QA flags. Sample the loader percentage with MutationObserver, then collect garbage through CDP after the loader hides and read Runtime.getHeapUsage. One profiled pair per viewport gave these indicative results.
+
+| View | Time to 100% | Retained JS heap | Backing storage |
+| --- | --- | --- | --- |
+| 390 × 844 touch | 10.31 → 8.42 s | 1095 → 553 MiB | 654 → 604 MiB |
+| 1280 × 800 | 12.00 → 10.20 s | 1208 → 597 MiB | 775 → 720 MiB |
+
+Touch performance.memory at 45% fell from 1912 to 1461 MiB, but reached 1729 MiB at 100%. These samples do not establish peak process or GPU memory. Physical iPhone verification and first-contact latency measurements remain open. After building, run `node --test tests/panels.test.mjs tests/rata.test.mjs` for lazy collision, panel coverage and disposal on repeated approaches. Exercise the packed client with `python -m qa.regional_selector STAGE --web DIST --ring --rooms`.

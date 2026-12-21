@@ -1,5 +1,5 @@
 import {panelGeometry} from '../../view/panels.js'
-import {Color,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
+import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
 
 export type Point=[number,number,number]
 export interface Entrance {
@@ -135,8 +135,8 @@ export class Batch {
       if(typeof color!=='number')base.setHex(color[j])
       this.colors.push(base.r*light[j],base.g*light[j],base.b*light[j])
     }
-    if(this.projectUV)for(const p of [a,b,c,d])this.uv.push(...this.projectUV(p))
-    else this.uv.push(startU,offset,u,offset,u,v+offset,startU,v+offset)
+    if(this.map&&this.projectUV)for(const p of [a,b,c,d])this.uv.push(...this.projectUV(p))
+    else if(this.map)this.uv.push(startU,offset,u,offset,u,v+offset,startU,v+offset)
     this.indices.push(i,i+1,i+2,i,i+2,i+3)
   }
   box(x:number,y:number,z:number,w:number,h:number,depth:number,color:number){
@@ -164,11 +164,13 @@ export class Batch {
     if(!geometry.index){
       const position=new Float32Array(p.length)
       for(let j=0;j<p.length;j+=3)position.set(this.world([p[j],p[j+1],p[j+2]]),j)
-      geometry.setAttribute('position',new Float32BufferAttribute(position,3))
+      geometry.setAttribute('position',new BufferAttribute(position,3))
       geometry.setAttribute('color',new Float32BufferAttribute(this.colors,3))
       geometry.setIndex(this.indices)
     }
     if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
+    // Station callbacks can retain the builder after the mesh takes ownership.
+    this.positions.length=this.colors.length=this.indices.length=this.panels.length=this.uv.length=0
     const mesh=new Mesh(geometry,material)
     if((this.map&&pendingPaint.has(this.map))||(reflection&&pendingPaint.has(reflection))){
       mesh.onBeforeRender=firstDraw(this.map,reflection)

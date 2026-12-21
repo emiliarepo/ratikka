@@ -14,7 +14,7 @@ import {westVantaa} from './west-vantaa.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
 import {dixi,dixiData,type Dixi} from './dixi.js'
 import {fitTerminal} from './airport-halls.js'
-import {airportTunnel,type AirportTunnel} from './airport.js'
+import {airportTunnel,tubeSections,type AirportTunnel} from './airport.js'
 import {kivisto} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
@@ -362,12 +362,28 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     if(!best)throw Error('Missing railway section')
     return best
   }
-  const structures=[]
-  for(const deck of data.spans){
-    const batch=new Batch()
-    span(deck,batch)
-    structures.push(batch)
+  const structures:Batch[]=[]
+  const sections:{x:number,z:number,radius:number,draw:(m:Batch)=>void,mesh?:RailMesh|null}[]=[]
+  function register(points:Point[],draw:(m:Batch)=>void){
+    if(!stream){
+      const batch=new Batch()
+      draw(batch)
+      structures.push(batch)
+      return
+    }
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
+    for(const [x,,z] of points){
+      left=Math.min(left,x);right=Math.max(right,x)
+      top=Math.min(top,z);bottom=Math.max(bottom,z)
+    }
+    sections.push({x:(left+right)/2,z:(top+bottom)/2,radius:Math.hypot(right-left,bottom-top)/2+5,draw})
   }
+  for(const deck of data.spans){
+    const bounds=deck.points.concat(deck.piers?.map(([x,y,z]):Point=>[x,y,z])??[])
+    for(const axis of deck.axes??[])for(const [x,z] of axis)bounds.push([x,deck.road,z])
+    register(bounds,m=>span(deck,m))
+  }
+  for(const path of data.airportTunnel?.tubes??[])tubeSections(path,register)
   // The regional bake extrudes even open OSM shelter roofs as solid houses.
   // Match only the exact outlines rebuilt by this overlay, including tile halos.
   const roofs=new Set(data.islands.flatMap(i=>i.canopy?['b'+i.canopy.id]:[]))
@@ -462,6 +478,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   structures.push(station,bridge)
   const mat=paint(),gravel=paint({map:aggregate()})
   const decks=structures.map(batch=>batch.add(root,mat,'Sillat ja laiturit')).filter(mesh=>mesh!==null)
+  // Access callbacks can outlive the builders, but only need the finished decks.
+  for(const batch of structures)batch.clear()
   const tieShape=new BoxGeometry(2.6,.14,.236),tiePaint=paint({vertexColors:false})
   for(const row of parts.values()){
     const x=(row.x0+row.x1)/2,z=(row.z0+row.z1)/2
@@ -475,6 +493,20 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     if(!eye)return
     if(mouths&&record(_ctx)&&finite(_ctx.time))mouths.update(eye.x,eye.z,_ctx.time)
     updateEquipment(eye.x,eye.z)
+    for(const section of sections){
+      const d=Math.hypot(section.x-eye.x,section.z-eye.z)-section.radius
+      if(d>1000&&section.mesh){
+        section.mesh.removeFromParent()
+        section.mesh.userData.dispose()
+        section.mesh=null
+      }
+      if(d<832&&!section.mesh){
+        const batch=new Batch()
+        section.draw(batch)
+        section.mesh=batch.add(root,mat,'Sillat ja laiturit')
+      }
+      if(section.mesh)section.mesh.visible=d<740
+    }
     for(const mesh of decks){
       const sphere=mesh.geometry.boundingSphere
       if(!sphere)continue
