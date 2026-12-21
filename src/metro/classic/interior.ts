@@ -89,7 +89,9 @@ export function cab({box,rod,strip}:Batch,stock:ClassicStock,front:number){
   const modern=stock==='M200'
   const {cab:l}=stockGeometry(stock),x=l.cabX,z=l.cabZ
   const light=modern?0xc7cccb:0x817c71
-  box(0x343238,0,1.064,(front+l.partitionZ)/2,3.025,.072,l.partitionZ-front,'glow')
+  // Keep the slab inside the sloped lower nose and its curved corners.
+  const floorFront=front+.06
+  box(0x343238,0,1.064,(floorFront+l.partitionZ)/2,3.025,.072,l.partitionZ-floorFront,'glow')
   box(charcoal,x,l.seatTop-.075,(l.seatZ0+l.seatZ1)/2,.541,.15,.55,'glow')
   box(0x29343b,x,1.91,(l.backZ0+l.backZ1)/2,.538,.88,.16,'glow')
   rod(charcoal,[x,1.1,z],[x,1.5,z],.145,'glow')

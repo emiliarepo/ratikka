@@ -1422,3 +1422,17 @@ After integrating the raised Solmutori approach, all 16 Espoonlahti A–D trips 
 Replayed the trailer shots locally at 1920 × 1080 and 30 fps. For the aisle, start on I 13 seconds after departure from Pukinmäki and pan the bearing from 3.00 to 3.29 radians over three seconds. For the window seat, start on P 20 seconds after departure from Kannelmäki. Both runs use the first service from Helsinki at or after noon.
 
 The street shadow map retains earlier poses between redraws. Seated fleet passengers now receive shadows without casting their previous poses onto themselves. Street actors keep their existing shadow settings. The Sm5 seat sides now follow the cushion and backrest contours separately. A ray above the cushion previously hit two overlapping faces and now clears both seat orientations. Checked both 91-frame shots and line 12 in both directions at 15 and 60 Hz. The original film is unchanged.
+
+### M200 fleet numbers at Aalto-yliopisto
+
+At 0:29 in the trailer, the top of 208 flickers as the camera moves. The side number shared the roof trim's plane. Lowered the M200 side numbers by 8 cm and fitted the cab numbers between the grille and headlight panel. Local ray tests failed before the fix and now clear both sides and cab faces at both detail levels on M100, M200 and M300. Verified the replacement moving shot in both local MP4 exports.
+
+### Moving tram shadows and map zoom
+
+Trackside and Following views showed the moving tram receiving its previous pose's shadow. Both views now refresh the shadow map when the train changes position. This adds shadow draws during motion. GPU cost remains unmeasured.
+
+Run `python -m qa.temporal_flicker` with a prepared web build. The local regional city passed in Chromium at 960 × 540. The check compares the rear title shot and both Line 12 directions at 15 and 60 Hz with fresh renders at the same pose. It also forces a stale shadow for one frame. The Line 12 base map returned pixel-for-pixel after keyboard and wheel zoom. The check excludes live map markers, touch gestures and other routes.
+
+### Regional flicker prevention, local
+
+The 36 fleet views exposed another overlap between the classic cab floor and curved nose. Insetting the floor reduced the largest affected patch from 32 pixels to 3. Keep the independent geometry tests because a single frame can miss coplanar digits. The regional sampler generated 77,771 cameras for 18,298 tiles. Only a sample was rendered. Follow the [release checks](web-edition.md#check-flicker-before-release) for repeatable off-route, fleet and map comparisons.

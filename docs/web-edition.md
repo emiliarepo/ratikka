@@ -28,6 +28,20 @@ node qa/corridor_review.mjs web/city 12-0 12-1 15-0 15-1 > .local/corridors.json
 
 The last command packages the committed client and local complete city, compares every packed height and writes a sorted file-digest inventory outside Git at `.local/cloudflare-r2-sync/release.json`. Its SHA-256 is the revision. No credentials or upload are needed. Check the compiler receipt, compare old/new cells and service, verify the Line 12 ramps, the returning Line 15, every metro entrance and both directions, and review the game in motion before promotion.
 
+## Check flicker before release
+
+After compiling the client and preparing the city, run these checks from the repository root.
+Use the regional candidate's city directory for the last command when testing a new bake.
+
+```sh
+node --test tests/metro-classic.test.mjs tests/ikkuna.test.mjs
+.venv/bin/python qa/depth_ties.py --fleet --cluster-limit 20
+.venv/bin/python -m qa.temporal_flicker
+.venv/bin/python -m qa.city_flicker web/city --sample 8 --fail-above 100 > .local/city-flicker.jsonl
+```
+
+The fleet check flags connected patches at 880 × 510. The city check counts all suspect pixels per view, including unstable redraws. These are review thresholds for Chromium on Metal. Inspect magenta depth ties and orange unstable pixels in `.local/captures/city-flicker`. Replay a flagged view with `--tile=1_-4 --kind east`. For complete coverage use `--sample 0 --shard INDEX TOTAL` for every zero-based shard. Keep different runs in separate `--out` folders. The zoom test compares the static map layer. Live markers and touch gestures still need separate checks.
+
 ## Check the regional candidate offline
 
 Set `REGION` to the prepared directory with compact `city/`, the archived
