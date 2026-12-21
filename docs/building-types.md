@@ -2,7 +2,7 @@
 
 Outside the municipal LoD2 area the packed city holds plain extrusions. In the regional city that is 161,035 of 174,833 buildings. Most have no year or facade material. One-storey homes are filed as `small`, which the renderer draws without windows.
 
-[`dress`](../src/residential/dress.ts) gives each plain extrusion a type, colours and a roof in the client. The near tiles and the skyline call the same function, so a building keeps its shape as it changes detail. Surveyed shells, landmarks, mapped shopfronts and buildings with their own finish are left alone.
+[`dress`](../src/residential/dress.ts) gives each plain extrusion a type, colours and a roof in the client. The near tiles and the skyline call the same function, so a building keeps its shape as it changes detail. Surveyed shells, landmarks, mapped shopfronts and buildings with their own finish are left alone, as are the [shells that station entrances open or adjoin](../src/residential/stations.ts). Add a building there when a new entrance uses it.
 
 ## Selection
 
