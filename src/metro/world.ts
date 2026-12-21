@@ -137,7 +137,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
   const publicAalto=!!westRoomFit(street?.portals,stage.scene,data,AALTO)
-  const stream=!!network&&!stage.localCorridor?.manualSeal&&quality==='light'&&matchMedia('(pointer:coarse)').matches
+  const stream=!!network&&!stage.localCorridor?.manualSeal
   const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)&&!branch?.walks.has(s.id)):data.stations,
     quality,!!data.helmakuja,data.stations,openings,publicAalto||nativeAaltoARoom,stage.city.tapiolaRoom,publicAalto||nativeAaltoBRoom,sornA?.apron,stream)
   const sornIsland=sornA&&data.stations.find(s=>s.id===sornainenAStation)
