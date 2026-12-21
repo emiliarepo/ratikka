@@ -7,7 +7,7 @@ type Batch = ReturnType<typeof batch>
 
 export const replacedIds=['b739969']
 const c=Math.cos(.052),s=Math.sin(.052)
-const steel=0x5a4940, ink=0x303638, zinc=0xb3b6b2, red=0xc03725
+const steel=0x5a4940, ink=0x303638, red=0xc03725
 
 // Four metres across. Seeded aggregate, staggered paving joints and studs.
 function finish(kind: Finish){

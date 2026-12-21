@@ -2,7 +2,7 @@ import {Batch,type Point} from '../stations/frame.js'
 import type {endSigns} from './guide.js'
 import {aaltoEndHalf,endScreen} from './apron.js'
 
-const wall=0xe0ded8,black=0x262724,orange=0xd04121,skirt=0x9e9c95
+const wall=0xe0ded8,orange=0xd04121,skirt=0x9e9c95
 type Sign=(a:Point,b:Point,h:number,row:number)=>void
 
 export {aaltoRoofHeight,aaltoCrown,lightChannel,aaltoFasciaInset} from './canopy.js'

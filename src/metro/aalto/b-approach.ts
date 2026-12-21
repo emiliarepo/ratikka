@@ -26,7 +26,6 @@ export const aaltoBCrossed=(from:Point,to:Point)=>crossedStreetPortal(aaltoBThre
 const [x,z]=[-6945.8132,-1718.643]
 const elbow=[-6946.852141,-1719.854955] as const
 export const aaltoBPavement={x,z,bearing:Math.atan2(elbow[0]-x,z-elbow[1])}
-export const aaltoBApproachElbow=elbow
 export function aaltoBFits(stations:readonly Station[],manifest:string|undefined){
   if(!aaltoAFits(stations)||manifest!==aaltoATestedCity)return
   const s=stations.find(s=>s.id===AALTO),b=s?.entrances.find(e=>e.id===AALTO_TIETOTIE)

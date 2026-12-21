@@ -6,16 +6,6 @@ const tints={roof:0x85827b,bed:0x55514f,walls:0x726c67}
 type Layer=typeof layers[number]
 type Piece=Record<Layer,number[]>
 
-export function readBranchLining(v:unknown,serviceSha:string,fitSha:string):Piece[]{
-  if(!record(v)||v.schema!=='ratikka:itis-opaque-branch-lining-study:v1'||
-     v.approvedForProduction!==false||v.loadStudySha!==serviceSha||v.fitSha!==fitSha||
-     !list(v.parts)||v.parts.length!==2)throw Error('Missing matching private Itäkeskus lining')
-  if(v.parts.some((p,d)=>!record(p)||p.direction!==d||p.remoteEndsOpaque!==true||p.allBelowExistingSurface!==true||
-       !finite(p.lateralBodyMargin)||p.lateralBodyMargin<.25||!finite(p.trainTests)||p.trainTests<2000))
-    throw Error('Unqualified physical Itäkeskus branch envelope')
-  return readLiningParts(v.parts)
-}
-
 export function readReleasedLining(v:unknown,fitSha:string):Piece[]{
   if(!record(v)||v.fitSha256!==fitSha||!list(v.parts)||v.parts.length!==2)
     throw Error('Wrong released Itäkeskus branches')

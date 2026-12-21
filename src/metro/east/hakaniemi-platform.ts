@@ -330,7 +330,7 @@ function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Plat
 }
 
 export function interior(room:PlatformInterior){
-  const {group,frame:{world,length},station,line,solid,block,sign,boards}=room
+  const {group,frame:{world,length},station,line,solid,block}=room
   const floor=terrazzo(room),ceiling=vault(room),walls=trackside(room)
   furniture(room)
   const directory=islandDirectory(group,world,station,line,displays)

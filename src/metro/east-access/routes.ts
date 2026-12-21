@@ -1,5 +1,5 @@
 import type {Point} from '../stations/frame.js'
-import {doors,ITAKESKUS,itisWorld,localWalk,platformY,streetY} from '../itakeskus/layout.js'
+import {doors,ITAKESKUS,itisWorld,localWalk} from '../itakeskus/layout.js'
 import {itisStreetRoute,itisVestibule,itisProofFoot} from '../itakeskus/street-proof.js'
 import {siiliAPath} from '../siilitie/path.js'
 import {siiliSillY,siiliApronY} from '../siilitie/surface.js'
@@ -74,4 +74,3 @@ export function eastRoutes(hertsi=false):AccessRoute[]{
     ...(hertsi?(['A','B','C1','C2'] as const).map(door=>hertsiRoute(door,deck)):[]),
   ])
 }
-export const gateCoordinates={itisPlatform:platformY,itisStreet:streetY,siiliPlatform:levels.platform}
