@@ -136,17 +136,17 @@ with chromium() as c:
     try:
         travelled = len(walk(data["approach"]))
         at_call = phase_receipt(pg)
-        action(f"Call {bank} lift").wait_for(state="visible")
+        action("Call lift").wait_for(state="visible")
         pg.wait_for_timeout(300)
         before = pg.evaluate("streetQA.snapshot().pose")
         pg.keyboard.press("e")
-        pg.wait_for_function("hint=>document.getElementById('metro-hint').textContent.includes(hint)",
-                             arg=f"{bank.title()} lift · enter the cabin")
+        # The prompt disappears once called. Allow the full run and both doors.
+        pg.wait_for_timeout(11000)
         waiting = pg.evaluate("streetQA.snapshot().pose")
         assert sum((before[k] - waiting[k]) ** 2 for k in ("x", "y", "z")) < .004, (before, waiting)
         travelled += len(walk(data["board"]))
         in_car = phase_receipt(pg)
-        ride = action("Lift to eastbound platform" if a.south else "Lift to westbound platform")
+        ride = action("Ride lift")
         ride.wait_for(state="visible")
         stop_before_press()
         pg.evaluate("liftTrace.riding=true")
@@ -190,10 +190,10 @@ with chromium() as c:
         descent_summary = None
         if a.south:
             travelled += len(walk(data["returnCar"]))
-            action("Lift to street hall").wait_for(state="visible")
+            action("Ride lift").wait_for(state="visible")
             stop_before_press()
             pg.evaluate("liftTrace.sample.length=0;liftTrace.riding=true")
-            action("Lift to street hall").click()
+            action("Ride lift").click()
             pg.locator("#world").focus()
             pg.wait_for_function("goal=>Math.abs(streetQA.snapshot().pose.y-goal)<.004&&document.querySelector('[data-do=station-lift]')",
                                  arg=data["G"])

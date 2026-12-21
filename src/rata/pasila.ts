@@ -94,7 +94,7 @@ export function pasila(root:Group,m:Batch,level:(x:number,z:number,y:number)=>nu
     barriers.push(shelter({name:'Pasila · Böle',id,width:tracks==='11'?5.4:6.25,axis:[a,b]},root,m,level))
     const [cx,,cz]=point(car,-142.44,0)
     lifts.push({id:'Böle '+tracks,center:[cx,cz],direction:[s,c],levels:[top,level(cx,cz,24)],
-      hint:'Pasila · Böle',destinations:['Asemahalli','Raide '+tracks]})
+      destinations:['Asemahalli','Raide '+tracks]})
     const width=tracks==='11'?2.28:2.8
     for(const [u,r] of [[step,width/2],[car,1.08]].sort((a,b)=>a[0]-b[0])){
       screen(u-r)

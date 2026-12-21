@@ -50,9 +50,9 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
     face.userData.dispose=()=>{material.map?.dispose();face.geometry.dispose();face.material.dispose()}
     root.add(face)
   }
-  function lift(p:LinePose,id:string,hint:string,r:number,s:number,street:number,tracks:string,exit:string,end:number){
+  function lift(p:LinePose,id:string,r:number,s:number,street:number,tracks:string,exit:string,end:number){
     const [x,,z]=xyz(p,r,0,s)
-    lifts.push({id,hint,center:[x,z],direction:[end*p.tx,end*p.tz],levels:[p.y,street],destinations:[tracks,exit]})
+    lifts.push({id,center:[x,z],direction:[end*p.tx,end*p.tz],levels:[p.y,street],destinations:[tracks,exit]})
     const height=p.y-street+2.7
     m.axis(p,r,2.7,s,2.6,.18,2.9,steel)
     for(const side of [-1,1]){
@@ -103,7 +103,7 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
       path('Pohjois-Haaga',2.8,35,at(r,15.5),at(r,1,h))
       path('Pohjois-Haaga',4,0,at(r,-5,h),at(r,2,h))
       path('Pohjois-Haaga',4,0,at(0,0,h),at(west?-18:21,0,h))
-      lift(p,west?'n4574649483':'n4574649481','Pohjois-Haaga',r,-7,street,west?'Raide 1':'Raide 2','Asemahalli',1)
+      lift(p,west?'n4574649483':'n4574649481',r,-7,street,west?'Raide 1':'Raide 2','Asemahalli',1)
       // The lower doors open away from the stairs.
       path('Pohjois-Haaga',3,0,at(r,-8.2,h),at(r,-11,h),at(side*14,-11,h),at(side*14,0,h))
       m.axis(p,side*9.8,3.82,4,8.6,.36,31,0xb7b8b2)
@@ -228,7 +228,7 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
       }
       m.axis(p,(r-9)/2,17.21-p.y,s,-9-r,.35,3.7,0xb2aaa0)
     }
-    lift(p,'n3522511513','Huopalahti',.2,-135.5,17.4,'Raiteet 3–4','Alikulku',-1)
+    lift(p,'n3522511513',.2,-135.5,17.4,'Raiteet 3–4','Alikulku',-1)
     path('w345608056',2.6,0,at(.2,-136.7),at(.2,-139),at(3.9,-139))
     path('w21088383',2.35,24,at(-11.8,-134.75,17.4),at(-11.1,-149,21))
     path('w25423680',2.6,0,at(-10.6,134.7,17.4),at(-10.5,138.8,17.4))
@@ -245,7 +245,7 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
       m.axis(p,35,20.05-p.y,134.7+side*1.5,12,.14,.27,steel)
     }
     path('w25595808',3.15,0,at(29,134.7,17.4),at(41,134.7,19.8))
-    lift(p,'n4548292513','Huopalahti',1.6,0,17.27,'Raiteet 3–4','Pikaraitiolinja 15',1)
+    lift(p,'n4548292513',1.6,0,17.27,'Raiteet 3–4','Pikaraitiolinja 15',1)
     path('w458899750',2.4,0,at(1.6,-1.2,17.27),at(1.6,-1.8,17.27),at(-11.7,-1.8,17.23))
     path('w25423951',2.8,0,at(.4,-18.3,16.96),at(.4,-12,16.96),at(-11.7,-12,16.96))
     for(const side of [-1,1]){

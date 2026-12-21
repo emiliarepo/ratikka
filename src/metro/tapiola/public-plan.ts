@@ -29,7 +29,7 @@ export function outside({point:[x,y,z],outward}:StreetThreshold,d:number):Point{
 function lift(name:string,cx:number,cz:number,levels:[number,number],upperSide:1|-1,
               destinations:[string,string],yaw=0,intermediate?:{y:number;label:string;upperSide?:boolean}){
   const stops=(intermediate?[...levels,intermediate.y]:levels).map((y,i)=>({y,side:i===0||i===2&&intermediate?.upperSide?upperSide:-upperSide}))
-  return {cx,cz,levels,upperSide,stops,intermediate,travel:Math.max(4,(levels[0]-levels[1])/2),name,cab:name,hint:'Tapiola · Hagalund',
+  return {cx,cz,levels,upperSide,stops,intermediate,travel:Math.max(4,(levels[0]-levels[1])/2),name,cab:name,
     destinations,yaw,depth:1.18,width:.99,door:.75}
 }
 export const eastLiftSpan=2.44

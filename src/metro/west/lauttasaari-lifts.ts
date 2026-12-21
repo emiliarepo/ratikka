@@ -10,7 +10,7 @@ export const gyldenOut=normal(unit(gyldenAxes[0],gyldenAxes[1]))
 export function gyldenVertical(){
   return gyldenAxes.map((centre,i)=>orientedLift({
     cx:0,cz:0,width:.795,depth:.91,door:.55,glazed:true,levels:[gyldenGround,gyldenHall],upperSide:1,
-    travel:8,name:'Gyldénintie '+(i+1),cab:'Lauttasaari A '+(i+1),hint:'Gyldénintie · Gyldénsvägen',
+    travel:8,name:'Gyldénintie '+(i+1),cab:'Lauttasaari A '+(i+1),
     destinations:['Gyldénintie · Gyldénsvägen','Lippuhalli · Biljetthall'],atBottom:i===1,
   },centre,gyldenOut))
 }
@@ -18,7 +18,7 @@ export function gyldenVertical(){
 function track(name:string,upper:string,head:Point,toe:Point,corner:Plan,second:boolean,glazingEnd?:number){
   const car=inclinedLift({head,toe,upper,lower:'Laituri · Plattform',name:'Lauttasaari '+name,glazedDoors:true,
     glazedSide:glazingEnd?-1:undefined,glazingEnd,
-    hint:'Lauttasaari · '+name,first:second?1:0})
+    first:second?1:0})
   return {...car,head,toe,corner,landing:car.plan(car.sill(1)-.012,0)}
 }
 

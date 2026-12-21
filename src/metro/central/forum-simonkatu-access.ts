@@ -251,7 +251,7 @@ export function createSimonkatuDAccess(){
   const probe=eastMeshProbe(group)
   const lift=createLiftCar({cx:0,cz:0,depth:carDepth,width:carWidth,door:.56,upperSide:1,
     levels:[simonkatuDLift.upper[1],floor1],travel:5.74,name:'Simonkatu D · Hissi',cab:'D · Hiss',
-    hint:'Hissi · Hiss',destinations:['Simonkatu · Simonsgatan','Forum']})
+    destinations:['Simonkatu · Simonsgatan','Forum']})
   lift.group.position.set(...at(carS,0,carD))
   lift.group.rotation.y=Math.atan2(tx,tz)
   group.add(lift.group)

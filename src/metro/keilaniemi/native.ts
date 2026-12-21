@@ -131,7 +131,7 @@ function columnFinish(){
 
 function shaft(f:Frame,s:number,d:number,levels:readonly[number,number],out:1|-1,name:string,lower:boolean){
   return orientedLift({cx:0,cz:0,width:.96,depth:1,door:.65,glazed:true,levels,upperSide:out,
-    travel:Math.max(6,levels[0]-levels[1]),name,cab:name+' · Hissi / Hiss',hint:'Hissi · Hiss',
+    travel:Math.max(6,levels[0]-levels[1]),name,cab:name+' · Hissi / Hiss',
     destinations:lower?['Lippuhalli · Biljetthall','Laituri · Plattform']:['Katutaso · Gatuplan','Lippuhalli · Biljetthall']},f.at(s,d),f.axis)
 }
 

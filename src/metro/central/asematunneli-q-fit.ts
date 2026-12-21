@@ -136,7 +136,7 @@ export function createCitycenterP(quality:'light'|'high',north:Plan,south:Plan){
   signs.entrance({point:pSill,halfWidth:1.46,outward:Math.PI/2},'P')
   signs.hanging([-202.25,-39.55],[1,0],-.8,2.9,['P','Keskuskatu','Centralgatan','↑'],'platform')
   const lift=createLiftCar({cx:-191.05,cz:-36.9,depth:1.05,width:.89,door:.58,upperSide:-1,levels:[3.08,-.8],
-    travel:4.7,name:'Citycenter P · Hissi',cab:'P · Hiss',hint:'Hissi · Hiss',
+    travel:4.7,name:'Citycenter P · Hissi',cab:'P · Hiss',
     destinations:['Keskuskatu · Centralgatan','Asematunneli · Stationstunneln']})
   const belts=passageEscalators(group,[stair],quality)
   const dispose=[art.finish(group),finish.disposeWith(group),signs.finish(group)]
