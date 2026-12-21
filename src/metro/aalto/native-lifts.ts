@@ -35,7 +35,7 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
   const level=f.base+f.rise,carWidth=1.04
   const centre=(edge+end)/2,width=Math.abs(end-edge),campus=upper&&!inclined
   const name='Aalto '+plan.door+(upper?' street':' platform')
-  const hint=upper?'Lippuhalli · Biljetthall':'Laituri · Plattform'
+  const landing=upper?'Lippuhalli · Biljetthall':'Laituri · Plattform'
   const shaft=(a:number,b:number)=>[at(a,edge),at(a,end),at(b,end),at(b,edge)]
   const extra=campus?windowExtension(route.sample(f.s+f.run,end)):0
   const spread=(s:number)=>extra*(s-2)/(length-2)
@@ -195,13 +195,13 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
   const cars=offsets.map((d,i)=>{
     const label=name+' '+(i+1)
     if(inclined){
-      const car=bankLift(bank,d-centreline,{name:label,hint,upper:'Tietotie',lower:'Lippuhalli · Biljetthall',glazedDoors:true,glazedSide:i===0?-1:undefined})
+      const car=bankLift(bank,d-centreline,{name:label,upper:'Tietotie',lower:'Lippuhalli · Biljetthall',glazedDoors:true,glazedSide:i===0?-1:undefined})
       group.add(car.group)
       return {...car,update(){}}
     }
     const car=orientedLift({cx:0,cz:1,depth:1,width:carWidth,door:.69,glazed:true,upperSide:overlook?1:-1,sameSide:overlook,levels:[f.base,level],
-      travel:Math.max(4,-f.rise*.78),name:label,cab:label+' cabin',hint,
-      destinations:upper?['A Bloc',hint]:['Lippuhalli · Biljetthall',hint]},at(0,d),axis)
+      travel:Math.max(4,-f.rise*.78),name:label,cab:label+' cabin',
+      destinations:upper?['A Bloc',landing]:['Lippuhalli · Biljetthall',landing]},at(0,d),axis)
     group.add(car.group)
     return car
   })

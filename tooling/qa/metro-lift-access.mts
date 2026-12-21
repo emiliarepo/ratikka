@@ -58,8 +58,9 @@ function banks(group:Object3D,c:StationContact){
       const axis=incline?p.clone().sub(sills[1-i]).setY(0).normalize():
         new Vector3(0,0,1).transformDirection(g.matrixWorld)
       const point=(d:number):Point=>p.clone().addScaledVector(axis,d).toArray()
-      const a=c.interaction?.(point(.47))
-      const sign=a?.label?.startsWith('Call')||/enter|ready|step inside the inclined/i.test(a?.hint??'')?1:-1
+      // Only the lobby offers a call. An open car offers its ride from inside.
+      const [a,b]=[.47,-.47].map(d=>c.interaction?.(point(d))?.label)
+      const sign=a?.startsWith('Call')||!a&&!b?.startsWith('Call')?1:-1
       return {lobby:point(sign*.47),cab:point(-sign*.91)}
     })
     if(!incline&&sills[0].clone().sub(sills[1]).setY(0).length()>1){
@@ -201,6 +202,11 @@ function probe(j:MetroJourney,c:StationContact,bank:Bank,hz:number,pair:number[]
       check(moved&&Math.abs(p.y-from[1])<.12,'blocked toward '+fmt(to))
     }
   }
+  function enters(){
+    const trial={...p}
+    for(let i=0;i<36;i++)if(!j.move(trial,(start.cab[0]-x)/36,(start.cab[2]-z)/36))return false
+    return true
+  }
   let missingControl=false
   function press(destination?:number){
     const call=destination===undefined
@@ -229,7 +235,11 @@ function probe(j:MetroJourney,c:StationContact,bank:Bank,hz:number,pair:number[]
       check(distance(before,foot())<3/hz,'jump')
       if(call){
         check(distance(from,foot())<.001,'caller moved')
-        if(!cue()?.label&&/enter|inside|ready/i.test(cue()?.hint??''))return
+        if(i%15===0&&!cue()&&enters()){
+          // Passable doors still have a moment to run before the panel answers.
+          for(let k=0;k<hz/2;k++)advanceWalkSupport(c,p,1/hz)
+          return
+        }
       }else if(distance(from,foot())>1&&cue()?.label){
         steps.push((alternate?'L ':'E ')+label)
         return
@@ -240,12 +250,7 @@ function probe(j:MetroJourney,c:StationContact,bank:Bank,hz:number,pair:number[]
   try{
     check(j.move(p,0,0),'unsupported lobby')
     edge()
-    const trial={...p}
-    let blocked=false
-    for(let i=1;i<=36;i++){
-      if(!j.move(trial,(start.cab[0]-x)/36,(start.cab[2]-z)/36)){blocked=true;break}
-    }
-    check(blocked,'open shaft')
+    check(!enters(),'open shaft')
     check(cue()?.label?.startsWith('Call'),'no away car')
     const street=j.station.id==='1000106'&&bank.name.startsWith('Vaasanpuistikko')&&first===0
     if(street)check(registry.streetLift(p)?.label===cue()?.label,'no street call')

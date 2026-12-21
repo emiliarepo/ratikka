@@ -1,6 +1,7 @@
 import {Group,ShapeUtils,Vector2} from 'three'
 import {escalatorHeight} from '../escalator/index.js'
 import {destinationList,signPanels} from '../stations/finishes.js'
+import {floorGuide,guideRibs} from '../stations/floor-guide.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {exitBoard,stationName} from '../stations/wayfinding.js'
 import type {SoukkaPlan} from './plan.js'
@@ -130,12 +131,7 @@ export function soukkaView(group:Group,{west,east,long,flights,stairs,floors,doo
 
   // Three raised ribs meet a studded decision tile at each lift approach.
   function guide(...path:Point[]){
-    for(let i=1;i<path.length;i++){
-      const [x,y,z]=path[i-1],[u,h,v]=path[i],length=Math.hypot(u-x,v-z)
-      if(length<.1)continue
-      const p=(end:boolean,w:number):Point=>[(end?u:x)-(v-z)*w/length,(end?h:y)+.009,(end?v:z)+(u-x)*w/length]
-      for(const w of [-.072,0,.072])solid.quad(p(false,w-.019),p(true,w-.019),p(true,w+.019),p(false,w+.019),0x72695e)
-    }
+    floorGuide(solid,path,guideRibs([-.072,0,.072],.038,0x72695e))
     const [x,y,z]=path[path.length-1]
     for(const a of [-.12,0,.12])for(const b of [-.12,0,.12])
       solid.box(x+a,y+.01,z+b,.06,.008,.06,0x806c44)

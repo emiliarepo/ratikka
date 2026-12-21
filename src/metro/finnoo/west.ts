@@ -61,7 +61,7 @@ function buildWest(station:Station,quality:'light'|'high',levels:typeof finnooLe
     const [x,,z]=world(head-depth,low,v)
     const lift=orientedLift({cx:0,cz:0,width:1,depth,door:.69,levels:[high,low],upperSide:1,
       travel:6,glazed:true,atBottom:true,name:'Finnoo M–V '+(i+1),cab:'Finnoo '+(i+1),
-      hint:'Finnoo · M / V',destinations:['V · Meritie A, B · Finnoonsilta C','M · Finnoo']},[x,z],[dx,dz])
+      destinations:['V · Meritie A, B · Finnoonsilta C','M · Finnoo']},[x,z],[dx,dz])
     group.add(lift.group)
     return lift
   })
@@ -97,7 +97,7 @@ function buildWest(station:Station,quality:'light'|'high',levels:typeof finnooLe
   const base=hallContact(lifts,p=>{
     const [u]=local(p[0],p[2])
     return meritie.incline.contains(p)||u>=0&&(floor(p,p[0],p[2])!==undefined||lifts.some(l=>l.contains(p)))
-  },'Finnoo · M / V · Meritie A, B · Finnoonsilta C',floor,([x,y,z])=>{
+  },floor,([x,y,z])=>{
     const drift=meritie.carry([x,y,z])
     if(drift)return drift
     const [u,v]=local(x,z),i=lane(v)
@@ -328,9 +328,7 @@ export function finnooWestRoom(stations:readonly Station[],quality:'light'|'high
   })
   const contains=(p:Point)=>local(p[0],p[2])[0]>=-.7||!!contact.ownsFloor?.(p)
   const indoor:StationContact={...contact,
-    obstructed:(p,q)=>contact.obstructed(p,q)||doors.some(d=>d.near(q,.24)),
-    interaction:(p,a)=>doors.some(d=>d.near(p,2))?
-      {hint:'Street closed · Return to the platform via V'}:contact.interaction?.(p,a)}
+    obstructed:(p,q)=>contact.obstructed(p,q)||doors.some(d=>d.near(q,.24))}
   const walk={contains,contact:indoor}
   const [x,,z]=station.platform[0]
   return {station:station.id,group,walk,residency:scene.residency,points:streets?.mapPoints([])??[],

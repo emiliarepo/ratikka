@@ -5,6 +5,12 @@ import type {Underground} from '../metro/world.js'
 
 type Effect={message?:string;duration?:number;transition?:boolean;cab?:boolean;save?:boolean}
 
+// E also works lifts. Stay quiet in a moving car and in halls no train reaches.
+function besideLift(game:Session,train?:Underground['journey']){
+  if(train)return train.aboveMappedPlatform
+  return !!game.walker&&game.ground?.passageSurface?.canSave?.(game.walker)===false
+}
+
 export function journeyCommand(name:string,game:Session,metro?:Pick<Underground,'journey'|'stepOff'>&Partial<Pick<Underground,'reverse'>>):Effect|undefined{
   const train=metro?.journey,active=train??game
   if(name==='doors'&&active.mode==='drive'){
@@ -24,7 +30,7 @@ export function journeyCommand(name:string,game:Session,metro?:Pick<Underground,
     const action=train?null:game.interaction()
     if(action==='take')return journeyCommand('take',game)
     if(active.walking){
-      if(!active.board())return {message:train?'Stand beside an open train door.':'Wait on the platform beside an open tram.'}
+      if(!active.board())return besideLift(game,train)?{}:{message:train?'Stand beside an open train door.':'Wait on the platform beside an open tram.'}
     }else if(action==='stand')game.stand()
     else if(typeof action==='number'){
       game.seat=action

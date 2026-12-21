@@ -432,7 +432,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     centralBankLocal([cx+.90*u,centralBankHead[1],cz+1.07*v]))):[]
   const lifts=through?deepCars.map(({cx,cz,upperSide})=>createLiftCar({
     cx,cz,upperSide,depth:1.07,width:.89,door:.58,levels:[centralBankHead[1],centralBankFoot[1]],
-    travel:15,name:'Kompassitaso · Laituritaso',cab:'Rautatientori · Hissi',hint:'Hissi · Hiss',
+    travel:15,name:'Kompassitaso · Laituritaso',cab:'Rautatientori · Hissi',
     destinations:['Kompassitaso · Kompassplanet','Laituritaso · Plattformar']
   })):[]
   // Outer lip geometry and the after-probe enclosure must agree on the

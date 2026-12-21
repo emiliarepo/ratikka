@@ -81,11 +81,11 @@ export function createHarbourLifts({world,local,levels}:Origin,stationData:Stati
   const into:Along=[east[2]-origin[2],origin[0]-east[0]]
   signs.face([x,z],into,low+2.54,4.67,.23,'name')
   const shafts=harbourLiftDoors.map((s,ix)=>{
-    const hint='Lift '+(ix+1)
+    const title='Lift '+(ix+1)
     const car=createLiftCar({cx:s,cz:harbourLiftCentre,width:harbourLiftCarHalfWidth,depth:halfDepth,
       door:leafHalf,levels,upperSide:-1,travel:harbourLiftTravelSeconds,atBottom:ix===1,
-      name:'Ruoholahti '+hint,cab:'Ruoholahti actual shaft '+(ix+1)+' cabin',hint,
-      destinations:[hint+' to ticket hall',hint+' to platform']})
+      name:'Ruoholahti '+title,cab:'Ruoholahti actual shaft '+(ix+1)+' cabin',
+      destinations:[title+' to ticket hall',title+' to platform']})
     car.group.position.set(...origin)
     car.group.rotation.y=Math.atan2(origin[2]-east[2],east[0]-origin[0])
     const trim=cabinTrim()
@@ -147,9 +147,9 @@ export function createHarbourLifts({world,local,levels}:Origin,stationData:Stati
     advanceSupport:(at,dt)=>cars.advanceSupport?.(local(at),dt),
     interaction(at,apply){
       const p=local(at)
-      for(const [i,car] of shafts.entries()){
+      for(const car of shafts){
         const cue=car.contact.interaction?.(p,apply)
-        if(cue)return cue.label==='Call lift'?{...cue,label:'Call lift '+(i+1)}:cue
+        if(cue)return cue
       }
     },
     canSave:at=>cars.canSave?.(local(at))??true,

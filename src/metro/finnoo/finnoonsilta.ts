@@ -39,7 +39,7 @@ export function createFinnoonsilta(group:Group,west:West){
   const lifts=cars.map(({x,z,normal},i)=>{
     const lift=orientedLift({cx:0,cz:0,width:1,depth,door:.69,levels:[C,V],upperSide:1,
       glazed:true,atBottom:true,travel:35,name:'Finnoonsilta C '+(i+1),
-      cab:'Finnoonsilta '+(i+1),hint:'C · Finnoonsilta / Finnobron · V · 40 hlö / 3 000 kg',
+      cab:'Finnoonsilta '+(i+1),
       destinations:['C · Finnoonsilta / Finnobron','V · M · Vaihda hissiä / Byt hiss']},[x,z],normal)
     group.add(lift.group)
     return lift

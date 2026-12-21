@@ -230,7 +230,7 @@ test('Kaitaa loopback closes the outer A doors without registering a street cros
     const from=reference.streetPoint(-.4,lateral)
     const [x,,z]=reference.streetPoint(-.2,lateral)
     assert.ok(room.walk.contains(from))
-    assert.match(contact.interaction!(from)?.hint??'',/Street closed/)
+    assert.equal(contact.interaction!(from),undefined)
     assert.equal(contact.floor(from,x,z),undefined)
     assert.equal(reference.walk.contact.floor(from,x,z),hall)
   }
@@ -282,7 +282,7 @@ test('Kaitaa A falls back to the closed room on unsafe or stale tiles',async()=>
     const p=reference.streetPoint(-.4),[x,,z]=reference.streetPoint(-.2)
     assert.equal(fit.room.walk.contact.floor(p,x,z),undefined)
     assert.equal(fit.room.crossing(),undefined)
-    assert.match(fit.room.walk.contact.interaction!(p)?.hint??'',/Street closed/)
+    assert.equal(fit.room.walk.contact.interaction!(p),undefined)
     fit.room.dispose()
   }
   await closed(undefined,/Missing/)

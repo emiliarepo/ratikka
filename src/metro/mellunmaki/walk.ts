@@ -85,12 +85,12 @@ export function stationWalk({banks,world,local,oy,length,half,start:west,finish:
         const car=inside??lifts.find(({bank:b})=>Math.abs(p[0]-b.lift)<2.35&&Math.abs(p[2]+1.35)<.8)
         if(!car)return
         const {bank:b}=car
-        if(car.y!==car.target)return {hint:'Hissi liikkuu'}
+        if(car.y!==car.target)return
         const floor=Math.abs(p[1])<.12?0:b.h
-        if(!inside&&car.y===floor)return {hint:'Astu hissiin'}
+        if(!inside&&car.y===floor)return
         const target=inside?(floor===0?b.h:0):floor
         if(apply)car.target=target
-        return {label:inside?target===0?'Laituri':'Ulos '+b.labels:'Kutsu hissi',handled:apply}
+        return {label:inside?'Ride lift':'Call lift',handled:apply}
       },
       canSave:at=>!cabin(local(at)),
     },
