@@ -1,0 +1,146 @@
+name: City checks
+
+# Slow checks against the pinned public city, started by hand for any branch:
+#   gh workflow run city-checks.yml --ref BRANCH -f suite=regional
+# See docs/city-checks.md. Never add frame-time gates: hosted runners are too noisy.
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Checks to run
+        type: choice
+        options: [all, regional, client, ui, views]
+        default: all
+      stations:
+        description: 'Street views: Finnish station name prefixes, separated by spaces'
+        type: string
+        default: ''
+      views:
+        description: 'Street views: x,y,z,targetX,targetY,targetZ frames, separated by spaces'
+        type: string
+        default: ''
+  # TEMPORARY: proves the workflow before it reaches main.
+  pull_request:
+
+concurrency:
+  group: city-checks-${{ github.ref }}-${{ inputs.suite }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  regional:
+    name: Regional ${{ matrix.check }} (${{ matrix.os }})
+    if: "!inputs.suite || inputs.suite == 'all' || inputs.suite == 'regional'"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, ubuntu-latest]
+        check: [rooms, legacy, ring]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        id: city
+        with:
+          browsers: chromium
+      - name: Check the regional city
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+          CHECK: ${{ matrix.check }}
+        run: python -u -m qa.regional_selector "$STAGE" "--$CHECK"
+
+  client:
+    name: Client tests ${{ matrix.shard }}/4
+    if: "!inputs.suite || inputs.suite == 'all' || inputs.suite == 'client'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        id: city
+        with:
+          trunk: true
+      - name: Run every client test
+        env:
+          SHARD: ${{ matrix.shard }}/4
+          RATIKKA_GEOMETRY_DIR: ${{ steps.city.outputs.trunk }}
+          KIVEN_CITY: web/city
+          KIVENLAHTI_CITY: web/city
+          MATINKYLA_CITY: web/city
+          UPHILL_CITY: web/city
+          RATIKKA_WALKER_CITY: web/city
+          METRO_WEST_FILE: web/city/matinkyla.json
+          METRO_KIVENLAHTI_FILE: web/city/kivenlahti.json
+          METRO_KIVEN_FILE: web/city/kivenlahti.json
+          VUOSAARI_FILE: web/city/vuosaari.json
+        run: |
+          node --test --test-shard="$SHARD" \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./qa/test_summary.mjs --test-reporter-destination="$GITHUB_STEP_SUMMARY" \
+            tests/*.test.mjs
+
+  ui:
+    name: Menus and HUD (${{ matrix.check }})
+    if: "!inputs.suite || inputs.suite == 'all' || inputs.suite == 'ui'"
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [tramdle_card.py, menu.py, hud.py chromium, hud.py webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        with:
+          browsers: chromium webkit
+      - name: Check the interface
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          read -ra check <<< "$CHECK"
+          python -u qa/"${check[0]}" "${check[@]:1}"
+
+  views:
+    name: Street views
+    if: inputs.stations != '' || inputs.views != '' || inputs.suite == 'views' || github.event_name == 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        id: city
+        with:
+          browsers: chromium
+      - name: Render the requested views
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+          STATIONS: ${{ inputs.stations || 'Finnoo' }}
+          VIEWS: ${{ inputs.views }}
+        run: |
+          read -ra stations <<< "$STATIONS"
+          read -ra views <<< "$VIEWS"
+          args=()
+          for view in ${views[@]+"${views[@]}"}; do args+=("--view=$view"); done
+          python -u -m qa.metro_outer_views --out .local/ci/views ${args[@]+"${args[@]}"} -- "$STAGE" "${stations[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: street-views
+          path: .local/ci/views
+          include-hidden-files: true
+          retention-days: 3

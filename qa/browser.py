@@ -67,3 +67,10 @@ def measure(page, seconds=12):
         raise RuntimeError("no frame intervals captured")
     result={f"p{q}Ms":round(spans[int((len(spans)-1)*q/100)],2) for q in (50,95,99,100)}
     return {**result,"samples":len(spans),"fps":round(1000*len(spans)/sum(spans),2),"longTasks":len(values['long']),"over33ms":sum(i>33.4 for i in spans),"longestTasks":sorted(values['long'],key=lambda x:-x[1])[:5]}
+
+if __name__ == '__main__':
+    with chromium() as browser:
+        found = hardware(browser.new_page())
+    print(found['renderer'])
+    if found['renderer'] == 'WebGL2 unavailable':
+        raise SystemExit(1)
