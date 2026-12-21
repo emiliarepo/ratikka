@@ -19,6 +19,7 @@ import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
 import {el,requireNode as get} from './ui/art.js'
 import {Pages} from './ui/pages.js'
+import {desktop,offerUpdate} from './ui/update.js'
 import {Controls,type ControlSettings} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
 import {Score,type ScoreSettings} from './audio/score.js'
@@ -825,6 +826,7 @@ async function boot(){
   player.frame(performance.now())
   await nextPaint()
   reveal()
+  if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
   if(graphics.eased)tell('The last session ended unexpectedly. Graphics are reduced for now.',5400)

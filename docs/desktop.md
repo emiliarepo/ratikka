@@ -1,6 +1,6 @@
 # Desktop previews
 
-The macOS, Windows and Linux downloads run the web game offline in a sandboxed [Electron](https://www.electronjs.org/) window. They use the same client, renderer and pinned city as the web edition, so there is one game to maintain. The downloads are unsigned. They target Apple silicon, Windows x64 and Linux x64, need a WebGL 2 GPU and do not update themselves.
+The macOS, Windows and Linux downloads run the web game offline in a sandboxed [Electron](https://www.electronjs.org/) window. They use the same client, renderer and pinned city as the web edition, so there is one game to maintain. The downloads are unsigned. They target Apple silicon, Windows x64 and Linux x64, need a WebGL 2 GPU and do not update themselves, but the menu offers a newer release.
 
 [The release workflow](../.github/workflows/release.yml) builds and publishes them. The [release skill](../.agents/skills/release/SKILL.md) covers the whole process. [INSTALL.md](../native/desktop/INSTALL.md) holds the steps shown to players.
 
@@ -21,7 +21,8 @@ python3 native/desktop/package.py --site .local/site/dist --city .local/desktop/
 
 ## How it runs
 
-- The shell serves only files listed in `resources/app/assets.json` from `ratikka://app/`. A content security policy and a request filter block the network. Only the project link opens a browser.
+- The shell serves only files listed in `resources/app/assets.json` from `ratikka://app/`. A content security policy and a request filter block the game’s network access. Only the project, Tramdle and download links open a browser.
+- At startup the shell asks GitHub for the latest release and the menu shows an **Update to** link for this system’s download. The game window itself makes no request, and nothing about the player is sent.
 - The renderer keeps Chromium’s sandbox and has no Node access. Never disable the sandbox.
 - Pointer lock and fullscreen are allowed in the game window. F11, or Control-Command-F on a Mac, toggles fullscreen.
 - Saves live in the app’s own profile and are separate from browser saves.
