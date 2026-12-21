@@ -9,6 +9,7 @@ import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
 import {add,sample,type Plan} from '../web/metro/access/passage.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {bankWidth} from '../web/metro/tapiola/layout.js'
+import {publicWalk} from '../web/metro/tapiola/public-walk.js'
 import {createTapiola} from '../web/metro/tapiola/index.js'
 import {eastPassage,publicLifts,publicPlan,publicProfile} from '../web/metro/tapiola/public-plan.js'
 import {approaches} from '../web/metro/tapiola/street.js'
@@ -38,6 +39,28 @@ test('The two through lifts at A and the east lift face down the north aisle beh
       assert.deepEqual(car.stops.map(r=>r.y).sort((a,b)=>a-b),count===2?[platform,hall,terminal]:[platform,hall])
     }
   }
+})
+
+test('Tapiola lift headers have one exposed face at each landing',{skip:!geometryDir},()=>{
+  const {data}=geometry([])
+  const room=createTapiola(data.stations.find(isTapiolaH)!,'light',publicProfile,true),walk=publicWalk()
+  const scene=new Scene()
+  scene.add(room.group,walk.group)
+  scene.updateMatrixWorld(true)
+  const conflicts:string[]=[]
+  for(const {cx,cz,yaw,name,stops} of publicLifts)for(const {y,side} of stops){
+    const s=Math.sin(yaw),c=Math.cos(yaw)
+    for(const u of [-.41,.17,.42])for(const h of [2.4,2.55,2.803]){
+      const origin=new Vector3(cx+u*c+side*s*2,y+h,cz-u*s+side*c*2)
+      const ray=new Raycaster(origin,new Vector3(-side*s,0,-side*c),0,.8)
+      const hits=ray.intersectObject(scene,true)
+      assert.ok(hits.length,name+' missing header at '+[y,u,h])
+      if(hits[1]&&hits[1].distance-hits[0].distance<.001)conflicts.push(name+' '+[y,u,h])
+    }
+  }
+  walk.dispose()
+  room.dispose()
+  assert.deepEqual(conflicts,[])
 })
 
 const banks=publicPlan().banks
