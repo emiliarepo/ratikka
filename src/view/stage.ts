@@ -571,18 +571,30 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const optics=createOptics(display,scene,camera,sky,city)
   const lighting=createLighting(city.ground,settings,optics.supported)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
-  const trafficRaw=mobileBoot?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
-  if(mobileBoot)progress(.54)
-  if(!roads(trafficRaw))throw Error('Invalid traffic.rc road network')
-  const traffic=trafficRaw
-  const walkers=await (async()=>{
-    if(mobileBoot&&installed)return bulkLoad(async()=>decodeWalkers(await installed.checked('walkers.rc')))
-    const raw=mobileBoot?await bulkLoad(()=>read('walkers.rc')):earlyWalkers
-    if(!walkerNetwork(raw))throw Error('Invalid walkers.rc pedestrian network')
-    return raw
+  // Keep the bridge live. The first surface journey needs the regional
+  // simulation before Session.start, including a walk out of the Metro.
+  const deferredStreet=mobileBoot?installed:undefined
+  const life=await (async()=>{
+    if(deferredStreet)return new Neighbours(city,routes,paths)
+    const traffic=mobileBoot?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
+    if(!roads(traffic))throw Error('Invalid traffic.rc road network')
+    const walkers=mobileBoot?await bulkLoad(()=>read('walkers.rc')):earlyWalkers
+    if(!walkerNetwork(walkers))throw Error('Invalid walkers.rc pedestrian network')
+    return new Neighbours(city,routes,paths,traffic,walkers)
   })()
-  const life=new Neighbours(city,routes,paths,traffic,walkers)
   game.roads=life.traffic??undefined
+  let pendingStreet:Promise<void>|undefined
+  async function prepareStreet(){
+    if(!deferredStreet||life.traffic)return
+    const release=deferredStreet
+    pendingStreet??=(async()=>{
+      const traffic=await bulkLoad(()=>read('traffic.rc'))
+      if(!roads(traffic))throw Error('Invalid traffic.rc road network')
+      const walkers=await bulkLoad(async()=>decodeWalkers(await release.checked('walkers.rc')))
+      game.roads=life.installStreet(city.ground,paths,traffic,walkers)
+    })().finally(()=>{pendingStreet=undefined})
+    await pendingStreet
+  }
   const marine=createMarine(boats)
   const hetki=createHetki({paths,routes,ground:city.ground})
   scene.add(marine.group)
@@ -664,6 +676,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // as a walk started from the title, even without a prior tram trip.
   const prepareSurfaceFleet=()=>Object.values(routes).some(r=>shortPlatforms(r.line))?loadValmet():Promise.resolve()
   async function prepareEmergence(point:Parameters<typeof city.prepare>[0]){
+    await prepareStreet()
     await Promise.all([city.prepare(point),prepareSurfaceFleet()])
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false){
@@ -678,6 +691,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const r=routes[options.key]
       pos=r.pose(options.s??r.stops[options.index??0].s)
     }
+    if(gameMode!=='menu')await prepareStreet()
     await city.prepare(pos,report,all)
     if(gameMode!=='menu')city.halli.update({clock:options.time??game.clock})
     if(gameMode==='walk'&&!city.ground.spawn(pos.x,pos.z,options.point?51:7)){

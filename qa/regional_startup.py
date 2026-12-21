@@ -52,10 +52,10 @@ def measure(stage, web, touch):
         requests = page.evaluate("""Object.fromEntries(performance.getEntriesByType('resource')
             .filter(r=>/\\/(traffic|walkers)\\.rc$/.test(r.name))
             .map(r=>[r.name.split('/').pop(), Math.round(r.startTime)]))""")
-        assert requests.keys() == {'traffic.rc', 'walkers.rc'}, requests
         if touch:
-            setup = next(s['ms'] for s in samples if s['percent'] == '40%')
-            assert setup <= requests['traffic.rc'] <= requests['walkers.rc'], requests
+            assert not requests, requests
+        else:
+            assert requests.keys() == {'traffic.rc', 'walkers.rc'}, requests
         assert not errors, errors
         session = page.context.new_cdp_session(page)
         session.send('HeapProfiler.collectGarbage')
