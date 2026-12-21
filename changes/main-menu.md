@@ -1,1 +1,1 @@
-The main menu has clearer spacing, and a solid highlight marks the selected choice.
+The main menu has a new look: journeys sit along the bottom under a contact wire, and a pantograph slides to your choice.
