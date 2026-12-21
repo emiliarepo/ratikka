@@ -34,9 +34,10 @@ export const surroundingsShader=`
   }
   vec3 streetSeen(vec3 p,vec3 r){
     vec3 a=p-aroundEye,q=a,behind=a;
-    float last=0.,t=.3,slipped=0.;
+    // Far panes are small. Longer strides are enough for them.
+    float last=0.,t=.3,slipped=0.,stride=1.135+.2*smoothstep(18.,90.,length(a));
     bool open=false,hidden=false;
-    for(int i=0;i<52;i++){
+    for(int i=0;i<52&&t<210.;i++){
       q=a+r*t;
       if(past(q)<0.){
         // A long way behind something is as good as a hit on it.
@@ -58,7 +59,7 @@ export const surroundingsShader=`
         behind=q;
       }
       last=t;
-      t*=1.135;
+      t*=stride;
     }
     return textureLod(around,viewOf(q).xy,0.).rgb;
   }

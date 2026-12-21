@@ -433,7 +433,7 @@ const head=vary+openingShader+`
     #ifdef STREET_MIRROR
       // Old panes sit a little out of true, so each shows its own slice.
       vec3 lean=(vec3(hash(cell+seed+71.),hash(cell+seed+83.),hash(cell+seed+97.))-.5)*.03;
-      reflected=streetSeen(vSurface+n*.2,normalize(refl+lean));
+      if(inner*pane*(1.-fade)>.01)reflected=streetSeen(vSurface+n*.2,normalize(refl+lean));
     #endif
     reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),specExp)*sunBright*mix(.38,.92,specAA);
     reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),150.)*sunBright*.95*specAA;
