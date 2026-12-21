@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {createHash,generateKeyPairSync,sign} from 'node:crypto'
+import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {Group,Scene} from 'three'
@@ -21,9 +21,8 @@ import {stockGeometry,type MetroStock} from '../web/metro/stock.js'
 import type {Plan} from '../web/metro/access/passage.js'
 import {doorwayOffsets,HERTSI,type AccessRoute} from '../web/metro/east-access/geometry.js'
 import {fitEastTile} from '../web/metro/east-access/masks.js'
-import {releasedEast,releasedMetroFiles,type MetroReleaseFiles} from '../web/metro/east-access/release.js'
-import {prepareLocalHertsiWalk} from '../web/metro/access/local-hertsi-walk.js'
-import {exactLocalCorridorStatement,localBaseCompanion,localBaseRevision,localCorridorPurpose,localCorridorRoles} from '../web/metro/access/signed-local-corridor.js'
+import {releasedEast,releasedMetroFiles} from '../web/metro/east-access/release.js'
+import {prepareSourceHertsiWalk} from '../web/metro/access/local-hertsi-walk.js'
 import {HERTSI_LEVELS,HERTSI_LIFTS,HERTSI_PLATFORM_ART,HERTSI_PORTALS,hertsiLocal,hertsiWorld} from '../web/metro/hertsi/survey.js'
 import type {Point} from '../web/metro/stations/frame.js'
 import type {Underground} from '../web/metro/world.js'
@@ -77,7 +76,7 @@ async function fixture(quality:'high'|'light'){
   const restore=stubDom()
   const east=(()=>{try{return eastAccess(data)!.scene(quality)}finally{restore()}})()
   scene.add(landmarks);landmarks.add(east.group);ground.eastAccess=east.street
-  const binder=await prepareLocalHertsiWalk(files,data,scene)
+  const binder=await prepareSourceHertsiWalk(files,data,scene)
   const mounted=binder.mounted(data,east,ground,scene,landmarks)
   assert(mounted)
   return {files,data,scene,landmarks,ground,east,binder,mounted}
@@ -87,34 +86,13 @@ function foot(f:Awaited<ReturnType<typeof fixture>>,q:Point):Point{
   assert(!h.missing&&!h.blocked&&h.kind!=='water')
   return [q[0],h.y,q[2]]
 }
-test('signed Herttoniemi walking role is distinct from render formation and absent on an old signed statement',async()=>{
-  const walk='herttoniemi-original-a-b-c-pedestrian'
-  const sha=(b:Uint8Array)=>createHash('sha256').update(b).digest('hex')
-  const {publicKey,privateKey}=generateKeyPairSync('ed25519'),appSource='a'.repeat(64)
-  assert.equal(localCorridorRoles.filter(r=>r===walk).length,1)
-  assert(localCorridorRoles.includes('herttoniemi-exact-render-formation'))
-  const key=publicKey.export({type:'spki',format:'der'}).toString('base64')
-  for(const [roles,production,accepted] of [
-    [localCorridorRoles,false,true],
-    [localCorridorRoles.filter(r=>r!==walk),false,false],
-    [localCorridorRoles,true,false],
-  ] as const){
-    // Canonical statement order; both variants are validly signed.
-    const statement={appSource,baseCompanion:localBaseCompanion,baseRevision:localBaseRevision,productionApproved:production,roles}
-    const signature=sign(null,Buffer.from(localCorridorPurpose+'\n'+JSON.stringify(statement)),privateKey).toString('base64')
-    const bytes=new TextEncoder().encode(JSON.stringify({schema:localCorridorPurpose,publicationApproved:false,statement,signature}))
-    const stamp:MetroReleaseFiles={appSource,revision:'b'.repeat(64),city:{},cityBytes:new ArrayBuffer(0),
-      async checked(){throw Error('This statement test does not fetch archive roles')},hashMap:{'metro-world.rc':sha(bytes)}}
-    assert.equal(await exactLocalCorridorStatement(stamp,bytes.buffer,key),accepted)
-  }
-})
 test('exact archive, original contact, active Stage and four finite directions fail closed',{skip:!archive},async()=>{
   const f=await fixture('high'),{files,data,scene,landmarks,east,binder,mounted}=f
   try{
     assert.deepEqual(mounted.leaves.map(l=>l.route.id),names.map(e=>e.id))
-    await assert.rejects(prepareLocalHertsiWalk({...files,revision:'bad'},data,scene),/archive changed/)
-    await assert.rejects(prepareLocalHertsiWalk({...files,hashMap:{...files.hashMap,'tiles/24_-15.rc':'bad'}},data,scene),/archive changed/)
-    await assert.rejects(prepareLocalHertsiWalk({...files,async checked(n:string){
+    await assert.rejects(prepareSourceHertsiWalk({...files,revision:'bad'},data,scene),/archive changed/)
+    await assert.rejects(prepareSourceHertsiWalk({...files,hashMap:{...files.hashMap,'tiles/24_-15.rc':'bad'}},data,scene),/archive changed/)
+    await assert.rejects(prepareSourceHertsiWalk({...files,async checked(n:string){
       return n==='tiles/24_-15.rc'?new Uint8Array([1]).buffer:files.checked(n)
     }},data,scene),/tile changed/)
     assert.equal(binder.mounted({...data},east,f.ground,scene,landmarks),undefined)

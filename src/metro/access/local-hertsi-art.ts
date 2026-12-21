@@ -6,18 +6,9 @@ import {fitEastTile} from '../east-access/masks.js'
 import {releasedEast,type MetroReleaseFiles,type RegionalTerrain} from '../east-access/release.js'
 import type {prepareHertsiFormationFit} from '../hertsi/formation-draft.js'
 
-/** Caller is the signed local assembly; nothing here selects a route, a
- * doorway, or a scene renderer. Reuse the original city's two checked raw
- * tiles, applying the exact render-only recipe after existing tile fits. */
-export async function prepareLocalHertsiArt(original:MetroReleaseFiles,originalIndex:()=>ArrayBuffer,scene:Scene,
-  metro:object,preFit:(tile:Tile)=>Promise<Tile>){
-  const {hertsiFormationDraftContract,prepareHertsiFormationDraft}=await import('../hertsi/formation-draft.js')
-  return prepareHertsiArt(scene,metro,preFit,
-    read=>prepareHertsiFormationDraft(role=>role==='release.json'?Promise.resolve(originalIndex()):read(role)),
-    role=>original.checked(role),hertsiFormationDraftContract.tiles)
-}
-
-async function prepareHertsiArt(scene:Scene,metro:object,preFit:(tile:Tile)=>Promise<Tile>,
+/** Reuse the city's two checked raw tiles, applying the exact render-only
+ * recipe after the existing tile fits. Selects no route or doorway. */
+export async function prepareHertsiArt(scene:Scene,metro:object,preFit:(tile:Tile)=>Promise<Tile>,
   make:(read:(role:string)=>Promise<ArrayBuffer>)=>ReturnType<typeof prepareHertsiFormationFit>,
   bytesFor:(role:string)=>Promise<ArrayBuffer>,tiles:Readonly<Record<string,string>>){
   const scoped=new Map<string,ArrayBuffer>()

@@ -1,7 +1,6 @@
 import type { Point } from '../stations/frame.js'
 
 type Anchor=readonly [x:number,z:number]
-export type TapiolaLevel='M'|'L'|'west-half'|'U'|'T'|'1'|'2'
 export const tapiolaId='2000103'
 export const islandLobby={depth:3.72,half:3.13,axis:.34,westFoot:5.09,eastFoot:84.96}
 const liftFront=.76
@@ -120,7 +119,6 @@ export function tapiolaPlan(profile:TapiolaProfile){
   }
   return {rooms,banks,ledges}
 }
-export type TapiolaPlan=ReturnType<typeof tapiolaPlan>
 
 // OSM centreline fixtures produce one continuous matching floor and
 // collision strip, even around the 90° turn from the public gallery.

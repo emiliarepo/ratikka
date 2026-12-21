@@ -1,7 +1,7 @@
 import {exitBoard,platformStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {batchArtwork,terrazzo} from '../stations/finishes.js'
 import {rediLight} from '../east/platforms.js'
-import {Group,Vector3,type Object3D,type Scene} from 'three'
+import {Group,Vector3} from 'three'
 import {Batch,type Point,type Obstacle} from '../stations/frame.js'
 
 const ink=0x202c34,steel=0x71838a,oak=0xd6a675
@@ -241,18 +241,6 @@ function eastEnclosure(art:Batch,bed:Batch,high:boolean){
       }
     }
   }
-}
-
-const authoredPlatform=new WeakMap<object,Readonly<{root:Group;parts:readonly Object3D[]}>>()
-export function originalKalasatamaCabPlatform(source:object,scene:Scene,landmarks:Group){
-  const recorded=authoredPlatform.get(source)
-  if(!recorded||recorded.root.parent!==landmarks||recorded.parts.some(x=>x.parent!==recorded.root))return
-  let mounted=false
-  for(let p:Object3D|null=landmarks;p;p=p.parent)if(p===scene){mounted=true;break}
-  if(!mounted)return
-  let duplicate=false
-  scene.traverse(p=>{if(p!==recorded.root&&p.name===recorded.root.name)duplicate=true})
-  if(!duplicate)return recorded
 }
 
 export function createKalasatama(quality:'light'|'high',streetA=false,extended=false){
@@ -538,11 +526,9 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
   }
   const centre:Point=world(-13,-14).toArray()
   const result={group,centre,obstacles,crowdObstacles,dispose(){
-    authoredPlatform.delete(result)
     group.removeFromParent()
     for(const free of release)free()
     for(const map of [floor,atlas,grid,stone,roof,wire])map?.dispose()
   }}
-  if(streetA)authoredPlatform.set(result,Object.freeze({root:group,parts:Object.freeze([...group.children])}))
   return result
 }

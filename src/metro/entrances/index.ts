@@ -1,11 +1,10 @@
-import {aaltoBThreshold} from '../aalto/b-approach.js'
 import {aaltoAThreshold} from '../aalto/a-approach.js'
 import {keilaGThreshold} from '../keilaniemi/g-approach.js'
 import {keilaFThreshold} from '../keilaniemi/f-approach.js'
 import {keilaAThreshold} from '../keilaniemi/a-approach.js'
 import {KEILANIEMI,KEILA_A,KEILA_F,KEILA_G,keilaShells} from '../keilaniemi/geometry.js'
 import {keilaPavilion} from '../keilaniemi/pavilion.js'
-import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE,aaltoBearing} from '../aalto/layout.js'
+import {AALTO,AALTO_CAMPUS,aaltoBearing} from '../aalto/layout.js'
 import {aaltoPortal} from '../aalto/entrances.js'
 import {centralPortal} from '../central/entrance.js'
 import {isWestern} from '../west/layout.js'
@@ -56,7 +55,7 @@ const approaches:Record<string,Approach>={
   n2246154380:{dx:-.4,dz:1,dy:-.01,bearing:-1.54,wall:{normal:3.087,distance:2.44,bottom:4.08,along:.85,front:'city-arcade'}}
 }
 
-export function accessPoints(stations:readonly Station[],fitKeilaA=false,fitAaltoA=false,fitKeilaG=false,fitKeilaF=false,fitAaltoB=false){
+export function accessPoints(stations:readonly Station[],fitKeilaA=false,fitAaltoA=false,fitKeilaG=false,fitKeilaF=false){
   return stations.flatMap(station=>station.entrances.map(({id,label,x,y,z,landing})=>{
     if(station.id==='2000103'&&id==='n6901808975')
       return {station:station.id,entrance:id,label,x,y,z,bearing:Math.atan2(.806,.22),key:'15-0'}
@@ -68,10 +67,6 @@ export function accessPoints(stations:readonly Station[],fitKeilaA=false,fitAalt
     if(fitAaltoA&&station.id===AALTO&&id===AALTO_CAMPUS){
       const [a,b,c]=aaltoAThreshold.point
       return {station:station.id,entrance:id,label,x:a,y:b,z:c,key:'12-0',bearing:aaltoAThreshold.outward}
-    }
-    if(fitAaltoB&&station.id===AALTO&&id===AALTO_TIETOTIE){
-      const [a,b,c]=aaltoBThreshold.point
-      return {station:station.id,entrance:id,label,x:a,y:b,z:c,key:'15-0',bearing:aaltoBThreshold.outward}
     }
     if(!approaches[id])throw Error('Missing metro street approach for '+id)
     const {dx,dy,dz,bearing}=approaches[id]
@@ -230,9 +225,9 @@ function storefront(batch:Batch,front:Front){
 }
 
 export function createEntrances(stations:readonly Station[],quality:'light'|'high',ownsArtwork?:(station:string,entrance:string)=>boolean,
-  marketHallOnly?:(station:string,entrance:string,label:string)=>boolean,fitKeilaA=false,fitAaltoA=false,fitKeilaG=false,fitKeilaF=false,fitAaltoB=false){
+  marketHallOnly?:(station:string,entrance:string,label:string)=>boolean,fitKeilaA=false,fitAaltoA=false,fitKeilaG=false,fitKeilaF=false){
   const group=new Group()
-  const signs=accessPoints(stations,fitKeilaA,fitAaltoA,fitKeilaG,fitKeilaF,fitAaltoB).flatMap(({station,entrance,label,x,y,z,bearing})=>{
+  const signs=accessPoints(stations,fitKeilaA,fitAaltoA,fitKeilaG,fitKeilaF).flatMap(({station,entrance,label,x,y,z,bearing})=>{
     if(ownsArtwork?.(station,entrance))return []
     // The local CityGML deck model already owns H's facade and sign.
     if(station==='2000103'&&entrance==='n6901808975')return []
@@ -253,15 +248,13 @@ export function createEntrances(stations:readonly Station[],quality:'light'|'hig
     const normal=station===AALTO||entrance==='n733672112'?bearing:wall.normal
     const site=new Group()
     site.name=entrance
-    const openB=fitAaltoB&&station===AALTO&&entrance===AALTO_TIETOTIE
-    if(openB)site.position.set(x,y,z)
-    else site.position.set(x-distance*Math.sin(normal)+along*Math.cos(normal),y+bottom,
+    site.position.set(x-distance*Math.sin(normal)+along*Math.cos(normal),y+bottom,
       z+distance*Math.cos(normal)+along*Math.sin(normal))
     site.rotation.y=-normal
     group.add(site)
     const descriptor=stations.find(s=>s.id===station)!
     const map=artwork(descriptor,label,quality)
-    if(station===AALTO)return [aaltoPortal(site,map,entrance===AALTO_CAMPUS,quality==='high',fitAaltoA&&entrance===AALTO_CAMPUS,openB)]
+    if(station===AALTO)return [aaltoPortal(site,map,entrance===AALTO_CAMPUS,quality==='high',fitAaltoA&&entrance===AALTO_CAMPUS)]
     if(isWestern(station))return [westernPortal(site,map,descriptor,label,bottom,quality==='high')]
     const scale=wall.front==='sotkatie'?.8:1
     const fit=([x,y,z]:Point):Point=>[x*scale,y*scale,z]

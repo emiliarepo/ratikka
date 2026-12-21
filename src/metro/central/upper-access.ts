@@ -29,7 +29,7 @@ export function centralUpperLocal([x,y,z]:Point):Point{
   const a=x-centralUpperFoot[0],b=z-centralUpperFoot[2]
   return [a*tx+b*tz,y-centralUpperFoot[1],a*nx+b*nz]
 }
-const [thresholdS,,thresholdD]=centralUpperLocal(centralStreetThreshold.point)
+const [thresholdS]=centralUpperLocal(centralStreetThreshold.point)
 const galleryY=centralUpperFoot[1],galleryMouth=-311.03
 type Rect=readonly [x0:number,x1:number,z0:number,z1:number]
 const gallery:Rect[]=[
@@ -75,10 +75,6 @@ export function centralSeaCut(){
      || (s >= 9.28 && s <= ${thresholdS.toFixed(7)} && d > -3.88 && d < 4.12)
      || ${rects})discard;
   }`
-}
-export const centralUpperSight=(p:Point)=>{
-  const [s,h,d]=centralUpperLocal(p)
-  return s>=centralUpperRun-2.5&&s<=thresholdS+1.15&&h>=rise-1.2&&Math.abs(d-thresholdD)<3.68
 }
 const stone=0x9c8c7d,granite=0x8e8279,bronze=0x8b704e,floorColor=0xc6beb1,dark=0x242628
 
