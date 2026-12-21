@@ -44,15 +44,15 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
   const lights = localLights(renderer,camera,city,u)
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0, 3,-1,0, -1,3,0],3))
-  const pass = (fragmentShader:string, defines:Record<string,number> = {}, vertexShader = `varying vec2 vUv;
+  const pass = (fragmentShader:string, defines:Record<string,number|string> = {}, vertexShader = `varying vec2 vUv;
     void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position,1.); }`) => new T.ShaderMaterial({
     uniforms:u, defines, fragmentShader, depthTest:false, depthWrite:false,
     blending:T.NoBlending, vertexShader
   })
-  const fields = [pass(field,{TAPS:5,STEPS:8}),pass(field,{TAPS:6,STEPS:9,WINDOW_LIGHT:1})]
-  const collect = pass(gather), resolve = pass(settle)
-  const denoise = pass(smooth), highlight = pass(extract), filter = pass(blur), finish = pass(composite,{},cinemaVertex)
-  const triangle = new T.Mesh(geometry,finish)
+  const fields = [pass(field,{TAPS:5,STEPS:8}),pass(field,{TAPS:6,STEPS:9,WINDOW_LIGHT:1}),pass(field,{TAPS:16,STEPS:24,WINDOW_LIGHT:1,FAR_STEPS:16})]
+  const collect = [pass(gather,{TAPS:14,REACH:'5.2'}),pass(gather,{TAPS:34,REACH:'9.'})], resolve = pass(settle)
+  const denoise = pass(smooth), highlight = pass(extract), filter = pass(blur), finish = [pass(composite,{SMEAR:6},cinemaVertex),pass(composite,{SMEAR:16},cinemaVertex)]
+  const triangle = new T.Mesh(geometry,finish[0])
   triangle.frustumCulled = false
   const screen = new T.Camera()
   let tier = 0
@@ -61,17 +61,17 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     renderer.getDrawingBufferSize(size)
     const w = Math.max(1,size.x), h = Math.max(1,size.y)
     u.pixel.value.set(1/w,1/h)
-    const scale = tier === 1 ? 3 : 2.5
+    const scale = [3,2.5,1.6][tier-1]
     hdr.setSize(w,h)
     lighting.setSize(Math.ceil(w/scale),Math.ceil(h/scale))
     raw.setSize(lighting.width,lighting.height)
     bright.setSize(Math.ceil(w/4),Math.ceil(h/4))
     wide.setSize(Math.ceil(w/8),Math.ceil(h/8))
     glow.setSize(wide.width,wide.height)
-    const q = tier === 2 ? 4 : Infinity
+    const q = tier === 3 ? 2 : tier === 2 ? 4 : Infinity
     near.setSize(Math.max(1,Math.ceil(w/q)),Math.max(1,Math.ceil(h/q)))
     indirect.setSize(near.width,near.height)
-    const far = tier === 2 ? 24 : Infinity
+    const far = tier >= 2 ? 24 : Infinity
     spread.setSize(Math.max(1,Math.ceil(w/far)),Math.max(1,Math.ceil(h/far)))
     halo.setSize(spread.width,spread.height)
   }
@@ -109,14 +109,14 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
       renderer.render(scene,camera)
       return
     }
-    const next = quality >= 2 ? 2 : 1
+    const next = quality >= 3 ? 3 : quality >= 2 ? 2 : 1
     renderer.getDrawingBufferSize(size)
     if (tier !== next || size.x !== hdr.width || size.y !== hdr.height) {
       tier = next
       resize()
     }
     try {
-      const reach = distance.update(camera,quality>=2&&u.film.value>0)
+      const reach = distance.update(camera,quality>=2&&u.film.value>0,quality>=3?4096:2048)
       renderer.setRenderTarget(hdr)
       renderer.render(scene,camera)
       const p = camera.projectionMatrix.elements
@@ -146,7 +146,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
       draw(fields[tier-1],raw)
       draw(denoise,lighting)
       if(u.film.value>0){
-        draw(collect,near)
+        draw(collect[tier===3?1:0],near)
         u.source.value = near.texture
         draw(resolve,indirect)
       }
@@ -165,7 +165,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
         u.source.value = spread.texture
         draw(filter,halo)
       }
-      draw(finish,null)
+      draw(finish[tier===3?1:0],null)
     } finally {
       renderer.setRenderTarget(null)
     }
@@ -174,7 +174,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
   function dispose() {
     lights.dispose()
     distance.dispose()
-    for (const resource of [...targets,...fields,collect,resolve,denoise,highlight,filter,finish,geometry]) resource.dispose()
+    for (const resource of [...targets,...fields,...collect,resolve,denoise,highlight,filter,...finish,geometry]) resource.dispose()
   }
   return {supported,render,warmStreet,resize,dispose}
 }

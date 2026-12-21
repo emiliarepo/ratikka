@@ -207,7 +207,7 @@ export function eastLine(mouth:Section,directions:readonly EastDirection[],kulos
       lamps.userData.dispose=()=>{cleanup();bulbs.dispose()}
       const last=e.rows.at(-1)!
       // Keep actual builder identity: no display-name search, no new cab mesh.
-      return {parts:Object.freeze([main,detail,lamps]),update(x:number,z:number){
+      return {update(x:number,z:number){
         const t=clamp((x-mouth.x)/(last.x-mouth.x),0,1)
         const d=Math.hypot(x-mix(mouth.x,last.x,t),z-mix(mouth.z,last.z,t))
         main.visible=d<2300

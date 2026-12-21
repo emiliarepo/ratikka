@@ -30,4 +30,3 @@ export function interiorCamera(
   eye.quaternion.premultiply(rotation);
   return true;
 }
-export const aisleCamera = (eye: Camera, tram: Car, p: Rider) => interiorCamera(eye, tram, p);

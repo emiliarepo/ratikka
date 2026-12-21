@@ -35,7 +35,6 @@ type Frame={weather:string;season:string;night:number;clock?:number;time:number}
 const iron=0x323535, wire=0x393d3b, pole=0x546365
 const routeLamps=paint({emissive:0xffe0b0,emissiveIntensity:0})
 const wireFinish=paint()
-const sleeper=paint()
 const platform=paint()
 
 function platformMesh(d:TrackPlatform){

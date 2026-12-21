@@ -283,7 +283,7 @@ function orderInterlinedApproaches(table: Timetable,runs: DutyRun[]){
     cars.push({run,departure:run.next.start})
     branches.set(code,cars)
   }
-  for(const [code,cars] of branches){
+  for(const cars of branches.values()){
     const lines=new Set(cars.map(({run})=>run.key))
     if(lines.size!==2)continue
     const [a,b]=Array.from(lines,k=>table.routes[k].stops)

@@ -79,7 +79,7 @@ export function drawKeilaPassage(fit:KeilaFit,station:Station,quality:'light'|'h
   const maps=finishes(),blue=enamel(),grid=ceilingGrid(high),signs=boards(station,fit)
   const {link,hall,flights}=fit
   const fGrid=fPhotoFinish&&fit.door.id===KEILA_F?fCeilingBands():undefined
-  const steel=0x9ca5a6,frame=0x27343d,dark=0x252b30,salt=0xe7e5d9
+  const steel=0x9ca5a6,frame=0x27343d,salt=0xe7e5d9
   const disposers:(()=>void)[]=[]
   const banks=flights.map(f=>{
     const foot=fit.sample(f.s+f.run)

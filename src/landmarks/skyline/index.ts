@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {footprints} from './footprints.js'
-import {masonry, type Point2} from './masonry.js'
+import {masonry} from './masonry.js'
 
-const gold=0xf5bd50, copper=0x407873, seam=0x285652, granite=0xa79a8d
+const gold=0xf5bd50, copper=0x407873, granite=0xa79a8d
 const signs=[-1,1]
 const pi=Math.PI
 
@@ -16,16 +16,6 @@ function cross({box,round}: Pick<Masonry,'box'|'round'>,base: number,h: number,o
     box(0,base+.87*h,0,.26*h,.042*h,.065*h,gold)
     box(0,base+.42*h,0,.32*h,.05*h,.065*h,gold,-.3)
   }
-}
-
-function ribbedDome({profile,around,place,box}: Pick<Masonry,'profile'|'around'|'place'|'box'>,base: number,cap: readonly Point2[],color: number){
-  profile(base,cap,color,48)
-  around(24,0,()=>{
-    for(let j=1;j<cap.length;j++){
-      const [r,y]=cap[j-1], [s,h]=cap[j]
-      place(0,(r+s)/2,pi/2,()=>box(0,base+(y+h)/2,0,Math.hypot(r-s,h-y),.093,.1,seam,Math.atan2(h-y,r-s)))
-    }
-  })
 }
 
 function uspenski(m: Masonry){

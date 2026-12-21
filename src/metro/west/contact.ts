@@ -4,16 +4,27 @@ import type {Point} from '../stations/frame.js'
 
 export interface HallFloor {y:number;plan:[number,number][];open:number[]}
 
-export function insideFloor({plan,open}:HallFloor,u:number,v:number){
-  let inside=false
+function trace({plan,open}:HallFloor,u:number,v:number){
+  let inside=false,touching=false
   for(let i=0;i<plan.length;i++){
     const [a,b]=plan[i],[c,d]=plan[(i+1)%plan.length]
     if((b>v)!==(d>v)&&u<a+(v-b)*(c-a)/(d-b))inside=!inside
     if(open.includes(i))continue
     const t=Math.max(0,Math.min(1,((u-a)*(c-a)+(v-b)*(d-b))/((c-a)**2+(d-b)**2)))
-    if(Math.hypot(u-a-t*(c-a),v-b-t*(d-b))<.24)return false
+    if(Math.hypot(u-a-t*(c-a),v-b-t*(d-b))<.24)touching=true
   }
-  return inside
+  return {inside,touching}
+}
+
+export function insideFloor(floor:HallFloor,u:number,v:number){
+  const {inside,touching}=trace(floor,u,v)
+  return inside&&!touching
+}
+
+/** Keep a body off a solid that stands free on a floor. Its open edges can be reached. */
+export function clearOfIsland(island:HallFloor,u:number,v:number){
+  const {inside,touching}=trace(island,u,v)
+  return !inside&&!touching
 }
 
 export function hallContact(lifts:ReturnType<typeof orientedLift>[],contains:(p:Point)=>boolean,
