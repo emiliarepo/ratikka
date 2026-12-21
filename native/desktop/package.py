@@ -88,7 +88,7 @@ def stage(site, city, version, app):
         output = app / 'web' / name
         output.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, output)
-    for name in ('main.cjs', 'shell.cjs', 'icon.png'):
+    for name in ('main.cjs', 'shell.cjs', 'update.cjs', 'icon.png'):
         shutil.copyfile(HERE / name, app / name)
     (app / 'assets.json').write_text(json.dumps(
         dict(commit=commit, policy=policy(html), files=hashes), indent=1))
