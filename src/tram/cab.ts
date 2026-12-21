@@ -450,6 +450,7 @@ export function wipers(parent: THREE.Group, tip: number) {
   const material = new THREE.MeshBasicMaterial({ color: 0x10161b, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Wipers';
+  mesh.userData.tip = tip;
   mesh.frustumCulled = false;
   parent.add(mesh);
   const indices: number[] = [];

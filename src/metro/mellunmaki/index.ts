@@ -3,7 +3,9 @@ import {Group} from 'three'
 import {Batch,type Obstacle,type Station} from '../stations/frame.js'
 import {signPanels} from '../stations/finishes.js'
 import type {MappedStationWalk} from '../journey.js'
-import {stationPlan,crossingHeight,myllypuro,kontula,mellunmaki,type Plan,type Bank} from './plan.js'
+import {drawApproach} from '../access/approach.js'
+import {cladWall,floorJoints,gaps,guard,hallCeiling,noticeCase,type Ceiling,type Cladding} from '../stations/hall-finish.js'
+import {stationPlan,myllypuro,kontula,mellunmaki,type Plan,type Bank} from './plan.js'
 import {stationDoors} from './street.js'
 import type {MetroDirection} from '../data.js'
 import {branchClearance} from './clearance.js'
@@ -11,6 +13,19 @@ import {stationInterior} from '../access/street-portal.js'
 import {stationWalk} from './walk.js'
 
 const steel=0x505963,aluminium=0xc6cbca,white=0xfffbea,red=0xe63c26,glass=0x699eae
+
+// Exterior and soffit finishes follow the station photographs in the notes.
+interface HallStyle {wall?:Cladding;base?:number;frame:number;ceiling:Ceiling;floor:number;joint:number;fascia:number}
+const concrete={outer:0xdcdcd6,joint:0x9c9d98,pitch:2.4,base:0x4a4f52}
+function hallStyle(station:string,labels:string):HallStyle{
+  if(station===myllypuro)return {wall:{...concrete,inner:0xc9a86a},frame:0x2f4650,fascia:0xeeeeea,floor:0xa7a7a1,joint:0x868680,
+    ceiling:{color:0xd8d2c4,joint:0xb1aa9b,pitch:1.5,lamp:'spot'}}
+  if(station===mellunmaki)return {wall:labels==='B'?{outer:0x1f4860,inner:0xb9b4aa,joint:0x15313f,pitch:2,strokes:0xb9cfd6,base:0x8d8c86}:undefined,
+    frame:0x4d585e,fascia:0xaaa9a2,floor:0xa79f94,joint:0x867f76,ceiling:{color:0xc6c0b4,joint:0x97928a,pitch:1.5,lamp:'spot'}}
+  const d=labels==='D'
+  return {wall:labels==='AB'?{...concrete,inner:0xb5b8b8}:undefined,base:d?0x8ba3b8:undefined,frame:d?0x54708a:steel,
+    fascia:d?0x7f98ae:0xe2e2dd,floor:0xb2afa6,joint:0x918e86,ceiling:{color:0xc4c5c2,joint:0x8f9291,pitch:1.8,lamp:labels==='AB'?'spot':'strip'}}
+}
 
 function supports({length,banks}:Plan){
   const positions:number[]=[]
@@ -63,12 +78,21 @@ function build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts
     for(let x=start;x<finish;x+=2.5){
       const w=Math.min(2.5,finish-x),mid=x+w/2
       const glazed=mylly||terminal&&side<0
-      if(glazed)windows.box(mid,-.9,z,w,4.92,.06,glass)
-      else box(mid,-1,z,w,5,.12,terminal?0x916a50:0x313336)
-      box(x,-1,z,.1,5,.14,steel)
+      // The B hall floor crosses the platform walls below their usual top.
+      const top=terminal&&upper.some(b=>x+w>b.l-.3&&x<b.r+.3)?upper[0].h-.24:4
+      if(glazed)windows.box(mid,-.9,z,w,Math.min(4.92,top+.9),.06,glass)
+      else box(mid,-1,z,w,top+1,.12,terminal?0x916a50:0x313336)
+      box(x,-1,z,.1,top+1,.14,steel)
       box(mid,roof-.29,side*(half+.3),w-.12,.06,.22,white)
+      if(!mylly&&!terminal){
+        // The black lining faces the trains. Outside, the box is pale concrete.
+        box(mid,-1.3,z+side*.13,w,5.95,.13,(x-start)%5<2.5?concrete.outer:concrete.outer-0x040404)
+        box(x+.02,-1.3,z+side*.2,.035,5.95,.014,concrete.joint)
+        box(mid,-1.3,z+side*.21,w,.7,.03,concrete.base)
+        box(mid,4.52,z+side*.21,w,.13,.03,0x6f777b)
+      }
       if(!mylly)box(mid,2.38,z-side*.1,w,.56,.11,terminal?0x69a6bf:red)
-      if(terminal&&side>0)for(let k=0;k<8;k++)box(x+k*.31,1.1,z-.08,.055,2.88,.04,0x704734)
+      if(terminal&&side>0)for(let k=0;k<8;k++)box(x+k*.31,1.1,z-.08,.055,top-1.12,.04,0x704734)
     }
     for(let x=10;x<length-3;x+=24){
       const v=side*(half+3.55)
@@ -78,6 +102,10 @@ function build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts
       signs.face([x+3*side,1.85,v],[x-3*side,1.85,v],.46,'↑  '+destination)
     }
   }
+  // A lined soffit runs over the island between the stairwells.
+  const lined=gaps(.2,length-.2,upper.map(b=>[Math.min(b.x,b.end,b.lift-1.2)-.3,Math.max(b.x,b.end,b.lift+1.2)+.3]))
+  for(const [a,b] of lined)if(b-a>4)hallCeiling(solid,{l:a,r:b,back:-half-.15,front:half+.15},roof-.235,
+    {color:mylly?0xcdc8bb:terminal?0x9b958c:0xb4b7b7,joint:mylly?0xa8a294:terminal?0x7c766e:0x83888a,pitch:1.8,lamp:'spot'})
   if(mylly){
     for(const side of [-1,1]){
       const z=side*(half+1.9)
@@ -99,75 +127,98 @@ function build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts
     box(length-1,0,0,.24,3.5,half*2,0x687476)
     signs.face([length-1.15,1.6,-2],[length-1.15,1.6,2],.54,'B   Suljettu • Stängd')
   }
+  if(station.id===kontula){
+    // A opens under a white arcade, with the M cube on the street corner.
+    const ab=banks.find(b=>b.labels==='AB')!,edge=ab.r+3.6,h=ab.h
+    box((ab.r+edge)/2+.2,h+3.4,(ab.back+ab.front)/2,edge-ab.r+.4,.24,ab.front-ab.back+.9,concrete.outer)
+    hallCeiling(solid,{l:ab.r+.5,r:edge,back:ab.back,front:ab.front},h+3.38,{color:0x8f9190,joint:0x6d7070,pitch:1.8,lamp:'spot'})
+    box(edge+.3,h+3.1,(ab.back+ab.front)/2,.2,.96,ab.front-ab.back+.9,concrete.outer)
+    for(let i=0;i<6;i++)box(edge,h,ab.back+.5+i*(ab.front-ab.back-1)/5,.5,3.4,.5,concrete.outer)
+    const x=edge-.6,z=ab.front-.6,y=h+4.15,s=.66
+    box(x,h+3.6,z,.3,.55,.3,steel)
+    box(x,y,z,1.3,1.3,1.3,0xd32f22)
+    for(const [u,v,a,b] of [[0,1,1,0],[0,-1,-1,0],[1,0,0,-1],[-1,0,0,1]])
+      signs.face([x+u*s-a*.55,y+.65,z+v*s-b*.55],[x+u*s+a*.55,y+.65,z+v*s+b*.55],1.1,'M')
+  }
+  drawApproach(plan.approach,solid,windows,z=>Math.abs(z)<half+4.4)
   const cars=lifts.map(lift=>{
     const b=lift.bank,{l,r,h,back,front,x,sign,run}=b
     const down=h<0,accent=mylly?0x148362:terminal?0x187096:0xe6c137
-    slab(l,r,back,front,h,down?[]:[b],0xbebdb8)
-    if(!down)box((l+r)/2,h+3.42,(back+front)/2,r-l+.8,.28,front-back+.8,0xdadbda)
+    const style=hallStyle(station.id,b.labels),{wall,frame}=style,hall={l,r,back,front}
+    const bay=b.lanes===3?[-1.95,1.95]:[-.26,2.34]
+    const holes=[{l:Math.min(x,b.end),r:Math.max(x,b.end),back:bay[0],front:bay[1]},{l:b.lift-1.04,r:b.lift+1.04,back:-2.27,front:-.43}]
+    slab(l,r,back,front,h,down?[]:[b],style.floor)
+    floorJoints(solid,hall,h,down?[{l:holes[0].l,r:holes[0].r,back:bay[0],front:bay[1]},holes[1]]:holes,style.joint)
+    if(!down){
+      box((l+r)/2,h+3.42,(back+front)/2,r-l+.8,.28,front-back+.8,style.fascia)
+      hallCeiling(solid,hall,h+3.4,style.ceiling)
+      // The fascia hides the roof edge from the street.
+      for(const z of [back-.42,front+.42])box((l+r)/2,h+3.36,z,r-l+.98,.62,.14,style.fascia)
+      for(const u of [l-.42,r+.42])box(u,h+3.36,(back+front)/2,.14,.62,front-back+.7,style.fascia)
+      // Rails close the stairwell on the sides without a landing.
+      const [a,c]=[Math.min(x,b.end),Math.max(x,b.end)]
+      guard(solid,windows,'z',x-sign*.07,bay[0]-.1,bay[1]+.1,h)
+      for(const v of [bay[0]-.1,bay[1]+.1])if(v<front-.3)guard(solid,windows,'x',v,a,c,h)
+      box((a+c)/2,h-.4,bay[0]-.03,c-a,.38,.05,style.fascia)
+      box((a+c)/2,h-.4,bay[1]+.03,c-a,.38,.05,style.fascia)
+    }else{
+      hallCeiling(solid,{l,r:Math.min(r,Math.min(x,b.end)-.1),back,front},h+3.39,style.ceiling)
+    }
+    if(style.base!==undefined){
+      const deep=1.5
+      for(const z of [back,front])cladWall(solid,'x',z,l,r,h-deep,deep-.02,z<0?-1:1,{outer:style.base,inner:0x5c666d,joint:0x5f7489,pitch:1.3})
+      for(const u of [l,r])cladWall(solid,'z',u,back+.13,front-.13,h-deep,deep-.02,u===l?-1:1,{outer:style.base,inner:0x5c666d,joint:0x5f7489,pitch:1.3})
+    }
+    const closed=(u:number)=>wall&&(!mylly||u<=-16.9)
     for(const end of [l,r]){
       const door=b.doors.find(d=>!d.side&&Math.abs(d.u-end)<3)
       const ranges=door?[[back,door.v-1.72],[door.v+1.72,front]]:[[back,front]]
       for(const [a,c] of ranges){
         if(c<=a)continue
+        // Photos show a glazed front beside each main door and a closed rear.
+        if(wall&&(!door||station.id===mellunmaki)){
+          cladWall(solid,'z',end,a,c,h,3.4,end===l?-1:1,wall)
+          continue
+        }
         const n=Math.ceil((c-a)/2.1),w=(c-a)/n
         for(let i=0;i<n;i++){
           const v=a+(i+.5)*w
           windows.box(end,h,v,.08,3.42,w,glass)
-          box(end,h,v-w/2,.12,3.42,.09,steel)
-          box(end,h+.12,v,.13,.14,w,aluminium)
-          box(end,h+1.02,v,.12,.08,w,aluminium)
-          box(end,h+3,v,.14,.42,w,aluminium)
+          box(end,h,v-w/2,.12,3.42,.09,frame)
+          box(end,h+.12,v,.13,.14,w,frame)
+          box(end,h+2.62,v,.12,.08,w,frame)
         }
-      }
-    }
-    for(let i=l+1.5;i<r;i+=3){
-      for(const z of [back+.7,front-.7]){
-        box(i,h+3.31,z,2.4,.1,.25,steel)
-        box(i,h+3.29,z,2.24,.035,.16,white)
       }
     }
     if(down)slab(l,r,back,front,h+3.63,[b],0xaeaaa5)
     for(const z of [back,front]){
+      const out=z===back?-1:1,open=b.doors.filter(d=>d.side&&Math.abs(d.v-z)<2.5)
+      const doors=open.map(d=>[d.u-3.2,d.u+3.2] as const)
+      if(wall)for(const [a,c] of gaps(l,mylly?Math.min(r,-16.9):r,doors)){
+        cladWall(solid,'x',z,a,c,h,3.4,out,wall)
+        for(let u=a+3.4;u<c-2;u+=9)noticeCase(solid,'x',z-out*.13,u,h,-out as 1|-1)
+      }
       for(let a=l;a<r;a+=2.6){
-        const w=Math.min(2.6,r-a)
-        if(b.doors.some(d=>Math.abs(d.u-a-w/2)<2.5&&Math.abs(d.v-z)<2.5))continue
-        box(a,h,z,.09,3.44,.14,steel)
-        windows.box(a+w/2,h,z,w,3.42,.06,glass)
-        box(a+w/2,h+3.05,z,w,.36,.15,aluminium)
+        const w=Math.min(2.6,r-a),mid=a+w/2
+        if(closed(mid)||open.some(d=>Math.abs(d.u-mid)<2.5))continue
+        box(a,h,z,.09,3.44,.14,frame)
+        windows.box(mid,h,z,w,3.42,.06,glass)
+        box(mid,h+3.05,z,w,.36,.15,style.fascia)
+        box(mid,h+.02,z,w,.14,.15,frame)
+        box(mid,h+1.05,z,w,.06,.15,frame)
+      }
+    }
+    if(b.labels==='D'){
+      // The rounded rooflight over the rebuilt D hall.
+      const mid=(back+front)/2,a=l+4,c=r-3
+      for(let i=0;i<8;i++){
+        const p=Math.PI*i/8,q=Math.PI*(i+1)/8,y=(t:number)=>h+3.72+1.15*Math.sin(t),z=(t:number)=>mid-1.7*Math.cos(t)
+        windows.quad([a,y(p),z(p)],[c,y(p),z(p)],[c,y(q),z(q)],[a,y(q),z(q)],0xdde3df)
+        for(let u=a;u<=c+.01;u+=(c-a)/6)solid.quad([u-.04,y(p)+.02,z(p)],[u+.04,y(p)+.02,z(p)],[u+.04,y(q)+.02,z(q)],[u-.04,y(q)+.02,z(q)],0xcdd3d3)
       }
     }
     for(const d of b.doors){
-      const {side,reach,du,dv}=d
-      const u=d.u+du*reach/2,v=d.v+dv*reach/2
-      if(d.plaza){
-        box((d.u-48)/2,h-.31,-7.7,d.u+48,.308,30.2,0xb89686)
-        for(let i=-47;i<d.u;i+=1.2)box(i,h-.002,-7.7,.032,.003,30.2,0x927969)
-        for(let i=-22;i<7;i+=1.2)box((d.u-48)/2,h-.002,i,d.u+48,.003,.032,0x927969)
-      }else box(u,h-.27,v,side?5.4:reach,.268,side?reach:5.4,0xb7b5ac)
-      if(d.crossing){
-        const c=d.crossing
-        for(const [a,end] of [[c.from,d.v-2.7],[d.v-2.7,d.v+2.7],[d.v+2.7,c.to]]){
-          const count=Math.ceil((end-a)/1.5)
-          for(let i=0;i<count;i++){
-            const l=a+(end-a)*i/count,r=a+(end-a)*(i+1)/count
-            const left=crossingHeight(d,l),right=crossingHeight(d,r)
-            solid.quad([c.x-2.2,left,l],[c.x-2.2,right,r],[c.x+2.2,right,r],[c.x+2.2,left,l],0xa7a6a0)
-            for(const k of [-1,1]){
-              const x=c.x+k*2.2
-              solid.quad([x,left,l],[x,left-.35,l],[x,right-.35,r],[x,right,r],aluminium)
-              if(k===-du&&a===d.v-2.7)continue
-              box(x,left,l,.08,1.1,.08,steel)
-              solid.quad([x,left+1,l],[x,left+1.1,l],[x,right+1.1,r],[x,right+1,r],steel)
-            }
-          }
-        }
-      }
-      if(!d.plaza&&!d.crossing)for(const k of [-1,1]){
-        const a=u+dv*k*2.6,c=v-du*k*2.6
-        box(a,h,c,side?.12:reach,.19,side?reach:.12,aluminium)
-        box(a,h+1.02,c,side?.07:reach,.07,side?reach:.07,steel)
-        for(let i=0;i<reach;i+=1.8)box(a+du*(i-reach/2),h,c+dv*(i-reach/2),.06,1.04,.06,steel)
-      }
+      const {side}=d
       const p=side?0:1,q=1-p
       for(const s of [-1,1])box(d.u+s*q*1.65,h,d.v+s*p*1.65,.17,2.7,.17,steel)
       box(d.u,h+2.7,d.v,q*4+.24,.55,p*4+.24,red)

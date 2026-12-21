@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {localLights, type LightCity, type LightTime} from './lamps.js'
 import type {Sky} from '../view/weather.js'
+import {createDistantSun,type CasterCity} from './distance.js'
+import {cinemaVertex,createCinema,type CinemaFrame} from './cinema.js'
 import {field, gather, settle, smooth, extract, blur, composite} from './shaders.js'
 
 // The stage owns the lights, reflection camera, exposure and drawing buffer.
 // Only the main camera goes through this chain.
 export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.PerspectiveCamera,
-                             sky:Sky, city?:LightCity) {
+                             sky:Sky, city?:LightCity&CasterCity) {
   const size = new T.Vector2()
   const gl = renderer.getContext()
   const samples:unknown = 'getInternalformatParameter' in gl && renderer.extensions.has('EXT_color_buffer_float') &&
@@ -17,12 +19,14 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
   })
   const buffer = () => new T.WebGLRenderTarget(1, 1, {type:T.HalfFloatType, depthBuffer:false})
   const raw = buffer(), lighting = buffer(), bright = buffer(), wide = buffer(), glow = buffer()
-  const near = buffer(), indirect = buffer()
-  const targets = [hdr, raw, lighting, bright, wide, glow, near, indirect]
+  const near = buffer(), indirect = buffer(), spread = buffer(), halo = buffer()
+  const targets = [hdr, raw, lighting, bright, wide, glow, near, indirect, spread, halo]
   const source:T.IUniform<T.Texture|null> = {value:null}
   const spill:T.IUniform<T.Texture|null> = {value:null}
   const visibility:T.IUniform<T.DepthTexture|null> = {value:null}
+  const cinema = createCinema(sky)
   const u = {
+    ...cinema.u, halo:{value:halo.texture},
     image: {value:hdr.texture}, depthMap: {value:hdr.depthTexture},
     raw: {value:raw.texture}, lighting: {value:lighting.texture}, bloom: {value:glow.texture}, indirect: {value:indirect.texture},
     source, spill, hasSpill: {value:0}, stride: {value:1},
@@ -32,20 +36,22 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     scattering: {value:0}, exposure: {value:1},
     night: sky.u.night, sunlight: sky.u.sunlight,
     high:sky.u.high, lowSun:sky.u.lowSun, air:sky.u.air, airTint:sky.u.airTint,
-    adaptation:sky.u.adaptation, film:sky.u.film, amber:sky.u.amber, vertical:{value:new T.Vector4()}
+    adaptation:sky.u.adaptation, film:sky.u.film, amber:sky.u.amber, vertical:{value:new T.Vector4()},
+    distantSun:{value:null} as T.IUniform<T.DepthTexture|null>, distantClip:{value:new T.Matrix4()}, distant:{value:0}, haze:sky.u.haze,
+    beam:{value:new T.Color()}, skyFill:{value:new T.Color()}, groundFill:{value:new T.Color()}, fillEye:{value:new T.Vector3()}
   }
+  const distance = createDistantSun(renderer,sky,city)
   const lights = localLights(renderer,camera,city,u)
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0, 3,-1,0, -1,3,0],3))
-  const pass = (fragmentShader:string, defines:Record<string,number> = {}) => new T.ShaderMaterial({
+  const pass = (fragmentShader:string, defines:Record<string,number> = {}, vertexShader = `varying vec2 vUv;
+    void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position,1.); }`) => new T.ShaderMaterial({
     uniforms:u, defines, fragmentShader, depthTest:false, depthWrite:false,
-    blending:T.NoBlending,
-    vertexShader:`varying vec2 vUv;
-    void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position,1.); }`
+    blending:T.NoBlending, vertexShader
   })
   const fields = [pass(field,{TAPS:5,STEPS:8}),pass(field,{TAPS:6,STEPS:9,WINDOW_LIGHT:1})]
   const collect = pass(gather), resolve = pass(settle)
-  const denoise = pass(smooth), highlight = pass(extract), filter = pass(blur), finish = pass(composite)
+  const denoise = pass(smooth), highlight = pass(extract), filter = pass(blur), finish = pass(composite,{},cinemaVertex)
   const triangle = new T.Mesh(geometry,finish)
   triangle.frustumCulled = false
   const screen = new T.Camera()
@@ -65,6 +71,9 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     const q = tier === 2 ? 4 : Infinity
     near.setSize(Math.max(1,Math.ceil(w/q)),Math.max(1,Math.ceil(h/q)))
     indirect.setSize(near.width,near.height)
+    const far = tier === 2 ? 24 : Infinity
+    spread.setSize(Math.max(1,Math.ceil(w/far)),Math.max(1,Math.ceil(h/far)))
+    halo.setSize(spread.width,spread.height)
   }
 
   function draw(material:T.ShaderMaterial,target:T.WebGLRenderTarget|null) {
@@ -95,7 +104,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     }
   }
 
-  function render(ctx:LightTime,quality=2) {
+  function render(ctx:LightTime&CinemaFrame,quality=2,blur=false) {
     if (!supported || quality < 1 || renderer.getRenderTarget()) {
       renderer.render(scene,camera)
       return
@@ -107,6 +116,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
       resize()
     }
     try {
+      const reach = distance.update(camera,quality>=2&&u.film.value>0)
       renderer.setRenderTarget(hdr)
       renderer.render(scene,camera)
       const p = camera.projectionMatrix.elements
@@ -123,6 +133,15 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
       const fade = T.MathUtils.smoothstep(-sun.z,.12,.58)
       u.scattering.value = active ? fade * sky.u.sunBright.value * (1-sky.u.mist.value*.75) * (1+.56*sky.u.lowSun.value) : 0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
+      u.distantSun.value = distance.map
+      u.distant.value = active && distance.map ? reach : 0
+      if(u.distant.value){
+        u.distantClip.value.multiplyMatrices(distance.matrix,camera.matrixWorld)
+        u.beam.value.copy(sky.sun.color).multiplyScalar(sky.sun.intensity)
+      }
+      u.skyFill.value.copy(sky.fill.color).multiplyScalar(sky.fill.intensity)
+      u.groundFill.value.copy(sky.fill.groundColor).multiplyScalar(sky.fill.intensity)
+      u.fillEye.value.copy(sky.fill.position).transformDirection(camera.matrixWorldInverse)
       lights.draw(ctx,hdr.width,hdr.height)
       draw(fields[tier-1],raw)
       draw(denoise,lighting)
@@ -138,6 +157,14 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
       u.source.value = wide.texture
       u.stride.value = 1.35
       draw(filter,glow)
+      cinema.update(ctx,camera,u.film.value>0,blur)
+      if(u.film.value>0){
+        u.source.value = glow.texture
+        u.stride.value = 1.5
+        draw(filter,spread)
+        u.source.value = spread.texture
+        draw(filter,halo)
+      }
       draw(finish,null)
     } finally {
       renderer.setRenderTarget(null)
@@ -146,6 +173,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
 
   function dispose() {
     lights.dispose()
+    distance.dispose()
     for (const resource of [...targets,...fields,collect,resolve,denoise,highlight,filter,finish,geometry]) resource.dispose()
   }
   return {supported,render,warmStreet,resize,dispose}

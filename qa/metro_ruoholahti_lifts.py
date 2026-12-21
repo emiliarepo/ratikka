@@ -75,15 +75,16 @@ with chromium() as c:
       return ++sample.n>=8
     }""",timeout=7000)
   def call_if_needed(n):
-    call=button(f'Call lift {n}')
+    call=button('Call lift')
     if call.is_visible():
       settle()
       before=pg.evaluate('streetQA.snapshot().pose');call.click();pg.locator('#world').focus()
-      pg.wait_for_function("n=>document.getElementById('metro-hint').textContent.includes(`Lift ${n} · enter the cabin`)",arg=n)
+      # The prompt disappears once called. Allow the full run and both doors.
+      pg.wait_for_timeout(29000)
       after=pg.evaluate('streetQA.snapshot().pose');assert before==after,(before,after)
   def ride(n,lower):
     settle()
-    level=data['floors'][1 if lower else 0]; ride=button(f'Lift {n} to '+('platform' if lower else 'ticket hall'))
+    level=data['floors'][1 if lower else 0]; ride=button('Ride lift')
     pg.evaluate('''()=>{
       window.liftSamples=[];window.trackLift=true
       function frame(){if(!trackLift)return;liftSamples.push(streetQA.snapshot());requestAnimationFrame(frame)}requestAnimationFrame(frame)

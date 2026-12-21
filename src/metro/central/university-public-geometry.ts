@@ -690,10 +690,10 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
   interior.finish()
   const canopy=kaisa&&vuori?universityFPavilion(group,fine):()=>{}
   const incline=bank.lifts.map((v,i)=>bankLift(down,v-bank.down,{name:'Helsingin yliopisto '+(i+1),
-    glazedSide:i===0?-1:undefined, hint:'Helsingin yliopisto · Hissi '+(i+1),upper:'Lippuhalli · Biljetthall'}))
+    glazedSide:i===0?-1:undefined, upper:'Lippuhalli · Biljetthall'}))
   const vertical=lifts.slice(0,kaisa?3:1).map(({id,x,z,top})=>createLiftCar({
     cx:x,cz:z,depth:.93,width:.91,door:.61,levels:[top,levels.hall],upperSide:-1,travel:5.7,
-    name:'Helsingin yliopisto · '+id,cab:'Katu / Gata · '+id,hint:'Hissi · Hiss '+id,
+    name:'Helsingin yliopisto · '+id,cab:'Katu / Gata · '+id,
     destinations:[id==='B'?'B · Vilhonkatu / Vilhelmsgatan':'A · Kaisaniemenkatu / Kajsaniemigatan','Lippuhalli · Biljetthall'],
     atBottom:id==='A2',
   }))

@@ -233,4 +233,20 @@ and boarding edges. Repeat after integration with the prepared city.
    shop reflections, grade changes, platform ends and tunnel mouths
    from the cab. The local checks omit live tiles, browser and GPU work.
 
+### Fit against the packed mall
+
+OSM way 972283013 puts the mall's south-west wall about 7.7 m from the
+island axis along the east half. The first passage estimate ran outside
+it. The passage now runs on the other side of the axis, 8 to 13 m out,
+and joins the B and D corridors. Its line inside the building is still an
+estimate.
+
+C stands in an arm about 11 m wide. Its bank keeps the mapped run but moves
+1.75 m inward so that the hall fits. The packed arm ends at one low roof.
+[KUVIO's view 025](https://images.squarespace-cdn.com/content/v1/6229fb309fa99740585939ad/1686807120615-WY2UZZ2F796QZVUJU81H/220815_Espoonlahdenkatu_8_025_web.JPG)
+shows a taller weathering steel frame around a glazed front on a paved
+square, taken as C from the setting. The 6.5 m height and 1.3 m projection
+are read from the photo. The outdoor stairs beside it are not modelled.
+Shop displays are generic.
+
 See [Solmutori and the raised A approach](metro-espoonlahti-solmutori.md) for the fitted deck and street checks.

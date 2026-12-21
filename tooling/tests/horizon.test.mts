@@ -2,7 +2,10 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gzipSync} from 'node:zlib'
 import {Color,Group,Mesh} from 'three'
-import {decodeHorizon,readPage} from '../web/view/horizon.js'
+import {createHash,randomBytes} from 'node:crypto'
+import {sha256} from '../web/core/sha256.js'
+import {decodeHorizon,readPage,type HorizonPages,type HorizonTerrain} from '../web/view/horizon.js'
+import {streamHorizon,type HorizonReply} from '../web/view/horizon-stream.js'
 import {horizonData} from '../web/view/scene-data.js'
 import {terrainKit} from '../web/view/terrain.js'
 import {makeHorizon} from '../web/view/buildings.js'
@@ -71,7 +74,8 @@ test('odd UTF-8 skyline spans share one page with aligned tree views',async()=>{
   const trees=city.crowns!['0_0']
   const data=await decodeHorizon(encode({...pack,skyline:{'0_0':[row],'1_0':[]},
     crowns:{'0_0':trees,'2_0':trees}}),true)
-  const page=data.pages?.get('0_0')
+  assert.ok(data.pages instanceof Map)
+  const page=data.pages.get('0_0')
   assert.ok(page)
   const [both,sky,forest]=await readPage(page)
   assert.deepEqual(both.items?.rows(),[row])
@@ -84,7 +88,8 @@ test('odd UTF-8 skyline spans share one page with aligned tree views',async()=>{
 
 for(const mobile of [false,true])test(`restore evicted scenery after a cancelled visit (mobile=${mobile})`,async()=>{
   const data=await decodeHorizon(encode({...pack,skyline:{...city.skyline,'-16_-16':city.skyline['0_0']}}),true)
-  assert.equal(data.pages?.size,2)
+  assert.ok(data.pages instanceof Map)
+  assert.equal(data.pages.size,2)
   const trees:unknown[]=[]
   const h=makeHorizon(data,{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},
     {makeTile(items){trees.push(items);return new Group()}},true,new Set(),mobile)
@@ -104,4 +109,114 @@ for(const mobile of [false,true])test(`restore evicted scenery after a cancelled
   assert.deepEqual([...h.byKey.keys()],['0_0'])
   assert.equal(trees.length,2)
   assert.deepEqual(trees[1],trees[0])
+})
+
+const hex=(data:Uint8Array)=>createHash('sha256').update(data).digest('hex')
+
+test('the incremental digest matches at every block boundary and between updates',()=>{
+  const data=randomBytes(70001)
+  for(const size of [0,1,55,56,63,64,65,119,120,128,70001]){
+    const hash=sha256()
+    for(let at=0;at<size;at+=977)hash.update(data.subarray(at,Math.min(size,at+977)))
+    assert.equal(hash.digest(),hex(data.subarray(0,size)),String(size))
+    hash.update(data.subarray(size))
+    assert.equal(hash.digest(),hex(data))
+  }
+})
+
+test('terrain is released on its verified prefix and the skyline only on the whole file',async()=>{
+  const file=Uint8Array.from(gzipSync(Buffer.from(JSON.stringify({...pack,
+    skyline:Object.fromEntries(Array.from({length:40},(_,i)=>[i+'_0',[[1,8,'office',[0,0,10,0,10,10,0,10],randomBytes(4000).toString('hex'),1]]]))}))))
+  // The two grids compress far better than the random skyline that follows.
+  const bytes=Math.floor(file.length*.3),prefix={bytes,sha256:hex(file.subarray(0,bytes))}
+  async function run(data:Uint8Array<ArrayBuffer>,sum=hex(file),lead:typeof prefix|undefined=prefix){
+    const replies:HorizonReply[]=[]
+    let read=0,release=()=>{}
+    // With a prefix, keep the rest of the file back until the ground arrives.
+    const ground=lead?.sha256===prefix.sha256?new Promise<void>(resolve=>{release=resolve}):undefined
+    const body=new ReadableStream<Uint8Array<ArrayBuffer>>({async pull(c){
+      if(read>data.length*.5)await ground
+      if(read>=data.length)return c.close()
+      c.enqueue(data.slice(read,read+=1500))
+    }},{highWaterMark:0})
+    const done=streamHorizon({url:'',sha256:sum,prefix:lead},body,r=>{
+      if('progress' in r)return
+      replies.push(r)
+      release()
+    })
+    return {replies,error:await done.then(()=>undefined,String)}
+  }
+  const good=await run(file)
+  assert.equal(good.error,undefined)
+  const [first,last]=good.replies as [{terrain:HorizonTerrain},{pages:HorizonPages}]
+  assert.deepEqual(first.terrain.h,heights)
+  assert.deepEqual(first.terrain.ground,ground)
+  assert.equal([...last.pages.values()].flat().flatMap(p=>p.entries).filter(e=>e.sky).length,40)
+  const changed=file.slice()
+  changed[changed.length-9]^=1
+  const bad=await run(changed)
+  assert.match(bad.error??'',/Changed|incorrect|invalid/i)
+  assert.ok(!bad.replies.some(r=>'pages' in r))
+  assert.equal((await run(file,hex(file),{bytes,sha256:hex(file)})).replies.length,0)
+  const late=await run(file,hex(file),undefined)
+  assert.equal(late.replies.length,2)
+})
+
+test('the skyline waits for the title to finish with the link',async()=>{
+  const file=Uint8Array.from(gzipSync(Buffer.from(JSON.stringify({...pack,
+    skyline:Object.fromEntries(Array.from({length:40},(_,i)=>[i+'_0',[[1,8,'office',[0,0,10,0,10,10,0,10],randomBytes(4000).toString('hex'),1]]]))}))))
+  const bytes=Math.floor(file.length*.3),replies:string[]=[]
+  let read=0,resume=()=>{},grounded=()=>{}
+  const terrain=new Promise<void>(resolve=>{grounded=resolve})
+  // Node inflates ahead of the parser, so arrive no faster than a network.
+  const body=new ReadableStream<Uint8Array<ArrayBuffer>>({async pull(c){
+    await new Promise(resolve=>setTimeout(resolve,2))
+    if(read>=file.length)return c.close()
+    c.enqueue(file.slice(read,read+=1500))
+  }},{highWaterMark:0})
+  const done=streamHorizon({url:'',sha256:hex(file),prefix:{bytes,sha256:hex(file.subarray(0,bytes))}},body,r=>{
+    if('progress' in r)return
+    replies.push(Object.keys(r)[0])
+    grounded()
+  },new Promise<void>(resolve=>{resume=resolve}))
+  await terrain
+  await new Promise(resolve=>setTimeout(resolve,20))
+  assert.ok(read<bytes+4500,'read '+read+' of '+file.length)
+  assert.deepEqual(replies,['terrain'])
+  resume()
+  await done
+  assert.deepEqual(replies,['terrain','pages'])
+})
+
+test('a slow skyline leaves the first view usable and joins the last eye',async()=>{
+  const {pages,...rest}=await decodeHorizon(encode(pack),true)
+  let settle=(_:HorizonPages)=>{}
+  const later=new Promise<HorizonPages>(resolve=>{settle=resolve})
+  const h=makeHorizon({...rest,pages:later},{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},
+    {makeTile:()=>new Group()},true)
+  h.update(0,0,new Set(),1450)
+  await h.ready()
+  await h.ready(5)
+  assert.equal(h.root.children.length,0)
+  assert.ok(pages instanceof Map)
+  settle(pages)
+  await later
+  await h.ready(5)
+  h.pump(Infinity)
+  assert.equal(h.root.children.length,1)
+})
+
+test('lost page storage leaves a gap without stopping the game',async()=>{
+  const data=await decodeHorizon(encode(pack),true)
+  assert.ok(data.pages instanceof Map)
+  for(const page of data.pages.values())for(const part of page)part.body=new Blob(['lost'])
+  const h=makeHorizon(data,{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},{makeTile:()=>new Group()},true)
+  const warn=console.warn
+  console.warn=()=>{}
+  try{
+    h.update(0,0,new Set(),1450)
+    await h.ready()
+    assert.equal(h.pump(Infinity),false)
+    h.update(60,0,new Set(),1450)
+  }finally{console.warn=warn}
 })

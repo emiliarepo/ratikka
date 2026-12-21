@@ -401,7 +401,7 @@ test('empty calls stop at the right side of the three-level A shaft and leave wa
       assert.equal(c.interaction?.(foot)?.label,'Call lift')
       assert.equal(c.interaction?.(foot,true)?.handled,true)
       for(let i=0;i<630;i++)assert.equal(c.advanceSupport?.(foot,1/60),undefined)
-      assert.equal(c.interaction?.(foot)?.hint,'Lift · enter the cabin')
+      assert.equal(c.interaction?.(foot),undefined)
       assert.equal(c.ownsFloor?.([-319.65,y,-86.35]),true)
       const other=y===-.8?-4.2:-.8
       assert.equal(c.ownsFloor?.([-319.65,other,-86.35]),false)

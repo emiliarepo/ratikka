@@ -1,10 +1,11 @@
 import {Group,ShapeUtils,Vector2} from 'three'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {batchArtwork,signPanels} from '../stations/finishes.js'
+import {floorGuide,guideRibs} from '../stations/floor-guide.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {signSymbol} from '../stations/symbols.js'
 import {exitBoard,hallStrip,liftPair,stationName} from '../stations/wayfinding.js'
-import {apronEnd,apronHeight,apronWidth,canopyDepth,facade,entrance,halfWidth,vestibule,back,banks,columns,floors,front,hall,middle,pitch,platform,readers,roof} from './plan.js'
+import {apronEnd,apronHeight,apronWidth,canopyDepth,facade,entrance,halfWidth,vestibule,back,banks,barriers,columns,columnV,floors,front,hall,middle,pitch,platform,readers,readerV,roof} from './plan.js'
 
 const white=0xf2f1e9,stone=0xc8c3ba,black=0x252629,steel=0x82898c
 
@@ -31,6 +32,44 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
       c.fill()
     }
   })
+  // ALA's photograph 2143 shows dark sheets with rows of round holes thinning towards the ground.
+  const perforated=typeof document==='undefined'||!exterior?undefined:batchArtwork(1024,512,c=>{
+    c.fillStyle='#26343d'
+    c.fillRect(0,0,1024,512)
+    let seed=2143
+    const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+    for(let i=0;i<8;i++){
+      const end=230+150*noise()
+      for(let y=10;y<end;){
+        const rows=1+Math.floor(5*noise()),radius=noise()>.35?3.6:1.9
+        for(let k=0;k<rows&&y<end;k++,y+=11){
+          c.fillStyle='#8f9a94'
+          for(let x=8;x<126;x+=11){
+            c.beginPath()
+            c.arc(i*128+x,y,radius,0,2*Math.PI)
+            c.fill()
+          }
+        }
+        y+=5+11*Math.floor(2.4*noise())
+      }
+      c.fillStyle='#161f25'
+      c.fillRect(i*128,0,2,512)
+      c.fillRect(i*128,395+30*(i%3),128,1.5)
+    }
+  })
+  const screens=new Batch(p=>p,perforated)
+  const gravel=typeof document==='undefined'||!exterior?undefined:batchArtwork(256,256,c=>{
+    c.fillStyle='#c9c6bf'
+    c.fillRect(0,0,256,256)
+    let seed=925
+    const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+    for(let i=0;i<5200;i++){
+      const tone=Math.floor(150+90*noise())
+      c.fillStyle=`rgba(${tone},${tone-3},${tone-9},.6)`
+      c.fillRect(256*noise(),256*noise(),1+2*noise(),1+2*noise())
+    }
+  })
+  const ballast=new Batch(p=>p,gravel,undefined,([x,,z])=>[x/3,z/3])
   const tiles=new Batch(p=>p,stoneMap,undefined,([x,,z])=>[x/4,z/4])
   const ceiling=new Batch(p=>p,ceilingMap,undefined,([x,,z])=>[x/4,z/4])
   const boards=signPanels<'landing'|'lift'|'entry'|'exit'|'liftExit'|'street'|'platform'|'gallery'>((c,face,h)=>{
@@ -62,7 +101,7 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
   for(const {plan,y,open} of floors){
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
     for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
-      tiles.quad(at(a),at(b),at(c),at(c),0xbebbb6)
+      tiles.quad(at(a),at(b),at(c),at(c),0xd0cec9)
       ceiling.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),white)
     }
     for(let i=0;i<plan.length;i++){
@@ -86,7 +125,8 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
           face(glass,.12,roof,0x829eaa)
           for(const h of [1,2.52,roof-.12])face(solid,h,h+.085,steel)
         }else{
-          face(solid,.12,roof,n%2?0xdedbd4:0xe1dfd8)
+          // The hall is cast concrete. The turn below it is pale stone.
+          face(solid,.12,roof,y===hall?[0xb7b5b0,0xbdbbb6,0xb3b1ac][n%3]:n%2?0xdedbd4:0xe1dfd8)
           for(const h of [1.32,2.52,3.72])face(solid,h,h+.012,0xb6b4ae)
         }
         const [a,,b]=p(n,0),w=window?.105:.017
@@ -108,8 +148,9 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
   for(const d of [0,-vestibule]){
     panel(glass,d,-halfWidth,halfWidth,3.2,roof,0x829eaa)
     panel(solid,d,-apronWidth,apronWidth,2.55,3.2,black)
-    boards.face(door(d+.045,3,2.59),door(d+.045,-3,2.59),.57,'entry')
-    boards.face(door(d-.045,-3,2.59),door(d-.045,3,2.59),.57,'street')
+    // One board faces the street and one faces the hall. Both screens are glass, so a second pair would show through.
+    if(d===0)boards.face(door(d+.045,3,2.59),door(d+.045,-3,2.59),.57,'entry')
+    else boards.face(door(d-.045,-3,2.59),door(d-.045,3,2.59),.57,'street')
     for(const side of [-1,1]){
       const a=side*halfWidth,b=side*apronWidth
       if(d!==0)panel(glass,d,a,b,0,roof,0x829eaa)
@@ -150,7 +191,6 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
       solid.quad(door(0,l,0),door(apronEnd,l,0),door(apronEnd,l,-.5),door(0,l,-.5),stone)
       paving(0,apronEnd,l,l-Math.sign(l)*.12,.004,white)
     }
-    for(let i=0;i<4;i++)paving(0,apronEnd,i*.07-.12,i*.07-.085,.008,0xe2c46a)
     // The triangular roof projects farther than the paving at its western tip.
     const tip=canopyDepth,[left,right]=facade
     for(const edge of facade){
@@ -166,12 +206,21 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
     const at=(i:number,y:number):Point=>[rim[i][0],y,rim[i][1]]
     const top=15.05
     for(const [a,b,c] of ShapeUtils.triangulateShape(exterior.outline.map(p=>new Vector2(...p)),[]))
-      solid.quad(at(a,top),at(b,top),at(c,top),at(c,top),0xabaea9)
-    solid.quad(at(0,top),at(1,top),at(8,top),at(8,top),0xabaea9)
+      ballast.quad(at(a,top),at(b,top),at(c,top),at(c,top),0xbcbebc)
+    ballast.quad(at(0,top),at(1,top),at(8,top),at(8,top),0xbcbebc)
+    // A pressed metal kerb closes the roof edge, including the canopy tip.
+    for(const [i,j] of [[1,2],[2,3],[6,7],[7,0],[0,8],[8,1]]){
+      const a=at(i,top),b=at(j,top),length=Math.hypot(b[0]-a[0],b[2]-a[2])
+      const side=(p:Point,out:number,h:number):Point=>[p[0]-(b[2]-a[2])/length*out,p[1]+h,p[2]+(b[0]-a[0])/length*out]
+      for(const out of [-.17,.17])solid.quad(side(a,out,-.04),side(b,out,-.04),side(b,out,.3),side(a,out,.3),0xb9bab5,[.8,.8,1,1])
+      solid.quad(side(a,-.17,.3),side(b,-.17,.3),side(b,.17,.3),side(a,.17,.3),0xd4d5d0)
+    }
     ceiling.quad(at(0,hall+roof),at(1,hall+roof),at(8,hall+roof),at(8,hall+roof),white)
     for(const [i,j] of [[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0],[0,8],[8,1]]){
       const base=i===8||j===8?hall+roof:9.33
-      solid.quad(at(i,base),at(j,base),at(j,top),at(i,top),0xd6d7d2,[.68,.68,1,1])
+      const p=at(i,0),q=at(j,0),bays=Math.max(1,Math.round(Math.hypot(q[0]-p[0],q[2]-p[2])/2.9))
+      const wall=(k:number,y:number):Point=>[p[0]+(q[0]-p[0])*k/bays,y,p[2]+(q[2]-p[2])*k/bays]
+      for(let k=0;k<bays;k++)solid.quad(wall(k,base),wall(k+1,base),wall(k+1,top),wall(k,top),[0xcdcec9,0xd3d4cf,0xc8c9c4][k%3],[.72,.72,1,1])
     }
     for(const [i,l] of [[0,right],[1,left]]){
       solid.quad(at(i,9.33),door(0,l,-1.01),door(0,l,roof),at(i,hall+roof),stone)
@@ -182,21 +231,29 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
       solid.quad(at(screen[a],21.93),at(screen[b],21.93),at(screen[c],21.93),at(screen[c],21.93),steel)
     for(const [i,a] of screen.entries()){
       const b=screen[(i+1)%screen.length]
-      solid.quad(at(a,top),at(b,top),at(b,17),at(a,17),0x39464d)
-      for(let j=0;j<20;j++){
-        const h=17+j*.2465
-        solid.quad(at(a,h),at(b,h),at(b,h+.085),at(a,h+.085),0x829293)
-        solid.quad(at(a,h+.085),at(b,h+.085),at(b,h+.2465),at(a,h+.2465),0x39464d)
-      }
+      const p=at(a,0),q=at(b,0),width=Math.hypot(q[0]-p[0],q[2]-p[2])/14.4
+      screens.quad(at(a,top),at(b,top),at(b,21.93),at(a,21.93),0xffffff,[.86,.86,1,1],width)
     }
   }
-  // The guide branches toward the lift gallery before the reader columns.
-  for(const offset of [-.105,-.035,.035,.105]){
-    solid.box(27+offset,hall+.005,17.2,.032,.006,33.6,0xe2c46a)
-    solid.box(30.98,hall+.005,34+offset,7.96,.006,.032,0xe2c46a)
-    paving(-5.87,-vestibule,offset-.016,offset+.016,.011,0xe2c46a)
-    for(const v of [.4,4.6])solid.box(25.8,hall+.005,v+offset,2.4,.006,.032,0xe2c46a)
+  // The guide branches toward the lift gallery before the reader line and runs on to the doors.
+  const ribs=guideRibs([-.105,-.035,.035,.105],.032,0xe2c46a)
+  const sill=(d:number,h=0):Point=>{const [u,v]=entrance(d);return [u,apronHeight(d)+h,v]}
+  const bend=sill(-4.6)
+  floorGuide(solid,[[27,hall,.4],[27,hall,bend[2]],bend,sill(-vestibule)],ribs,.011)
+  if(exterior)floorGuide(solid,[sill(0),sill(apronEnd)],ribs,.011)
+  for(const v of [.4,4.6])floorGuide(solid,[[27,hall,v],[24.6,hall,v]],ribs,v===.4?.011:.013)
+  // Black studded pads warn before both banks. The same black bands cross the turn on -1.
+  const pad=0x2d2d2d,studs=0x565655
+  function warning(x:number,y:number,z:number,w:number,d:number){
+    solid.box(x,y+.004,z,w,.006,d,pad)
+    for(let i=0;i<Math.floor(w/.3);i++)for(let j=0;j<Math.floor(d/.3);j++)
+      solid.box(x-w/2+.15+i*.3,y+.01,z-d/2+.15+j*.3,.07,.006,.07,studs)
   }
+  warning(34.5,hall,30.75,5.4,.9)
+  warning(34.5,middle,.75,5.4,.9)
+  warning(25.75,middle,-5,.9,5.4)
+  floorGuide(solid,[[34.5,hall,31.2],[34.5,hall,bend[2]-.12]],[[-.3,.3,pad]],.008)
+  floorGuide(solid,[[26.2,middle,-5],[34.5,middle,-5],[34.5,middle,.3]],[[-.3,.3,pad]],.008)
   for(const [x,y,side] of [[front,platform,-1],[back,hall,1]]){
     solid.box(x,y+2.45,2.5,.15,roof-2.45,7.4,y===platform?0x292934:stone)
     for(const [v,w] of [[-1.015,.37],[2.5,1.74],[6.015,.37]])solid.box(x,y,v,.15,2.45,w,steel)
@@ -205,15 +262,21 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
   for(const z of [-1.12,6.12])solid.box(front/2,platform+roof-.07,z,front,.065,.15,black)
   for(let i=1;i<21;i+=2)for(const z of [.4,2.5,4.6])solid.box(i,platform+roof-.06,z,.14,.05,.14,white)
   solid.box(front/2,platform+.005,2.5,front,.005,.056,0xe2c46a)
-  for(const z of [-5,-3.9])solid.box(29.75,middle+.005,z,9.5,.005,.36,0x383748)
-  for(const x of [33.4,34.5])solid.box(x,middle+.005,-1.2,.36,.005,5.3,0x383748)
   for(let i=26;i<39;i+=2)solid.box(i,middle+roof-.08,-3,.09,.04,8.7,white)
   for(let i=25;i<43;i+=2)solid.box(i,hall+roof-.08,32.8,.09,.04,5.4,white)
   for(let i=0;i<30;i+=2)solid.box(27.5,hall+roof-.09,i,7.6,.05,.12,white)
   for(const x of readers){
-    solid.box(x,hall,31.4,.12,1.08,.14,steel)
-    solid.box(x,hall+1.04,31.4,.2,.29,.2,black)
-    solid.box(x,hall+1.12,31.51,.15,.13,.025,0x2384c2)
+    solid.box(x,hall,readerV,.12,1.08,.14,steel)
+    solid.box(x,hall+1.04,readerV,.2,.29,.2,black)
+    solid.box(x,hall+1.12,readerV+.11,.15,.13,.025,0x2384c2)
+    solid.box(x,hall+.003,readerV+.75,.7,.004,.42,0x2b78b4)
+  }
+  // The yellow line marks the platform area. Blue panels guide people toward the readers.
+  solid.box(33.2,hall+.003,readerV,18.6,.003,.09,0xe0ab2c)
+  for(const [a,b] of barriers){
+    for(const x of [a,b])solid.box(x,hall,readerV,.06,1,.06,steel)
+    solid.box((a+b)/2,hall+.97,readerV,b-a+.06,.05,.06,steel)
+    solid.box((a+b)/2,hall+.42,readerV,b-a-.1,.46,.03,0x2874b2)
   }
   solid.box(0,platform,-1.65,.12,roof,.9,stone)
   solid.box(0,platform+2.74,-.85,.18,.83,13.95,black)
@@ -231,8 +294,8 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
   boards.face([25.47,middle+2.8,-2.2],[25.47,middle+2.8,-7.8],.64,'platform')
   for(const side of [-1,1])solid.box(25.4,middle+3.48,-5+side*2.35,.04,roof-3.48,.04,steel)
   for(const x of columns){
-    solid.box(x,hall,31.4,.36,roof,.36,0xd7d5ce)
-    solid.box(x,hall,31.4,.38,.16,.38,steel)
+    solid.box(x,hall,columnV,.36,roof,.36,0xb9b7b1)
+    solid.box(x,hall,columnV,.38,.16,.38,steel)
   }
   const stairs=banks.map(({u,v,y,run,rise,turn})=>{
     const stair=createEscalator({run,rise,width:3*pitch,lanes:3,skirt:'glass',quality})
@@ -277,7 +340,8 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
     const free=shell.finish(shaft),freeCeiling=soffit.finish(shaft)
     return {update:stair.update,dispose(){free();freeCeiling();stair.dispose()}}
   })
-  const release=[solid.finish(group),glass.finish(group,.32),boards.finish(group),tiles.finish(group),ceiling.finish(group),
+  const release=[solid.finish(group),glass.finish(group,.32),boards.finish(group),tiles.finish(group),ceiling.finish(group),screens.finish(group),ballast.finish(group),
+    ()=>perforated?.dispose(),()=>gravel?.dispose(),
     ()=>stoneMap?.dispose(),()=>ceilingMap?.dispose()]
   return {group,update(seconds:number){for(const stair of stairs)stair.update(seconds)},
     dispose(){for(const stair of stairs)stair.dispose();for(const free of release)free()}}

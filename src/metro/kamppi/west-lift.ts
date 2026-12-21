@@ -33,7 +33,7 @@ export function westLiftGallery(group:Group,room:Batch,station:Station){
   const signsBatch=new Batch(p=>p),signs=concourseSigns(signsBatch,'Kamppi','Kampen')
   const cars=westShafts.map(d=>{
     const car=createLiftCar({cx:-d,cz:center,depth,width:.96,door:.64,levels:[hall,M],upperSide:-1,
-      travel:23,name:'Kamppi · A B C · '+d,cab:'Hissi / Hiss',hint:'Kamppi · Kampen',
+      travel:23,name:'Kamppi · A B C · '+d,cab:'Hissi / Hiss',
       destinations:['A B C · Ulos / Utgång','M · Metrolaituri / Metroplattform']})
     car.group.position.set(...kamppiWorld([0,0,0]))
     car.group.rotation.y=Math.atan2(westU,westV)

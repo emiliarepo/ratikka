@@ -9,8 +9,8 @@ import type {Entrance,Point} from '../web/metro/stations/frame.js'
 // The west hall meets the island at the midpoint of its western edge.
 const landing:Point=[-9173.1559,-20,-540.507]
 const urheiluDoors=[
-  {id:'n4104506147',label:'A',x:-9205.993,z:-557.193,side:1},
-  {id:'n3995242872',label:'B',x:-9234.83,z:-558.37,side:-1},
+  {id:'n4104506147',label:'B',x:-9205.993,z:-557.193,side:1},
+  {id:'n3995242872',label:'A',x:-9234.83,z:-558.37,side:-1},
 ].map(({id,label,x,z,side})=>{
   const y=3.74
   const entrance:Entrance={id,label,x,y,z,landing}

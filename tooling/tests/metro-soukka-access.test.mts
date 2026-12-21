@@ -249,7 +249,7 @@ test('Soukka loopback stops at all three closed doors',()=>{
   for(const {at,approach,label} of soukkaPlan(station).doors){
     const inside=at(-.7)
     assert.ok(contains(inside),label)
-    assert.match(contact.interaction!(inside)?.hint??'',/Street closed/)
+    assert.equal(contact.interaction!(inside),undefined)
     for(const d of [-.15,0,.7]){
       const [x,,z]=at(d)
       assert.equal(contact.floor(inside,x,z),undefined,label)
@@ -327,7 +327,7 @@ test('Soukka rejects missing, stale, obstructed and mismatched streets before ex
     assert.deepEqual(room.portals('test'),[])
     for(const {at} of room.plan.doors){
       assert.ok(!room.walk.contains(at(.2)))
-      assert.match(room.walk.contact.interaction!(at(-.7))?.hint??'',/Street closed/)
+      assert.equal(room.walk.contact.interaction!(at(-.7)),undefined)
     }
     room.dispose()
   }
@@ -426,8 +426,14 @@ test('Soukka packed streets support both directions, including the covered B pla
     assert.deepEqual(raw.blocked,before)
     assert.ok(!raw.buildings.some(b=>b.renderTri))
     assert.ok(tile.buildings.some(b=>b.renderTri))
+    const roof=tile.buildings.find(b=>b.id==='bw1109614273')?.renderTri?.filter((_,i)=>i%3===1)
+    if(roof)assert.equal(Math.max(...roof),3681)
     ground.tiles.set(key,tile)
   }
+  // The portal at A stands on a solid cheek north of the doors.
+  const beside=doors[0].at(2,2),into=doors[0].at(2,4.6)
+  assert.ok(room.walk.contact.obstructed(beside,into))
+  assert.ok(!room.walk.contact.obstructed(beside,doors[0].at(2,1.6)))
   for(const {at,label,lanes,length,approach} of doors)for(const lane of lanes){
     const inside=at(-.08,lane),outside=at(.08,lane),p=pose(outside)
     assert.equal(room.crossing(inside,p,false)?.label,label)

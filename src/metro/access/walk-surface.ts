@@ -2,9 +2,10 @@ import {stepWalker,type Horizontal,type WalkInput} from '../../core/stride.js'
 import type {Point} from '../stations/frame.js'
 
 export interface WalkPose {x:number;y:number;z:number;bearing:number;pitch:number}
+// Only a key that works right now earns a prompt. Signs in the station name
+// places, so waiting, walking out and closed doors return no cue at all.
 export interface StationCue {
-  label?:string
-  hint?:string
+  label:string
   handled?:boolean
   alternate?:{label:string;action:()=>boolean}
 }

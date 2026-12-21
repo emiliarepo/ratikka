@@ -39,7 +39,7 @@ export function nativeALobby([x,,z]:Point){
   root.name='Kulosaari A · Lippuhalli · Biljetthall'
   const car=createLiftCar({cx:0,cz:0,width:shaftHalf,depth:liftHalf,door:doorHalf,upperSide:1,
     levels:[upper,lower],atBottom:true,glazed:true,travel:6.3,name:'Kulosaari A · Hissi · Hiss',cab:'Kulosaari · Kori · Korg',
-    hint:'Kulosaari A',destinations:['Lift to platforms','Lift to ticket hall']})
+    destinations:['Lift to platforms','Lift to ticket hall']})
   car.group.position.set(...lobbyWorld([liftS,0,liftD]))
   car.group.rotation.y=Math.atan2(u,v)
   root.add(car.group)
@@ -73,12 +73,7 @@ export function nativeALobby([x,,z]:Point){
     }
     return car.contact.obstructed(local(from),local(to))||witness.body(from,to)
   }
-  function interaction(at:Point,apply=false){
-    const command=car.contact.interaction!(local(at),apply)
-    if(command?.hint==='Lift · enter the cabin')return {hint:'Lift ready'}
-    if(command?.label)return {label:command.label,handled:command.handled}
-    return command
-  }
+  const interaction=(at:Point,apply=false)=>car.contact.interaction!(local(at),apply)
   return {root,witness,movingFloor,carry,obstructed,interaction,
     departureScreens:[{at:hall.screen,bearing:Math.atan2(u,-v)+.28,width:1.41,wall:true as const}],
     canSave:(at:Point)=>car.contact.canSave!(local(at)),

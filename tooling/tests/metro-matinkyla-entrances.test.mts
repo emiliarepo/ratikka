@@ -20,7 +20,7 @@ test('offline records pair each mapped door with its own outward street handoff'
   assert.deepEqual(data.stations.map(s=>[s.id,...s.entrances.map(e=>e.label+e.id)]),[
     ['2000106','Dn7896284964','En7883434396'],
     ['2000105','An4104677175','Cn5922413734'],
-    ['2000104','An4104506147','Bn3995242872'],
+    ['2000104','Bn4104506147','An3995242872'],
   ])
   assert.equal(data.points.length,6)
   for(const s of data.stations)for(const e of s.entrances){

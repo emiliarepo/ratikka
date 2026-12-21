@@ -88,7 +88,7 @@ for(const q of ['high','light'] as const)test('both public Haka deep lift paths 
     if(i===1)travel(seat,p,0,1/30,true)
     go(p,[[l.x,hall,l.z]])
     assert.equal(c.canSave?.(at(p)),false)
-    assert.equal(c.interaction?.(at(p))?.label,'To Metro platform')
+    assert.equal(c.interaction?.(at(p))?.label,'Ride lift')
     travel(seat,p,1,1/60)
     const row:Point[]=[[l.x,deck,l.z+1.59],[l.x,deck,-1276.17],[224.79,deck,-1276.18],
       [224.82,deck,-1274.10],[224.87,deck,-1270.29],[224.89,deck,-1268.59]]
