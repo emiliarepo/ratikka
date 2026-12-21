@@ -95,7 +95,7 @@ export async function prepareSourceEastAccess(files:MetroReleaseFiles,data:Metro
     return b.atlas.street.surface(x,z,y)
   }})
   const itisWest=selected.itisA?await prepareSourceItisWest(files,data,scene,
-    (g,a)=>bound?.atlas===a&&bound?.ground===g&&g.eastAccess===surface,terrain):undefined
+    (g,a)=>bound?.atlas===a&&bound?.ground===g&&g.eastAccess===surface):undefined
   function mount(atlas:EasternScene,ground:Ground,landmarks:Group){
     if(bound||!inWorld(atlas,landmarks))throw Error('East access must use its original nested City Stage atlas once')
     if(itis.size&&(!nested(atlas,atlas.itisArtwork)||
