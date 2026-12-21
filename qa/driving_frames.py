@@ -10,11 +10,11 @@ from qa.regional_selector import ROOT, chromium, pinned_city
 
 # Drive a fixed amount of simulation per browser callback. Measure the callback
 # interval separately from the time spent inside the game's frame handler.
-DRIVE = """async tram=>{
+DRIVE = """async ([tram,frames])=>{
   const intervals=[],handler=[],s=player.stage,j=tram?null:player.metro.journey
   const start=tram?s.game.train.s:j.train.s
   let last=0
-  for(let i=0;i<320;i++){
+  for(let i=0;i<frames;i++){
     await new Promise(requestAnimationFrame)
     const t=performance.now()
     if(i>20)intervals.push(t-last)
@@ -30,7 +30,7 @@ DRIVE = """async tram=>{
 }"""
 
 
-def measure(page, tram):
+def measure(page, tram, frames=320):
     page.wait_for_function('window.player?.subway?.cityJourney')
     if tram:
         page.evaluate("""async()=>{
@@ -52,12 +52,16 @@ def measure(page, tram):
     session.send('HeapProfiler.collectGarbage')
     usage = session.send('Runtime.getHeapUsage')
     mib = (usage['usedSize'] + usage['backingStorageSize']) / 2**20
-    result = page.evaluate(DRIVE, tram)
+    result = page.evaluate(DRIVE, [tram, frames])
     print('12' if tram else 'M1', round(result['distance'], 1), 'm', round(mib, 1), 'MiB JS and backing storage')
     for key in ('intervals', 'handler'):
         values = sorted(result[key])
         print(key, 'median/p95/max ms', *(round(v, 2) for v in (
             statistics.median(values), values[int(len(values)*.95)], values[-1])))
+    gaps = result['intervals']
+    worst = max(range(len(gaps)), key=gaps.__getitem__)
+    print('intervals over 24 ms', sum(dt > 24 for dt in gaps), 'of', len(gaps),
+          'longest gap after frame', worst + 20)
     session.detach()
 
 
@@ -65,12 +69,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('package', type=Path)
     parser.add_argument('--web', type=Path, default=ROOT / 'web')
+    parser.add_argument('--long', action='store_true', help='Drive through the city centre and the next tunnel sections')
     args = parser.parse_args()
+    frames = 1250 if args.long else 320
     with pinned_city(args.package.resolve(), args.web.resolve()) as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.set_default_timeout(120000)
         expose_player(page)
         page.goto(url, wait_until='commit')
-        measure(page, True)
+        measure(page, True, frames)
         page.reload(wait_until='commit')
-        measure(page, False)
+        measure(page, False, frames)

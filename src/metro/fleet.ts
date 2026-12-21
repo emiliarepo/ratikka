@@ -29,6 +29,11 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         const span=Math.hypot(viewpoint.x-p.x,viewpoint.z-p.z)
         const player=!!train&&journey.direction===direction&&row.run===train.run&&row.offset===train.offset
         if(!player&&span>310)continue
+        // The street camera can pass directly over a train. Keep the whole
+        // consist and a sightline beyond each daylight portal in range.
+        const bore=route.direction.bore
+        if(surfaceEye&&!player&&!row.path&&bore&&surfaceEye.y-p.y>15&&
+           row.s>bore[0]+310&&row.s<bore[1]-310)continue
         const {trip}=row.run
         const nonRevenue=outOfService(row)
         const id=service.tapiola?.id(row.run)??row.run.id

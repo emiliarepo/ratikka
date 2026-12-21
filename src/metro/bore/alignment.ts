@@ -35,14 +35,26 @@ export function alignment({points,id,stops,bore}:Direction,stations:readonly Sta
     const dx=b.x-a.x,dz=b.z-a.z,n=Math.hypot(dx,dz)
     return {...p,tx:dx/n,tz:dz/n}
   }
-  function world([s,h,r]:Point):Point{
+  // Consecutive strips alternate between the same two cross sections.
+  function crossSection(s:number){
     const p=pose(s),a=pose(s-1),b=pose(s+1)
+    const dx=b.x-a.x,dz=b.z-a.z
+    return {s,p,dx,dz,length:Math.hypot(dx,dz)}
+  }
+  let current:ReturnType<typeof crossSection>|undefined,previous:typeof current
+  function world([s,h,r]:Point):Point{
+    if(current?.s!==s){
+      const next=previous?.s===s?previous:crossSection(s)
+      previous=current
+      current=next
+    }
+    const {p,dx,dz,length}=current
     // The outdoor rails end square to the common mouth, slightly skew to each track.
     if(opposite&&daylight(s)===0){
       const dx=p.x-opposite[0],dz=p.z-opposite[2],k=r/Math.hypot(dx,dz)
       return [p.x+dx*k,p.y+h,p.z+dz*k]
     }
-    const dx=b.x-a.x,dz=b.z-a.z,k=r/Math.hypot(dx,dz)
+    const k=r/length
     return [p.x-dz*k,p.y+h,p.z+dx*k]
   }
 

@@ -213,3 +213,18 @@ test('Tapiola siding leaves the running tunnels lined towards Matinkylä',()=>{
   junction.dispose()
   map.dispose()
 })
+
+test('alternating tunnel strips preserve curved normals and the skew daylight seam',()=>{
+  const points:Direction['points']=[[0,0,1,0],[20,20,2,0],[40,36,4,12],[80,36,5,52]]
+  const track=alignment({id:0,points,stops:[],bore:[0,40]},[],[31,4,12])
+  for(const s of [20,21,20,21,40,21,40,20,0]){
+    const p=track.pose(s),a=track.pose(s-1),b=track.pose(s+1)
+    const dx=b.x-a.x,dz=b.z-a.z
+    for(const r of [-2.82,0,2.82]){
+      const k=r/Math.hypot(dx,dz)
+      assert.deepEqual(track.world([s,1.3,r]),s===40
+        ?[p.x+r,p.y+1.3,p.z]
+        :[p.x-dz*k,p.y+1.3,p.z+dx*k])
+    }
+  }
+})
