@@ -84,7 +84,7 @@ function cloudTexture(){
     for(const [z,Z,f] of ramp)for(const [y,Y,g] of ramp){
       const a=n*(y+n*z),b=n*(Y+n*z),c=n*(y+n*Z),d=n*(Y+n*Z)
       for(let j=0;j<size;j++){
-        const [x,X,h]=ramp[j]
+        const x=ramp[j][0],X=ramp[j][1],h=ramp[j][2]
         const lo=mix(mix(grid[a+x],grid[a+X],h),mix(grid[b+x],grid[b+X],h),g)
         const hi=mix(mix(grid[c+x],grid[c+X],h),mix(grid[d+x],grid[d+X],h),g)
         field[index++]+=weight*mix(lo,hi,f)
