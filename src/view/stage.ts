@@ -471,7 +471,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const streetAccess=portals?{portals,doors}:undefined
   const metroNetwork=nativeCenter&&preparedStreet&&streetAccess?{
     data:nativeCenter,root:new T.Group(),
-    surface:undefined as ((clock:number,eye:T.Vector3,concourseAudio?:AudioContext)=>void)|undefined,
+    surface:undefined as ((clock:number,eye:T.Vector3,concourseAudio?:AudioContext,aboard?:boolean)=>void)|undefined,
   }:undefined
   if(metroNetwork){
     metroNetwork.root.name='Metro'
@@ -848,7 +848,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!shared&&metroNetwork?.surface){
       const foot=game.walking&&!silent&&step>0&&settings.voices&&settings.volume&&settings.effects?game.walker:undefined
       const hall=foot&&market?.streetSurface(foot.x,foot.z,foot.y)
-      metroNetwork.surface(game.clock,camera.position,hall?sound.context():undefined)
+      metroNetwork.surface(game.clock,camera.position,hall?sound.context():undefined,!game.walking&&!menu&&!lens.free)
     }
     camera.getWorldDirection(forward)
     // The camera can fly across a covered area while the timetable is paused.

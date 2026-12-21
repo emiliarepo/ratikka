@@ -540,11 +540,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       display.autoClear=clear
     }
   }
-  function updateStationTraffic(eye:T.Vector3,inside:boolean,audible=false){
+  function updateStationTraffic(eye:T.Vector3,inside:boolean,audible=false,aboard=false){
     const j=journey
     street?.portals.updateInteriors(eye,j.clock)
     for(const west of westRooms)if('residency' in west)west.residency?.(eye,j.clock)
-    tunnels.update(eye);stations.update(eye)
+    tunnels.update(eye);stations.update(eye,aboard)
     displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []
@@ -572,7 +572,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     if(network)network.surface=undefined
   }
   function attachAudio(ctx:AudioContext){mix??=audioMix(ctx,caption)}
-  if(network)network.surface=(clock,eye,concourseAudio)=>{
+  if(network)network.surface=(clock,eye,concourseAudio,aboard)=>{
     if(concourseAudio)attachAudio(concourseAudio)
     floors?.update(stage.display,0,reflectedActors)
     journey.clock=clock
@@ -580,7 +580,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const near=[...cars.values()].filter(car=>car.near)
     for(const car of near)car.riders?.update(car.model,clock,car.frame.doors,false)
     exchange.update(clock,eye,near)
-    updateStationTraffic(eye,false,!!concourseAudio)
+    updateStationTraffic(eye,false,!!concourseAudio,aboard)
   }
   return {journey,scene,camera,bank,render,look,reset,choose:eyes.choose,silence,dispose,east,advance,
     shared:!!network,

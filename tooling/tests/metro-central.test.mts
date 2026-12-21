@@ -3,6 +3,8 @@ import {checkHallRoutes} from './metro-branch-cases.mjs'
 import {test} from 'node:test'
 import {Group,Raycaster,Texture,Vector3} from 'three'
 import {accessPoints} from '../web/metro/entrances/index.js'
+import {createStations} from '../web/metro/stations/index.js'
+import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {asematunneli} from '../web/metro/central/arcade.js'
 import {centralPlatform} from '../web/metro/central/platform.js'
 import {compassFrame} from '../web/metro/central/kompassi.js'
@@ -226,3 +228,24 @@ test('solid city centre cores leave the boarding aisles and the crossing at each
     for(let x=1;x<frame.length-1;x+=.24)for(const k of [-1,1])assert.ok(clear(x,k*(frame.half(x)-2.5)))
   }
 })
+
+test('a street tram leaves deep platforms unbuilt and a walker gets them one frame at a time',()=>withStationCanvas(()=>{
+  const line=[kamppi,railway],halls=createStations(line,'light',false,line,new Map(),false,undefined,false,undefined,true)
+  const built=()=>halls.group.children.filter(o=>o.children.length).map(o=>o.name)
+  // Within reach of both, but Rautatientori is still too far to draw.
+  const street={x:-575,y:6,z:23}
+  halls.update(street,true)
+  assert.deepEqual(built(),[])
+  halls.update(street)
+  assert.deepEqual(built(),['Kamppi'])
+  halls.update(street)
+  assert.deepEqual(built(),['Kamppi','Rautatientori'])
+  // Boarding again keeps what is already there, and a train below gets its hall at once.
+  halls.update(street,true)
+  assert.equal(built().length,2)
+  halls.update({x:-5000,y:6,z:0})
+  assert.deepEqual(built(),[])
+  halls.update({x:-777,y:-13,z:94},true)
+  assert.deepEqual(built(),['Kamppi'])
+  halls.dispose()
+}))
