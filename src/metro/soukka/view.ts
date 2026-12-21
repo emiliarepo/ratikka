@@ -6,10 +6,12 @@ import {Batch,type Point} from '../stations/frame.js'
 import {exitBoard,hallStrip,stationName} from '../stations/wayfinding.js'
 import {insideFloor} from '../west/contact.js'
 import {soukkaFinishes} from './finish.js'
+import {soukkaStreet} from './street.js'
 import {plazaRoof,type SoukkaPlan} from './plan.js'
 
 const bronze=0x625b58,pale=0x6a625e,soffitTone=0x74695f,dark=0x2c2829,light=0xfff1d4,roof=4.19,lowerRoof=3.12
-export function soukkaView(group:Group,{west,east,long,flights,stairs,floors,doors,M,V,A,B,C,run}:SoukkaPlan,closed:boolean){
+export function soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
+  const {west,east,long,flights,stairs,floors,doors,M,V,A,B,C,run}=plan
   const solid=new Batch(p=>p),glass=new Batch(p=>p)
   const {walls,ceiling:soffit,floor:paving,lay,dispose:disposeFinishes}=soukkaFinishes()
   const signs=signPanels<'A'|'B'|'C'|'A, B'|'M'|'street A'|'street B'|'street C'>((c,label,h)=>{
@@ -268,7 +270,8 @@ export function soukkaView(group:Group,{west,east,long,flights,stairs,floors,doo
       }
     }
   }
-  const release=[solid.finish(group),walls.finish(group),soffit.finish(group),paving.finish(group),
+  const street=closed?undefined:soukkaStreet(solid,plan)
+  const release=[...(street?[street.finish(group)]:[]),solid.finish(group),walls.finish(group),soffit.finish(group),paving.finish(group),
     glass.finish(group,.28),signs.finish(group),disposeFinishes]
   return ()=>{for(const dispose of release)dispose()}
 }

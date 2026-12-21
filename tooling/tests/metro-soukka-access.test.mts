@@ -430,6 +430,10 @@ test('Soukka packed streets support both directions, including the covered B pla
     if(roof)assert.equal(Math.max(...roof),3681)
     ground.tiles.set(key,tile)
   }
+  // The portal at A stands on a solid cheek north of the doors.
+  const beside=doors[0].at(2,2),into=doors[0].at(2,4.6)
+  assert.ok(room.walk.contact.obstructed(beside,into))
+  assert.ok(!room.walk.contact.obstructed(beside,doors[0].at(2,1.6)))
   for(const {at,label,lanes,length,approach} of doors)for(const lane of lanes){
     const inside=at(-.08,lane),outside=at(.08,lane),p=pose(outside)
     assert.equal(room.crossing(inside,p,false)?.label,label)

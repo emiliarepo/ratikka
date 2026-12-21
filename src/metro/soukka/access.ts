@@ -10,6 +10,7 @@ import {servedLift} from '../access/vertical-lift.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {soukkaOpenings as openings,fitSoukkaShells,soukkaFit,soukkaPlan,soukkaShells,soukkaTileKeys,type SoukkaPlan,type SoukkaShell} from './plan.js'
+import {cheek,portalDepth} from './street.js'
 import {soukkaView} from './view.js'
 
 export function soukkaAccess(station:Station,quality:'light'|'high',tiles:readonly Tile[]=[]){
@@ -119,7 +120,14 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
       return {height,x:axis.dx*speed,z:axis.dz*speed}
     }
   }
+  // Keep a body clear of the portal's solid cheek at A.
+  function behindCheek(x:number,y:number,z:number){
+    if(closed||y<A-.6||y>A+.6)return false
+    const [d,v]=doors[0].approach.local(x,z),t=d/portalDepth
+    return d>.1&&d<portalDepth+.24&&v<cheek[2][1]+.24&&v>cheek[0][1]+(cheek[1][1]-cheek[0][1])*Math.min(1,t)-.24
+  }
   function blocked([x,y,z]:Point){
+    if(behindCheek(x,y,z))return true
     return doors.some(({point,approach,halfWidth,lanes,depth,apron,leftEdge})=>{
       if(Math.abs(y-point[1])>.35)return false
       const [d,v]=approach.local(x,z)
