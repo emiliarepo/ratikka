@@ -607,7 +607,7 @@ export class CityView {
     this.layers.landmarks.add(this.zoo.group)
     freezeStatic(this.zoo.group)
   }
-  async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false){
+  async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
     this.select(p.x,p.z,p.tx,p.tz)
     this.terminus.prepare(p)
@@ -622,7 +622,7 @@ export class CityView {
       if(complete===important.length)break
       await pause()
     }
-    await this.horizon.ready()
+    await this.horizon.ready(patience)
     if(this.generation!==generation)return
     // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.
     this.horizon.pump(18,this.mobile?12:24)

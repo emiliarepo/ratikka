@@ -3,7 +3,7 @@ import {cellKey,hydrate,type Ground} from '../../core/spatial.js'
 import type {MetroData} from '../data.js'
 import {decodeEastAsset,eastAccess,eastAsset,eastPortal,nativeStreetPair} from '../east-access/contract.js'
 import type {EasternScene} from '../east-access/scene.js'
-import {releaseHash,type MetroReleaseFiles,type RegionalTerrain} from '../east-access/release.js'
+import {releaseHash,type MetroReleaseFiles} from '../east-access/release.js'
 import {itisAReviewed} from '../itakeskus/a-approach-study.js'
 import {isItisARoute,isItisBRoute} from '../itakeskus/a-preview.js'
 import {doors,ITAKESKUS,itisWorld} from '../itakeskus/layout.js'
@@ -18,11 +18,11 @@ export function prepareLocalItisWest(files:MetroReleaseFiles,data:MetroData,scen
   return prepareItisWest(files,data,scene)
 }
 export function prepareSourceItisWest(files:MetroReleaseFiles,data:MetroData,scene:Scene,
-  mountedFooting:(ground:Ground,atlas:EasternScene)=>boolean,terrain?:RegionalTerrain){
-  return prepareItisWest(files,data,scene,mountedFooting,terrain)
+  mountedFooting:(ground:Ground,atlas:EasternScene)=>boolean){
+  return prepareItisWest(files,data,scene,mountedFooting)
 }
 async function prepareItisWest(files:MetroReleaseFiles,data:MetroData,scene:Scene,
-  mountedFooting?:(ground:Ground,atlas:EasternScene)=>boolean,terrain?:RegionalTerrain){
+  mountedFooting?:(ground:Ground,atlas:EasternScene)=>boolean){
   const source=eastAccess(data),stock=eastAsset(data,role)
   const pair=nativeStreetPair(data)
   if((!mountedFooting&&files.revision!==itisAReviewed.release)||pair?.revision!==files.revision||
@@ -30,9 +30,11 @@ async function prepareItisWest(files:MetroReleaseFiles,data:MetroData,scene:Scen
      files.hashMap['city.json']!==itisAReviewed.city||files.hashMap['metro.rc']!==itisAReviewed.metro||
      files.hashMap['paths.rc']!==itisAReviewed.paths||files.hashMap[role]!==digest)
     throw Error('Itäkeskus A/B original east archive is incompatible')
-  const [raw,paths]=await Promise.all([files.checked(role),(terrain??files).checked('paths.rc')])
-  if(await releaseHash(raw)!==digest||await releaseHash(stock)!==digest||await releaseHash(paths)!==(terrain??files).hashMap['paths.rc'])
-    throw Error('Itäkeskus A/B original tile or surface route changed')
+  // Stage already holds the surface routes from this same inventory, whose
+  // reader rejects any other bytes. Reading 7 MB again would prove nothing.
+  const raw=await files.checked(role)
+  if(await releaseHash(raw)!==digest||await releaseHash(stock)!==digest)
+    throw Error('Itäkeskus A/B original tile changed')
   const tile=hydrate(await decodeEastAsset(stock))
   if(tile.key!==key||tile.buildings.filter(b=>b.id===owner).length!==1||tile.walls?.filter(([id])=>id===owner).length!==1)
     throw Error('Itäkeskus A/B original west hall owner missing')

@@ -44,10 +44,10 @@ const block={id:'stepped',base:0,top:12,floors:3,kind:'office',seed:25,mesh:true
 function shell(parts:Triangle[],depth=0){
   return parts.flatMap(tri=>tri.flatMap(([x,y])=>[x*100,y*100,depth]))
 }
-function build(parts:number[],x=-96,kind=block.kind,postwar=false){
+function build(parts:number[],x=-96,kind=block.kind,postwar=false,id=block.id){
   const kit=buildingKit({})
   const tri=new Int16Array(parts)
-  const mesh=kit.build({x,z:-96,buildings:[{...block,kind,tri,postwar}]},new Set())
+  const mesh=kit.build({x,z:-96,buildings:[{...block,id,kind,tri,postwar}]},new Set())
   assert.ok(mesh)
   const data=openingData(mesh.geometry)
   assert.ok(data)
@@ -68,6 +68,17 @@ test('garage cladding keeps storey bands without residential windows or doors',(
   assert.ok(garage.h.getZ(0)<0)
   assert.ok(garage.cells(0).every(value=>value===0))
   assert.ok(build(wall,-96,'apartment').cells(0).some(value=>value>0))
+})
+
+test('Metro halls lose their packed home windows and a mall keeps only its podium glass',()=>{
+  const wall=shell(rect(0,0,15,12))
+  const station=build(wall,-96,'apartment',false,'bw897304227')
+  assert.ok(station.cells(0).every(value=>value===0))
+  const mall=build(wall,-96,'office',false,'bw972283013')
+  assert.equal(mall.f.getZ(0),3)
+  const top=(_:number,i:number)=>Math.floor(i/4)%3===2
+  assert.ok(mall.cells(0).some(value=>value>0))
+  assert.ok(mall.cells(0).filter(top).every(value=>value===0))
 })
 
 test('garage skyline omits apartment windows on surveyed and extruded walls',()=>{
