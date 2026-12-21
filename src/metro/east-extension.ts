@@ -84,7 +84,8 @@ export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Bran
     const a=easternScenery('mellunmaki',north,tracks.directions,base.directions,defer)
     const b=easternScenery('vuosaari',{...south,surroundings:undefined},tracks.vuosaariDirections,base.directions,defer)
     a.group.add(b.group)
-    const scenery={group:a.group,doors:[...a.doors,...b.doors],walks:new Map([...a.walks,...b.walks]),
+    const scenery={group:a.group,updateTracks(eye:{x:number;z:number}){a.updateTracks(eye);b.updateTracks(eye)},
+      doors:[...a.doors,...b.doors],walks:new Map([...a.walks,...b.walks]),
       obstacles:[...a.obstacles,...b.obstacles],update(dt:number){a.update(dt);b.update(dt)}}
     return {tracks,scenery}
   }

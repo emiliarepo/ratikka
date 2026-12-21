@@ -17,11 +17,11 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
     const count=base[d.id].corridorSections!.length
     return {...d,corridorSections:d.id?d.corridorSections!.slice(0,-count):d.corridorSections!.slice(count)}
   })
-  branchTracks(directions,group,name==='vuosaari')
+  const updateTracks=branchTracks(directions,group,name==='vuosaari',defer)
   if(name==='mellunmaki'){
     const stations=createMellunmakiStations(branch.stations,'15-0',directions,defer)
     group.add(createMellunmakiStructures(directions).group)
-    return {group,doors:stations.doors,walks:stations.walks,obstacles:stations.obstacles,update:stations.update}
+    return {group,updateTracks,doors:stations.doors,walks:stations.walks,obstacles:stations.obstacles,update:stations.update}
   }
   const {layouts,mapped,obstacles}=vuosaariWalks(branch.stations.slice(1))
   const rooms=layouts.map(layout=>{
@@ -64,5 +64,5 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
   }
   if(branch.surroundings)group.add(groundMesh(branch.surroundings))
   else doors[0].nearTerrainFragment=branchClearance(directions,'vuosaari').nearTerrainFragment
-  return {group,doors,walks:mapped,obstacles,update(){for(const r of rooms)r.update(0)}}
+  return {group,updateTracks,doors,walks:mapped,obstacles,update(){for(const r of rooms)r.update(0)}}
 }
