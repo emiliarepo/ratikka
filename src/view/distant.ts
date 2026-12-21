@@ -6,7 +6,7 @@ import {setback} from './roof.js'
 import {hall,unglazed} from './halls.js'
 import {bytes,renderTriangles,SIZE} from '../core/spatial.js'
 import {packSurface} from './packed.js'
-import {dress,neighbours,type Finish} from '../residential/dress.js'
+import {dress,neighbours,outlines,type Finish} from '../residential/dress.js'
 import type {RegisterFacts} from '../residential/typology.js'
 import type {Sky} from './weather.js'
 
@@ -221,7 +221,8 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
   }
   function buildings(row:Cell,source:readonly SkylineEntry[]|SkylineCell){
     const items='rows' in source?source.rows():source
-    const near=neighbours(ordinary?items.map(([,,,ring,id])=>({id,ring:pairs(ring)})):[],row.x,row.z)
+    const rows=ordinary?items.map(([,,,ring,id])=>({id,ring:pairs(ring)})):[]
+    const near=neighbours(rows,row.x,row.z),shape=outlines(rows,row.x,row.z)
     const batches=new Map<Proxy|undefined,{pos:number[],rgb:number[],field:number[],atlas:number[]}>()
     for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide,cuts,register] of items){
       if(builtSites.has(id))continue
@@ -234,7 +235,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
       if(!raw&&layout&&ordinary?.(info)&&!model){
         const tri=prism(ring,base,top,row.x,row.z)
         // The skyline foot includes a 1.8 m foundation skirt.
-        const styled=tri&&dress({...info,base:base+1.8,tri},row.x,row.z,near(id),compact)
+        const styled=tri&&dress({...info,base:base+1.8,tri},row.x,row.z,shape(id),near(id),compact)
         if(styled){
           // Chimneys are too small to see from here.
           extrusion(styled.finish,styled.roof?.roof??styled.plant)

@@ -1,5 +1,6 @@
 import {BLOCKS,HOUSES,PRIOR_GRID} from './priors.js'
-import type {Cap,RoofShape} from '../solid/pitched.js'
+import {wings,type Frame,type Outline} from '../solid/outline.js'
+import type {RoofShape} from '../solid/pitched.js'
 
 // Building types for plain extrusions, chosen from the packed use, storeys and
 // footprint. The register grid supplies the usual period and cladding nearby.
@@ -14,6 +15,8 @@ export interface Look {
   // Window spacing in metres, where the type differs from its finish.
   readonly bay?:number
   readonly shape?:RoofShape
+  // Main body under the ridge, where the footprint has wings.
+  readonly body?:Frame
 }
 export interface Tint {readonly wall:number;readonly roof:number;readonly fascia:number}
 export type RegisterFacts=readonly [year:number|null,cladding:'brick'|'wood'|null]
@@ -94,8 +97,8 @@ export const blankGable=(b:{type?:BuildingType;postwar?:boolean;seed:number},wid
   b.type==='block'&&!!b.postwar&&width<15&&longest>width*1.7&&chance(b.seed,11)<.55
 
 // Lift machine rooms on flat blocks and one chimney on a pitched house.
-export function roofStands(type:BuildingType,b:Plain,cap:Cap,pitched:boolean){
-  const roll=chance(b.seed,12),top=cap.top
+export function roofStands(type:BuildingType,b:Plain,cap:Frame,top:number,pitched:boolean){
+  const roll=chance(b.seed,12)
   if(pitched)return type==='house'&&roll<.8?
     [{u:(roll-.4)*.6*cap.length,v:35,length:roll<.4?95:65,width:65,low:top-90,high:top+75}]:[]
   const floors=b.floors||Math.round((b.top-b.base)/3.18)
@@ -105,7 +108,7 @@ export function roofStands(type:BuildingType,b:Plain,cap:Cap,pitched:boolean){
     length:330+chance(b.seed,14)*230,width:300,low:top,high:top+height}))
 }
 
-export function classify(b:Plain,cap:Cap):BuildingType|undefined{
+export function classify(b:Plain,cap:Outline):BuildingType|undefined{
   if(!extruded.has(b.kind))return
   const area=cap.area/1e4,floors=b.floors||0,slender=cap.length/cap.width
   if(b.kind==='small'&&(area<60||!floors&&area<75))return 'outbuilding'
@@ -116,7 +119,7 @@ export function classify(b:Plain,cap:Cap):BuildingType|undefined{
   if(b.kind==='small')return 'pavilion'
 }
 
-export function resolveLook(b:Plain,cap:Cap,x:number,z:number,economy=false):Look|undefined{
+export function resolveLook(b:Plain,cap:Outline,x:number,z:number,economy=false):Look|undefined{
   const type=classify(b,cap)
   if(!type)return
   // Attached units share one draw, so a terrace keeps one roof and palette.
@@ -127,11 +130,11 @@ export function resolveLook(b:Plain,cap:Cap,x:number,z:number,economy=false):Loo
   const palette=type==='outbuilding'?shed:(tall?blocks:houses)[period]
   const masonry=type!=='outbuilding'&&(b.facade?b.facade==='brick':cladding?cladding==='brick':chance(seed,3)<prior.brick)
   // Sheds are small and numerous. Light and mobile leave their caps flat.
-  const shape=economy&&type==='outbuilding'?undefined:roofShape(type,b,seed,cap,period)
+  const {shape,body}=(economy&&type==='outbuilding'?undefined:roofShape(type,b,seed,cap,period))??{}
   const tint:Tint={wall:pick(masonry?palette.brick:palette.timber,chance(seed,4)),
     roof:pick(shape||!tall&&type!=='pavilion'?palette.roof:felt,chance(seed,5)),fascia:chance(seed,6)<(period===6?.35:.72)?0xe4e1d8:0x4a4540}
   const facade=masonry?'brick':b.facade==='brick'?null:b.facade??null
-  const common={type,facade,tint,shape}
+  const common={type,facade,tint,shape,body}
   if(type==='outbuilding')return {...common,kind:'small',postwar:false,floors:b.floors??null}
   if(type==='pavilion')return {...common,kind:'campus',postwar:false,floors:b.floors??null}
   if(tall)return {...common,kind:period>4?'modern':'apartment',postwar:period>1&&period<5,floors:b.floors??null}
@@ -139,10 +142,14 @@ export function resolveLook(b:Plain,cap:Cap,x:number,z:number,economy=false):Loo
   return {...common,kind:'timber',postwar:false,floors,bay:type==='row'?3.3:3.7}
 }
 
-function roofShape(type:BuildingType,b:Plain,seed:number,cap:Cap,period:Period):RoofShape|undefined{
-  const width=cap.width/100
-  if(cap.square<.7||cap.area<cap.length*cap.width*.62)return
-  if(type==='pavilion'||width<2.2||width>(type==='block'?15.5:17))return
+function roofShape(type:BuildingType,b:Plain,seed:number,cap:Outline,period:Period):{shape:RoofShape;body?:Frame}|undefined{
+  if(cap.parts||cap.square<.7||type==='pavilion')return
+  // Party walls leave little of a unit to see, so a terrace keeps one ridge.
+  const attached=cap.edges.some(e=>e.party),fill=cap.area/(cap.length*cap.width)
+  const plan=fill<.84?wings(cap):undefined
+  if(!plan&&fill<(attached?.62:.72))return
+  const body=plan?.frame??cap,width=body.width/100
+  if(width<2.2||width>(type==='block'?15.5:17))return
   const [share,slope]=type==='outbuilding'?[.72,16]:(type==='block'?blockRoof:lowRoof)[period]
   if(chance(seed,7)>=share)return
   const angle=(slope+(chance(seed,8)-.5)*5)*Math.PI/180
@@ -150,6 +157,7 @@ function roofShape(type:BuildingType,b:Plain,seed:number,cap:Cap,period:Period):
   const floors=b.floors||0,space=type==='outbuilding'?1.15:type==='block'?2.4:floors===1?1.85:floors===2?2.25:2.7
   const rise=Math.min(Math.tan(angle)*width/2,space)*100
   if(rise<30)return
-  const hip=type!=='outbuilding'&&cap.length-cap.width>200&&chance(seed,9)<(period<3?.22:.08)
-  return {rise,hip,overhang:type==='outbuilding'?25:type==='block'?40:period===6?40:55}
+  const hip=!plan&&type!=='outbuilding'&&cap.length-cap.width>200&&chance(seed,9)<(period<3?.22:.08)
+  const overhang=type==='outbuilding'?25:type==='block'?40:period===6?40:55
+  return {shape:{rise,hip,overhang,wings:plan?.wings},body:plan?.frame}
 }
