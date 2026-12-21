@@ -1,3 +1,4 @@
+import { smoothNormals } from '../tram/pleats.js';
 import { jointHalf } from './interior.js';
 import type { CarSection, Materials } from './panels.js';
 import * as T from 'three';
@@ -98,6 +99,8 @@ export function joint(a: CarSection, b: CarSection, materials: Materials, low: b
   geo.setAttribute('position', xyz);
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
+  const normals = new T.BufferAttribute(new Float32Array(xyz.array.length), 3).setUsage(T.DynamicDrawUsage);
+  geo.setAttribute('normal', normals);
   const mesh = new T.Mesh(geo, materials.rubber);
   mesh.frustumCulled = false;
   mesh.name = 'Bellows';
@@ -124,6 +127,7 @@ export function joint(a: CarSection, b: CarSection, materials: Materials, low: b
         xyz.setXYZ(i * m + j, v.x, v.y, v.z);
       }
     xyz.needsUpdate = true;
-    geo.computeVertexNormals();
+    smoothNormals(indices, xyz.array as Float32Array, normals.array as Float32Array);
+    normals.needsUpdate = true;
   };
 }
