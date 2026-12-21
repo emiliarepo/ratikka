@@ -5,8 +5,6 @@
 - High graphics pass merged in #534, #539, #544 and #556: filmic light with bounced colour, long low-sun shadows, sun glare, rain and wipers on the cab glass, motion blur and weathered walls. Ultra followed in #552, #561 and #569 as a fourth scenery setting with sharper shadows and mirrors, real grass and windows that mirror the live street. The owner accepts 15 to 20 fps on an M1 Max for Ultra. Everything is gated to High or Ultra. See [optics](optics.md#ultra).
 - Ultra GPU time with every effect, M1 Max, Chromium at 2880 × 1800 with other work on the GPU, lower-quartile frames: noon cab 43 ms, rainy night street 54 ms. Repeat with `python3 -m qa.immersion CITY NAMES --quality 3` for pictures and add `--motion` for shimmer. Physical Windows and Linux graphics cards, and Ultra's memory use, remain unmeasured.
 
-## 2026-12-22
-
 - Reworked the 14 Metro stations outside Tapiola–Itäkeskus in the client: lift halls, corridors, floor guides, entrance buildings and their street approaches (among #533–#554). The combined build passes 30 station rooms, 92 gates, 21 western crossings, line 12 in both directions and 90 saved checkpoints with `qa.regional_selector CITY --rooms --legacy` on the pinned city. Ground, bank and road bridge fixes wait for the next bake.
 - One [action prompt](menu.md) now serves trams, Metro, trains and walking (#550), and the pages behind the menu are shorter (#555). Trams and commuter trains share one saloon for seats, doors, walking and cameras (#559). Metro boarding and driving are still separate.
 - Rebuilt the main menu around a journey dock (#562). Rendered at seven sizes from 320 × 568 to 1920 × 1080 without overlap.
