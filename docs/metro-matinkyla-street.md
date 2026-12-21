@@ -17,6 +17,6 @@ The free-standing M cubes stand clear of the walking lanes. D is assumed to matc
 
 Iso Omena, `bw8034765`, draws as plain sheet through `fitMatinkylaTile`, because the generic office windows suggested eight storeys. The packed height of 26 m still looks taller than the photographs. That belongs to the city bake.
 
-Both ticket halls share jointed stone sheets from [`stone.ts`](../src/metro/matinkyla/stone.ts). The bands above the lifts sit clear of the call displays. The tile border at world z = 1152 m crosses the upper western hall, and its 5 m terrain skirt used to hang through the ceiling. The local terrain cut now removes the skirt inside the hall outline.
+Both ticket halls share jointed stone sheets from [`stone.ts`](../src/metro/matinkyla/stone.ts). The shared [`floor-guide.ts`](../src/metro/stations/floor-guide.ts) lays ribs from every door to the escalators and lifts. Their exact lines are estimates. The bands above the lifts sit clear of the call displays. The tile border at world z = 1152 m crosses the upper western hall, and its 5 m terrain skirt used to hang through the ceiling. The local terrain cut now removes the skirt inside the hall outline.
 
 Use `qa.metro_outer_views` for the street frames. Check A from (−11410, 8.8, 1111), B from (−11424, 14.4, 996), C from (−11580, 10.3, 1055) and E from (−11636, 10.2, 1173).
