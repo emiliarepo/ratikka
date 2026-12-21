@@ -3,7 +3,7 @@ import {Batch,type Point} from '../stations/frame.js'
 import type {SoukkaPlan} from './plan.js'
 
 // Street sides of the packed halls, read from daylight photographs.
-// ALA's MG_0025 shows C's window and louvres. MG_0063 and Länsimetro 52515637247 show A.
+// ALA's MG_0025 shows C's window and louvres. The plaza view and Länsimetro 52515637247 show A.
 const aubergine=[0x66505a,0x6b555e,0x634d57,0x6e5861,0x68525c]
 const seam=0x3b2e34,dark=0x201d1f,soffit=0x3f3130,vent=0xd9a326
 
