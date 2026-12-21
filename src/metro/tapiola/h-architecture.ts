@@ -3,7 +3,7 @@ import {eastScreen} from './public-plan.js'
 import {hShaftYaw} from './h-shaft-optics.js'
 import {H_BEARING,H_HALL_Y,H_POINT,lowerHRoute} from './h-route.js'
 
-const metal=0x9ca5a6, dark=0x2d3335, light=0xe6e1d7
+const metal=0x9ca5a6, dark=0x2d3335
 function parts(root:Group){
   const disposable:(()=>void)[]=[]
   function box(x:number,y:number,z:number,a:number,b:number,c:number,tint:number,alpha=1){

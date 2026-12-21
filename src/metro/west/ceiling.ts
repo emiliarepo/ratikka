@@ -3,7 +3,6 @@ import type {TicketHall} from '../passage/hall.js'
 import {KOIVUSAARI,LAUTTASAARI,RUOHOLAHTI} from './layout.js'
 import type {WestPanels} from './panels.js'
 
-const sides=[-1,1]
 const steel=0x9ca5a8,ink=0x252731
 const l=-3.8,r=2.16
 

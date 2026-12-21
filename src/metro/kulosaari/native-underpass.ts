@@ -45,7 +45,6 @@ function gradedStation(station:Station):Station{
 export function gradePrototype(data:MetroData):MetroData{
   return {...data,directions:data.directions.map(gradedTrack),stations:data.stations.map(gradedStation)}
 }
-export const publicMarker=A.door
 // 31145/1: the OSM marker lies at the front of the inlet grate, not
 // the masonry/glass plane. Retain it as the stable player-facing ID.
 const CAD_N=49.18,CAD_E=3.054
@@ -59,8 +58,7 @@ type Samples=readonly (readonly [number,number])[]
 
 // E-E total 8 m. The choices of division alignment and deck thickness
 // are geometry sensitivity inputs, NOT asserted as-built works.
-const left=-4.82,right=3.18,split=-1.82,margin=.5,cycle=2.5,foot=3.6,racks=1.4
-export const clearSection={left,right,split,margin,cycle,foot,racks}
+const left=-4.82,right=3.18,split=-1.82,cycle=2.5,racks=1.4
 export function corridorLimits(s:number):Band {
   const width=s<0?smooth((s-start)/-start):s>fitted.northMouth?smooth((end-s)/(end-fitted.northMouth)):1
   // At A the registered base section turns slightly left in this
