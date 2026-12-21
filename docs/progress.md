@@ -1422,3 +1422,7 @@ After integrating the raised Solmutori approach, all 16 Espoonlahti A–D trips 
 Replayed the trailer shots locally at 1920 × 1080 and 30 fps. For the aisle, start on I 13 seconds after departure from Pukinmäki and pan the bearing from 3.00 to 3.29 radians over three seconds. For the window seat, start on P 20 seconds after departure from Kannelmäki. Both runs use the first service from Helsinki at or after noon.
 
 The street shadow map retains earlier poses between redraws. Seated fleet passengers now receive shadows without casting their previous poses onto themselves. Street actors keep their existing shadow settings. The Sm5 seat sides now follow the cushion and backrest contours separately. A ray above the cushion previously hit two overlapping faces and now clears both seat orientations. Checked both 91-frame shots and line 12 in both directions at 15 and 60 Hz. The original film is unchanged.
+
+### M200 fleet numbers at Aalto-yliopisto
+
+At 0:29 in the trailer, the top of 208 flickers as the camera moves. The side number shared the roof trim's plane. Lowered the M200 side numbers by 8 cm and fitted the cab numbers between the grille and headlight panel. Local ray tests failed before the fix and now clear both sides and cab faces at both detail levels on M100, M200 and M300. Recheck the moving shot in the film replay.
