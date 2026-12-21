@@ -144,6 +144,9 @@ export function drawEnclosedMetro(scene:T.Scene,root:T.Group,sky:Pick<Sky,'sun'|
 
 export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,makeStreetPortals?:StreetPortalFactory,publicStreet?:NativeStreetActivation){
   const scene=new T.Scene()
+  // The world origin never moves. Re-composing this identity every pass
+  // forces Three to multiply even the frozen city meshes again.
+  scene.matrixAutoUpdate=false
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
   const pointer=matchMedia('(pointer:coarse)')
   const mobileBoot=pointer.matches
@@ -218,8 +221,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     cityP,
     trackLoad(bulkLoad(()=>read('paths.rc')),4),
     trackLoad(bulkLoad(async()=>{
-      const region=mobileBoot&&(await inventoryP)?.regional
-      return region?decodeHorizon(await region.checked('horizon.rc'),true):read('horizon.rc')
+      const region=(await inventoryP)?.regional
+      return region?decodeHorizon(await region.checked('horizon.rc'),mobileBoot):read('horizon.rc')
     }),11),
     trackLoad(read('timetable.rc'),1),
     trackLoad(read('network.rc'),.5),
@@ -453,6 +456,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }:undefined
   if(metroNetwork){
     metroNetwork.root.name='Metro'
+    metroNetwork.root.matrixAutoUpdate=false
     scene.add(metroNetwork.root)
   }
   const kalaDoors=portals?.atStation('1000107')??[]
@@ -791,7 +795,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function updatePortals(){
     centralStreet?.bank.update(game.clock)
     market?.update(game.clock)
-    for(const door of components)door.update(game.clock)
+    portals?.animateNearby(camera.position,game.clock)
   }
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface){
     if(game.metroSurfaceActive&&!metroEye)return // An ordinary frame cannot steal this cab's eye or tick.
@@ -826,10 +830,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       weather:activeWeather,wind:seasonalWind(activeSeason,activeWeather,time),night:sky.u.night.value}
     if(lens.bird?.sunset)Object.assign(ctx,{hour:21.51,season:'summer',weather:'clouds'})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
-    if(!tramView)updatePortals()
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking&&!metroCab)fleet.player.pose(game.train.s,game.train,ctx)
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
+    if(!tramView)updatePortals()
     const silent=menu||game.paused||settings.muted||lens.free||lens.bird
     if(!shared&&metroNetwork?.surface){
       const foot=game.walking&&!silent&&step>0&&settings.voices&&settings.volume&&settings.effects?game.walker:undefined
