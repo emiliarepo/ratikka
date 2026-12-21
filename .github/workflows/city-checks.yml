@@ -23,7 +23,7 @@ on:
   pull_request:
 
 concurrency:
-  group: city-checks-${{ github.ref }}-${{ inputs.suite }}
+  group: city-checks-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -31,14 +31,14 @@ permissions:
 
 jobs:
   regional:
-    name: Regional ${{ matrix.check }} (${{ matrix.os }})
+    name: Regional ${{ matrix.check }}
     if: "!inputs.suite || inputs.suite == 'all' || inputs.suite == 'regional'"
-    runs-on: ${{ matrix.os }}
+    # Chromium draws these with SwiftShader: slower, but the checks need no GPU.
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, ubuntu-latest]
         check: [rooms, legacy, ring]
     steps:
       - uses: actions/checkout@v4
@@ -80,38 +80,46 @@ jobs:
           MATINKYLA_CITY: web/city
           UPHILL_CITY: web/city
           RATIKKA_WALKER_CITY: web/city
+          RATIKKA_MESSUKESKUS_CITY: web/city
+          RATIKKA_JAAHALLI_CITY: web/city
           METRO_WEST_FILE: web/city/matinkyla.json
           METRO_KIVENLAHTI_FILE: web/city/kivenlahti.json
           METRO_KIVEN_FILE: web/city/kivenlahti.json
           VUOSAARI_FILE: web/city/vuosaari.json
         run: |
-          node --test --test-shard="$SHARD" \
+          node --expose-gc --test --test-shard="$SHARD" \
             --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=./qa/test_summary.mjs --test-reporter-destination="$GITHUB_STEP_SUMMARY" \
-            tests/*.test.mjs
+            --test-reporter=./qa/test_summary.mjs --test-reporter-destination=.local/ci/summary.md \
+            tests/*.test.mjs || failed=1
+          tee -a "$GITHUB_STEP_SUMMARY" < .local/ci/summary.md
+          [ -z "$failed" ]
 
   ui:
-    name: Menus and HUD (${{ matrix.check }})
+    name: Menus and HUD
     if: "!inputs.suite || inputs.suite == 'all' || inputs.suite == 'ui'"
+    # menu.py and hud.py ask Chromium for Metal and also run WebKit.
     runs-on: macos-26
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        check: [tramdle_card.py, menu.py, hud.py chromium, hud.py webkit]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/city
+        id: city
         with:
           browsers: chromium webkit
-      - name: Check the interface
-        env:
-          CHECK: ${{ matrix.check }}
-        run: |
-          read -ra check <<< "$CHECK"
-          python -u qa/"${check[0]}" "${check[@]:1}"
+      # Each check runs even when an earlier one failed.
+      - name: Tramdle card
+        run: python -u qa/tramdle_card.py
+      - name: HUD in Chromium
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: python -u qa/hud.py chromium
+      - name: HUD in WebKit
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: python -u qa/hud.py webkit
+      - name: Menus in Chromium and WebKit
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: python -u qa/menu.py
 
   views:
     name: Street views
@@ -143,4 +151,4 @@ jobs:
           name: street-views
           path: .local/ci/views
           include-hidden-files: true
-          retention-days: 3
+          retention-days: 1

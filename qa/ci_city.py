@@ -30,6 +30,8 @@ def fetch_trunk(out):
         data = fetch_city.get(path, expected)
         return json.dumps({'files': json.loads(data)}).encode() if path.endswith('/release.json') else data
     fetch_city.fetch(TRUNK, out, read)
+    # Tests check the archived inventory against its own digest.
+    (out / 'release.json').write_bytes(fetch_city.get(f'/city/r/{TRUNK}/release.json', TRUNK))
 
 
 if __name__ == '__main__':

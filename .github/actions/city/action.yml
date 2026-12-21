@@ -15,7 +15,7 @@ outputs:
     value: ${{ github.workspace }}/.local/ci/stage
   trunk:
     description: Folder with the previous release
-    value: ${{ github.workspace }}/.local/ci/trunk
+    value: ${{ github.workspace }}/.local/geometry20
 
 runs:
   using: composite
@@ -60,7 +60,7 @@ runs:
         TRUNK: ${{ inputs.trunk }}
       run: |
         args=()
-        [ "$TRUNK" != true ] || args=(--trunk .local/ci/trunk)
+        [ "$TRUNK" != true ] || args=(--trunk .local/geometry20)
         python -m qa.ci_city .local/desktop/city .local/ci/stage ${args[@]+"${args[@]}"}
 
     - name: Install browsers and record the renderer
