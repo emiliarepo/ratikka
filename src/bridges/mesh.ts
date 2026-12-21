@@ -1,10 +1,10 @@
 import type {Group,Material,ColorRepresentation} from 'three'
 import type {Point} from '../core/route.js'
-import {BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, DataTexture,
+import {BufferAttribute, BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, DataTexture,
   RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace} from 'three'
 
 type Part='plain'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'
-type Buffers={pos:number[];rgb:number[];idx:number[];tex:number[];lit:number[]}
+type Buffers={pos:number[];rgb:number[];tex:number[];lit:number[]}
 export type UV=[number,number,number,number,number,number,number,number]
 export type Lights=[number,number,number,number]
 export type BridgeBatch=ReturnType<typeof batch>
@@ -108,10 +108,9 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>,or
   const parts=new Map<Part,Buffers>(), tint=new Color()
   function quad(a:Point,b:Point,c:Point,d:Point,color:ColorRepresentation,key:Part='plain',uv?:UV|null,light?:Lights) {
     let part=parts.get(key)
-    if(!part)parts.set(key,part={pos:[],rgb:[],idx:[],tex:[],lit:[]})
-    const {pos,rgb,idx,tex,lit}=part, i=pos.length/3
+    if(!part)parts.set(key,part={pos:[],rgb:[],tex:[],lit:[]})
+    const {pos,rgb,tex,lit}=part
     pos.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],d[0],d[1],d[2])
-    idx.push(i,i+1,i+2,i,i+2,i+3)
     if(uv)tex.push(...uv)
     if(key==='pave' || key==='grain'){
       for(const d of light||[6,6,6,6])lit.push(d/6,.5)
@@ -119,7 +118,7 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>,or
     if(key==='tower')for(const [x,y,z] of [a,b,c,d])
       tex.push(.5,Math.min(.995,Math.max(.005,(y+.39*(x-origin[0])+.27*(z-origin[2]))/136)))
     tint.set(color)
-    for(let j=0;j<4;j++)rgb.push(tint.r,tint.g,tint.b)
+    rgb.push(clampByte(tint.r*255),clampByte(tint.g*255),clampByte(tint.b*255))
   }
   function loft(low:Point[],high:Point[],color:ColorRepresentation|ColorRepresentation[],key:Part='plain',caps=true) {
     const n=low.length
@@ -146,13 +145,29 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>,or
     loft(ring(a,r),ring(b,r2),color,key)
   }
   function finish(){
-    for(const [key,{pos,rgb,idx,tex,lit}] of parts){
+    for(const [key,{pos,rgb,tex,lit}] of parts){
       const g=new BufferGeometry()
       g.setAttribute('position',new Float32BufferAttribute(pos,3))
-      g.setAttribute('color',new Float32BufferAttribute(rgb,3))
+      const quads=pos.length/12
+      const colors=new Uint8Array(pos.length)
+      const indices=quads*4>65535?new Uint32Array(quads*6):new Uint16Array(quads*6)
+      for(let q=0;q<quads;q++){
+        const i=q*4,c=q*3
+        for(let j=i;j<i+4;j++){
+          colors[j*3]=rgb[c]
+          colors[j*3+1]=rgb[c+1]
+          colors[j*3+2]=rgb[c+2]
+        }
+        indices.set([i,i+1,i+2,i,i+2,i+3],q*6)
+      }
+      g.setAttribute('color',new BufferAttribute(colors,3,true))
       if(lit.length)g.setAttribute('uv1',new Float32BufferAttribute(lit,2))
       if(tex.length)g.setAttribute('uv',new Float32BufferAttribute(tex,2))
-      g.setIndex(idx);g.computeVertexNormals()
+      g.setIndex(new BufferAttribute(indices,1))
+      g.computeVertexNormals()
+      const source=g.attributes.normal.array,normals=new Int8Array(source.length)
+      for(let i=0;i<source.length;i++)normals[i]=Math.round(source[i]*127)
+      g.setAttribute('normal',new BufferAttribute(normals,3,true))
       const mesh=new Mesh(g,materials[key])
       mesh.name=name+' / '+key;mesh.receiveShadow=true
       group.add(mesh)
