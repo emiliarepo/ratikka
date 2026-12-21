@@ -7,19 +7,31 @@ import type {VehicleState} from '../tram/index.js'
 const ivory=0xeeeae0,steel=0xb9c0c2,trim=0x56595d,shadow=0x292d32
 const wine=0x8e2436,fabric=0x43424a,light=0xfff8d7,granite=0x85848a
 
+// Form the seat shell from a transverse sweep through the lumbar curve.
+const profile=[
+  [-.242,.409],[-.244,.468],[-.214,.499],[.124,.467],[.16,.5],
+  [.166,.637],[.149,.77],[.174,.955],[.194,1.128],[.218,1.149],
+  [.25,1.138],[.263,1.094],[.222,.5],[.194,.392],[-.21,.378]
+]
+// Split at the seam so each concave side has one layer of fabric.
+const sides=[
+  {rim:[0,1,2,3,4,13,14],ink:0x75202e},
+  {rim:[4,5,6,7,8,9,10,11,12,13],ink:fabric}
+].map(({rim,ink})=>{
+  const contour=rim.map(i=>new T.Vector2(profile[i][0],profile[i][1]))
+  return {ink,faces:T.ShapeUtils.triangulateShape(contour,[]).map(face=>face.map(i=>rim[i]))}
+})
+
 function chair(b:Batch,x:number,y:number,z:number,f:number){
   const {box,rod,quad}=b
-  // Form the seat shell from a transverse sweep through the lumbar curve.
-  const profile=[
-    [-.242,.409],[-.244,.468],[-.214,.499],[.124,.467],[.16,.5],
-    [.166,.637],[.149,.77],[.174,.955],[.194,1.128],[.218,1.149],
-    [.25,1.138],[.263,1.094],[.222,.5],[.194,.392],[-.21,.378]
-  ]
   const p=(s:number,j:number):Vertex=>[x+s*.219,y+profile[j][1],z+f*profile[j][0]]
   for(let j=0;j<profile.length;j++){
     const n=(j+1)%profile.length
     quad(p(-1,j),p(1,j),p(1,n),p(-1,n),j<4?wine:j<10?fabric:trim)
-    for(const s of [-1,1])quad(p(s,j),p(s,n),p(s,5),p(s,5),j<4?0x75202e:fabric)
+  }
+  for(const s of [-1,1])for(const {faces,ink} of sides)for(const [a,b,c] of faces){
+    const end=p(s,c)
+    quad(p(s,a),p(s,b),end,end,ink)
   }
   // Radiused head pads with a darker stitched edge.
   const contour:Vertex[]=[]
