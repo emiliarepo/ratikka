@@ -1416,3 +1416,9 @@ different hashes. No release or deployment changed.
 Run `python -m qa.regional_selector STAGE --ring` after building. The pinned regional browser session uses the normal release loader with Metro present and starts both directions of tram 12 and Sm5 lines I and P. The scheduled stop replay passed for all 26 calls per direction, checking six door landings at each arrival and reboarding at intermediate stops. This is a sequence of station starts, not a continuous drive.
 
 After integrating the raised Solmutori approach, all 16 Espoonlahti A–D trips passed with `python -m qa.metro_west_regional STAGE --stations 10`. The separate `--rooms` selector check found 30 Metro stations, 92 trunk and eastern crossings and 21 western crossings. These are local results. The routing prerequisite deployed separately while the public edition retained its old city pin.
+
+### Sm5 passenger and seat flicker
+
+Replayed the trailer shots locally at 1920 × 1080 and 30 fps. For the aisle, start on I 13 seconds after departure from Pukinmäki and pan the bearing from 3.00 to 3.29 radians over three seconds. For the window seat, start on P 20 seconds after departure from Kannelmäki. Both runs use the first service from Helsinki at or after noon.
+
+The street shadow map retains earlier poses between redraws. Seated fleet passengers now receive shadows without casting their previous poses onto themselves. Street actors keep their existing shadow settings. The Sm5 seat sides now follow the cushion and backrest contours separately. A ray above the cushion previously hit two overlapping faces and now clears both seat orientations. Checked both 91-frame shots and line 12 in both directions at 15 and 60 Hz. The original film is unchanged.

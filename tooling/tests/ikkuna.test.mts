@@ -1,6 +1,8 @@
 import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
-import {PerspectiveCamera,Raycaster,Vector2,Vector3} from 'three'
+import {saloon} from '../web/lahijuna/saloon.js'
+import {centres,seats,floorAt} from '../web/lahijuna/interior.js'
+import {Group,PerspectiveCamera,Raycaster,Vector2,Vector3} from 'three'
 import {Session} from '../web/core/session.js'
 import {DutyTable} from '../web/core/duties.js'
 import {Route} from '../web/core/route.js'
@@ -256,4 +258,18 @@ test('X34 fleet, collector, driver and rider cameras share the three section tra
   fleet.passengers.length=0
   fleet.addPassengers(car,null,false)
   assert.deepEqual(fleet.passengers,seated)
+})
+
+test('Sm5 cushion sides stop at the upholstery on both facing banks',t=>{
+  const sections=centres.map(()=>({group:new Group()}))
+  const rooms=saloon(sections)
+  t.after(()=>rooms.dispose())
+  for(const seat of seats.filter(s=>s.x===.745)){
+    const z=seat.z-centres[seat.section]
+    const ray=new Raycaster(new Vector3(seat.x-.3,floorAt(seat.z)+.44,z),new Vector3(1,0,0),0,.15)
+    const group=sections[seat.section].group
+    assert.equal(ray.intersectObject(group).length,1)
+    ray.ray.origin.y+=.09
+    assert.equal(ray.intersectObject(group).length,0)
+  }
 })
