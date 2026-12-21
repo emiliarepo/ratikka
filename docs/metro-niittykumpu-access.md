@@ -45,7 +45,7 @@ The [local room](../src/metro/niittykumpu/room.ts) adds only A and C to station 
 
 Apply `await fitNiittykumpuTile(tile)` from `src/metro/niittykumpu/openings.ts` once after hydration, before Ground and building batches use the tile. The 58-face Niitty mesh `bw408574589` in `-53_-1` has the same pinned digest in matin-fixed21 and matin40. The complete outline also appears in `-54_-1`, `-54_0` and `-53_0`. Keep all four copies consistent. Both 4.30 × 2.55 m openings follow the existing model jambs. Their dimensions and exterior signs are fitted, and the remaining shell uses the shared glazed commercial finish in place of historical arches.
 
-Append `niittykumpuTerrainCut(x,z,size)` to the near terrain cut and the no-argument result to the distant cut. Append `niittykumpuWaterCut()` to the sea mask or the sea plane crosses the transfer hall and escalators. Ground heights remain intact. Passage control owns the climb, lift cars and mall floor. The stage enables these hooks only for the pinned expanded loopback city.
+Append `niittykumpuTerrainCut(x,z,size)` to the near terrain cut and the no-argument result to the distant cut. Append `niittykumpuWaterCut()` to the sea mask or the sea plane crosses the transfer hall and escalators. The terrain cut also removes the 5 m skirts that hang from tile borders through the hall and the B passage. Ground heights remain intact. Passage control owns the climb, lift cars and mall floor. The stage enables these hooks only for the pinned expanded loopback city.
 
 ## Local checks
 

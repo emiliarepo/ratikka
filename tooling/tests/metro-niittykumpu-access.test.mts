@@ -117,7 +117,10 @@ test('Niitty mall openings preserve the lintels, neighbouring walls and packed g
   for(const [i,tile] of fitted.entries()){
     ground.tiles.set(tile.key,tile)
     assert.equal(tile.h,tiles[i].h)
-    assert.equal(Boolean(niittykumpuTerrainCut(tile.x,tile.z,192)),i===0)
+    // The B passage runs below the border into the western neighbour.
+    const cut=niittykumpuTerrainCut(tile.x,tile.z,192)
+    assert.equal(Boolean(cut),['-53_-1','-54_-1'].includes(tile.key))
+    if(cut)assert.match(cut,/worldPos\.y<1\.4&&/)
     for(const {entrance:{x,z}} of niittykumpuDoors){
       assert.ok(occupied(tiles[i],x,z))
       assert.equal(occupied(tile,x,z),false)

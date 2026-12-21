@@ -385,7 +385,7 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
       for(const k of [-1,1])frame.box(side*1.15,y,k*.97,.16,2.5,.32,0x828b8e)
       frame.box(side*1.15,y+2.5,0,.16,roof-2.5,2.28,0x22364a)
       const yaw=shaft.rotation.y
-      sign([x+side*1.25*Math.cos(yaw),y+2.78,z-side*1.25*Math.sin(yaw)],yaw+side*Math.PI/2,2.24,'lift')
+      sign([x+side*1.25*Math.cos(yaw),y+3.09,z-side*1.25*Math.sin(yaw)],yaw+side*Math.PI/2,2.24,'lift')
     }
     // Bridge the small offsets between mapped car centres and straight lobby edges.
     for(const y of [low,high]){
