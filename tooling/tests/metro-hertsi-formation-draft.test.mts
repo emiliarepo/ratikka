@@ -7,8 +7,7 @@ import {gunzipSync} from 'node:zlib'
 import {DoubleSide,FrontSide,Group,Mesh,MeshLambertMaterial,Scene} from 'three'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {hertsiFormationDraftContract as study,prepareHertsiFormationDraft,prepareHertsiFormationFit} from '../web/metro/hertsi/formation-draft.js'
-import {prepareLocalHertsiArt} from '../web/metro/access/local-hertsi-art.js'
-import type {MetroReleaseFiles} from '../web/metro/east-access/release.js'
+import {prepareHertsiArt} from '../web/metro/access/local-hertsi-art.js'
 import {herttaMeshes} from '../web/metro/hertsi/formation-data/csg.js'
 import {backedDryTail} from '../web/metro/hertsi/formation-data/dry.js'
 import {reproduceHertsiFormationCSG} from '../qa/hertsi-formation-reproduce.mjs'
@@ -155,8 +154,8 @@ test('normal Stage does not draw Herttoniemi retaining art for a prefetched or e
   const scene=new Scene(),layer=new Group()
   layer.name='landmarks'
   scene.add(layer)
-  const art=await prepareLocalHertsiArt({checked:async (name:string)=>role(name)} as MetroReleaseFiles,
-    ()=>role('release.json'),scene,{},async tile=>tile)
+  const art=await prepareHertsiArt(scene,{},async tile=>tile,
+    read=>prepareHertsiFormationDraft(read),async name=>role(name),study.tiles)
   const {group}=art.mount(layer)
   const fit=await Promise.all(keys.map(async key=>art.fitTile(hydrate(value(key)))))
   const resident=new Map<string,typeof fit[number]>()

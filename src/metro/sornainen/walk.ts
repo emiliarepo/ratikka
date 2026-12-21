@@ -1,7 +1,7 @@
 import type {InclineCar} from '../access/inclined-lift.js'
 import type {StationContact} from '../access/walk-surface.js'
 import type {Point} from '../stations/frame.js'
-import {add,dist,dot,inPassage,mix,normal,passageCarry,passageFloor,point,sub,type Passage,type Plan} from '../access/passage.js'
+import {dist,dot,inPassage,mix,normal,passageCarry,passageFloor,point,sub,type Passage,type Plan} from '../access/passage.js'
 import type {SornainenNorthApron} from './north-apron.js'
 import {streetLiftOffset,streetLiftDoor,type kurviLifts,type kurviPassages} from './kurvi.js'
 

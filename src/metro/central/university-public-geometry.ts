@@ -16,7 +16,7 @@ import {appendUniversityEast,universityEastContains,universityEastWaterSections,
 import {appendFennia,fenniaBank,fenniaContains,fenniaHallAperture,fenniaRouteC,fenniaRouteG,fenniaWaterSections} from './university-fennia.js'
 import {universityFPavilion} from './university-f-pavilion.js'
 import {universityStageWaterY,universityWaterSection,universityWaterShader,type WaterCell} from './university-native-water.js'
-import {hallPoint,universityA,universityB,universityF,universityFBearing,universityBank as bank,universityHallHeight,universityHallPlan,universityPublicLevels as levels,type PlanPoint} from './university-public-fit.js'
+import {hallPoint,universityA,universityB,universityF,universityBank as bank,universityHallHeight,universityHallPlan,universityPublicLevels as levels,type PlanPoint} from './university-public-fit.js'
 
 type XY=PlanPoint
 type Bay={cornerLevels?:readonly number[];ring:readonly XY[];height:(p:XY)=>number;head:number;kind:'lift-lobby'|'hall'|'b-entrance'|'b-flight'|'bank'|'landing'|'apron'|'kaisa'|'kaisa-stairs'|'kaisa-junction'|'f-upper'|'f-west'|'f-return'}
