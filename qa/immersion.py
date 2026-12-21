@@ -1,0 +1,204 @@
+"""Capture a fixed set of High views on the pinned regional city.
+
+Run .venv/bin/python -m qa.immersion STAGE --out DIR [--web WEB] [names...].
+Point --web at an older build to get matching before images. Scenes cover the
+cab, saloon, streets, shore, parks and weather. Frames advance at --hz steps.
+
+Add --against OLD to time both builds instead, in the order old, new, new, old.
+Timing uses a Retina page, so High draws about 3.7 megapixels.
+
+Add --motion to score shimmer while line 12 drives both ways at 15 and 60 Hz.
+The score is the mean second difference of luminance over three frames, on an
+eight-bit scale. Steady motion scores low and popping or crawling scores high.
+"""
+import argparse
+import base64
+import json
+from pathlib import Path
+
+from qa.regional_rooms import expose_player
+from qa.regional_selector import ROOT, chromium, pinned_city
+
+
+def fly(eye, aim, fov, hour, weather='clear', season='summer', key='12-0', at=245, speed=0):
+    return dict(eye=eye, aim=aim, fov=fov, hour=hour, weather=weather, season=season, key=key, at=at, speed=speed)
+
+
+def ride(view, key, at, hour, weather='clear', season='summer', speed=8):
+    return dict(view=view, key=key, at=at, hour=hour, weather=weather, season=season, speed=speed)
+
+
+STREET = [94, 1.7, -210], [202, 8, -315], 64
+SQUARE = [-55, 1.7, -156], [-151, 10, -175], 60
+QUAY = [3020, 5, -540], [2948, 13, -610], 52
+SCENES = {
+    'cab-noon': ride('cab', '12-0', 234, 13),
+    'cab-gold': ride('cab', '12-1', 7000, 20.3),
+    'cab-rain-night': ride('cab', '12-0', 234, 22.8, 'rain', 'autumn'),
+    'cab-snow': ride('cab', '12-1', 1400, 12, 'snow', 'winter'),
+    'saloon-noon': ride('saloon', '12-0', 245, 14),
+    'saloon-night': ride('saloon', '12-0', 245, 23, 'clear', 'autumn'),
+    'street-noon': fly(*STREET, 13),
+    'street-gold': fly(*STREET, 19.6),
+    'street-blue': fly(*STREET, 19.1, 'clear', 'autumn'),
+    'street-night': fly(*STREET, 23.5, 'clear', 'autumn'),
+    'street-rain-night': fly(*STREET, 23.5, 'rain', 'autumn'),
+    'street-overcast': fly(*STREET, 13, 'overcast'),
+    'square-noon': fly(*SQUARE, 13),
+    'square-rain': fly(*SQUARE, 14, 'rain'),
+    'square-snow': fly(*SQUARE, 12, 'snow', 'winter'),
+    'square-morning': fly(*SQUARE, 8, 'clouds'),
+    'cathedral-noon': fly([315, 1.65, 50], [345, 32, -56], 52, 13),
+    'shore-noon': fly(*QUAY, 14, 'clouds'),
+    'shore-gold': fly(*QUAY, 21.6, 'clouds'),
+    'shore-night': fly(*QUAY, 23.9, 'clear', 'autumn'),
+    'park-noon': ride('chase', '11-0', 483, 14.8, 'clouds'),
+    'park-gold': ride('chase', '12-1', 1400, 20.2),
+    'tram-noon': ride('chase', '12-0', 245, 13),
+}
+
+# Eye heights of fixed cameras are above the pavement when below two metres.
+TAKE = """async ([v,quality,hz,seconds])=>{
+  const a=window.player,s=a.stage,g=a.game
+  a.loading=true;a.playing=false
+  Object.assign(a.settings,{quality,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
+  s.resize()
+  await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
+  if(v.eye){
+    const [x,h,z]=v.eye,[u,w,t]=v.aim,d=Math.hypot(u-x,t-z)
+    await s.city.prepare({x,z,tx:(u-x)/d,tz:(t-z)/d},()=>{},true)
+    const y=h<2?s.city.ground.surface(x,z,s.city.ground.height?.(x,z)??3).y+h:h
+    s.lens.fly({x,y,z,pitch:Math.atan2(w-y,d),yaw:Math.atan2(x-u,z-t),fov:v.fov})
+  }
+  const n=Math.round(seconds*hz)
+  for(let i=1;i<=n;i++){
+    if(v.speed)g.train.s=v.at+v.speed*(i-n)/hz
+    s.frame(1/hz,{})
+  }
+  const gl=s.display.getContext()
+  if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
+  const {x,y,z}=s.camera.position,r=s.display.info.render
+  return {x,y,z,calls:r.calls,triangles:r.triangles,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
+}"""
+
+COST = """async count=>{
+  const s=player.stage,gl=s.display.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
+  const tick=()=>new Promise(requestAnimationFrame),queries=[],gpu=[],cpu=[],gaps=[]
+  for(let i=0;i<25;i++){s.frame(1/60,{});await tick()}
+  let last=await tick()
+  for(let i=0;i<count;i++){
+    const q=gl.createQuery(),t=performance.now()
+    gl.beginQuery(ext.TIME_ELAPSED_EXT,q)
+    s.frame(1/60,{})
+    gl.endQuery(ext.TIME_ELAPSED_EXT)
+    cpu.push(performance.now()-t)
+    queries.push(q)
+    const now=await tick()
+    gaps.push(now-last)
+    last=now
+  }
+  for(const q of queries){
+    for(let i=0;i<200&&!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE);i++)await tick()
+    gpu.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
+  }
+  if(gl.getParameter(ext.GPU_DISJOINT_EXT))throw Error('GPU clock changed')
+  const p=(a,f)=>+a.sort((x,y)=>x-y)[Math.floor(f*a.length)].toFixed(2),r=s.display.info
+  return {gpu:p(gpu,.5),gpu95:p(gpu,.95),cpu:p(cpu,.5),gap95:p(gaps,.95),calls:r.render.calls,
+    triangles:r.render.triangles,textures:r.memory.textures,width:gl.drawingBufferWidth}
+}"""
+
+MOTION = """async ([key,at,view,hour,weather,season,hz,quality])=>{
+  const a=window.player,s=a.stage,g=a.game,gl=s.display.getContext()
+  a.loading=true;a.playing=false
+  Object.assign(a.settings,{quality,season,weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
+  s.resize()
+  await s.prepare({mode:'drive',key,time:hour*3600,s:at,view})
+  const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,old=[]
+  let total=0,worst=0,n=0
+  for(let i=0;i<26;i++){
+    g.train.s=at+8*i/hz
+    s.frame(1/hz,{})
+    const rgba=new Uint8Array(w*h*4),y=new Float32Array(w*h)
+    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
+    for(let j=0;j<y.length;j++)y[j]=.2126*rgba[4*j]+.7152*rgba[4*j+1]+.0722*rgba[4*j+2]
+    if(old.length===2){
+      const [p,q]=old
+      let sum=0,big=0
+      for(let j=0;j<y.length;j++){const d=Math.abs(p[j]-2*q[j]+y[j]);sum+=d;if(d>40)big++}
+      if(i>7){total+=sum/y.length;worst+=big/y.length;n++}
+      old.shift()
+    }
+    old.push(y)
+  }
+  if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
+  return {shimmer:+(total/n).toFixed(3),jumps:+(100*worst/n).toFixed(3)}
+}"""
+DRIVES = [('12-0', 700, 'cab', 13, 'clear', 'summer'), ('12-1', 7000, 'cab', 13, 'clear', 'summer'),
+          ('12-0', 700, 'cab', 23, 'rain', 'autumn'), ('12-1', 1400, 'chase', 12, 'snow', 'winter')]
+
+
+def motion(args, errors):
+    for label, web in (('old', args.against), ('new', args.web)):
+        if not web:
+            continue
+        with pinned_city(args.stage.resolve(), web.resolve()) as url, chromium() as browser:
+            page = open_game(browser, url, errors, 960)
+            for drive in DRIVES:
+                for hz in (15, 60):
+                    print(label, *drive, hz, page.evaluate(MOTION, [*drive, hz, args.quality]), flush=True)
+
+
+def open_game(browser, url, errors, width, scale=1):
+    page = browser.new_page(viewport=dict(width=width, height=round(width*5/8)), device_scale_factor=scale)
+    page.set_default_timeout(180000)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    expose_player(page)
+    page.goto(url, wait_until='commit')
+    page.wait_for_function('window.player?.subway?.cityJourney')
+    return page
+
+
+def cost(args, errors):
+    rows = {}
+    for label, web in (('old', args.against), ('new', args.web), ('new', args.web), ('old', args.against)):
+        with pinned_city(args.stage.resolve(), web.resolve()) as url, chromium() as browser:
+            page = open_game(browser, url, errors, args.width, 2)
+            for name in args.names or ('cab-noon', 'square-noon', 'street-rain-night', 'shore-noon'):
+                page.evaluate(TAKE, [SCENES[name], args.quality, args.hz, .2])
+                rows.setdefault((name, label), []).append(page.evaluate(COST, 80))
+    for (name, label), runs in sorted(rows.items(), reverse=True):
+        print(name, label, *(json.dumps(run) for run in runs), sep='\n  ')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('stage', type=Path)
+    parser.add_argument('names', nargs='*')
+    parser.add_argument('--web', type=Path, default=ROOT/'web')
+    parser.add_argument('--out', type=Path, default=ROOT/'.local/immersion/after')
+    parser.add_argument('--quality', type=int, default=2)
+    parser.add_argument('--hz', type=int, default=60)
+    parser.add_argument('--seconds', type=float, default=.5)
+    parser.add_argument('--width', type=int, default=1440)
+    parser.add_argument('--motion', action='store_true')
+    parser.add_argument('--against', type=Path, help='Older built web directory to time against')
+    args = parser.parse_args()
+    if args.against or args.motion:
+        errors = []
+        (motion if args.motion else cost)(args, errors)
+        assert not errors, errors[:5]
+        return
+    args.out.mkdir(parents=True, exist_ok=True)
+    errors = []
+    with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
+        page = open_game(browser, url, errors, args.width)
+        for name in args.names or SCENES:
+            data = page.evaluate(TAKE, [SCENES[name], args.quality, args.hz, args.seconds])
+            (args.out/f'{name}.png').write_bytes(base64.b64decode(data.pop('pixels')))
+            print(name, json.dumps(data), flush=True)
+    assert not errors, errors[:5]
+
+
+if __name__ == '__main__':
+    main()

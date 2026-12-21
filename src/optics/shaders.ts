@@ -147,6 +147,74 @@ void main() {
 }
 `
 
+// Light carried between surfaces a few metres apart, at quarter resolution.
+// RGB is sunlit colour seen from the receiver and alpha is the blocked sky.
+// A 4 x 4 rotation pattern matches the resolve below, so the pattern cancels
+// without a history buffer.
+export const gather = common + `
+uniform vec4 frustum;
+vec3 ray(vec2 uv) {
+  return vec3((2.*uv-1.+frustum.zw)*frustum.xy,-1.);
+}
+vec3 offsetAt(vec3 p, vec2 uv) {
+  return ray(uv)*distanceAt(uv)-p;
+}
+vec3 tangentAt(vec3 p, vec2 uv, vec2 stepUV) {
+  vec3 a = offsetAt(p,uv+stepUV);
+  vec3 b = -offsetAt(p,uv-stepUV);
+  return abs(a.z)<abs(b.z) ? a : b;
+}
+void main(){
+  vec2 uv = (floor(vUv/pixel)+.5)*pixel;
+  float z = distanceAt(uv);
+  gl_FragColor = vec4(0.);
+  if(z>170.||z<.6)return;
+  vec3 p = ray(uv)*z;
+  vec3 n = cross(tangentAt(p,uv,vec2(pixel.x,0.)),tangentAt(p,uv,vec2(0.,pixel.y)));
+  n *= inversesqrt(max(dot(n,n),1.e-18));
+  float metres = 2.*z*pixel.y*frustum.y;
+  float radius = min(5.2,metres*.31/pixel.y);
+  ivec2 cell = ivec2(gl_FragCoord.xy)&3;
+  int k = cell.x*4+((cell.y+cell.x*2)&3);
+  float seed = (float(k)+.5)/16.;
+  float angle = seed*6.2831853;
+  vec2 dir = vec2(cos(angle),sin(angle));
+  vec4 sum = vec4(0.);
+  for(int i=0;i<14;i++){
+    float f = (float(i)+fract(seed*7.+.3))/14.;
+    vec2 q = uv+dir*(2.+radius/metres*f*sqrt(f))*pixel;
+    vec2 edge = min(q,1.-q);
+    if(min(edge.x,edge.y)>.002){
+      vec3 delta = offsetAt(p,q);
+      float r2 = dot(delta,delta);
+      float facing = max(0.,dot(n,delta)*inversesqrt(max(r2,1.e-8))-.06);
+      float reach = max(0.,1.-r2/(radius*radius));
+      sum += vec4(min(texture2D(image,q).rgb,vec3(1.4)),1.)*facing*reach;
+    }
+    dir = mat2(-.73737,.67549,-.67549,-.73737)*dir;
+  }
+  gl_FragColor = sum/14.*(1.-smoothstep(90.,170.,z));
+}
+`
+
+export const settle = common + `
+uniform sampler2D source;
+void main(){
+  vec2 texel = 1./vec2(textureSize(source,0));
+  float z = distanceAt(vUv);
+  vec4 sum = vec4(0.);
+  float total = 0.;
+  for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){
+    vec2 q = vUv+vec2(x,y)*texel;
+    float dz = (distanceAt(q)-z)/(.05+.05*z);
+    float w = (abs(x)==2?1.:2.)*(abs(y)==2?1.:2.)/(1.+dz*dz*4.);
+    sum += texture2D(source,q)*w;
+    total += w;
+  }
+  gl_FragColor = sum/total;
+}
+`
+
 // Bilateral prefilter at field resolution, then a depth-guided quadratic
 // B-spline at display resolution. Never accumulate history across camera cuts.
 export const smooth = `
@@ -202,11 +270,24 @@ void main(){
 `
 
 export const composite = common + `
-uniform sampler2D lighting,bloom;
+uniform sampler2D lighting,bloom,indirect;
 uniform vec3 sunlight,airTint,sunEye;
 uniform vec4 frustum,vertical;
-uniform float high,lowSun,air,adaptation,scattering;
+uniform float high,lowSun,air,adaptation,scattering,film,amber;
 
+// Neutral subtracts the smallest channel near black. That deepens blue shade
+// into navy and drops night streets to black. Roll each channel through a
+// gentle toe and a long shoulder instead, so bright light bleeds to white.
+vec3 develop(vec3 c){
+  c *= exposure*film;
+  c = mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),.07-.07*smoothstep(.0,.6,amber));
+  vec3 toe = c*pow(clamp(c*4.6,0.,1.),vec3(.24));
+  vec3 over = max(vec3(0.),c-.46);
+  // Half exponential, half hyperbolic: whites arrive early but the sun's
+  // disc still reads against its own glow.
+  vec3 shoulder = .46+.27*(1.-exp(-over/.54))+.29*over/(over+.54);
+  return mix(toe,shoulder,step(.46,c));
+}
 // Integrate an exponentially thinning layer between eye and surface. The two
 // quadrature points keep a clear view over the fog from high bridge decks.
 vec3 atmosphere(vec3 c,float z){
@@ -247,6 +328,25 @@ void main(){
   }
   vec3 c = texture2D(image,vUv).rgb+(hasSpill>.5?texture2D(spill,vUv).rgb:vec3(0.));
   c *= 1.-fx.x*(1.-.35*night)*vec3(1.,.96,.89);
+  if(film>.0&&z<170.){
+    vec2 size = vec2(textureSize(indirect,0));
+    vec2 p = vUv*size-.5, base = floor(p), f = p-base;
+    vec4 near = vec4(0.);
+    float total = 1.e-4;
+    for(int i=0;i<4;i++){
+      vec2 o = vec2(i&1,i>>1), q = (base+o+.5)/size;
+      vec2 k = mix(1.-f,f,o);
+      float dz = (distanceAt(q)-z)/(.05+.05*z);
+      float w = (k.x*k.y+.002)/(1.+dz*dz*4.);
+      near += texture2D(indirect,q)*w;
+      total += w;
+    }
+    near /= total;
+    // Sky light is what the surroundings block. Direct sun stays bright.
+    float direct = smoothstep(.22,.75,dot(c,vec3(.2126,.7152,.0722)));
+    c *= 1.-min(.62,near.a*2.3)*(1.-.62*direct);
+    c += near.rgb*1.7*c/(c+.24);
+  }
   if(high>0.){
     vec3 albedo = min(vec3(1.),.37+12.*c);
     c += high*night*min(.20,1.44*fx.z)*albedo*vec3(1.,.61,.29)*smoothstep(2.,5.,z);
@@ -258,7 +358,10 @@ void main(){
     c *= 1.-.065*dot(vig,vig);
   }
   gl_FragColor = vec4(c,1.);
-  #include <tonemapping_fragment>
+  if(film>.0)gl_FragColor.rgb = develop(c);
+  else {
+    #include <tonemapping_fragment>
+  }
   #include <colorspace_fragment>
 }
 `

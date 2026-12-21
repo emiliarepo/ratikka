@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {localLights, type LightCity, type LightTime} from './lamps.js'
 import type {Sky} from '../view/weather.js'
-import {field, smooth, extract, blur, composite} from './shaders.js'
+import {field, gather, settle, smooth, extract, blur, composite} from './shaders.js'
 
 // The stage owns the lights, reflection camera, exposure and drawing buffer.
 // Only the main camera goes through this chain.
@@ -17,13 +17,14 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
   })
   const buffer = () => new T.WebGLRenderTarget(1, 1, {type:T.HalfFloatType, depthBuffer:false})
   const raw = buffer(), lighting = buffer(), bright = buffer(), wide = buffer(), glow = buffer()
-  const targets = [hdr, raw, lighting, bright, wide, glow]
+  const near = buffer(), indirect = buffer()
+  const targets = [hdr, raw, lighting, bright, wide, glow, near, indirect]
   const source:T.IUniform<T.Texture|null> = {value:null}
   const spill:T.IUniform<T.Texture|null> = {value:null}
   const visibility:T.IUniform<T.DepthTexture|null> = {value:null}
   const u = {
     image: {value:hdr.texture}, depthMap: {value:hdr.depthTexture},
-    raw: {value:raw.texture}, lighting: {value:lighting.texture}, bloom: {value:glow.texture},
+    raw: {value:raw.texture}, lighting: {value:lighting.texture}, bloom: {value:glow.texture}, indirect: {value:indirect.texture},
     source, spill, hasSpill: {value:0}, stride: {value:1},
     pixel: {value:new T.Vector2()}, clipRange: {value:new T.Vector2()},
     frustum: {value:new T.Vector4()}, sunEye: {value:new T.Vector3()},
@@ -31,7 +32,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     scattering: {value:0}, exposure: {value:1},
     night: sky.u.night, sunlight: sky.u.sunlight,
     high:sky.u.high, lowSun:sky.u.lowSun, air:sky.u.air, airTint:sky.u.airTint,
-    adaptation:sky.u.adaptation, vertical:{value:new T.Vector4()}
+    adaptation:sky.u.adaptation, film:sky.u.film, amber:sky.u.amber, vertical:{value:new T.Vector4()}
   }
   const lights = localLights(renderer,camera,city,u)
   const geometry = new T.BufferGeometry()
@@ -43,6 +44,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position,1.); }`
   })
   const fields = [pass(field,{TAPS:5,STEPS:8}),pass(field,{TAPS:6,STEPS:9,WINDOW_LIGHT:1})]
+  const collect = pass(gather), resolve = pass(settle)
   const denoise = pass(smooth), highlight = pass(extract), filter = pass(blur), finish = pass(composite)
   const triangle = new T.Mesh(geometry,finish)
   triangle.frustumCulled = false
@@ -60,6 +62,9 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     bright.setSize(Math.ceil(w/4),Math.ceil(h/4))
     wide.setSize(Math.ceil(w/8),Math.ceil(h/8))
     glow.setSize(wide.width,wide.height)
+    const q = tier === 2 ? 4 : Infinity
+    near.setSize(Math.max(1,Math.ceil(w/q)),Math.max(1,Math.ceil(h/q)))
+    indirect.setSize(near.width,near.height)
   }
 
   function draw(material:T.ShaderMaterial,target:T.WebGLRenderTarget|null) {
@@ -121,6 +126,11 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
       lights.draw(ctx,hdr.width,hdr.height)
       draw(fields[tier-1],raw)
       draw(denoise,lighting)
+      if(u.film.value>0){
+        draw(collect,near)
+        u.source.value = near.texture
+        draw(resolve,indirect)
+      }
       draw(highlight,bright)
       u.source.value = bright.texture
       u.stride.value = 1
@@ -136,7 +146,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
 
   function dispose() {
     lights.dispose()
-    for (const resource of [...targets,...fields,denoise,highlight,filter,finish,geometry]) resource.dispose()
+    for (const resource of [...targets,...fields,collect,resolve,denoise,highlight,filter,finish,geometry]) resource.dispose()
   }
   return {supported,render,warmStreet,resize,dispose}
 }
