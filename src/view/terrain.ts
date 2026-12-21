@@ -538,7 +538,6 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
   const maskW=(x1-x)/SIZE,maskH=(z1-z)/SIZE
   const maskData=new Uint8Array(maskW*maskH)
   const mask=arrayTexture(maskData,maskW,maskH)
-  const heights=bytes(horizon.h,Int16Array)
   const data={x,z,ground:bytes(horizon.ground),dim:nx+1,height:nz+1,factor:1}
   // A single continuous mesh defeats frustum culling for the 8 km extent.
   // Partition it on identical grid corners, excluding entirely submerged slabs.
@@ -556,17 +555,25 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
   }
   distant.name='Maa • far'
   const stride=72,step=horizon.step,patches:Patch[]=[]
-  for(let col=0;col<nx;col+=stride)for(let row=0;row<nz;row+=stride){
-    const dx=Math.min(nx-col,stride),dz=Math.min(nz-row,stride)
-    const h=new Int16Array((dx+1)*(dz+1))
-    for(let b=0;b<=dz;b++){
-      const i=col+(row+b)*(nx+1)
-      h.set(heights.subarray(i,i+dx+1),b*(dx+1))
+  // Decode a strip at a time so patch storage never overlaps a second
+  // region-sized height grid. Three Int16 samples occupy eight base64
+  // characters. Include the shared bottom row and round up the final block.
+  for(let row=0;row<nz;row+=stride){
+    const dz=Math.min(nz-row,stride)
+    const start=row*(nx+1)/3*8,end=Math.ceil((row+dz+1)*(nx+1)/3)*8
+    const heights=bytes(horizon.h.slice(start,end),Int16Array)
+    for(let col=0;col<nx;col+=stride){
+      const dx=Math.min(nx-col,stride)
+      const h=new Int16Array((dx+1)*(dz+1))
+      for(let b=0;b<=dz;b++){
+        const i=col+b*(nx+1)
+        h.set(heights.subarray(i,i+dx+1),b*(dx+1))
+      }
+      if(!h.some(t=>t>=18))continue
+      const sample={x:x+col*step,z:z+row*step,h}
+      const origin:[number,number]=[sample.x+dx*step*.5,sample.z+dz*step*.5]
+      patches.push({sample,origin,dx,dz,mesh:null})
     }
-    if(!h.some(t=>t>=18))continue
-    const sample={x:x+col*step,z:z+row*step,h}
-    const origin:[number,number]=[sample.x+dx*step*.5,sample.z+dz*step*.5]
-    patches.push({sample,origin,dx,dz,mesh:null})
   }
   // The coarse grid spans omitted and inactive detail cells too. Only its
   // outside perimeter needs a fade, including corners crossed by whole roofs.

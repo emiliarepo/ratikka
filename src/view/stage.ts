@@ -82,7 +82,7 @@ import {showers} from './showers.js'
 import {Neighbours} from './street.js'
 import {decorate} from './decoration.js'
 import {createTrack} from './track.js'
-import {readSceneData} from './scene-data.js'
+import {readWorld,readStreetLife} from './scene-data.js'
 import {readMetro} from '../metro/data.js'
 
 export interface StageSettings {
@@ -164,10 +164,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     caption.hidden=line===null||!settings.captions
   })
   progress(.08)
-  // Start all startup downloads immediately (before waiting on paint) and
-  // advance the loading bar smoothly as each bundle finishes, instead of
-  // stalling at 8% across ~20 MB of downloads and a second extras waterfall.
-  const totalWeight=24
+  // Only count the bundles in the initial download phase.
+  const totalWeight=mobileBoot?19.5:24.5
   let loadedWeight=0
   const trackLoad=<T>(p:Promise<T>,weight:number)=>p.then(v=>{
     loadedWeight+=weight
@@ -213,14 +211,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }),.5):undefined
     ])
   })
-  const [cityRaw,pathsRaw,horizonRaw,timetable,network,trafficRaw,walkersRaw,fronts,,[piersRaw,signalsRaw,boats,originalMetro]]=await Promise.all([
+  // The title needs street life, but station construction and WebGL setup do not.
+  const [cityRaw,pathsRaw,horizonRaw,timetable,network,earlyTraffic,earlyWalkers,fronts,,[piersRaw,signalsRaw,boats,originalMetro]]=await Promise.all([
     cityP,
     trackLoad(bulkLoad(()=>read('paths.rc')),4),
     trackLoad(bulkLoad(()=>read('horizon.rc')),11),
     trackLoad(read('timetable.rc'),1),
     trackLoad(read('network.rc'),.5),
-    trackLoad(bulkLoad(()=>read('traffic.rc')),2),
-    trackLoad(bulkLoad(()=>read('walkers.rc')),3),
+    mobileBoot?undefined:trackLoad(read('traffic.rc'),2),
+    mobileBoot?undefined:trackLoad(read('walkers.rc'),3),
     trackLoad(read('fronts.json').catch(error=>activeP.then(r=>{if(r)throw error;return {tiles:{}}})),.5),
     inventoryP.then(r=>r?.regional?false:loadOperatorMark().catch(()=>false)),
     extrasP
@@ -230,8 +229,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const trunkFiles=installed?await (await import('../metro/west-extension.js')).archivedFiles(installed.checked):await releaseP
   if(installed&&trunkFiles)metro=await activateReleasedEast(trunkFiles)
   const exactManifest=eastAsset(metro,'city.json')
-  const {meta,paths,horizon,traffic,walkers}=readSceneData(!installed&&exactManifest?await decodeEastAsset(exactManifest):cityRaw,
-    pathsRaw,horizonRaw,trafficRaw,walkersRaw)
+  const {meta,paths,horizon}=readWorld(!installed&&exactManifest?await decodeEastAsset(exactManifest):cityRaw,
+    pathsRaw,horizonRaw)
   if(piersRaw)paths.piers=piersRaw
   const signals=createSignals(signalsRaw)
   scene.add(signals.group)
@@ -568,6 +567,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const optics=createOptics(display,scene,camera,sky,city)
   const lighting=createLighting(city.ground,settings,optics.supported)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
+  const trafficRaw=mobileBoot?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
+  if(mobileBoot)progress(.54)
+  const walkersRaw=mobileBoot?await bulkLoad(()=>read('walkers.rc')):earlyWalkers
+  const {traffic,walkers}=readStreetLife(trafficRaw,walkersRaw)
   const life=new Neighbours(city,routes,paths,traffic,walkers)
   game.roads=life.traffic??undefined
   const marine=createMarine(boats)

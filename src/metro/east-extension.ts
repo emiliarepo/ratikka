@@ -75,13 +75,14 @@ export async function combinedEasternTracks(base:MetroData,vuosaari:ArrayBuffer,
   return {tracks,south:south.branch,north:north.branch}
 }
 
-export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Branch|'both',meta:T,load=localSupplement){
+export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Branch|'both',meta:T,load=localSupplement,
+  defer=load!==localSupplement&&typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches){
   if(name==='both'){
     const [v,m]=await Promise.all([load('vuosaari.json'),load('mellunmaki.json')])
     const {tracks,south,north}=await combinedEasternTracks(base,v,m)
     const {easternScenery}=await import('./east-scenery.js')
-    const a=easternScenery('mellunmaki',north,tracks.directions,base.directions)
-    const b=easternScenery('vuosaari',{...south,surroundings:undefined},tracks.vuosaariDirections,base.directions)
+    const a=easternScenery('mellunmaki',north,tracks.directions,base.directions,defer)
+    const b=easternScenery('vuosaari',{...south,surroundings:undefined},tracks.vuosaariDirections,base.directions,defer)
     a.group.add(b.group)
     const scenery={group:a.group,doors:[...a.doors,...b.doors],walks:new Map([...a.walks,...b.walks]),
       obstacles:[...a.obstacles,...b.obstacles],update(dt:number){a.update(dt);b.update(dt)}}

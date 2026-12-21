@@ -10,7 +10,7 @@ import {vestibuleBay} from '../keilaniemi/vestibule.js'
 import {stationDirectory} from '../stations/information.js'
 import {keilaEnd} from '../keilaniemi/native.js'
 import {keilaPavilion} from '../keilaniemi/pavilion.js'
-import {joinStationContact,type StreetPortalFactory,type StreetThreshold} from './street-portal.js'
+import {joinStationContact,type StreetPortal,type StreetPortalFactory,type StreetThreshold} from './street-portal.js'
 import type {NativeStreetDoor} from './native-activation.js'
 import type {NativeStreetFactoryGroup} from './native-release-factory.js'
 
@@ -24,13 +24,13 @@ function door(entrance:string,threshold:StreetThreshold):NativeStreetDoor{
 export const keilaniemiDoors=[door(KEILA_A,mainA),door(KEILA_B,keilaBThreshold),
   door(KEILA_F,keilaFThreshold),door(KEILA_G,keilaGThreshold)]
 
-const build:StreetPortalFactory=(quality,stations)=>{
+const build:StreetPortalFactory=(quality,stations,{deferInteriors})=>{
   const station=stations.find(s=>s.id===KEILANIEMI)
   const b=station?.entrances.find(e=>e.id===KEILA_B)
   if(!station||!keilaAFits(stations)||!keilaFFits(stations,keilaATestedCity)||!keilaGFits(stations,keilaATestedCity)||
     b?.label!=='B'||b.x!==-6458||b.y!==6.04||b.z!==-686)throw Error('Missing reviewed Keilaniemi station')
-  const group=new Group(),south=keilaEnd(station,false,mainA,keilaFThreshold,quality),
-    north=keilaEnd(station,true,keilaBThreshold,keilaGThreshold,quality)
+  const group=new Group(),south=keilaEnd(station,false,mainA,keilaFThreshold,quality,deferInteriors),
+    north=keilaEnd(station,true,keilaBThreshold,keilaGThreshold,quality,deferInteriors)
   group.name='Keilaniemi · Kägeludden'
   group.add(north.group,south.group)
   const fronts=keilaniemiDoors.map(({threshold,entrance})=>{
@@ -54,7 +54,11 @@ const build:StreetPortalFactory=(quality,stations)=>{
     footprint([keilaShells[entrance]!.ring],y-.043,y+.76,0))]
   const cells=[...south.volumes,...north.volumes]
   const sea=cells.filter(c=>c.low<.4&&c.high>-.4).map(c=>c.water()).join('')
-  const common={
+  const residency:StreetPortal['residency']=deferInteriors?(eye,clock)=>{
+    north.residency?.(eye,clock)
+    south.residency?.(eye,clock)
+  }:undefined
+  const common={residency,
     group,contact:joinStationContact(south.contact,north.contact),roomName:group.name,
     fitTile,departureScreens:[...south.departureScreens,...north.departureScreens],
     terrainCut:(x?:number,z?:number,size=0)=>x!==undefined&&z!==undefined&&(x> -6380||x+size< -6540||z> -480||z+size< -755)?

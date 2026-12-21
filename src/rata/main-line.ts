@@ -115,11 +115,22 @@ function trim({axis:[a,b],name,width}:Canopy,m:Batch,root:Group){
   }
 }
 
+const mainCanopy=(c:Canopy)=>['w1458289084','w1458289085','w1029012030'].includes(c.id)
+
+export function mainLineRoofs(canopies:Canopy[]){
+  const roofs:string[]=[]
+  if(canopies.some(c=>c.id==='w58530742'))roofs.push('bw192994318')
+  const relevant=canopies.filter(mainCanopy)
+  if(relevant.some(c=>c.name==='Hiekkaharju'))roofs.push('bw1458289082','bw1458289088','bw1458289089')
+  if(relevant.some(c=>c.name==='Tapanila'))roofs.push('bw607249799','bw1029012029','bw1029012027')
+  return roofs
+}
+
 export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
-  const lifts:StationLift[]=[],roofs:string[]=[]
+  const lifts:StationLift[]=[]
   const paths:ReturnType<typeof accessDeck>[]=[]
   const cuts:{p:LinePose,r:number,s:number,w:number,l:number}[]=[]
-  const relevant=canopies.filter(c=>['w1458289084','w1458289085','w1029012030'].includes(c.id))
+  const relevant=canopies.filter(mainCanopy)
   for(const canopy of relevant)trim(canopy,m,root)
   const hasIlmala=canopies.some(c=>c.id==='w1555932130')
   const hasPark=canopies.some(c=>c.id==='w58530742')
@@ -260,7 +271,6 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     path(park,'w25682056',2.65,23,[-27,13.74,-14.8],[-27,17.78,10.6])
     // Replace the solid extrusion of the station building with the open
     // platform end and a clad service wing above the subway.
-    roofs.push('bw192994318')
     pavilion(park,-1.2,-22.6,11.9,18.98,7.44)
     m.axis(park,-1.2,20.11,-12.1,7.39,4.29,20.9,0x985442)
     for(const side of [-1,1]){
@@ -341,7 +351,6 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     for(const o of wells)if(o.s<0)cuts.push({...o,p:tik})
   }
   if(hasSand){
-    roofs.push('bw1458289082','bw1458289088','bw1458289089')
     path(sand,'w94999683',3.1,36,[-1.3,25.99,-98.5],[-1.3,19.74,-118.5])
     stairWalls(sand,-1.3,-98.5,-118.5,26,19.74,3.2)
     stairWalls(sand,.8,111.1,127,26.64,20.61,3.35)
@@ -370,7 +379,6 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     cuts.push({p:sand,r:-1.3,s:-126.5,w:3.2,l:16.5})
   }
   if(relevant.some(c=>c.name==='Tapanila')){
-    roofs.push('bw607249799','bw1029012029','bw1029012027')
     path(moss,'w16087076',2.24,32,[-1.04,21.73,-61],[-1.04,27.15,-87.3])
     path(moss,'w462150404',2.04,0,[1.25,21.73,-61],[1.25,21.73,-86.06])
     lift(moss,'Tapanila',1.25,-87.3,27.15,21.73,-1)
@@ -444,5 +452,5 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     }
     return out
   }
-  return {surface,cut,lifts,roofs}
+  return {surface,cut,lifts}
 }

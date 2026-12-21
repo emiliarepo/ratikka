@@ -116,7 +116,26 @@ function brickwork(){
   const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace;t.wrapT=t.wrapS=RepeatWrapping;t.anisotropy=4
   return t
 }
-export function createKalasatamaStreetA(quality:'high'|'light',station:Station,withLift=false,withSouthLift=false,extended=false){
+function finishSurfaces(g:Group,tile:Batch,masonry:Batch,tex:ReturnType<typeof granules>,brickTex:ReturnType<typeof brickwork>){
+  const floors=tile.finish(g)
+  if(tex){const mesh=g.children.at(-1) as Mesh,pos=mesh.geometry.getAttribute('position'),uv:number[]=[]
+    for(let i=0;i<pos.count;i++){const [u,,v]=kalaLocal([pos.getX(i),pos.getY(i),pos.getZ(i)]);uv.push(u/2.11,v/2.11)}
+    mesh.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  }
+  const walls=masonry.finish(g)
+  if(brickTex){
+    const mesh=g.children.at(-1) as Mesh,pos=mesh.geometry.getAttribute('position'),uv:number[]=[]
+    for(let j=0;j<pos.count;j+=4){
+      const a=kalaLocal([pos.getX(j),pos.getY(j),pos.getZ(j)]),b=kalaLocal([pos.getX(j+1),pos.getY(j+1),pos.getZ(j+1)])
+      const axis=Math.abs(a[0]-b[0])>Math.abs(a[2]-b[2])?0:2
+      for(let i=j;i<j+4;i++){const q=kalaLocal([pos.getX(i),pos.getY(i),pos.getZ(i)]);uv.push(q[axis]/1.88,q[1]/1.02)}
+    }
+    mesh.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  }
+  return [floors,walls]
+}
+
+export function createKalasatamaStreetA(quality:'high'|'light',station:Station,withLift=false,withSouthLift=false,extended=false,defer=false){
   if(station.id!==kalaStreetStation||!station.platforms||station.platforms.some(p=>p.some(g=>Math.abs(g[1]-top)>.03)))
     throw Error('Kalasatama A requires the reviewed separated platform pack')
   const g=new Group();g.name='Kalasatama A, two doors and both platform banks'
@@ -142,8 +161,12 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   const fixedLiftSlabs=[...(lift?liftSlabs:[]),...(southLift?southLiftSlabs:[])]
   const tex=granules(),brickTex=brickwork(),solid=new Batch(kalaWorld),tile=new Batch(kalaWorld,tex)
   const masonry=new Batch(kalaWorld,brickTex),glass=new Batch(kalaWorld)
-  const redi=extended?createRediRoutes(quality,tile,masonry):undefined
-  if(redi)g.add(redi.group)
+  const redi=extended?createRediRoutes(quality,defer,()=>{
+    if(!defer)return {tile,masonry,finish:()=>[]}
+    const floor=new Batch(kalaWorld,tex),wall=new Batch(kalaWorld,brickTex)
+    return {tile:floor,masonry:wall,finish:host=>finishSurfaces(host,floor,wall,tex,brickTex)}
+  }):undefined
+  if(redi)g.add(redi.group,redi.interior.group)
   const frees:(()=>void)[]=[]
   function quad(a:Point,b:Point,c:Point,d:Point,t:number){solid.quad(a,b,c,d,t,[.76,.83,1,.92])}
   function floor(a:number,b:number,l:number,r:number,y:number,t=ash){
@@ -625,22 +648,7 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   if(!extended)sign([-27.53,6.47,-19.87],[-23.18,6.47,-19.87],'Länteen · Västerut','Keskusta / Tapiola',.31)
   if(!extended)sign([-25.20,15.45,-20.55],[-23.42,15.45,-20.55],'Ulos · Utgång','A  Hermannin rantatie',.32)
   sign([-22.967,middle+1.2,-21.38],[-22.967,middle+1.2,-22.86],'Ei kulkua','Ingen passage',.25)
-  const floors=tile.finish(g)
-  if(tex){const mesh=g.children.at(-1) as Mesh,pos=mesh.geometry.getAttribute('position'),uv:number[]=[]
-    for(let i=0;i<pos.count;i++){const [u,,v]=kalaLocal([pos.getX(i),pos.getY(i),pos.getZ(i)]);uv.push(u/2.11,v/2.11)}
-    mesh.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
-  }
-  const walls=masonry.finish(g)
-  if(brickTex){
-    const mesh=g.children.at(-1) as Mesh,pos=mesh.geometry.getAttribute('position'),uv:number[]=[]
-    for(let j=0;j<pos.count;j+=4){
-      const a=kalaLocal([pos.getX(j),pos.getY(j),pos.getZ(j)]),b=kalaLocal([pos.getX(j+1),pos.getY(j+1),pos.getZ(j+1)])
-      const axis=Math.abs(a[0]-b[0])>Math.abs(a[2]-b[2])?0:2
-      for(let i=j;i<j+4;i++){const q=kalaLocal([pos.getX(i),pos.getY(i),pos.getZ(i)]);uv.push(q[axis]/1.88,q[1]/1.02)}
-    }
-    mesh.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
-  }
-  const disposes=[floors,walls,solid.finish(g),glass.finish(g)]
+  const disposes=[...finishSurfaces(g,tile,masonry,tex,brickTex),solid.finish(g),glass.finish(g)]
   const pane=g.children.at(-1) as Mesh<never,MeshBasicMaterial>;pane.material.transparent=true;pane.material.opacity=.29;pane.material.depthWrite=false
   for(const car of lifts)g.add(car.group)
 
@@ -739,7 +747,7 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
     if(x!==undefined&&z!==undefined&&(x>(redi?1880:1729)||x+size<1708||z>(redi?-1858:-1947)||z+size< -1980))return ''
     return `{vec2 p=worldPos.xz-vec2(1742.,-1942.);float u=dot(p,vec2(${C.toFixed(8)},${S.toFixed(8)})),v=dot(p,vec2(${(-S).toFixed(8)},${C.toFixed(8)}));if((u> -30.94&&u< -21.46&&v> -19.94&&v< -2.02)||(u> -30.56&&u< -22.84&&v> -23.89&&v< -19.88)${lift?'||(u> -25.30&&u< -22.71&&v> -24.23&&v< -22.48)':''}${redi?'||(u> -34.86&&u< -31.54&&v> -24.0&&v< -18.95)||(u> -34.86&&u< -28.42&&v> -18.96&&v< -15.75)||(u>20.&&u<64.&&v> -11.3&&v< -5.96)||(u>23.&&u<64.&&v> -28.2&&v< -2.27)||(u>63.99&&u<93.&&v> -21.5&&v< -16.5)||(u>107.&&u<136.&&v>39.&&v<52.)||(u>30.29&&u<61.&&v>3.99&&v<10.01&&worldPos.y>7.94)':''}) discard;}`
   }
-  const common={station:station.id,surfaceKey:'13-0',label:'A',group:g,contact,pavementApron:.75,terrainCut,
+  const common={station:station.id,surfaceKey:'13-0',label:'A',group:g,residency:redi?.interior.residency,contact,pavementApron:.75,terrainCut,
     departureScreens:redi?[
       {at:kalaWorld([38.15,15.25,-23.11]),bearing:theta+Math.PI/2,width:.94,roof:17.29},
       {at:kalaWorld([38.15,15.25,-4.77]),bearing:theta+Math.PI/2,width:.93,roof:17.29,amber:true},

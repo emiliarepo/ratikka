@@ -58,7 +58,7 @@ export function localScene(data:MetroData&{surroundings?:Surroundings},canvas:HT
   scene.add(layer,new HemisphereLight(0xfffaf1,0x999ca5,2))
   const {journey,layouts}=branchGame(data)
   const fleet=metroFleet(journey,layer,'light',1),view=metroCamera(journey,camera,{fov:66})
-  const rooms=layouts.map(room)
+  const rooms=layouts.map(layout=>room(layout))
   for(const r of rooms)layer.add(r.group)
   buildItisPlatforms(layer,'light')
   branchTracks(data.directions,layer)

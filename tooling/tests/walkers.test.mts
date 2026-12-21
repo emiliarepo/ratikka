@@ -33,6 +33,29 @@ test('walker identity, yielding, density and clock resets match the original sim
   } finally {walkers.dispose()}
 })
 
+test('a pedestrian keeps a crossing delay across cells and rejoins the clock after leaving view',()=>{
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'walk',tile:'fixture'})
+  const make=()=>createWalkers({version:1,loops:[
+    {points:[[100,0,1],[145,0,2],[145,5,3],[100,5,4]]}
+  ]},ground,{},{platforms:[]})
+  const sim=make(),focus={x:127,y:0,z:30}
+  const [first]=sim.update({clock:28800,focus})
+  assert.ok(first.speed>0)
+  const walker={x:first.x+.82,y:0,z:first.z}
+  for(const [x,clock] of [[127,28800.5],[128,28801]]){
+    const [held]=sim.update({clock,focus:{...focus,x},walker})
+    assert.equal(held.id,first.id)
+    assert.equal(held.speed,0)
+    assert.equal(held.x,first.x)
+  }
+  const away={clock:28801.5,focus:{...focus,x:800}},fresh=make()
+  assert.deepEqual(sim.update(away),[])
+  fresh.update(away)
+  const frame={clock:28802,focus}
+  assert.deepEqual(sim.update(frame),fresh.update(frame))
+})
+
 const city=process.env.RATIKKA_WALKER_CITY
 if(city)test('packed walker memory and pose digest',()=>{
   function memory(){

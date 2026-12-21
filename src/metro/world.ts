@@ -338,7 +338,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     // the exact same physical eye handoff. A short street draw can return
     // early only when no native door transfer is starting or in progress.
     let animateDoorEye=false
-    const sharedFrame=()=>stage.frameSharedWalk(paused?0:dt,j.clock,p,j.walkVelocity,animateDoorEye?camera:undefined)
+    const sharedFrame=()=>{
+      street?.portals.updateInteriors(p,j.clock)
+      return stage.frameSharedWalk(paused?0:dt,j.clock,p,j.walkVelocity,animateDoorEye?camera:undefined)
+    }
     if(!lastNativePassengerInCar&&!doorEyeTransfer&&!nativeUniversity&&!nativeCentral&&!nativeHaka&&!nativeKamppi&&!nativeLauttaB&&nearStreet&&!aboveStreet&&keepStreetSession&&sharedFrame()){
       camera.copy(stage.camera,false)
       return
@@ -650,6 +653,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   function updateStationTraffic(eye:T.Vector3,inside:boolean,audible=false){
     const j=journey
+    street?.portals.updateInteriors(eye,j.clock)
     tunnels.update(eye);stations.update(eye)
     displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
