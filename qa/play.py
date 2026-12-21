@@ -105,7 +105,7 @@ def exercise(browser, url, profile, seconds=0):
         act('camera')
         check("g.view==='follow'")
         shot('player')
-        act('board')
+        act("transfer")
         check("g.mode==='drive'")
         act('doors')
         page.wait_for_function('!ratikka.game.train.doors && !ratikka.game.train.interlock')
@@ -192,7 +192,7 @@ def exercise(browser, url, profile, seconds=0):
             act('wait')
         page.wait_for_function('!!ratikka.game.boardable()')
         shot('waiting')
-        act('board')
+        act("transfer")
         check("g.mode==='ride'")
         shot('onboard')
         if not touch:

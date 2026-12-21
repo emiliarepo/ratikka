@@ -10,7 +10,7 @@ from metro_planner import launch_metro, select_metro
 PROFILES = {'desktop':(1280,800),'phone':(390,844),'short':(320,568),'landscape':(844,390)}
 CONTROL = """() => {
  const elements=['.metro-here','.metro-tools','#metro-actions button','#metro-hint','#joystick',
-                 '#pedals button','#enter-metro','#speech-caption']
+                 '#pedals button','#prompt','#speech-caption']
  const active=[...document.querySelectorAll(elements.join(','))].filter(e=>e.getClientRects().length)
  const result=active.map(e=>{const b=e.getBoundingClientRect()
    return [e.id||e.className||e.dataset.hold||e.dataset.do,b.left,b.top,b.right,b.bottom]})
@@ -117,7 +117,7 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
         clock,x,z=page.evaluate('[ratikka.game.clock,ratikka.game.walker.x,ratikka.game.walker.z]')
         assert 0<=clock-saved['time']<3,(clock,saved['time'])
         assert abs(x-saved['point']['x'])<.1 and abs(z-saved['point']['z'])<.1
-        page.wait_for_selector('#enter-metro:visible')
+        page.wait_for_selector('#prompt:visible')
         print('restored street save',profile,flush=True)
 
     def check_train_save():
@@ -367,17 +367,17 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
             click('metro-exit','#screen',f'[data-exit="{p["entrance"]}"]')
             page.wait_for_function('!ratikka.metro&&ratikka.playing&&ratikka.game.walking&&!ratikka.loading')
             page.wait_for_selector('#load',state='hidden')
-            page.wait_for_selector('#enter-metro:visible')
+            page.wait_for_selector('#prompt:visible')
             assert page.evaluate("""p=>{
              const w=ratikka.game.walker
              return Math.hypot(w.x-p.x,w.z-p.z)<.1&&Math.abs(w.y-p.y)<.2
             }""",p),p
             if p['entrance']=='n1369465775':
-                assert page.inner_text('#enter-metro').startswith('Rautatientori ↑ B')
+                assert page.inner_text('#prompt').startswith('Rautatientori ↑ B')
             snap(f'link-{i}-street')
             if i==0:check_street_save()
             if touch:
-                page.tap('#enter-metro')
+                page.tap('#prompt')
             else:
                 page.keyboard.press('e')
             page.wait_for_function('ratikka.playing&&ratikka.metro?.journey.walking')
@@ -393,7 +393,7 @@ def exercise(browser, url, profile, folder, links=False, keep=False, hz=None):
             snap(f'link-{i}-platform')
             if p['station']=='1000106':
                 assert page.locator('#metro-actions button').count() <= 2
-                assert page.locator('#metro-actions [data-do=wait]').is_visible()
+                assert page.locator('#prompt[data-do=wait]').is_visible()
                 click('exits','#underground')
                 exits = page.locator('.metro-exits [data-exit]')
                 assert exits.count() == 5

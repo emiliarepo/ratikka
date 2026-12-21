@@ -78,8 +78,7 @@ def check_access(page, url, output, hz):
     page.wait_for_function("""() => {
       const j=ratikka.metro.journey
       return j.aboveMappedPlatform && !j.canBoard() &&
-        document.querySelector('#metro-hint').textContent.includes('Urheilupuisto') &&
-        !document.querySelector('#metro-actions').textContent.includes('Board train')
+        document.querySelector('#prompt').hidden
     }""", timeout=5000)
     shot('hall')
     walk(-9232, -558.37)
