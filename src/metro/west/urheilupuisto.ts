@@ -200,16 +200,21 @@ export function westHall(ground:Ground,quality:'light'|'high'){
   slab(-9217.32,bottom,-547.5,-539.3,deck+4,white)
   wall(-9217.32,bottom,-547.5,deck,4,metal)
   wall(-9217.32,bottom,-539.3,deck,4,blue)
+  // The north bore converges on the passage at the skew platform end.
+  const north=-547.35
   for(const y of [deck,deck+4]){
     const p=(z:number):Point=>[edge(z),y,z]
-    art.quad([bottom,y,-547.5],p(-547.5),p(-534.5),[bottom,y,-534.5],y===deck?0xb7b6b5:white)
+    art.quad([bottom,y,-547.5],p(north),p(-534.5),[bottom,y,-534.5],y===deck?0xb7b6b5:white)
   }
-  for(const z of [-547.5,-534.5])wall(bottom,edge(z),z,deck,4,blue)
+  art.quad([bottom,deck,-547.5],[edge(north),deck,north],[edge(north),deck+4,north],[bottom,deck+4,-547.5],blue)
+  wall(bottom,edge(-534.5),-534.5,deck,4,blue)
   signs.hanging([-9175,-540.6],[-1,0],deck,4.1,['A B','','','↑'],'platform',4)
   signs.hanging([-9185,-536.9],[-1,0],deck,3.45,['A B','','','↑'],'platform',4)
   for(let i=0;i<22;i++){
     box(-9216+2*i,deck+.002,-544.5,1.97,.003,.085,0xdedbc8)
-    box(-9216+2*i,deck+.18,-547.43,.04,3.74,.026,metal)
+    const x=-9216+2*i
+    const z=x<bottom?-547.43:-547.48+(north+547.5)*(x-bottom)/(edge(north)-bottom)
+    box(x,deck+.18,z,.04,3.74,.026,metal)
   }
   for(let i=0;i<10;i++)box(-9215+i*4.4,deck+3.94,-543.6,.24,.05,4,white)
   const point=(x:number,h:number,d:number):Point=>[x,elevation(x)+h,axis(x)+d]
