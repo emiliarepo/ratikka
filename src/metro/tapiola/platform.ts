@@ -48,13 +48,14 @@ function liftEnd(faces:Batch,signs:Batch,island:ReturnType<typeof islandFinishes
     panel(a,b,3.254,10.72,white,.034)
     for(const y of [5.333,6.693,9.96])panel(a,b,y,y+.02,dark,.04)
   }
-  for(const z of ranges){
+  for(const [index,z] of ranges.entries()){
     for(let i=0;i<4;i++){
       const a=z-1.144+i*.572,b=a+.572
       panel(a,b,3.264,10.72,0x484848,.035,[.31,.45,.6,.47],island.shaftGlass)
-      panel(a,a+(i?.011:.045),3.264,10.72,dark,.056)
+      if(i||!index)panel(a,a+(i?.011:.045),3.264,10.72,dark,.056)
     }
-    panel(z+1.116,z+1.145,3.263,10.72,0x242529,.055)
+    const next=ranges[index+1]
+    panel(z+1.116,next===undefined?z+1.145:next-1.144+.045,3.263,10.72,0x242529,.055)
     for(const y of [3.28,5.78,6.76,9.11,9.81]){
       panel(z-1.143,z+1.143,y,y+.069,dark,.05)
       panel(z-1.143,z+1.143,y+.054,y+.073,steel,.052)
