@@ -10,6 +10,8 @@ Player report, pending reproduction. An entrance foundation sits so high above t
 - Trace the road from both banks. Check the mapped crossing, rendered span and continuous travel surface. Inspect bank geometry up close and across tile boundaries after detail loads and on a return visit.
 - Repeat these checks beyond Tapiola–Itäkeskus, including both eastern branches. Other stations are at risk but unconfirmed. Compare the packed terrain with station overrides and runtime detail levels before choosing a shared fix.
 
+### Other map and movement checks
+
 - **Keilaniemi street relief.** Run `python -m qa.street_relief CITY --centre -6465 -647` on both builds. The 3,632-tile city has six path candidates in 7,382 samples within 450 m. Path 1203631565 dips 54 cm below the lower of its two shoulders at (−6317.91, −1051.42). Path 620200501 rises 39 cm above both shoulders at (−6245.4, −860.7). The [audit](../qa/street_relief.py) compares ground four metres each way and reports excursions of at least 15 cm. It covers packed walking and traffic lines. Check other pavement separately. Verify steps, ramps and crossings before changing heights.
 
 - **Hakamäentie footways north of Ilmalantori.** The [Line 9 checks](line-9-review.md#line-9-leaves-beta) passed on the plaza and at both platforms. The [matin40 visual recheck](line-9-review.md#ilmalantori-visual-recheck-on-matin40) found two blocked footways and three wrong-level starts. Recheck the footways in both directions after the next bake. Inspect the missing intermediate railway and jagged slopes beside the lower road.
