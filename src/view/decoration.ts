@@ -7,7 +7,6 @@ import {group} from './mesh.js'
 import {streetScene} from './street.js'
 import {createFronts} from '../streetfront/index.js'
 import {createResidential} from '../residential/index.js'
-import {createGranite} from '../granite/index.js'
 import {createQuays} from '../quays/index.js'
 import {createNiemi} from '../niemi/index.js'
 import {createMeilahti} from '../meilahti/index.js'
@@ -36,7 +35,7 @@ interface TileDetail {
 export function decorate(city:DecorationCity,fronts:unknown){
   const excluded=city.replacements??replacements
   city.buildings.fronts=fronts
-  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(()=>!!city.mobile||city.quality===0,fronts),createGranite(),createQuays(),
+  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(()=>!!city.mobile||city.quality===0,fronts),createQuays(),
     createKivitalo(fronts,city.buildings.plaster,excluded)]
   city.customTile=(tile,l)=>{
     let base=streetScene(tile,l)

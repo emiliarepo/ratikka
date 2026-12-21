@@ -1,11 +1,14 @@
 import * as T from 'three'
 import {edgeGLSL} from '../edges/index.js'
 import {SIZE,bytes,type Tile} from '../core/spatial.js'
+import {facetHead,facetVertex,facets} from '../rock/facets.js'
+import {rockFragment,rockPaint,rockResolve,rockVertex} from '../rock/shader.js'
 
 type HeightField=Pick<Tile,'x'|'z'|'h'>
 type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']}
 type Bounds={cells?:readonly string[]; bounds:readonly [number,number,number,number]}
 type Horizon={step:number; h:string|Int16Array<ArrayBuffer>; ground:string|Uint8Array<ArrayBuffer>}
+type RockSkin={map:T.IUniform<T.DataTexture>;at:T.IUniform<T.Vector3>;facets?:boolean}
 type Uniforms=Record<string,T.IUniform<unknown>>
 type TerrainLevel=0|1|2
 type NearTileOptics=Readonly<{fragment:string;activeIn:(scene:T.Scene)=>boolean}>
@@ -15,7 +18,7 @@ type Patch={submerged?:boolean; sample:HeightField|null; col:number; row:number;
 // Material identities come from the compiler. These are colour swatches in sRGB,
 // not orthophotography. All procedural detail is in world metres across seams.
 const palette=[
-  0x818e70,0x768956,0x4d704a,0x6a854d,0x978c83,0xd4ba8a,0xb7b3aa,0x66696e,
+  0x818e70,0x768956,0x4d704a,0x6a854d,0x8e8983,0xd4ba8a,0xb7b3aa,0x66696e,
   0x995646,0xb8a790,0xbbafa4,0x998e85,0xc0b7ad,0x888684,0x957641,0x8c7661,
   0xb7aba0,0x8e837c,0xc8c3b9,0xa7a39a,0x786e62,0xa89176,0x807d79,
   0x92918e,0x808183,0x938f89
@@ -27,6 +30,8 @@ function arrayTexture(data:Uint8Array<ArrayBuffer>,w:number,h:number,format:T.Pi
   return map
 }
 const vertexHead=`varying vec3 worldPos;`
+const rockVaryings='varying vec3 rcFace,rcPattern;\nvarying float rcLoose;\n'
+const vertexGrain='uniform sampler2D grains;\n'
 const head=`
   varying vec3 worldPos;
   uniform sampler2D rcLand, grains, rcTint;
@@ -190,13 +195,7 @@ const fragment=`
       }
     }
   #endif
-  // Steep cliff faces never carry flat paving slabs or stretched turf; expose Helsinki granite.
-  if(id==6.||id==10.||id==19.||id==23.||id==0.||id==1.||id==3.){
-    vec3 gn=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
-    float ny=abs(gn.y);
-    if((id==6.&&ny<.84)||((id==10.||id==19.||id==23.)&&ny<.76)||((id==0.||id==1.||id==3.)&&ny<.72))id=4.;
-  }
-  vec2 p=worldPos.xz;
+${rockResolve}  vec2 p=worldPos.xz;
   float reach=distance(cameraPosition,worldPos);
   vec2 q=mat2(.998,.055,-.055,.998)*p;
   vec2 pixel=fwidth(q);
@@ -248,11 +247,6 @@ const fragment=`
     }
     albedo=mix(albedo,albedo*vec3(1.55,.88,.68),autumn);
     albedo=mix(albedo,vec3(.865,.89,.93)*(.87+patina*.23),snow);
-  }else if(id==4.){
-    vec2 r=mat2(.81,.586,-.586,.81)*p;
-    float band=grain(vec2(r.x*.52,r.y*3.1)+patina*.49);
-    albedo*=vec3(1.11,1.04,1.)*mix(.58,1.47,band)*wear;
-    albedo=mix(albedo,vec3(.79,.81,.84),snow*smoothstep(.22,.38,patina));
   }else{
     albedo*=mix(.83,1.16,stain)*wear;
     float a=1.;
@@ -306,7 +300,7 @@ const fragment=`
     float snowCover=(id==7.||id==13.||id==8.||id==24.||id==25.)?.12:.66;
     albedo=mix(albedo,vec3(.796,.839,.914),snow*cover*snowCover);
   }
-  // Diffuse, warm/dark flecks and lower contrast at long range.
+${rockPaint}  // Diffuse, warm/dark flecks and lower contrast at long range.
   if(!rcHigh)albedo*=mix(.77,1.17,grain(p*.135+patina*.3));
   vec3 reflected=reflect(normalize(worldPos-cameraPosition),vec3(0,1,0));
   float reflectivity=rain*(.16+moisture)*smoothstep(.28,.65,patina+speck*.24);
@@ -322,7 +316,7 @@ const fragment=`
   // Saturated shoreline band and a narrow, wet granite edge.
   float wet=1.-smoothstep(.21,.89,worldPos.y);
   #ifndef RC_EDGES
-    if(vegetation&&wet>.01){
+    if(vegetation&&wet>.01&&rockCover<.5){
       albedo=mix(albedo,swatch(4.)*(.82+.24*patina),wet*.72);
     }
   #endif
@@ -333,6 +327,8 @@ const fragment=`
     bool asphaltM=id==7.||id==8.||id==23.||id==24.;
     if(pond){
       rcRough=mix(.14,.8,snow);rcSpec=1.;
+    }else if(rockCover>.5){
+      rcRough=rcStone;rcSpec=.12;
     }else if(vegetation){
       rcRough=.95;rcSpec=0.;
     }else if(asphaltM){
@@ -346,12 +342,10 @@ const fragment=`
       rcSpec=.34*(1.-recess*.8);
     }else if(id==25.){
       rcRough=.52;rcSpec=.30;
-    }else if(id==4.){
-      rcRough=.64;rcSpec=.28;
     }else{
       rcRough=.86;rcSpec=.06;
     }
-    if(!vegetation&&!pond){
+    if((!vegetation||rockCover>.5)&&!pond){
       float puddle=rain*smoothstep(.26,.62,patina+speck*.22)*(1.-snow);
       float damp=max(puddle,wet*.85);
       rcRough=mix(rcRough,.09,damp);
@@ -387,32 +381,36 @@ const farFragment=`
   diffuseColor.rgb=outside>0.?perimeter():base*macro*(.78+grain(worldPos.xz*.08)*.36);
 `
 
-function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,extent:T.Vector2|null=null,cut='',tileOptics?:NearTileOptics,
+function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,extent:T.Vector2|null=null,cut='',tileOptics?:NearTileOptics,rock?:RockSkin,
   map=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)){
   const far=!!mask
-  const mat=new T.MeshLambertMaterial({side:T.FrontSide})
+  const mat=new T.MeshLambertMaterial(rock?.facets?{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}:{side:T.FrontSide})
   const origin=new T.Vector3(tile.x,tile.z,tile.factor)
-  const pixels=tile.edgePixels
+  const pixels=rock?.facets?undefined:tile.edgePixels
   const edgeMap=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
   const art=!far&&tileOptics, rcTileOptics={value:false}
   if(art)mat.onBeforeRender=(_renderer,scene)=>{rcTileOptics.value=art.activeIn(scene)}
-  mat.customProgramCacheKey=()=>(far?'horizon-4':edgeMap?'city-ground-edges-3':'city-ground-5')+cut+
+  mat.customProgramCacheKey=()=>(far?'horizon-4':edgeMap?'city-ground-edges-4':'city-ground-6')+(rock?.facets?'facets':'')+cut+
     (art?'\nrcTileOptics:'+art.fragment:'')
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared,{rcLand:{value:map},rcOrigin:{value:origin}})
     if(edgeMap)shader.uniforms.rcEdges={value:edgeMap}
     if(art)shader.uniforms.rcTileOptics=rcTileOptics
     if(far)Object.assign(shader.uniforms,{excluded:{value:mask},extent:{value:extent}})
-    shader.vertexShader=vertexHead+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldPos=position;')
-    shader.fragmentShader=head+(far?'uniform vec3 horizon; uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
+    if(rock)Object.assign(shader.uniforms,{rcRock:rock.map,rcRockAt:rock.at})
+    shader.vertexShader=(rock?.facets?'#define RC_FACETS\n':'')+vertexHead+'\n'+(far?'':rockVaryings+facetHead+(rock?.facets?vertexGrain+rockVertex:''))+
+      shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(far?'':facetVertex)+'worldPos=transformed;')
+    shader.fragmentShader=head+(far?'':rockFragment)+(far?'uniform vec3 horizon; uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
       (art?'uniform bool rcTileOptics;\n':'')+shader.fragmentShader.replace('#include <color_fragment>',
         cut+(art?'if(rcTileOptics){'+art.fragment+'}\n':'')+(far?farFragment:fragment))
-    if(!far)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+    if(!far)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      if(rcBent)normal=normalize((viewMatrix*vec4(rcNormal,0.)).xyz);`).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
       reflectedLight.directDiffuse*=1.+rcSunRim;
       if(rcHigh && rcSpec>.001){
         vec3 viewDir=normalize(cameraPosition-worldPos);
         vec3 surfN=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
         if(surfN.y<0.)surfN=-surfN;
+        if(rcBent)surfN=rcNormal;
         vec2 micro=(texture2D(grains,worldPos.xz*(41./256.)).gb-.5)*(.085*rcRough*nearBlend);
         if(rain>.05&&rcRough<.26&&nearBlend>.05){
           vec2 rip=rcRipple(worldPos.xz,t);
@@ -437,7 +435,7 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
         totalEmissiveRadiance+=sunlight*sunBright*litMask*spec*sheen*(.14+.26*fresnel);
         totalEmissiveRadiance+=skyRefl*fresnel*sheen*(.12+.16*(1.-night));
       }
-      if(snow>.2&&sunBright>.1&&nearBlend>.05){
+      if(snow>.2&&sunBright>.1&&nearBlend>.05&&rockCover<.5){
         float glint=smoothstep(.94,.995,rcHash(floor(worldPos.xz*9.)+floor(cameraPosition.xz*1.5)));
         totalEmissiveRadiance+=sunlight*sunBright*glint*snow*nearBlend*.45;
       }`)
@@ -448,7 +446,7 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
   }
   // The compiler maps live in custom uniforms, outside the standard
   // material texture slots. Also release them on a WebGL context reset.
-  mat.addEventListener('dispose',()=>{map.dispose();edgeMap?.dispose()})
+  if(!rock?.facets)mat.addEventListener('dispose',()=>{map.dispose();edgeMap?.dispose()})
   mat.userData.dispose=()=>mat.dispose()
   return mat
 }
@@ -547,7 +545,7 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
 }
 
 export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number)=>string,farCut:string|((x:number,z:number,size:number)=>string)='',
-  nearFragment?:(x:number,z:number,size:number)=>string){
+  nearFragment?:(x:number,z:number,size:number)=>string,rockTier:()=>number=()=>1){
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&new Set(meta.cells)
   const nx=(x1-x)/horizon.step,nz=(z1-z)/horizon.step
@@ -556,7 +554,10 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     const c=new T.Color(v)
     ints.set([Math.round(c.r*255),Math.round(c.g*255),Math.round(c.b*255),255],i*4)
   })
-  const shared={...weather.u,rcTint:{value:arrayTexture(ints,32,1,T.RGBAFormat)},autumn:{value:0},rcHigh:{value:false}}
+  const shared={...weather.u,rcTint:{value:arrayTexture(ints,32,1,T.RGBAFormat)},autumn:{value:0},rcHigh:{value:false},rcRockTier:{value:1}}
+  const skins=new WeakMap<T.Material,RockSkin&{ground:T.DataTexture}>()
+  // Tiles without rock share one empty texel.
+  const noRock:RockSkin={map:{value:arrayTexture(new Uint8Array(2),1,1,T.RGFormat)},at:{value:new T.Vector3()}}
   // Don't bind the optional reflection as a material input for ordinary terrain.
   const maskW=(x1-x)/SIZE,maskH=(z1-z)/SIZE
   const maskData=new Uint8Array(maskW*maskH)
@@ -571,7 +572,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     const cuts=typeof farCut==='string'?farCut:farCut(sample.x,sample.z,size)
     let material=materials.get(cuts)
     if(!material){
-      material=surface(shared,data,mask,new T.Vector2(x1-x,z1-z),cuts,undefined,horizonMap)
+      material=surface(shared,data,mask,new T.Vector2(x1-x,z1-z),cuts,undefined,undefined,horizonMap)
       materials.set(cuts,material)
     }
     return material
@@ -660,11 +661,27 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     }
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'>,level:TerrainLevel,retained?:TerrainMesh['material'],tileOptics?:NearTileOptics){
+  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'> & Partial<Pick<Tile,'bedrock'>>,level:TerrainLevel,retained?:TerrainMesh['material'],tileOptics?:NearTileOptics){
     const opening=cut?.(tile.x,tile.z,SIZE)
     // A fragment-only finish on an existing shaft must not force a new
     // mesh LOD or alter any shared Ground heights around it.
-    const material=retained??surface(shared,tile,null,null,(opening??'')+(nearFragment?.(tile.x,tile.z,SIZE)??''),tileOptics)
+    const bed=tile.bedrock
+    const cuts=(opening??'')+(nearFragment?.(tile.x,tile.z,SIZE)??'')
+    let material=retained
+    if(!material){
+      const ground=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)
+      let skin=noRock
+      if(bed){
+        const map=arrayTexture(bed.map,193,193,T.RGFormat)
+        map.minFilter=map.magFilter=T.LinearFilter
+        skin={map:{value:map},at:{value:new T.Vector3(tile.x,tile.z,1)}}
+      }
+      material=surface(shared,tile,null,null,cuts,tileOptics,skin,ground)
+      if(bed){
+        skins.set(material,{...skin,ground})
+        material.addEventListener('dispose',()=>skin.map.value.dispose())
+      }
+    }
     // Coarser triangles can cross the track beyond the retaining wall.
     if(opening||tile.fineTerrain)level=0
     const nearStep=[1,2,4][level]
@@ -681,8 +698,18 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     const field=new T.Mesh(geometry(tile,nearStep,span,span,false,0,0,boundary,step),material)
     field.receiveShadow=true
     field.name='maa '+tile.key
+    // Broken faces and boulders near the camera, in the ground's own finish.
+    const tier=shared.rcRockTier.value=rockTier(),own=skins.get(material)
+    let relief:TerrainMesh|null=null
+    if(bed&&own&&level<2&&(tier>0||bed.boulders.length)){
+      const finish=surface(shared,tile,null,null,cuts,undefined,{...own,facets:true},own.ground)
+      relief=facets(tile,bed,level===0&&tier>0,[4,4,7,10][tier],finish,field.geometry.boundingSphere)
+      if(relief)field.add(relief)
+      else finish.dispose()
+    }
     field.userData.dispose=(keepMaterial?:boolean)=>{
       field.geometry.dispose()
+      if(relief){relief.geometry.dispose();relief.material.dispose()}
       if(!keepMaterial)material.userData.dispose()
     }
     return field
