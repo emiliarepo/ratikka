@@ -660,19 +660,15 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     }
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'>,level:TerrainLevel,mobile?:boolean,retained?:TerrainMesh['material'],tileOptics?:NearTileOptics){
+  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'>,level:TerrainLevel,retained?:TerrainMesh['material'],tileOptics?:NearTileOptics){
     const opening=cut?.(tile.x,tile.z,SIZE)
     // A fragment-only finish on an existing shaft must not force a new
     // mesh LOD or alter any shared Ground heights around it.
     const material=retained??surface(shared,tile,null,null,(opening??'')+(nearFragment?.(tile.x,tile.z,SIZE)??''),tileOptics)
     // Coarser triangles can cross the track beyond the retaining wall.
     if(opening||tile.fineTerrain)level=0
-    // Stream the 1 m grid in 96 m patches on desktop. Mobile also
-    // splits the 2 m grid to defer uploads. Omit the device flag for a
-    // whole tile in shader warmup and offline geometry checks.
     const nearStep=[1,2,4][level]
-    const parts=1
-    const span=SIZE/nearStep/parts
+    const span=SIZE/nearStep
     const i=tile.x/SIZE,k=tile.z/SIZE
     // Keep interior shorelines at the surveyed edge. Outside the survey
     // spread the height difference over a short strip rather than a cliff.
@@ -682,19 +678,11 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     }
     const boundary=[reach(tile.z===z,i,k-1),reach(tile.x+SIZE===x1,i+1,k),
       reach(tile.z+SIZE===z1,i,k+1),reach(tile.x===x,i-1,k)]
-    function patch(col:number,row:number){
-      const mesh=new T.Mesh(geometry(tile,nearStep,span,span,false,col,row,boundary,step),material)
-      mesh.receiveShadow=true
-      return mesh
-    }
-    const field=parts===1?patch(0,0):Object.assign(new T.Group(),{material})
-    if(field instanceof T.Group){
-      for(let j=0;j<parts;j++)for(let i=0;i<parts;i++)field.add(patch(i*span,j*span))
-    }
+    const field=new T.Mesh(geometry(tile,nearStep,span,span,false,0,0,boundary,step),material)
+    field.receiveShadow=true
     field.name='maa '+tile.key
     field.userData.dispose=(keepMaterial?:boolean)=>{
-      if(field instanceof T.Mesh)field.geometry.dispose()
-      else for(const child of field.children)if(child instanceof T.Mesh)child.geometry.dispose()
+      field.geometry.dispose()
       if(!keepMaterial)material.userData.dispose()
     }
     return field

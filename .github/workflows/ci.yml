@@ -50,20 +50,9 @@ jobs:
           node --input-type=module - <<'JS'
           import fs from 'node:fs'
           import {spawnSync} from 'node:child_process'
-          // Tests that depend on local city/fixture builds or pre-existing local assets
-          const SKIP = new Set([
-            'contact-network.test.mjs',
-            'halli-geometry.test.mjs',
-            'hetki.test.mjs',
-            'ikkuna.test.mjs',
-            'ilma.test.mjs',
-            'matkustajat.test.mjs',
-            'mesh.test.mjs',
-            'skyline-residency.test.mjs',
-          ])
+          // Tests that read a built city or local fixtures run outside CI.
           const files = fs.readdirSync('tests').filter(f => f.endsWith('.test.mjs')).sort()
           const pure = files.filter(f => {
-            if (SKIP.has(f)) return false
             const src = fs.readFileSync('tests/' + f, 'utf8')
             return !/web\/city|city\.json|\/city\/|\.local\/|data\/|web\/vendor/.test(src)
           })
