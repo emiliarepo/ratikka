@@ -16,7 +16,7 @@ type Pair=[number,number]
 export const finnooLevels:Readonly<Record<'A'|'B'|'C',number>>={A:9.7,B:3.4,C:2.04}
 export const meritieRise=34.5
 
-function axis([x,z]:Pair,a:number,b:number){
+export function axis([x,z]:Pair,a:number,b:number){
   const length=Math.hypot(a,b),dx=a/length,dz=b/length
   const world=(u:number,y:number,v:number):Point=>[x+dx*u-dz*v,y,z+dz*u+dx*v]
   const local=(X:number,Z:number):Pair=>[(X-x)*dx+(Z-z)*dz,(Z-z)*dx-(X-x)*dz]
@@ -37,7 +37,7 @@ export function meritiePlan(west:West){
   const {high:V,levels:{A,B}}=west
   const paths={
     A:[hall.world(29.25,A,8.82),hall.world(36,A,8.82),hall.world(36,A,14.95),hall.world(50,A,14.95)],
-    B:[hall.world(0,B,0),hall.world(0,B,-3.09),hall.world(-.3,B,-9.6)],
+    B:[hall.world(0,B,0),hall.world(0,B,-3.09),hall.world(0,B,-4.6)],
   }
   // Länsimetro quotes a frame length of about 78 m. The comb-to-comb
   // horizontal span follows the mapped traces, independently of the frame.
@@ -65,8 +65,8 @@ export function meritiePlan(west:West){
   const rail:Pair[]=[[29.25,5.42],[37.9,5.42],[38.18,8.83],[37.93,9.89],[38.07,11.29],[39.2,12.14],
     [41,12.18],[43,12.18],[47.83,12.19],[49.29,11.99],[49.73,11.29],[49.86,10.16]]
   const approaches:HallFloor[]=[
-    {y:B,open:[0],plan:[[-2.4,0],[2.4,0],[29.25,0],[29.25,17.19],[51,17.19],
-      [51,-5],[6,-5],[6,-10.35],[-6,-10.35],[-6,0]]},
+    {y:B,open:[0,3,4,5,6],plan:[[-2.4,0],[2.4,0],[29.25,0],[29.25,17.19],[51,17.19],
+      [51,-5],[-6,-5],[-6,0]]},
     {y:A,open:[0,8],plan:[[29.25,11.22],[29.25,6.42],
       ...rail,[51,10.16],[51,17.19],[29.25,17.19]]},
   ]
@@ -85,7 +85,7 @@ export function meritiePlan(west:West){
   flight(47.6,6.58,0,-.3,2*count)
   const piers:Pair[]=[[30.1,6.3],[30.1,16.3],[37,6.3],[37,16.3],[44,13.3],[44,16.3],
     [50.4,11.4],[50.4,16.3]]
-  const mast:Pair=[44.7,10]
+  const mast:Pair=[44.7,10],pylon:Pair=[7.6,-3.9]
   const racks=Array.from({length:9},(_,i)=>8+i*1.1)
   const posts:Point[]=[[34.25,A,5.7],[34.25,A,11.94],[-5.4,B,-1.6],[5.4,B,-1.6]]
   function glass(u:number,v:number,y:number){
@@ -96,7 +96,7 @@ export function meritiePlan(west:West){
   function plaza(u:number,v:number,y:number){
     if(glass(u,v,y))return
     if(Math.abs(y-B)<.21){
-      if(Math.hypot(u-mast[0],v-mast[1])<.52)return
+      if(Math.hypot(u-mast[0],v-mast[1])<.52||Math.hypot(u-pylon[0],v-pylon[1])<.34)return
       if(Math.abs(v+1)<.76&&racks.some(x=>Math.abs(u-x)<.29))return
       if(piers.some(([x,z])=>Math.abs(u-x)<.6&&Math.abs(v-z)<.6))return
     }
@@ -120,11 +120,15 @@ export function meritiePlan(west:West){
       return deck.y
     }
   }
+  /** Level ground at B runs out to the street. The building and its fittings do not. */
+  function leavesPlaza([u,v]:Pair,y:number){
+    return Math.abs(y-B)<.21&&!(v> -.26&&u<29.5)&&!(u>= -6&&u<=51&&v> -5&&v<=17.19)
+  }
   const flights=[
     {axis:long,start:0,run,low:V,rise:B-V,lanes:[-1.8,0,1.8]},
     {axis:hall,start:foot,run:head-foot,low:B,rise:A-B,lanes:[centre-.9,centre+.9]},
   ]
-  return {long,hall,paths,V,B,A,run,foot,head,centre,lift,cars,depth,shaft,passage,lower,upper,approaches,rail,stair,piers,mast,racks,posts,glass,plaza,flights}
+  return {long,hall,paths,V,B,A,run,foot,head,centre,lift,cars,depth,shaft,passage,lower,upper,approaches,rail,stair,piers,mast,pylon,racks,leavesPlaza,posts,glass,plaza,flights}
 }
 export type Meritie=ReturnType<typeof meritiePlan>
 
@@ -184,7 +188,7 @@ export function createMeritie(group:Group,west:West,quality:'light'|'high'){
 
 // Both doors share the existing hall, lift state and disposal owner.
 export function meritiePortals(scene:ReturnType<typeof createFinnooWest>,surfaceKey:string):StreetPortal[]{
-  const {group,contact,update,dispose,meritie:{hall,paths,plaza,glass}}=scene
+  const {group,contact,update,dispose,meritie:{hall,paths,plaza,glass,leavesPlaza}}=scene
   const {dx,dz}=hall
   const shared={
     station:'2000107',streetName:'Meritie 10',roomName:'Finnoo · Meritie',surfaceKey,
@@ -199,7 +203,8 @@ export function meritiePortals(scene:ReturnType<typeof createFinnooWest>,surface
       const [u,v]=hall.local(x,z)
       const floor=plaza(u,v,from[1])
       if(floor!==undefined)return floor
-      if(glass(u,v,from[1])||plaza(...hall.local(from[0],from[2]),from[1])!==undefined)return false
+      if(glass(u,v,from[1]))return false
+      if(plaza(...hall.local(from[0],from[2]),from[1])!==undefined&&!leavesPlaza([u,v],from[1]))return false
     },
   }
   return [
