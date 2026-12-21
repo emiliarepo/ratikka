@@ -1,3 +1,4 @@
+import {surroundingsShader} from '../surroundings/index.js'
 import {exposedBase,uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from '../solid/openings.js'
 import {frontRows,occupiedBays,type BayPlane,type FrontRow} from '../solid/fronts.js'
 import {alignSashes,sashFlag} from '../kivitalo/survey.js'
@@ -429,6 +430,11 @@ const head=vary+openingShader+`
     vec3 reflected=mix(vec3(.045,.078,.092),mix(skyMid,skyTop,.27),skyFade);
     float specAA=1.-smoothstep(.05,.36,dd.x+dd.y);
     float specExp=mix(18.,56.,specAA);
+    #ifdef STREET_MIRROR
+      // Old panes sit a little out of true, so each shows its own slice.
+      vec3 lean=(vec3(hash(cell+seed+71.),hash(cell+seed+83.),hash(cell+seed+97.))-.5)*.03;
+      if(inner*pane*(1.-fade)>.01)reflected=streetSeen(vSurface+n*.2,normalize(refl+lean));
+    #endif
     reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),specExp)*sunBright*mix(.38,.92,specAA);
     reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),150.)*sunBright*.95*specAA;
     float fres=.25+.63*pow(1.-max(.0,dot(n,v)),3.);
@@ -548,7 +554,8 @@ const finish=`
 
 function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'helsinki-facade-8'
+  mat.userData.panes=true
+  mat.customProgramCacheKey=()=> 'helsinki-facade-9'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
     shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -560,7 +567,7 @@ function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
       vOffset=int(abs(houseInfo.w))/4;
       vType.w=sign(houseInfo.w)*mod(abs(houseInfo.w),4.);
     `)
-    shader.fragmentShader=alignSashes(head)+shader.fragmentShader.replace('#include <color_fragment>',finish)
+    shader.fragmentShader=surroundingsShader+alignSashes(head)+shader.fragmentShader.replace('#include <color_fragment>',finish)
   }
   return mat
 }
