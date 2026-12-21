@@ -5,8 +5,9 @@ import {registerFacts} from './typology.js'
 import {finite,record} from '../core/rc.js'
 import type {Building,Tile} from '../core/spatial.js'
 import {dress,neighbours,outlines,skylineRows,type Extrusion} from './dress.js'
+import {ringArea} from '../solid/outline.js'
 import {frame,clearance,type Instance} from './place.js'
-import {decorateBlock} from './block.js'
+import {decorateBlock,decorateHall} from './block.js'
 import {ordinary} from '../view/buildings.js'
 
 type Area='meri'|'sompa'|'nihti'|'kruunu'
@@ -19,6 +20,9 @@ const SUPPORTED_KINDS:ReadonlySet<string>=new Set<ResidenceKind>([
 const plain=(b:Building):b is Building & Extrusion=>
   b.mesh===false&&typeof b.kind==='string'&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&
   (b.register===undefined||registerFacts(b.register))
+
+// Shops, schools and halls lack storeys or a year in the packed city.
+const large=(b:Building)=>b.kind!=='timber'&&ringArea(b.rings[0]?.[0]??[])>330
 
 function house(value:Building):value is House {
   const {kind,seed,base,top,mesh,floors,year,rings}=value
@@ -274,13 +278,15 @@ export function createResidential(economy:()=>boolean=()=>false,fronts?:unknown)
       // Copings and belt courses follow the flat cap, not a pitched one.
       let styled:ReturnType<typeof dress<Building & Extrusion>>
       // The close shell dresses the same buildings.
-      if(plain(b)&&(known||b.kind==='modern'||Number(b.floors)>2)&&ordinary(b)&&!b.landmark&&!b.sompa&&!b.renderTri&&!(record(fronts)&&fronts[b.id])){
+      if(plain(b)&&(known||b.kind==='modern'||Number(b.floors)>2||large(b))&&ordinary(b)&&!b.landmark&&!b.sompa&&!b.renderTri&&!(record(fronts)&&fronts[b.id])){
         near??=neighbours(tile.buildings.map(({id,rings})=>({id,ring:rings[0][0]})),tile.x+96,tile.z+96)
         shape??=outlines(skylineRows(tile.buildings),tile.x+96,tile.z+96)
         styled=dress(b,tile.x+96,tile.z+96,shape(b.id),near(b.id))
       }
       if(styled?.finish.type==='block'&&!area){
         if(!economy())decorateBlock(styled.finish,tile,level===0,solids,panes,!!styled.roof)
+      }else if(styled&&!area&&['shop','hall','pavilion'].includes(styled.finish.type??'')){
+        if(!economy())decorateHall(styled.finish,tile,level===0,solids,!!styled.roof)
       }else if(!known||styled?.roof)continue
       else if(area){
         decorate(b,tile,level===0,solids,panes,area)
