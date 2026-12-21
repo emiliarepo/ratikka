@@ -1,7 +1,7 @@
 import {Group} from 'three'
 import {branchClearance} from './mellunmaki/clearance.js'
 import {footprint} from './access/footprint.js'
-import type {StreetPortal} from './access/street-portal.js'
+import {stationInterior,type StreetPortal} from './access/street-portal.js'
 import type {Point} from './stations/frame.js'
 import type {MetroData,MetroDirection} from './data.js'
 import {createMellunmakiStations,createMellunmakiStructures} from './mellunmaki/index.js'
@@ -11,7 +11,7 @@ import {room} from './vuosaari/room.js'
 import {branchTracks} from './vuosaari/scene.js'
 
 export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{surroundings?:Surroundings},
-                              joined:MetroDirection[],base:MetroDirection[]){
+                              joined:MetroDirection[],base:MetroDirection[],defer=false){
   const group=new Group()
   const directions=joined.map(d=>{
     const count=base[d.id].corridorSections!.length
@@ -19,12 +19,16 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
   })
   branchTracks(directions,group,name==='vuosaari')
   if(name==='mellunmaki'){
-    const stations=createMellunmakiStations(branch.stations,'15-0',directions)
+    const stations=createMellunmakiStations(branch.stations,'15-0',directions,defer)
     group.add(createMellunmakiStructures(directions).group)
     return {group,doors:stations.doors,walks:stations.walks,obstacles:stations.obstacles,update:stations.update}
   }
   const {layouts,mapped,obstacles}=vuosaariWalks(branch.stations.slice(1))
-  const rooms=layouts.map(room)
+  const rooms=layouts.map(layout=>{
+    const r=stationInterior(layout.world([layout.length/2,0,0]),defer,group=>room(layout,group))
+    r.group.name=layout.station.fi
+    return r
+  })
   const doors:StreetPortal[]=[]
   for(const [i,r] of rooms.entries()){
     if(branch.surroundings){group.add(r.group);continue}
@@ -53,12 +57,12 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
       const point=world([d.x,d.y-base,d.y<base?d.z-2.6:d.z])
       const streetStart=world([d.x+(d.side?0:d.out*2.7),d.y-base,d.z+(d.side?d.out*(d.y<base?5.3:2.7):0)])
       const outward=Math.atan2(streetStart[0]-point[0],point[2]-streetStart[2])
-      doors.push({station:station.id,label:d.label,entrance:d.id,surfaceKey:'15-0',roomName:station.fi,group:r.group,
+      doors.push({station:station.id,label:d.label,entrance:d.id,surfaceKey:'15-0',roomName:station.fi,group:r.group,residency:r.residency,
         threshold:{point,outward,halfWidth:1.45},streetStart,streetStartBearing:outward+Math.PI,
-        ...walk,streetMove,streetSurface,terrainCut,update:r.update,dispose(){r.group.removeFromParent()}})
+        ...walk,streetMove,streetSurface,terrainCut,update:r.update,dispose:r.dispose})
     }
   }
   if(branch.surroundings)group.add(groundMesh(branch.surroundings))
   else doors[0].nearTerrainFragment=branchClearance(directions,'vuosaari').nearTerrainFragment
-  return {group,doors,walks:mapped,obstacles,update(){for(const r of rooms)r.update()}}
+  return {group,doors,walks:mapped,obstacles,update(){for(const r of rooms)r.update(0)}}
 }

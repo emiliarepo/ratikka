@@ -205,3 +205,46 @@ test('covered approaches cut rendered faces and retain packed city contact',{
   }
   rooms.dispose()
 })
+
+test('Eviction preserves the moving lift and a cold walking checkpoint',{skip:!existsSync(path)},()=>{
+  const data:MetroData=JSON.parse(readFileSync(path,'utf8'))
+  const rooms=createMellunmakiStations(data.stations,'15-0',data.directions,true)
+  const registry=new StreetPortals(rooms.doors,new Set(rooms.walks.keys()),new Set(['15-0']))
+  const station=data.stations[1],plan=stationPlan(station),bank=plan.banks[0]
+  const door=registry.componentsAt(station.id)[0]
+  const away={x:0,z:0},at={x:door.threshold.point[0],z:door.threshold.point[2]}
+  const service=metroService(data)
+  const j=new MetroJourney(service,rooms.obstacles,undefined,rooms.walks)
+  j.start({mode:'walk',index:1,direction:0,time:28800,entrance:door.entrance})
+  const [cx,,cz]=plan.world([plan.length/2,0,0])
+  const between={x:cx+500,z:cz}
+  registry.updateInteriors(between,j.clock)
+  assert.equal(door.group.children.length,0)
+  registry.updateInteriors(at,j.clock)
+  assert.ok(door.group.children.length)
+  const first=door.group.children[0]
+  registry.updateInteriors(between,j.clock)
+  assert.equal(door.group.children[0],first)
+  const save=j.save()
+  assert.ok(save)
+  const [x,y,z]=plan.world([bank.lift,0,-1.35])
+  Object.assign(j.person,{x,y,z})
+  assert.ok(j.lift(true)?.handled)
+  j.advance(1/15,{})
+  registry.updateInteriors(away,j.clock)
+  assert.equal(door.group.children.length,0)
+  assert.equal(j.save(),null)
+  for(let i=0;i<90;i++)j.advance(1/15,{})
+  assert.ok(Math.abs(j.person.y-y-bank.h)<.001)
+  registry.updateInteriors(at,j.clock)
+  assert.equal(door.contact.floor([x,j.person.y,z],x,z),j.person.y)
+  assert.equal(j.save(),null)
+  registry.updateInteriors(away,j.clock)
+  const resumed=new MetroJourney(service,rooms.obstacles,undefined,rooms.walks)
+  assert.ok(resumed.restore(save))
+  assert.deepEqual(resumed.person,save.person)
+  assert.equal(door.group.children.length,0)
+  registry.updateInteriors(resumed.person,resumed.clock)
+  assert.ok(door.group.children.length)
+  rooms.dispose()
+})

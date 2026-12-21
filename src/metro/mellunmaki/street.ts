@@ -12,7 +12,7 @@ const stationShells=new Map([
 ])
 
 export function stationDoors(plan:Plan,group:Group,walk:MappedStationWalk,surfaceKey:string,
-  update:(clock:number)=>void,dispose:()=>void):StreetPortal[]{
+  update:(clock:number)=>void,dispose:()=>void,residency?:StreetPortal['residency']):StreetPortal[]{
   const {world,local,station,banks,oy}=plan
   const doors=banks.flatMap(b=>b.doors)
   function streetMove(from:Point,x:number,z:number){
@@ -54,6 +54,6 @@ export function stationDoors(plan:Plan,group:Group,walk:MappedStationWalk,surfac
       replaces:stationShells.get(station.id),
       threshold:{point,outward,halfWidth:1.55},streetStart,streetStartBearing:Math.atan2(point[0]-streetStart[0],streetStart[2]-point[2]),
       contact:walk.contact,contains:walk.contains,blocksNativePlatformAt:walk.blocksNativePlatformAt,
-      streetMove,streetSurface,terrainCut,update,dispose}
+      streetMove,streetSurface,terrainCut,update,dispose,residency}
   })
 }

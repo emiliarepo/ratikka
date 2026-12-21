@@ -7,10 +7,10 @@ export const kalaAdditionalDoors:readonly NativeStreetDoor[]=kalaExtensions.map(
 }))
 export const kalaStreetGroup:NativeStreetFactoryGroup={
   name:'kalasatama-redi',entrances:[kalaNorthA,kalaSouthA,...kalaExtensions.map(d=>d.entrance)],
-  build(quality,stations){
+  build(quality,stations,artwork){
     const station=stations.find(s=>s.id===kalaStreetStation)
     if(!station)throw Error('Missing Kalasatama side platforms')
-    const {doors,extra}=createKalasatamaStreetA(quality,station,true,true,true)
+    const {doors,extra}=createKalasatamaStreetA(quality,station,true,true,true,artwork.deferInteriors)
     return [...doors,...extra]
   },
 }

@@ -7,13 +7,21 @@ import {stationPlan,crossingHeight,myllypuro,kontula,mellunmaki,type Plan,type B
 import {stationDoors} from './street.js'
 import type {MetroDirection} from '../data.js'
 import {branchClearance} from './clearance.js'
+import {stationInterior} from '../access/street-portal.js'
 import {stationWalk} from './walk.js'
 
 const steel=0x505963,aluminium=0xc6cbca,white=0xfffbea,red=0xe63c26,glass=0x699eae
 
-function build(plan:Plan,group:Group,obstacles:Obstacle[]){
+function supports({length,banks}:Plan){
+  const positions:number[]=[]
+  for(let x=2;x<length;x+=4){
+    if(!banks.some(b=>Math.abs(x-b.lift)<3||Math.abs(x-b.x)<b.run+1))positions.push(x)
+  }
+  return positions
+}
+
+function build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts'],columns:number[]){
   const {world,length,half,banks,station}=plan
-  const {walk,lifts}=stationWalk(plan)
   const solid=new Batch(world),windows=new Batch(world),box=solid.box.bind(solid)
   const signs=signPanels<string>((c,text,h)=>{
     c.fillStyle=text.startsWith('↑')?'#17232f':'#df381e'
@@ -77,15 +85,10 @@ function build(plan:Plan,group:Group,obstacles:Obstacle[]){
       for(const inset of [-1.25,0,1.25])box(length/2,roof-.34,z+inset,length,.12,.08,steel)
     }
   }
-  for(let x=2;x<length;x+=4){
-    if(banks.some(b=>Math.abs(x-b.lift)<3||Math.abs(x-b.x)<b.run+1))continue
+  for(const x of columns){
     box(x,roof-.45,0,.14,.23,half*2+7.5,steel)
     if(x%12!==2)continue
     box(x,0,0,.24,roof-.38,.24,steel)
-    for(const u of [-.9,0,.9]){
-      const [wx,,wz]=world([x+u,0,0])
-      obstacles.push({stationId:station.id,x:wx,z:wz,radius:.49})
-    }
     for(const side of [-1,1]){
       box(x,.42,side*.35,2.6,.12,.43,0xc89657)
       box(x,.5,side*.13,2.6,.44,.07,0xc89657)
@@ -254,7 +257,7 @@ function build(plan:Plan,group:Group,obstacles:Obstacle[]){
   })
   const clean=[solid.finish(group),windows.finish(group,.32),signs.finish(group,world)]
   let disposed=false
-  return {walk,update(clock:number){for(const car of cars)car.update(clock)},dispose(){
+  return {update(clock:number){for(const car of cars)car.update(clock)},dispose(){
     if(disposed)return
     disposed=true
     for(const fn of clean)fn()
@@ -262,15 +265,19 @@ function build(plan:Plan,group:Group,obstacles:Obstacle[]){
   }}
 }
 
-export function createMellunmakiStations(stations:readonly Station[],surfaceKey='15-0',directions?:readonly MetroDirection[]){
+export function createMellunmakiStations(stations:readonly Station[],surfaceKey='15-0',directions?:readonly MetroDirection[],defer=false){
   const group=new Group(),walks=new Map<string,MappedStationWalk>(),obstacles:Obstacle[]=[]
   const rooms=stations.filter(s=>[myllypuro,kontula,mellunmaki].includes(s.id)).map(station=>{
-    const plan=stationPlan(station),part=new Group()
-    part.name=station.fi
-    group.add(part)
-    const room=build(plan,part,obstacles)
-    walks.set(station.id,room.walk)
-    const doors=stationDoors(plan,part,room.walk,surfaceKey,room.update,room.dispose)
+    const plan=stationPlan(station),columns=supports(plan),{walk,lifts}=stationWalk(plan)
+    for(const x of columns)if(x%12===2)for(const u of [-.9,0,.9]){
+      const [wx,,wz]=plan.world([x+u,0,0])
+      obstacles.push({stationId:station.id,x:wx,z:wz,radius:.49})
+    }
+    const room=stationInterior(plan.world([plan.length/2,0,0]),defer,g=>build(plan,g,lifts,columns))
+    room.group.name=station.fi
+    group.add(room.group)
+    walks.set(station.id,walk)
+    const doors=stationDoors(plan,room.group,walk,surfaceKey,room.update,room.dispose,room.residency)
     if(station.id===myllypuro&&directions)Object.assign(doors[0],branchClearance(directions))
     return {...room,doors}
   })

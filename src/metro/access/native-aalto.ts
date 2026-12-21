@@ -13,7 +13,7 @@ import {connectorDoors} from '../aalto/connector.js'
 import {liftBank,nativeBank,tietotieLobby} from '../aalto/native-lifts.js'
 import {createAaltoPassage,hallDeparture,landingCuts,nativeEnvelope,nativePoint,readerRails} from '../aalto/passage.js'
 import {passage,type PassageLayout} from '../passage/layout.js'
-import {joinStationContact,type StreetPortal} from './street-portal.js'
+import {stationInterior,joinStationContact,type StreetPortal} from './street-portal.js'
 import {passage as floorSpan,inPassage,passageCarry,passageFloor,passageEscalators,type Plan} from './passage.js'
 import type {StationContact} from './walk-surface.js'
 import type {NativeStreetDoor} from './native-activation.js'
@@ -48,22 +48,26 @@ function path(route:PassageLayout,end:number,width:(s:number)=>{neg:number;pos:n
   })
 }
 
-function component(route:PassageLayout,quality:'light'|'high'){
+function component(route:PassageLayout,quality:'light'|'high',defer=false){
   const plan=route.aalto!,a=plan.door==='A'
   const south=a?fitAaltoSouthPassage(route):undefined
   const opening=south&&aaltoSouthWallOpening(route,south)
   const group=new Group(),site=new Group(),door=a?aaltoAThreshold:aaltoBThreshold
   site.position.set(...door.point);site.rotation.y=-door.outward
   group.add(site)
-  const art=typeof document==='undefined'?[]:[
-    aaltoPortal(site,undefined,a,quality==='high',a,!a),
-    createAaltoPassage(route,plan,quality,true,opening,true),
-    ...(south?[drawAaltoSouthBranch(route,south)]:[])]
-  for(const item of art)if('group' in item)group.add(item.group)
+  const portal=typeof document==='undefined'?undefined:aaltoPortal(site,undefined,a,quality==='high',a,!a)
   const banks=plan.flights.map(f=>nativeBank(route,plan,f))
   banks.forEach(o=>group.add(o.group))
   const cars=banks.flatMap(b=>b.cars)
-  const escalators=passageEscalators(group,banks.map(b=>b.bank),quality)
+  const interior=stationInterior(door.point,defer,host=>{
+    const passage=typeof document==='undefined'?undefined:createAaltoPassage(route,plan,quality,true,opening,true)
+    const branch=passage&&south?drawAaltoSouthBranch(route,south):undefined
+    if(passage)host.add(passage.group)
+    if(branch)host.add(branch.group)
+    const escalators=passageEscalators(host,banks.map(b=>b.bank),quality)
+    return {update:escalators.update,dispose(){escalators.dispose();passage?.dispose();branch?.dispose()}}
+  })
+  group.add(interior.group)
   const flats=path(route,route.length,s=>nativeEnvelope(route,plan,s),[...route.breaks,...plan.halls,...landingCuts(plan)])
   if(south)flats.push(...path(south.route,south.arc.length-1.08,s=>({neg:south.drawWidth(s),pos:south.drawWidth(s)}),[]))
   const barriers=[...route.hall!.obstacles]
@@ -101,19 +105,19 @@ function component(route:PassageLayout,quality:'light'|'high'){
   const mainCut=a?(x?:number,z?:number,size?:number)=>aaltoATerrainCut(x,z,size)+skylightCut(x,z,size)+southCut!(x,z,size):aaltoBTerrainCut(route)
   const terrainCut=(x?:number,z?:number,size?:number)=>mainCut(x,z,size)+(banks[0].terrain?.(x,z,size)??'')
   const water=(a?aaltoAWaterCut(route):aaltoBWaterCut(route))+banks.map(b=>b.water?.()??'').join('')+cars.map(c=>'water' in c?c.water():'').join('')
-  return {group,contact,fitTile,blocksNativePlatformAt:screen,departureScreens:[hallDeparture(route)],terrainCut,seaCut:()=>water,pavementApron:.75,
+  return {group,residency:interior.residency,contact,fitTile,blocksNativePlatformAt:screen,departureScreens:[hallDeparture(route)],terrainCut,seaCut:()=>water,pavementApron:.75,
     contains:(p:Point)=>cars.some(c=>c.contains(p))||floor(p,p[0],p[2])!==undefined,
-    update(clock:number){escalators.update(clock);cars.forEach(c=>c.update())},
-    dispose(){group.removeFromParent();banks.forEach(b=>b.dispose());escalators.dispose();if(roof)roof();art.forEach(d=>d.dispose());group.clear()}}
+    update(clock:number){interior.update(clock);cars.forEach(c=>c.update())},
+    dispose(){group.removeFromParent();banks.forEach(b=>b.dispose());interior.dispose();if(roof)roof();portal?.dispose();group.clear()}}
 }
 
 export const aaltoFactory:NativeStreetFactoryGroup={
   name:'aalto-university',entrances:aaltoDoors.map(d=>d.entrance),
-  build(quality,stations){
+  build(quality,stations,artwork){
     const station=stations.find(s=>s.id===AALTO)
     if(!station||!aaltoAFits(stations))throw Error('Missing reviewed Aalto deck')
     const make=({entrance,threshold:{point:[x,y,z],outward}}:NativeStreetDoor)=>
-      component(passage(station,{entrance,x,y,z,bearing:outward},0),quality)
+      component(passage(station,{entrance,x,y,z,bearing:outward},0),quality,artwork.deferInteriors)
     const campus=make(aaltoDoors[0]),tietotie=make(aaltoDoors[2])
     return aaltoDoors.map((door,i):StreetPortal=>{
       const {x,z,bearing}=[aaltoAPavement,aaltoSouthPaving,aaltoBPavement][i]
