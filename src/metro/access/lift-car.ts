@@ -21,7 +21,7 @@ export function glazedLeaf(group:Group,world:(p:Point)=>Point,side:number,width:
 
 type CarSpec={cx:number;cz:number;depth:number;width:number;door:number;levels:readonly[number,number];
   upperSide:-1|1;travel:number;name:string;cab:string;hint:string;destinations:readonly[string,string];
-  atBottom?:boolean;streetFront?:boolean;glazed?:boolean;sameSide?:boolean;
+  atBottom?:boolean;streetFront?:boolean;customHeader?:boolean;glazed?:boolean;sameSide?:boolean;
   intermediate?:{y:number;label:string;upperSide?:boolean}}
 export function orientedLift(spec:CarSpec,[x,z]:readonly[number,number],[dx,dz]:readonly[number,number]){
   const car=createLiftCar(spec),c=car.contact
@@ -92,9 +92,11 @@ export function createLiftCar(spec:CarSpec){
     b.box(0,y+2.197,z,2*width+.003,.257,.10,steel)
     // The sill overlaps the moving floor and landing. Keep its top 8 mm above both.
     b.box(0,y-.032,z+side(f)*.061,2*width-.016,.040,.286,trim)
-    b.box(0,y+2.322,z+side(f)*.077,1.207,.408,.044,bodywork)
-    b.box(0,y+2.516,z+side(f)*.105,1.17,.18,.018,0xc62c2a)
-    b.box(-.27*side(f),y+2.364,z+side(f)*.106,.55,.135,.018,0x237496)
+    if(!spec.customHeader){
+      b.box(0,y+2.322,z+side(f)*.077,1.207,.408,.044,bodywork)
+      b.box(0,y+2.516,z+side(f)*.105,1.17,.18,.018,0xc62c2a)
+      b.box(-.27*side(f),y+2.364,z+side(f)*.106,.55,.135,.018,0x237496)
+    }
     b.box(-.760*side(f),y+.889,z+side(f)*.077,.12,.27,.044,trim)
     b.box(-.760*side(f),y+1.010,z+side(f)*.105,.038,.049,.025,0x5190a6)
     if(f===1||!spec.streetFront)b.box(0,y+2.197,z+.068*side(f),door*1.88,.022,.041,paper)
