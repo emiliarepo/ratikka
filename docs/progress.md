@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-12-21
+
+- Local regional V3 touch startup keeps the live bridge. The first surface journey or Metro street preparation loads roads and walking loops. Until then the title omits regional road traffic and pedestrian loops. Desktop keeps parallel requests. Touch startup also streams the horizon, bounds tile work and defers detailed Metro geometry on light settings.
+- Compare three Chromium launches per revision with `python -m qa.regional_startup STAGE --web DIST --touch`. Against #514, retained JS heap after collection fell from 345 to 226–227 MiB and backing storage from 461 to 445 MiB. Highest sampled heap readings went from 1,148–1,162 to 1,067–1,148 MiB. Sampling at progress changes misses shorter peaks. None of these counters measure phone process memory. The reported Safari reload around 80% remains unconfirmed on this build.
+- Add `--journeys` to check one request per network across Line 12 and I/P starts. One local run measured 2.28 s for the first Line 12 start including street setup. Desktop WebKit in a touch viewport rendered the animated title and started all four directions without GL errors. Check first-journey latency on device.
+
 ## 2026-12-13
 
 - Eastern Metro track streaming on touch devices. Local Chromium runs on pinned V3 with qa.regional_startup --touch showed 510 MiB of backing storage at the menu on #513 and 461 MiB with streaming. The highest sampled reading fell from 1262–1266 to 1148–1162 MiB, but the 45% reading rose. A separate forced collection before traffic.rc left 343–344 MiB of JS heap on both builds. These counters do not measure physical iPhone memory. The touch replay passed 50 eastern journeys, 30 Metro rooms and 90 legacy checkpoints. First-visit frame time remains unmeasured.
