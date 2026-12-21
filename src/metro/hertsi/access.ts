@@ -86,7 +86,7 @@ function hertsiLift(name:keyof typeof HERTSI_LIFTS){
   const [u,,v]=hertsiWorld([x,0,z])
   return orientedLift({cx:0,cz:0,width,depth,door,levels:[hall,platform],upperSide:1,
     travel:5,atBottom:true,glazed:ab,name:'Herttoniemi '+name+' · Hissi / Hiss',cab:'Herttoniemi '+name+' · Kori / Korg',
-    hint:'Herttoniemi · Hertonäs',destinations:[ab?'A B · Lippuhalli / Biljetthall':'C · Hertta','Laituri / Plattform']},
+    destinations:[ab?'A B · Lippuhalli / Biljetthall':'C · Hertta','Laituri / Plattform']},
     [u,v],[-Math.cos(bearing),-Math.sin(bearing)])
 }
 

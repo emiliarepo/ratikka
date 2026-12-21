@@ -1,6 +1,7 @@
 import type {HallFloor} from '../west/contact.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
+import {floorGuide,guideRibs} from '../stations/floor-guide.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {hallStrip,liftPair,signSymbol} from '../stations/wayfinding.js'
 import {angle,banks,hall,lifts,passageFixtures,platform,portals,roof,street,turn,world,type Exit,type Plan} from './access.js'
@@ -258,14 +259,7 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
     }
   }
   function guide(y:number,...nodes:Plan[]){
-    for(let i=1;i<nodes.length;i++){
-      const [x,z]=nodes[i-1],[u,v]=nodes[i],length=Math.hypot(u-x,v-z)
-      const edge=([a,b]:Plan,d:number):Point=>[a+d*(z-v)/length,y+.008,b+d*(u-x)/length]
-      for(const d of [-.09,0,.09]){
-        batch.quad(edge(nodes[i-1],d-.019),edge(nodes[i],d-.019),
-          edge(nodes[i],d+.019),edge(nodes[i-1],d+.019),y===street?0xe5d7ab:0x626563)
-      }
-    }
+    floorGuide(batch,nodes.map(([x,z])=>[x,y,z]),guideRibs([-.09,0,.09],.038,y===street?0xe5d7ab:0x626563),.008)
   }
   guide(street,[21,portals[0].z],[21,portals[1].z])
   guide(street,[21,3.78],[10.5,3.78])

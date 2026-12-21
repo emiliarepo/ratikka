@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 import {tramSession} from './fixtures/tram-session.mjs'
 import {MetroClient} from '../web/metro/client.js'
+import {journeyCommand} from '../web/ui/journey-command.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {createHakaniemiMarket} from '../web/metro/east/hakaniemi-front.js'
 
@@ -38,13 +39,13 @@ test('Walk from Siltasaarenkatu to the shops by lift, Continue below ground and 
         app:{playing:true,game,stage:{lens:{},streetAccess:{portals:street}}}
       })
       const cue=street.streetLift(p)
-      assert.equal(cue?.label,'To shops')
+      assert.equal(cue?.label,'Ride lift')
       assert.equal(cue?.alternate,undefined)
       assert(client.action('lift-alternate'))
-      assert.equal(street.streetLift(p)?.label,'To shops')
-      assert(client.action('street-lift',{isConnected:true,textContent:'To shops'}))
-      assert.match(street.streetLift(p)?.hint??'',/closing/)
-      assert(client.action('transfer'))
+      assert.equal(street.streetLift(p)?.label,'Ride lift')
+      assert(client.action('transfer',{isConnected:true,textContent:'Ride lift'}))
+      assert.equal(street.streetLift(p),undefined)
+      assert.deepEqual(journeyCommand('transfer',game),{})
       assert.equal(street.streetLift(p)?.label,undefined)
       for(let i=0;i<120;i++){
         game.advance(1/15)

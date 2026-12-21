@@ -9,7 +9,6 @@ export type StationLift={
   center:[number,number]
   direction:[number,number]
   levels:[number,number]
-  hint:string
   destinations:[string,string]
   intermediate?:{y:number,label:string}
   sameSide?:boolean
@@ -17,9 +16,9 @@ export type StationLift={
 
 export function stationLifts(root:Group,specs:StationLift[],existing?:ReturnType<typeof railLift>){
   if(existing)root.add(existing.group)
-  const cars=specs.map(({id,center,direction,levels,hint,destinations,intermediate,sameSide})=>{
+  const cars=specs.map(({id,center,direction,levels,destinations,intermediate,sameSide})=>{
     const car=orientedLift({name:id,cx:0,cz:0,width:.97,depth:1.24,door:.65,upperSide:1,
-      levels,hint,destinations,intermediate,sameSide,glazed:true,cab:'Hissi',travel:5},center,direction)
+      levels,destinations,intermediate,sameSide,glazed:true,cab:'Hissi',travel:5},center,direction)
     root.add(car.group)
     return {id,car,center}
   })

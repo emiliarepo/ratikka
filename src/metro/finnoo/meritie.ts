@@ -132,13 +132,13 @@ export function createMeritie(group:Group,west:West,quality:'light'|'high'){
   const plan=meritiePlan(west)
   const {long,hall,V,B,A,run,lift,cars,depth,shaft,passage,lower,upper,plaza,flights}=plan
   const incline=inclinedLift({toe:long.world(inclineCarEnd,V,lift),head:long.world(run-inclineCarEnd,B,lift),
-    first:1,glazedDoors:true,name:'Finnoo · Meritie',hint:'V / B',upper:'B · Meritie',lower:'V · Metro'}).create()
+    first:1,glazedDoors:true,name:'Finnoo · Meritie',upper:'B · Meritie',lower:'V · Metro'}).create()
   group.add(incline.group)
   const lifts=cars.map((v,i)=>{
     const [x,,z]=hall.world(shaft,0,v)
     const car=orientedLift({cx:0,cz:0,width:.97,depth,door:.66,levels:[A,B],upperSide:1,
       travel:6,glazed:true,atBottom:true,name:'Meritie A–B '+(i+1),cab:'Meritie '+(i+1),
-      hint:'Meritie · A / B',destinations:['A · Meritie','B · Metro']},[x,z],[hall.dx,hall.dz])
+      destinations:['A · Meritie','B · Metro']},[x,z],[hall.dx,hall.dz])
     group.add(car.group)
     return car
   })

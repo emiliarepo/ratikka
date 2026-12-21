@@ -304,7 +304,7 @@ export function createSokosWestAccess(openForum=false){
   const store=arcadeWindow('SOKOS')
   store.wall(stair(shopEdge-.03,storeY,1.66),stair(shopEdge-.03,storeY,7.99),2.65,g)
   const storeLift=orientedLift({cx:0,cz:0,depth:carDepth,width:.89,door:.58,upperSide:1,levels:[storeY,marketY],
-    travel:4.2,name:'Sokos · S-market',cab:'Sokos',hint:'Hissi · Hiss',destinations:['S · Kaivokatu','K · Asematunneli']},
+    travel:4.2,name:'Sokos · S-market',cab:'Sokos',destinations:['S · Kaivokatu','K · Asematunneli']},
     [car[0],car[2]],[tx,tz])
   const signs=concourseSigns(g,'Rautatientori','Järnvägstorget')
   for(const [u,y,k] of [[upperDoor,storeY,1],[lowerDoor,marketY,-1]]){
