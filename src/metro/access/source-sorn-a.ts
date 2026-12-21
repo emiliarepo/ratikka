@@ -2,7 +2,7 @@ import type {Scene} from 'three'
 import {hydrate,type Ground} from '../../core/spatial.js'
 import type {MetroData} from '../data.js'
 import {decodeEastAsset,nativeStreetPair} from '../east-access/contract.js'
-import {releasedEast,releaseHash,type MetroReleaseFiles} from '../east-access/release.js'
+import {releasedEast,releaseHash,type MetroReleaseFiles,type RegionalTerrain} from '../east-access/release.js'
 import {kurviDoors} from '../sornainen/kurvi.js'
 import {createSornainenABank} from '../sornainen/a-bank.js'
 import {createSornainenNorthApron} from '../sornainen/north-apron.js'
@@ -33,7 +33,7 @@ export const sourceSornainenADoor=Object.freeze({
 export const sourceSornainenDoors=[sourceSornainenADoor,...kurviDoors] as const
 
 export async function prepareSourceSornainenA(files:MetroReleaseFiles,data:MetroData,
-  scene:Scene,footing:Ground,surfaceKeys:ReadonlySet<string>){
+  scene:Scene,footing:Ground,surfaceKeys:ReadonlySet<string>,terrain?:RegionalTerrain){
   const proof=nativeStreetPair(data),s=sourceSornainenADoor
   if(!proof||proof.revision!==files.revision||proof.appSource!==files.appSource||
      proof.companion!==files.hashMap['metro-world.rc']||proof.world.manifest!==releasedEast.manifest||
@@ -41,8 +41,8 @@ export async function prepareSourceSornainenA(files:MetroReleaseFiles,data:Metro
      files.hashMap['city.json']!==releasedEast.manifest||files.hashMap['metro.rc']!==releasedEast.metro||
      files.hashMap[role]!==tilePin||!surfaceKeys.has(s.surfaceKey))
     throw Error('Sörnäinen A requires the exact source city, active timetable, and sidewalk route')
-  const bytes=await files.checked(role)
-  if(await releaseHash(bytes)!==tilePin)throw Error('Sörnäinen A pavement bytes changed')
+  const bytes=await (terrain??files).checked(role)
+  if(await releaseHash(bytes)!==(terrain??files).hashMap[role])throw Error('Sörnäinen A pavement bytes changed')
   const tile=hydrate(await decodeEastAsset(bytes)),station=data.stations.find(a=>a.id===s.station)
   if(tile.key!==key||!station||sourceSornainenDoors.some(d=>station.entrances.filter(e=>e.id===d.entrance&&e.label===d.label).length!==1))
     throw Error('Original Sörnäinen A and retained platform are required')

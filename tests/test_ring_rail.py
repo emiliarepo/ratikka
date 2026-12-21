@@ -32,6 +32,10 @@ def test_december_walks():
         assert stops[11 if line == 'I' else 14]['name'] == 'Lentoasema'
         assert all(a['s'] < b['s'] for a, b in zip(stops, stops[1:]))
         assert max(s['offset'] for s in stops) < 41
+        if line == 'I':
+            stop = stops[8]
+            assert stop['name'] == 'Tikkurila' and stop['platform'] == '5'
+            assert stop['offset'] < 3
         assert 50300 < track['length'] < 50400
         assert all(len(run['departures']) == len(run['arrivals']) == 26 for run in track['runs'])
 
@@ -48,6 +52,8 @@ def test_packed_corridor():
         paths = json.load(stream)
     if 'I-0' not in paths['routes']:
         pytest.skip('This city has no Ring Rail overlay')
+    loop = 'I-1' not in paths['routes']
+    western = ('P-0', 'I-0' if loop else 'I-1')
     islands = [sh.Polygon(np.array(i['points'])[:, ::2]) for i in paths['rata']['islands']]
     if len(paths['routes']['I-0']['stops']) >= 3:
         halves = [i for i in paths['rata']['islands'] if 'seams' in i]
@@ -58,12 +64,96 @@ def test_packed_corridor():
         assert canopy['id'] == 'w1555932130'
         assert canopy['width'] == pytest.approx(6.29, abs=.01)
         assert sh.LineString(np.array(canopy['axis'])[:, ::2]).length == pytest.approx(90.94, abs=.01)
-    for key, tracks in {'I-0': ['1', '2'], 'I-1': ['10', '18'],
-                        'P-0': ['17', '11'], 'P-1': ['1', '2']}.items():
+    if any(s['name'] == 'Malminkartano' for s in paths['routes']['P-0']['stops']):
+        rock = np.array(paths['rata']['rockStation'])
+        assert 230 < np.linalg.norm(rock[1]-rock[0]) < 234
+        assert np.allclose(rock[:, 1], 23.36)
+        for key in western:
+            points = np.array(paths['routes'][key]['points'])
+            for portal in rock:
+                assert np.min(np.linalg.norm(points-portal, axis=1)) < 3.2
+    if any(s['name'] == 'Kivistö' for s in paths['routes']['P-0']['stops']):
+        west, hall = [np.array(a) for a in paths['rata']['kivisto']]
+        assert 138 < sh.LineString(west[:, ::2]).length < 145
+        assert 465 < sh.LineString(hall[:, ::2]).length < 480
+        for key in western:
+            route = paths['routes'][key]
+            stop, = [s for s in route['stops'] if s['name'] == 'Kivistö']
+            assert stop['side'] == 1
+            assert sh.LineString(hall[:, ::2]).distance(sh.Point(stop['x'], stop['z'])) < 6
+            rails = sh.LineString(np.array(route['points'])[:, ::2])
+            for roof in [west, hall]:
+                assert sh.distance(rails, sh.points(roof[:, ::2])).max() < 10
+    if any(s['name'] == 'Myyrmäki' for s in paths['routes']['P-0']['stops']):
+        station = paths['rata']['myyrmaki']
+        access = {a['id']: a for a in paths['rata']['access']}
+        corridor = access['w332298824']['points']
+        for roof, wing, stair, landing, end in [('one', 'west', 'w332298828', 'w332298823', -1),
+                                              ('two', 'east', 'w332301133', 'w332301132', 0)]:
+            assert station[roof]['length'] == pytest.approx(105, abs=.5)
+            flight = access[stair]['points']
+            assert flight[0] == corridor[end]
+            assert flight[-1] == access[landing]['points'][-1]
+            assert 5.5 < station[wing]['deck']-flight[0][1] < 6
+            assert flight[-1][1] == station[wing]['deck']
+            assert any(g.contains(sh.Point(access[landing]['points'][0][::2])) for g in islands)
+    if any(s['name'] == 'Tikkurila' for s in paths['routes']['I-0']['stops']):
+        station = paths['rata']['dixi']
+        flights = paths['rata']['dixiFlights']
+        assert len(flights) == 4
+        east, landing = flights[-2:]
+        assert np.allclose(east['points'][0], landing['points'][0], atol=.001, rtol=0)
+        deck6, = [g for g, i in zip(islands, paths['rata']['islands']) if 'w479885609' in i['ids']]
+        assert deck6.distance(sh.Point(east['points'][0][::2])) > 2
+        assert deck6.contains(sh.Point(landing['points'][-1][::2]))
+        assert all(abs(f['points'][-1][1]-flights[0]['points'][-1][1]) < .01 for f in flights[:3])
+        bridge = station['hall']
+        assert bridge['id'] == 'w369130582'
+        assert (bridge['width'], bridge['length']) == pytest.approx((79.08, 26.86), abs=.02)
+        for key in ['I-0', 'P-0' if loop else 'P-1']:
+            rail = np.array(paths['routes'][key]['points'])
+            center = np.array(bridge['center'])
+            distance = np.linalg.norm(rail[:, ::2]-center[::2], axis=1)
+            assert distance.min() < 15
+            assert center[1]+bridge['bottom']-rail[distance.argmin(), 1] > 9
+            for name in ['north23', 'north45', 'east6', 'east']:
+                tower = station[name]
+                x, _, z = tower['center']
+                tx, tz = tower['dir']
+                r = (rail[:, 2]-z)*tx-(rail[:, 0]-x)*tz
+                s = (rail[:, 0]-x)*tx+(rail[:, 2]-z)*tz
+                assert np.min(np.abs(r[np.abs(s) < tower['length']/2])) > tower['width']/2+1.8
+    if loop:
+        tunnel = paths['rata']['airportTunnel']
+        ends = [tuple(p) for line in paths['rata']['lines'] for p in (line['points'][0], line['points'][-1])
+                if not line.get('scenic') and p[2] < -16000]
+        assert len(ends) == 4 and len(set(ends)) == 2
+        assert len(tunnel['tubes']) == 6
+        for line in ['I', 'P']:
+            route = paths['routes'][line+'-0']
+            points = np.array(route['points'])
+            axis = sh.LineString(points[:, ::2])
+            for name, length, level in [('Lentoasema', 250, 8.01), ('Aviapolis', 300, 7.26)]:
+                stop, = [s for s in route['stops'] if s['name'] == name]
+                hall = np.array(tunnel['airport' if name == 'Lentoasema' else 'aviapolis'])
+                assert sh.LineString(hall[:, ::2]).length == pytest.approx(length, abs=2)
+                assert sh.distance(axis, sh.points(hall[:, ::2])).max() < 10
+                rail = np.interp(stop['s'], np.linspace(0, route['length'], len(points)), points[:, 1])
+                assert rail+.55 == pytest.approx(level, abs=.02)
+    expected = {
+        'I': ['1','2', *['3']*6, '5','3', *['2']*12, '3','3','10','18'],
+        'P': ['17','11','4','4', *['1']*12, '4','6', *['4']*6, '1','2'],
+    }
+    keys = ['I-0', 'P-0'] if loop else ['I-0', 'P-0', 'I-1', 'P-1']
+    for key in keys:
         route = paths['routes'][key]
-        for _ in route['stops'][2:]:
-            extra = {'I-0': '3', 'I-1': '3', 'P-0': '4', 'P-1': '4'}[key]
-            tracks.insert(0 if key.endswith('1') else len(tracks), extra)
+        n = len(route['stops'])
+        tracks = expected[key[0]][-n:] if key.endswith('1') else expected[key[0]][:n]
+        if loop:
+            assert n == 26 and route['length'] > 50300
+            assert route['stops'][0]['name'] == route['stops'][-1]['name'] == 'Helsinki'
+            assert len(route['speed']) == len(route['points'])
+            assert np.max(np.linalg.norm(np.diff(np.array(route['points'])[:, ::2], axis=0), axis=1)) < 2.01
         assert [s['platform'] for s in route['stops']] == tracks
         assert route['first'] >= 41.99 and route['length']-route['last'] >= 41.99
         points = np.array(route['points'])
@@ -89,3 +179,93 @@ def test_packed_corridor():
                 weights = np.linalg.solve(np.vstack((face[:, ::2].T, np.ones(3))), [landing.x, landing.y, 1])
                 y = np.interp(s, np.linspace(0, route['length'], len(points)), points[:, 1])
                 assert weights @ face[:, 1] == pytest.approx(y+.55, abs=.035)
+
+
+def test_ground_survey_keeps_portals_and_stops_between_probes(monkeypatch):
+    from sources import ring_ground
+    import numpy as np
+
+    track = dict(points=[[0, 0], [0, -13], [0, -30]],
+                 segments=[dict(start=0, way=2, tunnel=None), dict(start=1, way=3, tunnel='yes')],
+                 stops=[dict(s=17.25, name='Lentoasema')])
+    monkeypatch.setattr(ring_ground, 'surface', lambda sheets, xz: (np.full(len(xz), 51.), ['sheet']*len(xz)))
+    rows = list(ring_ground.survey(track, []))
+    assert [r[0] for r in rows] == [0, 10, 13, 17.25, 20, 30]
+    assert rows[1][-3:] == (2, '', '')
+    assert rows[2][-3:] == (3, 'yes', '')
+    assert rows[3][-3:] == (3, 'yes', 'Lentoasema')
+
+
+def test_missing_ring_terrain_fails_closed():
+    from sources.ring_ground import surface
+    import numpy as np
+
+    with pytest.raises(ValueError, match='missing MML samples'):
+        surface([], np.array([[0., 0.], [2., 2.]]))
+
+
+def test_local_ground_strip_has_continuous_edges_and_no_unsurveyed_paths():
+    import base64
+    import gzip
+    import numpy as np
+    from functools import lru_cache
+
+    root = Path('web/city')
+    if not (root/'city.json').exists():
+        pytest.skip('Build the local Ring Rail terrain overlay first')
+    meta = json.loads((root/'city.json').read_text())
+    if not meta['partial'] or meta['bounds'][1] >= -7488:
+        pytest.skip('No local northern terrain strip')
+    with gzip.open(root/'horizon.rc') as stream:
+        horizon = json.load(stream)
+    west, north, east, south = meta['bounds']
+    step = horizon['step']
+    count = ((east-west)//step+1)*((south-north)//step+1)
+    assert len(base64.b64decode(horizon['ground'])) == count
+    assert len(base64.b64decode(horizon['h'])) == count*2
+    cells = set(meta['cells'])
+
+    @lru_cache(maxsize=32)
+    def grid(i, k):
+        with gzip.open(root/'tiles'/f'{i}_{k}.rc') as stream:
+            tile = json.load(stream)
+        if k < -39:
+            blocked = np.frombuffer(base64.b64decode(tile['blocked']), 'u1')
+            assert np.unpackbits(blocked, bitorder='little')[:193**2].all()
+        return np.frombuffer(base64.b64decode(tile['h']), '<i2').reshape(193, 193)
+
+    for cell in sorted(cells):
+        i, k = map(int, cell.split('_'))
+        if k >= -39:
+            continue
+        h = grid(i, k)
+        if f'{i+1}_{k}' in cells:
+            np.testing.assert_array_equal(h[:, -1], grid(i+1, k)[:, 0], err_msg=cell)
+        if f'{i}_{k+1}' in cells:
+            np.testing.assert_array_equal(h[-1], grid(i, k+1)[0], err_msg=cell)
+
+
+def test_coverage_counts_unique_stations_with_both_lines():
+    from qa.ring_coverage import coverage
+
+    def stop(name, track):
+        return dict(name=name, platform=track)
+
+    calls = [stop('Helsinki', '1'), stop('Pasila', '2'), stop('Malmi', '3'),
+             stop('Pasila', '10'), stop('Helsinki', '18')]
+    ring = {'routes': {'I': dict(stops=calls)}}
+    paths = {'routes': {'I-0': dict(vehicle='sm5', line='I', stops=calls),
+                        'P-1': dict(vehicle='sm5', line='P', stops=[stop('Pasila', '1'), stop('Helsinki', '2')]),
+                        '15-0': dict(line='15', stops=[stop('Malmi', '1')])}}
+    assert coverage(ring, paths) == ([('Helsinki', ['1', '18'], ['2']), ('Pasila', ['2', '10'], ['1'])], ['Malmi'])
+
+
+def test_tikkurila_rejects_an_unrecognised_switch_layout():
+    from compiler.ring_rail import tikkurila_track_five
+
+    original = [25546934, 401430269, 401430285, 1325290839, 30743901, 1325290838]
+    corrected = tikkurila_track_five(original)
+    assert corrected == [25546934, 30743894, 45787552, 401430321, 396926288, 1325290838]
+    assert tikkurila_track_five(corrected) == corrected
+    with pytest.raises(ValueError, match='switch sequence'):
+        tikkurila_track_five(original[:3] + original[4:])

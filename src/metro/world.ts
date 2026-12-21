@@ -124,6 +124,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const bank=central?.bank??(local&&flags.has('qa')&&flags.has('central-bank')?createMappedCentralBank(quality,true):undefined)
   if(bank&&!central)layer.add(bank.group)
   const {mappedWalks,openings}=stationRooms(data.stations,street?.portals,bank,stage.sourceEast?.room)
+  const branch=stage.eastScenery
+  if(branch){
+    for(const [id,walk] of branch.walks)mappedWalks.set(id,walk)
+    layer.add(branch.group)
+  }
   const westRooms=stage.westRooms
   for(const west of westRooms){
     mappedWalks.set(west.station,west.walk)
@@ -132,7 +137,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
   const publicAalto=!!westRoomFit(street?.portals,stage.scene,data,AALTO)
-  const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)):data.stations,
+  const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)&&!branch?.walks.has(s.id)):data.stations,
     quality,!!data.helmakuja,data.stations,openings,publicAalto||nativeAaltoARoom,stage.city.tapiolaRoom,publicAalto||nativeAaltoBRoom,sornA?.apron)
   const sornIsland=sornA&&data.stations.find(s=>s.id===sornainenAStation)
   const sornRoom=sornIsland&&exactCompiledIsland(stations,sornIsland)
@@ -145,6 +150,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const east=hertsiWalk||sourceEastWalk||network?undefined:atlas?.scene(quality)
   if(east)layer.add(east.group)
   const easternCity=hertsiWalk||sourceEastWalk||network?stage.city.east:east
+  if(branch)stations.obstacles.push(...branch.obstacles)
   if(easternCity)stations.obstacles.push(...easternCity.obstacles)
   if(stage.city.kalasatama)stations.obstacles.push(...stage.city.kalasatama.obstacles)
   if(stage.city.kulosaari)stations.obstacles.push(...stage.city.kulosaari.obstacles)
@@ -366,6 +372,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(doorEyeTransfer.step(camera,paused?0:dt))doorEyeTransfer=undefined
     }
     const eye=camera.position
+    branch?.update(paused?0:dt)
     for(const west of westRooms)west.update(eye,j.clock)
     const near=[...cars.values()].filter(car=>car.near)
     for(const car of near)car.riders?.update(car.model,j.clock,car.frame.doors,car===own&&view==='saloon')
@@ -389,7 +396,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     let light=own?fleet.desk(own,view,dt,previousSpeed):1
     // Warm the same city tiles used by trams while the train is still
     // in the bore. Use the actual eye when it passes the portal.
-    const {surface,underpass,corridorSections}=data.directions[j.direction]
+    const {surface,underpass,corridorSections}=j.route.direction
     let daylight=-Infinity
     let cover=0
     let eastCoveredRail=false
@@ -475,7 +482,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       const car=own??nearest
       if(car&&!paused){
         const {direction,frame:f}=car
-        const r=j.service.routes[direction]
+        const r=j.routeFor(direction,f.run)
         const path=f.path??r
         const a=path.pose(f.s-5),b=path.pose(f.s+5),p=path.pose(f.s)
         const dx=p.x-eye.x,dz=p.z-eye.z
@@ -493,7 +500,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       floors?.update(display,settings.reflections?settings.quality:0,reflectedActors)
       const step=paused?0:dt
       const surfaceMode=own&&j.train&&!j.walking&&!j.train.path&&!connector&&!drawExterior&&(view==='cab'||view==='saloon')
-        ?metroRideSurface(data.directions[j.direction],j.route.pose,j.train.s,eye):'full'
+        ?metroRideSurface(j.route.direction,j.route.pose,j.train.s,eye):'full'
       const presented=j.walking?stage.frameSharedWalk(step,j.clock,j.person,j.walkVelocity,camera)
         :stage.frameSharedMetroRide(step,j.clock,camera,surfaceMode)
       if(!presented)throw Error('Metro and street clocks diverged')
@@ -647,7 +654,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []
-      const r=j.service.routes[direction]
+      const r=j.routeFor(direction,frame.run)
       const i=frame.stop??frame.next,call=callAt(frame.run,i)
       if(!call)return []
       return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]
@@ -666,6 +673,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     liveCabEgress=undefined;liveSill=undefined;seatRequested=partitionRequested=passengerRequested=false
     silence()
     if(!central)bank?.dispose()
+    if(branch)stage.scene.add(branch.group)
     for(const west of westRooms){stage.scene.add(west.group);west.group.visible=true}
     east?.dispose();stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();mix?.dispose()
     floors?.dispose();fleet.dispose();layer.clear()

@@ -16,6 +16,20 @@ RELATIONS = {358139: 'I', 357191: 'P'}
 ROUTES = {'3001I': 'I', '3002P': 'P'}
 
 
+def tikkurila_track_five(ids):
+    # Relation 358139 follows track 204. HSL assigns the I to 205.
+    old = [401430269, 401430285, 1325290839, 30743901]
+    new = [30743894, 45787552, 401430321, 396926288]
+    if 401430321 in ids and 401430285 not in ids:
+        return ids
+    if ids.count(old[0]) != 1:
+        raise ValueError('Recheck Tikkurila approach against the HSL platform assignment')
+    i = ids.index(old[0])
+    if ids[i:i+len(old)] != old:
+        raise ValueError('Tikkurila switch sequence changed')
+    return ids[:i] + new + ids[i+len(old):]
+
+
 def railway(pbf):
     walks, ways = {}, {}
 
@@ -28,6 +42,7 @@ def railway(pbf):
     Relations().apply_file(pbf)
     if set(walks) != set(RELATIONS.values()):
         raise ValueError('Missing I/P train relation')
+    walks['I'] = tikkurila_track_five(walks['I'])
     wanted = set().union(*walks.values())
 
     class Rails(osmium.SimpleHandler):
@@ -82,6 +97,8 @@ def timetable(feed, week, tracks):
             raise ValueError(f'No {line} service for {week}')
         platforms = [stops[i] for i in pattern]
         coords = xz([PROJECT.transform(float(s['stop_lon']), float(s['stop_lat'])) for s in platforms])
+        if line == 'I' and [s['platform_code'].strip() for s in platforms if s['stop_name'] == 'Tikkurila'] != ['5']:
+            raise ValueError('Recheck Tikkurila track 205 for this service week')
         matches, track["length"] = locate(track['points'], coords)
         track['stops'] = [dict(id=s['stop_id'], code=s['stop_code'], name=s['stop_name'],
                                platform=s['platform_code'].strip(), wheelchair=s['wheelchair_boarding'],

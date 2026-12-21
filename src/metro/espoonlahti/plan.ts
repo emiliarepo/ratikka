@@ -15,6 +15,7 @@ export interface StreetFit {
   outward:number
   halfWidth:number
   clearApron:number
+  pavementY?:number
 }
 
 export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:number)=>Corner,
@@ -24,11 +25,12 @@ export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:num
     const at=(d:number,v=0):Corner=>[u+du*d-dw*v,w+dw*d+du*v]
     const [a,,b]=world(u+du,y,w+dw)
     const outward=Math.atan2(a-x,z-b)
-    const open=fits.some(f=>f.entrance===entrance&&Math.hypot(f.point[0]-x,f.point[2]-z)<.12&&
+    const fit=fits.find(f=>f.entrance===entrance&&Math.hypot(f.point[0]-x,f.point[2]-z)<.12&&
       Math.abs(f.point[1]-y)<.1&&Math.cos(f.outward-outward)>.995&&
-      Number.isFinite(f.halfWidth)&&f.halfWidth>=halfWidth&&Number.isFinite(f.clearApron)&&f.clearApron>=3)
+      (f.pavementY===undefined||Math.abs(f.pavementY-y)<1.5)&&Number.isFinite(f.halfWidth)&&f.halfWidth>=halfWidth&&Number.isFinite(f.clearApron)&&f.clearApron>=3)
     const local=(i:number,j:number):Corner=>[(i-u)*du+(j-w)*dw,(j-w)*du-(i-u)*dw]
-    return {label,entrance,streetName,u,w,y,at,local,open,halfWidth,outward,point:world(u,y,w)}
+    const height=(d:number)=>y+((fit?.pavementY??y)-y)*Math.max(0,d)/3
+    return {label,entrance,streetName,u,w,y,at,local,open:!!fit,height,halfWidth,outward,point:world(u,y,w)}
   }
   const low=west?door('D','n9610710880','Espoonlahdenkatu',-16195.54,12.27,2123.469,0,1):
     door('B','n9610710878','Espoonlahdenkatu',-16078.275,12.87,2250.828,0,1)
@@ -68,3 +70,17 @@ export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:num
   return {lift,floors,low,high,bank,lane,slope,junction}
 }
 export type EndPlan=ReturnType<typeof endPlan>
+
+// Door-normal distance and distance southeast along Lippulaiva, in metres.
+// OSM 1233502864 and 1046825677. The open end meets Merenkulkijanpolku.
+// Espoo 6793/016 shows +20.2 on the upper walk, +17.8 below the steps.
+// Retain the estimated +20 sill and meet the V3 path at +18.4.
+export const plaza=[
+  {y:solmutori,plan:[[0,-10.4],[3.8,-10.4],[3.8,-29],[17.7,-29],[17.7,-25.5],[15.8,-24],
+    [9.4,-9],[8.4,-6],[10,-5],[9.7,0],[11.5,4],[17.5,4],[15.5,9.8],[13,13],
+    [12.5,17],[0,17],[0,6.4]] as Corner[],open:[0,1,10,16],height:(_v:number)=>solmutori},
+  {y:solmutori,plan:[[11.5,4],[16,0],[20.5,-11],[23,-14],[28,-14],[24,-8],[20,3],[17.5,4]] as Corner[],
+    open:[3,7],height:(v:number)=>solmutori-(4-v)*1.6/18},
+]
+
+export const piers:Corner[]=[[6,-24],[14,-26],[6,-13],[6,-3],[6,6],[10,14]]

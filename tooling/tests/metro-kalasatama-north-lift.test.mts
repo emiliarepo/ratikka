@@ -27,7 +27,7 @@ function service(){
     return {stations:[s],stops:[{s:0,side:'right',station:s.id}],runs:[],
       pose:()=>({x,y,z,tx:1,tz:0}),next:()=>undefined,at:()=>[],limit:()=>22,speedCeiling:()=>22}
   })
-  return {routes,stations:[station]} as unknown as MetroService
+  return {routes,corridors:[routes],forLine:()=>routes,junction:new Map(),stations:[station]} as unknown as MetroService
 }
 
 test('north lift carries the same walker each way, keeps the legacy stair and never stops at the sealed mezzanine',()=>{

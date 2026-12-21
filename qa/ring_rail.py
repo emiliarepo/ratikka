@@ -1,5 +1,8 @@
 """Render line 12 and a locally packed Ring Rail slice with the shared WebGL client."""
-from browser import ROOT, OUT, serve, chromium
+if __package__:
+    from .browser import ROOT, OUT, serve, chromium
+else:
+    from browser import ROOT, OUT, serve, chromium
 
 
 def controls(page):
@@ -64,17 +67,21 @@ def remaining_calls(page, key):
             assert page.evaluate("ratikka.game.board()"), (key, index)
 
 
-def directory(page):
+def directory(page, keys):
+    other = "P-1" if "P-1" in keys else "P-0"
     page.evaluate("ratikka.open('drive')")
     page.locator("#route-dir").click()
     page.get_by_label("Find a line or stop").fill("Sm5")
-    assert page.locator(".line-list [data-key]").count() == 4
+    assert page.locator(".line-list [data-key]").count() == len(keys)
+    if other == "P-0":
+        for key, via in [("I-0", "Tikkurila"), ("P-0", "Myyrmäki")]:
+            assert f"{via} → Lentoasema → Helsinki" in page.locator(f'.line-list [data-key="{key}"]').inner_text()
     page.locator('[data-key="I-0"]').click()
     page.locator(".line-swap").click()
-    assert page.locator("#route-dir").get_attribute("value") == "P-1"
+    assert page.locator("#route-dir").get_attribute("value") == other
     page.get_by_text("Start driving", exact=True).click()
     page.wait_for_function("ratikka.game.stock==='sm5' && ratikka.game.mode==='drive' && ratikka.playing")
-    assert page.evaluate("ratikka.game.key") == "P-1"
+    assert page.evaluate("ratikka.game.key") == other
 
 
 def capture(page, key, mode):
@@ -113,23 +120,135 @@ def capture(page, key, mode):
     print(key, mode, stock, flush=True)
 
 
+def oulunkyla(page, key):
+    # Independent OSM junctions, from the island through the underpass
+    # to the tram crossing. Exercise both sides without moving the camera
+    # between levels or supplying a height to the walker.
+    connection = [[1142.236, -6486.419], [1185.077, -6529.693], [1190.572, -6535.763],
+                  [1191.94, -6534.47], [1202.525, -6524.292], [1203.466, -6523.244],
+                  [1205.307, -6525.372], [1217.421, -6537.443], [1218.813, -6539.103],
+                  [1217.357, -6542.981], [1221.083, -6547.135], [1224.315, -6549.796]]
+    for code, entry in [('H0727', [1227.383, -6546.652]), ('H0726', [1234.074, -6539.552])]:
+        result = page.evaluate("""async ([via,code,key])=>{
+            const a=ratikka,g=a.game
+            await a.start({mode:'walk',key,index:ratikka.game.routes[key].stops.findIndex(s=>s.name==='Oulunkylä'),time:28800})
+            const p=g.walker, start=[p.x,p.z]
+            const stop=Object.values(g.routes).flatMap(r=>r.stops).find(s=>s.code===code)
+            const heights=[]
+            for(const [x,z] of [...via,[stop.x,stop.z],...via.reverse(),start]){
+                const n=Math.ceil(Math.hypot(x-p.x,z-p.z)/.08),dx=(x-p.x)/n,dz=(z-p.z)/n
+                for(let i=0;i<n;i++)if(!g.ground.move(p,dx,dz))throw Error(JSON.stringify({code,p,x,z}))
+                if(Math.hypot(p.x-x,p.z-z)>.01)throw Error('Missed walkway')
+                heights.push(p.y)
+            }
+            return [heights[0],Math.min(...heights),heights.at(-1)]
+        }""", [connection + [entry], code, key])
+        assert result[0] > 22 and 17 <= result[1] < 17.3 and result[2] > 22, result
+        print("Oulunkylä round trip", code, result, flush=True)
+
+
+def oulunkyla_lift(page, key):
+    page.evaluate("async key=>await ratikka.start({mode:'walk',key,index:ratikka.game.routes[key].stops.findIndex(s=>s.name==='Oulunkylä'),time:28800})", key)
+
+    def walk(x, z):
+        return page.evaluate("""([x,z])=>{
+            const g=ratikka.game,p=g.walker
+            if(!g.ground.move(p,x-p.x,z-p.z))throw Error('Blocked at '+JSON.stringify({p,x,z}))
+            return !!g.save()
+        }""", [x, z])
+
+    assert walk(1142.236, -6486.419)
+    assert walk(1186.346, -6528.489)
+    upper = page.evaluate("ratikka.game.walker.y")
+    assert 22 < upper < 22.4
+    for name, level, exit_x, exit_z in [('Underpass · Tram 15', 17.1, 1191.94, -6534.47),
+                                       ('Tracks 3–4', upper, 1186.346, -6528.489)]:
+        assert not walk(1190.615, -6533.022)
+        page.wait_for_function("s=>document.getElementById('label-transfer').textContent===s", arg=name)
+        page.keyboard.press('e')
+        height = page.evaluate("""([x,z,upper])=>{
+            const g=ratikka.game,p=g.walker
+            for(let i=0;i<30;i++)g.stride(.1,{})
+            if(g.save()||g.ground.move(p,x-p.x,z-p.z)||!(p.y>17.1&&p.y<upper))
+                throw Error('Unsafe lift transit')
+            for(let i=0;i<50;i++)g.stride(.1,{})
+            return p.y
+        }""", [exit_x, exit_z, upper])
+        assert abs(height-level) < .02
+        assert walk(exit_x, exit_z)
+    assert walk(1142.236, -6486.419)
+    print("Oulunkylä lift round trip", flush=True)
+
+
+def tikkurila(page):
+    heights = page.evaluate("""async () => {
+        const a=ratikka,g=a.game,key='I-0'
+        const index=g.routes[key].stops.findIndex(s=>s.name==='Tikkurila')
+        await a.start({key,index,mode:'walk',time:28800})
+        const p=g.walker,heights=[]
+        const points=[[5473.57,-13678.912],[5478.039,-13698.897],[5479.73,-13706.23],
+                      [5498.42,-13705.32],[5503.543,-13727.627],[5507.981,-13747.702],
+                      [5508.59,-13750.856],[5504.1,-13751.89]]
+        for(const [x,z] of [...points,...points.slice(0,-1).reverse()]){
+            if(!g.ground.move(p,x-p.x,z-p.z))throw Error('Dixi path blocked '+JSON.stringify({p,x,z}))
+            heights.push(p.y)
+            if(x===5504.1&&g.ground.surface(x,z,p.y).id!=='w479885609')throw Error('Missing platform 6')
+        }
+        return heights
+    }""")
+    assert 20 < heights[0] < 20.6 and 20 < heights[7] < 20.6 and 20 < heights[-1] < 20.6, heights
+    assert all(31 < heights[i] < 31.1 for i in [1, 2, 3, 4, 10, 11, 12, 13])
+    print("Tikkurila 5–6–5 across Dixi", flush=True)
+
+
+def myyrmaki(page):
+    heights = page.evaluate("""async () => {
+        const a=ratikka,g=a.game,key='P-0'
+        const index=g.routes[key].stops.findIndex(s=>s.name==='Myyrmäki')
+        await a.start({key,index,mode:'walk',time:28800})
+        const p=g.walker,heights=[]
+        const points=[[-5045.446,-10199.916],[-5052.377,-10199.764],[-5052.757,-10213.179],
+                      [-5040.7,-10213.59],[-5028.63,-10214.006],[-5029.161,-10226.698],
+                      [-5034.67,-10226.565],[-5037.688,-10258.501]]
+        for(const [x,z] of [...points,...points.slice(0,-1).reverse()]){
+            if(!g.ground.move(p,x-p.x,z-p.z))throw Error('Myyrmäki path blocked '+JSON.stringify({p,x,z}))
+            heights.push(p.y)
+            if(heights.length===8&&g.nearby(11)?.key!=='I-0')throw Error('Missing platform 2')
+        }
+        return heights
+    }""")
+    assert all(34.7 < heights[i] < 35 for i in [0, 1, 5, 6, 7, 8, 9, 13, 14]), heights
+    assert all(abs(heights[i]-29.1) < .02 for i in [3, 11]), heights
+    print("Myyrmäki 1–2–1 under the tracks", flush=True)
+
+
 def main():
     errors = []
     with serve(ROOT / "web") as url, chromium() as browser:
         page = browser.new_page(viewport={"width": 960, "height": 540})
         page.set_default_timeout(120000)
         page.on("pageerror", errors.append)
+        page.on("console", lambda m: errors.append(m.text) if "WebGL: INVALID_" in m.text else None)
         page.goto(url + "/?qa", wait_until="commit")
         page.wait_for_function("window.__ratikkaSmoke")
         directions = page.evaluate("ratikka.pages.finder.directions.map(d => d.key)")
-        for key in ("12-0", "12-1", "I-0", "I-1", "P-0", "P-1"):
+        keys = ["I-0", "I-1", "P-0", "P-1"] if "I-1" in directions else ["I-0", "P-0"]
+        for key in ["12-0", "12-1", *keys]:
             assert key in directions, f"Missing {key}. Build the Ring Rail overlay first."
             for mode in ("drive", "ride"):
                 capture(page, key, mode)
                 assert not errors, errors
             if not key.startswith("12-"):
                 remaining_calls(page, key)
-        directory(page)
+        east = "P-1" if "P-1" in keys else "P-0"
+        if page.evaluate("key=>ratikka.game.routes[key].stops.some(s=>s.name==='Oulunkylä')", east):
+            oulunkyla(page, east)
+            oulunkyla_lift(page, east)
+        if page.evaluate("ratikka.game.routes['I-0'].stops.some(s=>s.name==='Tikkurila')"):
+            tikkurila(page)
+        if page.evaluate("ratikka.game.routes['P-0'].stops.some(s=>s.name==='Myyrmäki')"):
+            myyrmaki(page)
+        directory(page, keys)
         assert not errors, errors
 
 

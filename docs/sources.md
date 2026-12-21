@@ -204,3 +204,29 @@ crossings. These are fitted rail heights. The photographs show
 [the length of its roof](https://commons.wikimedia.org/wiki/File:Oulunkyl%C3%A4_station.JPG)
 and Huopalahti's [timber supports](https://vaunut.org/kuva/288) and
 [platform ends](https://vaunut.org/kuva/161).
+
+### Regional Metro and Ring Rail bake
+
+For the complete I/P alignment and both Metro branches, use a separate writable
+copy of the Kivenlahti source cache and run `python sources/extent/build.py --regional`.
+Use `--offline` once the five additional sheets are cached. This preset includes
+the western survey. It retains 166 × 124 candidate cells at 192 m per cell,
+from (-100, -99) inclusive to (66, 25) exclusive. The outermost measured track
+points have at least 1.5 km to the boundary. The source raster includes another
+192 m on each side. Water-only cells can be omitted from the packed city.
+
+The [MML 2 m survey](https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L41/)
+adds L4134B, D and F for the northern loop. The [10 m survey](https://www.nic.funet.fi/index/geodata/mml/dem10m/2019/L4/L41/)
+adds L4141 and L4143 along the northern border. The assembler checks SHA-256
+pins in `REGIONAL_SHEETS` and applies coarse data before finer surveys.
+This changes terrain coverage only. Service and public release selection remain separate.
+
+### Regional wall finishes
+
+Regional OSM footprints retain single recognised building:material values and explicit six-digit hexadecimal building:colour values during extent assembly. Registry buildings still take priority. Reassemble the source extent before recompiling to pick up these properties. No new download is required with the original PBF available. The private Puistola model uses the owner's replacement canopy photograph and the HSL diagram in [Ring Rail stations](ring-stations.md). Tapuliaukio brick and glazing are fitted estimates from the [local plaza photograph](https://kaupunginosat.fi/tapulikaupunki/wp-content/uploads/sites/43/2022/05/Tapulipaiva-2008-1.jpg) and [Helsinki street view](https://kerrokantasi.api.hel.fi/media/images/2022/08/41eZz6qZ.jpeg).
+
+### Regional railway equipment
+
+[Rail equipment](../compiler/rail_equipment.py) reuses the BBBike Helsinki OSM extract (SHA-256 `46686832838e0abf876d372330a4d1f7749d6ccb5930363a22b33e2009f67b09`, © OpenStreetMap contributors, ODbL 1.0). Signal records retain the OSM node ID. Positions snap to a compiled track within 1.5 m and shift 3 m to a clear side. Side, orientation, dark double-sided heads and dimensions are scenic estimates. They convey no movement authority.
+
+The compiler estimates gantries at 48 m intervals with a 2.55 m minimum post offset from all track centrelines. It excludes the authored Helsinki approach, mapped bridges, railway tunnels, platforms and compiled station islands and decks. Wide yards and fragmented ways can have gaps. Messenger spans follow the compiled grade between supports on the same line up to 72 m apart. The sag and five intermediate droppers per span are illustrative.

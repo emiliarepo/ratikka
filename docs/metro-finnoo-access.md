@@ -226,7 +226,9 @@ In local QA, tiles -69_9 and -69_10 must both decode before any entrance
 opens. The fit samples the centre and 35 cm to each side at intervals
 of at most 25 cm. Water, blocked paving and unrelated walls close the
 route. C follows the measured doorway height within 30 cm of the model
-and permits 15 cm of variation along the approach. At Meritie the ground
+and allows the larger of 15 cm and 8% of the distance from the door.
+The packed setts drop from +2.017 m to +1.838 m over the first 3 m.
+The old 15 cm limit rejected the whole station. At Meritie the ground
 must match the interpolated L4131E samples within 35 cm. The deck at
 +9.70 m and plaza at +3.40 m use the separate Espoo plan elevations.
 These tolerances are modelling choices. Only the two replaced building
@@ -242,7 +244,7 @@ city root to exercise the packed terrain and add
 export METRO_LOCAL=/path/to/.local
 export METRO_WEST_FILE="$METRO_LOCAL/matin-rebuilt22.json"
 export METRO_KIVENLAHTI_FILE="$METRO_LOCAL/kiven-rebuilt22.json"
-export MATINKYLA_CITY="$METRO_LOCAL/matin40"
+export MATINKYLA_CITY="${KIVENLAHTI_CITY:-$METRO_LOCAL/matin40}"
 node --test --test-concurrency=1 tests/metro-finnoo-west.test.mjs \
   tests/metro-finnoo-kaitaa.test.mjs tests/metro-west-clearance.test.mjs
 python -m qa.metro_matinkyla --local "$METRO_LOCAL" \
@@ -260,8 +262,43 @@ then A at both rates. The scripted journeys used the actual December 14
 M1 runs 1155 to 1210 and 1122 to 1129. The archive returned a 404 for
 vehicle-mark.json during these runs.
 
-The full terrain bake was still running. Check height, occlusion,
-approach collisions and return boarding again on the packed streets.
-The model covers the entrance aprons and exterior stair. Onward walking
-to bus stops remains unverified. Glazing, rock lighting and landing
-finishes are simplified and distant guide edges still shimmer.
+### Packed street checks on 20 December 2026
+
+[HSL’s map index](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat)
+still linked the 1 October diagram. The 24 operator views above show the
+separate A and B approaches, lift change at V, common escalators and both
+island edges. They do not establish finished street grades. The two
+sloping paths are local game connections to older terrain. Their exact
+alignments, rails and lengths are estimates.
+
+* From B, follow the lower plaza to Meritie-local (−6, −8). The 34.5 m
+  path ends at (−40.5, −8) by the packed gravel path. From A take the
+  exterior stair down to that plaza. For a step-free trip between the
+  upper deck and native ground, use the local lift inside and exit at B.
+  The raised deck has no direct connection to a packed upper street.
+* From C, walk straight across the 6 m apron and down the 11 m path to
+  the concrete paving. Both connections require clear samples across
+  their width and a slope of at most 5%. An obstruction closes the
+  station. Check both rails from the deck and from native ground.
+* Check the C lobby from five metres outside the door. Look down the
+  long escalators from long-local (69, −1.8) with pitch −0.44.
+  The terrain and sea must stay outside the lobby, shafts and stairs.
+  Keep the V door and stripe on the original corridor axis.
+
+With both western supplements and the 6,508-tile kiven92 build, the
+packed tests cover C, B and A by lift and B and A by escalator from both
+M1 sides at 15 and 60 Hz. The four C routes use different cars. Reboard
+the next available train after returning to the same island edge. Eastbound
+uses 1155 then 1210. Westbound uses 1122 then 1129 via C or 1137 via
+Meritie. The local station and its approaches reject saves. Native ground
+accepts a walking save after leaving either path.
+
+The Metal browser check used the same journeys with the live Metro and
+street walkers and restored the saved walking positions in a fresh session.
+An initial synchronous script crashed Chromium after 11 journeys.
+Separate runs per rate completed, as did all 12 journeys in a single tab
+with two animation frames between journeys on the combined Kivenlahti
+build. The cause of the earlier crash remains unconfirmed.
+Bus stop connections beyond these paths, the upper street, reverse V
+photographs and surveyed lift dimensions remain open. This test does
+not activate Finnoo publicly.

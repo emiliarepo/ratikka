@@ -1,0 +1,142 @@
+"""Package the compact regional city and its separate, immutable Metro archive."""
+import argparse
+from pathlib import Path
+import subprocess
+import tempfile
+
+if __package__:
+    from . import city_release_v2 as v2
+else:
+    import city_release_v2 as v2
+
+ROOT = Path(__file__).resolve().parents[1]
+TRUNK = '2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb'
+PRODUCER = 'd808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7'
+SUPPLEMENTS = {'matinkyla.json': 3, 'kivenlahti.json': 5, 'vuosaari.json': 4, 'mellunmaki.json': 4}
+ARCHIVE = {'release.json', 'city.json', 'metro.rc', 'metro-world.rc'} | {
+    f'tiles/{k}.rc' for k in v2.GUARDS}
+EXTRAS = v2.EXTRAS - {'metro.rc', 'metro-world.rc'}
+# Fingerprint of the supplied compact inputs, including symlink targets. No deployment authority.
+CANDIDATE = 'f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29'
+
+
+def names(meta):
+    cells = meta['cells']
+    v2.require(len(cells) == len(set(cells)) == 18298 and all(v2.CELL.fullmatch(k) for k in cells),
+               'Invalid regional cells')
+    return (set(v2.BASE) | EXTRAS | {'service.rc'} | set(SUPPLEMENTS) |
+            {'trunk/' + n for n in ARCHIVE} | {f'tiles/{k}.rc' for k in cells})
+
+
+def marker(files):
+    return v2.canonical({'format': 3, 'files': files})
+
+
+def verify_v3(read, revision, *, deep=False, expected_app=None):
+    raw = read('release.json')
+    v2.require(v2.sha(raw) == revision == CANDIDATE, 'Wrong regional inventory digest')
+    files = v2.strict(raw)['files']
+    v2.require(isinstance(files, dict) and marker(files) == raw and all(v2.identity(h) for h in files.values()),
+               'Invalid regional inventory')
+    seen = set()
+
+    def exact(name):
+        data = read(name)
+        v2.require(data and v2.sha(data) == files[name], 'Regional digest mismatch: ' + name)
+        seen.add(name)
+        return data
+
+    meta = v2.strict(exact('city.json'))
+    v2.require(set(files) == names(meta), 'Regional inventory differs from manifest')
+    cells = set(meta['cells'])
+    v2.require(meta['version'] == 1 and meta['partial'] is False and meta['tileSize'] == 192 and
+               meta['tileHeights'] == 'hPlanes' and len(meta['extras']) == len(EXTRAS) and
+               set(meta['extras']) == EXTRAS and meta['counts']['landcover_hsy'] >= 58370 and
+               meta['counts']['parked_car'] >= 96 and len(v2.body(exact('marine.rc'))['marks']) >= 182,
+               'Missing compact regional city or HRI layers')
+
+    archive = exact('trunk/release.json')
+    v2.require(v2.sha(archive) == TRUNK, 'Wrong archived release')
+    index = v2.strict(archive)
+    v2.require(all(files['trunk/' + n] == index[n] for n in ARCHIVE - {'release.json'}),
+               'Changed archived trunk file')
+    v2.require(expected_app in (None, PRODUCER), 'Wrong archived Metro producer')
+
+    def archived(name):
+        return exact('trunk/' + name)
+
+    old, metro = v2.verify_trunk(archived, index, expected_app=PRODUCER, expected_approval=None)
+    v2.require(set(old['cells']) <= cells, 'Missing previous city coverage')
+    v2.verify_tiles(archived, v2.GUARDS)
+    v2.verify_tiles(exact, v2.GUARDS | v2.WEST | {'10_-5'})
+    for name in sorted(SUPPLEMENTS):
+        branch = v2.strict(exact(name))
+        v2.require(branch['week'] == metro['week'] and len(branch['stations']) == SUPPLEMENTS[name],
+                   'Wrong Metro supplement: ' + name)
+        # Western entrances live in client station modules, outside the track supplements.
+        if name in {'matinkyla.json', 'kivenlahti.json'}:
+            v2.require(all(s['entrances'] == [] for s in branch['stations']), 'Unexpected western doors')
+            continue
+        for station in branch['stations']:
+            doors = station['entrances']
+            v2.require(doors and all(f"{int(p['x']//192)}_{int(p['z']//192)}" in cells for p in doors),
+                       'Missing entrance coverage for ' + station['id'])
+
+    paths, timetable, network, service = (v2.body(exact(n + '.rc')) for n in
+                                           ('paths', 'timetable', 'network', 'service'))
+    runs = timetable['routes']
+    ring = {'P-0': 747, 'I-0': 728}
+    v2.require(service['week'] == network['week'] == timetable['week'] == meta['service']['week'] ==
+               metro['week'] == '2026-12-14' and service['feed'] == meta['service']['feed'] and
+               set(paths['routes']) == set(runs) == v2.DIRECTIONS | ring.keys() and
+               runs.keys() <= network['routes'].keys() == service['routes'].keys() and
+               all(service['routes'][k] == trips for k, trips in runs.items()), 'Mixed regional service')
+    v2.require(sum(len(runs[k]) for k in v2.DIRECTIONS) == meta['service']['runs'] == 18827 and
+               len(runs['15-0']) + len(runs['15-1']) == 1840 and
+               {'H0872', 'H0873'} <= {p['code'] for p in paths['platforms']}, 'Missing tram service')
+    for k, count in ring.items():
+        route = paths['routes'][k]
+        v2.require(route['vehicle'] == 'sm5' and len(route['stops']) == 26 and len(runs[k]) == count,
+                   'Wrong Sm5 service for ' + k)
+    for name in sorted(files.keys() - seen):
+        if deep or not name.startswith('tiles/'):
+            exact(name)
+    print(f'V3 city {revision}: {len(cells)} tiles, {len(seen)} exact body checks')
+    return cells
+
+
+def package(source, output):
+    v2.require(not output.exists() and not output.is_symlink(), 'Choose a new stage directory')
+    source = source.resolve(strict=True)
+    v2.require(not output.resolve().is_relative_to(source), 'Keep staging outside the input')
+    meta = v2.strict((source / 'city/city.json').read_bytes())
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        stage = Path(tmp) / 'stage'
+        city = stage / 'city'
+        (city / 'tiles').mkdir(parents=True)
+        (city / 'trunk/tiles').mkdir(parents=True)
+        files = {}
+        for name in sorted(names(meta)):
+            root = source if name.startswith('trunk/') or name in SUPPLEMENTS else source / 'city'
+            data = (root / name).read_bytes()
+            files[name] = v2.sha(data)
+            (city / name).write_bytes(data)
+        release = marker(files)
+        revision = v2.sha(release)
+        v2.require(revision == CANDIDATE, 'Unexpected regional input bytes')
+        (stage / 'release.json').write_bytes(release)
+        subprocess.run(['node', 'qa/packed_elevations.mjs', source / 'city/tiles', city / 'tiles',
+                        '--compact-source'], cwd=ROOT, check=True)
+        verify_v3(lambda n: (stage if n == 'release.json' else city).joinpath(n).read_bytes(),
+                  revision, deep=True, expected_app=PRODUCER)
+        stage.rename(output)
+    print(f'Local V3 only: {revision} in {output}')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path)
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+    package(args.source, args.output)

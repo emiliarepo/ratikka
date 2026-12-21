@@ -42,7 +42,7 @@ export function createTerminus(data: TerminusData | null | undefined,quality: nu
 }
 
 function createPlatforms(group: Group,data: TerminusData | null | undefined,quality: number,front: ReturnType<typeof createEliel>,ring:boolean){
-  const yard=data?createYard(data):null,roof=createLaiturikatos()
+  const yard=data?createYard(data,ring):null,roof=createLaiturikatos()
   const bus=createBussikatos(),stock: {sm5: ReturnType<typeof createTrain>; pad: RailPad}[]=[]
   const models: Model[]=[bus,roof]
   if(data&&yard){

@@ -9,6 +9,7 @@ from shapely import Polygon
 from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
 from .building_heights import storeys
+from .districts import DISTRICT_PROFILES
 from .facades import RENDER_EXCLUDED, consolidate
 from .perustus import FITTED, SPECIAL, extrusion_foot, fit
 from .leikkaus import collapsed, replacement, resolves_taper, tapered
@@ -142,7 +143,7 @@ def style(f):
     if 1920<=construction<1950:
         return 'functional'
     if construction>1998:
-        return 'waterfront' if x>450 and x<2000 or 3350<x<4460 else 'modern'
+        return 'waterfront' if any(b.contains(x,z) for b in DISTRICT_PROFILES['harbour'].bounds) else 'modern'
     if construction==0 and x<300 and -980<z<750:
         return 'classic'
     return 'apartment'
@@ -227,6 +228,8 @@ class Buildings:
             item['colour']=[observation['wall'],observation['wallConfidence'],
                             observation['roof'],observation['roofConfidence']]
             self.city.counts['sampledColour']+=1
+        elif f.get('wall_rgb') is not None:
+            item['colour']=[f.get('wall_rgb'),1,None,0]
         if custom:
             item['landmark']=custom
         self.city.counts["buildingFaces"] += fit(self.city,f,item,origin)

@@ -1,4 +1,4 @@
-import {asset as url} from '../core/city-url.js'
+import {asset as url,cityRevision,cityProducer} from '../core/city-url.js'
 import {list,record} from '../core/rc.js'
 import {requireNode} from './art.js'
 
@@ -34,7 +34,13 @@ async function start(){
   if(!record(meta)||!strings(meta.cells))throw new Error('Invalid compiled city index')
   const extras:unknown=meta.extras??[]
   if(!strings(extras))throw new Error('Invalid compiled city extras')
-  const files=['city.json','paths.rc','timetable.rc','network.rc','fronts.json','horizon.rc','kartta.rc','map.webp',
+  const regional=cityRevision&&cityProducer&&meta.cells.length===18298?
+    (await (await import('../metro/east-access/release.js')).cityFiles(cityRevision,cityProducer,async name=>{
+      const response=await fetch(url(name),{redirect:'error'})
+      if(!response.ok)throw Error('Missing regional file '+name)
+      return response.arrayBuffer()
+    })).regional:undefined
+  const files=regional?['release.json',...regional.roles]:['city.json','paths.rc','timetable.rc','network.rc','fronts.json','horizon.rc','kartta.rc','map.webp',
     ...extras,
     ...meta.cells.map(k=>'tiles/'+k+'.rc')]
   const list=requireNode('index')

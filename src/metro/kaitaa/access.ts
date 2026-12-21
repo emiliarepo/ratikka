@@ -1,5 +1,5 @@
 import {Box3,Group,ShapeUtils,Triangle,Vector2,Vector3} from 'three'
-import {localSurface,type Tile} from '../../core/spatial.js'
+import {localSurface,type Ground,type Tile} from '../../core/spatial.js'
 import {occupied} from '../../core/walls.js'
 import {footprint} from '../access/footprint.js'
 import {cutStreetShell} from '../access/shell-opening.js'
@@ -8,6 +8,7 @@ import {orientedLift} from '../access/lift-car.js'
 import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import type {MappedStationWalk} from '../journey.js'
 import type {Point,Station} from '../stations/frame.js'
+import {connectHall} from '../west/registration.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {kaitaaView} from './view.js'
 import {apronEnd,apronWidth,apronHeight,besideDoor,entrance,halfWidth,normalU,normalV,pavement,
@@ -35,7 +36,25 @@ export function kaitaaAccess(station:Station,quality:'light'|'high'){
 export function kaitaaRoom(stations:readonly Station[],quality:'light'|'high'){
   const station=stations.find(s=>s.id==='2000108')
   if(!station)throw Error('Missing Kaitaa platform')
-  const room=buildAccess(station,quality,true)
+  return localRoom(station,buildAccess(station,quality,true))
+}
+
+export async function kaitaaTerrainRoom(stations:readonly Station[],quality:'light'|'high',
+  city:{ground:Ground;reader:{read(key:string):Promise<Tile>}}){
+  const station=stations.find(s=>s.id==='2000108')
+  if(!station)throw Error('Missing Kaitaa platform')
+  const tile=await city.reader.read(streetTile).catch(()=>undefined)
+  const fit=await fitKaitaaStreet(station,quality,'15-0',tile)
+  if(!fit.open){
+    console.warn(fit.reason)
+    return {room:fit.room}
+  }
+  const {room,door}=fit
+  return {door,room:{...localRoom(station,room),streetSight:([,y]:Point)=>y>hall-2,
+    ...connectHall(station,city.ground,[door],room.dispose,()=>room.world(-5,platform,-3.4))}}
+}
+
+function localRoom(station:Station,room:ReturnType<typeof kaitaaAccess>){
   const {group,walk,dispose}=room
   const [x,,z]=station.platform[1]
   return {station:station.id,group,walk,dispose,crossing:()=>undefined,streetSight:()=>false,

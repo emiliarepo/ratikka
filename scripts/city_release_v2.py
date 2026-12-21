@@ -69,6 +69,25 @@ def verify_v2(read, revision, *, deep=False, expected_approval=None, expected_ap
         seen.add(n)
         return b
 
+    meta,m=verify_trunk(exact, files, expected_approval=expected_approval, expected_app=expected_app)
+    cells=meta['cells']
+    verify_tiles(exact, GUARDS|WEST|{'10_-5'})
+
+    paths,timetable,network,marine=(body(exact(n+'.rc')) for n in ('paths','timetable','network','marine'))
+    require(network['week']==timetable['week']==m['week']==meta['service']['week']=='2026-12-14' and
+            set(paths['routes'])==set(timetable['routes'])==DIRECTIONS and DIRECTIONS<=set(network['routes']) and
+            sum(map(len,timetable['routes'].values()))==meta['service']['runs']==18827 and
+            sum(map(len,(v for k,v in timetable['routes'].items() if k.startswith('15-'))))==1840 and
+            {'H0872','H0873'}<={p['code'] for p in paths['platforms']} and
+            meta['counts'].get('landcover_hsy',0)>=58370 and meta['counts'].get('parked_car',0)>=96 and
+            len(marine['marks'])>=182,'Retained public tram/terrain/water coverage changed')
+    if deep:
+        for n in sorted(set(files)-seen):exact(n)
+    print(f'V2 city {revision}: {len(cells)} tiles, 16 stations both ways, 32 tram directions; {len(seen)} exact body checks')
+    return set(cells)
+
+
+def verify_trunk(exact, files, *, expected_approval, expected_app):
     meta=body(exact('city.json'))
     cells=meta['cells']
     extras=meta['extras']
@@ -129,21 +148,12 @@ def verify_v2(read, revision, *, deep=False, expected_approval=None, expected_ap
     require([p['cell'] for p in edits]==tkeys and sum(len(q['rows']) for q in edits)==1030 and
             all(p['baseTileSha256']==files['tiles/'+p['cell']+'.rc'] for p in edits),
             'Wrong three compact trench source identities')
-    for k in sorted(GUARDS|WEST|{'10_-5'}):
+    return meta,m
+
+
+def verify_tiles(exact, keys):
+    for k in sorted(keys):
         t=body(exact('tiles/'+k+'.rc'))
         require(t['version']==1 and f"{t['i']}_{t['k']}"==k and 'h' not in t and
                 len(base64.b64decode(t['hPlanes'],validate=True))==16*((193*193+7)//8),
                 'Invalid compact downloaded tile '+k)
-
-    paths,timetable,network,marine=(body(exact(n+'.rc')) for n in ('paths','timetable','network','marine'))
-    require(network['week']==timetable['week']==m['week']==meta['service']['week']=='2026-12-14' and
-            set(paths['routes'])==set(timetable['routes'])==DIRECTIONS and DIRECTIONS<=set(network['routes']) and
-            sum(map(len,timetable['routes'].values()))==meta['service']['runs']==18827 and
-            sum(map(len,(v for k,v in timetable['routes'].items() if k.startswith('15-'))))==1840 and
-            {'H0872','H0873'}<={p['code'] for p in paths['platforms']} and
-            meta['counts'].get('landcover_hsy',0)>=58370 and meta['counts'].get('parked_car',0)>=96 and
-            len(marine['marks'])>=182,'Retained public tram/terrain/water coverage changed')
-    if deep:
-        for n in sorted(set(files)-seen):exact(n)
-    print(f'V2 city {revision}: {len(cells)} tiles, 16 stations both ways, 32 tram directions; {len(seen)} exact body checks')
-    return set(cells)

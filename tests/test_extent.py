@@ -151,3 +151,37 @@ def test_kivenlahti_dem_opt_in_and_priority(tmp_path, monkeypatch):
     monkeypatch.setattr(build,'WEST_HASH',digest(tmp_path/build.WEST_SHEET))
     assert list(build.sheets(area,True,cache=tmp_path,kivenlahti=True)) == [
         'nls/L4131.tif',build.WEST_SHEET]
+
+
+def test_regional_margin_around_metro_and_ring_rail():
+    from sources.extent.build import REGIONAL_TILES, T
+    left, top, right, bottom = (i*T for i in REGIONAL_TILES)
+    # Extremes of both rail walks and the eastern and western Metro supplements.
+    assert min(-17521.234-left, -17334.062-top,
+               right-11071.087, bottom-3178.864) >= 1500
+
+
+def test_regional_survey_priority_and_integrity(tmp_path, monkeypatch):
+    from sources.extent import build
+    monkeypatch.setattr(build, 'PINS', {})
+    monkeypatch.setattr(build, '__file__', str(tmp_path/'build.py'))
+    (tmp_path/'sheets.sha256').write_text('')
+    for name in [*build.REGIONAL_SHEETS, build.WEST_SHEET]:
+        path = tmp_path/name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with rasterio.open(path, 'w', driver='GTiff', width=2, height=2, count=1,
+                           dtype='float32', crs=3879,
+                           transform=rasterio.transform.from_origin(1,3,1,1)) as dst:
+            dst.write(np.ones((2,2), dtype='float32'), 1)
+        if name == build.WEST_SHEET:
+            monkeypatch.setattr(build, 'WEST_HASH', digest(path))
+        else:
+            monkeypatch.setitem(build.REGIONAL_SHEETS, name, digest(path))
+    area = sh.box(1,1,3,3)
+    records = build.sheets(area, True, cache=tmp_path, regional=True)
+    assert list(records) == ['nls/L4141.tif', 'nls/L4143.tif',
+                             'extent/raw/L4134B.tif', 'extent/raw/L4134D.tif',
+                             'extent/raw/L4134F.tif', build.WEST_SHEET]
+    (tmp_path/'nls/L4143.tif').write_bytes(b'changed')
+    with pytest.raises(ValueError, match='Unexpected SHA-256'):
+        build.sheets(area, True, cache=tmp_path, regional=True)

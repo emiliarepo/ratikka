@@ -22,8 +22,8 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     const viewpoint=surfaceEye??(train?(train.path??journey.route).pose(train.s):journey.person)
     let nearest:Car|undefined,own:Car|undefined,distance=Infinity
     for(const direction of [0,1] as const){
-      const route=service.routes[direction]
       for(const row of journey.frames(direction)){
+        const route=journey.routeFor(direction,row.run)
         const track=row.path??route
         const p=track.pose(row.s)
         const span=Math.hypot(viewpoint.x-p.x,viewpoint.z-p.z)

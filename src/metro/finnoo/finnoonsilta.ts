@@ -2,6 +2,7 @@ import {meritiePortals} from './meritie.js'
 import {CylinderGeometry,Group,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {orientedLift} from '../access/lift-car.js'
 import type {StreetPortal} from '../access/street-portal.js'
+import {footprint} from '../access/footprint.js'
 import {rockFinish} from './rock.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
@@ -17,6 +18,11 @@ export function finnoonsiltaPath(west:West){
   return {door,path:[west.world(u,west.levels.C,v),west.world(u,west.levels.C,v-3)]}
 }
 
+const anchors:Pair[]=[[-13141.8029,1782.4546],[-13145.9055,1783.261],
+    [-13149.7849,1785.1046],[-13153.23,1789.2453]]
+export const shaftOpenings=footprint(anchors.map(([x,z])=>
+  [[x-2,z-2],[x+2,z-2],[x+2,z+2],[x-2,z+2]]),-4,5)
+
 // OSM 10110998628 and 10132487407–10. The four cars fan out around
 // the lobby. The V doors open onto the outside of the fan.
 export function createFinnoonsilta(group:Group,west:West){
@@ -24,8 +30,6 @@ export function createFinnoonsilta(group:Group,west:West){
   const C=west.levels.C,depth=1.65
   const {door,path}=finnoonsiltaPath(west)
   const lobby=local(-13140.247,1792.3886)
-  const anchors:Pair[]=[[-13141.8029,1782.4546],[-13145.9055,1783.261],
-    [-13149.7849,1785.1046],[-13153.23,1789.2453]]
   const cars=anchors.map(([x,z])=>{
     const [u,v]=local(x,z)
     const angle=Math.atan2(lobby[1]-v,lobby[0]-u),a=Math.cos(angle),b=Math.sin(angle)
@@ -339,7 +343,7 @@ export function createFinnoonsilta(group:Group,west:West){
     if(Math.abs(z-rail)<.28&&lateral>1.82&&lateral<3.68)return
     if(insideFloor(street,x,z))return C
   }
-  return {plan:{C,V,door,path,lobby,cars,depth,rearPath,apron,clearHalf},lifts,floor,dispose:()=>release.forEach(f=>f())}
+  return {plan:{C,V,door,path,lobby,cars,depth,rearPath,apron,clearHalf,street,plazaHalf,plazaDepth},lifts,floor,dispose:()=>release.forEach(f=>f())}
 }
 
 export function finnooWestPortals(scene:ReturnType<typeof createFinnooWest>,surfaceKey:string):StreetPortal[]{

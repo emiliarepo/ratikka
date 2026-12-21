@@ -79,7 +79,7 @@ export function soukkaView(group:Group,{west,east,long,flights,stairs,floors,doo
       const header=(v:number)=>axis.world(run,low+rise+roof,v)
       solid.quad(top(run,-1.2),top(run,1.2),header(1.2),header(-1.2),bronze)
     }
-    for(const v of [-1.16,1.16]){
+    for(const v of [-1.2,1.2]){
       const edge=(i:number,h:number)=>axis.world(run*i/count,low+rise*i/count+h,v)
       solid.quad(edge(0,1.07),edge(count,1.07),edge(count,lowerRoof),edge(0,lowerRoof),0x6a5246)
       solid.quad(edge(0,0),edge(count,0),edge(count,1),edge(0,1),bronze)
@@ -87,15 +87,28 @@ export function soukkaView(group:Group,{west,east,long,flights,stairs,floors,doo
     }
   }
   signs.face(west.world(.1,M+2.9,-4),west.world(.1,M+2.9,4),.84,'C')
+  signs.face(west.world(.14,M+2.9,4),west.world(.14,M+2.9,-4),.84,'A, B')
   signs.face(east.world(.1,M+2.9,-2.8),east.world(.1,M+2.9,4.8),.84,'A, B')
+  signs.face(east.world(.14,M+2.9,4.8),east.world(.14,M+2.9,-2.8),.84,'C')
   signs.face(long.world(-.1,V+2.9,-2.4),long.world(-.1,V+2.9,6.8),.87,'C')
-  for(const [axis,u,y,a,b,label] of [[west,12.58,V,5.1,.7,'M'],[long,run+.08,C,7.1,2.7,'V'],
-    [long,-.08,V,2.7,7.1,'C']] as const){
+  signs.face(long.world(-.06,V+2.9,6.8),long.world(-.06,V+2.9,-2.4),.87,'M')
+  for(const [axis,u,y,a,b,label] of [[west,12.58,V,5.1,.7,'M'],[long,run+.08,C,7.1,2.7,'V']] as const){
     signs.face(axis.world(u,y+2.78,a),axis.world(u,y+2.78,b),.62,label)
   }
   for(const [y,v,a,b,label] of [[A,-1.21,17,8.2,'M'],[A,1.21,8.2,17,'M'],[A,-9.41,2,6.4,'B'],
     [B,-9.41,2,6.4,'AB'],[M,1.21,8.2,17,'A, B']] as const){
     signs.face(east.world(a,y+2.59,v),east.world(b,y+2.59,v),.48,label)
+  }
+
+  // The return board faces passengers turning away from the C doors.
+  signs.face(long.world(run+.14,C+2.9,2.6),long.world(run+.14,C+2.9,-2.6),.68,'V')
+  for(const [axis,y,start,end,l,r] of [[east,A,0,9,-8,-2],[east,A,6,17,1.5,3.7],
+    [east,B,2,18,-3.6,-1.7],[long,C,run+3,run+11,-2,14]] as const){
+    const ceiling=y===B?lowerRoof:roof
+    for(let u=start+.7;u<end;u+=1.55)for(let v=l+.55;v<r;v+=1.55){
+      const [x,h,z]=axis.world(u,y+ceiling-.04,v)
+      solid.box(x,h,z,.105,.035,.105,light)
+    }
   }
 
   // Grating at the upper comb and suspended lamps over the last part of the bank.
@@ -150,7 +163,7 @@ export function soukkaView(group:Group,{west,east,long,flights,stairs,floors,doo
   }
   for(const lane of c.lanes)guide(c.at(0,lane),c.at(-2,lane),long.world(run+6,C,10),long.world(run+6,C,6))
 
-  for(const {at,halfWidth:w,label,length,apron:right,leftEdge:left,depth,lanes,secondOffset} of doors){
+  for(const {at,front:facade,halfWidth:w,label,length,apron:right,leftEdge:left,depth,lanes,secondOffset} of doors){
     const ceiling=label==='B'?lowerRoof:roof
     const front=(batch:Batch,d:number,a:number,b:number,l:number,h:number,color:number)=>
       batch.quad(at(d,a,l),at(d,b,l),at(d,b,h),at(d,a,h),color)
@@ -164,22 +177,50 @@ export function soukkaView(group:Group,{west,east,long,flights,stairs,floors,doo
       for(const v of [left,right])
         solid.quad(at(0,v),at(length,v),at(length,v,-.2),at(0,v,-.2),0x837f7b)
       front(solid,length,left,right,-.2,0,0x837f7b)
-      const canopy=label==='C'?2.35:1.55,h=ceiling-.08
-      solid.quad(at(0,left,h),at(0,right,h),at(canopy,right,h),at(canopy,left,h),bronze)
-      front(solid,canopy,left,right,h-.15,h+.12,0x733e42)
-      for(let v=left+.45;v<right;v+=.9){
-        const [x,y,z]=at(canopy*.62,v,h-.04)
-        solid.box(x,y,z,.11,.025,.11,light)
+      // The B roof belongs to the packed plaza. A and C have bronze soffits.
+      const {canopy,header:h,left:outerLeft,right:outerRight,glassLeft,glassRight,top}=facade
+      const jamb=(secondOffset??0)-w
+      const panels=[0x72474a,0x774e50,0x754a4f,0x7b5354,0x714648]
+      function lining(l:number,r:number,low:number,high:number){
+        const count=Math.ceil((r-l)/.52)
+        for(let i=0;i<count;i++){
+          const a=l+(r-l)*i/count,b=l+(r-l)*(i+1)/count
+          front(solid,.14,a,b,low,high,panels[i%panels.length])
+          front(solid,.145,a,a+.012,low,high,0x492f36)
+        }
+      }
+      lining(outerLeft,outerRight,h,top)
+      lining(outerLeft,glassLeft,-.45,h)
+      lining(glassRight,outerRight,-.45,h)
+      for(const [a,b] of [[glassLeft,jamb],[w,glassRight],...(secondOffset?[[secondOffset+w,-w]]:[])]){
+        if(b-a<.1)continue
+        front(solid,.14,a,b,-.18,.12,dark)
+        front(glass,.14,a,b,.12,h,0x43616a)
+        for(const v of [a,b-.05])front(solid,.15,v,v+.05,0,h,dark)
+        front(solid,.15,a,b,.92,1.06,0x255690)
+        for(const y of [.08,2.4,h-.09])front(solid,.16,a,b,y,y+.06,dark)
+      }
+      if(canopy){
+        solid.quad(at(0,left,h),at(0,right,h),at(canopy,right,h),at(canopy,left,h),bronze)
+        front(solid,canopy,left,right,h-.15,top,0x733e42)
+        solid.quad(at(0,left,top),at(canopy,left,top),at(canopy,right,top),at(0,right,top),dark)
+        for(const v of [left,right])
+          solid.quad(at(0,v,h-.15),at(canopy,v,h-.15),at(canopy,v,top),at(0,v,top),0x603e43)
+        for(let v=left+.45;v<right;v+=.9){
+          const [x,y,z]=at(canopy*.62,v,h-.04)
+          solid.box(x,y,z,.11,.025,.11,light)
+        }
       }
     }
-    if(secondOffset)front(glass,0,secondOffset+w,-w,0,ceiling,0x7d9ca9)
+    if(closed&&secondOffset)front(glass,0,secondOffset+w,-w,0,ceiling,0x7d9ca9)
     for(const lane of lanes){
       const l=lane-w,r=lane+w
       if(closed)front(solid,0,l,r,0,2.45,dark)
       else guide(at(0,lane),at(length,lane))
       front(solid,0,l,r,2.45,ceiling,bronze)
+      if(!closed)front(solid,.14,l,r,2.45,ceiling,0x40393a)
       signs.face(at(-.05,l,2.55),at(-.05,r,2.55),.46,label)
-      signs.face(at(.05,r,2.55),at(.05,l,2.55),.46,label==='B'?'AB':label==='C'?'V':'M')
+      signs.face(at(.18,r,2.55),at(.18,l,2.55),.46,label==='B'?'AB':label==='C'?'V':'M')
       for(const v of [l,r]){
         const side=(batch:Batch,a:number,b:number,color:number)=>
           batch.quad(at(-depth,v,a),at(0,v,a),at(0,v,b),at(-depth,v,b),color)

@@ -116,10 +116,10 @@ export function tapiolaService(pocket:TapiolaPocket,routes:MetroRoute[],fit:Flig
   }
 
   type Hold=(run:MetroRun,offset:number,index:number,until:number)=>void
+  const positions=new Map(routes.flatMap(route=>route.runs.map((r,i)=>[r,{route,i}] as const)))
   function reserve(run:MetroRun,offset:number,changes:Adjustments,hold:Hold){
-    const westbound=inbound.runs[run.order]===run
-    const route=westbound?inbound:outbound,stop=route.tapiola
-    const next=route.runs[(run.order+1)%route.runs.length],epoch=next.order?offset:offset+week
+    const {route,i}=positions.get(run)!,westbound=route===inbound,stop=route.tapiola
+    const next=route.runs[(i+1)%route.runs.length],epoch=i+1<route.runs.length?offset:offset+week
     const depart=callAt(run,stop).depart+offset+shift(run,offset,stop,changes)
     const gap=callAt(next,stop).depart+epoch-callAt(run,stop).depart-offset
     const guard=westbound?(ids.has(run)?first+60+dwell:60):ids.has(next)?60+merge+dwell:30+60+dwell

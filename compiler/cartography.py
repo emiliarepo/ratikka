@@ -19,7 +19,11 @@ from shapely.ops import polygonize
 from .geo import CACHE, OUT, ORIGIN, pack, parts, X0, X1, Z0, Z1
 
 SOURCE = CACHE/'osm/Helsinki.osm.pbf'
-FRAME = sh.box(-13500, -11900, 12700, 5900)
+def atlas_frame(west, north, east, south):
+    return sh.box(min(-13500, west), min(-11900, north), max(12700, east), max(5900, south))
+
+
+FRAME = atlas_frame(X0, Z0, X1, Z1)
 PROJECT = Transformer.from_crs(4326, 3879, always_xy=True)
 
 
@@ -123,7 +127,7 @@ def atlas():
         near = in_playable_detail(x, z)
         if kind in ('buildings', 'lane') and not near:
             continue
-        if kind not in ('coast', 'water', 'green') and not (-13500 < x < 12700 and -11900 < z < 5900):
+        if kind not in ('coast', 'water', 'green') and not sh.contains_xy(FRAME, x, z):
             continue
         e, n = PROJECT.transform(*zip(*loc))
         line = sh.LineString([(a - ORIGIN[0], ORIGIN[1] - b) for a, b in zip(e, n)])

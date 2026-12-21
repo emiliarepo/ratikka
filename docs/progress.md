@@ -855,8 +855,15 @@ The [Finnoo QA ride](metro-finnoo-access.md#local-street-checks-on-20-december-2
 keeps the V opening on the guide beside the extra rock recess. A, B and C
 open together after both approach tiles pass the fit checks. Chromium
 returned to M1 in both directions at 15 and 60 Hz from the closed archive
-threshold and from all three entrances with test terrain. The packed
-kiven92 streets still need the same checks. No public activation changed.
+threshold and from all three entrances with test terrain.
+
+On kiven92 the C approach fell 18 cm over 3 m, closing all three doors.
+The local fit now follows the falling setts. Two sloping paths reach
+native ground and terrain and water no longer cross the C lobby or
+Meritie escalators. The [packed checks](metro-finnoo-access.md#packed-street-checks-on-20-december-2026)
+cover all nine lifts, both M1 sides, return boarding, street saves and
+line 12 controls. A uses the exterior stair or the indoor lift to B for
+onward travel. Public activation and the city bake are unchanged.
 
 ### Ring Rail local work, 20 December
 
@@ -1012,3 +1019,400 @@ passed the geometry20 ride, transfer, road and street checks at 15 and
 60 Hz. The drive selector and Explore map agree. The transfer probe
 allows the doors to finish opening at H0403. Two cyclists approaching
 the Korppaanmäki bend now keep a stable order and pass without contact.
+
+### Regional source grid
+
+The [regional preset](sources.md#regional-metro-and-ring-rail-bake) covers 20,584 candidate tiles. The isolated terrain assembly filled all 780,337,152 padded raster pixels from municipal and national surveys. Run `python -m pytest -q tests/test_extent.py` to check bounds, source priority and changed-sheet rejection. This is a local source check. It does not establish packed city or public route availability.
+
+The local bake produced 18,298 cells and passed validation across 35,448 joins.
+The network and duty checks covered 18,827 weekly tram trips at 15 and 60 Hz.
+The isolated extras step exceeded the default Node heap. It completed with
+`NODE_OPTIONS=--max-old-space-size=12288`. Check the Vuosaari bridge over
+the omitted sea cell `47_-22` before accepting the Metro overlay.
+
+### Offline regional Metro staging
+
+After building the client, point `REGION` at the prepared regional city,
+`ARCHIVE` at geometry20 and `ROUTES` at the directory containing the four
+track supplements. Use a fresh output directory for each run.
+
+```sh
+.venv/bin/python -m scripts.stage_regional "$REGION" "$ARCHIVE" "$ROUTES" .local/regional-atlas --atlas "$TRAM_ATLAS"
+node qa/metro-regional-guards.mjs .local/regional-atlas "$ARCHIVE"
+.venv/bin/python -m pytest -q tests/test_stage_regional.py tests/test_stage_matinkyla.py
+```
+
+Omit `--atlas` to reproduce the original map. The expanded atlas retains
+the same 363 tram platforms. Only `city/kartta.rc` differs between the two
+18,328-file inventories. Keep the four JSON supplements beside `city/`
+and `trunk/`. Load the verified archive with `archivedTrunk()` and apply
+`fitEastTile` once to each hydrated regional tile using that trunk.
+The archive supplies the service and fit instructions. Stream all scenery
+from the regional city. Neither candidate has a city release marker.
+
+All 18,298 grids round-tripped before fitting. Staging restored Herttoniemi
+A/B and moved the single Itäkeskus mall shell back from 39_-25 to 38_-25
+after checking all 1,335 vertices. It restored 54 interior source heights
+by at most 2 cm so the original trench edit still applies. The nine guard
+tiles retain 11,237 height differences from geometry20. Both local audits
+matched every adjacent edge after fitting, all 1,030 trench targets, the
+rendered mall triangles and all 38 entrance heights across 16 stations.
+All 24 Herttoniemi walks passed. Network QA used unpacked equivalents of
+the compact tiles and passed 32 directions. Duty QA used the regional
+service sidecar separately and passed 656 platform visits and 18,827 trips
+at 15 and 60 Hz. Visual checks, extension entrances and the Vuosaari sea
+crossing remain separate integration work.
+
+### Kivenlahti terminal and inbound bore
+
+The [Monday replay](../src/metro/kivenlahti/README.md#terminal-replay)
+uses the archived trunk and both western supplements. It covers the M1
+arrival, lift return and opposite-side boarding at 15 and 60 Hz. A local
+Metal client descent exposed tunnel lining inside the lower down lane.
+The bore now clears the stair wall in the CPU replay.
+
+Kivenlahti A now connects to the local western ride when its terrain and
+building checks pass. The reader columns have collision, signs face both
+ways and the closed west end has a glazed screen. Reviewed the HSL map
+and the [station photos](../src/metro/kivenlahti/README.md#reference-views).
+The screen framing, ceiling pattern and sill height remain estimates.
+
+In the local Metal client, checked both cab directions, the island, both
+through lifts, both escalator banks and boarding M1 1225. Replayed Line 12
+both ways at 15 and 60 Hz. A smoke tile with empty transport layers exposed
+hills through the window bays. Extended pavement and terrain clearance
+across the canopy, then walked out and back with W. The fixture used a
+local test override for the missing cell. The full kiven92 shell, adjacent
+streets and plaza seams still need a clean run. Public admission is unchanged.
+
+### Kivenlahti A on the packed plaza
+
+The [local replay](../src/metro/kivenlahti/README.md#local-qa-ride)
+now uses kiven92 and both verified supplements without tile overrides.
+The old fit expected a ten-corner building. The packed hall has eight
+corners, and the separate canopy blocked the entrance down to ground
+level. The local fit opens the underside and replaces the apartment
+windows with a stepped station roof. The eight adjacent tiles pass
+through unchanged. The public selector and city files are unchanged.
+
+Chromium 160 on Metal at 1050 × 650 ran Monday M1 from Espoonlahti at
+15 and 60 Hz simulation steps. At each rate, both lifts travelled up and
+down, both banks carried passengers through −1 and W crossed A in both
+directions. At 19 m from the glass the walker stood on unblocked native
+pavement at +10.12 m. The lift-only and combined journeys boarded eastbound
+runs 1210 and 1218. Reviewed the plaza from both sides, the lift approaches,
+both island ends and cab views entering and leaving the terminal. Line 12
+ran five control frames each way at both rates.
+
+The roof setback, guide strips and sill levels remain estimates. Rough
+terrain remains beside the outer wings. No onward bus transfer was tested.
+The broader packed replay also found no registered A–C doors at Finnoo.
+All eight Finnoo street journeys failed the same way on unmodified
+d137f60b. The Kivenlahti fit leaves those doors alone.
+
+### Soukka local street checks, 20 December 2026
+
+The [Soukka round trip](metro-soukka-access.md#packed-streets-20-december-2026)
+passed on kiven92 at 15 and 60 Hz in both directions. The local western
+client fits A, B and both C openings, including the covered B plaza.
+Fixed a lost contact at the stair turn. The elevated water feature beyond
+A still needs a compiler check. No public activation or city bake.
+
+### Western Metro on the compact regional city, 20 December 2026
+
+The local Kivenlahti ride now joins the eight western stations to
+regional terrain. Rechecked the HSL diagrams and photo references for
+[Kaitaa](metro-kaitaa-access.md) and [Espoonlahti](metro-espoonlahti-access.md).
+The map catalogue loaded only its app shell, so the linked PDF revisions
+could not be confirmed as the latest. Kaitaa A and Espoonlahti B, C and D
+use measured approaches. Espoonlahti A still lacks the raised deck.
+E and F remain bus connections without surveyed thresholds.
+
+Run `python -m qa.metro_west_regional /path/to/regional` after building.
+On compact manifest `6b5df094c907f405d2bf5bf4c29225c9fbc599d4e13f5ab346c726d5a14ac780`,
+38 scheduled M1 journeys passed on Metal WebGL 2 at 15 and 60 Hz. Each
+left a train, took lifts to native ground and returned to a later train.
+Both directions ran at through stations. Kivenlahti arrivals crossed to
+the departure side. Repeated all 12 Espoonlahti journeys after clearing
+terrain through the B and D corridors. Line 12 cab poses matched at both
+rates in each direction.
+
+Coverage samples one exit per station except Espoonlahti. Cab images
+cover arrivals. Full driving runs, every alternative doorway, the steep
+B approach and dark platform ends at Niittykumpu and Kaitaa still need
+review. The local ride uses the archived trunk and two western supplements.
+Only the compact city passed the eastern shell and trench checks.
+The raw regional bake failed four Itäkeskus guards. No public activation.
+
+### Eastern Metro through journeys on geometry20
+
+The [local browser check](metro-east-through.md) passed 16 complete
+19-stop journeys between Tapiola and each eastern terminal. Ride and
+Drive kept the same dated working across Itäkeskus in both directions
+at 15 and 60 Hz. Both roles resumed after reload. At each rate the
+station checks covered 13 platform lift round trips and 10 door boarding
+and alighting cases. Line 12 passed a short cab smoke check in both
+directions at both rates. The M2 ground extension needed its own horizon
+to avoid a WebGL texture error. Each branch runs separately. Regional
+terrain, street round trips and transfers between branches remain open.
+No change to the public edition.
+
+## 2026-12-20 — Eastern Metro on the compact regional city
+
+Both branches now run in one local selector. The 3,838 dated workings
+include 876 Tapiola returns and 87 westbound M1 trips from Mellunmäki.
+The [regional checks](metro-east-through.md) cover changes in both
+directions between M1 and M2 at Itäkeskus and restoration on each route.
+The tests passed at 15 and 60 Hz with 19 calls per branch from Tapiola.
+With Kivenlahti attached, M1 made 27 calls and M2 retained 19.
+
+The regional client hydrates the city's own nine guarded tiles before the
+archived access fit. The raw regional build disagreed with four Itäkeskus
+sources. The compact candidate passed the same checks. Cleared turf from
+the rail approaches and removed the duplicate paved deck across the
+missing 47_-22 sea cell. Cab and saloon views cover both directions.
+Checked 15 thresholds, 13 lift banks, 10 boarding and alighting cases
+and short Line 12 controls. Complete walks through each station and some
+photo evidence remain open. No public release or city bake changed.
+
+### Private regional preview with all three networks
+
+The local combined city uses the expanded atlas and Ring Rail overlay. Run
+`python -m qa.metro_east_through --candidate "$PRIVATE_PREVIEW" --west kivenlahti`
+and repeat with `--audit "$OUT"` for the bridge. Both branches passed in both
+roles and directions at 15 and 60 Hz. Line 12 and Sm5 I/P starts passed,
+followed by a reload and M1 ride from Kaitaa. The combined station inventory
+is longer than either route, so the QA picker matches physical station names.
+Station street access and architecture still need review before publication.
+
+### Puistola daylight and regional façades · private build
+
+The new roof over tracks 3 and 4 uses paired blue posts and estimated pane spacing. The brick paving has no coloured pattern. Each fragment samples the pane between it and the sun and filters only direct diffuse light. Check the regional I/P overlay with roof w58530742 at (5025.7, −11798), facing 3.36 radians with pitch 0.16. Compare summer clear noon and 16:00 with overcast noon and midnight. The bands should move and then vanish. The approximation covers the platform, leaving trains and nearby ground outside this effect.
+
+The two Tapuliaukio blocks have preliminary brick retail finishes. Mapped material and wall colour ingestion and bounded harbour styling require a new source assembly and bake. Run tests/test_building_heights.py and tests/test_extent.py. No public activation.
+
+## 2026-12-21
+
+Regional railway scenery request, local equipment pass. The initial 1,488-line preview produced 1,934 gantries, 3,053 messenger spans and 414 scenic signals. Rebuild equipment after track grade changes. With temporary client wiring, drive 12, I and P in both directions at 15 and 60 Hz. Inspect the cab at Puistola and 255 m after the stop in each rail direction. Both approaches showed trusses and droppers clear of the track. Station and bridge exclusions leave gaps. No full regional visual survey or public activation.
+
+### Regional railway integration · local only, 21 December 2026
+
+Run `.venv/bin/python -m compiler.regional_rail HELSINKI_PBF PASSENGER_CITY NEW_DIRECTORY/paths.rc --beds` with the regional I/P city and an empty destination. Overlay its paths and changed tiles on a separate copy of the input. Preserve the regional atlas, Metro supplements and passenger timetable. Rebuild from the passenger city for each pass.
+
+The local preview adds 1,091 scenic sections, six Ilmala depot shells, 1,938 gantries, 3,070 overhead spans and 414 unlit signal models. Cross sections show four tracks at Puistola, Tapanila and Hiekkaharju and six at Tikkurila. All 1,456 neighbour comparisons around fitted terrain agreed. The 3.5% scenic grade limit is a modelling choice. These tracks do not introduce new drivable services.
+
+Integrated the Tapanila, Tikkurila, Hiekkaharju, Myyrmäki, Louhela and Martinlaakso access changes. Check both Ring Rail directions with the real client on the combined overlay. Inspect secondary entrances, depot wall collisions, bridge clearances and remaining gaps in overhead equipment before release. Finish the stations and tracks first, release the verified network, then make the trailer. Seasonal encounters follow separately.
+
+Combined WebGL checks passed both Line 12 starts at 15 and 60 Hz and the I/P boarding, door and alighting sweep in both directions. The Puistola platform view shows the parallel tracks. Tikkurila still has grass through ballast, and the Ilmala approach at x −1370, z −4210 shows rock through a track underneath the road bridge. Recheck these with the local regional overlay after correcting the grade separation. Keep I/P private.
+
+### Ilmala and Tikkurila track beds · local correction
+
+The regional overlay now cuts high ground under mapped auxiliary tracks and the four Dixi platform tracks. It leaves lower road voids intact. The corrected overlay regenerated 389 tiles with 1,546 matching shared-edge comparisons. Repeated compilation produced identical tile bytes.
+
+In the combined client, recheck Ilmala from (−1370, 37, −4210), bearing 0.7 and pitch −0.5, and alight from I at Tikkurila. The rock and grass no longer cover the rails in these views. The edge of the Ilmala cutting remains angular. Both Line 12 starts passed at 15 and 60 Hz. The packed airport join check now counts passenger endpoints separately from scenic sidings. Regenerate the December route fixture before testing to use Tikkurila track 205.
+
+### Puistola platform · regional preview
+
+Added four glazed windbreaks with paired timber seats based on the supplied platform photograph. Bay positions and dimensions are estimates. The shared edge between tracks 3 and 4 no longer draws a yellow stripe through the seats. Canopy lighting remains sun-dependent.
+
+In the combined local build, start I and P at Puistola, check the platform from (5025.7, −11798) facing 3.84 radians, then alight and reboard both services. Both 100 m boarding lanes passed contact checks every 10 cm at 3.1 m from the roof centre. Both Line 12 directions started at 15 and 60 Hz. Street access remains separate work.
+
+### 21 December 2026 — private regional station integration
+
+Integrated the Dixi concourse, both Tikkurila underpasses and the Hiekkaharju and Tapanila exits. Added both Puistola approaches and paired through lifts. The first client capture showed a solid baked wall across the doors despite passing walking tests. The replacement entrance now suppresses that shell. The regional replay covered both train directions and eleven independent lifts at 15 and 60 Hz. Both Puistola boarding lanes passed clearance checks. Onward bus transfers and street approaches remain open work. No release change.
+
+### West Vantaa on the private regional build
+
+Integrated Myyrmäki escalators and north ramps, Louhela and Martinlaakso
+access. All 12 station replays passed with the timetable held during walks.
+Filtered plants at the new entrances and ramp edges, then inspected both
+Louhela signs and the Myyrmäki west ramp in WebGL. The earlier full I/P
+boarding replay passed both directions before these west Vantaa updates.
+
+
+### Lentoasema and Aviapolis · local regional candidate
+
+Connected both ends of each island to the street, including the terminal
+travel centre. The [airport station checks](ring-stations.md#lentoasema-and-aviapolis)
+cover scheduled I and P alighting and boarding, escalators and lifts at
+15 and 60 Hz. All 16 round trips passed, along with both Line 12 starts,
+40 lift rides and 48 belt checks. Recheck the pavilion and hall joins and
+the estimated dimensions against field evidence. No activation, city bake
+or public release.
+
+
+## 2026-12-21 · Northern Helsinki commuter walks, local branch
+
+The owner requested train-to-street journeys on I and P at Käpylä,
+Oulunkylä, Pukinmäki and Malmi. The local client adds station roofs,
+seating, signs, stairs, underpasses, bridge decks and nine through lifts.
+Oulunkylä retains its existing tenth lift and tram 15 connection.
+
+Run `python -m qa.north_main_access PATH_TO_FIXED` against the combined
+regional city. All eight door-to-exit return walks reached the expected
+height and reboarded. The ten cars travelled both ways at 15 and 60 Hz.
+Both line 12 directions passed drive and ride starts at both rates in
+WebGL 2. Both rail services reached tram stops H0726 and H0727 and returned.
+The close views exposed two solid Käpylä shells and open terrain beside
+Oulunkylä’s ramp. The client now replaces the city registry shells and
+lines the ramp with retaining walls.
+
+See [station evidence and limits](ring-stations.md#northern-helsinki-passenger-checks-21-december-2026).
+Malmi uses bridge entrances in place of mall interiors and fixed steps
+for the escalator. The public edition and city data have not changed.
+
+
+### 21 December 2026 — northern Ring Rail passenger journeys
+
+Connected both ends of Vantaankoski, Vehkala and Leinelä and all three
+Kivistö entrances on the private regional build. The first client views
+showed a wall across Leinelä and the walking replay caught a blocked
+approach at Vehkala. Replaced the overlapping shells and moved canopy
+supports clear of the stairways.
+
+The [station replay](ring-stations.md#northern-station-replay) passed
+line 12 drive and ride in both directions and all 36 I and P entrance
+checks at 15 and 60 Hz. It exercised 13 lift cars and six escalators.
+The replay keeps the train at the stop during the walk. Street geometry
+outside the checked landings, onward bus transfers and architectural
+details without matching photographs remain open. Local work only.
+
+### Regional data package, 21 December 2026
+
+The [offline V3 preflight](web-edition.md#check-the-regional-candidate-offline)
+verified 18,329 objects for the unified Sm5, tram and Metro candidate.
+The client decoded all 18,298 compact tiles. Local checks rejected changes
+to the service, a western supplement, the archived Metro, an archived guard
+tile and two regional tiles. The Pages Function resolved every inventory
+path against a local bucket fixture. Live routing and western entrance
+walks remain separate checks. No upload, pin change or deployment occurred.
+
+The combined client passed 36 northern Vantaa journeys after correcting
+a solid baked wall under the Vehkala shelter. A local server using the
+release revision in HTML and no QA flags showed I, P, M1 and M2 in the
+same selector and launched M1 at Kivenlahti. Public deployment, legacy
+street exits and save compatibility still need verification.
+
+## 2026-12-21
+
+### Western I and P passenger journeys
+
+Local work on Huopalahti, Pohjois-Haaga, Kannelmäki and Malminkartano
+connects the train doors to the [station walks](ring-stations.md#western-branch-walks).
+The regional city remains unchanged. Four through lifts serve the two
+Pohjois-Haaga platforms and two Huopalahti crossings. Kannelmäki keeps
+the station bridge closed. Both Malminkartano portals have pedestrian
+approaches and a stone surround.
+
+Run `python -m qa.haaga PATH_TO_FIXED --output /tmp/haaga-views` from
+the project environment. Inspect the west office wall at Pohjois-Haaga,
+the Sitratie detour, both rock portals and the four outer stair and ramp
+ends at Huopalahti. The first local pass exposed a solid shelter across
+the platforms, an office wall in the walk and open terrain beside the
+stairs. The revised walks use the mapped shelter outlines, stop before
+the office and have retaining walls. The current facade details and
+street grades remain approximate.
+
+The WebGL run on the fixed regional city passed 28 round trips,
+48 Sm5 door landings and eight reboardings. Line 12 started in both
+directions in drive and ride modes at 15 and 60 Hz. These are local
+checks. They do not establish wheelchair access or tram boarding.
+
+### 21 December 2026 · Helsinki and Pasila, local I/P client
+
+Connected both Helsinki banks across the terminal and added the passenger
+passage with stairs and four lifts. At Pasila all six islands now reach
+Tripla by stairs and lift and the northern crossing by ramp. Kept the
+tram bridge and opened two routes through the existing frontage. Raised
+the Central passage above water and moved two flights clear of the edge
+markings. The [journey check and evidence](ring-stations.md#helsinki-and-pasila)
+cover 16 scheduled train-to-street returns at 15 and 60 Hz and four Line
+12 cab starts. The prepared city passed 27 focused client tests without
+skips. Pasila lift positions and passage heights are estimates. No city
+bake, activation or public release.
+
+### Unified Ring Rail integration, 21 December 2026
+
+On the 18,298-cell regional fixture, `qa.haaga` passed 28 round trips
+and eight reboardings. The subsequent I/P replay checked waiting,
+boarding, door landings and alighting in both directions. After merging
+Central and Pasila, `qa.helsinki_pasila` passed 16 scheduled journeys
+including all ten lifts. The combined station and landmark suite passed
+27 checks without skips. Pasila's hall still has sparse furnishings.
+These checks do not certify every step-free transfer.
+
+`python -m qa.regional_selector STAGE` exercised the normal menu and cold
+Continue at Kivenlahti on a local copy of the packaged site with the V3
+city pin. That check preceded the last six station integrations. Repeat
+it after restoring legacy Metro street access and before deployment.
+No release pins changed.
+
+## 2026-12-21
+
+Integrated the legacy street rooms locally on the pinned regional V3
+candidate. The archived V2 inventory authenticates the trunk and its room
+recipes. Regional paths, meshes and terrain still come from the V3 inventory.
+Prepare Kulosaari before extending the routes so the shared station keeps
+its grade. Limit horizon cuts to the visible patch to keep the combined
+shader manageable. Reviewed the [HSL index](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat)
+and [Tapiola diagram dated 11 August 2025](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/tapiola_865x1180_11082025.pdf)
+for the two regional shell identities. No station layout changed.
+
+Run `python -m qa.regional_selector STAGE` for the public picker and
+M1 Continue at Kivenlahti. Add `--rooms` for a separate instrumented
+client run. All 30 stations had walks. The street handler entered and
+returned through 92 trunk and eastern gates and 20 western gates across
+eight rooms. These are synthetic threshold steps, not complete walks from
+trains. Both line 12 directions rendered five cab frames at each of 15 and
+60 Hz without WebGL or streaming errors. A local loader probe admitted V2
+and rejected a wrong producer, a modified inventory and six corrupted files.
+The optional metro-kulosaari fixture failed the existing terminal landing
+comparison. Full visual inspections, older save migration and deployment
+remain unverified. No upload or activation occurred.
+
+### Kontula shopping centre approach on the unified regional client
+
+The B hall replay previously turned at the plane of the glazing. The side doors now block movement at the jambs and windows. Approach the opening two metres inside the hall, then cross on its centreline. Run qa.regional_east_passengers against the staged V3 directory and inspect KontulaB-hall.jpg in both directions. The local Metal rerun passed at 15 and 60 Hz. Five branch tests passed and two optional surroundings fixtures were absent. This checks the bridge approach, not the onward shopping centre interior.
+### Legacy Metro saves and Kulosaari passenger checks
+
+On the local regional candidate, Continue now checks the V2 trunk slot
+when the combined network has no current save. It keeps the old slot
+intact. Assigning stock by the original line order before splitting the
+branches restored ten rejected westbound checkpoints in the initial
+60-case test.
+
+After building, run `python -m qa.regional_selector STAGE --legacy`.
+The WebGL client resumed 90 generated V2 checkpoints across Ride, moving
+Ride and Drive. It also loaded an Itäkeskus trip through Continue and
+saved it with the regional origin. The test uses the archived timetable
+and current room contacts. It does not cover every historical walking
+pose, hold or turnback. An exploratory probe without room contacts
+rejected default walks at Ruoholahti and Kulosaari in both directions.
+A separate run loaded the full V2 geometry20 city in the current client.
+All 30 Ride saves and 30 walks captured immediately after alighting
+restored on V3, including both directions at those stations. The V2
+server reported a missing vehicle-mark.json during capture. The regional
+restore completed without page errors. The public selector also resumed
+M1 at Kivenlahti after a reload.
+
+An M2 rider had an available landing at each of the 16 trunk stations
+in both directions at 15 and 60 Hz. At Kulosaari the passenger left the
+train, took the lift down, crossed A to the street, returned by lift,
+boarded another train and alighted at Kalasatama. Other stations still
+need complete street walks. See the [10 August 2026 HSL plan](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/kulosaari_865x1180_10.8.2026.pdf)
+and [entrance and hall photos](metro-east-halls.md#kulosaari--brändö).
+No station layout changed.
+
+The optional island archive reproduced the terminal landing failure on
+657e2d6f. The test counted Hakaniemi D as a platform entrance during the
+December market-hall restriction. The corrected test checks the IDs and
+landings of the open entrances. All seven service tests passed with
+`METRO_FILE` set to the island archive. Use the original `geometry20`
+for the authenticated Kulosaari walking tests. Regional terrain has
+different hashes. No release or deployment changed.
+
+### Unified regional release checks
+
+Run `python -m qa.regional_selector STAGE --ring` after building. The pinned regional browser session uses the normal release loader with Metro present and starts both directions of tram 12 and Sm5 lines I and P. The scheduled stop replay passed for all 26 calls per direction, checking six door landings at each arrival and reboarding at intermediate stops. This is a sequence of station starts, not a continuous drive.
+
+After integrating the raised Solmutori approach, all 16 Espoonlahti A–D trips passed with `python -m qa.metro_west_regional STAGE --stations 10`. The separate `--rooms` selector check found 30 Metro stations, 92 trunk and eastern crossings and 21 western crossings. These are local results. The routing prerequisite deployed separately while the public edition retained its old city pin.

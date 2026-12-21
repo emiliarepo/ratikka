@@ -376,10 +376,10 @@ const farFragment=`
   diffuseColor.rgb=outside>0.?perimeter():base*macro*(.78+grain(worldPos.xz*.08)*.36);
 `
 
-function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,extent:T.Vector2|null=null,cut='',tileOptics?:NearTileOptics){
+function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,extent:T.Vector2|null=null,cut='',tileOptics?:NearTileOptics,
+  map=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)){
   const far=!!mask
   const mat=new T.MeshLambertMaterial({side:T.FrontSide})
-  const map=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)
   const origin=new T.Vector3(tile.x,tile.z,tile.factor)
   const pixels=tile.edgePixels
   const edgeMap=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
@@ -523,7 +523,7 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
   return g
 }
 
-export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number)=>string,farCut='',
+export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number)=>string,farCut:string|((x:number,z:number,size:number)=>string)='',
   nearFragment?:(x:number,z:number,size:number)=>string){
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&new Set(meta.cells)
@@ -542,7 +542,17 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
   // A single continuous mesh defeats frustum culling for the 8 km extent.
   // Partition it on identical grid corners, excluding entirely submerged slabs.
   const distant=new T.Group()
-  const distantMat=surface(shared,data,mask,new T.Vector2(x1-x,z1-z),farCut)
+  const horizonMap=arrayTexture(data.ground,data.dim,data.height)
+  const materials=new Map<string,T.MeshLambertMaterial>()
+  function distantMaterial(sample:HeightField,size:number){
+    const cuts=typeof farCut==='string'?farCut:farCut(sample.x,sample.z,size)
+    let material=materials.get(cuts)
+    if(!material){
+      material=surface(shared,data,mask,new T.Vector2(x1-x,z1-z),cuts,undefined,horizonMap)
+      materials.set(cuts,material)
+    }
+    return material
+  }
   distant.name='Maa • far'
   const stride=72,step=horizon.step,patches:Patch[]=[]
   for(let col=0;col<nx;col+=stride)for(let row=0;row<nz;row+=stride){
@@ -596,7 +606,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
         patch.mesh=null
       }
       if(!patch.mesh&&d2<(limit+48)**2){
-        const mesh=patch.mesh=new T.Mesh(patchGeometry(sample,dx,dz),distantMat)
+        const mesh=patch.mesh=new T.Mesh(patchGeometry(sample,dx,dz),distantMaterial(sample,step*Math.max(dx,dz)))
         mesh.renderOrder=10
         mesh.userData.origin=origin
         mesh.updateMatrixWorld(true)

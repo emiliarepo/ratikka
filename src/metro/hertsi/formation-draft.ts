@@ -90,7 +90,7 @@ export async function prepareHertsiFormationDraft(read:(role:Role)=>Promise<Arra
 /** A render-only recipe over checked source roles. Production supplies its
  * verified current inventory, rather than manufacturing an old archive header. */
 export async function prepareHertsiFormationFit(index:Readonly<Record<string,string>>,
-  read:(role:Exclude<Role,'release.json'>)=>Promise<ArrayBuffer>){
+  read:(role:Exclude<Role,'release.json'>)=>Promise<ArrayBuffer>,terrain:Readonly<Record<string,string>>=index){
   const exact=async (role:Exclude<Role,'release.json'>,digest:string)=>{
     const bytes=await read(role)
     demand(await releaseHash(bytes)===digest,'wrong immutable '+role)
@@ -104,7 +104,7 @@ export async function prepareHertsiFormationFit(index:Readonly<Record<string,str
     const key=tile.key as Site,role=('tiles/'+key+'.rc') as keyof typeof C.tiles,sha=C.tiles[role]
     demand(tile.role===role&&tile.digest===sha&&index[role]===sha,'wrong tile owner or cached input '+tile.key)
     demand(tile.owners.map(o=>o.id).join()===sites[key].join(),'wrong or repeated formation owner')
-    const stock=await hydrateExact(await exact(role,sha))
+    const stock=await hydrateExact(await exact(role,terrain[role]))
     demand(stock.key===key,'decoded wrong geometry tile')
     const owners=await Promise.all(tile.owners.map(async o=>{
       const cut=Float64Array.from(o.cm),source=Uint32Array.from(o.facesOfOrigin)

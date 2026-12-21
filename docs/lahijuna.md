@@ -1,5 +1,9 @@
 # Sm5 at Helsinki Central
 
+**Keep I/P local until the whole Helsinki–Airport–Helsinki loop is complete
+and verified in both directions.** All clipped services, station models
+and overlays are for local testing only. Do not publish a partial line.
+
 Local implementation and isolated GPU checks, 13 December 2026. The station request calls for an original four-section electric unit with an economical distance version. Acceptance covers both ends, a readable destination, reversible white and red lamps, side-selective sliding doors, the roof silhouette, rail contact and six units at fewer than nine colour draws each. Yard integration, scene performance and release remain separate.
 
 ## Placing the train
@@ -138,3 +142,79 @@ vertical access and line 15 walking transfers still need work.
 Run `qa/ring_rail.py` against that build to check each scheduled
 boarding position and all 96 train door landings. The check restores
 individual calls. It does not drive each journey from end to end.
+
+Use `--haaga` to extend the western pair to Pohjois-Haaga. The eastern
+pair still ends at Oulunkylä. All four journeys use the original feed
+times at the retained stops. See [station notes](ring-stations.md) for
+the difference between boarding checks and street access.
+
+For the local Pukinmäki and Kannelmäki overlay, run the [full
+ground survey](sources.md#ring-rail-ground-survey) first, then pass
+`--terrain .local/ring-dem` to the same city command. Keep the PBF at
+`SOURCES/osm/Helsinki.osm.pbf`. The compiler reads the pinned southern
+sheets from SOURCES. New cells contain MML terrain with a generic ground
+material. They have no street or building survey. Off-platform walking
+is blocked there. The northern horizon has ground only along the rail
+corridor, with empty space elsewhere. Existing street atlas coverage
+ends at the original city boundary. This partial build is local only.
+
+Add `--rock` to the terrain command for Malmi and Malminkartano.
+The approach to Malminkartano includes both ends of the rock station.
+The tunnel floor, lights and side platforms are local geometry. Check
+the two H0084 boarding faces in the cab and on foot. The current view
+still uses outdoor lighting inside the tunnel.
+
+Use `--terrain .local/ring-dem --vantaa` for the Tapanila and Myyrmäki
+extension. Run `python3 qa/ring_coverage.py .local/ring.json web/city`
+to compare distinct stations with scheduled calls in both directions
+against the complete loop. The report counts Helsinki and Pasila once
+each and lists their separate tracks. Use the Chromium door checks
+and station notes to assess what passengers can do at each stop.
+
+Use `--terrain .local/ring-dem --pairs 4` to reach Puistola and Louhela.
+Each pair adds one station on either side. The first pair is Pukinmäki
+and Kannelmäki. The second and third retain the `--rock` and `--vantaa`
+shortcuts.
+
+For `--pairs 5` and later, regenerate the route input and terrain samples
+with the [Tikkurila switch correction](sources.md#tikkurila-track-assignment).
+The fifth pair serves Tikkurila and Martinlaakso.
+
+The sixth pair (`--pairs 6`) serves Hiekkaharju and Vantaankoski.
+
+The seventh pair (`--pairs 7`) serves Leinelä and Vehkala. Both island
+platforms are in the local terrain strip. Street access is incomplete.
+
+With `--pairs 8` the western side continues to Kivistö. The eastern
+side stays at Leinelä. This lets the client check both covered sections
+before extending the approaches through the airport tunnel.
+
+## Complete local I and P circuits
+
+Regenerate the December route input and height samples first. From
+the root of the isolated checkout run the following against an
+existing base city and a fresh destination.
+
+```sh
+python -m compiler.ring_rail "$SOURCES" .local/ring.json
+python -m sources.ring_ground "$SOURCES" .local/ring-dem .local/ring.json --offline
+python -m compiler.ring_city "$BASE" "$OUTPUT" .local/ring.json "$SOURCES/osm/Helsinki.osm.pbf" --terrain .local/ring-dem --loop
+python3 qa/ring_coverage.py .local/ring.json "$OUTPUT"
+```
+
+Omit `--offline` to acquire the pinned northern sheets on first use.
+For client verification choose an unused `web/city` as the destination.
+The full overlay has I-0 and P-0. Each service visits Helsinki and
+Pasila twice, with 26 scheduled calls at 24 stations. The approaches
+overlap at Lentoasema during compilation. The packed timetable keeps
+one trip ID and a single airport call for the whole journey. Recreate
+old test saves from clipped routes because their keys and stop indices
+refer to shorter services.
+
+Run `python -m pytest -q tests/test_ring_rail.py`, build the client,
+run `node --test tests/ring-rail.test.mjs`, then `python qa/ring_rail.py`.
+The timetable check samples a full departure in each direction at
+15 and 60 Hz. The Chromium pass starts at individual stops for the
+boarding checks. It does not drive between every pair of stations.
+Check [the station notes](ring-stations.md) for missing entrances,
+transfer paths and structures. This remains a private local overlay.

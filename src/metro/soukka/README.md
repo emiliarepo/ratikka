@@ -26,10 +26,8 @@ The reverse view of B's local doors, stair turn, tactile paths and exact glazing
 
 ## Integration
 
-Use one room for station 2000109. The existing `soukkaRoom` always closes the street. For a fitted room, load the two hydrated tiles named in `soukkaTileKeys` and call `soukkaAccess(station, quality, tiles)`. If a known facade crosses a doorway, use `await prepareSoukka(station, quality, tiles, shells)`. Each shell needs a door label, owner ID, source face count and SHA-256 digest of its original triangles. Only the matching doorway prisms may remove render faces. The repository has no approved production shell fingerprints yet.
+Use one `soukkaTerrainRoom` for station 2000109. Only the local Kivenlahti client supplies the pinned 6,508-cell terrain. The room reads both tiles in `soukkaTileKeys`, checks each source mesh by face count and SHA-256, then fits the doors against the hydrated tiles. A and B share bw41446253. C uses bw897304227. The covered plaza at B uses bw1109614273. Keep the canopy above the pedestrian opening.
 
-Check `room.fit` before registration. A failed check leaves opaque doors, indoor circulation and an empty portal list. Checks cover floor alignment, local terrain height, apron obstructions, and mesh intersections at the entrance and hall. The 18 cm apron tolerance allows for coarse elevation samples. The room validates replacement tiles again and rejects a changed fit. Keep the existing room closed if the city changes.
+A missing tile, changed shell or failed apron check leaves opaque doors and indoor circulation. Replacement tiles must pass the same checks. Both C openings share one map entry. Walking saves resume beyond the apron. Dispose the room with the station to restore its original entrances.
 
-Register `room.portals(surfaceKey)` together. Use `StreetPortals.componentsAt` for the shared walk, update, terrain, and disposal hooks. Advance support once per simulation tick. The two C apertures share one map entry. No public registration or flag change is included.
-
-After compilation, run `node --test tests/metro-soukka-access.test.mjs`. The fixture covers all ten cars, both C apertures, lift-only returns, the stair and escalators at 15 and 60 Hz. It checks empty shafts, moving cars, wrong floors, glazing, clearance, bounded facade cuts and invalid tiles. The final city, rendered signs, keyboard and touch controls, cab views and street comparisons remain unverified in this pass.
+After compilation run `KIVENLAHTI_CITY=/path/to/kiven92 node --test tests/metro-soukka-access.test.mjs`. An unset variable skips the packed street test. See the [scheduled rides](../../../docs/metro-soukka-access.md#packed-streets-20-december-2026) for the controls, transfers and remaining evidence gaps.

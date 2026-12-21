@@ -4,6 +4,7 @@ import {ainoaGarden} from '../metro/tapiola/kirjokansi.js'
 import {squareFront,squareShells} from '../metro/tapiola/merituulentori.js'
 import {itisBallastRenderPlants,itisBallastTerrainFragment,type ItisBallastMode} from '../metro/itakeskus/ballast-view.js'
 import {hydrate} from '../core/spatial.js'
+import type {MetroData} from '../metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../metro/east-access/contract.js'
 import type {EasternScene} from '../metro/east-access/scene.js'
 import {createEastTracks} from '../metro/east/tracks.js'
@@ -191,7 +192,8 @@ export class CityView {
     stationCut?:(x?:number,z?:number,size?:number)=>string,stationShells:readonly string[]=[],
     private readonly fitStreetTile?:(tile:Tile)=>Promise<Tile>,openUniversityA=false,openUniversityF=false,railwayHall=false,kalaStreetA=false,kalaNorthLift=false,kamppiD=false,
     nearTerrainFragment?:(x:number,z:number,size:number)=>string,kalaSouthLift=false,private readonly itisBallastVisual?:ItisBallastMode,private readonly itisPlatformPlantVisual=false,kulosaariNative=false,
-    private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false){
+    private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false,
+    private readonly regionalTrunk?:MetroData){
     const daylight=!!metro?.directions[0].surface
     this.scene=scene
     this.meta=meta
@@ -204,7 +206,9 @@ export class CityView {
     this.ground=new Ground(meta,paths,section)
     this.ground.piers=this.piers
     const expanded=!!paths.routes?.['15-0']&&!!paths.routes['15-1']
+    this.rata=createRata(paths,true,weather)
     this.replacements=cityReplacements(expanded)
+    if(this.rata)this.replacements=new Set([...this.replacements,...this.rata.shells])
     if(stationShells.length)this.replacements=new Set([...this.replacements,...stationShells])
     if(metro?.stations.some(s=>s.id===KEILANIEMI))
       this.replacements=new Set([...this.replacements,...keilaReplacementIds])
@@ -270,10 +274,9 @@ export class CityView {
     }
     let kuloIsland:ReturnType<typeof kulosaariPavedIslandTerrain>
     if(paths.pasila){
-      this.pasila=createPasilansilta(paths,weather)
+      this.pasila=createPasilansilta(paths,weather,this.rata?.openPasila)
       if(!this.pasila)throw Error('Missing compiled Pasila deck')
       this.ground.pasila=this.pasila
-      this.rata=createRata(paths,true)
       this.ground.rata=this.rata??undefined
       this.redi=this.ground.redi=createRedi(daylight,kalaStreetA,kalaNorthLift,kalaSouthLift,extendedRedi)
       if(daylight){
@@ -286,7 +289,7 @@ export class CityView {
           if(kulosaariNative)kuloIsland=kulosaariPavedIslandTerrain(island)
         }
       }
-      this.tripla=this.ground.tripla=createTripla(paths.pasila.rows)
+      this.tripla=this.ground.tripla=createTripla(paths.pasila.rows,'render',this.rata?.openPasila)
       this.layers.bridges.add(this.pasila.group)
       if(this.rata)this.layers.bridges.add(this.rata.group)
       this.layers.landmarks.add(this.redi.group,this.tripla.group)
@@ -302,9 +305,11 @@ export class CityView {
     }
     const approach=this.eastTrack?.westFormation,prior=this.metrosilta?.terrainCut
     const hertsiFragment=this.east?.hertsiTerrainFragment,itisFragment=!!this.itisBallastVisual&&!!atlas
-    this.terrain=terrainKit(meta,horizon,weather,approach||stationCut?
-      (x,z,size)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??''):prior,
-      (approach?.cut()??'')+(stationCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
+    const railCut=this.rata?.terrainCut
+    this.terrain=terrainKit(meta,horizon,weather,approach||stationCut||railCut?
+      (x,z,size)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):prior,
+      regionalTrunk?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
+        (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
           (itisFragment?itisBallastTerrainFragment(x,z,size,this.itisBallastVisual):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment)
     this.layers.terrain.add(this.terrain.distant)
@@ -390,10 +395,16 @@ export class CityView {
       const next=this.loadQueue.shift()
       if(!next)break
       const {key}=next
-      const bytes=this.scopedTileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
+      const bytes=this.regionalTrunk?undefined:this.scopedTileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
       const task=(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key)).then(async raw=>{
-        const tile=fitEastTile(raw,this.eastAtlas)
-        const fitted=this.fitStreetTile?await this.fitStreetTile(tile):tile
+        const tile=fitEastTile(raw,this.regionalTrunk??this.eastAtlas)
+        const street=this.fitStreetTile?await this.fitStreetTile(tile):tile
+        const terminal=this.rata?.fitTerminal?.(street)
+        const fitted=terminal?await terminal:street
+        const roofs=this.rata?.roofs
+        if(roofs&&fitted.walls?.some(([id])=>roofs.has(id))){
+          fitted.walls=fitted.walls.filter(([id])=>!roofs.has(id))
+        }
         if(this.desired.has(key))this.loaded.set(key,fitted)
       }).catch(e=>{
         if(this.desired.has(key))this.failed.add(key)
@@ -462,8 +473,9 @@ export class CityView {
   grow(tile:Tile,level:Quality){
     // Use the same billboard at every resident LOD and in the horizon.
     // In near tiles, fade from it to detailed crowns continuously per tree.
-    const plants=this.itisBallastVisual&&this.eastAtlas?
+    const source=this.itisBallastVisual&&this.eastAtlas?
       itisBallastRenderPlants(tile,this.itisPlatformPlantVisual,this.itisBallastVisual):tile.plants
+    const plants=this.rata?source.filter(this.rata.keepPlant):source
     const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&this.lod().high>34
     const groups=tall.length?[this.flora.makeTile(tall,2,blended)]:[]

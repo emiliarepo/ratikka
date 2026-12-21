@@ -48,3 +48,10 @@ def test_hsy_atlas_green_exports_woodland_and_skips_paving(tmp_path):
     assert len(rings) == 1
     assert rings[0][0] == 'hsy:maanpeite_puusto_yli20m_2024/w1'
     assert len(rings[0][1]) >= 4
+
+
+def test_atlas_retains_old_context_and_covers_regional_rail():
+    from compiler.cartography import atlas_frame
+
+    assert atlas_frame(-12096, -9000, 7680, 2496).bounds == (-13500, -11900, 12700, 5900)
+    assert atlas_frame(-19200, -19008, 12672, 4800).bounds == (-19200, -19008, 12700, 5900)
