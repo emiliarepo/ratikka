@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ratikka.emiliarepo.dev/"><img src="web/identity/ratikka-helsinki.png" alt="Play RATIKKA — a 3D Helsinki tram and metro simulator" width="960"></a>
+  <a href="https://ratikka.emiliarepo.dev/"><img src="web/identity/ratikka-helsinki.png" alt="Play RATIKKA — a Helsinki region transit simulator" width="960"></a>
 </p>
 
 <p align="center">
@@ -9,26 +9,15 @@
   <a href="https://tramdle.emiliarepo.dev/">Tramdle Daily Puzzle</a>
 </p>
 
-# RATIKKA — Helsinki and Espoo by tram and Metro
+# RATIKKA
 
-Drive a tram across Kruunuvuorensilta, take the Metro from Tapiola to Itäkeskus, or explore Helsinki on foot. [Play in your browser](https://ratikka.emiliarepo.dev/) with a keyboard and mouse, touch controls or a [gamepad](docs/gamepad.md). The game needs WebGL 2.
+Drive a tram, ride the Metro or catch a commuter train across Helsinki, Espoo and Vantaa. You can step off, explore on foot and board the next departure. [Play in your browser](https://ratikka.emiliarepo.dev/) with a keyboard and mouse, touch controls or a [gamepad](docs/gamepad.md). You’ll need WebGL 2.
 
-RATIKKA uses HSL timetables, municipal building surveys, laser scans and OpenStreetMap to recreate the city. Choose a day and departure time, then change the season or weather to see the same route in different conditions. Listen for Finnish and Swedish stop calls, the [original score](docs/score.md) and [street events](docs/events.md).
+- **Trams** run on lines 1–13 and 15, with 1T and 5T on weekends. Try line 12 across Kruunuvuorensilta at sunset.
+- **Metro** covers 30 stations. Take M1 from Kivenlahti to Vuosaari or M2 from Tapiola to Mellunmäki. Change branches at Itäkeskus.
+- **Ring Rail** serves 24 stations. From Helsinki Central, take I via Tikkurila or P via Myyrmäki to the airport.
 
-## Pick a first trip
-
-| Choose | What to look for |
-| --- | --- |
-| **Drive · 12** from Rautatientori | Cross the bay past Korkeasaari and continue to Yliskylän keskusta. Try sunset for a view back towards the city. |
-| **Ride along · 15** from Itäkeskus | Take the turquoise X54 through the Patterimäki tunnel and across Espoo to Keilaniemi. |
-| **Ride along · M1 or M2** from Ruoholahti | Watch the train emerge into daylight after Sörnäinen. Stay aboard past Kalasatama for the crossing to Kulosaari. |
-| **Explore on foot** in Pasila | Follow the platforms and footbridges around Tripla, then look for tram 13 towards Nihti. |
-
-## Routes in the browser edition
-
-- **Trams** run on lines 1–13 and 15. On weekends choose 1T and 5T in place of 1 and 5. Lines 4 and 10 are playable in Beta. The [route guide](docs/roadmap.md#regular-routes-and-scenery) lists endpoints and areas still being detailed.
-- **[Metro](docs/metro.md)** covers 16 stations between Tapiola and Itäkeskus on M1 and M2, both in Beta. The timetable includes M100, M200 and M300 trains. A train can display a destination beyond the playable section. Use the planner to check your trip and marked entrances to reach the street. Some doors, lifts and shopping passages are still closed.
-- The [western extension](docs/metro-kivenlahti-track.md) through Matinkylä to Kivenlahti is being tested locally. It is not in the public route selector.
+Choose a departure from the simulated HSL timetable and set the weather and season. Look out for [street events](docs/events.md) and listen for bilingual announcements and the [original score](docs/score.md).
 
 ## Controls
 
@@ -63,4 +52,4 @@ For client changes, run `npm run build && npm run typecheck`. With a prepared ci
 
 ---
 
-RATIKKA is independent of HSL, the cities of Helsinki and Espoo, and the vehicle manufacturers. It uses OpenStreetMap data under ODbL 1.0 and Finnish open data under CC BY 4.0. See [credits and attribution](https://ratikka.emiliarepo.dev/data.html).
+RATIKKA is independent of HSL, the cities of Helsinki, Espoo and Vantaa, and the vehicle manufacturers. It uses OpenStreetMap data under ODbL 1.0 and Finnish open data under CC BY 4.0. See [credits and attribution](https://ratikka.emiliarepo.dev/data.html).
