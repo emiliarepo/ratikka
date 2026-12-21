@@ -71,41 +71,69 @@ function sample(loop:Loop,s:number,dir=0){
   return {x:xy[a]+dx*t-dz*r,z:xy[a+1]+dz*t+dx*r,cross:flags[lo]&crossing}
 }
 function indexLoops(loops:readonly LoopSource[]){
-  const cells=new Map<number,Loop[]>()
+  interface Span {start:number;end:number;seed:number;hot?:boolean}
+  const cells=new Map<number,Span[]>()
+  const size=loops.reduce((n,l)=>n+l.points.length,0)
+  const coords=new Float64Array(size*2),bits=new Uint8Array(size)
+  let end=0
   for(const {points,hot} of loops){
-    // Keep exact coordinates and chainage. Seeds only initialise the actors.
-    const xy=new Float64Array(points.length*2),flags=new Uint8Array(points.length)
-    const d=new Float64Array(points.length+1),keys=new Set<number>()
+    const start=end,keys=new Set<number>()
+    let seed=2166136261
     for(let i=0;i<points.length;i++){
       const a=points[i],b=points[(i+1)%points.length]
-      xy[2*i]=a[0];xy[2*i+1]=a[1]
-      flags[i]=(a[4]?crossing:0)|(a[5]?offsetLane:0)
-      d[i+1]=d[i]+Math.hypot(a[0]-b[0],a[1]-b[1])
+      coords[2*end]=a[0];coords[2*end+1]=a[1]
+      bits[end++]=(a[4]?crossing:0)|(a[5]?offsetLane:0)
+      seed=Math.imul(seed^a[2],16777619)
       for(let j=0;j<=4;j++)keys.add(bin(a[0]+(b[0]-a[0])*j/4,a[1]+(b[1]-a[1])*j/4))
     }
+    const span={start,end,seed,hot}
+    for(const key of keys){
+      const group=cells.get(key)
+      if(group)group.push(span)
+      else cells.set(key,[span])
+    }
+  }
+  function activate({start,end,seed,hot}:Span):Loop{
+    const xy=coords.subarray(2*start,2*end),flags=bits.subarray(start,end)
+    const d=new Float64Array(flags.length+1)
+    for(let i=0;i<flags.length;i++){
+      const a=2*i,b=2*((i+1)%flags.length)
+      d[i+1]=d[i]+Math.hypot(xy[a]-xy[b],xy[a+1]-xy[b+1])
+    }
     const length=d[d.length-1],count=Math.ceil(length/(hot?36:105))
-    const seed=points.reduce((s,p)=>Math.imul(s^p[2],16777619),2166136261)
     const actors:LoopActor[]=[]
     for(let i=0;i<count;i++){
       const id=1000000+((seed+Math.imul(i,3811))>>>0)
       actors.push({id,phase:(i+rand(id)*.6)*length/count,
         speed:(rand(id+1)*.65+1.02)*(rand(id+2)<.5?-1:1),lag:0,stamp:-1})
     }
-    const loop={xy,flags,length,d,actors}
-    for(const key of keys){
-      const group=cells.get(key)
-      if(group)group.push(loop)
-      else cells.set(key,[loop])
-    }
+    return {xy,flags,length,d,actors}
   }
-  return cells
+  // Missing one frame resets lag. Keep only loops in the current neighbourhood.
+  let active=new Map<Span,Loop>(),previous=NaN
+  function nearby(focus:Planar){
+    const key=bin(focus.x,focus.z)
+    if(key!==previous){
+      const next=new Map<Span,Loop>()
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+        for(const span of cells.get(key+i+j*4096)??[]){
+          if(!next.has(span))next.set(span,active.get(span)??activate(span))
+        }
+      }
+      active=next
+      previous=key
+    }
+    return active.values()
+  }
+  return nearby
 }
 
 export function createWalkers(bundle:{version:number;loops:readonly LoopSource[]},
   ground:Parameters<typeof createExchange>[2],routes:Parameters<typeof createExchange>[0],
   paths:{platforms:Parameters<typeof createExchange>[1]},layoutFor:(t:Tram)=>Layout=t=>t.stock==='x34'?x34:t.stock==='valmet'?valmet:x54){
   if(bundle.version!==1)throw Error('Unsupported walkers bundle')
-  const cells=indexLoops(bundle.loops),exchange=createExchange(routes,paths.platforms,ground,rand)
+  let nearby:ReturnType<typeof indexLoops>|undefined=indexLoops(bundle.loops)
+  const exchange=createExchange(routes,paths.platforms,ground,rand)
   let previous=NaN,hadWalker=false,frame=0,last=new Map<number,Visible>()
   function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
@@ -174,11 +202,7 @@ export function createWalkers(bundle:{version:number;loops:readonly LoopSource[]
       }
       return false
     }
-    const nearby=new Set<Loop>(),key=bin(focus.x,focus.z)
-    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-      for(const l of cells.get(key+i+j*4096)||[])nearby.add(l)
-    }
-    for(const loop of nearby)for(const a of loop.actors){
+    for(const loop of nearby?.(focus)??[])for(const a of loop.actors){
       const {id,speed}=a
       if(rand(id+6)>density&&!last.has(id))continue
       if(a.stamp!==frame-1)a.lag=0
@@ -213,5 +237,5 @@ export function createWalkers(bundle:{version:number;loops:readonly LoopSource[]
     last=next
     return visible
   }
-  return {update,dispose(){cells.clear();last.clear();exchange.reset()}}
+  return {update,dispose(){nearby=undefined;last.clear();exchange.reset()}}
 }

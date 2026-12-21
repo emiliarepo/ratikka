@@ -19,11 +19,17 @@ const gamlas=frame(-3800.71,-7764.3,24.56,-.841)
 const rock=frame(-4689.79,-8878.56,23.91,-.432)
 const steel=0x46525b,green=0x236e70,blue=0x244882
 
-export function haaga(ids:Set<string>,m:Batch,root:Group){
+export function haagaRoofs(ids:Set<string>){
   const roofs:string[]=[]
   if(ids.has('w88221987')&&ids.has('w88221984'))roofs.push('bw27780124')
   if(ids.has('w22889182'))roofs.push('bw147139003')
   if(ids.has('w22889185'))roofs.push('bw154572972')
+  if(ids.has('w22889182')&&ids.has('w22889185'))roofs.push('bw439866570')
+  if(ids.has('w852607670')&&ids.has('w852607669'))roofs.push('b838904','b771527','b781798','b838934')
+  return roofs
+}
+
+export function haaga(ids:Set<string>,m:Batch,root:Group){
   const lifts:StationLift[]=[],paths:ReturnType<typeof accessDeck>[]=[]
   const barriers:((x:number,z:number)=>boolean)[]=[]
   function path(id:string,width:number,steps:number,...points:Point[]){
@@ -158,7 +164,6 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
   if(detour){
     const p=gamlas
     // OSM places the closed bridge roof two levels above Sitratie.
-    roofs.push('bw439866570')
     m.axis(p,-20.35,6.65,21.3,25,.34,4,0x93999a)
     for(const s of [19.55,23.05]){
       m.axis(p,-20.35,6.31,s,25,.5,.2,steel)
@@ -186,7 +191,6 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
   }
   const junction=ids.has('w852607670')&&ids.has('w852607669')
   if(junction){
-    roofs.push('b838904','b771527','b781798','b838934')
     const p=hoplax
     const at=(r:number,s:number,y=22.71)=>xyz(p,r,y-p.y,s)
     for(const end of [-1,1]){
@@ -293,5 +297,5 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
     const r=(z-hoplax.z)*hoplax.tx-(x-hoplax.x)*hoplax.tz
     return s> -20&&s<7&&r> -4.25&&r<4.9&&(r< -1.35||r>2.2||s> -13)
   }
-  return {surface,lifts,barriers,roofs,cut,overTram}
+  return {surface,lifts,barriers,cut,overTram}
 }

@@ -1,6 +1,7 @@
 import {signPanels} from '../stations/finishes.js'
 import {fitText,signSymbol} from '../stations/wayfinding.js'
 import type {SignSymbol} from '../stations/symbols.js'
+import {stationInterior} from '../access/street-portal.js'
 import {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {createLiftCar} from '../access/lift-car.js'
@@ -191,14 +192,12 @@ function retail(c:CanvasRenderingContext2D,plate:Plate,h:number){
   }
 }
 
-export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch){
-  const group=new Group(),art=new Batch(p=>p),windows=new Batch(p=>p)
+export function createRediRoutes(quality:'high'|'light',defer:boolean,
+  surfaces:()=>{tile:Batch;masonry:Batch;finish:(host:Group)=>(()=>void)[]}){
+  const group=new Group()
   group.name='Kalasatama B · REDI Sköne C · Stadi D'
   group.position.set(1742,0,-1942)
   group.rotation.y=-Math.atan2(.222,.975)
-  const signs=concourseSigns(art,'Kalasatama','Fiskehamnen')
-  const box=art.box.bind(art)
-  const showcase=shopDisplays(art,windows,quality)
   const flight=(x:number,end:number,z:number,y:number,to:number)=>{
     const axis:Plan=[Math.sign(end-x),0]
     return passage(section([x,z],axis,half),section([end,z],axis,half),y,to,{lanes:[-1,1],skirt:'glass'})
@@ -206,7 +205,6 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
   const ramps=banks.flatMap(({z})=>[flight(38,firstComb,z,upper,shops),flight(secondComb,59,z,shops,street)])
   ramps.push(flight(114,123.75,41.5,upper,shops),flight(123.75,114,45,shops,southStreet))
   const escalatorAt=(p:Plan,y:number)=>ramps.find(r=>y>=r.y+r.rise-.18&&y<=r.y+.18&&inPassage(r,p))
-  const moving=passageEscalators(group,ramps,quality)
   const cars=[...banks.map(({z,letter,lift})=>
     createLiftCar({cx:-z,cz:31.3,width:.92,depth:1,door:.61,levels:[upper,street],upperSide:1,
       travel:6,name:'REDI '+lift,cab:'Hissi · Hiss '+lift,hint:'REDI '+lift,
@@ -220,6 +218,105 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     car.group.rotation.y=Math.PI/2
     group.add(car.group)
   }
+  const interior=stationInterior([1742,0,-1942],defer,host=>{
+    const gallery=new Group()
+    gallery.position.copy(group.position)
+    gallery.rotation.copy(group.rotation)
+    host.add(gallery)
+    const moving=passageEscalators(gallery,ramps,quality)
+    const {tile,masonry,finish}=surfaces()
+    const frees=drawRedi(gallery,quality,tile,masonry)
+    frees.push(...finish(host))
+    return {update:moving.update,dispose(){moving.dispose();for(const f of frees)f()}}
+  })
+  function floor(p:Point){
+    const [x,y,z]=p
+    if(x<0){
+      if(within(x,-34.58,-31.82)&&within(z,-24.92,-17.2)&&
+        (z> -23.48||Math.abs(x+33.2)<.963)||within(x,-34.58,-28.19)&&within(z,-18.75,-15.95))return grade(z)
+      return
+    }
+    const local=cabin(p)
+    for(const car of cars){
+      const h=car.contact.floor(local,local[0],local[2])
+      if(h!==undefined)return h
+    }
+    const at:Plan=[x,z]
+    const ramp=escalatorAt(at,y)
+    if(ramp){
+      if(Math.abs(ramp.start[1]-z)>half-.29)return
+      return passageFloor(ramp,at)
+    }
+    const transfer=transferFloor(p)
+    if(transfer!==undefined)return transfer
+    if(Math.abs(y-shops)<.18){
+      for(const {z:v,wall} of banks){
+        const edge=v-half
+        if(within(z,wall+.41,v+half-.255)&&within(x,23.25,30.05))return shops
+        if(within(x,30.05,30.3)&&Math.abs(v-z)<.37)return shops
+        if(within(z,wall+.41,edge-.26)&&within(x,30,secondComb-.27))return shops
+        if(within(z,edge-.27,v+half-.255)&&within(x,firstComb,secondComb)){
+          if(z<edge+.25&&!within(x,firstComb+.26,secondComb-.26))return
+          return shops
+        }
+      }
+    }
+    if(Math.abs(y-upper)<.18){
+      if(within(z,skoneFront+.43,skoneEdge+.26)&&within(x,32.78,58.67)){
+        if(((x-34.66)/1.94)**2+((z-skoneFront-3.9)/3.65)**2>1&&x<34.66)return
+        if(x>37.54){
+          if(z>skoneEdge-.24||z>skoneEdge-.56&&[38.21,46.17,54.32].some(u=>Math.abs(x-u)<.36))return
+        }
+        if(x<33.71&&z>skoneEdge-.19)return
+        return upper
+      }
+      for(const {z:v,side,edge} of banks){
+        if(Math.abs(x-35)<1.08&&within((z-edge)*side,-1.62,1.28))return upper
+        if(within(x,32.3,38)&&Math.abs(v-z)<half-.21){
+          if(x<32.55&&Math.abs(v-z)>.38)return
+          if(x>37.54&&Math.abs(v-z)>1.12)return
+          if((z-v)*side>.98&&x<33.71)return
+          if((z-v)*side< -.98&&within(x,36.47,37.38))return
+          if((z-v)*side< -.91&&Math.abs(Math.abs(x-35)-1.34)<.32)return
+          return upper
+        }
+      }
+    }
+    if(Math.abs(y-street)>.18)return
+    if(x<23.53&&within(z,-24.99,-14.67))return
+    if(within(x,59,59.37)&&within(z,-21.52,-11.3))return
+    if(within(x,19.1,23.5)&&Math.abs(z+8.63)<(x<20.57?1.025:2.41))return street
+    if(within(x,59,59.29)&&banks.some(b=>Math.abs(Math.abs(b.z-z)-1.394)<.29))return
+    if(within(z,-27.97,-2.51)&&(within(x,23.21,30.05)||within(x,59,63.77)))return street
+    if(within(x,29.9,59)&&(within(z,-11.06,-6.18)||within(z,-27.97,-26.23)))return street
+    if(within(x,29.9,30.3)&&banks.some(b=>Math.abs(z-b.z)<.37))return street
+  }
+  return {group,interior,floor,
+    blocked:(p:Point,q:Point)=>cars.some(c=>c.contact.obstructed(cabin(p),cabin(q))),
+    carrying(p:Point){
+      const at:Plan=[p[0],p[2]],ramp=escalatorAt(at,p[1])
+      if(!ramp)return
+      const d=passageCarry(ramp,at)
+      if(!d)return
+      const a=-group.rotation.y
+      return {x:d.x*Math.cos(a)-d.z*Math.sin(a),z:d.x*Math.sin(a)+d.z*Math.cos(a)}
+    },
+    advance(p:Point,dt:number){
+      const heights=cars.map(c=>c.contact.advanceSupport?.(cabin(p),dt))
+      return heights.find(h=>h!==undefined)
+    },
+    interaction:(p:Point,apply?:boolean)=>cars.map(c=>c.contact.interaction?.(cabin(p),apply)).find(Boolean),
+    canSave:(p:Point)=>cars.every(c=>c.contact.canSave?.(cabin(p))),
+    update:interior.update,
+    dispose(){interior.dispose();for(const car of cars)car.dispose();group.removeFromParent()},
+  }
+}
+
+function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
+  const art=new Batch(p=>p),windows=new Batch(p=>p)
+  const signs=concourseSigns(art,'Kalasatama','Fiskehamnen')
+  const box=art.box.bind(art)
+  const showcase=shopDisplays(art,windows,quality)
   const panels=signPanels(retail),posters=signPanels(retail)
   function panel(x:number,y:number,z:number,dx:number,dz:number,h:number,plate:Plate){
     const sheet=plate==='info'||plate==='directory'||plate==='floor'?posters:panels
@@ -771,87 +868,6 @@ export function createRediRoutes(quality:'high'|'light',tile:Batch,masonry:Batch
     if(side>0)screen(36.52,38,z+half,upper,3.99)
   }
   rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay,showcase})
-  const frees=[art.finish(group),windows.finish(group,.22),signs.finish(group),
+  return [art.finish(group),windows.finish(group,.22),signs.finish(group),
     ...[panels,posters].map(sheet=>sheet.finish(group,undefined,[1.12,1.12,1.22,1.22]))]
-  function floor(p:Point){
-    const [x,y,z]=p
-    if(x<0){
-      if(within(x,-34.58,-31.82)&&within(z,-24.92,-17.2)&&
-        (z> -23.48||Math.abs(x+33.2)<.963)||within(x,-34.58,-28.19)&&within(z,-18.75,-15.95))return grade(z)
-      return
-    }
-    const local=cabin(p)
-    for(const car of cars){
-      const h=car.contact.floor(local,local[0],local[2])
-      if(h!==undefined)return h
-    }
-    const at:Plan=[x,z]
-    const ramp=escalatorAt(at,y)
-    if(ramp){
-      if(Math.abs(ramp.start[1]-z)>half-.29)return
-      return passageFloor(ramp,at)
-    }
-    const transfer=transferFloor(p)
-    if(transfer!==undefined)return transfer
-    if(Math.abs(y-shops)<.18){
-      for(const {z:v,wall} of banks){
-        const edge=v-half
-        if(within(z,wall+.41,v+half-.255)&&within(x,23.25,30.05))return shops
-        if(within(x,30.05,30.3)&&Math.abs(v-z)<.37)return shops
-        if(within(z,wall+.41,edge-.26)&&within(x,30,secondComb-.27))return shops
-        if(within(z,edge-.27,v+half-.255)&&within(x,firstComb,secondComb)){
-          if(z<edge+.25&&!within(x,firstComb+.26,secondComb-.26))return
-          return shops
-        }
-      }
-    }
-    if(Math.abs(y-upper)<.18){
-      if(within(z,skoneFront+.43,skoneEdge+.26)&&within(x,32.78,58.67)){
-        if(((x-34.66)/1.94)**2+((z-skoneFront-3.9)/3.65)**2>1&&x<34.66)return
-        if(x>37.54){
-          if(z>skoneEdge-.24||z>skoneEdge-.56&&[38.21,46.17,54.32].some(u=>Math.abs(x-u)<.36))return
-        }
-        if(x<33.71&&z>skoneEdge-.19)return
-        return upper
-      }
-      for(const {z:v,side,edge} of banks){
-        if(Math.abs(x-35)<1.08&&within((z-edge)*side,-1.62,1.28))return upper
-        if(within(x,32.3,38)&&Math.abs(v-z)<half-.21){
-          if(x<32.55&&Math.abs(v-z)>.38)return
-          if(x>37.54&&Math.abs(v-z)>1.12)return
-          if((z-v)*side>.98&&x<33.71)return
-          if((z-v)*side< -.98&&within(x,36.47,37.38))return
-          if((z-v)*side< -.91&&Math.abs(Math.abs(x-35)-1.34)<.32)return
-          return upper
-        }
-      }
-    }
-    if(Math.abs(y-street)>.18)return
-    if(x<23.53&&within(z,-24.99,-14.67))return
-    if(within(x,59,59.37)&&within(z,-21.52,-11.3))return
-    if(within(x,19.1,23.5)&&Math.abs(z+8.63)<(x<20.57?1.025:2.41))return street
-    if(within(x,59,59.29)&&banks.some(b=>Math.abs(Math.abs(b.z-z)-1.394)<.29))return
-    if(within(z,-27.97,-2.51)&&(within(x,23.21,30.05)||within(x,59,63.77)))return street
-    if(within(x,29.9,59)&&(within(z,-11.06,-6.18)||within(z,-27.97,-26.23)))return street
-    if(within(x,29.9,30.3)&&banks.some(b=>Math.abs(z-b.z)<.37))return street
-  }
-  return {group,floor,
-    blocked:(p:Point,q:Point)=>cars.some(c=>c.contact.obstructed(cabin(p),cabin(q))),
-    carrying(p:Point){
-      const at:Plan=[p[0],p[2]],ramp=escalatorAt(at,p[1])
-      if(!ramp)return
-      const d=passageCarry(ramp,at)
-      if(!d)return
-      const a=-group.rotation.y
-      return {x:d.x*Math.cos(a)-d.z*Math.sin(a),z:d.x*Math.sin(a)+d.z*Math.cos(a)}
-    },
-    advance(p:Point,dt:number){
-      const heights=cars.map(c=>c.contact.advanceSupport?.(cabin(p),dt))
-      return heights.find(h=>h!==undefined)
-    },
-    interaction:(p:Point,apply?:boolean)=>cars.map(c=>c.contact.interaction?.(cabin(p),apply)).find(Boolean),
-    canSave:(p:Point)=>cars.every(c=>c.contact.canSave?.(cabin(p))),
-    update:(clock:number)=>moving.update(clock),
-    dispose(){moving.dispose();for(const car of cars)car.dispose();for(const f of frees)f();group.removeFromParent()},
-  }
 }

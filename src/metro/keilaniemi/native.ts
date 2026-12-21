@@ -1,3 +1,4 @@
+import {stationInterior} from '../access/street-portal.js'
 import {Group,Mesh,MeshBasicMaterial,MeshPhongMaterial} from 'three'
 import {keilaDirectory,mountKeilaDirectory} from './directory.js'
 import {liftReflection,reflectGrille} from './lighting.js'
@@ -134,7 +135,7 @@ function shaft(f:Frame,s:number,d:number,levels:readonly[number,number],out:1|-1
     destinations:lower?['Lippuhalli · Biljetthall','Laituri · Plattform']:['Katutaso · Gatuplan','Lippuhalli · Biljetthall']},f.at(s,d),f.axis)
 }
 
-export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side:StreetThreshold,quality:'light'|'high'){
+export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side:StreetThreshold,quality:'light'|'high',defer=false){
   const group=new Group(),grille=keilaGrille(),stone=keilaStone(true),enamel=blueGlass(),release:(()=>void)[]=[]
   const [x,deck,z]=station.entrances.find(e=>e.id===(north?KEILA_B:KEILA_A))!.landing
   const m=frame([x,z],direction(radians(north?22.5:202.5)),north?-1:1)
@@ -927,14 +928,16 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     art.box(s,hall+1.055,d,1.26,.051,.123,steel)
   }
   release.push(mountKeilaDirectory(group,directory,([u,h,v])=>m.world([mapS+v,hall+h,mapCentre-m.sign*u]),mapWidth))
-  const flights=new Group()
-  const belts=passageEscalators(flights,paths,quality)
-  flights.traverse(part=>{
-    if(!(part instanceof Mesh))return
-    if(part.material instanceof MeshPhongMaterial)part.material.color.setHex(0x7794ad)
-    if(part.material instanceof MeshBasicMaterial)part.material.color.setHex(0x7d99b2)
+  const belts=stationInterior(main.point,defer,flights=>{
+    const ramps=passageEscalators(flights,paths,quality)
+    flights.traverse(part=>{
+      if(!(part instanceof Mesh))return
+      if(part.material instanceof MeshPhongMaterial)part.material.color.setHex(0x7794ad)
+      if(part.material instanceof MeshBasicMaterial)part.material.color.setHex(0x7d99b2)
+    })
+    return ramps
   })
-  group.add(flights)
+  group.add(belts.group)
   release.push(glass.finish(group,.68),signs.finish(group),...[solid,art,stairs,concrete,shaftRoof,ceiling,info,lining].map(o=>o.finish(group)))
   const reflection=liftReflection(station)
   const washPlane:Point=[north?hallEnd(mid)-.142:washS+.142,mid,hallEnd(mid+1)-hallEnd(mid)]
@@ -979,7 +982,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   const contact=cars.reduce((c,car)=>joinStationContact(car.contact,c),base)
   const contains=(p:Point)=>contact.floor(p,p[0],p[2])!==undefined
-  return {group,contact,contains,m,b,departureScreens,lobby:{...lobby,grille,directory,ceiling:hall+hallHeight},volumes,
+  return {group,residency:belts.residency,contact,contains,m,b,departureScreens,lobby:{...lobby,grille,directory,ceiling:hall+hallHeight},volumes,
     update(seconds:number){belts.update(seconds);cars.forEach(c=>c.update())},
     dispose(){belts.dispose();cars.forEach(c=>c.dispose());release.forEach(f=>f());grille.dispose();stone.dispose();reflection.dispose();cast.dispose();directory.dispose();enamel.dispose();fixtures.dispose();group.clear()}}
 }

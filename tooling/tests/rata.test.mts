@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {BufferAttribute,BufferGeometry,InstancedMesh,Mesh} from 'three'
+import {BufferAttribute,BufferGeometry,InstancedMesh,Mesh,MeshBasicMaterial} from 'three'
 import {createRata} from '../web/rata/index.js'
 
 assert.equal(createRata({}),null)
@@ -106,3 +106,43 @@ for(let visit=0;visit<2;visit++){
   assert.equal(streamed.group.children.length,initial)
 }
 streamed.dispose()
+
+// A restored walker can reach a platform before the camera. The distant
+// canopy must stay off scene and a return trip must rebuild its sign.
+const island=(x:number)=>({
+  ids:['platform-'+x],points:[[x-4,6,0],[x+4,6,0],[x+4,6,50],[x-4,6,50],[x-4,6,0]],
+  canopy:{id:'roof-'+x,name:'Stop '+x,width:5,axis:[[x,6,5],[x,6,45]]}
+})
+const stations=createRata({rata:{
+  lines:[],points:[],portals:[],spans:[],footbridge:[[100,15,0],[120,15,0]],
+  islands:[island(0),island(5000),island(10000)]
+}},true)
+assert.ok(stations)
+assert.ok(stations.shells.has('broof-5000')&&stations.roofs.has('broof-5000'))
+const empty=stations.group.children.length
+const context={fillRect(){},fillText(){}}
+Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+try{
+  for(const x of [0,5000,10000,0]){
+    assert.equal(stations.surface(x,8,6)?.blocked,true)
+    assert.equal(stations.surface(x+2,8,6)?.blocked,false)
+    assert.equal(stations.group.children.length,empty)
+    stations.update({},{x,z:10})
+    assert.equal(stations.group.children.length,empty+1)
+    const stop=stations.group.getObjectByName('Stop '+x)
+    assert.ok(stop)
+    const sign=stop.children.find(o=>o instanceof Mesh&&o.material instanceof MeshBasicMaterial)
+    assert.ok(sign instanceof Mesh&&sign.material instanceof MeshBasicMaterial&&sign.material.map)
+    let releases=0
+    sign.geometry.addEventListener('dispose',()=>releases++)
+    sign.material.map.addEventListener('dispose',()=>releases++)
+    stations.update({},{x:x+920,z:10})
+    assert.equal(releases,0)
+    stations.update({},{x:x+1500,z:10})
+    assert.equal(releases,2)
+    assert.equal(stations.group.children.length,empty)
+  }
+}finally{
+  stations.dispose()
+  Reflect.deleteProperty(globalThis,'document')
+}

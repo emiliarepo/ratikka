@@ -52,6 +52,8 @@ def check_legacy(page, url):
           count++
         }
       }
+      // Earlier Ring Rail journeys can leave a V3 save that takes precedence over V2.
+      localStorage.removeItem('ratikka.v1.session-east-both')
       localStorage.setItem('ratikka.v1.session-east-trunk',JSON.stringify(example))
       return {count,failures,example}
     }""")

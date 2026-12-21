@@ -2,6 +2,8 @@
 
 ## Active requests
 
+- Reduce mobile startup pressure after the reported 36% crash. Stream scenery and actors by proximity, keep the desktop startup parallel and check first visits alongside menu memory.
+
 Updated 20 December 2026 against [2.0.1](../CHANGELOG.md). See [known issues](issues.md) for reproductions and [progress](progress.md) for completed work.
 
 **Regional startup.** Reduce peak memory on phones and time to the menu on desktop. Stream distant scenery where possible. Measure first visits, returns and memory after leaving an area. Confirm the [reported iPhone crash](issues.md#visual-and-platform-work) on hardware.

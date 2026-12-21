@@ -1,20 +1,21 @@
 import {centralPassage} from './central-passage.js'
 import {pasila,pasilaOpening,insidePasilaRamp} from './pasila.js'
-import {haaga,haagaOpenings} from './haaga.js'
-import {northIsland,northOpenings,northVantaa} from './north-vantaa.js'
+import {haaga,haagaOpenings,haagaRoofs} from './haaga.js'
+import {northIsland,northOpenings,northVantaa,stations} from './north-vantaa.js'
 import {helsinki} from './helsinki.js'
 import {depot} from './depot.js'
 import {equipment} from './equipment.js'
 import type {Sky} from '../view/weather.js'
-import {northMain,northPlatform} from './north-main.js'
+import {northMain,northPlatform,northMainRoofs} from './north-main.js'
 import {puistola} from './puistola.js'
-import {joinIslands,mainLine,islandOpenings,islandPaving} from './main-line.js'
+import {joinIslands,mainLine,mainLineRoofs,islandOpenings,islandPaving} from './main-line.js'
 import {stationLifts} from './station-lifts.js'
-import {westVantaa} from './west-vantaa.js'
+import {westVantaa,islands as westIslands} from './west-vantaa.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
 import {dixi,dixiData,type Dixi} from './dixi.js'
 import {fitTerminal} from './airport-halls.js'
-import {airportTunnel,tubeSections,type AirportTunnel} from './airport.js'
+import {entrances} from './airport-plan.js'
+import {airportPortals,airportTunnel,tubeSections,type AirportTunnel} from './airport.js'
 import {kivisto} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
@@ -336,6 +337,138 @@ function platform({points,ids,seams,faces:packed}:Island,m:Batch,deck=m){
   }
 }
 
+type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'lift'|'rockStation'|'kivisto'> & {
+  access:Access[],central?:boolean,airport?:{tunnel:AirportTunnel,terminal:boolean}
+}
+
+function buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
+  const root=group('Rautatieasema'),station=new Batch(),structures=[station]
+  const central=data.central?centralPassage(root,station):null
+  if(central)helsinki(root,station)
+  const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
+  const paving=new Batch()
+  const islands=joinIslands(data.islands).map(island=>platform(northIsland(island,data.islands),station,
+    coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
+  function level(x:number,z:number,y:number){
+    for(const sample of islands){
+      const hit=sample(x,z,y)
+      if(hit)return hit.y
+    }
+    throw Error('Station fixture outside platform')
+  }
+  const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level)]:[])
+  if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
+  const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi)
+  const platformIds=new Set(data.islands.flatMap(i=>i.ids))
+  const western=haaga(platformIds,station,root)
+  barriers.push(...western.barriers)
+  const vantaa=northVantaa(platformIds,station,root)
+  const north=northMain(platformIds,station,root)
+  barriers.push(...north.barriers)
+  const concourse=data.dixi&&data.dixiFlights&&dixi(data.dixi,data.dixiFlights,station,root)
+  if(concourse)barriers.push(concourse.blocked)
+  const cave=data.rockStation&&malminkartano(data.rockStation,station,root)
+  const covers=data.kivisto&&kivisto(data.kivisto,station,root)
+  const mouths=data.airport&&airportTunnel(data.airport.tunnel,root,structures,data.airport.terminal)
+  const bole=data.islands.some(i=>i.ids.includes('w688162493'))?pasila(root,station,level):null
+  if(bole)barriers.push(...bole.barriers)
+  const original=stationLifts(root,[...(concourse?.lifts??[]),...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[]),...(central?.lifts??[])],data.lift&&railLift(data.lift))
+  const car=westVantaa(platformIds,data.myyrmaki,station,root,level,original)
+  barriers.push(vantaa.blocked,...car.barriers)
+  const terrainCut=(x?:number,z?:number,size?:number)=>
+    car.cut(x,z,size)+(cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.cut(x,z,size)??'')+eastern.cut(x,z,size)+north.cut(x,z,size)+vantaa.cut(x,z,size)+western.cut(x,z,size)+(bole?.cut(x,z,size)??'')+(central?.cut(x,z,size)??'')
+  if(cave)barriers.push(cave.blocked)
+  const links=data.access.slice().sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
+  const hallBelow=data.myyrmaki?.hall
+  function surface(x:number,z:number,y:number){
+    const cabin=mouths?.surface(x,z,y)??car.surface(x,z,y)
+    if(cabin)return cabin
+    const passage=central?.surface(x,z,y)??bole?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)
+    if(passage)return passage
+    const hall=concourse?.surface(x,z,y)
+    if(hall)return hall
+    for(const link of links){
+      const hit=link(x,z,y)
+      if(hit)return hit
+    }
+    for(const sample of islands){
+      const hit=sample(x,z,y)
+      if(hit){
+        hit.blocked=barriers.some(blocks=>blocks(x,z))
+        if(mouths&&mouths.platforms.has(hit.id))return {...hit,blocked:hit.blocked||mouths.blocked(x,z),object:mouths}
+        // The hall walls are at street level below the Myyrmäki platforms.
+        if(hallBelow&&hit.y>hallBelow.center[1]+hallBelow.top&&
+          Math.hypot(x-hallBelow.center[0],z-hallBelow.center[2])<Math.hypot(hallBelow.length,hallBelow.width)/2+1)
+          return {...hit,object:hallBelow}
+        return hit
+      }
+    }
+    return null
+  }
+  for(const batch of structures){
+    batch.add(root,mat,'Sillat ja laiturit')
+    batch.clear()
+  }
+  return {root,surface,terrainCut,keepPlant:car.keepPlant,
+    update:mouths?.update,
+    dispose(){
+      root.removeFromParent()
+      vantaa.dispose()
+      mouths?.dispose()
+      car.dispose()
+      root.userData.dispose()
+    },
+    lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
+    contact(from:Point,x:number,z:number){
+      const cabin=mouths?.contact(from,x,z)??car.contact(from,x,z)
+      if(cabin!==undefined||!western.overTram(from,x,z))return cabin
+      const deck=surface(x,z,from[1])
+      if(deck?.kind==='platform'&&!deck.blocked)return deck.y
+    },
+    advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt);vantaa.advance(p,dt)},
+    canSave(p:Eye & {y:number}){return mouths?.canSave(p)!==false&&car.canSave(p)}}
+}
+
+type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:ReturnType<typeof buildStation>}
+
+function stationSites(data:RataData,central:boolean){
+  const sites:Site[]=[]
+  // Join adjacent halves of a station before computing seams and access.
+  function site(points:Point[]){
+    const xs=points.map(p=>p[0]),zs=points.map(p=>p[2])
+    const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
+    const existing=sites.find(s=>x0<s.x1+250&&x1>s.x0-250&&z0<s.z1+250&&z1>s.z0-250)
+    if(existing){
+      existing.x0=Math.min(existing.x0,x0);existing.x1=Math.max(existing.x1,x1)
+      existing.z0=Math.min(existing.z0,z0);existing.z1=Math.max(existing.z1,z1)
+      return existing.data
+    }
+    const result:StationData={islands:[],access:[]}
+    sites.push({x0,x1,z0,z1,data:result})
+    return result
+  }
+  for(const island of data.islands)site(island.points).islands.push(island)
+  for(const path of data.access??[])site(path.points).access.push(path)
+  if(central)site([[-200,0,-100],[-340,0,-490]]).central=true
+  if(data.myyrmaki)site([data.myyrmaki.hall.center]).myyrmaki=data.myyrmaki
+  if(data.dixi){
+    const row=site([data.dixi.hall.center])
+    row.dixi=data.dixi
+    row.dixiFlights=data.dixiFlights
+  }
+  if(data.lift){
+    const [x,z]=data.lift.center
+    site([[x,0,z]]).lift=data.lift
+  }
+  if(data.rockStation)site(data.rockStation).rockStation=data.rockStation
+  if(data.kivisto)site(data.kivisto.flat()).kivisto=data.kivisto
+  if(data.airportTunnel)for(const terminal of [false,true]){
+    const row=site(terminal?data.airportTunnel.airport:data.airportTunnel.aviapolis)
+    row.airport={tunnel:data.airportTunnel,terminal}
+  }
+  return sites
+}
+
 export function createRata(paths:unknown,stream=false,sky?:Sky){
   if(!record(paths)||!paths.rata)return null
   const data=paths.rata
@@ -403,82 +536,23 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const f of Object.values(data.myyrmaki))shells.add('b'+f.id)
     for(const f of [data.myyrmaki.one,data.myyrmaki.two])roofs.add('b'+f.id)
   }
-  const station=new Batch(),bridge=new Batch()
-  const central=record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard?centralPassage(root,station):null
-  if(central)helsinki(root,station)
   const updateEquipment=equipment(data.equipment,root)
-  const yard=depot(data.depotScene,root,station)
+  const yard=depot(data.depotScene,register)
   for(const id of yard.shells)shells.add(id)
   for(const id of yard.roofs)roofs.add(id)
-  const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
-  const paving=new Batch()
-  const islands=joinIslands(data.islands).map(island=>platform(northIsland(island,data.islands),station,
-    coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
-  function level(x:number,z:number,y:number){
-    for(const sample of islands){
-      const hit=sample(x,z,y)
-      if(hit)return hit.y
-    }
-    throw Error('Station fixture outside platform')
-  }
-  const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level)]:[])
-  if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
-  const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi)
-  const platformIds=new Set(data.islands.flatMap(i=>i.ids))
-  const western=haaga(platformIds,station,root)
-  for(const id of western.roofs){roofs.add(id);shells.add(id)}
-  barriers.push(...western.barriers)
-  const vantaa=northVantaa(platformIds,station,root)
-  const north=northMain(platformIds,station,root)
-  barriers.push(...north.barriers)
-  for(const id of [...eastern.roofs,...north.roofs,...vantaa.shells]){shells.add(id);roofs.add(id)}
-  const concourse=data.dixi&&data.dixiFlights&&dixi(data.dixi,data.dixiFlights,station,root)
-  if(concourse)barriers.push(concourse.blocked)
-  const cave=data.rockStation&&malminkartano(data.rockStation,station,root)
-  const covers=data.kivisto&&kivisto(data.kivisto,station,root)
-  const mouths=data.airportTunnel&&airportTunnel(data.airportTunnel,root,structures)
-  for(const id of mouths?.shells??[]){roofs.add(id);shells.add(id)}
-  const bole=data.islands.some(i=>i.ids.includes('w688162493'))?pasila(root,station,level):null
-  if(bole)barriers.push(...bole.barriers)
-  const original=stationLifts(root,[...(concourse?.lifts??[]),...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[]),...(central?.lifts??[])],data.lift&&railLift(data.lift))
-  const car=westVantaa(platformIds,data.myyrmaki,station,root,level,original)
-  for(const id of car.roofs){roofs.add(id);shells.add(id)}
-  barriers.push(vantaa.blocked,...car.barriers)
-  const terrainCut=(x?:number,z?:number,size?:number)=>
-    car.cut(x,z,size)+(cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.cut(x,z,size)??'')+eastern.cut(x,z,size)+north.cut(x,z,size)+vantaa.cut(x,z,size)+western.cut(x,z,size)+(bole?.cut(x,z,size)??'')+(central?.cut(x,z,size)??'')
-  if(cave)barriers.push(cave.blocked)
-  const links=data.access?.slice().sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
-  const hallBelow=data.myyrmaki?.hall
-  const walk=crossing(data.footbridge,bridge)
-  function surface(x:number,z:number,y:number){
-    const cabin=mouths?.surface(x,z,y)??car.surface(x,z,y)
-    if(cabin)return cabin
-    const passage=central?.surface(x,z,y)??bole?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)
-    if(passage)return passage
-    const hall=concourse?.surface(x,z,y)
-    if(hall)return hall
-    if(links)for(const link of links){
-      const hit=link(x,z,y)
-      if(hit)return hit
-    }
-    for(const sample of islands){
-      const hit=sample(x,z,y)
-      if(hit){
-        hit.blocked=barriers.some(blocks=>blocks(x,z))
-        if(mouths&&mouths.platforms.has(hit.id))return {...hit,blocked:hit.blocked||mouths.blocked(x,z),object:mouths}
-        // The hall walls are at street level below the Myyrmäki platforms.
-        if(hallBelow&&hit.y>hallBelow.center[1]+hallBelow.top&&
-          Math.hypot(x-hallBelow.center[0],z-hallBelow.center[2])<Math.hypot(hallBelow.length,hallBelow.width)/2+1)
-          return {...hit,object:hallBelow}
-        return hit
-      }
-    }
-    return walk(x,z,y)
-  }
-  structures.push(station,bridge)
+  const ids=new Set(data.islands.flatMap(i=>i.ids))
+  const canopies=data.islands.flatMap(i=>i.canopy?[i.canopy]:[])
+  const replacements=[...haagaRoofs(ids),...northMainRoofs(ids),...mainLineRoofs(canopies)]
+  for(const station of stations)if(station.ids.some(id=>ids.has(id)))replacements.push(...station.shells.map(id=>'bw'+id))
+  for(const a of westIslands)if(ids.has(a.id)&&ids.has(a.other))replacements.push(a.roof)
+  if(data.airportTunnel)for(const e of entrances)replacements.push(...e.shells.map(id=>'bw'+id))
+  for(const id of replacements){shells.add(id);roofs.add(id)}
+  const portals=data.airportTunnel&&airportPortals(data.airportTunnel)
+  const sites=stationSites(data,!!(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard))
+  const bridge=new Batch(),walk=crossing(data.footbridge,bridge)
+  structures.push(bridge)
   const mat=paint(),gravel=paint({map:aggregate()})
   const decks=structures.map(batch=>batch.add(root,mat,'Sillat ja laiturit')).filter(mesh=>mesh!==null)
-  // Access callbacks can outlive the builders, but only need the finished decks.
   for(const batch of structures)batch.clear()
   const tieShape=new BoxGeometry(2.6,.14,.236),tiePaint=paint({vertexColors:false})
   for(const row of parts.values()){
@@ -489,9 +563,56 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     closeTracks(row,root,mat,tieShape,tiePaint)
     distant.visible=false
   }
+  // Terrain and walking queries can precede the camera (including on restore).
+  // Allow one pending site each for a walker and a terrain patch.
+  const pending=new Set<Site>()
+  function releaseStation(site:Site){
+    pending.delete(site)
+    site.live?.dispose()
+    site.live=undefined
+  }
+  function load(site:Site){
+    if(site.live)return site.live
+    const [oldest]=pending
+    if(pending.size>=2)releaseStation(oldest)
+    pending.add(site)
+    return site.live=buildStation(site.data,mat,sky)
+  }
+  function show(site:Site){
+    if(site.live&&!pending.delete(site))return
+    site.live??=buildStation(site.data,mat,sky)
+    root.add(site.live.root)
+  }
+  function distance(s:Site,x:number,z:number,size=0){
+    return Math.hypot(Math.max(s.x0-x-size,0,x-s.x1),Math.max(s.z0-z-size,0,z-s.z1))
+  }
+  // Entrances can extend beyond the packed platform, especially at Puistola.
+  const accessMargin=260
+  const planted=sites.filter(s=>s.data.myyrmaki||s.data.islands.some(i=>westIslands.some(a=>i.ids.includes(a.id))))
+  function nearby(x:number,z:number){
+    return sites.filter(s=>distance(s,x,z)<accessMargin).map(load)
+  }
+  function terrainCut(x?:number,z?:number,size=0){
+    let code=portals?.(x,z,size)??''
+    for(const site of sites){
+      if(x!==undefined&&z!==undefined&&distance(site,x,z,size)>accessMargin)continue
+      code+=load(site).terrainCut(x,z,size)
+    }
+    return code
+  }
+  if(!stream)sites.forEach(show)
   function update(_ctx:unknown,eye?:Eye|null){
     if(!eye)return
-    if(mouths&&record(_ctx)&&finite(_ctx.time))mouths.update(eye.x,eye.z,_ctx.time)
+    const time=record(_ctx)&&finite(_ctx.time)?_ctx.time:undefined
+    for(const site of sites){
+      const d=distance(site,eye.x,eye.z)
+      if(stream&&d>1000&&site.live)releaseStation(site)
+      if(d<832)show(site)
+      if(site.live){
+        site.live.root.visible=d<740
+        if(time!==undefined)site.live.update?.(eye.x,eye.z,time)
+      }
+    }
     updateEquipment(eye.x,eye.z)
     for(const section of sections){
       const d=Math.hypot(section.x-eye.x,section.z-eye.z)-section.radius
@@ -540,9 +661,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     }
   }
   function dispose(){
-    vantaa.dispose()
-    mouths?.dispose()
-    car.dispose()
+    for(const site of sites)releaseStation(site)
     root.userData.dispose()
     tieShape.dispose()
     tiePaint.dispose()
@@ -550,14 +669,33 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     gravel.dispose()
     mat.dispose()
   }
-  return {group:root,update,surface,dispose,shells,roofs,fitTerminal:mouths?fitTerminal:undefined,keepPlant:car.keepPlant,openPasila:!!bole,terrainCut:central||bole||data.dixi||data.myyrmaki||car.roofs.length||cave||covers||mouths||eastern.roofs.length||eastern.lifts.length||north.hasCuts||vantaa.lifts.length||western.roofs.length?terrainCut:undefined,
-    lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
-    contact(from:Point,x:number,z:number){
-      const cabin=mouths?.contact(from,x,z)??car.contact(from,x,z)
-      if(cabin!==undefined||!western.overTram(from,x,z))return cabin
-      const deck=surface(x,z,from[1])
-      if(deck?.kind==='platform'&&!deck.blocked)return deck.y
+  return {group:root,update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
+    openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,
+    keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
+      const [x,,z]=plant
+      return planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
     },
-    advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt);vantaa.advance(p,dt)},
-    canSave(p:Eye & {y:number}){return mouths?.canSave(p)!==false&&car.canSave(p)}}
+    surface(x:number,z:number,y:number){
+      for(const station of nearby(x,z)){
+        const hit=station.surface(x,z,y)
+        if(hit)return hit
+      }
+      return walk(x,z,y)
+    },
+    lift(p:Eye & {y:number},apply=false){
+      for(const station of nearby(p.x,p.z)){
+        const hit=station.lift(p,apply)
+        if(hit!==undefined)return hit
+      }
+    },
+    contact(from:Point,x:number,z:number){
+      for(const station of nearby(x,z)){
+        const hit=station.contact(from,x,z)
+        if(hit!==undefined)return hit
+      }
+    },
+    advanceStreetLifts(p:Eye & {y:number},dt:number){
+      for(const station of nearby(p.x,p.z))station.advanceStreetLifts(p,dt)
+    },
+    canSave(p:Eye & {y:number}){return nearby(p.x,p.z).every(s=>s.canSave(p))}}
 }

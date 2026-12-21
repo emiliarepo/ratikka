@@ -54,11 +54,12 @@ function escalator(root:Group,m:Batch,p:Run,accent:number,width:number,material:
   return (time:number)=>{for(const move of bands)move(time)}
 }
 
-export function airportAccess(root:Group,structures:Batch[]){
-  const lifts=airportLifts(root),material=paint(),walks:Walk[]=[],cuts:Walk[]=[],openings:Walk[]=[]
+export function airportAccess(root:Group,structures:Batch[],terminal:boolean){
+  const lifts=airportLifts(root,terminal),material=paint(),walks:Walk[]=[],cuts:Walk[]=[],openings:Walk[]=[]
   const glass=paint({transparent:true,opacity:.35,depthWrite:false})
   const animate:{p:Run,move:(time:number)=>void}[]=[]
   for(const {platform,station,name,sv,hall,flights,street} of entrances){
+    if((station==='Lentoasema')!==terminal)continue
     const m=new Batch(),avi=station==='Aviapolis',accent=avi?0xb04532:0x287a8a
     const start=walks.length
     structures.push(m)
@@ -188,7 +189,6 @@ export function airportAccess(root:Group,structures:Batch[]){
   }
   return {
     platforms:new Set(['w461307443','w388159322','w462109862','w388159323']),
-    shells:entrances.flatMap(e=>e.shells.map(id=>'bw'+id)),
     cut:(x?:number,z?:number,size?:number)=>clip(cuts,x,z,size),
     openings:clip(openings),
     surface(x:number,z:number,y:number){

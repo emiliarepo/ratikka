@@ -4,8 +4,9 @@ import {Batch,bindArtwork,type Point} from '../stations/frame.js'
 import type {Layout} from './layout.js'
 
 const steel=0x878e94,white=0xe7e6de,black=0x24282d,red=0xc62528
-export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layout){
-  const group=new Group(),solid=new Batch(world),glass=new Batch(world)
+export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layout,group=new Group()){
+  const free:(()=>void)[]=[]
+  const solid=new Batch(world),glass=new Batch(world)
   const box=solid.box.bind(solid)
   const buried=station.id==='1000115',terminal=station.id==='1000117'
   const frame=terminal?white:buried?steel:0x394147
@@ -27,6 +28,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
     }
     for(const side of [-1,1]){
       const mesh=new Mesh(new PlaneGeometry(width,width*.11),new MeshBasicMaterial({map}))
+      free.push(()=>{mesh.geometry.dispose();mesh.material.dispose()})
       bindArtwork(mesh,map)
       mesh.rotation.y=-Math.atan2(dz,dx)+(across?Math.PI/2:0)+(side<0?Math.PI:0)
       mesh.position.set(...world(at))
@@ -265,7 +267,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
       const car=new Group(),deck=new Batch(world)
       deck.box(l.x,-.14,l.z,2.2,.15,2.1,0x59636a)
       deck.box(l.x,2.3,l.z,2.2,.12,2.1,white)
-      deck.finish(car);group.add(car)
+      free.push(deck.finish(car));group.add(car)
       for(const side of [-1,1]){
         glass.box(l.x,bottom,l.z+side*1.05,2.2,rise-bottom+2.5,.08,0x9fcddd)
         for(const v of [-1,1])box(l.x+v*1.1,bottom,l.z+side*1.05,.11,rise-bottom+2.5,.11,steel)
@@ -275,7 +277,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
       const leaves=[rise,bottom].map(y=>[-1,1].map(side=>{
         const leaf=new Group(),panel=new Batch(world)
         panel.box(l.x-s*1.1,y,l.z+side*.52,.06,2.3,1.04,steel)
-        panel.finish(leaf);group.add(leaf)
+        free.push(panel.finish(leaf));group.add(leaf)
         const [a,,b]=world([l.x,0,l.z]),[c,,d]=world([l.x,0,l.z+side])
         return (open:number)=>leaf.position.set((c-a)*open,0,(d-b)*open)
       }))
@@ -286,6 +288,9 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
       })
     }
   }
-  solid.finish(group);glass.finish(group,.29)
-  return {group,update(){for(const draw of cars)draw()}}
+  free.push(solid.finish(group),glass.finish(group,.29))
+  return {group,update(){for(const draw of cars)draw()},dispose(){
+    for(const release of free)release()
+    for(const map of labels.values())map.dispose()
+  }}
 }

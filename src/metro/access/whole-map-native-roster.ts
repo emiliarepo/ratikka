@@ -93,8 +93,8 @@ export const wholeMapNativeStreetRelease:NativeStreetActivation={
         const steps=buildSteps(...args)
         for(;;){const result=steps.next();if(result.done)return result.value}
       },
-      async buildCooperatively(breathe,...args){
-        const steps=buildSteps(...args)
+      async buildCooperatively(breathe,quality,stations,artwork,doors){
+        const steps=buildSteps(quality,stations,{...artwork,deferInteriors:true},doors)
         for(;;){const result=steps.next();if(result.done)return result.value;await breathe()}
       },
       tileBytes:key=>{

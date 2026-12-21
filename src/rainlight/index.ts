@@ -152,13 +152,10 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
 
   // The pane and road use a shadowless fill + sun pair. Precompile those
   // programs before the first exterior cut, without detaching live objects.
-  function compile(programs:T.Group,samples:T.Group){
+  function compile(local:T.Group){
     pass.fog=scene.fog
     const list=pass.children
-    list.push(sun,fill,sky.sky,city.layers.landmarks,programs,samples)
-    for(const row of city.active.values()){
-      for(const obj of [row.field,row.house,row.props,...row.trees])if(obj)list.push(obj)
-    }
+    list.push(sun,fill,sky.sky,local)
     list.push(...carData(fleet.player).body)
     try{
       display.compile(pass,camera)

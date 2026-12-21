@@ -1,4 +1,4 @@
-import type { Group,Plane } from 'three'
+import { Group,type Plane } from 'three'
 import type {Deck,Tile} from '../../core/spatial.js'
 import type { Point,Station } from '../stations/frame.js'
 import { advanceWalkSupport,stationStep,type StationContact,type WalkPose } from './walk-surface.js'
@@ -33,7 +33,40 @@ export function validApertures(door:StreetThreshold){
 export function openingDistance({secondOffset}:StreetOpening,lateral:number){
   return secondOffset===undefined?Math.abs(lateral):Math.min(Math.abs(lateral),Math.abs(lateral-secondOffset))
 }
+
+type InteriorEye={x:number;z:number}
+type Interior={update(clock:number):void;dispose():void}
+
+// Portal identity, collision and lift motion belong to the station. Only
+// the disposable drawing of that state follows the camera.
+export function stationInterior([x,,z]:Point,defer:boolean,build:(group:Group)=>Interior){
+  const group=new Group()
+  let live=defer?undefined:build(group),closed=false
+  function unload(){
+    live?.dispose()
+    group.clear()
+    live=undefined
+  }
+  return {group,
+    residency:defer?(eye:InteriorEye,clock:number)=>{
+      if(closed)return
+      const distance=Math.hypot(eye.x-x,eye.z-z)
+      // Cover both ends of a platform before the 245 m platform draw radius.
+      if(live){
+        if(distance>600)unload()
+      }else if(distance<450){
+        live=build(group)
+        live.update(clock)
+        group.updateMatrixWorld(true)
+      }
+    }:undefined,
+    update(clock:number){live?.update(clock)},
+    dispose(){closed=true;unload();group.removeFromParent()},
+  }
+}
+
 export interface StreetGeometry {
+  readonly residency?:(eye:InteriorEye,clock:number)=>void
   readonly group:Group
   readonly contact:StationContact
   readonly threshold:StreetThreshold
@@ -188,7 +221,7 @@ export interface StreetMapApproach {
   station:string;entrance:string;label:string;x:number;y:number;z:number;bearing:number;key:string
   physicalPortal?:{streetName?:string}
 }
-export type StreetPortalFactory=(quality:'high'|'light',stations:readonly Station[],artwork:{vuorikatuCover:boolean})=>readonly StreetPortal[]
+export type StreetPortalFactory=(quality:'high'|'light',stations:readonly Station[],artwork:{vuorikatuCover:boolean;deferInteriors?:boolean})=>readonly StreetPortal[]
 const portalCell=(x:number,z:number)=>Math.floor(x/32)+':'+Math.floor(z/32)
 export class StreetPortals {
   readonly doors:readonly StreetPortal[]
@@ -227,6 +260,9 @@ export class StreetPortals {
       throw Error('Unknown or conflicting Metro threshold access')
     this.doors=Object.freeze([...doors])
     this.components=Object.freeze([...components.values()])
+  }
+  updateInteriors(eye:InteriorEye,clock:number){
+    for(const door of this.components)door.residency?.(eye,clock)
   }
   private usable(id:string,entering:boolean){
     return !this.geometryOnly.has(id)&&(!entering||!this.exitOnly.has(id))
