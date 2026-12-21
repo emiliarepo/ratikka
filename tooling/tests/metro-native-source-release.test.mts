@@ -13,7 +13,6 @@ import {releasedMetroFiles} from '../web/metro/east-access/release.js'
 import {draftNativeStreetContract,type PhysicalReviewInput} from '../qa/metro-native-contract-draft.mjs'
 
 const archive=process.env.RATIKKA_METRO_PRIVATE_PACK
-const local={hostname:'127.0.0.1',search:''}
 const artwork={vuorikatuCover:false}
 const keys={
   a:'n189437356',b:'n2261292458',o:'n1003278927',koivu:'n4107592801',
@@ -57,7 +56,7 @@ test('the remediation selects five reviewed inward links and B outward only, lea
   const structural=contract.doors.filter(d=>d.entry==='geometry-only')
   assert.deepEqual(structural.map(d=>[d.entrance,d.renderer]),[[keys.o,undefined]])
   assert.deepEqual([...new Set(contract.doors.map(d=>d.station))].sort(),['1000103','1000107'])
-  assert.equal(nativeStreetAdmission(local,{revision:undefined,appSource:undefined},undefined,contract,[]).mode,'none')
+  assert.equal(nativeStreetAdmission({revision:undefined,appSource:undefined},undefined,contract,[]),undefined)
 })
 
 test('an exact frozen real archive drafts four real thresholds without unlocking the public app',{skip:!archive},async()=>{
@@ -68,9 +67,9 @@ test('an exact frozen real archive drafts four real thresholds without unlocking
   const actual=draft.contract.doors.find(d=>d.entrance===keys.a)!
   assert.deepEqual(actual.replaces,['b774580'])
   assert(draft.contract.doors.every(d=>d.threshold.halfWidth>=.26))
-  const admission=nativeStreetAdmission(local,pair,pair,draft.contract,stations)
-  assert.equal(admission.mode,'public') // only exercise the explicit fixture branch below
-  assert.equal(nativeStreetAdmission(local,{...pair,appSource:'f'.repeat(64)},pair,selectedNativeStreetRelease.contract,stations).mode,'none')
+  const admission=nativeStreetAdmission(pair,pair,draft.contract,stations)
+  assert(admission)
+  assert.equal(nativeStreetAdmission({...pair,appSource:'f'.repeat(64)},pair,selectedNativeStreetRelease.contract,stations),undefined)
   assert(!selectedNativeStreetRelease.contract.doors.some(d=>d.entrance===keys.koivu))
   const composed=assembleNativeStreetRelease(draft.contract,groups)
   for(const q of ['high','light'] as const){
@@ -102,6 +101,5 @@ test('no activation can be inherited from a previous pairing',{skip:!archive},as
   const {stations,pair}=await fixture()
   const draft=draftNativeStreetContract(pair.world,leaves,groups,stations,artwork)
   const previous:NativeStreetPair={...pair,revision:'f'.repeat(64)}
-  assert.equal(nativeStreetAdmission(local,pair,previous,draft.contract,stations).mode,'none')
-  assert.equal(nativeStreetAdmission({...local,search:'?qa'},pair,pair,draft.contract,stations).mode,'qa')
+  assert.equal(nativeStreetAdmission(pair,previous,draft.contract,stations),undefined)
 })

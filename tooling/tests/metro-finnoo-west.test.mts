@@ -487,7 +487,7 @@ for(const hz of [15,60])test('Finnoonsilta plaza and vestibule clear both ways a
   const scene=createFinnooWest(station,'light')
   t.after(scene.dispose)
   scene.group.updateMatrixWorld(true)
-  const {plan:{world},finnoonsilta:{C,silta,lobby:hub,frontCars:cars,depth},contact}=scene
+  const {finnoonsilta:{C,silta,lobby:hub,frontCars:cars,depth},contact}=scene
   const place=atStreet(scene)
   const streets=new StreetPortals(finnooWestPortals(scene,'15-0'),new Set([station.id]),new Set(['15-0']))
   for(const s of [-1,1]){
@@ -890,7 +890,7 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
       go(door)
       const next=service.routes[direction].next(index(direction),journey.clock+10)
       journey.advance(next.depart-8-journey.clock,{})
-      assert.ok(journey.board(true))
+      assert.ok(journey.board())
       assert.equal(journey.train!.run.trip.id,next.trip.id)
       journey.advance(4,{})
       assert.equal(journey.mode,'ride')

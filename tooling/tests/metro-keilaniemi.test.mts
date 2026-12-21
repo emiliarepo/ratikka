@@ -4,11 +4,8 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {dirname,join} from 'node:path'
 import {hydrate,localSurface} from '../web/core/spatial.js'
-import {fitKeilaAWallTile,keilaACrossed,keilaAFits,keilaAThreshold,localKeilaAApproach} from '../web/metro/keilaniemi/a-approach.js'
-import {fitKeilaGWallTile,keilaGCrossed,keilaGFits,keilaGSlabSections,keilaGThreshold,localKeilaGApproach} from '../web/metro/keilaniemi/g-approach.js'
-import {keilaATestedCity} from '../web/metro/keilaniemi/a-approach.js'
-import {crossedStreetPortal} from '../web/metro/access/street-portal.js'
-import {MetroClient} from '../web/metro/client.js'
+import {fitKeilaAWallTile,keilaAFits,keilaAThreshold} from '../web/metro/keilaniemi/a-approach.js'
+import {fitKeilaGWallTile,keilaGSlabSections,keilaGThreshold} from '../web/metro/keilaniemi/g-approach.js'
 import {accessPoints} from '../web/metro/entrances/index.js'
 import {passage} from '../web/metro/passage/layout.js'
 import {PassageWalk,type Layout} from '../web/metro/passage/walk.js'
@@ -169,9 +166,6 @@ test('private exact Keilaniemi A approach does not widen or move a non-A entranc
   assert.deepEqual([a.x,a.y,a.z],keilaAThreshold.point)
   assert.deepEqual(fitted.slice(1),points.slice(1))
   assert.deepEqual(points[0],old)
-  assert(localKeilaAApproach({hostname:'127.0.0.1',search:'?qa&keilaniemi-a-street'}))
-  assert(!localKeilaAApproach({hostname:'ratikka.emiliarepo.dev',search:'?qa&keilaniemi-a-street'}))
-  assert(!localKeilaAApproach({hostname:'localhost',search:'?keilaniemi-a-street'}))
   assert(!keilaAFits([station]))
   const s=[station,...Array.from({length:15},(_,i)=>({...station,id:'other'+i}))]
   assert(keilaAFits(s))
@@ -181,16 +175,6 @@ test('private exact Keilaniemi A approach does not widen or move a non-A entranc
   assert.deepEqual([report.sample(report.length).x,report.sample(report.length).y,report.sample(report.length).z],south)
   const sibling=passage(station,fitted.find(p=>p.entrance===KEILA_F)!,0,true)
   assert.deepEqual(sibling.sample(sibling.length),report.sample(report.length))
-})
-
-test('real A footprint crosses only the corrected doorway, not sidewall or wrong level',()=>{
-  const at=(d:number,h=0):[number,number,number]=>[-6501.327+d,6.736+h,-581.251-d*.039835]
-  assert(keilaACrossed(at(.10),at(-.04)))
-  assert(!keilaACrossed(at(.10,-2.5),at(-.04,-2.5)))
-  assert(!keilaACrossed(at(-.04),at(.10)))
-  assert(!keilaACrossed(at(3.),at(-.1)))
-  const old=points[0]
-  assert(!crossedStreetPortal({point:[old.x,old.y,old.z],outward:old.bearing,halfWidth:1.17},at(1.11),at(.90),true))
 })
 
 test('Keilaniemi A pilot keeps view through vestibule turn and first moving flight',()=>{
@@ -241,7 +225,6 @@ test('A test navigator holds the real main-bank path across offsets and delayed 
   }
 })
 
-
 test('Private A notch keeps real doorway contact and swept building collision elsewhere',()=>{
   const shell=keilaShells[KEILA_A]!,[x,,z]=keilaAThreshold.point
   const neighbour:[string,Polygon]=['another building',[[[-6499,-591],[-6498,-591],[-6498,-592],[-6499,-592]]]]
@@ -268,7 +251,6 @@ test('Private A notch keeps real doorway contact and swept building collision el
   assert.equal(fitKeilaAWallTile(other),other)
 })
 
-
 const keilaTile=process.env.METRO_KEILA_TILE
 test('The actual frozen A tile keeps its paving and real capsule while opening both observed failures',{skip:!keilaTile},()=>{
   const tile=hydrate(JSON.parse(gunzipSync(readFileSync(keilaTile!)).toString('utf8')))
@@ -291,7 +273,6 @@ test('The actual frozen A tile keeps its paving and real capsule while opening b
   assert.equal(patched.h,tile.h)
 })
 
-
 test('Keilaniemi A changes only the reviewed wall in its four exact streamed halo copies',{skip:!keilaTile},()=>{
   const keys=['-35_-4','-35_-3','-34_-4','-34_-3']
   const cross=(key:string)=>hydrate(JSON.parse(gunzipSync(readFileSync(join(dirname(keilaTile!),key+'.rc'))).toString()))
@@ -312,28 +293,6 @@ test('Keilaniemi A changes only the reviewed wall in its four exact streamed hal
   for(const w of patched)assert.deepEqual(w,patched[0])
   const neighbor=cross('-35_-5')
   assert.equal(fitKeilaAWallTile(neighbor),neighbor)
-})
-
-
-test('G’s real pavement-to-sill bearing and finite entrance do not authorize a market pin or foreign archive',()=>{
-  const flags='?qa&keilaniemi-g-street'
-  const gate={hostname:'127.0.0.1',search:flags}
-  assert(localKeilaGApproach(gate))
-  assert(!localKeilaGApproach({...gate,hostname:'ratikka.emiliarepo.dev'}))
-  assert(!localKeilaGApproach({...gate,search:'?keilaniemi-g-street'}))
-  const all=[station,...Array.from({length:15},(_,i)=>({...station,id:'other'+i}))]
-  assert(keilaGFits(all,keilaATestedCity))
-  assert(!keilaGFits(all,'stale'))
-  const [x,y,z]=keilaGThreshold.point,b=keilaGThreshold.outward
-  const p=(s:number,d=0,h=0):[number,number,number]=>{
-    const [u,v]=slide([x,z],b,s,d)
-    return [u,y+h,v]
-  }
-  assert(keilaGCrossed(p(.03,.44),p(-.006,.44)))
-  assert(!keilaGCrossed(p(.03,1.12),p(-.006,1.12)))
-  assert(!keilaGCrossed(p(.03,.30,-1),p(-.006,.30,-1)))
-  assert(!keilaGCrossed(p(-.03),p(.006)))
-  assert(!keilaGCrossed(p(3),p(-.1)))
 })
 
 test('The surveyed Keilaniemi G edge leaves neighboring faces and original pavement untouched',{skip:!keilaTile},()=>{
@@ -394,42 +353,9 @@ for(const hz of [15,60])test('G uses its original city threshold, separate side 
   assert.equal(back.k.exitEntrance,KEILA_G)
 })
 
-
 // Exercise the actual client admission, not just an independently correct
 // threshold oracle. G-only in High allowed movement through the packed
 // face but could never transfer ownership when A/Aalto flags were absent.
-test('G-only street motion reaches client admission from both original ground ticks',()=>{
-  const entry=accessPoints([station],false,false,true).find(x=>x.entrance===KEILA_G)!
-  const scene={},traveler={x:0,y:5.35,z:0,bearing:1.9,pitch:-.11}
-  const at=(d:number,u=.42,dy=0)=>Object.assign(traveler,{
-    x:entry.x+d*Math.sin(entry.bearing)+u*Math.cos(entry.bearing),y:entry.y-.02+dy,
-    z:entry.z-d*Math.cos(entry.bearing)+u*Math.sin(entry.bearing)})
-  let blocked=false
-  const game={clock:3600,walking:true,walker:traveler,pace:2.2,view:'walk'}
-  const lens={bird:false,free:false},calls:unknown[][]=[]
-  const c=Object.assign(Object.create(MetroClient.prototype),{
-    app:{stage:{scene,lens,westRooms:[],camera:{position:{}},ctx:{night:0},city:{ground:{surface:()=>({blocked,kind:'pavement',y:traveler.y})}}},
-      game,playing:true,hidden:false,settings:{}},
-    sign:{hidden:false,disabled:false,textContent:''},points:[entry],data:{stations:[station,{id:'control'}]},
-    entrances:{update(){}},keilaGArt:{group:{parent:scene},update(){}},
-    fitKeilaA:false,fitAaltoA:false,fitKeilaG:true,
-    eastRoutes:()=>[],mapLink:()=>undefined,hall:{clear(){},draw(){throw new Error('G never draws a separate hall')}},
-    begin:(...args:unknown[])=>calls.push([args[0],{...traveler}])
-  }) as MetroClient
-  const frame=(d:number,u=.42,dy=0)=>{at(d,u,dy);c.surface()}
-  frame(.05);frame(-.012)
-  assert.deepEqual(calls,[[{mode:'walk',time:3600,direction:0,index:0,entrance:KEILA_G},{...traveler}]])
-  const count=calls.length
-  frame(-.05);frame(.012) // outbound
-  frame(.05,1.04);frame(-.012,1.04) // adjacent frame
-  frame(.05,.42,.34);frame(-.012,.42,.34) // wrong floor
-  frame(2.4);frame(-.02) // over-long discontinuity
-  frame(.05);lens.free=true;frame(-.012);lens.free=false;frame(-.02) // stale free camera
-  blocked=true;frame(.05);frame(-.012)
-  assert.equal(calls.length,count)
-})
-
-
 test('the G pavilion slab leaves its real stair void, but keeps both shoulders and the level vestibule',()=>{
   const [x,,z]=keilaGThreshold.point, yaw=keilaGThreshold.outward
   const ring=keilaShells[KEILA_G]!.ring.map(([a,b]):XZ=>[(a-x)*Math.cos(yaw)+(b-z)*Math.sin(yaw),

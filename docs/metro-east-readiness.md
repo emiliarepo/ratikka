@@ -1,6 +1,6 @@
 # Eastern Metro expansion tests
 
-These checks compare the [13-stop prototype](metro-tapiola-private-acceptance.md) with the extension through Herttoniemi and Siilitie to Itäkeskus. Use the 14- and 15-stop fixtures to isolate faults. Use the [16-station checks](metro.md#reproduce-the-checks) for the full corridor.
+These checks compare the 13-stop prototype with the extension through Herttoniemi and Siilitie to Itäkeskus. Use the 14- and 15-stop fixtures to isolate faults. Use the [16-station checks](metro.md#reproduce-the-checks) for the full corridor.
 
 ## Independent identity check
 

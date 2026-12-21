@@ -11,7 +11,7 @@ import {StationWalkSurface,stationStep,type WalkPose} from '../web/metro/access/
 import {crossedStreetPortal,streetPavementStep} from '../web/metro/access/street-portal.js'
 import {createKoivusaariStreet,sotkatieWorld,sotkatieLocal,sotkatieLifts,sotkatieContains,sotkatieLaneCenters,
   sotkatieThreshold,sotkatieShaftRun,sotkatieShaftRise,sotkatiePavement,sotkatiePlatformCut,
-  sotkatieTerrainCut,sotkatieSeaCut,sotkatieDeckJoin,localKoivusaariStreet} from '../web/metro/west/koivusaari-street.js'
+  sotkatieTerrainCut,sotkatieSeaCut} from '../web/metro/west/koivusaari-street.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
 
@@ -173,9 +173,6 @@ test('apron corrects only the physical mouth on the verified low pavement',()=>{
     assert.equal(streetPavementStep(portal,from,outside[0],outside[2]),undefined)
     assert.equal(streetPavementStep(portal,[from[0],from[1]+1,from[2]],clear[0],clear[2]),undefined)
   } finally{portal.dispose()}
-  assert.equal(localKoivusaariStreet('127.0.0.1','?qa&koivusaari-street'),true)
-  assert.equal(localKoivusaariStreet('ratikka.pages.dev','?qa&koivusaari-street'),false)
-  assert.equal(localKoivusaariStreet('127.0.0.1','?koivusaari-street'),false)
 })
 
 test('the curved Sotkatie windows meet the yard without moving either zebra crossing',{skip:!geometryDir},async t=>{
@@ -269,7 +266,7 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island
       const cast=new Raycaster(),island=[door.group,model.group]
       for(const group of island)group.updateMatrixWorld(true)
       for(const stock of ['M100','M200','M300'] as const){
-        const geometry=stockGeometry(stock),allowed=berthTolerance(station,direction,true,stock)
+        const geometry=stockGeometry(stock),allowed=berthTolerance(station,direction,stock)
         const jamb=(offset:number)=>{
           const sign=direction?-1:1,outer=direction?0:geometry.doors.length-1
           const gate=m300DoorFrame(route,stop.s+sign*offset,outer,stop.side,1,geometry)!

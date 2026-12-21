@@ -134,12 +134,11 @@ function roundTripAtDoor(w:ReturnType<ReturnType<typeof walkingRoom>>,direction:
   w.go(out(1.19))
   const next=j.next(direction)!
   while(j.clock<next.depart-8)w.step()
-  assert(j.canBoard(true),'No open University door at '+w.at())
+  assert(j.canBoard(),'No open University door at '+w.at())
   const {bearing,pitch}=w.person
   const forward=-door.out.x*Math.sin(bearing)+door.out.z*Math.cos(bearing)
   const right=-door.out.x*Math.cos(bearing)-door.out.z*Math.sin(bearing)
   for(let i=0;i<60&&j.walking;i++)w.step({forward,right})
-  assert.equal(j.nativeRideDoor?.door,M300_DOORS[slot])
   assert.equal(j.direction,direction)
   for(let i=0;i<120&&!j.canAlight();i++)w.step()
   assert.ok(j.rider&&Math.abs(j.rider.x)<1.6)

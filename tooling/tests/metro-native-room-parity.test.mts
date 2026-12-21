@@ -1,6 +1,3 @@
-import {MetroClient} from '../web/metro/client.js'
-import {MetroJourney} from '../web/metro/journey.js'
-import {metroService} from '../web/metro/service.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createHash} from 'node:crypto'
@@ -9,12 +6,12 @@ import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {Scene} from 'three'
 import {releasedMetroFiles} from '../web/metro/east-access/release.js'
-import {activateReleasedEast,eastAccess,nativeStreetPair} from '../web/metro/east-access/contract.js'
+import {activateReleasedEast,nativeStreetPair} from '../web/metro/east-access/contract.js'
 import {centralQId} from '../web/metro/central/asematunneli-q-fit.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
 import {centralCompassNativeOrigin,centralRailwayNativeOrigin} from '../web/metro/central/railway-native-depth.js'
-import {lauttaBEntrance,lauttaBStation,lauttaBNativeOrigin,lauttisJointNativeOrigin,lauttisMallNativeOrigin,lauttisUpperWest,lauttisUpperEast} from '../web/metro/west/lauttasaari-b-admission.js'
-import {createLauttasaariStreet} from '../web/metro/west/lauttasaari-street.js'
+import {lauttaBEntrance,lauttaBStation,lauttisMallNativeOrigin,lauttisUpperWest,lauttisUpperEast} from '../web/metro/west/lauttasaari-b-admission.js'
+import {createLauttasaariPublic} from '../web/metro/west/lauttasaari-street.js'
 import {kalaNorthA,kalaSouthA} from '../web/metro/kalasatama/street-a.js'
 import {disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetContract,type NativeStreetRendererRole} from '../web/metro/access/native-activation.js'
 import {assembleNativeStreetRelease} from '../web/metro/access/native-release-factory.js'
@@ -26,10 +23,7 @@ import {synchronousCorridorRooms,wholeMapNativeStreetRelease} from '../web/metro
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {sourceSornainenADoor,sourceSornainenDoors} from '../web/metro/access/source-sorn-a.js'
 import {canonicalSornainenSill} from '../web/metro/sornainen/a-bank.js'
-import {doors as itis,ITAKESKUS} from '../web/metro/itakeskus/layout.js'
 import {itisAReviewed} from '../web/metro/itakeskus/a-approach-study.js'
-import {itisARouteDecision,observedItisADeck,validateItisAOwnership} from '../web/metro/itakeskus/a-dispatch.js'
-import {isItisBRoute,isItisCRoute} from '../web/metro/itakeskus/a-preview.js'
 import {KEILANIEMI,KEILA_B,KEILA_G} from '../web/metro/keilaniemi/geometry.js'
 import {keilaGFits,keilaGThreshold,fitKeilaGWallTile} from '../web/metro/keilaniemi/g-approach.js'
 import {isKeilaGNativePassageMouth,sourceKeilaGInward,sourceKeilaGMounted,sourceKeilaGStageFit} from '../web/metro/keilaniemi/g-native-source.js'
@@ -43,7 +37,7 @@ import {compassIds,exactGeometryGroups,parityMouth,railIds,sourceOwnedKeilaGGrou
 
 const path=process.env.RATIKKA_METRO_PRIVATE_PACK
 const sha=(b:Buffer)=>createHash('sha256').update(b).digest('hex')
-const at={hostname:'127.0.0.1',search:''},art={vuorikatuCover:false}
+const art={vuorikatuCover:false}
 const tiers=['high','light'] as const
 async function fixture(){
   assert(path)
@@ -67,76 +61,6 @@ function atDoor(portals:readonly StreetPortal[],key:string){
   assert(found,key)
   return found
 }
-test('complete room producers compose without QA, keep exact physical ownership and never select the shipping app',{skip:!path},async()=>{
-  const {metro,pair,checked}=await fixture()
-  const groups=exactGeometryGroups,leaves=groups.flatMap(g=>g.leaves)
-  const {reviewState,contract}=draftNativeStreetContract(pair.world,leaves,groups,metro.stations,art)
-  const roadmap=checked('paths.rc') as {routes:Record<string,unknown>}
-  assert.equal(reviewState,'draft-only')
-  assert.equal(nativeStreetAdmission(at,{...pair,appSource:'f'.repeat(64)},pair,selectedNativeStreetRelease.contract,metro.stations).mode,'none')
-  assert.equal(nativeStreetAdmission(at,pair,pair,undefined,metro.stations).mode,'none')
-  const q=assembleNativeStreetRelease(contract,groups)
-  assert.throws(()=>assembleNativeStreetRelease(contract,groups.slice(1)),/omit reviewed/)
-  assert.throws(()=>assembleNativeStreetRelease(contract,[...groups,groups[0]]),/Duplicate/)
-  assert.throws(()=>q.build('high',metro.stations,art,[...q.contract.doors]),/Wrong native/)
-  for(const quality of tiers){
-    const scene=new Scene(),doors=q.build(quality,metro.stations,art,contract.doors)
-    try {
-      const p=new StreetPortals(doors,new Set(metro.stations.map(s=>s.id)),new Set(Object.keys(roadmap.routes)))
-      const a=atDoor(doors,compassIds.a),b=atDoor(doors,compassIds.b)
-      const j=atDoor(doors,railIds.jWest),j2=atDoor(doors,railIds.jEast)
-      assert.equal(registerNativeStreetRenderers(p,scene,metro,at,pair,contract),3)
-      assert(!ownsNativeStreetRenderer(p,scene,metro,a,'central-west-depth'))
-      for(const d of p.components)scene.add(d.group)
-      for(const group of groups){
-        const concrete=group.entrances.map(id=>atDoor(doors,id))
-        for(const d of concrete){
-          const siblings=concrete.filter(other=>other.group===d.group&&other.contact===d.contact).map(x=>x.entrance)
-          const expected=group.connectedComponents.find(g=>g.includes(d.entrance))
-          assert.deepEqual(new Set(siblings),new Set(expected),d.entrance)
-          const sweep=parityMouth(d.threshold)
-          assert(sweep.enter&&sweep.leave&&sweep.blockedOppositeSide&&sweep.blockedWrongLevel&&sweep.blockedLongStep,d.entrance)
-          // The K/L support pockets have a different fitted handoff. Their
-          // presence is a shared-room dependency, not this walking witness.
-          if(d.entrance===railIds.k||d.entrance===railIds.l)continue
-          for(const [from,to] of [[sweep.outside,sweep.inside],[sweep.inside,sweep.outside]] as const){
-            const y=d.contact.floor(from,to[0],to[2])
-            assert(y!==undefined&&Math.abs(y-to[1])<.09&&(Number.isFinite(y)),d.entrance)
-            assert(!d.contact.obstructed(from,[to[0],y,to[2]]),d.entrance+' obstructed')
-          }
-        }
-      }
-      assert.equal(centralCompassNativeOrigin(scene,doors,a.entrance,true),a)
-      assert.equal(centralCompassNativeOrigin(scene,doors,b.entrance,true),undefined)
-      for(const d of [j,j2])assert.equal(centralRailwayNativeOrigin(scene,doors,d.entrance,true),d)
-      assert.equal(centralRailwayNativeOrigin(scene,doors.filter(d=>d!==j2),j.entrance,true),undefined)
-      assert(ownsNativeStreetRenderer(p,scene,metro,a,'central-west-depth'))
-      assert(!ownsNativeStreetRenderer(p,scene,metro,b,'central-west-depth'))
-      assert(!ownsNativeStreetRenderer(p,scene,metro,{...a},'central-west-depth'))
-      assert(!ownsNativeStreetRenderer(p,scene,metro,atDoor(doors,railIds.k),'central-railway-depth'))
-      assert(ownsNativeStreetRenderer(p,scene,metro,j,'central-railway-depth'))
-      assert(ownsNativeStreetRenderer(p,scene,metro,j2,'central-railway-depth'))
-      const kala=atDoor(doors,kalaSouthA)
-      assert.equal(kala.contact,atDoor(doors,kalaNorthA).contact)
-      assert(kala.platformDeckAt&&kala.contact.advanceSupport)
-      for(const x of [lauttisUpperWest,lauttisUpperEast])assert(lauttisMallNativeOrigin(scene,doors,x,true))
-      assert(!lauttaBNativeOrigin(scene,atDoor(doors,lauttaBEntrance),true),'standalone incline never borrows mall profile')
-      assert(!lauttisMallNativeOrigin(scene,doors.filter(d=>d.entrance!==lauttaBEntrance),lauttisUpperWest,true))
-      assert(!lauttisMallNativeOrigin(scene,doors,lauttaBEntrance,true),'shared artwork cannot invent inward B')
-      const lautta=metro.stations.find(s=>s.id===lauttaBStation)!
-      const separate=createLauttasaariStreet(quality,lautta,false,true,false)
-      try{
-        assert.throws(()=>new StreetPortals([...doors,separate.b.portal],new Set(metro.stations.map(s=>s.id)),new Set(Object.keys(roadmap.routes))),/Invalid or overlapping/)
-      }finally{disposeUnadmittedNativeStreet([separate.a.portal,separate.b.portal])}
-      // The K1 version can enlarge the A gallery, so its factory presence is
-      // checked at the threshold, never counted as an ordinary cross-room lap.
-      const coupled=createCentralStreetPortals(quality,true,true,false,false,false,true,false,true,true)
-      try{
-        for(const real of [a,b,j,j2])assert.deepEqual(atDoor(coupled,real.entrance).threshold,real.threshold)
-      }finally{disposeUnadmittedNativeStreet(coupled)}
-    }finally{disposeUnadmittedNativeStreet(doors)}
-  }
-})
 test('Keila G is a packed sill with its actual retained B island, not a replacement mouth or a separate B island',{skip:!path},async()=>{
   const {metro,pair,checked}=await fixture()
   const native=metro.stations.find(s=>s.id===KEILANIEMI)
@@ -156,51 +80,6 @@ test('Keila G is a packed sill with its actual retained B island, not a replacem
   assert.equal(tile.buildings,fixed.buildings)
   assert.equal(fixed.walls?.filter((x,i)=>x!==tile.walls?.[i]).length,1)
 })
-for(const quality of tiers)test('B/C keep exact intended directional banks on one original Itis Stage atlas: '+quality,{skip:!path},async()=>{
-  const {metro}=await fixture(),east=eastAccess(metro)
-  assert(east&&east.production)
-  const [b,c]=[east.routes.find(isItisBRoute),east.routes.find(isItisCRoute)]
-  assert(b&&c)
-  assert.equal(b.deck,0)
-  assert.equal(c.deck,1)
-  const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({
-    getContext:()=>new Proxy({
-      createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
-      createImageData:(w:number,h:number)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),
-      getImageData:(_x:number,_y:number,w:number,h:number)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),
-    }, {get:(target,key)=>Reflect.get(target,key)??(()=>{})})
-  })}})
-  let atlas:ReturnType<typeof east.scene>|undefined
-  try{
-    const stageAtlas=east.scene(quality),scene=new Scene()
-    atlas=stageAtlas
-    scene.add(stageAtlas.group)
-    const contact=stageAtlas.walker(ITAKESKUS,b)
-    assert(contact)
-    assert.equal(contact,stageAtlas.walker(ITAKESKUS,c))
-    for(const [letter,route,deck] of [['B',b,0],['C',c,1]] as const){
-      const portal:Parameters<typeof validateItisAOwnership>[3]={station:ITAKESKUS,entrance:itis[letter].id,group:stageAtlas.itisArtwork,contact,
-        threshold:{point:route.street,outward:route.outward,halfWidth:.97}}
-      const mount=validateItisAOwnership(itisAReviewed,scene,stageAtlas.itisArtwork,portal,letter)
-      assert(mount)
-      const gate=parityMouth(portal.threshold)
-      const decision=itisARouteDecision({mount,target:portal,motion:[gate.outside,gate.inside]})
-      assert('phase' in decision&&decision.phase==='enter')
-      const other=letter==='C'?'B':'C'
-      assert.equal(validateItisAOwnership(itisAReviewed,scene,stageAtlas.itisArtwork,portal,other),undefined)
-      assert.equal(itisARouteDecision({mount,target:{station:ITAKESKUS,entrance:itis[other].id},motion:[gate.outside,gate.inside]}).kind,'untouched')
-      const outside=stageAtlas.street.surface(route.outside[0],route.outside[2],route.outside[1])
-      assert(outside&&!outside.blocked)
-      assert.equal(observedItisADeck(route.landing,(direction,p)=>stageAtlas.platform(ITAKESKUS,direction,p)),deck)
-      assert.equal(itisARouteDecision({mount,target:portal,motion:[gate.inside,gate.outside]}).kind,'untouched')
-    }
-  }finally{
-    atlas?.dispose()
-    if(prior)Object.defineProperty(globalThis,'document',prior)
-    else Reflect.deleteProperty(globalThis,'document')
-  }
-})
 
 test('the same Q artwork cannot get ordinary authority from a raw role or borrow J', {skip:!path}, async()=>{
   const {metro,pair}=await fixture()
@@ -216,12 +95,10 @@ test('the same Q artwork cannot get ordinary authority from a raw role or borrow
         threshold:p.threshold,replaces:p.replaces,supersedes:p.supersedes}))}
     const cast:NativeStreetContract={...contract,doors:contract.doors.map(d=>d.entrance===q.entrance?
       {...d,renderer:'central-q-native-depth' as NativeStreetRendererRole}:d)}
-    assert.equal(nativeStreetAdmission(at,pair,pair,cast,metro.stations).mode,'none')
+    assert.equal(nativeStreetAdmission(pair,pair,cast,metro.stations),undefined)
     const registry=new StreetPortals(current,new Set(['1000103']),new Set(['12-0']))
-    const flags={...at,search:'?qa&central-street&central-kaivotalo&central-tram-island&central-east-k&central-east-l&central-east-j&central-q-native-depth'}
     for(const d of registry.components)scene.add(d.group)
-    assert.equal(registerNativeStreetRenderers(registry,scene,metro,flags,pair,contract),0)
-    assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract),3)
+    assert.equal(registerNativeStreetRenderers(registry,scene,metro,pair,contract),3)
     assert(!ownsNativeStreetRenderer(registry,scene,metro,q,'central-railway-depth'))
     assert(!ownsNativeStreetRenderer(registry,scene,metro,q,'central-west-depth'))
     assert(ownsNativeStreetRenderer(registry,scene,metro,a,'central-west-depth'))
@@ -238,7 +115,7 @@ test('normal source-selected West/Kala share only the exact assigned native room
   const active=assembleNativeStreetRelease(contract,groups)
   const surfaceKeys=new Set(Object.keys(checked('paths.rc').routes))
   const stationKeys=new Set(metro.stations.map(s=>s.id))
-  assert.equal(nativeStreetAdmission(at,pair,pair,undefined,metro.stations).mode,'none')
+  assert.equal(nativeStreetAdmission(pair,pair,undefined,metro.stations),undefined)
   for(const quality of tiers){
     const scene=new Scene(),foreign=new Scene()
     const doors=active.build(quality,metro.stations,art,contract.doors)
@@ -251,10 +128,8 @@ test('normal source-selected West/Kala share only the exact assigned native room
       assert.equal(west.group,east.group)
       assert.notEqual(west.group,south.group)
       assert.notEqual(west.contact,south.contact)
-      const q={...at,search:'?qa&kalasatama-south-lift&lauttis-upper-qa'}
-      assert.equal(registerNativeStreetRenderers(registry,scene,metro,q,pair,contract),0)
       assert(!sourceKalaStageFit(registry,scene,metro))
-      assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract),3)
+      assert.equal(registerNativeStreetRenderers(registry,scene,metro,pair,contract),3)
       assert(sourceKalaStageFit(registry,scene,metro))
       assert(!sourceKalaStageFit(registry,foreign,metro))
       assert.equal(sourceKalaOrigin(registry,scene,metro,south.entrance,true),undefined)
@@ -268,20 +143,15 @@ test('normal source-selected West/Kala share only the exact assigned native room
       assert.equal(sourceLauttisWestOrigin(registry,scene,metro,west.entrance,true),west)
       assert(!west.contact.advanceCarrier,'ordinary West must retain the separately tested mall-only role')
       assert(west.seaCut?.().includes('vec2 bBank')&&!west.seaCut?.().includes('vec2 bLift'))
-      assert(!lauttisJointNativeOrigin(scene,doors,west.entrance,true),'public source identity is not the joined QA role')
       const station=metro.stations.find(s=>s.id===lauttaBStation)!
-      const joined=createLauttasaariStreet(quality,station,true,true,true)
+      const joined=createLauttasaariPublic(quality,station)
       const leaves=[joined.a.portal,joined.b.portal,...joined.b.mallPortals],privateScene=new Scene()
       try{
         const localRegistry=new StreetPortals(leaves,stationKeys,surfaceKeys)
-        const url={...at,search:'?qa&lauttasaari-street&lauttis-joint-b-qa&lauttis-continue-qa'}
-        assert.equal(registerNativeStreetRenderers(localRegistry,privateScene,metro,url,pair,contract),0)
         for(const leaf of localRegistry.components)privateScene.add(leaf.group)
         const joinedWest=leaves.find(d=>d.entrance===lauttisUpperWest)
         assert(joinedWest&&joinedWest.contact.advanceCarrier)
         assert(joinedWest.seaCut?.().includes('vec2 bBank')&&joinedWest.seaCut?.().includes('vec2 bLift'))
-        for(const id of [lauttaBEntrance,lauttisUpperWest,lauttisUpperEast])
-          assert(lauttisJointNativeOrigin(privateScene,leaves,id,true),id)
         assert.equal(sourceLauttisWestOrigin(localRegistry,privateScene,metro,lauttisUpperWest,true),undefined)
         assert(!lauttisMallNativeOrigin(privateScene,leaves,lauttisUpperWest,true))
         assert(!sourceKalaStageFit(localRegistry,privateScene,metro))
@@ -302,14 +172,13 @@ test('normal source-selected West/Kala share only the exact assigned native room
     const geometry=p.build(quality,metro.stations,art,one.doors)
     try{
       const reg=new StreetPortals(geometry,stationKeys,surfaceKeys)
-      assert.equal(registerNativeStreetRenderers(reg,scene2,metro,at,pair,one),2)
+      assert.equal(registerNativeStreetRenderers(reg,scene2,metro,pair,one),2)
       assert(!sourceKalaStageFit(reg,scene2,metro))
       for(const d of reg.components)scene2.add(d.group)
       assert(!sourceKalaOrigin(reg,scene2,metro,kalaSouthA,true))
     }finally{disposeUnadmittedNativeStreet(geometry)}
   }
 })
-
 
 for(const quality of tiers)test('ordinary source Keila G retains one real same-Stage G through original Ground while other rooms remain separately scoped: '+quality, {skip:!path}, async()=>{
   const {metro,pair,checked}=await fixture()
@@ -342,11 +211,10 @@ for(const quality of tiers)test('ordinary source Keila G retains one real same-S
     assert.equal(isKeilaGNativePassageMouth(south),false)
     assert.equal(isKeilaGNativePassageMouth(west),false)
     assert(!selectedNativeStreetRelease.contract.doors.some(d=>d.entrance===KEILA_G||d.entrance===lauttisUpperWest))
-    assert.equal(registerNativeStreetRenderers(p,scene,metro,{...at,search:'?qa&keilaniemi-g-street'},pair,contract),0)
-    assert.equal(registerNativeStreetRenderers(p,scene,metro,{hostname:'ratikka.emiliarepo.dev',search:'?qa&keilaniemi-g-street'},pair,contract),0)
-    assert.equal(registerNativeStreetRenderers(p,scene,metro,at,{...pair,revision:'f'.repeat(64)},contract),0)
+    assert.equal(registerNativeStreetRenderers(p,scene,metro,pair,contract),0)
+    assert.equal(registerNativeStreetRenderers(p,scene,metro,{...pair,revision:'f'.repeat(64)},contract),0)
     assert(!sourceKeilaGStageFit(p,scene,metro))
-    assert.equal(registerNativeStreetRenderers(p,scene,metro,at,pair,contract),4)
+    assert.equal(registerNativeStreetRenderers(p,scene,metro,pair,contract),4)
     const original=sourceKeilaGStageFit(p,scene,metro)
     assert(original)
     assert.equal(original.portal,g);assert.equal(original.fit.link.b,KEILA_G)
@@ -401,77 +269,6 @@ for(const quality of tiers)test('ordinary source Keila G retains one real same-S
     }
     assert(sourceKeilaGInward(g,outside,{...walk,bearing:2.17,pitch:-.08},gnd.surface(walk.x,walk.z,walk.y)))
 
-    // Exercise the real client transitions on genuine Ground steps. Only
-    // the constructor/renderer side effects are stubbed; the actual
-    // surface dispatcher, PassageWalk and post-step handoff all execute.
-    const service=metroService(metro),index=service.routes[0].stations.findIndex(s=>s.id===KEILANIEMI)
-    const j=new MetroJourney(service,[]),station=j.service.routes[0].stations[index]
-    const points=accessPoints([station],false,false,true),point=points.find(p=>p.entrance===KEILA_G)!
-    const realPassage=passage(station,point,0,false,true)
-    const traveler={x,y:start.y,z,bearing:g.streetStartBearing!,pitch:-.048}
-    const game={clock:302400,walking:true,walker:traveler,pace:2.2,view:'walk',velocity:{x:.04,z:0}}
-    const store={calls:0,pose:{...traveler}}
-    interface TestClient {
-      begin(...args:unknown[]):void
-      surface():void
-      layout(point:typeof points[number],deck:0|1):typeof realPassage
-      passageAt(point:typeof points[number],inbound:boolean):void
-      stepAccess(x:number,z:number,y:number):void
-      nativeKeilaG:boolean
-      streetSession:boolean
-    }
-    const mockStage={scene,lens:{bird:false,free:false},camera:{position:{}},ctx:{night:0},
-      streetAccess:{portals:p},city:{ground:gnd},emerge(){throw Error('never emerge during physical G')}}
-    const client=Object.assign(Object.create(MetroClient.prototype),{
-      app:{stage:mockStage,game,playing:true,hidden:false,settings:{}},
-      points, data:metro, defaultService:service, sourceKeilaG:g, fitKeilaG:true,
-      entrances:{update(){}}, sign:{hidden:false,disabled:false,textContent:''},
-      eastRoutes:()=>[],mapLink:()=>undefined,hall:{clear(){},draw(){throw Error('never draw separate G hall')}},
-      world:{journey:j},stepStreet(){throw Error('G must keep its PassageWalk, not generic mapped hall')},
-      begin(this:TestClient,...args:unknown[]){
-        const [start,person]=args as [Parameters<MetroJourney['start']>[0],typeof traveler]
-        assert.deepEqual(start,{mode:'walk',time:302400,direction:0,index,entrance:KEILA_G})
-        assert.equal(args[3],false);assert.equal(args[4],false);assert.equal(args[9],g)
-        store.calls++;store.pose={...person}
-        j.start(start)
-        Object.assign(j.person,person)
-        this.nativeKeilaG=true;this.streetSession=true
-        this.passageAt(point,true)
-      },
-    }) as TestClient
-    for(let n=0;n<72&&!store.calls;n++){
-      client.surface()
-      const next=gnd.move(traveler,.048*(gX-x)/len,.048*(gZ-z)/len)
-      assert(next)
-      Object.assign(traveler,next)
-      client.surface()
-    }
-    assert.equal(store.calls,1);assert(j.access)
-    assert.deepEqual(j.person,store.pose,'physical lip does not relocate body or steer camera')
-    const originalWalk=j.access,l=realPassage.keila!.link,dt=1/60
-    const gait=(until:()=>boolean,strafe=0)=>{
-      for(let n=0;n<10000&&!until();n++){
-        const old={...j.person}
-        const f=originalWalk.inSideCorridor?l.side(originalWalk.s):realPassage.sample(originalWalk.s)
-        const yaw=f.bearing+strafe*l.sign*Math.PI/2, err=Math.atan2(Math.sin(yaw-old.bearing),Math.cos(yaw-old.bearing))
-        j.advance(dt,{forward:1,turn:err/dt})
-        client.stepAccess(old.x,old.z,old.y)
-        assert(Math.hypot(j.person.x-old.x,j.person.y-old.y,j.person.z-old.z)<.20)
-      }
-      assert(until())
-    }
-    gait(()=>!originalWalk.inSideCorridor)
-    gait(()=>Math.abs(originalWalk.offset)<1.8,-1)
-    // A hypothetical separately owned B room cannot take over G's last
-    // platform step simply because both share a station and packed island.
-    Object.defineProperty(j,'mappedWalk',{configurable:true,value:{contact:{}}})
-    gait(()=>j.access===undefined)
-    assert.equal(originalWalk.reached,'platform')
-    assert.equal(j.person.y,-20)
-    const island=realPassage.sample(realPassage.length)
-    assert(Math.hypot(j.person.x-island.x,j.person.z-island.z)<.081)
-    assert.equal(j.station,station)
-
     other.add(g.group)
     assert(!sourceKeilaGMounted(p,scene,metro));assert(!sourceKeilaGStageFit(p,scene,metro))
   }finally{
@@ -487,15 +284,15 @@ test('ordinary corridor doors share the original scene and require their own mou
   assert.equal(contract.doors.length,59)
   const stationKeys=new Set(metro.stations.map(s=>s.id))
   const surfaceKeys=new Set(Object.keys(checked('paths.rc').routes))
-  assert.equal(nativeStreetAdmission(at,pair,pair,contract,metro.stations).mode,'public')
-  assert.equal(nativeStreetAdmission(at,{...pair,appSource:'a'.repeat(64)},pair,contract,metro.stations).mode,'none')
+  assert(nativeStreetAdmission(pair,pair,contract,metro.stations))
+  assert.equal(nativeStreetAdmission({...pair,appSource:'a'.repeat(64)},pair,contract,metro.stations),undefined)
   for(const tier of tiers){
     const scene=new Scene(),doors=withStationCanvas(()=>build(tier,metro.stations,{vuorikatuCover:true},contract.doors))
     try{
       const registry=new StreetPortals(doors,stationKeys,surfaceKeys,
         new Set(contract.doors.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
         new Set(contract.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
-      assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract),59)
+      assert.equal(registerNativeStreetRenderers(registry,scene,metro,pair,contract),59)
       const west=atDoor(doors,lauttisUpperWest)
       assert(!mountedNativeStreetEntry(registry,scene,metro,west.entrance),'not before mounting')
       for(const d of registry.components)scene.add(d.group)
@@ -540,7 +337,7 @@ test('prepared official Sörnäinen A and existing roster use one exact city, ti
     const registry=new StreetPortals(doors,new Set(metro.stations.map(s=>s.id)),surfaceKeys,
       new Set(contract.doors.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
       new Set(contract.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
-    assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract),65)
+    assert.equal(registerNativeStreetRenderers(registry,scene,metro,pair,contract),65)
     const sorn=atDoor(doors,'n12045265830')
     assert(!mountedNativeStreetEntry(registry,scene,metro,sorn.entrance))
     for(const door of registry.components)scene.add(door.group)
@@ -594,7 +391,7 @@ for(const wrong of [false,true])test('one prepared Stage handles '+(wrong?'real 
     const registry=new StreetPortals(doors,new Set(metro.stations.map(s=>s.id)),surfaceKeys,
       new Set(active.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
       new Set(active.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
-    assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,pair,contract,ready.unavailable),wrong?59:64)
+    assert.equal(registerNativeStreetRenderers(registry,scene,metro,pair,contract,ready.unavailable),wrong?59:64)
     for(const d of registry.components)scene.add(d.group)
     assert.equal(registry.canEnter(sorn.entrance),!wrong)
     if(!wrong)assert.equal(doors.find(d=>d.entrance===sorn.entrance)?.threshold,sorn.threshold)

@@ -20,7 +20,7 @@ import type {Plan} from '../web/metro/access/passage.js'
 import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 
 async function retryOnBoard(t:TestContext,journey:MetroJourney,ride:MetroSave){
-  assert(ride.train?.door!==undefined)
+  assert(ride.train)
   const before=JSON.stringify(ride),game=tramSession('walk')
   const {x,z}=journey.service.routes[ride.direction].pose(ride.train.s),key=cellKey(x,z)
   const tile=readFileSync(join(geometryDir!,'tiles',key+'.rc'))
@@ -90,11 +90,10 @@ test('Walk through A, use an open door, drive one stop and walk out of A in both
     const near=(along:number):Plan=>[p.x+p.tz*2.86+p.tx*along,p.z-p.tx*2.86+p.tz*along]
     g.go(near(-1.1))
     for(let t=0;t<60*210&&!j.frames(dir).some(f=>f.stop===i&&f.doors===1);t++)g.step()
-    assert(!j.canBoard(true),'beside a window')
+    assert(!j.canBoard(),'beside a window')
     g.go(near(.13))
     assert.equal(prompt(),'Board')
     assert(command('transfer')?.transition)
-    assert.equal(j.nativeRideDoor?.door,slot)
     assert(!j.takeOver(),'still crossing the sill')
     j.advance(1,{})
     city.startOnFoot(j.clock,j.person)
@@ -128,7 +127,6 @@ test('Walk through A, use an open door, drive one stop and walk out of A in both
         assert.deepEqual(copy.checkpoint(city),checkpoint)
         assert.equal(copy.train?.s,j.train?.s)
         assert.equal(copy.train?.run,j.train?.run)
-        assert.equal(copy.nativeRideDoor?.door,slot)
         assert.equal(copy.mode,'drive')
         j=copy
         continued=true

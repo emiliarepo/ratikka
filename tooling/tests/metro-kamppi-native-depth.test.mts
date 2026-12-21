@@ -4,34 +4,21 @@ import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {test} from 'node:test'
-import {Group,Scene} from 'three'
-import {drawMetroInNativeStage} from '../web/metro/access/native-stage-frame.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {routesFrom} from '../web/core/route.js'
 import {createKamppiEastStreet} from '../web/metro/kamppi/east-street.js'
 import {createKamppiWestStreet} from '../web/metro/kamppi/west-street.js'
-import {kamppiEastNativeFrame,kamppiEastNativeSeaContains,kamppiEastNativeSeaCut,localKamppiEastNativeDepth} from '../web/metro/kamppi/east-native-frame.js'
+import {kamppiEastNativeSeaContains,kamppiEastNativeSeaCut} from '../web/metro/kamppi/east-native-frame.js'
 import {eastHalf,eastHeight,eastPath,eastRun,eastVestibule,kamppiArchive,kamppiD,kamppiStation,narinkkaOwner,narinkkaWorld,narinkkaStart}
   from '../web/metro/kamppi/east-fit.js'
 import {eastLiftCentre,eastLiftDepth,eastLiftEntry,eastLiftU,eastLiftV,eastOtherLiftU} from '../web/metro/kamppi/east-lift-fit.js'
-import type {Point,Station} from '../web/metro/stations/frame.js'
+import type {Station} from '../web/metro/stations/frame.js'
 import {auditNativeMouth} from './metro-mouth-audit.mjs'
 import {sharedMountedDoors} from './metro-joined-mount.mjs'
 import {eastApron,eastLevel} from '../web/metro/kamppi/east-fit.js'
 
 const archive=process.env.RATIKKA_KAMPPI_ARCHIVE,rc=(p:string)=>JSON.parse(gunzipSync(readFileSync(join(archive!,'city',p))).toString())
-test('D E/M native depth requires the exact locality, archive, mounted H72153, and origin D', ()=>{
-  const url={hostname:'127.0.0.1',search:'?qa&kamppi-west-street&kamppi-east-street&kamppi-east-lift&kamppi-native-depth'}
-  assert(localKamppiEastNativeDepth(kamppiArchive,url))
-  assert(!localKamppiEastNativeDepth('3'.repeat(64),url))
-  assert(!localKamppiEastNativeDepth(kamppiArchive,{...url,hostname:'ratikka.emiliarepo.dev'}))
-  for(const required of ['qa','kamppi-east-street','kamppi-east-lift','kamppi-native-depth']){
-    const flags=new URLSearchParams(url.search);flags.delete(required)
-    assert(!localKamppiEastNativeDepth(kamppiArchive,{...url,search:flags.toString()}))
-  }
-})
-
 test('exact archived A/B/C and D keep independent halls; H72153 D is the only new native depth authority',{skip:!archive},async t=>{
   const packed=rc('metro.rc'),paths=rc('paths.rc'),ids=packed.stations as Station[]
   assert.equal(createHash('sha256').update(readFileSync(join(archive!,'release.json'))).digest('hex'),kamppiArchive)
@@ -40,10 +27,7 @@ test('exact archived A/B/C and D keep independent halls; H72153 D is the only ne
   const [plain]=createKamppiEastStreet('light',station),[lift]=createKamppiEastStreet('light',station,true)
   const base=new StreetPortals([...all,plain],stations,network)
   const combined=new StreetPortals([...all,lift],stations,network)
-  const city=new Scene(),under=new Scene(),host=new Group(),room=new Group(),stock=new Group(),roads=new Group()
   const owned=combined.componentsAt(kamppiStation)
-  city.add(...owned.map(d=>d.group),roads);under.add(room,stock)
-  const display={localClippingEnabled:false}
   try{
     assert.equal(combined.doors.length,37)
     assert.deepEqual(base.doors.filter(q=>q!==plain),combined.doors.filter(q=>q!==lift))
@@ -54,27 +38,6 @@ test('exact archived A/B/C and D keep independent halls; H72153 D is the only ne
     assert.equal(lift.additionalStationRoomCuts?.().length,2)
     assert.equal(plain.additionalStationRoomCuts?.().length,0)
     assert(station.platform.every(p=>p[1]===-15))
-    assert(!kamppiEastNativeFrame(true,false,true,kamppiStation,city,owned),'entering from A/B/C must stay unchanged')
-    assert(!kamppiEastNativeFrame(true,true,false,kamppiStation,city,owned),'regular Ride must stay unchanged')
-    assert(!kamppiEastNativeFrame(true,true,true,'1000103',city,owned))
-    assert(!kamppiEastNativeFrame(true,true,true,kamppiStation,city,base.componentsAt(kamppiStation)))
-    const stops:Point[]=[narinkkaStart,narinkkaWorld([-12,10.335,41]),eastLiftEntry(0),eastLiftCentre(0),
-      [eastLiftCentre(0)[0],.2,eastLiftCentre(0)[2]],eastLiftCentre(1),eastLiftEntry(1)]
-    for(const [i,at] of stops.entries()){
-      assert(kamppiEastNativeFrame(true,true,true,kamppiStation,city,owned))
-      let frames=0
-      const ok=drawMetroInNativeStage(display,city,host,[stock,room],()=>{
-        frames++
-        assert(lift.group.parent===city&&room.parent===host&&stock.parent===host&&roads.visible)
-        assert(display.localClippingEnabled&&host.parent===city)
-        return i!==4
-      })
-      assert.equal(ok,i!==4,at.join('/'));assert.equal(frames,1)
-      assert.equal(host.parent,null);assert.deepEqual(under.children,[room,stock]);assert(!display.localClippingEnabled)
-    }
-    city.remove(lift.group)
-    assert(!kamppiEastNativeFrame(true,true,true,kamppiStation,city,owned),'detached donor mesh is not native')
-    city.add(lift.group)
     const tile=hydrate(rc('tiles/-4_0.rc')),normal=await base.fitTile(tile),scoped=await combined.fitTile(tile)
     assert.equal(scoped.ground,normal.ground);assert.equal(scoped.walls,normal.walls)
     assert(scoped.buildings.some(b=>b.id===narinkkaOwner))

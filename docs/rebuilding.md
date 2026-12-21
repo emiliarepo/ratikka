@@ -47,7 +47,7 @@ On Windows use `.venv\Scripts\python.exe` for the project interpreter. FFmpeg an
 | Recompile the typed client only | `npm run build` |
 | Check the client contracts | `npm run typecheck` |
 
-Use `--extras-only` only with an existing bake. It replaces the list of layers in `city.json`. Repeat the same `--metro` selection if you need to keep Metro. The default build omits Metro. Run `--fetch` or `--colours` separately from `--extras-only`.
+Use `--extras-only` only with an existing bake. It replaces the list of layers in `city.json`. Repeat the same `--metro` selection if you need to keep Metro. The default build omits Metro. `--metro` packs the timetable, track and platforms, but the game only opens the Metro in a city that also has the [published station rooms](web-edition.md). Run `--fetch` or `--colours` separately from `--extras-only`.
 
 The optional colour pass fetches additional tiles and runs the city compiler twice. It leaves local estimates in the input cache. Ordinary builds reuse those estimates if present. A first build without that pass uses the default palette. The independent game requires no logo file. A local unbranded marker is created on first build, and the static edition excludes the private asset.
 

@@ -1,20 +1,17 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Pages} from '../web/ui/pages.js'
-import {MetroClient} from '../web/metro/client.js'
 
 type Expected=readonly [action:string,label:string,key?:string]
 const resume=['back','Resume','Esc / P'] as const
 const ride=['ride','Plan a ride'] as const
 const city=['map','City map','M'] as const
-const diagram=['map','Line diagram'] as const
 const settings=['settings','Settings'] as const
 const seats=['seats','Choose a seat','K'] as const
 const take=['take','Take the controls','Q'] as const
 const bird=['bird','Bird mode','G'] as const
 const controls=['help','Controls'] as const
 const home=['home','Save and return to menu'] as const
-const metroHome=['home','Return to main menu'] as const
 
 function inspect(html:string){
   const nav=html.match(/<div class="scroll"><nav class="options">([\s\S]+)<\/nav><\/div>$/)?.[1]
@@ -29,10 +26,10 @@ function inspect(html:string){
   }))
 }
 
-function check(html:string,expected:readonly Expected[],skin:'desktop'|'touch'|'labeled'){
+function check(html:string,expected:readonly Expected[],skin:'desktop'|'touch'){
   const observed=inspect(html)
   assert.deepEqual(observed,expected.map(([action,label,key])=>({
-    attrs:skin==='labeled'?{type:'button',class:'text','data-do':action,title:label,'aria-label':label}:{type:'button','data-do':action},
+    attrs:{type:'button','data-do':action},
     label,key:skin==='desktop'?key:undefined,icon:true
   })))
 }
@@ -59,24 +56,4 @@ for(const touch of [false,true])test('City Metro pause shares tram actions and o
     assert(html.includes('12:03 · Keilaniemi'))
     check(html,[resume,ride,['map','Line diagram','M'],settings,...(canTakeOver?[take]:[]),controls,home],touch?'touch':'desktop')
   }
-})
-for(const mode of ['Scheduled Metro','separate Metro drive'])test(`${mode} pause keeps existing accessible actions and no keyboard hints`,()=>{
-  const planRide=mode==='Scheduled Metro'
-  let html=''
-  const effects:string[]=[]
-  const client={inPublicCabPractice:!planRide,world:{journey:{}},app:{
-    save(){effects.push('save')},
-    pages:{page:{querySelector(selector:string){
-      assert.equal(selector,'.options button')
-      return {focus(opt:FocusOptions){assert.deepEqual(opt,{preventScroll:true});effects.push('focus')}}
-    }}}
-  },page(markup:string){html=markup;effects.push('page')}} as unknown as MetroClient
-  MetroClient.prototype.pause.call(client)
-  assert.deepEqual(effects,['save','page','focus'])
-  assert(html.includes(planRide?'>Paused</h2>':'>Cab Practice paused</h2>'))
-  check(html,[resume,...(planRide?[ride]:[]),diagram,settings,controls,metroHome],'labeled')
-})
-test('unmounted Metro pause leaves the menu and saved journey untouched',()=>{
-  const client={app:{save(){assert.fail('saved an unmounted journey')}},page(){assert.fail('painted an unmounted journey')}} as unknown as MetroClient
-  assert.equal(MetroClient.prototype.pause.call(client),undefined)
 })

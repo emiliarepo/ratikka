@@ -18,15 +18,6 @@ The rear pane and short matching paver cap conceal horizon/terrain
 where the pavement otherwise intersects the enclosed stair. No
 neighboring building or track is replaced.
 
-F is disabled unless the exact private city is loaded on loopback and
-Central A, B, O and the E/S Sokos branch are enabled. To test its separate
-street seam against the loaded game:
-
-```sh
-python qa/metro_street_threshold.py "$LOCAL_ORIGIN" --preview --lasipalatsi \
-  --joint --door n189438734 --require-depth --require-state --width 1320 --width 390
-```
-
 For a complete Platform plus same-door return check, add
 `--waypoints qa/central-lasipalatsi-f-waypoints.json` to that command.
 The test uses real keyboard controls, not direct coordinate edits.

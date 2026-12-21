@@ -3,7 +3,7 @@ import {KEILANIEMI,KEILA_G} from '../web/metro/keilaniemi/geometry.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
 import {createCentralEastStreetPortals} from '../web/metro/central/east-street-portals.js'
 import {createKalasatamaStreetA,kalaNorthA,kalaSouthA,kalaStreetStation} from '../web/metro/kalasatama/street-a.js'
-import {createLauttasaariStreet} from '../web/metro/west/lauttasaari-street.js'
+import {createLauttasaariPublic} from '../web/metro/west/lauttasaari-street.js'
 import {lauttaBEntrance,lauttaBStation,lauttisUpperEast,lauttisUpperWest} from '../web/metro/west/lauttasaari-b-admission.js'
 import {crossedStreetPortal,type StreetThreshold} from '../web/metro/access/street-portal.js'
 import type {Point,Station} from '../web/metro/stations/frame.js'
@@ -48,7 +48,7 @@ export const exactGeometryGroups:readonly RoomFactory[]=[
     leaf(lauttaBStation,lauttisUpperWest,'B · Lauttis west'),
     leaf(lauttaBStation,lauttisUpperEast,'B · Lauttis east'),
   ],[[lauttaA],[lauttaBEntrance,lauttisUpperWest,lauttisUpperEast]],(quality,stations)=>{
-    const {a,b}=createLauttasaariStreet(quality,lookup(stations,lauttaBStation),true,false,true)
+    const {a,b}=createLauttasaariPublic(quality,lookup(stations,lauttaBStation))
     return [a.portal,b.portal,...b.mallPortals]
   }),
 ]

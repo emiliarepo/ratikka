@@ -72,7 +72,6 @@ test('corrected 16-stop service keeps trains and makes the old D entry unreachab
     const journey=new MetroJourney(service,[])
     journey.start({direction,index,mode:'walk',time:43200,entrance:HAKANIEMI_A})
     const before=journey.save(), opposite=direction===0?1:0
-    assert.equal(journey.nearestExit()?.id,HAKANIEMI_A)
     assert.throws(()=>journey.start({direction:opposite,index:service.routes[opposite].stations.findIndex(s=>s.id===HAKANIEMI),
       mode:'walk',time:10,entrance:HAKANIEMI_D}),/does not serve the Metro platform/)
     assert.deepEqual(journey.save(),before,'reject without changing the walking session')

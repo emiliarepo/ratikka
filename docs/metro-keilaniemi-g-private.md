@@ -40,13 +40,6 @@ The actual ground and moving capsule are used for the doorway test;
 neighboring jamb sweeps must still block. The ordinary-input geometry
 tests cover both G directions and the existing shared island at 15/60 Hz.
 
-Only once the private loopback package passes stamp/role/vendor
-checks, use qa/metro_keila_g_native.py with the loopback URL and
---whole. The test operates the normal Explore UI and keyboard, captures each
-physical phase, and requires original traffic, view and surface on return.
-Keep the release frozen until all distinct doors and paths are verified
-and the exact non-QA package is reviewed.
-
 The original High/Metal browser attempt at af1f831 crossed 1.380 m
 behind the actual G threshold but never admitted the player to the
 stairs. G was the only pilot enabled and the old street-motion latch

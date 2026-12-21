@@ -49,7 +49,7 @@ The new climb uses 24 m grade transitions at both ends and peaks below 3.182%. T
 
 The diagnostic samples every 0.5 m. Maximum plan offsets from packed scenery were 31.3 mm E and 19.2 mm W, with vertical error under 1.6 mm at equal distance. Nine samples across the body width found railheads at least 0.416 m E and 0.388 m W above outdoor terrain. In the last 600 m of bore excluding the portal transition, terrain exceeded the 3.7 m train roof by at least 2.116 m E and 6.501 m W. The portal soffit at 4.48 m and REDI ceiling at 17.55 m or above leave nominal clearances of 0.78 and 1.65 m.
 
-Sweeping 22.11 by 3.2 m car rectangles on the client’s ±7.85 m bogie chord yielded at least 0.256 m between opposing bodies, 0.032 m to the E deck and 0.045 m to the W deck. These are sampled plan clearances. For the integrated door, camera and transfer checks, see the [client replay](metro-client-replay.md).
+Sweeping 22.11 by 3.2 m car rectangles on the client’s ±7.85 m bogie chord yielded at least 0.256 m between opposing bodies, 0.032 m to the E deck and 0.045 m to the W deck. These are sampled plan clearances.
 
 ## Local west portal check
 
