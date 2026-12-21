@@ -43,7 +43,7 @@ interface TrafficData {version:number;modes:Partial<Record<Kind,readonly Edge[]>
 interface Ground {
   surface(x:number,z:number,y:number):{y:number;blocked?:boolean;kind?:string}|null|undefined
 }
-interface Profile {p:readonly XYZ[];d:number[];length:number;v:number}
+interface Profile {points:Float64Array;start:number;end:number;length:number;v:number}
 interface Ring {length:number}
 interface Road extends Profile {ring?:Ring;w:number;demand:number;exits:Turn[];capacity:number;dest?:undefined}
 interface Turn extends Profile {dest:Road;weight:number}
@@ -84,15 +84,6 @@ const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(x,hi))
 const kinds:readonly Kind[]=['bus','car','cycle']
 const sizes:Record<Kind,readonly [number,number,number]>={car:[2.4,.97,140],bus:[6,1.28,1300],cycle:[1,.38,390]}
 
-function profile(p:readonly XYZ[],v:number):Profile{
-  let length=0
-  const d=[0]
-  for(let i=1;i<p.length;i++){
-    length+=Math.hypot(p[i][0]-p[i-1][0],p[i][2]-p[i-1][2])
-    d.push(length)
-  }
-  return {p,d,length,v}
-}
 // A short circulation lane can fill from both ends of a tram crossing.
 // Most searches stay within two approaches. A compact mapped loop split
 // into several directed edges can be slightly longer: look one more
@@ -125,12 +116,33 @@ function circulation(start:Road){
 }
 
 function network(edges:readonly Edge[]){
+  // Share one buffer per mode. Each point stores x, y, z and chainage.
+  let count=0
+  for(const edge of edges){
+    count+=edge.p.length
+    for(const [,p] of edge.next)count+=p.length
+  }
+  const points=new Float64Array(4*count)
+  let cursor=0
+  function profile(p:readonly XYZ[],v:number):Profile{
+    const start=cursor
+    let length=0
+    for(let i=0;i<p.length;i++){
+      const [x,y,z]=p[i]
+      if(i)length+=Math.hypot(x-p[i-1][0],z-p[i-1][2])
+      points[cursor++]=x
+      points[cursor++]=y
+      points[cursor++]=z
+      points[cursor++]=length
+    }
+    return {points,start,end:cursor-4,length,v}
+  }
   const roads:Road[]=edges.map(e=>({...profile(e.p,e.v),w:e.w,
     demand:Number.isFinite(e.d)?clamp(e.d as number,.2,2.2):1,exits:[],capacity:0}))
   edges.forEach(({next},i)=>{
     const road=roads[i]
     road.exits=next.map(([j,p])=>{
-      const a=road.p[road.p.length-2],b=road.p[road.p.length-1],c=roads[j].p[0],d=roads[j].p[1]
+      const line=edges[i].p,a=line[line.length-2],b=line[line.length-1],c=edges[j].p[0],d=edges[j].p[1]
       const angle=Math.atan2(b[2]-a[2],b[0]-a[0])-Math.atan2(d[2]-c[2],d[0]-c[0])
       const straight=Math.cos(angle)>.84
       return {...profile(p,Math.min(road.v,roads[j].v,straight?12:4.2)),dest:roads[j],
@@ -171,16 +183,16 @@ function plan(a:RouteState,distance=40){
 function point(a:RouteState,offset:number):RoadSample{
   let s=a.s+offset,j=0
   while(s>a.path[j].length)s-=a.path[j++].length
-  const {p,d,v}=a.path[j]
-  let lo=0,hi=d.length-1
-  while(hi-lo>1){
-    const mid=(lo+hi)>>1
-    if(d[mid]<s)lo=mid
+  const {points:p,start,end,v}=a.path[j]
+  let lo=start,hi=end
+  while(hi-lo>4){
+    const mid=lo+4*Math.floor((hi-lo)/8)
+    if(p[mid+3]<s)lo=mid
     else hi=mid
   }
-  const u=p[lo],b=p[hi],l=d[hi]-d[lo],t=(s-d[lo])/l
-  return {x:lerp(u[0],b[0],t),y:lerp(u[1],b[1],t),z:lerp(u[2],b[2],t),
-    tx:(b[0]-u[0])/l,tz:(b[2]-u[2])/l,v,h:a.h,w:a.w}
+  const l=p[hi+3]-p[lo+3],t=(s-p[lo+3])/l
+  return {x:lerp(p[lo],p[hi],t),y:lerp(p[lo+1],p[hi+1],t),z:lerp(p[lo+2],p[hi+2],t),
+    tx:(p[hi]-p[lo])/l,tz:(p[hi+2]-p[lo+2])/l,v,h:a.h,w:a.w}
 }
 
 function sample(a:RouteState,offset:number){
@@ -231,13 +243,20 @@ function intersectsTrain(p:Box,t:Tram,clearance:Clearance){
 export interface RoadStart {
   id:number;kind:Kind;edge:number;s:number;speed:number
 }
-function replay(data:TrafficData,starts:readonly RoadStart[]):Actor[]{
-  const roads=new Map<Kind,Road[]>()
+// Only geometry and connectivity survive begin(). Drop each decoded mode
+// once packed, without modifying the caller's bundle.
+function roadNetwork(data:TrafficData){
+  const pending={...data.modes},roads:Partial<Record<Kind,Road[]>>={}
+  return (kind:Kind)=>{
+    const result=roads[kind]??=network(pending[kind]??[])
+    delete pending[kind]
+    return result
+  }
+}
+function replay(roads:ReturnType<typeof roadNetwork>,starts:readonly RoadStart[]):Actor[]{
   const actors:Actor[]=[]
   for(const {id,kind,edge,s,speed} of starts){
-    let streets=roads.get(kind)
-    if(!streets)roads.set(kind,streets=network(data.modes[kind]??[]))
-    const road=streets[edge]
+    const road=roads(kind)[edge]
     if(!road||!Number.isSafeInteger(id)||!(s>=0&&s<=road.length&&speed>=0&&speed<=road.v))throw Error('Invalid road start')
     const [h,w]=sizes[kind]
     const state={id,kind,h,w,s,path:[road],recent:[road],remaining:road.length-s,wait:0,seed:id,factor:1}
@@ -249,7 +268,7 @@ function replay(data:TrafficData,starts:readonly RoadStart[]):Actor[]{
   return actors.sort((a,b)=>a.id-b.id)
 }
 
-function spawn(data:TrafficData,routes:Routes,trams:readonly Tram[],clearance:Clearance,conflict:(a:Actor,b:Actor)=>boolean){
+function spawn(roads:ReturnType<typeof roadNetwork>,routes:Routes,trams:readonly Tram[],clearance:Clearance,conflict:(a:Actor,b:Actor)=>boolean){
   const actors:Actor[]=[],grid:Grid<Actor>=new Map(),rng={seed:121212}
   const rail=Object.values(routes||{}).flatMap(r=>(r.points||[]).filter((_,i)=>i%20===0))
   // Index the same 20 m samples once. The spacing and random stream must
@@ -271,8 +290,8 @@ function spawn(data:TrafficData,routes:Routes,trams:readonly Tram[],clearance:Cl
   for(const kind of kinds){
     const [h,w,spacing]=sizes[kind]
     let gap=random(rng)*spacing
-    for(const road of network(data.modes[kind]||[])){
-      const [x,,z]=road.p[0]
+    for(const road of roads(kind)){
+      const x=road.points[road.start],z=road.points[road.start+2]
       const remote=rail.length&&!nearLine(x,z)
       const density=(remote?.19:1)*road.demand
       for(;gap<road.length*density;gap+=spacing*(.55+.9*random(rng))){
@@ -303,11 +322,11 @@ function railIndex(routes:Routes){
   interface Line {key:string;tracks:Track[]}
   // Store each survey point once. Expand the 5 × 5 neighbourhood only for
   // queried road cells, in the same route and chainage order as the survey.
-  interface Sample {routeKey:string;i:number;order:number;track?:Track}
-  const samples:Grid<Sample>=new Map()
-  let order=0
+  const samples:Grid<number>=new Map()
+  const survey=Object.entries(routes||{})
+  const stride=survey.reduce((n,[,r])=>Math.max(n,r.points?.length??0),1)
   const key=(x:number,z:number)=>Math.floor(x/12)+65536*Math.floor(z/12)
-  for(const [routeKey,route] of Object.entries(routes||{})){
+  for(const [index,[,route]] of survey.entries()){
     const line=route.points||[]
     let previous:XYZ|undefined
     for(let i=1;i<line.length-1;i++){
@@ -315,36 +334,44 @@ function railIndex(routes:Routes){
       const bend=Math.abs(route.curves?.[i]??0)>.034
       if(!bend&&previous&&(x-previous[0])**2+(z-previous[2])**2<4)continue
       previous=line[i]
-      add(samples,key(x,z),{routeKey,i,order:order++})
+      add(samples,key(x,z),index*stride+i)
     }
   }
-  const grid:Grid<Line>=new Map()
+  // Keep the survey permanent, but bound expanded geometry as the focus moves.
+  // Eviction changes only which static poses need to be reconstructed.
+  const poses=new Map<number,Track>(),grid:Grid<Line>=new Map()
+  function remember<T>(cache:Map<number,T>,id:number,value:T,capacity:number){
+    if(cache.size>=capacity)cache.delete(cache.keys().next().value??id)
+    cache.set(id,value)
+  }
   function nearbyLines(id:number){
     const cached=grid.get(id)
     if(cached)return cached.length?cached:undefined
-    const points:Sample[]=[]
+    const points:number[]=[]
     for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
       const row=samples.get(id+j+k*65536)
       if(row)for(const sample of row)points.push(sample)
     }
     const lines:Line[]=[]
-    for(const sample of points.sort((a,b)=>a.order-b.order)){
-      const {routeKey,i}=sample
-      if(!sample.track){
-        const route=routes[routeKey],line=route.points
+    for(const sample of points.sort((a,b)=>a-b)){
+      const [routeKey,route]=survey[Math.floor(sample/stride)]
+      let track=poses.get(sample)
+      if(!track){
+        const i=sample%stride,line=route.points
         const [x,y,z]=line[i],a=line[Math.max(0,i-2)],b=line[Math.min(line.length-1,i+2)]
         const dx=b[0]-a[0],dz=b[2]-a[2],d=Math.hypot(dx,dz)
         if(!d)continue
         const pitch=route.step??route.length/(line.length-1)
         const body={x,y,z,tx:dx/d,tz:dz/d,h:17.25,w:1.35}
         // Allow 47 cm of additional swing on tight bends.
-        sample.track={...body,s:i*pitch,body,h:18.5,w:Math.abs(route.curves?.[i]??0)>.034?2.45:1.98}
+        track={...body,s:i*pitch,body,h:18.5,w:Math.abs(route.curves?.[i]??0)>.034?2.45:1.98}
+        remember(poses,sample,track,4096)
       }
       const last=lines[lines.length-1]
-      if(last?.key===routeKey)last.tracks.push(sample.track)
-      else lines.push({key:routeKey,tracks:[sample.track]})
+      if(last?.key===routeKey)last.tracks.push(track)
+      else lines.push({key:routeKey,tracks:[track]})
     }
-    grid.set(id,lines)
+    remember(grid,id,lines,256)
     return lines.length?lines:undefined
   }
   // Stop-line forecasts revisit the same short stretches of street.
@@ -363,7 +390,7 @@ function railIndex(routes:Routes){
         const x=i*4+2-q.x,z=j*4+2-q.z
         if(Math.abs(x*q.tx+z*q.tz)<=q.h+radius&&Math.abs(x*q.tz-z*q.tx)<=q.w+radius)nearby.push(q)
       }
-      cells.set(id,nearby)
+      remember(cells,id,nearby,1024)
     }
     return nearby
   }
@@ -1257,7 +1284,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   if(data.version!==1)throw Error('Unsupported traffic network')
   const counters=()=>({ticks:0,requests:0,pairs:0,conflicts:0,cached:0,cells:0,peakCells:0})
   let work=counters()
-  const rail=railIndex(routes)
+  const roads=roadNetwork(data),rail=railIndex(routes)
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
   function conflict(a:Actor,b:Actor,rejoining=false){
@@ -1431,7 +1458,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     claims.clear()
     departing=moving
     if(!actors){
-      actors=starts?replay(data,starts):spawn(data,routes,trains,clearance,conflict)
+      actors=starts?replay(roads,starts):spawn(roads,routes,trains,clearance,conflict)
     }
     if(!active||jumped){
       active=nearby(actors,focus,trains)
