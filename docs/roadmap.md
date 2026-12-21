@@ -2,6 +2,8 @@
 
 ## Active requests
 
+- Lower memory during real journeys on Mac and phones. Measure whole-process memory on hardware and reduce the time spent compressing local scenery at launch.
+
 - Reduce frame drops during Mac tram and Metro drives. Check slow frames across first station approaches and outdoor transitions alongside retained memory. Keep the 3D menu and full desktop scenery.
 
 - Keep the animated 3D bridge on phones. Verify repeated cold launches, first street journeys and returns on physical Safari after a reported reload near 80%. Continue reducing peak memory while keeping desktop startup parallel.
