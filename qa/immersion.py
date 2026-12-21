@@ -33,6 +33,8 @@ SQUARE = [-55, 1.7, -156], [-151, 10, -175], 60
 QUAY = [3020, 5, -540], [2948, 13, -610], 52
 SCENES = {
     'cab-noon': ride('cab', '12-0', 234, 13),
+    'cab-long': ride('cab', '12-0', 1500, 9.5),
+    'cab-long-noon': ride('cab', '11-0', 2500, 14),
     'cab-gold': ride('cab', '12-1', 7000, 20.3),
     'cab-rain-night': ride('cab', '12-0', 234, 22.8, 'rain', 'autumn'),
     'cab-snow': ride('cab', '12-1', 1400, 12, 'snow', 'winter'),
@@ -54,6 +56,8 @@ SCENES = {
     'shore-night': fly(*QUAY, 23.9, 'clear', 'autumn'),
     'park-noon': ride('chase', '11-0', 483, 14.8, 'clouds'),
     'park-gold': ride('chase', '12-1', 1400, 20.2),
+    'street-far': fly([211, 9, -411], [174, 12, -368], 60, 9),
+    'roofs': fly([340, 60, 150], [-78, 6, -328], 55, 10),
     'tram-noon': ride('chase', '12-0', 245, 13),
 }
 
