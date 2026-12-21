@@ -29,12 +29,12 @@ import {createKulosaari} from '../metro/kulosaari/index.js'
 import {kulosaariPavedIslandTerrain} from '../metro/kulosaari/island-ground-render.js'
 import type {Station} from '../metro/stations/index.js'
 import type {Direction} from '../metro/bore/alignment.js'
-import {createTripla} from '../landmarks/tripla/index.js'
+import {createTripla,triplaBlocks} from '../landmarks/tripla/index.js'
 import {addKanava} from '../kanava/index.js'
 import {addVallila} from '../vallila/index.js'
 import {addPassageLights} from '../jokeri/passages.js'
 import {addKansi} from '../kansi/index.js'
-import {createHalli} from '../landmarks/halli/index.js'
+import {createHalli,hallContact} from '../landmarks/halli/index.js'
 import {kaisaMesh,vuorikatuLegacyCover} from '../landmarks/kaisa/index.js'
 import {createPiers} from '../piers/index.js'
 import {createAteneum} from '../landmarks/ateneum/index.js'
@@ -46,7 +46,7 @@ import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,
 import {TileReader} from '../core/files.js'
 import {terrainKit} from './terrain.js'
 import {cityReplacements} from '../landmarks/replacements.js'
-import {createJokeriSites} from '../landmarks/jokeri/index.js'
+import {createJokeriSites,jokeriCentres} from '../landmarks/jokeri/index.js'
 import {createAalto} from '../landmarks/aalto/index.js'
 import {createJokeriNeighbours} from '../landmarks/jokeri-neighbours/index.js'
 import {createHameentie} from '../landmarks/hameentie/index.js'
@@ -228,9 +228,22 @@ export class CityView {
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)
     this.bridges=createBridges(paths.bridges,weather)
     this.crossings=otherBridges(paths,weather,mobile)
-    this.skyline=createSkyline()
-    this.ring=createYmpyra()
-    this.halli=createHalli()
+    if(mobile){
+      const skyline=this.localModel(773,151,createSkyline)
+      const ring=this.localModel(236,-1166,createYmpyra,2200)
+      const market=hallContact()
+      const hall=this.localModel(289,-1110,()=>createHalli({},market),1600)
+      this.skyline={...skyline,update:ctx=>skyline.current?.update(ctx)}
+      this.ring={...ring,update:ctx=>ring.current?.update(ctx)}
+      this.halli={...hall,blocks:market.blocks,update(ctx){
+        if(hall.current)hall.current.update(ctx)
+        else market.update(ctx)
+      }}
+    }else{
+      this.skyline=createSkyline()
+      this.ring=createYmpyra()
+      this.halli=createHalli()
+    }
     this.ground.halli=this.halli
     this.university=campus(mobile,()=>{
       const model=createYliopisto(openUniversityA)
@@ -240,7 +253,12 @@ export class CityView {
       }
       return model
     })
-    this.square=[createAteneum(),createTori()]
+    if(mobile){
+      const art=this.localModel(-100,-116,createAteneum,2400)
+      const tori=this.localModel(-100,-116,createTori,820)
+      this.square=[{...art,update:ctx=>art.current?.update(ctx)},
+        {...tori,get lamps(){return tori.current?.lamps??[]},update:ctx=>tori.current?.update(ctx)}]
+    }else this.square=[createAteneum(),createTori()]
     this.terminus=createTerminus(paths.yard,quality,mobile,railwayHall,!!paths.routes?.['I-0']&&!!paths.routes['P-0'])
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
@@ -249,9 +267,28 @@ export class CityView {
     this.layers.trees.add(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
     this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli,kamppiD)
-    this.jokeri=createJokeriSites(expanded)
-    this.aalto=createAalto(expanded)
-    this.neighbours=createJokeriNeighbours(expanded,mobile?0:quality)
+    if(mobile&&expanded){
+      const sites=jokeriCentres.map(({key,point:[x,z]})=>this.localModel(x,z,()=>{
+        const model=createJokeriSites(true,key)
+        if(key==='vare')this.fitVare?.(model.group)
+        return model
+      }))
+      const group=new T.Group()
+      group.add(...sites.map(s=>s.group))
+      this.jokeri={group,update(ctx){for(const site of sites)site.current?.update(ctx)},
+        dispose(){for(const site of sites)site.dispose();group.removeFromParent()}}
+      const campus=this.localModel(-6580,-1850,()=>{
+        const model=createAalto(true)
+        this.fitOtaniemi?.(model.group)
+        return model
+      })
+      this.aalto={...campus,update:ctx=>campus.current?.update(ctx)}
+      this.fitCampus=(fit,vare)=>{this.fitOtaniemi=fit;this.fitVare=vare}
+    }else{
+      this.jokeri=createJokeriSites(expanded)
+      this.aalto=createAalto(expanded)
+    }
+    this.neighbours=createJokeriNeighbours(expanded,mobile?0:quality,mobile)
     this.layers.landmarks.add(this.hameentie.group)
     if(expanded)this.layers.landmarks.add(this.jokeri.group,this.aalto.group,this.neighbours.group)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
@@ -278,7 +315,7 @@ export class CityView {
       if(!this.pasila)throw Error('Missing compiled Pasila deck')
       this.ground.pasila=this.pasila
       this.ground.rata=this.rata??undefined
-      this.redi=this.ground.redi=createRedi(daylight,kalaStreetA,kalaNorthLift,kalaSouthLift,extendedRedi)
+      this.redi=this.ground.redi=createRedi(daylight,kalaStreetA,kalaNorthLift,kalaSouthLift,extendedRedi,mobile)
       if(daylight){
         this.kalasatama=createKalasatama(quality?'high':'light',kalaStreetA,extendedRedi)
         this.layers.landmarks.add(this.kalasatama.group)
@@ -289,7 +326,14 @@ export class CityView {
           if(kulosaariNative)kuloIsland=kulosaariPavedIslandTerrain(island)
         }
       }
-      this.tripla=this.ground.tripla=createTripla(paths.pasila.rows,'render',this.rata?.openPasila)
+      const rows=paths.pasila.rows,open=this.rata?.openPasila
+      const build=()=>createTripla(rows,'render',open)
+      if(mobile){
+        const site=this.localModel(-700,-3133,build)
+        this.tripla={...site,update:night=>site.current?.update(night),
+          blocks:(x,z,y=32)=>triplaBlocks(x,z,y,rows,open)}
+      }else this.tripla=build()
+      this.ground.tripla=this.tripla
       this.layers.bridges.add(this.pasila.group)
       if(this.rata)this.layers.bridges.add(this.rata.group)
       this.layers.landmarks.add(this.redi.group,this.tripla.group)
@@ -358,11 +402,39 @@ export class CityView {
     this.layers.trees.traverse(obj=>{if(obj instanceof T.Mesh)obj.renderOrder=enabled?2:0})
   }
 
+  private fitVare?:(group:T.Group)=>void
+  private fitOtaniemi?:(group:T.Group)=>void
+  fitCampus=(fit:(group:T.Group)=>void,vare?: (group:T.Group)=>void)=>{
+    fit(this.aalto.group)
+    vare?.(this.jokeri.group)
+  }
+  private landmarks:((eye:Position,radius:number)=>void)[]=[]
+  private localModel<M extends {group:T.Group;dispose():void}>(x:number,z:number,build:()=>M,range=Infinity){
+    const group=new T.Group()
+    let current:M|undefined
+    const dispose=()=>{
+      if(!current)return
+      current.group.removeFromParent()
+      current.dispose()
+      current=undefined
+    }
+    this.landmarks.push((eye,coarse)=>{
+      const d=Math.hypot(x-eye.x,z-eye.z),reach=Math.min(range,coarse+355)
+      if(!current&&d<reach+64){
+        current=build()
+        group.add(current.group)
+        freezeStatic(current.group)
+        current.group.traverse(o=>{if(o instanceof T.Mesh)packSurface(o.geometry)})
+      }else if(d>reach+SIZE)dispose()
+    })
+    return {group:Object.assign(group,{userData:{dispose}}),dispose,get current(){return current}}
+  }
   private lod(){return (this.mobile?MOBILE_LODS:LODS)[this.quality]}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
     this.origin={x,z}
     this.generation++
     const {radius,high,mid,coarse}=this.lod()
+    for(const visit of this.landmarks)visit(this.origin,coarse)
     const wanted:Selection[]=[]
     const ahead=93
     const ix=Math.floor(x/SIZE),kz=Math.floor(z/SIZE),n=Math.ceil((radius+ahead)/SIZE)+1
@@ -547,6 +619,8 @@ export class CityView {
       if(complete===important.length)break
       await pause()
     }
+    await this.horizon.ready()
+    if(this.generation!==generation)return
     // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.
     this.horizon.pump(18,this.mobile?12:24)
     this.horizon.flush(this.mobile)

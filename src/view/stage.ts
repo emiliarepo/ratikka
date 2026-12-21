@@ -219,7 +219,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     trackLoad(bulkLoad(()=>read('paths.rc')),4),
     trackLoad(bulkLoad(async()=>{
       const region=mobileBoot&&(await inventoryP)?.regional
-      return region?decodeHorizon(await region.checked('horizon.rc')):read('horizon.rc')
+      return region?decodeHorizon(await region.checked('horizon.rc'),true):read('horizon.rc')
     }),11),
     trackLoad(read('timetable.rc'),1),
     trackLoad(read('network.rc'),.5),
@@ -439,7 +439,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const display=earlyDisplay??makeDisplay()
   const kiven=western&&localWestHall&&west==='kivenlahti'&&meta.cells.includes('-90_8')
     ?await (await import('../metro/kivenlahti/access.js')).kivenlahtiStreet(western.extension.stations,quality,
-      await file('tiles/-90_8.rc').then(hydrate).catch(error=>{console.warn(error);return undefined})):undefined
+      await file('tiles/-90_8.rc').then(hydrate).catch(error=>{console.warn(error);return undefined}),mobileBoot):undefined
   const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===universityDepthOwner?d.seaCut?.()??'':'').join('')+aSea+bSea+gSea+fSea+(localWestHall?.seaCut??'')+(matinkyla?.seaCut??'')+(niitty?.niittykumpuWaterCut()??'')+(kiven?.door?.seaCut()??'')+
     (hakaniemiNativeDepth?hakaniemiNativeSeaCut():'')+(market?.seaCut()??'')+(kamppiEastNativeDepth?kamppiEastNativeSeaCut():'')+(hShaft?hShaftSeaCut():'')+(stagedHarbour?harbourNativeSeaCut():''))
   const centralStreet=portals&&centralDoors.length?{portals,doors:centralDoors,
@@ -515,8 +515,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       city.ground.eastAccess=sourceEast.surface
     }catch(error){console.warn('Original East Metro hall not mounted',error)}
   }
-  if(publicAalto||aaltoA){fitAaltoAShell(city.aalto.group);fitAaltoAPortal(city.jokeri.group)}
-  if(publicAalto||aaltoSouth)fitAaltoSouthFacade(city.aalto.group)
+  city.fitCampus(group=>{
+    if(publicAalto||aaltoA)fitAaltoAShell(group)
+    if(publicAalto||aaltoSouth)fitAaltoSouthFacade(group)
+  },publicAalto||aaltoA?fitAaltoAPortal:undefined)
   if(centralStreet)scene.add(centralStreet.bank.group)
   if(portals)scene.add(...components.map(d=>d.group))
   const sourceTapiolaHDoor=stagedH&&nativeCenter&&attachTapiolaHStageOwner(stagedH,scene,nativeCenter,city)?stagedH:undefined
@@ -544,15 +546,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const terrainRooms=localWestHall&&matinkyla&&niitty&&metro?
     [localWestHall.registeredWestHall(metro.stations,quality,city.ground),matinkyla.matinkylaRoom(metro.stations,quality),
       niitty.westHall(metro.stations,quality,city.ground)]:[]
-  const finnoo=metro&&await finnooAccess?.finnooTerrainRoom(metro.stations,quality,outerTerrain?city:undefined)
+  const finnoo=metro&&await finnooAccess?.finnooTerrainRoom(metro.stations,quality,outerTerrain?city:undefined,mobileBoot)
   const westRooms=await (async()=>{
     if(!finnoo||!metro)return terrainRooms
     const {stations}=metro
     const kaitaa=await import('../metro/kaitaa/access.js')
     const espoo=await import('../metro/espoonlahti/access.js')
-    const kaitaaFit=outerTerrain?await kaitaa.kaitaaTerrainRoom(stations,quality,city):undefined
-    const soukka=await (await import('../metro/soukka/access.js')).soukkaTerrainRoom(stations,quality,outerTerrain?city:undefined)
-    const espooFit=outerTerrain?await espoo.espoonlahtiTerrainRoom(stations,quality,city):undefined
+    const kaitaaFit=outerTerrain?await kaitaa.kaitaaTerrainRoom(stations,quality,city,mobileBoot):undefined
+    const soukka=await (await import('../metro/soukka/access.js')).soukkaTerrainRoom(stations,quality,outerTerrain?city:undefined,mobileBoot)
+    const espooFit=outerTerrain?await espoo.espoonlahtiTerrainRoom(stations,quality,city,mobileBoot):undefined
     if(finnoo.terrainCut)westFits.push({terrainCut:finnoo.terrainCut})
     if(kaitaaFit?.door)westFits.push(kaitaaFit.door)
     if('fit' in soukka)westFits.push(soukka.fit)

@@ -54,7 +54,16 @@ interface HallContext {
   walker?: {x: number; z: number} | null
 }
 
-export function createHalli({stalls=true}: {stalls?: boolean}={}){
+export function hallContact(){
+  let open=false
+  return {blocks:(x:number,z:number)=>furnitureHit(x,z)||open&&occupied(x,z),
+    update(ctx:HallContext){
+      open=trading(ctx)&&!!(open||!ctx.walker||!occupied(ctx.walker.x,ctx.walker.z))
+      return open
+    }}
+}
+
+export function createHalli({stalls=true}: {stalls?: boolean}={},contact=hallContact()){
   const root=group('Hakaniemen kauppahalli'),hall=group('Hämeentie 1a')
   hall.position.set(265.19,0,-1126.44)
   hall.rotation.y=Math.atan2(.5946,.804)
@@ -275,14 +284,9 @@ export function createHalli({stalls=true}: {stalls?: boolean}={}){
   }
   const square=addToriha(root,market)
   return {group:root,
-    blocks(x: number,z: number){return furnitureHit(x,z) || !!market?.visible && occupied(x,z)},
+    blocks:contact.blocks,
     update(ctx: HallContext){
-      if(market){
-        const open=trading(ctx)
-        // Give a walker already standing in a stall footprint time to leave.
-        const defer=!market.visible&&ctx.walker&&occupied(ctx.walker.x,ctx.walker.z)
-        market.visible=open&&!defer
-      }
+      if(market)market.visible=contact.update(ctx)
       const night=ctx.night??0
       square.update(night)
       windows.emissiveIntensity=night*.85

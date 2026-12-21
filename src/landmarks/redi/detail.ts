@@ -135,6 +135,7 @@ export function detailKit(group:T.Group,night:{value:number}){
     mesh.receiveShadow=material===trim
     group.add(mesh)
     data.length=0
+    return mesh
   }
   // Coordinates use bottom and top levels in N2000. Offset is the outer face.
   function wall(x:number,z:number,dx:number,dz:number){
@@ -148,7 +149,7 @@ export function detailKit(group:T.Group,night:{value:number}){
     }
     return {panel,lamp,pane,label,x,z,dx,dz}
   }
-  function flush(name:string,range:number,profile:Profile='closed'){instances(parts,trim,name,range,profile)}
+  function flush(name:string,range:number,profile:Profile='closed'){return instances(parts,trim,name,range,profile)}
   function finish(){
     instances(windows,glass,'Lasiseinät',420)
     instances(lamps,lit,'Valonauhat',560)

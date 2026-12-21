@@ -8,7 +8,7 @@ import {orientedLift} from '../access/lift-car.js'
 import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import type {MappedStationWalk} from '../journey.js'
 import type {Point,Station} from '../stations/frame.js'
-import {connectHall} from '../west/registration.js'
+import {connectHall,hallView} from '../west/registration.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {kaitaaView} from './view.js'
 import {apronEnd,apronWidth,apronHeight,besideDoor,entrance,halfWidth,normalU,normalV,pavement,
@@ -16,8 +16,8 @@ import {apronEnd,apronWidth,apronHeight,besideDoor,entrance,halfWidth,normalU,no
 
 const streetTile='-74_11',shell='bw989146920'
 
-export async function fitKaitaaStreet(station:Station,quality:'light'|'high',surfaceKey:string,tile?:Tile){
-  const room=kaitaaAccess(station,quality)
+export async function fitKaitaaStreet(station:Station,quality:'light'|'high',surfaceKey:string,tile?:Tile,defer=false){
+  const room=buildAccess(station,quality,false,defer)
   try{
     if(tile?.key!==streetTile)throw Error('Missing Kaitaa A street tile')
     const door=room.portal(surfaceKey)
@@ -40,11 +40,11 @@ export function kaitaaRoom(stations:readonly Station[],quality:'light'|'high'){
 }
 
 export async function kaitaaTerrainRoom(stations:readonly Station[],quality:'light'|'high',
-  city:{ground:Ground;reader:{read(key:string):Promise<Tile>}}){
+  city:{ground:Ground;reader:{read(key:string):Promise<Tile>}},defer=false){
   const station=stations.find(s=>s.id==='2000108')
   if(!station)throw Error('Missing Kaitaa platform')
   const tile=await city.reader.read(streetTile).catch(()=>undefined)
-  const fit=await fitKaitaaStreet(station,quality,'15-0',tile)
+  const fit=await fitKaitaaStreet(station,quality,'15-0',tile,defer)
   if(!fit.open){
     console.warn(fit.reason)
     return {room:fit.room}
@@ -57,14 +57,14 @@ export async function kaitaaTerrainRoom(stations:readonly Station[],quality:'lig
 function localRoom(station:Station,room:ReturnType<typeof kaitaaAccess>){
   const {group,walk,dispose}=room
   const [x,,z]=station.platform[1]
-  return {station:station.id,group,walk,dispose,crossing:()=>undefined,streetSight:()=>false,
+  return {station:station.id,group,walk,dispose,residency:room.residency,crossing:()=>undefined,streetSight:()=>false,
     update(eye:{x:number;z:number},seconds:number){
       group.visible=Math.hypot(eye.x-x,eye.z-z)<300
       if(group.visible)room.update(seconds)
     }}
 }
 
-function buildAccess(station:Station,quality:'light'|'high',closed:boolean){
+function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer=false){
   if(station.id!=='2000108')throw Error('Expected Kaitaa')
   // Positive u leaves the island perpendicular to its actual northeast edge.
   const [,b,c]=station.platform
@@ -75,7 +75,7 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean){
   function plan(x:number,z:number):[number,number]{
     return [(x-x0)*dx+(z-z0)*dz,(z-z0)*dx-(x-x0)*dz]
   }
-  const view=kaitaaView(quality,closed)
+  const view=hallView(station,defer,()=>kaitaaView(quality,closed))
   view.group.position.set(x0,0,z0)
   view.group.rotation.y=Math.atan2(-dz,dx)
   const lifts=cars.map(v=>{
@@ -229,5 +229,5 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean){
         return pavement(u,v,from[1])
       }} satisfies StreetPortal
   }
-  return {group,walk,opening,world,streetPoint,portal,update:view.update,dispose}
+  return {group,walk,opening,world,streetPoint,portal,residency:view.residency,update:view.update,dispose}
 }

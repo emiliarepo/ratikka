@@ -1,4 +1,4 @@
-import type {PackedHorizon,SkylineCell} from './horizon.js'
+import {readPage,type PackedHorizon,type SkylineCell} from './horizon.js'
 import {KURVI_SHELL,legacyKurviShell} from '../core/kurvi.js'
 import {openingMap,openingShader} from '../solid/openings.js'
 import * as T from 'three'
@@ -31,6 +31,7 @@ export interface HorizonData {
   crowns?:Readonly<Record<string,string>>
 }
 export interface DistantData {
+  pages?:PackedHorizon['pages']
   skyline:HorizonData['skyline']|PackedHorizon['skyline']
   crowns?:HorizonData['crowns']|PackedHorizon['crowns']
 }
@@ -348,6 +349,47 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     }
   }
   if(!stream)flushCrowns(false)
+  const pages=data.pages
+  const loaded=new Set<string>(),loading=new Map<string,Promise<void>>()
+  let wanted=new Set<string>()
+  let failure:Error|undefined
+  function request(){
+    if(!pages||failure)return
+    for(const id of wanted){
+      if(loading.size>=2)return
+      if(loaded.has(id)||loading.has(id))continue
+      const page=pages.get(id)
+      if(!page)continue
+      const task=readPage(page).then(rows=>{
+        if(!wanted.has(id))return
+        for(const row of rows)Object.assign(record(row.key),row)
+        loaded.add(id)
+        pendingHorizon=true
+      }).catch(error=>{failure=error instanceof Error?error:new Error(String(error))}).finally(()=>{loading.delete(id);request()})
+      loading.set(id,task)
+    }
+  }
+  function selectPages(x:number,z:number,radius:number){
+    if(!pages)return
+    const side=8*SIZE
+    wanted=new Set()
+    for(let i=Math.floor((x-radius)/side);i<=Math.floor((x+radius)/side);i++)
+      for(let j=Math.floor((z-radius)/side);j<=Math.floor((z+radius)/side);j++){
+        const id=i+'_'+j
+        if(pages.has(id))wanted.add(id)
+      }
+    for(const id of loaded)if(!wanted.has(id)){
+      for(const {key} of pages.get(id)!.entries){
+        const row=byKey.get(key)!
+        retire(row)
+        byKey.delete(key)
+        const macro=macros.get(row.macroKey)!
+        macro.cells.splice(macro.cells.indexOf(row),1)
+      }
+      loaded.delete(id)
+    }
+    request()
+  }
   function retire(row:Cell){
     if(row.building){
       row.building.removeFromParent()
@@ -372,9 +414,14 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     if(changed&&row.crownList)markMacro(row)
   }
   return {root,trees,byKey,
+    async ready(){
+      while(loading.size)await Promise.all(loading.values())
+      if(failure)throw failure
+    },
     hide(key:string){const row=byKey.get(key);if(row)show(row,false)},
     flush(mobile=lastMobile){lastMobile=mobile;flushCrowns(mobile)},
     pump(budgetMs:number,maxCells=2){
+      if(failure)throw failure
       if(!stream||!pendingHorizon||!lastActive)return false
       const start=performance.now()
       const load=(lastDist+64)**2
@@ -404,6 +451,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
       }
     },
     update(x:number,z:number,active:Active,distance:number,mobile=false,budgetMs=Infinity){
+      selectPages(x,z,distance+SIZE)
       lastMobile=mobile;lastX=x;lastZ=z;lastDist=distance;lastActive=active
       const start=budgetMs<Infinity?performance.now():0
       const load=(distance+64)**2,release=(distance+SIZE)**2
