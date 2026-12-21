@@ -216,18 +216,25 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }),.5):undefined
     ])
   })
+  async function loadWalkers(){
+    const region=(await inventoryP)?.regional
+    if(region)return decodeWalkers(await region.checked('walkers.rc'))
+    const walkers=await read('walkers.rc')
+    if(!walkerNetwork(walkers))throw Error('Invalid walkers.rc pedestrian network')
+    return walkers
+  }
   // The title needs street life, but station construction and WebGL setup do not.
   const [cityRaw,pathsRaw,horizonRaw,timetable,network,earlyTraffic,earlyWalkers,fronts,,[piersRaw,signalsRaw,boats,originalMetro]]=await Promise.all([
     cityP,
     trackLoad(bulkLoad(()=>read('paths.rc')),4),
     trackLoad(bulkLoad(async()=>{
       const region=(await inventoryP)?.regional
-      return region?decodeHorizon(await region.checked('horizon.rc'),mobileBoot):read('horizon.rc')
+      return region?decodeHorizon(await region.checked('horizon.rc'),true):read('horizon.rc')
     }),11),
     trackLoad(read('timetable.rc'),1),
     trackLoad(read('network.rc'),.5),
     mobileBoot?undefined:trackLoad(read('traffic.rc'),2),
-    mobileBoot?undefined:trackLoad(read('walkers.rc'),3),
+    mobileBoot?undefined:trackLoad(loadWalkers(),3),
     trackLoad(read('fronts.json').catch(error=>activeP.then(r=>{if(r)throw error;return {tiles:{}}})),.5),
     inventoryP.then(r=>r?.regional?false:loadOperatorMark().catch(()=>false)),
     extrasP
@@ -591,19 +598,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(deferredStreet)return new Neighbours(city,routes,paths)
     const traffic=mobileBoot?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
     if(!roads(traffic))throw Error('Invalid traffic.rc road network')
-    const walkers=mobileBoot?await bulkLoad(()=>read('walkers.rc')):earlyWalkers
-    if(!walkerNetwork(walkers))throw Error('Invalid walkers.rc pedestrian network')
+    const walkers=earlyWalkers??await bulkLoad(loadWalkers)
     return new Neighbours(city,routes,paths,traffic,walkers)
   })()
   game.roads=life.traffic??undefined
   let pendingStreet:Promise<void>|undefined
   async function prepareStreet(){
     if(!deferredStreet||life.traffic)return
-    const release=deferredStreet
     pendingStreet??=(async()=>{
       const traffic=await bulkLoad(()=>read('traffic.rc'))
       if(!roads(traffic))throw Error('Invalid traffic.rc road network')
-      const walkers=await bulkLoad(async()=>decodeWalkers(await release.checked('walkers.rc')))
+      const walkers=await bulkLoad(loadWalkers)
       game.roads=life.installStreet(city.ground,paths,traffic,walkers)
     })().finally(()=>{pendingStreet=undefined})
     await pendingStreet
