@@ -10,6 +10,13 @@ export const luxSites=[
   {name:'orbit',x:372.34,z:261.87,y:1.85,yaw:-1.46,depth:4,colors:[0xffbc41,0xff6285]}
 ] as const
 
+// Regional winter installations on grass clear of station circulation.
+export const regionalLights=[
+  {name:'aurora',x:5387,z:-13714,y:19.86,yaw:1.55,colors:[0x47ffd8,0x927aff]},
+  {name:'star',x:-8101,z:-591,y:9.45,yaw:1.21,colors:[0xffaf39,0xfff4b0]},
+  {name:'frost',x:7403,z:-4612,y:5.84,yaw:.22,colors:[0x60ceff,0xeaffff]}
+] as const
+
 const plaza=new Set(['granite','setts','ground','gravel','meadow','pavement'])
 export function audience(origin:Pick<Anchor,'x'|'y'|'z'|'yaw'>,depth:number,ground:Pick<Ground,'surface'>,
     watch:(a:Anchor)=>void,turn:number){
@@ -31,6 +38,30 @@ export function sculptures(part:Part){
   const core=part(1,({ball})=>ball(0xfff8d7,0,0,0,.29,.29,.29),'lamp')
   return (eye:Pick<Anchor,'x'|'y'|'z'>,ground:Pick<Ground,'surface'>,t:number,watch:(a:Anchor)=>void)=>{
     let visible=false
+    for(const {x,y,z,yaw,name,colors} of regionalLights){
+      if(Math.abs(eye.y-y)>30||(eye.x-x)**2+(eye.z-z)**2>175**2)continue
+      const hit=ground.surface(x,z,y)
+      if(hit.blocked||hit.kind!=='meadow'||!Number.isFinite(hit.y)||Math.abs(hit.y-y)>.5)continue
+      visible=true
+      const base=transform(null,x,hit.y,z,0,yaw)
+      mast(base)
+      core(base,0xffffff,0,4.4,0)
+      for(let j=0;j<24;j++)for(const side of [-1,1]){
+        const u=(j+.5)/24,a=2*Math.PI*u,c=colors[side<0?0:1]
+        if(name==='aurora'){
+          const wave=Math.sin(a*1.5+t*.57+side*.68)
+          beam(base,c,9*u-4.5,4.6+wave,side*.55+.32*Math.cos(a*2),0,0,.13*wave,.19,3.8+1.6*wave,.17)
+        }else if(name==='star'){
+          const r=2.14+.92*Math.cos(a*8)+.11*Math.sin(t*.7)
+          beam(base,c,r*Math.sin(a),4.4+r*Math.cos(a),side*.24,0,0,-a,.14,side>0?1.82:2.6,.15)
+        }else{
+          const ray=Math.floor(j/4)*Math.PI/3+.12*Math.sin(t*.4),k=j%4
+          const length=1.26+k*.62,spread=side*.39
+          beam(base,c,Math.sin(ray)*length+spread*Math.cos(ray),4.4+Math.cos(ray)*length-spread*Math.sin(ray),
+            side*.13,0,0,-ray-side*.82,.14,1.14,.14)
+        }
+      }
+    }
     for(const site of luxSites){
       const {x,y,z,yaw,name,depth,colors}=site
       if(Math.abs(eye.y-y)>22||(eye.x-x)**2+(eye.z-z)**2>96**2)continue
