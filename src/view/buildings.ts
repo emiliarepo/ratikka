@@ -1,3 +1,4 @@
+import {surroundingsShader} from '../surroundings/index.js'
 import {exposedBase,uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from '../solid/openings.js'
 import {frontRows,occupiedBays,type BayPlane,type FrontRow} from '../solid/fronts.js'
 import {alignSashes,sashFlag} from '../kivitalo/survey.js'
@@ -8,9 +9,14 @@ import {roofFinish,sheet,setback,type WallExtent} from './roof.js'
 import {windowLight} from './windows.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../core/rc.js'
+import {dress,neighbours,type Finish} from '../residential/dress.js'
+import {blankGable,registerFacts} from '../residential/typology.js'
+import {stationShells} from '../residential/stations.js'
+import type {PitchedRoof} from '../solid/pitched.js'
 import type {Sky} from './weather.js'
 
-interface Building extends BuildingFinish {
+interface Building extends BuildingFinish,Finish {
+  rings?:unknown
   tri:Int16Array|Int32Array
   renderTri?:Float64Array
   renderSource?:Uint32Array
@@ -68,6 +74,7 @@ function building(value:unknown):value is Building {
     &&(facade==null||typeof facade==='string')&&(floors==null||finite(floors))
     &&(ratu==null||finite(ratu))&&(year==null||finite(year))
     &&(landmark==null||typeof landmark==='string')
+    &&(value.register===undefined||registerFacts(value.register))
     &&(colour==null||colourTuple(colour))&&(sompa==null||record(sompa))
 }
 
@@ -132,9 +139,16 @@ function tapiolaFinish(b:BuildingFinish & Pick<Building,'year'|'ratu'|'landmark'
   if(b.kind==='classic'||b.kind===finish)return finish
 }
 
-function swatch(b:BuildingFinish){
+// The two wings facing Tapuliaukio share a brick arcade and commercial glazing.
+const tapuli:ReadonlySet<string>=new Set(['br1326897','bw37791445'])
+// Plain extrusions take their type from the packed use, size and neighbourhood.
+// Surveyed shells and buildings with their own finish keep it.
+export const ordinary=(b:{id:string})=>!hall(b.id)&&!stationShells.has(b.id)&&!tapiola.has(b.id)&&!tapuli.has(b.id)
+
+function swatch(b:BuildingFinish & Finish){
   const own=hall(b.id)
   if(own)return own.wall
+  if(b.tint)return gradeSwatch(b,b.tint.wall)
   const finish=tapiolaFinish(b)
   if(finish==='office')return gradeSwatch(b,0xe3e2da)
   if(finish==='modern')return gradeSwatch(b,0xeeede7)
@@ -145,9 +159,10 @@ function swatch(b:BuildingFinish){
   const a=bareBrick(b)?brick:palette[k]||palette.apartment
   return gradeSwatch(b,a[hash(b.seed)%a.length])
 }
-function metal(b:BuildingFinish){
+function metal(b:BuildingFinish & Finish){
   const own=hall(b.id)
   if(own)return own.roof
+  if(b.tint)return gradeSwatch(b,b.tint.roof,2)
   if(b.kind==='jugend'&&b.seed%5===1)return 0x507d70
   if(b.kind==='timber'&&b.seed%3===0)return 0x98452c
   return gradeSwatch(b,roof[hash(b.seed+17)%roof.length],2)
@@ -415,6 +430,11 @@ const head=vary+openingShader+`
     vec3 reflected=mix(vec3(.045,.078,.092),mix(skyMid,skyTop,.27),skyFade);
     float specAA=1.-smoothstep(.05,.36,dd.x+dd.y);
     float specExp=mix(18.,56.,specAA);
+    #ifdef STREET_MIRROR
+      // Old panes sit a little out of true, so each shows its own slice.
+      vec3 lean=(vec3(hash(cell+seed+71.),hash(cell+seed+83.),hash(cell+seed+97.))-.5)*.03;
+      if(inner*pane*(1.-fade)>.01)reflected=streetSeen(vSurface+n*.2,normalize(refl+lean));
+    #endif
     reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),specExp)*sunBright*mix(.38,.92,specAA);
     reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),150.)*sunBright*.95*specAA;
     float fres=.25+.63*pow(1.-max(.0,dot(n,v)),3.);
@@ -534,7 +554,8 @@ const finish=`
 
 function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'helsinki-facade-8'
+  mat.userData.panes=true
+  mat.customProgramCacheKey=()=> 'helsinki-facade-9'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
     shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -546,7 +567,7 @@ function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
       vOffset=int(abs(houseInfo.w))/4;
       vType.w=sign(houseInfo.w)*mod(abs(houseInfo.w),4.);
     `)
-    shader.fragmentShader=alignSashes(head)+shader.fragmentShader.replace('#include <color_fragment>',finish)
+    shader.fragmentShader=surroundingsShader+alignSashes(head)+shader.fragmentShader.replace('#include <color_fragment>',finish)
   }
   return mat
 }
@@ -608,8 +629,9 @@ function threshold(building:Building,h:Int16Array,p:Plane,center:number,radius:n
 }
 
 export function inspectEntries(tile:BuildingTile,fronts:unknown,visit:(id:string,entry:Entry)=>void){
-  for(const b of tile.buildings.filter(building)){
-    const rows=frontRows(record(fronts)?fronts[b.id]:undefined)
+  const front=(b:Building)=>record(fronts)?fronts[b.id]:undefined
+  for(const {b} of dressTile(tile.buildings.filter(building),tile.x+96,tile.z+96,front)){
+    const rows=frontRows(front(b))
     layout(b,tile.x+96,tile.z+96,[0,0,0,0],rows,tile.h,e=>visit(b.id,e))
   }
 }
@@ -628,7 +650,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   const estimated=b.mesh&&height>7?height*.865:height
   const num=clamp(Number(b.floors)||Math.round(estimated/floorH),1,55)
   const stories=clamp(estimated/num,floorH*.90,floorH*1.14)
-  const bay=([3.65,4.4,2.93,3.54,2.33,2.97,2.79,3.1,3.35,3.15,3.42,2.72,3.2,3.2][typ])*(.964+hash(b.seed+4)%12*.007)
+  const bay=(b.bay??[3.65,4.4,2.93,3.54,2.33,2.97,2.79,3.1,3.35,3.15,3.42,2.72,3.2,3.2][typ])*(.964+hash(b.seed+4)%12*.007)
 
   // Collect triangles on the same facade plane before setting out window bays.
   // This keeps mullions aligned across triangulation diagonals.
@@ -716,6 +738,10 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     const datum=p.finish===setback?p.bottom-step*(levels-1):base
     const fits=wallCoverage(p.triangles)
     p.offset=atlas.length/4
+    if(blankGable(b,p.hi-p.lo,longest)){
+      for(let i=0;i<p.spans*levels;i++)atlas.push(0,0,0,0)
+      continue
+    }
     for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
       if(mall&&j>1){
         atlas.push(0,0,0,0)
@@ -726,6 +752,11 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       const shop=ground&&p.spans>1&&(historic||typ===7||office||typ===9)
       const entranceBay=i===Math.floor(p.spans*.51)
       const entry=ground&&entranceBay
+      // Homes leave part of each wall blank instead of repeating every bay.
+      if(b.bay&&!entry&&p.spans>1&&hash(b.seed+i*37+j*101+Math.round(p.lo*7))%4===0){
+        atlas.push(0,0,0,0)
+        continue
+      }
       const balcony=typ>=8&&typ<=10&&!ground&&(i+b.seed%251)%3===0
       let width=shop?.417:office?.441:typ===1?.348:historic?.244:typ===7?.301:typ>=9?.319:typ===4?.242:typ===3?.258:.284
       let sill=shop?.103:balcony?.13:typ===1?.40:office?.205:.225
@@ -791,9 +822,8 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   return {faces,levels,storey,typ:surface}
 }
 
-function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array){
-  // The two wings facing Tapuliaukio share a brick arcade and commercial glazing.
-  if((b.id==='br1326897'||b.id==='bw37791445')&&!b.facade&&!b.landmark)
+function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array){
+  if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
   const {faces,levels,storey,typ}=layout(b,cx,cz,atlas,rows,h)
@@ -840,22 +870,65 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
       slot++
     }
   }
+  if(roof){
+    slot=sheets(roof.roof,cap,dst,slot,cx,cz,random,1)
+    slot=sheets(roof.fascia,b.tint?.fascia??cap,dst,slot,cx,cz,random,0)
+  }
+  if(plant)slot=sheets(plant,cap,dst,slot,cx,cz,random,0)
   return slot
 }
 
-export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted):BuildingKit{
+// Roof slopes carry seams from eave to ridge. Fascia boards stay plain.
+function sheets(tri:Int32Array,tone:number,dst:Attributes,slot:number,cx:number,cz:number,random:number,rib:0|1){
+  color.setHex(tone)
+  for(let q=0;q<tri.length;q+=9){
+    const ux=tri[q+3]-tri[q],uy=tri[q+4]-tri[q+1],uz=tri[q+5]-tri[q+2]
+    const vx=tri[q+6]-tri[q],vy=tri[q+7]-tri[q+1],vz=tri[q+8]-tri[q+2]
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)
+    const angle=Math.round(Math.atan2(nx,nz)*32)/32,ax=Math.cos(angle),az=-Math.sin(angle)
+    for(let v=q;v<q+9;v+=3){
+      const x=tri[v]*.01,z=tri[v+2]*.01,ip=slot*3,it=slot*4
+      dst.pos[ip]=x+cx;dst.pos[ip+1]=tri[v+1]*.01;dst.pos[ip+2]=z+cz
+      dst.norm[ip]=nx/l;dst.norm[ip+1]=ny/l;dst.norm[ip+2]=nz/l
+      dst.rgb[ip]=color.r;dst.rgb[ip+1]=color.g;dst.rgb[ip+2]=color.b
+      dst.field[it]=(x*ax+z*az)*1.83;dst.field[it+3]=rib
+      dst.type[it]=sheet;dst.type[it+1]=random
+      slot++
+    }
+  }
+  return slot
+}
+
+const outer=(rings:unknown)=>{
+  const ring:unknown=list(rings)&&list(rings[0])?rings[0][0]:undefined
+  return list(ring)?ring as readonly (readonly [number,number])[]:[]
+}
+// Type every plain extrusion of a tile, with party walls found between them.
+function dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Building)=>unknown,economy=false){
+  const near=neighbours(blocks.map(b=>({id:b.id,ring:outer(b.rings)})),cx,cz)
+  return blocks.map((b):{b:Building;roof?:PitchedRoof;plant?:Int32Array}=>{
+    if(b.mesh!==false||b.landmark||b.sompa||b.renderTri||fronts(b)||!ordinary(b))return {b}
+    const styled=dress(b,cx,cz,near(b.id),economy)
+    return styled?{b:styled.finish,roof:styled.roof,plant:styled.plant}:{b}
+  })
+}
+
+export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted,
+  economy:()=>boolean=()=>false):BuildingKit{
   const plaster=material(weather)
   function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>){
     const blocks=tile.buildings.filter(building).filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
+    const fronts=record(kit.fronts)?kit.fronts:undefined
+    const front=(b:Building)=>fronts?.[b.id]??b.sompa?.fronts
+    const dressed=dressTile(blocks,tile.x+96,tile.z+96,front,economy())
     let count=0
-    for(const b of blocks)count+=(b.renderTri??b.tri).length/3
+    for(const {b,roof,plant} of dressed)count+=((b.renderTri??b.tri).length+(roof?roof.roof.length+roof.fascia.length:0)+(plant?.length??0))/3
     if(!count)return null
     const dst={pos:new Float32Array(count*3),rgb:new Float32Array(count*3),norm:new Float32Array(count*3),
       field:new Float32Array(count*4),type:new Float32Array(count*4)}
     const atlas=[0,0,0,0]
     let i=0
-    const fronts=record(kit.fronts)?kit.fronts:undefined
-    for(const b of blocks)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(fronts?.[b.id]??b.sompa?.fronts),tile.h)
+    for(const {b,roof,plant} of dressed)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant)
     const g=new T.BufferGeometry()
     for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]] as const)
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
@@ -877,4 +950,4 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
 
 type HorizonInput=Parameters<typeof distantCity>
 export const makeHorizon=(data:HorizonInput[0],weather:HorizonInput[1],flora:HorizonInput[2],
-  stream=false,builtSites:ReadonlySet<string>=unrestricted,compact=stream):ReturnType<typeof distantCity>=>distantCity(data,weather,flora,swatch,metal,stream,builtSites,layout,compact)
+  stream=false,builtSites:ReadonlySet<string>=unrestricted,compact=stream):ReturnType<typeof distantCity>=>distantCity(data,weather,flora,swatch,metal,stream,builtSites,layout,compact,ordinary)

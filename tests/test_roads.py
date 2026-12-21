@@ -1,0 +1,149 @@
+"""Joined carriageways: stable kerbs, small shifts and packed lane data."""
+from collections import defaultdict
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import shapely as sh
+
+from compiler.geo import T, Feature, Layer
+from compiler.layout import ROAD, carriageway, width
+from compiler.roads import (CLASSES, CUT_LANES, DECK, FAST, ONEWAY, RANK, Roads, chains, normals, placement, smooth)
+
+
+def way(ident, points, **tags):
+    return Feature(ident, sh.LineString(points), {'highway': 'tertiary', 'name': 'Meritie', **tags})
+
+
+def roads(*ways, extra=None, **options):
+    return Roads(Layer(ways), extra=(extra or {}, []), **options)
+
+
+def widths(street):
+    return street.left+street.right
+
+
+def city(ways, nodes=(), crossings=()):
+    empty = sh.Point(9999, 9999)
+    return SimpleNamespace(ways=Layer(ways), nodes=Layer(nodes or [Feature('n0', empty, {})]),
+                           crossings=Layer(crossings), tracks=Layer([]), land=SimpleNamespace(obsolete=set()))
+
+
+def test_joined_ways_share_one_direction_and_street():
+    ways = [way('w1', [(0, 0), (50, 0)]), way('w2', [(120, 0), (50, 0)]), way('w3', [(50, 0), (50, 60)])]
+    assert sorted(len(c) for c in chains(ways)) == [1, 2]
+    # Never join one-way ways head to head.
+    ways = [way('w1', [(0, 0), (50, 0)], oneway='yes'), way('w2', [(120, 0), (50, 0)], oneway='yes')]
+    assert [len(c) for c in chains(ways)] == [1, 1]
+
+
+def test_missing_lane_tags_no_longer_step_the_kerb():
+    r = roads(way('w1', [(0, 0), (80, 0)], lanes='2'), way('w2', [(80, 0), (160, 0)]),
+              way('w3', [(160, 0), (240, 0)], lanes='2'))
+    assert np.ptp(widths(r.streets[0])) == 0
+
+
+def test_a_real_lane_change_tapers():
+    r = roads(way('w1', [(0, 0), (120, 0)], lanes='2'), way('w2', [(120, 0), (240, 0)], lanes='3'))
+    street = r.streets[0]
+    w = widths(street)
+    assert w.max() == pytest.approx(carriageway('tertiary', 3))
+    assert w.min() == pytest.approx(carriageway('tertiary', 2))
+    assert np.abs(np.diff(w)/np.diff(street.s)).max() < .21
+
+
+def test_curves_round_sparse_vertices_within_the_tolerance():
+    a = np.linspace(0, 1.2, 6)
+    arc = 150*np.column_stack((np.sin(a), 1-np.cos(a)))
+    p = smooth(arc)
+    turn = np.abs(np.diff(np.unwrap(np.arctan2(*np.diff(p, axis=0).T[::-1]))))
+    assert turn.max() < .1 < np.diff(a).max()
+    line = sh.LineString(p)
+    assert max(line.distance(sh.Point(q)) for q in arc) <= .36
+    assert sh.LineString(arc).hausdorff_distance(line) < .75
+    assert np.allclose(p[[0, -1]], arc[[0, -1]], atol=.01)
+
+
+def test_corners_and_tram_streets_stay_where_they_are_mapped():
+    corner = smooth([(0, 0), (40, 0), (40, 40)])
+    assert sh.LineString(corner).distance(sh.Point(40, 0)) < .01
+    wavy = [(0, 0), (30, .3), (60, -.3), (90, .3), (120, 0)]
+    r = roads(way('w1', wavy), tracks=Layer([Feature('t', sh.LineString([(0, 2), (120, 2)]), {})]))
+    assert all(r.streets[0].line.distance(sh.Point(q)) < .02 for q in wavy)
+
+
+def test_a_split_around_a_median_keeps_the_outer_kerbs_straight():
+    r = roads(way('w1', [(-100, 0), (0, 0)], lanes='2'),
+              way('w2', [(0, 0), (20, 4), (200, 6)], lanes='1', oneway='yes'),
+              way('w3', [(200, -6), (20, -4), (0, 0)], lanes='1', oneway='yes'))
+    ground = sh.union_all([f.g for f in r.surfaces()])
+    before = ground.intersection(sh.LineString([(-5, -20), (-5, 20)])).length
+    after = ground.intersection(sh.LineString([(4, -20), (4, 20)])).length
+    assert before == pytest.approx(carriageway('tertiary', 2), abs=.05)
+    assert before-.1 < after < before+1.8
+
+
+def test_survey_edges_replace_the_class_width():
+    survey = Layer([Feature('s1', sh.box(-5, -4.2, 205, 5.6), {})])
+    street = roads(way('w1', [(0, 0), (200, 0)], lanes='2'), survey=survey).streets[0]
+    assert street.left[0] == pytest.approx(4.2, abs=.01) and street.right[0] == pytest.approx(5.6, abs=.01)
+
+
+def test_class_sets_the_width():
+    assert carriageway('motorway', 2, True) > 9.5 > carriageway('primary', 2, True) > 7
+    assert carriageway('residential') < carriageway('tertiary') < carriageway('primary')
+    assert width({'lanes': '2', 'oneway': 'yes', 'width': '3'}, 'motorway') == carriageway('motorway', 2, True)
+
+
+def test_placement_counts_lanes_from_the_left():
+    assert placement('right_of:1', 3) == 1 and placement('middle_of:2', 3) == 1.5
+    assert placement('transition', 3) is None and placement(None, 2) is None
+
+
+def test_records_are_split_at_tiles_and_follow_the_street():
+    ways = [way('w1', [(-100, 50), (150, 50), (400, 60)], highway='motorway', lanes='3', oneway='yes', maxspeed='80')]
+    r = roads(*ways)
+    tiles = r.tiles(city(ways), {})
+    assert set(tiles) == {(-1, 0), (0, 0), (1, 0), (2, 0)}
+    for (i, k), fields in tiles.items():
+        (kind, flags, lanes, forward, speed, start, flat, *_), = fields['streets']
+        assert (CLASSES[kind], lanes, forward, speed) == ('motorway', 3, 3, 80)
+        assert flags & FAST and flags & ONEWAY and not flags & DECK
+        points = np.cumsum(np.reshape(flat, (-1, 4)), axis=0)/100
+        assert ((points[:, :2] >= -.01) & (points[:, :2] <= T+.01)).all()
+        assert np.allclose(points[:, 2:].sum(axis=1), carriageway('motorway', 3), atol=.03)
+        assert start == pytest.approx(max(0, i*T+100)*10, abs=15)
+
+
+def test_lane_lines_break_at_junctions_but_not_at_driveways():
+    main = way('w1', [(0, 50), (90, 50), (180, 50)], lanes='2')
+    side = way('w2', [(90, 50), (90, 150)], name='Sivu', lanes='2')
+    drive = way('w3', [(30, 50), (30, 90)], highway='service', name=None)
+    ways = [main, side, drive]
+    row = roads(*ways).tiles(city(ways), {})[0, 0]['streets']
+    record = next(r for r in row if r[6][1] == 5000)
+    lanes = [r for r in np.reshape(record[7], (-1, 3)).tolist() if r[2] & CUT_LANES]
+    assert len(lanes) == 1 and lanes[0][0] < 900 < lanes[0][1]
+
+
+def test_guard_rails_and_walls_are_cut_to_tiles():
+    ways = [way('w1', [(0, 50), (300, 50)]),
+            Feature('w5', sh.LineString([(100, 40), (300, 40)]), {'barrier': 'guard_rail'})]
+    wall = Feature('w6', sh.LineString([(10, 20), (90, 20)]), {'wall': 'noise_barrier', 'height': '4'})
+    r = Roads(Layer(ways), extra=({}, [wall]))
+    tiles = r.tiles(city(ways), {})
+    assert sorted(b[:2] for b in tiles[0, 0]['barriers']) == [[0, 75], [1, 400]]
+    assert sum(tiles[1, 0]['barriers'][0][2][::2][:1]) == 0
+
+
+def test_fast_roads_get_tall_lamps():
+    ways = [way('w1', [(0, 50), (180, 50)], highway='trunk', maxspeed='80')]
+    props = defaultdict(list, {(0, 0): [['light', 20, 0, 60, 0, 1., 'a'], ['light', 20, 0, 120, 0, 1., 'b']]})
+    roads(*ways).tiles(city(ways), props)
+    assert [p[5] for p in props[0, 0]] == [1.5, 1.]
+
+
+def test_normals_point_right_of_travel():
+    assert np.allclose(normals(np.array([(0., 0.), (5., 0.), (10., 0.)])), (0, 1))
+    assert RANK['motorway'] > RANK['primary'] > RANK['residential']
+    assert ROAD == 7
