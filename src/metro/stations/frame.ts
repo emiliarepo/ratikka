@@ -110,7 +110,10 @@ export function bindArtwork(mesh:Mesh,map?:Texture,reflection?:Texture){
   }
 }
 
+const fullLight=[1,1,1,1],frontLight=[.58,.58,.87,.87],sideLight=[.4,.4,.66,.66],underLight=[.36,.36,.36,.36]
+
 export class Batch {
+  private tint=new Color()
   static paintOnFirstDraw(map:Texture,paint:()=>void){
     pendingPaint.set(map,paint)
   }
@@ -128,11 +131,12 @@ export class Batch {
   private indices:number[]=[]
   constructor(private world:(p:Point)=>Point,private map?:Texture,private enclosure?:Enclosure,
               private projectUV?:(p:Point)=>[number,number]){}
-  quad(a:Point,b:Point,c:Point,d:Point,color:number|readonly [number,number,number,number],light=[1,1,1,1],u=1,v=1,offset=0,startU=0){
-    const i=this.positions.length/3,base=new Color(typeof color==='number'?color:0)
+  quad(a:Point,b:Point,c:Point,d:Point,color:number|readonly [number,number,number,number],light=fullLight,u=1,v=1,offset=0,startU=0){
+    const i=this.positions.length/3,base=this.tint
+    if(typeof color==='number')base.setHex(color)
     if(!this.map)this.panels.push(this.indices.length)
-    for(const [j,p] of [a,b,c,d].entries()){
-      this.positions.push(...p)
+    this.positions.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],d[0],d[1],d[2])
+    for(let j=0;j<4;j++){
       if(typeof color!=='number')base.setHex(color[j])
       this.colors.push(base.r*light[j],base.g*light[j],base.b*light[j])
     }
@@ -144,16 +148,16 @@ export class Batch {
     const l=x-w/2,r=x+w/2,f=z-depth/2,b=z+depth/2,t=y+h
     const a:Point=[l,y,f],c:Point=[r,y,f],d:Point=[r,y,b],e:Point=[l,y,b]
     const A:Point=[l,t,f],C:Point=[r,t,f],D:Point=[r,t,b],E:Point=[l,t,b]
-    this.quad(a,c,C,A,color,[.58,.58,.87,.87])
-    this.quad(e,d,D,E,color,[.58,.58,.87,.87])
-    this.quad(a,e,E,A,color,[.4,.4,.66,.66])
-    this.quad(c,d,D,C,color,[.4,.4,.66,.66])
+    this.quad(a,c,C,A,color,frontLight)
+    this.quad(e,d,D,E,color,frontLight)
+    this.quad(a,e,E,A,color,sideLight)
+    this.quad(c,d,D,C,color,sideLight)
     // Continuous finishes own the contact plane, even in a different material batch.
     const roof=this.enclosure?.roof
     if(!roof||Math.fround(t)!==Math.fround(roof.height)||Math.max(-f,b)>Math.min(roof.half(l),roof.half(r))){
       this.quad(A,C,D,E,color)
     }
-    if(y!==this.enclosure?.floor)this.quad(a,c,d,e,color,[.36,.36,.36,.36])
+    if(y!==this.enclosure?.floor)this.quad(a,c,d,e,color,underLight)
   }
   finish(group:Group,opacity=1,reflection?:Texture){
     const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,

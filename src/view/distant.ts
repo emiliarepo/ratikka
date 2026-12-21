@@ -1,3 +1,4 @@
+import type {PackedHorizon,SkylineCell} from './horizon.js'
 import {KURVI_SHELL,legacyKurviShell} from '../core/kurvi.js'
 import {openingMap,openingShader} from '../solid/openings.js'
 import * as T from 'three'
@@ -29,6 +30,10 @@ export interface HorizonData {
   skyline:Readonly<Record<string,readonly SkylineEntry[]>>
   crowns?:Readonly<Record<string,string>>
 }
+export interface DistantData {
+  skyline:HorizonData['skyline']|PackedHorizon['skyline']
+  crowns?:HorizonData['crowns']|PackedHorizon['crowns']
+}
 type Crown=[x:number,y:number,z:number,height:number,species:string,seed:number]
 type Flora={makeTile(items:Crown[],lod:number):T.Group}
 type Active={has(key:string):boolean}
@@ -36,7 +41,7 @@ type ModelScene={active:Active; zoo?:{group:{visible:boolean}}; piers?:unknown}
 interface Cell {
   key:string;i:number;k:number;macroKey:string;x:number;z:number
   enabled?:boolean;resident?:boolean
-  items?:readonly SkylineEntry[];payload?:string
+  items?:readonly SkylineEntry[]|SkylineCell;payload?:string|Int16Array
   building?:Mesh|null;crownList?:Crown[]|null
 }
 interface MacroCanopy {
@@ -173,7 +178,7 @@ function indexPacked(g:T.BufferGeometry){
   g.setAttribute('color',new T.InterleavedBufferAttribute(buffer,3,3,true))
 }
 
-export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora,
+export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora,
   swatch:(b:BuildingFinish)=>number,metal:(b:BuildingFinish)=>number,stream=false,
   builtSites:ReadonlySet<string>=emptyReplacements,layout?:Layout,compact=stream){
   const root=new T.Group(),trees=new T.Group(),byKey=new Map<string,Cell>()
@@ -194,7 +199,8 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
     macro.cells.push(row)
     return row
   }
-  function buildings(row:Cell,items:readonly SkylineEntry[]){
+  function buildings(row:Cell,source:readonly SkylineEntry[]|SkylineCell){
+    const items='rows' in source?source.rows():source
     const batches=new Map<Proxy|undefined,{pos:number[],rgb:number[],field:number[],atlas:number[]}>()
     for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide,cuts] of items){
       if(builtSites.has(id))continue
@@ -296,8 +302,8 @@ export function distantCity(data:HorizonData,weather:WeatherUniforms,flora:Flora
     const m=macros.get(row.macroKey)
     if(m)m.dirty=true
   }
-  function crowns(row:Cell,payload:string){
-    const a=bytes(payload,Int16Array),p:Crown[]=[]
+  function crowns(row:Cell,payload:string|Int16Array){
+    const a=typeof payload==='string'?bytes(payload,Int16Array):payload,p:Crown[]=[]
     for(let i=0;i<a.length;i+=5){
       p.push([row.x-96+a[i]*.01,a[i+1]*.01,row.z-96+a[i+2]*.01,a[i+3]*.01,species[a[i+4]],a[i]*1511+a[i+2]])
     }

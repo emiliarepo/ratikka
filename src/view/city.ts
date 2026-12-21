@@ -377,7 +377,12 @@ export class CityView {
       const level=distance<high+(active?.level===0?36:0)?0:distance<mid+(active?.level===1?52:0)?1:2
       wanted.push({key,distance,level,score:d+Math.hypot((i+.5)*SIZE-x,(k+.5)*SIZE-z)*.08})
     }
-    wanted.sort((a,b)=>a.score-b.score)
+    if(this.mobile){
+      // A dense V3 cell holds 1.67 MiB of grids before meshes and textures.
+      // Keep street detail ahead of the look-ahead and eviction margins.
+      wanted.sort((a,b)=>Number(b.distance<mid)-Number(a.distance<mid)||a.score-b.score)
+      wanted.splice([9,16,25][this.quality])
+    }else wanted.sort((a,b)=>a.score-b.score)
     this.desired=new Map(wanted.map(r=>[r.key,r]))
     for(const [key,row] of this.active)if(!this.desired.has(key))this.evict(key,row)
     for(const [key] of this.loaded)if(!this.desired.has(key))this.loaded.delete(key)
@@ -391,12 +396,15 @@ export class CityView {
     this.terrain.cull(x,z,coarse)
   }
   pump(){
-    while(this.pending.size<8&&this.loadQueue.length){
+    // A decoded tile keeps its slot until make() consumes it.
+    const limit=this.mobile?2-this.loaded.size:8
+    while(this.pending.size<limit&&this.loadQueue.length){
       const next=this.loadQueue.shift()
       if(!next)break
       const {key}=next
       const bytes=this.regionalTrunk?undefined:this.scopedTileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
       const task=(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key)).then(async raw=>{
+        if(!this.desired.has(key))return
         const tile=fitEastTile(raw,this.regionalTrunk??this.eastAtlas)
         const street=this.fitStreetTile?await this.fitStreetTile(tile):tile
         const terminal=this.rata?.fitTerminal?.(street)
@@ -500,8 +508,9 @@ export class CityView {
         this.make(tile,level)
       }
       this.renderQueue.splice(i,1)
-      if(performance.now()-start>timeBudget)break
+      if((this.mobile&&tile)||performance.now()-start>timeBudget)break
     }
+    if(this.mobile)this.pump()
     if(this.changed!==previous){
       this.busy=true
       this.horizon.flush(this.mobile)

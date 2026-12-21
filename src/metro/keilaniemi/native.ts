@@ -97,7 +97,7 @@ function fareLine(group:Group,m:Frame,hall:number,north:boolean,art:Batch){
 }
 
 function blueGlass(){
-  return paint(512,512,c=>{
+  return batchArtwork(512,512,c=>{
     c.fillStyle='#e7f6ff';c.fillRect(0,0,512,512)
     for(let i=0;i<512;i++){
       const v=.78-.43*Math.exp(-((i-368)**2)/25800)-.13*Math.exp(-(i*i)/5200)
@@ -116,7 +116,7 @@ function blueGlass(){
 }
 
 function columnFinish(){
-  return paint(96,512,c=>{
+  return batchArtwork(96,512,c=>{
     c.fillStyle='#ededeb';c.fillRect(0,0,96,512)
     let seed=68
     const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296

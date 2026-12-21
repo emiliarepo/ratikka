@@ -1,4 +1,5 @@
 import {Group} from 'three'
+import {stationInterior} from '../access/street-portal.js'
 import {orientedLift} from '../access/lift-car.js'
 import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import type {MappedStationWalk} from '../journey.js'
@@ -96,10 +97,15 @@ function belt(u:number,v:number,y:number){
   }
 }
 
-export function eastHall(quality:'light'|'high'){
-  const view=eastView(quality,eastFloors,eastBanks,eastCars,eastDoors,underpass)
-  view.group.position.set(...eastWorld([0,0,0]))
-  view.group.rotation.y=Math.PI/8
+export function eastHall(quality:'light'|'high',defer=false){
+  const origin=eastWorld([0,0,0])
+  const view=stationInterior(origin,defer,host=>{
+    const hall=eastView(quality,eastFloors,eastBanks,eastCars,eastDoors,underpass)
+    hall.group.position.set(...origin)
+    hall.group.rotation.y=Math.PI/8
+    host.add(hall.group)
+    return hall
+  })
   const group=new Group()
   const lifts=eastCars.map(({u,v,low,high})=>{
     const [x,,z]=eastWorld([u,0,v])
@@ -127,6 +133,6 @@ export function eastHall(quality:'light'|'high'){
       const [u,v]=plan(x,z)
       return belt(u,v,y)
     })}
-  return {station:'2000106',group,walk,update:view.update,
+  return {station:'2000106',group,walk,residency:view.residency,update:view.update,
     dispose(){group.removeFromParent();view.dispose();for(const lift of lifts)lift.dispose()}}
 }

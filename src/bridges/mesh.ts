@@ -110,7 +110,7 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>,or
     let part=parts.get(key)
     if(!part)parts.set(key,part={pos:[],rgb:[],idx:[],tex:[],lit:[]})
     const {pos,rgb,idx,tex,lit}=part, i=pos.length/3
-    pos.push(...a,...b,...c,...d)
+    pos.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],d[0],d[1],d[2])
     idx.push(i,i+1,i+2,i,i+2,i+3)
     if(uv)tex.push(...uv)
     if(key==='pave' || key==='grain'){

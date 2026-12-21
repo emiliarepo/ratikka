@@ -162,8 +162,8 @@ export function streetScene(tile:Tile,level:number){
 
 export class Neighbours{
   readonly routes:Routes
-  readonly traffic?:ReturnType<typeof createTraffic>|null
-  readonly walkers:ReturnType<typeof createWalkers>
+  traffic?:ReturnType<typeof createTraffic>|null
+  walkers:ReturnType<typeof createWalkers>
   readonly vaihto:ReturnType<typeof createVaihto>
   readonly life:ReturnType<typeof createLife>
   readonly wildlife:ReturnType<typeof createWildlife>
@@ -194,6 +194,14 @@ export class Neighbours{
     this.group.add(this.wildlife.group)
     this.motorway=createItavayla(city.ground.junatie)
     if(this.motorway)this.group.add(this.motorway.group)
+  }
+  installStreet(ground:Ground,paths:Parameters<typeof createWalkers>[3],
+    roads:Parameters<typeof createTraffic>[0],walkers:Parameters<typeof createWalkers>[0]):ReturnType<typeof createTraffic>{
+    const traffic=createTraffic(roads,ground,this.routes)
+    this.walkers=createWalkers(walkers,ground,this.routes,paths)
+    this.traffic=traffic
+    this.lastClock=NaN
+    return traffic
   }
   update(game:StreetGame&{metroSurfaceActive?:boolean},ctx:StreetTime,eye:T.Camera,fwd:Point){
     lamp.emissiveIntensity=ctx.night*2.7

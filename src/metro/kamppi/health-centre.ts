@@ -1,6 +1,6 @@
 import type {Group,Texture} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint,polished} from '../stations/finishes.js'
+import {batchArtwork,polished} from '../stations/finishes.js'
 import {signBlue,signSymbol} from '../stations/symbols.js'
 import {exitBoard,stationName} from '../stations/wayfinding.js'
 import {busBank,kamppiApron,kamppiHallY,kamppiInHall,kamppiWestDoors,kamppiWestHall,kamppiWestUpper,kamppiWorld,westOffset,westU,westV} from './west-fit.js'
@@ -19,7 +19,7 @@ const edges:Record<Letter,{from:number;to:number;offset:(w:number)=>number}>={
 }
 
 function signs(){
-  return paint(1536,336,c=>{
+  return batchArtwork(1536,336,c=>{
     for(const [i,d] of kamppiWestDoors.entries()){
       const y=(2-i)*112,[l,r]=span(d),cell=1536*.242/(r-l)
       c.fillStyle='#fffcf4';c.fillRect(0,y,1536,112)
@@ -40,7 +40,7 @@ function signs(){
 export function healthCentre(group:Group,withBusHall=false){
   const canvas=typeof document!=='undefined'
   const fascia=canvas?signs():undefined
-  const fluted=canvas?paint(256,256,c=>{
+  const fluted=canvas?batchArtwork(256,256,c=>{
     for(let i=0;i<256;i+=32){
       const g=c.createLinearGradient(i,0,i+32,0)
       for(const [n,color] of ['#807e79','#b2b1ad','#f4f3ef','#ffffff','#d9dad9','#d0cecb','#8d8a86'].entries())
@@ -49,7 +49,7 @@ export function healthCentre(group:Group,withBusHall=false){
     }
     c.fillStyle='#908e89';c.fillRect(0,0,256,1)
   }):undefined
-  const glazing=canvas?paint(1024,512,c=>{
+  const glazing=canvas?batchArtwork(1024,512,c=>{
     const tint=c.createLinearGradient(0,0,0,512)
     for(const [i,color] of ['#101821','#273335','#182024','#485453','#71797b'].entries())tint.addColorStop(i/4,color)
     c.fillStyle=tint;c.fillRect(0,0,1024,512)
@@ -231,7 +231,7 @@ export function healthCentre(group:Group,withBusHall=false){
       }
     }
   }
-  const board=canvas?paint(768,944,c=>{
+  const board=canvas?batchArtwork(768,944,c=>{
     c.fillStyle='#f0eee3';c.fillRect(0,0,768,944)
     stationName(c,0,77,'Kamppi','Kampen',768)
     c.fillStyle='#a1b0b9';c.fillRect(17,92,734,608)
@@ -264,7 +264,7 @@ export function healthCentre(group:Group,withBusHall=false){
 
 function facilities(group:Group,art:Batch,map?:Texture){
   const high=kamppiWestUpper
-  const fascia=map&&paint(1280,128,c=>{
+  const fascia=map&&batchArtwork(1280,128,c=>{
     stationName(c,0,64,'Kamppi','Kampen',1280)
     c.fillStyle='#fffcf6';c.fillRect(0,64,1280,64)
     signSymbol(c,'escape',0,64,64)

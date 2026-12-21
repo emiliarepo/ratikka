@@ -70,30 +70,32 @@ function sample(loop:Loop,s:number,dir=0){
   const dx=xy[b]-xy[a],dz=xy[b+1]-xy[a+1]
   return {x:xy[a]+dx*t-dz*r,z:xy[a+1]+dz*t+dx*r,cross:flags[lo]&crossing}
 }
-function indexLoops(loops:readonly LoopSource[]){
-  interface Span {start:number;end:number;seed:number;hot?:boolean}
+export function pedestrianIndex(){
+  interface Span {coords:Float64Array;bits:Uint8Array;start:number;end:number;seed:number;hot?:boolean}
   const cells=new Map<number,Span[]>()
-  const size=loops.reduce((n,l)=>n+l.points.length,0)
-  const coords=new Float64Array(size*2),bits=new Uint8Array(size)
-  let end=0
-  for(const {points,hot} of loops){
-    const start=end,keys=new Set<number>()
-    let seed=2166136261
-    for(let i=0;i<points.length;i++){
-      const a=points[i],b=points[(i+1)%points.length]
-      coords[2*end]=a[0];coords[2*end+1]=a[1]
-      bits[end++]=(a[4]?crossing:0)|(a[5]?offsetLane:0)
-      seed=Math.imul(seed^a[2],16777619)
-      for(let j=0;j<=4;j++)keys.add(bin(a[0]+(b[0]-a[0])*j/4,a[1]+(b[1]-a[1])*j/4))
-    }
-    const span={start,end,seed,hot}
-    for(const key of keys){
-      const group=cells.get(key)
-      if(group)group.push(span)
-      else cells.set(key,[span])
+  function append(loops:readonly LoopSource[]){
+    const size=loops.reduce((n,l)=>n+l.points.length,0)
+    const coords=new Float64Array(size*2),bits=new Uint8Array(size)
+    let end=0
+    for(const {points,hot} of loops){
+      const start=end,keys=new Set<number>()
+      let seed=2166136261
+      for(let i=0;i<points.length;i++){
+        const a=points[i],b=points[(i+1)%points.length]
+        coords[2*end]=a[0];coords[2*end+1]=a[1]
+        bits[end++]=(a[4]?crossing:0)|(a[5]?offsetLane:0)
+        seed=Math.imul(seed^a[2],16777619)
+        for(let j=0;j<=4;j++)keys.add(bin(a[0]+(b[0]-a[0])*j/4,a[1]+(b[1]-a[1])*j/4))
+      }
+      const span={coords,bits,start,end,seed,hot}
+      for(const key of keys){
+        const group=cells.get(key)
+        if(group)group.push(span)
+        else cells.set(key,[span])
+      }
     }
   }
-  function activate({start,end,seed,hot}:Span):Loop{
+  function activate({coords,bits,start,end,seed,hot}:Span):Loop{
     const xy=coords.subarray(2*start,2*end),flags=bits.subarray(start,end)
     const d=new Float64Array(flags.length+1)
     for(let i=0;i<flags.length;i++){
@@ -125,14 +127,19 @@ function indexLoops(loops:readonly LoopSource[]){
     }
     return active.values()
   }
-  return nearby
+  return {append,nearby}
 }
 
-export function createWalkers(bundle:{version:number;loops:readonly LoopSource[]},
+export interface WalkerBundle {version:number;loops:readonly LoopSource[]}
+export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIndex>,
   ground:Parameters<typeof createExchange>[2],routes:Parameters<typeof createExchange>[0],
   paths:{platforms:Parameters<typeof createExchange>[1]},layoutFor:(t:Tram)=>Layout=t=>t.stock==='x34'?x34:t.stock==='valmet'?valmet:x54){
-  if(bundle.version!==1)throw Error('Unsupported walkers bundle')
-  let nearby:ReturnType<typeof indexLoops>|undefined=indexLoops(bundle.loops)
+  const index='nearby' in bundle?bundle:pedestrianIndex()
+  if('loops' in bundle){
+    if(bundle.version!==1)throw Error('Unsupported walkers bundle')
+    index.append(bundle.loops)
+  }
+  let nearby:typeof index.nearby|undefined=index.nearby
   const exchange=createExchange(routes,paths.platforms,ground,rand)
   let previous=NaN,hadWalker=false,frame=0,last=new Map<number,Visible>()
   function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking}:Frame){

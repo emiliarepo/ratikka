@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readRC} from '../qa/ajot.mjs'
-import {walkerNetwork} from '../web/view/scene-data.js'
+import {decodeWalkers,walkerNetwork} from '../web/view/scene-data.js'
 import {Ground} from '../web/core/spatial.js'
 import {createWalkers} from '../web/walkers/index.js'
 
@@ -83,4 +83,29 @@ if(city)test('packed walker memory and pose digest',()=>{
   console.log({city,count,digest:hash.digest('hex'),heap:after.heapUsed-before.heapUsed,
     buffers:after.arrayBuffers-before.arrayBuffers})
   walkers.dispose()
+})
+
+test('streamed pedestrian batches preserve loop order and reject a malformed tail',async()=>{
+  const bundle={version:1,loops:Array.from({length:5000},(_,i)=>({
+    hot:i%2===0,points:[[i,0,i],[i,50,i+1],[i+10,50,i+2]]
+  }))}
+  const json=JSON.stringify(bundle)
+  assert.ok(walkerNetwork(bundle))
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'walk',tile:'fixture'})
+  const bytes=new TextEncoder().encode(json)
+  const gzip=await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()
+  for(const source of [bytes.buffer,gzip]){
+    const ordinary=createWalkers(bundle,ground,{},{platforms:[]})
+    const streamed=createWalkers(await decodeWalkers(source),ground,{},{platforms:[]})
+    for(const x of [0,2100,3050,4999,0]){
+      const frame={focus:{x,y:0,z:30},clock:28800}
+      const expected=ordinary.update(frame)
+      assert.ok(expected.length)
+      assert.deepEqual(streamed.update(frame),expected)
+    }
+    streamed.dispose()
+  }
+  await assert.rejects(decodeWalkers(bytes.slice(0,-1).buffer))
+  await assert.rejects(decodeWalkers(new TextEncoder().encode(json.slice(0,-2)+',{"points":[null]}]}').buffer))
 })
