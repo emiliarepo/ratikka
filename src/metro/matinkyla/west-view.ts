@@ -1,6 +1,7 @@
 import {CanvasTexture,Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point} from '../stations/frame.js'
+import {floorGuide,guideRibs} from '../stations/floor-guide.js'
 import {hallStrip,liftPair} from '../stations/wayfinding.js'
 import {stoneEdge} from './stone.js'
 import {westBanks,westEdge,westLevels,westLifts,westMouths,westWorld} from './west.js'
@@ -185,6 +186,18 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
     const dispose=cab.finish(car)
     return {dispose,move(y:number){car.position.y=Math.max(low,Math.min(high,y))}}
   }))
+  // Ribs lead from both doors to the banks and lifts, and on to the island.
+  const ribs=guideRibs([-.09,0,.09],.038,0x626563)
+  const guide=(y:number,...path:Plan[])=>floorGuide(batch,path.map(([u,v])=>[u,y,v]),ribs)
+  const upper=(westLifts[1][0].v+westLifts[1][1].v)/2,lower=(westLifts[0][0].v+westLifts[0][1].v)/2
+  guide(street,[111.8,23.94],[105.8,23.94])
+  guide(street,[109.47,15.6],[109.47,23.94])
+  guide(street,[109.47,upper],[106.3,upper])
+  guide(hall,[84.2,23.94],[64.7,24.19])
+  guide(hall,[101.5,upper],[82.9,upper],[82.9,23.96])
+  guide(hall,[67.9,24.15],[67.9,18.81],[39.05,10.91],[33.8,9.4],[33.04,7.9],[33.04,lower],[30.8,lower])
+  guide(turn,[37.9,24.19],[35,24.19],[35,-3.04],[29.1,-3.04])
+  guide(platform,[25.9,lower],[4,lower])
   const release=batch.finish(group)
   return {group,floors,moveLift(bank:0|1,index:0|1,y:number){cars[bank][index]?.move(y)},
     update(seconds:number){for(const b of banks)b.update(seconds)},

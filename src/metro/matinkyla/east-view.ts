@@ -2,6 +2,7 @@ import {CanvasTexture,Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtil
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {stoneEdge} from './stone.js'
+import {floorGuide,guideRibs} from '../stations/floor-guide.js'
 import type {HallFloor} from '../west/contact.js'
 import type {eastBanks,eastCars,eastDoors,underpass} from './east.js'
 
@@ -242,6 +243,19 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
     }
     return belt
   })
+  // One spine joins A, B, C, the banks and both lift stops.
+  const ribs=guideRibs([-.09,0,.09],.038,0x55585a)
+  const guide=(y:number,...line:[number,number][])=>floorGuide(batch,line.map(([u,v])=>[u,y,v]),ribs,.013)
+  const [A,B,C]=doors.map(d=>d.local(0,-.6))
+  guide(turn,[51.5,3],[53.2,3],[53.2,-2.4])
+  guide(hall,[53.2,-27.6],[53.2,-36.6],[48.4,-46],[46.6,-66.25],C)
+  guide(hall,[49.1,-2.45],[49.1,-36],[50.7,-41.5])
+  guide(hall,A,[39.3,-9.5],[39.3,-37.8],[49.6,-43.65])
+  guide(hall,[46.6,-66.25],[50.6,-66.5])
+  guide(hall,[55.1,-71.3],[48,-71.3],[46.6,-66.25])
+  guide(bridge,[63.1,-66.5],B)
+  guide(bridge,[59.9,-71.3],B)
+  floorGuide(batch,path.map(p=>[p.u,p.y,p.v]),ribs,.013)
   release.push(batch.finish(group))
   return {group,update(seconds:number){for(const b of belts)b.update(seconds)},
     dispose(){group.removeFromParent();for(const b of belts)b.dispose();for(const fn of release)fn()}}
