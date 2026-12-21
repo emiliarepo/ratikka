@@ -226,7 +226,8 @@ const head=vary+openingShader+`
       vec2 gap=(1.-smoothstep(vec2(.008),vec2(.008)+aa,joint))*min(vec2(1.),.02/aa);
       float sheet=mix(.93,1.08,hash(floor(along)+seed));
       float edge=1.-max(0.,dot(n,v));
-      glow=mix(skyMid,skyTop,.4)*(.03+.27*edge*edge*edge)*(1.-night*.8);
+      // Seen along its length the anodised sheet turns silver.
+      glow=mix(skyMid,skyTop,.4)*(.03+.62*edge*edge*edge)*(1.-night*.8);
       return wall*mix(1.,sheet,close)*(1.-.45*max(gap.x,gap.y));
     }
     if(mall&&cell.y>=2.){
@@ -493,7 +494,7 @@ const finish=`
 
 function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'helsinki-facade-7'
+  mat.customProgramCacheKey=()=> 'helsinki-facade-8'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
     shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`

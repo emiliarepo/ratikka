@@ -30,7 +30,7 @@ export function soukkaPlan(station:Station){
   // The glazed bays end at the hall returns. Glass deeper inside the shell is opaque.
   // The wider bronze skin follows the packed wall.
   const fronts={
-    A:{left:-7.9,right:5.4,glassLeft:-5,glassRight:3.4,canopy:1.55,top:5.07,header:4.11},
+    A:{left:-7.9,right:5.4,glassLeft:-5,glassRight:3.4,canopy:0,top:5.07,header:4.11},
     B:{left:-8,right:8,glassLeft:-1.35,glassRight:1.7,canopy:0,top:3.84,header:3.04},
     C:{left:-8.1,right:4.1,glassLeft:-6.05,glassRight:2.85,canopy:2.35,top:7,header:4.11},
   }
