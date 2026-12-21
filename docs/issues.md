@@ -4,21 +4,18 @@
 
 ### Finnoo street access and river crossing
 
-Player report, pending reproduction. An entrance foundation sits so high above the surrounding ground that the station cannot be entered. A nearby road stops at a river with no visible bridge. The riverbank forms large blocks instead of the smooth slopes seen elsewhere. The exact entrance and crossing are unknown.
+Player report. The client side is fixed on `main`; the public city still has the old ground. Recheck the entrance level, the river crossing and the blocky banks after the next bake.
 
 - Approach A, B and C from surrounding streets in the public build. Record the affected entrance, tile IDs and pavement-to-sill heights. Walk from the street to a platform and back without teleporting or starting inside the station.
 - Trace the road from both banks. Check the mapped crossing, rendered span and continuous travel surface. Inspect bank geometry up close and across tile boundaries after detail loads and on a return visit.
 - Repeat these checks beyond Tapiola–Itäkeskus, including both eastern branches. Other stations are at risk but unconfirmed. Compare the packed terrain with station overrides and runtime detail levels before choosing a shared fix.
 
-### Finnoo interior and shared passenger controls
+### Shared passenger controls
 
-Player report, pending reproduction. Previous journey checks missed visible defects and confusing prompts. Verify the whole route at walking height in the public build with ordinary controls.
-
-- Follow the floor guide beyond the platform in both directions. Check both edges for constant width and continuous joins around every turn. Preserve the centre stripe through the normal corridor beside the rock recess.
-- Recheck the entire lift hall against the HSL plan and photographs from multiple angles. Check the room footprint, curved walls, landing depths and door alignment together. The lift bank should follow a smooth arc. Compare views from both ends and the centre.
-- A wall appears to block the far side of the through lifts. Check each car from both landings. Enter, ride and walk out the opposite door without repositioning. Verify visible openings, door animation and collision agree.
-- At Finnoo C the bottom hint combines Finnoonsilta / Finnobron, step-out advice, V, M and bilingual transfer instructions. Show only the currently usable key and a short localized action such as **[E] Ride lift**. Clear it during travel and on leaving. Walking out needs no prompt. Keep destination and transfer signage in the station.
-- Exercise the same interaction across tram, Metro and commuter rail. Share action selection, key bindings, prompt rendering and dismissal. Test boarding, riding, alighting and transfers across modes, including remapped controls and transitions where no action applies.
+- A three-stop lift can take two rides to reach a floor.
+- Return trip has no gamepad button, so riding with a gamepad shows no prompt for it.
+- The trip planner still prints the Swedish name and stop code under each stop.
+- Finnoo’s lift hall, floor guide and through lifts were rebuilt in #533–#554. Walk them once more in the public build with ordinary controls.
 
 ### Other map and movement checks
 

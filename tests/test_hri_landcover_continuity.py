@@ -15,6 +15,7 @@ from compiler.path_gaps import classify_gap, repair, sections
 from compiler.space import paint, street_entries
 from sources.hri.fetch import (
     METADATA,
+    fetch_hsy_layer,
     normalize_hsy_collection,
     normalize_tpr_routes,
     write_normalized,
@@ -169,6 +170,57 @@ def test_hsy_off_route_and_negative_controls(tmp_path, monkeypatch):
     (hri_dir / 'maanpeite_avokallio_2024.geojson').write_text('{"tampered": true}')
     with pytest.raises(ValueError, match='HSY land-cover source changed'):
         list(landcover.hsy_features(hri_dir))
+
+
+def test_mapped_rock_shows_through_surveyed_forest_but_not_paving(tmp_path, monkeypatch):
+    rock = normalize_hsy_collection(
+        {'features': [{'id': 'cliff', 'properties': {}, 'geometry': mapping(_en_box(0, 0, 60, 30))}]},
+        'asuminen_ja_maankaytto:maanpeite_avokalliot_2024')
+    write_normalized(tmp_path / 'hri/landcover/maanpeite_avokalliot_2024.geojson', rock)
+    monkeypatch.setattr(landcover, 'GEODATA', tmp_path)
+    monkeypatch.setattr(landcover, 'relations', lambda: [])
+    empty = Layer([])
+    city = SimpleNamespace(
+        surfaces=Layer([
+            Feature('forest', sh.box(0, 0, 40, 40), dict(material=WOOD, priority=12)),
+            Feature('path', sh.box(0, 10, 40, 13), dict(material=PAVE, priority=7)),
+            Feature('road', sh.box(20, 0, 26, 40), dict(material=ROAD, priority=14)),
+        ]),
+        counts={}, tracks=Layer([Feature('tram', LineString([(35, 0), (35, 40)]), {})]),
+        platforms=empty, bridges=empty, crossings=empty, grass_beds=empty, trees=empty, nodes=empty, ways=empty,
+        buildings=Layer([Feature('house', sh.box(2, 18, 8, 24), {})]), land=SimpleNamespace(sea=empty))
+    transform = Affine.translation(0, 0) @ Affine.scale(1.0)
+    before = paint(street_entries(city), (40, 60), transform)
+    landcover.complete(city)
+    after = paint(street_entries(city), (40, 60), transform)
+
+    assert before[5, 5] == WOOD and after[5, 5] == ROCK
+    assert after[35, 5] == WOOD, 'forest outside the mapped rock stays forest'
+    assert after[5, 22] == ROAD
+    assert after[11, 5] == before[11, 5], 'a path keeps whatever covered it'
+    assert after[20, 5] == WOOD and after[5, 35] == WOOD, 'no rock under a house or on the tracks'
+    assert after[5, 50] == ROCK
+    exposed = [f for f in city.surfaces if f.id.endswith('/exposed')]
+    assert [f.get('priority') for f in exposed] == [12.1]
+
+
+def test_hsy_fetch_refuses_a_truncated_answer(tmp_path, monkeypatch):
+    answer = json.dumps({'features': [
+        {'id': f'r{i}', 'properties': {}, 'geometry': mapping(_en_box(i, 0, i + 1, 1))} for i in range(3)]}).encode()
+
+    class Response:
+        content = answer
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def raise_for_status(self): pass
+
+    monkeypatch.setattr('sources.hri.fetch.requests.get', lambda *a, **k: Response())
+    bounds = (ORIGIN[0], ORIGIN[1] - 1, ORIGIN[0] + 3, ORIGIN[1])
+    layer = 'asuminen_ja_maankaytto:maanpeite_avokalliot_2024'
+    with pytest.raises(ValueError, match='reached 3 features'):
+        fetch_hsy_layer(layer, bounds, tmp_path, max_features=3)
+    assert not list(tmp_path.iterdir())
+    assert fetch_hsy_layer(layer, bounds, tmp_path, max_features=4)['count'] == 3
 
 
 def _off_route_city(material=PAVE, origin=(0.0, 0.0), tpr_routes=None, slope=0.0):

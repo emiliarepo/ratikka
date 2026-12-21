@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {fitsWallSpan,layout,type Plane} from './layout.js'
-import {blankGable} from './typology.js'
+import {blankGable,frontScore,hallStorey} from './typology.js'
 import type {Extrusion,Finish} from './dress.js'
 import {clearance,frame,type Instance} from './place.js'
-import type {Building,Tile} from '../core/spatial.js'
+import {localSurface,type Building,type Tile} from '../core/spatial.js'
 
 type Block=Extrusion & Finish & Pick<Building,'rings'>
 
@@ -28,11 +28,67 @@ export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],p
     if(p.count<3||p.pitch<2.35||p.pitch>4.2||width<longest*.45||blankGable(b,width,longest))continue
     const middle=fitsWallSpan(b,p,cx,cz,(p.lo+p.hi)/2,.5,b.base+step*1.2,b.base+step*2)
     if(!middle)continue
+    if(b.seed%6===2)shopfront(b,p,tile,near,solids,panes,step)
     // The wall faces (-dz,dx), and z grows southwards.
     // Homes face the sun. Stairs and front doors take the shaded side.
     const outward=middle.dx
     if(Math.abs(outward)>.15?outward<0:middle.dz<0)stairs(b,p,tile,near,solids,panes,levels,step)
     else if(b.seed%5)balconies(b,p,tile,near,solids,panes,levels,step,seed)
+  }
+}
+
+// Roof edges, a sign band and canopies for shops, halls, schools and day care.
+export function decorateHall(b:Block,tile:Tile,near:boolean,solids:Instance[],pitched:boolean){
+  const large=b.type!=='pavilion'
+  const {planes,edges}=layout({...b,kind:'apartment',mesh:false},b.bay)
+  const cx=tile.x+96,cz=tile.z+96,edge=b.tint?.fascia??metal
+  let longest=0,front=-Infinity
+  for(const p of planes.values())longest=Math.max(longest,p.hi-p.lo)
+  for(const p of planes.values())if(p.hi-p.lo>longest*.55)front=Math.max(front,frontScore(b.seed,p.dx,p.dz))
+  const step=large?hallStorey(b.top-b.base).step:3.18
+  for(const p of planes.values()){
+    if(!pitched)coping(p,edges,cx,cz,solids,edge)
+    const width=p.hi-p.lo
+    if(b.type==='hall'||width<longest*.55||width<6||frontScore(b.seed,p.dx,p.dz)<=front-.03)continue
+    // A canopy over the glazing, or over the middle of a school front.
+    const y=b.base+step*(large?.63:.9),half=large?width/2-.3:Math.min(3.2,width/2-.3)
+    const wall=fitsWallSpan(b,p,cx,cz,(p.lo+p.hi)/2,half,y-.3,y+.3)
+    if(!wall)continue
+    const depth=large?1.6:2.2,{x,z,dx,dz,w}=wall
+    const grade=clearance(tile,b,x,z,dx,dz,w,depth,true)
+    if(!(grade<y-2.2))continue
+    const box=frame(solids,x,z,dx,dz)
+    box(0,y,depth/2,w,.22,depth,edge)
+    if(!large||near)for(let i=0,n=Math.max(1,Math.round(w/6));i<=n;i++){
+      const foot=Math.max(b.base-.6,grade-.4)
+      box((i/n-.5)*(w-.4),(foot+y)/2,depth-.15,.14,y-foot,.14,metal)
+    }
+    if(large&&wall.top>y+1.3)box(0,y+.62,.12,Math.min(w*.4,9),.85,.24,enamel[b.seed%7])
+  }
+}
+
+// One block in six on a paved front has shops on the ground floor.
+const paved=new Set([6,8,10,11,15,19,23,24])
+function shopfront(b:Block,p:Plane,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],step:number){
+  const cx=tile.x+96,cz=tile.z+96,tone=fronts[(b.seed>>>4)%7]
+  for(let i=0;i<p.count;i++){
+    const u=p.lo+(i+.5)*p.pitch,wall=fitsWallSpan(b,p,cx,cz,u,p.pitch*.49,b.base+.4,b.base+step)
+    if(!wall)continue
+    const {x,z,dx,dz,w}=wall
+    const surface=localSurface(tile,x-dz*2,z+dx*2)
+    if(!paved.has(surface.id)||Math.abs(surface.y-b.base)>.45)continue
+    const grade=clearance(tile,b,x,z,dx,dz,w,.9,true)
+    if(!(Math.abs(grade-b.base)<.6))continue
+    const low=Math.max(b.base,grade)+.32,high=b.base+step*.8
+    if(high-low<1.5)continue
+    const box=frame(solids,x,z,dx,dz)
+    box(0,(low+high)/2,.05,w-.22,high-low,.12,glass)
+    box(0,high+.24,.12,w+.01,.5,.24,i%3===1?enamel[(b.seed+i)%7]:tone)
+    if(near){
+      box(0,low-.16,.07,w+.01,.32,.16,concrete)
+      frame(panes,x,z,dx,dz)(0,(low+high)/2,.125,w-.26,high-low,1,new T.Color(2,0,.5))
+      if((b.seed>>>6)%3===0)box(0,high+.02,.62,w-.15,.07,1.1,tone)
+    }
   }
 }
 
