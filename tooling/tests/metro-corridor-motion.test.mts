@@ -1,4 +1,4 @@
-import {metroGuidance} from '../web/ui/guidance.js'
+import {metroPrompt} from '../web/ui/prompt.js'
 import {stockGeometry} from '../web/metro/stock.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
@@ -112,7 +112,7 @@ test('Every served platform accepts the train doors and a walk after Continue',{
       assert.deepEqual(resumed.rider,rear.rider)
       assert.equal(resumed.takeOver(),false)
       assert.equal(resumed.needsFrontCar,stock!=='M300')
-      assert.equal(metroGuidance(resumed).detail.includes('platform'),stock!=='M300')
+      assert.notEqual(metroPrompt(resumed,{served:false,departing:false})?.label,'Drive')
       assert.ok(resumed.alight())
       assert.ok(j.takeOver())
       j.advance(5,{})

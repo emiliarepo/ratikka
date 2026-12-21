@@ -100,12 +100,12 @@ with chromium() as c:
     shot=lambda name:pg.screenshot(path=a.shots/(name+".png"),timeout=27000)
     fetch=lambda k:pg.evaluate("k=>localStorage.getItem(k)",k)
     def lift(label,y):
-        action=pg.locator("#metro-actions button[data-do='station-lift']").filter(has_text=label)
+        action=pg.locator("#prompt").filter(has_text='lift')
         action.wait_for(state="visible")
         pg.wait_for_timeout(350)
         action.click()
         pg.locator("#world").focus()
-        pg.wait_for_function("y=>Math.abs(streetQA.snapshot().pose.y-y)<.003&&document.querySelector('[data-do=station-lift]')",arg=y)
+        pg.wait_for_function("y=>Math.abs(streetQA.snapshot().pose.y-y)<.003&&document.querySelector('#prompt:not([hidden])')",arg=y)
     def walk(paths):return route_walk(pg,paths,shot)
     cont=pg.get_by_role("button",name=re.compile(r"^Continue(?:\s|$)")).first
     try:

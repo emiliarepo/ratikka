@@ -10,6 +10,7 @@ export const facetHead=`
   #ifdef RC_FACETS
   attribute vec4 rockHeights,rockEast,rockSouth;
   attribute vec2 rockCell;
+  uniform float rcRockTier;
   #endif
 `
 export const facetVertex=`
@@ -41,7 +42,7 @@ export const facetVertex=`
     rcPattern=vec3(rockCell.x+f.x,dot(k,pick),rockCell.y+f.y);
     vec2 r=textureLod(rcRock,(rcPattern.xz-rcRockAt.xy+.5)/193.,0.).rg;
     float away=distance(cameraPosition,rcPattern);
-    float rise=smoothstep(.55,.9,r.x)*smoothstep(.90,.70,rockUp.y)*(1.-smoothstep(55.,85.,away));
+    float rise=smoothstep(.55,.9,r.x)*smoothstep(.90,.70,rockUp.y)*(1.-smoothstep(.65,1.,away/(rcRockTier>2.?150.:85.)));
     transformed=rcPattern+rockUp*(rise*rockRelief(rcPattern,r.y));
   }
   rcFace=rockUp;

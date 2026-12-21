@@ -30,7 +30,7 @@ declare module 'electron' {
   }
   export class BrowserWindow {
     constructor(options:{
-      parent?:BrowserWindow;width:number;height:number;show:boolean;backgroundColor:string
+      parent?:BrowserWindow;width:number;height:number;show:boolean;backgroundColor:string;icon:string
       webPreferences:{
         sandbox:boolean;contextIsolation:boolean;nodeIntegration:boolean;nodeIntegrationInWorker:boolean
         webSecurity:boolean;devTools:boolean;offscreen:boolean;backgroundThrottling:boolean
@@ -48,6 +48,7 @@ declare module 'electron' {
   export const app: {
     enableSandbox():void
     whenReady():Promise<void>
+    getVersion():string
     on(event:'window-all-closed', listener:()=>void):unknown
     on(event:'web-contents-created', listener:(_event:unknown,wc:WebContents)=>void):unknown
     quit():void

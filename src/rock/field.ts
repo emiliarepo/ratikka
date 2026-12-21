@@ -136,3 +136,9 @@ export function fitBedrock(tile:RockTile){
   }
   return rock
 }
+
+// The share of bare rock drawn at a point, for whatever grows on the ground.
+export function rockAt(tile:Pick<Tile,'x'|'z'|'bedrock'>,x:number,z:number){
+  const map=tile.bedrock?.map
+  return map?map[2*(Math.round(z-tile.z)*side+Math.round(x-tile.x))]/255:0
+}

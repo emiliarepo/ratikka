@@ -56,6 +56,7 @@ import {createBridges,section} from '../bridges/index.js'
 import {createSouth} from '../landmarks/south.js'
 import {createSkyline} from '../landmarks/skyline/index.js'
 import {createFlora} from '../flora/index.js'
+import {createBlades} from '../flora/blades.js'
 import {createYmpyra} from '../landmarks/ympyra/index.js'
 import {createZoo} from '../landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from './weather.js'
@@ -105,6 +106,7 @@ const LODS=[
   {radius:380,coarse:1350,high:64,mid:175},
   {radius:490,coarse:1850,high:92,mid:225}
 ]
+const ULTRA_LOD={radius:640,coarse:2600,high:165,mid:360}
 const MOBILE_LODS=[
   {radius:235,coarse:720,high:28,mid:115},
   {radius:310,coarse:1050,high:52,mid:155},
@@ -133,6 +135,7 @@ export class CityView {
   terrain:TerrainKit
   buildings:ReturnType<typeof buildingKit>
   flora:ReturnType<typeof createFlora>
+  blades:ReturnType<typeof createBlades>
   horizon:ReturnType<typeof makeHorizon>
   bridges:ReturnType<typeof createBridges>
   crossings:ReturnType<typeof otherBridges>
@@ -167,6 +170,7 @@ export class CityView {
   zoo?:ReturnType<typeof createZoo>
   mobile=false
   quality:Quality
+  ultra=false
   reader:TileReader
   active:Map<string,Active>
   pending:Map<string,Promise<void>>
@@ -358,6 +362,8 @@ export class CityView {
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
           (itisFragment?itisBallastTerrainFragment(x,z,size,this.itisBallastVisual):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment)
     this.layers.terrain.add(this.terrain.distant)
+    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
+    this.layers.terrain.add(this.blades.group)
     if(this.piers)this.layers.bridges.add(this.piers.group)
     for(const g of [
       this.bridges.group,this.crossings.root,this.pasila?.group,this.rata?.group,this.piers?.group,
@@ -430,7 +436,7 @@ export class CityView {
     })
     return {group:Object.assign(group,{userData:{dispose}}),dispose,get current(){return current}}
   }
-  private lod(){return (this.mobile?MOBILE_LODS:LODS)[this.quality]}
+  private lod(){return this.ultra?ULTRA_LOD:(this.mobile?MOBILE_LODS:LODS)[this.quality]}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
     this.origin={x,z}
     this.generation++
@@ -674,8 +680,9 @@ export class CityView {
     this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600
     if(this.halli.group.visible)this.halli.update(ctx)
     this.terrain.shared.rcHigh.value=this.quality===2&&!this.mobile
-    this.terrain.shared.rcRockTier.value=this.mobile?0:this.quality
+    this.terrain.shared.rcRockTier.value=this.mobile?0:this.ultra?3:this.quality
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
+    this.blades.update(camera,this.active,this.ultra,ctx.season)
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900
       if(this.zoo.group.visible)this.zoo.update(ctx)

@@ -51,6 +51,7 @@ test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS
     if(name==='electron')return electron
     if(name==='node:path')return path
     if(name==='node:fs/promises')return {readFile}
+    if(name==='./update.cjs')return {findUpdate:async()=>{throw Error('A test run must stay offline')}}
     if(name==='./assets.json')return {files,policy}
     throw Error('Unexpected mocked module '+name)
   }
@@ -63,7 +64,7 @@ test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS
   assert.ok(typeof start==='function')
   assert.ok(await start(true) instanceof Window)
   assert.equal(load,root+'index.html?qa')
-  assert.equal(JSON.stringify(options),JSON.stringify({width:1280,height:800,show:false,backgroundColor:'#102e32',
+  assert.equal(JSON.stringify(options),JSON.stringify({width:1280,height:800,show:false,backgroundColor:'#102e32',icon:'/offline-app/icon.png',
     webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInWorker:false,
       webSecurity:true,devTools:true,offscreen:true,backgroundThrottling:false}}))
   assert.ok(typeof requestHandler==='function')
@@ -78,6 +79,9 @@ test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS
     assert.ok(rejected instanceof Response)
     assert.equal(rejected.status,404)
   }
+  const update:unknown=await requestHandler({url:root+'update.json',method:'GET'})
+  assert.ok(update instanceof Response)
+  assert.equal(update.status,204)
   assert.ok(typeof permission==='function')
   assert.equal(permission({getURL:()=>root+'index.html?qa'},'pointerLock'),true)
   assert.equal(permission({getURL:()=>root+'index.html'},'fullscreen'),true)

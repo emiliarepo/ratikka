@@ -14,8 +14,8 @@ export function frame(app:ControlPlayer,now:number,dt:number){
   const desk=createDesk(app.stage,(command:DeskCommand)=>app.action(command))
   desk.sample(axes)
   input.release({pointerId:1})
-  const tip:string=input.mouse.tip(app.settings.touch)
-  return {tip,lift:axes.lift,turn:axes.turn,slow:axes.slow}
+  const key:string|undefined=input.keyFor('transfer')
+  return {key,lift:axes.lift,turn:axes.turn,slow:axes.slow}
 }
 
 export function pad(pads:readonly (Gamepad|null)[],mode:PadMode){

@@ -86,10 +86,15 @@ export const rockFragment=`
     float layer=dot(p,vec3(.31,.83,-.46))+warp.x*.35+broad.g*1.1;
     vec4 bands=textureGrad(grains,vec2(layer*4.1,broad.r*3.)/256.,vec2(dot(rcDx,vec3(.31,.83,-.46))*4.1/256.,0.),vec2(dot(rcDy,vec3(.31,.83,-.46))*4.1/256.,0.));
     tone*=.80+.40*bands.r*(1.-.4*red)+.22*(broad.a-.5);
-    float sag=2.4*(textureGrad(grains,(p.xz*.21+p.y*.13)/256.,rcDx.xz/999.,rcDy.xz/999.).r-.5);
-    vec3 q=rcJoints*(p+(vec3(textureGrad(grains,(p.xz*.7+p.y*.31)/256.,rcDx.xz/256.,rcDy.xz/256.).r,
-      textureGrad(grains,(p.zx*.6-p.y*.27+31.)/256.,rcDx.zx/256.,rcDy.zx/256.).r,
-      textureGrad(grains,(p.xz*.8+p.y*.4+77.)/256.,rcDx.xz/256.,rcDy.xz/256.).r)-.5+vec3(0.,sag,0.))*.7+warp*.09);
+    // Light has no relief to line up with, so it bends the joints with the
+    // noise it already read. Elsewhere this matches rockRelief.
+    vec3 bend=vec3(warp.x,warp.y+warp.z*2.,mid.a-.5);
+    if(rcRockTier>0.){
+      vec2 a=(p.xz*.7+p.y*.31)/256.,b=(p.zx*.6-p.y*.27+31.)/256.,c=(p.xz*.8+p.y*.4+77.)/256.,u=rcDx.xz/256.,v=rcDy.xz/256.;
+      bend=vec3(textureGrad(grains,a,u,v).r,textureGrad(grains,b,u.yx,v.yx).r,textureGrad(grains,c,u,v).r)-.5;
+      bend.y+=2.4*(textureGrad(grains,(p.xz*.21+p.y*.13)/256.,u*.3,v*.3).r-.5);
+    }
+    vec3 q=rcJoints*(p+bend*.7+warp*.09);
     vec3 axis=rcJoints*n,edge,cell;
     vec4 stone=rockBlocks(q,vec3(2.3,1.25,1.9),edge,cell);
     // Weathered rock keeps only some joints open.
@@ -123,12 +128,13 @@ export const rockFragment=`
     height-=.02*seam;
     // Rain draws dark streaks and rust down a face.
     float steep=smoothstep(.75,.35,n.y);
-    float streak=mix(textureGrad(grains,p.zy*vec2(1.9,.13)/256.,rcDx.zy/128.,rcDy.zy/128.),
+    float streak=fine.a*.25+mid.a*.45+.12;
+    if(rcRockTier>0.&&steep>.02)streak=mix(textureGrad(grains,p.zy*vec2(1.9,.13)/256.,rcDx.zy/128.,rcDy.zy/128.),
       textureGrad(grains,p.xy*vec2(1.9,.13)/256.,rcDx.xy/128.,rcDy.xy/128.),rcSides.z/(rcSides.x+rcSides.z+.001)).r;
     tone*=1.-steep*.42*smoothstep(.52,.78,streak);
     tone=mix(tone,tone*vec3(1.25,.86,.58),steep*cut*smoothstep(.60,.82,streak*.5+mid.a*.5)*.7);
     // Pale lichen in round spots, dark lichen in broad stains.
-    float lichen=cut>.9?0.:smoothstep(.60,.70,mid.a*.55+rockTri(3.7).b*.45)*(1.-.75*cut);
+    float lichen=cut>.9?0.:smoothstep(.60,.70,mid.a*.55+(rcRockTier>0.?rockTri(3.7).b:fine.b)*.45)*(1.-.75*cut);
     tone=mix(tone,vec3(.40,.41,.345)*(.8+.4*fine.g),lichen*.55);
     tone*=1.-.34*smoothstep(.55,.75,broad.b*.6+mid.g*.4)*(1.-.6*cut);
     tone*=1.-mix(.8,.62,cut)*seam;
@@ -145,7 +151,7 @@ export const rockFragment=`
   // Turf hangs on a bank until it is too steep to root, then earth shows.
   vec3 rockBank(vec3 turf,float near){
     vec3 n=normalize(rcFace);
-    vec4 broad=rockTri(.8),tuft=rockTri(4.6),blade=rockTri(23.);
+    vec4 broad=rockTri(.8),tuft=rockTri(4.6),blade=rcRockTier>0.?rockTri(23.):tuft.brga;
     float bare=smoothstep(.40,.62,(1.-n.y)*.62+(broad.r-.5)*.55+(tuft.g-.5)*.34);
     vec3 earth=vec3(.17,.118,.072)*(.62+.5*tuft.b+.34*blade.r);
     earth=mix(earth,vec3(.30,.275,.24)*(.7+.6*blade.b),smoothstep(.74,.8,tuft.a)*.8);
@@ -168,7 +174,7 @@ export const rockResolve=`
   rcDx=dFdx(rcPattern);rcDy=dFdy(rcPattern);
   float rockNy=normalize(rcFace).y,rockWeight=0.,rockCut=0.,rockCover=0.;
   bool rockSoft=id<5.5||id==9.||id==14.||id==15.;
-  bool steepPaving=!rockSoft&&id!=12.&&id!=13.&&id!=20.&&rockNy<.64;
+  bool steepPaving=!rockSoft&&id<30.&&id!=12.&&id!=13.&&id!=20.&&rockNy<.64;
   if(rcLoose>.5){rockWeight=1.;rockCut=.25;id=4.;}
   else if(rockSoft||steepPaving){
     vec2 r=texture2D(rcRock,(rcPattern.xz-rcRockAt.xy+.5)/193.).rg*rcRockAt.z;
@@ -196,7 +202,7 @@ export const rockPaint=`
       vec3 plain=rcNormal;
       // Solid rock needs no ragged edge.
       if(rockWeight>.985)rockCover=1.;
-      else rockCover=smoothstep(.40,.52,rockWeight+(rockTri(1.9).g-.5)*.62+(rockTri(9.).r-.5)*.34);
+      else rockCover=smoothstep(.40,.52,rockWeight+(rockTri(1.9).g-.5)*.62+(rcRockTier>0.?rockTri(9.).r-.5:0.)*.34);
       if(rockCover>.01){
         float mossy,rough;
         vec3 stone=rockStone(rockCut,rockWeight,rockNear,mossy,rough);

@@ -13,7 +13,6 @@ const seats=['seats','Choose a seat','K'] as const
 const take=['take','Take the controls','Q'] as const
 const bird=['bird','Bird mode','G'] as const
 const controls=['help','Controls'] as const
-const metroHelp=['metro-help','Controls'] as const
 const home=['home','Save and return to menu'] as const
 const metroHome=['home','Return to main menu'] as const
 
@@ -75,7 +74,7 @@ for(const mode of ['Scheduled Metro','separate Metro drive'])test(`${mode} pause
   MetroClient.prototype.pause.call(client)
   assert.deepEqual(effects,['save','page','focus'])
   assert(html.includes(planRide?'>Paused</h2>':'>Cab Practice paused</h2>'))
-  check(html,[resume,...(planRide?[ride]:[]),diagram,settings,metroHelp,metroHome],'labeled')
+  check(html,[resume,...(planRide?[ride]:[]),diagram,settings,controls,metroHome],'labeled')
 })
 test('unmounted Metro pause leaves the menu and saved journey untouched',()=>{
   const client={app:{save(){assert.fail('saved an unmounted journey')}},page(){assert.fail('painted an unmounted journey')}} as unknown as MetroClient

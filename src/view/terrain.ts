@@ -51,7 +51,9 @@ const head=`
     return min(D*G/(4.*nv*nl+.001),6.);
   }
   float grain(vec2 p){return texture2D(grains,p/256.).x;}
-  vec3 swatch(float id){return texture2D(rcTint,vec2((id+.5)/32.,.5)).rgb;}
+  // The compiler marks ponds and upper rivers with 255, outside the palette.
+  bool inlandWater(float id){return id>254.5;}
+  vec3 swatch(float id){return inlandWater(id)?vec3(.055,.098,.088):texture2D(rcTint,vec2((id+.5)/32.,.5)).rgb;}
   vec3 perimeter(){
     float variation=grain(worldPos.xz*.012)*.35+.82;
     vec3 base=mix(vec3(.167,.208,.126)*variation,vec3(.77,.8,.82),snow*.64);
@@ -304,6 +306,13 @@ ${rockPaint}  // Diffuse, warm/dark flecks and lower contrast at long range.
   float reflectivity=rain*(.16+moisture)*smoothstep(.28,.65,patina+speck*.24);
   albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);
   albedo*=1.-rain*.18;
+  bool pond=inlandWater(id);
+  if(pond){
+    // Still water: a dark body under broken sky colour. Ice carries snow.
+    float drift=grain(p*.31+vec2(t*.05,-t*.03));
+    albedo=mix(mix(base,skyMid*.30,.36)*(.90+.20*drift),vec3(.74,.79,.84)*(.9+.12*patina),snow*.85);
+    moisture=1.;
+  }
   // Saturated shoreline band and a narrow, wet granite edge.
   float wet=1.-smoothstep(.21,.89,worldPos.y);
   #ifndef RC_EDGES
@@ -316,7 +325,9 @@ ${rockPaint}  // Diffuse, warm/dark flecks and lower contrast at long range.
     bool slabM=id==6.||id==10.||id==12.||id==16.||id==19.;
     bool settM=id==11.||id==22.||id==13.||id==20.||id==17.;
     bool asphaltM=id==7.||id==8.||id==23.||id==24.;
-    if(rockCover>.5){
+    if(pond){
+      rcRough=mix(.14,.8,snow);rcSpec=1.;
+    }else if(rockCover>.5){
       rcRough=rcStone;rcSpec=.12;
     }else if(vegetation){
       rcRough=.95;rcSpec=0.;
@@ -334,7 +345,7 @@ ${rockPaint}  // Diffuse, warm/dark flecks and lower contrast at long range.
     }else{
       rcRough=.86;rcSpec=.06;
     }
-    if(!vegetation||rockCover>.5){
+    if((!vegetation||rockCover>.5)&&!pond){
       float puddle=rain*smoothstep(.26,.62,patina+speck*.22)*(1.-snow);
       float damp=max(puddle,wet*.85);
       rcRough=mix(rcRough,.09,damp);
@@ -363,7 +374,7 @@ const farFragment=`
   // Two exterior axes meet beyond both detail strips. Keep the corner.
   if(outside<${transition}.&&min(beyond.x,beyond.y)==0.&&texture2D(excluded,uv/extent).r>.5)discard;
   float id=floor(texture2D(rcLand,(uv/8.+.5)/vec2(textureSize(rcLand,0))).r*255.+.5);
-  vec3 base=id==255.?vec3(.09,.127,.10):swatch(id);
+  vec3 base=inlandWater(id)?vec3(.09,.127,.10):swatch(id);
   if(id<3.5||id==14.)base=mix(base,base*vec3(1.42,.90,.70),autumn);
   base=mix(base,vec3(.77,.8,.82),snow*.64);
   float macro=.88+grain(worldPos.xz*.018)*.24;
@@ -379,7 +390,7 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
   const edgeMap=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
   const art=!far&&tileOptics, rcTileOptics={value:false}
   if(art)mat.onBeforeRender=(_renderer,scene)=>{rcTileOptics.value=art.activeIn(scene)}
-  mat.customProgramCacheKey=()=>(far?'horizon-3':edgeMap?'city-ground-edges-4':'city-ground-6')+(rock?.facets?'facets':'')+cut+
+  mat.customProgramCacheKey=()=>(far?'horizon-4':edgeMap?'city-ground-edges-4':'city-ground-6')+(rock?.facets?'facets':'')+cut+
     (art?'\nrcTileOptics:'+art.fragment:'')
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared,{rcLand:{value:map},rcOrigin:{value:origin}})
@@ -441,6 +452,18 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
   return mat
 }
 
+/** How far detail steps can part along a tile edge. A deeper skirt hangs into rooms below. */
+export function skirtDrop(h:ArrayLike<number>,edge:number){
+  const at=(i:number)=>h[[i,192+i*193,i+192*193,i*193][edge]]
+  let worst=0
+  for(const step of [2,4])for(let i=0;i<=192;i++){
+    const a=i-i%step
+    if(i>a)worst=Math.max(worst,Math.abs(at(i)-T.MathUtils.lerp(at(a),at(a+step),(i-a)/step)))
+  }
+  // Either side of the edge may err by this much.
+  return worst*.02+.05
+}
+
 function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0,row=0,
   boundary?:readonly (number|null)[],coarseStep=8){
   const width=nx+1,height=nz+1
@@ -471,7 +494,7 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
   const cached=indices.get(key)
   const Index=count+extra>65535?Uint32Array:Uint16Array
   const faces=cached||new Index((nx*nz+extra/width*nx)*6)
-  let p=0
+  let p=0,skirtDepth=0
   if(!cached){
     for(let k=0;k<nz;k++){
       for(let i=0;i<nx;i++){
@@ -486,12 +509,13 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
     for(let e=0;e<4;e++){
       if(!edges[e])continue
       const start=count+skirt++*width
-      const reach=boundary?.[e]
+      const reach=boundary?.[e],drop=skirtDrop(h,e)
+      skirtDepth=Math.max(skirtDepth,drop)
       let prev=0
       for(let i=0;i<=nx;i++){
         const j=[i,nx+i*width,count-i-1,(nx-i)*width][e]
         const a=start+i
-        pos[3*a]=pos[3*j];pos[3*a+1]=pos[3*j+1]-5;pos[3*a+2]=pos[3*j+2]
+        pos[3*a]=pos[3*j];pos[3*a+1]=pos[3*j+1]-drop;pos[3*a+2]=pos[3*j+2]
         // Join the 1/2/4 m edge to the actual coarse profile. A downward
         // skirt alone leaves a slit when that profile is above the detail.
         if(reach!=null){
@@ -516,7 +540,6 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
   g.setAttribute('normal',new T.BufferAttribute(norm,3))
   g.setIndex(new T.BufferAttribute(faces,1))
   // We already visited every height. Avoid two more vertex scans per patch.
-  const skirtDepth=extra?5:0
   const centre=new T.Vector3(tile.x+(col+nx*.5)*step,(hi+lo)*.005-skirtDepth*.5,tile.z+(row+nz*.5)*step)
   g.boundingSphere=new T.Sphere(centre,Math.hypot(nx*step,nz*step,(hi-lo)*.01+skirtDepth)*.5+.001+(boundary?.includes(transition)?transition:0))
   return g
@@ -686,7 +709,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     const tier=shared.rcRockTier.value,own:unknown=material.userData.rock
     if(bed&&own&&nearStep<4&&(tier>0||bed.boulders.length)){
       const shell=surface(shared,tile,null,null,cuts,undefined,{...own as RockSkin,facets:true},material.userData.ground)
-      const mesh=facets(tile,bed,nearStep===1&&tier>0,tier>1?7:4,shell,field instanceof T.Mesh?field.geometry.boundingSphere:null)
+      const mesh=facets(tile,bed,nearStep===1&&tier>0,tier>2?10:tier>1?7:4,shell,field instanceof T.Mesh?field.geometry.boundingSphere:null)
       if(mesh){
         field.add(mesh)
         field.userData.rock=mesh
@@ -706,5 +729,6 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     maskData[i+k*maskW]=value?255:0
     mask.needsUpdate=true
   }
-  return {distant,create,mark,shared,cull}
+  const opening=(x:number,z:number)=>cut?.(x,z,SIZE)??''
+  return {distant,create,mark,shared,cull,opening}
 }

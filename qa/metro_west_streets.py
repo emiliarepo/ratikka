@@ -13,7 +13,7 @@ WALK = """async ([id,hz])=>{
   await app.start({mode:'walk',point:p,key,time})
   const w=game.walker,delta=()=>Math.hypot(w.x-x,w.z-z)
   const sign=stage.scene.getObjectByName(id)
-  const entry=document.querySelector('#enter-metro')
+  const entry=document.querySelector('#prompt')
   const station=subway.data.stations.find(s=>s.id===p.station)
   const atDoor=()=>!entry.hidden&&entry.textContent.includes(station.fi+' · '+p.label)
   const frames={}
