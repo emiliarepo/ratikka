@@ -5,12 +5,12 @@ import {SIZE,bytes,type Tile} from '../core/spatial.js'
 type HeightField=Pick<Tile,'x'|'z'|'h'>
 type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']}
 type Bounds={cells?:readonly string[]; bounds:readonly [number,number,number,number]}
-type Horizon={step:number; h:string; ground:string}
+type Horizon={step:number; h:string|Int16Array<ArrayBuffer>; ground:string|Uint8Array<ArrayBuffer>}
 type Uniforms=Record<string,T.IUniform<unknown>>
 type TerrainLevel=0|1|2
 type NearTileOptics=Readonly<{fragment:string;activeIn:(scene:T.Scene)=>boolean}>
 type TerrainMesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
-type Patch={sample:HeightField; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null}
+type Patch={submerged?:boolean; sample:HeightField|null; col:number; row:number; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null}
 
 // Material identities come from the compiler. These are colour swatches in sRGB,
 // not orthophotography. All procedural detail is in world metres across seams.
@@ -538,7 +538,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
   const maskW=(x1-x)/SIZE,maskH=(z1-z)/SIZE
   const maskData=new Uint8Array(maskW*maskH)
   const mask=arrayTexture(maskData,maskW,maskH)
-  const data={x,z,ground:bytes(horizon.ground),dim:nx+1,height:nz+1,factor:1}
+  const data={x,z,ground:typeof horizon.ground==='string'?bytes(horizon.ground):horizon.ground,dim:nx+1,height:nz+1,factor:1}
   // A single continuous mesh defeats frustum culling for the 8 km extent.
   // Partition it on identical grid corners, excluding entirely submerged slabs.
   const distant=new T.Group()
@@ -555,24 +555,29 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
   }
   distant.name='Maa • far'
   const stride=72,step=horizon.step,patches:Patch[]=[]
-  // Decode a strip at a time so patch storage never overlaps a second
-  // region-sized height grid. Three Int16 samples occupy eight base64
-  // characters. Include the shared bottom row and round up the final block.
+  const grid=typeof horizon.h==='string'?null:horizon.h
+  if(grid&&(grid.length!==(nx+1)*(nz+1)||data.ground.length!==grid.length))throw Error('Invalid horizon.rc dimensions')
+  function patchHeights(heights:Int16Array,col:number,row:number,dx:number,dz:number){
+    const h=new Int16Array((dx+1)*(dz+1))
+    for(let b=0;b<=dz;b++){
+      const i=col+(row+b)*(nx+1)
+      h.set(heights.subarray(i,i+dx+1),b*(dx+1))
+    }
+    return h
+  }
+  // Legacy packs decode a strip at a time. With a binary grid, copy only
+  // nearby patches and let their samples go once geometry has been built.
   for(let row=0;row<nz;row+=stride){
     const dz=Math.min(nz-row,stride)
     const start=row*(nx+1)/3*8,end=Math.ceil((row+dz+1)*(nx+1)/3)*8
-    const heights=bytes(horizon.h.slice(start,end),Int16Array)
+    const strip=typeof horizon.h==='string'?bytes(horizon.h.slice(start,end),Int16Array):null
     for(let col=0;col<nx;col+=stride){
       const dx=Math.min(nx-col,stride)
-      const h=new Int16Array((dx+1)*(dz+1))
-      for(let b=0;b<=dz;b++){
-        const i=col+b*(nx+1)
-        h.set(heights.subarray(i,i+dx+1),b*(dx+1))
-      }
-      if(!h.some(t=>t>=18))continue
-      const sample={x:x+col*step,z:z+row*step,h}
-      const origin:[number,number]=[sample.x+dx*step*.5,sample.z+dz*step*.5]
-      patches.push({sample,origin,dx,dz,mesh:null})
+      const h=strip?patchHeights(strip,col,0,dx,dz):null
+      if(h&&!h.some(t=>t>=18))continue
+      const origin:[number,number]=[x+(col+dx*.5)*step,z+(row+dz*.5)*step]
+      const sample=h?{x:x+col*step,z:z+row*step,h}:null
+      patches.push({sample,origin,col,row,dx,dz,mesh:null})
     }
   }
   // The coarse grid spans omitted and inactive detail cells too. Only its
@@ -603,17 +608,24 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
   }
   // Keep the 16-bit heights for recovery and return trips. Expand only
   // nearby patches, with a margin on either side of the original cutoff.
-  function cull(x:number,z:number,radius:number){
+  function cull(cx:number,cz:number,radius:number){
     const limit=radius+410
     for(const patch of patches){
-      const {sample,origin,dx,dz}=patch
-      const d2=(origin[0]-x)**2+(origin[1]-z)**2
+      const {origin,col,row,dx,dz}=patch
+      const d2=(origin[0]-cx)**2+(origin[1]-cz)**2
       if(patch.mesh&&d2>(limit+192)**2){
         patch.mesh.removeFromParent()
         patch.mesh.geometry.dispose()
         patch.mesh=null
       }
-      if(!patch.mesh&&d2<(limit+48)**2){
+      if(!patch.mesh&&!patch.submerged&&d2<(limit+48)**2){
+        let sample=patch.sample
+        if(!sample&&grid){
+          const h=patchHeights(grid,col,row,dx,dz)
+          if(!h.some(t=>t>=18)){patch.submerged=true;continue}
+          sample={x:x+col*step,z:z+row*step,h}
+        }
+        if(!sample)continue
         const mesh=patch.mesh=new T.Mesh(patchGeometry(sample,dx,dz),distantMaterial(sample,step*Math.max(dx,dz)))
         mesh.renderOrder=10
         mesh.userData.origin=origin

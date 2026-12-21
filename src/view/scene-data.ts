@@ -1,5 +1,6 @@
 // The downloaded packages are JSON. Check the subset the scene reads directly
 // and leave component-specific optional payloads to their component decoders.
+import {PackedHorizon,skylineRow} from './horizon.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 import {assertPaths,type Paths as RoutePaths,type Point} from '../core/route.js'
 import {groundMeta,levelPaths} from '../core/spatial.js'
@@ -21,7 +22,6 @@ type PedestrianNetwork=WalkerBundle
 type DeckRows=NonNullable<StagePaths['bridges'][number]['surface']>
 type Crossing=StagePaths['crossings'][number]
 type Platform=TrackPaths['platforms'][number]
-type Colour=NonNullable<Horizon['skyline'][string][number][9]>
 
 const fixed=(value:unknown,n:number)=>numbers(value)&&value.length===n
 const text=(value:unknown):value is string=>typeof value==='string'
@@ -30,17 +30,8 @@ function sceneMeta(value:unknown):value is Meta {
   return record(value)&&groundMeta(value)&&fixed(value.bounds,4)&&
     (value.extras===undefined||list(value.extras)&&value.extras.every(text))
 }
-function colour(value:unknown):value is Colour {
-  const tint=(v:unknown)=>v===null||finite(v)||text(v)
-  return list(value)&&value.length===4&&tint(value[0])&&finite(value[1])&&tint(value[2])&&finite(value[3])
-}
-function skylineRow(row:unknown):row is Horizon['skyline'][string][number] {
-  return list(row)&&finite(row[0])&&finite(row[1])&&text(row[2])&&numbers(row[3])&&text(row[4])&&
-    (row[5]===undefined||finite(row[5]))&&(row[6]==null||text(row[6]))&&(row[7]==null||finite(row[7]))&&
-    (row[8]==null||text(row[8]))&&(row[9]==null||colour(row[9]))&&(row[10]===undefined||typeof row[10]==='boolean')&&
-    (row[11]===undefined||!!row[8]&&list(row[11])&&row[11].every(numbers))
-}
 export function horizonData(value:unknown):value is Horizon {
+  if(value instanceof PackedHorizon)return true
   return record(value)&&finite(value.step)&&value.step>0&&text(value.h)&&text(value.ground)&&
     record(value.skyline)&&Object.values(value.skyline).every(rows=>list(rows)&&rows.every(skylineRow))&&
     (value.crowns===undefined||record(value.crowns)&&Object.values(value.crowns).every(text))
