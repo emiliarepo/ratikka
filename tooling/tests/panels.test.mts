@@ -248,3 +248,24 @@ test('station collision defers vertex reads but keeps the original static room',
   assert.equal(probe.contact([20,0,0],20,0),undefined)
   assert.equal(reads,first)
 })
+
+test('overlapping station builds and recycled batches keep their own vertices and lighting',()=>{
+  const group=new T.Group(),a=new Room(p=>p),b=new Room(p=>p)
+  const add=(room:Room,x:number,color:number)=>room.quad([x,0,0],[x,1,0],[x,1,1],[x,0,1],color)
+  for(let i=0;i<33;i++){
+    add(a,i,0xff0000)
+    add(b,100+i,0x0000ff)
+  }
+  a.finish(group)
+  for(let i=0;i<33;i++)add(a,200+i,0x00ff00)
+  b.finish(group)
+  a.finish(group)
+  for(const [index,channel] of [0,2,1].entries()){
+    const g=geometry(group.children[index])
+    assert.equal(g.index?.count,33*6)
+    for(let i=0;i<33*4;i++){
+      assert.equal(g.attributes.position.getX(i),index*100+Math.floor(i/4))
+      assert.equal(g.attributes.color.getComponent(i,channel),1)
+    }
+  }
+})
