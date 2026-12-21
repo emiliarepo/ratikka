@@ -1,4 +1,3 @@
-import type {Group} from 'three'
 import {finite,list,numbers,record} from '../core/rc.js'
 import {type Batch,type Point,xyz} from '../view/mesh.js'
 
@@ -60,7 +59,7 @@ function path(m:Batch,points:Point[],fence:boolean){
   }
 }
 
-export function depot(value:unknown,_root:Group,m:Batch){
+export function depot(value:unknown,register:(points:Point[],draw:(m:Batch)=>void)=>void){
   const shells=new Set<string>(),roofs=new Set<string>()
   if(value===undefined)return {shells,roofs}
   if(!record(value)||!list(value.halls)||!list(value.paths))throw new Error('Bad Ilmala scene')
@@ -68,25 +67,42 @@ export function depot(value:unknown,_root:Group,m:Batch){
     if(!record(h)||typeof h.id!=='string'||!finite(h.base)||!finite(h.top)||!list(h.vents)||!list(h.roof)||!list(h.walls))
       throw new Error('Bad Ilmala workshop')
     shells.add(h.id)
-    const colour=h.name==='Pendohalli'?0x9c5043:h.name==='Talli'?0xb8b6a9:0xc2cac8
-    for(const edge of h.walls){
-      wall(m,edge,h.base,h.top,colour)
-      if(numbers(edge)&&edge[4])roofs.add(h.id)
+    const {walls,vents,roof,base,top}=h
+    const points:Point[]=[]
+    for(const edge of walls){
+      if(!numbers(edge))throw new Error('Bad Ilmala wall')
+      points.push([edge[0],base,edge[1]],[edge[2],base,edge[3]])
+      if(edge[4])roofs.add(h.id)
     }
-    for(const vent of h.vents){
-      const [x,z,tx,tz]=row(vent,4),p={x,y:h.top,z,tx,tz}
-      m.axis(p,0,.36,0,2.1,.72,4.6,0x505c60)
-      m.axis(p,0,.79,0,2.35,.17,4.8,0xc0c6c3)
-      for(const u of [-1.4,1.4])m.axis(p,0,.94,u,1.2,.15,1.2,0x646d6e)
+    for(const face of roof){
+      const [x,z,b,d,e,f]=row(face,6)
+      points.push([x,top,z],[b,top,d],[e,top,f])
     }
-    for(const face of h.roof){
-      const [x,z,b,d,e,f]=row(face,6),y=h.top
-      m.quad([x,y,z],[b,y,d],[e,y,f],[e,y,f],0x71797b)
+    for(const vent of vents){
+      const [x,z]=row(vent,4)
+      points.push([x,top,z])
     }
+    register(points,m=>{
+      const colour=h.name==='Pendohalli'?0x9c5043:h.name==='Talli'?0xb8b6a9:0xc2cac8
+      for(const edge of walls){
+        wall(m,edge,base,top,colour)
+      }
+      for(const vent of vents){
+        const [x,z,tx,tz]=row(vent,4),p={x,y:top,z,tx,tz}
+        m.axis(p,0,.36,0,2.1,.72,4.6,0x505c60)
+        m.axis(p,0,.79,0,2.35,.17,4.8,0xc0c6c3)
+        for(const u of [-1.4,1.4])m.axis(p,0,.94,u,1.2,.15,1.2,0x646d6e)
+      }
+      for(const face of roof){
+        const [x,z,b,d,e,f]=row(face,6),y=top
+        m.quad([x,y,z],[b,y,d],[e,y,f],[e,y,f],0x71797b)
+      }
+    })
   }
   for(const p of value.paths){
     if(!record(p)||!list(p.points)||typeof p.fence!=='boolean')throw new Error('Bad Ilmala path')
-    path(m,p.points.map(point),p.fence)
+    const points=p.points.map(point),fence=p.fence
+    register(points,m=>path(m,points,fence))
   }
   return {shells,roofs}
 }

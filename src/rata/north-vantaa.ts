@@ -66,7 +66,7 @@ export function northIsland(island:Island,islands:Island[]){
 
 type Walker={x:number,y:number,z:number}
 export function northVantaa(ids:Set<string>,m:Batch,root:Group){
-  const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[],shells:string[]=[]
+  const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
   const banks:ReturnType<typeof createEscalator>[]=[],rides:((w:Walker,dt:number)=>void)[]=[]
   const cuts:Entrance[]=[]
   const benches:LinePose[]=[]
@@ -87,7 +87,6 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
   for(const station of stations){
     if(!station.ids.some(id=>ids.has(id)))continue
     const {name,sv,entries}=station
-    shells.push(...station.shells.map(id=>'bw'+id))
     if(name==='Kivistö'){
       for(const s of [-26,-56,46,74])seats(entries[1],s)
     }
@@ -239,7 +238,7 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
   }
   const glazing=paint({transparent:true,opacity:.32,depthWrite:false})
   glass.add(root,glazing,'Asemien lasiseinät')
-  return {lifts,shells,
+  return {lifts,
     blocked(x:number,z:number){
       return benches.some(p=>Math.abs((x-p.x)*p.tx+(z-p.z)*p.tz)<1.53&&Math.abs((z-p.z)*p.tx-(x-p.x)*p.tz)<.75)
     },

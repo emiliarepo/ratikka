@@ -142,16 +142,7 @@ function hall(points:Point[],airport:boolean,root:Group,material:ReturnType<type
   return blocked
 }
 
-export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[]){
-  const access=airportAccess(root,structures),lining=paint()
-  lining.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 stationPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nstationPosition=position;')
-    shader.fragmentShader='varying vec3 stationPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-      '{vec3 worldPos=stationPosition;'+access.openings+'}')
-  }
-  const avi=hall(data.aviapolis,false,root,lining,data.tubes.slice(0,4))
-  const terminal=hall(data.airport,true,root,lining,data.tubes.slice(2))
+export function airportPortals(data:AirportTunnel){
   const portals=[data.tubes[0],data.tubes[1],data.tubes[4].slice().reverse(),data.tubes[5].slice().reverse()]
   const mouths=portals.map(p=>frames(p)[0])
   const cut=(east?:number,south?:number,size=0)=>{
@@ -163,7 +154,20 @@ export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[]){
         float s=dot(rel,axis),r=abs(dot(rel,vec2(-axis.y,axis.x)));
         if(s> -5.0 && s<30.0 && r<4.05 && worldPos.y<${(y+7.3).toFixed(3)})discard;}`
     }
-    return code+access.cut(east,south,size)
+    return code
   }
-  return {...access,cut,blocked:(x:number,z:number)=>avi(x,z)||terminal(x,z),dispose(){lining.dispose();access.dispose()}}
+  return cut
+}
+
+export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[],terminal:boolean){
+  const access=airportAccess(root,structures,terminal),lining=paint()
+  lining.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 stationPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nstationPosition=position;')
+    shader.fragmentShader='varying vec3 stationPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
+      '{vec3 worldPos=stationPosition;'+access.openings+'}')
+  }
+  const blocked=terminal?hall(data.airport,true,root,lining,data.tubes.slice(2)):
+    hall(data.aviapolis,false,root,lining,data.tubes.slice(0,4))
+  return {...access,blocked,dispose(){lining.dispose();access.dispose()}}
 }

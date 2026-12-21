@@ -30,8 +30,17 @@ export function northPlatform(ids:string[],points:Point[]){
   return {pose,holes,seams,colour:pose===pukin?0xb29991:0xb4afa4}
 }
 
+export function northMainRoofs(ids:Set<string>){
+  const roofs:string[]=[]
+  if(ids.has('w26504264'))roofs.push('b755109','b768947','bw1556186592')
+  if(ids.has('w34858640'))roofs.push('bw1556192003')
+  if(ids.has('w25701834'))roofs.push('bw1556192016')
+  if(ids.has('w479888077'))roofs.push('bw44707027','bw152258453','bw383482773')
+  return roofs
+}
+
 export function northMain(ids:Set<string>,m:Batch,root:Group){
-  const paths:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[],roofs:string[]=[]
+  const paths:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
   const cuts:{p:LinePose,r:number,s:number,w:number,l:number}[]=[]
   const barriers:((x:number,z:number)=>boolean)[]=[]
   function route(p:LinePose,id:string,width:number,steps:number,...line:Point[]){
@@ -107,7 +116,6 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
   }
   if(ids.has('w26504264')){
     const p=kapyla
-    roofs.push('b755109','b768947','bw1556186592')
     canopy(p,'Käpylä','Kottby',-10.7,-47,42,27.12,.0015,4.7,blue,['3'])
     canopy(p,'Käpylä','Kottby',6.55,-47,42,27.12,.0015,4.3,blue,['4'])
     route(p,'Panuntie',5,0,[-50,33.3,130],[-6,34.2,123],[14,34.2,120],[40,33.9,116])
@@ -136,7 +144,6 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
   }
   if(ids.has('w34858640')){
     const p=oulu
-    roofs.push('bw1556192003')
     cover(p,-.2,-90,-63,22.45,3.8,0x768684)
     canopy(p,'Oulunkylä','Åggelby',-.15,-49,60,22.34,-.0018,7.8,0x768684,['3','4'])
     route(p,'w30490642',3.65,0,[-.2,22.45,-58],[-.2,18.2,-115])
@@ -153,7 +160,6 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
   }
   if(ids.has('w25701834')){
     const p=pukin
-    roofs.push('bw1556192016')
     canopy(p,'Pukinmäki','Bocksbacka',.6,-92,93,15.9,.0055,5.25,0x82a69a,['3','4'])
     well(p,.8,2.64,-91.5,-82.8,8.1,15.46)
     well(p,1.2,2.73,6.1,25.2,7.5,16.04)
@@ -181,7 +187,6 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
   }
   if(ids.has('w479888077')){
     const p=malmi
-    roofs.push('bw44707027','bw152258453','bw383482773')
     route(p,'w25701122',2.8,49,[-.6,18.46,-60],[-.8,26,-73.3])
     route(p,'w34939391',5,0,[-.8,26,-73.3],[-.8,26,-134])
     route(p,'Kirkonkyläntie',4.5,0,[-37,25.5,-83.4],[-.8,26,-115],[22,25.5,-135])
@@ -263,5 +268,5 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     }
     return out
   }
-  return {surface,cut,lifts,roofs,barriers,hasCuts:cuts.length>0}
+  return {surface,cut,lifts,barriers,hasCuts:cuts.length>0}
 }
