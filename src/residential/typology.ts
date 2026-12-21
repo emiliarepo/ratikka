@@ -101,19 +101,20 @@ export function roofStands(type:BuildingType,b:Plain,cap:Frame,top:number,pitche
   const roll=chance(b.seed,12)
   if(pitched)return type==='house'&&roll<.8?
     [{u:(roll-.4)*.6*cap.length,v:35,length:roll<.4?95:65,width:65,low:top-90,high:top+75}]:[]
-  const floors=b.floors||Math.round((b.top-b.base)/3.18)
+  const floors=b.floors||3
   if(type!=='block'||floors<4||cap.square<.7||cap.width<800)return []
   const n=Math.min(4,Math.max(1,Math.round(cap.length/2400))),height=190+roll*80
   return Array.from({length:n},(_,i)=>({u:((i+.5)/n-.5)*cap.length,v:(chance(b.seed,13)-.5)*cap.width*.3,
     length:330+chance(b.seed,14)*230,width:300,low:top,high:top+height}))
 }
 
+// The skyline base includes the foundation, so heights cannot decide anything.
 export function classify(b:Plain,cap:Outline):BuildingType|undefined{
   if(!extruded.has(b.kind))return
   const area=cap.area/1e4,floors=b.floors||0,slender=cap.length/cap.width
   if(b.kind==='small'&&(area<60||!floors&&area<75))return 'outbuilding'
   if(floors>2)return 'block'
-  if(b.kind==='modern'&&!floors)return b.top-b.base>9?'block':undefined
+  if(b.kind==='modern'&&!floors&&area>500)return 'block'
   if(area<330)return 'house'
   if(slender>2.1&&cap.width<1700&&area<1100)return 'row'
   if(b.kind==='small')return 'pavilion'
@@ -138,7 +139,7 @@ export function resolveLook(b:Plain,cap:Outline,x:number,z:number,economy=false)
   if(type==='outbuilding')return {...common,kind:'small',postwar:false,floors:b.floors??null}
   if(type==='pavilion')return {...common,kind:'campus',postwar:false,floors:b.floors??null}
   if(tall)return {...common,kind:period>4?'modern':'apartment',postwar:period>1&&period<5,floors:b.floors??null}
-  const floors=b.floors||(b.top-b.base<5.4||shape&&shape.rise>150?1:2)
+  const floors=b.floors||(b.kind==='small'||shape&&shape.rise>150?1:2)
   return {...common,kind:'timber',postwar:false,floors,bay:type==='row'?3.3:3.7}
 }
 
