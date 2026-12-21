@@ -25,7 +25,7 @@ export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>voi
 }
 
 // Batch binds maps and reflections automatically. Standalone meshes need
-// bindArtwork. Maps composited into another canvas must still paint eagerly.
+// bindArtwork. Call paintPending before sampling a deferred map in another canvas or shader.
 export function batchArtwork(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
   if(typeof matchMedia!=='function')return paint(w,h,draw)
   const canvas=document.createElement('canvas'),map=stationTexture(canvas)
@@ -59,10 +59,10 @@ export function nameplate(fi:string,sv:string){
   if(typeof document!=='undefined')return paint(1024,96,c=>stationName(c,0,96,fi,sv))
 }
 
-export function terrazzo(){
+export function terrazzoPainter(){
   let seed=43
   const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const stone=paint(512,512,c=>{
+  function draw(c:CanvasRenderingContext2D){
     const pixels=c.createImageData(512,512)
     const luminance=new Float32Array(512*512).fill(192)
     for(let size=64;size>=1;size/=2){
@@ -77,8 +77,13 @@ export function terrazzo(){
       pixels.data[p+3]=255
     }
     c.putImageData(pixels,0,0)
-  })
-  return {stone,noise}
+  }
+  return {draw,noise}
+}
+
+export function terrazzo(){
+  const {draw,noise}=terrazzoPainter()
+  return {stone:paint(512,512,draw),noise}
 }
 
 export function finishes(){

@@ -4,7 +4,7 @@ import type {MetroData,MetroDirection} from '../data.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork} from '../stations/finishes.js'
 import {information,paving,underpassFinish} from './panels.js'
 import {kulosaariA as A} from './source-plan.js'
 
@@ -108,7 +108,7 @@ export function nativeUnderpass(g:Ground){
     return [x,h,z]
   }
   const group=new Group(),b=new Batch(world),tile=paving()
-  const mortar=typeof document==='undefined'?undefined:paint(512,512,underpassFinish)
+  const mortar=typeof document==='undefined'?undefined:batchArtwork(512,512,underpassFinish)
   const concrete=new Batch(world,mortar,undefined,([s,y,l])=>[s/2.5,(y+l*.53)/2.5])
   const asphalt=new Batch(world,mortar,undefined,([s,,l])=>[s/1.76,l/1.76])
   const stone=new Batch(world,tile,undefined,([s,,l])=>[s/2.4,l/2.4])
@@ -282,7 +282,7 @@ export function nativeUnderpass(g:Ground){
     b.box(40.61,sectionFloor(l)+.91,l,.472,.135,.469,0x202728)
     b.box(40.61,sectionFloor(l)+1.045,l,.589,.053,.573,trim)
   }
-  const map=typeof document==='undefined'?undefined:paint(1024,384,c=>information(c,0))
+  const map=typeof document==='undefined'?undefined:batchArtwork(1024,384,c=>information(c,0))
   const board=new Batch(world,map)
   b.box(42.17,fitted.floor+.866,2.891,2.161,.84,.114,steel)
   board.quad([43.21,fitted.floor+.905,2.825],[41.13,fitted.floor+.905,2.825],

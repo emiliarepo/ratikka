@@ -10,7 +10,7 @@ import {orientedLift} from '../access/lift-car.js'
 import {joinStationContact,type StreetThreshold} from '../access/street-portal.js'
 import type {StationContact} from '../access/walk-surface.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
-import {batchArtwork,paint,signPanels} from '../stations/finishes.js'
+import {batchArtwork,signPanels} from '../stations/finishes.js'
 import {ticketReader} from '../aalto/guide.js'
 import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
 import {glazedVestibule,islandOpenings,platformLifts as lower,streetLifts as upper,ticketHall} from './vestibule.js'
@@ -26,7 +26,7 @@ function frame(origin:Plan,axis:Plan,sign=1){
 }
 type Frame=ReturnType<typeof frame>
 function keilaGrille(){
-  return paint(512,512,c=>{
+  return batchArtwork(512,512,c=>{
     c.fillStyle='#696567';c.fillRect(0,0,512,512)
     for(let i=0;i<128;i++)for(let j=0;j<85;j++){
       const x=j*6+3*(i%2),y=i*4
