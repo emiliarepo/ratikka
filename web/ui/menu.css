@@ -11,7 +11,7 @@
 #update:hover,#update:focus-visible{background:var(--amber-a);color:#102e32}
 #menu-bar{position:absolute;right:calc(var(--edge) - 12px);top:max(var(--safe-t),4.8vh);display:flex;align-items:center;gap:4px}
 #foot{display:contents}
-#menu-bar .tool{color:var(--ivory);text-decoration:none;text-shadow:0 1px 6px #05242c99}
+#menu-bar .tool{min-height:44px;color:var(--ivory);text-decoration:none;text-shadow:0 1px 6px #05242c99}
 #menu-bar .tool.text{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;font-size:clamp(15px,1vw,19px);font-weight:620}
 #menu-bar .tool.text .icon{display:none}
 #menu-bar .tool:hover{background:#fcf9eb24}
