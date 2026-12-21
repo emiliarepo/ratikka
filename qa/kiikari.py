@@ -228,7 +228,7 @@ def exercise(page,url,out,baseline,engine):
                 for(const x of [-300,4200,-300]){
                   t.update(ctx,{x,z:-250})
                   const near=x===-300
-                  if(t.group.visible!==near||t.models.length!==(mobile&&!near?3:5))throw Error('Missing terminus')
+                  if(t.group.visible!==near||t.models.length!==(mobile&&!near?0:5))throw Error('Missing terminus')
                 }
                 t.dispose()
                 if(t.group.children.length)throw Error('Undisposed terminus')

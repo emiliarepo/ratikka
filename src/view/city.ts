@@ -324,6 +324,7 @@ export class CityView {
     }
     if(mobile){
       for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,
+        this.skyline.group,this.jokeri.group,this.aalto.group,this.neighbours.group,
         this.ring.group,this.halli.group,...this.square.map(s=>s.group)]){
         group?.traverse((obj:T.Object3D)=>{if(obj instanceof T.Mesh)packSurface(obj.geometry)})
       }
