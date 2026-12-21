@@ -88,6 +88,8 @@ export async function verifyMetroCompanion(files:MetroReleaseFiles,bytes:ArrayBu
 
 export type RegionalTerrain=NonNullable<Awaited<ReturnType<typeof cityFiles>>['regional']>
 export const regionalManifest='6b5df094c907f405d2bf5bf4c29225c9fbc599d4e13f5ab346c726d5a14ac780'
+// Exact inventories that passed the regional release checks. Keep the live one while a successor is staged.
+export const reviewedRegional:readonly string[]=['f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29']
 const supplements=['matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json']
 const archive=['release.json','city.json','metro.rc','metro-world.rc',...guards].map(name=>'trunk/'+name)
 
@@ -100,7 +102,7 @@ export async function cityFiles(revision:string,producer:string,load:(name:strin
     const legacy=await releasedMetroFiles(revision,producer,name=>name==='release.json'?Promise.resolve(bytes):load(name))
     return {legacy,regional:undefined}
   }
-  insist(revision==='f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29'&&
+  insist(reviewedRegional.includes(revision)&&
     producer==='d808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7'&&
     keySet(inventory,['format','files'])&&record(inventory.files)&&Object.values(inventory.files).every(sha),
     'Invalid regional inventory or trunk producer')
