@@ -2,12 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {InstancedMesh,Matrix4,Vector3} from 'three'
+import {Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import {Ground,cellKey,hydrate} from '../web/core/spatial.js'
 import {assertPaths,routesFrom} from '../web/core/route.js'
 import {createHetki} from '../web/hetki/index.js'
 import {street,jokeriStreet,onStage} from '../web/hetki/street.js'
-import {luxSites} from '../web/hetki/lux.js'
+import {luxSites,regionalLights} from '../web/hetki/lux.js'
+import {winterLights} from '../web/hetki/winter.js'
+import {batches} from '../web/life/kit.js'
 import {jouluikkuna} from '../web/landmarks/stocka/index.js'
 
 const url=(name:string)=>new URL('../web/city/'+name,import.meta.url)
@@ -201,4 +203,30 @@ test('Seeded return visits vary independently of frame count and hold through cl
   const visits=replay(15)
   assert.deepEqual(visits,replay(60))
   assert.ok(visits.includes(true)&&visits.includes(false))
+})
+
+test('regional light art waits for dusk and local ground, the spruce stays through daytime',t=>{
+  const group=new Group(),pool=batches(group),draw=winterLights(pool.part)
+  t.after(()=>pool.dispose())
+  const tree={x:4946.8,z:-11762.55,y:17.06}
+  function visit(eye:typeof tree,hour:number,blocked=false){
+    pool.reset()
+    const ground={surface:(x:number,z:number)=>({x,z,y:eye.y,kind:'meadow',tile:'test',blocked})}
+    const shown=draw(eye,ground,hour,3600*hour,()=>{})
+    pool.flush()
+    const count=group.children.reduce((sum,m)=>sum+(m instanceof InstancedMesh&&m.visible?m.count:0),0)
+    assert.equal(shown,count>0)
+    return count
+  }
+  for(const site of regionalLights){
+    assert.equal(visit(site,12),0)
+    assert.ok(visit(site,19)>=48)
+    assert.equal(visit(site,19,true),0)
+  }
+  const day=visit(tree,12)
+  assert.ok(day>100)
+  assert.ok(visit(tree,19)>day)
+  assert.equal(visit(tree,19,true),0)
+  assert.equal(visit({...tree,x:tree.x+250},19),0)
+  assert.equal(visit(tree,12),day)
 })
