@@ -6,12 +6,11 @@ type PauseRows=Readonly<{
   planRide:boolean
   choices?:Readonly<{seats:boolean;takeControls:boolean;bird:boolean}>
   map?:'diagram'
-  help?:'metro-help'
   home?:'plain'
 }>
 
 /** Shared action order, with the caller still owning its menu and navigation. */
-export function pauseNavigation({display,planRide,choices,map,help,home}:PauseRows){
+export function pauseNavigation({display,planRide,choices,map,home}:PauseRows){
   const row=(action:string,label:string,glyph:IconName,key='')=>display.kind==='labeled'
     ?button(action,label,glyph,'text')
     :`<button type="button" data-do="${action}">${icon(glyph)}<span>${label}</span>${key&&!display.touch?'<kbd>'+key+'</kbd>':''}</button>`
@@ -22,7 +21,7 @@ export function pauseNavigation({display,planRide,choices,map,help,home}:PauseRo
     (choices?.seats?row('seats','Choose a seat','ride','K'):'')+
     (choices?.takeControls?row('take','Take the controls','cabin','Q'):'')+
     (choices?.bird?row('bird','Bird mode','bird','G'):'')+
-    row(help??'help','Controls','key')+
+    row('help','Controls','key')+
     row('home',home==='plain'?'Return to main menu':'Save and return to menu','alight')+
     '</nav></div>'
 }

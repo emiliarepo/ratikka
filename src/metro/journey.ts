@@ -695,6 +695,8 @@ export class MetroJourney {
     if(this.physicallyBoardedDoor&&!this.mappedWalk||!this.service.throughService&&(this.physicallyBoardedDoor||this.service.tapiola))return false
     return true
   }
+  /** At the cab door and looking at it. Turning to the passenger door offers the platform. */
+  get facingControls(){return this.canTakeOver&&!!this.rider&&Math.cos(this.rider.bearing)>.7}
   takeOver(){
     if(!this.canTakeOver)return false
     this.rate=1

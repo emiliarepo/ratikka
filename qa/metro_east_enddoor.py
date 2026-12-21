@@ -143,7 +143,7 @@ def exercise(client,base,hz):
         assert found['door'] in [1,found['of']] and found['open']>.94 and found['dist']<=.12,found
         out=OUT/'metro-east-exact';out.mkdir(parents=True,exist_ok=True)
         p.screenshot(path=out/f'Itis-C-end-jamb-{hz}.png')
-        click(p,'#metro-actions [data-do=transfer]',touch)
+        click(p,'#prompt[data-do=transfer]',touch)
         ride=p.evaluate('()=>{const j=ratikka.metro.journey;return {mode:j.mode,trip:j.train?.run.id,stop:j.train?.stop,deck:j.direction}}')
         assert ride==dict(mode='ride',trip=found['trip'],stop=0,deck=1),ride
         assert not errors,errors

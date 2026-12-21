@@ -1,8 +1,10 @@
 # Journey signs and controls
 
-The upper left sign uses the line number, a location or distance and a single stop name. At a platform it switches to the actual stop and its code. The physical speedometer stays visible in the cab. The separate speed gauge follows the driver into external views. On touchscreens a small speed limit sign keeps the limit legible. The next-stop bar follows travelled distance.
+The world shows the trip: cab desks, saloon displays and platform signs. The screen repeats it only for outside cameras, where the upper left sign carries the line, distance and stop name and a gauge carries the speed. The scorecard appears at the end of a driven line.
 
-Open doors, close doors and return use the same space. The door interlock takes precedence over movement hints. Walking passengers get an arrow to an open door and a distance. Bird mode keeps the same edges and button sizes, with its own flight actions. The menu and loading posters are unchanged.
+One prompt offers one action, such as **E** Ride lift. `src/ui/prompt.ts` picks it for trams, Metro, commuter trains and walking, in this order: lift, board, wait, drive, sit, stand, doors, step out, continue. It names an action that works now and shows nothing otherwise. Add a mode by reporting what it can offer to `choose`. Do not draw a second hint.
+
+The key follows the player's keyboard layout. After gamepad input the prompt shows the pad button. On touchscreens the prompt is the button, while doors sit beside the pedals. At a stop the driver's prompt goes from Open doors to Step out, then to Close doors when they apply power.
 
 Run after building the client and city.
 
@@ -17,6 +19,6 @@ node --test tests/guidance.test.mjs
 .venv/bin/python qa/lento.py
 ```
 
-The layout test measures the actual DOM and every called stop from the loaded city. It exercises door opening, stepping out, a directed boarding button and boarding again. It checks a 320-pixel portrait and 320-pixel-high landscape layout through tablet widths. On the six-direction city both engines cleared 87 stop visits at six sizes. The full journey checks cover each direction in desktop, portrait and landscape layouts.
+The layout test measures the actual DOM and every called stop from the loaded city. It exercises door opening, stepping out and boarding again. It checks a 320-pixel portrait and 320-pixel-high landscape layout through tablet widths. On the six-direction city both engines cleared 87 stop visits at six sizes. The full journey checks cover each direction in desktop, portrait and landscape layouts.
 
 The phone checks run on Mac with emulated touch. They do not measure device memory, sustained thermal performance or physical button reach. Long names can wrap, with Finnish compound boundaries preferred when space is tight.

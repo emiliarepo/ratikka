@@ -35,16 +35,24 @@ function command(mode:PadMode,edge:number,swap:boolean){
   return ''
 }
 
+const names=['A','B','X','Y','LB','RB','LT','RT','View','Menu','L3','R3','↑','↓','←','→']
+/** The pad button that runs an action now, read from the same table as the input. */
+export function padButton(mode:PadMode,action:PadAction,swap:boolean){
+  return names.find((_,i)=>command(mode,1<<i,swap)===action)
+}
+
 export class Controller{
   axes=idle
   id=''
   context:PadMode|''=''
   held=0
+  active=false
   blocked=0
   direction=0
   repeatAt=0
   reset(){
     this.axes=idle
+    this.active=false
     this.context=''
     this.direction=0
   }
@@ -64,6 +72,7 @@ export class Controller{
     // throttle must neither propel a resumed tram nor disable the brake.
     const active=held|(left.x||left.y?1<<16:0)|(right.x||right.y?1<<17:0)|
       (lt?1<<18:0)|(rt?1<<19:0)
+    this.active=!!active
     this.blocked=fresh?active:this.blocked&active
     const edge=fresh?0:held&~this.held
     this.held=held

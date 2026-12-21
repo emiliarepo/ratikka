@@ -31,7 +31,7 @@ See [walking and follow camera](walking.md) for how the camera handles walls and
 
 ## Accessibility and comfort
 
-In **Settings → Controls**, adjust **Field of view**, **Look sensitivity** or **Invert vertical look**. The gamepad has separate speed and inversion settings. Turn on **High contrast instruments** or **Control hints** to make prompts easier to follow.
+In **Settings → Controls**, adjust **Field of view**, **Look sensitivity** or **Invert vertical look**. The gamepad has separate speed and inversion settings. Turn on **High contrast instruments** to make prompts easier to read.
 
 **Reduce camera motion** removes the walking bob and skips [passenger camera transitions](ikkuna.md). For bilingual stop names and street dialogue, enable **Show speech captions** in **Settings → Sound**. Captions appear only while speech plays. See [sound settings](sound.md) for volume and mute controls.
 

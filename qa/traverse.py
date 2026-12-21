@@ -145,7 +145,6 @@ def capture(browser, url, key, quality, views, first, last, out):
             const a = ratikka
             await a.start(options)
             a.game.paused = true
-            a.hintUntil = 0
             a.stage.lens.reset()
         }""", dict(mode='drive', key=key, s=position, view=view, time=63120))
         page.wait_for_function("""() => {
