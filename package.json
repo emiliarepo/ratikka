@@ -11,6 +11,7 @@
     "ignores:sync": "python3 qa/check_ignores.py --sync",
     "prepare": "npm run build && node scripts/vendor.mjs",
     "start": "node scripts/local.mjs",
+    "release": "npm run build && node scripts/release.mjs",
     "changelog": "npm run build && node scripts/changelog.mjs > CHANGELOG.md",
     "build": "tsc -p tsconfig.json && npm run types:browser && tsc -p tsconfig.tools.json && node scripts/browser-expressions.mjs",
     "typecheck": "tsc -p tsconfig.check.json && npm run types:browser && tsc -p tsconfig.tools.json --noEmit && tsc -p tsconfig.browser-tools.json --noEmit",
@@ -20,6 +21,7 @@
   "devDependencies": {
     "@types/node": "20.19.43",
     "@types/three": "0.187.0",
+    "resedit": "3.1.1",
     "typescript": "7.0.2"
   }
 }

@@ -34,7 +34,7 @@ type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
   appearance:Appearance
-  season:Season;weather:Weather;quality:number;resolution:number;shadows:boolean;reflections:boolean
+  season:Season;weather:Weather;quality:number;ultra:boolean;resolution:number;shadows:boolean;reflections:boolean
   optics:boolean;fps:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
   gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
   muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number
@@ -489,11 +489,12 @@ export class Pages{
         (this.g.mode==='ride'?'<p class="explain">Changing time moves you to the next service at the closest stop.</p>':'')+
         button('now','Match Helsinki time','clock','text quiet'):''),
       display:select('appearance','Interface theme',[['system','System'],['light','Light'],['dark','Dark']],s.appearance,'data-setting="appearance"')+
-        select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High']],s.quality,'data-setting="quality"')+
+        select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High'],[3,'Ultra']],s.ultra?3:s.quality,'data-setting="quality"')+
         slider('resolution','Render scale',55,125,5,Math.round(s.resolution*100))+
         toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Scene reflections',s.reflections)+
         toggle('optics','Sun shafts and contact shadows',s.optics)+
-        toggle('fps','Performance monitor',s.fps),
+        toggle('fps','Performance monitor',s.fps)+
+        '<p class="explain">Ultra needs a very fast graphics card.</p>',
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
         toggle('invert','Invert vertical look',s.invert)+toggle('touch','Touch controls',s.touch)+

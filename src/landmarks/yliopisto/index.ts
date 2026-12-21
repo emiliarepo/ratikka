@@ -5,7 +5,6 @@ import {D,rise,top,point} from '../../core/vuorikatu.js'
 export {replacedIds} from '../../core/vuorikatu.js'
 type Point = ReturnType<typeof point>
 type Ring = readonly (readonly [number,number])[]
-const clamp=(x: number,a: number,b: number)=>Math.max(a,Math.min(x,b))
 
 export function createYliopisto(openMetroA=false){
   const group=new T.Group(),pos: number[]=[],rgb: number[]=[],uv: number[]=[],lit: T.MeshBasicMaterial[]=[],textures: T.Texture[]=[],brickwork: number[]=[]

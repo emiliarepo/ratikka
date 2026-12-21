@@ -25,6 +25,14 @@ const station:Station={id:'2000107',fi:'Finnoo',sv:'Finno',entrances:[],platform
   [-12964.574,-35.7,1815.436],[-13046.9339,-35.7,1851.7243],
 ]}
 
+// C is laid out along its façade. Give its points in the platform frame.
+function atStreet({plan:{local},finnoonsilta:{silta}}:ReturnType<typeof createFinnooWest>){
+  return (u:number,v:number):[number,number]=>{
+    const [x,,z]=silta.world(u,0,v)
+    return [...local(x,z)] as [number,number]
+  }
+}
+
 function walker(scene:ReturnType<typeof createFinnooWest>,start:Point,step=.065){
   const {contact,plan:{world,local}}=scene
   const p={x:start[0],y:start[1],z:start[2],bearing:0,pitch:0}
@@ -314,9 +322,9 @@ for(const hz of [15,60])test('Finnoo plazas to halls and back at '+hz+' Hz',t=>{
   const streets=new StreetPortals(doors,new Set([station.id]),new Set(['15-0']))
   assert.equal(streets.components.length,1)
   for(const door of doors){
-    const {C,door:[u,v]}=scene.finnoonsilta
+    const {C,silta}=scene.finnoonsilta
     const upper=door.label==='A',y=door.label==='C'?C:upper?A:B
-    const path=door.label==='C'?[door.streetStart!,scene.plan.world(u,C,v+2)]:upper?[door.streetStart!,world(36,A,14.95),world(36,A,8.82),world(27,A,8.82)]:
+    const path=door.label==='C'?[door.streetStart!,silta.world(0,C,2)]:upper?[door.streetStart!,world(36,A,14.95),world(36,A,8.82),world(27,A,8.82)]:
       [door.streetStart!,world(0,B,-3.09),world(0,B,2)]
     const [x,,z]=path[0],p={x,y,z,bearing:.7,pitch:-.1}
     const surface=new StationWalkSurface(contact,{x:0,z:0})
@@ -358,7 +366,7 @@ for(const hz of [15,60])test('Finnoo plazas to halls and back at '+hz+' Hz',t=>{
     assert.equal(p.pitch,-.1)
   }
   for(const [x,y,z] of [world(42,A,10),world(34.25,A,11.94),world(5.4,B,-1.6),
-    world(52,A,15),world(0,B,-11)]){
+    world(52,A,15),world(0,B,-5.4)]){
     assert.equal(streets.surface(x,z,y),undefined)
     assert.equal(contact.floor([x,y,z],x,z),undefined)
   }
@@ -406,9 +414,10 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
   for(let i=0;i<4;i++){
     const scene=createFinnooWest(station,'light')
     t.after(scene.dispose)
-    const {plan:{world,low,head,cars,depth},finnoonsilta:{door,lobby,C,V,cars:street,rearPath,depth:carDepth},contact}=scene
+    const {plan:{world,low,head,cars,depth},finnoonsilta:{lobby:hub,C,V,cars:street,rearPath,depth:carDepth},contact}=scene
+    const place=atStreet(scene),door=place(0,0),lobby=place(...hub)
     const {offset}=street[i],common=cars[i%2]
-    const {at,p,walk}=walker(scene,world(door[0],C,door[1]-3),1.4/hz)
+    const {at,p,walk}=walker(scene,finnooWestPortals(scene,'15-0')[2].streetStart!,1.4/hz)
     function activate(label:RegExp,seconds:number,y:number){
       assert.match(contact.interaction!(at())?.label??'',label)
       assert.ok(contact.interaction!(at(),true)?.handled)
@@ -416,6 +425,7 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
       assert.equal(p.y,y)
     }
     walk(...door)
+    walk(...place(0,5.15))
     walk(...lobby)
     walk(...offset(carDepth+.6))
     const [x,z]=offset(1)
@@ -440,12 +450,12 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
     walk(...offset(-carDepth-.6))
     const path=rearPath(i)
     for(const point of [...path].reverse())walk(...point)
-    walk(62,95.5)
+    walk(66,94.1)
     // Cross from the centre stripe into the recessed dark paving and back.
-    walk(42.35,53.5)
-    walk(38.4,54.51)
-    walk(42.35,53.5)
-    walk(22.7,11.5)
+    walk(44.06,52.8)
+    walk(39.9,54.8)
+    walk(44.06,52.8)
+    walk(22.12,11.5)
     walk(22.7,common)
     walk(head+.6,common)
     activate(/Call lift/,8,V)
@@ -459,16 +469,17 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
     walk(head-depth,common)
     activate(/Ride lift/,8,V)
     walk(22.7,common)
-    walk(22.7,11.5)
-    walk(62,95.5)
+    walk(22.12,11.5)
+    walk(66,94.1)
     for(const point of path)walk(...point)
     walk(...offset(-carDepth-.6))
     walk(...offset(0))
     activate(/Ride lift/,38,C)
     walk(...offset(carDepth+.6))
     walk(...lobby)
+    walk(...place(0,5.15))
     walk(...door)
-    walk(door[0],door[1]-3)
+    walk(...place(0,-3))
   }
 })
 
@@ -476,38 +487,33 @@ for(const hz of [15,60])test('Finnoonsilta plaza and vestibule clear both ways a
   const scene=createFinnooWest(station,'light')
   t.after(scene.dispose)
   scene.group.updateMatrixWorld(true)
-  const {plan:{world},finnoonsilta:{door:[u,v],C,lobby,cars,depth},contact}=scene
+  const {plan:{world},finnoonsilta:{C,silta,lobby:hub,frontCars:cars,depth},contact}=scene
+  const place=atStreet(scene)
   const streets=new StreetPortals(finnooWestPortals(scene,'15-0'),new Set([station.id]),new Set(['15-0']))
   for(const s of [-1,1]){
-    const start=world(u+s*5,C,v-4)
+    const start=silta.world(s*5,C,-4)
     assert.equal(streets.surface(start[0],start[2],C)?.y,C)
     const {walk}=walker(scene,start,1.4/hz)
-    walk(u+s*1.35,v-4)
-    walk(u+s*1.35,v+2.7)
-    walk(u,v+3.45)
-    walk(...lobby)
-    walk(u,v+3.45)
-    walk(u+s*1.35,v+2.7)
-    walk(u+s*1.35,v-4)
-    walk(u+s*5,v-4)
-    for(const [w,d] of [[6,-4],[0,-6],[2.35,-1],[2.35,1],[2.1,2.2],[2.75,3.45]]){
-      const point=world(u+s*w,C,v+d)
+    const route:[number,number][]=[[s*1.35,-4],[s*1.35,2.7],[0,3.45],[0,5.15],hub]
+    for(const point of [...route,...[...route].reverse(),[s*5,-4] as [number,number]])walk(...place(...point))
+    for(const [w,d] of [[6.1,-4],[0,-6.1],[2.35,-1],[2.35,1],[2.1,2.2],[2.75,3.45]]){
+      const point=silta.world(w*s,C,d)
       assert.equal(contact.floor(point,point[0],point[2]),undefined)
       assert.equal(streets.surface(point[0],point[2],C),undefined)
     }
   }
-  function clear(x:number,z:number,a:number,b:number,width:number){
+  function clear([x,z]:[number,number],[a,b]:[number,number],width:number){
     const len=Math.hypot(a-x,b-z)
     for(const w of [-width,0,width])for(const h of [.12,1.6,2.2]){
       const dx=w*(b-z)/len,dz=w*(x-a)/len
-      const eye=new Vector3(...world(x+dx,C+h,z+dz))
-      const dir=new Vector3(...world(a+dx,C+h,b+dz)).sub(eye).normalize()
+      const eye=new Vector3(...silta.world(x+dx,C+h,z+dz))
+      const dir=new Vector3(...silta.world(a+dx,C+h,b+dz)).sub(eye).normalize()
       assert.equal(new Raycaster(eye,dir,0,len).intersectObject(scene.group).length,0)
     }
   }
-  clear(u,v-5,u,v+3.45,1.6)
-  clear(u,v+3.45,...lobby,.65)
-  for(const car of cars)clear(...lobby,...car.offset(depth+.6),.65)
+  clear([0,-5],[0,4.7],1.6)
+  clear([0,5.15],hub,.65)
+  for(const car of cars)clear(hub,car.offset(depth+.6),.65)
 })
 
 test('Finnoonsilta rear guide clears the walls, signs and shafts on both sides',t=>{
@@ -559,43 +565,46 @@ test('Finnoonsilta relief stays behind the walking edge and closes the bend at V
   t.after(scene.dispose)
   scene.group.updateMatrixWorld(true)
   const {world,high}=scene.plan
-  for(const offset of [-4,-1.5,-.9,0,.9,1.5,4]){
-    const p=world(62+offset,high,95.5)
+  for(const offset of [-2.9,-1.5,-.9,0,.9,1.5,2.9]){
+    const p=world(66+offset,high,94.1)
     const open=Math.abs(offset)<1
     assert.equal(scene.contact.floor(p,p[0],p[2]),open?high:undefined)
     for(const h of [.15,1.6,2.25]){
-      const eye=new Vector3(...world(62+offset,high+h,95))
-      const dir=new Vector3(...world(62+offset,high+h,96)).sub(eye).normalize()
+      const eye=new Vector3(...world(66+offset,high+h,93.6))
+      const dir=new Vector3(...world(66+offset,high+h,94.6)).sub(eye).normalize()
       assert.equal(new Raycaster(eye,dir,0,1).intersectObject(scene.group).length===0,open)
     }
   }
   // The added rock bay must not pull the centre stripe toward its wall.
   for(const t of [.25,.5,.75]){
-    const x=22.7+39.3*t,z=11.5+84*t
-    for(const offset of [-.6,0,.6]){
+    const x=22.12+43.88*t,z=11.5+82.6*t
+    for(const offset of [-.8,0,.8]){
       const ray=new Raycaster(new Vector3(...world(x+offset,high+1,z)),new Vector3(0,-1,0))
       const hit=ray.intersectObject(scene.group)[0]
-      assert.ok(Math.abs(hit.distance-(offset===0?.995:1))<.002)
+      assert.ok(Math.abs(hit.distance-(offset===0?.98:1))<.002)
     }
   }
-  for(const [x,z,u,v] of [[20,5.95,20,12],[17.8,13.02,56.8,97.02]]){
+  for(const [x,z,u,v] of [[20,5.95,20,12],[17.8,13.02,59,92.98]]){
     const len=Math.hypot(u-x,v-z)
-    const depths:number[]=[]
+    const depths:number[]=[],shoulder:number[]=[]
     for(let i=1;i<40;i++){
       const a=x+(u-x)*i/40,b=z+(v-z)*i/40
       for(const h of [.3,1.6,2.2,3.8]){
         const eye=new Vector3(...world(a+(v-z)/len,high+h,b-(u-x)/len))
         const dir=new Vector3(...world(a,high+h,b)).sub(eye).normalize()
-        const hit=new Raycaster(eye,dir,0,1.25).intersectObject(scene.group)[0]
+        const hit=new Raycaster(eye,dir,0,3).intersectObject(scene.group)[0]
         if(h>3){
-          assert.ok(hit&&hit.distance<1,'rock curves inward over the path')
+          assert.ok(hit)
+          shoulder.push(hit.distance)
           continue
         }
         assert.ok(hit&&hit.distance>=.998,'no opening or protrusion into path')
         depths.push(hit.distance)
       }
     }
-    assert.ok(Math.max(...depths)-Math.min(...depths)>.05)
+    const mean=(row:number[])=>row.reduce((a,b)=>a+b)/row.length
+    assert.ok(mean(depths)-mean(shoulder)>.3,'rock curves inward over the path')
+    assert.ok(Math.max(...depths)-Math.min(...depths)>.4)
   }
 })
 
@@ -699,15 +708,15 @@ test('Finnoo signs face arrivals and point back to the common bank from opposite
     const canvas=hit.object.material.map?.image
     assert.match(lettering.get(canvas)?.join(' ')??'',expected,from+' toward '+to)
   }
-  const {plan:{world,high:V},meritie:{hall,long,A,B,run},finnoonsilta:{door:[u,v],C}}=scene
+  const {plan:{world,high:V},meritie:{hall,long,A,B,run},finnoonsilta:{silta,C}}=scene
   read(world(22.7,V+1.6,-4),world(22.7,V+2.8,-7),/Meritie.*Sjövägen/)
   read(world(22.7,V+1.6,-11),world(22.7,V+2.8,-7.08),/→/)
   read(world(22.7,V+1.6,4),world(22.7,V+2.8,7),/Finnoonsilta.*Finnobron/)
   read(world(22.7,V+1.6,11),world(22.7,V+2.8,7.08),/←/)
-  read(world(62,V+1.6,92),world(62,V+2.8,95.5),/C .*Vaihda hissiä.*Byt hiss/)
-  read(world(62,V+1.6,98),world(62,V+2.8,95.58),/M .*Vaihda hissiä.*Byt hiss/)
-  read(world(u,C+1.6,v-5),world(u,C+2.8,v-2.18),/Finno C/)
-  read(world(u,C+1.6,v+7),world(u,C+2.8,v+4.08),/Ulos C/)
+  read(world(66,V+1.6,91),world(66,V+2.8,94.1),/C .*Vaihda hissiä.*Byt hiss/)
+  read(world(66,V+1.6,97),world(66,V+2.8,94.18),/M .*Vaihda hissiä.*Byt hiss/)
+  read(silta.world(0,C+1.6,-5),silta.world(0,C+2.8,-2.18),/Finno C/)
+  read(silta.world(0,C+1.6,7),silta.world(0,C+2.8,4.08),/Ulos C/)
   read(hall.world(33,A+1.6,8.82),hall.world(29.5,A+2.9,8.82),/Finno A/)
   read(hall.world(24,A+1.6,8.82),hall.world(29,A+2.9,8.82),/Ulos A/)
   read(hall.world(0,B+1.6,-4),hall.world(0,B+2.9,-.25),/Finno B/)
@@ -747,11 +756,12 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
     const north=route==='C',belts=route==='escalators'
     const car=direction*2+(hz===60?1:0)
     const common=direction?3.95:1.45,up=belts?-1.15:common,down=belts?-4.75:common
-    await t.test([hz+' Hz',direction?'west':'east',route].join(' '),t=>{
+    await t.test([hz+' Hz',direction?'west':'east',route].join(' '),async t=>{
       const ground=finnooGround(city)
       if(!city)ground.tiles.get('-69_9')!.h.fill(211)
       const room=finnooWestRoom([stop],'light',ground)
       t.after(room.dispose)
+      for(const [key,tile] of ground.tiles)ground.tiles.set(key,await room.fitTile!(tile))
       assert.deepEqual(room.points.map(p=>p.label),['A','B','C'])
       const journey=new MetroJourney(service,island.obstacles,undefined,new Map([[station.id,room.walk]]))
       const index=(d:number)=>service.routes[d].stations.indexOf(stop)
@@ -824,15 +834,16 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
       go(world(22.5,V,up))
       if(north){
         const {offset}=c.cars[car]
-        const path:[number,number][]=[[22.7,11.5],[62,95.5],...c.rearPath(car),offset(0)]
+        const path:[number,number][]=[[22.12,11.5],[66,94.1],...c.rearPath(car),offset(0)]
         for(const [a,b] of path)go(world(a,V,b))
         const C=room.points.find(p=>p.label==='C')!.y
         if(!city)assert.ok(Math.abs(C-2.11)<.00001)
         ride(C)
-        const lobby=[offset(0),offset(c.depth+.6),c.lobby,c.door]
+        const place=atStreet(model)
+        const lobby=[offset(0),offset(c.depth+.6),place(...c.lobby),place(0,5.15),place(0,0)]
         for(const [a,b] of lobby)go(world(a,C,b))
         go(c.path[1])
-        if(city)street([c.path[1],world(c.door[0],C,c.door[1]-18)])
+        if(city)street([c.path[1],c.silta.world(0,C,-10)])
         for(const [a,b] of lobby.reverse())go(world(a,C,b))
         ride(V)
         for(const [a,b] of path.reverse())go(world(a,V,b))
@@ -845,7 +856,7 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
         const middle=[long.world(70,B,lane),hall.world(-6,B,11),hall.world(0,B,5)]
         middle.forEach(go)
         go(hall.world(0,B,-3))
-        const path=[hall.world(0,B,-8),hall.world(-40.75,B,-8),hall.world(-40.75,B,-6)]
+        const path=[[0,-3],[-3,-3],[-9,-3],[-20,-7],[-42,-6]].map(([u,v])=>hall.world(u,B,v))
         if(city)street(path)
         go(hall.world(0,B,localUp))
         go(hall.world(belts?6.45:12.7,B,localUp))
@@ -896,7 +907,7 @@ test('Finnoo checks resident street grades, obstructions and neighbouring contac
   const portals=finnooWestPortals(model,'15-0')
   for(const fault of ['missing','high','low','mismatch','blocked','water','wall','path wall','clear']){
     const ground=finnooGround(),meritie=ground.tiles.get('-69_10')!,north=ground.tiles.get('-69_9')!
-    const [x,,z]=fault==='path wall'?model.meritie.hall.world(-21,0,-8):model.meritie.paths.B[1]
+    const [x,,z]=fault==='path wall'?model.finnoonsilta.path[1]:model.meritie.paths.B[1]
     if(fault==='missing')ground.tiles.delete(north.key)
     if(fault==='high')north.h.fill(310)
     if(fault==='low')meritie.h.fill(80)
@@ -906,7 +917,7 @@ test('Finnoo checks resident street grades, obstructions and neighbouring contac
       const i=Math.round(x-meritie.x)+193*Math.round(z-meritie.z)
       meritie.blocked[i>>3]|=1<<(i&7)
     }
-    if(fault.endsWith('wall'))meritie.walls=[['other',[[[x-1,z-1],[x+1,z-1],[x+1,z+1],[x-1,z+1]]]]]
+    if(fault.endsWith('wall'))(fault==='wall'?meritie:north).walls=[['other',[[[x-1,z-1],[x+1,z-1],[x+1,z+1],[x-1,z+1]]]]]
     const existing:NonNullable<Ground['passageSurface']>={
       surface:(x,z,y)=>x===0?{x,y,z,blocked:false,kind:'neighbour'}:undefined,
       canSave:p=>p.x!==0,
@@ -925,12 +936,18 @@ test('Finnoo checks resident street grades, obstructions and neighbouring contac
     assert.equal(room.points.length,clear?3:0,fault)
     assert.equal(copy.entrances.length,clear?3:0)
     if(clear){
-      const {hall}=model.meritie
-      const [a,,b]=hall.world(-21,0,-8),[c,,d]=hall.world(-21,0,-6)
-      const slope=ground.surface(a,b,2.8)
-      assert.equal(slope.kind,'metro-access')
-      assert.equal(ground.move({...slope},c-a,d-b),false)
-      assert.equal(ground.move({x:c,y:2.04,z:d},a-c,b-d),false)
+      const {hall,B}=model.meritie
+      const [a,,b]=hall.world(-5,B,-3),[c,,d]=hall.world(-5,B,.4),[e,,f]=hall.world(-9,B,-3)
+      const edge=ground.surface(a,b,B)
+      assert.equal(edge.kind,'metro-access')
+      assert.equal(ground.move({...edge},c-a,d-b),false)
+      // Unbanked ground leaves the plaza standing above the street.
+      assert.equal(ground.move({...edge},e-a,f-b),false)
+      for(const [key,tile] of ground.tiles)ground.tiles.set(key,await room.fitTile!(tile))
+      const pose={...edge}
+      assert.ok(ground.move(pose,e-a,f-b))
+      assert.ok(ground.move(pose,a-e,b-f))
+      assert.equal(pose.y,B)
     }
     assert.equal(suppressed.size,clear?3:1)
     for(const {threshold:{point:[a,b,c],outward}} of portals){

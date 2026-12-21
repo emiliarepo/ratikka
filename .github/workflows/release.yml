@@ -1,0 +1,112 @@
+name: Release
+
+# Merging a pull request that changes the version in package.json publishes that
+# version: a tag, release notes and unsigned desktop previews. Everything happens
+# in one run because a tag pushed with GITHUB_TOKEN cannot start another workflow.
+on:
+  push:
+    branches: [main, 'release/**']
+    paths: [package.json]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Read version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      publish: ${{ steps.read.outputs.publish }}
+      build: ${{ steps.read.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          version=$(jq -r .version package.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          publish=false
+          if [ "$EVENT" = push ] && git fetch --quiet --depth=1 origin "$BEFORE"; then
+            [ "$(git show "$BEFORE:package.json" | jq -r .version)" = "$version" ] || publish=true
+          fi
+          # A manual run builds the same downloads as workflow artifacts and publishes nothing.
+          [ "$publish" = true ] || [ "$EVENT" = workflow_dispatch ] && build=true || build=false
+          printf 'version=%s\npublish=%s\nbuild=%s\n' "$version" "$publish" "$build" | tee -a "$GITHUB_OUTPUT"
+
+  desktop:
+    name: Desktop previews
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    # Xcode 26 or newer compiles the Liquid Glass icon.
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build the client
+        run: |
+          npm ci
+          npm run typecheck
+          python3 scripts/package_site.py --no-city --out .local/site
+
+      - name: Reuse the pinned city
+        id: city
+        uses: actions/cache@v4
+        with:
+          path: .local/desktop/city
+          key: city-${{ hashFiles('deploy/city.sha256') }}
+
+      - name: Download the pinned city
+        if: steps.city.outputs.cache-hit != 'true'
+        run: python3 scripts/fetch_city.py .local/desktop/city
+
+      - name: Package macOS, Windows and Linux
+        run: python3 native/desktop/package.py --site .local/site/dist --city .local/desktop/city --out .local/out
+
+      - name: Start the packaged macOS app
+        run: |
+          ditto -x -k ".local/out/RATIKKA-$VERSION-macos-arm64.zip" .local/check
+          .local/check/RATIKKA.app/Contents/MacOS/RATIKKA --user-data-dir="$RUNNER_TEMP/profile" &
+          sleep 20
+          kill $!
+
+      - name: Keep the dry run downloads
+        if: needs.version.outputs.publish != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: RATIKKA-${{ needs.version.outputs.version }}-dry-run
+          path: .local/out/*.zip
+          compression-level: 0
+          retention-days: 3
+
+      - name: Publish the tag, notes and downloads
+        if: needs.version.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { node scripts/release.mjs --notes; echo; cat native/desktop/INSTALL.md; } > .local/notes.md
+          (cd .local/out && shasum -a 256 *.zip > SHA256SUMS.txt)
+          # gh uploads to a draft first, so a failed upload never shows a partial release.
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "RATIKKA $VERSION" --notes-file .local/notes.md .local/out/*

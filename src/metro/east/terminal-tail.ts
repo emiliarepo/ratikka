@@ -14,7 +14,6 @@ export interface EastLeadout {
   fullBodyHidden:boolean
   points:LeadPoint[]
 }
-export type EastLeadouts=Record<'M1'|'M2',EastLeadout>
 
 export function terminalLead(value:EastLeadout,direction:0|1,main:(s:number)=>M300Pose){
   if(value.gate!=='fitted-non-public-tunnel'||value.coverVerified!==true||value.fullBodyHidden!==true)

@@ -53,14 +53,14 @@ export async function start(test = false) {
   ses.webRequest.onBeforeRequest(({url}, done) => {
     done({cancel: !local(url) && !url.startsWith('blob:' + root) && !url.startsWith('data:')})
   })
-  const permit = (wc:WebContents|null, permission:string) => permission === 'pointerLock' && !!wc &&
+  const permit = (wc:WebContents|null, permission:string) => (permission === 'pointerLock' || permission === 'fullscreen') && !!wc &&
     [index, index + '?qa'].includes(wc.getURL())
   ses.setPermissionCheckHandler(permit)
   ses.setPermissionRequestHandler((wc, permission, done) => done(!!permit(wc, permission)))
 
   function create(parent?:BrowserWindow) {
     const win = new BrowserWindow({
-      parent, width:1280, height:800, show:!test, backgroundColor:'#102e32',
+      parent, width:1280, height:800, show:!test, backgroundColor:'#102e32', icon:path.join(__dirname, 'icon.png'),
       webPreferences:{
         sandbox:true, contextIsolation:true, nodeIntegration:false, nodeIntegrationInWorker:false,
         webSecurity:true, devTools:test, offscreen:test, backgroundThrottling:!test
@@ -83,7 +83,13 @@ export async function start(test = false) {
       return {action:'deny'}
     })
     wc.on('before-input-event', (event, key) => {
-      if (key.type !== 'keyDown' || !(key.control || key.meta)) return
+      if (key.type !== 'keyDown') return
+      if (!parent && !key.isAutoRepeat && (key.code === 'F11' || (key.control && key.meta && key.code === 'KeyF'))) {
+        event.preventDefault()
+        win.setFullScreen(!win.isFullScreen())
+        return
+      }
+      if (!(key.control || key.meta)) return
       if (key.code === 'KeyW' || (key.meta && key.code === 'KeyQ')) {
         event.preventDefault()
         if (key.code === 'KeyQ') app.quit()

@@ -1,8 +1,7 @@
-import {BackSide,type Object3D,type Scene} from 'three'
+import {BackSide,type Object3D} from 'three'
 import {Batch,paint,xyz,lerp3} from '../view/mesh.js'
 import {rail} from './rail.js'
 import {eastLine,type EastDirection} from './east.js'
-import {eastTrackOwnership} from '../metro/east/track-bounds.js'
 import {mix} from '../core/route.js'
 import {readMetro,type Section,type Pier,type Approach} from './data.js'
 
@@ -231,80 +230,13 @@ function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<t
     main.userData.dispose=()=>{cleanup();mat.dispose()}
   }
   const start=rows[0],end=rows[rows.length-1]
-  return {parts:Object.freeze([main,fine]),update(x:number,z:number){
+  return {update(x:number,z:number){
     const t=Math.max(0,Math.min(1,(x-start.x)/(end.x-start.x)))
     const d=Math.hypot(x-mix(start.x,end.x,t),z-mix(start.z,end.z,t))
     main.visible=d<2300
     main.castShadow=d<190
     fine.visible=d<435
   }}
-}
-
-const sornApproachOwners=new WeakMap<object,{directions:readonly EastDirection[];packedApproaches:unknown;
-  root:Object3D;parts:readonly Object3D[]}>()
-export function originalEastSornApproach(subject:object,directions:readonly EastDirection[],packedApproaches:unknown,
-  scene:Scene,root:Object3D,direction:0|1){
-  if(direction===0)return retainedSornApproach(subject,directions,packedApproaches,scene,root)
-}
-export function originalWestSornApproach(subject:object,directions:readonly EastDirection[],packedApproaches:unknown,
-  scene:Scene,root:Object3D,direction:0|1){
-  if(direction===1&&directions[1]?.id===1)
-    return retainedSornApproach(subject,directions,packedApproaches,scene,root)
-}
-// A direction still needs its own measured span. Both rail pairs
-// already live in this one approach batch under the original Crossings.
-function retainedSornApproach(subject:object,directions:readonly EastDirection[],packedApproaches:unknown,
-  scene:Scene,root:Object3D){
-  const ref=sornApproachOwners.get(subject)
-  if(!ref||root!==ref.root||directions!==ref.directions||packedApproaches!==ref.packedApproaches)return
-  let mounted=false
-  for(let p:Object3D|null=root;p;p=p.parent)if(p===scene){mounted=true;break}
-  if(!mounted||ref.parts.some(o=>o.parent!==root))return
-  const names=new Set(ref.parts.map(p=>p.name))
-  let duplicate=false
-  scene.traverse(p=>{if(names.has(p.name)&&!ref.parts.includes(p))duplicate=true})
-  if(!duplicate)return ref.parts
-}
-
-const westCutOwners=new WeakMap<object,{directions:readonly EastDirection[];packedApproaches:unknown;
-  root:Object3D;parts:readonly Object3D[];first:number;last:number}>()
-export function originalWestKulosaariCut(subject:object,directions:readonly EastDirection[],packedApproaches:unknown,
-  scene:Scene,root:Object3D,direction:0|1,s:number){
-  const ref=westCutOwners.get(subject)
-  if(!ref||root!==ref.root||directions!==ref.directions||packedApproaches!==ref.packedApproaches||
-     direction!==1||!Number.isFinite(s)||s<ref.first||s>=ref.last)return
-  let mounted=false
-  for(let p:Object3D|null=root;p;p=p.parent)if(p===scene){mounted=true;break}
-  if(!mounted||ref.parts.some(o=>o.parent!==root))return
-  const sameNames=new Set(ref.parts.map(p=>p.name))
-  let twins=0
-  scene.traverse(p=>{if(sameNames.has(p.name)&&!ref.parts.includes(p))twins++})
-  if(twins)return
-  return ref.parts
-}
-
-type RetainedKulosaariStructure=Readonly<{
-  directions:readonly EastDirection[];packedApproaches:unknown;root:Object3D
-  bridge:readonly Object3D[];cut:readonly Object3D[]
-}>
-const kulosaariBridgeOwners=new WeakMap<object,RetainedKulosaariStructure>()
-
-// These are the existing directional-pair batches under City's Crossings
-// and not another track renderer. The neighbor cut supplies a seam role
-// only here; its long route still has its own qualifications.
-export function originalKulosaariBridge(subject:object,directions:readonly EastDirection[],packedApproaches:unknown,
-  scene:Scene,root:Object3D){
-  const owner=kulosaariBridgeOwners.get(subject)
-  if(!owner||owner.root!==root||owner.directions!==directions||owner.packedApproaches!==packedApproaches)return
-  let mounted=false
-  for(let p:Object3D|null=root;p;p=p.parent)if(p===scene){mounted=true;break}
-  if(!mounted)return
-  const parts=[...owner.bridge,...owner.cut]
-  if(parts.some(p=>p.parent!==root))return
-  const names=new Set(parts.map(p=>p.name))
-  let duplicate=false
-  scene.traverse(p=>{if(names.has(p.name)&&!parts.includes(p))duplicate=true})
-  if(!duplicate)return owner
 }
 
 export function createMetrosilta(root:Object3D,data:unknown,daylight=false,directions?:readonly EastDirection[],kulosaariA=false){
@@ -318,16 +250,7 @@ export function createMetrosilta(root:Object3D,data:unknown,daylight=false,direc
   const eastern=east?.build(root,mat)
   if(eastern)spans.push(eastern.update)
   const mouth=approaches[0].rows[0]
-  const result={terrainCut:daylight?portalCut(mouth,east?.cut):undefined,update({x,z}:{x:number,z:number}){for(const update of spans)update(x,z)}}
-  if(daylight&&directions&&directions[0]?.id===0)
-    sornApproachOwners.set(result,{directions,packedApproaches:data,root,parts:original[0].parts})
-  const line=directions?.[1],join=line&&eastTrackOwnership(line)?.joining,last=line?.underpass?.[1]
-  if(eastern&&kulosaariA&&directions?.length===2&&directions[0].id===0&&line?.id===1)
-    kulosaariBridgeOwners.set(result,Object.freeze({root,directions,packedApproaches:data,
-      bridge:original[1].parts,cut:eastern.parts}))
-  if(eastern&&kulosaariA&&directions&&line?.id===1&&join===4699.41611&&last===5844.54628)
-    westCutOwners.set(result,{root,directions,packedApproaches:data,parts:eastern.parts,first:join,last})
-  return result
+  return {terrainCut:daylight?portalCut(mouth,east?.cut):undefined,update({x,z}:{x:number,z:number}){for(const update of spans)update(x,z)}}
 }
 
 // The ramp crosses both openings between grid vertices. Keep each

@@ -63,7 +63,7 @@ test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS
   assert.ok(typeof start==='function')
   assert.ok(await start(true) instanceof Window)
   assert.equal(load,root+'index.html?qa')
-  assert.equal(JSON.stringify(options),JSON.stringify({width:1280,height:800,show:false,backgroundColor:'#102e32',
+  assert.equal(JSON.stringify(options),JSON.stringify({width:1280,height:800,show:false,backgroundColor:'#102e32',icon:'/offline-app/icon.png',
     webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInWorker:false,
       webSecurity:true,devTools:true,offscreen:true,backgroundThrottling:false}}))
   assert.ok(typeof requestHandler==='function')
@@ -80,6 +80,7 @@ test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS
   }
   assert.ok(typeof permission==='function')
   assert.equal(permission({getURL:()=>root+'index.html?qa'},'pointerLock'),true)
+  assert.equal(permission({getURL:()=>root+'index.html'},'fullscreen'),true)
   assert.equal(permission(null,'pointerLock'),false)
   assert.equal(permission({getURL:()=>root+'data.html'},'pointerLock'),false)
   assert.equal(permission({getURL:()=>root+'index.html?qa'},'clipboard-read'),false)
@@ -91,7 +92,8 @@ test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS
 
 test('CommonJS launcher wires close before starting the shell',()=>{
   const flow:string[]=[]
-  const host={app:{on(event:string,_listener:unknown){flow.push(event)},exit(){throw Error('unexpected exit')}}}
+  const host={app:{on(event:string,_listener:unknown){flow.push(event)},exit(){throw Error('unexpected exit')},
+    commandLine:{appendSwitch(name:string){flow.push(name)}}}}
   function requireMock(name:string):unknown {
     if(name==='electron')return host
     if(name==='./shell.cjs'){
@@ -101,5 +103,5 @@ test('CommonJS launcher wires close before starting the shell',()=>{
     throw Error('Unexpected mocked module '+name)
   }
   runInNewContext(cjs('main'),{exports:{},require:requireMock,console})
-  assert.deepEqual(flow,['window-all-closed','load shell','start'])
+  assert.deepEqual(flow,['window-all-closed','force_high_performance_gpu','load shell','start'])
 })

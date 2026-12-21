@@ -24,7 +24,7 @@ import {valmetSections} from '../valmet/spec.js'
 import {x34Sections} from '../x34/spec.js'
 import {createExchange,x54,valmet,x34} from './exchange.js'
 import {bodySections} from '../core/duties.js'
-import {angle,clamp,mod} from '../core/route.js'
+import {mod} from '../core/route.js'
 
 function rand(n:number){
   n=Math.imul(n^(n>>>16),0x7feb352d)

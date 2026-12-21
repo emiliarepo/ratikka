@@ -8,6 +8,7 @@ declare module 'electron' {
     code: string
     control: boolean
     meta: boolean
+    isAutoRepeat: boolean
   }
   interface SentInput {
     type: 'keyDown'|'keyUp'
@@ -29,7 +30,7 @@ declare module 'electron' {
   }
   export class BrowserWindow {
     constructor(options:{
-      parent?:BrowserWindow;width:number;height:number;show:boolean;backgroundColor:string
+      parent?:BrowserWindow;width:number;height:number;show:boolean;backgroundColor:string;icon:string
       webPreferences:{
         sandbox:boolean;contextIsolation:boolean;nodeIntegration:boolean;nodeIntegrationInWorker:boolean
         webSecurity:boolean;devTools:boolean;offscreen:boolean;backgroundThrottling:boolean
@@ -40,6 +41,8 @@ declare module 'electron' {
     loadURL(url:string): Promise<void>
     close(): void
     isDestroyed(): boolean
+    isFullScreen(): boolean
+    setFullScreen(full:boolean): void
     destroy(): void
   }
   export const app: {
