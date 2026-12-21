@@ -92,6 +92,7 @@ jobs:
             tests/test_city_release_v2.py \
             tests/test_package_site.py \
             tests/test_audio_integrity.py \
+            tests/test_city_flicker.py \
             tests/test_city_quality_surfaces.py \
             tests/test_abutment_audit.py \
             tests/test_compiler_autofixes.py \

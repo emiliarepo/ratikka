@@ -133,3 +133,17 @@ for(const stock of ['M100','M200','M300'] as const)for(const detail of ['near','
     assert.equal(ends,stock==='M300'?2:4)
   })
 }
+
+for(const stock of ['M100','M200'] as const){
+  test(stock+' cab floor stays behind the lower nose on both ends',t=>{
+    const train=createMetroTrain({stock})
+    t.after(()=>train.dispose())
+    train.update(straight,0)
+    train.group.updateMatrixWorld()
+    const nose=stock==='M100'?43.85:44
+    for(const end of [-1,1])for(const lateral of [-.7,.7]){
+      const hits=ray(end*45,1.095,lateral,-end,0,1.4).intersectObject(train.group)
+      assert.equal(hits.filter(hit=>Math.abs(end*hit.point.x-nose)<.001).length,1)
+    }
+  })
+}
