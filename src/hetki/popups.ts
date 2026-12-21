@@ -10,7 +10,7 @@ export const lawns=[
   [3492,-1434],[-3954,-6600],[-552,-498],[624,-1170]
 ] as const
 const day=['kites','market','circus','pinwheels','chess','balloons'] as const
-const night=[{set:'house'},'cinema','lanterns','planets',{set:'breaks'},'jellyfish','tunnel',{set:'dub'}] as const
+const night=[{set:'helios'},'cinema','lanterns','planets',{set:'switchyard'},'jellyfish','tunnel',{set:'orchid'}] as const
 type Show=typeof day[number]|typeof night[number]
 type Act=Extract<Show,string>|'rave'
 export type Rave=Exclude<Show,string>&{x:number,y:number,z:number}

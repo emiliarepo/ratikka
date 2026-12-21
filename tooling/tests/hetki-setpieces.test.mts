@@ -219,5 +219,5 @@ test('all gatherings render on local meadows, clear on departure and reject bloc
       blocked=false
     }
   }
-  assert.deepEqual(sets,new Set(['house','breaks','dub']))
+  assert.deepEqual(sets,new Set(['helios','switchyard','orchid']))
 })

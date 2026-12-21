@@ -277,7 +277,8 @@ def assemble(destination, revision, include_city=True):
             if f.endswith('/test.js') or f.startswith(('web/audio/speech/', 'web/audio/tracks/')):
                 continue
             if ((Path(f).suffix not in {'.js','.css','.html','.txt','.ttf','.svg'}
-                and f != 'web/identity/ratikka-helsinki.png')
+                and f not in {'web/identity/ratikka-helsinki.png', 'web/audio/raves/helios.mp3',
+                              'web/audio/raves/switchyard.mp3', 'web/audio/raves/orchid.mp3'})
                 or f.startswith(('web/city/','web/vendor/'))):
                 raise ValueError('Review new source type '+f)
             data = git('show',commit+':'+f)

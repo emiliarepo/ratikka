@@ -8,14 +8,16 @@ with serve(ROOT) as url, chromium() as b:
  document.body.onclick=()=>window.started=s.start()}""")
  p.locator("body").click()
  print(p.evaluate("""async()=>{await started;await s.start();if(count!==1||live.state!=='running')throw Error('startup');
- s.update({view:'walk',rave:{set:'house',distance:5,pan:0}});
+ s.update({view:'walk',rave:{set:'helios',distance:5,pan:0}});
  await s.suspend(); if(live.state!=='suspended')throw Error('pause');
  await s.resume();if(live.state!=='running')throw Error('resume');await s.dispose();await s.dispose(); await s.start();return [count,live.state]}"""))
  for fps in [15,60]:
   print(fps,p.evaluate("""async fps=>{
  const rate=48000,duration=54;
  const c=new OfflineAudioContext(2,rate*duration,rate);
- let alive=0;
+ let alive=0,loads=0;
+ const decode=c.decodeAudioData.bind(c);
+ c.decodeAudioData=async data=>{const buffer=await decode(data);loads++;return buffer};
  for(const name of ['createOscillator','createBufferSource']){
  const orig=c[name].bind(c); c[name]=()=>{let n=orig();alive++;n.addEventListener('ended',()=>alive--);return n}}
  window.AudioContext=function(){return new Proxy(c,{get(t,k){if(k==='resume'||k==='close')return async()=>{};let v=t[k];return typeof v==='function'?v.bind(t):v}})};
@@ -25,9 +27,14 @@ with serve(ROOT) as url, chromium() as b:
  await pending;
  const t=i/fps, n=Math.floor(t);
  if(n>=34){
- const set=n<43?'house':n<46?'breaks':'dub';
+ const set=n<43?'helios':n<46?'switchyard':'orchid';
  const rave=n<52?{set,distance:n===48?110:5,pan:n<43?-1:1}:undefined;
  s.update({time:t,dt:1/fps,view:'walk',hour:22,distance:500,rave,muted:n===49,volume:n===50?0:1});
+ if(i%fps===0&&[34,43,46,51].includes(n)){
+   const expected=[34,43,46,51].indexOf(n)+1;
+   for(let j=0;j<500&&loads<expected;j++)await new Promise(r=>setTimeout(r,10));
+   if(loads!==expected)throw Error('Missing set '+set);
+ }
  }else s.update({time:t,dt:1/fps,speed:n>=20&&n<32?22*(1-Math.abs(t-26)/6):n===1||n===2||n===3?12:n===4?-12:n===5?9:n===6||n===7?12:0,
  traction:n>=20&&n<26?1:n===1?1:n===4?-1:0,brake:n>=26&&n<32?1:n===3?1:0,
  curvature:n===26?-.04:n===5?.04:0,bridge:n===5||n===26,view:n===26?'exterior':n===2||n===8?'saloon':n>=6&&n<=7?'exterior':n>=10&&n<=13?'walk':'cab',
@@ -53,19 +60,8 @@ with serve(ROOT) as url, chromium() as b:
  for(const x of samples.subarray((start+.25)*rate,(start+.95)*rate))sum+=x*x;
  return sum;
  }
- // House's second note is a fifth above A4. Measure it again two bars later.
- function fifth(step){
- const start=Math.round((34.025+step*15/124)*rate);
- let a=0,b=0;
- for(let i=0;i<.085*rate;i++){
- const phase=2*Math.PI*659.255*i/rate;
- a+=left[start+i]*Math.sin(phase);b+=left[start+i]*Math.cos(phase);
- }
- return Math.hypot(a,b);
- }
- const call=fifth(3),answer=fifth(35),rest=fifth(33);
  if(!(power(left,35)>10*power(right,35)&&power(right,44)>10*power(left,44)
    &&rms[47]>rms[48]+10&&rms[49]<-90&&rms[50]<-90&&rms[51]>rms[53]+10
-   &&call>answer&&answer>rest*3))throw Error(JSON.stringify({rms,call,answer,rest}));
- return {peak,rms,alive,base,call,answer,rest}
+   &&rms[35]>-20&&rms[44]>-20&&loads===4))throw Error(JSON.stringify({rms,loads}));
+ return {peak,rms,alive,base,loads}
  }""",fps))
