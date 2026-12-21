@@ -43,8 +43,10 @@
     <div class="brand">
       <h1><img class="mark" alt="RATIKKA" src="./identity/ratikka.svg"></h1>
       <p id="menu-title">Helsinki tram simulator</p>
-      <button id="changes" type="button" data-do="changes" aria-haspopup="dialog"><span id="release-version"></span>What’s new</button>
-      <a id="update" target="_blank" rel="noopener noreferrer" hidden></a>
+      <div class="edition">
+        <button id="changes" type="button" data-do="changes" aria-haspopup="dialog">What’s new in <span id="release-version"></span></button>
+        <a id="update" target="_blank" rel="noopener noreferrer" hidden></a>
+      </div>
     </div>
     <nav id="journeys" aria-label="Start a journey"></nav>
     <a id="tramdle" href="https://tramdle.emiliarepo.dev/" target="_blank" rel="noopener noreferrer" aria-label="Play Tramdle, Helsinki’s daily transit puzzle">

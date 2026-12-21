@@ -76,9 +76,7 @@ const choices:readonly (readonly [IconName,string])[]=[['drive','Drive'],['ride'
 interface TitlePlayer {
   hasMetro?:boolean
   saved:SessionSave|MetroSave|null
-  savedCabPractice:MetroSave|null
-  savedLegacyCab:MetroSave|null
-  describe(save:SessionSave|MetroSave,practice?:boolean):string
+  describe(save:SessionSave|MetroSave):string
   settings:{muted:boolean,reduced:boolean}
   stage:{game:{clock:number,paused:boolean},titleTime:number}
   motionPaused:boolean
@@ -89,25 +87,20 @@ export class Title{
   selected=0
   constructor(private readonly app:TitlePlayer){
     if(app.hasMetro)write('menu-title','Helsinki trams & metro')
-    write('release-version','v'+releases[0].version)
+    write('release-version',releases[0].version)
     requireNode('foot').innerHTML=button('settings','Settings','settings','text tool')+
       button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+
       button('mute','Mute audio','speaker')+(document.fullscreenEnabled?button('full','Full screen','full'):'')
   }
   show(){
     requireNode('menu').hidden=false
-    const {saved:local,savedCabPractice:cab,savedLegacyCab:old}=this.app
-    const resumes:Array<{key:string;name:string;glyph:IconName;detail:string}>= []
-    if(local)resumes.push({key:'continue',name:'Continue',glyph:'continue',detail:this.app.describe(local)})
-    if(cab)resumes.push({key:'continue-cab',name:'Continue Cab Practice',glyph:'metro',detail:this.app.describe(cab,true)})
-    if(old)resumes.push({key:'continue-legacy-cab',name:'Continue in Cab Practice',glyph:'drive',
-      detail:'Older Metro save · original kept'})
-    const actions=[...resumes,...choices.map(([key,name])=>({key,name,glyph:key,detail:''}))]
+    const saved=this.app.saved
+    const actions:Array<{key:string;name:string;glyph:IconName;detail:string}>=choices.map(([key,name])=>({key,name,glyph:key,detail:''}))
+    if(saved)actions.unshift({key:'continue',name:'Continue',glyph:'continue',detail:this.app.describe(saved)})
     requireNode('journeys').innerHTML=actions.map(({key,name,glyph,detail})=>{
       const sub=detail?'<small>'+detail.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</small>':''
       return `<button type="button" class="depart ${sub?'resume':''}" data-do="${key}">
-        <span class="line-icon">${icon(glyph)}</span><span>${name}${sub}</span>
-        <span class="marker">${icon('arrow')}</span></button>`
+        <span class="line-icon">${icon(glyph)}</span><span>${name}${sub}</span></button>`
     }).join('')
     this.buttons=Array.from(requireNode('journeys').querySelectorAll('button.depart')).filter(b=>b instanceof HTMLButtonElement)
     this.buttons.forEach((b,i)=>{
