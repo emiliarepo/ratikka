@@ -1,12 +1,8 @@
-import {lane} from '../lahijuna/interior.js'
-import {interiorPose as shortPose} from '../x34/interior.js'
-import {interiorPose as restaurantPose} from '../sparakoff/interior.js'
 import {Vector3, Quaternion, type PerspectiveCamera} from 'three'
 import {angle, mix, smooth} from '../core/route.js'
 import type {Session} from '../core/session.js'
 import type {Rider} from '../interior/index.js'
 import {occupied,type Door as Opening} from '../interior/layout.js'
-import {interiorPose} from '../valmet/interior.js'
 import {aisleCamera} from './fleet.js'
 import type {CameraCar} from './lens.js'
 
@@ -37,13 +33,12 @@ function project(camera:PerspectiveCamera,car:CameraCar,p:Eye,door?:Door){
 function seatEye(g:Session,yaw:number,pitch:number,touch:boolean):Eye{
   const s=g.interior.seats[g.seat],side=Math.sign(s.x)
   if(g.stock==='sparakoff'||g.stock==='x34'){
-    const pose=g.stock==='x34'?shortPose:restaurantPose
-    const p=pose(null,g.seat)!
+    const {pose}=g.interior,p=pose(null,g.seat)!
     const standing=pose({x:p.x,z:p.z,bearing:0,pitch:0})!
     return {x:p.x,z:p.z,drop:standing.y-p.y,bearing:-p.yaw-yaw,pitch:p.pitch+pitch}
   }
   const valmet=g.stock==='valmet'
-  const native=valmet?interiorPose(null,g.seat):null
+  const native=g.interior.pose(null,g.seat)
   const forward=s.facing===1?0:Math.PI
   // The sideways folding seats already face the opposite door.
   if(native&&'fold' in s&&s.fold)return {x:native.x,z:native.z,drop:.41,
@@ -93,11 +88,7 @@ function seatEye(g:Session,yaw:number,pitch:number,touch:boolean):Eye{
 function platformEye(g:Session,car:CameraCar,d:Door,world:Vector3,bearing:number,pitch:number):Eye{
   const p=car.sections[d.section].group.worldToLocal(world.clone())
   const rider={x:p.x,z:p.z+g.interior.centres[d.section],bearing:bearing+d.yaw,pitch}
-  const sill={...rider,z:laneAt(d)}
-  const height=g.stock==='sm5'?2.19:g.stock==='x34'?shortPose(sill)?.y:
-    g.stock==='sparakoff'?restaurantPose(rider)?.y:
-    g.stock==='valmet'?interiorPose(sill)?.y:1.98
-  return {...rider,drop:(height??p.y)-p.y}
+  return {...rider,drop:(g.interior.pose({...rider,z:laneAt(d)})?.y??p.y)-p.y}
 }
 
 // Travel to the aisle at head clearance before changing rows. Build once
@@ -222,7 +213,7 @@ export class Passenger{
       to={...g.rider,drop:0}
     }else to=seatEye(g,yaw,pitch,touch)
     if(changed&&from&&!reduced){
-      this.move=new Move(from,to,g.stock==='valmet'?.19:g.stock==='sm5'?lane:0,this.fov-fov,this.door,this.view==='walk')
+      this.move=new Move(from,to,g.interior.lane,this.fov-fov,this.door,this.view==='walk')
     }
     const p=this.move?.sample(to,dt)
     if(!p)this.move=this.door=undefined

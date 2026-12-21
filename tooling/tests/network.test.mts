@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route,angle,type Stop} from '../web/core/route.js'
 import {Levels,contains,type Platform} from '../web/core/spatial.js'
-import {portals} from '../web/interior/index.js'
+import {x54} from '../web/tram/interior.js'
 import {measurements} from '../qa/headways.mjs'
 import type {AuditCrossing} from '../qa/waychecks/paths.mjs'
 import {doorsAt,meshHit,pasilaMesh,requiredSpans,scan,stream,structures,surface} from '../qa/network.mjs'
@@ -15,7 +15,7 @@ function straight(){
 const dry=()=>({y:4.96,medium:4.96,far:4.96,wet:false})
 const empty=()=>({y:-Infinity,overhead:Infinity})
 const platforms:Platform[]=[{track:'other',side:1,width:2,start:10,end:50,points:Array.from({length:21},(_,i)=>[10+i*2,5,0,1,0])}]
-const world={angle,portals,levels:new Levels({bridges:[],platforms}),ground:dry,deck:empty,building:()=>null}
+const world={angle,portals:x54.portals,levels:new Levels({bridges:[],platforms}),ground:dry,deck:empty,building:()=>null}
 
 test('directed scan catches adjacent chainage, posture and running-height intrusions',()=>{
   const r=straight(),paths={bridges:[]}
@@ -35,7 +35,7 @@ test('portal reach uses physical side and height even on shared platforms',()=>{
   const r=straight()
   assert.equal(doorsAt(r,{...stop,side:-1},world).reachable,0)
   const levels=new Levels({bridges:[],platforms:[{...platforms[0],points:[[10,6,0,1,0],[50,6,0,1,0]]}]})
-  assert.equal(doorsAt(r,stop,{portals,levels}).reachable,0)
+  assert.equal(doorsAt(r,stop,{portals:x54.portals,levels}).reachable,0)
   const report=scan(r,{bridges:[]},{...world,levels})
   assert.equal(report.failures[0].name,'noLanding')
 })

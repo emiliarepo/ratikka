@@ -514,7 +514,8 @@ export class CityView {
   make(tile:Tile,level:Quality){
     const row=this.active.get(tile.key)
     const retained=row?.field.material
-    const field=this.terrain.create(tile,level,this.mobile,retained)
+    this.terrain.shared.rcRockTier.value=this.mobile?0:this.ultra?3:this.quality
+    const field=this.terrain.create(tile,level,retained)
     let ainoa=row?.ainoa
     let hidden=this.suppressed
     if(!row&&this.tapiolaRoom&&tile.buildings.some(b=>squareShells.has(b.id)||ainoaPodiumIds.has(b.id)||ainoaTowers.has(b.id))){
@@ -680,7 +681,6 @@ export class CityView {
     this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600
     if(this.halli.group.visible)this.halli.update(ctx)
     this.terrain.shared.rcHigh.value=this.quality===2&&!this.mobile
-    this.terrain.shared.rcRockTier.value=this.mobile?0:this.ultra?3:this.quality
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     this.blades.update(camera,this.active,this.ultra,ctx.season)
     if(this.zoo){

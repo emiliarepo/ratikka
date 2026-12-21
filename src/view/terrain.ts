@@ -446,7 +446,6 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
   }
   // The compiler maps live in custom uniforms, outside the standard
   // material texture slots. Also release them on a WebGL context reset.
-  mat.userData.ground=map
   if(!rock?.facets)mat.addEventListener('dispose',()=>{map.dispose();edgeMap?.dispose()})
   mat.userData.dispose=()=>mat.dispose()
   return mat
@@ -556,6 +555,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     ints.set([Math.round(c.r*255),Math.round(c.g*255),Math.round(c.b*255),255],i*4)
   })
   const shared={...weather.u,rcTint:{value:arrayTexture(ints,32,1,T.RGBAFormat)},autumn:{value:0},rcHigh:{value:false},rcRockTier:{value:1}}
+  const skins=new WeakMap<T.Material,RockSkin&{ground:T.DataTexture}>()
   // Tiles without rock share one empty texel.
   const noRock:RockSkin={map:{value:arrayTexture(new Uint8Array(2),1,1,T.RGFormat)},at:{value:new T.Vector3()}}
   // Don't bind the optional reflection as a material input for ordinary terrain.
@@ -661,31 +661,31 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     }
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'> & Partial<Pick<Tile,'bedrock'>>,level:TerrainLevel,mobile?:boolean,retained?:TerrainMesh['material'],tileOptics?:NearTileOptics){
+  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'> & Partial<Pick<Tile,'bedrock'>>,level:TerrainLevel,retained?:TerrainMesh['material'],tileOptics?:NearTileOptics){
     const opening=cut?.(tile.x,tile.z,SIZE)
     // A fragment-only finish on an existing shaft must not force a new
     // mesh LOD or alter any shared Ground heights around it.
     const bed=tile.bedrock
-    let skin=noRock
-    if(bed&&!retained){
-      const map=arrayTexture(bed.map,193,193,T.RGFormat)
-      map.minFilter=map.magFilter=T.LinearFilter
-      skin={map:{value:map},at:{value:new T.Vector3(tile.x,tile.z,1)}}
-    }
     const cuts=(opening??'')+(nearFragment?.(tile.x,tile.z,SIZE)??'')
-    const material=retained??surface(shared,tile,null,null,cuts,tileOptics,skin)
-    if(skin!==noRock){
-      material.userData.rock=skin
-      material.addEventListener('dispose',()=>skin.map.value.dispose())
+    let material=retained
+    if(!material){
+      const ground=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)
+      let skin=noRock
+      if(bed){
+        const map=arrayTexture(bed.map,193,193,T.RGFormat)
+        map.minFilter=map.magFilter=T.LinearFilter
+        skin={map:{value:map},at:{value:new T.Vector3(tile.x,tile.z,1)}}
+      }
+      material=surface(shared,tile,null,null,cuts,tileOptics,skin,ground)
+      if(bed){
+        skins.set(material,{...skin,ground})
+        material.addEventListener('dispose',()=>skin.map.value.dispose())
+      }
     }
     // Coarser triangles can cross the track beyond the retaining wall.
     if(opening||tile.fineTerrain)level=0
-    // Stream the 1 m grid in 96 m patches on desktop. Mobile also
-    // splits the 2 m grid to defer uploads. Omit the device flag for a
-    // whole tile in shader warmup and offline geometry checks.
     const nearStep=[1,2,4][level]
-    const parts=1
-    const span=SIZE/nearStep/parts
+    const span=SIZE/nearStep
     const i=tile.x/SIZE,k=tile.z/SIZE
     // Keep interior shorelines at the surveyed edge. Outside the survey
     // spread the height difference over a short strip rather than a cliff.
@@ -695,31 +695,21 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     }
     const boundary=[reach(tile.z===z,i,k-1),reach(tile.x+SIZE===x1,i+1,k),
       reach(tile.z+SIZE===z1,i,k+1),reach(tile.x===x,i-1,k)]
-    function patch(col:number,row:number){
-      const mesh=new T.Mesh(geometry(tile,nearStep,span,span,false,col,row,boundary,step),material)
-      mesh.receiveShadow=true
-      return mesh
-    }
-    const field=parts===1?patch(0,0):Object.assign(new T.Group(),{material})
-    if(field instanceof T.Group){
-      for(let j=0;j<parts;j++)for(let i=0;i<parts;i++)field.add(patch(i*span,j*span))
-    }
+    const field=new T.Mesh(geometry(tile,nearStep,span,span,false,0,0,boundary,step),material)
+    field.receiveShadow=true
     field.name='maa '+tile.key
     // Broken faces and boulders near the camera, in the ground's own finish.
-    const tier=shared.rcRockTier.value,own:unknown=material.userData.rock
-    if(bed&&own&&nearStep<4&&(tier>0||bed.boulders.length)){
-      const shell=surface(shared,tile,null,null,cuts,undefined,{...own as RockSkin,facets:true},material.userData.ground)
-      const mesh=facets(tile,bed,nearStep===1&&tier>0,tier>2?10:tier>1?7:4,shell,field instanceof T.Mesh?field.geometry.boundingSphere:null)
-      if(mesh){
-        field.add(mesh)
-        field.userData.rock=mesh
-      }else shell.dispose()
+    const tier=shared.rcRockTier.value,own=skins.get(material)
+    let relief:TerrainMesh|null=null
+    if(bed&&own&&level<2&&(tier>0||bed.boulders.length)){
+      const finish=surface(shared,tile,null,null,cuts,undefined,{...own,facets:true},own.ground)
+      relief=facets(tile,bed,level===0&&tier>0,[4,4,7,10][tier],finish,field.geometry.boundingSphere)
+      if(relief)field.add(relief)
+      else finish.dispose()
     }
     field.userData.dispose=(keepMaterial?:boolean)=>{
-      if(field instanceof T.Mesh)field.geometry.dispose()
-      else for(const child of field.children)if(child instanceof T.Mesh)child.geometry.dispose()
-      const rock:unknown=field.userData.rock
-      if(rock instanceof T.Mesh){rock.geometry.dispose();rock.material.dispose()}
+      field.geometry.dispose()
+      if(relief){relief.geometry.dispose();relief.material.dispose()}
       if(!keepMaterial)material.userData.dispose()
     }
     return field

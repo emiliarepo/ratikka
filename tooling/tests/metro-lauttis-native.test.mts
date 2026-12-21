@@ -191,7 +191,7 @@ test('actual High stage view rays identify the old tiled curtain, which is remov
   const {a,b}=createLauttasaariStreet('high',station,true,false,true)
   const old=createLauttasaariStreet('high',station,true)
   const terrain=terrainKit(raw('city.json'),raw('horizon.rc'),{u:{}} as Parameters<typeof terrainKit>[2],b.portal.terrainCut)
-  const meshes=['-19_5','-20_5','-19_6','-20_6'].map(k=>terrain.create(hydrate(raw('tiles/'+k+'.rc')),0,false))
+  const meshes=['-19_5','-20_5','-19_6','-20_6'].map(k=>terrain.create(hydrate(raw('tiles/'+k+'.rc')),0))
   const camera=new PerspectiveCamera(66,1280/820,.065,8000),ray=new Raycaster()
   // Frozen from the failing matched Metal capture. Local vertex coordinates
   // and pixel centres identify the artifact without relying on wall colors.
