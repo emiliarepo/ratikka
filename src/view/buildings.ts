@@ -9,6 +9,7 @@ import {windowLight} from './windows.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../core/rc.js'
 import {dress,neighbours,type Finish} from '../residential/dress.js'
+import {stationShells} from '../residential/stations.js'
 import type {PitchedRoof} from '../solid/pitched.js'
 import type {Sky} from './weather.js'
 
@@ -139,7 +140,7 @@ function tapiolaFinish(b:BuildingFinish & Pick<Building,'year'|'ratu'|'landmark'
 const tapuli:ReadonlySet<string>=new Set(['br1326897','bw37791445'])
 // Plain extrusions take their type from the packed use, size and neighbourhood.
 // Surveyed shells and buildings with their own finish keep it.
-export const ordinary=(b:{id:string})=>!hall(b.id)&&!tapiola.has(b.id)&&!tapuli.has(b.id)
+export const ordinary=(b:{id:string})=>!hall(b.id)&&!stationShells.has(b.id)&&!tapiola.has(b.id)&&!tapuli.has(b.id)
 
 function swatch(b:BuildingFinish & Finish){
   const own=hall(b.id)

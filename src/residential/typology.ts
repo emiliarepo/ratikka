@@ -47,7 +47,7 @@ const blocks:Readonly<Record<Period,Palette>>={
   5:{timber:[0xe4d6b6,0xe9e2d2,0xd7c6aa,0xd8b8a0,0xd3d6cf,0xebe6da],brick:[0xc29680,0xd2b095,0xddceb3,0xb48876],roof:[0x55595a,0x5d433d,0x4a5052]},
   6:{timber:[0xeceae4,0xdcdad3,0xb9bcbc,0xe3d7c0,0xc8b9a4,0x8d9294],brick:[0xb98a7a,0xdcd6ca,0x9c7f74,0xc9a48c,0xe5e2da,0x807772],roof:[0x474c4e,0x3d4143,0x5a5f60]},
 }
-// Bitumen felt on flat blocks.
+// Bitumen felt on flat blocks and pavilions.
 const felt=[0x55595a,0x626564,0x4b4f51,0x6b6c69]
 const shed:Palette={timber:[0x7f6a58,0x7b5349,0xc0b495,0xa9a89f,0x75706a,0xd6d0bf],brick:[0x805b50],roof:[0x4c5051,0x5d605f,0x5e4841]}
 
@@ -103,7 +103,7 @@ export function resolveLook(b:Plain,cap:Cap,x:number,z:number,economy=false):Loo
   // Sheds are small and numerous. Light and mobile leave their caps flat.
   const shape=economy&&type==='outbuilding'?undefined:roofShape(type,b,seed,cap,period)
   const tint:Tint={wall:pick(masonry?palette.brick:palette.timber,chance(seed,4)),
-    roof:pick(shape||!tall?palette.roof:felt,chance(seed,5)),fascia:chance(seed,6)<(period===6?.35:.72)?0xe4e1d8:0x4a4540}
+    roof:pick(shape||!tall&&type!=='pavilion'?palette.roof:felt,chance(seed,5)),fascia:chance(seed,6)<(period===6?.35:.72)?0xe4e1d8:0x4a4540}
   const facade=masonry?'brick':b.facade==='brick'?null:b.facade??null
   const common={type,facade,tint,shape}
   if(type==='outbuilding')return {...common,kind:'small',postwar:false,floors:b.floors??null}
