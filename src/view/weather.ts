@@ -347,7 +347,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     sunBright:scalar(),haze:scalar(),showMirror:scalar(),amber:scalar(),
     wallGrain:{value:new T.Vector2(.96,.086)},
     canopyLight:{value:v3(1.34,1.36,1.38)},
-    high:scalar(),lowSun:scalar(),air:scalar(),airTint:tint(),cover:scalar(),adaptation:scalar(),film:scalar()
+    high:scalar(),lowSun:scalar(),air:scalar(),airTint:tint(),cover:scalar(),adaptation:scalar(),film:scalar(),
+    around:{value:null as T.Texture|null},aroundDepth:{value:null as T.Texture|null},
+    aroundEye:{value:new T.Vector3()}
   }
   const skyUniforms={...u,banks:{value:cloudTexture()}}
 

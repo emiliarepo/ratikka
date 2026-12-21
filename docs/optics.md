@@ -125,6 +125,8 @@ Ultra keeps `settings.quality` at 2 and sets `settings.ultra`, so everything tha
 
 `src/flora/blades.ts` grows real grass within 46 m of the eye. Each 12 m cell scatters up to 120 tufts per square metre on the compiled ground. Tufts skip kerbs, the rails and the shafts cut in the terrain, and stay below the railheads on grass track. They take their colour from the swatches of the turf below them, bend in the wind and are gone in winter. Outer strands, contrast and density fade with distance so the lawn stays calm from a moving tram. At most two cells fill in a frame. `lawn-noon` and `lawn-low` in `qa/immersion.py` show it.
 
+`src/surroundings/index.ts` lets windows mirror the live street. It draws the scene along six axes from the eye, 768 pixels square and 420 m deep, into one texture with its depth. Each pane then follows its reflected ray through those views until it meets a wall, a tram or a passer-by. Hits are placed in the world, so an older set of views still lines up: two views are redrawn each frame and the finished set replaces the last. Inside a tram the point rides 3.2 m above the eye, clear of the roof. The views share one flat texture because writing the faces of a cube texture took some 30 ms a frame in Chrome on an M1 Max. The panes carry the `STREET_MIRROR` define on Ultra only. `wall-noon` and `street-noon` show it.
+
 ## Weathered walls
 
 On High, `weathered()` in the façade shader adds trowelled relief lit from the sun's side, uneven colour, repairs, soot runs below the eaves and splash dust at the foot. Sills streak the render under their ends. Everything is noise in metres along the wall, so it needs no textures or streaming, and each octave averages out before it reaches a pixel.
