@@ -122,7 +122,6 @@ def main():
     parser.add_argument('--colours', action='store_true', help='Fetch and sample the optional citywide photographic palette')
     parser.add_argument('--extras-only', action='store_true', help='Refresh map and decorations for an existing city')
     metro_option(parser)
-    parser.add_argument('--mac', action='store_true', help='Also build the local macOS app')
     args = parser.parse_args()
     if args.extras_only and (args.fetch or args.colours):
         parser.error('Refresh city inputs separately from --extras-only')
@@ -146,8 +145,6 @@ def main():
         python('score/install.py')
     else:
         print('FFmpeg unavailable. The score is optional for local builds.')
-    if args.mac:
-        run('native/macos/build.sh')
 
 
 if __name__ == '__main__':
