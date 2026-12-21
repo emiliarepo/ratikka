@@ -114,4 +114,4 @@ The credits page offers the installed city files as a TAR archive. The browser v
 
 ## Release history
 
-For each public release, prepend a dated entry to [the game history](../src/ui/releases.ts), update the package version and lockfile, and run `npm run changelog` to refresh [CHANGELOG.md](../CHANGELOG.md). Check `node --test tests/releases.test.mjs` and `.venv/bin/python qa/release_history.py` against the playable game. Keep work in progress in the [roadmap](roadmap.md).
+The web edition deploys on every merge to `main`. Versions are tagged releases with notes and [desktop downloads](desktop.md). Player-visible pull requests add a note under [changes](../changes/README.md), and the [release skill](../.agents/skills/release/SKILL.md) turns those notes into a version. Keep work in progress in the [roadmap](roadmap.md).
