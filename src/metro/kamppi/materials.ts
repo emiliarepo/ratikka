@@ -1,6 +1,6 @@
 import {Mesh,MeshBasicMaterial,type Group,type Texture} from 'three'
-import {Batch,type Point} from '../stations/frame.js'
-import {batchArtwork,paint,terrazzo} from '../stations/finishes.js'
+import {Batch,paintPending,type Point} from '../stations/frame.js'
+import {batchArtwork,terrazzoPainter} from '../stations/finishes.js'
 import {gekkoCove} from './east-fit.js'
 import {westBank,westOffset,westToe} from './west-fit.js'
 
@@ -231,9 +231,8 @@ export function shopWindows(world:World,art:Batch,y:number){
 }
 
 export function hallMaterials(world:World,hall:Exclude<Surface,'island'>,incline=world){
-  const stone=typeof document==='undefined'?undefined:terrazzo().stone
-  if(stone){
-    const c=stone.image.getContext('2d')!
+  const stone=typeof document==='undefined'?undefined:batchArtwork(512,512,c=>{
+    terrazzoPainter().draw(c)
     c.fillStyle='rgba(184,180,171,.47)';c.fillRect(0,0,512,512)
     if(hall==='terminal'){
       c.fillStyle='rgba(65,62,54,.36)'
@@ -242,10 +241,10 @@ export function hallMaterials(world:World,hall:Exclude<Surface,'island'>,incline
         for(let j=i%128;j<512;j+=128)c.fillRect(j,i,1.8,64)
       }
     }
-    stone.needsUpdate=true
-  }
+  })
   const {shadow,finish:contact}=contactShadows(world)
-  const grid=stone&&paint(512,512,c=>{
+  const grid=stone&&batchArtwork(512,512,c=>{
+    paintPending(stone)
     c.fillStyle=hall==='west'?'#fdfdfa':'#56594f';c.fillRect(0,0,512,512)
     for(let i=0;i<512;i+=256)for(let j=0;j<512;j+=256){
       c.fillStyle='#faf9f7';c.fillRect(i+2,j+2,252,252)
@@ -254,7 +253,7 @@ export function hallMaterials(world:World,hall:Exclude<Surface,'island'>,incline
     c.fillStyle=hall==='west'?'#373a42':'#707478'
     for(let i=6;i<512;i+=8)for(let j=6;j<512;j+=8)c.fillRect(i,j,3,hall==='west'?6:3)
   })
-  const steel=hall==='west'&&stone?paint(256,256,c=>{
+  const steel=hall==='west'&&stone?batchArtwork(256,256,c=>{
     c.fillStyle='#f9f8f6';c.fillRect(0,0,256,256)
     for(let x=0;x<256;x+=16)for(let y=0;y<256;y+=16){
       c.fillStyle='#85878b';c.fillRect(x+3,y+3,11,11)
@@ -318,7 +317,7 @@ export function validator(batch:Batch,s:number,d:number,h:number){
 }
 
 export function contactShadows(world:(p:Point)=>Point){
-  const shade=typeof document==='undefined'?undefined:paint(128,128,c=>{
+  const shade=typeof document==='undefined'?undefined:batchArtwork(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64)
     radial.addColorStop(0,'rgba(24,21,20,.75)')
     radial.addColorStop(.38,'rgba(28,26,27,.3)')
@@ -338,7 +337,7 @@ export function contactShadows(world:(p:Point)=>Point){
 export function blueGlass(){
   if(typeof document==='undefined')return
   const width=1792,height=224
-  return paint(width,height,c=>{
+  return batchArtwork(width,height,c=>{
     const pixels=c.createImageData(width,height)
     let seed=21733
     const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5

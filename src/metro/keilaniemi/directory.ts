@@ -1,10 +1,10 @@
 import type {Group,Texture} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork} from '../stations/finishes.js'
 import {fitText,signSymbol} from '../stations/wayfinding.js'
 
 export function keilaDirectory(){
-  return paint(1200,480,c=>{
+  return batchArtwork(1200,480,c=>{
     c.fillStyle='#007abd';c.fillRect(0,0,1200,480)
     c.fillStyle='#f6fbfd';c.fillRect(9,53,658,416);c.fillRect(677,53,513,416)
     c.fillStyle='#fff';c.font='650 28px Manrope,Arial'

@@ -1,6 +1,6 @@
 import type {Group} from 'three'
 import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
-import {paint,signPanels,polished} from '../stations/finishes.js'
+import {batchArtwork,signPanels,polished} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 
 export const sotkatieConnections=[
@@ -12,7 +12,7 @@ export const sotkatieConnections=[
 ] as const
 
 function notices(world:(q:Point)=>Point){
-  const sheet=typeof document==='undefined'?undefined:paint(1024,736,c=>{
+  const sheet=typeof document==='undefined'?undefined:batchArtwork(1024,736,c=>{
     c.fillStyle='#aba9a4';c.fillRect(394,642,88,88)
     c.save()
     c.beginPath();c.arc(438,686,43,0,Math.PI*2);c.clip()
@@ -97,7 +97,7 @@ function notices(world:(q:Point)=>Point){
 function pattern(surface:'water'|'gneiss'|'floor'){
   if(typeof document==='undefined')return
   const size=512,water=surface==='water',wall=surface==='gneiss'
-  return paint(size,size,c=>{
+  return batchArtwork(size,size,c=>{
     let seed=341
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
     const cells=Array.from({length:64},rand)
@@ -138,7 +138,7 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
   const paving=new Batch(world,floor,undefined,([s,y,d])=>[d/4.2,s/3.6+(y===aisle.landing?16:0)])
   const stone=new Batch(world,wall,undefined,([s,y,d])=>[(s+d)/3.3,y/3.3])
   const water=new Batch(world,wave,undefined,([s,y])=>[s/10.8,(y-s*.56)/3.43])
-  const screen=typeof document==='undefined'?undefined:paint(256,256,c=>{
+  const screen=typeof document==='undefined'?undefined:batchArtwork(256,256,c=>{
     c.fillStyle='#484642';c.fillRect(0,0,256,256)
     c.fillStyle='#141216'
     for(let i=0;i<32;i++)for(let j=0;j<32;j++)c.fillRect(i*8,j*8,6.1,5.9)
@@ -146,7 +146,7 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
     c.fillStyle='#7f7974';c.fillRect(0,4,256,1);c.fillRect(4,0,1,256)
   })
   const grille=new Batch(world,screen)
-  const tile=typeof document==='undefined'?undefined:paint(256,256,c=>{
+  const tile=typeof document==='undefined'?undefined:batchArtwork(256,256,c=>{
     c.fillStyle='#e7e5df';c.fillRect(0,0,256,256)
     c.fillStyle='#c2c0be';c.fillRect(0,0,256,1);c.fillRect(0,0,1,256)
   })

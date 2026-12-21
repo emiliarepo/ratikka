@@ -1,6 +1,6 @@
 import type {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork} from '../stations/finishes.js'
 import {signSymbol} from '../stations/wayfinding.js'
 import {doors,itisWorld,streetY} from './layout.js'
 import {streetPavers} from './street-proof.js'
@@ -240,7 +240,7 @@ export function buildItisInterchange(group:Group,high:boolean,paintPavement=true
   }
   const opaque=b.finish(group),glass=g.finish(group),pavers=brick?deck.finish(group):undefined
   if(typeof document==='undefined')return ()=>{opaque();glass()}
-  const map=paint(640,128*stops.length,c=>stops.forEach(({stand},i)=>{
+  const map=batchArtwork(640,128*stops.length,c=>stops.forEach(({stand},i)=>{
     const t=i*128
     c.fillStyle='#fffcf1';c.fillRect(0,t,640,128)
     c.fillStyle='#143755';c.font='bold 43px Arial';c.fillText('Itäkeskus',12,t+55)

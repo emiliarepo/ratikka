@@ -1,7 +1,7 @@
 import type {Group,Texture} from 'three'
 import {mountKeilaDirectory} from './directory.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork} from '../stations/finishes.js'
 import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
 import {type GlazedVestibule,vestibuleBay} from './vestibule.js'
 
@@ -24,7 +24,7 @@ export function glassFront(site:Group,doorFrame:Batch,frame:(u:number,h:number,v
   const half=vestibuleBay/2,bays=door.secondOffset?[0,door.secondOffset]:[0]
   const width=vestibuleBay*bays.length,span=door.halfWidth,lintel=2.42,head=lintel+.48
   const stone=0x858480,metal=0x99938c,steel=0x292a2c
-  const signs=paint(1472,240,c=>{
+  const signs=batchArtwork(1472,240,c=>{
     keilaFascia(c,letter,1472,80)
     stationName(c,80,80,'Keilaniemi','Kägeludden',1472,16.9,true)
     c.fillStyle='#fffcf6';c.fillRect(0,160,1472,80)
