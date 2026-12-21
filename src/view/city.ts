@@ -20,7 +20,7 @@ import {aaltoTietotieBuilding} from '../metro/aalto/entrances.js'
 import {createMetrosilta} from '../metrosilta/index.js'
 import {createJunatie} from '../junatie/index.js'
 import {campus} from './central.js'
-import {packSurface} from './packed.js'
+import {packSurface,shareVertices} from './packed.js'
 import {createPasilansilta} from '../pasilansilta/index.js'
 import {createRata} from '../rata/index.js'
 import {createRedi,replacedWays} from '../landmarks/redi/index.js'
@@ -528,6 +528,8 @@ export class CityView {
     const house=row?row.house:this.buildings.build(tile,hidden)
     if(house){
       if(!row){
+        shareVertices(house.geometry)
+        packSurface(house.geometry)
         this.layers.buildings.add(house)
         freezeStatic(house)
       }

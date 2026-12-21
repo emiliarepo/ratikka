@@ -4,7 +4,7 @@ import {resolveFacadeSpec,type FacadeSpec} from './districts.js'
 import {registerFacts} from './typology.js'
 import {finite,record} from '../core/rc.js'
 import type {Building,Tile} from '../core/spatial.js'
-import {dress,neighbours,type Extrusion} from './dress.js'
+import {dress,neighbours,outlines,skylineRows,type Extrusion} from './dress.js'
 import {frame,clearance,type Instance} from './place.js'
 import {decorateBlock} from './block.js'
 import {ordinary} from '../view/buildings.js'
@@ -267,7 +267,7 @@ export function createResidential(economy:()=>boolean=()=>false,fronts?:unknown)
     if(level>1)return null
     const solids:Instance[]=[],panes:Instance[]=[]
     const meshes:T.InstancedMesh[]=[]
-    let near:ReturnType<typeof neighbours>|undefined
+    let near:ReturnType<typeof neighbours>|undefined,shape:ReturnType<typeof outlines>|undefined
     for(const b of tile.buildings){
       const lo=solids.length,glassLo=panes.length
       const known=house(b),area=known?district(b):undefined
@@ -276,7 +276,8 @@ export function createResidential(economy:()=>boolean=()=>false,fronts?:unknown)
       // The close shell dresses the same buildings.
       if(plain(b)&&(known||b.kind==='modern'||Number(b.floors)>2)&&ordinary(b)&&!b.landmark&&!b.sompa&&!b.renderTri&&!(record(fronts)&&fronts[b.id])){
         near??=neighbours(tile.buildings.map(({id,rings})=>({id,ring:rings[0][0]})),tile.x+96,tile.z+96)
-        styled=dress(b,tile.x+96,tile.z+96,near(b.id))
+        shape??=outlines(skylineRows(tile.buildings),tile.x+96,tile.z+96)
+        styled=dress(b,tile.x+96,tile.z+96,shape(b.id),near(b.id))
       }
       if(styled?.finish.type==='block'&&!area){
         if(!economy())decorateBlock(styled.finish,tile,level===0,solids,panes,!!styled.roof)
