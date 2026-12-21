@@ -36,6 +36,26 @@ Roofs are single gables or hips over the whole footprint. An L-shaped house gets
 
 Light and mobile leave shed roofs flat and omit eave boards.
 
+## Block detail
+
+Within 175 m (225 m on High) dressed blocks get instanced detail from [`decorateBlock`](../src/residential/block.ts). It uses the bay layout of the windows.
+
+- Balcony stacks cover the recessed balcony bays on the side facing the sun. Some have side walls or glazing. Four in five blocks have them, where there is room above the ground and no road below.
+- Glazed stairs stand every 21 m or so on the other side, with a door and canopy at ground level.
+- Flat roofs get a raised edge.
+
+Lift machine rooms, from four storeys up, belong to the building shell. The skyline draws them too, so they never appear on approach. They rise up to 2.7 m above the compiled top. Chimneys on houses only exist in the near tiles. About half of postwar slab blocks have gable ends without windows.
+
+Light and mobile have none of the added pieces, only the blank gables. The orientation, the spacing and the share of each feature are judgements from photos, not survey data.
+
+| 25 tiles around | Pieces near | Pieces at mid distance | Triangles near | Mid distance | Processor time per tile near |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Matinkylä | 12,007 | 5,860 | 134,724 | 70,320 | 1.5 ms |
+| Kontula | 4,668 | 2,885 | 53,276 | 34,620 | 1.3 ms |
+| Detached houses in Espoonlahti | 1,549 | 800 | 17,668 | 9,600 | 0.5 ms |
+
+Kontula had 1,309 pieces and 15,708 triangles near before this. The other two had none. Each tile adds at most two draws, plus shadows.
+
 ## Cost and agreement
 
 Building the 25 tiles around each centre with Node 20 gave these medians of seven runs. The machine was busy, so old and new runs alternated and only processor time counts.

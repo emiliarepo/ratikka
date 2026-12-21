@@ -9,6 +9,7 @@ import {windowLight} from './windows.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../core/rc.js'
 import {dress,neighbours,type Finish} from '../residential/dress.js'
+import {blankGable} from '../residential/typology.js'
 import {stationShells} from '../residential/stations.js'
 import type {PitchedRoof} from '../solid/pitched.js'
 import type {Sky} from './weather.js'
@@ -729,6 +730,10 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     const datum=p.finish===setback?p.bottom-step*(levels-1):base
     const fits=wallCoverage(p.triangles)
     p.offset=atlas.length/4
+    if(blankGable(b,p.hi-p.lo,longest)){
+      for(let i=0;i<p.spans*levels;i++)atlas.push(0,0,0,0)
+      continue
+    }
     for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
       if(mall&&j>1){
         atlas.push(0,0,0,0)
@@ -809,7 +814,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   return {faces,levels,storey,typ:surface}
 }
 
-function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof){
+function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
@@ -861,6 +866,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
     slot=sheets(roof.roof,cap,dst,slot,cx,cz,random,1)
     slot=sheets(roof.fascia,b.tint?.fascia??cap,dst,slot,cx,cz,random,0)
   }
+  if(plant)slot=sheets(plant,cap,dst,slot,cx,cz,random,0)
   return slot
 }
 
@@ -892,10 +898,10 @@ const outer=(rings:unknown)=>{
 // Type every plain extrusion of a tile, with party walls found between them.
 function dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Building)=>unknown,economy=false){
   const near=neighbours(blocks.map(b=>({id:b.id,ring:outer(b.rings)})),cx,cz)
-  return blocks.map((b):{b:Building;roof?:PitchedRoof}=>{
+  return blocks.map((b):{b:Building;roof?:PitchedRoof;plant?:Int32Array}=>{
     if(b.mesh!==false||b.landmark||b.sompa||b.renderTri||fronts(b)||!ordinary(b))return {b}
     const styled=dress(b,cx,cz,near(b.id),economy)
-    return styled?{b:styled.finish,roof:styled.roof}:{b}
+    return styled?{b:styled.finish,roof:styled.roof,plant:styled.plant}:{b}
   })
 }
 
@@ -908,13 +914,13 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     const front=(b:Building)=>fronts?.[b.id]??b.sompa?.fronts
     const dressed=dressTile(blocks,tile.x+96,tile.z+96,front,economy())
     let count=0
-    for(const {b,roof} of dressed)count+=((b.renderTri??b.tri).length+(roof?roof.roof.length+roof.fascia.length:0))/3
+    for(const {b,roof,plant} of dressed)count+=((b.renderTri??b.tri).length+(roof?roof.roof.length+roof.fascia.length:0)+(plant?.length??0))/3
     if(!count)return null
     const dst={pos:new Float32Array(count*3),rgb:new Float32Array(count*3),norm:new Float32Array(count*3),
       field:new Float32Array(count*4),type:new Float32Array(count*4)}
     const atlas=[0,0,0,0]
     let i=0
-    for(const {b,roof} of dressed)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof)
+    for(const {b,roof,plant} of dressed)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant)
     const g=new T.BufferGeometry()
     for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]] as const)
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
