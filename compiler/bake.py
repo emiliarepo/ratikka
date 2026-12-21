@@ -150,6 +150,7 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
         raw['sompa']=space.city.sompa[i,k]
     if (i,k) in space.crosswalks:
         raw['crosswalks']=space.crosswalks[i,k]
+    raw.update(space.streets.get((i,k),{}))
     if (i,k) in space.quays:
         raw['quays']=space.quays[i,k]
     cell=f'{i}_{k}'
