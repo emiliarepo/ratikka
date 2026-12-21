@@ -19,6 +19,6 @@ export const hakaBSlot=[
 // fits within that plotted shaft, not a statement of certified car size.
 export function createHakaniemiBStreetLift(){
   return createLiftCar({cx,cz,depth,width,door,levels:hakaBLevels,upperSide:1,travel:6.05,
-    name:'Hakaniemi B · street to north ticket hall',cab:'Public B lift car',hint:'Lift · entrance B',
+    name:'Hakaniemi B · street to north ticket hall',cab:'Public B lift car',
     destinations:['To Porthaninkatu','To ticket hall']})
 }

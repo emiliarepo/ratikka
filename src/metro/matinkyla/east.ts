@@ -111,7 +111,7 @@ export function eastHall(quality:'light'|'high',defer=false){
     const [x,,z]=eastWorld([u,0,v])
     return orientedLift({cx:0,cz:0,width:1.04,depth:1.15,door:.77,upperSide:1,
       levels:[high,low],travel:low===hall?4:18,atBottom:true,glazed:true,
-      name:'Matinkylä · Mattby',cab:'Hissi · Hiss',hint:'Iso Omena',
+      name:'Matinkylä · Mattby',cab:'Hissi · Hiss',
       destinations:low===hall?['B · Piispansilta · Biskopsbron','Bussiterminaali · Bussterminal']:
         ['Lippuhalli · Biljetthall','Metro']},[x,z],[c,-s])
   })
@@ -128,7 +128,7 @@ export function eastHall(quality:'light'|'high',defer=false){
   function contains(p:Point){
     return lifts.some(l=>l.contains(p))||surface(p,p[0],p[2])!==undefined
   }
-  const walk:MappedStationWalk={contains,contact:hallContact(lifts,contains,'Matinkylä · Mattby · Iso Omena',
+  const walk:MappedStationWalk={contains,contact:hallContact(lifts,contains,
     surface,([x,y,z])=>{
       const [u,v]=plan(x,z)
       return belt(u,v,y)

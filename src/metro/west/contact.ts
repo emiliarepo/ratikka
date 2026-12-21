@@ -17,7 +17,7 @@ export function insideFloor({plan,open}:HallFloor,u:number,v:number){
 }
 
 export function hallContact(lifts:ReturnType<typeof orientedLift>[],contains:(p:Point)=>boolean,
-  hint:string,surface:StationContact['floor'],carry:StationContact['carry']):StationContact{
+  surface:StationContact['floor'],carry:StationContact['carry']):StationContact{
   return {
     ownsFloor:contains,canSave:()=>false,carry,
     floor(from,x,z){
@@ -38,7 +38,6 @@ export function hallContact(lifts:ReturnType<typeof orientedLift>[],contains:(p:
         const cue=lift.contact.interaction!(p,apply)
         if(cue)return cue
       }
-      if(contains(p))return {hint}
     },
   }
 }

@@ -149,7 +149,7 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
       for(const r of cars){
         const [x,,z]=at(r,shaft)
         lifts.push({id:id+' '+r,center:[x,z],direction:down?[-tx,-tz]:[tx,tz],
-          levels:down?[p.y,street]:[street,p.y],hint:name,destinations:down?['1 · 2',exit]:[exit,'1 · 2']})
+          levels:down?[p.y,street]:[street,p.y],destinations:down?['1 · 2',exit]:[exit,'1 · 2']})
       }
       if(name==='Vantaankoski'||name==='Leinelä'){
         link(at(1.35,-1),at(1.35,shaft-1.24),2.65)
@@ -182,7 +182,7 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
         if(name==='Leinelä'&&!index){
           const [x,,z]=at(20,cross+3.6)
           lifts.push({id:'Leinelä Leineläntori',center:[x,z],direction:[-tx,-tz],
-            levels:[street,36.3],hint:'Leinelä',destinations:['1 · 2','Leineläntori']})
+            levels:[street,36.3],destinations:['1 · 2','Leineläntori']})
           link(at(20,cross+1.6,rise),at(20,cross+2.36,rise),2.8)
           link(at(20,cross+4.84,36.3-p.y),at(20,cross+10,36.3-p.y),2.8)
         }

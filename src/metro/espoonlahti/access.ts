@@ -59,7 +59,7 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
       const [x,,z]=world(u,0,w)
       const cabin=orientedLift({cx:0,cz:0,width:1.04,depth,door:.75,upperSide:1,
         levels:local?[high.y,hall]:[hall,platform],travel:local?5:13,atBottom:true,glazed:true,
-        name:'Espoonlahti · Hissi',cab:'Hissikori',hint:local?high.label+' · Lippulaiva 1 ↔ '+high.streetName+' 2':'Metro M ↔ Lippulaiva 1',
+        name:'Espoonlahti · Hissi',cab:'Hissikori',
         destinations:local?['2 · '+high.label+' '+high.streetName,'1 · Change for Metro M']:['1 · Lippulaiva','M · Metro']},
         [x,z],local&&west?[dz,-dx]:[dx,dz])
       lifts.push(cabin)
@@ -112,35 +112,10 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
   }
   const west=end(true),east=end(false)
   const contains=(p:Point)=>west.contains(p)||east.contains(p)||lifts.some(l=>l.contains(p))
-  const name='Espoonlahti · Esboviken'
-  const contact=hallContact(lifts,contains,name,
+  const contact=hallContact(lifts,contains,
     (from,x,z)=>west.floor(...west.plan(x,z),from[1])??east.floor(...east.plan(x,z),from[1]),
     ([x,y,z])=>west.belt(...west.plan(x,z),y)??east.belt(...east.plan(x,z),y))
-  const walk:MappedStationWalk={contains,contact:{...contact,interaction(p,apply){
-    const cue=contact.interaction!(p,apply)
-    if(cue?.hint!==name)return cue
-    for(const end of [west,east]){
-      const {low,high}=end.layout
-      const [u,w]=end.plan(p[0],p[2])
-      for(const door of [low,high]){
-        const [d,v]=door.local(u,w)
-        if(Math.abs(p[1]-door.y)<.2&&Math.abs(d)<4&&Math.abs(v)<3)
-          return {hint:door.label+' · '+door.streetName+(door.open?'':' · Street closed')+
-            (door===high?' · Return by lift to 1 and change for Metro M':' · Follow the blue line to Metro M')}
-      }
-      if(p[1]===high.y)return {hint:high.label+' · '+high.streetName+' · Take the lift to 1 and change for Metro M'}
-      if(w>12&&u>0&&p[1]>12)return {hint:low.label+' · '+low.streetName+' · Return to the hall for Metro M'}
-    }
-    const [eu,ew]=east.plan(p[0],p[2])
-    if(eu>58&&ew>3&&p[1]===hall)return {hint:'A · Lift beside the escalators to Solmutori 2 · Return to 1 for Metro M'}
-    if(p[1]!==hall)return cue
-    const [u,w]=west.plan(p[0],p[2])
-    if(u>56&&w< -8)
-      return {hint:'C · Lift to 2 at the end of the blue line · Follow it back for Metro M'}
-    if(u>30&&w>= -8)
-      return {hint:'C · Follow blue past the escalators for 2 · D toward Espoonlahdenkatu'}
-    return {hint:'A · Solmutori 2 · B · Espoonlahdenkatu · Follow the mall to the west hall for C'}
-  }}}
+  const walk:MappedStationWalk={contains,contact}
   function portals(surfaceKey:string):StreetPortal[]{
     const opened=[west,east].flatMap(end=>[end.layout.low,end.layout.high].filter(d=>d.open).map(door=>({door,end})))
     const streetMove:StreetPortal['streetMove']=(from,x,z)=>{
@@ -172,7 +147,7 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
     return opened.map(({door,end})=>{
       const {point,outward,halfWidth,label,entrance,streetName}=door
       const [u,w]=door.at(2.8)
-      return {station:station.id,label,entrance,streetName,surfaceKey,roomName:name,group,
+      return {station:station.id,label,entrance,streetName,surfaceKey,roomName:'Espoonlahti · Esboviken',group,
         contact:walk.contact,contains,update,dispose,threshold:{point,outward,halfWidth},
         facadeHalfWidth:label==='A'?32:undefined,streetStart:end.world(u,door.height(2.8),w),streetStartBearing:outward+Math.PI,
         terrainCut:()=>'',streetSurface,streetMove}

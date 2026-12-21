@@ -216,11 +216,11 @@ test('restricted native Kalasatama still renders and operates its real north lif
     client.nativeCentralStreet=undefined;
     client.sourceNativeWalk='kala-a';
     assert(j.service.routes[0].stations[k].id===station.kala);
-    const cue=kala.contact.interaction?.([x,y,z]); assert(cue?.label==='Call north lift');
-    assert.match(controls(),/Call north lift/);
+    const cue=kala.contact.interaction?.([x,y,z]); assert(cue?.label==='Call lift');
+    assert.match(controls(),/Call lift/);
     assert(client.action('transfer'));
     assert.deepEqual([j.person.x,j.person.y,j.person.z,j.clock],[x,y,z,43200]);
-    assert.notEqual(kala.contact.interaction?.([x,y,z])?.label,'Call north lift');
+    assert.notEqual(kala.contact.interaction?.([x,y,z])?.label,'Call lift');
 });
 test('without a Metro world the existing E/T/R tram actions are never intercepted', () => {
     const stage = {restrictedNativeMetro: true};
@@ -262,14 +262,13 @@ test('REDI offers both floors by keyboard and touch, and ignores a stale choice 
     assert(client.action('lift-alternate',tap))
     position(0)
     assert(client.action('lift-alternate',tap))
-    assert.match(node('metro-hint').textContent,/closing.*Liikkeet/)
+    assert.equal(node('metro-hint').textContent,'')
     assert.equal(stale.action(),false)
     assert(client.action('lift-alternate'))
     assert.doesNotMatch(controls(),/station-lift|lift-alternate/)
     for(let i=0;i<120;i++)j.advance(1/15,{})
     assert.equal(j.person.y,8.12)
     controls()
-    assert.match(node('metro-hint').textContent,/Step out/)
     assert.equal(stale.action(),false)
     assert.match(controls(),/Metro D/)
     assert.match(controls(),/Hermannin rantatie/)
@@ -277,16 +276,16 @@ test('REDI offers both floors by keyboard and touch, and ignores a stale choice 
         playing:true,pages:{},stage:{lens:{}},action:(name:string)=>client.action(name)
     }})
     keyboard.keyboard({code:'KeyL',preventDefault(){}})
-    assert.match(node('metro-hint').textContent,/closing.*Hermannin/)
+    assert.equal(j.lift(),undefined)
     for(let i=0;i<120;i++)j.advance(1/15,{})
     assert.equal(j.person.y,3.19)
     keyboard.keyboard({code:'KeyE',preventDefault(){}})
-    assert.match(node('metro-hint').textContent,/closing.*Metro D/)
+    assert.equal(j.lift(),undefined)
     for(let i=0;i<120;i++)j.advance(1/15,{})
     assert.equal(j.person.y,13.3)
     client.world.shared=true
     Object.assign(app.stage,{game:{},lens:{}})
-    Object.assign(app.input,{mouse:{locked:false}})
+    Object.assign(app.input,{mouse:{locked:false,tip:()=>''}})
     Object.assign(app,{metro:client.world})
     const hud=new HUD(client.app)
     client.app.hud=hud
@@ -295,7 +294,8 @@ test('REDI offers both floors by keyboard and touch, and ignores a stale choice 
     assert.match(node('label-lift-alternate').textContent,/Liikkeet/)
     assert(client.action('lift-alternate',tap))
     assert.equal(node('hot-lift-alternate').hidden,true)
-    assert.match(node('tip').textContent,/closing.*Liikkeet/)
+    assert.equal(node('hot-transfer').hidden,true)
+    assert.equal(node('tip').hidden,true)
 })
 
 test('Central A and inclined B offer the intermediate stop from the centre and the door edge',t=>{
@@ -312,7 +312,6 @@ test('Central A and inclined B offer the intermediate stop from the centre and t
         assert.equal(cue()?.label,undefined)
         for(let i=0;i<20*60;i++)advanceWalkSupport(bank.contact,p,1/60)
         assert(Math.abs(p.y+.8)<.001)
-        assert.match(cue()?.hint??'',/Step out/)
         assert.match([cue()?.label,cue()?.alternate?.label].join(' '),/Kompassitaso/)
         assert.match([cue()?.label,cue()?.alternate?.label].join(' '),/Kaivokatu|Asema-aukio/)
     }
@@ -334,14 +333,14 @@ test('Shared lift controls reach every floor without offering boarding during tr
         Object.assign(j.person,{x,y,z})
         const client=Object.assign(Object.create(MetroClient.prototype),{
             world:{shared:true,journey:j},app:{playing:true,settings:{touch:true},stage:{game:{},lens:{}},
-                input:{draw(){},mouse:{locked:false}}}
+                input:{draw(){},mouse:{locked:false,tip:()=>''}}}
         })
         const app=client.app
         app.metro=client.world
         app.hud=new HUD(app)
         for(const [index,target] of [middle,bottom,y].entries()){
             app.hud.refresh()
-            assert.match(node('tip').textContent,/Step out/)
+            assert.equal(node('tip').hidden,true)
             const alternate=node('hot-lift-alternate')
             assert.equal(alternate.hidden,false)
             const label=node('label-lift-alternate').textContent
@@ -351,7 +350,7 @@ test('Shared lift controls reach every floor without offering boarding during tr
                 j.advance(1/15,{})
                 if(i!==24)continue
                 app.hud.refresh()
-                assert.match(node('tip').textContent,/Lift moving/)
+                assert.equal(node('tip').hidden,true)
                 for(const key of ['board','wait','transfer','lift-alternate'])assert.equal(node('hot-'+key).hidden,true)
             }
             assert(Math.abs(j.person.y-target)<.001,JSON.stringify({id,x,target,y:j.person.y}))
