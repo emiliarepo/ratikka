@@ -7,6 +7,13 @@ interface Channels {
   surface?:number[]
   project?:(p:[number,number,number])=>[number,number,number]
 }
+interface StationChannels {
+  p:Float64Array
+  c:Float64Array
+  i:Uint16Array|Uint32Array
+  project:NonNullable<Channels['project']>
+  surface?:never
+}
 interface Rect { l:number; r:number; b:number; t:number }
 interface Face extends Rect {
   offset:number
@@ -51,8 +58,9 @@ export function paintedGeometry(source:Channels,offsets:number[],material:T.Mate
 
 // Offsets point only to six-index faces emitted by Batch.quad or BoxGeometry.
 // Both own their four vertices. Never infer quads from adjacent mesh triangles.
-export function panelGeometry(source:Channels,offsets:number[],material:T.Material){
-  if(!offsets.length||!panelMaterial(material,!!source.surface))return
+export function panelGeometry(source:Channels|StationChannels,offsets:number[]|number,material:T.Material){
+  const panelCount=typeof offsets==='number'?offsets:offsets.length
+  if(!panelCount||!panelMaterial(material,!!source.surface))return
   const {p,c,i,surface,project}=source
   const byAxis=()=>Array.from({length:3},()=>new Map<number,Face[]>())
   const planes=byAxis(),slopes=byAxis(),caps=byAxis()
@@ -65,7 +73,8 @@ export function panelGeometry(source:Channels,offsets:number[],material:T.Materi
   function samePair(a:number,b:number,u:number,v:number){
     return sameVertex(a+u,b+u)&&sameVertex(a+v,b+v) || sameVertex(a+u,b+v)&&sameVertex(a+v,b+u)
   }
-  for(const offset of offsets){
+  for(let j=0;j<panelCount;j++){
+    const offset=typeof offsets==='number'?j*6:offsets[j]
     // A, B, C, D in perimeter order. BoxGeometry uses the B-D diagonal.
     const a=3*i[offset],b=3*i[offset+1],opposite=3*i[offset+across],d=3*i[offset+lastCorner]
     for(let axis=0;axis<3;axis++){

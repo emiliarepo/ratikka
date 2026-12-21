@@ -112,37 +112,60 @@ export function bindArtwork(mesh:Mesh,map?:Texture,reflection?:Texture){
 
 const fullLight=[1,1,1,1],frontLight=[.58,.58,.87,.87],sideLight=[.4,.4,.66,.66],underLight=[.36,.36,.36,.36]
 
+// Reuse at most one pair per capacity during synchronous station construction.
+// Finished meshes own separate packed attributes.
+const empty={positions:new Float64Array(0),colors:new Float64Array(0)}
+const spare=new Map<number,typeof empty>()
+function recycle(buffers:typeof empty){
+  if(buffers===empty)return
+  if(!spare.size)queueMicrotask(()=>spare.clear())
+  spare.set(buffers.positions.length,buffers)
+}
+
 export class Batch {
   private tint=new Color()
   static paintOnFirstDraw(map:Texture,paint:()=>void){
     pendingPaint.set(map,paint)
   }
 
-  private positions:number[]=[]
-  private panels:number[]=[]
+  private quads=0
+  private buffers=empty
   private polished=false
   static platformFloor(world:(p:Point)=>Point,map:Texture,projectUV?:(p:Point)=>[number,number]){
     const batch=new Batch(world,map,undefined,projectUV)
     batch.polished=true
     return batch
   }
-  private colors:number[]=[]
   private uv:number[]=[]
-  private indices:number[]=[]
   constructor(private world:(p:Point)=>Point,private map?:Texture,private enclosure?:Enclosure,
               private projectUV?:(p:Point)=>[number,number]){}
   quad(a:Point,b:Point,c:Point,d:Point,color:number|readonly [number,number,number,number],light=fullLight,u=1,v=1,offset=0,startU=0){
-    const i=this.positions.length/3,base=this.tint
+    const at=this.quads++*12,base=this.tint
+    if(at===this.buffers.positions.length){
+      // Keep local coordinates and corner shades at full precision until clipping is complete.
+      const size=Math.max(12*16,at*2)
+      const next=spare.get(size)??{positions:new Float64Array(size),colors:new Float64Array(size)}
+      spare.delete(size)
+      next.positions.set(this.buffers.positions)
+      next.colors.set(this.buffers.colors)
+      recycle(this.buffers)
+      this.buffers=next
+    }
+    const {positions,colors}=this.buffers
     if(typeof color==='number')base.setHex(color)
-    if(!this.map)this.panels.push(this.indices.length)
-    this.positions.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],d[0],d[1],d[2])
+    positions.set(a,at)
+    positions.set(b,at+3)
+    positions.set(c,at+6)
+    positions.set(d,at+9)
     for(let j=0;j<4;j++){
       if(typeof color!=='number')base.setHex(color[j])
-      this.colors.push(base.r*light[j],base.g*light[j],base.b*light[j])
+      const k=at+j*3
+      colors[k]=base.r*light[j]
+      colors[k+1]=base.g*light[j]
+      colors[k+2]=base.b*light[j]
     }
     if(this.map&&this.projectUV)for(const p of [a,b,c,d])this.uv.push(...this.projectUV(p))
     else if(this.map)this.uv.push(startU,offset,u,offset,u,v+offset,startU,v+offset)
-    this.indices.push(i,i+1,i+2,i,i+2,i+3)
   }
   box(x:number,y:number,z:number,w:number,h:number,depth:number,color:number){
     const l=x-w/2,r=x+w/2,f=z-depth/2,b=z+depth/2,t=y+h
@@ -163,19 +186,29 @@ export class Batch {
     const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,
       transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
     if(this.polished)material.userData.platformFloor=true
-    const p=this.positions
+    const count=this.quads
+    const p=this.buffers.positions.subarray(0,count*12),c=this.buffers.colors.subarray(0,count*12)
+    const i=count*4>65535?new Uint32Array(count*6):new Uint16Array(count*6)
+    for(let j=0,n=0;j<i.length;j+=6,n+=4){
+      i[j]=i[j+3]=n
+      i[j+1]=n+1
+      i[j+2]=i[j+4]=n+2
+      i[j+5]=n+3
+    }
     // Resolve shared faces before the island's taper or track curvature separates their vertices.
-    const geometry=panelGeometry({p,c:this.colors,i:this.indices,project:this.world},this.panels,material)??new BufferGeometry()
+    const geometry=panelGeometry({p,c,i,project:this.world},count,material)??new BufferGeometry()
     if(!geometry.index){
       const position=new Float32Array(p.length)
       for(let j=0;j<p.length;j+=3)position.set(this.world([p[j],p[j+1],p[j+2]]),j)
       geometry.setAttribute('position',new BufferAttribute(position,3))
-      geometry.setAttribute('color',new Float32BufferAttribute(this.colors,3))
-      geometry.setIndex(this.indices)
+      geometry.setAttribute('color',new Float32BufferAttribute(c,3))
+      geometry.setIndex(new BufferAttribute(i,1))
     }
     if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
     // Station callbacks can retain the builder after the mesh takes ownership.
-    this.positions.length=this.colors.length=this.indices.length=this.panels.length=this.uv.length=0
+    recycle(this.buffers)
+    this.buffers=empty
+    this.quads=this.uv.length=0
     const mesh=new Mesh(geometry,material)
     bindArtwork(mesh,this.map,reflection)
     group.add(mesh)
