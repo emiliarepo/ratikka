@@ -18,22 +18,17 @@ export function dress<B extends Extrusion>(b:B,x:number,z:number,shape?:Outline,
 {finish:B&Finish;roof?:PitchedRoof;plant?:Int32Array<ArrayBuffer>}|undefined{
   const cap=readCap(b.tri,occupied)
   if(!cap)return
-  const plan=shape??cap,at=plan.edges[0],heights=shape?coarse(b,cap.sill):b
-  const look=resolveLook(heights,plan,x+at.x/100,z+at.z/100,economy)
+  const plan=shape??cap,at=plan.edges[0]
+  const look=resolveLook(b,plan,x+at.x/100,z+at.z/100,economy)
   if(!look)return
   const {shape:slopes,body,...style}=look,finish={...b,...style}
   const base=body??(shape?along(cap.edges,cap,shape):cap)
   // Light and mobile keep a bare roof.
-  const plant=economy?undefined:stand(b.tri,cap,roofStands(look.type,heights,base,cap.top,!!slopes),base)
+  const plant=economy?undefined:stand(b.tri,cap,roofStands(look.type,b,base,cap.top,!!slopes),base)
   if(!slopes)return {finish,plant}
   const pitched=pitch(b.tri,cap,slopes,base),roof=economy?{...pitched,fascia:new Int32Array()}:pitched
   return {finish:{...finish,tri:roof.walls,top:b.top-slopes.rise/100},roof,plant}
 }
-
-const tenth=(v:number)=>Math.round(v*10)/10
-// The skyline keeps heights to 10 cm, with a foot at least 1.8 m down.
-const coarse=<B extends Extrusion>(b:B,sill:number):B=>
-  ({...b,base:tenth(Math.min(b.base-1.8,sill/100))+1.8,top:tenth(b.top)})
 
 interface Packed {
   readonly id:string;readonly base?:unknown;readonly top?:unknown;readonly mesh?:unknown
