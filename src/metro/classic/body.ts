@@ -38,7 +38,7 @@ export function windowPane({strip}:Batch,side:number,z:number,width:number,moder
 }
 
 export function markings(kit:Batch,side:number,i:number,modern:boolean,z:number,near:boolean){
-  printSide(kit,side,modern?3.11:1.56,modern?9.96:-9.69,.34,.17,signUV(i))
+  printSide(kit,side,modern?3.03:1.56,modern?9.96:-9.69,.34,.17,signUV(i))
   if (!near)return
   printSide(kit,side,1.56,modern?-9.74:-9.02,.451,.144,[0,.50,167/768,312/512])
   if(!modern)bicycle(kit,side,z)
@@ -87,7 +87,7 @@ export function face(kit:Batch,modern:boolean,near:boolean,i:number,front:number
   box(rubber,0,sign,z(sign)+.088,2.77,.418,.14,'paint',slope)
   print(0,sign,1.848,.363,z(sign)-.012,[0,314/512,1,1])
   box(0x0b1115,0,head,front-.011,2.82,.313,.04)
-  print(-1.095,modern?1.129:1.57,.419,.197,front-.016,signUV(i))
+  print(-1.095,modern?1.134:1.57,.419,modern?.155:.197,front-.016,signUV(i))
   print(-.5,modern?head:1.57,.443,.15,front-(modern?.033:.016),[0,.5,167/768,312/512])
   for(const side of sides){
     const x=side*1.23

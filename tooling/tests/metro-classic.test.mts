@@ -7,6 +7,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Group,Mesh,PerspectiveCamera,Raycaster,Vector3} from 'three'
 import {createMetroTrain} from '../web/metro/m300/index.js'
+import {signUV} from '../web/metro/m300/finishes.js'
 import {m300DoorFrame} from '../web/metro/m300/geometry.js'
 
 const straight={pose:(s:number)=>({x:s,y:0,z:0,tx:1,tz:0})}
@@ -96,3 +97,53 @@ test('the route and speed stay in view at the physical seat in portrait and land
     }
   }
 })
+
+for(const stock of ['M100','M200','M300'] as const)for(const detail of ['near','far'] as const){
+  test(stock+' '+detail+' fleet numbers clear the body on both sides and cab faces',t=>{
+    const train=createMetroTrain({stock,detail})
+    t.after(()=>train.dispose())
+    train.update(straight,0)
+    train.group.updateMatrixWorld()
+    const cells=[0,1,2,3].map(signUV)
+    let sides=0,ends=0
+    train.group.traverse(mesh=>{
+      if(!(mesh instanceof Mesh)||!mesh.parent)return
+      const {uv,position}=mesh.geometry.attributes
+      if(!uv)return
+      const body=mesh.parent.children.filter(child=>child!==mesh&&child instanceof Mesh)
+      for(let i=0;i+3<uv.count;i++){
+        if(!cells.some(([u,v,right,top])=>uv.getX(i)===Math.fround(u)&&uv.getY(i)===v&&
+          uv.getX(i+2)===Math.fround(right)&&uv.getY(i+1)===top))continue
+        const vertex=(j:number)=>new Vector3().fromBufferAttribute(position,i+j)
+        const a=vertex(0),b=vertex(1),c=vertex(2)
+        const side=a.x===c.x
+        if(side)sides++
+        else ends++
+        const outward=side?new Vector3(Math.sign(a.x),0,0):new Vector3(0,0,Math.sign(a.z))
+        outward.transformDirection(mesh.matrixWorld)
+        for(const v of [.02,.5,.98]){
+          const point=a.clone().lerp(c,.5).addScaledVector(b.clone().sub(a),v).applyMatrix4(mesh.matrixWorld)
+          const probe=new Raycaster(point.addScaledVector(outward,.1),outward.clone().negate(),0,.1001)
+          assert.equal(probe.intersectObjects(body,false).length,0,
+            (side?'side':'cab')+' number at height fraction '+v)
+        }
+      }
+    })
+    assert.equal(sides,8)
+    assert.equal(ends,stock==='M300'?2:4)
+  })
+}
+
+for(const stock of ['M100','M200'] as const){
+  test(stock+' cab floor stays behind the lower nose on both ends',t=>{
+    const train=createMetroTrain({stock})
+    t.after(()=>train.dispose())
+    train.update(straight,0)
+    train.group.updateMatrixWorld()
+    const nose=stock==='M100'?43.85:44
+    for(const end of [-1,1])for(const lateral of [-.7,.7]){
+      const hits=ray(end*45,1.095,lateral,-end,0,1.4).intersectObject(train.group)
+      assert.equal(hits.filter(hit=>Math.abs(end*hit.point.x-nose)<.001).length,1)
+    }
+  })
+}
