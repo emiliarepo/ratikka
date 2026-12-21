@@ -47,3 +47,20 @@ def test_kivenlahti_requires_both_supplements(western_inputs, name):
     del western_inputs[name]
     with pytest.raises(ValueError), qa.western_city(**western_inputs):
         pytest.fail('Served incomplete inputs')
+
+
+def test_compact_western_city(western_inputs, monkeypatch):
+    root = western_inputs['local']
+    (root / 'geometry20').rename(root / 'trunk')
+    (root / 'terrain').rename(root / 'city')
+    (root / 'inner').rename(root / 'matinkyla.json')
+    (root / 'outer').rename(root / 'kivenlahti.json')
+    monkeypatch.setattr(qa, 'COMPACT_TERRAIN', qa.KIVEN_TERRAIN)
+    with qa.western_city(candidate=root) as url:
+        with urlopen(urljoin(url, 'city/city.json')) as response:
+            assert response.read() == b'KIVEN_TERRAIN'
+        with urlopen(urljoin(url, 'trunk/release.json')) as response:
+            assert response.read() == b'REVISION'
+    (root / 'city/city.json').write_bytes(b'changed')
+    with pytest.raises(ValueError, match='compact regional city'), qa.western_city(candidate=root):
+        pytest.fail('Served changed regional city')

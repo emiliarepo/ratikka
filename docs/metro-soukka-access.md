@@ -1,4 +1,4 @@
-# Soukka / Sökö indoor access
+# Soukka / Sökö access
 
 The [HSL asemakartta dated 12 August 2024](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/soukka_865x1180_12082024.pdf) and [Länsimetro](https://www.lansimetro.fi/asemat/soukka/) establish the public floors. North points left and slightly up in the perspective. The street plan places C northwest of A and B. The [existing hall](metro-ala-platforms.md) runs towards Matinkylä with C at its start.
 
@@ -27,12 +27,22 @@ Dates for [Länsimetro's album](https://www.flickr.com/photos/lansimetro/albums/
 
 Construct `soukkaAccess(station, quality)` once for 2000109 to keep the street closed. See the [tile and facade checks](../src/metro/soukka/README.md#integration) for fitted entrances. Pass its `openings` as the fourth argument of `alaHall` only for that instance. The default screens stay closed. Mount `group`, supply `walk` to the mapped journey and call `update(seconds)` for the moving steps. Use `advanceWalkSupport` once per simulation tick for the cars and belt drift. Dispose the room with the station.
 
-Run `npm run build && node --test tests/metro-soukka-access.test.mjs tests/metro-ala.test.mjs tests/metro-espoo.test.mjs`. The CPU test walks both directions at 15 and 60 Hz. It checks all cars, each escalator lane, the fixed stair, both boarding sides, the screen handoff, empty shafts and sampled body, head and train portal clearance. It uses separate starts at the two island ends. No public registration, city bake or activation is included. The isolated fixture uses synthetic tiles and a test facade. The open screen passages omit glass door leaves. Rendered comparisons, cab views and tunnel clearance beyond the portals remain open.
+Run `npm run build && node --test tests/metro-soukka-access.test.mjs tests/metro-ala.test.mjs tests/metro-espoo.test.mjs`. The CPU test walks both directions at 15 and 60 Hz. It checks all cars, each escalator lane, the fixed stair, both boarding sides, the screen handoff, empty shafts and sampled body, head and train portal clearance. It uses separate starts at the two island ends. No public registration, city bake or activation is included. The isolated fixture uses synthetic tiles and a test facade. The open screen passages omit glass door leaves. The packed checks below extend this fixture.
 
-## Kivenlahti loopback ride, 20 December 2026
+## Indoor baseline, 20 December 2026
 
 Use the [Finnoo setup](metro-finnoo-access.md#kivenlahti-loopback-ride) with both pinned supplements. Choose Monday noon, M1 from Matinkylä towards Kivenlahti. Alight at Soukka. At the northwest end take the vertical lift to V, turn towards the inclined lifts and ride to C. Return the same way. Follow the platform to the southeast end, ride a deep lift to A, then call a local lift and ride down to B. Return via A to M and board a westbound train.
 
 Chromium on Apple M1 Max Metal completed the journey at 15 and 60 Hz simulation steps using the live lift buttons. Both runs arrived on 1122 and reboarded 1137. All three street approaches showed the closure hint. The loopback uses opaque doors and stops movement before the sills. The normal release keeps the platform screens closed.
 
 Compared the shared HSL sheet and operator and passenger photos above with the platform, both banks, transfer and upper halls. The bronze lining, light field and C bank turn are recognisable. Reflections, glazing and lift headers remain simplified. No exterior fit or street access is implied.
+
+## Packed streets, 20 December 2026
+
+Rechecked the 12 August 2024 sheet via [HSL station maps](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat) and compared the operator, ALA and Hagerlund photographs above. Use geometry20 with matin-rebuilt22, kiven-rebuilt22 and the 6,508-cell kiven92 terrain in the western QA client. The normal selector stays unchanged.
+
+At noon on Monday 14 December, ride M1 from either terminus to Soukka. Follow C via V, cross each glazed opening and return to M by lift. Ride both escalator banks up and down. Take a deep lift to A, walk out and back, then use a local car to B. Walk 12 m under the plaza canopy and back. Check the stair in both directions before returning by lift via A to M. Board the next train in the original direction.
+
+Chromium WebGL 2 on Apple M1 Max completed this route at 15 and 60 Hz each way. Eastbound 1203 connected to 1225 and westbound 1122 to 1144. The four runs covered all ten lift cars. The scripted walk used the journey and ground movement APIs, explicit sill checks, E, touch and on-screen controls. Each apron rejected saves. Beyond it, a JSON walking save restored position and time in the live session. Persistent storage stays disabled in western QA. Both M300 cab sweeps passed. Line 12 rendered both ways at both rates.
+
+The B stair turn and reverse local doors still lack direct photographic confirmation. The second C opening and glazing dimensions remain estimates. Beyond the tested A approach, the packed terrain drops to −1.60 m at local (−15318, 3118) inside mapped water w1102566439. The surface of this elevated plaza feature needs a compiler check before release. Leave the source terrain intact.

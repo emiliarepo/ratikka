@@ -149,13 +149,13 @@ export class HUD{
       get('power').style.transform='scaleX('+(m?.handle.power??t.traction)+')'
       get('brake').style.transform='scaleX('+(m?.handle.brake??t.brake)+')'
     }
-    const lift='lift' in j?j.lift:undefined
+    const lift='lift' in j?j.lift:j.railLift
     const show:Record<Choice,boolean>={
       doors,'lift-alternate':!!lift?.alternate,take:'take' in j&&j.take,transfer:action!==null,board:!!j.board,wait:walk&&!j.board&&j.nearby,rate:ride,return:terminal&&!j.card
     }
     write('label-doors',j.doorLabel)
     write('label-transfer',j.transfer)
-    get('hot-transfer').dataset.do=lift?'station-lift':'transfer'
+    get('hot-transfer').dataset.do='lift' in j&&lift?'station-lift':'transfer'
     if(lift?.alternate)write('label-lift-alternate',lift.alternate.label)
     const railway='near' in j&&j.near&&g.routes[j.near.key].vehicle==='sm5'
     write('label-wait',m||railway?'Wait for train':'Wait for tram')

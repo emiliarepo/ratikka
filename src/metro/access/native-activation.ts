@@ -1,7 +1,7 @@
 import type {Scene} from 'three'
 import type {Ground} from '../../core/spatial.js'
 import type {MetroData} from '../data.js'
-import type {MetroReleaseFiles} from '../east-access/release.js'
+import type {MetroReleaseFiles,RegionalTerrain} from '../east-access/release.js'
 import type {Station} from '../stations/frame.js'
 import {validApertures,type StreetPortal,type StreetPortalFactory,type StreetThreshold} from './street-portal.js'
 
@@ -64,6 +64,7 @@ export interface NativeStreetContract {
 
 export interface NativeStreetBuildContext {
   readonly files:MetroReleaseFiles
+  readonly terrain?:RegionalTerrain
   readonly metro:MetroData
   readonly scene:Scene
   readonly footing:Ground

@@ -56,7 +56,7 @@ test('the Sm5 clears a stopped unit with both rates of driver input',()=>{
   }
 })
 
-test('local city resolves both legs of each train without a crossover',t=>{
+test('local city resolves every scheduled Sm5 berth without a crossover',t=>{
   const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync('web/city/'+name+'.rc')).toString())
   if(!existsSync('web/city/paths.rc'))return t.skip('No local city')
   const paths=read('paths')
@@ -65,7 +65,9 @@ test('local city resolves both legs of each train without a crossover',t=>{
   if(!rails[key])return t.skip('No Ring Rail overlay')
   const routes=surfaceRoutes(rails,paths.turns)
   const table=new DutyTable(routes,read('timetable'),paths.turns)
-  for(const key of ['I-0','P-0','I-1','P-1']){
+  const keys=rails['I-1']?['I-0','P-0','I-1','P-1']:['I-0','P-0']
+  for(const key of keys){
+    if(keys.length===2)assert.equal(routes[key].stops.length,26)
     const run=table.next(key,0,28800)[0].run
     for(let i=1;i<run.arrive.length;i++){
       assert(run.depart[i]>=run.trip.departures[i])
@@ -73,6 +75,45 @@ test('local city resolves both legs of each train without a crossover',t=>{
       if(i<run.arrive.length-1)assert(run.depart[i]-run.arrive[i]>=14)
     }
     assert(run.arrive.at(-1)!>=run.trip.arrivals.at(-1)!)
+    if(keys.length===2){
+      const chart=table.charts[key],r=routes[key]
+      // Drive every metre with the shared cab integrator. A conservative
+      // speed target exercises docking independently of the timetable.
+      const cab=new Cab(r,r.first,{},'sm5')
+      for(const [index,stop] of r.stops.entries()){
+        let ticks=0
+        while(stop.s-cab.s>1||cab.speed>.05){
+          const goal=Math.min(12,Math.sqrt(Math.max(0,stop.s-cab.s-1)*1.3))
+          const delta=goal-cab.speed
+          cab.step(1/120,{power:Math.max(0,delta*1.35),brake:Math.max(0,-delta*1.6)})
+          assert(++ticks<110000,key+' stalled before '+stop.name)
+        }
+        assert(Math.abs(stop.s-cab.s)<1)
+        assert.equal(cab.toggleDoors(),'opening')
+        assert.equal(cab.stop,index)
+        assert.equal(cab.doorSide,stop.side)
+        for(let n=0;n<200;n++)cab.step(1/120)
+        assert.equal(cab.doors,1)
+        assert.equal(cab.toggleDoors(),'closing')
+        for(let n=0;n<280;n++)cab.step(1/120)
+      }
+      for(const hz of [15,60]){
+        let previous=r.first
+        const seen=new Set<number>()
+        for(let frame=0;frame<(run.depart.at(-1)!-run.arrive[0])*hz;frame++){
+          const train=chart.sample(run,run.arrive[0]+frame/hz)
+          assert(train.s>=previous-.001&&train.s-previous<=45/hz+.001)
+          if(train.doors===1){
+            assert.equal(train.s,r.stops[train.stop].s)
+            assert.equal(train.doorSide,r.stops[train.stop].side)
+            seen.add(train.stop)
+          }
+          previous=train.s
+        }
+        assert.equal(previous,r.last)
+        assert.equal(seen.size,26)
+      }
+    }
     assert.equal(table.turns[key],undefined)
     assert.equal(displayService(routes[key],run).line,key[0])
     for(const [index,stop] of routes[key].stops.slice(0,-1).entries()){

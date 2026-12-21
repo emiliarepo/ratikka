@@ -1,17 +1,38 @@
+import {centralPassage} from './central-passage.js'
+import {pasila,pasilaOpening,insidePasilaRamp} from './pasila.js'
+import {haaga,haagaOpenings} from './haaga.js'
+import {northIsland,northOpenings,northVantaa} from './north-vantaa.js'
+import {helsinki} from './helsinki.js'
+import {depot} from './depot.js'
+import {equipment} from './equipment.js'
+import type {Sky} from '../view/weather.js'
+import {northMain,northPlatform} from './north-main.js'
+import {puistola} from './puistola.js'
+import {joinIslands,mainLine,islandOpenings,islandPaving} from './main-line.js'
+import {stationLifts} from './station-lifts.js'
+import {westVantaa} from './west-vantaa.js'
+import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
+import {dixi,dixiData,type Dixi} from './dixi.js'
+import {fitTerminal} from './airport-halls.js'
+import {airportTunnel,type AirportTunnel} from './airport.js'
+import {kivisto} from './kivisto.js'
+import {malminkartano} from './malminkartano.js'
+import {railLift,liftData,type Lift} from './lift.js'
+import {accessData,accessDeck,type Access} from './access.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,BufferAttribute,DataTexture,RepeatWrapping,LinearMipmapLinearFilter,ShapeUtils,Vector2,type Group,type Mesh,type BufferGeometry,type MeshLambertMaterial,type Sphere} from 'three'
 import {shelter,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 
-type Line={points:Point[],depot?:boolean}
+type Line={points:Point[],depot?:boolean,electrified?:boolean}
 type Switch=[x:number,y:number,z:number,tx:number,ty:number,tz:number]
 type Portal={z:number,y:number,posts:number[],tracks:number[]}
 type Axis=[x:number,z:number][]
 type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
 type Island={points:Point[],ids:string[],canopy?:Canopy,seams?:number[],faces?:number[][]}
-type RataData={lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
-type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,next:number}
+type RataData={equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
+type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,electrified?:boolean,next:number}
 type Tie=[x:number,y:number,z:number,yaw:number,depot:boolean|undefined]
 type Eye={x:number,z:number}
 type RailMesh=Mesh<BufferGeometry,MeshLambertMaterial> & {userData:{dispose:()=>void}}
@@ -29,7 +50,7 @@ function pair(value:unknown):value is Axis[number]{return numbers(value)&&value.
 function pier(value:unknown):value is Pier{return numbers(value)&&value.length===4}
 function turnout(value:unknown):value is Switch{return numbers(value)&&value.length===6}
 function line(value:unknown):value is Line{
-  return record(value)&&rows(value.points,point,2)&&(value.depot===undefined||typeof value.depot==='boolean')
+  return record(value)&&rows(value.points,point,2)&&(value.depot===undefined||typeof value.depot==='boolean')&&(value.electrified===undefined||typeof value.electrified==='boolean')
 }
 function mast(value:unknown):value is Portal{
   return record(value)&&finite(value.z)&&finite(value.y)&&numbers(value.posts)&&value.posts.length>0&&numbers(value.tracks)
@@ -51,8 +72,17 @@ function island(value:unknown):value is Island{
     face.every(i=>Number.isInteger(i)&&i>=0&&i<n),1))return false
   return (value.seams===undefined||numbers(value.seams))&&rows(value.ids,(id):id is string=>typeof id==='string',1)
 }
+function tunnel(value:unknown):value is AirportTunnel{
+  return record(value)&&rows(value.tubes,(path):path is Point[]=>rows(path,point,2))&&value.tubes.length===6&&
+    rows(value.airport,point,2)&&rows(value.aviapolis,point,2)
+}
 function rataData(value:unknown):value is RataData{
-  return record(value)&&rows(value.lines,line)&&rows(value.points,turnout)&&rows(value.portals,mast)&&
+  return record(value)&&(value.myyrmaki===undefined||myyrmakiData(value.myyrmaki))&&
+    (value.dixi===undefined||dixiData(value.dixi)&&rows(value.dixiFlights,accessData,3))&&(value.airportTunnel===undefined||tunnel(value.airportTunnel))&&(value.kivisto===undefined||
+    rows(value.kivisto,(path):path is Point[]=>rows(path,point,2))&&value.kivisto.length===2)&&
+    (value.rockStation===undefined||
+    rows(value.rockStation,point,2)&&value.rockStation.length===2&&length(value.rockStation[0],value.rockStation[1])>1)&&
+    (value.lift===undefined||liftData(value.lift))&&(value.access===undefined||rows(value.access,accessData))&&rows(value.lines,line)&&rows(value.points,turnout)&&rows(value.portals,mast)&&
     rows(value.spans,deck)&&rows(value.islands,island)&&rows(value.footbridge,point,2)
 }
 
@@ -81,15 +111,15 @@ function aggregate(){
   return t
 }
 
-function track(line:Line,section:(z:number)=>Section){
+function track(line:Line,section:(x:number,z:number)=>Section){
   const {points:p,depot}=line
   const frames=p.map((q,i)=>pose(q,p[Math.max(0,i-1)],p[Math.min(i+1,p.length-1)]))
   let next=.31
   for(let i=1;i<p.length;i++){
     const a=frames[i-1],b=frames[i],n=length(p[i-1],p[i])
     if(n<.001)continue
-    const row=section((a.z+b.z)/2)
-    row.segments.push({a,b,n,depot,next})
+    const row=section((a.x+b.x)/2,(a.z+b.z)/2)
+    row.segments.push({a,b,n,depot,next,electrified:line.electrified})
     row.x0=Math.min(row.x0,a.x,b.x)
     row.x1=Math.max(row.x1,a.x,b.x)
     row.z0=Math.min(row.z0,a.z,b.z)
@@ -125,7 +155,7 @@ function ballast(row:Section,root:Group,gravel:MeshLambertMaterial,mat:MeshLambe
 
 function closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BoxGeometry,tiePaint:MeshLambertMaterial){
   const detail=new Batch(),ties:Tie[]=[]
-  for(const {a,b,n,depot,next} of row.segments){
+  for(const {a,b,n,depot,next,electrified} of row.segments){
     for(const s of [-1,1]){
       const r=s*.762
       detail.stripe(a,b,r-.088,r+.088,-.142,iron)
@@ -137,7 +167,7 @@ function closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:Box
       ties.push([a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u-.22,a.z+(b.z-a.z)*u,
         Math.atan2(a.x-b.x,a.z-b.z),depot])
     }
-    if(!depot||a.z> -2400){
+    if(electrified??(!depot||a.z> -2400)){
       const contact=(q:LinePose)=>xyz(q,0,q.z< -3020?5.518:5.98)
       detail.wire(contact(a),contact(b),.019,0x373c3b)
     }
@@ -267,23 +297,30 @@ function crossing(axis:Point[],m:Batch){
   }
 }
 
-function platform({points,ids,seams,faces:packed}:Island,m:Batch){
+function platform({points,ids,seams,faces:packed}:Island,m:Batch,deck=m){
   const rim=points.slice(0,-1)
   const east=rim.map(p=>p[0]),south=rim.map(p=>p[2])
   const x0=Math.min(...east),x1=Math.max(...east),z0=Math.min(...south),z1=Math.max(...south)
   const faces=packed??ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
-  const k=m.p.length/3
-  for(const a of rim)m.vertex(a,0xb4afa4)
-  for(const [a,b,c] of faces)m.i.push(k+a,k+c,k+b)
+  const north=northPlatform(ids,points)
+  const ramp=pasilaOpening(ids),openings=ramp??north??islandOpenings(ids)??northOpenings(ids)??haagaOpenings(ids)
+  if(openings){
+    for(const [a,b,c] of faces)islandPaving(m,[rim[a],rim[c],rim[b]],openings)
+  }else{
+    const k=deck.p.length/3
+    for(const a of rim)deck.vertex(a,deck===m?0xb4afa4:0xffffff)
+    for(const [a,b,c] of faces)deck.i.push(k+a,k+c,k+b)
+  }
   for(let i=1;i<points.length;i++){
-    if(seams?.includes(i-1))continue
+    if(seams?.includes(i-1)||north?.seams.includes(i-1))continue
     const a=points[i-1],b=points[i]
+    if(ramp&&(insidePasilaRamp(a)||insidePasilaRamp(b)))continue
     m.quad(a,b,lift(b,-1.15),lift(a,-1.15),0x75736e)
     m.beam(a,b,.19,.04,0xe2c069)
   }
   // Sample the rendered triangles including the graded north ends.
   return (x:number,z:number,y:number)=>{
-    if(x<x0||x>x1||z<z0||z>z1)return null
+    if(x<x0||x>x1||z<z0||z>z1||ramp&&insidePasilaRamp([x,y,z]))return null
     for(const [i,j,k] of faces){
       const a=rim[i],b=rim[j],c=rim[k]
       const dx=x-a[0],dz=z-a[2],u=b[0]-a[0],v=b[2]-a[2],r=c[0]-a[0],s=c[2]-a[2]
@@ -299,13 +336,13 @@ function platform({points,ids,seams,faces:packed}:Island,m:Batch){
   }
 }
 
-export function createRata(paths:unknown,stream=false){
+export function createRata(paths:unknown,stream=false,sky?:Sky){
   if(!record(paths)||!paths.rata)return null
   const data=paths.rata
   if(!rataData(data))throw new Error('Bad RC Helsinki–Pasila railway')
   const root=group('Helsinki – Pasila'),parts=new Map<number,Section>()
-  const section=(z:number)=>{
-    const key=Math.floor(z/144)
+  const section=(x:number,z:number)=>{
+    const key=Math.floor(z/144)*65536+Math.floor(x/192)
     let row=parts.get(key)
     if(!row){
       row={segments:[],switches:[],portals:[],x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}
@@ -314,16 +351,53 @@ export function createRata(paths:unknown,stream=false){
     return row
   }
   for(const line of data.lines)track(line,section)
-  for(const sw of data.points)section(sw[2]).switches.push(sw)
-  for(const row of data.portals)section(row.z).portals.push(row)
+  for(const sw of data.points)portalOrSwitch(sw[0],sw[2]).switches.push(sw)
+  for(const row of data.portals)portalOrSwitch(row.tracks[0]??row.posts[0],row.z).portals.push(row)
+  function portalOrSwitch(x:number,z:number){
+    let best:Section|undefined,d=Infinity
+    for(const row of parts.values()){
+      const distance=Math.hypot(Math.max(row.x0-x,0,x-row.x1),Math.max(row.z0-z,0,z-row.z1))
+      if(distance<d){best=row;d=distance}
+    }
+    if(!best)throw Error('Missing railway section')
+    return best
+  }
   const structures=[]
   for(const deck of data.spans){
     const batch=new Batch()
     span(deck,batch)
     structures.push(batch)
   }
+  // The regional bake extrudes even open OSM shelter roofs as solid houses.
+  // Match only the exact outlines rebuilt by this overlay, including tile halos.
+  const roofs=new Set(data.islands.flatMap(i=>i.canopy?['b'+i.canopy.id]:[]))
+  const shells=new Set(roofs)
+  if(data.dixi){
+    for(const id of ['bw395613727','bw395613728','bw395613730']){
+      shells.add(id)
+      roofs.add(id)
+    }
+    for(const f of [data.dixi.north23,data.dixi.north45,data.dixi.east6,data.dixi.east])roofs.add('b'+f.id)
+    for(const f of Object.values(data.dixi)){
+      shells.add('b'+f.id)
+      if(f.bottom>0)roofs.add('b'+f.id)
+    }
+  }
+  if(data.myyrmaki){
+    for(const f of Object.values(data.myyrmaki))shells.add('b'+f.id)
+    for(const f of [data.myyrmaki.one,data.myyrmaki.two])roofs.add('b'+f.id)
+  }
   const station=new Batch(),bridge=new Batch()
-  const islands=data.islands.map(island=>platform(island,station))
+  const central=record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard?centralPassage(root,station):null
+  if(central)helsinki(root,station)
+  const updateEquipment=equipment(data.equipment,root)
+  const yard=depot(data.depotScene,root,station)
+  for(const id of yard.shells)shells.add(id)
+  for(const id of yard.roofs)roofs.add(id)
+  const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
+  const paving=new Batch()
+  const islands=joinIslands(data.islands).map(island=>platform(northIsland(island,data.islands),station,
+    coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
   function level(x:number,z:number,y:number){
     for(const sample of islands){
       const hit=sample(x,z,y)
@@ -331,13 +405,55 @@ export function createRata(paths:unknown,stream=false){
     }
     throw Error('Station fixture outside platform')
   }
-  const barriers=data.islands.flatMap(i=>i.canopy?[shelter(i.canopy,root,station,level)]:[])
+  const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level)]:[])
+  if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
+  const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi)
+  const platformIds=new Set(data.islands.flatMap(i=>i.ids))
+  const western=haaga(platformIds,station,root)
+  for(const id of western.roofs){roofs.add(id);shells.add(id)}
+  barriers.push(...western.barriers)
+  const vantaa=northVantaa(platformIds,station,root)
+  const north=northMain(platformIds,station,root)
+  barriers.push(...north.barriers)
+  for(const id of [...eastern.roofs,...north.roofs,...vantaa.shells]){shells.add(id);roofs.add(id)}
+  const concourse=data.dixi&&data.dixiFlights&&dixi(data.dixi,data.dixiFlights,station,root)
+  if(concourse)barriers.push(concourse.blocked)
+  const cave=data.rockStation&&malminkartano(data.rockStation,station,root)
+  const covers=data.kivisto&&kivisto(data.kivisto,station,root)
+  const mouths=data.airportTunnel&&airportTunnel(data.airportTunnel,root,structures)
+  for(const id of mouths?.shells??[]){roofs.add(id);shells.add(id)}
+  const bole=data.islands.some(i=>i.ids.includes('w688162493'))?pasila(root,station,level):null
+  if(bole)barriers.push(...bole.barriers)
+  const original=stationLifts(root,[...(concourse?.lifts??[]),...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[]),...(central?.lifts??[])],data.lift&&railLift(data.lift))
+  const car=westVantaa(platformIds,data.myyrmaki,station,root,level,original)
+  for(const id of car.roofs){roofs.add(id);shells.add(id)}
+  barriers.push(vantaa.blocked,...car.barriers)
+  const terrainCut=(x?:number,z?:number,size?:number)=>
+    car.cut(x,z,size)+(cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.cut(x,z,size)??'')+eastern.cut(x,z,size)+north.cut(x,z,size)+vantaa.cut(x,z,size)+western.cut(x,z,size)+(bole?.cut(x,z,size)??'')+(central?.cut(x,z,size)??'')
+  if(cave)barriers.push(cave.blocked)
+  const links=data.access?.slice().sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
+  const hallBelow=data.myyrmaki?.hall
   const walk=crossing(data.footbridge,bridge)
   function surface(x:number,z:number,y:number){
+    const cabin=mouths?.surface(x,z,y)??car.surface(x,z,y)
+    if(cabin)return cabin
+    const passage=central?.surface(x,z,y)??bole?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)
+    if(passage)return passage
+    const hall=concourse?.surface(x,z,y)
+    if(hall)return hall
+    if(links)for(const link of links){
+      const hit=link(x,z,y)
+      if(hit)return hit
+    }
     for(const sample of islands){
       const hit=sample(x,z,y)
       if(hit){
         hit.blocked=barriers.some(blocks=>blocks(x,z))
+        if(mouths&&mouths.platforms.has(hit.id))return {...hit,blocked:hit.blocked||mouths.blocked(x,z),object:mouths}
+        // The hall walls are at street level below the Myyrmäki platforms.
+        if(hallBelow&&hit.y>hallBelow.center[1]+hallBelow.top&&
+          Math.hypot(x-hallBelow.center[0],z-hallBelow.center[2])<Math.hypot(hallBelow.length,hallBelow.width)/2+1)
+          return {...hit,object:hallBelow}
         return hit
       }
     }
@@ -357,6 +473,8 @@ export function createRata(paths:unknown,stream=false){
   }
   function update(_ctx:unknown,eye?:Eye|null){
     if(!eye)return
+    if(mouths&&record(_ctx)&&finite(_ctx.time))mouths.update(eye.x,eye.z,_ctx.time)
+    updateEquipment(eye.x,eye.z)
     for(const mesh of decks){
       const sphere=mesh.geometry.boundingSphere
       if(!sphere)continue
@@ -390,6 +508,9 @@ export function createRata(paths:unknown,stream=false){
     }
   }
   function dispose(){
+    vantaa.dispose()
+    mouths?.dispose()
+    car.dispose()
     root.userData.dispose()
     tieShape.dispose()
     tiePaint.dispose()
@@ -397,5 +518,14 @@ export function createRata(paths:unknown,stream=false){
     gravel.dispose()
     mat.dispose()
   }
-  return {group:root,update,surface,dispose}
+  return {group:root,update,surface,dispose,shells,roofs,fitTerminal:mouths?fitTerminal:undefined,keepPlant:car.keepPlant,openPasila:!!bole,terrainCut:central||bole||data.dixi||data.myyrmaki||car.roofs.length||cave||covers||mouths||eastern.roofs.length||eastern.lifts.length||north.hasCuts||vantaa.lifts.length||western.roofs.length?terrainCut:undefined,
+    lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
+    contact(from:Point,x:number,z:number){
+      const cabin=mouths?.contact(from,x,z)??car.contact(from,x,z)
+      if(cabin!==undefined||!western.overTram(from,x,z))return cabin
+      const deck=surface(x,z,from[1])
+      if(deck?.kind==='platform'&&!deck.blocked)return deck.y
+    },
+    advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt);vantaa.advance(p,dt)},
+    canSave(p:Eye & {y:number}){return mouths?.canSave(p)!==false&&car.canSave(p)}}
 }

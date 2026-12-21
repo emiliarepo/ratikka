@@ -38,18 +38,18 @@ a playable or accessible journey.
 
 ## Layout audit of the local routes
 
-The six stations below were compared with the diagrams on 20 December.
-The other 18 PDFs were retrieved and dated for the next sections. Their
-street connections still need individual checks.
+The layout notes below cover all 24 stations. The local overlay has
+boarding platforms in both directions. Street connections and step-free
+journeys still need individual checks.
 
 - **Helsinki**. Tracks 1–3 are on the Kaisaniemenpuisto side and 12–19 on
   the Elielinaukio side. The two local departures use 1 and 17 and arrivals
   use 2 and 18. The feed gives a range or no exact track here. These are
-  assigned berths within the appropriate banks. Check the step-free routes
-  via Bergbominkuja and Elielinaukio before claiming street access.
+  assigned berths within the appropriate banks. The [local journey check](#helsinki-and-pasila)
+  covers the two street approaches and the terminal crossing.
 - **Pasila**. The map shows five paired islands and single-sided track 11.
-  I uses 2 and 10 and P uses 11 and 1. The lifts to the upper concourse,
-  north access and transfers across Pasilansilta still need through checks.
+  I uses 2 and 10 and P uses 11 and 1. The same check covers the
+  upper concourse, Pasilansilta frontage and northern passage.
 - **Käpylä**. The separate faces are 3 and 4. Check both ends, especially
   the Panuntie access and the marked alternative at the southwest end.
 - **Oulunkylä**. The 11 August 2025 map supersedes the February 2020
@@ -63,9 +63,440 @@ street connections still need individual checks.
   tram 15 and must not be used for planning transfers.
 - **Huopalahti**. I/P use the island between 3 and 4. The diagram shows
   tram 15 below the railway, 11 to Keilaniemi (H0745) and 12 to Itäkeskus
-  (H0744). The lift and stairs between these levels are still unverified.
+  (H0744). See the [western branch walks](#western-branch-walks) for the
+  tram connection and the two other underpasses.
 - **Ilmala**. The 3/4 island, Hakamäentie crossing and southeast bridge
   are separate levels. Keep the two openings and verify the mapped lifts
   and stair connections. The canopy is independent of the crossings.
 
 None of these checks certifies a continuous street-to-train journey.
+
+### Oulunkylä to tram 15
+
+The local `--outer` build follows the northeast stairs (OSM w30490639,
+34 steps), the underpass (w28867947, w911332947), w1082632716 and
+w26014759 to the 36 steps on w649750414. At the top, w1082632713 and
+w355544780 reach the existing crossing on w28867942. The stair counts
+and plan positions come from OSM. Widths, concrete finishes, soffit,
+handrail and light details are approximations. The municipal terrain
+profile gives roughly 17.1 m N2000 below the tracks and 21.5 m at
+the tram approach. The copied terrain is cut under these paths.
+
+Run `qa/ring_rail.py` against the overlay. It walks to the two feed
+stops on 11 and 12 and returns to the rail island on each trip.
+This tests stair access only. The lift, accessible onward path,
+southwest entrance and street exits still need verification. Exposed
+terrain beside the stairs and gaps alongside the underpass remain.
+
+The northeast lift now connects tracks 3–4 to the underpass in the
+local overlay. OSM node [3273641436](https://www.openstreetmap.org/node/3273641436)
+gives the 1.19 × 1.78 m car and 0.89 m opening. Ways 464957442 and
+464957441 place the two doors. The shared lift model approximates
+the finish, door height and travel time. Use E in the cabin or to
+call the car. Saves resume after leaving the cabin. The WebGL check
+rides both ways and attempts to exit and save during motion.
+
+**Construction conflict**. HSL shows a ramp. The cached OSM snapshot
+marks [1082632714](https://www.openstreetmap.org/way/1082632714) and
+[1568332554](https://www.openstreetmap.org/way/1568332554) as
+`access=no` for construction. The first note mentions May 2026.
+The snapshot cannot establish whether they have since reopened.
+Do not count this route as a verified step-free connection to tram 15.
+
+### Pohjois-Haaga
+
+The August 2025 HSL sheet shows two elevated side platforms. The west
+side is 1 (P toward Kannelmäki), the east side 2 (I toward Huopalahti).
+Both are left-hand boarding on the local I/P tracks. The diagram shows
+stairs and lifts on both sides and a WC on the east.
+The [Traficom and Väylävirasto field survey, pp. 5–11](https://www.doria.fi/bitstream/handle/10024/186064/Liite_24_Pohjois-Haaga.pdf?sequence=25#page=5)
+shows the paved edges, continuous screens, blue-green columns and
+shallow V roofs. The six platform polygons and four viaduct ways are
+in the overlay. Track height across the two spans is interpolated from
+the terrain at the abutments. The local station replaces the solid
+w27780124 extrusion with two lift and stair entrances, shelters and
+the walk beneath the tracks. The current facade and room dimensions
+remain estimates.
+
+### Pukinmäki and Kannelmäki
+
+- The August 2024 Pukinmäki map places I and P on island 3/4 over
+  Kehä I. A lift and stairs connect at the north end, with additional
+  stairs near the road. OSM marks the two tracks crossing the road
+  on w16156873 and w25701820. Fit rail height between the abutments,
+  avoiding terrain samples on the lower roadway. The [survey photos,
+  pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_26_Pukinm%C3%A4ki.pdf?sequence=27#page=5)
+  show paving, a contrasting edge strip and columns.
+- The September 2026 Kannelmäki sheet marks the station bridge closed
+  for construction. It distinguishes a longer accessible detour from
+  a shorter route with stairs. Retain the side platforms, P on 1 and
+  I on 2. See [field photos, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_08_Kannelm%C3%A4ki.pdf?sequence=9#page=5).
+  The earlier photos cannot establish that the bridge has reopened.
+
+For Pukinmäki see the northern Helsinki checks below. For Kannelmäki see the [western branch walks](#western-branch-walks).
+
+### Malmi and Malminkartano
+
+The August 2022 Malmi map shows tracks 3 and 4 on the same island
+between two concourses. The central lift and stairs connect to the
+shopping centre crossing. The southern crossing has its own stairs
+and lift. See [field photos, appendix 16](https://www.doria.fi/bitstream/handle/10024/186064/Liite_16_Malmi.pdf?sequence=17#page=5).
+The local bridge and lift checks below cover both ends of Malmi.
+
+The August 2025 Malminkartano map places 1 on the west, 2 on the
+east, with access at both ends. The 232 m rock cut uses the mean
+portal positions of w124549115 and w124549114. The platform polygons
+are w30727334 and w30727336. Both tracks are fitted to the approaches
+at 23.36 m N2000. The roof section, clearance, red ribs, lights and
+protective canopies are estimates from [the earlier survey, pp. 5–7](https://www.doria.fi/bitstream/handle/10024/186064/Liite_17_Malminkartano.pdf?sequence=18#page=5).
+[Kaupunkiliikenne’s 2 September 2026 update](https://kaupunkiliikenne.fi/hankkeet/liikenne-palaa-malminkartanon-juna-asemalle-perusparannustyot-jatkuvat/)
+describes lighter finishes, new lights and planned spring 2027 murals.
+The game omits the pre-renovation artwork. Check the finished surfaces,
+benches, lighting and both portal walks against newer photos. See the portal walks below.
+
+### Tapanila and Myyrmäki
+
+Tapanila has one island between tracks 3 and 4. The July 2024 diagram
+shows the southern lift and stairs. See [the platform survey](https://www.doria.fi/bitstream/handle/10024/186064/Liite_30_Tapanila.pdf?sequence=31#page=5)
+for the canopy and paving. The July 2026 Myyrmäki map places track 1
+west and 2 east above the bus interchange. The local boarding surfaces
+join six OSM fragments on 1 and three on 2. Compare the
+[Myyrmäki survey](https://www.doria.fi/bitstream/handle/10024/186064/Liite_20_Myyrm%C3%A4ki.pdf?sequence=21#page=5).
+Compare [Vantaa’s platform photograph](https://www.vantaa.fi/fi/hankkeet/hanke/myyrmaen-asemanseudun-turvallisuutta-ja-viihtyisyytta-parannetaan)
+and the [forecourt view](https://vaunut.org/kuva/55271). Myyrmäki has
+two local stair pavilions, the lower passage and two steel canopies
+with strip lights, green railings and yellow post guards. The stair
+route joins 1 to 2. The wheelchair symbol on HSL’s map does not
+describe the current game. Neither lift, the paired escalators,
+the bus interchange, artwork nor street entrances are ready.
+Tapanila now has the southern overbridge, a through lift and stairs.
+The northern ramp leads to the underpass and the eastern footpath.
+The blue frames follow the survey photographs on pages 5–7. The
+southern pavement connection uses a simplified bend.
+
+### Puistola and Louhela
+
+The August 2020 Puistola diagram in HSL’s directory shows tracks 3
+and 4 on one island, reached from both ends. The lift and the bus
+interchange are at the southern end. See [appendix 25, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_25_Puistola.pdf?sequence=26#page=5).
+Recheck bus routes against the service week before linking transfers.
+
+At Louhela the July 2026 sheet shows tracks 1 and 2 sharing an island.
+Both trains open on the right, unlike Myyrmäki. Uomatie runs beneath
+the southern approach beside the lift and stairs. See [appendix 15,
+pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_15_Louhela.pdf?sequence=16#page=5).
+Both stations have boarding surfaces only. Canopies, crossings,
+vertical access and the surrounding streets remain to be built.
+
+### Tikkurila and Martinlaakso
+
+The June 2026 Tikkurila sheet places platform 5 on the 4/5 island
+and platform 6 on the east side. Both trains open left. See the
+[track correction](sources.md#tikkurila-track-assignment), [VR view
+from above](https://www.vr.fi/en/railway-stations-and-routes/tikkurila)
+and [Dixi bridge view](https://www.rakennusfakta.fi/tikkurilan-toimisto-ja-liikekeskus-dixi/project.html).
+The diagram marks bus bays 1–15 closed for construction. Recheck
+temporary stops before adding bus transfers.
+
+The local Dixi exterior follows the [mapped buildings](sources.md#tikkurila-station-buildings).
+Compare [YIT’s north view](https://news.cision.com/yit-oyj/r/major-part-of-the-office-properties-of-commercial-centre-dixi-developed-by-yit-leased%2Cc2411244),
+[the trackside view](https://vaunut.org/kuva/96724) and
+[Otto Karikoski’s photograph](https://raidepuolue.fi/uutiset//vyl-tikkurilan-asemasilta-suljettu-muutamana-hiihtolomayn).
+The coloured rooftop lettering, recessed green panel and façade
+bands follow those views. The [bridge hall](https://moodi.fi/kiinteistomme/liike-ja-lahipalvelut/kauppakeskus-dixi-ratatie-11-vantaa/)
+has roof ribs, skylights, suspended panels and signs for 2–3, 4–5
+and 6. The [escalator approaches](https://www.rakennusfakta.fi/tikkurilan-toimisto-ja-liikekeskus-dixi/project.html)
+use fixed steps with a shared walking surface per pair. The stair
+towers use through lifts. The west stairs turn at the intermediate
+landing inside Dixi. The east stairs descend towards Jokiniemi.
+Retail interiors remain closed. Tracks 1–4 provide station context only.
+
+The northern crossing is an underpass. HSL labels the symbol
+`Alikulkutunneli`. OSM ways 30619677, 91325242 and 91325250 run
+below the tracks. The ramps join the two islands to the tunnel.
+The southern crossing follows way 30620090 with stairways and
+two lifts. The two southern lift positions follow the OSM nodes
+at the ends of ways 460795958 and 460795959. The four central
+cars still use the tower footprints. OSM puts the central lift nodes
+closer to the middle of the hall. Resolve the difference before
+claiming a surveyed fit. The mezzanine and tunnel heights are estimates.
+
+The July 2026 Martinlaakso diagram places 1 and 2 on one island.
+Both trains open right. The southern lift, stairs, covered waiting
+area and bus interchange remain to be built. See the
+[platform survey, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_18_Martinlaakso.pdf?sequence=19#page=5).
+
+### Hiekkaharju and Vantaankoski
+
+The July 2026 Hiekkaharju diagram puts 3 and 4 on the same island.
+Platform 5 lies further south and serves neither scheduled call.
+Both ends now have stairs and through lifts. The south passage
+reaches the two flights beside Hiekkaharjuntie. The northern
+passage extends to the cycle paths on both sides.
+See [appendix 2, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_02_Hiekkaharju.pdf?sequence=3#page=5)
+for the white canopy, brick paving and separate platform 5.
+
+Vantaankoski’s July 2026 diagram shows a single island with stairs
+and a lift at each end. The
+[former terminal](https://vaunut.org/kuva/475) predates the
+[through track construction](https://vaunut.org/kuva/71454).
+Use the [2013 view](https://commons.wikimedia.org/wiki/File:Vantaankosken_rautatieasema_2013-06-18.JPG)
+for the long canopy. The private model connects the island to
+Martinkyläntie and the northern footbridge toward Monsaksenraitti.
+The lift positions follow OSM nodes 2274053721 and 4729094486 with
+offsets to clear the stair flights and the train doors.
+
+### Leinelä and Vehkala
+
+The July 2026 diagrams show a shared island at each station. Leinelä
+has track 1 to the north, 2 to the south and access at both ends.
+Compare [the Leinelä canopy](https://tammet.fi/en/reference/leinela-train-station/)
+and the [view across both tracks](https://en.wikipedia.org/wiki/Leinel%C3%A4_railway_station).
+Vehkala has track 1 west and 2 east. Stairs and lift serve the crossing
+beneath the island. See [the south approach](https://vaunut.org/kuva/103269)
+and [the platform](https://vaunut.org/kuva/130554). The stairs and lifts
+flank the Härkähaantie and Sanomatie crossing. OSM nodes 3196365071
+and 3196365072 locate the two lift cores. At Leinelä the western
+footbridge has a separate street lift in addition to the island lifts
+at either end (3264182773, 3264164249 and 3264164242). The eastern
+connection leads to Leinelän puistotie.
+
+### Kivistö
+
+The July 2026 sheet places track 1 to the northwest of the island
+and track 2 southeast. The three entrances are Vantaankoskentie,
+Topaasiaukio and Keimolantie. The [station
+architect’s photographs](https://www.onearchitects.fi/projects/kivist%C3%B6-railway-station)
+show alternating grey concrete panels, long lights and suspended
+blue signs. Compare the [train-side view](https://www.joo-kodit.fi/joomag/kivisto).
+The roof follows the mean of OSM ways 166666966 and 166666967.
+Ways 136413799 and 136413801 define the separate shorter cover.
+The platform height is a provisional fit to exposed rail either
+side of the box. The canopy cross section, light spacing and panel
+layout are visual estimates. Each entrance has two through lifts,
+a fixed stair and two moving escalators. The three facades replace
+OSM buildings 320317131, 320317134 and 452947236. The vertical fins,
+ceiling rings and seating are approximations.
+
+### Northern station replay
+
+On 21 December 2026 the HSL directory returned a browser challenge.
+All four July PDFs fetched from the directory links above matched
+their recorded SHA-256 hashes. The platform and exterior photographs
+above establish the general form. They do not cover every landing,
+lift interior or street approach. The private overlay fits the OSM
+stairs and lift nodes to the packed islands and the sampled regional
+ground. Bridge grades, headroom, signs and facade colours still need
+field confirmation. The surrounding bus bays and onward transfers
+have not been audited.
+
+Run `python -m qa.north_vantaa PREVIEW` after building the client.
+Use the private regional directory containing `city`, `trunk` and the
+western route files. The check starts with line 12 in both directions
+and both driving and riding modes. At each I and P call it leaves the
+train, walks each entrance, visits the street, rides the lifts and
+boards again at 15 and 60 Hz. It also checks both escalator directions
+at all three Kivistö entrances. The replay holds the train at the
+scheduled stop while testing access. It does not measure transfer times.
+
+### Lentoasema and Aviapolis
+
+On 21 December 2026 I checked both [HSL station diagrams](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat)
+again. The July 2026 [Aviapolis](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/aviapolis_700x1000_07_2026.pdf)
+and [Lentoasema](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/lentoasema_700x1000_07_2026.pdf)
+files match the hashes above. P uses track 1 and I uses track 2 on each island.
+
+The [PES Architects photographs](https://www.pesark.com/keharata.html)
+show the Aviapolis pavilions and ochre red escalator wells in views 3 to 13.
+Views 14 to 22 show the airport rock walls, blue wells and Tietotie glazing.
+[Finavia](https://www.finavia.fi/en/newsroom/2021/renewed-helsinki-airport-finavia-open-spectacular-terminal-1-december)
+dates the new travel centre to December 2021. The HSL diagram takes precedence
+over older photographs of the airport approach. All finishes and wall art are
+procedural. No photographs are in the client.
+
+The [access plan](../src/rata/airport-plan.ts) follows OpenStreetMap in the
+local EPSG:3879 frame. At Aviapolis, ways 462123857 and 462128913 trace the
+corridors. The inclined cars follow the banks beside 462123855 and 462128907.
+The pavilions replace buildings 275038602 and 275038601. At Lentoasema the
+two upper flights follow 1006424517 and 1006424516. Tietotie has four
+switchback flights within the entrance of building 355761291. The short,
+overlapping OSM step lines there do not give credible runs for the rise, so
+the landing spacing is estimated. The [fitted levels](sources.md#airport-tunnel-and-island-heights)
+remain provisional. The model uses two moving lanes per bank and one vertical
+car per lift bank. It does not reproduce every parallel machine.
+
+The terminal link follows way 1006424521 through the travel centre to door
+9310842905. Two bounded openings in shell `br18943528` preserve the terminal
+above the passage. Recheck the shell hash on tile `5_-86` after refreshing
+the regional source.
+
+Run `python -m qa.airport_stations CANDIDATE` with the regional candidate
+directory containing `city`, `trunk` and the four Metro manifests. The check
+prepares Line 12 in both directions. At each I and P call it checks the
+six door landings, alights, walks up the escalators, steps beyond the street
+threshold, returns by lift, rides back up, walks down and boards a scheduled
+train. It repeats at 15 and 60 Hz. The walk uses swept ground moves between
+waypoints. Lift clocks and escalator carry run at the selected step rate.
+The script saves platform, bank, hall and entrance views in
+`.local/captures/airport`.
+
+Recheck the roof joins, side entrances, pavilion glazing and wall art against
+recent photographs before calling these stations complete. No independent
+measurements confirm the transfer levels, the width of the terminal openings
+or the switchback landings.
+
+### Main line access checks, 21 December 2026
+
+The HSL directory returned a challenge page on recheck. The three
+linked PDFs for Tikkurila, Hiekkaharju and Tapanila still matched
+the hashes above. Compare the Dixi hall, aerial view and entrance
+photographs from Moodi with the two platform surveys linked above.
+
+Run `python -m qa.main_line_access /path/to/fixed` with the regional
+city directory. The check starts at each station in both directions.
+It walks the listed paths out and back and rides nine lifts at 15 and
+60 Hz. It starts at the route and lift landings. It does not prove a
+continuous accessible journey from every train door to every bus stop.
+The western ends of the Tikkurila tunnels and the approaches beyond
+the Hiekkaharju street stairs still need a street-level survey.
+
+### Puistola access on the regional build
+
+The HSL diagram above places tracks 3 and 4 west to east. The coloured
+canopy and the south station building use opposite local axes. Both signs
+must identify the same track along the entire island.
+
+OSM ways 25682058, 25681883 and 25682056 connect the southern platform
+stairs to the Tapulikaupunki side. Nodes 4575743330 and 4575743331
+locate the two through lifts. Their centres are spread to fit the shared
+cabins. Replace the solid building bw192994318 only when drawing this
+entrance. Check from the south end of the coloured canopy looking south
+because the generic building can hide the entire entrance even if walks pass.
+At the north end use ways 25682064, 87706977 and 45110469. The lower
+levels, roof detailing and wall finishes are fitted estimates.
+
+Run python -m qa.main_line_access against the assembled regional directory.
+It covers both ends and both cars. Walks end on the authored approaches.
+The onward pavement and bus connections still need checking.
+
+### Ilmala access on the regional city
+
+The February 2026 HSL plan above and the [station survey, pages 5 and 12](https://www.doria.fi/bitstream/handle/10024/186064/Liite_05_Ilmala.pdf?sequence=6) show the platform shelter and shared lift. The two street levels open toward the northwest, with tracks 3–4 on the opposite side in this model. Door orientation, the lower landing bypass and stair structures are estimates. The southeast footbridge uses the mapped ends of way 1443966365 with fitted heights. The two adjacent embankments are still angular.
+
+Run `python -m qa.main_line_access CITY` against the unified regional fixture. At Ilmala the test walks both bridge arms, the lower passage and Hakamäentie stairs both ways, then rides all three levels at 15 and 60 Hz. In the top cabin check that L offers Raiteet 3–4 alongside the street destination and that the prompt disappears during travel. These tests stop at the crossing ends.
+
+
+### Northern Helsinki passenger checks, 21 December 2026
+
+Fetched all four diagrams again from the [HSL directory](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat).
+Their SHA-256 values match the table above. The station frames use the two
+packed platform outlines, with entrances measured against the regional OSM
+extract and heights checked against the local terrain. Roof profiles, colours,
+stair widths, bridge levels and finishes are estimates. Photos informed the
+geometry only. No photo textures ship.
+
+- Käpylä has separate Panuntie cars n4575441973 and n4575441972 and
+  southwest stairs w26504263 on track 3. The packed station buildings are
+  b755109 and b768947. Compare the [platform view](https://upload.wikimedia.org/wikipedia/commons/5/51/Train_arrived_to_K%C3%A4pyl%C3%A4_railway_station_in_K%C3%A4pyl%C3%A4%2C_Helsinki%2C_Finland%2C_2022_May.jpg) and
+  [opposite face](https://mediani.fi/media/product-images/6/MTV_Kolmiodraama_Kpyl_vko_10_diginytt-4.jpg).
+- Oulunkylä retains the northeast tram connection and adds the southwest
+  descent w30490642 to w19835389. Compare the [roof edge](https://upload.wikimedia.org/wikipedia/commons/b/b9/Oulunkyl%C3%A4_station.JPG)
+  and [underside](https://mediani.fi/media/product-images/6/Resurs_Bank_Oulunkyl_vk_13_diginytt-4.1200x800.jpg).
+- Pukinmäki has the Eskolantie lift n3273641432 and stairs w286249352,
+  the Kehä I stairs w233093256 and the southern flight w53016506.
+  Compare the [platform columns](https://mediani.fi/media/product-images/6/MTV_Suurmestari_Pukinmki_vko_11_diginytt-1.1200x800.jpg) and [bridge profile](https://upload.wikimedia.org/wikipedia/commons/6/6d/Pukinm%C3%A4ki_station.jpg).
+- Malmi has the southern crossing w34939391, stairs w25701122, a pair
+  of platform lifts at the north hall and exits toward both shopping centres.
+  Compare the [shelter](https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/Malmi_railway_station_in_February.jpg/1280px-Malmi_railway_station_in_February.jpg), [bridge](https://images.ctfassets.net/gshi3wijcp49/2uLkHj36E8QOjKQawuaizA/8df70abf131e95b19329d3cb30bc579b/malmi-station-header.jpg) and
+  [hall approach](https://stplattaprod.blob.core.windows.net/liikenneprod/styles/3_2_m/azure/malmi_21_019__1200x800.jpg?h=10d202d3&itok=oPBNNZol). The two outer shopping centre lifts stand at
+  the bridge thresholds because the packed malls have solid interiors.
+  The paired platform cars are spaced farther apart to separate their controls.
+  The escalator is a fixed flight. Mall interiors, full roadside connections
+  and exact facade and handrail clearances remain unverified.
+
+Run `python -m qa.north_main_access PATH_TO_FIXED` with the combined city.
+Each service uses its own train door, walks a route out and back, and reboards.
+Separate walks check the other exits and both directions of each car at
+15 and 60 Hz. The tests do not certify every route from the surrounding
+street network or a step-free transfer between every pair of stops.
+
+### Western branch walks
+
+On 21 December 2026 the four directory links still pointed to the
+editions and hashes in the table. The enlarged Pohjois-Haaga diagram
+shows a lift beside the WC as well as one on the west. Compare the
+[Huopalahti survey, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_03_Huopalahti.pdf?sequence=4#page=5)
+and the three surveys above. The photos predate the current works.
+
+Run `python -m qa.haaga PATH_TO_FIXED --output /tmp/haaga-views` from
+the project environment. Supply the regional directory containing
+`city`, `trunk` and the four Metro branch files. The check starts line
+12 both ways in drive and ride modes at 15 and 60 Hz. For I and P it
+checks six door landings, alights, walks each route out and back and
+reboards the same service. Lift travel uses 60 Hz. Each screenshot
+looks back along the final leg.
+
+- **Huopalahti** uses the existing w84722929 stairs and a new lift to
+  the two tram platforms. The packed tram wall rises above the railway.
+  Upper contact uses the rail platform over this wall. The car sits
+  4.5 m towards Helsinki from OSM n4548292513 to
+  keep its lower doors inside the lining. The southern crossing has
+  stairs w84948353 and lift n3522511513. The north uses w85547462.
+  Both outer underpass floors are estimates. The walks cover both exits of each
+  outer underpass. Boarding tram 15 remains unverified.
+- **Pohjois-Haaga** has separate 1 and 2 routes via stairs and lifts.
+  The two door pairs in OSM represent two cars. The west path ends
+  before the office at w38579281. The WC is an exterior detail.
+- **Kannelmäki** keeps the bridge closed. OSM w439866570 is its
+  elevated roof. Check the shorter stair connection at w331218055
+  and the longer street route via Sitratie and the northern crossing
+  w330716951. The eastern approach between Tahtipolku and w12374682
+  is approximate. Walkability alone does not establish wheelchair
+  grades, continuous pavement or current construction boundaries.
+- **Malminkartano** follows both sides beyond the two portals.
+  Compare w248446667 and w190644723 at the south and w672842645
+  and w672842641 at the north. The northern rock bank remains steep.
+  Portal surrounds, retaining walls, seats and finishes are estimates.
+
+## Helsinki and Pasila
+
+Reopened the HSL directory and downloaded both 7 November diagrams on
+21 December 2026. Both hashes match the table. The OSM IDs below refer to
+the [local Helsinki extract](sources.md). Photographs informed the shapes
+and finishes. No image or diagram is part of the client.
+
+At **Helsinki**, compare the [east approach](https://european-rail.com/train-service-from-helsinki-to-tampere-in-finland/),
+[tracks 17 and 18](https://commons.wikimedia.org/wiki/File:Platforms_17_and_18_at_Helsinki_Central_railway_station_on_a_March_morning.jpg)
+and [older yard views](https://www.ebe-data.com/Hobby/Jernbanebilder/Finland/Jernbane.htm).
+The I/P banks have level street routes. Cross by the buffer stops for a
+step-free transfer. The passenger passage follows w16759161, with stairs
+at w470004897 and w1148057158 and lifts near n4642563750, n4642563748,
+n4642563760 and n173248867. The stairs and lifts reach tracks 5–10.
+The west stair sits about six metres farther into the apron to clear the
+frontage. The west lift moved about four metres north. The middle flights
+clear the existing overhead equipment and edge markings. The passage
+floor is estimated at 0.37 m to clear the client's water plane. The
+separate Kaisantunneli cycle route and a continuous interior connection
+to the Metro are outside this check.
+
+At **Pasila**, compare the [VR station view](https://www.vr.fi/en/railway-stations-and-routes/pasila),
+[Tripla stair bank](https://d360a826i0u3o3.cloudfront.net/o/hyperin-portal/imageserver/tenants/2091/Tripla%20laituri%203%201000px.jpg)
+and [platform and roof photographs](https://www.tohology.com/en/travel-stories/events/the-mall-of-tripla-the-largest-in-northern-europe-is-now-open-in-helsinki/).
+The northern ramps follow w28477046, w28476984, w28476983, w28476986,
+w28857616 and w649127833 to the crossing at w60082977. The southern
+gallery groups the stairs and lifts near w730142816 and w1134256267,
+north of the packed bridge and podium. This shortens some transfers and
+moves some lift doors about 40 m from their mapped positions. Two bays
+lead to the bridge frontage. Escalators, other retail doors and onward
+boarding at individual street stops remain unverified. Check dimensions
+and finishes against current interior photographs before a public release.
+
+Run `python -m qa.helsinki_pasila CANDIDATE` with the directory containing
+`city`. The test serves a temporary unified city, checks every train door,
+walks from a scheduled I or P train to the street and boards again at
+15 and 60 Hz. At the terminus the return uses the adjoining departure
+track. The test visits all ten lift cars in both directions and checks
+the stair landings. Line 12 controls cover five cab frames in each
+direction at both rates. Inspect the 15 Hz views in
+`.local/captures/helsinki-pasila` for platform edge clearance, walls
+across doors and water in the passages.

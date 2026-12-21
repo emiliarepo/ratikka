@@ -10,13 +10,22 @@ const affected=new Set([37087931,37087913,37087918,35473292,27125835,35465573,62
 const shells=new Map([[6269231,'bw666255535'],[35465570,'bw666255535'],
   [6269232,'bw8041408'],[179138088,'bw8041408']])
 
-export function branchClearance(directions:readonly MetroDirection[]){
+export function branchClearance(directions:readonly MetroDirection[],branch:'mellunmaki'|'vuosaari'='mellunmaki'){
   const cuts:ReturnType<typeof footprint>[]=[]
+  // Puotila's two halls extend past the island cut. Clip only inside their
+  // walls, from the buried stair feet to the ticket floors at 7.8 and 7 m.
+  if(branch==='vuosaari'&&directions.some(d=>d.stops.some(s=>s.station==='1000115'))){
+    cuts.push(footprint([[
+      [8086.14,-5014.66],[8084.35,-5000.78],[8060.51,-5004.05],[8062.30,-5017.93],
+    ],[
+      [8233.27,-4993.50],[8231.21,-4977.53],[8262.32,-4973.27],[8264.38,-4989.24],
+    ]],-1.6,9))
+  }
   const openings=new Map<string,{vertices:[number,number][];y:[number,number]}[]>()
   for(const d of directions){
     const {world}=alignment({id:d.id,points:d.points,stops:[]},[])
     for(const {way,fromS,toS,kind} of d.corridorSections??[]){
-      if(!way||!affected.has(way))continue
+      if(!way||(branch==='vuosaari'?kind==='covered':!affected.has(way)))continue
       const width=kind==='covered'?2.54:1.84
       for(let s=fromS;s<toS;s+=16){
         const end=Math.min(s+16,toS)

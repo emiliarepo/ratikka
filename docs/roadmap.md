@@ -6,7 +6,7 @@ Updated 20 December 2026 against [2.0.1](../CHANGELOG.md). See [known issues](is
 
 **Western Metro and accessible journeys.** Verify the Kivenlahti bake and connect the new stations, including lift-only entrances. Keep the current bake safeguards. Further bake optimization is deferred. After the current [iPhone startup investigation](issues.md#visual-and-platform-work), leave performance work for the owner's separate follow-up.
 
-**Eastern Metro in parallel.** Extend M1 from Itäkeskus via Puotila and Rastila to Vuosaari and M2 via Myllypuro and Kontula to Mellunmäki. Check both branch patterns against the timetable and plan step-free street access from the first station onward.
+**Eastern Metro.** Both branches run together on the [local regional candidate](metro-east-through.md). Verify complete street-to-train walks and returns for each door, side-street views, dark M2 interiors and remaining photo gaps before opening the extension.
 
 **Kivenlahti map bake.** Keep the candidate in a persistent isolated directory under `.local/`. Continue station modelling and visual checks during the guarded bake. Retain the working Matinkylä and public cities for comparison. Check seams and network integrity, then sample ordinary neighbourhoods and replay western lift journeys and Lines 6 and 9 before publication.
 
@@ -182,7 +182,7 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 
 ### Full network trailer
 
-Start production once every I/P station and the full Metro are playable. Make a fast-paced 60–120 second trailer with the best available in-game graphics. Aim for 90 seconds and show as many distinct builds and playable features as viewers can follow.
+Finish track geometry and station access, verify the full I/P loop and Metro, then release. Start trailer production after release. Seasonal events and encounters can follow the trailer and do not block release. Make a fast-paced 60–120 second trailer with the best available in-game graphics. Aim for 90 seconds and show as many distinct builds and playable features as viewers can follow.
 
 Open on an Sm5 cab powering out of Helsinki. Match cuts on closing doors, passing trains and station lights to move between tram driving, Metro platforms and the airport loop. Follow a passenger through a transfer, a lift-only entrance and a street crossing. Intercut landmarks, neighbourhoods, detailed interiors and wide city views. Give the most distinctive spaces, including Finnoo’s rock gallery, a moment to breathe. Build the rhythm around an original score, door chimes, traction sounds and tram bells. End with a wide network reveal and a readable play address.
 
@@ -196,6 +196,10 @@ Open on an Sm5 cab powering out of Helsinki. Match cuts on closing doors, passin
 - **Metro.** [Into daylight](../cinema/metro/README.md) runs 96 seconds. The film follows an eastbound M300 from Rautatientori to Kalasatama. The 1080p and 720p files were delivered privately. The combined cut uses fresh metro footage.
 - Review a contact sheet first, then the whole cut with sound. Check legible captions, flicker, audio levels, credits and the play URL on a phone. Keep the original trailer available. Keep masters, raw captures and exports outside Git.
 
+### After the full network trailer · deferred
+
+Add events and encounters at the new Metro and Ring Rail stations and in their surrounding neighbourhoods. Include seasonal landmarks large enough to change the feel of a whole square, such as the large Christmas tree in Tapulikaupunki during the Christmas season. Verify the location against local photographs, check views from the station and street, keep walking routes clear and confirm the landmark disappears outside its season.
+
 ## Later projects
 
 - **Street detail.** Revisit the reusable [shopfronts](streetfront.md), ordinary façades, planting, winter ground treatment and vehicle contact shadows. Check existing work against the current city before rebuilding anything. Reserve bespoke entrances for visible sites.
@@ -206,3 +210,7 @@ Open on an Sm5 cab powering out of Helsinki. Match cuts on closing doors, passin
 
 - **Complete the Metro.** Extend the current Tapiola to Itäkeskus corridor west to Kivenlahti and east to both Vuosaari and Mellunmäki. Check M1 and M2 service patterns, branch selection, turnbacks, street access and transfers in both directions. Verify the track profile and structures before opening each section.
 - **I/P Ring Rail Line.** Add both directions from Helsinki Central via Pasila, the airport and the two approaches through Tikkurila and Huopalahti. Start with track and platform coverage, timetable data and interchange walks. Check a full circuit each way, including the underground airport section. Keep the existing [parked trains](lahijuna.md) clear of active tracks.
+
+**Regional city coverage.** Bake both eastern Metro branches and the full Ring Rail alignment with a comfortable exploration margin. The regional preset targets at least 1.5 km beyond the tracks. Check the packed city and retain the previous bake. Keep I/P private until the complete loop is playable in both directions.
+
+- Ring Rail station identity remains a release priority. Match HSL layouts and current photo references, including Puistola’s replacement glazing and the red brick Tapulikaupunki shops. Finish shop entrances, fascia, platform furniture and accessible street links. Compare neighbourhood material distributions after the next regional source assembly.

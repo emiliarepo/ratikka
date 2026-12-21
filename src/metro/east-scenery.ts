@@ -1,0 +1,64 @@
+import {Group} from 'three'
+import {branchClearance} from './mellunmaki/clearance.js'
+import {footprint} from './access/footprint.js'
+import type {StreetPortal} from './access/street-portal.js'
+import type {Point} from './stations/frame.js'
+import type {MetroData,MetroDirection} from './data.js'
+import {createMellunmakiStations,createMellunmakiStructures} from './mellunmaki/index.js'
+import {vuosaariWalks} from './vuosaari/game.js'
+import {groundMesh,type Surroundings} from './vuosaari/ground.js'
+import {room} from './vuosaari/room.js'
+import {branchTracks} from './vuosaari/scene.js'
+
+export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{surroundings?:Surroundings},
+                              joined:MetroDirection[],base:MetroDirection[]){
+  const group=new Group()
+  const directions=joined.map(d=>{
+    const count=base[d.id].corridorSections!.length
+    return {...d,corridorSections:d.id?d.corridorSections!.slice(0,-count):d.corridorSections!.slice(count)}
+  })
+  branchTracks(directions,group,name==='vuosaari')
+  if(name==='mellunmaki'){
+    const stations=createMellunmakiStations(branch.stations,'15-0',directions)
+    group.add(createMellunmakiStructures(directions).group)
+    return {group,doors:stations.doors,walks:stations.walks,obstacles:stations.obstacles,update:stations.update}
+  }
+  const {layouts,mapped,obstacles}=vuosaariWalks(branch.stations.slice(1))
+  const rooms=layouts.map(room)
+  const doors:StreetPortal[]=[]
+  for(const [i,r] of rooms.entries()){
+    if(branch.surroundings){group.add(r.group);continue}
+    const {station,world,local,base,ends,length}=layouts[i],walk=mapped.get(station.id)!
+    const entries=ends.flatMap(e=>e.entries)
+    const corner=(u:number,v:number):[number,number]=>{
+      const [x,,z]=world([u,0,v])
+      return [x,z]
+    }
+    const terrainCut=footprint([[corner(0,-10),corner(length,-10),corner(length,10),corner(0,10)]],
+      base-1.6,base+4.4).terrain
+    function streetMove(from:Point,x:number,z:number){
+      const [u,,v]=local([x,from[1],z])
+      for(const d of entries){
+        const along=(d.side?v-d.z:u-d.x)*d.out,across=d.side?u-d.x:v-d.z
+        const [depth,left,right]=d.apron??[7,-1.45,1.45]
+        if(Math.abs(from[1]-d.y)<.2&&along>=0&&along<=depth&&across>=left&&across<=right)return d.y
+      }
+    }
+    function streetSurface(x:number,z:number,y:number){
+      const level=streetMove([x,y,z],x,z)
+      if(level!==undefined)return {x,y:level,z,kind:'metro-access',blocked:false}
+    }
+    for(const d of entries){
+      // Vuosaari B opens on the lower lift apron, under the upper hall.
+      const point=world([d.x,d.y-base,d.y<base?d.z-2.6:d.z])
+      const streetStart=world([d.x+(d.side?0:d.out*2.7),d.y-base,d.z+(d.side?d.out*(d.y<base?5.3:2.7):0)])
+      const outward=Math.atan2(streetStart[0]-point[0],point[2]-streetStart[2])
+      doors.push({station:station.id,label:d.label,entrance:d.id,surfaceKey:'15-0',roomName:station.fi,group:r.group,
+        threshold:{point,outward,halfWidth:1.45},streetStart,streetStartBearing:outward+Math.PI,
+        ...walk,streetMove,streetSurface,terrainCut,update:r.update,dispose(){r.group.removeFromParent()}})
+    }
+  }
+  if(branch.surroundings)group.add(groundMesh(branch.surroundings))
+  else doors[0].nearTerrainFragment=branchClearance(directions,'vuosaari').nearTerrainFragment
+  return {group,doors,walks:mapped,obstacles,update(){for(const r of rooms)r.update()}}
+}

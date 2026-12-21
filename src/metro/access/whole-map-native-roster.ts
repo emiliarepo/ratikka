@@ -34,16 +34,16 @@ const wholeContract={...staticContract,doors:[...staticContract.doors,...sourceS
 export const wholeMapNativeStreetRelease:NativeStreetActivation={
   contract:wholeContract,
   build(){throw Error('Whole-map street roster must prepare against the original city before mounting')},
-  async prepare({files,metro,scene,footing,surfaceKeys}){
+  async prepare({files,terrain,metro,scene,footing,surfaceKeys}){
     const previous={stations:metro.stations,directions:metro.directions}
     const unavailable=new Map<string,string>()
     const mark=(ids:readonly string[],error:unknown)=>{
       for(const id of ids)unavailable.set(id,error instanceof Error?error.message:String(error))
     }
-    const sorn=await prepareSourceSornainenA(files,metro,scene,footing,surfaceKeys).catch(error=>{
+    const sorn=await prepareSourceSornainenA(files,metro,scene,footing,surfaceKeys,terrain).catch(error=>{
       mark(sourceSornainenDoors.map(d=>d.entrance),error);return undefined
     })
-    let kulo=await prepareSourceKulosaariA(files,metro,scene,footing,surfaceKeys).catch(error=>{
+    let kulo=await prepareSourceKulosaariA(files,metro,scene,footing,surfaceKeys,terrain).catch(error=>{
       mark([sourceKulosaariADoor.entrance],error);return undefined
     })
     const owners=[sorn,kulo].filter(x=>x!==undefined)

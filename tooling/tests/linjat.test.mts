@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {stationConnections,connectingStop,matches,playableLines,reverse,atPlatform,type Direction} from '../web/linjat/model.js'
+import {directionLabel,stationConnections,connectingStop,matches,playableLines,reverse,atPlatform,type Direction} from '../web/linjat/model.js'
 
 const directions: Direction[]=[
   {line:'A',key:'coast',ride:false,destination: 'Terminus',stops:[{code:'H1',name:'Stop H1'}]},
@@ -87,4 +87,14 @@ test('station transfers keep the destination platform and exclude the next tram 
     assert.equal(connectingStop(train.stops,west)?.code,rail)
     assert.equal(connectingStop(other.stops,rail),undefined)
   }
+})
+
+test('Ring Rail selector follows the stops before the airport on a circular journey',()=>{
+  const names=['Helsinki','Tikkurila','Lentoasema','Myyrmäki','Helsinki']
+  const stops=names.map((name,i)=>({name,code:String(i)}))
+  const d:Direction={line:'I',key:'I-0',ride:true,vehicle:'sm5',destination:'Helsinki',stops}
+  assert.equal(directionLabel(d),'Tikkurila → Lentoasema → Helsinki')
+  assert.equal(directionLabel({...d,line:'P',stops:[...stops].reverse()}),'Myyrmäki → Lentoasema → Helsinki')
+  assert.equal(directionLabel({...d,stops:stops.slice(0,2),destination:'Tikkurila'}),'Tikkurila')
+  assert.equal(directionLabel({...d,vehicle:undefined}),'Helsinki')
 })

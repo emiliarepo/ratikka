@@ -77,14 +77,14 @@ const terrain=strips.map(({vertices,y:[low,high]})=>footprint([vertices],low,hig
 export const seaCut=footprint(strips.filter(s=>s.y[0]<0).map(s=>s.vertices),-.1,.5).water
 export const nearTerrainFragment=(x:number,z:number,size:number)=>terrain.map(t=>t.terrain(x,z,size)).join('')
 
-const shells:readonly [string,string,number,string][]=[
+const shells:readonly [string,string,number,string,string?][]=[
   ['-41_-3','bw1012764543',10,'1404bca95764a9ecc443ecb86eddcb720e0c83c3ab840796e593c7fd3405beec'],
   ['-42_-3','bw1012764546',13,'2756f1aed624ff4b8f4e41689ec8c8d040d0126c53f8b008d6e1e828860ce203'],
   ['-42_-3','bw1234020175',10,'f13d0a54dab7faed3ac9c0aa4ffb13f3d18784a409650287a7f34876c8348a28'],
-  ['-42_-3','bw713901958',23,'0d629ab12744cff5411fbf31b64b701c9c08c0bbff8f2192692f325c89a921de'],
+  ['-42_-3','bw713901958',23,'0d629ab12744cff5411fbf31b64b701c9c08c0bbff8f2192692f325c89a921de','124b1eb5e6c012f7a4f8b767d3e9ab378d7049ad0b82ab7f79f68b6762a77f7d'],
   ['-42_-3','bw713901961',22,'9cf6c50e22b9f40a456526a792d1a4a2e15138a8ec3affeee25061ab49b6587e'],
   ['-42_-3','bw713931445',10,'babde42b5e94241f85652d4d6a681c30de6796b79b8e44a857d5518602623271'],
-  ['-42_-3','bw716013374',22,'6d92a071765f9fc917be2701edf88034616c51b6986fc8f29a5129b84ffd33db'],
+  ['-42_-3','bw716013374',22,'6d92a071765f9fc917be2701edf88034616c51b6986fc8f29a5129b84ffd33db','600b7311e80228cce3e7fb52432d38f8cdf8418229cfeef66dbc0c02a0044880'],
   ['-41_-4','bw496361774',22,'5199ec405494d953e937b8567b0b44afb6f687762f285238df178ac5d8d696e7'],
   ['-41_-4','bw496361775',22,'bb77a6d47b6f4dcb939f95fc744280860f46e295d568307666b4d4d52329de0d'],
   ['-41_-4','bw496361776',10,'894dcf078155c9c7a5bcf8c69647c83988978ee90d9f4ce79b58d2f3ade18285'],
@@ -96,7 +96,7 @@ const shells:readonly [string,string,number,string][]=[
   ['-42_-4','bw713901959',22,'46ff0d09636d21f61d62fc0a8c0d9a20513f4dd7d1abd285fc58673fc093e38d'],
 ]
 export async function fitTile(tile:Tile){
-  for(const [key,owner,sourceFaces,sourceSha256] of shells)if(key===tile.key)
-    tile=await cutStreetShell(tile,{tile:key,owner,sourceFaces,sourceSha256,prisms:strips})
+  for(const [key,owner,sourceFaces,sourceSha256,regionalSha256] of shells)if(key===tile.key)
+    tile=await cutStreetShell(tile,{tile:key,owner,sourceFaces,sourceSha256,regionalSha256,prisms:strips})
   return plazaTile(tile)
 }

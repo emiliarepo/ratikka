@@ -18,6 +18,7 @@ export function legacyEastCabPreview(data:MetroData|undefined){
 }
 
 export function journeySlot(data:MetroData|undefined){
+  if(data?.easternBranch)return 'session-east-'+data.easternBranch
   return releasedEast(data)?eastJourneySlot:eastSessionSlot(data)
 }
 

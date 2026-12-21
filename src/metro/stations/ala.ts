@@ -84,7 +84,20 @@ function endScreen(theme:AlaHall,{frame:{half,length},solid,boards}:Room,end:num
     return
   }
   panel(-w,w,0,portal,0,color)
-  if(theme==='kivenlahti'&&end<0)return
+  if(theme==='kivenlahti'&&end<0){
+    panel(-w,w,0,.19,.025,dark)
+    panel(-w,w,3.52,portal,.025,white)
+    for(let i=-5;i<=5;i++){
+      const z=1.36*i
+      panel(z-.67,z+.67,.19,3.5,.025,i%2?0xe0ded8:0xe7e5df)
+      if(Math.abs(i)>2)continue
+      panel(z-.67,z+.67,.19,2.55,.04,0x44494a)
+      panel(z-.59,z+.59,.28,2.42,.05,0x697477)
+      panel(z-.59,z+.59,1.02,1.08,.06,0xbfc4c1)
+    }
+    panel(-3.4,3.4,2.55,2.76,.05,dark)
+    return
+  }
   const lifts=theme==='soukka'&&end>0
   for(const side of [-1,1]){
     const z=side*2.8

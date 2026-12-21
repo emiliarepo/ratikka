@@ -193,3 +193,22 @@ def test_local_brick_character_crosses_tile_edges_without_overwriting_evidence()
     assert packed(peers, year=2015)['facade'] is None
     assert packed(peers[:2]) == plain
     assert packed(peers[:2]+[house(8, floors=4, facade='plaster')]) == plain
+
+
+def test_regional_material_and_paint_survive_packing():
+    from sources.extent.build import osm_properties
+    model = empty_buildings()
+    props = osm_properties({'building':'retail','building:material':'brick','building:colour':'#a84032'})
+    model.add(Feature('bw128',box(5010,-11700,5040,-11680),dict(high=9,**props)),None)
+    item, = next(iter(model.by_tile.values()))
+    assert item['facade']=='brick' and item['colour']==[0xa84032,1,None,0]
+    assert osm_properties({'building':'yes','building:material':'brick;glass','building:colour':'#zzzzzz'}) == {
+        'building':'yes','floors':None}
+
+
+def test_harbour_design_does_not_follow_the_same_easting_to_the_airport():
+    from compiler.objects import style
+    def at(z):
+        return style(Feature('b123',box(1600,z,1640,z+25),dict(high=18,year=2010)))
+    assert at(-1300)=='waterfront'
+    assert at(-16000)=='modern'

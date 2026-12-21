@@ -3,7 +3,7 @@ import {hydrate,type Tile} from '../../core/spatial.js'
 import type {MetroData} from '../data.js'
 import {decodeEastAsset,nativeStreetPair} from '../east-access/contract.js'
 import {fitEastTile} from '../east-access/masks.js'
-import {releasedEast,type MetroReleaseFiles} from '../east-access/release.js'
+import {releasedEast,type MetroReleaseFiles,type RegionalTerrain} from '../east-access/release.js'
 import type {prepareHertsiFormationFit} from '../hertsi/formation-draft.js'
 
 /** Caller is the signed local assembly; nothing here selects a route, a
@@ -68,13 +68,13 @@ async function prepareHertsiArt(scene:Scene,metro:object,preFit:(tile:Tile)=>Pro
 /** Use the exact same-world public inventory and original Stage train,
  * terrain streamer and landmarks. This grants no new route or walk owner. */
 export async function prepareSourceHertsiArt(files:MetroReleaseFiles,data:MetroData,scene:Scene,
-  preFit:(tile:Tile)=>Promise<Tile>){
+  preFit:(tile:Tile)=>Promise<Tile>,terrain?:RegionalTerrain){
   const pair=nativeStreetPair(data)
   if(!pair||pair.revision!==files.revision||pair.appSource!==files.appSource||
      pair.companion!==files.hashMap['metro-world.rc']||pair.world.inventory!==releasedEast.world||
      pair.world.manifest!==releasedEast.manifest||pair.world.metro!==releasedEast.metro)
     throw Error('Herttoniemi formation needs the exact approved Stage train and source city')
   const {hertsiFormationDraftContract,prepareHertsiFormationFit}=await import('../hertsi/formation-draft.js')
-  return prepareHertsiArt(scene,data,preFit,read=>prepareHertsiFormationFit(files.hashMap,read),
-    role=>files.checked(role),hertsiFormationDraftContract.tiles)
+  return prepareHertsiArt(scene,data,preFit,read=>prepareHertsiFormationFit(files.hashMap,read,terrain?.hashMap),
+    role=>terrain&&role.startsWith('tiles/')?terrain.checked(role):files.checked(role),hertsiFormationDraftContract.tiles)
 }

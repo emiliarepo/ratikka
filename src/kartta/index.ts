@@ -66,7 +66,8 @@ export function metroLayer(data:MetroData,points:readonly Approach[],contains:(x
     const name='M '+fi+(towards?' · '+street+' · ↑ '+label:' '+label+(street?' · '+street:''))
     return [{station,entrance,label,towards,x,z,bearing,fi,sv,street,name}]
   })
-  const tracks=data.directions.map(d=>{
+  const directions=data.directions.concat(data.vuosaariDirections??[])
+  const tracks=directions.map(d=>{
     const {path,locations}=passengerPath(d)
     const stops=d.stops.map(({code,station},i):MapStop&{covered:boolean;station:string}=>{
       const {fi:name,sv:name_sv}=stations.get(station)!,[x,z]=locations[i]
@@ -75,13 +76,17 @@ export function metroLayer(data:MetroData,points:readonly Approach[],contains:(x
     return {path,stops,id:d.id}
   })
   const services=tracks.flatMap((track,i)=>{
-    const d=data.directions[i]
-    return [...new Set(d.trips.map(t=>t.line))].sort().map(line=>{
+    const d=directions[i]
+    const lines=[...new Set(d.trips.map(t=>t.line))].sort()
+    // Local corridors can have one-way relief trips. The picker needs a return direction.
+    return lines.filter(line=>data.vuosaariDirections?line===(i<2?'M2':'M1'):!data.easternBranch||data.directions.every(dir=>dir.trips.some(t=>t.line===line))).map(line=>{
       // Westbound services terminating at Tapiola have no western boarding calls.
       const last=d.id===1?Math.max(...d.trips.filter(t=>t.line===line).map(t=>t.departures.length)):track.stops.length
       const stops=track.stops.slice(0,last)
       const path=last===track.stops.length?track.path:passengerPath({...d,stops:d.stops.slice(0,last)}).path
-      return {...track,path,stops,line,key:line+'-'+track.id,destination:stops.at(-1)!.name}
+      const firstBoarding=d.id===0&&data.vuosaariDirections?
+        stops.length-Math.max(...d.trips.filter(t=>t.line===line).map(t=>t.departures.length)):0
+      return {...track,path,stops,line,...(firstBoarding?{firstBoarding}:{}),key:line+'-'+track.id,destination:stops.at(-1)!.name}
     })
   })
   return {entrances,path:tracks[0].path,services}

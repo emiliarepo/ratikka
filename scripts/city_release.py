@@ -1,4 +1,4 @@
-"""Check a compacted Koivusaari release locally or across the real Pages route."""
+"""Check an immutable city release locally or across the real Pages route."""
 import argparse
 import gzip
 import hashlib
@@ -11,9 +11,11 @@ import urllib.request
 if __package__:
     from .package_site import BUNDLES, city_producer, git, metro_source_digest, pinned_city
     from .city_release_v2 import is_v2, verify_v2
+    from .city_release_v3 import verify_v3
 else:
     from package_site import BUNDLES, city_producer, git, metro_source_digest, pinned_city
     from city_release_v2 import is_v2, verify_v2
+    from city_release_v3 import verify_v3
 
 EXTRAS = {'signals.rc', 'metro.rc', 'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}
 STATIONS = ['1000119', '1000118', *(f'100010{i}' for i in range(1, 9))]
@@ -47,6 +49,8 @@ def verify_release(read, revision, *, expected_app=None):
     release = read('release.json')
     require(sha(release) == revision, 'Missing or mismatched release inventory')
     files = json.loads(release)
+    if 'format' in files:
+        return verify_v3(read, revision, expected_app=expected_app)
 
     def checked(name):
         data = read(name)

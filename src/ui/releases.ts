@@ -6,6 +6,15 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.2.0',
+    date:'2026-12-21',
+    notes:[
+      'Drive an Sm5 or ride the full Ring Rail loop through all 24 stations. Take the I train via Tikkurila or the P train via Myyrmäki to Helsinki Airport.',
+      'Ride M1 from Kivenlahti to Vuosaari or take M2 to Mellunmäki. Change branches at Itäkeskus.',
+      'Explore the new stations on foot. Try the four large lifts at Finnoo C, cross the tracks inside Dixi at Tikkurila or walk from Oulunkylä station to tram 15.'
+    ]
+  },
+  {
     version:'2.1.1',
     date:'2026-12-20',
     notes:[

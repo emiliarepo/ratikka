@@ -30,6 +30,7 @@ export interface MetroTrip {
   sv:string
   departures:number[]
   arrivals:number[]
+  trunkOrder?:number
   tapiolaCall?:TapiolaCall
 }
 export interface MetroStop {
@@ -46,6 +47,8 @@ export interface MetroDirection extends Direction {
   stops:MetroStop[]
 }
 export interface MetroData {
+  easternBranch?:'vuosaari'|'mellunmaki'|'both'
+  vuosaariDirections?:MetroDirection[]
   experimental?:typeof tapiolaPreview|typeof eastServicePreview
   eastProvenance?:{baseSha:string;citySha:string;railStudySha:string;branchReceiptSha:string;
     portalSha:string;deckSha:string;hertsiApertureOnly:string;worldQualificationPending:true;notDeployable:true}

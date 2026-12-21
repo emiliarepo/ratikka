@@ -40,6 +40,13 @@ test('map requires usable geometry while a search-only direction may omit it',()
   }
 })
 
+test('municipal vegetation IDs are valid only in the green layer',()=>{
+  const layer=(key:string,id:string)=>({...atlas,layers:{...atlas.layers,[key]:[[id,shape,null]]}})
+  assertAtlas(layer('green','hsy:maanpeite_2024/09121200017528'))
+  for(const id of ['hsy:','hsy: ','unknown'])assert.throws(()=>assertAtlas(layer('green',id)),/Invalid way/)
+  assert.throws(()=>assertAtlas(layer('street','hsy:123')),/Invalid way/)
+})
+
 test('atlas rejects malformed drawing inputs before touching canvas',()=>{
   assertAtlas(atlas)
   for(const patch of [{bounds:[1,0,1,1]},{relief:null},{sea:[shape]},{names:[[1,2,3,4,'suburb']]},

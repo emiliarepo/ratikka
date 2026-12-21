@@ -93,7 +93,10 @@ test('the terminal deck, exit landings and door side agree with the operating tr
       const station=data.stations.find(s=>s.id===stop.station)!,deck=route.stations[i]
       assert.equal(stop.side,station.platforms?'right':'left')
       assert.deepEqual(deck.platform,station.platforms?.[route.id]??station.platform)
-      for(const [j,entry] of station.entrances.entries())
+      const entrances=data.week==='2026-12-14'&&station.fi==='Hakaniemi'
+        ?station.entrances.filter(e=>e.label==='A'||e.label==='B'):station.entrances
+      assert.deepEqual(deck.entrances.map(e=>e.id),entrances.map(e=>e.id))
+      for(const [j,entry] of entrances.entries())
         assert.deepEqual(deck.entrances[j].landing,entry.landings?.[route.id]??entry.landing)
     }
   }

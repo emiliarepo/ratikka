@@ -611,6 +611,13 @@ test('Finnoo requires finished surfaces across all approaches before fitting str
     assert.equal(fitFinnooWest(station,'light',(x,z,layer)=>
       layer==='plaza'&&(z<1900)===north?undefined:survey(x,z,layer)),undefined)
   }
+  const slope=(grade:number)=>fitFinnooWest(station,'light',(x,z,layer)=>
+    z<1900?2.02-grade*Math.hypot(x+13138.7944,z-1799.2806):survey(x,z,layer))
+  assert.equal(slope(.1),undefined)
+  const sloping=slope(.065)
+  assert.ok(sloping)
+  t.after(sloping.dispose)
+  assert.ok(Math.abs(sloping.finnoonsilta.C-2.02)<.001)
   const fitted=fitFinnooWest(station,'light',survey)
   assert.ok(fitted)
   t.after(fitted.dispose)
@@ -737,8 +744,11 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
   const model=createFinnooWest(stop,'light')
   t.after(model.dispose)
   const {plan:{world,local,low,high:V},meritie:{hall,long,A,B,run},finnoonsilta:c}=model
-  for(const hz of [15,60])for(const direction of [0,1] as const)for(const north of [true,false]){
-    await t.test([hz+' Hz',direction?'west':'east',north?'C':'B and A'].join(' '),t=>{
+  for(const hz of [15,60])for(const direction of [0,1] as const)for(const route of ['C','B and A','escalators']){
+    const north=route==='C',belts=route==='escalators'
+    const car=direction*2+(hz===60?1:0)
+    const common=direction?3.95:1.45,up=belts?-1.15:common,down=belts?-4.75:common
+    await t.test([hz+' Hz',direction?'west':'east',route].join(' '),t=>{
       const ground=finnooGround(city)
       if(!city)ground.tiles.get('-69_9')!.h.fill(211)
       const room=finnooWestRoom([stop],'light',ground)
@@ -761,6 +771,7 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
         for(let i=n;i>0;i--){
           const from:Point=[p.x,p.y,p.z],dx=(x-p.x)/i,dz=(z-p.z)/i
           assert.ok((outside?ground:journey).move(p,dx,dz),JSON.stringify({from,x,z,outside}))
+          if(outside&&city&&!ground.passageSurface?.surface(p.x,p.z,p.y))assert.ok(Math.abs(from[1]-p.y)<.035)
           const hit=room.crossing(from,p,outside)
           if(hit){
             crossings.push(hit.label)
@@ -776,7 +787,27 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
           else journey.advance(1/hz,{})
         }
       }
-      function lift(y:number){
+      function street(path:Point[]){
+        assert.ok(outside)
+        assert.equal(ground.passageSurface?.canSave?.(p),false)
+        path.forEach(go)
+        assert.equal(ground.passageSurface?.surface(p.x,p.z,p.y),undefined)
+        assert.equal(ground.passageSurface?.canSave?.(p),true)
+        const native=ground.surface(p.x,p.z,p.y)
+        assert.ok(!native.blocked&&Math.abs(native.y-p.y)<.01)
+        path.slice(0,-1).reverse().forEach(go)
+      }
+      function ride(y:number){
+        assert.equal(journey.save(),null)
+        if(belts){
+          for(let i=0;i<140*hz;i++){
+            const {x,z}=p
+            journey.advance(1/hz,{})
+            if(x===p.x&&z===p.z)break
+          }
+          assert.ok(Math.abs(p.y-y)<.00001,JSON.stringify({p,y}))
+          return
+        }
         assert.ok(journey.lift(true)?.handled,JSON.stringify(p))
         for(let i=0;i<130*hz;i++){
           journey.advance(1/hz,{})
@@ -788,48 +819,62 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
       const [u,v]=local(p.x,p.z),side=Math.sign(v)*2.95
       go(world(u,low,side))
       go(world(2,low,side))
-      go(world(2,low,1.45))
-      go(world(18.3,low,1.45))
-      lift(V)
-      go(world(22.5,V,1.45))
+      go(world(2,low,up))
+      go(world(belts?5.1:18.3,low,up))
+      ride(V)
+      go(world(22.5,V,up))
       if(north){
-        const {offset}=c.cars[0]
-        const path:[number,number][]=[[22.7,11.5],[62,95.5],...c.rearPath(0),offset(0)]
+        const {offset}=c.cars[car]
+        const path:[number,number][]=[[22.7,11.5],[62,95.5],...c.rearPath(car),offset(0)]
         for(const [a,b] of path)go(world(a,V,b))
         const C=room.points.find(p=>p.label==='C')!.y
         if(!city)assert.ok(Math.abs(C-2.11)<.00001)
-        lift(C)
-        const street=[offset(0),offset(c.depth+.6),c.lobby,c.door]
-        for(const [a,b] of street)go(world(a,C,b))
+        ride(C)
+        const lobby=[offset(0),offset(c.depth+.6),c.lobby,c.door]
+        for(const [a,b] of lobby)go(world(a,C,b))
         go(c.path[1])
-        for(const [a,b] of street.reverse())go(world(a,C,b))
-        lift(V)
+        if(city)street([c.path[1],world(c.door[0],C,c.door[1]-18)])
+        for(const [a,b] of lobby.reverse())go(world(a,C,b))
+        ride(V)
         for(const [a,b] of path.reverse())go(world(a,V,b))
       }else{
-        const bottom=[world(22.5,V,-15),world(26,V,-24),long.world(-3,V,4.5),long.world(.97,V,4.5)]
+        const lane=belts?1.8:4.5,back=belts?-1.8:4.5
+        const localUp=belts?10.25:model.meritie.cars[direction],localDown=belts?8.45:localUp
+        const bottom=[world(22.5,V,-15),world(26,V,-24),long.world(-3,V,lane),long.world(belts?.1:.97,V,lane)]
         bottom.forEach(go)
-        lift(B)
-        const middle=[long.world(70,B,4.5),hall.world(-6,B,11),hall.world(0,B,5)]
+        ride(B)
+        const middle=[long.world(70,B,lane),hall.world(-6,B,11),hall.world(0,B,5)]
         middle.forEach(go)
         go(hall.world(0,B,-3))
-        go(hall.world(0,B,4.45))
-        go(hall.world(12.7,B,4.45))
-        lift(A)
-        const top=[hall.world(22,A,4.45),hall.world(29,A,8.82),hall.world(35,A,8.82)]
+        const path=[hall.world(0,B,-8),hall.world(-40.75,B,-8),hall.world(-40.75,B,-6)]
+        if(city)street(path)
+        go(hall.world(0,B,localUp))
+        go(hall.world(belts?6.45:12.7,B,localUp))
+        ride(A)
+        const top=[hall.world(22,A,localUp),hall.world(29,A,8.82),hall.world(35,A,8.82)]
         top.forEach(go)
-        top.slice(0,-1).reverse().forEach(go)
-        go(hall.world(12.7,A,4.45))
-        lift(B)
-        middle.reverse().forEach(go)
-        go(long.world(run-.97,B,4.5))
-        lift(V)
-        bottom.reverse().forEach(go)
+        if(city){
+          const stair=[[36,8.82],[36,14],[42,14],[42,7.58],[47.6,7.58],[47.6,-2.8],[0,-2.8]]
+          street([...stair.map(([u,v])=>hall.world(u,A,v)),...path])
+        }
+        go(hall.world(29,A,8.82))
+        go(hall.world(22,A,localDown))
+        go(hall.world(belts?19:12.7,A,localDown))
+        ride(B)
+        go(hall.world(0,B,localDown))
+        go(hall.world(-6,B,11))
+        go(long.world(70,B,back))
+        go(long.world(run-(belts?.1:.97),B,back))
+        ride(V)
+        go(long.world(-3,V,back))
+        go(world(26,V,-24))
+        go(world(22.5,V,-15))
       }
       assert.deepEqual(crossings,north?['C','C']:['B','B','A','A'])
-      go(world(22.5,V,1.45))
-      go(world(18.3,V,1.45))
-      lift(low)
-      go(world(2,low,1.45))
+      go(world(22.5,V,down))
+      go(world(belts?19.3:18.3,V,down))
+      ride(low)
+      go(world(2,low,down))
       go(world(2,low,side))
       go(world(u,low,side))
       go(door)
@@ -850,9 +895,9 @@ test('Finnoo checks resident street grades, obstructions and neighbouring contac
   const model=createFinnooWest(station,'light')
   t.after(model.dispose)
   const portals=finnooWestPortals(model,'15-0')
-  for(const fault of ['missing','high','low','mismatch','blocked','water','wall','clear']){
+  for(const fault of ['missing','high','low','mismatch','blocked','water','wall','path wall','clear']){
     const ground=finnooGround(),meritie=ground.tiles.get('-69_10')!,north=ground.tiles.get('-69_9')!
-    const [x,,z]=model.meritie.paths.B[1]
+    const [x,,z]=fault==='path wall'?model.meritie.hall.world(-21,0,-8):model.meritie.paths.B[1]
     if(fault==='missing')ground.tiles.delete(north.key)
     if(fault==='high')north.h.fill(310)
     if(fault==='low')meritie.h.fill(80)
@@ -862,7 +907,7 @@ test('Finnoo checks resident street grades, obstructions and neighbouring contac
       const i=Math.round(x-meritie.x)+193*Math.round(z-meritie.z)
       meritie.blocked[i>>3]|=1<<(i&7)
     }
-    if(fault==='wall')meritie.walls=[['other',[[[x-1,z-1],[x+1,z-1],[x+1,z+1],[x-1,z+1]]]]]
+    if(fault.endsWith('wall'))meritie.walls=[['other',[[[x-1,z-1],[x+1,z-1],[x+1,z+1],[x-1,z+1]]]]]
     const existing:NonNullable<Ground['passageSurface']>={
       surface:(x,z,y)=>x===0?{x,y,z,blocked:false,kind:'neighbour'}:undefined,
       canSave:p=>p.x!==0,
@@ -880,6 +925,14 @@ test('Finnoo checks resident street grades, obstructions and neighbouring contac
     const clear=fault==='clear'
     assert.equal(room.points.length,clear?3:0,fault)
     assert.equal(copy.entrances.length,clear?3:0)
+    if(clear){
+      const {hall}=model.meritie
+      const [a,,b]=hall.world(-21,0,-8),[c,,d]=hall.world(-21,0,-6)
+      const slope=ground.surface(a,b,2.8)
+      assert.equal(slope.kind,'metro-access')
+      assert.equal(ground.move({...slope},c-a,d-b),false)
+      assert.equal(ground.move({x:c,y:2.04,z:d},a-c,b-d),false)
+    }
     assert.equal(suppressed.size,clear?3:1)
     for(const {threshold:{point:[a,b,c],outward}} of portals){
       const from:Point=[a-.3*Math.sin(outward),b,c+.3*Math.cos(outward)]

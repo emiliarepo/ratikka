@@ -278,3 +278,20 @@ test('A fit opens only its own threshold and leaves the terminal outside the roo
   }
   room.dispose()
 })
+
+test('Espoonlahti shares one contact across sloping approaches and holds a mismatched deck',()=>{
+  const room=espoonlahtiAccess(station,'light',fits.map((fit,i)=>({
+    ...fit,pavementY:i===0?10:fit.point[1]+.3,
+  })))
+  const doors=room.portals('15-0')
+  assert.deepEqual(doors.map(d=>d.label),['D','C','B'])
+  for(const door of doors){
+    const [x,y,z]=door.streetStart!
+    assert.equal(door.streetMove,doors[0].streetMove)
+    assert.equal(door.streetSurface,doors[0].streetSurface)
+    assert.ok(Math.abs(y-door.threshold.point[1]-.28)<.001)
+    assert.ok(Math.abs(door.streetSurface!(x,z,y)!.y-y)<.001)
+    assert.equal(door.streetSurface!(x,z,y-1),undefined)
+  }
+  room.dispose()
+})

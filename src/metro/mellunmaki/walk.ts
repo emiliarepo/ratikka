@@ -53,6 +53,9 @@ export function stationWalk({banks,world,local,oy,length,half,start:west,finish:
           if(car.target!==car.y||Math.abs((start?b:a)[2]+1.35)>.68)return true
         }
         for(const bank of banks){
+          // Kontula's side doors have jambs at ±1.65 m and glazing out to ±3.2 m.
+          if(Math.abs(b[1]-bank.h)<.32&&bank.doors.some(d=>d.side&&
+            Math.abs(b[2]-d.v)<.28&&Math.abs(b[0]-d.u)>1.36&&Math.abs(b[0]-d.u)<3.42))return true
           if(onSteps(bank,a[0],a[2])!==onSteps(bank,b[0],b[2])&&
             Math.min(Math.abs(b[0]-bank.x),Math.abs(b[0]-bank.end))>.28&&
             Math.abs(b[1]-bank.h)>.15&&Math.abs(b[1])>.15)return true

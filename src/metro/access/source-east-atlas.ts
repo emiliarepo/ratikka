@@ -3,7 +3,7 @@ import type {Deck,Ground} from '../../core/spatial.js'
 import type {MetroData} from '../data.js'
 import {eastAccess,eastPortal,nativeStreetPair} from '../east-access/contract.js'
 import {HERTSI,type AccessRoute} from '../east-access/geometry.js'
-import {releasedEast,type MetroReleaseFiles} from '../east-access/release.js'
+import {releasedEast,type MetroReleaseFiles,type RegionalTerrain} from '../east-access/release.js'
 import type {EasternScene} from '../east-access/scene.js'
 import {easternRooms} from '../east-access/rooms.js'
 import {itisDLeaves} from '../itakeskus/d-native.js'
@@ -35,7 +35,7 @@ function includes(way:readonly Point[],x:number,z:number,limit:number){
  * authored approaches untouched, and no permission to bypass the normal
  * finite threshold/boarding/egress handlers. */
 export async function prepareSourceEastAccess(files:MetroReleaseFiles,data:MetroData,
-  scene:Scene,plan:SourceEastPlan){
+  scene:Scene,plan:SourceEastPlan,terrain?:RegionalTerrain){
   const pair=nativeStreetPair(data),source=eastAccess(data)
   if(!source||!pair||pair.revision!==files.revision||pair.appSource!==files.appSource||
      pair.companion!==files.hashMap['metro-world.rc']||pair.world.inventory!==releasedEast.world||
@@ -95,7 +95,7 @@ export async function prepareSourceEastAccess(files:MetroReleaseFiles,data:Metro
     return b.atlas.street.surface(x,z,y)
   }})
   const itisWest=selected.itisA?await prepareSourceItisWest(files,data,scene,
-    (g,a)=>bound?.atlas===a&&bound?.ground===g&&g.eastAccess===surface):undefined
+    (g,a)=>bound?.atlas===a&&bound?.ground===g&&g.eastAccess===surface,terrain):undefined
   function mount(atlas:EasternScene,ground:Ground,landmarks:Group){
     if(bound||!inWorld(atlas,landmarks))throw Error('East access must use its original nested City Stage atlas once')
     if(itis.size&&(!nested(atlas,atlas.itisArtwork)||

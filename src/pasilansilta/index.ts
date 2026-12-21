@@ -269,7 +269,7 @@ function lower(m:Batch,{kind,points}:LowerLine){
   }
 }
 
-export function createPasilansilta(paths:unknown,weather?:PavingWeather|null){
+export function createPasilansilta(paths:unknown,weather?:PavingWeather|null,open=false){
   if(!record(paths)||!paths.pasila)return null
   const packed=paths.pasila
   if(!readPasila(packed))throw new Error('Bad RC Pasila deck')
@@ -304,6 +304,8 @@ export function createPasilansilta(paths:unknown,weather?:PavingWeather|null){
     if(dx< -240||dx>90||dz< -120||dz>90)return null
     const u=dx*c-dz*s,v=dx*s+dz*c
     const hit=sample(rows,u,v)
+    if(hit&&hit.blocked&&v< -61.7&&open&&
+      (Math.abs(u-1.2)<1.46||Math.abs(u-45.2)<1.46))hit.blocked=false
     if(hit&&(!Number.isFinite(y)||Math.abs(hit.y-y)<1.65))
       return {x,z,...hit,kind:'bridge',source:data.way,object:data}
     if(y<29||!Number.isFinite(y)){

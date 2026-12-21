@@ -10,9 +10,14 @@ import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.j
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {MetroJourney} from '../web/metro/journey.js'
 import {metroService} from '../web/metro/service.js'
-import {fitKivenlahtiStreet,kivenlahtiAccess,kivenlahtiRoom} from '../web/metro/kivenlahti/access.js'
+import {fitKivenlahtiStreet,kivenlahtiAccess,kivenlahtiRoom,kivenlahtiStreet} from '../web/metro/kivenlahti/access.js'
 import {back,banks,cars,front,hall,middle,platform} from '../web/metro/kivenlahti/plan.js'
-import {platformModels} from './fixtures/metro-geometry.mjs'
+import {createBores} from '../web/metro/bore/index.js'
+import {espoonlahtiRoom} from '../web/metro/espoonlahti/access.js'
+import {m300DoorFrame} from '../web/metro/m300/geometry.js'
+import {stockGeometry} from '../web/metro/stock.js'
+import {westernTracks} from '../web/metro/west-extension.js'
+import {geometry,platformModels} from './fixtures/metro-geometry.mjs'
 import {stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
 
 const station:Station={id:'2000111',fi:'Kivenlahti',sv:'Stensvik',entrances:[],platform:[
@@ -20,24 +25,33 @@ const station:Station={id:'2000111',fi:'Kivenlahti',sv:'Stensvik',entrances:[],p
   [-17153.0047,-24,1564.8229],[-17233.2615,-24,1524.094]]}
 
 const city=process.env.KIVEN_CITY
-function packedTile(){
-  return hydrate(JSON.parse(gunzipSync(readFileSync(join(city!,'tiles/-90_8.rc'))).toString()))
+function packedTile(key='-90_8'){
+  return hydrate(JSON.parse(gunzipSync(readFileSync(join(city!,'tiles',key+'.rc'))).toString()))
 }
 
 function streetFixture(){
-  const ring:[number,number][]=[[-17152.886,1614.519],[-17145.859,1622.346],[-17138.208,1631],
+  const ring:[number,number][]=[[-17152.886,1614.519],[-17138.208,1631],
     [-17115.254,1585.456],[-17127.212,1579.452],[-17124.365,1573.808],[-17134.955,1568.479],
-    [-17146.808,1591.99],[-17142.599,1594.108],[-17151.072,1610.93]]
+    [-17146.808,1591.99],[-17142.599,1594.108]]
   const vertex=(i:number,y:number)=>[Math.round((ring[i][0]+17184)*100),y,Math.round((ring[i][1]-1632)*100)]
-  const faces=ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[]).flatMap(f=>f.flatMap(i=>vertex(i,1800)))
+  const faces=ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[]).flatMap(f=>f.flatMap(i=>vertex(i,2193)))
   for(let i=0;i<ring.length;i++){
     const j=(i+1)%ring.length
-    faces.push(...vertex(i,900),...vertex(i,1800),...vertex(j,1800),...vertex(i,900),...vertex(j,1800),...vertex(j,900))
+    const base=i===0?1505:933
+    faces.push(...vertex(i,base),...vertex(i,2193),...vertex(j,2193),...vertex(i,base),...vertex(j,2193),...vertex(j,base))
   }
-  const id='bw925828083'
+  const id='bw925828083',canopy='bw1125017139'
+  const rim:[number,number][]=[[-17156.55,1621.79],ring[1],ring[0]]
+  const cap=(i:number,y:number)=>[Math.round((rim[i][0]+17184)*100),y,Math.round((rim[i][1]-1632)*100)]
+  const awning=[...cap(0,1505),...cap(1,1505),...cap(2,1505)]
+  for(let i=0;i<3;i++){
+    const j=(i+1)%3
+    awning.push(...cap(i,872),...cap(i,1505),...cap(j,1505),...cap(i,872),...cap(j,1505),...cap(j,872))
+  }
   const tile:Tile={version:1,key:'-90_8',i:-90,k:8,x:-17280,z:1536,factor:1,dim:194,
     h:new Int16Array(193**2).fill(1013),ground:new Uint8Array(194**2),blocked:new Uint8Array(4657),
-    edgePixels:null,props:[],plants:[],buildings:[{id,rings:[[ring]],tri:new Int16Array(faces)}],walls:[[id,[ring]]]}
+    edgePixels:null,props:[],plants:[],buildings:[{id,rings:[[ring]],tri:new Int16Array(faces)},
+      {id:canopy,rings:[[rim]],tri:new Int16Array(awning)}],walls:[[id,[ring]],[canopy,[rim]]]}
   return tile
 }
 
@@ -309,14 +323,20 @@ test('Kivenlahti rejects missing, stale, steep and obstructed approaches',async(
   await closed(undefined,/Missing/)
   await closed({...tile,buildings:[]},/alignment/)
   const owner=tile.buildings[0],tri=owner.tri.slice()
+  await closed({...tile,buildings:[owner]},/canopy/)
+  const awning=tile.buildings[1],stale=awning.tri.slice()
+  stale[0]+=20
+  await closed({...tile,buildings:[owner,{...awning,tri:stale}]},/canopy revision/)
   tri[0]+=20
-  await closed({...tile,buildings:[{...owner,tri}]},/revision/)
+  await closed({...tile,buildings:[{...owner,tri},awning]},/revision/)
   await closed({...tile,h:tile.h.map(()=>1100)},/level/)
+  const [u,,v]=reference.streetPoint(1,6)
+  await closed({...tile,walls:[...tile.walls!,['fence',[[[u,v],[u+1,v],[u,v+1]]]]]},/canopy/)
   const [x,,z]=reference.streetPoint(6)
   await closed({...tile,walls:[...tile.walls!,['fence',[[[x,z],[x+1,z],[x,z+1]]]]]},/Blocked/)
   const roof=new Int16Array([[x,z],[x+1,z],[x,z+1]].flatMap(([a,b])=>
     [Math.round((a+17184)*100),1210,Math.round((b-1632)*100)]))
-  await closed({...tile,buildings:[owner,{id:'roof',rings:[],tri:roof}]},/Obstructed/)
+  await closed({...tile,buildings:[...tile.buildings,{id:'roof',rings:[],tri:roof}]},/Obstructed/)
   reference.dispose()
 })
 
@@ -333,17 +353,16 @@ test('Kivenlahti glazing, lintels and vestibule returns stop the body on both si
   assert.ok(Math.hypot(a+17157.24,b-1635.731)<.02)
   assert.equal(streets.surface(a,b,platform),undefined)
   assert.equal(streets.surface(a,b,middle),undefined)
+  for(const lateral of [-8,8]){
+    const [u,y,v]=room.streetPoint(1,lateral)
+    assert.ok(Math.abs((streets.surface(u,v,y)?.y??NaN)-y)<1e-8)
+    assert.equal(streets.surface(u,v,middle),undefined)
+  }
   assert.ok(door.terrainCut(-17280,1536,192))
   assert.equal(door.terrainCut(0,0,192),'')
-  assert.equal(tile.walls,raw.walls)
+  assert.deepEqual(tile.buildings,raw.buildings.filter(b=>b.id!=='bw1125017139'))
+  assert.deepEqual(tile.walls,raw.walls!.filter(([id])=>id!=='bw1125017139'))
   assert.ok(nativeGround(raw).surface(x,z).blocked)
-  for(const [i,item] of tile.buildings.entries()){
-    if(item.id==='bw925828083'){
-      assert.ok(item.renderTri)
-      assert.equal(item.tri,raw.buildings[i].tri)
-      assert.equal(item.rings,raw.buildings[i].rings)
-    }else assert.equal(item,raw.buildings[i])
-  }
   for(const level of [middle,platform,hall+.4]){
     const [x,,z]=room.streetPoint(.1),[u,,v]=room.streetPoint(-.1)
     const from:Point=[x,level,z]
@@ -363,6 +382,126 @@ test('Kivenlahti glazing, lintels and vestibule returns stop the body on both si
     }
     assert.ok(door.contact.obstructed(room.streetPoint(d+.45,side*1.6),room.streetPoint(d-.45,side*.9)))
     assert.ok(door.contact.obstructed(room.streetPoint(-1,side*2.7),room.streetPoint(-1,side*3.7)))
+  }
+  room.dispose()
+})
+
+const supplements=process.env.KIVEN_SUPPLEMENTS
+test('Monday M1 arrival, through lift and opposite-side departure',{skip:!supplements},async()=>{
+  const {data}=geometry([])
+  const bytes=(name:string)=>new Uint8Array(readFileSync(join(supplements!,name))).buffer
+  const west=await westernTracks(data,bytes('matin-rebuilt22.json'),bytes('kiven-rebuilt22.json'))
+  const service=metroService({...data,...west})
+  const [terminal]=west.stations
+  assert.deepEqual(terminal,station)
+  for(const hz of [15,60]){
+    const room=kivenlahtiRoom(west.stations,'light'),origin=espoonlahtiRoom(west.stations,'light')
+    const island=platformModels([terminal],'light',false,[terminal],new Map([[terminal.id,[]]]))
+    const bore=createBores(west.directions,west.stations,hz===15?'light':'high',undefined,'visible')
+    bore.update(room.group.position.clone().setY(platform))
+    bore.group.updateMatrixWorld(true)
+    const ray=new Raycaster()
+    const bank=banks[0]
+    for(let i=1;i<=40;i++){
+      const u=i*.25,y=bank.y+escalatorHeight(u,bank.run,bank.rise)
+      const point=(v:number)=>room.group.localToWorld(new Vector3(u,y+.45,v))
+      const origin=point(bank.v-1.8)
+      ray.set(origin,point(bank.v-2.9).sub(origin).normalize())
+      ray.far=1.09
+      const hit=ray.intersectObject(bore.group,true)[0]
+      assert.ok(!hit,JSON.stringify({u,liner:hit?.point}))
+    }
+    const groups=[bore.group,island.group,room.group]
+    for(const group of groups)group.updateMatrixWorld(true)
+    for(const dir of [0,1]){
+      const route=service.routes[dir],stop=route.stops.find(s=>s.station===terminal.id)!
+      for(let i=-65;i<=65;i++){
+        const {x,y,z,tx,tz}=route.pose(stop.s+i)
+        for(const side of [-1,1]){
+          ray.set(new Vector3(x,y+2.25,z),new Vector3(-tz*side,0,tx*side))
+          ray.far=1.62
+          for(const group of groups){
+            assert.ok(!ray.intersectObject(group,true).length,JSON.stringify({dir,i,side}))
+          }
+        }
+      }
+    }
+    bore.dispose()
+    const walks=new Map([room,origin].map(r=>[r.station,r.walk]))
+    const j=new MetroJourney(service,island.obstacles,undefined,walks)
+    j.start({mode:'ride',direction:1,index:service.routes[1].stops.length-2,time:43200,line:'M1'})
+    assert.ok(j.through)
+    const inbound=j.train!.run
+    function advance(seconds:number){
+      for(let i=0;i<seconds*hz;i++)j.advance(1/hz,{})
+    }
+    advance(inbound.calls.at(-1)!.arrive+2-j.clock)
+    assert.equal(j.station.id,terminal.id)
+    assert.ok(j.alight())
+    advance(4)
+    assert.ok(j.walking)
+    assert.equal(j.nearerTrack(),1)
+    assert.equal(j.canBoard(true),false)
+    const p=j.person
+    function walk({x,z}:Vector3){
+      for(let i=Math.ceil(Math.hypot(p.x-x,p.z-z)*hz/1.65);i>0;i--){
+        assert.ok(j.move(p,(x-p.x)/i,(z-p.z)/i),JSON.stringify({p,x,z}))
+        j.advance(1/hz,{})
+      }
+    }
+    const go=(u:number,v:number)=>walk(room.group.localToWorld(new Vector3(u,0,v)))
+    go(-5,-6)
+    const v=cars[hz===15?0:1]
+    go(-5,v)
+    for(const level of [hall,platform]){
+      go(22.4,v)
+      assert.ok(j.lift(true)?.handled)
+      advance(23)
+      assert.equal(p.y,level)
+      go(level===hall?26:-5,v)
+    }
+    const next=j.next(0)!,route=service.routes[0],stop=route.stops[0],stock=stockGeometry(next.run.stock)
+    const door=m300DoorFrame(route,stop.s,stock.doors.length-1,stop.side,1,stock)!
+    walk(door.sill.clone().addScaledVector(door.out,1.12))
+    assert.ok(j.wait(0))
+    assert.ok(j.board(true))
+    advance(4)
+    assert.equal(j.train!.run,next.run)
+    assert.equal(j.direction,0)
+    assert.equal(next.run.trip.line,'M1')
+    island.dispose()
+    room.dispose()
+    origin.dispose()
+  }
+})
+
+test('Kivenlahti registers A only after the local street fits',async()=>{
+  const terminal=structuredClone(station)
+  const closed=await kivenlahtiStreet([terminal],'light')
+  assert.equal(closed.door,undefined)
+  assert.equal(terminal.entrances.length,0)
+  closed.room.dispose()
+  const mounted=await kivenlahtiStreet([terminal],'light',city?packedTile():streetFixture())
+  assert.ok(mounted.door)
+  const {door,streets,room}=mounted
+  if(city){
+    for(let i=-91;i<=-89;i++)for(let k=7;k<=9;k++){
+      if(i===-90&&k===8)continue
+      const tile=packedTile(i+'_'+k)
+      assert.equal(await door.fitTile(tile),tile)
+      assert.ok(!tile.walls?.some(([id])=>id==='bw1125017139'))
+    }
+  }
+  assert.ok(door.seaCut().includes('vSurface'))
+  assert.equal(room.points[0].entrance,door.entrance)
+  assert.deepEqual(terminal.entrances.map(d=>d.id),[door.entrance])
+  const {point:[x,y,z],outward}=door.threshold
+  for(const inward of [true,false]){
+    const d=inward?.08:-.08,dx=d*Math.sin(outward),dz=-d*Math.cos(outward)
+    const from:Point=[x+dx,y,z+dz],to={x:x-dx,y,z:z-dz}
+    assert.equal(room.crossing(from,to,inward)?.id,door.entrance)
+    assert.equal(room.crossing(from,to,!inward),undefined)
+    assert.ok(typeof streets.pavement(from,to.x,to.z)==='number')
   }
   room.dispose()
 })

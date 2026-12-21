@@ -28,6 +28,40 @@ node qa/corridor_review.mjs web/city 12-0 12-1 15-0 15-1 > .local/corridors.json
 
 The last command packages the committed client and local complete city, compares every packed height and writes a sorted file-digest inventory outside Git at `.local/cloudflare-r2-sync/release.json`. Its SHA-256 is the revision. No credentials or upload are needed. Check the compiler receipt, compare old/new cells and service, verify the Line 12 ramps, the returning Line 15, every metro entrance and both directions, and review the game in motion before promotion.
 
+## Check the regional candidate offline
+
+Set `REGION` to the prepared directory with compact `city/`, the archived
+`trunk/` and four Metro JSON supplements. Choose a new output directory.
+The packager leaves the source files and previous stages untouched.
+
+```sh
+npm ci
+python3 scripts/city_release_v3.py "$REGION" .local/regional-v3
+python3 scripts/sync_city_r2.py --prepared-v3 .local/regional-v3
+```
+
+Both commands must print
+`f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29`
+for the 21 December candidate. The first copies only public files, compares
+all compact tiles byte for byte and decodes each with the client. The second
+rechecks every file against the inventory and rejects staged symlinks.
+Neither command needs credentials. For staging after qualification, repeat the V3 check with `--upload "$REV"` and the R2 credentials below. Only the exact reviewed digest is accepted. The uploader writes the inventory last.
+
+The stage holds `release.json` beside `city/`. The marker is compact,
+sorted UTF-8 JSON with `format` equal to 3 and `files` mapping paths
+relative to `city/` to SHA-256 digests. Serve these paths and the marker
+under one revision root. The city manifest retains its tram count.
+The timetable adds 747 P and 728 I trains. The inventory also covers
+`service.rc`, the four supplements and the original V2 archive subset under
+`trunk/`. That subset has its own inventory, manifest, Metro, companion and
+nine guard tiles. Its producer remains the original V2 producer.
+
+The check covers entrances supplied in the data. The western extensions
+define their entrances in the client. Verify those in the game separately.
+The production route must support the new paths before the existing Pages
+preflight can check them. The staging and promotion steps below apply to
+earlier release formats.
+
 ## Stage without switching traffic
 
 Only after approval, run the uploader against the **same reviewed directory**, using the printed 64-character SHA-256 as `REV`. The example reads credentials from macOS Keychain. Keep them out of scripts, logs and Git.

@@ -3,7 +3,13 @@ import {footprint} from '../access/footprint.js'
 import type {StreetPortal} from '../access/street-portal.js'
 import type {MappedStationWalk} from '../journey.js'
 import type {Point} from '../stations/frame.js'
-import {apron,crossingHeight,myllypuro,type Plan} from './plan.js'
+import {apron,crossingHeight,myllypuro,kontula,mellunmaki,type Plan} from './plan.js'
+
+const stationShells=new Map([
+  [myllypuro,['bw22731698','bw144174848']],
+  [kontula,['bw8041412','bw1254942148','bw1254942149']],
+  [mellunmaki,['bw31731342','bw560036089']],
+])
 
 export function stationDoors(plan:Plan,group:Group,walk:MappedStationWalk,surfaceKey:string,
   update:(clock:number)=>void,dispose:()=>void):StreetPortal[]{
@@ -45,7 +51,7 @@ export function stationDoors(plan:Plan,group:Group,walk:MappedStationWalk,surfac
     const outside=world([d.u+d.du,d.h,d.v+d.dv])
     const outward=Math.atan2(outside[0]-point[0],point[2]-outside[2])
     return {station:station.id,label:d.label,entrance:d.id,surfaceKey,roomName:station.fi,group,
-      replaces:station.id===myllypuro?['bw22731698','bw144174848']:undefined,
+      replaces:stationShells.get(station.id),
       threshold:{point,outward,halfWidth:1.55},streetStart,streetStartBearing:Math.atan2(point[0]-streetStart[0],streetStart[2]-point[2]),
       contact:walk.contact,contains:walk.contains,blocksNativePlatformAt:walk.blocksNativePlatformAt,
       streetMove,streetSurface,terrainCut,update,dispose}

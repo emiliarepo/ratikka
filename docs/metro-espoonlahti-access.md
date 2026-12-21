@@ -232,3 +232,5 @@ and boarding edges. Repeat after integration with the prepared city.
 3. Repeat the loopback ride above with both train directions. Inspect
    shop reflections, grade changes, platform ends and tunnel mouths
    from the cab. The local checks omit live tiles, browser and GPU work.
+
+See [Solmutori and the raised A approach](metro-espoonlahti-solmutori.md) for the fitted deck and street checks.

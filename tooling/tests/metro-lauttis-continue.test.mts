@@ -14,7 +14,8 @@ const station:Station={id:'1000118',fi:'Lauttasaari',sv:'Drumsö',entrances:[],p
   [-3793.0859,-25,1187.3685],[-3703.1488,-25,1153.7928],[-3708.6435,-25,1138.9121],[-3798.7514,-25,1172.0267],
 ]}
 const route={stations:[station],runs:[]} as unknown as MetroService['routes'][0]
-const service={stations:[station],routes:[route,route]} as unknown as MetroService
+const metroRoutes=[route,route]
+const service={routes:metroRoutes,corridors:[metroRoutes],forLine:()=>metroRoutes,junction:new Map(),stations:[station]} as unknown as MetroService
 const routes={'12-0':new Route('12-0',{length:40,first:0,last:40,
   points:Array.from({length:41},(_,x):Point=>[x,0,0]),speed:Array(41).fill(30),
   stops:[{s:0,side:1,code:'H1'},{s:40,side:1,code:'H2'}]})}
