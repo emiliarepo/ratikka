@@ -45,7 +45,8 @@ jobs:
     name: Desktop previews
     needs: version
     if: needs.version.outputs.build == 'true'
-    runs-on: macos-15
+    # Xcode 26 or newer compiles the Liquid Glass icon.
+    runs-on: macos-26
     timeout-minutes: 60
     permissions:
       contents: write
