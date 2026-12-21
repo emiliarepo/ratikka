@@ -99,3 +99,11 @@ The initial 76 m uniform integration put an orange wash under the deck. Weightin
 * The module does not add reflective surfaces or change the source geometry. Bloom on the water comes from the existing highlights. It cannot repair missing reflection content or aliasing already present in the mirror.
 
 Across the inspected daytime, night and snow stills I saw no black sky, dark cutout borders or missing alpha layers. Switching through tiers 1, 2, 0 and 2 with shadows off and on at 1001 × 667, 390 × 844 and 1920 × 1080 produced no WebGL errors and returned to the canvas. Disposal dropped the renderer's texture count from 94 to 87 and geometry count from 680 to 679. The next direct frame succeeded.
+
+## High film curve and street-scale light
+
+High replaces the neutral transform in the last pass with its own film curve. Neutral subtracts the darkest channel near black, which turned blue-grey shade into navy and night streets into near black. The curve rolls each channel through a soft toe and a long shoulder. `sky.u.film` holds its exposure. Zero keeps the neutral transform for the title, the sunset poster and the lighter tiers.
+
+A quarter-resolution pass gathers blocked sky and sunlit colour within 5.2 m of each surface. A 4 × 4 rotation pattern and a matching depth-aware resolve cancel the sampling pattern without frame history. The final pass darkens wall bases, eaves and arches and adds the bounced colour. Only surfaces on screen contribute.
+
+Capture the review views with `.venv/bin/python -m qa.immersion STAGE`. Use `--against OLD_WEB` for alternating GPU timings and add `--motion` for shimmer on line 12 in both directions at 15 and 60 Hz.

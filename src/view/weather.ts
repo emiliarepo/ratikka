@@ -347,7 +347,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     sunBright:scalar(),haze:scalar(),showMirror:scalar(),amber:scalar(),
     wallGrain:{value:new T.Vector2(.96,.086)},
     canopyLight:{value:v3(1.34,1.36,1.38)},
-    high:scalar(),lowSun:scalar(),air:scalar(),airTint:tint(),cover:scalar(),adaptation:scalar()
+    high:scalar(),lowSun:scalar(),air:scalar(),airTint:tint(),cover:scalar(),adaptation:scalar(),film:scalar()
   }
   const skyUniforms={...u,banks:{value:cloudTexture()}}
 
@@ -562,6 +562,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Keep the full single layer for direct output and unsupported GPUs.
       if(lighting?.post)density*=1-strength*(.11+.54*mist)
       fog.density=u.haze.value=density
+      // Exposure of the High film curve. Zero keeps the neutral transform.
+      u.film.value=lighting?.post?mix(1.3-.3*amber,1.12,night):0
       renderer.toneMappingExposure=.98+.035*amber+.03*grey+.18*night
     }
     u.wind.value=wind
