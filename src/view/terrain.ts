@@ -704,5 +704,6 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     maskData[i+k*maskW]=value?255:0
     mask.needsUpdate=true
   }
-  return {distant,create,mark,shared,cull}
+  const opening=(x:number,z:number)=>cut?.(x,z,SIZE)??''
+  return {distant,create,mark,shared,cull,opening}
 }
