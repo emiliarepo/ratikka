@@ -10,6 +10,7 @@ from qa.regional_selector import pinned_city
 # Track the pixel capacity of live 2D canvases once per element. This is
 # independent of texture uploads and does not measure resident GPU memory.
 OBSERVE = """
+performance.setResourceTimingBufferSize(4096)
 const canvases=new Set(),seen=new WeakSet()
 const get=HTMLCanvasElement.prototype.getContext
 HTMLCanvasElement.prototype.getContext=function(...args){
@@ -48,10 +49,17 @@ def measure(stage, web, touch):
         page.locator('#load').wait_for(state='hidden', timeout=150000)
         samples = page.evaluate('loaderSamples')
         assert samples and samples[-1]['percent'] == '100%', samples
+        requests = page.evaluate("""Object.fromEntries(performance.getEntriesByType('resource')
+            .filter(r=>/\\/(traffic|walkers)\\.rc$/.test(r.name))
+            .map(r=>[r.name.split('/').pop(), Math.round(r.startTime)]))""")
+        assert requests.keys() == {'traffic.rc', 'walkers.rc'}, requests
+        if touch:
+            setup = next(s['ms'] for s in samples if s['percent'] == '40%')
+            assert setup <= requests['traffic.rc'] <= requests['walkers.rc'], requests
         assert not errors, errors
         session = page.context.new_cdp_session(page)
         session.send('HeapProfiler.collectGarbage')
-        return dict(viewport=viewport, samples=samples, retained=session.send('Runtime.getHeapUsage'))
+        return dict(viewport=viewport, streetRequestsMs=requests, samples=samples, retained=session.send('Runtime.getHeapUsage'))
 
 
 if __name__ == '__main__':

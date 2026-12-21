@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- Local startup pass removes speculative scenery and whole-scene shader warmup. Touch clients decode road and pedestrian networks sequentially after WebGL setup. Run qa.regional_startup with the pinned regional package and --touch to verify request order. Chromium heap samples cannot establish iOS stability.
+
 - Isolated the previous game locally. Ran Node, track, scenery and Metal-backed browser baselines. Captured a long city frame and a non-finite live mesh.
 - Acquired the HSL service week, municipal ground model, streets, trees, water and building data. Matched 5,669 building meshes. Catalogued bridge plans and unresolved dimensions.
 - Chose a renderer-independent city pipeline. Next priority is matching the track graph and reconciling levels, land, transport, buildings and trees in one spatial model.
