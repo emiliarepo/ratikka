@@ -71,7 +71,7 @@ SCENES = {
 TAKE = """async ([v,quality,hz,seconds])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{quality,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed})
+  Object.assign(a.settings,{quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed})
   s.resize()
   await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
   if(v.eye){
@@ -124,7 +124,7 @@ COST = """async count=>{
 MOTION = """async ([key,at,view,hour,weather,season,hz,quality])=>{
   const a=window.player,s=a.stage,g=a.game,gl=s.display.getContext()
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{quality,season,weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
+  Object.assign(a.settings,{quality:Math.min(quality,2),ultra:quality===3,season,weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
   s.resize()
   await s.prepare({mode:'drive',key,time:hour*3600,s:at,view})
   const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,old=[]
@@ -191,7 +191,7 @@ def main():
     parser.add_argument('names', nargs='*')
     parser.add_argument('--web', type=Path, default=ROOT/'web')
     parser.add_argument('--out', type=Path, default=ROOT/'.local/immersion/after')
-    parser.add_argument('--quality', type=int, default=2)
+    parser.add_argument('--quality', type=int, default=2, help='0 to 2, or 3 for Ultra')
     parser.add_argument('--hz', type=int, default=60)
     parser.add_argument('--seconds', type=float, default=.5)
     parser.add_argument('--width', type=int, default=1440)
