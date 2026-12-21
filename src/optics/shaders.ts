@@ -373,7 +373,7 @@ void main(){
     }
     fx = sum.xyz/max(sum.w,.09);
   }
-  vec3 c = exposed(uv,eyeAt(vUv),z)+(hasSpill>.5?texture2D(spill,uv).rgb:vec3(0.));
+  vec3 c = exposed(uv,eyeAt(vUv),z,carSide.w<50.&&glass<.5)+(hasSpill>.5?texture2D(spill,uv).rgb:vec3(0.));
   c *= 1.-fx.x*(1.-.35*night)*vec3(1.,.96,.89);
   if(distant>.0&&z>40.&&z<900.)c *= farShade(eyeAt(vUv),z);
   if(film>.0&&z<170.){

@@ -137,9 +137,9 @@ vec3 glare(vec2 uv,float glass){
 }
 
 // Camera motion only. Moving vehicles keep their edges.
-vec3 exposed(vec2 uv,vec3 p,float z){
+vec3 exposed(vec2 uv,vec3 p,float z,bool fixedToCar){
   vec3 c = texture2D(image,uv).rgb;
-  if(smear<=0.||z<1.2)return c;
+  if(smear<=0.||z<1.2||fixedToCar)return c;
   vec4 q = lastClip*vec4(p,1.);
   vec2 path = (vUv-(q.xy/q.w*.5+.5))*smear;
   float extent = length(path*vec2(aspect,1.));
