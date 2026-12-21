@@ -33,8 +33,8 @@ jobs:
   regional:
     name: Regional ${{ matrix.check }}
     if: "!inputs.suite || inputs.suite == 'all' || inputs.suite == 'regional'"
-    # Chromium draws these with SwiftShader: slower, but the checks need no GPU.
-    runs-on: ubuntu-latest
+    # Ubuntu draws with SwiftShader, too slowly for the 100 cold starts in ring.
+    runs-on: ${{ matrix.check == 'ring' && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -75,6 +75,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}/4
           RATIKKA_GEOMETRY_DIR: ${{ steps.city.outputs.trunk }}
+          HAKANIEMI_PACK: ${{ steps.city.outputs.trunk }}/metro.rc
           KIVEN_CITY: web/city
           KIVENLAHTI_CITY: web/city
           MATINKYLA_CITY: web/city
@@ -124,7 +125,7 @@ jobs:
   views:
     name: Street views
     if: inputs.stations != '' || inputs.views != '' || inputs.suite == 'views' || github.event_name == 'pull_request'
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
