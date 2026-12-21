@@ -33,10 +33,10 @@ test('A lift only prompts for a key that works now',t=>{
   assert.equal(cue([0,0,0])?.label,'Ride lift')
 })
 
-test('E stays quiet in a hall and still explains itself on the platform',()=>{
+test('E stays quiet with nothing to do',()=>{
   const hall={lift:()=>undefined,walking:true,board:()=>false,aboveMappedPlatform:true}
   const press=(journey:object)=>journeyCommand('transfer',{} as Parameters<typeof journeyCommand>[1],
     {journey} as Parameters<typeof journeyCommand>[2])
   assert.deepEqual(press(hall),{})
-  assert.match(press({...hall,aboveMappedPlatform:false})?.message??'',/open train door/)
+  assert.deepEqual(press({...hall,aboveMappedPlatform:false}),{})
 })

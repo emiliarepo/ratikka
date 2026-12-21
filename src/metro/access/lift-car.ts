@@ -80,7 +80,6 @@ export function createLiftCar(spec:CarSpec){
   function side(i:LiftFloor){return i===0?spec.upperSide:-spec.upperSide}
   function plane(i:LiftFloor){return depth*side(i)}
   const landings=middle?[...levels,middle.y]:levels
-  const destinations=middle?[...spec.destinations,middle.label]:spec.destinations
   for(const y of landings){
     const f=sideAt(y),z=plane(f)
     const b=new Batch(world)
@@ -192,10 +191,7 @@ export function createLiftCar(spec:CarSpec){
     interaction(at,apply){
       const r=state(),f=levelAt(at[1])
       if(inPlan(at)&&onCar(at)){
-        const direct=r.level===0?1:0
-        // Preserve the panel-side E shortcut while exposing both choices everywhere.
-        const to=middle&&at[0]<cx-.25?(r.level===2?1:2):direct
-        return motion.cabin(destinations,to,apply)
+        return motion.cabin(apply)
       }
       if(f===undefined||Math.abs(at[0]-cx)>.77||cmp(at,f)<0||cmp(at,f)>1.18)return
       const target=landingAt(at[1])!

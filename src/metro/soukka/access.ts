@@ -304,7 +304,7 @@ function deepLift({east,A,M}:SoukkaPlan,u:number):ReturnType<typeof orientedLift
     interaction(p,apply){
       const {v,d}=local(p),r=clock.state()
       if(contains(p)&&r.phase==='ready'&&Math.abs(v)>.76)return
-      if(contains(p))return clock.cabin(['A · Soukantori','M · Metro'],r.level===0?1:0,apply)
+      if(contains(p))return clock.cabin(apply)
       const stop=Math.abs(p[1]-A)<.14?0:Math.abs(p[1]-M)<.14&&v>0?1:undefined
       if(stop===undefined||d>.77||Math.abs(v)<1.1||Math.abs(v)>2.28)return
       if(r.phase!=='ready'||r.level===stop)return

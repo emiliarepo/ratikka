@@ -29,7 +29,7 @@ def run(base,dest,native_depth):
         def walk(rows):
             return route_walk(page,rows,take)
         def button(name):
-            return page.locator('#metro-actions button[data-do="station-lift"]').filter(has_text=name)
+            return page.locator('#prompt').filter(has_text='lift')
         def settle():
             page.evaluate('window.kamppiStill=null')
             page.wait_for_function("""()=>{
@@ -67,7 +67,7 @@ def run(base,dest,native_depth):
                 take('H72153-crossing-original-sea-plane')
                 print(json.dumps({'waterCrossingPose':before,'after':page.evaluate('streetQA.snapshot().pose')}),flush=True)
             page.wait_for_function("""([goal,button])=>Math.abs(streetQA.snapshot().pose.y-goal)<.007&&
-              [...document.querySelectorAll('[data-do=station-lift]')].some(b=>b.textContent.includes(button))""",
+              document.querySelector('#prompt:not([hidden])')?.textContent.includes(button)""",
                 arg=[dest_y,finish],timeout=52000)
             receipt=page.evaluate('()=>{const r=window.kamppiRide;r.release();return {clock:r.clock,rows:r.rows}}')
             capture=receipt['rows']

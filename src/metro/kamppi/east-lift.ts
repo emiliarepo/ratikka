@@ -10,7 +10,6 @@ import {eastLiftAperture as aperture,eastLiftBody as body,eastLiftDepth as depth
 
 const stops=[0,1,2] as const
 type Stop=typeof stops[number]
-const labels=['Narinkka hall · E','platform · M','bus terminal · K'] as const
 const sill=.34,callU=(eastLiftU+eastOtherLiftU)*.5
 const steel=0x888f90,trim=0x9ca09b,shade=0x383c3d,wall=0xd6d2c4,yellow=0xcab164
 const levelAt=(y:number)=>stops.find(i=>Math.abs(y-deck[i])<.13)
@@ -181,7 +180,7 @@ export function createNarinkkaMetroLift(u0=eastLiftU){
       const [u,y,v]=narinkkaLocal(at),f=levelAt(y),q=lift.state()
       if(cabin(u,y,v)){
         if(q.phase==='ready'&&(Math.abs(u-u0)>width-body||v>face-.24||v<v0-depth+.23))return
-        return lift.cabin(labels,q.level===1?0:1,apply)
+        return lift.cabin(apply)
       }
       if(f===undefined||outside(v,f)<0||outside(v,f)>1.6||
         (Math.abs(u-u0)>width+.24&&Math.abs(u-callU)>.24))return

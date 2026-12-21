@@ -9,7 +9,7 @@ import {MetroClient} from '../web/metro/client.js'
 import type {MetroJourney,MetroSave} from '../web/metro/journey.js'
 import {tramSession} from './fixtures/tram-session.mjs'
 import {journeyCommand} from '../web/ui/journey-command.js'
-import {metroGuidance} from '../web/ui/guidance.js'
+import {metroPrompt} from '../web/ui/prompt.js'
 import {isSessionSave} from '../web/core/session.js'
 import {aaltoFactory} from '../web/metro/access/native-aalto.js'
 import {keilaniemiGroup} from '../web/metro/access/native-keilaniemi.js'
@@ -33,14 +33,14 @@ async function retryOnBoard(t:TestContext,journey:MetroJourney,ride:MetroSave){
   const active=new Map<string,{tile:Tile;level:number}>()
   const view:CityView=Object.assign(Object.create(CityView.prototype),{
     ground:{keys:new Set([key])},quality:0,reader:new TileReader(),generation:0,
-    failed:new Set(),active,pending:new Map(),loaded:new Map(),
+    landmarks:[],failed:new Set(),active,pending:new Map(),loaded:new Map(),
     terminus:{prepare(){}},university:{prepare(){}},terrain:{cull(){}},
     horizon:{update(){},pump(){},flush(){}},
     make(tile:Tile,level:number){active.set(tile.key,{tile,level})},
   })
   const stage={routes:game.routes,sound:{context(){}},prepareEmergence:view.prepare.bind(view)}
   const client:MetroClient=Object.assign(Object.create(MetroClient.prototype),{
-    app:{stage,game,play(){plays++}},network:{journey,reset(){}},sign:{hidden:false},
+    app:{stage,game,play(){plays++}},network:{journey,reset(){}},
   })
   await assert.rejects(client.continueJourney(ride),/Missing city tiles/)
   assert.match(String(errors.mock.calls[0]?.arguments[1]),/503/)
@@ -83,6 +83,7 @@ test('Walk through A, use an open door, drive one stop and walk out of A in both
     const g=start(entry,.28,dir,1.5,25900)
     let j=g.j
     const city=tramSession('walk'),command=(name:string)=>journeyCommand(name,city,{journey:j,stepOff:()=>j.alight()})
+    const prompt=(departing=false)=>metroPrompt(j,{served:false,departing})?.label
     g.walk(dir?kPath:aPath)
     assert.equal(j.person,g.person)
     const slot=M300_DOORS.at(-1)!,p=route.pose(route.stops[i].s+slot)
@@ -91,7 +92,7 @@ test('Walk through A, use an open door, drive one stop and walk out of A in both
     for(let t=0;t<60*210&&!j.frames(dir).some(f=>f.stop===i&&f.doors===1);t++)g.step()
     assert(!j.canBoard(true),'beside a window')
     g.go(near(.13))
-    assert(metroGuidance(j).board)
+    assert.equal(prompt(),'Board')
     assert(command('transfer')?.transition)
     assert.equal(j.nativeRideDoor?.door,slot)
     assert(!j.takeOver(),'still crossing the sill')
@@ -105,12 +106,12 @@ test('Walk through A, use an open door, drive one stop and walk out of A in both
     city.startOnFoot(j.clock,j.person,ride.surface)
     assert.equal(city.walker,j.person)
     assert.deepEqual(j.checkpoint(city),ride)
-    assert(metroGuidance(j).take)
+    assert(j.canTakeOver)
     assert(command('take')?.transition)
     assert.equal(j.checkpoint(city),null)
     assert(!j.toggleDoors(),'the driver is still in the aisle')
     for(let n=0;n<6*hz&&j.crossing;n++)j.advance(1/hz,{})
-    assert.equal(metroGuidance(j).doorLabel,'Close doors')
+    assert.equal(prompt(true),'Close doors')
     command('doors')
     assert(!j.doorOpen)
     const target=route.stops[i+1].s
@@ -119,7 +120,7 @@ test('Walk through A, use an open door, drive one stop and walk out of A in both
       const f=j.train!
       j.advance(1/hz,target-f.s<=f.speed**2/2.5+.15?{brake:1}:{power:1})
       if(!continued&&f.speed>18){
-        assert.match(command('doors')?.message??'',/stop/)
+        assert.match(command('doors')?.message??'',/Stop/)
         const checkpoint=j.checkpoint(city)
         assert(checkpoint?.surface&&isSessionSave(checkpoint.surface,city.routes))
         const copy=g.resume()
@@ -136,11 +137,11 @@ test('Walk through A, use an open door, drive one stop and walk out of A in both
     assert(continued)
     assert.equal(j.train!.stop,i+1)
     assert(!j.alight())
-    assert.equal(metroGuidance(j).doorLabel,'Open doors')
+    assert.equal(prompt(),'Open doors')
     command('doors')
     j.advance(1.7,{brake:1})
     j.advance(30,{brake:1})
-    assert.equal(metroGuidance(j).action,'exit')
+    assert.equal(prompt(),'Step out')
     command('transfer')
     assert(j.crossing)
     for(let n=0;n<6*hz&&!j.walking;n++)j.advance(1/hz,{})

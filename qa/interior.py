@@ -37,9 +37,9 @@ def exercise(browser, url, key, touch):
         print(key, name, flush=True)
 
     def interact(text):
-        page.wait_for_function('t=>document.querySelector("#label-transfer").textContent.startsWith(t)', arg=text)
+        page.wait_for_function('t=>document.querySelector("#prompt-label").textContent.startsWith(t)', arg=text)
         if touch:
-            page.locator('#hot-transfer').tap()
+            page.locator('#prompt').tap()
         else:
             page.keyboard.press('e')
 

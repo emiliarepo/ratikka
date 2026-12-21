@@ -121,12 +121,11 @@ export function walkingNetwork({service,ground}:Pick<ReturnType<typeof geometry>
       }
       assert.fail('Timed out walking to '+goal)
     }
-    function lift(seconds:number,key:'E'|'L'='E'){
+    function lift(seconds:number){
       for(let i=0;i<16;i++)step()
       const before=person.bearing
-      const contact=j.mappedWalk?.contact
-      const handled=key==='L'?contact?.interaction?.(at())?.alternate?.action():contact?.interaction?.(at(),true)?.handled
-      assert.equal(handled,true,'No lift '+key+' at '+at())
+      const handled=j.mappedWalk?.contact?.interaction?.(at(),true)?.handled
+      assert.equal(handled,true,'No lift at '+at())
       for(let i=0;i<seconds/dt;i++)step()
       assert.equal(person.bearing,before)
     }
