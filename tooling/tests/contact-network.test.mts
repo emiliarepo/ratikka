@@ -51,7 +51,8 @@ test('touch jumps retire and restore wire, mast, lamp and concrete geometry',()=
   move(400)
   const first=meshes()
   assert.deepEqual(first.map(o=>o.name),['contact wire','traction poles','pole lights','island Test'])
-  assert.ok(first.every(o=>o.visible))
+  // Platforms stop drawing at 360 m, before the overhead line and masts.
+  assert.deepEqual(first.map(o=>o.visible),[true,true,true,false])
   let released=0
   for(const mesh of first)geometry(mesh).addEventListener('dispose',()=>released++)
   move(581)
