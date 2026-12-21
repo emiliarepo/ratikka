@@ -79,6 +79,7 @@ import {CityView} from './city.js'
 import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
 import {Lens,titleRear} from './lens.js'
 import {showers} from './showers.js'
+import {decodeHorizon} from './horizon.js'
 import {Neighbours} from './street.js'
 import {decorate} from './decoration.js'
 import {createTrack} from './track.js'
@@ -215,7 +216,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const [cityRaw,pathsRaw,horizonRaw,timetable,network,earlyTraffic,earlyWalkers,fronts,,[piersRaw,signalsRaw,boats,originalMetro]]=await Promise.all([
     cityP,
     trackLoad(bulkLoad(()=>read('paths.rc')),4),
-    trackLoad(bulkLoad(()=>read('horizon.rc')),11),
+    trackLoad(bulkLoad(async()=>{
+      const region=mobileBoot&&(await inventoryP)?.regional
+      return region?decodeHorizon(await region.checked('horizon.rc')):read('horizon.rc')
+    }),11),
     trackLoad(read('timetable.rc'),1),
     trackLoad(read('network.rc'),.5),
     mobileBoot?undefined:trackLoad(read('traffic.rc'),2),

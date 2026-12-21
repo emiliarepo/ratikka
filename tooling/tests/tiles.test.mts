@@ -190,3 +190,19 @@ test('moving on mobile keeps the street and evicts the trailing scenery',async()
     assert.ok(!ground.tiles.has('0_3'))
   }
 })
+
+test('crossing collision indexes follow the walker and rebuild on return',()=>{
+  const crossings=Array.from({length:12},(_,i)=>{
+    const x=i*100
+    return {way:String(i),outline:[[x,0],[x+10,0],[x,10]],rim:[],
+      meshLevels:true,axis:[x,0,1,0,10,2,2,0],
+      faces:[[6,'deck-'+i,[x,2,0,x+10,2,0,x,2,10]]]}
+  })
+  const levels=new Levels({bridges:[],platforms:[],crossings})
+  assert.equal(levels.secondary(9,9),null)
+  assert.equal(levels.meshLevels.size,0)
+  for(const i of [...crossings.keys(),0]){
+    assert.equal(levels.secondary(i*100+2,2,2)?.featureId,'deck-'+i)
+    assert.ok(levels.meshLevels.size<=8)
+  }
+})
