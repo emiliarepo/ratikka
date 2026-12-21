@@ -11,6 +11,7 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | National Land Survey of Finland | Terrain support, especially east of the water | [Elevation models via Paituli](ground.md) CC BY 4.0. |
 | Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](crossings.md). Technical references only. |
 | Espoo, HSY and Finnish Transport Infrastructure Agency | Regional samples and line 15 building footprints | The [extent assembler](extent.md) uses five HSY building windows from the [regional survey](region.md). |
+| HSY building register | Usual age and cladding of unsurveyed buildings | 154,154 buildings from the [open WFS](building-types.md#refresh-the-grid), CC BY 4.0. The client holds a 384 m summary. Page hashes go to the local manifest. |
 | Municipal aerial photography | Current construction and visual checks | [2026 flight](aerial.md). Internal reference only while distribution terms are unresolved. |
 | Valmet MLNRV II | Dimensions, equipment, interior and finish | [Vehicle references and assumptions](valmet.md). Original model and generated instrument faces. Keep the reference drawings and photographs out of builds. |
 | Helsinki operator identity | Optional local livery study | [Vehicle study](vehicle.md). Keep generated mark contours and guide outside public builds pending separate review. |
