@@ -26,13 +26,6 @@ export interface SoundFrame {
   rave?: {set: Rave['set']; distance: number; pan: number};
 }
 
-const sets = {
-  house: {bpm: 124, root: 55, kick: [0,4,8,12], bass: [2,6,10,14], calls: [0,3,7,14,18,23,26]},
-  breaks: {bpm: 164, root: 49, kick: [0,6,10,13], bass: [0,7,10], calls: [2,5,11,16,19,25,30]},
-  dub: {bpm: 96, root: 65.41, kick: [0,8,11], bass: [3,6,12], calls: [3,10,15,22,28]},
-};
-const changes = [0, -2, 3, -5], scale = [0, 7, 10, 3, 12, 15, 7];
-
 interface Motion {
   time: number;
   doors: number;
@@ -155,56 +148,49 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
     const wash = layer(street, .9, -.4), traffic = layer(street, .9, .45);
 
     let garden: ReturnType<typeof bus> | undefined;
-    let playing: Rave['set'] | undefined, nextStep = 0, tick = 0;
-    function music(cue?: SoundFrame['rave'], outside = 1) {
-      if (!cue || cue.distance >= 145) {
-        if (garden) glide(garden.input.gain, 0, .035);
-        playing = undefined;
-        return;
+    let active: {set:Rave['set']; request:AbortController; source?:AudioBufferSourceNode} | undefined;
+    function leaveStage() {
+      if (!active) return;
+      active.request.abort();
+      active.source?.stop(c.currentTime + .18);
+      active = undefined;
+      if (garden) glide(garden.input.gain, 0, .025);
+    }
+    async function playSet(set:Rave['set'], target:GainNode) {
+      const request = new AbortController();
+      active = {set, request};
+      try {
+        const response = await fetch(new URL('./raves/' + set + '.mp3', import.meta.url), {signal:request.signal});
+        if (!response.ok) throw Error('Rave audio ' + response.status);
+        const buffer = await c.decodeAudioData(await response.arrayBuffer());
+        if (request.signal.aborted) return;
+        const source = c.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(target);
+        source.onended = () => source.disconnect();
+        active.source = source;
+        source.start();
+      } catch (error) {
+        // Keep a failed booking silent until the next visit instead of fetching every frame.
+        if (!request.signal.aborted) console.warn('Cannot play ' + set, error);
       }
+    }
+    function music(cue?: SoundFrame['rave'], outside = 1) {
+      if (!cue || cue.distance >= 145) return leaveStage();
       if (!garden) {
         garden = bus(cue.pan);
         garden.input.gain.value = 0;
       }
       const {distance, pan, set} = cue;
-      const near = (1 - ramp(distance, 85, 145)) / (1 + (distance / 32) ** 2);
-      glide(garden.input.gain, near * outside, .07);
-      glide(garden.cutoff, 480 + 8500 * Math.sqrt(near) * outside);
+      if (active?.set !== set) {
+        leaveStage();
+        void playSet(set, garden.input);
+      }
+      const near = (1 - ramp(distance, 85, 145)) / (1 + (distance / 38) ** 2);
+      glide(garden.input.gain, 1.25 * near * outside, .07);
+      glide(garden.cutoff, 480 + 15500 * Math.sqrt(near) * outside);
       glide(garden.pan, pan);
-      const now = c.currentTime, score = sets[set], step = 15 / score.bpm;
-      if (playing !== set) {
-        playing = set;
-        nextStep = now + .01;
-        tick = 0;
-      }
-      // Skip missed sixteenths after a stall instead of replaying them at once.
-      if (nextStep < now) {
-        const skipped = Math.ceil((now - nextStep) / step);
-        tick += skipped;
-        nextStep += skipped * step;
-      }
-      while (nextStep < now + .16) {
-        const i = tick % 16, bar = Math.floor(tick / 16) % 16, delay = nextStep - now;
-        const root = score.root * 2 ** (changes[Math.floor(bar / 4)] / 12);
-        if (score.kick.includes(i)) hit(garden, 155, .23, .21, delay, 0, 43);
-        if (i === 4 || i === 12) hit(garden, 1800, .095, .14, delay, .7, 950);
-        if (i % 4 === 2 || (bar % 4 === 3 && i % 2)) hit(garden, 7400, .055, .065, delay, 1, 6200);
-        if (score.bass.includes(i)) {
-          hit(garden, root, .16, step * 2.6, delay);
-          hit(garden, root * 2, .055, step * 1.8, delay);
-        }
-        // Answer each two-bar call with the same notes at a softer level.
-        const note = score.calls.indexOf(i + 16 * (bar % 2));
-        if (note >= 0) {
-          const degree = (note + Math.floor(bar / 4)) % scale.length;
-          const hz = root * 8 * 2 ** (scale[degree] / 12);
-          const level = bar % 4 < 2 ? .075 : .04;
-          hit(garden, hz, level, .55, delay);
-          hit(garden, hz * 2.003, level * .33, .24, delay);
-        }
-        tick++;
-        nextStep += step;
-      }
     }
 
     function frame({ time = 0, dt = 0, view = 'cab', speed = 0, traction = 0,
@@ -387,7 +373,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       }
     }
     return {
-      frame, bell, speech,
+      frame, bell, speech, leaveStage,
       speaking(volume: number) {
         glide(voice.gain, unit(volume), .025);
         return speech;
@@ -460,6 +446,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
     },
     dispose() {
       closed = true;
+      mix?.leaveStage();
       mix?.speech.dispose();
       mix = undefined;
       const old = ctx;

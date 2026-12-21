@@ -1481,4 +1481,6 @@ Local winter WebGL checks at 19:00 showed the Tapulikaupunki tree on mapped gras
 
 ### City gatherings
 
-Added a rotating all-season programme with twelve acts at sixteen regional lawns, including outdoor raves inspired by the owner's winter photo. Session seeds keep the same evening programme through midnight. Equipment uses shared parts allocated on first approach. No audio or physical barriers. In Chromium WebGL, inspected all acts and sites with fixed seeds, moving an Ilmala site off the railway after visual review. Trees may partially obscure views. Line 12 starts passed in both directions at 15 and 60 Hz. Run node --test tests/hetki-setpieces.test.mjs after building for schedule, terrain rejection and return checks.
+Added a rotating all-season programme with twelve acts at sixteen regional lawns, including outdoor raves inspired by the owner's winter photo. Session seeds keep the same evening programme through midnight. Equipment uses shared parts allocated on first approach. No physical barriers. In Chromium WebGL, inspected all acts and sites with fixed seeds, moving an Ilmala site off the railway after visual review. Trees may partially obscure views. Line 12 starts passed in both directions at 15 and 60 Hz. Run node --test tests/hetki-setpieces.test.mjs after building for schedule, terrain rejection and return checks.
+
+Replaced the quiet synthesized rave cues with recordings of Helios, Switchyard and Orchid from Phase Garden. Run python -m qa.audio for stereo placement, playback level, mute and source cleanup at 15 and 60 Hz.
