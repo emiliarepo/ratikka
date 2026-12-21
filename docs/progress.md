@@ -2,6 +2,10 @@
 
 ## 2026-12-21
 
+- The local touch map reads plain or gzipped regional `kartta.rc` in batches and builds the same paths and labels. Hiding the map cancels the request and releases the atlas, so reopening rebuilds it. A failed request leaves routes and stops visible without loading the 15,937 × 11,905 fallback. Desktop keeps the full JSON reader and image fallback. Run `node --test tests/kartasto.test.mjs tests/rc.test.mjs tests/map-boundary.test.mjs` after building.
+- In five alternating Chromium runs per version, the isolated 390 × 844 touch atlas at (0, 0), scale 0.02 and drawing DPR 2 went from a median sampled high of 236.1 MiB (235.8–237.0) to 13.9 MiB (13.3–13.9) for JS heap plus backing storage. Polling CDP every 25 ms until refresh can miss peaks and excludes native and GPU allocations. Median time to refresh rose from 1.90 to 2.17 seconds. Screenshots matched byte for byte at scales 0.02, 0.12, 0.5 and 1.2 with 812 places and 19,943 street labels.
+- Desktop WebKit in a touch viewport opened Ride along from the regional 3D menu, kept the route on a forced HTTP 503 and restored geography on reopening. Neither the error nor the successful loads requested `map.webp`. Both Line 12 directions ran at 15 and 60 Hz without WebGL errors or failed tiles. Physical iPhone verification remains open.
+
 - Local work gives the three rotating outdoor raves Phase Garden-inspired sets through the existing effects mixer. After building, run `node --test tests/hetki-setpieces.test.mjs` for meadow and schedule checks and `.venv/bin/python -m qa.audio` for Chromium stereo playback at 15 and 60 updates per second. The browser check feeds cues directly to the mixer. An in-city listening pass remains open.
 
 - Local regional V3 touch startup keeps the live bridge. The first surface journey or Metro street preparation loads roads and walking loops. Until then the title omits regional road traffic and pedestrian loops. Desktop keeps parallel requests. Touch startup also streams the horizon, bounds tile work and defers detailed Metro geometry on light settings.
