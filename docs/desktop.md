@@ -1,12 +1,12 @@
 # Desktop previews
 
-The macOS, Windows and Linux downloads run the web game offline in a sandboxed [Electron](https://www.electronjs.org/) window. They use the same client, renderer and pinned city as the web edition, so there is one game to maintain. The downloads are unsigned. They target Apple silicon, Windows x64 and Linux x64, need a WebGL 2 GPU and do not update themselves. The Windows executable has Electron’s stock icon.
+The macOS, Windows and Linux downloads run the web game offline in a sandboxed [Electron](https://www.electronjs.org/) window. They use the same client, renderer and pinned city as the web edition, so there is one game to maintain. The downloads are unsigned. They target Apple silicon, Windows x64 and Linux x64, need a WebGL 2 GPU and do not update themselves.
 
 [The release workflow](../.github/workflows/release.yml) builds and publishes them. The [release skill](../.agents/skills/release/SKILL.md) covers the whole process. [INSTALL.md](../native/desktop/INSTALL.md) holds the steps shown to players.
 
 ## Build locally
 
-macOS packaging needs a Mac with Xcode’s command line tools. Commit first, because the site is packaged from Git.
+macOS packaging needs a Mac with Xcode 26 or newer. Commit first, because the site is packaged from Git.
 
 ```sh
 npm ci
