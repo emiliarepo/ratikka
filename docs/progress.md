@@ -1472,3 +1472,7 @@ Both Ring Rail directions, 30 Metro rooms, 92 trunk/eastern gates, 21 western ga
 The combined pass also defers Metro station artwork and departure displays. At 36%, the touch probe went from 174 to 107 MiB of live canvas pixel capacity, and at the menu from 523 to 287 MiB (four bytes per pixel, not resident memory). Desktop first-draw artwork reduced the same 36% estimate from 650 to 129 MiB. Two local desktop starts with deferred artwork took 8.86 and 9.40 seconds versus 9.61 and 9.81 with eager artwork. Small samples and background load limit timing conclusions.
 
 The desktop software-canvas comparison matched all 626 texture samples. The separate touch comparison matched 624 samples in software but nine hashes differed under default acceleration. The final desktop build passed the regional room checks, both Line 12 directions and all 90 legacy checkpoints. Nine Vuosaari tests passed with the staged supplement. First-visit latency and the physical iPhone crash remain open.
+
+### Winter lights on the regional city
+
+Local winter WebGL checks at 19:00 showed the Tapulikaupunki tree on mapped grass island 43365328 and three original light works on packed meadows. The owner photograph guided the tree silhouette and steady warm lighting. Dimensions are estimates. Stockmann stays unchanged. Line 12 starts passed both ways at 15 and 60 Hz. The regional test checks dusk, missing ground, distance and return. The encounter suite passed 21 tests and reproduced three baseline failures at Tide, H0833 and the legacy pose hash.

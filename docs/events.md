@@ -20,6 +20,12 @@ At [platform H0232](hetki.md#kamppi-at-simonkatu), you can see one of three perf
 
 **The wrong queue** runs separately on Simonkatu from 08:00 to 22:00. Three people line up behind someone tying a shoelace. When the person walks away, the others look around in confusion. A quiet visit at the platform leaves this scene running.
 
+## Winter lights outside the centre
+
+From Puistola’s south underpass, head towards Tapulikaupunki and follow the road north to the circular grass island. The spruce stands all winter. Its warm bulbs shine from 16:00 until 08:00.
+
+During the same evening and early morning hours, look for a moving turquoise and violet curtain west of Tikkurila station, a golden star west of Tapiola station and a blue snowflake north of Itäkeskus. These three installations are original game designs inspired by Helsinki’s winter light art.
+
 ## Seasonal street scenes
 
 - In winter on line 12, look for a tram inside a snow globe at H0888 between 09:00 and 20:00. In autumn, look for a mushroom at H0883 between 08:00 and 17:00.
