@@ -107,3 +107,5 @@ High replaces the neutral transform in the last pass with its own film curve. Ne
 A quarter-resolution pass gathers blocked sky and sunlit colour within 5.2 m of each surface. A 4 × 4 rotation pattern and a matching depth-aware resolve cancel the sampling pattern without frame history. The final pass darkens wall bases, eaves and arches and adds the bounced colour. Only surfaces on screen contribute.
 
 Capture the review views with `.venv/bin/python -m qa.immersion STAGE`. Use `--against OLD_WEB` for alternating GPU timings and add `--motion` for shimmer on line 12 in both directions at 15 and 60 Hz.
+
+A second sun map covers 920 m of buildings, landmarks and bridges beyond the detailed one. It is redrawn after 48 m of travel, a visible change in sun angle or a streamed tile. The final pass applies it from scene depth with the same sun and sky terms as the materials, so city shaders gain no sampler. Distant trees cast nothing. Vehicles are left out because the map can be several seconds old.
