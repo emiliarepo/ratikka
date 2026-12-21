@@ -20,15 +20,17 @@ const encoder=new TextEncoder(),decoder=new TextDecoder()
 
 // Keep only the validated JSON for cold cells. A substring could pin the
 // rest of a decompression chunk, including neighbouring terrain and trees.
-export class SkylineCell {
-  readonly json:Uint8Array<ArrayBuffer>
-  constructor(value:string){
+class SkylineCell {
+  constructor(readonly json:Uint8Array<ArrayBuffer>){}
+  static parse(value:string){
     const rows:unknown=JSON.parse(value)
     if(!list(rows)||!rows.every(skylineRow))throw Error('Invalid horizon.rc skyline')
-    this.json=encoder.encode(value)
+    return new SkylineCell(encoder.encode(value))
   }
   rows():Rows{return JSON.parse(decoder.decode(this.json))}
 }
+
+export type {SkylineCell}
 
 export class PackedHorizon {
   constructor(readonly step:number,readonly h:Int16Array<ArrayBuffer>,readonly ground:Uint8Array<ArrayBuffer>,
@@ -129,7 +131,7 @@ export async function decodeHorizon(buffer:ArrayBuffer,pageScenery=false){
         else if(quoted&&c==='\\')escaped=true
         else if(c==='"')quoted=!quoted
         else if(!quoted&&c==='[')depth++
-        else if(!quoted&&c===']'&&--depth===0)return new SkylineCell(text+chunk.slice(start,pos))
+        else if(!quoted&&c===']'&&--depth===0)return SkylineCell.parse(text+chunk.slice(start,pos))
       }
       text+=chunk.slice(start)
     }while(await more())
@@ -191,10 +193,9 @@ async function pageHorizon(skyline:PackedHorizon['skyline'],crowns:PackedHorizon
   async function pack(){
     for(const [id,entries] of queue){
       const parts:BlobPart[]=[]
-      for(const {key} of entries){
-        if(skyline[key])parts.push(skyline[key].json)
-        if(crowns[key])parts.push(crowns[key])
-      }
+      // Put all 16-bit spans first so odd UTF-8 lengths need no padding.
+      for(const {key} of entries)if(crowns[key])parts.push(crowns[key])
+      for(const {key} of entries)if(skyline[key])parts.push(skyline[key].json)
       const stream=new Blob(parts).stream().pipeThrough(new CompressionStream('gzip'))
       const body=await new Response(stream).blob()
       pages.set(id,{entries,body})
@@ -213,12 +214,13 @@ async function pageHorizon(skyline:PackedHorizon['skyline'],crowns:PackedHorizon
 export async function readPage(page:Page){
   const stream=page.body.stream().pipeThrough(new DecompressionStream('gzip'))
   const data=await new Response(stream).arrayBuffer()
-  let offset=0
+  // The page lives and retires as a unit. Its skyline was validated on input.
+  let treeOffset=0,skyOffset=page.entries.reduce((n,e)=>n+e.trees,0)
   return page.entries.map(({key,sky,trees})=>{
-    const start=offset
-    offset+=sky+trees
-    const items=sky?new SkylineCell(decoder.decode(new Uint8Array(data,start,sky))):undefined
-    const payload=trees?new Int16Array(data.slice(start+sky,offset)):undefined
+    const items=sky?new SkylineCell(new Uint8Array(data,skyOffset,sky)):undefined
+    const payload=trees?new Int16Array(data,treeOffset,trees/2):undefined
+    skyOffset+=sky
+    treeOffset+=trees
     return {key,items,payload}
   })
 }

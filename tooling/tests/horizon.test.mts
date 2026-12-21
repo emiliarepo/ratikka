@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gzipSync} from 'node:zlib'
 import {Color,Group,Mesh} from 'three'
-import {decodeHorizon} from '../web/view/horizon.js'
+import {decodeHorizon,readPage} from '../web/view/horizon.js'
 import {horizonData} from '../web/view/scene-data.js'
 import {terrainKit} from '../web/view/terrain.js'
 import {makeHorizon} from '../web/view/buildings.js'
@@ -65,13 +65,30 @@ test('the mobile reader rejects incomplete packs and invalid rows before drawing
   assert.throws(()=>terrainKit({bounds:[0,0,1536,1536]},short,{u:{}}),/dimensions/)
 })
 
-test('mobile pages discard a pending visit and restore evicted skyline and trees',async()=>{
+test('odd UTF-8 skyline spans share one page with aligned tree views',async()=>{
+  const row=[1,8,'office',[0,0,10,0,10,10,0,10],'Töölö',1]
+  if(encode([row]).byteLength%2===0)row[4]+='x'
+  const trees=city.crowns!['0_0']
+  const data=await decodeHorizon(encode({...pack,skyline:{'0_0':[row],'1_0':[]},
+    crowns:{'0_0':trees,'2_0':trees}}),true)
+  const page=data.pages?.get('0_0')
+  assert.ok(page)
+  const [both,sky,forest]=await readPage(page)
+  assert.deepEqual(both.items?.rows(),[row])
+  assert.deepEqual(sky.items?.rows(),[])
+  assert.deepEqual(forest.payload,new Int16Array([500,310,400,687,2]))
+  assert.equal(forest.payload?.buffer,both.items?.json.buffer)
+  assert.equal(sky.payload,undefined)
+  assert.equal(forest.items,undefined)
+})
+
+for(const mobile of [false,true])test(`restore evicted scenery after a cancelled visit (mobile=${mobile})`,async()=>{
   const data=await decodeHorizon(encode({...pack,skyline:{...city.skyline,'-16_-16':city.skyline['0_0']}}),true)
   assert.equal(data.pages?.size,2)
   const trees:unknown[]=[]
   const h=makeHorizon(data,{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},
-    {makeTile(items){trees.push(items);return new Group()}},true)
-  const visit=(x:number)=>h.update(x,x,new Set(),400,true)
+    {makeTile(items){trees.push(items);return new Group()}},true,new Set(),mobile)
+  const visit=(x:number)=>h.update(x,x,new Set(),400,mobile)
   visit(-3000)
   visit(0)
   await h.ready()
