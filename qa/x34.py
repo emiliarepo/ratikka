@@ -32,12 +32,12 @@ SETUP = """async()=>{
   const {Timetable}=await import('./core/service.js')
   const {createTrack}=await import('./view/track.js')
   const {loadOperatorMark}=await import('./tram/finishes.js')
-  const {Fleet,cameraInCar,aisleCamera}=await import('./view/fleet.js')
+  const {Fleet,cameraInCar}=await import('./view/fleet.js')
+  const {saloonCamera}=await import('./interior/camera.js')
   const {Lens}=await import('./view/lens.js')
   const {createLife}=await import('./life/index.js')
   const {createWalkers}=await import('./walkers/index.js')
-  const interior=await import('./x34/interior.js')
-  const {aisle}=interior
+  const {x34:interior}=await import('./x34/interior.js')
   const {Passenger}=await import('./view/passenger.js')
   const table=new Timetable(routes,await file('timetable.rc'))
   await loadOperatorMark()
@@ -91,7 +91,7 @@ SETUP = """async()=>{
     }
     else if(view==='controls')cameraInCar(eye,car,'cab',{yaw:.45,pitch:-.49})
     else if(view==='seat')cameraInCar(eye,car,'saloon',{yaw:-.42,pitch:0},false,3)
-    else if(view==='saloon')aisleCamera(eye,car,aisle(6.9))
+    else if(view==='saloon')saloonCamera(eye,car,interior,interior.aisle(6.9))
     else{
       const [x,y,z,u,v,w,lens]=cameras[view]
       eye.position.copy(point(x,y,z))
@@ -142,7 +142,7 @@ SETUP = """async()=>{
           if(!(last.distanceTo(camera.position)<5.4/rate))throw Error('Boarding jump '+last.distanceTo(camera.position))
         }
         const target=camera.clone()
-        aisleCamera(target,car,rider)
+        saloonCamera(target,car,interior,rider)
         if(!(camera.position.distanceTo(target.position)<.001))throw Error('Aisle')
       }
     }

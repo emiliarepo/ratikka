@@ -76,7 +76,8 @@ SETUP = """async allowNarrow=>{
   s.resize()
   await s.prepare({mode:'walk',key:'3-0',point:{x:206,z:-1337,tx:0,tz:-1},time:13*3600})
   const {createValmet}=await import('/valmet/index.js')
-  const {interiorCamera}=await import('/valmet/camera.js')
+  const {saloonCamera}=await import('/interior/camera.js')
+  const {valmet}=await import('/valmet/interior.js')
   const {Route}=await import('/core/route.js')
   const rails=await new Response((await fetch('/city/paths.rc')).body.pipeThrough(new DecompressionStream('gzip'))).json()
   const g=s.city.ground,tram=createValmet({line:'3',destination:'Meilahti'})
@@ -117,7 +118,7 @@ SETUP = """async allowNarrow=>{
       tram.update({night:0})
       tram.group.updateMatrixWorld(true)
       if(seat<0)tram.cabView(s.camera,{})
-      else interiorCamera(s.camera,tram,null,seat)
+      else saloonCamera(s.camera,tram,valmet,null,seat)
       ;({x,y,z}=s.camera.position)
     }
     s.lens.fly({x,y,z,yaw:Math.atan2(x-u,z-v),pitch:Math.atan2(h-y,Math.hypot(x-u,z-v)),fov})
