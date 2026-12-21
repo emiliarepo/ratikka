@@ -2,6 +2,8 @@
 
 ## 2026-12-21
 
+- Added [desktop previews](desktop.md) for macOS, Windows and Linux from the published site and pinned city, replacing the separate AppKit wrapper. The invisible Apple silicon run passed: title with 18,298 tiles, line 12 cab in both directions, pause, credits and blocked network access. Releases are now tags on `main` prepared from [pending notes](../changes/README.md) by the [release skill](../.agents/skills/release/SKILL.md). The Windows and Linux downloads have not been started.
+
 - Expanded the Finnoo backlog to cover the lift hall, through-car access and floor guide. Recorded minimal action prompts and shared transit systems as game-wide requirements. No gameplay changes or new verification in this entry.
 
 - Logged the [Finnoo entrance and river report](issues.md#finnoo-street-access-and-river-crossing) and the requested expansion-wide checks. Reproduction and fixes deferred at the owner’s request.
