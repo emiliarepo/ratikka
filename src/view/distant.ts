@@ -5,6 +5,7 @@ import * as T from 'three'
 import {setback} from './roof.js'
 import {bytes,renderTriangles,SIZE} from '../core/spatial.js'
 import {packSurface} from './packed.js'
+import {dress,neighbours,type Finish} from '../residential/dress.js'
 import type {Sky} from './weather.js'
 
 type WeatherUniforms={u:Pick<Sky['u'],'skyMid'|'night'|'snow'>}
@@ -57,7 +58,7 @@ function freezeStatic(obj:T.Object3D){
 const emptyReplacements:ReadonlySet<string>=new Set()
 
 
-type Layout=(building:BuildingFinish & {mesh:boolean;tri:Int16Array|Int32Array;renderTri?:Float64Array;renderSource?:Uint32Array},cx:number,cz:number,atlas:number[])=>{
+type Layout=(building:BuildingFinish & Finish & {mesh:boolean;tri:Int16Array|Int32Array;renderTri?:Float64Array;renderSource?:Uint32Array},cx:number,cz:number,atlas:number[])=>{
   levels:number;storey:number
   faces:{q:number;plane?:{spans:number;offset:number;lo:number;hi:number;dx:number;dz:number;finish:number;bottom:number;top:number}}[]
 }
@@ -116,6 +117,22 @@ function simplified(weather:WeatherUniforms,map:T.DataTexture,paletted:boolean){
     `)
   }
   return mat
+}
+
+const pairs=(ring:readonly number[])=>Array.from({length:ring.length/2},(_,i):[number,number]=>[ring[i*2],ring[i*2+1]])
+
+// Rebuild the packed prism of a skyline footprint in tile-local centimetres.
+function prism(ring:readonly number[],base:number,top:number,cx:number,cz:number){
+  const points=pairs(ring).map(([x,z])=>new T.Vector2(Math.round((x-cx)*100),Math.round((z-cz)*100)))
+  const caps=T.ShapeUtils.triangulateShape(points,[])
+  if(!caps.length)return
+  const low=Math.round(base*100),high=Math.round(top*100),out:number[]=[]
+  for(const face of caps)for(const v of face)out.push(points[v].x,high,points[v].y)
+  for(let i=0;i<points.length;i++){
+    const p=points[i],q=points[(i+1)%points.length]
+    out.push(p.x,low,p.y,p.x,high,p.y,q.x,high,q.y,p.x,low,p.y,q.x,high,q.y,q.x,low,q.y)
+  }
+  return new Int32Array(out)
 }
 
 // The first row holds up to 256 RGBA values. Subsequent rows pack four
@@ -180,8 +197,8 @@ function indexPacked(g:T.BufferGeometry){
 }
 
 export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora,
-  swatch:(b:BuildingFinish)=>number,metal:(b:BuildingFinish)=>number,stream=false,
-  builtSites:ReadonlySet<string>=emptyReplacements,layout?:Layout,compact=stream){
+  swatch:(b:BuildingFinish & Finish)=>number,metal:(b:BuildingFinish & Finish)=>number,stream=false,
+  builtSites:ReadonlySet<string>=emptyReplacements,layout?:Layout,compact=stream,ordinary?:(b:{id:string})=>boolean){
   const root=new T.Group(),trees=new T.Group(),byKey=new Map<string,Cell>()
   const macros=new Map<string,MacroCanopy>()
   const color=new T.Color()
@@ -202,6 +219,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
   }
   function buildings(row:Cell,source:readonly SkylineEntry[]|SkylineCell){
     const items='rows' in source?source.rows():source
+    const near=neighbours(ordinary?items.map(([,,,ring,id])=>({id,ring:pairs(ring)})):[],row.x,row.z)
     const batches=new Map<Proxy|undefined,{pos:number[],rgb:number[],field:number[],atlas:number[]}>()
     for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide,cuts] of items){
       if(builtSites.has(id))continue
@@ -211,7 +229,40 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
       const {pos,rgb,field,atlas}=batch
       const postwar=kind==='postwar'
       const info={id,kind:postwar?'apartment':kind,postwar,seed:seed||0,facade,floors,base,top,colour}
+      if(!raw&&layout&&ordinary?.(info)&&!model){
+        const tri=prism(ring,base,top,row.x,row.z)
+        // The skyline foot includes a 1.8 m foundation skirt.
+        const styled=tri&&dress({...info,base:base+1.8,tri},row.x,row.z,near(id),compact)
+        if(styled){
+          extrusion(styled.finish,styled.roof?.roof)
+          continue
+        }
+      }
       const wall=swatch(info),roof=metal(info)
+      // Same bays, colours and slopes as the close shell, without eave boards.
+      function extrusion(b:NonNullable<ReturnType<typeof dress<typeof info & {tri:Int32Array}>>>['finish'],slopes?:Int32Array){
+        const plan=layout!({...b,mesh:false},row.x,row.z,atlas)
+        const body=swatch(b),cover=metal(b)
+        let face=0
+        function emit(tri:Int32Array,q:number,p?:typeof plan.faces[number]['plane']){
+          for(let j=q;j<q+9;j+=3){
+            const x=tri[j]*.01,y=tri[j+1]*.01,z=tri[j+2]*.01
+            if(p?.offset){
+              const u=p.spans*((x*p.dx+z*p.dz)-p.lo)/(p.hi-p.lo),index=p.offset*64+plan.levels
+              field.push(Math.round((u+32)*128),Math.round(((y-b.base)/plan.storey+32)*128),index&65535,index>>>16)
+            }else field.push(0,0,0,0)
+            pos.push(x+row.x,y,z+row.z)
+            rgb.push(color.r,color.g,color.b)
+          }
+        }
+        for(let q=0;q<b.tri.length;q+=9){
+          const p=plan.faces[face]?.q===q?plan.faces[face++].plane:undefined
+          color.setHex(p?body:cover)
+          emit(b.tri,q,p)
+        }
+        color.setHex(cover)
+        if(slopes)for(let q=0;q<slopes.length;q+=9)emit(slopes,q)
+      }
       if(raw){
         const repair=!wide&&legacyKurviShell(id,raw,row.x,row.z)
         const tri=repair?bytes(KURVI_SHELL,Int16Array):wide?bytes(raw,Int32Array):bytes(raw,Int16Array)

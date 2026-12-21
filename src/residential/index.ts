@@ -3,6 +3,7 @@ import {layout,slice,inside,fitsWallSpan,type Residence,type ResidenceKind} from
 import {resolveFacadeSpec,type FacadeSpec} from './districts.js'
 import {finite} from '../core/rc.js'
 import type {Building,Tile} from '../core/spatial.js'
+import {dress,neighbours} from './dress.js'
 
 type Area='meri'|'sompa'|'nihti'|'kruunu'
 interface House extends Residence,Building {floors:number;year:number}
@@ -290,8 +291,14 @@ export function createResidential(){
     if(level>1)return null
     const solids:Instance[]=[],panes:Instance[]=[]
     const meshes:T.InstancedMesh[]=[]
+    let near:ReturnType<typeof neighbours>|undefined
     for(const b of tile.buildings){
       if(!house(b))continue
+      // Copings and belt courses follow the flat cap, not a pitched one.
+      if(b.mesh===false){
+        near??=neighbours(tile.buildings.map(({id,rings})=>({id,ring:rings[0][0]})),tile.x+96,tile.z+96)
+        if(dress(b,tile.x+96,tile.z+96,near(b.id))?.roof)continue
+      }
       const lo=solids.length,glassLo=panes.length
       const area=district(b)
       if(area){
