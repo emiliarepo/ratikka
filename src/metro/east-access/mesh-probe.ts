@@ -1,4 +1,4 @@
-import {InstancedMesh,Mesh,Ray,Raycaster,Vector3,type BufferGeometry,type Matrix4,type Group,type Object3D} from 'three'
+import {InstancedMesh,Mesh,Ray,Raycaster,Vector3,type BufferAttribute,type InterleavedBufferAttribute,type Matrix4,type Group,type Object3D} from 'three'
 import type {Point} from '../stations/frame.js'
 
 const size=2
@@ -8,55 +8,47 @@ const key=(x:number,z:number)=>x+':'+z
 /** Index the immutable authored mesh once. Door leaves and the moving
  * tray use their live matrices. No large facade scan on each 60Hz tick. */
 export function eastMeshProbe(root:Group,dynamicRoot?:Group){
-  // Cells hold triples of offsets into the probe's double-precision world coordinates.
-  const moving:Object3D[]=[],meshes:{geometry:BufferGeometry;matrixWorld:Matrix4}[]=[]
-  let length=0
+  // Keep the original buffers and frozen transform. Each cell stores mesh/triangle pairs.
+  const moving:Object3D[]=[],meshes:{
+    p:BufferAttribute|InterleavedBufferAttribute;index:BufferAttribute|null;matrixWorld:Matrix4
+  }[]=[]
   root.updateMatrixWorld(true)
   function collect(o:Object3D){
     if(o===dynamicRoot||o instanceof InstancedMesh){moving.push(o);return}
     if(o instanceof Mesh&&o.geometry.hasAttribute('position')){
-      meshes.push({geometry:o.geometry,matrixWorld:o.matrixWorld.clone()})
-      length+=3*o.geometry.getAttribute('position').count
+      meshes.push({p:o.geometry.getAttribute('position'),index:o.geometry.index,matrixWorld:o.matrixWorld.clone()})
     }
     for(const c of o.children)collect(c)
   }
   collect(root)
-  let positions:Float64Array
+  let ready=false
   const grid=new Map<string,Uint32Array>()
   const p0=new Vector3(),p1=new Vector3(),p2=new Vector3(),ab=new Vector3(),ac=new Vector3()
-  function triangle(i:number,j:number,k:number){
-    p0.fromArray(positions,i);p1.fromArray(positions,j);p2.fromArray(positions,k)
+  function triangle(mesh:number,i:number){
+    const {p,index,matrixWorld}=meshes[mesh]
+    p0.fromBufferAttribute(p,index?index.getX(i):i).applyMatrix4(matrixWorld)
+    p1.fromBufferAttribute(p,index?index.getX(i+1):i+1).applyMatrix4(matrixWorld)
+    p2.fromBufferAttribute(p,index?index.getX(i+2):i+2).applyMatrix4(matrixWorld)
   }
-  // Snapshot membership and transforms above. Expand static triangles only on first contact.
   function prepare(){
-    if(positions)return
-    positions=new Float64Array(length)
+    if(ready)return
     const cells=new Map<string,number[]>()
-    let start=0
-    for(const o of meshes){
-      const p=o.geometry.getAttribute('position'),index=o.geometry.index
+    for(const [mesh,{p,index}] of meshes.entries()){
       const n=index?.count??p.count
-      for(let i=0;i<p.count;i++){
-        p0.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld)
-        p0.toArray(positions,start+3*i)
-      }
-      const offset=(i:number)=>start+3*(index?.getX(i)??i)
       for(let i=0;i+2<n;i+=3){
-        const a=offset(i),b=offset(i+1),c=offset(i+2)
-        triangle(a,b,c)
+        triangle(mesh,i)
         if(ab.subVectors(p1,p0).cross(ac.subVectors(p2,p0)).lengthSq()<1e-14)continue
         const a0=gx(Math.min(p0.x,p1.x,p2.x)),a1=gx(Math.max(p0.x,p1.x,p2.x))
         const b0=gx(Math.min(p0.z,p1.z,p2.z)),b1=gx(Math.max(p0.z,p1.z,p2.z))
         for(let x=a0;x<=a1;x++)for(let z=b0;z<=b1;z++){
           const k=key(x,z),g=cells.get(k)
-          if(g)g.push(a,b,c)
-          else cells.set(k,[a,b,c])
+          if(g)g.push(mesh,i)
+          else cells.set(k,[mesh,i])
         }
       }
-      start+=3*p.count
     }
     for(const [k,cell] of cells)grid.set(k,new Uint32Array(cell))
-    meshes.length=0
+    ready=true
   }
   const ray=new Ray(),cast=new Raycaster(),a=new Vector3(),v=new Vector3(),hit=new Vector3(),down=new Vector3(0,-1,0)
   function floor(from:Point,x:number,z:number){
@@ -67,8 +59,8 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
       if(Math.abs(y-from[1])<=.205&&(top===undefined||y>top))top=y
     }
     const cell=grid.get(key(gx(x),gx(z)))
-    if(cell)for(let i=0;i<cell.length;i+=3){
-      triangle(cell[i],cell[i+1],cell[i+2])
+    if(cell)for(let i=0;i<cell.length;i+=2){
+      triangle(cell[i],cell[i+1])
       if(ray.intersectTriangle(p0,p1,p2,false,hit))tryY(hit.y)
     }
     if(moving.length){
@@ -102,8 +94,8 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
       for(let x=lx;x<=hx;x++)for(let z=lz;z<=hz;z++){
         const cell=grid.get(key(x,z))
         if(!cell)continue
-        for(let i=0;i<cell.length;i+=3){
-          triangle(cell[i],cell[i+1],cell[i+2])
+        for(let i=0;i<cell.length;i+=2){
+          triangle(cell[i],cell[i+1])
           if(ray.intersectTriangle(p0,p1,p2,false,hit)&&hit.distanceToSquared(a)<=length*length){debug=JSON.stringify({normal:[p0.toArray(),p1.toArray(),p2.toArray()],hit:hit.toArray(),origin:a.toArray(),w,h});return true}
         }
       }

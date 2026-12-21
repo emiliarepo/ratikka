@@ -50,7 +50,7 @@ function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boole
   }))
   // The cars use world coordinates. Keep them outside the rotated hall.
   const root=new Group()
-  const east=isoOmena?eastHall(quality):undefined
+  const east=isoOmena?eastHall(quality,quality==='light'&&typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches):undefined
   if(east)root.add(east.group)
   root.add(group,...lifts.map(l=>l.group))
   const contains=([x,,z]:Point)=>{
@@ -85,7 +85,7 @@ function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boole
     contains:p=>contains(p)||east.walk.contains(p),
     contact:joinStationContact(east.walk.contact,walk.contact),
   }:walk
-  return {station:station.id,group:root,openings:[],walk:combined,points:doors.map(d=>d.point),
+  return {station:station.id,group:root,residency:east?.residency,openings:[],walk:combined,points:doors.map(d=>d.point),
     crossing(from:Point,to:{x:number;y:number;z:number},inward:boolean){
       return doors.find(({point:p})=>crossedStreetPortal({
         point:[p.x,p.y,p.z],outward:p.bearing,halfWidth:p.label==='D'?2.9:p.label==='E'?2.5:p.label==='A'?2.38:1.65,

@@ -239,7 +239,7 @@ export function compiledBoreRail(source:object|undefined,directions:readonly Dir
 }
 
 export function createBores(directions:readonly Direction[],stations:readonly Station[],quality:'light'|'high',
-                            pocket?:TapiolaPocket,build:'all'|'visible'='all'){
+                            pocket?:TapiolaPocket,build:'all'|'visible'|'nearby'='all'){
   const group=new Group(),map=aggregate()
   const plan=boreDrawPlan(directions,stations)
   const track=(id:number)=>plan.find(p=>p.direction===id)!.track
@@ -275,8 +275,17 @@ export function createBores(directions:readonly Direction[],stations:readonly St
       if(junction)junction.group.visible=junction.visible(x,y)
       for(const chunk of chunks){
         const {group,centre,radius}=chunk
-        group.visible=Math.abs(y-centre.y)<15&&Math.hypot(x-centre.x,z-centre.z)<190+radius
+        const height=Math.abs(y-centre.y)
+        if(height>=15&&!group.children.length){group.visible=false;continue}
+        const distance=Math.hypot(x-centre.x,z-centre.z)-radius
+        group.visible=height<15&&distance<190
         if(group.visible)compile(chunk)
+        // Keep two extra 72 m sections behind a reversing train.
+        else if(build==='nearby'&&distance>190+144&&group.children.length){
+          release.get(group)?.()
+          release.delete(group)
+          group.clear()
+        }
       }
     },
     dispose(){

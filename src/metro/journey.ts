@@ -308,11 +308,17 @@ export class MetroJourney {
   constructor(readonly service:MetroService,readonly obstacles:readonly Obstacle[],
     private readonly eastern?:{pack:string;supports:(id:string,deck:DirectionId)=>boolean;
       platform:(id:string,direction:DirectionId,foot:Point,to?:Point)=>boolean},
-    private readonly mappedWalks:ReadonlyMap<string,MappedStationWalk>=new Map()){
+    private readonly mappedWalks:ReadonlyMap<string,MappedStationWalk>=new Map(),
+    fixtures?:(id:string)=>readonly Obstacle[]|undefined){
     this.dispatch=new Dispatch(service)
     this.station=service.stations[0]
     const decks=new Set(service.corridors.flat().flatMap(r=>r.stations))
-    this.islands=new Map([...decks].map(s=>[s,{...stationFrame(s),obstacles:obstacles.filter(o=>o.stationId===s.id)}]))
+    this.islands=new Map([...decks].map(s=>{
+      let cached:Obstacle[]|undefined
+      return [s,{...stationFrame(s),get obstacles(){
+        return cached??=[...obstacles.filter(o=>o.stationId===s.id),...fixtures?.(s.id)??[]]
+      }}]
+    }))
   }
   leaveControl(){
     this.mode='walk'
