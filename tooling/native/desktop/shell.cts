@@ -1,6 +1,7 @@
 import {app, shell, BrowserWindow, Menu, protocol, session, type WebContents} from 'electron'
 import {readFile} from 'node:fs/promises'
 import path = require('node:path')
+import {findUpdate, type Update} from './update.cjs'
 
 function record(value:unknown):value is Record<string,unknown>{
   return !!value&&typeof value==='object'&&!Array.isArray(value)
@@ -19,6 +20,7 @@ protocol.registerSchemesAsPrivileged([{
 const root = 'ratikka://app/'
 const index = root + 'index.html'
 const credits = root + 'data.html'
+const links = ['https://github.com/emiliarepo/ratikka', 'https://tramdle.emiliarepo.dev/']
 const types:Readonly<Record<string,string>> = {
   '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
   '.json':'application/json', '.webp':'image/webp', '.svg':'image/svg+xml',
@@ -30,7 +32,16 @@ function local(url:string) {
     Object.hasOwn(files, url.slice(root.length).split('?')[0]))
 }
 
+// Asked at most once per start, and only when the player allows the check.
+let update:Promise<Update|null>|undefined
+let offline = false
+async function serveUpdate() {
+  const found = offline ? null : await (update ??= findUpdate(app.getVersion(), process.platform + '-' + process.arch))
+  return found ? Response.json(found) : new Response(null, {status:204})
+}
+
 async function serve({url, method}:{url:string;method:string}) {
+  if (method === 'GET' && url === root + 'update.json') return serveUpdate()
   if (method !== 'GET' || !local(url)) return new Response(null, {status:404})
   const name = url.slice(root.length).split('?')[0] || 'index.html'
   try {
@@ -46,12 +57,13 @@ async function serve({url, method}:{url:string;method:string}) {
 }
 
 export async function start(test = false) {
+  offline = test
   await app.whenReady()
   Menu.setApplicationMenu(null)
   const ses = session.defaultSession
   ses.protocol.handle('ratikka', serve)
   ses.webRequest.onBeforeRequest(({url}, done) => {
-    done({cancel: !local(url) && !url.startsWith('blob:' + root) && !url.startsWith('data:')})
+    done({cancel: !local(url) && url !== root + 'update.json' && !url.startsWith('blob:' + root) && !url.startsWith('data:')})
   })
   const permit = (wc:WebContents|null, permission:string) => (permission === 'pointerLock' || permission === 'fullscreen') && !!wc &&
     [index, index + '?qa'].includes(wc.getURL())
@@ -73,8 +85,10 @@ export async function start(test = false) {
     })
     wc.on('will-redirect', event => event.preventDefault())
     wc.setWindowOpenHandler(({url}) => {
-      if (!parent && !test && url === 'https://github.com/emiliarepo/ratikka') {
-        shell.openExternal(url).catch(() => {})
+      if (!parent && !test) {
+        const open = () => {shell.openExternal(url).catch(() => {})}
+        if (links.includes(url)) open()
+        else update?.then(found => {if (found?.url === url) open()})
       }
       if (!parent && url === credits) {
         const child = create(win)

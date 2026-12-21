@@ -48,8 +48,12 @@ body[data-mode="menu"] #world{cursor:default}
 #menu button,#menu nav,#menu a{pointer-events:auto}
 #changes{min-height:44px;font:550 clamp(14px,1.08vw,17px) var(--title);gap:.8em;text-shadow:0 1px 5px #05242c}
 #changes:hover,#changes:focus-visible{color:var(--amber-a)}
+#update{display:inline-flex;align-items:center;min-height:36px;margin-left:.9em;padding:0 1em;border-radius:99px;background:var(--amber-a);color:#102e32;font:620 clamp(13px,1vw,16px) var(--title);text-decoration:none}
+#update[hidden]{display:none}
+#update:hover,#update:focus-visible{background:var(--ivory)}
 #release-version{border-right:1px solid #fcf9eb66;padding-right:.8em;color:var(--ivory);font-variant-numeric:tabular-nums}
 @media(orientation:landscape) and (max-height:620px){
+ #update{position:fixed;top:calc(var(--safe-t) + 50px);right:var(--right)}
  #changes{position:fixed;top:var(--safe-t);right:var(--right);border-radius:8px;padding:0 14px;background:#102e32e0}
 }
 .brand{position:absolute;left:var(--left);top:clamp(38px,12.2vh,18vw);color:var(--ivory);width:min(37vw,61vh,545px)}

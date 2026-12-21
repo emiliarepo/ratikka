@@ -61,7 +61,7 @@ def staged(tmp_path, monkeypatch):
                               f'<meta name="ratikka-city" content="{sha(release)}">'
                               '<script type="importmap">{}</script>').encode()
     for root, entries in ((site, contents), (city, {**files, 'release.json': release}),
-                          (here, {'main.cjs': b'main', 'shell.cjs': b'shell', 'icon.png': b'png'})):
+                          (here, {'main.cjs': b'main', 'shell.cjs': b'shell', 'update.cjs': b'update', 'icon.png': b'png'})):
         for name, data in entries.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_bytes(data)
