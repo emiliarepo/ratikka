@@ -1,4 +1,5 @@
-import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
+import {boardMaterial} from './platform-boards.js'
+import {Mesh,PlaneGeometry,type Group} from 'three'
 import {group,xyz,type Batch,type LinePose} from '../view/mesh.js'
 
 export function islandSigns(name:string,sv:string,root:Group,m:Batch){
@@ -6,25 +7,21 @@ export function islandSigns(name:string,sv:string,root:Group,m:Batch){
   root.add(signs)
   const panel=new PlaneGeometry(3.55,.76)
   const labels=[1,2].map(track=>{
-    const canvas=document.createElement('canvas')
-    canvas.width=1024
-    canvas.height=220
-    const c=canvas.getContext('2d')!
-    c.fillStyle='#122963'
-    c.fillRect(0,0,1024,220)
-    c.fillStyle='white'
-    c.font='bold 158px Arial'
-    c.fillText(String(track),52,167)
-    c.fillRect(190,22,4,176)
-    c.font='bold 98px Arial'
-    c.fillText(name,228,name===sv?145:98,770)
-    if(name!==sv){
-      c.font='74px Arial'
-      c.fillText(sv,228,185,770)
-    }
-    const map=new CanvasTexture(canvas)
-    map.colorSpace=SRGBColorSpace
-    return new MeshBasicMaterial({map})
+    const material=boardMaterial(1024,220,c=>{
+      c.fillStyle='#122963'
+      c.fillRect(0,0,1024,220)
+      c.fillStyle='white'
+      c.font='bold 158px Arial'
+      c.fillText(String(track),52,167)
+      c.fillRect(190,22,4,176)
+      c.font='bold 98px Arial'
+      c.fillText(name,228,name===sv?145:98,770)
+      if(name!==sv){
+        c.font='74px Arial'
+        c.fillText(sv,228,185,770)
+      }
+    })
+    return material
   })
   signs.userData.dispose=()=>{
     for(const label of labels){label.map?.dispose();label.dispose()}

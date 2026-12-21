@@ -1,4 +1,5 @@
-import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
+import {boardMaterial} from './platform-boards.js'
+import {Mesh,PlaneGeometry,type Group} from 'three'
 import {xyz,type Batch,type LinePose,type Point} from '../view/mesh.js'
 import {accessDeck} from './access.js'
 import type {StationLift} from './station-lifts.js'
@@ -29,22 +30,18 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
     paths.push(accessDeck({id,width,steps,points,covered:false},m))
   }
   function sign(p:LinePose,r:number,h:number,s:number,side:number,text:string){
-    const canvas=document.createElement('canvas')
-    canvas.width=1024
-    canvas.height=164
-    const c=canvas.getContext('2d')!
-    c.fillStyle='#132758'
-    c.fillRect(0,0,1024,164)
-    c.fillStyle='white'
-    c.font='bold 84px Arial'
-    c.textAlign='center'
-    c.fillText(text,512,113,975)
-    const map=new CanvasTexture(canvas)
-    map.colorSpace=SRGBColorSpace
-    const face=new Mesh(new PlaneGeometry(4,.64),new MeshBasicMaterial({map}))
+    const material=boardMaterial(1024,164,c=>{
+      c.fillStyle='#132758'
+      c.fillRect(0,0,1024,164)
+      c.fillStyle='white'
+      c.font='bold 84px Arial'
+      c.textAlign='center'
+      c.fillText(text,512,113,975)
+    })
+    const face=new Mesh(new PlaneGeometry(4,.64),material)
     face.rotation.y=Math.atan2(side*p.tz,-side*p.tx)
     face.position.set(...xyz(p,r,h,s))
-    face.userData.dispose=()=>{map.dispose();face.geometry.dispose();face.material.dispose()}
+    face.userData.dispose=()=>{material.map?.dispose();face.geometry.dispose();face.material.dispose()}
     root.add(face)
   }
   function lift(p:LinePose,id:string,hint:string,r:number,s:number,street:number,tracks:string,exit:string,end:number){
