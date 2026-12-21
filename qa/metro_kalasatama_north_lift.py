@@ -119,7 +119,7 @@ with chromium() as c:
         return route_walk(pg, points, shot)
 
     def action(label):
-        return pg.locator("#metro-actions button[data-do='station-lift']").filter(has_text=label)
+        return pg.locator("#prompt").filter(has_text='lift')
 
     def stop_before_press():
         # Ordinary walking decelerates after releasing W. Verify the player
@@ -152,7 +152,7 @@ with chromium() as c:
         pg.evaluate("liftTrace.riding=true")
         ride.click()
         pg.locator("#world").focus()
-        pg.wait_for_function("goal=>Math.abs(streetQA.snapshot().pose.y-goal)<.004&&document.querySelector('[data-do=station-lift]')", arg=data["T"])
+        pg.wait_for_function("goal=>Math.abs(streetQA.snapshot().pose.y-goal)<.004&&document.querySelector('#prompt:not([hidden])')", arg=data["T"])
         pg.evaluate("liftTrace.riding=false")
         shot("reached-13m-in-real-moving-cabin")
         travelled += len(walk(data["deck"]))
@@ -195,7 +195,7 @@ with chromium() as c:
             pg.evaluate("liftTrace.sample.length=0;liftTrace.riding=true")
             action("Ride lift").click()
             pg.locator("#world").focus()
-            pg.wait_for_function("goal=>Math.abs(streetQA.snapshot().pose.y-goal)<.004&&document.querySelector('[data-do=station-lift]')",
+            pg.wait_for_function("goal=>Math.abs(streetQA.snapshot().pose.y-goal)<.004&&document.querySelector('#prompt:not([hidden])')",
                                  arg=data["G"])
             pg.evaluate("liftTrace.riding=false")
             descent = pg.evaluate("liftTrace.sample.splice(0)")

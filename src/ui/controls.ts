@@ -5,7 +5,8 @@ import {MouseLook} from './mouselook.js'
 import {createDesk,type DeskStage,type DeskCommand} from '../desk/index.js'
 import {clamp} from '../core/route.js'
 import {el,icon,button,requireNode} from './art.js'
-import type {PadAction} from '../gamepad/input.js'
+import {padButton,type PadAction} from '../gamepad/input.js'
+import type {Prompt} from './prompt.js'
 import type {JourneyInput} from '../core/session.js'
 
 export type ControlAxes=Required<JourneyInput>&{slow:boolean|undefined,lift:number}
@@ -14,7 +15,7 @@ export interface ControlSettings extends PadPreferences {
   invert:boolean
   touch:boolean
 }
-export type ControlCommand=PadAction|DeskCommand|'lift-alternate'|'escape'|'inspect'|`cam${0|1|2|3|4|5}`
+export type ControlCommand=PadAction|DeskCommand|'escape'|'inspect'|`cam${0|1|2|3|4|5}`
 export interface ControlPlayer extends PadPlayer {
   stage:DeskStage&{lens:InputLens}
   settings:ControlSettings
@@ -28,10 +29,17 @@ export interface ControlPlayer extends PadPlayer {
 const endEvents:readonly ('pointerup'|'pointercancel'|'lostpointercapture')[]=['pointerup','pointercancel','lostpointercapture']
 const commands:Partial<Record<string,ControlCommand>>={
   KeyG:'bird',KeyO:'orbit',Escape:'escape',KeyP:'pause',KeyM:'map',KeyC:'camera',KeyH:'hud',KeyV:'reset',KeyK:'seats',
-  KeyE:'transfer',KeyL:'lift-alternate',KeyT:'wait',KeyB:'bell',KeyR:'reverse',KeyX:'rate',KeyQ:'take',Space:'doors',F2:'inspect',
+  KeyE:'transfer',KeyT:'wait',KeyB:'bell',KeyR:'reverse',KeyX:'rate',KeyQ:'take',Space:'doors',F2:'inspect',
   Digit1:'cam0',Digit2:'cam1',Digit3:'cam2',Digit4:'cam3',Digit5:'cam4',Digit6:'cam5'
 }
 const move=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyF','ShiftLeft','ShiftRight']
+// Keys follow the player's layout where the browser can tell us about it.
+let layout:{get(code:string):string|undefined}|undefined
+if(typeof navigator!=='undefined'&&'keyboard' in navigator){
+  const keys=navigator.keyboard as {getLayoutMap?():Promise<NonNullable<typeof layout>>}
+  keys.getLayoutMap?.().then(map=>{layout=map}).catch(()=>{})
+}
+const cap=(code:string)=>layout?.get(code)?.trim().toUpperCase()||code.replace(/^Key|^Digit/,'')
 const opt=(n1:boolean|undefined,n2:boolean|undefined)=>Math.max(0,Number(n1||n2||0))
 
 export class Controls{
@@ -50,6 +58,7 @@ export class Controls{
   last=''
   stickId:number|null=null
   releasedAt=-Infinity
+  private onPad=false
   constructor(app:ControlPlayer){
     this.app=app
     this.pad=new GamepadInput()
@@ -63,7 +72,8 @@ export class Controls{
         app.open('pause')
       })
     this.touch=requireNode('touch')
-    window.addEventListener('keydown',e=>this.keyboard(e))
+    window.addEventListener('keydown',e=>{this.onPad=false;this.keyboard(e)})
+    window.addEventListener('pointerdown',()=>{this.onPad=false},true)
     window.addEventListener('keyup',e=>{this.keys[e.code]=false})
     for(const ev of endEvents){
       this.canvas.addEventListener(ev,e=>{this.mouse.up(e);this.desk.up(e);this.pointers.delete(e.pointerId)})
@@ -90,6 +100,14 @@ export class Controls{
     this.touch.onpointermove=e=>this.stick(e)
     for(const ev of endEvents)this.touch.addEventListener(ev,e=>this.release(e))
     window.addEventListener('blur',()=>this.clear())
+  }
+  /** The control that runs a prompted action on the device in the player's hands. */
+  keyFor(action:Prompt['action']){
+    const a=this.app
+    if(this.pad.active)this.onPad=true
+    if(this.onPad&&this.pad.context)return padButton(this.pad.context,action,!!a.settings.padSwap)
+    const code=Object.keys(commands).find(k=>commands[k]===action)
+    return code&&cap(code)
   }
   clear(){
     this.mouse.clear()
@@ -228,7 +246,8 @@ export class Controls{
       t.innerHTML=`<div id="pedals">
         <button data-hold="power">${icon('next')}<span>Power</span></button>
         <button data-hold="brake">${icon('next')}<span>Brake</span></button></div>
-        ${a.metro?'':'<div class="fixed">'+button('bell','Bell','bell')+button('reverse','Reverse','swap')+'</div>'}`
+        <div class="fixed"><button type="button" id="touch-doors" data-do="doors" hidden>${icon('door')}</button>${
+        a.metro?'':button('bell','Bell','bell')+button('reverse','Reverse','swap')}</div>`
     }else t.innerHTML=''
   }
   sample(dt:number):ControlAxes{

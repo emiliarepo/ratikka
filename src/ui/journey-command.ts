@@ -1,71 +1,49 @@
-import {Cab,DOOR_DOCKING_METRES} from '../core/drive.js'
+import {Cab} from '../core/drive.js'
 import {clock} from '../core/route.js'
 import type {Session} from '../core/session.js'
 import type {Underground} from '../metro/world.js'
 
 type Effect={message?:string;duration?:number;transition?:boolean;cab?:boolean;save?:boolean}
 
-// E also works lifts. Stay quiet in a moving car and in halls no train reaches.
-function besideLift(game:Session,train?:Underground['journey']){
-  if(train)return train.aboveMappedPlatform
-  return !!game.walker&&game.ground?.passageSurface?.canSave?.(game.walker)===false
-}
-
+/** Run a passenger or driver command. A key with nothing to do stays quiet;
+ * only a driver pressing a real control hears why it is locked. */
 export function journeyCommand(name:string,game:Session,metro?:Pick<Underground,'journey'|'stepOff'>&Partial<Pick<Underground,'reverse'>>):Effect|undefined{
   const train=metro?.journey,active=train??game
   if(name==='doors'&&active.mode==='drive'){
     const result=train?train.doorCommand():game.train instanceof Cab?game.train.toggleDoors():undefined
-    if(result==='moving')return {message:'Come to a complete stop first.'}
-    if(result==='platform')return {message:train?'Stop at the platform marker.':'Stop within '+DOOR_DOCKING_METRES+' m of a platform marker.'}
-    return {}
+    return result==='moving'?{message:'Stop first'}:result==='platform'?{message:'Not at a platform'}:{}
   }
-  if(name==='take'){
-    if(train?.needsFrontCar)return {message:'Step out at a stop and board the front car to drive.'}
-    if(train?.changingEnds&&!train.canTakeOver)return {message:'Walk to the opposite cab.'}
-    return active.takeOver()?{transition:true}:{message:train?
-      'Walk to the front car at a stop with the doors open.':'Take the controls while riding a tram.'}
-  }
-  if(name==='transfer'||name==='board'){
+  if(name==='take')return active.takeOver()?{transition:true}:{}
+  if(name==='transfer'){
     if(train?.crossing||train?.lift(true)||(!train&&game.walking&&game.railLift?.(true)))return {}
     const action=train?null:game.interaction()
-    if(action==='take')return journeyCommand('take',game)
-    if(active.walking){
-      if(!active.board())return besideLift(game,train)?{}:{message:train?'Stand beside an open train door.':'Wait on the platform beside an open tram.'}
-    }else if(action==='stand')game.stand()
+    if(action==='take'||train?.facingControls)return journeyCommand('take',game,metro)
+    if(active.walking)return active.board()?{transition:true}:{}
+    if(action==='stand')game.stand()
     else if(typeof action==='number'){
       game.seat=action
       game.view='saloon'
-    }else if(metro){
-      return metro.stepOff()?{}:{message:'Step out beside an open door at a stop.'}
-    }else if(!game.alight())return {message:game.standing?
-      'Look down at a free seat or walk to the active cab.':'Step out when the doors are open at a stop.'}
+    }else if(!(metro?metro.stepOff():game.alight()))return {}
     return {transition:true}
   }
-  if(name==='wait'&&active.walking){
-    if(active.wait())return {message:(train?'Next train · ':'Next tram · ')+clock(active.clock),duration:1500}
-    return {message:train?'Stand on a departure platform.':'Stand closer to a tram stop.'}
-  }
+  // The clock jumps to the next departure, so say where it landed.
+  if(name==='wait'&&active.walking)return active.wait()?{message:clock(active.clock),duration:1500}:{}
   if(name==='rate'&&active.mode==='ride'){
-    if(train?.crossing)return {}
-    active.rate=active.rate>=8?1:active.rate*2
-    return {message:'Journey speed · '+active.rate+'×',duration:1300}
+    if(!train?.crossing)active.rate=active.rate>=8?1:active.rate*2
+    return {}
   }
-  if((name==='reverse'||name==='return')&&active.mode==='drive'){
+  if(name==='reverse'&&active.mode==='drive'){
     if(train){
+      if(train.changingEnds)return {}
+      if(train.turnbackGap)return {message:'Move forward '+train.turnbackGap.toFixed(1)+' m'}
       const changing=train.canChangeCab
-      if(train.changingEnds)return {message:'Walk to the opposite cab and take the controls.'}
-      if(train.turnbackGap)return {message:'Move forward '+train.turnbackGap.toFixed(2)+' m to the turnback mark.'}
-      if(!(metro?.reverse?.()??train.reverse()))return {message:'A terminating M2 can turn back at Tapiola after the doors close.'}
-      return changing?{transition:true,message:'Walk through the train to the opposite cab.'}:
-        {save:true,message:'Tapiola · Turnback siding'}
+      if(!(metro?.reverse?.()??train.reverse()))return {}
+      return changing?{transition:true}:{save:true}
     }
     const cab=game.train
     if(!(cab instanceof Cab))return
-    if(game.atEnd&&!cab.open&&cab.doors===0&&game.turnBack())
-      return {cab:true,save:true,message:game.route.line+' · '+game.route.destination}
-    if(name==='return')return {message:'Stop at the terminus and close the doors to change direction.'}
-    if(!cab.reverse())return {message:'Stop and close the doors to change direction.'}
-    return {cab:true,message:game.stock!=='x54'?(cab.direction<0?'Reverse shunt':'Forward'):
-      cab.direction<0?'Rear cab · reverse':'Front cab · forward'}
+    if(game.atEnd&&!cab.open&&cab.doors===0&&game.turnBack())return {cab:true,save:true}
+    if(!cab.reverse())return {message:'Stop and close the doors first'}
+    return {cab:true,message:cab.direction<0?'Reverse':'Forward'}
   }
 }

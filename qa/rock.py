@@ -1,6 +1,6 @@
 """Capture steep banks and rock at eye height, and time the same frames.
 
-Run PYTHONPATH=.:qa python -m qa.rock STAGE --out DIR [names] [--quality 0..2] [--measure].
+Run PYTHONPATH=.:qa python -m qa.rock STAGE --out DIR [names] [--quality 0..3] [--measure].
 STAGE is a pinned regional city. Each place is a fixed eye and target in local metres.
 Two clients compare fairly with --web, which takes another built web folder.
 """
@@ -19,7 +19,7 @@ PLACES = {
     'kivenlahti-hall': (-17136.5, 15.58, 1635.9, -17148, 14.9, 1616),
     'elaintarha': (-420.5, 8.21, -1768.3, -412, 13.7, -1783),
     'elaintarha-ridge': (-518, 16.16, -1876.2, -512, 15.1, -1854),
-    'kallio': (709.5, 13.16, -1574.1, 698, 13.5, -1594),
+    'kallio-tram': (-66, None, -1838, -69, 13, -1863),
     'metro-east-cutting': (6356, 20.33, -5105, 6356, 25.8, -5128),
     'siilitie': (5406.5, 15.51, -3903.3, 5415, 13.5, -3918),
     'forest-outcrop': (-2521.5, 21.79, -3364.7, -2513, 22.7, -3350),
@@ -62,7 +62,7 @@ def main():
     parser.add_argument('names', nargs='*', default=[])
     parser.add_argument('--out', type=Path, default=ROOT/'.local/rock')
     parser.add_argument('--web', type=Path, default=ROOT/'web')
-    parser.add_argument('--quality', type=int, choices=(0, 1, 2), default=2)
+    parser.add_argument('--quality', type=int, choices=(0, 1, 2, 3), default=2, help='3 is Ultra')
     parser.add_argument('--season', default='summer', choices=('spring', 'summer', 'autumn', 'winter'))
     parser.add_argument('--view', action='append', default=[], help='Six comma-separated numbers')
     parser.add_argument('--mobile', action='store_true')
@@ -83,7 +83,7 @@ def main():
         page.add_style_tag(content=HIDE)
         page.evaluate("""([quality,season,mobile])=>{
           player.loading=true;player.playing=false
-          Object.assign(player.settings,{quality,season,weather:'clouds'})
+          Object.assign(player.settings,{quality:Math.min(quality,2),ultra:quality===3,season,weather:'clouds'})
           player.stage.resize()
           if(mobile)player.stage.city.setMobile(true)
         }""", [args.quality, args.season, args.mobile])

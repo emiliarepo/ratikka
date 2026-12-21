@@ -33,9 +33,9 @@ type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
   appearance:Appearance
-  season:Season;weather:Weather;quality:number;resolution:number;shadows:boolean;reflections:boolean
+  season:Season;weather:Weather;quality:number;ultra:boolean;resolution:number;shadows:boolean;reflections:boolean
   optics:boolean;fps:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
-  hints:boolean;gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
+  gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
   muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number
 }
 interface PagesStage extends FinderStage {
@@ -491,16 +491,16 @@ export class Pages{
         button('now','Match Helsinki time','clock','text quiet'):
         '<p class="explain">Pick the starting time and day when you plan a journey. The title scene always shows a summer evening.</p>'),
       display:select('appearance','Interface theme',[['system','System'],['light','Light'],['dark','Dark']],s.appearance,'data-setting="appearance"')+
-        select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High']],s.quality,'data-setting="quality"')+
+        select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High'],[3,'Ultra']],s.ultra?3:s.quality,'data-setting="quality"')+
         slider('resolution','Render scale',55,125,5,Math.round(s.resolution*100))+
         toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Scene reflections',s.reflections)+
         toggle('optics','Sun shafts and contact shadows',s.optics)+
         toggle('fps','Performance monitor',s.fps)+
-        '<p class="explain">Light skips atmospheric effects. Balanced and High render up to 2.1 and 4.4 megapixels.</p>',
+        '<p class="explain">Light skips atmospheric effects. Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>',
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
         toggle('invert','Invert vertical look',s.invert)+toggle('touch','Touch controls',s.touch)+
-        toggle('reduced','Reduce camera motion',s.reduced)+toggle('hints','Control hints',s.hints)+
+        toggle('reduced','Reduce camera motion',s.reduced)+
         toggle('gamepad','Gamepad',s.gamepad!==false)+
         slider('padSpeed','Gamepad look speed',20,200,5,Math.round((s.padSpeed??1)*100))+
         toggle('padInvert','Invert gamepad vertical look',s.padInvert)+

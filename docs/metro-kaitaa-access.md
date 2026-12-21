@@ -67,6 +67,14 @@ Use the [Finnoo loopback setup](metro-finnoo-access.md#kivenlahti-loopback-ride)
 
 Local Chromium on Metal completed this sequence at 15 and 60 Hz with journey movement, powered support and the live lift controls. Both runs arrived on 1122 and reboarded 1129. Compared the platform artwork and sign, incline walls, ticket hall and vestibule against the 16 operator photos above. The loopback doors are opaque and stop walking before the unverified sill. The isolated street fixture retains its open passage. Lift faces and the two-lane fit remain provisional. No public selector or street registration changed.
 
+## Street front, 21 December 2026
+
+The packed shell `bw989146920` is a plain box that hid the hall. When the street fit opens, the city hides that box and [facade.ts](../src/metro/kaitaa/facade.ts) draws the front on the same footprint. Collision keeps the mapped walls. The closed loopback keeps the box.
+
+The operator views [approach](https://www.flickr.com/photos/lansimetro/52516395714/), [corner](https://www.flickr.com/photos/lansimetro/52516606920/), [canopy](https://www.flickr.com/photos/lansimetro/52516606855/) and [underside](https://www.flickr.com/photos/lansimetro/53408004478/), with the PES [elevated view](https://www.pesark.com/assets/images/art/Finnoo-and-Kaitaa-metro-stations_05.jpg), show a perforated screen that leans out to a prow over the glazed corner, a band of upper glass, a ribbed glass canopy on rods, a steel door surround and a red M on a pole. Heights are estimates scaled from the doors: 5.7 m to the eaves and 8.1 m to the prow. The cycle shelters and racks are missing. Their positions were not measured.
+
+One dark guide 1 m wide leads from the doors to the lifts, with a branch between the readers to the descending escalator. The [2023 hall view](https://www.flickr.com/photos/lansimetro/53406901247/) shows the split. The exact lines are estimates.
+
 ## Validate A against the street tile
 
 The operator still links the HSL map dated 14 August 2023. Compare the PES plan

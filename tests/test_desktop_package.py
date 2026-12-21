@@ -61,7 +61,7 @@ def staged(tmp_path, monkeypatch):
                               f'<meta name="ratikka-city" content="{sha(release)}">'
                               '<script type="importmap">{}</script>').encode()
     for root, entries in ((site, contents), (city, {**files, 'release.json': release}),
-                          (here, {'main.cjs': b'main', 'shell.cjs': b'shell'})):
+                          (here, {'main.cjs': b'main', 'shell.cjs': b'shell', 'update.cjs': b'update', 'icon.png': b'png'})):
         for name, data in entries.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_bytes(data)
@@ -102,7 +102,7 @@ def test_linux_archive_keeps_launchers_executable_and_drops_the_demo(tmp_path, m
     (app / 'web').mkdir(parents=True)
     (app / 'web/tile.rc').write_bytes(b'tile')
     monkeypatch.setitem(DESKTOP['portable'].__globals__, 'runtime', lambda _: runtime)
-    DESKTOP['portable']('linux-x64', app, output)
+    DESKTOP['portable']('linux-x64', app, '2.3.0', output)
     with zipfile.ZipFile(output) as archive:
         assert set(archive.namelist()) == {'RATIKKA/ratikka', 'RATIKKA/chrome-sandbox', 'RATIKKA/LICENSE',
                                            'RATIKKA/resources/app/web/tile.rc'}

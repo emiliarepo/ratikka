@@ -7,7 +7,7 @@ import {dutyRoutes, DutyTable, type DutyRun} from '../web/core/duties.js'
 import {Session} from '../web/core/session.js'
 import {depotApproachLine, depotFor, displayService, isNonRevenueLine} from '../web/core/depot.js'
 import {playableLines, type Direction} from '../web/linjat/model.js'
-import {journey} from '../web/ui/guidance.js'
+import {surfaceTrip} from '../web/ui/guidance.js'
 
 const makeLine = (key: string, line: string, destination: string, stopsCount: number, serviceCount = stopsCount) =>
   new Route(key, {
@@ -149,14 +149,14 @@ if (existsSync(new URL('paths.rc', dir)) && existsSync(new URL('timetable.rc', d
     assert.equal(g.ride?.run.uid, ending.uid)
 
     // Familiar passenger leg shows 3H.
-    const onApproach = journey(g)
+    const onApproach = surfaceTrip(g)
     assert.equal(onApproach.line, '3H')
 
     // Advance past the final passenger stop onto the Kuusitie loop -> switches to H.
     let sawDepotLeg = false
     for (let step = 0; step < 300; step++) {
       g.advance(1)
-      const j = journey(g)
+      const j = surfaceTrip(g)
       if (j.line === 'H') {
         assert.match(j.status, /^Depot run · Töölön halli/)
         sawDepotLeg = true

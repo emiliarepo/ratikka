@@ -118,3 +118,13 @@ The last pass on High also draws what a camera in the vehicle would see. `src/op
 - Rain beads are placed in metres on the windscreen and side windows of the tram. They bend the street behind them and stay put when the head turns. Each wiper clears the arc its own mesh sweeps. A new wiper needs a kind in `unwiped()` and `follow()`.
 - Motion blur follows the camera with a fixed 1/80 s shutter, so 15 and 60 Hz streak alike. It is off with reduced motion, on foot and in cameras that follow the vehicle.
 - Lamps scatter light in damp air and light the ground by the recovered surface colour. High draws them to 150 m, 160 at a time.
+
+## Ultra
+
+Ultra keeps `settings.quality` at 2 and sets `settings.ultra`, so everything that asks for High still gets it. The optics and rain modules see it as tier 3. It renders up to 8.3 megapixels at twice the CSS resolution, doubles both sun maps to 4096, redraws the water and wet-street mirrors every moving frame at 1632 × 936 and 1280 × 720, gathers bounced light at half resolution from 9 m, follows sunbeams 520 m down a street, and keeps detailed tiles and trees further out. Expect 1.4 to 2.3 times High's GPU time.
+
+`src/flora/blades.ts` grows real grass within 46 m of the eye. Each 12 m cell scatters up to 120 tufts per square metre on the compiled ground. Tufts skip kerbs, the rails and the shafts cut in the terrain, and stay below the railheads on grass track. They take their colour from the swatches of the turf below them, bend in the wind and are gone in winter. Outer strands, contrast and density fade with distance so the lawn stays calm from a moving tram. At most two cells fill in a frame. `lawn-noon` and `lawn-low` in `qa/immersion.py` show it.
+
+## Weathered walls
+
+On High, `weathered()` in the façade shader adds trowelled relief lit from the sun's side, uneven colour, repairs, soot runs below the eaves and splash dust at the foot. Sills streak the render under their ends. Everything is noise in metres along the wall, so it needs no textures or streaming, and each octave averages out before it reaches a pixel.
