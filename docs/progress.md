@@ -1,5 +1,14 @@
 # Development log
 
+## 2026-12-22
+
+- Reworked the 14 Metro stations outside Tapiola–Itäkeskus in the client: lift halls, corridors, floor guides, entrance buildings and their street approaches (among #533–#554). The combined build passes 30 station rooms, 92 gates, 21 western crossings, line 12 in both directions and 90 saved checkpoints with `qa.regional_selector CITY --rooms --legacy` on the pinned city. Ground, bank and road bridge fixes wait for the next bake.
+- One [action prompt](menu.md) now serves trams, Metro, trains and walking (#550), and the pages behind the menu are shorter (#555). Trams and commuter trains share one saloon for seats, doors, walking and cameras (#559). Metro boarding and driving are still separate.
+- Rebuilt the main menu around a journey dock (#562). Rendered at seven sizes from 320 × 568 to 1920 × 1080 without overlap.
+- Plain suburban buildings have local types, pitched roofs, balconies and stairwells (#560, #564). Register years and cladding (#565) need a bake to show. Detached house areas use 5.03 MB of shells per 25 tiles on Light, up from 3.19 MB.
+- Fixed eight client tests that had gone stale after deliberate changes in December, and removed the CI skip list that hid them (#563).
+- [Desktop builds](desktop.md), the [release flow](../.agents/skills/release/SKILL.md), a new icon and an update button are merged (#546, #557, #558). The Windows and Linux builds have not been started on real machines, and the update button has not run against a real release.
+
 ## 2026-12-21
 
 - Added [desktop previews](desktop.md) for macOS, Windows and Linux from the published site and pinned city, replacing the separate AppKit wrapper. The invisible Apple silicon run passed: title with 18,298 tiles, line 12 cab in both directions, pause, credits and blocked network access. Releases are now tags on `main` prepared from [pending notes](../changes/README.md) by the [release skill](../.agents/skills/release/SKILL.md). The Windows and Linux downloads have not been started.

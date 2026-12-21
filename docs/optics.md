@@ -121,9 +121,11 @@ The last pass on High also draws what a camera in the vehicle would see. `src/op
 
 ## Ultra
 
-Ultra keeps `settings.quality` at 2 and sets `settings.ultra`, so everything that asks for High still gets it. The optics and rain modules see it as tier 3. It renders up to 8.3 megapixels at twice the CSS resolution, doubles both sun maps to 4096, redraws the water and wet-street mirrors every moving frame at 1632 × 936 and 1280 × 720, gathers bounced light at half resolution from 9 m, follows sunbeams 520 m down a street, and keeps detailed tiles and trees further out. Expect 1.4 to 2.3 times High's GPU time.
+Ultra keeps `settings.quality` at 2 and sets `settings.ultra`, so everything that asks for High still gets it. The optics and rain modules see it as tier 3. It renders up to 8.3 megapixels at twice the CSS resolution, doubles both sun maps to 4096, redraws the water and wet-street mirrors every moving frame at 1632 × 936 and 1280 × 720, gathers bounced light at half resolution from 9 m, follows sunbeams 520 m down a street, and keeps detailed tiles and trees further out. Expect two to three times High's GPU time in the centre.
 
 `src/flora/blades.ts` grows real grass within 46 m of the eye. Each 12 m cell scatters up to 120 tufts per square metre on the compiled ground. Tufts skip kerbs, the rails and the shafts cut in the terrain, and stay below the railheads on grass track. They take their colour from the swatches of the turf below them, bend in the wind and are gone in winter. Outer strands, contrast and density fade with distance so the lawn stays calm from a moving tram. At most two cells fill in a frame. `lawn-noon` and `lawn-low` in `qa/immersion.py` show it.
+
+`src/surroundings/index.ts` lets windows mirror the live street. It draws the scene along six axes from the eye, 768 pixels square and 420 m deep, into one texture with its depth. Each pane then follows its reflected ray through those views until it meets a wall, a tram or a passer-by. Hits are placed in the world, so an older set of views still lines up: two views are redrawn each frame and the finished set replaces the last. Inside a tram the point rides 3.2 m above the eye, clear of the roof. The views share one flat texture because writing the faces of a cube texture took some 30 ms a frame in Chrome on an M1 Max. The panes carry the `STREET_MIRROR` define on Ultra only. `street-noon` and `tram-noon` show it.
 
 ## Weathered walls
 

@@ -19,6 +19,8 @@ import type {buildingKit} from './buildings.js'
 
 export interface DecorationCity {
   replacements?:Set<string>
+  mobile?:boolean
+  quality?:number
   buildings:Pick<ReturnType<typeof buildingKit>,'fronts'|'plaster'>
   customTile?:((tile:Tile,level:0|1|2)=>Object3D|null)|null
 }
@@ -33,7 +35,7 @@ interface TileDetail {
 export function decorate(city:DecorationCity,fronts:unknown){
   const excluded=city.replacements??replacements
   city.buildings.fronts=fronts
-  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(),createQuays(),
+  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(()=>!!city.mobile||city.quality===0,fronts),createQuays(),
     createKivitalo(fronts,city.buildings.plaster,excluded)]
   city.customTile=(tile,l)=>{
     let base=streetScene(tile,l)

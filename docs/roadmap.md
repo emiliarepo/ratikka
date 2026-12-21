@@ -6,11 +6,15 @@
 
 - **Raise High graphics.** The owner wants play on capable computers to feel like real life, with art-directed light and atmosphere. Keep the cost off Light and mobile settings.
 
-- **Rework Finnoo beyond the platform.** Fix the blocked through lifts, hall geometry, curved lift bank and broken floor guide. Verify the complete walk in both directions. See [interior checks](issues.md#finnoo-interior-and-shared-passenger-controls).
+- **Unify tram, Metro and train systems.** Prompts and the tram and train saloons are shared. Next, delete the separate Metro worlds and all of Cab Practice, which the owner never asked for, then share Metro boarding and driving. Keep mode-specific code only where behaviour genuinely differs.
 
-- **Unify tram, Metro and train systems.** Default to shared implementations for equivalent behaviour. Identify duplicated logic first and keep mode-specific code only where behaviour genuinely differs. Start with passenger interactions and minimal, context-aware key hints. Show only the available action and its bound key.
+- **Vary the base buildings.** Finish crossing roofs, ground-floor shops, schools, malls and industrial halls, and settle houses into slopes. Keep near and distant roofs identical and lower the memory of detached house areas on Light. Consider Espoo’s open 3D city model for roof shapes in a later bake.
 
-- **Restore street access at Finnoo.** Reproduce the raised entrance, interrupted river crossing and blocky banks on the public city. Then check every newer station west of Tapiola and east of Itäkeskus on both branches for the same failure modes. Prioritize blocked routes. See [terrain checks](issues.md#finnoo-street-access-and-river-crossing).
+- **Make big roads and rock look right.** The owner reported wobbly roads, highways drawn like neighbourhood streets and rock faces drawn as coarse blobs.
+
+- **Release 2.3.0** once the new terrain is in.
+
+- **Bake the outer Metro terrain.** The client fixes for the 14 outer stations are merged. The next city still has to smooth the banks, meet the entrance foundations and restore missing road bridge decks, about 600 across the region. Show the owner before and after pictures and get approval before uploading. Recheck [Finnoo](issues.md#finnoo-street-access-and-river-crossing) first.
 
 - Lower memory during real journeys on Mac and phones. Measure whole-process memory on hardware and reduce the time spent compressing local scenery at launch.
 
