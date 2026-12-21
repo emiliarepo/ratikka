@@ -453,6 +453,18 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
   return mat
 }
 
+/** How far detail steps can part along a tile edge. A deeper skirt hangs into rooms below. */
+export function skirtDrop(h:ArrayLike<number>,edge:number){
+  const at=(i:number)=>h[[i,192+i*193,i+192*193,i*193][edge]]
+  let worst=0
+  for(const step of [2,4])for(let i=0;i<=192;i++){
+    const a=i-i%step
+    if(i>a)worst=Math.max(worst,Math.abs(at(i)-T.MathUtils.lerp(at(a),at(a+step),(i-a)/step)))
+  }
+  // Either side of the edge may err by this much.
+  return worst*.02+.05
+}
+
 function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0,row=0,
   boundary?:readonly (number|null)[],coarseStep=8){
   const width=nx+1,height=nz+1
@@ -483,7 +495,7 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
   const cached=indices.get(key)
   const Index=count+extra>65535?Uint32Array:Uint16Array
   const faces=cached||new Index((nx*nz+extra/width*nx)*6)
-  let p=0
+  let p=0,skirtDepth=0
   if(!cached){
     for(let k=0;k<nz;k++){
       for(let i=0;i<nx;i++){
@@ -498,12 +510,13 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
     for(let e=0;e<4;e++){
       if(!edges[e])continue
       const start=count+skirt++*width
-      const reach=boundary?.[e]
+      const reach=boundary?.[e],drop=skirtDrop(h,e)
+      skirtDepth=Math.max(skirtDepth,drop)
       let prev=0
       for(let i=0;i<=nx;i++){
         const j=[i,nx+i*width,count-i-1,(nx-i)*width][e]
         const a=start+i
-        pos[3*a]=pos[3*j];pos[3*a+1]=pos[3*j+1]-5;pos[3*a+2]=pos[3*j+2]
+        pos[3*a]=pos[3*j];pos[3*a+1]=pos[3*j+1]-drop;pos[3*a+2]=pos[3*j+2]
         // Join the 1/2/4 m edge to the actual coarse profile. A downward
         // skirt alone leaves a slit when that profile is above the detail.
         if(reach!=null){
@@ -528,7 +541,6 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
   g.setAttribute('normal',new T.BufferAttribute(norm,3))
   g.setIndex(new T.BufferAttribute(faces,1))
   // We already visited every height. Avoid two more vertex scans per patch.
-  const skirtDepth=extra?5:0
   const centre=new T.Vector3(tile.x+(col+nx*.5)*step,(hi+lo)*.005-skirtDepth*.5,tile.z+(row+nz*.5)*step)
   g.boundingSphere=new T.Sphere(centre,Math.hypot(nx*step,nz*step,(hi-lo)*.01+skirtDepth)*.5+.001+(boundary?.includes(transition)?transition:0))
   return g
