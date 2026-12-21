@@ -64,6 +64,7 @@ def main():
     parser.add_argument('--web', type=Path, default=ROOT/'web')
     parser.add_argument('--quality', type=int, choices=(0, 1, 2, 3), default=2, help='3 is Ultra')
     parser.add_argument('--season', default='summer', choices=('spring', 'summer', 'autumn', 'winter'))
+    parser.add_argument('--weather', default='clouds', choices=('clear', 'clouds', 'rain'))
     parser.add_argument('--view', action='append', default=[], help='Six comma-separated numbers')
     parser.add_argument('--mobile', action='store_true')
     parser.add_argument('--measure', action='store_true')
@@ -81,12 +82,12 @@ def main():
         page.goto(url, wait_until='commit')
         page.wait_for_function('window.player?.subway?.cityJourney')
         page.add_style_tag(content=HIDE)
-        page.evaluate("""([quality,season,mobile])=>{
+        page.evaluate("""([quality,season,mobile,weather])=>{
           player.loading=true;player.playing=false
-          Object.assign(player.settings,{quality:Math.min(quality,2),ultra:quality===3,season,weather:'clouds'})
+          Object.assign(player.settings,{quality:Math.min(quality,2),ultra:quality===3,season,weather})
           player.stage.resize()
           if(mobile)player.stage.city.setMobile(true)
-        }""", [args.quality, args.season, args.mobile])
+        }""", [args.quality, args.season, args.mobile, args.weather])
         for name, v in places.items():
             page.evaluate(RENDER, [list(v[:3]), list(v[3:])])
             page.locator('canvas').first.screenshot(path=str(args.out/f'{name}.png'))

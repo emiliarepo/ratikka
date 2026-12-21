@@ -11,7 +11,7 @@ import type {Stock} from '../web/core/stock.js'
 import {Lens} from '../web/view/lens.js'
 import {Fleet,aisleCamera,cameraInCar,makeCar,loadValmet} from '../web/view/fleet.js'
 import {x34Spec,sectionPoint} from '../web/x34/spec.js'
-import {interiorPose} from '../web/valmet/interior.js'
+import {valmet} from '../web/valmet/interior.js'
 
 const ctx:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>ctx)})
 Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>ctx})},configurable:true})
@@ -90,7 +90,7 @@ for(const stock of ['x54','valmet'] as const){
         const local=car.group.worldToLocal(cam.position.clone())
         let height=1.98
         if(stock==='valmet'){
-          const pose=interiorPose({x:local.x,z:local.z,bearing:g.rider?.bearing??0,pitch:g.rider?.pitch??0})
+          const pose=valmet.pose({x:local.x,z:local.z,bearing:g.rider?.bearing??0,pitch:g.rider?.pitch??0})
           assert.ok(pose)
           height=pose.y
         }

@@ -61,7 +61,7 @@ function grid(n:number){
   return g
 }
 
-export function facets(tile:Pick<Tile,'h'|'x'|'z'|'key'>,{map,boulders}:Bedrock,near:boolean,segments:number,material:T.Material,sphere:T.Sphere|null){
+export function facets(tile:Pick<Tile,'h'|'x'|'z'|'key'>,{map,boulders}:Bedrock,near:boolean,segments:number,material:T.MeshLambertMaterial,sphere:T.Sphere|null){
   const cells:[drop:number,p:number][]=[],{h}=tile
   if(near)for(let z=0;z<192;z++)for(let x=0;x<192;x++){
     const p=z*side+x
@@ -103,7 +103,7 @@ export function facets(tile:Pick<Tile,'h'|'x'|'z'|'key'>,{map,boulders}:Bedrock,
   g.setAttribute('rockSouth',new T.InstancedBufferAttribute(south,4))
   g.instanceCount=n
   g.boundingSphere=sphere&&new T.Sphere(sphere.center.clone(),sphere.radius+1)
-  const mesh=new T.Mesh(g,material)
+  const mesh=new T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>(g,material)
   mesh.name='kallio '+tile.key
   mesh.receiveShadow=true
   // Drawn first, so the ground behind it fails the depth test unshaded.

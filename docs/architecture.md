@@ -34,7 +34,7 @@ There are two simulations. `core/session.ts` runs trams and commuter trains, plu
 | Driving input and interlock | `core/drive.ts` `Cab` | `journey.ts` `manual` | `core/driver-controls.ts` | Metro signalling caps speed by the clear track ahead. Trams run on sight, with weather affecting adhesion. |
 | Doors | `Cab.toggleDoors` | `doorCommand` | Commands and timing in `driver-controls.ts` | Motor speeds. Berth tolerance: 10 m against a platform-fitted limit. |
 | Boarding and alighting | `Session.board`, `alight`, `boardable` | `MetroJourney.board`, `alight`, `boarding` | `walkingThroughDoor` | Metro checks clear width at the platform edge. |
-| Position in the saloon | One `interior.ts` per vehicle | `m300/saloon.ts` | `core/stride.ts`, `interior/aisleFloor` | Floor shape, seats, steps and door positions. |
+| Position in the saloon | One `createSaloon` spec per vehicle, in its `interior.ts` | `m300/saloon.ts` | `core/stride.ts`, `interior/index.ts` `aisleGround` | Floor shape, seats, steps and door positions. |
 | Timetable and dispatch | `core/service.ts`, `duties.ts`, `separation.ts` | `metro/service.ts`, `dispatch.ts`, `tapiola-service.ts` | None | Trams queue in traffic. Metro runs hold at signals and use the Tapiola turnback. |
 | Cameras | `view/lens.ts`, `view/passenger.ts` | `metro/camera.ts` | `view/bob.ts` | Cab geometry. |
 | Sound | `audio/index.ts` | `metro/sound/` | `audio/speech.ts` | Motor and door recordings, tunnel acoustics. |

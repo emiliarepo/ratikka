@@ -1,12 +1,12 @@
 import {shortPlatforms} from './compact.js'
 import type {Routes} from './route.js'
 import type {Turns} from './duties.js'
-import * as sm5 from '../lahijuna/interior.js'
-import * as standard from '../interior/index.js'
-import * as layout from '../interior/layout.js'
-import * as valmet from '../valmet/interior.js'
-import * as cityArtic from '../x34/interior.js'
-import * as restaurant from '../sparakoff/interior.js'
+import type {Saloon} from '../interior/index.js'
+import {sm5} from '../lahijuna/interior.js'
+import {x54} from '../tram/interior.js'
+import {valmet} from '../valmet/interior.js'
+import {x34} from '../x34/interior.js'
+import {sparakoff} from '../sparakoff/interior.js'
 
 export {shortPlatforms}
 export type Stock = 'sm5'|'x54'|'x34'|'valmet'|'sparakoff'
@@ -18,8 +18,8 @@ export function supportsX54(key:string,routes:Routes){
   return (line==='4'||line==='5')&&routes[line+'-0']?.longTram===true&&routes[line+'-1']?.longTram===true
 }
 export const valmetNumber=(n:number)=>Number.isInteger(n)&&n>=71&&n<=112
-const artic={...standard,...layout}
-export const interior=(stock?:Stock)=>stock==='sm5'?sm5:stock==='sparakoff'?restaurant:stock==='valmet'?valmet:stock==='x34'?cityArtic:artic
+const saloons={sm5,x54,x34,valmet,sparakoff}
+export const interior=(stock:Stock='x54'):Saloon=>saloons[stock]
 
 // A through car must fit every boarding island on its duty, including
 // the shared western berths and the non-revenue curve at Kuusitie.
