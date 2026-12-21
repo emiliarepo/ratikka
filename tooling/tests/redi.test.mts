@@ -215,3 +215,19 @@ for(const extended of [false,true])test(`REDI ${extended?'with metro access':'la
     assert.equal(overlaps['coincident/cross/opposite']?.pairs??0,0)
   }finally{dispose()}
 })
+
+test('mobile tower balconies leave and return with the camera',()=>{
+  const model=createRedi(false,false,false,false,false,true)
+  function visit(x:number){
+    model.update({night:0},{position:{x,z:-1942}})
+    return model.group.getObjectByName('Tornit – parvekkeet')
+  }
+  assert.equal(visit(0),undefined)
+  const first=visit(1742)
+  assert.ok(first instanceof InstancedMesh)
+  assert.equal(visit(0),undefined)
+  const again=visit(1742)
+  assert.ok(again instanceof InstancedMesh)
+  assert.deepEqual(first.instanceMatrix.array,again.instanceMatrix.array)
+  model.dispose()
+})

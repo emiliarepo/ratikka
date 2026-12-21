@@ -295,3 +295,18 @@ test('Espoonlahti shares one contact across sloping approaches and holds a misma
   }
   room.dispose()
 })
+
+test('the mall can be rebuilt after leaving while lifts remain mounted',()=>{
+  const room=espoonlahtiAccess(station,'light',fits,true)
+  const count=()=>{let n=0;room.group.traverse(o=>{if(o.type==='Mesh')n++});return n}
+  const cold=count(),near={x:-16216,z:2206}
+  assert.ok(cold>0)
+  room.residency(near,0)
+  const full=count()
+  assert.ok(full>cold)
+  room.residency({x:0,z:0},1)
+  assert.equal(count(),cold)
+  room.residency(near,2)
+  assert.equal(count(),full)
+  room.dispose()
+})

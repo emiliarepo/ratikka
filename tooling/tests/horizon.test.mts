@@ -64,3 +64,27 @@ test('the mobile reader rejects incomplete packs and invalid rows before drawing
   const short=await decodeHorizon(encode({...pack,ground:''}))
   assert.throws(()=>terrainKit({bounds:[0,0,1536,1536]},short,{u:{}}),/dimensions/)
 })
+
+test('mobile pages discard a pending visit and restore evicted skyline and trees',async()=>{
+  const data=await decodeHorizon(encode({...pack,skyline:{...city.skyline,'-16_-16':city.skyline['0_0']}}),true)
+  assert.equal(data.pages?.size,2)
+  const trees:unknown[]=[]
+  const h=makeHorizon(data,{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},
+    {makeTile(items){trees.push(items);return new Group()}},true)
+  const visit=(x:number)=>h.update(x,x,new Set(),400,true)
+  visit(-3000)
+  visit(0)
+  await h.ready()
+  h.pump(Infinity)
+  assert.deepEqual([...h.byKey.keys()],['0_0'])
+  assert.equal(trees.length,1)
+  visit(-3000)
+  await h.ready()
+  assert.deepEqual([...h.byKey.keys()],['-16_-16'])
+  visit(0)
+  await h.ready()
+  h.pump(Infinity)
+  assert.deepEqual([...h.byKey.keys()],['0_0'])
+  assert.equal(trees.length,2)
+  assert.deepEqual(trees[1],trees[0])
+})

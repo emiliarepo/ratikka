@@ -173,10 +173,10 @@ function build(group:T.Group,key:keyof typeof sites){
 const keys=['maunula','korona','sello','vare'] as const
 export const replacedIds=keys.map(key=>sites[key].id)
 
-export function createJokeriSites(enabled:boolean){
+export function createJokeriSites(enabled:boolean,only?:typeof keys[number]){
   const group=new T.Group()
   group.name='Raide-Jokeri'
-  const panes=enabled?keys.map(key=>build(group,key)):[]
+  const panes=enabled?(only?[only]:keys).map(key=>build(group,key)):[]
   return {
     group,
     update({night=0}:{night?:number}={}){
@@ -194,3 +194,5 @@ export function createJokeriSites(enabled:boolean){
     },
   }
 }
+
+export const jokeriCentres=keys.map(key=>({key,point:sites[key].ring[0]}))

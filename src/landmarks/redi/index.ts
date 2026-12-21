@@ -166,7 +166,7 @@ export function originalRediMetro(source:object,scene:T.Scene,landmarks:T.Group)
   if(!duplicate)return owner
 }
 
-export function createRedi(daylight=false,streetA=false,northLift=false,southLift=false,extended=false){
+export function createRedi(daylight=false,streetA=false,northLift=false,southLift=false,extended=false,stream=false){
   const group=new T.Group(),night={value:0},mat=material(night),solids:[Plan[],number,number][]=[]
   group.name='REDI'
   group.position.set(1742,0,-1942)
@@ -269,39 +269,46 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
     }
   }
   batch('Kalasataman tornit')
-  for(const [i,[height,plan]] of towers.entries()){
-    const top=height-tops[i],floors=Math.round((top-18)/3.15),roof=expand(plan,setbacks[i])
-    for(const [j,[x,z]] of plan.entries()){
-      const [a,b]=plan[(j+1)%plan.length],length=Math.hypot(a-x,b-z)
-      if(length<8)continue
-      const {panel}=kit.wall(a,b,(x-a)/length,(z-b)/length)
-      const count=bays(i,length),span=length/count
-      const width=[.81,.51,.46,.32,.32,.54][i]
-      // Start above the soffit and seat the mullions 3 cm into the cap.
-      for(const u of [width/2,length-width/2])panel(u,width,18.03,top-.35,.29,.29,finishes[i])
-      const balcony=(i===5&&j===4)||(i===2&&j===3)||(i===1&&j===2)||(i===3&&j===2)
-      for(let k=1;k<count;k++){
-        if((balcony&&k%3!==0)||(i===5&&j===3&&k%2!==0))continue
-        const w=i===0||k%3===0?width:width*.46
-        panel(k*span,w,18.03,top-.35,.18,.18,finishes[i])
-      }
-      if(balcony||i===0||i===5||i===3){
-        for(let k=1;k<floors;k++){
-          const y=18+(top-18)*k/floors
-          panel(length/2,length,y-.19,y+.14,balcony?.37:.14,balcony?.4:.18,finishes[i])
+  // Keep the original load-bearing shell and platform owner for native
+  // access. Only the decorative tower trim can leave this group.
+  function balconies(){
+    for(const [i,[height,plan]] of towers.entries()){
+      const top=height-tops[i],floors=Math.round((top-18)/3.15),roof=expand(plan,setbacks[i])
+      for(const [j,[x,z]] of plan.entries()){
+        const [a,b]=plan[(j+1)%plan.length],length=Math.hypot(a-x,b-z)
+        if(length<8)continue
+        const {panel}=kit.wall(a,b,(x-a)/length,(z-b)/length)
+        const count=bays(i,length),span=length/count
+        const width=[.81,.51,.46,.32,.32,.54][i]
+        // Start above the soffit and seat the mullions 3 cm into the cap.
+        for(const u of [width/2,length-width/2])panel(u,width,18.03,top-.35,.29,.29,finishes[i])
+        const balcony=(i===5&&j===4)||(i===2&&j===3)||(i===1&&j===2)||(i===3&&j===2)
+        for(let k=1;k<count;k++){
+          if((balcony&&k%3!==0)||(i===5&&j===3&&k%2!==0))continue
+          const w=i===0||k%3===0?width:width*.46
+          panel(k*span,w,18.03,top-.35,.18,.18,finishes[i])
         }
+        if(balcony||i===0||i===5||i===3){
+          for(let k=1;k<floors;k++){
+            const y=18+(top-18)*k/floors
+            panel(length/2,length,y-.19,y+.14,balcony?.37:.14,balcony?.4:.18,finishes[i])
+          }
+        }
+        if(i===5||i===0){
+          panel(length/2,length,18.03,19.12,.32,.32,chalk)
+          panel(length/2,length,18.97,19.19,.33,.38,0x829396)
+        }
+        if(i===4)continue
+        const [u,v]=roof[j],[r,t]=roof[(j+1)%roof.length],w=Math.hypot(r-u,t-v)
+        const attic=kit.wall(r,t,(u-r)/w,(v-t)/w)
+        for(let k=0;k<count;k++)attic.panel((k+.5)*w/count,.21,top,height-.48,.16,.22,chalk)
       }
-      if(i===5||i===0){
-        panel(length/2,length,18.03,19.12,.32,.32,chalk)
-        panel(length/2,length,18.97,19.19,.33,.38,0x829396)
-      }
-      if(i===4)continue
-      const [u,v]=roof[j],[r,t]=roof[(j+1)%roof.length],w=Math.hypot(r-u,t-v)
-      const attic=kit.wall(r,t,(u-r)/w,(v-t)/w)
-      for(let k=0;k<count;k++)attic.panel((k+.5)*w/count,.21,top,height-.48,.16,.22,chalk)
     }
+    const trim=kit.flush('Tornit – parvekkeet',930,'wall')
+    trim.computeBoundingSphere()
+    return trim
   }
-  kit.flush('Tornit – parvekkeet',930,'wall')
+  let trim=stream?undefined:balconies()
 
   // Four retail islands leave Kalasatamankatu open at street level.
   const shops:Plan[][]=[
@@ -424,6 +431,23 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
     const eye=camera?.position
     if(eye){
       const dx=eye.x-1742,dz=eye.z+1942,u=C*dx+S*dz,v=C*dz-S*dx
+      if(stream){
+        const distance=Math.hypot(u-70,v)
+        if(!trim&&distance<1190){
+          trim=balconies()
+          trim.updateMatrixWorld(true)
+        }else if(trim&&distance>1380){
+          trim.removeFromParent()
+          trim.geometry.dispose()
+          trim.dispose()
+          trim=undefined
+        }
+        if(trim?.boundingSphere){
+          const d=Math.hypot(u-trim.boundingSphere.center.x,v-trim.boundingSphere.center.z)-trim.boundingSphere.radius
+          trim.visible=d<930
+          trim.count=trim.userData.counts[d>240?0:d>90?1:2]
+        }
+      }
       for(const {mesh,sphere:{center,radius},range,counts} of near){
         const distance=Math.hypot(u-center.x,v-center.z)-radius
         mesh.visible=distance<range

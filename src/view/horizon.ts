@@ -21,7 +21,7 @@ const encoder=new TextEncoder(),decoder=new TextDecoder()
 // Keep only the validated JSON for cold cells. A substring could pin the
 // rest of a decompression chunk, including neighbouring terrain and trees.
 export class SkylineCell {
-  private readonly json:Uint8Array
+  readonly json:Uint8Array<ArrayBuffer>
   constructor(value:string){
     const rows:unknown=JSON.parse(value)
     if(!list(rows)||!rows.every(skylineRow))throw Error('Invalid horizon.rc skyline')
@@ -32,7 +32,7 @@ export class SkylineCell {
 
 export class PackedHorizon {
   constructor(readonly step:number,readonly h:Int16Array<ArrayBuffer>,readonly ground:Uint8Array<ArrayBuffer>,
-    readonly skyline:Record<string,SkylineCell>,readonly crowns:Record<string,Int16Array<ArrayBuffer>>){}
+    readonly skyline:Record<string,SkylineCell>,readonly crowns:Record<string,Int16Array<ArrayBuffer>>,readonly pages?:HorizonPages){}
 }
 
 // ArrayBuffer garbage may outlive the entire load. Detach each temporary
@@ -44,7 +44,7 @@ function release(buffer:ArrayBuffer){
 
 // The checked V3 pack contains two base64 grids and two dictionaries keyed
 // by tile. Frame one dictionary entry at a time, leaving row syntax to JSON.
-export async function decodeHorizon(buffer:ArrayBuffer){
+export async function decodeHorizon(buffer:ArrayBuffer,pageScenery=false){
   const source=new Uint8Array(buffer)
   let cursor=0
   const stream=new ReadableStream<Uint8Array<ArrayBuffer>>({
@@ -167,6 +167,58 @@ export async function decodeHorizon(buffer:ArrayBuffer){
       }
     })
     if(await peek()||step<=0||!h||!ground||!skyline)invalid()
-    return new PackedHorizon(step,h,ground,skyline,crowns)
+    const pages=pageScenery&&typeof CompressionStream!=='undefined'?await pageHorizon(skyline,crowns):undefined
+    return new PackedHorizon(step,h,ground,skyline,crowns,pages)
   }finally{await reader.cancel()}
+}
+
+// Eight cells per side. The release authenticates a single file, so keep
+// independent, compressed local pages without introducing a second trust path.
+type Entry={key:string,sky:number,trees:number}
+type Page={entries:Entry[],body:Blob}
+export type HorizonPages=Map<string,Page>
+
+async function pageHorizon(skyline:PackedHorizon['skyline'],crowns:PackedHorizon['crowns']){
+  const groups=new Map<string,Entry[]>(),pages:HorizonPages=new Map()
+  for(const key of new Set([...Object.keys(skyline),...Object.keys(crowns)])){
+    const [x,z]=key.split('_').map(Number)
+    const id=Math.floor(x/8)+'_'+Math.floor(z/8)
+    const entries=groups.get(id)??[]
+    entries.push({key,sky:skyline[key]?.json.length??0,trees:crowns[key]?.byteLength??0})
+    groups.set(id,entries)
+  }
+  const queue=groups.entries()
+  async function pack(){
+    for(const [id,entries] of queue){
+      const parts:BlobPart[]=[]
+      for(const {key} of entries){
+        if(skyline[key])parts.push(skyline[key].json)
+        if(crowns[key])parts.push(crowns[key])
+      }
+      const stream=new Blob(parts).stream().pipeThrough(new CompressionStream('gzip'))
+      const body=await new Response(stream).blob()
+      pages.set(id,{entries,body})
+      for(const {key} of entries){
+        if(skyline[key])release(skyline[key].json.buffer)
+        if(crowns[key])release(crowns[key].buffer)
+        delete skyline[key]
+        delete crowns[key]
+      }
+    }
+  }
+  await Promise.all([pack(),pack()])
+  return pages
+}
+
+export async function readPage(page:Page){
+  const stream=page.body.stream().pipeThrough(new DecompressionStream('gzip'))
+  const data=await new Response(stream).arrayBuffer()
+  let offset=0
+  return page.entries.map(({key,sky,trees})=>{
+    const start=offset
+    offset+=sky+trees
+    const items=sky?new SkylineCell(decoder.decode(new Uint8Array(data,start,sky))):undefined
+    const payload=trees?new Int16Array(data.slice(start+sky,offset)):undefined
+    return {key,items,payload}
+  })
 }
