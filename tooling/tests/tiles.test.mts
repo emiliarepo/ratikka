@@ -128,7 +128,7 @@ function streamingCity(mobile:boolean){
   const ground=new Ground({cells,sea:-1,materials:['grass']},{bridges:[],platforms:[]})
   const disposed:string[]=[]
   const view:CityView=Object.assign(Object.create(CityView.prototype),{
-    ground,mobile,quality:0,generation:0,changed:0,stepCount:0,budget:{tiles:0,peak:0},
+    ground,mobile,landmarks:[],quality:0,generation:0,changed:0,stepCount:0,budget:{tiles:0,peak:0},
     active:new Map(),pending:new Map(),loaded:new Map(),failed:new Set(),
     reader:{async read(key:string){
       const [i,k]=key.split('_').map(Number)
@@ -136,7 +136,7 @@ function streamingCity(mobile:boolean){
     }},
     layers:{terrain:new Group()},buildings:{build(){return null}},
     terminus:{prepare(){}},university:{prepare(){}},
-    horizon:{update(){},pump(){},flush(){},hide(){}},
+    horizon:{async ready(){},update(){},pump(){},flush(){},hide(){}},
     terrain:{mark(){},cull(){},create(tile:Tile){
       const field=new Group()
       field.userData.dispose=()=>disposed.push(tile.key)
@@ -170,6 +170,13 @@ test('desktop keeps eight parallel reads and the full selection',async()=>{
   const {view,ground}=streamingCity(false)
   view.select(0,0,1,0)
   assert.equal(view.pending.size,8)
+  await Promise.all(view.pending.values())
+  assert.equal(view.loaded.size,8)
+  assert.equal(view.pending.size,0)
+  view.process()
+  assert.equal(ground.tiles.size,1)
+  assert.equal(view.loaded.size,7)
+  assert.equal(view.pending.size,1)
   await view.prepare({x:0,z:0,tx:1,tz:0},undefined,true)
   assert.ok(ground.tiles.size>9)
 })

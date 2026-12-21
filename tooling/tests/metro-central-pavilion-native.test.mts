@@ -124,3 +124,12 @@ test('same exact station path: K and L each join the real A west bank and origin
     }
   }finally{bank.dispose();registry.components.forEach(d=>d.dispose())}
 })
+
+test('shared doors animate once at either end and resume on the current clock',()=>{
+  const base=build().doors[0],ticks:number[]=[]
+  const door=(x:number)=>({...base,streetStart:undefined,entrance:'test'+x,threshold:{...base.threshold,point:[x,0,0] as Point},
+    update(clock:number){ticks.push(clock)}})
+  const registry=new StreetPortals([door(0),door(1000)],new Set([base.station]),new Set([base.surfaceKey]))
+  for(const [x,clock] of [[0,1],[500,2],[4000,3],[1000,90]])registry.animateNearby({x,z:0},clock)
+  assert.deepEqual(ticks,[1,2,90])
+})

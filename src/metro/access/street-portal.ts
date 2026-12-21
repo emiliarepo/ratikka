@@ -226,6 +226,7 @@ const portalCell=(x:number,z:number)=>Math.floor(x/32)+':'+Math.floor(z/32)
 export class StreetPortals {
   readonly doors:readonly StreetPortal[]
   readonly components:readonly StreetPortal[]
+  private readonly animations:{owner:StreetPortal;points:Point[]}[]
   streetConcourse?:Required<Pick<StreetGeometry,'contact'|'streetMove'|'streetSurface'|'fitTile'>>
   private readonly bins=new Map<string,StreetPortal[]>()
   constructor(doors:readonly StreetPortal[],allowed:ReadonlySet<string>,surfaceKeys:ReadonlySet<string>,
@@ -260,6 +261,17 @@ export class StreetPortals {
       throw Error('Unknown or conflicting Metro threshold access')
     this.doors=Object.freeze([...doors])
     this.components=Object.freeze([...components.values()])
+    this.animations=this.components.map(owner=>({owner,points:doors.filter(d=>d.group===owner.group).map(d=>d.threshold.point)}))
+  }
+  // Several thresholds can share a lift bank. Animate once near any
+  // entrance, using absolute time so a return has no catch-up.
+  animateNearby({x,z}:InteriorEye,clock:number){
+    for(const {owner,points} of this.animations){
+      for(const point of points)if((point[0]-x)**2+(point[2]-z)**2<800**2){
+        owner.update(clock)
+        break
+      }
+    }
   }
   updateInteriors(eye:InteriorEye,clock:number){
     for(const door of this.components)door.residency?.(eye,clock)

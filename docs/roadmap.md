@@ -2,6 +2,8 @@
 
 ## Active requests
 
+- Reduce frame drops during Mac tram and Metro drives. Check slow frames across first station approaches and outdoor transitions alongside retained memory. Keep the 3D menu and full desktop scenery.
+
 - Keep the animated 3D bridge on phones. Verify repeated cold launches, first street journeys and returns on physical Safari after a reported reload near 80%. Continue reducing peak memory while keeping desktop startup parallel.
 
 Updated 20 December 2026 against [2.0.1](../CHANGELOG.md). See [known issues](issues.md) for reproductions and [progress](progress.md) for completed work.

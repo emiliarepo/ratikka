@@ -262,6 +262,7 @@ export class CityView {
     this.terminus=createTerminus(paths.yard,quality,mobile,railwayHall,!!paths.routes?.['I-0']&&!!paths.routes['P-0'])
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
+    for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])layer.matrixAutoUpdate=false
     this.layers={terrain,buildings,landmarks,trees,bridges,objects}
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
@@ -470,7 +471,7 @@ export class CityView {
   }
   pump(){
     // A decoded tile keeps its slot until make() consumes it.
-    const limit=this.mobile?2-this.loaded.size:8
+    const limit=(this.mobile?2:8)-this.loaded.size
     while(this.pending.size<limit&&this.loadQueue.length){
       const next=this.loadQueue.shift()
       if(!next)break
@@ -581,9 +582,9 @@ export class CityView {
         this.make(tile,level)
       }
       this.renderQueue.splice(i,1)
-      if((this.mobile&&tile)||performance.now()-start>timeBudget)break
+      if((tile&&(this.mobile||timeBudget<=1.5))||performance.now()-start>timeBudget)break
     }
-    if(this.mobile)this.pump()
+    if(this.loadQueue.length)this.pump()
     if(this.changed!==previous){
       this.busy=true
       this.horizon.flush(this.mobile)
@@ -631,11 +632,16 @@ export class CityView {
     this.east?.updateStreet(p,ctx.time)
     this.eastTrack?.update(p)
     this.eastLining?.update(p)
+    let selected=false
     if(this.force||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
-      this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:(this.mobile?2:5))
+      selected=!this.force
+      this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:1.5)
       this.force=false
     }
-    if(!skipProcess)this.process()
+    // Avoid stacking a skyline rebuild, a street mesh and a reflection
+    // on the same frame at the 34 m streaming boundary.
+    if(selected)this.busy=true
+    else if(!skipProcess)this.process()
     this.tapiolaRoom?.updateStreet(p,ctx.time,this.ground.tiles)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
     this.flora.update(ctx)
