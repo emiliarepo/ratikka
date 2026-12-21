@@ -81,7 +81,7 @@ import {CityView} from './city.js'
 import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
 import {Lens,titleRear} from './lens.js'
 import {showers} from './showers.js'
-import {decodeHorizon} from './horizon.js'
+import {loadHorizon} from './horizon-stream.js'
 import {Neighbours} from './street.js'
 import {decorate} from './decoration.js'
 import {createTrack} from './track.js'
@@ -174,11 +174,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // Only count the bundles in the initial download phase.
   const totalWeight=mobileBoot?19.5:24.5
   let loadedWeight=0
-  const trackLoad=<T>(p:Promise<T>,weight:number)=>p.then(v=>{
-    loadedWeight+=weight
-    progress(.08+.16*Math.min(1,loadedWeight/totalWeight))
-    return v
-  })
+  const trackLoad=<T>(load:Promise<T>|((report:(share:number)=>void)=>Promise<T>),weight:number)=>{
+    let counted=0
+    const report=(share:number)=>{
+      loadedWeight+=weight*share-counted
+      counted=weight*share
+      progress(.08+.16*Math.min(1,loadedWeight/totalWeight))
+    }
+    return (typeof load==='function'?load(report):load).then(v=>{report(1);return v})
+  }
   let metroUnavailable=false
   const getBytes=async(name:string)=>{
     const response=await fetch(asset(name),{redirect:'error'})
@@ -225,13 +229,18 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!walkerNetwork(walkers))throw Error('Invalid walkers.rc pedestrian network')
     return walkers
   }
+  let showSkyline=()=>{}
+  const titled=new Promise<void>(resolve=>{showSkyline=resolve})
   // The title needs street life, but station construction and WebGL setup do not.
   const [cityRaw,pathsRaw,horizonRaw,timetable,network,earlyTraffic,earlyWalkers,fronts,,[piersRaw,signalsRaw,boats,originalMetro]]=await Promise.all([
     cityP,
     trackLoad(bulkLoad(()=>read('paths.rc')),4),
-    trackLoad(bulkLoad(async()=>{
-      const region=(await inventoryP)?.regional
-      return region?decodeHorizon(await region.checked('horizon.rc'),true):read('horizon.rc')
+    // Inflating off-thread keeps this out of the main heap, so it need not
+    // wait its turn on a phone.
+    trackLoad(report=>inventoryP.then(r=>{
+      const region=r?.regional
+      return region?loadHorizon({url:asset('horizon.rc').href,sha256:region.hashMap['horizon.rc']},
+        ()=>region.checked('horizon.rc'),report,titled):bulkLoad(()=>read('horizon.rc'))
     }),11),
     trackLoad(read('timetable.rc'),1),
     trackLoad(read('network.rc'),.5),
@@ -712,7 +721,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       pos=r.pose(options.s??r.stops[options.index??0].s)
     }
     if(gameMode!=='menu')await prepareStreet()
-    await city.prepare(pos,report,all)
+    // The menu opens without waiting for the far skyline to download.
+    await city.prepare(pos,report,all,gameMode==='menu'?0:undefined)
     if(gameMode!=='menu')city.halli.update({clock:options.time??game.clock})
     if(gameMode==='walk'&&!city.ground.spawn(pos.x,pos.z,options.point?51:7)){
       throw Error('Pick a pavement or a park closer to the tram line.')
@@ -992,6 +1002,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.65)
   await nextPaint()
   await prepare({mode:'menu'},v=>progress(.65+v*.27))
+  showSkyline()
   progress(.97)
   await nextPaint()
   const siiliJointPilot=!!exactManifest&&!!city.east&&localSiiliJointPreview(cityRevision,location.hostname,location.search)
