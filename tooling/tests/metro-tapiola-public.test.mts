@@ -8,7 +8,7 @@ import {TAPIOLA_GROUP,TAPIOLA_DOORS} from '../web/metro/access/native-tapiola.js
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
 import {add,sample,type Plan} from '../web/metro/access/passage.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
-import {bankWidth} from '../web/metro/tapiola/layout.js'
+import {bankWidth,islandLift} from '../web/metro/tapiola/layout.js'
 import {publicWalk} from '../web/metro/tapiola/public-walk.js'
 import {createTapiola} from '../web/metro/tapiola/index.js'
 import {eastPassage,publicLifts,publicPlan,publicProfile} from '../web/metro/tapiola/public-plan.js'
@@ -17,7 +17,7 @@ import {hShaftWorld} from '../web/metro/tapiola/h-shaft-optics.js'
 import {helmakujaDeck} from '../web/metro/tapiola/h-deck.js'
 import {isTapiolaH,upperHRoute,lowerHRoute} from '../web/metro/tapiola/h-route.js'
 import {attachTapiolaHStageOwner} from '../web/metro/tapiola/h-native-factory.js'
-import type {Point} from '../web/metro/stations/frame.js'
+import {stationFrame,type Point} from '../web/metro/stations/frame.js'
 
 test('The two through lifts at A and the east lift face down the north aisle behind the first steps',()=>{
   const {platform,hall,terminal}=publicProfile
@@ -41,9 +41,10 @@ test('The two through lifts at A and the east lift face down the north aisle beh
   }
 })
 
-test('Tapiola lift headers have one exposed face at each landing',{skip:!geometryDir},()=>{
+test('Tapiola lift headers have one exposed face and the west shaft frames meet',{skip:!geometryDir},()=>{
   const {data}=geometry([])
-  const room=createTapiola(data.stations.find(isTapiolaH)!,'light',publicProfile,true),walk=publicWalk()
+  const station=data.stations.find(isTapiolaH)!,frame=stationFrame(station)
+  const room=createTapiola(station,'light',publicProfile,true),walk=publicWalk()
   const scene=new Scene()
   scene.add(room.group,walk.group)
   scene.updateMatrixWorld(true)
@@ -57,6 +58,13 @@ test('Tapiola lift headers have one exposed face at each landing',{skip:!geometr
       assert.ok(hits.length,name+' missing header at '+[y,u,h])
       if(hits[1]&&hits[1].distance-hits[0].distance<.001)conflicts.push(name+' '+[y,u,h])
     }
+  }
+  const [left,right]=islandLift.west
+  for(let mm=-10;mm<=10;mm++){
+    const z=(left+right)/2+mm/1000
+    const eye=new Vector3(...frame.world([3,4.5,z])),end=new Vector3(...frame.world([islandLift.front,4.5,z]))
+    const ray=new Raycaster(eye,end.clone().sub(eye).normalize(),0,eye.distanceTo(end))
+    assert.ok(ray.intersectObject(room.group,true).length,'gap between west lift shafts at '+z)
   }
   walk.dispose()
   room.dispose()
