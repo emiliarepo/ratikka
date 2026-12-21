@@ -25,6 +25,8 @@ Run commands from the repository root with Node 20+, Python 3.11+ and a WebGL 2 
 
 Allow several GB for the first [city build](docs/rebuilding.md). Keep the same line profile for acquisition, compilation and route checks. Use a separate output tree for experiments. A partial build can overwrite a working city. Check test skips when a fixture is missing.
 
+For full-city checks, prefer the [City checks workflow](docs/city-checks.md) over a local run: `gh workflow run city-checks.yml --ref BRANCH`.
+
 ## Edit the source
 
 - Write strict TypeScript in `src/`, `tooling/` and `browser-tooling/`. Narrow input types and avoid explicit or implicit `any`. For example, edit `tooling/tests/releases.test.mts`, then build and run the generated test above. Leave emitted JavaScript in the build output. After `npm ci`, run `npm run ignores:sync` when adding, moving or removing TypeScript sources. Commit the updated `.gitignore`. Check with `python3 qa/check_ignores.py`. Sync stages compiler output in a temporary directory and leaves obsolete files visible for inspection.

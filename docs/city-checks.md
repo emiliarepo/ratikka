@@ -1,0 +1,27 @@
+# Full-city checks on GitHub
+
+The [City checks](../.github/workflows/city-checks.yml) workflow runs the slow checks against the public city pinned in `deploy/city.sha256`. Use it instead of loading the city on a shared Mac. Push your branch, then start it:
+
+```sh
+gh workflow run city-checks.yml --ref BRANCH                  # everything except street views
+gh workflow run city-checks.yml --ref BRANCH -f suite=client  # or regional, ui
+gh workflow run city-checks.yml --ref BRANCH -f suite=views \
+  -f stations='Finnoo Kaitaa' -f views='-9000,8,1200,-9020,6,1180'
+gh run list --workflow city-checks.yml --branch BRANCH
+gh run download RUN_ID -n street-views
+```
+
+The branch must contain the workflow, so merge `main` into older branches first. A new run on the same branch cancels the previous one, whatever its suite.
+
+| Suite | Runs | Runner |
+| --- | --- | --- |
+| `regional` | `qa.regional_selector` with `--rooms`, `--legacy` and `--ring`, one job each | Ubuntu, SwiftShader |
+| `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
+| `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit | macOS, Metal |
+| `views` | `qa.metro_outer_views` for the named `stations` and `views` | macOS, Metal |
+
+Each browser job records its WebGL renderer in the log and run summary. Ubuntu reports SwiftShader, a software renderer. macOS reports Metal on an Apple Paravirtual device. Neither gives valid frame times or matches a real GPU driver, so measure performance, flicker and depth ties on a Mac.
+
+Each client shard ends with a table of skipped tests and the fixtures their files name. The setup supplies the pinned city and the previous public release, which many Metro tests use as `RATIKKA_GEOMETRY_DIR`. The remaining skips need private archives, earlier Metro packs or `.local/sources`, so run those tests on a machine that has them.
+
+Standard runners are free for this public repository. Larger runners are always billed, so never use a `-large`, `-xlarge` or GPU label. The account can run 20 jobs at once, at most five on macOS, for up to six hours each. This workflow uses at most two macOS jobs so that a release can still build. The repository has 10 GB of cache and 500 MB of artifact storage. Only runs on `main` save the city, once per digest. Street views are kept for one day.
