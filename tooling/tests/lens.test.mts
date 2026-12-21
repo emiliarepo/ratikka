@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {PerspectiveCamera,Group,Vector3} from 'three'
 import {Lens,cameras,type CameraGame} from '../web/view/lens.js'
 import {roof} from '../web/lento/roofs.js'
-import {aisle} from '../web/interior/index.js'
+import {x54} from '../web/tram/interior.js'
 import {Session} from '../web/core/session.js'
 import {DutyTable} from '../web/core/duties.js'
 import {Route} from '../web/core/route.js'
@@ -61,11 +61,11 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
     update()
     assert.equal(eye.position.z,offset)
   }
-  g.mode='ride';g.rider=aisle();g.view='aisle'
+  g.mode='ride';g.rider=x54.aisle();g.view='aisle'
   lens.look(g,.2,0)
   update()
   assert.equal(g.rider.bearing,.2)
-  g.mode='walk';g.walker={...aisle(),y:0};g.view='walk';g.rider=null
+  g.mode='walk';g.walker={...x54.aisle(),y:0};g.view='walk';g.rider=null
   lens.next(g)
   update()
   assert.equal(g.showAvatar,true)

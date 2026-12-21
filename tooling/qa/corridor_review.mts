@@ -13,8 +13,8 @@ import {shortPlatforms} from '../web/core/compact.js'
 import {Ground,cellKey,hydrate,contains,localSurface,levelPaths,offset,type Platform} from '../web/core/spatial.js'
 import {fitBridges,section} from '../web/bridges/index.js'
 import {deck} from '../web/bridges/deck.js'
-import {portals} from '../web/interior/index.js'
-import {portals as valmet} from '../web/valmet/interior.js'
+import {x54} from '../web/tram/interior.js'
+import {valmet} from '../web/valmet/interior.js'
 
 type Point={x:number;y:number;z:number}
 function walk(ground:Pick<Ground,'move'|'surface'>,points:Point[],hz:number,exit=false){
@@ -49,7 +49,7 @@ function approaches(ground:Ground,platform:Platform,landings:Point[]){
 }
 
 function boarding(route:Route,stop:Stop,ground:Ground,platforms:Platform[],berth:Stop){
-  const doors=(shortPlatforms(route.line)?valmet:portals)(route,{s:stop.s,doorSide:stop.side})
+  const doors=(shortPlatforms(route.line)?valmet:x54).portals(route,{s:stop.s,doorSide:stop.side})
   const landings:Point[]=[],missed:number[]=[],sources=new Set<string>()
   for(const [index,d] of doors.entries()){
     const hit=[1.73,2.1,2.5,2.9].some(out=>{
