@@ -49,6 +49,24 @@ Myllypuro A follows the three escalator ways 35744549, 1362787409 and 1362787410
 
 The local registry test checks both threshold directions, a supported street start and wrong-floor rejection for each entrance. It does not certify street continuation beyond the fitted decks. The operator's closure still excludes Myllypuro B.
 
+## Street decks and hall finishes
+
+The packed ground beside covered track sits near rail level and omits several bridges. The client draws the missing paving until the city bake carries it. [approach.ts](../src/metro/access/approach.ts) holds the shared slabs, bridges, rails and walking levels. The station plan lists each deck in station metres.
+
+| Station | Decks | Mapped ways |
+| --- | --- | --- |
+| Myllypuro | Myllyaukio around A, with ramps to the packed square | 459154085 |
+| Kontula | Ostaribulevardi at A, mall passage at B, canopied bridge at C, cycle bridge at D | 177445829, 35361682, canopy 1254942149, 694262751, 35361658 |
+| Mellunmäki | Paving below the viaduct at A and between B and the square | 315422949, 471897350 |
+
+The plan used the HSL maps dated 11 August 2025 (Myllypuro, file 06102025), 3 October 2025 (Kontula) and 15 June 2026 (Mellunmäki), read on 21 December 2026. Hall linings follow the Commons photographs linked above. Ceiling grids, lamp spacing, notice cases and the exact panel joints are approximate. Kontula hides station building 8041406 because the packed model gives it apartment windows and lets it cross the platforms. The mall interior beyond B, the shops in the Mellunmäki pavilion and the closed Myllypuro B remain unmodelled.
+
+```sh
+PYTHONPATH=.:qa .venv/bin/python -m qa.metro_east_approaches STAGE
+```
+
+This walks 26 routes between packed ground and the doors of all six eastern surface stations, both ways at 15 and 60 Hz.
+
 ## Optional local terrain
 
 Run from the repository root with the geometry20 city and pinned sources available.

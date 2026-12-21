@@ -59,6 +59,18 @@ The command-line supplement adds `surroundings` to the branch data. The parent c
 
 The surrounding OSM ways retain their IDs. The local renderer approximates building heights from levels and uses a two-storey fallback. It draws nearby roads as strips and omits the station cores to avoid placing roads through the halls. Street widths, building finishes, bridge decks and connections beyond the aprons still need the full city fit. These local meshes are separate from the public city.
 
+## Street decks and hall finishes
+
+[approaches.ts](../src/metro/vuosaari/approaches.ts) lists the paving, bridges and open canopies around each hall. Widths, piers and railings are approximate. The [Mellunmäki notes](metro-mellunmaki.md#street-decks-and-hall-finishes) explain the shared parts and the walking check.
+
+| Station | Mapped ways |
+| --- | --- |
+| Puotila | squares at A and B, canopies 239050576 and 485832229 |
+| Rastila | footbridges 23278958 and 34843852, paths 23278963 and 34843851, Matkailijansilta 34843863, canopy 621758868 |
+| Vuosaari | Ulappasilta 110982526 and 23278248, footway 110449396, steps 95032070, canopy 95094232 |
+
+Rastila's west hall floor is at 13.1 m, not the 14.2 m estimated by the supplement. The surveyed streets around it lie between 12.4 and 13.4 m, and photographs show level doors. The hall floor has no published survey. Collision for the packed canopy at Puotila B still blocks walking under it. Bridge abutments, Rastila's bicycle parking and Vuosaari's kiosk remain unmodelled.
+
 ## Thresholds and local verification
 
 The approach slabs follow the first stretches of these OSM ways. Their rectangular widths, support positions and paving remain approximate.
@@ -75,4 +87,4 @@ The local tests exercise cab power with the doors open, departure after closing,
 
 The second WebGL pass checked the view from each hall toward the stairs and back toward each exit. It exposed an open end wall and a tunnel cap flush with the Puotila floor. The rear glazing, concrete walls and recessed cap now close those gaps. The Rastila rock cut follows the north side shown by HSL.
 
-Remaining visual work includes upper hall furnishings, connections from the raised decks into adjacent streets, the bridge surroundings and cut faces near the portals. The local scene omits street traffic. It cannot verify the shared city terrain, through trains or the selector. No public activation or city build was part of this check.
+Remaining visual work includes the bridge surroundings and cut faces near the portals. The local scene omits street traffic. It cannot verify the shared city terrain, through trains or the selector. No public activation or city build was part of this check.

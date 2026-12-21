@@ -1,4 +1,5 @@
 import {stationFrame,type Point,type Station} from '../stations/frame.js'
+import {surroundings} from './approaches.js'
 import {verticalLift} from '../access/vertical-lift.js'
 
 interface End {
@@ -10,6 +11,11 @@ interface End {
   side?:string
   stairsOnly?:true
   twin?:true
+  // Ticket hall level above the island, where the supplement's estimate
+  // stands clear of the surveyed streets.
+  floor?:number
+  // Roof carried past the main door.
+  porch?:number
 }
 
 // Metres along the outward axis and to either side, fitted to OSM footways.
@@ -34,16 +40,16 @@ const transfers=new Map([
 // X runs east along the island. Each pair is west then east.
 const plans=new Map<string,[End,End]>([
   ['1000115',[
-    {top:-24,end:-31.1,north:-7,south:7,exit:'B'},
+    {top:-24,end:-31.1,north:-7,south:7,exit:'B',porch:4.5},
     {top:157,end:173,north:-6,south:10.1,exit:'',side:'A'},
   ]],
   ['1000116',[
-    {top:-9,end:-30.3,north:-7,south:3.9,exit:'B',side:'A'},
+    {top:-9,end:-30.3,north:-7,south:3.9,exit:'B',side:'A',floor:5},
     {top:144,end:162.6,north:-6,south:6,exit:'C',stairsOnly:true},
   ]],
   ['1000117',[
-    {top:35,end:16.6,north:-6,south:6,exit:'C'},
-    {top:162,end:180,north:-11.6,south:6,exit:'A',side:'B',twin:true},
+    {top:35,end:16.6,north:-6,south:6,exit:'C',porch:16},
+    {top:162,end:180,north:-11.6,south:6,exit:'A',side:'B',twin:true,porch:7},
   ]],
 ])
 
@@ -68,7 +74,7 @@ export function layout(station:Station){
       const [x,,z]=local([e.x,e.y,e.z])
       const side=e.label===spec.side
       const bus=transfers.get(station.id+'/'+e.label)
-      return {...e,x,z,side,bus,out:side?Math.sign(z):sign,apron:approaches.get(e.id)}
+      return {...e,y:spec.floor===undefined?e.y:base+spec.floor,x,z,side,bus,out:side?Math.sign(z):sign,apron:approaches.get(e.id)}
     })
     const rise=entries[0].y-base,run=rise*1.95
     const toe=spec.top-sign*run
@@ -89,6 +95,8 @@ export function layout(station:Station){
     if(ends.some(e=>(x-e.toe)*e.sign>-4))continue
     if(j%3===0||j%6===1)furniture.push({x,seat:j%6===1})
   }
-  return {station,world,length,half,local,base,ends,dx,dz,span,furniture}
+  const [west,east]=ends
+  return {station,world,length,half,local,base,ends,dx,dz,span,furniture,
+    approach:surroundings(station.id,west.rise,east.rise)}
 }
 export type Layout=ReturnType<typeof layout>

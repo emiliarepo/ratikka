@@ -1,5 +1,6 @@
 import {Group} from 'three'
 import {branchClearance} from './mellunmaki/clearance.js'
+import {approachCuts,approachFloor} from './access/approach.js'
 import {footprint} from './access/footprint.js'
 import {stationInterior,type StreetPortal} from './access/street-portal.js'
 import type {Point} from './stations/frame.js'
@@ -32,21 +33,25 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
   const doors:StreetPortal[]=[]
   for(const [i,r] of rooms.entries()){
     if(branch.surroundings){group.add(r.group);continue}
-    const {station,world,local,base,ends,length}=layouts[i],walk=mapped.get(station.id)!
+    const {station,world,local,base,ends,length,approach}=layouts[i],walk=mapped.get(station.id)!
     const entries=ends.flatMap(e=>e.entries)
     const corner=(u:number,v:number):[number,number]=>{
       const [x,,z]=world([u,0,v])
       return [x,z]
     }
-    const terrainCut=footprint([[corner(0,-10),corner(length,-10),corner(length,10),corner(0,10)]],
-      base-1.6,base+4.4).terrain
+    const cuts=approachCuts(approach,world)
+    cuts.push(footprint([[corner(0,-10),corner(length,-10),corner(length,10),corner(0,10)]],
+      base-1.6,base+4.4).terrain)
+    const terrainCut=(x?:number,z?:number,size?:number)=>cuts.map(c=>c(x,z,size)).join('')
     function streetMove(from:Point,x:number,z:number){
-      const [u,,v]=local([x,from[1],z])
+      const [u,h,v]=local([x,from[1],z])
       for(const d of entries){
         const along=(d.side?v-d.z:u-d.x)*d.out,across=d.side?u-d.x:v-d.z
         const [depth,left,right]=d.apron??[7,-1.45,1.45]
         if(Math.abs(from[1]-d.y)<.2&&along>=0&&along<=depth&&across>=left&&across<=right)return d.y
       }
+      const level=approachFloor(approach,u,h,v)
+      if(level!==undefined)return base+level
     }
     function streetSurface(x:number,z:number,y:number){
       const level=streetMove([x,y,z],x,z)
@@ -58,7 +63,7 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
       const streetStart=world([d.x+(d.side?0:d.out*2.7),d.y-base,d.z+(d.side?d.out*(d.y<base?5.3:2.7):0)])
       const outward=Math.atan2(streetStart[0]-point[0],point[2]-streetStart[2])
       doors.push({station:station.id,label:d.label,entrance:d.id,surfaceKey:'15-0',roomName:station.fi,group:r.group,residency:r.residency,
-        threshold:{point,outward,halfWidth:1.45},streetStart,streetStartBearing:outward+Math.PI,
+        threshold:{point,outward,halfWidth:1.45},streetReach:62,streetStart,streetStartBearing:outward+Math.PI,
         ...walk,streetMove,streetSurface,terrainCut,update:r.update,dispose:r.dispose})
     }
   }
