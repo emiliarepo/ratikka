@@ -1,4 +1,5 @@
-import {CanvasTexture,Group,Plane,SRGBColorSpace,Vector3} from 'three'
+import {batchArtwork} from '../stations/finishes.js'
+import {ClampToEdgeWrapping,Group,Plane,Vector3} from 'three'
 import {escalatorHeight,escalatorSpeed,createEscalator} from '../escalator/index.js'
 import {kompassRoof,retailEdge,retailLintel} from './kompass-atrium.js'
 import {createKompassFinish,kompassPanels,kompassFronts,kompassShopEdge} from './kompass-finish.js'
@@ -314,11 +315,7 @@ function cityPanel(c:CanvasRenderingContext2D){
   c.restore()
 }
 
-function centralSigns(group:Group,geometry:Batch,through:boolean){
-  if(typeof document==='undefined')return
-  const label=document.createElement('canvas')
-  label.width=2048;label.height=1280
-  const c=label.getContext('2d')!
+function paintCentralSigns(c:CanvasRenderingContext2D,through:boolean){
   directions(c)
   c.fillStyle='#d92320'
   c.fillRect(0,284,2048,111)
@@ -354,9 +351,12 @@ function centralSigns(group:Group,geometry:Batch,through:boolean){
       signSymbol(c,'↑',1602+i*78,1083,68)
     }
   }
-  const map=new CanvasTexture(label)
-  map.colorSpace=SRGBColorSpace
-  map.anisotropy=4
+}
+
+function centralSigns(group:Group,geometry:Batch,through:boolean){
+  if(typeof document==='undefined')return
+  const map=batchArtwork(2048,1280,c=>paintCentralSigns(c,through))
+  map.wrapS=map.wrapT=ClampToEdgeWrapping
   const signs=new Batch(centralBankWorld,map)
   function face(x:number,y:number,width:number,h:number,top:number,bottom:number){
     const d=width/2

@@ -538,7 +538,8 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
   const maskW=(x1-x)/SIZE,maskH=(z1-z)/SIZE
   const maskData=new Uint8Array(maskW*maskH)
   const mask=arrayTexture(maskData,maskW,maskH)
-  const data={x,z,h:bytes(horizon.h,Int16Array),ground:bytes(horizon.ground),dim:nx+1,height:nz+1,factor:1}
+  const heights=bytes(horizon.h,Int16Array)
+  const data={x,z,ground:bytes(horizon.ground),dim:nx+1,height:nz+1,factor:1}
   // A single continuous mesh defeats frustum culling for the 8 km extent.
   // Partition it on identical grid corners, excluding entirely submerged slabs.
   const distant=new T.Group()
@@ -560,7 +561,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     const h=new Int16Array((dx+1)*(dz+1))
     for(let b=0;b<=dz;b++){
       const i=col+(row+b)*(nx+1)
-      h.set(data.h.subarray(i,i+dx+1),b*(dx+1))
+      h.set(heights.subarray(i,i+dx+1),b*(dx+1))
     }
     if(!h.some(t=>t>=18))continue
     const sample={x:x+col*step,z:z+row*step,h}
@@ -627,9 +628,9 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     // Stream the 1 m grid in 96 m patches on desktop. Mobile also
     // splits the 2 m grid to defer uploads. Omit the device flag for a
     // whole tile in shader warmup and offline geometry checks.
-    const step=[1,2,4][level]
+    const nearStep=[1,2,4][level]
     const parts=1
-    const span=SIZE/step/parts
+    const span=SIZE/nearStep/parts
     const i=tile.x/SIZE,k=tile.z/SIZE
     // Keep interior shorelines at the surveyed edge. Outside the survey
     // spread the height difference over a short strip rather than a cliff.
@@ -640,7 +641,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     const boundary=[reach(tile.z===z,i,k-1),reach(tile.x+SIZE===x1,i+1,k),
       reach(tile.z+SIZE===z1,i,k+1),reach(tile.x===x,i-1,k)]
     function patch(col:number,row:number){
-      const mesh=new T.Mesh(geometry(tile,step,span,span,false,col,row,boundary,horizon.step),material)
+      const mesh=new T.Mesh(geometry(tile,nearStep,span,span,false,col,row,boundary,step),material)
       mesh.receiveShadow=true
       return mesh
     }

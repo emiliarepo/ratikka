@@ -1,6 +1,6 @@
 import {Float32BufferAttribute,Mesh,type Group} from 'three'
 import type {concourseSigns} from '../access/concourse-signs.js'
-import {paint,signPanels} from '../stations/finishes.js'
+import {batchArtwork,signPanels} from '../stations/finishes.js'
 import {clockHands} from './kurvi-bank.js'
 import {hakaniemiNorthCrossHall as crossHall,hakaniemiNorthHall as hall,northWindow,type hakaniemiNorthFlightFit} from './hakaniemi-north-fit.js'
 import {hakaniemiWindows,kioskSign} from './hakaniemi-market-finish.js'
@@ -15,7 +15,7 @@ type Paint=(g:CanvasRenderingContext2D)=>void
 
 function texture(draw:Paint){
   if(typeof document==='undefined')return
-  const t=paint(512,512,draw)
+  const t=batchArtwork(512,512,draw)
   t.anisotropy=8
   return t
 }

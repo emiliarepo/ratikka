@@ -1,6 +1,6 @@
 import {clockHands} from '../east/kurvi-bank.js'
 import {westPanels} from './panels.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork} from '../stations/finishes.js'
 import {fitText,signSymbol} from '../stations/wayfinding.js'
 import {gateHalf,grille} from './lauttasaari-platform.js'
 import {gyldenGround as aSurface,gyldenHall as intermediate,gyldenAxes,gyldenOut,gyldenVertical,gyldenInclines,otavantieSecond} from './lauttasaari-lifts.js'
@@ -270,7 +270,7 @@ const stone=0xbcbab6,black=0x22252b
 
 function iceGlass(){
   if(typeof document==='undefined')return
-  return paint(2048,384,c=>{
+  return batchArtwork(2048,384,c=>{
     c.fillStyle='#267b93';c.fillRect(0,0,2048,384)
     const layers=['#2d8fa2','#3b9eb1','#58b6c3','#7dc0c8','#9bcdd3','#c1dcda','#d8e6df','#e8f4ec']
     for(const [j,color] of layers.entries()){
@@ -325,7 +325,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
   const island=stationFrame(station)
   const joinA=island.world([.96,0,0]),joinB=island.world([island.length-.96,0,0]);joinA[1]=joinB[1]=deck
   function approach(which:'A'|'B'){
-    const glazing=complete&&typeof document!=='undefined'?paint(256,256,c=>{
+    const glazing=complete&&typeof document!=='undefined'?batchArtwork(256,256,c=>{
       const g=c.createLinearGradient(0,0,256,26)
       const stops=['#b0d5e0','#6894a8','#8ca8b5','#446573','#46576a','#afc6c6','#a8b7b9','#30495d','#657e8a','#c1eff6']
       stops.forEach((v,i)=>g.addColorStop(i/(stops.length-1),v))
@@ -358,7 +358,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       [(x*.98+z*.2)/2.54,(z*.98-x*.2)/1.27]:[(x*.986-z*.169)/2.36,(z*.986+x*.169)/1.18])
     const skin=complete&&typeof document!=='undefined'?westPanels(p=>p,station,which,quality==='high',true):undefined
     const frost=complete?iceGlass():undefined,grid=complete?grille():undefined
-    const studs=complete&&typeof document!=='undefined'?paint(128,128,c=>{
+    const studs=complete&&typeof document!=='undefined'?batchArtwork(128,128,c=>{
       c.fillStyle='#242732';c.fillRect(0,0,128,128)
       for(let x=16;x<128;x+=32)for(let y=16;y<128;y+=32){
         c.fillStyle='#c9c4af';c.beginPath();c.arc(x,y,5.6,0,Math.PI*2);c.fill()
@@ -366,7 +366,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       }
     }):undefined
     const tactile=new Batch(p=>p,studs)
-    const shadow=complete&&typeof document!=='undefined'?paint(128,128,c=>{
+    const shadow=complete&&typeof document!=='undefined'?batchArtwork(128,128,c=>{
       const gradient=c.createRadialGradient(64,64,6,64,64,63)
       gradient.addColorStop(0,'#1d1824')
       gradient.addColorStop(.33,'#17142372')
@@ -388,7 +388,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       tactile.quad(p(a,-.157),p(b,-.157),p(b,.157),p(a,.157),0xffffff,undefined,Math.hypot(...diff(b,a))/.314,1)
       for(const s of [-1,1])detail.quad(p(a,s*.157),p(b,s*.157),p(b,s*.17),p(a,s*.17),0xd6d0b4)
     }
-    const ceilingMap=complete&&typeof document!=='undefined'?paint(512,512,c=>{
+    const ceilingMap=complete&&typeof document!=='undefined'?batchArtwork(512,512,c=>{
       c.fillStyle='#353640';c.fillRect(0,0,512,512)
       for(let j=0;j<4;j++)for(let i=0;i<2;i++){
         c.fillStyle=(j+i)%2?'#38383d':'#323337'
@@ -403,7 +403,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
       }
     }):undefined
     const suspended=new Batch(p=>p,ceilingMap,undefined,([x,,z])=>[(x*.94-z*.34)/2.62,(x*.34+z*.94)/2.62])
-    const notice=complete&&typeof document!=='undefined'?paint(700,384,c=>{
+    const notice=complete&&typeof document!=='undefined'?batchArtwork(700,384,c=>{
       c.fillStyle='#114979';c.fillRect(0,0,700,192)
       c.fillStyle='#e7f2ff';c.textBaseline='middle'
       for(const [j,label] of ['Laiturialue','Plattformsområde','Platform area'].entries()){

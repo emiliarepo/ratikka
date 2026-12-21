@@ -1,4 +1,5 @@
-import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
+import {boardMaterial} from './platform-boards.js'
+import {Mesh,PlaneGeometry,type Group} from 'three'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../metro/escalator/index.js'
 import {orientedLift} from '../metro/access/lift-car.js'
 import {xyz,type Batch,type Point} from '../view/mesh.js'
@@ -50,22 +51,18 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     walks.push(accessDeck({id,points:[a,b],width,steps,covered:false},m))
   }
   function board(p:{x:number,y:number,z:number,tx:number,tz:number},label:string){
-    const canvas=document.createElement('canvas')
-    canvas.width=1024
-    canvas.height=192
-    const c=canvas.getContext('2d')!
-    c.fillStyle='#132758'
-    c.fillRect(0,0,1024,192)
-    c.fillStyle='white'
-    c.textAlign='center'
-    c.font='bold 92px Arial'
-    c.fillText(label,512,130,955)
-    const map=new CanvasTexture(canvas)
-    map.colorSpace=SRGBColorSpace
-    const face=new Mesh(new PlaneGeometry(3.24,.61),new MeshBasicMaterial({map}))
+    const material=boardMaterial(1024,192,c=>{
+      c.fillStyle='#132758'
+      c.fillRect(0,0,1024,192)
+      c.fillStyle='white'
+      c.textAlign='center'
+      c.font='bold 92px Arial'
+      c.fillText(label,512,130,955)
+    })
+    const face=new Mesh(new PlaneGeometry(3.24,.61),material)
     face.rotation.y=Math.atan2(p.tx,p.tz)
     face.position.set(p.x,p.y,p.z)
-    face.userData.dispose=()=>{map.dispose();face.geometry.dispose();face.material.dispose()}
+    face.userData.dispose=()=>{material.map?.dispose();face.geometry.dispose();face.material.dispose()}
     root.add(face)
     m.axis(p,0,0,-.055,3.3,.67,.092,steel)
   }

@@ -301,34 +301,51 @@ function spawn(data:TrafficData,routes:Routes,trams:readonly Tram[],clearance:Cl
 function railIndex(routes:Routes){
   interface Track extends Box {s:number;body:Box}
   interface Line {key:string;tracks:Track[]}
-  const grid:Grid<Line>=new Map()
+  // Store each survey point once. Expand the 5 × 5 neighbourhood only for
+  // queried road cells, in the same route and chainage order as the survey.
+  interface Sample {routeKey:string;i:number;order:number;track?:Track}
+  const samples:Grid<Sample>=new Map()
+  let order=0
   const key=(x:number,z:number)=>Math.floor(x/12)+65536*Math.floor(z/12)
   for(const [routeKey,route] of Object.entries(routes||{})){
-    const line=route.points||[],pitch=route.step??route.length/(line.length-1)
-    // Sweep the same centre/tangent envelope used by tramBox. On a
-    // curve the nose and tail reach beyond a narrow strip along the rail.
+    const line=route.points||[]
     let previous:XYZ|undefined
     for(let i=1;i<line.length-1;i++){
-      const [x,y,z]=line[i]
-      // A straight box sampled every 2–3 m misses the articulated nose and
-      // tail on sub-30 m bends. Keep every survey point and another 47 cm
-      // of swing clearance there so waiting traffic stops outside the turn.
+      const [x,,z]=line[i]
       const bend=Math.abs(route.curves?.[i]??0)>.034
       if(!bend&&previous&&(x-previous[0])**2+(z-previous[2])**2<4)continue
       previous=line[i]
-      const a=line[Math.max(0,i-2)],b=line[Math.min(line.length-1,i+2)]
-      const dx=b[0]-a[0],dz=b[2]-a[2],d=Math.hypot(dx,dz)
-      if(!d)continue
-      const body={x,y,z,tx:dx/d,tz:dz/d,h:17.25,w:1.35}
-      const box={...body,s:i*pitch,body,h:18.5,w:bend?2.45:1.98}
-      for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
-        const id=key(x,z)+j+k*65536
-        const rows=grid.get(id)
-        const last=rows?.[rows.length-1]
-        if(last?.key===routeKey)last.tracks.push(box)
-        else add(grid,id,{key:routeKey,tracks:[box]})
-      }
+      add(samples,key(x,z),{routeKey,i,order:order++})
     }
+  }
+  const grid:Grid<Line>=new Map()
+  function nearbyLines(id:number){
+    const cached=grid.get(id)
+    if(cached)return cached.length?cached:undefined
+    const points:Sample[]=[]
+    for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
+      const row=samples.get(id+j+k*65536)
+      if(row)for(const sample of row)points.push(sample)
+    }
+    const lines:Line[]=[]
+    for(const sample of points.sort((a,b)=>a.order-b.order)){
+      const {routeKey,i}=sample
+      if(!sample.track){
+        const route=routes[routeKey],line=route.points
+        const [x,y,z]=line[i],a=line[Math.max(0,i-2)],b=line[Math.min(line.length-1,i+2)]
+        const dx=b[0]-a[0],dz=b[2]-a[2],d=Math.hypot(dx,dz)
+        if(!d)continue
+        const pitch=route.step??route.length/(line.length-1)
+        const body={x,y,z,tx:dx/d,tz:dz/d,h:17.25,w:1.35}
+        // Allow 47 cm of additional swing on tight bends.
+        sample.track={...body,s:i*pitch,body,h:18.5,w:Math.abs(route.curves?.[i]??0)>.034?2.45:1.98}
+      }
+      const last=lines[lines.length-1]
+      if(last?.key===routeKey)last.tracks.push(sample.track)
+      else lines.push({key:routeKey,tracks:[sample.track]})
+    }
+    grid.set(id,lines)
+    return lines.length?lines:undefined
   }
   // Stop-line forecasts revisit the same short stretches of street.
   // Subdivide the 12 m cells lazily. Include the furthest bus corner
@@ -339,7 +356,7 @@ function railIndex(routes:Routes){
     const i=Math.floor(p.x/4),j=Math.floor(p.z/4),id=i+65536*j
     let nearby=cells.get(id)
     if(!nearby){
-      const lines=grid.get(key(p.x,p.z))
+      const lines=nearbyLines(key(p.x,p.z))
       if(!lines)return
       nearby=[]
       for(const {tracks} of lines)for(const q of tracks){
@@ -365,7 +382,7 @@ function railIndex(routes:Routes){
   // A parallel lane beside a rail junction does not inherit permission
   // to obstruct a second alignment. Ignore parallel tracks and other decks.
   function junction(p:RoadSample){
-    const lines=grid.get(key(p.x,p.z))
+    const lines=nearbyLines(key(p.x,p.z))
     if(!lines)return false
     let along=false,across=false
     for(const {tracks} of lines)for(const q of tracks){
@@ -383,7 +400,7 @@ function railIndex(routes:Routes){
     if(!timed(other)||other.speed)return false
     const between=(s:number)=>dir*(s-t.s)>0&&dir*(until-s)>0
     if(t.key===other.key)return between(other.s)
-    const line=grid.get(key(other.x,other.z))?.find(row=>row.key===t.key)
+    const line=nearbyLines(key(other.x,other.z))?.find(row=>row.key===t.key)
     return line?.tracks.some(q=>between(q.s)&&q.tx*other.tx+q.tz*other.tz>.98&&
       (q.x-other.x)**2+(q.z-other.z)**2<4&&Math.abs(q.y-other.y)<1)
   }
@@ -393,7 +410,7 @@ function railIndex(routes:Routes){
     const {path,exit,actor:{p:actor,gate}}=a
     const far=path[16]??sample(a.actor,16)
     const end=exit||Math.min(3,path.length-1)
-    const lines=grid.get(key(actor.x,actor.z))
+    const lines=nearbyLines(key(actor.x,actor.z))
     if(!lines)return
     for(const t of trams){
       if(!timed(t)||t.parked)continue
