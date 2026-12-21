@@ -70,8 +70,9 @@ export function isSafeWildlifeSpot(ground: Habitat, x: number, z: number, margin
 }
 
 function wet(ground: Habitat, p: Surface) {
-  return p.kind === 'water' && !p.missing && !p.object && p.id !== 255 &&
-    (!ground.tiles || ground.tiles.has(p.tile)) && p.y < (ground.meta?.sea ?? .2) + .048
+  return p.kind === 'water' && !p.missing && !p.object &&
+    (!ground.tiles || ground.tiles.has(p.tile)) &&
+    (p.id === 255 || p.y < (ground.meta?.sea ?? .2) + .048)
 }
 
 export function waterSpot(ground: Habitat, x: number, z: number, margin: number) {
@@ -163,7 +164,9 @@ export function sampleTileHabitats(ground: Habitat, tx: number, tz: number, seas
         if (!mate) break
         continue
       }
-      const y = swimming ? ground.meta?.sea ?? .2 : ground.surface(px, pz).y
+      // Ponds keep their own level. The open sea is drawn at one plane above its bed.
+      const foot = ground.surface(px, pz)
+      const y = swimming ? Math.max(ground.meta?.sea ?? .2, foot.y) : foot.y
       animals.push({species:sp, x:px, y, z:pz, yaw:yaw + random(id + 7) - .5,
         scale:.93 + .14 * random(id + 9), seed:id, swimming})
       if (swimming) waterfowl++

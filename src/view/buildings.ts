@@ -179,6 +179,37 @@ const head=vary+openingShader+`
   float hash(vec2 p){return texelFetch(grains,ivec2(mod(floor(p),256.)),0).r;}
   float noise(vec2 p){return texture2D(grains,p/256.).x;}
   float line(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,d);}
+  // Render, stone and brick as weather leaves them. P is metres along and up
+  // the wall. Octaves are turned against each other to hide the noise grid,
+  // and each one fades into its own average before it reaches a pixel.
+  vec3 weathered(vec3 wall,vec2 p,vec3 n,float seed,float dist,float fromTop,float rise,bool smoothWall){
+    const mat2 turn=mat2(.8,.6,-.6,.8);
+    vec2 q=turn*p+seed*3.7;
+    float amount=smoothWall?.55:1.;
+    float broad=noise(q*.31)*.55+noise(turn*q*.83+9.)*.45-.5;
+    float patchy=noise(turn*p*2.3+seed*41.)*.6+noise(q*5.1)*.4-.5;
+    wall*=1.+amount*(.30*broad+.13*patchy);
+    // Old repairs dried a slightly different colour.
+    float repair=smoothstep(.70,.76,noise(q*.21+31.)*.8+noise(q*1.9)*.2);
+    wall=mix(wall,wall*vec3(1.07,1.055,1.02),repair*amount);
+    // Rain draws soot down from the eaves in long narrow runs.
+    float runs=smoothstep(.50,.86,noise(vec2(p.x*3.3+seed*11.,p.y*.11))*.62+noise(vec2(p.x*9.1,p.y*.23+seed))*.38);
+    float reach=exp(-max(0.,fromTop)*.42)*.8+.2;
+    wall*=1.-amount*.34*runs*reach*vec3(.92,1.,1.12);
+    // Splash and road dust at the foot of the wall.
+    float splash=(1.-smoothstep(.0,.62+.5*patchy,rise))*(.55+.45*noise(q*3.7));
+    wall=mix(wall,wall*vec3(.70,.66,.60),splash*.62);
+    float close=1.-smoothstep(14.,52.,dist);
+    if(close>0.){
+      // Trowelled relief, lit from the side the sun is on.
+      vec2 side=vec2(dot(sunDir.xz,vec2(-n.z,n.x)),sunDir.y);
+      side*=.42/max(.3,length(side));
+      float relief=noise(p*31.-side)-noise(p*31.+side)+.7*(noise(q*13.-side)-noise(q*13.+side));
+      float grit=noise(q*67.)-.5;
+      wall*=1.+close*amount*(relief*.16*(.35+.65*sunBright)+grit*.10);
+    }
+    return wall;
+  }
   vec3 windows(vec3 wall,out vec3 glow){
     float style=vType.x,seed=vType.y;
     bool ground=vField.y<1.;
@@ -218,6 +249,8 @@ const head=vary+openingShader+`
     wall*=mix(high>0.?.42:.46,1.,smoothstep(-.05,high>0.?.42:.36,wp.y));
     wall*=1.-.11*smoothstep(.24,.0,headRoom);
     wall*=wallGrain.x+wallGrain.y*noise(vSurface.xz*.19+vSurface.y*.11);
+    vec2 metres=vec2(dot(vSurface.xz,vec2(-n.z,n.x)),vSurface.y);
+    if(high>0.&&style!=11.)wall=weathered(wall,metres,n,seed,dist,headRoom*3.2,wp.y*3.2,brick||wood||newbuild);
     // Continuous folded sheet on parking garages. Window bays
     // otherwise restart on each small facet of the surveyed cylinder.
     if(vType.z<-.5){
@@ -308,6 +341,13 @@ const head=vary+openingShader+`
       if(plainPane)shop=false;
       if(bay.y>sill+.005||plainPane)balcony=false;
       halfW=bay.x;sill=bay.y;lintel=bay.z;rhythm=bay.w;
+    }
+    // Water leaves the ends of each sill and streaks the render below.
+    if(high>0.&&!ground&&!balcony&&uv.y<sill){
+      float ends=line(abs(x-halfW-.012),.022+.02*noise(metres*vec2(7.,.9)),dd.x+.012);
+      float below=(sill-uv.y)*3.2;
+      float dirt=noise(vec2(metres.x*13.,metres.y*.35)+seed);
+      wall*=1.-(1.-fade)*(.26*ends+.13*step(x,halfW)*dirt)*exp(-below*2.1)*(tower?.5:1.);
     }
     bool arched=(civic||historic)&&(ground||jugend&&headRoom<1.01);
     if(arched){

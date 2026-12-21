@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>RATIKKA</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ffb65c"/><stop offset=".75" stop-color="#ff8a4c"/></linearGradient>
+    <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff3c9"/><stop offset="1" stop-color="#ffdc73"/></linearGradient>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="232"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)" fill="#062029">
+    <path fill="url(#sky)" d="M0 0H1024V1024H0Z"/>
+    <circle cx="530" cy="560" r="330" fill="url(#sun)"/>
+    <path id="wire" d="M0 181H1024V211H0Z"/>
+    <path d="M192 212H836Q860 212 860 236V280Q860 304 836 304H562L784 478Q830 514 778 546L452 738H1024V1024H0V738H190L640 512 379 304H192Q168 304 168 280V236Q168 212 192 212Z"/>
+  </g>
+</svg>

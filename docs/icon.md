@@ -1,22 +1,23 @@
 # RATIKKA icon
 
-The three-quarter view puts the pearl cab against a Baltic evening sky. The amber roof stripe, sun and rail carry the colour across the image. No text or route number ties it to a particular service. The bridge and reflected skyline are poster details, not a literal view from one point on the network.
+The icon is the pantograph from the wordmark, raised to the wire over a tram roof, in front of a low Baltic sun. It carries no text or route number. The owner chose this direction on 22 December 2026.
 
-The cab in `native/desktop/Icon.swift` is drawn in three-quarter perspective. The roof falls slightly to the right while the skirt rises, and the far lamp cluster is smaller. Keep the windshield pillars upright and align the lamp band with the side windows at the near corner. At 32 physical pixels and below the cables and skyline disappear, the side windows merge and the running lights grow. The separate `web/identity/tram.svg` uses more of the square so it stays legible in a browser tab.
+| File | Used for |
+| --- | --- |
+| [web/identity/icon.svg](../web/identity/icon.svg) | Browser tab, and the source of every raster size |
+| [web/identity/apple-touch-icon.png](../web/identity/apple-touch-icon.png) | Phone home screen, square because the phone rounds it |
+| [native/desktop/RATIKKA.icon](../native/desktop/RATIKKA.icon/icon.json) | Mac app, in Icon Composer’s layered format |
+| `native/desktop/icon.ico`, `icon.png` | Windows executable, and Windows and Linux windows |
 
-## Reproduce the proof on macOS
+macOS 26 and newer draw the Mac icon as Liquid Glass. Its dark style is a night scene with a cream pantograph and an amber sun. The clear and tinted styles use a white pantograph, because the dark one disappears there. Older systems get a flat version from the same file.
 
-From the repository root, use a fresh scratch directory.
+## Change it
+
+Keep the pantograph the same shape as in `web/identity/ratikka.svg`. Edit the SVG and the matching layers in `RATIKKA.icon`, then run `PYTHONPATH=qa .venv/bin/python qa/icon.py`. Sizes below 32 pixels leave out the wire. Inspect the 16, 32 and 48 pixel images at one image pixel per screen pixel.
+
+Preview a Mac style with the tool inside Xcode’s Icon Composer. Check `Default`, `Dark`, `TintedDark`, `ClearLight` and `ClearDark`.
 
 ```sh
-mkdir -p .local/icon
-out=$(mktemp -d .local/icon/proof.XXXXXX)
-mkdir "$out/Tram.iconset"
-MACOSX_DEPLOYMENT_TARGET=14.0 xcrun swift native/desktop/Icon.swift "$out/Tram.iconset"
-iconutil -c icns "$out/Tram.iconset" -o "$out/Tram.icns"
-iconutil -c iconset "$out/Tram.icns" -o "$out/Check.iconset"
+"$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool" native/desktop/RATIKKA.icon \
+  --export-image --output-file .local/icon.png --platform macOS --rendition Default --width 512 --height 512 --scale 2
 ```
-
-Inspect the extracted PNGs at one image pixel per screen pixel. For the browser proof, load the SVG as an image at widths of 16, 32 and 128 CSS pixels with device scale factor 1.
-
-All ten representations round-tripped through iconutil. On the test Mac the 1× 16 and 32 pixel representations retained their alpha but differed in edge colour after extraction. At 16 pixels the collector and rail are fine strokes and the bridge is omitted. The browser proof checks image rendering, not the operating system’s icon cache.
