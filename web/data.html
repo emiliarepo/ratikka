@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#103633">
-  <title>RATIKKA · Helsinki map data</title>
+  <title>RATIKKA · Helsinki region map data</title>
   <link rel="icon" href="./identity/tram.svg" type="image/svg+xml">
   <style>
     @font-face{font-family:Finlandica;src:url(./identity/fonts/Finlandica.ttf)}
@@ -35,8 +35,8 @@
 <body>
   <header><nav><a href="./"><img src="./identity/ratikka.svg" alt="RATIKKA"></a><a href="./">Play the game →</a></nav></header>
   <main>
-    <h1>Helsinki map data</h1>
-    <p>Download the city used in the tram simulator, including the geometry, roads, rails, timetable and map. This is a recreation with estimated heights, altered alignments and simulated services. For real journeys, use <a href="https://www.hsl.fi/en">HSL</a>.</p>
+    <h1>Helsinki region map data</h1>
+    <p>Download the terrain, buildings, streets and transit data used in RATIKKA across Helsinki, Espoo and Vantaa. The game includes trams, both Metro lines and the I and P trains on the Ring Rail loop. This is a recreation with estimated heights, altered alignments and simulated services. For real journeys, use <a href="https://www.hsl.fi/en">HSL</a>.</p>
     <button id="save" disabled>Download the city ↓</button>
     <output id="progress" role="status">Reading the map index…</output>
     <details id="files"><summary>Individual files</summary><ul id="index"></ul></details>
@@ -44,7 +44,7 @@
       <h2>Sources and licences</h2>
       <h3>Streets, railways and places</h3>
       <p>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Contains information from OpenStreetMap made available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database Licence 1.0</a>. The adapted map database is offered under the same licence. The 12 December 2026 <a href="https://download.bbbike.org/osm/bbbike/Helsinki/">BBBike Helsinki extract</a> was filtered, projected and joined to route and surface records. Rails, bridges and place details have been compiled for simulation.</p>
-      <h3>Tram and metro network</h3>
+      <h3>Tram, Metro and commuter train services</h3>
       <p>© <a href="https://www.hsl.fi/hsl/avoin-data">HSL 2026-12-12</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Selected and adjusted GTFS route shapes, schedules and stops. The game models the week starting 14 December 2026. HSL does not operate or endorse this game.</p>
       <h3>Buildings, land cover and shoreline</h3>
       <p>The expanded map includes adapted <a href="https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset">Helsinki metropolitan area building footprints</a> from Helsinki Region Environmental Services (HSY) and the contributing municipalities via Helsinki Region Infoshare, accessed 13 December 2026, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Buildings have been selected, clipped, combined with other surveys and given estimated heights where needed.</p>
@@ -54,9 +54,9 @@
       <p>National Land Survey of Finland (Maanmittauslaitos), <a href="https://www.maanmittauslaitos.fi/kartat-ja-paikkatieto/aineistot-ja-rajapinnat/tuotekuvaukset/korkeusmalli-2-m">Korkeusmalli 2 m</a>, retrieved 13 December 2026 via <a href="https://paituli.csc.fi/download?data_id=mml_korkeusmalli_2m_all_tif_euref">Paituli</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Reprojected, blended with municipal elevations and graded to infrastructure.</p>
       <h2>Using the files</h2>
       <p>The licence for the adapted database concerns database rights. Separately licensed contents retain their own attribution and terms. Retain the source notices and credit contributors when reusing the files. The game artwork, simulation code and sound are separate from this data offer.</p>
-      <p>Extract the TAR archive with an archive manager. Start with city.json for the origin, tile list and units. RC files contain gzip-compressed JSON. The local X axis points east and Z points south in EPSG:3879. Vertical elevations use N2000 metres. Web tiles store the same centimetre heights in lossless bit planes. See the <a href="https://github.com/emiliarepo/ratikka/blob/main/docs/city.md#file-contract">file format and decoder</a>.</p>
+      <p>Extract the TAR archive with an archive manager. In the regional edition, release.json lists the files and their SHA-256 hashes. Open city.json for the origin, tile list and units. RC files contain gzip-compressed JSON. The local X axis points east and Z points south in EPSG:3879. Vertical elevations use N2000 metres. Web tiles store the same centimetre heights in lossless bit planes. See the <a href="https://github.com/emiliarepo/ratikka/blob/main/docs/city.md#file-contract">file format and decoder</a>.</p>
     </article>
-    <small>RATIKKA · Independent simulation of the Helsinki tram network</small>
+    <small>RATIKKA · Independent simulation of Helsinki region transit</small>
   </main>
   <script type="module" src="./ui/geodata.js"></script>
 </body>
