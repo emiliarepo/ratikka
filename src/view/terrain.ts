@@ -545,7 +545,7 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
 }
 
 export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number)=>string,farCut:string|((x:number,z:number,size:number)=>string)='',
-  nearFragment?:(x:number,z:number,size:number)=>string){
+  nearFragment?:(x:number,z:number,size:number)=>string,rockTier:()=>number=()=>1){
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&new Set(meta.cells)
   const nx=(x1-x)/horizon.step,nz=(z1-z)/horizon.step
@@ -699,7 +699,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     field.receiveShadow=true
     field.name='maa '+tile.key
     // Broken faces and boulders near the camera, in the ground's own finish.
-    const tier=shared.rcRockTier.value,own=skins.get(material)
+    const tier=shared.rcRockTier.value=rockTier(),own=skins.get(material)
     let relief:TerrainMesh|null=null
     if(bed&&own&&level<2&&(tier>0||bed.boulders.length)){
       const finish=surface(shared,tile,null,null,cuts,undefined,{...own,facets:true},own.ground)
