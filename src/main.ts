@@ -13,13 +13,14 @@ import {Bird} from './lento/index.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './view/stage.js'
 import {other,isSessionSave,type Session,type SessionSave} from './core/session.js'
 import {releaseGraphics} from './view/recovery.js'
-import {cameras,names} from './view/lens.js'
+import {cameras} from './view/lens.js'
 import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
 import {el,requireNode as get} from './ui/art.js'
 import {Pages} from './ui/pages.js'
 import {Controls,type ControlSettings} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
+import type {DoorDuty} from './ui/prompt.js'
 import {Score,type ScoreSettings} from './audio/score.js'
 import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
@@ -36,12 +37,12 @@ import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 type Page=Parameters<Pages['show']>[0]
 type Start=Parameters<Stage['prepare']>[0]
 type Settings=StageSettings & ControlSettings & ScoreSettings & {
-  effects:number; contrast:boolean; hints:boolean; fps:boolean; appearance:Appearance
+  effects:number; contrast:boolean; fps:boolean; appearance:Appearance
 }
 function pageAction(a:string):a is Page {
   return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
-const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','hints','fps','gamepad','padInvert','padSwap','calls','voices','captions'] as const
+const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
   if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
@@ -63,7 +64,7 @@ const defaults:Settings={
   calls:true,voices:true,captions:true,speech:.88,
   quality:coarse?0:1,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  touch:coarse,hints:true,fps:false,season:'summer',weather:'clouds',appearance:'system'
+  touch:coarse,fps:false,season:'summer',weather:'clouds',appearance:'system'
 }
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
@@ -109,12 +110,11 @@ export class Player{
   interrupted:boolean
   declare warned?:boolean
   declare recoveryTimer?:ReturnType<typeof setTimeout>
-  declare hintUntil?:number
   declare inspector?:Inspector
   private subway?:MetroClient
   private connecting?:Promise<void>
   get metro(){return this.subway?.world}
-  get streetLift(){return this.subway?.streetLift()}
+  metroPrompt(duty:DoorDuty){return this.subway?.prompt(duty)??null}
   get hasMetro(){return !!this.stage.metro}
   private connectMetro(){
     return this.connecting??=import('./metro/client.js').then(m=>m.connectMetro(this)).then(client=>{
@@ -428,7 +428,6 @@ export class Player{
   }
   play(keepWalking=false){
     if(!keepWalking)this.input.clear()
-    this.input.mouse.hint(7500)
     hideMenu()
     this.pages.hide()
     this.game.paused=false
@@ -523,7 +522,7 @@ export class Player{
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.hintUntil=performance.now()+8000;this.play();started=true}
+        else {this.play();started=true}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -574,13 +573,6 @@ export class Player{
   }
   action(a='',b?:HTMLButtonElement):void|Promise<void>|Bird{
     if(this.loading)return
-    if(a==='lift-alternate'&&this.playing&&this.game.walking&&!this.subway?.world){
-      const other=this.game.railLift()?.alternate
-      if(other&&!this.stage.lens.bird&&!this.stage.lens.free){
-        if(!b||b.isConnected&&!b.hidden&&b.textContent?.includes(other.label))other.action()
-        return
-      }
-    }
     if(this.subway?.action(a,b))return
     const {game:g,stage:s}=this
     const w=this.metro?.shared?this.metro:undefined
@@ -655,16 +647,14 @@ export class Player{
       this.inspector?.toggle()
     }else if(a==='camera'||a.startsWith('cam')){
       this.input.clear()
-      this.input.mouse.hint(4500)
       if(a==='camera')s.lens.next(g)
       else s.lens.choose(g,g.walking?(a==='cam0'?'walk':'follow'):cameras[Number(a.slice(3))])
-      if(!this.hidden)tell(names[g.view],1150)
     }else if(a==='reset'){
       s.lens.reset()
       if(g.walking&&g.walker)g.walker.pitch=-.055
       if(g.standing&&g.rider){g.rider.pitch=-.105;g.rider.bearing=g.train.flip?Math.PI:0}
     }else if(a==='bell'&&g.mode==='drive'){this.score.soften(2.9);s.sound.bell();g.lastBellTime=s.ctx.time}
-    else if(a==='return'&&!w&&g.mode==='ride'&&g.atEnd)
+    else if(a==='reverse'&&!w&&g.mode==='ride'&&g.atEnd)
       this.start({mode:g.mode,key:s.table.turns[g.key]?.to??other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
     this.hud.timer=0
   }
@@ -718,13 +708,10 @@ export class Player{
           if(mode!==g.mode)this.transition()
           this.subway?.surface()
         }
-        const active=m??g
-        if(active.mode==='drive'&&Math.abs(active.train?.speed??0)>.3)this.hintUntil=0
         if(!this.stage.lens.bird)this.hud.update(dt)
         if(this.stage.lens.free)this.inspector?.update(dt)
         if(!this.stage.lens.free)this.checkpoint(now)
       }else if(this.pages.type){
-        get('enter-metro').hidden=true
         if(now>this.nextMap){this.pages.update();this.nextMap=now+1000}
         if(this.stale){if(this.metro)this.subway?.frame(now,0);else this.stage.frame(0,{})}
       }else{

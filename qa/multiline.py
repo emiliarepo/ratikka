@@ -67,7 +67,7 @@ def run(browser, url, out, profile):
                 check('g.alight()')
                 check('g.walking')
                 check('!!g.boardable()')
-                page.evaluate('ratikka.action("board")')
+                page.evaluate('ratikka.action("transfer")')
                 check('g.mode==="ride"&&g.key==="'+d['key']+'"')
             else:
                 check('r.destination==='+json.dumps(d['dest']))

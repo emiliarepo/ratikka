@@ -47,7 +47,8 @@ import {centralCompassNativeOrigin,centralQNativeOrigin,centralRailwayNativeOrig
 import {ownsNativeStreetRenderer} from './access/native-renderer.js'
 import {mountedNativeStreetEntry,sourceCentralOrigin,sourceKalaOrigin,sourceLauttisWestOrigin} from './access/native-room-owners.js'
 import {centralStreetStation} from './central/street-runtime.js'
-import type {StationCue} from './access/walk-surface.js'
+import type {DoorDuty,Prompt} from '../ui/prompt.js'
+import {metroPrompt} from '../ui/prompt.js'
 import type {StreetPortal} from './access/street-portal.js'
 import type {LocalHertsiWalkLeaf} from './access/local-hertsi-walk.js'
 import {eastAccess,eastPortal} from './east-access/contract.js'
@@ -153,7 +154,6 @@ export class MetroClient {
   private nativeKamppiFromD=false
   private nativeCentralStreet?:StreetPortal
   private previousPhysical?:XYZ
-  private readonly marketHallOnly:readonly Point[]
   private readonly defaultService:ReturnType<typeof metroService>
   private practiceService?:ReturnType<typeof metroEastCabPractice>
   readonly separateCabPractice:boolean
@@ -193,8 +193,6 @@ export class MetroClient {
   private eastLift?:EastLift
   private eastPrepare?:{walk:EastWalk;ready:boolean}
   private eastRoutes=()=>eastAccess(this.data)?.routes??[]
-  private readonly sign=get('enter-metro',HTMLButtonElement)
-  private readonly hud=get('underground')
   constructor(private readonly app:Player,readonly data:MetroData){
     const atlas=eastAccess(data)
     this.separateCabPractice=!data.easternBranch&&releasedEast(data)&&!app.stage.metroNetwork&&data.stations[0].id===tapiolaId
@@ -224,7 +222,7 @@ export class MetroClient {
       points.push({station:route.station,entrance:route.id,label:gate?.label??route.door,x,y,z,
         bearing:gate?.threshold.outward??route.outward,key:'12-0'})
     }
-    this.marketHallOnly=points.filter(p=>hakaniemiAccess(data.week,p.station,p.entrance,p.label)==='market-hall-only')
+    const marketHallOnly=points.filter(p=>hakaniemiAccess(data.week,p.station,p.entrance,p.label)==='market-hall-only')
     // A public Narinkka pin requires its separately fitted physical east bank.
     const unsupportedD=(station:string,id:string)=>deferKamppiNarinkka(station,id,portals)
     const platformPoints=points.filter(p=>!unsupportedD(p.station,p.entrance)&&
@@ -239,7 +237,7 @@ export class MetroClient {
     app.pages.installMetro(this,app.pages.map.setMetro(data,visible))
     this.entrances=createEntrances(old,app.settings.quality?'high':'light',(station,entrance)=>
       registered||unsupportedD(station,entrance)||portals?.ownsArtwork(station,entrance)===true||
-      !!portals?.streetConcourse&&this.marketHallOnly.some(p=>p.entrance===entrance),(station,entrance,label)=>
+      !!portals?.streetConcourse&&marketHallOnly.some(p=>p.entrance===entrance),(station,entrance,label)=>
       hakaniemiAccess(data.week,station,entrance,label)==='market-hall-only',this.fitKeilaA,this.fitAaltoA,this.fitKeilaG,this.fitKeilaF,this.fitAaltoB)
     app.stage.scene.add(this.entrances.group)
     if(app.stage.metroNetwork&&this.defaultService.throughService){
@@ -477,7 +475,6 @@ export class MetroClient {
   private occupy(w:Underground,fromStreet:boolean,surface?:MetroSave['surface']){
     const a=this.app,j=w.journey,ctx=a.stage.sound.context()
     if(ctx){w.attachAudio(ctx);a.score.attach(ctx)}
-    this.sign.hidden=true
     this.streetApproach=undefined
     this.world=w
     w.reset()
@@ -526,8 +523,14 @@ export class MetroClient {
     if(!portals||this.world||!playing||stage.lens.bird||stage.lens.free||!game.walking||!game.walker)return
     return portals.streetLift(game.walker,apply)
   }
+  private get pickupOpen(){
+    const {app,pickup:e}=this,p=app.game.walker
+    return !!e&&!this.restrictedNativeMetro&&app.playing&&app.game.walking&&!eastStation(e.station)&&
+      (e.entrance!=='n6901808975'||!!p&&Math.hypot(p.x-e.x,p.z-e.z)<=.65&&Math.abs(p.y-e.y)<=.18)&&!(this.fitKeilaF&&e.entrance===KEILA_F)&&!(this.fitAaltoB&&e.entrance===AALTO_TIETOTIE)&&
+      !this.physicalDoor(e.entrance)&&!app.stage.streetAccess?.portals.ownsArtwork(e.station,e.entrance)
+  }
   surface(){
-    const {app,sign}=this
+    const {app}=this
     const {stage,game:g}=app
     this.entrances.update(stage.camera.position,stage.ctx.night)
     const p=g.walker
@@ -569,16 +572,6 @@ export class MetroClient {
     }
     const entry=p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?
       this.points.find(q=>!stage.westRooms.some(room=>room.station===q.station)&&(!this.restrictedNativeMetro||this.sourceEast?.canEnter(q.entrance)||this.sourceTapiolaH(q.entrance)||mountedNativeStreetEntry(portals,stage.scene,this.data,q.entrance))&&Math.abs(p.y-q.y)<((q.entrance==='n6901808975'||eastStation(q.station))?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
-    if(entry){
-      const station=this.data.stations.find(s=>s.id===entry.station)!
-      const arrow=this.mapLink(entry.entrance)?.towards?' ↑ ':' '
-      sign.textContent=station.fi+arrow+entry.label+(entry.entrance==='n6901808975'||this.fitKeilaF&&entry.entrance===KEILA_F||this.fitAaltoB&&entry.entrance===AALTO_TIETOTIE||this.physicalDoor(entry.entrance)||eastStation(entry.station)||portals?.ownsArtwork(entry.station,entry.entrance)?' · Walk into the entrance':' · Walk in or '+(app.settings.touch?'tap to skip':'press E to skip'))
-    }
-    const hallOnly=!this.restrictedNativeMetro&&!entry&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free&&
-      this.marketHallOnly.find(q=>Math.abs(p.y-q.y)<2.1&&Math.hypot(p.x-q.x,p.z-q.z)<4.5)
-    if(hallOnly)sign.textContent='Hakaniemi '+hallOnly.label+' · Shops only. Metro via A/B.'
-    if(sign.disabled!==!!hallOnly)sign.disabled=!!hallOnly
-    sign.hidden=!entry&&!hallOnly||app.hidden
     this.pickup=entry
     if(portals&&p&&this.streetApproach&&portals.nearby(p).length){
       this.hall.clear()
@@ -687,7 +680,6 @@ export class MetroClient {
     a.playing=false
     a.game.paused=true
     a.hud.refresh()
-    this.hud.hidden=this.sign.hidden=true
     this.world?.silence()
     a.pages.metro(html,diagram)
   }
@@ -885,7 +877,6 @@ export class MetroClient {
     if(save.kalaA&&(!fresh||!kala||practice))return false
     const lauttis=save.lauttis?this.lauttisSaveRead(save):undefined
     if(save.lauttis&&(!fresh||!lauttis||practice))return false
-    this.rate=1
     const stage=a.stage
     a.input.clear()
     stage.sound.resetSpeech()
@@ -1015,7 +1006,6 @@ export class MetroClient {
     }
     const a=this.app
     if(!this.world)a.save()
-    this.rate=1
     const stage=a.stage
     if(!walker)a.input.clear()
     stage.sound.resetSpeech()
@@ -1461,14 +1451,6 @@ export class MetroClient {
     a.last=0
     a.stage.sound.menu()?.catch(()=>{})
     this.refresh=0
-    this.sign.hidden=true
-    this.hud.innerHTML='<div class="metro-here"><strong class="line-no" id="metro-chip">M</strong><span class="next-stop"><small id="metro-route"></small><b id="metro-station" lang="fi"></b></span></div>'+
-      '<div class="metro-tools"><time id="metro-clock"></time><button id="metro-rate" data-do="rate"></button>'+button('camera','Change view (C)','lens')+
-      button('map','Line diagram (M)','map')+button('pause','Pause (Esc)','pause')+'</div>'+
-      '<div class="metro-prompts"><div id="metro-hint"></div><nav id="metro-actions" aria-label="Journey controls"></nav></div>'
-    this.buttons=''
-    a.hud.refresh()
-    get('hud').hidden=true
     get('world').focus({preventScroll:true})
     this.update()
   }
@@ -1478,13 +1460,13 @@ export class MetroClient {
     this.app.save()
     const practice=this.inPublicCabPractice
     this.page(top(practice?'Cab Practice paused':'Paused')+
-      pauseNavigation({display:{kind:'labeled'},planRide:!practice,map:'diagram',help:'metro-help',home:'plain'}))
+      pauseNavigation({display:{kind:'labeled'},planRide:!practice,map:'diagram',home:'plain'}))
     this.app.pages.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
   }
   back(){
     if(!this.world||this.world.shared)return false
     const a=this.app
-    if(a.pages.type!=='metro'||a.pages.page.querySelector('.metro-help'))this.pause()
+    if(a.pages.type!=='metro')this.pause()
     else this.resume()
     return true
   }
@@ -1507,9 +1489,6 @@ export class MetroClient {
     }else this.world?.dispose()
     this.world=undefined
     this.hall.clear()
-    this.buttons=''
-    this.hud.hidden=true
-    this.hud.replaceChildren()
     const a=this.app
     a.playing=false
     a.hidden=false
@@ -1540,129 +1519,105 @@ export class MetroClient {
       this.sourceNativeWalk='kala-a'
       this.nativePassengerTrip=undefined
     }
-    if(j.mode!=='ride')this.rate=1
     this.world!.reset()
     this.app.input.clear()
     this.app.save()
     this.update()
     if(j.arrived)tell(j.station.fi+' · End of the playable section')
   }
-  // Shared by the rendered controls and dispatch. Denials are still
+  // Shared by the rendered prompt and dispatch. A blocked key is still
   // consumed here, so a keyboard shortcut can't fall through to the tram.
-  private actionBlock(name:string):string|undefined{
-    if(this.world?.shared)return
+  private blocks(name:string):boolean{
+    if(this.world?.shared)return false
     if(this.restrictedNativeMetro&&this.streetSession&&
-       ['metro-stop','wait','reverse','take','exits','metro-exit','hall-exit','hall-choices'].includes(name))
-      return 'Walk through the station or follow the exit signs.'
-    if(this.world?.ordinaryManual&&['metro-stop','camera','wait','reverse','take','exits','metro-exit'].includes(name))
-      return ''
-    if(this.nativeAaltoB&&['exits','reverse','take','metro-exit','metro-stop','hall-exit','hall-choices'].includes(name))
-      return 'Follow the signs to the Tietotie entrance B.'
-    if(this.nativeAaltoSouth&&['transfer','board','wait','exits','reverse','take','metro-exit','metro-stop','hall-exit','hall-choices'].includes(name))
-      return 'Walk back through the A southeast entrance.'
-    if(!this.app.playing)return
+       ['metro-stop','wait','reverse','take','metro-exit','hall-exit'].includes(name))return true
+    if(this.world?.ordinaryManual&&['metro-stop','camera','wait','reverse','take','metro-exit'].includes(name))return true
+    if(this.nativeAaltoB&&['reverse','take','metro-exit','metro-stop','hall-exit'].includes(name))return true
+    if(this.nativeAaltoSouth&&['transfer','board','wait','reverse','take','metro-exit','metro-stop','hall-exit'].includes(name))return true
+    if(!this.app.playing)return false
     const j=this.world?.journey
-    if(this.nativeHertsi&&['station-lift','lift-alternate','east-lift','transfer','board','wait','doors','exits','reverse','take','metro-exit'].includes(name))
-      return ''
-    if(j?.mappedWalk&&j.station.id==='1000107'&&['reverse','exits','metro-exit','wait'].includes(name))return ''
-    if(j?.aboveMappedPlatform&&['board','wait','doors','exits','reverse','take','metro-exit'].includes(name))return ''
-    if(this.kulosaariSharedWalk&&name==='wait')return ''
-    if(this.siiliJointOwner&&name==='wait'||this.nativeKeilaSide&&['wait','reverse'].includes(name))
-      return 'Wait here, then walk to an open train door.'
-    if(name==='exits'){
-      if(this.itisWestShared)return 'Walk out through A or B.'
-      if(this.siiliJointOwner||this.nativeItis||this.nativeKeilaSide)return 'Walk back through the entrance you used.'
-      if(j?.mappedWalk&&j.station.id===kamppiStation)return 'Follow the signed street exits from this platform.'
-    }
+    if(this.nativeHertsi&&['transfer','board','wait','doors','reverse','take','metro-exit'].includes(name))return true
+    if(j?.mappedWalk&&j.station.id==='1000107'&&['reverse','metro-exit','wait'].includes(name))return true
+    if(j?.aboveMappedPlatform&&['board','wait','doors','reverse','take','metro-exit'].includes(name))return true
+    if(this.kulosaariSharedWalk&&name==='wait')return true
+    return !!this.siiliJointOwner&&name==='wait'||!!this.nativeKeilaSide&&['wait','reverse'].includes(name)
   }
   private passengerAction(){
     const w=this.world!,j=w.journey
-    const blocked=(hint='')=>({kind:'blocked',hint} as const)
-    const denial=this.actionBlock('transfer')
-    if(denial!==undefined)return blocked(denial)
-    if(w.ordinaryManual||j.access||j.eastWalk||j.aboveMappedPlatform)return blocked()
-    if((this.app.stage.localCorridor&&this.kulosaariSharedWalk||this.kalaReboardScope)&&!this.nativeWestboundRoom)return blocked()
+    if(this.blocks('transfer')||w.ordinaryManual||j.access||j.eastWalk||j.aboveMappedPlatform)return
+    if((this.app.stage.localCorridor&&this.kulosaariSharedWalk||this.kalaReboardScope)&&!this.nativeWestboundRoom)return
     if(j.walking&&this.nativeWestboundRoom){
       const at=this.westboundBoarding()
-      if(at)return {kind:'west-board',at,label:this.kalaReboardScope?'Reboard M1':'Board train'} as const
-      return blocked(this.kulosaariSharedWalk?'Walk to an open westbound doorway.':this.kalaReboardScope?
-        'Reboard at the same open doorway, or take the north lift to the street.':'Walk to a real open M1 doorway.')
+      return at&&{kind:'west-board',at} as const
     }
     if(this.nativeWestboundRide){
       const arrival=this.westboundArrival()
-      if(!arrival)return blocked((this.nativeWestboundRide.link.origin===kuloPassengerOrigin?
-        'Kalasatama':'Central Railway Station')+' · stay aboard')
-      if(w.view!=='saloon')return blocked('Switch to the door view to step off.')
-      return {kind:'west-alight',arrival,label:'Step off'} as const
+      return arrival&&w.view==='saloon'?{kind:'west-alight',arrival} as const:undefined
     }
     if(j.walking){
       const trip=j.nearerTrack()===0&&this.streetSession&&this.nativePassengerOwners(this.nativeCentralStreet)||undefined
       if(!this.inPublicCabPractice&&j.canBoard(!!trip)&&
-        (trip||!(this.restrictedNativeMetro&&this.streetSession)))return {kind:'board',trip,label:'Board train'} as const
-      if(trip||this.restrictedNativeMetro&&this.streetSession)return blocked(trip?'Walk to an open eastbound train door, or follow the exit signs.':
-        'Follow the exit signs. Choose Ride along from the main menu for other Metro journeys.')
-      if(j.mappedWalk&&j.station.id==='1000107')return blocked()
-      if(this.app.stage.westRooms.some(room=>room.walk===j.mappedWalk))
-        return blocked('Follow the signs to street level.')
-      if(j.exitDistance()<=3)return {kind:'legacy-exit'} as const
-      return blocked('Move closer to an open door or exit.')
+        (trip||!(this.restrictedNativeMetro&&this.streetSession)))return {kind:'board',trip} as const
+      if(trip||this.restrictedNativeMetro&&this.streetSession||j.mappedWalk&&j.station.id==='1000107'||
+        this.app.stage.westRooms.some(room=>room.walk===j.mappedWalk))return
+      return j.exitDistance()<=3?{kind:'legacy-exit'} as const:undefined
     }
     const trip=this.nativePassengerTrip
     if(trip){
       if(!this.streetSession||this.nativePassengerOwners(trip.origin)?.destination!==trip.destination||
-        !j.nativeKalaArrival(trip.destination)){
-        if(this.restrictedNativeMetro&&j.station===j.route.stations.at(-1))
-          return blocked('End of the line · Pause, return to the main menu, then Continue from your last street save.')
-        return blocked('Kalasatama · stay aboard until you can step off.')
-      }
-      if(w.view!=='saloon')return blocked('Switch to the door view to step off.')
-    }else if(this.restrictedNativeMetro&&this.streetSession)return blocked()
-    return j.canAlight()?{kind:'alight',label:'Step off'} as const:blocked('Wait for the doors to open.')
+        !j.nativeKalaArrival(trip.destination)||w.view!=='saloon')return
+    }else if(this.restrictedNativeMetro&&this.streetSession)return
+    return j.canAlight()?{kind:'alight'} as const:undefined
+  }
+  /** What the separate Metro world or a street lift offers. The shared network needs no answer here. */
+  prompt(duty:DoorDuty):Prompt|null{
+    const w=this.world
+    if(!w){
+      const label=this.streetLift()?.label??(this.pickupOpen?'Enter Metro':undefined)
+      return label?{action:'transfer',label}:null
+    }
+    const offer=this.offer(duty)
+    return offer&&!this.blocks(offer.action)?offer:null
+  }
+  private offer(duty:DoorDuty):Prompt|null{
+    const w=this.world!,j=w.journey
+    const act=(label:string|false|undefined,action:Prompt['action']='transfer')=>label?{action,label}:null
+    if(w.ordinaryManual&&j.stoppedCabEgressReady()){
+      const state=w.cabEgress
+      return act(state==='aisle'?'Open doors':state==='standing'?'Open cab door':!state&&'Leave seat')
+    }
+    if(j.eastWalk){
+      const other=eastPortal(this.data,j.eastWalk.route.id,j.eastWalk.route.deck===0?1:0)
+      return act(j.eastWalk.prompt(j.person))??act(!!other&&j.eastWalk.otherBank(other,j.person)&&'Change platform','reverse')
+    }
+    if(j.access)return act(j.access.liftPrompt)??act(j.access.atExitChoice&&'Change exit','reverse')??
+      act(!j.access.route.lift&&this.canSkipAccessWalk(j.access.entrance)&&'Skip walk')
+    const kind=this.passengerAction()?.kind
+    if(!j.walking){
+      const offer=metroPrompt(j,duty)
+      return offer?.action==='transfer'&&!kind?null:offer
+    }
+    const lift=j.lift()?.label
+    if(lift)return act(lift)
+    if(j.aboveMappedPlatform)return null
+    if(kind)return act(kind==='legacy-exit'?'Street exit':'Board')
+    return act(!this.inPublicCabPractice&&!!j.next(j.nearerTrack())&&'Wait for train','wait')
   }
   action(name:string,b?:HTMLButtonElement){
     const a=this.app
-    const alternate=name==='lift-alternate'
-    // Re-read the live contact on input. A button can still show the last frame's floor.
-    const matchesFloor=(cue?:StationCue)=>{
-      const label=alternate?cue?.alternate?.label:cue?.label
-      return !!label&&(!b||b.isConnected&&!b.hidden&&b.textContent?.includes(label))
-    }
     if(!this.world){
-      if(alternate){
-        const cue=this.streetLift()
-        if(matchesFloor(cue))cue?.alternate?.action()
-        return true
-      }
-      if(name!=='transfer'&&name!=='enter-metro')return false
+      if(name!=='transfer')return false
       if(this.streetLift(true))return true
       const e=this.pickup
-      if(this.restrictedNativeMetro||!e||!a.playing||!a.game.walking||eastStation(e.station)||
-         this.fitKeilaF&&e.entrance===KEILA_F||this.fitAaltoB&&e.entrance===AALTO_TIETOTIE||this.physicalDoor(e.entrance)||a.stage.streetAccess?.portals.ownsArtwork(e.station,e.entrance))return false
+      if(!e||!this.pickupOpen)return false
       const i=this.data.stations.findIndex(s=>s.id===e.station),d=i===this.data.stations.length-1?1:0
-      if(e.entrance==='n6901808975'){
-        const p=a.game.walker
-        if(!p||Math.hypot(p.x-e.x,p.z-e.z)>.65||Math.abs(p.y-e.y)>.18)return false
-        this.begin({mode:'walk',time:a.game.clock,direction:d,index:d?0:i,entrance:e.entrance},p)
-      }else this.begin({mode:'walk',time:a.game.clock,direction:d,index:d?0:i,entrance:e.entrance})
+      const p=e.entrance==='n6901808975'?a.game.walker??undefined:undefined
+      if(p)this.begin({mode:'walk',time:a.game.clock,direction:d,index:d?0:i,entrance:e.entrance},p)
+      else this.begin({mode:'walk',time:a.game.clock,direction:d,index:d?0:i,entrance:e.entrance})
       return true
     }
     const w=this.world,j=w.journey
-    const blocked=this.actionBlock(name)
-    if(blocked!==undefined){
-      if(blocked)tell(blocked)
-      return true
-    }
-    if(alternate||name==='station-lift'){
-      if(a.playing&&j.walking&&!j.crossing){
-        const cue=j.lift()
-        if(!matchesFloor(cue))return true
-        if(alternate)cue?.alternate?.action()
-        else j.lift(true)
-        this.refresh=0
-        this.update()
-      }
-      return true
-    }
+    if(this.blocks(name))return true
     if(w.shared){
       if(name==='map'){this.diagram();return true}
       if(name==='metro-stop'&&b){
@@ -1676,7 +1631,7 @@ export class MetroClient {
         if(line)a.pages.planMetro(line,j.index(),j.clock)
         return true
       }
-      if(name==='exits'||name==='metro-exit'||name==='inspect'||name==='bird')return true
+      if(name==='metro-exit'||name==='inspect'||name==='bird')return true
       if(!a.playing||name!=='camera'&&!name.startsWith('cam')&&name!=='reset')return false
     }
     if(name==='back'||name==='escape'||name==='pause'){
@@ -1707,7 +1662,7 @@ export class MetroClient {
         const stop=j.route.stops[index]
         if(stop)this.locate({...j.route.pose(stop.s),index},true)
       }else if(name==='settings')a.pages.show('settings')
-      else if(name==='metro-help')this.help()
+      else if(name==='help')a.pages.show('help')
       else if(a.pages.type==='settings')return false
       return true
     }
@@ -1728,7 +1683,7 @@ export class MetroClient {
     // E still belongs to the actual mapped lift when there is a cue.
     // With no cue, a mezzanine isn't a train boarding or exit surface.
     if(j.aboveMappedPlatform&&name==='transfer')return true
-    if(j.eastWalk&&['east-lift','transfer','board','wait','doors','exits','reverse','take','metro-exit'].includes(name)){
+    if(j.eastWalk&&['transfer','board','wait','doors','reverse','take','metro-exit'].includes(name)){
       if(name==='reverse'){
         const walk=j.eastWalk,other=eastPortal(this.data,walk.route.id,walk.route.deck===0?1:0)
         if(other){
@@ -1739,21 +1694,21 @@ export class MetroClient {
             a.save();this.refresh=0;this.update()
           }
         }
-      }else if((name==='east-lift'||name==='transfer')&&j.eastWalk.useLift(j.person)){
+      }else if(name==='transfer'&&j.eastWalk.useLift(j.person)){
         this.refresh=0
         this.update()
       }
       return true
     }
-    if(j.access&&(name==='hall-choices'||name==='reverse')){
+    if(j.access&&name==='reverse'){
       this.hallChoices(j.access)
       return true
     }
-    if(j.access&&(name==='tapiola-lift'||name==='transfer')&&j.access.route.lift){
+    if(j.access&&name==='transfer'&&j.access.route.lift){
       if(j.access.useLift()){this.refresh=0;this.update()}
       return true
     }
-    if(j.access&&['transfer','board','wait','doors','exits','take'].includes(name)){
+    if(j.access&&['transfer','board','wait','doors','take'].includes(name)){
       if(name==='transfer'){
         const walk=j.access
         if(!this.canSkipAccessWalk(walk.entrance))return true
@@ -1767,8 +1722,7 @@ export class MetroClient {
       return true
     }
     if(name==='camera'||name.startsWith('cam')){
-      if(j.walking)tell('Drag to look around the station.')
-      else w.choose(name==='cam0'?'cab':name==='cam1'?'saloon':name==='cam2'?'exterior':w.view==='cab'?'saloon':w.view==='saloon'?'exterior':'cab')
+      if(!j.walking)w.choose(name==='cam0'?'cab':name==='cam1'?'saloon':name==='cam2'?'exterior':w.view==='cab'?'saloon':w.view==='saloon'?'exterior':'cab')
     }else if(name==='reset'){
       if(j.walking)j.person.pitch=-.07
       else w.choose(w.view)
@@ -1778,10 +1732,7 @@ export class MetroClient {
       if(j.changePlatform())this.role()
     }else if(name==='transfer'||name==='board'){
       const choice=this.passengerAction()
-      if(choice.kind==='blocked'){
-        if(choice.hint)tell(choice.hint)
-        return true
-      }
+      if(!choice)return true
       if(choice.kind==='west-board'){
         const {frame,door,ride}=choice.at
         if(j.board(true,{run:frame.run,offset:frame.offset,s:frame.s,door})){
@@ -1826,22 +1777,18 @@ export class MetroClient {
           this.role()
         }
       }
-    }else if(name==='exits')this.exits()
-    else if(name==='metro-exit')this.exit(b?.dataset.exit)
+    }else if(name==='metro-exit')this.exit(b?.dataset.exit)
     else if(name==='doors'){
       if(!j.toggleDoors())tell('Stop at a platform to operate the doors.')
     }else if(name==='take'){
-      if(this.separateCabPractice)tell('Metro Cab Practice is available from Drive in the main menu.')
-      else if(j.takeOver())this.role()
-      else tell(this.service.tapiola?'This private Metro preview uses the timetable. Manual driving is not enabled.':'Take the controls at a stop with the doors open.')
+      if(!this.separateCabPractice&&j.takeOver())this.role()
     }else if(name==='hud'){
       a.hidden=!a.hidden;a.input.draw()
     }else if(name==='map')this.diagram()
-    else if(name==='rate'&&j.mode==='ride'&&!nativePassengerLockedRate(this.nativeWestboundRide))this.rate=this.rate===1?2:this.rate===2?4:1
+    else if(name==='rate'&&j.mode==='ride'&&!nativePassengerLockedRate(this.nativeWestboundRide))j.rate=j.rate>=8?1:j.rate*2
     this.update()
     return true
   }
-  private rate=1
   private hallChoices(walk:PassageWalk){
     if(!walk.atExitChoice)return
     const j=this.world!.journey
@@ -1855,20 +1802,6 @@ export class MetroClient {
     this.page(top('Change exit')+'<div class="scroll"><p>Current exit: '+safe(walk.route.label)+
       '. Choose a different exit and walk towards the street. Turn around if you’re facing the platform.</p><nav class="options metro-exits hall-exits">'+buttons+'</nav></div>')
     this.app.pages.page.querySelector<HTMLButtonElement>('.hall-exits button')?.focus({preventScroll:true})
-  }
-  private exits(){
-    const j=this.world!.journey,e=j.nearestExit()
-    if(!j.walking||!e||j.exitDistance()>3)return
-    const choices=this.points.filter(p=>p.station===j.station.id&&j.station.entrances.some(entry=>
-      p.entrance===entry.id&&(!eastStation(p.station)||!!eastPortal(this.data,p.entrance,j.direction))&&Math.hypot(entry.landing[0]-e.landing[0],entry.landing[2]-e.landing[2])<.1))
-    const buttons=choices.map(p=>{
-      const twin=choices.find(q=>q!==p&&q.label===p.label)
-      const side=twin?(p.z<twin.z?' north':' south'):''
-      const street=this.mapLink(p.entrance)?.street??''
-      return '<button data-do="metro-exit" data-exit="'+safe(p.entrance)+'">'+icon('walk')+
-        '<span>'+safe(this.exitName(p.entrance,p.label))+side+'<small>'+safe(street)+'</small></span></button>'
-    }).join('')
-    this.page(top('Street exits')+'<div class="scroll"><nav class="options metro-exits">'+buttons+'</nav></div>')
   }
   private exit(id?:string){
     if(this.nativeAaltoSouth){tell('Walk back through the A southeast entrance.');return}
@@ -1891,35 +1824,6 @@ export class MetroClient {
     }
     const time=j.clock
     void this.app.start({mode:'walk',key:e.key,point:e,time})
-  }
-  private help(){
-    const stations=this.service.stations
-    let transfer=''
-    const eastern=!!eastAccess(this.data)
-    const kalaSameWorld=this.world?.journey.station.id==='1000107'&&!!this.world.journey.mappedWalk
-    if(kalaSameWorld){
-      transfer=' At Kalasatama, change sides by walking down to the Hermannin rantatie street hall and up the signed stairs. The upper link is closed.'
-    }else if(eastern){
-      transfer=' At Itäkeskus, A and B share a hall with signs to both platforms. C serves westbound; D serves eastbound.'
-    }else if(stations.at(-1)?.platforms){
-      transfer=' At Kalasatama, choose Change platforms or press T for the return train.'
-    }else if(stations.some(s=>s.platforms)){
-      transfer=' At Kalasatama, choose Other platform or press R to cross by the concourse. Then press T to wait for a train.'
-    }
-    const driving=this.inPublicCabPractice?
-      'Space operates the doors. Hold W / Up for power, S / Down to brake, or F for emergency brake. Cab Practice ends at the passenger platform. No depot movements.':
-      this.separateCabPractice?'Ride along follows the timetable. To drive, choose Metro Cab Practice from Drive in the main menu.':
-      this.service.tapiola?' This private preview uses the timetable. Manual driving is not enabled.':
-      ' Press Q at an open door to take the controls. Space opens or closes the doors. Hold W / Up for power, S / Down to brake into platforms manually, F for emergency brake. Automatic protection keeps a gap to the train ahead and stops at the end of the playable section.'+(this.service.eastCabPractice?' Cab practice ends on the passenger platform. To head the other way, step off and plan the other direction. No reversing or depot duty.':'')
-    const walking=this.restrictedNativeMetro?
-      'Use the open entrances marked in Explore. Follow the signs indoors; other entrances are temporarily unavailable.':
-      kalaSameWorld||this.kulosaariSharedWalk?'Follow the signs for your platform or Exit A.':
-      eastern?'Walk through the signed doorway. In Siilitie B, E calls the lift or rides it when you are inside. R can change the boarding side in Itäkeskus’s shared A/B hall.':
-      'Keep right to ride. When Change exit appears inside a shared hall, press R or tap it to choose another way out. Use E for a quick transfer.'
-    const boarding=this.inPublicCabPractice?' Follow the exit signs, or return to the main menu to plan a scheduled ride.':
-      this.actionBlock('wait')!==undefined?' Board only when an open doorway is marked. Otherwise, follow the signed exits or choose Ride along from the main menu.':
-      kalaSameWorld||this.kulosaariSharedWalk?' Wait on the platform and use E to board at an open door.':' Use E to board at an open door. T waits for the next train on your side of the platform.'
-    this.page(top('Metro controls')+'<div class="scroll metro-help"><h3>On the platform</h3><p>Walk with WASD or the joystick. Look around by dragging. '+walking+boarding+'</p><h3>In a lift</h3><p>Press E to call the lift, walk inside and press E to ride. Lifts with three floors name both choices.</p><h3>On the train</h3><p>Press C or 1–3 to change views, H to toggle the HUD, M for the line diagram.'+driving+'</p><h3>At the last stop</h3><p>Follow the exit signs to street level or wait for a train back.'+transfer+'</p></div>')
   }
   locate(p:{x:number;z:number;index?:number},focus=false){
     if(this.nativeAaltoSouth){tell('Walk back through the A southeast entrance.');return false}
@@ -1966,128 +1870,8 @@ export class MetroClient {
   private update(){
     if(this.world?.shared){this.app.hud.refresh();return}
     if(!this.world||!this.app.playing)return
-    const a=this.app,j=this.world.journey,f=j.train
-    const {touch}=a.settings
-    const btn=(name:string,text:string,key:string)=>this.actionBlock(name)===undefined?action(name,text,touch?'':key):''
-    const here=f?.stop,stop=here??f?.next??0
-    const available=f&&here!==undefined&&f.doors>.94
-    const station=f?j.route.stations[stop]??j.station:j.station
-    const line=f?.run.trip.line??'M'
-    const distance=f?Math.max(0,Math.round((j.route.stops[stop]?.s??f.s)-f.s)):0
-    const to=f?.run.trip.fi
-    this.hud.hidden=a.hidden
-    this.hud.dataset.mode=j.mode
-    this.hud.classList.toggle('touch',touch)
-    this.hud.classList.toggle('contrast',a.settings.contrast)
-    this.hud.querySelector<HTMLButtonElement>('[data-do=camera]')!.hidden=j.walking
-    a.input.draw()
-    document.body.dataset.mode=j.mode
-    write('metro-chip',line)
-    write('metro-station',station.fi)
-    write('metro-route',!f?station.sv:here===undefined?'Next · '+distance+' m':(to??'')+' · '+clock(j.clock+j.seconds(f,stop)))
-    write('metro-clock',clock(j.clock))
-    const rate=get('metro-rate')
-    rate.hidden=j.mode!=='ride'||nativePassengerLockedRate(this.nativeWestboundRide)
-    if(j.mode==='ride'){
-      write('metro-rate',this.rate+'×')
-      rate.title='Playback speed · '+this.rate+'× (X)'
-      rate.setAttribute('aria-label',rate.title)
-      rate.classList.toggle('fast',this.rate>1)
-    }
-    let hint='',buttons=''
-    const kalaSameWorld=j.mappedWalk&&station.id==='1000107'
-    if(j.eastWalk){
-      const walk=j.eastWalk
-      const end=walk.inbound?'Platform':this.exitName(walk.route.id,walk.route.door)
-      write('metro-route',end)
-      const cue=walk.prompt(j.person)
-      if(cue)buttons=btn('east-lift',cue,'E')
-      const other=eastPortal(this.data,walk.route.id,walk.route.deck===0?1:0)
-      if(other&&walk.otherBank(other,j.person))buttons+=btn('reverse',other.deck===0?'Eastbound platform':'Westbound platform','R')
-      hint=walk.finished==='street'?(this.nativeItis||this.nativeHertsi?'Street exit':'Loading street'):walk.lift?.state().phase==='moving'?'Lift moving':'Follow the signs'
-    }else if(j.access){
-      const walk=j.access
-      const end=walk.inbound?'Platform':this.exitName(walk.exitEntrance,walk.exitLabel)
-      write('metro-route',end+' · '+Math.ceil(walk.remaining)+' m')
-      if(walk.atExitChoice)buttons=btn('hall-choices','Change exit','R')
-      if(walk.route.lift){
-        if(walk.liftPrompt)buttons=btn('tapiola-lift',walk.liftPrompt,'E')
-        else hint=walk.liftGoing?'Lift moving':walk.inbound?'To ticket hall and platform':'To Helmakuja'
-      }else if(!this.canSkipAccessWalk(walk.entrance))hint=walk.inbound?'Follow the signs to the platform':walk.entrance===KEILA_A?'Follow the signs to Keilaniementori':walk.entrance===KEILA_G?'Follow the signs to Keilaranta':walk.entrance===KEILA_F?'Follow the signs to Keilasatama':walk.entrance===AALTO_TIETOTIE?'Follow the signs to Tietotie':walk.entrance===AALTO_SOUTHEAST?'Follow the signs to Otaniementie':'Follow the signs to the street'
-      else buttons+=btn('transfer','Skip walk','E')
-    }else if(j.aboveMappedPlatform){
-      const registry=a.stage.streetAccess?.portals
-      const doors=registry?.roomExits(j.station.id,[j.person.x,j.person.y,j.person.z])??[]
-      const place=(id:string)=>this.mapLink(id)?.street.split(' / ')[0]??j.station.fi
-      const labels=[...new Set(doors.map(d=>d.label))]
-      hint=doors.length===1?this.exitName(doors[0].entrance,doors[0].label)+' · '+place(doors[0].entrance):
-        doors.length>1?(labels.length===1?'Exit ':'Exits ')+labels.join(' / ')+' · '+(doors[0].roomName&&doors.every(d=>d.roomName===doors[0].roomName)?doors[0].roomName:j.station.fi):
-        registry?.atStation(j.station.id).length?(j.station.id===kompassStation?'Kompassitaso':j.station.fi)+' · Follow exit signs':
-        'Central · platform stair and hall test'
-    }else if(!f&&this.nativeHertsi){
-      hint='Follow the signs back to Exit '+this.nativeHertsi.route.door
-    }else if(!f&&this.nativeAaltoSouth){
-      hint='Walk back through the A southeast entrance'
-    }else if(!f&&this.inPublicCabPractice){
-      if(j.exitDistance()<=3)buttons=btn('exits','Street exits','')
-      hint='Cab Practice · Follow the exit signs or return to the main menu'
-    }else if(!f){
-      const dir=j.nearerTrack(),next=j.next(dir)??(eastStation(station.id)||kalaSameWorld?undefined:j.next(dir?0:1))
-      const passenger=this.passengerAction()
-      if(passenger.kind==='board'||passenger.kind==='west-board')buttons=btn('transfer',passenger.label,'E')
-      else if(j.exitDistance()<=3)buttons=btn('exits','Street exits','')
-      if(next){
-        if(passenger.kind!=='board'&&passenger.kind!=='west-board')buttons+=btn('wait',station.platforms&&!j.next(dir)?'Change platforms':'Wait for train','T')
-        if(station.platforms&&!eastStation(station.id)&&j.next(dir)&&j.next(dir?0:1)&&j.exitDistance()>3)buttons+=btn('reverse','Other platform','R')
-        hint=next.trip.line+' · '+next.trip.fi+' · '+clock(next.depart)
-      }
-    }else{
-      if(j.mode==='drive'){
-        const readout=j.manualReadout
-        const wait=Math.ceil(j.seconds(f,stop))
-        const last=here===j.route.stops.length-1
-        const destination=dropOffOnly(f.run,here)?'Service ends here':'End of playable line'
-        const guidance=here===undefined||f.doors>0?'':last?this.service.eastCabPractice?destination+' · Open doors to step off':'End of section':wait>0?`Depart in ${wait} s`:''
-        // Minimal HUD matching the trams: cab instruments carry speed/status; show compact readout only outside cab.
-        hint=this.world.view==='cab'?(a.settings.hints?guidance:''):`${readout.speed} / ${readout.limit} km/h`+(guidance?' · '+guidance:'')
-        if(here!==undefined)buttons+=btn('doors',readout.label,'Space')
-      }else{
-        if(!this.separateCabPractice&&!this.service.tapiola&&available&&stop<j.route.stops.length-1)buttons+=btn('take','Drive','Q')
-        hint=''
-      }
-      const passenger=this.passengerAction()
-      if(passenger.kind==='alight'||passenger.kind==='west-alight')buttons+=btn('transfer',passenger.label,'E')
-      else if(passenger.kind==='blocked'&&(this.nativePassengerTrip||this.nativeWestboundRide)){
-        hint=passenger.hint||'Follow the signed exit or return to the main menu.'
-      }
-    }
-    if(j.walking){
-      const cue=j.lift()
-      if(cue){
-        buttons=btn('station-lift',safe(cue.label),'E')
-        if(cue.alternate)buttons+=btn('lift-alternate',safe(cue.alternate.label),'L')
-        hint=''
-      }
-    }
-    if(this.world.ordinaryManual&&j.stoppedCabEgressReady()){
-      const state=this.world.cabEgress
-      if(state==='supported'||state==='requested'){
-        hint='Step sideways to stand clear of the driver’s seat.'
-        buttons=''
-      }else if(state){
-        hint=state==='sill'?'Walk through the open platform-side passenger door.':state==='aisle'?'Open the passenger doors at the terminal.':'Walk to the cab door.'
-        buttons=state==='sill'?'':btn('transfer',state==='aisle'?'Open passenger doors':'Cab door','E')
-      }else{
-        buttons+=btn('transfer','Leave the driver’s seat','E')
-      }
-    }
-    write('metro-hint',this.inPublicCabPractice&&f?
-      'Cab Practice · no depot movements'+(hint?' · '+hint:''):
-      hint||(((this.service.tapiolaCabPractice||this.service.eastCabPractice)&&j.mode==='drive')?'Cab practice · no depot movements':''))
-    if(this.buttons!==buttons){
-      get('metro-actions').innerHTML=buttons
-      this.buttons=buttons
-    }
+    document.body.dataset.mode=this.world.journey.mode
+    this.app.hud.refresh()
   }
   frame(now:number,dt:number,input?:JourneyInput){
     const w=this.world
@@ -2111,7 +1895,7 @@ export class MetroClient {
     if(a.playing){
       const {x,y,z}=w.journey.person
       const mode=w.journey.mode
-      w.advance(dt*(mode==='ride'?this.rate:1),a.input.sample(dt))
+      w.advance(dt,a.input.sample(dt))
       if((this.nativeHertsi||this.nativeItis||this.nativeSiiliStage)&&w.journey.eastWalk)w.journey.setWalkVelocity(w.journey.eastWalk.walkVelocity)
       if(mode==='walk'&&w.journey.walking&&!w.ordinaryManual?.platform)this.stepAccess(x,z,y)
       if(!this.world)return

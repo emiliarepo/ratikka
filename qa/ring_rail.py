@@ -161,10 +161,10 @@ def oulunkyla_lift(page, key):
     assert walk(1186.346, -6528.489)
     upper = page.evaluate("ratikka.game.walker.y")
     assert 22 < upper < 22.4
-    for name, level, exit_x, exit_z in [('Underpass · Tram 15', 17.1, 1191.94, -6534.47),
-                                       ('Tracks 3–4', upper, 1186.346, -6528.489)]:
+    for level, exit_x, exit_z in [(17.1, 1191.94, -6534.47),
+                                       (upper, 1186.346, -6528.489)]:
         assert not walk(1190.615, -6533.022)
-        page.wait_for_function("s=>document.getElementById('label-transfer').textContent===s", arg=name)
+        page.wait_for_function("document.querySelector('#prompt:not([hidden])')?.textContent.includes('Ride lift')")
         page.keyboard.press('e')
         height = page.evaluate("""([x,z,upper])=>{
             const g=ratikka.game,p=g.walker

@@ -6,7 +6,6 @@ import {createCompassLifts} from '../web/metro/central/compass-side-bank.js'
 import {centralBankRun,centralBankWorld} from '../web/metro/central/mapped-bank.js'
 import {advanceWalkSupport} from '../web/metro/access/walk-surface.js'
 import {kalaStreetGroup} from '../web/metro/access/native-kalasatama.js'
-import {metroGuidance} from '../web/ui/guidance.js'
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -79,9 +78,9 @@ async function makeExact(t: TestContext){
     const app={playing:true,settings:{},stage:{scene,restrictedNativeMetro:true,streetAccess:{portals},camera:{rotation:{x:-.1,y:.33}}},
         pages:{map:{entrances:()=>[]}},input:{draw(){},clear(){}},save(){},start(){assert.fail('no alternate scene or street teleport');}};
     const client=Object.assign(Object.create(MetroClient.prototype),{app,data,streetSession:true,nativeCentralStreet:central,
-        separateCabPractice:true,buttons:'',hud:node('hud'),world:{journey:j,view:'saloon',choose(v: string){this.view=v;},reset(){}}});
+        separateCabPractice:true,world:{journey:j,view:'saloon',choose(v: string){this.view=v;},reset(){}}});
     assert.equal(client.nativePassengerOwners(central)?.destination,kala);
-    const controls=()=>{client.update();return node('metro-actions').innerHTML;};
+    const controls=()=>client.prompt({served:true,departing:false})?.label??'';
     const route=service.routes[0],i=route.stops.findIndex(s=>s.station===station.central),
         k=route.stops.findIndex(s=>s.station===station.kala),near=route.stops.findIndex(s=>s.station===station.university);
     const next=route.next(i,302445,undefined,'M1');
@@ -106,7 +105,7 @@ test('exact original Central never renders or dispatches in-place Wait/Street ex
     const {client,j,walk,controls,central}=await makeExact(t);
     walk(false);
     assert(j.exitDistance()<3&&j.next(0),'the incident cue triggers are both present');
-    assert.doesNotMatch(controls(),/Street exits|Wait for train|Other platform|Board train/);
+    assert.doesNotMatch(controls(),/Wait for train|Board/);
     const feet={...j.person},clock=j.clock;
     for(const cmd of ['exits','wait','reverse','metro-stop','transfer','board']){
         assert(client.action(cmd));
@@ -115,9 +114,9 @@ test('exact original Central never renders or dispatches in-place Wait/Street ex
     }
     walk(true);
     assert(j.canBoard(true),'actual open M1 sill');
-    assert.match(controls(),/Board train/);
+    assert.match(controls(),/Board/);
     client.nativeCentralStreet=undefined;
-    assert.doesNotMatch(controls(),/Board train/);
+    assert.doesNotMatch(controls(),/Board/);
     assert(client.action('transfer')&&j.walking);
     client.nativeCentralStreet=central;
     assert(client.action('transfer')&&!j.walking);
@@ -130,7 +129,7 @@ test('exact native east alight uses current directional receiver for both cues a
     walk(true); assert(client.action('board')&&!j.walking);
     arrive(near);
     assert(j.nativeAlightFoot(),'University has a real rail-aligned foot but no independent receiver for this trip');
-    assert.doesNotMatch(controls(),/Step off/);
+    assert.doesNotMatch(controls(),/Step out/);
     assert(client.action('transfer')&&!j.walking);
     const exact=j.nativeRideDoor;
     arrive(k);
@@ -138,25 +137,24 @@ test('exact native east alight uses current directional receiver for both cues a
     const frame=j.train; assert(frame);
     for(const changed of [{speed:.001},{doors:.93},{offset:frame.offset+1}]){
         j.train={...frame,...changed};
-        assert.doesNotMatch(controls(),/Step off/);
+        assert.doesNotMatch(controls(),/Step out/);
         assert(client.action('transfer')&&!j.walking);
         assert.equal(j.nativeRideDoor,exact);
     }
     j.train=frame;
     j.direction=1;
-    assert.doesNotMatch(controls(),/Step off/);
+    assert.doesNotMatch(controls(),/Step out/);
     assert(client.action('transfer')&&!j.walking);
     j.direction=0;
     kala.group.removeFromParent();
-    assert.doesNotMatch(controls(),/Step off/);
+    assert.doesNotMatch(controls(),/Step out/);
     assert(client.action('transfer')&&!j.walking);
     scene.add(kala.group);
     client.world.view='cab';
-    assert.doesNotMatch(controls(),/Step off/);
-    assert.match(node('metro-hint').textContent,/Switch to the door view/);
+    assert.doesNotMatch(controls(),/Step out/);
     assert(client.action('transfer')&&!j.walking);
     client.world.view='saloon';
-    assert.match(controls(),/Step off/);
+    assert.match(controls(),/Step out/);
     const time=j.clock,arrival=j.nativeAlightFoot(); assert(arrival);
     const {foot}=arrival;
     assert(client.action('transfer')&&j.walking);
@@ -176,16 +174,14 @@ test('missing the same-world receiver does not auto-eject at terminus; ordinary 
     j.advance(.25,{});
     assert.equal(j.mode,'ride');
     assert.equal(j.arrived,false);
-    assert.doesNotMatch(controls(),/Step off/);
+    assert.doesNotMatch(controls(),/Step out/);
     assert.equal(client.action('transfer'),true);
     assert.equal(j.mode,'ride');
-    assert.match(node('metro-hint').textContent,/Pause, return to the main menu, then Continue from your last street save/);
     // Stay in the actual scheduled consist beyond its final departure.
     // A denied street transfer must not write or replace the outdoor save.
     j.advance(6,{});
     assert.equal(j.train?.stop,undefined);
-    assert.doesNotMatch(controls(),/Step off/);
-    assert.match(node('metro-hint').textContent,/Pause, return to the main menu, then Continue from your last street save/);
+    assert.doesNotMatch(controls(),/Step out/);
     assert.equal(client.save(),null);
     const ordinary=new MetroJourney(metroService(data),[]);
     client.streetSession=false;
@@ -194,7 +190,7 @@ test('missing the same-world receiver does not auto-eject at terminus; ordinary 
     ordinary.start({mode:'ride',time:next.depart-4,direction:0,index:i,line:'M1'});
     const sched=ordinary.train; assert(sched);
     ordinary.train=route.sample(sched.run,sched.run.calls[k].depart+sched.offset-4,sched.offset);
-    assert.match(controls(),/Step off/);
+    assert.match(controls(),/Step out/);
     assert(client.action('transfer')&&ordinary.walking);
     ordinary.start({mode:'ride',time:next.depart-4,direction:0,index:i,line:'M1'});
     ordinary.clock=ordinary.train.run.calls[last].depart+ordinary.train.offset-3.5;
@@ -205,7 +201,7 @@ test('missing the same-world receiver does not auto-eject at terminus; ordinary 
     practice.start({mode:'drive',time:next.depart-4,direction:0,index:i,line:'M1'});
     client.world.journey=practice;
     assert.equal(client.inPublicCabPractice,true);
-    assert.doesNotMatch(controls(),/Leave the driver|Board train|Wait for train/);
+    assert.doesNotMatch(controls(),/Board|Wait for train/);
 });
 
 test('restricted native Kalasatama still renders and operates its real north lift with E',{skip:!path},async t=>{
@@ -228,8 +224,8 @@ test('without a Metro world the existing E/T/R tram actions are never intercepte
     for (const action of ['transfer', 'board', 'wait', 'reverse', 'doors']) assert.equal(client.action(action), false);
 });
 
-test('REDI offers both floors by keyboard and touch, and ignores a stale choice outside the car',{skip:!path},async t=>{
-    const {client,app,controls,node,data,k}=await makeExact(t)
+test('REDI visits all three floors with E',{skip:!path},async t=>{
+    const {client,app,controls,data,k}=await makeExact(t)
     const doors=kalaStreetGroup.build('light',data.stations,{vuorikatuCover:false})
     t.after(()=>doors[0].dispose())
     const j=new MetroJourney(metroService(data),[],undefined,new Map([[station.kala,doors[0]]]))
@@ -240,118 +236,71 @@ test('REDI offers both floors by keyboard and touch, and ignores a stale choice 
         const [x,y,z]=kalaWorld([31.3,13.3,-3.86+offset])
         Object.assign(j.person,{x,y,z})
     }
-    for(const offset of [-.5,0,.5]){
-        position(offset)
-        const buttons=controls()
-        assert.match(buttons,/Hermannin rantatie/)
-        assert.match(buttons,/Liikkeet/)
-        assert.match(buttons,/station-lift.*<kbd>E/)
-        assert.match(buttons,/lift-alternate.*<kbd>L/)
-        assert.equal(metroGuidance(j).lift?.alternate?.label,j.lift()?.alternate?.label)
-    }
-    Object.assign(app.settings,{touch:true})
-    position(0)
-    assert.doesNotMatch(controls(),/<kbd>/)
-    const stale=j.lift()?.alternate
-    assert(stale)
-    const tap={isConnected:true,hidden:false,textContent:stale.label}
-    position(.5)
-    assert(client.action('lift-alternate',tap))
-    assert(j.lift()?.label?.includes('Liikkeet'))
     position(3)
-    assert(client.action('lift-alternate',tap))
-    position(0)
-    assert(client.action('lift-alternate',tap))
-    assert.equal(node('metro-hint').textContent,'')
-    assert.equal(stale.action(),false)
-    assert(client.action('lift-alternate'))
-    assert.doesNotMatch(controls(),/station-lift|lift-alternate/)
-    for(let i=0;i<120;i++)j.advance(1/15,{})
-    assert.equal(j.person.y,8.12)
-    controls()
-    assert.equal(stale.action(),false)
-    assert.match(controls(),/Metro D/)
-    assert.match(controls(),/Hermannin rantatie/)
+    assert.doesNotMatch(controls(),/Ride lift/)
+    for(const offset of [-.5,.5,0]){
+        position(offset)
+        assert.equal(controls(),'Ride lift')
+    }
     const keyboard=Object.assign(Object.create(Controls.prototype),{keys:{},app:{
-        playing:true,pages:{},stage:{lens:{}},action:(name:string)=>client.action(name)
+        playing:true,pages:{},stage:app.stage,action:(name:string)=>client.action(name)
     }})
-    keyboard.keyboard({code:'KeyL',preventDefault(){}})
-    assert.equal(j.lift(),undefined)
-    for(let i=0;i<120;i++)j.advance(1/15,{})
-    assert.equal(j.person.y,3.19)
-    keyboard.keyboard({code:'KeyE',preventDefault(){}})
-    assert.equal(j.lift(),undefined)
-    for(let i=0;i<120;i++)j.advance(1/15,{})
-    assert.equal(j.person.y,13.3)
-    client.world.shared=true
-    Object.assign(app.stage,{game:{},lens:{}})
-    Object.assign(app.input,{mouse:{locked:false,tip:()=>''}})
-    Object.assign(app,{metro:client.world})
-    const hud=new HUD(client.app)
-    client.app.hud=hud
-    hud.refresh()
-    assert.equal(node('hot-transfer').dataset.do,'station-lift')
-    assert.match(node('label-lift-alternate').textContent,/Liikkeet/)
-    assert(client.action('lift-alternate',tap))
-    assert.equal(node('hot-lift-alternate').hidden,true)
-    assert.equal(node('hot-transfer').hidden,true)
-    assert.equal(node('tip').hidden,true)
+    Object.assign(app.stage,{lens:{}})
+    for(const y of [8.12,3.19,13.3]){
+        keyboard.keyboard({code:'KeyE',preventDefault(){}})
+        assert.equal(controls(),'')
+        for(let i=0;i<120;i++)j.advance(1/15,{})
+        assert.equal(j.person.y,y)
+    }
 })
 
-test('Central A and inclined B offer the intermediate stop from the centre and the door edge',t=>{
+test('Central A and inclined B stop at every floor in one loop',t=>{
     fakeDOM(t)
     const bank=createCompassLifts((s,d)=>centralBankWorld([centralBankRun+s,17.8,d]))
     t.after(()=>bank.dispose())
     for(const [x,y,z,offset] of [[-319.65,4.14,-86.35,-.84],[-315.7,4.2,-28.75,.81]]){
-        const p={x,y,z,bearing:0,pitch:0}
-        const cue=()=>bank.contact.interaction?.([p.x,p.y,p.z])
-        assert.match(cue()?.alternate?.label??'',/Asematunneli/)
-        p.z+=offset
-        assert.match(cue()?.label??'',/Kompassitaso/)
-        assert(cue()?.alternate?.action())
-        assert.equal(cue()?.label,undefined)
-        for(let i=0;i<20*60;i++)advanceWalkSupport(bank.contact,p,1/60)
-        assert(Math.abs(p.y+.8)<.001)
-        assert.match([cue()?.label,cue()?.alternate?.label].join(' '),/Kompassitaso/)
-        assert.match([cue()?.label,cue()?.alternate?.label].join(' '),/Kaivokatu|Asema-aukio/)
+        const p={x,y,z:z+offset,bearing:0,pitch:0}
+        const lift=(apply?:boolean)=>bank.contact.interaction?.([p.x,p.y,p.z],apply)
+        for(const floor of [-.8,-4.2,y]){
+            assert.equal(lift()?.label,'Ride lift')
+            assert(lift(true)?.handled)
+            assert.equal(lift()?.label,undefined)
+            for(let i=0;i<30*60;i++)advanceWalkSupport(bank.contact,p,1/60)
+            assert(Math.abs(p.y-floor)<.001,JSON.stringify({x,floor,y:p.y}))
+        }
     }
 })
 
-test('Shared lift controls reach every floor without offering boarding during travel',{skip:!geometryDir},t=>{
+test('The shared prompt rides to every floor and stays empty in between',{skip:!geometryDir},t=>{
     const node=fakeDOM(t)
     const {service,data}=geometry([])
     const redi=kalaStreetGroup.build('light',data.stations,{vuorikatuCover:false})[0]
     const central=createCompassLifts((s,d)=>centralBankWorld([centralBankRun+s,17.8,d]))
     t.after(()=>{redi.dispose();central.dispose()})
-    for(const [id,door,[x,y,z],middle,bottom,keys] of [
-        [station.kala,redi,kalaWorld([31.3,13.3,-3.86]),8.12,3.19,'LLE'],
-        [station.central,central,[-319.65,4.14,-86.35],-.8,-4.2,'LLE'],
-        [station.central,central,[-315.7,4.2,-28.75],-.8,-4.2,'LEE']
+    for(const [id,door,[x,y,z],middle,bottom] of [
+        [station.kala,redi,kalaWorld([31.3,13.3,-3.86]),8.12,3.19],
+        [station.central,central,[-319.65,4.14,-86.35],-.8,-4.2],
+        [station.central,central,[-315.7,4.2,-28.75],-.8,-4.2]
     ] as const){
         const j=new MetroJourney(service,[],undefined,new Map<string,MappedStationWalk>([[id,door]]))
         j.start({mode:'walk',direction:0,index:service.routes[0].stops.findIndex(s=>s.station===id),time:43200})
         Object.assign(j.person,{x,y,z})
-        const client=Object.assign(Object.create(MetroClient.prototype),{
-            world:{shared:true,journey:j},app:{playing:true,settings:{touch:true},stage:{game:{},lens:{}},
-                input:{draw(){},mouse:{locked:false,tip:()=>''}}}
-        })
-        const app=client.app
-        app.metro=client.world
-        app.hud=new HUD(app)
-        for(const [index,target] of [middle,bottom,y].entries()){
-            app.hud.refresh()
-            assert.equal(node('tip').hidden,true)
-            const alternate=node('hot-lift-alternate')
-            assert.equal(alternate.hidden,false)
-            const label=node('label-lift-alternate').textContent
-            if(keys[index]==='L')assert(client.action('lift-alternate',{isConnected:true,textContent:label}))
-            else assert.deepEqual(journeyCommand('transfer',app.stage.game,client.world),{})
+        const metro={shared:true,journey:j}
+        const game={mode:'walk'}
+        const hud=new HUD({metro,playing:true,settings:{touch:false},stage:{game,lens:{}},
+            input:{draw(){},keyFor:()=>'E',axes:{power:0}}} as unknown as ConstructorParameters<typeof HUD>[0])
+        for(const target of [middle,bottom,y]){
+            hud.refresh()
+            assert.equal(node('prompt').hidden,false)
+            assert.equal(node('prompt').dataset.do,'transfer')
+            assert.equal(node('prompt-key').textContent,'E')
+            assert.equal(node('prompt-label').textContent,'Ride lift')
+            assert.deepEqual(journeyCommand('transfer',game as Parameters<typeof journeyCommand>[1],{...metro,stepOff:()=>false}),{})
             for(let i=0;i<20*15;i++){
                 j.advance(1/15,{})
                 if(i!==24)continue
-                app.hud.refresh()
-                assert.equal(node('tip').hidden,true)
-                for(const key of ['board','wait','transfer','lift-alternate'])assert.equal(node('hot-'+key).hidden,true)
+                hud.refresh()
+                assert.equal(node('prompt').hidden,true)
             }
             assert(Math.abs(j.person.y-target)<.001,JSON.stringify({id,x,target,y:j.person.y}))
         }

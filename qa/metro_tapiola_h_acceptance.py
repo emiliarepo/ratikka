@@ -190,7 +190,7 @@ def exercise(browser, url, profile, hz, output):
         assert max(below['y'],exact['y']) < door['y']-2.1, (below,exact)
         page.keyboard.press('e')
         page.wait_for_function('ratikka.playing&&ratikka.game.walking&&ratikka.subway.pickup?.entrance!=="n6901808975"')
-        page.wait_for_selector('#enter-metro',state='hidden')
+        page.wait_for_selector('#prompt',state='hidden')
         assert not page.evaluate('!!ratikka.metro')
         assert not errors, errors[:4]
         print(profile, hz, H, 'physical round trip, lift pause, lower-street refusal PASS', flush=True)
