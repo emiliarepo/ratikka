@@ -86,16 +86,40 @@ def main_surface(f):
                 or f.get('layer','0').startswith('-') or f.get('level','0').startswith('-'))
 
 
-def width(f,kind):
+# Metres per lane and for both edges together. Fitted to the narrow quartile of
+# Helsinki's surveyed carriageways, by class and lane count. Fast roads include
+# their paved shoulders.
+LANES = {'motorway':(3.5,2.9),'trunk':(3.5,1.7),'primary':(3.35,.9),'secondary':(3.3,.8),
+         'tertiary':(3.3,.9),'unclassified':(3.,.4),'residential':(2.8,.3),'living_street':(2.3,.3),
+         'service':(3.1,.4),'busway':(3.4,.3)}
+
+
+def carriageway(kind,lanes=None,oneway=False):
+    """Paved width of a road class, with or without a lane count."""
     road = kind.removesuffix('_link')
-    lanes = metres(f.get('lanes'),0.)
-    w = ROAD_WIDTH.get(road,PATH_WIDTH.get(kind,1.8))
-    if road in ROAD_WIDTH:
-        if lanes:
-            w = lanes * 3.13 + .36
-        elif f.get('oneway')=='yes':
-            w *= .62
-    return min(22.,max(.45,metres(f.get('width'),w)))
+    if not lanes:
+        if road=='service':
+            return ROAD_WIDTH[road]
+        lanes = 1 if oneway or road!=kind else 2
+    pitch,edges = LANES['trunk' if road=='motorway' and road!=kind else road]
+    return min(30.,max(lanes*pitch+edges,4.4 if road in ('residential','unclassified') else 3.2))
+
+
+def width(f,kind):
+    if kind.removesuffix('_link') in ROAD_WIDTH:
+        lanes = metres(f.get('lanes'),0.)
+        w = carriageway(kind,lanes,f.get('oneway')=='yes')
+        tagged = metres(f.get('width'),0.)
+        return tagged if max(2.,2.5*lanes)<=tagged<=30 else w
+    return min(22.,max(.45,metres(f.get('width'),PATH_WIDTH.get(kind,1.8))))
+
+
+def road_finish(f):
+    if f.get('surface') in ('paving_stones','cobblestone','sett'):
+        return ROADSETTS
+    if f.get('surface') in ('compacted','gravel','fine_gravel','sand','dirt','earth'):
+        return GRAVEL
+    return ROAD
 
 
 def osm_surface(f):
@@ -115,12 +139,12 @@ def osm_surface(f):
             return Feature(f.id,area_only(Polygon(f.g)),dict(material=cover or PAVE,priority=2 if cover else 6))
     if not (highway or kind in PATH_WIDTH):
         return None
-    mat = ROAD if highway else ASPHALT_CYCLE if kind=='cycleway' else GRAVEL if kind in ('path','track') else PAVE
+    mat = road_finish(f) if highway else ASPHALT_CYCLE if kind=='cycleway' else GRAVEL if kind in ('path','track') else PAVE
     if asphalt_sidewalk(f):
         mat = ASPHALT_WALK
-    if f.get('surface') in ('paving_stones','cobblestone','sett'):
-        mat = ROADSETTS if highway else SETT
-    if f.get('surface') in ('compacted','gravel','fine_gravel','sand','dirt','earth'):
+    if not highway and f.get('surface') in ('paving_stones','cobblestone','sett'):
+        mat = SETT
+    if not highway and f.get('surface') in ('compacted','gravel','fine_gravel','sand','dirt','earth'):
         mat = GRAVEL
     # Buffer by a modest fallback width. Mapped municipal edges override it.
     g = f.g.buffer(width(f,kind)/2,quad_segs=3,join_style='round')
@@ -319,8 +343,12 @@ class City:
         out.extend(resolve(self))
         for rock in self.land.skerries:
             out.append(Feature(rock.id,rock.g,dict(material=ROCK,priority=1)))
+        from .roads import Roads, carriageways
+        self.roads = Roads(self.ways,self.tracks,self.platforms,carriageways(self.streets),
+                           getattr(self,'road_details',None))
+        out.extend(self.roads.surfaces(self.land.obsolete))
         for f in self.ways:
-            if f.id in self.land.obsolete:
+            if f.id in self.land.obsolete or f.id in self.roads.of:
                 continue
             surface = osm_surface(f)
             if surface and not surface.g.is_empty:
