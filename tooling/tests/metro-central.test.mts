@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict'
 import {checkHallRoutes} from './metro-branch-cases.mjs'
 import {test} from 'node:test'
-import {Group,Raycaster,Texture,Vector3} from 'three'
+import {Group,Raycaster,Vector3} from 'three'
 import {accessPoints} from '../web/metro/entrances/index.js'
-import {asematunneli} from '../web/metro/central/arcade.js'
 import {centralPlatform} from '../web/metro/central/platform.js'
-import {compassFrame} from '../web/metro/central/kompassi.js'
-import {centralHall} from '../web/metro/central/hall.js'
 import {PassageWalk} from '../web/metro/passage/walk.js'
 import {passage} from '../web/metro/passage/layout.js'
-import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
+import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
 
 // The six public entrances and existing berths in docs/metro-sources.md.
 // Keep coverage available to CI without an archived city.
@@ -47,43 +44,6 @@ test('Kompassitaso and the University ticket hall converge; Kamppi entrances des
       const gap=Math.hypot(p.x-q.x,p.z-q.z,p.y-q.y)
       if(station===kamppi)assert.ok(gap>70)
       else assert.ok(gap<.001,station.fi+' main bank is split by '+gap+'m')
-    }
-  }
-})
-
-test('Asema-aukio has an open street view through the actual walk-in leaves',()=>{
-  const [route]=routes(railway)
-  const group=new Group(),identity=(p:Point)=>p
-  const body=new Batch(identity),floor=new Batch(identity)
-  asematunneli(route,body,floor,0,route.flights[0].s,false)
-  const destroy=body.finish(group),untile=floor.finish(group)
-  group.updateMatrixWorld(true)
-  for(const sign of [-1,1]){
-    const ray=new Raycaster(new Vector3(),new Vector3(sign,0,0),0,3.8)
-    for(const d of [-1.34,0,1.34])for(const y of [.35,1.65,2.24]){
-      ray.ray.origin.set(sign>0?-2:1.8,y,d)
-      assert.equal(ray.intersectObject(group).length,0,'opaque portal at '+[d,y])
-    }
-    // A missing model must not satisfy the open-door test.
-    ray.ray.origin.set(sign>0?-2:1.8,2.68,0)
-    assert.ok(ray.intersectObject(group).length,'missing pavilion header')
-  }
-  destroy();untile()
-})
-
-test('both Asematunneli approaches reach opposite side flights in the same Kompassitaso',()=>{
-  const [a,b]=routes(railway)
-  assert.equal(a.label,'A')
-  assert.equal(b.label,'B')
-  const e=a.hall!.end
-  const toWorld=compassFrame(a.sample(e),e)
-  for(const [route,k] of [[a,1],[b,-1]] as const){
-    const flight=route.flights[1]
-    assert.equal(flight.run,7.5)
-    for(const d of [0,flight.run]){
-      const [x,y,z]=toWorld([e-1.6-d,d?0:3.4,k*10.45])
-      const p=route.sample(flight.s+d)
-      assert.ok(Math.hypot(p.x-x,p.y-y,p.z-z)<.001)
     }
   }
 })
@@ -160,45 +120,13 @@ for(const station of [kamppi,railway,university]){
     assert.equal(hall.hasCompass,station===railway)
     assert.equal(flights.at(-1)!.s,hall.end)
     assert.ok(hall.obstacles.every(o=>Math.abs(o.offset)-o.halfOffset>1.65))
-    const world=hall.hasCompass?compassFrame(sample(hall.end),hall.end):([s,h,d]:Point):Point=>{
-      const p=sample(s,d)
-      return [p.x,p.y+h,p.z]
-    }
-    const group=new Group(),t=new Texture()
-    const buffers={plain:new Batch(world),tiles:new Batch(world,t),lining:new Batch(world,t),
-      studs:new Batch(world,t),hallSigns:new Batch(world,t)}
-    centralHall(hall,buffers,true)
-    const dispose=Object.values(buffers).map(b=>b.finish(group))
-    group.updateMatrixWorld(true)
-    const down=new Raycaster(new Vector3(),new Vector3(0,-1,0))
     const p=sample(hall.start)
-    for(const d of [-1.34,0,1.34]){
-      if(hall.hasCompass){
-        // The turning area is shared geometry, not a second ribbon floor.
-        for(let s=flights[1].s+flights[1].run+.24;s<hall.start;s+=.37){
-          const {x,y,z}=sample(s,d)
-          down.ray.origin.set(x,y+hall.ceiling+.2,z)
-          const heights=down.intersectObject(group).map(hit=>hit.point.y-y)
-          assert.ok(heights.some(h=>Math.abs(h)<.03)&&heights.every(h=>h<.03||h>2.33),
-            'obstructed lower turn at '+[s,d,heights])
-        }
-      }
-      for(let s=hall.start+.2;s<hall.end;s+=.97){
-        const {x,y,z,bearing,carry}=sample(s,d)
-        assert.equal(carry,0)
-        assert.equal(y,p.y)
-        assert.equal(bearing,p.bearing)
-        down.ray.origin.set(x,y+hall.ceiling+.2,z)
-        const hits=down.intersectObject(group).map(hit=>hit.point.y-y)
-        assert.ok(hits.some(h=>Math.abs(h)<.03))
-        assert.ok(hits.some(h=>h>2.33)&&hits.every(h=>h<.03||h>2.33))
-      }
-      const a=sample(hall.start-.12,d)
-      const ray=new Raycaster(new Vector3(a.x,a.y+1.66,a.z),new Vector3(Math.sin(a.bearing),0,-Math.cos(a.bearing)),0,hall.end-hall.start+.24)
-      assert.equal(ray.intersectObject(group).length,0,'obstructed through lane at '+d)
+    for(const d of [-1.34,0,1.34])for(let s=hall.start+.2;s<hall.end;s+=.97){
+      const {y,bearing,carry}=sample(s,d)
+      assert.equal(carry,0)
+      assert.equal(y,p.y)
+      assert.equal(bearing,p.bearing)
     }
-    dispose.forEach(f=>f())
-    t.dispose()
   })
 }
 

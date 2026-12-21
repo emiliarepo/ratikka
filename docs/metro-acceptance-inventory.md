@@ -57,9 +57,6 @@ Record a failed or unavailable connection even if another exit works.
 
 ## Different scopes of passing tests
 
-- `metro_entrances.py` draws signs and street approaches at selected
-  poses. `metro_passage.py` probes older 8–12-station mesh fixtures and
-  isolated escalator tracks, without the streaming city or ordinary input.
 - `regional_selector.py --rooms` crosses every packed entrance of the staged
   city both ways and rides the Metro through the ordinary menu. It does not
   judge the look of a doorway or walk every lift.

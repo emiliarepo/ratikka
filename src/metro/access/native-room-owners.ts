@@ -3,8 +3,6 @@ import {westRoomFit} from './native-west.js'
 import {ruoholahtiWestPublic} from './native-ruoholahti-area.js'
 import {mountedSourceSornainenA,sourceSornainenDoors} from './source-sorn-a.js'
 import {centralAreaFactories,mountedCentralK1Additional} from './native-central-area.js'
-import {KEILA_G} from '../keilaniemi/geometry.js'
-import {sourceKeilaGMounted} from '../keilaniemi/g-native-source.js'
 import {centralCompassNativeOrigin,centralPavilionNativeOrigin} from '../central/railway-native-depth.js'
 import {centralStreetStation} from '../central/street-runtime.js'
 import type {Scene} from 'three'
@@ -80,8 +78,6 @@ export function mountedNativeStreetEntry(portals:StreetPortals|undefined,scene:S
   if(kala)return {kind:'kala',portal:kala} as const
   const lauttis=sourceLauttisWestOrigin(portals,scene,data,id,true)
   if(lauttis)return {kind:'lauttis',portal:lauttis} as const
-  const g=id===KEILA_G?sourceKeilaGMounted(portals,scene,data):undefined
-  if(g)return {kind:'keila-g',portal:g.portal} as const
   const sorn=sourceSornainenDoors.some(d=>d.entrance===id)?mountedSourceSornainenA(portals,scene,data)?.doors.find(d=>d.entrance===id):undefined
   if(sorn)return {kind:'sornainen-a',portal:sorn} as const
   const exact=portals.doors.find(d=>d.entrance===id)

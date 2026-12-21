@@ -13,7 +13,7 @@ import {aaltoSouthTerrainCut,aaltoSouthTerrainProbe,aaltoSouthWallOpening,fitAal
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {accessPoints} from '../web/metro/entrances/index.js'
-import {passage} from '../web/metro/passage/index.js'
+import {passage} from '../web/metro/passage/layout.js'
 import {aaltoApron} from '../web/metro/aalto/apron.js'
 import {nativePoint,nativeEnvelope} from '../web/metro/aalto/passage.js'
 import {PassageWalk} from '../web/metro/passage/walk.js'
