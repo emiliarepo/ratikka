@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CarSection } from './index.js';
+import { smoothNormals } from './pleats.js';
 
 // Loft each pleat between the independently posed section ends, including grade changes.
 export function joint(front: CarSection, back: CarSection, material: THREE.Material, low: boolean) {
@@ -43,6 +44,8 @@ export function joint(front: CarSection, back: CarSection, material: THREE.Mater
   geo.setAttribute('position', positions);
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
+  const normals = new THREE.BufferAttribute(new Float32Array(positions.array.length), 3).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('normal', normals);
   const mesh = new THREE.Mesh(geo, material);
   mesh.name = 'Bellows';
   mesh.frustumCulled = false;
@@ -71,6 +74,7 @@ export function joint(front: CarSection, back: CarSection, material: THREE.Mater
         positions.setXYZ(i * N + j, v.x, v.y, v.z);
       }
     positions.needsUpdate = true;
-    geo.computeVertexNormals();
+    smoothNormals(indices, positions.array as Float32Array, normals.array as Float32Array);
+    normals.needsUpdate = true;
   };
 }
