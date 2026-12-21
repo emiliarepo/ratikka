@@ -101,8 +101,9 @@ function paintPending(map:Texture){
   pendingPaint.delete(map)
 }
 
-function firstDraw(map?:Texture,reflection?:Texture){
-  return function(this:Mesh){
+export function bindArtwork(mesh:Mesh,map?:Texture,reflection?:Texture){
+  if(!(map&&pendingPaint.has(map))&&!(reflection&&pendingPaint.has(reflection)))return
+  mesh.onBeforeRender=function(){
     if(map)paintPending(map)
     if(reflection)paintPending(reflection)
     this.onBeforeRender=Mesh.prototype.onBeforeRender
@@ -172,9 +173,7 @@ export class Batch {
     // Station callbacks can retain the builder after the mesh takes ownership.
     this.positions.length=this.colors.length=this.indices.length=this.panels.length=this.uv.length=0
     const mesh=new Mesh(geometry,material)
-    if((this.map&&pendingPaint.has(this.map))||(reflection&&pendingPaint.has(reflection))){
-      mesh.onBeforeRender=firstDraw(this.map,reflection)
-    }
+    bindArtwork(mesh,this.map,reflection)
     group.add(mesh)
     return ()=>{geometry.dispose();material.dispose()}
   }

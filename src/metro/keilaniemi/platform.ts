@@ -2,14 +2,14 @@ import {Group,Mesh,MeshBasicMaterial,type Texture} from 'three'
 import {islandOpenings} from './vestibule.js'
 import {aaltoSeating} from '../aalto/furniture.js'
 import {Batch,stationFrame,type Obstacle,type Point,type Station} from '../stations/frame.js'
-import {finishes,paint,signPanels,signs} from '../stations/finishes.js'
+import {batchArtwork,finishes,paint,signPanels,signs} from '../stations/finishes.js'
 import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
 
 const sides=[-1,1],cap=5.24,slot=3.64,ridge=7.06,black=0x141519,metal=0xa7acb1
 type Frame=ReturnType<typeof stationFrame>
 
 export function keilaStone(polished=false){
-  return paint(512,512,c=>{
+  return batchArtwork(512,512,c=>{
     let seed=465
     const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
     c.fillStyle=polished?'#fcf8eb':'#aaa59d';c.fillRect(0,0,512,512)

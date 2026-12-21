@@ -1,3 +1,5 @@
+import {room} from '../web/metro/vuosaari/room.js'
+import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {branchGame} from '../web/metro/vuosaari/game.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -7,6 +9,32 @@ import {metroService} from '../web/metro/service.js'
 
 const file=process.env.VUOSAARI_FILE
 const data:MetroData|undefined=file&&JSON.parse(readFileSync(file,'utf8'))
+test('either side of a Vuosaari sign paints its full text once on first sight',{skip:!data},t=>{
+  const before=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:true})})
+  t.after(()=>{
+    if(before)Object.defineProperty(globalThis,'matchMedia',before)
+    else Reflect.deleteProperty(globalThis,'matchMedia')
+  })
+  const words:string[]=[]
+  withStationCanvas(()=>{
+    const {layouts}=branchGame(data!)
+    for(const layout of layouts){
+      words.length=0
+      const {group}=room(layout)
+      assert.equal(words.length,0)
+      for(const mesh of group.children.slice().reverse())Reflect.apply(mesh.onBeforeRender,mesh,[])
+      const {fi,sv}=layout.station
+      assert.ok(words.includes(fi+'  '+sv))
+      assert.ok(words.includes('↕  Hissi · Hiss'))
+      assert.equal(words.length,new Set(words).size)
+      const first=words.slice()
+      for(const mesh of group.children)Reflect.apply(mesh.onBeforeRender,mesh,[])
+      assert.deepEqual(words,first)
+    }
+  },{fillText(text){words.push(text)}})
+})
+
 test('HSL step-free entrances and signed daytime bus transfers',{skip:!data},()=>{
   const {layouts}=branchGame(data!)
   const exits=layouts.map(l=>l.ends.map(e=>{

@@ -1,10 +1,10 @@
 import type {Group} from 'three'
 import {Batch,type Point,type Station} from './frame.js'
-import {paint} from './finishes.js'
+import {batchArtwork} from './finishes.js'
 import {exitBanks,fitText} from './wayfinding.js'
 
 export function stationDirectory(station:Station,line:readonly Station[]){
-  return paint(512,832,p=>{
+  return batchArtwork(512,832,p=>{
     p.fillStyle='#f6fbff';p.fillRect(0,0,512,832)
     p.fillStyle='#006da9';p.fillRect(0,0,512,103)
     p.fillStyle='#fff';p.font='bold 34px Arial';fitText(p,station.fi,22,44,455)

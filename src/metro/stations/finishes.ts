@@ -24,8 +24,8 @@ export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>voi
   return stationTexture(canvas)
 }
 
-// Every consumer must register the texture with Batch, including reflected
-// signs. Maps used to composite another canvas must still paint eagerly.
+// Batch binds maps and reflections automatically. Standalone meshes need
+// bindArtwork. Maps composited into another canvas must still paint eagerly.
 export function batchArtwork(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
   if(typeof matchMedia!=='function'||!matchMedia('(pointer:coarse)').matches)return paint(w,h,draw)
   const canvas=document.createElement('canvas'),map=stationTexture(canvas)

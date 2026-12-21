@@ -1,7 +1,7 @@
 import {CircleGeometry,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,Vector2} from 'three'
 import {escalatorHeight} from '../escalator/index.js'
-import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {Batch,bindArtwork,type Point} from '../stations/frame.js'
+import {batchArtwork,paint} from '../stations/finishes.js'
 import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import type {HallFloor} from '../west/contact.js'
 import type {Meritie} from './meritie.js'
@@ -22,7 +22,7 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
       const x=u-(side?angle*.046:0),z=v-(side?0:angle===2?-.046:.046)
       mesh.box(x,y-.016,z,side?.06:width+.04,width/8+.032,side?width+.04:.06,dark)
       if(typeof document==='undefined')return
-      const map=paint(1024,128,c=>{
+      const map=batchArtwork(1024,128,c=>{
         if(label.startsWith('portal')||label==='toLifts'){
           hallStrip(c,0,128,'Finnoo','Finno',label==='toLifts'?undefined:label.slice(-1),{lift:true})
           return
@@ -48,6 +48,7 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
         }else exitBoard(c,64,64,label==='C'?['C','Finnoonsilta','Finnobron']:[label,'Meritie','Sjövägen'],'↑',0,1024,64,true)
       })
       const face=new Mesh(new PlaneGeometry(width,width/8),new MeshBasicMaterial({map,fog:false}))
+      bindArtwork(face,map)
       face.rotation.y=angle*Math.PI/2
       face.position.set(u,y+width/16,v)
       node.add(face)

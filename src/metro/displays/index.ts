@@ -163,6 +163,17 @@ function paintDirection(c:CanvasRenderingContext2D,direction:0|1,rows:Rows,swedi
   }
 }
 
+function screenContext(canvas:HTMLCanvasElement,scale:number){
+  let context:CanvasRenderingContext2D|undefined
+  return ()=>{
+    if(!context){
+      context=canvas.getContext('2d')!
+      context.scale(scale,scale)
+    }
+    return context
+  }
+}
+
 function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[],
     next:(clock:number,changes?:Adjustments)=>Rows,draw:(rows:Rows,minute:number,swedish:boolean)=>void,alternate=false){
   let lastTime=NaN,lastText=''
@@ -217,8 +228,7 @@ function hallBoard(service:MetroService,room:DepartureRoom,screen:DepartureScree
   const scale=quality==='high'?1:.5
   canvas.width=w*scale
   canvas.height=h*scale
-  const c=canvas.getContext('2d')!
-  c.scale(scale,scale)
+  const context=screenContext(canvas,scale)
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   const shell=new Batch(world),faces=new Batch(world,map),height=width*h/w
@@ -229,15 +239,15 @@ function hallBoard(service:MetroService,room:DepartureRoom,screen:DepartureScree
     faces.quad([-w,0,v],[w,0,v],[w,height,v],[-w,height,v],0xffffff)
   }
   const release=[shell.finish(group),faces.finish(group)]
-  if(connections)return monitor(group,map,screen.at,release,()=>[],(_,minute)=>paintConnections(c,connections,minute))
+  if(connections)return monitor(group,map,screen.at,release,()=>[],(_,minute)=>paintConnections(context(),connections,minute))
   if(portrait)return monitor(group,map,screen.at,release,
     (clock,changes)=>departures(calls[0].route,calls[0].index,clock,changes,5),
-    (rows,_,sv)=>paintDirection(c,direction,rows,sv),true)
+    (rows,_,sv)=>paintDirection(context(),direction,rows,sv),true)
   const count=amber?5:4
   return monitor(group,map,screen.at,release,
     (clock,changes)=>calls.flatMap(({route,index})=>departures(route,index,clock,changes,count))
       .filter(r=>!r.dropOff).sort((a,b)=>a.depart-b.depart).slice(0,count),
-    (rows,minute,sv)=>amber?paintAmber(c,rows,minute,sv):paintHall(c,station,next,rows,minute),amber)
+    (rows,minute,sv)=>amber?paintAmber(context(),rows,minute,sv):paintHall(context(),station,next,rows,minute),amber)
 }
 
 function board(routes:MetroRoute[],index:number,quality:'light'|'high'){
@@ -255,8 +265,7 @@ function board(routes:MetroRoute[],index:number,quality:'light'|'high'){
   group.name=station.fi+'/'+route.id
   canvas.width=quality==='high'?1024:512
   canvas.height=canvas.width/4
-  const c=canvas.getContext('2d')!
-  c.scale(canvas.width/1024,canvas.width/1024)
+  const context=screenContext(canvas,canvas.width/1024)
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   const shell=new Batch(world),faces=new Batch(world,map)
@@ -277,7 +286,7 @@ function board(routes:MetroRoute[],index:number,quality:'light'|'high'){
   const release=[shell.finish(group),faces.finish(group)]
   return monitor(group,map,world([x,2.85,z]),release,
     (clock,changes)=>routes.flatMap(r=>departures(r,index,clock,changes,3)).sort((a,b)=>a.depart-b.depart).slice(0,3),
-    (rows,minute)=>paint(c,rows,minute,route.id+1))
+    (rows,minute)=>paint(context(),rows,minute,route.id+1))
 }
 
 export function createDisplays(service:MetroService,quality:'light'|'high',rooms:readonly DepartureRoom[]=[]){

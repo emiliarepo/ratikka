@@ -46,14 +46,16 @@ test('each platform keeps the delayed departure through its exact instant, inclu
 
 test('suspended boards per track, shared faces, cached repaints and complete release',packed,t=>{
   const data=service(),scene=new Scene()
+  let contexts=0
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>{
     const captions:string[]=[]
     const context={scale(){},fillRect(){},fillText(s:string){captions.push(s)},arc(){},beginPath(){},fill(){},stroke(){},moveTo(){},lineTo(){}}
-    return {getContext:()=>context,captions}
+    return {getContext:()=>{contexts++;return context},captions}
   }}})
   t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
   const displays=createDisplays(data,'light')
   scene.add(displays.group)
+  assert.equal(contexts,0)
   const boards=displays.group.children
   assert.equal(boards.length,data.stations.length*2)
   assert.equal(new Set(boards.map(b=>b.name)).size,data.stations.length*2)
@@ -69,6 +71,7 @@ test('suspended boards per track, shared faces, cached repaints and complete rel
     const trackSide=Math.sign((pose.x-cx)*(ex-cx)+(pose.z-cz)*(ez-cz))
     const time=route.runs[0].calls[i].depart
     displays.update(eye,time)
+    if(route.id===0&&i===0)assert.equal(contexts,2)
     assert.equal(boards.filter(b=>b.visible).length,2)
     assert.equal(board.children.length,2)
     const compact=station.id==='1000110'||station.id==='1000108'
