@@ -14,20 +14,29 @@ function model(){
 }
 
 function station(mobile:boolean){
-  const facade=model(),visits:ReturnType<typeof model>[]=[]
-  const view=centralStation(mobile,[facade],parent=>{
-    const roof=model()
-    parent.add(roof.group)
-    visits.push(roof)
-    return {models:[roof],stock:[{pad:{track:7},sm5:{group:new Group()}}],
-      update:()=>roof.update(),dispose:()=>roof.dispose(),
-      surface:(x,z,y)=>({x,z,y,kind:'platform',blocked:false}),blocks:()=>true}
+  const facades:ReturnType<typeof model>[]=[],visits:ReturnType<typeof model>[]=[]
+  const view=centralStation(mobile,()=>{
+    const facade=model()
+    facades.push(facade)
+    return {models:[facade],platforms(parent){
+      const roof=model()
+      parent.add(roof.group)
+      visits.push(roof)
+      return {models:[roof],stock:[{pad:{track:7},sm5:{group:new Group()}}],
+        update:()=>roof.update(),dispose:()=>roof.dispose(),
+        surface:(x,z,y)=>({x,z,y,kind:'platform',blocked:false}),blocks:()=>true}
+    }}
   })
-  return {view,visits,facade}
+  return {view,visits,facades}
 }
 
 test('the mobile station keeps its façade while nearby models enter and leave once',()=>{
-  const {view,visits,facade}=station(true)
+  const {view,visits,facades}=station(true)
+  view.prepare(stationAt(2308))
+  assert.equal(facades.length,0)
+  view.prepare(stationAt(2307))
+  const [facade]=facades
+  assert.equal(facade.frames,0)
   view.update(ctx,stationAt(1500))
   assert.equal(facade.frames,1)
   assert.deepEqual(view.models,[facade])
@@ -40,16 +49,21 @@ test('the mobile station keeps its façade while nearby models enter and leave o
   assert.equal(visits.length,1)
   assert.equal(first.disposals,0)
   view.update(ctx,stationAt(1443))
-  view.update(ctx,stationAt(2500))
+  view.update(ctx,stationAt(2452))
   assert.equal(first.disposals,1)
   assert.equal(view.group.visible,false)
   assert.deepEqual(view.group.children,[facade.group])
   assert.equal(facade.disposals,0)
+  view.update(ctx,stationAt(2453))
+  assert.equal(facade.disposals,1)
+  assert.equal(view.group.children.length,0)
   view.update(ctx,stationAt(0))
+  assert.equal(facades[1].frames,1)
   assert.equal(visits.length,2)
   assert.equal(view.stock[0].pad.track,7)
   view.dispose()
   assert.equal(visits[1].disposals,1)
+  assert.equal(facades[1].disposals,1)
   assert.equal(facade.disposals,1)
   assert.equal(view.group.children.length,0)
 })
