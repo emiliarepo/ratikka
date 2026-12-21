@@ -28,6 +28,7 @@ export class Batch {
   p:number[]=[]
   c:number[]=[]
   i:number[]=[]
+  clear(){this.p.length=this.c.length=this.i.length=this.panels.length=0}
   vertex(p:Vertex,color:Ink){
     this.p.push(p[0],p[1],p[2])
     const c=rgb(color)

@@ -228,3 +228,23 @@ test('planes through the same origin keep distinct inclinations',()=>{
   const g=geometry(walls.mesh(paint(),'inclinations')!)
   for(const z of [1,1+2**-23])assert.equal(owners(g,.75,.32,.75*z).length,1)
 })
+
+test('station collision defers vertex reads but keeps the original static room',async()=>{
+  const {eastMeshProbe}=await import('../web/metro/east-access/mesh-probe.js')
+  const root=new T.Group(),floor=new T.Mesh(new T.BoxGeometry(4,1,4))
+  root.add(floor)
+  floor.position.y=-.5
+  const p=floor.geometry.getAttribute('position')
+  let reads=0
+  const read=p.getX.bind(p)
+  p.getX=i=>{reads++;return read(i)}
+  const probe=eastMeshProbe(root)
+  assert.equal(reads,0)
+  floor.position.x=20
+  root.updateMatrixWorld()
+  assert.equal(probe.contact([0,0,0],0,0),0)
+  const first=reads
+  assert.ok(first>0)
+  assert.equal(probe.contact([20,0,0],20,0),undefined)
+  assert.equal(reads,first)
+})

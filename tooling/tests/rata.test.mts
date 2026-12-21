@@ -86,3 +86,23 @@ for(const child of oblique.group.children){
 }
 assert.deepEqual(banks,new Set([-20,20]))
 oblique.dispose()
+
+const streamed=createRata({rata:{
+  lines:[],points:[],portals:[],islands:[],footbridge:[[100,15,0],[120,15,0]],
+  spans:[{direction:[1,0],road:17,thickness:1,
+    points:[[-20,24,-6],[20,24,-6],[20,24,6],[-20,24,6],[-20,24,-6]]}]
+}},true)
+assert.ok(streamed)
+const initial=streamed.group.children.length
+for(let visit=0;visit<2;visit++){
+  streamed.update({},{x:0,z:0})
+  assert.equal(streamed.group.children.length,initial+1)
+  const deck=streamed.group.children.at(-1)
+  assert.ok(deck instanceof Mesh)
+  let freed=false
+  deck.geometry.addEventListener('dispose',()=>{freed=true})
+  streamed.update({},{x:2000,z:0})
+  assert.ok(freed)
+  assert.equal(streamed.group.children.length,initial)
+}
+streamed.dispose()
