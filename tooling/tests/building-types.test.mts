@@ -4,6 +4,8 @@ import {pitch,readCap} from '../web/solid/pitched.js'
 import {dress,neighbours,outlines,skylineRows} from '../web/residential/dress.js'
 import {skylineRow} from '../web/view/horizon.js'
 import {BLOCKS,HOUSES,PRIOR_GRID} from '../web/residential/priors.js'
+import {buildingKit} from '../web/view/buildings.js'
+import {openingData} from '../web/solid/openings.js'
 import {outline,simplify,wings} from '../web/solid/outline.js'
 import {shareVertices} from '../web/view/packed.js'
 import {BufferAttribute,BufferGeometry,ShapeUtils,Vector2} from 'three'
@@ -155,10 +157,58 @@ test('types follow use, storeys and size, and repeat for the same building',()=>
   assert.equal(type(box,{kind:'small',floors:1,top:4.73})?.kind,'timber')
   assert.equal(type(slab,{kind:'apartment',floors:2})?.type,'row')
   assert.equal(type(wide,{kind:'modern',floors:8,top:26.3})?.type,'block')
-  assert.equal(type(box,{kind:'office'}),undefined)
+  assert.equal(type(box,{kind:'office',floors:5}),undefined)
   assert.deepEqual(type(box,{kind:'timber'}),type(box,{kind:'timber'}))
   const colours=new Set(Array.from({length:60},(_,i)=>dress(house(prism(box,0,781),i*7919),-16600,3000)?.finish.tint?.wall))
   assert.ok(colours.size>5)
+})
+
+test('large buildings become shops, schools or halls, and none reads its height',()=>{
+  const big:Ring=[[-4000,-2500],[4000,-2500],[4000,2500],[-4000,2500]]
+  const at=(ring:Ring,b:object)=>dress({...house(prism(ring,0,1100),7),floors:null,top:11,...b},-16600,3000)
+  assert.equal(at(big,{kind:'works'})?.finish.type,'hall')
+  assert.equal(at(big,{kind:'office',floors:2})?.finish.type,'shop')
+  assert.equal(at(big,{kind:'office',floors:5}),undefined)
+  assert.equal(at(big,{kind:'campus'})?.finish.type,'pavilion')
+  assert.ok(at(big,{kind:'works'})?.plant?.length)
+  const unknown=new Set(Array.from({length:40},(_,i)=>at(big,{kind:'apartment',seed:i*7919})?.finish.type))
+  assert.deepEqual([...unknown].sort(),['hall','pavilion','shop'])
+  // The skyline foot can lie far below the floor.
+  for(const kind of ['campus','modern','apartment'])
+    assert.equal(at(big,{kind,base:-9})?.finish.type,at(big,{kind})?.finish.type)
+})
+
+test('ground-floor openings follow the soil outside each wall',()=>{
+  const ring:Ring=[[-900,-450],[900,-450],[900,450],[-900,450]]
+  // The ground climbs 1.8 m from the south wall to the north wall.
+  const h=Int16Array.from({length:193*193},(_,i)=>Math.round(Math.max(0,Math.min(1,(100.5-Math.floor(i/193))/9))*180))
+  for(let seed=1;seed<30;seed++){
+    const b={...house(prism(ring,-120,781),seed),mesh:false,rings:[[metres(ring)]]}
+    const mesh=buildingKit({}).build({x:-96,z:-96,h,buildings:[b]},new Set())
+    assert.ok(mesh)
+    const {houseInfo:t,fieldInfo:f,position}=mesh.geometry.attributes,data=openingData(mesh.geometry)
+    assert.ok(data)
+    let doors=0
+    const seen=new Set<number>()
+    for(let v=0;v<t.count;v++){
+      const start=Math.floor(Math.abs(t.getW(v))/4),spans=f.getW(v),levels=f.getZ(v)
+      if(t.getX(v)<0||!start||seen.has(start))continue
+      seen.add(start)
+      assert.ok(t.getY(v)>=256,'the wall carries its ground line')
+      const step=position.getY(v)/f.getY(v)
+      for(let i=0;i<spans;i++){
+        const [half,sill]=data.subarray((start+i*levels)*4),line=data.subarray((start+spans*levels+i)*4,(start+spans*levels+i)*4+4)
+        if(!half)continue
+        const soil=(Math.min(...line)/255-.5)*2.5
+        // A door starts at the soil and a window well above it.
+        const gap=(sill/255-soil)*step
+        if(sill/255<.2&&gap<.32)doors++
+        else assert.ok(gap>.38,`a sill stands ${gap} m above the soil`)
+      }
+    }
+    assert.ok(doors>0&&doors<3,`${doors} doors`)
+    mesh.userData.dispose()
+  }
 })
 
 test('register facts replace the area average for one building',()=>{

@@ -12,9 +12,15 @@ Outside the municipal LoD2 area the packed city holds plain extrusions. In the r
 | --- | --- | --- |
 | Outbuilding | `small`, under 60 m², or under 75 m² without storeys | Low roof, no windows |
 | House | Up to two storeys, under 330 m² | Wood or brick, wider window spacing, some blank bays |
-| Row | Up to two storeys, slender, under 1,100 m² | As a house, with one ridge along the row |
+| Row | Up to two storeys, slender, under 2,200 m², or `apartment` without storeys under 1,100 m² | As a house, with one ridge along the row |
 | Block | Three storeys or more | Period colours, mostly flat |
-| Pavilion | Other `small` buildings | School and day care finish with windows |
+| Pavilion | Other `small` buildings, and `campus` up to three storeys | School and day care finish with wide windows and an entrance canopy |
+| Shop | `office` up to two storeys | Glazed front under a canopy and sign, sheet cladding elsewhere |
+| Hall | `works` from 120 m² | Sheet cladding, loading doors, high windows, ventilation units |
+
+Larger `apartment` buildings without a mapped use are mostly retail, public and industrial in the register, so a random draw makes them shops, pavilions or halls. The packed base of a skyline building includes its foundation, so no rule reads the height.
+
+About 2% of plain extrusions carry a repaired wall mesh. Both distances leave them undressed.
 
 From the next bake, the compiler adds the construction year and cladding of the matching register building to each plain extrusion, in [`compiler/register.py`](../compiler/register.py). An outline must share more than half of the joint area. In 700 tiles of the current region that gives 3,602 of 5,365 plain buildings a year and 2,637 a cladding, where 69 had a year. These facts then replace the area average below. They do not change heights, footprints or the packed finish.
 
@@ -38,6 +44,15 @@ A rectangular house gets one gable or hip. An L, T or U shape gets a main ridge 
 
 Light and mobile leave shed roofs flat and omit eave boards.
 
+## Ground line
+
+Near walls of dressed buildings store the ground height outside at four points per bay, after the window cells in the openings texture. That costs 4 bytes per bay and no triangles. The facade shader draws a concrete plinth from the soil to just above the floor, and the layout uses the same heights.
+
+- A ground-floor window starts at least 45 cm above the soil. It is dropped when less than 60 cm of glass would remain.
+- Doors go where the floor meets the ground, within 60 cm. A house has at most two, a terrace one every other bay on one side, and a block one per long wall. A house on a very steep plot can have none.
+
+The skyline has no ground heights, so it keeps the regular openings.
+
 ## Block detail
 
 Within 175 m (225 m on High) dressed blocks get instanced detail from [`decorateBlock`](../src/residential/block.ts). It uses the bay layout of the windows.
@@ -45,6 +60,7 @@ Within 175 m (225 m on High) dressed blocks get instanced detail from [`decorate
 - Balcony stacks cover the recessed balcony bays on the side facing the sun. Some have side walls or glazing. Four in five blocks have them, where there is room above the ground and no road below.
 - Glazed stairs stand every 21 m or so on the other side, with a door and canopy at ground level.
 - Flat roofs get a raised edge.
+- One block in six gets shopfronts in the bays that face paving.
 
 Lift machine rooms, from four storeys up, belong to the building shell. The skyline draws them too, so they never appear on approach. They rise up to 2.7 m above the compiled top. Chimneys on houses only exist in the near tiles. About half of postwar slab blocks have gable ends without windows.
 
