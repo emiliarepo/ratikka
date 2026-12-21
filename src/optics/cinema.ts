@@ -147,8 +147,8 @@ vec3 exposed(vec2 uv,vec3 p,float z,bool fixedToCar){
   path *= min(1.,.022/extent);
   float jitter = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
   float n = 1.;
-  for(int i=1;i<=6;i++){
-    vec2 s = uv+path*((float(i)+jitter)/6.-.58);
+  for(int i=1;i<=SMEAR;i++){
+    vec2 s = uv+path*((float(i)+jitter)/float(SMEAR)-.58);
     // Do not drag window frames and the dashboard into the street.
     float w = step(z*.4,distanceAt(s))*step(0.,min(s.x,s.y))*step(max(s.x,s.y),1.);
     c += texture2D(image,s).rgb*w;
