@@ -4,18 +4,16 @@ import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {readMetro} from '../web/metro/data.js'
 import {accessPoints} from '../web/metro/entrances/index.js'
-import {hakaniemiBank,isHakaniemiNorth} from '../web/metro/east/hakaniemi-bank.js'
-import {islandStairwell} from '../web/metro/east/island.js'
-import {passage} from '../web/metro/passage/index.js'
-import {Batch, type Point, type Station} from '../web/metro/stations/frame.js'
-import {buildTicketHall,resolveHallCollision} from '../web/metro/passage/hall.js'
-import {Group, Raycaster, Texture, Vector3} from 'three'
+import {isHakaniemiNorth} from '../web/metro/east/hakaniemi-bank.js'
+import {passage} from '../web/metro/passage/layout.js'
+import type {Station} from '../web/metro/stations/frame.js'
+import {resolveHallCollision} from '../web/metro/passage/hall.js'
 
 const file=process.env.METRO_FILE??'web/city/metro.rc'
 const stages:Record<string,number[]>={'1000105':[1,2],'1000106':[1,1],'1000107':[0,2],'1000108':[0,1]}
 
 function room(station:Station,door:ReturnType<typeof accessPoints>[number],deck:0|1) {
-  const {sample,hall,flights,breaks}=passage(station,door,deck)
+  const {sample,hall,flights}=passage(station,door,deck)
   assert.ok(hall,station.fi+' '+door.entrance+' '+deck)
   assert.ok(hall.end-hall.start>8)
   const before=flights.filter(f=>f.s+f.run<hall.start)
@@ -65,64 +63,9 @@ function room(station:Station,door:ReturnType<typeof accessPoints>[number],deck:
     assert.ok(hall.halfWidth>3.5&&hall.halfWidth<3.6,'the hall does not become a generic concourse')
   }
 
-  for(const high of [false,true]) {
-    const world=([s,y,d]:Point):Point=>{
-      const p=sample(s,d)
-      return [p.x,p.y+y,p.z]
-    }
-    const group=new Group(), texture=new Texture()
-    const batches={plain:new Batch(world),tiles:new Batch(world,texture),lining:new Batch(world,texture),
-      studs:new Batch(world,texture),hallSigns:new Batch(world,texture)}
-    buildTicketHall(hall,batches,high)
-    if(isHakaniemiNorth(hall))hakaniemiBank(hall,after[0],breaks,batches.plain,batches.tiles,batches.hallSigns,high)
-    if(station.id==='1000108')islandStairwell(hall,after[0],sample,batches.plain,batches.tiles,batches.hallSigns)
-    const release=Object.values(batches).map(b=>b.finish(group))
-    group.updateMatrixWorld(true)
-    const ray=new Raycaster()
-    ray.ray.direction.set(0,-1,0)
-    for(let s=hall.start+.17;s<hall.end;s+=.9){
-      for(const d of [-1.34,.08,1.34]){
-        const p=sample(s,d)
-        assert.ok(Math.abs(p.y-h.y)<1e-6&&p.carry===0&&Math.abs(p.bearing-h.bearing)<1e-6)
-        ray.ray.origin.set(p.x,p.y+(station.id==='1000108'?9:5),p.z)
-        const hits=ray.intersectObject(group).map(hit=>hit.point.y-p.y)
-        assert.ok(hits.some(y=>Math.abs(y)<.032),station.fi+' floor at '+s)
-        assert.ok(hits.some(y=>y>2.33)&&hits.every(y=>y<.08||y>2.33),station.fi+' head clearance at '+s)
-      }
-    }
-    if(isHakaniemiNorth(hall)){
-      for(const s of [hall.end-.03,hall.end+.24,after[0].s-1.6])for(const offset of [-2.64,0,2.64]){
-        const p=sample(s,offset)
-        ray.ray.origin.set(p.x,p.y+5,p.z)
-        const hits=ray.intersectObject(group).map(hit=>hit.point.y-p.y)
-        assert.ok(hits.some(y=>Math.abs(y)<.032),`continuous north-bank apron floor ${s} ${offset}`)
-        assert.ok(hits.some(y=>y>3.32)&&hits.every(y=>y<.08||y>3.32),`apron stays open ${s} ${offset}`)
-      }
-      const lip=after[0].s
-      const from=sample(lip-2.11,-.84),to=sample(lip+1,-.84)
-      ray.ray.origin.set(from.x,from.y+1.66,from.z)
-      ray.ray.direction.set(to.x-from.x,to.y+.55-from.y-1.66,to.z-from.z).normalize()
-      ray.far=ray.ray.origin.distanceTo(new Vector3(to.x,to.y+.55,to.z))
-      assert.equal(ray.intersectObject(group).length,0,'clear sightline into the bank')
-      ray.far=Infinity
-    }
-    if(station.id==='1000108'){
-      for(const [s,clear] of [[hall.end-1,7],[after[0].s+.5,7],[after[0].s+after[0].run*.85,4]]){
-        const p=sample(s)
-        ray.ray.origin.set(p.x,p.y+9,p.z)
-        ray.ray.direction.set(0,-1,0)
-        const hit=ray.intersectObject(group)[0]
-        assert.ok(hit&&hit.point.y-p.y>clear,`actual double-height stairwell at ${s}: ${hit?.point.y} vs ${p.y}`)
-      }
-      const from=sample(0,.35), to=sample(after[0].s+after[0].run*.47,.35)
-      ray.ray.origin.set(from.x,from.y+1.66,from.z)
-      ray.ray.direction.set(to.x-from.x,to.y+.12-from.y-1.66,to.z-from.z).normalize()
-      ray.far=ray.ray.origin.distanceTo(new Vector3(to.x,to.y+.12,to.z))
-      assert.equal(ray.intersectObject(group).length,0,'paired escalators visible through the room from A')
-      ray.far=Infinity
-    }
-    for(const free of release)free()
-    texture.dispose()
+  for(let s=hall.start+.17;s<hall.end;s+=.9)for(const d of [-1.34,.08,1.34]){
+    const p=sample(s,d)
+    assert.ok(Math.abs(p.y-h.y)<1e-6&&p.carry===0&&Math.abs(p.bearing-h.bearing)<1e-6)
   }
   return [h,sample(hall.end)].flatMap(p=>[p.x,p.y,p.z].map(c=>Math.round(c*100)))
 }

@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {CanvasTexture,Group,Mesh,Raycaster,Texture,Vector3} from 'three'
 import {accessPoints} from '../web/metro/entrances/index.js'
-import {passage} from '../web/metro/passage/index.js'
+import {passage} from '../web/metro/passage/layout.js'
 import {PassageWalk} from '../web/metro/passage/walk.js'
 import {harbourMouth} from '../web/metro/west/junction.js'
 import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
 import {harbourPlatform} from '../web/metro/west/harbour.js'
-import {harbourClock} from '../web/metro/west/clock.js'
+import {suspendedClock} from '../web/metro/west/clock.js'
 import {WestPanels} from '../web/metro/west/panels.js'
 import {iceField} from '../web/metro/west/platform.js'
 
@@ -270,9 +270,7 @@ test('West entrance lettering and maps keep their proportions on tall and wide f
 })
 
 test('Ruoholahti hall clock tracks the game minute and releases the hands',()=>{
-  const [{hall}]=routes(ruoho)
-  const group=new Group(),map=new CanvasTexture(),skin=new WestPanels(p=>p,map)
-  const clock=harbourClock(hall,new Batch(p=>p),skin,p=>p,group)
+  const group=new Group(),clock=suspendedClock([0,3,1.38],new Batch(p=>p),p=>p,group)
   try{
     const hands=group.children[0]
     assert.ok(hands instanceof Mesh)
@@ -291,7 +289,6 @@ test('Ruoholahti hall clock tracks the game minute and releases the hands',()=>{
     assert.deepEqual(Array.from(position.array),noon)
   }finally{
     clock.dispose()
-    map.dispose()
   }
   assert.equal(group.children.length,0)
 })
