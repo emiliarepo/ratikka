@@ -6,7 +6,7 @@ In `web/view/decoration.js`, import the kit and add one instance to the existing
 
 ```js
 import {createKivitalo} from '../kivitalo/index.js'
-const kits=[createFronts(fronts),createResidential(),createGranite(),createQuays(),
+const kits=[createFronts(fronts),createResidential(),createQuays(),
   createKivitalo(fronts,city.buildings.plaster)]
 ```
 

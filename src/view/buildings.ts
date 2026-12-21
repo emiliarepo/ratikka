@@ -1,4 +1,5 @@
-import {exposedBase,uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from '../solid/openings.js'
+import {surroundingsShader} from '../surroundings/index.js'
+import {exposedBase,groundLine,uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from '../solid/openings.js'
 import {frontRows,occupiedBays,type BayPlane,type FrontRow} from '../solid/fronts.js'
 import {alignSashes,sashFlag} from '../kivitalo/survey.js'
 import * as T from 'three'
@@ -8,9 +9,10 @@ import {roofFinish,sheet,setback,type WallExtent} from './roof.js'
 import {windowLight} from './windows.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../core/rc.js'
-import {dress,neighbours,type Finish} from '../residential/dress.js'
-import {blankGable,registerFacts} from '../residential/typology.js'
+import {dress,neighbours,outlines,skylineRows,type Finish} from '../residential/dress.js'
+import {blankGable,frontScore,registerFacts} from '../residential/typology.js'
 import {stationShells} from '../residential/stations.js'
+import type {Ring} from '../solid/outline.js'
 import type {PitchedRoof} from '../solid/pitched.js'
 import type {Sky} from './weather.js'
 
@@ -35,6 +37,8 @@ interface BuildingTile {
 type WeatherUniforms=Partial<Pick<Sky,'u'>>
 interface Plane extends WallExtent,BayPlane {
   finish:number;occupied:number;offset:number
+  // Ground heights follow the window cells of this wall.
+  grounded:boolean
   triangles:Triangle[]
   nx:number;ny:number;nz:number;distance:number
 }
@@ -94,6 +98,7 @@ const palette:Readonly<Partial<Record<string,readonly number[]>> & {apartment:re
   garage:     [0x919a9c,0xb8b8b2,0x737e83,0xc0bcb1],
   station:    [0x8d9294,0xa9aaa6,0x6f777b],
   mall:       [0xa79b8c,0x9a9287,0xb3aca0],
+  hall:       [0xb7bdbe],
 }
 const roof=[0x595b5e,0x797676,0x697373,0x525b60,0x6d7476,0x815b4b,0x535e5c,0x455258]
 const kind=Object.keys(palette)
@@ -212,8 +217,62 @@ const head=vary+openingShader+`
     }
     return wall;
   }
+  // Coated sheet in metres along and up the wall: upright profile, wide flat
+  // panels, or shallow horizontal profile. Detail fades before it can shimmer.
+  vec3 clad(vec3 wall,vec2 p,float pattern,float dist){
+    vec2 size=pattern<.5?vec2(1.15,99.):pattern<1.5?vec2(6.,1.2):vec2(6.,99.);
+    vec2 q=p/size,aa=max(fwidth(p),vec2(.002));
+    float tone=.95+.1*hash(floor(q)+7.);
+    vec2 gap=min(fract(q),1.-fract(q))*size;
+    vec2 joint=(1.-smoothstep(vec2(.012),vec2(.012)+aa,gap))*min(vec2(1.),.03/aa);
+    float along=pattern<.5?p.x*4.:p.y*5.;
+    float fold=pattern>.5&&pattern<1.5?0.:cos(6.2831853*along)*(1.-smoothstep(.18,.5,fwidth(along)));
+    float dust=noise(vec2(p.x*.9,p.y*.12)+3.)-.5;
+    return wall*mix(1.,tone,1.-smoothstep(60.,180.,dist))*(1.+.09*fold+.10*dust)*(1.-.38*max(joint.x,joint.y));
+  }
+  vec3 halls(vec3 wall,vec2 p,float rise,float headRoom,vec3 n,vec3 v,vec3 refl,float dist,float seed,out vec3 glow){
+    glow=vec3(0.);
+    vec3 base=wall;
+    // Long walls change shade from one building phase to the next.
+    if(mod(seed,5.)<3.)wall*=mix(1.,.72,step(.6,hash(vec2(floor(p.x/12.),seed))));
+    wall=clad(wall,p,mod(seed,3.),dist);
+    vec2 wp=vField.xy,cell=floor(wp),uv=wp-cell,dd=max(fwidth(wp)*.68,vec2(.0002));
+    // A darker or lighter band under the roof edge.
+    if(mod(seed,4.)<2.)wall=mix(wall,mod(seed,8.)<4.?base*.45:mix(base,vec3(.8),.6),line(headRoom,.13,dd.y));
+    float kerb=max(.04,wp.y-rise+.10),concrete=1.-smoothstep(kerb-dd.y,kerb+dd.y,wp.y);
+    wall=mix(wall,vec3(.36,.355,.34)*(.88+.24*noise(p*1.9)),concrete);
+    if(vOffset<=0||cell.x<0.||cell.x>=vField.w||wp.y<0.||wp.y>=vField.z)return wall;
+    vec4 bay=openingAt(vOffset+int(cell.x)*int(vField.z+.5)+int(cell.y));
+    if(bay.x==0.)return wall;
+    float x=abs(uv.x-.5),reach=bay.x>.49?.6:bay.x;
+    float inner=smoothstep(-dd.x,dd.x,reach-x)*smoothstep(-dd.y,dd.y,min(uv.y-bay.y,bay.z-uv.y));
+    if(bay.w>.9){
+      // Sectional door with a row of small lights.
+      float slat=line(abs(fract((uv.y-bay.y)*8.)-.5),.44,dd.y*8.);
+      vec3 door=mix(vec3(.50,.52,.53),base,mod(seed,2.)*.4)*(.7+.3*slat);
+      float lights=line(abs(uv.y-bay.y-(bay.z-bay.y)*.62),.028,dd.y)*line(abs(fract(uv.x*7.)-.5),.36,dd.x*7.)*line(x,bay.x*.86,dd.x);
+      door=mix(door,vec3(.07,.09,.10),lights);
+      float rim=smoothstep(-dd.x,dd.x,reach+.02-x)*smoothstep(-dd.y,dd.y,bay.z+.02-uv.y)*step(bay.y,uv.y);
+      return mix(mix(wall,vec3(.12),rim),door,inner);
+    }
+    bool shop=bay.w>.5;
+    float fres=.12+.7*pow(1.-max(0.,dot(n,v)),3.);
+    vec3 reflected=mix(vec3(.05,.08,.09),mix(skyMid,skyTop,.27),smoothstep(.08,.16,refl.y));
+    #ifdef STREET_MIRROR
+      if(inner>.01&&dist<120.)reflected=streetSeen(vSurface+n*.2,refl);
+    #endif
+    float mullion=line(abs(fract(uv.x*4.+.5)-.5),.022,dd.x*4.);
+    if(shop)mullion=max(mullion,line(abs(uv.y-bay.z+.13),.007,dd.y));
+    mullion*=1.-smoothstep(.02,.12,dd.x);
+    float shelf=noise(vec2(floor(uv.x*8.)+cell.x*8.,floor(uv.y*9.))+seed);
+    vec3 glass=(shop?vec3(.13,.12,.10):vec3(.05,.06,.065))*(.6+.8*shelf);
+    float pane=inner*(1.-mullion);
+    glow=(reflected*fres+vec3(1.,.82,.55)*night*(shop?.75:.25*step(.5,hash(cell+seed))))*pane;
+    return mix(mix(wall,vec3(.10,.105,.11),inner),glass,pane);
+  }
   vec3 windows(vec3 wall,out vec3 glow){
-    float style=vType.x,seed=vType.y;
+    float style=vType.x,seed=mod(vType.y,256.);
+    bool grounded=vType.y>255.5;
     bool ground=vField.y<1.;
     bool civic=style==3.;
     bool wood=style==4.;
@@ -247,16 +306,26 @@ const head=vary+openingShader+`
     float floorNo=max(.1,vField.z);
     float headRoom=floorNo-wp.y;
     // Grounding and the separate, often rusticated granite plinth.
-    float footing=smoothstep(.0,.54,wp.y);
-    wall*=mix(high>0.?.42:.46,1.,smoothstep(-.05,high>0.?.42:.36,wp.y));
+    // Dressed buildings carry the ground line outside each wall.
+    float soil=0.;
+    if(grounded&&vField.w>.9){
+      float at=clamp(wp.x,0.,vField.w-.001);
+      vec4 line=openingAt(vOffset+int(vField.w+.5)*int(floorNo+.5)+int(at));
+      float part=fract(at)*3.;
+      soil=(part<1.?mix(line.x,line.y,part):part<2.?mix(line.y,line.z,part-1.):mix(line.z,line.w,part-2.))*2.5-1.25;
+    }
+    float rise=wp.y-soil;
+    wall*=mix(high>0.?.42:.46,1.,smoothstep(-.05,high>0.?.42:.36,rise));
     wall*=1.-.11*smoothstep(.24,.0,headRoom);
     wall*=wallGrain.x+wallGrain.y*noise(vSurface.xz*.19+vSurface.y*.11);
     vec2 metres=vec2(dot(vSurface.xz,vec2(-n.z,n.x)),vSurface.y);
-    if(high>0.&&style!=11.)wall=weathered(wall,metres,n,seed,dist,headRoom*3.2,wp.y*3.2,brick||wood||newbuild);
+    if(high>0.&&style!=11.)wall=weathered(wall,metres,n,seed,dist,headRoom*3.2,rise*3.2,brick||wood||newbuild);
     // Continuous folded sheet on parking garages. Window bays
     // otherwise restart on each small facet of the surveyed cylinder.
     if(vType.z<-.5){
       glow=vec3(0.);
+      if(vType.z<-2.5)return clad(wall,vec2(dot(vSurface.xz,vec2(-n.z,n.x)),vSurface.y),1.,dist)
+        *mix(vec3(.62,.64,.66),vec3(1.),smoothstep(.10,.18,wp.y));
       vec2 rib=vSurface.xz*4.;
       vec2 wave=cos(6.2831853*rib)*(1.-smoothstep(vec2(.20),vec2(.52),fwidth(rib)));
       float fold=dot(wave,n.zx*n.zx);
@@ -287,7 +356,18 @@ const head=vary+openingShader+`
       float soffit=smoothstep(.0,.05,wp.y-2.);
       return panel*(1.-.35*seam)*mix(.45,1.,soffit)*(1.-.3*line(headRoom,.05,dd.y));
     }
-    if(wp.y<.21&&!office){
+    if(style==15.)return halls(wall,metres,rise,headRoom,n,v,refl,dist,seed,glow);
+    float footed=grounded?max(.05,soil+.11):.168;
+    if(grounded){
+      if(wp.y<footed){
+        // Cast concrete from the soil up to just above the floor.
+        vec3 slab=vec3(.33,.325,.31)*(.9+.2*noise(metres*vec2(1.7,2.9)+seed));
+        slab*=1.-.35*(1.-smoothstep(.0,.05,rise));
+        slab*=1.-.4*line(footed-wp.y,.012,dd.y);
+        glow=vec3(0.);
+        wall=slab;
+      }
+    }else if(wp.y<.21&&!office){
       vec3 plinth=mix(wall,vec3(.236,.209,.179),.65);
       vec2 block=vec2(wp.x*2.35,wp.y*6.5+.22);
       block.x+=.5*mod(floor(block.y),2.);
@@ -295,14 +375,14 @@ const head=vary+openingShader+`
       plinth*=.76+.31*hash(block);
       wall=mix(plinth*(1.-close*.49*join),wall,smoothstep(.156,.18,wp.y));
     }
-    if(brick&&wp.y>.17){
+    if(brick&&wp.y>(grounded?footed:.17)){
       vec2 tile=vec2(wp.x*10.,vSurface.y*11.);
       tile.x+=.5*mod(floor(tile.y),2.);
       vec2 d=min(1.-fract(tile),fract(tile));
       float grout=1.-smoothstep(.01,.079,min(d.x*2.4,d.y));
       grout=mix(grout,.12,smoothstep(.003,.019,max(dd.x,dd.y)));
       wall*=mix(1.,.82+.37*hash(tile)+.33*grout,close*(1.-smoothstep(.005,.04,max(dd.x,dd.y))));
-    }else if(wood){
+    }else if(wood&&wp.y>(grounded?footed:-99.)){
       wall*=1.-.21*close*line(abs(fract(wp.x*12.)-.5),.05,dd.x*5.);
     }else if(!newbuild&&(historic||civic||funz)){
       if(ground||classic){
@@ -331,7 +411,7 @@ const head=vary+openingShader+`
     float sill=shop?.103:balcony?.13:works?.40:office?.205:.225;
     float lintel=shop?.85:civic?.812:jugend?.824:historic?.777:office?.871:.766;
     if(vType.w<-.5){halfW*=.80;sill+=.057;}
-    bool entry=ground&&abs(cell.x-floor(vField.w*.51))<.1;
+    bool entry=ground&&!grounded&&abs(cell.x-floor(vField.w*.51))<.1;
     if(entry){sill=.012;halfW=shop?.32:.284;}
     float rhythm=0.;
     bool plainPane=false;
@@ -343,6 +423,8 @@ const head=vary+openingShader+`
       if(plainPane)shop=false;
       if(bay.y>sill+.005||plainPane)balcony=false;
       halfW=bay.x;sill=bay.y;lintel=bay.z;rhythm=bay.w;
+      // A door starts within a few centimetres of the soil. Windows do not.
+      if(grounded&&ground)entry=sill<soil+.1&&sill<.2;
     }
     // Water leaves the ends of each sill and streaks the render below.
     if(high>0.&&!ground&&!balcony&&uv.y<sill){
@@ -429,6 +511,11 @@ const head=vary+openingShader+`
     vec3 reflected=mix(vec3(.045,.078,.092),mix(skyMid,skyTop,.27),skyFade);
     float specAA=1.-smoothstep(.05,.36,dd.x+dd.y);
     float specExp=mix(18.,56.,specAA);
+    #ifdef STREET_MIRROR
+      // Old panes sit a little out of true, so each shows its own slice.
+      vec3 lean=(vec3(hash(cell+seed+71.),hash(cell+seed+83.),hash(cell+seed+97.))-.5)*.03;
+      if(inner*pane*(1.-fade)>.01)reflected=streetSeen(vSurface+n*.2,normalize(refl+lean));
+    #endif
     reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),specExp)*sunBright*mix(.38,.92,specAA);
     reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),150.)*sunBright*.95*specAA;
     float fres=.25+.63*pow(1.-max(.0,dot(n,v)),3.);
@@ -548,7 +635,8 @@ const finish=`
 
 function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'helsinki-facade-8'
+  mat.userData.panes=true
+  mat.customProgramCacheKey=()=> 'helsinki-facade-10'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
     shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -560,7 +648,7 @@ function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
       vOffset=int(abs(houseInfo.w))/4;
       vType.w=sign(houseInfo.w)*mod(abs(houseInfo.w),4.);
     `)
-    shader.fragmentShader=alignSashes(head)+shader.fragmentShader.replace('#include <color_fragment>',finish)
+    shader.fragmentShader=surroundingsShader+alignSashes(head)+shader.fragmentShader.replace('#include <color_fragment>',finish)
   }
   return mat
 }
@@ -629,6 +717,65 @@ export function inspectEntries(tile:BuildingTile,fronts:unknown,visit:(id:string
   }
 }
 
+type Ground=ReturnType<typeof groundLine>
+type Doors=ReadonlyMap<Plane,ReadonlySet<number>>
+
+// Put front doors in bays where the floor is close to the ground outside. A
+// house gets one or two, a terrace one per home, and a block one per wall.
+function doorways(b:Building,planes:readonly Plane[],soil:ReadonlyMap<Plane,Ground>,longest:number,storey:number):Doors{
+  const rows:{p:Plane;bays:{i:number;miss:number}[]}[]=[]
+  for(const p of planes){
+    const line=soil.get(p)
+    if(!line||p.spans<1||p.bottom>b.base+.2||p.top<b.base+2.2)continue
+    const pitch=(p.hi-p.lo)/p.spans,bays:{i:number;miss:number}[]=[]
+    for(let i=0;i<p.spans;i++){
+      const u=p.lo+(i+.5)*pitch,heights=[line(u-.28*pitch),line(u),line(u+.28*pitch)].map(y=>y-b.base)
+      const low=Math.min(...heights),high=Math.max(...heights)
+      if(low<-.6||high>Math.min(.5,storey-2.35))continue
+      bays.push({i,miss:Math.max(-low,high*1.5)+Math.abs((i+.5)/p.spans-.5)*.3+hash(b.seed+i*13+Math.round(p.lo*5))%16*.01})
+    }
+    if(bays.length)rows.push({p,bays:bays.sort((a,c)=>a.miss-c.miss)})
+  }
+  const doors=new Map<Plane,Set<number>>()
+  if(b.type==='block'||b.type==='pavilion'){
+    for(const {p,bays} of rows)if(p.hi-p.lo>longest*.45)doors.set(p,new Set([bays[0].i]))
+    return doors
+  }
+  rows.sort((a,c)=>a.bays[0].miss-(a.p.hi-a.p.lo)/longest-(c.bays[0].miss-(c.p.hi-c.p.lo)/longest))
+  if(b.type==='row'&&rows.length){
+    const [{p,bays}]=rows
+    doors.set(p,new Set(bays.filter(({i})=>i%2===b.seed%2||p.spans===1).map(({i})=>i)))
+    return doors
+  }
+  for(const {p,bays} of rows.slice(0,b.type==='hall'?4:2))doors.set(p,new Set([bays[0].i]))
+  return doors
+}
+
+// Cells of a sheet-clad wall. The last byte says what fills the opening:
+// 170 is shop glazing, 255 a loading door and 85 a high window.
+function hallBays(b:Building,p:Plane,levels:number,storey:number,shopfront:boolean,doors:Doors|undefined,line:Ground,atlas:number[]){
+  const pitch=(p.hi-p.lo)/p.spans,fits=wallCoverage(p.triangles),strip=hash(b.seed+3)%5<3
+  for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
+    const center=p.lo+(i+.5)*pitch,y=b.base+j*storey,top=j===levels-1
+    const place=(half:number,low:number,high:number,code:number)=>{
+      const reach=Math.min(half,.495)*pitch
+      let sill=low
+      if(line)sill=Math.max(low,(Math.max(line(center-reach),line(center),line(center+reach))+(code===85?.6:.06)-y)/storey)
+      if((high-sill)*storey<(code===85?.5:1.9)||!fits(center-reach,center+reach,y+sill*storey,y+high*storey))return false
+      atlas.push(Math.round(half*255),Math.round(sill*255),Math.round(high*255),code)
+      return true
+    }
+    if(j===0&&shopfront&&place(.5,.02,.6,170))continue
+    // Loading doors need the ground, so the skyline leaves them out.
+    if(j===0&&line&&(b.type==='hall'&&hash(b.seed+i*11+Math.round(p.lo))%3===0||doors?.get(p)?.has(i))&&
+       Math.abs(line(center)-b.base)<.5&&place(Math.min(.4,1.9/pitch),0,Math.min(.8,3.7/storey),255))continue
+    // Shops keep a tall window here and there on their other sides.
+    if(j===0&&b.type==='shop'&&line&&!shopfront&&hash(b.seed+i*7+Math.round(p.lo*3))%4===0&&place(.3,.12,.6,170))continue
+    if(top&&strip&&place(.5,.66,.84,85))continue
+    atlas.push(0,0,0,0)
+  }
+}
+
 function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void){
   const a=b.tri
   const fitted=sashFlag(b)===2
@@ -639,7 +786,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   // The glazed podium of a mall keeps the office bays.
   const mall=use==='mall',typ=mall?11:surface
   const height=b.top-base
-  const floorH=(typ===3||typ===5?4.05:typ===6||typ===11?3.7:typ===1?4.6:3.18)
+  const floorH=(typ===3||typ===5?4.05:typ===6||typ===11?3.7:typ===1?4.6:typ===15?5:3.18)
   const estimated=b.mesh&&height>7?height*.865:height
   const num=clamp(Number(b.floors)||Math.round(estimated/floorH),1,55)
   const stories=clamp(estimated/num,floorH*.90,floorH*1.14)
@@ -677,7 +824,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     if(!p){
       const theta=Math.round(Math.atan2(nx||0,nz)*38)/38
       p={x:a[q]*.01,z:a[q+2]*.01,dx:Math.cos(theta),dz:-Math.sin(theta),lo:Infinity,hi:-Infinity,
-        bottom:Infinity,top:-Infinity,area:0,finish:0,spans:0,occupied:0,offset:0,triangles:[],
+        bottom:Infinity,top:-Infinity,area:0,finish:0,spans:0,occupied:0,offset:0,grounded:false,triangles:[],
         nx,ny,nz,distance:a[q]*nx+a[q+1]*ny+a[q+2]*nz}
       planes.push(p)
     }
@@ -724,8 +871,30 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   const storeys=clamp((highest-base)/num,stories*.9,stories*1.11)
   const levels=clamp(Math.round((highest-base)/storeys),1,60)
   const storey=clamp((highest-base)/levels,2.64,5.25)
+  // Dressed buildings stand on their own ground line. Pick doors where the
+  // floor meets it.
+  const soil=b.type&&grade?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<1e-6?groundLine(grade,p):undefined])):undefined
+  const doors=soil?doorways(b,planes,soil,longest,storey):undefined
+  let front=-Infinity
+  if(b.type==='shop')for(const p of planes)if(p.hi-p.lo>longest*.55)front=Math.max(front,frontScore(b.seed,p.dx,p.dz))
+  const describe=(p:Plane)=>{
+    const line=soil?.get(p)
+    if(!line)return
+    p.grounded=true
+    // Four heights across each bay, within 1.25 storeys of the floor.
+    for(let i=0;i<p.spans;i++)for(let k=0;k<4;k++)
+      atlas.push(Math.round(clamp((line(p.lo+(i+k/3)*(p.hi-p.lo)/p.spans)-base)/storey/2.5+.5,0,1)*255))
+  }
   for(const p of planes){
     if(!p.spans||!typ||unglazed(use))continue
+    const line=soil?.get(p)
+    if(typ===15){
+      p.offset=atlas.length/4
+      const shopfront=b.type==='shop'&&p.hi-p.lo>longest*.55&&frontScore(b.seed,p.dx,p.dz)>front-.03
+      hallBays(b,p,levels,storey,shopfront,doors,line,atlas)
+      describe(p)
+      continue
+    }
     const pitch=(p.hi-p.lo)/p.spans
     const step=p.finish===setback?p.top-p.bottom:storey
     const datum=p.finish===setback?p.bottom-step*(levels-1):base
@@ -733,6 +902,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     p.offset=atlas.length/4
     if(blankGable(b,p.hi-p.lo,longest)){
       for(let i=0;i<p.spans*levels;i++)atlas.push(0,0,0,0)
+      describe(p)
       continue
     }
     for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
@@ -744,16 +914,16 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       const historic=typ===5||typ===6,office=typ===11
       const shop=ground&&p.spans>1&&(historic||typ===7||office||typ===9)
       const entranceBay=i===Math.floor(p.spans*.51)
-      const entry=ground&&entranceBay
+      const entry=ground&&(doors?!!doors.get(p)?.has(i):entranceBay)
       // Homes leave part of each wall blank instead of repeating every bay.
       if(b.bay&&!entry&&p.spans>1&&hash(b.seed+i*37+j*101+Math.round(p.lo*7))%4===0){
         atlas.push(0,0,0,0)
         continue
       }
       const balcony=typ>=8&&typ<=10&&!ground&&(i+b.seed%251)%3===0
-      let width=shop?.417:office?.441:typ===1?.348:historic?.244:typ===7?.301:typ>=9?.319:typ===4?.242:typ===3?.258:.284
+      let width=shop?.417:b.type==='pavilion'?.43:office?.441:typ===1?.348:historic?.244:typ===7?.301:typ>=9?.319:typ===4?.242:typ===3?.258:.284
       let sill=shop?.103:balcony?.13:typ===1?.40:office?.205:.225
-      let head=shop?.85:typ===3?.812:typ===6?.824:historic?.777:office?.871:.766
+      let head=shop?.85:b.type==='pavilion'?.8:typ===3?.812:typ===6?.824:historic?.777:office?.871:.766
       let rhythm=0
       if(pitch<2.06){width*=.8;sill+=.057}
       if(entry){sill=.012;width=shop?.32:.284}
@@ -778,10 +948,22 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
         }
       }
       const center=p.lo+(i+.5)*pitch,y=datum+j*step
+      if(line){
+        // Leave wall between the soil and the sill, or drop the window.
+        const reach=width*pitch,high=Math.max(line(center-reach),line(center),line(center+reach))
+        const least=(high+(entry?.03:.45)-y)/step
+        if(least>sill){
+          sill=least
+          if(!entry&&(head-sill)*step<.6||entry&&(head-sill)*step<1.9){
+            atlas.push(0,0,0,0)
+            continue
+          }
+        }
+      }
       const trim=historic||typ===3||typ===4
       const jamb=Math.max(shop?.493:balcony?.46:0,Math.max(width,plainWidth)+(trim?.075:.04))*pitch
       const left=center-jamb,right=center+jamb
-      const bottom=y+(entry?0:Math.min(sill,plainSill)-(trim?.085:.03))*step
+      const bottom=y+(entry?0:(line?sill:Math.min(sill,plainSill))-(trim?.085:.03))*step
       const lintel=y+Math.max(shop?.97:0,Math.max(head,plainHead)+(trim?.1:.045))*step
       if(!fits(left,right,bottom,lintel)){
         // Keep the grid and try a single smaller sash under a rake or beside a cut.
@@ -790,7 +972,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
         const low=y+(.28-(trim?.085:.03))*step
         if(entry||fitted||b.landmark||b.sompa||
            !fits(center-radius,center+radius,low,y+(ground?1:.64+(trim?.1:.045))*step)||
-           ground&&(!grade||p.finish!==0||Math.abs(p.ny)>=1e-6||
+           ground&&(!!line||!grade||p.finish!==0||Math.abs(p.ny)>=1e-6||
                     !exposedBase(grade,p,center,radius,y,low))){
           atlas.push(0,0,0,0)
           continue
@@ -799,7 +981,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       }else if(fitted){
         width=plainWidth;sill=plainSill;head=plainHead;rhythm=0
       }
-      if(grade&&p.finish===0&&Math.abs(p.ny)<1e-6){
+      if(grade&&!line&&p.finish===0&&Math.abs(p.ny)<1e-6){
         if(entry&&b.mesh){
           const clearance=Math.round(head*255)/255-(historic||typ===3?.175:0)
           sill=threshold(b,grade,p,center,jamb,y,step,clearance,cx,cz,inspect)/255
@@ -811,6 +993,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
          !fits(center-.425*pitch,center+.425*pitch,y+.046*step,y+.942*step))rhythm=85
       atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
     }
+    describe(p)
   }
   return {faces,levels,storey,typ:surface}
 }
@@ -859,7 +1042,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         dst.field[it+3]=ribbed?1:0
       }
       dst.type[it]=p?typ:finish
-      dst.type[it+1]=random;dst.type[it+2]=garage?-2:(brick?1:0)+2*(p?.occupied||0)
+      dst.type[it+1]=random+(p?.grounded?256:0);dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)
       slot++
     }
   }
@@ -892,16 +1075,14 @@ function sheets(tri:Int32Array,tone:number,dst:Attributes,slot:number,cx:number,
   return slot
 }
 
-const outer=(rings:unknown)=>{
-  const ring:unknown=list(rings)&&list(rings[0])?rings[0][0]:undefined
-  return list(ring)?ring as readonly (readonly [number,number])[]:[]
-}
+const parts=(rings:unknown)=>list(rings)?rings as readonly (readonly Ring[])[]:[]
 // Type every plain extrusion of a tile, with party walls found between them.
-function dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Building)=>unknown,economy=false){
-  const near=neighbours(blocks.map(b=>({id:b.id,ring:outer(b.rings)})),cx,cz)
+function dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Building)=>unknown,economy=false,all=blocks){
+  const near=neighbours(blocks.map(b=>({id:b.id,ring:parts(b.rings)[0]?.[0]??[]})),cx,cz)
+  const shape=outlines(skylineRows(all.map(b=>({...b,rings:parts(b.rings)}))),cx,cz)
   return blocks.map((b):{b:Building;roof?:PitchedRoof;plant?:Int32Array}=>{
     if(b.mesh!==false||b.landmark||b.sompa||b.renderTri||fronts(b)||!ordinary(b))return {b}
-    const styled=dress(b,cx,cz,near(b.id),economy)
+    const styled=dress(b,cx,cz,shape(b.id),near(b.id),economy)
     return styled?{b:styled.finish,roof:styled.roof,plant:styled.plant}:{b}
   })
 }
@@ -910,10 +1091,10 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
   economy:()=>boolean=()=>false):BuildingKit{
   const plaster=material(weather)
   function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>){
-    const blocks=tile.buildings.filter(building).filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
+    const all=tile.buildings.filter(building),blocks=all.filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
     const fronts=record(kit.fronts)?kit.fronts:undefined
     const front=(b:Building)=>fronts?.[b.id]??b.sompa?.fronts
-    const dressed=dressTile(blocks,tile.x+96,tile.z+96,front,economy())
+    const dressed=dressTile(blocks,tile.x+96,tile.z+96,front,economy(),all)
     let count=0
     for(const {b,roof,plant} of dressed)count+=((b.renderTri??b.tri).length+(roof?roof.roof.length+roof.fascia.length:0)+(plant?.length??0))/3
     if(!count)return null

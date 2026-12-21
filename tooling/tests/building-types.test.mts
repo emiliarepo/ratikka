@@ -1,10 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {pitch,readCap} from '../web/solid/pitched.js'
-import {dress,neighbours} from '../web/residential/dress.js'
+import {dress,neighbours,outlines,skylineRows} from '../web/residential/dress.js'
 import {skylineRow} from '../web/view/horizon.js'
 import {BLOCKS,HOUSES,PRIOR_GRID} from '../web/residential/priors.js'
-import {ShapeUtils,Vector2} from 'three'
+import {buildingKit} from '../web/view/buildings.js'
+import {openingData} from '../web/solid/openings.js'
+import {outline,simplify,wings} from '../web/solid/outline.js'
+import {shareVertices} from '../web/view/packed.js'
+import {BufferAttribute,BufferGeometry,ShapeUtils,Vector2} from 'three'
 
 type Ring=[number,number][]
 // Tile-local centimetres with the compiler's vertex order.
@@ -59,6 +63,74 @@ test('a pitched roof keeps the footprint and overall height, and covers every wa
   }
 })
 
+const metres=(ring:Ring):Ring=>ring.map(([x,z])=>[x/100,z/100])
+const turn=(ring:Ring,angle:number):Ring=>ring.map(([x,z])=>
+  [Math.round(x*Math.cos(angle)-z*Math.sin(angle)),Math.round(x*Math.sin(angle)+z*Math.cos(angle))])
+const ell:Ring=[[-800,-400],[800,-400],[800,400],[-100,400],[-100,900],[-800,900]]
+
+test('an L-shaped house gets two crossing ridges at any bearing',()=>{
+  for(const angle of [0,.4,1.3,2.9]){
+    const ring=turn(ell,angle),tri=prism(ring,0,781),cap=readCap(tri)
+    const plan=wings(outline(metres(ring),0,0,()=>false))
+    assert.ok(cap&&plan)
+    const {frame}=plan
+    assert.equal(plan.wings.length,1)
+    assert.ok(Math.abs(frame.width-800)<12&&Math.abs(frame.length-1600)<12)
+    const {walls,roof}=pitch(tri,cap,{rise:200,hip:false,overhang:50,wings:plan.wings},frame)
+    const height=(at:[number,number])=>{
+      const [[x,z]]=turn([at],angle)
+      let best=-Infinity
+      for(let i=0;i<walls.length;i+=3)if(Math.hypot(walls[i]-x,walls[i+2]-z)<3)best=Math.max(best,walls[i+1])
+      return best
+    }
+    // The main gable, the lower gable of the 7 m wing, and corners at the eaves.
+    assert.ok(Math.abs(height([800,0])-781)<3)
+    assert.ok(Math.abs(height([-450,900])-756)<3)
+    for(const corner of [[800,400],[-800,900],[-100,900]] as Ring)assert.ok(Math.abs(height(corner)-581)<5)
+    assert.equal(range(roof,1)[1],781)
+    assert.ok(range(roof,1)[0]>=581-30)
+  }
+  assert.equal(wings(outline(metres(box),0,0,()=>false)),undefined)
+})
+
+test('near tiles choose the same roof as the simplified skyline',()=>{
+  // The compiler drops steps under 1.35 m from the skyline outline.
+  const stepped:Ring=[[-600,-400],[600,-400],[600,400],[300,400],[300,520],[-200,520],[-200,400],[-600,400]]
+  const ring=simplify(metres(stepped))
+  assert.ok(ring.length<stepped.length)
+  let pitched=0
+  for(const shape of [stepped,ell])for(let seed=0;seed<40;seed++){
+    const b=house(prism(shape,0,781),seed*7919),x=-16600,z=3000
+    const world=metres(shape).map(([a,c]):[number,number]=>[a+x,c+z])
+    const rows=skylineRows([{id:b.id,base:0,top:7.81,rings:[[world]]}])
+    assert.equal(rows.length,1)
+    const near=dress(b,x,z,outlines(rows,x,z)(b.id))
+    const far=rows[0].ring.map(([a,c]):[number,number]=>[Math.round((a-x)*100),Math.round((c-z)*100)])
+    const sky=dress({...b,base:0,top:7.8,tri:prism(far,-180,780)},x,z,outlines(rows,x,z)(b.id))
+    assert.equal(!!near?.roof,!!sky?.roof)
+    assert.equal(near?.finish.tint?.wall,sky?.finish.tint?.wall)
+    assert.ok(Math.abs(Number(near?.finish.top)-Number(sky?.finish.top))<.06)
+    if(near?.roof)pitched++
+  }
+  assert.ok(pitched>40)
+  assert.deepEqual(skylineRows([{id:'shed',base:0,top:3,rings:[[metres(box)]]}]),[])
+})
+
+test('shared vertices expand to exactly the same triangles',()=>{
+  const geometry=new BufferGeometry(),tri=Float32Array.from(prism(box,0,781)),n=tri.length/3
+  const id=Float32Array.from({length:n},(_,i)=>i<6?0:-0)
+  geometry.setAttribute('position',new BufferAttribute(tri.slice(),3))
+  geometry.setAttribute('id',new BufferAttribute(id.slice(),1))
+  shareVertices(geometry)
+  const {index,attributes:{position,id:shared}}=geometry
+  assert.ok(index&&index.count===n&&position.count<n)
+  for(let i=0;i<n;i++){
+    const v:number=index.getX(i)
+    assert.deepEqual([position.getX(v),position.getY(v),position.getZ(v)],[...tri.subarray(i*3,i*3+3)])
+    assert.ok(Object.is(shared.getX(v),id[i]))
+  }
+})
+
 test('shared walls stay flush and carry the ridge through a terrace',()=>{
   // Three deep, narrow units. On its own each ridge would follow the depth.
   const units=[-600,0,600].map((x):Ring=>[[x,-450],[x+600,-450],[x+600,450],[x,450]])
@@ -70,7 +142,7 @@ test('shared walls stay flush and carry the ridge through a terrace',()=>{
   const {roof}=pitch(prism(units[1],0,781),middle,{rise:180,hip:false,overhang:50})
   assert.deepEqual(range(roof,0),[0,600])
   assert.deepEqual(range(roof,2),[-500,500])
-  const looks=units.map((ring,i)=>dress(house(prism(ring,0,781),10+i,{id:'u'+i}),0,0,near('u'+i)))
+  const looks=units.map((ring,i)=>dress(house(prism(ring,0,781),10+i,{id:'u'+i}),0,0,undefined,near('u'+i)))
   assert.deepEqual(looks[1]?.finish.tint,looks[0]?.finish.tint)
   assert.deepEqual(looks.map(l=>!!l?.roof),looks.map(()=>!!looks[0]?.roof))
 })
@@ -85,10 +157,58 @@ test('types follow use, storeys and size, and repeat for the same building',()=>
   assert.equal(type(box,{kind:'small',floors:1,top:4.73})?.kind,'timber')
   assert.equal(type(slab,{kind:'apartment',floors:2})?.type,'row')
   assert.equal(type(wide,{kind:'modern',floors:8,top:26.3})?.type,'block')
-  assert.equal(type(box,{kind:'office'}),undefined)
+  assert.equal(type(box,{kind:'office',floors:5}),undefined)
   assert.deepEqual(type(box,{kind:'timber'}),type(box,{kind:'timber'}))
   const colours=new Set(Array.from({length:60},(_,i)=>dress(house(prism(box,0,781),i*7919),-16600,3000)?.finish.tint?.wall))
   assert.ok(colours.size>5)
+})
+
+test('large buildings become shops, schools or halls, and none reads its height',()=>{
+  const big:Ring=[[-4000,-2500],[4000,-2500],[4000,2500],[-4000,2500]]
+  const at=(ring:Ring,b:object)=>dress({...house(prism(ring,0,1100),7),floors:null,top:11,...b},-16600,3000)
+  assert.equal(at(big,{kind:'works'})?.finish.type,'hall')
+  assert.equal(at(big,{kind:'office',floors:2})?.finish.type,'shop')
+  assert.equal(at(big,{kind:'office',floors:5}),undefined)
+  assert.equal(at(big,{kind:'campus'})?.finish.type,'pavilion')
+  assert.ok(at(big,{kind:'works'})?.plant?.length)
+  const unknown=new Set(Array.from({length:40},(_,i)=>at(big,{kind:'apartment',seed:i*7919})?.finish.type))
+  assert.deepEqual([...unknown].sort(),['hall','pavilion','shop'])
+  // The skyline foot can lie far below the floor.
+  for(const kind of ['campus','modern','apartment'])
+    assert.equal(at(big,{kind,base:-9})?.finish.type,at(big,{kind})?.finish.type)
+})
+
+test('ground-floor openings follow the soil outside each wall',()=>{
+  const ring:Ring=[[-900,-450],[900,-450],[900,450],[-900,450]]
+  // The ground climbs 1.8 m from the south wall to the north wall.
+  const h=Int16Array.from({length:193*193},(_,i)=>Math.round(Math.max(0,Math.min(1,(100.5-Math.floor(i/193))/9))*180))
+  for(let seed=1;seed<30;seed++){
+    const b={...house(prism(ring,-120,781),seed),mesh:false,rings:[[metres(ring)]]}
+    const mesh=buildingKit({}).build({x:-96,z:-96,h,buildings:[b]},new Set())
+    assert.ok(mesh)
+    const {houseInfo:t,fieldInfo:f,position}=mesh.geometry.attributes,data=openingData(mesh.geometry)
+    assert.ok(data)
+    let doors=0
+    const seen=new Set<number>()
+    for(let v=0;v<t.count;v++){
+      const start=Math.floor(Math.abs(t.getW(v))/4),spans=f.getW(v),levels=f.getZ(v)
+      if(t.getX(v)<0||!start||seen.has(start))continue
+      seen.add(start)
+      assert.ok(t.getY(v)>=256,'the wall carries its ground line')
+      const step=position.getY(v)/f.getY(v)
+      for(let i=0;i<spans;i++){
+        const [half,sill]=data.subarray((start+i*levels)*4),line=data.subarray((start+spans*levels+i)*4,(start+spans*levels+i)*4+4)
+        if(!half)continue
+        const soil=(Math.min(...line)/255-.5)*2.5
+        // A door starts at the soil and a window well above it.
+        const gap=(sill/255-soil)*step
+        if(sill/255<.2&&gap<.32)doors++
+        else assert.ok(gap>.38,`a sill stands ${gap} m above the soil`)
+      }
+    }
+    assert.ok(doors>0&&doors<3,`${doors} doors`)
+    mesh.userData.dispose()
+  }
 })
 
 test('register facts replace the area average for one building',()=>{
@@ -112,8 +232,8 @@ test('Light and mobile omit shed roofs and eave boards',()=>{
   for(let seed=0;seed<40;seed++){
     const shed={...house(prism([[-300,-200],[300,-200],[300,200],[-300,200]],0,380),seed),kind:'small',floors:null,top:3.8}
     if(dress(shed,0,0)?.roof)sheds++
-    assert.equal(dress(shed,0,0,undefined,true)?.roof,undefined)
-    assert.ok(!dress(house(prism(box,0,781),seed),0,0,undefined,true)?.roof?.fascia.length)
+    assert.equal(dress(shed,0,0,undefined,undefined,true)?.roof,undefined)
+    assert.ok(!dress(house(prism(box,0,781),seed),0,0,undefined,undefined,true)?.roof?.fascia.length)
   }
   assert.ok(sheds>10)
 })

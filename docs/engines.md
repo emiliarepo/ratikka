@@ -2,6 +2,132 @@
 
 **Production uses Three.js, WebGL 2 and a shared offline city.** The earlier [matched Metal scenes](renderers.md) informed that choice. The next graphics review is open to both Godot and Rust. No engine change has been selected.
 
+## WebGPU and Rust/Wasm trials • 22 December 2026
+
+This is a reading of `17bd307b` and Three.js 0.187. Nothing was built, run or timed for it. Line numbers refer to that commit. Rows marked *inferred* are reasoning. The rest is quoted from this repository or a linked source. Thresholds are proposals.
+
+| Trial | Recommendation | First step |
+| --- | --- | --- |
+| Full move to WebGPURenderer | **No-go now.** It needs about 4,100 lines of GLSL rewritten, and no measurement shows draw submission limiting the frame. | None |
+| WebGPU submission test with plain materials | **Go**, once the finished build has a CPU profile | [Experiment A](#experiment-a-plain-line-12-replay) |
+| Rust/Wasm for traffic, pathfinding or tile decoding | **No-go now.** No profile shows typed-array loops dominating. | None |
+| Building meshes in a TypeScript worker | **Go**, before any Rust | [Experiment B](#experiment-b-building-meshes-off-the-main-thread) |
+| Rust/Wasm for a pure array loop | **Conditional.** Test only what Experiment B or a startup profile leaves expensive. | Same section |
+
+### What the measurements say
+
+All runs used Chromium on an M1 Max. The December 21 machine was shared, so treat its timings as approximate.
+
+| Cost | Repository measurement | Would WebGPU reduce it? |
+| --- | --- | --- |
+| Draw submission | Line 12 cab 349 → 273 draws and 6.4 → 4.7 ms in the frame handler. Exterior 1,280 → 472 draws and 10.3 → 4.5 ms ([#536](https://github.com/emiliarepo/ratikka/pull/536)). | Possibly. The handler also contains simulation and scene updates. **Submission alone is unmeasured.** |
+| Submission on a slow CPU | Touch with 4× throttling, exterior 529 → 288 draws and 29.5–37.2 → 17.9–24.5 ms ([#536](https://github.com/emiliarepo/ratikka/pull/536)) | The most plausible gain (*inferred*). No physical phone was tested. |
+| Shader setup | Isolated 85.5, 147.1 and 149.0 ms reflection stalls. A repeat spent 69.1 of 91.8 ms in `getProgramInfoLog` ([traversal](traverse.md)). | Pipelines can be prepared asynchronously. WebGL has a cheaper fix to test first, below. |
+| First-use hitch | Frame 803 fell from 107.4 to 10.5 ms by not building hidden trains ([progress](progress.md)) | Already fixed without a new renderer. Current shader setup time is unmeasured. |
+| Uploads | 3,234 buffers in one profiled draw. With uploads spread out and tunnels built on demand, the peak gap fell from 183.4 to 83.3 ms. Building tunnels on demand alone gave 83.5 ms ([progress](progress.md#western-metro-bore-20-december)). | Not by itself. The bytes still have to be copied (*inferred*). **Upload time is unmeasured.** |
+| GPU time | Moving cab at 1440 × 900 on a Retina display: High 16.5 ms, Ultra 33.8 ms. Rainy night 18.5 and 42.1 ms ([#552](https://github.com/emiliarepo/ratikka/pull/552)). | Little for the same passes and pixels (*inferred*). No matched comparison exists. |
+
+High is mainly limited by GPU time on a Retina display, not draw calls (*inferred* from 16.5 ms GPU against a 4.7 ms handler, in separate runs). WebGPU would matter most on phones and at lower quality.
+
+Try this first on WebGL. Three.js 0.187 calls `getProgramInfoLog` only while [`debug.checkShaderErrors`](https://github.com/mrdoob/three.js/blob/r187/src/renderers/webgl/WebGLProgram.js) is on. It defaults to on, and RATIKKA never turns it off. Compare the same first-visit run with it off in release builds. The wait may simply move to the first draw, as the traversal notes warn.
+
+### What breaks
+
+The [Three.js manual](https://threejs.org/manual/pages/webgpurenderer) says `ShaderMaterial` and `onBeforeCompile` are unsupported and must become node materials in TSL. It calls the renderer experimental and still recommends WebGLRenderer for pure WebGL 2 applications. Its automatic WebGL 2 fallback uses the same node materials, so it does not run the current shaders either. Keeping today's renderer as the fallback means maintaining both sets.
+
+Sizes count non-blank GLSL lines in template strings and are approximate. Small is under 50 lines, medium 50–150, large above 150.
+
+| Feature | Where | Port |
+| --- | --- | --- |
+| `onBeforeCompile` | 61 hooks in 52 files, [listed below](#every-shader-hook) | Large, about 3,100 lines. Terrain (384) and buildings (371) are the biggest. Unported hooks are ignored, so the material loses its finish. |
+| `ShaderMaterial` | `optics/lamps.ts:131`, `optics/index.ts:48`, `view/weather.ts:365` (sky), `view/weather.ts:374` (sea), `view/showers.ts:18` | Large, about 900 lines including the two rows below |
+| Post-processing | `optics/index.ts:17–72`, `optics/shaders.ts`, `optics/cinema.ts`. Custom chain with 10 targets, no `EffectComposer`. | Large, 571 lines |
+| Local lamps | `optics/lamps.ts:119–198` | Medium, 82 lines |
+| Render targets | `rainlight/index.ts:29`, `metro/stations/reflection.ts:34`, `optics/lamps.ts:121`, `optics/index.ts:17,20`, `view/weather.ts:341`, `view/warm.ts:35` | Small each. Recheck depth range, texture orientation and MSAA depth. |
+| Reflections | Wet street and tram glass in `rainlight/index.ts:40` with `rainlight/shaders.ts`. Sea in `view/weather.ts:400`. Metro platforms in `metro/stations/reflection.ts:34`. | Medium, about 100 lines plus the sea. The sea's oblique clip matrix assumes WebGL depth. |
+| Shadows | `view/stage.ts:166–167,658,867,930`, `rainlight/reflection.ts:19`, `view/weather.ts:378,422–437,588`, `optics/index.ts:90,131`, `optics/distance.ts:29`. Leaf depth in `flora/index.ts:160`. | Medium. In 0.187 the new renderer's [`shadowMap`](https://github.com/mrdoob/three.js/blob/r187/src/renderers/common/Renderer.js) has no `render` to wrap and no global `autoUpdate`. Move the pacing to each light and rebuild the distant shadow pass. |
+| Instancing | 20 `InstancedMesh` sites: `marine/index.ts:151,168`, `matkustajat/index.ts:61`, `itavayla/index.ts:66`, `flora/index.ts:156`, `life/kit.ts:117`, `metro/escalator/index.ts:101`, `metro/tapiola/h-approach-mesh.ts:28`, `metro/crowd/rig.ts:63–65`, `metro/east/kurvi-bank.ts:136`, `landmarks/redi/detail.ts:106`, `rata/index.ts:199`, `decks/railings.ts:27`, `wildlife/renderer.ts:63`, `landmarks/yard/index.ts:138`, `residential/index.ts:310`, `kivitalo/display.ts:57`, `kivitalo/index.ts:67`. Custom instanced buffers: `flora/blades.ts:153`, `view/showers.ts:11`, `optics/lamps.ts:122`. | Small. Plain meshes carry over. Hooks that read instance data need TSL. |
+| Packed attributes | `view/packed.ts:23–25`, `view/distant.ts:196–198`, `view/packed.ts:39`, `view/distant.ts:332`, `tram/geometry.ts:136`, `landmarks/olympia/finish.ts:26` | Small, but the first two block WebGPU. See below. |
+| Clipping | `metro/world.ts:162,390–394,514–538`, `metro/stations/index.ts:610`, `metro/stations/reflection.ts:80–88`, `metro/access/native-stage-frame.ts:6–16` | Medium. Global planes become `ClippingGroup`. |
+| Renderer internals | `view/warm.ts:39,50`, `rainlight/index.ts:48,161`, `optics/index.ts:13–16`, `ui/hud.ts:79`, `ui/inspect.ts:278` | Small. Startup becomes asynchronous. Context checks, program readiness and draw counters change. |
+
+`packSurface` stores three 16-bit normals and three 16-bit colours in a 12-byte vertex, with colour at byte 6. Three.js 0.187 [rounds each up to four components](https://github.com/mrdoob/three.js/blob/r187/src/renderers/webgpu/utils/WebGPUAttributeUtils.js). WebGPU [requires](https://www.w3.org/TR/webgpu/#dictdef-gpuvertexbufferlayout) that offset to be a multiple of 4 and the attribute to fit the stride, so this layout should fail validation (*inferred*). Padding to 16 bytes adds a third to that buffer.
+
+**A slice is possible, but not inside the live game.** Both renderers cannot share one frame. Use a separate page with the stretch already used by `qa/driving_frames.py`, line 12-0 from chainage 300 m for 174 m. A clear-day cab view needs terrain, edges, buildings, skyline, trees, tram finishes and stops, roughly 1,000 lines, plus the sky. Leave out the sea, rain, reflections, lamps, post-processing, Metro and any landmark finish out of view.
+
+Three.js also ships [`WebGLNodesHandler`](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/tsl/WebGLNodesHandler.js), which runs TSL materials in WebGLRenderer. It could let terrain move first while everything else stays GLSL. It excludes multiple render targets and the new post-processing stack, does not update fog automatically and cannot share instanced geometry. RATIKKA changes fog with the weather, so test that first.
+
+### Browser support
+
+| Target | WebGPU status on 22 December 2026 |
+| --- | --- |
+| Safari on Mac, iPhone and iPad | On by default [from version 26](https://webkit.org/blog/17333/webkit-features-in-safari-26-0/) |
+| Chrome | Mac, Windows and ChromeOS from 113. Android from 121 and Linux from 144 cover [some GPUs only](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status). |
+| Firefox | Windows from 141 and Apple silicon from 147. [Not in stable](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status) for Linux, Intel Macs or Android. |
+| Electron 45.7.0, the pinned desktop version | Uses [Chromium 156](https://releases.electronjs.org/release/v45.7.0). Expect Chrome's limits, including Linux (*inferred*). Not tested in the package. |
+
+WebGL 2 must stay for older iPhones, Linux and unsupported GPUs.
+
+### Experiment A: plain Line 12 replay
+
+First take a CPU profile of the finished build with `qa.driving_frames --long`, on desktop and with touch at 4× throttling. **Stop if time inside `renderer.render` is under half of the handler median in both.**
+
+Otherwise freeze the draw list at two Line 12 views, the cab at 300 m and the central exterior. Use the real geometry and matrices with plain built-in materials, unpacked normals and colours, and no shadows, reflections or post-processing. This needs no shader port and gives an optimistic upper limit on the submission gain (*inferred*).
+
+| Item | Definition |
+| --- | --- |
+| Compare | WebGLRenderer, WebGPURenderer on WebGPU, and WebGPURenderer with `forceWebGL` |
+| Runs | 1,250 frames along the same camera path at 1440 × 900, five alternating runs each, on an idle M1 Max and a physical iPhone on iOS 26 |
+| Measure | CPU ms inside `render` (median, p95), GPU ms (median), frame interval p99, first-frame time, memory |
+| Continue | WebGPU saves at least 1.5 ms median CPU on the Mac exterior view or 3 ms on the iPhone, in all five pairs. GPU median is no more than 5% worse, frame p99 is no worse, and `forceWebGL` CPU is within 10% of WebGLRenderer. |
+| Stop | Any condition fails. Keep WebGL 2 and spend the effort on GPU passes. |
+
+If it passes, port the clear-day slice above and repeat with matched images. Adopt the renderer only if the slice keeps at least two thirds of that saving with no visible loss. [Render bundles](https://threejs.org/docs/pages/BundleGroup.html) are a possible fourth run for static scenery. They give no gain on the WebGL fallback.
+
+### CPU work and Rust
+
+| Work | Evidence | Verdict |
+| --- | --- | --- |
+| Tile decoding | Already runs in up to three workers (`core/files.ts:55`). Gzip and JSON parsing use browser code, and base64 does where [`fromBase64`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array/fromBase64) exists. Per-tile time is unmeasured. | **No-go.** Most of the work is already native code off the main thread (*inferred*). A binary tile format would remove more. |
+| Mesh building | On the main thread. `CityView.make` peaked at 8.1 ms and prop building at 6.9 ms on December 13 ([traversal](traverse.md)). Current cost is unmeasured. | **Best candidate**, in a TypeScript worker first. `fillBuilding` already writes typed arrays (`view/buildings.ts:912`). |
+| Traffic | A 10 Hz step (`traffic/index.ts:77`). Node replays of the simulation took 6.7–15.1 s for about 8,700 frames at 60 Hz, or 0.8–1.7 ms per frame, including test assertions ([traffic cost](traffic-cost.md)). | **No-go.** The code walks linked objects, maps and callbacks, so Rust would need a new data model. Fixing copies and lookups cut CPU by 25.4% at 60 Hz in the same tests. |
+| Pathfinding | There is no runtime route search. Pedestrians follow compiled loops, at 0.61 ms median and 0.95 ms p95 with up to 56 people ([walkers](walkers.md)). | **No-go.** Too little to win. |
+| Skyline checksum | SHA-256 in TypeScript over the 68 MB `horizon.rc`, in a worker (`core/sha256.ts`). The title waits for the first 20.1 MB. Time is unmeasured. | **Conditional.** A pure byte loop that suits Wasm. Smaller hashed chunks would let the browser's own hashing do it with no Wasm. |
+
+- **Algorithm first.** Rewriting the tunnel loops in TypeScript cut 1,109.3 ms to 274.5 ms with identical buffers ([progress](progress.md)).
+- **Copying.** Wasm works in its own memory. JavaScript objects and strings must be [serialised across](https://rustwasm.github.io/docs/book/reference/js-ffi.html), and results normally copied out before transfer (*inferred*). A worker can transfer finished arrays without copying, as tiles do now.
+- **Phone memory.** Wasm memory can [grow](https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/JavaScript_interface/Memory/grow) but has no shrink call, so its peak stays until the instance is released. Each worker needs its own instance. Touch launches already peaked at 792 MiB of JS heap and backing storage, and phone crashes are still [unverified](progress.md).
+- **Threads.** Shared memory needs [cross-origin isolation headers](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer). None were found in this repository.
+- **Delivery.** The desktop content policy (`native/desktop/package.py:64`) would need to allow Wasm, and `qa/check_tree.py` rejects committed `.wasm` files. The web build would gain a Rust toolchain.
+
+### Experiment B: building meshes off the main thread
+
+First record main-thread time in `CityView.make`, split into terrain, buildings, trees and props, on the finished build's long Line 12 run in both directions. **Stop if its worst frame is under 4 ms on desktop and under 8 ms with touch at 4× throttling.**
+
+Otherwise move only the building arrays into the existing tile worker, in TypeScript, and transfer them back. If another part is larger, move that part instead.
+
+| Item | Definition |
+| --- | --- |
+| Runs | Five alternating pairs, 1,250 frames in each direction, desktop and touch at 4× throttling |
+| Measure | `CityView.make` p95 and worst, frame interval p99, tile request to visible time, peak JS and backing storage |
+| Keep the worker | Worst `make` time halves, frame p99 is no worse, tiles appear no more than 10% later, peak memory rises by no more than 5%, and every buffer matches byte for byte |
+| Then try Rust | Only if the worker's own array loop takes over half of tile-ready time and tiles arrive late. Continue if Rust, including copies, is at least twice as fast with the same bytes and memory limit. |
+
+For the checksum, profile the worker during a touch start at 4× throttling. Try chunk hashes first. Consider Rust only if hashing the first 20.1 MB delays the title by at least 0.5 s and chunk hashes cannot be used.
+
+### Every shader hook
+
+Paths are under `src/`. Numbers are the lines where `onBeforeCompile` is assigned.
+
+| Area | Hooks |
+| --- | --- |
+| City surfaces | `view/terrain.ts:401`, `view/buildings.ts:552`, `view/distant.ts:78`, `residential/index.ts:36`, `streetfront/index.ts:176`, `stops/index.ts:418,428`, `granite/index.ts:160`, `quays/index.ts:31`, `piers/index.ts:65`, `niemi/index.ts:215`, `ura/index.ts:120`, `kivitalo/display.ts:15`, `bridges/finish.ts:188`, `pasilansilta/finish.ts:122` |
+| Plants | `flora/index.ts:22`, `flora/blades.ts:44` |
+| Vehicles | `tram/finishes.ts:91,132`, `lahijuna/finish.ts:109`, `lahijuna/saloon.ts:235`, `sparakoff/kit.ts:142,172`, `metro/m300/finishes.ts:61,88,249,267` |
+| Wet surfaces and glass | `rainlight/index.ts:57`, which wraps the terrain, deck and tram glass hooks |
+| Landmarks | `landmarks/lansi/finish.ts:32`, `landmarks/civic/vesilinnat.ts:96`, `landmarks/ympyra/index.ts:19`, `landmarks/kamppi/index.ts:15`, `landmarks/olympia/finish.ts:35`, `landmarks/redi/detail.ts:21,51`, `landmarks/redi/index.ts:32`, `landmarks/laiturikatos/glass.ts:8`, `landmarks/laiturikatos/index.ts:20`, `landmarks/tripla/glass.ts:12`, `landmarks/vanhahalli/light.ts:10,49`, `landmarks/tuomiokirkko/index.ts:21`, `landmarks/halli/index.ts:241`, `landmarks/eliel/glass.ts:9`, `landmarks/yliopisto/index.ts:284`, `landmarks/asema/light.ts:9,67` |
+| Metro and rail | `metro/stations/finishes.ts:126`, `metro/stations/reflection.ts:47`, `metro/stations/index.ts:617`, `metro/aalto/a-native-clearance.ts:27`, `metro/aalto/south-render.ts:23`, `metro/aalto/skylight.ts:153`, `metro/keilaniemi/platform.ts:70`, `metro/keilaniemi/lighting.ts:96`, `metro/kamppi/materials.ts:16`, `metro/west/harbour-square.ts:10`, `metro/west/harbour-hall.ts:18`, `metro/central/university-finishes.ts:317`, `rata/puistola.ts:112`, `rata/airport.ts:164` |
+
 ## Next graphics comparison
 
 - Repeat the four existing scenes with the current game as the baseline. Add a moving run past the apartment blocks on eastern line 12 and a rainy evening through Kamppi. Use identical city data, actor paths, camera, weather, resolution and time of day.

@@ -1,6 +1,7 @@
 import {KURVI_SHELL,legacyKurviShell} from './kurvi.js'
 import {tunnelBarriers} from '../jokeri/barriers.js'
 import {readElevations} from './elevations.js'
+import {fitBedrock,type Bedrock} from '../rock/field.js'
 import {readFlights,tread,type Flight} from '../steps/surface.js'
 import {ilmalaSurface} from '../landmarks/civic/ilmalantori.js'
 import {eduskuntaSurface} from '../landmarks/eduskunta/ground.js'
@@ -57,6 +58,7 @@ export interface Tile extends WallTile, Record<string,unknown> {
   buildings:Building[]
   props:Prop[]
   plants:Plant[]
+  bedrock?:Bedrock|null
 }
 
 // Bucket loops must advance by one even for a malformed coordinate.
@@ -161,8 +163,9 @@ export function hydrate(tile:unknown):Tile {
   const edgePixels=decodeEdges({factor,edges,ground})
   delete tile.edges
   const version:1=tile.version
-  return Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels,flights:readFlights(tile.steps,h,i,k),
+  const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels,flights:readFlights(tile.steps,h,i,k),
     key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls})
+  return Object.assign(hydrated,{bedrock:fitBedrock(hydrated)})
 }
 
 export function elevation(h:ArrayLike<number>,x:number,z:number,width=193){

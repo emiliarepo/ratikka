@@ -1,31 +1,19 @@
+import {frame,type Edge,type Frame,type Occupied,type Outline,type Wing} from './outline.js'
+
 // Turn the flat cap of an extruded footprint into a pitched roof. The packed
 // top becomes the ridge and the walls drop to the eaves, so the footprint and
 // the overall height stay as compiled. Coordinates are tile-local centimetres.
 
-export interface Cap {
-  // Footprint frame: u runs along the ridge, v across it.
-  readonly dx:number;readonly dz:number;readonly u:number;readonly v:number
-  readonly length:number;readonly width:number;readonly area:number
+export interface Cap extends Outline {
   readonly top:number;readonly sill:number
   readonly triangles:readonly number[]
-  readonly edges:readonly Edge[]
-  // Share of the boundary within 15 degrees of the frame. Skyline outlines
-  // lose their small steps, which skews the walls beside them.
-  readonly square:number
 }
-interface Edge {
-  readonly start:number;readonly end:number
-  readonly x:number;readonly z:number;readonly a:number;readonly c:number
-  readonly nx:number;readonly nz:number;readonly length:number
-  readonly party:boolean
-}
-export interface RoofShape {rise:number;hip:boolean;overhang:number}
+export interface RoofShape {rise:number;hip:boolean;overhang:number;wings?:readonly Wing[]}
 export interface PitchedRoof {
   readonly walls:Int32Array<ArrayBuffer>
   readonly roof:Int32Array<ArrayBuffer>
   readonly fascia:Int32Array<ArrayBuffer>
 }
-export type Occupied=(x:number,z:number)=>boolean
 type Tri=Int16Array|Int32Array
 const nowhere:Occupied=()=>false
 // One exact number for a pair of centimetre coordinates.
@@ -34,8 +22,9 @@ const place=(x:number,z:number)=>(x+1048576)*2097152+z+1048576
 // Read the outline back from the cap instead of the registry ring, which is
 // rounded separately. Returns nothing unless the mesh is a plain prism.
 export function readCap(tri:Tri,occupied:Occupied=nowhere):Cap|undefined{
-  let top=-Infinity,sill=-Infinity
-  for(let i=1;i<tri.length;i+=3)top=Math.max(top,tri[i])
+  let top=-Infinity,sill=Infinity
+  // Walls cut back to a neighbour's roof start higher, so take the lowest foot.
+  for(let i=1;i<tri.length;i+=3){top=Math.max(top,tri[i]);sill=Math.min(sill,tri[i])}
   const triangles:number[]=[],open=new Map<number,number>(),corners=new Map<number,number>()
   const vertex=(x:number,z:number)=>{
     const key=place(x,z),known=corners.get(key)
@@ -45,10 +34,7 @@ export function readCap(tri:Tri,occupied:Occupied=nowhere):Cap|undefined{
   }
   let area=0
   for(let q=0;q<tri.length;q+=9){
-    if(tri[q+1]!==top||tri[q+4]!==top||tri[q+7]!==top){
-      for(let j=1;j<9;j+=3)if(tri[q+j]!==top)sill=Math.max(sill,tri[q+j])
-      continue
-    }
+    if(tri[q+1]!==top||tri[q+4]!==top||tri[q+7]!==top)continue
     const double=(tri[q+3]-tri[q])*(tri[q+8]-tri[q+2])-(tri[q+5]-tri[q+2])*(tri[q+6]-tri[q])
     if(!double)continue
     triangles.push(q)
@@ -69,26 +55,7 @@ export function readCap(tri:Tri,occupied:Occupied=nowhere):Cap|undefined{
     edges.push({start:Math.floor(key/4096),end:key%4096,x,z,a,c,nx,nz,length,
       party:occupied((x+a)/2+nx*70,(z+c)/2+nz*70)})
   }
-  let longest=edges[0]
-  for(const e of edges)if(e.length>longest.length)longest=e
-  let dx=(longest.a-longest.x)/longest.length,dz=(longest.c-longest.z)/longest.length
-  let along=0,total=0,partyU=0,partyV=0
-  const extent=[Infinity,-Infinity,Infinity,-Infinity]
-  for(const e of edges){
-    const cos=Math.abs(e.nx*dx+e.nz*dz)
-    total+=e.length
-    if(cos<.26||cos>.966)along+=e.length
-    if(e.party){if(cos>.7)partyU+=e.length;else partyV+=e.length}
-    const u=e.x*dx+e.z*dz,v=e.z*dx-e.x*dz
-    extent[0]=Math.min(extent[0],u);extent[1]=Math.max(extent[1],u)
-    extent[2]=Math.min(extent[2],v);extent[3]=Math.max(extent[3],v)
-  }
-  let [u0,u1,v0,v1]=extent
-  // A ridge follows the longer side, or runs through the shared walls of a row.
-  if(partyU===partyV?v1-v0>u1-u0:partyV>partyU){
-    [u0,u1,v0,v1]=[v0,v1,-u1,-u0];[dx,dz]=[-dz,dx]
-  }
-  return {dx,dz,u:(u0+u1)/2,v:(v0+v1)/2,length:u1-u0,width:v1-v0,area,top,sill,triangles,edges,square:along/total}
+  return {...frame(edges),area,top,sill,triangles,edges}
 }
 
 type Point=[x:number,y:number,z:number]
@@ -128,16 +95,35 @@ function pack(faces:readonly Point[][]){
   return new Int32Array(out)
 }
 
-export function pitch(tri:Tri,cap:Cap,{rise,hip,overhang}:RoofShape):PitchedRoof{
-  const {dx,dz,top,sill}=cap,half=cap.width/2,slope=rise/half,run=cap.length/2-half
+// Heights come from the frame of the roof, which may cover only the main body
+// of a house with wings. Everything else follows the footprint itself.
+export function pitch(tri:Tri,cap:Cap,{rise,hip,overhang,wings=[]}:RoofShape,body:Frame=cap):PitchedRoof{
+  const {top,sill}=cap,{dx,dz}=body,half=body.width/2,slope=rise/half,run=body.length/2-half
+  // A narrow wing keeps the main slope, so its ridge meets the roof lower down.
+  const branches=wings.map(w=>({...w,fall:Math.min(slope,rise/w.half)}))
+  const lowest=top-rise-slope*(overhang+140)
   const height=(x:number,z:number)=>{
-    const across=Math.abs(z*dx-x*dz-cap.v),along=hip?Math.abs(x*dx+z*dz-cap.u)-run:0
-    return top-slope*Math.max(across,along)
+    const u=x*dx+z*dz,v=z*dx-x*dz-body.v
+    let y=top-slope*Math.max(Math.abs(v),hip?Math.abs(u-body.u)-run:0)
+    for(const w of branches)if(v*w.side>0)y=Math.max(y,top-rise+w.fall*(w.half-Math.abs(u-w.u)))
+    return Math.max(y,lowest)
   }
-  const creases:Crease[]=[[-dz,dx,cap.v]]
+  const creases:Crease[]=[[-dz,dx,body.v]]
   if(hip)for(const s of [-1,1])for(const t of [-1,1])
-    creases.push([s*dx-t*-dz,s*dz-t*dx,run+s*cap.u-t*cap.v])
-  const cut=(face:Point[])=>creases.reduce(split,[face])
+    creases.push([s*dx-t*-dz,s*dz-t*dx,run+s*body.u-t*body.v])
+  const middle=(face:Point[],x:number,z:number)=>face.reduce((sum,p)=>sum+p[0]*x+p[2]*z,0)/face.length
+  const cut=(face:Point[])=>{
+    let faces=creases.reduce(split,[face])
+    for(const {side,u:at,half:reach,fall} of branches)faces=faces.flatMap(part=>{
+      if((middle(part,-dz,dx)-body.v)*side<=0)return [part]
+      // One ridge, then the valley where each slope meets the main roof.
+      return split([part],[dx,dz,at]).flatMap(piece=>{
+        const s=middle(piece,dx,dz)>at?1:-1,l=Math.hypot(fall,slope),a=fall*s/l,c=-slope*side/l
+        return split([piece],[a*dx-c*dz,a*dz+c*dx,a*at+c*body.v+(fall*reach-rise)/l])
+      })
+    })
+    return faces
+  }
 
   // Push each corner out along both adjoining walls. Shared walls stay put.
   const before=new Map<number,Edge>(),moved=new Map<number,[number,number]>()

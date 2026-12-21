@@ -20,7 +20,7 @@ import {aaltoTietotieBuilding} from '../metro/aalto/entrances.js'
 import {createMetrosilta} from '../metrosilta/index.js'
 import {createJunatie} from '../junatie/index.js'
 import {campus} from './central.js'
-import {packSurface} from './packed.js'
+import {packSurface,shareVertices} from './packed.js'
 import {createPasilansilta} from '../pasilansilta/index.js'
 import {createRata} from '../rata/index.js'
 import {createRedi,replacedWays} from '../landmarks/redi/index.js'
@@ -360,7 +360,8 @@ export class CityView {
       regionalTrunk?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
-          (itisFragment?itisBallastTerrainFragment(x,z,size,this.itisBallastVisual):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment)
+          (itisFragment?itisBallastTerrainFragment(x,z,size,this.itisBallastVisual):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment,
+      ()=>this.mobile?0:this.ultra?3:this.quality)
     this.layers.terrain.add(this.terrain.distant)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
     this.layers.terrain.add(this.blades.group)
@@ -528,6 +529,8 @@ export class CityView {
     const house=row?row.house:this.buildings.build(tile,hidden)
     if(house){
       if(!row){
+        shareVertices(house.geometry)
+        packSurface(house.geometry)
         this.layers.buildings.add(house)
         freezeStatic(house)
       }

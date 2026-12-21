@@ -2,7 +2,7 @@
 
 Outside the municipal LoD2 area the packed city holds plain extrusions. In the regional city that is 161,035 of 174,833 buildings. Most have no year or facade material. One-storey homes are filed as `small`, which the renderer draws without windows.
 
-[`dress`](../src/residential/dress.ts) gives each plain extrusion a type, colours and a roof in the client. The near tiles and the skyline call the same function, so a building keeps its shape as it changes detail. Surveyed shells, landmarks, mapped shopfronts and buildings with their own finish are left alone, as are the [shells that station entrances open or adjoin](../src/residential/stations.ts). Add a building there when a new entrance uses it.
+[`dress`](../src/residential/dress.ts) gives each plain extrusion a type, colours and a roof in the client. The near tiles and the skyline call the same function, so a building keeps its shape as it changes detail. The skyline stores outlines simplified by 1.35 m and rounded to 10 cm. Near tiles derive that outline with [the same simplification](../src/solid/outline.ts) and make every choice from it, then build the roof on their own detailed footprint. Surveyed shells, landmarks, mapped shopfronts and buildings with their own finish are left alone, as are the [shells that station entrances open or adjoin](../src/residential/stations.ts). Add a building there when a new entrance uses it.
 
 ## Selection
 
@@ -12,9 +12,15 @@ Outside the municipal LoD2 area the packed city holds plain extrusions. In the r
 | --- | --- | --- |
 | Outbuilding | `small`, under 60 m², or under 75 m² without storeys | Low roof, no windows |
 | House | Up to two storeys, under 330 m² | Wood or brick, wider window spacing, some blank bays |
-| Row | Up to two storeys, slender, under 1,100 m² | As a house, with one ridge along the row |
+| Row | Up to two storeys, slender, under 2,200 m², or `apartment` without storeys under 1,100 m² | As a house, with one ridge along the row |
 | Block | Three storeys or more | Period colours, mostly flat |
-| Pavilion | Other `small` buildings | School and day care finish with windows |
+| Pavilion | Other `small` buildings, and `campus` up to three storeys | School and day care finish with wide windows and an entrance canopy |
+| Shop | `office` up to two storeys | Glazed front under a canopy and sign, sheet cladding elsewhere |
+| Hall | `works` from 120 m² | Sheet cladding, loading doors, high windows, ventilation units |
+
+Larger `apartment` buildings without a mapped use are mostly retail, public and industrial in the register, so a random draw makes them shops, pavilions or halls. The packed base of a skyline building includes its foundation, so no rule reads the height.
+
+About 2% of plain extrusions carry a repaired wall mesh. Both distances leave them undressed.
 
 From the next bake, the compiler adds the construction year and cladding of the matching register building to each plain extrusion, in [`compiler/register.py`](../compiler/register.py). An outline must share more than half of the joint area. In 700 tiles of the current region that gives 3,602 of 5,365 plain buildings a year and 2,637 a cladding, where 69 had a year. These facts then replace the area average below. They do not change heights, footprints or the packed finish.
 
@@ -34,9 +40,18 @@ The compiled top becomes the ridge and the walls drop to the eaves. Footprints, 
 
 The figures are the share of buildings with more than half of the roof pitched at 6° or steeper. The client pools storeys and uses slightly different periods. Helsinki and Vantaa are assumed to follow Espoo.
 
-Roofs are single gables or hips over the whole footprint. An L-shaped house gets one wide roof, not two crossing ones. Footprints wider than 17 m, and very irregular ones, stay flat.
+A rectangular house gets one gable or hip. An L, T or U shape gets a main ridge over its largest rectangle and a crossing ridge over each wing at least 2.8 m wide and 1.5 m deep. A narrow wing keeps the main slope, so its ridge sits lower. In 908 sampled tiles 918 buildings fit this rule before the draw between flat and pitched. Main bodies wider than 17 m, and very irregular footprints, stay flat.
 
 Light and mobile leave shed roofs flat and omit eave boards.
+
+## Ground line
+
+Near walls of dressed buildings store the ground height outside at four points per bay, after the window cells in the openings texture. That costs 4 bytes per bay and no triangles. The facade shader draws a concrete plinth from the soil to just above the floor, and the layout uses the same heights.
+
+- A ground-floor window starts at least 45 cm above the soil. It is dropped when less than 60 cm of glass would remain.
+- Doors go where the floor meets the ground, within 60 cm. A house has at most two, a terrace one every other bay on one side, and a block one per long wall. A house on a very steep plot can have none.
+
+The skyline has no ground heights, so it keeps the regular openings.
 
 ## Block detail
 
@@ -45,6 +60,7 @@ Within 175 m (225 m on High) dressed blocks get instanced detail from [`decorate
 - Balcony stacks cover the recessed balcony bays on the side facing the sun. Some have side walls or glazing. Four in five blocks have them, where there is room above the ground and no road below.
 - Glazed stairs stand every 21 m or so on the other side, with a door and canopy at ground level.
 - Flat roofs get a raised edge.
+- One block in six gets shopfronts in the bays that face paving.
 
 Lift machine rooms, from four storeys up, belong to the building shell. The skyline draws them too, so they never appear on approach. They rise up to 2.7 m above the compiled top. Chimneys on houses only exist in the near tiles. About half of postwar slab blocks have gable ends without windows.
 
@@ -60,18 +76,18 @@ Kontula had 1,309 pieces and 15,708 triangles near before this. The other two ha
 
 ## Cost and agreement
 
-Building the 25 tiles around each centre with Node 20 gave these medians of seven runs. The machine was busy, so old and new runs alternated and only processor time counts.
+Building the 25 tiles around each centre with Node 20 gave these medians of seven runs. The first column has the single gables and unshared vertices that shipped first. The machine was busy, so old and new runs alternated and only processor time counts.
 
-| Area | Tile build before | After | Light | Shell triangles before | After | Light |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Centre | 4.93 ms | 6.42 ms | 4.39 ms | 36,629 | 37,645 | 36,661 |
-| Matinkylä | 1.13 ms | 1.91 ms | 1.62 ms | 7,465 | 11,258 | 8,788 |
-| Kontula | 0.74 ms | 1.00 ms | 1.00 ms | 6,985 | 8,775 | 7,203 |
-| Detached houses in Espoonlahti | 1.98 ms | 3.79 ms | 3.33 ms | 15,625 | 36,306 | 24,660 |
+| Area | Tile build before | After | Light | Shell memory before | After | Light before | Light |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Centre | 4.99 ms | 6.57 ms | 5.10 ms | 7.68 MB | 5.67 MB | 7.48 MB | 5.54 MB |
+| Matinkylä | 2.99 ms | 4.09 ms | 2.84 ms | 2.65 MB | 1.83 MB | 1.79 MB | 1.31 MB |
+| Kontula | 1.77 ms | 1.56 ms | 1.36 ms | 1.86 MB | 1.30 MB | 1.47 MB | 1.04 MB |
+| Detached houses in Espoonlahti | 4.15 ms | 6.52 ms | 4.53 ms | 8.20 MB | 5.55 MB | 5.03 MB | 3.55 MB |
 
-Shell memory in the detached area rises from 3.19 to 7.41 MB, or 5.03 MB on Light. The roofs add no draw calls.
+Loaded shells share repeated vertices and pack normals and colours, which saves about a quarter to a third. The roofs add no draw calls. Before any pitched roofs the detached area took 3.19 MB.
 
-In 454 sampled tiles, 53 houses pick a pitched roof at one distance and a flat one at the other, because skyline outlines are simplified. These still pop.
+In 908 sampled tiles, 9 of about 7,070 buildings still pick a pitched roof at one distance and a flat one at the other, down from about 1.5%. Coordinates that end in exactly 5 cm can round differently in the compiler.
 
 ## Refresh the grid
 

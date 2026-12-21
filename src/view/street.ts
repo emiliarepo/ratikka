@@ -16,6 +16,7 @@ import {leonkatu,parkedBike} from '../leonkatu/index.js'
 import * as T from 'three'
 import {Batch,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from './mesh.js'
 import {crosswalks} from '../suojatie/index.js'
+import {roads} from '../roads/index.js'
 import {sideRails} from '../pointwork/index.js'
 import {localSurface} from '../core/spatial.js'
 import {createTraffic} from '../traffic/index.js'
@@ -83,8 +84,8 @@ function signal(p:LinePose,m:Batch,l:Batch){
   }
   m.axis(p,-.054,1.23,0,.123,.179,.124,0xf4c227)
 }
-function light(p:LinePose,m:Batch,l:Batch,classic:boolean){
-  const h=classic?5.06:7.91
+function light(p:LinePose,m:Batch,l:Batch,classic:boolean,size=1){
+  const h=classic?5.06:7.91*size
   m.post(xyz(p,0,-.18),.098,h+.19,classic?dark:rural,.046,8)
   m.post(xyz(p,0,-.09),.13,.53,dark,.124,8)
   m.post(xyz(p,0,.43),.128,.07,steel)
@@ -122,9 +123,18 @@ function stripes(p:LinePose,m:Batch,size:number,tile:Tile){
 function hasCrosswalks(tile:Tile):tile is Tile & {crosswalks:unknown}{return !!tile.crosswalks}
 
 export function streetScene(tile:Tile,level:number){
-  if(level>1)return null
-  const root=group('street '+tile.key)
   const props=new Batch(),lanterns=new Batch(),paint=new Batch()
+  if(level>1){
+    // Distant tiles keep only motorway edge lines and noise walls.
+    if(!tile.streets&&!tile.barriers)return null
+    roads(tile,level,paint,props)
+    if(!paint.i.length&&!props.i.length)return null
+    const far=group('street '+tile.key)
+    props.add(far,pore,'street furniture')
+    paint.add(far,stripe,'road markings')
+    return far
+  }
+  const root=group('street '+tile.key)
   const lamps:Lamp[]=root.userData.lamps=[]
   const junctions=sideRails({rails:tile.rails},level)
   if(junctions)root.add(junctions)
@@ -132,10 +142,10 @@ export function streetScene(tile:Tile,level:number){
     if(x>81.5&&x<94.5&&z> -165&&z< -150)continue // Vuorikatu lobby and stairs
     const p=linePose(x,y,z,yaw)
     if(type==='light'){
-      const classic=x<490&&z> -520
-      light(p,props,lanterns,classic)
+      const classic=size===1&&x<490&&z> -520
+      light(p,props,lanterns,classic,size)
       lamps.push(classic?[x,y+5.04,z,9.7,64,1,.65,.34]:
-        [...xyz(p,1.035,7.89),15,123,1,.88,.68])
+        [...xyz(p,1.035,7.89*size),15*size,123*size*size,1,.88,.68])
     }
     else if(type==='signal')signal(p,props,lanterns)
     else if(type==='zebra'&&!tile.crosswalks)stripes(p,paint,size,tile)
@@ -152,6 +162,7 @@ export function streetScene(tile:Tile,level:number){
   }
   leonkatu(tile,level,root,props,paint)
   if(hasCrosswalks(tile))crosswalks(tile,level,paint)
+  roads(tile,level,paint,props)
   kaarlenkatu(tile,level,props)
   props.add(root,pore,'street furniture',level===0)
   lanterns.add(root,lamp,'lamp heads')

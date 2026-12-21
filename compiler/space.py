@@ -398,6 +398,7 @@ class Space:
         self.crosswalks = resolve(self.city,self.props)
         self.furniture = Layer(tracked)
         self.fill_offroute_streetlife(road, walk)
+        self.streets = self.city.roads.tiles(self.city, self.props)
 
     def fill_offroute_streetlife(self, road, walk):
         """Add deterministic streetlamps, bollards, and curbside parked cars on quiet residential streets."""
@@ -405,11 +406,11 @@ class Space:
         added_lights = []
         for f in road:
             hw = f.get('highway')
-            if hw not in ('residential', 'tertiary', 'unclassified', 'living_street'):
+            if hw not in ('residential', 'tertiary', 'unclassified', 'living_street') or f.id not in self.city.roads.of:
                 continue
             if f.g.length < 28:
                 continue
-            w_half = width(f, hw) * 0.5
+            w_half = self.city.roads.width(f.id) * 0.5
             lamp_offset = w_half + 0.85
             car_offset = max(1.8, w_half - 1.05)
             for s in np.arange(12.0, f.g.length - 10.0, 28.0):
@@ -446,7 +447,7 @@ class Space:
                 added_lights.append((lx, lz))
 
                 # Place an occasional curbside parked car along wider residential streets clear of tracks & crossings.
-                if hw == 'residential' and w_half >= 3.2 and (digest(f'car:{f.id}:{int(s)}') % 3 == 0):
+                if hw == 'residential' and w_half >= 2.75 and (digest(f'car:{f.id}:{int(s)}') % 3 == 0):
                     px, pz = cx - side * nx * car_offset, cz - side * nz * car_offset
                     if not (X0 + 4 <= px < X1 - 4 and Z0 + 4 <= pz < Z1 - 4):
                         continue

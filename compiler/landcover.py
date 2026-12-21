@@ -32,6 +32,9 @@ HSY_CLASS = {
     'maanpeite_muu_paallystetty_pinta_2024': (PAVE, -2.9),
 }
 
+# Survey classes that describe planting and can hide bare rock beneath them.
+GREENERY = (GRASS, SHRUB, WOOD)
+
 # Representative canopy heights (metres) for HSY 2024 tree-height classes.
 HSY_CANOPY_HEIGHT = {
     'maanpeite_puusto_yli20m_2024': 22.0,
@@ -63,7 +66,7 @@ def hsy_cover(layer, props=None):
     return None
 
 
-def hsy_features(root=None):
+def hsy_features(root=None, pattern='*'):
     """Yield clipped local-coordinate HSY land-cover features from normalized GeoJSON."""
     if root is not None:
         folder = Path(root)
@@ -79,7 +82,7 @@ def hsy_features(root=None):
         manifest = read(manifest_path)
         for entry in manifest.get('files', ()):
             hashes[entry['path']] = entry['sha256']
-    for path in sorted(folder.glob('*.geojson')):
+    for path in sorted(folder.glob(f'{pattern}.geojson')):
         if path.name in hashes:
             with path.open('rb') as stream:
                 if hashlib.file_digest(stream, 'sha256').hexdigest() != hashes[path.name]:
@@ -241,9 +244,37 @@ def recover_hsy(city, root=None):
             yield kept
 
 
+def exposed_rock(city, root=None):
+    """Lift mapped open rock above the surveyed greenery that contains it.
+
+    Survey parcels call a whole wooded hill forest, bare cliffs included. HSY
+    maps the open rock inside them. Paving, tracks and buildings still win.
+    """
+    rocks = sorted((f for f in hsy_features(root, 'maanpeite_avokal*')
+                    if f.get('material') == ROCK), key=lambda f: f.id)
+    if not rocks:
+        return
+    layers = _cut_layers(city)
+    surveyed = [f for f in city.surfaces if f.get('priority', 0) > 0]
+    greens = Layer(f for f in surveyed if f.get('material') in GREENERY)
+    built = Layer(f for f in surveyed if f.get('material') not in GREENERY)
+    for f in rocks:
+        near = greens.near(f.g)
+        if not near:
+            continue
+        inside = area_only(f.g.intersection(sh.union_all([g.g for g in near])))
+        if inside.area < 1:
+            continue
+        priority = max(g.get('priority') for g in near) + .1
+        kept = _cut_feature(Feature(f'{f.id}/exposed', inside, {**f.p, 'priority': priority}),
+                            layers, city.land.sea, extra_cuts=built)
+        if kept is not None:
+            yield kept
+
+
 def complete(city):
     rel_additions = list(recover(city))
-    hsy_additions = list(recover_hsy(city))
+    hsy_additions = [*recover_hsy(city), *exposed_rock(city)]
     city.surfaces = Layer([*city.surfaces, *rel_additions, *hsy_additions])
     city.counts['landcover_relations'] = len(rel_additions)
     city.counts['landcover_hsy'] = len(hsy_additions)
