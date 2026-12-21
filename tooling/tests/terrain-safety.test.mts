@@ -41,3 +41,29 @@ test('detailed RC_EDGES chord edges apply screen-space fwidth anti-aliasing',()=
   assert.match(edges,/float rcChordDist\(vec4 t, vec2 f\)/)
   assert.match(edges,/float aa = max\(fwidth\(cd\)/)
 })
+
+test('far terrain preserves shared strip edges and the last partial row after eviction',async()=>{
+  const {terrainKit}=await import('../web/view/terrain.js')
+  const {Mesh}=await import('three')
+  const heights=Int16Array.from({length:97*97},(_,i)=>100+i)
+  const kit=terrainKit({bounds:[0,0,768,768]},
+    {step:8,h:Buffer.from(heights.buffer).toString('base64'),ground:''},{u:{}})
+  for(let visit=0;visit<2;visit++){
+    kit.cull(384,384,1000)
+    assert.equal(kit.distant.children.length,4)
+    for(const [x,z,count] of [[72,72,4],[95,95,1]] as const){
+      let found=0
+      for(const mesh of kit.distant.children){
+        assert.ok(mesh instanceof Mesh)
+        const p=mesh.geometry.attributes.position
+        for(let i=0;i<p.count;i++)if(p.getX(i)===8*x&&p.getZ(i)===8*z){
+          assert.ok(Math.abs(p.getY(i)-(100+97*z+x)/100)<.001)
+          found++
+        }
+      }
+      assert.equal(found,count)
+    }
+    kit.cull(5000,5000,100)
+    assert.equal(kit.distant.children.length,0)
+  }
+})
