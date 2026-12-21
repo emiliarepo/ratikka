@@ -91,6 +91,7 @@ import {readMetro} from '../metro/data.js'
 
 export interface StageSettings {
   quality:0|1|2
+  ultra:boolean
   optics:boolean
   shadows:boolean
   reflections:boolean
@@ -656,20 +657,22 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     city.setMobile(coarse&&detail<=1)
     adaptive=canSharpen(settings,coarse,devicePixelRatio,px)
     cadence.reset()
-    const ceiling=[1.17e6,2.1e6,4.4e6][detail]
-    const dprCap=coarse?[1,1.15,1.35][detail]:[1,1.15,1.7][detail]
+    const ceiling=settings.ultra?8.3e6:[1.17e6,2.1e6,4.4e6][detail]
+    const dprCap=settings.ultra?2:coarse?[1,1.15,1.35][detail]:[1,1.15,1.7][detail]
     const effective=Math.min(Math.sqrt(ceiling/px),Math.min(devicePixelRatio,dprCap)*settings.resolution)
     display.setPixelRatio(effective)
     display.setSize(innerWidth,innerHeight,false)
     optics.resize()
     display.shadowMap.enabled=settings.shadows
-    const shadowRes=coarse&&detail===0?768:detail===0||(coarse&&detail===1)?1024:2048
+    const shadowRes=settings.ultra?4096:coarse&&detail===0?768:detail===0||(coarse&&detail===1)?1024:2048
     if(sky.sun.shadow.mapSize.x!==shadowRes){
       sky.sun.shadow.mapSize.set(shadowRes,shadowRes)
       sky.sun.shadow.map?.dispose()
       sky.sun.shadow.map=null
     }
     life.detail=city.quality=detail
+    city.ultra=settings.ultra
+    sky.sharpen(settings.ultra)
     life.mobile=coarse
     const actorShadows=detail>0&&!(coarse&&detail===1)
     life.life.setShadows(actorShadows)
@@ -869,7 +872,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The camera can fly across a covered area while the timetable is paused.
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,menu,lens.bird?.sunset),elapsed)
     const coarse=pointer.matches
-    const quality=settings.optics===false||(coarse&&settings.quality<2)?0:settings.quality
+    const quality=settings.optics===false||(coarse&&settings.quality<2)?0:settings.ultra?3:settings.quality
     const p=camera.position
     eastScenery?.updateTracks(p)
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
@@ -919,10 +922,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     marine.update(ctx,camera.position)
     weatherFX(ctx,game)
-    rainlight.update(ctx,settings.quality,settings.reflections,heavyAdvance||tileBuilt)
+    rainlight.update(ctx,settings.ultra?3:settings.quality,settings.reflections,heavyAdvance||tileBuilt)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
-    const mirrorStride=mirrorMoved?(coarse?(settings.quality===2?7:9):(settings.quality===2?6:7)):(coarse?20:18)
+    const mirrorStride=settings.ultra?mirrorMoved?1:6:mirrorMoved?(coarse?(settings.quality===2?7:9):(settings.quality===2?6:7)):(coarse?20:18)
     const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
     if(tramView){
       if(drawMirror)updatePortals()
@@ -941,7 +944,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastShadowPos.distanceToSquared(sky.sun.position)<1e-4&&
       lastShadowTarget.distanceToSquared(sky.sun.target.position)<1e-4
     // Defer routine shadow redraws during heavy traffic ticks and tile builds.
-    const shadowStride=shadowSamePos?(coarse?8:6):(coarse?(settings.quality===0?6:5):(settings.quality===0?5:4))
+    const shadowStride=settings.ultra?2:shadowSamePos?(coarse?8:6):(coarse?(settings.quality===0?6:5):(settings.quality===0?5:4))
     const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
     // A close exterior view shows the car receiving its previous pose's shadow.
     const trackingCar=tramView&&!lens.free&&!lens.bird&&(game.view==='exterior'||game.view==='chase')

@@ -51,7 +51,13 @@ export function createDistantSun(renderer:T.WebGLRenderer,sky:Sky,city:CasterCit
       for(const house of houses)house.castShadow=false
     }
   }
-  function update(camera:T.Camera,enabled:boolean){
+  function update(camera:T.Camera,enabled:boolean,size=2048){
+    if(shadow.mapSize.x!==size){
+      shadow.mapSize.set(size,size)
+      shadow.map?.dispose()
+      shadow.map=null
+      ready=false
+    }
     const strength=sky.u.sunBright.value*(1-sky.u.mist.value)
     if(!enabled||!city||!map.enabled||strength<.02){ready=due=false;return 0}
     age++

@@ -385,6 +385,17 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   scene.add(sky,water,sun,sun.target,fill)
   let last=''
   const mirrorCamera=new T.PerspectiveCamera()
+  function sharpen(on:boolean){
+    const width=on?1632:544,height=on?936:312
+    if(mirror.width===width)return
+    mirror.setSize(width,height)
+    // The sea may already have bound this texture at its old size, even
+    // before the first mirror pass, so release it here.
+    if(mirror.depthTexture){
+      mirror.depthTexture.dispose()
+      Object.assign(mirror.depthTexture.image,{width,height})
+    }
+  }
   const mTarget=v3(0,0,0),mUp=v3(0,1,0),mPlane=new T.Plane(),mClip=new T.Vector4(),mQ=new T.Vector4()
   function reflect(camera:T.PerspectiveCamera,enable:boolean,draw:boolean,hide?:readonly T.Object3D[]){
     u.showMirror.value=enable&&water.visible&&camera.position.y>=.3?1:0
@@ -596,7 +607,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,water,sun,fill,reflect}
+  return {u,update,sky,water,sun,fill,reflect,sharpen}
 }
 
 export type Sky=ReturnType<typeof createSky>
