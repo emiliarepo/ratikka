@@ -122,3 +122,7 @@ The last pass on High also draws what a camera in the vehicle would see. `src/op
 ## Ultra
 
 Ultra keeps `settings.quality` at 2 and sets `settings.ultra`, so everything that asks for High still gets it. The optics and rain modules see it as tier 3. It renders up to 8.3 megapixels at twice the CSS resolution, doubles both sun maps to 4096, redraws the water and wet-street mirrors every moving frame at 1632 × 936 and 1280 × 720, gathers bounced light at half resolution from 9 m, follows sunbeams 520 m down a street, and keeps detailed tiles and trees further out. Expect 1.4 to 2.3 times High's GPU time.
+
+## Weathered walls
+
+On High, `weathered()` in the façade shader adds trowelled relief lit from the sun's side, uneven colour, repairs, soot runs below the eaves and splash dust at the foot. Sills streak the render under their ends. Everything is noise in metres along the wall, so it needs no textures or streaming, and each octave averages out before it reaches a pixel.
