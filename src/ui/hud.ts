@@ -5,6 +5,7 @@ import {journey,metroGuidance} from './guidance.js'
 
 interface Host {
   readonly metro?:import('../metro/world.js').Underground
+  readonly streetLift?:import('../metro/access/walk-surface.js').StationCue
   stage:{game:Session,lens:{free:unknown,bird:unknown},display:{info:{render:{calls:number}}}}
   settings:{hints:boolean,touch:boolean,contrast:boolean,fps:boolean}
   input:{draw():void,mouse:{readonly locked:boolean,tip(touch:boolean):string}}
@@ -118,7 +119,7 @@ export class HUD{
     this.timer=.048
     const g=this.g,s=this.app.settings,t=g.train
     const w=this.app.metro?.shared?this.app.metro:undefined,m=w?.journey
-    const j=m?metroGuidance(m):journey(g)
+    const j=m?metroGuidance(m):journey(g,this.app.streetLift)
     const mode=m?.mode??g.mode,rateValue=m?.rate??g.rate
     const view=w?.view==='platform'?'walk':w?.view??g.view
     const standing=m?!!m.rider:g.standing
@@ -178,13 +179,13 @@ export class HUD{
       if(show[key])visible=true
     }
     const mouse=this.app.input.mouse
-    let tip=!lift&&mouse.locked?mouse.tip(s.touch)||j.detail:j.detail
+    let tip=mouse.locked?mouse.tip(s.touch)||j.detail:j.detail
     if((walk&&!j.nearby&&!j.board||standing&&!aimed&&action===null)&&!tip){
       tip=this.app.input.mouse.tip(s.touch)
     }else if(drive&&!visible&&!warning&&j.speed===0&&(this.app.hintUntil??0)>performance.now()){
       tip=s.touch?'Hold power to depart':'W for power · S to brake'
     }
-    const offer=!!tip&&(s.hints||!!lift)
+    const offer=!!tip&&s.hints&&!lift
     if(offer)write('tip',tip)
     present(get('tip'),offer)
     present(get('hot'),visible)

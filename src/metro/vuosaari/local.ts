@@ -47,7 +47,7 @@ export function play(data:MetroData,canvas:HTMLCanvasElement,status:HTMLElement)
       power:held('KeyW'),brake:held('KeyS'),run:keys.has('ShiftLeft'),
       turn:1.75*(held('ArrowRight')-held('ArrowLeft'))})
     const lift=j.lift()
-    const prompt=lift?.label??lift?.hint??(j.canBoard(true)?'E · Board':j.canAlight()?'E · Alight':'')
+    const prompt=lift?.label??(j.canBoard(true)?'E · Board':j.canAlight()?'E · Alight':'')
     status.textContent=[j.station.fi,j.mode,prompt,j.mode==='drive'?'Space · Doors   W/S · Power / brake':'T · Next train   C · Cab',
       '1–4 · Station   V · View'].filter(Boolean).join('     ')
     requestAnimationFrame(animate)

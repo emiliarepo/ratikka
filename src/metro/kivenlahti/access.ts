@@ -92,7 +92,7 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
   const lifts=cars.map(v=>{
     const [x,,z]=world(liftU,0,v)
     const car=orientedLift({cx:0,cz:0,width:1.23,depth,door:.8,upperSide:1,levels:[hall,platform],
-      travel:20,atBottom:true,glazed:true,name:'Kivenlahti · Hissi',cab:'Hissikori',hint:'Kivenlahti · A',
+      travel:20,atBottom:true,glazed:true,name:'Kivenlahti · Hissi',cab:'Hissikori',
       destinations:['1 · Kivenlahdentori','M · Metro']},[x,z],[dx,dz])
     group.attach(car.group)
     return car
@@ -119,7 +119,7 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
     return pavement(u,v,y)!==undefined||u>-.55&&u<44&&v> -8&&v<44
   }
   const obstacles=[...readers,...columns]
-  const contact=hallContact(lifts,contains,'Kivenlahti · A · Kivenlahdentori',
+  const contact=hallContact(lifts,contains,
     (from,x,z)=>{
       const [u,v]=plan(x,z),y=from[1]
       const lane=belt(u,v,y)
@@ -166,14 +166,6 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
         hits(-vestibule,0,side*apronWidth,side*apronWidth))return true
     }
     return false
-  }
-  if(closed){
-    walk.contact.interaction=(p,apply)=>{
-      const {d,lateral}=doorway(...plan(p[0],p[2]))
-      if(Math.abs(p[1]-hall)<.15&&d> -vestibule&&Math.abs(lateral)<halfWidth)
-        return {hint:'Street closed · Return to the platform via lift or escalator'}
-      return contact.interaction?.(p,apply)
-    }
   }
   function dispose(){group.removeFromParent();view.dispose();for(const lift of lifts)lift.dispose()}
   function streetPoint(d:number,lateral=0){

@@ -47,7 +47,7 @@ export function createHakaniemiDeepBank(){
   const disposeLanding=batch.finish(landing),probe=eastMeshProbe(landing)
   const cars=hakaniemiDeepCars.map((c,i)=>createLiftCar({cx:c.x,cz:c.z,width:half,depth,door:clear,levels:hakaniemiDeepLevels,
     upperSide:-1,travel:16.65,name:'Hakaniemi north lower bank '+c.id,cab:'Metro platform lift '+String(i+1),
-    hint:'Hakaniemi north · platform lift '+String(i+1),destinations:['To north ticket hall','To Metro platform'],atBottom:i===1}))
+    destinations:['To north ticket hall','To Metro platform'],atBottom:i===1}))
   for(const car of cars)group.add(car.group)
   const lower=(at:Point)=>Math.abs(at[1]-y)<.16&&hakaniemiDeepFloor(at[0],at[2])
   const landingContact:StationContact={

@@ -30,7 +30,7 @@ const upper=-10,lower=-run,liftToe=upper-rise-2*inclineCarEnd,liftWall=well-4*in
 const opening=-11,wallReturn=-7.126
 export const sotkatieLifts=[well-inclineHalf-.04,liftWall+inclineHalf+.04].map((d,i)=>({
   d,head:sotkatieWorld([upper-inclineCarEnd,0,d]),toe:sotkatieWorld([liftToe+inclineCarEnd,floor,d]),
-  name:'Sotkatie '+(i+1),hint:'Sotkatie · A',upper:'Sotkatie',lower:'Koivusaari · Björkholmen',
+  name:'Sotkatie '+(i+1),upper:'Sotkatie',lower:'Koivusaari · Björkholmen',
 }))
 const pinX=-19.75,pinD=-14.54
 const stepsStart=-8.03,stepsEnd=.61,stairsLeft=-18.02,stairsRight=-15.88
@@ -1089,7 +1089,7 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
   const gallery=galleryCars.map((d,i)=>orientedLift({
     cx:0,cz:0,depth:liftDepth,width:.89,door:.59,upperSide:-1,sameSide:true,glazed:true,
     levels:[sotkatieShaftHead[1]+landing,sotkatieShaftHead[1]],atBottom:i===0,travel:4.7,
-    name:'Koivusaari · gallery '+(i+1),cab:'Gallery lift '+(i+1),hint:'Koivusaari · A',
+    name:'Koivusaari · gallery '+(i+1),cab:'Gallery lift '+(i+1),
     destinations:['Yläkerta · Övre plan','Lippuhalli · Biljetthall'],
   },plan(liftFront+liftDepth,d),up))
   const lifts=[...incline,...gallery]

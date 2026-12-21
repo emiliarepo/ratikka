@@ -19,7 +19,7 @@ type Side='north'|'south'
 export const createKalaNorthLift=(setup:Setup)=>createKalaLift('north',setup)
 export const createKalaSouthLift=(setup:Setup)=>createKalaLift('south',setup)
 function createKalaLift(bank:Side,{world,local,levels}:Setup){
-  const south=bank==='south', title=south?'South':'North'
+  const south=bank==='south'
   const {u,v,door,back,side,leaf}=south?kalaSouthLift:kalaNorthLift
   const shaft=(s:number,d:number,pad=0)=>s>=door-pad&&s<=back+pad&&Math.abs(d-v)<=side+pad
   const flush=(s:number,d:number)=>s>=door-.19&&s<door&&Math.abs(d-v)<=leaf-body+.03
@@ -196,17 +196,13 @@ function createKalaLift(bank:Side,{world,local,levels}:Setup){
     },
     interaction(at,apply){
       const [s,y,d]=local(at),state=lift.state(),f=floorAt(y)
-      const message=title+' lift'
       if(insideCar(s,y,d)){
-        if(state.phase!=='ready')return {hint:message+(state.phase==='travelling'?' moving':' · doors')}
-        if(s<door+entered)return {hint:message+' · step inside'}
-        return {label:state.level===0?'Lift to street hall':(south?'Lift to eastbound platform':'Lift to westbound platform'),hint:message,
-          handled:apply?lift.request(opposite(state.level)):undefined}
+        if(state.phase!=='ready'||s<door+entered)return
+        return {label:'Ride lift',handled:apply?lift.request(opposite(state.level)):undefined}
       }
       if(f===undefined||s>door||s<door-1.15||Math.abs(d-v)>.77)return
-      if(state.phase!=='ready')return {hint:message+' · wait for doors'}
-      if(state.level===f)return {hint:message+' · enter the cabin'}
-      return {label:'Call '+bank+' lift',hint:message,handled:apply?lift.request(f):undefined}
+      if(state.phase!=='ready'||state.level===f)return
+      return {label:'Call lift',handled:apply?lift.request(f):undefined}
     },
     canSave(at){
       const [s,,d]=local(at)

@@ -211,7 +211,7 @@ export function createHakaniemiMarket(quality:'high'|'light'){
   const group=new Group(),q=new Batch(p=>p),signs=concourseSigns(q,'Hakaniemi','Hagnäs')
   group.name='Hakaniemi · Hakaniementori D / Siltasaarenkatu E'
   const car=createLiftCar({cx:liftX,cz:liftZ,width:.86,depth:1.05,door:.554,levels:[eY,shopY],upperSide:1,travel:6,
-    name:'Hakaniemi E · Siltasaarenkatu 16',cab:'E',hint:'Lift · shops',destinations:['To Siltasaarenkatu','To shops']})
+    name:'Hakaniemi E · Siltasaarenkatu 16',cab:'E',destinations:['To Siltasaarenkatu','To shops']})
   const box=q.box.bind(q)
   const flat=(x:number,u:number,z:number,v:number,y:number,color:number)=>
     q.quad([x,y,z],[u,y,z],[u,y,v],[x,y,v],color)
