@@ -37,20 +37,33 @@ function nearby<M extends {dispose():void}>(mobile:boolean,radius:number,build:(
 export const withinYard=(x:number,z:number)=>z<=-144&&z>=-613&&x>=-392&&x<=-192
 export const withinTerminal=(x:number,z:number)=>x>=-393&&x<=-268&&z>=-335&&z<=-118
 
-export function centralStation(mobile:boolean,facades:Model[],build:(parent:Group)=>Platforms){
+export function centralStation(mobile:boolean,build:()=>{models:Model[],platforms(parent:Group):Platforms}){
   const group=new Group()
   group.name='Rautatientori ja Elielinaukio'
-  for(const item of facades)group.add(item.group)
-  const detail=nearby(mobile,1250,()=>build(group))
+  const facades=nearby(mobile,2260,()=>{
+    const {models,platforms}=build()
+    for(const item of models){
+      if(mobile)item.group.traverse(o=>{if(o instanceof Mesh)packSurface(o.geometry)})
+      group.add(item.group)
+    }
+    return {models,platforms,dispose(){
+      for(const item of models){
+        item.group.removeFromParent()
+        item.dispose()
+      }
+    }}
+  })
+  const detail=nearby(mobile,1250,()=>facades.get().platforms(group))
   function prepare(p:Point){
     const distance=Math.hypot(p.x+270,p.z+226)
     detail.select(distance)
+    facades.select(distance)
     return distance
   }
   function update(ctx:Frame,p:Eye){
     group.visible=prepare(p)<2260
     if(!group.visible)return
-    for(const item of facades)item.update(ctx)
+    for(const item of facades.get().models)item.update(ctx)
     detail.current?.update(ctx,p)
   }
   // Ground.spawn can run before the first frame of a jump, and remote map
@@ -65,11 +78,11 @@ export function centralStation(mobile:boolean,facades:Model[],build:(parent:Grou
   }
   function dispose(){
     detail.dispose()
-    for(const item of facades)item.dispose()
+    facades.dispose()
     group.clear()
   }
   return {group,prepare,update,surface,blocks,dispose,
-    get models(){return [...facades,...(detail.current?.models??[])]},
+    get models(){return [...(facades.current?.models??[]),...(detail.current?.models??[])]},
     get stock(){return detail.current?.stock??[]}}
 }
 
