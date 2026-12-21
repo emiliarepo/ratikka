@@ -390,6 +390,18 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     }
     request()
   }
+  // Reuse the canopy grid for desktop geometry as well. Visit the old
+  // neighbourhood once on a jump so anything outside the new one retires.
+  let nearby:Cell[]=[]
+  function neighbourhood(x:number,z:number,radius:number){
+    const side=4*SIZE,rows:Cell[]=[]
+    for(let i=Math.floor((x-radius)/side);i<=Math.floor((x+radius)/side);i++)
+      for(let j=Math.floor((z-radius)/side);j<=Math.floor((z+radius)/side);j++){
+        const macro=macros.get(i+'_'+j)
+        if(macro)rows.push(...macro.cells)
+      }
+    return rows
+  }
   function retire(row:Cell){
     if(row.building){
       row.building.removeFromParent()
@@ -426,7 +438,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
       const start=performance.now()
       const load=(lastDist+64)**2
       let built=0,more=false
-      for(const r of byKey.values()){
+      for(const r of pages?byKey.values():nearby){
         if(r.resident)continue
         const d2=(r.x-lastX)**2+(r.z-lastZ)**2
         if(d2>=load)continue
@@ -456,7 +468,11 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
       const start=budgetMs<Infinity?performance.now():0
       const load=(distance+64)**2,release=(distance+SIZE)**2
       let built=0,more=false
-      for(const r of byKey.values()){
+      if(stream&&!pages){
+        for(const r of nearby)if(r.resident&&(r.x-x)**2+(r.z-z)**2>release)retire(r)
+        nearby=neighbourhood(x,z,distance+SIZE)
+      }
+      for(const r of stream&&!pages?nearby:byKey.values()){
         const d2=(r.x-x)**2+(r.z-z)**2
         if(stream){
           if(r.resident&&d2>release)retire(r)

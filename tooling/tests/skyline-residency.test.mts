@@ -109,3 +109,14 @@ test('Light preserves every triangle corner, crease and opening in a mixed skyli
   original.dispose()
   light.dispose()
 })
+
+test('budgeted skyline work follows a jump across negative canopy grid boundaries',()=>{
+  const skyline=Object.fromEntries([-9,-8,0,1].map(i=>[i+'_0',[block(String(i))]]))
+  const h=build({skyline},{makeTile(){throw Error('Unexpected canopy')}},true)
+  for(const x of [192,-8*192,192]){
+    h.update(x,96,new Set(),300,false,0)
+    h.pump(Infinity)
+    assert.equal(h.root.children.length,2)
+    assert.ok(h.root.children.every(mesh=>mesh.visible))
+  }
+})
