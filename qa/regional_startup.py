@@ -37,12 +37,15 @@ new MutationObserver(()=>{
 """
 
 
-def measure(stage, web, touch):
+def measure(stage, web, touch, journeys=False):
     with pinned_city(stage, web) as url, chromium() as browser:
         viewport = {'width': 390, 'height': 844} if touch else {'width': 1280, 'height': 800}
         page = browser.new_page(viewport=viewport, has_touch=touch, is_mobile=touch)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
+        if journeys:
+            from qa.regional_rooms import expose_player
+            expose_player(page)
         page.add_init_script(OBSERVE)
         page.goto(url, wait_until='commit')
         page.locator('#menu [data-do=ride]').wait_for(timeout=150000)
@@ -52,14 +55,34 @@ def measure(stage, web, touch):
         requests = page.evaluate("""Object.fromEntries(performance.getEntriesByType('resource')
             .filter(r=>/\\/(traffic|walkers)\\.rc$/.test(r.name))
             .map(r=>[r.name.split('/').pop(), Math.round(r.startTime)]))""")
-        assert requests.keys() == {'traffic.rc', 'walkers.rc'}, requests
         if touch:
-            setup = next(s['ms'] for s in samples if s['percent'] == '40%')
-            assert setup <= requests['traffic.rc'] <= requests['walkers.rc'], requests
+            assert not requests, requests
+        else:
+            assert requests.keys() == {'traffic.rc', 'walkers.rc'}, requests
         assert not errors, errors
         session = page.context.new_cdp_session(page)
         session.send('HeapProfiler.collectGarbage')
-        return dict(viewport=viewport, streetRequestsMs=requests, samples=samples, retained=session.send('Runtime.getHeapUsage'))
+        result = dict(viewport=viewport, streetRequestsMs=requests, samples=samples,
+                      retained=session.send('Runtime.getHeapUsage'))
+        if journeys:
+            starts = []
+            for key in ('12-0', '12-1', 'I-0', 'P-0'):
+                start = page.evaluate("""async key=>{
+                  const {game,stage}=player,run=game.table.next(key,0,28800)[0].run
+                  const before=performance.now()
+                  await player.start({key,mode:'drive',time:run.start-20,number:36})
+                  for(const hz of [15,60])for(let i=0;i<5;i++)stage.frame(1/hz,{})
+                  return {key:game.key,ms:Math.round(performance.now()-before),
+                    roads:!!game.roads,failed:stage.city.failed.size,error:stage.gl.getError()}
+                }""", key)
+                assert start['key'] == key and start['roads'] and not start['failed'] and not start['error'], start
+                starts.append(start)
+            loads = page.evaluate("""performance.getEntriesByType('resource')
+                .map(r=>r.name.split('/').pop()).filter(n=>['traffic.rc','walkers.rc'].includes(n))""")
+            assert sorted(loads) == ['traffic.rc', 'walkers.rc'], loads
+            assert not errors, errors
+            result['starts'] = starts
+        return result
 
 
 if __name__ == '__main__':
@@ -67,5 +90,6 @@ if __name__ == '__main__':
     parser.add_argument('stage', type=Path)
     parser.add_argument('--web', type=Path, default=ROOT / 'web')
     parser.add_argument('--touch', action='store_true')
+    parser.add_argument('--journeys', action='store_true', help='Verify first street activation and reuse')
     args = parser.parse_args()
-    print(json.dumps(measure(args.stage.resolve(), args.web.resolve(), args.touch)))
+    print(json.dumps(measure(args.stage.resolve(), args.web.resolve(), args.touch, args.journeys)))

@@ -15,21 +15,29 @@ export function createCrowd(
   quality: 'light' | 'high',
   seed: number,
   places: readonly Place[] = [],
+  deferred?: ReadonlyMap<string, {fixtures?: readonly Obstacle[]}>,
 ) {
   const group = new Group(),
     sound = music(),
     high = quality === 'high';
   const local = places.filter(place => stations.some(station => station.id === place.station));
   const encounters = local.map(place => encounter(place, group, high));
-  const platforms = stations
-    .flatMap((station) => cast(station, obstacles, high, seed, local))
+  const populate = (station: Station, fixtures: readonly Obstacle[]) => cast(station, fixtures, high, seed, local)
     .map((platform) => {
       const batch = rigs(platform.people.length, high, platform.at(0, 4), platform.at(platform.length, 4));
       batch.group.visible = false;
       group.add(batch.group);
       return { ...platform, batch };
     });
+  const pending = new Set(stations.filter(station => deferred?.has(station.id)));
+  const platforms = stations.flatMap(station => pending.has(station) ? [] : populate(station, obstacles));
   function update(frame: CrowdFrame) {
+    for (const station of pending) {
+      const fixtures = deferred?.get(station.id)?.fixtures;
+      if (!fixtures) continue;
+      platforms.push(...populate(station, [...obstacles, ...fixtures]));
+      pending.delete(station);
+    }
     const { clock, eye, inside, stops, audio } = frame;
     let performance: Solo | undefined;
     for (const scene of encounters) {

@@ -337,7 +337,6 @@ export class Levels{
     if(!levelPaths(paths))throw Error('Bad RC walking geometry')
     this.section=section
     for(const d of paths.crossings||[]){
-      if(d.meshLevels)this.meshLevels.set(d,indexMesh(d))
       const xs=d.outline.map(p=>Math.floor(p[0]/32)),zs=d.outline.map(p=>Math.floor(p[1]/32))
       for(let i=Math.min(...xs);i<=Math.max(...xs);i++)for(let k=Math.min(...zs);k<=Math.max(...zs);k++){
         const key=i+4096*k
@@ -364,12 +363,26 @@ export class Levels{
     }
   }
 
+  // The regional street and station grounds share survey data. Only build
+  // detailed collision buckets after a query enters the crossing outline.
+  private deck(d:Crossing){
+    const cached=this.meshLevels.get(d)
+    if(cached)return cached
+    const sample=indexMesh(d)
+    if(this.meshLevels.size>=8){
+      const oldest=this.meshLevels.keys().next()
+      if(!oldest.done)this.meshLevels.delete(oldest.value)
+    }
+    this.meshLevels.set(d,sample)
+    return sample
+  }
+
   secondary(x:number,z:number,near=NaN){
     const list=this.crossings.get(bin(x,z))
     if(!list)return null
     for(const d of list){
       if(!contains(x,z,d.outline))continue
-      const deck=d.meshLevels?this.meshLevels.get(d)?.(x,z,near):null
+      const deck=d.meshLevels?this.deck(d)(x,z,near):null
       if(d.meshLevels&&!deck)continue
       const y=deck?deck.y:bridgeLevel(d.axis,x,z)
       if(Number.isFinite(near)&&Math.abs(y-near)>1.65)continue

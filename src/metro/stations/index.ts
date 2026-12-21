@@ -629,29 +629,60 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   }
 }
 
-export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false,line=stations,openings:ReadonlyMap<string,Plane[][]>=new Map(),nativeAaltoA=false,externalTapiola?:ReturnType<typeof createTapiola>,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
+interface DeferredPlatform {
+  fixtures?:Obstacle[]
+  ensure():Obstacle[]
+}
+
+export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false,line=stations,openings:ReadonlyMap<string,Plane[][]>=new Map(),nativeAaltoA=false,externalTapiola?:ReturnType<typeof createTapiola>,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron,defer=false){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
   const sources=new Map<Station,Group>()
+  const deferred=new Map<string,DeferredPlatform>()
   const rooms=stations.flatMap(station=>{
     if(station.id!==KEILANIEMI&&(station.platforms||station.id==='1000108'))return []
     const profile=getStationProfile(station.id)
-    const room=station.id===KEILANIEMI?createKeilaniemiPlatform(station,line,quality,maps,obstacles):
-      profile?build(station,profile,line,quality,maps,obstacles,openings.get(station.id),nativeAaltoA,nativeAaltoB,sornNorthApron):undefined
-    if(room)sources.set(station,room.group)
-    if(!room)return []
-    const range=Math.max(14,...station.entrances.map(e=>Math.abs(e.y-room.centre[1])+3))
-    return [{...room,range}]
+    const draw=station.id===KEILANIEMI?
+      (fixtures:Obstacle[])=>createKeilaniemiPlatform(station,line,quality,maps,fixtures):
+      profile&&((fixtures:Obstacle[])=>build(station,profile,line,quality,maps,fixtures,openings.get(station.id),nativeAaltoA,nativeAaltoB,sornNorthApron))
+    if(!draw)return []
+    const centre=stationRoom(station).frame.centre
+    const range=Math.max(14,...station.entrances.map(e=>Math.abs(e.y-centre[1])+3))
+    let live=defer?undefined:draw(obstacles)
+    const host=live?.group??new Group()
+    host.name=station.fi
+    host.userData.stationId=station.id
+    sources.set(station,host)
+    // A restore can check footing before the first camera update. Keep the
+    // small fixture list across evictions and never append it on re-entry.
+    const entry:DeferredPlatform={ensure(){
+      if(live&&entry.fixtures)return entry.fixtures
+      const fixtures:Obstacle[]=[]
+      live=draw(fixtures)
+      host.add(live.group)
+      return entry.fixtures??=fixtures
+    }}
+    if(defer)deferred.set(station.id,entry)
+    function dispose(){
+      live?.dispose()
+      if(defer)host.clear()
+      live=undefined
+    }
+    return [{group:host,dispose,update(x:number,y:number,z:number){
+      const distance=Math.hypot(x-centre[0],z-centre[2])
+      if(defer){
+        if(distance<450)entry.ensure()
+        else if(live&&distance>600)dispose()
+      }
+      host.visible=Math.abs(y-centre[1])<range&&distance<245
+    }}]
   })
   for(const room of rooms)group.add(room.group)
   const tap=privateTapiola?stations.find(isTapiolaH):undefined
   const tapiola=tap?externalTapiola??createTapiola(tap,quality,{platform:tap.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1}):undefined
   if(tapiola){if(!externalTapiola)group.add(tapiola.group);obstacles.push(...tapiola.obstacles)}
-  const result={group,obstacles,tapiola,
+  const result={group,obstacles,tapiola,deferred,
     update({x,y,z}:{x:number;y:number;z:number}){
-      for(const room of rooms){
-        const [a,b,c]=room.centre,range=room.range
-        room.group.visible=Math.abs(y-b)<range&&Math.hypot(x-a,z-c)<245
-      }
+      for(const room of rooms)room.update(x,y,z)
       if(tapiola&&!externalTapiola)tapiola.group.visible=Math.hypot(x-H_POINT[0],z-H_POINT[2])<180&&y<16
     },
     dispose(){

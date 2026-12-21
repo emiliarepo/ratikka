@@ -137,12 +137,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
   const publicAalto=!!westRoomFit(street?.portals,stage.scene,data,AALTO)
+  const stream=!!network&&!stage.localCorridor?.manualSeal&&quality==='light'&&matchMedia('(pointer:coarse)').matches
   const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)&&!branch?.walks.has(s.id)):data.stations,
-    quality,!!data.helmakuja,data.stations,openings,publicAalto||nativeAaltoARoom,stage.city.tapiolaRoom,publicAalto||nativeAaltoBRoom,sornA?.apron)
+    quality,!!data.helmakuja,data.stations,openings,publicAalto||nativeAaltoARoom,stage.city.tapiolaRoom,publicAalto||nativeAaltoBRoom,sornA?.apron,stream)
   const sornIsland=sornA&&data.stations.find(s=>s.id===sornainenAStation)
-  const sornRoom=sornIsland&&exactCompiledIsland(stations,sornIsland)
   const harbourIsland=data.stations.find(s=>s.id===ruoholahtiStreetStation)
-  const harbourRoom=harbourIsland&&exactCompiledIsland(stations,harbourIsland)
   const harbourHost=new T.Group()
   harbourHost.name='Ruoholahti original platform and live Metro actors in the city Stage'
   // This ownership grant has no detached copy to render or walk against.
@@ -154,16 +153,16 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   if(easternCity)stations.obstacles.push(...easternCity.obstacles)
   if(stage.city.kalasatama)stations.obstacles.push(...stage.city.kalasatama.obstacles)
   if(stage.city.kulosaari)stations.obstacles.push(...stage.city.kulosaari.obstacles)
-  const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket,stage.localCorridor?.manualSeal?'all':'visible')
+  const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket,stage.localCorridor?.manualSeal?'all':stream?'nearby':'visible')
   const crowd=createCrowd(data.stations,[
     ...stations.obstacles,...(easternCity?.crowdObstacles??[]),...(stage.city.kalasatama?.crowdObstacles??[]),
-  ],quality,seed,service.throughService?places:[])
+  ],quality,seed,service.throughService?places:[],stations.deferred)
   const journey=new MetroJourney(service,stations.obstacles,atlas&&{
     pack:atlas.pack,supports:(id,deck)=>atlas.routes.some(r=>r.id===id&&r.deck===deck),
     platform:(id,dir,foot,to)=>id==='1000111'&&(liveSill||manualStage?.platform)?
       !!stage.city.east?.platform(id,dir,foot,to):hertsiWalk&&id===hertsiWalk.route.station?
       dir===hertsiWalk.route.deck&&hertsiWalk.platform(foot,to):!!(sourceEastWalk&&stage.sourceEast?.live()?stage.city.east:east)?.platform(id,dir,foot,to),
-  },mappedWalks)
+  },mappedWalks,id=>stations.deferred.get(id)?.ensure())
   const exchange=createExchange(service,quality,seed)
   let mix=context?audioMix(context,caption):undefined
   const displays=createDisplays(journey.service,quality,[
@@ -322,9 +321,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
         stage.localCorridor?.central(centralSelected.entrance,true)===centralSelected)
     if(centralSelected&&!nativeCentral)return // Never fall back into a detached Central scene.
     const wantsSorn=j.walking&&j.station.id===sornainenAStation&&routeOwnsStage
+    if(wantsSorn)stations.deferred.get(j.station.id)?.ensure()
+    const sornRoom=wantsSorn&&sornIsland&&exactCompiledIsland(stations,sornIsland)
     const nativeSorn=wantsSorn&&keepStreetSession&&!!sornRoom&&!!sornA&&mountedSourceSornainenA(street?.portals,stage.scene,data)===sornA
     if(wantsSorn&&!nativeSorn)return
     const wantsHarbour=keepStreetSession&&stage.restrictedNativeMetro&&j.walking&&j.station.id===ruoholahtiStreetStation
+    if(wantsHarbour)stations.deferred.get(j.station.id)?.ensure()
+    const harbourRoom=wantsHarbour&&harbourIsland&&exactCompiledIsland(stations,harbourIsland)
     const nativeHarbour=wantsHarbour&&!!harbourRoom&&nativeRuoholahtiFrame(street?.portals,stage.scene,data,true,j.station.id)
     if(wantsHarbour&&!nativeHarbour)return
     const nearStreet=j.walking&&doors.some(d=>d.contains(position)&&(d.streetSight?.(position)??true))
@@ -655,6 +658,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function updateStationTraffic(eye:T.Vector3,inside:boolean,audible=false){
     const j=journey
     street?.portals.updateInteriors(eye,j.clock)
+    for(const west of westRooms)if('residency' in west)west.residency?.(eye,j.clock)
     tunnels.update(eye);stations.update(eye)
     displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{

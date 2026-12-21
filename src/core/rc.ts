@@ -16,6 +16,6 @@ export function finite(value: unknown): value is number {
 // Array.every skips holes. Missing samples must fail just like nulls from JSON.
 export function numbers(value: unknown): value is number[] {
   if (!list(value)) return false
-  for (const n of value) if (!finite(n)) return false
+  for (let i=0;i<value.length;i++) if (!finite(value[i])) return false
   return true
 }

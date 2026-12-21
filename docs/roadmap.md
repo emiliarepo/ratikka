@@ -2,7 +2,7 @@
 
 ## Active requests
 
-- Reduce mobile startup pressure after the reported 36% crash. Stream scenery and actors by proximity, keep the desktop startup parallel and check first visits alongside menu memory.
+- Keep the animated 3D bridge on phones. Verify repeated cold launches, first street journeys and returns on physical Safari after a reported reload near 80%. Continue reducing peak memory while keeping desktop startup parallel.
 
 Updated 20 December 2026 against [2.0.1](../CHANGELOG.md). See [known issues](issues.md) for reproductions and [progress](progress.md) for completed work.
 
