@@ -6,6 +6,7 @@ import type {Ground} from '../web/core/spatial.js'
 import {createHetki,type HetkiFrame} from '../web/hetki/index.js'
 import {createTimeline,interpolateWaypoints,isGateOpen} from '../web/hetki/choreography.js'
 import {setPieceSites,type SetPieceSite} from '../web/hetki/setpieces.js'
+import {lawns,programme} from '../web/hetki/popups.js'
 
 function snapshot({group}:ReturnType<typeof createHetki>){
   return group.children
@@ -167,4 +168,41 @@ test('voiced set-pieces match score/voices/lines.tsv and emit a nearby speaker w
     assert.equal(silent,undefined,`Speaker for ${site.id} must stay silent beyond 18 m`)
   }
   h.dispose()
+})
+
+test('city gatherings rotate between visits and hold their site across midnight',()=>{
+  const schedule=(hour:number,seed:number)=>lawns.map((_,i)=>programme(i,hour,seed))
+  for(const seed of [0,1,79,0xffffffff]){
+    const night=schedule(21,seed)
+    assert.deepEqual(night,schedule(.75,seed))
+    assert.equal(night.filter(act=>act==='rave').length,3)
+    assert.equal(new Set([...night,...schedule(13,seed)].filter(Boolean)).size,12)
+    assert.ok(schedule(2,seed).every(act=>!act))
+  }
+  assert.notDeepEqual(schedule(21,0),schedule(21,1))
+})
+
+test('all gatherings render on local meadows, clear on departure and reject blocked sites',t=>{
+  let blocked=false
+  const ground:Pick<Ground,'surface'>={surface:(x,z)=>({x,z,kind:'meadow',y:7,tile:'fixture',blocked})}
+  const h=createHetki({paths:{platforms:[]},routes:{},ground,visitSeed:0})
+  t.after(()=>h.dispose())
+  for(const [i,[x,z]] of lawns.entries()){
+    for(const hour of [13,21]){
+      if(!programme(i,hour,0))continue
+      const frame={season:'summer',hour,time:hour*3600+2}
+      const eye={x,y:9,z:z+14}
+      h.update(frame,eye)
+      const active=snapshot(h)
+      assert.ok(active.length>0,programme(i,hour,0))
+      h.update(frame,{x:30000,y:9,z:30000})
+      assert.deepEqual(snapshot(h),[])
+      h.update(frame,eye)
+      assert.deepEqual(snapshot(h),active)
+      blocked=true
+      h.update(frame,eye)
+      assert.deepEqual(snapshot(h),[])
+      blocked=false
+    }
+  }
 })
