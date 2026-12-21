@@ -1,0 +1,86 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {BufferAttribute,Mesh} from 'three'
+import type {Tile} from '../web/core/spatial.js'
+import {readBarriers,readStreets} from '../web/roads/record.js'
+import {dashes,edgeLines,kerbed,lanes,marked} from '../web/roads/layout.js'
+import {streetScene} from '../web/view/street.js'
+
+const LINK=1,ONEWAY=2,FAST=4,LIT=8,UNMARKED=16
+// A straight 100 m street running south, x and z in centimetres.
+const row=(kind:number,flags:number,count:number,forward:number,speed:number,left:number,right:number,...rest:unknown[])=>
+  [kind,flags,count,forward,speed,0,[9000,2000,left,right,0,10000,0,0],...rest]
+const one=(...args:Parameters<typeof row>)=>readStreets([row(...args)])[0]
+const near=(a:readonly number[],b:readonly number[])=>
+  assert.ok(a.length===b.length&&a.every((v,i)=>Math.abs(v-b[i])<.011),`${a} is not ${b}`)
+
+function tile(extra:object,surface=7):Tile{
+  return {version:1,i:0,k:0,edgePixels:null,buildings:[],plants:[],key:'0_0',x:0,z:0,dim:194,factor:1,
+    h:new Int16Array(193**2).fill(320),ground:new Uint8Array(194**2).fill(surface),
+    blocked:new Uint8Array(4657),walls:[],rails:[],props:[],...extra}
+}
+function points(value:Tile,level:number,name:string){
+  const out:[number,number,number][]=[]
+  streetScene(value,level)?.traverse(mesh=>{
+    if(!(mesh instanceof Mesh)||mesh.name!==name)return
+    const p=mesh.geometry.getAttribute('position')
+    assert.ok(p instanceof BufferAttribute)
+    for(let i=0;i<p.count;i++)out.push([p.getX(i),p.getY(i),p.getZ(i)])
+  })
+  return out
+}
+
+test('street records unpack to metres and reject damaged rows',()=>{
+  const street=one(6,ONEWAY,2,2,50,400,400,[100,300,4],[0,900,1])
+  const p=street.at(50)
+  near([p.x,p.z,p.nx,p.nz,p.left,p.right,street.length],[90,70,-1,0,4,4,100])
+  assert.deepEqual(street.cuts,[[10,30,4]])
+  assert.deepEqual(street.marks,[[0,90,1]])
+  assert.deepEqual(readStreets(undefined),[])
+  assert.throws(()=>readStreets([row(99,0,2,1,50,400,400)]),/Bad RC street/)
+  assert.throws(()=>readStreets([[6,0,2,1,50,0,[1,2,3]]]),/Bad RC street/)
+  assert.throws(()=>readBarriers([[0,75,[1,2,3]]]),/Bad RC barrier/)
+})
+
+test('lanes follow the class, direction and width of the road',()=>{
+  const motorway=one(8,ONEWAY|FAST|LIT,3,3,80,670,670)
+  const {lines,centre}=lanes(motorway,motorway.at(50))
+  near(lines,[-5.9,-2.4,1.1,4.6].map(v=>v+(lines[0]+5.9)))
+  assert.ok(lines[0]+6.7<6.7-lines[3],'the hard shoulder is on the right')
+  assert.equal(centre,undefined)
+  const uneven=one(5,LIT,3,1,50,520,520)
+  assert.equal(lanes(uneven,uneven.at(50)).centre,2)
+  assert.deepEqual(dashes(motorway),[3,9])
+  assert.deepEqual(dashes(uneven),[1,3])
+  assert.ok(edgeLines(motorway)&&!edgeLines(uneven))
+  assert.ok(kerbed(uneven)&&!kerbed(motorway))
+  assert.ok(!marked(one(2,LIT,2,1,30,295,295)))
+  assert.ok(!marked(one(0,0,1,1,0,200,200)))
+  assert.ok(!marked(one(4,UNMARKED,2,1,40,350,350)))
+  assert.ok(marked(one(7,LINK|ONEWAY,1,1,60,250,250)))
+})
+
+test('markings lie on the carriageway and leave out other surfaces',()=>{
+  const road={streets:[row(8,ONEWAY|FAST,2,2,80,500,500)]}
+  const paint=points(tile(road),0,'crosswalks')
+  assert.ok(paint.length>100)
+  assert.ok(paint.every(([x,y,z])=>Math.abs(x-90)<5&&Math.abs(y-3.222)<.002&&z>=19.9&&z<=120.1))
+  assert.equal(points(tile(road,1),0,'crosswalks').length,0)
+  assert.ok(points(tile(road),2,'road markings').length>0)
+  assert.equal(streetScene(tile({streets:[row(5,LIT,2,1,50,370,370)]}),2),null)
+})
+
+test('a cut keeps the lines out of a junction',()=>{
+  const paint=points(tile({streets:[row(6,0,2,1,50,400,400,[400,600,7])]}),0,'crosswalks')
+  assert.ok(paint.length&&paint.every(([,,z])=>z<=60.1||z>=79.9))
+})
+
+test('guard rails and noise walls stand on the ground or the deck',()=>{
+  const line=[1000,1000,0,2000]
+  const rail=points(tile({barriers:[[0,75,line]]}),0,'street furniture')
+  assert.ok(Math.abs(Math.max(...rail.map(p=>p[1]))-3.95)<.02)
+  const raised=points(tile({barriers:[[0,75,line,[900,900]]]}),0,'street furniture')
+  assert.ok(Math.abs(Math.max(...raised.map(p=>p[1]))-9.75)<.02)
+  assert.equal(streetScene(tile({barriers:[[0,75,line]]}),2),null)
+  assert.ok(points(tile({barriers:[[1,300,line]]}),2,'street furniture').length>0)
+})
