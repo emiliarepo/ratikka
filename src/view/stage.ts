@@ -585,7 +585,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const kaitaaFit=outerTerrain?await kaitaa.kaitaaTerrainRoom(stations,quality,city,mobileBoot):undefined
     const soukka=await (await import('../metro/soukka/access.js')).soukkaTerrainRoom(stations,quality,outerTerrain?city:undefined,mobileBoot)
     const espooFit=outerTerrain?await espoo.espoonlahtiTerrainRoom(stations,quality,city,mobileBoot):undefined
-    if(finnoo.terrainCut)westFits.push({terrainCut:finnoo.terrainCut})
+    if(finnoo.terrainCut)westFits.push({terrainCut:finnoo.terrainCut,fitTile:finnoo.fitTile})
     if(kaitaaFit?.door)westFits.push(kaitaaFit.door)
     if('fit' in soukka)westFits.push(soukka.fit)
     if(espooFit?.fit)westFits.push(espooFit.fit)
