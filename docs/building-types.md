@@ -2,7 +2,7 @@
 
 Outside the municipal LoD2 area the packed city holds plain extrusions. In the regional city that is 161,035 of 174,833 buildings. Most have no year or facade material. One-storey homes are filed as `small`, which the renderer draws without windows.
 
-[`dress`](../src/residential/dress.ts) gives each plain extrusion a type, colours and a roof in the client. The near tiles and the skyline call the same function, so a building keeps its shape as it changes detail. Surveyed shells, landmarks, mapped shopfronts and buildings with their own finish are left alone, as are the [shells that station entrances open or adjoin](../src/residential/stations.ts). Add a building there when a new entrance uses it.
+[`dress`](../src/residential/dress.ts) gives each plain extrusion a type, colours and a roof in the client. The near tiles and the skyline call the same function, so a building keeps its shape as it changes detail. The skyline stores outlines simplified by 1.35 m and rounded to 10 cm. Near tiles derive that outline with [the same simplification](../src/solid/outline.ts) and make every choice from it, then build the roof on their own detailed footprint. Surveyed shells, landmarks, mapped shopfronts and buildings with their own finish are left alone, as are the [shells that station entrances open or adjoin](../src/residential/stations.ts). Add a building there when a new entrance uses it.
 
 ## Selection
 
@@ -34,7 +34,7 @@ The compiled top becomes the ridge and the walls drop to the eaves. Footprints, 
 
 The figures are the share of buildings with more than half of the roof pitched at 6° or steeper. The client pools storeys and uses slightly different periods. Helsinki and Vantaa are assumed to follow Espoo.
 
-Roofs are single gables or hips over the whole footprint. An L-shaped house gets one wide roof, not two crossing ones. Footprints wider than 17 m, and very irregular ones, stay flat.
+A rectangular house gets one gable or hip. An L, T or U shape gets a main ridge over its largest rectangle and a crossing ridge over each wing at least 2.8 m wide and 1.5 m deep. A narrow wing keeps the main slope, so its ridge sits lower. In 908 sampled tiles 918 buildings fit this rule before the draw between flat and pitched. Main bodies wider than 17 m, and very irregular footprints, stay flat.
 
 Light and mobile leave shed roofs flat and omit eave boards.
 
@@ -60,18 +60,18 @@ Kontula had 1,309 pieces and 15,708 triangles near before this. The other two ha
 
 ## Cost and agreement
 
-Building the 25 tiles around each centre with Node 20 gave these medians of seven runs. The machine was busy, so old and new runs alternated and only processor time counts.
+Building the 25 tiles around each centre with Node 20 gave these medians of seven runs. The first column has the single gables and unshared vertices that shipped first. The machine was busy, so old and new runs alternated and only processor time counts.
 
-| Area | Tile build before | After | Light | Shell triangles before | After | Light |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Centre | 4.93 ms | 6.42 ms | 4.39 ms | 36,629 | 37,645 | 36,661 |
-| Matinkylä | 1.13 ms | 1.91 ms | 1.62 ms | 7,465 | 11,258 | 8,788 |
-| Kontula | 0.74 ms | 1.00 ms | 1.00 ms | 6,985 | 8,775 | 7,203 |
-| Detached houses in Espoonlahti | 1.98 ms | 3.79 ms | 3.33 ms | 15,625 | 36,306 | 24,660 |
+| Area | Tile build before | After | Light | Shell memory before | After | Light before | Light |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Centre | 4.99 ms | 6.57 ms | 5.10 ms | 7.68 MB | 5.67 MB | 7.48 MB | 5.54 MB |
+| Matinkylä | 2.99 ms | 4.09 ms | 2.84 ms | 2.65 MB | 1.83 MB | 1.79 MB | 1.31 MB |
+| Kontula | 1.77 ms | 1.56 ms | 1.36 ms | 1.86 MB | 1.30 MB | 1.47 MB | 1.04 MB |
+| Detached houses in Espoonlahti | 4.15 ms | 6.52 ms | 4.53 ms | 8.20 MB | 5.55 MB | 5.03 MB | 3.55 MB |
 
-Shell memory in the detached area rises from 3.19 to 7.41 MB, or 5.03 MB on Light. The roofs add no draw calls.
+Loaded shells share repeated vertices and pack normals and colours, which saves about a quarter to a third. The roofs add no draw calls. Before any pitched roofs the detached area took 3.19 MB.
 
-In 454 sampled tiles, 53 houses pick a pitched roof at one distance and a flat one at the other, because skyline outlines are simplified. These still pop.
+In 908 sampled tiles, 9 of about 7,070 buildings still pick a pitched roof at one distance and a flat one at the other, down from about 1.5%. Coordinates that end in exactly 5 cm can round differently in the compiler.
 
 ## Refresh the grid
 

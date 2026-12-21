@@ -9,9 +9,10 @@ import {roofFinish,sheet,setback,type WallExtent} from './roof.js'
 import {windowLight} from './windows.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../core/rc.js'
-import {dress,neighbours,type Finish} from '../residential/dress.js'
+import {dress,neighbours,outlines,skylineRows,type Finish} from '../residential/dress.js'
 import {blankGable,registerFacts} from '../residential/typology.js'
 import {stationShells} from '../residential/stations.js'
+import type {Ring} from '../solid/outline.js'
 import type {PitchedRoof} from '../solid/pitched.js'
 import type {Sky} from './weather.js'
 
@@ -899,16 +900,14 @@ function sheets(tri:Int32Array,tone:number,dst:Attributes,slot:number,cx:number,
   return slot
 }
 
-const outer=(rings:unknown)=>{
-  const ring:unknown=list(rings)&&list(rings[0])?rings[0][0]:undefined
-  return list(ring)?ring as readonly (readonly [number,number])[]:[]
-}
+const parts=(rings:unknown)=>list(rings)?rings as readonly (readonly Ring[])[]:[]
 // Type every plain extrusion of a tile, with party walls found between them.
-function dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Building)=>unknown,economy=false){
-  const near=neighbours(blocks.map(b=>({id:b.id,ring:outer(b.rings)})),cx,cz)
+function dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Building)=>unknown,economy=false,all=blocks){
+  const near=neighbours(blocks.map(b=>({id:b.id,ring:parts(b.rings)[0]?.[0]??[]})),cx,cz)
+  const shape=outlines(skylineRows(all.map(b=>({...b,rings:parts(b.rings)}))),cx,cz)
   return blocks.map((b):{b:Building;roof?:PitchedRoof;plant?:Int32Array}=>{
     if(b.mesh!==false||b.landmark||b.sompa||b.renderTri||fronts(b)||!ordinary(b))return {b}
-    const styled=dress(b,cx,cz,near(b.id),economy)
+    const styled=dress(b,cx,cz,shape(b.id),near(b.id),economy)
     return styled?{b:styled.finish,roof:styled.roof,plant:styled.plant}:{b}
   })
 }
@@ -917,10 +916,10 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
   economy:()=>boolean=()=>false):BuildingKit{
   const plaster=material(weather)
   function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>){
-    const blocks=tile.buildings.filter(building).filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
+    const all=tile.buildings.filter(building),blocks=all.filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
     const fronts=record(kit.fronts)?kit.fronts:undefined
     const front=(b:Building)=>fronts?.[b.id]??b.sompa?.fronts
-    const dressed=dressTile(blocks,tile.x+96,tile.z+96,front,economy())
+    const dressed=dressTile(blocks,tile.x+96,tile.z+96,front,economy(),all)
     let count=0
     for(const {b,roof,plant} of dressed)count+=((b.renderTri??b.tri).length+(roof?roof.roof.length+roof.fascia.length:0)+(plant?.length??0))/3
     if(!count)return null
