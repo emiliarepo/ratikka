@@ -14,7 +14,7 @@ import {createItavayla} from '../itavayla/index.js'
 import {kaarlenkatu} from '../linjat3/index.js'
 import {leonkatu,parkedBike} from '../leonkatu/index.js'
 import * as T from 'three'
-import {Batch,group,xyz,paint,porcelain,linePose,type LinePose,type Point as Vertex} from './mesh.js'
+import {Batch,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from './mesh.js'
 import {crosswalks} from '../suojatie/index.js'
 import {sideRails} from '../pointwork/index.js'
 import {localSurface} from '../core/spatial.js'
@@ -25,7 +25,6 @@ import {createWildlife,type WildlifeThreat} from '../wildlife/index.js'
 import {createVaihto} from '../vaihto/index.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=paint()
-const enamel=porcelain()
 const stripe=paint({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
 const lamp=paint({emissive:0xffdd9d,emissiveIntensity:0})
 
@@ -203,7 +202,7 @@ export class Neighbours{
     this.lastClock=NaN
     return traffic
   }
-  update(game:StreetGame&{metroSurfaceActive?:boolean},ctx:StreetTime,eye:T.Camera,fwd:Point){
+  update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point){
     lamp.emissiveIntensity=ctx.night*2.7
     const focus=eye.position,clock=game.clock
     this.motorway?.update(clock,ctx.night,focus)
@@ -224,7 +223,7 @@ export class Neighbours{
       const dx=pose.x-focus.x,dz=pose.z-focus.z
       if(dx*dx+dz*dz<340*340)corridors.push({...pose,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors})
     }
-    if(game.mode!=='walk'&&!game.metroSurfaceActive){
+    if(game.mode!=='walk'){
       const {s,speed,doors,doorSide,flip,open}=game.train
       const until='until' in game.train?game.train.until:undefined
       trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip,open,until,player:true})
@@ -232,7 +231,7 @@ export class Neighbours{
       corridors.push({...pose,key:game.key,s,flip,speed,doors})
     }
     // Feed the whole approach to crossing pedestrians before applying draw limits.
-    const actors=this.traffic?.update({dt:game.mode==='menu'&&!game.metroSurfaceActive&&elapsed>0&&elapsed<=1?elapsed:0,
+    const actors=this.traffic?.update({dt:game.mode==='menu'&&elapsed>0&&elapsed<=1?elapsed:0,
       focus,trams:corridors,limit:Infinity})??[]
     this.roadUsers=actors
     const cars=[],cycles=[]

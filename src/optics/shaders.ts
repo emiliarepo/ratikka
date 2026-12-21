@@ -26,6 +26,11 @@ uniform vec4 frustum;
 uniform vec3 sunEye;
 uniform mat4 sunClip;
 uniform highp sampler2DShadow visibility;
+#ifdef FAR_STEPS
+uniform highp sampler2DShadow distantSun;
+uniform mat4 distantClip;
+uniform float distant;
+#endif
 uniform float scattering, high;
 uniform vec4 vertical;
 
@@ -137,7 +142,24 @@ float shafts(vec3 view, float seed) {
   float sunlit = light/float(STEPS);
   float veil = density*sunlit;
   // Raise local contrast where only part of the ray is lit.
-  return scattering*air*veil*(1.65-.85*veil);
+  float beam = scattering*air*veil*(1.65-.85*veil);
+  #ifdef FAR_STEPS
+    // Sunbeams between buildings, down the whole street.
+    float end = min(length(view),520.);
+    if(distant>.0&&end>70.){
+      start = distantClip[3].xyz;
+      travel = mat3(distantClip)*dir;
+      light = 0.;
+      for(int i=0;i<FAR_STEPS;i++){
+        float t = (float(i)+seed)/float(FAR_STEPS);
+        vec3 q = start+travel*mix(66.,end,t*t);
+        vec3 edge = min(q,1.-q);
+        light += min(edge.x,edge.y)<0.?1.:texture(distantSun,q);
+      }
+      beam += scattering*(.012*pow(phase,3.)+.10*pow(phase,16.))*light/float(FAR_STEPS)*(1.-exp(-(end-66.)/240.));
+    }
+  #endif
+  return beam;
 }
 void main() {
   vec2 uv = (floor(vUv/pixel)+.5)*pixel;
@@ -174,15 +196,15 @@ void main(){
   vec3 n = cross(tangentAt(p,uv,vec2(pixel.x,0.)),tangentAt(p,uv,vec2(0.,pixel.y)));
   n *= inversesqrt(max(dot(n,n),1.e-18));
   float metres = 2.*z*pixel.y*frustum.y;
-  float radius = min(5.2,metres*.31/pixel.y);
+  float radius = min(REACH,metres*.31/pixel.y);
   ivec2 cell = ivec2(gl_FragCoord.xy)&3;
   int k = cell.x*4+((cell.y+cell.x*2)&3);
   float seed = (float(k)+.5)/16.;
   float angle = seed*6.2831853;
   vec2 dir = vec2(cos(angle),sin(angle));
   vec4 sum = vec4(0.);
-  for(int i=0;i<14;i++){
-    float f = (float(i)+fract(seed*7.+.3))/14.;
+  for(int i=0;i<TAPS;i++){
+    float f = (float(i)+fract(seed*7.+.3))/float(TAPS);
     vec2 q = uv+dir*(2.+radius/metres*f*sqrt(f))*pixel;
     vec2 edge = min(q,1.-q);
     if(min(edge.x,edge.y)>.002){
@@ -194,7 +216,7 @@ void main(){
     }
     dir = mat2(-.73737,.67549,-.67549,-.73737)*dir;
   }
-  gl_FragColor = sum/14.*(1.-smoothstep(90.,170.,z));
+  gl_FragColor = sum/float(TAPS)*(1.-smoothstep(90.,170.,z));
 }
 `
 

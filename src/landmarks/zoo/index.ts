@@ -13,7 +13,6 @@ export const hall: XZ[] = [[2026.47,-772.91],[2038.05,-771.54],[2038.17,-772.62]
   [2022.98,-757.82],[2023.82,-765.59],[2025.63,-765.38]]
 export const security: XZ[] = [[1998.08,-776.04],[2018.89,-773.75],[2011.8,-764.11],
   [2000.66,-772.30],[1999.64,-773.30],[1999.21,-773.96]]
-export const exclusions = [881279,881280]
 export const foundation = 4.979
 
 // Quadratic fillets at the two bends in the northern eave.

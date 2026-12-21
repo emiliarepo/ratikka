@@ -22,7 +22,6 @@ type XZ=readonly [number,number]
 const E=eastLevel,M=eastPlatform,v0=eastV,lip=eastHead,run=eastRun,join=eastDeckJoin
 const rim=eastHalf,rail=eastLane,rise=E-M
 const stone=0x8d8c86,white=0xe9e6da,iron=0x545759,cyan=0x9caeb1,light=0xfff1da
-const stripe=0xf2cb65
 const nearLane=(d:number)=>d < -rail*.5?-rail:d>rail*.5?rail:0
 const isTread=(d:number)=>d>.26&&d<run-.27
 const treadWidth=(d:number)=>Math.abs(nearLane(d)-d)<.51

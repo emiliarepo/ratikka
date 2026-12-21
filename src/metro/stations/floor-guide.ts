@@ -29,3 +29,12 @@ export function floorGuide(batch:Pick<Batch,'quad'>,path:readonly Point[],bands:
 /** Parallel ribs of one width, centred on the path. */
 export const guideRibs=(offsets:readonly number[],width:number,color:number):GuideBand[]=>
   offsets.map(at=>[at-width/2,at+width/2,color])
+
+/** Replace the corner at b with an even curve that starts `reach` metres either side of it. */
+export function guideBend([x,y,z]:Point,b:Point,[u,,v]:Point,reach:number):Point[]{
+  const a=Math.hypot(x-b[0],z-b[2]),c=Math.hypot(u-b[0],v-b[2]),r=Math.min(reach,a,c)
+  return Array.from({length:9},(_,i)=>{
+    const t=i/8,l=(1-t)**2*r/a,m=t**2*r/c
+    return [b[0]+(x-b[0])*l+(u-b[0])*m,y,b[2]+(z-b[2])*l+(v-b[2])*m]
+  })
+}

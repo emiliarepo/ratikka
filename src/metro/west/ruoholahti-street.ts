@@ -52,7 +52,6 @@ export const harbourFlight=(s:number,d=0):Point=>flight([s,k(s),d])
 // Positions deliberately follow the physical nodes, not map-spawn offsets.
 export const harbourA:StreetThreshold={point:world([-17.48,3.732,-.7]),outward:Math.atan2(-u,v),halfWidth:2.235}
 export const harbourB:StreetThreshold={point:world([-14.168,3.846,6.45]),outward:Math.atan2(nx,-nz),halfWidth:1.18}
-export const harbourDoorJoin=world([-14.08,3.733,-.68])
 type XY=[number,number]
 const west=-17.48,south=6.45,stripe=-3.77,other=2.12,cap=6.47
 const tubeCrown=(s:number,d:number)=>{
