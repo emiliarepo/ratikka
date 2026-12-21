@@ -129,6 +129,22 @@ test('sampleTileHabitats matches forest, waterfront, and urban square habitats',
   assert.equal(sampleTileHabitats(unloaded, 0, 0, 'summer').length, 0)
 })
 
+test('waterfowl float on a pond at its own level, while sea birds keep the sea plane', () => {
+  const lake = (level: number, id: number): MockGround => ({
+    surface(x: number, z: number) {
+      const wet = x > 64
+      return {x, z, y: wet ? level : level + 1, id: wet ? id : 0, blocked: wet, kind: wet ? 'water' : 'quay', tile: '0_0'}
+    },
+  })
+  const swimmers = (ground: MockGround) => sampleTileHabitats(ground, 0, 0, 'summer').filter(s => s.swimming)
+  const pond = swimmers(lake(31.6, 255)), sea = swimmers(lake(-1.6, 0)), mouth = swimmers(lake(-1.6, 255))
+  assert.ok(pond.length > 0)
+  assert.ok(pond.every(s => s.x > 64 && s.y === 31.6))
+  assert.ok(sea.length > 0 && [...sea, ...mouth].every(s => s.y === .2))
+  // Dry land high above the sea is not water because of its height or palette.
+  assert.equal(swimmers(lake(31.6, 0)).length, 0)
+})
+
 test('hedgehogs forage after dusk and geese leave before winter', () => {
   const park = flatGround('meadow')
   const residents = (season: string, hour: number) =>
