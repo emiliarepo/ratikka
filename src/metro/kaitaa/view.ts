@@ -4,6 +4,8 @@ import {signPanels} from '../stations/finishes.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {exitBoard,hallStrip,liftPair,stationName} from '../stations/wayfinding.js'
 import {suspendedClock} from '../west/clock.js'
+import {floorGuide,guideBend,type GuideBand} from '../stations/floor-guide.js'
+import {kaitaaFacade} from './facade.js'
 import {apronEnd,apronHeight,apronWidth,entrance,halfWidth,bank,cars,floors,hall,lower,platform,readers,upper,opening,underpass} from './plan.js'
 
 const roof=4.19,dark=0x25282c,steel=0x969da0,light=0xfffaeb,concrete=0xd4cfc5
@@ -136,7 +138,8 @@ export function kaitaaView(quality:'light'|'high',closed=false){
     door(0,halfWidth,roof),door(0,-halfWidth,roof),dark)
   const panel=(a:number,b:number,y:number,h:number,d:number,color:number)=>
     solid.quad(door(d,a,y),door(d,b,y),door(d,b,y+h),door(d,a,y+h),color)
-  signs.face(door(.055,halfWidth,2.59),door(.055,-halfWidth,2.59),.57,'A')
+  const front=closed?undefined:kaitaaFacade(group,solid,glass),face=(front?.reach??0)+.055
+  signs.face(door(face,1.9,2.6),door(face,-1.9,2.6),.57,'A')
   for(const s of [-1,1]){
     panel(s*halfWidth,s*apronWidth,0,.15,.025,dark)
     panel(s*(apronWidth-.06),s*apronWidth,0,3.22,.025,dark)
@@ -150,13 +153,19 @@ export function kaitaaView(quality:'light'|'high',closed=false){
   const edge=(d:number,l:number,h=0)=>door(d,l,apronHeight(d)-hall+h)
   solid.quad(edge(0,-apronWidth),edge(0,apronWidth),edge(apronEnd,apronWidth),edge(apronEnd,-apronWidth),0x999995)
   for(const l of [-apronWidth,apronWidth]){
-    solid.quad(edge(0,l),edge(apronEnd,l),edge(apronEnd,l,-.2),edge(0,l,-.2),concrete)
+    // The mapped ground stands up to 0.2 m above the level paving on one side.
+    const kerb=l+Math.sign(l)*.14
+    for(const w of [l,kerb])solid.quad(edge(0,w,.2),edge(apronEnd,w,.2),edge(apronEnd,w,-1.2),edge(0,w,-1.2),concrete,[.95,.95,.6,.6])
+    solid.quad(edge(0,l,.2),edge(apronEnd,l,.2),edge(apronEnd,kerb,.2),edge(0,kerb,.2),concrete)
+    solid.quad(edge(apronEnd,l,.2),edge(apronEnd,kerb,.2),edge(apronEnd,kerb,-1.2),edge(apronEnd,l,-1.2),concrete)
   }
-  glass.quad(door(0,-3,3.37),door(0,3,3.37),door(2.4,3,3.37),door(2.4,-3,3.37),0x7698ac)
-  for(let l=-3;l<=3;l++){
-    solid.quad(door(0,l,3.24),door(2.4,l,3.24),door(2.4,l,3.37),door(0,l,3.37),dark)
-  }
-  solid.quad(door(2.4,-3,3.24),door(2.4,3,3.24),door(2.4,3,3.37),door(2.4,-3,3.37),dark)
+  // One dark band leads from the doors to the lifts and branches to the escalator.
+  const bands:readonly GuideBand[]=[[-.5,.5,0x3b3d42],[-.56,-.5,0xfff1a4]]
+  const [du,dv]=entrance(0),route:Point[]=[[du,hall,dv],[36,hall,-11.9],[31.5,hall,-3.4],[upper+.2,hall,-3.4]]
+  const lane:Point[]=[route[1],[32.6,hall,-5.48],[30.6,hall,1.645],[27,hall,1.645]]
+  floorGuide(solid,[route[0],...guideBend(route[0],route[1],route[2],1.6),
+    ...guideBend(route[1],route[2],route[3],2.2),route[3]],bands,.02)
+  floorGuide(solid,[lane[1],...guideBend(lane[1],lane[2],lane[3],2),lane[3]],[bands[0]],.017)
   // Street hall. Glazed inner doors flank the clear approach to the split.
   for(const v of [-14.85,-13.6,-10.25,-8.8]){
     solid.box(36,hall,v,.14,roof,.14,dark)
@@ -193,7 +202,7 @@ export function kaitaaView(quality:'light'|'high',closed=false){
     solid.box(29.1,hall+1.14,v,.016,.13,.145,0x4cb0d2)
   }
   const clock=suspendedClock([30.9,hall+roof-.34,-2.1],solid,p=>p,group)
-  const release=[solid.finish(group),glass.finish(group,.29),signs.finish(group),stairs.dispose,clock.dispose]
+  const release=[solid.finish(group),glass.finish(group,.29),signs.finish(group),stairs.dispose,clock.dispose,...front?[front.release]:[]]
   return {group,update(seconds:number){stairs.update(seconds);clock.update(seconds)},
     dispose(){group.removeFromParent();for(const free of release)free()}}
 }

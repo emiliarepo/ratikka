@@ -63,7 +63,7 @@ test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS
   assert.ok(typeof start==='function')
   assert.ok(await start(true) instanceof Window)
   assert.equal(load,root+'index.html?qa')
-  assert.equal(JSON.stringify(options),JSON.stringify({width:1280,height:800,show:false,backgroundColor:'#102e32',
+  assert.equal(JSON.stringify(options),JSON.stringify({width:1280,height:800,show:false,backgroundColor:'#102e32',icon:'/offline-app/icon.png',
     webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInWorker:false,
       webSecurity:true,devTools:true,offscreen:true,backgroundThrottling:false}}))
   assert.ok(typeof requestHandler==='function')
