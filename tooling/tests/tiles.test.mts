@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Ground,Levels,hydrate,localSurface} from '../web/core/spatial.js'
+import {Group} from 'three'
+import {CityView} from '../web/view/city.js'
+import {Ground,Levels,hydrate,localSurface,type Tile} from '../web/core/spatial.js'
 import {indexMesh,type Mesh} from '../web/core/triangles.js'
 import {list} from '../web/core/rc.js'
 import {decodeEdges} from '../web/edges/index.js'
@@ -117,5 +119,74 @@ test('long roofs use full centimetre offsets without overflowing short coordinat
   assert.deepEqual([...tile.buildings[0].tri],values)
   for(const wide of [1,'true',null]){
     assert.throws(()=>hydrate({...plain,buildings:[{...building,wide,tri}]}))
+  }
+})
+
+function streamingCity(mobile:boolean){
+  const cells:string[]=[]
+  for(let i=-5;i<=15;i++)for(let k=-5;k<=5;k++)cells.push(i+'_'+k)
+  const ground=new Ground({cells,sea:-1,materials:['grass']},{bridges:[],platforms:[]})
+  const disposed:string[]=[]
+  const view:CityView=Object.assign(Object.create(CityView.prototype),{
+    ground,mobile,quality:0,generation:0,changed:0,stepCount:0,budget:{tiles:0,peak:0},
+    active:new Map(),pending:new Map(),loaded:new Map(),failed:new Set(),
+    reader:{async read(key:string){
+      const [i,k]=key.split('_').map(Number)
+      return hydrate({...plain,i,k,plants:[]})
+    }},
+    layers:{terrain:new Group()},buildings:{build(){return null}},
+    terminus:{prepare(){}},university:{prepare(){}},
+    horizon:{update(){},pump(){},flush(){},hide(){}},
+    terrain:{mark(){},cull(){},create(tile:Tile){
+      const field=new Group()
+      field.userData.dispose=()=>disposed.push(tile.key)
+      return field
+    }},
+  })
+  return {view,ground,disposed}
+}
+
+test('mobile tile reads wait for rendering and fast travel releases old ground',async()=>{
+  const {view,ground,disposed}=streamingCity(true)
+  view.select(0,0,1,0)
+  assert.equal(view.pending.size,2)
+  await Promise.all(view.pending.values())
+  assert.equal(view.loaded.size,2)
+  assert.equal(view.pending.size,0)
+  view.process(Infinity)
+  assert.equal(ground.tiles.size,1)
+  assert.equal(view.pending.size,1)
+  const oldKeys=[...ground.tiles.keys()]
+  await view.prepare({x:1920,z:0,tx:1,tz:0},undefined,true)
+  assert.deepEqual(disposed,oldKeys)
+  assert.equal(ground.tiles.size,9)
+  assert.equal(view.loaded.size,0)
+  assert.equal(view.pending.size,0)
+  assert.ok([...ground.tiles.keys()].every(key=>view.desired.has(key)))
+  for(const x of [1869,1971])for(const z of [-51,51])assert.ok(ground.spawn(x,z,1))
+})
+
+test('desktop keeps eight parallel reads and the full selection',async()=>{
+  const {view,ground}=streamingCity(false)
+  view.select(0,0,1,0)
+  assert.equal(view.pending.size,8)
+  await view.prepare({x:0,z:0,tx:1,tz:0},undefined,true)
+  assert.ok(ground.tiles.size>9)
+})
+
+test('moving on mobile keeps the street and evicts the trailing scenery',async()=>{
+  for(const [quality,limit] of [[0,9],[1,16]] as const){
+    const {view,ground,disposed}=streamingCity(true)
+    view.quality=quality
+    for(let x=0;x<=768;x+=48){
+      await view.prepare({x,z:672,tx:1,tz:0},undefined,true)
+      assert.ok(ground.tiles.size<=limit)
+      assert.equal(view.layers.terrain.children.length,ground.tiles.size)
+      for(const [dx,dz] of [[-110,0],[110,0],[0,-110],[0,110],[-80,80],[80,-80]]){
+        assert.ok(ground.spawn(x+dx,672+dz,1))
+      }
+    }
+    assert.ok(disposed.includes('0_3'))
+    assert.ok(!ground.tiles.has('0_3'))
   }
 })
