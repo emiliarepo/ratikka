@@ -7,7 +7,7 @@ import {sha256} from '../web/core/sha256.js'
 import {decodeHorizon,readPage,type HorizonPages,type HorizonTerrain} from '../web/view/horizon.js'
 import {streamHorizon,type HorizonReply} from '../web/view/horizon-stream.js'
 import {horizonData} from '../web/view/scene-data.js'
-import {terrainKit} from '../web/view/terrain.js'
+import {skirtDrop,terrainKit} from '../web/view/terrain.js'
 import {makeHorizon} from '../web/view/buildings.js'
 import type {HorizonData} from '../web/view/distant.js'
 
@@ -219,4 +219,25 @@ test('lost page storage leaves a gap without stopping the game',async()=>{
     assert.equal(h.pump(Infinity),false)
     h.update(60,0,new Set(),1450)
   }finally{console.warn=warn}
+})
+
+test('terrain skirts close every gap between detail steps without hanging into rooms below',()=>{
+  const field=(height:(x:number,z:number)=>number)=>Int16Array.from({length:193*193},(_,i)=>Math.round(height(i%193,Math.floor(i/193))*100))
+  const flat=field(()=>12),slope=field((x,z)=>12+x*.1+z*.05)
+  for(const edge of [0,1,2,3]){
+    assert.equal(skirtDrop(flat,edge),.05)
+    assert.ok(skirtDrop(slope,edge)<.1)
+  }
+  const rough=field(x=>12+(x%7)*.4)
+  const line=(step:number,x:number)=>{
+    const a=x-x%step
+    return x===a?rough[x]:rough[a]+(rough[a+step]-rough[a])*(x-a)/step
+  }
+  let gap=0
+  for(let x=0;x<=192;x++){
+    const levels=[1,2,4].map(step=>line(step,x)/100)
+    gap=Math.max(gap,Math.max(...levels)-Math.min(...levels))
+  }
+  assert.ok(gap>.5&&skirtDrop(rough,0)>=gap)
+  assert.equal(skirtDrop(rough,1),.05)
 })
