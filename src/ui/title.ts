@@ -1,6 +1,4 @@
 import {icon,button,requireNode,write} from './art.js'
-import {clock} from '../core/route.js'
-import {releases} from './releases.js'
 import type {SessionSave} from '../core/session.js'
 import type {MetroSave} from '../metro/journey.js'
 import type {IconName} from './art.js'
@@ -73,12 +71,12 @@ export function tell(message:string,ms=2400){
   clear=setTimeout(()=>{n.hidden=true},ms)
 }
 const choices:readonly (readonly [IconName,string])[]=[['drive','Drive'],['ride','Ride along'],['walk','Explore on foot']]
+// The wordmark's pantograph, which follows the selected journey along the wire.
+const pantograph='<svg class="collector" viewBox="200 0 69 28" aria-hidden="true"><path d="M201 28 238 15 216 4H200V0h68v4h-42l22 10 1 4-28 10Z"/></svg>'
 interface TitlePlayer {
   hasMetro?:boolean
   saved:SessionSave|MetroSave|null
-  savedCabPractice:MetroSave|null
-  savedLegacyCab:MetroSave|null
-  describe(save:SessionSave|MetroSave,practice?:boolean):string
+  describe(save:SessionSave|MetroSave):string
   settings:{muted:boolean,reduced:boolean}
   stage:{game:{clock:number,paused:boolean},titleTime:number}
   motionPaused:boolean
@@ -89,27 +87,23 @@ export class Title{
   selected=0
   constructor(private readonly app:TitlePlayer){
     if(app.hasMetro)write('menu-title','Helsinki trams & metro')
-    write('release-version','v'+releases[0].version)
     requireNode('foot').innerHTML=button('settings','Settings','settings','text tool')+
       button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+
       button('mute','Mute audio','speaker')+(document.fullscreenEnabled?button('full','Full screen','full'):'')
   }
   show(){
     requireNode('menu').hidden=false
-    const {saved:local,savedCabPractice:cab,savedLegacyCab:old}=this.app
-    const resumes:Array<{key:string;name:string;glyph:IconName;detail:string}>= []
-    if(local)resumes.push({key:'continue',name:'Continue',glyph:'continue',detail:this.app.describe(local)})
-    if(cab)resumes.push({key:'continue-cab',name:'Continue Cab Practice',glyph:'metro',detail:this.app.describe(cab,true)})
-    if(old)resumes.push({key:'continue-legacy-cab',name:'Continue in Cab Practice',glyph:'drive',
-      detail:'Older Metro save · original kept'})
-    const actions=[...resumes,...choices.map(([key,name])=>({key,name,glyph:key,detail:''}))]
-    requireNode('journeys').innerHTML=actions.map(({key,name,glyph,detail})=>{
+    const saved=this.app.saved
+    const actions:Array<{key:string;name:string;glyph:IconName;detail:string}>=choices.map(([key,name])=>({key,name,glyph:key,detail:''}))
+    if(saved)actions.unshift({key:'continue',name:'Continue',glyph:'play',detail:this.app.describe(saved)})
+    const dock=requireNode('journeys')
+    dock.style.setProperty('--n',String(actions.length))
+    dock.innerHTML=pantograph+'<i class="current"></i>'+actions.map(({key,name,glyph,detail})=>{
       const sub=detail?'<small>'+detail.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</small>':''
       return `<button type="button" class="depart ${sub?'resume':''}" data-do="${key}">
-        <span class="line-icon">${icon(glyph)}</span><span>${name}${sub}</span>
-        <span class="marker">${icon('arrow')}</span></button>`
+        <span class="line-icon">${icon(glyph)}</span><span>${name}${sub}</span></button>`
     }).join('')
-    this.buttons=Array.from(requireNode('journeys').querySelectorAll('button.depart')).filter(b=>b instanceof HTMLButtonElement)
+    this.buttons=Array.from(dock.querySelectorAll('button.depart')).filter(b=>b instanceof HTMLButtonElement)
     this.buttons.forEach((b,i)=>{
       b.onfocus=b.onpointerenter=()=>this.select(i)
     })
@@ -118,6 +112,7 @@ export class Title{
   }
   select(i:number){
     this.selected=i
+    requireNode('journeys').style.setProperty('--at',String(i))
     this.buttons.forEach((b,j)=>b.classList.toggle('on',j===i))
   }
   update(){
@@ -132,7 +127,7 @@ export class Title{
     m.setAttribute('aria-label',m.title=still?'Play scene':'Pause scene')
   }
   key(key:string){
-    const d=key==='ArrowUp'||key==='KeyW'?-1:key==='KeyS'||key==='ArrowDown'?1:0
+    const d=['ArrowUp','KeyW','ArrowLeft','KeyA'].includes(key)?-1:['ArrowDown','KeyS','ArrowRight','KeyD'].includes(key)?1:0
     if(!this.buttons.length)return false
     if(d){
       const n=this.buttons.length
@@ -143,9 +138,8 @@ export class Title{
     return true
   }
   tick(){
-    const {game,titleTime}=this.app.stage
+    const {titleTime}=this.app.stage
     const elapsed=titleTime%28
-    write('menu-clock',clock(game.clock).replace(':','.'))
     requireNode('wash').style.opacity=this.app.settings.reduced||this.app.motionPaused?'0':String(Math.max(0,1-Math.min(elapsed,28-elapsed)*1.62))
   }
 }
