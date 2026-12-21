@@ -1426,3 +1426,9 @@ The street shadow map retains earlier poses between redraws. Seated fleet passen
 ### M200 fleet numbers at Aalto-yliopisto
 
 At 0:29 in the trailer, the top of 208 flickers as the camera moves. The side number shared the roof trim's plane. Lowered the M200 side numbers by 8 cm and fitted the cab numbers between the grille and headlight panel. Local ray tests failed before the fix and now clear both sides and cab faces at both detail levels on M100, M200 and M300. Recheck the moving shot in the film replay.
+
+### Moving tram shadows and map zoom
+
+Trackside and Following views showed the moving tram receiving its previous pose's shadow. Both views now refresh the shadow map when the train changes position. This adds shadow draws during motion. GPU cost remains unmeasured.
+
+Run `python -m qa.temporal_flicker` with a prepared web build. The local regional city passed in Chromium at 960 × 540. The check compares the rear title shot and both Line 12 directions at 15 and 60 Hz with fresh renders at the same pose. It also forces a stale shadow for one frame. The Line 12 base map returned pixel-for-pixel after keyboard and wheel zoom. The check excludes live map markers, touch gestures and other routes.

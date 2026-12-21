@@ -586,6 +586,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Ruby tail / brake-light pool ~16 m behind tram centre
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
   }
+  let lastShadowTrainS=NaN
   let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
   let tick=0,lastMirror=false,titleTime=0,time=0
   let ctx:SceneFrame
@@ -868,18 +869,18 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const shadowStatic=settings.shadows&&game.paused&&lastShadowPaused&&lastShadowChanged===city.changed&&
       lastShadowPos.distanceToSquared(sky.sun.position)<1e-4&&
       lastShadowTarget.distanceToSquared(sky.sun.target.position)<1e-4
-    // Pace shadow-map redraws during smooth motion and never stack a shadow
-    // redraw onto a heavy traffic-tick or tile-build frame.
+    // Defer routine shadow redraws during heavy traffic ticks and tile builds.
     const shadowStride=shadowSamePos?(coarse?8:6):(coarse?(settings.quality===0?6:5):(settings.quality===0?5:4))
     const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
-    // On the close title rear shot the moving cab receives its own shadow.
-    // Reusing the previous caster pose blacks out the new rear face until
-    // the next map refresh. Keep the other views on their existing budget.
-    const liveRearShadow=settings.shadows&&menu&&step>0&&!settings.reduced&&titleRear(titleTime)
-    const shadowSkip=!liveRearShadow&&(shadowStatic||shadowDefer||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
+    // A close exterior view shows the car receiving its previous pose's shadow.
+    const trackingCar=tramView&&!lens.free&&!lens.bird&&(game.view==='exterior'||game.view==='chase')
+    const liveShadow=settings.shadows&&(trackingCar&&game.train.s!==lastShadowTrainS||
+      menu&&step>0&&!settings.reduced&&titleRear(titleTime))
+    const shadowSkip=!liveShadow&&(shadowStatic||shadowDefer||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
       lastShadowPos.distanceToSquared(sky.sun.position)<25&&tick%shadowStride!==0))
     display.shadowMap.autoUpdate=!shadowSkip
     if(!shadowSkip){
+      lastShadowTrainS=game.train.s
       lastShadowPos.copy(sky.sun.position)
       lastShadowTarget.copy(sky.sun.target.position)
       lastShadowChanged=city.changed
