@@ -1,3 +1,5 @@
+import {finishMeritie} from './meritie-view.js'
+import {hallView} from '../west/registration.js'
 import {Group,ShapeUtils,Vector2} from 'three'
 import {footprint} from '../access/footprint.js'
 import {cellKey,localSurface,type Ground,type StreetSurface,type Tile} from '../../core/spatial.js'
@@ -34,15 +36,23 @@ export function createFinnooWest(station:Station,quality:'light'|'high'){
   return buildWest(station,quality,finnooLevels)
 }
 
-function buildWest(station:Station,quality:'light'|'high',levels:typeof finnooLevels){
+function buildWest(station:Station,quality:'light'|'high',levels:typeof finnooLevels,defer=false){
   const plan=finnooWestPlan(station,levels)
   const {world,local,dx,dz,half,low,high,foot,head,run,rise,pitch,centre,lanes,cars,depth,end,wall}=plan
   const group=new Group(),room=new Group()
   room.position.set(...world(0,0,0))
   room.rotation.y=Math.atan2(-dz,dx)
   group.add(room)
-  const finish=finishVestibule(room,plan)
   const meritie=createMeritie(group,plan,quality)
+  const decor=hallView(station,defer,()=>{
+    const host=new Group(),local=new Group()
+    local.position.copy(room.position)
+    local.rotation.copy(room.rotation)
+    host.add(local)
+    const vestibule=finishVestibule(local,plan),passage=finishMeritie(host,plan,meritie.plan)
+    return {group:host,update(){},dispose(){vestibule();passage()}}
+  })
+  group.add(decor.group)
   const c=createFinnoonsilta(group,plan)
   const bank=createEscalator({run,rise,width:3*pitch,lanes:3,skirt:'metal',quality})
   bank.group.position.set(foot,low,centre-pitch/2)
@@ -99,7 +109,7 @@ function buildWest(station:Station,quality:'light'|'high',levels:typeof finnooLe
   const contact:StationContact={...base,advanceCarrier:incline.advanceCarrier,
     obstructed:(p,q)=>incline.obstructed(p,q)||base.obstructed(p,q),
     interaction:(p,a)=>incline.interaction!(p,a)??base.interaction!(p,a)}
-  return {group,contact,plan,meritie:meritie.plan,finnoonsilta:c.plan,update(seconds:number){
+  return {group,residency:decor.residency,contact,plan,meritie:meritie.plan,finnoonsilta:c.plan,update(seconds:number){
     bank.update(seconds)
     meritie.update(seconds)
   },dispose(){
@@ -108,7 +118,7 @@ function buildWest(station:Station,quality:'light'|'high',levels:typeof finnooLe
     group.removeFromParent()
     for(const lift of lifts)lift.dispose()
     bank.dispose()
-    finish()
+    decor.dispose()
     group.clear()
   }}
 }
@@ -120,7 +130,7 @@ type StreetSample=(x:number,z:number,layer:StreetLayer,oldGrade?:number)=>number
 // L4131E at each Meritie path vertex, starting at the threshold.
 const subgrade={A:[2.296,2.117,2.193,1.92],B:[1.973,2.151,1.773]}
 
-export function fitFinnooWest(station:Station,quality:'light'|'high',sample:StreetSample){
+export function fitFinnooWest(station:Station,quality:'light'|'high',sample:StreetSample,defer=false){
   const west=finnooWestPlan(station)
   const {paths}=meritiePlan(west)
   function level(label:keyof typeof finnooLevels,points:Point[]){
@@ -144,7 +154,7 @@ export function fitFinnooWest(station:Station,quality:'light'|'high',sample:Stre
   }
   const A=level('A',paths.A),B=level('B',paths.B),C=level('C',finnoonsiltaPath(west).path)
   if(A===undefined||B===undefined||C===undefined)return
-  return buildWest(station,quality,{A,B,C})
+  return buildWest(station,quality,{A,B,C},defer)
 }
 
 const shells=['bw737312588','bw988405304']
@@ -232,11 +242,11 @@ function streetLink(group:Group,sample:StreetSample,start:Point,end:Point){
 }
 
 export async function finnooTerrainRoom(stations:readonly Station[],quality:'light'|'high',
-  city?:{ground:Ground;reader:{read(key:string):Promise<Tile>};suppressed:Set<string>}){
+  city?:{ground:Ground;reader:{read(key:string):Promise<Tile>};suppressed:Set<string>},defer=false){
   if(!city||!tileKeys.every(k=>city.ground.keys.has(k)))return finnooWestRoom(stations,quality)
   const tiles=await Promise.all(tileKeys.map(k=>city.reader.read(k))).catch(()=>undefined)
   if(!tiles)return finnooWestRoom(stations,quality)
-  const room=finnooWestRoom(stations,quality,city.ground,new Map(tiles.map(tile=>[tile.key,tile])))
+  const room=finnooWestRoom(stations,quality,city.ground,new Map(tiles.map(tile=>[tile.key,tile])),defer)
   if(!room.points.length)return room
   const replaced=shells.filter(id=>!city.suppressed.has(id))
   for(const id of replaced)city.suppressed.add(id)
@@ -247,11 +257,11 @@ export async function finnooTerrainRoom(stations:readonly Station[],quality:'lig
 }
 
 // Without a verified approach the loopback stops at the indoor doors.
-export function finnooWestRoom(stations:readonly Station[],quality:'light'|'high',ground?:Ground,tiles=ground?.tiles){
+export function finnooWestRoom(stations:readonly Station[],quality:'light'|'high',ground?:Ground,tiles=ground?.tiles,defer=false){
   const station=stations.find(s=>s.id==='2000107')
   if(!station)throw Error('Missing Finnoo platform')
   const sample=ground&&tiles&&streetSample(tiles)
-  const fitted=sample&&fitFinnooWest(station,quality,sample)
+  const fitted=sample&&fitFinnooWest(station,quality,sample,defer)
   const scene=fitted??createFinnooWest(station,quality)
   const {group,contact,plan:{local},dispose}=scene
   const portals=finnooWestPortals(scene,'15-0')
@@ -323,7 +333,7 @@ export function finnooWestRoom(stations:readonly Station[],quality:'light'|'high
       {hint:'Street closed · Return to the platform via V'}:contact.interaction?.(p,a)}
   const walk={contains,contact:indoor}
   const [x,,z]=station.platform[0]
-  return {station:station.id,group,walk,points:streets?.mapPoints([])??[],
+  return {station:station.id,group,walk,residency:scene.residency,points:streets?.mapPoints([])??[],
     dispose(){restore?.();for(const door of doors)door.release();dispose()},
     crossing(from:Point,to:WalkPose,inward:boolean){
       const door=streets?.crossing(from,to,inward,station.id)

@@ -137,11 +137,11 @@ const fronts:Record<keyof typeof sites,Front>={
   },
 }
 
-export function createJokeriNeighbours(expanded:boolean,quality:number){
+export function createJokeriNeighbours(expanded:boolean,quality:number,stream=false){
   const group=new T.Group()
   group.name='Jokeri neighbours'
   const keys=Object.keys(sites) as (keyof typeof sites)[]
-  const models=expanded?keys.map(key=>{
+  function build(key:keyof typeof sites){
     const {base,top,edges,id}=sites[key]
     const node=new T.Group()
     node.name=id
@@ -154,24 +154,41 @@ export function createJokeriNeighbours(expanded:boolean,quality:number){
     }
     const [,x,z]=edges[0]
     return {node,x,z,glass:m.finish()}
+  }
+  const models=expanded?keys.map(key=>{
+    const [,x,z]=sites[key].edges[0]
+    return {key,x,z,live:stream?undefined:build(key)}
   }):[]
   return {
     group,
     update({night}:{night:number},p:{x:number,z:number}){
-      for(const {node,x,z,glass} of models){
+      for(const item of models){
+        const {x,z}=item,d=Math.hypot(x-p.x,z-p.z)
+        if(!item.live&&d<400)item.live=build(item.key)
+        if(!item.live)continue
+        const {node,glass}=item.live
+        if(stream&&d>550){
+          node.removeFromParent()
+          node.traverse(release)
+          item.live=undefined
+          continue
+        }
         node.visible=Math.hypot(x-p.x,z-p.z)<330
         if(node.visible)glass.emissive.setHex(0xffc580).multiplyScalar(night*.16)
       }
     },
     dispose(){
       group.removeFromParent()
-      group.traverse(child=>{
-        if(child instanceof T.Mesh){
-          child.geometry.dispose()
-          child.material.dispose()
-        }
-      })
+      group.traverse(release)
+      models.length=0
       group.clear()
     },
+  }
+}
+
+function release(child:T.Object3D){
+  if(child instanceof T.Mesh){
+    child.geometry.dispose()
+    child.material.dispose()
   }
 }

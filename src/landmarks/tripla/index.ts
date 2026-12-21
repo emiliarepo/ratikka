@@ -262,10 +262,10 @@ export function createTripla(rows?: ForecourtRows,mode:'render'|'solids'='render
       if(material instanceof T.Material)material.dispose()
     }
   }
-  return {group,update,dispose,blocks:(x: number,z: number,y=32)=>blocks(x,z,y,rows,open)}
+  return {group,update,dispose,blocks:(x: number,z: number,y=32)=>triplaBlocks(x,z,y,rows,open)}
 }
 
-function blocks(x: number,z: number,y: number,rows?: ForecourtRows,open=false){
+export function triplaBlocks(x: number,z: number,y: number,rows?: ForecourtRows,open=false){
   const u=(x+700)*cos-(z+3133)*sin,v=(x+700)*sin+(z+3133)*cos
   if(eastWallBlocks(u,v,y))return true
   if(rows&&plazaBlocks(u,v,y))return true

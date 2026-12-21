@@ -7,7 +7,6 @@ import type {StationContact} from '../access/walk-surface.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import type {Point} from '../stations/frame.js'
 import {insideFloor,type HallFloor} from '../west/contact.js'
-import {finishMeritie} from './meritie-view.js'
 import type {createFinnooWest,finnooWestPlan} from './west.js'
 
 type West=ReturnType<typeof finnooWestPlan>
@@ -150,7 +149,6 @@ export function createMeritie(group:Group,west:West,quality:'light'|'high'){
     group.add(bank.group)
     return bank
   })
-  const finish=finishMeritie(group,west,plan)
   function belt(x:number,z:number){
     for(const {axis,start,run,rise,low,lanes} of flights){
       const [u,v]=axis.local(x,z),d=u-start
@@ -181,7 +179,6 @@ export function createMeritie(group:Group,west:West,quality:'light'|'high'){
   },update(seconds:number){for(const bank of banks)bank.update(seconds)},dispose(){
     incline.dispose()
     for(const bank of banks)bank.dispose()
-    finish()
   }}
 }
 
