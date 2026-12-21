@@ -107,7 +107,7 @@ test('closed Otavantie shutter must block the old straight target; the real side
         assert(contact.interaction?.([p.x,p.y,p.z],true)?.handled)
         for(let n=0;n<65*hz;n++)displaceCarrier(contact,p,1/hz)
         assert(Math.abs(p.y+25)<.001)
-        assert.equal(contact.interaction?.(fromBrowser)?.label,'Call inclined lift')
+        assert.equal(contact.interaction?.(fromBrowser)?.label,'Call lift')
         assert(contact.obstructed(fromBrowser,old),'a closed physical shutter is not invisible floor failure')
       }
       assert(!joint.obstructed(fromBrowser,side[0]))

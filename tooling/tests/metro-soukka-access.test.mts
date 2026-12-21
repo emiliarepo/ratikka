@@ -249,7 +249,7 @@ test('Soukka loopback stops at all three closed doors',()=>{
   for(const {at,approach,label} of soukkaPlan(station).doors){
     const inside=at(-.7)
     assert.ok(contains(inside),label)
-    assert.match(contact.interaction!(inside)?.hint??'',/Street closed/)
+    assert.equal(contact.interaction!(inside),undefined)
     for(const d of [-.15,0,.7]){
       const [x,,z]=at(d)
       assert.equal(contact.floor(inside,x,z),undefined,label)
@@ -327,7 +327,7 @@ test('Soukka rejects missing, stale, obstructed and mismatched streets before ex
     assert.deepEqual(room.portals('test'),[])
     for(const {at} of room.plan.doors){
       assert.ok(!room.walk.contains(at(.2)))
-      assert.match(room.walk.contact.interaction!(at(-.7))?.hint??'',/Street closed/)
+      assert.equal(room.walk.contact.interaction!(at(-.7)),undefined)
     }
     room.dispose()
   }

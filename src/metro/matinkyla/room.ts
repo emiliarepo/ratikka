@@ -46,7 +46,7 @@ function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boole
     const [x,,z]=westWorld([u,0,v])
     return orientedLift({cx:0,cz:0,width:1.04,depth:1.15,door:.77,upperSide:1,
       levels:i?[street,hall]:[hall,platform],travel:i?6:14,atBottom:true,
-      name:'Matinkylä · Hissi',cab:'Hissikori',hint:'Matinkylä · D/E',
+      name:'Matinkylä · Hissi',cab:'Hissikori',
       destinations:i?['D / E','Ticket hall']:['Ticket hall','Metro']},[x,z],axis)
   }))
   // The cars use world coordinates. Keep them outside the rotated hall.
@@ -59,7 +59,7 @@ function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boole
     const [u,v]=westPlan(x,z)
     return u>westEdge(v)-.7
   }
-  const walk:MappedStationWalk={contains,contact:hallContact(lifts,contains,'Matinkylä · D / E · Metro',
+  const walk:MappedStationWalk={contains,contact:hallContact(lifts,contains,
     (from,x,z)=>{
       const y=from[1],[u,v]=westPlan(x,z)
       const lane=belt(u,v,y)

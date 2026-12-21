@@ -163,7 +163,7 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
   for(let i=0;i<9.5*60;i++)next.step()
   next.go(fromB(-1))
   assert.deepEqual(next.crossings,['in B'])
-  assert.match(next.j.mappedWalk!.contact.interaction!(next.at())!.label!,/Lippuhalli/)
+  assert.equal(next.j.mappedWalk!.contact.interaction!(next.at())?.label,'Ride lift')
 })
 
 test('Reloading Kurvi preserves the packed façade repairs and both street openings',{skip:!geometryDir},async t=>{
@@ -253,7 +253,7 @@ test('The Kurvi doors have clear sightlines and the glass reveals the adjacent f
 
 test('Calling one incline never opens its sibling or moves a waiting passenger',t=>{
   const bank=passage([[0,2.4],[0,-2.4]],[[30,2.4],[30,-2.4]],12,-6)
-  const [a,b]=[-3.41,3.41].map(z=>bankLift(bank,z,{name:'Kurvi',hint:'Sörnäinen',upper:'Lippuhalli'}))
+  const [a,b]=[-3.41,3.41].map(z=>bankLift(bank,z,{name:'Kurvi',upper:'Lippuhalli'}))
   t.after(()=>{a.dispose();b.dispose()})
   const wait={x:30.46,y:-6,z:-3.41,bearing:-1.72,pitch:0},original={...wait}
   const walk=new StationWalkSurface(a.contact,{x:0,z:0})

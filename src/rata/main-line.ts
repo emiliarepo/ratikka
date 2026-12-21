@@ -142,8 +142,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
   }
   function lift(p:LinePose,id:string,r:number,s:number,top:number,bottom:number,end:number){
     const [x,,z]=xyz(p,r,0,s)
-    const hint=p===park?'Puistola · Parkstad':p===tik?'Tikkurila · Dickursby':p===sand?'Hiekkaharju · Sandkulla':'Tapanila · Mosabacka'
-    lifts.push({id,hint,center:[x,z],direction:[end*p.tx,end*p.tz],levels:[top,bottom],
+    lifts.push({id,center:[x,z],direction:[end*p.tx,end*p.tz],levels:[top,bottom],
       destinations:p===park?['Raiteet 3–4','Alikulku']:p===tik?[r< -10?'Raiteet 2–3':'Raiteet 4–5','Alikulku']:p===sand?['Raiteet 3–4','Alikulku']:['Ylikulku','Raiteet 3–4']})
     m.axis(p,r,top+2.68,s,2.64,.24,3.08,steel)
     for(const side of [-1,1]){
@@ -191,7 +190,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     const p=ilmala,top=35.05,island=25.53,bottom=19.96
     // Hakamäentie and Ilmalanrinne open northwest, tracks 3–4 southeast.
     lifts.push({id:'4609883451',center:[p.x,p.z],direction:[-p.tx,-p.tz],levels:[top,bottom],
-      hint:'Ilmala',destinations:['Hakamäentie','Ilmalanrinne'],sameSide:true,
+      destinations:['Hakamäentie','Ilmalanrinne'],sameSide:true,
       intermediate:{y:island,label:'Raiteet 3–4'}})
     for(const side of [-1,1]){
       m.axis(p,side*1.12,28.87,0,.2,17.92,2.77,steel)

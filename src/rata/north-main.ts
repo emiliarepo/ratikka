@@ -49,9 +49,9 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     if(steps)paths.unshift(sample)
     else paths.push(sample)
   }
-  function car(p:LinePose,id:string,r:number,s:number,side:number,top:number,bottom:number,hint:string,destinations:[string,string]){
+  function car(p:LinePose,id:string,r:number,s:number,side:number,top:number,bottom:number,destinations:[string,string]){
     const [x,,z]=xyz(p,r,0,s)
-    lifts.push({id,hint,center:[x,z],direction:[side*p.tx,side*p.tz],levels:[top,bottom],destinations})
+    lifts.push({id,center:[x,z],direction:[side*p.tx,side*p.tz],levels:[top,bottom],destinations})
     m.axis(p,r,top+2.7,s,2.7,.24,3.1,steel)
     for(const d of [-1,1]){
       m.axis(p,r+1.12*d,(top+bottom)/2+1.27,s,.16,top-bottom+2.6,2.75,cream)
@@ -133,7 +133,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
         m.axis(p,edge,34.72,(s+124)/2,.12,1.05,s-116,blue)
         m.axis(p,edge,35.28,(s+124)/2,.16,.09,s-116,steel)
       }
-      car(p,'n'+id,r,s,1,34.2,27.26,'Käpylä · Kottby',['Panuntie','Raide '+track])
+      car(p,'n'+id,r,s,1,34.2,27.26,['Panuntie','Raide '+track])
       cover(p,r+1.5,120,s+4,34.2,6.6,blue)
     }
     platformBoard(root,m,p,-8,36.94,134,'↑','Panuntie','Panuvägen')
@@ -178,7 +178,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     route(p,'w286249352',2.4,38,[1.35,16.4,93.8],[1.35,10.15,105.4])
     route(p,'Eskolantie',3,0,[1.35,10.15,105.4],[1.35,10.15,107])
     underpass(p,'w286249362',107,10.15,-38,22)
-    car(p,'n3273641432',-1,100.9,-1,16.4,10.15,'Pukinmäki · Bocksbacka',['Raiteet 3–4','Eskolantie'])
+    car(p,'n3273641432',-1,100.9,-1,16.4,10.15,['Raiteet 3–4','Eskolantie'])
     route(p,'w1445947401',2,0,[-1,16.4,93],[-1,16.4,100])
     route(p,'w1445947400',2,0,[-1,10.15,101.8],[-1,10.15,107])
     cover(p,.2,93,103,16.4,5.7,green)
@@ -192,7 +192,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     route(p,'Kirkonkyläntie',4.5,0,[-37,25.5,-83.4],[-.8,26,-115],[22,25.5,-135])
     route(p,'w196764743',2.5,0,[-3.9,26,-74.5],[-3.9,26,-80.4],[-.8,26,-80.4])
     route(p,'Eteläpää',2.4,0,[-3.9,18.46,-59],[-3.9,18.46,-72.5])
-    car(p,'n2070560352',-3.9,-73.5,-1,26,18.46,'Malmi · Malm',['Kirkonkyläntie','Raiteet 3–4'])
+    car(p,'n2070560352',-3.9,-73.5,-1,26,18.46,['Kirkonkyläntie','Raiteet 3–4'])
     cover(p,-2,-81,-69,26,7,green)
     route(p,'w58650377',2.3,53,[1.9,18.25,60],[1.9,26,92.2])
     route(p,'w462333761',1.5,53,[0,18.25,60],[0,26,92.2])
@@ -202,7 +202,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     route(p,'Asemahalli',3.45,0,[-2.8,26,80.2],[-2.8,26,99.9])
     route(p,'Hissiaula',4,0,[-3.4,26,92.2],[2.3,26,92.2])
     for(const [r,id] of [[-2.3,4577379410],[2.3,4577379409]]){
-      car(p,'n'+id,r,101.5,-1,26,18.25,'Malmi · Malm',['Malmin Nova','Raiteet 3–4'])
+      car(p,'n'+id,r,101.5,-1,26,18.25,['Malmin Nova','Raiteet 3–4'])
       route(p,'Hissi '+id,2.4,0,[r,26,92.2],[r,26,100.5])
     }
     route(p,'Pohjoispää',2.7,0,[-3.7,18.25,59],[-3.7,18.25,104],[2.3,18.25,104])
@@ -216,9 +216,9 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
       route(p,'Silta '+id,3,0,[r,26,83.5],[r,26,85])
       route(p,'Tori '+id,4,0,[r,y,87],[r,y,101])
       platformBoard(root,m,p,r,28.38,84.43,'↕',r<0?'Ylä-Malmi':'Ala-Malmi',r<0?'Övre Malm':'Nedre Malm')
-      car(p,'n'+id,r,86,-1,26,y,'Malmi · Malm',['Asemasilta',r<0?'Ylä-Malmi':'Ala-Malmi'])
+      car(p,'n'+id,r,86,-1,26,y,['Asemasilta',r<0?'Ylä-Malmi':'Ala-Malmi'])
     }
-    car(p,'n12589924677',-3.7,-124.2,1,26,17.7,'Malmi · Malm',['Kirkonkyläntie','Malmin asematie'])
+    car(p,'n12589924677',-3.7,-124.2,1,26,17.7,['Kirkonkyläntie','Malmin asematie'])
     route(p,'w1360067969',2.5,0,[-.8,26,-121],[-3.7,26,-121],[-3.7,26,-123.2])
     route(p,'w1360067968',2.5,0,[-3.7,17.7,-125.2],[-3.7,17.7,-131])
     for(const [a,b] of [[-54,-6],[5,51]]){

@@ -218,19 +218,19 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island
       const {walk,at,crossings}=walker
       const aisle=[plan(-19.75+side,-12.71),plan(-16.42,-12.79),plan(-10.22,-13.6),plan(4.94,-13.6)]
       const out=direction?-14.69:-12.5,back=direction?-12.5:-14.69
-      function galleryRide(d:number,expected:string){
+      function galleryRide(d:number){
         walk([plan(7.81,d)])
         if(direction){
           assert.equal(walker.j.lift()?.label,'Call lift')
           walker.lift(8)
         }
         walk([plan(9.56,d)])
-        assert.equal(walker.j.lift()?.label,expected)
+        assert.equal(walker.j.lift()?.label,'Ride lift')
         assert.equal(walker.j.save(),null)
         walker.lift(8)
       }
       walk([plan(-19.75+side,-13.1),plan(-19.75-side,-15.92),...aisle])
-      galleryRide(out+side,'Yläkerta · Övre plan')
+      galleryRide(out+side)
       walk([plan(6.91,out+side),plan(4.8,-7),plan(3.77,-2.61)])
       assert.ok(Math.abs(at()[1]-4.66)<.01)
       const overlook=at()
@@ -242,7 +242,7 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island
       walker.resume()
       assert.deepEqual(at(),halfwayDown)
       walk([plan(4.8,-16.93+side),plan(4.8,back-side)])
-      galleryRide(back-side,'Lippuhalli · Biljetthall')
+      galleryRide(back-side)
       walk([plan(4.94,back-side),plan(4.94,-10+side),plan(11.04,-10+side)])
       const recess=at()
       walker.resume()
