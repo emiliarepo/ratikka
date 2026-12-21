@@ -235,7 +235,8 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
         // The skyline foot includes a 1.8 m foundation skirt.
         const styled=tri&&dress({...info,base:base+1.8,tri},row.x,row.z,near(id),compact)
         if(styled){
-          extrusion(styled.finish,styled.roof?.roof)
+          // Chimneys are too small to see from here.
+          extrusion(styled.finish,styled.roof?.roof??styled.plant)
           continue
         }
       }

@@ -25,7 +25,7 @@ function hash(v:number){
   return (v^v>>>16)>>>0
 }
 
-export function layout(b:Residence,bayOverride?:number){
+export function layout(b:Omit<Residence,'tri'> & {tri:Int16Array|Int32Array},bayOverride?:number){
   const a=b.tri,planes=new Map<number,Plane>(),edges=new Set<string>()
   let lantern:Lantern|null=null
   for(let q=0;q<a.length;q+=9){
