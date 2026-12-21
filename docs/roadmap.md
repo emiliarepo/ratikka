@@ -2,6 +2,10 @@
 
 ## Active requests
 
+- **Try WebGPU and Rust/Wasm after the performance pass.** The owner approved both on 21 December, provided they help. Wait for the frame and startup breakdown on the finished build. Port one Line 12 stretch to Three.js WebGPURenderer if draw submission limits the frame, keeping WebGL 2 as the fallback. Move simulation or decoding to Rust/Wasm if typed-array loops dominate, and compare against the same code in a worker first. Adopt each only if matched moving runs beat the shipped build on frame time, startup or memory without losing visual parity. See the [renderer choice](engines.md).
+
+- **Raise High graphics.** The owner wants play on capable computers to feel like real life, with art-directed light and atmosphere. Keep the cost off Light and mobile settings.
+
 - **Rework Finnoo beyond the platform.** Fix the blocked through lifts, hall geometry, curved lift bank and broken floor guide. Verify the complete walk in both directions. See [interior checks](issues.md#finnoo-interior-and-shared-passenger-controls).
 
 - **Unify tram, Metro and train systems.** Default to shared implementations for equivalent behaviour. Identify duplicated logic first and keep mode-specific code only where behaviour genuinely differs. Start with passenger interactions and minimal, context-aware key hints. Show only the available action and its bound key.
