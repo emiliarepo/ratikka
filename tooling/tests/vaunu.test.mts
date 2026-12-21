@@ -16,7 +16,7 @@ import {fitBridges,section} from '../web/bridges/index.js'
 import {createSharing} from '../web/sharing/index.js'
 import {valmetSections,boardingPoints} from '../web/valmet/spec.js'
 import {rideOptions} from '../web/finder/model.js'
-import * as V from '../web/valmet/interior.js'
+import {valmet as V} from '../web/valmet/interior.js'
 
 const keys=['13-0','13-1']
 test('line 13 requires right platforms and a forward loop at each end',()=>{

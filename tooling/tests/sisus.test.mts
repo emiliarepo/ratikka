@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route} from '../web/core/route.js'
 import {Cab,FixedClock,STEP} from '../web/core/drive.js'
-import {entrance,portals,sideOf} from '../web/interior/index.js'
+import {sideOf} from '../web/interior/index.js'
+import {x54} from '../web/tram/interior.js'
 
 const route=new Route('12-0',{length:100,first:20,last:80,
   points:Array.from({length:101},(_,i)=>[i,2,0]),speed:Array(101).fill(40),
@@ -27,16 +28,16 @@ test('restoring an open cab keeps the same doors and entrance in either orientat
   for(const flip of [false,true]){
     const cab=new Cab(route,20,{flip})
     assert.equal(cab.toggleDoors(),'opening')
-    new FixedClock().add(.5,dt=>cab.step(dt))
+    for(let i=0;i<180;i++)cab.step(STEP)
     const snapshot=cab.save()
     const saved:unknown=JSON.parse(JSON.stringify(snapshot))
     assert.deepEqual(saved,snapshot)
     const copy=new Cab(route,saved.s,saved)
     assert.deepEqual(copy.save(),saved)
     assert.equal(sideOf(copy),flip?1:-1)
-    for(const door of portals(route,cab)){
+    for(const door of x54.portals(route,cab)){
       const p={...door.point(1.2),y:door.y}
-      const hit=entrance(route,copy,p)
+      const hit=x54.entrance(route,copy,p)
       assert.equal(hit?.d.z,door.z)
       assert.ok(hit.distance<1e-10)
     }

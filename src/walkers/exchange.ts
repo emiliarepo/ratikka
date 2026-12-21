@@ -1,5 +1,5 @@
 import {x34Sections,floorHeight as shortFloor} from '../x34/spec.js'
-import * as short from '../x34/interior.js'
+import {x34 as short} from '../x34/interior.js'
 import {standX,shoulder,ramp,type Sill} from './pose.js'
 import {angle,clamp,mix,smooth,type Routes,type Section} from '../core/route.js'
 import {centres,doors,lengths,type Door} from '../interior/layout.js'

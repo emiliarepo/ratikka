@@ -1,4 +1,4 @@
-import * as sm5 from '../web/lahijuna/interior.js'
+import {doorCentres,floorAt,lane,sm5} from '../web/lahijuna/interior.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
@@ -9,7 +9,6 @@ import {isSessionSave,Session} from '../web/core/session.js'
 import {displayService} from '../web/core/depot.js'
 import {Cab} from '../web/core/drive.js'
 import {drive} from '../web/core/separation.js'
-import {portals,entrance} from '../web/lahijuna/interior.js'
 
 const key='I-0'
 const route=new Route(key,{vehicle:'sm5',line:'I',first:42,last:3042,length:3084,
@@ -39,11 +38,11 @@ test('Sm5 keeps its platform side, cab interlock and passenger position across s
     assert.equal(restored.stock,'sm5')
     assert.equal(restored.train.doorSide,-1)
     assert.deepEqual(restored.rider,game.rider)
-    const doors=portals(route,restored.train)
+    const doors=sm5.portals(route,restored.train),train={...restored.train,stop:restored.train.stop??-1}
     assert.equal(doors.length,6)
     for(const door of doors){
-      assert.equal(entrance(route,restored.train,{...door.point(2.4),y:.55})?.d.z,door.z)
-      assert.equal(entrance(route,restored.train,{...door.point(-2.4),y:.55}),null)
+      assert.equal(sm5.entrance(route,train,{...door.point(2.4),y:.55})?.d.z,door.z)
+      assert.equal(sm5.entrance(route,train,{...door.point(-2.4),y:.55}),null)
     }
   }
 })
@@ -130,27 +129,27 @@ test('local city resolves every scheduled Sm5 berth without a crossover',t=>{
 
 test('Sm5 steps, offset aisle and door access stay aligned through all four sections',()=>{
   for(const {z,side} of sm5.doors){
-    assert.equal(sm5.floorAt(z),.6)
+    assert.equal(floorAt(z),.6)
     const p=sm5.aisle(z),v={x:0,z:0}
     for(let i=0;i<60;i++)sm5.stride(p,v,{right:side},1/60)
     assert.equal(p.x,1.27*side)
     for(let i=0;i<120;i++)sm5.stride(p,v,{forward:1},1/60)
     assert(p.z<z-.5)
-    assert(Math.abs(p.x-sm5.lane)<.11)
+    assert(Math.abs(p.x-lane)<.11)
   }
-  for(const z of [-32,-17.55,0,17.55,32])assert(Math.abs(sm5.floorAt(z)-1.12)<.001)
+  for(const z of [-32,-17.55,0,17.55,32])assert(Math.abs(floorAt(z)-1.12)<.001)
   for(const hz of [15,60]){
     const p=sm5.aisle(33),v={x:0,z:0}
     for(let i=0;i<32*hz;i++){
       sm5.stride(p,v,{forward:1},1/hz)
-      assert.equal(p.x,sm5.lane)
+      assert.equal(p.x,lane)
       assert(sm5.seats.every(s=>Math.abs(p.x-s.x)>.48))
     }
     assert.equal(p.z,-33)
   }
   for(const s of sm5.seats){
-    assert(sm5.doorCentres.every(z=>Math.abs(s.z-z)>1))
-    assert(Math.abs(sm5.floorAt(s.z)-sm5.floorAt(s.z-.22*s.facing))<.001)
+    assert(doorCentres.every(z=>Math.abs(s.z-z)>1))
+    assert(Math.abs(floorAt(s.z)-floorAt(s.z-.22*s.facing))<.001)
   }
 })
 

@@ -1,7 +1,8 @@
-import {bodySections} from '../core/duties.js'
-import {clamp,type Route} from '../core/route.js'
+// The passenger saloon shared by every tram and commuter train. Each stock
+// supplies a Spec with its own dimensions. Behaviour belongs here.
+import {clamp,type Route,type Section} from '../core/route.js'
 import {stepWalker,type Horizontal,type Walker,type WalkInput,type WalkGround} from '../core/stride.js'
-import {centres,doors,lengths,seats,occupied,type Door,type Seat} from './layout.js'
+import {occupied as commuters,type Door,type Seat} from './layout.js'
 
 export interface Rider extends Walker {
   pitch: number
@@ -24,134 +25,206 @@ export interface RestState {
 export interface PlatformGround {
   surface(x:number,z:number,y:number): {kind:string,blocked:boolean,y:number}
 }
-export interface Portal extends Door {
+type Rest=RestState & DoorState & {doors:number}
+type Train=BodyState & Rest
+type Range=readonly [lo:number,hi:number]
+/** Eye pose in the vehicle frame. f blends section i into i+1 across a joint. */
+export interface EyePose extends Position {i:number,f:number,yaw:number,pitch:number}
+export interface SaloonDoor extends Door {sill?:number,entryOffset?:number}
+
+export interface Spec<D extends SaloonDoor=SaloonDoor,S extends Seat=Seat> {
+  lengths: readonly number[]
+  centres: readonly number[]
+  /** Continuous z along the vehicle, negative towards cab A. */
+  doors: readonly D[]
+  seats: readonly S[]
+  halfWidth: number
+  /** Half the length of the floor plate between two sections. */
+  joint: number
+  reach: Range
+  /** Default x of a standing passenger. */
+  lane: number
+  /** Clear width of the aisle at z. x tells which side is approached. */
+  bounds(z:number,x:number): Range
+  opening(door:D): Range
+  sections(route:Route,s:number,flip?:boolean): readonly Section[]
+  floorAt(p:Horizontal): number
+  eyeHeight(p:Horizontal): number
+  /** Height of the point on a cushion that a standing passenger looks at. */
+  cushion(seat:S): number
+  pick: {angle:number,reaches(dx:number,dz:number,seat:S):boolean}
+  /** Cab end and lateral limit from which a rider can take the controls. */
+  desk: {z:number,x:number}
+  /** reach: distance from the centreline for a walk straight in. */
+  entry: {reach:number,through:number,aside:number,pitch:number}
+  /** Height above rail at which to look for a platform when doors carry no sill. */
+  sill?: number
+  oneWay?: boolean
+  /** Never leave through another door while standing in a doorway. */
+  ownDoorOnly?: boolean
+  occupied?(number:number,index:number): boolean
+  seatPose?(seat:S): EyePose
+}
+export type Portal<D extends SaloonDoor=SaloonDoor>=D & {
   y: number
   yaw: number
   project(p:Horizontal): {out:number,along:number}
-  point(out:number): Horizontal
+  point(out:number,along?:number): Horizontal
 }
-export interface Entrance {
-  d: Portal
+export interface Entrance<D extends SaloonDoor=SaloonDoor> {
+  d: Portal<D>
   out: number
   along: number
   distance: number
 }
 
-export const limit=14.97
 export const sideOf=(t:DoorState)=>t.flip?-t.doorSide:t.doorSide
 export const openAtRest=(t:RestState & {doors:number})=>t.doors>=.78&&Math.abs(t.speed)<.01&&t.stop>=0
 export const cabEnd=(t:{direction?:number,flip?:boolean})=>(t.direction===-1)!==!!t.flip?1:-1
-
-// Blend exactly between the two ends of the bellows mesh.
-export function sectionAt(z:number){
-  for(let i=0;i<lengths.length-1;i++){
-    const d=z-centres[i]-lengths[i]/2
-    if(d<-.397)return {i,f:0}
-    if(d<=.397)return {i,f:(d+.397)/.794}
-  }
-  return {i:lengths.length-1,f:0}
-}
-
-export function aisle(z=0,bearing=0,pitch=-.105,x=0):Rider{
-  return {x,z:clamp(z,-limit,limit),bearing,pitch}
-}
-export function beside(p:{z:number},side:number){
-  return doors.find(d=>d.side===side&&Math.abs(p.z-d.z)<d.width/2-.17)
-}
-export function aisleFloor(length:number,clearance:number,edge:number,vestibule:(z:number,x:number)=>boolean):WalkGround<Walker>{
-  return {move(p,dx,dz){
-    const z=clamp(p.z+dz,-length,length),x=p.x+dx
-    const width=vestibule(z,x)?edge:clearance
-    if(Math.abs(x)>width){
-      if(!dz)return false
-      if(Math.abs(p.x)>width){
-        p.x=Math.sign(p.x)*Math.max(width,Math.abs(p.x)-Math.abs(dz))
-        return true
-      }
-    }
-    p.x=clamp(x,-width,width)
-    p.z=z
-    return true
-  }}
-}
-const corridor=aisleFloor(limit,.14,1,(z,x)=>!!beside({z},Math.sign(x)))
-
 export function walkingThroughDoor(distance:number,along:number,halfWidth:number,speed:number){
   return distance<1.54&&Math.abs(along)<halfWidth-.17&&speed<-.05
 }
 
-export function stride(p:Walker,velocity:Horizontal,input:WalkInput,dt:number){
-  stepWalker(p,velocity,input,dt,corridor)
-}
-export function seatInSight(p:Rider,number:number,layout:readonly Seat[]=seats){
-  const c=Math.cos(p.pitch)
-  const dx=Math.sin(p.bearing)*c,dy=Math.sin(p.pitch),dz=-Math.cos(p.bearing)*c
-  let best=Math.cos(.24),hit=-1
-  for(const [i,s] of layout.entries()){
-    const x=s.x-p.x,z=s.z-p.z
-    if(Math.hypot(x,z)>1.75)continue
-    // Measure against a fixed point so the two seats in a pair have distinct angles.
-    const y=-1.05
-    const dot=(x*dx+y*dy+z*dz)/Math.hypot(x,y,z)
-    if(dot>best){best=dot;hit=i}
-  }
-  return hit>=0&&!occupied(number,hit)?hit:-1
+/** Slide along plinths and partitions instead of stopping at them. */
+export function aisleGround(reach:(p:Horizontal)=>Range,bounds:(z:number,x:number)=>Range):WalkGround<Walker>{
+  return {move(p,dx,dz){
+    const z=clamp(p.z+dz,...reach(p)),x=clamp(p.x+dx,...bounds(z,p.x+dx))
+    if(Math.abs(x-p.x)>Math.abs(dx)+1e-8)p.x+=clamp(x-p.x,-Math.abs(dz),Math.abs(dz))
+    else{p.x=x;p.z=z}
+    return true
+  }}
 }
 
-export interface Layout {lengths:number[],centres:number[],doors:Door[],halfWidth:number,sill:number,radius:number}
-const artic={lengths,centres,doors,halfWidth:1.2,sill:.27,radius:18}
-export function portals(route:Route,t:BodyState & DoorState,{lengths,centres,doors}:Layout=artic):Portal[]{
-  const parts=bodySections(route,t.s,lengths,t.flip)
-  return doors.filter(d=>d.side===sideOf(t)).map((d):Portal=>{
-    const a=parts[d.section],u=d.z-centres[d.section]
-    const c=Math.cos(a.yaw),s=Math.sin(a.yaw),v=u*Math.cos(a.pitch)
-    const x=a.x+v*s,z=a.z+v*c,y=a.y-u*Math.sin(a.pitch)
-    return {...d,y,yaw:a.yaw,
-      project:p=>({out:d.side*((p.x-x)*c-(p.z-z)*s),along:(p.x-x)*s+(p.z-z)*c}),
-      point:out=>({x:x+d.side*out*c,z:z-d.side*out*s})}
-  })
-}
-export function entrance(route:Route,t:BodyState & DoorState,p:Position,layout:Layout=artic){
-  let nearest:Entrance|null=null
-  for(const d of portals(route,t,layout)){
-    const {out,along}=d.project(p)
-    const distance=Math.hypot(along,out-layout.halfWidth)
-    if(out<.86||Math.abs(p.y-d.y)>.95||distance>(nearest?.distance??8))continue
-    nearest={d,out,along,distance}
-  }
-  return nearest
-}
+export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}>(spec:Spec<D,S>){
+  const {lengths,centres,doors,seats,halfWidth,joint,reach,bounds,opening,floorAt,eyeHeight,entry}=spec
+  const [minZ,maxZ]=reach,sides=new Set(doors.map(d=>d.side))
+  const occupied=spec.occupied??commuters
+  const halfTrain=lengths.reduce((sum,n)=>sum+n,0)/2
+  const corridor=aisleGround(()=>reach,bounds)
 
-export function landing(route:Route,t:BodyState & DoorState,ground:PlatformGround,z:number,layout:Layout=artic){
-  const ordered=portals(route,t,layout).sort((a,b)=>Math.abs(a.z-z)-Math.abs(b.z-z))
-  for(const d of ordered)for(const out of [1.73,2.1,2.5,2.9]){
-    const {x,z}=d.point(out)
-    const p=ground.surface(x,z,d.y+layout.sill)
-    if(p.kind==='platform'&&!p.blocked&&Math.abs(p.y-d.y)<.65)
-      return {x,y:p.y,z,bearing:d.side*Math.PI/2-d.yaw,pitch:-.061}
+  function sectionAt(z:number){
+    for(let i=0;i<lengths.length-1;i++){
+      const d=z-centres[i]-lengths[i]/2
+      if(d<-joint)return {i,f:0}
+      if(joint&&d<=joint)return {i,f:(d+joint)/(2*joint)}
+    }
+    return {i:lengths.length-1,f:0}
   }
-  return null
-}
+  function beside(p:{z:number},side=1){
+    return doors.find(d=>{
+      const [lo,hi]=opening(d)
+      return d.side===side&&p.z>=lo&&p.z<=hi
+    })
+  }
+  function aisle(z=0,bearing=0,pitch=-.105,x=spec.lane):Rider{
+    z=clamp(z,minZ,maxZ)
+    return {x:clamp(x,...bounds(z,x)),z,bearing,pitch}
+  }
+  function stand(index:number){
+    const s=seats[index]
+    return s?aisle(s.z,s.yaw===undefined?s.facing===1?0:Math.PI:-s.yaw):null
+  }
+  function stride(p:Walker,velocity:Horizontal,input:WalkInput,dt:number){
+    // Session already ticks at fixed intervals. Also accept whole display frames.
+    const n=Math.max(1,Math.ceil(dt*120-1e-6))
+    for(let i=0;i<n;i++)stepWalker(p,velocity,input,dt/n,corridor)
+  }
 
-// Keep a pedestrian outside a stationary body until the actual doorway admits
-// them. Resolve only the lateral component so they can slide along the side.
-export function guardBody(route:Route,t:BodyState & RestState,p:Position,previous:Horizontal,layout:Layout=artic){
-  const {lengths,halfWidth}=layout
-  if(t.stop<0||Math.abs(t.speed)>.01)return
-  const mid=route.pose(t.s)
-  if(Math.abs(mid.y-p.y)>1.65||Math.hypot(mid.x-p.x,mid.z-p.z)>layout.radius)return
-  const sections=bodySections(route,t.s,lengths,t.flip)
-  for(const [i,a] of sections.entries()){
-    const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
-    const u=(p.x-a.x)*s+(p.z-a.z)*c
-    if(Math.abs(u)>lengths[i]/2+.04)continue
-    const old=(previous.x-a.x)*c-(previous.z-a.z)*s
-    const x=(p.x-a.x)*c-(p.z-a.z)*s
-    const side=Math.sign(old)
-    if(Math.abs(old)<halfWidth+.12||x*side>=halfWidth+.23||x*side>=Math.abs(old))continue
-    const push=(halfWidth+.23)*side-x
-    p.x+=push*c
-    p.z-=push*s
-    return
+  function freeSeat(number:number,index:number){
+    return Number.isInteger(index)&&seats[index]&&!occupied(number,index)?index:seats.findIndex((_,i)=>!occupied(number,i))
   }
+  function seatInSight(p:Rider,number:number){
+    const c=Math.cos(p.pitch),eye=eyeHeight(p)
+    const dx=Math.sin(p.bearing)*c,dy=Math.sin(p.pitch),dz=-Math.cos(p.bearing)*c
+    let best=Math.cos(spec.pick.angle),hit=-1
+    for(const [i,s] of seats.entries()){
+      const x=s.x-p.x,y=spec.cushion(s)-eye,z=s.z-p.z
+      if(!spec.pick.reaches(x,z,s))continue
+      const dot=(x*dx+y*dy+z*dz)/Math.hypot(x,y,z)
+      if(dot>best){best=dot;hit=i}
+    }
+    return hit>=0&&!occupied(number,hit)?hit:-1
+  }
+  function pose(p:Rider|null,index=-1):EyePose|null{
+    if(index!==-1)return seats[index]&&spec.seatPose?.(seats[index])||null
+    return p&&{...sectionAt(p.z),x:p.x,y:eyeHeight(p),z:p.z,yaw:-p.bearing,pitch:p.pitch}
+  }
+  const atDesk=(p:Rider,end:number)=>end*p.z>spec.desk.z&&p.x<spec.desk.x&&-end*Math.cos(p.bearing)>.55
+
+  function portals(route:Route,t:BodyState & DoorState):Portal<D>[]{
+    const side=sideOf(t)
+    if(spec.oneWay&&t.flip||!sides.has(side))return []
+    const parts=spec.sections(route,t.s,t.flip)
+    return doors.filter(d=>d.side===side).map(d=>{
+      const a=parts[d.section],u=d.z-centres[d.section]
+      const c=Math.cos(a.yaw),s=Math.sin(a.yaw),level=Math.cos(a.pitch),v=u*level
+      const x=a.x+v*s,z=a.z+v*c,y=a.y-u*Math.sin(a.pitch)
+      return {...d,y,yaw:a.yaw,
+        project:p=>({out:side*((p.x-x)*c-(p.z-z)*s),along:((p.x-x)*s+(p.z-z)*c)/level}),
+        point:(out,along=0)=>({x:x+side*out*c+along*s*level,z:z-side*out*s+along*c*level})}
+    })
+  }
+  function entrance(route:Route,t:Train,p:Position){
+    if(!openAtRest(t))return null
+    let nearest:Entrance<D>|null=null
+    for(const d of portals(route,t)){
+      const {out,along}=d.project(p),distance=Math.hypot(along,out-halfWidth)
+      if(out<.86||Math.abs(p.y-d.y)>.95||distance>(nearest?.distance??8))continue
+      nearest={d,out,along,distance}
+    }
+    return nearest
+  }
+  function enter({d,out,along}:Entrance<D>,p:Partial<Rider>){
+    const [lo,hi]=opening(d)
+    return out<entry.reach&&Math.abs(along)<d.width/2-.17?
+      aisle(clamp(d.z+along,lo,hi),p.bearing===undefined?-d.side*Math.PI/2:p.bearing+d.yaw,p.pitch,d.side*entry.through):
+      aisle((lo+hi)/2,-d.side*Math.PI/2,entry.pitch,d.side*entry.aside)
+  }
+  function board(route:Route,t:Train,p:Position & Partial<Rider>){
+    const portal=entrance(route,t,p)
+    return portal&&enter(portal,p)
+  }
+  /** Whether a pedestrian moving at this velocity is stepping in through the door. */
+  function walkingIn({d,out,along}:Entrance,v:Horizontal){
+    const outward=(v.x*Math.cos(d.yaw)-v.z*Math.sin(d.yaw))*d.side
+    return walkingThroughDoor(out-entry.reach+1.6,along,d.width/2,outward)
+  }
+  function landing(route:Route,t:Train,ground:PlatformGround,z:number){
+    if(!openAtRest(t))return null
+    const own=spec.ownDoorOnly?beside({z}):undefined
+    const ordered=portals(route,t).sort((a,b)=>Math.abs(a.z-z)-Math.abs(b.z-z))
+    for(const d of ordered)if(!own||own.z===d.z)for(const out of [1.73,2.1,2.5,2.9]){
+      const {x,z}=d.point(out,d.entryOffset)
+      const p=ground.surface(x,z,d.y+(d.sill??spec.sill??0))
+      if(p.kind==='platform'&&!p.blocked&&Math.abs(p.y-d.y)<.65)
+        return {x,y:p.y,z,bearing:d.side*Math.PI/2-d.yaw,pitch:-.061}
+    }
+    return null
+  }
+
+  // Keep a pedestrian outside a stationary body until the actual doorway admits
+  // them. Resolve only the lateral component so they can slide along the side.
+  function guardBody(route:Route,t:BodyState & RestState,p:Position,previous:Horizontal){
+    if(t.stop<0||Math.abs(t.speed)>.01)return
+    const mid=route.pose(t.s)
+    if(Math.hypot(mid.x-p.x,mid.z-p.z)>halfTrain+3)return
+    for(const [i,a] of spec.sections(route,t.s,t.flip).entries()){
+      const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
+      const u=((p.x-a.x)*s+(p.z-a.z)*c)/Math.cos(a.pitch)
+      if(Math.abs(u)>lengths[i]/2+.04||Math.abs(p.y-a.y+u*Math.sin(a.pitch))>1.65)continue
+      const old=(previous.x-a.x)*c-(previous.z-a.z)*s
+      const x=(p.x-a.x)*c-(p.z-a.z)*s,side=Math.sign(old),clear=halfWidth+.23
+      if(Math.abs(old)<halfWidth||x*side>=Math.min(clear,Math.abs(old)))continue
+      const push=clear*side-x
+      p.x+=push*c
+      p.z-=push*s
+      return
+    }
+  }
+  return {lengths,centres,doors,seats,joint,lane:spec.lane,minZ,maxZ,occupied,freeSeat,sectionAt,floorAt,beside,aisle,stand,stride,
+    seatInSight,pose,atDesk,portals,entrance,board,walkingIn,landing,guardBody,
+    // A method, so that a saloon with richer doors still satisfies Saloon.
+    enter(portal:Entrance<D>,p:Partial<Rider>){return enter(portal,p)}}
 }
+/** What a caller may rely on for any stock. */
+export type Saloon=ReturnType<typeof createSaloon<SaloonDoor,Seat>>
