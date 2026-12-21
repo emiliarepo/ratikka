@@ -2,7 +2,7 @@ import {SIZE,cellKey} from '../core/spatial.js'
 import {mapColours} from './palette.js'
 import {record,list,finite} from '../core/rc.js'
 import {bounds,path,samples,context,type Bounds,type XY,type MapMeta,type Projection,type Viewport} from './data.js'
-import {asset,file} from '../core/files.js'
+import {asset,cityResponse,file} from '../core/files.js'
 
 type Street=[string,number,number,number,number]
 type Bucket={path:Path2D;l:number;r:number;t:number;b:number}
@@ -17,6 +17,121 @@ interface AtlasData {
   platforms:{points:number[][];width:number}[]
 }
 
+type Ways=AtlasData['layers'][string]
+function assertWays(key:string,ways:unknown):asserts ways is Ways{
+  if(key in Object.prototype||!list(ways))throw Error('Invalid layer '+key)
+  for(const way of ways){
+    if(!list(way))throw Error('Invalid way in '+key)
+    const id=way[0]
+    const municipal=key==='green'&&typeof id==='string'&&/^hsy:\S+$/.test(id)
+    if((!finite(id)&&!municipal)||!path(way[1])||!(way[2]===null||typeof way[2]==='string'))
+      throw Error('Invalid way in '+key)
+  }
+}
+
+// Frame only the two objects and layer arrays. JSON.parse handles values,
+// including escaped street names. Keep the remaining fields for assertAtlas.
+export async function streamAtlas(body:ReadableStream<Uint8Array>,append:(key:string,ways:Ways)=>void){
+  const reader=body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true})
+  let chunk='',pos=0,bytes:Uint8Array=new Uint8Array()
+  function invalid():never{throw Error('Invalid map atlas framing')}
+  async function more(){
+    while(!bytes.length){
+      const next=await reader.read()
+      if(next.done){decoder.decode();return false}
+      bytes=next.value
+    }
+    chunk=decoder.decode(bytes.subarray(0,65536),{stream:true})
+    bytes=bytes.subarray(65536)
+    pos=0
+    return true
+  }
+  async function peek(){
+    for(;;){
+      while(pos<chunk.length&&/[ \r\n\t]/.test(chunk[pos]))pos++
+      if(pos<chunk.length)return chunk[pos]
+      if(!await more())return ''
+    }
+  }
+  async function expect(c:string){
+    if(await peek()!==c)invalid()
+    pos++
+  }
+  async function read(mode:'key'|'field'|'ways'):Promise<unknown>{
+    // The regional relief PNG alone occupies 7.5 MB. Bound malformed
+    // values too, so a missing delimiter cannot buffer the rest of the city.
+    const limit=mode==='field'?16*1024*1024:1024*1024
+    const end=mode==='key'?':':mode==='field'?'}':']'
+    let text='',depth=0,quoted=false,escaped=false
+    do{
+      const start=pos
+      while(pos<chunk.length){
+        const c=chunk[pos]
+        if(escaped)escaped=false
+        else if(quoted&&c==='\\')escaped=true
+        else if(c==='"')quoted=!quoted
+        else if(!quoted){
+          const split=c===','&&(mode==='field'||(mode==='ways'&&text.length+pos-start>=65536))
+          if(!depth&&(c===end||split)){
+            text+=chunk.slice(start,pos)
+            if(text.length>limit)invalid()
+            return JSON.parse(mode==='ways'?'['+text+']':text)
+          }
+          if(c==='['||c==='{')depth++
+          if((c===']'||c==='}')&&--depth<0)invalid()
+        }
+        pos++
+      }
+      text+=chunk.slice(start)
+      if(text.length>limit)invalid()
+    }while(await more())
+    return invalid()
+  }
+  async function object(entry:(key:string)=>Promise<unknown>){
+    const result:Record<string,unknown>=Object.create(null)
+    await expect('{')
+    if(await peek()!=='}'){
+      for(;;){
+        const key=await read('key')
+        if(typeof key!=='string'||key in result)return invalid()
+        await expect(':')
+        result[key]=await entry(key)
+        if(await peek()!==',')break
+        pos++
+      }
+    }
+    await expect('}')
+    return result
+  }
+  async function layer(key:string){
+    await expect('[')
+    if(await peek()===']'){
+      assertWays(key,[])
+      append(key,[])
+    }else{
+      for(;;){
+        const ways=await read('ways')
+        assertWays(key,ways)
+        if(!ways.length)invalid()
+        append(key,ways)
+        if(await peek()!==',')break
+        pos++
+      }
+    }
+    await expect(']')
+    return []
+  }
+  try{
+    const raw=await object(key=>key==='layers'?object(layer):read('field'))
+    if(await peek())invalid()
+    assertAtlas(raw)
+    return raw
+  }finally{
+    await reader.cancel().catch(()=>{})
+    reader.releaseLock()
+  }
+}
+
 export function assertAtlas(raw:unknown):asserts raw is AtlasData{
   if(!record(raw)||raw.version!==1||!bounds(raw.bounds)||!record(raw.layers)||
      !record(raw.relief)||!bounds(raw.relief.bounds)||typeof raw.relief.png!=='string'||!raw.relief.png||
@@ -24,16 +139,7 @@ export function assertAtlas(raw:unknown):asserts raw is AtlasData{
   for(const key of ['green','street','main','lane','rail','buildings','water','bridge']){
     if(!list(raw.layers[key]))throw Error('Missing layer '+key)
   }
-  for(const [key,ways] of Object.entries(raw.layers)){
-    if(key in Object.prototype||!list(ways))throw Error('Invalid layer '+key)
-    for(const way of ways){
-      if(!list(way))throw Error('Invalid way in '+key)
-      const id=way[0]
-      const municipal=key==='green'&&typeof id==='string'&&/^hsy:\S+$/.test(id)
-      if((!finite(id)&&!municipal)||!path(way[1])||!(way[2]===null||typeof way[2]==='string'))
-        throw Error('Invalid way in '+key)
-    }
-  }
+  for(const [key,ways] of Object.entries(raw.layers))assertWays(key,ways)
   for(const ring of raw.sea)if(!path(ring)||ring.length<3)throw Error('Invalid sea ring')
   for(const n of raw.names){
     if(!list(n)||!finite(n[0])||typeof n[1]!=='string'||!finite(n[2])||!finite(n[3])||typeof n[4]!=='string')
@@ -51,15 +157,17 @@ function add(path:Path2D,points:XY[]){
 }
 
 // Group paths by neighbourhood, retaining the actual extents of long ways.
-async function prepare({layers,sea:rings,names,bounds,relief,platforms}:AtlasData){
+async function prepare(signal?:AbortSignal){
   const water=new Path2D(), groups:Record<string,Bucket[]>={}, streets:Street[]=[]
-  for(const ring of rings){add(water,ring);water.closePath()}
-  for(const [kind,ways] of Object.entries(layers)){
-    const buckets=new Map<number,Bucket>()
+  const buckets=new Map<number,Bucket>()
+  let current=''
+  function append(kind:string,ways:Ways){
+    if(current!==kind){current=kind;buckets.clear()}
+    const group=groups[kind]??=[]
     for(const [,points,name] of ways){
       const [x,z]=points[0],id=Math.floor(x/512)*1000+Math.floor(z/512)
       let g=buckets.get(id)
-      if(!g){g={path:new Path2D(),l:x,r:x,t:z,b:z};buckets.set(id,g)}
+      if(!g){g={path:new Path2D(),l:x,r:x,t:z,b:z};buckets.set(id,g);group.push(g)}
       add(g.path,points)
       let best=0,anchor:Street|undefined
       for(let i=0;i<points.length;i++){
@@ -75,8 +183,20 @@ async function prepare({layers,sea:rings,names,bounds,relief,platforms}:AtlasDat
       }
       if(best>38&&anchor)streets.push(anchor)
     }
-    groups[kind]=[...buckets.values()]
   }
+  let raw:AtlasData
+  if(signal){
+    const {body}=await cityResponse(asset('kartta.rc'),signal)
+    if(!body)throw Error('Missing map atlas')
+    raw=await streamAtlas(body,append)
+  }else{
+    const value=await file('kartta.rc')
+    assertAtlas(value)
+    raw=value
+    for(const [kind,ways] of Object.entries(raw.layers))append(kind,ways)
+  }
+  const {sea:rings,names,bounds,relief,platforms}=raw
+  for(const ring of rings){add(water,ring);water.closePath()}
   streets.sort((a,b)=>b[4]-a[4])
   const image=new Image()
   image.src='data:image/png;base64,'+relief.png
@@ -189,18 +309,19 @@ export function atlas(meta:MapMeta,refresh:()=>void){
   if(!bounds(meta.bounds))throw Error("Invalid city bounds")
   let data:Prepared|null=null,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false
   const buffer=document.createElement('canvas')
+  const touch=matchMedia('(pointer:coarse)').matches
+  let pending:AbortController|undefined
   function request(){
-    if(requested)return
+    if(requested||closed)return
     requested=true
-    file('kartta.rc').then(async raw=>{
-      if(closed)return
-      assertAtlas(raw)
-      const result=await prepare(raw)
-      if(closed)return
+    const controller=pending=touch?new AbortController():undefined
+    prepare(controller?.signal).then(result=>{
+      if(closed||controller?.signal.aborted)return
       data=result
       refresh()
     }).catch(()=>{
-      if(closed)return
+      // Keep the network usable without decoding the regional 190 MP fallback.
+      if(closed||touch)return
       const img=new Image()
       img.onload=()=>{backup=img;refresh()}
       img.src=asset('map.webp').href
@@ -237,6 +358,12 @@ export function atlas(meta:MapMeta,refresh:()=>void){
     margins(c,{x,z,k,w,h},data.bounds)
   }
   function release(){
+    if(touch){
+      pending?.abort()
+      pending=undefined
+      requested=false
+      data=null
+    }
     buffer.width=0
     cache=null
   }

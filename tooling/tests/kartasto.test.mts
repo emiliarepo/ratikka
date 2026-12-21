@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
-import {assertAtlas,coverage} from '../web/kartta/atlas.js'
+import {cityResponse} from '../web/core/files.js'
+import {gunzipSync,gzipSync} from 'node:zlib'
+import {assertAtlas,coverage,streamAtlas} from '../web/kartta/atlas.js'
 import {networkFrom,checkRoutes} from '../web/kartta/data.js'
 import {catalogue,rideOptions,search,vehicles} from '../web/finder/model.js'
 import {routesFrom} from '../web/core/route.js'
@@ -53,6 +54,67 @@ test('atlas rejects malformed drawing inputs before touching canvas',()=>{
     {layers:{}},{layers:{...atlas.layers,street:[[1,[],null]]}},
     {platforms:[{width:3,points:shape}]},{platforms:[{width:3,points:Array(2)}]}]){
     assert.throws(()=>assertAtlas({...atlas,...patch}),/Invalid|Missing/)
+  }
+})
+
+test('touch atlas streams plain and gzipped ways across UTF-8 and JSON boundaries',async t=>{
+  const label='Hämeentie "A", ] } \\ ['
+  const street=Array.from({length:4000},(_,i)=>[i,shape,label])
+  const raw={...atlas,layers:{...atlas.layers,street,green:[['hsy:123',shape,null]]}}
+  const json=Buffer.from(JSON.stringify(raw,null,1))
+  let bytes=json
+  t.mock.method(globalThis,'fetch',async()=>new Response(new ReadableStream({
+    start(controller){
+      for(let i=0;i<bytes.length;i+=113)controller.enqueue(bytes.subarray(i,i+113))
+      controller.close()
+    }
+  })))
+  for(bytes of [json,gzipSync(json)]){
+    const response=await cityResponse(new URL('https://example.invalid/kartta.rc'))
+    assert.ok(response.body)
+    const layers:Record<string,unknown[]>={}
+    let batches=0
+    const meta=await streamAtlas(response.body,(key,ways)=>{
+      if(key==='street')batches++
+      const layer=layers[key]??=[]
+      layer.push(...ways)
+    })
+    assert.ok(batches>1)
+    assert.deepEqual({...meta,layers},raw)
+    assert.deepEqual(meta.layers.street,[])
+  }
+})
+
+test('touch atlas delivers validated geometry before the response finishes',async()=>{
+  const way=[1,shape,'Mannerheimintie']
+  const prefix=JSON.stringify(Array(3000).fill(way)).slice(1,-1)
+  let delivered=0
+  const body=new ReadableStream<Uint8Array>({
+    start(controller){
+      controller.enqueue(new TextEncoder().encode('{"layers":{"street":['+prefix+','))
+    },
+    pull(controller){
+      assert.ok(delivered>0&&delivered<3000)
+      controller.enqueue(new TextEncoder().encode('[1,[],null]]}}'))
+      controller.close()
+    }
+  },{highWaterMark:0})
+  await assert.rejects(streamAtlas(body,(_,ways)=>{delivered+=ways.length}),/Invalid way/)
+})
+
+test('touch atlas rejects corrupt ways, incomplete metadata and trailing data',async()=>{
+  const text=JSON.stringify(atlas)
+  for(const broken of [
+    text.slice(0,-1),text+'{}',text.replace('"green":[]','"green":[[1,[],null]]'),
+    text.replace('"street":[]','"street":[["hsy:1",[[0,0],[1,1]],null]]'),
+    text.replace('"main":[]','"main":[[1,[[0,0],[1,1]],null],]'),
+    text.replace('"lane":[]','"lane":[],"lane":[]'),text.replace('"rail":[]','"constructor":[]'),
+    text.replace('"version":1','"version":2'),text.replace('"png":"xyz"','"png":null'),
+    text.replace('"water":[]','"water":["'+'x'.repeat(1100000))
+  ]){
+    const body=new Blob([broken]).stream()
+    await assert.rejects(streamAtlas(body,()=>{}))
+    assert.equal(body.locked,false)
   }
 })
 

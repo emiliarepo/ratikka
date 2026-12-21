@@ -59,6 +59,8 @@ For the next full review, log each affected tile, building ID and camera positio
 
 ## Visual and platform work
 
+- **iPhone crash opening the map.** The owner now reaches the animated 3D menu and reports a crash when opening the map. The local touch client streams the atlas and frees it on hide. Recheck on physical Safari from a cold launch. Open Ride along, zoom to street level, pan, close and reopen, then start Line 12. Record the device, iOS version, build, any reload or WebGL loss and the WebKit termination report if available. The [local measurements](progress.md#2026-12-21) exclude native paths, decoded images and GPU memory.
+
 - **Regional iPhone startup after 36%.** The crash persisted after #511. This marker precedes mobile WebGL context creation. Recheck on iOS, including the first rendered frame. Chromium touch emulation does not establish a safe WebKit memory peak.
 
   **Prior report at 28%.** The owner reports a crash before the next progress update and slower Mac loading. The packaged desktop reproduction at `d35e85c3` went from 26% to 45% during station and city construction. Check the new 29%, 36% and 40% milestones in a fresh phone launch, then enter a station, return to the menu and reload. Record the last milestone and any WebKit termination report. Chromium touch emulation does not reproduce iOS memory limits.
