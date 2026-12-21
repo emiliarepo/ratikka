@@ -6,7 +6,7 @@ import {batch} from '../laiturikatos/frame.js'
 import {glazing,signage} from './glass.js'
 
 const iron=0x46525b, bronze=0x524847,metal=0xa7b0ae,dark=0x343e45,
- limestone=0xcfccbb,sky=0x96aead,sill=0x758080,teal=0x608189,cedar=0xb08a65
+ limestone=0xcfccbb,sill=0x758080,cedar=0xb08a65
 
 export const height=33.5
 export const wings=[[-166.4,-150.35],[-137.54,-120.13],[-103.89,-83.07]]

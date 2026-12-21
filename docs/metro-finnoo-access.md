@@ -141,8 +141,8 @@ and the [walk around the bank](https://www.youtube.com/watch?v=hoLtugTkaks&t=840
 with the [reverse approach](https://www.youtube.com/watch?v=hoLtugTkaks&t=900s).
 The storyboard frames show a dark floor guide, grey lining and overhead strip
 lighting. The fitted 2 × 3.3 m cars open on opposite sides at C and V.
-The rear gallery wraps round the first shaft at V. Its exact curve, the side
-of the turn, car dimensions and plate positions are estimates. There is no
+The bank is one arc at V and C. See [the rebuilt halls](#rebuilt-halls-and-street-fronts-21-december-2026).
+Car dimensions and plate positions are estimates. There is no
 public stair or direct C–M car.
 Follow “Vaihda hissiä / Byt hiss” to the common pair, turning left at M
 signage. Return through V towards Finnoonsilta / Finnobron.
@@ -151,10 +151,9 @@ After building, run `node --test tests/metro-finnoo-*.test.mjs`. Check the
 three street crossings, call from C while the cabin is at V, call from V
 while the common cabin is at M, walk through the west screen and return.
 Repeat for all four cars at 15 and 60 Hz. For WebGL use the camera above
-with absolute heights in `plan.world`. Look from (62, 3.67, 96.5) towards
-(65, 4, 108) for the fanned doors and from (55, −27.67, 111) towards
-(64, −27.6, 111) for the rear gallery. Reverse from (74, −27.67, 113)
-towards (62, −27.67, 110). Compare the turn from (22.7, −27.67, 11) towards
+with absolute heights. In `finnoonsilta.silta.world` look from (13.8, 3.67, 3)
+towards (17, 5.3, 10) for the arc of doors. In `plan.world` look from
+(80, −29.4, 113.6) towards (66, −29.9, 115) for the rear gallery. Compare the turn from (22.7, −27.67, 11) towards
 (22, −27, 2). The isolated shell simplifies the reflective glass, fixtures
 and ceiling. Train boarding, both tunnel mouths and street continuity
 remain outside this check.
@@ -171,17 +170,42 @@ The guides fan out to all four calls in the model. The exact branches,
 inner door line and rail layout remain estimates. Both door sets stand open.
 
 The local slab measures 12 × 6 m in the model. The estimated 2 m recess
-and 2.2 m inner vestibule share a 3.4 m walking opening. The street contact
-ends 25 cm inside the slab perimeter. Neither the paving bands nor the
-terrain sample establish a connection to stop 11.
+and 2.2 m inner vestibule share a 3.4 m walking opening. The slab runs out
+level with the banked street on three sides.
 
 Run `node --test tests/metro-finnoo-west.test.mjs` after compilation.
 At 15 and 60 Hz walk from both sides of the slab through C and back.
 Check the rails, screens and outer limits reject steps. The CPU rays
 sample the opening at ankle, eye and overhead heights and continue from
 the junction to each lift. For a future client check, face the portal
-from (63.42, 3.67, 86.9) and look back from (62.01, 3.67, 98.79).
-The revised approach still needs a WebGL review and a reverse photo.
+from (0, 3.67, −5) and look back from (0, 3.67, 7) in the façade frame.
+
+## Rebuilt halls and street fronts, 21 December 2026
+
+[Finnish Architectural Review 1/2023](https://www.ark.fi/en/2023/01/finnoo-metro-station/) prints PES-Architects' floor plan, section and site plan with photographs by Kari Palsila. They replace several estimates above.
+
+| Part | Evidence and model choice |
+| --- | --- |
+| C lift bank | The plan draws one circular bank with concentric walls. [lift-fan.ts](../src/metro/finnoo/lift-fan.ts) puts four cars on a radius of 8.6 m, 27° apart, about a centre fitted to OSM nodes 10132487407–10 and the shell. Passengers board from the concave side at C and leave on the outer side at V. The radius carries an uncertainty of about 0.3 m. |
+| C hall | The hall follows the façade line of footprint 988405304, about 35° off the platform axis. The pale ceiling, column, clock and dark lift glass follow photograph 065. |
+| V | The corridor meets the round lobby through the glass gate. The gallery wall is concentric with the bank. |
+| Rock | Photograph 077 and [Länsimetro's V view](https://www.flickr.com/photos/lansimetro/52516055141/) show sprayed concrete hanging in long vertical folds, lit from the soffit and from the dark paving. [rock.ts](../src/metro/finnoo/rock.ts) models the folds and bakes that light. The individual folds are invented. |
+| Floor guides | V has a dark band 1 m wide with a pale line on its left. Halls A and B have one narrow pale line. Every line keeps its width and turns on a joined curve. |
+| Street fronts | Photographs 036 and 048 show dark glass with white reeds at random angles. The skins follow footprints 737312588 and 988405304. Heights of 8 m at C, and 4.7 and 7.6 m above floor A, are estimates from the section. |
+
+### Ground at the doors
+
+The packed ground predates the raised plaza. It lies near +2.0 m at B, where [7480/002A](https://admin.espoo.fi/sites/default/files/2024-02/7480_002A%20Meritie.pdf) gives +3.4. [ground.ts](../src/metro/finnoo/ground.ts) banks the resident tiles up to the paving at 1 in 4 at B and 1 in 12 at C as they load. Trees and lamps move with it. Ground below +0.5 m stays, so the river keeps its bed. Remove this step when the city bake carries the surveyed plaza.
+
+Deck A stands at +9.7 m and ends at a rail. The bake has no raised Meritie to join. Reach A by the outside stair from the plaza.
+
+With a packed city, run the passenger journeys through all three doors:
+
+```sh
+METRO_LOCAL=/path/to/.local METRO_WEST_FILE=$CITY/matinkyla.json \
+METRO_KIVENLAHTI_FILE=$CITY/kivenlahti.json KIVENLAHTI_CITY=$CITY \
+node --test --test-name-pattern="M1 passenger" tests/metro-finnoo-west.test.mjs
+```
 
 ## Kivenlahti loopback ride
 
@@ -203,7 +227,7 @@ rock rolling over toward the black soffit, recessed uplights in dark
 paving and transverse lights over the concrete side. The curved profile,
 aggregate texture and fixture spacing are estimates.
 
-From west-local (22.7, 11.5) on V look toward (62, 95.5) at eye height.
+From west-local (22.12, 11.5) on V look toward (66, 94.1) at eye height.
 Reverse the view at the lift bank. Check that the joints of the pale floor
 stop at the guide and the wall meets the ceiling without blocking travel.
 Run the Finnoo west tests for clearance and the round trip at both rates.
@@ -218,7 +242,7 @@ recess and back at both simulation rates.
 
 I checked the 1 October HSL station map, 15 operator photos and the
 owner’s view toward C against the client. The glazed opening on V sits
-at (62, 95.5) on the stripe. Stand at (56, 82) facing the opening to
+at (66, 94.1) on the stripe. Stand at (60, 82) facing the opening to
 check the lettering and both jambs. The dark rock bay adds space on the
 right and leaves the door centred on the pale corridor.
 
@@ -267,19 +291,16 @@ vehicle-mark.json during these runs.
 [HSL’s map index](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat)
 still linked the 1 October diagram. The 24 operator views above show the
 separate A and B approaches, lift change at V, common escalators and both
-island edges. They do not establish finished street grades. The two
-sloping paths are local game connections to older terrain. Their exact
-alignments, rails and lengths are estimates.
+island edges. They do not establish finished street grades. The
+[banked ground](#ground-at-the-doors) replaced two sloping ramps on
+21 December 2026.
 
-* From B, follow the lower plaza to Meritie-local (−6, −8). The 34.5 m
-  path ends at (−40.5, −8) by the packed gravel path. From A take the
-  exterior stair down to that plaza. For a step-free trip between the
-  upper deck and native ground, use the local lift inside and exit at B.
-  The raised deck has no direct connection to a packed upper street.
-* From C, walk straight across the 6 m apron and down the 11 m path to
-  the concrete paving. Both connections require clear samples across
-  their width and a slope of at most 5%. An obstruction closes the
-  station. Check both rails from the deck and from native ground.
+* From B, walk off the plaza to the gravel paths or to Meritie. From A
+  take the exterior stair down to that plaza. For a step-free trip
+  between the upper deck and native ground, use the local lift inside
+  and exit at B.
+* From C, walk off the apron on any open side. An obstruction on either
+  approach closes the station.
 * Check the C lobby from five metres outside the door. Look down the
   long escalators from long-local (69, −1.8) with pitch −0.44.
   The terrain and sea must stay outside the lobby, shafts and stairs.

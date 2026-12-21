@@ -39,9 +39,9 @@ def test_setup_uses_local_interpreter_and_forwards_options(monkeypatch, tmp_path
     monkeypatch.setattr(setup, 'install', lambda: py)
     calls = []
     monkeypatch.setattr(setup.subprocess, 'run', lambda command, **kw: calls.append((command,kw)))
-    monkeypatch.setattr(setup.sys, 'argv', ['setup.py','--week','2026-12-14','--mac'])
+    monkeypatch.setattr(setup.sys, 'argv', ['setup.py','--week','2026-12-14'])
     setup.main()
-    assert calls == [([py, '-B', 'scripts/build.py', '--fetch','--week','2026-12-14','--mac'],
+    assert calls == [([py, '-B', 'scripts/build.py', '--fetch','--week','2026-12-14'],
                       dict(cwd=setup.ROOT, check=True))]
 
 

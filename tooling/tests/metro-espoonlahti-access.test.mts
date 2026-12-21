@@ -4,7 +4,7 @@ import {Group,Raycaster,Vector3} from 'three'
 import {crossedStreetPortal} from '../web/metro/access/street-portal.js'
 import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
 import {espoonlahtiAccess,espoonlahtiRoom} from '../web/metro/espoonlahti/access.js'
-import {cars,centre,foot,hall,head,platform,solmutori,square,transfer,type StreetFit} from '../web/metro/espoonlahti/plan.js'
+import {cars,centre,cutOutline,foot,hall,head,platform,solmutori,square,transfer,type StreetFit} from '../web/metro/espoonlahti/plan.js'
 import {alaHall} from '../web/metro/stations/ala.js'
 import {signs} from '../web/metro/stations/finishes.js'
 import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
@@ -173,7 +173,7 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
   for(const offset of west?[0,1.8]:[-.9]){
     for(const up of [true,false]){
       const v=up?offset:west?-1.8:.9
-      if(up)walk(65,west?-17:6)
+      if(up)walk(65,west?-19:6)
       walk(...lane(up?-bank.run-1:1,v))
       walk(...lane(up?-bank.run+.01:-.01,v))
       for(let i=0;i<hz*40;i++){
@@ -187,10 +187,29 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
         walk(west?80:92,west?-43:6)
         doorWalk(true)
         walk(west?80:92,west?-43:6)
-      }else walk(65,west?-17:6)
+      }else walk(65,west?-19:6)
     }
   }
   for(const release of releases)release()
+  room.dispose()
+})
+
+test('the Lippulaiva halls stay inside the mapped building',()=>{
+  // OSM 972283013. The south-west wall and both sides of the arm that carries C.
+  const room=espoonlahtiAccess(station,'light'),{west,east}=room
+  const [,,upper]=west.layout.floors,{high,bank,lane}=west.layout
+  const half=bank.lanes*.9
+  const arm=[...upper.plan,...[-half,half].flatMap(v=>[lane(0,v),lane(-bank.run,v)])].map(([u,w])=>high.local(u,w))
+  for(const [d,v] of arm){
+    assert.ok(v<5,JSON.stringify([d,v]))
+    if(d>-14.2)assert.ok(v>-6,JSON.stringify([d,v]))
+  }
+  for(const [,w] of east.layout.floors[1].plan)assert.ok(w>-7.5)
+  for(const [,w] of east.layout.passage)assert.ok(w>5.2)
+  // Shop windows widen the ground cut. Openings keep their line.
+  const cut=cutOutline({plan:[[0,0],[10,0],[10,4],[0,4]],open:[1]},.34)
+  for(const [i,point] of [[0,[-.34,-.34]],[1,[10,-.34]],[2,[10,4.34]],[3,[-.34,4.34]]] as const)
+    for(const k of [0,1] as const)assert.ok(Math.abs(cut[i][k]-point[k])<1e-9)
   room.dispose()
 })
 
@@ -226,14 +245,14 @@ for(const hz of [15,60])test('Lippulaiva · east hall to C and back at '+hz+' Hz
     }
   }
   const frame=stationFrame(station)
-  const mid=frame.world([frame.length/2,hall-platform,10.5])
-  const route=[east.world(56,hall,3),east.world(56,hall,-10.5),mid,
-    west.world(59.75,hall,-10.5),west.world(68,hall,-25)]
+  const mid=frame.world([frame.length/2,hall-platform,-10.5])
+  const route=[east.world(56,hall,3),east.world(55,hall,10.5),mid,
+    west.world(54.5,hall,10.5),west.world(56,hall,3),west.world(56,hall,-4),west.world(68,hall,-25)]
   for(const point of route)walk(point)
   walk(west.world(68,hall,-27))
   assert.equal(contact.interaction!(at()),undefined)
   for(const point of route.reverse())walk(point)
-  for(const offset of [7.9,13.1]){
+  for(const offset of [-7.9,-13.1]){
     const [x,,z]=frame.world([frame.length/2,0,offset])
     assert.equal(contact.floor(mid,x,z),undefined)
   }

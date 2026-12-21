@@ -14,8 +14,6 @@ import {nativeUnderpass,gradePrototype,fitted,doorway,sl,transom,corridorLimits}
 import {nativeALobby,lobbyLocal,lobbyWorld,lobbyAxis,plan} from './native-lobby.js'
 import {kulosaariA as A} from './source-plan.js'
 
-export const kulosaariNativeA=A.entrance
-export const kulosaariStation=A.station
 export const kuloTiles={
   'tiles/17_-11.rc':'b6b27ceb55ff9d2b7ea9646141d44cf1ce2b11fd4674b897425c46dd44252784',
   'tiles/17_-12.rc':'05082c072f497e33ace2c72f7edefd5a02da23a7a38004d7de5ec4bad86ebfd7',

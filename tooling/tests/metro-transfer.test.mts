@@ -35,7 +35,7 @@ async function retryOnBoard(t:TestContext,journey:MetroJourney,ride:MetroSave){
     ground:{keys:new Set([key])},quality:0,reader:new TileReader(),generation:0,
     landmarks:[],failed:new Set(),active,pending:new Map(),loaded:new Map(),
     terminus:{prepare(){}},university:{prepare(){}},terrain:{cull(){}},
-    horizon:{update(){},pump(){},flush(){}},
+    horizon:{ready:async()=>{},update(){},pump(){},flush(){}},
     make(tile:Tile,level:number){active.set(tile.key,{tile,level})},
   })
   const stage={routes:game.routes,sound:{context(){}},prepareEmergence:view.prepare.bind(view)}

@@ -42,7 +42,7 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
 function pageAction(a:string):a is Page {
   return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
-const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions'] as const
+const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
   if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
@@ -62,7 +62,7 @@ const message=(error:unknown)=>error instanceof Error?error.message:String(error
 const coarse=matchMedia('(pointer:coarse)').matches
 const defaults:Settings={
   calls:true,voices:true,captions:true,speech:.88,
-  quality:coarse?0:1,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
+  quality:coarse?0:1,ultra:false,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
   touch:coarse,fps:false,season:'summer',weather:'clouds',appearance:'system'
 }
@@ -398,6 +398,8 @@ export class Player{
     if(this.metro&&practice)this.save()
   }
   setting(name:string,value:unknown){
+    // Ultra draws High's city and spends more on light, shadows and reflections.
+    if(name==='quality'){settings.ultra=value===3;if(settings.ultra)value=2}
     if(!preference(settings,name,value))return
     putItem('preferences',settings)
     if(name==='appearance')theme.set(settings.appearance)

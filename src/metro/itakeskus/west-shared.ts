@@ -4,7 +4,7 @@ import type {AccessRoute} from '../east-access/geometry.js'
 import {fitsEastLeg} from '../east-access/walk.js'
 import type {Point} from '../stations/frame.js'
 import {activeItisMount,fitsItisWestLeg,itisAExitGate,type MountedItis} from './a-dispatch.js'
-import {doors,ITAKESKUS,itisLocal,streetY} from './layout.js'
+import {ITAKESKUS,itisLocal,streetY} from './layout.js'
 
 type Fit=(route:AccessRoute,at:Point,leg:0|1)=>boolean
 type StepGround=Pick<Ground,'surface'|'tiles'|'eastAccess'>
