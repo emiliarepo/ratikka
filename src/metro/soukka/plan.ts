@@ -27,9 +27,10 @@ export function soukkaPlan(station:Station){
   const M=station.platform[0][1],V=M+5.8,A=31.72,B=28.19,C=25.59
   const run=Math.hypot(27.9,70.7)
   const long=axis([-15403.4,V,3084.3],-27.9/run,-70.7/run)
-  // The glazed bays end at the hall returns. The wider bronze skin follows the packed wall.
+  // The glazed bays end at the hall returns. Glass deeper inside the shell is opaque.
+  // The wider bronze skin follows the packed wall.
   const fronts={
-    A:{left:-7.9,right:5.4,glassLeft:-5,glassRight:3.4,canopy:1.55,top:5.07,header:4.11},
+    A:{left:-7.9,right:5.4,glassLeft:-5,glassRight:3.4,canopy:0,top:5.07,header:4.11},
     B:{left:-8,right:8,glassLeft:-1.35,glassRight:1.7,canopy:0,top:3.84,header:3.04},
     C:{left:-8.1,right:4.1,glassLeft:-6.05,glassRight:2.85,canopy:2.35,top:7,header:4.11},
   }
@@ -72,19 +73,19 @@ export function soukkaPlan(station:Station){
     {axis:west,start:1,run:11.5,low:M,rise:V-M,centre:-2},
     {axis:long,start:0,run,low:V,rise:C-V,centre:0},
   ]
-  const floors:{axis:typeof west;floor:HallFloor;glass?:number[]}[]=[]
-  function deck(axis:typeof west,y:number,plan:Pair[],open:number[],glass?:number[]){
-    floors.push({axis,floor:{y,plan,open},glass})
+  const floors:{axis:typeof west;floor:HallFloor;glass?:number[];mirror?:number}[]=[]
+  function deck(axis:typeof west,y:number,plan:Pair[],open:number[],glass?:number[],mirror?:number){
+    floors.push({axis,floor:{y,plan,open},glass,mirror})
   }
   // The short bank and lift lobby share a flush edge with the island.
   deck(west,M,[[0,-4.7],[1,-4.7],[1,.7],[10.3,.7],[10.3,5.1],[0,5.1]],[1,3,5])
   deck(west,V,[[12.5,-4.7],[23,-4.7],[23,4],toe(-2.7),toe(7.1),[12.5,12],[12.5,5.1]],[3,6])
-  deck(long,C,[[run,-2.7],[run+12,-2.7],[run+12,15],c.left,c.right,[run+3,15],[run+3,7.1],[run,7.1]],[3,7],[1,2,4])
+  deck(long,C,[[run,-2.7],[run+12,-2.7],[run+12,15],c.left,c.right,[run+3,15],[run+3,7.1],[run,7.1]],[3,7],[2,4],1)
   // Ways 1119207184 through 1119207187 approach the south face on M. On A, 1109614272 and 1119207188 meet west of the bank.
   deck(east,M,[[0,5],[17,5],[17,1.1],[8.2,1.1],[8.2,-3],[0,-3]],[2,5])
   deck(east,A,[[-1,-9.6],[2,-9.6],[6.4,-9.6],[10,-9.6],[10,-8.6],[10,-6.2],
     [17,-6.2],[17,-1.1],[8.2,-1.1],[8.2,1.1],[17,1.1],[17,3.8],
-    [5.9,3.8],[5.9,-1.1],[-1,-1.1],a.left,a.right],[1,4,7,9,15],[11,14,16])
+    [5.9,3.8],[5.9,-1.1],[-1,-1.1],a.left,a.right],[1,4,7,9,15],[14,16],11)
   deck(east,B,[[1,-9.6],[2,-9.6],[6.4,-9.6],[9,-9.6],[9,-5],[17,-3.8],[19.4,-3.8],
     b.left,b.right,[20,-1.1],[1,-1.1]],[1,5,7],[6,8])
   const stairs=[
@@ -121,6 +122,9 @@ async function openCanopy(tile:Tile){
   const opened=await cutStreetShell(tile,{tile:tile.key,owner,sourceFaces:10,
     sourceSha256:'48340ae678d06f8b4afbd51d9aed581985374710283e42ef4467990d95b059d4',
     boxes:[[[-15286,26,3117],[-15273,31.75,3139]]]})
+  // The upper storey fills the same triangle. The packed prism ends one floor short.
+  const roof=opened.buildings.find(b=>b.id===owner)
+  for(let i=1;roof?.renderTri&&i<roof.renderTri.length;i+=3)if(roof.renderTri[i]===3205)roof.renderTri[i]=3681
   const canopy={walls:tile.walls?.filter(([id])=>id===owner)}
   const source=tile.buildings.find(b=>b.id===owner)
   if(canopy.walls?.length!==1||JSON.stringify(canopy.walls[0][1])!==JSON.stringify(source?.rings[0]))
@@ -246,3 +250,6 @@ export function soukkaFit(plan:SoukkaPlan,tiles:readonly Tile[]){
       return tile
     }}
 }
+
+// Corners of the packed overhang bw1109614273 above the Soukantie doors.
+export const plazaRoof:readonly Pair[]=[[-15285.8,3138.23],[-15279.6,3117.95],[-15273.28,3133.01]]
