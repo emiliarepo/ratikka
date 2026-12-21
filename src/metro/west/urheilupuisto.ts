@@ -6,6 +6,7 @@ import {orientedLift} from '../access/lift-car.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import type {MappedStationWalk} from '../journey.js'
 import {eastHall,eastTerrainCut} from './urheilupuisto-c.js'
+import {slopeHeight,streetHall} from './urheilupuisto-street.js'
 import {registerHallDoors} from './registration.js'
 import {Batch,type Point,type Station} from '../stations/frame.js'
 
@@ -15,8 +16,8 @@ export const seaCut='if(vSurface.x > -9226.0 && vSurface.x < -9209.0 && vSurface
   'if(vSurface.x > -9075.2 && vSurface.x < -9073.3 && vSurface.z > -540.1 && vSurface.z < -536.48)discard;'
 const hall=3.74,deck=-20,top=-9225.58,bottom=-9187.58
 const exits=[
-  {x:-9205.993,z:-557.193,side:1,letter:'A',id:'n4104506147'},
-  {x:-9234.83,z:-558.37,side:-1,letter:'B',id:'n3995242872'},
+  {x:-9205.993,z:-557.193,side:1,letter:'B',id:'n4104506147'},
+  {x:-9234.83,z:-558.37,side:-1,letter:'A',id:'n3995242872'},
 ]
 const banks=[[-9218.514,-545.67],[-9218.528,-541.559]] as const
 const slope=(x:number)=>(x-top)/(bottom-top)
@@ -73,7 +74,7 @@ export function westHall(ground:Ground,quality:'light'|'high'){
       }
       if(Math.abs(y-hall)>=.18)return
       if(x> -9234.5&&x< -9206.32&&z> -560.18&&z< -555.48)return hall
-      if(x> -9236.9&&x< -9225.9&&z>=-555.48&&z< -535.47&&
+      if(x> -9236.1&&x< -9225.9&&z>=-555.48&&z< -535.47&&
         (z> -554.55||x> -9234.5))return hall
       if(x>=-9225.9&&x< -9219.71&&z> -547.1&&z< -539.77)return hall
       if(x>=-9225.9&&x<top&&z>=-539.77&&z< -535.47)return hall
@@ -118,16 +119,16 @@ export function westHall(ground:Ground,quality:'light'|'high'){
   function wall(a:number,b:number,z:number,y:number,h:number,c:number){
     box((a+b)/2,y,z,b-a,h,.12,c)
   }
+  const lobby=4.3
   // Opposed street doors and the perpendicular ticket hall.
   slab(-9234.83,-9205.993,-560.55,-555.1,hall,0xb7b6b5)
-  slab(-9237.45,-9225.55,-555.1,-547.5,hall,0xb7b6b5)
-  slab(-9237.45,-9219.71,-547.5,-539.5,hall,0xb7b6b5)
-  slab(-9237.45,top,-539.5,-534.8,hall,0xb7b6b5)
+  slab(-9238.2,-9225.55,-555.1,-547.5,hall,0xb7b6b5)
+  slab(-9238.2,-9219.71,-547.5,-539.5,hall,0xb7b6b5)
+  slab(-9238.2,top,-539.5,-534.8,hall,0xb7b6b5)
   slab(-9234.83,-9205.993,-560.55,-555.1,hall+4.4,ink)
   wall(-9234.83,-9205.993,-560.55,hall,4.4,metal)
   wall(-9225.55,-9205.993,-555.1,hall,4.4,blue)
-  wall(-9237.45,-9234.83,-555.1,hall,5.9,blue)
-  box(-9225.55,hall,-551.27,.12,5.9,7.66,blue)
+  box(-9225.55,hall,-551.27,.12,slopeHeight(-9225.55)-.25,7.66,blue)
   for(const {x,z,side,letter} of exits){
     for(let i=0;i<18;i++){
       const along=-560.43+i*.3
@@ -141,6 +142,16 @@ export function westHall(ground:Ground,quality:'light'|'high'){
     box(x,hall+2.94,z,.14,1.46,2.92,ink)
     signs.hanging([x-side*1.1,z],[side,0],hall,2.68,{letter},'platform',4.4)
   }
+  // Granite joints line up between the wing, the glazed hall and the deep passage.
+  function joints(a:number,b:number,l:number,r:number,y:number){
+    for(let x=Math.ceil(a/1.2)*1.2;x<b;x+=1.2)box(x,y+.001,(l+r)/2,.014,.002,r-l,0x8d8e90)
+    for(let z=Math.ceil(l/.6)*.6;z<r;z+=1.2)box((a+b)/2,y+.001,z,b-a,.002,.014,0x8d8e90)
+  }
+  joints(-9234.7,-9206.1,-560.5,-555.1,hall)
+  joints(-9237.9,-9225.7,-555.1,-535,hall)
+  joints(-9225.7,-9219.8,-547.4,-539.6,hall)
+  joints(-9217.2,bottom,-547.4,-539.4,deck)
+  joints(bottom,-9173.8,-547.2,-534.7,deck)
   // Pale ceiling panels on dark joints above the ticket hall.
   for(let i=0;i<29;i++)for(let j=0;j<6;j++){
     const a=-9234.8+i*.99,b=-560.5+j*.89,k=(i*3+j*5)%7*.035
@@ -154,42 +165,25 @@ export function westHall(ground:Ground,quality:'light'|'high'){
     box(x,hall+.48,-560.1,.36,.15,.04,blue)
   }
   signs.face([-9221.4,-560.43],[0,-1],hall+2.18,2.4,.37,'tickets')
-  signs.hanging([-9228.8,-557.86],[1,0],hall,3.54,['A','Jousenpuisto','Bågparken','↑'],['B','','','↑'],4.4)
+  signs.hanging([-9228.8,-557.86],[1,0],hall,3.54,['B','Jousenpuisto','Bågparken','↑'],['A','Koivu-Mankkaan tie','Björkmankansvägen','↑'],4.4)
   for(let i=0;i<14;i++){
     box(-9233.4+2*i,hall+4.26,-557.8,.12,.04,3.8,white)
     box(-9233.4+2*i,hall+.006,-558.1,1.95,.002,.07,0xd7d3bf)
   }
-  signs.hanging([-9231.9,-553.8],[0,1],hall,3.3,'platform',['A B','','','↑'],5.9)
-  wall(-9234.83,-9225.55,-555.1,hall+4.4,1.5,metal)
-  wall(-9225.55,-9216.4,-547.5,hall,5.9,blue)
-  box(-9216.4,hall,-543.5,.12,5.9,8,ink)
-  box(-9219.72,hall+4,-543.4,.11,1.9,8.2,ink)
-  wall(top,-9216.4,-539.5,hall,5.9,blue)
-  box(top,hall+4,-537.25,.1,1.9,4.5,blue)
+  signs.hanging([-9230.2,-555.5],[0,1],hall,3.3,'platform',['A B','','','↑'],4.4)
+  wall(-9225.55,-9216.4,-547.5,hall,lobby,blue)
+  box(-9216.4,hall,-543.5,.12,lobby,8,ink)
+  box(-9219.72,hall+4,-543.4,.11,lobby-4,8.2,ink)
+  wall(top,-9216.4,-539.5,hall,lobby,blue)
   for(let i=0;i<9;i++){
-    box(-9231.65,hall+5.83,-554+2.2*i,4.8,.05,.22,0xfffcdd)
     box(-9236.95,hall+.002,-554+2.2*i,.56,.006,2.14,metal)
   }
-  signs.hanging([-9229,-543.7],[1,0],hall,3.15,'liftPair','name',5.9)
-  // Patterned cantilever above the glazed west wall.
-  slab(-9239.8,-9216.35,-555.2,-534.7,hall+5.9,white)
-  wall(-9237.45,-9216.4,-534.8,hall,5.9,blue)
-  // Close the projecting fascia at the north and south ends.
-  for(const z of [-555.15,-534.85]){
-    art.quad([-9237.45,hall,z],[-9237.45,hall+5.9,z],[-9239.8,hall+5.9,z],[-9237.55,hall+.16,z],0x8db5b8)
-    for(let i=0;i<12;i++)
-      box(-9237.49-i*.096,hall+.33+i*.46,z,.06+i*.191,.12,.17,white)
-  }
-  for(let i=0;i<20;i++){
-    const z=-555.1+i
-    box(-9237.45,hall,z,.11,5.89,.062,ink)
-    glass.quad([-9237.45,hall,z],[-9237.45,hall,z+1],[-9237.45,hall+5.9,z+1],[-9237.45,hall+5.9,z],0x72adbc)
-    for(let j=0;j<12;j++){
-      const pane=(s:number,t:number):Point=>[-9237.45-.39*t,hall+t,z+s]
-      const h=j*.49
-      if((i*7+j*3)%11<5)art.quad(pane(.05,h),pane(.95,h),pane(.95,h+.44),pane(.05,h+.44),[0xa6c9c8,0x679499,0xd7e3de,0x88b4b8])
-    }
-  }
+  signs.hanging([-9225.2,-543.7],[1,0],hall,3.15,'liftPair','name',lobby)
+  // The tube rises above the lower lift lobby at the head of the escalators.
+  slab(-9225.6,-9216.35,-547.5,-539.5,hall+lobby,white)
+  const crown=slopeHeight(top)-.25
+  box(-9225.55,hall+lobby,-543.5,.12,crown-lobby,8,blue)
+  streetHall(art,glass,hall,exits)
   // Through lifts open east at platform level and west at street level.
   for(const [x,y] of [[-9219.72,hall],[-9217.31,deck]]){
     for(const [a,b] of [[-547.5,-546.71],[-544.63,-542.6],[-540.52,-539.3]])
@@ -219,9 +213,9 @@ export function westHall(ground:Ground,quality:'light'|'high'){
   for(let i=0;i<10;i++)box(-9215+i*4.4,deck+3.94,-543.6,.24,.05,4,white)
   const point=(x:number,h:number,d:number):Point=>[x,elevation(x)+h,axis(x)+d]
   for(const d of [-2.2,2.2]){
-    if(d>0)art.quad(point(top,0,d),point(bottom,0,d),point(bottom,4,d),point(top,4,d),blue)
+    if(d>0)art.quad(point(top,-1.6,d),point(bottom,-1.6,d),point(bottom,4,d),point(top,4,d),blue)
     else{
-      art.quad(point(top,0,d-.1),point(bottom,0,d-.1),point(bottom,4,d-.1),point(top,4,d-.1),0x545e68)
+      art.quad(point(top,-1.6,d-.1),point(bottom,-1.6,d-.1),point(bottom,4,d-.1),point(top,4,d-.1),0x545e68)
       for(let i=0;i<19;i++){
         const a=top+2*i,b=a+2
         glass.quad(point(a,0,d),point(b,0,d),point(b,4,d),point(a,4,d),0x92b7cc)
@@ -231,7 +225,14 @@ export function westHall(ground:Ground,quality:'light'|'high'){
     }
     art.quad(point(top,3.56,d),point(bottom,3.56,d),point(bottom,3.63,d),point(top,3.63,d),white)
   }
-  art.quad(point(top,4,-2.2),point(bottom,4,-2.2),point(bottom,4,2.2),point(top,4,2.2),0x524e9b)
+  // Funnel the tall street volume into the deeper passage below grade.
+  // The side walls run straight between landings, unlike the eased step line.
+  const cover=-9216.4,shoulder=hall-slope(cover)*rise+4-elevation(cover)
+  for(const [a,b] of [[[top,crown],[cover,shoulder]],[[cover,shoulder],[bottom,4]]]){
+    art.quad(point(a[0],a[1],-2.3),point(b[0],b[1],-2.3),point(b[0],b[1],2.2),point(a[0],a[1],2.2),0x524e9b,
+      a[0]===top?[1,.7,.7,1]:[.8,.8,.8,.8])
+    if(a[0]===top)for(const d of [-2.3,2.2])art.quad(point(a[0],3.9,d),point(b[0],b[1]-.1,d),point(b[0],b[1],d),point(a[0],a[1],d),blue,[.8,.7,.75,1])
+  }
   const stairs=lanes.map(d=>{
     const unit=createEscalator({run,rise,width:1.42,quality,lanes:1,singleDirection:d<=0?1:-1})
     unit.group.position.set(bottom,deck,axis(bottom)+d)

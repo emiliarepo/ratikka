@@ -25,7 +25,13 @@ The [February 2020 close view](https://www.lansimetro.fi/wp/wp-content/uploads/2
 
 For A and B compare Länsimetro's [cantilever](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/25719043038_fab638db33_o.jpg), [ticket hall](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/39560092472_277e1c59d3_o.jpg), [lower landing](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/25719043508_083d3ba9fb_o.jpg) and [train side](https://www.lansimetro.fi/wp/wp-content/uploads/2019/04/39560097872_498bcab98f_o.jpg) with HKP's [blue reveal and glazing](https://hkp.fi/wp-content/uploads/2015/03/190123_Jousenpuistonkatu_2_009.jpg), [reverse platform](https://hkp.fi/wp-content/uploads/2015/03/190123_Jousenpuistonkatu_2_003.jpg) and [column and bench](https://hkp.fi/wp-content/uploads/2015/03/190123_Jousenpuistonkatu_2_008.jpg). These show dark joints around irregular ceiling panels, a blue wall opposite glazing and open aisles beside the columns. The ticket machine placement is illustrative. Publication dates do not date the photography.
 
-HSL's street plan puts A west of B. The [packed records](../tooling/qa/metro-matinkyla-entrances.mts) pair A with the eastern door of the west hall and B with the western door. This pass retains those IDs and labels. Verify current door lettering against street photos before changing both datasets together.
+HSL's street plan puts A at Koivu-Mankkaan tie beside bus stops 1 and 2, and B at Jousenpuistonaukio. The client and the [packed records](../tooling/qa/metro-matinkyla-entrances.mts) follow that lettering. The published city carries no entrance records for this station, so no packed file changes.
+
+## Street hall
+
+[The street shell](../src/metro/west/urheilupuisto-street.ts) follows the packed footprint of way 396699873. A box around the escalators leans west over the glazed hall front and carries a planted roof down to stone terraces. A low ribbed block with the A and B doors stands north of it, with a dark plant room on its north-east corner. Compare Länsimetro's [front](https://www.flickr.com/photos/lansimetro/50592807146/), [south side](https://www.flickr.com/photos/lansimetro/50592080988/), [underside](https://www.flickr.com/photos/lansimetro/50592813256/) and [aerial](https://www.flickr.com/photos/lansimetro/50616268942/) with the [square in September 2023](https://commons.wikimedia.org/wiki/File:Jousenpuistonaukio_Urheilupuiston_metroasema_Espoo_260923.jpg), the [east door in March 2017](https://commons.wikimedia.org/wiki/File:Urheilupuisto_metro_station_entrance_(Mar_2017)_5.jpg), the [west side in January 2019](https://commons.wikimedia.org/wiki/File:Urheilupuisto_metro_station_entrance_(January_2019,_1).jpg) and the [glazed hall inside](https://commons.wikimedia.org/wiki/File:Entrance_hall_at_Urheilupuisto_metro_station.jpg).
+
+The section heights come from a single-view fit to the south photograph, scaled by the footprint. The lip sits about 6.6 m and the ridge about 14.4 m above the hall floor. Plate shapes, their colours and the terrace rises are estimates. The packed ground around the hall is classed as unpaved, where the photographs show paving up to the walls on every side.
 
 ## Integration and checks
 
@@ -37,7 +43,7 @@ After compilation run the focused CPU checks with the prepared city.
 MATINKYLA_CITY="$METRO_LOCAL/matin40" node --test tests/metro-urheilupuisto.test.mjs tests/metro-west-registration.test.mjs
 ```
 
-The terrain test skips without MATINKYLA_CITY. It hydrates only tiles -49_-3 and -48_-3 and checks wall sweeps without the wider paths layer. On matin40 the A and B crossing centres are +3.688 and +3.716 m against the +3.74 m hall. C paving is +3.63 m at 1.24 m east of the estimated door. A clear sample alone cannot establish the opening.
+The terrain test skips without MATINKYLA_CITY. It hydrates only tiles -49_-3 and -48_-3 and checks wall sweeps without the wider paths layer. On matin40 the B and A crossing centres are +3.688 and +3.716 m against the +3.74 m hall. C paving is +3.63 m at 1.24 m east of the estimated door. A clear sample alone cannot establish the opening.
 
 At 15 and 60 Hz the contact tests ride each lift both ways, ascend on both up lanes and descend on the down lane. The journey test uses the packed island corners and a synthetic M1 timetable. It alights, returns via C and the west end, then boards again. Ray tests check the side walls, lintel, backs of the cars and stair clearance. They apply the island's clipping planes on the CPU.
 
