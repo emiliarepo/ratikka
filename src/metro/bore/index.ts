@@ -46,7 +46,11 @@ function section(group:Group,track:Track,start:number,end:number,hall:boolean,hi
   const branch=track===junction?.approach||track===junction?.departure
   const fork=(s:number)=>branch||junction?.inJunction(track,s)
   const count=Math.ceil((end-start)/2)
-  const portalDistance=(s:number)=>Math.min(...track.halls.flatMap(h=>[Math.abs(h.entry.s-s),Math.abs(h.exit.s-s)]))
+  function portalDistance(s:number){
+    let distance=Infinity
+    for(const h of track.halls)distance=Math.min(distance,Math.abs(h.entry.s-s),Math.abs(h.exit.s-s))
+    return distance
+  }
   const fade=(s:number)=>branch?1:Math.min(1,s/65,(track.end-s)/65)**2
   function light(s:number,r:number){
     if(hall)return .75+.13*Math.cos(s*1.6)

@@ -147,3 +147,21 @@ for(const stock of ['M100','M200'] as const){
     }
   })
 }
+
+test('street cameras skip deep trains, retaining platform and daylight views',{skip:!geometryDir},t=>{
+  const {service}=geometry([]),j=new MetroJourney(service,[])
+  const fleet=metroFleet(j,new Group(),'light',2)
+  t.after(()=>fleet.dispose())
+  j.clock=43200
+  const route=service.routes[0],end=route.direction.bore![1]
+  function visible(underground:boolean,height:number){
+    const row=j.frames(0).find(f=>underground?f.s>310&&f.s<end-310:f.s>end)!
+    const {x,y,z}=route.pose(row.s)
+    fleet.updateCars(new Vector3(x,y+height,z))
+    return [...fleet.cars.values()].some(car=>car.frame.run===row.run)
+  }
+  assert.ok(visible(true,2))
+  assert.equal(visible(true,25),false)
+  assert.ok(visible(false,25))
+  assert.ok(visible(true,2))
+})
