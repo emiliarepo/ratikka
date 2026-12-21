@@ -48,6 +48,8 @@ SCENES = {
     'saloon-night': ride('saloon', '12-0', 245, 23, 'clear', 'autumn'),
     'wall-noon': fly([150, 1.7, -262], [190, 7, -262], 62, 13),
     'wall-low': fly([94, 1.7, -210], [130, 6, -200], 62, 18),
+    'lawn-noon': ride('cab', '12-1', 1400, 13),
+    'lawn-low': fly([4886, 1.3, -303.5], [4850, 13.4, -300], 60, 17, key='12-1', at=1400),
     'street-noon': fly(*STREET, 13),
     'street-gold': fly(*STREET, 19.6),
     'street-blue': fly(*STREET, 19.1, 'clear', 'autumn'),
