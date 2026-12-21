@@ -86,13 +86,13 @@ export function liftSurrounds(solid:Batch,labels:Batch,ceiling:Batch){
       }
       for(const s of [-1,1]){
         const a=.837*s,b=.998*s
-        solid.quad(p(a,y,d),p(b,y,d),p(b,y+2.31,d),p(a,y+2.31,d),metal,[.39,.89,.97,.51])
+        solid.quad(p(a,y,d),p(b,y,d),p(b,y+2.253,d),p(a,y+2.253,d),metal,[.39,.89,.97,.51])
         const v=depth*k
         solid.quad(p(s,y+2.722,v),p(s,y+2.722,v+.67*k),p(s,y+2.805,v+.67*k),p(s,y+2.805,v),ink)
       }
       const far=(depth+.67)*k,h=y+2.758
       solid.quad(p(-1.1,h,d),p(1.1,h,d),p(1.1,h,far),p(-1.1,h,far),ink)
-      solid.quad(p(-1,y+2.253,d),p(1,y+2.253,d),p(1,y+2.808,d),p(-1,y+2.808,d),ink)
+      solid.quad(p(-1,y+2.253,d),p(1,y+2.253,d),p(1,y+2.8,d),p(-1,y+2.8,d),ink)
     }
   }
 }

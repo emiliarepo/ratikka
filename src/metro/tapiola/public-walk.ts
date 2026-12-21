@@ -11,7 +11,7 @@ import {baySevenStairs,eastPassage,fareLines,hallObstacle,islandWall,publicLifts
 
 function car(spec:typeof publicLifts[number]){
   const {cx,cz,yaw}=spec,cos=Math.cos(yaw),sin=Math.sin(yaw)
-  const lift=createLiftCar({...spec,cx:0,cz:0,glazed:spec.levels[1]===publicProfile.platform}),c=lift.contact
+  const lift=createLiftCar({...spec,cx:0,cz:0,customHeader:true,glazed:spec.levels[1]===publicProfile.platform}),c=lift.contact
   lift.group.position.set(cx,0,cz)
   lift.group.rotation.y=yaw
   function local([x,y,z]:Point):Point{

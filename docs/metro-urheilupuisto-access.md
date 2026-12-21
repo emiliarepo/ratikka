@@ -42,3 +42,18 @@ The terrain test skips without MATINKYLA_CITY. It hydrates only tiles -49_-3 and
 At 15 and 60 Hz the contact tests ride each lift both ways, ascend on both up lanes and descend on the down lane. The journey test uses the packed island corners and a synthetic M1 timetable. It alights, returns via C and the west end, then boards again. Ray tests check the side walls, lintel, backs of the cars and stair clearance. They apply the island's clipping planes on the CPU.
 
 After the guarded bake, repeat [the A/B client walk](metro-west-access.md#walk-the-local-ab-link) and inspect C from the last column, both lift faces, the stair top and the cycle stands. Check both train directions and tunnel transitions. Browser rendering, full train clearance and the actual timetable remain open.
+
+## Westbound tunnel lining on regional V3
+
+On 21 December 2026 the [HSL index](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat) still linked the August 2025 map above and the [October 2026 Finnoo map](metro-finnoo-access.md). Compare the HKP platform and escalator photos above with the [Finnoo platform views](metro-finnoo-kaitaa.md). The maps establish which passages share the west end. The passage thickness and taper come from the game’s track clearance. The tunnel transitions still lack surveyed dimensions.
+
+From the M1 westbound cab, look left as the train leaves the island. With a noon departure selection, set the train centre 3 m past the Urheilupuisto stop (M300) or 5 m past Finnoo (M100). The blue A/B passage and white lift corridor used to show through the concrete. Both should stay behind it. Check the opposite track 97 m before each stop. The local Chromium replay covered both directions at 15 and 60 Hz. The C street opening remains unresolved.
+
+The clearance test casts rays to either side at 1.5 and 2.4 m above the rails every 25 cm outside the island, up to 105 m from the stop. Before the repair it detected exposed wall at 46.75–52.75 m past Urheilupuisto and 51.75–62 m past Finnoo. It also checks Niittykumpu, Matinkylä and Soukka. To repeat with a staged V3 package, set `CITY` to its absolute `city` directory and run after building the client.
+
+```sh
+fixture=$(mktemp -d)
+ln -s "$CITY/trunk" "$fixture/geometry20"
+METRO_LOCAL="$fixture" MATINKYLA_CITY="$CITY" METRO_WEST_FILE="$CITY/matinkyla.json" \
+  METRO_KIVENLAHTI_FILE="$CITY/kivenlahti.json" node --test tests/metro-west-clearance.test.mjs
+```

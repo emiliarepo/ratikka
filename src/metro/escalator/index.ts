@@ -208,7 +208,8 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
           reflection(.084,.153,0xacb0ac)
           reflection(.153,.258,0xf5f3e8)
           band(.91,.258,.91,.265,0x363636)
-          band(.91,.265,-.25,.265,0x424443)
+          // Neighbouring lanes meet at .265 m. The divider is double-sided.
+          if (side > 0 || idx === 0) band(.91,.265,-.25,.265,0x424443)
         } else panes.push(...A,...B,...C,...C,...D,...A)
         band(.89, .061, .922, .061, 0xffefd0, .83)
         band(.89, .061, .89, .112, 0xe9ffff)
@@ -257,7 +258,9 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
         const led = (h: number, w: number): Point => [end + sign * .001, y + .625 + h, z + w]
         if (sign === laneDirs[idx]) {
           for (const s of [-1, 1]) frame.quad(led(.065,0),led(.012,s*.052),led(-.014,s*.052),led(.036,0),0x51ffad)
-          frame.quad(led(-.058,-.011),led(-.058,.011),led(.044,.011),led(.044,-.011),0x51ffad)
+          // Follow the underside of each wing up to the centre of the arrow.
+          const shoulder = .036 - .05 * .011 / .052
+          for (const s of [-1, 1]) frame.quad(led(-.058,0),led(-.058,s*.011),led(shoulder,s*.011),led(.036,0),0x51ffad)
         } else frame.quad(led(-.015,-.05),led(-.015,.05),led(.015,.05),led(.015,-.05),0xff5843)
       }
     }

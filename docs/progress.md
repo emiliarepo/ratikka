@@ -1473,6 +1473,12 @@ The combined pass also defers Metro station artwork and departure displays. At 3
 
 The desktop software-canvas comparison matched all 626 texture samples. The separate touch comparison matched 624 samples in software but nine hashes differed under default acceleration. The final desktop build passed the regional room checks, both Line 12 directions and all 90 legacy checkpoints. Nine Vuosaari tests passed with the staged supplement. First-visit latency and the physical iPhone crash remain open.
 
+### Static depth checks and Metro clearances
+
+Compare transformed triangles directly across batches and instances. CI exercises panel and escalator geometry. Local regional V3 scans covered all 30 platform volumes and 240 fixed views. Tapiola lift signs now have one owner. Urheilupuisto and Finnoo passages clear the westbound tunnel. Rechecking those three stations flagged eight changed Urheilupuisto pairs on the reshaped floor and ceiling at wall joins. Review those contacts separately from visible cab clearance.
+
+After a build, run `PYTHONPATH=.:qa python3 -m qa.regional_depth "$V3" --web "$DIST" --out .local/before` and repeat against the updated package with `--out .local/after --baseline .local/before`. New pairs fail comparison even when total counts fall. Use identical station order. Use `--render` separately to inspect depth sensitivity. The scan omits transparent, depth-offset and skinned surfaces, Metro cars and moving treads. Hidden joins can trigger it. City layers, shadow motion and distant precision need separate checks.
+
 ### Winter lights on the regional city
 
 Local winter WebGL checks at 19:00 showed the Tapulikaupunki tree on mapped grass island 43365328 and three original light works on packed meadows. The owner photograph guided the tree silhouette and steady warm lighting. Dimensions are estimates. Stockmann stays unchanged. Line 12 starts passed both ways at 15 and 60 Hz. The regional test checks dusk, missing ground, distance and return. The encounter suite passed 21 tests and reproduced three baseline failures at Tide, H0833 and the legacy pose hash.

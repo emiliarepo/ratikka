@@ -155,6 +155,27 @@ test('expanded M1 cab clears both approaches and stays under cover',{skip:!file|
             break
           }
         }
+        // A passage can pierce the lining without reaching the cab. Check both
+        // walls from the rail centre, including the skew transition at the portal.
+        const s=stop.s+d
+        if(s<entry.s||s>exit.s){
+          const {x,y,z,tx,tz}=track.railPose(s)
+          ray.origin.set(x,y,z)
+          const access=[...scene.near(ray.origin,3)].filter(face=>face.source==='access')
+          const hit=new Vector3()
+          for(const side of [-1,1])for(const height of [1.5,2.4]){
+            ray.origin.set(x,y+height,z)
+            ray.direction.set(-tz*side,0,tx*side)
+            for(const {triangle:{a,b,c}} of access){
+              if(!ray.intersectTriangle(a,b,c,false,hit))continue
+              const range=hit.distanceTo(ray.origin)
+              if(range<=3&&!scene.intersects(ray,range,'bore')){
+                record('access through lining '+side+' at '+height,d)
+                break
+              }
+            }
+          }
+        }
         for(const side of [-1.5,0,1.5]){
           ray.origin.set(side,cabY,0).applyMatrix4(frame)
           ray.direction.set(0,1,0)

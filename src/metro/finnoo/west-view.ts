@@ -72,7 +72,9 @@ export function finishVestibule(group:Group,plan:Plan){
   for(const [a,b,y,z] of [[0,foot,low,-wall],[0,liftFace,low,wall],[foot,liftFace,low,divider],
     [head,20,high,-wall],[head,20,high,wall]]){
     const side=z===wall?-1:1
-    box((a+b)/2,y,z-side*.05,b-a,roof,.1,z===divider?0x393638:concrete)
+    // The north lining meets the back of the lift corridor at the lift face.
+    if(y===low&&z===wall)mesh.quad([a,y,z],[b,y,z],[b,y+roof,z],[a,y+roof,z],concrete)
+    else box((a+b)/2,y,z-side*.05,b-a,roof,.1,z===divider?0x393638:concrete)
     box((a+b)/2,y,z+side*.01,b-a,.13,.02,steel)
     for(let u=a+.55;u<b;u+=1.1){
       for(const h of [.48,1.58,2.68,3.78])box(u,y+h,z+side*.004,.033,.033,.008,0x706d6b)
