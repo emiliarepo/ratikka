@@ -149,6 +149,9 @@ def fetch_hsy_layer(layer, bounds, out_dir=ROOT / 'landcover', max_features=5000
         response.raise_for_status()
         raw = response.content
     collection = json.loads(raw)
+    # The service cuts a long answer without saying so.
+    if len(collection.get('features', ())) >= max_features:
+        raise ValueError(f'{short_layer} reached {max_features} features. Raise --max-features or split the bbox.')
     normalized = normalize_hsy_collection(collection, layer, bounds=bounds)
     normalized['metadata']['url'] = url
     normalized['metadata']['downloaded'] = datetime.now(timezone.utc).isoformat()
@@ -180,6 +183,9 @@ if __name__ == '__main__':
                         default=(25488000.0, 6669000.0, 25506000.0, 6681000.0))
     parser.add_argument('--out', type=Path, default=ROOT / 'landcover')
     parser.add_argument('--max-features', type=int, default=5000)
+    parser.add_argument('--layer', action='append', choices=[name.split(':')[-1] for name in HSY_LANDCOVER_LAYERS],
+                        help='fetch only this layer; repeat for more. Use a separate --out, since the manifest is rewritten')
     args = parser.parse_args()
-    bundle = fetch_hri_bundle(tuple(args.bbox), out_dir=args.out, max_features=args.max_features)
+    layers = [name for name in HSY_LANDCOVER_LAYERS if not args.layer or name.split(':')[-1] in args.layer]
+    bundle = fetch_hri_bundle(tuple(args.bbox), out_dir=args.out, layers=layers, max_features=args.max_features)
     print(f"Fetched {len(bundle['files'])} HSY land-cover layers into {args.out}")
