@@ -4,7 +4,7 @@ import type {RoofShape} from '../solid/pitched.js'
 
 // Building types for plain extrusions, chosen from the packed use, storeys and
 // footprint. The register grid supplies the usual period and cladding nearby.
-export type BuildingType='outbuilding'|'house'|'row'|'block'|'pavilion'
+export type BuildingType='outbuilding'|'house'|'row'|'block'|'pavilion'|'shop'|'hall'
 export interface Look {
   readonly type:BuildingType
   readonly kind:string
@@ -55,6 +55,10 @@ const blocks:Readonly<Record<Period,Palette>>={
 }
 // Bitumen felt on flat blocks and pavilions.
 const felt=[0x55595a,0x626564,0x4b4f51,0x6b6c69]
+// Coated sheet and concrete panels.
+const sheeting:Readonly<Record<'shop'|'hall',readonly number[]>>={
+  shop:[0xdedcd5,0xc9cbc9,0xb5a48e,0x8c9598,0xa9705a,0xe4dfd2,0x6f777a],
+  hall:[0xd3d5d2,0xb7bdbe,0x8f9aa0,0xc8bfa9,0x7f8c94,0xa87661,0xe0ded7,0x69757b]}
 const shed:Palette={timber:[0x7f6a58,0x7b5349,0xc0b495,0xa9a89f,0x75706a,0xd6d0bf],brick:[0x805b50],roof:[0x4c5051,0x5d605f,0x5e4841]}
 
 function hash(v:number){
@@ -90,7 +94,7 @@ const lowRoof:Readonly<Record<Period,readonly [share:number,slope:number]>>={
 const blockRoof:Readonly<Record<Period,readonly [share:number,slope:number]>>={
   0:[.9,26],1:[.8,24],2:[.7,20],3:[.13,8],4:[.24,11],5:[.4,14],6:[.13,9]}
 
-const extruded:ReadonlySet<string>=new Set(['small','timber','apartment','modern'])
+const extruded:ReadonlySet<string>=new Set(['small','timber','apartment','modern','works','campus','office'])
 
 // Slab blocks often close their short ends without windows.
 export const blankGable=(b:{type?:BuildingType;postwar?:boolean;seed:number},width:number,longest:number)=>
@@ -101,6 +105,14 @@ export function roofStands(type:BuildingType,b:Plain,cap:Frame,top:number,pitche
   const roll=chance(b.seed,12)
   if(pitched)return type==='house'&&roll<.8?
     [{u:(roll-.4)*.6*cap.length,v:35,length:roll<.4?95:65,width:65,low:top-90,high:top+75}]:[]
+  // Ventilation units stand in a loose row on the roofs of large halls.
+  if(type==='shop'||type==='hall'||type==='pavilion'){
+    if(cap.width<1000||cap.length<1400)return []
+    const units=Math.min(5,Math.max(1,Math.round(cap.length*cap.width/9e6)))
+    return Array.from({length:units},(_,i)=>({
+      u:((i+.3+.4*chance(b.seed,20+i))/units-.5)*cap.length*.9,v:(chance(b.seed,30+i)-.5)*cap.width*.5,
+      length:180+chance(b.seed,40+i)*300,width:170+chance(b.seed,50+i)*110,low:top,high:top+110+chance(b.seed,60+i)*110}))
+  }
   const floors=b.floors||3
   if(type!=='block'||floors<4||cap.square<.7||cap.width<800)return []
   const n=Math.min(4,Math.max(1,Math.round(cap.length/2400))),height=190+roll*80
@@ -112,12 +124,31 @@ export function roofStands(type:BuildingType,b:Plain,cap:Frame,top:number,pitche
 export function classify(b:Plain,cap:Outline):BuildingType|undefined{
   if(!extruded.has(b.kind))return
   const area=cap.area/1e4,floors=b.floors||0,slender=cap.length/cap.width
+  if(b.kind==='works')return area<120?'outbuilding':'hall'
+  if(b.kind==='campus')return floors>3?undefined:'pavilion'
+  // Mapped retail is packed as office. Taller buildings are real offices.
+  if(b.kind==='office')return floors>2?undefined:'shop'
   if(b.kind==='small'&&(area<60||!floors&&area<75))return 'outbuilding'
-  if(floors>2)return 'block'
-  if(b.kind==='modern'&&!floors&&area>500)return 'block'
+  if(floors>2||b.kind==='modern'&&!floors&&area>500)return 'block'
   if(area<330)return 'house'
-  if(slender>2.1&&cap.width<1700&&area<1100)return 'row'
-  if(b.kind==='small')return 'pavilion'
+  if(slender>2.1&&cap.width<1700&&area<2200)return 'row'
+  if(b.kind==='small'||b.kind==='timber')return 'pavilion'
+  // In the register most of these up to 1,100 m2 are stepped terraces. Larger
+  // ones are retail, public and industrial buildings, without a mapped use.
+  if(area<1100)return 'row'
+  const roll=chance(b.seed,15)
+  return roll<.35?'shop':roll<(area<3500?.8:.65)?'pavilion':'hall'
+}
+
+// Large sheds and shops have storeys near 5 m whatever the packed count says.
+export function hallStorey(height:number){
+  const levels=Math.max(1,Math.round(height/5))
+  return {levels,step:Math.max(2.64,Math.min(5.25,height/levels))}
+}
+// A shop turns one long side to its customers. The highest score wins.
+export function frontScore(seed:number,dx:number,dz:number){
+  const a=chance(seed,16)*Math.PI*2
+  return dx*Math.sin(a)-dz*Math.cos(a)
 }
 
 export function resolveLook(b:Plain,cap:Outline,x:number,z:number,economy=false):Look|undefined{
@@ -132,11 +163,13 @@ export function resolveLook(b:Plain,cap:Outline,x:number,z:number,economy=false)
   const masonry=type!=='outbuilding'&&(b.facade?b.facade==='brick':cladding?cladding==='brick':chance(seed,3)<prior.brick)
   // Sheds are small and numerous. Light and mobile leave their caps flat.
   const {shape,body}=(economy&&type==='outbuilding'?undefined:roofShape(type,b,seed,cap,period))??{}
-  const tint:Tint={wall:pick(masonry?palette.brick:palette.timber,chance(seed,4)),
-    roof:pick(shape||!tall&&type!=='pavilion'?palette.roof:felt,chance(seed,5)),fascia:chance(seed,6)<(period===6?.35:.72)?0xe4e1d8:0x4a4540}
+  const large=type==='shop'||type==='hall'
+  const tint:Tint={wall:pick(large?sheeting[type]:masonry?palette.brick:palette.timber,chance(seed,4)),
+    roof:pick(!large&&(shape||!tall&&type!=='pavilion')?palette.roof:felt,chance(seed,5)),fascia:chance(seed,6)<(period===6?.35:.72)?0xe4e1d8:0x4a4540}
   const facade=masonry?'brick':b.facade==='brick'?null:b.facade??null
   const common={type,facade,tint,shape,body}
   if(type==='outbuilding')return {...common,kind:'small',postwar:false,floors:b.floors??null}
+  if(large)return {...common,kind:'hall',facade:null,postwar:false,floors:null,bay:5}
   if(type==='pavilion')return {...common,kind:'campus',postwar:false,floors:b.floors??null}
   if(tall)return {...common,kind:period>4?'modern':'apartment',postwar:period>1&&period<5,floors:b.floors??null}
   const floors=b.floors||(b.kind==='small'||shape&&shape.rise>150?1:2)
@@ -144,21 +177,22 @@ export function resolveLook(b:Plain,cap:Outline,x:number,z:number,economy=false)
 }
 
 function roofShape(type:BuildingType,b:Plain,seed:number,cap:Outline,period:Period):{shape:RoofShape;body?:Frame}|undefined{
-  if(cap.parts||cap.square<.7||type==='pavilion')return
+  if(cap.parts||cap.square<.7||type==='shop')return
   // Party walls leave little of a unit to see, so a terrace keeps one ridge.
   const attached=cap.edges.some(e=>e.party),fill=cap.area/(cap.length*cap.width)
   const plan=fill<.84?wings(cap):undefined
   if(!plan&&fill<(attached?.62:.72))return
   const body=plan?.frame??cap,width=body.width/100
   if(width<2.2||width>(type==='block'?15.5:17))return
-  const [share,slope]=type==='outbuilding'?[.72,16]:(type==='block'?blockRoof:lowRoof)[period]
-  if(chance(seed,7)>=share)return
+  const [share,slope]=type==='outbuilding'?[.72,16]:type==='hall'?[.5,9]:(type==='block'?blockRoof:lowRoof)[period]
+  // Schools and day care centres are flat more often than homes of their time.
+  if(chance(seed,7)>=(type==='pavilion'?share*.6:share))return
   const angle=(slope+(chance(seed,8)-.5)*5)*Math.PI/180
   // Leave a full storey below the eaves.
   const floors=b.floors||0,space=type==='outbuilding'?1.15:type==='block'?2.4:floors===1?1.85:floors===2?2.25:2.7
   const rise=Math.min(Math.tan(angle)*width/2,space)*100
   if(rise<30)return
-  const hip=!plan&&type!=='outbuilding'&&cap.length-cap.width>200&&chance(seed,9)<(period<3?.22:.08)
+  const hip=!plan&&type!=='outbuilding'&&type!=='hall'&&cap.length-cap.width>200&&chance(seed,9)<(period<3?.22:.08)
   const overhang=type==='outbuilding'?25:type==='block'?40:period===6?40:55
   return {shape:{rise,hip,overhang,wings:plan?.wings},body:plan?.frame}
 }
