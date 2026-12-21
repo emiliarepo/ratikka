@@ -126,15 +126,13 @@ test('daylight opens only the western pair and seals each throat against the bor
       const skirts=field.geometry.index!.array.subarray(6*(grid-1)**2)
       const skirtVertices=new Set([...skirts].filter(index=>index>=grid*grid))
       assert.equal(skirtVertices.size,4*grid)
-      for(const mobile of [false,true]){
-        const streamed=terrain.create(tile,2,mobile,field.material)
-        assert.ok(streamed instanceof Mesh)
-        assert.equal(streamed.children.length,0)
-        assert.equal(streamed.material,field.material)
-        assert.deepEqual(streamed.geometry.getAttribute('position').array,field.geometry.getAttribute('position').array)
-        assert.deepEqual(streamed.geometry.index!.array,field.geometry.index!.array)
-        streamed.userData.dispose(true)
-      }
+      const streamed=terrain.create(tile,2,field.material)
+      assert.ok(streamed instanceof Mesh)
+      assert.equal(streamed.children.length,0)
+      assert.equal(streamed.material,field.material)
+      assert.deepEqual(streamed.geometry.getAttribute('position').array,field.geometry.getAttribute('position').array)
+      assert.deepEqual(streamed.geometry.index!.array,field.geometry.index!.array)
+      streamed.userData.dispose(true)
       field.userData.dispose()
     }
     const ray=new Raycaster(new Vector3(),new Vector3(p.tx,0,p.tz),0,8.5)

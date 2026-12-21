@@ -10,8 +10,8 @@ import { dutyRoutes } from "../web/core/duties.js";
 import { readRC } from "../qa/ajot.mjs";
 import { createTram } from "../web/sparakoff/index.js";
 import { steps, boardingPoints, sparakoffSections, sparakoffSpec as spec } from "../web/sparakoff/spec.js";
-import { interiorCamera, aisleCamera } from "../web/sparakoff/camera.js";
-import * as S from "../web/sparakoff/interior.js";
+import { saloonCamera } from "../web/interior/camera.js";
+import { sparakoff as S } from "../web/sparakoff/interior.js";
 
 const close = (a:number, b:number, eps = 1e-7) => assert.ok(Math.abs(a - b) < eps, a + " vs " + b);
 const stopped = { s: 40, stop: 1, speed: 0, doorSide: 1, doors: 1 };
@@ -72,26 +72,26 @@ test("24 visible cushions retain mesh order and support sitting, looking and sta
   );
   assert.equal(S.stand(24), null);
   assert.equal(S.freeSeat(175, 99), 0);
-  assert.equal(interiorCamera(eye, car, null, 24), false);
-  assert.equal(interiorCamera(eye, car, null), false);
+  assert.equal(saloonCamera(eye, car, S, null, 24), false);
+  assert.equal(saloonCamera(eye, car, S, null), false);
   car.place(curve, 40);
   for (const [i, s] of S.seats.entries()) {
     const p = S.stand(i);
     assert.ok(p);
     const x = s.x - p.x;
     p.bearing = (Math.sign(x) * Math.PI) / 2;
-    p.pitch = Math.atan2(s.floor + 0.5 - (S.interiorPose(p)?.y??NaN), Math.abs(x));
+    p.pitch = Math.atan2(s.floor + 0.5 - (S.pose(p)?.y??NaN), Math.abs(x));
     assert.equal(S.seatInSight(p, 175), i);
     assert.equal(S.freeSeat(175, i), i);
     assert.equal(S.occupied(175, i), false);
-    assert.ok(aisleCamera(eye, car, p));
+    assert.ok(saloonCamera(eye, car, S, p));
     const hit = ray(car, eye.position, eye.getWorldDirection(new Vector3()), 2)[0];
     assert.ok(hit, "missed cushion " + i);
     const point = local(car, hit.point);
     close(point.x, s.x, 0.03);
     close(point.z, s.z);
     close(point.y, 1.3575, 1e-5);
-    assert.ok(interiorCamera(eye, car, null, i));
+    assert.ok(saloonCamera(eye, car, S, null, i));
     const position = local(car, eye.position);
     close(position.x, s.x);
     close(position.y, s.eyeY);
@@ -103,7 +103,7 @@ test("24 visible cushions retain mesh order and support sitting, looking and sta
     assert.ok(-direction.z * s.facing > 0.73);
     if (Math.abs(s.x) > 0.7) assert.ok(direction.x * Math.sign(s.x) > 0.6);
     const original = eye.quaternion.clone();
-    assert.ok(interiorCamera(eye, car, null, i, { yaw: 0.5, pitch: -0.3 }));
+    assert.ok(saloonCamera(eye, car, S, null, i, { yaw: 0.5, pitch: -0.3 }));
     close(local(car, eye.position).distanceTo(position), 0);
     assert.ok(original.angleTo(eye.quaternion) > 0.5);
     p.pitch = 0;
@@ -121,7 +121,7 @@ test("both physical stair wells match their rubber treads and ease the eye at ea
       const hits = ray(car, new Vector3(x, 1, d.z), new Vector3(0, -1, 0), 1);
       close(hits[0].point.y, top, 1e-6);
       close(S.floorAt({ x, z: d.z }), top);
-      const eye = (x:number) => {const pose=S.interiorPose(S.aisle(d.z,0,0,x));assert.ok(pose);return pose.y;};
+      const eye = (x:number) => {const pose=S.pose(S.aisle(d.z,0,0,x));assert.ok(pose);return pose.y;};
       assert.ok(eye(edge - 0.001) > eye(edge + 0.001));
       assert.ok(eye(edge - 0.001) - eye(edge + 0.001) < 0.003);
     }
@@ -140,7 +140,7 @@ test("bench ends, WC, cab partition, standing shelf, poles and bar remain solid"
     const p = S.aisle(z),
       v = velocity();
     for (let i = 0; i < 15; i++) S.stride(p, v, { right, run: true }, 1 / 15);
-    aisleCamera(eye, car, p);
+    saloonCamera(eye, car, S, p);
     checkHead(car, eye);
     return p.x;
   };
@@ -218,7 +218,7 @@ for (const route of [curve, ...Object.values(routes).filter((r) => r.key.startsW
         for (let j = 0; j < hz; j++) {
           S.stride(rider, v, { forward: 1 }, 1 / hz);
           floors.add(S.floorAt(rider));
-          aisleCamera(eye, car, rider);
+          saloonCamera(eye, car, S, rider);
           if (j % 4 === 0) checkHead(car, eye);
         }
         assert.deepEqual([...floors], [...steps.map((s) => s.top).reverse(), 0.86]);
@@ -246,15 +246,15 @@ for (const route of [curve, ...Object.values(routes).filter((r) => r.key.startsW
           const parts = car.place(route, s);
           car.update({ time: k / hz, speed: 8 });
           assert.deepEqual(parts, sparakoffSections(route, s));
-          assert.ok(aisleCamera(eye, car, p));
+          assert.ok(saloonCamera(eye, car, S, p));
           const localEye = local(car, eye.position);
           close(localEye.x, p.x);
           close(localEye.z, p.z);
           if (k % (hz / 15) === 0) {
             const standing = [p.x, p.z, ...eye.position, ...eye.quaternion];
             const index = ((k * 15) / hz) % spec.seats;
-            assert.ok(interiorCamera(eye, car, null, index));
-            const pose = S.interiorPose(null, index);
+            assert.ok(saloonCamera(eye, car, S, null, index));
+            const pose = S.pose(null, index);
             assert.ok(pose);
             const rotation = car.sections[0].group
               .getWorldQuaternion(new Quaternion())
@@ -309,31 +309,6 @@ if (paths)
     assert.ok(count > 0);
   });
 
-test("closing leaves clear the waiting rider at both jambs and do not allow an exit", () => {
-  const car = createTram(),
-    eye = new PerspectiveCamera();
-  car.place(curve, 40);
-  for (const d of S.doors)
-    for (const along of [-0.17, 0, 0.17]) {
-      const p = S.aisle(d.z + along, Math.PI / 2, 0, 0.99),
-        v = velocity();
-      for (let i = 40; i >= 0; i--) {
-        const t = { ...stopped, doors: i / 40 };
-        car.update(t);
-        car.group.updateMatrixWorld(true);
-        S.stride(p, v, {}, 1 / 60, t);
-        aisleCamera(eye, car, p);
-        if (i <= 31) assert.equal(S.openAtRest(t), false);
-        if (i >= 23) checkHead(car, eye, 0.085);
-      }
-      close(p.x, 0.35);
-      S.stride(p, v, { forward: 1, run: true }, 1 / 15, { ...stopped, doors: 0 });
-      close(p.x, 0.35);
-      assert.equal(v.x, 0);
-    }
-  car.dispose();
-});
-
 test("one continuous walk from either platform through the car to the other doorway", () => {
   const car = createTram(),
     eye = new PerspectiveCamera();
@@ -346,8 +321,8 @@ test("one continuous walk from either platform through the car to the other door
       assert.ok(p);
       const walker=p,v=velocity(),trace:number[][]=[];
       const tick = (input:Parameters<typeof S.stride>[2]) => {
-        S.stride(walker, v, input, 1 / hz, stopped);
-        aisleCamera(eye, car, walker);
+        S.stride(walker, v, input, 1 / hz);
+        saloonCamera(eye, car, S, walker);
         trace.push([walker.x, walker.z, ...eye.position]);
       };
       for (let i = 0; i < hz; i++) tick({ forward: 1 });

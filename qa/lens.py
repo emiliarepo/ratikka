@@ -21,7 +21,7 @@ SETUP = """async touch=>{
   const ground={meta:{sea:0,bounds:[-900,-900,900,900]},tiles:new Map(),surface:()=>({y:0})}
   const lens=new Lens(camera,ground)
   const game={mode:'drive',pose:{x:0,y:0,z:0,tx:1,tz:0},paused:false}
-  const settings={touch,hints:true,fov:66,reduced:true,sensitivity:1}
+  const settings={touch,fov:66,reduced:true,sensitivity:1}
   const stage={lens,game,camera,sound:createSoundscape(),display:{domElement:document.querySelector('canvas')},
     city:{ground,async prepare(p){app.returned=p.toArray();throw Error('offline')}}}
   const app={stage,game,settings,playing:true,hidden:false,loading:false,

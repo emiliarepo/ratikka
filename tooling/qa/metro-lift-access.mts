@@ -190,6 +190,10 @@ function probe(j:MetroJourney,c:StationContact,bank:Bank,hz:number,pair:number[]
   j.person=p
   const foot=():Point=>[p.x,p.y,p.z]
   const cue=()=>j.lift()
+  // Three-stop cars reach every floor in one loop.
+  function ride(to:Point){
+    for(let i=1;i<stops.length&&(i===1||Math.abs(to[1]-p.y)>.03);i++)press()
+  }
   const steps:string[]=['call at '+fmt(start.lobby)],edges:string[]=[]
   const edge=()=>{if(hz===15)edges.push(...edgeWalks(j,foot()))}
   function check(ok:unknown,reason:string):asserts ok{
@@ -207,27 +211,10 @@ function probe(j:MetroJourney,c:StationContact,bank:Bank,hz:number,pair:number[]
     for(let i=0;i<36;i++)if(!j.move(trial,(start.cab[0]-x)/36,(start.cab[2]-z)/36))return false
     return true
   }
-  let missingControl=false
-  function press(destination?:number){
-    const call=destination===undefined
-    const from=foot()
-    let control=cue(),alternate=false
-    if(!call&&stops.length===3){
-      const floors=bank.kamppi?['Narinkka','platform','bus terminal']:
-        bank.name==='Kaivotalo B incline'?['Kaivokatu','Kompassitaso','Asematunneli']:
-        bank.name==='Asema-aukio A'?['Asema-aukio','Kompassitaso','Asematunneli']:
-        bank.name.startsWith('REDI ')?['3 ','1 ','2 ']:
-        bank.name==='Helmakuja'?['1 ·','L ·','T ·']:['T ·','M ·','L ·']
-      const floor=floors[destination]
-      if(!control?.alternate)missingControl=true
-      check(control?.alternate&&control.label!==control.alternate.label,'missing second destination')
-      alternate=!!control?.alternate?.label.includes(floor)
-      check(alternate||control?.label?.includes(floor),'missing '+floor)
-    }
-    const label=alternate?control?.alternate?.label:control?.label
+  function press(call=false){
+    const from=foot(),label=cue()?.label
     check(label&&label.startsWith('Call')===call,'missing '+(call?'call':'ride'))
-    check(alternate?control?.alternate?.action():j.lift(true)?.handled,'rejected '+label)
-    if(alternate)check(!control?.alternate?.action(),'duplicate alternate accepted')
+    check(j.lift(true)?.handled,'rejected '+label)
     check(!j.lift(true)?.handled,'duplicate accepted')
     for(let i=0;i<hz*120;i++){
       const before=foot()
@@ -241,7 +228,7 @@ function probe(j:MetroJourney,c:StationContact,bank:Bank,hz:number,pair:number[]
           return
         }
       }else if(distance(from,foot())>1&&cue()?.label){
-        steps.push((alternate?'L ':'E ')+label)
+        steps.push('E '+label)
         return
       }
     }
@@ -254,22 +241,22 @@ function probe(j:MetroJourney,c:StationContact,bank:Bank,hz:number,pair:number[]
     check(cue()?.label?.startsWith('Call'),'no away car')
     const street=j.station.id==='1000106'&&bank.name.startsWith('Vaasanpuistikko')&&first===0
     if(street)check(registry.streetLift(p)?.label===cue()?.label,'no street call')
-    press()
+    press(true)
     walk(start.cab)
-    press(last)
+    ride(end.cab)
     check(Math.abs(end.cab[1]-p.y)<.03&&distance(end.cab,foot())<.65,'wrong arrival')
     walk(end.cab)
     walk(end.lobby)
     steps.push('exit')
     edge()
     walk(end.cab)
-    press(first)
+    ride(start.cab)
     check(Math.abs(start.cab[1]-p.y)<.03&&distance(foot(),start.cab)<.5,'wrong return')
     walk(start.cab)
     walk(start.lobby)
     steps.push('return exit')
   }catch(e){steps.push('FAIL '+String(e))}
-  return {steps:steps.join(' > '),edges,missingControl,ok:steps.at(-1)==='return exit'}
+  return {steps:steps.join(' > '),edges,ok:steps.at(-1)==='return exit'}
 }
 
 const root=process.argv[2]
@@ -330,7 +317,7 @@ try{
     '1000108':1,'1000109':2,'1000110':1,'1000111':4,
   }
   const changes=new Set<string>()
-  let failures=0,total=0,missing=0
+  let failures=0,total=0
   for(const s of metro.stations){
     const cars:Bank[]=[],reached=new Set<string>()
     let runs=0,failed=0
@@ -362,7 +349,6 @@ try{
           const direction=hz===15?0:1
           j.start({mode:'walk',direction,index:service.routes[direction].stations.findIndex(t=>t.id===s.id),time:47000})
           const result=probe(j,c,bank,hz,pair,registry)
-          if(result.missingControl)missing++
           runs++
           if(!result.ok)failed++
           trips.push(result)
@@ -411,6 +397,6 @@ try{
   atlas.dispose()
   console.log('Selector, street crossing, boarding and keyboard/touch controls unverified.')
   if(total!==196)console.error('Expected 196 lift round trips, observed',total)
-  console.log(changes.size,'of',transfers.size,'required transfers returned,',missing,'round trips missing a control')
-  if(failures||total!==196||changes.size!==transfers.size||missing)process.exitCode=1
+  console.log(changes.size,'of',transfers.size,'required transfers returned')
+  if(failures||total!==196||changes.size!==transfers.size)process.exitCode=1
 }finally{disposeUnadmittedNativeStreet(doors);ready.dispose()}

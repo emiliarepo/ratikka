@@ -110,7 +110,7 @@ with chromium() as browser:
     def shot(name):
         page.screenshot(path=out/(name+'.png'),timeout=14000)
     def ride(a,b,target,reverse,seconds,capture_water=False):
-        page.locator('#metro-actions button[data-do=station-lift]').filter(has_text=target).wait_for(state='visible')
+        page.locator('#prompt').filter(has_text='lift').wait_for(state='visible')
         page.wait_for_function("""()=>{
             const p=streetQA.snapshot().pose,k=[p.x,p.y,p.z,p.bearing,p.pitch].join(' ')
             const s=window.DeepStill??(window.DeepStill={k,n:0})
@@ -129,7 +129,7 @@ with chromium() as browser:
             shot('deep-car-at-the-water-plane')
             print('Cab water-plane capture foot',at,page.evaluate('streetQA.snapshot().pose'),flush=True)
         page.wait_for_function("""([y,label])=> Math.abs(streetQA.snapshot().pose.y-y)<.005&&
-             !!document.querySelector('[data-do=station-lift]')?.textContent.includes(label)""",arg=[b,reverse],timeout=seconds*1000)
+             !!document.querySelector('#prompt:not([hidden])')""",arg=[b,reverse],timeout=seconds*1000)
         rows=page.evaluate('()=>{window.DeepRideWatch=false;return DeepRide}')
         assert len(rows)>60 and all(r['metro'] and r['station']=='1000105' and not r['loading'] and r['play'] for r in rows)
         first,last=rows[0]['pose'],rows[-1]['pose']

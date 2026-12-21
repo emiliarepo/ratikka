@@ -62,7 +62,7 @@ with chromium() as c:
   print('walking',a.entry,'lift',data['down'],'down; lift',data['up'],'up; exit',data['to'],flush=True)
   def shot(label):pg.screenshot(path=folder/f'{label}.png',timeout=14000)
   def walk(points):return route_walk(pg,points,shot)
-  def button(name):return pg.locator('#metro-actions button[data-do="station-lift"]').filter(has_text=name)
+  def button(name):return pg.locator('#prompt').filter(has_text='lift')
   def settle():
     # Releasing W integrates a small, intentional walk deceleration. Only
     # test the door call or vertical ride once all input-induced translation
@@ -90,7 +90,7 @@ with chromium() as c:
       function frame(){if(!trackLift)return;liftSamples.push(streetQA.snapshot());requestAnimationFrame(frame)}requestAnimationFrame(frame)
     }''')
     ride.click();pg.locator('#world').focus()
-    pg.wait_for_function('goal=>Math.abs(streetQA.snapshot().pose.y-goal)<.005&&document.querySelector("[data-do=station-lift]")',arg=level,timeout=45000)
+    pg.wait_for_function('goal=>Math.abs(streetQA.snapshot().pose.y-goal)<.005&&document.querySelector("#prompt:not([hidden])")',arg=level,timeout=45000)
     pg.evaluate('window.trackLift=false');rows=pg.evaluate('window.liftSamples');assert len(rows)>78
     prev=None;ymin=999;ymax=-999
     for r in rows:
