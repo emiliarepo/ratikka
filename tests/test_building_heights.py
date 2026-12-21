@@ -206,6 +206,25 @@ def test_regional_material_and_paint_survive_packing():
         'building':'yes','floors':None}
 
 
+def test_register_facts_change_only_their_own_field():
+    from compiler.geo import ORIGIN
+    from compiler.register import Register
+    from shapely.geometry import mapping
+    shape = box(5010,-11700,5040,-11680)
+    outline = box(ORIGIN[0]+5010,ORIGIN[1]+11680,ORIGIN[0]+5040,ORIGIN[1]+11700)
+    facts = dict(geometry=mapping(outline),properties=dict(kavu=1974,julkisivu_s='Tiili'))
+    packed = []
+    for rows in ([],[facts]):
+        model = empty_buildings()
+        model.register = Register(rows)
+        for i,props in enumerate((dict(floors=3),dict(floors=3,year=1950))):
+            model.add(Feature(f'bw{i}',shape,dict(high=9,building='yes',**props)),None)
+        packed.append((next(iter(model.by_tile.values())),next(iter(model.skyline.values()))))
+    (plain,sky),(known,far) = packed
+    assert known[0].pop('register')==[1974,'brick'] and known==plain
+    assert far[0][10:]==[False,None,[1974,'brick']] and far[0][:10]==sky[0] and far[1]==sky[1]
+
+
 def test_harbour_design_does_not_follow_the_same_easting_to_the_airport():
     from compiler.objects import style
     def at(z):

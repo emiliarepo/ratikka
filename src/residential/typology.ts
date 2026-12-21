@@ -16,11 +16,14 @@ export interface Look {
   readonly shape?:RoofShape
 }
 export interface Tint {readonly wall:number;readonly roof:number;readonly fascia:number}
+export type RegisterFacts=readonly [year:number|null,cladding:'brick'|'wood'|null]
 export interface Plain {
   readonly kind:string
   readonly seed:number
   readonly floors?:number|null
   readonly facade?:string|null
+  // Construction year and cladding from the HSY register, where known.
+  readonly register?:RegisterFacts
   readonly base:number
   readonly top:number
 }
@@ -59,6 +62,12 @@ function hash(v:number){
 // Independent fractions for one building.
 const chance=(seed:number,salt:number)=>hash(Math.imul(seed^Math.imul(salt,0x9e3779b1),0x2c1b3c6d))/4294967296
 const pick=(items:readonly number[],f:number)=>items[Math.floor(f*items.length)]
+
+const STARTS=[1920,1945,1960,1976,1990,2005]
+export function registerFacts(value:unknown):value is RegisterFacts{
+  return Array.isArray(value)&&value.length===2&&(value[0]===null||Number.isFinite(value[0]))&&
+    (value[1]===null||value[1]==='brick'||value[1]==='wood')
+}
 
 const CODES='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 export function localPrior(x:number,z:number,seed:number,tall:boolean):{period:Period;brick:number}{
@@ -113,9 +122,10 @@ export function resolveLook(b:Plain,cap:Cap,x:number,z:number,economy=false):Loo
   // Attached units share one draw, so a terrace keeps one roof and palette.
   const seed=cap.edges.some(e=>e.party)?hash(Math.floor(x/90)*7919+Math.floor(z/90)):b.seed
   const tall=type==='block'
-  const {period,brick}=localPrior(x,z,seed,tall)
+  const prior=localPrior(x,z,seed,tall),[year,cladding]=b.register??[null,null]
+  const period=year?STARTS.filter(start=>year>=start).length as Period:prior.period
   const palette=type==='outbuilding'?shed:(tall?blocks:houses)[period]
-  const masonry=type!=='outbuilding'&&(b.facade?b.facade==='brick':chance(seed,3)<brick)
+  const masonry=type!=='outbuilding'&&(b.facade?b.facade==='brick':cladding?cladding==='brick':chance(seed,3)<prior.brick)
   // Sheds are small and numerous. Light and mobile leave their caps flat.
   const shape=economy&&type==='outbuilding'?undefined:roofShape(type,b,seed,cap,period)
   const tint:Tint={wall:pick(masonry?palette.brick:palette.timber,chance(seed,4)),

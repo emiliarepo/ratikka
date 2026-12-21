@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {layout,slice,inside,fitsWallSpan,type Residence,type ResidenceKind} from './layout.js'
 import {resolveFacadeSpec,type FacadeSpec} from './districts.js'
+import {registerFacts} from './typology.js'
 import {finite,record} from '../core/rc.js'
 import type {Building,Tile} from '../core/spatial.js'
 import {dress,neighbours,type Extrusion} from './dress.js'
@@ -16,7 +17,8 @@ const SUPPORTED_KINDS:ReadonlySet<string>=new Set<ResidenceKind>([
 ])
 
 const plain=(b:Building):b is Building & Extrusion=>
-  b.mesh===false&&typeof b.kind==='string'&&finite(b.seed)&&finite(b.base)&&finite(b.top)
+  b.mesh===false&&typeof b.kind==='string'&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&
+  (b.register===undefined||registerFacts(b.register))
 
 function house(value:Building):value is House {
   const {kind,seed,base,top,mesh,floors,year,rings}=value

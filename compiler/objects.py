@@ -11,6 +11,7 @@ from .space import tile_key
 from .building_heights import storeys
 from .districts import DISTRICT_PROFILES
 from .facades import RENDER_EXCLUDED, consolidate
+from .register import Register
 from .perustus import FITTED, SPECIAL, extrusion_foot, fit
 from .leikkaus import collapsed, replacement, resolves_taper, tapered
 
@@ -150,12 +151,15 @@ def style(f):
 
 
 class Buildings:
+    register = Register()
+
     def __init__(self,city):
         self.city=city
         self.by_tile=defaultdict(list)
         self.skyline=defaultdict(list)
         path=CACHE/'colours/colours.json'
         self.colour=read(path) if path.exists() else {}
+        self.register = Register.read()
         data = np.load(HEL/'buildings_lod2.npz')
         tri = data['triangles'].astype('float64')
         tri += data['origin']-[*ORIGIN,0.]
@@ -252,6 +256,11 @@ class Buildings:
             if (not item['facade'] and item['kind'] in ('apartment', 'modern', 'waterfront')
                     and local_brick(self.city.buildings, f)):
                 item['facade'] = 'brick'
+        if not n and not item['year'] and not custom:
+            facts = self.register.match(f.g)
+            if any(facts):
+                item['register'] = list(facts)
+                self.city.counts['registerFacts'] += 1
         self.by_tile[i,k].append(item)
         self.city.counts['mesh' if n else 'extrusion']+=1
         self.city.counts['buildingFaces']+=len(mesh)
@@ -269,7 +278,8 @@ class Buildings:
                                        outline.round(1).ravel().tolist(),item['id'],item['seed'],
                                        item['facade'],item['floors'],
                                        item['tri'] if n and first else None,item.get('colour')] +
-                                      ([True] if item.get('wide') and n else []))
+                                      ([True] if item.get('wide') and n else []) +
+                                      ([False,None,item['register']] if 'register' in item else []))
             if n:
                 break  # The measured mesh already includes all parts.
             first=False
