@@ -55,7 +55,7 @@ body[data-mode="menu"] #world{cursor:default}
 .brand{position:absolute;left:var(--left);top:clamp(38px,12.2vh,18vw);color:var(--ivory);width:min(37vw,61vh,545px)}
 .brand h1{line-height:.95}
 .mark{display:block;width:100%;filter:drop-shadow(0 3px 4px #06252b19)}
-.brand p{font-size:clamp(11px,1.22vw,19px);font-family:var(--title);line-height:1.1;letter-spacing:.25em;font-weight:580;
+.brand p{font-size:clamp(12px,1.22vw,19px);font-family:var(--title);line-height:1.1;letter-spacing:.25em;font-weight:580;
   text-indent:.1em;margin-top:3.8%;text-transform:uppercase;text-shadow:0 2px 6px #0003}
 #journeys{position:absolute;left:var(--left);top:47%;display:flex;flex-direction:column;gap:clamp(3px,.75vh,11px);transform:translateY(-13%)}
 #journeys:has(.resume){top:44%}
@@ -85,7 +85,7 @@ body[data-mode="menu"] #world{cursor:default}
 #stationary{position:absolute;right:var(--right);bottom:max(5.3vh,var(--safe-b));display:flex;align-items:center;gap:21px}
 .caption{text-align:right;font-size:17px;line-height:1.24;letter-spacing:-.015em}
 .caption strong{font-weight:670}
-.caption small{display:block;margin-top:6px;font:500 11px/1.1 var(--title);letter-spacing:.148em;opacity:.92}
+.caption small{display:block;margin-top:6px;font:500 12px/1.1 var(--title);letter-spacing:.1em;opacity:.92}
 .caption i{display:inline-block;background:var(--amber);width:3.5px;height:3.5px;vertical-align:middle;border-radius:50%;margin:0 4px}
 #title-motion{border-radius:50%;border:1px solid #fff8;width:36px;height:36px;font-size:13px}
 #title-motion:hover{background:#fff3}
@@ -165,7 +165,7 @@ body[data-mode="menu"] #world{cursor:default}
   box-shadow:0 3px 20px #0002}
 @media(max-height:600px) and (orientation:landscape){
  .brand{top:7vh;width:min(34vw,58vh)}
- .brand p{font-size:clamp(9px,2.4vh,14px)}
+ .brand p{font-size:clamp(11px,2.4vh,14px)}
  #journeys,#journeys:has(.resume){top:38%;transform:none;gap:1vh}
  #journeys:has(.resume){top:32%}
  .depart{font-size:clamp(17px,5vh,24px);--h:10.1vh}
@@ -174,7 +174,7 @@ body[data-mode="menu"] #world{cursor:default}
  #foot .text.tool{font-size:13px}
  #stationary{bottom:4vh}
  .caption{font-size:14px}
- .caption small{font-size:9px}
+ .caption small{font-size:11px}
 }
 @media(max-width:940px){#foot{gap:4px}#stationary{gap:12px}.load-label,.track-line{width:32vw}}
 @media(max-width:820px) and (orientation:landscape){
@@ -185,7 +185,7 @@ body[data-mode="menu"] #world{cursor:default}
  :root{--left:8.45vw}
  #menu{background:linear-gradient(0deg,#07232af7 0%,#08272edb 22%,#0a2b3159 48%,transparent 63%,#05242c66 98%),linear-gradient(90deg,#0f2d3529,transparent)}
  .brand{width:min(72vw,46vh);top:max(6vh,var(--safe-t))}
- .brand p{font-size:clamp(11px,2.85vw,18px)}
+ .brand p{font-size:clamp(12px,2.85vw,18px)}
  #journeys,#journeys:has(.resume){top:auto;bottom:max(calc(var(--safe-b) + 58px),12vh);transform:none;gap:5px}
  .depart{font-size:clamp(21px,3.44vh,35px);--h:clamp(41px,6.6vh,66px)}
  .depart span small{max-width:62vw}

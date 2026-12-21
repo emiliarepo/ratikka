@@ -6,6 +6,7 @@ import {createDesk,type DeskStage,type DeskCommand} from '../desk/index.js'
 import {clamp} from '../core/route.js'
 import {el,icon,button,requireNode} from './art.js'
 import {padButton,type PadAction} from '../gamepad/input.js'
+import {cap} from './keys.js'
 import type {Prompt} from './prompt.js'
 import type {JourneyInput} from '../core/session.js'
 
@@ -33,13 +34,6 @@ const commands:Partial<Record<string,ControlCommand>>={
   Digit1:'cam0',Digit2:'cam1',Digit3:'cam2',Digit4:'cam3',Digit5:'cam4',Digit6:'cam5'
 }
 const move=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyF','ShiftLeft','ShiftRight']
-// Keys follow the player's layout where the browser can tell us about it.
-let layout:{get(code:string):string|undefined}|undefined
-if(typeof navigator!=='undefined'&&'keyboard' in navigator){
-  const keys=navigator.keyboard as {getLayoutMap?():Promise<NonNullable<typeof layout>>}
-  keys.getLayoutMap?.().then(map=>{layout=map}).catch(()=>{})
-}
-const cap=(code:string)=>layout?.get(code)?.trim().toUpperCase()||code.replace(/^Key|^Digit/,'')
 const opt=(n1:boolean|undefined,n2:boolean|undefined)=>Math.max(0,Number(n1||n2||0))
 
 export class Controls{

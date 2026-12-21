@@ -1,5 +1,4 @@
 #screen[data-page=metro]{--wide:clamp(394px,36vw,534px)}
-.metro-help p{line-height:1.5;color:var(--grey)}
 .metro-schedule button{display:flex;align-items:center;justify-content:space-between;text-align:left;
   width:100%;padding:11px 14px 11px 24px;color:var(--ink);position:relative;gap:14px}
 .metro-schedule button::before,.metro-schedule button::after{content:"";position:absolute;background:#d64519}

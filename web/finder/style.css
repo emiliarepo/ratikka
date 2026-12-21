@@ -26,7 +26,6 @@
  .finder-tools .drop select,.finder-tools .drop input{min-height:38px}
 }
 @media(max-height:430px),(max-height:720px) and (orientation:portrait){
- #screen[data-page=map] .over{display:none}
  #screen[data-page=map] #page header{padding-block:7px}
  #screen[data-page=map] #page h2{font-size:25px}
  #screen[data-page=map] #page header .tool{top:3px}

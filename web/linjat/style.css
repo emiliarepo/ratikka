@@ -51,9 +51,6 @@
 .finder-links{grid-column:1/-1}
 .finder-tools .drop{min-width:0}
 #find-place{font-size:16px}
-#screen[data-page=map] .over{display:none}
-#screen[data-page=map] #page header .tool{top:50%;transform:translateY(-50%)}
-#screen[data-page=map] #page header{padding-block:14px}
 @media(max-height:790px),(max-width:695px){
  .line-bar{margin-bottom:10px}
  .line-choice .route-disc{min-width:36px;height:36px;font-size:20px}

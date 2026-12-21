@@ -128,7 +128,7 @@ export class Finder{
     list.scrollTop=0
     this.pages.map.mark(null)
     requireNode('stop-lines').replaceChildren()
-    requireNode('find-detail').innerHTML='<p>Walking is available on safe ground in the detailed city.</p>'
+    requireNode('find-detail').replaceChildren()
     const addEntrances=()=>{
       if(!entrances.length)return
       const heading=document.createElement('h3')

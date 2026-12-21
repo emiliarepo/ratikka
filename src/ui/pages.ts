@@ -2,6 +2,7 @@ import {H_BEARING,H_DECK_START,tapiolaH} from '../metro/tapiola/h-route.js'
 import {RollingStock,labels} from './rolling.js'
 import {DOOR_DOCKING_METRES} from '../core/drive.js'
 import {pauseNavigation} from './pause-rows.js'
+import {cap} from './keys.js'
 import {lineBar} from '../linjat/index.js'
 import {reverse} from '../linjat/model.js'
 import {Finder} from '../finder/index.js'
@@ -46,7 +47,6 @@ interface PagesStage extends FinderStage {
   lens:Pick<Lens,'choose'>
 }
 interface PagesPlayer {
-  hasMetro?:boolean
   readonly metro?:MetroClient['world']
   stage:PagesStage
   settings:Settings
@@ -67,8 +67,7 @@ const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunda
 const modes={drive:'Drive',ride:'Ride along',walk:'Explore on foot',map:'City map'}
 const begin={drive:'Start driving',ride:'Take a seat',walk:'Start walking',map:'Walk here'}
 const verbs={drive:'Leave from',ride:'Board at',walk:'Start near',map:'Go to'}
-const num=(x:number)=>Math.round(x).toLocaleString('fi')
-function top(title:string,tag='Ratikka'){
+function top(title:string,tag=''){
   return `<header>${tag?'<div class="over">'+tag+'</div>':''}${button('back','Back','close')}
     <h2 tabindex="-1" id="heading">${title}</h2></header>`
 }
@@ -163,7 +162,7 @@ export class Pages{
     this.page.scrollTop=0
     if(type==='map'){
       this.form.key=this.g.key
-      this.finder.open(top('City map','On the move'))
+      this.finder.open(top('City map'))
     }else if(travel(type)){
       const f=this.form
       if(this.g.mode==='menu'&&!this.app.metro){
@@ -204,7 +203,7 @@ export class Pages{
       this.journey()
     }else{
       this.page.innerHTML=type==='pause'?this.pause():type==='settings'?this.preferences():
-        type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro):type==='changes'?historyPage():help(!!this.s.padSwap,!!this.transit?.cityJourney)
+        type==='seats'?this.seating():type==='about'?credits():type==='changes'?historyPage():help(this.s.touch,!!this.s.padSwap)
     }
     if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
     else this.focus()
@@ -303,20 +302,20 @@ export class Pages{
     const stock=models?`<div class="select-stock">${models}${fleet}</div>`:''
     const scheduled=mode==='ride'||metro&&mode==='drive'
       ?'<div id="scheduled-departure">'+(this.scheduledHTML=this.scheduled(time))+'</div>':''
-    const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop, street or bridge to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
+    const details=place?live&&!this.picked?'<p class="hint">Pick a stop, street or bridge to walk there.</p>':'':
       `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
     const cabNote=practice?'<p class="explain metro-practice">Separate driving mode, not connected to Explore. Drive an M300 between passenger platforms. No depot movements.</p>':''
     const incident=mode==='walk'&&this.transit?.restrictedNativeMetro&&!this.transit.cityJourney?
       '<p class="explain">Open Metro entrances are marked on the map. The other entrances are temporarily unavailable. Scheduled Metro rides are still available from Ride along.</p>':''
-    const geography=free?`<p class="explain">${metro&&!place&&!this.transit?.restrictedNativeMetro?'Start on the platform or choose a street entrance.':'Choose an open entrance or tap a street, path or bridge on the map.'}</p>`:''
+    const geography=free?`<p class="explain">${metro&&!place&&!this.transit?.restrictedNativeMetro?'Or choose a street entrance.':'Or tap an entrance or street on the map.'}</p>`:''
     const current=this.preview&&'overview' in this.preview?null:this.preview??this.finder.directions.find(d=>d.key===f.key)??null
     if(this.preview){
-      this.page.innerHTML=top(modes[mode],'')+'<div id="route-bar"></div><div class="scroll"><p class="explain">Map only · Choose a playable line to start a journey.</p></div><footer>'+pill('return-line','Return to line '+route.line,'back')+'</footer>'
+      this.page.innerHTML=top(modes[mode])+'<div id="route-bar"></div><div class="scroll"><p class="explain">Map only · Choose a playable line to start a journey.</p></div><footer>'+pill('return-line','Return to line '+route.line,'back')+'</footer>'
       this.map.mark(null)
       this.map.line(current?.line??'all',current?.key)
     }else{
       const old=frame==='keep'?this.page.querySelector('.scroll')?.scrollTop:0
-      this.page.innerHTML=top(practice?'Metro Cab Practice':modes[mode],live?'On the move':'')+
+      this.page.innerHTML=top(practice?'Metro Cab Practice':modes[mode])+
         `<div id="route-bar"></div><div class="scroll"><div class="plan">${stock}${from}${details}
         ${live?`<div class="you">${icon('pin')}<span id="here">You are here</span>${button('locate','Locate me','map')}</div>`:
           choices+toggle('real','Use current Helsinki time',f.real)+env(this.draft??this.s)+vehicle+
@@ -357,9 +356,10 @@ export class Pages{
     const later=dep.start-time>=30*60
     const oldPractice=dep.kind!=='tram'&&!this.transit?.separateCabPractice?this.transit?.service:undefined
     const train=dep.stock?`<div class="stock">${icon('metro')}<div><small>Rolling stock</small>${dep.stock}</div></div>`:''
+    const note=(later?'No departure in the next 30 minutes. ':'')+
+      (oldPractice?.eastCabPractice?'Passenger platforms only. No depot movements.':oldPractice?.tapiolaCabPractice?'No depot movements.':'')
     return `${train}<div class="departure">${icon('clock')}<span>Scheduled ${dep.kind} <b>${dayLabel}${clock(dep.start)}</b></span>
-      <span>Arrival <b>${clock(dep.end)}</b></span></div>
-      <p class="hint">${later?'No departure in the next 30 minutes. ':''}The journey starts just before this scheduled departure.${oldPractice?.eastCabPractice?' Private cab practice: passenger platforms only. No depot movements.':oldPractice?.tapiolaCabPractice?' Cab practice: no depot movements.':''}</p>`
+      <span>Arrival <b>${clock(dep.end)}</b></span></div>${note?`<p class="hint">${note}</p>`:''}`
   }
   scoreButtons(){
     const active=this.app.score.request?.id||this.app.score.current
@@ -476,7 +476,7 @@ export class Pages{
     }).join('')
     const start=groups.map(part=>'<div class="coach">'+compartment(part)+'</div>').join('')
     const model=labels[g.stock]
-    return top('Choose a seat',model+' · '+g.number)+'<p class="seat-hint">Front ↑ · Scroll for all '+seats.length+' seats</p>'+`<div class="scroll cabin-plan">
+    return top('Choose a seat',model+' · '+g.number)+`<div class="scroll cabin-plan">
       <div class="seatplan${sm5?' sm5':''}">${button('cab','Driver’s view','cabin','text')}${start}</div></div>
       <footer>${pill('stand','Stand in the aisle','walk')}</footer>`
   }
@@ -485,18 +485,15 @@ export class Pages{
     const tabs={world:'City',display:'Graphics',control:'Controls',sound:'Sound'}
     const tab=Object.entries(tabs).map(([id,title])=>`<button data-tab="${id}" aria-pressed="${this.tab===id}">${title}</button>`).join('')
     const body={
-      world:env(s)+(this.app.metro?.shared?'<p class="explain">Trams and trains share the same clock. Choose the starting time when planning a trip.</p>':this.app.metro?'<p class="explain">Choose a day and time when you plan a metro trip. Your street journey keeps its own time.</p>':
-        live?fnTime('set-time',time,false,'Local time')+
+      world:env(s)+(live&&!this.app.metro?fnTime('set-time',time,false,'Local time')+
         (this.g.mode==='ride'?'<p class="explain">Changing time moves you to the next service at the closest stop.</p>':'')+
-        button('now','Match Helsinki time','clock','text quiet'):
-        '<p class="explain">Pick the starting time and day when you plan a journey. The title scene always shows a summer evening.</p>'),
+        button('now','Match Helsinki time','clock','text quiet'):''),
       display:select('appearance','Interface theme',[['system','System'],['light','Light'],['dark','Dark']],s.appearance,'data-setting="appearance"')+
         select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High']],s.quality,'data-setting="quality"')+
         slider('resolution','Render scale',55,125,5,Math.round(s.resolution*100))+
         toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Scene reflections',s.reflections)+
         toggle('optics','Sun shafts and contact shadows',s.optics)+
-        toggle('fps','Performance monitor',s.fps)+
-        '<p class="explain">Light skips atmospheric effects. Balanced and High render up to 2.1 and 4.4 megapixels.</p>',
+        toggle('fps','Performance monitor',s.fps),
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
         toggle('invert','Invert vertical look',s.invert)+toggle('touch','Touch controls',s.touch)+
@@ -611,19 +608,19 @@ export class Pages{
   }
 }
 
-function help(swap:boolean,metro:boolean){
-  const list:readonly (readonly [string,readonly (readonly [string,string])[]])[]=[
-    ['Gamepad',[['D-pad','Navigate menus · left/right to adjust'],['A / B','Select or go back in menus'],['Menu / View','Pause or map'],['Sticks','Move and look · click to run or centre'],['RT / LT','Power and brake · rise and descend in flight'],['B','Emergency brake'],[swap?'X':'A','Interact in play'],[swap?'A':'X','Doors, seats or wait'],[swap?'X / A':'A / X','Cruise or orbit in flight'],['Y','Change camera or leave flight'],['LB / RB','Reverse and bell · take over and ride speed'],['D-pad','Up/down zoom · left instruments · right flight']]],
-    [metro?'Tram and Metro':'Tram',[['W / ↑','Power'],['S / ↓','Brake'],['F','Emergency brake'],['Space','Open or close doors'],['R','Change direction when stopped'],['B','Tram bell']]],
-    ['Bird mode',[['G','Fly or return · journey stays paused'],['WASD','Fly · Shift fast · Alt slow'],['R / F','Rise or descend'],['Space','Cruise or hover'],['O','Orbit the tram or ground in view'],['V','Centre view']]],
-    ['Journey',[['W A S D','Walk'],['Shift','Run'],['T',metro?'Wait for a tram or train':'Wait for the next tram'],['E','Board, sit, stand, drive or step out'],['K','Choose a seat'],['Q','Take the controls'],['X','Change ride speed']]],
-    ['View',[['Drag','Look around'],['Scroll','Zoom'],['C','Change view'],['1 – 6','Driver, seat, aisle, chase, trackside, front'],['V','Reset the camera'],['M','City map'],['H','Hide instruments'],['Esc / P','Pause or go back']]]
+function help(touch:boolean,swap:boolean){
+  const [w,a,st,d]=['KeyW','KeyA','KeyS','KeyD'].map(cap),k=(letter:string)=>cap('Key'+letter)
+  type Section=readonly [string,readonly (readonly [string,string])[]]
+  const fingers:readonly Section[]=[['Touch',[['Left pad','Walk'],['Drag','Look around'],['Pinch','Zoom'],['Hold','Power and brake']]]]
+  const keys:readonly Section[]=[
+    ['On foot and aboard',[[k('E'),'Use a lift, board, sit, stand, drive or step out'],[k('T'),'Wait for the next tram or train'],[w+a+st+d,'Walk'],['Shift','Run'],[k('K'),'Choose a seat'],[k('Q'),'Take the controls'],[k('X'),'Ride speed']]],
+    ['Driving',[[w+' / ↑','Power'],[st+' / ↓','Brake'],[k('F'),'Emergency brake'],['Space','Doors, within '+DOOR_DOCKING_METRES+' m of the marker'],[k('R'),'Change direction when stopped'],[k('B'),'Tram bell']]],
+    ['View',[['Mouse','Click, then move to look, or drag'],['← / →','Turn'],['Scroll','Zoom'],[k('C'),'Change view'],['1 – 6','Driver, seat, aisle, chase, trackside, front'],[k('V'),'Reset the view'],[k('M'),'City map'],[k('H'),'Hide instruments'],['Esc / '+k('P'),'Pause']]],
+    ['Bird mode',[[k('G'),'Fly or return'],[w+a+st+d,'Fly'],['Shift / Alt','Fast or slow'],[k('R')+' / '+k('F'),'Rise or descend'],['Space','Cruise or hover'],[k('O'),'Orbit'],[k('V'),'Centre view']]]
   ]
-  return top('Controls')+`<div class="scroll guide" tabindex="0"><h3>Touch</h3><p>Drag to look around. Pinch to zoom. Tap Pause to plan a ride, open the map or change settings. Use the left pad to walk, or hold the driving controls for power and braking.</p><h3>Mouse and keyboard</h3><p>On foot, click the scene for mouse look and press P to pause. Esc also pauses when the browser releases the mouse. You can also drag to look or turn with the left and right arrows. Press 1 for first person or 2 to follow.</p>
-    ${list.map(([name,items])=>'<h3>'+name+'</h3>'+items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('')).join('')}
-    ${metro?'<h3>Metro</h3><p>Follow the signs from the street. Press E to call a lift, then press E inside to ride. Stand by the track you want and press T to wait. Walk through an open door or press E beside it.</p><p>To drive, board the front car and press Q near the cab while the doors are open. Some trains have no passage between cars. Press Space to close them. Wait for departure and brake at the next platform marker. Open the doors and press E to step out.</p><p>On an M2 terminating at Tapiola, close the doors after the stop. Press R to enter the siding. At the change ends prompt, press R again. Walk through the train to the opposite cab and press Q.</p>':''}
-    <h3>At the stop</h3><p>Bring the tram to rest within ${DOOR_DOCKING_METRES} m of the platform marker. Open the doors to let people board. Close them fully before applying power.</p>
-    <p>On foot, stand on the platform and walk through an open door. Walk down the aisle and look down at a free seat to sit. Stand again to reach the active cab. If you leave your tram parked, you can board it again.</p></div>`
+  const pad:Section=['Gamepad',[['Sticks','Move and look · click to run or centre'],['RT / LT','Power and brake · rise and descend in flight'],[swap?'X':'A','Use a lift, board, sit, stand, drive or step out'],[swap?'A':'X','Doors, seats or wait'],['B','Emergency brake'],['Y','Change camera or leave flight'],['LB','Change direction · take the controls'],['RB','Bell · ride speed'],['D-pad','↑ ↓ zoom · ← instruments · → flight'],['Menu / View','Pause or map']]]
+  return top('Controls')+`<div class="scroll guide" tabindex="0">${[...(touch?fingers:keys),pad].map(([name,items])=>
+    '<h3>'+name+'</h3>'+items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('')).join('')}</div>`
 }
 
 function historyPage(){
@@ -636,9 +633,8 @@ function historyPage(){
     </article>`).join('')}</div>`
 }
 
-function credits(metro:boolean){
-  return top('RATIKKA',metro?'Helsinki trams & metro':'Helsinki tram simulator')+`<div class="scroll guide" tabindex="0">
-    <p>Drive a tram to Laajasalo or walk through Helsinki from the harbour to the station. ${metro?'Follow a red M to the platforms and catch an orange train. ':''}The map also shows lines outside the playable city.</p>
+function credits(){
+  return top('Credits')+`<div class="scroll guide" tabindex="0">
     <p><a class="data-link" target="_blank" rel="noopener noreferrer" href="https://github.com/emiliarepo/ratikka">RATIKKA on GitHub ↗</a></p>
     <p><a class="data-link" target="_blank" rel="noopener" href="./data.html">Map sources, licences and data download ↗</a></p>
     <h3>City and landscape</h3>
