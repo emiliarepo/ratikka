@@ -20,7 +20,8 @@ const root=process.argv[2]
 assert(root,'Pass the regional V3 directory containing release.json and city/')
 const appSource='d808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7'
 const revision='2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb'
-const release=await cityFiles('f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29',appSource,
+const staged=createHash('sha256').update(readFileSync(join(root,'release.json'))).digest('hex')
+const release=await cityFiles(staged,appSource,
   async name=>Uint8Array.from(readFileSync(join(root,name==='release.json'?'':'city',name))).buffer)
 assert(release.regional)
 const terrain=release.regional,files=await archivedFiles(terrain.checked)

@@ -12,24 +12,33 @@ export function canSharpen(settings: Options, coarse: boolean, dpr: number, area
     !settings.shadows && !settings.reflections && dpr >= 2 && area > 0 && area <= 450000
 }
 
+/** Drawing-buffer scale while the frame rate is good, ordinary or poor. */
+const scale = {sharp: 1.05, plain: .91, soft: .7}
+
 export function createCadence() {
-  let sharp = false
+  let level: keyof typeof scale = 'plain'
   let elapsed = 0, frames = 0, late = 0, stable = 0, required = 2
+  let slow = 0, slowRate = 0, trial = 0, trialRate = 0, helpless = false
   function clearWindow() {
     elapsed = frames = late = 0
   }
+  function go(next: keyof typeof scale) {
+    level = next
+    stable = slow = slowRate = trial = trialRate = 0
+    return scale[next]
+  }
   return {
     reset() {
-      sharp = false
+      go('plain')
       required = 2
-      stable = 0
+      helpless = false
       clearWindow()
     },
     // Seconds between callbacks. A loading gap or suspension is not evidence
     // of GPU pressure. Count repeated misses as well as mean cadence.
     sample(dt: number): number | undefined {
       if (!(dt > 0 && dt < .25)) {
-        stable = 0
+        stable = slow = slowRate = 0
         clearWindow()
         return
       }
@@ -39,19 +48,37 @@ export function createCadence() {
       if (elapsed < .5) return
       const rate = frames / elapsed, misses = late / frames
       clearWindow()
-      if (sharp) {
+      stable = rate >= 56 && misses <= .04 ? stable + 1 : 0
+      if (level === 'sharp') {
         if (rate < 48 || misses >= .16) {
-          sharp = false
           required = Math.min(60, required * 5)
-          return .91
+          return go('plain')
+        }
+      } else if (level === 'plain') {
+        if (stable >= required * 2) return go('sharp')
+        if (helpless || rate >= 28) {
+          slow = slowRate = 0
+          return
+        }
+        // A steady 30 is how phones save power. Slower than that for two
+        // seconds may be the GPU, and fewer pixels will tell.
+        slowRate += rate / 4
+        if (++slow === 4) {
+          const before = slowRate
+          go('soft')
+          slowRate = before
+          return scale.soft
         }
       } else {
-        stable = rate >= 56 && misses <= .04 ? stable + 1 : 0
-        if (stable >= required * 2) {
-          sharp = true
-          stable = 0
-          return 1.05
+        if (trial < 4) {
+          trialRate += rate / 4
+          // The main thread is the limit. Do not trade sharpness for nothing.
+          if (++trial === 4 && trialRate < slowRate * 1.12) {
+            helpless = true
+            return go('plain')
+          }
         }
+        if (stable >= 40) return go('plain')
       }
     }
   }

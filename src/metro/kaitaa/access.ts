@@ -40,7 +40,7 @@ export function kaitaaRoom(stations:readonly Station[],quality:'light'|'high'){
 }
 
 export async function kaitaaTerrainRoom(stations:readonly Station[],quality:'light'|'high',
-  city:{ground:Ground;reader:{read(key:string):Promise<Tile>}},defer=false){
+  city:{ground:Ground;reader:{read(key:string):Promise<Tile>};suppressed:Set<string>},defer=false){
   const station=stations.find(s=>s.id==='2000108')
   if(!station)throw Error('Missing Kaitaa platform')
   const tile=await city.reader.read(streetTile).catch(()=>undefined)
@@ -50,8 +50,15 @@ export async function kaitaaTerrainRoom(stations:readonly Station[],quality:'lig
     return {room:fit.room}
   }
   const {room,door}=fit
+  // The view draws its own glazed front. Collision keeps the mapped walls.
+  const replaced=!city.suppressed.has(shell)
+  if(replaced)city.suppressed.add(shell)
+  function dispose(){
+    if(replaced)city.suppressed.delete(shell)
+    room.dispose()
+  }
   return {door,room:{...localRoom(station,room),streetSight:([,y]:Point)=>y>hall-2,
-    ...connectHall(station,city.ground,[door],room.dispose,()=>room.world(-5,platform,-3.4))}}
+    ...connectHall(station,city.ground,[door],dispose,()=>room.world(-5,platform,-3.4))}}
 }
 
 function localRoom(station:Station,room:ReturnType<typeof kaitaaAccess>){
@@ -195,7 +202,7 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
       surfacePoint([upper,opening.right]),surfacePoint([lower,opening.right])]
     const shaft=[surfacePoint([head,opening.right]),surfacePoint([head,opening.shaftRight]),
       surfacePoint([head-11,opening.shaftRight]),surfacePoint([head-11,opening.right])]
-    const terrainCut=footprint([apron,liftRim,shaft,...triangles.map(face=>face.map(i=>rim[i]))],hall-1,hall+2,.005).terrain
+    const terrainCut=footprint([apron,liftRim,shaft,...triangles.map(face=>face.map(i=>rim[i]))],hall-1,hall+3.6,.005).terrain
     return {station:station.id,label:'A',entrance:'n10130123192',streetName:'Kaitaantie 14',
       roomName:'Kaitaa · A',surfaceKey,group,contact:walk.contact,contains,update:view.update,dispose,
       threshold:{point:streetPoint(0),outward,halfWidth},streetStart:streetPoint(5.305,-.103),

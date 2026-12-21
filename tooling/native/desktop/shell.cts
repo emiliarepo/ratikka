@@ -60,7 +60,7 @@ export async function start(test = false) {
 
   function create(parent?:BrowserWindow) {
     const win = new BrowserWindow({
-      parent, width:1280, height:800, show:!test, backgroundColor:'#102e32',
+      parent, width:1280, height:800, show:!test, backgroundColor:'#102e32', icon:path.join(__dirname, 'icon.png'),
       webPreferences:{
         sandbox:true, contextIsolation:true, nodeIntegration:false, nodeIntegrationInWorker:false,
         webSecurity:true, devTools:test, offscreen:test, backgroundThrottling:!test
