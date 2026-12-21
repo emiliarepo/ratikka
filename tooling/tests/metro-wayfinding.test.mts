@@ -4,6 +4,7 @@ import {test} from 'node:test'
 import {Batch,type Point,type Station} from '../web/metro/stations/frame.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {batchArtwork,paint,polished,signPanels,signs} from '../web/metro/stations/finishes.js'
+import {hallMaterials} from '../web/metro/kamppi/materials.js'
 import {printSigns} from '../web/metro/tapiola/boards.js'
 import {arrivalBoards} from '../web/metro/stations/wayfinding.js'
 
@@ -53,6 +54,29 @@ for(const coarse of [true,false])test(`static artwork paints once at full size o
     map.dispose()
     composite.dispose()
   })
+})
+
+test('Kamppi ceiling samples finished terrazzo even when the floor is out of view',t=>{
+  const before=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:true})})
+  t.after(()=>{
+    if(before)Object.defineProperty(globalThis,'matchMedia',before)
+    else Reflect.deleteProperty(globalThis,'matchMedia')
+  })
+  let stones=0,samples=0
+  withStationCanvas(()=>{
+    const group=new Group(),hall=hallMaterials(p=>p,'terminal')
+    hall.floor.box(0,0,0,1,1,1,0xffffff)
+    hall.ceiling.box(0,4,0,1,1,1,0xffffff)
+    const dispose=hall.finish(group)
+    const [floor,ceiling]=group.children
+    assert.equal(stones,0)
+    Reflect.apply(ceiling.onBeforeRender,ceiling,[])
+    assert.ok(samples>0)
+    Reflect.apply(floor.onBeforeRender,floor,[])
+    assert.equal(stones,1)
+    dispose()
+  },{putImageData(){stones++},drawImage(){assert.equal(stones,1);samples++}})
 })
 
 test('Tapiola glass can draw before the signs without uploading a blank reflection',t=>{

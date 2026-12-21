@@ -1,6 +1,6 @@
 import type {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint,signPanels} from '../stations/finishes.js'
+import {batchArtwork,signPanels} from '../stations/finishes.js'
 import {fitText} from '../stations/wayfinding.js'
 import {passage,passageCarry,passageEscalators,passageFloor,type Plan} from '../access/passage.js'
 import {passageFinish} from '../access/passage-finish.js'
@@ -48,7 +48,7 @@ export function terminalSigns(world=landing,level=y,first=1,count=35){
       fitText(g,labels[id],512,h*(shop?.596:.53),927)
     }
   })
-  const badge=typeof document==='undefined'?undefined:paint(96,96*count,g=>{
+  const badge=typeof document==='undefined'?undefined:batchArtwork(96,96*count,g=>{
     g.fillStyle='#18212e';g.fillRect(0,0,96,96*count)
     g.textBaseline='middle';g.textAlign='center';g.font='bold 64px Arial'
     for(let i=first;i<first+count;i++){

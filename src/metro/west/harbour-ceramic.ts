@@ -1,5 +1,5 @@
 import {Batch,type Point,type Station} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork} from '../stations/finishes.js'
 import {exitBoard,signSymbol,stationName,fitText} from '../stations/wayfinding.js'
 import type {Group} from 'three'
 
@@ -65,7 +65,7 @@ export function harbourFrieze(batch:Batch,x:number,y:number,centre:number,width:
 }
 
 export function landingBoard(group:Group,world:(p:Point)=>Point,station:Station,s:number,y:number,d:number){
-  const map=paint(1024,308,c=>{
+  const map=batchArtwork(1024,308,c=>{
     stationName(c,0,77,station.fi,station.sv)
     c.fillStyle='#f7fbff'
     c.fillRect(0,77,1024,77)
