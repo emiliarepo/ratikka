@@ -101,6 +101,35 @@ test('station offsets use unit tangents and both rails fit by plane intersection
   assert.equal(fitBridges([Object.freeze(fitted)],{})[0],fitted)
 })
 
+test('bridge batches retain graded faces and linear tint within six shading bytes per vertex',()=>{
+  const root=new Group(),mat=new MeshStandardMaterial()
+  const m=batch('grade',root,{plain:mat,grain:mat,pave:mat,stone:mat,fins:mat,tower:mat,pier:mat,beacon:mat,lamp:mat},[0,0,0])
+  const tint=new Color(0x995646)
+  m.quad([0,0,0],[0,0,1],[4,3,1],[4,3,0],tint)
+  for(let x=4;x<4+16384;x++)m.quad([x,3,0],[x,3,1],[x+1,3,1],[x+1,3,0],0xffffff)
+  m.finish()
+  const mesh=root.children[0]
+  assert.ok(mesh instanceof Mesh)
+  const g:BufferGeometry=mesh.geometry
+  const {color,normal,position}=g.attributes
+  assert.ok(g.index)
+  assert.deepEqual(Array.from(g.index.array.slice(0,12)),[0,1,2,0,2,3,4,5,6,4,6,7])
+  assert.equal(g.index.array.at(-1),65539)
+  assert.equal(position.getY(2),3)
+  for(let i=0;i<4;i++){
+    assert.ok(Math.abs(normal.getX(i)+.6)<=.5/127)
+    assert.ok(Math.abs(normal.getY(i)-.8)<=.5/127)
+    assert.equal(normal.getY(i+4),1)
+    assert.ok(Math.abs(color.getX(i)-tint.r)<=.5/255)
+    assert.ok(Math.abs(color.getY(i)-tint.g)<=.5/255)
+    assert.ok(Math.abs(color.getZ(i)-tint.b)<=.5/255)
+    assert.equal(color.getX(i+4),1)
+  }
+  assert.ok(color.array.byteLength+normal.array.byteLength<=6*position.count)
+  g.dispose()
+  mat.dispose()
+})
+
 test('cable deck, supports and tower pack matching vertex channels and valid indices',()=>{
   const b:RenderBridge={...span,name:'span',kind:'cable',left:4.5,right:13,b:520,pylon:260,piers:[55,465],
     points:Array.from({length:53},(_,i)=>[i*10,8,0,1,0])}
