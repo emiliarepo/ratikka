@@ -4,7 +4,7 @@
 
 - **Try WebGPU and Rust/Wasm after the performance pass.** The owner approved both on 21 December, provided they help. Wait for the frame and startup breakdown on the finished build. Port one Line 12 stretch to Three.js WebGPURenderer if draw submission limits the frame, keeping WebGL 2 as the fallback. Move simulation or decoding to Rust/Wasm if typed-array loops dominate, and compare against the same code in a worker first. Adopt each only if matched moving runs beat the shipped build on frame time, startup or memory without losing visual parity. See the [renderer choice](engines.md).
 
-- **Raise High graphics.** The owner wants play on capable computers to feel like real life, with art-directed light and atmosphere. Keep the cost off Light and mobile settings.
+- **Raise High graphics.** The owner wants play on capable computers to feel like real life, with art-directed light and atmosphere. Keep the cost off Light and mobile settings. The first pass and the Ultra setting have [merged](progress.md). Next: street lamps in the centre, where the map data has none, then bare winter twigs, clouds with depth and raised cobbles.
 
 - **Unify tram, Metro and train systems.** Prompts and the tram and train saloons are shared. Next, delete the separate Metro worlds and all of Cab Practice, which the owner never asked for, then share Metro boarding and driving. Keep mode-specific code only where behaviour genuinely differs.
 
