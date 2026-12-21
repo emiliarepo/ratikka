@@ -48,6 +48,7 @@ declare module 'electron' {
   export const app: {
     enableSandbox():void
     whenReady():Promise<void>
+    getVersion():string
     on(event:'window-all-closed', listener:()=>void):unknown
     on(event:'web-contents-created', listener:(_event:unknown,wc:WebContents)=>void):unknown
     quit():void
