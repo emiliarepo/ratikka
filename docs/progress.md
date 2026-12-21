@@ -2,6 +2,8 @@
 
 ## 2026-12-21
 
+- Local work gives the three rotating outdoor raves Phase Garden-inspired sets through the existing effects mixer. After building, run `node --test tests/hetki-setpieces.test.mjs` for meadow and schedule checks and `.venv/bin/python -m qa.audio` for Chromium stereo playback at 15 and 60 updates per second. The browser check feeds cues directly to the mixer. An in-city listening pass remains open.
+
 - Local regional V3 touch startup keeps the live bridge. The first surface journey or Metro street preparation loads roads and walking loops. Until then the title omits regional road traffic and pedestrian loops. Desktop keeps parallel requests. Touch startup also streams the horizon, bounds tile work and defers detailed Metro geometry on light settings.
 - Compare three Chromium launches per revision with `python -m qa.regional_startup STAGE --web DIST --touch`. Against #514, retained JS heap after collection fell from 345 to 226–227 MiB and backing storage from 461 to 445 MiB. Highest sampled heap readings went from 1,148–1,162 to 1,067–1,148 MiB. Sampling at progress changes misses shorter peaks. None of these counters measure phone process memory. The reported Safari reload around 80% remains unconfirmed on this build.
 - Add `--journeys` to check one request per network across Line 12 and I/P starts. One local run measured 2.28 s for the first Line 12 start including street setup. Desktop WebKit in a touch viewport rendered the animated title and started all four directions without GL errors. Check first-journey latency on device.
@@ -1482,3 +1484,9 @@ After a build, run `PYTHONPATH=.:qa python3 -m qa.regional_depth "$V3" --web "$D
 ### Winter lights on the regional city
 
 Local winter WebGL checks at 19:00 showed the Tapulikaupunki tree on mapped grass island 43365328 and three original light works on packed meadows. The owner photograph guided the tree silhouette and steady warm lighting. Dimensions are estimates. Stockmann stays unchanged. Line 12 starts passed both ways at 15 and 60 Hz. The regional test checks dusk, missing ground, distance and return. The encounter suite passed 21 tests and reproduced three baseline failures at Tide, H0833 and the legacy pose hash.
+
+### City gatherings
+
+Added a rotating all-season programme with twelve acts at sixteen regional lawns, including outdoor raves inspired by the owner's winter photo. Session seeds keep the same evening programme through midnight. Equipment uses shared parts allocated on first approach. No physical barriers. In Chromium WebGL, inspected all acts and sites with fixed seeds, moving an Ilmala site off the railway after visual review. Trees may partially obscure views. Line 12 starts passed in both directions at 15 and 60 Hz. Run node --test tests/hetki-setpieces.test.mjs after building for schedule, terrain rejection and return checks.
+
+Replaced the quiet synthesized rave cues with recordings of Helios, Switchyard and Orchid from Phase Garden. Run python -m qa.audio for stereo placement, playback level, mute and source cleanup at 15 and 60 Hz.

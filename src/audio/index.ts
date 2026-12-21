@@ -1,3 +1,4 @@
+import type {Rave} from '../hetki/popups.js';
 import {createSpeech} from './speech.js';
 
 export type TramVoice = 'sm5' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
@@ -22,6 +23,7 @@ export interface SoundFrame {
   muted?: boolean;
   watery?: number;
   city?: number;
+  rave?: {set: Rave['set']; distance: number; pan: number};
 }
 
 interface Motion {
@@ -145,10 +147,56 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
     const rainL = layer(street, .55, -.62), rainR = layer(street, .55, .62);
     const wash = layer(street, .9, -.4), traffic = layer(street, .9, .45);
 
+    let garden: ReturnType<typeof bus> | undefined;
+    let active: {set:Rave['set']; request:AbortController; source?:AudioBufferSourceNode} | undefined;
+    function leaveStage() {
+      if (!active) return;
+      active.request.abort();
+      active.source?.stop(c.currentTime + .18);
+      active = undefined;
+      if (garden) glide(garden.input.gain, 0, .025);
+    }
+    async function playSet(set:Rave['set'], target:GainNode) {
+      const request = new AbortController();
+      active = {set, request};
+      try {
+        const response = await fetch(new URL('./raves/' + set + '.mp3', import.meta.url), {signal:request.signal});
+        if (!response.ok) throw Error('Rave audio ' + response.status);
+        const buffer = await c.decodeAudioData(await response.arrayBuffer());
+        if (request.signal.aborted) return;
+        const source = c.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(target);
+        source.onended = () => source.disconnect();
+        active.source = source;
+        source.start();
+      } catch (error) {
+        // Keep a failed booking silent until the next visit instead of fetching every frame.
+        if (!request.signal.aborted) console.warn('Cannot play ' + set, error);
+      }
+    }
+    function music(cue?: SoundFrame['rave'], outside = 1) {
+      if (!cue || cue.distance >= 145) return leaveStage();
+      if (!garden) {
+        garden = bus(cue.pan);
+        garden.input.gain.value = 0;
+      }
+      const {distance, pan, set} = cue;
+      if (active?.set !== set) {
+        leaveStage();
+        void playSet(set, garden.input);
+      }
+      const near = (1 - ramp(distance, 85, 145)) / (1 + (distance / 38) ** 2);
+      glide(garden.input.gain, 1.25 * near * outside, .07);
+      glide(garden.cutoff, 480 + 15500 * Math.sqrt(near) * outside);
+      glide(garden.pan, pan);
+    }
+
     function frame({ time = 0, dt = 0, view = 'cab', speed = 0, traction = 0,
       brake = 0, curvature = 0, doors = 0, walking = 0, distance = 0,
       bridge = false, weather = 'clear', hour = 12, wind = 0, volume = 1,
-      muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
+      rave, muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
       const valmet = requested === 'valmet', pub = requested === 'sparakoff';
       const short = requested === 'x34';
       const next = requested;
@@ -166,6 +214,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       const near = 1 / (1 + d / 8);
       const open = inside ? (cab ? .13 : .21) + doors * (cab ? .24 : .54) : 1;
       const outside = open * (weather === 'snow' ? .66 : 1);
+      music(silent ? undefined : rave, outside);
       const cutoff = inside ? 650 + open * 7200 : 14000;
       glide(car.input.gain, inside ? (cab ? .72 : .91) : near);
       glide(car.cutoff, inside ? (cab ? 2400 : 3200) : 850 + near * 11500);
@@ -324,13 +373,14 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       }
     }
     return {
-      frame, bell, speech,
+      frame, bell, speech, leaveStage,
       speaking(volume: number) {
         glide(voice.gain, unit(volume), .025);
         return speech;
       },
       quiet(tau = .058) {
         speech.silence();
+        music();
         glide(master.gain, 0, tau);
       }
     };
@@ -396,6 +446,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
     },
     dispose() {
       closed = true;
+      mix?.leaveStage();
       mix?.speech.dispose();
       mix = undefined;
       const old = ctx;
