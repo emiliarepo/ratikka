@@ -2,6 +2,8 @@
 
 ## Active requests
 
+- **Restore street access at Finnoo.** Reproduce the raised entrance, interrupted river crossing and blocky banks on the public city. Then check every newer station west of Tapiola and east of Itäkeskus on both branches for the same failure modes. Prioritize blocked routes. See [terrain checks](issues.md#finnoo-street-access-and-river-crossing).
+
 - Lower memory during real journeys on Mac and phones. Measure whole-process memory on hardware and reduce the time spent compressing local scenery at launch.
 
 - Reduce frame drops during Mac tram and Metro drives. Check slow frames across first station approaches and outdoor transitions alongside retained memory. Keep the 3D menu and full desktop scenery.
