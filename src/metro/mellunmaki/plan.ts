@@ -1,3 +1,4 @@
+import type {Approach} from '../access/approach.js'
 import {stationFrame,type Station,type Point} from '../stations/frame.js'
 
 export const myllypuro='1000112',kontula='1000113',mellunmaki='1000114'
@@ -18,14 +19,9 @@ export function stationPlan(station:Station){
   const banks=layouts[station.id]?.map(([labels,x,sign,run,lift])=>{
     const doors=station.entrances.filter(e=>labels.includes(e.label)).map(e=>{
       const [u,h,v]=local([e.x,e.y,e.z])
-      const plaza=station.id===myllypuro
       const side=station.id===kontula&&['B','C'].includes(e.label)
-      const reach=plaza?8:station.id===mellunmaki?9:e.label==='C'?17.2:e.label==='B'?30.5:4
-      // Ostaribulevardi and the Kontulankaari cycle bridge cross the exit axis.
-      const crossing=station.id!==kontula?undefined:e.label==='A'?
-        {x:u+3.4,from:v-29,to:v+14.5,low:h,high:h-.45}:e.label==='D'?
-        {x:u-3.1,from:v-18.4,to:v+24.2,low:h,high:h-1.6}:undefined
-      return {id:e.id,label:e.label,u,h,v,plaza,side,du:side?0:sign,dv:side?-1:0,reach,crossing}
+      const reach=station.id===mellunmaki?9:side?4:e.label==='A'&&station.id===myllypuro?8:4
+      return {id:e.id,label:e.label,u,h,v,side,du:side?0:sign,dv:side?-1:0,reach}
     })
     const h=doors[0].h,end=x+sign*run
     const l=Math.min(x-2,lift-3,end-4,...doors.map(d=>d.u-2)),r=Math.max(x+2,lift+3,end+4,...doors.map(d=>d.u+2))
@@ -36,7 +32,7 @@ export function stationPlan(station:Station){
   })
   const start=Math.min(0,...banks.map(b=>Math.min(b.lift,b.x,b.h<0?b.end:b.x)-3))
   const finish=Math.max(length,...banks.map(b=>Math.max(b.lift,b.x)+3))
-  return {station,world,local,oy,length,half:frame.half(0),banks,start,finish}
+  return {station,world,local,oy,length,half:frame.half(0),banks,start,finish,approach:approaches(station.id,banks)}
 }
 export type Plan=ReturnType<typeof stationPlan>
 export type Bank=Plan['banks'][number]
@@ -45,15 +41,51 @@ export const inLift=(b:Bank,x:number,z:number)=>Math.abs(x-b.lift)<=1&&Math.abs(
 export const onSteps=(b:Bank,x:number,z:number)=>x>=Math.min(b.x,b.end)&&x<=Math.max(b.x,b.end)&&z>=(b.lanes===3?-1.86:-.23)&&z<=(b.lanes===3?1.86:2.26)
 export type Door=Bank['doors'][number]
 export function apron(d:Door,x:number,z:number){
-  if(d.plaza)return x>=-48&&x<=d.u+.1&&z>=-22.8&&z<=7.4
   const along=(x-d.u)*d.du+(z-d.v)*d.dv
   const across=(z-d.v)*d.du-(x-d.u)*d.dv
   return along>=-.1&&along<=d.reach&&Math.abs(across)<2.5
 }
 
-export function crossingHeight(d:Door,z:number){
-  const c=d.crossing!
-  const end=z<d.v?c.from:c.to
-  const f=Math.max(0,Math.abs(z-d.v)-2.7)/(Math.abs(end-d.v)-2.7)
-  return d.h+f*((z<d.v?c.low:c.high)-d.h)
+// Street decks follow the mapped footways. Their far ends meet the packed
+// ground, whose levels were sampled beside each path.
+function approaches(id:string,banks:readonly {labels:string;h:number;l:number;r:number;back:number;front:number;doors:readonly {label:string;u:number;v:number}[]}[]):Approach{
+  const [first]=banks,h=first.h
+  const door=(label:string)=>banks.flatMap(b=>b.doors).find(d=>d.label===label)!
+  if(id===myllypuro){
+    // Myllyaukio, way 459154085. The square falls towards the bus stops.
+    const sett=0xb3aaa0,l=first.l
+    return {pads:[
+      {l:-44,r:l,back:-15,front:10.9,y:h,rails:false,skirt:{south:-3},color:sett},
+      {l,r:-30,back:-15,front:first.back,y:h,rails:false,skirt:{east:-2,north:3.5},color:sett},
+      {l,r:-32,back:8.2,front:10.9,y:h,rails:false,skirt:{east:-2,south:-2},color:sett},
+    ],ways:[
+      {points:[[-44,h,-2.05],[-54.5,3.88,-2.05]],half:12.95,rails:false,color:sett},
+      {points:[[-36.5,h,-15],[-36.5,4.62,-22.6]],half:6.5,rails:false,color:sett},
+      {points:[[-38,h,10.9],[-38,4.02,17]],half:6,rails:false,color:sett},
+    ]}
+  }
+  if(id===kontula){
+    const b=door('B'),c=door('C'),d=door('D'),ab=banks.find(bank=>bank.labels==='AB')!
+    return {pads:[
+      // Ostaribulevardi, way 177445829.
+      {l:ab.r,r:180.4,back:-26,front:7.4,y:h,skirt:{east:-1},color:0xa7a29a},
+      {l:b.u-2.6,r:b.u+2.6,back:ab.back-1.4,front:ab.back,y:h,rails:false},
+      {l:c.u-2.7,r:c.u+2.7,back:banks[1].back-1.2,front:banks[1].back,y:h},
+      {l:d.u-3.7,r:first.l,back:-3,front:3,y:h},
+    ],ways:[
+      {points:[[177,h,-26],[176.4,5.75,-33.5],[175,6.05,-40]],half:3.4,color:0xa7a29a},
+      {points:[[177,h,7.4],[176.4,4.8,13.6]],half:3.4,color:0xa7a29a},
+      // The mapped mall corridor beyond B, then the square outside it.
+      {points:[[b.u,h,ab.back-1.4],[b.u,h,-36],[144.3,6.15,-45.5]],half:2.6,piers:-1,roof:'enclosed'},
+      // Way 35361682 under the canopy mapped as 1254942149.
+      {points:[[c.u,h,banks[1].back-1.2],[66,h,-27]],half:2.7,piers:-1,roof:'open'},
+      {points:[[66,h,-27],[66,5.32,-31.5]],half:2.7},
+      // The Kontulankaari cycle bridge, ways 694262751 and 35361658.
+      {points:[[24,5.3,-34.5],[22.5,h,-28.5],[17,h,-23],[13,h,-18.5],[11,h,0],[13.6,3.72,24]],half:1.75,piers:-1.5},
+    ],joins:banks}
+  }
+  return {pads:[
+    {l:-40.7,r:first.l,back:-3.1,front:3,y:first.h,rails:false,color:0xb5b1a8},
+    {l:banks[1].r,r:175,back:-9.8,front:8,y:banks[1].h,rails:false,skirt:{south:2.6,east:2.6},color:0xb0a89f},
+  ],ways:[{points:[[175,banks[1].h,-.9],[179.2,4.23,-.9]],half:8.9,rails:false,color:0xb0a89f}]}
 }
