@@ -228,7 +228,7 @@ for(const hz of [15,60])for(const route of ['first lift','second lift','middle b
         if(!accessible){
           if(!drift)break
           assert.ok(surface.move(p,drift.x/hz,drift.z/hz))
-        }else if(Math.abs(p.y-y)<.00001&&!contact.interaction!(at())?.hint?.includes('wait')){
+        }else if(Math.abs(p.y-y)<.00001&&contact.interaction!(at())?.label==='Ride lift'){
           for(let j=0;j<2*hz;j++)advanceWalkSupport(contact,p,1/hz)
           break
         }
@@ -418,7 +418,6 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
     walk(...door)
     walk(...lobby)
     walk(...offset(carDepth+.6))
-    assert.match(contact.interaction!(at())?.hint??'',/40 hlö .*3 000 kg/)
     const [x,z]=offset(1)
     assert.ok(contact.obstructed(at(),world(x,C,z)))
     function opening(side:number){
@@ -436,7 +435,7 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
     activate(/Call lift/,38,C)
     opening(1)
     walk(...offset(0))
-    activate(/V .*Vaihda hissiä .*Byt hiss/,38,V)
+    activate(/Ride lift/,38,V)
     opening(-1)
     walk(...offset(-carDepth-.6))
     const path=rearPath(i)
@@ -451,21 +450,21 @@ for(const hz of [15,60])test('Finnoonsilta C changes lifts at V in both directio
     walk(head+.6,common)
     activate(/Call lift/,8,V)
     walk(head-depth,common)
-    activate(/^M/,8,low)
+    activate(/Ride lift/,8,low)
     walk(2,common)
     walk(2,2.9)
     walk(-.2,2.9)
     walk(2,2.9)
     walk(2,common)
     walk(head-depth,common)
-    activate(/^V/,8,V)
+    activate(/Ride lift/,8,V)
     walk(22.7,common)
     walk(22.7,11.5)
     walk(62,95.5)
     for(const point of path)walk(...point)
     walk(...offset(-carDepth-.6))
     walk(...offset(0))
-    activate(/^C .*Finnobron/,38,C)
+    activate(/Ride lift/,38,C)
     walk(...offset(carDepth+.6))
     walk(...lobby)
     walk(...door)
@@ -547,7 +546,7 @@ test('Finnoo loopback overlaps both platform bays and closes all three street th
   for(const {threshold:{point:[x,y,z],outward}} of finnooWestPortals(scene,'')){
     const direction=new Vector3(Math.sin(outward),0,-Math.cos(outward))
     const inside:Point=[x-direction.x*.3,y,z-direction.z*.3]
-    assert.match(contact.interaction!(inside)?.hint??'',/Street closed/)
+    assert.equal(contact.interaction!(inside),undefined)
     assert.ok(contact.obstructed(inside,[x,y,z]))
     const eye=new Vector3(...inside)
     eye.y+=1.6
@@ -936,9 +935,8 @@ test('Finnoo checks resident street grades, obstructions and neighbouring contac
     assert.equal(suppressed.size,clear?3:1)
     for(const {threshold:{point:[a,b,c],outward}} of portals){
       const from:Point=[a-.3*Math.sin(outward),b,c+.3*Math.cos(outward)]
-      const hint=room.walk.contact.interaction!(from)?.hint
-      assert.equal(hint?.includes('Street closed'),!clear,fault)
-      assert.equal(room.walk.contact.obstructed(from,[a,b,c]),!clear)
+      assert.equal(room.walk.contact.interaction!(from),undefined)
+      assert.equal(room.walk.contact.obstructed(from,[a,b,c]),!clear,fault)
     }
     const p={x:0,y:0,z:0}
     assert.equal(ground.passageSurface.surface(0,0,0)?.kind,'neighbour')

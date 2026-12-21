@@ -53,6 +53,7 @@ export function storeStationPanels(geometry:BufferGeometry){
   if(!position||position.count*12<8192)return
   // Frustum tests must not wake a distant room.
   geometry.computeBoundingSphere()
+  geometry.computeBoundingBox()
   for(const attr of [position,geometry.index,geometry.attributes.uv]){
     if(attr&&!(attr instanceof InterleavedBufferAttribute)&&attr.usage===StaticDrawUsage)storeCold(attr)
   }

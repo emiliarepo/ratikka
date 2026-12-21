@@ -96,7 +96,7 @@ export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
     const destination=['Raiteet 2–3','Raiteet 4–5','Raide 6','Jokiniemi'][i]
     const [x,,z]=xyz(p,r,0,s)
     lifts.push({id:f.id,center:[x,z],direction:[-end*p.tx,-end*p.tz],levels:[p.y+floor,lower],
-      hint:'Tikkurila · Dickursby',destinations:['Asemasilta',destination]})
+      destinations:['Asemasilta',destination]})
     m.axis(p,r,floor-.2,mid,3.8,.4,length+.1,silver)
     m.axis(p,r,floor+3.46,mid,4,.22,length+.1,iron)
     m.axis(p,r,floor+3.32,mid,.2,.05,length,warm)

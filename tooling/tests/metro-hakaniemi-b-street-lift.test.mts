@@ -168,7 +168,6 @@ test('an empty B call does not move the waiting visitor or unlock either floor w
   }
   assert.deepEqual(p,[cx,.66,cz-1.52])
   assert.equal(lift().level,1)
-  assert.equal(c.interaction?.(p)?.label,undefined)
-  assert.equal(c.interaction?.(p)?.hint,'Lift · enter the cabin')
+  assert.equal(c.interaction?.(p),undefined)
   g.dispose()
 })

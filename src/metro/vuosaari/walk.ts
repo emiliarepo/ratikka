@@ -91,10 +91,10 @@ export function walk({local,length,half,base,ends,dx,dz}:Layout):MappedStationWa
         const target=lift??e.cars.find(l=>Math.abs(l.z-z)<1&&Math.abs((l.x-x)*l.sign-1.6)<.75)
         if(!target)return
         const state=target.car.state(),level=y>e.rise/2?0:1
-        if(state.phase!=='ready')return {hint:'Hissi · Hiss'}
+        if(state.phase!=='ready')return
         const to=lift?(level===0?1:0):level
         if(to===state.level)return
-        return {label:lift?(to===0?'Lippuhalli · Biljetthall':target.bottom<0?'B · Ulos · Ut':'Laituri · Plattform'):'Hissi · Hiss',
+        return {label:lift?'Ride lift':'Call lift',
           handled:apply&&target.car.request(to)}
       },
       advanceSupport(at,dt){

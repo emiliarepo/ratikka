@@ -97,20 +97,19 @@ export function siiliWalk(levels:SiiliLevels,probe:ReturnType<typeof eastMeshPro
       if(drift)return {x:Math.sin(siiliBearing)*drift.x,z:-Math.cos(siiliBearing)*drift.x}
     },
     interaction(at,apply){
-      const [s,y,d]=siiliLocal(at),r=motion.state(),hint='B · Hissi · Hiss'
+      const [s,y,d]=siiliLocal(at),r=motion.state()
       if(inShaft(s,d)){
         if(Math.abs(y-r.y)>.13)return
-        if(!r.available)return {hint:'Lift moving'}
-        if(s<shaft.start+.23||s>shaft.end-.23||d<shaft.left+.23||d>shaft.right-.23)return {hint:'Step inside the lift'}
+        if(!r.available)return
+        if(s<shaft.start+.23||s>shaft.end-.23||d<shaft.left+.23||d>shaft.right-.23)return
         const to=r.available==='street'?'hall':'street'
-        return {hint,label:to==='hall'?'Ride lift to ticket hall':'Ride lift to street',handled:apply?motion.ride(to,true):undefined}
+        return {label:'Ride lift',handled:apply?motion.ride(to,true):undefined}
       }
       const target=Math.abs(y-levels.b)<.13&&Math.abs(d-c.z)<.77&&s>shaft.end&&s<siiliThresholds.b.walkFrom+.07?'street':
         Math.abs(y-levels.platform)<.13&&Math.abs(s-shaft.hallX)<.85&&d>shaft.right&&d<shaft.right+1.15?'hall':undefined
       if(!target)return
-      if(!r.available)return {hint:'Wait for lift'}
-      if(target===r.available)return {hint:'Enter lift'}
-      return {hint,label:'Call lift',handled:apply?motion.summon(target):undefined}
+      if(!r.available||target===r.available)return
+      return {label:'Call lift',handled:apply?motion.summon(target):undefined}
     },
     advanceSupport(at,dt){
       const before=motion.state()

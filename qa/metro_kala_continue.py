@@ -125,9 +125,10 @@ with chromium() as c:
         shapes=pg.evaluate(points)
         travelled=len(walk(shapes["street"]))
         pg.keyboard.press("e")
-        pg.wait_for_function("document.getElementById('metro-hint').textContent.includes('South lift · enter the cabin')")
+        # The prompt disappears once called. Allow the full run and both doors.
+        pg.wait_for_timeout(11000)
         travelled+=len(walk(shapes["board"]))
-        lift("Lift to eastbound platform",shapes["T"])
+        lift("Ride lift",shapes["T"])
         travelled+=len(walk(shapes["upper"]))
         aim=pg.evaluate("q=>{const p=streetQA.snapshot().pose;return Math.atan2(q[0]-p.x,p.z-q[2])}",shapes["upperLook"])
         turn_to(pg,aim)
@@ -163,7 +164,7 @@ with chromium() as c:
         assert upper["metro"],upper
         resumed_phase=phase_receipt(pg)
         travelled+=len(walk(shapes["down"]))
-        lift("Lift to street hall",shapes["G"])
+        lift("Ride lift",shapes["G"])
         travelled+=len(walk(shapes["exit"]))
         result=pg.evaluate("()=>({draw:coldKala(),end:streetQA.snapshot(),seams:streetQA.seam,retained:streetQA.retained()})")
         assert not result["end"]["metro"] and result["draw"]["scene"]==restored["scene"] and result["end"]["offset"]>1.3,result
