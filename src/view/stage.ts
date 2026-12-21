@@ -1,4 +1,5 @@
 import {packStationLighting} from './packed.js'
+import {nearbyStations,updateVisibleOnly} from './nearby.js'
 import {queueMobileStartup} from './mobile-startup.js'
 import {prepareSourceEastAccess} from '../metro/access/source-east-atlas.js'
 import {attachTapiolaHStageOwner,sourceTapiolaHStageFit,tapiolaHDepthRole} from '../metro/tapiola/h-native-factory.js'
@@ -147,6 +148,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // The world origin never moves. Re-composing this identity every pass
   // forces Three to multiply even the frozen city meshes again.
   scene.matrixAutoUpdate=false
+  updateVisibleOnly(scene)
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
   const pointer=matchMedia('(pointer:coarse)')
   const mobileBoot=pointer.matches
@@ -759,7 +761,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const traffic=[fleet.group,life.group,signals.group]
       const flags=traffic.map(o=>o.visible)
       for(const o of traffic)o.visible=false
-      try{display.render(scene,eye)}
+      try{stationsNear(eye.position,()=>display.render(scene,eye))}
       finally{traffic.forEach((o,i)=>o.visible=flags[i])}
     }
     return outdoor.night
@@ -797,6 +799,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   function endSharedMetroCab(owner:MetroSurfaceLease){return game.releaseMetroSurface(owner)}
   const withEscalatorView=createEscalatorView(camera)
+  const thresholds=(from:readonly StreetPortal[])=>from.map(p=>p.threshold.point)
+  const stationsNear=nearbyStations([
+    ...components.map(d=>({root:d.group,doors:thresholds(doors.filter(p=>p.group===d.group))})),
+    ...centralStreet?[{root:centralStreet.bank.group,doors:thresholds(centralDoors)}]:[],
+    ...market&&portals?[{root:market.group,doors:thresholds(portals.atStation(hakaniemiNativeStation))}]:[],
+    ...westRooms.flatMap(room=>{
+      const entrances=metro?.stations.find(s=>s.id===room.station)?.entrances??[]
+      return entrances.length?[{root:room.group,doors:entrances.map(e=>[e.x,e.y,e.z] as const)}]:[]
+    }),
+  ])
   function updatePortals(){
     centralStreet?.bank.update(game.clock)
     market?.update(game.clock)
@@ -860,13 +872,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(upload||onBoard==='warm')city.update(camera,forward,ctx,heavyAdvance)
       if(upload){
         rainlight.prepare()
-        optics.warmStreet(quality)
+        stationsNear(p,()=>optics.warmStreet(quality),true)
       }
       lastMirror=false
       lastShadowChanged=-1
       sound.speaking(0)
       updateSound(step,wet,false)
-      drawEnclosedMetro(scene,metroNetwork.root,sky,city.layers,display.shadowMap,()=>optics.render(ctx,quality))
+      drawEnclosedMetro(scene,metroNetwork.root,sky,city.layers,display.shadowMap,()=>stationsNear(p,()=>optics.render(ctx,quality),true))
       tick++
       return
     }
@@ -908,7 +920,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(drawMirror)updatePortals()
       else withEscalatorView(updatePortals)
     }
-    sky.reflect(camera,mirror,drawMirror,mirrorHide)
+    stationsNear(p,()=>sky.reflect(camera,mirror,drawMirror,mirrorHide),metroEye)
     if(drawMirror){
       lastMirrorPos.copy(p)
       lastMirrorQuat.copy(camera.quaternion)
@@ -953,7 +965,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
-    optics.render(ctx,quality)
+    stationsNear(p,()=>optics.render(ctx,quality),metroEye)
     tick++
     if(!menu&&!lens.bird)updateSound(step,wet,true,silent?undefined:hetki.rave)
   }
