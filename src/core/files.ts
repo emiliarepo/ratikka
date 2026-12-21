@@ -109,6 +109,7 @@ function readTiles(hydrateTile:typeof hydrate){
         :JSON.parse(new TextDecoder().decode(buffer))
       const tile=hydrateTile(obj)
       const transfer=[tile.h.buffer,tile.ground.buffer,tile.blocked.buffer]
+      if(tile.bedrock)transfer.push(tile.bedrock.map.buffer)
       if(tile.edgePixels)transfer.push(tile.edgePixels.data.buffer)
       for(const b of tile.buildings){
         transfer.push(b.tri.buffer)
