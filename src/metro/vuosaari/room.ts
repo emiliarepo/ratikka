@@ -1,30 +1,46 @@
 import {type CanvasTexture,ClampToEdgeWrapping,Group,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {batchArtwork} from '../stations/finishes.js'
 import {Batch,bindArtwork,type Point} from '../stations/frame.js'
+import {drawApproach,drawCanopy} from '../access/approach.js'
+import {cladWall,floorJoints,hallCeiling,noticeCase,type Ceiling,type Cladding} from '../stations/hall-finish.js'
 import type {Layout} from './layout.js'
 
 const steel=0x878e94,white=0xe7e6de,black=0x24282d,red=0xc62528
-export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layout,group=new Group()){
+// Hall finishes follow the 2022–2026 photographs listed in the station notes.
+interface Finish {floor:number;joint:number;fascia:number;wall:Cladding;ceiling:Ceiling}
+const finishes:Record<'buried'|'glazed',Finish>={
+  // Puotila: speckled stone blocks, a dark slatted ceiling and dark tiles.
+  buried:{floor:0x59616b,joint:0x474e57,fascia:0xc6c4bd,
+    wall:{outer:0xb7a69c,inner:0xb9aba2,joint:0x968880,pitch:1.2,course:.7,base:0x3f4247},
+    ceiling:{color:0x45484c,joint:0x34373a,pitch:1.2,lamp:'spot'}},
+  // Rastila: steel panels under a white slatted ceiling.
+  glazed:{floor:0xcbc8be,joint:0xaeaba2,fascia:0x46525f,
+    wall:{outer:0xa9adae,inner:0xb8bbba,joint:0x8b9091,pitch:1.5,base:0x55595c},
+    ceiling:{color:0xdededa,joint:0xbcbcb7,pitch:1.8,lamp:'strip'}},
+}
+export function room({world,station,ends,half,length,dx,dz,span,furniture,approach}:Layout,group=new Group()){
   const free:(()=>void)[]=[]
   const solid=new Batch(world),glass=new Batch(world)
   const box=solid.box.bind(solid)
   const buried=station.id==='1000115',terminal=station.id==='1000117'
-  const frame=terminal?white:buried?steel:0x394147
+  const finish=finishes[buried?'buried':'glazed']
+  const frame=terminal?white:buried?steel:0x46525f
   const cars:(()=>void)[]=[]
   group.name=station.fi
   const labels=new Map<string,CanvasTexture>()
-  function sign(text:string,at:Point,width:number,across:boolean){
-    let map=labels.get(text)
+  function sign(text:string,at:Point,width:number,across:boolean,red=false){
+    const key=(red?'red ':'')+text
+    let map=labels.get(key)
     if(!map){
       map=batchArtwork(1024,112,ctx=>{
-        ctx.fillStyle='#17488a';ctx.fillRect(0,0,1024,112)
-        ctx.fillStyle='#cc302b';ctx.fillRect(0,0,1024,16)
+        ctx.fillStyle=red?'#c9252b':'#17488a';ctx.fillRect(0,0,1024,112)
+        ctx.fillStyle=red?'#ffffff':'#cc302b';ctx.fillRect(0,red?98:0,1024,16)
         ctx.fillStyle='white';ctx.font='bold 64px sans-serif';ctx.textAlign='center'
-        ctx.fillText(text,512,87,986)
+        ctx.fillText(text,512,red?76:87,986)
       })
       map.wrapS=map.wrapT=ClampToEdgeWrapping
       map.anisotropy=1
-      labels.set(text,map)
+      labels.set(key,map)
     }
     for(const side of [-1,1]){
       const mesh=new Mesh(new PlaneGeometry(width,width*.11),new MeshBasicMaterial({map}))
@@ -38,7 +54,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
   for(let j=0;j<Math.round(length/span);j++){
     const a=span*j,b=a+span,x=(a+b)/2
     const left=half(a),right=half(b)
-    box(x,-1.85,0,span,.24,buried?20:28,0x443f3c)
+    box(x,-1.85,0,span,.24,20.3,0x443f3c)
     for(const z of [-2,2])box(x,.015,z,.018+span,.008,.024,0x99978f)
     for(let k=0;k<4;k++)box(a+k*span/4,.015,0,.022,.008,2*half(x)-1.5,0xaaa79e)
     solid.quad([a,0,-left],[a,0,left],[b,0,right],[b,0,-right],j%2?0xd4cfc5:0xccc8c2)
@@ -67,28 +83,34 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
         glass.box(x,0,side*10,span,5.6,.06,0xadd7e2)
         box(x,2.4,side*9.91,span,.16,.08,red)
       }
-      if(j%6===2)sign(station.fi+'  '+station.sv,[x,2.44,side*9.78],5.8,false)
+      if(j%6===2)sign(station.fi+'  '+station.sv,[x,2.44,side*9.78],5.8,false,true)
     }
     const aboveFlight=ends.some(e=>(x-e.toe)*e.sign>-4)
-    if(!aboveFlight){
-      if(buried)box(x,4.42,0,span,.28,20,0x393e43)
-      else{
-        const ridge=terminal?7.2:5.9
-        for(const s of [-1,1]){
-          glass.quad([a,ridge,0],[b,ridge,0],[b,5.5,s*10],[a,5.5,s*10],0xb8deef)
-          solid.quad([a,ridge,0],[a+.15,ridge,0],[a+.15,5.5,s*10],[a,5.5,s*10],frame)
-          for(let k=1;k<5;k++){
-            const y=ridge+(5.5-ridge)*k/5
-            box(x,y-.07,s*k*2,span,.1,.1,frame)
-            if(terminal){
-              const z=s*k*2
-              solid.quad([a,5.28,z-s*2],[a,5.44,z-s*2],[a,y,z],[a,y-.16,z],frame)
-            }
+    if(!aboveFlight&&!buried){
+      const ridge=terminal?7.2:5.9
+      for(const s of [-1,1]){
+        glass.quad([a,ridge,0],[b,ridge,0],[b,5.5,s*10],[a,5.5,s*10],0xb8deef)
+        solid.quad([a,ridge,0],[a+.15,ridge,0],[a+.15,5.5,s*10],[a,5.5,s*10],frame)
+        for(let k=1;k<5;k++){
+          const y=ridge+(5.5-ridge)*k/5
+          box(x,y-.07,s*k*2,span,.1,.1,frame)
+          if(terminal){
+            const z=s*k*2
+            solid.quad([a,5.28,z-s*2],[a,5.44,z-s*2],[a,y,z],[a,y-.16,z],frame)
           }
         }
-        box(a,5.26,0,.16,.22,20,frame)
       }
+      box(a,5.26,0,.16,.22,20,frame)
     }
+  }
+  if(buried){
+    // A closed box runs from one flight to the other. The slatted ceiling
+    // covers the island and pale panels cover the tracks.
+    const [l,r]=ends.map(e=>e.toe)
+    box((l+r)/2,4.42,0,r-l,.28,20.2,0x393e43)
+    hallCeiling(solid,{l,r,back:-4.1,front:4.1},4.41,{...finish.ceiling,color:0x55585b})
+    for(const side of [-1,1])
+      solid.quad([l,4.4,side*4.1],[r,4.4,side*4.1],[r,4.4,side*9.9],[l,4.4,side*9.9],0xbab7b0,[1,1,1,1])
   }
   for(const {x,seat} of furniture){
     if(seat){
@@ -101,7 +123,8 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
   }
   for(const e of ends){
     const {toe,sign:s,run,rise,top,lane,north,south,end}=e
-    const width=south-north,mid=(north+south)/2
+    const width=south-north,mid=(north+south)/2,floor=terminal?0xd3d0c7:finish.floor
+    const l=Math.min(toe,end),r=Math.max(toe,end)
     const long=(a:number,b:number,y:number,z:number,h:number,w:number,color:number)=>
       box((a+b)/2,y,z,Math.abs(b-a),h,w,color)
     if(top<0||top>length)long(s<0?0:length,top+s*2.6,-.3,0,.3,7,0xb7b5af)
@@ -130,31 +153,33 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
     box(toe,rise+1.04,lane,.12,.065,3,black)
     sign('↓  Laituri · Plattform',[top,rise+2.9,lane],3.7,true)
     for(const z of [lane-1.22,lane+1.22])box(top,rise+3.09,z,.045,1.1,.045,frame)
-    long(toe,top,rise-.25,(north+lane-1.46)/2,.25,lane-1.46-north,white)
-    long(toe,top,rise-.25,(south+lane+1.46)/2,.25,south-lane-1.46,white)
+    long(toe,top,rise-.25,(north+lane-1.46)/2,.25,lane-1.46-north,floor)
+    long(toe,top,rise-.25,(south+lane+1.46)/2,.25,south-lane-1.46,floor)
     // Cut the upper deck around each travelling car.
     const near=top+s*.3,far=top+s*2.5
-    long(top,near,rise-.25,mid,.25,width,0xcac9c6)
-    long(far,end,rise-.25,mid,.25,width,0xcac9c6)
+    long(top,near,rise-.25,mid,.25,width,floor)
+    long(far,end,rise-.25,mid,.25,width,floor)
     let edge=north
-    for(const l of e.lifts){
-      long(near,far,rise-.25,(edge+l.z-1.05)/2,.25,l.z-1.05-edge,0xcac9c6)
-      edge=l.z+1.05
+    for(const c of e.lifts){
+      long(near,far,rise-.25,(edge+c.z-1.05)/2,.25,c.z-1.05-edge,floor)
+      edge=c.z+1.05
     }
-    long(near,far,rise-.25,(edge+south)/2,.25,south-edge,0xcac9c6)
+    long(near,far,rise-.25,(edge+south)/2,.25,south-edge,floor)
     if(buried){
       long(toe,end,-1.6,0,.4,20,0x444344)
       box(end,-1.6,0,.35,rise+1.6,7.2,0x87827d)
       for(const side of [-1,1])long(toe,end,-1.6,side*3.58,rise+1.3,.16,0x9d9990)
-      const mouth=s<0?-13:length+13
-      box(mouth,4.0,0,.45,rise-4.3,20,0x3e3d40)
+      // The well rises between two walls. Trains leave through the mouths on
+      // either side, under the same slab as the platform.
+      const mouth=s<0?-13:length+13,edge=s<0?0:length
+      box(toe,4.42,0,.3,rise-4.67,7.32,0x9d9990)
       for(const side of [-1,1]){
-        box(mouth,0,side*9.38,.45,4,1.25,0x454448)
-        box(mouth,0,side*4.02,.45,4,.65,0x454448)
-      }
-      for(const v of [-1,1]){
-        long(toe,end,-1.6,v*9.8,rise+1.6,.25,0x746e6a)
-        long(toe,end,rise-.35,v*9.2,.29,5,0x9c9b96)
+        box(mouth,-1.6,side*9.38,.45,6.3,1.25,0x454448)
+        box(mouth,-1.6,side*4.02,.45,6.3,.65,0x454448)
+        box(mouth,4,side*6.55,.45,.7,4.41,0x454448)
+        long(toe,end,4.42,side*6.83,.28,6.34,0x8d8b86)
+        long(edge,end,-1.6,side*9.99,6.3,.25,0x90959c)
+        long(edge,mouth,-1.85,side*6.8,.24,6.4,0x443f3c)
       }
     }
     if(!buried){
@@ -166,8 +191,8 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
         for(let x=0;x<Math.abs(end-toe);x+=4)box(toe+s*x,-1.7,v,.27,rise+1.7,.27,frame)
       }
     }
-    const overhang=buried?1.6:.4,inner=toe-s*overhang,outer=end+s*overhang
     const peak=terminal?1.42:e.stairsOnly?.94:0
+    const overhang=buried?2.2:.4,inner=toe-s*overhang,outer=end+s*Math.max(overhang,peak?0:e.porch??0)
     if(peak){
       for(const z of [north,south]){
         glass.quad([inner,rise+4.3,z],[outer,rise+4.3,z],
@@ -177,19 +202,23 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
           [x,rise+4.3+peak,mid],[x,rise+4.3,z],0x9ccade)
       }
     }else{
-      long(inner,outer,rise+4.3,mid,.22,width+2*overhang,0x44484d)
-      for(const z of [north,south])long(inner,outer,rise+4.16,z+Math.sign(z)*overhang,.32,.14,frame)
+      const [a,b]=[Math.min(inner,outer),Math.max(inner,outer)]
+      long(inner,outer,rise+4.3,mid,.22,width+2*overhang,finish.fascia)
+      solid.quad([a,rise+4.285,north-overhang],[a,rise+4.285,south+overhang],
+        [b,rise+4.285,south+overhang],[b,rise+4.285,north-overhang],buried?0xa9a7a1:0x8f9599,[.85,.85,.85,.85])
+      hallCeiling(solid,{l:l+.1,r:r-.1,back:north+.1,front:south-.1},rise+4.07,finish.ceiling)
+      if(e.porch)for(const z of [mid-3.6,mid+3.6])long(end+s*(e.porch-1),end+s*(e.porch-.8),rise,z,4.3,.2,0x46525f)
+      for(const z of [north,south])long(inner,outer,rise+4.16,z+Math.sign(z)*overhang,.36,.14,finish.fascia)
     }
     glass.box(toe,rise,mid,.08,4.3,width,0x9fbdd1)
-    if(buried)box(toe,rise,mid,.14,2.8,width,0xb4afa8)
+    if(buried)cladWall(solid,'z',toe,north,south,rise,2.8,s<0?1:-1,finish.wall)
     for(let z=north+1.5;z<south;z+=1.5)box(toe,rise,z,.12,4.3,.09,frame)
     for(const h of [.12,2.45,4.16])box(toe,rise+h,mid,.14,.12,width,frame)
-    const finish=buried?0x918e8a:0x9f9e99
-    for(let i=1;i<Math.abs(end-top)-2.5;i++){
-      const x=top+s*(2.5+i)
-      box(x,rise+.002,mid,.018,.006,width,finish)
-    }
-    for(const l of e.cars)sign('↕  Hissi · Hiss',[l.x-l.sign*1.15,rise+2.57,l.z],2.2,true)
+    floorJoints(solid,{l,r,back:north,front:south},rise+.002,[
+      {l:Math.min(toe,top),r:Math.max(toe,top),back:lane-1.5,front:lane+1.5},
+      ...e.lifts.map(c=>({l:Math.min(near,far),r:Math.max(near,far),back:c.z-1.05,front:c.z+1.05})),
+    ],terminal?0xb5b2a9:finish.joint)
+    for(const c of e.cars)sign('↕  Hissi · Hiss',[c.x-c.sign*1.15,rise+2.57,c.z],2.2,true)
     for(let x=0;x<Math.abs(end-toe);x+=3){
       for(const z of [north,south]){
         if(!e.entries.some(d=>d.side&&Math.abs(d.x-toe-s*x)<1.9))box(toe+s*x,rise,z,.18,4.3,.18,frame)
@@ -200,16 +229,37 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
         box(u,rise+4.18,mid,.1,peak,.1,frame)
       }
       box(u,rise+4.1,mid,.16,.2,width,frame)
-      for(const z of [mid-2,mid+2])box(toe+s*x,rise+4,z,1.15,.12,.17,0xfffcde)
+      if(peak)for(const z of [mid-2,mid+2])box(toe+s*x,rise+4,z,1.15,.12,.17,0xfffcde)
     }
     for(const z of [north,south]){
       const entry=e.entries.find(d=>d.side&&d.out===Math.sign(z))
       const pieces=entry?[[Math.min(toe,end),entry.x-1.5],[entry.x+1.5,Math.max(toe,end)]]:[[toe,end]]
       for(const [a,b] of pieces){
         glass.box((a+b)/2,rise,z,Math.abs(b-a),4.3,.06,0x9fbdd1)
-        if(buried)long(a,b,rise,z,2.8,.14,0xb4afa8)
-        else long(a,b,rise+2.45,z,.1,.09,red)
+        // Rastila's rooms stand along the north side of the west hall.
+        const lined=buried||!peak&&z<mid
+        if(lined)cladWall(solid,'x',z,Math.min(a,b),Math.max(a,b),rise,buried?2.8:2.4,z<mid?-1:1,finish.wall)
+        if(!buried)long(a,b,rise+2.45,z,lined?.24:.1,lined?.3:.09,red)
       }
+      // Timetables hang where the wall runs clear of doors and stairs.
+      const board=top+s*(Math.abs(end-top)*.62)
+      if(!entry&&Math.abs(end-top)>5)noticeCase(solid,'x',z+(z<mid?.14:-.14),board,rise,z<mid?1:-1)
+    }
+    if(peak&&e.porch){
+      // Glass carried on past the door over the approach.
+      const z=e.entries.find(d=>!d.side)?.z??mid,far=end+s*e.porch,count=Math.ceil(e.porch/4)
+      for(const side of [-1,1]){
+        const edge=z+side*3.3
+        glass.quad([end,rise+3.7,edge],[far,rise+3.7,edge],[far,rise+4.7,z],[end,rise+4.7,z],0x9ccade)
+        for(const k of [0,.5])long(end,far,rise+3.62+k,edge+(z-edge)*k,.1,.1,frame)
+        for(let i=0;i<=count;i++){
+          const x=end+s*(.4+(e.porch-.6)*i/count)
+          if(i)box(x,rise,edge,.2,3.7,.2,frame)
+          solid.quad([x,rise+3.6,edge],[x,rise+3.74,edge],[x,rise+4.74,z],[x,rise+4.6,z],frame)
+        }
+      }
+      long(end,far,rise+4.62,z,.12,.12,frame)
+      for(let i=1;i<=count;i++)box(end+s*(.4+(e.porch-.6)*i/count),rise+3.62,z,.1,.1,6.6,frame)
     }
     for(const z of [north,south]){
       long(toe,end,rise+3.1,z,.16,.22,frame)
@@ -219,7 +269,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
     const panels=front?[[north,front.z-1.5],[front.z+1.5,south]]:[[north,south]]
     for(const [a,b] of panels){
       glass.box(end,rise,(a+b)/2,.08,4.3,b-a,0x9fbdd1)
-      if(buried)box(end,rise,(a+b)/2,.14,2.8,b-a,0xb4afa8)
+      if(buried)cladWall(solid,'z',end,a,b,rise,2.8,s<0?-1:1,finish.wall)
       for(let z=a+1.5;z<b;z+=1.5)box(end,rise,z,.12,4.3,.09,frame)
     }
     for(const door of e.entries){
@@ -227,27 +277,17 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
       if(e.streetLift&&side){
         const {x:lx,bottom}=e.streetLift
         box(lx+3.05,rise-.24,north-1.35,3.9,.24,2.7,white)
-        box(lx+3.45,bottom-.24,north-3.5,9.1,.24,7,0xb6b8b8)
-        sign('B  '+station.fi,[x,bottom+2.55,z-2.6],3.2,false)
-      }else if(door.apron){
-        const [depth,left,right]=door.apron,middle=(left+right)/2
-        const cx=x+(side?middle:out*depth/2),cz=z+(side?out*depth/2:middle)
-        const w=side?right-left:depth,d=side?depth:right-left
-        box(cx,rise-.35,cz,w,.35,d,0xb6b8b8)
-        for(let i=1;i<w;i++)box(cx-w/2+i,rise,cz,.018,.008,d,steel)
-        if(!buried)for(const v of [-1,1]){
-          box(cx,rise-.85,cz+v*(d/2-.3),w,.5,.5,0x64666a)
-          box(cx,-1.7,cz+v*(d/2-.3),.54,rise+.9,.54,0x949799)
-        }
+        sign('B  '+station.fi,[x,bottom+2.55,z-2.6],3.2,false,true)
       }
       for(const flank of [-1,1]){
         const u=x+(side?flank*1.52:0),v=z+(side?0:flank*1.52)
         box(u,rise,v,.15,3.2,.15,steel)
       }
       box(x,rise+2.52,z,side?3.2:.26,.12,side?.26:3.2,black)
-      sign('M  '+station.fi+'   '+door.label,[x,rise+2.86,z],4.6,!side)
+      for(const face of [-1,1])sign('M  '+station.fi+'   '+door.label,
+        [x+(side?0:face*.24),rise+2.78,z+(side?face*.24:0)],4.6,!side,true)
       if(door.bus)sign(door.label+'   Bussit · Bussar   '+door.bus,
-        [x-(side?0:out*.24),rise+3.46,z-(side?out*.24:0)],5.4,!side)
+        [x-(side?0:out*.24),rise+3.36,z-(side?out*.24:0)],5.4,!side)
     }
     sign(e.entries.map(d=>d.label).join('  ')+'   ↑   Ulos · Ut',[toe-s*1.5,2.8,0],4.3,true)
     if(e.stairs){
@@ -288,6 +328,8 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture}:Layou
       })
     }
   }
+  drawApproach(approach,solid,glass,z=>Math.abs(z)<11)
+  for(const c of approach.canopies)drawCanopy(solid,c)
   free.push(solid.finish(group),glass.finish(group,.29))
   return {group,update(){for(const draw of cars)draw()},dispose(){
     for(const release of free)release()

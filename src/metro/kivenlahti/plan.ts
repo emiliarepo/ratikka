@@ -6,7 +6,9 @@ export const liftU=22.4, depth=1.2, cars=[.4,4.6]
 export const front=liftU-depth, back=liftU+depth
 export const opening={left:-7.9,right:6.2}
 export const columns=[30.5,38.5]
-export const readers=[31.2,33.6,35.4,37.8]
+// The reader line stands clear of the upper comb. ALA's hall view 2441 puts blue barriers in the same row.
+export const readers=[31.2,33.5,35.2,37.8],readerV=33.6,columnV=31.4
+export const barriers=[[24.2,25.8],[37.95,39.3]] as const
 export const pitch=1.8
 export const lanes=[-pitch,0,pitch]
 export const banks=[

@@ -45,6 +45,11 @@ export function branchTracks(directions:TrackDirection[],layer:Group,structures=
             if(!structures)continue
             if(section.kind==='covered'&&!atStation){
               box(s,-.4,side*2.35,step,5.45,.16,0x403f43)
+              // Rastila's covered approach stands clear of the packed cutting.
+              if(d.stops.some(t=>t.station==='1000116'&&Math.abs(t.s-s)<170)){
+                box(s,-.4,side*2.49,step,5.56,.1,0x9b9a94)
+                box(s,5.17,side*1.27,step,.06,2.54,0xa3a29b)
+              }
               if(i%4===0)box(s,3.54,side*2.21,.95,.1,.16,0xffe6bb)
             }
           }

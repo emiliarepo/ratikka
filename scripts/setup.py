@@ -38,7 +38,6 @@ def main():
     parser.add_argument('--colours', action='store_true', help='Sample optional municipal wall and roof colours')
     parser.add_argument('--week', help='Service Monday in the downloaded HSL feed')
     metro_option(parser)
-    parser.add_argument('--mac', action='store_true', help='Also build the local macOS app')
     args = parser.parse_args()
     command = [install(), '-B', 'scripts/build.py', '--fetch']
     if args.colours:
@@ -47,8 +46,6 @@ def main():
         command.extend(['--week', args.week])
     if args.metro:
         command.extend(['--metro', args.metro])
-    if args.mac:
-        command.append('--mac')
     subprocess.run(command, cwd=ROOT, check=True)
     print('\nReady. Run npm start from the project directory.')
 

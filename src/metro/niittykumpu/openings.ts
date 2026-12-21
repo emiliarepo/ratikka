@@ -71,14 +71,17 @@ export const niittykumpuTerrainRects=[
 ] as const
 
 export function niittykumpuTerrainCut(x?:number,z?:number,size=0){
-  if(x!==undefined&&z!==undefined&&(x> -10120||x+size< -10149||z> -58||z+size< -114))return ''
+  // Tile borders hang 5 m skirts through the hall and the B passage below them.
+  const skirts=x===undefined||z===undefined||x<= -10120&&x+size>= -10240&&z<= -58&&z+size>= -165
+  if(!skirts)return ''
   const cuts=niittykumpuTerrainRects.map(rect=>{
     const [a,b,d,e]=rect.map(n=>n.toFixed(2))
     return `(u>=${a}&&u<=${b}&&v>=${d}&&v<=${e})`
   })
   return `{vec2 p=worldPos.xz-vec2(${x0},${z0});
     float u=dot(p,vec2(${c},${s})),v=dot(p,vec2(${-s},${c}));
-    if(worldPos.y>3.5&&worldPos.y<5.0&&(${cuts.join('||')}))discard;}`
+    if(worldPos.y>3.5&&worldPos.y<5.0&&(${cuts.join('||')}))discard;
+    if(worldPos.y<1.4&&((u> -21.0&&u<17.6&&v> -4.5&&v<31.0)||(u> -85.0&&u< -12.0&&v> -30.0&&v<27.0)))discard;}`
 }
 
 // Sea level intersects the transfer hall and the two flights meeting it.
