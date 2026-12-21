@@ -18,7 +18,7 @@ import {nativePassengerAperture} from './access/native-passenger-aperture.js'
 import {m300DoorFrame,m300Side,M300_WIDTH} from './m300/geometry.js'
 import {saloonFor,type Crossing} from './m300/saloon.js'
 import {stockGeometry,type MetroStock} from './stock.js'
-import type {JourneyInput,MetroSurfaceLease,Session,SessionSave} from '../core/session.js'
+import type {JourneyInput,Session,SessionSave} from '../core/session.js'
 import {stationFrame,type Obstacle,type Point,type Station} from './stations/frame.js'
 import {M300_FLOOR} from './m300/index.js'
 import type {Duty} from './tapiola-service.js'
@@ -302,7 +302,6 @@ export class MetroJourney {
   get canReachCab(){return !this.rider||this.saloon.atDrivingEnd(this.rider)}
   get through(){return !!(this.service.throughService&&this.mappedWalk)}
   private turn?:Duty
-  private stoppedManualStock?:{direction:DirectionId;frame:MetroFrame}
   get nativeRideDoor(){return this.physicallyBoardedDoor}
 
   constructor(readonly service:MetroService,readonly obstacles:readonly Obstacle[],
@@ -396,7 +395,6 @@ export class MetroJourney {
     this.physicallyBoardedDoor=undefined
     this.rider=undefined
     this.transit=undefined
-    this.stoppedManualStock=undefined
     this.turn=undefined
     this.velocity={x:0,z:0}
     this.arrived=false
@@ -534,7 +532,6 @@ export class MetroJourney {
     this.turn=turn?.duty
     this.rider=t?.rider?{...t.rider}:undefined
     this.transit=undefined
-    this.stoppedManualStock=undefined
     this.physicallyBoardedDoor=undefined
     this.person=person
     this.lastEntrance=entrance?.id??''
@@ -790,31 +787,6 @@ export class MetroJourney {
   private berthTolerance(index:number){
     return berthTolerance(this.route.stations[index],this.direction,this.service.eastCabPractice||this.service.throughService,this.stock)
   }
-  /** The actual driving train must be held at the nominal final berth.
-   * Do not reuse timetable dwell or the outside Door View as authority. */
-  /** This exact walker is already physically on the retained platform.
-   * Keep the stopped vehicle and live clock; never start a second journey. */
-  adoptManualTerminalPlatform(session:Session,lease:MetroSurfaceLease,walker:MetroWalker,velocity:{x:number;z:number}){
-    const frame=this.train,last=frame?.run.last??-1
-    if(this.mode!=='drive'||!frame||frame.path||frame.fitTail||frame.s!==this.route.stops[last].s||
-      frame.stop!==last||frame.next!==last||frame.speed!==0||frame.doors<.94||
-      this.handle.power!==0||this.handle.brake<.99||this.station!==this.route.stations[last]||
-      !this.nativePlatformFoot(this.direction,last,[walker.x,walker.y,walker.z])||
-      !session.completeMetroSurfaceWalk(lease,this.clock,walker,velocity))return false
-    this.stoppedManualStock={direction:this.direction,frame}
-    this.person=walker
-    Object.assign(this.velocity,velocity)
-    this.train=undefined
-    this.mode='walk'
-    this.opening=false
-    return true
-  }
-  stoppedCabEgressReady(){
-    const f=this.train,last=f?.run.last??-1
-    return this.mode==='drive'&&!!f&&!f.path&&!f.fitTail&&f.stop===last&&f.next===last&&
-      this.station===this.route.stations[last]&&
-      f.s===this.route.stops[last].s&&f.speed===0&&f.doors===0&&!this.opening&&this.handle.power===0
-  }
   get turning(){return !!this.turn}
   get changingEnds(){return !!this.turn&&!!this.rider}
   get returnCabDistance(){return this.rider?Math.max(0,this.saloon.leadingDoor-this.rider.z):0}
@@ -889,7 +861,6 @@ export class MetroJourney {
     return driverReadout(f?.speed??0,this.turn?50:f?Math.round(this.route.limit(f.s)*3.6):0,this.opening,f?.doors??0)
   }
   frames(direction:DirectionId){
-    const route=this.routes[direction]
     const returns=this.service.tapiola?.frames(this.clock,direction,this.changes)??[]
     const rows=[...this.service.corridors.flatMap(pair=>pair[direction].at(this.clock,this.changes)).filter(f=>!returns.some(x=>x.run===f.run&&x.offset===f.offset)),...returns]
     if(this.turn&&this.train){
@@ -897,8 +868,6 @@ export class MetroJourney {
       if(this.direction===direction)other.push(this.train)
       return other
     }
-    const hold=this.stoppedManualStock
-    if(this.walking&&hold?.direction===direction)return [...rows.filter(row=>row.run.id!==hold.frame.run.id),hold.frame]
     const f=this.train
     if(!f||this.direction!==direction||this.mode!=='drive')return rows
     return [...rows.filter(row=>row.run.id!==f.run.id),f]

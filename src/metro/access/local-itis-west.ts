@@ -14,18 +14,11 @@ const digest='1d7966ecd415966d31976c435c03f57c65949295e924df5477acac73db3ed53b'
 
 /** No new model, route, Ground provider, authority or tile substitution.
  * Verify both exact leaves before accepting the whole private overlay. */
-export function prepareLocalItisWest(files:MetroReleaseFiles,data:MetroData,scene:Scene){
-  return prepareItisWest(files,data,scene)
-}
-export function prepareSourceItisWest(files:MetroReleaseFiles,data:MetroData,scene:Scene,
+export async function prepareSourceItisWest(files:MetroReleaseFiles,data:MetroData,scene:Scene,
   mountedFooting:(ground:Ground,atlas:EasternScene)=>boolean){
-  return prepareItisWest(files,data,scene,mountedFooting)
-}
-async function prepareItisWest(files:MetroReleaseFiles,data:MetroData,scene:Scene,
-  mountedFooting?:(ground:Ground,atlas:EasternScene)=>boolean){
   const source=eastAccess(data),stock=eastAsset(data,role)
   const pair=nativeStreetPair(data)
-  if((!mountedFooting&&files.revision!==itisAReviewed.release)||pair?.revision!==files.revision||
+  if(pair?.revision!==files.revision||
      pair.appSource!==files.appSource||pair.companion!==files.hashMap['metro-world.rc']||source?.pack!==itisAReviewed.metro||!stock||
      files.hashMap['city.json']!==itisAReviewed.city||files.hashMap['metro.rc']!==itisAReviewed.metro||
      files.hashMap['paths.rc']!==itisAReviewed.paths||files.hashMap[role]!==digest)
@@ -49,7 +42,7 @@ async function prepareItisWest(files:MetroReleaseFiles,data:MetroData,scene:Scen
   }
   return Object.freeze({pair:Object.freeze([a,b] as const),
     mounted(d:MetroData,atlas:EasternScene,ground:Ground,stage:Scene,landmarks:Group){
-      if(d!==data||stage!==scene||!(mountedFooting?mountedFooting(ground,atlas):ground.eastAccess===atlas.street)||landmarks.parent!==scene||
+      if(d!==data||stage!==scene||!mountedFooting(ground,atlas)||landmarks.parent!==scene||
          atlas.group.parent!==landmarks||atlas.itisArtwork.parent!==atlas.group)return false
       const first=atlas.walker(ITAKESKUS,a,ground)
       return !!first&&atlas.walker(ITAKESKUS,b,ground)===first

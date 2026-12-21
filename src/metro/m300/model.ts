@@ -359,7 +359,7 @@ export function buildCar(materials: Materials, near: boolean, i: number, doors: 
   const cabEnd = i===0 ? 1 : i===3 ? -1 : 0;
   const body = new T.Group(),
     kit = batch(body, materials);
-  const { box, rod, strip, grid } = kit;
+  const { box, strip, grid } = kit;
   const start = cabEnd === -1 ? -10.08 : cabEnd ? -10.6 : -10.655,
     end = cabEnd === 1 ? 10.08 : cabEnd ? 10.6 : 10.655;
   const mid = (start + end) / 2,

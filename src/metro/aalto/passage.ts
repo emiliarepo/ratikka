@@ -618,7 +618,7 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
       function inclined(s:number,d:number,h:number):Point{
         return [s,h,d]
       }
-      const a=upper.s,e=a+upper.run
+      const a=upper.s
       const n=Math.ceil(upper.run/(high?.94:1.22))
       for(let i=0;i<n;i++){
         const u=a+i*upper.run/n,v=a+(i+1)*upper.run/n

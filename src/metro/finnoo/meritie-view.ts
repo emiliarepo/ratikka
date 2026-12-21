@@ -3,12 +3,28 @@ import {escalatorHeight} from '../escalator/index.js'
 import {Batch,bindArtwork,type Point} from '../stations/frame.js'
 import {batchArtwork,paint} from '../stations/finishes.js'
 import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
+import {floorGuide,guideBend,type GuideBand} from '../stations/floor-guide.js'
+import {metroPylon} from '../stations/pylon.js'
+import {reedGlass} from './glazing.js'
 import type {HallFloor} from '../west/contact.js'
 import type {Meritie} from './meritie.js'
 import type {finnooWestPlan} from './west.js'
 
 const stone=0xded9cc,steel=0xa9adaf,dark=0x292a30,light=0xfffdf3
 type West=ReturnType<typeof finnooWestPlan>
+
+export const guideBands:readonly GuideBand[]=[[-.5,.5,0x3b3d42],[-.56,-.5,0xfff1a4]]
+
+/** Clip a grid line to a hall outline and the solids standing in it. */
+export function spans(rings:readonly HallFloor['plan'][],at:number,swap:boolean){
+  const cuts:number[]=[]
+  for(const ring of rings)ring.forEach((p,i)=>{
+    const q=ring[(i+1)%ring.length],[a,c]=swap?[p[1],p[0]]:p,[b,d]=swap?[q[1],q[0]]:q
+    if((at<a)!==(at<b))cuts.push(c+(d-c)*(at-a)/(b-a))
+  })
+  cuts.sort((a,b)=>a-b)
+  return Array.from({length:cuts.length>>1},(_,i)=>[cuts[2*i],cuts[2*i+1]] as const)
+}
 
 export function finnooRooms(group:Group,release:(()=>void)[]){
   return function room(axis:Pick<West,'world'|'dx'|'dz'>){
@@ -54,54 +70,45 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
       node.add(face)
       release.push(()=>{face.geometry.dispose();face.material.dispose();map.dispose()})
     }
-    function shell({plan,y,open}:HallFloor,top:number,glass:number[],rails:number[]=[],floorPlan=plan){
+    function shell({plan,y,open}:HallFloor,top:number,glass:number[],rails:number[]=[],
+      {floorPlan=plan,island,ceiling=dark}:{floorPlan?:HallFloor['plan'];island?:HallFloor['plan'];ceiling?:number}={}){
       const points=floorPlan.map(([x,z])=>new Vector2(x,z))
+      const hole=island?.map(([x,z])=>new Vector2(x,z))
       for(const h of [y,top]){
         const outline=h===y?points:plan.map(([x,z])=>new Vector2(x,z))
-        const p=(i:number):Point=>[outline[i].x,h,outline[i].y]
-        for(const [a,b,c] of ShapeUtils.triangulateShape(outline,[])){
-          mesh.quad(p(a),p(b),p(c),p(c),h===y?0xbab7b0:dark)
+        const corners=[...outline,...hole??[]]
+        const p=(i:number):Point=>[corners[i].x,h,corners[i].y]
+        for(const [a,b,c] of ShapeUtils.triangulateShape(outline,hole?[hole]:[])){
+          mesh.quad(p(a),p(b),p(c),p(c),h===y?0xbab7b0:ceiling)
         }
       }
       // Clip the joints to each concave hall so no grid crosses a well.
+      const rings=island?[floorPlan,island]:[floorPlan]
       for(const swap of [true,false]){
-        const rows=points.map(p=>swap?new Vector2(p.y,p.x):p)
-        const edges=rows.map(p=>p.x)
-        for(let x=Math.ceil(Math.min(...edges));x<Math.max(...edges);x++){
-          const cuts:number[]=[]
-          rows.forEach((a,i)=>{
-            const b=rows[(i+1)%rows.length]
-            if((x<a.x)!==(x<b.x))cuts.push(a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x))
-          })
-          cuts.sort((a,b)=>a-b)
-          for(let j=0;j<cuts.length;j+=2){
-            const len=cuts[j+1]-cuts[j],mid=cuts[j]+len/2
-            if(len<.02)continue
-            mesh.box(swap?mid:x,y+.001,swap?x:mid,swap?len:.012,.001,swap?.012:len,0x928e88)
-          }
+        const edges=floorPlan.map(p=>p[swap?1:0])
+        for(let x=Math.ceil(Math.min(...edges));x<Math.max(...edges);x++)for(const [a,b] of spans(rings,x,swap)){
+          const len=b-a,mid=(a+b)/2
+          if(len>=.02)mesh.box(swap?mid:x,y+.001,swap?x:mid,swap?len:.012,.001,swap?.012:len,0x928e88)
         }
       }
       plan.forEach(([x,z],i)=>{
         if(open.includes(i)||rails.includes(i))return
         const [u,v]=plan[(i+1)%plan.length],len=Math.hypot(u-x,v-z)
         const p=(s:number,h:number):Point=>[x+(u-x)*s,h,z+(v-z)*s]
-        const glazing=glass.includes(i)
-        mesh.quad(p(0,y),p(1,y),p(1,top),p(0,top),glazing?0x9eb7c2:stone,
-          glazing?[.46,.57,1.44,1.23]:[.67,.67,1.05,1.05])
-        const n=Math.ceil(len/(glazing?1.26:1.55))
+        if(glass.includes(i)){
+          reedGlass(mesh,[x,z],[u,v],y,top,0x8fa9b5,0x44484c)
+          return
+        }
+        mesh.quad(p(0,y),p(1,y),p(1,top),p(0,top),stone,[.67,.67,1.05,1.05])
+        const n=Math.ceil(len/1.55)
         for(let j=0;j<n;j++){
           const [a,,b]=p(j/n,y)
-          if(glazing){
-            mesh.box(a,y,b,.08,top-y,.08,0x44484c)
-            for(let k=1;k<5;k++){
-              const [l,,r]=p((j+k/5)/n,y)
-              mesh.box(l,y+2.94,r,.024,top-y-2.94,.024,steel)
-            }
-          }else for(let h=.56;h<top-y;h+=1.17)mesh.box(a,y+h,b,.034,.034,.034,0x827d75)
+          for(let h=.56;h<top-y;h+=1.17)mesh.box(a,y+h,b,.034,.034,.034,0x827d75)
         }
       })
     }
-    return {node,mesh,box:mesh.box.bind(mesh),board,shell,finish:()=>release.push(mesh.finish(node))}
+    const pylon=(...at:Point)=>{release.push(metroPylon(node,mesh,at))}
+    return {node,mesh,box:mesh.box.bind(mesh),board,shell,pylon,finish:()=>release.push(mesh.finish(node))}
   }
 }
 
@@ -111,15 +118,6 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   const room=finnooRooms(group,release)
   const corridor=room(west)
   corridor.shell(passage,V+west.roof,[])
-  function guide(batch:Batch,y:number,a:number,b:number,x:number,z:number){
-    const len=Math.hypot(x-a,z-b)
-    const p=(u:number,v:number,w:number):Point=>[u+(z-b)*w/len,y+.006,v+(a-x)*w/len]
-    for(const [l,r,col] of [[-.5,.5,0x424449],[-.55,-.5,0xfff1a4]])
-      batch.quad(p(a,b,l),p(a,b,r),p(x,z,r),p(x,z,l),col)
-  }
-  guide(corridor.mesh,V,22.4,-5.95,22.4,-16)
-  guide(corridor.mesh,V,22.4,-16,26.8,-25.5)
-  guide(corridor.mesh,V,26.8,-25.5,32.25,-27.95)
   for(let i=0;i<22;i++){
     const u=i<10?22.6:22.6+(i-10)*.47
     corridor.box(u,V+4.12,-6.45-i,3.8,.046,.048,i%3===0?light:steel)
@@ -231,7 +229,8 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
       slab(x,y,z,angle?.052:.92,2.61,angle?.92:.052,0x80969e)
       for(const h of [.94,1.03,1.51])slab(x,y+h,z,angle?.067:.92,.029,angle?.92:.067,light)
     }
-    slab(u,y+2.61,v,angle?.45:4.83,roof-y-2.61,angle?4.83:.45,0x7d939e)
+    slab(u,y+2.61,v,angle?.45:4.83,.69,angle?4.83:.45,steel)
+    slab(u-(angle?.03:0),y+3.3,v+(angle?0:.03),angle?.06:4.83,roof-y-3.3,angle?4.83:.06,0x8fa9b5)
     street.board(u+angle*.25,y+2.62,v+(angle?0:.25),angle,angle?'A':'B')
     street.board(u-angle*.25,y+2.62,v-(angle?0:.25),angle?1:2,angle?'portalA':'portalB')
   }
@@ -261,7 +260,8 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   slab((shaft+depth+head)/2,A-.18,7.49,head-shaft-depth,1.14,.12,steel)
   slab((shaft+depth+head)/2,A+.96,7.49,head-shaft-depth,.06,.15,0x8e7051)
   slab((shaft+depth+foot)/2,roof,7.38,shaft+depth-foot,.12,.34,dark)
-  slab(shaft,B+2.8,5.46,2*depth,roof-B-2.8,4.16,0x47535d)
+  // Both cars pass the upper floor in one glazed shaft with a dividing frame.
+  for(const [v,w] of [[3.39,.08],[5.535,.05],[7.52,.08]])slab(shaft,B,v,2*depth,roof-B,w,0x47535d)
   for(const z of [7.4,11.31]){
     for(const u of [foot+.15,head-.15])slab(u,u<head?B:A,z,.18,roof-(u<head?B:A),.18,steel)
   }
@@ -273,35 +273,33 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   }
   for(const v of [4.1,8.25,12.4])for(let u=-4;u<29;u+=3.6)slab(u,roof-.09,v,.18,.065,.18,light)
   for(let i=0;i<9;i++)slab(-23+i*2.1,roof-.1,26-i*1.9,.92,.063,.12,light)
-  guide(street.mesh,B,-25.9,26.4,-5.7,9)
-  guide(street.mesh,B,-5.7,9,0,6.7)
-  slab(0,B+.003,3.35,.055,.004,6.7,0xffeeac)
-  slab(5.77,B+.003,5.46,11.54,.004,.054,0xffeeac)
-  slab(23.95,A+.003,8.82,10.6,.004,.055,0xffeeac)
+  // Photographs show one narrow luminous line in the daylit halls.
+  const line:readonly GuideBand[]=[[-.03,.03,0xffeeac]]
+  const joint:Point=[0,B,5.46]
+  floorGuide(street.mesh,[[-25.9,B,26.4],...guideBend([-25.9,B,26.4],[-5.7,B,9],joint,3),
+    ...guideBend([-5.7,B,9],joint,[0,B,0],2),[0,B,0]],line,.006)
+  floorGuide(street.mesh,[[0,B,4],...guideBend([0,B,4],[0,B,5.46],[4,B,5.46],1.4),[11.54,B,5.46]],line,.004)
+  floorGuide(street.mesh,[[29.25,A,8.82],[19.3,A,8.82]],line,.006)
+  floorGuide(street.mesh,[[13.86,A,5.46],...guideBend([13.86,A,5.46],[17,A,5.46],[21,A,8.82],1.6),
+    ...guideBend([17,A,5.46],[21,A,8.82],[24,A,8.82],1.6)],line,.004)
   // Upper clock and the canopy over each threshold.
   slab(23.1,A+3.03,6,.053,roof-A-3.03,.053,dark)
   hallClock(group,release,hall.world(23.1,A+2.75,6),Math.atan2(-hall.dz,hall.dx)-Math.PI/2)
-  slab(29.15,B-1,8.6,.18,A-B+1,17.2,0x535960)
   slab(24.19,A-.23,8.6,10.12,.21,17.2,0x65696c)
   for(const {plan:edge,y} of plan.approaches){
-    const underside=y===A?A-1.1:B-1.75
+    const underside=y===A?A-1.1:B-.22
     const points=edge.map(([x,z])=>new Vector2(x,z))
     const at=(i:number,h:number):Point=>[edge[i][0],h,edge[i][1]]
     for(const [a,b,c] of ShapeUtils.triangulateShape(points,[])){
       street.mesh.quad(at(a,y),at(b,y),at(c,y),at(c,y),0xaca9a3)
       street.mesh.quad(at(a,underside),at(b,underside),at(c,underside),at(c,underside),steel)
     }
+    for(const swap of [true,false])for(let x=-4;x<51;x+=2)for(const [a,b] of spans([edge],x,swap))
+      if(b-a>.1)slab(swap?(a+b)/2:x,y+.001,swap?x:(a+b)/2,swap?b-a:.016,.001,swap?.016:b-a,0x86837d)
     for(let i=0;i<edge.length;i++){
       const j=(i+1)%edge.length
       street.mesh.quad(at(i,y),at(j,y),at(j,underside),at(i,underside),steel)
     }
-  }
-  // Lower frontage continues beneath the upper hall and returns at the deck.
-  slab(20.37,B,.07,17.4,A-B,.14,0x535960)
-  for(let x=12;x<29;x+=1.4){
-    slab(x,B+.44,-.012,1.34,2.52,.02,0x799198)
-    slab(x,B+1.48,-.028,1.34,.04,.025,light)
-    slab(x-.68,B,-.018,.06,A-B,.05,steel)
   }
   for(const x of plan.racks){
     for(const z of [-1.46,-.54])slab(x,B,z,.055,.83,.055,steel)
@@ -335,6 +333,12 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
       street.mesh.quad([x,A+lo,z],[u,A+lo,v],[u,A+hi,v],[x,A+hi,z],steel)
     for(let j=0;j<n;j++)slab(x+(u-x)*j/n,A+.21,z+(v-z)*j/n,.032,.84,.032,steel)
   }
+  // The packed Meritie has no bridge at this height, so the deck ends at a rail.
+  for(const [x,z,u,v] of [[49.86,10.16,50.9,10.16],[50.9,10.16,50.9,17.12]]){
+    const n=Math.ceil(Math.hypot(u-x,v-z)/.16)
+    for(const h of [.12,1.08])street.mesh.quad([x,A+h,z],[u,A+h,v],[u,A+h+.07,v],[x,A+h+.07,z],steel)
+    for(let i=0;i<=n;i++)slab(x+(u-x)*i/n,A,z+(v-z)*i/n,.032,1.1,.032,steel)
+  }
   slab(40.13,A,17.12,21.75,.16,.12,steel)
   slab(40.13,A+1.05,17.12,21.75,.07,.08,steel)
   for(let x=29.4;x<51;x+=.16)slab(x,A+.16,17.12,.032,.89,.032,steel)
@@ -363,8 +367,45 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
       street.mesh.quad([x-.09,y+2.3,z],[x+.09,y+2.3,z],[a+.09,y+3.55,z],[a-.09,y+3.55,z],steel)
     }
   }
+  const [px,pz]=plan.pylon
+  street.pylon(px,B,pz)
+  exterior(street,A,B)
   street.finish()
   return ()=>release.forEach(f=>f())
+}
+
+// Mapped shell bw737312588 in the hall frame. Dark reeded glass wraps the low
+// escalator wing and the taller street block (ARK 1/2023, frames 036 and 048).
+const shell:HallFloor['plan']=[[-10.1,-.12],[29.37,-.12],[29.37,17.35],[-5.1,17.4],[-23.8,35.2],[-34.8,23.8]]
+function exterior({mesh}:ReturnType<ReturnType<typeof finnooRooms>>,A:number,B:number){
+  const tint=0x343d43,foot=B-2.6,low=A+4.7,high=A+7.6,step=4
+  const wall=(a:readonly [number,number],b:readonly [number,number],from:number,to:number)=>reedGlass(mesh,a,b,from,to,tint)
+  shell.forEach((a,i)=>{
+    const b=shell[(i+1)%shell.length]
+    if(i===0){
+      wall(a,[-2.42,a[1]],foot,low)
+      wall([-2.42,a[1]],[2.42,a[1]],B+3.3,low)
+      wall([2.42,a[1]],[step,a[1]],foot,low)
+      wall([step,a[1]],b,foot,high)
+    }else if(i===1){
+      wall(a,[a[0],6.4],foot,high)
+      wall([a[0],6.4],[a[0],11.24],foot,A-1.1)
+      wall([a[0],6.4],[a[0],11.24],A+3.3,high)
+      wall([a[0],11.24],b,foot,high)
+    }else if(i===2){
+      wall(a,[step,a[1]],foot,high)
+      wall([step,a[1]],b,foot,low)
+    }else wall(a,b,foot,low)
+  })
+  wall([step,-.12],[step,17.35],low,high)
+  const roof=(plan:HallFloor['plan'],y:number)=>{
+    const p=(i:number):Point=>[plan[i][0],y,plan[i][1]]
+    for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(([x,z])=>new Vector2(x,z)),[]))
+      mesh.quad(p(a),p(b),p(c),p(c),0x565b5e)
+    plan.forEach((_,i)=>floorGuide(mesh,[p(i),p((i+1)%plan.length)],[[-.15,.15,0x2c2f33]],.02))
+  }
+  roof(shell,low)
+  roof([[step,-.12],[29.37,-.12],[29.37,17.35],[step,17.35]],high)
 }
 
 export function hallClock(group:Group,release:(()=>void)[],point:Point,angle:number){

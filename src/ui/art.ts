@@ -24,4 +24,3 @@ export function pressed(el:Element,value:boolean){
 export const present=(node:HTMLElement,show:boolean)=>{if(node.hidden===show)node.hidden=!show}
 export const badge='<span class="line-no" id="hud-route"></span>'
 export const fields=(choices:readonly (readonly [string|number,string])[],value:string|number)=>choices.map(([id,label])=>'<option value="'+id+'" '+(String(id)===String(value)?'selected':'')+'>'+label+'</option>').join('')
-export const scale=(name:string,min:number,max:number,step:number,value:number)=>'<input aria-label="'+name+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'" data-setting="'+name+'">'

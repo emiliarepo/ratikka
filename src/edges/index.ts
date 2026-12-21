@@ -41,11 +41,6 @@ export function decodeEdges(tile:EdgeTile) {
   return {data, width:size, height:size}
 }
 
-export function edgeUniforms(tile:EdgeTile) {
-  const value = decodeEdges(tile)
-  return value ? {rcEdges:{value}} : {}
-}
-
 // Append after the rcLand declaration in the detailed terrain shader.
 // Order around a centre-to-centre square is NW, NE, SE, SW.
 export const edgeGLSL = `
