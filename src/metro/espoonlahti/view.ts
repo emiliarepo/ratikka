@@ -1,6 +1,7 @@
 import {Group,ShapeUtils,Vector2} from 'three'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {signPanels} from '../stations/finishes.js'
+import {floorGuide} from '../stations/floor-guide.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {hallStrip,liftPair} from '../stations/wayfinding.js'
 import {piers,plaza,centre,depth,foot,hall,head,platform,rise,roof,run,square,transfer,type EndPlan,type Letter} from './plan.js'
@@ -191,14 +192,7 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
     }
     solid.box((a+b)/2,y+.006,3,b-a,.003,.29,blue)
   }
-  function stripe(path:Point[],height=.014){
-    const edge=(j:number,side:number):Point=>{
-      const [x,y,z]=path[j],[a,,b]=path[Math.max(0,j-1)],[c,,d]=path[Math.min(path.length-1,j+1)]
-      const k=side*.14/Math.hypot(c-a,d-b)
-      return [x+(d-b)*k,y+height,z+(a-c)*k]
-    }
-    for(let i=1;i<path.length;i++)solid.quad(edge(i-1,-1),edge(i-1,1),edge(i,1),edge(i,-1),blue)
-  }
+  const stripe=(path:Point[],lift=.014)=>floorGuide(solid,path,[[-.14,.14,blue]],lift)
   stripe([[56,hall,3],[56,hall,7],[junction,hall,36],[low.u,low.y,low.w]])
   if(west)stripe([[68,square,-29.95],[68,square,-33],[75,square,-43],[79,square,-44],[high.u,square,high.w]])
   else{

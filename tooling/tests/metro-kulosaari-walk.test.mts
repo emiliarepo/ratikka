@@ -83,7 +83,7 @@ test('Kulosaari A connects both pavements, moving escalators and the through lif
     resume()
     if(lift){
       w.walk([room(10,1.63),room(13,side)])
-      assert.equal(door.contact.interaction?.(w.at())?.hint,'Lift ready')
+      assert.equal(door.contact.interaction?.(w.at()),undefined)
       w.go(room(plan.liftS,side))
       assert.equal(w.j.save(),null)
       w.walk([8.6,room(18,side)])

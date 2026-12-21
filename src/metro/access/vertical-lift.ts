@@ -57,22 +57,20 @@ export function servedLift(floors:readonly [number,number],first:LiftFloor,trave
     motion=verticalLift(down?[from.y,y]:[y,from.y],down?0:1,Math.max(2,span))
     return motion.request(down?1:0)
   }
-  function cabin(destinations:readonly string[],to:LiftStop,apply?:boolean,prefix='',onRide?:()=>void):StationCue{
-    const {phase,target,level}=state()
-    if(phase==='opening')return {hint:destinations[level]+' · doors opening · wait to exit'}
-    if(phase!=='ready')return {hint:(phase==='closing'?'Doors closing':'Lift moving')+' · '+destinations[target]}
+  function cabin(destinations:readonly string[],to:LiftStop,apply?:boolean,onRide?:()=>void):StationCue|undefined{
+    const {phase,level}=state()
+    if(phase!=='ready')return
     const current=motion
     function ride(stop:LiftStop){
       if(current!==motion||!request(stop))return false
       onRide?.()
       return true
     }
-    const button=(stop:LiftStop)=>prefix+destinations[stop]
-    const label=button(to)
+    if(middle===undefined)return {label:'Ride lift',handled:apply?ride(to):undefined}
+    const label=destinations[to]
     if(apply)return {label,handled:ride(to)}
-    const other=middle===undefined?undefined:([0,1,2] as const).find(i=>i!==level&&i!==to)
-    return {label,hint:destinations[level]+' · Step out or '+(other===undefined?'ride to the other floor':'choose a floor'),
-      alternate:other===undefined?undefined:{label:button(other),action:()=>ride(other)}}
+    const other=([0,1,2] as const).find(i=>i!==level&&i!==to)!
+    return {label,alternate:{label:destinations[other],action:()=>ride(other)}}
   }
   return {state,request,cabin,step:(dt:number)=>{motion.step(dt);return state()}}
 }

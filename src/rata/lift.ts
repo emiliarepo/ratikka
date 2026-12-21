@@ -15,7 +15,7 @@ export function liftData(v:unknown):v is Lift{
 
 export function railLift({id,center,direction,levels,width,depth,door}:Lift){
   const car=orientedLift({cx:0,cz:0,width:width/2,depth:depth/2,door:door/2,levels,
-    upperSide:1,travel:5,glazed:true,name:id,cab:'Hissi',hint:'Oulunkylä · Åggelby',
+    upperSide:1,travel:5,glazed:true,name:id,cab:'Hissi',
     destinations:['Tracks 3–4','Underpass · Tram 15']},center,direction)
   const c=car.contact
   const at=({x,y,z}:Position):Point=>[x,y,z]

@@ -316,7 +316,7 @@ test('Kivenlahti rejects missing, stale, steep and obstructed approaches',async(
     assert.match(fit.reason,reason)
     const p=reference.streetPoint(-.45),[x,,z]=reference.streetPoint(-.15)
     assert.equal(fit.room.walk.contact.floor(p,x,z),undefined)
-    assert.match(fit.room.walk.contact.interaction!(p)?.hint??'',/Street closed/)
+    assert.equal(fit.room.walk.contact.interaction!(p),undefined)
     assert.equal(fit.room.crossing(),undefined)
     fit.room.dispose()
   }

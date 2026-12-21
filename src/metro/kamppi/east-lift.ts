@@ -180,13 +180,12 @@ export function createNarinkkaMetroLift(u0=eastLiftU){
     interaction(at,apply){
       const [u,y,v]=narinkkaLocal(at),f=levelAt(y),q=lift.state()
       if(cabin(u,y,v)){
-        if(q.phase==='ready'&&(Math.abs(u-u0)>width-body||v>face-.24||v<v0-depth+.23))return {hint:'Step all the way inside'}
-        return lift.cabin(labels,q.level===1?0:1,apply,'Lift to ')
+        if(q.phase==='ready'&&(Math.abs(u-u0)>width-body||v>face-.24||v<v0-depth+.23))return
+        return lift.cabin(labels,q.level===1?0:1,apply)
       }
       if(f===undefined||outside(v,f)<0||outside(v,f)>1.6||
         (Math.abs(u-u0)>width+.24&&Math.abs(u-callU)>.24))return
-      if(q.phase!=='ready')return {hint:'Wait for lift'}
-      if(q.level===f)return {hint:'Enter the lift'}
+      if(q.phase!=='ready'||q.level===f)return
       return {label:'Call lift',handled:apply?lift.request(f):undefined}
     },
     canSave(at){const [u,y,v]=narinkkaLocal(at);return !box(u,v,.06)||!cabin(u,y,v)},

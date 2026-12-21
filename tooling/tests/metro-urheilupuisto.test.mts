@@ -165,6 +165,27 @@ test('C opening clears both approaches but keeps the side walls and lintel',t=>{
   assert.equal(floor([-9205.2,3.74,-557.19],-9205,-557.19),undefined)
 })
 
+test('Urheilupuisto street hall closes above both doors and clears heads by the leaning glass',t=>{
+  const room=westHall(empty(),'light')
+  t.after(()=>room.dispose())
+  room.group.updateMatrixWorld(true)
+  const hit=(from:Point,way:Point,far:number)=>new Raycaster(new Vector3(...from),new Vector3(...way).normalize(),0,far)
+    .intersectObject(room.group)
+  const {floor}=room.walk.contact
+  for(const z of [-554,-548,-541,-536.2])for(let x=-9236;x< -9226;x+=.5){
+    assert.equal(floor([x,3.74,z],x,z),3.74,'floor at '+[x,z])
+    assert.equal(hit([x,3.9,z],[0,1,0],1.95).length,0,'head room at '+[x,z])
+    assert.ok(hit([x,3.9,z],[0,1,0],16).length,'open roof at '+[x,z])
+  }
+  for(const [x,z,side] of [[-9205.993,-557.193,1],[-9234.83,-558.37,-1]] as const){
+    assert.equal(hit([x+side*4,5.3,z],[-side,0,0],8).length,0,'doorway at '+x)
+    for(const offset of [-2.2,2.2])assert.ok(hit([x+side*4,5.3,z+offset],[-side,0,0],5).length,'jamb at '+[x,offset])
+  }
+  // Every side of the packed footprint has a wall down to the pavement.
+  for(const [x,z] of [[-9222,-528],[-9222,-574],[-9200,-544],[-9246,-545],[-9194,-564],[-9246,-562]] as const)
+    assert.ok(hit([x,3.72,z],[-9222-x,0,(z< -560?-562:-545)-z],16).length,'open side at '+[x,z])
+})
+
 const city=process.env.MATINKYLA_CITY
 test('Urheilupuisto packed paving and wall handoffs',{skip:!city},t=>{
   const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),{bridges:[],platforms:[]})

@@ -174,7 +174,7 @@ with chromium() as c:
         route_walk(p,lift['upper']+[lift['head']],shot)
         track(p,'descending')
         p.wait_for_function("""()=>{const j=ratikka.metro?.journey,q=j?.person;
-          return !!j?.mappedWalk?.contact.interaction?.([q.x,q.y,q.z])?.label?.includes('Inclined lift to') &&
+          return !!j?.mappedWalk?.contact.interaction?.([q.x,q.y,q.z])?.label==='Ride lift' &&
             Math.hypot(j.walkVelocity.x,j.walkVelocity.z)<.0008}""",timeout=6500)
         p.keyboard.press('e')
         p.wait_for_function('ratikka.metro.journey.person.y<4.34',timeout=7500)
@@ -183,7 +183,7 @@ with chromium() as c:
         assert all(p.evaluate('inclineProof.seaProof()').values())
         shot('joined-incline-sea-plane')
         p.wait_for_function("""()=>{const j=ratikka.metro.journey,q=j.person;
-          return Math.abs(q.y+25)<.018&&!!j.mappedWalk.contact.interaction?.([q.x,q.y,q.z])?.label?.includes('Inclined lift to')}""",timeout=68000)
+          return Math.abs(q.y+25)<.018&&!!j.mappedWalk.contact.interaction?.([q.x,q.y,q.z])?.label==='Ride lift'}""",timeout=68000)
         track(p,'direct-lower')
         route_walk(p,lift['lower']+[lift['seam'],lift['island']],shot)
         platform=phase_receipt(p)

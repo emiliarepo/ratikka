@@ -1,6 +1,7 @@
 import {Group,ShapeUtils,Vector2} from 'three'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {batchArtwork,signPanels} from '../stations/finishes.js'
+import {floorGuide,guideRibs} from '../stations/floor-guide.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {signSymbol} from '../stations/symbols.js'
 import {exitBoard,hallStrip,liftPair,stationName} from '../stations/wayfinding.js'
@@ -191,9 +192,9 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
     }
   }
   // The guide branches toward the lift gallery before the reader columns.
-  for(const offset of [-.105,-.035,.035,.105]){
-    solid.box(27+offset,hall+.005,17.2,.032,.006,33.6,0xe2c46a)
-    solid.box(30.98,hall+.005,34+offset,7.96,.006,.032,0xe2c46a)
+  const ribs=[-.105,-.035,.035,.105]
+  floorGuide(solid,[[27,hall,.4],[27,hall,34],[34.96,hall,34]],guideRibs(ribs,.032,0xe2c46a),.011)
+  for(const offset of ribs){
     paving(-5.87,-vestibule,offset-.016,offset+.016,.011,0xe2c46a)
     for(const v of [.4,4.6])solid.box(25.8,hall+.005,v+offset,2.4,.006,.032,0xe2c46a)
   }

@@ -17,7 +17,7 @@ async ([n,d,hz,fixture,exit])=>{
  const {stationFrame}=await import('/metro/stations/frame.js'),frame=stationFrame(station)
  const pos=()=>a.metro?.journey.person??a.game.walker
  const check=(v,msg)=>{if(!v)throw Error(msg+' '+JSON.stringify(pos()))}
- const label=exit??['B','A','A','B','A','A','D','A'][n-4]
+ const label=exit??['A','A','A','B','A','A','D','A'][n-4]
  const door=room.points.find(p=>p.label===label)
  await stage.city.prepare({...door,tx:0,tz:1})
  check(ground.tiles.has(Math.floor(door.x/192)+'_'+Math.floor(door.z/192)),'missing tile')
