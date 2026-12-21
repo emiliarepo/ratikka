@@ -181,7 +181,7 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 | [Depot runs](../tooling/tests/depot-runs.test.mts) | Extend coverage to the remaining mapped legs. Follow vehicle identity and displayed service through each handoff. |
 | [Bird mode](lento.md) | Check collision around ornaments and orbit response over roofs. |
 | [Graphics](renderers.md) | Refine steep wet roads, articulated glazing and vehicle grounding. |
-| [Desktop previews](desktop.md) | Add signing, a Windows icon and Intel Mac support if players ask for them. |
+| [Desktop previews](desktop.md) | Add signing and Intel Mac support if players ask for them. |
 
 ## Longer-term gameplay
 
