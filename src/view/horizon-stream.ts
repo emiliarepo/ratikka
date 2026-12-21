@@ -15,6 +15,42 @@ const prefixes:Readonly<Record<string,Prefix>>={
     {bytes:20115456,sha256:'2c9c344f42cb0c6338f830b8365bf23856862f2271d1ac3e33a103633fd1360e'},
 }
 
+/** The pack as one stream. A browser goes on buffering a response nobody
+ * reads, so ask for the terrain alone and for the rest once `skyline` settles. */
+export async function openHorizon(file:HorizonFile,skyline:Promise<unknown>,get:typeof fetch=fetch){
+  const {prefix}=file
+  async function load(range?:string){
+    const response=await get(file.url,{redirect:'error',...(range&&{headers:{Range:'bytes='+range}})})
+    if(!response.ok||!response.body)throw Error('Missing released city role horizon.rc')
+    return {partial:response.status===206,body:response.body}
+  }
+  const first=await load(prefix&&'0-'+(prefix.bytes-1))
+  if(!prefix||!first.partial)return first.body
+  const {bytes}=prefix
+  let reader=first.body.getReader(),last=false,skip=0
+  return new ReadableStream<Uint8Array<ArrayBuffer>>({
+    async pull(controller){
+      for(;;){
+        const {value,done}=await reader.read()
+        if(!done){
+          const part=value.subarray(skip)
+          skip=Math.max(0,skip-value.length)
+          if(!part.length)continue
+          return controller.enqueue(part)
+        }
+        if(last)return controller.close()
+        await skyline
+        const rest=await load(bytes+'-')
+        // A server may answer any range with the whole file.
+        skip=rest.partial?0:bytes
+        reader=rest.body.getReader()
+        last=true
+      }
+    },
+    cancel(reason){return reader.cancel(reason)},
+  },{highWaterMark:0})
+}
+
 /** Runs in a worker. Hash, inflate and page the pack without buffering it. */
 export async function streamHorizon(file:HorizonFile,body:ReadableStream<Uint8Array<ArrayBuffer>>,
   reply:(value:HorizonReply,transfer?:Transferable[])=>void,skyline:Promise<unknown>=Promise.resolve()){

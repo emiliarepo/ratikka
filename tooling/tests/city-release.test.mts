@@ -29,7 +29,7 @@ test('Pages routes one exact immutable key and never falls back to legacy',async
     return key.endsWith('fronts.json')?null:{body:'ok',size:2}
   }
   const route=(path:string,fn=api.onRequestGet)=>fn({
-    request:{url:'https://test.invalid/city/'+path},params:{path:path.split('/')},
+    request:new Request('https://test.invalid/city/'+path),params:{path:path.split('/')},
     waitUntil() {},env:{CITY_BUCKET:{get,head:get}}
   })
   Object.defineProperty(globalThis,'caches',{configurable:true,value:{
@@ -57,5 +57,46 @@ test('Pages routes one exact immutable key and never falls back to legacy',async
     assert.equal(keys.at(-1),'city/city.json')
     assert.match(legacy.headers.get('cache-control')??'',/must-revalidate/)
     assert.equal(legacy.body,null)
+  }finally{Reflect.deleteProperty(globalThis,'caches')}
+})
+
+test('the city route answers one byte range and caches only whole files',async()=>{
+  const url=new URL('../functions/city/[[path]].js',import.meta.url)
+  const api:{onRequestGet(context:unknown):Promise<Response>}=await import(url.href)
+  const file=Uint8Array.from({length:100},(_,i)=>i),later:Promise<unknown>[]=[],stored:[Request,Response][]=[],matched:(string|null)[]=[]
+  const get=async(_:string,options?:{range:{offset:number;length?:number}})=>{
+    const {offset=0,length=file.length}=options?.range??{}
+    return {body:file.slice(offset,offset+length),size:file.length}
+  }
+  const ask=(range?:string)=>{
+    const path='r/'+'a'.repeat(64)+'/horizon.rc'
+    return api.onRequestGet({request:new Request('https://test.invalid/city/'+path,{headers:range?{Range:range}:{}}),
+      params:{path:path.split('/')},waitUntil(work:Promise<unknown>){later.push(work)},env:{CITY_BUCKET:{get}}})
+  }
+  Object.defineProperty(globalThis,'caches',{configurable:true,value:{default:{
+    match:async(request:Request)=>void matched.push(request.headers.get('range')),
+    put:async(request:Request,response:Response)=>void stored.push([request,response])}}})
+  try{
+    for(const [range,from,to] of [['bytes=0-19',0,19],['bytes=20-',20,99],['bytes=90-400',90,99]] as const){
+      const response=await ask(range)
+      assert.equal(response.status,206)
+      assert.equal(response.headers.get('content-range'),`bytes ${from}-${to}/100`)
+      assert.deepEqual(new Uint8Array(await response.arrayBuffer()),file.slice(from,to+1))
+      assert.equal(matched.at(-1),range)
+    }
+    for(const range of [undefined,'bytes=-5','bytes=5-2','bytes=0-1,4-5']){
+      const response=await ask(range)
+      assert.equal(response.status,200)
+      assert.equal((await response.arrayBuffer()).byteLength,100)
+    }
+    assert.equal((await ask('bytes=100-')).status,416)
+    await Promise.all(later)
+    assert.ok(stored.length)
+    for(const [request,response] of stored){
+      assert.equal(request.headers.get('range'),null)
+      assert.equal(response.status,200)
+      assert.equal(response.headers.get('content-range'),null)
+      assert.equal(response.headers.get('content-length'),'100')
+    }
   }finally{Reflect.deleteProperty(globalThis,'caches')}
 })
