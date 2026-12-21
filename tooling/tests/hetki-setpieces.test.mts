@@ -187,22 +187,37 @@ test('all gatherings render on local meadows, clear on departure and reject bloc
   const ground:Pick<Ground,'surface'>={surface:(x,z)=>({x,z,kind:'meadow',y:7,tile:'fixture',blocked})}
   const h=createHetki({paths:{platforms:[]},routes:{},ground,visitSeed:0})
   t.after(()=>h.dispose())
+  const sets=new Set<string>()
   for(const [i,[x,z]] of lawns.entries()){
+    for(const [xx,zz] of lawns.slice(i+1))assert.ok(Math.hypot(xx-x,zz-z)>290)
     for(const hour of [13,21]){
       if(!programme(i,hour,0))continue
       const frame={season:'summer',hour,time:hour*3600+2}
       const eye={x,y:9,z:z+14}
       h.update(frame,eye)
+      const cue=h.rave
+      if(programme(i,hour,0)==='rave'){
+        assert.ok(cue)
+        assert.deepEqual([cue.x,cue.y,cue.z],[x,8.5,z])
+        sets.add(cue.set)
+        h.update({...frame,hour:2},eye)
+        assert.equal(h.rave,undefined)
+        h.update(frame,eye)
+      }else assert.equal(cue,undefined)
       const active=snapshot(h)
       assert.ok(active.length>0,programme(i,hour,0))
       h.update(frame,{x:30000,y:9,z:30000})
       assert.deepEqual(snapshot(h),[])
+      assert.equal(h.rave,undefined)
       h.update(frame,eye)
       assert.deepEqual(snapshot(h),active)
+      assert.deepEqual(h.rave,cue)
       blocked=true
       h.update(frame,eye)
       assert.deepEqual(snapshot(h),[])
+      assert.equal(h.rave,undefined)
       blocked=false
     }
   }
+  assert.deepEqual(sets,new Set(['house','breaks','dub']))
 })

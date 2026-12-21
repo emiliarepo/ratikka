@@ -10,7 +10,7 @@ Sixteen lawns across Helsinki, Espoo and Vantaa share a changing programme in ev
 - **18:00–02:00** Three lawns become outdoor dance floors. Elsewhere, look for a tram cinema, hanging lanterns, orbiting planets, floating jellyfish and a tunnel of light.
 - **02:00–10:00** The lawns are quiet.
 
-The performances are visual. The rave stage has no audio track. Locations and programmes are fictional.
+Each dance floor plays a different set inspired by Phase Garden. Listen for house, breaks or dub. The melody returns two bars later, then changes with the next phrase. Turn towards the stage to centre the sound. Use the **Tram and city** slider to adjust the music. Locations and programmes are fictional.
 
 ## On the street
 
