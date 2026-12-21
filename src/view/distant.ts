@@ -7,6 +7,7 @@ import {hall,unglazed} from './halls.js'
 import {bytes,renderTriangles,SIZE} from '../core/spatial.js'
 import {packSurface} from './packed.js'
 import {dress,neighbours,type Finish} from '../residential/dress.js'
+import type {RegisterFacts} from '../residential/typology.js'
 import type {Sky} from './weather.js'
 
 type WeatherUniforms={u:Pick<Sky['u'],'skyMid'|'night'|'snow'>}
@@ -26,7 +27,7 @@ export interface BuildingFinish {
 }
 type SkylineEntry=readonly [
   base:number,top:number,kind:string,ring:readonly number[],id:string,seed?:number,
-  facade?:string|null,floors?:number|null,tri?:string|null,colour?:BuildingColour|null,wide?:boolean,cuts?:readonly number[][]
+  facade?:string|null,floors?:number|null,tri?:string|null,colour?:BuildingColour|null,wide?:boolean,cuts?:readonly number[][]|null,register?:RegisterFacts
 ]
 export interface HorizonData {
   skyline:Readonly<Record<string,readonly SkylineEntry[]>>
@@ -222,14 +223,14 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     const items='rows' in source?source.rows():source
     const near=neighbours(ordinary?items.map(([,,,ring,id])=>({id,ring:pairs(ring)})):[],row.x,row.z)
     const batches=new Map<Proxy|undefined,{pos:number[],rgb:number[],field:number[],atlas:number[]}>()
-    for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide,cuts] of items){
+    for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide,cuts,register] of items){
       if(builtSites.has(id))continue
       const model=replacements.get(id)
       const batch=batches.get(model)??{pos:[],rgb:[],field:[],atlas:[0,0,0,0]}
       batches.set(model,batch)
       const {pos,rgb,field,atlas}=batch
       const postwar=kind==='postwar'
-      const info={id,kind:postwar?'apartment':kind,postwar,seed:seed||0,facade,floors,base,top,colour}
+      const info={id,kind:postwar?'apartment':kind,postwar,seed:seed||0,facade,floors,base,top,colour,register}
       if(!raw&&layout&&ordinary?.(info)&&!model){
         const tri=prism(ring,base,top,row.x,row.z)
         // The skyline foot includes a 1.8 m foundation skirt.
@@ -268,7 +269,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
       if(raw){
         const repair=!wide&&legacyKurviShell(id,raw,row.x,row.z)
         const tri=repair?bytes(KURVI_SHELL,Int16Array):wide?bytes(raw,Int32Array):bytes(raw,Int16Array)
-        const patch=repair||cuts===undefined?undefined:renderTriangles(tri,cuts,row.x,row.z)
+        const patch=repair||cuts==null?undefined:renderTriangles(tri,cuts,row.x,row.z)
         const src=patch?.renderTri??tri
         // The skyline base includes a 1.8 m foundation skirt. Use the
         // surveyed shell datum for glazing, as on the close mesh.

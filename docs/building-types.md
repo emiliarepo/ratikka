@@ -16,6 +16,8 @@ Outside the municipal LoD2 area the packed city holds plain extrusions. In the r
 | Block | Three storeys or more | Period colours, mostly flat |
 | Pavilion | Other `small` buildings | School and day care finish with windows |
 
+From the next bake, the compiler adds the construction year and cladding of the matching register building to each plain extrusion, in [`compiler/register.py`](../compiler/register.py). An outline must share more than half of the joint area. In 700 tiles of the current region that gives 3,602 of 5,365 plain buildings a year and 2,637 a cladding, where 69 had a year. These facts then replace the area average below. They do not change heights, footprints or the packed finish.
+
 Attached units share one random draw, so a terrace keeps one palette and roof. A shared wall gets no overhang and the ridge runs through it.
 
 The period and share of brick come from a 384 m grid of the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset), with separate values for houses and blocks. Each building samples the grid up to 134 m away, which blends the edges of neighbourhoods. The grid describes an area. It does not record the facts of any one building.
