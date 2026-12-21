@@ -3,6 +3,8 @@ import {escalatorHeight} from '../escalator/index.js'
 import {Batch,bindArtwork,type Point} from '../stations/frame.js'
 import {batchArtwork} from '../stations/finishes.js'
 import {exitBoard,liftPair,platformStrip,signSymbol,stationName} from '../stations/wayfinding.js'
+import {floorGuide} from '../stations/floor-guide.js'
+import {guideBands} from './meritie-view.js'
 import type {finnooWestPlan} from './west.js'
 
 const concrete=0xded8cb,steel=0xa9adaf,dark=0x32353a,light=0xfffdf3
@@ -81,12 +83,9 @@ export function finishVestibule(group:Group,plan:Plan){
     }
   }
   box(end+.05,high,0,.1,roof,wall*2,concrete)
-  for(const [a,b,y] of [[0,liftFace,low],[head,end,high]]){
-    box((a+b)/2,y+.002,3.37,b-a,.003,1.02,0x44464a)
-    box((a+b)/2,y+.005,2.86,b-a,.003,.038,0xfff5ac)
-  }
-  box(head+3,high+.008,0,1.02,.002,wall*2,0x44464a)
-  box(head+2.49,high+.01,0,.038,.003,wall*2,0xfff5ac)
+  // The V branch stops against the line that joins Meritie and Finnoonsilta.
+  for(const [a,b,y] of [[0,liftFace,low],[head,22.12-.5,high]])
+    floorGuide(mesh,[[a,y,3.37],[b,y,3.37]],guideBands,.018)
 
   for(const [u,y,side] of [[liftFace,low,-1],[head,high,1]]){
     const mid=(cars[0]+cars[1])/2

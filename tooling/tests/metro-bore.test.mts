@@ -5,7 +5,7 @@ import {test} from 'node:test'
 import * as T from 'three'
 import {readMetro} from '../web/metrosilta/data.js'
 import {createMetrosilta} from '../web/metrosilta/index.js'
-import {compiledBoreRail,createBores} from '../web/metro/bore/index.js'
+import {createBores} from '../web/metro/bore/index.js'
 import {alignment,type Direction} from '../web/metro/bore/alignment.js'
 import {createM300,M300_LENGTH} from '../web/metro/m300/index.js'
 import type {Station} from '../web/metro/stations/index.js'
@@ -55,16 +55,17 @@ test('a cold camera jump builds both tracks in view, reuses them and releases on
   move(1100)
   const first=meshes()
   assert.ok(first.length>0)
+  const compiled=(dir:0|1,s:number)=>bore.chunks.find(c=>c.owner.direction===dir&&c.owner.a<=s&&s<c.owner.b&&c.group.parent===bore.group&&c.group.children.length)
   for(const [dir,s] of [[0,1100],[1,340]] as const){
-    const rail=compiledBoreRail(bore,routes,stations,dir,s)
+    const rail=compiled(dir,s)
     assert.ok(rail?.group.visible)
     const ray=new T.Raycaster(new T.Vector3(1100,2,8*dir+.762),new T.Vector3(0,-1,0))
     assert.ok(Math.abs(ray.intersectObject(rail.group)[0].distance-2)<.005)
   }
-  assert.equal(compiledBoreRail(bore,routes,stations,0,200),undefined)
+  assert.equal(compiled(0,200),undefined)
   move(200)
   assert.ok(first.every(m=>!m.parent?.visible))
-  assert.ok(compiledBoreRail(bore,routes,stations,0,200)?.group.visible)
+  assert.ok(compiled(0,200)?.group.visible)
   move(1100)
   assert.deepEqual(meshes().filter(m=>m.parent?.visible),first)
   const all=meshes()
@@ -74,7 +75,7 @@ test('a cold camera jump builds both tracks in view, reuses them and releases on
   move(650)
   bore.dispose()
   assert.equal(disposed,all.length)
-  assert.equal(compiledBoreRail(bore,routes,stations,0,1100),undefined)
+  assert.equal(compiled(0,1100),undefined)
   assert.equal(bore.group.children.length,0)
 })
 

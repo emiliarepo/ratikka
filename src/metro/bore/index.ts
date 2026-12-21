@@ -1,4 +1,4 @@
-import {Color,DataTexture,Group,LinearMipmapLinearFilter,RepeatWrapping,type Object3D} from 'three'
+import {Color,DataTexture,Group,LinearMipmapLinearFilter,RepeatWrapping} from 'three'
 import {Batch,stationRoom,type Point} from '../stations/frame.js'
 import type {Station} from '../stations/index.js'
 import {sidingBore} from './siding.js'
@@ -227,21 +227,6 @@ export function boreDrawPlan(directions:readonly Direction[],stations:readonly S
   return out
 }
 
-type CompiledBore={readonly group:Group;readonly owner:BoreDrawChunk}
-const authoredBores=new WeakMap<object,{directions:readonly Direction[];stations:readonly Station[];group:Group;chunks:readonly CompiledBore[]}>()
-const authoredBoreObjects=new WeakSet<Object3D>()
-export const isCompiledBoreRail=(part:Object3D)=>authoredBoreObjects.has(part)
-
-/** Return only the actual compiled chunk from the same archive and unchanged
- * source hierarchy. Structural lookalikes and detached/disposed chunks fail. */
-export function compiledBoreRail(source:object|undefined,directions:readonly Direction[],stations:readonly Station[],dir:0|1,s:number){
-  const owner=source&&authoredBores.get(source)
-  if(!owner||owner.directions!==directions||owner.stations!==stations)return
-  const chunk=owner.chunks.find(c=>c.owner.direction===dir&&c.owner.a<=s&&s<c.owner.b)
-  if(!chunk||chunk.group.parent!==owner.group||!chunk.group.children.length)return
-  return {root:owner.group,group:chunk.group,a:chunk.owner.a,b:chunk.owner.b,hall:chunk.owner.hall}
-}
-
 export function createBores(directions:readonly Direction[],stations:readonly Station[],quality:'light'|'high',
                             pocket?:TapiolaPocket,build:'all'|'visible'|'nearby'='all'){
   const group=new Group(),map=aggregate()
@@ -257,7 +242,7 @@ export function createBores(directions:readonly Direction[],stations:readonly St
       release.set(rail,section(rail,track,from,to,false,quality==='high',map,undefined,undefined,junction))
     }
   }
-  function compile({group,owner}:CompiledBore){
+  function compile({group,owner}:{group:Group;owner:BoreDrawChunk}){
     if(release.has(group))return
     const {track,a,b,hall,entry,exit}=owner
     release.set(group,section(group,track,a,b,!!hall,quality==='high',map,entry,exit,junction))
@@ -266,16 +251,15 @@ export function createBores(directions:readonly Direction[],stations:readonly St
     const {track,a,b}=owner
     const part=new Group(),centre=track.pose((a+b)/2),radius=(b-a)/2
     group.add(part)
-    authoredBoreObjects.add(part)
     const chunk=Object.freeze({group:part,centre,radius,owner:Object.freeze(owner)})
     part.visible=build==='all'
     if(part.visible)compile(chunk)
     return chunk
   })
-  authoredBoreObjects.add(group)
+  let live=true
   const result={group,chunks:Object.freeze(chunks),
     update({x,y,z}:{x:number;y:number;z:number}){
-      if(!authoredBores.has(result))return
+      if(!live)return
       if(junction)junction.group.visible=junction.visible(x,y)
       for(const chunk of chunks){
         const {group,centre,radius}=chunk
@@ -293,7 +277,8 @@ export function createBores(directions:readonly Direction[],stations:readonly St
       }
     },
     dispose(){
-      if(!authoredBores.delete(result))return
+      if(!live)return
+      live=false
       group.removeFromParent()
       group.clear()
       junction?.dispose()
@@ -302,6 +287,5 @@ export function createBores(directions:readonly Direction[],stations:readonly St
       map.dispose()
     }
   }
-  authoredBores.set(result,{directions,stations,group,chunks})
   return result
 }

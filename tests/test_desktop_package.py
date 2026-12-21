@@ -1,101 +1,110 @@
-import gzip
+import hashlib
 import json
 from pathlib import Path
 import runpy
-from tempfile import TemporaryDirectory
-import unittest
-from unittest.mock import patch
+import sys
+import zipfile
 
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-DESKTOP = runpy.run_path(str(ROOT / 'native' / 'desktop' / 'package.py'))['assemble']
-SITE = DESKTOP.__globals__['SITE']
-STAGE = (
-    b"import {Fleet, loadOperatorMark, loadValmet} from './fleet.js';\n"
-    b'await Promise.all([loadOperatorMark().catch(() => false)]);'
-)
+sys.path.insert(0, str(ROOT))
+from scripts.fetch_city import fetch  # noqa: E402
+
+DESKTOP = runpy.run_path(str(ROOT / 'native/desktop/package.py'))
 
 
-class DesktopAssets(unittest.TestCase):
-    def test_old_revision_launcher_inputs_are_read_from_git_not_the_checkout(self):
-        def git(*args):
-            if args == ('ls-tree', '-r', '--name-only', 'old', 'tooling/native/desktop/'):
-                return b''
-            if args[0] == 'show':
-                return args[1].encode()
-            raise AssertionError(args)
-
-        helper = DESKTOP.__globals__['desktop_modules']
-        with patch.dict(DESKTOP.__globals__, SITE=dict(SITE, git=git)):
-            modules = helper('old')
-        self.assertEqual(modules, {name:f'old:native/desktop/{name}'.encode()
-                                   for name in ('main.cjs','shell.cjs','smoke.cjs')})
-
-    def test_desktop_uses_the_same_generated_filters_as_sites(self):
-        for generated in (False, True):
-            with self.subTest(generated=generated), TemporaryDirectory() as work:
-                root = Path(work).resolve()
-                here = root / 'native' / 'desktop'
-                here.mkdir(parents=True)
-                for name in ('main.cjs', 'shell.cjs'):
-                    (here / name).write_bytes(b'const fixture=true;')
-                local = root / 'web'
-                meta = {'version': 1, 'partial': False, 'extras': ['metro.rc'], 'cells': ['0_0']}
-                for name in (*SITE['BUNDLES'], 'tiles/0_0.rc', 'metro.rc'):
-                    target = local / 'city' / name
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(json.dumps(meta).encode() if name == 'city.json'
-                        else gzip.compress(b'{}') if name.endswith('.rc') else b'asset')
-                for name in SITE['VENDOR']:
-                    target = local / 'vendor' / name
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(b'vendor')
-                tracked = {
-                    'web/index.html': b'<script type="importmap">{}</script>',
-                    'web/data.html': b'Credits',
-                    'web/identity/fonts/finlandica-LICENSE.txt': b'font',
-                    'web/identity/fonts/manrope-LICENSE.txt': b'font',
-                    'web/old-qa/test.js': b'legacy QA',
-                }
-                generated_modules = [('main.js', b'export {};'), ('quays/test.js', b'compiled QA')]
-                if generated:
-                    generated_modules.extend([('view/stage.js', STAGE), ('metro/client.js', b'export {};')])
-                else:
-                    tracked['web/view/stage.js'] = STAGE
-
-                def git(*args):
-                    if args[0] == 'rev-parse':
-                        return b'fixture\n'
-                    if args[0] == 'ls-tree':
-                        return ''.join(f'100644 blob {path}\t{path}\0' for path in tracked).encode()
-                    if args[:2] == ('cat-file', 'blob'):
-                        return tracked[args[2]]
-                    raise AssertionError(args)
-
-                tracked['web/identity/ratikka-helsinki.png'] = b'preview'
-                speech = [('audio/speech/index.json', b'{}'), ('audio/speech/stops/H0001.mp3', b'call')]
-                helpers = dict(SITE, git=git, compiled_modules=lambda _: iter(generated_modules), soundtrack=lambda _: (),
-                               speech=lambda _: speech)
-                def launchers(commit):
-                    self.assertEqual(commit, 'fixture')
-                    return {name:(here/name).read_bytes() for name in ('main.cjs','shell.cjs')}
-
-                with patch.dict(DESKTOP.__globals__, ROOT=root, HERE=here, SITE=helpers, desktop_modules=launchers):
-                    app = DESKTOP('fixture')
-                manifest = json.loads(app['assets.json'])['files']
-                self.assertFalse(any(name.endswith('/test.js') for name in manifest))
-                self.assertEqual('city/metro.rc' in manifest, generated)
-                metadata = json.loads(app['web/city/city.json'])
-                self.assertEqual('metro.rc' in metadata['extras'], generated)
-                self.assertNotIn('city/vehicle-mark.json', manifest)
-                self.assertIn('main.js', manifest)
-                self.assertEqual(app['web/identity/ratikka-helsinki.png'], b'preview')
-                for name, data in speech:
-                    self.assertIn(name, manifest)
-                    self.assertEqual(app['web/'+name], data)
-                self.assertEqual(app['web/view/stage.js'], SITE['public_stage'](STAGE))
-                self.assertNotIn(b'loadOperatorMark', app['web/view/stage.js'])
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
 
 
-if __name__ == '__main__':
-    unittest.main()
+def city_files():
+    files = {'city.json': b'{}', 'tiles/0_-1.rc': b'\x1f\x8btile', 'trunk/release.json': b'{"old":1}'}
+    release = json.dumps({'format': 3, 'files': {k: sha(v) for k, v in files.items()}}).encode()
+    return files, release
+
+
+def test_city_download_verifies_resumes_and_marks_completion_last(tmp_path):
+    files, release = city_files()
+    revision, calls = sha(release), []
+
+    def read(path, expected):
+        name = path.removeprefix(f'/city/r/{revision}/')
+        calls.append(name)
+        data = {**files, 'release.json': release}[name]
+        assert sha(data) == expected
+        return data
+
+    fetch(revision, tmp_path, read)
+    assert {n: (tmp_path / n).read_bytes() for n in files} == files
+    assert (tmp_path / 'release.json').read_bytes() == release
+    calls.clear()
+    (tmp_path / 'city.json').write_bytes(b'damaged')
+    fetch(revision, tmp_path, read)
+    assert calls == ['release.json', 'city.json']
+
+
+def test_city_download_rejects_paths_outside_its_folder(tmp_path):
+    release = json.dumps({'files': {'../escape': '0' * 64}}).encode()
+    with pytest.raises(ValueError, match='inventory'):
+        fetch(sha(release), tmp_path / 'city', lambda *_: release)
+    assert not (tmp_path / 'escape').exists()
+
+
+@pytest.fixture
+def staged(tmp_path, monkeypatch):
+    files, release = city_files()
+    site, city, here = tmp_path / 'site', tmp_path / 'city', tmp_path / 'here'
+    contents = {name: b'notice' for name in DESKTOP['NOTICES']}
+    contents['_headers'] = b'web only'
+    contents['index.html'] = (f'<head><meta name="ratikka-app" content="{"a" * 40}">'
+                              f'<meta name="ratikka-city" content="{sha(release)}">'
+                              '<script type="importmap">{}</script>').encode()
+    for root, entries in ((site, contents), (city, {**files, 'release.json': release}),
+                          (here, {'main.cjs': b'main', 'shell.cjs': b'shell'})):
+        for name, data in entries.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(data)
+    monkeypatch.setitem(DESKTOP['stage'].__globals__, 'HERE', here)
+    return site, city, tmp_path / 'app', sha(release)
+
+
+def test_app_serves_the_site_and_exactly_its_pinned_city(staged):
+    site, city, app, revision = staged
+    DESKTOP['stage'](site, city, '2.3.0', app)
+    manifest = json.loads((app / 'assets.json').read_text())
+    served = {p.relative_to(app / 'web').as_posix() for p in (app / 'web').rglob('*') if p.is_file()}
+    assert served == manifest['files'].keys() and '_headers' not in served
+    assert f'city/r/{revision}/tiles/0_-1.rc' in served and f'city/r/{revision}/release.json' in served
+    assert manifest['commit'] == 'a' * 40 and "default-src 'none'" in manifest['policy']
+    assert json.loads((app / 'package.json').read_text())['version'] == '2.3.0'
+
+
+def test_a_different_or_damaged_city_is_refused(staged):
+    site, city, app, _ = staged
+    (city / 'tiles/0_-1.rc').write_bytes(b'damaged')
+    with pytest.raises(ValueError, match='0_-1'):
+        DESKTOP['stage'](site, city, '2.3.0', app)
+    (city / 'release.json').write_bytes(b'{}')
+    with pytest.raises(ValueError, match='release.json'):
+        DESKTOP['stage'](site, city, '2.3.0', app)
+
+
+def test_linux_archive_keeps_launchers_executable_and_drops_the_demo(tmp_path, monkeypatch):
+    runtime, app, output = tmp_path / 'electron.zip', tmp_path / 'app', tmp_path / 'out.zip'
+    elf = b'\x7fELF\x02\x01' + bytes(12) + b'\x3e\0' + bytes(60)
+    with zipfile.ZipFile(runtime, 'w') as archive:
+        for name, mode in (('electron', 0o755), ('chrome-sandbox', 0o755), ('LICENSE', 0o644),
+                           ('resources/default_app.asar', 0o644)):
+            info = zipfile.ZipInfo(name)
+            info.external_attr = (0o100000 | mode) << 16
+            archive.writestr(info, elf)
+    (app / 'web').mkdir(parents=True)
+    (app / 'web/tile.rc').write_bytes(b'tile')
+    monkeypatch.setitem(DESKTOP['portable'].__globals__, 'runtime', lambda _: runtime)
+    DESKTOP['portable']('linux-x64', app, output)
+    with zipfile.ZipFile(output) as archive:
+        assert set(archive.namelist()) == {'RATIKKA/ratikka', 'RATIKKA/chrome-sandbox', 'RATIKKA/LICENSE',
+                                           'RATIKKA/resources/app/web/tile.rc'}
+        assert archive.getinfo('RATIKKA/ratikka').external_attr >> 16 & 0o111
+        assert archive.read('RATIKKA/resources/app/web/tile.rc') == b'tile'

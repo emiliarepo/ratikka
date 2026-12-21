@@ -16,7 +16,7 @@ The [strict TypeScript build](types.md) emits modules into the web directory so 
 | `src/rata` | Commuter railway track, stations and lifts | Trains run in the tram session as stock `sm5`. |
 | `src/view` | City streaming, draw budgets, vehicle transforms, lighting and cameras | Draw using metres, +X east, +Y up, +Z south. Stage owns the frame and camera. |
 | `src/ui`, `src/kartta` | Input, journey planner, instrument overlays, map and camera inspection | Browser DOM and Canvas. No network service required. |
-| `native/macos` | Packaging, custom scheme, file isolation, desktop window and input | Unmodified web tree with a local app host |
+| `native/desktop` | macOS, Windows and Linux packaging, custom scheme, file isolation, window and input | The published site and city in an offline Electron window |
 | `native/godot` | Independent RC reader, terrain and building rendering, camera probe | A separate Metal proof, with provisional artwork and no gameplay |
 
 ## Camera and session flow

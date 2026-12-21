@@ -5,7 +5,7 @@ import {universityWaterSection} from './university-native-water.js'
 import type {Tile} from '../../core/spatial.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {universityA,universityPublicLevels} from './university-public-fit.js'
+import {universityA} from './university-public-fit.js'
 
 // OSM ways 18378126 and 323451511 place the centreline. The City report
 // confirms that this public underpass joins the ticket hall from the
