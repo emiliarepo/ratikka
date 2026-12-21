@@ -7,7 +7,7 @@ import {exitBoard,fitText,hallStrip,platformStrip,signSymbol,stationName} from '
 import {Group,Mesh,MeshBasicMaterial} from 'three'
 import {HERTSI} from '../east-access/geometry.js'
 import {Batch,type Point,type Obstacle} from '../stations/frame.js'
-import {finishes,paint,signPanels} from '../stations/finishes.js'
+import {batchArtwork,finishes,paint,signPanels} from '../stations/finishes.js'
 import {
   HERTSI_BANKS,HERTSI_HALLS,HERTSI_LEVELS,HERTSI_LIFTS,HERTSI_PLATFORM_ART,
   HERTSI_PORTALS,HERTSI_SHAFTS,hertsiArtEdge,hertsiBearing,hertsiFloorTiles,hertsiLocal,hertsiWorld,
@@ -944,7 +944,7 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   function posters(){
     const designs=[['SAARISTO','SKÄRGÅRD','#14445c','#d9884d','#f4e3b4'],['KESÄ','SOMMAR','#21534d','#b7c87b','#f4c572'],
       ['JAZZ','HELSINKI','#412f47','#c85542','#ffdbaa'],['YÖ','NATT','#222e45','#51849c','#d1d7bc']]
-    const map=paint(512,1536,c=>designs.forEach(([fi,sv,ink,sky,sun],i)=>{
+    const map=batchArtwork(512,1536,c=>designs.forEach(([fi,sv,ink,sky,sun],i)=>{
       const y=(3-i)*384
       c.fillStyle=sky;c.fillRect(0,y,512,384)
       c.fillStyle=sun;c.beginPath();c.arc(362,y+149,99,0,Math.PI*2);c.fill()

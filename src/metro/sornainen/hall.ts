@@ -10,13 +10,13 @@ import {clockHands} from '../east/kurvi-bank.js'
 import {Batch} from '../stations/frame.js'
 import {signBlue,signSymbol} from '../stations/symbols.js'
 import {exitBoard} from '../stations/wayfinding.js'
-import {paint,finishes,polished} from '../stations/finishes.js'
+import {batchArtwork,finishes,polished} from '../stations/finishes.js'
 import {escalatorHeight} from '../escalator/index.js'
 import {bankHalf,lobbyWidth,bankPosts,stationBins,warningStuds} from './north-apron.js'
 import {kurviStreets,stairPartition,type kurviPassages} from './kurvi.js'
 
 function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSigns>,s:Passage){
-  const map=typeof document==='undefined'?undefined:paint(1024,128,c=>exitBoard(c,0,128,['A-E','',''],'↑',0,1024,128,true))
+  const map=typeof document==='undefined'?undefined:batchArtwork(1024,128,c=>exitBoard(c,0,128,['A-E','',''],'↑',0,1024,128,true))
   const exits=new Batch(p=>p,map)
   const n=normal(s.axis),offset=(bankHalf+lobbyWidth)/2
   const at=(u:number,h:number,d:number)=>point(add(add(s.start,s.axis,u),n,d),s.y+s.rise*u/s.len+h)
@@ -132,7 +132,7 @@ function gateFixtures(group:Group,art:Batch,gate:Passage,bins:Passage){
 
 function maps(group:Group,art:Batch,floor:number,sections:Section[]){
   if(typeof document==='undefined')return ()=>{}
-  const paper=paint(1536,512,c=>{
+  const paper=batchArtwork(1536,512,c=>{
     c.fillStyle='#007aba'
     c.fillRect(0,0,1536,512)
     for(const [i,title] of ['Lähialue   Närområde','Metro','Ulos   Ut   Exit'].entries()){
@@ -212,7 +212,7 @@ function maps(group:Group,art:Batch,floor:number,sections:Section[]){
 
 function glazing(group:Group,art:Batch,shops:Passage[]){
   if(typeof document==='undefined')return ()=>{}
-  const map=paint(768,512,c=>{
+  const map=batchArtwork(768,512,c=>{
     const tint=c.createLinearGradient(0,60,348,475)
     tint.addColorStop(0,'#1c2b2e')
     tint.addColorStop(.24,'#526568')
@@ -371,7 +371,7 @@ function stairWindow(art:Batch,screens:Batch,finish:ReturnType<typeof passageFin
 
 function lighting(group:Group,main:Passage[],east:Passage[],head:number){
   if(typeof document==='undefined')return ()=>{}
-  const bloom=paint(128,128,c=>{
+  const bloom=batchArtwork(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64)
     radial.addColorStop(0,'#fff')
     radial.addColorStop(.24,'#ffffff8e')
@@ -440,7 +440,7 @@ function ticketHall(group:Group,art:Batch,main:Passage[]){
     const base=rose(i,0),tip=rose(i,i%4?.56:1.04)
     art.quad(base,rose(i-1,.24),tip,rose(i+1,.24),0x433f43,[.88,.75,1,.96])
   }
-  const brushed=typeof document==='undefined'?undefined:paint(256,512,c=>{
+  const brushed=typeof document==='undefined'?undefined:batchArtwork(256,512,c=>{
     const sheen=c.createLinearGradient(0,0,17,512)
     for(const [i,tint] of ['#333431','#514a46','#897677','#463e3d','#2d2726','#554f49','#a09b91','#89847f','#716a62'].entries())
       sheen.addColorStop(i/8,tint)
@@ -461,7 +461,7 @@ function ticketHall(group:Group,art:Batch,main:Passage[]){
     const q=sample(s,t,v),outward=normal(axis)
     return (u:number,h:number,d:number)=>point(add(add(q,axis,u),outward,-d),floor+h)
   }
-  const symbols=typeof document==='undefined'?undefined:paint(256,128,c=>{
+  const symbols=typeof document==='undefined'?undefined:batchArtwork(256,128,c=>{
     signSymbol(c,'access',0,0,128)
     c.fillStyle=signBlue
     c.fillRect(128,0,128,128)
@@ -526,7 +526,7 @@ function stationClock(group:Group,art:Batch,gate:Passage){
 }
 
 function hallPanels(group:Group,art:Batch,head:number,tileAxis:Plan){
-  const panel=typeof document==='undefined'?undefined:paint(256,512,c=>{
+  const panel=typeof document==='undefined'?undefined:batchArtwork(256,512,c=>{
     const wash=c.createLinearGradient(0,0,0,512)
     for(const [stop,colour] of [[0,'#86827f'],[.11,'#e1e0df'],[.46,'#fffdfa'],[.89,'#dfdedf'],[1,'#73706d']] as const)
       wash.addColorStop(stop,colour)
@@ -543,7 +543,7 @@ function hallPanels(group:Group,art:Batch,head:number,tileAxis:Plan){
     c.fillRect(2,0,1,512)
     c.fillRect(0,128,256,1)
   })
-  const fins=typeof document==='undefined'?undefined:paint(256,512,c=>{
+  const fins=typeof document==='undefined'?undefined:batchArtwork(256,512,c=>{
     const tint=c.createLinearGradient(0,0,0,512)
     for(const [stop,colour] of [[0,'#615e5d'],[.47,'#898783'],[.5,'#fffdef'],[.53,'#898783'],[1,'#615e5d']] as const)
       tint.addColorStop(stop,colour)

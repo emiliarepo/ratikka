@@ -1,6 +1,6 @@
 import type {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork} from '../stations/finishes.js'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {westBank,kamppiWestLower as low,kamppiWestUpper as high} from './west-fit.js'
 
@@ -63,7 +63,7 @@ export function westEscalators(group:Group,quality:'high'|'light',grille:Batch){
         [illumination(u),illumination(v),illumination(v),illumination(u)])
     }
   }
-  const frieze=typeof document==='undefined'?undefined:paint(1152,386,c=>{
+  const frieze=typeof document==='undefined'?undefined:batchArtwork(1152,386,c=>{
     const ground=c.createLinearGradient(0,0,85,386)
     for(const [offset,color] of [[0,'#cb422e'],[.3,'#e7c592'],[.64,'#98a9b5'],[.8,'#748baa'],[.81,'#343c79'],[1,'#25285b']] as const)
       ground.addColorStop(offset,color)

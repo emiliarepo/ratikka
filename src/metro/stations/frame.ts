@@ -93,7 +93,7 @@ interface Enclosure {
 
 const pendingPaint=new WeakMap<Texture,()=>void>()
 
-function paintPending(map:Texture){
+export function paintPending(map:Texture){
   const paint=pendingPaint.get(map)
   if(!paint)return
   paint()

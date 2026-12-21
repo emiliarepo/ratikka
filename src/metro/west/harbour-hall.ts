@@ -1,6 +1,6 @@
 import type {MeshBasicMaterial,Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork} from '../stations/finishes.js'
 import {fitPanel,type WestPanels} from './panels.js'
 import {signSymbol} from '../stations/wayfinding.js'
 import {floorView} from './harbour-ceramic.js'
@@ -66,7 +66,7 @@ export function lightHall(floor:MeshBasicMaterial,axis:number[],plan:HallPlan,ed
 }
 
 function labels(){
-  return paint(768,512,c=>{
+  return batchArtwork(768,512,c=>{
     c.fillStyle='#007bb7';c.fillRect(0,0,768,512)
     c.fillStyle='#fff';c.textBaseline='middle'
     c.font='bold 34px Arial';c.fillText('Matkalippualue',23,30)

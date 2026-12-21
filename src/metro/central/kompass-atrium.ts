@@ -1,6 +1,6 @@
 import type {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork} from '../stations/finishes.js'
 import {add,normal,passage,type Plan,type Section} from '../access/passage.js'
 import {arcadeWindow} from './paving.js'
 
@@ -16,7 +16,7 @@ export function citycenterArcade(group:Group,frame:Batch,foot:Plan,axis:Plan){
     return [x,h-4.2,z]
   }
   const front=new Batch(world),glass=new Batch(world),tiles=arcadeWindow()
-  const signMap=typeof document==='undefined'?undefined:paint(1024,384,c=>{
+  const signMap=typeof document==='undefined'?undefined:batchArtwork(1024,384,c=>{
     c.textAlign='center'
     c.fillStyle='#242727';c.fillRect(0,0,1024,128)
     c.fillStyle='#cbbd98';c.font='600 64px Manrope,Arial,sans-serif'
