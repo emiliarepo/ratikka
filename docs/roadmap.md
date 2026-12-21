@@ -4,7 +4,9 @@
 
 Updated 20 December 2026 against [2.0.1](../CHANGELOG.md). See [known issues](issues.md) for reproductions and [progress](progress.md) for completed work.
 
-**Western Metro and accessible journeys.** Verify the Kivenlahti bake and connect the new stations, including lift-only entrances. Keep the current bake safeguards. Further bake optimization is deferred. After the current [iPhone startup investigation](issues.md#visual-and-platform-work), leave performance work for the owner's separate follow-up.
+**Regional startup.** Reduce peak memory on phones and time to the menu on desktop. Stream distant scenery where possible. Measure first visits, returns and memory after leaving an area. Confirm the [reported iPhone crash](issues.md#visual-and-platform-work) on hardware.
+
+**Western Metro and accessible journeys.** Verify the Kivenlahti bake and connect the new stations, including lift-only entrances. Keep the current bake safeguards. Further bake optimization is deferred.
 
 **Eastern Metro.** Both branches run together on the [local regional candidate](metro-east-through.md). Verify complete street-to-train walks and returns for each door, side-street views, dark M2 interiors and remaining photo gaps before opening the extension.
 

@@ -19,14 +19,16 @@ function arch(p:LinePose,j:number,n:number,width:number,rise:number){
   return xyz(p,width*Math.cos(angle),1.2+rise*Math.sin(angle))
 }
 
-function tube(points:Point[],structures:Batch[]){
+export function tubeSections(points:Point[],register:(points:Point[],draw:(m:Batch)=>void)=>void){
   const poses=frames(points)
-  let m=new Batch()
-  for(let i=1;i<poses.length;i++){
-    if(i%30===1){
-      m=new Batch()
-      structures.push(m)
-    }
+  for(let start=1;start<poses.length;start+=30){
+    const end=Math.min(start+30,poses.length)
+    register(points.slice(start-1,end),m=>tube(poses,start,end,m))
+  }
+}
+
+function tube(poses:LinePose[],start:number,end:number,m:Batch){
+  for(let i=start;i<end;i++){
     const a=poses[i-1],b=poses[i]
     m.stripe(a,b,-4,4,-.46,0x353639)
     for(let j=0;j<12;j++){
@@ -141,7 +143,6 @@ function hall(points:Point[],airport:boolean,root:Group,material:ReturnType<type
 }
 
 export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[]){
-  for(const path of data.tubes)tube(path,structures)
   const access=airportAccess(root,structures),lining=paint()
   lining.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 stationPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
