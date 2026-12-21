@@ -80,6 +80,22 @@ const blockRoof:Readonly<Record<Period,readonly [share:number,slope:number]>>={
 
 const extruded:ReadonlySet<string>=new Set(['small','timber','apartment','modern'])
 
+// Slab blocks often close their short ends without windows.
+export const blankGable=(b:{type?:BuildingType;postwar?:boolean;seed:number},width:number,longest:number)=>
+  b.type==='block'&&!!b.postwar&&width<15&&longest>width*1.7&&chance(b.seed,11)<.55
+
+// Lift machine rooms on flat blocks and one chimney on a pitched house.
+export function roofStands(type:BuildingType,b:Plain,cap:Cap,pitched:boolean){
+  const roll=chance(b.seed,12),top=cap.top
+  if(pitched)return type==='house'&&roll<.8?
+    [{u:(roll-.4)*.6*cap.length,v:35,length:roll<.4?95:65,width:65,low:top-90,high:top+75}]:[]
+  const floors=b.floors||Math.round((b.top-b.base)/3.18)
+  if(type!=='block'||floors<4||cap.square<.7||cap.width<800)return []
+  const n=Math.min(4,Math.max(1,Math.round(cap.length/2400))),height=190+roll*80
+  return Array.from({length:n},(_,i)=>({u:((i+.5)/n-.5)*cap.length,v:(chance(b.seed,13)-.5)*cap.width*.3,
+    length:330+chance(b.seed,14)*230,width:300,low:top,high:top+height}))
+}
+
 export function classify(b:Plain,cap:Cap):BuildingType|undefined{
   if(!extruded.has(b.kind))return
   const area=cap.area/1e4,floors=b.floors||0,slender=cap.length/cap.width

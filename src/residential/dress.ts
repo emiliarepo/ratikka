@@ -1,5 +1,6 @@
 import {pitch,readCap,type Occupied,type PitchedRoof} from '../solid/pitched.js'
-import {resolveLook,type BuildingType,type Plain,type Tint} from './typology.js'
+import {stand} from '../solid/plant.js'
+import {resolveLook,roofStands,type BuildingType,type Plain,type Tint} from './typology.js'
 
 export interface Extrusion extends Plain {
   readonly id:string
@@ -12,15 +13,17 @@ export interface Finish {tint?:Tint;type?:BuildingType;bay?:number}
 // skyline both call this, so a building keeps its shape as it changes detail.
 // x and z locate the tile centre in metres.
 export function dress<B extends Extrusion>(b:B,x:number,z:number,occupied?:Occupied,economy=false):
-{finish:B&Finish;roof?:PitchedRoof}|undefined{
+{finish:B&Finish;roof?:PitchedRoof;plant?:Int32Array<ArrayBuffer>}|undefined{
   const cap=readCap(b.tri,occupied)
   if(!cap)return
   const at=cap.edges[0],look=resolveLook(b,cap,x+at.x/100,z+at.z/100,economy)
   if(!look)return
   const {shape,...style}=look,finish={...b,...style}
-  if(!shape)return {finish}
+  // Light and mobile keep a bare roof.
+  const plant=economy?undefined:stand(b.tri,cap,roofStands(look.type,b,cap,!!shape))
+  if(!shape)return {finish,plant}
   const pitched=pitch(b.tri,cap,shape),roof=economy?{...pitched,fascia:new Int32Array()}:pitched
-  return {finish:{...finish,tri:roof.walls,top:b.top-shape.rise/100},roof}
+  return {finish:{...finish,tri:roof.walls,top:b.top-shape.rise/100},roof,plant}
 }
 
 type Ring=readonly (readonly [number,number])[]
