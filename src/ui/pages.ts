@@ -14,7 +14,6 @@ import {helsinkiTime} from '../core/session.js'
 import {Ground} from '../core/spatial.js'
 import {createMap} from '../kartta/index.js'
 import {tell} from './title.js'
-import {desktop} from './update.js'
 import {releases} from './releases.js'
 import type {Session,StartOptions,JourneyMode} from '../core/session.js'
 import type {DutyTable} from '../core/duties.js'
@@ -36,7 +35,7 @@ type Settings=ScoreSettings & {
   appearance:Appearance
   season:Season;weather:Weather;quality:number;ultra:boolean;resolution:number;shadows:boolean;reflections:boolean
   optics:boolean;fps:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
-  hints:boolean;updates:boolean;gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
+  hints:boolean;gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
   muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number
 }
 interface PagesStage extends FinderStage {
@@ -497,7 +496,6 @@ export class Pages{
         toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Scene reflections',s.reflections)+
         toggle('optics','Sun shafts and contact shadows',s.optics)+
         toggle('fps','Performance monitor',s.fps)+
-        (desktop?toggle('updates','Check for new versions at startup',s.updates):'')+
         '<p class="explain">Light skips atmospheric effects. Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>',
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+

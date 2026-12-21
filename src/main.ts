@@ -38,12 +38,12 @@ import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 type Page=Parameters<Pages['show']>[0]
 type Start=Parameters<Stage['prepare']>[0]
 type Settings=StageSettings & ControlSettings & ScoreSettings & {
-  effects:number; contrast:boolean; hints:boolean; updates:boolean; fps:boolean; appearance:Appearance
+  effects:number; contrast:boolean; hints:boolean; fps:boolean; appearance:Appearance
 }
 function pageAction(a:string):a is Page {
   return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
-const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','hints','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','updates'] as const
+const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','hints','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
   if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
@@ -65,7 +65,7 @@ const defaults:Settings={
   calls:true,voices:true,captions:true,speech:.88,
   quality:coarse?0:1,ultra:false,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  touch:coarse,hints:true,updates:true,fps:false,season:'summer',weather:'clouds',appearance:'system'
+  touch:coarse,hints:true,fps:false,season:'summer',weather:'clouds',appearance:'system'
 }
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
@@ -416,7 +416,6 @@ export class Player{
       if(!settings.muted&&name==='muted')this.unlockAudio()
       this.score.configure()
     }
-    if(name==='updates'&&desktop)void offerUpdate(get('update'),settings.updates)
     if(name==='reduced')document.documentElement.classList.toggle('reduce',settings.reduced)
     if(['quality','resolution','shadows','fov'].includes(name))this.stage.resize()
     this.stale=true
@@ -827,7 +826,7 @@ async function boot(){
   player.frame(performance.now())
   await nextPaint()
   reveal()
-  if(desktop)void offerUpdate(get('update'),settings.updates)
+  if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
   if(graphics.eased)tell('The last session ended unexpectedly. Graphics are reduced for now.',5400)

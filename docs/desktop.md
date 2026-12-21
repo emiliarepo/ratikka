@@ -22,7 +22,7 @@ python3 native/desktop/package.py --site .local/site/dist --city .local/desktop/
 ## How it runs
 
 - The shell serves only files listed in `resources/app/assets.json` from `ratikka://app/`. A content security policy and a request filter block the game’s network access. Only the project, Tramdle and download links open a browser.
-- At startup the shell asks GitHub for the latest release and the menu shows an **Update to** link for this system’s download. **Check for new versions at startup** in the Graphics settings turns it off. The game window itself makes no request, and nothing about the player is sent.
+- At startup the shell asks GitHub for the latest release and the menu shows an **Update to** link for this system’s download. The game window itself makes no request, and nothing about the player is sent.
 - The renderer keeps Chromium’s sandbox and has no Node access. Never disable the sandbox.
 - Pointer lock and fullscreen are allowed in the game window. F11, or Control-Command-F on a Mac, toggles fullscreen.
 - Saves live in the app’s own profile and are separate from browser saves.

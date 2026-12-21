@@ -32,7 +32,7 @@ function local(url:string) {
     Object.hasOwn(files, url.slice(root.length).split('?')[0]))
 }
 
-// Asked at most once per start, and only when the player allows the check.
+// Asked at most once per start.
 let update:Promise<Update|null>|undefined
 let offline = false
 async function serveUpdate() {

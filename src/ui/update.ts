@@ -2,8 +2,7 @@
 export const desktop=typeof location!=='undefined'&&location.protocol==='ratikka:'
 
 /** Show the download link when the shell knows of a newer release. The shell makes the request. */
-export async function offerUpdate(link:HTMLElement,wanted:boolean,get:(url:string)=>Promise<Response>=fetch){
-  if(!wanted){link.hidden=true;return}
+export async function offerUpdate(link:HTMLElement,get:(url:string)=>Promise<Response>=fetch){
   try{
     const response=await get('./update.json')
     if(response.status!==200)return
