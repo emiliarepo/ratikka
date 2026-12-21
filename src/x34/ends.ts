@@ -113,6 +113,7 @@ export function wiper(parent: T.Group) {
   geo.setIndex(index);
   const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide, color: 0x10171c }));
   mesh.name = 'Wiper';
+  mesh.userData.tip = tip + rake(0.97);
   mesh.frustumCulled = false;
   parent.add(mesh);
   let previous: number | undefined;

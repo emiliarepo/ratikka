@@ -1,3 +1,4 @@
+import {cinemaShader} from './cinema.js'
 // Invert Three's perspective depth for both the live stage and ordinary
 // depth targets used by standalone scenes. Shadow maps stay orthographic.
 export const viewDepth = `
@@ -339,8 +340,23 @@ float farShade(vec3 p,float z){
   float fog = exp(-z*z*haze*haze);
   return mix(1.,dot(kept,vec3(.2126,.7152,.0722)),valid*(1.-lit*.25)*fog*distant);
 }
+`+cinemaShader+`
 void main(){
   float z = distanceAt(vUv);
+  vec2 uv = vUv;
+  vec3 drop = vec3(0.);
+  float glass = 0.;
+  if(film>.0&&carSide.w<50.){
+    vec3 on = paneAt(eyeAt(vUv));
+    glass = on.z;
+    if(wetGlass>.5){
+      drop = raindrops(on.xy);
+      drop.z *= glass;
+      uv = clamp(uv-drop.xy*step(.001,drop.z)*vec2(.055,.085),pixel,1.-pixel);
+      // A bead beside the frame still looks out at the street.
+      if(paneAt(eyeAt(uv)).z<.5)uv = vUv;
+    }
+  }
   vec3 fx = vec3(0.);
   if(z<=112. || scattering>.001){
     vec2 size = vec2(textureSize(lighting,0));
@@ -357,7 +373,7 @@ void main(){
     }
     fx = sum.xyz/max(sum.w,.09);
   }
-  vec3 c = texture2D(image,vUv).rgb+(hasSpill>.5?texture2D(spill,vUv).rgb:vec3(0.));
+  vec3 c = exposed(uv,eyeAt(vUv),z)+(hasSpill>.5?texture2D(spill,uv).rgb:vec3(0.));
   c *= 1.-fx.x*(1.-.35*night)*vec3(1.,.96,.89);
   if(distant>.0&&z>40.&&z<900.)c *= farShade(eyeAt(vUv),z);
   if(film>.0&&z<170.){
@@ -385,6 +401,12 @@ void main(){
     c = atmosphere(c,z);
   }
   c += sunlight*fx.y+texture2D(bloom,vUv).rgb*mix(.16,.32+.075*high,night);
+  if(film>.0){
+    // Wide scatter through damp air. Lamps and windows glow into the night.
+    c += texture2D(halo,uv).rgb*(.05+.24*night+.10*wetGlass);
+    c = beaded(c,drop);
+    c += glare(vUv,glass);
+  }
   if(high>0.){
     vec2 vig = vUv*2.-1.;
     c *= 1.-.065*dot(vig,vig);

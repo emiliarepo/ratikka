@@ -62,6 +62,7 @@ import {createMarine} from '../marine/index.js'
 import {createHetki} from '../hetki/index.js'
 import {createOptics} from '../optics/index.js'
 import type {Lamp} from '../optics/lamps.js'
+import type {Cabin} from '../optics/cinema.js'
 import {createRainlight} from '../rainlight/index.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
@@ -108,7 +109,7 @@ export interface StageSettings {
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; night:number; watery?:number
-  dynamicLamps?:readonly Lamp[]
+  dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean
   contactHeight(p:{x:number; z:number}):number
 }
 type StageStart=StartOptions|{mode:'menu'}
@@ -119,6 +120,13 @@ const SEASON_WIND:Record<SkyTime['season'],number>={spring:1,summer:.88,autumn:1
 function seasonalWind(season:SkyTime['season'],weather:SkyTime['weather'],t:number){
   const base=WEATHER_WIND[weather]*SEASON_WIND[season]
   return Math.max(.15,Math.min(1.35,base+.12*Math.sin(t*.19)*Math.sin(t*.07)))
+}
+
+// Rail pose beside the eye. A long tram bends, so its centre is no guide here.
+function nearCar(route:Pick<Session['route'],'pose'>,s:number,eye:T.Vector3){
+  const middle=route.pose(s)
+  const along=T.MathUtils.clamp((eye.x-middle.x)*middle.tx+(eye.z-middle.z)*middle.tz,-26,26)
+  return {...route.pose(s+along),along}
 }
 
 type RideSurface='full'|'warm'|'hidden'
@@ -953,7 +961,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
-    optics.render(ctx,quality)
+    const aboard=tramView&&!lens.free&&!lens.bird
+    ctx.tracking=trackingCar||menu
+    ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
+      {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,front:game.view==='cab'||game.view==='front'}:null
+    optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking)
     tick++
     if(!menu&&!lens.bird)updateSound(step,wet,true,silent?undefined:hetki.rave)
   }
