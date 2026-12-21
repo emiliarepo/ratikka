@@ -82,7 +82,7 @@ import {showers} from './showers.js'
 import {Neighbours} from './street.js'
 import {decorate} from './decoration.js'
 import {createTrack} from './track.js'
-import {readWorld,readStreetLife} from './scene-data.js'
+import {readWorld,walkerNetwork,decodeWalkers,roads} from './scene-data.js'
 import {readMetro} from '../metro/data.js'
 
 export interface StageSettings {
@@ -569,8 +569,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const trafficRaw=mobileBoot?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
   if(mobileBoot)progress(.54)
-  const walkersRaw=mobileBoot?await bulkLoad(()=>read('walkers.rc')):earlyWalkers
-  const {traffic,walkers}=readStreetLife(trafficRaw,walkersRaw)
+  if(!roads(trafficRaw))throw Error('Invalid traffic.rc road network')
+  const traffic=trafficRaw
+  const walkers=await (async()=>{
+    if(mobileBoot&&installed)return bulkLoad(async()=>decodeWalkers(await installed.checked('walkers.rc')))
+    const raw=mobileBoot?await bulkLoad(()=>read('walkers.rc')):earlyWalkers
+    if(!walkerNetwork(raw))throw Error('Invalid walkers.rc pedestrian network')
+    return raw
+  })()
   const life=new Neighbours(city,routes,paths,traffic,walkers)
   game.roads=life.traffic??undefined
   const marine=createMarine(boats)

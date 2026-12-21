@@ -6,6 +6,7 @@ import {groundMeta,levelPaths} from '../core/spatial.js'
 import {checkTurns} from '../core/duties.js'
 import {checkSharing} from '../sharing/index.js'
 import type {fitBridges} from '../bridges/index.js'
+import {pedestrianIndex,type WalkerBundle} from '../walkers/index.js'
 import type {CityView} from './city.js'
 import type {Neighbours} from './street.js'
 import type {TrackPaths} from './track.js'
@@ -16,7 +17,7 @@ type FittableBridge=CityArgs[2]['bridges'][number] & Parameters<typeof fitBridge
 export type StagePaths=Omit<CityArgs[2] & TrackPaths & RoutePaths,'bridges'> & {bridges:FittableBridge[]}
 type Horizon=CityArgs[3]
 type RoadNetwork=NonNullable<ConstructorParameters<typeof Neighbours>[3]>
-type PedestrianNetwork=NonNullable<ConstructorParameters<typeof Neighbours>[4]>
+type PedestrianNetwork=WalkerBundle
 type DeckRows=NonNullable<StagePaths['bridges'][number]['surface']>
 type Crossing=StagePaths['crossings'][number]
 type Platform=TrackPaths['platforms'][number]
@@ -83,7 +84,7 @@ function edge(value:unknown):value is NonNullable<RoadNetwork['modes']['car']>[n
   return record(value)&&list(value.p)&&value.p.every(point)&&finite(value.v)&&finite(value.w)&&list(value.next)&&
     value.next.every(link=>list(link)&&link.length===2&&Number.isInteger(link[0])&&list(link[1])&&link[1].every(point))
 }
-function roads(value:unknown):value is RoadNetwork {
+export function roads(value:unknown):value is RoadNetwork {
   if(!record(value)||value.version!==1||!record(value.modes))return false
   const edges=value.modes
   return ['car','bus','cycle'].every(kind=>{
@@ -120,4 +121,34 @@ export function readStreetLife(traffic:unknown,pedestrians:unknown):Pick<SceneDa
   if(!roads(traffic))throw Error('Invalid traffic.rc road network')
   if(!walkerNetwork(pedestrians))throw Error('Invalid walkers.rc pedestrian network')
   return {traffic,walkers:pedestrians}
+}
+
+// The pinned regional compiler writes loops last, as comma-separated objects.
+// Parse complete batches directly into the spatial index so the full JSON text
+// and hundreds of thousands of point arrays never coexist.
+export async function decodeWalkers(bytes:ArrayBuffer):Promise<ReturnType<typeof pedestrianIndex>>{
+  const stream=new Blob([bytes]).stream()
+  const decoded=new Uint8Array(bytes)[0]===31?stream.pipeThrough(new DecompressionStream('gzip')):stream
+  const reader=decoded.getReader(),decoder=new TextDecoder('utf-8',{fatal:true})
+  const index=pedestrianIndex()
+  let text=''
+  function append(batch:string){
+    const value:unknown=JSON.parse(batch)
+    if(!walkerNetwork(value))throw Error('Invalid walkers.rc pedestrian network')
+    index.append(value.loops)
+  }
+  try{
+    for(;;){
+      const {value,done}=await reader.read()
+      text+=decoder.decode(value,{stream:!done})
+      if(done)break
+      if(text.length<131072)continue
+      const end=text.lastIndexOf('},{')
+      if(end<0)continue
+      append(text.slice(0,end+1)+']}')
+      text='{"version":1,"loops":['+text.slice(end+2)
+    }
+    append(text)
+    return index
+  }finally{await reader.cancel()}
 }
