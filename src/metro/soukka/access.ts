@@ -1,6 +1,6 @@
 import {Group} from 'three'
 import {cellKey,type Ground,type Tile} from '../../core/spatial.js'
-import {connectHall} from '../west/registration.js'
+import {connectHall,hallView} from '../west/registration.js'
 import type {StreetPortal} from '../access/street-portal.js'
 import {inclinedLift,inclineCarEnd} from '../access/inclined-lift.js'
 import {glazedLeaf,orientedLift} from '../access/lift-car.js'
@@ -17,7 +17,7 @@ export function soukkaAccess(station:Station,quality:'light'|'high',tiles:readon
   return buildAccess(station,quality,plan,soukkaFit(plan,tiles))
 }
 
-export async function prepareSoukka(station:Station,quality:'light'|'high',tiles:readonly Tile[],shells:readonly SoukkaShell[]){
+export async function prepareSoukka(station:Station,quality:'light'|'high',tiles:readonly Tile[],shells:readonly SoukkaShell[],defer=false){
   const plan=soukkaPlan(station),fitted:Tile[]=[]
   const ready=new WeakSet<Tile>()
   async function prepare(tile:Tile){
@@ -32,7 +32,7 @@ export async function prepareSoukka(station:Station,quality:'light'|'high',tiles
     return buildAccess(station,quality,plan,undefined)
   }
   const fit=soukkaFit(plan,fitted)
-  return buildAccess(station,quality,plan,fit&&{...fit,fitTile:async tile=>fit.fitTile(await prepare(tile))})
+  return buildAccess(station,quality,plan,fit&&{...fit,fitTile:async tile=>fit.fitTile(await prepare(tile))},defer)
 }
 
 export function soukkaRoom(stations:readonly Station[],quality:'light'|'high'){
@@ -44,7 +44,7 @@ export function soukkaRoom(stations:readonly Station[],quality:'light'|'high'){
 function localRoom(station:Station,room:ReturnType<typeof soukkaAccess>){
   const {group,walk,dispose}=room
   const [x,,z]=station.platform[1]
-  return {station:station.id,group,walk,dispose,crossing:()=>undefined,streetSight:()=>false,
+  return {station:station.id,group,walk,dispose,residency:room.residency,crossing:()=>undefined,streetSight:()=>false,
     update(eye:{x:number;z:number},seconds:number){
       group.visible=Math.hypot(eye.x-x,eye.z-z)<300
       if(group.visible)room.update(seconds)
@@ -52,13 +52,13 @@ function localRoom(station:Station,room:ReturnType<typeof soukkaAccess>){
 }
 
 export async function soukkaTerrainRoom(stations:readonly Station[],quality:'light'|'high',
-  city?:{ground:Ground;reader:{read(key:string):Promise<Tile>}}){
+  city?:{ground:Ground;reader:{read(key:string):Promise<Tile>}},defer=false){
   const station=stations.find(s=>s.id==='2000109')
   if(!station)throw Error('Missing Soukka platform')
   if(!city||!soukkaTileKeys.every(k=>city.ground.keys.has(k)))return soukkaRoom(stations,quality)
   const tiles=await Promise.all(soukkaTileKeys.map(k=>city.reader.read(k))).catch(()=>undefined)
   if(!tiles)return soukkaRoom(stations,quality)
-  const room=await prepareSoukka(station,quality,tiles,soukkaShells)
+  const room=await prepareSoukka(station,quality,tiles,soukkaShells,defer)
   const local=localRoom(station,room)
   if(!room.fit)return local
   const {walk,fit,plan:{east,west,M,C,pavement:apron}}=room
@@ -71,10 +71,14 @@ export async function soukkaTerrainRoom(stations:readonly Station[],quality:'lig
       label=>label==='C'?west.world(-2,M,2.9):east.world(-2,M,3))}
 }
 
-function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:ReturnType<typeof soukkaFit>){
+function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:ReturnType<typeof soukkaFit>,defer=false){
   const closed=!fit
   const {west,east,long,M,V,A,B,C,run,flights,stairs,floors,doors,pavement}=plan
-  const group=new Group(),finish=soukkaView(group,plan,closed)
+  const group=new Group(),view=hallView(station,defer,()=>{
+    const art=new Group()
+    return {group:art,update(){},dispose:soukkaView(art,plan,closed)}
+  })
+  group.add(view.group)
   const lifts:ReturnType<typeof orientedLift>[]=[]
   function addLift(axis:typeof west,u:number,v:number,levels:[number,number],destinations:[string,string],
     direction:[number,number],sameSide:boolean){
@@ -188,11 +192,11 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
       return a??b
     },
   }}
-  const room={group,walk,openings,plan,fit,
+  const room={group,walk,openings,plan,fit,residency:view.residency,
     update(seconds:number){for(const bank of banks)bank.update(seconds)},
     dispose(){
       group.removeFromParent()
-      finish()
+      view.dispose()
       for(const item of [...lifts,...inclines,...banks])item.dispose()
       group.clear()
     }}

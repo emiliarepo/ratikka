@@ -3,7 +3,7 @@ import {localSurface,type Ground,type Tile} from '../../core/spatial.js'
 import {occupied} from '../../core/walls.js'
 import {footprint} from '../access/footprint.js'
 import {cutStreetShell} from '../access/shell-opening.js'
-import {connectHall} from '../west/registration.js'
+import {connectHall,hallView} from '../west/registration.js'
 import type {StreetPortal} from '../access/street-portal.js'
 import {orientedLift} from '../access/lift-car.js'
 import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
@@ -22,14 +22,14 @@ export function espoonlahtiRoom(stations:readonly Station[],quality:'light'|'hig
 function localRoom(station:Station,room:ReturnType<typeof espoonlahtiAccess>){
   const {group,walk,dispose}=room
   const [x,,z]=station.platform[1]
-  return {station:station.id,group,walk,dispose,crossing:()=>undefined,streetSight:()=>false,
+  return {station:station.id,group,walk,dispose,residency:room.residency,crossing:()=>undefined,streetSight:()=>false,
     update(eye:{x:number;z:number},seconds:number){
       group.visible=Math.hypot(eye.x-x,eye.z-z)<300
       if(group.visible)room.update(seconds)
     }}
 }
 
-export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:readonly StreetFit[]=[]){
+export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:readonly StreetFit[]=[],defer=false){
   if(station.id!=='2000110'||station.platform.some(p=>Math.abs(p[1]-platform)>.01))
     throw Error('Expected Espoonlahti design island')
   const group=new Group()
@@ -51,7 +51,7 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
     }
     const layout=endPlan(west,seam(8),seam(13),plan,world,fits)
     const {lift,floors,low,high,bank}=layout
-    const view=endView(west,layout,quality)
+    const view=hallView(station,defer,()=>endView(west,layout,quality))
     view.group.rotation.y=Math.atan2(-dz,dx)
     view.group.position.set(x0,0,z0)
     group.add(view.group)
@@ -185,7 +185,11 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
     east.view.dispose()
     for(const lift of lifts)lift.dispose()
   }
-  return {group,walk,opening,west,east,portals,update,dispose}
+  function residency(eye:{x:number;z:number},seconds:number){
+    west.view.residency?.(eye,seconds)
+    east.view.residency?.(eye,seconds)
+  }
+  return {group,walk,opening,west,east,portals,residency,update,dispose}
 }
 
 const mall='-85_11',owner='bw972283013'
@@ -199,7 +203,7 @@ const approaches:StreetFit[]=[
 ]
 
 export async function espoonlahtiTerrainRoom(stations:readonly Station[],quality:'light'|'high',
-  city:{ground:Ground;reader:{read(key:string):Promise<Tile>}}){
+  city:{ground:Ground;reader:{read(key:string):Promise<Tile>}},defer=false){
   const station=stations.find(s=>s.id==='2000110')
   if(!station)throw Error('Missing Espoonlahti platform')
   const tiles=await Promise.all([mall,'-84_11'].map(key=>city.reader.read(key))).catch(()=>undefined)
@@ -238,7 +242,7 @@ export async function espoonlahtiTerrainRoom(stations:readonly Station[],quality
   const fitTile=(tile:Tile)=>cutStreetShell(tile,{tile:mall,owner,sourceFaces:127,
     sourceSha256:'36f87909dd452ecd0284f49a695020ce388e04ce9f52f44b12575c149fd0501d',prisms})
   if(!fits.length||!await fitTile(tiles[0]).catch(()=>undefined))return {room:espoonlahtiRoom(stations,quality)}
-  const room=espoonlahtiAccess(station,quality,fits)
+  const room=espoonlahtiAccess(station,quality,fits,defer)
   for(const {layout,world} of [room.west,room.east]){
     for(const {plan,y} of layout.floors){
       if(y===platform)continue

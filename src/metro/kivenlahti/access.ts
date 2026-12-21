@@ -1,8 +1,8 @@
-import {Box3,ShapeUtils,Triangle,Vector2,Vector3} from 'three'
+import {Box3,Group,ShapeUtils,Triangle,Vector2,Vector3} from 'three'
 import {localSurface,type Tile} from '../../core/spatial.js'
 import {occupied} from '../../core/walls.js'
 import {footprint} from '../access/footprint.js'
-import {registerHallDoors} from '../west/registration.js'
+import {hallView,registerHallDoors} from '../west/registration.js'
 import {StreetPortals,crossedStreetPortal,type StreetPortal} from '../access/street-portal.js'
 import {orientedLift} from '../access/lift-car.js'
 import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
@@ -19,8 +19,8 @@ const canopyTip=[2745,-1021]
 const shellCorners=[[3111,-1748],[4579,-100],[6875,-4654],[5679,-5255],
   [5963.5,-5819],[4904.5,-6352],[3719,-4001],[4140,-3789]]
 
-export async function fitKivenlahtiStreet(station:Station,quality:'light'|'high',surfaceKey:string,tile?:Tile){
-  const room=buildAccess(station,quality,false)
+export async function fitKivenlahtiStreet(station:Station,quality:'light'|'high',surfaceKey:string,tile?:Tile,defer=false){
+  const room=buildAccess(station,quality,false,defer)
   try{
     if(tile?.key!==streetTile)throw Error('Missing Kivenlahti A street tile')
     const door=room.portal(surfaceKey)
@@ -32,10 +32,10 @@ export async function fitKivenlahtiStreet(station:Station,quality:'light'|'high'
   }
 }
 
-export async function kivenlahtiStreet(stations:readonly Station[],quality:'light'|'high',tile?:Tile){
+export async function kivenlahtiStreet(stations:readonly Station[],quality:'light'|'high',tile?:Tile,defer=false){
   const station=stations.find(s=>s.id==='2000111')
   if(!station)throw Error('Missing Kivenlahti platform')
-  const fit=await fitKivenlahtiStreet(station,quality,'15-0',tile)
+  const fit=await fitKivenlahtiStreet(station,quality,'15-0',tile,defer)
   if(!fit.open){
     console.warn(fit.reason)
     return {room:fit.room}
@@ -53,8 +53,8 @@ export async function kivenlahtiStreet(stations:readonly Station[],quality:'ligh
 }
 
 export function kivenlahtiAccess(station:Station,quality:'light'|'high'){
-  const {group,walk,opening,world,streetPoint,update,dispose}=buildAccess(station,quality,true)
-  return {group,walk,opening,world,streetPoint,update,dispose}
+  const {group,walk,opening,world,streetPoint,residency,update,dispose}=buildAccess(station,quality,true)
+  return {group,walk,opening,world,streetPoint,residency,update,dispose}
 }
 
 export function kivenlahtiRoom(stations:readonly Station[],quality:'light'|'high'){
@@ -65,14 +65,14 @@ export function kivenlahtiRoom(stations:readonly Station[],quality:'light'|'high
 
 function stageRoom(station:Station,room:ReturnType<typeof kivenlahtiAccess>){
   const {group,walk,dispose}=room
-  return {station:station.id,group,walk,dispose,
+  return {station:station.id,group,walk,dispose,residency:room.residency,
     update(eye:{x:number;z:number},seconds:number){
       group.visible=Math.hypot(eye.x-group.position.x,eye.z-group.position.z)<300
       if(group.visible)room.update(seconds)
     }}
 }
 
-function buildAccess(station:Station,quality:'light'|'high',closed:boolean){
+function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer=false){
   if(station.id!=='2000111'||station.platform.some(p=>Math.abs(p[1]-platform)>.01))
     throw Error('Expected Kivenlahti design platform')
   const [,b,c]=station.platform
@@ -85,7 +85,8 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean){
   }
   const local=([x,z]:number[])=>plan(-17184+x/100,1632+z/100)
   const exterior=closed?undefined:{outline:shellCorners.map(local),tip:local(canopyTip)}
-  const view=kivenlahtiView(quality,exterior),{group}=view
+  const view=hallView(station,defer,()=>kivenlahtiView(quality,exterior)),group=new Group()
+  group.add(view.group)
   group.position.set(x0,0,z0)
   group.rotation.y=Math.atan2(-dz,dx)
   const lifts=cars.map(v=>{
@@ -282,5 +283,5 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean){
         return pavement(u,v,from[1])
       }} satisfies StreetPortal
   }
-  return {group,walk,opening,world,streetPoint,portal,update:view.update,dispose}
+  return {group,walk,opening,world,streetPoint,portal,residency:view.residency,update:view.update,dispose}
 }
