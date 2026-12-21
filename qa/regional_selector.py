@@ -52,16 +52,20 @@ def check_ring(page):
         print(key, 'passed scheduled boarding, door and reboarding checks')
 
 
-def check(stage, web, rooms=False, legacy=False, ring=False):
+def check(stage, web, rooms=False, legacy=False, ring=False, missing=None):
     with pinned_city(stage, web) as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 1050, 'height': 750})
         page.set_default_timeout(90000)
         errors = []
         page.on('pageerror', lambda error: errors.append(error.stack))
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
-        if rooms or legacy or ring:
-            from qa.regional_rooms import check_rooms, expose_player
+        if rooms or legacy or ring or missing:
+            from qa.regional_rooms import check_missing_room, check_rooms, expose_player
             expose_player(page)
+            if missing:
+                check_missing_room(page, url, missing)
+                assert not errors, errors
+                return
             page.goto(url, wait_until='commit')
             if ring:
                 check_ring(page)
@@ -96,5 +100,7 @@ if __name__ == '__main__':
     parser.add_argument('--rooms', action='store_true', help='Check physical room crossings and line 12')
     parser.add_argument('--legacy', action='store_true', help='Resume V2 Metro checkpoints in the regional client')
     parser.add_argument('--ring', action='store_true', help='Check all I/P calls alongside the regional Metro')
+    parser.add_argument('--missing', metavar='URL_GLOB',
+                        help="Block a Metro file, such as '**/metro/kaitaa/access.js', and check the rest of the game")
     args = parser.parse_args()
-    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy, args.ring)
+    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy, args.ring, args.missing)

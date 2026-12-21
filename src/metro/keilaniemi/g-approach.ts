@@ -1,6 +1,6 @@
 import {KEILA_B,KEILA_G,KEILANIEMI,keilaShells,slide,type XZ} from './geometry.js'
 import type {Tile} from '../../core/spatial.js'
-import {crossedStreetPortal,type StreetThreshold} from '../access/street-portal.js'
+import {type StreetThreshold} from '../access/street-portal.js'
 import type {Point,Station} from '../stations/frame.js'
 import {keilaATestedCity} from './a-approach.js'
 
@@ -13,11 +13,6 @@ const centre:XZ=[lip[0],lip[2]]
 const apparentYaw=Math.atan2(lip[0]-foot[0],foot[1]-lip[2])
 export const keilaGThreshold:StreetThreshold={point:lip,outward:yaw,halfWidth:shell.width}
 export const keilaGPavement={x:foot[0],z:foot[1],bearing:apparentYaw}
-export const keilaGCrossed=(from:Point,to:Point)=>crossedStreetPortal(keilaGThreshold,from,to,true)
-export function localKeilaGApproach({hostname,search}:Pick<Location,'hostname'|'search'>){
-  const flags=new URLSearchParams(search)
-  return ['localhost','127.0.0.1','[::1]'].includes(hostname)&&flags.has('qa')&&flags.has('keilaniemi-g-street')
-}
 export function keilaGFits(stations:readonly Station[],manifest:string|undefined){
   const s=stations.find(s=>s.id===KEILANIEMI),e=s?.entrances.find(e=>e.id===KEILA_G)
   return manifest===keilaATestedCity&&stations.length===16&&s?.entrances.length===4&&

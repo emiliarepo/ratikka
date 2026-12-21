@@ -6,7 +6,7 @@ import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import {Scene} from 'three'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
-import {localCentralQNativeDepth,centralQNativeOrigin} from '../web/metro/central/railway-native-depth.js'
+import {centralQNativeOrigin} from '../web/metro/central/railway-native-depth.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {hydrate,localSurface} from '../web/core/spatial.js'
 import {StationWalkSurface,type WalkPose} from '../web/metro/access/walk-surface.js'
@@ -103,14 +103,6 @@ test('Q meets the same original K1 hall and existing J junction, with no duplica
 })
 
 test('the new private, exact-only Q mount must share real K1 ownership and the independently mounted A balcony',()=>{
-  const archive='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'
-  const flags=['qa','central-street','central-kaivotalo','central-tram-island','central-east-k',
-    'central-east-l','central-east-j','central-q-native-depth']
-  const location={hostname:'127.0.0.1',search:'?'+flags.join('&')}
-  assert.equal(localCentralQNativeDepth(archive,location),true)
-  for(const flag of flags)assert.equal(localCentralQNativeDepth(archive,{...location,search:'?'+flags.filter(x=>x!==flag).join('&')}),false)
-  assert.equal(localCentralQNativeDepth('a'.repeat(64),location),false)
-  assert.equal(localCentralQNativeDepth(archive,{...location,hostname:'ratikka.emiliarepo.dev'}),false)
   const build=(q?:boolean)=>new StreetPortals(createCentralStreetPortals('light',true,true,true,true,true,true,true,true,true,q),
     new Set(['1000103']),new Set(['12-0']))
   const base=build(),registry=build(true),scene=new Scene()

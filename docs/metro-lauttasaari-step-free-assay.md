@@ -115,21 +115,12 @@ verified A walk and all unrelated lift paths while A receives its own fit.
 ```sh
 npm run build && npm run typecheck
 LAUTTA_LIFT_CITY=/path/to/94502ad0/city node --test \
-  tests/metro-lauttasaari-lift-fit.test.mjs \
-  tests/metro-lauttasaari-street.test.mjs
+  tests/metro-lauttasaari-lift-fit.test.mjs
 ```
 
 ## Isolated far-right B runtime candidate (not a release)
 
-The assay above describes the unchanged source geometry before mounting.
-The successor uses an independent `w489587015` cabin and only its own
-upper door/pocket, the lower `w489587017` bend and a bounded apron
-opening. Existing foot lanes, A, mall portals, rail geometry, original
-city and other owners are not changed. No historic A height is adjusted.
-The private launcher requires `?qa&lauttasaari-street&lauttasaari-incline-b`
-on loopback and the exact city revision above. Enter using normal
-Explore on foot and the original B street door; use the car's ordinary
-`E` prompt. It is not an additional street start, landing or portal.
+The assay above describes the unchanged source geometry before mounting. The successor uses an independent `w489587015` cabin and only its own upper door/pocket, the lower `w489587017` bend and a bounded apron opening. Existing foot lanes, A, mall portals, rail geometry, original city and other owners are not changed. No historic A height is adjusted. Enter using normal Explore on foot and the original B street door; use the car's ordinary `E` prompt. It is not an additional street start, landing or portal.
 
 The platform, both rail services and original outdoor game/traffic are
 retained in one original Stage, with that Stage's depth. No fullscreen
@@ -141,14 +132,7 @@ and does not touch sibling/adjacent world volumes. Only the coincident
 shaft/landing doors open. Do not treat the cabin yaw, shape, fit
 margins, or inferred lower floor as millimetre survey data.
 
-The exact archived-geometry suite tests actual support and collision on
-both directions (15, 30 and 60 Hz), including the original B walk and
-same-level apron, and separately checks the cut at the centre, outside
-the sides, above/below, and at both ends. Run the loopback-only
-`qa/metro_lauttasaari_incline.py BASE --shots DIR` for ordinary browser
-proof; it rejects changed scene/traffic/service identity, separate
-perspective render, depth reset, suppressed outdoor actors, sudden
-position or camera jumps, and an incomplete same-door street return.
+The exact archived-geometry suite tests actual support and collision on both directions (15, 30 and 60 Hz), including the original B walk and same-level apron, and separately checks the cut at the centre, outside the sides, above/below, and at both ends.
 
 The original rotunda still needs close photo matching. In the first
 matched approach, daylight and outdoor geometry show around the moving

@@ -3,8 +3,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {Group,InstancedMesh,Matrix4,Mesh,PerspectiveCamera,Ray,Raycaster,Scene,Vector2,Vector3} from 'three'
-import {drawMetroInNativeStage} from '../web/metro/access/native-stage-frame.js'
+import {InstancedMesh,Matrix4,Mesh,PerspectiveCamera,Ray,Raycaster,Vector2,Vector3} from 'three'
 import {hydrate} from '../web/core/spatial.js'
 import {fenniaNativeCNearFragment,fenniaNativeCSkirtAt,fitFenniaThresholds,fenniaPublic} from '../web/metro/central/university-fennia.js'
 import type {Building} from '../web/core/spatial.js'
@@ -14,24 +13,9 @@ import type {Point,Station} from '../web/metro/stations/frame.js'
 import {universityStation as id} from '../web/metro/central/university-public-fit.js'
 import {createUniversityPublicGeometry,universityCWalk,universityFWalk,universityGWalk,universityNativeWaterSections} from '../web/metro/central/university-public-geometry.js'
 import {createUniversityPublicPortals,opintoputkiArchive} from '../web/metro/central/university-public-portal.js'
-import {localUniversityNativeDepth,universityNativeFrame,universityNativeOwner} from '../web/metro/central/university-native-frame.js'
+import {universityNativeOwner} from '../web/metro/central/university-native-frame.js'
 import {terrainKit} from '../web/view/terrain.js'
 import {universityWaterContains,universityWaterShader,universityStageWaterY} from '../web/metro/central/university-native-water.js'
-
-const search='?qa&university-street&university-kaisa&university-vuori&university-fennia&university-cgf-native-depth'
-test('private opt-in requires the exact verified archive and only the five supported doors',()=>{
-  const url={hostname:'127.0.0.1',search}
-  assert(localUniversityNativeDepth(opintoputkiArchive,url))
-  assert(!localUniversityNativeDepth(opintoputkiArchive,{...url,hostname:'ratikka.emiliarepo.dev'}))
-  assert(!localUniversityNativeDepth('f'.repeat(64),url))
-  for(const f of new URLSearchParams(search).keys()){
-    const q=new URLSearchParams(search); q.delete(f)
-    assert(!localUniversityNativeDepth(opintoputkiArchive,{...url,search:q.toString()}),f)
-  }
-  for(const f of ['university-opintoputki','university-kaisaniemenkatu-east']){
-    assert(!localUniversityNativeDepth(opintoputkiArchive,{...url,search:search+'&'+f}),f)
-  }
-})
 
 const archive=process.env.UNIVERSITY_OPINTOPUTKI_CITY
 test('exact archived C/G/F retain all physical routes and one mounted body/room/Stage authority', {skip:!archive},t=>{
@@ -46,18 +30,10 @@ test('exact archived C/G/F retain all physical routes and one mounted body/room/
     const old=createUniversityPublicPortals(quality,packed,true,true,false,false,true)
     const registry=new StreetPortals(list,new Set([id]),new Set(['3-0']))
     const component=registry.componentsAt(id),owner=universityNativeOwner(registry.atStation(id))
-    const city=new Scene(),detached=new Scene(),host=new Group(),actors=new Group(),room=new Group()
-    const street=new Group(),nearTrams=new Group()
-    detached.add(actors,room)
-    city.add(...component.map(p=>p.group),street,nearTrams)
-    const display={localClippingEnabled:false}
     try {
       assert.equal(component.length,1)
       assert(owner)
       assert.equal(owner.label,'B')
-      assert(universityNativeFrame(owner,city,component))
-      assert(!universityNativeFrame(owner,detached,component))
-      assert(!universityNativeFrame(owner,city,[...component,...component]))
       assert(!universityNativeOwner(old))
       assert(!universityNativeOwner(list.filter(d=>d.label!=='G')))
       assert(!universityNativeOwner(list.map(d=>d.label==='C'?{...d,contact:{...d.contact}}:d)))
@@ -80,17 +56,6 @@ test('exact archived C/G/F retain all physical routes and one mounted body/room/
               const q=stationStep(d.contact,foot,x,z)
               assert(q,JSON.stringify({p:d.label,k,j,foot,x,z}))
               assert.deepEqual(q,stationStep(old[i].contact,foot,x,z))
-              const drawable=drawMetroInNativeStage(display,city,host,[room,actors],()=>{
-                assert(universityNativeFrame(owner,city,component))
-                assert(street.visible&&nearTrams.visible&&display.localClippingEnabled)
-                assert.equal(host.parent,city)
-                assert.equal(room.parent,host)
-                assert.equal(actors.parent,host)
-                return true
-              })
-              assert(drawable)
-              assert.deepEqual(detached.children,[actors,room])
-              assert(!display.localClippingEnabled)
               ;[foot.x,foot.y,foot.z]=q
               moves++
             }

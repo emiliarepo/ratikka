@@ -16,11 +16,6 @@ A's separate lift/opening and other Central routes are not inferred.
    draws, monotone clock and no forced turn or reset across both sills.
    Retain separate A and B measured threshold observations.
 
-```sh
-python -B qa/metro_central_cross_exit.py "$LOCAL_ORIGIN" \
-    --native-depth --out private-captures
-```
-
 The [November 7 HSL station diagram](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/rautatientori_1730x1180_7.11.2026.pdf)
 confirms A and B are separate on either side of Kaivokatu and descend via
 separate offset approaches into the Compass level. The same model should

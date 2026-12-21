@@ -21,7 +21,6 @@
 
 ```sh
 .venv/bin/python qa/metro_tapiola_h_geometry.py <independent-render-profile.json>
-.venv/bin/python qa/metro_tapiola_h_walk.py <private-runtime-pack-with-h.rc>
 node --test tests/metro-tapiola-h-passage.test.mjs tests/metro-tapiola-architecture.test.mjs tests/metro-helma-surface.test.mjs
 ```
 

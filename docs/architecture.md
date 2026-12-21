@@ -45,7 +45,7 @@ There are two simulations. `core/session.ts` runs trams and commuter trains, plu
 
 **Target.** One implementation per row. A vehicle or station supplies data such as floor bounds, door positions, motor speeds and berth tolerance. Move one row at a time: migrate every caller and delete the old path in the same change. Old saves must still load.
 
-Metro station rooms in the released city come from `metro/access/whole-map-native-roster.ts`. The street flags read in `boot()` build older variants of those rooms for `?qa` on localhost only.
+Metro station rooms in the released city come from `metro/access/whole-map-native-roster.ts`. The Metro always runs inside the city that `view/stage.ts` draws. A city without those rooms has no playable Metro.
 
 ## Finding unused code
 

@@ -59,7 +59,7 @@ export function metroPrompt(j:MetroJourney,duty:DoorDuty){
   if(j.walking){
     const lift=j.lift()?.label
     if(lift)return choose({lift})
-    if(j.canBoard(true))return choose({board:true})
+    if(j.canBoard())return choose({board:true})
     return choose({wait:!j.aboveMappedPlatform&&j.next(j.nearerTrack())?'train':undefined})
   }
   const drive=j.facingControls

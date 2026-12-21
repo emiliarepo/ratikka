@@ -1,4 +1,5 @@
 """Probe the pinned client with its public admission path and no QA URL flags."""
+from json import dumps
 
 
 def expose_player(page):
@@ -90,3 +91,38 @@ def check_rooms(page):
       if(gl.getError()||s.city.failed.size)throw Error('Rendering or streaming failure')
       return {stations:s.metro.stations.length,gates:gates.length,westernRooms:s.westRooms.length,westernGates,line12:['12-0','12-1']}
     }"""))
+
+
+def check_missing_room(page, url, blocked):
+    """A Metro file that cannot load leaves the trams, trains, menu and saved Metro trip alone."""
+    save = {'v': 1, 'kind': 'metro', 'mode': 'walk', 'direction': 0, 'station': '1000101',
+            'stationName': 'Ruoholahti', 'time': 30600,
+            'person': {'x': -2540, 'y': -19, 'z': 780, 'bearing': 0, 'pitch': 0}}
+    page.add_init_script(f"localStorage.setItem('ratikka.v1.session-east-both',{dumps(dumps(save))})")
+    page.route(blocked, lambda route: route.abort())
+    page.goto(url, wait_until='commit')
+    page.wait_for_function('window.player && player.metroFailed && !document.querySelector("#menu").hidden')
+    assert page.evaluate('!player.metro && !player.subway')
+    if page.evaluate('player.hasMetro'):
+        page.click('#menu [data-do=continue]')
+        page.wait_for_function('!player.loading && !document.querySelector("#menu").hidden')
+    else:
+        assert not page.locator('#menu [data-do=continue]').count()
+    notice = page.locator('#notice').text_content()
+    assert 'metro' in notice.lower(), notice
+    for key in ('12-0', '12-1', 'I-0'):
+        assert page.evaluate("""async key=>{
+          const a=player,g=a.game
+          await a.start({key,mode:'ride',index:0,time:30600})
+          for(const hz of [15,60])for(let i=0;i<hz;i++)a.stage.frame(1/hz,{})
+          a.save()
+          const ok=a.playing&&g.key===key&&!a.stage.display.getContext().getError()&&!a.stage.city.failed.size
+          a.menu()
+          return ok
+        }""", key), key
+    kept, tram = page.evaluate("""()=>['east-both','rail-unavailable-tram'].map(key=>
+        JSON.parse(localStorage.getItem('ratikka.v1.session-'+key)))""")
+    assert kept == save
+    assert tram['key'] == 'I-0', tram
+    print(blocked, 'blocked:', notice)
+    page.unroute(blocked)

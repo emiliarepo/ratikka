@@ -64,10 +64,6 @@ must remain the original Stage with original Metro and street actors.
   The current utilitarian finish still needs a proper visual pass against
   the real photographs; this receipt is a functionality, not art, gate.
 
-```sh
-python -B qa/metro_central_q_fit.py "$LOCAL_ORIGIN" --out private-q-captures
-```
-
 Reference file digests: close city orthophoto `0c68dca5…86c20`; city base map
 `0405fff4…15ced`; landlord exterior `705e01f4…74ef5`; 2025 official plan
 `6c1f39c8…d704e`; Q in 2019 field report `8ef93fcb…fbabac`; original

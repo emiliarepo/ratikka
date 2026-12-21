@@ -59,13 +59,7 @@ CityView atlas geometry, never a second model or generated route.
   island at +13.255. Rendering evidence belongs to the ordinary-input
   canary below.
 
-The pilot is active only on localhost with `/?qa&siilitie-a-same-world`
-and the matching compact world. The live route uses normal shared
-Stage rendering and unchanged original station atlas. A finite,
-same-direction return hands the exact player to the existing street
-session. A private key holds its checkpoint, never the public slot;
-cold Continue requires the matching route and supported pose.
-Neither a passed CPU contact replay nor this local flag deploys anything.
+The live route uses normal shared Stage rendering and unchanged original station atlas. A finite, same-direction return hands the exact player to the existing street session.
 
 The first High pass did not enter: a duplicate call site supplied the old
 outer marker, which the physical glass check rejected as intended. The
@@ -113,5 +107,4 @@ build. No release receipt is asserted.
 ```sh
 npm run build
 SIILI_CITY=/path/to/exact/city node --test tests/metro-siilitie-native-a.test.mjs
-python qa/metro_siilitie_a_native.py http://127.0.0.1:PORT
 ```

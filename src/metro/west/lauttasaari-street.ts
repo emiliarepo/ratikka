@@ -29,10 +29,6 @@ const connections=[
 export const gyldenDoor='n4169114696',otavantieDoor='n4709018766'
 export {lauttisUpperWest,lauttisUpperEast} from './lauttasaari-b-admission.js'
 import {lauttisUpperWest,lauttisUpperEast} from './lauttasaari-b-admission.js'
-export function localLauttasaariStreet(host=globalThis.location?.hostname,search=globalThis.location?.search){
-  const flags=new URLSearchParams(search)
-  return ['localhost','127.0.0.1','[::1]'].includes(host)&&flags.has('qa')&&flags.has('lauttasaari-street')
-}
 export const gyldenShell='b794096'
 const otavantieOpening={
   owner:'b793163',tile:'-19_5',sourceFaces:83,
@@ -1913,15 +1909,6 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
     return {portal,probe,join:r,principal,mallPortals}
   }
   return approach
-}
-export function createLauttasaariStreet(quality:'light'|'high',station:Station,withMall=false,withBIncline=false,nativeMall=false){
-  const approach=lauttasaariOwners(quality,station,{withMall,withBIncline,nativeMall})
-  return {a:approach('A'),b:approach('B')}
-}
-
-/** The same reviewed B room and no second hall or speculative incline. */
-export function createLauttasaariMallStreet(quality:'light'|'high',station:Station){
-  return lauttasaariOwners(quality,station,{withMall:true,withBIncline:false,nativeMall:true})('B')
 }
 
 export function createLauttasaariPublic(quality:'light'|'high',station:Station){

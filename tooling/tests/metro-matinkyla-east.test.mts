@@ -199,7 +199,6 @@ test('Matinkylä through M1, street walk and physical reboarding',{skip:!city||!
   const island=platformModels([station],'light',false,data.stations,new Map([[room.station,[]]]))
   t.after(()=>{room.dispose();island.dispose()})
   const service=metroService(data),frame=stationFrame(station)
-  assert.ok(service.throughService)
   for(const direction of [0,1] as const)for(const hz of [15,60])for(const point of room.points)
     for(const lift of [true,false])await t.test([direction,hz,point.label,lift?'lift':'belt'].join(' '),()=>{
       const j=new MetroJourney(service,island.obstacles,undefined,new Map([[room.station,room.walk]]))
@@ -268,7 +267,7 @@ test('Matinkylä through M1, street walk and physical reboarding',{skip:!city||!
       assert.ok(inside)
       hall(false);deck(near);deck(x);walk(door.x,door.z)
       assert.ok(j.wait(direction))
-      assert.ok(j.board(true))
+      assert.ok(j.board())
       assert.notEqual(j.train!.run.id,train)
       assert.equal(j.direction,direction)
       for(let i=0;i<5*hz&&j.crossing;i++)j.advance(1/hz,{})

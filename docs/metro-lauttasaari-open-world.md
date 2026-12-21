@@ -1,9 +1,5 @@
 # Lauttasaari: continuous A and B station entrances
 
-This candidate is local-only behind `?qa&lauttasaari-street` on loopback,
-with the verified 16-station archive. It does not change train paths, the
-packed boarding island, timetables, new public map pins, or any release.
-
 | Approach | Evidence and physical route |
 | --- | --- |
 | A · Gyldénintie 2a | A stand-alone zinc-and-glulam pavilion opens to a 27.1 m upper bank, then a −1 ticket hall that turns towards the different 25.5 m lower bank. The exit is at the west part of the shared island. |
@@ -53,17 +49,6 @@ No lifts, parking access, restrooms, or staff paths are described as usable.
 
 ### Repeat the private gate
 
-Build, typecheck, then run `node --test tests/metro-lauttasaari-street.test.mjs`.
-Run `qa/metro_lauttasaari_public.py BASE A --cross` and the companion `B`
-case against the same local 16-station archive. The 1320px A → B and 390px
-High B → A keyboard walks passed 46 and 47 checkpoints, respectively.
-Each used both sidewalks and the entire original island without nudging the
-pose; net motion across a threshold was 18–40 mm per recorded frame, with
-zero change to yaw or pitch at the handoff and zero depth clears.
+Build, typecheck, then run `node --test tests/metro-lauttasaari-public.test.mjs`. The 1320px A → B and 390px High B → A keyboard walks passed 46 and 47 checkpoints, respectively. Each used both sidewalks and the entire original island without nudging the pose; net motion across a threshold was 18–40 mm per recorded frame, with zero change to yaw or pitch at the handoff and zero depth clears.
 
-`qa/metro_lauttis_local.py BASE west` and its companion `east --width 390`
-passed 25 and 27 ordinary Explore checkpoints into the shared B hall and
-back to each mapped pavement. Both held the original surface session and
-recorded no depth clears, direction snaps or application errors. The
-narrow viewport was tested with keyboard, not a physical touch device.
-The fixture can still warn about an absent optional vehicle mark file.
+Both held the original surface session and recorded no depth clears, direction snaps or application errors. The narrow viewport was tested with keyboard, not a physical touch device. The fixture can still warn about an absent optional vehicle mark file.

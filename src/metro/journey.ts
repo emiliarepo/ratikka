@@ -2,16 +2,8 @@ import {driverDemand,driverReadout,passengerDoorCommand,passengerDoorFrame} from
 import {hakaniemiAccess} from './east/hakaniemi-access.js'
 import {centralBankStation} from './central/mapped-bank.js'
 import {advanceWalkSupport,stationStep,type StationContact} from './access/walk-surface.js'
-import {isKalaSnapshotLike,type KalaSnapshot} from './kalasatama/checkpoint.js'
-import type {StreetPortal} from './access/street-portal.js'
-import {isItisASnapshotLike,type ItisASnapshot} from './itakeskus/a-preview.js'
-import {isLauttisSnapshotLike,type LauttisSnapshot} from './west/lauttasaari-b-checkpoint.js'
 import {sotkatieSetback} from './west/layout.js'
-import {lauttaBStation} from './west/lauttasaari-b-admission.js'
-import {isSiiliASnapshotLike,type SiiliASnapshot} from './siilitie/a-preview.js'
-import {readEastCheckpoint,type EastCheckpoint,type EastWalk} from './east-access/walk.js'
 import {eastStation} from './east-access/geometry.js'
-import type {Layout,PassageWalk} from './passage/walk.js'
 import {stepWalker} from '../core/stride.js'
 import {walkingThroughDoor,type Rider} from '../interior/index.js'
 import {nativePassengerAperture} from './access/native-passenger-aperture.js'
@@ -20,12 +12,13 @@ import {saloonFor,type Crossing} from './m300/saloon.js'
 import {stockGeometry,type MetroStock} from './stock.js'
 import type {JourneyInput,Session,SessionSave} from '../core/session.js'
 import {stationFrame,type Obstacle,type Point,type Station} from './stations/frame.js'
-import {M300_FLOOR} from './m300/index.js'
 import type {Duty} from './tapiola-service.js'
 import {Dispatch,isSavedHolds,type SavedHold} from './dispatch.js'
 import {callAt,doorSeconds,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
 
 const metroDoors={openSeconds:doorSeconds,closeSeconds:doorSeconds}
+// The least time before departure at which doorsAt() still has the doors fully open.
+const doorsOpenHold=doorSeconds+.5
 
 export type MetroRole='walk'|'ride'|'drive'
 export type DirectionId=0|1
@@ -38,7 +31,6 @@ export interface MetroStart {
   entrance?:string
 }
 export type MetroWalker={x:number;y:number;z:number;bearing:number;pitch:number}
-type PhysicallyBoardedDoor={readonly direction:DirectionId;readonly runId:string;readonly offset:number;readonly door:number}
 export interface MetroTrainSave {
   stock?:MetroStock
   runId:string
@@ -50,7 +42,6 @@ export interface MetroTrainSave {
   stop?:number
   next:number
   opening:boolean
-  door?:number
   rider?:Rider
   turning?:true
 }
@@ -96,11 +87,8 @@ export interface MetroSave {
   person:MetroWalker
   train?:MetroTrainSave
   holds?:SavedHold[]
-  eastAccess?:EastCheckpoint
-  itisA?:ItisASnapshot
-  siiliA?:SiiliASnapshot
-  kalaA?:KalaSnapshot
-  lauttis?:LauttisSnapshot
+  /** Written by the old detached eastern halls, which this city does not have. */
+  eastAccess?:unknown
   surface?:Extract<SessionSave,{mode:'walk'}>
   mappedCentral?:typeof mappedRevisions[keyof typeof mappedRevisions]
 }
@@ -118,15 +106,6 @@ export function isMetroSaveLike(value:unknown):value is MetroSave{
   const p=value.person
   if(!plain(p)||!finite(p.x)||!finite(p.y)||!finite(p.z)||!finite(p.bearing)||!finite(p.pitch))return false
   if(value.holds!==undefined&&!isSavedHolds(value.holds))return false
-  if(value.eastAccess!==undefined&&(value.mode!=='walk'||!readEastCheckpoint(value.eastAccess)))return false
-  if(value.itisA!==undefined&&(value.mode!=='walk'||!isItisASnapshotLike(value.itisA)))return false
-  if(value.siiliA!==undefined&&(value.mode!=='walk'||!isSiiliASnapshotLike(value.siiliA)))return false
-  if(value.itisA!==undefined&&value.siiliA!==undefined)return false
-  if(value.kalaA!==undefined&&value.lauttis!==undefined)return false
-  if(value.kalaA!==undefined&&(value.mode!=='walk'||value.station!=='1000107'||value.eastAccess!==undefined||
-    value.itisA!==undefined||value.siiliA!==undefined||!isKalaSnapshotLike(value.kalaA)))return false
-  if(value.lauttis!==undefined&&(value.station!==lauttaBStation||value.mode!=='walk'||
-    value.itisA!==undefined||value.siiliA!==undefined||value.eastAccess!==undefined||!isLauttisSnapshotLike(value.lauttis)))return false
   if(value.mappedCentral!==undefined&&(value.mappedCentral!==mappedRevision(value.station)||value.mode!=='walk'||
     value.eastAccess!==undefined))return false
   if(value.mode==='walk')return value.train===undefined
@@ -136,10 +115,9 @@ export function isMetroSaveLike(value:unknown):value is MetroSave{
   if(!finite(t.offset)||!finite(t.s)||!finite(t.speed)||t.speed<0||!finite(t.doors)||t.doors<0||t.doors>1)return false
   if(t.stock!==undefined&&t.stock!=='M100'&&t.stock!=='M200'&&t.stock!=='M300')return false
   if(t.rider!==undefined&&(!saloonFor(t.stock).valid(t.rider)||value.mode!=='ride'&&t.turning!==true))return false
-  if(t.door!==undefined&&(!finite(t.door)||!stockGeometry(t.stock).doors.includes(t.door)))return false
   if(typeof t.next!=='number'||!Number.isInteger(t.next)||typeof t.opening!=='boolean')return false
   if(t.turning!==undefined)return t.turning===true&&value.mode==='drive'&&t.next===-1&&
-    t.doors===0&&!t.opening&&t.stop===undefined&&t.door===undefined
+    t.doors===0&&!t.opening&&t.stop===undefined
   if(t.next<0)return false
   if(t.stop!==undefined&&(typeof t.stop!=='number'||!Number.isInteger(t.stop)||t.stop<0))return false
   return true
@@ -183,7 +161,7 @@ function locateTrain(t:MetroTrainSave,station:string,route:MetroService['routes'
 
 const platformEndClearance=.55
 
-export function berthTolerance(station:Station,direction:DirectionId,eastPractice:boolean,stock?:MetroStock){
+export function berthTolerance(station:Station,direction:DirectionId,stock?:MetroStock){
   const platform=station.platform
   const length=(a:number,b:number)=>Math.hypot(platform[a][0]-platform[b][0],platform[a][2]-platform[b][2])
   const span=Math.min(length(0,1),length(2,3))
@@ -193,12 +171,12 @@ export function berthTolerance(station:Station,direction:DirectionId,eastPractic
   // Measured on the actual articulated mesh, both jambs on every door.
   // Taper loss exceeds 20 cm at +5.4 m (Siilitie E), -5.6 m (Siilitie W)
   // and -5.4 m (Itäkeskus W). Leave space for sub-sample variation.
-  return eastPractice&&(station.id==='1000110'||station.id==='1000111'&&direction===1)?Math.min(5,nominal):nominal
+  return station.id==='1000110'||station.id==='1000111'&&direction===1?Math.min(5,nominal):nominal
 }
 
 function restoredTurn(save:MetroSave,service:MetroService,changes:Adjustments){
   const t=save.train,pocket=service.tapiola
-  if(!t?.turning||!pocket||!service.throughService||save.station!==service.routes[0].stops[service.routes[0].tapiola].station)return
+  if(!t?.turning||!pocket||save.station!==service.routes[0].stops[service.routes[0].tapiola].station)return
   const run=service.routes[save.direction].runs.find(r=>r.id===t.runId)
   const duty=run&&pocket.duty(run)
   if(!duty)return
@@ -216,7 +194,7 @@ function savedCorridor(save:MetroSave,service:MetroService){
 }
 
 export function isMetroSave(value:unknown,service:MetroService):value is MetroSave{
-  if(!isMetroSaveLike(value)||service.tapiola&&!service.throughService&&(value.mode==='drive'||value.holds?.length))return false
+  if(!isMetroSaveLike(value)||value.eastAccess!==undefined)return false
   const routes=savedCorridor(value,service)
   if(!routes)return false
   const route=routes[value.direction]
@@ -228,19 +206,18 @@ export function isMetroSave(value:unknown,service:MetroService):value is MetroSa
     const dispatch=new Dispatch(service)
     return dispatch.load(service,value.holds??[])&&!!restoredTurn(value,service,dispatch.changes)
   }
-  if((t.door!==undefined||t.rider!==undefined)&&!service.throughService)return false
   if(t.next>=route.stops.length)return false
   if(t.stop!==undefined&&t.stop>=route.stops.length)return false
   const pose=locateTrain(t,value.station,route)
   const run=route.runs.find(r=>r.id===t.runId)
   if(!pose||!run||pose.next<run.first||pose.next>run.last||
     pose.stop!==undefined&&(pose.stop<run.first||pose.stop>run.last))return false
-  if((service.eastCabPractice||service.throughService)&&value.mode==='drive'){
+  if(value.mode==='drive'){
     // Manual authority never extends beyond the signed passenger berths,
     // even if a save was edited to name one of the fitted branch poses.
     if(pose.s<route.stops[run.first].s-.001||pose.s>route.stops[run.last].s+.001) return false
     if(pose.stop===undefined)return pose.doors===0&&!pose.opening
-    if(pose.speed!==0||Math.abs(pose.s-route.stops[pose.stop].s)>berthTolerance(route.stations[pose.stop],value.direction,true,t.stock)+.00001)return false
+    if(pose.speed!==0||Math.abs(pose.s-route.stops[pose.stop].s)>berthTolerance(route.stations[pose.stop],value.direction,t.stock)+.00001)return false
   }
   return true
 }
@@ -257,23 +234,9 @@ function rideTimetableMatches(route:MetroRoute,run:MetroRun,t:MetroTrainSave,clo
     travel>=-positionSlop&&travel<=maxTravel
 }
 
-export function metroResumeIssue(save:MetroSave,service:MetroService):'ride-timetable-mismatch'|undefined{
-  if(save.mode!=='ride'||!save.train||!isMetroSave(save,service))return
-  const route=savedCorridor(save,service)![save.direction],t=locateTrain(save.train,save.station,route)!
-  const run=route.runs.find(r=>r.id===t.runId)!
-  const dispatch=new Dispatch(service)
-  if(dispatch.load(service,save.holds??[])&&!rideTimetableMatches(route,run,t,save.time,dispatch.changes))
-    return 'ride-timetable-mismatch'
-}
-
-function distance(a:{x:number;z:number},b:{x:number;z:number}){
-  return Math.hypot(a.x-b.x,a.z-b.z)
-}
 const other=(d:DirectionId):DirectionId=>d===0?1:0
 
 export class MetroJourney {
-  access?:PassageWalk
-  eastWalk?:EastWalk
   mode:MetroRole='walk'
   rate=1
   direction:DirectionId=0
@@ -281,14 +244,11 @@ export class MetroJourney {
   person:MetroWalker={x:0,y:0,z:0,pitch:0,bearing:0}
   train?:MetroFrame
   station:Station
-  arrived=false
   readonly handle={power:0,brake:0}
   private opening=false
   private islands
   private velocity={x:0,z:0}
   private dispatch:Dispatch
-  private lastEntrance=''
-  private physicallyBoardedDoor?:PhysicallyBoardedDoor
   rider?:Rider
   private transit?:{movement:Crossing;to:MetroRole|'aisle';foot?:MetroWalker}
   get crossing(){return this.transit?.movement}
@@ -300,13 +260,10 @@ export class MetroJourney {
   private get saloon(){return saloonFor(this.stock)}
   get needsFrontCar(){return this.mode==='ride'&&!!this.rider&&!this.saloon.connectedToCab(this.rider)}
   get canReachCab(){return !this.rider||this.saloon.atDrivingEnd(this.rider)}
-  get through(){return !!(this.service.throughService&&this.mappedWalk)}
   private turn?:Duty
-  get nativeRideDoor(){return this.physicallyBoardedDoor}
 
   constructor(readonly service:MetroService,readonly obstacles:readonly Obstacle[],
-    private readonly eastern?:{pack:string;supports:(id:string,deck:DirectionId)=>boolean;
-      platform:(id:string,direction:DirectionId,foot:Point,to?:Point)=>boolean},
+    private readonly eastPlatform?:(id:string,direction:DirectionId,foot:Point,to?:Point)=>boolean,
     private readonly mappedWalks:ReadonlyMap<string,MappedStationWalk>=new Map(),
     fixtures?:(id:string)=>readonly Obstacle[]|undefined){
     this.dispatch=new Dispatch(service)
@@ -322,7 +279,7 @@ export class MetroJourney {
   leaveControl(){
     this.mode='walk'
     this.rate=1
-    this.rider=this.transit=this.train=this.physicallyBoardedDoor=this.turn=undefined
+    this.rider=this.transit=this.train=this.turn=undefined
     this.velocity={x:0,z:0}
   }
   get walkVelocity(){return {...this.velocity}}
@@ -373,7 +330,6 @@ export class MetroJourney {
     this.person.bearing=Math.atan2(p.x-this.person.x,this.person.z-p.z)
   }
   start(options:MetroStart,street?:{person:MetroWalker;velocity:{x:number;z:number}}){
-    if(this.service.tapiola&&!this.service.throughService&&options.mode==='drive')throw Error('Use Ride along on the Tapiola timetable preview')
     if(this.service.corridors.length>1){
       this.selected=options.entrance?this.service.corridors.find(pair=>pair[options.direction].stations.some(s=>s.entrances.some(e=>e.id===options.entrance))):
         options.line?this.service.forLine(options.line):this.selected
@@ -388,28 +344,22 @@ export class MetroJourney {
     this.direction=options.direction
     this.clock=options.time
     this.station=station
-    this.access=undefined
-    this.eastWalk=undefined
     this.mode=options.mode
     this.rate=1
-    this.physicallyBoardedDoor=undefined
     this.rider=undefined
     this.transit=undefined
     this.turn=undefined
     this.velocity={x:0,z:0}
-    this.arrived=false
     this.handle.power=this.handle.brake=0
     if(!street)this.dispatch=new Dispatch(this.service)
     this.train=undefined
     if(street){
       if(!this.walking||!options.entrance)throw Error('A street arrival needs a walkable door')
-      this.lastEntrance=options.entrance
       this.person=street.person
       this.setWalkVelocity(street.velocity)
       return
     }
     const entrance=station.entrances.find(e=>e.id===options.entrance)??station.entrances[0]
-    this.lastEntrance=entrance?.id??''
     const [x,y,z]=entrance?.landing??this.islands.get(station)!.centre
     this.person={x,y,z,bearing:0,pitch:-.07}
     this.faceTrack(options.index)
@@ -417,24 +367,20 @@ export class MetroJourney {
     const {run,offset,depart}=this.route.next(options.index,this.clock,undefined,options.line)
     this.clock=depart-8
     this.train=this.route.sample(run,this.clock,offset)
-    if(this.through&&this.mode==='ride')this.rider={x:0,z:-this.saloon.leadingDoor,bearing:0,pitch:-.08}
+    if(this.mode==='ride')this.rider={x:0,z:-this.saloon.leadingDoor,bearing:0,pitch:-.08}
     this.opening=true
   }
   save():MetroSave|null{
-    if(this.physicallyBoardedDoor&&(!this.service.throughService||!this.mappedWalk&&!this.service.easternBranch))return null
     const {x,y,z}=this.person,at:Point=[x,y,z],contact=this.walking?this.mappedWalk?.contact:undefined
-    if(this.transit||this.access||contact?.canSave?.(at)===false)return null
+    if(this.transit||contact?.canSave?.(at)===false)return null
     const mapped=this.walking&&(this.mappedDeckOffset>.025||contact?.ownsFloor?.(at))?this.mappedWalk:undefined
     const revision=mapped?mappedRevision(this.station.id):undefined
     if(mapped&&(!revision||!this.validMappedPose(this.person,mapped)))return null
-    const eastAccess=this.eastWalk&&this.eastern&&this.eastWalk.checkpoint(this.eastern.pack,this.person)
-    if(this.eastWalk&&!eastAccess)return null
     const base:MetroSave={
       v:1,kind:'metro',mode:this.mode,direction:this.direction,
       station:this.station.id,stationName:this.station.fi,time:this.clock,
       person:{...this.person},
     }
-    if(eastAccess)base.eastAccess=eastAccess
     if(revision)base.mappedCentral=revision
     const holds=this.dispatch.save(this.service,this.clock)
     if(holds.length)base.holds=holds
@@ -448,7 +394,6 @@ export class MetroJourney {
         runId:f.run.id,offset:f.offset,s:f.s,speed:f.speed,doors:f.doors,
         ...(f.stop!==undefined?{stop:f.stop}:{}),
         next:f.next,opening:this.opening,
-        ...(this.physicallyBoardedDoor?{door:this.physicallyBoardedDoor.door}:{}),
         ...(this.rider?{rider:{...this.rider}}:{}),
         ...(this.turn?{turning:true}:{}),
       },
@@ -459,130 +404,64 @@ export class MetroJourney {
     const q=stationStep(mapped.contact,p,p.x,p.z)
     return !!q&&Math.abs(q[1]-p.y)<.045
   }
-  private kalaFootFits(door:StreetPortal,station:Station,p:MetroWalker){
-    const mapped=this.mappedWalks.get(station.id),at:Point=[p.x,p.y,p.z]
-    if(station.id!=='1000107'||door.station!==station.id||!mapped||
-      door.contact!==mapped.contact||mapped.contact.canSave?.(at)===false)return false
-    if(mapped.contains(at))return this.validMappedPose(p,mapped)
-    // The physical door must land on the real deck in this direction.
-    return Math.abs(p.y-station.platform[0][1])<.025&&this.footing(station,this.direction,p.x,p.z)==='clear'
-  }
-  kalaCheckpointFits(door:StreetPortal){
-    return this.walking&&!this.access&&!this.eastWalk&&this.kalaFootFits(door,this.station,this.person)
-  }
-  nativeKalaArrival(door:StreetPortal){
-    const arrival=this.nativeAlightFoot()
-    return this.direction===0&&!!arrival&&this.kalaFootFits(door,arrival.station,arrival.foot)
-  }
-  lauttisCheckpointFits(room:MappedStationWalk){
-    const p=this.person
-    return this.walking&&this.station.id===lauttaBStation&&!!this.mappedWalk&&
-      (this.validMappedPose(p,room)||Math.abs(p.y-this.station.platform[0][1])<.025&&this.usable(p.x,p.z))
-  }
-  restore(save:MetroSave,verifyRideTimetable=false):boolean{
-    if(this.physicallyBoardedDoor||!isMetroSave(save,this.service))return false
+  restore(save:MetroSave):boolean{
+    if(!isMetroSave(save,this.service))return false
     const routes=savedCorridor(save,this.service)!
     if(save.mappedCentral&&!this.validMappedPose(save.person,this.mappedWalks.get(save.station)))return false
-    if(save.eastAccess&&(!this.eastern||save.eastAccess.asset!==this.eastern.pack||
-       save.direction!==save.eastAccess.deck||!this.eastern.supports(save.eastAccess.entrance,save.direction)))return false
     const dispatch=new Dispatch(this.service)
     if(!dispatch.load(this.service,save.holds??[]))return false
     const route=routes[save.direction]
     const turn=restoredTurn(save,this.service,dispatch.changes)
     const t=save.train&&(turn?save.train:locateTrain(save.train,save.station,route))
-    if(!turn&&!this.service.easternBranch&&(t?.door!==undefined||t?.rider)&&!this.mappedWalks.has(save.station))return false
     const run=t&&route.runs.find(r=>r.id===t.runId)
     if(save.train&&(!run||!t))return false
-    if((verifyRideTimetable||t?.door!==undefined)&&save.mode==='ride'&&run&&t&&!rideTimetableMatches(route,run,t,save.time,dispatch.changes))
+    if(save.mode==='ride'&&run&&t&&!rideTimetableMatches(route,run,t,save.time,dispatch.changes))
       return false
     const station=route.stations.find(s=>s.id===save.station)
     if(!station)return false
     const person={...save.person}
-    if(this.service.throughService&&save.mode==='walk'&&!save.eastAccess&&!save.mappedCentral&&
+    if(save.mode==='walk'&&!save.mappedCentral&&
        this.hasRoom(station.id)&&(Math.abs(person.y-station.platform[0][1])>.025||this.footing(station,save.direction,person.x,person.z)!=='clear'))return false
-    let entrance=station.entrances[0]
+    let landing:Point|undefined
     // Never transport a rider, or move a valid walking save. An older walk
     // can now be inside a new wall; only consider exits on this exact deck.
-    if(save.mode==='walk'&&!save.eastAccess&&!save.mappedCentral&&Math.abs(person.y-station.platform[0][1])<.025&&
+    if(save.mode==='walk'&&!save.mappedCentral&&Math.abs(person.y-station.platform[0][1])<.025&&
        this.footing(station,save.direction,person.x,person.z)==='blocked'){
       let nearest=Infinity
       for(const entry of station.entrances){
         const [x,y,z]=entry.landing,d=Math.hypot(person.x-x,person.z-z)
         if(d>=nearest||Math.abs(y-station.platform[0][1])>=.025||
            this.footing(station,save.direction,x,z)!=='clear')continue
-        entrance=entry
+        landing=entry.landing
         nearest=d
       }
-      if(!Number.isFinite(nearest))return false
-      ;[person.x,person.y,person.z]=entrance.landing
+      if(!landing)return false
+      ;[person.x,person.y,person.z]=landing
     }
     this.legacy=t&&run&&t.stock===undefined&&run.stock!=='M300'?{run,offset:t.offset}:undefined
     this.selected=routes
     this.direction=save.direction
     this.clock=save.time
     this.station=station
-    this.access=undefined
-    this.eastWalk=undefined
     this.mode=save.mode
     this.rate=1
     this.velocity={x:0,z:0}
-    this.arrived=false
     this.handle.power=this.handle.brake=0
     this.dispatch=dispatch
     this.turn=turn?.duty
     this.rider=t?.rider?{...t.rider}:undefined
     this.transit=undefined
-    this.physicallyBoardedDoor=undefined
     this.person=person
-    this.lastEntrance=entrance?.id??''
     if(save.mode==='walk'||!t||!run){
       this.train=undefined
       this.opening=false
       return true
     }
-    this.physicallyBoardedDoor=t.door===undefined?undefined:
-      Object.freeze({direction:this.direction,runId:run.id,offset:t.offset,door:t.door})
     this.train=turn?.frame??{
       run,offset:t.offset,s:t.s,speed:t.speed,doors:t.doors,
       stop:t.stop,next:t.next,
     }
     this.opening=t.opening
-    return true
-  }
-  chooseHallExit(route:Layout,entrance:string){
-    const next=this.access?.branch(route,entrance)
-    if(!next)return false
-    this.access=next
-    this.lastEntrance=entrance
-    return true
-  }
-  nearestExit(){
-    let result:Station['entrances'][number]|undefined,near=Infinity
-    for(const entry of this.station.entrances){
-      if(this.eastern&&eastStation(this.station.id)&&!this.eastern.supports(entry.id,this.direction))continue
-      const [x,,z]=entry.landing,d=distance(this.person,{x,z})
-      if(d<near||(d===near&&entry.id===this.lastEntrance)){
-        near=d
-        result=entry
-      }
-    }
-    return result
-  }
-  exitDistance(){
-    const e=this.nearestExit()
-    return e?Math.hypot(this.person.x-e.landing[0],this.person.z-e.landing[2]):Infinity
-  }
-  changePlatform(){
-    if(!this.walking||this.through||!this.station.platforms||this.mappedWalk?.platformDeckAt||this.eastern&&eastStation(this.station.id))return false
-    const entrance=this.nearestExit()!
-    this.direction=other(this.direction)
-    const index=this.index()
-    this.station=this.route.stations[index]
-    this.lastEntrance=entrance.id
-    const [x,y,z]=this.station.entrances.find(e=>e.id===entrance.id)!.landing
-    this.person={x,y,z,bearing:0,pitch:-.07}
-    this.velocity={x:0,z:0}
-    this.faceTrack(index)
     return true
   }
   next(direction:DirectionId=this.direction){
@@ -598,22 +477,9 @@ export class MetroJourney {
     return slot
   }
 
-  private atDoor(index:number,s:number,station=this.station,path?:MetroFrame['path']){
-    const p=(path??this.route).pose(s)
-    const side=this.route.stops[index].side==='left'?1:-1
-    const gap=side*2.86
-    return {x:p.x+p.tz*gap,y:station.platform[0][1],z:p.z-p.tx*gap,bearing:Math.atan2(-side*p.tz,-side*p.tx),pitch:-.07}
-  }
-  private place(index:number,frame:MetroFrame){
-    const slots=stockGeometry(this.stockFor(frame)).doors.map(d=>this.atDoor(index,frame.s+d)).filter(p=>this.usable(p.x,p.z))
-    slots.sort((a,b)=>distance(a,this.person)-distance(b,this.person))
-    if(!slots.length)throw Error('No usable metro door')
-    this.person=slots[0]
-    this.velocity={x:0,z:0}
-  }
   wait(direction?:DirectionId){
-    if(!this.walking||this.eastWalk||this.aboveMappedPlatform||!this.through&&this.mappedWalk?.platformDeckAt)return false
-    const stay=!!this.station.platforms&&(this.through||!!this.eastern&&eastStation(this.station.id))
+    if(!this.walking||this.aboveMappedPlatform)return false
+    const stay=!!this.station.platforms
     if(stay&&direction!==undefined&&direction!==this.direction)return false
     let selected=direction??this.nearerTrack()
     if(!stay&&!this.next(selected))selected=other(selected)
@@ -623,8 +489,6 @@ export class MetroJourney {
     this.selected=this.service.corridors.find(pair=>pair[selected].runs[slot.run.order]===slot.run)
     this.station=this.route.stations[this.index()]
     this.clock=Math.max(this.clock,slot.depart-8)
-    if(!this.through)this.place(this.index(),this.route.sample(slot.run,this.clock,slot.offset,this.changes))
-    this.arrived=false
     return true
   }
   nearerTrack():DirectionId{
@@ -633,67 +497,50 @@ export class MetroJourney {
     const [, ,z]=island.local([this.person.x,this.person.y,this.person.z])
     return z>0?0:1
   }
-  private boarding(physical=false){
-    if(!this.walking||this.eastWalk||this.aboveMappedPlatform)return
+  private boarding(){
+    if(!this.walking||this.aboveMappedPlatform)return
     const dir=this.nearerTrack(),i=this.index(dir)
     const f=this.frames(dir).find(r=>r.stop===i&&i<r.run.last&&r.doors>.94&&this.routeFor(dir,r.run).stops[i].station===this.station.id)
     if(!f)return
     const route=this.routeFor(dir,f.run)
-    if(physical&&(f.speed!==0||this.footing(route.stations[i],dir,this.person.x,this.person.z)!=='clear'))return
-    if(this.through){
-      const side=route.stops[i].side,rail=f.path??route
-      const {x,y,z}=this.person
-      const geometry=stockGeometry(this.stockFor(f))
-      for(const [doorIndex,door] of geometry.doors.entries()){
-        const gap=nativePassengerAperture({geometry,rail,s:f.s,doorIndex,side,openness:f.doors,speed:f.speed,foot:[x,y,z]},
-          p=>this.nativePlatformFoot(dir,i,p))
-        if(!gap)continue
-        const axis=m300DoorFrame(rail,f.s,doorIndex,side,f.doors,geometry)!
-        const bearing=Math.atan2(axis.forward.x,-axis.forward.z)
-        const speed=this.velocity.x*axis.out.x+this.velocity.z*axis.out.z
-        return {dir,f,door,gap,bearing,speed}
-      }
-      return
-    }
-    for(const d of stockGeometry(this.stockFor(f)).doors){
-      const p=((physical?f.path:undefined)??route).pose(f.s+d),dx=this.person.x-p.x,dz=this.person.z-p.z
-      if(physical&&!(Math.abs(p.y+M300_FLOOR-this.person.y)<=.20))continue
-      const across=(p.tz*dx-p.tx*dz)*(route.stops[i].side==='left'?1:-1)
-      if(across>=1.68&&across<=4.2&&Math.abs(p.tx*dx+p.tz*dz)<2.05)return {dir,f,door:d}
+    if(f.speed!==0||this.footing(route.stations[i],dir,this.person.x,this.person.z)!=='clear')return
+    const side=route.stops[i].side,rail=f.path??route
+    const {x,y,z}=this.person
+    const geometry=stockGeometry(this.stockFor(f))
+    for(const [doorIndex,door] of geometry.doors.entries()){
+      const gap=nativePassengerAperture({geometry,rail,s:f.s,doorIndex,side,openness:f.doors,speed:f.speed,foot:[x,y,z]},
+        p=>this.nativePlatformFoot(dir,i,p))
+      if(!gap)continue
+      const axis=m300DoorFrame(rail,f.s,doorIndex,side,f.doors,geometry)!
+      const bearing=Math.atan2(axis.forward.x,-axis.forward.z)
+      const speed=this.velocity.x*axis.out.x+this.velocity.z*axis.out.z
+      return {dir,f,door,gap,bearing,speed}
     }
   }
-  canBoard(physical=false){return !!this.boarding(physical)}
+  canBoard(){return !!this.boarding()}
   nativePlatformFoot(direction:DirectionId,index:number,foot:readonly [number,number,number]){
     const station=this.routes[direction].stations[index]
     return !!station&&foot.every(Number.isFinite)&&Math.abs(foot[1]-station.platform[0][1])<=.025&&
       this.footing(station,direction,foot[0],foot[2])==='clear'
   }
-  board(physical=false,expected?:{run:MetroRun;offset:number;s:number;door:number}){
-    const at=this.boarding(physical)
-    if(!at||expected&&(!physical||at.f.run!==expected.run||at.f.offset!==expected.offset||
-       at.f.s!==expected.s||at.door!==expected.door))return false
+  board(){
+    const at=this.boarding()
+    if(!at)return false
     this.direction=at.dir
     this.selected=this.service.corridors.find(pair=>pair[at.dir].runs[at.f.run.order]===at.f.run)
     this.train=at.f
-    if(at.gap){
-      physical=true
-      const side=at.gap.side
-      this.rider={x:m300Side(side)*(M300_WIDTH/2+at.gap.lateral),z:-at.door-at.gap.along,
-        pitch:this.person.pitch,bearing:this.person.bearing-at.bearing}
-      this.transit={movement:this.saloon.stepIntoTrain(this.rider,side),to:'ride'}
-    }
-    this.physicallyBoardedDoor=physical?Object.freeze({direction:at.dir,runId:at.f.run.id,offset:at.f.offset,door:at.door}):undefined
+    const side=at.gap.side
+    this.rider={x:m300Side(side)*(M300_WIDTH/2+at.gap.lateral),z:-at.door-at.gap.along,
+      pitch:this.person.pitch,bearing:this.person.bearing-at.bearing}
+    this.transit={movement:this.saloon.stepIntoTrain(this.rider,side),to:'ride'}
     this.mode='ride'
-    this.arrived=false
     this.velocity={x:0,z:0}
     return true
   }
   get canTakeOver(){
     if(this.turn)return !this.transit&&this.direction===1&&!!this.rider&&this.returnCabDistance<=1
-    if(this.transit||!this.canReachCab||this.mode!=='ride'||!this.train||this.train.stop===undefined||this.train.doors<.95||
-       this.train.stop===this.train.run.last)return false
-    if(this.physicallyBoardedDoor&&!this.mappedWalk||!this.service.throughService&&(this.physicallyBoardedDoor||this.service.tapiola))return false
-    return true
+    return !this.transit&&this.canReachCab&&this.mode==='ride'&&this.train?.stop!==undefined&&this.train.doors>=.95&&
+      this.train.stop!==this.train.run.last
   }
   /** At the cab door and looking at it. Turning to the passenger door offers the platform. */
   get facingControls(){return this.canTakeOver&&!!this.rider&&Math.cos(this.rider.bearing)>.7}
@@ -712,9 +559,9 @@ export class MetroJourney {
     return true
   }
   private platformLanding(){
-    const at=this.alightingFrame()
-    if(!at||this.transit)return
-    const {stop,f}=at,station=this.route.stations[stop],rider=this.rider
+    const f=this.train
+    if(this.transit||f?.stop===undefined||f.speed!==0||f.doors<.94)return
+    const {stop}=f,station=this.route.stations[stop],rider=this.rider
     const door=rider?this.saloon.besideDoor(rider):this.saloon.leadingDoor
     if(door===undefined)return
     const side=this.route.stops[stop].side
@@ -732,62 +579,19 @@ export class MetroJourney {
       return {out,side,station,foot:{x,y,z,bearing,pitch:0}}
     }
   }
-  nativeAlightFoot(){
-    if(this.through)return this.platformLanding()
-    const f=this.train,native=this.physicallyBoardedDoor
-    if(!f||!native||f.stop===undefined||f.speed!==0||f.doors<.94||
-       native.direction!==this.direction||native.runId!==f.run.id||native.offset!==f.offset)return
-    const station=this.route.stations[f.stop],doorAlong=f.s+native.door,rail=(f.path??this.route).pose(doorAlong)
-    const foot=this.atDoor(f.stop,doorAlong,station,f.path)
-    // The same longitudinal slot may open on the opposite real side.
-    // Never accept a frame at the same XZ but on another level.
-    if(!(Math.abs(rail.y+M300_FLOOR-foot.y)<=.20)||![foot.x,foot.y,foot.z,foot.bearing].every(Number.isFinite)||
-       !this.nativePlatformFoot(this.direction,f.stop,[foot.x,foot.y,foot.z]))return
-    return {station,foot}
-  }
-  private alightingFrame(){
-    const f=this.train
-    return f?.stop!==undefined&&f.speed===0&&f.doors>=.94?{f,stop:f.stop}:undefined
-  }
-  canAlight(){
-    if(this.through)return !!this.platformLanding()
-    return !!this.alightingFrame()&&(!this.physicallyBoardedDoor||!!this.nativeAlightFoot())
-  }
+  canAlight(){return !!this.platformLanding()}
   alight(bearing=0,pitch=-.12){
-    if(this.through){
-      const landing=this.platformLanding()
-      if(!landing)return false
-      this.rate=1
-      this.rider??=this.saloon.leaveControls(bearing,pitch)
-      const movement=this.saloon.stepOutside(this.rider,this.mode==='drive',landing.side,landing.out)
-      this.transit={movement,to:'walk',foot:landing.foot}
-      this.velocity={x:0,z:0}
-      return true
-    }
-    const at=this.alightingFrame()
-    if(!at)return false
-    const {f,stop}=at,station=this.route.stations[stop],native=this.physicallyBoardedDoor
-    if(native){
-      const arrival=this.nativeAlightFoot()
-      if(!arrival)return false
-      this.station=arrival.station
-      Object.assign(this.person,arrival.foot)
-      this.velocity={x:0,z:0}
-      this.physicallyBoardedDoor=undefined
-    }else{
-      this.station=station
-      const destination=this.islands.get(station)!.centre
-      this.person={...this.person,x:destination[0],y:destination[1],z:destination[2]}
-      this.place(stop,f)
-    }
-    if(this.mode==='drive')this.dispatch.protect(this.route,f,this.clock,'alight')
-    this.mode='walk'
-    this.rider=undefined
-    this.train=undefined
+    const landing=this.platformLanding()
+    if(!landing)return false
+    this.rate=1
+    this.rider??=this.saloon.leaveControls(bearing,pitch)
+    const movement=this.saloon.stepOutside(this.rider,this.mode==='drive',landing.side,landing.out)
+    this.transit={movement,to:'walk',foot:landing.foot}
+    this.velocity={x:0,z:0}
     return true
   }
   private berthTolerance(index:number){
-    return berthTolerance(this.route.stations[index],this.direction,this.service.eastCabPractice||this.service.throughService,this.stock)
+    return berthTolerance(this.route.stations[index],this.direction,this.stock)
   }
   get turning(){return !!this.turn}
   get changingEnds(){return !!this.turn&&!!this.rider}
@@ -806,7 +610,7 @@ export class MetroJourney {
   }
   get turnbackGap(){
     const f=this.train
-    if(!this.service.throughService||this.mode!=='drive'||this.direction!==1||!f||
+    if(this.mode!=='drive'||this.direction!==1||!f||
        f.stop!==f.run.last||f.speed!==0||f.doors!==0||this.opening||
        this.seconds(f,f.stop)>1e-6||!this.service.tapiola?.duty(f.run))return
     return this.route.stops[f.stop].s-f.s
@@ -821,7 +625,6 @@ export class MetroJourney {
       this.velocity={x:0,z:0}
     }else if(this.canTurn){
       this.turn=pocket.duty(f.run)
-      this.physicallyBoardedDoor=undefined
     }else return false
     this.advanceTurn(f.offset)
     return true
@@ -881,10 +684,10 @@ export class MetroJourney {
     if(this.mappedWalks.get(station.id)?.blocksNativePlatformAt?.([x,station.platform[0][1],z]))return 'blocked'
     const island=this.islands.get(station)!
     const [u,,v]=island.local([x,station.platform[0][1],z])
-    if(this.eastern&&eastStation(station.id)){
+    if(this.eastPlatform&&eastStation(station.id)){
       // The four-corner route envelope cannot stand in for the as-built
       // taper/edges, stair wells, floor height and both Itis islands.
-      if(!this.eastern.platform(station.id,direction,[x,station.platform[0][1],z]))return 'outside'
+      if(!this.eastPlatform(station.id,direction,[x,station.platform[0][1],z]))return 'outside'
       return island.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.radius+.25)**2)?'blocked':'clear'
     }
     if(u<platformEndClearance||u>island.length-platformEndClearance||Math.abs(v)>island.half(u)-.45)return 'outside'
@@ -913,8 +716,8 @@ export class MetroJourney {
       }
     }
     if(!this.usable(x,z))return false
-    if(this.eastern&&eastStation(this.station.id)&&
-       !this.eastern.platform(this.station.id,this.direction,[p.x,p.y,p.z],[x,p.y,z]))return false
+    if(this.eastPlatform&&eastStation(this.station.id)&&
+       !this.eastPlatform(this.station.id,this.direction,[p.x,p.y,p.z],[x,p.y,z]))return false
     p.x=x;p.z=z
     return true
   }
@@ -972,14 +775,13 @@ export class MetroJourney {
     rider.bearing+=(input.turn??0)*dt
     this.handle.power=0
     this.handle.brake=1
-    if(!this.turn)this.dispatch.protect(this.route,f,this.clock+doorSeconds+.2)
+    if(!this.turn)this.dispatch.protect(this.route,f,this.clock+doorsOpenHold)
     if(!crossing.movement.advance(dt))return
     if(crossing.foot){
       const foot=crossing.foot
       Object.assign(this.person,foot,{bearing:foot.bearing+rider.bearing,pitch:rider.pitch})
       if(this.mode==='drive')this.dispatch.protect(this.route,f,this.clock,'alight')
       this.train=undefined
-      this.physicallyBoardedDoor=undefined
     }
     if(crossing.to!=='aisle'){
       if(crossing.to!=='ride')this.rider=undefined
@@ -994,21 +796,13 @@ export class MetroJourney {
     for(let k=0;k<steps;k++){
       this.clock+=tick
       const f=this.train
-      if(this.eastWalk){
-        this.eastWalk.step(this.person,input,tick)
-        continue
-      }
-      if(this.access){
-        this.access.step(this.person,input,tick)
-        continue
-      }
       if(!f){
         const c=advanceWalkSupport(this.mappedWalk?.contact,this.person,tick)
         if(c)this.move(this.person,c.x*tick,c.z*tick)
         stepWalker(this.person,this.velocity,input,tick,this)
-        if(this.through&&Math.hypot(this.velocity.x,this.velocity.z)>.1){
-          const at=this.boarding(true),gap=at?.gap
-          if(gap&&walkingThroughDoor(gap.lateral+.62,gap.along,gap.clearHalf,at.speed!))this.board(true)
+        if(Math.hypot(this.velocity.x,this.velocity.z)>.1){
+          const at=this.boarding(),gap=at?.gap
+          if(gap&&walkingThroughDoor(gap.lateral+.62,gap.along,gap.clearHalf,at.speed!))this.board()
         }
         continue
       }
@@ -1021,8 +815,8 @@ export class MetroJourney {
         this.manual(f,tick,input)
         this.dispatch.protect(this.route,f,this.clock,this.station!==previous?'arrive':undefined)
       }else{
-        if(this.rider&&f.stop===f.run.last&&this.seconds(f,f.stop)<doorSeconds+.3)
-          this.dispatch.protect(this.route,f,this.clock+doorSeconds+.3)
+        if(this.rider&&f.stop===f.run.last&&this.seconds(f,f.stop)<doorsOpenHold)
+          this.dispatch.protect(this.route,f,this.clock+doorsOpenHold)
         this.train=this.route.sample(f.run,this.clock,f.offset,this.changes)
         if(this.rider){
           const p=this.rider
@@ -1035,10 +829,8 @@ export class MetroJourney {
         const t=this.train
         if(t.stop!==undefined){
           this.station=this.route.stations[t.stop]
-          // Native riders can only leave through a live, owned receiver.
-          // A terminus outside that link cannot silently drop them here.
-          if(!this.rider&&!this.physicallyBoardedDoor&&t.stop===t.run.last&&this.seconds(t,t.stop)<3.7)
-            this.arrived=this.alight()
+          if(!this.rider&&t.stop===t.run.last&&this.seconds(t,t.stop)<3.7)
+            this.alight()
         }
       }
     }

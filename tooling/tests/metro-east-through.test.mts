@@ -3,24 +3,22 @@ import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {metroLayer} from '../web/kartta/index.js'
 import {Dispatch} from '../web/metro/dispatch.js'
-import {isMetroSave,MetroJourney,metroResumeIssue} from '../web/metro/journey.js'
+import {isMetroSave,MetroJourney} from '../web/metro/journey.js'
 import {westernTracks} from '../web/metro/west-extension.js'
 import {combinedEasternTracks,easternTracks} from '../web/metro/east-extension.js'
-import {journeySlot} from '../web/metro/menu-mode.js'
 import {callAt,metroService} from '../web/metro/service.js'
 import {archivedTrunk} from './fixtures/metro-trunk.mjs'
+import {alight,board} from './fixtures/metro-doors.mjs'
 
 const local=process.env.METRO_LOCAL??'.local'
 const available=['geometry20/metro.rc','vuosaari.json','mellunmaki.json'].every(f=>existsSync(local+'/'+f))
 test('Eastern corridors partition the dated trunk workings and keep the exact Itäkeskus rails',{skip:!available},async()=>{
   const base=await archivedTrunk()
   const keys=base.directions.map(d=>new Set(d.trips.map(t=>t.date+'/'+t.id)))
-  const slots=new Set([journeySlot(base)])
   for(const name of ['vuosaari','mellunmaki'] as const){
     const bytes=Uint8Array.from(readFileSync(local+'/'+name+'.json')).buffer
     const {branch,tracks}=await easternTracks(base,name,bytes)
     const data={...base,...tracks},service=metroService(data)
-    slots.add(journeySlot(data))
     const {services}=metroLayer(data,[],()=>true)
     const line=name==='vuosaari'?'M1':'M2'
     assert.deepEqual(services.map(s=>s.key),[line+'-0',line+'-1'])
@@ -45,7 +43,6 @@ test('Eastern corridors partition the dated trunk workings and keep the exact It
     }
     await assert.rejects(easternTracks(base,name,bytes.slice(1)),/Unrecognised/)
   }
-  assert.equal(slots.size,3)
   assert.deepEqual(keys.map(s=>s.size),[0,0])
 })
 
@@ -66,15 +63,14 @@ test('Both branches share Itäkeskus departures and keep their own terminal and 
     assert.equal(j.next()?.id,next.id)
     assert.ok(j.frames(0).some(f=>f.run.trip.line!==line))
     assert.ok(j.wait(0))
-    assert.ok(j.board())
+    assert.ok(board(j))
     assert.equal(j.train?.run.id,next.id)
     assert.equal(j.route.stations.at(-1)?.fi,line==='M1'?'Vuosaari':'Mellunmäki')
     const save=j.save()
     assert.ok(save)
     assert.ok(isMetroSave(save,service))
-    assert.equal(metroResumeIssue(save,service),undefined)
     const resumed=new MetroJourney(service,[])
-    assert.ok(resumed.restore(save,true))
+    assert.ok(resumed.restore(save))
     assert.equal(resumed.train?.run.id,next.id)
     assert.equal(resumed.route,route)
     const dispatch=new Dispatch(service)
@@ -134,10 +130,10 @@ test('Change eastbound trains at Itäkeskus and ride to the other branch at both
     const incoming=j.train!.run
     for(let i=0;i<300*hz&&!(j.train?.stop===15&&j.canAlight());i++)j.advance(1/hz,{})
     assert.equal(j.station.fi,'Itäkeskus')
-    assert.ok(j.alight())
+    assert.ok(alight(j))
     j.clock=callAt(incoming,15).depart+1
     assert.ok(j.wait(0))
-    assert.ok(j.board())
+    assert.ok(board(j))
     assert.equal(j.train!.run.trip.line,line==='M1'?'M2':'M1')
     for(let i=0;i<300*hz&&j.train?.stop!==16;i++)j.advance(1/hz,{})
     assert.equal(j.station.fi,line==='M1'?'Myllypuro':'Puotila')

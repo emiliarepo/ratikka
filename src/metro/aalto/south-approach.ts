@@ -1,8 +1,7 @@
-import {crossedStreetPortal,type StreetThreshold} from '../access/street-portal.js'
+import {type StreetThreshold} from '../access/street-portal.js'
 import {bend,type XZ} from '../keilaniemi/geometry.js'
 import type {Layout} from '../passage/walk.js'
-import type {Point,Station} from '../stations/frame.js'
-import {aaltoAFits,aaltoATestedCity} from './a-approach.js'
+import type {Point} from '../stations/frame.js'
 import {AALTO,AALTO_CAMPUS} from './layout.js'
 
 // Same A gallery, a separate southeast public threshold. XYZ is the
@@ -17,12 +16,6 @@ const inward=Math.atan2(sideJoin[0]-mouth[0],mouth[2]-sideJoin[1])
 export const aaltoSouthThreshold:StreetThreshold={point:mouth,outward:inward+Math.PI,halfWidth:1.16}
 export const aaltoSouthPaving={x:streetFoot[0],z:streetFoot[1],
   bearing:Math.atan2(mouth[0]-streetFoot[0],streetFoot[1]-mouth[2])}
-export const aaltoSouthCrossed=(from:Point,to:Point)=>crossedStreetPortal(aaltoSouthThreshold,from,to,true)
-export function allowAaltoSouth(stations:readonly Station[],manifest:string|undefined,{hostname,search}:Pick<Location,'hostname'|'search'>){
-  const flags=new URLSearchParams(search)
-  return manifest===aaltoATestedCity&&['localhost','127.0.0.1','[::1]'].includes(hostname)&&
-    flags.has('qa')&&flags.has('aalto-a-street')&&flags.has('aalto-southeast-street')&&aaltoAFits(stations)
-}
 
 // A 12.049 m mapped branch leads to the broad A lead-in; it turns to the
 // exact native gallery *before* the powered bank. Do not author another
