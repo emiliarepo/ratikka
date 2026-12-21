@@ -6,7 +6,20 @@ RATIKKA is a Helsinki transit game. The Python compiler builds the city. The sha
 
 - Resume from the [backlog](docs/roadmap.md), [known issues](docs/issues.md) and latest entries in [progress](docs/progress.md). Record owner requests, corrections and how to verify them. Keep changing priorities in the backlog.
 - Check `git status -sb`. Preserve unrelated edits and use isolated worktrees for independent changes. Keep each pull request focused.
-- Group related tasks into substantial assignments. Use at most four concurrent subagents plus the lead. Use GPT-6.3 Astra, normally low effort, medium for harder work and low for visual reviews. Only the traffic controller rewrite warrants high effort. Run GPU timings one at a time and watch memory pressure when builds overlap.
+- Group related tasks into substantial assignments. Use Claude Opus 5.6 for all agents, at medium effort, or Sonnet for very repetitive work. Only the traffic controller rewrite warrants high effort. Run GPU timings one at a time. Check machine load and memory before starting more agents or builds.
+
+## Skills
+
+Read the matching skill before you start.
+
+| Work | Skill |
+| --- | --- |
+| Any change a player can see | [visual-check](.agents/skills/visual-check/SKILL.md) |
+| Reviewing, testing and merging pull requests | [check-changes](.agents/skills/check-changes/SKILL.md) |
+| Compiler or map data, and publishing a city | [city-bake](.agents/skills/city-bake/SKILL.md) |
+| Metro and commuter train stations | [station-work](.agents/skills/station-work/SKILL.md) |
+| Traffic admission and reservations | [verify-traffic-protocol](.agents/skills/verify-traffic-protocol/SKILL.md) |
+| Release notes, versions and hotfixes | [release](.agents/skills/release/SKILL.md) |
 
 ## Build and test
 
@@ -36,8 +49,7 @@ Allow several GB for the first [city build](docs/rebuilding.md). Keep the same l
 ## Verify and ship
 
 - Render visual changes in the real client. Start with line 12 in both directions at 15 and 60 Hz simulation steps. Keep repeatable camera settings, report remaining defects and distinguish measurements from targets.
-- Assign each Metro station to one agent from research through playable integration and visual verification. Keep platforms, train interfaces, halls, lifts, escalators, signs, all entrances, surrounding streets and terrain fits together. The same owner fixes issues found on the round trip from train to street and back. Record unresolved evidence or verification gaps before calling a station complete.
-- Before modelling or revising any Metro or commuter train station, fetch its current diagram from [HSL’s station maps](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat). Use it as the source of truth for layout, entrances, platforms, transfers, lifts and accessible routes. Record the diagram link and date, and flag missing maps or conflicting evidence. Gather photos from multiple angles for each space. For Metro stations also follow the [station reference checklist](docs/metro-station-references.md). Include these requirements in every station build brief.
+- One agent owns a station from research to the finished walk. Follow the [station skill](.agents/skills/station-work/SKILL.md) and include it in every station brief. HSL’s current station map decides the layout.
 - On new routes inspect every stop and difficult stretch in both directions. Check cab, passenger, pedestrian and side-street views, bridge ends and grade separation. Fix clipping and broken paths first. Release playable increments through the normal selector without preview labels.
 - Never edit, stage or publish the optional reference game in `.local/reference/ratikka`, its archive, assets, generated data or hosting configuration. RATIKKA must build independently. Keep raw downloads, commercial or unresolved assets, tool installations, screenshots, logs and compiled city bundles out of Git.
 - Run `git diff --check` before committing and `python3 qa/check_tree.py HEAD` on every outgoing commit. Validate before merging. Update [progress](docs/progress.md) when work lands. Distinguish local results, merged changes and the public edition.
