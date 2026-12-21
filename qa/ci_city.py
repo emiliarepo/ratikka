@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from scripts import fetch_city
-from scripts.city_release_v3 import TRUNK
+from scripts.city_release_v3 import SUPPLEMENTS, TRUNK
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -43,3 +43,6 @@ if __name__ == '__main__':
     arrange(args.city.resolve(), args.stage.resolve(), ROOT / 'web')
     if args.trunk:
         fetch_trunk(args.trunk)
+        # Metro tests look for the branch supplements next to the archived trunk.
+        for name in SUPPLEMENTS:
+            (args.trunk.resolve().parent / name).symlink_to(args.city.resolve() / name)
