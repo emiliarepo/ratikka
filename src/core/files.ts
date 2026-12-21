@@ -1,11 +1,11 @@
 import {hydrate} from './spatial.js'
 import {asset} from './city-url.js'
 export {asset}
-export async function fetchCity(url:URL):Promise<unknown>{
-  const response=await fetch(url)
+export async function cityResponse(url:URL,signal?:AbortSignal){
+  const response=await fetch(url,{signal})
   if(!response.ok)throw Error('Missing '+new URL(url).pathname+' ('+response.status+')')
   const body=response.body
-  if(url.pathname.endsWith('.json')||!body)return response.json()
+  if(url.pathname.endsWith('.json')||!body)return response
   // Hosts can decompress RC files. Inspect the first byte, then replay
   // that chunk without buffering a second copy of the whole city file.
   const reader=body.getReader()
@@ -18,7 +18,11 @@ export async function fetchCity(url:URL):Promise<unknown>{
   const stream=body.pipeThrough(new TransformStream<Uint8Array<ArrayBuffer>,Uint8Array<ArrayBuffer>>({
     start(controller){controller.enqueue(chunk)}
   }))
-  return new Response(chunk[0]===31?stream.pipeThrough(new DecompressionStream('gzip')):stream).json()
+  return new Response(chunk[0]===31?stream.pipeThrough(new DecompressionStream('gzip')):stream)
+}
+
+export async function fetchCity(url:URL):Promise<unknown>{
+  return (await cityResponse(url)).json()
 }
 
 export const file=(name:string)=>fetchCity(asset(name))
