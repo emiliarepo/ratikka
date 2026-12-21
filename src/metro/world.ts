@@ -375,6 +375,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(doorEyeTransfer.step(camera,paused?0:dt))doorEyeTransfer=undefined
     }
     const eye=camera.position
+    branch?.updateTracks(eye)
     branch?.update(paused?0:dt)
     for(const west of westRooms)west.update(eye,j.clock)
     const near=[...cars.values()].filter(car=>car.near)

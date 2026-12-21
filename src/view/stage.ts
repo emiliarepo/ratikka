@@ -699,6 +699,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // Stream the existing street scene while approaching the portal. The
   // metro owns the clock and eye. Leave the suspended street trip alone.
   function surface(eye:T.PerspectiveCamera,clock:number,dt:number,draw:boolean){
+    eastScenery?.updateTracks(eye.position)
     const outdoor:SceneFrame={time:clock,clock,hour:mod(clock/3600,24),walker:null,season:settings.season,
       contactHeight:track.clearances.height,weather:settings.weather,wind:settings.weather==='rain'?.86:.47,night:0}
     eye.getWorldDirection(forward)
@@ -808,6 +809,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const coarse=pointer.matches
     const quality=settings.optics===false||(coarse&&settings.quality<2)?0:settings.quality
     const p=camera.position
+    eastScenery?.updateTracks(p)
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
     if(metroNetwork&&onBoard&&onBoard!=='full'){
       // Submit streamed geometry throughout the bore so the first street

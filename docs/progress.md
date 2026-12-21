@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- Eastern Metro track streaming on touch devices. Local Chromium runs on pinned V3 with qa.regional_startup --touch showed 510 MiB of backing storage at the menu on #513 and 461 MiB with streaming. The highest sampled reading fell from 1262–1266 to 1148–1162 MiB, but the 45% reading rose. A separate forced collection before traffic.rc left 343–344 MiB of JS heap on both builds. These counters do not measure physical iPhone memory. The touch replay passed 50 eastern journeys, 30 Metro rooms and 90 legacy checkpoints. First-visit frame time remains unmeasured.
+
 - Local regional streaming checks on 21 December covered all 52 Ring Rail calls, 30 Metro rooms and 90 legacy checkpoints. With the same pinned V3 city, two Chromium touch launches per version retained 432–433 MiB JS heap and 581 MiB backing storage after GC on #512, versus 345 and 510 MiB with station eviction, packed traffic and nearby walking loops. These are browser counters. The reported iPhone crash between 45% and 72% still needs physical-device verification. Run qa.regional_selector with --ring --rooms --legacy. Check first-visit latency separately.
 - Local startup pass removes speculative scenery and whole-scene shader warmup. Touch clients decode road and pedestrian networks sequentially after WebGL setup. Run qa.regional_startup with the pinned regional package and --touch to verify request order. Chromium heap samples cannot establish iOS stability.
 
