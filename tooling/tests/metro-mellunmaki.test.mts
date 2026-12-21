@@ -248,3 +248,35 @@ test('Eviction preserves the moving lift and a cold walking checkpoint',{skip:!e
   assert.ok(door.group.children.length)
   rooms.dispose()
 })
+
+test('eastern track spans release distant buffers and rebuild rails, bridge piers and covered ways',async()=>{
+  const {Group,Mesh}=await import('three')
+  const {branchTracks}=await import('../web/metro/vuosaari/scene.js')
+  const layer=new Group()
+  const update=branchTracks([{id:0,points:[[0,0,10,0],[6000,6000,10,0]],stops:[],corridorSections:[
+    {fromS:0,toS:600,kind:'bridge'},{fromS:600,toS:960,kind:'covered'},{fromS:960,toS:6000,kind:'open'},
+  ]}],layer,true,true)
+  const snapshot=()=>{
+    const ranges:number[][]=[]
+    layer.traverse(m=>{
+      if(!(m instanceof Mesh))return
+      m.geometry.computeBoundingBox()
+      const {min,max}=m.geometry.boundingBox
+      ranges.push([min.x,max.x,min.y,max.y,m.geometry.index.count])
+    })
+    return ranges
+  }
+  update({x:-5000,z:0})
+  assert.deepEqual(snapshot(),[])
+  update({x:0,z:0})
+  const first=snapshot()
+  assert.ok(first.some(r=>r[2]<0)&&first.some(r=>r[3]>14))
+  assert.ok(first.every(r=>r[1]<1800))
+  let released=0
+  layer.traverse(m=>{if(m instanceof Mesh)m.geometry.addEventListener('dispose',()=>released++)})
+  update({x:6000,z:0})
+  assert.equal(released,first.length)
+  assert.ok(snapshot().some(r=>r[1]===6000))
+  update({x:0,z:0})
+  assert.deepEqual(snapshot(),first)
+})
