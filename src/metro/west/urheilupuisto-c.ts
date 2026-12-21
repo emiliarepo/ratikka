@@ -28,7 +28,7 @@ export function eastHall(art:Batch,glass:Batch,signs:ReturnType<typeof concourse
     return orientedLift({
       cx:0,cz:0,width:.79,depth:x-front,door:.58,levels:short?[street,transfer]:[transfer,deck],
       upperSide:short?1:-1,sameSide:!short,atBottom:true,travel:short?4:15,
-      name:'Urheilupuisto · C · '+(i+1),cab:'Hissikori',hint:'Urheilupuisto · C',
+      name:'Urheilupuisto · C · '+(i+1),cab:'Hissikori',
       destinations:short?['C · Jousenpuistonpolku','Metro · Hissit']:['C · Vaihto / Byte','Metro'],
     },[x,z],[1,0])
   })

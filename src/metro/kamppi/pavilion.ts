@@ -36,7 +36,7 @@ export function nightEntrance(group:Group,quality:'high'|'light'){
   const motion=passageEscalators(group,[stair],quality)
   const axis=[narinkkaAxis.x,narinkkaAxis.z] as const
   const car=orientedLift({cx:0,cz:0,width:.99,door:.645,depth:1.13,levels:[E,K],upperSide:1,travel:6,
-    cab:'Hissi / Hiss',name:'Narinkka 1 · E ↔ K',hint:'Kaukoliikenne · Fjärrtrafik',
+    cab:'Hissi / Hiss',name:'Narinkka 1 · E ↔ K',
     destinations:['E · Narinkka','K · Kaukoliikenne / Fjärrtrafik']},plan(carU,carV),axis)
   group.add(car.group)
   const rect=(a:number,b:number,l:number,r:number)=>{

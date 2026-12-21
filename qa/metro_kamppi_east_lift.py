@@ -39,8 +39,8 @@ def run(base,dest,native_depth):
               return ++s.n>=8
             }""",timeout=7800)
         def ride(descend):
-            label='Lift to platform' if descend else 'Lift to Narinkka hall'
-            finish='Lift to Narinkka hall' if descend else 'Lift to platform'
+            label='Ride lift'
+            finish='Ride lift'
             dest_y=-15 if descend else 10.335
             turn_to(page,math.atan2(44.48,-65.88)) # based on normal arrow keys; ride checks the settled view.
             settle()

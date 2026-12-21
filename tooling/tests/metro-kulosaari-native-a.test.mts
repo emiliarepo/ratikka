@@ -146,10 +146,10 @@ test('ordinary CPU registry handoff from both existing pavements through the sam
         const target=up?plan.upper:plan.lower
         room(stop+side*.38,plan.liftD)
         assert.ok(a.contact.interaction)
-        assert.equal(a.contact.interaction(pos(p))?.hint,'Lift ready')
+        assert.equal(a.contact.interaction(pos(p)),undefined)
         room(plan.liftS,plan.liftD)
         const command=a.contact.interaction(pos(p),true)
-        assert.deepEqual(command,{label:up?'Lift to platforms':'Lift to ticket hall',handled:true})
+        assert.deepEqual(command,{label:'Ride lift',handled:true})
         let rise=0
         const before=pos(p)
         for(let i=0;i<Math.ceil(8.3*hertz);i++){

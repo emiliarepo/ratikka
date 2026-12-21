@@ -33,7 +33,7 @@ export function busHall(group:Group,quality:'light'|'high'){
   stairs.finish(flight)
   const motion=passageEscalators(group,[flight],quality)
   const car=orientedLift({cx:0,cz:0,width:1,door:.64,depth,levels:[top,E],upperSide:-1,travel:6,
-    cab:'Hissi / Hiss',name:'Kamppi · 1 ↔ E',glazed:true,hint:'Lähiliikenne · Närtrafik',
+    cab:'Hissi / Hiss',name:'Kamppi · 1 ↔ E',glazed:true,
     destinations:['1 · Runeberginkatu / Runebergsgatan','E · Lähiliikenne / Närtrafik']},axis(carS,carD),[-westV,westU])
   group.add(car.group)
   const room=(a:number,b:number,l:number,r:number,y=E,B=b)=>{

@@ -85,7 +85,7 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
     const [x,,z]=axis.world(u,0,v)
     const car=orientedLift({cx:0,cz:0,width:1.1,depth:1.1,door:.72,upperSide:1,levels,
       travel:Math.max(6,(levels[0]-levels[1])/2),sameSide,glazed:true,atBottom:true,
-      name:'Soukka · '+destinations[0],cab:'Hissikori',hint:'Soukka · Hissi',destinations},[x,z],direction)
+      name:'Soukka · '+destinations[0],cab:'Hissikori',destinations},[x,z],direction)
     lifts.push(car)
     group.add(car.group)
   }
@@ -98,7 +98,7 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
   for(const u of [3.1,5.3])addLift(east,u,-10.7,[A,B],['A · Soukantori','B · Soukantie'],[-east.dz,east.dx],true)
   const inclines=[3.9,6.05].map(v=>{
     const car=inclinedLift({toe:long.world(inclineCarEnd,V,v),head:long.world(run-inclineCarEnd,C,v),
-      first:1,glazedDoors:true,name:'Soukka · C',hint:'Soukka · C',upper:'C · Yläkartanontie',lower:'V · Metro'}).create()
+      first:1,glazedDoors:true,name:'Soukka · C',upper:'C · Yläkartanontie',lower:'V · Metro'}).create()
     group.add(car.group)
     return car
   })
@@ -118,12 +118,6 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
       const speed=(lane<0?-1:1)*escalatorSpeed(run,rise)
       return {height,x:axis.dx*speed,z:axis.dz*speed}
     }
-  }
-  function atDoor(x:number,y:number,z:number,reach:number){
-    return closed&&doors.some(({point,approach,halfWidth,lanes})=>{
-      const [d,v]=approach.local(x,z)
-      return Math.abs(y-point[1])<.15&&lanes.some(l=>Math.abs(v-l)<halfWidth)&&d>=-reach&&d<.5
-    })
   }
   function blocked([x,y,z]:Point){
     return doors.some(({point,approach,halfWidth,lanes,depth,apron,leftEdge})=>{
@@ -174,7 +168,7 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
     return lifts.some(l=>l.contains(p))||inclines.some(l=>l.contains(p))||
       floor(p,p[0],p[2])!==undefined
   }
-  const base=hallContact(lifts,contains,'Soukka · A, B, C',(p,x,z)=>{
+  const base=hallContact(lifts,contains,(p,x,z)=>{
     const y=floor(p,x,z)
     if(y!==undefined)return y
     for(const axis of [west,east]){
@@ -185,8 +179,7 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
   const [left,right]=inclines.map(l=>l.contact)
   const walk:MappedStationWalk={contains,contact:{...base,
     obstructed:(p,q)=>crossesGlass(p,q)||base.obstructed(p,q)||inclines.some(l=>l.contact.obstructed(p,q)),
-    interaction:(p,a)=>atDoor(...p,2)?{hint:'Street closed · Return to the platform via lift'}:
-      left.interaction!(p,a)??right.interaction!(p,a)??base.interaction!(p,a),
+    interaction:(p,a)=>left.interaction!(p,a)??right.interaction!(p,a)??base.interaction!(p,a),
     advanceCarrier(p,dt){
       const a=left.advanceCarrier!(p,dt),b=right.advanceCarrier!(p,dt)
       return a??b
@@ -302,13 +295,12 @@ function deepLift({east,A,M}:SoukkaPlan,u:number):ReturnType<typeof orientedLift
     },
     interaction(p,apply){
       const {v,d}=local(p),r=clock.state()
-      if(contains(p)&&r.phase==='ready'&&Math.abs(v)>.76)return {hint:'Step inside the lift'}
+      if(contains(p)&&r.phase==='ready'&&Math.abs(v)>.76)return
       if(contains(p))return clock.cabin(['A · Soukantori','M · Metro'],r.level===0?1:0,apply)
       const stop=Math.abs(p[1]-A)<.14?0:Math.abs(p[1]-M)<.14&&v>0?1:undefined
       if(stop===undefined||d>.77||Math.abs(v)<1.1||Math.abs(v)>2.28)return
-      if(r.phase!=='ready')return {hint:'Wait for the lift doors to open'}
-      if(r.level===stop)return {hint:'Lift · enter the cabin'}
-      return {label:'Call lift',hint:'Soukka · Hissi',handled:apply?clock.request(stop):undefined}
+      if(r.phase!=='ready'||r.level===stop)return
+      return {label:'Call lift',handled:apply?clock.request(stop):undefined}
     },
     advanceSupport(p,dt){
       const riding=contains(p)

@@ -56,7 +56,7 @@ test('north lift carries the same walker each way, keeps the legacy stair and ne
     walk(branch)
     assert.equal(a.group,b.group)
     const start={...p}
-    assert.equal(contact.interaction?.(point(p))?.label,'Call north lift')
+    assert.equal(contact.interaction?.(point(p))?.label,'Call lift')
     assert(contact.interaction?.(point(p),true)?.handled)
     const cabin=inside(G)
     // Before the car arrives the closed gap does not get usable footing.
@@ -68,7 +68,7 @@ test('north lift carries the same walker each way, keeps the legacy stair and ne
     walk([P(door-.075,G,v),P(door+.42,G,v),cabin])
     assert.equal(contact.canSave?.(point(p)),false)
     assert.equal(j.save(),null)
-    assert.equal(contact.interaction?.(point(p))?.label,'Lift to westbound platform')
+    assert.equal(contact.interaction?.(point(p))?.label,'Ride lift')
     assert(contact.interaction?.(point(p),true)?.handled)
     function ride(to:0|1){
       const before={...p},fixed=j.direction
@@ -241,7 +241,7 @@ test('south lift makes the actual H0027 ground-level round trip; north and stair
   try{
     assert(a.group===b.group)
     walk(route)
-    assert.equal(contact.interaction?.(point(p))?.label,'Call south lift')
+    assert.equal(contact.interaction?.(point(p))?.label,'Call lift')
     assert(contact.interaction?.(point(p),true)?.handled)
     const doorClosed=inside(G)
     assert(!stationStep(contact,p,doorClosed[0],doorClosed[2]))
@@ -249,7 +249,7 @@ test('south lift makes the actual H0027 ground-level round trip; north and stair
     waitAt(1,false)
     assert.equal(lift.snapshot().level,0,'calling south does not move north')
     walk([P(site.door-.081,G,site.v),inside(G)])
-    assert.equal(contact.interaction?.(point(p))?.label,'Lift to eastbound platform')
+    assert.equal(contact.interaction?.(point(p))?.label,'Ride lift')
     assert(contact.interaction?.(point(p),true)?.handled)
     waitAt(0,true)
     const lobby=[P(site.door-.081,T,site.v),call(T),P(-24.54,T,site.v),P(-24.45,T,-3.48),P(-24.45,T,-5.91),P(-24.45,T,-7.12)]

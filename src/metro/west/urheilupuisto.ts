@@ -50,7 +50,7 @@ export function westHall(ground:Ground,quality:'light'|'high'){
   const east=eastHall(art,glass,signs)
   const lifts=banks.map(([x,z])=>orientedLift({
     cx:0,cz:0,width:1.04,depth:1.2,door:.77,levels:[hall,deck],upperSide:-1,travel:16,
-    name:'Urheilupuisto · Hissi',cab:'Hissikori',hint:'Urheilupuisto · A/B',destinations:['A / B','Metro'],atBottom:true,
+    name:'Urheilupuisto · Hissi',cab:'Hissikori',destinations:['A / B','Metro'],atBottom:true,
   },[x,z],[1,0]))
   lifts.push(...east.lifts)
   for(const lift of lifts)group.add(lift.group)
@@ -99,8 +99,6 @@ export function westHall(ground:Ground,quality:'light'|'high'){
         const cue=lift.contact.interaction!(p,apply)
         if(cue)return cue
       }
-      if(east.contains(p))return {hint:p[1]>3.4?'C · Street closed · Metro ↓':'Urheilupuisto · C · Hissit / Hissar'}
-      if(contains(p))return {hint:'Urheilupuisto · A / B · Metro'}
     },
     carry([x,y,z]){
       if(x<=top||x>=bottom||Math.abs(y-elevation(x))>.1)return
