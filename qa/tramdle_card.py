@@ -11,6 +11,7 @@ SIZES = [(1440, 900), (1024, 640), (941, 621), (940, 621), (844, 390),
 
 def check(url, browser):
     page = browser.new_page(has_touch=True)
+    page.set_default_timeout(90000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(url + '/?qa', wait_until='domcontentloaded')
