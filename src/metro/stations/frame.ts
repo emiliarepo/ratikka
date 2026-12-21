@@ -1,5 +1,8 @@
+import {storeStationPanels} from '../../view/packed.js'
 import {panelGeometry} from '../../view/panels.js'
 import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
+
+const touch=typeof matchMedia==='function'?matchMedia('(pointer:coarse)'):undefined
 
 export type Point=[number,number,number]
 export interface Entrance {
@@ -205,6 +208,7 @@ export class Batch {
       geometry.setIndex(new BufferAttribute(i,1))
     }
     if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
+    if(touch?.matches)storeStationPanels(geometry)
     // Station callbacks can retain the builder after the mesh takes ownership.
     recycle(this.buffers)
     this.buffers=empty
