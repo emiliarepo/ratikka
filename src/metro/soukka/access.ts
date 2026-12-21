@@ -238,8 +238,8 @@ function deepLift({east,A,M}:SoukkaPlan,u:number):ReturnType<typeof orientedLift
   shell.box(0,M,-1.1,2.2,A-M,.05,0x444349)
   const leaves:{g:Group;side:number;level?:number;face:number}[]=[]
   for(const side of [-1,1]){
-    shell.box(side*1.09,M,0,.02,A-M+2.55,2.2,0x444349)
-    car.box(side*1.06,0,0,.035,2.26,2.18,0xb4bdc2)
+    shell.box(side*1.08,M,0,.02,A-M+2.55,2.2,0x444349)
+    car.box(side*1.045,0,0,.035,2.26,2.18,0xb4bdc2)
     car.box(side*.99,.88,0,.055,.06,1.65,0x616268)
     car.box(side*1.02,1.08,.56,.05,.35,.15,0x263e58)
     for(const face of [-1,1]){
