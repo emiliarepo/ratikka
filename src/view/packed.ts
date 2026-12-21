@@ -1,4 +1,4 @@
-import {type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
+import {Float16BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
 
 // Static scenery only, before first render. Pack signed unit normals and
 // linear colour together in one 12-byte stride. Never quantise positions,
@@ -23,4 +23,25 @@ export function packSurface(geometry:BufferGeometry){
   const buffer=new InterleavedBuffer(values,6)
   geometry.setAttribute('normal',new InterleavedBufferAttribute(buffer,3,0,true))
   geometry.setAttribute('color',new InterleavedBufferAttribute(buffer,3,3,true))
+}
+
+// Baked station lighting can exceed white. Keep the range and leave
+// positions, collision indices, UVs and animated attributes alone.
+export function packStationLighting(root:Object3D){
+  root.traverse(o=>{
+    if(!(o instanceof Mesh)||!(o.material instanceof MeshBasicMaterial))return
+    const geometry:BufferGeometry=o.geometry
+    const color=geometry.attributes.color
+    if(!color||color instanceof InterleavedBufferAttribute||color.itemSize!==3||
+      color.count<512||color.normalized||color.usage!==StaticDrawUsage||
+      !(color.array instanceof Float32Array))return
+    const values=color.array
+    const packed=new Float16BufferAttribute(values.length,3)
+    for(let i=0;i<values.length;i+=3){
+      const r=values[i],g=values[i+1],b=values[i+2]
+      if(!(Math.max(Math.abs(r),Math.abs(g),Math.abs(b))<=65504))return
+      packed.setXYZ(i/3,r,g,b)
+    }
+    geometry.setAttribute('color',packed)
+  })
 }
