@@ -71,3 +71,9 @@ wall. The inner lining now narrows from 2.82 m to 1.89 m off the rail axis
 over the last 14 to 9 m before the portal. The rail path stays fixed.
 The test probes the down lane and checks 1.62 m each side of both rail
 axes at cab height. This checks model clearance, not a surveyed tunnel profile.
+
+## Hall fit, 21 December 2026
+
+Checked against the [HSL station maps](https://www.hsl.fi/matkustaminen/reitti_ja_asemakartat), Kivenlahti sheet dated 11 August 2025. ALA's hall view 2441 shows the readers and blue barriers in one row between the doors and the upper comb. The row now stands 3.6 m from the comb. Its exact offset is an estimate. ALA's view 2143 shows the plant building behind perforated dark sheets.
+
+The packed hillside rises to about 17 m inside building 925828083, above the 15.05 m roof. The client cuts the ground inside the whole shell. The rock edges beside the hall come from the packed 2 m cells and stay as they are.

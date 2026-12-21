@@ -1,8 +1,9 @@
-import {readPage,type PackedHorizon,type SkylineCell} from './horizon.js'
+import {readPage,type HorizonPages,type PackedHorizon,type SkylineCell} from './horizon.js'
 import {KURVI_SHELL,legacyKurviShell} from '../core/kurvi.js'
 import {openingMap,openingShader} from '../solid/openings.js'
 import * as T from 'three'
 import {setback} from './roof.js'
+import {hall,unglazed} from './halls.js'
 import {bytes,renderTriangles,SIZE} from '../core/spatial.js'
 import {packSurface} from './packed.js'
 import {dress,neighbours,type Finish} from '../residential/dress.js'
@@ -301,7 +302,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
         const j=(i+1)%n,x=ring[i*2],z=ring[i*2+1],a=ring[j*2],b=ring[j*2+1]
         const spans=Math.max(1,Math.round(Math.hypot(a-x,b-z)/3.2))
         const levels=Math.max(1,Math.min(60,Math.round((top-base-1.8)/3.37)))
-        const index=kind==='garage'?0:atlas.length/4*64+levels
+        const index=unglazed(hall(id)?.kind??kind)?0:atlas.length/4*64+levels
         if(index)for(let k=0;k<levels*spans;k++)atlas.push(66,55,200,0)
         const foot=-1.8*levels/Math.max(1,top-base-1.8)
         for(const [u,v] of [[0,foot],[0,levels],[spans,levels],[0,foot],[spans,levels],[spans,foot]])
@@ -400,23 +401,33 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     }
   }
   if(!stream)flushCrowns(false)
-  const pages=data.pages
+  let pages=data.pages instanceof Promise?new Map() as HorizonPages:data.pages
+  const later=data.pages instanceof Promise?data.pages.then(value=>{
+    pages=value
+    if(lastActive)selectPages(lastX,lastZ,lastDist+SIZE)
+  }).catch(error=>{console.warn('Distant buildings unavailable',error)}):undefined
   const loaded=new Set<string>(),loading=new Map<string,Promise<void>>()
   let wanted=new Set<string>()
-  let failure:Error|undefined
+  // A phone can reclaim local page storage. Leave a gap on the skyline and
+  // ask again later. The journey itself does not depend on it.
+  const failed=new Map<string,number>()
   function request(){
-    if(!pages||failure)return
+    if(!pages)return
     for(const id of wanted){
       if(loading.size>=2)return
-      if(loaded.has(id)||loading.has(id))continue
+      if(loaded.has(id)||loading.has(id)||(failed.get(id)??0)>performance.now())continue
       const page=pages.get(id)
       if(!page)continue
       const task=readPage(page).then(rows=>{
         if(!wanted.has(id))return
         for(const row of rows)Object.assign(record(row.key),row)
         loaded.add(id)
+        failed.delete(id)
         pendingHorizon=true
-      }).catch(error=>{failure=error instanceof Error?error:new Error(String(error))}).finally(()=>{loading.delete(id);request()})
+      }).catch(error=>{
+        console.warn('Skyline page unavailable',error)
+        failed.set(id,performance.now()+5000)
+      }).finally(()=>{loading.delete(id);request()})
       loading.set(id,task)
     }
   }
@@ -430,7 +441,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
         if(pages.has(id))wanted.add(id)
       }
     for(const id of loaded)if(!wanted.has(id)){
-      for(const {key} of pages.get(id)!.entries){
+      for(const key of new Set(pages.get(id)!.flatMap(part=>part.entries.map(e=>e.key)))){
         const row=byKey.get(key)!
         retire(row)
         byKey.delete(key)
@@ -477,14 +488,14 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     if(changed&&row.crownList)markMacro(row)
   }
   return {root,trees,byKey,
-    async ready(){
+    /** Pages near the last eye. The first download may still be running. */
+    async ready(patience=0){
+      if(later&&patience)await Promise.race([later,new Promise(resolve=>setTimeout(resolve,patience))])
       while(loading.size)await Promise.all(loading.values())
-      if(failure)throw failure
     },
     hide(key:string){const row=byKey.get(key);if(row)show(row,false)},
     flush(mobile=lastMobile){lastMobile=mobile;flushCrowns(mobile)},
     pump(budgetMs:number,maxCells=2){
-      if(failure)throw failure
       if(!stream||!pendingHorizon||!lastActive)return false
       const start=performance.now()
       const load=(lastDist+64)**2

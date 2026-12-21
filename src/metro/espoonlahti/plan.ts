@@ -39,22 +39,26 @@ export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:num
     door('A','n9620280842','Solmutori',-16087.213,solmutori,2339.537,0,-1)
   const lift=west?31.9:29.5
   const lower=lift-depth,upper=lift+depth
-  const bank=west?{u:80.8,w:-39.4,du,dw,lanes:3,run:18.1}:{u:86.55,w:6,du:1,dw:0,lanes:2,run:14.9}
+  // C's bank keeps its mapped run but stands 1.75 m further inside the mall's narrow arm.
+  const bank=west?{u:80.8+1.75*dw,w:-39.4-1.75*du,du,dw,lanes:3,run:18.1}:{u:86.55,w:6,du:1,dw:0,lanes:2,run:14.9}
   const half=bank.lanes*.9
   function lane(d:number,v:number):Corner{
     return [bank.u+bank.du*d-bank.dw*v,bank.w+bank.dw*d+bank.du*v]
   }
-  const branch:Corner[]=west?
-    [[58,-13],[65,-27.65],[66.85,-27.65],[69.15,-27.65],lane(-bank.run,-half),lane(-bank.run,half),[59,-4.8],[59,5.2]]:
-    [[54,-13],[59,-13],[59,3],lane(-bank.run,-half),lane(-bank.run,half),
-     [71.65,8.85],[82.85,8.85],[82.85,11.15],[58,11.15]]
   const junction=west?47.5:35.6
-  const hallPlan:Corner[]=[[upper,.8],[head,.8],[head,-4.8],
-    [54,-4.8],[west?55.5:54,-8],near,far,...branch,
-    [junction+2.6,36],[junction-2.6,36],[53,5.2],[upper,5.2]]
+  const elbow:Corner=[53,5.2]
+  // The mall passage leaves the slanted side of the corridor to B or D.
+  const branch=(w:number):Corner=>[elbow[0]+(junction-2.6-elbow[0])*(w-5.2)/30.8,w]
+  const foots:[Corner,Corner]=[lane(-bank.run,-half),lane(-bank.run,half)]
+  const change:Corner=west?[66.85,-27.65]:[82.85,8.85]
+  const mains:Corner=[upper,5.2],mouth:Corner=[head,.8],turn:Corner=[junction+2.6,36]
+  const hallPlan:Corner[]=[[upper,.8],mouth,[head,-4.8],
+    ...west?[[54,-4.8],[58,-13],[65,-27.65],change,[69.15,-27.65],...foots,[59,-4.8],[59,5.2]] satisfies Corner[]:
+      [[59,-4.8],[59,3],...foots,[71.65,8.85],change,[82.85,11.15],[58,11.15]] satisfies Corner[],
+    turn,[junction-2.6,36],branch(far[1]),far,near,branch(near[1]),elbow,mains]
   const top:Corner[]=west?
-    [[66.85,-29.95],[65.6,-34],[74,-45],high.at(-4,-2.5),high.at(0,-2.5),high.at(0,2.5),
-     high.at(-4,2.5),[85,-42],lane(0,half),lane(0,-half),[69.15,-29.95]]:
+    [[66.85,-29.95],high.at(-19.5,-7.4),high.at(-14.6,-5.6),high.at(-4,-5.6),high.at(-4,-2.5),high.at(0,-2.5),high.at(0,2.5),
+     high.at(-4,2.5),high.at(-4,2.7),lane(0,half),lane(0,-half),[69.15,-29.95]]:
     [lane(0,-half),[91,4],high.at(-4,-2.5),high.at(0,-2.5),high.at(0,2.5),
      high.at(-4,2.5),[98,11.15],[85.15,11.15],[85.15,8.85],lane(0,half)]
   const slope=(w:number)=>hall+(low.y-hall)*(w-36)/(low.w-36)
@@ -63,13 +67,18 @@ export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:num
   }
   const floors=[
     deck(platform,[[0,-4.8],[foot,-4.8],[foot,.8],[lower,.8],[lower,5.2],[0,5.2]],[1,5],[3]),
-    deck(hall,hallPlan,[1,5,west?11:10,hallPlan.length-4],[west?9:13,hallPlan.length-1]),
-    deck(high.y,top,west?[4,8]:[3,9],[west?10:7]),
+    deck(hall,hallPlan,[mouth,foots[0],turn,far].map(p=>hallPlan.indexOf(p)),[change,mains].map(p=>hallPlan.indexOf(p))),
+    deck(high.y,top,west?[5,9]:[3,9],[west?11:7]),
     deck(low.y,[[junction+2.6,36],low.at(0,-2.5),low.at(0,2.5),[junction-2.6,36]],[1,3],[],slope),
   ]
-  return {lift,floors,low,high,bank,lane,slope,junction}
+  return {lift,floors,low,high,bank,lane,slope,junction,change:(west?[transfer.u,transfer.w]:[84,10]) as Corner,passage:[near,far] as const}
 }
 export type EndPlan=ReturnType<typeof endPlan>
+
+// Door-normal distance and offset at C. The packed mall ends its narrow arm here at one low roof height.
+// KUVIO's August 2022 view 025 shows a taller Corten frame around a glazed front.
+export const pavilion={outline:[[0,-6.05],[-14.3,-6.05],[-15.2,-7.9],[-24.7,-7.9],[-24.7,5.06],[0,5.06]] as Corner[],
+  foot:-2.2,glass:5.5,top:6.45,brow:1.3}
 
 // Door-normal distance and distance southeast along Lippulaiva, in metres.
 // OSM 1233502864 and 1046825677. The open end meets Merenkulkijanpolku.
@@ -84,3 +93,24 @@ export const plaza=[
 ]
 
 export const piers:Corner[]=[[6,-24],[14,-26],[6,-13],[6,-3],[6,6],[10,14]]
+
+// Shop windows stand outside the walked outline. Widen their walls, never a doorway or lift opening.
+export function cutOutline({plan,open}:{plan:Corner[];open:number[]},reach:number):Corner[]{
+  const winding=Math.sign(plan.reduce((sum,[u,w],i)=>{
+    const [a,b]=plan[(i+1)%plan.length]
+    return sum+u*b-a*w
+  },0))
+  const edge=(i:number)=>{
+    const n=plan.length,[u,w]=plan[(i+n)%n],[a,b]=plan[(i+1)%n],length=Math.hypot(a-u,b-w)
+    const x=winding*(b-w)/length,z=-winding*(a-u)/length
+    return {x,z,offset:u*x+w*z+(open.includes((i+n)%n)?0:reach)}
+  }
+  return plan.map(([u,w],i)=>{
+    const a=edge(i-1),b=edge(i),det=a.x*b.z-a.z*b.x
+    if(Math.abs(det)<.2){
+      const out=a.offset-a.x*u-a.z*w
+      return [u+a.x*out,w+a.z*out]
+    }
+    return [(a.offset*b.z-b.offset*a.z)/det,(a.x*b.offset-b.x*a.offset)/det]
+  })
+}

@@ -9,6 +9,7 @@ import type {MappedStationWalk} from '../journey.js'
 import type {Point,Station} from '../stations/frame.js'
 import {westBanks,westDoors,westEdge,westLevels,westLifts,westMouths,westPlan,westWorld} from './west.js'
 import {createMatinkylaWest} from './west-view.js'
+import {createMatinkylaStreet} from './street-view.js'
 export {fitMatinkylaWestTile,matinkylaWestTerrainCut,fitMatinkylaTile,matinkylaTerrainCut} from './west-openings.js'
 
 export const seaCut='if(vSurface.x < -11560. && vSurface.x > -11660. && vSurface.z > 1115. && vSurface.z < 1175.)discard;'+
@@ -45,19 +46,20 @@ function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boole
     const [x,,z]=westWorld([u,0,v])
     return orientedLift({cx:0,cz:0,width:1.04,depth:1.15,door:.77,upperSide:1,
       levels:i?[street,hall]:[hall,platform],travel:i?6:14,atBottom:true,
-      name:'Matinkylä · Hissi',cab:'Hissikori',hint:'Matinkylä · D/E',
+      name:'Matinkylä · Hissi',cab:'Hissikori',
       destinations:i?['D / E','Ticket hall']:['Ticket hall','Metro']},[x,z],axis)
   }))
   // The cars use world coordinates. Keep them outside the rotated hall.
   const root=new Group()
   const east=isoOmena?eastHall(quality,quality==='light'&&typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches):undefined
   if(east)root.add(east.group)
+  const releaseStreet=isoOmena?createMatinkylaStreet(root):undefined
   root.add(group,...lifts.map(l=>l.group))
   const contains=([x,,z]:Point)=>{
     const [u,v]=westPlan(x,z)
     return u>westEdge(v)-.7
   }
-  const walk:MappedStationWalk={contains,contact:hallContact(lifts,contains,'Matinkylä · D / E · Metro',
+  const walk:MappedStationWalk={contains,contact:hallContact(lifts,contains,
     (from,x,z)=>{
       const y=from[1],[u,v]=westPlan(x,z)
       const lane=belt(u,v,y)
@@ -96,6 +98,6 @@ function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boole
       root.visible=Math.hypot(eye.x-x0,eye.z-z0)<300
       if(root.visible){view.update(seconds);east?.update(seconds)}
     },
-    dispose(){root.removeFromParent();view.dispose();east?.dispose();for(const lift of lifts)lift.dispose()},
+    dispose(){root.removeFromParent();releaseStreet?.();view.dispose();east?.dispose();for(const lift of lifts)lift.dispose()},
   }
 }

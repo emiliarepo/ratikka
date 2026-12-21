@@ -33,6 +33,14 @@ SQUARE = [-55, 1.7, -156], [-151, 10, -175], 60
 QUAY = [3020, 5, -540], [2948, 13, -610], 52
 SCENES = {
     'cab-noon': ride('cab', '12-0', 234, 13),
+    'cab-long': ride('cab', '12-0', 1500, 9.5),
+    'cab-long-noon': ride('cab', '11-0', 2500, 14),
+    'cab-sun': ride('cab', '12-1', 1400, 18.9),
+    'cab-rain': ride('cab', '12-0', 700, 14, 'rain'),
+    'saloon-rain': ride('saloon', '12-0', 700, 14, 'rain'),
+    'square-sun': fly([-55, 1.7, -156], [-151, 26, -140], 60, 18.6),
+    'square-night': fly([-61, 1.7, -106], [-105, 5, -210], 60, 23, 'rain', 'autumn'),
+    'square-mist': fly([-61, 1.7, -106], [-105, 5, -210], 60, 22, 'mist', 'autumn'),
     'cab-gold': ride('cab', '12-1', 7000, 20.3),
     'cab-rain-night': ride('cab', '12-0', 234, 22.8, 'rain', 'autumn'),
     'cab-snow': ride('cab', '12-1', 1400, 12, 'snow', 'winter'),
@@ -54,6 +62,8 @@ SCENES = {
     'shore-night': fly(*QUAY, 23.9, 'clear', 'autumn'),
     'park-noon': ride('chase', '11-0', 483, 14.8, 'clouds'),
     'park-gold': ride('chase', '12-1', 1400, 20.2),
+    'street-far': fly([211, 9, -411], [174, 12, -368], 60, 9),
+    'roofs': fly([340, 60, 150], [-78, 6, -328], 55, 10),
     'tram-noon': ride('chase', '12-0', 245, 13),
 }
 
@@ -61,7 +71,7 @@ SCENES = {
 TAKE = """async ([v,quality,hz,seconds])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{quality,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
+  Object.assign(a.settings,{quality,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed})
   s.resize()
   await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
   if(v.eye){
@@ -83,11 +93,15 @@ TAKE = """async ([v,quality,hz,seconds])=>{
 
 COST = """async count=>{
   const s=player.stage,gl=s.display.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
+  // Drive the cab views, so motion blur and shadow redraws are in the price.
+  const g=player.stage.game,drive=()=>{if(g.view==='cab')g.train.s+=.18}
+  player.settings.reduced=false
   const tick=()=>new Promise(requestAnimationFrame),queries=[],gpu=[],cpu=[],gaps=[]
-  for(let i=0;i<25;i++){s.frame(1/60,{});await tick()}
+  for(let i=0;i<25;i++){drive();s.frame(1/60,{});await tick()}
   let last=await tick()
   for(let i=0;i<count;i++){
     const q=gl.createQuery(),t=performance.now()
+    drive()
     gl.beginQuery(ext.TIME_ELAPSED_EXT,q)
     s.frame(1/60,{})
     gl.endQuery(ext.TIME_ELAPSED_EXT)

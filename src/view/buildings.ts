@@ -6,6 +6,7 @@ import {clamp} from '../core/route.js'
 import {distantCity,type BuildingColour,type BuildingFinish} from './distant.js'
 import {roofFinish,sheet,setback,type WallExtent} from './roof.js'
 import {windowLight} from './windows.js'
+import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../core/rc.js'
 import {dress,neighbours,type Finish} from '../residential/dress.js'
 import type {PitchedRoof} from '../solid/pitched.js'
@@ -88,6 +89,8 @@ const palette:Readonly<Partial<Record<string,readonly number[]>> & {apartment:re
   modern:     [0xd8d6cb,0xe6ded4,0xc8bcac,0xe1e0d5,0xa08273,0x9da2a0],
   office:     [0x9a9287,0x737f86,0xc7b99b,0x727677,0xaaa79c,0xddd4c3],
   garage:     [0x919a9c,0xb8b8b2,0x737e83,0xc0bcb1],
+  station:    [0x8d9294,0xa9aaa6,0x6f777b],
+  mall:       [0xa79b8c,0x9a9287,0xb3aca0],
 }
 const roof=[0x595b5e,0x797676,0x697373,0x525b60,0x6d7476,0x815b4b,0x535e5c,0x455258]
 const kind=Object.keys(palette)
@@ -136,9 +139,11 @@ function tapiolaFinish(b:BuildingFinish & Pick<Building,'year'|'ratu'|'landmark'
 const tapuli:ReadonlySet<string>=new Set(['br1326897','bw37791445'])
 // Plain extrusions take their type from the packed use, size and neighbourhood.
 // Surveyed shells and buildings with their own finish keep it.
-export const ordinary=(b:{id:string})=>!tapiola.has(b.id)&&!tapuli.has(b.id)
+export const ordinary=(b:{id:string})=>!hall(b.id)&&!tapiola.has(b.id)&&!tapuli.has(b.id)
 
 function swatch(b:BuildingFinish & Finish){
+  const own=hall(b.id)
+  if(own)return own.wall
   if(b.tint)return gradeSwatch(b,b.tint.wall)
   const finish=tapiolaFinish(b)
   if(finish==='office')return gradeSwatch(b,0xe3e2da)
@@ -151,6 +156,8 @@ function swatch(b:BuildingFinish & Finish){
   return gradeSwatch(b,a[hash(b.seed)%a.length])
 }
 function metal(b:BuildingFinish & Finish){
+  const own=hall(b.id)
+  if(own)return own.roof
   if(b.tint)return gradeSwatch(b,b.tint.roof,2)
   if(b.kind==='jugend'&&b.seed%5===1)return 0x507d70
   if(b.kind==='timber'&&b.seed%3===0)return 0x98452c
@@ -180,7 +187,8 @@ const head=vary+openingShader+`
     bool jugend=style==6.;
     bool classic=style==5.||civic;
     bool funz=style==7.;
-    bool office=style==11.;
+    bool mall=style==14.;
+    bool office=style==11.||mall;
     bool works=style==1.;
     bool newbuild=style>=9.;
     bool tower=office||newbuild;
@@ -220,6 +228,28 @@ const head=vary+openingShader+`
       float vent=line(abs(y-.76),.105,dd.y);
       float light=.89+.11*fold-.24*seam-.36*vent;
       return wall*light*mix(vec3(.58,.61,.64),vec3(.86,.95,1.),smoothstep(.10,.18,wp.y));
+    }
+    // Station cladding uses large sheets in metres, whatever the storey height.
+    if(style==13.){
+      vec2 along=vec2(vSurface.x*n.z-vSurface.z*n.x,vSurface.y)/vec2(1.45,2.6);
+      vec2 joint=min(fract(along),1.-fract(along))*vec2(1.45,2.6);
+      vec2 aa=max(fwidth(along)*vec2(1.45,2.6),vec2(.003));
+      vec2 gap=(1.-smoothstep(vec2(.008),vec2(.008)+aa,joint))*min(vec2(1.),.02/aa);
+      float sheet=mix(.93,1.08,hash(floor(along)+seed));
+      float edge=1.-max(0.,dot(n,v));
+      // Seen along its length the anodised sheet turns silver.
+      glow=mix(skyMid,skyTop,.4)*(.03+.62*edge*edge*edge)*(1.-night*.8);
+      return wall*mix(1.,sheet,close)*(1.-.45*max(gap.x,gap.y));
+    }
+    if(mall&&cell.y>=2.){
+      glow=vec3(0.);
+      float strip=hash(vec2(floor(wp.x*2.),seed));
+      float seam=line(min(fract(wp.x*2.),1.-fract(wp.x*2.)),.02,dd.x*2.);
+      float weave=.5+.5*sin(vSurface.y*42.)*(1.-smoothstep(.02,.09,fwidth(vSurface.y)));
+      vec3 pale=vec3(.70,.70,.68),perforated=vec3(.27,.255,.235)*(.82+.3*weave);
+      vec3 panel=mix(perforated,pale,step(.5,strip));
+      float soffit=smoothstep(.0,.05,wp.y-2.);
+      return panel*(1.-.35*seam)*mix(.45,1.,soffit)*(1.-.3*line(headRoom,.05,dd.y));
     }
     if(wp.y<.21&&!office){
       vec3 plinth=mix(wall,vec3(.236,.209,.179),.65);
@@ -475,7 +505,7 @@ const finish=`
 
 function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'helsinki-facade-6'
+  mat.customProgramCacheKey=()=> 'helsinki-facade-8'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
     shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -561,14 +591,16 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   const fitted=sashFlag(b)===2
   const grade=!b.landmark&&!b.sompa&&!rows?.length&&!fitted?h:undefined
   const base=b.base
-  const id=kind.indexOf(tapiolaFinish(b)??b.kind)
-  const typ=id===-1?8:id
+  const use=hall(b.id)?.kind??tapiolaFinish(b)??b.kind
+  const id=kind.indexOf(use),surface=id===-1?8:id
+  // The glazed podium of a mall keeps the office bays.
+  const mall=use==='mall',typ=mall?11:surface
   const height=b.top-base
   const floorH=(typ===3||typ===5?4.05:typ===6||typ===11?3.7:typ===1?4.6:3.18)
   const estimated=b.mesh&&height>7?height*.865:height
   const num=clamp(Number(b.floors)||Math.round(estimated/floorH),1,55)
   const stories=clamp(estimated/num,floorH*.90,floorH*1.14)
-  const bay=(b.bay??[3.65,4.4,2.93,3.54,2.33,2.97,2.79,3.1,3.35,3.15,3.42,2.72,3.2][typ])*(.964+hash(b.seed+4)%12*.007)
+  const bay=(b.bay??[3.65,4.4,2.93,3.54,2.33,2.97,2.79,3.1,3.35,3.15,3.42,2.72,3.2,3.2][typ])*(.964+hash(b.seed+4)%12*.007)
 
   // Collect triangles on the same facade plane before setting out window bays.
   // This keeps mullions aligned across triangulation diagonals.
@@ -650,13 +682,17 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   const levels=clamp(Math.round((highest-base)/storeys),1,60)
   const storey=clamp((highest-base)/levels,2.64,5.25)
   for(const p of planes){
-    if(!p.spans||!typ||b.kind==='garage')continue
+    if(!p.spans||!typ||unglazed(use))continue
     const pitch=(p.hi-p.lo)/p.spans
     const step=p.finish===setback?p.top-p.bottom:storey
     const datum=p.finish===setback?p.bottom-step*(levels-1):base
     const fits=wallCoverage(p.triangles)
     p.offset=atlas.length/4
     for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
+      if(mall&&j>1){
+        atlas.push(0,0,0,0)
+        continue
+      }
       const ground=j===0,top=j===levels-1
       const historic=typ===5||typ===6,office=typ===11
       const shop=ground&&p.spans>1&&(historic||typ===7||office||typ===9)
@@ -729,7 +765,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
     }
   }
-  return {faces,levels,storey,typ}
+  return {faces,levels,storey,typ:surface}
 }
 
 function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof){

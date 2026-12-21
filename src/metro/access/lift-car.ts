@@ -20,7 +20,7 @@ export function glazedLeaf(group:Group,world:(p:Point)=>Point,side:number,width:
 }
 
 type CarSpec={cx:number;cz:number;depth:number;width:number;door:number;levels:readonly[number,number];
-  upperSide:-1|1;travel:number;name:string;cab:string;hint:string;destinations:readonly[string,string];
+  upperSide:-1|1;travel:number;name:string;cab:string;destinations:readonly[string,string];
   atBottom?:boolean;streetFront?:boolean;customHeader?:boolean;glazed?:boolean;sameSide?:boolean;
   intermediate?:{y:number;label:string;upperSide?:boolean}}
 export function orientedLift(spec:CarSpec,[x,z]:readonly[number,number],[dx,dz]:readonly[number,number]){
@@ -198,10 +198,9 @@ export function createLiftCar(spec:CarSpec){
         return motion.cabin(destinations,to,apply)
       }
       if(f===undefined||Math.abs(at[0]-cx)>.77||cmp(at,f)<0||cmp(at,f)>1.18)return
-      if(r.phase!=='ready')return {hint:'Wait for the lift doors to open · '+destinations[r.target]}
       const target=landingAt(at[1])!
-      if(r.y===target)return {hint:'Lift · enter the cabin'}
-      return {label:'Call lift',hint:spec.hint,handled:apply?request(target):undefined}
+      if(r.phase!=='ready'||r.y===target)return
+      return {label:'Call lift',handled:apply?request(target):undefined}
     },
     canSave(at){return !inPlan(at,.11)},
     ownsFloor:at=>onCar(at),

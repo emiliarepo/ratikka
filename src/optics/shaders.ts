@@ -1,3 +1,4 @@
+import {cinemaShader} from './cinema.js'
 // Invert Three's perspective depth for both the live stage and ordinary
 // depth targets used by standalone scenes. Shadow maps stay orthographic.
 export const viewDepth = `
@@ -271,7 +272,11 @@ void main(){
 
 export const composite = common + `
 uniform sampler2D lighting,bloom,indirect;
-uniform vec3 sunlight,airTint,sunEye;
+uniform highp sampler2DShadow distantSun;
+uniform mat4 sunClip,distantClip;
+uniform vec3 sunEye,beam,skyFill,groundFill,fillEye;
+uniform float distant,haze;
+uniform vec3 sunlight,airTint;
 uniform vec4 frustum,vertical;
 uniform float high,lowSun,air,adaptation,scattering,film,amber;
 
@@ -281,7 +286,7 @@ uniform float high,lowSun,air,adaptation,scattering,film,amber;
 vec3 develop(vec3 c){
   c *= exposure*film;
   c = mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),.07-.07*smoothstep(.0,.6,amber));
-  vec3 toe = c*pow(clamp(c*4.6,0.,1.),vec3(.24));
+  vec3 toe = c*pow(clamp(c*3.2,0.,1.),vec3(.27));
   vec3 over = max(vec3(0.),c-.46);
   // Half exponential, half hyperbolic: whites arrive early but the sun's
   // disc still reads against its own glow.
@@ -308,8 +313,50 @@ vec3 atmosphere(vec3 c,float z){
   float aerial = amount*(1.+.22*shadow*(1.-night));
   return mix(c,haze,clamp(aerial,0.,.92));
 }
+vec3 eyeAt(vec2 uv){
+  return vec3((2.*uv-1.+frustum.zw)*frustum.xy,-1.)*distanceAt(uv);
+}
+// Share of the light left where a building outside the detailed sun map
+// blocks the sun. Same diffuse terms as the materials, without the albedo.
+float farShade(vec3 p,float z){
+  vec3 q = (sunClip*vec4(p,1.)).xyz;
+  vec3 inside = step(vec3(0.),q)*step(q,vec3(1.));
+  if(inside.x*inside.y*inside.z>.5)return 1.;
+  vec3 a = eyeAt(vUv+vec2(pixel.x,0.))-p, b = p-eyeAt(vUv-vec2(pixel.x,0.));
+  vec3 c = eyeAt(vUv+vec2(0.,pixel.y))-p, d = p-eyeAt(vUv-vec2(0.,pixel.y));
+  vec3 n = cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d);
+  n *= inversesqrt(max(dot(n,n),1.e-18));
+  float facing = max(0.,dot(n,sunEye));
+  if(facing<.01)return 1.;
+  vec3 s = (distantClip*vec4(p+n*(.35+.0012*z),1.)).xyz;
+  vec3 edge = min(s,1.-s);
+  float valid = smoothstep(0.,.05,min(edge.x,edge.y))*step(0.,edge.z);
+  if(valid<=0.)return 1.;
+  s.z -= .0004;
+  float t = 1./float(textureSize(distantSun,0).x), lit = 0.;
+  for(int i=0;i<4;i++)lit += texture(distantSun,s+vec3((float(i&1)-.5)*t,(float(i>>1)-.5)*t,0.));
+  vec3 fill = mix(groundFill,skyFill,.5+.5*dot(n,fillEye));
+  vec3 kept = fill/(fill+beam*facing);
+  float fog = exp(-z*z*haze*haze);
+  return mix(1.,dot(kept,vec3(.2126,.7152,.0722)),valid*(1.-lit*.25)*fog*distant);
+}
+`+cinemaShader+`
 void main(){
   float z = distanceAt(vUv);
+  vec2 uv = vUv;
+  vec3 drop = vec3(0.);
+  float glass = 0.;
+  if(film>.0&&carSide.w<50.){
+    vec3 on = paneAt(eyeAt(vUv));
+    glass = on.z;
+    if(wetGlass>.5){
+      drop = raindrops(on.xy);
+      drop.z *= glass;
+      uv = clamp(uv-drop.xy*step(.001,drop.z)*vec2(.055,.085),pixel,1.-pixel);
+      // A bead beside the frame still looks out at the street.
+      if(paneAt(eyeAt(uv)).z<.5)uv = vUv;
+    }
+  }
   vec3 fx = vec3(0.);
   if(z<=112. || scattering>.001){
     vec2 size = vec2(textureSize(lighting,0));
@@ -326,8 +373,9 @@ void main(){
     }
     fx = sum.xyz/max(sum.w,.09);
   }
-  vec3 c = texture2D(image,vUv).rgb+(hasSpill>.5?texture2D(spill,vUv).rgb:vec3(0.));
+  vec3 c = exposed(uv,eyeAt(vUv),z,carSide.w<50.&&glass<.5)+(hasSpill>.5?texture2D(spill,uv).rgb:vec3(0.));
   c *= 1.-fx.x*(1.-.35*night)*vec3(1.,.96,.89);
+  if(distant>.0&&z>40.&&z<900.)c *= farShade(eyeAt(vUv),z);
   if(film>.0&&z<170.){
     vec2 size = vec2(textureSize(indirect,0));
     vec2 p = vUv*size-.5, base = floor(p), f = p-base;
@@ -353,6 +401,12 @@ void main(){
     c = atmosphere(c,z);
   }
   c += sunlight*fx.y+texture2D(bloom,vUv).rgb*mix(.16,.32+.075*high,night);
+  if(film>.0){
+    // Wide scatter through damp air. Lamps and windows glow into the night.
+    c += texture2D(halo,uv).rgb*(.05+.24*night+.10*wetGlass);
+    c = beaded(c,drop);
+    c += glare(vUv,glass);
+  }
   if(high>0.){
     vec2 vig = vUv*2.-1.;
     c *= 1.-.065*dot(vig,vig);

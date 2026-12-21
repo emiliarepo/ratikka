@@ -34,6 +34,15 @@ function splitMall(poly:Polygon):Polygon[]{
   ]
 }
 
+// Corners of the wall at each door, from the packed outline above.
+export const mallFronts={
+  north:[[-10176.16,-110.63],[-10128.90,-113.64]],
+  A:[[-10128.90,-113.64],[-10119.18,-110.97]],
+  prow:[[-10119.18,-110.97],[-10111.12,-115.25]],
+  C:[[-10136.11,-58.56],[-10196.52,-76.09]],
+  park:[[-10127.10,-40.41],[-10136.11,-58.56]],
+} as const
+
 export async function fitNiittykumpuTile(tile:Tile):Promise<Tile>{
   if(!tile.walls?.some(([id])=>id===mall.owner)){
     if(tile.key===mall.tile)throw Error('Missing Niitty collision outline')
@@ -43,9 +52,10 @@ export async function fitNiittykumpuTile(tile:Tile):Promise<Tile>{
     vertices:[point(left,v-.2),point(right,v-.2),point(right,v+.2),point(left,v+.2)],
     y:[y-.18,y+2.55] as const,
   }))})
-  // The legacy tile assigns historic arches to Niitty. Use the existing
-  // glazed commercial bays behind the station's folded metal frontage.
-  const buildings=fitted.buildings.map(b=>b.id===mall.owner?{...b,kind:'office',facade:'metal'}:b)
+  // Pale folded sheet covers the mall above its street windows. The
+  // renderer's parking garage finish draws it without window bays.
+  const buildings=fitted.buildings.map(b=>b.id===mall.owner?
+    {...b,kind:'garage',facade:'metal',floors:2,colour:[0xf0f1ec,1,0x6b7168,1]}:b)
   return {...fitted,buildings,walls:tile.walls.flatMap(([id,poly]):[string,Polygon][]=>
     id===mall.owner?splitMall(poly).map(p=>[id,p]):[[id,poly]])}
 }
@@ -61,14 +71,17 @@ export const niittykumpuTerrainRects=[
 ] as const
 
 export function niittykumpuTerrainCut(x?:number,z?:number,size=0){
-  if(x!==undefined&&z!==undefined&&(x> -10120||x+size< -10149||z> -58||z+size< -114))return ''
+  // Tile borders hang 5 m skirts through the hall and the B passage below them.
+  const skirts=x===undefined||z===undefined||x<= -10120&&x+size>= -10240&&z<= -58&&z+size>= -165
+  if(!skirts)return ''
   const cuts=niittykumpuTerrainRects.map(rect=>{
     const [a,b,d,e]=rect.map(n=>n.toFixed(2))
     return `(u>=${a}&&u<=${b}&&v>=${d}&&v<=${e})`
   })
   return `{vec2 p=worldPos.xz-vec2(${x0},${z0});
     float u=dot(p,vec2(${c},${s})),v=dot(p,vec2(${-s},${c}));
-    if(worldPos.y>3.5&&worldPos.y<5.0&&(${cuts.join('||')}))discard;}`
+    if(worldPos.y>3.5&&worldPos.y<5.0&&(${cuts.join('||')}))discard;
+    if(worldPos.y<1.4&&((u> -21.0&&u<17.6&&v> -4.5&&v<31.0)||(u> -85.0&&u< -12.0&&v> -30.0&&v<27.0)))discard;}`
 }
 
 // Sea level intersects the transfer hall and the two flights meeting it.

@@ -1013,7 +1013,7 @@ function transport(group:Group,quality:Quality){
     const exit=zone==='west'?'A B':zone==='east'?'C':'D'
     const car=createLiftCar({cx:0,cz:0,depth:liftDepth,width:liftWidth,door:.55,levels:[y,platformY],
       upperSide:1,travel:5.8,atBottom:true,name:'Itäkeskus '+exit+' lift',cab:'Itäkeskus cabin',
-      destinations:['Katutaso / Gatplan '+exit,deck?'Keskusta / Centrum':'Itään / Österut'],hint:'Hissi / Hiss'})
+      destinations:['Katutaso / Gatplan '+exit,deck?'Keskusta / Centrum':'Itään / Österut']})
     car.group.position.set(...itisWorld([x,0,z]))
     car.group.rotation.y=local.rotation.y+Math.PI/2
     dynamic.add(car.group)

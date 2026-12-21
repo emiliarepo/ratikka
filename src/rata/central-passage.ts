@@ -35,7 +35,7 @@ export function centralPassage(root:Group,m:Batch){
     m.axis(yard,x,h,-z,w,t,d,colour)
   for(const {x,z,tracks} of cars){
     const [cx,,cz]=point(x,z)
-    lifts.push({center:[cx,cz],id:'Helsinki '+tracks,hint:'Helsinki · Helsingfors',
+    lifts.push({center:[cx,cz],id:'Helsinki '+tracks,
       levels:[top,floor],direction:[s,c],destinations:[tracks,'Laituritunneli']})
   }
   for(const {stair,z,end,id} of islands)

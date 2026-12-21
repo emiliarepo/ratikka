@@ -152,7 +152,7 @@ with chromium() as c:
             mid='descending' if end_y<start_y else 'ascending'
             phase(mid)
             p.wait_for_function("""()=>{const j=ratikka.metro?.journey,u=j?.person;
-              return !!j?.mappedWalk?.contact.interaction?.([u.x,u.y,u.z])?.label?.includes('Inclined lift to')}""",timeout=5000)
+              return !!j?.mappedWalk?.contact.interaction?.([u.x,u.y,u.z])?.label==='Ride lift'}""",timeout=5000)
             p.wait_for_function("""()=>{
                 const j=ratikka.metro.journey,v=j.walkVelocity;
                 return Math.hypot(v.x,v.z)<.0008
@@ -174,7 +174,7 @@ with chromium() as c:
             if args.shaft_only:
                 return mid_receipt
             p.wait_for_function("""(y)=>{const j=ratikka.metro.journey,u=j.person;
-                return Math.abs(u.y-y)<.018&&!!j.mappedWalk.contact.interaction?.([u.x,u.y,u.z])?.label?.includes('Inclined lift to')}""",arg=end_y,timeout=68000)
+                return Math.abs(u.y-y)<.018&&!!j.mappedWalk.contact.interaction?.([u.x,u.y,u.z])?.label==='Ride lift'}""",arg=end_y,timeout=68000)
             shots(name+'-open')
             return mid_receipt
         middle=ride('down',4.69,-25)

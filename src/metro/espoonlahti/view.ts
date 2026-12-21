@@ -1,19 +1,29 @@
 import {Group,ShapeUtils,Vector2} from 'three'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {signPanels} from '../stations/finishes.js'
+import {floorGuide} from '../stations/floor-guide.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {hallStrip,liftPair} from '../stations/wayfinding.js'
-import {piers,plaza,centre,depth,foot,hall,head,platform,rise,roof,run,square,transfer,type EndPlan,type Letter} from './plan.js'
+import {mallFinishes,shopBays} from './finish.js'
+import {piers,plaza,centre,depth,foot,hall,head,pavilion,platform,rise,roof,run,square,type EndPlan,type Letter} from './plan.js'
 
+const corten=0x6f4630,rust=0x603a28,mirror=0x243239
 const blue=0x2356a0,steel=0xa7adb3,light=0xfffdf1,white=0xe6e4de,dark=0x272d35
 
 export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
-  const {floors,lift,low,high,bank,lane,slope,junction}=layout
+  const {floors,lift,low,high,bank,lane,slope,junction,passage,change}=layout
   const group=new Group(),s=west?1:-1
   const local=([u,y,w]:Point):Point=>[u,y,w*s]
-  const solid=new Batch(local),glass=new Batch(local)
-  const signs=signPanels<'lift'|'bank'|'change'|Letter>((c,kind,h)=>{
-    if(kind==='change'){
+  const solid=new Batch(local),glass=new Batch(local),mall=mallFinishes(local)
+  const signs=signPanels<'mall'|'lift'|'bank'|'change'|Letter>((c,kind,h)=>{
+    if(kind==='mall'){
+      c.fillStyle='#243239'
+      c.fillRect(0,0,1024,h)
+      c.fillStyle='white'
+      c.textAlign='center'
+      c.font='900 '+h*.8+'px sans-serif'
+      c.fillText('LIPPULAIVA',512,h*.79,1000)
+    }else if(kind==='change'){
       c.fillStyle='#192e4a'
       c.fillRect(0,0,1024,h)
       c.fillStyle='white'
@@ -30,7 +40,7 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
     }
     const panel=(d:number,a:number,b:number,h:number,k:number,color:number)=>
       solid.quad(p(d,a,h),p(d,b,h),p(d,b,k),p(d,a,k),color)
-    const trim=door===high?0x904933:dark
+    const trim=door.label==='A'?corten:dark
     const sill=door===low?slope(door.w-3.5)-door.y:0
     panel(-3.5,-2.5,2.5,sill+2.6,sill+roof,dark)
     panel(0,-2.5,2.5,2.6,roof,trim)
@@ -103,11 +113,68 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
       }
       solid.quad(p(0,-5,4.2),p(0,5,4.2),p(1,5,4.2),p(1,-5,4.2),trim)
       panel(1,-5,5,3.95,4.25,trim)
-    }else if(!door.open){
+    }else if(door.label==='C'&&door.open){
+      const {outline,foot,glass:eave,top,brow}=pavilion
+      for(let i=0;i+1<outline.length;i++){
+        const [a,b]=outline[i],[x,z]=outline[i+1],length=Math.hypot(x-a,z-b),n=Math.ceil(length/1.2)
+        // The street side turns the corner in glass. The stair side and back are weathering steel.
+        for(let j=0;j<n;j++){
+          const q=(k:number,h:number)=>p(a+(x-a)*k/n,b+(z-b)*k/n,h)
+          const glazed=i===4&&j>=n-7
+          solid.quad(q(j,foot),q(j+1,foot),q(j+1,top),q(j,top),glazed?mirror:j%3===1?rust:corten)
+          const [u,y,w]=q(j,foot)
+          if(glazed)solid.box(u,y,w,.12,eave-foot,.12,dark)
+          else solid.box(u,y,w,.07,top-foot,.07,rust)
+        }
+      }
+      const front=(a:number,b:number,h:number,k:number)=>solid.quad(p(0,a,h),p(0,b,h),p(0,b,k),p(0,a,k),mirror)
+      front(-6.05,-2.5,foot,eave)
+      front(2.5,5.06,foot,eave)
+      front(-2.5,2.5,roof,eave)
+      const bar=(a:number,b:number,h:number,k:number)=>{
+        for(const d of [.01,.09])solid.quad(p(d,a,h),p(d,b,h),p(d,b,k),p(d,a,k),dark)
+        solid.quad(p(.01,a,h),p(.09,a,h),p(.09,a,k),p(.01,a,k),dark)
+        solid.quad(p(.01,b,h),p(.09,b,h),p(.09,b,k),p(.01,b,k),dark)
+        solid.quad(p(.01,a,h),p(.09,a,h),p(.09,b,h),p(.01,b,h),dark)
+        solid.quad(p(.01,a,k),p(.09,a,k),p(.09,b,k),p(.01,b,k),dark)
+      }
+      for(const v of [-5.95,-4.25,-2.55,2.55,4.96])bar(v-.05,v+.05,0,eave)
+      for(const [a,b] of [[-6,-2.6],[2.6,5]])for(const h of [0,2.6,3.75])bar(a,b,h,h+.09)
+      signs.face(p(.06,1.9*s,4.42),p(.06,-1.9*s,4.42),.66,'mall')
+      // Roof and one fin project beyond the glass as a frame.
+      const l=-6.3,r=5.3,back=outline[3][0]-.2
+      const slab=(d:number,e:number,a:number,b:number,h:number,k:number,under=corten)=>{
+        const c=[p(d,a,h),p(d,b,h),p(e,b,h),p(e,a,h)],t=[p(d,a,k),p(d,b,k),p(e,b,k),p(e,a,k)]
+        solid.quad(c[0],c[1],c[2],c[3],under)
+        solid.quad(t[0],t[1],t[2],t[3],0x5e5148)
+        for(let i=0;i<4;i++){const j=(i+1)%4;solid.quad(c[i],c[j],t[j],t[i],corten)}
+      }
+      slab(-14.8,brow,l,r,eave,top+.05,0x3b3432)
+      slab(back,-14.8,-8.1,r,top-.2,top+.05)
+      slab(.02,brow,l,-6.08,foot,eave)
+      for(let v=l+.4;v<r;v+=.55)solid.quad(p(.1,v,eave-.01),p(.1,v+.05,eave-.01),p(brow-.05,v+.05,eave-.01),p(brow-.05,v,eave-.01),0x191615)
+    }
+    if(!door.open){
       panel(0,-1.5,1.5,0,2.6,0x637b86)
       panel(-.02,-.04,.04,0,2.6,dark)
       panel(-.03,-1.5,1.5,1.05,1.12,white)
-    }else solid.quad(p(0,-1.5,0),p(0,1.5,0),p(3,1.5,0),p(3,-1.5,0),white)
+    }
+    if(door.open&&door.label!=='A'){
+      // The step stands in a cut through the packed ground, so close its sides.
+      const step:Point[]=[p(0,-1.5,0),p(3,-1.5,0),p(3,1.5,0),p(0,1.5,0)]
+      solid.quad(step[0],step[1],step[2],step[3],0x9f9b93)
+      for(let i=0;i<3;i++){
+        const [a,b]=[step[i],step[i+1]]
+        solid.quad(a,b,[b[0],b[1]-.95,b[2]],[a[0],a[1]-.95,a[2]],0x77736c)
+      }
+      // Low kerbs hold back the lawn where it stands above the step.
+      for(const side of [-1,1]){
+        const l=side*1.49,r=side*1.62
+        for(const v of [l,r])solid.quad(p(0,v,-.95),p(3,v,-.95),p(3,v,.27),p(0,v,.27),0x8a867e)
+        solid.quad(p(0,l,.27),p(3,l,.27),p(3,r,.27),p(0,r,.27),0xa5a199)
+        solid.quad(p(3,l,-.95),p(3,r,-.95),p(3,r,.27),p(3,l,.27),0x8a867e)
+      }
+    }
     signs.face(p(-.05,-2*s,2.78),p(-.05,2*s,2.78),.72,door.label)
     signs.face(p(.05,2*s,2.78),p(.05,-2*s,2.78),.72,door.label)
     for(const d of [-1,-2,-3]){
@@ -120,16 +187,15 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
     const height=(w:number)=>f.height?.(w)??y
     const at=(i:number,h=0):Point=>[plan[i][0],height(plan[i][1])+h,plan[i][1]]
     for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
-      solid.quad(at(a),at(b),at(c),at(c),0xd6d4ce)
-      solid.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),steel)
+      mall.floor.quad(at(a),at(b),at(c),at(c),y===platform?0xe2e0da:0xc6c4bf)
+      mall.ceiling.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),white)
     }
     if(y===hall){
-      const [u,w]=plan[5],[v,z]=plan[6]
-      const end=west?56.75:54
+      const [[u,w],[v,z]]=passage,end=junction+7
       const bays=Math.ceil((end-(u+v)/2)/3)
       for(let j=0;j<bays;j++){
         const t=(j+.5)/bays
-        solid.box((u+v)/2*(1-t)+end*t,y+roof-.09,(w+z)/2*(1-t)-10.5*t,.12,.06,3.8,light)
+        solid.box((u+v)/2*(1-t)+end*t,y+roof-.09,(w+z)/2*(1-t)+10.5*t,.12,.06,3.8,light)
       }
     }
     const winding=Math.sign(ShapeUtils.area(plan.map(p=>new Vector2(...p))))
@@ -154,7 +220,8 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
         const w=z+(v-z)*k/n
         return [x+(u-x)*k/n,height(w)+h,w]
       }
-      const shops=y!==platform&&length>7
+      // The hall side of the bank shares a plane with its enclosure.
+      const shops=y!==platform&&length>7&&!(y===hall&&i===0)&&y!==square
       for(let j=0;j<n;j++){
         function strip(h:number,k:number,color:number){
           solid.quad(point(j,h),point(j+1,h),point(j+1,k),point(j,k),color,[.71,.71,1,1])
@@ -171,10 +238,12 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
             solid.quad(point(k,.19),back(k,.19),back(k,2.83),point(k,2.83),dark)
           }
           for(const h of [.19,2.83])solid.quad(point(j,h),point(j+1,h),back(j+1,h),back(j,h),h>1?light:steel)
-          solid.quad(back(j,.19),back(j+1,.19),back(j+1,2.83),back(j,2.83),j%5===1?0xe2be87:0x53626b)
+          const bay=(j+i*3)%shopBays
+          mall.shops.quad(back(j,.19),back(j+1,.19),back(j+1,2.83),back(j,2.83),0xffffff,[1,1,1,1],
+            (bay+1)/shopBays,1,0,bay/shopBays)
           strip(1.12,1.17,steel)
           strip(2.83,2.92,dark)
-          strip(2.92,3.54,Math.floor(j/5)%2?0x413731:dark)
+          strip(2.92,3.54,Math.floor((j+i*3)/3)%2?0x413731:dark)
           strip(3.54,roof,white)
         }else strip(0,roof,j%2?white:0xe1dfd9)
         const [a,h,b]=point(j,0)
@@ -189,25 +258,20 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
       solid.box(u,y+roof-.09,3,.12,.06,4.2,light)
       solid.box(u,y+.002,3,.016,.002,4.35,0xa9a8a4)
     }
-    solid.box((a+b)/2,y+.006,3,b-a,.003,.29,blue)
+    if(y===platform)solid.box((a+b)/2,y+.006,3,b-a,.003,.28,blue)
   }
-  function stripe(path:Point[],height=.014){
-    const edge=(j:number,side:number):Point=>{
-      const [x,y,z]=path[j],[a,,b]=path[Math.max(0,j-1)],[c,,d]=path[Math.min(path.length-1,j+1)]
-      const k=side*.14/Math.hypot(c-a,d-b)
-      return [x+(d-b)*k,y+height,z+(a-c)*k]
-    }
-    for(let i=1;i<path.length;i++)solid.quad(edge(i-1,-1),edge(i-1,1),edge(i,1),edge(i,-1),blue)
-  }
-  stripe([[56,hall,3],[56,hall,7],[junction,hall,36],[low.u,low.y,low.w]])
+  const stripe=(path:Point[],lift=.014)=>floorGuide(solid,path,[[-.14,.14,blue]],lift)
+  const fork=56-(56-junction)*3.5/29
+  stripe([[lift+depth,hall,3],[56,hall,3],[56,hall,7],[junction,hall,36],[low.u,low.y,low.w]])
+  stripe([[fork,hall,10.5],[junction,hall,10.5],[(passage[0][0]+passage[1][0])/2,hall,10.5]],.018)
   if(west)stripe([[68,square,-29.95],[68,square,-33],[75,square,-43],[79,square,-44],[high.u,square,high.w]])
   else{
     stripe([[56,hall,7],[66,hall,10],[82.85,hall,10]],.018)
     stripe([[85.15,high.y,10],[89,high.y,10],[95,high.y,6],[high.u,high.y,high.w]])
   }
   if(west){
-    stripe([[56.5,hall,3],[56.5,hall,-4.8],[68,hall,-25],[68,hall,-27.65]])
-    for(const side of [-1,1])solid.box(transfer.u+side*1.095,hall,transfer.w,.11,square-hall+2.6,depth*2,steel)
+    stripe([[56,hall,3],[56,hall,centre],[56,hall,-4.8],[68,hall,-25],[68,hall,-27.65]])
+    for(const side of [-1,1])solid.box(change[0]+side*1.095,hall,change[1],.11,square-hall+2.6,depth*2,steel)
     for(let i=0;i<12;i++){
       const u=56.5+i*1.055,w=-5-i*1.95
       solid.box(u,hall+roof-.09,w,3.8,.06,.12,light)
@@ -216,7 +280,10 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
   for(const [u,y,side] of [[foot,platform,-1],[head,hall,1]]){
     solid.box(u,y+2.84,centre,.14,roof-2.84,5.6,dark)
     signs.face([u+side*.08,y+2.93,centre+side*s*2.7],[u+side*.08,y+2.93,centre-side*s*2.7],.78,'bank')
-    solid.box(u+side*1.6,y+.003,centre,3.2,.004,.32,blue)
+    // A wide pad warns before the flights. Its lead joins the guide across the hall.
+    const reach=y===hall?56.14-head:foot
+    solid.box(u+side*reach/2,y+.003,centre,reach,.004,.28,blue)
+    solid.box(u+side*1.5,y+.003,centre,.9,.004,5.3,blue)
     for(const w of [-2.7,2.7])solid.box(u+side*1.6,y+roof-.09,centre+w,3.2,.06,.09,light)
   }
   const short=createEscalator({run:bank.run,rise:high.y-hall,width:bank.lanes*1.8,lanes:bank.lanes,quality})
@@ -230,10 +297,11 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
       const d=step*bank.run/32,[u,w]=lane(d-bank.run,v)
       return [u,hall+escalatorHeight(d,bank.run,high.y-hall)+h,w]
     }
-    for(const v of [-half,half])solid.quad(at(i,v,-.24),at(i+1,v,-.24),at(i+1,v,roof),at(i,v,roof),steel)
-    for(const h of [-.24,roof])solid.quad(at(i,-half,h),at(i,half,h),at(i+1,half,h),at(i+1,-half,h),h<0?dark:white)
+    for(const v of [-half,half])solid.quad(at(i,v,-.24),at(i+1,v,-.24),at(i+1,v,roof),at(i,v,roof),i%4?white:0xc9c7c0)
+    solid.quad(at(i,-half,-.24),at(i,half,-.24),at(i+1,half,-.24),at(i+1,-half,-.24),dark)
+    mall.ceiling.quad(at(i,-half,roof),at(i,half,roof),at(i+1,half,roof),at(i+1,-half,roof),white)
   }
-  if(!west)for(const side of [-1,1])solid.box(84,hall,10+side*1.095,depth*2,high.y-hall+2.6,.11,steel)
+  if(!west)for(const side of [-1,1])solid.box(change[0],hall,change[1]+side*1.095,depth*2,high.y-hall+2.6,.11,steel)
   // The three-lane escalator origin is midway between the first two lanes.
   const stairs=createEscalator({run,rise,width:5.4,lanes:3,skirt:'metal',quality})
   stairs.group.position.set(foot,platform,s*centre-.9)
@@ -245,7 +313,7 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
       return [foot+d,platform+escalatorHeight(d,run,rise)+h,centre+w]
     }
     for(const side of [-1,1]){
-      const v=side*2.8
+      const v=side*2.77
       solid.quad(p(i,v,-.24),p(i+1,v,-.24),p(i+1,v,roof),p(i,v,roof),white,[.6,.6,1,1])
       solid.quad(p(i,v,roof-.09),p(i+1,v,roof-.09),p(i+1,v*.95,roof-.09),p(i,v*.95,roof-.09),light)
     }
@@ -256,6 +324,6 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
         i%2?[.85,.85,1,1]:[1,1,.85,.85])
     }
   }
-  const release=[solid.finish(group),glass.finish(group,.26),signs.finish(group,local),stairs.dispose,short.dispose]
+  const release=[mall.ceiling.finish(group),mall.floor.finish(group),mall.shops.finish(group),mall.dispose,solid.finish(group),glass.finish(group,.26),signs.finish(group,local),stairs.dispose,short.dispose]
   return {group,update(t:number){stairs.update(t);short.update(t)},dispose(){group.removeFromParent();for(const free of release)free()}}
 }

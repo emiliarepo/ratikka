@@ -11,7 +11,7 @@ import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {MetroJourney} from '../web/metro/journey.js'
 import {metroService} from '../web/metro/service.js'
 import {fitKivenlahtiStreet,kivenlahtiAccess,kivenlahtiRoom,kivenlahtiStreet} from '../web/metro/kivenlahti/access.js'
-import {back,banks,cars,front,hall,middle,platform} from '../web/metro/kivenlahti/plan.js'
+import {back,banks,cars,front,hall,middle,platform,readers,readerV} from '../web/metro/kivenlahti/plan.js'
 import {createBores} from '../web/metro/bore/index.js'
 import {espoonlahtiRoom} from '../web/metro/espoonlahti/access.js'
 import {m300DoorFrame} from '../web/metro/m300/geometry.js'
@@ -188,6 +188,9 @@ for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz
     assert.equal(stationStep(contact,{...p,x,y,z},a,b),undefined)
   }
   assert.equal(contact.floor(world(27,middle,0),...xz(27,0)),middle)
+  // Readers and barriers stop a body, and the gates between them stay open.
+  for(const u of [...readers,25,38.6])assert.equal(contact.floor(world(u,hall,readerV+.6),...xz(u,readerV)),undefined)
+  for(const u of [27,34.4,36.5])assert.equal(contact.floor(world(u,hall,readerV+.6),...xz(u,readerV)),hall)
   function xz(u:number,v:number):[number,number]{
     const [x,,z]=world(u,0,v)
     return [x,z]
@@ -316,7 +319,7 @@ test('Kivenlahti rejects missing, stale, steep and obstructed approaches',async(
     assert.match(fit.reason,reason)
     const p=reference.streetPoint(-.45),[x,,z]=reference.streetPoint(-.15)
     assert.equal(fit.room.walk.contact.floor(p,x,z),undefined)
-    assert.match(fit.room.walk.contact.interaction!(p)?.hint??'',/Street closed/)
+    assert.equal(fit.room.walk.contact.interaction!(p),undefined)
     assert.equal(fit.room.crossing(),undefined)
     fit.room.dispose()
   }

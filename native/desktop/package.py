@@ -1,28 +1,32 @@
-"""Build unsigned offline RATIKKA zip files from a committed game and a local city."""
+"""Build unsigned offline RATIKKA downloads from the packaged site and its pinned city."""
 import argparse
 import base64
-import gzip
 import hashlib
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
-import runpy
+import shutil
 import subprocess
 import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-OUT = ROOT / '.local/desktop'
-VERSION = '45.7.0'
+CACHE = ROOT / '.local/desktop'
+ELECTRON = '45.7.0'
 SHA = {
     'darwin-arm64': '6ccded869a1211225ae94258a0988429fe02aedbdafd979e09fb91c9445a01b3',
     'linux-x64': '12d485d751fd7b301898d7186704f8826e639d9d246be12edc7f3bb0090e768d',
     'win32-x64': '911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82',
 }
-SITE = runpy.run_path(str(ROOT / 'scripts/package_site.py'))
-EXTRAS = {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc', 'signals.rc', 'metro.rc'}
+LABEL = {'darwin-arm64': 'macos-arm64', 'linux-x64': 'linux-x64', 'win32-x64': 'windows-x64'}
+NOTICES = ('data.html', 'identity/fonts/finlandica-LICENSE.txt',
+           'identity/fonts/manrope-LICENSE.txt', 'vendor/LICENSE')
+COMPRESSED = {'.rc', '.mp3', '.webp', '.png', '.ogg', '.opus'}
+# GitHub refuses larger release assets.
+LIMIT = 2_000_000_000
 
 
 def check(condition, name):
@@ -30,23 +34,24 @@ def check(condition, name):
         raise ValueError(f'Unexpected file or content: {name}')
 
 
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
+def digest(path):
+    with open(path, 'rb') as file:
+        return hashlib.file_digest(file, 'sha256').hexdigest()
 
 
 def runtime(target):
-    name = f'electron-v{VERSION}-{target}.zip'
-    path = OUT / name
-    check(not path.is_symlink(), name)
+    name = f'electron-v{ELECTRON}-{target}.zip'
+    path = CACHE / name
+    CACHE.mkdir(parents=True, exist_ok=True)
     if not path.exists():
-        url = f'https://github.com/electron/electron/releases/download/v{VERSION}/{name}'
-        with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+        url = f'https://github.com/electron/electron/releases/download/v{ELECTRON}/{name}'
+        with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
             download = Path(tmp) / name
             subprocess.run(['curl', '-fLSs', '--proto', '=https', '--retry', '2',
                             '-o', str(download), url], check=True)
-            check(digest(download.read_bytes()) == SHA[target], name)
+            check(digest(download) == SHA[target], name)
             download.rename(path)
-    check(digest(path.read_bytes()) == SHA[target], path)
+    check(digest(path) == SHA[target], path)
     return path
 
 
@@ -55,183 +60,141 @@ def policy(html):
         return "'sha256-" + base64.b64encode(hashlib.sha256(body).digest()).decode() + "'"
     imports = re.search(rb'<script type="importmap">(.*?)</script>', html, re.S)[1]
     return ("default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
-            "connect-src 'self' blob:; img-src 'self' blob: data:; font-src 'self'; "
+            "connect-src 'self' blob:; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob:; "
             "style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; script-src 'self' " +
             hashed(imports) + "; script-src-attr 'unsafe-hashes' " + hashed(b'location.reload()'))
 
 
-DESKTOP_NAMES = ('main', 'shell', 'smoke')
-DESKTOP_SOURCES = tuple(name + '.cts' for name in DESKTOP_NAMES) + ('electron.d.ts',)
-
-
-def desktop_modules(commit):
-    # Read the launchers from the same selected revision as the browser payload.
-    git = SITE['git']
-    directory = 'tooling/native/desktop/'
-    sources = set(git('ls-tree', '-r', '--name-only', commit, directory).decode().splitlines())
-    if not sources:
-        return {name + '.cjs': git('show', commit + ':native/desktop/' + name + '.cjs')
-                for name in DESKTOP_NAMES}
-    check(sources == {directory + name for name in DESKTOP_SOURCES}, 'desktop launcher sources')
-    check(not git('ls-tree', '--name-only', commit,
-                  *(f'native/desktop/{name}.cjs' for name in DESKTOP_NAMES)),
-          'duplicate desktop launcher sources')
-    version = json.loads(git('show', commit + ':package.json'))['devDependencies']['typescript']
-    modules = ROOT / 'node_modules'
-    tool = modules / 'typescript'
-    check(json.loads((tool / 'package.json').read_bytes())['version'] == version, 'TypeScript version')
-    with tempfile.TemporaryDirectory() as working:
-        base = Path(working)
-        for name in DESKTOP_SOURCES:
-            (base / name).write_bytes(git('show', commit + ':' + directory + name))
-        subprocess.run(['node', str(tool / 'bin' / 'tsc'), '--strict', '--noEmitOnError',
-                        '--target', 'ES2023', '--module', 'NodeNext', '--lib', 'ES2023,DOM',
-                        '--typeRoots', str(modules / '@types'), '--types', 'node', *DESKTOP_SOURCES],
-                       cwd=base, check=True)
-        return {name + '.cjs': (base / (name + '.cjs')).read_bytes() for name in DESKTOP_NAMES}
-
-
-def assemble(revision):
-    git = SITE['git']
-    commit = git('rev-parse', '--verify', '--end-of-options', revision+'^{commit}').decode().strip()
-    assets = {}
-
-    def put(name, data):
-        check(re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*', name)
-              and name not in assets and 0 < len(data) <= 20_000_000
-              and b'/Users/' not in data[:5120], name)
-        if name.endswith('.rc'):
-            check(isinstance(json.loads(gzip.decompress(data)), (dict, list)), name)
-        assets[name] = data
-
-    def local(name):
-        path = ROOT / 'web' / name
-        check(path.resolve(strict=True) == path, name)
-        put(name, path.read_bytes())
-
-    for row in git('ls-tree', '-rz', commit, 'web/').decode().split('\0'):
-        if not row:
-            continue
-        info, path = row.split('\t', 1)
-        if path.endswith('/test.js'):
-            continue
-        check(info.startswith('100644 blob ') and not path.startswith(('web/vendor/', 'web/city/'))
-              and (Path(path).suffix in {'.js', '.html', '.css', '.txt', '.ttf', '.svg'}
-                   or path == 'web/identity/ratikka-helsinki.png'), path)
-        data = git('cat-file', 'blob', info.split()[2])
-        if path == 'web/view/stage.js':
-            data = SITE['public_stage'](data)
-        put(path[4:], data)
-    for name,data in SITE['compiled_modules'](commit):
-        if name.endswith('/test.js'):
-            continue
-        if name == 'view/stage.js':
-            data = SITE['public_stage'](data)
-        put(name, data)
-    for name,data in SITE['soundtrack'](commit):
-        put(name,data)
-    for name,data in SITE['speech'](commit):
-        put(name,data)
-    for name in SITE['VENDOR']:
-        local('vendor/' + name)
-    local('city/city.json')
-    meta = json.loads(assets.pop('city/city.json'))
-    extras = meta.get('extras', [])
-    check(meta['version'] == 1 and not meta['partial'] and meta['cells']
-          and isinstance(extras, list) and set(extras) <= EXTRAS, 'city.json')
-    extras = meta['extras'] = SITE['city_extras'](extras, 'metro/client.js' in assets)
-    meta.pop('models', None)
-    meta['attribution'] = ('© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · '
-                           '© HSL 2026-12-12 · City of Helsinki · HSY and contributing municipalities · National Land Survey of Finland · '
-                           'CC BY 4.0 · ../data.html')
-    put('city/city.json', json.dumps(meta, ensure_ascii=False, separators=(',', ':')).encode())
-    for name in (*SITE['BUNDLES'], *extras):
-        if name != 'city.json':
-            local('city/' + name)
-    for key in meta['cells']:
-        check(re.fullmatch(r'-?[0-9]+_-?[0-9]+', key), key)
-        local(f'city/tiles/{key}.rc')
-    for name in ('data.html', 'identity/fonts/finlandica-LICENSE.txt',
-                 'identity/fonts/manrope-LICENSE.txt', 'vendor/LICENSE'):
-        check(name in assets, name)
-    manifest = dict(commit=commit, policy=policy(assets['index.html']),
-                    files={k:digest(v) for k,v in assets.items()})
-    app = {'web/'+k:v for k,v in assets.items()}
-    launchers = desktop_modules(commit)
+def stage(site, city, version, app):
+    """Lay out the app directory every platform shares. The shell serves only files listed here."""
+    html = (site / 'index.html').read_bytes()
+    commit, revision = (re.search(rb'<meta name="' + name + rb'" content="([a-f0-9]+)">', html)[1].decode()
+                        for name in (b'ratikka-app', b'ratikka-city'))
+    release = (city / 'release.json').read_bytes()
+    check(hashlib.sha256(release).hexdigest() == revision, 'city/release.json')
+    sources = {path.relative_to(site).as_posix(): path for path in site.rglob('*')
+               if path.is_file() and path.name != '_headers'}
+    for name in NOTICES:
+        check(name in sources, name)
+    hashes = {name: digest(path) for name, path in sources.items()}
+    folder = f'city/r/{revision}/'
+    listed = json.loads(release)['files']
+    for name, expected in {**listed, 'release.json': revision}.items():
+        path = city / name
+        check(path.is_file() and not path.is_symlink() and digest(path) == expected, name)
+        sources[folder + name] = path
+        hashes[folder + name] = expected
+    for name, path in sources.items():
+        output = app / 'web' / name
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, output)
     for name in ('main.cjs', 'shell.cjs'):
-        app[name] = launchers[name]
-    app['assets.json'] = json.dumps(manifest, indent=2).encode()
-    app['package.json'] = json.dumps(dict(name='ratikka', productName='RATIKKA',
-                                          version='0.0.0', main='main.cjs')).encode()
-    print(commit, len(assets), 'assets', len(meta['cells']), 'tiles', extras, flush=True)
-    return app
+        shutil.copyfile(HERE / name, app / name)
+    (app / 'assets.json').write_text(json.dumps(
+        dict(commit=commit, policy=policy(html), files=hashes), indent=1))
+    (app / 'package.json').write_text(json.dumps(
+        dict(name='ratikka', productName='RATIKKA', version=version, main='main.cjs')))
+    print(f'{commit}: {len(hashes)} files, {len(listed)} from city {revision}', flush=True)
 
 
-def package(target, app):
+def portable(target, app, output):
+    """Windows and Linux: Electron's own archive with the game added, in one folder."""
     windows = target == 'win32-x64'
     exe = 'RATIKKA.exe' if windows else 'ratikka'
-    output = OUT / f'RATIKKA-{target}.zip'
-    check(not output.is_symlink(), output)
-    hashes = {}
-    with zipfile.ZipFile(runtime(target)) as src, zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED,
-                                                                compresslevel=1) as dest:
+    with zipfile.ZipFile(runtime(target)) as src, zipfile.ZipFile(
+            output, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as dest:
         for info in src.infolist():
             if info.filename == 'resources/default_app.asar':
                 continue
             data = src.read(info)
             if info.filename in ('electron', 'electron.exe'):
                 info.filename = exe
-            hashes[info.filename] = digest(data)
-            dest.writestr(info, data, compresslevel=1)
-        for key, data in app.items():
-            name = 'resources/app/' + key
-            hashes[name] = digest(data)
-            dest.writestr(name, data)
-    with zipfile.ZipFile(output) as archive:
-        check(len(archive.namelist()) == len(hashes) and set(archive.namelist()) == hashes.keys(), output)
-        for name, expected in hashes.items():
-            check(digest(archive.read(name)) == expected, name)
-        check(archive.read('version').decode().strip() == VERSION and archive.read('LICENSE')
-              and archive.read('LICENSES.chromium.html'), target)
-        binary = archive.read(exe)
-        if windows:
-            offset = int.from_bytes(binary[60:64], 'little')
-            check(binary[:2] == b'MZ' and binary[offset:offset+6] == b'PE\0\0\x64\x86', exe)
-        else:
-            check(binary[:6] == b'\x7fELF\x02\x01' and binary[18:20] == b'\x3e\0', exe)
-            for name in (exe, 'chrome-sandbox', 'chrome_crashpad_handler'):
-                check(archive.getinfo(name).external_attr >> 16 & 0o111, name)
-    print(output, len(hashes), 'entries', digest(output.read_bytes()), flush=True)
+                offset = int.from_bytes(data[60:64], 'little')
+                check(data[offset:offset+6] == b'PE\0\0\x64\x86' if windows else
+                      data[:6] == b'\x7fELF\x02\x01' and data[18:20] == b'\x3e\0', exe)
+                check(windows or info.external_attr >> 16 & 0o111, exe)
+            info.filename = 'RATIKKA/' + info.filename
+            dest.writestr(info, data, zipfile.ZIP_DEFLATED, compresslevel=6)
+        for path in sorted(app.rglob('*')):
+            if path.is_file():
+                dest.write(path, 'RATIKKA/resources/app/' + path.relative_to(app).as_posix(),
+                           zipfile.ZIP_STORED if path.suffix in COMPRESSED else None)
+        check('RATIKKA/' + exe in dest.namelist(), exe)
 
 
-def smoke(app):
-    archive = runtime('darwin-arm64')
-    with tempfile.TemporaryDirectory(dir=OUT) as tmp:
-        base = Path(tmp)
-        subprocess.run(['ditto', '-x', '-k', archive, base], check=True)
-        for name, data in app.items():
-            path = base / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
-        test_runner = base / 'smoke.cjs'
-        commit = json.loads(app['assets.json'])['commit']
-        test_runner.write_bytes(desktop_modules(commit)['smoke.cjs'])
-        subprocess.run([base / 'Electron.app/Contents/MacOS/Electron',
-                        '--user-data-dir='+str(base/'profile'), test_runner, base],
-                       check=True, timeout=120, cwd=OUT,
-                       env={k:v for k,v in os.environ.items() if k not in ('ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS')})
+def icon(work):
+    images = work / 'Tram.iconset'
+    images.mkdir()
+    subprocess.run(['xcrun', 'swift', HERE / 'Icon.swift', images], check=True)
+    subprocess.run(['iconutil', '-c', 'icns', images, '-o', work / 'Tram.icns'], check=True)
+    return work / 'Tram.icns'
+
+
+def macos(app, version, output, work):
+    """Rename and re-sign Electron's bundle. Ad hoc signing lets Apple silicon run it."""
+    subprocess.run(['ditto', '-x', '-k', runtime('darwin-arm64'), work / 'electron'], check=True)
+    bundle = work / 'RATIKKA.app'
+    (work / 'electron/Electron.app').rename(bundle)
+    contents = bundle / 'Contents'
+    resources = contents / 'Resources'
+    (resources / 'default_app.asar').unlink()
+    shutil.copyfile(icon(work), resources / 'Tram.icns')
+    shutil.copytree(app, resources / 'app')
+    # Electron and Chromium notices sit beside the app in the original archive.
+    for name in ('LICENSE', 'LICENSES.chromium.html'):
+        shutil.copyfile(work / 'electron' / name, resources / name)
+    # Helper bundles keep their Electron names. The runtime looks for those first.
+    (contents / 'MacOS/Electron').rename(contents / 'MacOS/RATIKKA')
+    info = plistlib.loads((contents / 'Info.plist').read_bytes())
+    info.pop('ElectronAsarIntegrity', None)
+    info.update(CFBundleExecutable='RATIKKA', CFBundleName='RATIKKA', CFBundleDisplayName='RATIKKA',
+                CFBundleIdentifier='fi.ratikka.game', CFBundleIconFile='Tram.icns',
+                CFBundleShortVersionString=version, CFBundleVersion=version,
+                LSApplicationCategoryType='public.app-category.simulation-games')
+    (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
+    subprocess.run(['codesign', '--force', '--deep', '--sign', '-', bundle], check=True)
+    subprocess.run(['codesign', '--verify', '--deep', '--strict', bundle], check=True)
+    subprocess.run(['ditto', '-c', '-k', '--keepParent', bundle, output], check=True)
+
+
+def smoke(app, work):
+    """Drive the same app files in a stock Electron with no visible window (Apple silicon)."""
+    subprocess.run(['ditto', '-x', '-k', runtime('darwin-arm64'), work / 'smoke'], check=True)
+    shutil.copyfile(HERE / 'smoke.cjs', work / 'smoke.cjs')
+    subprocess.run([work / 'smoke/Electron.app/Contents/MacOS/Electron',
+                    f'--user-data-dir={work / "profile"}', work / 'smoke.cjs', app],
+                   check=True, timeout=600, cwd=CACHE,
+                   env={k: v for k, v in os.environ.items()
+                        if k not in ('ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS')})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--site', type=Path, required=True, help='dist from package_site.py --no-city')
+    parser.add_argument('--city', type=Path, required=True, help='Folder from fetch_city.py')
+    parser.add_argument('--out', type=Path, default=CACHE / 'out')
+    parser.add_argument('--target', action='append', choices=SHA, help='Default: all three')
+    parser.add_argument('--smoke', action='store_true', help='Play the staged app before packaging')
+    args = parser.parse_args()
+    version = json.loads((ROOT / 'package.json').read_bytes())['version']
+    CACHE.mkdir(parents=True, exist_ok=True)
+    args.out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
+        work = Path(tmp)
+        app = work / 'app'
+        stage(args.site.resolve(), args.city.resolve(), version, app)
+        if args.smoke:
+            smoke(app, work)
+        for target in args.target or SHA:
+            output = args.out / f'RATIKKA-{version}-{LABEL[target]}.zip'
+            output.unlink(missing_ok=True)
+            if target == 'darwin-arm64':
+                macos(app, version, output, work)
+            else:
+                portable(target, app, output)
+            check(output.stat().st_size < LIMIT, output)
+            print(output.name, f'{output.stat().st_size:,} bytes', digest(output), flush=True)
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--revision', default='HEAD')
-    parser.add_argument('--smoke', action='store_true', help='Only run the macOS ARM64 hidden test')
-    args = parser.parse_args()
-    OUT.mkdir(parents=True, exist_ok=True)
-    check(OUT.resolve() == OUT, OUT)
-    payload = assemble(args.revision)
-    if args.smoke:
-        smoke(payload)
-    else:
-        for platform in ('linux-x64', 'win32-x64'):
-            package(platform, payload)
+    main()

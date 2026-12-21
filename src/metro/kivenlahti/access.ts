@@ -10,7 +10,7 @@ import type {MappedStationWalk} from '../journey.js'
 import type {Point,Station} from '../stations/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {apronEnd,apronHeight,apronWidth,canopyDepth,facade,doorway,entrance,grade,halfWidth,normalU,normalV,vestibule,
-  back,banks,cars,columns,depth,floors,front,hall,lanes,liftU,middle,opening,pitch,platform,readers} from './plan.js'
+  back,banks,barriers,cars,columns,columnV,depth,floors,front,hall,lanes,liftU,middle,opening,pitch,platform,readers,readerV} from './plan.js'
 import {kivenlahtiView} from './view.js'
 
 const streetTile='-90_8',shell='bw925828083',canopy='bw1125017139'
@@ -92,7 +92,7 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
   const lifts=cars.map(v=>{
     const [x,,z]=world(liftU,0,v)
     const car=orientedLift({cx:0,cz:0,width:1.23,depth,door:.8,upperSide:1,levels:[hall,platform],
-      travel:20,atBottom:true,glazed:true,name:'Kivenlahti · Hissi',cab:'Hissikori',hint:'Kivenlahti · A',
+      travel:20,atBottom:true,glazed:true,name:'Kivenlahti · Hissi',cab:'Hissikori',
       destinations:['1 · Kivenlahdentori','M · Metro']},[x,z],[dx,dz])
     group.attach(car.group)
     return car
@@ -118,8 +118,9 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
     const [u,v]=plan(x,z)
     return pavement(u,v,y)!==undefined||u>-.55&&u<44&&v> -8&&v<44
   }
-  const obstacles=[...readers,...columns]
-  const contact=hallContact(lifts,contains,'Kivenlahti · A · Kivenlahdentori',
+  const obstacles=[...columns.map(u=>[u,columnV]),...readers.map(u=>[u,readerV]),
+    ...barriers.flatMap(([a,b])=>[[a,readerV],[(a+b)/2,readerV],[b,readerV]])]
+  const contact=hallContact(lifts,contains,
     (from,x,z)=>{
       const [u,v]=plan(x,z),y=from[1]
       const lane=belt(u,v,y)
@@ -131,7 +132,7 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
       }
       const outside=pavement(u,v,y)
       if(outside!==undefined)return outside
-      if(Math.abs(y-hall)<.15&&obstacles.some(r=>Math.hypot(u-r,v-31.4)<.46))return
+      if(Math.abs(y-hall)<.15&&obstacles.some(([a,b])=>Math.hypot(u-a,v-b)<.46))return
       for(const floor of floors)if(Math.abs(y-floor.y)<.15&&insideFloor(floor,u,v))return floor.y
     },
     ([x,y,z])=>belt(...plan(x,z),y))
@@ -166,14 +167,6 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
         hits(-vestibule,0,side*apronWidth,side*apronWidth))return true
     }
     return false
-  }
-  if(closed){
-    walk.contact.interaction=(p,apply)=>{
-      const {d,lateral}=doorway(...plan(p[0],p[2]))
-      if(Math.abs(p[1]-hall)<.15&&d> -vestibule&&Math.abs(lateral)<halfWidth)
-        return {hint:'Street closed · Return to the platform via lift or escalator'}
-      return contact.interaction?.(p,apply)
-    }
   }
   function dispose(){group.removeFromParent();view.dispose();for(const lift of lifts)lift.dispose()}
   function streetPoint(d:number,lateral=0){
@@ -266,12 +259,16 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
     const shaft=[[31.6,18],[37.4,18],[37.4,30],[31.6,30]].map(([u,v])=>surfacePoint([u,v]))
     const forecourt=[corner(0,facade[0]),corner(canopyDepth,facade[0]),corner(canopyDepth,facade[1]),corner(0,facade[1])]
     const terrainCut=footprint([apron,forecourt,liftRim,shaft,...triangles.map(face=>face.map(i=>rim[i]))],hall-1,18,.005).terrain
+    // The packed hillside still rises through the built hall. Keep it out of the whole shell.
+    const shellRim=shellCorners.map(([x,z]):[number,number]=>[-17184+x/100,1632+z/100])
+    const shellCut=footprint(ShapeUtils.triangulateShape(shellRim.map(p=>new Vector2(...p)),[])
+      .map(face=>face.map(i=>shellRim[i])),hall,21.8,.005).terrain
     const incline=[[31.6,1.45],[37.4,1.45],[37.4,30],[31.6,30]].map(([u,v])=>surfacePoint([u,v]))
     const seaCut=footprint([incline,liftRim],middle,hall).water
     return {station:station.id,replaces:[shell],label:'A',entrance:'n8592065117',streetName:'Meriusva 7',
       roomName:'Kivenlahti · A',surfaceKey,group,contact:walk.contact,contains,update:view.update,dispose,
       threshold:{point:streetPoint(0),outward,halfWidth},streetStart:streetPoint(17.39,-2.43),
-      streetStartBearing:outward+Math.PI,terrainCut,seaCut,
+      streetStartBearing:outward+Math.PI,terrainCut:(x,z,size)=>terrainCut(x,z,size)+shellCut(x,z,size),seaCut,
       async fitTile(tile){return fit(tile)},
       streetSurface(x,z,y){
         const floor=pavement(...plan(x,z),y)
