@@ -40,7 +40,7 @@ export function createBlades(shared:Uniforms,routes:Record<string,unknown>,openi
     let mat=materials.get(cut)
     if(mat)return mat
     mat=new T.MeshLambertMaterial({side:T.DoubleSide})
-    mat.customProgramCacheKey=()=>'grass-blades-1'+cut
+    mat.customProgramCacheKey=()=>'grass-blades-2'+cut
     mat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,shared,{bladePixel:pixel})
       shader.vertexShader=`
@@ -51,7 +51,8 @@ export function createBlades(shared:Uniforms,routes:Record<string,unknown>,openi
         float strand=position.z,own=fract(root.w*13.7+strand*.618);
         float pick=fract(own*7.31),turnBy=own*39.7;
         vec2 across=vec2(cos(turnBy),sin(turnBy));
-        vec3 objectNormal=normalize(vec3(-across.y*.42,1.,across.x*.42));
+        float level=.42*(1.-.8*smoothstep(5.,24.,distance(root.xyz,cameraPosition)));
+        vec3 objectNormal=normalize(vec3(-across.y*level,1.,across.x*level));
       `).replace('#include <begin_vertex>',`
         vec3 foot=root.xyz;
         float away=distance(foot,cameraPosition);
@@ -76,13 +77,17 @@ export function createBlades(shared:Uniforms,routes:Record<string,unknown>,openi
         float stain=scatter*.5+patina*.5;
         base=kind.y<.5?base*mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain):
           mix(base*vec3(.77,.84,.71),base*vec3(1.33,1.15,.88),stain)*mix(.80,1.17,m);
-        float dry=smoothstep(.35,.76,m*.48+patina*.32+pick*.20);
+        float dry=smoothstep(.35,.76,m*.48+patina*.32+mix(pick,.5,smoothstep(6.,20.,away))*.20);
         base*=mix(vec3(.80,.95,.92),vec3(1.12,1.04,.80),dry);
         // Some straw, and fresher tips.
-        base=mix(base,vec3(.36,.31,.15),step(.93,fract(own*23.9))*.55);
+        base=mix(base,vec3(.36,.31,.15),step(.93,fract(own*23.9))*.55*(1.-smoothstep(6.,20.,away)));
         base=mix(base,base*vec3(1.55,.88,.68),autumn);
         float tip=smoothstep(0.,1.,up);
-        bladeColour=vec4(base*mix(.34,1.5,tip)*(.80+.42*fract(own*17.7))*(1.-.18*rain),tip);
+        // Far blades are finer than a pixel. Bring them to one shade so
+        // they do not sparkle as the tram moves.
+        float calm=smoothstep(5.,24.,away);
+        float shade=mix(mix(.42,1.45,tip)*(.80+.42*fract(own*17.7)),1.02,calm*.85);
+        bladeColour=vec4(base*shade*(1.-.18*rain),tip);
       `)
       shader.fragmentShader='varying vec3 worldPos; varying vec4 bladeColour; uniform vec3 sunDir;\n'+
         shader.fragmentShader.replace('#include <color_fragment>',cut+'diffuseColor.rgb=bladeColour.rgb;')
