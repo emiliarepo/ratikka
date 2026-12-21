@@ -9,13 +9,17 @@ const facadeNames=['Helsingin päärautatieasema','Kansallisteatteri','Elielinau
 
 test('station map can warm and retire a terminus without a compiled railway yard',async()=>{
   const terminal=await createTerminal()
-  assert.deepEqual(names(terminal.models),facadeNames)
+  assert.deepEqual(names(terminal.models),[])
   terminal.update({night:.42,clock:29100,hour:8},new Vector3(-270,4.1,-226))
   assert.deepEqual(names(terminal.models),[...facadeNames,'Elielinaukio · bussiterminaali','Päärautatieaseman laiturikatos'])
   assert.deepEqual(terminal.stock,[])
   assert.equal(terminal.surface(-270,-226,4.1),null)
   terminal.update({night:0,clock:29200,hour:8},new Vector3(1500,4.1,-226))
   assert.deepEqual(names(terminal.models),facadeNames)
+  terminal.update({night:0,clock:29201,hour:8},new Vector3(3000,4.1,-226))
+  assert.deepEqual(terminal.group.children,[])
+  terminal.update({night:.42,clock:29202,hour:8},new Vector3(-270,4.1,-226))
+  assert.deepEqual(names(terminal.models).slice(0,3),facadeNames)
   terminal.dispose()
   assert.equal(terminal.group.children.length,0)
 })
@@ -28,7 +32,7 @@ test('compiled railway yard keeps its trains, support collision and mobile retir
   const support:unknown=data.supports[0]
   assert.ok(Array.isArray(support) && typeof support[0]==='number' && typeof support[1]==='number')
   const terminal=await createTerminal(data)
-  assert.deepEqual(names(terminal.models),facadeNames)
+  assert.deepEqual(names(terminal.models),[])
   terminal.update({night:.42,clock:29100,hour:8},new Vector3(-270,4.1,-226))
   assert.deepEqual(names(terminal.models),[...facadeNames,'Elielinaukio · bussiterminaali',
     'Päärautatieaseman laiturikatos','Helsinki Central • Raiteet 1–19'])

@@ -30,15 +30,17 @@ export interface TerminusData extends YardData {
 }
 type StationFrame = Parameters<ReturnType<typeof centralStation>['update']>[0]
 type StationPoint = Parameters<ReturnType<typeof centralStation>['update']>[1]
-type Model = Parameters<typeof centralStation>[1][number]
+type Model = ReturnType<typeof centralStation>['models'][number]
 const services: [track: number,line: string,destination: string,number: number][]=[
   [2,'K','Kerava',60],[5,'I','Lentoasema',36],[7,'R','Riihimäki',59],
   [10,'P','Lentoasema',79],[13,'E','Kauklahti',11],[15,'U','Kirkkonummi',51],[18,'A','Leppävaara',63]
 ]
 export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,openPublicHall=false,ring=false): ReturnType<typeof centralStation>{
-  const front=createEliel(data?.supports||[])
-  return centralStation(mobile,[createAsema(openPublicHall),createTeatteri(),front],
-    group=>createPlatforms(group,data,quality,front,ring))
+  return centralStation(mobile,()=>{
+    const front=createEliel(data?.supports||[])
+    return {models:[createAsema(openPublicHall),createTeatteri(),front],
+      platforms:group=>createPlatforms(group,data,quality,front,ring)}
+  })
 }
 
 function createPlatforms(group: Group,data: TerminusData | null | undefined,quality: number,front: ReturnType<typeof createEliel>,ring:boolean){
