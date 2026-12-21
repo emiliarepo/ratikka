@@ -258,13 +258,20 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
     }
   }
   function guide(y:number,...nodes:Plan[]){
-    for(let i=1;i<nodes.length;i++){
-      const [x,z]=nodes[i-1],[u,v]=nodes[i],length=Math.hypot(u-x,v-z)
-      const edge=([a,b]:Plan,d:number):Point=>[a+d*(z-v)/length,y+.008,b+d*(u-x)/length]
-      for(const d of [-.09,0,.09]){
-        batch.quad(edge(nodes[i-1],d-.019),edge(nodes[i],d-.019),
-          edge(nodes[i],d+.019),edge(nodes[i-1],d+.019),y===street?0xe5d7ab:0x626563)
-      }
+    const last=nodes.length-1
+    const heading=(i:number)=>{
+      const [x,z]=nodes[i],[u,v]=nodes[i+1],length=Math.hypot(u-x,v-z)
+      return [(u-x)/length,(v-z)/length]
+    }
+    // Mitre each turn so all three ribs keep their width through it.
+    const joint=(i:number,d:number):Point=>{
+      const a=heading(Math.max(0,i-1)),b=heading(Math.min(last-1,i))
+      const reach=d/(1+a[0]*b[0]+a[1]*b[1])
+      return [nodes[i][0]-reach*(a[1]+b[1]),y+.008,nodes[i][1]+reach*(a[0]+b[0])]
+    }
+    for(let i=0;i<last;i++)for(const d of [-.09,0,.09]){
+      batch.quad(joint(i,d-.019),joint(i+1,d-.019),joint(i+1,d+.019),joint(i,d+.019),
+        y===street?0xe5d7ab:0x626563)
     }
   }
   guide(street,[21,portals[0].z],[21,portals[1].z])
@@ -304,7 +311,7 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
   screen.position.set(u,platform,v)
   screen.rotation.y=first.yaw
   for(const side of [-1,1]){
-    posts.box(.78,0,side*2.86,1.14,6.1,.12,0xd7cbbd)
+    posts.box(.82,0,side*2.85,1.22,6.1,.2,0xd7cbbd)
     posts.box(0,0,side*2.88,.5,6.1,.34,0xd7cbbd)
     posts.box(-.28,0,side*2.69,.13,2.7,.14,0x3e474f)
   }
@@ -345,15 +352,26 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
         const d=run*i/count,[u,v]=at(d,side*2.8)
         return [u,low+escalatorHeight(d,run,rise)+h,v]
       }
+      // Stand just clear of the lobby walls that share this line.
       for(const side of [-1,1]){
-        wall(section(j,side),section(j+1,side),roof-.15,j%2?0xa4a8aa:0x9fa4a8)
-        wall(section(j,side,roof-.15),section(j+1,side,roof-.15),.15,0xffffef)
+        const inner=side*2.78/2.8
+        wall(section(j,inner),section(j+1,inner),roof-.15,j%2?0xa4a8aa:0x9fa4a8)
+        wall(section(j,inner,roof-.15),section(j+1,inner,roof-.15),.15,0xffffef)
       }
       for(const h of [-.22,roof])batch.quad(section(j,-1,h),section(j,1,h),section(j+1,1,h),
         section(j+1,-1,h),h<0?0x303135:0x656467)
     }
     return bank
   })
+  // Close the lobby walls between and beside the lift shafts.
+  for(const [y,ends] of [
+    [hall,[[14.55,5.93],[14.75,6],[16.58,7.28],[17.52,7.94],[19.35,9.22],[19.25,9.22]]],
+    [hall,[[7.21,1.2],[7.21,1.43],[7.21,3.69],[7.21,3.87],[7.21,6.13],[7.21,6.35]]],
+    [street,[[9.54,1.2],[9.54,1.43],[9.54,3.69],[9.54,3.87],[9.54,6.13],[9.54,6.35]]],
+  ] as [number,Plan[]][])for(let i=0;i<ends.length;i+=2){
+    const [a,b]=[ends[i],ends[i+1]]
+    wall([a[0],y,a[1]],[b[0],y,b[1]],roof,0xb7bdbe)
+  }
   const cars=lifts.map((pair,i)=>pair.map(([x,z])=>{
     const shaft=new Group(),frame=new Batch(p=>p)
     const low=i?hall:platform,high=i?street:hall
