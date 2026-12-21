@@ -1,14 +1,9 @@
 import {sourceTapiolaHInward,sourceTapiolaHOrigin,tapiolaHDepthRole} from './tapiola/h-native-factory.js'
 import {mountedSourceSornainenA,sornainenAStation} from './access/source-sorn-a.js'
-import {kulosaariNativeA as kuloPassengerOrigin} from './kulosaari/native-a.js'
 import {hApproachPavement,hApproachThreshold,hApproachCell} from './tapiola/h-approach.js'
 import {tapiolaH} from './tapiola/h-route.js'
 import {tapiolaId} from './tapiola/layout.js'
-import {localM1ReturnStudy} from './access/native-m1-return-selection.js'
-import {bindKulosaariWestPassengerStudy,bindNativePassengerRoomStudy,checkNativePassengerArrival,checkNativePassengerBoard,nativePassengerLockedRate,
-  type NativePassengerRoomStudy,type NativePassengerRideStudy} from './access/native-passenger-receiver.js'
-import {stockGeometry} from './stock.js'
-import {aaltoBCrossed,aaltoBPavement} from './aalto/b-approach.js'
+import {aaltoBCrossed} from './aalto/b-approach.js'
 import {atNarinkka,kamppiStation} from './kamppi/east-fit.js'
 import {deferKamppiNarinkka} from './kamppi/west-policy.js'
 import {AALTO_SOUTHEAST,aaltoSouthCrossed,aaltoSouthPaving,aaltoSouthThreshold,allowAaltoSouth,fitAaltoSouthPassage} from './aalto/south-approach.js'
@@ -26,7 +21,7 @@ import {hakaniemiAccess} from './east/hakaniemi-access.js'
 import {lauttaBStation,lauttaBNativeOrigin,lauttisJointNativeOrigin,lauttisMallNativeOrigin,localLauttisMallNative} from './west/lauttasaari-b-admission.js'
 import {lauttisCheckpointAnchor,makeLauttisSnapshot,readLauttisSnapshot} from './west/lauttasaari-b-checkpoint.js'
 import {kalaAnchor,kalaGroundMatches,kalaOrigin,makeKalaSnapshot,readKalaSnapshot} from './kalasatama/checkpoint.js'
-import {kalaNorthA,kalaSouthA,kalaStreetStation} from './kalasatama/street-a.js'
+import {kalaSouthA,kalaStreetStation} from './kalasatama/street-a.js'
 import {crossedStreetPortal,nearStreetPortal,type StreetMapApproach} from './access/street-portal.js'
 import {siiliAReviewed,fitsSiiliAStageLeg,siiliAThreshold,siiliAMountedMouth,siiliAExitGate,siiliARouteDecision,validateSiiliAOwnership} from './siilitie/a-dispatch.js'
 import {isSiiliARoute,makeSiiliASnapshot,readSiiliASnapshot} from './siilitie/a-preview.js'
@@ -91,9 +86,6 @@ export class MetroClient {
   readonly points:Point[]
   private readonly fitKeilaA:boolean
   private readonly fitAaltoA:boolean
-  private readonly fitAaltoB:boolean
-  private readonly aaltoBArt?:ReturnType<typeof createAaltoPassage>
-  private nativeAaltoB=false
   private readonly fitKeilaG:boolean
   private readonly sourceKeilaG?:StreetPortal
   private readonly keilaGArt?:ReturnType<typeof drawKeilaPassage>
@@ -114,34 +106,6 @@ export class MetroClient {
     return this.sourceNativeWalk==='kulosaari-a'&&!!j?.walking&&!!j.mappedWalk&&j.station.id==='1000108'
   }
   private nativePassengerTrip?:{readonly origin:StreetPortal;readonly destination:StreetPortal}
-  private nativeWestboundRoom?:NativePassengerRoomStudy
-  private nativeWestboundRide?:NativePassengerRideStudy
-  // Only the exact local Kulosaari arrival can offer this one real train
-  // again. A disabled/expired grant cannot become generic boarding.
-  private kalaReboardScope=false
-  private westboundBoarding(){
-    const j=this.world?.journey,room=this.nativeWestboundRoom
-    if(!j?.walking||!room||j.nearerTrack()!==1||j.access||j.eastWalk||j.aboveMappedPlatform)return
-    const {x,y,z}=j.person, stop=j.index(1)
-    const frame=j.frames(1).find(f=>f.stop===stop&&f.speed===0&&f.doors>.94&&
-      (f.run.trip.line==='M1'||room.origin===kuloPassengerOrigin&&f.run.trip.line==='M2'))
-    if(!frame)return
-    const doors=stockGeometry(j.stockFor(frame)).doors
-    for(const i of doors.keys()){
-      const ride=checkNativePassengerBoard(room,frame,i,[x,y,z],
-        (foot,p)=>p.entrance===room.origin&&j.nativePlatformFoot(1,stop,foot),{clock:j.clock,changes:j.changes})
-      if(ride)return {ride,frame,door:doors[i]}
-    }
-  }
-  private westboundArrival(){
-    const j=this.world?.journey,ride=this.nativeWestboundRide,frame=j?.train
-    if(!j||!ride||!frame||j.direction!==1||frame.stop===undefined)return
-    const foot=j.nativeAlightFoot()?.foot
-    if(!foot)return
-    const stop=frame.stop
-    return checkNativePassengerArrival(ride,frame,[foot.x,foot.y,foot.z],
-      (p,portal)=>portal.entrance===ride.link.receiver&&j.nativePlatformFoot(1,stop,p),{clock:j.clock,changes:j.changes})
-  }
   private nativePassengerOwners(from:StreetPortal|undefined){
     const stage=this.app.stage,reg=stage.streetAccess?.portals
     if(from?.entrance!=='n189437356'||!ownsNativeStreetRenderer(reg,stage.scene,this.data,from,'central-west-depth'))return
@@ -204,12 +168,10 @@ export class MetroClient {
     this.fitKeilaA=localKeilaAApproach(location)&&data.releaseWorld?.manifestSha256===keilaATestedCity&&keilaAFits(data.stations)
     this.fitAaltoA=localAaltoAApproach(location)&&data.releaseWorld?.manifestSha256===aaltoATestedCity&&aaltoAFits(data.stations)
     const portals=app.stage.streetAccess?.portals
-    this.sourceKeilaG=app.stage.localCorridor?.keilaG.mounted(portals,app.stage.scene,data)??
-      sourceKeilaGMounted(portals,app.stage.scene,data)?.portal
+    this.sourceKeilaG=sourceKeilaGMounted(portals,app.stage.scene,data)?.portal
     this.fitKeilaG=!!this.sourceKeilaG||localKeilaGApproach(location)&&keilaGFits(data.stations,data.releaseWorld?.manifestSha256)
     this.fitKeilaF=!!app.stage.keilaFStation&&data.stations.includes(app.stage.keilaFStation)
-    this.fitAaltoB=!!app.stage.localCorridor?.aaltoB.mounted(app.stage.scene,data)
-    const points:Point[]=accessPoints(old,this.fitKeilaA,this.fitAaltoA,this.fitKeilaG,this.fitKeilaF,this.fitAaltoB)
+    const points:Point[]=accessPoints(old,this.fitKeilaA,this.fitAaltoA,this.fitKeilaG,this.fitKeilaF)
     for(const room of app.stage.westRooms)if('points' in room)points.push(...room.points)
     const south=this.fitAaltoA&&allowAaltoSouth(data.stations,data.releaseWorld?.manifestSha256,location)
     if(south){
@@ -240,7 +202,7 @@ export class MetroClient {
     this.entrances=createEntrances(old,app.settings.quality?'high':'light',(station,entrance)=>
       registered||unsupportedD(station,entrance)||portals?.ownsArtwork(station,entrance)===true||
       !!portals?.streetConcourse&&this.marketHallOnly.some(p=>p.entrance===entrance),(station,entrance,label)=>
-      hakaniemiAccess(data.week,station,entrance,label)==='market-hall-only',this.fitKeilaA,this.fitAaltoA,this.fitKeilaG,this.fitKeilaF,this.fitAaltoB)
+      hakaniemiAccess(data.week,station,entrance,label)==='market-hall-only',this.fitKeilaA,this.fitAaltoA,this.fitKeilaG,this.fitKeilaF)
     app.stage.scene.add(this.entrances.group)
     if(app.stage.metroNetwork&&this.defaultService.throughService){
       this.network=underground(data,this.defaultService,app.settings,undefined,this.caption,Math.floor(Math.random()*0x1000000),app.stage)
@@ -264,15 +226,6 @@ export class MetroClient {
       this.keilaFArt.group.name='Keilaniemi F permanent public passage'
       app.stage.scene.add(this.keilaFArt.group)
     }
-    const b=points.find(p=>this.fitAaltoB&&p.entrance===AALTO_TIETOTIE)
-    const bs=b&&data.stations.find(s=>s.id===AALTO)
-    if(b&&bs){
-      const route=passage(bs,b,0)
-      if(!route.aalto||route.aalto.door!=='B')throw Error('Aalto B requires its separate public passage')
-      this.aaltoBArt=createAaltoPassage(route,route.aalto,app.settings.quality?'high':'light',true)
-      this.aaltoBArt.group.name='Aalto Tietotie B permanent public passage'
-      app.stage.scene.add(this.aaltoBArt.group)
-    }
     const a=points.find(p=>this.fitAaltoA&&p.entrance===AALTO_CAMPUS)
     const station=a&&data.stations.find(s=>s.id===AALTO)
     if(a&&station){
@@ -294,8 +247,7 @@ export class MetroClient {
     return owner?.live()?owner:undefined
   }
   private mountedHertsi(){
-    const stage=this.app.stage,{city,scene}=stage
-    return this.sourceEast?.hertsi??(city.east&&stage.localCorridor?.hertsiWalk.mounted(this.data,city.east,city.ground,scene,city.layers.landmarks))
+    return this.sourceEast?.hertsi
   }
   private enterHertsi(from:XYZ,to:XYZ,p:NonNullable<Player['game']['walker']>){
     const owner=this.mountedHertsi()?.crossed(from,to)
@@ -397,13 +349,11 @@ export class MetroClient {
   private physicalDoor(id:string){return id===tapiolaH&&!!this.mountedTapiolaH()||this.fitKeilaA&&id===KEILA_A||this.fitAaltoA&&id===AALTO_CAMPUS||
     id===KEILA_G&&(this.keilaGArt?.group.parent===this.app.stage.scene||this.mountedKeilaG()!==undefined)||
     this.keilaFArt?.group.parent===this.app.stage.scene&&id===KEILA_F||
-    id===AALTO_SOUTHEAST&&this.aaltoSouthArt?.group.parent===this.app.stage.scene||
-    id===AALTO_TIETOTIE&&this.aaltoBArt?.group.parent===this.app.stage.scene}
+    id===AALTO_SOUTHEAST&&this.aaltoSouthArt?.group.parent===this.app.stage.scene}
   private mountedKeilaG(){
     if(!this.sourceKeilaG)return
     const stage=this.app.stage
-    const origin=stage.localCorridor?.keilaG.mounted(stage.streetAccess?.portals,stage.scene,this.data)??
-      sourceKeilaGMounted(stage.streetAccess?.portals,stage.scene,this.data)?.portal
+    const origin=sourceKeilaGMounted(stage.streetAccess?.portals,stage.scene,this.data)?.portal
     return origin===this.sourceKeilaG?origin:undefined
   }
   siiliAMouth(){
@@ -532,7 +482,6 @@ export class MetroClient {
     this.entrances.update(stage.camera.position,stage.ctx.night)
     const p=g.walker
     if(this.aaltoAArt&&p&&Math.hypot(p.x-aaltoAPavement.x,p.z-aaltoAPavement.z)<90)this.aaltoAArt.update(g.clock)
-    if(this.aaltoBArt&&p&&Math.hypot(p.x-aaltoBPavement.x,p.z-aaltoBPavement.z)<90)this.aaltoBArt.update(g.clock)
     if(this.keilaFArt&&p&&Math.hypot(p.x-keilaFPavement.x,p.z-keilaFPavement.z)<70)this.keilaFArt.update(g.clock)
     const portals=stage.streetAccess?.portals
     const previousStreet=this.streetApproach
@@ -561,7 +510,7 @@ export class MetroClient {
     this.eastApproach=now
     if(p&&last&&now&&g.pace>.1){
       const source=this.sourceEast?.selected
-      if(((stage.localCorridor||source?.hertsi)&&this.enterHertsi(last,now,p))||
+      if((source?.hertsi&&this.enterHertsi(last,now,p))||
          ((stage.siiliJointPilot||source?.siili)&&this.enterSiiliJoint(last,now,p))||
          ((stage.itisCPilot||source?.itisC)&&this.enterItisC(last,now,p))||
          ((stage.itisDPilot||source?.itisD)&&this.enterItisD(last,now,p))||
@@ -572,7 +521,7 @@ export class MetroClient {
     if(entry){
       const station=this.data.stations.find(s=>s.id===entry.station)!
       const arrow=this.mapLink(entry.entrance)?.towards?' ↑ ':' '
-      sign.textContent=station.fi+arrow+entry.label+(entry.entrance==='n6901808975'||this.fitKeilaF&&entry.entrance===KEILA_F||this.fitAaltoB&&entry.entrance===AALTO_TIETOTIE||this.physicalDoor(entry.entrance)||eastStation(entry.station)||portals?.ownsArtwork(entry.station,entry.entrance)?' · Walk into the entrance':' · Walk in or '+(app.settings.touch?'tap to skip':'press E to skip'))
+      sign.textContent=station.fi+arrow+entry.label+(entry.entrance==='n6901808975'||this.fitKeilaF&&entry.entrance===KEILA_F||this.physicalDoor(entry.entrance)||eastStation(entry.station)||portals?.ownsArtwork(entry.station,entry.entrance)?' · Walk into the entrance':' · Walk in or '+(app.settings.touch?'tap to skip':'press E to skip'))
     }
     const hallOnly=!this.restrictedNativeMetro&&!entry&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free&&
       this.marketHallOnly.find(q=>Math.abs(p.y-q.y)<2.1&&Math.hypot(p.x-q.x,p.z-q.z)<4.5)
@@ -611,7 +560,7 @@ export class MetroClient {
       this.hall.clear()
       // The joint doors may only admit a finite physical crossing, never
       // the stock nearest-pin approach when a specific claim is rejected.
-      if(stage.localCorridor&&entry.station===HERTSI||stage.siiliJointPilot&&entry.station===SIILITIE||stage.itisCPilot&&entry.entrance===doors.C.id||stage.itisDPilot&&entry.entrance===doors.D.id)return
+      if(stage.siiliJointPilot&&entry.station===SIILITIE||stage.itisCPilot&&entry.entrance===doors.C.id||stage.itisDPilot&&entry.entrance===doors.D.id)return
       if(last&&now&&g.pace>.1){
         // Exercise B's real eastbound bank first; the existing shared
         // concourse still permits choosing westbound without moving the player.
@@ -650,7 +599,7 @@ export class MetroClient {
     const i=this.data.stations.findIndex(s=>s.id===entry.station)
     const direction=i===this.data.stations.length-1?1:0
     if(Math.cos(p.bearing-entry.bearing)<0&&g.view==='walk')
-      if(entry.entrance!=='n6901808975'&&!(this.aaltoAArt&&entry.entrance===AALTO_CAMPUS)&&!(this.keilaGArt&&entry.entrance===KEILA_G)&&!(this.fitKeilaF&&entry.entrance===KEILA_F)&&!(this.fitAaltoB&&entry.entrance===AALTO_TIETOTIE)&&entry.entrance!==AALTO_SOUTHEAST)this.hall.draw(stage.display,stage.camera,this.layout(entry,direction),!!app.settings.quality,g.clock,true,'street',this.physicalDoor(entry.entrance))
+      if(entry.entrance!=='n6901808975'&&!(this.aaltoAArt&&entry.entrance===AALTO_CAMPUS)&&!(this.keilaGArt&&entry.entrance===KEILA_G)&&!(this.fitKeilaF&&entry.entrance===KEILA_F)&&entry.entrance!==AALTO_SOUTHEAST)this.hall.draw(stage.display,stage.camera,this.layout(entry,direction),!!app.settings.quality,g.clock,true,'street',this.physicalDoor(entry.entrance))
     if(entry.entrance===tapiolaH&&stage.city.tapiolaRoom){
       if(previousPhysical&&atPhysical&&g.pace>.1&&this.mountedTapiolaH()&&
          crossedStreetPortal(hApproachThreshold,previousPhysical,atPhysical,true)){
@@ -669,7 +618,7 @@ export class MetroClient {
       }
       return
     }
-    if(entry.entrance===AALTO_SOUTHEAST||this.fitKeilaF&&entry.entrance===KEILA_F||this.fitAaltoB&&entry.entrance===AALTO_TIETOTIE||g.pace<.1)return // Detached alternate artwork cannot trigger the legacy room.
+    if(entry.entrance===AALTO_SOUTHEAST||this.fitKeilaF&&entry.entrance===KEILA_F||g.pace<.1)return // Detached alternate artwork cannot trigger the legacy room.
     const dx=p.x-entry.x,dz=p.z-entry.z
     const forward=-(g.velocity.x*Math.sin(entry.bearing)-g.velocity.z*Math.cos(entry.bearing))
     const outward=dx*Math.sin(entry.bearing)-dz*Math.cos(entry.bearing)
@@ -698,7 +647,6 @@ export class MetroClient {
     }
     if(this.fitKeilaA&&id===KEILA_A)return keilaAPavement
     if(this.fitAaltoA&&id===AALTO_CAMPUS)return aaltoAPavement
-    if(this.fitAaltoB&&id===AALTO_TIETOTIE)return aaltoBPavement
     if(id===AALTO_SOUTHEAST&&this.physicalDoor(id))return aaltoSouthPaving
     if(this.fitKeilaG&&id===KEILA_G)return keilaGPavement
     if(this.fitKeilaF&&id===KEILA_F)return keilaFPavement
@@ -733,14 +681,13 @@ export class MetroClient {
   get cityJourney(){return this.network?.journey}
   save():MetroSave|null{
     if(this.world?.shared)return this.world.journey.checkpoint(this.app.game)
-    if(this.world?.ordinaryManual)return null // No cold restore without an independently qualified lease.
     if(this.restrictedNativeMetro&&this.streetSession)return null // Preserve the last genuine street checkpoint.
     // The narrow B canary is intentionally runtime-only; never let a
     // native shaft progress save be restored in legacy isolated mode.
     // A source-selected native pilot has not yet qualified normal cold
     // Continue. Keep the last genuine outdoor save rather than store a
     // mapped legacy checkpoint which could re-enter a separate scene.
-    if(this.nativeHertsi||this.nativeSiiliB||this.nativeKeilaSide||this.nativeAaltoSouth||this.nativeAaltoB||this.sourceNativeWalk||this.nativePassengerTrip||this.nativeWestboundRide)return null
+    if(this.nativeHertsi||this.nativeSiiliB||this.nativeKeilaSide||this.nativeAaltoSouth||this.sourceNativeWalk||this.nativePassengerTrip)return null
     // Waiting on the original Central platform belongs to the same
     // non-restorable physical trip as riding and the destination lift.
     // Do not replace the last outdoor checkpoint with a detached room.
@@ -820,7 +767,7 @@ export class MetroClient {
     return (!preview||await this.prepareEastRestore(save))&&this.restore(save,practice)
   }
   async prepareEastRestore(save:MetroSave){
-    if((this.app.stage.localCorridor||this.sourceEast?.selected.hertsi)&&save.mode==='walk'&&save.station===HERTSI)return false
+    if(this.sourceEast?.selected.hertsi&&save.mode==='walk'&&save.station===HERTSI)return false
     if(save.kalaA!==undefined&&save.lauttis!==undefined)return false
     if(save.kalaA){
       const native=this.kalaSaveRead(save)
@@ -866,7 +813,7 @@ export class MetroClient {
   restore(save:MetroSave,practice=false){
     if(this.network)return false
     if(this.restrictedNativeMetro&&!practice&&save.mode==='walk')return false
-    if((this.app.stage.localCorridor||this.sourceEast?.selected.hertsi)&&save.mode==='walk'&&save.station===HERTSI)return false
+    if(this.sourceEast?.selected.hertsi&&save.mode==='walk'&&save.station===HERTSI)return false
     this.resumeIssue=undefined
     if(practice&&!this.separateCabPractice)return false
     const service=practice?this.cabService():this.defaultService
@@ -971,9 +918,7 @@ export class MetroClient {
         this.frame(performance.now(),0)
         return
       }
-      const fresh=!this.world&&a.game.mode==='menu'
       this.begin(start,undefined,undefined,this.separateCabPractice&&start.mode==='drive')
-      if(fresh&&start.mode==='drive')this.world?.prepareOrdinaryManual(start)
       this.frame(performance.now(),0)
     })
   }
@@ -986,8 +931,7 @@ export class MetroClient {
        viaStreet||east||practice||start.mode!=='walk'||start.direction!==0))return
     if(fromOwnedKeilaG&&(!keilaGOrigin||keilaGOrigin!==this.mountedKeilaG()||!walker||viaStreet||east||practice||start.mode!=='walk'||start.direction!==0))return
     const fromSouth=start.entrance===AALTO_SOUTHEAST,fromF=this.fitKeilaF&&start.entrance===KEILA_F
-    const fromB=this.fitAaltoB&&start.entrance===AALTO_TIETOTIE
-    if((fromSouth||fromF||fromB)&&(start.mode!=='walk'||!walker||viaStreet||east||!this.physicalDoor(start.entrance!)))return
+    if((fromSouth||fromF)&&(start.mode!=='walk'||!walker||viaStreet||east||!this.physicalDoor(start.entrance!)))return
     const station=start.entrance&&this.data.vuosaariDirections?
       this.data.stations.find(s=>s.entrances.some(e=>e.id===start.entrance)):
       this.defaultService.forLine(start.line)[start.direction].stations[start.index]
@@ -997,7 +941,7 @@ export class MetroClient {
        start.mode!=='walk'||viaStreet||practice||nativeItis||nativeSiiliA||nativeSiiliB||siiliJointOwner||keilaGOrigin||
        station?.id!==HERTSI||east!==hertsi.route||
        start.entrance!==hertsi.route.id||start.direction!==hertsi.route.deck):
-       (this.app.stage.localCorridor||this.sourceEast?.selected.hertsi)&&start.mode==='walk'&&station?.id===HERTSI)return
+       this.sourceEast?.selected.hertsi&&start.mode==='walk'&&station?.id===HERTSI)return
     const door=station&&start.entrance&&this.data.stations.find(s=>s.id===station.id)?.entrances.find(e=>e.id===start.entrance)
     if(station&&start.entrance&&hakaniemiAccess(this.data.week,station.id,start.entrance,door?door.label:undefined)!=='platform'){
       tell('No Metro access from the market-side hall. Use A or B.')
@@ -1023,9 +967,8 @@ export class MetroClient {
     const ctx=stage.sound.context()??undefined
     if(ctx)a.score.attach(ctx)
     a.score.scene(false)
-    const openNativeB=!!walker&&fromB&&this.physicalDoor(AALTO_TIETOTIE)
     const openNativeA=!!walker&&!!this.aaltoAArt&&(start.entrance===AALTO_CAMPUS||fromSouth)
-    this.world??=underground(this.data,service,a.settings,ctx,this.caption,Math.floor(Math.random()*0x1000000),stage,openNativeA,openNativeB,hertsi,!!this.sourceEast&&!!(nativeItis||nativeSiiliA||nativeSiiliB))
+    this.world??=underground(this.data,service,a.settings,ctx,this.caption,Math.floor(Math.random()*0x1000000),stage,openNativeA,hertsi,!!this.sourceEast&&!!(nativeItis||nativeSiiliA||nativeSiiliB))
     const j=this.world.journey
     j.start(fromSouth?{...start,entrance:AALTO_CAMPUS}:start,
       walker&&viaStreet?{person:walker,velocity:stage.game.velocity}:undefined)
@@ -1045,7 +988,6 @@ export class MetroClient {
     const localThrough=viaStreet&&stage.westRooms.some(room=>room.station===station?.id&&j.mappedWalk===room.walk)
     this.streetSession=viaStreet&&!localThrough||!!nativeItis||!!hertsi||this.nativeSiiliStage||retainPhysical
     this.nativeKamppiFromD=viaStreet&&atNarinkka(start.entrance)&&stage.kamppiEastNativeDepth
-    this.nativeAaltoB=openNativeB&&retainPhysical
     this.nativeAaltoA=openNativeA&&retainPhysical
     this.nativeAaltoSouth=this.nativeAaltoA&&fromSouth
     const centralDoors=stage.centralStreet?.doors??[]
@@ -1061,9 +1003,8 @@ export class MetroClient {
     // public renderer grant; A and J retain their separate ownership checks.
     const qOrigin=walker&&localCentralQNativeDepth(cityRevision,location)?
       centralQNativeOrigin(stage.scene,centralDoors,start.entrance,viaStreet):undefined
-    const localCentral=walker?stage.localCorridor?.central(start.entrance,viaStreet):undefined
     const publicCentral=walker&&sourceCentralOrigin(stage.centralStreet?.portals,stage.scene,this.data,start.entrance,viaStreet)
-    this.nativeCentralStreet=localCentral??publicCentral??qOrigin??(compassOrigin&&(compassPublic||localCentralCompassNativeDepth(cityRevision,location))
+    this.nativeCentralStreet=publicCentral??qOrigin??(compassOrigin&&(compassPublic||localCentralCompassNativeDepth(cityRevision,location))
       ?compassOrigin:undefined)??(railwayOrigin&&(railwayPublic||localCentralRailwayNativeDepth(cityRevision,location))
       ?railwayOrigin:undefined)
     this.nativeKeilaG=retainPhysical&&start.entrance===KEILA_G
@@ -1072,16 +1013,11 @@ export class MetroClient {
     const lauttaDoors=stage.streetAccess?.portals.atStation(lauttaBStation)??[]
     const registry=stage.streetAccess?.portals
     const sourceLauttis=walker&&sourceLauttisWestOrigin(registry,stage.scene,this.data,start.entrance,viaStreet)
-    const sourceKala=walker&&(stage.localCorridor?.kala(start.entrance,viaStreet)??sourceKalaOrigin(registry,stage.scene,this.data,start.entrance,viaStreet))
+    const sourceKala=walker&&sourceKalaOrigin(registry,stage.scene,this.data,start.entrance,viaStreet)
     const nativeKulo=walker&&viaStreet&&start.entrance===stage.kulosaariNative?.entrance&&
       stage.kulosaariNative?.group.parent===stage.scene&&registry?.atStation("1000108").includes(stage.kulosaariNative)
     const sornA=walker&&viaStreet&&mountedSourceSornainenA(registry,stage.scene,this.data)?.doors.some(d=>d.entrance===start.entrance)
     this.sourceNativeWalk=sornA?'sornainen-a':sourceLauttis?'lauttis-west':sourceKala?'kala-a':nativeKulo?'kulosaari-a':undefined
-    this.nativeWestboundRoom=registry&&stage.localCorridor&&nativeKulo&&stage.kulosaariNative?
-      bindKulosaariWestPassengerStudy({registry,scene:stage.scene,data:this.data},service,stage.kulosaariNative):
-      localM1ReturnStudy&&location.hostname==='127.0.0.1'&&!location.search&&registry&&
-      sourceKala?.entrance===kalaNorthA?bindNativePassengerRoomStudy({registry,scene:stage.scene,data:this.data},service,1,sourceKala):undefined
-    this.nativeWestboundRide=undefined;this.kalaReboardScope=false
     this.lauttisMallDoor=walker?this.claimLauttisMall(start.entrance,viaStreet):undefined
     // The both-shafts fixture is not a second authority for ordinary
     // West or for the one certified cold mall checkpoint. Its three
@@ -1175,7 +1111,7 @@ export class MetroClient {
         if(origin&&Math.hypot(p.x-x,p.z-z)>.00001)this.eastExit(origin,x,z)
         return
       }
-      const nativeDoor=this.nativeAaltoB?AALTO_TIETOTIE:this.nativeKeilaDoor
+      const nativeDoor=this.nativeKeilaDoor
       const gate=nativeDoor?j.station.entrances.find(e=>e.id===nativeDoor):j.nearestExit()
       const physicalDistance=gate&&nativeDoor?Math.hypot(p.x-gate.landing[0],p.z-gate.landing[2]):j.exitDistance()
       if(!gate||physicalDistance>1.1||this.nativeAaltoA&&gate.id!==AALTO_CAMPUS)return
@@ -1230,7 +1166,7 @@ export class MetroClient {
     }
     if(walk.reached==='street'&&this.ready===walk&&this.preparingEntrance===e.entrance){
       if(this.nativeKeilaDoor&&(e.entrance!==this.nativeKeilaDoor||this.nativeKeilaG&&this.sourceKeilaG&&!this.mountedKeilaG()))return // Only the audited G mouth can hand back the native city.
-      if(this.nativeAaltoSouth&&e.entrance!==AALTO_SOUTHEAST||this.nativeAaltoB&&e.entrance!==AALTO_TIETOTIE)return
+      if(this.nativeAaltoSouth&&e.entrance!==AALTO_SOUTHEAST)return
       const time=j.clock
       // Prefer the actual footprint if it is supported by the loaded street.
       // An unreviewed route can still have a synthetic street endpoint; don't
@@ -1448,7 +1384,6 @@ export class MetroClient {
     }
   }
   private resume(keepWalking=false){
-    if(this.world?.ordinaryManual?.closed)return
     if(this.world?.shared){this.app.play(keepWalking);return}
     const a=this.app
     get('menu').hidden=true
@@ -1497,10 +1432,9 @@ export class MetroClient {
     this.siiliJointOwner=undefined
     this.nativeKamppiFromD=false
     this.nativePassengerTrip=undefined
-    this.nativeWestboundRoom=this.nativeWestboundRide=undefined;this.kalaReboardScope=false
     this.nativeCentralStreet=undefined
     this.nativeLauttaB=false;this.kalaContinueDoor=undefined;this.lauttisMallDoor=undefined;this.sourceNativeWalk=undefined
-    this.streetSession=false;this.nativeAaltoA=false;this.nativeAaltoB=false;this.nativeAaltoSouth=false;this.nativeKeilaG=false;this.nativeKeilaF=false;this.nativeTapiolaH=false;this.streetExit=undefined;this.streetApproach=undefined;this.previousPhysical=undefined
+    this.streetSession=false;this.nativeAaltoA=false;this.nativeAaltoSouth=false;this.nativeKeilaG=false;this.nativeKeilaF=false;this.nativeTapiolaH=false;this.streetExit=undefined;this.streetApproach=undefined;this.previousPhysical=undefined
     if(this.world?.shared){
       this.world.silence()
       this.world.journey.leaveControl()
@@ -1521,13 +1455,13 @@ export class MetroClient {
     const j=this.world!.journey
     if(this.nativeSiiliStage&&!j.walking){this.nativeSiiliA=this.nativeSiiliB=undefined;this.siiliJointOwner=undefined;this.streetSession=false}
     if(this.nativeItis&&!j.walking){this.nativeItis=undefined;this.itisWestShared=undefined;this.streetSession=false}
-    if(!j.walking||j.station.id!==AALTO){this.nativeAaltoA=false;this.nativeAaltoB=false;this.nativeAaltoSouth=false}
+    if(!j.walking||j.station.id!==AALTO){this.nativeAaltoA=false;this.nativeAaltoSouth=false}
     if(!j.walking||j.station.id!==KEILANIEMI){this.nativeKeilaG=false;this.nativeKeilaF=false}
     if(!j.walking||j.station.id!==tapiolaId)this.nativeTapiolaH=false
     if(!j.walking||j.station.id!==kamppiStation)this.nativeKamppiFromD=false
     if(!j.walking||j.station.id!==centralStreetStation)this.nativeCentralStreet=undefined
     if(!j.walking||j.station.id!==lauttaBStation)this.nativeLauttaB=false
-    if(!j.walking||j.station.id!==kalaStreetStation){this.kalaContinueDoor=undefined;this.kalaReboardScope=false}
+    if(!j.walking||j.station.id!==kalaStreetStation)this.kalaContinueDoor=undefined
     if(!j.walking||this.sourceNativeWalk==='kala-a'&&j.station.id!==kalaStreetStation||
       this.sourceNativeWalk==='lauttis-west'&&j.station.id!==lauttaBStation||
       this.sourceNativeWalk==='kulosaari-a'&&j.station.id!=='1000108'||
@@ -1554,10 +1488,6 @@ export class MetroClient {
     if(this.restrictedNativeMetro&&this.streetSession&&
        ['metro-stop','wait','reverse','take','exits','metro-exit','hall-exit','hall-choices'].includes(name))
       return 'Walk through the station or follow the exit signs.'
-    if(this.world?.ordinaryManual&&['metro-stop','camera','wait','reverse','take','exits','metro-exit'].includes(name))
-      return ''
-    if(this.nativeAaltoB&&['exits','reverse','take','metro-exit','metro-stop','hall-exit','hall-choices'].includes(name))
-      return 'Follow the signs to the Tietotie entrance B.'
     if(this.nativeAaltoSouth&&['transfer','board','wait','exits','reverse','take','metro-exit','metro-stop','hall-exit','hall-choices'].includes(name))
       return 'Walk back through the A southeast entrance.'
     if(!this.app.playing)return
@@ -1580,21 +1510,7 @@ export class MetroClient {
     const blocked=(hint='')=>({kind:'blocked',hint} as const)
     const denial=this.actionBlock('transfer')
     if(denial!==undefined)return blocked(denial)
-    if(w.ordinaryManual||j.access||j.eastWalk||j.aboveMappedPlatform)return blocked()
-    if((this.app.stage.localCorridor&&this.kulosaariSharedWalk||this.kalaReboardScope)&&!this.nativeWestboundRoom)return blocked()
-    if(j.walking&&this.nativeWestboundRoom){
-      const at=this.westboundBoarding()
-      if(at)return {kind:'west-board',at,label:this.kalaReboardScope?'Reboard M1':'Board train'} as const
-      return blocked(this.kulosaariSharedWalk?'Walk to an open westbound doorway.':this.kalaReboardScope?
-        'Reboard at the same open doorway, or take the north lift to the street.':'Walk to a real open M1 doorway.')
-    }
-    if(this.nativeWestboundRide){
-      const arrival=this.westboundArrival()
-      if(!arrival)return blocked((this.nativeWestboundRide.link.origin===kuloPassengerOrigin?
-        'Kalasatama':'Central Railway Station')+' · stay aboard')
-      if(w.view!=='saloon')return blocked('Switch to the door view to step off.')
-      return {kind:'west-alight',arrival,label:'Step off'} as const
-    }
+    if(j.access||j.eastWalk||j.aboveMappedPlatform)return blocked()
     if(j.walking){
       const trip=j.nearerTrack()===0&&this.streetSession&&this.nativePassengerOwners(this.nativeCentralStreet)||undefined
       if(!this.inPublicCabPractice&&j.canBoard(!!trip)&&
@@ -1637,7 +1553,7 @@ export class MetroClient {
       if(this.streetLift(true))return true
       const e=this.pickup
       if(this.restrictedNativeMetro||!e||!a.playing||!a.game.walking||eastStation(e.station)||
-         this.fitKeilaF&&e.entrance===KEILA_F||this.fitAaltoB&&e.entrance===AALTO_TIETOTIE||this.physicalDoor(e.entrance)||a.stage.streetAccess?.portals.ownsArtwork(e.station,e.entrance))return false
+         this.fitKeilaF&&e.entrance===KEILA_F||this.physicalDoor(e.entrance)||a.stage.streetAccess?.portals.ownsArtwork(e.station,e.entrance))return false
       const i=this.data.stations.findIndex(s=>s.id===e.station),d=i===this.data.stations.length-1?1:0
       if(e.entrance==='n6901808975'){
         const p=a.game.walker
@@ -1711,17 +1627,6 @@ export class MetroClient {
       else if(a.pages.type==='settings')return false
       return true
     }
-    if(w.ordinaryManual&&(name==='transfer'||name==='board')){
-      if(w.ordinaryManual.platform)return true
-      if(w.ordinaryManual.closed){this.pause();tell('The original rail could not take over. Return to the main menu.')}
-      else if(!w.interactCabEgress())tell('Stop at the terminal and close the passenger doors before leaving the seat.')
-      return true
-    }
-    if(w.ordinaryManual&&w.cabEgress&&name==='doors'){
-      if(w.cabEgress==='aisle')w.interactCabEgress()
-      else tell('Passenger doors stay secured while you leave the cab.')
-      return true
-    }
     if(j.walking&&name==='transfer'&&j.lift(true)){
       this.refresh=0;this.update();return true
     }
@@ -1782,34 +1687,6 @@ export class MetroClient {
         if(choice.hint)tell(choice.hint)
         return true
       }
-      if(choice.kind==='west-board'){
-        const {frame,door,ride}=choice.at
-        if(j.board(true,{run:frame.run,offset:frame.offset,s:frame.s,door})){
-          this.nativeWestboundRide=ride
-          w.choose('saloon')
-          this.role()
-        }
-        return true
-      }
-      if(choice.kind==='west-alight'){
-        const fromKulo=this.nativeWestboundRide?.link.origin===kuloPassengerOrigin
-        const eye=a.stage.camera,frame=j.train,foot=j.nativeAlightFoot()?.foot,stop=frame?.stop
-        const localKala=fromKulo&&this.streetSession&&a.stage.localCorridor
-        const reboard=localKala&&frame&&foot&&stop!==undefined&&this.nativeWestboundRide?
-          localKala.reboardAtKala(j.service,this.nativeWestboundRide,frame,
-            [foot.x,foot.y,foot.z],(p,k)=>k===choice.arrival.portal&&j.nativePlatformFoot(1,stop,p),
-            {clock:j.clock,changes:j.changes}):undefined
-        if(j.alight()){
-          j.person.bearing=-eye.rotation.y
-          j.person.pitch=eye.rotation.x
-          if(fromKulo){this.sourceNativeWalk='kala-a';this.kalaReboardScope=!!localKala}
-          else this.nativeCentralStreet=choice.arrival.portal
-          this.nativeWestboundRoom=reboard
-          this.nativeWestboundRide=undefined
-          this.role()
-        }
-        return true
-      }
       if(choice.kind==='board'){
         if(j.board(!!choice.trip)){
           if(choice.trip){this.nativePassengerTrip=choice.trip;w.choose('saloon')}
@@ -1837,7 +1714,7 @@ export class MetroClient {
     }else if(name==='hud'){
       a.hidden=!a.hidden;a.input.draw()
     }else if(name==='map')this.diagram()
-    else if(name==='rate'&&j.mode==='ride'&&!nativePassengerLockedRate(this.nativeWestboundRide))this.rate=this.rate===1?2:this.rate===2?4:1
+    else if(name==='rate'&&j.mode==='ride')this.rate=this.rate===1?2:this.rate===2?4:1
     this.update()
     return true
   }
@@ -1987,7 +1864,7 @@ export class MetroClient {
     write('metro-route',!f?station.sv:here===undefined?'Next · '+distance+' m':(to??'')+' · '+clock(j.clock+j.seconds(f,stop)))
     write('metro-clock',clock(j.clock))
     const rate=get('metro-rate')
-    rate.hidden=j.mode!=='ride'||nativePassengerLockedRate(this.nativeWestboundRide)
+    rate.hidden=j.mode!=='ride'
     if(j.mode==='ride'){
       write('metro-rate',this.rate+'×')
       rate.title='Playback speed · '+this.rate+'× (X)'
@@ -2034,10 +1911,10 @@ export class MetroClient {
     }else if(!f){
       const dir=j.nearerTrack(),next=j.next(dir)??(eastStation(station.id)||kalaSameWorld?undefined:j.next(dir?0:1))
       const passenger=this.passengerAction()
-      if(passenger.kind==='board'||passenger.kind==='west-board')buttons=btn('transfer',passenger.label,'E')
+      if(passenger.kind==='board')buttons=btn('transfer',passenger.label,'E')
       else if(j.exitDistance()<=3)buttons=btn('exits','Street exits','')
       if(next){
-        if(passenger.kind!=='board'&&passenger.kind!=='west-board')buttons+=btn('wait',station.platforms&&!j.next(dir)?'Change platforms':'Wait for train','T')
+        if(passenger.kind!=='board')buttons+=btn('wait',station.platforms&&!j.next(dir)?'Change platforms':'Wait for train','T')
         if(station.platforms&&!eastStation(station.id)&&j.next(dir)&&j.next(dir?0:1)&&j.exitDistance()>3)buttons+=btn('reverse','Other platform','R')
         hint=next.trip.line+' · '+next.trip.fi+' · '+clock(next.depart)
       }
@@ -2056,8 +1933,8 @@ export class MetroClient {
         hint=''
       }
       const passenger=this.passengerAction()
-      if(passenger.kind==='alight'||passenger.kind==='west-alight')buttons+=btn('transfer',passenger.label,'E')
-      else if(passenger.kind==='blocked'&&(this.nativePassengerTrip||this.nativeWestboundRide)){
+      if(passenger.kind==='alight')buttons+=btn('transfer',passenger.label,'E')
+      else if(passenger.kind==='blocked'&&this.nativePassengerTrip){
         hint=passenger.hint||'Follow the signed exit or return to the main menu.'
       }
     }
@@ -2067,18 +1944,6 @@ export class MetroClient {
         buttons=btn('station-lift',safe(cue.label),'E')
         if(cue.alternate)buttons+=btn('lift-alternate',safe(cue.alternate.label),'L')
         hint=''
-      }
-    }
-    if(this.world.ordinaryManual&&j.stoppedCabEgressReady()){
-      const state=this.world.cabEgress
-      if(state==='supported'||state==='requested'){
-        hint='Step sideways to stand clear of the driver’s seat.'
-        buttons=''
-      }else if(state){
-        hint=state==='sill'?'Walk through the open platform-side passenger door.':state==='aisle'?'Open the passenger doors at the terminal.':'Walk to the cab door.'
-        buttons=state==='sill'?'':btn('transfer',state==='aisle'?'Open passenger doors':'Cab door','E')
-      }else{
-        buttons+=btn('transfer','Leave the driver’s seat','E')
       }
     }
     write('metro-hint',this.inPublicCabPractice&&f?
@@ -2107,17 +1972,16 @@ export class MetroClient {
       w.render(a.stage.display,dt,!a.playing)
       return
     }
-    if(w.ordinaryManual?.closed)return
     if(a.playing){
       const {x,y,z}=w.journey.person
       const mode=w.journey.mode
       w.advance(dt*(mode==='ride'?this.rate:1),a.input.sample(dt))
       if((this.nativeHertsi||this.nativeItis||this.nativeSiiliStage)&&w.journey.eastWalk)w.journey.setWalkVelocity(w.journey.eastWalk.walkVelocity)
-      if(mode==='walk'&&w.journey.walking&&!w.ordinaryManual?.platform)this.stepAccess(x,z,y)
+      if(mode==='walk'&&w.journey.walking)this.stepAccess(x,z,y)
       if(!this.world)return
       // Near the doorway the same Stage scene also consumes the Metro
       // pose. Away from the doorway only its clocks/traffic need updating.
-      if(this.streetSession&&!w.ordinaryManual?.platform)a.game.shareWalk(w.journey.clock)
+      if(this.streetSession)a.game.shareWalk(w.journey.clock)
       if(w.journey.mode!==mode)this.role()
       if(now>=this.refresh){this.update();this.refresh=now+100}
     }
@@ -2125,20 +1989,11 @@ export class MetroClient {
       const j=w.journey,display=a.stage.display
       const nativeA=!!this.aaltoAArt&&this.nativeAaltoA&&j.walking&&j.station.id===AALTO
       if(nativeA)this.aaltoAArt?.update(j.clock)
-      const nativeAaltoB=!!this.aaltoBArt&&this.nativeAaltoB&&j.walking&&j.station.id===AALTO
-      if(nativeAaltoB)this.aaltoBArt?.update(j.clock)
       const nativeB=this.nativeLauttaB&&j.walking&&j.station.id===lauttaBStation
-      const manualWasOnPlatform=w.ordinaryManual?.platform
-      w.render(display,dt,!a.playing,this.streetSession,!!(this.nativeHertsi||this.nativeItis||this.nativeSiiliStage||this.sourceNativeWalk==='kala-a'||this.sourceNativeWalk==='kulosaari-a'||this.sourceNativeWalk==='sornainen-a'),nativeA,this.nativeKamppiFromD,nativeB,this.nativeCentralStreet,this.nativeKeilaSide,!!(this.nativePassengerTrip||this.nativeWestboundRide),this.nativeTapiolaH,nativeAaltoB)
-      if(w.ordinaryManual){
-        if(!manualWasOnPlatform&&w.ordinaryManual.platform)this.update()
-        this.hall.clear()
-        if(w.ordinaryManual.closed){this.pause();tell('This cab lost its shared rail. Return to the main menu.')}
-        return
-      }
+      w.render(display,dt,!a.playing,this.streetSession,!!(this.nativeHertsi||this.nativeItis||this.nativeSiiliStage||this.sourceNativeWalk==='kala-a'||this.sourceNativeWalk==='kulosaari-a'||this.sourceNativeWalk==='sornainen-a'),nativeA,this.nativeKamppiFromD,nativeB,this.nativeCentralStreet,this.nativeKeilaSide,!!this.nativePassengerTrip,this.nativeTapiolaH)
       if(this.nativeKeilaG)this.keilaGArt?.update(j.clock)
       if(this.nativeKeilaF)this.keilaFArt?.update(j.clock)
-      if(nativeA||nativeAaltoB||this.nativeKeilaSide||j.eastWalk||eastStation(j.station.id)||j.mappedWalk)this.hall.clear()
+      if(nativeA||this.nativeKeilaSide||j.eastWalk||eastStation(j.station.id)||j.mappedWalk)this.hall.clear()
       else if(j.access){
         const walk=j.access
         if(walk.route.lift)this.hall.clear()
@@ -2162,6 +2017,5 @@ export class MetroClient {
     this.aaltoAArt?.dispose()
     this.keilaGArt?.dispose()
     this.keilaFArt?.dispose()
-    this.aaltoBArt?.dispose()
   }
 }

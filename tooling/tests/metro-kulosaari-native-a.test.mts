@@ -4,33 +4,23 @@ import {createHash,webcrypto} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
-import {Group,Mesh,Raycaster,Scene,Vector3} from 'three'
+import {Group,Mesh,Raycaster,Vector3} from 'three'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {section} from '../web/bridges/index.js'
 import {readReleasedEastService} from '../web/metro/data.js'
 import {MetroJourney} from '../web/metro/journey.js'
 import {metroService} from '../web/metro/service.js'
-import {releasedEast,releasedMetroFiles} from '../web/metro/east-access/release.js'
-import {activateReleasedEast} from '../web/metro/east-access/contract.js'
-import {createKulosaariNativeA,fitKulosaariPrivate,fitKulosaariShell,kuloTiles,kulosaariNativeA,kulosaariStudyRequested,
-  kulosaariTerrainWouldCut} from '../web/metro/kulosaari/native-a.js'
+import {releasedEast} from '../web/metro/east-access/release.js'
+import {createKulosaariNativeA,fitKulosaariPrivate,fitKulosaariShell,kuloTiles,kulosaariStudyRequested,kulosaariTerrainWouldCut} from '../web/metro/kulosaari/native-a.js'
 import {doorway} from '../web/metro/kulosaari/native-underpass.js'
 import {lobbyWorld,plan} from '../web/metro/kulosaari/native-lobby.js'
-import {StreetPortals,type StreetPortal} from '../web/metro/access/street-portal.js'
+import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {createKulosaari} from '../web/metro/kulosaari/index.js'
 import {gradePrototype,xy,sl,fitted} from '../web/metro/kulosaari/native-underpass.js'
 import type {Point} from '../web/metro/stations/frame.js'
 import {createMetrosilta} from '../web/metrosilta/index.js'
 import {kulosaariFormationOwner} from '../web/metro/kulosaari/rail-aperture.js'
-import {bindKulosaariWestPassengerStudy,checkNativePassengerBoard,checkNativePassengerArrival} from '../web/metro/access/native-passenger-receiver.js'
-import {nativePassengerAperture} from '../web/metro/access/native-passenger-aperture.js'
-import {selectedNativeStreetRelease} from '../web/metro/access/native-release-config.js'
-import {centralOwnedNativeOrigin} from '../web/metro/central/railway-native-depth.js'
-import {createKalasatamaStreetA,kalaNorthA,kalaStreetStation} from '../web/metro/kalasatama/street-a.js'
-import {createKalasatama} from '../web/metro/kalasatama/index.js'
-import {M300_DOORS,m300DoorFrame} from '../web/metro/m300/geometry.js'
-import type {MappedStationWalk} from '../web/metro/journey.js'
 
 const archive=process.env.KULOSAARI_CITY
 const sha=(b:Uint8Array)=>createHash('sha256').update(b).digest('hex')
@@ -312,159 +302,4 @@ test('all eight actual timetabled Ride journeys cross the grade fit continuously
     total+=frames;open+=doors
   }
   assert.equal(total,15514);assert.equal(open,2584)
-})
-
-
-test('only genuine westbound Kulosaari M1/M2 doors can board the original Stage service, then alight on the exact adjacent Kalasatama deck',{skip:!archive},async()=>{
-  assert.ok(archive)
-  const {grounds,metro}=load(archive)
-  const fromArchive=(key:string)=>readFileSync(join(archive,key==='release.json'?'../release.json':key))
-  const app=JSON.parse(fromArchive('metro-world.rc').toString()).core.appSourceSha256
-  const release=(await releasedMetroFiles(sha(fromArchive('release.json')),app,async k=>Uint8Array.from(fromArchive(k)).buffer))!
-  const data=await activateReleasedEast(release),graded=gradePrototype(data)
-  data.stations=graded.stations;data.directions=graded.directions
-  const service=metroService(data),route=service.routes[1]
-  const i=route.stops.findIndex(s=>s.stopId==='1420602'),k=route.stops.findIndex(s=>s.stopId==='1100602')
-  assert.equal(k,i+1)
-  const street=data.stations.find(x=>x.id===kalaStreetStation)!
-  const origin=createKulosaariNativeA(grounds,data.stations.find(x=>x.id===station)!)
-  const to=createKalasatamaStreetA('high',street,true,true).doors
-  const receiver=to.find(d=>d.entrance===kalaNorthA)!
-  const scene=new Scene(),registry=new StreetPortals([origin,...to],new Set([station,kalaStreetStation]),new Set(['12-0','13-0']))
-  const world={registry,scene,data}
-  assert(!selectedNativeStreetRelease.contract.doors.some(d=>d.entrance===kulosaariNativeA||d.station===station),
-    'Kulosaari does not inherit the other stations’ reviewed street authority')
-  assert.equal(centralOwnedNativeOrigin(scene,registry.doors,origin),false,'no added existing room role')
-  assert.equal(bindKulosaariWestPassengerStudy(world,service,origin),undefined,'real geometry must be mounted')
-  scene.add(origin.group,receiver.group)
-  assert.equal(bindKulosaariWestPassengerStudy(world,service,{...origin}),undefined)
-  assert.equal(bindKulosaariWestPassengerStudy(world,metroService(metro),origin),undefined)
-  assert.equal(bindKulosaariWestPassengerStudy({...world,scene:new Scene()},service,origin),undefined)
-  assert.equal(bindKulosaariWestPassengerStudy({...world,data:{...data}},service,origin),undefined)
-  const wrongOrigin={...origin}
-  const impostor=new StreetPortals([wrongOrigin,...to],new Set([station,kalaStreetStation]),new Set(['12-0','13-0']))
-  assert.equal(bindKulosaariWestPassengerStudy({...world,registry:impostor},service,wrongOrigin),undefined,
-    'a registered copy still is not the source room fitted to this service island')
-  assert.equal(bindKulosaariWestPassengerStudy(world,service,receiver),undefined,'no reverse binding')
-  const bound=bindKulosaariWestPassengerStudy(world,service,origin)
-  assert.ok(bound)
-  const former=Object.getOwnPropertyDescriptor(globalThis,'document')
-  const ctx=new Proxy<Record<string,unknown>>({},{get(values,key:string){return values[key]??
-    (key==='createImageData'?(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}):()=>({addColorStop(){}}))}})
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>ctx})}})
-  let island:ReturnType<typeof createKulosaari>,kala:ReturnType<typeof createKalasatama>
-  try{
-    island=createKulosaari(route.stations[i],'high',true)
-    kala=createKalasatama('high',true)
-  }finally{if(former)Object.defineProperty(globalThis,'document',former);else Reflect.deleteProperty(globalThis,'document')}
-  const terrain=[...island.obstacles,...kala.obstacles]
-  scene.add(island.group,kala.group);scene.updateMatrixWorld(true)
-  const mapped=(p:typeof origin):MappedStationWalk=>({contact:p.contact,contains:p.contains,
-    platformDeckAt:p.platformDeckAt,blocksNativePlatformAt:p.blocksNativePlatformAt})
-  const rooms=new Map([[station,mapped(origin)],[kalaStreetStation,mapped(receiver)]])
-  const originalStop=route.stations[i],receive=route.stations[k]
-  const supported=(x:Point,group:Group)=>{
-    const ray=new Raycaster(new Vector3(x[0],x[1]+.55,x[2]),new Vector3(0,-1,0),0,1)
-    return ray.intersectObject(group).some(r=>Math.abs(r.point.y-x[1])<.012)
-  }
-  try{
-    let frames=0
-    for(const hz of [15,60])for(const line of ['M1','M2'] as const){
-      const active=new MetroJourney(service,terrain,undefined,rooms)
-      const {run,offset,depart}=route.next(i,302400,undefined,line)
-      const last=run.calls[k].depart+offset
-      // Match a normal launch just before arrival, then naturally wait in
-      // place. CPU placement specifies only the exact tested platform point.
-      active.start({mode:'walk',index:i,direction:1,time:run.calls[i].arrive+offset-3,entrance:origin.entrance})
-      const idx=M300_DOORS.indexOf(-11.055)
-      const m=m300DoorFrame(route,route.stops[i].s,idx,'left',1)!
-      const foot=m.sill.clone().addScaledVector(m.out,1.26)
-      active.person={x:foot.x,y:originalStop.platform[0][1],z:foot.z,bearing:1.2,pitch:-.05}
-      const at:Point=[active.person.x,active.person.y,active.person.z]
-      assert.ok(supported(at,island.group),'genuine rendered Kulosaari boarding curb')
-      assert.ok(active.nativePlatformFoot(1,i,at))
-      const control=pose(at)
-      assert.ok(active.move(control,0,0)&&active.nearerTrack()===1)
-      const onA=(foot:readonly [number,number,number],p:typeof origin)=>p===origin&&active.nativePlatformFoot(1,i,foot)
-      const onB=(foot:readonly [number,number,number],p:StreetPortal)=>p===receiver&&active.nativePlatformFoot(1,k,foot)
-      const live=()=>({clock:active.clock,changes:active.changes})
-      let permit
-      for(let n=0;n<25*hz;n++){
-        active.advance(1/hz,{})
-        const frame=active.frames(1).find(f=>f.stop===i&&f.run===run&&f.offset===offset)
-        if(!frame||active.clock<depart-4.02)continue
-        permit=checkNativePassengerBoard(bound,frame,idx,at,onA,live())
-        assert.ok(permit,'a real moving scheduled service must open at exactly this active platform eye')
-        assert.equal(checkNativePassengerBoard(bound,frame,idx,at,onA),undefined)
-        assert.equal(checkNativePassengerBoard(bound,frame,idx,at,onA,{clock:active.clock+300}),undefined)
-        // A visually open instant immediately before the actual scheduled
-        // closing is insufficient to finish the continuous physical handoff.
-        const remaining=Array.from({length:300},(_,n)=>n/100).find(t=>route.sample(run,depart-t,offset).doors>=.95)
-        assert.notEqual(remaining,undefined)
-        const late=depart-remaining!,closing=route.sample(run,late,offset)
-        assert.ok(closing.doors>=.94&&route.sample(run,late+.94,offset).doors<.94)
-        assert.equal(checkNativePassengerBoard(bound,closing,idx,at,onA,{clock:late}),undefined)
-        assert.equal(checkNativePassengerBoard(bound,{...frame,doors:.9},idx,at,onA,live()),undefined)
-        assert.equal(checkNativePassengerBoard(bound,{...frame,speed:.02},idx,at,onA,live()),undefined)
-        assert.equal(checkNativePassengerBoard(bound,{...frame,s:frame.s+.05},idx,at,onA,live()),undefined)
-        assert.equal(checkNativePassengerBoard(bound,frame,idx+1,at,onA,live()),undefined)
-        const otherSide=m.sill.clone().addScaledVector(m.out,-3.3)
-        assert.equal(checkNativePassengerBoard(bound,frame,idx,[otherSide.x,at[1],otherSide.z],()=>true,live()),undefined)
-        assert.deepEqual([active.person.x,active.person.y,active.person.z],at)
-        assert.ok(active.board(true,{run,offset,s:frame.s,door:M300_DOORS[idx]}))
-        assert.deepEqual([active.person.x,active.person.y,active.person.z],at,'no pose or clock jump on board')
-        assert.equal(active.nativeRideDoor?.runId,run.id)
-        break
-      }
-      assert.ok(permit)
-      assert.equal(active.mode,'ride')
-      const t0=active.clock
-      assert.ok(t0<depart&&t0>depart-4.1)
-      assert.equal(active.takeOver(),false,'no conversion to detached manual mode')
-      assert.equal(active.save(),null,'pilot native ride cannot corrupt normal Continue')
-      let moving=false,crossed=0
-      for(let n=0;n<230*hz;n++){
-        active.advance(1/hz,{})
-        frames++
-        const f=active.train!
-        assert.equal(f.run,run);assert.equal(f.offset,offset)
-        if(f.speed>1){moving=true;assert.equal(f.doors,0)}
-        if(f.s>route.stops[i].s&&f.s<route.stops[k].s)crossed++
-        if(active.clock<last-4.02||f.stop!==k||f.speed!==0||f.doors<.94)continue
-        assert.ok(moving&&crossed>50*hz)
-        const target=active.nativeAlightFoot()!
-        assert.equal(target.station,receive)
-        const next:Point=[target.foot.x,target.foot.y,target.foot.z]
-        assert.ok(supported(next,kala.group),'original raised Kalasatama platform owns the actual berth')
-        const accepted=checkNativePassengerArrival(permit,f,next,onB,live())
-        assert.ok(accepted&&accepted.portal===receiver&&accepted.stopId==='1100602')
-        assert.equal(checkNativePassengerArrival(permit,{...f,s:f.s+.04},next,onB,live()),undefined)
-        assert.equal(checkNativePassengerArrival(permit,{...f,offset:offset+1},next,onB,live()),undefined)
-        assert.equal(checkNativePassengerArrival(permit,f,[next[0],next[1]-.15,next[2]],onB,live()),undefined)
-        assert.equal(checkNativePassengerArrival({...permit},f,next,onB,live()),undefined)
-        const pairedTracks=data.directions
-        data.directions=pairedTracks.map(d=>d.id===1?{...d,stops:[...d.stops]}:d)
-        try{
-          assert.equal(checkNativePassengerArrival(permit,f,next,onB,live()),undefined,'the original bound stop array must still own the active Stage')
-        }finally{data.directions=pairedTracks}
-        receiver.group.removeFromParent()
-        assert.equal(checkNativePassengerArrival(permit,f,next,onB,live()),undefined)
-        scene.add(receiver.group)
-        assert.ok(active.alight())
-        assert.equal(active.station,receive);assert.equal(active.mode,'walk')
-        assert.equal(active.nativeRideDoor,undefined)
-        assert.deepEqual([active.person.x,active.person.y,active.person.z],next)
-        assert.ok(active.move(active.person,0,0),'same real deck supports walking after release')
-        const before=active.person
-        assert.ok(Math.abs(active.clock-(last-4))<.13)
-        assert.ok(nativePassengerAperture({rail:route,s:f.s,doorIndex:idx,side:'right',openness:f.doors,
-          speed:f.speed,foot:next},()=>true))
-        assert.equal(active.person,before)
-        break
-      }
-      assert.equal(active.mode,'walk')
-      assert.equal(active.station.id,kalaStreetStation)
-    }
-    console.log('Actual timetable original native door and directional floor; no renderer claim',{frames})
-  }finally{origin.dispose();receiver.dispose();island.dispose();kala.dispose()}
 })

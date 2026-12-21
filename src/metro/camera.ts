@@ -43,7 +43,7 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
     const p=model.cab()
     cabin({...p,x:p.x-retreat*p.tx,z:p.z-retreat*p.tz},0,-.12)
   }
-  function compose(retreat:number,own:Car|undefined,dt:number,paused:boolean,manualPlatform=false):View{
+  function compose(retreat:number,own:Car|undefined,dt:number,paused:boolean):View{
     const eye=camera.position
     if(journey.walking){
       const p=journey.person
@@ -57,7 +57,7 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
       wasWalking=true;lastWalkX=p.x;lastWalkZ=p.z
       const gait=bob.sample(step,vx,vz,p.bearing,!!settings.reduced,cut)
       walkFov=gait.fov
-      eye.set(p.x+gait.side*Math.cos(p.bearing),p.y+(manualPlatform?nativeWalkEyeHeight:1.66)+gait.y,p.z+gait.side*Math.sin(p.bearing))
+      eye.set(p.x+gait.side*Math.cos(p.bearing),p.y+1.66+gait.y,p.z+gait.side*Math.sin(p.bearing))
       camera.rotation.set(p.pitch+gait.pitch,-p.bearing,gait.roll,'YXZ')
       return 'platform'
     }
@@ -100,13 +100,13 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
     return selected
   }
   function frame(aspect:number,own:Car|undefined,dt:number,paused:boolean,
-    options:{retreat?:boolean;manualPlatform?:boolean;retainLens?:boolean;sill?:boolean}={}){
+    options:{retreat?:boolean;retainLens?:boolean}={}){
     const panel=cabPanels[own?.model.geometry.stock??'M300']
     const classic=panel!==cabPanels.M300
     const halfPanel=classic?.65:M300_PANEL_WIDTH*.53
     const distance=classic?panel.distance:1
     const retreat=options.retreat?clamp(halfPanel/(aspect*Math.tan(38*Math.PI/180))-distance,0,.4):0
-    const view=options.sill?(camera.copy(streetCamera,false),'saloon' as const):compose(retreat,own,dt,paused,options.manualPlatform)
+    const view=compose(retreat,own,dt,paused)
     if(options.retainLens)return view
     const fit=2*Math.atan(halfPanel/((distance+retreat)*aspect))*180/Math.PI
     const minFov=view==='cab'?Math.max(fit,classic?65:0):0

@@ -308,7 +308,7 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
     }
   }
   for(const i of [0,1]){
-    const {fit}=boxes[i],w=flights[i].halfWidth+.096
+    const w=flights[i].halfWidth+.096
     const [x,y,z]=flights[i].to
     q.box(x,y+3.16,z-.097,w*2,.569,.51,0x43403d)
     q.box(x,y+3.171,z-.361,w*2,.554,.061,0x645046)

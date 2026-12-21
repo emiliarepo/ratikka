@@ -17,18 +17,6 @@ MARK_CALL = re.compile(rb'(?<![\w$.])loadOperatorMark\s*\(\s*\)\s*\.\s*catch\s*\
 FLEET_IMPORT = re.compile(rb"""(?m)^import\s*\{([^}]*)\}\s*from\s*(['"])\./fleet\.js\2""")
 
 
-# These source-only optics/rail proofs consume a private local signature
-# that the production app does not issue. Keep them in the source/test tree,
-# not in Pages. Unknown dependencies on these paths fail the prepack check.
-PUBLIC_OMIT_METRO = {
-    'metro/access/signed-local-corridor.js', 'metro/access/local-corridor-owner.js',
-    'metro/access/manual-mixed-owner-evidence.js', 'metro/access/sorn-east-cab-owner.js',
-    'metro/access/sorn-redi-cab-handoff.js', 'metro/access/kulosaari-bridge-cab-owner.js',
-    'metro/access/west-kulosaari-rail-owner.js', 'metro/access/west-redi-cab-owner.js',
-    'metro/access/tapiola-manual-terminal-reach.js', 'metro/kulosaari/west-ballast-fragment.js',
-}
-
-
 def public_stage(data):
     """Disable the optional local operator mark in the staged browser entrypoint."""
     if not MARK_NAME.search(data):
@@ -288,10 +276,8 @@ def assemble(destination, revision, include_city=True):
                 data=public_stage(data)
             put(f[4:],data)
         for name,data in compiled_modules(commit):
-            if name.endswith('/test.js') or not include_city and name in PUBLIC_OMIT_METRO:
+            if name.endswith('/test.js'):
                 continue
-            if not include_city and any(Path(omitted).name.encode() in data for omitted in PUBLIC_OMIT_METRO):
-                raise ValueError('Pages application still imports a private Metro-only module: '+name)
             if (base/name).exists():
                 raise ValueError('Both JavaScript and TypeScript provide '+name)
             if name=='view/stage.js':

@@ -3,15 +3,7 @@ import {AALTO} from './aalto/layout.js'
 import {nativeRuoholahtiFrame} from './access/native-ruoholahti-area.js'
 import {ruoholahtiStreetStation} from './west/ruoholahti-street.js'
 import {mountedSourceSornainenA,sornainenAStation} from './access/source-sorn-a.js'
-import {bindManualFinalSill,m300SillBodySweep} from './access/manual-final-sill-study.js'
-import {nativeManualTerminalReceivers} from './access/native-manual-terminal-receiver.js'
-import {createLiveCabEgress} from './access/live-cab-egress.js'
-import type {CabStudyInput} from './m300/cab-egress-study.js'
 import type {JourneyInput} from '../core/session.js'
-import {ordinaryManualStage,qualifyOrdinaryManual} from './access/ordinary-manual-stage.js'
-import {resolveManualCommonRail} from './access/manual-span-inventory.js'
-import type {MetroStart} from './journey.js'
-import {cityRevision,cityProducer} from '../core/city-url.js'
 import type {LocalHertsiWalkLeaf} from './access/local-hertsi-walk.js'
 import {tapiolaId} from './tapiola/layout.js'
 import {startNativeDoorEye} from './access/native-door-eye.js'
@@ -42,7 +34,6 @@ import type {SkyTime} from '../view/weather.js'
 import {createDisplays} from './displays/index.js'
 import {platformReflections} from './stations/reflection.js'
 import {createStations,exactCompiledIsland} from './stations/index.js'
-import {exactNativeTapiolaRoom} from './tapiola/index.js'
 import {metroCamera} from './camera.js'
 import {createExchange} from './exchange/index.js'
 import {metroFleet} from './fleet.js'
@@ -106,7 +97,7 @@ function audioMix(context:AudioContext,caption:(line:string|null)=>void){
 }
 
 export function underground(data:MetroData,service:MetroService,settings:MetroSettings,context:AudioContext|undefined,
-                            caption:(line:string|null)=>void,seed:number,stage:Stage,nativeAaltoARoom=false,nativeAaltoBRoom=false,hertsiWalk?:LocalHertsiWalkLeaf,sourceEastWalk=false){
+                            caption:(line:string|null)=>void,seed:number,stage:Stage,nativeAaltoARoom=false,hertsiWalk?:LocalHertsiWalkLeaf,sourceEastWalk=false){
   const network=service.throughService&&stage.metroNetwork?.data===data?stage.metroNetwork:undefined
   const scene=network?stage.scene:new T.Scene()
   const layer=network?.root??scene
@@ -137,9 +128,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
   const publicAalto=!!westRoomFit(street?.portals,stage.scene,data,AALTO)
-  const stream=!!network&&!stage.localCorridor?.manualSeal
+  const stream=!!network
   const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)&&!branch?.walks.has(s.id)):data.stations,
-    quality,!!data.helmakuja,data.stations,openings,publicAalto||nativeAaltoARoom,stage.city.tapiolaRoom,publicAalto||nativeAaltoBRoom,sornA?.apron,stream)
+    quality,!!data.helmakuja,data.stations,openings,publicAalto||nativeAaltoARoom,stage.city.tapiolaRoom,publicAalto,sornA?.apron,stream)
   const sornIsland=sornA&&data.stations.find(s=>s.id===sornainenAStation)
   const harbourIsland=data.stations.find(s=>s.id===ruoholahtiStreetStation)
   const harbourHost=new T.Group()
@@ -153,14 +144,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   if(easternCity)stations.obstacles.push(...easternCity.obstacles)
   if(stage.city.kalasatama)stations.obstacles.push(...stage.city.kalasatama.obstacles)
   if(stage.city.kulosaari)stations.obstacles.push(...stage.city.kulosaari.obstacles)
-  const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket,stage.localCorridor?.manualSeal?'all':stream?'nearby':'visible')
+  const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket,stream?'nearby':'visible')
   const crowd=createCrowd(data.stations,[
     ...stations.obstacles,...(easternCity?.crowdObstacles??[]),...(stage.city.kalasatama?.crowdObstacles??[]),
   ],quality,seed,service.throughService?places:[],stations.deferred)
   const journey=new MetroJourney(service,stations.obstacles,atlas&&{
     pack:atlas.pack,supports:(id,deck)=>atlas.routes.some(r=>r.id===id&&r.deck===deck),
-    platform:(id,dir,foot,to)=>id==='1000111'&&(liveSill||manualStage?.platform)?
-      !!stage.city.east?.platform(id,dir,foot,to):hertsiWalk&&id===hertsiWalk.route.station?
+    platform:(id,dir,foot,to)=>hertsiWalk&&id===hertsiWalk.route.station?
       dir===hertsiWalk.route.deck&&hertsiWalk.platform(foot,to):!!(sourceEastWalk&&stage.sourceEast?.live()?stage.city.east:east)?.platform(id,dir,foot,to),
   },mappedWalks,id=>stations.deferred.get(id)?.ensure())
   const exchange=createExchange(service,quality,seed)
@@ -191,8 +181,6 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   stageTapiola.name='Tapiola original Stage train and platform traffic'
   const stageG=new T.Group()
   stageG.name='Keilaniemi G platform and live Metro actors in the city Stage'
-  const stageAaltoB=new T.Group()
-  stageAaltoB.name='Aalto Tietotie B platform and live Metro actors in the city Stage'
   const stageF=new T.Group()
   stageF.name='Keilaniemi F platform and live Metro actors in the city Stage'
   const stageLautta=new T.Group()
@@ -218,8 +206,6 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const landingPlane=new T.Plane()
   const landingClip=[landingPlane]
   function look(dx:number,dy:number){
-    if(liveSill){liveSill.look(dx,dy);return}
-    if(liveCabEgress){liveCabEgress.look(dx,dy);return}
     eyes.look(dx,dy)
   }
   const eyes=metroCamera(journey,camera,settings,stage.camera)
@@ -237,68 +223,12 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     try{return draw()}
     finally{for(const {mesh,street} of borrowed)street.add(mesh)}
   }
-  let manualStage:ReturnType<typeof ordinaryManualStage>
-  let liveCabEgress:ReturnType<typeof createLiveCabEgress>
-  let liveSill:ReturnType<NonNullable<ReturnType<typeof bindManualFinalSill>>['startFromAisle']>
-  let seatRequested=false,partitionRequested=false,passengerRequested=false
-  let egressInput:CabStudyInput={}
   function advance(dt:number,input:JourneyInput){
-    if(seatRequested||liveCabEgress||liveSill){
-      egressInput={forward:input.forward,right:input.right,turn:input.turn}
-      journey.advance(dt,{brake:1})
-    }else{
-      const rider=journey.rider
-      journey.advance(dt,input,journey.mode==='ride'?journey.rate:1)
-      if(rider&&!journey.rider&&journey.mode==='drive'){
-        eyes.seated(rider)
-      }
-    }
+    const rider=journey.rider
+    journey.advance(dt,input,journey.mode==='ride'?journey.rate:1)
+    if(rider&&!journey.rider&&journey.mode==='drive')eyes.seated(rider)
   }
-  function interactCabEgress(){
-    if(!manualStage?.active||manualStage.closed||liveSill)return false
-    if(liveCabEgress){
-      if(liveCabEgress.aisle){passengerRequested=true;return true}
-      if(liveCabEgress.standing)partitionRequested=true
-      return true
-    }
-    if(!journey.stoppedCabEgressReady())return false
-    seatRequested=true
-    return true
-  }
-
-  function prepareOrdinaryManual(start:MetroStart){
-    const signed=stage.localCorridor,seal=signed?.manualSeal
-    if(!signed||!seal||signed.metro!==data||seal.revision!==cityRevision||seal.appSource!==cityProducer)return
-    const approaches=stage.metroApproaches
-    // This composed source has actual compiled bore and CityView eastern
-    // rail identity. The four open-owner bands need separate mixed-portal
-    // receipts; neither neighbouring endpoint nor an old slice grants them.
-    // Admission still fails closed on unqualified rail classes, and these
-    // receivers only name physically owned original terminal rooms.
-    const arrivals=nativeManualTerminalReceivers(data,service,stage)
-    const q=qualifyOrdinaryManual({seal,data,service,approaches,scene:stage.scene,outer:scene,arrivals,
-      railClasses:new Set(['bore','city-eastern-track']),
-      owners:(span,inventory)=>{
-        const inventoryOwner=resolveManualCommonRail({inventory,dir:span.dir,s:(span.a+span.b)/2,
-          stage:stage.scene,outerWorld:scene,cityLandmarks:stage.city.layers.landmarks,
-          compiled:span.rail==='bore'?tunnels:stage.city.eastTrack??stage.scene})
-        if(!inventoryOwner||inventoryOwner.span.key!==span.key)return
-        const room=span.platform&&data.stations.find(s=>s.id===span.platform)
-        const keep=room&&room.id===tapiolaId?exactNativeTapiolaRoom(stage.city.tapiolaRoom,room):
-          room&&room.id==='1000111'&&arrivals.get(0)?.live?.current()?arrivals.get(0)?.owner:undefined
-        const borrow=room&&room.id!==tapiolaId?exactCompiledIsland(stations,room):undefined
-        if(room&&!keep&&!borrow)return
-        const platform=keep??borrow
-        return {platform,parts:[...inventoryOwner.parts,...(platform?[platform]:[])],
-          borrow:[...(inventoryOwner.kind==='borrow-western-bore'?inventoryOwner.parts:[]),...(borrow?[borrow]:[])]}
-      }},seal)
-    if(q.grant){
-      manualStage=ordinaryManualStage(q.grant,journey,start,stage)
-      if(manualStage)eyes.choose('cab')
-    }
-    return q
-  }
-  function render(display:T.WebGLRenderer,dt:number,paused:boolean,keepStreetSession=false,routeOwnsStage=false,nativeAaltoA=false,fromKamppiD=false,nativeLauttaB=false,centralStreetDoor?:StreetPortal,nativeKeilaSide?:'F'|'G',nativePassengerTrip=false,nativeTapiolaH=false,nativeAaltoB=false){
+  function render(display:T.WebGLRenderer,dt:number,paused:boolean,keepStreetSession=false,routeOwnsStage=false,nativeAaltoA=false,fromKamppiD=false,nativeLauttaB=false,centralStreetDoor?:StreetPortal,nativeKeilaSide?:'F'|'G',nativePassengerTrip=false,nativeTapiolaH=false){
     const j=journey
     if(sourceEastWalk&&!stage.sourceEast?.live())return
     const access=j.access
@@ -317,8 +247,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const centralSelected=centralStreetDoor&&j.walking&&j.station.id===centralBankStation?centralStreetDoor:undefined
     const nativeCentral=!!centralSelected&&!!centralRoom&&!!central&&keepStreetSession&&
       central.bank.group.parent===stage.scene&&(centralOwnedNativeOrigin(stage.scene,central.doors,centralSelected)||
-        sourceCentralOrigin(central.portals,stage.scene,data,centralSelected.entrance,true)===centralSelected||
-        stage.localCorridor?.central(centralSelected.entrance,true)===centralSelected)
+        sourceCentralOrigin(central.portals,stage.scene,data,centralSelected.entrance,true)===centralSelected)
     if(centralSelected&&!nativeCentral)return // Never fall back into a detached Central scene.
     const wantsSorn=j.walking&&j.station.id===sornainenAStation&&routeOwnsStage
     if(wantsSorn)stations.deferred.get(j.station.id)?.ensure()
@@ -355,7 +284,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(connector)silence()
     }
     const platform=!access||access.s>=access.route.length-9
-    if((nativeAaltoA||nativeAaltoB||nativeKeilaSide)&&!platform){
+    if((nativeAaltoA||nativeKeilaSide)&&!platform){
       // The permanent shaft and halls already belong to Stage. Never fall
       // back to an isolated passage draw after a physical A threshold.
       if(sharedFrame())camera.copy(stage.camera,false)
@@ -363,8 +292,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     const {own,nearest}=platform?updateCars():{own:undefined,nearest:undefined}
     const aspect=display.getSize(screenSize).x/screenSize.y
-    const view=eyes.frame(aspect,own,dt,paused,{retreat:!manualStage&&!network,manualPlatform:manualStage?.platform,
-      retainLens:sharedStreet,sill:!!liveSill})
+    const view=eyes.frame(aspect,own,dt,paused,{retreat:!network,retainLens:sharedStreet})
     const inCar=!!(!network&&nativePassengerTrip&&j.nativeRideDoor&&own&&!j.walking)
     if(inCar!==lastNativePassengerInCar){
       // Both poses are in the one original world. The standing camera is
@@ -448,8 +376,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const outside=daylight>=-150&&(!access?.route.lift||access.s<1.6)
     const aperture=eastCoveredRail&&!outside&&!connector?stage.city.eastTrack?.westSightline(camera):undefined
     const drawExterior=outside||!!aperture
-    if(!network&&!manualStage&&!sharedStreet&&!nativeAaltoA&&!nativeAaltoB&&!nativeHaka&&!nativeKamppi&&!nativeLauttaB&&!nativeCentral&&!nativeKeilaSide&&!nativeUniversity&&!nativePassengerTrip&&!nativeTapiolaH)display.info.reset()
-    if(network||manualStage||sharedStreet||nativeAaltoA||nativeAaltoB||nativeHaka||nativeKamppi||nativeLauttaB||nativeCentral||nativeKeilaSide||nativeUniversity||nativePassengerTrip||nativeTapiolaH){
+    if(!network&&!sharedStreet&&!nativeAaltoA&&!nativeHaka&&!nativeKamppi&&!nativeLauttaB&&!nativeCentral&&!nativeKeilaSide&&!nativeUniversity&&!nativePassengerTrip&&!nativeTapiolaH)display.info.reset()
+    if(network||sharedStreet||nativeAaltoA||nativeHaka||nativeKamppi||nativeLauttaB||nativeCentral||nativeKeilaSide||nativeUniversity||nativePassengerTrip||nativeTapiolaH){
       const sun=clamp((daylight+26)/32,0,1)
       light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
     }else if(daylight>=-350){
@@ -513,49 +441,6 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(!presented)throw Error('Metro and street clocks diverged')
       return
     }
-    if(manualStage){
-      const actors=[crowd.group,displays.group,exchange.group,...[...cars.values()].flatMap(
-        car=>[car.model.group,...car.riders?[car.riders.group]:[]])]
-      if(manualStage.platform){
-        manualStage.framePlatform(display,paused?0:dt,camera,actors)
-        return
-      }
-      manualStage.frame(display,paused?0:dt,camera,actors,seatRequested||liveCabEgress||liveSill?(lease,eye)=>{
-        if(!own||!own.near||!manualStage)return false
-        if(liveSill){
-          if(paused||dt===0)return true
-          const exact=manualStage.terminalFrame(lease,eye)
-          if(!exact||!liveSill.step(dt,egressInput,exact.launch.direction===0?'right':'left'))return false
-          if(liveSill.promoted){liveSill=undefined;liveCabEgress=undefined;camera.copy(eye,false)}
-          return true
-        }
-        if(!liveCabEgress){
-          seatRequested=false
-          liveCabEgress=createLiveCabEgress(stage.scene,eye,stage.game,j,lease,own.model)
-          return true
-        }
-        if(liveCabEgress.model!==own.model)return false
-        const interact=partitionRequested&&!paused
-        if(interact)partitionRequested=false
-        if(!liveCabEgress.frame(paused?0:dt,{...egressInput,partition:interact}))return false
-        if(passengerRequested&&!paused){
-          passengerRequested=false
-          const exact=manualStage.terminalFrame(lease,eye),car=own.model.leadCab?.car
-          if(!exact||!car||!liveCabEgress.aisle)return true
-          const stock=own.model.group,stockClear=m300SillBodySweep(car)
-          const bound=bindManualFinalSill({seal:exact.seal,data,scene:stage.scene,outer:scene,camera:eye,
-            session:stage.game,room:exact.receiver.room,stock,car,
-            floor:exact.receiver.floor,bodyClear:exact.receiver.bodyClear,stockClear,
-            ownsFrame:()=>!!manualStage?.terminalFrame(lease,eye),
-            promote:(owner,walker,velocity)=>manualStage?.promotePlatform(owner,eye,
-              ()=>j.adoptManualTerminalPlatform(stage.game,owner,walker,velocity))===true},j,exact.launch)
-          const ready=bound?.startFromAisle(liveCabEgress.aisleReceipt(),lease)
-          if(ready&&j.toggleDoors())liveSill=ready
-        }
-        return true
-      }:undefined)
-      return // Active Manual & terminal walk always use the original Stage.
-    }
     if(nativeTapiolaH){
       const objects=[tunnels.group,crowd.group,displays.group,exchange.group,...[...cars.values()]
         .flatMap(car=>[car.model.group,...car.riders?[car.riders.group]:[]])]
@@ -571,15 +456,15 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(drawMetroInNativeStage(display,stage.scene,stageRider,objects,shared))camera.copy(stage.camera,false)
       return
     }
-    if(nativeAaltoA||nativeAaltoB||nativeLauttaB||nativeKeilaSide){
+    if(nativeAaltoA||nativeLauttaB||nativeKeilaSide){
       // The City renders both services together, with its original actors
       // and depth. Borrow existing rail/platform art and live occupants
       // for this one native frame, not a separate underground scene.
       const objects=[stations.group,tunnels.group,crowd.group,displays.group,exchange.group,...[...cars.values()]
         .flatMap(car=>[car.model.group,...car.riders?[car.riders.group]:[]])]
       const host=nativeLauttaB?stageLautta:stageMetro
-      if(nativeKeilaSide||nativeAaltoB){
-        if(drawMetroInNativeStage(display,stage.scene,nativeAaltoB?stageAaltoB:nativeKeilaSide==='F'?stageF:stageG,objects,sharedFrame))camera.copy(stage.camera,false)
+      if(nativeKeilaSide){
+        if(drawMetroInNativeStage(display,stage.scene,nativeKeilaSide==='F'?stageF:stageG,objects,sharedFrame))camera.copy(stage.camera,false)
         return
       }
       host.add(...objects)
@@ -678,8 +563,6 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     caption(null)
   }
   function dispose(){
-    manualStage?.close();manualStage=undefined
-    liveCabEgress=undefined;liveSill=undefined;seatRequested=partitionRequested=passengerRequested=false
     silence()
     if(!central)bank?.dispose()
     if(branch)stage.scene.add(branch.group)
@@ -699,13 +582,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     exchange.update(clock,eye,near)
     updateStationTraffic(eye,false,!!concourseAudio)
   }
-  return {journey,scene,camera,bank,render,look,reset,choose:eyes.choose,silence,dispose,east,prepareOrdinaryManual,advance,interactCabEgress,
+  return {journey,scene,camera,bank,render,look,reset,choose:eyes.choose,silence,dispose,east,advance,
     shared:!!network,
     attachAudio,
     stepOff:eyes.stepOff,reverse:eyes.reverse,
-    get ordinaryManual(){return manualStage},
-    get inputMode(){return liveCabEgress||liveSill||seatRequested||journey.changingEnds||journey.rider&&journey.mode==='ride'?'walk' as const:journey.mode},
-    get cabEgress(){return liveSill?'sill':liveCabEgress?.aisle?'aisle':liveCabEgress?.standing?'standing':liveCabEgress?'supported':seatRequested?'requested':undefined},
+    get inputMode(){return journey.changingEnds||journey.rider&&journey.mode==='ride'?'walk' as const:journey.mode},
     get view(){return eyes.view},zoom:eyes.zoom
   }
 }

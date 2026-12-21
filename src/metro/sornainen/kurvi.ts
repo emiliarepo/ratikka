@@ -1,5 +1,5 @@
 import type {Ground} from '../../core/spatial.js'
-import {add,dot,normal,sub,passage,section,unit,type Plan,type Passage,type Section} from '../access/passage.js'
+import {add,dot,normal,sub,passage,section,unit,type Plan,type Section} from '../access/passage.js'
 import {createLiftCar} from '../access/lift-car.js'
 import type {StreetThreshold} from '../access/street-portal.js'
 import type {NativeStreetDoor} from '../access/native-activation.js'

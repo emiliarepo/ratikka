@@ -153,19 +153,6 @@ function contains(p:Plan[],x:number,z:number){
   return inside
 }
 
-const authoredMetro=new WeakMap<object,Readonly<{root:T.Group;rail:T.Mesh;far:T.Mesh;near:readonly T.Object3D[]}>>()
-export function originalRediMetro(source:object,scene:T.Scene,landmarks:T.Group){
-  const owner=authoredMetro.get(source)
-  if(!owner||owner.root.parent!==landmarks||[owner.rail,owner.far,...owner.near].some(p=>p.parent!==owner.root))return
-  let mounted=false
-  for(let p:T.Object3D|null=landmarks;p;p=p.parent)if(p===scene){mounted=true;break}
-  if(!mounted)return
-  const names=new Set([owner.root.name,owner.rail.name,owner.far.name])
-  let duplicate=false
-  scene.traverse(p=>{if(names.has(p.name)&&p!==owner.root&&p!==owner.rail&&p!==owner.far)duplicate=true})
-  if(!duplicate)return owner
-}
-
 export function createRedi(daylight=false,streetA=false,northLift=false,southLift=false,extended=false,stream=false){
   const group=new T.Group(),night={value:0},mat=material(night),solids:[Plan[],number,number][]=[]
   group.name='REDI'
@@ -406,14 +393,12 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
   box(-77,-18.27,97,8.52,17.87,18.42,0x8c9393)
   for(const z of [-22.95,-9.75])box(-77,z,97,4.68,17.89,18.02,0x9ab3bb,light)
   for(const x of [-68,-48,14])box(x,-16,1.8,5,-1,10.53,stone)
-  const metroShell=batch('Kauppakeskus ja Bryga')
+  batch('Kauppakeskus ja Bryga')
   const decks=passages(group,streetA,southLift,extended)
 
   arcade(kit,facet,streetA,extended)
   batch('REDI – taitetut kirjaimet',560)
-  const beforeStation=group.children.length
   stationDetail(kit,daylight,streetA,streetA&&northLift,streetA&&southLift,extended)
-  const metroNear=Object.freeze(group.children.slice(beforeStation))
   const detail=kit.finish()
 
   const near:{mesh:T.Mesh,sphere:T.Sphere,range:number,counts?:number[]}[]=[]
@@ -464,14 +449,9 @@ export function createRedi(daylight=false,streetA=false,northLift=false,southLif
       if(m instanceof T.Mesh)m.geometry.dispose()
     }
     releasePark()
-    authoredMetro.delete(result)
     decks.dispose()
     detail.dispose()
     mat.dispose()
   }}
-  // Record the already-built original rail, structural shell, and station
-  // detail batches. The two visual tiers are never alternative scene roots.
-  if(daylight&&streetA&&metroNear.length)
-    authoredMetro.set(result,Object.freeze({root:group,rail:decks.mesh,far:metroShell,near:metroNear}))
   return result
 }
