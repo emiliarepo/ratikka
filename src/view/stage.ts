@@ -1,3 +1,4 @@
+import {packStationLighting} from './packed.js'
 import {queueMobileStartup} from './mobile-startup.js'
 import {prepareSourceEastAccess} from '../metro/access/source-east-atlas.js'
 import {attachTapiolaHStageOwner,sourceTapiolaHStageFit,tapiolaHDepthRole} from '../metro/tapiola/h-native-factory.js'
@@ -562,6 +563,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       kiven?.room??(await import('../metro/kivenlahti/access.js')).kivenlahtiRoom(stations,quality)]
   })()
   for(const room of westRooms)scene.add(room.group)
+  if(mobileBoot){
+    for(const root of [metroNetwork?.root,city.east?.group,city.tapiolaRoom?.group,
+      eastern?.scenery.group,...components.map(d=>d.group),...westRooms.map(room=>room.group)]){
+      if(root)packStationLighting(root)
+    }
+  }
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
   const weatherFX=showers(scene,sky)
