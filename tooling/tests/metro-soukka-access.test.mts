@@ -426,6 +426,8 @@ test('Soukka packed streets support both directions, including the covered B pla
     assert.deepEqual(raw.blocked,before)
     assert.ok(!raw.buildings.some(b=>b.renderTri))
     assert.ok(tile.buildings.some(b=>b.renderTri))
+    const roof=tile.buildings.find(b=>b.id==='bw1109614273')?.renderTri?.filter((_,i)=>i%3===1)
+    if(roof)assert.equal(Math.max(...roof),3681)
     ground.tiles.set(key,tile)
   }
   for(const {at,label,lanes,length,approach} of doors)for(const lane of lanes){
