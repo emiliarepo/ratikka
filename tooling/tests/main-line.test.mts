@@ -9,7 +9,7 @@ for(const hz of [15,60])test('Independent through lifts at '+hz+' Hz',()=>{
   const root=new Group()
   const bank=stationLifts(root,[0,20].map(x=>({
     center:[x,0],direction:[1,0],levels:[31,20],id:String(x),
-    hint:'Tikkurila',destinations:['Asemasilta','Raide 6']
+    destinations:['Asemasilta','Raide 6']
   })))
   const walker={x:0,y:31,z:0}
   assert.equal(bank.canSave(walker),false)
@@ -88,7 +88,7 @@ test('Tikkurila stairs and ramps meet both underpasses in either direction',()=>
 test('Puistola selects the occupied car when both lift call zones overlap',()=>{
   const bank=stationLifts(new Group(),[-1.17,1.17].map(x=>({
     center:[x,0],direction:[0,1],levels:[18.98,13.65],id:String(x),
-    hint:'Puistola',destinations:['Raiteet 3–4','Alikulku']
+    destinations:['Raiteet 3–4','Alikulku']
   })))
   const walker={x:1.17,y:18.98,z:0}
   assert.equal(bank.lift(walker,true)?.handled,true)

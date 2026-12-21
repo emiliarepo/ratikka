@@ -121,7 +121,7 @@ def check_legacy(page, url):
      if(!j.walking)throw Error('Still aboard')
      const link=room(33,-.46),turn=room(26,-.46),side=plan.liftD+.11
      for(const q of [room(38,-1.28),link,turn,room(25.5,side),room(plan.liftBack+.54,side)])go(q)
-     if(j.mappedWalk.contact.interaction([p().x,p().y,p().z])?.hint!=='Lift ready')lift()
+     if(j.mappedWalk.contact.interaction([p().x,p().y,p().z])?.label==='Call lift')lift()
      go(room(plan.liftS,side))
      lift()
      for(const q of [room(13,side),room(10,1.63),room(8,0),room(.75,-.26),room(-1.7,-.26)])go(q)

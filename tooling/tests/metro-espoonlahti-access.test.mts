@@ -120,7 +120,7 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
     const atDoor=(d:number,v=0)=>{const [u,w]=door.at(d,v);return world(u,door.y,w)}
     walk(...door.at(-3.5))
     walk(...door.at(-1))
-    assert.match(contact.interaction!(at())?.hint??'',/Metro M/)
+    assert.equal(contact.interaction!(at()),undefined)
     walk(...door.at(2.8))
     assert.ok(crossedStreetPortal(portal.threshold,atDoor(-.1),atDoor(.1),false))
     assert.ok(crossedStreetPortal(portal.threshold,atDoor(.1),atDoor(-.1),true))
@@ -142,7 +142,7 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
       for(const [u,w] of route)walk(u,w)
       car(true,0,true)
       for(const [u,w] of top)walk(u,w)
-      assert.match(contact.interaction!(at())?.hint??'',/change for Metro M/)
+      assert.equal(contact.interaction!(at()),undefined)
       doorWalk(true)
     }else{
       for(const [u,w] of top.reverse())walk(u,w)
@@ -215,7 +215,6 @@ for(const hz of [15,60])test('Lippulaiva · east hall to C and back at '+hz+' Hz
   const [x,y,z]=east.world(56,hall,3)
   const p={x,y,z,bearing:0,pitch:0}
   const at=():Point=>[p.x,p.y,p.z]
-  const hint=()=>contact.interaction!(at())?.hint??''
   function walk([x,,z]:Point){
     const steps=Math.ceil(Math.hypot(x-p.x,z-p.z)*hz/1.65)
     for(let i=steps;i>0;i--){
@@ -231,11 +230,9 @@ for(const hz of [15,60])test('Lippulaiva · east hall to C and back at '+hz+' Hz
   const route=[east.world(56,hall,3),east.world(56,hall,-10.5),mid,
     west.world(59.75,hall,-10.5),west.world(68,hall,-25)]
   for(const point of route)walk(point)
-  assert.match(hint(),/C .*lift to 2/i)
   walk(west.world(68,hall,-27))
-  assert.match(hint(),/enter the cabin/)
+  assert.equal(contact.interaction!(at()),undefined)
   for(const point of route.reverse())walk(point)
-  assert.match(hint(),/west hall/)
   for(const offset of [7.9,13.1]){
     const [x,,z]=frame.world([frame.length/2,0,offset])
     assert.equal(contact.floor(mid,x,z),undefined)
@@ -254,7 +251,7 @@ test('Espoonlahti closes unverified street openings and rejects mismatched fits'
   for(const end of [room.west,room.east])for(const door of [end.layout.low,end.layout.high]){
     const [u,w]=door.at(-.6)
     const inside=end.world(u,door.y,w)
-    assert.match(room.walk.contact.interaction!(inside)?.hint??'',/closed/)
+    assert.equal(room.walk.contact.interaction!(inside),undefined)
     const [x,,z]=door.point
     assert.equal(room.walk.contact.floor(inside,x,z),undefined)
     const origin=new Vector3(...inside)

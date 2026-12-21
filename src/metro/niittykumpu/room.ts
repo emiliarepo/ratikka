@@ -53,7 +53,7 @@ export function westHall(stations:readonly Station[],quality:'light'|'high',grou
       [u+1.15*(a*Math.cos(yaw)+b*Math.sin(yaw)),v+1.15*(b*Math.cos(yaw)-a*Math.sin(yaw))])))
     const car=orientedLift({cx:0,cz:0,width:1.04,depth:1.15,door:.77,upperSide:i?1:-1,sameSide:!i,
       levels:i?[street,hall]:[hall,platform],travel:i?6:14,atBottom:true,
-      name:'Niittykumpu · Hissi',cab:'Hissikori',hint:i?'Ticket hall −1 / Niitty A, C · 1':'Metro −3 / Ticket hall −1',
+      name:'Niittykumpu · Hissi',cab:'Hissikori',
       destinations:i?['Niitty A, C · 1','Ticket hall −1']:['Ticket hall −1','Metro −3']},[x,z],[Math.cos(angle-yaw),Math.sin(angle-yaw)])
     // The lower shafts end beneath the mall's step-free approach.
     if(!i){
@@ -73,7 +73,7 @@ export function westHall(stations:readonly Station[],quality:'light'|'high',grou
       return Math.abs(a)<1.45&&Math.abs(b)<1.32
     })
   }
-  const walk:MappedStationWalk={contains,contact:hallContact(cars,contains,'Niittykumpu · A / C · Metro',
+  const walk:MappedStationWalk={contains,contact:hallContact(cars,contains,
     (from,x,z)=>{
       const p=local(x,z),[u,v]=p,y=from[1],lane=belt(p,y)
       if(lane)return lane.height

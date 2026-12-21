@@ -13,7 +13,6 @@ interface Incline {
   head:Readonly<Point>
   toe:Readonly<Point>
   name:string
-  hint:string
   upper:string
   lower?:string
   first?:LiftFloor
@@ -25,7 +24,7 @@ interface Incline {
 }
 
 export function inclinedLift(spec:Incline){
-  const {head,toe,name,hint,upper,lower='platform',first=0,coveredHead=0}=spec
+  const {head,toe,name,upper,lower='platform',first=0,coveredHead=0}=spec
   const run=Math.hypot(toe[0]-head[0],toe[2]-head[2]),rise=head[1]-toe[1]
   const ux=(toe[0]-head[0])/run,uz=(toe[2]-head[2])/run
   const carEnd=inclineCarEnd,carSide=.78,leaf=.64,body=.196,side=inclineHalf
@@ -277,19 +276,17 @@ export function inclinedLift(spec:Incline){
         if(inCar(at)){
           const direct=r.level===0?1:0,bySide=middle&&d*middle.side>.2
           const to=r.level===2?(s<center-.10?0:1):bySide?2:direct
-          return clock.cabin(destinations,to,apply,'Inclined lift to ',()=>{accepted=true})
+          return clock.cabin(destinations,to,apply,()=>{accepted=true})
         }
         if(middle&&atMiddle(at)&&Math.abs(s-landing)<carEnd&&d*middle.side>=carSide&&d*middle.side<side+1.4){
-          if(r.phase!=='ready')return {hint:'Inclined lift · wait for the doors · '+destinations[r.target]}
-          if(r.level===2)return {hint:'Step inside the inclined lift'}
-          return {label:'Call inclined lift',hint,handled:apply?clock.request(2):undefined}
+          if(r.phase!=='ready'||r.level===2)return
+          return {label:'Call lift',handled:apply?clock.request(2):undefined}
         }
         if(f===undefined||Math.abs(d)>side)return
         const outside=(s-sill(f))*sign(f)
         if(outside<0||outside>1.40)return
-        if(r.phase!=='ready')return {hint:'Inclined lift · wait for the doors · '+destinations[r.target]}
-        if(r.level===f)return {hint:'Step inside the inclined lift'}
-        return {label:'Call inclined lift',hint,handled:apply?clock.request(f):undefined}
+        if(r.phase!=='ready'||r.level===f)return
+        return {label:'Call lift',handled:apply?clock.request(f):undefined}
       },
       canSave:at=>!inCar(at,.18),
       ownsFloor:at=>inCar(at),

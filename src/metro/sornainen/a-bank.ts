@@ -63,7 +63,7 @@ export async function createSornainenABank(apron:SornainenNorthApron,ground:Pick
   const group=new Group(),cars=kurviLifts(hall,east.entrances[0])
   group.name='Sörnäinen · Vaasanpuistikko, Kurvi and ticket hall'
   const inclines=([-1,1] as const).map((k,i)=>bankLift(strips[12],k*(bankHalf+lobbyWidth)/2,{
-    glazedDoors:true,glazedSide:k===1?-1:1,name:'Sörnäinen '+(i+1),hint:'Sörnäinen · Hissi '+(i+1),upper:'Lippuhalli · Biljetthall',
+    glazedDoors:true,glazedSide:k===1?-1:1,name:'Sörnäinen '+(i+1),upper:'Lippuhalli · Biljetthall',
   }))
   const seaCut=()=>[bankCut(),...inclines.map(c=>c.water())].join('\n')
   group.add(...cars.map(c=>c.group),...inclines.map(c=>c.group))
