@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {pitch,readCap} from '../web/solid/pitched.js'
 import {dress,neighbours} from '../web/residential/dress.js'
+import {skylineRow} from '../web/view/horizon.js'
 import {BLOCKS,HOUSES,PRIOR_GRID} from '../web/residential/priors.js'
 import {ShapeUtils,Vector2} from 'three'
 
@@ -88,6 +89,22 @@ test('types follow use, storeys and size, and repeat for the same building',()=>
   assert.deepEqual(type(box,{kind:'timber'}),type(box,{kind:'timber'}))
   const colours=new Set(Array.from({length:60},(_,i)=>dress(house(prism(box,0,781),i*7919),-16600,3000)?.finish.tint?.wall))
   assert.ok(colours.size>5)
+})
+
+test('register facts replace the area average for one building',()=>{
+  const walls=(register?:readonly [number|null,'brick'|'wood'|null])=>new Set(Array.from({length:80},(_,i)=>{
+    const look=dress({...house(prism(box,0,781),i*7919),register,facade:null as string|null},-16600,3000)?.finish
+    return `${look?.facade} ${look?.tint?.wall}`
+  }))
+  assert.ok([...walls([1985,'brick'])].every(w=>w.startsWith('brick')))
+  assert.ok([...walls([1985,'wood'])].every(w=>!w.startsWith('brick')))
+  // The two periods have separate timber colours.
+  const old=walls([1932,'wood']),recent=walls([2018,'wood'])
+  assert.ok([...old].every(w=>!recent.has(w)))
+  assert.deepEqual(walls([null,null]),walls())
+  const row=[0,7,'timber',[0,0,1,0,1,1],'bw1',3,null,2,null,null]
+  assert.ok(skylineRow([...row,false,null,[1974,'brick']]))
+  assert.ok(!skylineRow([...row,false,null,['1974','brick']]))
 })
 
 test('Light and mobile omit shed roofs and eave boards',()=>{

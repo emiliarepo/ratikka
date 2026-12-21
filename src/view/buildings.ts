@@ -9,7 +9,7 @@ import {windowLight} from './windows.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../core/rc.js'
 import {dress,neighbours,type Finish} from '../residential/dress.js'
-import {blankGable} from '../residential/typology.js'
+import {blankGable,registerFacts} from '../residential/typology.js'
 import {stationShells} from '../residential/stations.js'
 import type {PitchedRoof} from '../solid/pitched.js'
 import type {Sky} from './weather.js'
@@ -73,6 +73,7 @@ function building(value:unknown):value is Building {
     &&(facade==null||typeof facade==='string')&&(floors==null||finite(floors))
     &&(ratu==null||finite(ratu))&&(year==null||finite(year))
     &&(landmark==null||typeof landmark==='string')
+    &&(value.register===undefined||registerFacts(value.register))
     &&(colour==null||colourTuple(colour))&&(sompa==null||record(sompa))
 }
 
