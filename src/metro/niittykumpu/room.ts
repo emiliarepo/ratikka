@@ -10,6 +10,7 @@ import {hallContact,insideFloor} from '../west/contact.js'
 import {angle,banks,hall,lifts,niittykumpuDoors,passageFixtures,platform,portals,roof,street,turn,world,type Plan} from './access.js'
 export {underpassShells} from './access-view.js'
 import {createNiittykumpuAccess,createUnderpassCovers} from './access-view.js'
+import {createMallStreet} from './street-view.js'
 export {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuWaterCut} from './openings.js'
 
 const [x0,,z0]=world([0,0],0),c=Math.cos(angle),s=Math.sin(angle)
@@ -37,7 +38,10 @@ function opening(plan:Plan[]){
   return [new Plane(new Vector3(0,-1,0),turn),...points.map((a,i)=>{
     const b=points[(i+1)%points.length]
     const plane=new Plane().setFromNormalAndCoplanarPoint(new Vector3(b.z-a.z,0,a.x-b.x).normalize(),a)
-    return plane.distanceToPoint(centre)>0?plane.negate():plane
+    if(plane.distanceToPoint(centre)>0)plane.negate()
+    // Overlap neighbours so no sliver of ceiling survives on a shared edge.
+    plane.constant-=.03
+    return plane
   })]
 }
 
@@ -62,7 +66,7 @@ export function westHall(stations:readonly Station[],quality:'light'|'high',grou
     }
     return car
   }))
-  const releaseCovers=createUnderpassCovers(group,quality)
+  const releaseCovers=createUnderpassCovers(group,quality),releaseStreet=createMallStreet(group)
   group.add(view.group,...cars.map(car=>car.group))
   const first=banks[0]
   const contains=([x,y,z]:Point)=>{
@@ -117,6 +121,6 @@ export function westHall(stations:readonly Station[],quality:'light'|'high',grou
       group.visible=Math.hypot(eye.x-x0,eye.z-z0)<300
       if(group.visible)view.update(seconds)
     },
-    dispose(){group.removeFromParent();releaseCovers();view.dispose();for(const car of cars)car.dispose()},
+    dispose(){group.removeFromParent();releaseCovers();releaseStreet();view.dispose();for(const car of cars)car.dispose()},
   }
 }

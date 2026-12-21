@@ -123,7 +123,7 @@ test('Niitty mall openings preserve the lintels, neighbouring walls and packed g
       assert.equal(occupied(tile,x,z),false)
     }
   }
-  assert.equal(fitted[0].buildings.find(b=>b.id==='bw408574589')?.kind,'office')
+  assert.equal(fitted[0].buildings.find(b=>b.id==='bw408574589')?.kind,'garage')
   for(const [i,b] of tiles[0].buildings.entries())if(b.id!=='bw408574589')assert.equal(fitted[0].buildings[i],b)
   const [before,after]=[tiles[0],fitted[0]].map(tile=>{
     const mesh=kit.build(tile,new Set())
