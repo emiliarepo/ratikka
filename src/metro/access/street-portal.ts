@@ -212,6 +212,8 @@ export interface StreetPortal extends StreetGeometry {
   readonly surfaceKey:string
   readonly streetStart?:Point
   readonly streetStartBearing?:number
+  // Farthest authored paving from the threshold, when it outruns streetStart.
+  readonly streetReach?:number
   readonly streetName?:string
   readonly streetLift?:boolean
   readonly roomName?:string
@@ -249,7 +251,7 @@ export class StreetPortals {
         throw Error('A shared station component must have one physical owner: '+door.entrance)
       ids.add(door.entrance)
       const margin=9+Math.max(door.facadeHalfWidth??halfWidth,halfWidth+Math.abs(door.threshold.secondOffset??0))+
-        (door.streetStart?Math.hypot(door.streetStart[0]-point[0],door.streetStart[2]-point[2]):0)
+        Math.max(door.streetReach??0,door.streetStart?Math.hypot(door.streetStart[0]-point[0],door.streetStart[2]-point[2]):0)
       for(let x=Math.floor((point[0]-margin)/32);x<=Math.floor((point[0]+margin)/32);x++)
         for(let z=Math.floor((point[2]-margin)/32);z<=Math.floor((point[2]+margin)/32);z++){
           const key=x+':'+z, bin=this.bins.get(key)

@@ -3,6 +3,7 @@ import {KURVI_SHELL,legacyKurviShell} from '../core/kurvi.js'
 import {openingMap,openingShader} from '../solid/openings.js'
 import * as T from 'three'
 import {setback} from './roof.js'
+import {hall,unglazed} from './halls.js'
 import {bytes,renderTriangles,SIZE} from '../core/spatial.js'
 import {packSurface} from './packed.js'
 import type {Sky} from './weather.js'
@@ -250,7 +251,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
         const j=(i+1)%n,x=ring[i*2],z=ring[i*2+1],a=ring[j*2],b=ring[j*2+1]
         const spans=Math.max(1,Math.round(Math.hypot(a-x,b-z)/3.2))
         const levels=Math.max(1,Math.min(60,Math.round((top-base-1.8)/3.37)))
-        const index=kind==='garage'?0:atlas.length/4*64+levels
+        const index=unglazed(hall(id)?.kind??kind)?0:atlas.length/4*64+levels
         if(index)for(let k=0;k<levels*spans;k++)atlas.push(66,55,200,0)
         const foot=-1.8*levels/Math.max(1,top-base-1.8)
         for(const [u,v] of [[0,foot],[0,levels],[spans,levels],[0,foot],[spans,levels],[spans,foot]])

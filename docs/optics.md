@@ -109,3 +109,12 @@ A quarter-resolution pass gathers blocked sky and sunlit colour within 5.2 m of 
 Capture the review views with `.venv/bin/python -m qa.immersion STAGE`. Use `--against OLD_WEB` for alternating GPU timings and add `--motion` for shimmer on line 12 in both directions at 15 and 60 Hz.
 
 A second sun map covers 920 m of buildings, landmarks and bridges beyond the detailed one. It is redrawn after 48 m of travel, a visible change in sun angle or a streamed tile. The final pass applies it from scene depth with the same sun and sky terms as the materials, so city shaders gain no sampler. Distant trees cast nothing. Vehicles are left out because the map can be several seconds old.
+
+## Lens, glass and lamp glow
+
+The last pass on High also draws what a camera in the vehicle would see. `src/optics/cinema.ts` owns these effects, and `sky.u.film` switches all of them off for the lighter tiers and the title.
+
+- Sun glare is sampled from scene depth, so buildings, wires and leaves dim it as they cross the disc. It adds veiling light, streaks, faint lens ghosts and lit dust on the windscreen.
+- Rain beads are placed in metres on the windscreen and side windows of the tram. They bend the street behind them and stay put when the head turns. Each wiper clears the arc its own mesh sweeps. A new wiper needs a kind in `unwiped()` and `follow()`.
+- Motion blur follows the camera with a fixed 1/80 s shutter, so 15 and 60 Hz streak alike. It is off with reduced motion, on foot and in cameras that follow the vehicle.
+- Lamps scatter light in damp air and light the ground by the recovered surface colour. High draws them to 150 m, 160 at a time.

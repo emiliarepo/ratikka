@@ -10,16 +10,16 @@ import {layout,type Layout} from './layout.js'
 import {walk} from './walk.js'
 
 // The regional portals share the station walk and its scenery overrides.
-function scenery({station,world,ends}:Layout):Pick<StreetPortal,'replaces'|'seaCut'>{
-  if(station.id==='1000116')return {replaces:['bw34843869','bw907718649','bw907718650']}
-  if(station.id==='1000117')return {replaces:['bw368141384','bw95716749']}
+function scenery({station,world,ends,approach}:Layout):Pick<StreetPortal,'replaces'|'seaCut'>{
+  if(station.id==='1000116')return {replaces:['bw34843869','bw907718649','bw907718650',...approach.replaces]}
+  if(station.id==='1000117')return {replaces:['bw368141384','bw95716749',...approach.replaces]}
   const corner=(u:number,v:number):[number,number]=>{
     const [x,,z]=world([u,0,v])
     return [x,z]
   }
   const west=ends[0].end,east=ends[1].end
   const rim=[corner(west,-10),corner(east,-10),corner(east,10),corner(west,10)]
-  return {replaces:['bw35739018','bw35739016'],seaCut:footprint([rim],-1,1).water}
+  return {replaces:['bw35739018','bw35739016',...approach.replaces],seaCut:footprint([rim],-1,1).water}
 }
 
 export function vuosaariWalks(stations:MetroData['stations']){
