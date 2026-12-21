@@ -13,6 +13,7 @@ import {Bird} from './lento/index.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './view/stage.js'
 import {other,isSessionSave,type Session,type SessionSave} from './core/session.js'
 import {releaseGraphics} from './view/recovery.js'
+import {createFrameGuard,createStrain,relievable} from './core/strain.js'
 import {cameras} from './view/lens.js'
 import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
@@ -69,6 +70,9 @@ const defaults:Settings={
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
 const settings={...defaults}
+const strain=createStrain((()=>{try{return sessionStorage}catch{return undefined}})())
+const graphics=relievable(settings,{quality:0,resolution:.75,shadows:false,reflections:false,optics:false})
+if(coarse&&strain.crashes)graphics.ease()
 const savedPreferences=getItem('preferences')
 if(record(savedPreferences))for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
 const theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
@@ -81,6 +85,7 @@ const fatal=(e:unknown)=>{
 }
 
 export class Player{
+  private readonly guard=createFrameGuard()
   stage:Stage
   game:Session
   settings:Settings
@@ -243,6 +248,7 @@ export class Player{
       e.preventDefault()
       if(this.interrupted)return
       this.interrupted=true
+      if(coarse)graphics.ease()
       this.metro?.silence()
       releaseGraphics(stage.scene)
       this.save()
@@ -261,6 +267,7 @@ export class Player{
       this.last=0
       this.stale=true
       stage.resize()
+      if(coarse)tell('Graphics are reduced for now to keep the game running.')
       if(this.playing&&!document.hidden)stage.sound.resume()?.catch(()=>{})
       else if(this.game.mode==='menu'&&!document.hidden)stage.sound.menu()?.catch(()=>{})
     })
@@ -401,6 +408,7 @@ export class Player{
     // Ultra draws High's city and spends more on light, shadows and reflections.
     if(name==='quality'){settings.ultra=value===3;if(settings.ultra)value=2}
     if(!preference(settings,name,value))return
+    graphics.choose(name)
     putItem('preferences',settings)
     if(name==='appearance')theme.set(settings.appearance)
     if(['volume','muted','journeys','music'].includes(name)){
@@ -676,10 +684,17 @@ export class Player{
     this.nextSave=now+12000
   }
   frame(now:number){
-    if(this.interrupted){
-      requestAnimationFrame(t=>this.frame(t))
-      return
+    try{
+      if(!this.interrupted)this.step(now)
+      this.guard.passed()
+    }catch(error){
+      const over=this.guard.failed()
+      if(this.guard.first())reportError(error)
+      if(over)return fatal(error)
     }
+    requestAnimationFrame(t=>this.frame(t))
+  }
+  private step(now:number){
     const g=this.game
     const dt=this.last?clamp((now-this.last)/1000,0,.33):0
     this.last=now
@@ -691,7 +706,6 @@ export class Player{
         if(this.playing&&this.metro&&!this.metro.journey.access)this.checkpoint(now)
         this.stale=false
       }
-      requestAnimationFrame(t=>this.frame(t))
       return
     }
     if(!this.loading&&!document.hidden&&(this.playing||g.mode==='menu')){
@@ -722,11 +736,25 @@ export class Player{
       }
       this.stale=false
     }
-    requestAnimationFrame(t=>this.frame(t))
   }
 }
 
 async function boot(){
+  strain.foreground(!document.hidden)
+  document.addEventListener('visibilitychange',()=>strain.foreground(!document.hidden))
+  window.addEventListener('pagehide',()=>strain.foreground(false))
+  window.addEventListener('pageshow',()=>strain.foreground(!document.hidden))
+  // The renderer cannot be rebuilt half made. Start over once by itself.
+  const canvas=get('world',HTMLCanvasElement)
+  let halted=false
+  const lost=(event:Event)=>{
+    event.preventDefault()
+    halted=true
+    if(strain.crashes)return fatal(Error('This device ran out of graphics memory. Close other tabs and reload.'))
+    strain.fail()
+    location.reload()
+  }
+  canvas.addEventListener('webglcontextlost',lost)
   document.documentElement.classList.toggle('reduce',settings.reduced)
   loading('Preparing Helsinki',true)
   const flags=new URLSearchParams(location.search)
@@ -746,7 +774,7 @@ async function boot(){
     pilot&&cityRevision==='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'&&
       flags.has('kamppi-east-street')?import('./metro/kamppi/east-street.js'):undefined,
   ])
-  const stage=await makeStage(get('world',HTMLCanvasElement),settings,progress,(central||koivu||lautta||haka||ruoho||university||kala||kamppi||kamppiD)?(quality,stations,artwork)=>{
+  const stage=await makeStage(canvas,graphics.view,progress,(central||koivu||lautta||haka||ruoho||university||kala||kamppi||kamppiD)?(quality,stations,artwork)=>{
     const publicDoors=central?[...central.createCentralStreetPortals(quality,
       flags.has('central-kaivotalo'),flags.has('central-tram-island'),flags.has('central-sokos'),flags.has('central-lasipalatsi'),flags.has('central-simonkatu'),flags.has('central-east-k'),flags.has('central-forum-gh'),flags.has('central-east-l'),flags.has('central-east-j'),localCentralQNativeDepth(cityRevision,location))]:[]
     const koivus=koivu&&stations.find(s=>s.id===koivu.koivusaariStation)
@@ -776,6 +804,8 @@ async function boot(){
     if(kamppiD&&eastKamppi)publicDoors.push(...kamppiD.createKamppiEastStreet(quality,eastKamppi,flags.has('kamppi-east-lift')))
     return publicDoors
   }:undefined,wholeMapNativeStreetRelease)
+  if(halted)return
+  canvas.removeEventListener('webglcontextlost',lost)
   const player=new Player(stage)
   if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))
     window.ratikka=player
@@ -784,6 +814,7 @@ async function boot(){
   reveal()
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
+  if(graphics.eased)tell('The last session ended unexpectedly. Graphics are reduced for now.',5400)
   if(unavailableMetro(stage))tell('Metro could not load. Trams still work, and your existing saves are unchanged.',5400)
 }
 

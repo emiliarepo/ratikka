@@ -88,7 +88,7 @@ def stage(site, city, version, app):
         output = app / 'web' / name
         output.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, output)
-    for name in ('main.cjs', 'shell.cjs'):
+    for name in ('main.cjs', 'shell.cjs', 'icon.png'):
         shutil.copyfile(HERE / name, app / name)
     (app / 'assets.json').write_text(json.dumps(
         dict(commit=commit, policy=policy(html), files=hashes), indent=1))
@@ -97,7 +97,17 @@ def stage(site, city, version, app):
     print(f'{commit}: {len(hashes)} files, {len(listed)} from city {revision}', flush=True)
 
 
-def portable(target, app, output):
+def branded(electron, version):
+    """The Windows executable with the game's icon, name and version."""
+    with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
+        source, output = Path(tmp) / 'electron.exe', Path(tmp) / 'RATIKKA.exe'
+        source.write_bytes(electron)
+        subprocess.run(['node', ROOT / 'scripts/windows-exe.mjs', source, HERE / 'icon.ico', version, output],
+                       check=True)
+        return output.read_bytes()
+
+
+def portable(target, app, version, output):
     """Windows and Linux: Electron's own archive with the game added, in one folder."""
     windows = target == 'win32-x64'
     exe = 'RATIKKA.exe' if windows else 'ratikka'
@@ -113,6 +123,8 @@ def portable(target, app, output):
                 check(data[offset:offset+6] == b'PE\0\0\x64\x86' if windows else
                       data[:6] == b'\x7fELF\x02\x01' and data[18:20] == b'\x3e\0', exe)
                 check(windows or info.external_attr >> 16 & 0o111, exe)
+                if windows:
+                    data = branded(data, version)
             info.filename = 'RATIKKA/' + info.filename
             dest.writestr(info, data, zipfile.ZIP_DEFLATED, compresslevel=6)
         for path in sorted(app.rglob('*')):
@@ -122,12 +134,17 @@ def portable(target, app, output):
         check('RATIKKA/' + exe in dest.namelist(), exe)
 
 
-def icon(work):
-    images = work / 'Tram.iconset'
-    images.mkdir()
-    subprocess.run(['xcrun', 'swift', HERE / 'Icon.swift', images], check=True)
-    subprocess.run(['iconutil', '-c', 'icns', images, '-o', work / 'Tram.icns'], check=True)
-    return work / 'Tram.icns'
+def icon(work, resources):
+    """Compile the layered icon. macOS 26 draws it as Liquid Glass; older systems use the .icns."""
+    output = work / 'icon'
+    output.mkdir()
+    subprocess.run(['xcrun', 'actool', HERE / 'RATIKKA.icon', '--compile', output, '--app-icon', 'RATIKKA',
+                    '--platform', 'macosx', '--minimum-deployment-target', '12.0',
+                    '--output-partial-info-plist', work / 'icon.plist'], check=True, stdout=subprocess.DEVNULL)
+    # An Xcode older than 26 skips the layered icon without failing.
+    for name in ('Assets.car', 'RATIKKA.icns'):
+        check((output / name).is_file(), name)
+        shutil.copyfile(output / name, resources / name)
 
 
 def macos(app, version, output, work):
@@ -138,7 +155,7 @@ def macos(app, version, output, work):
     contents = bundle / 'Contents'
     resources = contents / 'Resources'
     (resources / 'default_app.asar').unlink()
-    shutil.copyfile(icon(work), resources / 'Tram.icns')
+    icon(work, resources)
     shutil.copytree(app, resources / 'app')
     # Electron and Chromium notices sit beside the app in the original archive.
     for name in ('LICENSE', 'LICENSES.chromium.html'):
@@ -148,7 +165,7 @@ def macos(app, version, output, work):
     info = plistlib.loads((contents / 'Info.plist').read_bytes())
     info.pop('ElectronAsarIntegrity', None)
     info.update(CFBundleExecutable='RATIKKA', CFBundleName='RATIKKA', CFBundleDisplayName='RATIKKA',
-                CFBundleIdentifier='fi.ratikka.game', CFBundleIconFile='Tram.icns',
+                CFBundleIdentifier='fi.ratikka.game', CFBundleIconFile='RATIKKA', CFBundleIconName='RATIKKA',
                 CFBundleShortVersionString=version, CFBundleVersion=version,
                 LSApplicationCategoryType='public.app-category.simulation-games')
     (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
@@ -191,7 +208,7 @@ def main():
             if target == 'darwin-arm64':
                 macos(app, version, output, work)
             else:
-                portable(target, app, output)
+                portable(target, app, version, output)
             check(output.stat().st_size < LIMIT, output)
             print(output.name, f'{output.stat().st_size:,} bytes', digest(output), flush=True)
 
