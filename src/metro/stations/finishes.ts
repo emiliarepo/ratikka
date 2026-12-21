@@ -27,7 +27,7 @@ export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>voi
 // Batch binds maps and reflections automatically. Standalone meshes need
 // bindArtwork. Maps composited into another canvas must still paint eagerly.
 export function batchArtwork(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
-  if(typeof matchMedia!=='function'||!matchMedia('(pointer:coarse)').matches)return paint(w,h,draw)
+  if(typeof matchMedia!=='function')return paint(w,h,draw)
   const canvas=document.createElement('canvas'),map=stationTexture(canvas)
   Batch.paintOnFirstDraw(map,()=>{
     canvas.width=w

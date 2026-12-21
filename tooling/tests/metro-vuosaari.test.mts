@@ -9,9 +9,9 @@ import {metroService} from '../web/metro/service.js'
 
 const file=process.env.VUOSAARI_FILE
 const data:MetroData|undefined=file&&JSON.parse(readFileSync(file,'utf8'))
-test('either side of a Vuosaari sign paints its full text once on first sight',{skip:!data},t=>{
+for(const coarse of [true,false])test(`either side of a Vuosaari sign paints once on first sight (coarse ${coarse})`,{skip:!data},t=>{
   const before=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
-  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:true})})
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:coarse})})
   t.after(()=>{
     if(before)Object.defineProperty(globalThis,'matchMedia',before)
     else Reflect.deleteProperty(globalThis,'matchMedia')
