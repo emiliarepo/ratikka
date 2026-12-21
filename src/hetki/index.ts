@@ -20,6 +20,7 @@ import {kamppiActor,kamppiVisit,visitChoice,simonkatu} from './kamppi.js'
 import {street,onStage,isStreetRole} from './street.js'
 import {neighbourhood} from './neighbourhood.js'
 import {seasonalProps,seasonalStreet} from './seasons.js'
+import {popups,type Rave} from './popups.js'
 import {winterLights} from './winter.js'
 import {createSetPieces} from './setpieces.js'
 import {Group} from 'three'
@@ -79,6 +80,8 @@ function sessionSeed(){
 export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs){
   const group=new Group(),pool=batches(group),draw=figures(pool.part)
   group.name='Hetki'
+  let rave:Rave|undefined
+  const gatherings=popups(pool.part,visitSeed)
   const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part)
   const cells=new Map<string,Site[]>(),empty:Site[]=[]
   let sites=empty
@@ -114,6 +117,12 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs
       if(!overlaps(a,game?.walker??ctx.walker,.82)&&!ctx.people?.some(p=>overlaps(a,p,.64)))
         draw(a,clock,NaN,ctx.season)
     })
+    const gathering=gatherings(eye,ground,ctx.hour,clock,(a,t)=>{
+      if(!overlaps(a,game?.walker??ctx.walker,.82)&&!ctx.people?.some(p=>overlaps(a,p,.64)))
+        draw(a,t,NaN,ctx.season)
+    })
+    rave=gathering?.rave
+    if(gathering)group.visible=true
     if(setPieces(eye,ground,ctx,clock,(p,r)=>
       !!overlaps(p,game?.walker??ctx.walker,r)||!!ctx.people?.some(o=>overlaps(p,o,r)),
       s=>{
@@ -161,5 +170,5 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs
     pool.flush()
     return speaker
   }
-  return {group,update,dispose:pool.dispose}
+  return {group,update,get rave(){return rave},dispose:pool.dispose}
 }
