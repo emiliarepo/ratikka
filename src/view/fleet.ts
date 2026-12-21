@@ -157,6 +157,9 @@ export class Fleet{
     this.group=new T.Group()
     this.group.name='vaunut'
     this.carriages=createLife()
+    // The street shadow map reuses old poses between updates. Moving riders
+    // would cross their own stale shadows inside the carriage.
+    this.carriages.setShadows(false)
     this.group.add(this.carriages.group)
   }
   setRoute(key:string,number=638,stock:Stock='x54'){
