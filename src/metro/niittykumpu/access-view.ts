@@ -258,20 +258,13 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
     }
   }
   function guide(y:number,...nodes:Plan[]){
-    const last=nodes.length-1
-    const heading=(i:number)=>{
-      const [x,z]=nodes[i],[u,v]=nodes[i+1],length=Math.hypot(u-x,v-z)
-      return [(u-x)/length,(v-z)/length]
-    }
-    // Mitre each turn so all three ribs keep their width through it.
-    const joint=(i:number,d:number):Point=>{
-      const a=heading(Math.max(0,i-1)),b=heading(Math.min(last-1,i))
-      const reach=d/(1+a[0]*b[0]+a[1]*b[1])
-      return [nodes[i][0]-reach*(a[1]+b[1]),y+.008,nodes[i][1]+reach*(a[0]+b[0])]
-    }
-    for(let i=0;i<last;i++)for(const d of [-.09,0,.09]){
-      batch.quad(joint(i,d-.019),joint(i+1,d-.019),joint(i+1,d+.019),joint(i,d+.019),
-        y===street?0xe5d7ab:0x626563)
+    for(let i=1;i<nodes.length;i++){
+      const [x,z]=nodes[i-1],[u,v]=nodes[i],length=Math.hypot(u-x,v-z)
+      const edge=([a,b]:Plan,d:number):Point=>[a+d*(z-v)/length,y+.008,b+d*(u-x)/length]
+      for(const d of [-.09,0,.09]){
+        batch.quad(edge(nodes[i-1],d-.019),edge(nodes[i],d-.019),
+          edge(nodes[i],d+.019),edge(nodes[i-1],d+.019),y===street?0xe5d7ab:0x626563)
+      }
     }
   }
   guide(street,[21,portals[0].z],[21,portals[1].z])
