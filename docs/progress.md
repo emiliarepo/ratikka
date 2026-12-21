@@ -1449,3 +1449,11 @@ Compared packaged d35e85c3 and 29a6550d with the same pinned regional V3 files o
 | 1280 × 800 | 12.00 → 10.20 s | 1208 → 597 MiB | 775 → 720 MiB |
 
 Touch performance.memory at 45% fell from 1912 to 1461 MiB, but reached 1729 MiB at 100%. These samples do not establish peak process or GPU memory. Physical iPhone verification and first-contact latency measurements remain open. After building, run `node --test tests/panels.test.mjs tests/rata.test.mjs` for lazy collision, panel coverage and disposal on repeated approaches. Exercise the packed client with `python -m qa.regional_selector STAGE --web DIST --ring --rooms`.
+
+## 2026-12-21 — Regional startup memory after #511
+
+The owner still saw an iPhone crash after 36%. The first local pass defers rail clearance boxes and sign painting until needed and releases the copied horizon. These reductions mainly affect later loading. The mobile renderer starts between 36% and 40%.
+
+Run `python -m qa.regional_startup STAGE --web DIST --touch` against the pinned regional package, then omit `--touch` for desktop. In one Chromium touch pair, retained JS after collection dropped from 551 to 434 MiB, backing storage from 604 to 581 MiB and live canvas area from 137 to 100 million pixels. Do not sum those counters. Two desktop starts per build measured 10.2/10.2 seconds before and 13.7/9.8 after. The first run overlapped other checks so no speedup is established.
+
+Both Ring Rail directions, 30 Metro rooms, 92 trunk/eastern gates, 21 western gates, both Line 12 controls and the traffic protocol passed locally. A standalone rail fixture was absent. Physical iPhone startup remains unverified.
