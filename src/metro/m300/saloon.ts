@@ -1,6 +1,6 @@
 import {approach} from '../../core/route.js'
 import {walkSpeed} from '../../core/stride.js'
-import {aisleFloor,type Rider} from '../../interior/index.js'
+import {aisleGround,type Rider} from '../../interior/index.js'
 import {M300_WIDTH,m300Side,type M300Side} from './geometry.js'
 import {nativeWalkEyeHeight} from './cab-layout.js'
 import {stockGeometry,type MetroStock} from '../stock.js'
@@ -11,18 +11,14 @@ function saloon(stock:MetroStock){
   const limit=car-cab.partitionZ-cab.radius-.06
   const gap=centres[2]+cab.partitionZ+cab.radius+.06
   const vestibule=(z:number)=>doors.some(d=>Math.abs(d+z)<.57)
-  const corridor=aisleFloor(limit,.26,1.14,vestibule)
-  function bounds(z:number){
+  function bounds(z:number):[number,number]{
     const sign=Math.sign(z)
     const inner=Math.abs(z)<(car+centres[2])/2
     const a=stock==='M100'&&!inner?car-9.57:gap
     const b=stock==='M100'&&inner?centres[2]+9.57:limit
     return sign>0?[a,b]:[-b,-a]
   }
-  const floor:typeof corridor=stock==='M300'?corridor:{move(p,dx,dz){
-    const [a,b]=bounds(p.z)
-    return corridor.move(p,dx,Math.max(a,Math.min(p.z+dz,b))-p.z)
-  }}
+  const floor=aisleGround(p=>stock==='M300'?[-limit,limit]:bounds(p.z),z=>vestibule(z)?[-1.14,1.14]:[-.26,.26])
   function valid(v:unknown):v is Rider{
     if(!v||typeof v!=='object')return false
     const p=v as Partial<Rider>

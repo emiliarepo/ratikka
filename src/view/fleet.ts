@@ -1,10 +1,7 @@
 import {runningTrain} from '../lahijuna/service.js'
-import * as sm5 from '../lahijuna/interior.js'
 import {createX34} from '../x34/index.js'
-import {interiorCamera as shortCamera} from '../x34/camera.js'
-import {aisle as shortAisle} from '../x34/interior.js'
-import {sectionAt} from '../interior/index.js'
-import {centres,occupied} from '../interior/layout.js'
+import {saloonCamera} from '../interior/camera.js'
+import {occupied} from '../interior/layout.js'
 import * as T from 'three'
 import {fleetFor} from '../tram/livery.js'
 import {createTram} from '../tram/index.js'
@@ -15,13 +12,10 @@ import {displayService} from '../core/depot.js'
 import {numberFor,type Session,type SessionTraffic,type Train} from '../core/session.js'
 import type {Pose,Route,Routes} from '../core/route.js'
 import type {Rider,Position} from '../interior/index.js'
-import {valmetLine,type Stock} from '../core/stock.js'
+import {interior,valmetLine,type Stock} from '../core/stock.js'
 import type {Service} from '../tram/index.js'
 import {sectionPoint} from '../valmet/spec.js'
-import {interiorCamera as restaurantCamera} from '../sparakoff/camera.js'
 import {createTram as restaurantCar} from '../sparakoff/index.js'
-import {interiorCamera} from '../valmet/camera.js'
-import {aisle} from '../valmet/interior.js'
 
 type Look={pitch:number,yaw:number}
 interface Frame {
@@ -43,31 +37,7 @@ export async function loadValmet(){
 
 export {loadOperatorMark}
 const q=new T.Quaternion(),tmp=new T.Vector3()
-const otherRotation=new T.Quaternion()
-export function aisleCamera(eye:T.Camera,tram:Car,p:Rider){
-  if(tram.stock==='sm5'){
-    const i=sm5.sectionAt(p.z),body=tram.sections[i].group
-    body.localToWorld(eye.position.set(p.x,sm5.floorAt(p.z)+1.62,p.z-sm5.centres[i]))
-    eye.rotation.set(p.pitch,-p.bearing,0,'YXZ')
-    eye.quaternion.premultiply(body.getWorldQuaternion(q))
-    return
-  }
-  if(tram.stock==='x34')return shortCamera(eye,tram,p)
-  if(tram.stock==='sparakoff')return restaurantCamera(eye,tram,p)
-  if(tram.stock==='valmet')return interiorCamera(eye,tram,p)
-  const {i,f}=sectionAt(p.z)
-  const a=tram.sections[i].group
-  a.localToWorld(eye.position.set(p.x,1.98,p.z-centres[i]))
-  a.getWorldQuaternion(q)
-  if(f>0){
-    const b=tram.sections[i+1].group
-    b.localToWorld(tmp.set(p.x,1.98,p.z-centres[i+1]))
-    eye.position.lerp(tmp,f)
-    q.slerp(b.getWorldQuaternion(otherRotation),f)
-  }
-  eye.rotation.set(p.pitch,-p.bearing,0,'YXZ')
-  eye.quaternion.premultiply(q)
-}
+export const aisleCamera=(eye:T.Camera,tram:Car,p:Rider)=>saloonCamera(eye,tram,interior(tram.stock),p)
 
 export function makeCar(route:Route,detail:Service['detail']='high',number=638,stock:Stock='x54'){
   const destination=route.destination
@@ -101,20 +71,11 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
   return {...tram,stock,pose,get route(){return route},setRoute(next:Route){route=next}}
 }
 export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false,lift=0){
-  if(tram.stock==='x34'&&'cabView' in tram){
+  if('cabView' in tram){
+    const room=interior(tram.stock)
     if(view==='cab')return tram.cabView(eye,look)
-    if(view==='aisle')return shortCamera(eye,tram,shortAisle(0,Math.PI),-1,look)
-    if(view==='saloon')return shortCamera(eye,tram,null,seatIndex,look)
-  }
-  if(tram.livery==='sparakoff'){
-    if(view==='cab')return tram.cabView(eye,look)
-    if(view==='aisle')return restaurantCamera(eye,tram,aisle(0,Math.PI),-1,look)
-    if(view==='saloon')return restaurantCamera(eye,tram,null,seatIndex,look)
-  }
-  if(tram.livery==='valmet'){
-    if(view==='cab')return tram.cabView(eye,look)
-    if(view==='aisle')return interiorCamera(eye,tram,aisle(0,Math.PI),-1,look)
-    if(view==='saloon')return interiorCamera(eye,tram,null,seatIndex,look)
+    if(view==='aisle')return saloonCamera(eye,tram,room,room.aisle(0,Math.PI),-1,look)
+    if(view==='saloon')return saloonCamera(eye,tram,room,null,seatIndex,look)
   }
   const cab=view==='cab'
   const seat=view==='saloon'?tram.seats?.[seatIndex]:null

@@ -70,6 +70,3 @@ export function occupied(number:number,index:number){
   const code=index+171+number*101
   return ((Math.imul(Math.imul(code|0,1831565813)^0x62a55f57,0x45d9f3b)>>>0)%13111)/13111<=.227
 }
-export function freeSeat(number:number,index:number){
-  return seats[index]&&!occupied(number,index)?index:seats.findIndex((_,i)=>!occupied(number,i))
-}

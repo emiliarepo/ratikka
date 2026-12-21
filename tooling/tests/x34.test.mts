@@ -4,12 +4,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as T from 'three';
 import { createX34, x34Sections } from '../web/x34/index.js';
-import { interiorCamera } from '../web/x34/camera.js';
+import { saloonCamera } from '../web/interior/camera.js';
 import { Route, routesFrom } from '../web/core/route.js';
 import { valmetLine } from '../web/core/stock.js';
 import { Levels, levelPaths } from '../web/core/spatial.js';
 import { articulation, sectionPoint, x34Spec as spec, boardingPoints } from '../web/x34/spec.js';
-import * as walk from '../web/x34/interior.js';
+import { x34 as walk } from '../web/x34/interior.js';
 
 const path = new URL('../web/city/paths.rc', import.meta.url);
 const data: unknown = existsSync(path) ? JSON.parse(gunzipSync(readFileSync(path)).toString()) : null;
@@ -31,7 +31,7 @@ test('X34 continuous floor, seating and walk in both directions', () => {
   );
   assert.equal(walk.seats.length, spec.seats);
   for (const [i, s] of walk.seats.entries()) {
-    const pose = walk.interiorPose(null, i);
+    const pose = walk.pose(null, i);
     assert.ok(pose && walk.stand(i));
     close(pose.y, s.floor + 1.18);
     assert.ok(s.x < 0 || walk.doors.every((d) => Math.abs(s.z - d.z) > d.width / 2 + 0.19));
@@ -47,9 +47,9 @@ test('X34 continuous floor, seating and walk in both directions', () => {
       const p = walk.aisle(dir * 20),
         v = { x: 0, z: 0 };
       for (let i = 0; i < hz * 18; i++) {
-        const prev = walk.interiorPose(p)!;
+        const prev = walk.pose(p)!;
         walk.stride(p, v, { forward: dir }, 1 / hz);
-        assert.ok(Math.abs(walk.interiorPose(p)!.y - prev.y) < 0.45 / hz);
+        assert.ok(Math.abs(walk.pose(p)!.y - prev.y) < 0.45 / hz);
       }
       close(p.z, dir === 1 ? walk.minZ : walk.maxZ);
     }
@@ -149,7 +149,7 @@ test('X34 fleet, seat eyes, cab, rain and reverse lights', () => {
   assert.equal(car.seats.length, spec.seats);
   for (const [j, seat] of car.seats.entries()) {
     close(walk.seats[j].localZ, seat.z);
-    assert.ok(interiorCamera(eye, car, null, j));
+    assert.ok(saloonCamera(eye, car, walk, null, j));
     close(eye.position.y, walk.seats[j].eyeY);
     close(eye.position.x, seat.x);
     assert.ok(Math.abs(eye.position.z - walk.seats[j].z) < 0.06);
@@ -190,7 +190,7 @@ test('X34 sightlines through moving leaves and foot contact on rendered ramps', 
   car.group.updateMatrixWorld();
   ray.far = 2;
   for (let z = walk.minZ; z < walk.maxZ; z += 0.05) {
-    interiorCamera(eye, car, walk.aisle(z));
+    saloonCamera(eye, car, walk, walk.aisle(z));
     ray.set(eye.position, new T.Vector3(0, -1, 0));
     const hit = ray.intersectObject(car.group)[0];
     assert.ok(hit, 'missing floor at ' + z);
@@ -272,7 +272,7 @@ for (const detail of ['low', 'high'] as const)
           if (j % (hz / 15) === 0) {
             car.cabView(eye);
             trace.push(eye.position.toArray());
-            interiorCamera(eye, car, walk.aisle(-4.65));
+            saloonCamera(eye, car, walk, walk.aisle(-4.65));
             trace.push(eye.position.toArray());
           }
         }

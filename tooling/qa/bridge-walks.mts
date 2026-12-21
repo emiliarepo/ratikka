@@ -37,7 +37,7 @@ export async function loadWeb<T extends object>(web:string,name:string,...keys:(
   const module:unknown=await import(pathToFileURL(resolve(web,name)).href)
   if(typeof module!=='object'||!module)throw new Error('Invalid audit module '+name)
   const exports=module as Record<string,unknown>
-  for(const key of keys)if(typeof exports[key]!=='function')throw new Error('Missing '+name+' export '+key)
+  for(const key of keys)if(exports[key]===undefined)throw new Error('Missing '+name+' export '+key)
   return module as T
 }
 

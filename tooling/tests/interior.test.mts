@@ -5,13 +5,15 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {centres,seats,doors,occupied} from '../web/interior/layout.js'
-import {aisle,seatInSight,stride,limit,cabEnd,portals,sideOf} from '../web/interior/index.js'
+import {cabEnd,sideOf} from '../web/interior/index.js'
+import {x54} from '../web/tram/interior.js'
 import {Session,isSessionSave} from '../web/core/session.js'
 import {routesFrom} from '../web/core/route.js'
 import {DutyTable,dutyRoutes} from '../web/core/duties.js'
 import {Ground} from '../web/core/spatial.js'
 import {section} from '../web/bridges/index.js'
 
+const {aisle,seatInSight,stride,portals,maxZ:limit}=x54
 test('all 68 seats have distinct targets and occupied cushions reject interaction',()=>{
   assert.equal(seats.length,68)
   assert.equal(doors.length,10)

@@ -9,7 +9,7 @@ import {loadWeb} from './bridge-walks.mjs'
 import {fittings,isPair,list,numbers,record,type AuditCrossing} from './waychecks/paths.mjs'
 import type {Route,Routes,Stop} from '../web/core/route.js'
 import type {Levels,contains as containsFn} from '../web/core/spatial.js'
-import type {portals} from '../web/interior/index.js'
+import type {x54} from '../web/tram/interior.js'
 import type {fitBridges as fitBridgesFn} from '../web/bridges/fit.js'
 import type {deck as deckFn} from '../web/bridges/deck.js'
 
@@ -226,7 +226,7 @@ type World={
   ground:ReturnType<typeof stream>['ground']
   deck(x:number,z:number,y:number):{y:number;id?:string;overhead:number;roof?:string;missing?:string}
   building(x:number,z:number,y:number):(Pick<Solid,'id'> & Partial<Pick<Solid,'base'|'top'|'uncertain'>>)|null|undefined
-  levels:Pick<Levels,'at'>;portals:typeof portals;angle:(a:number,b:number)=>number
+  levels:Pick<Levels,'at'>;portals:typeof x54.portals;angle:(a:number,b:number)=>number
 }
 type Check=ReturnType<typeof measurements>['check']
 export function surface(p:Sample,world:Pick<World,'ground'|'deck'>,required:string|undefined,seen:Seen,check:Check,warn:Check){
@@ -307,12 +307,12 @@ export async function inspect(city:string){
   const root=resolve(city,'..'),vendor=resolve(root,'vendor/build/three.module.js')
   register('./waychecks/web.mjs',import.meta.url,{data:{root:pathToFileURL(root+'/').href,
     three:existsSync(vendor)?pathToFileURL(vendor).href:import.meta.resolve('three')}})
-  const [{routesFrom,angle},{fitBridges},{deck},{contains,Levels},{portals}]=await Promise.all([
+  const [{routesFrom,angle},{fitBridges},{deck},{contains,Levels},{x54:{portals}}]=await Promise.all([
     loadWeb<typeof import('../web/core/route.js')>(root,'core/route.js','routesFrom','angle'),
     loadWeb<typeof import('../web/bridges/fit.js')>(root,'bridges/fit.js','fitBridges'),
     loadWeb<typeof import('../web/bridges/deck.js')>(root,'bridges/deck.js','deck'),
     loadWeb<typeof import('../web/core/spatial.js')>(root,'core/spatial.js','contains','Levels'),
-    loadWeb<typeof import('../web/interior/index.js')>(root,'interior/index.js','portals')
+    loadWeb<typeof import('../web/tram/interior.js')>(root,'tram/interior.js','x54')
   ])
   const read=(name:string):unknown=>{
     const data=readFileSync(resolve(city,name))
