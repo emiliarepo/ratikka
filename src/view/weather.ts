@@ -241,6 +241,7 @@ const seaFragment=declaration+seaProjection+`
   uniform highp sampler2DShadow seaShadow;
   uniform sampler2D land;
   uniform vec2 landFrom;
+  uniform bool underground;
   uniform float sunVisibility, clearSea;
   uniform float showMirror;
   uniform sampler2D waves;

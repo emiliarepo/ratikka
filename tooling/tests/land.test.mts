@@ -27,31 +27,42 @@ test('A cell is dry only when all of its ground is above the sea',()=>{
 
 test('Land follows the eye and the loaded tiles, on both sides of the origin',()=>{
   const land=createLand(.2),active=new Map([['-1_0',tile(-1,0,flat(900))],['0_0',tile(0,0,flat(-200))]])
-  land.update({x:5,z:5},active,1)
+  land.update({x:5,z:5},active,1,true)
   assert.equal(dry(land,-10,10),true)
   assert.equal(dry(land,10,10),false,'sea bed')
   assert.equal(dry(land,-10,-10),false,'no tile here yet')
   active.set('-1_-1',tile(-1,-1,flat(900)))
-  land.update({x:5,z:5},active,2)
+  land.update({x:5,z:5},active,2,true)
   assert.equal(dry(land,-10,-10),true)
   // Eight tiles on, the same slots belong to other ground.
-  land.update({x:5+8*192,z:5},active,2)
+  land.update({x:5+8*192,z:5},active,2,true)
   assert.equal(dry(land,-10+8*192,10),false)
   assert.equal(dry(land,-10,10),false)
-  land.update({x:5,z:5},active,2)
+  land.update({x:5,z:5},active,2,true)
   assert.equal(dry(land,-10,10),true)
   active.delete('-1_0')
-  land.update({x:5,z:5},active,3)
+  land.update({x:5,z:5},active,3,true)
   assert.equal(dry(land,-10,10),false)
 })
 
 test('Nothing is copied while the eye stays in one tile',()=>{
   const land=createLand(.2),active=new Map([['0_0',tile(0,0,flat(500))]])
-  land.update({x:5,z:5},active,1)
+  land.update({x:5,z:5},active,1,true)
   const {version}=land.uniforms.land.value
-  land.update({x:90,z:150},active,1)
-  land.update({x:90,z:150},active,2)
+  land.update({x:90,z:150},active,1,true)
+  land.update({x:90,z:150},active,2,true)
   assert.equal(land.uniforms.land.value.version,version)
+})
+
+test('The sea is whole for an eye above the ground',()=>{
+  const land=createLand(.2),active=new Map([['0_0',tile(0,0,flat(500))]])
+  assert.equal(land.uniforms.underground.value,false)
+  land.update({x:5,z:5},active,1,true)
+  assert.equal(land.uniforms.underground.value,true)
+  // The switch follows the eye at once, also when nothing else has changed.
+  land.update({x:5,z:5},active,1,false)
+  assert.equal(land.uniforms.underground.value,false)
+  assert.match(landFragment,/^if\(underground\)/)
 })
 
 test('The sea drops covered ground with and without station cuts',()=>{

@@ -21,18 +21,20 @@ export function dryCells(h:ArrayLike<number>,level:number,out:Uint8Array,offset=
 
 /**
  * Where solid ground covers the sea. The sea is one endless plane, so without
- * this it also fills every tunnel and hall that dips below its surface.
+ * this it also fills every tunnel and hall that dips below its surface. From
+ * above, the sea stays whole, so it still shows through openings in the ground.
  */
 export function createLand(level:number){
   const data=new Uint8Array(WIDTH*WIDTH),map=new T.DataTexture(data,WIDTH,WIDTH,T.RedFormat)
   map.unpackAlignment=1
   const slots=Array.from({length:SPAN*SPAN},():Ground|undefined=>undefined)
-  const uniforms={land:{value:map},landFrom:{value:new T.Vector2(NaN,NaN)}}
+  const uniforms={land:{value:map},landFrom:{value:new T.Vector2(NaN,NaN)},underground:{value:false}}
   let ci=NaN,ck=NaN,seen=NaN
   return {
     uniforms,
-    /** Call each frame. It only works when the eye or the city has moved on by a tile. */
-    update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Ground}>,version:number){
+    /** Call each frame. The map only changes when the eye or the city has moved on by a tile. */
+    update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Ground}>,version:number,underground:boolean){
+      uniforms.underground.value=underground
       const i0=Math.floor(eye.x/SIZE)-SPAN/2,k0=Math.floor(eye.z/SIZE)-SPAN/2
       if(i0===ci&&k0===ck&&version===seen)return
       ci=i0;ck=k0;seen=version
@@ -54,8 +56,8 @@ export function createLand(level:number){
   }
 }
 
-/** Drop the parts of the sea that lie inside the ground. */
-export const landFragment=`{
+/** Drop the parts of the sea that lie inside the ground, for an eye that is down there itself. */
+export const landFragment=`if(underground){
   ivec2 landCell=ivec2(floor(vSurface.xz/${CELL}.)),landIn=landCell-ivec2(landFrom);
   if(all(greaterThanEqual(landIn,ivec2(0)))&&all(lessThan(landIn,ivec2(${WIDTH})))&&texelFetch(land,landCell&${WIDTH-1},0).r>.5)discard;
 }`
