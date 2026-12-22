@@ -3,7 +3,8 @@ import {test} from 'node:test'
 import {createCompassSideBank} from '../web/metro/central/compass-side-bank.js'
 import {joinCentralContact} from '../web/metro/central/street-runtime.js'
 import {Raycaster,Vector3} from 'three'
-import {StationWalkSurface,stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {centralStreetThreshold,centralTerrainCut,centralUpperFoot,centralUpperHead,
   centralUpperLocal,centralUpperRun,centralUpperTreadOffset,centralUpperWorld,
   createCentralUpperAccess} from '../web/metro/central/upper-access.js'
