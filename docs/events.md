@@ -20,6 +20,16 @@ Three more are on the northern corridor. A gardener carries a crate of seasonal 
 
 On lines 2 and 3, look for the suitcase procession at Olympia, a swaying fringed lamp at Karhupuisto and matching poster tubes at Messukeskus.
 
+## Scenes at the newer stations
+
+These scenes have a beginning and an ending, and the cast notices you. They start when you come within about 30 metres and stay in their last pose until you leave. A place can be quiet on one visit. Come back later for another try.
+
+| Station | When | What to look for |
+| --- | --- | --- |
+| Tikkurila, east side | All year, 06–22 | Five strangers wait with exactly two metres between each. Step into the line. |
+| Myyrmäki, west side | Winter, 07–21 | A snowman with a briefcase queues for glögi. Look away for a moment. |
+| Rastila beach | All year, 08–21 | A swimmer in a bathrobe insists that it isn’t cold. |
+
 ## Ticket inspectors
 
 Press **L** at a stop or on board to buy a ticket. It is free and lasts 80 minutes on the game clock. You can also ride without one.
@@ -375,6 +385,20 @@ See [Metro crowds](metro.md) for placement, sound and checks.
 ```sh
 node --test tests/winter.test.mjs
 .venv/bin/python -m qa.winter STAGE    # line 12 both ways at 15 and 60 Hz in the client
+```
+
+## Working on street scenes
+
+[`src/kohtaukset`](../src/kohtaukset/index.ts) stages the [scenes at the newer stations](#scenes-at-the-newer-stations). Each scene is one file with its place, season, hours and script, listed in `scenes.ts`. The cast is drawn with the ordinary street people through `life.guests`. Props exist only while a scene plays.
+
+A script runs once from the moment the player arrives. It gets the elapsed time, the player’s position in the scene’s own frame and the ground height. Use `Mover` for walking so that 15 and 60 Hz agree. Keep everyone within `room` metres of the middle. Give each caption in Finnish and English.
+
+To stage a scene in a local session, call `player.stage.scenes.summon('vali')` and walk to it. Its season and hours still apply.
+
+```sh
+node --test tests/kohtaukset.test.mjs tests/arms.test.mjs
+RATIKKA_CITY=STAGE/city node --test tests/kohtaukset-city.test.mjs   # places against the real ground, no browser
+.venv/bin/python -m qa.scenes STAGE vali       # seven pictures of one scene, or of all without a name
 ```
 
 ## Working on ticket inspectors
