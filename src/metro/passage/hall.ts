@@ -209,29 +209,3 @@ export function hallWalkHalf(hall:TicketHall|undefined,s:number):number{
   const t=Math.min(1,(s-hall.start)/TAPER_SPAN,(hall.end-s)/TAPER_SPAN)
   return CORRIDOR_WALK_HALF+(hall.walkHalf-CORRIDOR_WALK_HALF)*t
 }
-
-export function resolveHallCollision(
-  hall:TicketHall|undefined,
-  s:number,
-  offset:number,
-  radius=.3,
-):{s:number;offset:number}{
-  if(!hall||s<hall.start-1||s>hall.end+1)return {s,offset}
-  let curS=s,curO=offset
-  for(const obs of hall.obstacles){
-    const ds=curS-obs.s
-    const dO=curO-obs.offset
-    const limS=obs.halfS+radius
-    const limO=obs.halfOffset+radius
-    if(Math.abs(ds)<limS&&Math.abs(dO)<limO){
-      const penS=limS-Math.abs(ds)
-      const penO=limO-Math.abs(dO)
-      if(penO<=penS){
-        curO=obs.offset+(dO>=0?limO:-limO)
-      }else{
-        curS=obs.s+(ds>=0?limS:-limS)
-      }
-    }
-  }
-  return {s:curS,offset:curO}
-}

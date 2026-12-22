@@ -1,7 +1,6 @@
 import type {Point} from '../stations/frame.js'
 
 export const SIILITIE='1000110'
-export const SIILI_BUILDING='b755883'
 export const SIILI_A='n2118430349'
 export const SIILI_B='n13070295133'
 

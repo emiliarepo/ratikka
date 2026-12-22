@@ -13,7 +13,6 @@ const foot:Point=[-424.20,2.50,-5.66],top:Point=[-431.54,6.905,-15.65]
 const dx=top[0]-foot[0],dz=top[2]-foot[2],run=Math.hypot(dx,dz),tx=dx/run,tz=dz/run
 const half=1.145,rise=top[1]-foot[1],canopyRear=run-6.84,terrainStart=run-7.88
 export const lasipalatsiF={id:'n189438734',point:top,outward:[tx,tz] as const,halfWidth:.96}
-export const lasipalatsiFApron:Point=[top[0]+tx*.86,top[1],top[2]+tz*.86]
 // The exact packed obstruction is the coarse pavilion box enclosing F's
 // address and stair axis; the separately photographed ventilation shaft
 // is not part of this render substitution. Keep the original Ground walls.

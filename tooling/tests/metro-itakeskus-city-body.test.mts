@@ -9,7 +9,8 @@ import {hydrate,renderTriangles,cellKey} from '../web/core/spatial.js'
 import {itisWorld} from '../web/metro/itakeskus/layout.js'
 import {dStudyCut} from '../web/metro/itakeskus/d-study-cut.js'
 import {derivedStreets} from '../web/metro/itakeskus/street-faces.js'
-import {advanceItisProof,itisStreetRoute,streetTie} from '../web/metro/itakeskus/street-proof.js'
+import {itisStreetRoute} from '../web/metro/itakeskus/street-proof.js'
+import {advanceItisProof,streetTie} from './fixtures/itakeskus-walk.mjs'
 import type {Point} from '../web/metro/stations/frame.js'
 
 const dir=process.env.METRO_ITIS_STREET_CITY

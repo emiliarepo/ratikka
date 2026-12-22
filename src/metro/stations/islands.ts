@@ -13,7 +13,7 @@ export function islandCanopy(theme:Exclude<Island,'corten'>,u:number){
   return crown-(crown-wall)*Math.min(1,Math.abs(u))**2.4
 }
 
-export function islandCeiling(theme:Exclude<Island,'corten'>,frame:ReturnType<typeof stationFrame>,solid:Batch,rock:Batch,high:boolean){
+export function* islandCeiling(theme:Exclude<Island,'corten'>,frame:ReturnType<typeof stationFrame>,solid:Batch,rock:Batch,high:boolean){
   const {half,length}=frame
   const ice=theme==='ice',black=0x20232b,roof=canopy[theme].wall
   const box=solid.box.bind(solid)
@@ -29,9 +29,11 @@ export function islandCeiling(theme:Exclude<Island,'corten'>,frame:ReturnType<ty
     box(x,y+.24,z,.025,roofAt(x,z)-y-.24,.025,black)
   }
   for(const s of sides){
+    yield
     const at=(x:number,y:number,inset:number):Point=>[x,y,s*(half(x)-inset)]
     const crown=(x:number,u:number):Point=>[x,islandCanopy(theme,u),s*(half(x)+4.7)*u]
     for(let i=0;i<8;i++){
+      yield
       const u=i/8,v=(i+1)/8
       const a=crown(0,u),b=crown(length,u),c=crown(length,v),d=crown(0,v)
       const glow=(k:number)=>1-.25*k*k
@@ -45,6 +47,7 @@ export function islandCeiling(theme:Exclude<Island,'corten'>,frame:ReturnType<ty
     solid.quad(at(0,3.04,-4.55),at(length,3.04,-4.55),at(length,3.13,-4.55),at(0,3.13,-4.55),0xffffff,[2,2,2,2])
     const count=Math.round(length/(ice?2:.52))
     for(let j=0;j<count;j++){
+      yield
       const x=(j+.5)*length/count
       if(ice){
         box(x,3.14,s*(half(x)+4.63),.023,roof-3.14,.04,0xa7b0be)
@@ -64,6 +67,7 @@ export function islandCeiling(theme:Exclude<Island,'corten'>,frame:ReturnType<ty
     }
     // Run the roof tracks against the actual vault, not across the passenger view.
     for(const u of [.32,.53,.73]){
+      yield
       for(let i=0;i<12;i++){
         const a=crown(length*i/12,u),b=crown(length*(i+1)/12,u)
         solid.quad([a[0],a[1]-.12,a[2]-.045],[b[0],b[1]-.12,b[2]-.045],
@@ -71,6 +75,7 @@ export function islandCeiling(theme:Exclude<Island,'corten'>,frame:ReturnType<ty
       }
     }
     for(let j=0;j<24;j++){
+      yield
       const x=(j+.5)*length/24
       const z=s*(half(x)-3.5)
       if((j%2===0&&j>=6&&j<=18)||j===11){

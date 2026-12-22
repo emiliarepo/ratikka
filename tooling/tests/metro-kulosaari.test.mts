@@ -11,7 +11,7 @@ import {readMetro,type MetroData} from '../web/metro/data.js'
 import {createKulosaari} from '../web/metro/kulosaari/index.js'
 import {stationFrame,type Station} from '../web/metro/stations/frame.js'
 import {accessPoints} from '../web/metro/entrances/index.js'
-import {createM300,M300_DOORS,M300_DOOR_WIDTH,M300_WIDTH} from '../web/metro/m300/index.js'
+import {createMetroTrain,M300_DOORS,M300_DOOR_WIDTH,M300_WIDTH} from '../web/metro/m300/index.js'
 import {metroService} from '../web/metro/service.js'
 
 const path=process.env.METRO_FILE??'.local/metro-kulosaari/metro.rc'
@@ -74,7 +74,7 @@ test('Kulosaari ballast and M300 roof clear the station on both tracks without l
 
 function checkDoors(data:MetroData,station:Station,nativeA:boolean){
   const routes=metroService(data).routes
-  const frame=stationFrame(station),train=createM300()
+  const frame=stationFrame(station),train=createMetroTrain()
   for(const quality of ['light','high'] as const){
     const hall=createKulosaari(station,quality,nativeA)
     hall.group.updateMatrixWorld()

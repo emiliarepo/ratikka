@@ -26,23 +26,6 @@ const anchor={
 export const galleryYaw=Math.atan2(anchor.westTurn[1]-anchor.eastTurn[1],anchor.eastTurn[0]-anchor.westTurn[0])
 type Key=keyof typeof anchor
 
-export const tapiolaEntrances=[
-  {id:'n5002657888',label:'A',level:'T',at:anchor.busA,via:'AINOA · Heikintori',claim:'terminal-track model only'},
-  {id:'n4104748835',label:'B',level:'2',at:anchor.sammonB,via:'Sammonsilta',claim:'level 2 footprint only'},
-  {id:'n6295234700',label:'G',level:'U',at:anchor.windG,via:'Itätuulenkuja',claim:'street level distinct from bus level; lower threshold unresolved'},
-  {id:'n6901808975',label:'H',level:'1',at:anchor.helmaH,via:'Helmakuja',claim:'elevated entrance; public deck datum only'},
-] as const
-
-/** Passenger evidence only; not a runtime route or an availability claim. */
-export const helmakujaLiftEvidence={
-  mappedService:['1','T','L'],
-  panelOnly:['U'],
-  approaches:['1↔T','1↔L'],
-  photoGuide:'2026-10-06',
-  surveyedGeometry:false,
-  enabled:false,
-} as const
-
 export interface TapiolaProfile {
   platform:number
   hall:number

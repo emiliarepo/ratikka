@@ -10,7 +10,7 @@ const east=['E–I','Itätuulenkuja · Helmakuja','Laiturit / Plattformar 10–1
 const rowHeight=192,panelHeight=1408,total=rows.length*rowHeight+panelHeight
 export function printSigns(){
   if(typeof document==='undefined')return new Texture()
-  return batchArtwork(1024,total,c=>{
+  return batchArtwork(1024,total,function*(c){
     const rect=(x:number,y:number,w:number,h:number,tint:string)=>{c.fillStyle=tint;c.fillRect(x,y,w,h)}
     const text=(s:string,x:number,y:number,h:number,w:number,tint='#ffffff')=>{
       c.textBaseline='middle';c.textAlign='left';c.fillStyle=tint
@@ -18,6 +18,7 @@ export function printSigns(){
     }
     for(const [i,row] of rows.entries()){
       const y=i*rowHeight
+      yield
       if(row==='westArrival'||row==='eastArrival'){
         const cell=1024*.278/5.38
         stationName(c,y,96,'Tapiola','Hagalund',1024,1024/cell)
