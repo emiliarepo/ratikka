@@ -342,10 +342,11 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     }else if(hat==='helmet'){
       shell(i=>i%4===0?ink(0x2a2d31):main,slope(.168,.142,.105),(a,v)=>.03-.008*v+.006*Math.abs(Math.cos(a)),rows)
     }else{
-      const soft=hat==='beret'
+      const soft=hat==='beret',hard=hat==='hardhat'
       const hem=soft?slope(.178,.15,.12):slope(.166,.146,.118)
-      shell(()=>main,hem,(a,v)=>soft?.01+.034*Math.sin(Math.PI*Math.min(1,v*1.05))*(1+.45*Math.sin(a)):.011+.007*(1-v),rows)
-      band(a=>hem(a)+.012,.014,soft?.01:.0145,trim)
+      shell(()=>main,hem,(a,v)=>hard?.032-.006*v+.006*bump(Math.sin(a),0,.16):soft?.01+.034*Math.sin(Math.PI*Math.min(1,v*1.05))*(1+.45*Math.sin(a)):.011+.007*(1-v),rows)
+      if(!hard)band(a=>hem(a)+.012,.014,soft?.01:.0145,trim)
+      if(hard)brim(a=>.03+.035*Math.max(0,Math.cos(a)),.2)
       if(hat==='cap')brim(a=>Math.abs(a)<.75?.07*Math.cos(a/.75*Math.PI/2)**.5:0,.36)
       if(hat==='sunhat')brim(()=>.072,.12)
       function brim(out:(a:number)=>number,fall:number){

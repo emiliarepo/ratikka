@@ -1,5 +1,6 @@
 import {transform,type Part} from '../people/kit.js'
 import type {Anchor} from './figures.js'
+import {castId} from './company.js'
 import {clearing,type Land,type Spot,type Ways} from './clearing.js'
 
 // Meadows in the regional city. Each event takes the nearest clear ground around one of these.
@@ -185,13 +186,13 @@ export function popups(part:Part,seed:number,ways:Ways){
       show??=props(part)
       show(act,x,hit.y,z,t)
       const dancing=act==='rave'
-      if(dancing)actor({x,y:hit.y+.56,z:z-2.78,role:'disco',i:1,yaw:Math.PI},t)
-      if(act==='circus')for(const j of [-1,0,1])actor({x:x+j*3,y:hit.y+.65,z:z-2,role:'disco',i:j+1,yaw:Math.PI},t+j)
+      if(dancing)actor({x,y:hit.y+.56,z:z-2.78,role:'disco',i:1,id:castId('dj',i),yaw:Math.PI},t)
+      if(act==='circus')for(const j of [-1,0,1])actor({x:x+j*3,y:hit.y+.65,z:z-2,role:'disco',i:j+1,id:castId('circus',i*3+j),yaw:Math.PI},t+j)
       for(let j=0;j<(dancing?38:9);j++){
         const px=x+(j%9-4)*1.19+.23*Math.sin(j*3),pz=z+(act==='chess'?4.5:1)+Math.floor(j/9)*1.26+.24*Math.cos(j*5)
         const p=ground.surface(px,pz)
         if(p.blocked||p.kind!=='meadow'||Math.abs(p.y-hit.y)>.6)continue
-        actor({x:px,y:p.y,z:pz,role:dancing?'disco':'watcher',i:j%5,yaw:Math.atan2(px-x,pz-z+2)},t+.13*j)
+        actor({x:px,y:p.y,z:pz,role:dancing?'disco':'watcher',i:j%5,id:castId('lawn',i*40+j),yaw:Math.atan2(px-x,pz-z+2)},t+.13*j)
       }
       return {rave:typeof event==='object'?{...event,x,y:hit.y+1.5,z}:undefined}
     }

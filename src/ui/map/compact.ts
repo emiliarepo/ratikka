@@ -93,6 +93,8 @@ export class AtlasReader {
   private deep=0
   private digits=false;private value=0;private sign=1;private scale=0
   private n=0;private x=0;private z=0
+  // The small file stores each point after the first of a shape as a step from the last one.
+  private steps=false;private a=0;private b=0
   private enough=false
   private readonly missing:Set<string>
   constructor(private readonly ways:CompactWays,private readonly gaps:Readonly<Record<string,number>>){
@@ -136,6 +138,7 @@ export class AtlasReader {
         case COLON:
           if(this.depth===1){
             this.field=this.word;this.layer=''
+            if(this.field==='steps')this.steps=true
             this.deep=this.field==='bounds'?2:this.field==='sea'?4:0
           }else if(this.depth===2&&this.field==='layers'){
             this.layer=this.word
@@ -145,6 +148,7 @@ export class AtlasReader {
         case 91:case 123:
           this.depth++
           if(this.depth===this.deep)this.n=0
+          else if(this.depth===this.deep-1)this.a=this.b=0
           break
         case 93:case 125:
           if(this.deep){
@@ -152,6 +156,7 @@ export class AtlasReader {
               this.number()
               if(this.field!=='bounds'){
                 if(this.n!==2)this.invalid()
+                if(this.steps){this.x=this.a+=this.x;this.z=this.b+=this.z}
                 this.ways.point(this.x,this.z)
               }
             }else if(this.depth===this.deep-1&&this.field!=='bounds'){

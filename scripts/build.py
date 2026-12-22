@@ -94,12 +94,13 @@ def install_metro(meta, section='central'):
 
 def extras(metro=False):
     python('-m', 'compiler.cartography')
+    python('-m', 'compiler.minimap')
     python('-m', 'compiler.piers', '--output', 'web/city/piers.rc')
     python('compiler/sources/fronts/extract.py', '--city', 'web/city')
     shutil.copyfile(CACHE / 'fronts/fronts.json', CITY / 'fronts.json')
     source = CITY/'city.json'
     meta = json.loads(source.read_text())
-    meta['extras'] = ['piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc']
+    meta['extras'] = ['piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc', 'minimap.rc']
     if (CACHE/'signals/lights.json').is_file():
         meta['extras'].append('signals.rc')
     if metro:

@@ -21,7 +21,7 @@ export interface MinimapHost {
     game:Session
     metro?:MetroData
     ctx?:{night?:number}
-    city:{cover(point:{x:number;y:number;z:number}):number}
+    city:{cover(point:{x:number;y:number;z:number}):number;readonly meta:{readonly extras?:readonly string[]}}
   }
   pages:{directions:readonly Direction[];map:CityMap}
 }
@@ -103,9 +103,10 @@ export class Minimap {
     }
     // The lines stay away, but the arrow, the names and the way to the full map remain.
     worker.onerror=event=>{event.preventDefault();console.warn('Minimap stopped',event.message);worker.terminate()}
+    const small=!!stage.city.meta.extras?.includes('minimap.rc')
     this.send({setup:{
-      // The download alone costs a tablet more memory than the whole map may.
-      atlas:asset('kartta.rc').href,streets:!matchMedia('(pointer:coarse)').matches,network:asset('network.rc').href,
+      // Without the small file, the download alone costs a tablet more memory than the whole map may.
+      atlas:asset(small?'minimap.rc':'kartta.rc').href,streets:small||!matchMedia('(pointer:coarse)').matches,network:asset('network.rc').href,
       rows:lineRows(directions,null).filter(d=>d.ride).map(({key,line,vehicle})=>({key,line,vehicle})),
       services:map.services().map(({key,path,stops})=>({key,path,stops:stops.map(({code,name,x,z})=>({code,name,x,z}))})),
       entrances:map.entrances().map(({x,z,label})=>({x,z,label})),
