@@ -4,6 +4,7 @@ import type {Deck} from '../town/ground/spatial.js'
 import type {YardData} from '../town/landmarks/yard/data.js'
 import {centralStation,withinYard,withinTerminal} from '../town/buildings/central.js'
 import {createAsema} from '../town/landmarks/asema/index.js'
+import type {StationParts} from '../town/landmarks/station-parts.js'
 import {createTeatteri} from '../town/landmarks/teatteri/index.js'
 import {createEliel} from '../town/landmarks/eliel/index.js'
 import {createBussikatos} from '../town/landmarks/bussikatos/index.js'
@@ -68,12 +69,12 @@ export function terminusStands(routes:unknown):Stand[]{
     doors:trains[trainStock(line)].doorCentres.map(d=>{const [x,,z]=xyz(pose(d));return local(x,z)})
   }))
 }
-export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,openPublicHall=false,trains:CentralTrains|null=null,stands:readonly Stand[]=[]):
+export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,parts:StationParts=new Set(),trains:CentralTrains|null=null,stands:readonly Stand[]=[]):
   ReturnType<typeof centralStation>&{showDepartures(routes:Routes,departures:Departures):void}{
   let signs:Signs
   const station=centralStation(mobile,()=>{
     const front=createEliel(data?.supports||[])
-    return {models:[createAsema(openPublicHall),createTeatteri(),front],
+    return {models:[createAsema(parts.has('central-hall')),createTeatteri(),front],
       platforms:group=>createPlatforms(group,data,quality*(mobile?.5:1),quality,front,trains,stands,()=>signs)}
   })
   return Object.assign(station,{

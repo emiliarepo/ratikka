@@ -765,7 +765,7 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
     roomName:redi?'Hermannin rantatie · REDI':'Hermannin rantatie street hall',
     contains(p:Point){const [u,y,v]=kalaLocal(p);return lifts.some(car=>car.contains(p))||supports(u,v,y)!==undefined},
     streetSight(p:Point){return p[1]<4.35},
-    parts:redi?['kalasatama-street','kalasatama-lifts','redi-hall'] as const:['kalasatama-street','kalasatama-lifts'] as const,
+    parts:['kalasatama-street','kalasatama-north-lift','kalasatama-south-lift',...redi?['redi-hall'] as const:[]] as const,
     aboveGround:true,platformDeckAt:redi?(p:Point)=>{
       const [u,y,v]=kalaLocal(p)
       if(Math.abs(y-top)<.04&&Math.abs(u-35)<1.08){
