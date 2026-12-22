@@ -2,7 +2,7 @@ import * as T from 'three'
 import {viewDepth} from './shaders.js'
 import type {Weather} from '../view/weather.js'
 
-export interface LightTime {night:number,weather:Weather,dynamicLamps?:readonly Lamp[]}
+export interface LightTime {night:number,weather:Weather,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
 export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number]
 type Visible=Pick<T.Object3D,'visible'>
 interface LightTile {
@@ -25,6 +25,9 @@ interface Inputs {
   high:T.IUniform<number>
   film:T.IUniform<number>
   skyFill:T.IUniform<T.Color>
+  carSide:T.IUniform<T.Vector4>
+  carAhead:T.IUniform<T.Vector4>
+  pane:T.IUniform<T.Vector4>
 }
 
 // One instanced quad per visible pool. Recover local surface position from the
@@ -52,7 +55,8 @@ const fragmentShader=viewDepth+`
   uniform vec2 pixel;
   uniform vec4 frustum;
   uniform vec3 up,skyFill;
-  uniform float wet,high,air,film;
+  uniform float wet,high,air,film,cabin;
+  uniform vec4 carSide,carAhead,pane;
   void main(){
     vec2 uv=gl_FragCoord.xy*pixel;
     float z=distanceAt(uv);
@@ -73,7 +77,10 @@ const fragmentShader=viewDepth+`
       float h=sqrt(h2);
       haze=emission.rgb*(emission.w*air*edge*edge*(atan((far-along)/h)+atan(along/h))/h);
     }
-    if(!(d<reach)){
+    // The tram's own roof keeps street lamps off its desk, seats and floor.
+    float height=dot(p,up)+pane.w;
+    bool roofed=cabin>.0&&abs(dot(p,carSide.xyz)+carSide.w)<1.5&&height>.25&&height<3.9&&abs(dot(p,carAhead.xyz))<cabin;
+    if(!(d<reach)||roofed){
       if(air<=.0)discard;
       gl_FragColor=vec4(haze,1.);
       return;
@@ -115,7 +122,7 @@ const fragmentShader=viewDepth+`
     gl_FragColor=vec4(illum*emission.rgb+haze,1.);
   }`
 
-const COUNT=160
+const COUNT=160,POOL=1024
 export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
                             city:LightCity|undefined,shared:Inputs){
   const map=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
@@ -127,7 +134,7 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
   g.setAttribute('colour',colours)
   g.setIndex([0,1,2,2,1,3])
   const up=new T.Vector3(),v=new T.Vector3()
-  const params={...shared,up:{value:up},wet:{value:0},air:{value:0}}
+  const params={...shared,up:{value:up},wet:{value:0},air:{value:0},cabin:{value:0}}
   const shader=new T.ShaderMaterial({uniforms:params,vertexShader,fragmentShader,
     blending:T.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false})
   const mesh=new T.Mesh(g,shader),screen=new T.Camera()
@@ -136,21 +143,41 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
   empty.needsUpdate=true
   shared.spill.value=empty
   let count=0,limit=80,sight=82
+  // View position, reach, colour and power of each lamp in sight, then its distance squared.
+  const pool=new Float32Array(POOL*9),order:number[]=[]
+  let found=0
   function send(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number){
-    if(count===limit)return
+    if(found===POOL)return
     v.set(x,y,z).applyMatrix4(camera.matrixWorldInverse)
     const lengthSq=v.lengthSq()
     if(v.z>reach||lengthSq>sight**2)return
     if(Math.abs(v.x)-reach>Math.max(0,reach-v.z)*shared.frustum.value.x*1.12)return
-    const weight=watt*(1-T.MathUtils.smoothstep(lengthSq,(sight*.573)**2,sight**2))
-    if(weight<=.004)return
-    centres.setXYZW(count,v.x,v.y,v.z,reach)
-    colours.setXYZW(count,r,g,b,weight)
-    count++
+    const i=found++*9
+    pool[i]=v.x;pool[i+1]=v.y;pool[i+2]=v.z;pool[i+3]=reach
+    pool[i+4]=r;pool[i+5]=g;pool[i+6]=b;pool[i+7]=watt;pool[i+8]=lengthSq
+  }
+  // A busy street has more lamps than the pass draws. Keep the nearest and
+  // draw in the fade, so the farthest lamp is dark before it drops out.
+  function choose(){
+    order.length=found
+    for(let i=0;i<found;i++)order[i]=i*9
+    let end=sight**2
+    if(found>limit){
+      order.sort((a,b)=>pool[a+8]-pool[b+8])
+      end=pool[order[limit]+8]
+    }
+    for(let k=0;k<found&&count<limit;k++){
+      const i=order[k]
+      const weight=pool[i+7]*(1-T.MathUtils.smoothstep(pool[i+8],end*.573**2,end))
+      if(weight<=.004)continue
+      centres.setXYZW(count,pool[i],pool[i+1],pool[i+2],pool[i+3])
+      colours.setXYZW(count,pool[i+4],pool[i+5],pool[i+6],weight)
+      count++
+    }
   }
   function draw(ctx:LightTime,w:number,h:number){
     const wet=ctx.weather==='rain'?1:0
-    count=0
+    count=found=0
     // High keeps the row of lamps down the street lit.
     sight=shared.film.value>0?150:82
     limit=shared.film.value>0?COUNT:80
@@ -177,6 +204,7 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
         }
       }
     }
+    choose()
     shared.spill.value=count?map.texture:empty
     shared.hasSpill.value=count?1:0
     if(!count)return
@@ -185,6 +213,8 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
     g.instanceCount=count
     up.set(0,1,0).transformDirection(camera.matrixWorldInverse)
     params.wet.value=wet
+    // Metres of car beside the eye. The road starts just past the windscreen.
+    params.cabin.value=ctx.cabin?ctx.cabin.front?3.5:30:0
     params.air.value=shared.film.value>0?ctx.night*(ctx.weather==='mist'?.0011:wet||ctx.weather==='snow'?.0007:.0003):0
     renderer.setRenderTarget(map)
     const old=renderer.getClearColor(vColor),alpha=renderer.getClearAlpha()
