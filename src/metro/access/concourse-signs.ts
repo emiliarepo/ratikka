@@ -122,5 +122,5 @@ export function concourseSigns(art:Batch,fi:string,sv:string){
       x+=widths[i]*scale+20
     })
   }
-  return {entrance,hanging,face,finish:panels.finish}
+  return {entrance,hanging,face,finish:panels.finish,finishing:panels.finishing}
 }

@@ -12,7 +12,7 @@ type Plan=ReturnType<typeof finnooWestPlan>
 
 // Länsimetro 9 Nov 2022, Flickr 52516054571 and 52516533800 (bank),
 // 52516533925 (lift lobby), 52516055141 (floor seam and suspended grid).
-export function finishVestibule(group:Group,plan:Plan){
+export function* finishVestibule(group:Group,plan:Plan){
   const {half,foot,head,run,rise,low,high,wall,roof,end,centre,pitch,cars,depth}=plan
   const mesh=new Batch(p=>p),box=mesh.box.bind(mesh),release:(()=>void)[]=[]
   const liftFace=head-2*depth
@@ -42,8 +42,10 @@ export function finishVestibule(group:Group,plan:Plan){
     exitBoard(c,64,64,['A–C','Meritie, Finnoonsilta','Sjövägen, Finnobron'],'↑',0,1024,64,mode)
   }
   for(const s of [-1,1]){
+    yield
     const v=s*half*.42
     for(const d of [-1,1]){
+      yield
       const z=v+d*half*.225
       box(.015,low,z,.13,2.42,.056,steel)
       box(.048,low+.09,v+d*half*.305,.024,2.23,half*.14,0x65727a)
@@ -88,16 +90,19 @@ export function finishVestibule(group:Group,plan:Plan){
     floorGuide(mesh,[[a,y,3.37],[b,y,3.37]],guideBands,.018)
 
   for(const [u,y,side] of [[liftFace,low,-1],[head,high,1]]){
+    yield
     const mid=(cars[0]+cars[1])/2
     for(const [a,b] of [[0,cars[0]-1],[cars[0]+1,cars[1]-1],[cars[1]+1,wall]])
       box(u,y,(a+b)/2,.1,roof,b-a,0x34383b)
     box(u,y+2.45,mid,.1,roof-2.45,cars[1]-cars[0]+2,0x424950)
     for(const v of cars){
+      yield
       for(const d of [-.82,-.41,0,.41,.82])box(u+side*.07,y+3.06,v+d,.045,roof-3.06,.046,steel)
     }
     board(u+side*.18,y+2.37,mid,4.95,side,side<0?up:c=>liftPair(c,128,'Finnoo','Finno'))
   }
   for(const u of [liftFace-1,liftFace-2.25,liftFace-3.5]){
+    yield
     box(u,low,wall-.04,1.17,2.27,.08,0x858381)
     box(u,low+.02,wall-.09,1.09,2.19,.04,0xb5b0aa)
     box(u-.39,low+.9,wall-.14,.035,.28,.05,steel)
@@ -109,12 +114,15 @@ export function finishVestibule(group:Group,plan:Plan){
   const height=(d:number)=>low+escalatorHeight(d,run,rise)
   const n=Math.ceil(run/.6)
   for(let i=0;i<n;i++){
+    yield
     const a=run*i/n,b=run*(i+1)/n
     const p=(d:number,h:number,z:number):Point=>[foot+d,height(d)+h,z]
     for(const h of [-.23,roof]){
+      yield
       mesh.quad(p(a,h,-wall),p(b,h,-wall),p(b,h,0),p(a,h,0),h<0?dark:0x45464b)
     }
     for(const z of [-wall,0]){
+      yield
       const inset=z===0?-.003:.003
       mesh.quad(p(a,0,z),p(b,0,z),p(b,roof,z),p(a,roof,z),concrete,[.74,.74,1.1,1.1])
       for(const h of [.16,1.56,2.96]){
@@ -123,17 +131,21 @@ export function finishVestibule(group:Group,plan:Plan){
       }
     }
     for(const z of [-wall+.045,-.045]){
+      yield
       mesh.quad(p(a,.71,z),p(b,.71,z),p(b,.756,z),p(a,.756,z),steel)
       if(i%4===0)box(foot+a+.16,height(a+.16)+2.25,z,.21,.08,.08,light)
     }
     for(let z=-wall+.57;z<0;z+=.6){
+      yield
       mesh.quad(p(a,roof-.008,z),p(b,roof-.008,z),p(b,roof-.008,z+.012),p(a,roof-.008,z+.012),0x77797c)
     }
     box(foot+a,height(a)+roof-.035,centre,.023,.04,wall-.24,steel)
     if(i%5===1)box(foot+a,height(a)+roof-.095,centre,.089,.06,3.96,light)
   }
   for(const [u,y,side] of [[foot,low,-1],[head,high,1]]){
+    yield
     for(let j=0;j<=3;j++){
+      yield
       const z=centre+(j-1.5)*pitch
       box(u+side*.13,y,z,.12,1.14,.12,steel)
       box(u+side*.2,y+1,z,.03,.105,.09,0xcc2723)
@@ -141,11 +153,12 @@ export function finishVestibule(group:Group,plan:Plan){
     }
   }
   for(const v of [centre,2.7]){
+    yield
     const u=head+1.4
     for(const s of [-1,1])box(u,high+3.25,v+s*1.85,.042,roof-3.25,.042,steel)
     board(u,high+2.62,v,5,-1,exits)
     board(u+.1,high+2.62,v,5,1,platform)
   }
-  release.push(mesh.finish(group))
+  release.push(yield* mesh.finishing(group))
   return ()=>release.forEach(dispose=>dispose())
 }

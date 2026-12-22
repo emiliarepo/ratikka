@@ -1,3 +1,4 @@
+import {complete,type Steps} from '../../view/works.js'
 import {signSymbol} from '../stations/wayfinding.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {CanvasTexture,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace} from 'three'
@@ -116,13 +117,15 @@ function brickwork(){
   const t=new CanvasTexture(c);t.colorSpace=SRGBColorSpace;t.wrapT=t.wrapS=RepeatWrapping;t.anisotropy=4
   return t
 }
-function finishSurfaces(g:Group,tile:Batch,masonry:Batch,tex:ReturnType<typeof granules>,brickTex:ReturnType<typeof brickwork>){
-  const floors=tile.finish(g)
+function* finishSurfaces(g:Group,tile:Batch,masonry:Batch,tex:ReturnType<typeof granules>,brickTex:ReturnType<typeof brickwork>):Steps<(()=>void)[]>{
+  const floors=yield* tile.finishing(g)
+  yield
   if(tex){const mesh=g.children.at(-1) as Mesh,pos=mesh.geometry.getAttribute('position'),uv:number[]=[]
     for(let i=0;i<pos.count;i++){const [u,,v]=kalaLocal([pos.getX(i),pos.getY(i),pos.getZ(i)]);uv.push(u/2.11,v/2.11)}
     mesh.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
   }
-  const walls=masonry.finish(g)
+  const walls=yield* masonry.finishing(g)
+  yield
   if(brickTex){
     const mesh=g.children.at(-1) as Mesh,pos=mesh.geometry.getAttribute('position'),uv:number[]=[]
     for(let j=0;j<pos.count;j+=4){
@@ -162,9 +165,9 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   const tex=granules(),brickTex=brickwork(),solid=new Batch(kalaWorld),tile=new Batch(kalaWorld,tex)
   const masonry=new Batch(kalaWorld,brickTex),glass=new Batch(kalaWorld)
   const redi=extended?createRediRoutes(quality,defer,()=>{
-    if(!defer)return {tile,masonry,finish:()=>[]}
+    if(!defer)return {tile,masonry,*finishing(){return []}}
     const floor=new Batch(kalaWorld,tex),wall=new Batch(kalaWorld,brickTex)
-    return {tile:floor,masonry:wall,finish:host=>finishSurfaces(host,floor,wall,tex,brickTex)}
+    return {tile:floor,masonry:wall,finishing:host=>finishSurfaces(host,floor,wall,tex,brickTex)}
   }):undefined
   if(redi)g.add(redi.group,redi.interior.group)
   const frees:(()=>void)[]=[]
@@ -648,7 +651,7 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   if(!extended)sign([-27.53,6.47,-19.87],[-23.18,6.47,-19.87],'Länteen · Västerut','Keskusta / Tapiola',.31)
   if(!extended)sign([-25.20,15.45,-20.55],[-23.42,15.45,-20.55],'Ulos · Utgång','A  Hermannin rantatie',.32)
   sign([-22.967,middle+1.2,-21.38],[-22.967,middle+1.2,-22.86],'Ei kulkua','Ingen passage',.25)
-  const disposes=[...finishSurfaces(g,tile,masonry,tex,brickTex),solid.finish(g),glass.finish(g)]
+  const disposes=[...complete(finishSurfaces(g,tile,masonry,tex,brickTex)),solid.finish(g),glass.finish(g)]
   const pane=g.children.at(-1) as Mesh<never,MeshBasicMaterial>;pane.material.transparent=true;pane.material.opacity=.29;pane.material.depthWrite=false
   for(const car of lifts)g.add(car.group)
 

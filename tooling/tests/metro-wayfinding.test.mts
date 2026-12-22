@@ -34,7 +34,7 @@ for(const coarse of [true,false])test(`static artwork paints once at full size o
   })
   withStationCanvas(()=>{
     const group=new Group(),draws:string[]=[]
-    const map=batchArtwork(1024,3072,()=>draws.push('shared'))
+    const map=batchArtwork(1024,3072,()=>{draws.push('shared')})
     const version=map.version
     const release=[0,1].map(x=>{
       const batch=new Batch(p=>p,map)

@@ -1,6 +1,7 @@
 import {storeStationPanels} from '../../view/packed.js'
-import {panelGeometry} from '../../view/panels.js'
-import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
+import {panelSteps} from '../../view/panels.js'
+import {complete,type Steps} from '../../view/works.js'
+import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Object3D,type Texture} from 'three'
 
 const touch=typeof matchMedia==='function'?matchMedia('(pointer:coarse)'):undefined
 
@@ -94,17 +95,32 @@ interface Enclosure {
   roof?:{height:number;half:(x:number)=>number}
 }
 
-const pendingPaint=new WeakMap<Texture,()=>void>()
+const pendingPaint=new WeakMap<Texture,()=>Steps|void>()
 
 export function paintPending(map:Texture){
+  complete(paintSteps(map))
+}
+
+/** Paint a deferred picture, a sign at a time where its painter allows that. */
+export function* paintSteps(map:Texture):Steps{
   const paint=pendingPaint.get(map)
   if(!paint)return
-  paint()
+  const steps=paint()
+  if(steps)yield* steps
   map.needsUpdate=true
   pendingPaint.delete(map)
+  yield
+}
+
+const artwork=new WeakMap<Object3D,Texture[]>()
+
+/** Paint everything a mesh is waiting for. */
+export function* paintShape(mesh:Object3D):Steps{
+  for(const map of artwork.get(mesh)??[])yield* paintSteps(map)
 }
 
 export function bindArtwork(mesh:Mesh,map?:Texture,reflection?:Texture){
+  artwork.set(mesh,[map,reflection].filter(m=>m!==undefined))
   if(!(map&&pendingPaint.has(map))&&!(reflection&&pendingPaint.has(reflection)))return
   mesh.onBeforeRender=function(){
     if(map)paintPending(map)
@@ -130,7 +146,7 @@ function recycle(buffers:typeof empty){
 
 export class Batch {
   private tint=new Color()
-  static paintOnFirstDraw(map:Texture,paint:()=>void){
+  static paintOnFirstDraw(map:Texture,paint:()=>Steps|void){
     pendingPaint.set(map,paint)
   }
 
@@ -188,6 +204,10 @@ export class Batch {
     if(y!==this.enclosure?.floor)this.quad(a,c,d,e,color,underLight)
   }
   finish(group:Group,opacity=1,reflection?:Texture){
+    return complete(this.finishing(group,opacity,reflection))
+  }
+  /** The same mesh, made in steps. */
+  *finishing(group:Group,opacity=1,reflection?:Texture):Steps<()=>void>{
     const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,
       transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
     if(this.polished)material.userData.platformFloor=true
@@ -201,11 +221,13 @@ export class Batch {
       i[j+5]=n+3
     }
     // Resolve shared faces before the island's taper or track curvature separates their vertices.
-    const geometry=panelGeometry({p,c,i,project:this.world},count,material)??new BufferGeometry()
+    yield
+    const geometry=(yield* panelSteps({p,c,i,project:this.world},count,material))??new BufferGeometry()
     if(!geometry.index){
       const position=new Float32Array(p.length)
       const from:Point=[0,0,0]
       for(let j=0;j<p.length;j+=3){
+        if(j%36000===35988)yield
         from[0]=p[j];from[1]=p[j+1];from[2]=p[j+2]
         const at=this.world(from)
         position[j]=at[0];position[j+1]=at[1];position[j+2]=at[2]
@@ -214,6 +236,7 @@ export class Batch {
       geometry.setAttribute('color',new Float32BufferAttribute(c,3))
       geometry.setIndex(new BufferAttribute(i,1))
     }
+    yield
     if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
     if(touch?.matches)storeStationPanels(geometry)
     // Station callbacks can retain the builder after the mesh takes ownership.
@@ -225,4 +248,10 @@ export class Batch {
     group.add(mesh)
     return ()=>{geometry.dispose();material.dispose()}
   }
+}
+
+export function* finishEach(batches:readonly Batch[],group:Group):Steps<(()=>void)[]>{
+  const release:(()=>void)[]=[]
+  for(const batch of batches)release.push(yield* batch.finishing(group))
+  return release
 }

@@ -928,8 +928,9 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     art.box(s,hall+1.055,d,1.26,.051,.123,steel)
   }
   release.push(mountKeilaDirectory(group,directory,([u,h,v])=>m.world([mapS+v,hall+h,mapCentre-m.sign*u]),mapWidth))
-  const belts=stationInterior(main.point,defer,flights=>{
+  const belts=stationInterior(main.point,defer,function*(flights){
     const ramps=passageEscalators(flights,paths,quality)
+    yield
     flights.traverse(part=>{
       if(!(part instanceof Mesh))return
       if(part.material instanceof MeshPhongMaterial)part.material.color.setHex(0x7794ad)

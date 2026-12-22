@@ -1,3 +1,4 @@
+import {complete} from '../web/view/works.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
@@ -24,8 +25,8 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
   const high=hz===60,room=espoonlahtiAccess(station,high?'high':'light',fits)
   const {walk:{contact}}=room,group=new Group(),frame=stationFrame(station)
   const solid=new Batch(frame.world),tiles=new Batch(frame.world),dots=new Batch(frame.world)
-  alaHall('espoonlahti',{frame,solid,tiles,dots,high,boards:signs(station,[station]),block(){},bench(){}},
-    0xcccccc,room.opening)
+  complete(alaHall('espoonlahti',{frame,solid,tiles,dots,high,boards:signs(station,[station]),block(){},bench(){}},
+    0xcccccc,room.opening))
   const releases=[solid,tiles,dots].map(batch=>batch.finish(group))
   group.add(room.group)
   const {world,lift,layout}=west?room.west:room.east

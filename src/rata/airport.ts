@@ -1,5 +1,6 @@
 import type {Group} from 'three'
 import {Batch,paint,xyz,type Point,type LinePose} from '../view/mesh.js'
+import type {Steps} from '../view/works.js'
 import {islandSigns} from './rail-signs.js'
 import {airportAccess} from './airport-access.js'
 import {platformBoard} from './platform-boards.js'
@@ -86,7 +87,7 @@ function information(m:Batch,root:Group,p:LinePose,side:number,airport:boolean){
   }
 }
 
-function hall(points:Point[],airport:boolean,root:Group,material:ReturnType<typeof paint>,bores:Point[][]){
+function* hall(points:Point[],airport:boolean,root:Group,material:ReturnType<typeof paint>,bores:Point[][]):Steps<(x:number,z:number)=>boolean>{
   const m=new Batch()
   const poses=frames(points)
   const sign=airport?islandSigns('Lentoasema','Flygplatsen',root,m):islandSigns('Aviapolis','Aviapolis',root,m)
@@ -94,6 +95,7 @@ function hall(points:Point[],airport:boolean,root:Group,material:ReturnType<type
   endWall(m,poses[0],rise,bores.slice(0,2).map(path=>frames(path).at(-1)!))
   endWall(m,poses.at(-1)!,rise,bores.slice(2).map(path=>frames(path)[0]))
   for(let i=1;i<poses.length;i++){
+    yield
     const a=poses[i-1],b=poses[i]
     m.stripe(a,b,-width,width,-.47,0x4c4947)
     for(let j=0;j<24;j++){
@@ -138,7 +140,9 @@ function hall(points:Point[],airport:boolean,root:Group,material:ReturnType<type
     }
   }
   const blocked=information(m,root,poses[20],airport?1:-1,airport)
-  m.add(root,material,airport?'Lentoasema':'Aviapolis')
+  yield
+  const mesh=yield* m.meshing(material,airport?'Lentoasema':'Aviapolis')
+  if(mesh)root.add(mesh)
   return blocked
 }
 
@@ -159,7 +163,7 @@ export function airportPortals(data:AirportTunnel){
   return cut
 }
 
-export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[],terminal:boolean){
+export function* airportTunnel(data:AirportTunnel,root:Group,structures:Batch[],terminal:boolean){
   const access=airportAccess(root,structures,terminal),lining=paint()
   lining.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 stationPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -167,7 +171,7 @@ export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[],t
     shader.fragmentShader='varying vec3 stationPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
       '{vec3 worldPos=stationPosition;'+access.openings+'}')
   }
-  const blocked=terminal?hall(data.airport,true,root,lining,data.tubes.slice(2)):
+  const blocked=yield* terminal?hall(data.airport,true,root,lining,data.tubes.slice(2)):
     hall(data.aviapolis,false,root,lining,data.tubes.slice(0,4))
   return {...access,blocked,dispose(){lining.dispose();access.dispose()}}
 }
