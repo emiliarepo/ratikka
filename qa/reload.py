@@ -69,7 +69,7 @@ def main():
         for _ in range(2):
             ride(15)
             menu('reload after a ride', page.reload)
-            text = page.evaluate('ratikka.lastSession')
+            text = page.evaluate("(ratikka.lastSession??ratikka.lastSessions).split('\\n\\n')[0]")
             assert 'Ended: closed normally' in text and 'context lost' not in text, text
             assert page.evaluate("document.querySelector('#recovery').hidden")
             facts = page.evaluate("JSON.parse(localStorage['ratikka.v1.trace'])")
