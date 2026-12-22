@@ -66,6 +66,7 @@ src/bridges/                    src/town/bridges/
 src/contact/                    src/town/track/wires/
 src/core/                       src/core/
 src/core/compact.ts             src/vehicles/compact.ts
+src/core/courtesy.ts            src/travel/courtesy.ts
 src/core/depot.ts               src/travel/depot.ts
 src/core/drive.ts               src/travel/drive.ts
 src/core/driver-*.ts            src/travel/driver-*.ts
@@ -74,14 +75,20 @@ src/core/elevations.ts          src/town/ground/elevations.ts
 src/core/files.ts               src/town/ground/files.ts
 src/core/helsinki.ts            src/render/helsinki.ts
 src/core/kurvi.ts               src/town/buildings/kurvi.ts
+src/core/live-service.ts        src/travel/live-service.ts
+src/core/live-trains.ts         src/travel/live-trains.ts
 src/core/restaurant.ts          src/travel/restaurant.ts
 src/core/separation.ts          src/travel/separation.ts
 src/core/service.ts             src/travel/service.ts
 src/core/session.ts             src/travel/session.ts
 src/core/shift.ts               src/travel/shift.ts
+src/core/solids.ts              src/town/ground/solids.ts
 src/core/spatial.ts             src/town/ground/spatial.ts
 src/core/start_slots.ts         src/travel/start-slots.ts
+src/core/step-aside.ts          src/travel/step-aside.ts
 src/core/stock.ts               src/vehicles/stock.ts
+src/core/train-type.ts          src/vehicles/train-type.ts
+src/core/trains.ts              src/travel/trains.ts
 src/core/vuorikatu.ts           src/town/buildings/vuorikatu.ts
 src/core/walls.ts               src/town/buildings/walls.ts
 src/core/workcars.ts            src/travel/workcars.ts
@@ -102,7 +109,8 @@ src/kansi/                      src/town/ground/decks/
 src/karhupuisto/                src/town/places/karhupuisto/
 src/kartta/                     src/ui/map/
 src/kivitalo/                   src/town/buildings/stone/
-src/lahijuna/                   src/vehicles/sm5/
+src/kohtaukset/                 src/life/sketches/
+src/lahijuna/                   src/vehicles/commuter/
 src/landmarks/                  src/town/landmarks/
 src/landmarks/terminus.ts       src/scene/central-station.ts
 src/lento/                      src/ui/photo/
@@ -119,6 +127,7 @@ src/metro/access/local-*.ts     src/stations/metro/admission/local-*.ts
 src/metro/access/native-*.ts    src/stations/metro/admission/native-*.ts
 src/metro/access/source-*.ts    src/stations/metro/admission/source-*.ts
 src/metro/access/whole-map-native-roster.ts src/stations/metro/admission/whole-map-native-roster.ts
+src/metro/approach.ts           src/scene/metro-approach.ts
 src/metro/bore/                 src/stations/tunnel/
 src/metro/camera.ts             src/scene/metro-camera.ts
 src/metro/central/university-*.ts src/stations/metro/university/*.ts
@@ -153,8 +162,8 @@ src/metro/west/junction.ts      src/stations/metro/ruoholahti/junction.ts
 src/metro/west/koivusaari-*.ts  src/stations/metro/koivusaari/*.ts
 src/metro/west/lauttasaari-*.ts src/stations/metro/lauttasaari/*.ts
 src/metro/west/ruoholahti-*.ts  src/stations/metro/ruoholahti/*.ts
-src/metro/west/urheilupuisto.ts src/stations/metro/urheilupuisto/index.ts
 src/metro/west/urheilupuisto-*.ts src/stations/metro/urheilupuisto/*.ts
+src/metro/west/urheilupuisto.ts src/stations/metro/urheilupuisto/index.ts
 src/metro/world.ts              src/scene/metro-world.ts
 src/metrosilta/                 src/town/bridges/metro/
 src/niemi/                      src/town/places/koirasaaret/
@@ -184,6 +193,7 @@ src/tarkastus/                  src/scene/inspectors/
 src/torni/                      src/town/landmarks/pasila-tower/
 src/traffic/                    src/life/traffic/
 src/tram/                       src/vehicles/artic/
+src/trip/                       src/ui/trip/
 src/tyovaunut/                  src/vehicles/workcars/
 src/ui/                         src/ui/
 src/ura/                        src/town/track/groove/
@@ -196,14 +206,18 @@ src/view/buildings.ts           src/town/buildings/index.ts
 src/view/cadence.ts             src/render/cadence.ts
 src/view/central.ts             src/town/buildings/central.ts
 src/view/city.ts                src/scene/city.ts
+src/view/clearance.ts           src/scene/clearance.ts
 src/view/decoration.ts          src/town/buildings/decoration.ts
 src/view/distant.ts             src/town/ground/distant.ts
 src/view/drawn.ts               src/render/drawn.ts
 src/view/fleet.ts               src/scene/fleet.ts
+src/view/glide.ts               src/core/glide.ts
 src/view/halls.ts               src/town/buildings/halls.ts
 src/view/hanging-lamps.ts       src/town/streets/hanging-lamps.ts
 src/view/held.ts                src/render/held.ts
+src/view/hold.ts                src/render/hold.ts
 src/view/horizon*.ts            src/town/ground/horizon*.ts
+src/view/land.ts                src/render/land.ts
 src/view/lens.ts                src/scene/lens.ts
 src/view/lighting.ts            src/render/lighting.ts
 src/view/mesh.ts                src/render/mesh.ts
@@ -212,6 +226,7 @@ src/view/nearby.ts              src/scene/nearby.ts
 src/view/packed.ts              src/render/packed.ts
 src/view/panels.ts              src/render/panels.ts
 src/view/passenger.ts           src/scene/passenger.ts
+src/view/prime.ts               src/render/prime.ts
 src/view/recovery.ts            src/render/recovery.ts
 src/view/roof.ts                src/town/buildings/roof.ts
 src/view/scene-data.ts          src/scene/scene-data.ts
@@ -225,12 +240,14 @@ src/view/track.ts               src/town/track/index.ts
 src/view/warm.ts                src/scene/warm.ts
 src/view/weather.ts             src/render/weather.ts
 src/view/windows.ts             src/town/buildings/windows.ts
+src/view/works.ts               src/core/works.ts
 src/walkers/                    src/life/walkers/
 src/wildlife/                   src/life/wildlife/
 src/x34/                        src/vehicles/x34/
 web/finder/                     web/ui/finder/
 web/lento/                      web/ui/photo/
 web/linjat/                     web/ui/lines/
+web/trip/                       web/ui/trip/
 ''',
 }
 
