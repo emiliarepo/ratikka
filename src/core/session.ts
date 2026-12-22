@@ -5,6 +5,7 @@ import {unit} from '../lahijuna/interior.js'
 import {Separation,trainSpacing,drive,spacing,turnbackOccupied} from './separation.js'
 import type {StreetSurface,RailSurface} from './spatial.js'
 import {stepWalker} from './stride.js'
+import {Courtesy,type Courteous} from './courtesy.js'
 import {StepAside,vehicle,type Vehicle} from './step-aside.js'
 import {Solids,type Bystander,type SolidGround} from './solids.js'
 import {displayService} from './depot.js'
@@ -275,6 +276,9 @@ export class Session{
   readonly aside=new StepAside()
   /** The player was moved out of the way of a tram or train. A mere step back is not worth a word. */
   onAside?:(maker:Vehicle)=>void
+  readonly courtesy=new Courtesy()
+  /** A tram rings, waits for the player or helps them aside. */
+  onCourtesy?:(does:Courteous)=>void
   controlled:string|null
   displaced:string|null
   ride:Ride|null
@@ -466,6 +470,16 @@ export class Session{
     return Object.assign((car:Car,dir=1)=>Math.min(room?.(car,dir)??Infinity,obstacle(car.s,dir)),
       {claim:room?.claim,yielding:room?.yielding,onStall:room?.onStall})
   }
+  /** What timetable trams have ahead. A player on the track counts like a road user. */
+  private tramRoom():RoadRoom|undefined{
+    const {courtesy}=this,room=this.roads?.room
+    if(!this.walking||!this.walker)return room
+    return Object.assign((car:Car,dir=1)=>Math.min(room?.(car,dir)??Infinity,courtesy.room(car)),{
+      claim:(car:Car,dir:number)=>{
+        if(courtesy.room(car)<=2)courtesy.wants(car)
+        if((room?.(car,dir)??Infinity)<=2)room?.claim?.(car,dir)
+      },yielding:room?.yielding,onStall:room?.onStall})
+  }
   private advanceRoads(dt:number,metroFocus?:Horizontal){
     if(!this.roads)return
     const trams:(Car & {flip?:boolean;doors?:number})[]=[]
@@ -551,7 +565,7 @@ export class Session{
     this.separation.stockFor=this.stockFor
     const own=this.mode==='drive'?{key:this.key,s:this.train.s,speed:this.train.speed}:
       this.parked?{key:this.parked.key,s:this.parked.cab.s}:null
-    const traffic=this.separation.at(this.clock,own,this.displaced,this.roads?.room)
+    const traffic=this.separation.at(this.clock,own,this.displaced,this.tramRoom())
     this.traffic=traffic.map(t=>{
       const vehicle=this.scheduledVehicle(t)
       return vehicle?{...t,stock:vehicle.stock,number:vehicle.number}:t
@@ -777,15 +791,26 @@ export class Session{
     this.solids?.guide(this.walker,{x,y,z},dt,this.bystanders)
     this.meters+=Math.hypot(this.walker.x-x,this.walker.z-z)
   }
-  private stepAside(walker:Position,previous:Position,dt:number){
-    const {ground,solids}=this
-    if(!ground?.surface)return
+  private readonly tracks=()=>Object.values(this.routes).map(r=>r.points)
+  private readonly vacant=(p:Position)=>this.solids?.free(p,this.bystanders)??true
+  private vehiclesNear(walker:Position){
     const near=this.traffic.filter(t=>{
       const p=this.routes[t.key].pose(t.s)
       return Math.hypot(p.x-walker.x,p.z-walker.z)<70+Math.abs(t.speed??0)
     }).map(t=>vehicle(this.routes[t.key],t))
-    const maker=this.aside.update(walker,previous,dt,[...near,...this.passing],ground,
-      ()=>Object.values(this.routes).map(r=>r.points),p=>solids?.free(p,this.bystanders)??true)
+    return [...near,...this.passing]
+  }
+  /** The driver has waited long enough and sees the player to the side. */
+  private help(walker:Position){
+    const {ground}=this
+    if(!ground?.surface||!this.aside.help(walker,this.vehiclesNear(walker),ground,this.tracks,this.vacant))return false
+    this.velocity=zero()
+    return true
+  }
+  private stepAside(walker:Position,previous:Position,dt:number){
+    const {ground}=this
+    if(!ground?.surface)return
+    const maker=this.aside.update(walker,previous,dt,this.vehiclesNear(walker),ground,this.tracks,this.vacant)
     if(maker){
       this.velocity=zero()
       if(this.aside.far)this.onAside?.(maker)
@@ -824,9 +849,13 @@ export class Session{
         }
       })
     }
+    if(this.walking&&this.walker){
+      const does=this.courtesy.look(this.walker,this.traffic,this.routes,dt,this.clock)
+      if(does&&(does!=='help'||this.help(this.walker)))this.onCourtesy?.(does)
+    }
     if(this.mode!=='ride')this.refresh()
     this.advanceRoads(dt)
-    if(!this.walking)this.aside.reset()
+    if(!this.walking){this.aside.reset();this.courtesy.reset()}
     if(this.standing&&this.rider){
       // A faster timetable must never accelerate footsteps.
       const rider=this.rider

@@ -101,6 +101,18 @@ export class StepAside{
     return {lean:Math.sin(Math.PI*k)*(1-.35*k),hop:this.since<.5?Math.sin(Math.PI*this.since/.5):0}
   }
   reset(){this.path=this.plan=undefined;this.since=9}
+  /** Leads the player to the side, clear of trams that stand and are about to go. */
+  help(p:Place,vehicles:readonly Vehicle[],ground:AsideGround,tracks:()=>readonly Track[],free:(p:Place)=>boolean=()=>true){
+    if(this.path)return false
+    const going=vehicles.map(v=>still(v)?{...v,acceleration:.01}:v)
+    const to=refuge(p,going,ground,tracks(),free)
+    if(!to)return false
+    this.plan=undefined
+    this.far=true
+    this.path={from:{x:p.x,y:p.y,z:p.z},to,seconds:clamp(.5+.08*Math.hypot(to.x-p.x,to.z-p.z),.6,1.2)}
+    this.time=this.since=0
+    return true
+  }
   /** Returns whatever the player starts to make way for. */
   update(p:Place,previous:Place,dt:number,vehicles:readonly Vehicle[],ground:AsideGround,tracks:()=>readonly Track[],free:(p:Place)=>boolean=()=>true):Vehicle|undefined{
     this.since+=dt
