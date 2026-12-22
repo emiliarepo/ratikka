@@ -80,7 +80,7 @@ const surfaceShader=viewDepth+`
   void main(){
     vec2 uv=vUv;
     float z=distanceAt(uv);
-    // Foliage writes zero alpha. Average its depth over the pattern and leave 
+    // Foliage writes zero alpha. Average its depth over the pattern and leave
     // out the normal, so a crown is lit as a volume.
     if(texture2D(image,uv).a<.98){
       float sum=0.,share=0.;
