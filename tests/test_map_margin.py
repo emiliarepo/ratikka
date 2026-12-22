@@ -19,3 +19,9 @@ print(len(cells), sum(geo.inside(*c) for c in cells), sum(c in geo.STRIP for c i
     out = subprocess.run([sys.executable, '-c', code], env=env, capture_output=True, text=True, check=True).stdout
     left, top, right, bottom = REGIONAL_INNER
     assert out.split() == ['22479', str((right-left)*(bottom-top)), '10']
+
+
+def test_fence_goes_round_the_whole_tile():
+    from compiler.bake import fence
+    _, [ring] = fence(36, -100)
+    assert ring == [[6912, -19200], [7104, -19200], [7104, -19008], [6912, -19008]]
