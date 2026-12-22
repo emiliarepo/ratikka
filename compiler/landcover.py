@@ -262,11 +262,12 @@ def recover_hsy(city, root=None, workers=1):
     _shared = None
 
 
-def exposed_rock(city, root=None):
-    """Lift mapped open rock above the surveyed greenery that contains it.
+def exposed_rock(city, root=None, woods=()):
+    """Lift mapped open rock above the greenery that contains it.
 
-    Survey parcels call a whole wooded hill forest, bare cliffs included. HSY
-    maps the open rock inside them. Paving, tracks and buildings still win.
+    Survey parcels and the large forests of OSM, given as `woods`, call a whole wooded hill
+    forest, bare cliffs included. HSY maps the open rock inside them. Paving, tracks and
+    buildings still win. Other mapped rock does not, because the forest may cover that too.
     """
     rocks = sorted((f for f in hsy_features(root, 'maanpeite_avokal*')
                     if f.get('material') == ROCK), key=lambda f: f.id)
@@ -274,8 +275,9 @@ def exposed_rock(city, root=None):
         return
     layers = _cut_layers(city)
     surveyed = [f for f in city.surfaces if f.get('priority', 0) > 0]
-    greens = Layer(f for f in surveyed if f.get('material') in GREENERY)
-    built = Layer(f for f in surveyed if f.get('material') not in GREENERY)
+    greens = Layer([*(f for f in surveyed if f.get('material') in GREENERY),
+                    *(f for f in woods if f.get('material') in GREENERY)])
+    built = Layer(f for f in surveyed if f.get('material') not in (*GREENERY, ROCK))
     for f in rocks:
         near = greens.near(f.g)
         if not near:
@@ -308,7 +310,7 @@ def shoulders(city, features):
 
 def complete(city, workers=1):
     rel_additions = list(recover(city))
-    hsy_additions = [*recover_hsy(city, workers=workers), *exposed_rock(city)]
+    hsy_additions = [*recover_hsy(city, workers=workers), *exposed_rock(city, woods=rel_additions)]
     hsy_additions += shoulders(city, hsy_additions)
     city.surfaces = Layer([*city.surfaces, *rel_additions, *hsy_additions])
     city.counts['landcover_relations'] = len(rel_additions)
