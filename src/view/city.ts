@@ -375,7 +375,7 @@ export class CityView {
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
           (itisFragment?itisBallastTerrainFragment(x,z,size):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment,
-      ()=>this.mobile?0:this.ultra?3:this.quality)
+      ()=>this.mobile?0:this.ultra?3:this.quality,this.rata?.surveyGround)
     this.layers.terrain.add(this.terrain.distant)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
     this.layers.terrain.add(this.blades.group)
