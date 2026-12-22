@@ -5,10 +5,11 @@ import {fileURLToPath} from 'node:url'
 import {assertPaths,routesFrom,wholeRoutes,type Pose} from '../web/core/route.js'
 import {DutyTable,surfaceRoutes} from '../web/core/duties.js'
 import {record} from '../web/core/rc.js'
+import {trainLength,trains} from '../web/core/train-type.js'
 import {readRC} from './ajot.mjs'
 
-// Half an Sm5, and its width.
-const HALF=38,WIDTH=3.2
+// The longest train is an Sm7. Both types are this wide.
+const LONGEST=trains.sm7.half*2,WIDTH=3.2
 interface Meeting {keys:string,place:string,uids:readonly [string,string],from:number,to:number}
 
 export function meetings(table:DutyTable,from:number,to:number,step=2){
@@ -17,12 +18,12 @@ export function meetings(table:DutyTable,from:number,to:number,step=2){
     const on=table.at(time).filter(e=>table.routes[e.key].vehicle==='sm5').map(e=>{
       const route=table.routes[e.key]
       const at=(d:number)=>route.pose(e.s+d)
-      return {e,p:at(0),at}
+      return {e,p:at(0),at,half:trainLength(route)/2}
     }).sort((a,b)=>a.p.x-b.p.x)
-    for(const [i,a] of on.entries())for(let j=i+1;j<on.length&&on[j].p.x-a.p.x<2*HALF;j++){
+    for(const [i,a] of on.entries())for(let j=i+1;j<on.length&&on[j].p.x-a.p.x<LONGEST;j++){
       const b=on[j]
-      if(Math.hypot(b.p.x-a.p.x,b.p.z-a.p.z)>2*HALF||Math.abs(b.p.y-a.p.y)>3)continue
-      const body=(t:typeof a)=>Array.from({length:20},(_,k):Pose=>t.at(-HALF+k*4))
+      if(Math.hypot(b.p.x-a.p.x,b.p.z-a.p.z)>a.half+b.half||Math.abs(b.p.y-a.p.y)>3)continue
+      const body=(t:typeof a)=>Array.from({length:Math.ceil(t.half/2)+1},(_,k):Pose=>t.at(Math.min(t.half,k*4-t.half)))
       const theirs=body(b)
       if(!body(a).some(p=>theirs.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<WIDTH)))continue
       const uids=[a.e.uid,b.e.uid].sort() as [string,string],known=found.get(uids.join())
@@ -48,7 +49,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
     count+=met.length
     for(const {keys,place,uids,from,to} of met)console.log('day',d,time(from),time(to),keys,'at',place,uids.join(' '))
   }
-  const trains=[...table.byId.values()].filter(r=>table.routes[r.key].vehicle==='sm5')
-  console.log(trains.length+' train runs, '+trains.filter(r=>r.next).length+' go on with another run, '+count+' meetings')
+  const runs=[...table.byId.values()].filter(r=>table.routes[r.key].vehicle==='sm5')
+  console.log(runs.length+' train runs, '+runs.filter(r=>r.next).length+' go on with another run, '+count+' meetings')
   if(count)process.exitCode=1
 }
