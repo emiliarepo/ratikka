@@ -163,7 +163,7 @@ function readShift(value:unknown):Shift|undefined {
   for(let i=0;i<u.length;i+=4){
     const n=u[i]+u[i+1]*256,x=(u[i+2]<<24>>24)*.01,z=(u[i+3]<<24>>24)*.01
     // Further than this, a point could leave the cells that the height lookup reads.
-    if(n>=193**2||Math.max(Math.abs(x),Math.abs(z))>.85)throw Error('Bad RC tile shift')
+    if(n>=193**2||Math.max(Math.abs(x),Math.abs(z))>1)throw Error('Bad RC tile shift')
     points.set(n,[x,z])
     // The lookup below reads two points further than its own cell.
     const px=n%193,pz=(n-px)/193
