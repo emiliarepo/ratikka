@@ -100,7 +100,11 @@ export interface StreetGeometry {
   /** Opens the walls of a landmark, once each time the city builds it. */
   fitLandmark?(landmark:Landmark,group:Group):void
   /** Binds a door that stands on a model of the city itself. Returns whether that model is there. */
-  join?(scene:Scene,data:MetroData,city:{readonly ground:Ground;readonly layers:Readonly<Record<'bridges'|'landmarks',Group>>}):boolean
+  /** Where the map puts a walker who starts here, if that is not the street start. */
+  readonly start?:{readonly x:number;readonly y:number;readonly z:number;readonly bearing:number}
+  /** Whether a step goes in. A door without this answers through its renderer. */
+  enters?(from:Point,walker:WalkPose):boolean
+  join?(portals:StreetPortals,scene:Scene,data:MetroData,city:{readonly ground:Ground;readonly layers:Readonly<Record<'bridges'|'landmarks',Group>>}):boolean
   // Recessed arcades may have real, walkable area before the door plane;
   // their surface, shell edit and body blockers share a bounded footprint.
   streetSurface?(x:number,z:number,y:number):Deck|undefined

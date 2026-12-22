@@ -105,7 +105,7 @@ test('a measured south-stair approach clears the toe before turning across the g
 })
 
 test('both native stair mouths are physically unobstructed; their old upper crossover remains sealed',()=>{
-  const r=createRedi(true,true),c=createKalasatama('high',true),{doors:[a]}=createKalasatamaStreetA('high',station)
+  const r=createRedi(true,new Set(['kalasatama-street'])),c=createKalasatama('high',true),{doors:[a]}=createKalasatamaStreetA('high',station)
   const roots:Group[]=[r.group,c.group,a.group]
   for(const group of roots)group.updateMatrixWorld(true)
   function ray(x:Point,y:Point,above:number,transparency:boolean){
@@ -153,7 +153,7 @@ test('a fresh north-walk save restores on its same stair, never without the mapp
 })
 
 test('opening the north stair sleeve leaves both native railway meshes unchanged',()=>{
-  const old=createRedi(true,false),current=createRedi(true,true)
+  const old=createRedi(true),current=createRedi(true,new Set(['kalasatama-street']))
   const railVertices=(g:Group)=>{
     const mesh=g.getObjectByName('Junatie ja Kalasataman metroasema')
     assert(mesh instanceof Mesh)

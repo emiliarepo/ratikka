@@ -8,10 +8,14 @@ interface Train {key?:string;s?:number;doors?:number}
 interface Moment {
   dt:number;clock:number;hour:number;level:number;eye:Eye;walker?:Spot|null
   trains:readonly Train[]
+  /** Long-distance trains that stand here with open doors. */
+  far?:readonly {uid:string;track:number}[]
   seen(u:number,v:number,y:number):boolean
   out:(StreetPerson&{d:number})[]
   world(u:number,v:number):{x:number;z:number}
   yaw:number
+  /** Lets somebody who has come down join the people who wait there. True once they have a place. */
+  join?(id:number,x:number,z:number,y:number):boolean
 }
 /** A stop on the way: to read the board, to queue, or at the end. */
 type Rest='board'|'queue'|'end'
@@ -27,15 +31,18 @@ const DOORS=[1.2,45.2]
 const STAIRS=[-29.18,-14,5.8,25.7,45.3,63.7]
 const stairOf=(track:number)=>track>10?0:5-Math.floor((track-1)/2)
 // I and P, and the long-distance trains between them.
-const SHARE=[.22,.38,.5,.62,.74,1]
+const SHARE=[.26,.46,.56,.66,.76,1]
+// Most people use the west door, by the trams and the shops.
+const WEST=.7
 /** Where people come from and go to on the deck, along the pavement by Tripla. */
 const STREET:readonly (readonly Spot[])[]=[
   [{u:-6,v:-47},{u:-7,v:-37},{u:-12,v:-34},{u:-21,v:-31.5},{u:-72,v:-32.5},{u:-152,v:-21}],
   [{u:52,v:-34},{u:70,v:-24},{u:79,v:-19}]
 ]
 const KIOSK={u:24.2,v:-104.05},PLACES=6
-/** People each second at the busiest hour, and how many a train of the timetable brings up. */
-const THROUGH=.62,KIOSKS=.062,ARRIVING=12,MOST=130
+/** People each second at the busiest hour, how that changes while nobody sees the street or
+ *  while the player is on a platform, and how many a train of the timetable brings up. */
+const THROUGH=.62,INSIDE=1.12,BELOW=.35,KIOSKS=.062,ARRIVING=12,ARRIVING_FAR=20,MOST=130
 const random=(id:number)=>seed(id)/4294967296
 interface Place extends Spot {yaw:number;sits?:boolean}
 /** People who stay: on the four long benches, at the shop windows, and in twos where they have met. */
@@ -54,7 +61,7 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
   const open=new Set<string>(),coming:number[]=Array(STAIRS.length).fill(0)
   const people:Person[]=[],line:Person[]=[]
   // Two who have met come and go together.
-  const staying=PLACES_TO_STAY.map((place,i)=>({...place,id:13_799_900+i,rank:.12+1.3*random(13_799_900+(i<32?i:i&~1)),here:false}))
+  const staying=PLACES_TO_STAY.map((place,i)=>({...place,id:13_799_900+i,rank:.12+1.9*random(13_799_900+(i<32?i:i&~1)),here:false}))
   let serial=0,through=0,kiosk=0,last=NaN,fresh=true
 
   const height=(u:number,v:number,{world}:Moment)=>{
@@ -85,7 +92,7 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
   const next=()=>13_800_000+serial++%4096
 
   function streetSide(id:number){
-    const door=random(id+2)<.5?0:1,way=random(id+3)<.6?door:1-door,wide=random(id+4)*1.8-.9
+    const door=random(id+2)<WEST?0:1,way=random(id+3)<.6?door:1-door,wide=random(id+4)*1.8-.9
     // Keep right on both ways through the door.
     const pavement=!door||way?STREET[way]:[{u:8,v:-33.5},...STREET[0].slice(3)]
     const at=(v:number,out:number):Spot=>({u:DOORS[door]+out*.55+wide*.45,v})
@@ -127,9 +134,16 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
         {u:pass.u,v:-119},{u:pass.u,v:down[0].v},...down])],['queue','end'],id)
   }
 
-  /** Start somebody, unless the player would see it. */
+  /** Start somebody, unless the player would see it. Skip the part of the street that nobody sees. */
   function start(p:Person,now:Moment){
-    if(!hidden(p.legs[0].at(0),now))people.pop()
+    const path=p.legs[0]
+    if(!hidden(path.at(0),now)){people.pop();return}
+    for(let along=0;along<path.length;along+=3){
+      const at=path.at(along)
+      if(at.v< -58||at.v<HEAD||!hidden(at,now))break
+      p.along=along
+    }
+    p.yaw=path.at(p.along).yaw
   }
   function fill({level,hour}:Moment){
     people.length=line.length=0
@@ -164,6 +178,8 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
       p.moving=!stop
       if(!stop)p.along=Math.min(path.length,p.along+p.speed*dt)
       p.yaw=towards(p.yaw,path.at(p.along).yaw,Math.min(1,dt*7))
+      // Out on the street, nobody walks on where nobody looks.
+      if(at.v> -57&&path.at(path.length).v> -57&&hidden(at,now))return false
       if(p.along<path.length)return true
       p.until=rest==='board'?8+random(p.id+13)*20:rest==='queue'?9+random(p.id+14)*12:0
       if(rest==='queue')join(p)
@@ -181,7 +197,14 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
     }else{
       p.yaw=towards(p.yaw,p.face,Math.min(1,dt*3))
       p.looking=rest==='board'
-      if(rest==='end')return !hidden(path.at(p.along),now)
+      if(rest==='end'){
+        const end=path.at(p.along)
+        if(hidden(end,now))return false
+        if(end.v>FOOT||(p.until-=dt)>0)return true
+        p.until=2
+        const {x,z}=now.world(end.u,end.v)
+        return !now.join?.(p.id,x,z,LOW)
+      }
       if((p.until-=dt)>0)return true
     }
     p.looking=false
@@ -199,7 +222,7 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
       fresh=false
     }
     last=clock
-    const step_=Math.min(dt,1)>0?dt:0,serves=hour>=6&&hour<=22
+    const step_=Math.min(dt,1)>0?dt:0,serves=hour>=6&&hour<=22,rate=THROUGH*level*(eye.y<28?BELOW:eye.v< -64?INSIDE:1)
     // A train of the timetable opens its doors, and people come up its stairs.
     for(const {track,keys,stop} of berths){
       const here=trains.some(t=>t.key!==undefined&&keys.includes(t.key)&&Math.abs((t.s??NaN)-stop)<6&&(t.doors??0)>.6)
@@ -207,8 +230,12 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
       if(!here)open.delete(id)
       else if(!open.has(id)){open.add(id);coming[stairOf(Number(track))]+=ARRIVING*level}
     }
+    for(const {uid,track} of now.far??[])if(!open.has(uid)){
+      open.add(uid)
+      coming[stairOf(track)]+=ARRIVING_FAR*level
+    }
     if(step_>0&&people.length<MOST){
-      if((through+=THROUGH*level*step_)>=1){
+      if((through+=rate*step_)>=1){
         through--
         const id=next()
         start(random(id+21)<.6?leaving(id):arriving(pick(id),id),now)

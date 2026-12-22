@@ -242,8 +242,8 @@ export function boreDrawPlan(directions:readonly Direction[],stations:readonly S
   return out
 }
 
-export function createBores(directions:readonly Direction[],stations:readonly Station[],quality:'light'|'high',
-                            pocket?:TapiolaPocket){
+export function createBores({directions,stations,tapiolaPocket:pocket}:{readonly directions:readonly Direction[];
+    readonly stations:readonly Station[];readonly tapiolaPocket?:TapiolaPocket},quality:'light'|'high'){
   const group=new Group(),map=aggregate()
   const plan=boreDrawPlan(directions,stations)
   const track=(id:number)=>plan.find(p=>p.direction===id)!.track

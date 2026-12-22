@@ -11,6 +11,8 @@ const STEP=8,SHARED=6.5
 export class StationBatch extends Batch {
   readonly glow=new Batch()
   readonly lamps:Lamp[]=[]
+  /** Where the station's own seats stand. Its platform then gets no shared benches. */
+  readonly seats:Point[]=[]
   lamp(at:Point,reach:number,power:number){
     const [x,y,z]=at
     if(this.lamps.some(l=>Math.hypot(l[0]-x,(l[1]-y)*1.6,l[2]-z)<SHARED))return

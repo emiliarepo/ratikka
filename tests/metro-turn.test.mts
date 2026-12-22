@@ -174,7 +174,7 @@ test('The two cabs share one stationary train with three open gangways',{skip:!g
 
 test('Tapiola switch clearances include both edges of an M300 on approach, turnaround and departure',{skip:!geometryDir},()=>{
   const {data,service}=geometry([]),pocket=service.tapiola!
-  const bore=createBores(data.directions,data.stations,'light',data.tapiolaPocket)
+  const bore=createBores(data,'light')
   const {times}=pocket.duties[0],ray=new Raycaster()
   try{
     for(const [t,marks] of [
@@ -207,7 +207,7 @@ test('Tapiola switch clearances include both edges of an M300 on approach, turna
 
 test('Trains through the Tapiola pocket roll on drawn rails with nothing across them',{skip:!geometryDir},()=>{
   const {data,service}=geometry([]),pocket=service.tapiola!
-  const bore=createBores(data.directions,data.stations,'light',data.tapiolaPocket)
+  const bore=createBores(data,'light')
   const {times}=pocket.duties[0],ray=new Raycaster(),down=new Vector3(0,-1,0)
   ray.far=.7
   try{

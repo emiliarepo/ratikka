@@ -42,6 +42,14 @@ test('High follows live settings and never probes the city for the poster or low
   assert.equal(createLighting(open,{quality:2},false)(driver,.02,false)?.post,false)
 })
 
+test('a phone gets the light balance at every tier, without the pass below High',()=>{
+  const settings={quality:0}
+  const light=createLighting(open,settings,true,()=>true)
+  assert.equal(light(driver,.02,false)?.post,false)
+  settings.quality=2
+  assert.equal(light(driver,.02,false)?.post,true)
+})
+
 test('aperture, fill, fog and sun reset even when a tier changes in the same second',()=>{
   const base=sample(day)
   assert.notDeepEqual(sample(day,post),base)

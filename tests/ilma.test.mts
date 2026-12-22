@@ -9,7 +9,8 @@ test('only the small high-density coarse Light preset adapts',()=>{
   const base={quality:0,resolution:.91,shadows:false,reflections:false}
   const eligible=(settings:Partial<Parameters<typeof canSharpen>[0]>={},touch=true,dpr=3,area=912*420)=>canSharpen({...base,...settings},touch,dpr,area)
   assert.ok(eligible())
-  for(const settings of [{quality:1},{quality:2},{resolution:.9},{resolution:1},{shadows:true},{reflections:true}]){
+  assert.ok(eligible({shadows:true}))
+  for(const settings of [{quality:1},{quality:2},{resolution:.9},{resolution:1},{reflections:true}]){
     assert.equal(eligible(settings),false)
   }
   assert.ok(!eligible({},false)&&!eligible({},true,1)&&!eligible({},true,3,1180*820))

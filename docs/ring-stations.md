@@ -544,10 +544,17 @@ glazed way into the shopping centre are not built.
 
 People in the hall come from `src/life/tripla/hall.ts`: between the street and the stairs, by
 the board, in the queue of the kiosk, on the benches and at the shop windows. Their number
-follows the hour, and more come up when an I or P train opens its doors. People at Helsinki come
+follows the hour, and more come up when an I, P or long-distance train opens its doors. People at Helsinki come
 from `src/life/central-passengers/flow.ts` and use the doors of the hall and of the trains. In
 both, somebody new starts only where the player cannot see it. On a phone the full hall costs
 18 draw calls, 74,000 triangles and about 0.3 ms of script in each frame.
+
+Nobody is simulated out on the street while the walls hide it, so more of the same number of people walk
+in the hall, most of them through the west door. Those who come down ask `join` in `waiting.ts` for a place
+on the platform, walk there, wait and board the next train. In a city with long-distance trains every track of Pasila and Tikkurila has a crowd,
+which also [boards those trains](coast-line.md#long-distance-trains). Without them only the I and P tracks do.
+
+A station that adds its seats to `StationBatch.seats` gets the shared bins, and no shared benches, on those platforms.
 
 Run `python -m qa.helsinki_pasila CANDIDATE` with the directory containing
 `city`. The test serves a temporary unified city, checks every train door,

@@ -4,27 +4,31 @@ import {standX,shoulder,ramp,type Sill} from './pose.js'
 import {angle,clamp,mix,smooth,type Routes,type Section} from '../../core/route.js'
 import {centres,doors,lengths,type Door} from '../../vehicles/saloon/layout.js'
 import type {Ground,Platform} from '../../town/ground/spatial.js'
-import {clearOfStop} from '../../town/stops/footprint.js'
+import {clearOfStop,passesStop} from '../../town/stops/footprint.js'
 import {valmetSpec,valmetSections,floorHeight} from '../../vehicles/valmet/spec.js'
 import {centres as offsets} from '../../vehicles/valmet/interior.js'
+import {aidOf} from '../people/aid.js'
+import {holdOf,parked,reachOf,Ride,waitingAt,wayIn,wayOut,type Spot,type Stand,type WheelBay,type Wheels} from './wheels.js'
 
 export interface Layout {
   lengths:readonly number[]
   centres:readonly number[]
   doors:readonly Door[]
+  /** Where a pram or a wheelchair stands. The folding seats of a Valmet leave no room for one. */
+  bay?:WheelBay
 }
-export const x34:Layout=short
-export const x54:Layout={lengths,centres,doors}
+export const x34:Layout={lengths:short.lengths,centres:short.centres,doors:short.doors,bay:{section:1,wall:.6,chair:-.15,pram:0}}
+export const x54:Layout={lengths,centres,doors,bay:{section:2,wall:.74,chair:-.25,pram:.03}}
 export const valmet:Layout={
   lengths:valmetSpec.lengths,centres:offsets,
   doors:valmetSpec.doors.map(d=>({...d,z:offsets[d.section]+d.z+d.entryOffset}))
 }
 type Point={x:number,y:number,z:number}
 type Foot={x:number,z:number}
-type Person={id:number,yaw:number,speed:number,hand:number,grip:number}
-type Waiting=Person & {home:Point,claimed:boolean}
+type Person={id:number,yaw:number,speed:number,hand:number,grip:number,wheels?:Wheels}
+type Waiting=Person & {home:Point,claimed:boolean,ride?:Ride}
 type Bay={queue:Waiting[],left:PersonAt[],platform:Platform,center:Point,loaded:boolean,visit:number}
-type PersonAt=Person & {point:Point,look:number}
+type PersonAt=Person & {point:Point,look:number,room?:Point}
 type Rider=Person & {door:Door,from?:Bay}
 type Motion={
   actor:Person
@@ -39,11 +43,14 @@ type Motion={
   pos:Foot
   committed:boolean
   back:boolean
+  ride?:Ride
 }
 type Lane={rider?:Rider,motion?:Motion,delay:number,served?:Bay}
 type Car={lanes:Lane[],layout:Layout,last:number}
 type Train={s:number,key:string,doors:number,doorSide:number,speed:number,flip?:boolean,until?:number,open?:boolean}
-type Submit=(id:number,p:Point,yaw:number,speed:number,aboard:boolean,hand:number,grip:number,sill?:Sill)=>void
+type Submit=(id:number,p:Point,yaw:number,speed:number,aboard:boolean,hand:number,grip:number,sill?:Sill,wheels?:Rolling)=>void
+/** A pram or a wheelchair, where it is seen from its person, and how much it tilts. */
+export interface Rolling {aid:Wheels;hold?:Spot&{y:number};climb?:number}
 // A free strip beside each door, where people getting off stop, and how far
 // from the door a waiting person still answers it, in metres.
 const doorRoom=.35,landing={x:2.35,z:1.67},reach=2.9
@@ -52,6 +59,12 @@ const rows=[.1,.85,.4,1,.6]
 const gap=(p:Foot,q:Foot)=>Math.hypot(p.x-q.x,p.z-q.z)
 const face=(a:Foot,b:Foot)=>Math.atan2(a.x-b.x,a.z-b.z)
 const person=(id:number,yaw:number):Person=>({id,yaw,speed:0,hand:0,grip:0})
+/** The first of many ids that belongs to somebody with this pram or wheelchair. */
+function owner(aid:Wheels,from:number){
+  let id=from
+  while(aidOf(id,true)!==aid)id++
+  return id
+}
 
 // Same YXZ chord transform as Fleet. Keep feet at the actual saloon deck,
 // including the vertical change between opposite ends of a sloping section.
@@ -128,17 +141,82 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       const queueLayout=singleEnded&&preferred===x34?x34:
         p.end-p.start<34||singleEnded&&preferred===valmet?valmet:x54
       const parts=queueLayout===x34?x34Sections(route,stop.s):queueLayout===valmet?valmetSections(route,stop.s):route.sections(stop.s,queueLayout.lengths)
+      const accessible=queueLayout.doors.find(d=>d.side===p.side&&d.section===queueLayout.bay?.section)
+      const lot=random(i*31+bay.visit%20*7+3511)
+      const keep=accessible&&lot<.2?wheelsWaiting(bay,queueLayout,parts,accessible,lot<.14?'pram':'chair',700000+i*200+bay.visit%20*9):[]
+      const way=accessible?wayAway(bay,queueLayout,parts,accessible):[]
       for(const [j,d] of queueLayout.doors.filter(d=>d.side===p.side).entries()){
+        // One person gets on at each door in a visit.
+        if(d===accessible&&keep.length)continue
         const id=510000+i*100+j+bay.visit%20*5
         if(random(id+983)>density&&!(density>.5&&(j===1||j===3)))continue
-        const home=waitingSpot(bay,queueLayout,parts,d,id,j+i)
+        const home=waitingSpot(bay,queueLayout,parts,d,id,j+i,keep,way)
         if(home)queue.push({...person(id,parts[d.section].yaw+d.side*(.8+.6*random(id+7))),home,claimed:false})
       }
     }
   }
+  /** The platform at this point when nothing of the stop itself is in the way. */
+  function passage(part:Section,o:{x:number;z:number;r:number},bay:Bay){
+    const at=platformPoint(part,o,bay),p=bay.platform
+    return at&&(p.s===undefined||passesStop(p.width,p.code,Math.abs(at.lateral??0)-1.35,(at.s??0)+p.start-p.s,o.r-.05))?at:undefined
+  }
+  /** Somebody with a pram or a wheelchair, when there is room for their whole way to the door. */
+  function wheelsWaiting(bay:Bay,layout:Layout,parts:Section[],d:Door,aid:Wheels,from:number):Point[]{
+    const part=parts[d.section],z=opening(layout,d)
+    for(const deep of [2.6,2.9,2.4])for(const along of [1.9,2.3,2.8,3.3]){
+      const stand=waitingAt(aid,d.side,z,along,deep),ride=new Ride(wayIn(aid,layout.bay!,d.side,z,stand))
+      const room=[...ride.room(d.side)].map(o=>passage(part,o,bay))
+      const home=platformPoint(part,stand.person,bay)
+      if(!home||room.some(at=>!at))continue
+      bay.queue.push({...person(owner(aid,from),part.yaw+stand.person.yaw),wheels:aid,home,claimed:false,ride})
+      return room.filter(at=>at!==undefined)
+    }
+    return []
+  }
+  /** Where prams and wheelchairs go when they leave the tram. */
+  function wayAway(bay:Bay,layout:Layout,parts:Section[],d:Door):Point[]{
+    const part=parts[d.section],z=opening(layout,d)
+    return (['pram','chair'] as const).flatMap(aid=>[...new Ride(wayOut(aid,layout.bay!,d.side,z)).room(d.side)])
+      .flatMap(o=>platformPoint(part,o,bay)??[])
+  }
+  /** Nobody stands in the way of these wheels outside the tram. */
+  function clear(ride:Ride,part:Section,side:number,bay:Bay,self?:Waiting){
+    for(const o of ride.room(side)){
+      const at=world(part,o),near=(p:Point,r:number)=>gap(p,at)<o.r+r
+      if(!passage(part,o,bay)||bay.queue.some(q=>q!==self&&!q.claimed&&near(q.home,.3))||
+        bay.left.some(l=>near(l.point,.3)||l.room&&near(l.room,.5)))return false
+    }
+    return true
+  }
+  /** Draw somebody with wheels, wherever they are between the platform and their place in the tram. */
+  function roll(a:Person,stand:Stand,part:Section,layout:Layout,d:Door,bay:Bay|undefined,submit:Submit){
+    const {wheels:aid}=a,{person:own,load}=stand,side=d.side
+    if(!aid)return
+    const edge=bay&&platformPoint(part,{x:side*1.72,z:own.z},bay)
+    const height=(p:Foot)=>{
+      const out=p.x*side,floor=world(part,p,deckHeight(layout,d,p)).y
+      if(out<1.17||!edge)return floor
+      const deck=out>1.405?platformPoint(part,p,bay):undefined
+      return deck?deck.y:floor+(edge.y-floor)*ramp(out)
+    }
+    const at=world(part,own),dx=-Math.sin(load.yaw),dz=-Math.cos(load.yaw),out=own.x*side
+    at.y=height(own)
+    a.yaw=part.yaw+own.yaw
+    let hold=holdOf(stand),climb:number|undefined,sill:Sill|undefined
+    let rolling:Rolling={aid}
+    if(aid==='pram'){
+      // Both axles stand on the floor. The rear one is .26 m behind the middle and the front one .25 m ahead.
+      const rear=height({x:load.x-dx*.26,z:load.z-dz*.26}),front=height({x:load.x+dx*.25,z:load.z+dz*.25})
+      climb=Math.atan((front-rear)/.51)
+      hold??={x:0,z:0,yaw:0}
+      rolling={aid,climb,hold:{...hold,y:rear-.74*Math.tan(climb)-at.y}}
+      if(edge&&out>.74&&out<1.86)sill={out,drop:edge.y-world(part,own,deckHeight(layout,d,own)).y,dx:side*Math.cos(own.yaw),dz:side*Math.sin(own.yaw)}
+    }
+    submit(a.id,at,a.yaw,a.speed,out<1.405,0,0,sill,rolling)
+  }
   // People use the whole depth of the platform beside their door. They leave
   // every doorway, the way out of it and the furniture of the stop clear.
-  function waitingSpot(bay:Bay,layout:Layout,parts:Section[],d:Door,id:number,turn:number){
+  function waitingSpot(bay:Bay,layout:Layout,parts:Section[],d:Door,id:number,turn:number,keep:readonly Point[],way:readonly Point[]){
     const {platform:p,queue}=bay,part=parts[d.section],z=opening(layout,d),side=d.side
     const near=2.05,far=Math.max(near,Math.min(1.05+p.width,3.7)),beside=d.width/2+doorRoom
     const depth=mix(near,far,clamp(rows[turn%rows.length]+.2*random(id)-.1,0,1)),away=beside+.9*random(id+1)
@@ -149,12 +227,17 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       // The people getting off turn towards the other side of the door.
       spots.push({x:side*x,z:z+sign*along,cost:Math.abs(x-depth)+.5*Math.abs(along-away)+(sign===side?0:.6)})
     }
+    // Leave the way of a pram that gets off free where there is another place.
+    if(way.length)for(const spot of spots){
+      const at=world(part,spot)
+      if(way.some(q=>gap(q,at)<.85))spot.cost+=5
+    }
     spots.sort((a,b)=>a.cost-b.cost)
     const others=layout.doors.filter(o=>o.side===side)
     for(const spot of spots){
       const deck=platformPoint(part,spot,bay)
       if(!deck||edge&&(Math.abs(deck.y-edge.y)>.1||gap(deck,edge)>=reach))continue
-      if(queue.some(q=>gap(q.home,deck)<1.1))continue
+      if(queue.some(q=>gap(q.home,deck)<1.1)||keep.some(q=>gap(q,deck)<.85))continue
       if(p.s!==undefined&&!clearOfStop(p.width,p.code,Math.abs(deck.lateral??0)-1.35,(deck.s??0)+p.start-p.s))continue
       if(others.every(o=>{
         const at=local(parts[o.section],deck),oz=opening(layout,o)
@@ -166,8 +249,28 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
     const point=world(part,p),deck=ground.surface(point.x,point.z,point.y)
     return deck.object===bay.platform&&!deck.blocked?deck:undefined
   }
-  function step(m:Motion,part:Section,layout:Layout,dt:number,open:boolean,submit:Submit){
-    const {actor:a,door:d,pos,path,bay}=m
+  function step(m:Motion,part:Section,layout:Layout,dt:number,open:boolean,submit:Submit):{done?:boolean;rider?:Rider}{
+    const {actor:a,door:d,pos,path,bay,ride}=m
+    if(ride&&a.wheels){
+      if(!open&&!m.committed)m.back=true
+      if(m.exit?m.committed:m.back)part=m.frame
+      a.speed=ride.step(dt,m.back)
+      const stand=ride.stand(),reach=reachOf(stand,d.side,m.exit)
+      if(!m.back&&(m.exit?reach>1.2:reach<1.26))m.committed=true
+      const done=m.back?ride.at<=0:ride.at>=ride.length
+      a.yaw=part.yaw+stand.person.yaw
+      if(done)a.speed=0
+      const home=m.exit===m.back
+      // `platform` draws whoever ends up there.
+      if(!done||home)roll(a,stand,part,layout,d,bay,submit)
+      if(!done)return {}
+      if(home)return {done,rider:{...person(a.id,a.yaw),wheels:a.wheels,door:d,from:m.back?m.previous?.from:bay}}
+      if(m.exit){
+        const at=(p:Foot)=>platformPoint(part,p,bay)??world(part,p)
+        bay.left.push({...a,point:at(stand.person),look:a.yaw,...(a.wheels==='pram'?{room:at(stand.load)}:{})})
+      }else if(m.waiting){m.waiting.claimed=false;m.waiting.speed=0}
+      return {done}
+    }
     // A closing request can arrive mid-step. Only finish a committed step
     // over the sill. Anyone still on the approach returns to their own side.
     if(!open&&!m.committed&&!m.back){
@@ -208,7 +311,7 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
     if(dt)a.grip=Math.max(0,a.grip-dt*6)
     if(path[m.leg]){
       submit(a.id,p,a.yaw,a.speed,!deck||out<1.405,a.hand,a.grip,sill)
-      return
+      return {}
     }
     if(m.exit&&!m.back){
       const look=a.yaw+d.side*(.54+.7*random(a.id+33))
@@ -218,9 +321,10 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
     else {
       submit(a.id,p,a.yaw,a.speed,true,a.hand,a.grip)
       const {id,yaw}=a
-      return {...person(id,yaw),door:m.back&&m.previous?m.previous.door:d,
-        from:m.back?m.previous?.from:bay}
+      return {done:true,rider:{...person(id,yaw),door:m.back&&m.previous?m.previous.door:d,
+        from:m.back?m.previous?.from:bay}}
     }
+    return {done:true}
   }
   function vehicle(uid:string,t:Train,parts:Section[],layout:Layout,dt:number,submit:Submit){
     const station=Math.abs(t.speed)<.01&&routes[t.key].stops.find(s=>Math.abs(t.s-s.s)<4.5)
@@ -234,6 +338,8 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       const lanes=entries.map((door,i):Lane=>{
         const id=600000+serial++,part=parts[door.section]
         const rider=layout!==valmet&&door.width>1&&door.section!==Math.floor(layout.lengths.length/2)?{...person(id,part.yaw-side*Math.PI/2),door,grip:layout===x34?0:1,hand:berth(layout,door).hand}:undefined
+        const lot=random(id+7717),aid=layout.bay?.section===door.section&&lot<.2?lot<.14?'pram':'chair':undefined
+        if(aid)return {rider:{...person(owner(aid,800000+id%997*90),part.yaw),wheels:aid,door},delay:0}
         return {rider,delay:0}
       })
       car={lanes,last:frame,layout}
@@ -254,17 +360,40 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       const rider=lane.rider,z=opening(layout,d)
       if(open&&bay&&!lane.motion&&lane.served!==bay&&rider?.from!==bay&&lane.delay>.19+random(i+92)*.55&&
         (t.until===undefined||t.until>4.95)){
+        const place=layout.bay?.section===d.section?layout.bay:undefined
+        const rolls=place&&!rider?bay.queue.find(a=>a.wheels&&!a.claimed):undefined
+        // Wheels take a little longer than feet.
+        const time=t.until===undefined||t.until>8
+        if(place&&rider?.wheels){
+          const {wheels}=rider
+          // Away along the platform on the side with room, and not far when others wait there.
+          const from={side:rider.door.side,z:opening(layout,rider.door)}
+          const ride=time?[-1,1].flatMap(way=>[2.4,1.8].map(far=>new Ride(wayOut(wheels,place,side,z,way,far,from))))
+            .find(ride=>clear(ride,part,side,bay)):undefined
+          if(ride){
+            lane.motion={frame:part,actor:rider,previous:rider,exit:true,path:[],bay,door:d,pos:{x:0,z},leg:0,committed:false,back:false,ride}
+            lane.rider=undefined
+          }else lane.served=bay
+        }else if(place&&rolls&&!yielding&&time){
+          const stand=homeStand(rolls,part),ride=new Ride(wayIn(rolls.wheels!,place,side,z,stand))
+          if(clear(ride,part,side,bay,rolls)){
+            rolls.claimed=true
+            lane.motion={frame:part,actor:rolls,waiting:rolls,exit:false,path:[],bay,door:d,pos:{x:0,z},leg:0,committed:false,back:false,ride}
+          }
+        }
         const end={x:side*landing.x,z:z-side*landing.z}
         const foot=platformPoint(part,end,bay)
         const edge=platformPoint(part,{x:side*1.77,z},bay)
-        if(rider&&foot&&edge&&
+        if(lane.motion||rider?.wheels){
+          // Somebody with wheels has the door, or stays on the tram.
+        }else if(rider&&foot&&edge&&
            !bay.left.some(a=>gap(a.point,foot)<.82)&&
            !bay.queue.some(a=>!a.claimed&&(gap(a.home,foot)<.85||gap(a.home,edge)<.88))){
           const path=departPath(layout,rider.door,d,end)
           lane.motion={frame:part,actor:rider,previous:rider,exit:true,path,bay,door:d,pos:{...path[0]},leg:1,committed:false,back:false}
           lane.rider=undefined
         }else if(!rider&&edge&&!yielding){
-          const waiting=bay.queue.filter(a=>!a.claimed&&gap(a.home,edge)<reach)
+          const waiting=bay.queue.filter(a=>!a.claimed&&!a.wheels&&gap(a.home,edge)<reach)
             .sort((a,b)=>gap(a.home,edge)-gap(b.home,edge))[0]
           if(!waiting)lane.served=bay
           if(waiting){
@@ -277,11 +406,15 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       const m=lane.motion
       if(m){
         const result=step(m,part,layout,dt,open&&m.bay===bay,submit)
-        if(!m.path[m.leg]){
+        if(result.done){
           lane.motion=undefined
-          lane.rider=result
-          if(result&&!m.exit)lane.served=bay
+          lane.rider=result.rider
+          if(result.rider&&!m.exit)lane.served=bay
         }
+      }else if(rider?.wheels&&layout.bay){
+        const {door}=rider
+        rider.speed=0
+        roll(rider,parked(rider.wheels,layout.bay,door.side,opening(layout,door)),part,layout,door,undefined,submit)
       }else if(rider){
         const spot=berth(layout,rider.door),yaw=part.yaw-rider.door.side*Math.PI/2
         rider.speed=0
@@ -293,15 +426,20 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       }
     }
   }
+  /** Where somebody waits with their wheels, seen from the tram that stopped. */
+  function homeStand(a:Waiting,part:Section):Stand{
+    const p=local(part,a.home),yaw=a.yaw-part.yaw,back=a.wheels==='pram'?1:0
+    return {person:{...p,yaw},load:{x:p.x-Math.sin(yaw)*back,z:p.z-Math.cos(yaw)*back,yaw}}
+  }
   function platform(submit:Submit,dt:number){
     for(const bay of bays){
       for(const a of bay.queue)if(!a.claimed){
         a.speed=0
-        submit(a.id,a.home,a.yaw,a.speed,false,0,0)
+        submit(a.id,a.home,a.yaw,a.speed,false,0,0,undefined,a.wheels&&{aid:a.wheels})
       }
       for(const a of bay.left){
         turn(a,a.look,dt*.35)
-        submit(a.id,a.point,a.yaw,0,false,0,0)
+        submit(a.id,a.point,a.yaw,0,false,0,0,undefined,a.wheels&&{aid:a.wheels})
       }
     }
   }

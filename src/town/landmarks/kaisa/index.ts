@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {StationParts} from '../station-parts.js'
 
 export type KaisaPart = readonly [
   left: number, right: number, startZ: number, endZ: number,
@@ -14,10 +15,16 @@ export function vuorikatuLegacyCover(parts:readonly KaisaPart[]|undefined){
   return rows?.length===17?new Set(rows):undefined
 }
 
+/** What the street doors must know of the mapped walls before they are built. */
+export const streetArtwork=(paths:{kaisa?:readonly KaisaPart[]})=>({vuorikatuCover:!!vuorikatuLegacyCover(paths.kaisa)})
+
 // One static draw call for the compiler's sloped retaining walls and stair cover.
-export function kaisaMesh(parts: readonly KaisaPart[]){
+export function kaisaMesh(rows:readonly KaisaPart[],parts:StationParts=new Set()){
+  const cover=parts.has('university-f')?vuorikatuLegacyCover(rows):undefined
   const pos: number[]=[],rgb: number[]=[],tint=new T.Color()
-  for(const [x,r,a,b,ya,yb,h,colour] of parts){
+  for(const row of rows){
+    if(cover?.has(row))continue
+    const [x,r,a,b,ya,yb,h,colour]=row
     const base=[[x,ya,a],[r,ya,a],[r,yb,b],[x,yb,b]]
     const points=[...base,...base.map(([u,y,v])=>[u,y+h,v])]
     tint.setHex(colour)

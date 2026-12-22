@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {campusSigns} from './signs.js'
+import type {StationParts} from '../station-parts.js'
 
 import {D,rise,top,point} from '../../buildings/vuorikatu.js'
 export {replacedIds} from '../../buildings/vuorikatu.js'
 type Point = ReturnType<typeof point>
 type Ring = readonly (readonly [number,number])[]
 
-export function createYliopisto(openMetroA=false){
+export function createYliopisto(parts:StationParts=new Set()){
+  const openMetroA=parts.has('university-a')
   const group=new T.Group(),pos: number[]=[],rgb: number[]=[],uv: number[]=[],lit: T.MeshBasicMaterial[]=[],textures: T.Texture[]=[],brickwork: number[]=[]
   group.name='Vuorikatu 12 · Helsingin yliopisto'
   let seed=369

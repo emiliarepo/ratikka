@@ -227,15 +227,16 @@ test('register facts replace the area average for one building',()=>{
   assert.ok(!skylineRow([...row,false,null,['1974','brick']]))
 })
 
-test('Light and mobile omit shed roofs and eave boards',()=>{
+test('sheds get a pitched roof with eave boards more often than not',()=>{
   let sheds=0
   for(let seed=0;seed<40;seed++){
     const shed={...house(prism([[-300,-200],[300,-200],[300,200],[-300,200]],0,380),seed),kind:'small',floors:null,top:3.8}
-    if(dress(shed,0,0)?.roof)sheds++
-    assert.equal(dress(shed,0,0,undefined,undefined,true)?.roof,undefined)
-    assert.ok(!dress(house(prism(box,0,781),seed),0,0,undefined,undefined,true)?.roof?.fascia.length)
+    const roof=dress(shed,0,0)?.roof
+    if(!roof)continue
+    sheds++
+    assert.ok(roof.fascia.length)
   }
-  assert.ok(sheds>10)
+  assert.ok(sheds>20)
 })
 
 test('an uneven or already shaped mesh is left alone',()=>{
@@ -250,4 +251,50 @@ test('the register grid is complete',()=>{
     assert.equal(rows.length,PRIOR_GRID.rows)
     for(const row of rows)assert.match(row,/^[A-Za-z0-3]{84}$/)
   }
+})
+
+test('surveyed shells without a mapped use draw windows by the size of their roof',()=>{
+  const styles=(metresWide:number)=>{
+    const w=metresWide*50,ring:Ring=[[-w,-400],[w,-400],[w,400],[-w,400]]
+    // A prism lists its roof with the other winding, so turn it to face up.
+    const tri=prism(ring,0,400)
+    for(let i=0;i<18;i+=9)for(let k=0;k<3;k++)[tri[i+3+k],tri[i+6+k]]=[tri[i+6+k],tri[i+3+k]]
+    const b={...house(tri,7),kind:'small',floors:1,top:4,mesh:true,rings:[[metres(ring)]]}
+    const mesh=buildingKit({}).build({x:-96,z:-96,buildings:[b]},new Set())
+    assert.ok(mesh)
+    const {houseInfo:t,fieldInfo:f}=mesh.geometry.attributes,found=new Set<number>()
+    // The style is what the wall shader reads. Zero draws no windows.
+    for(let v=0;v<t.count;v++)if(f.getW(v)>0&&f.getZ(v)>0&&t.getW(v))found.add(t.getX(v))
+    mesh.userData.dispose()
+    return [...found]
+  }
+  assert.ok(styles(14).includes(4))
+  assert.ok(styles(50).includes(15))
+  assert.ok(styles(6).every(style=>style<=0))
+})
+
+test('a low house with many wings has windows under its low eaves too',()=>{
+  const ring:Ring=[[-600,-530],[-500,-530],[-500,-760],[-130,-760],[-130,-530],[460,-530],[460,-730],[860,-730],[860,-530],[920,-530],
+    [920,-370],[1040,-370],[1040,-490],[2010,-490],[2010,-40],[2110,440],[1810,440],[1810,670],[1060,670],[1060,120],[920,120],
+    [920,360],[540,360],[540,520],[-250,520],[-250,360],[-590,360]]
+  const h=new Int16Array(193*193)
+  let walls=0,blank=0,pitched=0
+  for(let seed=1;seed<40;seed++){
+    const b={...house(prism(ring,-160,635),seed),kind:'apartment',floors:null,top:6.35,mesh:false,rings:[[metres(ring)]]}
+    if(!dress(b,0,0)?.roof)continue
+    pitched++
+    const mesh=buildingKit({}).build({x:-96,z:-96,h,buildings:[b]},new Set())
+    assert.ok(mesh)
+    const {houseInfo:t,fieldInfo:f}=mesh.geometry.attributes,data=openingData(mesh.geometry),seen=new Set<number>()
+    assert.ok(data)
+    for(let v=0;v<t.count;v++){
+      const start=Math.floor(Math.abs(t.getW(v))/4),cells=f.getW(v)*f.getZ(v)
+      if(t.getX(v)<0||!start||seen.has(start))continue
+      seen.add(start);walls++
+      if(!Array.from({length:cells},(_,i)=>data[(start+i)*4]).some(Boolean))blank++
+    }
+    mesh.userData.dispose()
+  }
+  assert.ok(pitched>5)
+  assert.ok(blank<walls*.2,`${blank} of ${walls} walls are blank`)
 })

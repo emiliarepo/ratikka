@@ -11,7 +11,7 @@ export type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
   {uid?:string;player?:boolean;stock?:Stock|SceneryStock;run?:{start?:number;trip?:{cars?:string;length?:number}}}
 type LoopPoint=readonly [x:number,z:number,seed:number,aux?:number,cross?:number|boolean,lane?:number|boolean]
 interface LoopSource {points:readonly LoopPoint[];hot?:boolean}
-interface LoopActor {id:number;phase:number;speed:number;lag:number;stamp:number}
+interface LoopActor {id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
 const crossing=1,offsetLane=2
 interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[]}
 interface Frame {
@@ -25,7 +25,8 @@ import {workSections,workSpecs} from '../../vehicles/workcars/spec.js'
 import {farSections,vehiclesOf} from '../../vehicles/long-distance/spec.js'
 import {valmetSections} from '../../vehicles/valmet/spec.js'
 import {x34Sections} from '../../vehicles/x34/spec.js'
-import {createExchange,x54,valmet,x34} from './exchange.js'
+import {aidOf,paceOf,type Aid} from '../people/aid.js'
+import {createExchange,x54,valmet,x34,type Rolling} from './exchange.js'
 import {bodySections} from '../../travel/duties.js'
 import {mod} from '../../core/route.js'
 
@@ -109,8 +110,9 @@ export function pedestrianIndex(){
     const actors:LoopActor[]=[]
     for(let i=0;i<count;i++){
       const id=1000000+((seed+Math.imul(i,3811))>>>0)
-      actors.push({id,phase:(i+rand(id)*.6)*length/count,
-        speed:(rand(id+1)*.65+1.02)*(rand(id+2)<.5?-1:1),lag:0,stamp:-1})
+      const aid=aidOf(id,true)
+      actors.push({id,aid,phase:(i+rand(id)*.6)*length/count,
+        speed:(rand(id+1)*.65+1.02)*paceOf(id)*(aid==='chair'||aid==='pram'?.92:1)*(rand(id+2)<.5?-1:1),lag:0,stamp:-1})
     }
     return {xy,flags,length,d,actors}
   }
@@ -202,7 +204,8 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       // Fleet only animates leaves on the player and close walk-mode cars.
       if(t.player||walking===undefined||walking&&distance<100**2)exchange.vehicle(uid,t,parts,layout,dt,submit)
     }
-    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill){
+    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling){
+      const aid=rolling?.aid??(grip?undefined:aidOf(id,false))
       const d=dist(focus,p)
       if(d>126**2||d<(riding?.24:.72))return
       // An avatar can run right through a crowd. Suppress spawning inside
@@ -211,7 +214,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       const along=forward?(p.x-focus.x)*forward.x+(p.z-focus.z)*forward.z:0
       if(along<-.16*Math.sqrt(d)-8)return
       const priority=forward&&along>.65*Math.sqrt(d)?.47:1
-      people.push({id,x:p.x,y:p.y,z:p.z,yaw,speed,d,pose:speed>.04?'walk':'stand',
+      people.push({id,x:p.x,y:p.y,z:p.z,yaw,speed,d,pose:aid==='chair'?'sit':Math.abs(speed)>.04?'walk':'stand',aid,hold:rolling?.hold,climb:rolling?.climb,
         aboard:riding,hand,grip,sill,rank:d*priority*(id>=510000&&id<1000000?.31:1)*(last.has(id)?.42:1)})
     }
     exchange.platform(submit,dt)
@@ -225,12 +228,12 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       if(group)group.push(p)
       else occupied.set(key,[p])
     }
-    function following(id:number,p:Point,dx:number,dz:number){
+    function following(id:number,p:Point,dx:number,dz:number,gap:number){
       const k=bucket(p)
       for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
         const group=occupied.get(k+i+j*16384)
         if(group)for(const q of group){
-          if(id===q.id||dist(q,p)>1.05**2||Math.abs(q.y-p.y)>2)continue
+          if(id===q.id||dist(q,p)>gap**2||Math.abs(q.y-p.y)>2)continue
           if((q.x-p.x)*dx+(q.z-p.z)*dz>0&&dx*Math.sin(q.yaw)+dz*Math.cos(q.yaw)<-.6)return true
         }
       }
@@ -252,7 +255,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       // Stop before the swept path. Once committed, keep clearing it
       // if standing still would put this person under the approaching body.
       const hazard=conflict(base,dx*Math.abs(speed),dz*Math.abs(speed),bodies,origin.cross||ahead.cross?3.7:1.6)
-      const halt=following(id,base,dx,dz)||hazard&&!conflict(base,0,0,bodies,3.7)||
+      const halt=following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,bodies,3.7)||
         walker&&Math.abs(walker.y-base.y)<2&&dist(walker,ahead)<1.05**2
       if(halt)a.lag+=dt
       const p=halt?origin:sample(loop,s+speed*dt,sign)
@@ -261,7 +264,13 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       // Keep to the path where a wall leaves no room beside it.
       if(round!==p&&(groundPoint.blocked||groundPoint.kind==='platform'||Math.abs(groundPoint.y-base.y)>.4))groundPoint=ground.surface(p.x,p.z)
       if(groundPoint.blocked||groundPoint.kind==='platform'||conflict(groundPoint,0,0,bodies,0))continue
-      submit(id,groundPoint,yaw,halt?0:Math.abs(speed))
+      // The wheels of a pram are about a metre ahead.
+      let climb:number|undefined
+      if(a.aid==='pram'){
+        const front=ground.surface(p.x-Math.sin(yaw),p.z-Math.cos(yaw)),rise=front.y-groundPoint.y
+        if(!front.blocked&&Math.abs(rise)<.3)climb=Math.atan(rise)
+      }
+      submit(id,groundPoint,yaw,halt?0:Math.abs(speed),false,0,0,undefined,a.aid==='pram'||a.aid==='chair'?{aid:a.aid,climb}:undefined)
     }
     people.sort((a,b)=>a.rank-b.rank||a.id-b.id)
     const visible:Visible[]=[],next=new Map<number,Visible>()

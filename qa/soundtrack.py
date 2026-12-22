@@ -81,11 +81,11 @@ def exercise(browser, url, profile, touch=False):
     print(profile, 'sound enabled, playing before interaction', automatic, flush=True)
     if not automatic:
         page.keyboard.press('Tab')
-    wait('score.current==="menu"')
+    wait('score.current==="tango"')
     wait('readMix()[0][0]>.0001')
     tap('#foot [data-do="settings"]')
     tap('[data-tab="sound"]')
-    wait('document.querySelectorAll("[data-track]").length===8')
+    wait('document.querySelectorAll("[data-track]").length===11')
     page.screenshot(path=OUT/(profile+'.png'))
     print(profile, 'Menu',gauge(500), flush=True)
     setting('music',0)
@@ -94,8 +94,8 @@ def exercise(browser, url, profile, touch=False):
     page.wait_for_timeout(330)
     assert gauge(500)[0][0]<.0001
     setting('music',63)
-    wait('score.current==="dawn"')
-    for track in ('menu','lamps','ferry','arcade','night','city','bay'):
+    wait('score.current==="standing"')
+    for track in ('tango','window','metro','empty','solo','kantele','bay'):
         tap('[data-track="'+track+'"]')
         wait('score.current==="'+track+'"')
         wait('score.cue.source.buffer.numberOfChannels===2')
@@ -144,7 +144,7 @@ def exercise(browser, url, profile, touch=False):
     assert gauge(400)[0][1]<.00005
     ev("app.setting('muted',false)")
     ev("app.action('home')")
-    wait('score.current==="dawn"')
+    wait('["tango","standing"].includes(score.current)')
     assert not errors,errors
     page.close()
 

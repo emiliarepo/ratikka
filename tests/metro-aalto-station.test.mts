@@ -287,7 +287,7 @@ test('A opens beside a fixed glass leaf and keeps the existing island furniture 
   globalThis.document={createElement:()=>({width:1024,height:1024,getContext:()=>ctx})} as unknown as Document
   try{
     const legacy=createStations([station],'light')
-    const integrated=createStations([station],'light',false,[station],new Map(),true)
+    const integrated=createStations([station],'light',false,[station],new Map(),{aaltoA:true})
     for(const x of [legacy,integrated])x.group.updateMatrixWorld()
     const frame=stationFrame(station)
     const pane=integrated.obstacles.filter(o=>frame.local([o.x,0,o.z])[0]>frame.length-.2)

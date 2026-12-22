@@ -35,7 +35,7 @@ npm ci
 .venv/bin/python scripts/build.py --fetch
 ```
 
-On Windows use `.venv\Scripts\python.exe` for the project interpreter. FFmpeg and ffprobe are optional for local play. Install FFmpeg with libmp3lame to render the original music. The build obtains public transport, road, rail, elevation and city geometry without private credentials. See the [data inventory](sources.md) and [northern extension](surveys.md#north-lines-11-and-13).
+On Windows use `.venv\Scripts\python.exe` for the project interpreter. The [music](sound.md#music) comes with the repository. The build obtains public transport, road, rail, elevation and city geometry without private credentials. See the [data inventory](sources.md) and [northern extension](surveys.md#north-lines-11-and-13).
 
 | Need | Command from the repository root |
 | --- | --- |

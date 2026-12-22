@@ -289,8 +289,8 @@ class City:
         from .crossings import ShoreBridges
         self.streets = registry('streets')
         self.buildings = self.collect_buildings()
-        from .streets import road_bed
-        road_bed(self)
+        from . import graded_streets
+        graded_streets.apply(self)
         self.land.adjust()
         from . import raised_streets
         raised_streets.apply(self.land.h, X0, Z0, self.ways, self.land.water)
@@ -361,6 +361,8 @@ class City:
                 out.append(surface)
         from .ajotie import throats
         out.extend(throats(self))
+        from .underpasses import floors
+        out.extend(floors(self))
         from .relief import lakes
         out.extend(lakes(self.land.sea,self.land.inland,self.land.culverts))
         return Layer(out)

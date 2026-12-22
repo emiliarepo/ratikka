@@ -13,6 +13,7 @@ from .geo import BOUND, GRID, T, X0, X1, Z0, Z1, Layer, Feature, digest, parts, 
 from .layout import (GROUND,GRASS,WOOD,SHRUB,ROCK,GRAVEL,PAVE,ROAD,ROADSETTS,STONE,SETT,TRAM,
                      CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD,STOP,SOIL,FLOWERS,QUAY,CONCRETE,CROSSING,CURB,ROAD_WIDTH,PATH_WIDTH,
                      DECKING,main_surface,width)
+from .paving import fill_grates
 from .terrain import VERTICES, stencil
 
 
@@ -242,6 +243,7 @@ class Space:
         from .yard import exclude
         exclude(self.forbid, self.ground)
         self.greens = self.generate_trees()
+        city.counts['empty_grates'] = fill_grates(city.surfaces, self.greens)
         self.place_furniture()
         self.traffic()
 
@@ -282,12 +284,12 @@ class Space:
 
     def generate_trees(self):
         candidates = sorted((f for f in self.city.trees if f.g.within(BOUND)),key=lambda f:f.id)
-        recorded = cKDTree(np.array([(f.g.x,f.g.y) for f in candidates]))
+        recorded = cKDTree(np.array([(f.g.x,f.g.y) for f in candidates]).reshape(-1,2))
         extra = [f for f in self.city.nodes if f.get('natural')=='tree' and f.g.within(BOUND)]
         if extra:
             distances = recorded.query([[f.g.x,f.g.y] for f in extra])[0]
             candidates.extend(f for f,d in zip(extra,distances) if d>2.7)
-        coords = np.array([(f.g.x,f.g.y) for f in candidates])
+        coords = np.array([(f.g.x,f.g.y) for f in candidates]).reshape(-1,2)
         zz = np.rint(coords[:,1]).astype(int)-Z0
         xx = np.rint(coords[:,0]).astype(int)-X0
         ok = ~self.forbid[zz,xx]

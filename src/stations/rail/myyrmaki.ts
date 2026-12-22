@@ -2,7 +2,7 @@ import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type G
 import {finite,numbers,record} from '../../core/rc.js'
 import {xyz,type Batch} from '../../render/mesh.js'
 import {footprint,frame,type Footprint} from './station-frame.js'
-import {glowing} from './station-batch.js'
+import {glowing,type StationBatch} from './station-batch.js'
 
 type Pavilion=Footprint & {deck:number,stairs:[[number,number],[number,number]]}
 export type Myyrmaki={hall:Footprint,west:Pavilion,east:Pavilion,one:Footprint,two:Footprint}
@@ -20,7 +20,7 @@ export function myyrmakiExit(d:Myyrmaki){
   return {x:(x+east)/2,y:d.hall.center[1],z:(z+south)/2,tx:(z-south)/length,tz:(east-x)/length}
 }
 
-export function myyrmaki(d:Myyrmaki,m:Batch,root:Group){
+export function myyrmaki(d:Myyrmaki,m:StationBatch,root:Group){
   const concrete=0xa9a7a3,steel=0x424953,glass=0x527080,light=glowing,yellow=0xf9bd29
   const hall=frame(d.hall),posts:[number,number][]=[]
   const benches:((x:number,z:number)=>boolean)[]=[]
@@ -154,6 +154,7 @@ export function myyrmaki(d:Myyrmaki,m:Batch,root:Group){
         m.axis(q,x,floor+.67,s+offset,.45,.05,.042,steel)
         m.axis(q,x-side*.19,floor+.54,s+offset,.046,.26,.042,steel)
       }
+      m.seats.push(xyz(q,x,floor,s))
       benches.push((east,south)=>Math.abs((east-q.x)*q.tx+(south-q.z)*q.tz-s)<1.43&&
         Math.abs((south-q.z)*q.tx-(east-q.x)*q.tz-x)<.53)
     }
