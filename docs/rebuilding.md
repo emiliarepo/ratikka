@@ -59,6 +59,21 @@ After the bake finishes, keep the same `RATIKKA_LINES` and geodata settings. Wit
 
 Run this before adding Metro or packaging a release. To check the result, run `RATIKKA_OUT=.local/trial .venv/bin/python -m compiler.validate` with the same line profile. The helper leaves the standard build receipt unchanged.
 
+## Bake a few tiles
+
+A full bake spends about an hour and a half before its first tile, mostly on parsing map text and painting the whole region. To try a compiler change on a few tiles, keep the sources in an indexed file and compile only the area:
+
+```sh
+.venv/bin/python scripts/area_store.py .local/area.sqlite     # once per source update, 2 GB
+.venv/bin/python scripts/area_bake.py STAGE .local/trial --base REVISION --at pasila=-1034,-3848,1
+```
+
+`--at` takes a local point or a tile name, then a radius in tiles. Repeat it for more places. `REVISION` is the commit that baked `STAGE`.
+
+The script compiles the area twice, with the compiler of that commit and with your working tree, and puts the difference on top of the finished stage. Ground that a later step replaced, such as railway beds, authored places and Metro cuts, stays as it is. Without a compiler change no file changes. `.local/trial` is a complete stage that shares all other files with `STAGE` through links. The client opens only digests it knows, so add the hash of `.local/trial/release.json` to `reviewedRegional` in a local build to look at it. The result of the old compiler is kept for the next try.
+
+Some things need a full bake: the far horizon, lamps, traffic and walking routes, and rules that read ground more than 380 m away.
+
 ## The regional city
 
 The published city covers the whole Metro and the Ring Rail loop. It starts from the central list followed by `,15`.

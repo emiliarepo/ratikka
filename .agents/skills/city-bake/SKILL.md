@@ -9,7 +9,7 @@ The published city is immutable and players depend on it. The owner has approved
 
 ## 1. Try a few tiles
 
-Prove a compiler change on a handful of tiles before a full bake. Set `RATIKKA_OUT` to a new folder in your worktree. Never write into `web/city`, a stage folder or another agent's bake. Prefer a rule that fixes the whole city over a patch for one place, and include ordinary tiles that must stay the same.
+Prove a compiler change on a handful of tiles before a full bake. [Bake a few tiles](../../../docs/rebuilding.md#bake-a-few-tiles) shows how to do it in minutes on top of a finished stage. Set `RATIKKA_OUT` to a new folder in your worktree. Never write into `web/city`, a stage folder or another agent's bake. Prefer a rule that fixes the whole city over a patch for one place, and include ordinary tiles that must stay the same.
 
 ## 2. Bake everything
 
