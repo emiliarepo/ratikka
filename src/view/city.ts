@@ -201,6 +201,8 @@ export class CityView {
     private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false,
     private readonly regionalTrunk?:MetroData){
     const daylight=!!metro?.directions[0].surface
+    // Large station signs cost a phone more than their extra sharpness shows.
+    const fine=!!quality&&!mobile
     this.scene=scene
     this.meta=meta
     if(paths.piers){
@@ -223,8 +225,8 @@ export class CityView {
     const atlas=eastAccess(metro)
     if(atlas){
       this.eastAtlas=metro
-      this.east=atlas.scene(quality?'high':'light')
-      this.eastTrack=createEastTracks(metro!.directions,metro!.stations,!!quality,atlas.westFormation===true)
+      this.east=atlas.scene(fine?'high':'light')
+      this.eastTrack=createEastTracks(metro!.directions,metro!.stations,fine,atlas.westFormation===true)
       this.eastLining=atlas.lining()
       this.ground.eastAccess=this.east.street
       this.replacements=new Set([...this.replacements,...eastShells])
@@ -311,7 +313,7 @@ export class CityView {
       const connected=connectApprovedHelmakuja&&fitsHApproach(metro)
       const deck=this.tapiola=helmakujaDeck(connected,()=>this.ground.tiles.has(hApproachCell))
       if(connected){
-        const room=this.tapiolaRoom=createTapiola(hStation,quality?'high':'light',
+        const room=this.tapiolaRoom=createTapiola(hStation,fine?'high':'light',
           {platform:hStation.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1},true,connectApprovedHelmakuja)
         room.group.name='Tapiola · signed Helmakuja vestibule, lift, hall and island'
         this.layers.landmarks.add(room.group)
@@ -327,11 +329,11 @@ export class CityView {
       this.ground.rata=this.rata??undefined
       this.redi=this.ground.redi=createRedi(daylight,kalaStreetA,kalaNorthLift,kalaSouthLift,extendedRedi,mobile)
       if(daylight){
-        this.kalasatama=createKalasatama(quality?'high':'light',kalaStreetA,extendedRedi)
+        this.kalasatama=createKalasatama(fine?'high':'light',kalaStreetA,extendedRedi)
         this.layers.landmarks.add(this.kalasatama.group)
         const island=metro?.stations.find(s=>s.id==='1000108')
         if(island){
-          this.kulosaari=createKulosaari(island,quality?'high':'light',kulosaariNative)
+          this.kulosaari=createKulosaari(island,fine?'high':'light',kulosaariNative)
           this.layers.landmarks.add(this.kulosaari.group)
           if(kulosaariNative)kuloIsland=kulosaariPavedIslandTerrain(island)
         }

@@ -51,6 +51,8 @@
 #scheduled-departure .departure + .hint{margin-top:6px}
 .when .hint{margin-top:0}
 .explain{color:var(--grey)}
+.trace summary{min-height:44px;display:flex;align-items:center;color:var(--grey);font-size:15px;cursor:pointer}
+.trace pre{margin-top:10px;font-size:12px;line-height:1.5;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 .departure,.you{font:450 17px/1.35 var(--title);gap:10px;padding-top:20px;border-top:1px solid var(--faint)}
 .departure span:last-child,.you .tool{margin-left:auto}
 .departure b{font-weight:630;display:block}
