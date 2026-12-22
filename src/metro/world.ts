@@ -129,7 +129,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
   const fleet=metroFleet(journey,layer,trains,seed)
   const {cars,updateCars}=fleet
-  const approach=createApproach(stage.display,stage.scene,layer,[branch?.group,...westRooms.map(room=>room.group),stage.city.tapiolaRoom?.group,
+  const approach=createApproach(stage.display,stage.scene,layer,[branch?.group,central?.bank.group,...westRooms.map(room=>room.group),stage.city.tapiolaRoom?.group,
     east?.group,kalasatama?.group,kulosaari?.group,...street?.portals.components.map(d=>d.group)??[]],data.stations)
   const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
   function reflectedActors(){
@@ -285,7 +285,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     journey.clock=clock
     updateCars(eye)
     approach.follow(eye,false)
-    approach.hide()
+    // The airport trains run in a tunnel of their own.
+    const buried=aboard&&stage.city.ground.surface(eye.x,eye.z).y-eye.y>12
+    approach.hide(buried?eye:undefined)
     const near=[...cars.values()].filter(car=>car.near)
     for(const car of near)car.riders?.update(car.model,clock,car.frame.doors,false)
     exchange.update(clock,eye,near)

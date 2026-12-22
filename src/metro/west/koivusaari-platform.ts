@@ -1,7 +1,7 @@
 import {M300_DOORS} from '../m300/geometry.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {signSymbol} from '../stations/symbols.js'
-import {paint,polished} from '../stations/finishes.js'
+import {batchArtwork,paint,polished} from '../stations/finishes.js'
 import {islandDirectory} from '../stations/information.js'
 import type {PlatformInterior} from '../stations/interior.js'
 
@@ -10,10 +10,11 @@ const plinths=[9,23,37,54,68,82],directories=[12.3,33.9,45.5,57.1,78.7]
 const seated=(x:number)=>x<37||x>54
 
 function* paving({frame:{world,length,half},dots}:PlatformInterior){
-  const map=paint(512,512,c=>{
+  const map=batchArtwork(512,512,function*(c){
     c.fillStyle='#f9f8f7';c.fillRect(0,0,512,512)
     let seed=5
     for(let i=0;i<32000;i++){
+      if(i%4000===0)yield
       seed=Math.imul(seed,1664525)+1013904223>>>0
       c.fillStyle=i%6?'#61575513':'#796e6b35'
       c.fillRect(seed%512,(seed>>>16)%512,1+i%2,1.3)

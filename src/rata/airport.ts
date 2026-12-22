@@ -164,7 +164,7 @@ export function airportPortals(data:AirportTunnel){
 }
 
 export function* airportTunnel(data:AirportTunnel,root:Group,structures:Batch[],terminal:boolean){
-  const access=airportAccess(root,structures,terminal),lining=paint()
+  const access=yield* airportAccess(root,structures,terminal),lining=paint()
   lining.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 stationPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nstationPosition=position;')

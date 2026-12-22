@@ -45,7 +45,8 @@ function bytes({attributes,index}:BufferGeometry){
  * Compiles, paints and uploads what a scene is about to draw, before it is on screen. It learns from each
  * frame how the scene is drawn, because the same material needs another shader for another target.
  */
-export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,paint:(o:Object3D)=>Steps){
+export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,paint:(o:Object3D)=>Steps,
+                             stations:ReadonlySet<Object3D>=new Set()){
   const specks=new Group(),known=new WeakMap<BufferGeometry,Drawn['material']>()
   specks.name='Station preparation'
   specks.matrixAutoUpdate=false
@@ -54,10 +55,13 @@ export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,pai
   // Underground, the streets above are drawn for their uploads only. Leave out what is not ready:
   // streets without their shaders, and station rooms on other levels or far away.
   let unseen:Sight|undefined
-  const ready=new WeakMap<Drawn['material'],Set<string>>(),held:[Object3D,number][]=[]
+  // A changed material counts its version up, and needs another look.
+  const ready=new WeakMap<Drawn['material'],Map<string,number>>(),held:[Object3D,number][]=[]
   const streets=new Set<Drawn>(),rooms=new Set<Drawn>(),ball=new Sphere()
+  const version=(o:Drawn)=>[o.material].flat().reduce((sum,m)=>sum+m.version,0)
+  const compiled=(o:Drawn)=>ready.get(o.material)?.get(kind(o))===version(o)
   function late(o:Drawn,room:boolean){
-    if(!room)return !ready.get(o.material)?.has(kind(o))
+    if(!room)return !compiled(o)
     if(!unseen||o instanceof InstancedMesh||known.get(o.geometry)===o.material)return false
     if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
     if(!o.geometry.boundingSphere)return false
@@ -73,7 +77,7 @@ export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,pai
       held.push([o,o.layers.mask])
       o.layers.mask=0
     }
-    for(const child of o.children)hold(child,room||child===root)
+    for(const child of o.children)hold(child,room||child===root||stations.has(child))
   }
   function show(){
     for(const [o,mask] of held)o.layers.mask=mask
@@ -90,7 +94,7 @@ export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,pai
   }
   scene.onBeforeRender=(_display,_scene,view)=>{
     show()
-    if(unseen)for(const o of scene.children)hold(o,o===root)
+    if(unseen)for(const o of scene.children)hold(o,o===root||stations.has(o))
     if(scene.overrideMaterial)return
     const target=display.getRenderTarget(),planes=display.clippingPlanes
     const pass=passes.find(p=>p.target===target&&p.planes===planes)
@@ -115,13 +119,13 @@ export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,pai
   /** Compile what these shapes need in every pass of late, and wait for it. */
   function* shade(shapes:readonly Drawn[]):Steps{
     const kinds=new Map<string,Drawn>()
-    for(const o of shapes)if(!ready.get(o.material)?.has(kind(o)))
+    for(const o of shapes)if(!compiled(o))
       kinds.set([kind(o),...[o.material].flat().map(m=>m.uuid)].join(),o)
     if(!kinds.size)return
     yield
     // Water reflections are not drawn every frame.
     passes=passes.filter(p=>turn-p.seen<30)
-    const old=new Set(programs()),rows=[...kinds.values()]
+    const old=new Set(programs()),rows=[...kinds.values()],versions=new Map(rows.map(o=>[o,version(o)]))
     for(const pass of [...passes])for(let i=0;i<rows.length;i+=2){
       compile(rows.slice(i,i+2),pass)
       yield
@@ -131,9 +135,9 @@ export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,pai
     // The first use reads a shader's inputs back.
     for(const p of [...programs()])if(!old.has(p)){p.getUniforms();yield}
     for(const o of rows){
-      let set=ready.get(o.material)
-      if(!set)ready.set(o.material,set=new Set())
-      set.add(kind(o))
+      let kinds=ready.get(o.material)
+      if(!kinds)ready.set(o.material,kinds=new Map())
+      kinds.set(kind(o),versions.get(o)!)
     }
   }
   function* prepare(shapes:readonly Drawn[]):Steps{

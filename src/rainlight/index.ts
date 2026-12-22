@@ -173,6 +173,8 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
     function consider(car:Car){
       if(!car.group.visible||!carData(car).glass)return
       for(const {group,length} of car.sections){
+        // From a station below, no window shows the street.
+        if(group.position.y-p.y>8)continue
         local.copy(p).sub(group.position).applyQuaternion(inverse.copy(group.quaternion).invert())
         const d=local.lengthSq()
         if(d<distance){
