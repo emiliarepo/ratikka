@@ -15,7 +15,7 @@ import {westVantaa,islands as westIslands} from './west-vantaa.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
 import {dixi,dixiData,type Dixi} from './dixi.js'
 import {fitTerminal} from './airport-halls.js'
-import {openPlatform,sinkGround,type GroundTile} from './platform-ground.js'
+import {heightOn,openPlatform,sinkGround,type GroundTile} from './platform-ground.js'
 import {entrances} from './airport-plan.js'
 import {airportPortals,airportTunnel,tubeSections,type AirportTunnel} from './airport.js'
 import {kivisto} from './kivisto.js'
@@ -331,20 +331,12 @@ function platform({points,ids,seams,faces:packed}:Island,m:Batch,deck=m){
     m.beam(a,b,.19,.04,0xe2c069)
   }
   // Sample the rendered triangles including the graded north ends.
+  const top=heightOn(rim,faces)
   return (x:number,z:number,y:number)=>{
     if(x<x0||x>x1||z<z0||z>z1||ramp&&insidePasilaRamp([x,y,z]))return null
-    for(const [i,j,k] of faces){
-      const a=rim[i],b=rim[j],c=rim[k]
-      const dx=x-a[0],dz=z-a[2],u=b[0]-a[0],v=b[2]-a[2],r=c[0]-a[0],s=c[2]-a[2]
-      const det=u*s-r*v
-      if(Math.abs(det)<1e-8)continue
-      const t=(dx*s-dz*r)/det,w=(dz*u-dx*v)/det
-      if(t<0||w<0||t+w>1)continue
-      const h=a[1]+t*(b[1]-a[1])+w*(c[1]-a[1])
-      if(Math.abs(h-y)>1.65)return null
-      return {x,z,y:h,blocked:false,kind:'platform',id:ids[0]}
-    }
-    return null
+    const h=top(x,z)
+    if(h===undefined||Math.abs(h-y)>1.65)return null
+    return {x,z,y:h,blocked:false,kind:'platform',id:ids[0]}
   }
 }
 
