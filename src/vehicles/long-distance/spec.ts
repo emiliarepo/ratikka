@@ -1,5 +1,4 @@
 // What a long-distance train is made of. The timetable gives its vehicles from the front.
-import {ahead} from '../../travel/trains.js'
 import type {Route,Section} from '../../core/route.js'
 
 export type Carriage='loco'|'deck'|'driving'|'sleeper'|'diner'|'low'
@@ -13,7 +12,7 @@ export interface Vehicle {
   /** Entrances, in metres ahead of the middle. */
   doors:readonly number[]
 }
-export const HALF=1.6
+export const HALF_WIDTH=1.6
 
 // Lengths over the couplers are from the open data on train compositions.
 const kinds:Readonly<Record<string,[kind:Carriage,length:number]>>={
@@ -49,7 +48,25 @@ export function vehiclesOf(cars='Sr3 Ed Ed Edfs ERd CEd Edo'):readonly Vehicle[]
   return list
 }
 
-export type FarRun={trip?:{cars?:string,length?:number}}
+/** The run of a train, as far as its length goes. */
+export type FarRun={start?:number,trip?:{cars?:string,length?:number}}
+
+// A long-distance train of any length has its place this far from the end at the buffers in Helsinki.
+// So it stops at the same point as all others, and stays where it is when it turns round.
+const HEAD=54
+const USUAL=178
+/** The most that any train can be on one side of its place. */
+export const LONGEST=306
+
+type On=Pick<Route,'far'|'stops'>
+const outbound=(route:On)=>!route.stops[0].edge
+/** How far a train goes ahead of its place on the route, and behind it. half is that of a commuter train. */
+export function ahead(route:On,run?:FarRun,half=HEAD){
+  return !route.far?half:outbound(route)?(run?.trip?.length??USUAL)-HEAD:HEAD
+}
+export function behind(route:On,run?:FarRun,half=HEAD){
+  return !route.far?half:outbound(route)?HEAD:(run?.trip?.length??USUAL)-HEAD
+}
 /** Where each vehicle stands, from the front of the train. */
 export function farSections(route:Route,s:number,run?:FarRun):Section[]{
   const lengths=vehiclesOf(run?.trip?.cars).map(v=>v.length),total=lengths.reduce((a,b)=>a+b,0)

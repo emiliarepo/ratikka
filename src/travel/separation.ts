@@ -6,7 +6,8 @@ import type {ActiveRun,Timetable} from './service.js'
 import type {Route,Routes} from '../core/route.js'
 import type {DutyRun,Turns} from './duties.js'
 import type {RailSharing} from './sharing/index.js'
-import {LONGEST,ahead,behind,inPlace,type Crossings} from './trains.js'
+import {inPlace,type Crossings} from './trains.js'
+import {LONGEST,ahead,behind,type FarRun} from '../vehicles/long-distance/spec.js'
 import {isTrain,trainLength,trains} from '../vehicles/train-type.js'
 
 export interface Car {
@@ -18,7 +19,7 @@ export interface Car {
   stock?:Stock|SceneryStock
   /** The chart time of a car that is off its timetable. */
   local?: number
-  run?: {start?:number,trip?:{length?:number}}
+  run?: FarRun
 }
 export interface RoadRoom {
   (t:Car & {flip?:boolean},dir?:number):number

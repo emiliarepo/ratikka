@@ -3,6 +3,7 @@ import {finite,list} from '../core/rc.js'
 import type {DutyRun} from './duties.js'
 import type {Timetable} from './service.js'
 import type {Route} from '../core/route.js'
+import {ahead,behind,type FarRun} from '../vehicles/long-distance/spec.js'
 
 /** Where a route out of a terminus is too close to one into it for two trains: metres along each. */
 export type Meet=readonly [out:string,into:string,from:number,to:number,theirFrom:number,theirTo:number]
@@ -18,24 +19,6 @@ const DWELL=20
 // Half an Sm7, and the time that the switches need after a train.
 export const HALF=54
 const SWITCHES=10
-// A long-distance train of any length has its place this far from the end at the buffers in Helsinki.
-// So it stops at the same point as all others, and stays where it is when it turns round.
-const HEAD=54
-const USUAL=178
-/** The most that any train can be on one side of its place. */
-export const LONGEST=306
-
-type On=Pick<Route,'far'|'stops'>
-type Runs={trip?:{length?:number}}
-const outbound=(route:On)=>!route.stops[0].edge
-/** How far a train goes ahead of its place on the route, and behind it. half is that of a commuter train. */
-export function ahead(route:On,run?:Runs,half=HALF){
-  return !route.far?half:outbound(route)?(run?.trip?.length??USUAL)-HEAD:HEAD
-}
-export function behind(route:On,run?:Runs,half=HALF){
-  return !route.far?half:outbound(route)?HEAD:(run?.trip?.length??USUAL)-HEAD
-}
-
 type Range=readonly [from:number,to:number]
 /** For each route, the others that touch it at switches, and where on both. */
 export type Crossings=ReadonlyMap<string,ReadonlyMap<string,readonly (readonly [mine:Range,theirs:Range])[]>>
@@ -53,7 +36,7 @@ export function crossingsFrom(meets:readonly Meet[]):Crossings{
   return all
 }
 /** Where a train is on its way through switches. before is Infinity once it is past them. */
-export function inPlace(route:On,{s,speed=0,run}:{s:number,speed?:number,run?:Runs},[from,to]:Range){
+export function inPlace(route:Pick<Route,'far'|'stops'>,{s,speed=0,run}:{s:number,speed?:number,run?:FarRun},[from,to]:Range){
   const v=Math.abs(speed),before=s>to+behind(route,run)?Infinity:from-ahead(route,run)-s
   // A platform beside the switches is out of the way. One that lies on the shared track is not.
   const aside=v<.05&&route.stops.some(stop=>Math.abs(stop.s-s)<3&&(stop.s<from||stop.s>to))
