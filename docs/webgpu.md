@@ -1,8 +1,8 @@
 # WebGPU
 
-The game moves from WebGL 2 to WebGPU on the branch `webgpu`. Three's `WebGPURenderer` draws everything. A browser without WebGPU gets the same renderer on WebGL 2. Shaders are written once, in Three's shading language (TSL). There will be no second set in GLSL.
+Three's `WebGPURenderer` draws everything. A browser without WebGPU gets the same renderer on WebGL 2. Shaders are written once, in Three's shading language (TSL). There is no GLSL and no second renderer.
 
-A material that is not ported still draws, but plain: its `onBeforeCompile` hook is ignored. A `ShaderMaterial` draws in the flat colour of `userData.plain`, or not at all without one. `console.table(ratikka.stage.unported())` lists what is left in the scene.
+A material with GLSL still draws, but plain: its `onBeforeCompile` hook is ignored. A `ShaderMaterial` draws in the flat colour of `userData.plain`, or not at all without one. `console.table(ratikka.stage.unported())` lists such materials in the scene. The list must stay empty.
 
 | File | Holds |
 | --- | --- |
@@ -79,7 +79,7 @@ Rules that keep it fast and small:
 - **Return `steady(material)`** when what the material holds of its own never changes after the first picture, as for ground, houses and rails. Three otherwise prepares each of its objects in every frame. Name textures that are painted again in place: `steady(material,atlas)`. Do not use it for lamps, screens or a vehicle's own daylight.
 - Send only the used part of an instance buffer (`addUpdateRange`) and hide a mesh without instances.
 - Only move the shader. Leave geometry, attributes and the code that sets values alone.
-- Remove the GLSL when the port is done. A test that only looks for its text goes too. Keep one that guards a behaviour: put the rule in a function that returns an expression, and ask it with `valueOf` from [tsl-value.mts](../tests/tsl-value.mts). See [shop-windows.test.mts](../tests/shop-windows.test.mts). The list of unported materials gets shorter by itself.
+- To test a rule inside a shader, put the rule in a function that returns an expression, and ask it with `valueOf` from [tsl-value.mts](../tests/tsl-value.mts). See [shop-windows.test.mts](../tests/shop-windows.test.mts).
 
 ## Check it
 
