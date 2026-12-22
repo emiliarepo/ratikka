@@ -11,6 +11,7 @@ from pathlib import Path
 
 import mapbox_earcut as earcut
 import numpy as np
+from scipy.ndimage import binary_dilation, distance_transform_edt, label, uniform_filter
 import shapely as sh
 
 from .crossings import OWNED, entrances, grade, lanes, roadclass, traversable, walkway_width
@@ -28,6 +29,8 @@ BEND = np.radians(11)
 STEEP = {True: .12, False: .17}  # Beyond this for streets and paths, a bank was read wrongly
 JOIN = .8  # Overlap with the bank
 SEAT = .03  # Ground below the slab at a bank
+CROWN = 1.2  # A survey that shows a deck instead of the ground stands this close below its top, or higher
+VERGE = 5.  # What such a survey shows beside the slab
 TRAIN = 5.6  # Room over a track, wire included
 RAMP = 2.5  # A survey can miss an approach on stilts or between walls, at most this high
 CLIMB = .08
@@ -62,6 +65,7 @@ def prepare(city):
         climb(city.land, *ramp)
     for deck in decks:
         settle(city.land, deck)
+    empty(city.land, decks)
     city.crossings = Layer([*city.crossings, *decks])
     city.shore.runs.update(by_way(decks))
     city.counts['road_decks'] = len(decks)
@@ -645,6 +649,42 @@ def by_way(decks):
         for way in d.get('members'):
             out[way].append(d)
     return dict(out)
+
+
+def empty(land, decks):
+    """Take away what a survey left of a deck between two streets below it. A bank reaches past the slab and stays."""
+    whole = sh.union_all([d.g for d in decks])
+    for shape in parts(whole):
+        x0, z0, x1, z1 = shape.bounds
+        rows, cols = land.h.shape
+        a, b = max(int(z0-VERGE)-9, land.z0), min(int(z1+VERGE)+10, land.z0+rows)
+        c, e = max(int(x0-VERGE)-9, land.x0), min(int(x1+VERGE)+10, land.x0+cols)
+        if b-a < 3 or e-c < 3:
+            continue
+        xx, zz = np.meshgrid(np.arange(c, e), np.arange(a, b))
+        d = sh.distance(shape, sh.points(xx, zz))
+        h, wet = land.h[a-land.z0:b-land.z0, c-land.x0:e-land.x0], land.water[a-land.z0:b-land.z0, c-land.x0:e-land.x0]
+        near, on = d < VERGE, [q for q in decks if q.g.intersects(shape)]
+        points = np.column_stack((xx[near], zz[near]))
+        top = np.full(h.shape, np.inf)
+        top[near] = run(on, points)
+        high = near & (h > top-CROWN)
+        spots, count = label(high)
+        # Raised ground at an end of the bridge or well past its sides is a bank or another street.
+        ends = np.zeros(h.shape, bool)
+        for q in on:
+            axis = q.get('axis')
+            along = (points-axis[:2])@np.array(axis[2:4])
+            ends[near] |= (q.ends[0] & (along < 2) | q.ends[1] & (along > axis[4]-2)) & (sh.distance(q.g, sh.points(points)) < 2)
+        size = np.bincount(spots[high & (d > VERGE-1.5)], minlength=count+1)
+        banks = np.union1d(np.unique(spots[high & ends]), np.nonzero(size >= 8)[0])
+        left = high & ~np.isin(spots, banks)
+        if not left.any():
+            continue
+        left = binary_dilation(left, iterations=3) & near & ~(high & ~left) & ~wet
+        nearest = distance_transform_edt(left, return_distances=False, return_indices=True)
+        fill = h[tuple(nearest)]
+        h[left] = np.minimum(h, uniform_filter(fill, 5))[left]
 
 
 def settle(land, deck):

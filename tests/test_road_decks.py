@@ -56,6 +56,27 @@ def test_bridge_over_a_cutting_meets_both_banks_and_leaves_the_street_below():
     assert not build(*APPROACH, way('bridge', [(0, 0), (30, 0)], highway='primary'), LOWER)
 
 
+def test_what_a_survey_left_of_a_deck_between_two_streets_goes_and_banks_stay():
+    land = Land()
+    # The survey shows the deck over the middle of the cutting, a little wider than the slab.
+    land.h[60-6:60+7, 60+12:60+19] = 9.7
+    # The bank on the west side runs in under the slab.
+    land.h[60-6:60+7, 60+1:60+5] = 9.6
+    decks = build(*APPROACH, BRIDGE, land=land)
+    for deck in decks:
+        road_decks.settle(land, deck)
+    bank = land.h[:, :60+7].copy()
+    road_decks.empty(land, decks)
+    assert land.h[60-2:60+3, 60+9:60+22].max() < 4.6
+    assert np.array_equal(land.h[:, :60+7], bank)
+    # A ridge that goes on past the slab is real ground.
+    ridge = Land()
+    ridge.h[:, 60+12:60+19] = 9.7
+    before = ridge.h.copy()
+    road_decks.empty(ridge, decks)
+    assert np.array_equal(ridge.h, before)
+
+
 def test_slab_rises_when_the_street_below_needs_headroom():
     land = Land()
     land.h[:, 62:89] = 9.

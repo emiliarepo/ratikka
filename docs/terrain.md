@@ -9,7 +9,7 @@ Away from the tram lines, extra rules for shores, cut slopes and station doors a
 - Heights are N2000 metres and plan coordinates EPSG:3879. Local x is E − 25497000 and z is 6673000 − N.
 - Fix alignment and elevation in `compiler/`. A renderer change must not move a compiled feature.
 - Prefer a rule that also covers ordinary off-route tiles. Keep one comparable place that must stay the same as a control.
-- Ground samples alone cannot tell which level you are on. The 2021 terrain model reads old quays, bridge decks, construction fill and voids. Compare it with the street plan, OSM layers and the neighbouring survey before accepting a height.
+- Ground samples alone cannot tell which level you are on. The 2021 terrain model reads old quays, bridge decks, construction fill and voids. Compare it with the street plan, OSM layers and the neighbouring survey before accepting a height. Where it shows a bridge deck between two streets under the bridge, `road_decks.empty` puts the ground back at their level.
 - A city can have a perfect player route and still lose the street beside it. Check nearby roads and paths as well as the tracks.
 - Missing data stays unknown. Never read a missing tile, polygon or finish as proof that a gap exists.
 - Keep an underpass separate from the street above, and never raise a bank just to hide a gap.
