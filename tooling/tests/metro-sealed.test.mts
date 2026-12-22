@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Vector3} from 'three'
+import {Raycaster,Vector3} from 'three'
 import {Ground} from '../web/core/spatial.js'
 import {flightCuts} from '../web/metro/escalator/passage-cut.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
@@ -10,6 +10,8 @@ import {centralBankCuts,createMappedCentralBank} from '../web/metro/central/mapp
 import {createRuoholahtiStreet} from '../web/metro/west/ruoholahti-street.js'
 import {createKamppiEastStreet} from '../web/metro/kamppi/east-street.js'
 import {createKamppiWestStreet} from '../web/metro/kamppi/west-street.js'
+import {createBores} from '../web/metro/bore/index.js'
+import {stationRoom,type Point} from '../web/metro/stations/frame.js'
 import type {Station} from '../web/metro/stations/frame.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {openings} from './metro-sealed.mjs'
@@ -131,6 +133,39 @@ test('Kamppi closes the vault at every corner, the west lift front and the east 
       assert.ok(!ownsFloor?.([-860.92,-15,168.6]),'behind the west end wall')
       assert.ok(ownsFloor?.([-859.92,-15,158.6]),'in front of the west lifts')
     }finally{hall.dispose();for(const d of doors)d.dispose()}
+  })
+})
+
+test('Tunnel mouths join the trackside wall and the wall above them at Kamppi and Helsingin yliopisto',()=>{
+  withStationCanvas(()=>{
+    const university:Station={id:'1000104',fi:'Helsingin yliopisto',sv:'Helsingfors universitet',entrances:[],
+      platform:[[139.5761,-22,-237.0139],[206.4835,-22,-369.0268],[171.6629,-22,-385.9954],[97.4807,-22,-257.929]]}
+    for(const station of [kamppi,university]){
+      const {shell}=stationRoom(station),[a,b]=shell.platform
+      const run=Math.hypot(b[0]-a[0],b[2]-a[2]),x=(b[0]-a[0])/run,z=(b[2]-a[2])/run
+      const along=(s:number,h=0):Point=>[a[0]+x*s-z*1.68,a[1]-1.1+h,a[2]+z*s+x*1.68]
+      const from=along(-120),to=along(run+120)
+      const bore=createBores([{id:0,points:[[0,...from],[run+240,...to]],stops:[{station:station.id,s:120}]}],[station],'high')
+      // Mapped entrances select the hall that people see in the city.
+      const hall=createStations([station],'high',false,[station],new Map([[station.id,[]]]))
+      try{
+        hall.group.updateMatrixWorld(true);bore.group.updateMatrixWorld(true)
+        const ray=new Raycaster(),open:string[]=[]
+        for(const [i,corner] of [a,b].entries()){
+          const inward=i?-1:1,other=shell.platform[3-i]
+          const wide=Math.hypot(corner[0]-other[0],corner[2]-other[2])
+          const out=[(corner[0]-other[0])/wide,(corner[2]-other[2])/wide]
+          const eye=new Vector3(corner[0]+inward*x*5-out[0],corner[1]+1.65,corner[2]+inward*z*5-out[1])
+          const joints=[...[-.8,.2,1.4,2.6].map(h=>[4.715,h]),...[1,2.35,3.6].map(r=>[r,4.2])]
+          for(const [r,h] of joints){
+            const to=new Vector3(corner[0]+out[0]*r,corner[1]+h,corner[2]+out[1]*r),reach=to.distanceTo(eye)
+            ray.set(eye,to.sub(eye).normalize());ray.far=reach+.6
+            if(!ray.intersectObjects([hall.group,bore.group]).length)open.push(`${station.fi} ${i} ${r} ${h}`)
+          }
+        }
+        assert.deepEqual(open,[])
+      }finally{hall.dispose();bore.dispose()}
+    }
   })
 })
 
