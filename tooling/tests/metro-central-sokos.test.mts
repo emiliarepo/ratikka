@@ -1,4 +1,4 @@
-import {approach,geometry,geometryDir,platformModels,walkingRoom} from './fixtures/metro-geometry.mjs'
+import {approach,geometry,geometryDir,platformModels,rideLift,walkingRoom} from './fixtures/metro-geometry.mjs'
 import {centralBankContains,centralBankCut,centralLiftCuts,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
 import type {Plan} from '../web/metro/access/passage.js'
@@ -152,12 +152,12 @@ test('Sokos S to the island and back via the store, Asematunneli and Kompassi li
       w.walk(underpass.slice(1))
       assert.ok(Math.abs(w.person.y+.8)<.03)
       if(w.j.mappedWalk?.contact.interaction?.(w.at())?.label==='Call lift')w.lift(10)
-      w.walk([[-319.65,-86.35],aCar,10,[-319.65,-86.35],...lower])
+      w.walk([[-319.65,-86.35],aCar,rideLift(-.8,-4.2),[-319.65,-86.35],...lower])
       assert.ok(Math.abs(w.person.y+4.2)<.03)
       resume()
       w.walk([platformCar,18,[-312.18+offset,-51.4]])
       assert.ok(w.j.nativePlatformFoot(direction,stationIndex,w.at()))
-      w.walk([platformCar,18,...lower.reverse(),[-319.65,-86.35],aCar,10,[-319.65,-86.35],...underpass.reverse(),storeCar,7,...store.reverse()])
+      w.walk([platformCar,18,...lower.reverse(),[-319.65,-86.35],aCar,rideLift(-.8,-4.2),[-319.65,-86.35],...underpass.reverse(),storeCar,7,...store.reverse()])
       w.go(approach(door.threshold,1.72,offset))
       assert.deepEqual(w.crossings,['in S','out S'])
     }
