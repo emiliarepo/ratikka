@@ -4,6 +4,9 @@ import {Bird} from './lento/index.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './view/stage.js'
 import {other,isSessionSave,type Session,type SessionSave} from './core/session.js'
 import {releaseGraphics} from './view/recovery.js'
+import {createTrace,describe} from './core/trace.js'
+import {heldBy} from './view/held.js'
+import {releases} from './ui/releases.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
 import {cameras} from './view/lens.js'
 import {clock,clamp} from './core/route.js'
@@ -58,6 +61,7 @@ const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
 const settings={...defaults}
 const strain=createStrain((()=>{try{return sessionStorage}catch{return undefined}})())
+const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
 const graphics=relievable(settings,{quality:0,resolution:.75,shadows:false,reflections:false,optics:false})
 if(coarse&&strain.crashes)graphics.ease()
 const savedPreferences=getItem('preferences')
@@ -69,6 +73,8 @@ const fallbackTramSlot='session-rail-unavailable-tram'
 const hideMenu=()=>{get('menu').hidden=true;get('wash').style.opacity='0'}
 const fatal=(e:unknown)=>{
   window.__ratikkaSmoke='FAIL '+message(e)
+  trace.step('error: '+message(e).slice(0,160))
+  trace.end('error')
   failure(e)
 }
 
@@ -77,6 +83,7 @@ export class Player{
   stage:Stage
   game:Session
   settings:Settings
+  readonly lastSession=trace.previous&&describe(trace.previous)
   score:Score
   unlockAudio:()=>void
   input:Controls
@@ -92,6 +99,8 @@ export class Player{
   motionPaused:boolean
   last:number
   nextSave:number
+  private marks:number[]=[]
+  private riding=0
   nextMap:number
   stale:boolean
   interrupted:boolean
@@ -201,6 +210,7 @@ export class Player{
       e.preventDefault()
       if(this.interrupted)return
       this.interrupted=true
+      trace.step('graphics context lost')
       if(coarse)graphics.ease()
       this.metro?.silence()
       releaseGraphics(stage.scene)
@@ -217,6 +227,7 @@ export class Player{
       clearTimeout(this.recoveryTimer)
       get('recovery').hidden=get('retry').hidden=true
       this.interrupted=false
+      trace.step('graphics context restored')
       this.last=0
       this.stale=true
       stage.resize()
@@ -390,6 +401,7 @@ export class Player{
     // Block further checkpoints until the destination is ready.
     const label=({drive:options.mode==='drive'&&this.stage.routes[options.key]?.vehicle==='sm5'?'Preparing train':'Preparing tram',ride:'Finding departure',walk:'Arriving in Helsinki',menu:'Helsinki'})[options.mode]
     let started=false
+    this.note(home?'menu asked for':'start '+options.mode+' '+options.key+' stop '+(options.index??'-'),false)
     await this.loadJourney(label,async()=>{
       if(this.metro)this.subway?.end()
       this.playing=false
@@ -406,12 +418,12 @@ export class Player{
           tell('This save uses a different Metro timetable. Your save is unchanged.',4800)
           return
         }
-        await this.stage.prepare(options,n=>progress(.1+.78*n))
+        await this.stage.prepare(options,n=>progress(.1+.78*n),false,step=>this.note(step,step==='shaders'))
         await nextPaint()
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true}
+        else {this.play();started=true;this.note('under way');this.riding=0;this.marks=[2,5,15,30,60,180,600]}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -545,6 +557,16 @@ export class Player{
     this.hud.refresh()
     this.save()
   }
+  /** Record what is about to happen, and with `weigh` what the scene now holds. */
+  note(step:string,weigh=true){
+    const {display,scene,city}=this.stage,size=display.domElement
+    if(!weigh)return trace.step(step)
+    const {mesh,picture}=heldBy(scene),{geometries,textures}=display.info.memory
+    trace.step(`${step} · ${mesh} MB shapes, ${picture} MB pictures, ${geometries}/${textures} on the graphics chip, ${city.active.size} tiles`,{
+      'peak shapes MB':mesh,'peak pictures MB':picture,screen:innerWidth+'×'+innerHeight+' at '+devicePixelRatio,picture:size.width+'×'+size.height,
+      scenery:settings.ultra?'ultra':['light','balanced','high'][settings.quality],reduced:graphics.eased,scale:settings.resolution,
+      shadows:settings.shadows,reflections:settings.reflections,'sun shafts':settings.optics})
+  }
   private checkpoint(now:number){
     if(now<=this.nextSave)return
     this.save()
@@ -574,6 +596,7 @@ export class Player{
     }
     if(!this.loading){
       if(this.playing){
+        if(this.marks.length&&(this.riding+=dt)>=this.marks[0])this.note(this.marks.shift()+' s into the journey')
         const input=this.input.sample(dt),m=this.metro?.journey
         if(m)this.subway?.frame(now,dt,input)
         else{
@@ -599,8 +622,13 @@ export class Player{
 
 async function boot(){
   strain.foreground(!document.hidden)
-  document.addEventListener('visibilitychange',()=>strain.foreground(!document.hidden))
-  window.addEventListener('pagehide',()=>strain.foreground(false))
+  document.addEventListener('visibilitychange',()=>{
+    strain.foreground(!document.hidden)
+    trace.end(document.hidden?'background':'open')
+  })
+  window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
+  trace.step('page opened',{version:releases[0].version,city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
+    'starts cut short':strain.crashes})
   window.addEventListener('pageshow',()=>strain.foreground(!document.hidden))
   // The renderer cannot be rebuilt half made. Start over once by itself.
   const canvas=get('world',HTMLCanvasElement)
@@ -608,6 +636,8 @@ async function boot(){
   const lost=(event:Event)=>{
     event.preventDefault()
     halted=true
+    trace.step('graphics lost while loading')
+    trace.end('graphics lost')
     if(strain.crashes)return fatal(Error('This device ran out of graphics memory. Close other tabs and reload.'))
     strain.fail()
     location.reload()
@@ -615,7 +645,13 @@ async function boot(){
   canvas.addEventListener('webglcontextlost',lost)
   document.documentElement.classList.toggle('reduce',settings.reduced)
   loading('Preparing Helsinki',true)
-  const stage=await makeStage(canvas,graphics.view,progress,wholeMapNativeStreetRelease)
+  // Every tenth of the bar is enough to tell the loading stages apart.
+  let tenth=-1
+  const load=(share:number)=>{
+    if(Math.floor(share*10)>tenth){tenth=Math.floor(share*10);trace.step('loading '+Math.round(share*100)+'%')}
+    progress(share)
+  }
+  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease)
   if(halted)return
   canvas.removeEventListener('webglcontextlost',lost)
   const player=new Player(stage)
@@ -624,6 +660,7 @@ async function boot(){
   player.frame(performance.now())
   await nextPaint()
   reveal()
+  player.note('menu')
   if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
