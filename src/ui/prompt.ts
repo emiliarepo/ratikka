@@ -2,7 +2,7 @@ import type {Session} from '../core/session.js'
 import type {MetroJourney} from '../metro/journey.js'
 
 /** The one action on offer. The HUD adds the key, pad button or touch target. */
-export interface Prompt {readonly action:'transfer'|'wait'|'doors'|'reverse';readonly label:string}
+export interface Prompt {readonly action:'transfer'|'wait'|'doors'|'reverse'|'ticket';readonly label:string}
 
 /** What the driver has done at this stop, remembered until the vehicle moves. */
 export interface DoorDuty {served:boolean;departing:boolean}
