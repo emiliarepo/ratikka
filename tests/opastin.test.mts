@@ -4,14 +4,14 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Mesh,CircleGeometry,Vector3} from 'three'
 import {createSignals} from '../web/town/streets/signals/index.js'
-import {Priority,request,validData,type Snapshot} from '../web/town/streets/signals/priority.js'
+import {Priority,request,validData,type Snapshot} from '../web/travel/signals.js'
 import {routesFrom} from '../web/core/route.js'
 
 const head={id:'west',x:0,y:0,z:0,yaw:0}
 const movement:Parameters<typeof request>[0][number]={key:'12-0',entry:300,exit:340,head:head.id,axis:[[0,0],[1,0]]}
 const moves=[movement,{...movement,key:'11-1'},{...movement,key:'12-1',head:'east'},
   {...movement,key:'11-0',head:null}]
-const train={s:275,direction:1,speed:5}
+const train={s:260,direction:1,speed:5}
 const game:Snapshot={key:'12-0',mode:'drive',train,traffic:[]}
 const npc={...train,key:'12-0',uid:'run'}
 const walk:Snapshot={mode:'walk',key:'12-0',train:null,traffic:[npc]}
@@ -23,9 +23,9 @@ test('drive, ride, NPC and full rear clearance on every arm',()=>{
       assert.equal(request(moves,{...game,key:m.key,mode})?.move,m)
     }
     const active=(car:Partial<Snapshot['traffic'][number]>)=>request(moves,{...walk,traffic:[{...npc,key:m.key,...car}]})
-    assert.equal(active({s:178})?.move,m)
+    assert.equal(active({s:143})?.move,m)
     assert.equal(active({s:357})?.move,m)
-    for(const car of [{direction:-1},{parked:true},{s:177.99},{s:357.01},{s:200,speed:0}]){
+    for(const car of [{direction:-1},{parked:true},{s:142.99},{s:357.01},{s:200,speed:0}]){
       assert.equal(active(car),undefined)
     }
   }
@@ -59,7 +59,7 @@ test('conflicting requests, committed movement, seek and changed road demand',()
   p.update(0,walk,[])
   assert.equal(p.aspect('west'),'stop')
   p.update(1,walk,[])
-  p.update(1.2,{...game,train:{...train,s:295}},[crossing])
+  p.update(1.2,{...game,train:{...train,s:270}},[crossing])
   assert.equal(p.aspect('west'),'go')
   p.update(1.3,{...game,traffic:[inbound]},[])
   assert.equal(p.aspect('west'),'caution')
@@ -70,6 +70,49 @@ test('conflicting requests, committed movement, seek and changed road demand',()
   assert.equal(p.aspect('west'),'stop')
 })
 
+test('trams on tracks that stay apart go at the same time, and the platform waits for the junction',()=>{
+  const south={...movement,key:'11-0',head:null},back={...movement,key:'12-1',head:'east',axis:[[0,4],[1,4]] as [number,number][]}
+  const p=new Priority([movement,back,{...movement,key:'11-1',head:'north'},south])
+  const at=(key:string,s:number,speed:number,doors=0)=>({key,uid:key,s,speed,doors})
+  const see=(clock:number,...traffic:ReturnType<typeof at>[])=>p.update(clock,{...walk,traffic},[])
+  see(0,at('12-0',250,5),at('12-1',250,5));see(1,at('12-0',250,5),at('12-1',250,5))
+  assert.deepEqual([p.aspect('west'),p.aspect('east')],['go','go'])
+  // Boarding right before the points, with another tram on its way across them.
+  see(9,at('12-0',276,0,1));see(10,at('12-0',276,0,1))
+  assert.equal(p.aspect('west'),'go')
+  for(const t of [10.5,11.5,12.5,13.5])see(t,at('12-0',276,0,1),at('11-1',220,5))
+  assert.deepEqual([p.aspect('west'),p.aspect('north')],['stop','turn'])
+})
+for(const hz of [15,60])test('a tram brakes gently for a signal at stop and goes on by itself at '+hz+' Hz',()=>{
+  const p=new Priority(moves),own={...npc,s:100,speed:12}
+  let stood=0,hardest=0
+  for(let i=0;i<60*hz&&own.s<360;i++){
+    const t=i/hz,before={...own}
+    p.update(t,{...walk,traffic:[own]},t<40?[crossing]:[])
+    // The movement of a delayed tram in Separation.
+    const room=p.room(own),v=own.speed,next=room<1e-5?0:Math.min(12,v+1.2/hz,Math.sqrt(2*Math.max(0,room-v/hz)))
+    own.s+=Math.min(room,(v+next)/2/hz);own.speed=next
+    hardest=Math.max(hardest,(v-next)*hz)
+    if(next<.1)stood+=1/hz
+    assert.ok(!p.passed(before,own))
+  }
+  assert.ok(own.s>=360,'still waiting at '+own.s)
+  assert.ok(stood>5&&stood<25,'stood '+stood)
+  assert.ok(hardest<2.5,'braked at '+hardest)
+})
+test('a driver who does not stop has passed the signal',()=>{
+  const p=new Priority(moves),at=(s:number)=>({key:'12-0',s,speed:3})
+  p.update(0,{...walk,traffic:[{...npc,s:250}]},[crossing])
+  assert.ok(p.passed(at(282.9),at(283.1)))
+  assert.ok(!p.passed(at(281),at(282))&&!p.passed(at(284),at(285)))
+  assert.equal(p.room(at(273)),10)
+  assert.equal(p.room(at(284)),Infinity)
+  assert.equal(p.room({key:'11-0',s:273}),Infinity)
+  p.update(.1,{...walk,traffic:[]},[]);p.update(1.2,walk,[]);p.update(2.3,walk,[])
+  assert.equal(p.aspect('west'),'go')
+  assert.ok(!p.passed(at(282.9),at(283.1)))
+})
+
 test('one shell and lamp per head, culling, invalid input and disposal',()=>{
   const data={version:2,heads:[head],movements:[movement]}
   assert.throws(()=>createSignals({...data,heads:[{...head,x:NaN}]}))
@@ -78,11 +121,12 @@ test('one shell and lamp per head, culling, invalid input and disposal',()=>{
   assert.ok(disc instanceof Mesh&&disc.geometry instanceof CircleGeometry)
   assert.equal(disc.geometry.parameters.radius,.105)
   for(const [clock,name] of [[0,'stop'],[1,'go'],[2,'caution']] as const){
-    kit.update({clock,night:.4},new Vector3(0,2,8),clock<2?game:{...game,mode:'walk'})
+    kit.priority?.update(clock,clock<2?game:{...game,mode:'walk'},[])
+    kit.update({night:.4},new Vector3(0,2,8))
     assert.equal(disc.name,name)
     assert.equal(body.visible,true)
   }
-  kit.update({clock:0,night:0},new Vector3(300,0,0),game)
+  kit.update({night:0},new Vector3(300,0,0))
   assert.equal(body.visible,false)
   kit.dispose()
   assert.equal(kit.group.children.length,0)

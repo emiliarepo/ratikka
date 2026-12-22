@@ -304,6 +304,7 @@ export class Player{
       if(does!=='help')stage.sound.bell()
       if(does!=='ring')remark((does==='wait'?wait:help).next(stage.game.elapsed))
     }
+    stage.game.onSignal=()=>tell('That signal said stop.',2600)
     stage.talk.on=talking=>this.score.speech(talking)
     stage.scenes.on=line=>{if(settings.captions)caption(line,4)}
     this.title=new Title(this)
