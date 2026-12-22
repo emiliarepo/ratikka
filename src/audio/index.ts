@@ -257,7 +257,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       const { out, voices: [air, wheels, edge, hum] } = express;
       const { speed, distance, pan } = cue, v = unit(speed / 45), near = 1 / (1 + (distance / 14) ** 1.5);
       const beat = 1 + .22 * Math.sin(time * (3 + speed * .24));
-      glide(out.input.gain, near * outside, .06);
+      glide(out.input.gain, .8 * near * outside, .06);
       glide(out.cutoff, 500 + 11000 * near * outside);
       glide(out.pan, pan * .85);
       air(120 + 260 * v, .75 * v * v * beat);
@@ -453,7 +453,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       if (kind === 'ticket') {
         for (const [i, hz] of [988, 1319].entries()) hit(ground, hz, .07, .2, i * .1);
       } else if (kind === 'warning') {
-        for (const [i, hz] of [784, 659, 523].entries()) hit(ground, hz, .06, .7, i * .28, 0, hz, .015);
+        for (const [i, hz] of [784, 659, 523].entries()) hit(ground, hz, .1, .7, i * .28, 0, hz, .015);
       } else if (kind === 'launch') {
         hit(ground, 95, .3, .5, 0, 0, 340);
         hit(ground, 190, .12, .6, 0, 0, 720);
