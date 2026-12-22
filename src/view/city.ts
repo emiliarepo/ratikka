@@ -46,6 +46,8 @@ import {createTerminus} from '../landmarks/terminus.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../core/spatial.js'
 import {TileReader} from '../core/files.js'
 import {terrainKit} from './terrain.js'
+import {createBanks} from '../talvi/banks.js'
+import {createRoofs} from '../talvi/roofs.js'
 import {cityReplacements} from '../landmarks/replacements.js'
 import {createJokeriSites,jokeriCentres} from '../landmarks/jokeri/index.js'
 import {createAalto} from '../landmarks/aalto/index.js'
@@ -137,6 +139,8 @@ export class CityView {
   buildings:ReturnType<typeof buildingKit>
   flora:ReturnType<typeof createFlora>
   blades:ReturnType<typeof createBlades>
+  banks:ReturnType<typeof createBanks>
+  eaves:ReturnType<typeof createRoofs>
   horizon:ReturnType<typeof makeHorizon>
   bridges:ReturnType<typeof createBridges>
   crossings:ReturnType<typeof otherBridges>
@@ -372,6 +376,10 @@ export class CityView {
     this.layers.terrain.add(this.terrain.distant)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
     this.layers.terrain.add(this.blades.group)
+    this.banks=createBanks(this.terrain.shared,paths.routes??{})
+    this.eaves=createRoofs(this.terrain.shared)
+    this.layers.terrain.add(this.banks.group)
+    this.layers.buildings.add(this.eaves.group)
     if(this.piers)this.layers.bridges.add(this.piers.group)
     for(const g of [
       this.bridges.group,this.crossings.root,this.pasila?.group,this.rata?.group,this.piers?.group,
@@ -693,6 +701,9 @@ export class CityView {
     this.terrain.shared.rcHigh.value=this.quality===2&&!this.mobile
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     this.blades.update(camera,this.active,this.ultra,ctx.season)
+    const snowy=ctx.season==='winter',simple=this.mobile||this.quality===0
+    this.banks.update(camera.position,this.active,snowy,simple)
+    this.eaves.update(camera.position,this.active,snowy,simple)
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900
       if(this.zoo.group.visible)this.zoo.update(ctx)

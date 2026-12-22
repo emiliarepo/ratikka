@@ -143,7 +143,7 @@ const lamps:Readonly<Record<Make,readonly [number,number,number]>>={
   car:[.66,.64,2.32],van:[.85,.78,2.72],lorry:[.85,.95,4.74],artic:[.9,.95,8.24],bus:[.75,.98,6.05]}
 const liveries=[0xf1f1ee,0xe9e7e0,0xd8dadb,0xf3f3f1,0x3d5f8c,0xd98a45,0x55786a,0xa1493f,0xc9ced1,0x5a6067]
 
-export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;pitch?:number;braking?:boolean;d:number}
+export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;plough?:boolean;pitch?:number;braking?:boolean;d:number}
 export function createFleet(){
   const group=new T.Group()
   group.name='Regional traffic'
@@ -212,7 +212,7 @@ vColor.rgb=color.rgb*mix(vec3(1.),instanceColor.rgb,step(.999,min(color.r,min(co
     add(a:FleetCar,eye:{x:number;y:number;z:number},night:number){
       const type=makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
       const shape=type==='car'?(h>>>9)%3:type==='van'?3:type==='lorry'?4:type==='artic'?5:6
-      ink.set(type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
+      ink.set(a.plough?0xf08a24:type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
       models[shape][a.d<150*150?0:1].add(a.x,a.y,a.z,a.yaw,pitch,1,1,ink)
       count++
       // Only the end turned to the viewer has lamps worth drawing.
