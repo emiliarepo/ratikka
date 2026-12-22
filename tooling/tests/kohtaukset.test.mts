@@ -67,6 +67,11 @@ for(const s of scenes)test(`${s.id} starts, ends and cleans up at 15 and 60 Hz`,
       for(const q of people.slice(k+1))assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>.33,`${s.id} people ${k} and ${q.id%100} overlap at ${t}`)
     }
   }
+  // Nobody walks on the spot.
+  for(const [i,{t,people}] of fast.shots.entries())for(const p of people){
+    const then=fast.shots.slice(Math.max(0,i-10),i).map(s=>s.people.find(q=>q.id===p.id))
+    if(then.length===10&&then.every(q=>q&&q.speed>.4))assert.ok(then.some(q=>Math.hypot(q!.x-p.x,q!.z-p.z)>.25),`${s.id} person ${p.id%100} walks on the spot at ${t}`)
+  }
   assert.ok(slow.most.draws<=9&&slow.most.triangles<9000,JSON.stringify(slow.most))
   // Paused, nothing moves.
   const {show}=slow,end=moment(s,1000+s.length+6),still=show.update(end,eyeOf(s))

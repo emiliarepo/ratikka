@@ -11,7 +11,7 @@ export const vali:Scene={
   gate:{fromHour:6,toHour:22},
   build(){
     const line=STAND.map(x=>new Mover(x,0,0)),late=new Mover(-1.2,5,0)
-    let joined=false,shifted=-9,present=false
+    let joined=false,beside=false,shifted=-9,present=false
     return ({t,dt,player,cast,say})=>{
       const queue=joined?[...line,late]:line
       const inside=!!player&&Math.abs(player.z)<1.5&&Math.abs(player.x)<4.6
@@ -26,7 +26,9 @@ export const vali:Scene={
       }
       if(!joined){
         // The sixth looks at the line from behind, then picks an end and stands too close.
-        if(t>7&&late.to(5.1,1.1,1.2,dt)&&t>12&&late.to(5.1,0,1.2,dt,0)){joined=true;shifted=t}
+        if(t>7&&!beside)beside=late.to(5.1,1.1,1.2,dt)&&dt>0
+        else if(t>12&&beside){if(late.to(5.1,0,1.2,dt,0)){joined=true;shifted=t}}
+        else late.stop(dt)
       }
       if(t>13.5)say('Onko tämä jono? · Is this a queue?')
       const asked=beat(t,13.5,17.5,.4),shake=beat(t,15.6,17.6,.25)*.42*Math.sin(t*9)
