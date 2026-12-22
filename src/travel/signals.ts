@@ -47,8 +47,10 @@ type Call={move:Movement,gap:number,eta:number,committed:boolean,boarding:boolea
 const NOSE=17
 /** How far before the head a tram asks for the signal, in metres. */
 const REACH=140
+// A tram waits a metre short of the point where it counts as past the signal.
+const SHORT=1
 /** Metres to a stop with the gentle braking of a timetable tram, 1 m/s². */
-const braking=(v:number)=>v*v/2+v*.5
+const braking=(v:number)=>v*v/2+v*.5+SHORT
 export function request(moves:readonly Movement[],game:Snapshot):Call|undefined{
   let best:Call|undefined
   function detect(key:string,car:Car){
@@ -140,6 +142,6 @@ export class Priority {
   /** Free metres ahead of a tram, as far as the signals are concerned. */
   room(car:Car&{key:string},dir=1){
     const phase=this.phase(car),gap=this.ahead(car)
-    return dir<0||!phase||gap===undefined||gap>REACH||phase.open&&phase.closing===undefined?Infinity:gap
+    return dir<0||!phase||gap===undefined||gap>REACH||phase.open&&phase.closing===undefined?Infinity:Math.max(0,gap-SHORT)
   }
 }

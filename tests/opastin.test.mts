@@ -100,12 +100,50 @@ for(const hz of [15,60])test('a tram brakes gently for a signal at stop and goes
   assert.ok(stood>5&&stood<25,'stood '+stood)
   assert.ok(hardest<2.5,'braked at '+hardest)
 })
+for(const hz of [15,60])test('an hour of trams on every arm never blocks the junction at '+hz+' Hz',()=>{
+  const line=(x0:number,z0:number,x1:number,z1:number)=>Array.from({length:41},(_,i):[number,number]=>[x0+(x1-x0)*i/40,z0+(z1-z0)*i/40])
+  // Both directions of one line, and a branch to the south that shares its western tracks.
+  const arms=[{...movement,axis:line(0,0,40,0)},{...movement,key:'12-1',head:'east',axis:line(40,-3.4,0,-3.4)},
+    {...movement,key:'11-1',axis:line(0,0,25,25)},{...movement,key:'11-0',head:null,axis:line(29,25,0,-3.4)}]
+  const p=new Priority(arms),pairs=[['12-0','11-1'],['12-0','11-0'],['12-1','11-0']]
+  const meets=(a:string,b:string)=>pairs.some(k=>a!==b&&k.includes(a)&&k.includes(b))
+  interface Run {uid:string;key:string;s:number;speed:number;doors:number;dwell:number;held:number}
+  let runs:Run[]=[],seed=7,through=0,worst=0
+  const chance=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32
+  const inside=(r:Run)=>r.s+17>=300&&r.s-17<=340
+  for(let i=0;i<3600*hz;i++){
+    const t=i/hz
+    if(i%(45*hz)===0)for(const {key} of arms)if(!runs.some(r=>r.key===key&&r.s<60))
+      runs.push({uid:key+i,key,s:-60*chance(),speed:12,doors:0,dwell:20,held:0})
+    const cars=t%70<9?[crossing]:[]
+    p.update(t,{...walk,traffic:runs},cars)
+    for(const r of runs){
+      const was={...r},ahead=Math.min(...runs.filter(q=>q.key===r.key&&q.s>r.s).map(q=>q.s-r.s-38))
+      // At the platform before the points, and the general rule that tracks in use are not entered.
+      const stop=r.key==='12-0'&&r.dwell>0?276-r.s:Infinity
+      const busy=!inside(r)&&runs.some(q=>inside(q)&&meets(q.key,r.key))?Math.max(0,282-r.s):Infinity
+      const room=Math.max(0,Math.min(ahead,stop,busy,p.room(r)))
+      const next=room<1e-3?0:Math.min(12,r.speed+1.2/hz,Math.sqrt(2*Math.max(0,room-r.speed/hz)))
+      r.s+=Math.min(room,(r.speed+next)/2/hz);r.speed=next
+      r.doors=stop<.5&&next<.1?1:0
+      if(r.doors)r.dwell-=1/hz
+      r.held=next<.1&&!r.doors?r.held+1/hz:0
+      worst=Math.max(worst,r.held)
+      assert.ok(!p.passed(was,r),r.uid+' passed a signal at stop')
+    }
+    for(const a of runs)for(const b of runs)assert.ok(!(inside(a)&&inside(b)&&meets(a.key,b.key)),a.uid+' met '+b.uid+' at '+t)
+    through+=runs.filter(r=>r.s>400).length
+    runs=runs.filter(r=>r.s<=400)
+  }
+  assert.ok(through>300,through+' trams went through')
+  assert.ok(worst<60,'a tram stood for '+worst+' s')
+})
 test('a driver who does not stop has passed the signal',()=>{
   const p=new Priority(moves),at=(s:number)=>({key:'12-0',s,speed:3})
   p.update(0,{...walk,traffic:[{...npc,s:250}]},[crossing])
   assert.ok(p.passed(at(282.9),at(283.1)))
   assert.ok(!p.passed(at(281),at(282))&&!p.passed(at(284),at(285)))
-  assert.equal(p.room(at(273)),10)
+  assert.equal(p.room(at(273)),9)
   assert.equal(p.room(at(284)),Infinity)
   assert.equal(p.room({key:'11-0',s:273}),Infinity)
   p.update(.1,{...walk,traffic:[]},[]);p.update(1.2,walk,[]);p.update(2.3,walk,[])
