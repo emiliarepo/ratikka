@@ -623,7 +623,7 @@ Credit Helsingin kaupunki, Kaupunkimittauspalvelut, [Helsinki 3D textured LoD2 b
 
 ### Rebuild locally
 
-Use the compiled city and the Python and Three.js dependencies in [textured.md](#textured-buildings). Only the dependency installation steps are needed there. Also install Shapely and SciPy in the project environment. Tested with Node 20, DracoPy 2.2.0, Three.js 0.180.0, NumPy 2.5.5, pyproj 3.8.0, Pillow 13.0.0, requests 2.34.2, Shapely 2.2.0 and SciPy 1.18.1.
+Use the compiled city and the Python and Three.js dependencies in [textured buildings](#textured-buildings). Only the dependency installation steps are needed there. Also install Shapely and SciPy in the project environment. Tested with Node 20, DracoPy 2.2.0, Three.js 0.180.0, NumPy 2.5.5, pyproj 3.8.0, Pillow 13.0.0, requests 2.34.2, Shapely 2.2.0 and SciPy 1.18.1.
 
 ```sh
 .venv/bin/python -B sources/colours/test_colours.py
