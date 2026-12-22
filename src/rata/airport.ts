@@ -1,9 +1,10 @@
 import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
-import {Batch,paint,xyz,type Point,type LinePose} from '../view/mesh.js'
+import {paint,xyz,type Batch,type Point,type LinePose} from '../view/mesh.js'
 import {islandSigns} from './rail-signs.js'
 import {airportAccess} from './airport-access.js'
 import {platformBoard} from './platform-boards.js'
+import {glowing,StationBatch} from './station-batch.js'
 
 export type AirportTunnel={tubes:Point[][],airport:Point[],aviapolis:Point[]}
 
@@ -43,7 +44,7 @@ function tube(poses:LinePose[],start:number,end:number,m:Batch){
       m.stripe(a,b,side*2.7,r,.11,0x5c5b5c)
       m.beam(xyz(a,side*3.85,.85),xyz(b,side*3.85,.85),.08,.08,0x929190)
     }
-    if(i%3===0)m.axis(a,3.8,1.85,0,.13,.14,1.3,0xfff6cf)
+    if(i%3===0)m.axis(a,3.8,1.85,0,.13,.14,1.3,glowing)
   }
 }
 
@@ -87,8 +88,8 @@ function information(m:Batch,root:Group,p:LinePose,side:number,airport:boolean){
   }
 }
 
-function hall(points:Point[],airport:boolean,root:Group,material:ReturnType<typeof paint>,bores:Point[][]){
-  const m=new Batch()
+function hall(points:Point[],airport:boolean,root:Group,structures:Batch[],material:ReturnType<typeof paint>,bores:Point[][]){
+  const m=new StationBatch()
   const poses=frames(points)
   const sign=airport?islandSigns('Lentoasema','Flygplatsen',root,m):islandSigns('Aviapolis','Aviapolis',root,m)
   const width=13.5,rise=airport?10.3:13.9
@@ -111,7 +112,7 @@ function hall(points:Point[],airport:boolean,root:Group,material:ReturnType<type
       m.stripe(a,b,edge,edge-side*1.35,.18,0xa7a6a4)
       m.beam(xyz(a,edge-side*.42,1.42),xyz(b,edge-side*.42,1.42),.2,.35,0xc0c0bc)
       m.beam(xyz(a,side*3.7,5.3),xyz(b,side*3.7,5.3),.2,.22,0x414044)
-      m.beam(xyz(a,side*3.7,5.17,.23),xyz(b,side*3.7,5.17,-.23),.24,.09,0xffffee)
+      m.beam(xyz(a,side*3.7,5.17,.23),xyz(b,side*3.7,5.17,-.23),.24,.09,glowing)
       m.beam(xyz(a,side*3.7,5.38),xyz(a,side*3.7,rise+.9),.055,.055,0x616163)
     }
     const clear=airport?i>=14&&i<=25:i>=16&&i<=31
@@ -140,6 +141,9 @@ function hall(points:Point[],airport:boolean,root:Group,material:ReturnType<type
   }
   const blocked=information(m,root,poses[20],airport?1:-1,airport)
   m.add(root,material,airport?'Lentoasema':'Aviapolis')
+  m.clear()
+  // Its light fittings are drawn with the rest of the station.
+  structures.push(m)
   return blocked
 }
 
@@ -157,7 +161,7 @@ export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[],t
     shader.fragmentShader='varying vec3 stationPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
       '{vec3 worldPos=stationPosition;'+access.openings+'}')
   }
-  const blocked=terminal?hall(data.airport,true,root,lining,data.tubes.slice(2)):
-    hall(data.aviapolis,false,root,lining,data.tubes.slice(0,4))
+  const blocked=terminal?hall(data.airport,true,root,structures,lining,data.tubes.slice(2)):
+    hall(data.aviapolis,false,root,structures,lining,data.tubes.slice(0,4))
   return {...access,blocked,dispose(){lining.dispose();access.dispose()}}
 }

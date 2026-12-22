@@ -1,15 +1,16 @@
 import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
-import {xyz,type Batch,type Point} from '../view/mesh.js'
+import {xyz,type Batch,type Ink,type Point} from '../view/mesh.js'
 import {accessDeck} from './access.js'
 import {platformBoard} from './platform-boards.js'
+import {glowing} from './station-batch.js'
 import {shelter} from './canopy.js'
 import type {StationLift} from './station-lifts.js'
 
 const c=Math.cos(.233),s=Math.sin(.233)
 const frame={x:-700,y:0,z:-3133,tx:-s,tz:-c}
 const point=(u:number,v:number,h:number)=>xyz(frame,u,h,-v)
-const top=31.94,stone=0xbcbab1,steel=0x354854,opal=0xfff3d9
+const top=31.94,stone=0xbcbab1,steel=0x354854,opal=glowing
 const banks=[
   {id:'w688162493',tracks:'11',step:-29.18,car:-25.55,north:-25},
   {id:'w483390443',tracks:'9–10',step:-14,car:-10.52,north:-11},
@@ -29,7 +30,7 @@ export function pasilaOpening(ids:string[]){
 
 export function pasila(root:Group,m:Batch,level:(x:number,z:number,y:number)=>number){
   const lifts:StationLift[]=[],barriers=[],walks:ReturnType<typeof accessDeck>[]=[]
-  const box=(x:number,v:number,h:number,w:number,d:number,t:number,colour:number)=>
+  const box=(x:number,v:number,h:number,w:number,d:number,t:number,colour:Ink)=>
     m.axis(frame,x,h,-v,w,t,d,colour)
   function sign(u:number,v:number,h:number,n:string,fi:string,sv:string,roof:number){
     platformBoard(root,m,frame,u,h,-v,n,fi,sv)

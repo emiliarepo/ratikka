@@ -5,9 +5,10 @@ import {platformBoard} from './platform-boards.js'
 import {end,entrances,run,type Run} from './airport-plan.js'
 import {airportLifts} from './airport-lifts.js'
 import {pavilion,enclose,type Walk} from './airport-halls.js'
+import {glowing,StationBatch} from './station-batch.js'
 
 type Walker={x:number,y:number,z:number}
-const steel=0x9babb0,light=0xfffce9,ink=0x263344
+const steel=0x9babb0,light=glowing,ink=0x263344
 const near=(x:number,z:number)=>x>470&&x<770&&z< -14750&&z> -15200||x>1180&&x<1330&&z< -15950&&z> -16450
 const across=(p:Run,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz
 const along=(p:Run,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
@@ -61,7 +62,7 @@ export function airportAccess(root:Group,structures:Batch[],terminal:boolean){
   const animate:{p:Run,move:(time:number)=>void}[]=[]
   for(const {platform,station,name,sv,hall,flights,street} of entrances){
     if((station==='Lentoasema')!==terminal)continue
-    const m=new Batch(),avi=station==='Aviapolis',accent=avi?0xb04532:0x287a8a
+    const m=new StationBatch(),avi=station==='Aviapolis',accent=avi?0xb04532:0x287a8a
     const start=walks.length
     structures.push(m)
     if(name!=='Lentoasema'){
