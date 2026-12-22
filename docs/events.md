@@ -20,6 +20,14 @@ Three more are on the northern corridor. A gardener carries a crate of seasonal 
 
 On lines 2 and 3, look for the suitcase procession at Olympia, a swaying fringed lamp at Karhupuisto and matching poster tubes at Messukeskus.
 
+## Ticket inspectors
+
+Press **L** at a stop or on board to buy a ticket. It is free and lasts 80 minutes on the game clock. You can also ride without one.
+
+After your first ride, two inspectors in yellow vests sometimes come aboard a tram, Metro or commuter train. They work along the car and check other passengers on the way. Show your ticket, get off at the next stop or stroll past while they are busy. Running gives you away. With no ticket you get 15 seconds, and searching your pockets buys nine more.
+
+Caught passengers leave by air. They land in a hedge, a snowbank, leaves, grass or the sea near the stop, with the fine on their forehead. Under a roof or below ground, the inspectors get out their brooms and curl the passenger along the platform. Turn the inspectors off in **Settings → City**. **Reduced motion** cuts straight to the landing.
+
 ## Kamppi at Simonkatu
 
 At [platform H0232](#simonkatu-timing), you can see one of three performances or a quiet platform. On line 9 towards Ilmala, compare 09:00, noon, 15:00 and 17:00 from the same side of the car.
@@ -341,3 +349,16 @@ The line from Tapiola to Itäkeskus has 44 locations for 48 encounters. The olde
 The places in `src/metro/crowd/places.ts` share the service clock, season and weather with the street scenes. An encounter can be absent. Crossing the half-hour or changing the weather while you watch keeps the current performance or quiet visit. Walk away and return to see the next choice. Arrivals affect both the hall and the corresponding side of the platform.
 
 See [Metro crowds](metro.md) for placement, sound and checks.
+
+## Working on ticket inspectors
+
+[`src/tarkastus`](../src/tarkastus/index.ts) holds the whole feature. `ticket.ts` decides when inspectors board, `patrol.ts` moves them in the vehicle's own frame and `show.ts` draws them and the exit. `vehicle.ts` is the only file that knows a tram from a Metro train. To support another vehicle, add an adapter there.
+
+`landing.ts` picks the landing. It checks the arc against buildings, bridges and roofs, then walks back to the platform with the ordinary walking rules before it accepts a place. Run both checks after changing it or the walking surfaces:
+
+```sh
+node qa/landings.mjs web/city 1500 7                  # random stops, all seasons, no browser
+.venv/bin/python -m qa.inspectors STAGE --stops 60    # every Metro platform and random stops in the client
+```
+
+To see an inspection in a local session, set `player.tickets.summoned = true` before starting a ride.

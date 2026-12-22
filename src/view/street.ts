@@ -8,7 +8,7 @@ type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'walker'|'view'|'walking'|'pace'> &
-  {showAvatar?:boolean}
+  {showAvatar?:boolean;fined?:boolean}
 interface StreetTime {night:number;season?:string}
 import {createItavayla} from '../itavayla/index.js'
 import {kaarlenkatu} from '../linjat3/index.js'
@@ -287,7 +287,7 @@ export class Neighbours{
       const p=game.walker
       const pose=this.avatar.sample(p,elapsed)
       if(game.view==='follow'&&game.showAvatar!==false)
-        this.people.push({id:98231,x:p.x,y:p.y,z:p.z,...pose,pose:'walk',speed:game.pace,d:0})
+        this.people.push({id:98231,x:p.x,y:p.y,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0})
     }
     this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
