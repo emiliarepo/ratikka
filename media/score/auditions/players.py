@@ -422,14 +422,14 @@ def swirl(rng, length, v):
     return pad(y*v*.055)
 
 
-def brush(rng, v):
+def brush(rng, v, body=.12):
     """A brush tap: many wires landing over a few milliseconds, then the drum's own note."""
     t = seconds(.3)
     y = np.zeros((len(t), 2))
     for _ in range(18):
         i = round(abs(rng.normal(0, .0045))*RATE)
         y[i:] += stereo(noise(rng, len(t)-i, [900, 9000])*np.exp(-t[:len(t)-i]/rng.uniform(.004, .03)), rng.uniform(-.5, .5))*.05
-    y += stereo(.12*np.sin(TAU*192*t)*np.exp(-t/.05))
+    y += stereo(body*np.sin(TAU*192*t)*np.exp(-t/.05))
     return pad(y*v**1.3*.7)
 
 
