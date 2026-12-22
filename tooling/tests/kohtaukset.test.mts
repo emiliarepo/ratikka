@@ -136,3 +136,17 @@ test('the snowman never moves while it is watched',()=>{
   const lines=spots(t=>facing(s,t%5>2))
   assert.ok(lines.some(l=>l.startsWith('Yksi glögi'))&&lines.some(l=>l.startsWith('Kiitos käynnistä')),lines.join())
 })
+test('Light queues shorter, and the last bucket still goes to the one who asked',()=>{
+  const s=find('ampari')
+  for(const [crowd,size] of [[0,12],[1,20],[2,30]] as const){
+    const {shots,lines,show}=play(s,15,s.length,undefined,undefined,crowd)
+    assert.equal(shots[0].people.length,size+2)
+    assert.equal(shots.at(-1)!.people.length,size+2)
+    // Three served, one asker, and everybody else empty-handed in the queue.
+    const holding=shots.at(-1)!.people.filter(p=>p.hands?.right)
+    assert.equal(holding.length,4)
+    assert.ok(holding.some(p=>p.id%100===99))
+    assert.ok(lines.at(-1)!.startsWith('Ei.'))
+    show.dispose()
+  }
+})
