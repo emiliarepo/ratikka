@@ -2,21 +2,35 @@ import type {Scene} from 'three'
 import type {Display} from '../gpu/display.js'
 
 /** Build the shaders of what the first picture shows, behind the loading cover.
- * Three does this in small steps and lets the page breathe between them. */
-export function createWarmup(display:Display,scene:Scene,coarse:()=>boolean){
+ * Three does this in small steps and lets the page breathe between them.
+ * `again` has the reflections drawn anew. */
+export function createWarmup(display:Display,scene:Scene,again:()=>void,coarse:()=>boolean){
   let done=false
-  return async function warm(menu:boolean,frame:()=>void){
-    if(document.hidden||menu||done&&!coarse())return
-    // Run a whole frame, but only collect what it would draw. The list has to be
-    // taken at that moment: right after it, rooms that are far away show again
-    // and three would put all of them on the graphics card.
-    const {render}=display,ready:Promise<void>[]=[]
+  /** Run a whole frame, but only collect what one of its views of the city would
+   * draw. The list has to be taken at that moment: right after it, rooms that are
+   * far away show again and Three would put all of them on the graphics card. */
+  function collect(view:number,frame:()=>void){
+    const {render}=display
+    let seen=0,ready:Promise<void>|undefined
+    again()
     display.render=(root,eye)=>{
-      if(root===scene)ready.push(display.compileAsync(root,eye))
-      else render.call(display,root,eye)
+      if(root===scene){if(seen++===view)ready=display.compileAsync(root,eye)}
+      // This picture shows the same materials.
+      else if(root.name!=='Rainlight')render.call(display,root,eye)
     }
     try{frame()}finally{display.render=render}
-    await Promise.all(ready)
+    return ready
+  }
+  return async function warm(menu:boolean,frame:()=>void){
+    if(document.hidden||menu||done&&!coarse())return
+    const target=display.getRenderTarget()
+    // Mirrors look other ways than the eye does. Three can prepare one view at a time.
+    try{for(let view=0,ready=collect(0,frame);ready&&!document.hidden;ready=collect(++view,frame))await ready}
+    finally{
+      // Three leaves the target of the last shader in place when it is done.
+      display.setRenderTarget(target)
+      again()
+    }
     done=true
   }
 }

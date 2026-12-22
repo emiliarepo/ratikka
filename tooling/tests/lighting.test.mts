@@ -155,11 +155,7 @@ test('clear High daylight separates sun and shade without bleaching open foliage
 })
 
 test('daylight contact shadows and sea tint reset on a weather or quality switch',()=>{
-  const state=()=>{
-    const tint:unknown=sky.water.material.uniforms.clearSea.value
-    assert.ok(typeof tint==='number')
-    return [sun.shadow.bias,sun.shadow.normalBias,sun.shadow.radius,tint]
-  }
+  const state=()=>[sun.shadow.bias,sun.shadow.normalBias,sun.shadow.radius,sky.clearSea.value]
   sample(day)
   const base=state()
   sample(day,post)
@@ -180,7 +176,7 @@ test('the mirror covers rolled windows, preserves skipped frames and stays opaqu
   eye.updateMatrixWorld()
   const original=eye.projectionMatrix.clone()
   sky.reflect(eye,true,true)
-  const saved=u.mirrorClip.value.clone()
+  const saved=sky.mirrorClip.value.clone()
   for(const x of [-1,1]){
     const ray=new Vector3(x,-.75,.5).unproject(eye).sub(eye.position)
     const point=eye.position.clone().addScaledVector(ray,(.2-eye.position.y)/ray.y)
@@ -191,7 +187,7 @@ test('the mirror covers rolled windows, preserves skipped frames and stays opaqu
   assert.deepEqual(eye.projectionMatrix,original)
   eye.position.x+=1
   sky.reflect(eye,true,false)
-  assert.deepEqual(u.mirrorClip.value,saved)
+  assert.deepEqual(sky.mirrorClip.value,saved)
   assert.equal(u.showMirror.value,1)
   eye.position.y=.2
   sky.reflect(eye,true,true)

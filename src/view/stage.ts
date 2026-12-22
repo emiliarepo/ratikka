@@ -41,13 +41,15 @@ import {createMarine} from '../marine/index.js'
 import {createWinter} from '../talvi/index.js'
 import {createHetki} from '../hetki/index.js'
 import {createScenes} from '../kohtaukset/index.js'
-import {createDirect} from '../gpu/direct.js'
+import {createOptics} from '../optics/index.js'
 import {createDisplay,type Display} from '../gpu/display.js'
 import {unported} from '../gpu/unported.js'
 import type {Lamp} from '../optics/lamps.js'
 import type {Cabin} from '../optics/cinema.js'
 import {WorkCars} from '../core/workcars.js'
 import {createYard} from '../tyovaunut/index.js'
+import {createRainlight} from '../rainlight/index.js'
+import {createSurroundings} from '../surroundings/index.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {asset,file} from '../core/files.js'
@@ -512,8 +514,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const track=createTrack(rails,paths,table,{mobile:pointer.matches})
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
-  const optics=createDirect(display,scene,camera)
+  const optics=createOptics(display,scene,camera,sky,city)
   const lighting=createLighting(city.ground,settings,optics.supported)
+  const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
+  const surroundings=createSurroundings(display,scene,sky.u)
   // Keep the bridge live. The first surface journey needs the regional
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
@@ -573,6 +577,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.group,yard.group,life.group,signals.group,marine.group,
     bridges,...landmarks.children.filter(o=>o!==city.tapiolaRoom?.group)]
   const mirrorHide=[city.layers.objects,city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer]
+  const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees]
   const forward=new T.Vector3()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
@@ -649,7 +654,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     return game.pose
   }
-  const warm=createWarmup(display,scene,()=>pointer.matches)
+  const warm=createWarmup(display,scene,()=>{
+    rainlight.again()
+    surroundings.again()
+    lastMirror=false
+  },()=>pointer.matches)
   // A walk started from the Metro must prepare the same surface fleet
   // as a walk started from the title, even without a prior tram trip.
   const prepareSurfaceFleet=()=>Object.values(routes).some(r=>shortPlatforms(r.line))?loadValmet():Promise.resolve()
@@ -851,8 +860,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       return
     }
     const reflective=settings.reflections&&!relief.out.has('reflections')
-    // Only the sea reads the mirror. Set this again when its material is ported.
-    const mirror=false&&reflective&&wet
+    // Under the ground no water is in view. The first frame outside draws a new mirror.
+    const mirror=reflective&&wet&&city.cover(p)<2
     city.update(camera,forward,ctx,heavyAdvance)
     sourceHertsi?.updateResident(city.ground.tiles)
     const tileBuilt=city.busy
@@ -888,6 +897,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     marine.update(ctx,camera.position)
     weatherFX(ctx,game)
+    rainlight.update(ctx,settings.ultra?3:settings.quality,reflective,heavyAdvance||tileBuilt)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
     const mirrorStride=settings.ultra?mirrorMoved?1:6:mirrorMoved?(coarse?(settings.quality===2?7:9):(settings.quality===2?6:7)):(coarse?20:18)
@@ -949,6 +959,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,front:game.view==='cab'||game.view==='front'}:null
+    stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram)
     drawSealed(sealed?outdoors():[],()=>
       stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram))
     tick++
@@ -985,7 +996,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     scenes,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
-    lens,sound,frame,frameSharedWalk,frameSharedMetroRide,resize,prepare,prepareEmergence,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+    lens,sound,surroundings,rainlight,frame,frameSharedWalk,frameSharedMetroRide,resize,prepare,prepareEmergence,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 
 export type Stage=Awaited<ReturnType<typeof makeStage>>

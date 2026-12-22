@@ -1,9 +1,10 @@
 import {Vector3,type RenderTarget,type Scene,type PerspectiveCamera} from 'three'
 import type {Display} from '../gpu/display.js'
+import {copyEye} from '../gpu/passes.js'
 
 const direction=new Vector3()
 export function reflectFloor(camera:PerspectiveCamera,eye:PerspectiveCamera,floor:number){
-  eye.copy(camera,false)
+  copyEye(eye,camera)
   eye.position.y=2*floor-camera.position.y
   camera.getWorldDirection(direction)
   direction.y*=-1
