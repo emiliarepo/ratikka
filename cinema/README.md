@@ -35,7 +35,7 @@ ffmpeg -i build/RATIKKA-trailer.mp4 -vf scale=1280:720:flags=lanczos \
   -tag:v avc1 -c:a copy -movflags +faststart build/RATIKKA-trailer-720p.mp4
 ```
 
-The later fast trailer has its own [score and effects table](virroitin/README.md).
+The later fast trailer has its own [shots and commands](trailer/README.md) and [score](virroitin/README.md).
 
 ## Picture and sound
 

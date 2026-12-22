@@ -174,13 +174,12 @@ side. These probes include rail crossings and platform steps.
 
 ### Repeat the visual checks
 
-With `web/city` pointing to the prepared bake, run
-`.venv/bin/python qa/line9_review.py`. Line 12 controls run first in
-both directions. The 14 Line 9 starts cover the harbour, Kamppi,
-Pasila, Ilmala and former queue sites at 15 and 60 Hz. All advanced
-under power with no tile or WebGL errors. Inspect the first and last
-frames and the platform views in `.local/captures/line9/`, especially
-`walk-9-1-H0622.png` and `walk-9-0-H0238.png`.
+The script for this check, `line9_review.py`, is deleted. The last
+commit that has it is `cc2f710c`. Line 12 controls ran first in both
+directions. The 14 Line 9 starts covered the harbour, Kamppi, Pasila,
+Ilmala and former queue sites at 15 and 60 Hz. All advanced
+under power with no tile or WebGL errors. The platform views to look at
+first were `walk-9-1-H0622.png` and `walk-9-0-H0238.png`.
 
 The supplemental captures used 800 × 500, summer cloud at 13:00.
 Repeat the platform views with the low preset at 15 Hz. For each of
@@ -257,8 +256,9 @@ nice -n 12 node qa/service_acceptance.mjs web/city 9 \
   --at 9-1=7451.5 --at 9-1=8915.5 --at 9-1=9885.5
 nice -n 12 node qa/service_acceptance.mjs web/city 9 --at 9-0=2663.5 --at 9-1=3144
 nice -n 12 node --test --test-concurrency=1 tests/civic.test.mjs tests/approaches.test.mjs
-nice -n 12 .venv/bin/python qa/line9_review.py
 ```
+
+The [visual check](#repeat-the-visual-checks) ran after these.
 
 ### Coverage on 1.4.0
 
@@ -346,7 +346,6 @@ for hz in 15 60; do
   nice -n 12 node qa/flow_sweep.mjs --case=9-0,5,11:13,0,7,board --hz="$hz"
   nice -n 12 node qa/flow_sweep.mjs --case=9-1,0,11:14,0,26,board --hz="$hz"
 done
-nice -n 12 .venv/bin/python qa/line9_review.py --queues
 ```
 
 All four traffic traces raised the 30-second road alarm. In each case
@@ -371,9 +370,10 @@ Distances below follow the packed path from its extended origin.
   73852092 waited for one another. The ride never reached the old
   H0825 location. A clear short approach there cannot clear this trip.
 
-The reduced `--queues` diagnostic reports the first available movement
-over 0.1 m or the state after 450 road ticks. It keeps the tram still
-and requests forward movement each tick. The three original snapshots
+A reduced check, `tooling/qa/line9_queues.mts`, reported the first
+available movement over 0.1 m or the state after 450 road ticks. It kept
+the tram still and requested forward movement each tick. The script is
+deleted. The last commit that has it is `cc2f710c`. The three original snapshots
 all retained zero room. Moving the last car ±10 cm along its turn at
 H0277 or ±3 cm along its lane at H0822 gave the same result. At H0658
 moving the car forward 10 cm retained the block. Moving it back 10 cm

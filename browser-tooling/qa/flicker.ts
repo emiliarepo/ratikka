@@ -93,7 +93,20 @@ async () => {
       const kind=shot.follow==='car'?'cars':'people'
       const {id}=near(life[kind].filter(a=>a.speed>(kind==='cars'?3:.5)),from)??{}
       if(id===undefined)return
-      return ()=>life[kind].find(a=>a.id===id)
+      // Cars and people may be updated less often than they are drawn. Between
+      // updates the camera goes on at an even speed, as the body should.
+      let last:FlickerPose&{clock:number}|undefined,v={x:0,y:0,z:0,yaw:0}
+      return ()=>{
+        const a=life[kind].find(a=>a.id===id),{clock}=game
+        if(!a)return
+        if(!last||a.x!==last.x||a.z!==last.z){
+          const dt=last?clock-last.clock:0
+          if(last&&dt>0)v={x:(a.x-last.x)/dt,y:(a.y-last.y)/dt,z:(a.z-last.z)/dt,yaw:Math.atan2(Math.sin(a.yaw-last.yaw),Math.cos(a.yaw-last.yaw))/dt}
+          last={x:a.x,y:a.y,z:a.z,yaw:a.yaw,clock}
+        }
+        const dt=clock-last.clock
+        return {x:last.x+v.x*dt,y:last.y+v.y*dt,z:last.z+v.z*dt,yaw:last.yaw+v.yaw*dt}
+      }
     }
   }
   function grab(){
@@ -190,11 +203,8 @@ async () => {
     /** `area` keeps to the middle of the picture, where the followed body is. */
     film(count:number,hz:number,area:[w:number,h:number],threshold:number){
       const frames:Uint8Array[]=[],strays=new Set<string>(),began=game.train.s
-      // Light moves cars and people in every second frame.
-      const paced=app.settings.quality===0&&(shot?.follow==='car'||shot?.follow==='person')
       for(let i=0;i<count;i++){
-        if(paced)step(.5/hz)
-        step((paced?.5:1)/hz)
+        step(1/hz)
         if(i)stray(strays);else stray(new Set())
         frames.push(grab())
       }

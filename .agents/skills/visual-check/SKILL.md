@@ -30,7 +30,8 @@ done
 ```
 
 3. Repeat with `--phone` in separate folders. This is a portrait touch page on the Light setting. It is not a real phone and says nothing about phone speed.
-4. For Metro entrances use `.venv/bin/python -m qa.metro_outer_views "$STAGE" Finnoo --out DIR`.
+4. For outdoor scenes and lawn events use `.venv/bin/python -m qa.scene_gallery "$STAGE" --sheet TITLE NAME...`. It makes a contact sheet for each `--sheet`, and resumes. Add `--plan` to check the cameras without a browser.
+5. For Metro entrances use `.venv/bin/python -m qa.metro_outer_views "$STAGE" Finnoo --out DIR`.
 
 ## Choose views that can prove you wrong
 
