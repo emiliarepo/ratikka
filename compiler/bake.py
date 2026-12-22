@@ -128,6 +128,11 @@ def filter_paved_plants(plants, surface, i, k, factor):
     return kept
 
 
+def fence(i,k):
+    """One wall round a whole tile past the edge of the map, so that nobody walks there."""
+    return ['edge',[[[(i+a)*T,(k+b)*T] for a,b in ((0,0),(1,0),(1,1),(0,1))]]]
+
+
 def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     x,z=i*T-X0,k*T-Z0
     area=np.s_[z:z+T+1,x:x+T+1]
@@ -141,7 +146,7 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     plants.extend(getattr(space.city,"verkko_plants",{}).get((i,k),()))
     surface=space.textures(i,k,factor)
     plants=filter_paved_plants(plants,surface,i,k,factor)
-    obstacles=np.packbits(space.blocks[area] | (not inside(i,k)),axis=None,bitorder='little')
+    obstacles=np.packbits(space.blocks[area],axis=None,bitorder='little')
     raw=dict(version=VERSION,i=i,k=k,factor=factor,h=centimetres(terrain),ground=encode(surface),
              blocked=encode(obstacles),walls=blocks.walls[i,k],buildings=built,plants=plants,props=space.props[i,k],
              paths=space.walks[i,k],roads=space.cars[i,k],rails=rails[i,k])
@@ -167,6 +172,8 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     if trees:
         crowns[cell] = trees
     steps.attach(raw)
+    if not inside(i,k):
+        raw['walls']=[fence(i,k)]
     pack(OUT/'tiles'/f'{cell}.rc',raw)
     return dict(key=cell,buildings=len(built),plants=len(plants),
                 bytes=(OUT/'tiles'/f'{cell}.rc').stat().st_size,factor=factor)
