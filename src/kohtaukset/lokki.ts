@@ -24,7 +24,7 @@ export const lokki:Scene={
     })
     const cone=part(1,({rod,ball})=>{
       rod(0xd69a4e,new V(0,-.15,0),new V(0,.02,0),.007,.044)
-      ball(0xfff4d2,0,.055,0,.056,.056,.056)
+      ball(0xffefb8,0,.055,0,.056,.056,.056)
     })
     const draw=bird(part,'seagull',1.2)
     const buyer=new Mover(0,COUNTER,0),thief=new Mover(.05,NEXT,0)
@@ -72,7 +72,7 @@ export const lokki:Scene={
       }else if(!took)peck=.3*Math.max(0,Math.sin(clock*1.3)-.6)
       const ground=floor(x,z)
       draw(base,x,ground+y,z,yaw,{fly:flying?1:0,peck,walk:!flying&&thief.speed>.1?clock:undefined,clock})
-      if(took)cone(transform(base,x,ground+y,z,0,yaw),undefined,0,.385,-.32,0,0,1.2)
+      if(took)cone(transform(base,x,ground+y,z,0,yaw),undefined,.012,.36,-.37,.12,0,.2)
       else if(t>3.9)cone(transform(base,buyer.x,floor(buyer.x,buyer.z),buyer.z,0,buyer.yaw),undefined,held[0],held[1]+.1,held[2]-.02)
     }
   }

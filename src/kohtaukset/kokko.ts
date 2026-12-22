@@ -15,9 +15,9 @@ export const kokko:Scene={
     })
     const hearth=part(1,({ball,rod})=>{
       for(let i=0;i<9;i++)ball(i%2?0x7e8385:0x95999a,.42*Math.cos(i*TAU/9),.06,.42*Math.sin(i*TAU/9),.12,.1,.11,0,i)
-      rod(0xc9ced2,new V(0,.0,0),new V(0,.05,0),.035,.035,12)
+      rod(0xc9ced2,new V(0,.0,0),new V(0,.05,0),.05,.05,12)
     })
-    const flame=part(1,({ball})=>ball(0xffc760,0,.02,0,.011,.024,.011),'lamp')
+    const flame=part(1,({ball})=>ball(0xffc760,0,.03,0,.017,.038,.017),'lamp')
     const puff=part(5,({ball})=>ball(0xe4e8ea,0,0,0,.05,.05,.05),'glass')
     const can=part(1,({rod,tube})=>{
       rod(0x3f7d58,new V(0,-.36,0),new V(0,-.12,0),.11,.1,12)
