@@ -3,6 +3,7 @@ import {Batch,paint,xyz,lerp3} from '../../../render/mesh.js'
 import {rail} from './rail.js'
 import {eastLine,type EastDirection} from './east.js'
 import {mix} from '../../../core/route.js'
+import type {StationParts} from '../../landmarks/station-parts.js'
 import {readMetro,type Section,type Pier,type Approach} from './data.js'
 
 const limestone=0xbcb8af, concrete=0xa7a49b, bevel=0x8c8a83, shade=0x686b67
@@ -239,12 +240,12 @@ function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<t
   }}
 }
 
-export function createMetrosilta(root:Object3D,data:unknown,daylight=false,directions?:readonly EastDirection[],kulosaariA=false){
+export function createMetrosilta(root:Object3D,data:unknown,daylight=false,directions?:readonly EastDirection[],parts:StationParts=new Set()){
   if(data===undefined||data===null)return
   const approaches=readMetro(data)
   const mat=paint()
   mat.shadowSide=BackSide
-  const east=daylight&&directions?eastLine(approaches[1].rows.at(-1)!,directions,kulosaariA):undefined
+  const east=daylight&&directions?eastLine(approaches[1].rows.at(-1)!,directions,parts.has('kulosaari-a')):undefined
   const original=approaches.map(model=>build(root,model,mat,daylight,!!east))
   const spans=original.map(s=>s.update)
   const eastern=east?.build(root,mat)

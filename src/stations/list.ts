@@ -12,7 +12,13 @@ export interface StationEntry {
 export const stationList:readonly StationEntry[]=[
   {id:'1000103',load:()=>import('./metro/central/hall.js')},
   {id:'1000105',load:()=>import('./metro/hakaniemi/hall.js')},
+  {id:'1000107',load:()=>import('./metro/kalasatama/scenery.js')},
+  {id:'1000108',load:()=>import('./metro/kulosaari/scenery.js')},
   {id:'1000109',load:()=>import('./metro/hertsi/hall.js')},
+  {id:'1000111',load:()=>import('./metro/itakeskus/scenery.js')},
+  {id:'2000101',load:()=>import('./metro/keilaniemi/scenery.js')},
+  {id:'2000102',load:()=>import('./metro/aalto/scenery.js')},
+  {id:'2000103',load:()=>import('./metro/tapiola/scenery.js')},
   {id:'2000104',regional:true,load:()=>import('./metro/urheilupuisto/index.js')},
   {id:'2000105',regional:true,load:()=>import('./metro/niittykumpu/room.js')},
   {id:'2000106',regional:true,load:()=>import('./metro/matinkyla/room.js')},

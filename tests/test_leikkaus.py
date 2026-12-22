@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from collections import Counter
 
 import numpy as np
-from shapely import box
+from shapely import Polygon, box
 
 from compiler import leikkaus
 from compiler.geo import Feature
@@ -122,3 +122,29 @@ def test_skyline_draws_the_simple_shape():
     blocks.simplify_skyline()
     first, second = blocks.skyline[0, 0]
     assert first[8:] == ['far', None, True] and second == row('b2')
+
+
+def pieces_of(mesh):
+    normal = np.cross(mesh[:, 1]-mesh[:, 0], mesh[:, 2]-mesh[:, 0])
+    walls = mesh[abs(normal[:, 1]) < 1e-6][:, :, [0, 2]]
+    return np.ptp(walls, axis=1)
+
+
+def test_round_wall_gets_pieces_that_hold_a_window():
+    turn = np.linspace(0, np.pi, 80)
+    # The tileset file holds whole millimetres.
+    ring = [*np.column_stack((20*np.cos(turn), 20*np.sin(turn))).round(3), [-20, -15], [20, -15]]
+    mesh = prism(Polygon(ring), 0, 12)
+    out = leikkaus.chords(mesh)
+    assert np.hypot(*pieces_of(mesh).T).min() < 1
+    assert np.hypot(*pieces_of(out).T).min() > 2
+    assert leikkaus.leaning(out) == 0 and len(out) < len(mesh)
+    # Only whole corners move, along the wall, so the house keeps its shape.
+    assert {tuple(p) for p in out.reshape(-1, 3).round(6)} <= {tuple(p) for p in mesh.reshape(-1, 3).round(6)}
+    assert leikkaus.compatible(Polygon(ring), out)
+
+
+def test_bays_and_square_corners_stay():
+    ring = [(0, 0), (10, 0), (10, 1), (11, 1), (11, 0), (20, 0), (20, 12), (0, 12)]
+    mesh = prism(Polygon(ring), 0, 9)
+    np.testing.assert_array_equal(leikkaus.chords(mesh), mesh)

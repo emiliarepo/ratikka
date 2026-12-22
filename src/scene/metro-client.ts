@@ -1,6 +1,7 @@
 import {sourceTapiolaHInward,sourceTapiolaHOrigin,tapiolaHDepthRole} from '../stations/metro/tapiola/h-native-factory.js'
 import {hApproachPavement} from '../stations/metro/tapiola/h-approach.js'
 import {tapiolaH} from '../stations/metro/tapiola/h-route.js'
+import {tapiolaPlaces} from '../stations/metro/tapiola/scenery.js'
 import {deferKamppiNarinkka} from '../stations/metro/kamppi/west-policy.js'
 import {hakaniemiAccess} from '../stations/metro/hakaniemi/access.js'
 import type {StreetMapApproach} from '../stations/parts/access/street-portal.js'
@@ -147,7 +148,7 @@ export class MetroClient {
     this.enterStation(previous,p)
   }
   approachStreetStart(id:string){
-    if(id===tapiolaH&&this.app.stage.city.tapiola?.approach){
+    if(id===tapiolaH&&tapiolaPlaces.get(this.app.stage.city.ground)?.deck.approach){
       const [x,y,z]=hApproachPavement
       return {x,y,z,bearing:1.32}
     }

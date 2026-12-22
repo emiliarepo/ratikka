@@ -2,6 +2,7 @@ import {transform,sides,V,type Part} from '../people/kit.js'
 import type {Ground} from '../../town/ground/spatial.js'
 import type {Anchor} from './figures.js'
 import {castId,standing,tallness,type Company,type Member} from './company.js'
+import {cruiseFerry} from './ferry.js'
 import {createTimeline,isGateOpen,lerp,type BeatState,type GateContext,type SetPieceGate,type Timeline} from './choreography.js'
 import {angle,clamp,smooth} from '../../core/route.js'
 import {runSpeed,walkSpeed} from '../../core/stride.js'
@@ -175,13 +176,13 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'katajanokka-ferry',
     name:'Baltic ferry looming at Katajanokka',
     location:'Katajanokka',
-    x:1460,y:0.2,z:680,yaw:1.96,radius:240,water:true,
+    x:1450,y:0.2,z:710,yaw:1.96,radius:700,water:true,
     gate:{fromHour:6,toHour:23},
     timeline:createTimeline([
-      {phase:'approach',duration:8},
-      {phase:'loom',duration:7},
-      {phase:'glide',duration:8},
-      {phase:'clear',duration:5}
+      {phase:'approach',duration:16},
+      {phase:'loom',duration:13},
+      {phase:'glide',duration:12},
+      {phase:'clear',duration:18}
     ])
   },
   {
@@ -361,7 +362,7 @@ const white=0xffffff,ink=0x202838,black=0x1b1c20,gold=0xffc45a
 const coatColors=[0x2c4e6e,0x8f3d48,0x3a6e5c,0xd6963a,0x493d6e]
 const kayakColors=[0xe84235,0xf7c52b,0x1eb3a8,0xf27824]
 
-export function createSetPieces(part:Part,people:Pick<Company,'draw'>){
+export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=setPieceSites){
   const phone=part(4,({box})=>{
     box(ink,0,0,0,.065,.12,.012)
     box(0x88e6ff,0,0,-.007,.055,.1,.004)
@@ -477,18 +478,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>){
   })
 
   // Wave 2 props: Baltic ferry, icebreaker, bicycle with yellow panniers, rag rugs & rack, orange sofa
-  const ferryHull=part(1,({box})=>{
-    box(0x1f4b82,0,2.2,0,10.5,4.4,34)
-    box(0xf4f6f8,0,8.2,0,10.2,7.8,31)
-    box(0x255a9c,0,6.1,0,10.35,.55,31.2)
-    box(0xd93b2b,0,13.6,-5,3.2,3.4,5.4)
-    box(0x1e2c3d,0,12.2,9.5,9.6,1.6,4.2)
-  })
-  const ferryWindow=part(10,({box})=>box(0xffe9a8,0,0,0,10.45,.42,2.2),'lamp')
-  const radarMast=part(1,({box,rod})=>{
-    rod(0xe5e9ed,new V(0,0,0),new V(0,2.6,0),.12)
-    box(0xf4f6f8,0,2.6,0,2.4,.18,.22)
-  })
+  const ferry=cruiseFerry(part)
   const icebreakerHull=part(1,({box,rod})=>{
     box(0x23282e,0,1.4,0,6.4,2.8,19.5)
     box(0xe8b41c,0,4.2,-1.5,5.4,3.0,9.5)
@@ -643,7 +633,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>){
     onSpeak?:(speaker:{x:number;y:number;z:number;role:string;visible:boolean})=>void
   ):boolean{
     let anyVisible=false
-    for(const site of setPieceSites){
+    for(const site of pieces){
       if(!isGateOpen(site.gate,ctx))continue
       const dx=eye.x-site.x,dz=eye.z-site.z
       if(Math.abs(eye.y-site.y)>28||dx*dx+dz*dz>site.radius*site.radius)continue
@@ -869,18 +859,12 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>){
           break
         }
         case 'katajanokka-ferry':{
-          const travel=beat.phase==='approach'?lerp(-18,-4,beat.eased):
-            beat.phase==='loom'?lerp(-4,4,beat.eased):
-            beat.phase==='glide'?lerp(4,18,beat.eased):
-            lerp(18,28,beat.eased)
-          const roll=Math.sin(clock*.6)*.015
-          const fBase=transform(base,0,.15,travel,roll,0,0)
-          ferryHull(fBase,white,0,0,0)
-          for(let i=0;i<5;i++){
-            ferryWindow(fBase,0xffe9a8,0,7.4,-11+i*5.5)
-            ferryWindow(fBase,0xffe9a8,0,9.8,-11+i*5.5)
-          }
-          radarMast(fBase,white,0,13.0,8.5,0,clock*1.4,0)
+          // Slowly back and forth with the thrusters. At the end of a round it is where it began.
+          const travel=beat.phase==='approach'?lerp(-6,-1,beat.eased):
+            beat.phase==='loom'?lerp(-1,3,beat.eased):
+            beat.phase==='glide'?lerp(3,0,beat.eased):
+            lerp(0,-6,beat.eased)
+          ferry(transform(base,0,.05*Math.sin(clock*.5),travel,.002*Math.sin(clock*.4),0,.004*Math.sin(clock*.6)),clock,ctx.hour<8||ctx.hour>=17)
           break
         }
         case 'icebreaker-quay':{
