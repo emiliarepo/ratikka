@@ -861,7 +861,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       return
     }
     const reflective=settings.reflections&&!relief.out.has('reflections')
-    const mirror=reflective&&wet
+    // Under the ground no water is in view. The first frame outside draws a new mirror.
+    const mirror=reflective&&wet&&city.cover(p)<2
     city.update(camera,forward,ctx,heavyAdvance)
     sourceHertsi?.updateResident(city.ground.tiles)
     const tileBuilt=city.busy
