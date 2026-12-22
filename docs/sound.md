@@ -29,6 +29,8 @@ The client synthesizes tram and street effects with oscillators, filtered seeded
 
 The cab filters wheel and street noise more strongly than the saloon. Opening doors admits more street sound. Exterior distance reduces vehicle level and treble independently of local ambience. Stereo placement suggests the door side, curve, footsteps and gulls. The interface supplies no listener bearing, so the tram stays centred outdoors. The closing cue starts with motion because the input has no advance close request.
 
+A [maintenance car](vehicles.md#maintenance-cars) has five voices of its own for motors, wheels and the brush, stones or pump. They are made when the first car comes within 150 m. Distance and stereo position follow the camera. All are synthesized and no recording was used as a measure.
+
 The three [outdoor raves](events.md#pop-up-parks) rotate with the evening programme. Only a stage drawn on clear meadow ground supplies a cue. The camera determines distance and stereo position. The effects mixer loads one stereo loop on approach. Treble and volume fall with distance. Leaving the 145 m radius stops playback and releases the buffer. No rave music loads at startup.
 
 The three MP3s in `web/audio/raves` come from the owner’s Phase Garden project at c696b00. Render Autopilot with makeBank and exportWave at 48 kHz, seed 45038117, no gestures, worlds 2 (Helios), 6 (Switchyard) and 0 (Orchid). Skip 24 bars and take 32 bars at 132, 136 and 128 BPM respectively. Crossfade the following 100 ms into the start and encode at 160 kbps.

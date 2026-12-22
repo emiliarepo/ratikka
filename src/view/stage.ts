@@ -42,6 +42,8 @@ import {createHetki} from '../hetki/index.js'
 import {createOptics} from '../optics/index.js'
 import type {Lamp} from '../optics/lamps.js'
 import type {Cabin} from '../optics/cinema.js'
+import {WorkCars} from '../core/workcars.js'
+import {createYard} from '../tyovaunut/index.js'
 import {createRainlight} from '../rainlight/index.js'
 import {createSurroundings} from '../surroundings/index.js'
 import {createWarmup} from './warm.js'
@@ -254,6 +256,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   paths.bridges=fitBridges(paths.bridges,paths.routes)
   const rails=routesFrom(paths),routes=surfaceRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns)
   table.sharing=createSharing(paths.sharing)
+  const works=table.works=new WorkCars(table)
   progress(.26)
   await nextPaint()
   const quality=settings.quality&&!mobileBoot?'high':'light'
@@ -545,10 +548,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
+  const yard=createYard(winter.puffs)
   const hetki=createHetki({paths,routes,ground:city.ground})
   scene.add(marine.group)
   life.group.add(hetki.group,winter.puffs.mesh)
-  scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,life.group)
+  works.eye=camera.position
+  scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,life.group)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
   // Sub-pixel street detail and distant 600-3160 m horizon canopies do not read
@@ -635,6 +640,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
+    yard.reset()
+    works.season=settings.season
     sound.resetSpeech()
     const gameMode=options.mode
     let pos
@@ -662,7 +669,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock,3)
     lastMirror=false
     note('shaders')
-    await warm(gameMode==='menu')
+    await warm(gameMode==='menu',()=>frame(0,{}))
+    // A rehearsed frame draws neither the reflection nor the shadows.
+    lastMirror=false
+    lastShadowChanged=-1
     note('first picture')
     frame(0,{})
     await nextPaint()
@@ -673,6 +683,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
+    yard.reset()
+    works.season=settings.season
     sound.resetSpeech()
     game.start(options)
     lens.free=null
@@ -760,6 +772,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }else{
       if(!shared&&!game.paused&&!lens.free){
         if(game.train instanceof Cab)game.train.adhesion=railAdhesion(settings.season,settings.weather)
+        works.season=settings.season
         const tAdv=performance.now()
         game.advance(dt,inputs)
         heavyAdvance=performance.now()-tAdv>2.5
@@ -818,7 +831,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     details.update(ctx)
     track.update(camera,ctx)
     fleet.update(game,ctx,camera,true,forward,settings.quality,mirror,heavyAdvance||tileBuilt)
-    if(!menu)winter.update(step,ctx,camera)
+    if(!menu){
+      yard.update(game,ctx,camera,settings.quality,pointer.matches)
+      winter.update(step,ctx,camera)
+    }
     life.update(game,ctx,camera,forward)
     signals.update(ctx,camera.position,game,life.roadUsers)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
@@ -893,6 +909,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         if(v.dist>6400)continue
         pushTramLamps(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,v.entry.speed<.2)
       }
+      yard.lamps(tramLamps,beam,game.clock)
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
     const aboard=tramView&&!lens.free&&!lens.bird
@@ -917,7 +934,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const range=stage?Math.hypot(stage.x-p.x,stage.y-p.y,stage.z-p.z):0
     const rave=stage?{set:stage.set,distance:range,
       pan:((stage.x-p.x)*side[0]+(stage.z-p.z)*side[2])/Math.max(range,.1)}:undefined
-    sound.update({...ctx,rave,stock:game.walking?close?.entry.stock:game.stock,dt:step,view:game.walking?'walk':game.view==='cab'?'cab':
+    sound.update({...ctx,rave,work:streetFleet?yard.sound(camera):undefined,stock:game.walking?close?.stock:game.stock,dt:step,view:game.walking?'walk':game.view==='cab'?'cab':
       game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t&&'traction' in t&&typeof t.traction==='number'?t.traction||0:0,
       brake:t&&'brake' in t&&typeof t.brake==='number'?t.brake||0:0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
       bridge:!!(t&&route.bridgeAt(t.s)),walking:game.pace,distance,
@@ -932,7 +949,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(deferredStreet&&!mobileBoot)setTimeout(()=>void prepareStreet().catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
   await nextPaint()
-  return {act,winter,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+  return {act,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,surroundings,frame,frameSharedWalk,frameSharedMetroRide,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

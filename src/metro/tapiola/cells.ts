@@ -4,15 +4,29 @@ import {mitredSections,type Gallery} from './layout.js'
 export interface Cell {room:Gallery; polygon:Point[]; cover:Point[][]}
 export const cross=(a:Point,b:Point,c:Point)=>(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0])
 const eps=1e-6
-const signed=(a:Point[])=>a.reduce((s,[x,,z],i)=>{
-  const [u,,v]=a[(i+1)%a.length]
-  return s+x*v-z*u
-},0)
+const signed=(a:Point[])=>{
+  let s=0
+  for(let i=0;i<a.length;i++){
+    const p=a[i],q=a[(i+1)%a.length]
+    s=s+p[0]*q[2]-p[2]*q[0]
+  }
+  return s
+}
+const none:Point[]=[]
 
 function mix(a:Point,b:Point,t:number):Point{
   return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
 }
 function clip(p:Point[],a:Point,b:Point,s:number){
+  let kept=0,away=0
+  for(const u of p){
+    const d=cross(a,b,u)*s
+    if(d>=-eps)kept++
+    if(d<-eps)away++
+  }
+  // Most polygons lie on one side of the line and need no copy.
+  if(!kept)return none
+  if(!away)return p.length>=3&&Math.abs(signed(p))>eps?p:none
   const out:Point[]=[]
   for(let i=0;i<p.length;i++){
     const u=p[i],v=p[(i+1)%p.length]
@@ -20,7 +34,7 @@ function clip(p:Point[],a:Point,b:Point,s:number){
     if(du*s>=-eps)out.push(u)
     if(du*s>eps&&dv*s< -eps||du*s< -eps&&dv*s>eps)out.push(mix(u,v,du/(du-dv)))
   }
-  return out.length>=3&&Math.abs(signed(out))>eps?out:[]
+  return out.length>=3&&Math.abs(signed(out))>eps?out:none
 }
 
 export function slabPanels(p:Point[]):Point[][]{

@@ -29,8 +29,9 @@ export interface Valmet extends Vehicle {
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
 
-function sides(
-  b: Batch, section: CarSection, i: number, materials: Materials, low: boolean, moves: Move[],
+/** One section without its cab. Doors that never open need no `moves`. */
+export function sides(
+  b: Batch, section: CarSection, i: number, materials: Materials, low: boolean, moves?: Move[],
 ): [number, number] {
   const [a, c, d, e, f] = spec.doors;
   const start = i === 0 ? -4.18 : -section.length / 2 + 0.3,

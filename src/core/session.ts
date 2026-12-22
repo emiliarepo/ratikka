@@ -1,5 +1,5 @@
 import {openAtRest,sideOf,cabEnd} from '../interior/index.js'
-import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,type Stock} from './stock.js'
+import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isWork,type Stock,type WorkStock} from './stock.js'
 import {unit} from '../lahijuna/interior.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
 import {Separation,trainSpacing,drive,spacing,turnbackOccupied} from './separation.js'
@@ -65,7 +65,7 @@ interface ParkedEntry extends CabState {
   number:number
   run:{start:number}
 }
-export type SessionTraffic=(ParkedEntry | (TrafficEntry & {parked?:false})) & {stock?:Stock}
+export type SessionTraffic=(ParkedEntry | (TrafficEntry & {parked?:false})) & {stock?:Stock|WorkStock}
 interface Assignment {uid:string,offset:number}
 // The title camera supplies just the moving car, without a service or cab.
 export interface Train extends Partial<CabState & Sample> {
@@ -512,7 +512,8 @@ export class Session{
     return Object.assign(state,{flip:run.flip??false,
       traction:clamp(state.acceleration/1.1,0,1),brake:clamp(-state.acceleration/1.1,0,1)})
   }
-  private scheduledVehicle(t:TrafficEntry):{stock:Stock,number:number}|undefined{
+  private scheduledVehicle(t:TrafficEntry):{stock:Stock|WorkStock,number:number}|undefined{
+    if(t.run.work)return {stock:t.run.work.stock,number:numberFor(t)}
     // The rider's actual stock can differ from the chart's default fleet.
     // Road reservations and timetable separation must use the same body.
     if(this.mode==='ride'&&t.uid===this.controlled)
@@ -617,7 +618,7 @@ export class Session{
     if(!p)return null
     let best:SessionTraffic|null=null,near=Infinity
     for(const entry of this.traffic){
-      if(!openAtRest(entry))continue
+      if(isWork(entry.stock)||!openAtRest(entry))continue
       const route=this.routes[entry.key]
       if(!entry.parked&&(entry.stop>=route.serviceCount-1||displayService(route,entry.run,entry).phase==='depot-leg'))continue
       const pos=route.pose(entry.s)
@@ -671,7 +672,7 @@ export class Session{
     return true
   }
   board(entry=this.boardable()){
-    if(!entry||!this.walker||!this.walking||!openAtRest(entry))return false
+    if(!entry||!this.walker||!this.walking||isWork(entry.stock)||!openAtRest(entry))return false
     if(!this.traffic.includes(entry)||(!entry.parked&&(entry.stop>=this.routes[entry.key].serviceCount-1||displayService(this.routes[entry.key],entry.run,entry).phase==='depot-leg')))return false
     const portal=interior(entry.stock).entrance(this.routes[entry.key],entry,this.walker)
     if(!portal)return false
@@ -802,9 +803,9 @@ export class Session{
       const side=sideOf(this.train)
       if(this.rider.x*side>=.99&&this.velocity.x*side>.05&&this.interior.beside(this.rider,side))this.alight(true)
     }else if(this.walking&&this.walker&&previous&&this.pace>.05){
-      for(const t of this.traffic)interior(t.stock).guardBody(this.routes[t.key],t,this.walker,previous)
+      for(const t of this.traffic)if(!isWork(t.stock))interior(t.stock).guardBody(this.routes[t.key],t,this.walker,previous)
       const entry=this.boardable()
-      if(entry&&!entry.parked){
+      if(entry&&!entry.parked&&!isWork(entry.stock)){
         const room=interior(entry.stock),door=room.entrance(this.routes[entry.key],entry,this.walker)
         if(door&&room.walkingIn(door,this.velocity))this.board(entry)
       }

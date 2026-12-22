@@ -274,7 +274,8 @@ export function createYliopisto(openMetroA=false){
   const noise=new Uint8Array(128*128*4)
   for(let i=0;i<noise.length;i+=4){
     const value=203+rand()*52
-    noise.set([value,value,value,255],i)
+    noise[i]=noise[i+1]=noise[i+2]=value
+    noise[i+3]=255
   }
   const map=new T.DataTexture(noise,128,128)
   map.wrapS=map.wrapT=T.RepeatWrapping
