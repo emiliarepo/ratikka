@@ -284,10 +284,12 @@ export function resolveFacadeSpec(input:DistrictInput & {readonly seed:number}):
   const year=input.year??0
   const floors=input.floors??0
 
+  // Plain plaster fronts from before the war never had slab edges showing.
+  const plasterEra=year>0&&year<1950||['classic','jugend','functional','timber'].includes(kind)
   const ribbonBands=
     facade==='glass'||facade==='metal'
     ||(facade==='concrete'&&year>=1960&&floors>=4)
-    ||profile.windowStyle==='ribbon-slab'
+    ||(profile.windowStyle==='ribbon-slab'&&!plasterEra)
     ||(profile.windowStyle==='campus-brick'&&floors>=3)
     ||(kind==='office'&&year>=1960)
   const stringCourse=

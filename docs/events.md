@@ -48,6 +48,8 @@ After your first ride, two inspectors in yellow vests sometimes come aboard a tr
 
 Caught passengers leave by air. They land in a hedge, a snowbank, leaves, grass or the sea near the stop, with the fine on their forehead. Under a roof or below ground, the inspectors get out their brooms and curl the passenger along the platform. Turn the inspectors off in **Settings → City**. **Reduced motion** cuts straight to the landing.
 
+HSL tickets are not valid on InterCity trains and Pendolinos. Step up to an open door in Helsinki, Pasila or Tikkurila and the inspectors say so, politely. Insist, and they curl you along the platform, valid ticket or not.
+
 ## Winter on the street
 
 Rails are slippery in winter, in rain and under wet leaves. When you use full power or brake hard and the wheels slip, the prompt offers **Sand the rails**. The sand keeps the rails dry under your wheels for eight seconds.
@@ -413,7 +415,7 @@ RATIKKA_CITY=STAGE/city node --test tests/kohtaukset-city.test.mjs   # places ag
 
 ## Working on ticket inspectors
 
-[`src/scene/inspectors`](../src/scene/inspectors/index.ts) holds the whole feature. `ticket.ts` decides when inspectors board, `patrol.ts` moves them in the vehicle's own frame and `show.ts` draws them and the exit. `vehicle.ts` is the only file that knows a tram from a Metro train. To support another vehicle, add an adapter there.
+[`src/scene/inspectors`](../src/scene/inspectors/index.ts) holds the whole feature. `ticket.ts` decides when inspectors board, `patrol.ts` moves them in the vehicle's own frame and `show.ts` draws them and the exit. `vehicle.ts` is the only file that knows a tram or commuter train from the Metro. To support another vehicle, add an adapter there. `far-door.ts` finds the open door of a long-distance train beside a walker, who is shown out without ever being aboard.
 
 `landing.ts` picks the landing. It checks the arc against buildings, bridges and roofs, then walks back to the platform with the ordinary walking rules before it accepts a place. Run both checks after changing it or the walking surfaces:
 

@@ -2,6 +2,7 @@ import {InstancedMesh} from 'three'
 import {seed as hash} from '../people/kit.js'
 import {smooth as ramp} from '../../core/route.js'
 import type {Person} from '../metro-crowd/cast.js'
+import type {Bodies} from '../metro-crowd/bodies.js'
 import {rigs} from '../metro-crowd/rig.js'
 import {M300_DOORS,M300_WIDTH,type createMetroTrain,type M300Pose,type M300Side} from '../../vehicles/m300/index.js'
 import {doorSeconds,dropOffOnly,outOfService,type MetroFrame,type MetroService} from '../../travel/metro/service.js'
@@ -12,12 +13,13 @@ interface Car {
   model:Pick<ReturnType<typeof createMetroTrain>,'door'>
 }
 interface Rider extends Person {
+  id:number
   lane:number
   arrived:number
 }
 function rider(key:number,lane:number):Rider{
   const style=hash(key)%65536
-  return {x:0,inset:0,role:{kind:'wait',turn:0},style,phase:style%90,
+  return {id:hash(key^0x3d0e1e),x:0,inset:0,role:{kind:'wait',turn:0},style,phase:style%90,
     scale:.91+(style%9)*.01,lane,arrived:-Infinity}
 }
 
@@ -97,7 +99,7 @@ function advance(call:Call,seat:Seat,clock:number,dt:number,doors:number){
   }
 }
 
-export function createExchange(service:MetroService,quality:'light'|'high',seed:number){
+export function createExchange(service:MetroService,quality:'light'|'high',seed:number,bodies:Bodies){
   const routes=service.corridors.flat()
   const platforms=routes.map(route=>route.stops.map(({s,side},i)=>{
     const station=route.stations[i]
@@ -114,13 +116,13 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
   }))
   // At most one near train on each track. Include both waiting places
   // in the capacity in case a driver closes before boarding.
-  const batch=rigs(doors.length*(service.stations.length*4+2),quality==='high',[0,0,0],[0,0,0])
+  const batch=rigs(doors.length*(service.stations.length*4+2),quality==='high',[0,0,0],[0,0,0],bodies)
   const group=batch.group
   group.name='Metro exchange'
   for(const mesh of group.children)mesh.frustumCulled=false
   const trains=new Map<string,Seat[]>()
   let previous=-Infinity
-  function update(clock:number,eye:{x:number;y:number;z:number},cars:readonly Car[]){
+  function update(clock:number,eye:{x:number;y:number;z:number},cars:readonly Car[],season?:string){
     const dt=Math.max(0,clock-previous)
     previous=clock
     batch.begin()
@@ -157,7 +159,7 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
         m.walking=1
         m.step=clock*6.2
       }
-      batch.draw(p,m,clock,along??(Math.atan2(sign*tz,-sign*tx)+sign*m.turn+pivot*Math.PI),position,eye)
+      batch.draw(p,m,clock,along??(Math.atan2(sign*tz,-sign*tx)+sign*m.turn+pivot*Math.PI),position,eye,undefined,season)
     }
     const active=new Set<string>()
     const boarding=new Map<Rider,{u:number;sill:M300Pose;doors:number}>()

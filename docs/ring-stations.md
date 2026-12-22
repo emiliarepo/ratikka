@@ -58,7 +58,7 @@ A station is built in steps of about 1.5 ms a frame, starting 1,000 m away. It i
 
 ## Platform furniture
 
-`src/stations/rail/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every I and P station except Helsinki. It reads the finished station, so nothing stands in a column or a screen, or within 5 m of a stair, ramp or lift, and a station with its own benches gets no more beside them. Lamp posts stand only where there is no roof and no other lamp. Every display draws one list of departures (`src/stations/rail/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
+`src/stations/rail/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every I and P station except Helsinki. It reads the finished station, so nothing stands in a column or a screen, or within 5 m of a stair, ramp or lift, and a station with its own benches gets no more beside them. Lamp posts stand only where there is no roof and no other lamp. Every display draws one list of departures (`src/stations/rail/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Where long-distance trains call, every track gets furniture and its display shows the trains of all lines (`signedBerths` in `berths.ts`). The track signs of Helsinki Central read the same list through `terminalPlatforms`. They are painted again only when a train on them changes, which takes about 5 ms. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
 
 ## Layout audit of the local routes
 
@@ -529,6 +529,13 @@ They show the banded grey floor, black ceiling with scattered light lines, white
 ribbed pale columns, long dark benches, round kiosk and hanging departure board.
 Shop names, goods and exact positions are ours. The upper floors, the escalators and the
 glazed way into the shopping centre are not built.
+
+People in the hall come from `src/life/tripla/hall.ts`: between the street and the stairs, by
+the board, in the queue of the kiosk, on the benches and at the shop windows. Their number
+follows the hour, and more come up when an I or P train opens its doors. People at Helsinki come
+from `src/life/central-passengers/flow.ts` and use the doors of the hall and of the trains. In
+both, somebody new starts only where the player cannot see it. On a phone the full hall costs
+18 draw calls, 74,000 triangles and about 0.3 ms of script in each frame.
 
 Run `python -m qa.helsinki_pasila CANDIDATE` with the directory containing
 `city`. The test serves a temporary unified city, checks every train door,

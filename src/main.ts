@@ -22,6 +22,7 @@ import {Pages} from './ui/pages.js'
 import {desktop,offerUpdate} from './ui/update.js'
 import {Controls,type ControlSettings} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
+import {MinimapLoader} from './ui/map/roomy.js'
 import {Score,type ScoreSettings} from './audio/score.js'
 import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
@@ -30,7 +31,7 @@ import {Today} from './render/helsinki.js'
 import {LiveTrains} from './travel/live-trains.js'
 import {timetabled} from './stations/rail/departures.js'
 import {LiveService} from './travel/live-service.js'
-import {liveDepartures,stationCodes} from './stations/rail/live-departures.js'
+import {liveDepartures,onwardTowns,stationCodes} from './stations/rail/live-departures.js'
 import {wholeMapNativeStreetRelease} from './stations/metro/admission/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './travel/metro/journey.js'
@@ -48,11 +49,12 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   /** Season and weather follow Helsinki until the player picks their own. */
   live:boolean
   inspectors:boolean
+  minimap:boolean
 }
 function pageAction(a:string):a is Page {
   return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
-const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors'] as const
+const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors','minimap'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
   if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
@@ -80,7 +82,7 @@ const defaults:Settings={
   calls:true,voices:true,captions:true,speech:.88,
   quality:coarse?0:1,ultra:false,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  touch:coarse,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true
+  touch:coarse,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true,minimap:true
 }
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
@@ -131,6 +133,7 @@ export class Player{
   unlockAudio:()=>void
   input:Controls
   hud:HUD
+  readonly minimap=new MinimapLoader(this)
   title:Title
   pages:Pages
   readonly tickets:Tickets
@@ -185,6 +188,8 @@ export class Player{
     const saved=getItem('shifts')
     return record(saved)?saved:{}
   }
+  /** The Metro trains, wherever the player is. */
+  get trains(){return this.subway?.cityJourney}
   streetPrompt(){return this.subway?.streetPrompt()??null}
   get hasMetro(){return !!this.stage.metro}
   private connectMetro(){
@@ -207,9 +212,9 @@ export class Player{
     this.game=stage.game
     this.settings=settings
     this.score=new Score(settings)
-    const trains=new LiveTrains(),stored=timetabled(stage.table),live=liveDepartures(trains,stored)
+    const trains=new LiveTrains(),stored=timetabled(stage.table),live=liveDepartures(trains,stored,onwardTowns(stage.table))
     // Boards draw themselves again when they get a new source.
-    trains.onNews=()=>stage.city.rata?.showDepartures((...at)=>(settings.live?live:stored)(...at))
+    trains.onNews=()=>stage.showDepartures((...at)=>(settings.live?live:stored)(...at))
     trains.onNews()
     const service=new LiveService(stage.table,stationCodes,'LEN')
     const places=()=>[this.game.pose,stage.camera.position]
@@ -902,6 +907,7 @@ export class Player{
         }
         if(!this.stage.lens.bird&&!this.stage.lens.free)this.followShift(dt)
         if(!this.stage.lens.bird)this.hud.update(dt)
+        if(!this.hud.node.hidden)this.minimap.update(dt)
         if(this.stage.lens.free)this.inspector?.update(dt)
         if(!this.stage.lens.free)this.checkpoint(now)
       }else if(this.pages.type){

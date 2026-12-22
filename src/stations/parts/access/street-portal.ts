@@ -1,3 +1,4 @@
+import type {Landmark,StationPart} from '../../../town/landmarks/station-parts.js'
 import type {Cut} from '../../rail/ground-cuts.js'
 import { Group,type Plane } from 'three'
 import {complete,NEED,Room,works,type Steps} from '../../../core/works.js'
@@ -93,6 +94,10 @@ export interface StreetGeometry {
   // Shader-only correction: does not force a different terrain LOD.
   nearTerrainFragment?(x:number,z:number,size:number):string
   seaCut?():string
+  /** Places on the street that this room draws for real. */
+  readonly parts?:readonly StationPart[]
+  /** Opens the walls of a landmark, once each time the city builds it. */
+  fitLandmark?(landmark:Landmark,group:Group):void
   // Recessed arcades may have real, walkable area before the door plane;
   // their surface, shell edit and body blockers share a bounded footprint.
   streetSurface?(x:number,z:number,y:number):Deck|undefined

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {InstancedMesh,type Group} from 'three'
+import {InstancedMesh,type DataTexture,type Group} from 'three'
 import {Glide} from '../web/life/people/glide.js'
 import {createLife} from '../web/life/people/index.js'
 
@@ -8,7 +8,13 @@ const actor=(id:number,x:number,z=0,yaw=0,speed=12,more={})=>({id,x,y:0,z,yaw,sp
 const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-6,`${a} is not ${b}`)
 function drawn(group:Group){
   const out:number[]=[]
-  group.traverse(o=>{if(o instanceof InstancedMesh)out.push(...o.instanceMatrix.array.slice(0,o.count*16))})
+  let people:{value:DataTexture}|undefined
+  group.traverse(o=>{
+    if(o instanceof InstancedMesh)out.push(...o.instanceMatrix.array.slice(0,o.count*16))
+    people??=o.userData.pose
+  })
+  // One row for each person.
+  if(people)out.push(...people.value.image.data as Float32Array)
   return out
 }
 

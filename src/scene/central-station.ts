@@ -11,10 +11,14 @@ import {createYard} from '../town/landmarks/yard/index.js'
 import {at,traction} from '../town/landmarks/yard/line.js'
 import {createLaiturikatos} from '../town/landmarks/laiturikatos/index.js'
 import {createTravellers} from '../life/central-passengers/index.js'
+import {local,type Stand} from '../life/central-passengers/flow.js'
+import {ringBerths,terminalPlatforms,type Platform} from '../stations/rail/berths.js'
+import {status,type Departures} from '../stations/rail/departures.js'
+import {xyz} from '../render/mesh.js'
 import {createRaide} from '../town/landmarks/central-tracks/index.js'
 import {createTrain} from '../vehicles/commuter/index.js'
-import type {RouteData} from '../core/route.js'
-import type {CentralTrains} from '../town/landmarks/central-tracks/index.js'
+import type {RouteData,Routes} from '../core/route.js'
+import type {CentralTrains,TrackSigns} from '../town/landmarks/central-tracks/index.js'
 
 const c=Math.cos(.052),s=Math.sin(.052)
 interface RailPad {
@@ -56,18 +60,37 @@ export function centralTrains(routes:Readonly<Record<string,Pick<RouteData,'line
   }
   return Object.assign(tracks,{lines})
 }
-export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,openPublicHall=false,trains:CentralTrains|null=null): ReturnType<typeof centralStation>{
-  return centralStation(mobile,()=>{
+const share=[.45,.75,1]
+/** Where the trains of the timetable stand at Helsinki, with their doors. */
+export function terminusStands(routes:unknown):Stand[]{
+  return ringBerths({routes}).filter(b=>b.name==='Helsinki').map(({track,keys,stop,index,line,at:pose})=>({
+    track:Number(track),keys,stop,leaves:index===0,ends:index>0,
+    doors:trains[trainStock(line)].doorCentres.map(d=>{const [x,,z]=xyz(pose(d));return local(x,z)})
+  }))
+}
+export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,openPublicHall=false,trains:CentralTrains|null=null,stands:readonly Stand[]=[]):
+  ReturnType<typeof centralStation>&{showDepartures(routes:Routes,departures:Departures):void}{
+  let signs:Signs
+  const station=centralStation(mobile,()=>{
     const front=createEliel(data?.supports||[])
     return {models:[createAsema(openPublicHall),createTeatteri(),front],
-      platforms:group=>createPlatforms(group,data,quality,front,trains)}
+      platforms:group=>createPlatforms(group,data,quality*(mobile?.5:1),quality,front,trains,stands,()=>signs)}
+  })
+  return Object.assign(station,{
+    /** Every track sign shows its next train from here. */
+    showDepartures(routes:Routes,departures:Departures){
+      const platforms=terminalPlatforms(routes)
+      signs=clock=>new Map(platforms.flatMap(platform=>
+        departures(platform,clock).map(train=>[Number(platform.track),{line:train.line,to:train.to,...status(train)}])))
+    }
   })
 }
+type Signs=((clock:number)=>TrackSigns)|undefined
 
-function createPlatforms(group: Group,data: TerminusData | null | undefined,quality: number,front: ReturnType<typeof createEliel>,central:CentralTrains|null){
+function createPlatforms(group: Group,data: TerminusData | null | undefined,crowd: number,quality: number,front: ReturnType<typeof createEliel>,central:CentralTrains|null,timetable:readonly Stand[],signs:()=>Signs){
   const yard=data?createYard(data,!!central):null,roof=createLaiturikatos()
   const bus=createBussikatos(),stock: {sm5: ReturnType<typeof createTrain>; pad: RailPad}[]=[]
-  const models: Model[]=[bus,roof]
+  const models: Model[]=[bus,roof],stands=[...timetable]
   if(data&&yard){
     models.push(yard)
     for(const [index,line,destination,number] of services){
@@ -79,6 +102,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,qual
       sm5.group.position.set(x,pad.y,z)
       sm5.group.rotation.y=yaw
       stock.push({sm5,pad})
+      stands.push({track:index,leaves:true,ends:true,doors:trains[type].doorCentres.map(d=>({u:x+Math.sin(yaw)*d,v:z+d}))})
     }
   }
   // The compiled pad is the middle of an Sm5. A longer train stops as close to the
@@ -94,8 +118,9 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,qual
   const boards=data&&yard?createRaide(data,stock,central):null
   if(boards&&yard)yard.group.add(boards.group)
   const posts=[...roof.columns,...wires?.bases||[],...boards?.posts||[]]
-  const travellers=yard?createTravellers({stock,surface,blocks},data):null
+  const travellers=yard?createTravellers({surface,blocks},data,stands,share[Math.round(crowd)]):null
   if(travellers){travellers.group.visible=false;group.add(travellers.group)}
+  let minute=NaN,source:Signs
   function update(ctx: StationFrame,p: StationPoint){
     const dist=Math.hypot(p.x+270,p.z+226)
     bus.group.visible=dist<850
@@ -106,7 +131,15 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,qual
       yard.group.visible=dist<1040
       wires.mesh.visible=dist<620
       boards.group.visible=dist<620
-      if(boards.group.visible)boards.update(ctx)
+      if(boards.group.visible){
+        boards.update(ctx)
+        const next=signs(),now=Math.floor(ctx.clock/60)
+        if(next&&(now!==minute||next!==source)){
+          minute=now
+          source=next
+          boards.show(next(ctx.clock))
+        }
+      }
       travellers.update(ctx,p)
       for(const {pad,sm5} of stock){
         sm5.group.visible=dist<740

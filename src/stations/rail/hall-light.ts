@@ -3,10 +3,11 @@ import type {MeshLambertMaterial,MeshPhongMaterial} from 'three'
 /**
  * Light rooms below `top` evenly. Without this an underground hall takes the
  * sun and the shadows of the trees above it. Pass a uniform to move `top` later.
+ * `shape` is how much more light comes from above than from below.
  */
-export function roomLight<M extends MeshLambertMaterial|MeshPhongMaterial>(material:M,top:number|{value:number},level=.52,fade=3){
+export function roomLight<M extends MeshLambertMaterial|MeshPhongMaterial>(material:M,top:number|{value:number},level=.52,fade=3,shape=.2){
   const prepare=material.onBeforeCompile,key=material.customProgramCacheKey()
-  material.customProgramCacheKey=()=>key+'|room'+level+'/'+fade
+  material.customProgramCacheKey=()=>key+'|room'+level+'/'+fade+'/'+shape
   material.onBeforeCompile=(shader,renderer)=>{
     prepare.call(material,shader,renderer)
     shader.uniforms.roomTop=typeof top==='number'?{value:top}:top
@@ -17,7 +18,7 @@ export function roomLight<M extends MeshLambertMaterial|MeshPhongMaterial>(mater
       float room=1.-smoothstep(roomTop-${fade.toFixed(1)},roomTop,roomHeight);
       float facing=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);
       reflectedLight.directDiffuse*=1.-room;
-      reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,diffuseColor.rgb*(${level.toFixed(2)}+.2*facing),room);`)
+      reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,diffuseColor.rgb*(${level.toFixed(2)}+${shape.toFixed(2)}*facing),room);`)
   }
   return material
 }

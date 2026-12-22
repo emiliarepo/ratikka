@@ -166,7 +166,7 @@ export function createKulosaariNativeA(ground:Ground,station:Station):StreetPort
     return p[1]>fitted.floor-.23&&p[1]<fitted.deck+.18&&
       (s>=-1.19&&s<=plan.linkEnd+.40&&Math.abs(d)<=3.17||corridorNear(p,.04)&&Math.abs(p[1]-fitted.floor)<.22)
   }
-  const portal:StreetPortal={group,contact,contains,threshold,terrainCut,
+  const portal:StreetPortal={group,contact,contains,threshold,terrainCut,parts:['kulosaari-a'],
     departureScreens:lobby.departureScreens,
     entrance:A.entrance,station:A.station,label:'A',surfaceKey:'12-0',facadeHalfWidth:3.8,pavementApron:.82,
     streetStart:native,streetStartBearing:Math.atan2(u,-v),streetName:'Ukko-Pekan porras',roomName:'Kulosaari',

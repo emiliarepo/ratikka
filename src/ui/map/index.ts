@@ -121,7 +121,7 @@ export interface MapMark extends Location {dir?:{key:string;line:string}; entry?
 interface Train {x:number;y:number;p:Pose;t:ActiveRun}
 export type CityMap=ReturnType<typeof createMap>
 
-const gold='#ffcd4c',marker='#102e32',rim='#fffdf6'
+export const gold='#ffcd4c',marker='#102e32',rim='#fffdf6'
 
 function scale(c:CanvasRenderingContext2D,{k,h}:Projection,left:number){
   const {ink,paper}=mapColours()
@@ -141,7 +141,7 @@ function scale(c:CanvasRenderingContext2D,{k,h}:Projection,left:number){
   c.restore()
 }
 
-function train(c:CanvasRenderingContext2D,x:number,y:number,p:Pose,k:number){
+export function train(c:CanvasRenderingContext2D,x:number,y:number,p:Pose,k:number){
   c.save();c.translate(x,y);c.rotate(Math.atan2(p.tz,p.tx))
   const w=clamp(34*k,13,94),h=clamp(3*k,7,10)
   c.beginPath();c.roundRect(-w/2,-h/2,w,h,h/2)
@@ -521,5 +521,5 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     return metro.services
   }
   function entrances():readonly MetroEntrance[]{return metro?.entrances??[]}
-  return {show,hide,update,focus,fit,resize,destroy,line,mark,setMetro,entrances}
+  return {show,hide,update,focus,fit,resize,destroy,line,mark,setMetro,entrances,services:():readonly MetroLine[]=>metro?.services??[]}
 }
