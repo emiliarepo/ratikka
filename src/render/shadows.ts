@@ -51,6 +51,14 @@ function joinCasters(group:T.Object3D){
         mesh.setVisibleAt(ids[i],within(parts[i]))
       }
     },
+    /** Let go of a lost context. This resizing also makes the batch's own textures anew.
+     * They stay empty until a part appears or goes, which the next follow puts right. */
+    release(){
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+      mesh.setInstanceCount(mesh.maxInstanceCount)
+      mesh.setVisibleAt(ids[0],!mesh.getVisibleAt(ids[0]))
+    },
     dispose(){
       mesh.dispose()
       mesh.material.dispose()
@@ -131,8 +139,13 @@ export function createShadows(renderer:T.WebGLRenderer,sun:T.DirectionalLight){
     }
   }
   attach()
-  // Three makes a new shadow renderer for a restored context.
+  // Three makes a new shadow renderer for a restored context, which cannot delete what the old one made.
   renderer.domElement.addEventListener('webglcontextrestored',attach)
+  renderer.domElement.addEventListener('webglcontextlost',()=>{
+    still.shadow.map?.dispose()
+    still.shadow.map=null
+    for(const cast of joined.values())cast.release()
+  })
   return {
     moving,
     /** Draw the casters of one vehicle together. Returns how to let go of it. */
