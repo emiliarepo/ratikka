@@ -1,5 +1,6 @@
 import {contains,SIZE,type Surface} from '../core/spatial.js'
 import {clamp,mix} from '../core/route.js'
+import {isIsland,sheltered,signAlong,signDepth} from '../stops/footprint.js'
 import {boxes,type Box,type RoofTile} from '../lento/roofs.js'
 
 /** What an outside camera must not pass through. Every such camera asks this one class. */
@@ -45,10 +46,10 @@ function slims(tile:ClearTile){
 }
 
 /** The masts of the tram wires and the signs of the stops. */
-export function posts(masts:readonly (readonly number[])[],stops:readonly {origin:Place&{tx:number;tz:number};sign:{width?:number;side?:number}}[]):Slim[]{
+export function posts(masts:readonly (readonly number[])[],stops:readonly {origin:Place&{tx:number;tz:number};sign:{width?:number;side?:number;code?:string}}[]):Slim[]{
   return [...masts.map(([x,y,z])=>({x,y,z,top:y+8,r:.15})),
-    ...stops.map(({origin:{x,y,z,tx,tz},sign:{width=3.8,side=1}})=>{
-      const depth=side*(width<2?width-.33:1.41+Math.min(.91,width-1.42)/2),along=width<2.85?0:5.25
+    ...stops.map(({origin:{x,y,z,tx,tz},sign:{width=3.8,side=1,code}})=>{
+      const depth=side*(width<2?width-.33:signDepth(width)),along=sheltered(width)?signAlong(isIsland(code)):0
       return {x:x+tx*along-tz*depth,y,z:z+tz*along+tx*depth,top:y+3.7,r:.33}
     })]
 }

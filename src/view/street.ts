@@ -8,7 +8,7 @@ type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'walker'|'view'|'walking'|'pace'> &
-  {showAvatar?:boolean;fined?:boolean}
+  {showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids']}
 interface StreetTime {night:number;season?:string}
 import {createItavayla} from '../itavayla/index.js'
 import {kaarlenkatu} from '../linjat3/index.js'
@@ -23,6 +23,7 @@ import {localSurface} from '../core/spatial.js'
 import {cityCars,createTraffic,type Foreign} from '../traffic/index.js'
 import {clearsSnow} from '../talvi/plough.js'
 import {createWalkers} from '../walkers/index.js'
+import {playerId} from '../core/solids.js'
 import {Avatar,createLife} from '../life/index.js'
 import {Glide} from '../life/glide.js'
 import {createWildlife,type WildlifeThreat} from '../wildlife/index.js'
@@ -299,13 +300,14 @@ export class Neighbours{
     this.cars=cars.slice(0,most)
     region?.draw(cars.slice(most),focus,ctx.night)
     this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
+      aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
       walker:game.walker,limit:[22,38,50][this.detail]})
     this.people.push(...cycles.slice(0,4+this.detail*3))
     if(game.walker&&game.mode==='walk'){
       const p=game.walker
       const {y,...pose}=this.avatar.sample(p,elapsed)
       if(game.view==='follow'&&game.showAvatar!==false)
-        this.people.push({id:98231,x:p.x,y,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0})
+        this.people.push({id:playerId,x:p.x,y,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0})
     }
     this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
@@ -314,6 +316,7 @@ export class Neighbours{
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})
+    game.bystanders=this.people
     // On board, the fleet draws the riders, in step with the tram.
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])
