@@ -6,6 +6,7 @@ import {makeStage,nextPaint,type Stage,type StageSettings} from './view/stage.js
 import {other,isSessionSave,type Session,type SessionSave} from './core/session.js'
 import {releaseGraphics} from './view/recovery.js'
 import {createTrace,describe} from './core/trace.js'
+import {createPace} from './core/pace.js'
 import {heldBy} from './view/held.js'
 import {releases} from './ui/releases.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
@@ -27,6 +28,8 @@ import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
 import type {MetroClient} from './metro/client.js'
 import {Tickets} from './tarkastus/index.js'
+import {lines as winterLines} from './talvi/index.js'
+import {caption} from './ui/caption.js'
 import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 
 type Page=Parameters<Pages['show']>[0]
@@ -56,6 +59,8 @@ function preference(out:Settings,name:string,value:unknown):boolean {
 declare global {
   interface Window {__ratikkaSmoke?:string;ratikka?:Player}
 }
+// Settings that rebuild pictures, buffers or the city, and so may end a page.
+const heavy=new Set(['quality','resolution','shadows','reflections','optics','season','weather'])
 const message=(error:unknown)=>error instanceof Error?error.message:String(error)
 
 const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
@@ -121,6 +126,9 @@ export class Player{
   nextSave:number
   private marks:number[]=[]
   private riding=0
+  private nextPace=15
+  private readonly pace=createPace()
+  private changed=''
   nextMap:number
   stale:boolean
   interrupted:boolean
@@ -194,6 +202,11 @@ export class Player{
     this.input=new Controls(this)
     this.tickets=new Tickets(this,{read:()=>getItem('ticket'),write:value=>{putItem('ticket',value)}})
     this.hud=new HUD(this)
+    stage.winter.on=cue=>{
+      if(cue==='seen')tell('A car is parked too close to the track. Slow down.',4200)
+      else if(cue==='stopped')tell('The car blocks the track. Ring the bell, then report it.',4200)
+      else if(cue!=='away'&&settings.captions)caption(winterLines[cue],4.5)
+    }
     this.title=new Title(this)
     this.pages=new Pages(this)
     this.menu()
@@ -343,7 +356,13 @@ export class Player{
   setting(name:string,value:unknown){
     // Ultra draws High's city and spends more on light, shadows and reflections.
     if(name==='quality'){settings.ultra=value===3;if(settings.ultra)value=2}
+    const before=settings[name as keyof Settings]
     if(!preference(settings,name,value))return
+    // Name the change before the work it causes, in case that ends the page.
+    if(heavy.has(name)&&this.game.mode!=='menu'&&before!==settings[name as keyof Settings]){
+      this.changed=`${name} ${before} to ${settings[name as keyof Settings]}`
+      this.note('changing '+this.changed)
+    }
     if(name==='season'||name==='weather')settings.live=false
     if(name==='live'&&settings.live){
       settings.time=null
@@ -482,7 +501,7 @@ export class Player{
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true;this.note('under way');this.riding=0;this.marks=[2,5,15,30,60,180,600]}
+        else {this.play();started=true;this.note('under way');this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,15,30,60,180,600]}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -569,6 +588,7 @@ export class Player{
   action(a='',b?:HTMLButtonElement):void|Promise<void>|Bird{
     if(this.loading)return
     if(this.playing&&!this.stage.lens.bird&&this.tickets.action(a))return
+    if(this.playing&&!this.metro&&!this.stage.lens.bird&&!this.stage.lens.free&&this.stage.winter.action(a))return
     if(this.subway?.action(a,b))return
     const {game:g,stage:s}=this
     const w=this.metro
@@ -666,7 +686,23 @@ export class Player{
     trace.step(`${step} · ${mesh} MB shapes, ${picture} MB pictures, ${geometries}/${textures} on the graphics chip, ${city.active.size} tiles`,{
       'peak shapes MB':mesh,'peak pictures MB':picture,screen:innerWidth+'×'+innerHeight+' at '+devicePixelRatio,picture:size.width+'×'+size.height,
       scenery:settings.ultra?'ultra':['light','balanced','high'][settings.quality],reduced:graphics.eased,scale:settings.resolution,
-      shadows:settings.shadows,reflections:settings.reflections,'sun shafts':settings.optics})
+      shadows:settings.shadows,reflections:settings.reflections,'sun shafts':settings.optics,
+      sky:settings.season+', '+settings.weather+', '+Math.floor(this.game.clock/3600%24)+' h'})
+  }
+  /** What the last stretch cost, and what its final frame drew. */
+  private speed(){
+    const {render,programs}=this.stage.display.info,pace=this.pace.read()
+    return pace&&` · ${pace}, ${render.calls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${programs?.length??0} shaders`
+  }
+  private follow(){
+    const at=(s:number)=>Math.round(s)+' s into the journey'
+    if(this.marks.length&&this.riding>=this.marks[0]){
+      this.note(at(this.marks.shift()??0)+this.speed())
+      while(this.nextPace<=this.riding)this.nextPace+=15
+    }else if(this.riding>=this.nextPace){
+      this.note(at(this.nextPace)+this.speed(),false)
+      this.nextPace+=15
+    }
   }
   private checkpoint(now:number){
     if(now<=this.nextSave)return
@@ -675,7 +711,9 @@ export class Player{
   }
   frame(now:number){
     try{
+      const gap=now-this.last,began=performance.now(),riding=this.playing&&this.last>0
       if(!this.interrupted)this.step(now)
+      if(riding&&this.playing)this.pace.frame(gap,performance.now()-began)
       this.guard.passed()
     }catch(error){
       const over=this.guard.failed()
@@ -697,7 +735,8 @@ export class Player{
     }
     if(!this.loading){
       if(this.playing){
-        if(this.marks.length&&(this.riding+=dt)>=this.marks[0])this.note(this.marks.shift()+' s into the journey')
+        this.riding+=dt
+        this.follow()
         const m=this.metro?.journey,free=this.stage.lens.bird||this.stage.lens.free
         const held=this.input.sample(dt),input=free?held:this.tickets.update(dt,held)
         if(m)this.subway?.frame(now,dt,input)
@@ -719,6 +758,11 @@ export class Player{
         this.title.tick()
       }
       this.stale=false
+      if(this.changed){
+        this.note('changed '+this.changed)
+        this.changed=''
+        this.marks=[this.riding+2,this.riding+5,...this.marks.filter(s=>s>this.riding+5)]
+      }
     }
   }
 }

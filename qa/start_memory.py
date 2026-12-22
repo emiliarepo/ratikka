@@ -19,14 +19,14 @@ LIBC = ctypes.CDLL('/usr/lib/libSystem.dylib')
 
 # Counts what the page asks WebGL to hold. Drivers add padding and copies.
 COUNT = """(()=>{
-  const total={buffer:0,texture:0,target:0,peak:0},big=[]
+  const total={buffer:0,texture:0,target:0,peak:0,sent:0},big=[]
   window.__gpu=total;window.__gpuBig=big
   window.__shaders={count:0,ms:0,worst:0};window.__long=[];window.__lost=0
   addEventListener('webglcontextlost',()=>__lost++,true)
   const sizes=new WeakMap(),bound=new WeakMap()
   const set=(o,kind,n)=>{
     if(!o)return
-    total[kind]+=n-(sizes.get(o)?.[1]??0);sizes.set(o,[kind,n])
+    total.sent+=n;total[kind]+=n-(sizes.get(o)?.[1]??0);sizes.set(o,[kind,n])
     total.peak=Math.max(total.peak,total.buffer+total.texture+total.target)
     if(n>8e6)big.push([kind,Math.round(n/1e5)/10,Math.round(performance.now())])
   }
@@ -55,6 +55,45 @@ COUNT = """(()=>{
     P[n]=function(...a){const t=performance.now(),r=old.apply(this,a),d=performance.now()-t
       __shaders.ms+=d;__shaders.worst=Math.max(__shaders.worst,d);if(n==='linkProgram')__shaders.count++;return r}}
   let last=performance.now();const beat=()=>{const n=performance.now();if(n-last>250)__long.push([Math.round(last),Math.round(n-last)]);last=n;setTimeout(beat,20)};beat()
+  // Every frame with what it compiled and uploaded, for the first seconds of a ride.
+  window.__beats=[];let mark=performance.now(),old=[0,0,0]
+  const each=()=>{const n=performance.now(),now=[__shaders.count,__shaders.ms,total.sent]
+    __beats.push([Math.round(n),Math.round(n-mark),now[0]-old[0],Math.round(now[1]-old[1]),Math.round((now[2]-old[2])/1e4)/100]);mark=n;old=now;requestAnimationFrame(each)};requestAnimationFrame(each)
+})()"""
+
+# Frame costs over a few seconds. Reading one pixel back makes the page wait for
+# the graphics chip, so `chip` is the wait left after the page has submitted.
+FRAMES = """async([seconds,sync])=>{
+  const stage=ratikka.stage,display=stage.display,gl=stage.gl,rows=[],passes={},pixel=new Uint8Array(4)
+  const frame=stage.frame,render=display.render,play=ratikka.step
+  let shadowed=0,count=0
+  display.render=function(scene,camera){
+    const t=this.getRenderTarget(),k=t?`${t.width}x${t.height}`:'screen',before=this.info.render.calls,tri=this.info.render.triangles,at=performance.now()
+    render.call(this,scene,camera)
+    const r=passes[k]??={n:0,calls:0,triangles:0,ms:0};r.n++;r.calls+=this.info.render.calls-before;r.triangles+=this.info.render.triangles-tri;r.ms+=performance.now()-at}
+  let last=0
+  stage.frame=function(...a){
+    const t=performance.now()
+    frame.apply(this,a)
+    const cpu=performance.now()-t
+    if(sync)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+    rows.push([last?t-last:0,cpu,performance.now()-t-cpu,display.info.render.calls,display.info.render.triangles]);last=t}
+  await new Promise(r=>setTimeout(r,seconds*1000))
+  stage.frame=frame;display.render=render
+  const col=i=>rows.slice(1).map(r=>r[i]).sort((a,b)=>a-b),q=(a,f)=>Math.round((a[Math.floor((a.length-1)*f)]??0)*10)/10
+  const say=i=>[q(col(i),.5),q(col(i),.95),q(col(i),1)]
+  return {fps:Math.round(rows.length/seconds*10)/10,gap:say(0),page:say(1),chip:say(2),calls:say(3),triangles:say(4),
+    passes:Object.fromEntries(Object.entries(passes).map(([k,r])=>[k,{'per frame':Math.round(r.n/rows.length*100)/100,calls:Math.round(r.calls/r.n),triangles:Math.round(r.triangles/r.n),ms:Math.round(r.ms/r.n*10)/10}])),
+    pixels:[display.domElement.width,display.domElement.height],programs:display.info.programs.length}
+}"""
+
+# A Mac keeps compiled shaders between runs. A new constant in each makes them
+# as new to it as they are to a phone on its first ride.
+COLD = """(()=>{
+  const P=WebGL2RenderingContext.prototype,old=P.shaderSource,n=(Math.random()*1e-9).toExponential(6)
+  P.shaderSource=function(s,text){
+    const out=text.includes('pc_fragColor')?'pc_fragColor.a':text.includes('gl_Position')?'gl_Position.x':'',end=text.lastIndexOf('}')
+    return old.call(this,s,out&&end>0?text.slice(0,end)+out+'+='+n+';'+text.slice(end):text)}
 })()"""
 
 LAYERS = """()=>{
@@ -145,7 +184,7 @@ def split(pid):
     return [line.strip() for line in text.splitlines()[3:22]]
 
 
-def run(engine, url, key, stop, seconds, detail, shot, preferences=None):
+def run(engine, url, key, stop, seconds, detail, shot, preferences=None, then=(), frames=0, cold=False):
     before = set(processes(engine))
     with sync_playwright() as pw:
         options = dict(channel='chromium', args=['--enable-gpu', '--use-angle=metal']) if engine == 'chromium' else {}
@@ -161,6 +200,8 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None):
             page.on('pageerror', lambda e: result['errors'].append(str(e)))
             page.on('console', lambda m: result['errors'].append(m.text[:300]) if m.type in ('error', 'warning') else None)
             page.add_init_script(COUNT)
+            if cold:
+                page.add_init_script(COLD)
             if preferences:
                 page.add_init_script('localStorage.getItem("ratikka.v1.preferences")||localStorage.setItem('
                                      f'"ratikka.v1.preferences",{json.dumps(json.dumps(preferences))})')
@@ -176,7 +217,7 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None):
                 if detail:
                     result[name]['split'] = {k: split(p) for k, p in pids.items()}
             note('at menu')
-            page.evaluate('__gpu.peak=0;__gpuBig.length=0;__long.length=0')
+            page.evaluate('__gpu.peak=0;__gpuBig.length=0;__long.length=0;__beats.length=0')
             page.locator('#menu [data-do=ride]').tap()
             page.locator('#route-dir').wait_for()
             page.locator('#route-dir').tap()
@@ -189,6 +230,7 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None):
             began = time.monotonic()
             page.locator('[data-do=launch]:visible').first.tap()
             page.wait_for_function('ratikka.playing&&!ratikka.loading&&document.querySelector("#load").hidden')
+            result['under way'] = page.evaluate('Math.round(performance.now())')
             result['start seconds'] = round(time.monotonic() - began, 1)
             sampler.phase = 'ride'
             page.wait_for_timeout(2000)
@@ -196,10 +238,30 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None):
             if shot:
                 page.screenshot(path=shot)
             page.wait_for_timeout(max(0, seconds - 2) * 1000)
+            result['frames'] = {}
+
+            def cost(name):
+                if frames:
+                    result['frames'][name] = [page.evaluate(FRAMES, [frames, sync]) for sync in (False, True)]
+            cost('ride')
+            for change in then:
+                # The way a player does it: the page stops the ride and covers the picture.
+                name, value = change.split('=')
+                sampler.phase = 'settings page'
+                page.evaluate("ratikka.open('pause');ratikka.open('settings')")
+                page.wait_for_timeout(2500)
+                sampler.phase = change
+                page.evaluate("([k,v])=>ratikka.setting(k,v)", [name, json.loads(value)])
+                page.wait_for_timeout(2500)
+                sampler.phase = change + ' riding'
+                page.evaluate("ratikka.play()")
+                page.wait_for_timeout(9000)
+                note(change)
+                cost(change)
             sampler.phase = 'settled'
             page.wait_for_timeout(1500)
             note('after ride')
-            result.update(stalls=page.evaluate('__long'), big=page.evaluate('__gpuBig'), lost=page.evaluate('__lost'),
+            result.update(stalls=page.evaluate('__long'), big=page.evaluate('__gpuBig'), beats=page.evaluate('__beats'), lost=page.evaluate('__lost'),
                           state=page.evaluate('({key:ratikka.game.key,mode:ratikka.game.mode,s:Math.round(ratikka.game.train.s)})'))
         except Exception as error:
             result['failed'] = str(error)[:600]
@@ -222,6 +284,11 @@ def main():
     parser.add_argument('--seconds', type=int, default=20, help='how long to ride before the last reading')
     parser.add_argument('--set', nargs='*', default=[], metavar='NAME=VALUE',
                         help='saved preferences, such as quality=1 optics=true')
+    parser.add_argument('--then', nargs='*', default=[], metavar='NAME=VALUE',
+                        help='settings to change one after another during the ride')
+    parser.add_argument('--frames', type=int, default=0, metavar='SECONDS',
+                        help='measure frame costs for this long at each step')
+    parser.add_argument('--cold', action='store_true', help='make every shader new to the machine, as on a first visit')
     parser.add_argument('--detail', action='store_true', help='split each process by kind of memory')
     parser.add_argument('--out', type=Path, default=OUT / 'start-memory')
     parser.add_argument('--name', default='run')
@@ -229,7 +296,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     with pinned_city(args.stage, args.web) as url:
         result = run(args.engine, url, args.key, args.stop, args.seconds, args.detail, args.out / f'{args.name}.png',
-                     {k: json.loads(v) for k, v in (pair.split('=') for pair in args.set)})
+                     {k: json.loads(v) for k, v in (pair.split('=') for pair in args.set)}, args.then, args.frames, args.cold)
     (args.out / f'{args.name}.json').write_text(json.dumps(result, indent=1))
     print(args.name, args.engine, args.key, json.dumps(result['footprint']), 'start', result.get('start seconds'),
           'failed', result.get('failed'), 'errors', result['errors'][:3])
