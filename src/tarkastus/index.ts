@@ -21,13 +21,12 @@ interface Host {
 }
 interface Storage {read():unknown;write(value:Wallet):void}
 
-const lines:Record<Exclude<Notice,'caught'>|'bought'|'launch'|'slide'|'landed'|'stone',string>={
+const lines:Record<Exclude<Notice,'caught'>|'launch'|'slide'|'landed'|'stone',string>={
   hello:'Hyvää päivää. Matkalippujen tarkastus. / God dag. Biljettkontroll.',
   ask:'Matkalippu, kiitos. / Biljetten, tack.',
   pockets:'Se oli ihan varmasti tässä taskussa. / Den var alldeles säkert i den här fickan.',
   thanks:'Kiitos. Hyvää matkaa. / Tack. Trevlig resa.',
   goodbye:'Kiitos. Hyvää päivänjatkoa. / Tack. Ha en bra dag.',
-  bought:'Kiitos. Hyvää matkaa. / Tack. Trevlig resa.',
   launch:'Matkustaja poistuu vaunusta. / En passagerare lämnar vagnen.',
   slide:'Varokaa matkustajaa. / Se upp för passageraren.',
   landed:'Kiitos, että matkustitte kanssamme. / Tack för att ni reste med oss.',
@@ -260,7 +259,6 @@ export class Tickets {
         wallet.bought=this.clock
         this.save()
         this.app.stage.sound.antic('ticket')
-        this.say('bought',3)
       }
       tell('Ticket valid until '+time(wallet.bought!+VALID))
     }
