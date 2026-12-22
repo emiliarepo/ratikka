@@ -3,7 +3,7 @@ import {transform,V} from '../life/kit.js'
 import {canoe} from './props.js'
 import {beat,blend,glance,type Scene,type Spot} from './staging.js'
 
-const EAST=-Math.PI/2,HALF=.95,SEAT=.91,UP=.09
+const EAST=-Math.PI/2,HALF=.95,SEAT=.91,UP=.12
 // When, where and which way. The one in front wants to go right, the one behind left.
 const PATH=[[0,-4.4,1.6,EAST],[3,-4.4,1.6,EAST],[8.5,.2,1.6,EAST],[9.5,.2,1.6,EAST],[12,.2,1.6,EAST-1.1],[13,.2,1.6,EAST-1.1],
   [16.5,.2,1.6,EAST+.9],[17.5,.2,1.6,EAST+.9],[26,.2,1.6,EAST-2*Math.PI],[27,.2,1.6,EAST-2*Math.PI],[31,3.4,1.6,EAST-2*Math.PI]] as const
