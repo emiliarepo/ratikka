@@ -9,7 +9,7 @@ import {Ground,hydrate,type Tile} from '../web/town/ground/spatial.js'
 import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import {advanceWalkSupport,stationStep} from '../web/stations/parts/access/walk-surface.js'
 import {soukkaPlan,soukkaTileKeys} from '../web/stations/metro/soukka/plan.js'
-import {prepareSoukka,soukkaAccess,soukkaRoom,soukkaTerrainRoom} from '../web/stations/metro/soukka/access.js'
+import {prepareSoukka,soukkaAccess,soukkaRoom,open} from '../web/stations/metro/soukka/access.js'
 import {exitBanks} from '../web/stations/parts/platforms/wayfinding.js'
 import {alaHall} from '../web/stations/parts/platforms/ala.js'
 import {signs} from '../web/stations/parts/platforms/finishes.js'
@@ -414,8 +414,8 @@ test('Soukka packed streets support both directions, including the covered B pla
   const stop=structuredClone(station)
   assert.deepEqual(exitBanks(stop).map(bank=>bank?.[0]),['C','A, B'])
   const original=stop.entrances
-  const room=await soukkaTerrainRoom([stop],'light',{ground,reader})
-  assert.ok('fit' in room)
+  const room=await open({stations:[stop],quality:'light',ground,reader,suppressed:new Set()})
+  assert.ok(room.street.fitTile)
   assert.deepEqual(room.points.map(p=>p.label),['A','B','C'])
   const {doors}=soukkaPlan(stop)
   const pose=([x,y,z]:Point)=>({x,y,z,bearing:0,pitch:0})
@@ -423,7 +423,7 @@ test('Soukka packed streets support both directions, including the covered B pla
   for(const key of soukkaTileKeys){
     const raw=await reader.read(key)
     const before=raw.blocked.slice()
-    const tile=await room.fit.fitTile(raw)
+    const tile=await room.street.fitTile(raw)
     assert.deepEqual(raw.blocked,before)
     assert.ok(!raw.buildings.some(b=>b.renderTri))
     assert.ok(tile.buildings.some(b=>b.renderTri))
@@ -453,7 +453,7 @@ test('Soukka packed streets support both directions, including the covered B pla
   }
   const changed=await reader.read(soukkaTileKeys[0])
   changed.buildings.find(b=>b.id==='bw1109614273')!.tri[0]++
-  await assert.rejects(room.fit.fitTile(changed),/shell revision/)
+  await assert.rejects(room.street.fitTile(changed),/shell revision/)
   room.dispose()
   assert.equal(stop.entrances,original)
   assert.equal(ground.passageContact,undefined)

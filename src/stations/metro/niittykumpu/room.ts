@@ -1,3 +1,4 @@
+import {stationRoom,type Site} from '../../room.js'
 import {registerHallDoors} from '../west/registration.js'
 import {Group,Plane,ShapeUtils,Vector2,Vector3} from 'three'
 import type {Ground} from '../../../town/ground/spatial.js'
@@ -9,10 +10,10 @@ import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import type {Point,Station} from '../../parts/platforms/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {angle,banks,hall,lifts,niittykumpuDoors,passageFixtures,platform,portals,roof,street,turn,world,type Plan} from './access.js'
-export {underpassShells} from './access-view.js'
-import {createNiittykumpuAccess,createUnderpassCovers} from './access-view.js'
+import {underpassShells,createNiittykumpuAccess,createUnderpassCovers} from './access-view.js'
 import {createMallStreet} from './street-view.js'
-export {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuWaterCut} from './openings.js'
+import {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuWaterCut} from './openings.js'
+export {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuWaterCut,underpassShells as shells,niittykumpuWaterCut as sea}
 
 const [x0,,z0]=world([0,0],0),c=Math.cos(angle),s=Math.sin(angle)
 function local(x:number,z:number):Plan{return [c*(x-x0)+s*(z-z0),c*(z-z0)-s*(x-x0)]}
@@ -45,6 +46,10 @@ function opening(plan:Plan[],walled:readonly boolean[]=[]){
     if(!walled[i])plane.constant-=.03
     return plane
   })]
+}
+
+export async function open({stations,quality,ground}:Site){
+  return stationRoom({...westHall(stations,quality,ground),street:{cut:niittykumpuTerrainCut,fitTile:fitNiittykumpuTile}})
 }
 
 export function westHall(stations:readonly Station[],quality:'light'|'high',ground:Ground){
