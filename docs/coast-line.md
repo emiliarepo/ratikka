@@ -181,7 +181,7 @@ Give `regional_rail` the tiles from before `ring_city` with `--ground`. The pass
 | Tightest vertical curve on a main track | 139 m | 1,726 m |
 | Decks under the rails | 0 | 37 |
 
-In the whole city the steepest main track goes from 3.52% to 1.28%. The decks agree with Fintraffic's bridge list, except the bridges at Angervotie and Mätäjoki, where the ground model is less than 1.25 m below the track bed.
+In the whole city the steepest main track goes from 3.52% to 1.28%. The decks agree with Fintraffic's bridge list, except at Angervotie and Mätäjoki. Mätäjoki is a river in a pipe under the bank, so it needs no deck. At Angervotie a cycleway tunnel (`w25595808`) runs under the tracks, but the height survey has a closed bank there. The ground must be cut to about 18 m before a deck can follow.
 
 ### Tunnels
 
@@ -201,7 +201,7 @@ The bake also has the houses over platform stairs as solid blocks. `stairwells` 
 
 `python -m compiler.coast CITY OUTPUT HSL_ZIP PBF` adds the trains to a city that already has its tracks. It writes new paths, network, timetable and service files, and no tiles. A line ends where the track ends. The present map stops 23 m past the middle of Kauklahti, which is enough for one unit. The bake doesn't run it yet.
 
-Both lines were driven through all stops both ways at 15 and 60 Hz steps. The train stopped within 0.4 m of every mark, and no track is steeper than 1.3%. At every stop a player could wait, board, get off and walk along the platform, with the floor within 0.07 m of the doors. One door of an E train at Pasila opens past the end of platform 8.
+Both lines were driven through all stops both ways at 15 and 60 Hz steps. The train stopped within 0.4 m of every mark, and no track is steeper than 1.3%. At every stop a player could wait, board, get off and walk along the platform, with the floor within 0.07 m of the doors. One door of an E train at Pasila opened past the end of platform 8. In a later trial city that platform reaches from 72 m behind the middle of the train to more than 100 m ahead, and the train is 38 m each way. Look at it once more in the finished city.
 
 ### Trains past Tikkurila
 
@@ -306,6 +306,66 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 - Trains need two or three coupled units.
 - Trains that only pass use the normal timetable with a [`passing` route](#trains-past-tikkurila).
 
+### Station parts
+
+[`coast-plan.ts`](../src/stations/rail/coast-plan.ts) lists the stairs, ramps, lifts, passages, footbridges and missing roofs of all eleven stations, and the solid houses that give way to them. [`coast.ts`](../src/stations/rail/coast.ts) builds them from the shared parts. They appear only in a city that has the A train, so the city without coast trains is unchanged. A test walks every way down and checks the slopes and lifts without a city.
+
+Positions, step counts and lift doors come from OpenStreetMap, and floors from the height survey. The two agree: all six flights with counted steps between two surveyed heights come out at 14 to 16 cm a step. In a trial city all eleven stations build. Every way in the plan can be walked, except that three stairs start on the street or beside the platform, where only the ground carries you.
+
+**These heights are estimates.** Check them first in the finished city:
+
+- Ring I at Leppävaara: 16.35 m, the height of the bridge in the city. The 53 steps suggest about 17.6 m.
+- The footbridge at Pitäjänmäki (29.6 m) and the one at Kera (35.2 m), from their step counts. The city has no footbridge at Pitäjänmäki, so the plan draws it.
+- The hall floor at Espoo: 16.4 m, from the clearance over the rails.
+- Kilo, Kauniainen, Koivuhovi, Tuomarila and Espoo: the number of steps, from the climb.
+
+**Still missing from the plan**, because no source gives a position:
+
+- The roofs at Kauniainen and Tuomarila. HSL's map and the photos from the air show them. Measure them on the design maps.
+- The lifts at Vantinportti in Kauklahti. HSL's map shows one for each platform.
+- Valimo's lift is mapped at the foot of the stairs. The plan moves it 1.7 m west, clear of them. A photo shows it beside the stairs.
+- Escalators at Espoo, for now ordinary stairs. The stairs and lift on the south side of the hall are left out, because that way is closed.
+- Walls, ceilings and lights in the passages. The plan has only their floors and the cut in the ground.
+- The ways to the bus stops at Kauniainen, to Sello, and past the temporary fences.
+
+What gives each place its look, from the [photos](#photos):
+
+| Station | Look |
+| --- | --- |
+| Valimo | Dark steel roof on paired posts with concrete feet, on both sides of a glazed stair house. White lift tower. Underpass with sand-coloured tiles. Red brick and glass offices around it. |
+| Pitäjänmäki | Red sheet-metal roof with cream timber rafters on blue-grey steel posts. Long glazed stair up to the footbridge. Painted landscape on the hall wall south of platform 4. Old station house with a red roof to the north. |
+| Mäkkylä | No recent photo. |
+| Leppävaara | Wide glass roofs on one row of dark blue posts, blue beams over the tracks. White steel stairs with glass roofs up to Ring I. Passage with brown and green floor tiles, dark walls with round pictures, white ceiling. |
+| Kilo | Dark roofs with a warm wooden ceiling on dark slabs. Ribbed glass vault over the stairs, and a clock in a tall steel arch. Black fence between the tracks. |
+| Kera | Dark steel footbridge between three glazed towers, no platform roof. Work sites all around. |
+| Kauniainen | Dark roofs with a wooden ceiling and a light strip along the edge, thick black round posts. Board-marked concrete in the passage. Old station house in yellow with a red roof. |
+| Koivuhovi | One wide roof like a shallow V, with a wooden ceiling, black round posts and glass along the edges. |
+| Tuomarila | One dark roof along the middle of the island, seen only from the air. |
+| Espoo | Grey hall with large windows across the tracks. No photo at eye level. |
+| Kauklahti | Light blue wooden station house from 1903 with white trim. Small shelters, no long roof. |
+
+All the new platforms from Kilo to Tuomarila share light paving, a white edge, a dark band, a yellow line and a grey guide strip.
+
+### Order of the stations
+
+Boardings on a weekday in November 2016, the newest open figures by station ([HSL](https://hri.fi/data/en/dataset/hsl-n-nousijamaarat-pysakeittain)). Kilo to Tuomarila have been rebuilt since.
+
+| Station | Boardings | Station | Boardings |
+| --- | ---: | --- | ---: |
+| Leppävaara | 13,417 | Kauniainen | 1,878 |
+| Espoo | 4,913 | Tuomarila | 1,706 |
+| Kauklahti | 2,198 | Kera | 1,472 |
+| Kilo | 2,172 | Koivuhovi | 1,144 |
+| Valimo | 2,133 | Mäkkylä | 547 |
+| Pitäjänmäki | 1,905 | | |
+
+Two people can work side by side, because the stations fall into two families:
+
+1. **Leppävaara**, then Espoo, Valimo, Pitäjänmäki and Mäkkylä. Each has a roof of its own.
+2. **Kilo**, then Kauniainen, Koivuhovi, Tuomarila and Kera. The first builds the wooden roof, the paving and the lamp posts that the next three share.
+
+Kauklahti comes last. Espoo and Kauklahti need photos at eye level first. Give each station its own file for its look, and touch only its own entry in the plan.
+
 ### Steps
 
 1. Sources: pin the sheets and the OSM strip, and widen the extent for the next bake. **Done.** The bake itself comes after version 2.3.0.
@@ -313,6 +373,6 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 3. Track, Leppävaara to Kauklahti, with the tunnel and the hall at Espoo. **Done in the compiler and client as far as Espoo**, and tried with an E train. Kauklahti waits for the wider map.
 4. Main line north: tracks, platforms and roofs at Koivukylä and Rekola, and the way trains leave at the map edge. **Done in the compiler and client**, and tried with the K, R, Z, T and D trains. Players see it with the next city.
 5. Timetable. Tracks, turns and distance for the trains above are **done in the compiler and client**, and tried for a whole week. U, L, Y and H are done the same way, and wait for the wider map. The long-distance trains are left.
-6. Stations, one owner each, from Valimo westwards. Tuomarila, Espoo and Kauklahti last, because they lack photos and change most.
+6. Stations, one owner each, in [this order](#order-of-the-stations). The [parts](#station-parts) of every station are written as data and wait for the city.
 
 Steps 2 and 4 don't need the wider map. Step 3 can be written before the bake, but is only finished after it.

@@ -278,6 +278,7 @@ Fetched on 22 December 2026 for the [coast line](coast-line.md). They stay in th
 | `west-strip.osm` | [Overpass API](https://overpass-api.de/), same terms. See the [query](#western-strip). | `ccc0c2d1637db0f13f7ca2b91a64e81bc582a864d8d407dc4b4ea2b16f03da2a` |
 | `L4131D.tif` | [National Land Survey 2 m model](https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L41/), CC BY 4.0 | `b24fe31eeb761f50fcd7a595f478965c4ccbd021d6bf5711343d5d1e5523c34a` |
 | `L4131F.tif` | Same | `0820e0fd17eecda16239f395e01a9edd5132bcdcd5592e6620ee34a41b3aa808` |
+| `train.json` | [HSL boardings by station](https://hri.fi/data/en/dataset/hsl-n-nousijamaarat-pysakeittain), trains, November 2016, CC BY 4.0. Fetched on 23 December 2026. Sets the [order of the stations](coast-line.md#order-of-the-stations). | `5408c9ca522cc64c6c78018dcb82d418cc38786d9804c4cc0dbbf4ccaf399488` |
 
 #### Western strip
 
