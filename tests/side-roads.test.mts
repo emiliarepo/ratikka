@@ -105,7 +105,9 @@ test('only one layer drives a road that both know',()=>{
 test('cars drive straight on where the tracks leave the road',()=>{
   const bent=rails.filter((_,i)=>rails[i-i%2]<=0)
   const net=build([way([-700,0,0,0],4),way([0,0,1490,0],4)],bent,[-1500,-1500,1500,1500],true,drivenLanes(known,bent))
-  const {entered,left}=run(15,120,net,known,a=>assert.ok(a.x<60,'two layers on the road at '+a.x))
+  // Without the side road there is no other way on.
+  const plain={version:1,modes:{car:known.modes.car.slice(0,4).map(e=>({...e,next:e.next.filter(([i])=>i<4)}))}}
+  const {entered,left}=run(15,120,net,plain,a=>assert.ok(a.x<60,'two layers on the road at '+a.x))
   assert.ok(entered>4,entered+' cars drove onto the tram street')
   assert.ok(left>4,left+' cars drove off it')
 })

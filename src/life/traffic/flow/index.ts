@@ -579,7 +579,9 @@ export class Flow{
   /** Whether cars here drive along a road at this place, in this direction. */
   drives(x:number,z:number,tx:number,tz:number){
     const {net}=this,{points:p,first}=net
-    return !!this.cells.get(this.cell(x,z))?.some(e=>{
+    // A lane can lie in the next cell from the middle of its road.
+    const cells=new Set([this.cell(x-9,z-9),this.cell(x+9,z-9),this.cell(x-9,z+9),this.cell(x+9,z+9)])
+    return [...cells].some(k=>this.cells.get(k)?.some(e=>{
       const half=(net.forward[e]+net.back[e])*1.7+2.5
       for(let i=first[e]+1;i<first[e+1];i++){
         const u=p[2*i-2],w=p[2*i-1],dx=p[2*i]-u,dz=p[2*i+1]-w,d=Math.hypot(dx,dz)||1,dot=(tx*dx+tz*dz)/d
@@ -588,7 +590,7 @@ export class Flow{
         if(along>-1&&along<d+1&&Math.abs((x-u)*dz-(z-w)*dx)<half*d)return true
       }
       return false
-    })
+    }))
   }
   private openDoors(e:number){
     const {net,door}=this
