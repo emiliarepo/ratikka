@@ -317,15 +317,18 @@ Positions, step counts and lift doors come from OpenStreetMap, and floors from t
 - Ring I at Leppävaara: 16.35 m, the height of the bridge in the city. The 53 steps suggest about 17.6 m.
 - The footbridge at Pitäjänmäki (29.6 m) and the one at Kera (35.2 m), from their step counts. The city has no footbridge at Pitäjänmäki, so the plan draws it.
 - The hall floor at Espoo: 16.4 m, from the clearance over the rails.
+- The map joins Valimo's stairs to the middle of the path. The plan starts them at the east wall, 3.2 m from there, behind the lift, as in the photos. The stairs also end 8 m earlier than on the map, because 30 steps need no more length.
+- Mäkkylä's west stairs start at the wall for the same reason, and the lift moves 1.9 m east, out of the path. Its walls, ceilings and lights are guesses, because no photo shows them.
+- The raised pavements under the bridges at Pitäjänmäki: 16.1 m west and 15.95 m east, from the step counts and the clearance under the bridges. The hall on the footbridge has glass walls and a flat roof, because no photo shows it up close.
 - Kilo, Kauniainen, Koivuhovi, Tuomarila and Espoo: the number of steps, from the climb.
 
 **Still missing from the plan**, because no source gives a position:
 
 - The roofs at Kauniainen and Tuomarila. HSL's map and the photos from the air show them. Measure them on the design maps.
 - The lifts at Vantinportti in Kauklahti. HSL's map shows one for each platform.
-- Valimo's lift is mapped at the foot of the stairs. The plan moves it 1.7 m west, clear of them. A photo shows it beside the stairs.
 - Escalators at Espoo, for now ordinary stairs. The stairs and lift on the south side of the hall are left out, because that way is closed.
-- Walls, ceilings and lights in the passages of every station except Leppävaara and Espoo. The others have only floors and the cut in the ground.
+- The red timber roofs at Pitäjänmäki and the steel mesh round the stairs and lift at Valimo. Both have the ordinary dark roof or glass.
+- Walls, ceilings and lights at Kera, Koivuhovi, Tuomarila, Kauniainen and Kauklahti. They have only floors and the cut in the ground.
 - The ways to the bus stops at Kauniainen and past the temporary fences.
 
 #### Finish a station with data

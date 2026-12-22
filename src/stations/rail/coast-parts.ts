@@ -48,21 +48,21 @@ export function glassRoof({axis:[a,b],width}:Canopy,m:StationBatch,glass:Batch,w
   }
 }
 
-/** Glass over stairs outside, on a white steel lattice. */
-export function glassStairs([a,b]:readonly [Point,Point],width:number,m:StationBatch,glass:Batch){
+/** Glass over stairs outside, on a steel lattice. */
+export function glassStairs([a,b]:readonly [Point,Point],width:number,m:StationBatch,glass:Batch,steel=white){
   const {pose,length}=wellPose({points:[a,b]}),low=a[1]<b[1]?a:b
   const at=(r:number,h:number,s:number):Point=>xyz(pose,r,lerp3(a,b,s/length)[1]+h,s)
   const bays=Math.max(1,Math.round(length/2.6)),step=length/bays
   for(const e of [-1,1]){
     const r=e*(width/2+.12)
-    for(const h of [-.35,1.15,2.7])m.beam(at(r,h,0),at(r,h,length),.09,.11,white)
+    for(const h of [-.35,1.15,2.7])m.beam(at(r,h,0),at(r,h,length),.09,.11,steel)
     for(let i=0;i<=bays;i++){
-      m.beam(at(r,-.4,i*step),at(r,2.7,i*step),.08,.08,white)
-      if(i<bays)m.beam(at(r,1.15,i*step),at(r,-.35,(i+1)*step),.05,.05,white)
+      m.beam(at(r,-.4,i*step),at(r,2.7,i*step),.08,.08,steel)
+      if(i<bays)m.beam(at(r,1.15,i*step),at(r,-.35,(i+1)*step),.05,.05,steel)
     }
     glass.quad(at(r,1.2,0),at(r,2.66,0),at(r,2.66,length),at(r,1.2,length),pane)
   }
-  for(let i=0;i<=bays;i++)m.beam(at(-width/2-.3,2.78,i*step),at(width/2+.3,2.78,i*step),.07,.1,white)
+  for(let i=0;i<=bays;i++)m.beam(at(-width/2-.3,2.78,i*step),at(width/2+.3,2.78,i*step),.07,.1,steel)
   glass.quad(at(-width/2-.35,2.86,0),at(width/2+.35,2.86,0),at(width/2+.35,2.86,length),at(-width/2-.35,2.86,length),pane)
   for(let i=1;i<bays;i+=2)m.glow.beam(at(-.3,2.68,i*step),at(.3,2.68,i*step),.12,.06,glowing)
   for(let i=1;i<bays;i+=3)m.lamp(at(0,2.6,i*step),8.5,38)
@@ -71,7 +71,7 @@ export function glassStairs([a,b]:readonly [Point,Point],width:number,m:StationB
     const s=low===a?i*step:length-i*step
     for(const e of [-1,1]){
       const top=at(e*width/2,-.4,s),h=top[1]-low[1]
-      if(h>1)m.post([top[0],low[1],top[2]],.11,h,white)
+      if(h>1)m.post([top[0],low[1],top[2]],.11,h,steel)
     }
   }
 }
