@@ -311,10 +311,17 @@ ${rockResolve}  vec2 p=worldPos.xz;
     if(vegetation)albedo*=1.-.2*(1.-smoothstep(.55,1.,bed))*(1.-smoothstep(60.,120.,reach));
     else if(id!=16.&&id!=13.){
       float torn=grain(p*1.35)*.5+grain(p*4.3)*.3+speck*.2-.5;
-      // The square of earth round a street tree is too small to spill over.
-      ivec2 g6=ivec2(g5);
-      float wide=rcBed(g6+ivec2(3,0))+rcBed(g6-ivec2(3,0))+rcBed(g6+ivec2(0,3))+rcBed(g6-ivec2(0,3));
-      float spill=smoothstep(.5,1.02,bed+.55*torn)*.85*min(1.,wide);
+      float spill=smoothstep(.5,1.02,bed+.55*torn)*.85;
+      if(spill>.01){
+        // The square of earth round a street tree is too small to spill over.
+        // A verge also has a bed further along its edge.
+        ivec2 g6=ivec2(g5);float along=0.;
+        for(int i=0;i<4;i++){
+          ivec2 side=ivec2(i%2==0?3:-3,i<2?9:-9);
+          along+=rcBed(g6+side)+rcBed(g6+side.yx);
+        }
+        spill*=min(1.,along);
+      }
       albedo=mix(albedo,vec3(.80,.835,.89)*(.86+patina*.2),spill);
       snowLies=max(snowLies,spill*snow);
     }
