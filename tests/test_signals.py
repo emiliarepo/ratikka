@@ -6,7 +6,8 @@ import struct
 
 import pytest
 
-from compiler.signals import ROOT, compile_signals, foot
+from compiler.geo import OUT
+from compiler.signals import ROOT, compile_signals, foot, post
 
 
 def test_ground_diagonal_and_paving():
@@ -20,16 +21,23 @@ def test_ground_diagonal_and_paving():
         foot(tile, 10.75, 10.75, ['concrete roadway'])
 
 
+def test_signal_shares_a_lamp_post_within_a_metre():
+    tile = dict(props=[['light', 10.5, 0, 10.5, 0, 1, 'a'], ['light', 14, 0, 10, 0, 1, 'b'], ['bin', 10, 0, 10.1]])
+    assert post(tile, 10, 10) == (10.5, 10.5)
+    assert post(tile, 12.5, 10) == (12.5, 10)
+
+
 @pytest.mark.skipif(not (ROOT/'.local/sources/signals/lights.json').exists(),
                     reason='Optional WFS register unavailable')
+@pytest.mark.skipif(not (OUT/'paths.rc').exists(), reason='compile the city first')
 def test_hopealaakso():
-    result = compile_signals()
+    result = compile_signals(city=OUT)
     assert result['junction'] == 'Liikennevalot_piste.533'
     assert all(len(value) == 64 for value in result['sources'].values())
     west, east = result['heads']
     assert [west['id'], east['id']] == ['n14070155412', 'n14070155416']
     assert min(h['axisDistance'] for h in result['heads']) >= 2.45
-    routes = json.loads(gzip.decompress((ROOT/'web/city/paths.rc').read_bytes()))['routes']
+    routes = json.loads(gzip.decompress((OUT/'paths.rc').read_bytes()))['routes']
     expected = {'12-0': (5342.31, 5385.06, west['id']), '12-1': (2290.56, 2333.06, east['id'])}
     if '11-0' in routes:
         expected.update({'11-0': (833.17, 867.26, None), '11-1': (8623.39, 8652.25, west['id'])})

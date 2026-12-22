@@ -7,7 +7,7 @@ const ROUTE=[[-2.6,-2.6],[2.6,-3],[2.4,.4]] as const
 
 /** A robot mower goes for a walk along the path. Its owner follows, too proud to run. */
 export const leikkuri:Scene={
-  id:'leikkuri',station:'Leinelä',x:5203,y:41.88,z:-17231.5,yaw:-.39,room:4.4,length:34,
+  id:'leikkuri',station:'Leinelä',x:5202,y:41.88,z:-17231.5,yaw:-.39,room:4.4,length:34,
   gate:{seasons:['spring','summer','autumn'],fromHour:9,toHour:19},
   build(part){
     const shell=part(1,({ball,rod,box})=>{

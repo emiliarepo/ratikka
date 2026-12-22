@@ -1,0 +1,282 @@
+"""Turn a raw regional bake into a complete compact stage.
+
+    python scripts/stage_region.py RAW LIVE OUTPUT --ring .local/ring.json --pbf PBF --terrain SHEETS
+
+Adds the Ring Rail and the remaining railways, packs the tiles and copies the
+Metro archive and supplements from LIVE, the published stage. The client's cuts
+and rooms were fitted to the exact ground of a few tiles. Those keep LIVE's
+ground and buildings, and the ground around them eases into the new bake.
+"""
+import argparse
+from base64 import b64decode, b64encode
+from concurrent.futures import ProcessPoolExecutor
+import gzip
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+from scipy.ndimage import distance_transform_edt
+import shapely as sh
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
+
+from compiler.corridor import entrances  # noqa: E402
+from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
+from compiler.regional_ground import reseat  # noqa: E402
+from compiler.relief import smooth  # noqa: E402
+from scripts import city_release_v2 as v2, city_release_v3 as v3  # noqa: E402
+from scripts.compact_tiles import compact as compact_tile, fold, planes, unpack_heights  # noqa: E402
+
+FROZEN = {tuple(map(int, k.split('_'))) for k in v2.GUARDS | v2.WEST | {'10_-5'}}
+FADE = 24
+STEP = 8
+# Centimetres. Walls reach far enough into the ground to hide a small shift.
+STILL = 2
+SHELL = 10
+# The far ground is seen from hundreds of metres. Whole 5 cm steps take a third
+# of the download and keep every shore on its own side of the water.
+UNIT = 5
+
+
+def packed_json(data):
+    return gzip.compress(compact(data), compresslevel=7, mtime=0)
+
+
+def near(key):
+    return {(key[0]+a, key[1]+b) for a in (-1, 0, 1) for b in (-1, 0, 1)}
+
+
+def clusters(keys):
+    """Groups of kept tiles whose surroundings touch, so one window covers each fade."""
+    left, out = set(keys), []
+    while left:
+        group, todo = set(), [left.pop()]
+        while todo:
+            key = todo.pop()
+            group.add(key)
+            linked = {k for k in left if near(k) & near(key)}
+            left -= linked
+            todo.extend(linked)
+        out.append(group)
+    return out
+
+
+def ease(group, kept, fresh):
+    """Centimetre grids around kept tiles. kept and fresh return a tile's grid, or None.
+
+    Shared edges take the kept level and the difference fades over FADE metres."""
+    around = set().union(*map(near, group))
+    i0, k0 = (min(k[a] for k in around) for a in (0, 1))
+    shape = tuple((max(k[a] for k in around)-low+1)*T+1 for a, low in ((1, k0), (0, i0)))
+    new = np.full(shape, -160, 'i4')
+    delta, held = np.zeros(shape), np.zeros(shape, bool)
+
+    def at(key):
+        z, x = (key[1]-k0)*T, (key[0]-i0)*T
+        return np.s_[z:z+T+1, x:x+T+1]
+    grids = {key: g for key in sorted(around) if (g := fresh(key)) is not None}
+    for key, grid in grids.items():
+        new[at(key)] = grid
+    for key in sorted(group):
+        delta[at(key)] = kept(key).astype('i4')-new[at(key)]
+        held[at(key)] = True
+    distance, (z, x) = distance_transform_edt(~held, return_indices=True)
+    fade = np.where((new == -160) & ~held, 0, 1-smooth(distance/FADE))
+    out = np.rint(new+delta[z, x]*fade).astype('<i2')
+    return {key: out[at(key)] for key in grids if key not in group}
+
+
+def move(tile, after):
+    before = unpack_heights(tile['hPlanes'])
+    if np.array_equal(before, after):
+        return False
+    tile['hPlanes'] = planes(b64encode(after.astype('<i2').tobytes()).decode())
+    reseat(tile['i'], tile['k'], before/100., after/100., tile['plants'], tile['props'])
+    return True
+
+
+def relight(tile, fresh):
+    """A kept tile takes the lamps of the new bake, stood on its own ground."""
+    before, after = (unpack_heights(t['hPlanes'])/100. for t in (fresh, tile))
+    lights = [list(p) for p in fresh['props'] if p[0] == 'light']
+    reseat(tile['i'], tile['k'], before, after, [], lights)
+    tile['props'] = [p for p in tile['props'] if p[0] != 'light']+lights
+    tile.pop('lamps', None)
+    if 'lamps' in fresh:
+        tile['lamps'] = fresh['lamps']
+
+
+def shell(b):
+    return np.frombuffer(b64decode(b['tri']), '<i4' if b.get('wide') else '<i2').reshape(-1, 3).astype(int)
+
+
+def same_shell(old, new, doors):
+    """Whether a building keeps its published record. A station door was fitted to the exact walls around it."""
+    a, b = shell(old), shell(new)
+    if a.shape == b.shape and np.abs(a-b).max(initial=0) <= SHELL:
+        return True
+    rings = [ring for part in old['rings'] for ring in part]
+    walls = sh.union_all([sh.Polygon(ring) for ring in rings if len(ring) > 2])
+    return abs(old['base']-new['base']) < .3 and any(walls.distance(sh.Point(d)) < 40 for d in doors)
+
+
+def familiar(tile, old, doors):
+    """Keep published values that barely changed. Rooms and sills were fitted to them. Returns the kept buildings."""
+    fresh, known = (unpack_heights(t['hPlanes']) for t in (tile, old))
+    move(tile, np.where(np.abs(fresh.astype(int)-known) <= STILL, known, fresh))
+    before, kept = {b['id']: b for b in old['buildings']}, []
+    for n, b in enumerate(tile['buildings']):
+        last = before.get(b['id'])
+        if last is not None and last != b and same_shell(last, b, doors):
+            tile['buildings'][n] = last
+            kept.append(b['id'])
+    return kept
+
+
+def beside(doors, key):
+    """Doors in or near a tile."""
+    i, k = map(int, key.split('_'))
+    return [d for d in doors if max(abs(d[0]-(i+.5)*T), abs(d[1]-(k+.5)*T)) < T]
+
+
+def convert(job):
+    source, live, target, doors = job
+    data = compact_tile(source.read_bytes())
+    tile = v2.body(data)
+    kept = familiar(tile, v2.body(live.read_bytes()), doors)
+    data = packed_json(tile)
+    target.write_bytes(data)
+    return v2.sha(data), kept
+
+
+def coarse(data, h):
+    """The pack with its heights as bit planes, still ahead of the skyline."""
+    out = {}
+    for name, value in data.items():
+        if name == 'h':
+            out.update(side=h.shape[1], unit=UNIT, planes=fold(np.rint(h/UNIT)))
+        else:
+            out[name] = value
+    return out
+
+
+def horizon(raw, city, cells, live, kept):
+    """Sample the distant ground from the finished tiles."""
+    data = json.loads(gzip.decompress(raw))
+    v2.require(data['step'] == STEP, 'Unexpected horizon step')
+    h = np.frombuffer(b64decode(data['h']), '<i2').reshape((Z1-Z0)//STEP+1, (X1-X0)//STEP+1).copy()
+    n = T//STEP+1
+    for key in cells:
+        i, k = map(int, key.split('_'))
+        z, x = (k*T-Z0)//STEP, (i*T-X0)//STEP
+        h[z:z+n, x:x+n] = unpack_heights(v2.body((city/f'tiles/{key}.rc').read_bytes())['hPlanes'])[::STEP, ::STEP]
+    # The far shell of a kept building is the kept shell.
+    published = {row[4]: row for rows in live['skyline'].values() for row in rows if row[4] in kept}
+    for rows in data['skyline'].values():
+        rows[:] = [published.get(row[4], row) for row in rows]
+    return packed_json(coarse(data, h))
+
+
+def rails(raw, work, ring, pbf, terrain):
+    """Run the railway compilers. Returns the city and the folder with newer files."""
+    def run(module, *args):
+        subprocess.run([sys.executable, '-m', 'compiler.'+module, *map(str, args)], cwd=ROOT, check=True)
+    run('ring_city', raw, work/'ring', ring, pbf, '--terrain', terrain, '--loop')
+    run('regional_rail', pbf, work/'ring', work/'rail/paths.rc', '--beds', '--ground', raw)
+    run('under_tracks', work/'rail/paths.rc')
+    run('over_tracks', pbf, work/'ring', work/'rail')
+    return work/'ring', work/'rail'
+
+
+def assemble(ring, rail, live, output, doors):
+    city = output/'city'
+    (city/'tiles').mkdir(parents=True)
+    meta = json.loads((ring/'city.json').read_text())
+    old = json.loads((live/'city/city.json').read_text())
+    cells = meta['cells']
+    v2.require(set(cells) == set(old['cells']), 'The new bake covers other tiles')
+    meta.update(partial=False, tileHeights='hPlanes', attribution=old['attribution'])
+
+    def newest(name):
+        return rail/name if (rail/name).exists() else ring/name
+    names = [f'tiles/{k}.rc' for k in cells]
+    with ProcessPoolExecutor(3) as pool:
+        done = dict(zip(names, pool.map(convert, [
+            (newest(n), live/'city'/n, city/n, beside(doors, key)) for n, key in zip(names, cells)], chunksize=32)))
+    files = {n: digest for n, (digest, _) in done.items()}
+    kept = {b for _, ids in done.values() for b in ids}
+
+    def put(name, data):
+        path = city/name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        files[name] = v2.sha(data)
+
+    def read(folder, key):
+        path = folder/f'city/tiles/{key[0]}_{key[1]}.rc'
+        return v2.body(path.read_bytes()) if path.exists() else None
+
+    def grid(folder):
+        def load(key):
+            tile = read(folder, key)
+            return None if tile is None else unpack_heights(tile['hPlanes'])
+        return load
+    tiles = {}
+    for group in clusters(FROZEN):
+        for key, after in ease(group, grid(live), grid(output)).items():
+            tile = read(output, key)
+            if move(tile, after):
+                tiles[key] = tile
+        for key in group:
+            fresh, tile = read(output, key), read(live, key)
+            relight(tile, fresh)
+            tiles[key] = tile
+    # A building stands in one tile only, and the kept tiles choose first.
+    owned = {b['id'] for key in FROZEN for b in tiles[key]['buildings']}
+    kept |= owned
+    for key in sorted(set().union(*map(near, FROZEN))-FROZEN):
+        tile = tiles.get(key) or read(output, key)
+        if tile and any(b['id'] in owned for b in tile['buildings']):
+            tile['buildings'] = [b for b in tile['buildings'] if b['id'] not in owned]
+            tiles[key] = tile
+    for (i, k), tile in tiles.items():
+        put(f'tiles/{i}_{k}.rc', packed_json(tile))
+    put('city.json', v2.canonical(meta))
+    put('horizon.rc', horizon(newest('horizon.rc').read_bytes(), city, cells,
+                              json.loads(gzip.decompress((live/'city/horizon.rc').read_bytes())), kept))
+    for name in sorted(v3.names(meta)-files.keys()):
+        kept = name.startswith('trunk/') or name in v3.SUPPLEMENTS
+        put(name, (live/'city'/name if kept else newest(name)).read_bytes())
+    raw = v3.marker(files)
+    (output/'release.json').write_bytes(raw)
+    print(len(cells), 'tiles', len(tiles), 'fitted to the Metro archive', round(sum(
+        (city/n).stat().st_size for n in files)/1e6, 1), 'MB, release', v2.sha(raw), flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for name, text in (('raw', 'finished bake with extras'), ('live', 'published stage'), ('output', 'new folder')):
+        parser.add_argument(name, type=Path, help=text)
+    for name in ('ring', 'pbf', 'terrain'):
+        parser.add_argument('--'+name, type=Path, required=True)
+    parser.add_argument('--work', type=Path, help='keep the railway steps here and reuse them')
+    args = parser.parse_args()
+    if args.output.exists():
+        parser.error('Choose a new output')
+    with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
+        work = args.work or Path(tmp)/'work'
+        if not (work/'rail/paths.rc').exists():
+            work.mkdir(parents=True)
+            rails(args.raw.resolve(), work.resolve(), args.ring.resolve(), args.pbf.resolve(), args.terrain.resolve())
+        assemble(work/'ring', work/'rail', args.live, Path(tmp)/'stage', list(entrances(args.pbf).values()))
+        (Path(tmp)/'stage').rename(args.output)
+
+
+if __name__ == '__main__':
+    main()

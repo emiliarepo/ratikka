@@ -1,6 +1,6 @@
 # Coast line and the main line north
 
-Use this when you work on the railway from Huopalahti to Kauklahti ([#769](https://github.com/emiliarepo/ratikka/issues/769)) or from Hiekkaharju to the map edge ([#775](https://github.com/emiliarepo/ratikka/issues/775)). It holds the evidence, checked on 22 December 2026, and the build plan. None of it is built yet, except the scenery tracks described under [what the city already has](#what-the-city-already-has).
+Use this when you work on the railway from Huopalahti to Kauklahti ([#769](https://github.com/emiliarepo/ratikka/issues/769)) or from Hiekkaharju to the map edge ([#775](https://github.com/emiliarepo/ratikka/issues/775)). It holds the evidence, checked on 22 December 2026, and the build plan. [Steps](#steps) shows how far the work is.
 
 The line west of Leppävaara is being widened from two tracks to four [until 2029](https://vayla.fi/en/espoo-rail-line). The two present tracks run normally, so the game gets those two and the normal timetable all year. Leave a new track out until trains use it. Check the date of every photo and plan: the side platforms at Kera, Koivuhovi and Tuomarila are gone.
 
@@ -120,9 +120,10 @@ What Fintraffic still has, and what went:
 
 The published city already draws these tracks as scenery. `compiler/regional_rail.py` added them with their overhead line, masts and signals: the coast line to x −19196 and the main line to z −19005. So #769 and #775 replace scenery with a railway trains can use. They don't start from an empty field.
 
-The scenery isn't good enough to drive on:
+In the published city the scenery isn't good enough to drive on:
 
-- About a quarter of the coast line is steeper than 1.2%, and some of it reaches the 3.5% limit in the code. It follows bumps in the ground.
+- About a quarter of the coast line is steeper than 1.2%, and some of it reaches the 3.5% limit in the code. It follows bumps in the ground. The [new profile](#the-profile) fixes this in the first city that is built with it.
+- The coast line tracks drop 8 m onto the Ring Rail where they should cross over it, west of Huopalahti.
 - `survey` skips every way with a `tunnel` tag. That leaves a gap of 25 m under the station hall at Espoo and of 105 m in the tunnel east of it, about 500 m further west.
 - West of x −12206 and north of z 466 the ground comes from the 10 m height model. Under the rails it differs from the 2 m model by −0.8 to +0.6 m for 90% of points, and by more than 1 m for 5%.
 
@@ -136,16 +137,30 @@ The railway can be added to a finished city without a full bake. `ring_city` cop
 - New tiles made this way have ground but no streets, houses or trees. That is fine for a far strip, but not beside Kauklahti station.
 - Better heights in the west change ground, streets and houses together, so they need a full bake.
 
-So take the wider map and the 2 m heights into the next bake that happens anyway. Build and test the railway on the kept base of the present city until then. The order becomes: base bake, `ring_city`, a new coast step, `regional_rail` for the tracks that remain scenery, `compact_tiles`.
+So take the wider map and the 2 m heights into the next bake that happens anyway. Build and test the railway on the kept base of the present city until then. The order becomes: base bake, `ring_city`, a new coast step, `regional_rail` for the tracks that remain scenery, `under_tracks`, `over_tracks`, `compact_tiles`.
 
 ### Map edge
 
 | Side | Now | Proposal |
 | --- | --- | --- |
 | West | Last column −100, x −19200. Kauklahti's centre is at x −19173, so about half of its platforms lie outside. | Eight more columns, −108 to −101, to x −20736. That is the same 1.5 km margin the Ring Rail has. |
-| North | Last row −99, z −19008. Rekola is 900 m inside. | Eight more rows along the line as a ground strip. `ring_tiles.strip` already does this in the north. |
+| North | Last row −99, z −19008. Rekola is 900 m inside. | Keep it. The track goes on to the edge and trains fade out there. If that looks bad, add eight rows along the line as a ground strip. `ring_tiles.strip` already does this. |
 
 The BBBike extract ends at x −20047, so the outer four columns need another OpenStreetMap source. The saved strip covers x −21702 to −19192 and z −2309 to −319. It stops just north of the station, so fetch a taller one for the bake. The height sheets L4131D and L4131F cover the west to x −24203.
+
+### The profile
+
+`compiler/rail_profile.py` fits the height of all scenery tracks together. It takes the smoothest line that follows the ground, ignores the ground within 12 m of a bridge, and keeps main tracks within 1.25% and yard tracks within 3.5%. A track that meets the passenger railway takes its height. One that passes 3 m or more above or below keeps its own.
+
+Give `regional_rail` the tiles from before `ring_city` with `--ground`. The passenger railway's cutting is otherwise read as the height of a line that crosses over it.
+
+| Measured from Huopalahti to Leppävaara | Before | Now |
+| --- | ---: | ---: |
+| Steepest main track | 3.5% | 1.27% |
+| Tightest vertical curve on a main track | 139 m | 1,726 m |
+| Decks under the rails | 0 | 37 |
+
+In the whole city the steepest main track goes from 3.52% to 1.28%. The decks agree with Fintraffic's bridge list, except the bridges at Angervotie and Mätäjoki, where the ground model is less than 1.25 m below the track bed.
 
 ### Compiler
 
@@ -153,7 +168,7 @@ The BBBike extract ends at x −20047, so the outer four columns need another Op
 | --- | --- | --- |
 | `ring_rail` | Walks a train relation through OSM ways and finds its stops | Relations and stop patterns for A, E, U and L. Several patterns on one track. `join` expects lines that start northwards, and the coast line runs west. |
 | `ring_city` | Writes routes, islands, network and timetable | Platform sides, Swedish names and platform lengths are lists for I and P. `extend_horizon` only grows north. |
-| `ring_north` | Fits ballast, banks and platforms into tiles | Its height profiles are measured by hand for the Ring Rail, and it only touches ground north of z −3480. The coast line needs a fitted profile: 2 m ground, then a grade limit, with fixed heights at bridges and platforms. |
+| `ring_north` | Fits ballast, banks and platforms into tiles | Its height profiles are measured by hand for the Ring Rail, and it only touches ground north of z −3480. The coast line takes its heights from `rail_profile`. |
 | `ring_tiles` | Adds ground tiles in the north | West |
 | `regional_rail` | Scenery tracks, masts, wires and signals | Leave out tracks that have become passenger track. Keep ways in tunnels and under buildings. |
 | `rata` | Helsinki to Pasila | Nothing |
@@ -172,9 +187,9 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 ### Steps
 
 1. Sources: pin the sheets and the OSM strip, and widen the extent for the next bake.
-2. Track, Huopalahti to Leppävaara, with a general profile fit. Four tracks, no building work, on the present map. Test with an A train in both directions.
+2. Track, Huopalahti to Leppävaara, with a general profile fit. Four tracks, no building work, on the present map. **Done in the compiler** as scenery. Players see it with the first city built with it.
 3. Track, Leppävaara to Kauklahti, with the tunnel and the hall at Espoo.
-4. Main line north: tracks, platforms and roofs at Koivukylä and Rekola, and the north strip.
+4. Main line north: tracks, platforms and roofs at Koivukylä and Rekola, and the way trains leave at the map edge.
 5. Timetable for A, E, U and L, then trains that only pass.
 6. Stations, one owner each, from Valimo westwards. Tuomarila, Espoo and Kauklahti last, because they lack photos and change most.
 
