@@ -8,16 +8,22 @@ from pathlib import Path
 
 import numpy as np
 import osmium
-from scipy.sparse import coo_matrix,diags
-from scipy.sparse.csgraph import dijkstra
-from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 import shapely as sh
+from shapely.ops import substring
 
 from sources.hsl.convert import PROJECT
 from scripts.compact_tiles import planes, unpack_heights
 from .geo import T, pack, xz
+from .rail_profile import fit
 from .yard import AREA
+
+
+# Tracks on one formation differ less than this in height, crossing lines more.
+LEVEL=3
+SPAN=60
+# From the middle of the track to the platform edge, as at the I and P stations.
+EDGE=1.8
 
 
 def survey(pbf):
@@ -30,22 +36,26 @@ def survey(pbf):
 
         def way(self, w):
             kind = w.tags.get('railway')
-            if kind not in ('rail', 'platform') or len(w.nodes)<2:
+            if kind != 'rail' or len(w.nodes)<2:
                 return
             coords = xz([PROJECT.transform(n.lon, n.lat) for n in w.nodes])
-            if kind == 'platform':
-                if w.is_closed() and len(coords)>=4:
-                    platforms.append((f'w{w.id}',sh.Polygon(coords)))
-                return
             if w.tags.get('tunnel','no') != 'no' or w.tags.get('location')=='underground':
                 return
             ways.append((f'w{w.id}',dict(w.tags),[n.ref for n in w.nodes],coords))
+
+        def area(self, a):
+            # Some platforms are relations, with holes for their stairs.
+            if a.tags.get('railway') != 'platform':
+                return
+            uid=('w' if a.from_way() else 'r')+str(a.orig_id())
+            for ring in a.outer_rings():
+                platforms.append((uid,sh.Polygon(xz([PROJECT.transform(n.lon,n.lat) for n in ring]))))
 
     Survey().apply_file(pbf,locations=True)
     return ways,switches,platforms
 
 
-def ground(city):
+def ground(city,index=None):
     @lru_cache(maxsize=96)
     def grid(i,k):
         with gzip.open(city/'tiles'/f'{i}_{k}.rc') as src:
@@ -54,7 +64,7 @@ def ground(city):
             return unpack_heights(tile['hPlanes'])
         return np.frombuffer(b64decode(tile['h']),'<i2').reshape(T+1,T+1)
 
-    cells=set(json.loads((city/'city.json').read_text())['cells'])
+    cells=set(json.loads(((index or city)/'city.json').read_text())['cells'])
 
     def height(x,z):
         i,k=int(x//T),int(z//T)
@@ -76,72 +86,117 @@ def samples(lines):
 
 
 def smooth_grade(additions,tree,reference):
-    """Fit one vertical profile per connected formation, including shared switch nodes."""
+    """Fit the heights, holding tracks that meet a passenger line to its rails."""
     if not additions:
         return
-    points=np.vstack([line['points'] for line in additions])
-    xy,first,ids=np.unique(points[:,::2].round(3),axis=0,return_index=True,return_inverse=True)
-    ids=ids.ravel()
-    mask=np.ones(len(points)-1,dtype=bool)
-    mask[np.cumsum([len(line['points']) for line in additions])[:-1]-1]=False
-    a,b=ids[:-1][mask],ids[1:][mask]
-    length=np.maximum(.05,np.linalg.norm(xy[a]-xy[b],axis=1))
-    # A robust fit downweights isolated returns from roads crossing above the tracks.
-    distance,nearest=tree.query(xy)
-    tie=distance<1.2
-    measured=points[first,1].copy()
-    measured[tie]=reference[nearest[tie],1]
-    row=np.arange(len(a))
-    slope=coo_matrix((np.r_[1/length,-1/length],(np.r_[row,row],np.r_[a,b])),
-                      shape=(len(a),len(xy))).tocsr()
-    y=measured
-    for _ in range(5):
-        weight=np.where(tie,1e5,np.minimum(1,.4/np.maximum(.01,abs(y-measured))))
-        stiffness=100*np.maximum(1,abs(slope@y)/.035)
-        y=spsolve(diags(weight)+slope.T@diags(stiffness)@slope,weight*measured)
-    # Bound both uphill and downhill changes along track distance, including
-    # branches. A return from a road deck must not lift an entire turnout.
-    def envelope(values):
-        origin=len(xy)
-        cost=np.r_[length*.035,values-values.min()+1]
-        edges=coo_matrix((cost,(np.r_[a,np.full(origin,origin)],np.r_[b,np.arange(origin)])),
-                         shape=(origin+1,origin+1)).tocsr()
-        return dijkstra(edges,directed=False,indices=origin)[:-1]+values.min()-1
-
-    points[:,1]=((envelope(y)-envelope(-y))/2)[ids]
-    start=0
-    for line in additions:
-        pts=line['points']
-        pts[:,1]=points[start:start+len(pts),1]
-        start+=len(pts)
+    def held(xz,measured):
+        distance,nearest=tree.query(xz)
+        level=reference[nearest,1]
+        return np.where((distance<1.2)&(abs(level-measured)<LEVEL),level,np.nan)
+    for line,points in zip(additions,fit(additions,held),strict=True):
+        line['points']=points
 
 
 def station_decks(rata,platforms):
+    """Join the mapped pieces of each platform and fit its edges to the tracks."""
     existing=[sh.Polygon(np.asarray(i['points'])[:,::2]) for i in rata['islands']]
     rail=samples(rata['lines'])
     tree=cKDTree(rail[:,::2])
-    for uid,poly in sorted(platforms):
-        if not poly.is_valid or poly.area<100 or poly.interiors or poly.intersects(AREA):
-            continue
-        if any(poly.intersection(old).area>1 for old in existing if poly.intersects(old)):
-            continue
+    old=sh.STRtree(existing)
+    pieces=[(uid,poly) for uid,poly in sorted(platforms) if poly.is_valid and not poly.intersects(AREA)
+            and not any(poly.intersection(existing[i]).area>1 for i in old.query(poly,predicate='intersects'))
+            and tree.query(np.array(poly.exterior.coords))[0].min()<18]
+    if not pieces:
+        return
+    shapes=[poly for _,poly in pieces]
+    tracks=[sh.LineString(np.asarray(line['points'])[:,::2]) for line in rata['lines']]
+    near=sh.STRtree(tracks)
+    joined=sh.union_all([poly.buffer(.4,join_style='mitre') for poly in shapes]).buffer(-.4,join_style='mitre')
+    for poly in sh.get_parts(joined):
+        ids=[uid for uid,part in pieces if part.representative_point().within(poly)]
         rim=np.array(poly.segmentize(5).exterior.coords)
         distance,idx=tree.query(rim)
-        if np.median(distance)>4 or distance.max()>18 or distance.min()<.95:
+        along=np.count_nonzero(distance<4)*5
+        if poly.area<100 or poly.length<95 or along<40 or distance.max()>30 or np.ptp(rail[idx,1])>5:
             continue
-        if poly.length<95 or np.ptp(rail[idx,1])>5:
+        # Maps draw the edge up to half a metre off. Trains need the same gap everywhere.
+        # Long straight tracks still cross vertical curves, so keep short edges.
+        beside=[tracks[i] for i in near.query(poly.buffer(1),predicate='dwithin',distance=2)]
+        edge=sh.union_all([t.buffer(EDGE) for t in beside])
+        fitted=poly.union(poly.buffer(1).intersection(sh.union_all([t.buffer(EDGE+1) for t in beside])))
+        fitted=max(sh.get_parts(fitted.buffer(.3).buffer(-.3).difference(edge).buffer(-.2).buffer(.2,join_style='mitre')),key=lambda g:g.area)
+        if fitted.geom_type!='Polygon' or fitted.area<.8*poly.area:
             continue
-        points=np.column_stack((rim[:,0],rail[idx,1]+.528,rim[:,1]))
-        rata['islands'].append(dict(ids=[uid],points=points.round(3).tolist(),scenic=True))
-        existing.append(poly)
+        rim=np.array(sh.Polygon(fitted.exterior).simplify(.02).segmentize(5).exterior.coords)
+        _,idx=tree.query(rim)
+        points=np.column_stack((rim[:,0],rail[idx,1]+.55,rim[:,1]))
+        rata['islands'].append(dict(ids=ids,points=points.round(3).tolist(),scenic=True))
 
 
-def extend(rata, ways, switches, platforms, height):
+def decks(lines, height):
+    """Carry the rails on a deck wherever the ground drops away under them.
+
+    Bridges, footpaths under the line and other railways all leave such a gap,
+    and maps tag only some of them. An untagged gap longer than SPAN is a bank
+    that the elevation model has not seen yet, so it gets no deck."""
+    for line in lines:
+        points=np.asarray(line['points'])
+        axis=sh.LineString(points[:,::2])
+        if axis.length<2:
+            continue
+        s=np.linspace(0,axis.length,int(np.ceil(axis.length))+1)
+        x,z=sh.get_coordinates(sh.line_interpolate_point(axis,s)).T
+        along=np.r_[0,np.cumsum(np.linalg.norm(np.diff(points[:,::2],axis=0),axis=1))]
+        bed=np.interp(s,along,points[:,1])-.385
+        gap=bed-np.array([height(*p) for p in zip(x,z)])>1.25
+        edges=np.flatnonzero(np.diff(np.r_[False,gap,False])).reshape(-1,2)
+        joined=[]
+        for a,b in edges:
+            if joined and a-joined[-1][1]<8:
+                joined[-1][1]=b
+            else:
+                joined.append([a,b])
+        for a,b in joined:
+            if b-a>SPAN and not line['bridge']:
+                continue
+            section=substring(axis,max(0,s[a]-2),min(axis.length,s[min(b,len(s)-1)]+2))
+            rim=np.array(section.simplify(.05).buffer(2.16,cap_style='flat').exterior.coords)
+            top=np.interp(sh.line_locate_point(axis,sh.points(rim)),along,points[:,1])-.4
+            yield dict(points=np.column_stack((rim[:,0],top,rim[:,1])).round(3).tolist(),
+                       axes=[],road=0,thickness=1.05,viaduct=True)
+
+
+def settle(rata):
+    """Drop bridge tracks that the passenger lines now cover, and set their deck to those rails.
+
+    The first bake lays them at Ilmala before the passenger railway exists."""
+    passenger=[line for line in rata['lines'] if 'id' not in line]
+    if not passenger:
+        return
+    rail=samples(passenger)
+    tree=cKDTree(rail[:,::2])
+    near=sh.union_all([sh.LineString(np.asarray(line['points'])[:,::2]).buffer(.5) for line in passenger])
+    sh.prepare(near)
+    covered={line['id'] for line in rata['lines'] if 'id' in line
+             and near.covers(sh.LineString(np.asarray(line['points'])[:,::2]))}
+    rata['lines'][:]=[line for line in rata['lines'] if line.get('id') not in covered]
+    for deck in rata['spans']:
+        if deck.get('id') in covered:
+            rim=np.array(deck['points'])
+            rim[:,1]=rail[tree.query(rim[:,::2])[1],1]-.36
+            deck['points']=rim.round(3).tolist()
+
+
+def extend(rata, ways, switches, platforms, height, natural=None):
+    """Add the mapped tracks. height reads the city, natural the ground before
+    the passenger railway was cut into it."""
+    natural=natural or height
     if any(line.get('scenic') for line in rata['lines']):
         raise ValueError('Use the original passenger overlay')
     reference=samples(rata['lines'])
     tree=cKDTree(reference[:,::2])
     known={line.get('id') for line in rata['lines']}
+    settle(rata)
     additions=[]
     blades={}
     for uid,tags,ids,coords in sorted(ways):
@@ -153,13 +208,16 @@ def extend(rata, ways, switches, platforms, height):
         # Reuse the running rail grade across the formation. At turnouts the
         # two centre lines converge, so trim only edges already represented.
         nearby=reference[index,1]
-        h=np.array([height(x,z) for x,z in xy])+.32
+        h=np.array([natural(x,z) for x,z in xy])+.32
         valid=np.isfinite(h)&~sh.contains_xy(AREA,*xy.T)
         if not valid.any():
             continue
         weight=np.clip((distance-12)/24,0,1)
         if tags.get('bridge','no')!='no':
             weight=np.where(distance<35,0,weight)
+        else:
+            # A line that crosses well above or below has its own formation.
+            weight=np.where(abs(h-nearby)>LEVEL,1,weight)
         h=nearby+(h-nearby)*weight
         keep=valid[1:]&valid[:-1]&((distance[1:]>1.15)|(distance[:-1]>1.15))
         keep &= np.linalg.norm(np.diff(xy,axis=0),axis=1)>.001
@@ -189,6 +247,7 @@ def extend(rata, ways, switches, platforms, height):
     for line in additions:
         line['points']=line['points'].round(3).tolist()
     rata['lines'].extend(additions)
+    rata['spans'].extend(decks(additions,height))
     station_decks(rata,platforms)
     return len(additions)
 
@@ -261,6 +320,7 @@ def main():
     parser.add_argument('pbf',type=Path)
     parser.add_argument('city',type=Path)
     parser.add_argument('output',type=Path)
+    parser.add_argument('--ground',type=Path,help='city before the passenger railway was cut into its tiles')
     parser.add_argument('--beds', action='store_true',help='write fitted tiles alongside paths.rc')
     args=parser.parse_args()
     if args.output.resolve()==(args.city/'paths.rc').resolve() or args.output.parent.resolve()==args.city.resolve():
@@ -268,7 +328,8 @@ def main():
     with gzip.open(args.city/'paths.rc') as src:
         paths=json.load(src)
     data=paths['rata']
-    count=extend(data,*survey(args.pbf),ground(args.city))
+    count=extend(data,*survey(args.pbf),ground(args.city),
+                 ground(args.ground,args.city) if args.ground else None)
     print(count,'scenic sections',len(data['points']),'switches')
     from .rail_equipment import build_equipment
     from .rail_depot import build_depot

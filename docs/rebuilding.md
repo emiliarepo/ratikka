@@ -66,6 +66,7 @@ The published city covers the whole Metro and the Ring Rail loop. It starts from
 1. Assemble the wider map with `python sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
 2. Bake to a separate folder and build its extras as above.
 3. Add the Ring Rail with `python -m compiler.ring_city BASE NEW_CITY .local/ring.json PBF`. See `--help` for shorter stretches, and [commuter rail](commuter-rail.md) for what it adds.
+4. Add the other railways with `python -m compiler.regional_rail PBF NEW_CITY OUTPUT/paths.rc --beds --ground BASE`. `BASE` is the city from before step 3, because the tracks take their heights from uncut ground. See [the profile](coast-line.md#the-profile).
 
 Comparing, approval and publishing are in the [city bake skill](../.agents/skills/city-bake/SKILL.md).
 

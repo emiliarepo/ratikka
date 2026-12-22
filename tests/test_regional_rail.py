@@ -9,7 +9,7 @@ from compiler.regional_rail import extend
 
 def test_parallel_formation_preserves_passenger_geometry_and_deduplicates_switch():
     original = dict(points=[[100,10,-5000],[100,10,-5200]])
-    data = dict(lines=[deepcopy(original)],islands=[],points=[])
+    data = dict(lines=[deepcopy(original)],islands=[],spans=[],points=[])
     def way(key,x,ids):
         return key,{},ids,np.array([[x,-5000],[x,-5100],[x,-5200]],float)
     ways = [way('w1',100,[1,2,3]),way('w2',105,[4,5,6]),way('w3',110,[7,8,9]),
@@ -26,7 +26,7 @@ def test_parallel_formation_preserves_passenger_geometry_and_deduplicates_switch
 
 
 def test_overpass_return_and_missing_tiles_do_not_create_cliffs_or_bridge_gaps():
-    data=dict(lines=[dict(points=[[0,10,-5000],[0,10,-5200]])],islands=[],points=[])
+    data=dict(lines=[dict(points=[[0,10,-5000],[0,10,-5200]])],islands=[],spans=[],points=[])
     def land(x,z):
         if -5120<z<-5100:
             return np.nan
