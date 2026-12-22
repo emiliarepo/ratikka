@@ -214,10 +214,11 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
   }
 
   if(openHall){
-    const [a,b,c]=hallSouthCorner,at=(p:readonly [number,number],h:number):Point=>[p[0],galleryY+h,p[1]]
-    tiles.floor.quad(at(a,0),at(b,0),at(c,0),at(c,0),0xe2dfd8,[.63,.63,.95,.95])
-    gallery.quad(at(a,2.8),at(b,2.8),at(c,2.8),at(c,2.8),soffit)
-    brushedPanel(gallery,at(b,0),at(a,0),2.8)
+    const [a,b,c,d]=hallSouthCorner,at=(p:readonly [number,number],h:number):Point=>[p[0],galleryY+h,p[1]]
+    tiles.floor.quad(at(a,0),at(b,0),at(c,0),at(d,0),0xe2dfd8,[.58,.57,.63,.95])
+    gallery.quad(at(a,2.8),at(b,2.8),at(c,2.8),at(d,2.8),soffit)
+    gallery.quad(at(a,2.8),at(b,2.8),at(b,2.88),at(a,2.88),soffit)
+    brushedPanel(gallery,at(c,0),at(b,0),2.88)
   }
   if(sharedWestBalcony){
     signs.hanging([-309,-40.32],[0,1],galleryY,4.75,['B','Kaivopiha','Brunnsgården','↑'],

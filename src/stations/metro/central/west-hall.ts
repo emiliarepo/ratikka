@@ -27,9 +27,10 @@ export const hallNorth:readonly Rect[]=[
 ]
 export const hallLiftLobby:Rect=[-320.60,-318.7,-85.31,-72.6]
 export const hallSouth:Rect=[seam,southDoorway.x,southWell.far,-40.87]
-/** Slanted wall from the south balcony's shops to the foot of B's flight. */
-export const hallSouthCorner:readonly [XZ,XZ,XZ]=[[southDoorway.x,southDoorway.south],[-305.16,-40.87],[southDoorway.x,-40.87]]
-export const hallSouthCornerBounds:Rect=[southDoorway.x,-305.16,southDoorway.south,-40.87]
+/** The south balcony's shops end beside B's flight, so its foot opens straight onto the balcony. */
+export const southShops:XZ=[-305.16,-42.675]
+export const hallSouthCorner:readonly [XZ,XZ,XZ,XZ]=[[southDoorway.x,southDoorway.south],southShops,[southShops[0],-40.87],[southDoorway.x,-40.87]]
+export const hallSouthCornerBounds:Rect=[southDoorway.x,southShops[0],southShops[1],-40.87]
 /** Floor of the hall, apart from the bank's deck and B's own gallery. */
 export const hallRects:readonly Rect[]=[
   ...hallNorth,
@@ -65,10 +66,12 @@ export function inWestHall(x:number,z:number){
   return floors.some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d)||
     [...shoulders,deck,hallSouthCorner].some(p=>within(p,x,z))
 }
+export const inHallSouthCorner=(x:number,z:number)=>within(hallSouthCorner,x,z)
 /** Floor under feet that straddle two rooms' meshes. */
 export function westHallSupport([,y]:Point,x:number,z:number){
   if(Math.abs(y-hallLevel)>.2)return
-  if(inWestHall(x,z)||x>eastDoorway.x&&x<eastDoorway.x+.24&&z>eastDoorway.north&&z<eastDoorway.south)return hallLevel
+  if(inWestHall(x,z)||x>eastDoorway.x&&x<eastDoorway.x+.24&&z>eastDoorway.north&&z<eastDoorway.south||
+    x>southDoorway.x&&x<southShops[0]&&inHallSouthCorner(x,z+.24))return hallLevel
 }
 /** An edge the hall leaves open: more floor, an escalator lip, a doorway or a rail. */
 export function hallEdgeOpen(x:number,z:number){
@@ -104,11 +107,13 @@ export function finishWestHall(art:Batch,glass:Batch,tiles:ReturnType<typeof bal
   for(const [a,b] of [[-318.7,-318.3],[-312.75,-312.55]] as const)
     art.quad(up([a,-76.05]),up([b,-76.05]),up([b,-76.05],ceiling),up([a,-76.05],ceiling),0x8f7364,[.56,.56,.9,.9])
   const {x:n}=northWell,{x:s}=southWell,mouth=southDoorway
+  // Keep the end posts out of the walkway past the lips.
+  const post=.06
   const rails:readonly (readonly [XZ,XZ])[]=[
-    [[n,northWell.far],[eastDoorway.x,northWell.far]],
+    [[n+post,northWell.far],[eastDoorway.x,northWell.far]],
     [[n,northWell.near],deckEdge(n,-1)],
     [deckEdge(s,1),[s,southWell.near]],
-    [[s,southWell.far],[mouth.x,southWell.far]],
+    [[s+post,southWell.far],[mouth.x,southWell.far]],
     [[mouth.x,southWell.far],[mouth.x,mouth.north]],
   ]
   for(const [a,b] of rails){

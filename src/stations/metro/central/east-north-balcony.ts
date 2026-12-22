@@ -1,6 +1,6 @@
 import {Group} from 'three'
 import {centralBankLocal,centralBankRun,centralBankWorld} from './bank-frame.js'
-import {eastDoorway,southDoorway} from './west-hall.js'
+import {eastDoorway,inHallSouthCorner,southDoorway,southShops} from './west-hall.js'
 import {eastCompassHalf,eastCompassStart,eastCompassHead,eastCompassLanding} from './compass-side-bank.js'
 import {asematunneliColumn} from './kompass-atrium.js'
 import {arcadeWindow,balconyRail,balconyTiles,brushedPanel} from './paving.js'
@@ -56,7 +56,7 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
   for(const [a,b,c,d] of cells){
     finish.floor.quad(a,b,c,d,0xe5e2e0,[south?.71:.52,south?.82:.61,south?.54:.84,south?.58:.76])
     g.quad(h(a,2.88),h(b,2.88),h(c,2.88),h(d,2.88),0x433e38)
-    const left=south?c:a,right=south?d:b
+    const left=south?c:a,right:Point=!south?b:a===origin.north?[southShops[0],-.8,southShops[1]]:d
     shop.wall(left,right,2.68,g)
     const xy=([x,,z]:Point):Plan=>[x,z]
     const startShop=xy(left),endShop=xy(right),width=dist(startShop,endShop)
@@ -140,6 +140,7 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
       return probe.contact(from,x,z,(from,x,z)=>{
         const y=northBalconySeam(x,z,origin,false)??northBalconySeam(x,z,socket,true)
         if(y!==undefined&&Math.abs(from[1]-y)<.22)return y
+        if(south&&inHallSouthCorner(x,z)&&Math.abs(from[1]+.8)<.22)return -.8
         const [u,h,d]=centralBankLocal([x,from[1],z])
         if(u>centralBankRun+lip&&u<centralBankRun+end&&Math.abs(h-21.2)<.18&&
           Math.abs(d-(south?1:-1)*eastCompassHalf)<.21)return -.8

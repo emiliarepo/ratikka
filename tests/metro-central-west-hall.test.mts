@@ -62,13 +62,22 @@ test('the foot of the street escalators sees across the hall to exit B and the f
   }
 })
 
+test('the foot of exit B opens onto the south balcony',()=>{
+  const eye=new Vector3(-308.7,hallLevel+1.7,-39.2)
+  for(const [x,z] of [[-306.2,-42.4],[-304.5,-45],[-309,-47]]){
+    const d=new Vector3(x,hallLevel+1.5,z).sub(eye)
+    assert.equal(hits(eye.clone(),d.clone(),d.length()).length,0,JSON.stringify({x,z}))
+  }
+})
+
 for(const hz of [15,60])test(`every way through the hall can be walked in both directions at ${hz} Hz`,()=>{
   const foot:XZ=[-316.4,-74.6],a:XZ=[northWell.x-.35,-70.2],b:XZ=[southWell.x-.35,-49.6]
   const deck:XZ=[-309.5,-60],sokos:XZ=[-330,-58.2],exitB:XZ=[-308.7,-39.2],east:XZ=[eastDoorway.x+2,-74.1],south:XZ=[southDoorway.x+3,-44.6]
   const middle:XZ=[-315.6,-60]
-  for(const end of [foot,a,b,deck,sokos,exitB,east,south]){
+  const corner:XZ=[-306.6,-41.8],past:XZ=[-304.4,-45]
+  for(const end of [foot,a,b,deck,sokos,exitB,east,south,past]){
     const p={x:middle[0],y:hallLevel,z:middle[1],bearing:0,pitch:0},walk=new StationWalkSurface(contact,{x:0,z:0})
-    const via:XZ[]=end===exitB||end===south?[[-313.2,-47],[-312.4,-44.6]]:end===east?[[-313.2,-73.8]]:end===sokos?[[-316,-58.2]]:[]
+    const via:XZ[]=end===past?[[-313.2,-47],exitB,corner]:end===exitB||end===south?[[-313.2,-47],[-312.4,-44.6]]:end===east?[[-313.2,-73.8]]:end===sokos?[[-316,-58.2]]:[]
     const route=[...via,end,...[...via].reverse(),middle]
     for(const [x,z] of route){
       for(let i=0;Math.hypot(x-p.x,z-p.z)>.08;i++){
