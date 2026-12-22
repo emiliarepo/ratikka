@@ -18,6 +18,7 @@ import {harbourPlatform} from '../west/harbour.js'
 import {hakaniemiSeating,kurviAbutment,kurviEnds,kurviLanding} from '../east/platforms.js'
 import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north-apron.js'
 import {type Material,type Plane,Group,Mesh} from 'three'
+import {cutOpening,outside} from '../../gpu/openings.js'
 import {Batch,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
 import {opening as espoonlahtiOpening} from '../espoonlahti/plan.js'
 import {opening as kivenlahtiOpening} from '../kivenlahti/plan.js'
@@ -606,26 +607,9 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     if(aaltoGlass&&aaltoBoards)dispose.push(aaltoGlass.finish(group,.22),aaltoBoards.finish(group,world))
     dispose.push(boards.finish(group,world))
     if(opening?.length){
-      const materials=new Set<Material>()
+      const materials=new Set<Material>(),keep=outside(opening)
       for(const item of group.children)if(item instanceof Mesh&&!Array.isArray(item.material))materials.add(item.material)
-      if(opening.length===1){
-        for(const m of materials){m.clippingPlanes=opening[0];m.clipIntersection=true}
-      }else{
-        const float=(n:number)=>n.toFixed(9)
-        const volumes=opening.map(section=>'('+section.map(({normal:n,constant:d})=>
-          `(dot(physicalRoomPos,vec3(${float(n.x)},${float(n.y)},${float(n.z)}))+(${float(d)})<0.)`).join('&&')+')').join('||')
-        for(const m of materials){
-          const prepare=m.onBeforeCompile,key=m.customProgramCacheKey()
-          m.onBeforeCompile=(shader,renderer)=>{
-            prepare.call(m,shader,renderer)
-            shader.vertexShader='varying vec3 physicalRoomPos;\n'+shader.vertexShader.replace('#include <project_vertex>',
-              '#include <project_vertex>\nphysicalRoomPos=(modelMatrix*vec4(transformed,1.)).xyz;')
-            shader.fragmentShader='varying vec3 physicalRoomPos;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-              '#include <clipping_planes_fragment>\nif('+volumes+')discard;')
-          }
-          m.customProgramCacheKey=()=>key+'|'+volumes
-        }
-      }
+      for(const m of materials)cutOpening(m,keep)
     }
     return {mappedBank,group,centre,dispose(){for(const free of dispose)free();release?.()}}
   }

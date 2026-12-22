@@ -145,9 +145,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
   // Tiles without rock share one empty texel.
   const noRock:RockSkin={map:rockMap(new Uint8Array(2),1),at:new T.Vector3()}
   function dispose(material:GroundMaterial,map:T.Texture,cuts:string){
-    // The openings of stations are still GLSL, see docs/webgpu.md.
     material.userData.cuts=cuts
-    if(cuts)material.userData.unported='openings in the ground'
     material.addEventListener('dispose',()=>map.dispose())
     material.userData.dispose=()=>material.dispose()
   }
@@ -155,6 +153,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
     const pixels=relief?undefined:tile.edgePixels
     const edges=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
     const material=ground.near(land,new T.Vector3(tile.x,tile.z,tile.factor),skin,edges,relief)
+    material.maskNode=ground.mask(cuts)
     if(!relief)dispose(material,land,cuts)
     if(edges)material.addEventListener('dispose',()=>edges.dispose())
     return material
@@ -174,6 +173,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
     let material=materials.get(cuts)
     if(!material){
       material=distantGround(horizonMap,new T.Vector3(x,z,1))
+      material.maskNode=ground.mask(cuts)
       dispose(material,horizonMap,cuts)
       materials.set(cuts,material)
     }
