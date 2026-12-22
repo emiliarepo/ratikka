@@ -49,7 +49,9 @@ test('Winter walk has spectators at all five sculptures, a daytime window and ev
     const night=pose(h)
     assert.ok(night.every(Number.isFinite)&&night.length>50*16,eye.name)
     h.update({...frame,hour:8},eye)
-    assert.equal(pose(h).length>0,eye.name==='window')
+    // The lights are off. The lift at Nihti and the icebreaker are at work by then.
+    const morning=pose(h).length
+    assert.ok(morning<40*16&&(morning>0||eye.name!=='window'),eye.name)
     h.update({...frame,hour:16},eye)
     assert.deepEqual(pose(h),night)
     h.update({...frame,time:999},eye)
