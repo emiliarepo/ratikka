@@ -148,9 +148,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     mix?.sound.reset()
   }
   function advance(dt:number,input:JourneyInput){
-    const rider=journey.rider
+    journey.still=!!settings.reduced
     journey.advance(dt,input,journey.mode==='ride'?journey.rate:1)
-    if(rider&&!journey.rider&&journey.mode==='drive')eyes.seated(rider)
   }
   /** Metres of open sky ahead of the eye (negative inside a tunnel), and how much a roof covers it. */
   function openSky(eye:T.Vector3){
