@@ -30,6 +30,7 @@ import {createMarine} from '../town/water/boats/index.js'
 import {createWinter} from '../life/winter/index.js'
 import {createHetki} from '../life/encounters/index.js'
 import {createScenes} from '../life/sketches/index.js'
+import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {Cabin} from '../render/optics/cinema.js'
@@ -592,6 +593,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       sky.sun.shadow.map=null
     }
     life.detail=city.quality=detail
+    setSmallCrowd(coarse||!detail)
     city.ultra=settings.ultra
     sky.sharpen(settings.ultra)
     life.mobile=coarse

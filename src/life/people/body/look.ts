@@ -1,0 +1,152 @@
+import {ease,lerp} from './clay.js'
+import {dice,draw,pick} from './dice.js'
+import type {Suit} from './suit.js'
+
+/** Who a person is and what they wear. The same id gives the same person everywhere.
+ * The season changes the clothes and never the person. */
+export type Hair='bald'|'buzz'|'short'|'side'|'curls'|'afro'|'bob'|'fringe'|'long'|'waves'|'ponytail'|'bun'|'pigtails'|'thinning'|'undercut'|'receding'|'braids'
+export type Hat='none'|'beanie'|'pompom'|'cap'|'headscarf'|'beret'|'sunhat'|'helmet'|'towel'|'earflaps'
+export type Top='tee'|'shirt'|'sweater'|'hoodie'|'jacket'|'puffer'|'coat'|'parka'|'raincoat'|'dress'|'work'|'robe'|'uniform'|'suit'
+export type Bottom='jeans'|'wide'|'slim'|'shorts'|'skirt'|'midi'|'work'
+export type Shoes='sneakers'|'boots'|'shoes'|'slippers'
+export type Bag='none'|'backpack'|'tote'|'crossbody'|'school'
+export interface Look {
+  /** Years. */
+  age:number
+  /** 0 to 1 between two average body shapes. */
+  form:number
+  /** Height as a share of 1.76 m. */
+  height:number
+  girth:number
+  belly:number
+  /** How much larger the head is than that of an adult of this height. */
+  head:number
+  skin:number
+  face:{width:number;jaw:number;nose:number;bridge:number;cheek:number;brow:number;lips:number;eyes:number;chin:number;round:number;wings:number;lids:number;mouth:number}
+  iris:number
+  hair:Hair
+  hairInk:number
+  browInk:number
+  beard:'none'|'stubble'|'short'|'full'|'moustache'
+  glasses:'none'|'round'|'square'|'sun'
+  hat:Hat
+  hatInk:number
+  top:Top
+  topInk:number
+  /** Trim, stripes, zip or shirt under a jacket. */
+  second:number
+  pattern:'plain'|'stripes'|'block'
+  bottom:Bottom
+  bottomInk:number
+  shoes:Shoes
+  shoeInk:number
+  scarf:number|undefined
+  gloves:number|undefined
+  bag:Bag
+  bagInk:number
+  suit?:Suit
+  /** Whether the forearms are bare. */
+  bare:boolean
+}
+/** What a scene asks of the person. */
+export interface Role {officer?:boolean;robe?:boolean;cycling?:boolean;wears?:'cap'|'headphones';suit?:Suit}
+
+// From light to dark. Hair and eyes follow in plausible steps, never clothes or manner.
+const skins=[0xefc4a6,0xecbb98,0xe6b08a,0xe0a47c,0xd89a70,0xcd9067,0xbd8059,0xa9714e,0x946548,0x805742,0x6d4a39,0x5c4034]
+const lightHair=[0xd9bd85,0xc2a068,0xa98352,0x8d6844,0x6f4e35,0x553b2b,0x3d2b22,0x96502e,0xb8683a]
+const darkHair=[0x2a201c,0x1d1817,0x3a2a22,0x48352a,0x171314]
+const grey=[0xcfcac2,0xb0aca6,0xe4e0d8,0x928e89,0xc0b7a8]
+const dyed=[0xb8475a,0x3f6f8f,0xd98fa8,0x6b4a86,0xc9b26b]
+const muted=[0x232b38,0x46503f,0x5b4a3e,0x6d6f72,0x1f2124,0x9a8a72,0x47505e,0x26282b,0x2c3b4a,0x584048,0x565c48,0x1d2530]
+const bright=[0xb04a40,0xcf9a45,0x3b7a80,0x4f6f9f,0x7a4358,0x547d59,0xc27a52,0x86638c,0xd0b45c,0x34588a,0xc47f8e,0x6f9fa1]
+const pale=[0xd9d4c9,0xc6ccd1,0xd6c4b0,0xbbc6bc,0xd2bfc8,0xdcdad4]
+const denims=[0x34465e,0x23303f,0x59718c,0x2a2c31,0x7e94aa,0x1f2125]
+const cloths=[0x33353a,0x59524a,0x8b7c66,0x27303c,0x4f5a48,0x6a6a6c,0xb6a78c]
+const leathers=[0x2b2522,0x5b3f2c,0x1f1f21,0x7a5334]
+const trainers=[0xf1efe9,0x26282b,0xdcdcd8,0x7f8a93,0x3c4c63,0x2f3133]
+
+export function lookOf(id:number,season:string,role:Role={}):Look{
+  const d=dice(id,1),grown=role.officer||role.robe||role.cycling
+  const stage=draw(d,[[9,'child'],[11,'teen'],[36,'young'],[26,'middle'],[18,'old']] as const)
+  const share=d()
+  const age=grown&&(stage==='child'||stage==='teen')?24+share*20:
+    stage==='child'?6+share*6:stage==='teen'?12+share*6:stage==='young'?18+share*20:stage==='middle'?38+share*26:64+share*24
+  const form=d()<.5?d()*.25:.75+d()*.25
+  const woman=form>.5,spread=(d()+d()+d())/1.5-1
+  // Average heights in Finland by age, in metres.
+  const adult=(woman?1.665:1.80)+spread*.105-Math.max(0,age-62)*.0012
+  const small=age<18?age<12?1.16+(age-6)*.055:lerp(1.49,woman?1.66:1.78,(age-12)/5.5):0
+  const height=(age<17.5?small+spread*.055:adult)/1.76
+  const heavy=d(),girth=age<12?.86+heavy*.14:age<18?.86+heavy*.2:.89+heavy**1.7*.36
+  const belly=Math.max(0,(girth-.98)*2.4+(age>45&&!woman?.18:0)*d())
+  const head=age<17?1+(17-age)*.0205:1
+  const tone=draw(d,[[62,d()*3.9],[20,3.5+d()*2.6],[12,6+d()*2.9],[9,8.5+d()*3.4]] as const)
+  const skin=skins[Math.min(11,Math.floor(tone))]
+  const n=(from:number,to:number)=>lerp(from,to,d())
+  const child=age<13?1:ease((19-age)/6)
+  const face={width:n(.9,1.1)*(1+.04*child),jaw:lerp(n(.8,1.2)*(woman?.94:1.05),1,child*.7),nose:n(.68,1.38)*(1-.38*child),bridge:n(0,1),
+    cheek:n(0,1)*(1-.6*child),brow:n(0,1)*(woman||age<16?.4:1),lips:n(.65,1.4),eyes:n(.88,1.1)*(1+.14*child),chin:n(0,1)*(1-.7*child),
+    round:Math.min(1.6,Math.max(child*1.15,n(0,.6)+Math.max(0,girth-1.02)*2.6)),wings:n(.82,1.25),lids:lerp(n(0,1),1,child*.7),mouth:n(.86,1.16)*(1-.1*child)}
+  const iris=tone<3.4?pick(d,[0x5d86a5,0x6f8f9c,0x6d7f5c,0x7a5a38,0x54707f]):pick(d,[0x4a3220,0x3a2619,0x5b3d24])
+  const aged=d()<(age-38)/34,colour=d()
+  const natural=tone<4?pick(d,tone<2.5?lightHair:lightHair.slice(2)):pick(d,darkHair)
+  const hairInk=aged?pick(d,grey):age>13&&age<45&&colour<.045?pick(d,dyed):natural
+  const browInk=aged?0x8d857b:tone<4?mixHex(natural,0x3a2a20,.45):0x1c1614
+  const short=[[5,'buzz'],[14,'short'],[12,'side'],[tone>8?9:4,'curls'],[tone>8?5:.6,'afro'],[5,'undercut'],[2.5,'ponytail'],[2,'waves'],[1.5,'bun'],[tone>8?4:.5,'braids']] as const
+  const long=[[11,'long'],[11,'waves'],[9,'bob'],[7,'fringe'],[11,'ponytail'],[8,'bun'],[tone>8?7:3,'curls'],[tone>8?6:.5,'afro'],[5,'side'],[tone>8?9:4,'braids']] as const
+  let hair:Hair=draw<Hair>(d,woman?long:short)
+  if(!woman&&age>34&&d()<(age-30)/75)hair=draw(d,[[5,'receding'],[3,'thinning'],[3,'bald'],[2,'buzz']] as const)
+  if(woman&&age<12&&d()<.5)hair=d()<.5?'pigtails':'braids'
+  if(woman&&age>66&&d()<.6)hair=draw(d,[[3,'side'],[3,'curls'],[2,'bob']] as const)
+  const beard=woman||age<20?'none':draw(d,[[52,'none'],[16,'stubble'],[15,'short'],[10,'full'],[4,'moustache']] as const)
+  const veiled=woman&&age>13&&!grown&&d()<.055
+  const sight=d()<(age<18?.16:age<45?.24:.5)
+  const lens=pick(d,['round','square'] as const),shades=d()<.16&&age>13
+
+  // The wardrobe has its own dice, so that new clothes never change a face.
+  const w=dice(id,2),cold=season==='winter',warm=season==='summer',mild=!cold&&!warm
+  const loud=w()<(age<14?.62:cold?.15:age<30?.3:.22),taste=loud?bright:muted
+  const top:Top=draw<Top>(w,cold?[[34,'puffer'],[24,'parka'],[age<16?0:25,'coat'],[age<16?26:7,'jacket'],[age>20&&age<64?4:0,'work']]:
+    warm?[[44,'tee'],[14,'shirt'],[6,'sweater'],[8,'hoodie'],[woman?22:0,'dress'],[5,'jacket'],[age>20&&age<64?4:0,'work']]:
+    [[20,'jacket'],[age<16?2:16,'coat'],[14,'hoodie'],[13,'sweater'],[11,'raincoat'],[10,'puffer'],[7,'shirt'],[woman?6:0,'dress'],[age>20&&age<64?4:0,'work']])
+  const outer=top!=='tee'&&top!=='shirt'&&top!=='dress'
+  const topInk=top==='work'?pick(w,[0xe8772a,0xd9dc35]):top==='raincoat'?pick(w,[0xe2b632,0x2f5a66,0x3f6b4c,0xb9473f,0x27313f]):
+    pick(w,w()<.24&&!cold?pale:taste)
+  const second=pick(w,w()<.6?pale:bright)
+  const pattern=top==='tee'||top==='sweater'||top==='dress'?draw(w,[[6,'plain'],[3,'stripes'],[2,'block']] as const):
+    top==='jacket'||top==='puffer'?draw(w,[[6,'plain'],[2,'block']] as const):'plain'
+  const bottom:Bottom=top==='work'?'work':draw<Bottom>(w,warm?[[24,'jeans'],[14,'slim'],[12,'wide'],[24,'shorts'],[woman?16:0,'skirt'],[woman?10:0,'midi']]:
+    [[40,'jeans'],[26,'slim'],[20,'wide'],[woman&&!cold?9:0,'midi'],[woman&&!cold?6:0,'skirt']])
+  const bottomInk=top==='work'?0x2b3340:bottom==='jeans'||w()<.35?pick(w,denims):pick(w,bottom==='skirt'||bottom==='midi'?[...cloths,...bright]:cloths)
+  const shoes:Shoes=cold?w()<.86?'boots':'sneakers':w()<(age>50?.45:.2)?'shoes':w()<(mild?.25:.05)?'boots':'sneakers'
+  const shoeInk=pick(w,shoes==='sneakers'?trainers:leathers)
+  const chill=w(),hatInk=pick(w,w()<.5?bright:muted)
+  const hat:Hat=role.robe?'towel':role.cycling?'helmet':role.officer?cold?'beanie':'none':veiled?'headscarf':
+    cold?draw(w,[[50,'beanie'],[age<16?45:20,'pompom'],[8,'earflaps'],[24,'none'],[woman?6:0,'beret']] as const):
+    warm?draw(w,[[76,'none'],[13,'cap'],[woman?8:3,'sunhat']] as const):draw(w,[[70,'none'],[11,'beanie'],[8,'cap'],[woman?6:0,'beret']] as const)
+  const bag:Bag=grown&&!role.cycling?'none':age<17?w()<.72?'school':'none':
+    role.cycling?w()<.6?'backpack':'none':draw(w,[[38,'none'],[26,'backpack'],[woman?20:9,'tote'],[woman?17:12,'crossbody']] as const)
+  const look:Look={age,form,height,girth,belly,head,skin,face,iris,hair,hairInk,browInk,beard,
+    glasses:warm&&shades&&!grown?'sun':sight?lens:'none',hat,hatInk,top,topInk,second,pattern,bottom,bottomInk,shoes,shoeInk,
+    scarf:(cold&&chill<.62||mild&&outer&&chill<.2)&&top!=='work'?pick(w,w()<.6?bright:pale):undefined,
+    gloves:cold&&w()<.9?pick(w,muted):undefined,bag,bagInk:pick(w,w()<.45?bright:[...muted,...leathers]),
+    bare:top==='tee'||top==='dress'&&warm||top==='shirt'&&warm&&w()<.5}
+  if(role.officer)Object.assign(look,{top:'uniform',topInk:0x1f2937,second:0x1f2937,pattern:'plain',bottom:'jeans',bottomInk:0x20242c,
+    shoes:'boots',shoeInk:0x1f1f21,scarf:undefined,hatInk:0x18202c,bare:false})
+  if(role.robe)Object.assign(look,{top:'robe',topInk:0xe6aebb,second:0xf3d3da,pattern:'plain',bottom:'shorts',bottomInk:0xe6aebb,
+    shoes:'slippers',shoeInk:0xf0a5b8,scarf:undefined,gloves:undefined,glasses:'none',bare:false})
+  if(role.cycling)Object.assign(look,{top:cold?'jacket':warm?'tee':'jacket',bare:warm,bottom:look.bottom==='skirt'||look.bottom==='midi'?'slim':look.bottom})
+  if(role.wears==='cap')look.hat='none'
+  if(role.suit){
+    const {full,fur,belly}=role.suit
+    Object.assign(look,{suit:role.suit,skin:fur,gloves:undefined,hat:'none',glasses:'none',beard:'none',hair:'bald',bare:false,
+      ...(full&&!role.officer&&!role.robe?{top:'suit',topInk:fur,second:belly,pattern:'plain',bottom:'slim',bottomInk:fur,scarf:w()<.3?pick(w,bright):undefined,
+        bag:w()<.45?bag:'none'}:look.top==='tee'||look.top==='dress'?{top:'hoodie',pattern:'plain'}:{}),
+      ...(look.bottom==='shorts'||look.bottom==='skirt'?{bottom:'jeans'}:{})})
+  }
+  return look
+}
+function mixHex(a:number,b:number,t:number){
+  const at=(s:number)=>Math.round(lerp(a>>s&255,b>>s&255,t))<<s
+  return at(16)|at(8)|at(0)
+}
