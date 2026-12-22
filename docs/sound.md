@@ -72,6 +72,19 @@ In sound settings, **Music on journeys** defaults to **Now and then**. The first
 
 Rain or mist gets first choice of tracks, followed by winter or snow, then night. In daylight the selection also depends on autumn and proximity to water. Each choice draws from two pieces and avoids repeating the last one when both are available. The score follows audio time. Changing ride speed leaves the tempo alone. Pausing stops playback. Door movements and the bell briefly lower music volume.
 
+## Soundtrack auditions
+
+Five songs try out directions for a new soundtrack. Nothing in the game plays them. All are built on the four notes that open the title music, A D E B. Three candidate themes stand at the top of each song with the reason for the choice.
+
+```sh
+.venv/bin/python media/score/auditions/samples.py
+nice -n 15 .venv/bin/python media/score/auditions/render.py tango
+nice -n 15 .venv/bin/python media/score/auditions/check.py 1-tango
+.venv/bin/python media/score/auditions/page.py
+```
+
+The songs are `tango`, `night`, `city`, `metro` and `snow`. Use `--score` to check only the notes, `--bars 5 13` for a section and `--remix` to change levels without playing again. [themes.py](../media/score/auditions/themes.py) compares the candidates and lists held semitones between parts. Files go to `.local/auditions`. The [recordings](sources.md#soundtrack-auditions) are CC0.
+
 ## Stop announcements
 
 The compiler matches platform codes in the packed city and metro to © [HSL](https://www.hsl.fi/hsl/avoin-data), GTFS 12 December 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It adapts abbreviations and punctuation for speech and keeps the original Finnish and Swedish labels for captions.
