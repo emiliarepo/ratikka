@@ -72,6 +72,7 @@ const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunda
 const modes={drive:'Drive',ride:'Ride along',walk:'Explore on foot',map:'City map'}
 const begin={drive:'Start driving',ride:'Take a seat',walk:'Start walking',map:'Walk here'}
 const verbs={drive:'Leave from',ride:'Board at',walk:'Start near',map:'Go to'}
+const touch=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches
 const num=(x:number)=>Math.round(x).toLocaleString('fi')
 function top(title:string,tag='Ratikka'){
   return `<header>${tag?'<div class="over">'+tag+'</div>':''}${button('back','Back','close')}
@@ -537,9 +538,9 @@ export class Pages{
         select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High'],[3,'Ultra']],s.ultra?3:s.quality,'data-setting="quality"')+
         slider('resolution','Render scale',55,125,5,Math.round(s.resolution*100))+
         toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Scene reflections',s.reflections)+
-        toggle('optics','Sun shafts and contact shadows',s.optics)+
+        (s.quality>(touch?1:0)?toggle('optics','Sun shafts and contact shadows',s.optics):'')+
         toggle('fps','Performance monitor',s.fps)+
-        '<p class="explain">Light skips atmospheric effects. Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>'+
+        '<p class="explain">'+(touch?'Sun shafts need High scenery on a phone or tablet, and sun shadows.':'Light skips atmospheric effects. Sun shafts need sun shadows.')+' Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>'+
         (this.app.lastSession?`<details class="trace"><summary>Last session</summary><p class="explain">If the game stopped by itself, copy this into your report. It stays on this device.</p>${button('copy-session','Copy the report','check','text quiet')}<pre id="last-session"></pre></details>`:''),
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
@@ -618,6 +619,14 @@ export class Pages{
       if(k==='live'){
         this.page.innerHTML=this.preferences()
         this.page.querySelector<HTMLInputElement>('[data-setting=live]')?.focus({preventScroll:true})
+      }
+      // The sun shaft switch shows only where it works.
+      if(k==='quality'){
+        const place=this.page.querySelector('.scroll')?.scrollTop??0
+        this.page.innerHTML=this.preferences()
+        this.page.querySelector('.scroll')?.scrollTo(0,place)
+        this.sessionText()
+        requireNode('quality').focus({preventScroll:true})
       }
       return
     }

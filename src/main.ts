@@ -78,8 +78,11 @@ const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JS
 const settings={...defaults}
 const strain=createStrain((()=>{try{return sessionStorage}catch{return undefined}})())
 const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
-const graphics=relievable(settings,{quality:0,resolution:.75,shadows:false,reflections:false,optics:false})
-if(coarse&&strain.crashes)graphics.ease()
+const least=()=>({quality:0,ultra:false,resolution:.75,shadows:false,reflections:false,optics:false} as const)
+const graphics=relievable<Settings>(settings,[
+  s=>s.quality||s.ultra?{quality:s.quality===2?1:0,ultra:false,resolution:Math.min(s.resolution,.91),reflections:false,optics:false}:least(),
+  least,
+])
 const savedPreferences=getItem('preferences')
 if(record(savedPreferences)){
   for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
@@ -90,6 +93,7 @@ if(record(savedPreferences)){
 const today=new Today()
 const followToday=()=>{if(settings.live)Object.assign(settings,{season:today.season,weather:today.weather})}
 followToday()
+if(coarse&&strain.crashes)graphics.ease(strain.crashes)
 const theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
 // The slot in use, then the ones older editions wrote.
 const journeySlots=['session-east-both','session-east-trunk','session']
@@ -260,6 +264,10 @@ export class Player{
       if(coarse)graphics.ease()
       this.metro?.silence()
       releaseGraphics(stage.scene)
+      stage.optics.release()
+      // Relief may resize this map, and the new context cannot delete the old one.
+      stage.sky.sun.shadow.map?.dispose()
+      stage.sky.sun.shadow.map=null
       this.save()
       this.input.clear()
       stage.sound.suspend()?.catch(()=>{})
@@ -370,6 +378,7 @@ export class Player{
       void this.askWeather()
     }
     graphics.choose(name)
+    if(name==='quality')graphics.choose('ultra')
     putItem('preferences',settings)
     if(name==='appearance')theme.set(settings.appearance)
     if(['volume','muted','journeys','music'].includes(name)){
