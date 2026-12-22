@@ -56,10 +56,11 @@ function escalator(root:Group,m:Batch,p:Run,accent:number,width:number,material:
   return (time:number)=>{for(const move of bands)move(time)}
 }
 
-export function airportAccess(root:Group,structures:Batch[],terminal:boolean){
-  const lifts=airportLifts(root,terminal),material=paint(),walks:Walk[]=[],cuts:Walk[]=[],openings:Walk[]=[]
+export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
+  const lifts=yield* airportLifts(root,terminal),material=paint(),walks:Walk[]=[],cuts:Walk[]=[],openings:Walk[]=[]
   const glass=paint({transparent:true,opacity:.35,depthWrite:false})
   const animate:{p:Run,move:(time:number)=>void}[]=[]
+  yield
   for(const {platform,station,name,sv,hall,flights,street} of entrances){
     if((station==='Lentoasema')!==terminal)continue
     const m=new StationBatch(),avi=station==='Aviapolis',accent=avi?0xb04532:0x287a8a
@@ -81,7 +82,9 @@ export function airportAccess(root:Group,structures:Batch[],terminal:boolean){
       const h=top?p.rise:0,s=top?p.length:0
       return deck(run(xyz(p,0,h,s+start),xyz(p,0,h,s+finish)),left,right)
     }
+    yield
     for(const [i,p] of [platform,...flights].entries()){
+      yield
       const width=name==='Tietotie'&&i>0?1.64:2.32
       const w={axis:p,left:-width,right:width,steps:true}
       walks.push(w)
@@ -134,9 +137,11 @@ export function airportAccess(root:Group,structures:Batch[],terminal:boolean){
         landing(p,0,5,Math.min(0,r)-width,Math.max(0,r)+width,true)
       }
     }
+    yield
     for(const [j,points] of [hall,street].entries()){
       const outside=j===1,half=outside?5.8:3.3
       for(let i=1;i<points.length;i++){
+        yield
         const p=run(points[i-1],points[i]),len=p.length
         const w=deck(p,-half,half)
         if(!outside)openings.push(w)
