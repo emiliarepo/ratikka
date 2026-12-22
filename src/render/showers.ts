@@ -33,7 +33,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover){
   const lampShare=number(),mapped=number(),sunk=number(),tm=number(),flakes=number(),night=number(),roof=number(),high=sky?.u.high??number(),under=sky?.u.cover??number()
   const car=four(),carWay=triple()
   const given=attribute<'vec4'>('seed','vec4'),seed=vec4(given.xyz,abs(given.w)),wide=step(given.w,0),box=mix(NEAR,WIDE,wide),half=box.mul(.5),one=float(1),corner=positionGeometry
-  const shown=varyingProperty('float','rainShown'),lit=varyingProperty('vec3','rainLit'),across=varying(vec2(corner.x,corner.y.sub(.5)))
+  const shown=varyingProperty('float','rainShown'),lit=varyingProperty('vec3','rainLit'),blurred=varyingProperty('float','rainBlurred'),across=varying(vec2(corner.x,corner.y.sub(.5)))
   const mat=new NodeMaterial()
   Object.assign(mat,{name:'Rain',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide})
   mat.vertexNode=Fn(()=>{
@@ -58,6 +58,9 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover){
       })
     })
     const mv=cameraViewMatrix.mul(vec4(at,1)).toVar()
+    // A flake right before the eye is out of focus: wide, soft and faint.
+    blurred.assign(one.sub(smoothstep(1.6,7,range)).mul(flakes))
+    alpha.mulAssign(mix(1,.16,blurred))
     // A far drop is thinner than a pixel. It keeps a pixel's width and gives up as much of its light.
     const thin=mix(.012,.043,flakes),grown=max(1,range.mul(mix(.0011,.0021,flakes)).div(thin)).toVar()
     alpha.divAssign(mix(1,grown.pow(mix(.7,.35,flakes)),wide))
@@ -70,7 +73,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover){
       mv.xy.addAssign(vec2(axis.y,axis.x.negate()).div(extent).mul(width).mul(corner.x).add(axis.mul(min(1,range.mul(.064).div(extent))).mul(corner.y)))
       alpha.mulAssign(smoothstep(.04,.21,extent).mul(.30).add(.70))
     }).Else(()=>{
-      mv.xy.addAssign(vec2(corner.x.mul(mix(.016,.043,flakes)),corner.y.mul(mix(.278,.044,flakes))).mul(seed.w.mul(.76).add(.68)).mul(mix(1,grown,wide.mul(flakes))))
+      mv.xy.addAssign(vec2(corner.x.mul(mix(.016,.043,flakes)),corner.y.mul(mix(.278,.044,flakes))).mul(seed.w.mul(.76).add(.68)).mul(mix(1,grown,wide.mul(flakes))).mul(blurred.mul(.7).add(1)))
       mv.x.subAssign(corner.y.mul(one.sub(flakes)).mul(.044))
     })
     // Under a deck that the map leaves out, only the drops close by go. Rain out in the open still shows.
@@ -79,7 +82,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover){
     return cameraProjectionMatrix.mul(mv)
   })()
   mat.fragmentNode=Fn(()=>{
-    const v=shown.mul(one.sub(smoothstep(.15,.55,length(across)))).mul(mix(.50,.92,flakes)).toVar()
+    const v=shown.mul(one.sub(smoothstep(mix(.15,0,blurred),.55,length(across)))).mul(mix(.50,.92,flakes)).toVar()
     const tint=mix(vec3(.81,.88,.95),vec3(.46,.61,.8),night).toVar()
     If(high.greaterThan(0).and(flakes.lessThan(.5)),()=>{
       tint.assign(mix(vec3(.74,.82,.92),vec3(.21,.30,.42),night))
