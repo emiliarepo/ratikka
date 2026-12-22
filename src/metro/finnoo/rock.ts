@@ -7,12 +7,12 @@ function hash(x:number,y:number){
   n=Math.imul(n^n>>>13,1274126177)
   return ((n^n>>>16)>>>0)/4294967296
 }
+const wrap=(n:number,p:number)=>p?(n%p+p)%p:n
 /** Smooth value noise in 0–1. A positive period makes x wrap. */
 function noise(x:number,y:number,px=0,py=0){
   const i=Math.floor(x),j=Math.floor(y),a=fade(x-i),b=fade(y-j)
-  const wrap=(n:number,p:number)=>p?(n%p+p)%p:n
-  const at=(u:number,v:number)=>hash(wrap(u,px),wrap(v,py))
-  return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b
+  const l=wrap(i,px),r=wrap(i+1,px),t=wrap(j,py),u=wrap(j+1,py)
+  return (hash(l,t)*(1-a)+hash(r,t)*a)*(1-b)+(hash(l,u)*(1-a)+hash(r,u)*a)*b
 }
 
 /** Metres of wall covered by one repeat of the finish. */
@@ -24,18 +24,22 @@ const cover=[4.2,2.1] as const
 // is shaded here.
 export function rockFinish(){
   const w=1024,h=512,field=new Float32Array(w*h),tone=new Float32Array(w*h)
+  // Half a million pixels. Anything allocated for one of them adds up to hundreds of megabytes.
+  const at=(x:number,y:number,n:number)=>noise(x*n/w,y*n/(2*h),n,n/2)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const at=(n:number)=>noise(x*n/w,y*n/(2*h),n,n/2)
-    const pebble=at(200),coarse=at(104),fine=at(420)
+    const pebble=at(x,y,200),coarse=at(x,y,104),fine=at(x,y,420)
     field[y*w+x]=2.6*pebble**1.6+2.1*coarse*coarse+.8*fine
-    tone[y*w+x]=.86+.16*at(8)+.12*at(26)-.35*Math.max(0,.3-at(150))
+    tone[y*w+x]=.86+.16*at(x,y,8)+.12*at(x,y,26)-.35*Math.max(0,.3-at(x,y,150))
   }
   const pixels=new Uint8Array(w*h*4)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const i=y*w+x
     const dx=field[y*w+(x+1)%w]-field[i],dy=field[(y+1)%h*w+x]-field[i]
     const shade=Math.min(255,tone[i]*Math.max(24,132+44*dy-24*dx))
-    pixels.set([shade,shade*.955,shade*.905,255],4*i)
+    pixels[4*i]=shade
+    pixels[4*i+1]=shade*.955
+    pixels[4*i+2]=shade*.905
+    pixels[4*i+3]=255
   }
   const map=new DataTexture(pixels,w,h)
   map.wrapS=map.wrapT=RepeatWrapping

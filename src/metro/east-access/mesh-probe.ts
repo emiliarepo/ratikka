@@ -32,8 +32,10 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
   }
   function prepare(){
     if(ready)return
-    const cells=new Map<string,number[]>()
-    for(const [mesh,{p,index}] of meshes.entries()){
+    // Count first, so each cell is allocated once at its final size.
+    const counts=new Map<number,number>(),filled=new Map<number,number>(),cells=new Map<number,Uint32Array>()
+    const id=(x:number,z:number)=>x*65536+z
+    for(const fill of [false,true])for(const [mesh,{p,index}] of meshes.entries()){
       const n=index?.count??p.count
       for(let i=0;i+2<n;i+=3){
         triangle(mesh,i)
@@ -41,13 +43,20 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
         const a0=gx(Math.min(p0.x,p1.x,p2.x)),a1=gx(Math.max(p0.x,p1.x,p2.x))
         const b0=gx(Math.min(p0.z,p1.z,p2.z)),b1=gx(Math.max(p0.z,p1.z,p2.z))
         for(let x=a0;x<=a1;x++)for(let z=b0;z<=b1;z++){
-          const k=key(x,z),g=cells.get(k)
-          if(g)g.push(mesh,i)
-          else cells.set(k,[mesh,i])
+          const k=id(x,z)
+          if(!fill){counts.set(k,(counts.get(k)??0)+2);continue}
+          let cell=cells.get(k)
+          if(!cell){
+            cells.set(k,cell=new Uint32Array(counts.get(k)??0))
+            grid.set(key(x,z),cell)
+          }
+          const at=filled.get(k)??0
+          cell[at]=mesh
+          cell[at+1]=i
+          filled.set(k,at+2)
         }
       }
     }
-    for(const [k,cell] of cells)grid.set(k,new Uint32Array(cell))
     ready=true
   }
   const ray=new Ray(),cast=new Raycaster(),a=new Vector3(),v=new Vector3(),hit=new Vector3(),down=new Vector3(0,-1,0)
