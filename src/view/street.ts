@@ -193,6 +193,8 @@ export class Neighbours{
   mobile=false
   /** What the winter adds to the street: a badly parked car and its owner. */
   extra:{cars:StreetVehicle[];people:StreetPerson[];boxes:Foreign[]}={cars:[],people:[],boxes:[]}
+  /** The cast of a street scene. */
+  guests:readonly StreetPerson[]=[]
   private avatar:Avatar
   private previous=NaN
   private stepTick=0
@@ -297,6 +299,7 @@ export class Neighbours{
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
+    for(const p of this.guests)this.people.push({...p,d:0})
     this.life.update({eye:focus,time:clock,night:ctx.night,season:ctx.season,people:this.people,cars:this.cars})
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){

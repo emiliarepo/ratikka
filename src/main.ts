@@ -227,6 +227,7 @@ export class Player{
       else if(cue!=='away'&&settings.captions)caption(winterLines[cue],4.5)
     }
     stage.yard.on=stock=>{if(settings.captions)caption(workCaptions[stock],4)}
+    stage.scenes.on=line=>{if(settings.captions)caption(line,4)}
     this.title=new Title(this)
     this.pages=new Pages(this)
     this.menu()
@@ -259,6 +260,7 @@ export class Player{
       this.subway?.dispose()
       this.score.dispose()
       stage.hetki.dispose()
+      stage.scenes.dispose()
       stage.marine.dispose()
       stage.city.jokeri.dispose()
       stage.city.hameentie.dispose()
