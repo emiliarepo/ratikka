@@ -32,11 +32,6 @@ def platform(name, beats, s, speed, eye, look, hour=12.5, fov=66, cam={}, **kw):
     return shot(name, beats, 'P-0', s, speed, hour, fov, cam={'in': 'track', 'eye': eye, 'look': look, **cam}, **kw)
 
 
-def pasila(u, v, h):
-    """A point in the hall above the tracks at Pasila: metres across it, along it and up."""
-    return [round(-700+cos(.233)*u+sin(.233)*v, 2), h, round(-3133-sin(.233)*u+cos(.233)*v, 2)]
-
-
 def rings(start, radii, q=.5):
     """A front that jumps out one ring on each beat."""
     keys = [start, 0]
@@ -165,12 +160,11 @@ NIGHT = [
     # From the road beside the bridge, then under the warm roof.
     station('kalasatama', 2, 'Kalasatama', [[0, -62, 27, 3.4], [2, -26, 24, 3.1]], [[0, -10, 2, 4], [2, 16, 0, 4]], 19.7, 58, sky=RAIN),
     station('siilitie', 2, 'Siilitie', [[0, -36, -3.7, 4.2], [2, -8, -3.7, 4.2]], [[0, 0, -5, 4.4], [2, 28, -5, 3.8]], 22.3, sky=RAIN),
-    # Three stations of the airport line. Under an even sky no sun falls through their roofs.
+    # Four stations of the airport line. Under an even sky no sun falls through their roofs.
     platform('lentoasema', 2, 26280, 19, [[0, 37, 8.6, 2], [2, 64, 8, 2.3]], [[0, -6, 0, 3.2], [2, 34, 0, 3]], sky=EVEN),
     platform('kivisto', 2, 17905, 18, [[0, 62, 9, 4.4], [2, 54, 6.5, 3]], [[0, 10, 0, 3], [2, 30, 1, 3]], sky=EVEN),
-    # Under the board of the new hall to the golden kiosk.
-    shot('pasila', 2, '15-0', 11600, 12, 12.5, 66, warm=6,
-         cam=dict(**WORLD, eye=[[0, *pasila(13, -80, 32.9)], [2, *pasila(19, -100, 33.6)]], look=[[0, *pasila(23, -107, 35.8)], [2, *pasila(25, -107.5, 34.6)]])),
+    # Between two trains, then out from under the roof.
+    platform('pasila', 2, 47336, 18, [[0, 8, 4.2, 2.7], [2, 33, 4.2, 2.7]], [[0, 60, 6, 2.6], [2, 90, 7, 3.2]], sky=EVEN),
     platform('malminkartano', 2, 10436, 14, [[0, 62, 9, 3.6], [2, 52, 5, 2.6]], [[0, 10, 0, 3], [2, 22, 0, 2.8]], sky=EVEN),
     # Banaani sets off on Monday at 23:43 and grinds the rails.
     shot('banaani', 4, '15-0', 11600, 12, 23.7222, 44, sky=RAIN, warm=6, scene='work',
