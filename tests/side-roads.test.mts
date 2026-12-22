@@ -27,12 +27,12 @@ const path=(...p:[number,number][]):Point[]=>p.map(([x,z])=>[x,10,z])
 const along=(x0:number,z0:number,x1:number,z1:number)=>path(...Array.from({length:101},(_,i):[number,number]=>[x0+(x1-x0)*i/100,z0+(z1-z0)*i/100]))
 const edge=(p:Point[],...next:[number,Point[]][]):Edge=>({p,v:11,w:1,d:2,next})
 const known:Data={version:1,modes:{car:[
-  edge(along(-700,3.4,-12,3.4),[1,path([-12,3.4],[12,3.4])],[4,path([-12,3.4],[-5,6],[-1.7,14])]),
-  edge(along(12,3.4,700,3.4),[2,bend(700,3.4,1)]),
-  edge(along(700,-3.4,12,-3.4),[3,path([12,-3.4],[-12,-3.4])],[4,path([12,-3.4],[2,2],[-1.7,14])]),
-  edge(along(-12,-3.4,-700,-3.4),[0,bend(-700,-3.4,-1)]),
-  edge(along(-1.7,14,-1.7,1400),[5,path([-1.7,1400],[0,1402],[1.7,1400])]),
-  edge(along(1.7,1400,1.7,14),[1,path([1.7,14],[5,6],[12,3.4])],[3,path([1.7,14],[-3,1],[-12,-3.4])])]}}
+  edge(along(-700,3.4,-5,3.4),[1,path([-5,3.4],[5,3.4])],[4,path([-5,3.4],[-2.6,4.8],[-1.7,8])]),
+  edge(along(5,3.4,700,3.4),[2,bend(700,3.4,1)]),
+  edge(along(700,-3.4,5,-3.4),[3,path([5,-3.4],[-5,-3.4])],[4,path([5,-3.4],[0,0],[-1.7,8])]),
+  edge(along(-5,-3.4,-700,-3.4),[0,bend(-700,-3.4,-1)]),
+  edge(along(-1.7,8,-1.7,1400),[5,path([-1.7,1400],[0,1402],[1.7,1400])]),
+  edge(along(1.7,1400,1.7,8),[1,path([1.7,8],[2.6,4.8],[5,3.4])],[3,path([1.7,8],[0,0],[-5,-3.4])])]}}
 const start=17*3600,focus={x:0,z:30}
 
 function run(hz:number,seconds:number,net=town(),roads=data,seen=(_:{x:number;z:number})=>{}){
@@ -104,7 +104,7 @@ test('only one layer drives a road that both know',()=>{
 })
 test('cars drive straight on where the tracks leave the road',()=>{
   const bent=rails.filter((_,i)=>rails[i-i%2]<=0)
-  const net=build([way([-700,0,0,0],4),way([0,0,700,0],4)],bent,[-1500,-1500,1500,1500],true,drivenLanes(known,bent))
+  const net=build([way([-700,0,0,0],4),way([0,0,1490,0],4)],bent,[-1500,-1500,1500,1500],true,drivenLanes(known,bent))
   const {entered,left}=run(15,120,net,known,a=>assert.ok(a.x<60,'two layers on the road at '+a.x))
   assert.ok(entered>4,entered+' cars drove onto the tram street')
   assert.ok(left>4,left+' cars drove off it')

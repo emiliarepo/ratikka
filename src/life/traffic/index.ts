@@ -1526,18 +1526,21 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       for(const road of near)if(!dead.has(road)&&!road.leaves?.length&&road.ways!.every(e=>dead.has(e.dest))){dead.add(road);more=true}
     }
     for(const road of near)road.ways=road.ways!.filter(e=>!dead.has(e.dest))
+    // Who set out before a lane opened may still head for a road of the other layer.
+    for(const a of active??[])if(a.kind!=='cycle'&&a.lease<=0&&a.path.some(road=>!road.dest&&ceded(road))&&wakes(a))a.forecast=a.exits=undefined
   }
   // How a driver partway along a street goes on: along it, by a lane that leaves it, or not at all.
-  function onward(road:Road,s:number,seed:number,from=-1):Leave|boolean{
-    if(!drives||road.ways?.length!==0)return true
-    const all=road.leaves?.filter(l=>l.s>s+3&&l.key>>4!==from)??[]
+  function onward(road:Road,s:number,seed:number,from=-1,room=3):Leave|boolean{
+    // Right after loading, the lanes to the other layer are not open yet.
+    if(!leaves.size||road.ways?.length!==0)return true
+    const all=road.leaves?.filter(l=>l.s>s+room&&l.key>>4!==from)??[]
     return all.length?all[seed%all.length]:false
   }
   // A driver about to wake may have planned to use any road.
   function wakes(a:Actor){
     if(!drives||a.kind==='cycle')return true
     if(away(a))return false
-    const [first]=a.path,road=first.dest??first as Road,s=first.dest?0:a.s,way=onward(road,s,a.seed)
+    const [first]=a.path,road=first.dest??first as Road,s=first.dest?0:a.s,way=onward(road,s,a.seed,-1,brakingRange(a.speed))
     if(!way)return false
     const head=typeof way==='object'?[cut(road,0,way.s),way.turn,way.turn.dest]:[road]
     a.path=first.dest?[{...first,dest:head[0] as Road},...head]:head
