@@ -21,6 +21,12 @@ def gag(name, ride, index, phases, **kw):
     return dict(name=name, kind='gag', ride=ride, index=index, phases=phases, frames=round(sum(p[1] for p in phases)*BEAT), fps=FPS, seed=7, **kw)
 
 
+def station(name, beats, stop, eye, look, hour=12, fov=66, **kw):
+    """Fly through a Metro station while a train stands there. Keys are metres ahead, right and up from the train."""
+    return shot(name, beats, '15-0', 11600, 12, hour, fov, **{'warm': 1, 'meet': dict(direction=0, station=stop, lead=1), **kw},
+                cam={'in': 'metro', 'eye': eye, 'look': look})
+
+
 def rings(start, radii, q=.5):
     """A front that jumps out one ring on each beat."""
     keys = [start, 0]
@@ -116,16 +122,16 @@ SQUARE = [[0, -300, 48, -150], [1.4, -312, 17, -114], [2.25, -317.2, 5.6, -93], 
           # Through the open doorway beside the lift hall.
           [10.15, -345.3, -20.5, -57.1], [10.5, -347.1, -20.6, -55], [10.85, -346.95, -20.7, -52.3], [11.2, -346.7, -20.6, -49.7], [11.6, -344.2, -20.2, -47.9],
           # Above the passengers' heads, under the clock, in by the front door of the last car and along its aisle.
-          [12.1, -333, -20.1, -47.8], [12.6, -322, -20.05, -46.9], [13.3, -309.5, -20.6, -46.7], [13.7, -305.9, -21, -45.75], [13.9, -305.4, -21, -45],
+          [12.1, -333, -20.1, -47.9], [12.6, -322, -19.6, -47.2], [13.3, -309.5, -20.3, -46.7], [13.7, -305.9, -21, -45.75], [13.9, -305.4, -21, -45],
           [14.3, -304.5, -21.05, -43.86], [15, -298.6, -21.05, -43.82]]
 DIVE = [
     shot('dive', 15, '15-0', 11600, 12, 12, 70, warm=1, hide=['water'], meet=dict(direction=0, station='Rautatientori', lead=5.6),
          cam=dict(**WORLD, eye=SQUARE, follow=.6)),
-    shot('tunnel', 2, '15-0', 11600, 12, 12, 78, warm=1, hide=['water'], meet=dict(direction=0, s=25060), blur=[{'from': 0, 'to': 2, 'samples': 5}],
-         cam={'in': 'metro', 'eye': [[0, 30, 0, 3], [2, 190, 0, 3]], 'look': [[0, 80, 0, 3], [2, 250, 0, 3]], 'whip': {'in': [80, 0]}}),
-    shot('portal', 2, '15-0', 11600, 12, 12, 70, warm=1, hide=['water'], meet=dict(direction=0, s=25300),
-         cam={'in': 'metro', 'eye': [[0, 60, 0, 3], [1, 200, 0, 5], [2, 330, -4, 26]], 'look': [[0, 120, 0, 3], [1, 290, 0, 4], [2, 520, 0, 8]]}),
-    gag('curling', 'metro', 6, [['asking', 1], ['stunt', 8], ['after', 4, 2.1]], hour=12.5, season='autumn', weather='clear'),
+    station('niittykumpu', 1, 'Niittykumpu', [[0, 26, -12, 4.4], [1, 12, -8, 4.2]], [[0, -20, -3, 6.5], [1, -30, -9, 6]], hide=['water']),
+    station('aalto', 1, 'Aalto-yliopisto', [[0, -44, -9, 4.4], [1, -28, -9, 4.4]], [[0, -10, -9, 8.5], [1, 10, -9, 7]], hide=['water']),
+    station('koivusaari', 2, 'Koivusaari', [[0, -40, -14.5, 5], [2, -12, -14, 4.8]], [[0, 4, -8, 6.4], [2, 30, 0, 6.8]], hide=['water']),
+    gag('curling', 'metro', 6, [['asking', 1], ['stunt', 8], ['after', 2, 2.1]], hour=12.5, season='autumn', weather='clear'),
+    station('kamppi', 2, 'Kamppi', [[0, -58, -5, 4], [2, -41, -8.5, 4.2]], [[0, -30, -9, 5], [2, -28, -12, 6.5]], hide=['water']),
 ]
 
 SNOW = dict(season='winter', weather='snow')
@@ -135,8 +141,11 @@ NIGHT = [
          cam=dict(**WORLD, eye=[[0, 212, 7, 105], [8, 40, 4.6, 108]], look=[[0, 90, 8, 106], [8, -80, 8, 111]])),
     shot('mannerheim', 8, '4-0', 2150, 9, 23.1, 56, sky=RAIN, effect='lamps', effectArgs={'from': [-215, 118], 'to': [-560, -190], 'width': 30, 'gap': 6},
          cam=dict(eye=[[0, 46, 7, 9], [8, 26, 5, 3]], look=[[0, 0, 0, 2]])),
-    shot('wetcab', 8, '4-0', 1300, 9, 23.2, 66, sky=RAIN, view='cab', angle=[0, -.02], pan=[0, .03], effect='lamps',
-         effectArgs={'from': [560, 80], 'to': [-205, 112], 'width': 16}, pace=[[0, 1], [5, 1.2], [8, 3]]),
+    shot('wetcab', 4, '4-0', 1300, 9, 23.2, 66, sky=RAIN, view='cab', angle=[0, -.02], pan=[0, .03], effect='lamps',
+         effectArgs={'from': [560, 80], 'to': [-205, 112], 'width': 16}, pace=[[0, 1], [4, 2.4]]),
+    # From the road beside the bridge, then under the warm roof.
+    station('kalasatama', 2, 'Kalasatama', [[0, -62, 27, 3.4], [2, -26, 24, 3.1]], [[0, -10, 2, 4], [2, 16, 0, 4]], 19.7, 58, sky=RAIN),
+    station('siilitie', 2, 'Siilitie', [[0, -36, -3.7, 4.2], [2, -8, -3.7, 4.2]], [[0, 0, -5, 4.4], [2, 28, -5, 3.8]], 22.3, sky=RAIN),
     # Banaani sets off on Monday at 23:43 and grinds the rails.
     shot('banaani', 4, '15-0', 11600, 12, 23.7222, 44, sky=RAIN, warm=6, scene='work',
          cam={'in': 'work', 'eye': [[0, 12, 3.6, 1.5], [2, 5.5, 2.9, .7], [4, 1.6, 2.5, .4]], 'look': [[0, 3, 0, 1.4], [2, .2, .5, .6], [4, -.1, .6, .25]], 'fov': [[0, 44], [2, 40], [4, 25]]}),
