@@ -214,8 +214,17 @@ def tape(x, drive=1.):
     return filt(y/drive, 14500, order=1)
 
 
-def mix(song, hall, wetness=1., ride=(), ducks=(), drive=1.6):
-    """Balance the parts. Each part may set db, pan, wet, hp, lp, bells=[(f, dB, octaves)] and press."""
+def fader(song, points):
+    """Gain over time from (bar, dB) points."""
+    marks = [song.seconds((bar-1)*song.beats)-song.origin for bar, _ in points]
+    return 10**(np.interp(np.arange(song.length)/RATE, marks, [db for _, db in points])/20)[:, None]
+
+
+def mix(song, hall, wetness=1., ride=(), tone=(), ducks=(), drive=1.6):
+    """Balance the parts. Each part may set db, pan, wet, hp, lp, bells=[(f, dB, octaves)] and press.
+
+    ride moves the whole band by section, after the compressor, and tone holds the last equaliser bells.
+    """
     send = np.zeros((song.length, 2))
     out = np.zeros((song.length, 2))
     stems = {}
@@ -246,9 +255,8 @@ def mix(song, hall, wetness=1., ride=(), ducks=(), drive=1.6):
                     n = min(len(dip), song.length-i)
                     low[i:i+n] = np.maximum(low[i:i+n], dip[:n])
             x *= (1-m['duck']*low)[:, None]
-        for points in [m['ride']] if 'ride' in m else []:
-            marks = [song.seconds((b-1)*song.beats)-song.origin for b, _ in points]
-            x *= 10**(np.interp(np.arange(song.length)/RATE, marks, [g for _, g in points])/20)[:, None]
+        if 'ride' in m:
+            x *= fader(song, m['ride'])
         stems[name] = x
         out += x
         send += x*m.get('wet', .2)
@@ -262,6 +270,10 @@ def mix(song, hall, wetness=1., ride=(), ducks=(), drive=1.6):
     centre = out.mean(1)
     out = np.stack([centre+side, centre-side], 1)
     out = compress(out, .11, 1.7, .03, .25)
+    for f, db, width in tone:
+        out = bell(out, f, db, width)
+    if ride:
+        out *= fader(song, ride)
     out = tape(out, drive)
     out = filt(out, 32, 'highpass')
     end = song.length

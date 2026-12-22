@@ -58,14 +58,14 @@ def bass_line(symbol, following, shape):
 
 def play(window=None):
     song = Song(1984, 108, 4, 54, tempo=[(1, 1), (53, 1), (54.2, .92), (58, .92)], swing=.14, unit=.25, drift=.003, window=window)
-    lead = song.part('lead synth', db=-1, wet=.24, hp=170, lean=.008, loose=.006, bells=[(2800, -2.5, 1.1)])
-    solo = song.part('solo guitar', db=0, pan=.12, wet=.26, hp=170, lean=.016, loose=.008, bells=[(2700, -2, 1)])
-    keys = song.part('electric piano', db=1, pan=-.12, wet=.2, hp=130, width=1.25, lean=.004, loose=.006)
-    guitar = song.part('rhythm guitar', db=-4, pan=.42, wet=.12, hp=260, loose=.005)
-    brass = song.part('brass', db=-5, wet=.24, hp=170, loose=.005, bells=[(2600, -2, 1.2)])
-    pad = song.part('pad', db=-4, wet=.3, hp=220, width=1.3, duck=.25)
-    bass = song.part('bass', db=1.5, wet=0, hp=36, press=2.4, duck=.3, lean=.003, loose=.004, bells=[(850, 2, 1.4)])
-    drums = song.part('drums', db=0, wet=.09, hp=35, loose=.003)
+    lead = song.part('lead synth', db=1.5, wet=.24, hp=170, lean=.008, loose=.006, bells=[(2800, -2.5, 1.1)])
+    solo = song.part('solo guitar', db=2, pan=.12, wet=.26, hp=170, lean=.016, loose=.008, bells=[(2700, -2, 1)])
+    keys = song.part('electric piano', db=-3, ride=[(4.9, 0), (5, 3.5), (12.9, 3.5), (13, 0)], pan=-.12, wet=.2, hp=130, width=1.25, lean=.004, loose=.006)
+    guitar = song.part('rhythm guitar', db=2, pan=.42, wet=.12, hp=260, loose=.005)
+    brass = song.part('brass', db=-1, wet=.24, hp=170, loose=.005, bells=[(2600, -2, 1.2)])
+    pad = song.part('pad', db=-5, wet=.3, hp=220, width=1.3, duck=.25)
+    bass = song.part('bass', db=0, wet=0, hp=36, press=2.4, duck=.3, lean=.003, loose=.004, bells=[(850, 2, 1.4)])
+    drums = song.part('drums', db=3, wet=.09, hp=35, loose=.003)
     lyric = lambda rng, k, hold, v, origin=None: p.lyric(rng, k, hold, v, origin)
     crystal = lambda rng, k, hold, v: p.crystal(rng, k, hold, v)
     string = lambda rng, k, hold, v: p.single(rng, k, hold, v, -1.6 if hold > .5 else 0)
@@ -131,4 +131,5 @@ def play(window=None):
         elif bar >= 3:
             drums.rows(bar, 'shake: 3142314231423142' + ('\nsnare: ............4567\nkick: ........6.6.....' if bar == 4 else ''), kit)
     kicks = [n[1]+song.origin for n in song.log if n[0] == 'drums:kick']
-    return song, dict(hall=(12, 1.5, .9, 5200), wetness=.5, ducks=kicks, drive=1.8)
+    return song, dict(hall=(12, 1.5, .9, 5200), wetness=.5, ducks=kicks, drive=1.8, tone=[(260, -3, 1.6), (7500, 4, 2)],
+                      ride=[(1, -2), (5, -3), (12, -2.5), (13, -1.5), (18, 0), (19, 1), (34, 1.5), (35, -.5), (42, .5), (43, 2), (50, 2), (51, 0), (54, -1)])

@@ -272,12 +272,12 @@ def tine(rng, key, hold, v):
     env = np.exp(-t/life)*.72+.28*np.exp(-t/(life*.22))
     swing = np.sin(TAU*f*t+.02*np.sin(TAU*f*7.1*t)*np.exp(-t/.2))
     # Distance between tine and pickup: harder notes travel further through the field.
-    drive = .35+1.55*v**1.6*env
+    drive = .5+1.9*v**1.5*env
     tone = (np.tanh(drive*(swing+.34))-np.tanh(drive*.34))/np.tanh(drive)
     bar = .16*v*np.sin(TAU*f*6.27*t)*np.exp(-t/.055)+.05*np.sin(TAU*f*2*t)*np.exp(-t/life*1.4)
     knock = .09*noise(rng, len(t), [180, 1600])*np.exp(-t/.007)
     y = (tone*env+bar+knock)*gate(t, .0016, hold, .055)
-    y = filt(y, 2100+4200*v, order=1)
+    y = filt(y, 3400+7000*v, order=1)
     spin = .2*np.sin(TAU*4.7*(t+rng.random()*.02))
     return pad(np.stack([y*(1+spin), y*(1-spin)], 1)*v**1.2*.34)
 

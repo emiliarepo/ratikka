@@ -36,12 +36,12 @@ COMPS = ("r:1.5 X:.5' r:1 X:1", "X:1.5 X:.5' r:2", "r:.5 X:1.5 r:.5 X:1.5", "r:1
 
 def play(window=None):
     song = Song(23, 84, 4, 40, tempo=[(1, .96), (5, 1), (36, 1), (37, .97), (39, .9), (40.2, .72), (44, .72)], swing=.3, drift=.006, window=window)
-    lead = song.part('melody keys', db=1.5, wet=.2, hp=120, lean=.022, loose=.009, bells=[(700, -1.5, 1.2)])
+    lead = song.part('melody keys', db=.5, wet=.2, hp=120, lean=.022, loose=.009, bells=[(700, -1.5, 1.2)])
     comp = song.part('chords', db=-4, wet=.18, hp=140, lean=.01, loose=.008, bells=[(300, -2, 1.2)], width=1.2)
-    vibes = song.part('vibes', db=-5, pan=.3, wet=.34, hp=170, lean=.02, loose=.01)
+    vibes = song.part('vibes', db=-4, pan=.3, wet=.34, hp=170, lean=.02, loose=.01)
     bass = song.part('bass', db=0, wet=.07, hp=38, press=2.2, lean=-.003, loose=.006, bells=[(900, 2, 1.5)])
-    drums = song.part('brushes', db=-3, pan=-.12, wet=.16, hp=70, loose=.007)
-    weather = song.part('rain', db=-15, wet=0, hp=200, ride=[(1, 6), (4, 5), (6, 0), (36, 0), (39, 5), (42, 7)])
+    drums = song.part('brushes', db=5, pan=-.12, wet=.16, hp=70, loose=.007)
+    weather = song.part('rain', db=-9, wet=0, hp=200, ride=[(1, 6), (4, 5), (6, 0), (36, 0), (39, 5), (42, 7)])
     keys = lambda rng, k, hold, v: p.tine(rng, k, hold, v)
     mallet = lambda rng, k, hold, v: p.sample(rng, 'vibes', k, hold+.5, v, release=.35)
 
@@ -102,4 +102,5 @@ def play(window=None):
     drums.rows(40, 'cymbal: 5...', dict(cymbal=lambda rng, v: p.hit(rng, 'ride', 'hit_mp1', v, 4.5)*.2))
     if weather.inside((song.window[0]-1)*4):
         weather.put(song.origin+.05, p.rain(weather.rng, song.length/p.RATE-.4) if not song.silent else 0)
-    return song, dict(hall=(84, 1.5, .8, 4200), wetness=.6, drive=1.9)
+    return song, dict(hall=(84, 1.5, .8, 4200), wetness=.6, drive=1.9, tone=[(560, -3, 1.7), (3000, 2, 2), (8000, 5, 2)],
+                      ride=[(1, 0), (5, -2), (12, -1), (13, -.5), (20, 0), (21, -1.5), (28, 0), (29, 1), (35, 2), (37, 0), (40, -1.5)])

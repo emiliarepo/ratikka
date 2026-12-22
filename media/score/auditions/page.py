@@ -78,7 +78,7 @@ def main():
 <body><main><h1>Five songs, one of which gets the job</h1>
 <p>All five are built on the same four notes, A D E B, which already open the title music and the trailer. Pick the direction you would like to hear for a whole game.</p>
 <ol>{"".join(items)}</ol>
-<footer><p>Composed and performed by code. Strings, double bass, piano, vibraphone and small percussion use CC0 recordings from VSCO 2 Community Edition and the Versilian Community Sample Library. The rest is synthesised.</p></footer></main>
+<footer><p>Composed and performed by code. Strings, double bass, piano, vibraphone, cymbals and small percussion are CC0 recordings, which also add an edge to the accordion and kantele. They come from VSCO 2 Community Edition and the Versilian Community Sample Library. Everything else is synthesised.</p></footer></main>
 <script>const all=[...document.querySelectorAll('audio')];all.forEach(a=>a.addEventListener('play',()=>all.forEach(b=>b!==a&&b.pause())))</script></body></html>
 '''
     (OUT/'auditions.html').write_text(page)

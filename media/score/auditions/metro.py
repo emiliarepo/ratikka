@@ -31,15 +31,15 @@ STOPS = {1: 'B4 E5 F#5 C#5', 9: 'B4 E5 F#5 C#5', 17: 'E5 B5 A5 F#5', 33: 'C5 G5 
 
 def play(window=None):
     song = Song(1982, 120, 4, 62, drift=.0006, window=window)
-    lead = song.part('lead', db=1, wet=.34, hp=170, loose=.005, bells=[(2700, -2, 1.1)], duck=.12)
-    answer = song.part('answer', db=-3, pan=-.3, wet=.42, hp=190, duck=.15, loose=.006)
-    pulse = song.part('sequencer', db=2, wet=.2, hp=150, duck=.3, loose=.0015, width=1.2)
-    glass = song.part('glass', db=-5, pan=.35, wet=.4, hp=300, loose=.003)
+    lead = song.part('lead', db=3.5, wet=.34, hp=170, loose=.005, bells=[(2700, -2, 1.1)], duck=.12)
+    answer = song.part('answer', db=-1, pan=-.3, wet=.42, hp=190, duck=.15, loose=.006)
+    pulse = song.part('sequencer', db=.5, wet=.2, hp=150, duck=.3, loose=.0015, width=1.2)
+    glass = song.part('glass', db=2, pan=.35, wet=.4, hp=300, loose=.003)
     pad = song.part('pad', db=0, wet=.36, hp=130, duck=.38, width=1.35)
-    bass = song.part('bass', db=1, wet=0, hp=34, duck=.5, loose=.0015, press=2)
+    bass = song.part('bass', db=.5, wet=0, hp=34, duck=.5, loose=.0015, press=2)
     drums = song.part('drums', db=1, wet=.1, hp=32, loose=.0025)
-    rails = song.part('rails', db=0, wet=.34, hp=45, loose=.004)
-    chimes = song.part('chimes', db=0, wet=.5, hp=200)
+    rails = song.part('rails', db=8, wet=.34, hp=45, loose=.004)
+    chimes = song.part('chimes', db=3, wet=.5, hp=200)
     lyric = lambda rng, k, hold, v, origin=None: p.lyric(rng, k, hold, v, origin, .16)
 
     for bar, names in STOPS.items():
@@ -75,7 +75,7 @@ def play(window=None):
                 k = p.studio.pitch(notes[j])
                 v = (.82, .5, .66, .56)[i % 4]*(1.12 if i in (0, 6, 12) else 1)*pulse.rng.uniform(.94, 1.05)
                 at = pulse.moment(beat)
-                cut = base*(1+.55*progress+.25*p.np.sin(beat*.7))
+                cut = 1.6*base*(1+.55*progress+.25*p.np.sin(beat*.7))
                 if not song.silent:
                     pulse.put(at, p.pluck(pulse.rng, k, .11+.05*(i % 4 == 0), v, cut, .5*p.np.sin(beat*1.1)))
                     if full and i % 4 == 2:
@@ -104,8 +104,8 @@ def play(window=None):
             rails.rows(bar, ('joint: ...4.3.......4.3', 'joint: ......4.3.......')[bar % 2], dict(joint=lambda rng, v: p.joint(rng, v)*.8))
         elif bar == 60:
             rails.rows(bar, 'joint: 6.4.........5.3.', dict(joint=lambda rng, v: p.joint(rng, v)))
-        kit = dict(kick=lambda rng, v: p.thump(rng, v)*1.1, tick=lambda rng, v: p.hit(rng, 'hat', 'HitC_v[12]', v, .07)*.1, open=lambda rng, v: p.hit(rng, 'hat', 'HitLoose', v, .22)*.08,
-                   clap=lambda rng, v: p.pad(p.band.snare(rng, .7*v))*.24, wood=lambda rng, v: p.chime(rng, 88+int(rng.integers(2))*5, v, .035)*.5, crash=lambda rng, v: p.hit(rng, 'ride', 'hit_mp1', v, 3)*.2, shake=lambda rng, v: p.hit(rng, 'shaker', 'Double_', v, .12)*.09)
+        kit = dict(kick=lambda rng, v: p.thump(rng, v)*1.1, tick=lambda rng, v: p.hit(rng, 'hat', 'HitC_v[12]', v, .07)*.22, open=lambda rng, v: p.hit(rng, 'hat', 'HitLoose', v, .22)*.16,
+                   clap=lambda rng, v: p.pad(p.band.snare(rng, .7*v))*.38, wood=lambda rng, v: p.chime(rng, 88+int(rng.integers(2))*5, v, .035)*.5, crash=lambda rng, v: p.hit(rng, 'ride', 'hit_mp1', v, 3)*.12, shake=lambda rng, v: p.hit(rng, 'shaker', 'Double_', v, .12)*.18)
         rows = []
         if 9 <= bar < 33 or full or 57 <= bar < 59:
             rows.append('kick: 8...8...8...8...' if bar % 8 else 'kick: 8...8...8.......')
@@ -132,4 +132,5 @@ def play(window=None):
             glass.line(bar, f"r:.75 {names[1]}:.25 r:1.25 {names[2]}:.25 r:.75 {names[5]}:.25 r:.5" if bar % 2 else f"r:1.25 {names[2]}:.25 r:1.75 {names[4]}:.25 r:.5",
                        lambda rng, k, hold, v: p.sample(rng, 'glock', k+24, .8, v, 'soft', release=.4), (.45, .5))
     kicks = [n[1]+song.origin for n in song.log if n[0] == 'drums:kick']
-    return song, dict(hall=(40, 2.4, 1.3, 4800), wetness=.55, ducks=kicks, drive=1.8)
+    return song, dict(hall=(40, 2.4, 1.3, 4800), wetness=.55, ducks=kicks, drive=1.8, tone=[(300, -2.5, 1.6), (3000, 1.5, 2), (8000, 6, 2)],
+                      ride=[(1, -2), (9, -1.5), (17, 0), (32, .5), (33, -3), (37, -2), (40.9, 0), (41, 1.5), (56, 2), (57, 0), (62, -2)])

@@ -29,14 +29,14 @@ LOW = {'D': 'D2', 'Bm': 'B2', 'G': 'G2', 'Em': 'E2', 'A': 'A2', 'F#m': 'F#2'}
 
 def play(window=None):
     song = Song(1835, 74, 5, 28, tempo=[(1, .9), (3, .97), (10.6, .97), (11, .93), (13, .96), (16.6, .9), (17, 1), (23, 1), (24.6, .92), (26, .9), (28, .74), (32, .7)], drift=.014, window=window)
-    lead = song.part('kantele', db=1, wet=.3, hp=130, lean=.01, loose=.011, bells=[(2700, -1.5, 1.2)])
-    under = song.part('kantele left', db=-3.5, pan=-.25, wet=.3, hp=75, loose=.012, bells=[(210, -2, 1)])
-    violin = song.part('violin', db=-4, pan=.2, wet=.5, hp=190, loose=.014, lean=.02, bells=[(3100, -3, 1.1)], lp=8500)
-    reeds = song.part('harmonium', db=-5, pan=.1, wet=.3, hp=90, loose=.015)
-    violas = song.part('violas', db=-9, pan=-.35, wet=.45, hp=140, loose=.015)
-    cellos = song.part('cellos', db=-5, pan=.25, wet=.4, hp=60, loose=.015)
-    bells = song.part('bells', db=-7, pan=.35, wet=.5, hp=300, loose=.012)
-    walk = song.part('feet', db=-4, wet=.35, hp=40, loose=.008)
+    lead = song.part('kantele', db=0, wet=.3, hp=130, lean=.01, loose=.011, bells=[(2700, -1.5, 1.2)])
+    under = song.part('kantele left', db=-5.5, pan=-.25, wet=.3, hp=75, loose=.012, bells=[(210, -2, 1)])
+    violin = song.part('violin', db=5, pan=.2, wet=.5, hp=190, loose=.014, lean=.02, bells=[(3100, -3, 1.1)], lp=8500)
+    reeds = song.part('harmonium', db=-3.5, pan=.1, wet=.3, hp=90, loose=.015)
+    violas = song.part('violas', db=-3, pan=-.35, wet=.45, hp=140, loose=.015)
+    cellos = song.part('cellos', db=-1, pan=.25, wet=.4, hp=60, loose=.015)
+    bells = song.part('bells', db=2, pan=.35, wet=.5, hp=300, loose=.012)
+    walk = song.part('feet', db=12, wet=.35, hp=40, loose=.008)
     pluck = lambda rng, k, hold, v: p.kantele(rng, k, hold, v)
 
     lead.line(1, 'r:1 A4:1 D5:1 E5:2 | B4:2 A4:3', pluck, (.4, .5), touch=1)
@@ -82,4 +82,4 @@ def play(window=None):
             walk.rows(bar, 'drum: 6..3.' if bar % 2 else 'drum: 5.4.3', dict(drum=lambda rng, v: p.hit(rng, 'frame', 'HitMuted_v2|Hand', v, .9)*.22))
             if bar % 2:
                 walk.rows(bar, 'harness: 3.2.32....', dict(harness=lambda rng, v: p.hit(rng, 'sleigh', 'Hit_rr|hit_2', v, .5)*.07))
-    return song, dict(hall=(7, 3., 1.5, 4300), wetness=.62, drive=1.5)
+    return song, dict(hall=(7, 3., 1.5, 4300), wetness=.62, drive=1.5, tone=[(560, -2.5, 1.7), (7500, 5, 2.2)])

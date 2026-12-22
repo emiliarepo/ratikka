@@ -55,15 +55,15 @@ DESCANT = 'F5:4 | F5:2 D5:2 | C#5:2 E5:2 | F5:3 r:1 | A5:4 | G5:2 D5:2 | E5:2 G5
 def play(window=None):
     song = Song(1951, 112, 4, 56, tempo=[(1, .9), (2, .97), (4, .93), (5, 1), (19, 1), (20.6, .93), (21, 1), (35.5, .99), (36.7, .84), (37, .97), (44, 1),
                                          (52, .97), (54, .9), (55.8, .62), (56, .9), (60, .9)], drift=.008, window=window)
-    lead = song.part('accordion', db=-.6, wet=.2, hp=140, bells=[(560, -2.5, 1.2), (2900, -1.5, 1.2)], lean=.012, loose=.009)
-    left = song.part('left hand', db=2, pan=-.32, wet=.15, hp=150, bells=[(420, -2, 1)])
-    piano = song.part('piano', db=-9, pan=.3, wet=.16, hp=110, bells=[(300, -2.5, 1.2)])
+    lead = song.part('accordion', db=-.6, ride=[(20, 0), (21, -2.5), (36, -2.5), (36.8, 0)], wet=.2, hp=140, bells=[(560, -2.5, 1.2), (2900, -1.5, 1.2)], lean=.012, loose=.009)
+    left = song.part('left hand', db=.5, pan=-.32, wet=.15, hp=150, bells=[(420, -2, 1)])
+    piano = song.part('piano', db=-11, pan=.3, wet=.16, hp=110, bells=[(300, -2.5, 1.2)])
     bass = song.part('bass', db=-2.4, wet=.08, hp=38, press=2, lean=.004)
-    violins = song.part('violins', db=-3.6, pan=-.28, wet=.36, hp=190, bells=[(3000, -2, 1.2)], lean=.01, loose=.01)
+    violins = song.part('violins', db=3, ride=[(20.8, 0), (21, 4), (36, 4), (37, 0)], pan=-.28, wet=.36, hp=190, bells=[(3000, -2, 1.2)], lean=.01, loose=.01)
     violas = song.part('violas', db=-4.5, pan=.22, wet=.36, hp=150, loose=.012)
-    cellos = song.part('cellos', db=-2, pan=.34, wet=.3, hp=70, loose=.012)
-    solo = song.part('violin', db=-7, pan=.16, wet=.4, hp=200, bells=[(3200, -3, 1)], lean=.014, loose=.012)
-    drums = song.part('drums', db=9, wet=.2, hp=60, pan=.08)
+    cellos = song.part('cellos', db=.5, pan=.34, wet=.3, hp=70, loose=.012)
+    solo = song.part('violin', db=-1, pan=.16, wet=.4, hp=200, bells=[(3200, -3, 1)], lean=.014, loose=.012)
+    drums = song.part('drums', db=12, wet=.2, hp=60, pan=.08)
 
     def squeeze(rng, key, hold, v, origin=None):
         slide = 0 if origin is None or abs(origin-key) > 5 or hold < .5 else p.np.sign(origin-key)*.5
@@ -137,7 +137,8 @@ def play(window=None):
     piano.line(56, "D2+D3+F3+A3+D4:1' r:3", lambda rng, k, hold, v: p.sample(rng, 'piano', k, hold, v, release=.1), (.8, .8))
     bass.line(56, "D2:1' r:3", lambda rng, key, hold, v: p.sample(rng, 'bass', key, hold+.1, v, release=.12), (.9, .9))
     drums.rows(56, 'bell: ..5.', dict(bell=lambda rng, v: p.chime(rng, 81, v, .8)*.12))
-    return song, dict(hall=(51, 1.9, 1., 4600), wetness=.62)
+    return song, dict(hall=(51, 1.9, 1., 4600), wetness=.62, tone=[(290, -2.5, 1.6), (7500, 5, 2.2)],
+                      ride=[(1, -1), (5, -2.5), (13, -1), (20, -.5), (21, -1), (29, .5), (33, 1), (36, -2), (37, 1.5), (45, 2), (52, 2), (54, 0), (55.8, -2), (56, 1)])
 
 
 def up(name):
