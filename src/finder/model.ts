@@ -9,6 +9,7 @@ import {numberFor,stopPoint} from '../core/session.js'
 import {isNonRevenueLine} from '../core/depot.js'
 import {cellKey,Ground,hydrate} from '../core/spatial.js'
 import {file} from '../core/files.js'
+import {isWork} from '../core/stock.js'
 
 export interface FinderStage {network:unknown; routes:Routes; meta:{cells:readonly string[]}}
 export interface FinderDirection extends Direction {alias:string;stops:StopRow[];metro?:MetroLine}
@@ -59,6 +60,7 @@ export function catalogue({network,routes,meta}:FinderStage){
 export function vehicles(directions:readonly FinderDirection[],g:Pick<Session,"traffic"|"routes"|"controlled">){
   const out:VehicleRow[]=[]
   for(const entry of g.traffic){
+    if(isWork(entry.stock))continue
     const dir=directions.find(d=>d.key===entry.key)
     if(!dir?.ride||entry.parked||entry.uid===g.controlled||entry.active===false)continue
     const route=g.routes[entry.key],{x,z}=route.pose(entry.s)
@@ -127,7 +129,7 @@ export async function landing(row:StopRow|Pin,g:Pick<Session,"routes"|"ground">,
 export function rideOptions(g:Pick<Session,"traffic"|"table"|"clock"|"meters"|"seat">,{entry}:Pick<VehicleRow,"entry">):StartOptions|null{
   const live=g.traffic.find(t=>!t.parked&&t.active!==false&&t.key===entry.key&&
     t.run.uid===entry.run.uid&&t.offset===entry.offset&&t.uid===entry.uid)
-  if(!live||live.parked||g.table.byId.get(live.run.uid)!==live.run)return null
+  if(!live||live.parked||isWork(live.stock)||g.table.byId.get(live.run.uid)!==live.run)return null
   return {mode:'ride',key:live.key,time:g.clock,s:live.s,rideId:live.run.uid,
     ...(live.stock?{stock:live.stock,number:live.number}:{}),
     offset:live.offset,meters:g.meters,seat:g.seat}

@@ -12,6 +12,9 @@ Use this when you change a train or tram model, its cab, its seats or which line
 | SpåraKOFF, HKL 175 | The summer pub circuit | 13.50 m, one body, 2.30 m wide | 24 seated and six standing |
 | Sm5 | I and P commuter trains | 75.200 m over couplers, 3.2 m wide, 4.4 m high, floor 0.6 m | See [commuter rail](commuter-rail.md) |
 | M100, M200, M300 | Metro | M300 is 88.22 m, 3.2 m wide | See [Metro](metro.md) |
+| Banaani, 2010 and 2012 | Every city line at night | 12.5 m, 15.3 m with its brush, 2.20 m wide, 3.55 m high | Windhoff SF 50. Not drivable. See [maintenance cars](#maintenance-cars) |
+| Brush cars 2122 and 2123 | Every city line on winter nights | 7.6 m, 2.04 m wide (estimate) | Not drivable |
+| Ananas, 2282 | Line 15 on winter nights | 20.12 m, two bodies, 2.30 m wide (length is an estimate) | Rebuilt from a Valmet. Not drivable |
 
 X54 runs on 4 and 5 only when the packed city says that both directions of the line have long platforms. `supportsX54` and `supportsValmet` in [`src/core/stock.ts`](../src/core/stock.ts) decide. A car that stays on through a line change must fit every platform on the whole duty, which ties 2 with 3, 7 with 9 and 1T with 5T. Which tram runs which duty is a game choice and does not claim to match the real allocation.
 
@@ -26,6 +29,17 @@ Each vehicle has a folder: `src/tram` (X54), `src/x34`, `src/valmet`, `src/spara
 - **Reversing.** The X54 changes ends and moves the driver. The X34, Valmet and SpåraKOFF keep the driver at the front and only shunt backwards.
 - **Two detail levels.** Distant trams keep moving doors, lamps and signs but have opaque glass and no saloon.
 - **Colours.** `fleetFor(line, variant)` picks the paint, separately from the vehicle type.
+
+## Maintenance cars
+
+[`src/core/workcars.ts`](../src/core/workcars.ts) plans one night at a time, from noon to noon. The week's night, the season and the car number seed the plan, so the same night always has the same cars. A run goes from end to end without calling anywhere, and keeps 100 seconds clear of every scheduled tram on its track, at crossings and at the terminus. `Separation` then moves the cars with the other trams. The plan is made a little at a time in the hour before 20:00, so it never holds up a frame. A car joins and leaves out of sight, at least 560 m away. One that is held up behind the player gives up its run when nobody is looking.
+
+- **Seasons.** Winter has the brushes and the Ananas. The rest of the year the two Banaanis grind. The real cars swap the brush and grinding bogies twice a year.
+- **Turning.** Only the Ananas has two working cabs in the game, so only it goes straight back from a stub end. The others turn on loops.
+- **Models.** [`src/tyovaunut`](../src/tyovaunut/index.ts) loads its models the first time a car comes within drawing distance and drops each car when it leaves. The Ananas takes its walls, bellows, bogies and roof from `src/valmet`.
+- **Driving one.** `Stock` leaves these cars out. It would need a cab view and desk, an entry in `interior()`, a player vehicle in `Fleet` and a way to start a run without a timetable.
+
+Estimated: the length of the Ananas, which is two Valmet end sections, its tank and spray nozzles, the width and height of the brush cars, every working speed, all routes and times, and the roof equipment, brush drive and grinding stones in detail. Which lines a car visits on a night is a game choice.
 
 ## Cab and seat views
 
@@ -82,6 +96,13 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 - [Suomen Raitiotieseura, HKL 175](https://www.raitio.org/suomen-raitiotiet-ja-raitiovaunut/helsingin-raitiotiet/raitiovaunut-hkl/kalusto/mainosvaunut/koff/) identifies 1959 HM V car 15, builder number 2315. Karia built the body, Suomen Autoteollisuus (Sisu) supplied bogies and Strömberg the electrics. The 1995 conversion at Vallila removed the centre entrance, added two narrow panes and blanked a forward window for the WC. The article inventories blind choices, paired and single seats, recessed table settings, rear counter, left ventilation panes, brass poles, roof walks, trim and lighting. It records a later renovation.
 - [Sinebrychoff's vehicle sheet](https://www.sinebrychoff.fi/uutiset/artikkelit/spaarakoff/) and [operator's hire sheet](https://www.raflaamo.fi/fi/ravintola/helsinki/sparakoff/sivu/varaa-sparakoff) give 2.30 m width, 3.60 m height, metre gauge and 24 seated plus six standing. [HM V class table](https://newikis.com/en/Karia_HM_V) and the [fleet list](https://fleets.alltrams.com/systems/Helsinki.php) give 13.50 m length. The latter was available as an indexed extract only.
 - Inspected [right side and nose](https://www.sttinfo.fi/files/69819510/70873442/180359/fi), [opposite front quarter](https://www.sinebrychoff.fi/media/oyfhwfvq/05-spaarakoff.jpg) and [rear looking forward](https://files.venuu.se/attachments/000/176/579/10f7d9ed2667b21636a4d8020e2b2af96c805129.jpg) from [Venuu](https://venuu.fi/tilat/sparakoff). These informed the single-arm collector, PUB roll, black trim, projecting visor, central wiper, paired lamps, rounded backs, taps, curtain ties and overhead woodwork.
+
+### Maintenance cars
+
+- **Banaani.** [Suomen Raitiotieseura, HKL 2010 and 2012](https://www.raitio.org/suomen-raitiotiet-ja-raitiovaunut/helsingin-raitiotiet/raitiovaunut-hkl/kalusto/tyovaunut/hkl-2010-2012/) gives the length, width, height, wheelbases, wheel sizes, power, mass, brush, grinding bogie, groove mill, defroster collector and water jet, and the photographs from several sides. [A photograph of 2012](https://www.flickr.com/photos/allanscotson/30312044715) shows the summer front. [Sightings in January 2026](https://jlf.fi/viestiketjut/hsl-alueen-raitiovaunuhavaintoja-tammikuu-2026.17806/) put 2012 at work in Hämeentie.
+- **Ananas.** [Verkkouutiset, 25 February 2025](https://www.verkkouutiset.fi/a/keltainen-erikoisuus-talta-nayttaa-kunnossapitovaunu/) and [Railway Gazette, 11 March 2025](https://railwaygazette.com/light-rail-and-tram/pineapple-tram-conversion-to-de-ice-light-rail-line/68419.article) describe the rebuild of articulated tram 82, the second cab and the de-icing of the line 15 wire at night. Two press photographs show the front and right side. No dimensions were published.
+- **Brush cars.** The same society lists the 7.6 m length, 2.2 m wheelbase, 815 mm wheels, two 55 kW motors and 12–13 t. It gives no width or height. [A forum thread](https://jlf.fi/viestiketjut/uusi-ty%C3%B6vaunu-helsinkiin-tilaus-2024-toimitus-2026.16908/) reports 2122 still running in January 2026. Nothing confirms that 2123 still works.
+- **Left out.** The new grinding car ordered from Teräspyörä had not arrived by November 2026. [The city](https://paatokset.hel.fi/fi/asia/hel-2026-015592) looks after line 15 mainly with road-rail trucks, but no model or photograph of them was found.
 
 ### M300
 
