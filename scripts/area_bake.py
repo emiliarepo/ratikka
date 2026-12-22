@@ -16,6 +16,7 @@ import argparse
 from base64 import b64decode
 import gzip
 import hashlib
+from importlib.util import find_spec
 import io
 import json
 import math
@@ -198,6 +199,10 @@ def compile_area(area, store, paths, info):
     path_gaps.complete(city)
     outer_streets.enrich(city)
     city.surfaces = Layer([*city.surfaces, *city.corridor.forecourts()])
+    # An older revision to compare with may not have this step.
+    if find_spec('compiler.paving'):
+        from compiler.paving import bands
+        city.surfaces, _ = bands(city.surfaces)
     space = Space(city)
     space.quays = {}
     info('ground and planting')

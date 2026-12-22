@@ -305,7 +305,9 @@ def build(limit=None):
         from .outer_streets import enrich
         enrich(city)
     from .geo import Layer
-    city.surfaces = Layer([*city.surfaces, *city.corridor.forecourts()])
+    from .paving import bands
+    city.surfaces, found = bands(Layer([*city.surfaces, *city.corridor.forecourts()]))
+    city.counts.update(found)
     spaces=Space(city)
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)
