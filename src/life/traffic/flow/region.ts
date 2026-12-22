@@ -1,13 +1,30 @@
 import type {Glide} from '../../people/glide.js'
 import {asset} from '../../../core/city-url.js'
 import type {Ground} from '../../../town/ground/spatial.js'
-import {Flow,type Body,type FlowCar,type Reach} from './index.js'
+import {Flow,type Body,type Door,type FlowCar,type Offer,type Reach} from './index.js'
 import {createFleet,type FleetCar} from './fleet.js'
 import {flatWays} from './map.js'
 import type {Net} from './net.js'
 import {drivenLanes,loadRoads,surveyed,type RoadRequest} from './roads.js'
 import {createSite,reserveMotorway} from './site.js'
 
+/** The tram streets, as far as cars cross over to them and back. */
+export interface Streets extends Door {
+  enter(key:number,car:Offer):boolean
+  leaving():Omit<Offer,'i'>[]
+  release(id:number):void
+}
+/** Hands cars over between the two layers, before either moves on. Each call that
+    adds a car on one side is followed at once by the one that takes it off the other. */
+export function exchange(flow:Flow,streets:Streets,offers:Offer[]=[]){
+  if(flow.door!==streets){
+    flow.door=streets
+    flow.begin()
+    return
+  }
+  for(const car of streets.leaving())if(flow.accept(car.key,car.id,car.type,car.s,car.v))streets.release(car.id)
+  for(const car of flow.offers(offers))if(streets.enter(car.key,car))flow.take(car)
+}
 interface Planar {x:number;z:number}
 interface Mover extends Planar {id?:number;kind?:string;y:number;yaw:number;speed:number;aboard?:boolean}
 interface Rail extends Planar {y:number;tx:number;tz:number;speed:number}
@@ -50,6 +67,7 @@ export class RegionTraffic {
   private pool:Body[]=[]
   private boxPool:Loose[]=[]
   private level=-1
+  private offers:Offer[]=[]
 
   constructor(net:Net,city:Pick<City,'ground'|'horizon'|'bounds'>,glide?:Glide){
     this.fleet=createFleet(glide)
@@ -65,6 +83,7 @@ export class RegionTraffic {
     this.flow.strength=[.7,1,1.25][detail]*(mobile?.8:1)
     this.flow.begin()
   }
+  exchange(streets:Streets){exchange(this.flow,streets,this.offers)}
   private body(x:number,y:number,z:number,tx:number,tz:number,h:number,w:number,speed:number){
     const n=this.bodies.length,b=this.pool[n]??={x,y,z,tx,tz,h,w,speed}
     b.x=x;b.y=y;b.z=z;b.tx=tx;b.tz=tz;b.h=h;b.w=w;b.speed=speed

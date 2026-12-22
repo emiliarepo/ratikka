@@ -57,11 +57,27 @@ which keep to the main roads. The map has no lanes or directions, so `map.ts` es
 
 ## Between the layers
 
-No vehicle changes layer. The flow layer closes a section at street level with a tram track in its
-carriageway, or with a track within 20 m where the controller drives a lane along the same road. A
-road that only runs beside a tram line stays open. A main road that ends at a closed section is a
-gate: cars appear and leave only out of sight. While the player is near, drivers choose another
-road and nobody sets out for one that leads only to a gate.
+The flow layer closes a section at street level that runs along or across a tram track, or that has
+a track within 20 m where the controller drives a lane along the same road. A road that only runs
+beside a tram line stays open, and so does a side road that touches the tracks only where it meets
+the street.
+
+Cars cross over where a side road meets a street the controller drives. `gates.ts` finds the turns
+that fit. Each car has one owner:
+
+- The flow layer owns it on the side road, up to the stop line and while it waits there.
+- The controller takes it once the whole turn is clear of road users and trams, and owns it through
+  the turn and along the street.
+- A car that turns off stays with the controller until its rear has left the junction. The flow
+  layer then takes it if there is room in the lane.
+
+`exchange` in `region.ts` makes every move, before either layer draws, by adding the car on one side
+and at once taking it off the other. The car keeps its ID, looks, speed and place. Visitors leave the
+controller when they fall asleep out of sight. When one of its own cars turns off, another sets out
+far away. The more visitors there are, the more cars turn off.
+
+Where no turn fits, a road ends at a gate: cars appear and leave only out of sight. While the player
+is near, drivers choose another road and nobody sets out for one that leads only to a gate.
 Each layer sees the vehicles of the other as bodies to queue behind, and pedestrians look for both.
 The rebuilt motorway at Kalasatama keeps its own cars.
 
@@ -96,7 +112,7 @@ for import maps and decompression streams, so support would not have been the ob
 ## Checks
 
 ```sh
-node --test tests/region-traffic.test.mjs
+node --test tests/region-traffic.test.mjs tests/side-roads.test.mjs
 node qa/flow_watch.mjs web/city
 node qa/flow_watch.mjs web/city --grid=1800 --minutes=2 --shard=0/4
 node qa/road-ride.mjs web/city 12-0 60 --full --region

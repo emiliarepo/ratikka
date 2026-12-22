@@ -273,6 +273,7 @@ export class Neighbours{
       const pose=this.routes[game.key].pose(s)
       corridors.push({...pose,key:game.key,s,flip,speed,doors})
     }
+    if(this.traffic)this.region?.exchange(this.traffic)
     // Feed the whole approach to crossing pedestrians before applying draw limits.
     const actors=this.traffic?.update({dt:game.mode==='menu'&&elapsed>0&&elapsed<=1?elapsed:0,
       clock,focus,trams:corridors,limit:Infinity,range:this.region?320:215})??[]
@@ -282,11 +283,12 @@ export class Neighbours{
       trams:corridors,people:this.people,walker:game.mode==='walk'?game.walker:null})
     const {extra}=this
     this.traffic?.around(extra.boxes.length?[...region?.boxes??[],...extra.boxes]:region?.boxes??[])
-    const cars:Neighbours['cars']=[],cycles=[]
+    const cars:Neighbours['cars']=[],cycles=[],large:RoadUser[]=[]
     for(const a of actors){
       const along=(a.x-focus.x)*fwd.x+(a.z-focus.z)*fwd.z
       if(along<-.25*Math.sqrt(a.d)-12)continue
       if(a.kind==='cycle')cycles.push(a)
+      else if(a.type==='lorry'||a.type==='artic')large.push(a)
       else cars.push(ctx.season==='winter'&&clearsSnow(a)?{...a,plough:true}:a)
     }
     const most=[12,21,30][this.detail]
@@ -300,7 +302,7 @@ export class Neighbours{
       for(const a of region.near)yields.push(a)
     }
     this.cars=cars.slice(0,most)
-    region?.draw(cars.slice(most),focus,ctx.night)
+    region?.draw([...cars.slice(most),...large],focus,ctx.night)
     this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
       walker:game.walker,limit:[22,38,50][this.detail]})

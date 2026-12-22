@@ -1,0 +1,78 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Flow,type Body} from '../web/life/traffic/flow/index.js'
+import {exchange,type Streets} from '../web/life/traffic/flow/region.js'
+import {drivenLanes} from '../web/life/traffic/flow/roads.js'
+import {build} from '../web/life/traffic/flow/net.js'
+import type {Way} from '../web/life/traffic/flow/map.js'
+import type {Site} from '../web/life/traffic/flow/lanes.js'
+import {createTraffic,overlaps} from '../web/life/traffic/index.js'
+
+type Point=[number,number,number]
+const way=(p:number[],rank:number):Way=>({p,rank,speed:12,daily:12000,oneway:false,forward:1,back:1,bridge:false,ring:false})
+const site:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
+// A tram street from west to east with a side road to the south at its middle.
+const line=(x0:number,x1:number,z:number):Point[]=>Array.from({length:141},(_,i)=>[x0+(x1-x0)*i/140,10,z])
+const bend=(x:number,z:number,s:number):Point[]=>[0,1,2,3,4].map(i=>[x+s*8*Math.sin(i*Math.PI/4),10,z*Math.cos(i*Math.PI/4)])
+const data={version:1,modes:{car:[
+  {p:line(-700,700,3.4),v:11,w:1,d:2,next:[[1,bend(700,3.4,1)]] as [number,Point[]][]},
+  {p:line(700,-700,-3.4),v:11,w:1,d:2,next:[[0,bend(-700,-3.4,-1)]] as [number,Point[]][]}]}}
+const rails:number[]=[]
+for(let x=-700;x<=700;x+=10)rails.push(x,0)
+const town=()=>build([way([-700,0,0,0,700,0],4),way([0,0,0,1500],1)],rails,[-1500,-1500,1500,1500],true,drivenLanes(data,rails))
+const start=17*3600,focus={x:0,z:30}
+
+function run(hz:number,seconds:number,check=true){
+  const flow=new Flow(town(),site),traffic=createTraffic(data,{surface:()=>({y:10})},{},undefined,1.5)
+  let entered=0,left=0,before=new Map<number,{x:number;z:number;v:number;type:string;d:number}>()
+  const streets:Streets={open:traffic.open,close:traffic.close,leaving:traffic.leaving,
+    enter:(key,car)=>{const taken=traffic.enter(key,car);if(taken)entered++;return taken},
+    release:id=>{left++;traffic.release(id)}}
+  for(let i=0;i<=seconds*hz;i++){
+    const clock=start+i/hz
+    exchange(flow,streets)
+    const actors=traffic.update({dt:i?1/hz:0,clock,focus,limit:Infinity,range:320})
+    const bodies:Body[]=actors.map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:2.4,w:.97,speed:a.speed}))
+    flow.advance(clock,focus.x,focus.z,bodies)
+    const cars=flow.visible(clock,focus.x,focus.z)
+    traffic.around(cars.map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:a.type==='car'?2.25:2.66,w:1,speed:a.speed})))
+    if(!check)continue
+    const now:typeof before=new Map()
+    for(const a of [...actors,...cars]){
+      assert.ok(!now.has(a.id),a.id+' exists twice at '+i/hz)
+      now.set(a.id,{x:a.x,z:a.z,v:a.speed,type:a.type??'',d:Math.sqrt(a.d)})
+    }
+    for(const [id,a] of now){
+      const was=before.get(id)
+      if(!was)assert.ok(!i||a.d>280,id+' appeared at '+a.x+','+a.z)
+      else{
+        assert.ok(Math.hypot(a.x-was.x,a.z-was.z)<Math.max(a.v,was.v)/hz+.25,id+' jumped at '+a.x+','+a.z)
+        assert.equal(a.type,was.type)
+      }
+    }
+    for(const [id,a] of before)assert.ok(now.has(id)||a.d>280,id+' vanished at '+a.x+','+a.z)
+    before=now
+    if(i%hz===0){
+      const boxes=bodies.concat(cars.map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:2.25,w:.95,speed:0})))
+      boxes.forEach((a,j)=>{for(let k=0;k<j;k++)assert.ok(!overlaps(a,boxes[k],-.3),'overlap at '+a.x+','+a.z)})
+    }
+  }
+  return {entered,left}
+}
+
+for(const hz of [15,60])test('cars cross between a side road and a tram street exactly once at '+hz+' Hz',()=>{
+  const {entered,left}=run(hz,120)
+  assert.ok(entered>4,entered+' cars drove out')
+  assert.ok(left>1,left+' cars turned in')
+})
+test('a car waits on the side road until its whole turn is clear',()=>{
+  const flow=new Flow(town(),site)
+  let asked=0
+  const streets:Streets={open:()=>0,close(){},leaving:()=>[],release(){},enter:()=>{asked++;return false}}
+  for(let i=0;i<=900;i++){
+    exchange(flow,streets)
+    flow.advance(start+i/15,focus.x,focus.z)
+    for(const a of flow.visible(start+i/15,focus.x,focus.z))assert.ok(a.z>5,'on the tram street at '+a.z)
+  }
+  assert.ok(asked>50)
+})
