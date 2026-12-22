@@ -10,7 +10,8 @@ from scripts.city_release_v3 import PRODUCER, reviewed
 
 
 @contextmanager
-def pinned_city(stage, web):
+def pinned_city(stage, web, small=None):
+    """`small` is a minimap.rc that the stage does not have yet."""
     stage, web = stage.resolve(), web.resolve()
     revision = sha256((stage / 'release.json').read_bytes()).hexdigest()
     assert reviewed(revision), 'Stage is not a reviewed release'
@@ -24,6 +25,8 @@ def pinned_city(stage, web):
         for path in (stage / 'city').iterdir():
             (pin / path.name).symlink_to(path)
         (pin / 'release.json').symlink_to(stage / 'release.json')
+        if small:
+            (pin / 'minimap.rc').symlink_to(small.resolve())
         html = (web / 'index.html').read_text()
         if 'name="ratikka-city"' not in html:
             html = html.replace('<head>', f'<head><meta name="ratikka-city" content="{revision}">'
