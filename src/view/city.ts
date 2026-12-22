@@ -651,6 +651,11 @@ export class CityView {
     this.horizon.flush(this.mobile)
     if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
   }
+  /** Metres of ground above a point, or none where the ground has not loaded. */
+  cover({x,y,z}:T.Vector3){
+    const tile=this.active.get(cellKey(x,z))?.tile
+    return tile?localSurface(tile,x,z).y-y:-Infinity
+  }
   update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false){
     const p=camera.position
     this.east?.updateStreet(p,ctx.time)

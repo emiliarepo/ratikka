@@ -91,6 +91,8 @@ export interface StreetGeometry {
   fitTile?(tile:Tile):Promise<Tile>
   // Prevent a deep shaft from drawing the surface through an opaque room.
   streetSight?(at:Point):boolean
+  /** Daylight reaches this deep spot through a roof light or a glazed hall. */
+  skylit?(at:Point):boolean
   // These planes apply only to that station room and not its train or rails.
   stationRoomCut?():Plane[]
   additionalStationRoomCuts?():Plane[][]
