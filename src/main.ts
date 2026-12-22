@@ -1,6 +1,7 @@
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/costumes.js'
 import {Bird} from './lento/index.js'
+import {Photo} from './lento/photo.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './view/stage.js'
 import {other,isSessionSave,type Session,type SessionSave} from './core/session.js'
 import {releaseGraphics} from './view/recovery.js'
@@ -19,6 +20,7 @@ import {HUD} from './ui/hud.js'
 import {Score,type ScoreSettings} from './audio/score.js'
 import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
+import {DriverShift} from './core/driver-shift.js'
 import {Today} from './core/helsinki.js'
 import {wholeMapNativeStreetRelease} from './metro/access/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
@@ -132,6 +134,17 @@ export class Player{
   private metroFailed:boolean
   readonly today=today
   get metro(){return this.subway?.world}
+  /** The duty being driven. It stays after the last stop, until the vehicle moves on to something else. */
+  shift:DriverShift|null=null
+  get shiftSkip(){
+    const due=this.metro?undefined:this.shift?.departure,g=this.game
+    return due!==undefined&&g.mode==='drive'&&Math.abs(g.train.speed)<.02&&due-g.clock>45?due-20:null
+  }
+  /** Best score on each line. */
+  get bests():Record<string,unknown>{
+    const saved=getItem('shifts')
+    return record(saved)?saved:{}
+  }
   streetPrompt(){return this.subway?.streetPrompt()??null}
   get hasMetro(){return !!this.stage.metro}
   private connectMetro(){
@@ -264,7 +277,8 @@ export class Player{
     })
   }
   describe(save:SessionSave|MetroSave){
-    const label=({drive:'Driving',ride:'On board',walk:'On foot'})[save.mode]
+    const shift=DriverShift.restore(save.shift)
+    const label=shift?'Shift · Trip '+(shift.trip+1)+' of '+shift.legs.length:({drive:'Driving',ride:'On board',walk:'On foot'})[save.mode]
     if('kind' in save){
       return [label,'Metro · '+save.stationName,clock(save.time)].join(' · ')
     }
@@ -289,6 +303,7 @@ export class Player{
       if(!snapshot)return
       this.saved=this.subway?.cityJourney.streetCheckpoint(snapshot)??snapshot
     }
+    if(this.shift&&!this.shift.done)this.saved={...this.saved,shift:this.shift.save()}
     // Without the Metro, a tram trip must not replace a Metro checkpoint.
     const slot=this.metroFailed?fallbackTramSlot:journeySlots[0]
     if(putItem(slot,this.saved)||this.warned)return
@@ -319,7 +334,11 @@ export class Player{
         await this.connectMetro()
         const metro=this.subway
         if(!metro)return
-        if(await metro.continueJourney(saved))metro.frame(performance.now(),0)
+        if(await metro.continueJourney(saved)){
+          const shift=DriverShift.restore(saved.shift)
+          this.shift=shift?.leg.key===metro.cityJourney.train?.run.id?shift:null
+          metro.frame(performance.now(),0)
+        }
         else tell('This train can’t be put back at its saved position. Your original save is unchanged.',4800)
       }catch(error){
         console.warn('Saved metro journey unavailable',error)
@@ -463,7 +482,9 @@ export class Player{
           tell('This save uses a different Metro timetable. Your save is unchanged.',4800)
           return
         }
+        this.shift=null
         await this.stage.prepare(options,n=>progress(.1+.78*n),false,step=>this.note(step,step==='shaders'))
+        this.resumeShift(home?undefined:options.shift)
         await nextPaint()
         this.stage.frame(0,{})
         progress(.97)
@@ -486,7 +507,42 @@ export class Player{
     },true)
     if(started)this.save()
   }
+  private resumeShift(saved:unknown){
+    const g=this.game,shift=DriverShift.restore(saved),key=g.parked?.key??g.key
+    const fits=shift?.leg.key===key&&shift.legs.every(leg=>this.stage.routes[leg.key]?.serviceCount===leg.depart.length)
+    this.shift=fits?shift:null
+    g.onward=this.shift?.onward
+  }
+  /** Follow the driven vehicle through its duty. Stepping out keeps the shift while the vehicle waits. */
+  private followShift(dt:number){
+    const {shift,game:g,metro}=this
+    if(!shift)return
+    const j=metro?.journey,car=(j??g).drivenCar()
+    if(!car){
+      if(j||!g.parked)this.endShift()
+      return
+    }
+    if(!j&&g.key!==shift.leg.key){
+      if(g.key!==shift.onward)return this.endShift()
+      shift.turn()
+      g.onward=shift.onward
+    }
+    if(shift.done)return
+    shift.observe(dt,(j??g).clock,car)
+    if(!shift.done)return
+    const {score}=shift.result(),bests=this.bests,best=bests[shift.line]
+    const previous=finite(best)?best:null
+    if(previous===null||score>previous)putItem('shifts',{...bests,[shift.line]:score})
+    this.pages.finished={shift,previous}
+    this.open('shift')
+  }
+  private endShift(){
+    this.shift=null
+    this.game.onward=undefined
+  }
   adjustClock(t:number){
+    if(this.shift&&!this.shift.done)tell('The shift ended because the clock changed.')
+    this.endShift()
     const g=this.game
     if(g.mode==='ride'){
       const nearest=g.route.stops.reduce((best,p,i)=>Math.abs(p.s-g.train.s)<Math.abs(g.route.stops[best].s-g.train.s)?i:best,0)
@@ -525,7 +581,7 @@ export class Player{
     const {game:g,stage:s}=this
     const w=this.metro
     if(s.lens.bird)return s.lens.bird.action(a)
-    if(a==='bird'&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return new Bird(this)
+    if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
     if(a==='escape'&&s.lens.free)return this.inspect(false)
@@ -558,6 +614,12 @@ export class Player{
     }
     if(a==='mute')return this.setting('muted',!settings.muted)
     if(a==='seats'&&g.walking)return
+    const skip=a==='wait'&&this.playing?this.shiftSkip:null
+    if(skip!==null){
+      if(g.skipTo(skip))tell(clock(g.clock),1500)
+      this.hud.timer=0
+      return
+    }
     if(pageAction(a))return this.open(a)
     const effect=this.playing||a==='take'?journeyCommand(a,g,w):undefined
     if(effect){
@@ -653,6 +715,7 @@ export class Player{
           if(mode!==g.mode)this.transition()
           this.subway?.surface()
         }
+        if(!this.stage.lens.bird&&!this.stage.lens.free)this.followShift(dt)
         if(!this.stage.lens.bird)this.hud.update(dt)
         if(this.stage.lens.free)this.inspector?.update(dt)
         if(!this.stage.lens.free)this.checkpoint(now)

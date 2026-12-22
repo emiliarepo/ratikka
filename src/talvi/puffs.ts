@@ -23,8 +23,9 @@ export function createPuffs(){
       #include <logdepthbuf_pars_vertex>
       attribute vec4 born,motion,look;
       uniform float tm;
-      varying vec2 at;varying float alpha,kind;
+      varying vec2 at,own;varying float alpha,kind;
       void main(){
+        own=born.xz*3.+born.w;
         float age=tm-born.w,life=motion.w;
         kind=look.z;at=position.xy*2.;
         float f=clamp(age/life,0.,1.);
@@ -50,13 +51,20 @@ export function createPuffs(){
     fragmentShader:`
       #include <logdepthbuf_pars_fragment>
       uniform float night;
-      varying vec2 at;varying float alpha,kind;
+      varying vec2 at,own;varying float alpha,kind;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4758.5);}
+      float wisp(vec2 p){
+        vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+      }
       void main(){
         #include <logdepthbuf_fragment>
         float r=dot(at,at);
+        // Torn edges keep a puff from reading as a ball.
+        if(kind==0.||kind==3.)r+=.9*(wisp(at*1.7+own)-.35)+.4*(wisp(at*4.3+own.yx)-.5);
         if(r>1.)discard;
         vec3 tone=kind==1.||kind==2.?vec3(.52,.38,.21):vec3(.80,.85,.91);
-        gl_FragColor=vec4(tone*mix(1.,.34,night),alpha*(kind==1.?1.:(1.-r)*(1.-r)));
+        gl_FragColor=vec4(tone*mix(1.,.34,night),alpha*(kind==1.?1.:(1.-max(r,0.))*(1.-max(r,0.))));
         #include <colorspace_fragment>
       }`})
   const mesh=new T.Mesh(g,material)

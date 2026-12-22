@@ -23,3 +23,11 @@
  #touch:not([hidden])~#bird footer{bottom:var(--safe-b)}
 }
 }
+#bird aside form{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;text-align:left;width:min(300px,84vw)}
+#bird form label{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between}
+#bird form input{width:100%;margin:4px 0 0;accent-color:var(--amber)}
+#bird form select{min-height:38px;padding:0 8px;border-radius:6px;border:1px solid var(--rim);background:var(--petrol);color:inherit;font:inherit}
+#bird.photo aside{pointer-events:auto}
+#bird.photo footer{gap:2px;align-items:center}
+#bird.photo footer button{min-width:52px;font-size:21px}
+@media(max-width:600px){#touch:not([hidden])~#bird.photo footer{bottom:var(--floor)}}

@@ -1,3 +1,4 @@
+import {peak,share} from './day.js'
 import {drive,pose,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,turnLine,type Course,type Line,type Site} from './lanes.js'
 import {heading,joins,prune,turn,RING,type Net} from './net.js'
@@ -15,13 +16,6 @@ export interface Reach {fast:number;street:number}     // furthest a car is draw
 export const makes:readonly Make[]=['car','van','lorry','artic','bus']
 const halves=[2.25,2.66,4.7,8.2,6],flanks=[.95,1.02,1.25,1.27,1.28],pulls=[1.7,1.5,.9,.65,1.05]
 const tick=.1
-// Share of the day's traffic in each hour of a working day.
-const hours=[.8,.5,.4,.4,.7,2,5,7.5,7.3,5.6,5.2,5.4,5.6,5.8,6.4,7.7,8.6,7.6,5.8,4.5,3.5,2.7,2,1.3]
-const peak=Math.max(...hours)/100
-export function share(clock:number){
-  const h=((clock/3600)%24+24)%24,i=Math.floor(h),t=h-i
-  return (hours[i]*(1-t)+hours[(i+1)%24]*t)/100
-}
 function hash(a:number,b:number,c=0){
   let h=Math.imul(a^0x9e3779b9,0x85ebca6b)^Math.imul(b^(b>>>15),0xc2b2ae35)^Math.imul(c+0x27d4eb2f,0x165667b1)
   h=Math.imul(h^(h>>>15),0x2c1b3c6d);h=Math.imul(h^(h>>>12),0x297a2d39)

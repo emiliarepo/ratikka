@@ -1,0 +1,54 @@
+import {EARLY,LATE,type DriverShift,type ShiftResult} from '../core/driver-shift.js'
+import {clock} from '../core/route.js'
+import {button,icon} from './art.js'
+
+export interface FinishedShift {readonly shift:DriverShift;readonly previous:number|null}
+
+export function tripsLabel(trips:number,seconds:number){
+  const minutes=Math.round(seconds/60),hours=Math.floor(minutes/60)
+  return trips+(trips===1?' trip · ':' trips · ')+(hours?hours+' h ':'')+minutes%60+' min'
+}
+
+/** One short line for the driver: when to leave, or how the timetable is going. */
+export function shiftStatus(shift:DriverShift,now:number,held:boolean){
+  const {departure,lateness,legs,trip}=shift
+  const state=departure!==undefined&&now<departure?'Leave '+clock(departure):held?'Waiting for traffic':
+    lateness>LATE?Math.round(lateness/60)+' min late':lateness<-EARLY?'Early':'On time'
+  return (legs.length>1?'Trip '+(trip+1)+'/'+legs.length+' · ':'')+state
+}
+
+// Passenger feedback, filed under whatever went worst.
+const feedback:Readonly<Record<'perfect'|'time'|'smooth'|'doors'|'speed',readonly (readonly [string,string])[]>>={
+  perfect:[['Ei huomautettavaa. Yritin kyllä.','Nothing to report. I did try.'],
+    ['Kahvi pysyi kupissa. Epäilyttävää.','My coffee stayed in the cup. Suspicious.'],
+    ['Nyökkäsin kuljettajalle. En tee sitä usein.','I nodded at the driver. I don’t do that often.']],
+  time:[['Ehdin lukea koko Hesarin. Myös kuolinilmoitukset.','I read the whole paper. Obituaries included.'],
+    ['Odotin. Sitten odotin lisää. Tuttu tunne.','I waited. Then I waited more. A familiar feeling.']],
+  smooth:[['Korvapuustini on nyt ikkunassa.','My cinnamon bun is now on the window.'],
+    ['Istuin tuntemattoman syliin. Emme puhuneet siitä.','I sat in a stranger’s lap. We did not discuss it.']],
+  doors:[['Näin pysäkkini. Se oli kaunis.','I saw my stop go by. It was beautiful.'],
+    ['Ovi pysyi kiinni. Kunnioitan sen päätöstä.','The door stayed shut. I respect its decision.']],
+  speed:[['Lokki jäi jälkeen. Se näytti loukkaantuneelta.','We overtook a gull. It looked offended.'],
+    ['Perillä ennen kuin ehdin katua lähtöä.','There before I could regret leaving.']]
+}
+export function passengerRemark({score,onTime,doors,smooth,speed}:ShiftResult,pick:number){
+  const parts=[['time',onTime[1]?onTime[0]/onTime[1]:0],['doors',doors[1]?doors[0]/doors[1]:0],['smooth',smooth/100],['speed',speed/100]] as const
+  const lines=feedback[score>=95?'perfect':parts.reduce((worst,part)=>part[1]<worst[1]?part:worst)[0]]
+  return lines[Math.floor(pick/60)%lines.length]
+}
+
+export function shiftPage({shift,previous}:FinishedShift){
+  const result=shift.result(),{score,onTime,doors,smooth,speed}=result,{legs}=shift
+  const [fi,en]=passengerRemark(result,legs[0].depart[0])
+  const best=previous===null||score>previous
+  const lines=[...new Set(legs.map(leg=>leg.line))].join(' and ')
+  const rows:readonly (readonly [string,string,number])[]=[
+    ['On time',onTime.join(' of ')+' stops',onTime[1]?onTime[0]/onTime[1]:0],['Smoothness',smooth+'%',smooth/100],
+    ['Doors',doors.join(' of ')+' stops',doors[1]?doors[0]/doors[1]:0],['Speed',speed+'%',speed/100]]
+  return `<header><div class="over">Line ${lines} · ${clock(legs[0].depart[0])}–${clock(legs.at(-1)!.arrive.at(-1)!)}</div>${button('back','Back','close')}
+    <h2 tabindex="-1" id="heading">Shift done</h2></header>
+    <div class="scroll shift-result"><p class="score-line"><b>${score}</b><span>${best?previous===null?'First score on this line':'New best · was '+previous:'Best '+previous}</span></p>
+    <dl>${rows.map(([name,value,share])=>`<div><dt>${name}</dt><dd>${value}</dd><i style="--share:${share.toFixed(3)}"></i></div>`).join('')}</dl>
+    <blockquote><p lang="fi">”${fi}”</p><small>${en}</small></blockquote></div>
+    <footer><button class="confirm" data-do="another">Another shift${icon('arrow')}</button></footer>`
+}
