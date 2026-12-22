@@ -4,23 +4,31 @@ import type {Display} from './gpu/display.js'
 
 /** One draw for the many small casters of a vehicle. The parts keep their own
  * places, so doors still open. Skips whatever cannot share a depth material. */
-function joinCasters(group:T.Object3D){
-  const parts:T.Mesh[]=[]
+export function joinCasters(group:T.Object3D){
+  const parts:T.Mesh[]=[],wholes:T.Mesh[]=[]
   group.traverse(o=>{
     if(!(o instanceof T.Mesh)||!o.castShadow||o instanceof T.InstancedMesh||o instanceof T.SkinnedMesh||!(o.material instanceof T.Material))return
     const {side,transparent,alphaTest}=o.material
-    if(side===T.DoubleSide&&!transparent&&!alphaTest)parts.push(o)
+    if(side!==T.DoubleSide||transparent||alphaTest)return
+    // Its parts cast for it, and can move.
+    if(o.userData.joined)wholes.push(o)
+    else parts.push(o)
   })
   if(parts.length<2)return
-  const shapes=parts.map(({geometry:{index,attributes:{position:p}}})=>{
-    const place=new Float32Array(p.count*3),order=new Uint32Array(index?.count??p.count)
-    for(let i=0;i<p.count;i++){
-      place[i*3]=p.getX(i)
-      place[i*3+1]=p.getY(i)
-      place[i*3+2]=p.getZ(i)
+  // Parts of a body can share their buffers. Take only what each draws.
+  const shapes=parts.map(({geometry:{index,drawRange,attributes:{position:p}}})=>{
+    const {start}=drawRange,end=Math.min(start+drawRange.count,index?.count??p.count)
+    const order=new Uint32Array(end-start),own=new Map<number,number>(),place:number[]=[]
+    for(let i=start;i<end;i++){
+      const from=index?index.getX(i):i
+      let to=own.get(from)
+      if(to===undefined){
+        own.set(from,to=own.size)
+        place.push(p.getX(from),p.getY(from),p.getZ(from))
+      }
+      order[i-start]=to
     }
-    for(let i=0;i<order.length;i++)order[i]=index?index.getX(i):i
-    return new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(place,3)).setIndex(new T.BufferAttribute(order,1))
+    return new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(place,3)).setIndex(new T.BufferAttribute(order,1))
   })
   const sum=(size:(g:T.BufferGeometry)=>number)=>shapes.reduce((n,g)=>n+size(g),0)
   const mesh=new T.BatchedMesh(parts.length,sum(g=>g.attributes.position.count),sum(g=>g.index!.count),new T.MeshBasicMaterial({side:T.DoubleSide}))
@@ -28,7 +36,7 @@ function joinCasters(group:T.Object3D){
   mesh.castShadow=true
   mesh.frustumCulled=mesh.perObjectFrustumCulled=mesh.sortObjects=false
   const ids=shapes.map(g=>mesh.addInstance(mesh.addGeometry(g)))
-  for(const part of parts)part.castShadow=false
+  for(const part of [...parts,...wholes])part.castShadow=false
   const home=new T.Matrix4(),at=new T.Matrix4()
   const within=(o:T.Object3D|null):boolean=>!o||o===group||o.visible&&within(o.parent)
   return {

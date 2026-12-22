@@ -226,7 +226,8 @@ What the ported materials already make cheap:
 - Only opaque shapes with the default draw order take part, and none with an `onBeforeRender` of their own. A material needs `steady` if Three would otherwise prepare it in every frame.
 - Three's `BundleGroup` does not fit. It draws all around the eye, misses hidden or swapped children, and is drawn after the glass, which then disappears.
 - A check of each shape that Three does itself still runs, so a recorded draw costs about half of a direct one. That saves 0.3 ms of script in a cab and 0.5 ms outside, measured by turns in one page on 22 December 2026.
-- Trams at a stop only join because their materials are `steady`. What moves is prepared in full, about 5 µs a draw. Fewer parts in each tram would help there, on `main` too.
+- Trams at a stop only join because their materials are `steady`. What moves is prepared in full, about 5 µs a draw. Fewer parts in each tram help there.
+- [shut.ts](../src/vehicles/artic/shut.ts) draws the shut doors of an X54 or X34 as one with the body, which takes 86 → 38 and 53 → 29 parts. Body and leaves stay as parts of the same buffers, for open doors and for shadows. They change places through `layers`, because a changed `drawRange` would escape the recording.
 
 ## What the houses hide
 
