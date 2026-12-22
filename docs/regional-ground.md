@@ -19,6 +19,7 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Dry bridges | `road_decks.py` | A mapped bridge over land gets a deck between its banks, with piers clear of the ways below. Bridges that would need more than 12% (roads) or 16% (paths) are left out. Those drawn elsewhere are listed in `overrides/drawn_decks.json`. |
 | Railway beds | `ring_north.lower_tracks` | The Ring Rail bed stays out of tram cuttings below it. |
 | Tunnel roofs | `under_tracks.py` | A slab of a tunnel or railway bridge that stands above the rails crossing it is lowered below the ballast. |
+| Low bridges | `over_tracks.py` | A street or path bridge gets 5 m of room above the tracks of running trains. The lift fades along the bridge, and a short bridge gets a ramp along its path. |
 | Motorway shoulders | `landcover.shoulders` | The rest of a mapped motorway or trunk road surface is asphalt. |
 | Paving | `Corridor.forecourts` | Unclassified ground within 12 m of a station door, and pockets under 600 m² shut in by streets and walls within 60 m, are paved. Mapped grass stays. |
 | Trees | `Corridor.blocks_way` | No trunk within 6 m of a station door or on the middle of a mapped path. |
