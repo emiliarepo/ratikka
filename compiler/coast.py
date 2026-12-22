@@ -1,0 +1,137 @@
+"""Add the A trains between Helsinki and Leppävaara to a city that has the railway.
+
+    python -m compiler.coast CITY OUTPUT HSL_ZIP PBF
+
+OUTPUT gets new paths, network, timetable and service files. The bake does not
+run this yet: the trains need a place among the I and P trains first.
+"""
+import argparse
+from datetime import date
+import gzip
+import json
+from pathlib import Path
+from zipfile import ZipFile
+
+import numpy as np
+from scipy.spatial import cKDTree
+import shapely as sh
+
+from . import rata, ring_rail
+from .geo import pack
+
+RELATIONS = {357190: 'A-0', 7440363: 'A-1'}
+# The relations stop at the first metres of the Leppävaara platform.
+PLATFORM = 512385249
+REPAIRS = {'A-0': lambda ids: ids if PLATFORM in ids else [*ids, PLATFORM],
+           'A-1': lambda ids: ids if PLATFORM in ids else [PLATFORM, *ids]}
+ROUTES = {'3002A': 'A'}
+SWEDISH = {'Helsinki': 'Helsingfors', 'Pasila': 'Böle', 'Ilmala': 'Ilmala', 'Huopalahti': 'Hoplax',
+           'Valimo': 'Gjuteriet', 'Pitäjänmäki': 'Sockenbacka', 'Mäkkylä': 'Mäkkylä', 'Leppävaara': 'Alberga'}
+# Room behind the last stop for the rest of the train.
+TAIL = 42
+# Trimmed branches stop this close to the line they join.
+REACH = 1.3
+
+
+def heights(points, lines):
+    """Rail heights along a walk, from the tracks it runs on."""
+    x, z = points.T
+    y = rata.height(x, z)
+    # The station hall and the Pasila deck have no lines of their own.
+    beyond = points[:, 1] < rata.LIMIT
+    rails = []
+    walk = sh.LineString(points)
+    for line in lines:
+        p = np.asarray(line['points'], float)
+        if sh.LineString(p[:, ::2]).distance(walk) > REACH:
+            continue
+        for a, b in zip(p, p[1:]):
+            n = max(1, int(np.ceil(np.hypot(*(b-a)[::2])/.05)))
+            rails.append(a+(b-a)*np.arange(n+1)[:, None]/n)
+    rails = np.vstack(rails)
+    distance, index = cKDTree(rails[:, ::2]).query(points, k=64)
+    # Another railway can cross above or below. Stay near the level of the last step.
+    level = rails[index[0][0], 1] if beyond[0] else y[0]
+    for i in range(len(points)):
+        if beyond[i]:
+            choice = rails[index[i][distance[i] < REACH], 1]
+            choice = choice[abs(choice-level) < 1]
+            if not len(choice):
+                raise ValueError(f'No track under the walk at {points[i]}')
+            y[i] = choice[0]
+        level = y[i]
+    return y
+
+
+def route(key, track, paths):
+    axis = sh.LineString(track['points'])
+    inbound = key.endswith('-1')
+    stops = track['stops']
+    segment = track['segments'][-1 if inbound else 0]
+    road, = [t for t in paths['yard']['tracks'] if f"w{segment['way']}" in t['ids']]
+    pad = paths['yard']['pads'][road['track']-1]
+    berth = pad['bufferZ']-pad['z']
+    start = max(0, stops[0]['s']-TAIL) if inbound else 0
+    end = axis.length if inbound else min(axis.length, stops[-1]['s']+TAIL)
+    length = end-start
+    samples = np.linspace(start, end, int(np.ceil(length/2))+1)
+    points = sh.get_coordinates(sh.line_interpolate_point(axis, samples))
+    level = heights(points, paths['rata']['lines'])
+    along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(track['points'], axis=0), axis=1))]
+    starts = along[[s['start'] for s in track['segments']]]
+    posted = [s['speed'] for s in track['segments']]
+    speed = []
+    for i in np.searchsorted(starts, samples, side='right')-1:
+        around = [next((v for v in part if v), None) for part in (posted[i::-1], posted[i:])]
+        speed.append(posted[i] or min(v for v in around if v))
+    islands = [sh.Polygon(np.array(i['points'])[:, ::2]) for i in paths['rata']['islands']]
+    calls = []
+    for call in stops:
+        terminal = call['name'] == 'Helsinki'
+        at = (length-berth if inbound else berth) if terminal else call['s']-start
+        here, there = (np.array(axis.interpolate(start+at+d).coords[0]) for d in (0, 1))
+        dx, dz = there-here
+        if terminal:
+            side = -pad['side'] if inbound else pad['side']
+        else:
+            reach = {s: min(g.distance(sh.Point(here+2.6*s*np.array([-dz, dx]))) for g in islands) for s in (-1, 1)}
+            side = min(reach, key=reach.get)
+            if reach[side] > .3:
+                raise ValueError(f"No platform beside {call['name']} on {key}")
+        calls.append(dict(call, s=round(at, 3), side=side, offset=3, x=round(here[0]-3*side*dz, 3),
+                          z=round(here[1]+3*side*dx, 3), name_sv=SWEDISH[call['name']],
+                          platform=pad['ref'] if terminal else call['platform']))
+    return dict(line=key[0], vehicle='sm5', length=length, first=calls[0]['s'], last=calls[-1]['s'],
+                destination=calls[-1]['name'], destinationSV=calls[-1]['name_sv'], stops=calls,
+                points=np.column_stack((points[:, 0], level, points[:, 1])).round(3).tolist(), speed=speed)
+
+
+def build(city, output, hsl, pbf):
+    def read(name):
+        with gzip.open(city/name) as stream:
+            return json.load(stream)
+    paths, network, timetable, service = map(read, ['paths.rc', 'network.rc', 'timetable.rc', 'service.rc'])
+    tracks = ring_rail.railway(pbf, RELATIONS, REPAIRS)
+    with ZipFile(hsl) as feed:
+        ring_rail.timetable(feed, date.fromisoformat(timetable['week']), tracks, ROUTES)
+    for key, track in tracks.items():
+        line = paths['routes'][key] = route(key, track, paths)
+        shape = sh.LineString(np.array(line['points'])[:, ::2]).simplify(.5)
+        network['routes'][key] = dict(line=line['line'], shape=list(shape.coords), headsign=line['destination'],
+            headsign_sv=line['destinationSV'],
+            stops=[[s['code'], s['name'], s['x'], s['z'], s['name_sv']] for s in line['stops']])
+        timetable['routes'][key] = service['routes'][key] = track['runs']
+    output.mkdir(parents=True, exist_ok=True)
+    for name, data in (('paths', paths), ('network', network), ('timetable', timetable), ('service', service)):
+        pack(output/f'{name}.rc', data)
+    return paths
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for name in ('city', 'output', 'hsl', 'pbf'):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    if args.city.resolve() == args.output.resolve():
+        parser.error('Choose another output')
+    build(args.city, args.output, args.hsl, args.pbf)
