@@ -86,4 +86,3 @@ export function liftFan([x,z]:Plan,axis:number){
   const lift=(p:Plan,y:number):Point=>[p[0],y,p[1]]
   return {centre:[x,z] as Plan,axis,polar,arc,cars,plan,island,draw,lift,inner,outer,ends:pier}
 }
-export type LiftFan=ReturnType<typeof liftFan>

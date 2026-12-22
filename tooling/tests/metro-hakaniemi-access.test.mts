@@ -7,13 +7,13 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import {readReleasedEastService,type MetroData,type MetroReleaseWorld} from '../web/metro/data.js'
-import {HAKANIEMI,HAKANIEMI_A,HAKANIEMI_D,hakaniemiAccess,hakaniemiPlatformData} from '../web/metro/east/hakaniemi-access.js'
+import {HAKANIEMI,HAKANIEMI_D,hakaniemiAccess,hakaniemiPlatformData} from '../web/metro/east/hakaniemi-access.js'
 import {metroService} from '../web/metro/service.js'
 import {MetroJourney} from '../web/metro/journey.js'
 import type {Entrance,Point} from '../web/metro/stations/frame.js'
 
 const snapshot='2026-12-14'
-const A={id:HAKANIEMI_A,label:'A'}
+const HAKANIEMI_A='n189412266',A={id:HAKANIEMI_A,label:'A'}
 const B={id:'fixture-b',label:'B'}
 const D={id:HAKANIEMI_D,label:'D'}
 const others=[

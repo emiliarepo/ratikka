@@ -1,7 +1,7 @@
 import {Mesh, type Group} from 'three'
 import {aaltoAThreshold} from './a-approach.js'
 import {roomCells,waterCut} from './clearance.js'
-import type {Layout} from '../passage/walk.js'
+import type {PassageLayout as Layout} from '../passage/layout.js'
 
 export const aaltoAShellOwner='bhsy103532949J'
 export const aaltoAOuterOwners=['bhsy101792024N','bhsy101792024N windows'] as const

@@ -40,6 +40,7 @@ import {createSharing} from '../sharing/index.js'
 import {createMarine} from '../marine/index.js'
 import {createWinter} from '../talvi/index.js'
 import {createHetki} from '../hetki/index.js'
+import {createScenes} from '../kohtaukset/index.js'
 import {createDirect} from '../gpu/direct.js'
 import {createDisplay,type Display} from '../gpu/display.js'
 import {unported} from '../gpu/unported.js'
@@ -508,7 +509,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
   const weatherFX=showers(scene,sky)
-  const track=createTrack(rails,paths,table,{mobile:pointer.matches,stream:true,streamPlatforms:true})
+  const track=createTrack(rails,paths,table,{mobile:pointer.matches})
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
   const optics=createDirect(display,scene,camera)
@@ -550,6 +551,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       life.installRegion(await regionRoads(traffic,place,!mobileBoot&&settings.quality>0),place)
     }catch(error){console.warn('Region traffic unavailable',error)}
   }
+  const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const yard=createYard(winter.puffs)
@@ -558,7 +560,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ways:(x,z,reach)=>life.traffic&&life.walkers.ways(x,z,reach)})
   scene.add(marine.group)
   life.board=people=>fleet.board(people)
-  life.group.add(hetki.group,winter.puffs.mesh)
+  life.group.add(hetki.group,scenes.group,winter.puffs.mesh)
   works.eye=camera.position
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,life.group)
   for(const root of [fleet.group,yard.group,life.group,marine.group,signals.group])shadows.moving.add(root)
@@ -574,7 +576,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const forward=new T.Vector3()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
-  const tramLamps:[number,number,number,number,number,number,number,number][]=[]
+  const tramLamps:Lamp[]=[]
   function pushTramLamps(x:number,y:number,z:number,tx:number,tz:number,beam:number,braking:boolean){
     // Warm-white headlight pool ~19 m ahead of tram centre (~5 m past nose)
     tramLamps.push([x+tx*19,y+1.45,z+tz*19,17,beam*6.5,1,.96,.84])
@@ -659,6 +661,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
+    scenes.reset()
     yard.reset()
     works.season=settings.season
     sound.resetSpeech()
@@ -702,6 +705,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
+    scenes.reset()
     yard.reset()
     works.season=settings.season
     sound.resetSpeech()
@@ -858,7 +862,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!menu){
       yard.update(game,ctx,camera,settings.quality,pointer.matches)
       winter.update(step,ctx,camera)
-    }
+      life.guests=scenes.update({...ctx,forward,walker:game.walking?game.walker:null,people:life.people,
+        crowd:settings.quality===0||pointer.matches?0:settings.quality===1?1:2},camera.position)
+    }else life.guests=[]
     life.update(game,ctx,camera,forward)
     fleet.drawRiders(ctx,camera.position)
     signals.update(ctx,camera.position,game,life.roadUsers)
@@ -936,6 +942,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         pushTramLamps(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,v.entry.speed<.2)
       }
       yard.lamps(tramLamps,beam,game.clock)
+      if(!menu)tramLamps.push(...scenes.lamps)
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
     const aboard=tramView&&!lens.free&&!lens.bird
@@ -976,6 +983,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.97)
   await nextPaint()
   return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+    scenes,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,frame,frameSharedWalk,frameSharedMetroRide,resize,prepare,prepareEmergence,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

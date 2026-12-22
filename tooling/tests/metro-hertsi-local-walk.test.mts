@@ -23,7 +23,7 @@ import type {Point} from '../web/metro/stations/frame.js'
 
 import {approach,geometry,geometryDir,walkingNetwork,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {joinStationContact} from '../web/metro/access/street-portal.js'
-import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {hertsiFloor,hertsiRawFoot} from '../web/metro/east-access/hertsi-ground.js'
 import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
 import {hertsiPublicLabel,hertsiRoute} from '../web/metro/hertsi/access.js'

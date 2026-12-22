@@ -7,7 +7,8 @@ import {Raycaster,Vector3} from 'three'
 import {berthTolerance} from '../web/metro/journey.js'
 import {stockGeometry} from '../web/metro/stock.js'
 import {m300DoorFrame,M300_DOORS} from '../web/metro/m300/geometry.js'
-import {StationWalkSurface,stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {crossedStreetPortal,streetPavementStep} from '../web/metro/access/street-portal.js'
 import {createKoivusaariStreet,sotkatieWorld,sotkatieLocal,sotkatieLifts,sotkatieContains,sotkatieLaneCenters,
   sotkatieThreshold,sotkatieShaftRun,sotkatieShaftRise,sotkatiePavement,sotkatiePlatformCut,

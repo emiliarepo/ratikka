@@ -27,7 +27,6 @@ const {lane,edge}=westBank
 // the journey selects the authored contact whenever contains() claims a
 // candidate, so that claim must stop at the same physical toe as its floor.
 const platformJoinS=westToe+westBank.apron+.15
-export const kamppiWestWalk=(s:number,d=lane):Point=>westBank.world([s,height(s),d])
 const light=0xfdf6e8,dark=0x36353a,metal=0x939796,stone=0xbebcb7,ceil=0xf0efeb
 const center=(d:number)=>[-lane,0,lane].reduce((a,b)=>Math.abs(b-d)<Math.abs(a-d)?b:a)
 const doorSpan=(door:Door,s:number,d:number)=>door.axis===0?

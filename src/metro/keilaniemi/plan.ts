@@ -5,9 +5,6 @@ import {bend,direction,join,KEILANIEMI,KEILA_A,KEILA_B,KEILA_F,KEILA_G,line,radi
   type KeilaSample,type KeilaStreet,type XZ} from './geometry.js'
 
 export const keilaColours={floor:0x9ca5ae, wall:0x0b3e87, dark:0x1d2831, accent:0xd54a2a}
-const lanePitch=1.8
-export const keilaLanes=3
-export const keilaBankWidth=lanePitch*keilaLanes
 export const keilaShaftHalf=3.63
 export const keilaHallTop=3.26
 export const keilaLinkHalf=1.7
