@@ -588,6 +588,15 @@ export class MetroJourney {
     }
   }
   canAlight(){return !!this.platformLanding()}
+  /** Leave at once for this place on the platform beside an open door. */
+  leaveTrain(foot:MetroWalker){
+    if(!this.platformLanding())return false
+    this.leaveControl()
+    this.person={...foot}
+    return true
+  }
+  /** The platform beside the open door the rider stands at. */
+  get doorFoot(){return this.platformLanding()?.foot}
   alight(bearing=0,pitch=-.12,nearest=false){
     const landing=this.platformLanding(nearest)
     if(!landing)return false

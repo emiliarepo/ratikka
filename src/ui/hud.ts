@@ -12,6 +12,8 @@ interface Host {
   readonly shift?:DriverShift|null
   /** The clock after skipping the wait at this stop, when there is one worth skipping. */
   readonly shiftSkip?:number|null
+  /** Tickets. An urgent prompt replaces the usual one, and null hides both. */
+  readonly tickets?:{prompt():{urgent:boolean;prompt:Prompt|null}|undefined}
   stage:{game:Session,lens:{free:unknown,bird:unknown},display:{info:{render:{calls:number}}}}
   settings:{touch:boolean,contrast:boolean,fps:boolean}
   input:{draw():void,keyFor(action:Prompt['action']):string|undefined,readonly axes:{power:number}}
@@ -94,6 +96,8 @@ export class HUD{
       ['Overspeed',card.overspeedSeconds+' s']].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')
   }
 
+  /** The action on the prompt now. */
+  offered?:Prompt['action']
   /** Every mode offers its action through this one button. */
   private offer(next:Prompt|null){
     const touch=this.app.settings.touch
@@ -104,6 +108,7 @@ export class HUD{
     const id=show?p.action+p.label+key+touch:''
     if(id===this.shown)return
     this.shown=id
+    this.offered=show?p.action:undefined
     present(this.prompt,show)
     if(!show)return
     this.prompt.dataset.do=p.action
@@ -138,7 +143,8 @@ export class HUD{
       if(!trip.doorOpen)duty.departing=false
       else if(drive&&this.app.input.axes.power>.1)duty.departing=true
     }
-    this.offer(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null,this.app.shiftSkip!=null))
+    const ticket=this.app.tickets?.prompt()
+    this.offer(ticket?.urgent?ticket.prompt:(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null,this.app.shiftSkip!=null))??ticket?.prompt??null)
     present(get('aim'),standing&&!m?.crossing)
 
     // Cab and saloon displays already show the trip. Only outside cameras need it.
