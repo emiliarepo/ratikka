@@ -46,7 +46,7 @@ import {createSurroundings} from '../surroundings/index.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {asset,file} from '../core/files.js'
-import {Session,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../core/session.js'
+import {Session,helsinkiTime,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../core/session.js'
 import {Cab,railAdhesion} from '../core/drive.js'
 import {shortPlatforms} from '../core/stock.js'
 import {routesFrom,mod} from '../core/route.js'
@@ -86,6 +86,8 @@ export interface StageSettings {
   touch:boolean
   season:SkyTime['season']
   weather:SkyTime['weather']
+  /** The player's own starting time in the service week, or null for the time in Helsinki. */
+  time:number|null
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; night:number; watery?:number
@@ -253,7 +255,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   table.sharing=createSharing(paths.sharing)
   progress(.26)
   await nextPaint()
-  const quality=settings.quality?'high':'light'
+  const quality=settings.quality&&!mobileBoot?'high':'light'
   const continuous=new Set(exactManifest&&metro?.stations.length===16?metro.stations.map(s=>s.id):[])
   const stamp=installed&&trunkFiles?trunkFiles:{revision:cityRevision,appSource:cityProducer}
   const reviewedDoors=nativeStreetAdmission(stamp,nativeStreetPair(metro),stationRooms.contract,metro?.stations??[])
@@ -392,7 +394,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const tileBytes=installed?undefined:preparedStreet||sourceHertsi?(key:string)=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key):undefined
   progress(.40)
   await nextPaint()
-  const city=new CityView(scene,meta,paths,eastern?.horizon??horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
+  const city=new CityView(scene,meta,paths,eastern?.horizon??horizon,sky,settings.quality,mobileBoot,
     metro,westCut||portals?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
       (market?.terrainCut(x,z,size)??''):undefined,
     localWestHall&&niitty
@@ -563,7 +565,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   let lastShadowTrainS=NaN
   let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
-  let tick=0,lastMirror=false,titleTime=0,time=0
+  let tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
   const cadence=createCadence()
   let adaptive=false
@@ -571,7 +573,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const detail=settings.quality
     const px=innerWidth*innerHeight
     const coarse=pointer.matches
-    city.setMobile(coarse&&detail<=1)
+    // Phones keep the phone's tile budget and local models at every level.
+    city.setMobile(coarse)
     adaptive=canSharpen(settings,coarse,devicePixelRatio,px)
     cadence.reset()
     const ceiling=settings.ultra?8.3e6:[1.17e6,2.1e6,4.4e6][detail]
@@ -607,7 +610,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     game.key='12-0'
     game.stock='x54'
     game.number=638
-    game.clock=21.51*3600
+    game.clock=settings.time??(titleNow=helsinkiTime())
     game.train={s:titleStart,speed:9.1,doors:0,doorSide:1,traction:.21,brake:0}
     game.traffic=[]
     game.rate=1
@@ -626,7 +629,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     await prepareStreet()
     await Promise.all([city.prepare(point),prepareSurfaceFleet()])
   }
-  async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false){
+  async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
     signals.reset()
     calls.reset()
     sound.resetSpeech()
@@ -638,13 +641,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const r=routes[options.key]
       pos=r.pose(options.s??r.stops[options.index??0].s)
     }
-    if(gameMode!=='menu')await prepareStreet()
+    if(gameMode!=='menu'){note('street life');await prepareStreet()}
+    note('city tiles')
     // The menu opens without waiting for the far skyline to download.
     await city.prepare(pos,report,all,gameMode==='menu'?0:undefined)
     if(gameMode!=='menu')city.halli.update({clock:options.time??game.clock})
     if(gameMode==='walk'&&!city.ground.spawn(pos.x,pos.z,options.point?51:7)){
       throw Error('Pick a pavement or a park closer to the tram line.')
     }
+    note('vehicles')
     if(gameMode!=='menu')game.start(options)
     if(game.stock==='valmet')await loadValmet()
     else if(gameMode!=='menu')await prepareSurfaceFleet()
@@ -653,7 +658,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock,3)
     lastMirror=false
+    note('shaders')
     await warm(gameMode==='menu')
+    note('first picture')
     frame(0,{})
     await nextPaint()
     if(!mobileBoot)void startRegion(earlyTraffic)
@@ -676,7 +683,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const outdoor:SceneFrame={time:clock,clock,hour:mod(clock/3600,24),walker:null,season:settings.season,
       contactHeight:track.clearances.height,weather:settings.weather,wind:settings.weather==='rain'?.86:.47,night:0}
     eye.getWorldDirection(forward)
-    outdoor.night=sky.update(outdoor,eye,forward,lighting(eye.position,dt,false),dt)
+    outdoor.night=sky.update(outdoor,eye,forward,lighting(eye.position,dt),dt)
     city.update(eye,forward,outdoor)
     sourceHertsi?.updateResident(city.ground.tiles)
     details.update(outdoor)
@@ -722,7 +729,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const entrances=metro?.stations.find(s=>s.id===room.station)?.entrances??[]
       return entrances.length?[{root:room.group,doors:entrances.map(e=>[e.x,e.y,e.z] as const)}]:[]
     }),
-  ])
+  ],mobileBoot)
   function updatePortals(){
     centralStreet?.bank.update(game.clock)
     market?.update(game.clock)
@@ -742,7 +749,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         titleTime=mod(titleTime+step,84)
         game.train.s=titleStart+(titleTime%28)*8.15
       }
-      game.clock=21.51*3600+titleTime%28
+      if(time-titleRead>10){titleRead=time;titleNow=helsinkiTime()}
+      game.clock=settings.time??titleNow
     }else{
       if(!shared&&!game.paused&&!lens.free){
         if(game.train instanceof Cab)game.train.adhesion=railAdhesion(settings.season,settings.weather)
@@ -754,11 +762,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     const elapsed=step*game.rate
     time+=elapsed
-    const activeSeason=menu?'summer':settings.season,activeWeather=menu?'clouds':settings.weather
-    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season:activeSeason,
-      weather:activeWeather,wind:seasonalWind(activeSeason,activeWeather,time),night:sky.u.night.value}
+    const {season,weather}=settings
+    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,
+      weather,wind:seasonalWind(season,weather,time),night:sky.u.night.value}
     if(lens.bird?.sunset)Object.assign(ctx,{hour:21.51,season:'summer',weather:'clouds'})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
+    const onTram=!shared&&!metroEye&&!game.walking
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking)fleet.player.pose(game.train.s,game.train,ctx)
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
@@ -771,7 +780,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     camera.getWorldDirection(forward)
     // The camera can fly across a covered area while the timetable is paused.
-    ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,menu,lens.bird?.sunset),elapsed)
+    ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     const coarse=pointer.matches
     const quality=settings.optics===false||(coarse&&settings.quality<2)?0:settings.ultra?3:settings.quality
     const p=camera.position
@@ -832,7 +841,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(drawMirror)updatePortals()
       else withEscalatorView(updatePortals)
     }
-    stationsNear(p,()=>sky.reflect(camera,mirror,drawMirror,mirrorHide),metroEye)
+    stationsNear(p,()=>sky.reflect(camera,mirror,drawMirror,mirrorHide),metroEye,onTram)
     if(drawMirror){
       lastMirrorPos.copy(p)
       lastMirrorQuat.copy(camera.quaternion)
@@ -881,8 +890,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.tracking=trackingCar||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,front:game.view==='cab'||game.view==='front'}:null
-    stationsNear(p,()=>surroundings.update(camera,quality===3&&settings.reflections,aboard?3.2:0,aroundHide),metroEye)
-    stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye)
+    stationsNear(p,()=>surroundings.update(camera,quality===3&&settings.reflections,aboard?3.2:0,aroundHide),metroEye,onTram)
+    stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram)
     tick++
     if(!menu&&!lens.bird)updateSound(step,wet,true,silent?undefined:hetki.rave)
   }
