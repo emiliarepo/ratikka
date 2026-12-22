@@ -36,6 +36,15 @@ a playable or accessible journey.
 | [Huopalahti](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/huopalahti_700x1000_11_2023.pdf) | 11/2023 | `a20cf5ffcb4cbd7c86bb1d8c8ac80d85f5866d731a869f64c6eaedf72a90a244` |
 | [Ilmala](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/ilmala_700x1000_02_2026.pdf) | 02/2026 | `d198251efcfa3a2bdbe17573b564cc4608a72e32811caac6f1448d044df8fb85` |
 
+## Waiting passengers
+
+`src/rata/waiting.ts` puts people beside the doors of a stopped I or P train
+at every berth except Helsinki, which has its own crowd. They stand at least
+a metre from the platform edge and clear of columns, benches and the way to
+the door. The numbers follow the hour in `demand`: up to 14 at a busy berth
+and 8 elsewhere. This is an estimate, not counted traffic. Nobody appears or
+vanishes in view.
+
 ## Layout audit of the local routes
 
 The layout notes below cover all 24 stations. The local overlay has
