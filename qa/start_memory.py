@@ -84,7 +84,7 @@ FRAMES = """async([seconds,sync])=>{
   const say=i=>[q(col(i),.5),q(col(i),.95),q(col(i),1)]
   return {fps:Math.round(rows.length/seconds*10)/10,gap:say(0),page:say(1),chip:say(2),calls:say(3),triangles:say(4),
     passes:Object.fromEntries(Object.entries(passes).map(([k,r])=>[k,{'per frame':Math.round(r.n/rows.length*100)/100,calls:Math.round(r.calls/r.n),triangles:Math.round(r.triangles/r.n),ms:Math.round(r.ms/r.n*10)/10}])),
-    pixels:[display.domElement.width,display.domElement.height],programs:display.info.programs.length}
+    pixels:[display.domElement.width,display.domElement.height],programs:display.info.memory.programs}
 }"""
 
 # A Mac keeps compiled shaders between runs. A new constant in each makes them
@@ -120,7 +120,7 @@ LAYERS = """()=>{
   return {rows:Object.entries(rows).map(([k,v])=>[k,mb(v.mesh),mb(v.texture)]).filter(r=>r[1]+r[2]>1.5).sort((a,b)=>b[1]+b[2]-a[1]-a[2]),
     mesh:mb(Object.values(rows).reduce((n,r)=>n+r.mesh,0)),texture:mb(Object.values(rows).reduce((n,r)=>n+r.texture,0)),
     uploaded:live.sort((a,b)=>b[0]-a[0]).slice(0,40),tiles:city.active.size,geometries:display.info.memory.geometries,textures:display.info.memory.textures,
-    pixels:[display.domElement.width,display.domElement.height],programs:display.info.programs.length,gl:ratikka.stage.gl.getError()}
+    pixels:[display.domElement.width,display.domElement.height],programs:display.info.memory.programs,gl:ratikka.stage.gl.getError()}
 }"""
 
 

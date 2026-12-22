@@ -53,6 +53,16 @@ export class Display extends WebGPURenderer {
     return {getError:()=>faults.length,isContextLost:()=>this.gone,
       get drawingBufferWidth(){return domElement.width},get drawingBufferHeight(){return domElement.height}}
   }
+  /** Give the graphics memory back at once, while the page closes. The renderer's
+   * own `dispose` waits for a promise first, and by then the page may be gone. */
+  close(){
+    this.lost=undefined
+    this.gone=true
+    const {backend}=this as unknown as {backend:{device?:GPUDevice;gl?:WebGL2RenderingContext}}
+    backend.device?.destroy()
+    backend.gl?.flush()
+    backend.gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  }
   /** Three counts a frame per animation callback and updates per-frame nodes
    * once in it. Films and checks draw several frames in one callback. */
   beginFrame(){

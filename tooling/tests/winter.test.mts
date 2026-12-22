@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,BufferAttribute} from 'three'
 import {Cab,railAdhesion,SANDING,STEP} from '../web/core/drive.js'
 import {Route,type Point} from '../web/core/route.js'
-import {CELL,layBanks,railMap} from '../web/talvi/banks.js'
+import {CELL,layBanks,railMap,type Raised} from '../web/talvi/banks.js'
+import {Levels} from '../web/core/spatial.js'
 import {roofLip} from '../web/talvi/roofs.js'
 import {exhales} from '../web/talvi/breath.js'
 import {clearsSnow} from '../web/talvi/plough.js'
@@ -67,13 +68,32 @@ test('a slanted kerb leaves no hole in the bank',()=>{
     for(let k=0;k<192;k++)for(let i=0;i<192;i++)t.ground[(k+1)*t.dim+i+1]=Math.abs(i-30-k*slope)<9?7:0
     const cells=Array.from({length:8},(_,i)=>Array.from({length:8},(_,k)=>layBanks(t,i,k,railMap({})))).flat(2)
     const middle=(h:{x:number;z:number})=>h.z>8&&h.z<184&&h.x>8&&h.x<184
-    assert.deepEqual(cells.filter(h=>h.high===0&&middle(h)).map(h=>[h.x,h.z]),[],'the bank dips at slope '+slope)
+    // A short side row may start or stop, but only beside a ridge that carries on at full height.
+    const led=new Set(cells.flatMap(h=>h.next?[h.next.x+'_'+h.next.z]:[]))
+    const loose=cells.filter(h=>middle(h)&&(!h.next||!led.has(h.x+'_'+h.z)||h.high===0))
+    const passed=(h:(typeof cells)[number])=>cells.some(a=>a!==h&&a.next&&a.high>0&&a.next.high>0&&(a.next.x!==h.x||a.next.z!==h.z)&&
+      [0,.25,.5,.75,1].some(f=>Math.hypot(a.x+(a.next!.x-a.x)*f-h.x,a.z+(a.next!.z-a.z)*f-h.z)<1))
+    assert.deepEqual(loose.filter(h=>!passed(h)).map(h=>[h.x,h.z]),[],'the bank dips at slope '+slope)
     // Every point of the kerb has a step of the ridge passing close by.
     for(let z=10;z<182;z++)for(const side of [-9,9]){
       const x=30+z*slope+side
       if(middle({x,z}))assert(cells.some(({next,...h})=>next&&Math.hypot((h.x+next.x)/2-x,(h.z+next.z)/2-z)<2.4),'hole at '+x+', '+z)
     }
   }
+})
+
+test('no snow lies under a stop platform or pokes through it',()=>{
+  const t=tile(),track=Array.from({length:193},(_,x)=>[x,0,60,1,0]),rails=railMap({'12-0':{points:track}})
+  const lay=(raised?:Raised)=>Array.from({length:8},(_,i)=>Array.from({length:8},(_,k)=>layBanks(t,i,k,rails,raised))).flat(2)
+  // The platform is a slab beside the track, over plain lawn.
+  const levels=new Levels({bridges:[],platforms:[{track:'12-0',code:'H1',s:160,side:-1,width:2.4,start:140,end:180,points:track.slice(140,181)}]})
+  const under=(h:{x:number;z:number})=>h.x>140&&h.x<180&&h.z<60&&h.z>60-1.35-2.4
+  const before=lay(),after=lay((x,z,y)=>levels.at(x,z,y))
+  assert(before.some(under),'the bank beside the rails runs under the platform')
+  const reach=(h:(typeof after)[number])=>[h.z-h.wide,h.z,h.z+h.wide].some(z=>under({x:h.x,z}))
+  assert.deepEqual(after.filter(reach),[])
+  const away=(h:{x:number;z:number})=>h.z>60||h.x<130||h.x>190
+  assert.deepEqual(after.filter(away).map(h=>[h.x,h.z]),before.filter(away).map(h=>[h.x,h.z]),'the other banks stay')
 })
 
 test('snow hangs over the open edges of a roof and nowhere else',()=>{
