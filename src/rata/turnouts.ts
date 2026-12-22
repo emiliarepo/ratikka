@@ -13,8 +13,10 @@ export type MappedLine={points:Point[],depot?:boolean,electrified?:boolean}
 export type Track={p:Point[],s:number[],source:number[],joints:Joint[],lead:number,layer:number}
 type Sample={u:number,main:number,branch:number,y:number}
 /** Two tracks that share their bed. `y` is how far the branch lies to the right of the main track. */
-export type Joint={main:Track,branch:Track,toe:boolean,dir:number,turn:number,open:boolean,
-  at:Point,samples:Sample[],machine?:LinePose,fittings?:Fittings}
+export type Joint={main:Track,branch:Track,toe:boolean,open:boolean,at:Point,
+  /** Worked out when the railway around the joint is first drawn. */
+  readonly shape:Shape,fittings?:Fittings}
+type Shape={dir:number,turn:number,samples:Sample[],machine?:LinePose}
 type Skip={side:number,a:number,b:number}
 /** A length of rail head, in metres to the right of its own track. */
 type Strip={a:LinePose,b:LinePose,l:number,r:number,l1:number,r1:number,dull:boolean,guard?:{track:Track,skip:Skip}}
@@ -487,7 +489,7 @@ export function planTurnouts(mapped:readonly MappedLine[],routes:readonly (reado
   }
   for(const track of tracks)lay(track)
   /** Put the point machine beside the blades, where no other track runs. */
-  function machine({main,branch,samples,dir}:Joint){
+  function machine(main:Track,branch:Track,samples:readonly Sample[],dir:number){
     const q=poseAt(main,(samples.find(row=>Math.abs(row.y)>.01)??samples[0]).main),hand=samples[samples.length-1].y*dir<0?-1:1
     for(const side of [-hand,hand]){
       const p={...q,tx:-q.tx*side,tz:-q.tz*side},x=p.x+p.tz*1.95,z=p.z-p.tx*1.95
@@ -500,29 +502,30 @@ export function planTurnouts(mapped:readonly MappedLine[],routes:readonly (reado
     }
   }
   const joints:Joint[]=[],copies=new Set<Track>()
-  function add(main:Track,branch:Track,at:Point,toe:boolean,open:boolean){
-    let turn=1
-    if(toe){
-      // Read the branch from its toe, whichever way it was mapped.
-      const near=(i:number)=>flat(branch.p[i],at)
-      if(near(0)>near(branch.p.length-1))turn=-1
-    }
+  function measured(main:Track,branch:Track,at:Point,toe:boolean):Shape{
+    // Read the branch from its toe, whichever way it was mapped.
+    const turn=toe&&flat(branch.p[0],at)>flat(branch.p[branch.p.length-1],at)?-1:1
     const view=turn>0?branch:{...branch,p:branch.p.toReversed()}
     if(turn<0)view.s=measure(view.p)
     const {dir,samples}=sampled(main,view,at,toe,project)
     if(turn<0)for(const row of samples)row.branch=branch.s[branch.s.length-1]-row.branch
-    if(samples.length<3)return
+    // Too short a meeting has nothing to draw.
+    if(samples.length<3)samples.length=0
+    return {dir,turn,samples,machine:toe&&samples.length?machine(main,branch,samples,dir):undefined}
+  }
+  function add(main:Track,branch:Track,at:Point,toe:boolean,open:boolean){
+    let shape:Shape|undefined
+    const joint:Joint={main,branch,toe,open,at,get shape(){return shape??=measured(main,branch,at,toe)}}
     // The map repeats some lengths of track on top of each other.
-    if(toe&&branch.s[branch.s.length-1]<90&&samples.length>=branch.s[branch.s.length-1]-2&&samples.every(row=>Math.abs(row.y)<.3)){
-      copies.add(branch)
-      return
+    if(toe&&(attached.get(branch)?.length??0)>1&&branch.s[branch.s.length-1]<90){
+      const {samples}=joint.shape
+      if(samples.length>=branch.s[branch.s.length-1]-2&&samples.every(row=>Math.abs(row.y)<.3)){
+        copies.add(branch)
+        return
+      }
     }
-    const joint:Joint={main,branch,toe,dir,turn,open,at,samples}
-    if(toe){
-      joint.machine=machine(joint)
-      // Sleepers that meet under a crossover lie a few millimetres apart in height.
-      for(const other of branch.joints)if(other.branch===branch&&other.main!==main&&other.main.layer===main.layer)main.layer=(main.layer+1)%3
-    }
+    // Sleepers that meet under a crossover lie a few millimetres apart in height.
+    if(toe)for(const other of branch.joints)if(other.branch===branch&&other.main!==main&&other.main.layer===main.layer)main.layer=(main.layer+1)%3
     joints.push(joint)
     main.joints.push(joint)
     branch.joints.push(joint)
@@ -548,7 +551,8 @@ export function planTurnouts(mapped:readonly MappedLine[],routes:readonly (reado
 /** The special rails of one joint, and the plain rails they replace. */
 export function fittings(joint:Joint):Fittings{
   if(joint.fittings)return joint.fittings
-  const {main,branch,samples,dir,turn,toe}=joint,strips:Strip[]=[],skips:Fittings['skips']=[]
+  const {main,branch,toe,shape:{samples,dir,turn}}=joint,strips:Strip[]=[],skips:Fittings['skips']=[]
+  if(!samples.length)return joint.fittings={strips,skips}
   const first=samples[0].u,last=samples[samples.length-1].u
   const row=(u:number)=>{
     const i=clamp(Math.floor(u-first),0,samples.length-2),a=samples[i],b=samples[i+1],t=clamp((u-a.u)/(b.u-a.u),0,1)
@@ -643,20 +647,27 @@ export function fittings(joint:Joint):Fittings{
 
 /** A check rail has no place where a second crossing interrupts the rail beside it. */
 export function crowded(joint:Joint,{track,skip}:NonNullable<Strip['guard']>){
-  return track.joints.some(other=>other!==joint&&fittings(other).skips.some(s=>
+  return track.joints.some(other=>other!==joint&&flat(other.at,joint.at)<200&&fittings(other).skips.some(s=>
     s.track===track&&s.skip.side===skip.side&&s.skip.a<skip.b&&s.skip.b>skip.a))
 }
 
 /** The joints that reach one length of a track. */
 export function jointsAlong(track:Track,s:number,n:number){
-  return track.joints.filter(({main,samples})=>{
-    const on=track===main?'main':'branch',a=samples[0][on],b=samples[samples.length-1][on]
-    return Math.max(a,b)>=s&&Math.min(a,b)<=s+n
+  const a=poseAt(track,s),b=poseAt(track,s+n)
+  return track.joints.filter(joint=>{
+    // No joint reaches further than its longest walk and the curve before the mapped point.
+    const {at}=joint
+    if(Math.min(Math.hypot(at[0]-a.x,at[2]-a.z),Math.hypot(at[0]-b.x,at[2]-b.z))>130)return false
+    const {samples}=joint.shape,on=track===joint.main?'main':'branch'
+    if(!samples.length)return false
+    const u=samples[0][on],v=samples[samples.length-1][on]
+    return Math.max(u,v)>=s&&Math.min(u,v)<=s+n
   })
 }
 
 /** Where a joint stands at one place along one of its tracks. */
-function apart({samples}:Joint,on:'main'|'branch',s:number){
+function apart({shape:{samples}}:Joint,on:'main'|'branch',s:number){
+  if(!samples.length)return null
   const a=samples[0],b=samples[samples.length-1]
   if((s-a[on])*(s-b[on])>0)return null
   let i=1
@@ -669,7 +680,7 @@ function apart({samples}:Joint,on:'main'|'branch',s:number){
 export function sleeperAt(track:Track,s:number,joints=track.joints,depth=0):{lo:number,hi:number,long:boolean}|null{
   let lo=-TIE,hi=TIE,long=false
   for(const joint of joints){
-    const {main,branch,dir,turn}=joint,on=track===main?'main':'branch',row=apart(joint,on,s)
+    const {main,branch,shape:{dir,turn}}=joint,on=track===main?'main':'branch',row=apart(joint,on,s)
     if(!row)continue
     if(on==='branch'){
       if(!depth)return null
