@@ -11,6 +11,8 @@ const dark=0x2a2f34,sheet=0x4a5359,foot=0x9d9a93,seat=0x935e3b
 const LOW=3.05,HIGH=3.8,EDGE=4.3
 /** The sloping sheet metal along the edge. */
 const FASCIA=.5
+/** Metres from one pane along the edge to the next. */
+const PANE=1.2
 /** Metres between posts. Every few bays have a bench with glass behind it. */
 const BAY=4.8,BENCH=4
 /** The picture repeats after this many metres along the roof. Its upper half is wood, the lower half ribbed metal. */
@@ -58,11 +60,16 @@ export function woodRoofs(roofs:readonly WoodRoof[],m:StationBatch,glass:Batch,r
       clad.face(p,q,v);clad.face(p,v,w)
     }
     for(const e of lean?[lean]:[-1,1]){
-      const edge=e*half,inner=e*(half-FASCIA)
+      const tip=e*half,edge=wood.panes?e*(half-FASCIA):tip,inner=e*(half-(wood.panes?1.2:1)*FASCIA)
       face(back,LOW,inner,HIGH,.51,.99)
       face(inner,HIGH,edge,EDGE,.49,.01)
       m.quad(at(back,LOW+.5,0),at(edge,EDGE,0),at(edge,EDGE,length),at(back,LOW+.5,length),sheet)
       for(const s of [0,length])m.quad(at(back,LOW,s),at(inner,HIGH,s),at(edge,EDGE,s),at(back,LOW+.5,s),dark)
+      if(wood.panes)for(let s=PANE/2;s<length;s+=PANE){
+        const p=level(s)
+        glass.axis(p,(edge+tip)/2,EDGE-.06,s,FASCIA,.02,PANE-.12,0x91bbc7)
+        m.axis(p,(edge+tip)/2,EDGE-.11,s,FASCIA,.07,.05,dark)
+      }
       if(wood.strip)m.beam(at(inner,HIGH-.04,.2),at(inner,HIGH-.04,length-.2),.09,.05,glowing)
     }
     if(lean)m.quad(at(back,LOW,0),at(back,LOW+.5,0),at(back,LOW+.5,length),at(back,LOW,length),dark)

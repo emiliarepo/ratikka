@@ -10,6 +10,8 @@ export interface Wood {
   post:'slab'|'round'
   /** A line of light along the edge. */
   strip?:true
+  /** Glass panes along the edge. */
+  panes?:true
 }
 export type Canopy={id:string,name:string,width:number,axis:[Point,Point],glass?:true,wood?:Wood}
 

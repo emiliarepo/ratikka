@@ -166,21 +166,22 @@ test('Kilo: one can walk from Lansanpurontie to the stairs, the lift and Kilonto
   for(const {room,at} of mouths(plan.name))reach(room.id,at[0],at[2],.5)
 })
 
-test('Kauniainen: one can walk from Tunnelitie to the stairs and lift of both platforms',()=>{
-  const plan=station('Kauniainen'),up=[...plan.ways!.map(w=>({id:w.id,at:w.foot})),
-    ...plan.walks!.flatMap(w=>w.steps?[{id:w.id,at:w.line[0]}]:[])]
-  // The street joins the four ways in.
-  const places=['street-3','street-3-west','street-4','w1545216853'].flatMap(id=>{
-    const {rim:[a,b]}=plan.rooms!.find(r=>r.id===id)!,[,,,d]=plan.rooms!.find(r=>r.id===id)!.rim
-    return reached(plan.name,[(a[0]+b[0])/2+(d[0]-a[0])*.1,(a[2]+b[2])/2+(d[2]-a[2])*.1])
+for(const [name,streets,stairs] of [
+  ['Kauniainen',['street-3','street-3-west','street-4','w1545216853'],4],['Koivuhovi',['street'],1]] as const)
+  test(`${name}: one can walk from the street to all stairs and lifts`,()=>{
+    const plan=station(name),up=[...plan.ways!.map(w=>({id:w.id,at:w.foot})),
+      ...(plan.walks??[]).flatMap(w=>w.steps?[{id:w.id,at:w.line[0]}]:[])]
+    const places=streets.flatMap(id=>{
+      const {rim:[a,b,,d]}=plan.rooms!.find(r=>r.id===id)!
+      return reached(name,[(a[0]+b[0])/2+(d[0]-a[0])*.1,(a[2]+b[2])/2+(d[2]-a[2])*.1])
+    })
+    assert.equal(up.length,stairs)
+    for(const {id,at} of up)assert(places.some(p=>Math.hypot(p[0]-at[0],p[2]-at[1])<.6),id)
+    for(const {id,at,door,sameSide} of plan.shafts!){
+      const k=sameSide?1:-1,x=at[0]+k*(door[0]-at[0]),z=at[1]+k*(door[1]-at[1])
+      assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<.6),id)
+    }
   })
-  assert.equal(up.length,4)
-  for(const {id,at} of up)assert(places.some(p=>Math.hypot(p[0]-at[0],p[2]-at[1])<.6),id)
-  for(const {id,at,door,sameSide} of plan.shafts!){
-    const k=sameSide?1:-1,x=at[0]+k*(door[0]-at[0]),z=at[1]+k*(door[1]-at[1])
-    assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<.6),id)
-  }
-})
 
 test('Kilo: a clock on both sides of the arch, clear of the roofs and the vault',()=>{
   assert.equal(built.clocks.length,2)

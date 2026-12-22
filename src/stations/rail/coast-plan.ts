@@ -6,6 +6,7 @@ import type {Sign} from './coast-signs.js'
 import {espoo} from './espoo-plan.js'
 import {kauniainen} from './kauniainen-plan.js'
 import {kilo} from './kilo-plan.js'
+import {koivuhovi} from './koivuhovi-plan.js'
 import {leppavaara} from './leppavaara-plan.js'
 import {makkyla} from './makkyla-plan.js'
 import type {Room} from './passages.js'
@@ -93,11 +94,7 @@ export const coastPlan:readonly CoastStation[]=[
       {id:'n13098171514',at:[-10457.9,-5210.2],upper:35.2,lower:26.2,door:[-10458.7,-5212.6],to:['Silta','Kutojantie']}],
     houses:['w1422422083','w1419898048','w1419898050','w1555922920','w1555922924']},
   kauniainen,
-  {name:'Koivuhovi',sv:'Björkgård',decks:['w132925890'],tracks:['3–4'],
-    ways:[{id:'w1545260379',top:[-13529.5,-4169.5],foot:[-13544.5,-4172.9,19.6],width:3,steps:39,to:['Bredanportti','Bredaporten']}],
-    walks:[{id:'w1545260380',line:[[-13544.5,-4172.9,19.6],[-13546.2,-4171.3,19.6],[-13557.8,-4174.3,19.6]],width:2.8,dug:true},
-      {id:'w1545260378',line:[[-13549.2,-4174.4,19.6],[-13551.5,-4174.6,19.6],[-13552,-4172.8,19.6]],width:2,dug:true}],
-    shafts:[{id:'n14055109841',at:[-13547.8,-4174.1],lower:19.6,door:[-13545.8,-4173.6],to:['Raiteet 3–4','Bredanportti']}]},
+  koivuhovi,
   {name:'Tuomarila',sv:'Domsby',decks:['w34248970'],tracks:['3–4'],
     ways:[{id:'w1545515736',top:[-14723,-4090.9],foot:[-14710,-4087.3,12.4],width:2.6,steps:34,to:['Tuomarilanportti','Tuomarilanportti']}],
     walks:[{id:'w1545515737',line:[[-14710,-4087.3,12.4],[-14707.9,-4087.6,12.4],[-14705.6,-4088.7,12.4],[-14692.2,-4085.5,12.4]],width:2.4,dug:true},

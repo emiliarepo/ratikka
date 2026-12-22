@@ -329,8 +329,9 @@ Positions, step counts and lift doors come from OpenStreetMap, and floors from t
 - The lifts at Vantinportti in Kauklahti. HSL's map shows one for each platform.
 - Escalators at Espoo, for now ordinary stairs. The stairs and lift on the south side of the hall are left out, because that way is closed.
 - The red timber roofs at Pitäjänmäki and the steel mesh round the stairs and lift at Valimo. Both have the ordinary dark roof or glass.
-- Walls, ceilings and lights at Kera, Koivuhovi, Tuomarila and Kauklahti. They have only floors and the cut in the ground.
+- Walls, ceilings and lights at Kera, Tuomarila and Kauklahti. They have only floors and the cut in the ground.
 - The ways past the temporary fences.
+- Ground that was dug away. In the trial city the old height model still covers parts of five platforms: 3.7 m deep at the end of Leppävaara 1/2, 3.3 m at the east end of Koivuhovi, 0.7 m at Pitäjänmäki, 0.6 m at Kera and 0.2 m at Valimo and Mäkkylä.
 
 #### Finish a station with data
 
@@ -367,6 +368,12 @@ A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` ch
 - The landings and ramps from the southern stairs to Kauniaistenraitti.
 - The banks beside the street under the bridges are ground. The real ones are probably walls.
 - Platform 1 and its stairs are left out until trains call there.
+
+[`koivuhovi-plan.ts`](../src/stations/rail/koivuhovi-plan.ts) takes the outline of the roof from OpenStreetMap too. These are estimates:
+
+- The hall by the stairs and the lift: 4.1 m high, up to the underside of the bridge. No photo shows it. OpenStreetMap has the paths through it.
+- The width of the glass along the roof, 0.5 m, from the photo of the platform.
+- The letters A to D: where they hang.
 
 At Leppävaara these are estimates: the ceiling of 2.7 m, the slope and shape of both ramps, and the pillar spacing. The way to Ratsusola runs straight along Sello's front, up to 5 m north of the map line, because Sello's walls in the city stand there.
 
