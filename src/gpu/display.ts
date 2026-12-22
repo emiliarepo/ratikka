@@ -33,7 +33,7 @@ class SignMaterial extends MeshBasicNodeMaterial {
 }
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
-interface Internals {_nodes:{nodeFrame:{update():void}};_textures:{updateTexture:(...args:unknown[])=>unknown}
+interface Internals {_nodes:{nodeFrame:{update():void};needsRefresh(drawn:object):number};_textures:{updateTexture:(...args:unknown[])=>unknown}
   backend:{gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types}}
 interface Types {getTypeFromAttribute(attribute:BufferAttribute):string;getTypeFromLength(length:number):string}
 
@@ -46,6 +46,7 @@ export class Display extends WebGPURenderer {
   /** Called once when the graphics device is gone. It does not come back. */
   lost:(()=>void)|undefined
   private gone=false
+  private epoch=0
 
   constructor(canvas:HTMLCanvasElement,forceWebGL:boolean){
     super({canvas,forceWebGL,antialias:true,alpha:false,reversedDepthBuffer:true,
@@ -93,6 +94,30 @@ export class Display extends WebGPURenderer {
     const {maskNode,maskShadowNode}=material as Partial<Record<'maskNode'|'maskShadowNode',Node|null>>
     return material.alphaTest||maskNode||maskShadowNode?nodes:{...nodes,colorNode:null}
   }
+  /** Look up the textures of everything again when it is next drawn. Three skips
+   * what has not changed, even when a texture that all share was made anew. */
+  rebind(){this.epoch++}
+  /** For `createDisplay`: heed `rebind`, and paint pictures only for an upload. */
+  adjust(){
+    const {_nodes,_textures,backend}=this as unknown as Internals,{needsRefresh}=_nodes,seen=new WeakMap<object,number>(),all=2
+    _nodes.needsRefresh=drawn=>{
+      const need=needsRefresh.call(_nodes,drawn)
+      if(!this.epoch||seen.get(drawn)===this.epoch)return need
+      seen.set(drawn,this.epoch)
+      return all
+    }
+    _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
+    if(!backend.gl)return
+    // The shader of the fallback expects whole numbers from bytes and shorts,
+    // but three binds them as decimals. The driver then draws nothing.
+    const {createNodeBuilder}=backend
+    backend.createNodeBuilder=(...args)=>{
+      const builder=createNodeBuilder.apply(backend,args),{getTypeFromAttribute}=builder
+      builder.getTypeFromAttribute=attribute=>[Int32Array,Uint32Array].some(kind=>attribute.array instanceof kind)?
+        getTypeFromAttribute.call(builder,attribute):builder.getTypeFromLength(attribute.itemSize)
+      return builder
+    }
+  }
   /** Three counts a frame per animation callback and updates per-frame nodes
    * once in it. Films and checks draw several frames in one callback. */
   beginFrame(){
@@ -106,19 +131,7 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:()=>void){
   const display=new Display(canvas,new URLSearchParams(location.search).has('webgl'))
   display.lost=lost
   await display.init()
-  const {_textures,backend}=display as unknown as Internals
-  if(backend.gl){
-    // The shader of the fallback expects whole numbers from bytes and shorts,
-    // but three binds them as decimals. The driver then draws nothing.
-    const {createNodeBuilder}=backend
-    backend.createNodeBuilder=(...args)=>{
-      const builder=createNodeBuilder.apply(backend,args),{getTypeFromAttribute}=builder
-      builder.getTypeFromAttribute=attribute=>[Int32Array,Uint32Array].some(kind=>attribute.array instanceof kind)?
-        getTypeFromAttribute.call(builder,attribute):builder.getTypeFromLength(attribute.itemSize)
-      return builder
-    }
-  }
-  _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
+  display.adjust()
   return display
 }
 
