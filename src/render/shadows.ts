@@ -69,7 +69,8 @@ export function createShadows(renderer:T.WebGLRenderer,sun:T.DirectionalLight){
   still.shadow.camera.copy(live.camera)
   movers.shadow=live
   const joined=new Map<T.Object3D,NonNullable<ReturnType<typeof joinCasters>>>()
-  const casters=new T.Scene(),map=renderer.shadowMap,render=map.render
+  const casters=new T.Scene()
+  let map=renderer.shadowMap,render=map.render
   let due=true
   const shown=(o:T.Object3D|null):boolean=>!o||o.visible&&shown(o.parent)
   function prepare(){
@@ -83,11 +84,16 @@ export function createShadows(renderer:T.WebGLRenderer,sun:T.DirectionalLight){
     due=true
   }
   // Shadow maps stay as they are when the city is drawn with reversed depth.
-  map.render=function(lights,scene,camera){
+  const unreversed:typeof render=(lights,scene,camera)=>{
     const {depth}=renderer.state.buffers,back=depth.getReversed()
     if(back)depth.setReversed(false)
     try{draw(lights,scene,camera)}
     finally{if(back)depth.setReversed(true)}
+  }
+  function attach(){
+    map=renderer.shadowMap
+    render=map.render
+    map.render=unreversed
   }
   const draw:typeof render=(lights,scene,camera)=>{
     if(!lights.includes(sun)||!map.enabled||!map.autoUpdate&&!map.needsUpdate)return render.call(map,lights,scene,camera)
@@ -124,6 +130,9 @@ export function createShadows(renderer:T.WebGLRenderer,sun:T.DirectionalLight){
       map.autoUpdate=autoUpdate
     }
   }
+  attach()
+  // Three makes a new shadow renderer for a restored context.
+  renderer.domElement.addEventListener('webglcontextrestored',attach)
   return {
     moving,
     /** Draw the casters of one vehicle together. Returns how to let go of it. */
