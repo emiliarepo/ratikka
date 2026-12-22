@@ -16,6 +16,7 @@ import {HUD} from './ui/hud.js'
 import {Score,type ScoreSettings} from './audio/score.js'
 import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
+import {Today} from './core/helsinki.js'
 import {wholeMapNativeStreetRelease} from './metro/access/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
@@ -26,17 +27,21 @@ import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 type Page=Parameters<Pages['show']>[0]
 type Start=Parameters<Stage['prepare']>[0]
 type Settings=StageSettings & ControlSettings & ScoreSettings & {
-  effects:number; contrast:boolean; fps:boolean; appearance:Appearance; inspectors:boolean
+  effects:number; contrast:boolean; fps:boolean; appearance:Appearance
+  /** Season and weather follow Helsinki until the player picks their own. */
+  live:boolean
+  inspectors:boolean
 }
 function pageAction(a:string):a is Page {
   return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
-const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','inspectors'] as const
+const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
   if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
   if(typeof value==='boolean')for(const key of flags)if(name===key){out[key]=value;return true}
   if(finite(value))for(const key of sizes)if(name===key){out[key]=value;return true}
+  if(name==='time'&&(value===null||finite(value)&&value>=0&&value<7*86400)){out.time=value;return true}
   if(name==='quality'&&(value===0||value===1||value===2)){out.quality=value;return true}
   if(name==='season'&&(value==='spring'||value==='summer'||value==='autumn'||value==='winter')){out.season=value;return true}
   if(name==='weather'&&(value==='clear'||value==='clouds'||value==='overcast'||value==='mist'||value==='rain'||value==='snow')){out.weather=value;return true}
@@ -48,12 +53,15 @@ declare global {
 }
 const message=(error:unknown)=>error instanceof Error?error.message:String(error)
 
+const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+// Checks need the same sky on every run.
+const qa=(local||desktop)&&new URLSearchParams(location.search).has('qa')
 const coarse=matchMedia('(pointer:coarse)').matches
 const defaults:Settings={
   calls:true,voices:true,captions:true,speech:.88,
   quality:coarse?0:1,ultra:false,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  touch:coarse,fps:false,season:'summer',weather:'clouds',appearance:'system',inspectors:true
+  touch:coarse,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true
 }
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
@@ -62,7 +70,15 @@ const strain=createStrain((()=>{try{return sessionStorage}catch{return undefined
 const graphics=relievable(settings,{quality:0,resolution:.75,shadows:false,reflections:false,optics:false})
 if(coarse&&strain.crashes)graphics.ease()
 const savedPreferences=getItem('preferences')
-if(record(savedPreferences))for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
+if(record(savedPreferences)){
+  for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
+  // Older editions saved every setting together. Anything but their defaults
+  // was picked by the player, so it stays.
+  if(!('live' in savedPreferences)&&(settings.season!==defaults.season||settings.weather!==defaults.weather))settings.live=false
+}
+const today=new Today()
+const followToday=()=>{if(settings.live)Object.assign(settings,{season:today.season,weather:today.weather})}
+followToday()
 const theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
 // The slot in use, then the ones older editions wrote.
 const journeySlots=['session-east-both','session-east-trunk','session']
@@ -103,6 +119,7 @@ export class Player{
   private subway?:MetroClient
   private connecting?:Promise<void>
   private metroFailed:boolean
+  readonly today=today
   get metro(){return this.subway?.world}
   streetPrompt(){return this.subway?.streetPrompt()??null}
   get hasMetro(){return !!this.stage.metro}
@@ -297,6 +314,12 @@ export class Player{
     // Ultra draws High's city and spends more on light, shadows and reflections.
     if(name==='quality'){settings.ultra=value===3;if(settings.ultra)value=2}
     if(!preference(settings,name,value))return
+    if(name==='season'||name==='weather')settings.live=false
+    if(name==='live'&&settings.live){
+      settings.time=null
+      followToday()
+      void this.askWeather()
+    }
     graphics.choose(name)
     putItem('preferences',settings)
     if(name==='appearance')theme.set(settings.appearance)
@@ -306,6 +329,15 @@ export class Player{
     }
     if(name==='reduced')document.documentElement.classList.toggle('reduce',settings.reduced)
     if(['quality','resolution','shadows','fov'].includes(name))this.stage.resize()
+    this.stale=true
+    this.title.update()
+  }
+  /** A new sky appears on the title or while a trip loads, never in the middle of one. */
+  async askWeather(){
+    if(!settings.live)return
+    await today.refresh()
+    if(this.playing)return
+    followToday()
     this.stale=true
     this.title.update()
   }
@@ -323,6 +355,7 @@ export class Player{
     this.hud.refresh()
     this.last=0
     this.stale=true
+    void this.askWeather()
   }
   play(keepWalking=false){
     if(!keepWalking)this.input.clear()
@@ -380,6 +413,7 @@ export class Player{
   }
   async start(options:Start){
     if(this.loading)return
+    void this.askWeather()
     const former=this.game.mode
     const home=options.mode==='menu'
     this.save()
@@ -620,12 +654,15 @@ async function boot(){
   }
   canvas.addEventListener('webglcontextlost',lost)
   document.documentElement.classList.toggle('reduce',settings.reduced)
+  let travelling=()=>false
   loading('Preparing Helsinki',true)
+  if(settings.live)void today.refresh().then(()=>{if(!travelling())followToday()})
   const stage=await makeStage(canvas,graphics.view,progress,wholeMapNativeStreetRelease)
   if(halted)return
   canvas.removeEventListener('webglcontextlost',lost)
   const player=new Player(stage)
-  if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))
+  travelling=()=>player.playing
+  if(local&&qa)
     window.ratikka=player
   player.frame(performance.now())
   await nextPaint()
