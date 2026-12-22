@@ -19,8 +19,6 @@ on:
         description: 'Street views: x,y,z,targetX,targetY,targetZ frames, separated by spaces'
         type: string
         default: ''
-  # TEMPORARY: proves the workflow before it reaches main.
-  pull_request:
 
 concurrency:
   group: city-checks-${{ github.ref }}
@@ -32,10 +30,10 @@ permissions:
 jobs:
   regional:
     name: Regional ${{ matrix.check }}
-    if: "!inputs.suite || inputs.suite == 'all' || inputs.suite == 'regional'"
+    if: "inputs.suite == 'all' || inputs.suite == 'regional'"
     # Ubuntu draws with SwiftShader, too slowly for the 100 cold starts in ring.
     runs-on: ${{ matrix.check == 'ring' && 'macos-26' || 'ubuntu-latest' }}
-    timeout-minutes: 90
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -56,9 +54,9 @@ jobs:
 
   client:
     name: Client tests ${{ matrix.shard }}/4
-    if: "!inputs.suite || inputs.suite == 'all' || inputs.suite == 'client'"
+    if: "inputs.suite == 'all' || inputs.suite == 'client'"
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -97,10 +95,10 @@ jobs:
 
   ui:
     name: Menus and HUD
-    if: "!inputs.suite || inputs.suite == 'all' || inputs.suite == 'ui'"
+    if: "inputs.suite == 'all' || inputs.suite == 'ui'"
     # menu.py and hud.py ask Chromium for Metal and also run WebKit.
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -124,7 +122,7 @@ jobs:
 
   views:
     name: Street views
-    if: inputs.stations != '' || inputs.views != '' || inputs.suite == 'views' || github.event_name == 'pull_request'
+    if: inputs.stations != '' || inputs.views != '' || inputs.suite == 'views'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -138,9 +136,10 @@ jobs:
       - name: Render the requested views
         env:
           STAGE: ${{ steps.city.outputs.stage }}
-          STATIONS: ${{ inputs.stations || 'Finnoo' }}
+          STATIONS: ${{ inputs.stations }}
           VIEWS: ${{ inputs.views }}
         run: |
+          [ -n "$STATIONS$VIEWS" ] || { echo "::error::Give stations or views"; exit 1; }
           read -ra stations <<< "$STATIONS"
           read -ra views <<< "$VIEWS"
           args=()
