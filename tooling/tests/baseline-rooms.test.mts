@@ -27,6 +27,7 @@ import {soukkaTerrainRoom} from '../web/metro/soukka/access.js'
 import {espoonlahtiTerrainRoom} from '../web/metro/espoonlahti/access.js'
 import {kivenlahtiStreet} from '../web/metro/kivenlahti/access.js'
 import {createRata} from '../web/rata/index.js'
+import {wholeBore} from './fixtures/metro-bore.mjs'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {buffer,compare,digest,read,readTile,release,shape,skip,TilesOnDemand} from './fixtures/baseline.mjs'
 
@@ -85,7 +86,7 @@ async function rooms(quality:'light'|'high'){
   const halls=createStations(stations.filter(s=>!eastStation(s.id)&&!scenery.walks.has(s.id)),
     quality,!!metro.helmakuja,stations,openings,true,undefined,true)
   for(const hall of halls.group.children)add('platform '+hall.name,hall as Group)
-  add('tunnels',createBores(metro.directions,stations,quality,metro.tapiolaPocket,'all').group)
+  add('tunnels',wholeBore(createBores(metro.directions,stations,quality,metro.tapiolaPocket)))
   return results
 }
 
