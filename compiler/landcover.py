@@ -1,7 +1,5 @@
 """Recover planted OSM multipolygons and HSY land cover for unclassified ground."""
-from concurrent.futures import ProcessPoolExecutor
 import hashlib
-from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +10,7 @@ from shapely.geometry import shape
 
 from .geo import BOUND, CACHE, GEODATA, Feature, Layer, area_only, read, xz, minus
 from .layout import FLOWERS, GRASS, GRAVEL, PAVE, ROAD, ROCK, SHRUB, SOIL, WOOD, main_surface
+from .spread import spread
 
 # HSY land-cover layers carry negative priorities strictly below surveyed surfaces
 # (>= 1) and OSM multipolygon relations (-1..0), so surveyed streets, courtyards,
@@ -68,7 +67,37 @@ def hsy_cover(layer, props=None):
     return None
 
 
-def hsy_features(root=None, pattern='*'):
+def _hsy_file(path, sha256):
+    if sha256:
+        with path.open('rb') as stream:
+            if hashlib.file_digest(stream, 'sha256').hexdigest() != sha256:
+                raise ValueError(f'HSY land-cover source changed: {path}')
+    payload = read(path)
+    default_layer = payload.get('metadata', {}).get('layer', path.stem)
+    for idx, item in enumerate(payload.get('features', ())):
+        props = item.get('properties') or {}
+        classified = hsy_cover(default_layer, props)
+        if classified is None or not item.get('geometry'):
+            continue
+        material, priority = classified
+        raw_geom = sh.force_2d(shape(item['geometry']))
+        if not raw_geom.is_valid:
+            raw_geom = sh.make_valid(raw_geom)
+        geom = sh.transform(raw_geom, xz)
+        if not geom.intersects(BOUND):
+            continue
+        clipped = area_only(geom).intersection(BOUND)
+        if clipped.area < 1:
+            continue
+        fid = item.get('id') or f'{path.stem}/{idx}'
+        canopy_m = hsy_canopy_height(default_layer, props)
+        feature_props = dict(material=material, priority=priority, source='hsy')
+        if canopy_m > 0:
+            feature_props['canopy_m'] = canopy_m
+        yield Feature(f'hsy:{fid}', clipped, feature_props)
+
+
+def hsy_features(root=None, pattern='*', workers=1):
     """Yield clipped local-coordinate HSY land-cover features from normalized GeoJSON."""
     if root is not None:
         folder = Path(root)
@@ -84,34 +113,11 @@ def hsy_features(root=None, pattern='*'):
         manifest = read(manifest_path)
         for entry in manifest.get('files', ()):
             hashes[entry['path']] = entry['sha256']
-    for path in sorted(folder.glob(f'{pattern}.geojson')):
-        if path.name in hashes:
-            with path.open('rb') as stream:
-                if hashlib.file_digest(stream, 'sha256').hexdigest() != hashes[path.name]:
-                    raise ValueError(f'HSY land-cover source changed: {path}')
-        payload = read(path)
-        default_layer = payload.get('metadata', {}).get('layer', path.stem)
-        for idx, item in enumerate(payload.get('features', ())):
-            props = item.get('properties') or {}
-            classified = hsy_cover(default_layer, props)
-            if classified is None or not item.get('geometry'):
-                continue
-            material, priority = classified
-            raw_geom = sh.force_2d(shape(item['geometry']))
-            if not raw_geom.is_valid:
-                raw_geom = sh.make_valid(raw_geom)
-            geom = sh.transform(raw_geom, xz)
-            if not geom.intersects(BOUND):
-                continue
-            clipped = area_only(geom).intersection(BOUND)
-            if clipped.area < 1:
-                continue
-            fid = item.get('id') or f'{path.stem}/{idx}'
-            canopy_m = hsy_canopy_height(default_layer, props)
-            feature_props = dict(material=material, priority=priority, source='hsy')
-            if canopy_m > 0:
-                feature_props['canopy_m'] = canopy_m
-            yield Feature(f'hsy:{fid}', clipped, feature_props)
+
+    def load(path):
+        return list(_hsy_file(path, hashes.get(path.name)))
+    for found in spread(load, sorted(folder.glob(f'{pattern}.geojson')), workers):
+        yield from found
 
 
 def cover(tags):
@@ -239,27 +245,14 @@ def _fit_hsy(city, f, layers, surveyed):
     return kept
 
 
-def _fit_shared(n):
-    city, features, layers, surveyed = _shared
-    return _fit_hsy(city, features[n], layers, surveyed)
-
-
 def recover_hsy(city, root=None, workers=1):
-    """Workers fork, so they share the layers. The result order does not depend on them."""
-    global _shared
-    features = sorted(hsy_features(root), key=lambda f: f.id)
+    features = sorted(hsy_features(root, workers=workers), key=lambda f: f.id)
     if not features:
         return
     layers = _cut_layers(city)
     surveyed = Layer(f for f in city.surfaces if f.get('priority', 0) > 0)
-    if workers == 1:
-        fitted = (_fit_hsy(city, f, layers, surveyed) for f in features)
-        yield from (f for f in fitted if f is not None)
-        return
-    _shared = city, features, layers, surveyed
-    with ProcessPoolExecutor(workers, mp_context=get_context('fork')) as pool:
-        yield from (f for f in pool.map(_fit_shared, range(len(features)), chunksize=200) if f is not None)
-    _shared = None
+    fitted = spread(lambda f: _fit_hsy(city, f, layers, surveyed), features, workers, chunk=200)
+    yield from (f for f in fitted if f is not None)
 
 
 def exposed_rock(city, root=None, woods=()):
