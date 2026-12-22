@@ -1,9 +1,12 @@
 /** The ways in and out of the coast line stations, from OpenStreetMap, the height survey and HSL's station maps.
  * docs/coast-line.md tells what each part rests on, and what is still missing. */
 
+import type {Wood} from './canopy.js'
 import type {Sign} from './coast-signs.js'
+import {kilo} from './kilo-plan.js'
 import {leppavaara} from './leppavaara-plan.js'
 import type {Room} from './passages.js'
+import type {Side} from './platform-edge.js'
 
 /** East and south, and a height in N2000. Without a height the point is level with the platform beside it. */
 export type Spot=readonly [x:number,z:number,y?:number]
@@ -14,6 +17,8 @@ export interface Way {id:string,top:Spot,foot:readonly [x:number,z:number,y:numb
   steps:number
   /** The solid house that the map has over it. */
   house?:string
+  /** One of `vaults` covers it. */
+  vault?:true
   to:readonly [name:string,sv:string]}
 
 /** A walk outside the platforms. One with steps can wind around corners. */
@@ -37,7 +42,7 @@ export interface CoastStation {
   /** Roofs that the map has as houses. */
   roofs?:readonly {id:string,width:number,from:Spot,to:Spot
     /** Glass on one row of posts. */
-    glass?:true}[]
+    glass?:true,wood?:Wood}[]
   /** These roofs replace the ones that the city has at the platforms. */
   ownRoofs?:true
   /** Passages with floors, walls, ceilings and lamps. */
@@ -51,6 +56,12 @@ export interface CoastStation {
   frames?:readonly (readonly [from:Spot,to:Spot])[]
   /** Glass over a ramp, level along its length. */
   covers?:readonly {from:Spot,to:Spot,width:number,top:number}[]
+  /** Round glass roofs over stairs and lifts, open where they begin. The clock stands in an arch at `arch`. */
+  vaults?:readonly {from:Spot,to:Spot,width:number,arch?:readonly [x:number,z:number]}[]
+  /** New paving with bands along the track, beside the decks. */
+  edges?:readonly Side[]
+  /** Black fences between the tracks. */
+  fences?:readonly (readonly [from:Spot,to:Spot])[]
   /** Other solid houses that stand where these parts are. */
   houses?:readonly string[]
 }
@@ -81,12 +92,7 @@ export const coastPlan:readonly CoastStation[]=[
     walks:[{id:'w461391616',line:[[-5819.2,-5630.2],[-5805.9,-5640.9]],width:1.8}],
     shafts:[{id:'n3264278025',at:[-5820.3,-5629.3],lower:9.9,door:[-5805.9,-5640.9],to:['Raiteet 3–4','Turuntie']}]},
   leppavaara,
-  {name:'Kilo',sv:'Kilo',decks:['w479462514','w5380921'],tracks:['3','4'],
-    ways:[{id:'w1417983366',top:[-9191.6,-5353.3],foot:[-9210.3,-5349.1,15.6],width:2.6,steps:33,to:['Kilontori','Kilotorget']}],
-    walks:[{id:'w1545484286',line:[[-9208.5,-5347.5],[-9191.2,-5351.4]],width:1.8},
-      {id:'w1545484285',line:[[-9210.3,-5349.1,15.6],[-9215,-5348.1,15.6]],width:2.6,dug:true},
-      {id:'w1426336058',line:[[-9211,-5346.9,15.6],[-9214.6,-5346.2,15.6]],width:2,dug:true}],
-    shafts:[{id:'n13111739204',at:[-9209.8,-5347.2],lower:15.6,door:[-9191.2,-5351.4],to:['Raide 3','Kilontori']}]},
+  kilo,
   {name:'Kera',sv:'Kera',decks:['w36842337'],tracks:['3–4'],
     walks:[{id:'w1296442817',line:[[-10480.1,-5282.8,35.2],[-10467.5,-5241.7,35.2],[-10459,-5213.5,35.2]],width:3},
       {id:'w1296442818',line:[[-10493.6,-5233.5],[-10467.5,-5241.7,35.2]],width:2.2,steps:54},

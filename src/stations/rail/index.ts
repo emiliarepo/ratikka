@@ -29,6 +29,7 @@ import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAtt
 import {shelter,underCanopy,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../../render/mesh.js'
 import {StationBatch} from './station-batch.js'
+import {woodRoofs,type WoodRoof} from './wood-roof.js'
 import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type Track} from './turnouts.js'
 import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
 import {roomLight} from './hall-light.js'
@@ -46,7 +47,7 @@ type Portal={z:number,y:number,posts:number[],tracks:number[]}
 type Axis=[x:number,z:number][]
 type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
-type Island={points:Point[],ids:string[],canopy?:Canopy,roofs?:Canopy[],wells?:Well[],shafts?:Hole[],coast?:true,seams?:number[],faces?:number[][]}
+type Island={points:Point[],ids:string[],canopy?:Canopy,roofs?:Canopy[],wells?:Well[],shafts?:Hole[],coast?:true,paved?:true,seams?:number[],faces?:number[][]}
 type Bore={points:Point[],width:number}
 type RataData={tunnels?:Bore[],equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
 type Segment={a:LinePose,b:LinePose,n:number,track:Track,s:number,depot?:boolean,electrified?:boolean,next:number}
@@ -335,20 +336,20 @@ function crossing(axis:Point[],m:Batch){
   }
 }
 
-function platform({points,ids,seams,wells,shafts,faces:packed}:Island,m:Batch,deck=m){
+function platform({points,ids,seams,wells,shafts,paved,faces:packed}:Island,m:Batch,deck=m){
   const rim=points.slice(0,-1)
   const east=rim.map(p=>p[0]),south=rim.map(p=>p[2])
   const x0=Math.min(...east),x1=Math.max(...east),z0=Math.min(...south),z1=Math.max(...south)
   const faces=packed??ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
   const north=northPlatform(ids,points)
-  const stairs:Hole[]=[...wells?.map(wellHole)??[],...shafts??[]]
+  const slab=paved?0xc6c0b4:0xb4afa4,stairs:Hole[]=[...wells?.map(wellHole)??[],...shafts??[]]
   const ramp=pasilaOpening(ids),openings=ramp??north??islandOpenings(ids)??northOpenings(ids)??haagaOpenings(ids)??
-    (stairs.length&&{pose:stairs[0].pose,holes:stairs,colour:0xb4afa4})
+    (stairs.length&&{pose:stairs[0].pose,holes:stairs,colour:slab})
   if(openings){
     for(const [a,b,c] of faces)islandPaving(m,[rim[a],rim[c],rim[b]],openings)
   }else{
     const k=deck.p.length/3
-    for(const a of rim)deck.vertex(a,deck===m?0xb4afa4:0xffffff)
+    for(const a of rim)deck.vertex(a,deck===m?slab:0xffffff)
     for(const [a,b,c] of faces)deck.i.push(k+a,k+c,k+b)
   }
   for(let i=1;i<points.length;i++){
@@ -356,7 +357,7 @@ function platform({points,ids,seams,wells,shafts,faces:packed}:Island,m:Batch,de
     const a=points[i-1],b=points[i]
     if(ramp&&(insidePasilaRamp(a)||insidePasilaRamp(b)))continue
     m.quad(a,b,lift(b,-1.15),lift(a,-1.15),0x75736e)
-    m.beam(a,b,.19,.04,0xe2c069)
+    if(!paved)m.beam(a,b,.19,.04,0xe2c069)
   }
   // Sample the rendered triangles including the graded north ends.
   const top=heightOn(rim,faces)
@@ -394,8 +395,10 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level,!mainCanopy(i.canopy),i.wells)]:[])
   const panes=new Batch()
-  for(const i of data.islands)for(const roof of i.roofs??[])barriers.push(
-    roof.glass?glassRoof(roof,station,panes,i.wells):shelter(roof,root,station,level,true,i.wells))
+  const wooden:WoodRoof[]=[]
+  for(const i of data.islands)for(const roof of i.roofs??[])if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells})
+  else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells):shelter(roof,root,station,level,true,i.wells))
+  barriers.push(...woodRoofs(wooden,station,panes,root))
   yield
   const wells=data.islands.flatMap(i=>i.wells?.map(well=>
     stairwell(well,station,panes,underCanopy(well,[...i.canopy?[i.canopy]:[],...i.roofs??[]])))??[])
@@ -481,7 +484,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     lamps.push(...batch.lamps)
     seats.push(...batch.seats)
   }
-  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats):null
+  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks):null
   if(fittings){
     const {batch,details,blocked}=fittings
     barriers.push(blocked)

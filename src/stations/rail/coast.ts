@@ -7,14 +7,16 @@ import {glassStairs,rampRoof,shopFront,trackFrame} from './coast-parts.js'
 import {coastSigns,type Sign} from './coast-signs.js'
 import {cutAround,type Cut} from './ground-cuts.js'
 import {passages} from './passages.js'
+import {edgeBands,trackFence} from './platform-edge.js'
 import {platformBoard} from './platform-boards.js'
 import {heightOn} from './platform-ground.js'
 import {wellPose,type Well} from './stairwell.js'
+import {stairVault,type Clock} from './stair-vault.js'
 import type {StationBatch} from './station-batch.js'
 import type {StationLift} from './station-lifts.js'
 
 export interface Hole {pose:LinePose,r:number,s:number,w:number,l:number}
-interface Deck {ids:string[],points:Point[],faces?:number[][],wells?:Well[],canopy?:Canopy,roofs?:Canopy[],shafts?:Hole[],coast?:true}
+interface Deck {ids:string[],points:Point[],faces?:number[][],wells?:Well[],canopy?:Canopy,roofs?:Canopy[],shafts?:Hole[],coast?:true,paved?:true}
 
 /** People need this much between the stairs and the paving above them, and the paving is .4 m thick. */
 const HEADROOM=2.8
@@ -78,25 +80,26 @@ export function coastIslands<T extends Deck>(islands:readonly T[]):T[]{
   }
   for(const {station,decks} of present(islands)){
     const beside=(x:number,z:number)=>edge(decks,x,z)?.deck??decks[0]
-    for(const {id,top,foot:[x,z,y],width,steps,house} of station.ways??[]){
+    for(const {id,top,foot:[x,z,y],width,steps,house,vault} of station.ways??[]){
       const deck=beside(top[0],top[1]),high=level(decks,top)
       if(deck.wells?.some(w=>w.id===id))continue
       const length=Math.hypot(x-top[0],z-top[1])
       parts(deck).wells.push({id,house:house??id,points:[[top[0],high,top[1]],[x,y,z]],width,steps,
-        open:Math.min(length,length*HEADROOM/(high-y))})
+        ...vault&&{vault},open:vault?length:Math.min(length,length*HEADROOM/(high-y))})
     }
     for(const shaft of station.shafts??[])if(shaft.upper===undefined)
       parts(beside(...shaft.at)).shafts.push({pose:shaftPose(shaft),r:0,s:0,w:2.2,l:2.6})
-    for(const {id,width,from,to,glass} of station.roofs??[])
-      parts(beside(from[0],from[1])).roofs.push({id,name:station.name,width,...glass&&{glass},
+    for(const {id,width,from,to,glass,wood} of station.roofs??[])
+      parts(beside(from[0],from[1])).roofs.push({id,name:station.name,width,...glass&&{glass},...wood&&{wood},
         axis:[[from[0],level(decks,from),from[1]],[to[0],level(decks,to),to[1]]]})
   }
   const served=new Set<Deck>(present(islands).flatMap(s=>s.decks))
   const bare=new Set<Deck>(present(islands).flatMap(s=>s.station.ownRoofs?s.decks:[]))
-  return islands.map(island=>{
-    const row=more.get(island)
-    if(!row)return served.has(island)?{...island,coast:true}:island
-    const own=bare.has(island)
+  const paved=new Set<Deck>(present(islands).flatMap(s=>s.station.edges?s.decks:[]))
+  return islands.map(plain=>{
+    const row=more.get(plain),island=paved.has(plain)?{...plain,paved:true as const}:plain
+    if(!row)return served.has(plain)?{...island,coast:true}:island
+    const own=bare.has(plain)
     return {...island,coast:true,...own&&{canopy:undefined},shafts:row.shafts,...row.wells.length&&{wells:[...island.wells??[],...row.wells]},
       ...(own||row.roofs.length)&&{roofs:[...own?[]:island.roofs??[],...row.roofs]}}
   })
@@ -138,7 +141,7 @@ function platformSigns({axis:[a,b],width,name}:Canopy,sv:string,track:string){
 
 /** The walks and lifts of the coast line stations among these platforms. */
 export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
-  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],posts:Point[]=[]
+  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],posts:Point[]=[],clocks:Clock[]=[]
   for(const {station,decks} of present(islands.filter(i=>i.coast))){
     for(const {id,line,width,steps=0,dug,glass:covered} of station.walks??[]){
       const points=climb(decks,line)
@@ -189,10 +192,13 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       rampRoof(pose,length,width,s=>lerp3(a,b,s/length)[1],top,m,glass)
     }
     for(const {line:[a,b],towards,height} of station.fronts??[])shopFront([spot(a),spot(b)],towards,height,m)
+    for(const {from,to,width,arch} of station.vaults??[])clocks.push(...stairVault({axis:[spot(from),spot(to)],width,arch},m,glass))
+    for(const [i,side] of (station.edges??[]).entries())edgeBands(decks[i].points,side,(x,z)=>paving(decks[i],x,z),m)
+    for(const [from,to] of station.fences??[])trackFence([spot(from),spot(to)],m,glass)
     coastSigns([...(station.signs??[]).map(({at:[x,z,y],...sign}):Sign=>({...sign,at:[x,y,z]})),
-      ...decks.flatMap((deck,i)=>(deck.roofs??[]).flatMap(roof=>roof.glass?platformSigns(roof,station.sv,station.tracks[i]):[]))],m,root)
+      ...decks.flatMap((deck,i)=>(deck.roofs??[]).flatMap(roof=>roof.glass||roof.wood?platformSigns(roof,station.sv,station.tracks[i]):[]))],m,root)
   }
-  return {links,lifts,cuts,
+  return {links,lifts,cuts,clocks,
     surface(x:number,z:number,y:number){
       for(const room of rooms){
         const hit=room.surface(x,z,y)

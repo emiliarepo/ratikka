@@ -7,8 +7,11 @@ import {Batch,xyz,type Point} from '../web/render/mesh.js'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {coast,coastHouses,coastIslands} from '../web/stations/rail/coast.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
+import type {Canopy} from '../web/stations/rail/canopy.js'
+import {edgeBands} from '../web/stations/rail/platform-edge.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 import {stairwell,wellData,wellHole,wellPose} from '../web/stations/rail/stairwell.js'
+import {woodRoofs} from '../web/stations/rail/wood-roof.js'
 
 // Both ends and the width of every platform in use, from a trial bake of the coast line.
 const decks:[id:string,x:number,y:number,z:number,u:number,v:number,w:number,width:number][]=[
@@ -145,6 +148,45 @@ test('Leppävaara: one can walk from the north mouth to every stair, lift, shop 
   for(const {id,door,lower} of plan.shafts!)if(lower!==undefined)reach(id,door[0],door[1],.6)
   for(const {line:[a,b]} of plan.fronts!)reach('Sello',(a[0]+b[0])/2,(a[1]+b[1])/2,1)
   for(const {room,at} of mouths(plan.name))reach(room.id,at[0],at[2],.5)
+})
+
+test('Kilo: one can walk from Lansanpurontie to the stairs, the lift and Kilontori',()=>{
+  const plan=station('Kilo'),[{foot}]=plan.ways!,[shaft]=plan.shafts!,places=reached(plan.name,[-9211.7,-5336])
+  const reach=(name:string,x:number,z:number,within:number)=>
+    assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<within),name)
+  reach('stairs',foot[0],foot[1],.6)
+  // The lower door is on the far side of the lift.
+  reach('lift',2*shaft.at[0]-shaft.door[0],2*shaft.at[1]-shaft.door[1],.6)
+  for(const {room,at} of mouths(plan.name))reach(room.id,at[0],at[2],.5)
+})
+
+test('Kilo: a clock on both sides of the arch, clear of the roofs and the vault',()=>{
+  assert.equal(built.clocks.length,2)
+  const [a,b]=built.clocks
+  assert(a.out[0]*b.out[0]+a.out[1]*b.out[1]<-.99)
+  for(const {centre,size} of built.clocks)assert(centre[1]-size/2>20.67+3.9)
+})
+
+test('roofs with a wooden ceiling leave room for people, and the paving bands stay on the platform',()=>{
+  const roofs=islands.flatMap(i=>('roofs' in i&&Array.isArray(i.roofs)?i.roofs as Canopy[]:[]).flatMap(roof=>roof.wood?[{roof:{...roof,wood:roof.wood}}]:[]))
+  assert.equal(roofs.length,coastPlan.flatMap(s=>s.roofs??[]).filter(r=>r.wood).length)
+  const blocks=woodRoofs(roofs,new StationBatch(),new Batch(),new Group())
+  for(const [i,{roof:{axis:[a,b],width}}] of roofs.entries()){
+    const {pose,length}=wellPose({points:[a,b]})
+    // The middle of the covered part is free, and nobody walks through the posts.
+    let posts=0
+    for(let s=.5;s<length;s+=.25)for(let r=-width/2;r<=width/2;r+=.2){
+      const [x,,z]=xyz(pose,r,0,s)
+      if(blocks[i](x,z)){posts++;assert(Math.abs(r)>width/2-1.4,`${r}`)}
+    }
+    assert(posts>20)
+  }
+  for(const deck of mapped.filter(d=>['w479462514','w5380921'].includes(d.ids[0]))){
+    const m=new Batch(),north=deck.ids[0]==='w5380921'
+    edgeBands(deck.points,north?'north':'south',()=>undefined,m)
+    const middle=(deck.points[0][2]+deck.points[2][2])/2,mean=m.p.filter((_,i)=>i%3===2).reduce((s,z)=>s+z,0)/(m.p.length/3)
+    assert(m.p.length>0&&(mean<middle)===north,deck.ids[0])
+  }
 })
 
 test('rooms are high enough for people, and their ramps are gentle',()=>{

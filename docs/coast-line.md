@@ -318,6 +318,7 @@ Positions, step counts and lift doors come from OpenStreetMap, and floors from t
 - The footbridge at Pitäjänmäki (29.6 m) and the one at Kera (35.2 m), from their step counts. The city has no footbridge at Pitäjänmäki, so the plan draws it.
 - The hall floor at Espoo: 16.4 m, from the clearance over the rails.
 - Kilo, Kauniainen, Koivuhovi, Tuomarila and Espoo: the number of steps, from the climb.
+- Kilo: the floor of the passage (15.6 m) follows the survey, the ceiling (18.3 m) the clearance under the bridges.
 
 **Still missing from the plan**, because no source gives a position:
 

@@ -81,7 +81,7 @@ function tilePicture({size:[w,h],joint,rows=['#999'],columns,grain=10}:Tiles){
 }
 
 /** Faces with a picture that is measured in metres. */
-class Clad {
+export class Clad {
   private p:number[]=[]
   private uv:number[]=[]
   private i:number[]=[]
@@ -103,6 +103,7 @@ class Clad {
     mesh.name=name
     mesh.userData.dispose=()=>g.dispose()
     root.add(mesh)
+    return mesh
   }
 }
 
