@@ -1,8 +1,87 @@
-# Line 12 bridges • modelling notes
+# Bridges
+
+Read this before changing a deck, pier, approach, railing or landing. The first part covers how bridges are built and checked. The [design references](#design-references) that follow give the dimensions and sources for the line 12 bridges.
+
+## How they are built
+
+| What | Where |
+| --- | --- |
+| The six line 12 spans, drawn | [`src/bridges/`](../src/bridges/index.ts) |
+| Other road, foot and cycle bridges over water | [`compiler/crossings.py`](../compiler/crossings.py), [`src/decks/`](../src/decks/index.ts) |
+| Line 12 deck profiles and approaches | [`compiler/decks.py`](../compiler/decks.py) |
+| Overlapping and stacked secondary bridges | [`compiler/secondary.py`](../compiler/secondary.py) |
+| Ferry and small piers | [`compiler/piers.py`](../compiler/piers.py) |
+
+- Drawing and walking must use the same fitted records from `fitBridges`. The packed records hold only the outbound height, and a flat deck under it left up to 53 mm of error on the other track. Each track bed now follows its own rail 35 mm below the head.
+- A mapped bridge outline wins. Without one, the width is estimated from the road class, tags and lanes, and flagged as an estimate.
+- Ground under a bridge stays separate from the deck. Never raise a bank or fill water to close a gap. Extend a supported deck to the mapped street nodes.
+- Join each path at its own end. One tie for the whole bridge missed the side approaches at Hakaniemensilta by more than 5 m.
+- Paths that only cross on the map can belong to different levels. The two Puistokansi bridges (w1095467437 and w1095467436) were once assigned to the metro bridge below them.
+- Deck paving is drawn in city metres. Distances measured from the centreline stretched the paving on curves by up to a quarter.
+- Slabs cast shadows from their back faces. When the top cast one it crawled as the camera moved.
+- The sea is split into 200 m squares. With two triangles across 20 km, depth errors made the low rock w1490624102 under the pylon vanish for single frames.
+
+## Checks
+
+```sh
+node --test tests/crossings.test.mjs tests/bridge-walks.test.mjs
+.venv/bin/python -m pytest -q tests/test_approaches.py tests/test_secondary.py
+node qa/decks.mjs web --strict
+node qa/bridge-walks.mjs web --width
+.venv/bin/python -m qa.bridge_alignment
+.venv/bin/python qa/deck_motion.py .local/captures/deck --shared
+.venv/bin/python qa/pylon.py --matrix
+```
+
+`bridge-walks` crosses the end of every walk and cycle strip and returns. `bridge_alignment` compares the deck with the surveyed street strips and flags a centre offset over 0.25 m, a width change over 0.35 m or a turn over 5°. `sources/coastcheck/audit.py web` tests the shore against aerial images.
+
+## Piers
+
+Korkeasaari has a floating pier (w122522041), a fixed one (w1571371700) and walks w688861634–638. Its gate, and the gate at Horisontti (n13056089621), are locked on the map and block walking. The municipal booth b832854 stands on w688861637, so people go around its south side. Freeboard, slopes, rails, shelters and lights are estimates. The zoo says [regular waterbus service has ended](https://korkeasaari.fi/vieraile/info/usein-kysyttya/).
+
+## Sources outside line 12
+
+- **Hiekkasilta** (w1103242090): [Nihti plans, page 12](https://www.hel.fi/static/kv/tontti/nihdin_asuinkerrostalotontit/Liite_20.pdf#page=12). Heights of 3.24 and 3.32 m are inferred from the banks.
+- **Hakaniemensilta** (w1284482371): [project page](https://kruunusillat.fi/rakentaminen/hakaniemi/). Bank heights and lane paint are estimates. The old road embankment on the south side was [removed with the earlier bridge](https://kruunusillat.fi/rakentaminen/kruunuhaka/).
+- **Bryga at REDI**: [park on floor 5](https://www.redi.fi/liikkeet-ja-palvelut/bryga-puistokansi/), [metro on floor 3](https://www.redi.fi/en/info/arrival/).
+- **Kulosaarensilta ramp** (w442578579, w265932306): lanes s614527 and s580975. The west tie at 3.83 m is fitted.
+- **Portus sauna** (b874238): [courtyard photographs](https://www.westpro.fi/portus/taloyhtio/). The soffit at 7.28 m and the podium wall are estimates.
+- **Pyysaari** (w1447845265) is extended 1.85 m to the bank. **Väylänsuu** (w28213036, w4263832) is tied at 4.14 and 4.44 m.
+- **Palosaari**: the [reclamation and underpass](https://kruunusillat.fi/rakentaminen/korkeasaari/). The water mask there differs from the OSM island w1064047152.
+- **Pylon rocks** (w1490624102, w38355186, w38355187): the [temporary island was removed](https://kruunusillat.fi/tiedotteet/pylonin-tekosaaresta-karisiian-kutupaikka/). The notice describes a plan, not surveyed rock heights.
+- **Meripaviljonki** (b750233) really [floats](https://paatokset.hel.fi/en/case/hel-2026-002466?decision=464d0e98-089c-4e1c-a349-7ed223d3b864), so its footprint over water is right.
+- **Nihti and Hakaniemenranta** were building sites in the April 2026 images. [Work in southern Nihti runs to June 2028](https://www.hel.fi/fi/uutiset/nihdin-muuttaminen-asuinalueeksi-jatkuu-alueen-etelaosassa) and [Hakaniemenranta to spring 2027](https://www.hel.fi/fi/kaupunkiymparisto-ja-liikenne/kaupunkisuunnittelu-ja-rakentaminen/uutta-helsinkia-rakentamassa/hakaniemenranta).
+- **Kruunuvuorenranta ferry**: the city [reviewed the service after the tram opened](https://paatokset.hel.fi/fi/asia/hel-2026-003342?decision=127d39f9-6c3f-4270-be1d-86da179979f6). The model does not imply a scheduled boat.
+
+The aerial images used for these checks are the [2026 5 cm orthophoto](https://kartta.hel.fi/paikkatietohakemisto/pth/?id=690&l=fi), flown 14–17 April 2026, from the [city WMS](https://kartta.hel.fi/ws/geoserver/avoindata/wms). They were inspected only and are not in the repository.
+
+## Known gaps
+
+- 28 combinations of side and use on Pitkäsilta, Merihaansilta, Finkensilta, Palosaari and Kruunuvuorensilta have no independent survey to compare with.
+- Vault rise, stone bond, support angles, sockets, wind screens, benches and lights on the line 12 bridges are drawn from photographs and drawings without exact dimensions.
+- Paving changes unit or colour at some ends of Merihaansilta and Finkensilta, and some rails shimmer far away.
+- Road and railway bridges over dry land have not had a full level check.
+- Pier heights, undersides and navigation clearances are approximate on the secondary bridges.
+
+### Inspection imagery
+
+© Helsingin kaupunki, kaupunkimittauspalvelut. [Helsinki WMS](https://kartta.hel.fi/ws/geoserver/avoindata/wms), layer `avoindata:Ortoilmakuva_2026_5cm`, GetMap 1.1.1, EPSG:3879, JPEG 1024 × 1024, fetched 2026-12-13. Inspection only. No images are bundled. OSM geometry © OpenStreetMap contributors.
+
+| Bounding box | SHA-256 |
+| --- | --- |
+| 25501230,6673978,25501294,6674042 | 6250fcacc2bafac26af0cbdc73338d374101fb6fdbd4d2d88b50d3cdd29dda7b |
+| 25498754,6674829,25498946,6675021 | a14e09430d3153a6dc70ecc2b04a7f7baf924d8dc5b3bf4de5efd1b99fe45ccb |
+| 25499126,6674997,25499190,6675061 | 30b57069d88f2532074664e8334dddefbbb94faf95dee48d0ff0b711917d59ae |
+| 25498960,6674814,25499096,6674950 | 5aa5e59b34e6cddc129f6d055b2018253d510b8d321e04b0f8b5a4fb6baabc8c |
+| 25502650,6675197,25502730,6675277 | 5f81885f6eb9a974d42acfe7736a8f458d7dd34c495df8fa784cfcc0c2a6b820 |
+
+OpenStreetMap [way 1103242090](https://www.openstreetmap.org/way/1103242090) gives the outline of the crossing in the city's [Nihti plans](https://www.hel.fi/static/kv/tontti/nihdin_asuinkerrostalotontit/Liite_20.pdf#page=12).
+
+## Design references
 
 Use metres. Read sections north to south (left to right travelling east). Sweep perpendicular to the local tangent. Keep the two rail centrelines independent of the deck centre. Use smooth vertical curves through spot levels. Treat street plans as design references and photos as appearance checks. [City drawing index][fi] · [Traffic plans 7770–75][plans] · [English overview][en]
 
-## Kruunuvuorensilta • Palosaari → Kruunuvuorenranta
+### Kruunuvuorensilta • Palosaari → Kruunuvuorenranta
 
 * **Set out T6 first.** [Betoni, printed pp. 10–12, fig. 3][article.pdf] gives plan, side elevation and construction photos. Follow the continuous horizontal curve. The single concrete diamond lies **along** the bridge, between Nimismies and Emäntä, south of the tracks. Its opening reads from the water broadside. Approach piers instead fork **across** the bridge, two tapering concrete legs per V, tallest T8 about 18. Use two longitudinal steel girders, crossbeams and concrete slab. [Engineering summary, slide 6][betoni.pdf] · [Architect’s gallery][knight] · [Deck views][walk]
 * **Approximate span sequence** west to east, scaled from fig. 3 and constrained to the [project’s 1,191 sum][kruunuvuorensilta] and [two 260 main spans](https://www.rakennustaito.fi/kruunuvuorensilta-on-vuoden-terasrakenne/) — 52, 66, 66, 66, 260, 260, six × 62, 49. Thus T1 at 0, T5 at 250, T6 at 510, T7 at 770, T14 at 1,191. Approach values are estimates. Prefer the engineering dimensions over [Knight’s 250][knight].
@@ -12,23 +91,23 @@ Use metres. Read sections north to south (left to right travelling east). Sweep 
 * **Stays** [68 individual sheaths][nippelitietoa-kruunuvuorensillan-vinokoysista], 17 pairs west and 17 east, Ø 0.160–0.225, lengths 90–260. Use [installed anchorage band +101 to +122][pylonin-koysikotelot-on-asennettu] within earlier +101–124 structural zone. For a first pass interpolate 17 heights, lowest to nearest, highest to farthest. From [fig. 3][article.pdf] try distances 40–235 along deck either way. Check both edges against [installation photos][kruunuvuorensillan-vinokoydet]. Exact sockets, leg sections and offsets unverified.
 * **Night** [warm oblique beams on tower, special occasion colour, concealed warm white handrail LEDs][kruunuvuorensillan-valaistus]. [Combined wire/light poles between tracks, south wind rail, aviation lamps][kruunuvuorensilta]. Start with pale concrete and light stays against darker deck edges from [completion photos][knight]. No verified paint codes.
 
-## Finkensilta • Nihti → Korkeasaari
+### Finkensilta • Nihti → Korkeasaari
 
 [Project sections in words and opposing WSP views][finkensilta] · [7770 plan][7770.pdf] · [7771 east plaza][7771.pdf] · [7772 continuation][7772.pdf]. Straight crossing, with a bend toward the northeast at the plaza. About 293 × 18. Walk/cycle profile +4.2 → +9.7 near middle → +5.4, maximum 5%. [Two prestressed concrete main beams continuous over six intermediate supports between two abutments][work], hence seven bays. [Deck pour photos][pour]. Actual bay spacing and full dimensioned cross-section unverified.
 
 North walk 2.5, two-way cycleway 3, central tram pair with separator poles, south walk 3.5. The remaining ≈9 includes separators and edges. Keep cycleway on the **north** here. Use shared lighting and wire poles, handrail LEDs, dim pier wash and channel markers. [Project specification][finkensilta]
 
-## Merihaansilta • Hakaniemenranta → Nihti
+### Merihaansilta • Hakaniemenranta → Nihti
 
 [Built project and north view][merihaansilta] — 422 continuous reinforced concrete slab, shallow rise to future Hiilisatamansilta junction then descent. Omit the unbuilt branch. [31404/1 plan][meri2.pdf] bows north. [31404/2 elevation and section][meri3.pdf] shows frequent thin supports, a removable east section lifted by mobile cranes, steel slat railings and stone-faced ends. Use its pier spacing proportionally, design length ≈420.
 
 [Design description][meri1.pdf] gives 18.9 usable width. North asphalt walk 2.5, grey setts 1, raised cast concrete tram strip 6.4, grey setts 1, red cycleway 4, south walk 2.5–3.5 at separate level. Allow local widening. Stainless cladding on visible piers, suspended lights on [shared poles][merihaansilta]. Exact final surface elevations unverified.
 
-## Pitkäsilta • Unioninkatu → Siltasaarenkatu
+### Pitkäsilta • Unioninkatu → Siltasaarenkatu
 
 [City history, p. 6][pitcity.pdf] documents the restrained 1911–12 granite arch bridge. [Finnish secondary dimensions][pitfi] and [historical photo collection][pitka] suggest 75 × 22, three clear openings of 16 each. Block out two solid piers and abutments with shallow stone vaults. Keep both tram directions, road lanes and outer footways. Check street furniture, block joints and parapet against [modern views](https://commons.wikimedia.org/wiki/Category:Pitk%C3%A4silta). [English locator][piten]. Exact current lane allocation, vertical profile, arch rises, lamps and clearance unverified.
 
-## Water openings
+### Water openings
 
 Use the [city’s final channel information and map, 10 April 2026][boat]. Values below are clearances in MW / N2000. They constrain the underside locally and do not give rail elevations.
 
@@ -77,6 +156,6 @@ Use the [city’s final channel information and map, 10 April 2026][boat]. Value
 [walk]: https://www.knightarchitects.co.uk/insight/crossing-kruunuvuorensilta
 [work]: https://kruunusillat.fi/finkensilta/finkensilta/
 
-## Completion date and the offshore works
+### Completion date and the offshore works
 
 The municipal sea outline still connects Nimismies to the temporary construction fill. The [city’s habitat design](https://kruunusillat.fi/tiedotteet/pylonin-tekosaaresta-karisiian-kutupaikka/) puts the finished spawning gravel under water. The 2026 aerial check shows some work still in progress. For this operational scenario, `compiler/overrides/shore.json` restores water around the pedestal and retains the actual OSM polygons for Nimismies, Emäntä and a smaller adjacent skerry. The compiler checks all three source outlines before applying the override. The underwater depth is a rendering approximation, and the precise as-built limit of exposed stone remains unverified.

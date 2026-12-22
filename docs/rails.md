@@ -1,89 +1,89 @@
-# Physical tram paths
+# Tram tracks
 
-Run from the repository root with the local PBF and converted HSL feed present.
-The matcher uses pyosmium, pyproj, NumPy, Shapely and SciPy. Pillow is only
-needed for the review sheet.
+Read this before changing track positions, grades, pointwork, platforms, overhead wire or line 15 structures. How trams run on them is in [service](service.md).
+
+## From map to rails
+
+1. `sources/rails/extract.py` reads tracks from the pinned OSM file. Only shared node IDs connect tracks. A geometric crossing never adds a link.
+2. `sources/rails/match.py` walks each HSL shape along connected running rail inside a 22 m corridor. A failed match falls back to the smoothed HSL shape for the whole route, and the tests reject any such fallback.
+3. [`track_joints.py`](../compiler/track_joints.py) smooths isolated bends in the matched path.
+4. [`rail.py`](../compiler/rail.py) fits one horizontal and vertical alignment that every other layer uses.
+5. [`pointwork.py`](../compiler/pointwork.py) builds the switches and the unused branches around the running tracks.
+6. [`sharing.py`](../compiler/sharing.py) records where two services run on the same physical rail.
+
+Files in `.local/sources/rails/` are in EPSG:3879 metres and have no heights. The first line to claim a stretch owns it. Keep earlier lines first in the build order, because a later line's slightly different sampling can fail the platform fit.
+
+`paths.sharing` maps distances between lines on common rail. It says nothing about safe headway or conflicting moves. A large difference in height between two profiles breaks sharing on purpose, so reconcile heights upstream.
+
+## Grades
+
+- Fit steep sections towards 4.9% and reject a solve above 5.05%. The packed check allows 5.1%.
+- Track heights come from terrain, street plans and bridge profiles. No surveyed railheads were available, so every height is an estimate, and even more so under decks and in tunnels.
+- Control rows in the per-line modules (`korkeus.py`, `seiska.py`, `nelonen.py`, `vallila.py`, `koirasaaret.py` and others) tie the fit to a street or bridge. Their sources are in [landmark evidence](track-evidence.md).
+- A slope across a seam or bridge end must stay continuous. The approaches at Hämeentie tie into the deck over three metres because a 20 mm recess at the abutment once lowered the rail ends.
+
+## Checks after a bake
 
 ```sh
-.venv/bin/python sources/rails/extract.py
-.venv/bin/python sources/rails/match.py
-.venv/bin/python sources/rails/test_match.py
-.venv/bin/python sources/rails/review.py
+node qa/network.mjs web/city
+node qa/ajot.mjs web/city
+RATIKKA_POINTWORK_CITY=web/city .venv/bin/python -m pytest -q -s tests/test_pointwork.py
 ```
 
-All generated files live in ignored `.local/sources/rails/`. Coordinates are
-absolute EPSG:3879 easting, northing in metres, rounded to millimetres. Project
-to a local origin before packing floats. These products contain no heights.
+The network gate walks every direction in `paths.rc`, including the leads, and fails on:
 
-* `tracks.geojson` is a projected FeatureCollection for internal use. Each
-  LineString carries a numeric OSM way ID in properties.id and flat original
-  tags. It includes the running tracks too. Avoid drawing those twice.
-  Filter railway=construction for live scenery as needed. This projected
-  format needs reprojection for RFC 7946 viewers.
-* `network.json` retains ordered OSM node IDs, coordinates, tags and PBF hash.
-  Only shared node IDs connect tracks. Geometric crossings do not add links.
-* `routes.json` preserves HSL top-level metadata and route keys. Each record
-  replaces points, length and stop s and offset, and adds a boolean fallback.
-  A failed match uses the smoothed HSL shape for the entire route with
-  fallback=true. The snapshot tests reject any such substitution.
-* `diagnostics.json` records live input SHA-256 values, ordered OSM way runs,
-  bridge and service ways, length change, maximum spacing, heading change
-  in degrees, stop offset and discrete Hausdorff distances against HSL and
-  the raw walk. Distances are metres. `walks.json` stores ordered triples of
-  node, arriving way and HSL sample index. A synthetic subdivision node is
-  [way ID, zero-based segment index, subdivision number].
-* `review.png` is a fixed north-up overview and six terminal and switch
-  details. Red is outbound, blue inbound, grey OSM and dots HSL platforms.
+- ground or deck less than 13 mm below the rail datum, or a support gap over 150 mm
+- water or missing terrain without a deck
+- less than 3.6 m of free height, or a building inside the car body
+- a stop where none of the five doors can reach the platform
 
-## Method and checks
+Warnings do not fail the run but need a look. The gate does not test moving traffic, wires, custom landmarks or walking.
 
-Dijkstra searches the directed OSM graph paired with ordered HSL samples at
-up to 5 m intervals. States retain the arriving edge and cannot decrease
-the guide index. Advancing either path independently accommodates unequal
-sampling. The 22 m corridor, one-way constraints, reversal and sharp-turn
-rejections, distance cost and service penalty keep paths on connected
-running rails. Untagged ways allow both directions. Construction is excluded
-from routing. Switches follow OSM topology without modelling signalling
-or relation-based turn restrictions. Terminal positions are graph samples.
+Every unmatched rail head within 25 m of a line must meet its neighbour within a millimetre. `node qa/headways.mjs web --strict` sweeps the ride itself for jumps in direction, curvature and body position.
 
-A uniform cubic B-spline with 2.5 m maximum control spacing limits movement
-at output samples to 0.22 m before rounding. Chords between samples can
-deviate further. Stop projection uses the matched guide progress, bounded
-by neighbouring visits and an 80 m window. Tests replay every edge, rebuild
-the spline, check stop order, offsets, spacing and source inventory, and
-exercise a repeated loop, disconnected nodes and wrong-way travel.
+## Speeds
 
-## Measured snapshot, 2026-12-13
+[`speeds.py`](../compiler/speeds.py) keeps the evidence for each limit in [`sources/speeds/review.json`](../sources/speeds/review.json).
 
-2,296 OSM ways include 1,840 tram, 435 light rail and 21 construction ways.
-68 have bridge=yes and 14 tunnel=yes. All 53 HSL variants matched with zero
-fallbacks. Across all variants maximum output spacing was 0.835 m and maximum
-discrete smoothing deviation was 0.278 m. The largest HSL deviation was
-15.644 m on 9N-1. Maximum platform offset was 24.816 m on 13-0 and 13H-0.
+- [Helsinki's Kruunusillat FAQ](https://kruunusillat.hel.fi/hanketietoa/usein-kysytyt-kysymykset/) gives 60 km/h on Kruunuvuorensilta and an average of 22 along the corridor. The two bridge tracks [576084801](https://www.openstreetmap.org/way/576084801/history) and [1024835263](https://www.openstreetmap.org/way/1024835263/history) carry the same figure from [one July 2026 edit](https://www.openstreetmap.org/changeset/185924418). Use 60 only as an upper bound there.
+- [The trial notice](https://kaupunkiliikenne.fi/uutisartikkelit/raitiotien-koeajot-alkavat-kruunuvuorensillalla/) speaks of 70 km/h in tests. That is not an operating limit.
+- [HSL](https://www.hsl.fi/en/hsl/kruunusillat) estimates about 20 minutes for Yliskylä–Hakaniemi. Keep the real timetable for running charts.
+- [The 2016 Kruunuvuori plan](https://www.hel.fi/static/public/hela/Kaupunkisuunnittelulautakunta/Suomi/Paatos/2016/Ksv_2016-04-19_Kslk_13_Pk/9514478F-1E93-4609-A9D2-A7FDB04D3C24/Kruunuvuoren_liikennesuunnitelma_.html) and [Kaupunkiliikenne §2.5](https://kaupunkiliikenne.fi/2-5-raitiotien-nopeus-ja-nakematarkastelut/) tie trams to the street limit in mixed traffic. No lane was matched to a restriction, so road limits are not used.
+- Mapped 10 and 55 km/h values on [1354190253](https://www.openstreetmap.org/way/1354190253/history) and [1315670053](https://www.openstreetmap.org/way/1315670053/history) date from [January 2025](https://www.openstreetmap.org/changeset/161749362), before [testing in Laajasalo](https://www.hsl.fi/hsl/uutiset/uutinen/2025/08/raitiovaunujen-koeajot-alkavat-laajasalossa). The [June 2024 edit](https://www.openstreetmap.org/changeset/152453111) with [1290636998](https://www.openstreetmap.org/way/1290636998/history) does not say which limits came from signs. Keep these for diagnosis only.
+- Only three mapped railway signal nodes were found, [253917436](https://www.openstreetmap.org/node/253917436), [4053300195](https://www.openstreetmap.org/node/4053300195) and [4053300196](https://www.openstreetmap.org/node/4053300196), and none lies on a line. That does not prove there are no boards in the street.
 
-| Route | Length m | Bridge ways | HSL deviation m | Smoothing deviation m | Max step m | Max turn ° |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 12-0 | 7593.092 | 10 | 6.565 | 0.235 | 0.834 | 4.155 |
-| 12-1 | 7556.064 | 9 | 5.859 | 0.171 | 0.834 | 3.755 |
+Do not place a speed board at every split in an OSM way. A board needs dated imagery or an operator record of its face, side and direction. The drawings are in [Traficom 59914/03.04.03.00/2026, attachment 17](https://www.finlex.fi/api/media/authority-regulation/1152713/media/Liite%2017%20Merkkiryhm%C3%A4%20R.pdf?typeDiscriminator=traficom-transport-rail) (SHA-256 `487c689e812b99bdb45eb2362a834c93b84892836e1cbb275e1b85af780eac79`), pages 12, 24–25, 31 and 38.
 
-Map review found the two directions on separate tracks through the Hakaniemi
-turn, Nihti junction and Korkeasaari and Kruunuvuori crossovers. Neither
-uses service ways. At Rautatientori the outbound platform lies behind the
-HSL departure boundary (23.089 m source offset, 24.134 m matched). The
-inbound route continues beyond that stop to meet the outbound path.
-Yliskylä has distinct arrival and departure positions. These paths do not
-supply an extra depot or turnback movement. Map checks do not verify
-vehicle clearance, bridge height or runtime rendering.
+## Platforms and boarding
 
-## Sources and attribution
+- Platforms come from OSM platform ways and municipal strips. Where a way is shorter than the door span, the length or width is an estimate from the stop position and nearby crossings. The per-line tables in `kolmonen.py`, `laiturit.py`, `vitolaiturit.py`, `nelonen.py` and `ysi.py` say which.
+- Face offset is 1.35 m from the rail centre. The whole body needs at least 1.255 m.
+- Shared boarding points must agree within 25 mm between lines.
+- Stops narrower than 2 m get one shaft between the doorways, and below 1.40 m none. H0813 is only 25.40 m long, so its ramps overlap the outer doors. This is a gameplay fit, not an accessibility survey.
+- H0606, H0611, H0860, H0861 and H0870 have mapped faces that disagree with the rail or are very narrow. Review the source before fitting furniture there.
+- H0254, H0814 and H0816 use a provisional 30 m of pavement. H0446 uses 30 m, and Tahitinkatu 35 m without a surveyed outline.
 
-* © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
-  [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
-  Local Helsinki.osm.pbf, modified 2026-12-12 16:28 UTC, SHA-256
-  `46686832838e0abf876d372330a4d1f7749d6ccb5930363a22b33e2009f67b09`.
-  Filtered, projected and matched here. Preserve attribution and account
-  for ODbL share-alike requirements when distributing derived databases.
-* © HSL 2026-12-12, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-  [Feed details and conversion](hsl.md). Local lines.json SHA-256
-  `76cf9494f450607999d58ab7179ab77e4e6e96307dbbc54eb47dd1c1296c3fb2`.
-  Replaced route geometry and recomputed platform distances.
+The X54 also runs on 4 and 5. Lines keep their Valmet positions. The remaining tight places are the 0.8 m ramp at Tahitinkatu, a lamp in the wider pavement, the Valmet sweep at H0408, H0413, H0417, H0420 and H0425, and the line 10 ramps at H0140, H0143 and H0148. Repeat the clearance checks with each city bake.
+
+## Overhead wire
+
+[`contact.py`](../compiler/contact.py) places line 12 supports and [`contactnet.py`](../compiler/contactnet.py) the others. Supports keep clear of roads, lanes, cycle paths, crossings, platforms, bridge edges and the swept car. Spans are at most 52 m. OSM has no mast nodes near line 12, so every mast, bridge and tunnel position is an estimate, and façade anchors are not surveyed. Missing terrain never justifies a mast. A row without a base is a suspended span.
+
+## Rail finish
+
+[`src/ura/index.ts`](../src/ura/index.ts) shades the rails inside a 199 mm footprint, with the inner faces 1,000 mm apart. It changes no geometry. Slivers of paving can show between the strips at a very low angle, and branch rails look flatter than the worn main rail at Kaivokatu and Hakaniemi.
+
+## Line 15
+
+Line 15 is compiled by the `jokeri*.py` modules and is in the 32-direction network. The profile pins the HSL and OSM input hashes, and stops if either changes.
+
+- **Stops.** 34 calls each way. Only Keilaniemi boards on the left. Many outlines are too rough to use, so faces are redrawn parallel to the rail. H0744 and H0745 at Huopalahti have open ways under the railway and use estimated 45 × 3 m rectangles. H0740 has a 38 m design span and H0711 is clipped at the buffer.
+- **Grades.** Peak 5.0%. Bridges, tunnels and underpasses are listed as ranges along each direction. Heights inside structures are interpolated.
+- **Bridges.** Nine groups each way. Slab depth and approach blends are estimates, and no piers stand on unverified lower routes. The five short cycle passages other than Postipuunkäytävä use one mapped and four estimated 14 m roofs.
+- **Tunnels.** Patterimäki is about 370 m and Huopalahti 355 m. Side clearance 3.45 m, ceiling 7.1 m and slab 0.65 m are design values. The wire is 5.5 m above rail.
+- **Turnbacks.** At Keilaniemi and Itäkeskus the switches come from the map, since GTFS gives none. Project each switch sample onto both tracks and blend their heights. A straight line between the ends once cut through the ground.
+- **Limits.** The last 240.69 m of w1303065069 towards Itäkeskus use 45 km/h, the limit of both adjoining ways.
+
+Open places are Huopalahti's way out, five Espoo approaches, Oulunkylä, Harjannetie and the Päärata ends. They are listed in [known issues](issues.md#line-15).
+
+`python qa/corridor_review.py` reviews the whole line with pictures, and `node qa/jokeri_boarding.mjs web/city` tests the doors.

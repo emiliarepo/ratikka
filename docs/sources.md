@@ -4,18 +4,18 @@ The checked-in code describes acquisition and processing. The cache and prepared
 
 | Dataset | Use | Provenance and constraints |
 | --- | --- | --- |
-| HSL GTFS | Public schedule, bilingual stops and destinations | [HSL](hsl.md) CC BY 4.0. Service week and source identifier accompany the build. |
-| OpenStreetMap | Rail graph, lanes, piers, signs, streetfronts and network map | [BBBike Helsinki](ground.md), [tracks](rails.md), [premises](streetfront.md), [atlas](kartta.md). © OpenStreetMap contributors, ODbL 1.0. Keep database and attribution obligations with derived data. |
-| City of Helsinki | Surface classes, tree inventory, building register, true roofs and heights, coastline and local terrain | [Municipal data](helsinki-sources.md), [selected LoD2 models](textured.md), [façade estimates](colours.md), [REDI and Kalasatama](redi.md), [Junatie and Kulosaarensilta](junatie.md), [metro viaducts](metrosilta.md). CC BY 4.0. |
+| HSL GTFS | Public schedule, bilingual stops and destinations | [HSL](surveys.md#hsl-timetable) CC BY 4.0. Service week and source identifier accompany the build. |
+| OpenStreetMap | Rail graph, lanes, piers, signs, streetfronts and network map | [BBBike Helsinki](surveys.md#ground-and-public-infrastructure), [tracks](rails.md), [premises](buildings.md), [atlas](interface.md#the-map). © OpenStreetMap contributors, ODbL 1.0. Keep database and attribution obligations with derived data. |
+| City of Helsinki | Surface classes, tree inventory, building register, true roofs and heights, coastline and local terrain | [Municipal data](surveys.md#line-12-municipal-data), [selected LoD2 models](surveys.md#textured-buildings), [façade estimates](surveys.md#building-colours), [REDI and Kalasatama](landmark-evidence.md#redi-and-kalasatama), [Junatie and Kulosaarensilta](track-evidence.md#junatie-and-kulosaarensilta), [metro viaducts](bridges.md). CC BY 4.0. |
 | City of Helsinki street lamps | [Poles, hanging lamps and wall lamps](#street-lamps) | YLRE_Katuosat_piste, CC BY 4.0. Helsinki streets only. Lamps with `estimated-hanging` IDs are not surveyed. |
-| City of Helsinki junction register | [Hopealaakso](opastin.md) junction 655, joined to OSM rail walks | Liikennevalot_piste, CC BY 4.0. Under construction. Head placement and timing are simulated. |
-| National Land Survey of Finland | Terrain support, especially east of the water | [Elevation models via Paituli](ground.md) CC BY 4.0. |
-| Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](crossings.md). Technical references only. |
-| Espoo, HSY and Finnish Transport Infrastructure Agency | Regional samples and line 15 building footprints | The [extent assembler](extent.md) uses five HSY building windows from the [regional survey](region.md). |
-| HSY building register | Usual age and cladding of unsurveyed buildings | 154,154 buildings from the [open WFS](building-types.md#refresh-the-grid), CC BY 4.0. The client holds a 384 m summary. Page hashes go to the local manifest. |
-| Municipal aerial photography | Current construction and visual checks | [2026 flight](aerial.md). Internal reference only while distribution terms are unresolved. |
-| Valmet MLNRV II | Dimensions, equipment, interior and finish | [Vehicle references and assumptions](valmet.md). Original model and generated instrument faces. Keep the reference drawings and photographs out of builds. |
-| Helsinki operator identity | Optional local livery study | [Vehicle study](vehicle.md). Keep generated mark contours and guide outside public builds pending separate review. |
+| City of Helsinki junction register | [Hopealaakso](commuter-rail.md) junction 655, joined to OSM rail walks | Liikennevalot_piste, CC BY 4.0. Under construction. Head placement and timing are simulated. |
+| National Land Survey of Finland | Terrain support, especially east of the water | [Elevation models via Paituli](surveys.md#ground-and-public-infrastructure) CC BY 4.0. |
+| Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](bridges.md). Technical references only. |
+| Espoo, HSY and Finnish Transport Infrastructure Agency | Regional samples and line 15 building footprints | The [extent assembler](surveys.md#line-15-and-the-metro-corridor) uses five HSY building windows from the [regional survey](surveys.md#regional-samples). |
+| HSY building register | Usual age and cladding of unsurveyed buildings | 154,154 buildings from the [open WFS](buildings.md), CC BY 4.0. The client holds a 384 m summary. Page hashes go to the local manifest. |
+| Municipal aerial photography | Current construction and visual checks | [2026 flight](surveys.md#orthophotos). Internal reference only while distribution terms are unresolved. |
+| Valmet MLNRV II | Dimensions, equipment, interior and finish | [Vehicle references and assumptions](vehicles.md#valmet). Original model and generated instrument faces. Keep the reference drawings and photographs out of builds. |
+| Helsinki operator identity | Optional local livery study | [Vehicle study](vehicles.md). Keep generated mark contours and guide outside public builds pending separate review. |
 | Typography | Finlandica and Manrope | Google Fonts [Finlandica](https://github.com/google/fonts/tree/main/ofl/finlandica) and [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), SIL OFL 1.1. The source distribution includes both notices beside the fonts. |
 | Three.js | WebGL renderer | [Three.js](https://github.com/mrdoob/three), MIT. Preserve the bundled copyright notice. |
 
@@ -34,11 +34,11 @@ The standard build reads these files under `.local/sources/hri/` when available.
 
 ## December street survey
 
-The [National Museum](kansallinen.md) uses the city’s register and measured roofs for building `b740067`. The [Saari shopping centre](saari.md) and [Gunillankallio apartment frontages](reiheri.md) keep their municipal shells. The [eastern entrance survey](eastern-fronts.md) supplies their mapped entrances. The site notes distinguish measured positions from visual estimates. The distribution contains original geometry and lettering. Reference photographs stay outside the game.
+The [National Museum](landmark-evidence.md#national-museum-of-finland-from-mannerheimintie) uses the city’s register and measured roofs for building `b740067`. The [Saari shopping centre](landmark-evidence.md#saari-at-yliskylän-keskusta) and [Gunillankallio apartment frontages](landmark-evidence.md#gunillankallio-apartment-fronts-on-line-12) keep their municipal shells. The [eastern entrance survey](landmark-evidence.md#eastern-line-12-street-entrances) supplies their mapped entrances. The site notes distinguish measured positions from visual estimates. The distribution contains original geometry and lettering. Reference photographs stay outside the game.
 
 ## Kallio and Arkadianmäki
 
-[Karhupuisto](karhupuisto.md) documents municipal planting and path geometry, the park inventory and measured street checks. [Parliament House](eduskunta.md) records the source outline, references for the colonnade, estimated step dimensions and ground fit.
+[Karhupuisto](landmark-evidence.md#karhupuisto-from-line-3) documents municipal planting and path geometry, the park inventory and measured street checks. [Parliament House](landmark-evidence.md#eduskuntatalo-on-arkadianmäki) records the source outline, references for the colonnade, estimated step dimensions and ground fit.
 
 ## Launch film
 
@@ -46,13 +46,13 @@ The [National Museum](kansallinen.md) uses the city’s register and measured ro
 
 ## Five city landmarks
 
-The [civic model inventory](civic.md) lists the Helsinki survey records, OSM identifiers, photographic references and estimates for Oodi, Musiikkitalo, the National Opera, Kallio Library and Paavalinkirkko. These use the existing Kaari inputs. No photographs, external meshes or new textures are distributed.
+The [civic model inventory](landmark-evidence.md#five-landmarks-along-the-inner-network) lists the Helsinki survey records, OSM identifiers, photographic references and estimates for Oodi, Musiikkitalo, the National Opera, Kallio Library and Paavalinkirkko. These use the existing Kaari inputs. No photographs, external meshes or new textures are distributed.
 
-[Upper storeys and standing seams](roof.md) derive from each packed Helsinki building and the existing colours. No new downloads or geometry sources.
+[Upper storeys and standing seams](buildings.md) derive from each packed Helsinki building and the existing colours. No new downloads or geometry sources.
 
-The [western crossings and Tilkanvierto link](nelonen.md) and [Ilmalantori terminal](ysi.md) reuse the Kaari municipal surface, building and OpenStreetMap extracts. The linked City of Helsinki planning documents informed the clearance and square-level interpretation. The game contains no extracts of their illustrations.
+The [western crossings and Tilkanvierto link](track-evidence.md#lines-4-and-10) and [Ilmalantori terminal](rails.md) reuse the Kaari municipal surface, building and OpenStreetMap extracts. The linked City of Helsinki planning documents informed the clearance and square-level interpretation. The game contains no extracts of their illustrations.
 
-The [Ilmala waterworks inventory](ysi.md#ilmala-water-towers) records the two RATU IDs, mapped retaining walls, staircase, HSY archive, Helsinki planning section and street photographs used for the original models. No photographic textures or external meshes are required.
+The [Ilmala waterworks inventory](rails.md) records the two RATU IDs, mapped retaining walls, staircase, HSY archive, Helsinki planning section and street photographs used for the original models. No photographic textures or external meshes are required.
 
 ## Korkeasaari tram shelters
 
@@ -78,7 +78,7 @@ To add lamps to a finished bake, run `RATIKKA_OUT=PATH .venv/bin/python -m compi
 
 ## Metro expansion terrain
 
-With the [HSL feed](hsl.md) at `.local/sources/hsl/hsl.zip`, run
+With the [HSL feed](surveys.md#hsl-timetable) at `.local/sources/hsl/hsl.zip`, run
 `.venv/bin/python -m sources.metro_ground` to fetch missing sheets and check
 both platforms at each of the 14 stations beyond Tapiola and Itäkeskus.
 Use `--offline` to check cached files only. Use `--cache PATH` to select
@@ -98,7 +98,7 @@ nor coverage between stations.
 
 ## Niittykumpu reference material
 
-The [station notes](metro-niittykumpu-access.md) link the HSL sheet, Espoo
+The [station notes](metro-stations-west.md) link the HSL sheet, Espoo
 drawings and reference photographs checked on 20 December 2026. Keep these
 outside the game. The covered approaches use the existing packed footprints
 and the [OSM extract](https://api.openstreetmap.org/api/0.6/map.json?bbox=24.7611,60.1702,24.7634,60.1719)
@@ -124,11 +124,11 @@ The [client](../src/view/buildings.ts) matches the 25 misclassified Geometry 20 
 
 ## Kivenlahti rail levels
 
-The [offline supplement](metro-kivenlahti-track.md) reuses the pinned Metro OSM and HSL inputs. The 2012 Länsimetro project plan linked there has SHA-256 `165aca1235e52059b71fe97a0862236622147336e0038bcee6647d89b6d134e4`. Only the five platform design levels enter the compiler. Keep the report, diagrams and photographs outside the game. No redistribution rights assumed.
+The [offline supplement](metro-stations-west.md) reuses the pinned Metro OSM and HSL inputs. The 2012 Länsimetro project plan linked there has SHA-256 `165aca1235e52059b71fe97a0862236622147336e0038bcee6647d89b6d134e4`. Only the five platform design levels enter the compiler. Keep the report, diagrams and photographs outside the game. No redistribution rights assumed.
 
 ### Kivenlahti city source preflight
 
-Generate the [rail supplement](metro-kivenlahti-track.md) and point the
+Generate the [rail supplement](metro-stations-west.md) and point the
 read-only check at the previous extent manifest and pinned source cache.
 
 ```sh
@@ -167,7 +167,7 @@ levels, packed walk surfaces and connections to the doors remain unverified.
 ## Ring Rail
 
 Run `python -m compiler.ring_rail .local/sources .local/ring.json` for the
-[HSL week](hsl.md) beginning 14 December 2026. The compiler joins
+[HSL week](surveys.md#hsl-timetable) beginning 14 December 2026. The compiler joins
 [OpenStreetMap relation 358139](https://www.openstreetmap.org/relation/358139)
 and [357191](https://www.openstreetmap.org/relation/357191) separately.
 The input is `osm/Helsinki.osm.pbf`, SHA-256

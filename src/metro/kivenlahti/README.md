@@ -41,7 +41,7 @@ After compilation run `KIVEN_CITY=/path/to/city node --test --test-concurrency=1
 
 ### Local QA ride
 
-On the [Kivenlahti loopback ride](../../../docs/metro-finnoo-access.md#kivenlahti-loopback-ride), use `?qa&west=kivenlahti`. The stage mounts A after Espoonlahti. Only the mapped room opens the east screen, from −7.9 to +6.2 m below the 4.19 m lintel. The west screen stays closed. The archived city alone has no plaza tile, so A also stays closed at the street.
+On the [Kivenlahti loopback ride](../../../docs/metro-stations-west.md), use `?qa&west=kivenlahti`. The stage mounts A after Espoonlahti. Only the mapped room opens the east screen, from −7.9 to +6.2 m below the 4.19 m lintel. The west screen stays closed. The archived city alone has no plaza tile, so A also stays closed at the street.
 
 To exercise the full route, set `LOCAL` to the directory containing the archive and supplements and `KIVEN_CITY` to the completed kiven92 directory. Start the server from the repository root.
 

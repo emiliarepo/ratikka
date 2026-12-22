@@ -1,6 +1,6 @@
 # Metro announcement inventory
 
-The [current receipt](../speech.json) covers bilingual announcements and encounter lines. The [build procedure](../../docs/announcements.md) documents © HSL under CC BY 4.0, pronunciation adaptations, source models, checks and installation. The files named below are local takes. Platform codes come from the service pack.
+The [current receipt](../speech.json) covers bilingual announcements and encounter lines. The [build procedure](../../docs/sound.md#stop-announcements) documents © HSL under CC BY 4.0, pronunciation adaptations, source models, checks and installation. The files named below are local takes. Platform codes come from the service pack.
 
 | Station | Platform codes | Clip |
 | --- | --- | --- |

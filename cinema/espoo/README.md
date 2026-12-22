@@ -4,7 +4,7 @@ An 84-second gameplay film for [RATIKKA](https://ratikka.emiliarepo.dev/). The b
 
 ## Reproduce the cut
 
-Use the expanded 1.4.0 tram build from this checkout with its matching 32-route `web/city`, local `web/audio/tracks/dawn.mp3` and `web/audio/speech/stops/E0772.mp3`. See [rebuilding](../../docs/rebuilding.md), [score](../../score/) and [speech playback](../../docs/speech-playback.md). The recorder needs Node 20+, Python 3.11+, Playwright Chromium with WebGL 2, Pillow with variable-font support, NumPy, SciPy and FFmpeg with libx264, AAC, loudnorm and ffprobe. Allow about 4 GB of working space beyond the prepared city.
+Use the expanded 1.4.0 tram build from this checkout with its matching 32-route `web/city`, local `web/audio/tracks/dawn.mp3` and `web/audio/speech/stops/E0772.mp3`. See [rebuilding](../../docs/rebuilding.md), [score](../../score/) and [speech playback](../../docs/sound.md#when-speech-plays). The recorder needs Node 20+, Python 3.11+, Playwright Chromium with WebGL 2, Pillow with variable-font support, NumPy, SciPy and FFmpeg with libx264, AAC, loudnorm and ffprobe. Allow about 4 GB of working space beyond the prepared city.
 
 Run from the root. Each capture opens one headless browser on loopback. Run the stages in order.
 
@@ -33,4 +33,4 @@ All output stays under ignored `build/espoo/`. The master is `RATIKKA-West-to-Es
 
 [Sound](../../browser-tooling/cinema/espoo/sound.ts) replays the per-frame inputs recorded at the game sound engine into its production Web Audio graph using an offline clock. Bells are cued at 15 and 73 seconds. [Mix](mix.py) resolves bar 16 of the original waltz *Aamun puolella* into its last two bars. The music drops under the Aalto call at 54.48 s. The mix targets −16 LUFS and −1.8 dBTP before AAC encoding.
 
-See [voice credits](../../docs/voices.md), [data credits](https://ratikka.emiliarepo.dev/data) and [sources](../../docs/sources.md). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+See [voice credits](../../docs/sound.md#street-voices), [data credits](https://ratikka.emiliarepo.dev/data) and [sources](../../docs/sources.md). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).

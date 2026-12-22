@@ -1,7 +1,7 @@
 """Kuusitie turnback and Mannerheimintie as far as Nordenskiöldinkatu.
 
 The YLRE edges belong to the street, independent of how many tram lines run
-on it. See docs/meilahti.md for the source records and inferred dimensions.
+on it. See docs/track-evidence.md for the source records and inferred dimensions.
 """
 from collections import defaultdict
 from math import ceil, floor

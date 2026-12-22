@@ -1,8 +1,12 @@
-# Tram controls
+# Controls
+
+Use this to look up a key, or when you change input, the cab desk, walking or Bird mode. The first half is for players.
+
+## Keyboard and mouse
 
 Press **P** to pause or resume. In Pause, use the up and down arrows to move between actions. Press **Enter** to choose one or **Esc** to go back. Use **Tab** and **Shift+Tab** to move between menu controls.
 
-## Walk, ride and drive
+### Walk, ride and drive
 
 | Where you are | What to do |
 | --- | --- |
@@ -13,38 +17,111 @@ Press **P** to pause or resume. In Pause, use the up and down arrows to move bet
 | Driving | Close the doors with **Space**. Once they shut, hold **W** or **↑** for power. Hold **S** or **↓** to brake, or **F** for emergency braking. Ring the bell with **B**. |
 | At the platform marker | Stop within 10 m of the marker. Press **Space** to open the doors. To change direction, stop, close the doors and press **R**. |
 
-See the [X54 desk](desk.md) for mouse and touch controls or the [gamepad guide](gamepad.md) for controller bindings.
+See the [X54 desk](#x54-drivers-desk) for mouse and touch controls or [gamepad](#gamepad) for controller bindings.
 
-## Cameras and map
+### Cameras and map
 
 On a tram, press **C** to cycle views. Choose **1** for the driver, **2** for a window seat, **3** for the aisle, **4** to follow, **5** for trackside or **6** for the front window. Drag to look around. Scroll or pinch to zoom. Press **V** to reset the view.
 
-Press **H** to hide or restore instruments. Open the city map with **M** or press **G** to explore in [Bird mode](lento.md) while the journey stays paused.
+Press **H** to hide or restore instruments. Open the city map with **M** or press **G** to explore in [Bird mode](#bird-mode) while the journey stays paused.
 
-## Walking and looking around
+### Walking and looking around
 
 Use **W A S D** to move, **Shift** to run and the left and right arrows to turn. Press **1** for first person, **2** to follow or **C** to switch. On touchscreens, move with the left pad and drag elsewhere to look.
 
 Click the scene to capture the mouse or drag to look without capture. Switching cameras releases the mouse. If the browser releases it, the game pauses. The browser may use the first **Esc** to dismiss its mouse capture banner. Press **P** to pause directly.
 
-See [walking and follow camera](walking.md) for how the camera handles walls and stairs.
-
-## Accessibility and comfort
+### Accessibility and comfort
 
 In **Settings → Controls**, adjust **Field of view**, **Look sensitivity** or **Invert vertical look**. The gamepad has separate speed and inversion settings. Turn on **High contrast instruments** to make prompts easier to read.
 
-**Reduce camera motion** removes the walking bob and skips [passenger camera transitions](ikkuna.md). For bilingual stop names and street dialogue, enable **Show speech captions** in **Settings → Sound**. Captions appear only while speech plays. See [sound settings](sound.md) for volume and mute controls.
+**Reduce camera motion** removes the walking bob and skips passenger camera transitions. For bilingual stop names and street dialogue, enable **Show speech captions** in **Settings → Sound**. Captions appear only while speech plays. See [sound settings](sound.md) for volume and mute controls.
 
-## Input and movement
+## X54 driver's desk
+
+In Drive, select the driver camera with **1**. Drag on the windscreen to look down and left. Hold the grip and drag up for power or down for braking. Releasing it returns the command to neutral. **V** restores the forward view.
+
+| Control | Action | Keyboard |
+| --- | --- | --- |
+| Plus and minus between the screens | Hold for power or braking | W / S |
+| Amber key or round amber button | Ring bell | B |
+| Blue key or outer rocker | Change ends when stopped with the doors closed | R |
+| Green key or round green button | Toggle doors | Space |
+| Round red button | Hold for emergency braking | F |
+
+The wing keys repeat power, doors, bell and brake, starting at the inside of the forward row. Each successive row starts one action later so amber always rings the bell. These assignments are game shortcuts. The existing controls and touch pedals remain available. On a small screen, pinch on the windscreen to zoom before using the smaller keys. Hovering shows a native tooltip with the keyboard equivalent.
+
+## Gamepad
+
+The browser must expose a connected controller with a standard layout, four axes and at least sixteen buttons. If needed, press and release a button to let the browser detect the pad. Centre both sticks and release the triggers before setting off. The first compatible controller in browser order controls the game.
+
+### Bindings
+
+Letters refer to the standard face positions. A is south, B east, X west and Y north. On a PlayStation-style pad these correspond to cross, circle, square and triangle.
+
+| Context | Controls |
+| --- | --- |
+| Menus | D-pad or left stick moves focus. Left and right change a selection, slider or time in five-minute steps. A activates a button or toggle. B, Menu or View goes back. |
+| Journey | Menu pauses. View opens the map. A uses the current interaction, such as boarding, standing, sitting or stepping out. |
+| Driving | RT applies power and LT brakes. Hold B for emergency braking. X operates the doors. LB changes direction when stopped with the doors closed and RB rings the bell. |
+| Riding | X opens seat selection. LB takes the controls and RB cycles journey speed. Use the left stick in the aisle. |
+| Walking | Left stick moves. Hold the left stick button to run. X waits for a tram near a stop. Either shoulder button toggles instruments. |
+| Camera | Right stick looks around. Click it to centre. Y changes view. D-pad up and down zoom, left toggles instruments and right enters Bird mode. |
+| Bird mode | Left stick flies, RT climbs and LT descends. Hold the left stick button for fast movement. A toggles cruise, X toggles orbit, RB changes pace and Y returns. |
+
+Settings → Controls includes a gamepad switch, independent look speed and vertical inversion, and an A/X swap during play. Menu bindings stay fixed. Use another input device to re-enable a disabled gamepad. Free text search still needs text input. A browser may require a trusted mouse, touch or keyboard gesture for audio or fullscreen.
+
+## Bird mode
+
+Freeze a journey to explore the streamed city from above. Leave Bird mode from anywhere to return to the same point in your journey.
+
+Choose **Bird mode** in Pause or press **G** during a journey. Your journey and its sound pause. Press **G**, **Esc** or **Return to journey** to resume. **P** and **M** return directly to Pause and City map. The sun button previews a summer evening without changing your trip time or saved weather.
+
+| Control | Flight |
+| --- | --- |
+| Drag, wheel or pinch | Look around and zoom |
+| WASD or left pad | Move horizontally, even while looking straight down |
+| R / F or touch arrows | Rise and descend |
+| Shift / Alt or tap the speed label | Fast and slow flight. Tap to cycle Glide, Fast and Slow |
+| Space or Cruise | Start level flight or stop to hover. Backward cancels cruise |
+| O or Orbit | Circle the tram when framed, otherwise the ground ahead. Move forward to close in, sideways to steer and vertically to change the angle |
+| V or double-click | Centre on the nearby journey or ease toward the horizon farther away |
+| H | Hide or restore flight controls |
+
+The camera uses the existing streaming budget and leaves the original session, cab, timetable and lens controls in memory. The save remains a journey. A distant return holds the last image while the original area streams back in. Orbital targets are fixed while simulation time is paused.
+
+## How input works
+
+`src/ui/controls.ts` reads the keyboard, mouse and touch, and `src/gamepad` reads a pad once per frame. Trams and the Metro take the same axes. [`src/core/driver-controls.ts`](../src/core/driver-controls.ts) owns the door and brake rules for both, while each vehicle keeps its own acceleration, speed limit and door motor. The axes object is reused each frame, so copy it before keeping a history.
 
 The canvas requests pointer lock on primary mouse release after a click within four CSS pixels. Only a fresh gesture can capture the mouse. Relative movement applies directly to the lens at 0.0024 radians per reported unit at default sensitivity. The browser and OS can affect the units. Keep the eligibility predicate in Controls and the camera mapping in Lens when extending this to another walking mode. Keep release and key clearing on each role transition.
 
 Keyboard turns and travel use the same 120 Hz clock. The velocity response takes about 56 ms to cover 63% of a speed change and 38 ms on release. Travel counts actual displacement after collision checks. Reduced motion disables footsteps in the camera and the follow camera's delayed extension. The camera always shortens immediately when blocked.
 
-## Reproducing the checks
+A turn uses the midpoint heading for travel. Forward and sideways input share one speed limit. The touch stick blends in over the outer fifth of its radius.
 
-After building the client, run `node --test tests/stride.test.mjs`, then `.venv/bin/python qa/controls.py` in the Playwright environment with the compiled city present. Add `--webkit` for WebKit. Captures go under the ignored `.local/stride` directory. The opening camera uses stop index 3, service time 56880 and a 1280 × 800 viewport. Chromium exercises both line 12 directions, limiting the second direction to at most 15 rendered frames per second.
+**Gamepad.** The stick dead zone is 16% and triggers start at 5%. The stronger pedal input wins across devices. After blur, disconnect or a switch between play and menus, a held input must return to neutral before it acts again, so a stuck accelerator cannot block a fresh brake press. The gamepad never makes keyboard events or asks for pointer lock.
 
-The simulated paths matched at 15, 24, 30, 50, 60, 90, 120 and 144 Hz in both turn directions. On Chromium 160 with ANGLE Metal, a 90-unit horizontal move turned the camera 0.216 radians. Playwright WebKit on Apple GPU exposed the API but declined capture. Dragging remained available. A physical Safari pointer-lock grant remains unverified.
+**Desk.** [`createDesk`](../src/desk/index.ts) turns a pointer into a ray in the cab's own coordinates and picks triangles in the existing meshes. The nearest moving part wins, and the moulding blocks hidden keys. Changing the cab geometry or finish IDs means rechecking the envelopes in [parts.ts](../src/desk/parts.ts). The simulator still decides whether the tram may move, change ends or open doors.
 
-At Hakaniemi, the first-person prompt sits above the wait action. In follow view a stop sign can partially obscure the walker. The ground query does not represent every narrow prop or shelter pane. The follow camera only avoids obstacles that query reports.
+**Follow camera.** The figure moves by the distance left after collision, so turning in place keeps the feet planted. On stairs each shoe samples its own ground.
+
+**Bird mode.** The session, cab and timetable stay in memory. The save remains a journey.
+
+## Checks
+
+| Need | Command |
+| --- | --- |
+| Movement and response at several frame rates | `node --test tests/stride.test.mjs` |
+| Desk, pad and Bird mode logic | `node --test tests/{control-desk,gamepad,kahva,lento}.test.mjs` |
+| Real browser input without a city | `.venv/bin/python qa/control_inputs.py` |
+| Walking and cameras in a city | `.venv/bin/python qa/controls.py`, with `--webkit` for WebKit |
+| Pad and Bird mode in a city | `.venv/bin/python qa/gamepad.py` and `.venv/bin/python qa/lento.py` |
+
+## Known gaps
+
+- Physical gamepads, pointer lock in Safari and mobile Safari have not been tried by hand.
+- The A/X swap is the only gamepad remapping.
+- The desk grip sits below the default view, some wing keys are partly hidden, and the small symbols give little help on touch screens.
+- A shoe crossing a stair edge can change height suddenly. Close walls can crop the feet in follow view, and a stop sign can hide the walker.
+- In Bird mode, poles, trees and wires can cut through the camera. An orbit can jump over a roof and lose its centre.

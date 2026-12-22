@@ -26,7 +26,7 @@ FENCES = (37933108, 37933111, 975184684, 975184685, 975184686)
 LAWNS = range(349806, 349813)
 SLATE = (349839, 349841, 349848, 350334)
 # Estimates on the open gravel area, aligned with the two edges of s162372.
-# Leave both crossing footways and the platform clear. See docs/karhupuisto.md.
+# Leave both crossing footways and the platform clear. See docs/landmark-evidence.md.
 PLAZA = (
     ('seatbox', 367.0, -1545.0, .66),
     ('seatbox', 373.0, -1540.0, .66),
