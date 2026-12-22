@@ -11,6 +11,12 @@ function memory(){
 }
 const date=()=>new Date('2026-12-22T10:00:00Z')
 
+test('a page hidden while it closes still counts as closed',()=>{
+  const a=createTrace(memory())
+  a.end('closed');a.end('background')
+  assert.equal(a.current.ended,'closed')
+})
+
 test('the next visit reads the last step of a page that was cut off',()=>{
   const store=memory(),first=createTrace(store,()=>1200,date)
   assert.deepEqual(first.past,[])

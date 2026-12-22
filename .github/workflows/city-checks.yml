@@ -122,6 +122,9 @@ jobs:
       - name: Slow phone ride in WebKit
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u qa/ride_pace.py
+      - name: Reload after a ride
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: python -u -m qa.reload
       - name: Flicker on moving vehicles
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: |
