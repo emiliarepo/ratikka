@@ -1,6 +1,6 @@
 """Film moving vehicles and people in the real client and measure flicker on them.
 
-Run python -m qa.moving_flicker CITY [--web web] [--shots saloon cars] [--settings light ultra] [--out DIR].
+Run python -m qa.moving_flicker CITY [--web web] [--shots saloon cars] [--settings light ultra] [--webgl] [--out DIR].
 CITY holds release.json beside city/. The camera is fixed to the body, so
 its paint, seats and walls should keep their brightness from frame to frame.
 """
@@ -91,6 +91,7 @@ def main():
     parser.add_argument('--shots', nargs='+', default=['all'], help='shots whose names contain one of these')
     parser.add_argument('--settings', nargs='+', choices=SETTINGS, default=list(SETTINGS))
     parser.add_argument('--times', nargs='+', choices=TIMES, default=list(TIMES))
+    parser.add_argument('--webgl', action='store_true', help='use the WebGL 2 fallback, as GitHub does')
     parser.add_argument('--out', type=Path, help='save the first frame and the marked flicker of each shot')
     args = parser.parse_args()
     if args.out:
@@ -105,7 +106,7 @@ def main():
                 page = pages[touch] = browser.new_page(viewport=dict(width=960, height=540), is_mobile=touch, has_touch=touch)
                 page.set_default_timeout(60_000)
                 page.on('pageerror', lambda error: errors.append(str(error)))
-                page.goto(url+'/?qa', wait_until='domcontentloaded')
+                page.goto(url+('/?qa&webgl' if args.webgl else '/?qa'), wait_until='domcontentloaded')
                 page.wait_for_function('window.__ratikkaSmoke && window.ratikka?.subway')
                 page.evaluate(tool)
             return pages[touch]
