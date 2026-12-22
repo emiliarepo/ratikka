@@ -28,4 +28,4 @@ For every entrance, go from train to street and back at eye height, including th
 - Take [matching pictures](../visual-check/SKILL.md) of each entrance and hall, day and night, and look at them.
 - Run the station's tests and the [combined check](../check-changes/SKILL.md). An automated journey can pass through an ugly or broken room.
 
-Report by entrance what matches the evidence, what is still wrong and what could not be verified. Do not call a station complete with an unwalked entrance.
+Report by entrance what matches the evidence, what is still wrong and what could not be verified. Record what stays wrong as [issues](https://github.com/emiliarepo/ratikka/issues). Do not call a station complete with an unwalked entrance.

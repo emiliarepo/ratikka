@@ -1,4 +1,5 @@
 import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import {drawnPicture} from '../../view/drawn.js'
 import {compassLiftGap,eastCompassHalf,eastCompassStart} from './compass-side-bank.js'
 import {kompassPiers,kompassShopEdge,retailEdge} from './kompass-atrium.js'
 import {Batch,type Point} from '../stations/frame.js'
@@ -26,12 +27,7 @@ export function kompassFinishFloor(end:number):readonly Rect[]{
 
 function texture(w:number,h:number,high:boolean,paint:(c:CanvasRenderingContext2D)=>void){
   if(typeof document==='undefined')return
-  const canvas=document.createElement('canvas')
-  canvas.width=w;canvas.height=h
-  const ctx=canvas.getContext('2d')
-  if(!ctx)return
-  paint(ctx)
-  const map=new CanvasTexture(canvas)
+  const map=drawnPicture(w,h,paint)
   map.colorSpace=SRGBColorSpace;map.anisotropy=high?8:2
   return map
 }

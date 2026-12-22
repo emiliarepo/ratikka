@@ -14,7 +14,7 @@ The settings are Light, Balanced, High and Ultra. `settings.quality` is 0, 1 or 
 | Film curve, lens, rain beads, weathered walls | No | No | Yes | Yes |
 | Real grass blades, windows that mirror the street | No | No | No | Yes |
 
-A device without floating point colour or 4× MSAA falls back to direct drawing. The title and the sunset poster skip the High look on purpose. Expect Ultra to need two to three times the GPU time of High in the centre.
+A device without floating point colour or 4× MSAA falls back to direct drawing. The title and the sunset poster skip the High look on purpose. Expect Ultra to need two to three times the GPU time of High in the centre. On an M1 Max at 2880 × 1800 it took 43 ms in a noon cab and 54 ms on a rainy night street. The owner accepts 15 to 20 frames a second there. Keep the cost of new effects off Light and phones.
 
 ## Where things are
 
@@ -70,9 +70,14 @@ Two faces in the same place fight for the same pixels, and which one wins change
 | --- | --- |
 | Overlapping faces inside models | `node qa/overlaps.mjs`, `node qa/coplanar.mjs` |
 | Depth ties along a route or in stations | `.venv/bin/python qa/depth_ties.py`, `qa/station_depth.py` |
+| Light that jumps on moving vehicles and people | `.venv/bin/python -m qa.moving_flicker CITY` |
 | Pixels that change while the camera creeps | `.venv/bin/python qa/temporal_flicker.py`, `qa/city_flicker.py` |
 
 A tie in these reports can be hidden or intended. Confirm it in motion before you change anything. Software rendering on GitHub does not show the same ties as a real GPU.
+
+## Sun shadows
+
+The sun map has two layers, in `src/view/shadows.ts`. Buildings, trees and other still things are redrawn every few frames. Whatever moves is drawn into a copy of that map every frame. A moving body that looks up its shadow from an earlier frame flickers, so add the group of anything that moves and casts a shadow to `stage.shadows.moving`.
 
 ## Checks
 
