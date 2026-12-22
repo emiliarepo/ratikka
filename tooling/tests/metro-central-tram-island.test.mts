@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {StationWalkSurface,stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {StreetPortals,crossedStreetPortal,joinStationContact} from '../web/metro/access/street-portal.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
 import {createCentralUpperAccess} from '../web/metro/central/upper-access.js'

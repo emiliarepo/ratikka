@@ -7,7 +7,7 @@ import {accessPoints} from '../web/metro/entrances/index.js'
 import {isHakaniemiNorth} from '../web/metro/east/hakaniemi-bank.js'
 import {passage} from '../web/metro/passage/layout.js'
 import type {Station} from '../web/metro/stations/frame.js'
-import {resolveHallCollision} from '../web/metro/passage/hall.js'
+import {resolveHallCollision} from './fixtures/passage-walk.mjs'
 
 const file=process.env.METRO_FILE??'web/city/metro.rc'
 const stages:Record<string,number[]>={'1000105':[1,2],'1000106':[1,1],'1000107':[0,2],'1000108':[0,1]}

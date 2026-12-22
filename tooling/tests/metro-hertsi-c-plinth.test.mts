@@ -14,7 +14,7 @@ import {hertsiHallTerrainHidden} from '../web/metro/hertsi/hall-ground-render.js
 import {hertsiRoute} from '../web/metro/hertsi/access.js'
 import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
 import {hertsiRawFoot} from '../web/metro/east-access/hertsi-ground.js'
-import {EastWalk} from '../web/metro/east-access/walk.js'
+import {EastWalk} from './fixtures/east-walk.mjs'
 import type {Point} from '../web/metro/stations/frame.js'
 
 const city=process.env.HERTSI_HALL_CITY
