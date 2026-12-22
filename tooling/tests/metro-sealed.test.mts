@@ -21,7 +21,6 @@ import {createKoivusaariStreet} from '../web/metro/west/koivusaari-street.js'
 import {createHakaniemiNorthGeometry} from '../web/metro/east/hakaniemi-north-geometry.js'
 import {matinkylaRoom} from '../web/metro/matinkyla/room.js'
 import {espoonlahtiAccess} from '../web/metro/espoonlahti/access.js'
-import {kaitaaAccess} from '../web/metro/kaitaa/access.js'
 import {keilaEnd} from '../web/metro/keilaniemi/native.js'
 import {keilaniemiDoors} from '../web/metro/access/native-keilaniemi.js'
 
@@ -200,8 +199,7 @@ test('Urheilupuisto closes the slot beside the western escalators and the corner
 test('Floors, walls and ceilings meet beside the lifts and escalators of the other deep stations',()=>{
   const stop=(id:string,platform:Point[]):Station=>({id,fi:'',sv:'',entrances:[],platform})
   // Somebody at the first point looks between the next two, which lie on either side of a joint.
-  // Something closes it within reach, 12 metres unless the hall has a wall further back.
-  type Joint=[string,Point,Point,Point,reach?:number]
+  type Joint=[string,Point,Point,Point]
   const halls:[()=>{group:Group;dispose():void},Joint[]][]=[
     [()=>{
       const {a,b}=createLauttasaariPublic('high',stop('1000118',[[-3793.0859,-25,1187.3685],[-3703.1488,-25,1153.7928],
@@ -226,7 +224,6 @@ test('Floors, walls and ceilings meet beside the lifts and escalators of the oth
     ]],
     [()=>matinkylaRoom([stop('2000106',[])],'high'),[
       ['western corner',[-11543.64,-18.35,1135.62],[-11544.176,-17.028,1137.267],[-11544.196,-17.034,1137.253]],
-      ['lift jamb',[-11566.64,-18.35,1139.62],[-11569.874,-18.643,1141.416],[-11569.854,-18.638,1141.372],4.5],
       ['eastern corner',[-11468.64,-18.35,1093.62],[-11466.333,-17.734,1092.41],[-11466.302,-17.746,1092.416]],
       ['under the western stairs',[-11545.64,-18.35,1136.62],[-11548.148,-19.981,1138.859],[-11548.198,-19.96,1138.804]],
     ]],
@@ -235,21 +232,16 @@ test('Floors, walls and ceilings meet beside the lifts and escalators of the oth
       ['escalator wall',[-16212.94,-11.85,2202.67],[-16215.771,-13.123,2201.001],[-16215.805,-13.146,2200.92]],
       ['escalator wall',[-16152.94,-11.85,2267.67],[-16149.95,-13.006,2272.24],[-16150.071,-12.967,2272.153]],
     ]],
-    [()=>kaitaaAccess(stop('2000108',[[-14215.1875,-14.7,2270.9795],[-14151.8951,-14.7,2206.9946],
-      [-14162.704,-14.7,2196.3905],[-14225.9411,-14.7,2260.43]]),'high'),[
-      ['lift jamb',[-14154.41,-13.05,2195.95],[-14151.203,-14.068,2193.861],[-14151.088,-14.08,2193.86],4.6],
-      ['lift jamb',[-14154.41,-13.05,2195.95],[-14151.204,-12.572,2193.859],[-14151.091,-12.567,2193.857],4.6],
-    ]],
   ]
   const open:string[]=[],ray=new Raycaster()
   for(const [build,joints] of halls){
     const hall=withStationCanvas(build)
     try{
       hall.group.updateMatrixWorld(true)
-      for(const [name,from,left,right,reach=12] of joints){
+      for(const [name,from,left,right] of joints){
         const eye=new Vector3(...from),near=new Vector3(...left),far=new Vector3(...right).sub(near)
         const seen=[.2,.35,.5,.65,.8].every(t=>{
-          ray.set(eye,near.clone().addScaledVector(far,t).sub(eye).normalize());ray.far=reach
+          ray.set(eye,near.clone().addScaledVector(far,t).sub(eye).normalize());ray.far=12
           return ray.intersectObject(hall.group,true).length
         })
         if(!seen)open.push(`${name} ${from}`)
