@@ -318,7 +318,7 @@ Which track every train used, and when it came and left, from Fintraffic's [trai
 
 ## Soundtrack
 
-Checked on 22 December 2026. Seven pieces of the [game’s music](sound.md#music) and the [auditions](../media/score/auditions/render.py) behind them use 276 recordings from two libraries by Versilian Studios, both under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) according to the licence file at the pinned commit.
+Checked on 22 December 2026. Eight pieces of the [game’s music](sound.md#music) and the [auditions](../media/score/auditions/render.py) behind them use 276 recordings from two libraries by Versilian Studios, both under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) according to the licence file at the pinned commit.
 
 | Library | Commit | Used for |
 | --- | --- | --- |

@@ -7,6 +7,7 @@ export const tracks={
   standing:['Merinäköala, seisomapaikka','1:58',-19],
   window:['Ikkunapaikka merelle','2:07',-19],
   metro:['Seuraava asema, sama tunneli','2:10',-19],
+  escalator:['Haitari liukuportaissa','2:11',-19],
   empty:['Tyhjä vaunu, valot päällä','2:08',-19],
   solo:['Vaihto Hakaniemessä, yksin','1:55',-19],
   kantele:['Lunta vaihteessa','2:07',-19],
@@ -18,10 +19,8 @@ export const tracks={
 export type TrackId = keyof typeof tracks
 const titles=['tango','standing'] as const
 type Title=typeof titles[number]
-/** Written but not approved yet. A line in `tracks` and the file make it play. */
-type Slot='escalator'
 /** How often each piece comes up in a scene, relative to the others. */
-type Pool=Partial<Record<TrackId|Slot,number>>
+type Pool=Partial<Record<TrackId,number>>
 export type JourneyPolicy = 'off' | 'sparse' | 'often'
 type Policy = JourneyPolicy | 'menu'
 export interface ScoreSettings {
@@ -94,7 +93,7 @@ function eligible<T extends TrackId>(pool:readonly T[],previous:TrackId|'',faile
 
 function poolFor({night=0,watery=0,weather,season,below,train}: ScoreScene):Pool{
   const dark=night>.46,waterside=watery>.28,winter=season==='winter'||weather==='snow'
-  if(below)return dark?{metro:3,escalator:2,empty:3}:{metro:3,escalator:3,standing:1}
+  if(below)return dark?{metro:3,escalator:2,empty:3}:{metro:1,escalator:1}
   if(weather==='rain'||weather==='mist')return {solo:1,empty:1}
   return {
     ...dark?{empty:3,solo:2,...!waterside&&{escalator:2}}:

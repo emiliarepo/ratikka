@@ -85,7 +85,7 @@ def exercise(browser, url, profile, touch=False):
     wait('readMix()[0][0]>.0001')
     tap('#foot [data-do="settings"]')
     tap('[data-tab="sound"]')
-    wait('document.querySelectorAll("[data-track]").length===10')
+    wait('document.querySelectorAll("[data-track]").length===11')
     page.screenshot(path=OUT/(profile+'.png'))
     print(profile, 'Menu',gauge(500), flush=True)
     setting('music',0)
