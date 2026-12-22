@@ -13,7 +13,6 @@ import {kamppiApron,kamppiArchive,kamppiHallY,kamppiStation,kamppiWestDoors,kamp
 import {createKamppiEastStreet} from '../web/stations/metro/kamppi/east-street.js'
 import {eastApron,eastLevel,eastVestibule,kamppiD,narinkkaWorld,narinkkaStart} from '../web/stations/metro/kamppi/east-fit.js'
 import {narinkkaOwner} from './fixtures/kamppi-routes.mjs'
-import {deferKamppiNarinkka} from '../web/stations/metro/kamppi/west-policy.js'
 import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
 import {auditNativeMouth} from './metro-mouth-audit.mjs'
 
@@ -43,10 +42,6 @@ test('Kamppi west grouped mouth audit in the same exact 34-door mount', {skip:!a
     assert.ok(mounted.every(d=>d.contact===mounted[0].contact&&d.group===mounted[0].group&&!d.contact.advanceSupport))
     const east='n256267084'
     assert(!own.atStation(kamppiStation).some(p=>p.entrance===east))
-    assert(deferKamppiNarinkka(kamppiStation,east,own))
-    assert(!deferKamppiNarinkka(kamppiStation,east,previous))
-    assert(!deferKamppiNarinkka('1000103',east,own))
-    assert(mounted.every(d=>!deferKamppiNarinkka(kamppiStation,d.entrance,own)))
     const meshTile=hydrate(packed('tiles/-5_0.rc')),base=await previous.fitTile(meshTile),joined=await own.fitTile(meshTile)
     const i=base.buildings.findIndex(b=>b.id===kamppiWestOwner)
     assert(i>=0);assert.notEqual(base.buildings[i],joined.buildings[i])
@@ -85,8 +80,6 @@ test('Kamppi D has its own native mouth and group without changing any of the 36
     const [w]=previous.componentsAt(kamppiStation)
     assert.notEqual(w.contact,d.contact);assert.notEqual(w.group,d.group)
     assert(!d.contact.advanceSupport&&!d.contact.interaction)
-    assert(!deferKamppiNarinkka(kamppiStation,kamppiD,registry))
-    assert(deferKamppiNarinkka(kamppiStation,kamppiD,previous))
     const map=registry.mapPoints([]).find(q=>q.entrance===kamppiD)!
     assert.deepEqual([map.x,map.y,map.z],narinkkaStart);assert.equal(map.station,kamppiStation)
     const tile=hydrate(packed('tiles/-4_0.rc')),base=await previous.fitTile(tile),joined=await registry.fitTile(tile)

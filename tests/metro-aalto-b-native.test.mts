@@ -107,8 +107,8 @@ test('the actual B portal frame and original island end expose a clear eye-level
       assert.equal(hits.length,0,JSON.stringify({d,h,hits:hits.map(a=>a.distance)}))
     }
     shell.dispose();map.dispose()
-    const original=createStations([s],'light',false,[s],new Map(),true,undefined,false)
-    const fit=createStations([s],'light',false,[s],new Map(),true,undefined,true)
+    const original=createStations([s],'light',false,[s],new Map(),{aaltoA:true})
+    const fit=createStations([s],'light',false,[s],new Map(),{aaltoA:true,aaltoB:true})
     const {stationFrame}=await import('../web/stations/parts/platforms/frame.js')
     const frame=stationFrame(s)
     const pane=fit.obstacles.filter(o=>frame.local([o.x,0,o.z])[0]<.2)

@@ -1,6 +1,5 @@
 import {westRoomFit} from '../stations/metro/admission/native-west.js'
-import {AALTO} from '../stations/metro/aalto/layout.js'
-import {mountedSourceSornainenA} from '../stations/metro/admission/source-sorn-a.js'
+import {platformFittings} from '../stations/metro/admission/platform-fittings.js'
 import type {JourneyInput} from '../travel/session.js'
 import {eastAccess} from '../stations/metro/admission/contract.js'
 import {eastStation} from '../stations/metro/admission/geometry.js'
@@ -8,7 +7,6 @@ import * as T from 'three'
 import {clamp} from '../core/route.js'
 import {stationRooms} from '../stations/parts/access/station-rooms.js'
 import type {Point} from '../stations/parts/platforms/frame.js'
-import {tapiolaPlaces} from '../stations/metro/tapiola/scenery.js'
 import type {Direction} from '../stations/tunnel/alignment.js'
 import type {M300Pose} from '../vehicles/m300/index.js'
 import {createBores} from '../stations/tunnel/index.js'
@@ -112,15 +110,14 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     openings.set(west.station,west.openings)
     layer.add(west.group)
   }
-  const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
-  const publicAalto=!!westRoomFit(street?.portals,stage.scene,data,AALTO)
+  const atlas=eastAccess(data)
   const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)&&!branch?.walks.has(s.id)):data.stations,
-    quality,!!data.helmakuja,data.stations,openings,publicAalto,tapiolaPlaces.get(stage.city.ground)?.room,publicAalto,sornA?.apron,true)
+    quality,!!data.helmakuja,data.stations,openings,platformFittings(street?.portals,stage.scene,data,stage.city.ground),true)
   // This ownership grant has no detached copy to render or walk against.
   const sourceEast=stage.sourceEast?.live()?stage.sourceEast:undefined
   const {east,scenery}=stage.city
   for(const place of [branch,east,...scenery])stations.obstacles.push(...place?.obstacles??[])
-  const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket)
+  const tunnels=createBores(data,quality)
   const people=metroPeople()
   const crowd=createCrowd(data.stations,[
     ...stations.obstacles,...(east?.crowdObstacles??[]),...scenery.flatMap(place=>place.crowdObstacles??[]),
@@ -229,7 +226,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
     for(const car of near)car.model.saloonLight(
       car===own&&trains==='high'&&view==='saloon'?1-light:0)
-    stations.tapiola?.update(j.clock)
+    stations.animate(j.clock)
     const audible=!paused&&!settings.muted&&!!settings.volume
     updateStationTraffic(eye,!!own&&view!=='exterior',audible)
     if(works.late.size&&!works.settling){

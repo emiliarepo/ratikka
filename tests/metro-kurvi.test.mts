@@ -55,7 +55,7 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
   assert.deepEqual(doors.map(d=>d.threshold),sourceSornainenDoors.map(d=>d.threshold))
   assert.deepEqual(doors.map(d=>d.entrance),station.entrances.map(e=>e.id))
   assert.deepEqual(doors.map(d=>d.streetName),['Vaasanpuistikko','Vaasanpuistikko','Hämeentie','Helsinginkatu','Hämeentie'])
-  const model=platformModels([station],'high',false,data.stations,new Map(),false,undefined,false,apron)
+  const model=platformModels([station],'high',false,data.stations,new Map(),{sornainen:apron})
   t.after(()=>model.dispose())
   const walkFrom=walkingRoom(city,doors,undefined,model.obstacles)
   const [foot,mouth]=apron.stations

@@ -16,6 +16,7 @@ import {eastPassage,publicLifts,publicPlan,publicProfile} from '../web/stations/
 import {approaches} from '../web/stations/metro/tapiola/street.js'
 import {hShaftWorld} from '../web/stations/metro/tapiola/h-shaft-optics.js'
 import {helmakujaDeck} from '../web/stations/metro/tapiola/h-deck.js'
+import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import {tapiolaPlaces} from '../web/stations/metro/tapiola/scenery.js'
 import {H_HALL_Y,H_PLATFORM_Y,H_POINT,isTapiolaH,upperHRoute,lowerHRoute} from '../web/stations/metro/tapiola/h-route.js'
 import {attachTapiolaHStageOwner} from '../web/stations/metro/tapiola/h-native-factory.js'
@@ -122,7 +123,7 @@ for(const hz of [15,60] as const)test(`Tapiola streets and both ticket halls con
   layers.bridges.add(tapiola.group)
   layers.landmarks.add(tapiolaRoom.group)
   tapiolaPlaces.set(ground,{deck:tapiola,room:tapiolaRoom})
-  assert.ok(attachTapiolaHStageOwner(h,scene,data,{ground,layers}))
+  assert.ok(attachTapiolaHStageOwner(h,new StreetPortals(doors,new Set([h.station]),new Set(doors.map(d=>d.surfaceKey))),scene,data,{ground,layers}))
   scene.updateMatrixWorld(true)
   tapiolaRoom.updateStreet({x:0,y:30,z:0},43200,new Map())
   assert.ok(!tapiolaRoom.group.visible&&!h.group.visible,'unloaded station')

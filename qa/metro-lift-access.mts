@@ -296,8 +296,8 @@ try{
   ground.eastAccess=mounted.surface
   assert(mounted.live()&&mounted.itisWest())
   const {mappedWalks,openings}=stationRooms(metro.stations,registry,[bankHall(central)],mounted.room)
-  const models=platformModels(metro.stations.filter(s=>!eastStation(s.id)),'light',!!metro.helmakuja,metro.stations,openings,true,undefined,true,
-    mountedSourceSornainenA(registry,scene,metro)?.apron)
+  const models=platformModels(metro.stations.filter(s=>!eastStation(s.id)),'light',!!metro.helmakuja,metro.stations,openings,
+    {aaltoA:true,aaltoB:true,sornainen:mountedSourceSornainenA(registry,scene,metro)?.apron})
   // The collision lists outlive the detached geometry. Keep only the
   // meshes used by the room contacts and the eastern floor probes.
   const obstacles=[...models.obstacles,...atlas.obstacles]

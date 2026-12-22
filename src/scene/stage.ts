@@ -7,7 +7,7 @@ import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-a
 import {Ground,bytes} from "../town/ground/spatial.js"
 import {section} from "../town/bridges/index.js"
 import {createEscalatorView} from '../stations/parts/escalator/index.js'
-import {vuorikatuLegacyCover} from '../town/landmarks/kaisa/index.js'
+import {streetArtwork} from '../town/landmarks/kaisa/index.js'
 import {crossedStreetPortal,StreetPortals,type StreetPortal} from '../stations/parts/access/street-portal.js'
 import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetActivation,type PreparedNativeStreetStage} from '../stations/metro/admission/native-activation.js'
 import {registerNativeStreetRenderers} from '../stations/metro/admission/native-renderer.js'
@@ -285,7 +285,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // arched crossing otherwise puts pavement through the train floor.
     paths.crossings=paths.crossings.filter(d=>d.way!=='w466088453')
   }
-  const artwork={vuorikatuCover:!!vuorikatuLegacyCover(paths.kaisa)}
+  const artwork=streetArtwork(paths)
   const surfaceKeys=new Set(Object.keys(routes))
   let portals:StreetPortals|undefined
   let preparedStreet:PreparedNativeStreetStage|undefined
@@ -399,7 +399,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   for(const {group} of halls)if(group)scene.add(group)
   if(portals)scene.add(...components.map(d=>d.group))
-  const joinedDoors=new Set(doors.filter(d=>nativeCenter&&d.join?.(scene,nativeCenter,city)))
+  const joinedDoors=new Set(doors.filter(d=>nativeCenter&&portals&&d.join?.(portals,scene,nativeCenter,city)))
   if(portals||closedEast?.length)city.ground.passageContact=(from,x,z)=>{
     if(closedEast?.some(r=>!(metroNetwork&&sourceEast?.canEnter(r.id))&&crossedStreetPortal({point:r.street,outward:r.outward,halfWidth:1.32},from,[x,from[1],z],true)))return false
     return portals?.pavement(from,x,z)
