@@ -18,7 +18,7 @@ type TraverseCity={
 }
 type TraverseStage={
   city:TraverseCity;gl:WebGL2RenderingContext;sky:object;track:object;life:object;fleet:object
-  display:{info:{render:{calls:number;triangles:number};memory:{geometries:number;textures:number};programs?:unknown[]}}
+  display:{info:{render:{calls:number;triangles:number};memory:{geometries:number;textures:number;programs:number}}}
   lens:{reset():void};layers:{terrain:{visible:boolean}}
   camera:{position:{toArray():number[]};matrixWorld:{elements:readonly number[]}}
 }
@@ -176,7 +176,7 @@ async ({speed,views,distance}:TraverseInput) => {
           throw Error('Replay interrupted at '+target)
         const info = s.display.info
         Object.assign(row,{calls:info.render.calls,triangles:info.render.triangles,
-          geometries:info.memory.geometries,textures:info.memory.textures,programs:info.programs?.length,
+          geometries:info.memory.geometries,textures:info.memory.textures,programs:info.memory.programs,
           active:c.active.size,pending:c.pending?.size,queue:c.renderQueue?.length,
           heap:heapSize()})
         if (target>=nextProbe || target===last) {

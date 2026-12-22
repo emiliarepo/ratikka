@@ -489,6 +489,8 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     if(changed&&row.crownList)markMacro(row)
   }
   return {root,trees,byKey,
+    /** Settles when the far skyline has arrived. The menu does not wait for it. */
+    skyline:Promise.resolve(later),
     /** Pages near the last eye. The first download may still be running. */
     async ready(patience=0){
       if(later&&patience)await Promise.race([later,new Promise(resolve=>setTimeout(resolve,patience))])
