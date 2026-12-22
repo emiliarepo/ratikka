@@ -40,7 +40,7 @@ TITLES = [
     (bar(26, 4), BEAT, 'place', 'Niittykumpu', ''),
     (bar(27), BEAT, 'place', 'Aalto-yliopisto', ''),
     (bar(27, 2), 2*BEAT, 'place', 'Koivusaari', ''),
-    (bar(27, 4), BEAT, 'line', 'Matkalippu?', 'ticket?'),
+    (bar(27, 4), 5*BEAT, 'line', 'Matkalippu?', 'ticket?'),
     (bar(30, 3), 2*BEAT, 'place', 'Kamppi', ''),
     (bar(35), 2*BEAT, 'place', 'Kalasatama', ''),
     (bar(35, 3), 2*BEAT, 'place', 'Siilitie', ''),
