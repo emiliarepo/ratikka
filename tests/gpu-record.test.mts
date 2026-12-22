@@ -138,3 +138,24 @@ test('glass, hooks and shadow passes are left to Three',()=>{
   s.scene.overrideMaterial=new MeshBasicMaterial()
   assert.equal(s.frame(walls),'ground house kerb lamp')
 })
+
+test('shapes with an order of their own are recorded too, each at its place',()=>{
+  const s=setup(),still=street(s)
+  // House shells stand hundreds of metres apart and come first, far ground comes last.
+  const shells=[-1,1,2,3].map(i=>s.item('shell '+i,i<0?20:i*190,-1)),far=[1,2,3,4].map(i=>s.item('far '+i,i*100,10))
+  const tram=s.item('tram'),flag=s.item('flag',0,-1),items=[...shells,flag,...still,tram,...far]
+  for(let i=0;i<20;i++){s.moved.add(tram.object);s.moved.add(flag.object);s.frame(items)}
+  s.moved.add(tram.object);s.moved.add(flag.object)
+  assert.equal(s.frame(items),'flag [shell -1 shell 1 shell 2 shell 3] tram [ground house kerb lamp] [far 1 far 2 far 3 far 4]')
+  assert.equal(s.recorder.repeated,12)
+})
+
+test('a shape that ignores depth keeps its place, and a new order moves a shape',()=>{
+  const s=setup(),still=street(s),film=['a','b','c','d'].map(name=>s.item(name,0,3))
+  for(const {material} of film)material.depthWrite=false
+  settle(s,[...still,...film])
+  assert.equal(s.frame([...still,...film]),'[ground house kerb lamp] a b c d')
+  for(const item of still)item.renderOrder=4
+  settle(s,[...film,...still])
+  assert.equal(s.frame([...film,...still]),'a b c d [ground house kerb lamp]')
+})
