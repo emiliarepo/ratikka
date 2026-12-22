@@ -27,7 +27,7 @@ def main(names):
     for song in names or SONGS:
         module = importlib.import_module(song)
         beats = 5 if song == 'snow' else 4
-        for label, text in module.CANDIDATES.items():
+        for label, text in getattr(module, 'CANDIDATES', {}).items():
             notes = [(at, keys[0], length) for at, keys, length, _ in tokens(text, beats) if keys]
             keys = [k for _, k, _ in notes]
             steps = [abs(b-a) for a, b in zip(keys, keys[1:])]

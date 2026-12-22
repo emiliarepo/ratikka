@@ -13,7 +13,7 @@ from scipy.ndimage import gaussian_filter1d, minimum_filter1d
 
 OUT = ROOT/'.local'/'auditions'
 KEY = studio.pitch
-SONGS = dict(tango='1-tango', night='2-night', city='3-city', metro='4-metro', snow='5-kantele')
+SONGS = dict(tango='1-tango', night='2-night', city='3-city', metro='4-metro', snow='5-kantele', escalator='6-escalator', standing='7-standing', empty='8-empty', solo='1b-tango-solo', shade='3b-city-calm')
 
 
 NAMES = 'C C# D D# E F F# G G# A A# B'.split()
@@ -106,7 +106,7 @@ class Part:
         y = y[:len(self.dry)-i]
         self.dry[i:i+len(y)] += (y*gain).astype(np.float32)
 
-    def line(self, bar, text, player, loud=(.6, .75, .6), touch=.94, legato=False, accent=.05, pan=0., octave=0, breath=True, spread=0., whole=False):
+    def line(self, bar, text, player, loud=(.6, .75, .6), touch=.94, legato=False, accent=.05, pan=0., octave=0, up=0, breath=True, spread=0., whole=False):
         """Play written music from a bar. loud is the arc of the whole line, and each phrase breathes inside it.
 
         Chords are played finger by finger unless whole is set, which hands the player all keys at once.
@@ -136,7 +136,7 @@ class Part:
                 hold = full*(.38 if "'" in marks else 1.02 if legato and tied else touch)
                 if '^' in marks:
                     hold = full+.12
-                shift = [k+12*octave for k in keys]
+                shift = [k+12*octave+up for k in keys]
                 for n, item in enumerate([shift] if whole else shift):
                     if self.song.silent:
                         break
@@ -148,7 +148,7 @@ class Part:
                     late = n*spread*self.rng.uniform(.7, 1.3)+(abs(self.rng.normal(0, .0025)) if n else 0)
                     self.put(start+late, y)
                 self.song.log += [(self.name, start-self.song.origin, hold, k, beat, start-self.song.seconds(self.song.swung(beat))) for k in shift]
-            before = max(keys)+12*octave if tied else None
+            before = max(keys)+12*octave+up if tied else None
 
     def rows(self, bar, text, strokes, gain=1.):
         """Drum rows: 'name: x..5' with one digit a step, any number of steps to the bar."""

@@ -1,5 +1,6 @@
 """1. Finnish tango on rails: Vaihto Hakaniemessä. D minor, 4/4."""
 import players as p
+from company import section, squeeze
 from desk import Song, beside
 
 TITLE = 'Vaihto Hakaniemessä'
@@ -64,19 +65,6 @@ def play(window=None):
     cellos = song.part('cellos', db=.5, pan=.34, wet=.3, hp=70, loose=.012)
     solo = song.part('violin', db=-1, pan=.16, wet=.4, hp=200, lp=8000, bells=[(3200, -5, 1.5)], lean=.014, loose=.012)
     drums = song.part('drums', db=12, wet=.2, hp=60, pan=.08)
-
-    def squeeze(rng, key, hold, v, origin=None):
-        slide = 0 if origin is None or abs(origin-key) > 5 or hold < .5 else p.np.sign(origin-key)*.5
-        return p.musette(rng, key, hold, v, 'swell' if hold > .45 else 'even', slide)
-
-    def section(name, attack=.09, release=.24):
-        def bow(rng, key, hold, v, origin=None):
-            slur = origin is not None
-            glide = None
-            if slur and 0 < abs(origin-key) <= 5:
-                glide = lambda t: (origin-key)*.55*p.np.exp(-t/.035)
-            return p.sample(rng, name, key, hold+.05, v, bend=glide, skip=.12 if slur else 0, release=release, attack=.05 if slur else attack)
-        return bow
 
     # Introduction: the call alone, answered by the strings, then the turn into the tempo.
     lead.line(1, 'A3:1 D4:1 E4:2 | Bb4:1.5 A4:.5 G4:1 F4:1 | E4:1 G#4:1 B4:1.5 D5:.5 | C#5:1 A4:.5 Bb4:.5 A4:.5 G4:.5 F4:.5 E4:.5', squeeze, (.5, .7, .82, .7), legato=True)
