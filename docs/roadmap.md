@@ -192,7 +192,7 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 The owner agreed to this order. Driver shifts, the current Helsinki start, winter, photo mode and ticket inspectors from the earlier list are done.
 
 1. **Release 2.3.0** with the flicker fix, the second new city and a fix for the iPhone crash.
-2. **Repository cleanup.** See [the layout request](#later-projects). Run nothing else large beside it.
+2. **Repository cleanup.** Follow the [cleanup plan](cleanup-plan.md), which answers [the layout request](#later-projects). Run nothing else large beside it.
 3. **Faster start.** Combine the roughly 890 script requests before the menu. The new city already shrinks the first download.
 4. **Road bridges.** Recount the main-road bridge sections without a deck on the new city, then close the gaps. Join the side roads that stop short at the interchanges near (−7200, −4400), (−16800, −5600) and (2000, −13200).
 5. **Smooth approach to Metro stations.** Started on 22 December. Build deep platforms in slices.
@@ -254,8 +254,8 @@ Add events and encounters at the new Metro and Ring Rail stations and in their s
 - **Waterfront.** Add vessel movements and passenger activity around the quays.
 - **Special services.** Retain rare SpåraKOFF appearances in ordinary service. Keep the optional two-car [summer circuit](surveys.md#spårakoff-circuit) as a later idea with staggered departures and a separate game timetable. Keep H and N services off the playable list.
 
-- **Simplify the repository layout (owner request, 22 December 2026).** The owner finds there are too many top-level folders. This comes next after 2.3.0. The shared-code, traffic and lamp work has merged. The second city bake and the flicker fix still have to land, because they change the same files. Start no other large change to `src/` until the moves are done. Make one move per pull request, with no behaviour changes.
-  - Drop the `tooling/` and `browser-tooling/` mirrors by keeping each TypeScript tool beside the code it serves. Check that Node can run them directly and raise the minimum Node version if needed.
+- **Simplify the repository layout (owner request, 22 December 2026).** The owner finds there are too many top-level folders. This comes next after 2.3.0. The shared-code, traffic and lamp work has merged. The second city bake and the flicker fix still have to land, because they change the same files. Start no other large change to `src/` until the moves are done. The owner approved the [cleanup plan](cleanup-plan.md) the same day. Each move is one script-made pull request with no behaviour changes, and `src/` moves in one go.
+  - Drop the `tooling/` and `browser-tooling/` mirrors by keeping each TypeScript tool beside the code it serves. They are still compiled, so the minimum Node version stays.
   - Move `types/` under `tests/`, join `score/` and `cinema/` as `media/`, and move `sources/` under `compiler/`.
   - Keep `functions/` at the root, where Cloudflare Pages looks for it.
   - Group the 68 `src/` folders by area, and split everyday checks from one-off investigations in `qa/`.
