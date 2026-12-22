@@ -17,11 +17,6 @@ import {KOIVUSAARI,sotkatieShaftHead,sotkatieShaftRun,sotkatieShaftRise,sotkatie
 export {sotkatieShaftHead,sotkatieShaftRun,sotkatieShaftRise,sotkatieWorld,sotkatieLocal}
 export const koivusaariStation=KOIVUSAARI,sotkatieDoor='n4107592801'
 export const sotkatieShell='bw92137700'
-export function localKoivusaariStreet(host=globalThis.location?.hostname,search=globalThis.location?.search){
-  if(host!=='localhost'&&host!=='127.0.0.1'&&host!=='[::1]')return false
-  const flags=new URLSearchParams(search)
-  return flags.has('qa')&&flags.has('koivusaari-street')
-}
 const [dirX,dirZ]=sotkatieAxis
 const bx=dirZ,bz=-dirX
 const rise=sotkatieShaftRise,run=sotkatieShaftRun

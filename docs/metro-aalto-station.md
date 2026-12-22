@@ -44,7 +44,6 @@ The first full native browser traversal proved the geometry, clock and Stage own
 
 ```sh
 METRO_AALTO_CITY=/path/to/immutable/archive/city node --test tests/metro-aalto-station.test.mjs
-.venv/bin/python qa/metro_keilaniemi_a_round_trip.py 'http://127.0.0.1:PORT' --station aalto --whole
 ```
 
 The native dry loop also found the legacy Väre window and wall owners (`bhsy101792024N windows`, `bhsy101792024N`) directly across the public aperture, and a separate legacy platform end panel and dummy bank across the platform throat. The final matched eye-height captures show a genuine open Väre threshold on approach and the actual signed escalators visible from the platform. The A-only openings preserve the existing island collision, platform height and B art. The original square hardscape, indoor side passage and all absolute roof heights still need work. On the platform-facing capture, the two flat apron floor surfaces still overlap and a slim side opening leaks light. For a future art pass, split floor ownership exactly where the A passage intersects the station end plane, and join the non-walkable sides of the changing passage profile without narrowing the real escalators.
@@ -57,9 +56,6 @@ After the Aalto/Keilaniemi art is installed with the private preview pack and ge
 
 ```sh
 node --test tests/metro-aalto-station.test.mjs
-.venv/bin/python qa/metro_aalto_station.py --web web
-.venv/bin/python qa/metro_walk.py --web web --hz 15 --frames 0 1
-.venv/bin/python qa/metro_walk.py --web web --hz 60 --frames 0 1
 ```
 
 The test samples floor/roof and signed belt motion at both graphics tiers; checks 24 door clearances across both tracks, eastbound boarding and westbound alighting, and does not synthesize a beyond-terminus boarding claim. The street walk captures actual first threshold and handoff positions instead of substituting a cinematic camera.
@@ -98,4 +94,4 @@ The pilot uses [the longer original paved public approach](https://www.openstree
 
 The only contact edit is the narrow notch in the true packed bhsy101769295F face, applied identically to its four existing halo copies. The physical route preserves first-person yaw and pitch and hands back to original setts rather than a new scene. The B-specific indoor and waterfront masks are render-only and don't qualify realism or visual fidelity. Existing A and its entrance geometry/contacts, the old island and collision, and both full 34-stop Line 15 directions remain intact. The actual facade and island throats are CPU-raycast from side offsets. Original floor, rail and timetable are not replaced.
 
-Local gate: exact 16-station inventory and loopback ?qa&aalto-b-street. The test metro-aalto-b-native.test.mjs takes METRO_AALTO_B_CITY pointing to the exact archive city folder after the build. This does not enable standalone local browser parity, moving lift, cold Continue, an alternate terrace/stair approach, A-to-B cross exit, or public release.
+The test `metro-aalto-b-native.test.mjs` takes METRO_AALTO_B_CITY pointing to the exact archive city folder after the build.

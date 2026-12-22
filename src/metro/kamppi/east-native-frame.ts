@@ -1,22 +1,6 @@
-import type {Scene} from 'three'
 import {treadClearance} from '../escalator/index.js'
-import type {StreetPortal} from '../access/street-portal.js'
-import {eastHead,eastHeight,eastHalf,eastRun,eastV,kamppiArchive,kamppiD,kamppiStation,narinkkaAxis,narinkkaLocal,narinkkaWorld} from './east-fit.js'
+import {eastHead,eastHeight,eastHalf,eastRun,eastV,narinkkaAxis,narinkkaLocal,narinkkaWorld} from './east-fit.js'
 import {eastLiftDepth,eastLiftHalf,eastShafts,eastLiftV} from './east-lift-fit.js'
-
-export function localKamppiEastNativeDepth(revision:string|undefined,{hostname,search}:Pick<Location,'hostname'|'search'>){
-  if(revision!==kamppiArchive||!['localhost','127.0.0.1','[::1]'].includes(hostname))return false
-  const f=new URLSearchParams(search)
-  return ['qa','kamppi-east-street','kamppi-east-lift','kamppi-native-depth'].every(x=>f.has(x))
-}
-export function kamppiEastNativeFrame(optIn:boolean,fromD:boolean,walking:boolean,station:string,
-    scene:Scene,doors:readonly StreetPortal[]){
-  // A/B/C share another bank. Presence of H72153 in this city doesn't
-  // retarget someone who started from the west or a regular Ride/Continue.
-  return optIn&&fromD&&walking&&station===kamppiStation&&doors.some(d=>
-    d.entrance===kamppiD&&d.station===station&&d.group.parent===scene&&
-    !!d.contact.advanceSupport&&!!d.additionalStationRoomCuts)
-}
 
 // Real +0.20 m Stage sea plane intersects both cabin footprints in
 // transit and the already fitted Gekko bank's sloped public air volume.

@@ -136,7 +136,7 @@ export function walkingNetwork({service,ground}:Pick<ReturnType<typeof geometry>
       const saved=j.save()
       assert(saved)
       const restored=new MetroJourney(service,obstacles,east,walks)
-      assert(restored.restore(JSON.parse(JSON.stringify(saved)),true))
+      assert(restored.restore(JSON.parse(JSON.stringify(saved))))
       j=restored
       person=j.person
       return j

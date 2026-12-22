@@ -316,14 +316,10 @@ function line(data:MetroData,d:MetroDirection,mixed:boolean){
   return {id,direction:d,stops,stations,tapiola,length,pose,limit,speedCeiling,runs,next,sample,at,restartExtra}
 }
 export type MetroRoute=ReturnType<typeof line>
-export function metroService(data:MetroData){return service(data,false)}
-export function metroEastCabPractice(data:MetroData){return service(data,true)}
-function service(data:MetroData,eastCabPractice:boolean){
+export function metroService(data:MetroData){
   const serviceDate=data.week
   data=hakaniemiPlatformData(data)
-  if(eastCabPractice&&((!data.eastProvenance&&!data.releaseWorld)||data.stations.length!==16||data.directions.some(d=>!d.eastLeadouts)))
-    throw Error('Eastern cab practice needs the qualified through tracks')
-  const mixed=!!data.releaseWorld&&!eastCabPractice&&!data.tapiolaCabPractice
+  const mixed=!!data.releaseWorld
   const routes=data.directions.map(d=>line(data,d,mixed))
   const vuosaari=data.vuosaariDirections?.map(d=>line(data,d,mixed))
   const corridors=vuosaari?[routes,vuosaari]:[routes]
@@ -338,10 +334,8 @@ function service(data:MetroData,eastCabPractice:boolean){
     const route=routes[id].runs[run.order]===run?routes[id]:vuosaari[id]
     junction.set(run,{previous:runs.at(i-1)!,next:runs[(i+1)%runs.length],route})
   }
-  const tapiolaCabPractice=data.tapiolaCabPractice===true
   const forLine=(line?:MetroTrip['line'])=>line==='M1'&&vuosaari?vuosaari:routes
-  return {stations:data.stations,routes,corridors,forLine,junction,easternBranch:data.easternBranch,tapiolaCabPractice,eastCabPractice,serviceDate,
-    throughService:!!data.releaseWorld&&!eastCabPractice,
-    tapiola:!eastCabPractice&&!tapiolaCabPractice&&data.tapiolaPocket?tapiolaService(data.tapiolaPocket,trunk,flight,week):undefined}
+  return {stations:data.stations,routes,corridors,forLine,junction,serviceDate,
+    tapiola:data.tapiolaPocket?tapiolaService(data.tapiolaPocket,trunk,flight,week):undefined}
 }
 export type MetroService=ReturnType<typeof metroService>

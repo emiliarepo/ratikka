@@ -114,12 +114,6 @@ actual moving camera as the original. Scheduled Ride still works.
 Both older modes refuse the extra terrain asset and all eastern scenery,
 and the private terrain receipt never modifies its source files.
 
-Reproduction: generate the optional bytes with
-`qa/metro_itis_trench_receipt.py CITY TERRAIN_TIF LIDAR_LAZ OUTPUT`
-and run `qa/metro_itis_west_cover.py CITY --require-trench` under the
-separate reviewed local pin. The approximate wall and terrain art are
-not an engineering survey or a public release qualification.
-
 ## West mouth render ownership (private only)
 
 The original under-deck tile has two incompatible visible levels: warmed
@@ -176,7 +170,3 @@ Acceptance (Chrome/WebGL on Mac):
   2,709 fallback-only); every excluded point is backed by the actual
   rendered formation. Tested road height retention and receipts with
   widened lip, increased top, wrong pin or unsupported survey claim.
-- Test entry points: `python qa/metro_itis_portal_sightline.py CITY --require-clear`
-  (also `--force-fallback` and `--quality 0`),
-  `python qa/metro_itis_mouth_water.py CITY --sweep --assert-dry`, and
-  `python qa/metro_itis_west_cover.py CITY --require-formation`.

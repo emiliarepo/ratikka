@@ -59,7 +59,6 @@ npm run build
 npm run typecheck
 node --test tests/metro-east-access.test.mjs
 PYTHONPATH=. python qa/metro_east_connectors.py
-python qa/metro_east_refusal.py
 ```
 
 The connector check instantiates the authored native Three.js/station meshes
@@ -143,7 +142,6 @@ activation prerequisites. Optional lifts are not claimed here.
 Repeat these checks when those assets qualify:
 ```sh
 PYTHONPATH=. python qa/metro_hertsi_access_seam.py VERIFIED_HERTSI_TILE EXACT_RAIL_STUDY
-python qa/metro_east_live.py EXACT_PRIVATE_CITY EXPECTED_EXACT_METRO_SHA
 ```
 
 The latter exits immediately if the game only launches ordinary Metro

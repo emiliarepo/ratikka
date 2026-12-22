@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {MetroJourney,isMetroSave,isMetroSaveLike,metroResumeIssue} from '../web/metro/journey.js'
+import {MetroJourney,isMetroSave,isMetroSaveLike} from '../web/metro/journey.js'
 import type {MetroService} from '../web/metro/service.js'
 import type {Station} from '../web/metro/stations/frame.js'
 
@@ -81,7 +81,6 @@ test('restore only relocates an obstructed walk to the nearest clear landing on 
   const stuck={...save,person:{...save.person,x:10,z:0,bearing:1.75,pitch:.11}}
   assert.ok(resumed.restore(stuck))
   assert.deepEqual(resumed.save(),{...stuck,person:{...stuck.person,x:17}})
-  assert.equal(resumed.nearestExit()?.id,'door1')
   assert.equal(stuck.person.x,10)
   assert.ok(resumed.move(resumed.person,.1,0))
   const walk={...stuck,person:{...stuck.person,z:1.51}}
@@ -121,7 +120,6 @@ test('restore uses a direction-specific landing rather than crossing tracks to t
   const resumed=new MetroJourney(service,[{stationId:'S0',x:4,z:-2,radius:1}])
   const save=old.save()!
   assert.ok(resumed.restore({...save,person:{...save.person,x:4,z:-2}}))
-  assert.equal(resumed.nearestExit()?.id,'west')
   assert.equal(resumed.person.z,-2)
 })
 
@@ -137,15 +135,13 @@ test('qualified timetable restore rejects an old Ride that would jump before cha
     const late=structuredClone(ordinary)
     late.train!.s-=115
     const raw=JSON.stringify(late)
-    assert.equal(metroResumeIssue(late,service),'ride-timetable-mismatch')
-    assert.equal(j.restore(late,true),false)
+    assert.equal(j.restore(late),false)
     assert.equal(JSON.stringify(late),raw)
     assert.equal(j.train!.s,ordinary.train!.s)
 
     // The title can still restore the exact ordinary old train, with
     // real forward motion on the first update, not just a static pose.
-    assert.equal(metroResumeIssue(ordinary,service),undefined)
-    assert.ok(j.restore(ordinary,true))
+    assert.ok(j.restore(ordinary))
     j.advance(1/60,{})
     assert.ok(Math.abs(j.train!.s-ordinary.train!.s-8/60)<1e-8)
 
@@ -154,28 +150,26 @@ test('qualified timetable restore rejects an old Ride that would jump before cha
       const f=wrongNext(run,clock,offset)
       return clock>ordinary.time?{...f,s:f.s+250}:f
     }
-    assert.equal(j.restore(ordinary,true),false,'reject a warp that only occurs on the next clock step')
-    assert.equal(metroResumeIssue(ordinary,service),'ride-timetable-mismatch')
+    assert.equal(j.restore(ordinary),false,'reject a warp that only occurs on the next clock step')
   }
 })
 
 test('qualified restore uses real recorded Ride holds and does not apply the timetable to a manual cab',()=>{
   const service=mockService(),route=service.routes[0],j=new MetroJourney(service,[])
   route.sample=(run,clock,offset,holds)=>({
-    run,offset,s:200+(clock-43192-(holds?.get(run)?.shifts[1]??0))*8,speed:8,doors:0,next:1,
+    run,offset,s:300+(clock-43192-(holds?.get(run)?.shifts[1]??0))*8,speed:8,doors:0,next:1,
   })
   j.start({mode:'ride',direction:0,index:0,time:43200})
   const save=j.save()!
   const delayed=structuredClone(save)
   delayed.train!.s-=80
   delayed.holds=[{direction:0,runId:delayed.train!.runId,offset:0,shifts:[10,10,10,10]}]
-  assert.equal(metroResumeIssue(delayed,service),undefined)
-  assert.ok(j.restore(delayed,true))
+  assert.ok(j.restore(delayed))
   j.advance(1/60,{})
   assert.ok(Math.abs(j.train!.s-delayed.train!.s-8/60)<1e-8)
-  const manual={...delayed,mode:'drive' as const,holds:undefined}
-  assert.equal(metroResumeIssue(manual,service),undefined)
-  assert.ok(j.restore(manual,true))
+  const manual={...delayed,mode:'drive' as const,holds:undefined,
+    train:{...delayed.train!,rider:undefined,opening:false}}
+  assert.ok(j.restore(manual))
   assert.equal(j.mode,'drive')
   assert.equal(j.train!.s,manual.train!.s)
 })

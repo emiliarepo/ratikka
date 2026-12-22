@@ -78,10 +78,6 @@ auditory chime recording, detailed equipment ID or finish claim.
   Both retained stair routes are also checked with the lift both off and on.
   Whole Metro CPU suite including the final shaft-volume check: 263
   passed, 70 optional fixture skips, zero failures.
-- `python qa/metro_kalasatama_north_lift.py http://127.0.0.1:PORT`
-  for a single ordinary Explore hardware witness from the A north
-  sidewalk to H0026, including empty call and occupied upward ride
-  (not a second repetitive manual descent).
 
 The browser run passed on private `1b6203a`, Chromium / ANGLE Metal
 (Apple M1 Max), 1320×820 on High graphics. Ordinary Explore from the A

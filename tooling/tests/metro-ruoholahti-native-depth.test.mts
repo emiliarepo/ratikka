@@ -12,7 +12,7 @@ import {remediationNativeStreetContract} from '../web/metro/access/native-releas
 import {StreetPortals,type StreetThreshold} from '../web/metro/access/street-portal.js'
 import {registerNativeStreetRenderers} from '../web/metro/access/native-renderer.js'
 import {nativeStreetAdmission} from '../web/metro/access/native-activation.js'
-import {nativeRuoholahtiFrame,ruoholahtiWestPublic} from '../web/metro/access/native-ruoholahti-area.js'
+import {ruoholahtiWestPublic} from '../web/metro/access/native-ruoholahti-area.js'
 import {createRuoholahtiStreet,harbourFlight,harbourHallPoint,harbourNativeSeaContains,harbourNativeSeaCut}
   from '../web/metro/west/ruoholahti-street.js'
 import {harbourLiftBack,harbourLiftCentre,harbourLiftDoors,harbourLiftFront} from '../web/metro/west/ruoholahti-lifts.js'
@@ -74,21 +74,16 @@ test('exact Ruoholahti doors bind their west component, preserve office shell an
   const decode=async (n:string)=>decodeEastAsset(await files.checked(n))
   const paths=await decode('paths.rc'),meta=await decode('city.json'),raw=hydrate(await decode('tiles/-10_3.rc'))
   const contract={...remediationNativeStreetContract,doors:ruoholahtiWestPublic.doors}
-  const host={hostname:'preview.example.test',search:''}
-  assert.equal(nativeStreetAdmission(host,stamp,pair,contract,data.stations).mode,'public')
-  assert.equal(nativeStreetAdmission({...host,search:'?qa'},stamp,pair,contract,data.stations).mode,'none')
+  assert(nativeStreetAdmission(stamp,pair,contract,data.stations))
   for(const quality of ['light','high'] as const){
     const list=ruoholahtiWestPublic.build(quality,data.stations,{vuorikatuCover:true})
     const registry=new StreetPortals(list,new Set(data.stations.map(s=>s.id)),new Set(Object.keys(routesFrom(paths))))
     const scene=new Scene()
     try{
-      assert.equal(registerNativeStreetRenderers(registry,scene,data,host,stamp,contract),2)
+      assert.equal(registerNativeStreetRenderers(registry,scene,data,stamp,contract),2)
       const owner=ruoholahtiWestPublic.staged(registry,scene,data)
-      assert(owner&&!nativeRuoholahtiFrame(registry,scene,data,true,station.id))
+      assert(owner)
       scene.add(owner.group)
-      assert(nativeRuoholahtiFrame(registry,scene,data,true,station.id))
-      assert(!nativeRuoholahtiFrame(registry,new Scene(),data,true,station.id))
-      assert(!nativeRuoholahtiFrame(registry,scene,data,false,station.id))
       const fitted=await registry.fitTile(raw)
       assert.equal(fitted.ground,raw.ground)
       assert.equal(fitted.blocked,raw.blocked)

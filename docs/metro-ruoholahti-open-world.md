@@ -1,8 +1,5 @@
 # Ruoholahti: independently walkable A and B, one hall and bank
 
-Private loopback candidate (`?qa&ruoholahti-street`) for the current verified
-16-station fixture. The ordinary production site is not changed.
-
 * [HSL 31 August 2026 wayfinding plan](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/ruoholahti_865x1180_31082026.pdf):
   A on Itämerenkatu returns at right angles into B on Itämerenkuja, with a
   single shared street-level ticket hall, three escalators and two lifts.
@@ -39,22 +36,10 @@ platform yet. WC and staff doors are not offered as passages.
 
 ## Verify
 
-After build and typecheck, run `node --test tests/metro-ruoholahti-street.test.mjs`.
-Point `RUOHOLAHTI_TILE` at the exact packed `-10_3.rc` to also exercise the
-bounded shell revision and prove the original roof faces survive. With the
-verified fixture on loopback, `qa/metro_ruoholahti_public.py BASE A` and
-`qa/metro_ruoholahti_public.py BASE B --width 390 --quality 2` exercise the
-actual sidewalks, shared bank, unchanged island, and opposite street exits
-with ordinary Explore keyboard input. The narrow configuration is not a
-physical touch/Safari device test. Each complete walk has 30 typed-waypoint
-checks and crosses two real street thresholds, reaching the opposite sidewalk
-via the packed platform without a camera snap or full depth clear. A rendered
-headroom regression also checks that the first covered escalator section has
-sufficient clearance but cannot show the road plane through its ceiling.
+After build and typecheck, run `node --test tests/metro-ruoholahti-street.test.mjs`. Point `RUOHOLAHTI_TILE` at the exact packed `-10_3.rc` to also exercise the bounded shell revision and prove the original roof faces survive. The narrow configuration is not a physical touch/Safari device test. Each complete walk has 30 typed-waypoint checks and crosses two real street thresholds, reaching the opposite sidewalk via the packed platform without a camera snap or full depth clear. A rendered headroom regression also checks that the first covered escalator section has sufficient clearance but cannot show the road plane through its ceiling.
 
 ## Separately gated local lift pilot
 
-Use `?qa&ruoholahti-street&ruoholahti-lifts` to exercise the two public lifts.
 The first flag alone keeps the previous A/B build; the normal build is unchanged.
 
 * The [current HSL cutaway](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/ruoholahti_865x1180_31082026.pdf)
@@ -92,11 +77,7 @@ stays intact. A saved stationary lower public vestibule requires its matching
 local lift-enabled geometry. Nearby solid panels, wrong-side doors, the lift
 with its cabin away, and the other car never admit a player for that car.
 
-`node --test tests/metro-ruoholahti-{lifts,street}.test.mjs` exercises both cars
-and both directions at Light/High with 15/60 Hz walking, variable lift frame
-spacing, empty summon and physical portal negatives. Run
-`qa/metro_ruoholahti_lifts.py BASE A` or `qa/metro_ruoholahti_lifts.py BASE B`
-for ordinary keyboard/browser rounds through both lifts and the packed platform.
+`node --test tests/metro-ruoholahti-{lifts,street}.test.mjs` exercises both cars and both directions at Light/High with 15/60 Hz walking, variable lift frame spacing, empty summon and physical portal negatives.
 
 The desktop A run passed all 44 ordinary Explore checkpoints, both physical
 street seams, both occupied vertical trips, and the walk onto the existing

@@ -17,7 +17,6 @@ Keep the prepared daylight city in web/city and the optional eight-stop metro.rc
 ```sh
 npm run build && npm run typecheck
 node --test tests/metro-kulosaari.test.mjs tests/metro-entrances.test.mjs tests/metro-outer.test.mjs
-nice -n 10 .venv/bin/python qa/metro_kulosaari.py
 ```
 
 The island test reads the eight-stop fixture directly. It checks all 24 left-hand door centres and 48 jambs against the packed platform, probes headroom and the rendered floor, and checks disposal in both qualities. Check for a skipped test when the fixture is absent. The other two suites exercise the installed daylight city.

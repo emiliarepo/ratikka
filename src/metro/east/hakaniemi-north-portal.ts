@@ -6,7 +6,6 @@ import {hakaniemiDeepOpening} from './hakaniemi-deep-lifts.js'
 import {createHakaniemiNorthGeometry,hakaniemiStreetCuts} from './hakaniemi-north-geometry.js'
 import {fitHakaniemiNorthShell,hakaniemiNorthAnchors as anchors,hakaniemiNorthLowerFit as mezzanine} from './hakaniemi-north-fit.js'
 
-export const hakaniemiLiftArchive='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'
 export function createHakaniemiNorthPortals(quality:'high'|'light',withStreetLift=false,withDeepLift=false):StreetPortal[]{
   const geometry=createHakaniemiNorthGeometry(quality,withStreetLift,withDeepLift)
   const fitTile=withStreetLift?(tile:Parameters<typeof fitHakaniemiNorthShell>[0])=>fitHakaniemiNorthShell(tile,true):fitHakaniemiNorthShell

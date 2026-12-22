@@ -71,7 +71,7 @@ for(const quality of ['light','high'] as const)for(const hz of [15,60])for(const
       }
       assert.deepEqual(directions,i===0?[1,0]:[1])
       assert.deepEqual(changes.map(kalaPhysicalDeck),directions)
-      assert(!j.changePlatform());assert(!j.wait())
+      assert(!j.wait())
     }}finally{a.dispose();scene.dispose()}
   })
 

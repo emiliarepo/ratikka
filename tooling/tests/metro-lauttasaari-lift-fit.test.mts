@@ -12,7 +12,7 @@ import {readReleasedEastService} from '../web/metro/data.js'
 import {releasedEast} from '../web/metro/east-access/release.js'
 import {streetPavementStep} from '../web/metro/access/street-portal.js'
 import {M300_WIDTH} from '../web/metro/m300/index.js'
-import {createLauttasaariStreet,gyldenUpper,otavantieMain,otavantieThreshold} from '../web/metro/west/lauttasaari-street.js'
+import {createLauttasaariPublic,gyldenUpper,otavantieMain,otavantieThreshold} from '../web/metro/west/lauttasaari-street.js'
 import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
 import {createOtavantieIncline,otavantieIncline as incline,otavantieInclineDryAt,otavantieInclineSeaCut} from '../web/metro/west/lauttasaari-incline-b.js'
 import type {Point} from '../web/metro/stations/frame.js'
@@ -105,7 +105,7 @@ test('exact B upper pavement exists; mapped platform walkway is missing and its 
   const owner=ground.identify(B2.upper[0],B2.upper[2]).feature?.id
   assert.equal(owner,'b793163') // Surface building retained above the deep station fit.
   for(const q of ['high','light'] as const){
-    const {a,b}=createLauttasaariStreet(q,station,true)
+    const {a,b}=createLauttasaariPublic(q,station)
     const body=b.probe.body
     try{
       const seam=streetPavementStep(b.portal,[-3648.03,outside.y,1112.79],
@@ -178,7 +178,7 @@ test('Otavantie sea rejection covers the narrow real dry shaft only',()=>{
 for(const hz of [15,30,60])test(`exact B street to native island and back uses the physical Otavantie car at ${hz}Hz`,{skip:!archive},()=>{
   assert.ok(archive)
   const {station}=exact(archive),t=otavantieThreshold
-  const {a,b}=createLauttasaariStreet(hz===30?'light':'high',station,false,true)
+  const {a,b}=createLauttasaariPublic(hz===30?'light':'high',station)
   const {portal,join}=b,contact=portal.contact
   const start:Point=[t.point[0]+Math.sin(t.outward),t.point[1],t.point[2]-Math.cos(t.outward)]
   const street:Point[]=[start,[...t.point],[-3644.21,4.69,1112.12],[-3644.04,4.69,1116.15],[-3642.5105,4.69,1120.1729],[...incline.head]]

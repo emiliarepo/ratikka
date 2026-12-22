@@ -60,23 +60,9 @@ Record a failed or unavailable connection even if another exit works.
 - `metro_entrances.py` draws signs and street approaches at selected
   poses. `metro_passage.py` probes older 8–12-station mesh fixtures and
   isolated escalator tracks, without the streaming city or ordinary input.
-- `metro_walk.py` seeds a location and uses the legacy constrained passage
-  adapter; it is a useful branch, lift-belt and street handoff regression,
-  not a connected-world qualification.
-- `metro_release_browser.py doors` covers the ten eastern Explore admissions
-  and compatible cold Continue at two viewport/input profiles; `access`
-  adds a representative Siilitie B real lift and Itäkeskus C boarding.
-  This does not certify the other 28 doors or every complete trip.
-- `metro_central_bank_local.py` starts by seeding a platform position
-  and checks the central bank, Kompassitaso, the Asematunneli landing and
-  three Continue poses. It deliberately omits the upper flight and
-  does not decide the pavement/door seam.
-- `metro_street_threshold.py` starts at the real Explore menu, walks
-  outside, turns, descends with the W key, then backs into the square
-  without an instant transfer. It logs contact-adjacent pose changes,
-  a render depth-clear witness, and optional screenshots at real poses.
-  The strict test rejects the old frame-depth clear. It does not assert
-  arrival at the platform or preservation of the live tram world.
+- `regional_selector.py --rooms` crosses every packed entrance of the staged
+  city both ways and rides the Metro through the ordinary menu. It does not
+  judge the look of a doorway or walk every lift.
 
 ## Qualification order and gate
 
@@ -119,38 +105,6 @@ the floor is visibly below street level. Without selecting a menu
 transfer, back out to the square, looking at the same opening. Use the
 left or right edge as a second check rather than asking the game to
 recenter. The playable win is not the appearance of an entry prompt.
-
-For automation, serve the paired 16-station package on loopback and run
-`python qa/metro_street_threshold.py http://127.0.0.1:PORT --require-depth`.
-The harness uses the real UI for both desktop and narrow viewports.
-Pass `--out DIRECTORY` to capture start, descent and returned street
-frames. On the old passage the strict assertion is **known red** even
-when player-pose deltas are small: it observes depth clears on the
-default render target near the door, not on offscreen shadows or
-fullscreen effects elsewhere. It separately tallies the known legacy
-passage call site. Use `--preview` on a loopback integration with
-`?qa&central-street`; use `--require-state` to add the checks for
-separation state replacement and hidden street actors. Those render
-flags do not prove an individually tracked tram was visible.
-
-When the new entrance's route is available, pass `--waypoints` a JSON
-array of objects with `name`, `point: [x,y,z]`, and optional `radius`,
-`heightTolerance` and `capture`. It must include the actual `platform`
-target below −20 m and end back outside Asema-aukio. Set regular
-intermediate centres in narrow moving-belt lanes instead of aiming
-at a single point 38 metres away. The helper steers with real arrow and
-W keys and checks the floor height reached, without setting player
-variables. This is a harness option, not proof the full path currently
-works.
-
-After the new upper link reaches the square-side stair, useful provisional
-lower anchors are: the square-stair head and foot with the fitted apron
-offsets; bank-local `(s,h,d)=(31.25,17.8,-7.5)` then
-`(41.3,17.8,-7.5)` to clear the hall furniture; `(41.3,17.8,-.9)`
-to line up with the main bank lane; and `(-2.2,0,-.9)` at the bottom,
-with intermediate grade checkpoints. These coordinates describe the
-current private mesh and need to be authenticated against the integrated
-game, not used to fit the real station to the test.
 
 ## Real public entrance registry, checked 17 December 2026
 
