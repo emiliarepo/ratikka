@@ -7,6 +7,7 @@ from pathlib import Path
 
 from qa.browser import chromium
 from qa.immersion import pinned_city
+from qa.trip import choose, chosen, go
 
 ROOT = Path(__file__).resolve().parents[1]
 PAD = '''()=>{let held=-1;const button=i=>({pressed:i===held,touched:i===held,value:i===held?1:0});
@@ -52,17 +53,24 @@ def main():
         page.goto(url+('&' if '?' in url else '?')+'qa')
         page.wait_for_function(READY)
         page.click('#journeys [data-do=drive]')
-        shift = page.locator('#shift-trips')
-        assert page.input_value('#shift-trips') == '0'
+        choose(page, '12-0', 3)
+        shift = page.locator('[data-sub=shift]')
+        assert shift.locator('b').inner_text() == 'Off'
         shift.focus()
-        page.keyboard.press('ArrowDown')
-        page.keyboard.press('ArrowDown')
-        if page.input_value('#shift-trips') != '2':
-            shift.select_option('2')  # macOS opens a native list for the arrow keys.
-        assert page.locator('#station option').count() == 1
-        assert page.inner_text('[data-do=launch]').strip() == 'Start shift'
+        for key in ('Enter', 'ArrowDown', 'ArrowDown'):
+            page.keyboard.press(key)
+        shots('lengths')
+        page.keyboard.press('Enter')
+        assert shift.locator('b').inner_text().startswith('2 trips')
+        # A shift starts with the vehicle's trip, and picking another stop ends the plan.
+        assert page.evaluate('ratikka.pages.form.index') == 0
+        choose(page, '12-0', 3)
+        assert shift.locator('b').inner_text() == 'Off'
+        shift.click()
+        page.click('[data-do=trips][data-value="2"]')
+        assert page.inner_text('[data-main]').strip() == 'Start shift'
         shots('plan')
-        page.click('[data-do=launch]')
+        go(page)
         page.locator('#load').wait_for(state='hidden')
         chip('Trip 1/2 · Leave')
         prompt('Open doors')
@@ -126,18 +134,18 @@ def main():
         assert page.locator('#scorecard').is_hidden() and page.locator('#shift').is_hidden()
         page.evaluate("ratikka.open('shift')")
         page.click('[data-do=another]')
-        assert page.input_value('#shift-trips') == '2'
-        assert f'Best on 12: {score}.' in page.inner_text('#scheduled-departure')
+        assert shift.locator('b').inner_text().startswith('2 trips')
+        assert f'Best on 12: {score}.' in page.inner_text('#trip-next')
         shots('another')
         # The Metro has single trips, and its train cannot skip a wait.
-        page.click('#route-dir')
-        page.fill('dialog input', 'M1')
+        page.fill('#trip-find', 'M1')
         page.keyboard.press('Enter')
-        page.wait_for_function('document.querySelector("#route-dir")?.value.includes("M1")')
-        page.select_option('#shift-trips', '1')
-        assert page.locator('#shift-trips option').count() == 2
+        assert chosen(page).startswith('M1-')
+        shift.click()
+        assert page.locator('[data-do=trips]').count() == 2
+        page.click('[data-do=trips][data-value="1"]')
         shots('metro-plan')
-        page.click('[data-do=launch]')
+        go(page, 'drive')
         page.locator('#load').wait_for(state='hidden')
         page.locator('#shift').wait_for()  # Its departure is only seconds away.
         shots('metro')

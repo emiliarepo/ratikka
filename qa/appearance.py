@@ -28,7 +28,7 @@ def check(page, url, folder):
         page.locator('[data-tab=display]').click()
         return page.locator('#appearance')
     def close():
-        page.locator('#page header [data-do=back]').click()
+        page.locator('#page [data-do=back]').first.click()
     def map_sample():
         return page.evaluate("""() => {
           const c = document.querySelector('#atlas canvas')
@@ -68,7 +68,7 @@ def check(page, url, folder):
     shot('changes')
     close()
     page.locator('#journeys [data-do=ride]').click()
-    page.locator('.line-choice').wait_for()
+    page.locator('.line-tile').first.wait_for()
     page.locator('#atlas canvas').first.wait_for()
     page.wait_for_timeout(700)
     shot('map-dark')
@@ -80,9 +80,9 @@ def check(page, url, folder):
     assert dark < 100 and light-dark>80,(dark,light)
     page.emulate_media(color_scheme='dark')
     theme('dark')
-    page.locator('.line-choice').click()
-    page.locator('.line-book[open]').wait_for()
-    shot('lines')
+    page.fill('#trip-find','hakan')
+    page.locator('.trip-found .trip-row').first.wait_for()
+    shot('search')
     page.keyboard.press('Escape')
     close()
     page.evaluate("ratikka.start({mode:'ride',key:'12-0',time:43200,index:0})")

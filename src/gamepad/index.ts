@@ -1,3 +1,4 @@
+import {step} from '../trip/spatial.js'
 import {Controller,type PadAction,type PadNavigation} from './input.js'
 import type {Session} from '../core/session.js'
 import type {Lens} from '../view/lens.js'
@@ -17,7 +18,7 @@ export interface PadPlayer {
   stage:{lens:InputLens}
   settings:PadPreferences
   pages:{type:string}
-  title:{buttons:readonly Element[],selected:number}
+  title:{buttons:readonly HTMLElement[],selected:number}
   action:(name:PadAction)=>void
   back:()=>void
 }
@@ -26,7 +27,7 @@ export interface PadPlayer {
 export const metroControlMode=(metro:PadPlayer['metro'])=>metro?.inputMode??metro?.journey.mode
 
 function navigation(action:PadAction|PadNavigation):action is PadNavigation{
-  return action==='back'||action==='accept'||action==='left'||action==='right'||action==='up'||action==='down'
+  return action==='back'||action==='accept'||action==='main'||action==='left'||action==='right'||action==='up'||action==='down'
 }
 
 function highlight(element:Element|null){
@@ -46,6 +47,12 @@ function navigate(app:PadPlayer,action:PadNavigation){
   }
   const root=directory??document.getElementById(page?'screen':'menu')
   if(!root)return
+  if(action==='main'){
+    const main=root.querySelector('[data-main],footer .confirm,.line-list button')
+    if(main instanceof HTMLButtonElement)main.click()
+    else if(!page)app.title.buttons[app.title.selected]?.click()
+    return
+  }
   const items=Array.from(root.querySelectorAll('button,input,select,a[href],[tabindex="0"]'))
     .filter(el=>el instanceof HTMLElement&&el.getClientRects().length&&!el.matches(':disabled,[aria-disabled=true]'))
   const active=document.activeElement
@@ -94,6 +101,7 @@ function navigate(app:PadPlayer,action:PadNavigation){
       }
     }
   }
+  if(page==='trip'&&current&&step(root as HTMLElement,action))return
   const i=current?items.indexOf(current):delta>0?-1:0
   const next=items[(i+items.length+delta)%items.length]
   if(next instanceof HTMLElement){
