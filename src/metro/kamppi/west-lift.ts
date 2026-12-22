@@ -25,6 +25,7 @@ export function westLiftGallery(group:Group,room:Batch,station:Station){
   const aisle=(s:number,d:number)=>{
     const x=s-offset,t=d-cross+.003*x
     if(x<kamppiWestEnd||x>2.24)return false
+    if(x<kamppiWestEnd+.3&&(t<3.6||t>8.1))return false
     const outside=frame.half(x)-.27
     if(t<0)return t< -8.67&&-t<outside-kamppiWestInset(x)
     return t>liftNose(x)+.18&&t<outside
@@ -81,8 +82,8 @@ export function westLiftGallery(group:Group,room:Batch,station:Station){
     add(){for(const {car} of cars)group.add(car.group)},
     contains(p:Point){return cars.some(({car})=>car.contains(local(p)))},
     aisle,
-    cuts:()=>[[plane(exit-.2,0,along.clone().negate()),plane(exit+.2,0,along),plane(0,left,side.clone().negate()),
-      plane(0,right,side),new Plane(new Vector3(0,-1,0),M+.07)]],
+    cuts:()=>[[plane(exit-.2,0,along.clone().negate()),plane(exit+.2,0,along),plane(0,left+.3,side.clone().negate()),
+      plane(0,right,side),new Plane(new Vector3(0,-1,0),M+.07),new Plane(new Vector3(0,1,0),-M-2.95)]],
     dispose(){free();plates();for(const {car} of cars)car.dispose()},
   }
 }

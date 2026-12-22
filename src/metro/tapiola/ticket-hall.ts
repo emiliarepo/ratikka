@@ -235,7 +235,7 @@ function kiosk(b:Batch,glass:Batch){
   b.box(x,-.088,z,w,.1,depth,0x928670)
   b.box(back,.01,z,.092,ceiling,depth,0xc0c1b4)
   b.box(back-.051,0,z,.016,.096,depth,0x78736b)
-  b.box(x,2.573,z,w,.889,depth,0x353639)
+  b.box(x,2.573,z,w,ceiling+.02-2.573,depth,0x353639)
   b.box(x,2.587,z,w+.077,.397,depth+.079,0xe1e0cf)
   b.box(x,2.578,z,w+.104,.035,depth+.103,0xf5f2e7)
   const frame=0x5d6160

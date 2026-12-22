@@ -9,6 +9,8 @@ import struct
 
 from shapely import LineString, Point
 
+from scripts.compact_tiles import unpack_heights
+
 ROOT = Path(__file__).resolve().parents[1]
 # Reviewed upstream FI:8 nodes only. The opposite-end node may be a repeater.
 APPROACHES = {'12-0': 14070155412, '12-1': 14070155416}
@@ -24,24 +26,31 @@ def foot(tile, x, z, materials):
     material = materials[base64.b64decode(tile['ground'])[index]]
     if material not in ('pavement', 'setts'):
         raise ValueError(f'Review mast surface {material}')
-    h = base64.b64decode(tile['h'])
+    # A packed regional city keeps its heights as byte planes.
+    h = unpack_heights(tile['hPlanes']).tobytes() if 'hPlanes' in tile else base64.b64decode(tile['h'])
     i = int(z)*193 + int(x)
     a, b, c, d = (struct.unpack_from('<h', h, 2*(i+j))[0] for j in (0, 1, 193, 194))
     u, v = x % 1, z % 1
     return (a+(b-a)*u+(c-a)*v if u+v <= 1 else d+(c-d)*(1-u)+(b-d)*(1-v))*.01
 
 
+def post(tile, x, z):
+    near = [(math.dist((p[1], p[3]), (x, z)), p[1], p[3]) for p in tile['props'] if p[0] == 'light']
+    return min(near)[1:] if near and min(near)[0] < 1 else (x, z)
+
+
 def line(points):
     return LineString([(x, z) for x, _, z, *_ in points])
 
 
-def compile_signals(root=ROOT):
-    cache, city = root/'.local/sources', root/'web/city'
+def compile_signals(root=ROOT, city=None):
+    cache, city = root/'.local/sources', city or root/'web/city'
     hashes = {}
 
     def read(path):
         raw = path.read_bytes()
-        hashes[str(path.relative_to(root))] = hashlib.sha256(raw).hexdigest()
+        name = Path('web/city')/path.relative_to(city) if path.is_relative_to(city) else path.relative_to(root)
+        hashes[str(name)] = hashlib.sha256(raw).hexdigest()
         if path.suffix == '.jsonl':
             return (json.loads(row) for row in raw.splitlines() if b'FI:8' in row)
         return json.loads(gzip.decompress(raw) if path.suffix == '.rc' else raw)
@@ -105,11 +114,13 @@ def compile_signals(root=ROOT):
         anchor = track.interpolate(s)
         x, z = round(anchor.x-3*tz, 4), round(anchor.y+3*tx, 4)
         tile = read(city/f'tiles/{math.floor(x/192)}_{math.floor(z/192)}.rc')
+        # A lamp post this close carries the signal too.
+        x, z = post(tile, x, z)
         y = foot(tile, x, z, meta['materials'])
         pole = Point(x, z)
         axes = [*tracks.values(), *(line(pts) for _, pts, *_ in tile['rails'] if len(pts) > 1)]
         clearance = min(axis.distance(pole) for axis in axes)
-        obstacles = [(px, pz) for _, px, _, pz, *_ in tile['props']]
+        obstacles = [(p[1], p[3]) for p in tile['props'] if p[0] != 'light' or (p[1], p[3]) != (x, z)]
         obstacles.extend((px, pz) for site in paths['contact'] for px, _, pz in site['bases'])
         if clearance < 2.45 or any(pole.distance(Point(p)) < 1 for p in obstacles):
             raise ValueError(f'Review clearance {fid}')

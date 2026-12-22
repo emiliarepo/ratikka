@@ -87,7 +87,7 @@ export function tietotieAisle(route:PassageLayout,b:Batch,panes:Batch,metal:Batc
       }else left(2.16,9,0,stone,[r,q,.29,.26])
       b.quad(wall(s,0,.009),wall(s+.009,0,.009),wall(s+.009,level(s),.009),wall(s,level(s),.009),0x696768)
       for(let z=1.08;z<Math.min(level(s),level(u));z+=1.08)left(z,z+.009,.012,0x74716e,[.54,.59,.72,.68])
-      const sill=(x:number)=>before?2.54:Math.max(.15,drop(x)-.1)
+      const sill=(x:number)=>before?2.54:Math.max(.15,drop(x)+.02)
       const side=(x:number,z:number,d=0)=>p(x,z,edge+d)
       const base=mid<flight.s?0x292a30:0x242226
       b.quad(side(s,-.08),side(u,-.08),side(u,sill(u)),side(s,sill(s)),base,[.38,.54,.79,1.11])
@@ -97,9 +97,12 @@ export function tietotieAisle(route:PassageLayout,b:Batch,panes:Batch,metal:Batc
       }
       if(before)continue
       const top=(x:number)=>side(x,roof(x))
+      // The folded ceiling of the escalator hall can rise above the glass where the two meet.
+      const crest=(x:number)=>side(x,roof(x)+.24)
       const low=(x:number)=>side(x,sill(x))
       panes.quad(low(s),low(u),top(u),top(s),0x708e96,[.24,.39,.61,.41])
       b.quad(low(s),low(s+.069),top(s+.069),top(s),soot)
+      b.quad(top(s),top(u),crest(u),crest(s),soot)
       for(const h of [.08,2.22,4.11]){
         const v=(x:number,d:number):Point=>[x,h+d,edge+.004]
         b.quad(v(s,0),v(u,0),v(u,.066),v(s,.066),soot)

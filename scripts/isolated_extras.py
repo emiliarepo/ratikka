@@ -16,7 +16,9 @@ def stage(root, city, work):
     for name in ('compiler', 'sources/fronts', 'sources/walkers'):
         shutil.copytree(root/name, work/name, ignore=shutil.ignore_patterns('__pycache__'))
     (work/'scripts').mkdir()
-    shutil.copyfile(root/'scripts/build.py', work/'scripts/build.py')
+    # The compiler reads packed heights through compact_tiles.
+    for name in ('build.py', 'compact_tiles.py'):
+        shutil.copyfile(root/'scripts'/name, work/'scripts'/name)
     for name in ('qa', 'sources/traffic', 'web/core', 'web/bridges', 'web/traffic'):
         (work/name).parent.mkdir(exist_ok=True)
         (work/name).symlink_to(root/name, target_is_directory=True)

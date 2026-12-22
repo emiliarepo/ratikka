@@ -45,8 +45,8 @@ interface Wanted {
  * The rest of the frame goes on, and the shape appears a moment later. In quiet
  * frames it also compiles for what is around the eye but not in view. `never`
  * names what must not be missing for even one frame. Those wait for their
- * shader as usual. */
-export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,now=()=>performance.now()){
+ * shader as usual. What `waits` names does too, but is compiled ahead when it can be. */
+export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D)=>boolean=()=>false,now=()=>performance.now()){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
   const eye=new T.Vector3(),at=new T.Vector3()
@@ -78,7 +78,7 @@ export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera
     if(last.get(o)===material||!drawable(o))return true
     const key=shapeKey(o)
     if(!known.get(material)?.has(key)){
-      if(on&&after<=0&&!never(o)){
+      if(on&&after<=0&&!never(o)&&!waits(o)){
         want(o,material,key,true)
         return false
       }
@@ -100,7 +100,9 @@ export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera
     return true
   }
   function finish(item:Wanted,end:number){
-    const {material,key,programs}=item
+    const {material,key}=item
+    // A tile may have gone while it waited, and its shader with it.
+    const programs=item.programs=item.programs.filter(p=>display.info.programs?.includes(p))
     if(now()<item.patience&&programs.some(waiting))return false
     // The first use reads a shader's inputs back.
     while(programs.length){

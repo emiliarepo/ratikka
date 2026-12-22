@@ -300,6 +300,9 @@ export function bankSoffit(q:Batch,roof:Batch,fit:ReturnType<typeof hakaniemiNor
       const u=end-r+(r-inset)*Math.sin(s/r)
       return p(u,side*(d-r+(r-inset)*Math.cos(s/r)),base+h*(top(u)-base))
     })
+    // The lower ceiling ends in a straight line. Carry it into the rounded corner.
+    const rim=(k:number)=>p(end-r+r*Math.sin(k*Math.PI/16),side*(d-r+r*Math.cos(k*Math.PI/16)),base)
+    for(let k=0;k<8;k++)q.quad(rim(k),rim(k+1),p(end,side*d,base),p(end,side*d,base),0x282728)
   }
   lining((d-r)*2,(s,h,inset)=>p(end-inset,s-d+r,base+h*(top(end-inset)-base)))
 }
@@ -506,7 +509,7 @@ export function crossGallery(q:Batch,y:number,signs:ReturnType<typeof concourseS
     for(let i=0;i<=count;i++)box(a+(b-a)*i/count,y+.28,z,.042,.76,.049,steel)
     box(mid,y+1,z,b-a,.051,.056,0xe2dfd8)
     box(mid,y+.31,z,b-a,.043,.052,0xbebebb)
-    box(mid,y+3.13,z,b-a,.101,.21,slate)
+    box(mid,y+3.13,z,b-a,.19,.21,slate)
   }
   for(const x of [213.34,214.31,215.05,216.02])box(x,y,south-.107,.073,1.15,.082,steel)
   for(const z of [north+.053,south-.053]){

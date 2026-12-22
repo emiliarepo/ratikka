@@ -10,6 +10,15 @@ Client-only versions leave both files in `deploy/` unchanged. Both HTML pages id
 
 The city has separate provenance. `ratikka-city` identifies the inventory. `ratikka-city-producer` identifies the source tree that produced the Metro companion. The browser and Pages preflight check that producer against the companion’s `core.appSourceSha256`. The current city came from commit `aeeddbe650c8fedeebba86375db040012278d9c4`. Its source digest matches the companion in geometry20. Earlier releases without a producer pin require the packaged tree itself to match.
 
+## Scripts in the packaged site
+
+`package_site.py` joins the compiled modules into the files in `dist/app`, using [esbuild](https://esbuild.github.io/) through `tooling/scripts/bundle.mts`. The desktop apps use the same files. `web/` stays one file per module for local play and tests.
+
+- **Splits follow the code.** Each `import()` and each worker becomes a file of its own, so there is no list to keep. Write a worker address as `new URL('./name.js',import.meta.url)`, or the bundler cannot find it.
+- **Names change with contents**, so browsers keep `/app/*` for a year. The HTML names the files and is checked on every visit.
+- **Keep `web/404.html`.** Without it Pages answers a missing script with the home page and status 200, and a browser would keep that for a year under the script's name.
+- The live check compares every script in `dist/app` with the deployed one.
+
 ## Prepare a complete city (local only)
 
 The published [Metro](metro.md) runs from Tapiola to Itäkeskus. Use the complete 16-station city and its matching Metro companion for release checks. The local `--metro koivusaari` compiler only builds the earlier ten-station section. Copying its `metro.rc` into a newer city breaks the pairing.
@@ -64,6 +73,9 @@ Neither command needs credentials. For staging after qualification, repeat the V
 Its successor `b051242118ac7e9b64cc5082553c671f8310754b95c6e996f941e8474fd8ee73`
 comes from [regional ground](regional-ground.md). Check it with the second
 command and its own directory.
+
+The 2.3.0 city `bee17157fe236121a3ef0657defc145a9306a1a69aef1c582a8d75bfa8c42bb4`
+adds bridges, banks and clear railways. Follow [the rebuilding guide](rebuilding.md) and check it the same way.
 
 The stage holds `release.json` beside `city/`. The marker is compact,
 sorted UTF-8 JSON with `format` equal to 3 and `files` mapping paths

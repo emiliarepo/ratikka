@@ -153,6 +153,23 @@ class CityRelease(unittest.TestCase):
         with patch.object(package_site, 'git', return_value=b''):
             self.assertEqual(package_site.city_producer('legacy', 'f'*64, 'c'*64), 'c'*64)
 
+    def test_live_check_compares_every_deployed_script(self):
+        dist = self.city / 'dist'
+        site = {'index.html': b'<meta name="ratikka-app" content="commit">',
+                'data.html': b'<meta name="ratikka-app" content="commit">',
+                'identity/ratikka-helsinki.png': b'png', 'app/main-AAAA.js': b'main', 'app/hall-BBBB.js': b'hall'}
+        for name, data in site.items():
+            (dist / name).parent.mkdir(parents=True, exist_ok=True)
+            (dist / name).write_bytes(data)
+        live = {**site, '': site['index.html'], 'city/city.json': b'{"cells":["0_0"]}', 'city/tiles/0_0.rc': b'0' * 65}
+        with patch.object(release, 'git', return_value=b'commit'), patch.object(release, 'pinned_city', return_value=None), \
+                patch.object(release, 'fetch_public', side_effect=lambda _, path: live[path]):
+            release.check_pages('https://test.invalid', dist, True)
+            # Pages answers a script that is not there yet with a page.
+            live['app/hall-BBBB.js'] = b'<!doctype html>'
+            with self.assertRaisesRegex(ValueError, 'Stale app/hall-BBBB.js'):
+                release.check_pages('https://test.invalid', dist, True)
+
     def test_pages_pretty_url_only_for_credits(self):
         for path, target in [('data.html', 'data'), ('city/r/abc/metro.rc', 'city/metro.rc')]:
             response = BytesIO(b'ok')

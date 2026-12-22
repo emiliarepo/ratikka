@@ -1,3 +1,4 @@
+import {trainNames,trainStock} from '../core/train-type.js'
 import {interchange} from '../lahijuna/transfers.js'
 import {connectingStop} from '../linjat/model.js'
 import type {Session,StartOptions} from '../core/session.js'
@@ -24,7 +25,7 @@ export interface FinderPages {
 
 const esc=(s:unknown)=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const direction=(d:FinderDirection)=>d.line+' → '+d.destination
-const title=(row:Selection)=>row.entry?(row.dir.vehicle?'Sm5 ':'Tram ')+row.number+' → '+row.dir.destination:row.name
+const title=(row:Selection)=>row.entry?(row.dir.vehicle?trainNames[trainStock(row.dir.line)]+' ':'Tram ')+row.number+' → '+row.dir.destination:row.name
 const platform=(row:StopRow)=>row.platform&&interchange(row.code)?'Platform '+row.platform:''
 // Stops on both sides of a street share a name, so a row says where its line goes.
 const subtitle=(row:SearchRow,filter?:FinderDirection|null)=>row.entry?(row.entry.stop>=0?'At ':'Next · ')+row.stop.name:
@@ -189,7 +190,7 @@ export class Finder{
     button?.scrollIntoView({block:'nearest'})
     if(row.dir)this.bar(row.dir)
     map.mark(row)
-    const label=row.entry?(row.dir.vehicle?'Board Sm5 ':'Board tram ')+row.number:row.dir?.metro?'Plan a ride':'Walk here'
+    const label=row.entry?(row.dir.vehicle?'Board '+trainNames[trainStock(row.dir.line)]+' ':'Board tram ')+row.number:row.dir?.metro?'Plan a ride':'Walk here'
     detail.innerHTML='<strong>'+esc(title(row))+'</strong><p></p><button class="confirm" disabled>'+label+icon('arrow')+'</button>'
     const status=detail.querySelector('p'),go=detail.querySelector('button')
     if(!status||!go)throw Error("Missing map detail controls")

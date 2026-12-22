@@ -242,6 +242,7 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
         from .ring_tiles import strip, extend_horizon
         strip(output, pbf.parents[1], terrain, branches)
     if branches:
+        preserved = [*preserved, *ring_north.lower_tracks(paths, branches)]
         ring_north.grade(output, branches, links, paths['rata']['spans'], paths['rata'].get('rockStation'), paths['rata'].get('kivisto', ()), preserved)
     if terrain is not None:
         extend_horizon(output, json.loads((base/'city.json').read_text())['bounds'][1])

@@ -56,6 +56,7 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
         return [x,h+y,z]
       }
       art.quad(pt(edge,2.25),pt(end,2.25),pt(end,4.14),pt(edge,4.14),0x0a1014,[.37,.82,1.42,.54])
+      for(const d of [edge,end])art.quad(pt(d,0,-.02),pt(d,0),pt(d,4.14),pt(d,4.14,-.02),0x0c181d)
       for(const d of [edge,centre,end]){
         const l=Math.max(edge,d-.141),r=Math.min(end,d+.141)
         art.quad(pt(l,0),pt(r,0),pt(r,2.26),pt(l,2.26),0x0c181d,[1.13,1.7,.64,.34])
@@ -115,7 +116,7 @@ export function nativeBank(route:PassageLayout,plan:AaltoLevels,f:AaltoFlight){
       panel(length,edge,end,3.45,4.62,0x382e2b)
       panel(length+.017,edge,end,3.437,3.492,0x202126)
     }
-    for(const d of [edge,end])wall(d+Math.sign(centre-d)*.009,0,2.14,0,high+3.73,0x373a3d)
+    for(const d of [edge,end])wall(d+Math.sign(centre-d)*.009,0,2.14,0,high+(overlook?4.26:3.73),0x373a3d)
     if(campus){
       panel(2.06,edge,end,3.04,high+3.77,0x212932)
       for(const d of [edge,centre])for(let i=0;i<5;i++){

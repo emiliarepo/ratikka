@@ -50,6 +50,12 @@ def exercise(browser, url, profile, seconds=0):
         check("new Set([...document.querySelectorAll('[id]')].map(e=>e.id)).size===document.querySelectorAll('[id]').length")
 
     def act(action):
+        # With a keyboard the play screen shows only Pause and one prompt.
+        keys = {'camera': 'c', 'map': 'm', 'doors': 'Space'}
+        if not touch and action in keys:
+            page.keyboard.press(keys[action])
+            page.wait_for_timeout(125)
+            return
         control = page.locator('[data-do="'+action+'"]:visible').first
         if touch:
             control.tap()
