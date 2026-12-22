@@ -1,13 +1,15 @@
 """Measure music, vehicle and announcement levels in the real client, in LUFS over 400 ms.
 
-nice -n 15 .venv/bin/python qa/music_balance.py tram metro street
+STAGE holds city/ and release.json, as for the visual checks.
+nice -n 15 env PYTHONPATH=.:qa .venv/bin/python -m qa.music_balance "$STAGE" tram metro
 """
 import argparse
 import json
 import math
 from pathlib import Path
 
-from browser import ROOT, chromium, serve
+from qa.regional_rooms import expose_player
+from qa.regional_selector import ROOT, chromium, pinned_city
 
 # K-weighted power of everything that reaches the output, one meter for each source, taken on the audio thread.
 METERS = r"""() => {
@@ -53,25 +55,27 @@ STARTS = dict(tram=dict(mode='drive', key='12-0', s=700, time=57600, view='cab')
 
 
 def loud(rows, bus=None):
-    """Mean level of the busiest-to-quiet middle of a stretch. No bus means all of them."""
+    """Mean level of a stretch. No bus means all of them."""
     power = [row[bus+1] if bus is not None else sum(row[1:]) for row in rows]
     return round(-.691+10*math.log10(max(1e-12, sum(power)/max(1, len(power)))), 1)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('stage', type=Path)
     parser.add_argument('scenes', nargs='+', choices=[*STARTS, 'metro'])
     parser.add_argument('--piece', help='Play this piece instead of the next one')
-    parser.add_argument('--root', type=Path, default=ROOT/'web')
     args = parser.parse_args()
-    with serve(args.root) as url, chromium() as browser:
+    with pinned_city(args.stage, ROOT/'web') as url, chromium() as browser:
         for scene in args.scenes:
             page = browser.new_page(viewport=dict(width=800, height=500))
             page.set_default_timeout(150000)
+            page.on('console', lambda m: 'navailable' in m.text and print(m.text[:300], flush=True))
             page.add_init_script('('+METERS+')()')
-            page.goto(url+'/?qa')
-            page.wait_for_function('window.ratikka && window.__ratikkaSmoke')
-            page.evaluate("""()=>{const a=window.app=ratikka;Object.assign(a.settings,{quality:0,resolution:.6,shadows:false,reflections:false,optics:false,
+            expose_player(page)
+            page.goto(url)
+            page.wait_for_function('window.player && window.__ratikkaSmoke')
+            page.evaluate("""()=>{const a=window.app=player;Object.assign(a.settings,{quality:0,resolution:.6,shadows:false,reflections:false,optics:false,
               journeys:'off',live:false,weather:'clear',season:'summer'});a.stage.resize()
               const box=document.getElementById('speech-caption');window.calls=[]
               new MutationObserver(()=>calls.push([a.score.ctx.currentTime,box.textContent])).observe(box,{childList:true,characterData:true,subtree:true})}""")

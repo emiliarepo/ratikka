@@ -82,10 +82,19 @@ In sound settings, **Music on journeys** defaults to **Now and then**. The first
 
 ### Balance
 
-BALANCE
+Measured in Chromium on 22 December 2026 at the default volumes, K-weighted. The call column holds everything heard during the call.
+
+| Place | Travel sounds | Music | Call | Music during the call |
+| --- | ---: | ---: | ---: | ---: |
+| Tram cab at speed | −27 to −28 | −37 | −21.5 | −44.5 |
+| Tram saloon | −31 to −34 | −37 | −22 | −44.5 |
+| Metro saloon between stations | −27 | −33 to −37 | | |
+| Metro saloon at a station | −33 to −37 | −31 to −32 | −23 | −38 |
+
+Music is meant to sit under a moving vehicle and come forward at stops. One run each, so treat differences under 2 dB as equal.
 
 ```sh
-nice -n 15 .venv/bin/python qa/music_balance.py tram metro
+nice -n 15 env PYTHONPATH=.:qa .venv/bin/python -m qa.music_balance "$STAGE" tram saloon metro
 ```
 
 ### Add or replace a piece
