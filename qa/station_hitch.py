@@ -65,6 +65,7 @@ HOOKS = {
         (r'live\?\.dispose\(\);', "built('free room ' + [x, z].map(Math.round), () => live?.dispose());"),
     ],
     '**/rata/index.js*': [
+        (r'const step = (\(site\.job \?\?= buildStation\(.*?\)\)\.next\(\));', "const step = built('train step', () => (site.job ??= buildStation(site.data, mat, lit, sky)).next());"),
         (r'site.live = buildStation\(site\.data, mat, sky\)', "site.live = built('train station ' + [site.x0, site.z0].map(Math.round), () => buildStation(site.data, mat, sky))"),
     ],
     '**/metro/crowd/index.js*': [

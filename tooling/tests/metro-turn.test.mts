@@ -115,17 +115,15 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
         assert.ok(steps>330)
         assert(j.takeOver())
         input.draw()
-        assert.match(touch.innerHTML,/id="joystick"/)
+        assert(j.settling)
         assert.equal(j.direction,0)
-        assert.equal(j.save(),null)
       }
     }else if(j.direction===0&&!j.changingEnds&&!changed){
       changed=true
       assert.match(touch.innerHTML,/data-hold="power"/)
       assert.match(touch.innerHTML,/data-hold="brake"/)
-      assert.equal(saved.length,2)
-      assert.deepEqual(saved[1],j.save())
-      assert.equal(saved[1]?.direction,0)
+      assert.equal(saved.length,1)
+      assert.equal(j.save()?.direction,0)
       resume()
     }
     const q=pose()

@@ -1,6 +1,7 @@
 import type {Cut} from './ground-cuts.js'
 import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
 import {group,xyz,type Batch,type Point} from '../view/mesh.js'
+import {glowing} from './station-batch.js'
 
 // Traficom station survey, appendix 17, pp. 5–7. The rock lining is
 // independent of the two protective canopies over the walking decks.
@@ -67,7 +68,7 @@ export function malminkartano([a,b]:[Point,Point],m:Batch,root:Group){
         m.beam(point(j,s),point(j,t),.042,.042,metal)
       }
       m.beam(at(5.03*side,4.11,s),at(5.03*side,4.11,t),.14,.16,0x343338)
-      m.beam(at(5.03*side,4.01,s+.44),at(5.03*side,4.01,t-.44),.13,.052,0xfff6d5)
+      m.beam(at(5.03*side,4.01,s+.44),at(5.03*side,4.01,t-.44),.13,.052,glowing)
       m.beam(at(6.76*side,.551,s),at(6.76*side,.551,t),.56,.022,0xded7c6)
     }
   }
