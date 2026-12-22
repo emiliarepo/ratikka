@@ -47,7 +47,9 @@ function release(buffer:ArrayBuffer){
   transferable.transfer?.(0)
 }
 
-function slices(buffer:ArrayBuffer){
+/** The bytes in small parts. Safari inflates everything it is given at once
+ * into a single part, so a whole file would come back whole. */
+export function slices(buffer:ArrayBuffer){
   const source=new Uint8Array(buffer)
   let cursor=0
   return new ReadableStream<Uint8Array<ArrayBuffer>>({
