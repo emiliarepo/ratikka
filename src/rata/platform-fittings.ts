@@ -1,7 +1,7 @@
 import {Box3,BufferAttribute,BufferGeometry,CanvasTexture,InstancedMesh,Mesh,MeshBasicMaterial,SRGBColorSpace,Triangle,Vector3,type Object3D} from 'three'
 import {Batch,group,xyz,type Point} from '../view/mesh.js'
 import type {Berth} from './berths.js'
-import {ROW,WIDTH,drawBoard,status,type Departure,type Departures} from './departures.js'
+import {ROW,WIDTH,drawBoard,drawDial,status,type Departure,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
 import {StationBatch,glowing} from './station-batch.js'
 
@@ -45,22 +45,13 @@ function deckOf(berth:Berth,s:number,surface:Surface,back:number){
   return width>5.2?(edge+far)/2:Math.max(far-back,edge+1.3)
 }
 
-function dial(c:CanvasRenderingContext2D,y:number){
-  c.fillStyle='#22282c';c.fillRect(0,y,ROW,ROW)
-  c.translate(ROW/2,y+ROW/2)
-  c.fillStyle='#f7f6ef';c.beginPath();c.arc(0,0,58,0,7);c.fill()
-  c.fillStyle='#16191b'
-  for(let i=0;i<12;i++){c.save();c.rotate(i*Math.PI/6);c.fillRect(-3,-54,6,i%3?11:17);c.restore()}
-  c.setTransform(1,0,0,1,0,0)
-}
-
 /** One picture for a whole station: a row for each track and the clock face. */
 function picture(berths:readonly Berth[]){
   const canvas=document.createElement('canvas')
   canvas.width=WIDTH;canvas.height=ROW*(berths.length+1)
   const c=canvas.getContext('2d')
   if(!c)throw Error('Departure displays require a 2D canvas context')
-  dial(c,berths.length*ROW)
+  drawDial(c,0,berths.length*ROW)
   const map=new CanvasTexture(canvas),shown=berths.map(()=>'')
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
