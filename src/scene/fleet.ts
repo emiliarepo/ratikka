@@ -2,7 +2,7 @@ import {isTrain,trains} from '../vehicles/train-type.js'
 import {runningTrain} from '../vehicles/commuter/service.js'
 import {createX34} from '../vehicles/x34/index.js'
 import {saloonCamera} from '../vehicles/saloon/camera.js'
-import {occupied} from '../vehicles/saloon/layout.js'
+import {lampLevel,occupied} from '../vehicles/saloon/layout.js'
 import * as T from 'three'
 import {fleetFor} from '../vehicles/artic/livery.js'
 import {createTram} from '../vehicles/artic/index.js'
@@ -185,6 +185,7 @@ export class Fleet{
       this.passengers.push({...person,x,y,z,yaw:body.rotation.y+turn})
     }
     if(this.passengers.length||this.hadPassengers){
+      this.carriages.setLamps(lampLevel(ctx.night))
       this.carriages.update({...ctx,eye,people:this.passengers,cars:[]})
       this.hadPassengers=this.passengers.length>0
     }
