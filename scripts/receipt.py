@@ -34,6 +34,8 @@ def snapshot(cache, city):
         inputs = [key for key in inputs if not key.startswith('north/')]
     if 'signals.rc' in meta['extras']:
         inputs.append('signals/lights.json')
+    if (cache / 'lamps/lamps.json').is_file():
+        inputs.append('lamps/lamps.json')
     if '2-0' in routes:
         inputs += ['etela/helsinki/manifest.json','etela/osm/manifest.json','etela/osm/features.jsonl']
     if '5-0' in routes:

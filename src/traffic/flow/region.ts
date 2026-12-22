@@ -2,7 +2,7 @@ import {asset} from '../../core/city-url.js'
 import type {Ground} from '../../core/spatial.js'
 import {Flow,type Body,type FlowCar,type Reach} from './index.js'
 import {createFleet,type FleetCar} from './fleet.js'
-import {packedWays} from './map.js'
+import {flatWays} from './map.js'
 import type {Net} from './net.js'
 import {loadRoads,surveyed,type RoadRequest} from './roads.js'
 import {createSite,reserveMotorway} from './site.js'
@@ -29,7 +29,8 @@ export function roadRequest(traffic:unknown,{ground,horizon,bounds,routes}:City,
     const [x,y,z]=points[i],low=site.relief(x,z)
     if(low===undefined||Math.abs(y-low)<3.5)rails.push(x,z)
   }
-  return {url:asset('kartta.rc').href,ways:packedWays(traffic),known:surveyed(traffic),
+  const ways=flatWays(traffic,streets)
+  return {url:asset('kartta.rc').href,ways,known:surveyed(ways?null:traffic),
     rails:new Float32Array(rails),bounds,streets}
 }
 export const regionRoads=(...city:Parameters<typeof roadRequest>)=>loadRoads(roadRequest(...city))

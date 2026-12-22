@@ -46,6 +46,8 @@ def inputs(args):
     python('sources/rails/test_match.py')
     if not (CACHE/'signals/lights.json').is_file():
         python('sources/signals/fetch.py')
+    if not (CACHE/'lamps/lamps.json').is_file():
+        python('sources/lamps/fetch.py')
 
 
 def decoder():
