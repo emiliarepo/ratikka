@@ -19,7 +19,6 @@ The [strict TypeScript build](#types-and-the-build) emits modules into the web d
 | `src/view` | City streaming, draw budgets, vehicle transforms, lighting and cameras | Draw using metres, +X east, +Y up, +Z south. Stage owns the frame and camera. |
 | `src/ui`, `src/kartta` | Input, journey planner, instrument overlays, map and camera inspection | Browser DOM and Canvas. No network service required. |
 | `native/desktop` | macOS, Windows and Linux packaging, custom scheme, file isolation, window and input | The published site and city in an offline Electron window |
-| `native/godot` | Independent RC reader, terrain and building rendering, camera probe | A separate Metal proof, with provisional artwork and no gameplay |
 
 ## Camera and session flow
 

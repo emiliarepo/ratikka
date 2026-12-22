@@ -111,7 +111,7 @@ These places were found on the first line 15 build. Recheck them on the current 
 - **Helsinki Central and city surfaces.** Some [rail corridor](commuter-rail.md) viaducts, service tracks and glass remain approximate; interior doors remain closed and station crowds do not follow the train schedule. Busy street joins, angular shoreline edges and tree transitions remain visible.
 - The high lighting pass approximates one mirrored plane for wet streets and one for the nearest tram. Pavement on steep slopes and the far car on a bend can reflect the wrong section of sky. Some decks and raised platforms still lack wet reflections.
 - Cold shader and geometry work may stall a frame. Measure continuous turns and crossovers as well as standing views. A hidden WebKit run and emulated mobile view cannot establish Mac fullscreen performance, device heat, iOS memory use or gamepad feel.
-- The Mac app is a local ad hoc signed build. The [next graphics comparison](engines.md#next-graphics-comparison) includes both native studies. Windows and Linux test packages have only had archive checks, with neither OS run locally. There is no installer or notarised game binary. The browser test edition is independent of the Mac client.
+- The Mac app is a local ad hoc signed build. Windows and Linux test packages have only had archive checks, with neither OS run locally. There is no installer or notarised game binary. The browser test edition is independent of the Mac client.
 - Check every source and attribution obligation before distribution. The real aerial study, private identity guide and derived marks remain local.
 
 ## Footway checks away from the tram
