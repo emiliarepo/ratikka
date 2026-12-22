@@ -175,3 +175,16 @@ test('what waits for its shader is never left out, and is compiled ahead when ou
   for(let i=0;i<3;i++)assert.deepEqual(s.frame(),['street','ground'])
   assert.equal(s.programs.length,2)
 })
+
+test('a shader that was deleted while it compiled is not asked about again',()=>{
+  const s=setup()
+  s.hold.begin(0)
+  s.frame()
+  s.mesh('tile').geometry.computeBoundingSphere()
+  s.frame()
+  const [gone]=s.programs.splice(0)
+  gone.isReady=gone.getUniforms=()=>assert.fail('the shader is deleted')
+  s.frame()
+  s.frame()
+  assert.equal(s.hold.busy,false)
+})
