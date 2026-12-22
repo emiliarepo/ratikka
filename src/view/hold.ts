@@ -1,15 +1,13 @@
 import * as T from 'three'
 import {paintAhead} from './drawn.js'
+import {waiting} from './prime.js'
+import type {Steps} from './works.js'
 
 export type Drawn=T.Mesh|T.Points|T.Line|T.Sprite
 type Program=NonNullable<T.WebGLRenderer['info']['programs']>[number]
 
 export function drawable(o:T.Object3D):o is Drawn{
   return o instanceof T.Mesh||o instanceof T.Points||o instanceof T.Line||o instanceof T.Sprite
-}
-
-export function waiting(program:Program){
-  return 'isReady' in program&&typeof program.isReady==='function'&&program.isReady()===false
 }
 
 /** The same material needs another shader for another kind of shape. */
@@ -90,9 +88,13 @@ export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera
     return true
   }
   // Paint and upload in different frames. Small pictures can share one.
+  let painting:{map:T.Texture;steps:Steps}|undefined
   function upload(material:T.Material,end:number){
     for(const map of missing(display,material)){
-      if(now()>end||paintAhead(map.source)&&now()>end)return false
+      if(painting?.map!==map)painting={map,steps:paintAhead(map)}
+      while(!painting.steps.next().done)if(now()>end)return false
+      painting=undefined
+      if(now()>end)return false
       display.initTexture(map)
     }
     return true

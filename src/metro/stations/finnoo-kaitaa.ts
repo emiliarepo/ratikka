@@ -11,11 +11,11 @@ const black=0x202126,white=0xfffdf5,steel=0x93989b
 
 type KaitaaOpening={left:number;right:number;foot:number;shaftEnd:number;shaftRight:number}
 
-export function pesHall(theme:PesHall,room:Room&Pick<PlatformInterior,'group'>,tile:number,opening?:KaitaaOpening){
+export function* pesHall(theme:PesHall,room:Room&Pick<PlatformInterior,'group'>,tile:number,opening?:KaitaaOpening){
   const map=batchArtwork(2048,512,theme==='finnoo'?finnooPanels:kaitaaRoots)
   const art=new Batch(room.frame.world,map)
   pesInterior(theme,room,tile,art,opening)
-  const release=art.finish(room.group)
+  const release=yield* art.finishing(room.group)
   return ()=>{release();map.dispose()}
 }
 

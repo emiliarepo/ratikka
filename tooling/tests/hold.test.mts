@@ -96,6 +96,16 @@ test('vehicles, shadows and a covered picture are never held',()=>{
   assert.deepEqual(s.frame(),['tram','tower'])
 })
 
+test('what a station prepared out of sight is shown at once',()=>{
+  const s=setup(o=>o.name==='speck')
+  s.hold.begin(0)
+  const speck=s.mesh('speck')
+  s.frame()
+  speck.removeFromParent()
+  s.mesh('room',speck.material)
+  assert.deepEqual(s.frame(),['room'])
+})
+
 test('a shape that left before its turn is not compiled',()=>{
   const s=setup()
   s.hold.begin(0)

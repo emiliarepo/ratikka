@@ -9,7 +9,7 @@ import {apronEnd,apronHeight,apronWidth,canopyDepth,facade,entrance,halfWidth,ve
 
 const white=0xf2f1e9,stone=0xc8c3ba,black=0x252629,steel=0x82898c
 
-export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number,number][];tip:[number,number]}){
+export function* kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number,number][];tip:[number,number]}){
   const group=new Group(),solid=new Batch(p=>p),glass=new Batch(p=>p)
   const stoneMap=typeof document==='undefined'?undefined:batchArtwork(256,256,c=>{
     c.fillStyle='#b9b8b5'
@@ -99,12 +99,15 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
     }else exitBoard(c,0,h,['A','Kivenlahdentori','Stensviksplatsen'],'↑',0,1024,h,face==='exit'?'escalator':face==='liftExit')
   })
   for(const {plan,y,open} of floors){
+    yield
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
     for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
+      yield
       tiles.quad(at(a),at(b),at(c),at(c),0xd0cec9)
       ceiling.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),white)
     }
     for(let i=0;i<plan.length;i++){
+      yield
       if(open.includes(i))continue
       const j=(i+1)%plan.length
       const [x,,z]=at(i),[u,,v]=at(j)
@@ -146,12 +149,14 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
     batch.quad(door(d,a,low),door(d,b,low),door(d,b,high),door(d,a,high),color)
   }
   for(const d of [0,-vestibule]){
+    yield
     panel(glass,d,-halfWidth,halfWidth,3.2,roof,0x829eaa)
     panel(solid,d,-apronWidth,apronWidth,2.55,3.2,black)
     // One board faces the street and one faces the hall. Both screens are glass, so a second pair would show through.
     if(d===0)boards.face(door(d+.045,3,2.59),door(d+.045,-3,2.59),.57,'entry')
     else boards.face(door(d-.045,-3,2.59),door(d-.045,3,2.59),.57,'street')
     for(const side of [-1,1]){
+      yield
       const a=side*halfWidth,b=side*apronWidth
       if(d!==0)panel(glass,d,a,b,0,roof,0x829eaa)
       for(const l of [a,b]){
@@ -166,6 +171,7 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
     }
   }
   for(const side of [-1,1]){
+    yield
     const l=side*apronWidth
     glass.quad(door(0,l,0),door(-vestibule,l,0),door(-vestibule,l,roof),door(0,l,roof),0x92afb4)
     for(const h of [0,1.01,2.55])solid.quad(door(0,l,h),door(-vestibule,l,h),
@@ -255,6 +261,7 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
   floorGuide(solid,[[34.5,hall,31.2],[34.5,hall,bend[2]-.12]],[[-.3,.3,pad]],.008)
   floorGuide(solid,[[26.2,middle,-5],[34.5,middle,-5],[34.5,middle,.3]],[[-.3,.3,pad]],.008)
   for(const [x,y,side] of [[front,platform,-1],[back,hall,1]]){
+    yield
     solid.box(x,y+2.45,2.5,.15,roof-2.45,7.4,y===platform?0x292934:stone)
     for(const [v,w] of [[-1.015,.37],[2.5,1.74],[6.015,.37]])solid.box(x,y,v,.15,2.45,w,steel)
     boards.face([x+side*.1,y+2.91,2.5+side*3],[x+side*.1,y+2.91,2.5-side*3],.62,y===hall?'lift':'landing')
@@ -266,6 +273,7 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
   for(let i=25;i<43;i+=2)solid.box(i,hall+roof-.08,32.8,.09,.04,5.4,white)
   for(let i=0;i<30;i+=2)solid.box(27.5,hall+roof-.09,i,7.6,.05,.12,white)
   for(const x of readers){
+    yield
     solid.box(x,hall,readerV,.12,1.08,.14,steel)
     solid.box(x,hall+1.04,readerV,.2,.29,.2,black)
     solid.box(x,hall+1.12,readerV+.11,.15,.13,.025,0x2384c2)
@@ -274,6 +282,7 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
   // The yellow line marks the platform area. Blue panels guide people toward the readers.
   solid.box(33.2,hall+.003,readerV,18.6,.003,.09,0xe0ab2c)
   for(const [a,b] of barriers){
+    yield
     for(const x of [a,b])solid.box(x,hall,readerV,.06,1,.06,steel)
     solid.box((a+b)/2,hall+.97,readerV,b-a+.06,.05,.06,steel)
     solid.box((a+b)/2,hall+.42,readerV,b-a-.1,.46,.03,0x2874b2)
@@ -285,6 +294,7 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
   boards.face([.1,platform+2.8,-2.23],[.1,platform+2.8,-7.77],.7,'platform')
   boards.face([.1,platform+2.8,6.1],[.1,platform+2.8,-1.1],.7,'platform')
   for(const [x,y,z] of [[34.5,middle,1.45],[34.5,hall,30],[27.5,hall,25]]){
+    yield
     solid.box(x,y+2.76,z,5.7,.72,.12,black)
     for(const side of [-1,1])solid.box(x+side*2.35,y+3.48,z,.04,roof-3.48,.04,steel)
     boards.face([x-2.8,y+2.8,z+.07],[x+2.8,y+2.8,z+.07],.64,x===27.5?'gallery':'entry')
@@ -294,10 +304,13 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
   boards.face([25.47,middle+2.8,-2.2],[25.47,middle+2.8,-7.8],.64,'platform')
   for(const side of [-1,1])solid.box(25.4,middle+3.48,-5+side*2.35,.04,roof-3.48,.04,steel)
   for(const x of columns){
+    yield
     solid.box(x,hall,columnV,.36,roof,.36,0xb9b7b1)
     solid.box(x,hall,columnV,.38,.16,.38,steel)
   }
-  const stairs=banks.map(({u,v,y,run,rise,turn})=>{
+  const stairs:{update(t:number):void;dispose():void}[]=[]
+  for(const {u,v,y,run,rise,turn} of banks){
+    yield
     const stair=createEscalator({run,rise,width:3*pitch,lanes:3,skirt:'glass',quality})
     // Shared three-lane model puts its origin between lanes one and two.
     stair.group.position.z=-pitch/2
@@ -337,10 +350,10 @@ export function kivenlahtiView(quality:'light'|'high',exterior?:{outline:[number
         for(let j=-5;j<=5;j++)shell.box(x+.07,h-.08,j*.46,.055,.03,.055,black)
       }
     }
-    const free=shell.finish(shaft),freeCeiling=soffit.finish(shaft)
-    return {update:stair.update,dispose(){free();freeCeiling();stair.dispose()}}
-  })
-  const release=[solid.finish(group),glass.finish(group,.32),boards.finish(group),tiles.finish(group),ceiling.finish(group),screens.finish(group),ballast.finish(group),
+    const free=yield* shell.finishing(shaft),freeCeiling=yield* soffit.finishing(shaft)
+    stairs.push({update:stair.update,dispose(){free();freeCeiling();stair.dispose()}})
+  }
+  const release=[yield* solid.finishing(group),yield* glass.finishing(group,.32),yield* boards.finishing(group),yield* tiles.finishing(group),yield* ceiling.finishing(group),yield* screens.finishing(group),yield* ballast.finishing(group),
     ()=>perforated?.dispose(),()=>gravel?.dispose(),
     ()=>stoneMap?.dispose(),()=>ceilingMap?.dispose()]
   return {group,update(seconds:number){for(const stair of stairs)stair.update(seconds)},

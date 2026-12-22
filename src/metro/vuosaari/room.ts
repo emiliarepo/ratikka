@@ -18,7 +18,7 @@ const finishes:Record<'buried'|'glazed',Finish>={
     wall:{outer:0xa9adae,inner:0xb8bbba,joint:0x8b9091,pitch:1.5,base:0x55595c},
     ceiling:{color:0xdededa,joint:0xbcbcb7,pitch:1.8,lamp:'strip'}},
 }
-export function room({world,station,ends,half,length,dx,dz,span,furniture,approach}:Layout,group=new Group()){
+export function* room({world,station,ends,half,length,dx,dz,span,furniture,approach}:Layout,group=new Group()){
   const free:(()=>void)[]=[]
   const solid=new Batch(world),glass=new Batch(world)
   const box=solid.box.bind(solid)
@@ -51,6 +51,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
     }
   }
   for(let j=0;j<Math.round(length/span);j++){
+    yield
     const a=span*j,b=a+span,x=(a+b)/2
     const left=half(a),right=half(b)
     box(x,-1.85,0,span,.24,20.3,0x443f3c)
@@ -58,6 +59,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
     for(let k=0;k<4;k++)box(a+k*span/4,.015,0,.022,.008,2*half(x)-1.5,0xaaa79e)
     solid.quad([a,0,-left],[a,0,left],[b,0,right],[b,0,-right],j%2?0xd4cfc5:0xccc8c2)
     for(const side of [-1,1]){
+      yield
       const z=side*half(x)
       box(x,-1,z-side*.08,span,1,.16,0x787777)
       box(x,.008,z-side*.57,span,.012,.27,0xdac271)
@@ -112,6 +114,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
       solid.quad([l,4.4,side*4.1],[r,4.4,side*4.1],[r,4.4,side*9.9],[l,4.4,side*9.9],0xbab7b0,[1,1,1,1])
   }
   for(const {x,seat} of furniture){
+    yield
     if(seat){
       box(x,.43,0,2.5,.13,.8,0xab8764)
       for(const u of [-1,1])box(x+u,0,0,.11,.44,.68,steel)
@@ -121,6 +124,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
     }
   }
   for(const e of ends){
+    yield
     const {toe,sign:s,run,rise,top,lane,north,south,end}=e
     const width=south-north,mid=(north+south)/2,floor=terminal?0xd3d0c7:finish.floor
     const l=Math.min(toe,end),r=Math.max(toe,end)
@@ -129,6 +133,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
     if(top<0||top>length)long(s<0?0:length,top+s*2.6,-.3,0,.3,7,0xb7b5af)
     const steps=Math.ceil(rise/.165)
     for(let i=0;i<steps;i++){
+      yield
       const x=toe+s*(i+.5)*run/steps,y=rise*(i+1)/steps
       box(x,y-.22,lane,run/steps,.22,2.92,steel)
       box(x,y,lane,run/steps*.17,.01,2.92,0xd7d3bd)
@@ -136,6 +141,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
       if(e.twin)box(x,y+.012,lane+.71,run/steps*.75,.01,1.28,0x454a4c)
     }
     for(const offset of [-1.46,0,1.46]){
+      yield
       const z=lane+offset
       if(e.stairsOnly&&offset===0){
         for(let i=0;i<steps;i+=5)box(toe+s*i*run/steps,rise*i/steps,z,.055,1,.055,steel)
@@ -144,6 +150,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
     }
     // A level guard follows each open side of the upper landing.
     for(const side of [-1,1]){
+      yield
       const z=lane+side*1.46
       long(toe,top,rise,z,1.04,.065,steel)
       for(const h of [.14,.58,1.05])long(toe,top,rise+h,z,.055,.12,black)
@@ -160,6 +167,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
     long(far,end,rise-.25,mid,.25,width,floor)
     let edge=north
     for(const c of e.lifts){
+      yield
       long(near,far,rise-.25,(edge+c.z-1.05)/2,.25,c.z-1.05-edge,floor)
       edge=c.z+1.05
     }
@@ -219,6 +227,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
     ],terminal?0xb5b2a9:finish.joint)
     for(const c of e.cars)sign('↕  Hissi · Hiss',[c.x-c.sign*1.15,rise+2.57,c.z],2.2,true)
     for(let x=0;x<Math.abs(end-toe);x+=3){
+      yield
       for(const z of [north,south]){
         if(!e.entries.some(d=>d.side&&Math.abs(d.x-toe-s*x)<1.9))box(toe+s*x,rise,z,.18,4.3,.18,frame)
       }
@@ -231,6 +240,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
       if(peak)for(const z of [mid-2,mid+2])box(toe+s*x,rise+4,z,1.15,.12,.17,0xfffcde)
     }
     for(const z of [north,south]){
+      yield
       const entry=e.entries.find(d=>d.side&&d.out===Math.sign(z))
       const pieces=entry?[[Math.min(toe,end),entry.x-1.5],[entry.x+1.5,Math.max(toe,end)]]:[[toe,end]]
       for(const [a,b] of pieces){
@@ -261,17 +271,20 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
       for(let i=1;i<=count;i++)box(end+s*(.4+(e.porch-.6)*i/count),rise+3.62,z,.1,.1,6.6,frame)
     }
     for(const z of [north,south]){
+      yield
       long(toe,end,rise+3.1,z,.16,.22,frame)
       long(toe,end,rise+4.16,z,.18,.23,frame)
     }
     const front=e.entries.find(d=>!d.side)
     const panels=front?[[north,front.z-1.5],[front.z+1.5,south]]:[[north,south]]
     for(const [a,b] of panels){
+      yield
       glass.box(end,rise,(a+b)/2,.08,4.3,b-a,0x9fbdd1)
       if(buried)cladWall(solid,'z',end,a,b,rise,2.8,s<0?-1:1,finish.wall)
       for(let z=a+1.5;z<b;z+=1.5)box(end,rise,z,.12,4.3,.09,frame)
     }
     for(const door of e.entries){
+      yield
       const {x,z,side,out}=door
       if(e.streetLift&&side){
         const {x:lx,bottom}=e.streetLift
@@ -302,6 +315,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
       long(to,end,rise-.24,z,.24,2.1,white)
     }
     for(const l of e.cars){
+      yield
       const {sign:s,bottom}=l
       const car=new Group(),deck=new Batch(world)
       deck.box(l.x,-.14,l.z,2.2,.15,2.1,0x59636a)
@@ -329,7 +343,7 @@ export function room({world,station,ends,half,length,dx,dz,span,furniture,approa
   }
   drawApproach(approach,solid,glass,z=>Math.abs(z)<11)
   for(const c of approach.canopies)drawCanopy(solid,c)
-  free.push(solid.finish(group),glass.finish(group,.29))
+  free.push(yield* solid.finishing(group),yield* glass.finishing(group,.29))
   return {group,update(){for(const draw of cars)draw()},dispose(){
     for(const release of free)release()
     for(const map of labels.values())map.dispose()

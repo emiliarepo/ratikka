@@ -59,9 +59,9 @@ function component(route:PassageLayout,quality:'light'|'high',defer=false){
   const banks=plan.flights.map(f=>nativeBank(route,plan,f))
   banks.forEach(o=>group.add(o.group))
   const cars=banks.flatMap(b=>b.cars)
-  const interior=stationInterior(door.point,defer,host=>{
-    const passage=typeof document==='undefined'?undefined:createAaltoPassage(route,plan,quality,true,opening,true)
-    const branch=passage&&south?drawAaltoSouthBranch(route,south):undefined
+  const interior=stationInterior(door.point,defer,function*(host){
+    const passage=typeof document==='undefined'?undefined:yield* createAaltoPassage(route,plan,quality,true,opening,true)
+    const branch=passage&&south?yield* drawAaltoSouthBranch(route,south):undefined
     if(passage)host.add(passage.group)
     if(branch)host.add(branch.group)
     const escalators=passageEscalators(host,banks.map(b=>b.bank),quality)

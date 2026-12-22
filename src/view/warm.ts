@@ -1,12 +1,12 @@
 import * as T from 'three'
 import type {CityView} from './city.js'
+import {waiting} from './prime.js'
 import type {createRainlight} from '../rainlight/index.js'
-import {compileFor,drawable,shapeKey,waiting,type Drawn} from './hold.js'
+import {compileFor,drawable,shapeKey,type Drawn} from './hold.js'
 
 type City=Pick<CityView,'active'>
 type Settings={touch:boolean; quality:number; reflections:boolean}
 type Rainlight=Pick<ReturnType<typeof createRainlight>,'compile'|'prepare'>
-
 
 const pause=(ms=0)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 

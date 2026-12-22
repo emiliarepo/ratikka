@@ -1,3 +1,4 @@
+import {complete} from '../web/view/works.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
@@ -16,8 +17,8 @@ for(const [id,theme] of [['2000104','rings'],['2000105','meadow'],['2000106','cl
     const frame=stationFrame(station),group=new Group()
     const solid=new Batch(frame.world,undefined,{floor:0}),tiles=new Batch(frame.world),dots=new Batch(frame.world)
     const blocks:number[]=[]
-    espooHall(theme,{frame,solid,tiles,dots,high:true,boards:signs(station,[station]),
-      block(x,z,r){assert.ok(Math.abs(z)+r<frame.half(x)-2);blocks.push(x)},bench(){}},profile.tile)
+    complete(espooHall(theme,{frame,solid,tiles,dots,high:true,boards:signs(station,[station]),
+      block(x,z,r){assert.ok(Math.abs(z)+r<frame.half(x)-2);blocks.push(x)},bench(){}},profile.tile))
     for(const batch of [solid,tiles,dots])batch.finish(group)
     assert.equal(blocks.length,theme==='rings'?14:2)
     for(const s of [-1,1])for(const x of [.02,3.75,22.53,45,75,89.98]){
