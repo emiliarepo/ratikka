@@ -202,7 +202,7 @@ Ten folders and `main.ts`. A folder may import from the ones above it in this ta
 5. Station names, IDs and coordinates stay in that station's folder.
 6. Folder names are English, except place names.
 
-`qa/check_layers.py`, new and run in CI, enforces the import order. It starts with the 50 known exceptions in a list. The list may only shrink. The largest groups are `travel` → `stations` (16, the Metro journey naming stations), `vehicles` → `travel` (12, mostly types) and `ui` → `scene` (7, camera types).
+`qa/check_layers.py`, new and run in CI, enforces the import order. It starts with the 57 known exceptions in a list. The list may only shrink. The largest groups are `travel` → `stations` (17, the Metro journey naming stations), `vehicles` → `travel` (11, mostly types) and `ui` → `scene` (9, camera types).
 
 ### Old path to new path, top level
 
@@ -229,177 +229,22 @@ A script applied these rules to all tracked files and found no two files landing
 
 ### Old path to new path, `src/`
 
-The longest matching old path wins, so a named file beats its folder. File names stay the same unless shown. Each of the 881 TypeScript files has exactly one new path, and `main.ts` stays where it is. Two station README files follow their folders. `web/lento/`, `web/finder/` and `web/linjat/` style sheets follow their folders.
+The rules are the `src` table in [`scripts/move.py`](../scripts/move.py), one line each. The longest matching old path wins, so a named file beats its folder. File names stay the same unless a line shows another. `main.ts` stays where it is.
 
-**`src/core/`** (10 files, 740 lines)
+Work merged after this plan was written has its place too:
 
-| Old | New | Files | Lines |
-| --- | --- | ---: | ---: |
-| `core/` | `core/` | 10 | 740 |
-
-**`src/render/`** (19 files, 3,289 lines)
-
-| Old | New | Files | Lines |
-| --- | --- | ---: | ---: |
-| `core/`: `helsinki` | `render/` | 1 | 74 |
-| `view/`: `cadence`, `held`, `lighting`, `mesh`, `mobile-startup`, `packed`, `panels`, `recovery`, `showers`, `weather` | `render/` | 10 | 1,465 |
-| `optics/` | `render/optics/` | 5 | 1,349 |
-| `rainlight/` | `render/rainlight/` | 3 | 401 |
-
-**`src/vehicles/`** (71 files, 10,785 lines)
-
-| Old | New | Files | Lines |
-| --- | --- | ---: | ---: |
-| `core/`: `compact`, `stock` | `vehicles/` | 2 | 51 |
-| `tram/` | `vehicles/artic/` | 12 | 1,899 |
-| `desk/` | `vehicles/desk/` | 2 | 320 |
-| `metro/m300/` | `vehicles/m300/` | 8 | 1,485 |
-| `metro/classic/` | `vehicles/metro-classic/` | 4 | 449 |
-| `metro/stock.ts` | `vehicles/metro-stock.ts` | 1 | 27 |
-| `interior/` | `vehicles/saloon/` | 3 | 328 |
-| `lahijuna/` | `vehicles/sm5/` | 12 | 1,592 |
-| `sparakoff/` | `vehicles/sparakoff/` | 5 | 1,458 |
-| `valmet/` | `vehicles/valmet/` | 9 | 1,497 |
-| `tyovaunut/` | `vehicles/workcars/` | 7 | 738 |
-| `x34/` | `vehicles/x34/` | 6 | 941 |
-
-**`src/travel/`** (18 files, 5,130 lines)
-
-| Old | New | Files | Lines |
-| --- | --- | ---: | ---: |
-| `core/`: `depot`, `drive`, `driver-controls`, `driver-shift`, `duties`, `restaurant`, `separation`, `service`, `session`, `shift`, `workcars` | `travel/` | 11 | 3,121 |
-| `metro/`: `data`, `dispatch`, `journey`, `service`, `tapiola-service` | `travel/metro/` | 5 | 1,866 |
-| `sharing/` | `travel/sharing/` | 1 | 109 |
-| `core/start_slots.ts` | `travel/start-slots.ts` | 1 | 34 |
-
-**`src/town/`** (231 files, 34,402 lines)
-
-| Old | New | Files | Lines |
-| --- | --- | ---: | ---: |
-| `bridges/` | `town/bridges/` | 9 | 1,060 |
-| `metrosilta/` | `town/bridges/metro/` | 4 | 572 |
-| `pasilansilta/` | `town/bridges/pasila/` | 2 | 457 |
-| `decks/` | `town/bridges/raised/` | 4 | 308 |
-| `core/`: `kurvi`, `vuorikatu`, `walls` | `town/buildings/` | 3 | 159 |
-| `view/`: `central`, `decoration`, `halls`, `roof`, `windows` | `town/buildings/` | 5 | 240 |
-| `view/buildings.ts` | `town/buildings/index.ts` | 1 | 1,127 |
-| `residential/` | `town/buildings/residential/` | 9 | 1,491 |
-| `streetfront/` | `town/buildings/shopfronts/` | 3 | 529 |
-| `solid/` | `town/buildings/solid/` | 5 | 583 |
-| `kivitalo/` | `town/buildings/stone/` | 3 | 535 |
-| `flora/` | `town/flora/` | 5 | 896 |
-| `core/`: `elevations`, `files`, `spatial` | `town/ground/` | 3 | 704 |
-| `view/`: `distant`, `horizon`, `horizon-stream`, `horizon-worker`, `terrain` | `town/ground/` | 5 | 1,735 |
-| `kansi/` | `town/ground/decks/` | 1 | 132 |
-| `edges/` | `town/ground/edges/` | 1 | 147 |
-| `rock/` | `town/ground/rock/` | 4 | 497 |
-| `landmarks/` | `town/landmarks/` | 124 | 16,584 |
-| `raide/` | `town/landmarks/central-tracks/` | 1 | 235 |
-| `torni/` | `town/landmarks/pasila-tower/` | 1 | 291 |
-| `haakon/` | `town/places/haakon/` | 1 | 187 |
-| `itavayla/` | `town/places/itavayla/` | 2 | 204 |
-| `jokeri/` | `town/places/jokeri/` | 2 | 119 |
-| `junatie/` | `town/places/junatie/` | 2 | 483 |
-| `linjat3/` | `town/places/kaarlenkatu/` | 1 | 56 |
-| `kanava/` | `town/places/kanava/` | 1 | 37 |
-| `karhupuisto/` | `town/places/karhupuisto/` | 3 | 332 |
-| `niemi/` | `town/places/koirasaaret/` | 1 | 267 |
-| `leonkatu/` | `town/places/leonkatu/` | 1 | 149 |
-| `meilahti/` | `town/places/meilahti/` | 1 | 91 |
-| `sompa/` | `town/places/sompa/` | 1 | 256 |
-| `vallila/` | `town/places/vallila/` | 1 | 323 |
-| `stops/` | `town/stops/` | 1 | 526 |
-| `view/`: `hanging-lamps` | `town/streets/` | 1 | 48 |
-| `suojatie/` | `town/streets/crosswalks/` | 1 | 67 |
-| `surroundings/` | `town/streets/furniture/` | 1 | 173 |
-| `roads/` | `town/streets/roads/` | 3 | 357 |
-| `opastin/` | `town/streets/signals/` | 2 | 235 |
-| `steps/` | `town/streets/steps/` | 2 | 84 |
-| `ura/` | `town/track/groove/` | 1 | 131 |
-| `view/track.ts` | `town/track/index.ts` | 1 | 332 |
-| `pointwork/` | `town/track/points/` | 1 | 89 |
-| `verkko/` | `town/track/wire-supports/` | 1 | 254 |
-| `contact/` | `town/track/wires/` | 1 | 262 |
-| `marine/` | `town/water/boats/` | 2 | 563 |
-| `piers/` | `town/water/piers/` | 1 | 288 |
-| `quays/` | `town/water/quays/` | 2 | 207 |
-
-**`src/stations/`** (388 files, 71,326 lines)
-
-| Old | New | Files | Lines |
-| --- | --- | ---: | ---: |
-| `metro/` | `stations/metro/` | 233 | 43,646 |
-| `metro/access/`: `whole-map-native-roster` | `stations/metro/admission/` | 1 | 107 |
-| `metro/east-access/` | `stations/metro/admission/` | 13 | 1,177 |
-| `metro/access/local-*.ts` | `stations/metro/admission/local-*.ts` | 3 | 215 |
-| `metro/access/native-*.ts` | `stations/metro/admission/native-*.ts` | 16 | 1,133 |
-| `metro/access/source-*.ts` | `stations/metro/admission/source-*.ts` | 2 | 236 |
-| `metro/east/hakaniemi-*.ts` | `stations/metro/hakaniemi/*.ts` | 12 | 2,634 |
-| `metro/east/itis-*.ts` | `stations/metro/itakeskus/*.ts` | 3 | 301 |
-| `metro/west/koivusaari-*.ts` | `stations/metro/koivusaari/*.ts` | 3 | 1,745 |
-| `metro/west/lauttasaari-*.ts` | `stations/metro/lauttasaari/*.ts` | 6 | 2,286 |
-| `metro/west/`: `junction` | `stations/metro/ruoholahti/` | 1 | 117 |
-| `metro/west/ruoholahti-*.ts` | `stations/metro/ruoholahti/*.ts` | 3 | 872 |
-| `metro/west/harbour*.ts` | `stations/metro/ruoholahti/harbour*.ts` | 6 | 1,176 |
-| `metro/east/`: `kurvi-bank` | `stations/metro/sornainen/` | 1 | 29 |
-| `metro/central/university-*.ts` | `stations/metro/university/*.ts` | 13 | 3,852 |
-| `metro/west/urheilupuisto*.ts` | `stations/metro/urheilupuisto/` (`index`, `c`, `street`) | 3 | 550 |
-| `metro/access/` | `stations/parts/access/` | 13 | 1,829 |
-| `metro/displays/` | `stations/parts/displays/` | 1 | 310 |
-| `metro/entrances/` | `stations/parts/entrances/` | 1 | 66 |
-| `metro/escalator/` | `stations/parts/escalator/` | 1 | 287 |
-| `metro/passage/` | `stations/parts/passage/` | 3 | 776 |
-| `metro/stations/` | `stations/parts/platforms/` | 19 | 2,752 |
-| `rata/` | `stations/rail/` | 28 | 4,711 |
-| `metro/bore/` | `stations/tunnel/` | 3 | 519 |
-
-**`src/life/`** (76 files, 14,800 lines)
-
-| Old | New | Files | Lines |
-| --- | --- | ---: | ---: |
-| `matkustajat/` | `life/central-passengers/` | 2 | 266 |
-| `hetki/` | `life/encounters/` | 14 | 3,589 |
-| `metro/crowd/` | `life/metro-crowd/` | 17 | 2,065 |
-| `metro/exchange/` | `life/metro-exchange/` | 1 | 214 |
-| `metro/passengers/` | `life/metro-passengers/` | 1 | 152 |
-| `life/` | `life/people/` | 6 | 1,005 |
-| `traffic/` | `life/traffic/` | 15 | 4,055 |
-| `vaihto/` | `life/tripla/` | 1 | 199 |
-| `walkers/` | `life/walkers/` | 3 | 587 |
-| `wildlife/` | `life/wildlife/` | 9 | 1,834 |
-| `talvi/` | `life/winter/` | 7 | 834 |
-
-**`src/audio/`** (5 files, 1,259 lines)
-
-| Old | New | Files | Lines |
-| --- | --- | ---: | ---: |
-| `audio/` | `audio/` | 3 | 950 |
-| `metro/sound/` | `audio/metro/` | 2 | 309 |
-
-**`src/ui/`** (38 files, 5,622 lines)
-
-| Old | New | Files | Lines |
-| --- | --- | ---: | ---: |
-| `view/`: `snapshot` | `ui/` | 1 | 16 |
-| `ui/` | `ui/` | 20 | 2,733 |
-| `finder/` | `ui/finder/` | 2 | 372 |
-| `gamepad/` | `ui/gamepad/` | 2 | 252 |
-| `linjat/` | `ui/lines/` | 2 | 275 |
-| `kartta/` | `ui/map/` | 7 | 1,481 |
-| `lento/` | `ui/photo/` | 4 | 493 |
-
-**`src/scene/`** (24 files, 5,544 lines)
-
-| Old | New | Files | Lines |
-| --- | --- | ---: | ---: |
-| `metro/`: `east-extension`, `east-scenery`, `west-extension` | `scene/` | 3 | 264 |
-| `view/`: `bob`, `city`, `fleet`, `lens`, `nearby`, `passenger`, `scene-data`, `stage`, `street`, `warm` | `scene/` | 10 | 3,222 |
-| `landmarks/terminus.ts` | `scene/central-station.ts` | 1 | 122 |
-| `tarkastus/` | `scene/inspectors/` | 6 | 1,143 |
-| `metro/camera.ts` | `scene/metro-camera.ts` | 1 | 108 |
-| `metro/client.ts` | `scene/metro-client.ts` | 1 | 298 |
-| `metro/fleet.ts` | `scene/metro-fleet.ts` | 1 | 103 |
-| `metro/world.ts` | `scene/metro-world.ts` | 1 | 284 |
+| Old | New |
+| --- | --- |
+| `kohtaukset/`, the short street scenes | `life/sketches/` |
+| `trip/`, the trip page | `ui/trip/` |
+| `lahijuna/`, now with the Sm7 | `vehicles/commuter/` |
+| `core/`: `courtesy`, `live-service`, `live-trains`, `step-aside`, `trains` | `travel/` |
+| `core/solids.ts` | `town/ground/` |
+| `core/train-type.ts` | `vehicles/` |
+| `view/`: `hold`, `land`, `prime` | `render/` |
+| `view/`: `glide`, `works` | `core/` |
+| `view/clearance.ts` | `scene/` |
+| `metro/approach.ts` | `scene/metro-approach.ts` |
 
 ### Everything that depends on a path
 
@@ -456,16 +301,16 @@ It changes nothing if a new file has no place in the tables, or if code names an
 
 Then run the client tests, the Python tests, `check_layers` and the City checks workflow. In the trial the tests found old names that the first version of the proof missed.
 
-**Trial, 22 December 2026.** All four stages ran on a throwaway branch.
+**Trial, 22 December 2026.** All four stages ran on a throwaway branch of 2.3.0.
 
 | Stage | Files moved | Files rewritten | Differences |
 | --- | ---: | ---: | ---: |
-| `small` | 139 | 80 | 0 |
-| `sources` | 85 | 100 | 0 |
-| `mirrors` | 484 | 21 | 0 |
-| `src` | 855 | 1,244 | 0 |
+| `small` | 101 | 80 | 0 |
+| `sources` | 85 | 104 | 0 |
+| `mirrors` | 530 | 24 | 0 |
+| `src` | 915 | 1,339 | 0 |
 
-The proof compared 2,472 files and 1,362 compiled files in each stage. The finished tree builds and passes the type check. Python tests give the same result before and after: 966 pass, 185 skip and 3 need data this machine lacks. The client tests that need no city pass (1,170, with 154 skipped), and so do the recorded rooms and rides, with the pinned city. Most other tests with a city, the browser checks, a desktop build and a bake were not run on it.
+The proof compared 2,573 files and 1,469 compiled files in each stage. The finished tree builds and passes the type check. The recorded rooms, rides and drives match, with the city of 2.3.0.
 
 **Tools settings.** With sources and output in one tree, TypeScript finds `web/x.js` before it looks through `rootDirs`, and the tools lose their types. So `types:browser` writes the declarations beside the modules in `web/`, where Git ignores them. `tsconfig.tools.json` then needs no `rootDirs`. This was tried and works.
 
