@@ -11,7 +11,7 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   group.name=station.fi
   const {world,length,half,centre}=stationFrame(station)
   const rows=16
-  const atlas=typeof document==='undefined'?undefined:batchArtwork(1024,128*rows,c=>{
+  const atlas=typeof document==='undefined'?undefined:batchArtwork(1024,128*rows,function*(c){
     function drawRow(i:number){
       if(!i)return stationName(c,0,128,station.fi,station.sv)
       if(i===1||i===2)return exitBoard(c,i*128,128,['A','Ukko-Pekan porras','Ukko-Pekkas trappstig'],i===1?'↓':'↑')
@@ -35,7 +35,7 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
       c.fillStyle='#152e44'
       c.fillText(i===3?'Hissi    Hiss':'Ei kulkua    Ej genomgång',512,i*128+66,960)
     }
-    for(let i=0;i<=9;i++)drawRow(i)
+    for(let i=0;i<=9;i++){drawRow(i);yield}
     glazedTiles(c,12*128)
   })
   const floor=typeof document==='undefined'?undefined:batchArtwork(1024,3072,canopyAndStone)

@@ -239,6 +239,6 @@ export function graphics({group,frame:{world},line,station}:PlatformInterior){
   function print(key:Print,a:Point,b:Point,h:number){
     panels.face(a,b,h,key)
   }
-  return {print,finish:()=>panels.finish(group,world)}
+  return {print,finishing:()=>panels.finishing(group,world)}
 }
 export type PrintPanel=ReturnType<typeof graphics>['print']

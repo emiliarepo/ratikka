@@ -11,14 +11,14 @@ type Pair=[number,number]
 type West=ReturnType<typeof finnooWestPlan>
 const steel=0xa9adaf,dark=0x34363b,light=0xfffcf4
 
-export function finishFinnoonsilta(group:Group,west:West,plan:Finnoonsilta,release:(()=>void)[]){
+export function* finishFinnoonsilta(group:Group,west:West,plan:Finnoonsilta,release:(()=>void)[]){
   const rooms=finnooRooms(group,release)
-  finishGallery(group,west,plan,release,rooms(west))
-  finishHall(group,west,plan,release,rooms(plan.silta))
+  yield* finishGallery(group,west,plan,release,rooms(west))
+  yield* finishHall(group,west,plan,release,rooms(plan.silta))
 }
 type Room=ReturnType<ReturnType<typeof finnooRooms>>
 
-function finishGallery(group:Group,west:West,plan:Finnoonsilta,release:(()=>void)[],room:Room){
+function* finishGallery(group:Group,west:West,plan:Finnoonsilta,release:(()=>void)[],room:Room){
   const {V,passage,bay,recess,lining,islands,below,gate:[gate,plane],jamb,trunk,outer,cars,depth}=plan
   const {roof,end,wall}=west
   const {mesh,box,board}=room
@@ -39,6 +39,7 @@ function finishGallery(group:Group,west:West,plan:Finnoonsilta,release:(()=>void
     mesh.quad([bx,V+h,bz],[corner[0],V+h,corner[1]],[62.4,V+h,96.4],[57.6,V+h,95],color)
   const rows=164,tiles=15
   for(let j=0;j<rows;j++)for(let k=0;k<tiles;k++){
+    yield
     const l=-.9+1.9*k/tiles,r=l+1.9/tiles,s=j/rows,e=(j+1)/rows
     const shade=(l<0?.52:.74)+.16*Math.sin(j*89+k*17)
     mesh.quad(at(s,l,0),at(e,l,0),at(e,r,0),at(s,r,0),0x494848,[shade,shade,shade,shade])
@@ -54,7 +55,9 @@ function finishGallery(group:Group,west:West,plan:Finnoonsilta,release:(()=>void
     [nx+(mx-nx)*t-inset*(mz-nz)/run,V+h,nz+(mz-nz)*t+inset*(mx-nx)/run]
   const bays=31
   for(let i=0;i<bays;i++){
+    yield
     for(let k=0;k<8;k++){
+      yield
       const a=(i+k/8)/bays,b=a+1/(8*bays)
       const wash=(s:number)=>.67+.78*Math.sin(s*Math.PI/8)**6
       mesh.quad(concrete(a,0),concrete(b,0),concrete(b,roof),concrete(a,roof),
@@ -77,17 +80,19 @@ function finishGallery(group:Group,west:West,plan:Finnoonsilta,release:(()=>void
   }
 
   // Blasted rock behind the walking edge, meeting the suspended soffit.
-  const finish=rockFinish(),rock=new Batch(p=>p,finish)
+  const finish=yield* rockFinish(),rock=new Batch(p=>p,finish)
   for(const [a,b] of [[passage.plan[0],passage.plan[1]],recess,[recess[1],corner]] as const){
+    yield
     const main=a===recess[0],[x,z]=a,[u,v]=b
     const len=Math.hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len
     const count=Math.max(1,Math.round(len/3)),pitch=len/count
     const lamps=Array.from({length:count},(_,j)=>(j+.5)*pitch)
-    rockWall(rock,a,b,V,roof,lamps)
+    yield* rockWall(rock,a,b,V,roof,lamps)
     const p=(d:number,w:number,h:number):Point=>[x+dx*d+dz*w,V+h,z+dz*d-dx*w]
     const panel=(start:number,stop:number,l:number,r:number,h:number,color:number)=>
       mesh.quad(p(start,l,h),p(stop,l,h),p(stop,r,h),p(start,r,h),color)
     for(const [j,d] of lamps.entries()){
+      yield
       for(const [w,h] of [[.85,.014],[1.84,roof-.23]]){
         for(let k=0;k<12;k++){
           const ring=(m:number,r:number):Point=>p(d+Math.cos(m*Math.PI/6)*r,w+Math.sin(m*Math.PI/6)*r,h)
@@ -112,15 +117,17 @@ function finishGallery(group:Group,west:West,plan:Finnoonsilta,release:(()=>void
       for(let k=0;k<15;k++)panel(0,len,2.8+k*.31,2.82+k*.31,roof-.18,0x333339)
     }
   }
-  release.push(rock.finish(room.node),()=>finish.dispose())
+  release.push(yield* rock.finishing(room.node),()=>finish.dispose())
 
   // Grey ribbed panels and the continuous light follow the outer gallery.
   for(const i of lining){
+    yield
     const [x,z]=passage.plan[i],[u,v]=passage.plan[i+1]
     const len=Math.hypot(u-x,v-z),n=Math.ceil(len/.065)
     const p=(t:number,h:number):Point=>[x+(u-x)*t,V+h,z+(v-z)*t]
     mesh.quad(p(0,0),p(1,0),p(1,.15),p(0,.15),steel)
     for(let j=0;j<n;j++){
+      yield
       const shade=j%2?.84:1
       mesh.quad(p(j/n,.15),p((j+1)/n,.15),p((j+1)/n,roof),p(j/n,roof),0x828088,[.46*shade,.65*shade,1.3*shade,.85*shade])
     }
@@ -130,6 +137,7 @@ function finishGallery(group:Group,west:West,plan:Finnoonsilta,release:(()=>void
   bright(1.03,-1.27,13.7)
   bright(1.0,-1.0,below.outer+.35)
   for(let i=0;i<cars.length;i++){
+    yield
     const [a,b]=below.polar(cars[i].angle,ringLight)
     box(a,V+roof-.06,b,.3,.04,.3,light)
   }
@@ -151,6 +159,7 @@ function finishGallery(group:Group,west:West,plan:Finnoonsilta,release:(()=>void
   // The door stays on the guide axis. Side walls close the rock bay.
   const glass=new Batch(([a,h,b])=>west.world(a,h,b))
   for(const s of [-1,1]){
+    yield
     const edge=gate+s*3
     const wallEnd=s<0?gate-3.2:nx+(mx-nx)*(plane-nz)/(mz-nz)+.1
     box((edge+wallEnd)/2,V,plane,Math.abs(edge-wallEnd),roof,.15,0xcecac1)
@@ -160,11 +169,11 @@ function finishGallery(group:Group,west:West,plan:Finnoonsilta,release:(()=>void
     for(const h of [.12,.97,1.05,1.52,2.45])
       box(centre,V+h,plane,3-jamb,.035,.06,h<.2||h>2?dark:0xf9f8ed)
   }
-  release.push(glass.finish(group,.38))
+  release.push(yield* glass.finishing(group,.38))
   box(gate,V+2.49,plane,6,.06,.15,dark)
   box(gate,V+3.12,plane,6,roof-3.12,.07,0x72787d)
   for(const s of [-1,1])box(gate+s*2.63,V+2.55,plane,.74,.57,.07,0x72787d)
-  room.finish()
+  yield* room.finishing()
 }
 const ringLight=12
 
@@ -173,7 +182,7 @@ function stub(mesh:Batch,[x,z]:Pair,[u,v]:Pair,y:number){
   floorGuide(mesh,[[u,y,v],[x,y,z]],[[-.5,.5,guideBands[0][2]]],.017)
 }
 
-function finishHall(group:Group,{roof}:West,plan:Finnoonsilta,release:(()=>void)[],room:Room){
+function* finishHall(group:Group,{roof}:West,plan:Finnoonsilta,release:(()=>void)[],room:Room){
   const {C,street,islands,above,approach,inner,lobby,frontCars,depth,rails,column,silta,
     plazaHalf,plazaDepth,recessDepth,screenEnd,reader}=plan
   const {mesh,box,board}=room,sides=street.plan.length
@@ -181,6 +190,7 @@ function finishHall(group:Group,{roof}:West,plan:Finnoonsilta,release:(()=>void)
   above.draw(mesh,C,C+roof,true)
   // Pale metal ceiling with narrow lights parallel to the façade (ARK 065).
   for(let v=1;v<18.5;v+=.5)for(const [a,b] of spans([street.plan,islands.C.plan],v,true)){
+    yield
     const lamp=v%2===1,len=b-a-(lamp ? .7 : 0)
     if(len>.4)box((a+b)/2,C+roof-(lamp ? .05 : .012),v,len,lamp ? .04 : .012,lamp ? .07 : .014,lamp?light:0x8b8e8f)
   }
@@ -201,6 +211,7 @@ function finishHall(group:Group,{roof}:West,plan:Finnoonsilta,release:(()=>void)
   box(0,C+2.52,-1,5.1,.7,recessDepth+.2,steel)
   box(0,C+2.74,0,4.8,roof-2.74,.16,dark)
   for(const s of [-1,1]){
+    yield
     box(s*2.35,C,-1,.1,2.52,recessDepth,steel)
     box(s*2.12,C,0,.36,2.52,.12,dark)
     // Fixed side lights and the parked leaves of the inner doors.
@@ -222,6 +233,7 @@ function finishHall(group:Group,{roof}:West,plan:Finnoonsilta,release:(()=>void)
   board(0,C+2.55,4,2,'toLifts')
   board(0,C+2.55,4.08,0,'C')
   for(const [[x,a],[,b]] of rails){
+    yield
     box(x,C+1,(a+b)/2,.06,.06,b-a,steel)
     box(x,C+.46,(a+b)/2,.04,.5,b-a-.1,0x087cad)
     for(const z of [a+.05,(a+b)/2,b-.05])box(x,C,z,.07,1.05,.07,steel)
@@ -235,7 +247,7 @@ function finishHall(group:Group,{roof}:West,plan:Finnoonsilta,release:(()=>void)
   board(-5.1,C+2.42,8,1,'WC',1.8)
   box(-5.15,C,8,.1,2.25,1.4,steel)
   exterior(room,C)
-  room.finish()
+  yield* room.finishing()
 }
 
 // Mapped shell bw988405304 in the hall frame. Reeded glass runs the full

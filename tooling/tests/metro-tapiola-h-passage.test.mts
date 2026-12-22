@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {PassageWalk} from '../web/metro/passage/walk.js'
+import {PassageWalk} from './fixtures/passage-walk.mjs'
 import {H_DECK_START,H_POINT,H_PLATFORM_LANDING,tapiolaHRoute,tapiolaH} from '../web/metro/tapiola/h-route.js'
 import {makeHelmaSurface} from '../web/metro/tapiola/helma-surface.js'
 import {hFaces} from '../web/metro/tapiola/h-deck-faces.js'

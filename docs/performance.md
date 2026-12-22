@@ -42,13 +42,28 @@ On a first visit the 20 MB of terrain decides most of what is left.
 | What | Prepared | Shown | Dropped |
 | --- | --- | --- | --- |
 | Stop signs, shelters and displays | 235 m | 195 m | Beyond 300 m |
+| Metro platforms, entrance halls and their people | From 450 m, up to 590 m at fast speeds | 245 m | Beyond 600 m, or 460 m at fast speeds |
+| Railway stations | From 1 km | 740 m | Beyond 1,060 m |
 | Helsinki Central tracks and trains on phones | 48 m before its edge | At its edge | 192 m after |
 
 The gap between showing and dropping stops a small reversal from rebuilding everything. On phones, sign textures use half the width and height.
 
+`src/view/works.ts` builds the stations a little at a time.
+
+- **Builders are generators.** Put a `yield` in long loops. `complete()` runs the same code at once, so both ways give the same shapes.
+- **One job runs at a time**, because the scratch arrays of an unfinished room stay alive between its steps.
+- **A room stays hidden until it is whole.** `src/view/prime.ts` first compiles its shaders for the passes in use, then paints and uploads one picture or shape after another, about 700 kB a frame, by drawing them at no size.
+- **When a ride gets there first**, the last picture stays up and the loading cover comes down until the room is ready. In the street the rest is built on the spot.
+- **`src/metro/approach.ts`** does the same shader work for stations that always exist, such as Tapiola.
+- **Underground, streets and far rooms that are not ready are left out of the picture**, because rock hides them. They get ready in the background.
+
 ## Shaders
 
 `src/view/warm.ts` compiles materials behind the loading screen, with at most 800 ms a phase and 600 ms for the monument loader. Three small meshes that are never drawn keep the ground programs alive when tiles go. If you change those materials, check their cache keys there. Phones and Light skip the speculative part. A late asset or a quality change can still compile a shader during travel.
+
+During a ride a touch device leaves a new shape out of the picture until its shader is compiled and its pictures are uploaded (`src/view/hold.ts`). The distant view of a tile stays until the tile is ready. Vehicles and the Metro network are never left out, so they can still wait for a shader. A desktop waits as before.
+
+Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. Such a shader took 100–350 ms with the CPU slowed four times, and no warm-up can cover them all.
 
 ## When the graphics context is lost
 
@@ -57,6 +72,8 @@ The game saves the trip, stops the clock, clears input and suspends sound, then 
 ## Cab drives on a Mac
 
 Street views skip other trains that are more than 15 m below the eye and over 310 m inside both tunnel ends. Their timetable goes on. Without this, a tram above a Metro train stalled while the train was built.
+
+Other Metro trains are made in steps of a few milliseconds a frame, from 450 m away, and appear at 310 m. The detailed model starts at 130 m, or earlier when time runs fast, and replaces the coarse one at 86 m. The old model stays until the new one is whole. After a jump, trains in view are made at once.
 
 One run each on the regional city on 21 December 2026 ([#529](https://github.com/emiliarepo/ratikka/pull/529)): memory after collection was 942 MiB on line 12 and 882 MiB on M1, and the longest frame gaps were 22.7 and 22.3 ms. Repeat with `python -m qa.driving_frames PACKAGE --long`.
 
@@ -68,6 +85,9 @@ One run each on the regional city on 21 December 2026 ([#529](https://github.com
 | What does ground cost? | `.venv/bin/python qa/terrain_cost.py` |
 | What do sun shadows cost? | `.venv/bin/python qa/sun_cost.py` |
 | How much memory does a long ride hold? | `.venv/bin/python qa/memory.py --end 5750` |
+| Which frames stall near stations? | `.venv/bin/python -m qa.station_hitch STAGE --line M2`. Add `--slow 4` for touch, `--walk Kamppi` to come in from the street, or `--web OLD_WEB` for an older build |
+| Is any station drawn before it is finished? | `.venv/bin/python -m qa.station_ready STAGE`. Add `--phone` for touch |
+| Do stations still look the same after a rewrite? | `.venv/bin/python -m qa.station_hashes STAGE --against OLD_WEB` |
 | Does recovery from a lost context work? | `.venv/bin/python qa/context.py` |
 | Are textures uploaded twice? | `.venv/bin/python qa/streaming.py --check` |
 | What does road traffic cost on the CPU? | `node qa/road-ride.mjs web/city 12-0` |

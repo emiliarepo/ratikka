@@ -8,7 +8,7 @@ import { saloonCamera } from '../web/interior/camera.js';
 import { Route, routesFrom } from '../web/core/route.js';
 import { valmetLine } from '../web/core/stock.js';
 import { Levels, levelPaths } from '../web/core/spatial.js';
-import { articulation, sectionPoint, x34Spec as spec, boardingPoints } from '../web/x34/spec.js';
+import { articulation, sectionPoint, x34Spec as spec } from '../web/x34/spec.js';
 import { x34 as walk } from '../web/x34/interior.js';
 
 const path = new URL('../web/city/paths.rc', import.meta.url);
@@ -57,7 +57,8 @@ test('X34 continuous floor, seating and walk in both directions', () => {
 
 test('X34 curved boarding, right side and rest interlocks', () => {
   const t = { s: 80, doors: 1, doorSide: 1, stop: 0, speed: 0 };
-  const points = boardingPoints(articulation(arc, 80).parts);
+  const { parts } = articulation(arc, 80);
+  const points = spec.doors.map(({ section, z }) => sectionPoint(parts[section], 1.35, z));
   for (const [i, d] of walk.portals(arc, t).entries()) {
     const p = { ...d.point(1.35), y: d.y + 0.27 };
     close(points[i].x, p.x);

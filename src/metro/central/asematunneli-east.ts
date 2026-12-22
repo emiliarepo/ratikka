@@ -168,9 +168,10 @@ export const asemaK1Walks={
 function coreFinish(group:Group,points:readonly XY[],faces:number[][],quality:Quality,columns:XY[],lights:XY[]){
   if(typeof document==='undefined')return
   const grid=quality==='high'?1536:896,gridPitch=3.44,extent=720,step=grid*gridPitch/extent
-  const map=drawnPicture(grid,grid,c=>{
+  const map=drawnPicture(grid,grid,function*(c){
     c.fillStyle='#bab2a7';c.fillRect(0,0,grid,grid)
     for(let i=0;i<extent/gridPitch;i++)for(let j=0;j<extent/gridPitch;j++){
+      if(!j&&i%12===11)yield
       const v=199+Math.round(4.5*Math.sin(i*18+j*47)*Math.cos(i*13-j*5))
       c.fillStyle=`rgb(${v+6},${v+2},${v-5})`;c.fillRect(i*step,j*step,step-.38,step-.38)
     }
@@ -185,11 +186,13 @@ function coreFinish(group:Group,points:readonly XY[],faces:number[][],quality:Qu
       c.fillRect(x-r,z-r,r*2,r*2)
     }
     for(const center of lights){
+      yield
       pool(center,22,'#fff8e861')
       pool(center,5,'#fffdf446')
     }
     for(const ring of shops)for(const [i,[x,z]] of ring.entries()){
       const [u,v]=ring[(i+1)%ring.length],count=Math.ceil(Math.hypot(u-x,v-z)/5)
+      yield
       for(let j=0;j<count;j++){
         const center:XY=[x+(u-x)*j/count,z+(v-z)*j/count]
         pool(center,18,'#38333934')

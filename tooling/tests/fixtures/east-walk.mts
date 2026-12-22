@@ -1,12 +1,13 @@
-import {stepWalker,type WalkInput} from '../../core/stride.js'
-import {crossedStreetPortal,type StreetThreshold} from '../access/street-portal.js'
-import {stationStep,type StationContact} from '../access/walk-surface.js'
-import type {MetroWalker} from '../journey.js'
-import type {Point} from '../stations/frame.js'
-import {siiliLiftCar,siiliLiftMotion} from '../siilitie/lift.js'
-import {siiliLocal,siiliStudyLevels} from '../siilitie/survey.js'
-import {metres,type AccessRoute,type Deck} from './geometry.js'
-import {ITAKESKUS,itisLocal,streetY} from '../itakeskus/layout.js'
+import {stepWalker,type WalkInput} from '../../web/core/stride.js'
+import {crossedStreetPortal,type StreetThreshold} from '../../web/metro/access/street-portal.js'
+import {stationStep,type StationContact} from '../../web/metro/access/walk-surface.js'
+import type {MetroWalker} from '../../web/metro/journey.js'
+import type {Point} from '../../web/metro/stations/frame.js'
+import {siiliLiftCar,siiliLiftMotion} from '../../web/metro/siilitie/lift.js'
+import {siiliLocal,siiliStudyLevels} from '../../web/metro/siilitie/survey.js'
+import type {EastLift,EastPoseProof} from '../../web/metro/east-access/scene.js'
+import {doorwayOffsets,metres,type AccessRoute,type Deck} from '../../web/metro/east-access/geometry.js'
+import {ITAKESKUS,itisLocal,streetY} from '../../web/metro/itakeskus/layout.js'
 
 type Level='street'|'hall'
 const point=(p:MetroWalker):Point=>[p.x,p.y,p.z]
@@ -18,11 +19,6 @@ const distance=(p:Point,a:Point,b:Point)=>{
   const u=b[0]-a[0],v=b[2]-a[2],d=u*u+v*v
   const t=d>1e-10?Math.max(0,Math.min(1,((p[0]-a[0])*u+(p[2]-a[2])*v)/d)):0
   return {xz:Math.hypot(p[0]-a[0]-u*t,p[2]-a[2]-v*t),y:a[1]+(b[1]-a[1])*t}
-}
-export type EastLift=ReturnType<typeof siiliLiftMotion>
-export interface EastPoseProof extends StationContact {
-  checkpointSeam?(at:Point):boolean
-  lift?(state:ReturnType<EastLift['state']>):void
 }
 const stableFoot=(shape:EastPoseProof,p:Point)=>{
   const y=shape.floor(p,p[0],p[2])
@@ -39,6 +35,13 @@ export function readEastCheckpoint(value:unknown):EastCheckpoint|undefined{
      (v.deck!==0&&v.deck!==1)||(v.leg!==0&&v.leg!==1)||typeof v.inbound!=='boolean'||
      v.liftAt!==undefined&&v.liftAt!=='street'&&v.liftAt!=='hall')return
   return v as EastCheckpoint
+}
+export function approachCrossed(route:AccessRoute,before:Point,now:Point){
+  // Actual threshold crossing on its supported level. Never collect a
+  // nearby player below a deck or merely viewing the other side of a wall.
+  const a=doorwayOffsets(route,before),b=doorwayOffsets(route,now)
+  return Math.abs(before[1]-route.street[1])<.18&&Math.abs(now[1]-route.street[1])<.18&&
+    a.s>=-.024&&a.s-b.s>.003&&b.s<=.024&&b.s>-.20&&Math.max(Math.abs(a.d),Math.abs(b.d))<=.44
 }
 export function fitsEastLeg(route:AccessRoute,p:Point,leg:0|1){
   const chain=route.legs[leg]
