@@ -2,6 +2,8 @@ import * as T from 'three'
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch} from '../artic/geometry.js'
 import type {MetroStock} from '../metro-stock.js'
+import {glassShape,liningColour,litLining,litPanes,paneColour,tunnel} from './shades.js'
+import {dress,painted} from '../../render/dress.js'
 
 const sides=[-1,1],white=0xfaffff
 
@@ -58,76 +60,8 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
       })
     : paint;
   glass.forceSinglePass = true;
-  if (near) glass.onBeforeCompile = (shader) => {
-    shader.vertexShader = 'varying vec3 paneView;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `
-      #include <begin_vertex>
-      vec3 eye = -modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-      bool outside = abs(position.x) > 1.49 && eye.x * sign(position.x) > 1.6
-        || abs(position.z) > 10.25 && eye.z * sign(position.z) > 10.78;
-      paneView = outside ? eye - position : vec3(0.);
-      `,
-    );
-    shader.fragmentShader = 'varying vec3 paneView;\n' + shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-      if (dot(paneView,paneView) > .001) {
-        float rise = normalize(paneView).y;
-        float grazing = 1. - abs(dot(normal,normalize(vViewPosition)));
-        outgoingLight *= .5 + smoothstep(-.06,.02,-rise);
-        outgoingLight += vec3(.022, .032, .046) * (1.-smoothstep(.0,.038,abs(rise+.061)));
-        diffuseColor.a = .67 + .28 * grazing;
-      }
-      #include <opaque_fragment>
-      `,
-    );
-  };
-  const glow = new T.MeshBasicMaterial(attrs);
-  const lining = 'varying vec3 liningPoint; varying float mirroredStrip; varying vec3 reflected;\n';
-  glow.onBeforeCompile = (shader) => {
-    shader.vertexShader = lining + shader.vertexShader.replace(
-      '#include <color_vertex>',
-      `
-   #include <color_vertex>
-   liningPoint = position;
-   vec3 localEye = -modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-   reflected = reflect(normalize(position-localEye), normal);
-   float path = 2.09 / max(.3, localEye.y - 1.1);
-   mirroredStrip = position.x + (position.x - localEye.x) * path;
-   float ambient = .81 + .13 * normal.y + .08 * normal.x;
-   float pool = .92 + .08 * cos(position.z * 1.8);
-   vColor.rgb *= position.y > 3.15 || position.y < 1.65 && abs(position.z) > 10.67
-    ? 1. : ambient * pool * (.76 + .24 * smoothstep(1.1, 2.45, position.y));
-  `,
-    );
-    shader.fragmentShader = lining + shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-      float x = abs(liningPoint.x), y = liningPoint.y;
-      float lamp = .94 + .06 * cos(liningPoint.z * 1.9);
-      if (abs(y - 1.10) < .002) {
-        float openFloor = 1. - smoothstep(.26, .8, x);
-        float highlight = 1. - smoothstep(.01, .59, abs(abs(mirroredStrip)-1.01));
-        outgoingLight *= .33 + .51 * openFloor;
-        outgoingLight += vec3(.092, .083, .066) * openFloor * highlight * lamp;
-      } else if (abs(y - 3.251) < .002 && x < .58) {
-        outgoingLight *= .48 + .26 * x;
-        outgoingLight += vec3(.36, .34, .3) * lamp * (1. - smoothstep(0., .076, abs(x - .46)));
-      } else if (y > 1.15 && y < 3.175 && abs(liningPoint.z) < 10.67) {
-        outgoingLight *= lamp * (.7 + .30 * smoothstep(1.15, 2.25, y));
-        float seat = smoothstep(.34,.52,outgoingLight.r - outgoingLight.g);
-        float steel = smoothstep(.18,.36,outgoingLight.g) * step(outgoingLight.r,outgoingLight.b);
-        float stripX = liningPoint.x + reflected.x * (3.19-y) / max(.035,reflected.y);
-        float light = 1. - smoothstep(.02,.23,abs(abs(stripX)-1.01));
-        float edge = 1. - smoothstep(.015,.22,abs(reflected.z-.54));
-        outgoingLight += (lamp * light * .33 + edge * .19) * (seat + steel);
-        outgoingLight *= 1. - steel * .37 * smoothstep(.25,.68,abs(reflected.x));
-      }
-      #include <opaque_fragment>
-      `,
-    );
-  };
+  if (near) dress(glass, { colorNode: paneColour }, glassShape);
+  const glow = dress(new T.MeshBasicMaterial(attrs), { colorNode: liningColour });
   const materials = { paint, glass, glow, print: new T.MeshBasicMaterial({ ...attrs, map, alphaTest: .39 }) };
   function setDestination(line: string, fi: string, sv: string) {
     const c = canvas?.getContext('2d');
@@ -243,56 +177,16 @@ export type Materials = ReturnType<typeof finishes>['materials'];
 
 // The seated camera rides in the leading car. Only its fixed batches need these variants.
 export function saloonLighting(body: T.Group, materials: Materials) {
-  const lining = materials.glow.clone();
-  const panes = materials.glass.clone();
-  const tunnel = new T.Vector2();
-  lining.onBeforeCompile = (shader, renderer) => {
-    materials.glow.onBeforeCompile(shader, renderer);
-    shader.uniforms.tunnel = { value: tunnel };
-    shader.vertexShader = 'uniform vec2 tunnel;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `
-      #include <begin_vertex>
-      // Bore fixtures alternate sides every 18 m. Fade well before the next bay.
-      float s = tunnel.x - position.z;
-      float lamp = floor(s / 18. + .5);
-      float side = 1. - 2. * mod(lamp, 2.);
-      float spill = 1. - smoothstep(0., 6., abs(s - lamp * 18.));
-      spill *= smoothstep(-1.6, 1.6, side * position.x);
-      if (position.y > 1.3 && position.y < 3.15 && position.z > -8.1 && position.z < 10.6)
-        vColor.rgb += tunnel.y * spill * (vColor.rgb + .13) * vec3(.38, .24, .12);
-      `,
-    );
-  };
-  panes.onBeforeCompile = (shader) => {
-    shader.uniforms.tunnel = { value: tunnel };
-    shader.vertexShader = 'varying vec2 reflection;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `
-      #include <begin_vertex>
-      // Inverse rigid transform of the eye into car space.
-      vec3 eye = -modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-      // Project the mirrored ceiling strips (|x| = 1.01, y = 3.19) onto the pane.
-      float gap = abs(position.x - eye.x);
-      vec2 height = (3.19 - eye.y) * gap / (gap + vec2(.521, 2.541));
-      reflection = abs(position.x) > 1.52 && position.z > -8.1 ? position.y - eye.y - height : vec2(1.);
-      `,
-    );
-    shader.fragmentShader = 'uniform vec2 tunnel; varying vec2 reflection;\n' + shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-      vec2 strip = 1. - smoothstep(vec2(.025, .004), vec2(.085, .018), abs(reflection));
-      outgoingLight += tunnel.y * dot(strip, vec2(.14, .10)) * vec3(.9, .97, 1.);
-      #include <opaque_fragment>
-      `,
-    );
-  };
+  const lining = dress(materials.glow.clone(), { colorNode: litLining });
+  const panes = dress(materials.glass.clone(), { colorNode: painted }, litPanes);
+  let dark = false;
   const fixed = body.children.filter((child): child is T.Mesh => child instanceof T.Mesh);
   return {
     update(s: number, darkness: number) {
-      const changed = Boolean(tunnel.y) !== Boolean(darkness);
-      tunnel.set(s, darkness);
-      if (!changed) return;
+      // All trains share these numbers, and only the one with the eye in it needs them.
+      if (darkness) tunnel.value.set(s, darkness);
+      if (dark === Boolean(darkness)) return;
+      dark = Boolean(darkness);
       for (const mesh of fixed) {
         if (mesh.material === materials.glow || mesh.material === lining)
           mesh.material = darkness ? lining : materials.glow;

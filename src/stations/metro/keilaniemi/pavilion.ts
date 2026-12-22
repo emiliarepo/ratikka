@@ -3,6 +3,7 @@ import {CanvasTexture,SRGBColorSpace,DoubleSide,Float32BufferAttribute,BufferGeo
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {keilaGSlabSections as sideStairSlabSections} from './g-approach.js'
 import {reflectGrille} from './lighting.js'
+import {lobbyStone} from './gleam.js'
 import {glassFront,keilaFascia} from './glass-front.js'
 import {streetLifts,type GlazedVestibule} from './vestibule.js'
 import {keilaStone} from './platform.js'
@@ -277,7 +278,7 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,hig
   const releases=[body.finish(site),doorFrame.finish(site),faces.finish(site),front,tiles.finish(site)]
   if(lobby&&opening){
     const [s,d]=opening.local([x,z]),[u,v]=opening.local([x+cross[0],z+cross[1]])
-    reflectGrille(site,lobby.grille,cross,1,[0,0],'lobby',{street:[u-s,v-d,shell.label==='A'?1:-1]})
+    reflectGrille(site,cross,lobbyStone({grille:lobby.grille,axis:cross,sign:1,origin:[0,0]},[u-s,v-d,shell.label==='A'?1:-1]))
   }
   if(mesh)releases.push(mesh.finish(site))
   return ()=>{paving.dispose();paneGeo.dispose();paneMat.dispose();releases.forEach(done=>done())}

@@ -147,11 +147,12 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const car of cars.values())if(car.near)actors.push(car.model.group)
     return actors
   }
-  let previousSpeed=0,boarded:ReturnType<typeof updateCars>['own']
+  let fresh=true,previousSpeed=0,boarded:ReturnType<typeof updateCars>['own']
   const screenSize=new T.Vector2()
   const eyes=metroCamera(journey,camera,settings)
   function reset(){
     eyes.reset()
+    fresh=true
     previousSpeed=journey.train?.speed??0
     mix?.sound.reset()
   }
@@ -249,7 +250,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }else mix.sound.silence()
     }
     previousSpeed=(own??nearest)?.frame.speed??0
-    floors?.update(display,0,reflectedActors)
+    floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors,fresh||works.settling)
+    fresh=false
     const enclosed=daylight<-150&&!(covered&&stage.city.eastTrack?.westSightline(camera))
     approach.hide(enclosed&&!works.settling?eye:undefined)
     const surfaceMode=own&&j.train&&!j.walking&&!j.train.path&&enclosed&&(view==='cab'||view==='saloon')

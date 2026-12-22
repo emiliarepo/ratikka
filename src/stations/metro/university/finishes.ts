@@ -4,6 +4,8 @@ import {paint,polished} from '../../parts/platforms/finishes.js'
 import {exitBoard,fitText,stationName,signSymbol,metroRed} from '../../parts/platforms/wayfinding.js'
 import {universityBank as bank} from './public-fit.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
+import {brushed,landingCeiling,mirrorGleam,neonGlass,slabGleam,vitrineGleam} from './gleam.js'
+import {dress} from '../../../render/dress.js'
 
 type Draw=CanvasRenderingContext2D
 function grating(c:Draw){
@@ -147,113 +149,10 @@ export function finishes({frame:{world,half,length},maps,group}:PlatformInterior
   const mirror=new Batch(world,pictures,undefined,([x,,z])=>[x,z])
   const vitrine=new Batch(world,maps.stone,undefined,([,y,z])=>[z,y])
   return {grid,screen,art,safetySigns,stone,glass,mirror,vitrine,board,*finishing(centre:number){
-    const offset=centre.toFixed(5)
-    const slabs=polished(stone,group,dir,`
-      vec2 deck = vMapUv * 2.4;
-      vec2 hit = vec2(deck.x,abs(deck.y)) + vec2(eyeRay.x,-sign(deck.y)*eyeRay.z)*3.76/max(.08,-eyeRay.y);
-      float d = hit.y;
-      float edge = 1.-smoothstep(.015,.84,abs(d-.18));
-      float tube = (1.-smoothstep(.04,.55,abs(d-5.0)))*(1.-smoothstep(.54,1.17,abs(mod(hit.x,3.6)-1.8)));
-      float inside = smoothstep(0.,2.,hit.x)*(1.-smoothstep(145.,148.,hit.x));
-      float gloss = .072+.29*pow(1.-abs(normalize(eyeRay).y),2.);
-      outgoingLight += vec3(.96,.95,1.)*gloss*inside*(edge+.68*tube);
-    `)
-    const panes=polished(glass,group,dir,`
-      float side = sign(vMapUv.x);
-      float reach = 11./max(.02, -eyeRay.z*side);
-      vec2 surface = vec2(abs(vMapUv.x)-1.,vMapUv.y);
-      vec2 hit = surface+eyeRay.xy*reach;
-      float fascia = smoothstep(2.19,2.25,hit.y)*(1.-smoothstep(2.82,2.93,hit.y));
-      float lamp = smoothstep(3.43,3.63,hit.y)*(1.-smoothstep(3.98,4.2,hit.y));
-      float stone = (1.-smoothstep(-1.,.4,hit.y))*.42;
-      float farWall = smoothstep(.5,.57,hit.y)*(1.-smoothstep(2.07,2.14,hit.y));
-      float inset = smoothstep(.7,.82,hit.y)*(1.-smoothstep(1.81,1.96,hit.y));
-      float bars = 1.-smoothstep(.006,.019,abs(fract(hit.x*.71)-.5));
-      float mullion = max(inset*.37,bars);
-      vec3 ribbon = mix(vec3(.32),vec3(.54,.058,.031),smoothstep(2.49,2.6,hit.y));
-      float rim = 1.-smoothstep(.21,.57,abs(hit.y-4.1));
-      float strip = 1.-smoothstep(.012,.19,abs(hit.y-4.417));
-      vec2 neon = surface + eyeRay.xy * min(.51, .42/max(.01,-side*eyeRay.z));
-      float tube = floor(neon.x/1.53);
-      float bend = sin(tube*2.34)*1.03;
-      float t = fract(neon.x/1.53)-.5;
-      float arc = neon.y-1.42-.43*sin(tube*1.77)-bend*(t+t*t*1.35);
-      float r = length(vec2(arc,1.3*max(0.,abs(t)-.427)));
-      float power = step(-.65,cos(floor(surface.x/10.71)*1.47-2.));
-      float pen = clamp(fwidth(arc),.002,.08);
-      vec3 colour = .47+.52*cos(2.31*tube+vec3(0.,2.094,4.189));
-      colour = colour*colour*colour;
-      float glow = exp(-8.*r)*.13 + exp(-36.*r)*1.76;
-      float spot = 1.-smoothstep(.23,.89,abs(mod(hit.x,3.6)-1.8));
-      float tubeLamp = smoothstep(.008,.04,.08-abs(surface.y+eyeRay.y*1.6/max(.02,-side*eyeRay.z)-3.74));
-      outgoingLight *= .31;
-      outgoingLight += vec3(.24,.23,.21)*spot*tubeLamp;
-      outgoingLight += power*(colour*glow+(.72+colour)*(1.-smoothstep(.004,.012+pen,r))*.012/(.012+pen));
-      outgoingLight += .13*ribbon*fascia + vec3(.095)*lamp + vec3(.10,.09,.08)*stone;
-      outgoingLight += vec3(.028,.031,.038)*farWall*(1.-mullion) + vec3(.06)*rim+vec3(.11)*strip;
-    `)
-    const end=bank.redEnd-bank.mouth
-    const silver=polished(mirror,group,dir,`
-      vec2 p = vMapUv-vec2(0.,${offset});
-      vec2 t = fract(p/vec2(.89,.71));
-      vec2 ripple = vec2(sin(29.*p.x+2.5*p.y),sin(19.*p.y+4.*p.x));
-      vec2 bent = .054*(t-.5) + .015*ripple + .019*sin(p*6.+p.yx*3.);
-      vec2 ray = eyeRay.xz/max(eyeRay.y,.02)+bent;
-      vec2 floorAt = p+ray*3.55;
-      float red = (1.-smoothstep(${(end-.1).toFixed(3)},${(end+.1).toFixed(3)},floorAt.x))*(1.-smoothstep(4.1,4.3,abs(floorAt.y)));
-      vec3 tint = mix(vec3(.64,.56,.45),vec3(.35,.113,.065),red);
-      vec2 grout = abs(fract(floorAt/.30)-.5);
-      tint *= .90+.096*sin(2.4*floorAt.x)*cos(2.6*floorAt.y)-.07*smoothstep(.45,.5,max(grout.x,grout.y));
-      float side = max(abs(floorAt.y)-12.,max(floorAt.x-14.4,-floorAt.x-${bank.mouth}));
-      tint = mix(tint,vec3(.068,.056,.055)+.009*ripple.y,smoothstep(.0,1.9,side));
-      float bank = (${(bank.throat+.75-bank.mouth).toFixed(3)}-p.x)/(ray.x+.00001);
-      float sideAt = p.y+bank*ray.y;
-      if(bank>0. && bank<3.55 && abs(sideAt)<4.26){
-        float rail = abs(fract((sideAt-.23)/1.44)-.5);
-        tint = mix(vec3(.03,.03,.036),vec3(.41,.36,.32),smoothstep(.31,.44,rail));
-        tint += vec3(.022,.52,.24)*(1.-smoothstep(.006,.026,abs(rail-.29)));
-        tint *= .66+.17*sin(157.*sideAt)+.24*sin(19.*bank);
-        tint = mix(tint,vec3(.09,.08,.07)+.12*sin(32.*sideAt),smoothstep(.14,.26,sideAt));
-        vec2 uv = vec2(.5-sideAt/7.84,1.-(bank-.15)/.63);
-        if(min(uv.x,uv.y)>0. && max(uv.x,uv.y)<1.)
-          tint = texture2D(map,vec2(uv.x,(737.+158.*uv.y)/1536.),.91).rgb*1.35;
-      }
-      float ds = (7.27-p.x)/(ray.x+.00001);
-      float offset = p.y+ds*ray.y;
-      vec2 screen = vec2(.5+(offset-sign(offset)*2.35)/3.88,1.-(ds-.414)/.636);
-      if(ds>.01 && ds<3.55 && min(screen.x,screen.y)>0. && max(screen.x,screen.y)<1.){
-        float row = mix(3.,2.,step(0.,offset));
-        vec2 uv = vec2(.547*screen.x,1.-(160.*row+158.*(1.-screen.y))/1536.);
-        if(ray.x<0.)uv = vec2(1.-screen.x,1.-(640.+158.*(1.-screen.y))/1536.);
-        tint = texture2D(map,uv,1.34).rgb*1.35;
-      }
-      vec2 seam = min(t,1.-t);
-      float joint = min(seam.x,seam.y);
-      float line = 1.-smoothstep(.001,.0035+fwidth(joint),joint);
-      float brightness = .88+.095*sin(floor(p.x/.89)*8.73+floor(p.y/.71)*24.1);
-      outgoingLight = mix(vec3(.016)+tint*brightness,vec3(.32,.29,.26),line*.78);
-    `)
-    const display=polished(vitrine,group,dir,`
-      vec2 gaze = eyeRay.zy/max(.25,eyeRay.x);
-      float col = fract(vMapUv.x/.945);
-      vec2 q = vMapUv-vec2(${offset},0.)+gaze*12.+.09*(col-.5)+.043*sin(7.*vMapUv.xy+4.*vMapUv.yx);
-      vec3 tint = mix(vec3(.47,.43,.36),vec3(.032,.024,.021),smoothstep(.09,.89,q.y));
-      float centre = 1.-smoothstep(3.21,4.41,abs(q.x));
-      float rail = abs(fract((q.x+.37)/1.44)-.5);
-      float eye = smoothstep(.7,1.08,q.y)*(1.-smoothstep(2.56,2.73,q.y));
-      float side = smoothstep(.09,.23,abs(fract(q.x/2.)-.5));
-      float shade = smoothstep(-.07,.1,q.x);
-      float zone = smoothstep(.03,.23,abs(q.x)-.24);
-      float grating = (1.-smoothstep(.023,.16,rail))*.18;
-      tint = mix(tint,vec3(.028,.052,.059)+.078*side,shade*eye*centre);
-      tint += vec3(.16,.15,.13)*eye*zone*grating;
-      tint += vec3(.11)*centre*(1.-smoothstep(.01,.048,rail));
-      tint += vec3(.01,.42,.18)*centre*(1.-smoothstep(.01,.067,rail))*(1.-smoothstep(1.81,2.4,q.y));
-      tint += vec3(.51,.029,.017)*(1.-smoothstep(.13,.25,abs(q.y-2.95)))*centre;
-      tint += vec3(.38)*(1.-smoothstep(.13,.26,abs(q.y-2.48)))*centre;
-      float strip = 1.-smoothstep(.01,.08,abs(vMapUv.y-1.11));
-      outgoingLight = tint*(.89+.027*sin(vMapUv.x*27.+vMapUv.y))+.01*col+strip*.023;
-    `)
+    const slabs=polished(stone,group,dir,slabGleam)
+    const panes=polished(glass,group,dir,neonGlass)
+    const silver=polished(mirror,group,dir,mirrorGleam(centre))
+    const display=polished(vitrine,group,dir,vitrineGleam(centre))
     const release=[slabs,panes,silver,display,...yield* finishEach([grid,screen,art,safetySigns],group)]
     return ()=>{release.forEach(f=>f());for(const m of [mesh,panel,pictures,emergency])m.dispose()}
   }}
@@ -263,82 +162,17 @@ export function mirrorCeiling(group:Group,axis:readonly number[],at:(s:number,w:
   length:number,sign:number){
   const label=typeof document==='undefined'?undefined:paint(1536,160,landingBoard)
   const ceiling=new Batch(([s,h,w])=>at(s,w,h),label,undefined,([s,,w])=>[s,w])
-  const {throat,wing,apronCentre,apronHalf,redEnd}=bank
+  const {throat,wing,apronCentre,apronHalf}=bank
   const l=apronCentre-apronHalf,r=apronCentre+apronHalf,h=3.546
   ceiling.quad([0,h,l],[throat,h,l],[throat,h,r],[0,h,r],0xffffff)
   ceiling.quad([throat,h,l-wing],[length,h,l-wing],[length,h,r+wing],[throat,h,r+wing],0xffffff)
-  const done=polished(ceiling,group,[...axis],`
-    vec2 p = vMapUv;
-    vec2 tile = fract(p/.72);
-    vec2 wave = vec2(sin(p.x*21.+p.y*4.),cos(p.y*22.-p.x*4.));
-    vec2 bend = (tile-.5)*.092 + wave*.022 + vec2(sin(p.y*6.+p.x),cos(p.x*5.-p.y))*.025;
-    vec2 ray = eyeRay.xz/max(.06,eyeRay.y)+bend;
-    vec2 foot = p+ray*3.55;
-    float wall = (mix(${l},${r},step(0.,ray.y))-p.y)/(ray.y+.00001);
-    if(p.x+wall*ray.x>${throat}){
-      wall += ${wing}/max(abs(ray.y),.0001);
-      if(p.x+wall*ray.x<${throat})wall=(${throat}-p.x)/(ray.x+.00001);
-    }
-    if(p.x+wall*ray.x>${bank.mouth} || wall<0.)wall=3.55;
-    wall = min(wall,3.55);
-    float bank = -p.x/(ray.x+.00001);
-    float red = (1.-step(${redEnd},foot.x))*(1.-step(4.26,abs(foot.y-.65)));
-    vec3 floorTint = mix(vec3(.57,.48,.4),vec3(.28,.11,.076),red);
-    vec2 spot = abs(fract((foot-vec2(.3,-.42))/vec2(2.4,1.92))-.5);
-    floorTint *= 1.-red*(1.-smoothstep(.068,.095,max(spot.x,spot.y)))*.59;
-    vec3 tint = mix(vec3(.04,.067,.11),vec3(.35,.34,.33),smoothstep(.1,2.8,wall));
-    tint = mix(tint,floorTint,smoothstep(3.46,3.55,wall));
-    if(ray.x<0. && bank<wall && abs(p.y+bank*ray.y-.65)<4.29){
-      float w = p.y+bank*ray.y;
-      float rail = abs(fract((w+.72)/1.44)-.5);
-      tint = mix(vec3(.024,.026,.031),vec3(.54,.55,.49),smoothstep(.24,.45,rail));
-      tint += vec3(.04,.68,.26)*(1.-smoothstep(.04,.52,abs(w+.48)));
-      float glazing = smoothstep(.89,.99,w);
-      vec3 lift = mix(vec3(.028,.033,.036),vec3(.45,.43,.38),smoothstep(.20,.29,abs(fract(w/.985)-.5)));
-      tint = mix(tint,lift,glazing);
-      tint += vec3(.71,.03,.01)*(1.-smoothstep(.04,.3,abs(w+2.18)));
-    }
-    float ds = (${sign.toFixed(3)}-p.x)/(ray.x+.00001);
-    vec2 uv = vec2(.5+(.44-p.y-ds*ray.y)/7.84,(.8-ds)/.63);
-    if(ds>0. && ds<wall && min(uv.x,uv.y)>0. && max(uv.x,uv.y)<1.)tint=texture2D(map,uv,1.2).rgb*1.35;
-    float plate = abs(fract(p.x*.91+p.y*.41)-.5);
-    tint *= .82+.22*plate+.08*wave.x;
-    vec2 edge = min(tile,1.-tile);
-    float seam = min(edge.x,edge.y);
-    float joint = 1.-smoothstep(.002,.004+fwidth(seam),seam);
-    outgoingLight = mix(vec3(.018)+tint*(.67+.12*sin(p.x*2.+p.y*3.)),vec3(.74,.67,.59),joint*.72);
-  `)
+  const done=polished(ceiling,group,[...axis],landingCeiling(sign))
   return ()=>{done();label?.dispose()}
 }
 
 export function brushedSteel(group:Group){
   group.traverse(mesh=>{
     if(!(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial)||mesh.material.transparent||mesh.material.map)return
-    mesh.material.onBeforeCompile=shader=>{
-      shader.vertexShader='varying vec3 steelPosition;\n'+shader.vertexShader.replace(
-        '#include <begin_vertex>',`
-        #include <begin_vertex>
-        steelPosition = (modelMatrix*vec4(position,1.)).xyz;
-        `)
-      shader.fragmentShader='varying vec3 steelPosition;\n'+shader.fragmentShader.replace(
-        '#include <opaque_fragment>',`
-        vec3 n = normalize(cross(dFdx(steelPosition),dFdy(steelPosition)));
-        vec3 d = normalize(steelPosition-cameraPosition);
-        vec3 ray = reflect(d,n);
-        vec3 colour = outgoingLight;
-        float value = max(max(colour.r,colour.g),colour.b);
-        float neutral = 1.-smoothstep(.043,.21,value-min(min(colour.r,colour.g),colour.b));
-        float brushed = neutral*smoothstep(.011,.09,value)*(1.-smoothstep(.49,.81,value));
-        float x = dot(steelPosition.xz+ray.xz*4.1,vec2(.89975,.43641));
-        float y = steelPosition.y+.36+2.25*ray.y;
-        float gloss = .59+.19*cos(1.33*x)+.13*sin(6.6*x)+.09*sin(9.71*x+.31*y);
-        float bars = abs(fract(.33*x)-.5);
-        float lamp = exp(-28.*bars)+.18*pow(abs(sin(y*3.77+.16*x)),21.);
-        float green = exp(-8.*abs(.33-bars))*(.34+.31*cos(.83*x));
-        vec3 polished = colour*gloss + vec3(.96,.91,.82)*lamp*.22 + vec3(.028,.08,.056)*green;
-        polished *= 1.-.56*(1.-smoothstep(.0,.54,min(abs(steelPosition.y+22.),abs(steelPosition.y+.36))));
-        outgoingLight = mix(colour,polished,brushed);
-        #include <opaque_fragment>`)
-    }
+    dress(mesh.material,{colorNode:brushed})
   })
 }
