@@ -52,11 +52,12 @@ def orbit(name, beats, x, y, z, radius, height, a, b, **kw):
 
 # Bars 1-6 end with the lights coming on, one ring of the city a beat.
 OPENING = [
-    # The lights run ahead down the street and turn the corner to the cathedral.
-    shot('power', 8, '12-0', 1000, 9, 19.35, 58, sky=dict(season='autumn', weather='clouds'), effect='power',
-         effectArgs=dict(centre=[-60, 104], rings=rings(0, [90, 170, 250, 330, 420, 620, 5000]), dark=.06),
-         cam=dict(**WORLD, eye=[[0, -40, 32, 104], [2, 50, 19, 103], [5.6, 215, 14, 101], [6.6, 256, 14, 97], [8, 296, 15, 66]],
-                  look=[[0, 60, 8, 102], [2, 150, 13, 101], [5.2, 330, 18, 92], [6.6, 335, 30, 10], [8, 333, 36, -6]], roll=[[0, 0], [5.8, -8], [8, 0]])),
+    # Along the wire past the Old Market Hall, over the square and the roofs to the cathedral against the sunset.
+    shot('power', 8, '2-0', 630, 9, 22.45, 58, sky=CLOUDS, effect='power',
+         effectArgs=dict(centre=[362, 470], rings=rings(0, [60, 120, 200, 265, 330, 400, 5000]), dark=.06),
+         cam=dict(**WORLD, eye=[[0, 363.6, 9.4, 470], [2.6, 357.6, 9, 345], [4.2, 362, 13, 262], [5.4, 380, 36, 205], [6.4, 391, 37, 168], [8, 389, 29, 108]],
+                  look=[[0, 353, 11, 330], [2.6, 352, 12, 200], [4.2, 346, 28, 60], [5.4, 338, 32, -6], [8, 328, 38, -6]],
+                  roll=[[0, 0], [2.6, -5], [4.4, 6], [6.4, 0]], fov=[[0, 58], [6, 58], [8, 42]])),
 ]
 
 # Bars 7-16. Two beats is a glance, four a look.
