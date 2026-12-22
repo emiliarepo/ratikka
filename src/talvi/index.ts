@@ -19,7 +19,8 @@ interface Parts {
   half():number
 }
 export interface Light {season?:string;night:number}
-const CAR=9014,OWNER=9015
+// A red hatchback, so that something shows under the snow.
+const CAR=9052,OWNER=9015
 
 export const lines:Readonly<Record<Exclude<Cue,'seen'|'stopped'|'away'>,string>>={
   window:'Joo joo, kuullaan! / Ja ja, vi hör!',
@@ -164,14 +165,14 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     if(car.phase==='gone')return drop()
     const p=car.pose,yaw=Math.atan2(-p.tx,-p.tz),{cars,people,boxes}=life.extra
     cars.length=people.length=boxes.length=0
-    cars.push({id:CAR,type:'car',x:p.x,y:p.y,z:p.z,yaw,speed:car.speed,braking:car.phase==='inside'})
+    cars.push({id:CAR,type:'car',x:p.x,y:p.y,z:p.z,yaw,speed:car.speed,snowed:true,braking:car.phase==='inside'})
     boxes.push({x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:2.25,w:.95,speed:car.speed})
     const owner=car.owner()
     if(!owner)return
     people.push({id:OWNER,...owner,y:ground.surface(owner.x,owner.z,owner.y).y,speed:3.5,pose:'walk',robe:true})
     // Still steaming.
-    if(step&&Math.random()<step*16)puffs.add('breath',now,owner.x+(Math.random()-.5)*.3,owner.y+.7+Math.random()*.9,owner.z+(Math.random()-.5)*.3,
-      0,.75,0,1.5,.12,.6,.3)
+    if(step&&Math.random()<step*30)puffs.add('breath',now,owner.x+(Math.random()-.5)*.4,owner.y+.7+Math.random()*.9,owner.z+(Math.random()-.5)*.4,
+      0,.8,0,1.7,.3,1.05,.2)
   }
   return winter
 }

@@ -21,7 +21,7 @@ export interface StreetPerson extends MovingActor {
   robe?:boolean
 }
 export interface Passenger extends StreetPerson {pose:'sit'}
-export interface StreetVehicle extends MovingActor {plough?:boolean;braking?:boolean;pitch?:number;type?:string}
+export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:boolean;braking?:boolean;pitch?:number;type?:string}
 interface LifeFrame {
   time:number
   season?:string

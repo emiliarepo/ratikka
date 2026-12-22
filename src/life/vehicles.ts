@@ -217,7 +217,22 @@ function snowplough(part:Part){
   }
 }
 
+/** A night's snow over a parked car, with only the smallest hole scraped to see through. */
+function blanket(part:Part){
+  const [w,l,,,,belt,roof,f,F,b,B]=specs[0],top=w-.189
+  return part(1,({add,ball,box})=>{
+    add(shell([[belt-.09,w-.01,f-.13,b+.1],[belt+.09,w-.04,f-.08,b+.09],[roof-.06,top+.09,F-.09,B+.12],[roof+.1,top+.03,F-.02,B+.05],[roof+.17,top-.2,F+.25,B-.25]],.2))
+    ball(white,0,belt-.03,(f-l)/2+.03,w*.86,.11,(l+f)/2+.16)
+    ball(0xf6f8fb,-.25,roof+.15,.5,.42,.09,.6)
+    ball(white,.2,roof+.14,.1,.4,.1,.5)
+    ball(white,0,belt-.02,(b+l)/2-.02,w*.8,.1,(l-b)/2+.1)
+    // Left, where the driver sits.
+    box(0x27323b,-w*.42,(belt+roof)/2+.02,(f+F)/2-.115,.3,.17,.02,-.98)
+  })
+}
+
 export function vehicles(part:Part) {
+  let snow:ReturnType<typeof blanket>|undefined
   let plough:ReturnType<typeof snowplough>|undefined
   const wheel=part(240,({rod,tube,box})=>{
     const disk=(color:number,x:number,r:number)=>rod(color,new V(x-.057,0,0),new V(x,0,0),r,r,14)
@@ -233,11 +248,13 @@ export function vehicles(part:Part) {
     disk(charcoal,.275,.093)
   },'paint')
   const models=specs.map((_,i)=>vehicle(part,i))
-  return ({id,x,y,z,yaw,pitch,braking,type,plough:clears}:StreetVehicle,distance:number,night:number,time=0)=>{
+  return ({id,x,y,z,yaw,pitch,braking,type,plough:clears,snowed}:StreetVehicle,distance:number,night:number,time=0)=>{
     const a=seed(id+311)
     const model=models[type==='bus'?4:type==='van'?3:(a>>>9)%3]
     const flat=transform(null,x,y,z,0,yaw),base=pitch?transform(flat,0,0,0,pitch):flat
     if(clears)return (plough??=snowplough(part))(base,distance,braking,night,time,wheel)
+    // The blanket is cut for the hatchback.
+    if(snowed)(snow??=blanket(part))(base)
     model(base,a,distance,braking,night,wheel)
   }
 }

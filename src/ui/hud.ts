@@ -1,4 +1,6 @@
 import {button,badge,requireNode as get,write,present} from './art.js'
+import type {DriverShift} from '../core/driver-shift.js'
+import {shiftStatus} from './shift-page.js'
 import type {Session} from '../core/session.js'
 import {surfaceTrip,metroTrip,type Trip} from './guidance.js'
 import {surfacePrompt,metroPrompt,type DoorDuty,type Prompt} from './prompt.js'
@@ -7,6 +9,9 @@ interface Host {
   readonly metro?:import('../metro/world.js').Underground
   /** A public lift within reach of the pavement. */
   streetPrompt?():Prompt|null
+  readonly shift?:DriverShift|null
+  /** The clock after skipping the wait at this stop, when there is one worth skipping. */
+  readonly shiftSkip?:number|null
   /** Tickets. An urgent prompt replaces the usual one, and null hides both. */
   readonly tickets?:{prompt():{urgent:boolean;prompt:Prompt|null}|undefined}
   stage:{winter?:{prompt():{urgent:boolean;prompt:Prompt|null}|undefined},game:Session,lens:{free:unknown,bird:unknown},display:{info:{render:{calls:number}}}}
@@ -46,7 +51,7 @@ export class HUD{
         <div id="to-next"><i id="stop-progress"></i></div></div></div>
       <section id="scorecard" aria-label="Line end scorecard" hidden>
         <b id="card-grade"></b><dl id="card-stats"></dl>
-      </section></div>
+      </section><div id="shift" role="status" hidden></div></div>
       <div id="hud-tools"><button type="button" id="rate" data-do="rate"></button>${button('camera','Change view (C)','lens')}${button('map','Map (M)','map')}${button('pause','Pause (Esc)','pause')}</div>
       <div id="gauge"><span id="drive-dir">D</span><b id="speed">0</b><span id="unit">km/h</span><span id="limit"></span>
         <div id="effort"><i id="brake"></i><i id="power"></i></div></div>
@@ -139,14 +144,18 @@ export class HUD{
       else if(drive&&this.app.input.axes.power>.1)duty.departing=true
     }
     const ticket=this.app.tickets?.prompt()??(m?undefined:this.app.stage.winter?.prompt())
-    this.offer(ticket?.urgent?ticket.prompt:(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null))??ticket?.prompt??null)
+    this.offer(ticket?.urgent?ticket.prompt:(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null,this.app.shiftSkip!=null))??ticket?.prompt??null)
     present(get('aim'),standing&&!m?.crossing)
 
     // Cab and saloon displays already show the trip. Only outside cameras need it.
     const outside=!!trip&&!['cab','saloon','aisle'].includes(view)
     present(get('hud-station'),outside&&!!trip.name)
     present(get('gauge'),outside&&drive)
-    this.scorecard(trip?.card??null)
+    const shift=this.app.shift
+    this.scorecard(shift?null:trip?.card??null)
+    const status=shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,!!(m??g).drivenCar()?.held):''
+    present(get('shift'),!!status)
+    if(status)write('shift',status)
     const rate=m?.rate??g.rate,button=get('rate')
     present(button,mode==='ride'&&(s.touch||rate>1))
     write('rate',rate+'×')

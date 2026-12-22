@@ -5,6 +5,7 @@ import {tell} from '../ui/title.js'
 
 import type {PerspectiveCamera,Vector3} from 'three'
 import type {Session} from '../core/session.js'
+import type {Season,Weather} from '../view/weather.js'
 import type {createSoundscape} from '../audio/index.js'
 import type {Lens,LensSettings} from '../view/lens.js'
 
@@ -25,9 +26,20 @@ export interface BirdPlayer {
   open(page:'map'|'pause'):void
 }
 
+export interface Sky {hour:number;season:Season;weather:Weather}
 const nextSpeed:Record<Flight['speed'],Flight['speed']>={Slow:'Glide',Glide:'Fast',Fast:'Slow'}
 export const birdPad:string=`<div id="joystick" data-hold="pad" aria-label="Fly"><i id="lever"></i></div>
   <div id="altitude"><button data-hold="up" aria-label="Rise">↑</button><button data-hold="down" aria-label="Descend">↓</button></div>`
+
+const flightControls=(touch:boolean)=>`<nav aria-label="Bird mode">
+      ${button('bird','Return to journey','back','text')}
+      ${button('sunset','Sunset preview','sun')}
+      ${button('reset','Centre view (V)','reset')}
+      ${button('guide','Flight controls','help')}
+      </nav>
+      <aside>${touch?'Left pad to fly · Arrows for height<br>Drag to look · Pinch to zoom':
+        'WASD fly · R / F height · Shift fast · Alt slow<br>Drag to look · Scroll to zoom · Space cruise · O orbit'}</aside>
+      <footer><button data-do="pace">Glide</button><button data-do="cruise">Cruise</button><button data-do="orbit">Orbit</button></footer>`
 
 export class Bird extends Flight{
   app:BirdPlayer
@@ -38,29 +50,21 @@ export class Bird extends Flight{
   dismiss:(e:PointerEvent)=>void
   declare lastCruise?:boolean
 
-  constructor(app:BirdPlayer){
+  constructor(app:BirdPlayer,controls=flightControls(app.settings.touch)){
     super(app.game.pose,app.stage.city.ground,app.settings.fov)
     this.app=app
     this.wasHidden=app.hidden
     this.returnPoint=app.stage.camera.position.clone()
     this.node=document.createElement('section')
     this.node.id='bird'
-    this.node.innerHTML=`<nav aria-label="Bird mode">
-      ${button('bird','Return to journey','back','text')}
-      ${button('sunset','Sunset preview','sun')}
-      ${button('reset','Centre view (V)','reset')}
-      ${button('guide','Flight controls','help')}
-      </nav>
-      <aside>${app.settings.touch?'Left pad to fly · Arrows for height<br>Drag to look · Pinch to zoom':
-        'WASD fly · R / F height · Shift fast · Alt slow<br>Drag to look · Scroll to zoom · Space cruise · O orbit'}</aside>
-      <footer><button data-do="pace">Glide</button><button data-do="cruise">Cruise</button><button data-do="orbit">Orbit</button></footer>`
+    this.node.innerHTML=controls
     document.body.append(this.node)
     const help=this.node.querySelector('aside')
     if(!help)throw Error('Missing flight help')
     this.help=help
     this.help.hidden=true
     this.dismiss=e=>{
-      if(!(e.target instanceof Element)||!e.target.closest('[data-do="guide"]'))this.help.hidden=true
+      if(!(e.target instanceof Element)||!e.target.closest('[data-do="guide"],aside form'))this.help.hidden=true
     }
     if(app.settings.touch)document.addEventListener('pointerdown',this.dismiss,true)
     requireNode('notice').hidden=true
@@ -77,9 +81,15 @@ export class Bird extends Flight{
     requireNode('world',HTMLCanvasElement).focus({preventScroll:true})
   }
   private control(name:'cruise'|'pace'|'orbit'|'sunset'){
-    const node=this.node.querySelector('[data-do="'+name+'"]')
-    if(!(node instanceof HTMLButtonElement))throw Error('Missing flight control '+name)
-    return node
+    return this.node.querySelector<HTMLButtonElement>('[data-do="'+name+'"]')
+  }
+  private mark(name:'cruise'|'orbit'|'sunset',on:boolean){
+    const node=this.control(name)
+    if(node)pressed(node,on)
+  }
+  /** Light and weather for this camera only. The journey keeps its own. */
+  get sky():Sky|null{
+    return this.sunset?{hour:21.51,season:'summer',weather:'clouds'}:null
   }
   scroll(delta:number){this.zoom=clamp(this.zoom+delta*.033,28,90)}
   update(lens:Pick<Lens,'eye'|'frame'>,dt:number,input:FlightInput,settings:Pick<LensSettings,'reduced'>){
@@ -89,10 +99,10 @@ export class Bird extends Flight{
     lens.frame(this.fov,0,0,.5)
     if(this.lastCruise!==this.cruise){
       this.lastCruise=this.cruise
-      pressed(this.control('cruise'),this.cruise)
+      this.mark('cruise',this.cruise)
     }
   }
-  action(a:string){
+  action(a:string):void|Promise<void>{
     const app=this.app
     if(['bird','escape','pause','map'].includes(a))return this.leave(a)
     if(a==='hud'){
@@ -102,7 +112,8 @@ export class Bird extends Flight{
       this.help.hidden=!this.help.hidden
     }else if(a==='pace'){
       this.speed=nextSpeed[this.speed]
-      this.control('pace').textContent=this.speed
+      const pace=this.control('pace')
+      if(pace)pace.textContent=this.speed
     }else if(a==='sunset')this.sunset=!this.sunset
     else if(a==='reset')this.centre()
     else if(a==='orbit')this.circle()
@@ -111,8 +122,8 @@ export class Bird extends Flight{
       this.hover()
       this.cruise=start
     }
-    pressed(this.control('orbit'),!!this.orbit)
-    pressed(this.control('sunset'),this.sunset)
+    this.mark('orbit',!!this.orbit)
+    this.mark('sunset',this.sunset)
   }
   async leave(action:string){
     const {app}=this,{stage}=app
