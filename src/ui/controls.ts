@@ -15,7 +15,7 @@ export interface ControlSettings extends PadPreferences {
   invert:boolean
   touch:boolean
 }
-export type ControlCommand=PadAction|DeskCommand|'escape'|'inspect'|`cam${0|1|2|3|4|5}`
+export type ControlCommand=PadAction|DeskCommand|'escape'|'ticket'|'inspect'|`cam${0|1|2|3|4|5}`
 export interface ControlPlayer extends PadPlayer {
   stage:DeskStage&{lens:InputLens}
   settings:ControlSettings
