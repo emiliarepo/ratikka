@@ -230,11 +230,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       :stage.frameSharedMetroRide(step,j.clock,camera,surfaceMode)
     if(!presented)throw Error('Metro and street clocks diverged')
   }
-  function updateStationTraffic(eye:T.Vector3,inside:boolean,audible=false){
+  function updateStationTraffic(eye:T.Vector3,inside:boolean,audible=false,aboard=false){
     const j=journey
     street?.portals.updateInteriors(eye,j.clock)
     for(const west of westRooms)if('residency' in west)west.residency?.(eye,j.clock)
-    tunnels.update(eye);stations.update(eye)
+    tunnels.update(eye);stations.update(eye,aboard)
     displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []
@@ -261,7 +261,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     network.surface=undefined
   }
   function attachAudio(ctx:AudioContext){mix??=audioMix(ctx,caption)}
-  network.surface=(clock,eye,concourseAudio)=>{
+  network.surface=(clock,eye,concourseAudio,aboard)=>{
     if(concourseAudio)attachAudio(concourseAudio)
     floors?.update(stage.display,0,reflectedActors)
     journey.clock=clock
@@ -269,7 +269,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const near=[...cars.values()].filter(car=>car.near)
     for(const car of near)car.riders?.update(car.model,clock,car.frame.doors,false)
     exchange.update(clock,eye,near)
-    updateStationTraffic(eye,false,!!concourseAudio)
+    updateStationTraffic(eye,false,!!concourseAudio,aboard)
   }
   return {journey,camera,render,reset,silence,dispose,advance,attachAudio,
     look:eyes.look,choose:eyes.choose,stepOff:eyes.stepOff,reverse:eyes.reverse,

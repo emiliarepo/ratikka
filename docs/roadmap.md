@@ -2,7 +2,7 @@
 
 ## Active requests
 
-- **Try WebGPU and Rust/Wasm after the performance pass.** The owner approved both on 21 December, provided they help. Wait for the frame and startup breakdown on the finished build. Port one Line 12 stretch to Three.js WebGPURenderer if draw submission limits the frame, keeping WebGL 2 as the fallback. Move simulation or decoding to Rust/Wasm if typed-array loops dominate, and compare against the same code in a worker first. Adopt each only if matched moving runs beat the shipped build on frame time, startup or memory without losing visual parity. See the [renderer choice](engines.md).
+- **Keep making it faster.** The first pass cut the menu wait at 25 Mbit/s from about 60 s to 23 s and frame work by about 40%. Continue with the [ranked list](performance.md#what-to-improve-next). The WebGPU and Rust studies found no gain worth a port yet. A [plain WebGPU replay of line 12](engines.md#experiment-a-plain-line-12-replay) could still test phones. See the [renderer choice](engines.md).
 
 - **Raise High graphics.** The owner wants play on capable computers to feel like real life, with art-directed light and atmosphere. Keep the cost off Light and mobile settings. The first pass and the Ultra setting have [merged](progress.md). Next: street lamps in the centre, where the map data has none, then bare winter twigs, clouds with depth and raised cobbles.
 
@@ -12,9 +12,11 @@
 
 - **Make big roads and rock look right.** The owner reported wobbly roads, highways drawn like neighbourhood streets and rock faces drawn as coarse blobs.
 
-- **Release 2.3.0** once the new terrain is in.
+- **Release 2.3.0** once the second new city is in, with street lamps, bridge decks and the remaining shores.
 
-- **Bake the outer Metro terrain.** The client fixes for the 14 outer stations are merged. The next city still has to smooth the banks, meet the entrance foundations and restore missing road bridge decks, about 600 across the region. Show the owner before and after pictures and get approval before uploading. Recheck [Finnoo](issues.md#finnoo-street-access-and-river-crossing) first.
+- **Refresh the README with 2.3.0.** Replace the header postcard with just the wordmark. Put a few pictures from the game lower down, taken on the new city, and bring every fact up to date.
+
+- **Bake the second outer terrain city.** The first, with smooth ground around the 14 outer stations, is [live](progress.md). The next one adds bridge decks, shores, station banks, land cover, street lamps and packed roads. Recheck [Finnoo](issues.md#finnoo-street-access-and-river-crossing) on it. Publish when every check passes.
 
 - Lower memory during real journeys on Mac and phones. Measure whole-process memory on hardware and reduce the time spent compressing local scenery at launch.
 
@@ -186,6 +188,18 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 | [Bird mode](controls.md#bird-mode) | Check collision around ornaments and orbit response over roofs. |
 | [Graphics](renderers.md) | Refine steep wet roads, articulated glazing and vehicle grounding. |
 | [Desktop previews](desktop.md) | Add signing and Intel Mac support if players ask for them. |
+
+## Next gameplay, after 2.3.0
+
+The owner went through these on 22 December 2026. Start them once 2.3.0 and its trailer are done.
+
+1. **Driver shifts.** A duty from the real timetable, with breaks and vehicle changes, ending in a clear result. `src/core/shift.ts` already grades each trip on stops, braking, speed and wheel slip, and shows it at the terminus. Build on it.
+2. **Rethink how a trip starts.** New trips already use the current Helsinki time, but nothing says so, and season and weather start from fixed defaults. Try one clear “right now in Helsinki” start with today's season and live weather. Live HSL vehicle positions are a possible second step. Check the terms, and keep the game working offline.
+3. **Winter that matters.** Low grip and wheel slip exist. Add snow depth, ploughs, visible breath, sanding and the parked car that blocks the track. See the season and track obstruction entries in this file.
+4. **Photo mode, if it stays small.** The F2 survey camera already flies freely, stores positions and saves a PNG. Give players a simple version with time, weather, lens and hidden interface.
+5. **Ticket inspectors.** An owner idea still being shaped. Riding needs a valid ticket, and inspectors sometimes board. Being caught should be absurd and funny, not a chore, and players who only want to ride can switch it off.
+
+Later, not now: **buses** and the **Suomenlinna ferry**.
 
 ## Longer-term gameplay
 

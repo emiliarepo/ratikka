@@ -32,6 +32,7 @@ function saloon(stock:MetroStock){
   const connectedToCab=(p:Rider)=>stock==='M300'||bounds(p.z)[0]===-limit
   const atDrivingEnd=(p:Rider)=>p.z<=-leadingDoor+1
   const besideDoor=(p:Rider)=>doors.find(d=>Math.abs(p.z+d)<=.4)
+  const nearestDoor=(p:Rider)=>doors.reduce((a,b)=>Math.abs(p.z+b)<Math.abs(p.z+a)?b:a)
 
   function step(x:number,z:number,angle=0,eye=nativeWalkEyeHeight):Step{return {x,z,eye,angle}}
   const seat=step(cab.cabX,cab.cabZ-car,0,cab.cabY-cab.floor)
@@ -55,14 +56,15 @@ function saloon(stock:MetroStock){
   function leaveControls(bearing:number,pitch:number){
     return {x:seat.x,z:seat.z,bearing,pitch}
   }
-  function stepOutside(p:Rider,driving:boolean,side:M300Side,out:number){
-    const z=driving?-leadingDoor:p.z
-    const path=driving?fromSeat.slice(1):[]
+  // A passenger away from the doors walks along the aisle to the given door.
+  function stepOutside(p:Rider,driving:boolean,side:M300Side,out:number,door?:number){
+    const z=driving?-leadingDoor:door===undefined?p.z:-door
+    const path=driving?fromSeat.slice(1):door===undefined?[]:[step(0,p.z),step(0,z)]
     path.push(step(m300Side(side)*(M300_WIDTH/2+out),z))
     return crossing(p,path,driving?seat.eye:nativeWalkEyeHeight)
   }
 
-  return {floor,reach,aisle,valid,connectedToCab,atDrivingEnd,besideDoor,leadingDoor,enterSaloon,leaveControls,reachControls,stepIntoTrain,stepOutside}
+  return {floor,reach,aisle,valid,connectedToCab,atDrivingEnd,besideDoor,nearestDoor,leadingDoor,enterSaloon,leaveControls,reachControls,stepIntoTrain,stepOutside}
 }
 const saloons={M100:saloon('M100'),M200:saloon('M200'),M300:saloon('M300')}
 export function saloonFor(stock:MetroStock='M300'){return saloons[stock]}

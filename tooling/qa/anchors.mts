@@ -8,6 +8,7 @@ import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
 import {createPasilansilta} from '../web/pasilansilta/index.js'
 import {createRata} from '../web/rata/index.js'
 import {createTripla} from '../web/landmarks/tripla/index.js'
+import {withStationCanvas} from '../tests/fixtures/metro-geometry.mjs'
 
 export type Anchor={
   feature:string
@@ -94,11 +95,12 @@ export function triplaAnchors(city=new URL('../web/city/',import.meta.url)){
       anchors.push({feature:passage?'tripla/opastinsilta':'tripla/east-podium',u:76.3,v,level:25,
         inside:passage?29:30.5,role:passage?'clearance':'bearing'})
     }
-    return checkAnchors(tripla.group,anchors,(x,z,y)=>{
+    // Nearby stations build with their platform boards at the first surface query.
+    return withStationCanvas(()=>checkAnchors(tripla.group,anchors,(x,z,y)=>{
       const key=cellKey(x,z)
       if(!ground.tiles.has(key))ground.tiles.set(key,hydrate(read('tiles/'+key)))
       return ground.surface(x,z,y).y
-    })
+    }))
   }finally{tripla.dispose();bridge.dispose();rail.dispose()}
 }
 

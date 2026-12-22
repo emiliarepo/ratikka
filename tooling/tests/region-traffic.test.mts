@@ -1,0 +1,220 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Flow,share,type Body,type FlowCar} from '../web/traffic/flow/index.js'
+import {estimate,flatWays,packRoads,packedWays,type Way} from '../web/traffic/flow/map.js'
+import {build,type Net} from '../web/traffic/flow/net.js'
+import {readRoads} from '../web/traffic/flow/roads.js'
+import type {Site} from '../web/traffic/flow/lanes.js'
+import {createTraffic,overlaps} from '../web/traffic/index.js'
+
+const way=(p:number[],rank:number,more:Partial<Way>={}):Way=>({p,rank,speed:rank===5?22:13,daily:rank===5?50000:9000,
+  oneway:false,forward:1,back:1,bridge:false,ring:false,...more})
+const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
+const bounds=[-1500,-1500,1500,1500] as const
+// A motorway, two main roads crossing at a junction and a side street.
+const town=()=>[
+  way([-1500,-300,1500,-300],5,{oneway:true,forward:2,back:0}),
+  way([1500,-320,-1500,-320],5,{oneway:true,forward:2,back:0}),
+  way([-1500,0,0,0,1500,0],4),way([0,-250,0,0,0,1500],4),way([400,0,400,300,0,300],1),way([-600,0,-600,1500],4)]
+const at=17.5*3600
+const net=(rails:number[]=[])=>build(town(),rails,bounds)
+const box=(a:FlowCar)=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),
+  h:{car:2.25,van:2.66,lorry:4.7,artic:8.2,bus:6}[a.type],w:a.type==='car'?.95:1.25})
+const copy=(rows:readonly FlowCar[])=>rows.map(r=>({...r}))
+const near=(n:Net,x:number,z:number)=>{
+  let best=Infinity
+  for(let e=0;e<n.from.length;e++)if(n.open[e])for(let i=n.first[e]+1;i<n.first[e+1];i++){
+    const ax=n.points[2*i-2],az=n.points[2*i-1],dx=n.points[2*i]-ax,dz=n.points[2*i+1]-az
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)))
+    best=Math.min(best,Math.hypot(ax+dx*t-x,az+dz*t-z))
+  }
+  return best
+}
+
+test('the same journey meets the same traffic at 15 and 60 Hz',()=>{
+  const run=(hz:number)=>{
+    const flow=new Flow(net(),flat)
+    for(let i=0;i<=40*hz;i++)flow.advance(at+i/hz,i/hz*12,20)
+    return copy(flow.visible(at+40,480,20)).sort((a,b)=>a.id-b.id)
+  }
+  const slow=run(15),fast=run(60)
+  assert.ok(slow.length>20)
+  assert.deepEqual(slow.map(a=>a.id),fast.map(a=>a.id))
+  slow.forEach((a,i)=>assert.ok(Math.hypot(a.x-fast[i].x,a.z-fast[i].z)<1e-3))
+})
+
+test('continuing or jumping to a time gives that time its own traffic',()=>{
+  const fresh=(clock:number)=>{const f=new Flow(net(),flat);f.advance(clock,0,20);return copy(f.visible(clock,0,20))}
+  const flow=new Flow(net(),flat)
+  for(let i=0;i<100;i++)flow.advance(at+i/10,0,20)
+  for(const clock of [at+4000,at-9000]){
+    flow.advance(clock,0,20)
+    assert.deepEqual(copy(flow.visible(clock,0,20)),fresh(clock))
+  }
+})
+
+test('cars never jump, overlap, appear in view or drive on the left',()=>{
+  const flow=new Flow(net(),flat),known=new Map<number,FlowCar>()
+  let most=0
+  for(let i=0;i<=1800;i++){
+    const clock=at+i/20
+    flow.advance(clock,0,20)
+    const cars=copy(flow.visible(clock,0,20)),now=new Set(cars.map(c=>c.id))
+    most=Math.max(most,cars.length)
+    for(const c of cars){
+      const was=known.get(c.id)
+      if(was)assert.ok(Math.hypot(c.x-was.x,c.z-was.z)<=Math.max(c.speed,was.speed)*.05+.3,'jump of '+c.id)
+      else if(i)assert.ok(c.d>300**2,'appeared at '+Math.sqrt(c.d))
+      if(Math.abs(c.z)<5&&Math.abs(c.x)>40&&Math.abs(c.x)<380){
+        const east=-Math.sin(c.yaw)
+        assert.ok(east*c.z>0,'wrong side at '+c.x+','+c.z)
+      }
+    }
+    for(const [id,c] of known)if(!now.has(id))assert.ok(c.d>300**2,'vanished at '+Math.sqrt(c.d))
+    known.clear()
+    for(const c of cars)known.set(c.id,c)
+    if(i%10===0){
+      const all=cars.map(box)
+      all.forEach((a,j)=>{for(let k=0;k<j;k++)assert.ok(!overlaps(a,all[k],-.12),'overlap at '+a.x+','+a.z)})
+    }
+  }
+  assert.ok(most>30)
+})
+
+test('traffic follows the hour',()=>{
+  assert.ok(share(8*3600)>5*share(3*3600))
+  const count=(clock:number)=>{const f=new Flow(net(),flat);f.advance(clock,0,20);return f.population}
+  assert.ok(count(at)>4*count(3*3600))
+})
+
+test('no lane comes near a tram street',()=>{
+  const rails:number[]=[]
+  for(let z=-200;z<1500;z+=10)rails.push(0,z)
+  const n=net(rails)
+  for(let z=100;z<1400;z+=100)assert.ok(near(n,0,z)>=20)
+  assert.ok(near(n,-800,0)<1)
+})
+
+test('a road without its deck stays empty over the gap',()=>{
+  const roads=[way([-1500,0,-60,0],5,{oneway:true,forward:2,back:0}),
+    way([-60,0,60,0],5,{oneway:true,forward:2,back:0,bridge:true}),
+    way([60,0,1500,0],5,{oneway:true,forward:2,back:0})]
+  const low=(x:number)=>Math.abs(x)<40?1:10
+  const site:Site={...flat,relief:low,surface:x=>({y:low(x)})}
+  const flow=new Flow(build(roads,[],bounds),site)
+  let west=0,east=0
+  for(let i=0;i<300;i++){
+    flow.advance(at+i/5,0,30)
+    for(const c of flow.visible(at+i/5,0,30)){
+      assert.ok(Math.abs(c.x)>=38,'over the gap at '+c.x)
+      assert.ok(c.y>9.9)
+      if(c.x<0)west++
+      else east++
+    }
+  }
+  assert.ok(west&&east)
+})
+
+test('drivers stop for a body on the road and then carry on',()=>{
+  const flow=new Flow(net(),flat),body:Body={x:120,y:10,z:1.6,tx:0,tz:1,h:.4,w:.4,speed:0}
+  for(let i=0;i<900;i++){
+    flow.advance(at+i/10,60,20,[body])
+    if(i>20)for(const c of flow.visible(at+i/10,60,20))
+      assert.ok(!overlaps(box(c),body,0),'ran over at '+c.x+','+c.z)
+  }
+  const held=flow.visible(at+89.9,60,20).filter(c=>c.z>.5&&c.z<3&&c.x>0&&c.x<120&&c.speed<.5).length
+  assert.ok(held>0)
+  for(let i=900;i<1300;i++)flow.advance(at+i/10,60,20,[])
+  assert.equal(flow.visible(at+129.9,60,20).filter(c=>c.z>.5&&c.z<3&&c.x>60&&c.x<115&&c.speed<.5).length,0)
+})
+
+test('the interacting controller queues behind flow vehicles',()=>{
+  const line=(x0:number,x1:number)=>[[x0,10,0],[x1,10,0]] as const
+  const road=[{p:line(0,300),v:10,w:1,next:[[1,[[300,10,0],[301,10,0]]] as const]},
+    {p:line(301,900),v:10,w:2,next:[]}]
+  const ground={surface:()=>({y:10})}
+  const run=(blocked:boolean)=>{
+    const traffic=createTraffic({version:1,modes:{car:road}},ground,{},[{id:1,kind:'car',edge:0,s:20,speed:5}])
+    traffic.around(blocked?[{x:150,y:10,z:0,tx:1,tz:0,h:2.25,w:1,speed:0}]:[])
+    for(let i=0;i<250;i++)traffic.advance(.1,[],{x:150,z:0})
+    return traffic.inspect({x:150,z:0},900)[0].x
+  }
+  assert.ok(run(false)>200)
+  const stopped=run(true)
+  assert.ok(stopped>130&&stopped<146,'stopped at '+stopped)
+})
+
+test('the street map is read only as far as its roads',async()=>{
+  const row=(id:number,p:number[][],name:string|null)=>[id,p,name]
+  const text='{"version":1,"layers":{"main":'+JSON.stringify([row(1,[[-900,0],[900,0]],'Kehä I'),row(2,[[900,-20],[-900,-20]],'Kehä I')])+
+    ',"bridge":[],"lane":[],"street":'+JSON.stringify([row(3,[[0,300],[0,900]],'Kuja')])+',"green":[],"buildings":'
+  let pulled=0
+  const parts=[text,'not a map']
+  const body=()=>Promise.resolve(new ReadableStream<Uint8Array>({pull(c){
+    const part=parts[pulled++]
+    if(part===undefined)c.error(Error('read too far'))
+    else c.enqueue(new TextEncoder().encode(part))
+  }},{highWaterMark:0}))
+  const request={url:'',known:new Float64Array(),rails:new Float32Array(),bounds:[-900,-900,900,900] as const,streets:true}
+  const roads=await readRoads(request,body)
+  assert.equal(roads.rank.filter(r=>r===5).length,2)
+  assert.ok(roads.rank.includes(1))
+  assert.equal(pulled,1)
+  pulled=0
+  assert.ok(!(await readRoads({...request,streets:false},body)).rank.includes(1))
+})
+
+test('surveyed directions and packed rows replace the estimates',()=>{
+  const street=[[7,[[0,0],[200,0]],'Katu']] as const,none=new Set<number>()
+  const known=(x0:number,x1:number)=>[{id:7,x0,z0:0,x1,z1:0,v:8}]
+  assert.equal(estimate([],street,none)[0].oneway,false)
+  assert.equal(estimate([],street,none,known(0,200))[0].oneway,true)
+  assert.equal(estimate([],street,none,[...known(0,200),...known(200,0)])[0].oneway,false)
+  assert.equal(flatWays({version:1},true),undefined)
+  const [w]=packedWays(flatWays({ways:[[5,3,2,0,80,40000,0,0,1000,0,500,20]]},true)!)
+  assert.deepEqual(w.p,[0,0,100,0,150,2])
+  assert.ok(w.bridge&&w.oneway&&!w.ring)
+  assert.throws(()=>flatWays({ways:[[5,3]]},true))
+})
+
+test('source roads pack to the rows the client reads',()=>{
+  const line=[[0,0],[1000,5],[1500,25]] as const
+  const roads=[['Kehä I','trunk',1,3,0,80,line],['Kehä I','trunk_link',3,1,0,0,line],['Kehä I','secondary',1,2,0,0,line],
+    ['Kuja','residential',0,2,1,30,line],[null,'tertiary',5,2,0,50,line]] as const
+  const rows=packRoads(roads),ways=packedWays(flatWays({ways:rows},true)!)
+  assert.deepEqual(ways.map(w=>w.rank),[5,3,4,1,2])
+  assert.deepEqual(ways.map(w=>[w.forward,w.back]),[[3,0],[1,0],[2,0],[1,1],[1,0]])
+  assert.deepEqual(ways.map(w=>Math.round(w.speed*3.6)),[80,60,80,30,30])
+  assert.deepEqual(ways.map(w=>w.daily),[63000,7000,63000,1400,4500])
+  assert.deepEqual(ways.map(w=>[w.oneway,w.bridge,w.ring]),[[true,false,false],[true,true,false],[true,false,false],[false,false,false],[true,false,true]])
+  for(const w of ways)assert.deepEqual(w.p,[0,0,100,.5,150,2.5])
+  assert.equal(packedWays(flatWays({ways:rows},false)!).length,3,'phones keep to the main roads')
+})
+
+test('a busy roundabout runs anticlockwise and never locks up',()=>{
+  // Drawn from east to north, since z points south. Wide paving shifts the lane outwards by up to 4 m.
+  const at8=(i:number)=>[11*Math.cos(-i*Math.PI/4),11*Math.sin(-i*Math.PI/4)].map(v=>Math.round(v*10)/10)
+  const roads=[...Array(4).keys()].map(i=>way([...at8(2*i),...at8(2*i+1),...at8(2*i+2)],4,{oneway:true,back:0,ring:true,speed:8,daily:40000}))
+  for(let i=0;i<4;i++){
+    const [x,z]=at8(2*i),[u,v]=[Math.sign(Math.round(x)),Math.sign(Math.round(z))]
+    roads.push(way([1500*u,1500*v,x,z],4,{daily:16000}))
+  }
+  const flow=new Flow(build(roads,[],bounds),flat),since=new Map<number,number>()
+  const seen=new Set<number>()
+  let longest=0
+  for(let i=0;i<=3000;i++){
+    const clock=at+i/10
+    flow.advance(clock,0,20)
+    for(const c of flow.visible(clock,0,20)){
+      if(c.speed>.5)since.delete(c.id)
+      else since.set(c.id,(since.get(c.id)??0)+.1)
+      longest=Math.max(longest,since.get(c.id)??0)
+      const d=Math.hypot(c.x,c.z)
+      if(d>15||c.speed<1)continue
+      seen.add(c.id)
+      assert.ok((c.x*-Math.cos(c.yaw)-c.z*-Math.sin(c.yaw))/d<.35,'clockwise at '+c.x+','+c.z)
+    }
+  }
+  assert.ok(seen.size>40,seen.size+' cars went round')
+  assert.ok(longest<60,'a car stood for '+longest+' s')
+})

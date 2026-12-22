@@ -339,6 +339,11 @@ def build(limit=None):
         total+=station_file.stat().st_size-before
     from .road_joins import repair as road_joins
     road_joins(paths,meta['cells'],OUT,city.ways,city.streets,city.land.sea)
+    from . import streetlamps
+    if streetlamps.SOURCE.is_file():
+        lamps=streetlamps.install(paths,meta['cells'],OUT,city.ways,city.streets,city.nodes)
+        city.counts['streetLamps']=lamps['placed']
+        info('Street lamps',lamps)
     pack(OUT/'paths.rc',paths)
     info('Suspension sites',len(paths['contact']))
     horizon(spaces,blocks,crowns)

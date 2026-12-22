@@ -8,7 +8,7 @@ import {ruoholahtiWestPublic} from '../metro/access/native-ruoholahti-area.js'
 import {prepareSourceHertsiArt} from '../metro/access/local-hertsi-art.js'
 import {sourceKulosaariADoor} from '../metro/kulosaari/native-a.js'
 import {hakaniemiNorthPublic,kamppiDPublic,universitySharedPublic} from '../metro/access/native-central-area.js'
-import {Ground,hydrate,type Tile} from "../core/spatial.js"
+import {Ground,bytes,hydrate,type Tile} from "../core/spatial.js"
 import {section} from "../bridges/index.js"
 import {hShaftSeaCut,hShaftTerrainFragment} from '../metro/tapiola/h-shaft-optics.js'
 import {universityStation} from '../metro/central/university-public-fit.js'
@@ -62,6 +62,7 @@ import {Lens,titleRear} from './lens.js'
 import {showers} from './showers.js'
 import {loadHorizon} from './horizon-stream.js'
 import {Neighbours} from './street.js'
+import {cityCars} from '../traffic/index.js'
 import {decorate} from './decoration.js'
 import {createTrack} from './track.js'
 import {readWorld,walkerNetwork,decodeWalkers,roads} from './scene-data.js'
@@ -371,7 +372,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const streetAccess=portals?{portals,doors}:undefined
   let metroNetwork=nativeCenter&&preparedStreet&&streetAccess?{
     data:nativeCenter,root:new T.Group(),
-    surface:undefined as ((clock:number,eye:T.Vector3,concourseAudio?:AudioContext)=>void)|undefined,
+    surface:undefined as ((clock:number,eye:T.Vector3,concourseAudio?:AudioContext,aboard?:boolean)=>void)|undefined,
   }:undefined
   if(metroNetwork){
     metroNetwork.root.name='Metro'
@@ -505,12 +506,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // Keep the bridge live. The first surface journey needs the regional
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
+  const streetCars=mobileBoot||!settings.quality?1:cityCars
   const life=await (async()=>{
-    if(deferredStreet)return new Neighbours(city,routes,paths)
+    if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,streetCars)
     const traffic=mobileBoot?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
     if(!roads(traffic))throw Error('Invalid traffic.rc road network')
     const walkers=earlyWalkers??await bulkLoad(loadWalkers)
-    return new Neighbours(city,routes,paths,traffic,walkers)
+    return new Neighbours(city,routes,paths,traffic,walkers,streetCars)
   })()
   game.roads=life.traffic??undefined
   let pendingStreet:Promise<void>|undefined
@@ -521,8 +523,22 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!roads(traffic))throw Error('Invalid traffic.rc road network')
       const walkers=await bulkLoad(loadWalkers)
       game.roads=life.installStreet(city.ground,paths,traffic,walkers)
+      void startRegion(traffic)
     })().finally(()=>{pendingStreet=undefined})
     await pendingStreet
+  }
+  // Region-wide traffic is an extra: read its roads after the title is up, and
+  // carry on without it if they cannot be read.
+  let regionStarted=false
+  async function startRegion(traffic:unknown){
+    if(regionStarted||typeof Worker==='undefined')return
+    regionStarted=true
+    try{
+      const {regionRoads}=await import('../traffic/flow/region.js')
+      const {step,h}=eastern?.horizon??horizon
+      const place={ground:city.ground,horizon:{step,h:typeof h==='string'?bytes(h,Int16Array):h},bounds:meta.bounds,routes:paths.routes}
+      life.installRegion(await regionRoads(traffic,place,!mobileBoot&&settings.quality>0),place)
+    }catch(error){console.warn('Region traffic unavailable',error)}
   }
   const marine=createMarine(boats)
   const hetki=createHetki({paths,routes,ground:city.ground})
@@ -640,6 +656,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     await warm(gameMode==='menu')
     frame(0,{})
     await nextPaint()
+    if(!mobileBoot)void startRegion(earlyTraffic)
   }
   // The door's neighbourhood has already streamed in during the walk.
   function emerge(options:StartOptions){
@@ -753,7 +770,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!shared&&metroNetwork?.surface){
       const foot=game.walking&&!silent&&step>0&&settings.voices&&settings.volume&&settings.effects?game.walker:undefined
       const hall=foot&&market?.streetSurface(foot.x,foot.z,foot.y)
-      metroNetwork.surface(game.clock,camera.position,hall?sound.context():undefined)
+      metroNetwork.surface(game.clock,camera.position,hall?sound.context():undefined,!game.walking&&!menu&&!lens.free)
     }
     camera.getWorldDirection(forward)
     // The camera can fly across a covered area while the timetable is paused.
