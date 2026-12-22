@@ -7,8 +7,8 @@ interface Point extends Planar {y:number}
 interface Pose extends Point {yaw:number}
 interface Body extends Pose {u:number;v:number;speed:number;half:number;width:number}
 interface Car extends Pose {kind:string;speed?:number}
-type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
-  {uid?:string;player?:boolean;stock?:string}
+export type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
+  {uid?:string;player?:boolean;stock?:Stock|WorkStock}
 type LoopPoint=readonly [x:number,z:number,seed:number,aux?:number,cross?:number|boolean,lane?:number|boolean]
 interface LoopSource {points:readonly LoopPoint[];hot?:boolean}
 interface LoopActor {id:number;phase:number;speed:number;lag:number;stamp:number}
@@ -20,6 +20,8 @@ interface Frame {
 }
 type Visible=StreetPerson & {d:number;rank:number}
 import {sparakoffSections} from '../sparakoff/spec.js'
+import {isWork,type Stock,type WorkStock} from '../core/stock.js'
+import {workSections,workSpecs} from '../tyovaunut/spec.js'
 import {valmetSections} from '../valmet/spec.js'
 import {x34Sections} from '../x34/spec.js'
 import {createExchange,x54,valmet,x34} from './exchange.js'
@@ -166,6 +168,12 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       if(distance>260**2)continue
       if(t.stock==='sparakoff'){
         bodies.push(body(sparakoffSections(route,t.s)[0],t.speed||0,7.3,1.66))
+        continue
+      }
+      if(isWork(t.stock)){
+        const {lengths}=workSpecs[t.stock]
+        for(const [i,part] of workSections(route,t.s,t.stock,t.flip).entries())
+          bodies.push(body(part,(t.flip?-1:1)*(t.speed||0),lengths[i]/2+.4,1.66))
         continue
       }
       const layout=layoutFor(t),{lengths}=layout

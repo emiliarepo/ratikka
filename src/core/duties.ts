@@ -5,9 +5,11 @@ import {assignRestaurants} from './restaurant.js'
 import {protectStarts} from './start_slots.js'
 import {Route,angle,mix,smooth,berth} from './route.js'
 import {Timetable} from './service.js'
+import type {WorkCars} from './workcars.js'
 
 import type {Point,Routes} from './route.js'
 import type {Run,ActiveRun} from './service.js'
+import type {WorkStock} from './stock.js'
 import type {RailSharing} from '../sharing/index.js'
 import {record,list,numbers} from './rc.js'
 
@@ -22,6 +24,7 @@ export type DutyRoutes = Record<string,Route & {turn: Turn}>
 
 export interface DutyRun extends Run {
   restaurant?: boolean
+  work?: {stock:WorkStock,job:'brush'|'grind'|'spray'}
   priorDeparture?: string
   previousId?: string
   next?: DutyRun
@@ -371,6 +374,7 @@ function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>,v
 }
 
 export class DutyTable extends Timetable{
+  works?: WorkCars
   turns: Turns
   readonly sharedTurns=new Map<string,Set<string>>()
   sharing?: RailSharing

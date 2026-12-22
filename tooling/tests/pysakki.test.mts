@@ -5,7 +5,7 @@ import {createTrack} from '../web/view/track.js'
 import {Route} from '../web/core/route.js'
 import {Ground,platformHeight,stopPostAlong,stopPostInset,type Platform} from '../web/core/spatial.js'
 import {valmetSections,boardingPoints} from '../web/valmet/spec.js'
-import {createWalkers} from '../web/walkers/index.js'
+import {createWalkers,type Tram} from '../web/walkers/index.js'
 import {createStop} from '../web/stops/index.js'
 
 const d:Platform & {code:string;s:number;side:1}={track:'3-0',code:'H0813',s:30,width:1.46,side:1,start:17.22,end:42.62,
@@ -45,7 +45,7 @@ test('waiting passengers cross a 12 cm sill gap at low and high frame rates',()=
   const shifted:Platform={...d,points:d.points.map(([x,y,,tx,tz])=>[x,y,.12,tx,tz])}
   const paths={bridges:[],platforms:[shifted]}
   const ground=new Ground({cells:[]},paths)
-  const trams=[{key:d.track,stock:'valmet',s:d.s,doors:1,doorSide:1,speed:0}]
+  const trams:Tram[]=[{key:d.track,stock:'valmet',s:d.s,doors:1,doorSide:1,speed:0}]
   for(const fps of [20,80]){
     const walkers=createWalkers({version:1,loops:[]},ground,{[d.track]:route},paths)
     const riders=new Set()
