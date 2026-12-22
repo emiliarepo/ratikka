@@ -118,7 +118,7 @@ export class Player{
   stage:Stage
   game:Session
   settings:Settings
-  readonly lastSession=trace.previous&&describe(trace.previous)
+  readonly lastSessions=trace.past.map(describe).join('\n\n')
   score:Score
   unlockAudio:()=>void
   input:Controls
@@ -135,11 +135,13 @@ export class Player{
   motionPaused:boolean
   last:number
   nextSave:number
-  private marks:number[]=[]
+  private marks=[5,15,30]
   private riding=0
   private nextPace=15
   private readonly pace=createPace()
   private changed=''
+  private awake=0
+  private tiles=0
   private rate=1
   private ratedAt=-Infinity
   private nextSeen=0
@@ -433,6 +435,8 @@ export class Player{
     this.score.scene(true)
     this.stage.sound.menu()?.catch(()=>{})
     document.body.dataset.mode='menu'
+    this.awake=this.nextSeen=0
+    this.marks=[5,15,30]
     this.title.show()
     this.hud.refresh()
     this.last=0
@@ -743,6 +747,21 @@ export class Player{
     trace.latest(`${Math.round(this.riding)} s into the journey, ${rate}x${this.where()}, `+
       `${info.memory.geometries}/${info.memory.textures} on the graphics chip, ${info.programs?.length??0} shaders, ${active.size} tiles and ${pending.size+loadQueue.length} to come`)
   }
+  /** The menu still loads tiles and the far skyline, and a phone can end it. */
+  private idle(dt:number){
+    this.awake+=dt
+    const {info}=this.stage.display,{active,pending,loadQueue}=this.stage.city,todo=pending.size+loadQueue.length
+    if(!todo&&active.size!==this.tiles){
+      this.tiles=active.size
+      trace.step(this.tiles+' tiles ready')
+    }
+    if(this.awake>=this.nextSeen){
+      this.nextSeen=this.awake+1
+      trace.latest(`${Math.round(this.awake)} s in the menu, ${info.memory.geometries}/${info.memory.textures} on the graphics chip, `+
+        `${info.programs?.length??0} shaders, ${active.size} tiles and ${todo} to come`)
+    }
+    if(this.marks.length&&this.awake>=this.marks[0])this.note(`${this.marks.shift()} s in the menu`)
+  }
   private where(){
     const s=this.metro?this.metro.journey.train?.s:this.game.train?.s
     return s===undefined?'':` at ${Math.round(s)} m`
@@ -796,6 +815,7 @@ export class Player{
       this.score.update({night:ctx?.night??0,watery:ctx?.watery??0,weather:ctx?.weather,season:ctx?.season})
     }
     if(!this.loading){
+      if(!this.playing&&g.mode==='menu')this.idle(dt)
       if(this.playing){
         this.riding+=dt
         this.follow()
@@ -874,6 +894,7 @@ async function boot(){
   await nextPaint()
   reveal()
   player.note('menu')
+  void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
   if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
