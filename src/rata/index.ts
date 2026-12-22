@@ -14,6 +14,7 @@ import {westVantaa,islands as westIslands} from './west-vantaa.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
 import {dixi,dixiData,type Dixi} from './dixi.js'
 import {fitTerminal} from './airport-halls.js'
+import {openPlatform,sinkGround,type GroundTile} from './platform-ground.js'
 import {entrances} from './airport-plan.js'
 import {airportPortals,airportTunnel,tubeSections,type AirportTunnel} from './airport.js'
 import {kivisto} from './kivisto.js'
@@ -608,13 +609,21 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     return sites.filter(s=>distance(s,x,z)<accessMargin).map(load)
   }
   const fitted=new WeakMap<HeightTile,Pick<Fit,'shader'|'floor'>>(),shaders=new Map<string,string>()
-  const neighbours:{cuts:readonly Cut[],faces:()=>Work<Float32Array>}[]=[]
+  const neighbours:{cuts:readonly Cut[],faces:()=>Work<Float32Array[]>}[]=[]
   /** Fit the street cuts of a Metro station by the same rule. Call this before any ground is drawn. */
-  function shareGround(cuts:readonly Cut[],model:Object3D){
-    let known:Float32Array|undefined
-    neighbours.push({cuts,*faces(){return known??=yield* levelFaces(model,cuts)}})
+  function shareGround(cuts:readonly Cut[],models:readonly Object3D[]){
+    let known:Float32Array[]|undefined
+    neighbours.push({cuts,*faces(){
+      if(known)return known
+      const found:Float32Array[]=[]
+      for(const model of models)found.push(yield* levelFaces(model,cuts))
+      return known=found
+    }})
   }
-  function* fitting(tile:HeightTile):Work<Fit>{
+  // Ground covers the platforms of the tunnel stations.
+  const open=sites.filter(({data:s})=>!s.airport&&!s.rockStation&&!s.kivisto).flatMap(s=>s.data.islands.map(openPlatform))
+  function* fitting(tile:HeightTile|GroundTile):Work<Fit>{
+    if('ground' in tile)yield* sinkGround(tile,open)
     const {x,z}=tile,stations=sites.filter(site=>distance(site,x,z,192)<=accessMargin).map(load)
     const cuts=[...portals??[],...stations.flatMap(station=>station.cuts)].filter(cut=>reaches(cut,x,z,192))
     const faces:Float32Array[]=[]
@@ -623,11 +632,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       const near=other.cuts.filter(cut=>reaches(cut,x,z,192))
       if(!near.length)continue
       cuts.push(...near)
-      faces.push(yield* other.faces())
+      faces.push(...yield* other.faces())
     }
     return yield* fitCuts(cuts,faces,tile)
   }
-  const fitGround=(tile:HeightTile)=>finish(fitting(tile))
+  const fitGround=(tile:HeightTile|GroundTile)=>finish(fitting(tile))
   // Keep only what the tile draws, not the station faces it was fitted to.
   function keep(tile:HeightTile,{shader,floor}:Fit){
     const result={shader,floor}
@@ -638,7 +647,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const fit=(tile:HeightTile)=>fitted.get(tile)??keep(tile,fitGround(tile))
   let queue=Promise.resolve()
   /** Fit one tile at a time, a few milliseconds a frame, before the tile is drawn. */
-  function prepareGround(tile:HeightTile,budget:()=>number,rest:()=>Promise<unknown>){
+  function prepareGround(tile:HeightTile|GroundTile,budget:()=>number,rest:()=>Promise<unknown>){
     const job=queue.then(async()=>{
       const work=fitting(tile)
       for(;;){

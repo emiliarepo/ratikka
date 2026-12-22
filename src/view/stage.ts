@@ -426,7 +426,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     !!kulosaariNative,eastern?.ground?(key=>eastern.ground.scopedTileBytes(key)??tileBytes?.(key)):tileBytes,!!stagedH,
     nativeKalaFit&&expandedKalaFit(kalaDoors),installed?metro:undefined)
   for(const id of kiven?.door?.replaces??[])city.suppressed.add(id)
-  for(const door of components)if(door.groundCuts)city.rata?.shareGround(door.groundCuts,door.group)
+  // Tapiola draws its lower rooms apart from its street doors.
+  const rooms=city.tapiolaRoom?[city.tapiolaRoom.group]:[]
+  for(const door of components)if(door.groundCuts)city.rata?.shareGround(door.groundCuts,[door.group,...rooms])
   sourceHertsi?.mount(city.layers.landmarks,city.replacements)
   // Detached eastern approaches are not street collision providers in this
   // incident scope. Closed lips keep the same ordinary sidewalk, not a portal.
