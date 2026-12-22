@@ -7,7 +7,7 @@ from .landings import Patch, ease
 from .layout import (ASPHALT_CYCLE, DECKING, GRASS, GRAVEL, PAVE, ROAD, SETT,
                      SHRUB, SOIL, STONE, osm_surface)
 
-# Same orthonormal frame as web/landmarks/redi. Positive v points south.
+# Same orthonormal frame as web/town/landmarks/redi. Positive v points south.
 C, S = np.array([.975, .222]) / np.hypot(.975, .222)
 ORIGIN = np.array([1742., -1942.])
 BASIS = np.array([[C, S], [-S, C]])

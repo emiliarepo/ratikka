@@ -1,6 +1,6 @@
 import {Route,type Routes,type Point} from '../../web/core/route.js'
-import {Session,type JourneyGround,type JourneyMode} from '../../web/core/session.js'
-import {Timetable} from '../../web/core/service.js'
+import {Session,type JourneyGround,type JourneyMode} from '../../web/travel/session.js'
+import {Timetable} from '../../web/travel/service.js'
 
 export function tramSession(mode: JourneyMode='drive'){
   const routes: Routes={},week='2026-12-14'

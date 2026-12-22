@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route,type Point} from '../web/core/route.js'
-import {Cab} from '../web/core/drive.js'
-import {Timetable} from '../web/core/service.js'
-import {createSharing} from '../web/sharing/index.js'
-import {Session,isSessionSave,type JourneyGround} from '../web/core/session.js'
+import {Cab} from '../web/travel/drive.js'
+import {Timetable} from '../web/travel/service.js'
+import {createSharing} from '../web/travel/sharing/index.js'
+import {Session,isSessionSave,type JourneyGround} from '../web/travel/session.js'
 
 const key='12-0',week='2026-12-07'
 const routes={[key]:new Route(key,{length:700,first:25,last:675,

@@ -17,7 +17,7 @@ from shapely import Polygon
 from compiler.geo import ORIGIN, T, read
 from qa import surface_sanity as sanity
 
-# Rounded platform viewpoints from src/metro/crowd/places.ts keep the search
+# Rounded platform viewpoints from src/life/metro-crowd/places.ts keep the search
 # independent of which stations an older metro.rc happens to include.
 PLATFORMS = {
     '2000103': (-7906, -578), '2000102': (-6772, -1635), '2000101': (-6465, -647),

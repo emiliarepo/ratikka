@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Box3,Raycaster,Vector3,type Group} from 'three';
-import {createKompassFinish,kompassFinishFloor,kompassFronts,kompassShopEdge,compactCompassCentre,compactCompassRing} from '../web/metro/central/kompass-finish.js';
-import {eastCompassStart} from '../web/metro/central/compass-side-bank.js';
-import {centralBankWorld,centralBankRun,createMappedCentralBank} from '../web/metro/central/mapped-bank.js';
+import {createKompassFinish,kompassFinishFloor,kompassFronts,kompassShopEdge,compactCompassCentre,compactCompassRing} from '../web/stations/metro/central/kompass-finish.js';
+import {eastCompassStart} from '../web/stations/metro/central/compass-side-bank.js';
+import {centralBankWorld,centralBankRun,createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js';
 
 const end=37.94, floor=17.8;
 type Point=[number,number,number];

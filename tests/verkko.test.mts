@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {cellKey,Ground,hydrate,localSurface} from '../web/core/spatial.js'
+import {cellKey,Ground,hydrate,localSurface} from '../web/town/ground/spatial.js'
 import {list,record} from '../web/core/rc.js'
 import {stepWalker,walkSpeed} from '../web/core/stride.js'
-import {createVerkko} from '../web/verkko/index.js'
+import {createVerkko} from '../web/town/track/wire-supports/index.js'
 
 const root=new URL('../web/city/',import.meta.url)
 const meta=new URL('city.json',root)

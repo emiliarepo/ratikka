@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createLand,dryCells,landFragment} from '../web/view/land.js'
-import {seaFragmentWithCut} from '../web/view/weather.js'
+import {createLand,dryCells,landFragment} from '../web/render/land.js'
+import {seaFragmentWithCut} from '../web/render/weather.js'
 
 const flat=(height:number)=>new Int16Array(193**2).fill(height)
 const tile=(i:number,k:number,h:Int16Array<ArrayBuffer>)=>({tile:{i,k,h}})

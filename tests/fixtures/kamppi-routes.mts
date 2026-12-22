@@ -1,8 +1,8 @@
-import {eastHall,eastHead,eastHeight,eastV,eastVestibule,gekkoWidth,narinkkaWorld} from '../../web/metro/kamppi/east-fit.js'
-import {eastLiftFace,eastLiftRear,eastLiftService,eastLiftU,eastLiftV,eastOtherLiftU} from '../../web/metro/kamppi/east-lift-fit.js'
-import {westStepY as height} from '../../web/metro/kamppi/west-bank.js'
-import {westBank} from '../../web/metro/kamppi/west-fit.js'
-import type {Point} from '../../web/metro/stations/frame.js'
+import {eastHall,eastHead,eastHeight,eastV,eastVestibule,gekkoWidth,narinkkaWorld} from '../../web/stations/metro/kamppi/east-fit.js'
+import {eastLiftFace,eastLiftRear,eastLiftService,eastLiftU,eastLiftV,eastOtherLiftU} from '../../web/stations/metro/kamppi/east-lift-fit.js'
+import {westStepY as height} from '../../web/stations/metro/kamppi/west-bank.js'
+import {westBank} from '../../web/stations/metro/kamppi/west-fit.js'
+import type {Point} from '../../web/stations/parts/platforms/frame.js'
 
 type XZ=readonly [number,number]
 export const narinkkaOwner='b739782'

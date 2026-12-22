@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Raycaster,Vector3} from 'three'
-import {createRedi} from '../web/landmarks/redi/index.js'
+import {createRedi} from '../web/town/landmarks/redi/index.js'
 import {geometry,geometryDir,rideLift,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {kalaStreetGroup} from '../web/metro/access/native-kalasatama.js'
-import {createMetroTrain} from '../web/metro/m300/index.js'
-import {stockGeometry} from '../web/metro/stock.js'
-import {createKalasatama} from '../web/metro/kalasatama/index.js'
-import {kalaLocal,kalaWorld} from '../web/metro/kalasatama/street-a.js'
-import type {Plan} from '../web/metro/access/passage.js'
+import {kalaStreetGroup} from '../web/stations/metro/admission/native-kalasatama.js'
+import {createMetroTrain} from '../web/vehicles/m300/index.js'
+import {stockGeometry} from '../web/vehicles/metro-stock.js'
+import {createKalasatama} from '../web/stations/metro/kalasatama/index.js'
+import {kalaLocal,kalaWorld} from '../web/stations/metro/kalasatama/street-a.js'
+import type {Plan} from '../web/stations/parts/access/passage.js'
 
 function at(u:number,v:number):Plan{
   const [x,,z]=kalaWorld([u,0,v])

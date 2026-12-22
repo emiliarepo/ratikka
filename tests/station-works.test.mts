@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Mesh} from 'three'
-import {BEGIN,NEED,Room,Works,complete,type Steps} from '../web/view/works.js'
-import {Batch} from '../web/metro/stations/frame.js'
+import {BEGIN,NEED,Room,Works,complete,type Steps} from '../web/core/works.js'
+import {Batch} from '../web/stations/parts/platforms/frame.js'
 
 /** A clock that only moves when a step of work costs time. */
 function bench(){

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import type {Point} from '../web/core/route.js'
-import {xyz} from '../web/view/mesh.js'
-import {crowded,fittings,jointsAlong,planTurnouts,poseAt,sleeperAt,type MappedLine,type Track} from '../web/rata/turnouts.js'
-import {plainRail} from '../web/rata/switch-rails.js'
+import {xyz} from '../web/render/mesh.js'
+import {crowded,fittings,jointsAlong,planTurnouts,poseAt,sleeperAt,type MappedLine,type Track} from '../web/stations/rail/turnouts.js'
+import {plainRail} from '../web/stations/rail/switch-rails.js'
 
 type Plan=ReturnType<typeof planTurnouts>
 type Quad=Point[]

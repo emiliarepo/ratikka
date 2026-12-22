@@ -1,5 +1,5 @@
-import {createPiers} from '../../src/piers/index.js'
-import type {Ground} from '../../src/core/spatial.js'
+import {createPiers} from '../../src/town/water/piers/index.js'
+import type {Ground} from '../../src/town/ground/spatial.js'
 import type {Object3D} from 'three'
 
 declare const data:unknown, ground:Ground, layer:Object3D

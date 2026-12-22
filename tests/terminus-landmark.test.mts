@@ -74,7 +74,7 @@ function names(models: unknown){
 }
 
 async function createTerminal(data?:unknown){
-  const module:unknown=await import(new URL('../web/landmarks/terminus.js',import.meta.url).href)
+  const module:unknown=await import(new URL('../web/scene/central-station.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createTerminus' in module && typeof module.createTerminus==='function')
   const gradient=()=>({addColorStop(){}})
   const context=new Proxy({measureText(text:string){return {width:text.length*58}},createLinearGradient:gradient,createRadialGradient:gradient},{

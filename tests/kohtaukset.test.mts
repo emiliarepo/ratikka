@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,InstancedMesh,Matrix4,Vector3} from 'three'
-import type {Ground} from '../web/core/spatial.js'
-import {createScenes,type Moment} from '../web/kohtaukset/index.js'
-import {scenes} from '../web/kohtaukset/scenes.js'
-import {bird,canoe} from '../web/kohtaukset/props.js'
-import type {Scene} from '../web/kohtaukset/staging.js'
-import type {StreetPerson} from '../web/life/index.js'
-import {batches} from '../web/life/kit.js'
+import type {Ground} from '../web/town/ground/spatial.js'
+import {createScenes,type Moment} from '../web/life/sketches/index.js'
+import {scenes} from '../web/life/sketches/scenes.js'
+import {bird,canoe} from '../web/life/sketches/props.js'
+import type {Scene} from '../web/life/sketches/staging.js'
+import type {StreetPerson} from '../web/life/people/index.js'
+import {batches} from '../web/life/people/kit.js'
 
 type Point={x:number;y:number;z:number}
 const flat=(kind='ground',blocked=false):Pick<Ground,'surface'>=>({surface:(x,z,y=0)=>({x,z,y,kind,blocked,tile:'t'})})

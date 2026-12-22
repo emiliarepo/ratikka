@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial} from 'three'
 
 test('Kaisa retains both slopes, face winding, colors and shadows from the compiler parts', async () => {
-  const module: unknown = await import(new URL('../web/landmarks/kaisa/index.js',import.meta.url).href)
+  const module: unknown = await import(new URL('../web/town/landmarks/kaisa/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'kaisaMesh' in module)
   assert.ok(typeof module.kaisaMesh==='function')
   const mesh: unknown = module.kaisaMesh([

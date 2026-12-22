@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Batch,type Point} from '../web/view/mesh.js'
-import {islandPaving} from '../web/rata/main-line.js'
-import {stairwell,wellData,wellHole,type Well} from '../web/rata/stairwell.js'
-import {underCanopy} from '../web/rata/canopy.js'
+import {Batch,type Point} from '../web/render/mesh.js'
+import {islandPaving} from '../web/stations/rail/main-line.js'
+import {stairwell,wellData,wellHole,type Well} from '../web/stations/rail/stairwell.js'
+import {underCanopy} from '../web/stations/rail/canopy.js'
 
 // Down to the south from a platform at 27 m. The house covers the first 14 m.
 const well:Well={id:'w1',house:'w2',points:[[0,27,0],[0,21,20]],width:3,steps:33,open:14}

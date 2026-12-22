@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {InstancedMesh,Matrix4,Vector3} from 'three'
-import {Ground,cellKey,hydrate,type Platform} from '../web/core/spatial.js'
+import {Ground,cellKey,hydrate,type Platform} from '../web/town/ground/spatial.js'
 import {assertPaths,routesFrom} from '../web/core/route.js'
-import {createWalkers} from '../web/walkers/index.js'
-import {createHetki} from '../web/hetki/index.js'
-import {adultScale,southern} from '../web/hetki/sattuma.js'
-import {procession} from '../web/hetki/etela.js'
+import {createWalkers} from '../web/life/walkers/index.js'
+import {createHetki} from '../web/life/encounters/index.js'
+import {adultScale,southern} from '../web/life/encounters/sattuma.js'
+import {procession} from '../web/life/encounters/etela.js'
 
 const counts:Record<string,number>={H0435:52,H0255:11,H0614:24}
 const eye={x:32,y:3,z:0}

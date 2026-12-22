@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {itisPlatformObstacles} from '../web/metro/itakeskus/platform.js'
-import {doors,footprints,itisWorld,localWalk,banks,railY,surveyPlatformY,platformY,streetY} from '../web/metro/itakeskus/layout.js'
+import {itisPlatformObstacles} from '../web/stations/metro/itakeskus/platform.js'
+import {doors,footprints,itisWorld,localWalk,banks,railY,surveyPlatformY,platformY,streetY} from '../web/stations/metro/itakeskus/layout.js'
 
 test('survey levels stay independent of the M300 boarding approximation',()=>{
   assert.equal(railY,5.205)

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Box3, BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Triangle, Vector3} from 'three'
-import {anchor,createKiasma,replacedIds} from '../web/landmarks/kiasma/index.js'
-import {faces,vertices} from '../web/landmarks/kiasma/survey.js'
+import {anchor,createKiasma,replacedIds} from '../web/town/landmarks/kiasma/index.js'
+import {faces,vertices} from '../web/town/landmarks/kiasma/survey.js'
 
 test('Kiasma fits its municipal silhouette, keeps two batches and retires cleanly',()=>{
   assert.deepEqual(replacedIds,['b740121'])
@@ -71,9 +71,9 @@ test('every shell vertex and winding matches the retained packed survey', {skip:
 
 test('the street scene draws Kiasma once at road level and preserves its packed collision record',async()=>{
   const [{createSouth,southIds},{genericParts,replacements},{Ground}]=await Promise.all([
-    import('../web/landmarks/south.js'),
-    import('../web/landmarks/replacements.js'),
-    import('../web/core/spatial.js')
+    import('../web/town/landmarks/south.js'),
+    import('../web/town/landmarks/replacements.js'),
+    import('../web/town/ground/spatial.js')
   ])
   const [id]=replacedIds
   assert.equal(southIds.filter(key=>key===id).length,1)

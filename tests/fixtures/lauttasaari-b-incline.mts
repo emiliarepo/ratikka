@@ -1,4 +1,4 @@
-import type {Point} from '../../web/metro/stations/frame.js'
+import type {Point} from '../../web/stations/parts/platforms/frame.js'
 
 export const otavantieLiftWitness={
   id:'w489587015',

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,BufferAttribute,BufferGeometry,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial,Vector3} from 'three'
-import {createMessukeskus} from '../web/landmarks/messukeskus/index.js'
+import {createMessukeskus} from '../web/town/landmarks/messukeskus/index.js'
 
 test('surveyed frontage remains a thin, disposable overlay above the public pavement',()=>{
   const counts=[]
@@ -78,10 +78,10 @@ test('surveyed frontage retains its hall and stays clear of the actual line 2 al
 
 test('the street scene loads, hides, reuses and retires the entrance on desktop and mobile',async()=>{
   const [{createSouth},{replacements},{Ground},{anchor}]=await Promise.all([
-    import('../web/landmarks/south.js'),
-    import('../web/landmarks/replacements.js'),
-    import('../web/core/spatial.js'),
-    import('../web/landmarks/messukeskus/index.js')
+    import('../web/town/landmarks/south.js'),
+    import('../web/town/landmarks/replacements.js'),
+    import('../web/town/ground/spatial.js'),
+    import('../web/town/landmarks/messukeskus/index.js')
   ])
   const camera=new Group()
   const find=(root:Group)=>root.getObjectByName('Messukeskus · eteläinen sisäänkäynti')

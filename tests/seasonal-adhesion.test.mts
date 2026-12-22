@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Cab, STEP, railAdhesion} from '../web/core/drive.js'
+import {Cab, STEP, railAdhesion} from '../web/travel/drive.js'
 import {Route, type Point} from '../web/core/route.js'
 
 const flatRoute = new Route('test-0', {

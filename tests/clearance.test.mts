@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
-import {Clearance,Lane,posts,wires,type ClearGround,type ClearTile} from '../web/view/clearance.js'
-import {Flight} from '../web/lento/flight.js'
-import {Lens,type CameraGame} from '../web/view/lens.js'
-import {Avatar} from '../web/life/index.js'
-import {metroCamera} from '../web/metro/camera.js'
-import type {MetroJourney} from '../web/metro/journey.js'
+import {Clearance,Lane,posts,wires,type ClearGround,type ClearTile} from '../web/scene/clearance.js'
+import {Flight} from '../web/ui/photo/flight.js'
+import {Lens,type CameraGame} from '../web/scene/lens.js'
+import {Avatar} from '../web/life/people/index.js'
+import {metroCamera} from '../web/scene/metro-camera.js'
+import type {MetroJourney} from '../web/travel/metro/journey.js'
 
 type Prop=NonNullable<ClearTile['props']>[number]
 const block=(x0:number,z0:number,x1:number,z1:number,top:number):ClearTile['buildings'][number]=>({top,rings:[[[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]]]})

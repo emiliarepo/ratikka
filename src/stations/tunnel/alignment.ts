@@ -1,0 +1,98 @@
+import {M300_LENGTH} from '../../vehicles/m300/geometry.js'
+import type {TapiolaPocket,PocketPoint} from '../../travel/metro/tapiola-service.js'
+import type {Station} from '../parts/platforms/index.js'
+import type {Point} from '../parts/platforms/frame.js'
+
+export interface CorridorSection {fromS:number;toS:number;kind:'covered'|'open'|'bridge';way?:number}
+
+export interface Direction {
+  id:0|1
+  bore?:readonly [number,number]
+  surface?:readonly [number,number]
+  underpass?:readonly [number,number]
+  bridge?:readonly [number,number]
+  corridorSections?:CorridorSection[]
+  points:[number,number,number,number][]
+  stops:{station:string;s:number}[]
+}
+
+export function alignment({points,id,stops,bore}:Direction,stations:readonly Station[],opposite?:Point){
+  const end=points.at(-1)![0]
+  const [start,limit]=bore??[0,end]
+  const daylight=(s:number)=>Math.min(start>0?s-start:Infinity,limit<end?limit-s:Infinity)
+  function pose(s:number){
+    let lo=0,hi=points.length-1
+    while(hi-lo>1){
+      const mid=(lo+hi)>>1
+      if(points[mid][0]<s)lo=mid
+      else hi=mid
+    }
+    const [a,x,y,z]=points[lo],[b,u,v,w]=points[hi],t=(s-a)/(b-a)
+    return {x:x+(u-x)*t,y:y+(v-y)*t,z:z+(w-z)*t}
+  }
+  function railPose(s:number){
+    const p=pose(s),a=pose(s-1),b=pose(s+1)
+    const dx=b.x-a.x,dz=b.z-a.z,n=Math.hypot(dx,dz)
+    return {...p,tx:dx/n,tz:dz/n}
+  }
+  // Consecutive strips alternate between the same two cross sections.
+  function crossSection(s:number){
+    const p=pose(s),a=pose(s-1),b=pose(s+1)
+    const dx=b.x-a.x,dz=b.z-a.z
+    return {s,p,dx,dz,length:Math.hypot(dx,dz)}
+  }
+  let current:ReturnType<typeof crossSection>|undefined,previous:typeof current
+  function world([s,h,r]:Point):Point{
+    if(current?.s!==s){
+      const next=previous?.s===s?previous:crossSection(s)
+      previous=current
+      current=next
+    }
+    const {p,dx,dz,length}=current
+    // The outdoor rails end square to the common mouth, slightly skew to each track.
+    if(opposite&&daylight(s)===0){
+      const dx=p.x-opposite[0],dz=p.z-opposite[2],k=r/Math.hypot(dx,dz)
+      return [p.x+dx*k,p.y+h,p.z+dz*k]
+    }
+    const k=r/length
+    return [p.x-dz*k,p.y+h,p.z+dx*k]
+  }
+
+  // The island end plane can be skew to the rails. Preserve its actual outward edge direction.
+  function portal(corners:Point[],i:number,stop:number){
+    const [x,y,z]=corners[i],[u,,v]=corners[3-i]
+    const len=Math.hypot(x-u,z-v),rx=(x-u)/len,rz=(z-v)/len
+    let s=stop
+    for(let n=0;n<5;n++){
+      const p=pose(s)
+      s-=(p.x-x)*rz-(p.z-z)*rx
+    }
+    return {s,point:(h:number,r:number):Point=>[x+rx*r,y-1.1+h,z+rz*r]}
+  }
+  const halls=stops.filter(stop=>stop.s>=start&&stop.s<=limit).map(stop=>{
+    const corners=stations.find(station=>station.id===stop.station)!.platform
+    return {station:stop.station,entry:portal(corners,2*id,stop.s),exit:portal(corners,2*id+1,stop.s)}
+  })
+  return {start,limit,daylight,end,pose,railPose,world,halls}
+}
+
+export function pocketRails(pocket:TapiolaPocket){
+  const approach=alignment({id:1,points:pocket.west,stops:[]},[])
+  const sharedTail=M300_LENGTH/2
+  const points:PocketPoint[]=[]
+  for(let i=pocket.west.length-1;i>=0;i--){
+    const [s,x,y,z]=pocket.west[i],r=approach.end-s
+    if(r>sharedTail)break
+    points.push([r,x,y,z])
+  }
+  for(const sample of pocket.east){
+    const [s,x,y,z]=sample
+    if(s<=sharedTail)continue
+    if(s>=2*sharedTail){points.push(sample);continue}
+    const p=approach.pose(approach.end-s),t=(s-sharedTail)/sharedTail
+    const a=t*t*(3-2*t)
+    points.push([s,p.x+a*(x-p.x),p.y+a*(y-p.y),p.z+a*(z-p.z)])
+  }
+  const departure=alignment({id:0,points,stops:[]},[])
+  return {approach,departure,sharedTail}
+}

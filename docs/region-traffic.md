@@ -2,7 +2,7 @@
 
 Two layers share the roads. The [interacting controller](traffic.md) keeps the
 streets around tram lines, where cars meet trams, stops and signals. The flow layer in
-`src/traffic/flow/` drives every other road near the player.
+`src/life/traffic/flow/` drives every other road near the player.
 
 ## Where the roads come from
 
@@ -107,6 +107,6 @@ rule out the next few. Both skip only work that cannot change an answer.
 
 All of the traffic is out from six in the morning until about half past six in the evening. After
 that the clock keeps some drivers at home (`awake` in
-[day.ts](../src/traffic/flow/day.ts)), down to a twelfth at three at night. They leave and return
+[day.ts](../src/life/traffic/flow/day.ts)), down to a twelfth at three at night. They leave and return
 beyond 335 m, further than the game draws them. A fleet of fewer than 320 road users stays out all
 night, because the game never moves those out of sight.

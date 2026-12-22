@@ -61,22 +61,22 @@ PROBE = """async ([name, view, look, vehicle]) => {
         scene.add(panel)
       }
     } else {
-      const {cameraInCar} = await import('./view/fleet.js')
+      const {cameraInCar} = await import('./scene/fleet.js')
       const [stock, angle] = vehicle ?? [name]
       if (stock.startsWith('M')) {
-        car = (await import('./metro/m300/index.js')).createMetroTrain({stock})
+        car = (await import('./vehicles/m300/index.js')).createMetroTrain({stock})
         car.update({pose:s=>({x:0,y:0,z:-s,tx:0,tz:-1})},0)
       } else if (stock === 'sm5' || stock === 'sm7') {
-        const {centres} = (await import('./core/train-type.js')).trains[stock]
-        car = (await import('./lahijuna/service.js')).runningTrain({
+        const {centres} = (await import('./vehicles/train-type.js')).trains[stock]
+        car = (await import('./vehicles/commuter/service.js')).runningTrain({
           number:36,line:'I',destination:'Lentoasema',detail:'high'
         }, stock)
         car.sections.forEach(({group},i)=>group.position.z=centres[i])
         car.inside(angle === 'aisle')
-      } else if (stock === 'x34') car = (await import('./x34/index.js')).createX34()
-      else car = stock.startsWith('valmet') ? (await import('./valmet/index.js')).createValmet()
-          : stock === 'sparakoff' ? (await import('./sparakoff/index.js')).createTram()
-          : (await import('./tram/index.js')).createTram({variant:stock === 'artic' ? 'Artic' : 'X54'})
+      } else if (stock === 'x34') car = (await import('./vehicles/x34/index.js')).createX34()
+      else car = stock.startsWith('valmet') ? (await import('./vehicles/valmet/index.js')).createValmet()
+          : stock === 'sparakoff' ? (await import('./vehicles/sparakoff/index.js')).createTram()
+          : (await import('./vehicles/artic/index.js')).createTram({variant:stock === 'artic' ? 'Artic' : 'X54'})
       scene.add(car.group, new T.HemisphereLight(0xffffff,0xdddddd,2.4))
       car.group.updateMatrixWorld(true)
       if (!vehicle) cameraInCar(eye,car,'cab',{pitch:look[0],yaw:look[1]})

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {FixedClock} from '../web/core/drive.js'
+import {FixedClock} from '../web/travel/drive.js'
 import {stepWalker,type Walker,type WalkInput,type WalkGround} from '../web/core/stride.js'
 
 const floor:WalkGround<Walker>={move(p,x,z){p.x+=x;p.z+=z;return true}}

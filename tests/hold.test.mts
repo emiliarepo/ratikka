@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {createHold} from '../web/view/hold.js'
+import {createHold} from '../web/render/hold.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
 function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>false){

@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
-import {dwell as boarding,flight,week} from '../web/metro/service.js'
-import {M300_LENGTH} from '../web/metro/m300/index.js'
+import {dwell as boarding,flight,week} from '../web/travel/metro/service.js'
+import {M300_LENGTH} from '../web/vehicles/m300/index.js'
 
 type Point=readonly [number,number]
 type Span=readonly [number,number]

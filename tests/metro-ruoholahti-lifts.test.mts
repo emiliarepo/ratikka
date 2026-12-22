@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Raycaster,Vector3} from 'three'
-import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {createRuoholahtiStreet,foot,harbourHallPoint as H,upper} from '../web/metro/west/ruoholahti-street.js'
-import {harbourLiftBack,harbourLiftCentre,harbourLiftDoors,harbourLiftFront} from '../web/metro/west/ruoholahti-lifts.js'
-import type {Point,Station} from '../web/metro/stations/frame.js'
+import {createRuoholahtiStreet,foot,harbourHallPoint as H,upper} from '../web/stations/metro/ruoholahti/street.js'
+import {harbourLiftBack,harbourLiftCentre,harbourLiftDoors,harbourLiftFront} from '../web/stations/metro/ruoholahti/lifts.js'
+import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
 
 const station:Station={id:'1000101',fi:'Ruoholahti',sv:'Gräsviken',entrances:[],platform:[
   [-1741.528,-22,761.0298],[-1617.8555,-22,752.0243],[-1619.9719,-22,724.5491],[-1743.6898,-22,732.9086],

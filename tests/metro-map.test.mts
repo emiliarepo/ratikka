@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {metroLayer,passengerPath} from '../web/kartta/index.js'
-import {readMetro,type MetroData} from '../web/metro/data.js'
-import {accessPoints} from '../web/metro/entrances/index.js'
+import {metroLayer,passengerPath} from '../web/ui/map/index.js'
+import {readMetro,type MetroData} from '../web/travel/metro/data.js'
+import {accessPoints} from '../web/stations/parts/entrances/index.js'
 
 test('entrance identity survives repeated letters, omitted tiles and future stations',()=>{
   const stations=['One','Two','Three'].map((fi,i)=>({
@@ -108,10 +108,10 @@ test('surface pins use the exact packed street approaches and bearings',{skip:!e
   }
 })
 
-import {westernTracks} from '../web/metro/west-extension.js'
+import {westernTracks} from '../web/scene/west-extension.js'
 import {archivedTrunk} from './fixtures/metro-trunk.mjs'
-import {metroService} from '../web/metro/service.js'
-import {MetroJourney} from '../web/metro/journey.js'
+import {metroService} from '../web/travel/metro/service.js'
+import {MetroJourney} from '../web/travel/metro/journey.js'
 const supplement=process.env.METRO_WEST_FILE
 test('Matinkylä keeps both eastern branches and ends westbound M2 at Tapiola',{skip:!supplement},async()=>{
   const trunk=await archivedTrunk()

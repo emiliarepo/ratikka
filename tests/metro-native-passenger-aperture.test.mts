@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Vector3} from 'three'
-import {createMetroTrain,M300_DOORS,type M300Pose,type M300Side} from '../web/metro/m300/index.js'
-import {m300DoorFrame} from '../web/metro/m300/geometry.js'
-import {nativePassengerAperture} from '../web/metro/access/native-passenger-aperture.js'
+import {createMetroTrain,M300_DOORS,type M300Pose,type M300Side} from '../web/vehicles/m300/index.js'
+import {m300DoorFrame} from '../web/vehicles/m300/geometry.js'
+import {nativePassengerAperture} from '../web/stations/metro/admission/native-passenger-aperture.js'
 
 const fixture=(bend:number,grade:number,offset=0)=>({pose(s:number):M300Pose{
   const t=(s+offset)*bend

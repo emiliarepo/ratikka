@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {BackSide,Color,DoubleSide,InstancedMesh,Mesh,MeshLambertMaterial,MeshStandardMaterial,Raycaster,Vector3,type Object3D} from 'three'
 import {audit} from '../qa/overlaps.mjs'
 import {coplanar} from '../qa/coplanar.mjs'
-import {createRedi,replacedIds,replacedWays} from '../web/landmarks/redi/index.js'
+import {createRedi,replacedIds,replacedWays} from '../web/town/landmarks/redi/index.js'
 
 function meshOf(object: Object3D|undefined): Mesh {
   assert(object instanceof Mesh)

@@ -41,7 +41,7 @@ def test_speech_index_clips_exist():
 
 def test_setpiece_voice_roles_have_clips():
     roles = {clip['role'] for clip in index()['voices']}
-    used = set(re.findall(r"voice:'([^']+)'", (ROOT/'src'/'hetki'/'setpieces.ts').read_text()))
+    used = set(re.findall(r"voice:'([^']+)'", (ROOT/'src'/'life'/'encounters'/'setpieces.ts').read_text()))
     assert used and used <= roles, used-roles
 
 

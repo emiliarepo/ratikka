@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {BufferAttribute,Group,Mesh,MeshLambertMaterial,PerspectiveCamera,Vector3} from 'three'
-import {Ground,type Tile} from '../web/core/spatial.js'
-import {streetScene,Neighbours} from '../web/view/street.js'
+import {Ground,type Tile} from '../web/town/ground/spatial.js'
+import {streetScene,Neighbours} from '../web/scene/street.js'
 
 function digest(roots:readonly Group[],rows:readonly Neighbours['people'][]) {
   const sha=createHash('sha256')

@@ -4,8 +4,8 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Group,Mesh,Ray,Triangle,Vector3} from 'three'
 import {list,numbers,record} from '../web/core/rc.js'
-import {createMetrosilta} from '../web/metrosilta/index.js'
-import {alignment} from '../web/metro/bore/alignment.js'
+import {createMetrosilta} from '../web/town/bridges/metro/index.js'
+import {alignment} from '../web/stations/tunnel/alignment.js'
 
 function pack(name:string):unknown{
   const path=new URL('../web/city/'+name+'.rc',import.meta.url)

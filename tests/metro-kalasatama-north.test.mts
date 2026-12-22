@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,Raycaster,Vector3} from 'three'
-import {MetroJourney} from '../web/metro/journey.js'
-import type {MetroService} from '../web/metro/service.js'
-import {platformFor,type Point,type Station} from '../web/metro/stations/frame.js'
-import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
-import {createRedi} from '../web/landmarks/redi/index.js'
-import {createKalasatama} from '../web/metro/kalasatama/index.js'
+import {MetroJourney} from '../web/travel/metro/journey.js'
+import type {MetroService} from '../web/travel/metro/service.js'
+import {platformFor,type Point,type Station} from '../web/stations/parts/platforms/frame.js'
+import {stationStep,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
+import {createRedi} from '../web/town/landmarks/redi/index.js'
+import {createKalasatama} from '../web/stations/metro/kalasatama/index.js'
 import {createKalasatamaStreetA,kalaLocal,kalaWorld,kalaADoors,kalaPhysicalDeck,kalaNorthFlight as N,
-  kalaSouthFlight as S,kalaGround as G,kalaMiddle as M,kalaSouthDeck as T} from '../web/metro/kalasatama/street-a.js'
+  kalaSouthFlight as S,kalaGround as G,kalaMiddle as M,kalaSouthDeck as T} from '../web/stations/metro/kalasatama/street-a.js'
 
 const south:Point[]=[[1670.08607,T,-1963.98425],[1791.96661,T,-1936.23299],[1793.06556,T,-1941.05946],[1671.18502,T,-1968.81072]]
 const north:Point[]=[[1672.78571,T,-1975.84079],[1794.66626,T,-1948.08953],[1795.75855,T,-1952.88675],[1673.878,T,-1980.63801]]

@@ -6,7 +6,7 @@ import {BufferAttribute,BufferGeometry,Group,Mesh,MeshBasicMaterial,MeshLambertM
 const bytes=(array:ArrayBufferView)=>Buffer.from(array.buffer,array.byteOffset,array.byteLength)
 
 test('Ateneum preserves the lamp clearances, masonry, windows and night colors', async()=>{
-  const module:unknown=await import(new URL('../web/landmarks/ateneum/index.js',import.meta.url).href)
+  const module:unknown=await import(new URL('../web/town/landmarks/ateneum/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createAteneum' in module && typeof module.createAteneum==='function')
   const words:string[]=[]
   const doc=Object.getOwnPropertyDescriptor(globalThis,'document')

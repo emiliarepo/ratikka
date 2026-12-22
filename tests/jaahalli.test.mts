@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,BufferAttribute,BufferGeometry,Group,Mesh,MeshLambertMaterial} from 'three'
-import {createJaahalli} from '../web/landmarks/jaahalli/index.js'
+import {createJaahalli} from '../web/town/landmarks/jaahalli/index.js'
 
 test('Ice Hall glazing stays above the elevated walk, follows the concrete crown and retains the hall',()=>{
   const counts=[]

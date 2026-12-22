@@ -1,8 +1,8 @@
 import type {Object3D} from 'three'
-import {otherBridges} from '../../src/decks/index.js'
-import {kansiWires,addKansi} from '../../src/kansi/index.js'
-import type {LinePose} from '../../src/view/mesh.js'
-import type {DeckUniforms} from '../../src/bridges/finish.js'
+import {otherBridges} from '../../src/town/bridges/raised/index.js'
+import {kansiWires,addKansi} from '../../src/town/ground/decks/index.js'
+import type {LinePose} from '../../src/render/mesh.js'
+import type {DeckUniforms} from '../../src/town/bridges/finish.js'
 
 declare const data:unknown, root:Object3D, pose:LinePose, u:DeckUniforms
 const decks=otherBridges(data,{u})

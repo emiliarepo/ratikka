@@ -22,9 +22,9 @@ interface TerrainProbe{
   lane?:string
 }
 const web=resolve(process.argv.slice(2).find(x=>!x.startsWith('--'))??'web')
-const {frame}=await loadWeb<{frame:(span:Span,s:number)=>(r:number,y:number)=>[number,number,number]}>(web,'bridges/frame.js','frame')
-const {profile,length}=await loadWeb<{profile:(span:Span,s:number)=>{strips:Lane[]};length:(span:Span)=>number}>(web,'bridges/profile.js','profile','length')
-const {fitBridges}=await loadWeb<{fitBridges:(bridges:unknown,routes:unknown)=>Span[]}>(web,'bridges/fit.js','fitBridges')
+const {frame}=await loadWeb<{frame:(span:Span,s:number)=>(r:number,y:number)=>[number,number,number]}>(web,'town/bridges/frame.js','frame')
+const {profile,length}=await loadWeb<{profile:(span:Span,s:number)=>{strips:Lane[]};length:(span:Span)=>number}>(web,'town/bridges/profile.js','profile','length')
+const {fitBridges}=await loadWeb<{fitBridges:(bridges:unknown,routes:unknown)=>Span[]}>(web,'town/bridges/fit.js','fitBridges')
 const unpack=(name:string)=>asRecord(JSON.parse(gunzipSync(read(resolve(web,'city',name+'.rc'))).toString()),name+'.rc')
 const {cells,tileSize}=asRecord(JSON.parse(read(resolve(web,'city/city.json'),'utf8')),'city metadata')
 if(!Array.isArray(cells)||!cells.every((key:unknown)=>typeof key==='string'))throw new Error('Invalid terrain cell list')

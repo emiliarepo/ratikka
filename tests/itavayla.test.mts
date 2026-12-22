@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {DoubleSide,InstancedMesh,Mesh,Raycaster,Vector3} from 'three'
-import {createItavayla} from '../web/itavayla/index.js'
-import {course,position} from '../web/itavayla/course.js'
-import {frame,readJunatie,section,narrow} from '../web/junatie/surface.js'
-import {createRedi} from '../web/landmarks/redi/index.js'
+import {createItavayla} from '../web/town/places/itavayla/index.js'
+import {course,position} from '../web/town/places/itavayla/course.js'
+import {frame,readJunatie,section,narrow} from '../web/town/places/junatie/surface.js'
+import {createRedi} from '../web/town/landmarks/redi/index.js'
 
 const file=new URL('../web/city/paths.rc',import.meta.url)
 const model=existsSync(file)?readJunatie(JSON.parse(gunzipSync(readFileSync(file)).toString())):undefined
@@ -85,7 +85,7 @@ test('persistent cars, repeatable seeks, no close passes or discontinuities at 1
 
 test('approach grades follow paved tiles and avoid upper lamp posts',local,async()=>{
   assert(model)
-  const {Ground,cellKey,hydrate}=await import('../web/core/spatial.js')
+  const {Ground,cellKey,hydrate}=await import('../web/town/ground/spatial.js')
   const ground=new Ground(JSON.parse(readFileSync(new URL('city.json',file),'utf8')),JSON.parse(gunzipSync(readFileSync(file)).toString()))
   const c=Math.cos(frame.angle),s=Math.sin(frame.angle)
   let error=0,post=Infinity

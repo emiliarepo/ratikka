@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {checkHallRoutes} from './metro-branch-cases.mjs'
 import {test} from 'node:test'
-import {accessPoints} from '../web/metro/entrances/index.js'
-import {hallWalkHalf} from '../web/metro/passage/hall.js'
-import {passage} from '../web/metro/passage/layout.js'
+import {accessPoints} from '../web/stations/parts/entrances/index.js'
+import {hallWalkHalf} from '../web/stations/parts/passage/hall.js'
+import {passage} from '../web/stations/parts/passage/layout.js'
 import {PassageWalk,resolveHallCollision} from './fixtures/passage-walk.mjs'
-import {stationFrame,type Station} from '../web/metro/stations/frame.js'
-import {getStationProfile,stationProfiles} from '../web/metro/stations/profiles.js'
+import {stationFrame,type Station} from '../web/stations/parts/platforms/frame.js'
+import {getStationProfile,stationProfiles} from '../web/stations/parts/platforms/profiles.js'
 
 // Surveyed Sörnäinen (1000106) geometry from docs/metro-stations-east.md and entrances/index.ts.
 const sornainen:Station={

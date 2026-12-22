@@ -50,29 +50,29 @@ window.built=(name,call)=>{
 
 # Regular expressions over the compiled client, so an older build can be measured too.
 HOOKS = {
-    '**/view/works.js*': [
+    '**/core/works.js*': [
         (r'const step = job\.steps\.next\(\);', "const step = built('step', () => job.steps.next());"),
         (r'\n    finish\(\) \{\n        if \(this\.ready\)',
          "\n    finish() { return built('whole ' + this.group.name, () => this.finishNow()); }\n    finishNow() {\n        if (this.ready)"),
         (r'this\.built\?\.dispose\(\);', "if (this.built) built('free ' + this.group.name, () => this.built.dispose());"),
     ],
-    '**/metro/stations/index.js*': [
+    '**/stations/parts/platforms/index.js*': [
         (r'live = draw\(fixtures\);', "live = built('platform ' + station.fi, () => draw(fixtures));"),
         (r'live\?\.dispose\(\);', "built('free ' + station.fi, () => live?.dispose());"),
     ],
-    '**/metro/access/street-portal.js*': [
+    '**/stations/parts/access/street-portal.js*': [
         (r'live = build\(group\);', "live = built('room ' + [x, z].map(Math.round), () => build(group));"),
         (r'live\?\.dispose\(\);', "built('free room ' + [x, z].map(Math.round), () => live?.dispose());"),
     ],
-    '**/rata/index.js*': [
+    '**/stations/rail/index.js*': [
         (r'const step = (\(site\.job \?\?= buildStation\(.*?\)\)\.next\(\));', "const step = built('train step', () => (site.job ??= buildStation(site.data, mat, lit, sky)).next());"),
         (r'site.live = buildStation\(site\.data, mat, sky\)', "site.live = built('train station ' + [site.x0, site.z0].map(Math.round), () => buildStation(site.data, mat, sky))"),
     ],
-    '**/metro/crowd/index.js*': [
+    '**/life/metro-crowd/index.js*': [
         (r'platforms\.push\(\.\.\.populate\(station, \[\.\.\.obstacles, \.\.\.fixtures\]\)\);',
          "platforms.push(...built('people ' + station.fi, () => populate(station, [...obstacles, ...fixtures])));"),
     ],
-    '**/view/drawn.js*': [
+    '**/render/drawn.js*': [
         (r'complete\(rest\);', "timed('paint', () => complete(rest));"),
         (r'return canvas;\n( +)paint\(\);', "return canvas;\n timed('paint', paint);"),
     ],

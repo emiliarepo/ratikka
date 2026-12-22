@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {openCity} from '../qa/landings.mjs'
-import {SIZE,cellKey,contains} from '../web/core/spatial.js'
-import {clearing,crosses,plot} from '../web/hetki/clearing.js'
-import {lawns} from '../web/hetki/popups.js'
-import {pedestrianIndex} from '../web/walkers/index.js'
-import {sampleTileHabitats} from '../web/wildlife/habitat.js'
+import {SIZE,cellKey,contains} from '../web/town/ground/spatial.js'
+import {clearing,crosses,plot} from '../web/life/encounters/clearing.js'
+import {lawns} from '../web/life/encounters/popups.js'
+import {pedestrianIndex} from '../web/life/walkers/index.js'
+import {sampleTileHabitats} from '../web/life/wildlife/habitat.js'
 
 // Another city folder can stand in for web/city, such as a new build.
 const folder=process.env.RATIKKA_CITY??'web/city',city=existsSync(folder+'/paths.rc')

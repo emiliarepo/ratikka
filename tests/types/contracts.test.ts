@@ -1,7 +1,7 @@
 import type { Route, routesFrom } from '../../src/core/route.js'
-import type { RunningChart, Timetable } from '../../src/core/service.js'
+import type { RunningChart, Timetable } from '../../src/travel/service.js'
 import type { RouteData } from '../../src/core/route.js'
-import type { Run, Sample, Trip } from '../../src/core/service.js'
+import type { Run, Sample, Trip } from '../../src/travel/service.js'
 
 type Check<T extends true> = T
 type Rejected<Input, Value> = [Value] extends [Input] ? false : true

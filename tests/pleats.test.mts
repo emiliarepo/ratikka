@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,Group,Mesh,MeshBasicMaterial} from 'three'
-import {joint} from '../web/tram/joint.js'
+import {joint} from '../web/vehicles/artic/joint.js'
 
 test('bellows keep the exact normals Three computes through curves and grades',()=>{
   for(const low of [true,false]){

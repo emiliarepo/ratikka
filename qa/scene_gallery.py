@@ -125,7 +125,7 @@ SETUP = """
 
 SCENE = """async ([id,season,eye,aim,middle,hz,quality,frames])=>{
 """ + SIGHT + SETUP + """
-  const scene=(await load('kohtaukset/scenes.js')).scenes.find(x=>x.id===id),{gate}=scene,out={}
+  const scene=(await load('life/sketches/scenes.js')).scenes.find(x=>x.id===id),{gate}=scene,out={}
   const from=gate.fromHour??12,span=((gate.toHour??from+2)-from+24)%24||24
   season??=gate.seasons?.[0]??'summer'
   await ready(scene,(from+span*.4)%24,season,gate.weather?.[0]??'clear')
@@ -157,7 +157,7 @@ SCENE = """async ([id,season,eye,aim,middle,hz,quality,frames])=>{
 
 LAWN = """async ([item,hz,quality])=>{
 """ + SIGHT + LAWNS + SETUP + """
-  const {clearing}=await load('hetki/clearing.js'),{x,z,act,seed,hour,moment}=item
+  const {clearing}=await load('life/encounters/clearing.js'),{x,z,act,seed,hour,moment}=item
   // Autumn nights are dark enough to judge the lights.
   await ready({x,z},hour,moment==='night'?'autumn':'summer','clear')
   const spot=settle(clearing(s.city.ground,(...at)=>s.life.walkers.ways(...at),x,z))
@@ -184,7 +184,7 @@ const {openCity}=await import(new URL('../qa/landings.mjs',web).href)
 const from=path=>import(new URL(path,web).href),{ground,around}=openCity(city),lines=[]
 """ + SIGHT + LAWNS + """
 if(wanted.scenes.length){
-  const {scenes}=await from('kohtaukset/scenes.js')
+  const {scenes}=await from('life/sketches/scenes.js')
   for(const id of wanted.scenes){
     const s=scenes.find(s=>s.id===id)
     if(!s)throw Error('No scene '+id)
@@ -194,7 +194,7 @@ if(wanted.scenes.length){
 }
 let plan=[]
 if(wanted.lawns){
-  const {lawns,programme}=await from('hetki/popups.js'),{clearing}=await from('hetki/clearing.js'),{pedestrianIndex}=await from('walkers/index.js')
+  const {lawns,programme}=await from('life/encounters/popups.js'),{clearing}=await from('life/encounters/clearing.js'),{pedestrianIndex}=await from('life/walkers/index.js')
   const index=pedestrianIndex()
   index.append(JSON.parse(gunzipSync(readFileSync(city+'/walkers.rc'))).loops)
   plan=book(lawns,programme)
@@ -236,7 +236,7 @@ def book_from_page(page):
         assert source.count(needle) == 1, 'The programme has changed'
         route.fulfill(response=response, body=source.replace(needle, 'booking(i, hour, window.showSeed ?? seed)'))
 
-    page.route('**/hetki/popups.js*', patch)
+    page.route('**/life/encounters/popups.js*', patch)
 
 
 def open_game(browser, url, quality):

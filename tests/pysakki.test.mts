@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Timetable} from '../web/core/service.js'
-import {createTrack} from '../web/view/track.js'
+import {Timetable} from '../web/travel/service.js'
+import {createTrack} from '../web/town/track/index.js'
 import {Route} from '../web/core/route.js'
-import {Ground,platformHeight,stopPostAlong,stopPostInset,type Platform} from '../web/core/spatial.js'
-import {valmetSections,boardingPoints} from '../web/valmet/spec.js'
-import {createWalkers,type Tram} from '../web/walkers/index.js'
-import {createStop} from '../web/stops/index.js'
-import {clearOfStop} from '../web/stops/footprint.js'
-import {createExchange,x54,valmet} from '../web/walkers/exchange.js'
+import {Ground,platformHeight,stopPostAlong,stopPostInset,type Platform} from '../web/town/ground/spatial.js'
+import {valmetSections,boardingPoints} from '../web/vehicles/valmet/spec.js'
+import {createWalkers,type Tram} from '../web/life/walkers/index.js'
+import {createStop} from '../web/town/stops/index.js'
+import {clearOfStop} from '../web/town/stops/footprint.js'
+import {createExchange,x54,valmet} from '../web/life/walkers/exchange.js'
 
 const d:Platform & {code:string;s:number;side:1}={track:'3-0',code:'H0813',s:30,width:1.46,side:1,start:17.22,end:42.62,
   points:Array.from({length:17},(_,i)=>[17.22+i*25.4/16,5,0,1,0])}

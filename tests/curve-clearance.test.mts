@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route} from '../web/core/route.js'
-import {bodySections} from '../web/core/duties.js'
-import {lengths} from '../web/interior/layout.js'
-import {createClearance} from '../web/traffic/clearance.js'
-import {overlaps} from '../web/traffic/index.js'
-import {x34Sections,x34Spec} from '../web/x34/spec.js'
+import {bodySections} from '../web/travel/duties.js'
+import {lengths} from '../web/vehicles/saloon/layout.js'
+import {createClearance} from '../web/life/traffic/clearance.js'
+import {overlaps} from '../web/life/traffic/index.js'
+import {x34Sections,x34Spec} from '../web/vehicles/x34/spec.js'
 
 // Three-metre rail samples around two crossings, flattened to street level.
 // Each car is at the closest point of its turn to a tram or its tangent.

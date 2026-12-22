@@ -5,8 +5,8 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {readRC} from '../qa/ajot.mjs'
 import {load,LoopWatch} from '../qa/flow_sweep.mjs'
-import {Session} from '../web/core/session.js'
-import {hydrate} from '../web/core/spatial.js'
+import {Session} from '../web/travel/session.js'
+import {hydrate} from '../web/town/ground/spatial.js'
 
 const city=process.env.RATIKKA_KEILANIEMI_FIXTURE
 test('a bus and car both pass their Keilaniemi junction',{skip:!city},()=>{

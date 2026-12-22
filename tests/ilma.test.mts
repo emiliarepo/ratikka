@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DynamicDrawUsage,StaticDrawUsage,MeshBasicMaterial,BufferGeometry,Float32BufferAttribute,Frustum,InterleavedBufferAttribute,Matrix4,Mesh,Object3D,PerspectiveCamera,Raycaster,Vector3} from 'three'
-import {storeStationPanels,packStationLighting,packSurface} from '../web/view/packed.js'
-import {canSharpen,createCadence} from '../web/view/cadence.js'
-import {terrainKit} from '../web/view/terrain.js'
+import {storeStationPanels,packStationLighting,packSurface} from '../web/render/packed.js'
+import {canSharpen,createCadence} from '../web/render/cadence.js'
+import {terrainKit} from '../web/town/ground/terrain.js'
 
 test('only the small high-density coarse Light preset adapts',()=>{
   const base={quality:0,resolution:.91,shadows:false,reflections:false}

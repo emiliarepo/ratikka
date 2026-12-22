@@ -5,15 +5,15 @@ import {join} from 'node:path'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {Mesh,MeshLambertMaterial,PerspectiveCamera,Raycaster,Vector2,Vector3,type Intersection} from 'three'
-import {Ground,hydrate,localSurface,SIZE} from '../web/core/spatial.js'
+import {Ground,hydrate,localSurface,SIZE} from '../web/town/ground/spatial.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {easternAccessScene} from '../web/metro/east-access/scene.js'
-import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
-import {terrainKit} from '../web/view/terrain.js'
+import {easternAccessScene} from '../web/stations/metro/admission/scene.js'
+import {eastMeshProbe} from '../web/stations/metro/admission/mesh-probe.js'
+import {terrainKit} from '../web/town/ground/terrain.js'
 import {hertsiArtworkVisible,hertsiCHallGroundPrism as cPrism,hertsiCStairGroundPrism as aperture,hertsiHallGroundPrism as prism,hertsiHallTerrainFragment as fragment,
-  hertsiHallTerrainHidden as hidden} from '../web/metro/hertsi/hall-ground-render.js'
-import {HERTSI_BANKS,HERTSI_HALLS,HERTSI_LEVELS,HERTSI_PORTALS,hertsiLocal,hertsiWorld} from '../web/metro/hertsi/survey.js'
-import type {Point} from '../web/metro/stations/frame.js'
+  hertsiHallTerrainHidden as hidden} from '../web/stations/metro/hertsi/hall-ground-render.js'
+import {HERTSI_BANKS,HERTSI_HALLS,HERTSI_LEVELS,HERTSI_PORTALS,hertsiLocal,hertsiWorld} from '../web/stations/metro/hertsi/survey.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 const city=process.env.HERTSI_HALL_CITY
 const sha=(b:Buffer)=>createHash('sha256').update(b).digest('hex')

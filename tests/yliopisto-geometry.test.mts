@@ -6,7 +6,7 @@ import {BufferAttribute,BufferGeometry,DataTexture,Group,Mesh,MeshBasicMaterial,
 const bytes=(array:ArrayBufferView)=>Buffer.from(array.buffer,array.byteOffset,array.byteLength)
 
 test('University station retains its original stair, campus façade, signs and night colors', async()=>{
-  const module:unknown=await import(new URL('../web/landmarks/yliopisto/index.js',import.meta.url).href)
+  const module:unknown=await import(new URL('../web/town/landmarks/yliopisto/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createYliopisto' in module && typeof module.createYliopisto==='function')
   const words:string[]=[]
   const doc=Object.getOwnPropertyDescriptor(globalThis,'document')

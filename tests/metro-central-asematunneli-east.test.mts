@@ -1,21 +1,21 @@
 import {readFileSync} from 'node:fs'
 import {approach,geometry,geometryDir,platformModels,rideLift,walkingRoom,type Ride} from './fixtures/metro-geometry.mjs'
-import {centralBankContains,centralBankCuts,centralLiftCuts,centralBankRun,centralBankWorld,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
-import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
-import {joinStationContact} from '../web/metro/access/street-portal.js'
-import type {Plan} from '../web/metro/access/passage.js'
+import {centralBankContains,centralBankCuts,centralLiftCuts,centralBankRun,centralBankWorld,createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js'
+import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
+import {joinStationContact} from '../web/stations/parts/access/street-portal.js'
+import type {Plan} from '../web/stations/parts/access/passage.js'
 
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type StationContact,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {asemaEastApproaches,asemaEastContains,asemaK1Walks,asemaKInteriorWaypoints,asemaKThreshold,asemaJRailSocket,asemaNorthBalconySocket,asemaLApron,asemaLInteriorWaypoints,asemaLThreshold,
-  asemaKTerrainCut,asemaPlanWorld,createEastAsematunneli} from '../web/metro/central/asematunneli-east.js'
-import {railwayHallFrame,railwayHallJWalk} from '../web/metro/central/railway-hall-j.js'
-import {createCentralKaivotaloAccess} from '../web/metro/central/kaivotalo-access.js'
-import {createCentralUpperAccess} from '../web/metro/central/upper-access.js'
-import {createEastNorthBalcony,northBalconyA} from '../web/metro/central/east-north-balcony.js'
-import {stationFrame,type Point} from '../web/metro/stations/frame.js'
+  asemaKTerrainCut,asemaPlanWorld,createEastAsematunneli} from '../web/stations/metro/central/asematunneli-east.js'
+import {railwayHallFrame,railwayHallJWalk} from '../web/stations/metro/central/railway-hall-j.js'
+import {createCentralKaivotaloAccess} from '../web/stations/metro/central/kaivotalo-access.js'
+import {createCentralUpperAccess} from '../web/stations/metro/central/upper-access.js'
+import {createEastNorthBalcony,northBalconyA} from '../web/stations/metro/central/east-north-balcony.js'
+import {stationFrame,type Point} from '../web/stations/parts/platforms/frame.js'
 const [u,v]=asemaKThreshold.outward
 const k=(start:Point|readonly [number,number,number],off:number,d:number):Point=>
   [start[0]+u*off-v*d,start[1],start[2]+v*off+u*d]

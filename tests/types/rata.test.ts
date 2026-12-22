@@ -1,6 +1,6 @@
 import type {Object3D} from 'three'
-import type {Ground} from '../../src/core/spatial.js'
-import {createRata} from '../../src/rata/index.js'
+import type {Ground} from '../../src/town/ground/spatial.js'
+import {createRata} from '../../src/stations/rail/index.js'
 
 declare const paths:unknown, ground:Ground, scene:Object3D
 const railway=createRata(paths,true)

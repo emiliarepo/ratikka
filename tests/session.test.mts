@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {routesFrom} from '../web/core/route.js'
-import {dutyRoutes,DutyTable} from '../web/core/duties.js'
-import {Cab} from '../web/core/drive.js'
-import {Session,helsinkiTime,stopPoint} from '../web/core/session.js'
-import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
-import {fitBridges,section} from '../web/bridges/index.js'
+import {dutyRoutes,DutyTable} from '../web/travel/duties.js'
+import {Cab} from '../web/travel/drive.js'
+import {Session,helsinkiTime,stopPoint} from '../web/travel/session.js'
+import {Ground,hydrate,cellKey} from '../web/town/ground/spatial.js'
+import {fitBridges,section} from '../web/town/bridges/index.js'
 
 test('Helsinki service weekday and DST do not depend on host time zone',()=>{
   assert.equal(helsinkiTime(new Date('2026-07-12T21:15:36Z')),936)

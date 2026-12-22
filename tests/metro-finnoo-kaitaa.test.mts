@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Texture,Vector3} from 'three'
-import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
-import {signs} from '../web/metro/stations/finishes.js'
-import {getStationProfile} from '../web/metro/stations/profiles.js'
-import {pesInterior} from '../web/metro/stations/finnoo-kaitaa.js'
+import {Batch,stationFrame,type Station} from '../web/stations/parts/platforms/frame.js'
+import {signs} from '../web/stations/parts/platforms/finishes.js'
+import {getStationProfile} from '../web/stations/parts/platforms/profiles.js'
+import {pesInterior} from '../web/stations/parts/platforms/finnoo-kaitaa.js'
 
 for(const theme of ['finnoo','kaitaa'] as const){
   test(theme+' keeps both train envelopes clear and screens only the public end',()=>{

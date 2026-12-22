@@ -6,7 +6,7 @@ import {BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshStandar
 const bytes=(array: ArrayBufferView)=>Buffer.from(array.buffer,array.byteOffset,array.byteLength)
 
 test('Korkeasaari preserves all six rendered batches and its generated atlas, roof and glass textures', async () => {
-  const module:unknown=await import(new URL('../web/landmarks/zoo/index.js',import.meta.url).href)
+  const module:unknown=await import(new URL('../web/town/landmarks/zoo/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createZoo' in module)
   assert.ok(typeof module.createZoo==='function')
   const paint={labels:0,rectangles:0,paths:0,colors:0}

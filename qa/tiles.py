@@ -2,8 +2,8 @@
 from browser import ROOT, serve, sync_playwright
 
 CHECK = """async () => {
-  const {TileReader,file} = await import('/core/files.js')
-  const {hydrate} = await import('/core/spatial.js')
+  const {TileReader,file} = await import('/town/ground/files.js')
+  const {hydrate} = await import('/town/ground/spatial.js')
   const reader = new TileReader()
   const worker = reader.worker
   if (!worker) throw Error('module worker unavailable')
@@ -37,7 +37,7 @@ CHECK = """async () => {
 }"""
 
 FALLBACK = """async () => {
-  const {TileReader} = await import('/core/files.js')
+  const {TileReader} = await import('/town/ground/files.js')
   const reader = new TileReader()
   const tile = await reader.read('0_0')
   if (reader.worker || reader.jobs.size || tile.key !== '0_0' || !tile.edgePixels)

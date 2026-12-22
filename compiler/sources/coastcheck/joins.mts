@@ -54,8 +54,8 @@ async function moduleAt<T>(name:string, keys:readonly string[]):Promise<T>{
   if(keys.some(key=>typeof loaded[key]!=='function'))throw Error('Invalid module '+name)
   return loaded as T
 }
-const {Ground,hydrate,cellKey}=await moduleAt<Spatial>('core/spatial.js',['Ground','hydrate','cellKey'])
-const {fitBridges,section}=await moduleAt<BridgeAPI>('bridges/index.js',['fitBridges','section'])
+const {Ground,hydrate,cellKey}=await moduleAt<Spatial>('town/ground/spatial.js',['Ground','hydrate','cellKey'])
+const {fitBridges,section}=await moduleAt<BridgeAPI>('town/bridges/index.js',['fitBridges','section'])
 const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(resolve(web,'city',name+'.rc'))).toString('utf8'))
 const meta=record(JSON.parse(readFileSync(resolve(web,'city/city.json'),'utf8')),'city.json')
 const paths=record(read('paths'),'paths.rc')

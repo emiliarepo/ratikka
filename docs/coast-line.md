@@ -195,7 +195,7 @@ A track under a building, like the one through the station hall at Espoo, is an 
 
 The base bake turns every mapped open roof into a solid house. `canopies` turns every such roof over an added platform into a shelter with posts, no wider than the platform, and the client then leaves the house out. The real shapes and materials belong to step 6.
 
-The bake also has the houses over platform stairs as solid blocks. `stairwells` opens a mapped `building=transportation` when it stands on an added platform and holds stairs, or a footway in a tunnel, and the ground drops at least 2.5 m from one end to the other. Each island then lists its `wells`, and [`stairwell.ts`](../src/rata/stairwell.ts) draws the way down, the walls and the glass, and cuts the paving and the ground. There are three flights of stairs and a ramp, two ways down each at Koivukylä and Rekola, and a player can walk all of them to the street. The bottom of each is the bake's own ground, and the step counts are the mapped ones. No open photo shows the houses, so their glass, roof and height are estimates. The white tiles and the blue row follow photos of the stairs at Rekola.
+The bake also has the houses over platform stairs as solid blocks. `stairwells` opens a mapped `building=transportation` when it stands on an added platform and holds stairs, or a footway in a tunnel, and the ground drops at least 2.5 m from one end to the other. Each island then lists its `wells`, and [`stairwell.ts`](../src/stations/rail/stairwell.ts) draws the way down, the walls and the glass, and cuts the paving and the ground. There are three flights of stairs and a ramp, two ways down each at Koivukylä and Rekola, and a player can walk all of them to the street. The bottom of each is the bake's own ground, and the step counts are the mapped ones. No open photo shows the houses, so their glass, roof and height are estimates. The white tiles and the blue row follow photos of the stairs at Rekola.
 
 ### Trying the trains
 
@@ -246,7 +246,7 @@ Trains keep their distance in three ways:
 - `sharing.spans` lists where two lines run on the same rails, as for trams. The routes with a letter follow from the ones they come from.
 - `sharing.meets` lists where a way out of Helsinki touches a way in, and the same where A and E turn at Leppävaara and Kauklahti. A departing train waits until the arriving one is past, and makes up the time later. In the week from 14 December 2026, 62 of 6,649 runs wait, for 56 seconds at most. At most 37 trains are out at once.
 - A train that finds its track taken, for example by a player, stops with 4.8 m between the couplers: 80 m from middle to middle for two Sm5, and 111 m for two Sm7.
-- A late or early train, such as a player's, uses `sharing.meets` in live traffic too. `crossingDistance` in `src/core/separation.ts` lets the train go first that is in the switches or too close to stop, and the other one waits before them. A train also waits 60 m and that spacing before the point where its track joins another, because the two run less than a train's width apart for the last stretch.
+- A late or early train, such as a player's, uses `sharing.meets` in live traffic too. `crossingDistance` in `src/travel/separation.ts` lets the train go first that is in the switches or too close to stop, and the other one waits before them. A train also waits 60 m and that spacing before the point where its track joins another, because the two run less than a train's width apart for the last stretch.
 
 `node qa/trains.mjs CITY [DAY]` checks the whole week in 2-second steps, and fails if two trains ever touch. It finds none. Allow 10 to 20 seconds a day.
 
@@ -278,8 +278,8 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 
 ### Client
 
-- `src/rata/berths.ts` reads only I and P. It should take every route with `vehicle: 'sm5'` when the new stations get their boards.
-- `src/rata/index.ts` builds the station sites only when routes `I-0` and `P-0` exist.
+- `src/stations/rail/berths.ts` reads only I and P. It should take every route with `vehicle: 'sm5'` when the new stations get their boards.
+- `src/stations/rail/index.ts` builds the station sites only when routes `I-0` and `P-0` exist.
 - Trains need two or three coupled units.
 - Trains that only pass use the normal timetable with a [`passing` route](#trains-past-tikkurila).
 

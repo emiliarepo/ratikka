@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
-import {readMetro} from '../web/metro/data.js'
-import {metroService,flight,week} from '../web/metro/service.js'
+import {readMetro} from '../web/travel/metro/data.js'
+import {metroService,flight,week} from '../web/travel/metro/service.js'
 
 const path=process.env.METRO_FILE??'.local/metro/metro.rc'
 function source(){

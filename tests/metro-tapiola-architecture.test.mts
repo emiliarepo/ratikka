@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {galleryCells} from '../web/metro/tapiola/cells.js'
-import {tapiolaId,tapiolaPlan} from '../web/metro/tapiola/layout.js'
-import type {Point} from '../web/metro/stations/frame.js'
+import {galleryCells} from '../web/stations/metro/tapiola/cells.js'
+import {tapiolaId,tapiolaPlan} from '../web/stations/metro/tapiola/layout.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 const levels={platform:-30,hall:-23.2,westHalf:-15,terminal:4}
 const close=(a:number,b:number,msg='')=>assert.ok(Math.abs(a-b)<.02,msg+' '+a+' → '+b)

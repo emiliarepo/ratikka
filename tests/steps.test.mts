@@ -4,9 +4,9 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Raycaster,Vector3} from 'three'
 import {list,record} from '../web/core/rc.js'
-import {hydrate} from '../web/core/spatial.js'
-import {createSteps} from '../web/steps/index.js'
-import {readFlights,tread} from '../web/steps/surface.js'
+import {hydrate} from '../web/town/ground/spatial.js'
+import {createSteps} from '../web/town/streets/steps/index.js'
+import {readFlights,tread} from '../web/town/streets/steps/surface.js'
 
 const row={source:['s1','w2'],axis:[-12,-10,-12,-24,4,3,7.2,25],bed:[[1000,40]],landing:.6}
 const decode=(rows:unknown)=>readFlights(rows,new Int16Array(193**2),-1,-1)

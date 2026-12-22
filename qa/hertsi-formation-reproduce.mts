@@ -5,9 +5,9 @@ import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
-import {hydrate,type Building,type Tile} from '../web/core/spatial.js'
-import {cutStreetShell,subtractShellVolumes} from '../web/metro/access/shell-opening.js'
-import {hertsiFormationDraftContract,prepareHertsiFormationDraft} from '../web/metro/hertsi/formation-draft.js'
+import {hydrate,type Building,type Tile} from '../web/town/ground/spatial.js'
+import {cutStreetShell,subtractShellVolumes} from '../web/stations/parts/access/shell-opening.js'
+import {hertsiFormationDraftContract,prepareHertsiFormationDraft} from '../web/stations/metro/hertsi/formation-draft.js'
 
 type Prism=NonNullable<Parameters<typeof subtractShellVolumes>[4]>[number]
 type Lip=Prism&{owner:string;source:number;direction:string}

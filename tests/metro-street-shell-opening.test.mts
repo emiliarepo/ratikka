@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
-import {hydrate,type Building} from '../web/core/spatial.js'
-import {subtractShellVolumes} from '../web/metro/access/shell-opening.js'
-import {cutKaivotaloArcade} from '../web/metro/central/kaivotalo-opening.js'
+import {hydrate,type Building} from '../web/town/ground/spatial.js'
+import {subtractShellVolumes} from '../web/stations/parts/access/shell-opening.js'
+import {cutKaivotaloArcade} from '../web/stations/metro/central/kaivotalo-opening.js'
 
 test('local arcade opening preserves original face identity, existing repair fragments and the roof',()=>{
   const shell:Building={id:'shell',rings:[],tri:Int16Array.from([
@@ -68,7 +68,7 @@ test('polygonal cuts remove only the tilted portal prism, not the box around it'
 
 const sokosArchive=process.env.METRO_SOKOS_TILE
 test('exact Sokos façade clip preserves repaired high faces and all neighboring packed objects',{skip:!sokosArchive},async()=>{
-  const {createCentralStreetPortals}=await import('../web/metro/central/street-portals.js')
+  const {createCentralStreetPortals}=await import('../web/stations/metro/central/street-portals.js')
   const tile=hydrate(JSON.parse(gunzipSync(readFileSync(sokosArchive!)).toString()))
   const source=tile.buildings.find(b=>b.id==='b739911')!
   const portals=createCentralStreetPortals('light',true,true,true)
@@ -105,8 +105,8 @@ test('exact Sokos façade clip preserves repaired high faces and all neighboring
 })
 
 test('exact Lasipalatsi F box retains packed collision except for its signed supported apron',{skip:!sokosArchive},async()=>{
-  const {createCentralStreetPortals}=await import('../web/metro/central/street-portals.js')
-  const {lasipalatsiF,lasipalatsiFStreetApron,verifyLasipalatsiPavilion}=await import('../web/metro/central/lasipalatsi-access.js')
+  const {createCentralStreetPortals}=await import('../web/stations/metro/central/street-portals.js')
+  const {lasipalatsiF,lasipalatsiFStreetApron,verifyLasipalatsiPavilion}=await import('../web/stations/metro/central/lasipalatsi-access.js')
   const tile=hydrate(JSON.parse(gunzipSync(readFileSync(sokosArchive!)).toString()))
   const original=tile.buildings.find(b=>b.id==='b832738')!
   assert.ok(tile.walls?.some(([id])=>id===original.id))

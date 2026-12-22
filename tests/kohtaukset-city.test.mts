@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {openCity} from '../qa/landings.mjs'
-import {cellKey,contains} from '../web/core/spatial.js'
-import {fits} from '../web/kohtaukset/index.js'
-import {scenes} from '../web/kohtaukset/scenes.js'
+import {cellKey,contains} from '../web/town/ground/spatial.js'
+import {fits} from '../web/life/sketches/index.js'
+import {scenes} from '../web/life/sketches/scenes.js'
 
 // Another city folder can stand in for web/city, such as a pinned release.
 const folder=process.env.RATIKKA_CITY??'web/city'

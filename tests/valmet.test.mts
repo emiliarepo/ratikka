@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as T from 'three';
-import { createValmet, valmetSpec as spec, valmetSections, floorHeight } from '../web/valmet/index.js';
+import { createValmet, valmetSpec as spec, valmetSections, floorHeight } from '../web/vehicles/valmet/index.js';
 import { routesFrom, Route } from '../web/core/route.js';
 
 // Geometry and state checks need only a canvas drawing sink. Browser QA exercises the actual atlas.

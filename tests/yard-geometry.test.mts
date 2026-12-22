@@ -12,8 +12,8 @@ const fixture={
 const bytes=(array:ArrayBufferView)=>Buffer.from(array.buffer,array.byteOffset,array.byteLength)
 
 test('yard keeps rail, platform, sleeper and catenary geometry with original textures', async()=>{
-  const models:unknown=await import(new URL('../web/landmarks/yard/index.js',import.meta.url).href)
-  const wires:unknown=await import(new URL('../web/landmarks/yard/line.js',import.meta.url).href)
+  const models:unknown=await import(new URL('../web/town/landmarks/yard/index.js',import.meta.url).href)
+  const wires:unknown=await import(new URL('../web/town/landmarks/yard/line.js',import.meta.url).href)
   assert.ok(models && typeof models==='object' && 'createYard' in models && typeof models.createYard==='function')
   assert.ok(wires && typeof wires==='object' && 'traction' in wires && typeof wires.traction==='function')
   const yard:unknown=models.createYard(fixture)

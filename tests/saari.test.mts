@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,Group,Mesh,Vector3} from 'three'
 import {coplanar} from '../qa/coplanar.mjs'
-import {Ground} from '../web/core/spatial.js'
-import {createSouth} from '../web/landmarks/south.js'
-import {replacements} from '../web/landmarks/replacements.js'
+import {Ground} from '../web/town/ground/spatial.js'
+import {createSouth} from '../web/town/landmarks/south.js'
+import {replacements} from '../web/town/landmarks/replacements.js'
 
 test('Saari stays on the west wall below its low roof and preserves the municipal shell',()=>{
   assert.equal(replacements.has('b794489'),false)

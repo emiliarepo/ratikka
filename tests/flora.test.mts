@@ -4,8 +4,8 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,InstancedMesh,MeshDepthMaterial,MeshLambertMaterial} from 'three'
-import {distant,geometry,model} from '../web/flora/trees.js'
-import {createFlora,type Plant} from '../web/flora/index.js'
+import {distant,geometry,model} from '../web/town/flora/trees.js'
+import {createFlora,type Plant} from '../web/town/flora/index.js'
 
 async function snapshot(plants:readonly Plant[]){
   const sha=createHash('sha256')

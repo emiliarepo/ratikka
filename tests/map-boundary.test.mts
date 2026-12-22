@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {coverage} from '../web/kartta/atlas.js'
-import {SIZE} from '../web/core/spatial.js'
+import {coverage} from '../web/ui/map/atlas.js'
+import {SIZE} from '../web/town/ground/spatial.js'
 
 test('coverage builds closed outer and inner hole rings matching compiled playable cells', () => {
   // 3x3 ring of cells with a missing centre hole (1_1)

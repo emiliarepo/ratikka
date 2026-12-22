@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {genericParts,replacementGroups,replacements} from '../web/landmarks/replacements.js'
-import {createSkyline} from '../web/landmarks/skyline/index.js'
+import {genericParts,replacementGroups,replacements} from '../web/town/landmarks/replacements.js'
+import {createSkyline} from '../web/town/landmarks/skyline/index.js'
 
 test('each generic building replacement has one rendering owner',()=>{
   const owners=new Map<string,string>()

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cloudTravel} from '../web/view/weather.js'
+import {cloudTravel} from '../web/render/weather.js'
 
 test('gusts change cloud speed without reversing drift',()=>{
   const ends=[]

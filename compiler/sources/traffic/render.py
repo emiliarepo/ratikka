@@ -17,7 +17,7 @@ def serve(route):
     name = urlparse(route.request.url).path[1:]
     if not name:
         return route.fulfill(body=HTML, content_type='text/html')
-    path = {'render.mjs': HERE/'render.mjs', 'traffic.js':Path('web/traffic/index.js'),
+    path = {'render.mjs': HERE/'render.mjs', 'traffic.js':Path('web/life/traffic/index.js'),
             'traffic.rc':OUT/'traffic.rc'}.get(name, WEB/name)
     if not path.is_file():
         return route.abort()

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DutyTable,dutyRoutes} from '../web/core/duties.js'
-import {createSharing} from '../web/sharing/index.js'
+import {DutyTable,dutyRoutes} from '../web/travel/duties.js'
+import {createSharing} from '../web/travel/sharing/index.js'
 
 test('validate turn targets, flags and every XYZ sample before building berths',()=>{
   const valid={to:'b',reverse:true}

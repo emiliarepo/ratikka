@@ -1,7 +1,7 @@
-import type {DutyTable, DutyRun, dutyRoutes} from '../../src/core/duties.js'
-import type {Separation, TrafficTable, Car, drive} from '../../src/core/separation.js'
-import type {Timetable} from '../../src/core/service.js'
-import type {RailSharing} from '../../src/sharing/index.js'
+import type {DutyTable, DutyRun, dutyRoutes} from '../../src/travel/duties.js'
+import type {Separation, TrafficTable, Car, drive} from '../../src/travel/separation.js'
+import type {Timetable} from '../../src/travel/service.js'
+import type {RailSharing} from '../../src/travel/sharing/index.js'
 
 type Check<T extends true> = T
 type Typed<T> = 0 extends (1 & T) ? false : true

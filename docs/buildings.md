@@ -6,7 +6,7 @@ Read this before changing building shells, walls, windows, doors, roofs or colli
 
 - **Surveyed shell.** Helsinki has municipal LoD2 meshes. The compiler packs them in centimetres and never moves a measured wall, floor or roof to hide a defect.
 - **Plain extrusion.** Elsewhere the city holds a footprint and a height. In the regional city that is 161,035 of 174,833 buildings.
-- **Landmark.** A hand-built model replaces the shell. [`src/landmarks/replacements.ts`](../src/landmarks/replacements.ts) and the compiler's exclusions must list the same IDs.
+- **Landmark.** A hand-built model replaces the shell. [`src/town/landmarks/replacements.ts`](../src/town/landmarks/replacements.ts) and the compiler's exclusions must list the same IDs.
 
 An extrusion without a height takes the median of nearby peers with a measured shell, the same use and the same storey count, within 1,536 m ([`building_heights.py`](../compiler/building_heights.py)). It is an estimate, not the true height.
 
@@ -39,7 +39,7 @@ These gates are deliberate. A large opening can be a passage, a garage or a yard
 
 ## Windows and doors
 
-The client plans openings from the visible wall triangles in `src/view/` and stores four bytes per bay: half width, sill, head and sash pattern. Zero width leaves masonry.
+The client plans openings from the visible wall triangles in `src/town/buildings/` and stores four bytes per bay: half width, sill, head and sash pattern. Zero width leaves masonry.
 
 - A window needs the whole opening, with its trim, inside one connected part of the wall. A rejected bay keeps its place in the count, so nothing shifts beside a hole.
 - An upper bay that fails gets one narrower sash if that fits. A balcony recess can fail on its own and leave the glass.
@@ -53,9 +53,9 @@ Packed heights cannot reveal a buried garage, a planted roof or an outside stair
 
 ## Types for plain buildings
 
-[`dress`](../src/residential/dress.ts) gives each plain extrusion a type, colours and a roof. The near tiles and the skyline call the same function on [the same simplified outline](../src/solid/outline.ts), so a building keeps its shape as it changes detail. Surveyed shells, landmarks, mapped shopfronts and buildings with their own finish are left alone, as are the [shells beside station entrances](../src/residential/stations.ts). Add a building there when a new entrance uses it.
+[`dress`](../src/town/buildings/residential/dress.ts) gives each plain extrusion a type, colours and a roof. The near tiles and the skyline call the same function on [the same simplified outline](../src/town/buildings/solid/outline.ts), so a building keeps its shape as it changes detail. Surveyed shells, landmarks, mapped shopfronts and buildings with their own finish are left alone, as are the [shells beside station entrances](../src/town/buildings/residential/stations.ts). Add a building there when a new entrance uses it.
 
-[`classify`](../src/residential/typology.ts) reads the packed use, storeys and footprint.
+[`classify`](../src/town/buildings/residential/typology.ts) reads the packed use, storeys and footprint.
 
 | Type | Rule | Result |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ Larger `apartment` buildings without a mapped use are mostly retail, public and 
 .venv/bin/python compiler/sources/buildings/priors.py
 ```
 
-The first command downloads about 180 MB. The second rewrites `src/residential/priors.ts`.
+The first command downloads about 180 MB. The second rewrites `src/town/buildings/residential/priors.ts`.
 
 ### Roofs
 
@@ -94,11 +94,11 @@ The figures are the share of buildings with most of the roof pitched at 6° or s
 
 Near walls store the ground height at four points per bay. The shader draws a plinth from the soil to the floor. A ground-floor window starts at least 45 cm above the soil and disappears when less than 60 cm of glass would remain. Doors go where the floor meets the ground, within 60 cm.
 
-Within 175 m, or 225 m on High, [`decorateBlock`](../src/residential/block.ts) adds balconies, glazed stairs, parapets and some shopfronts. Their orientation, spacing and share are judgements from photos. Light and phones only get the blank gables.
+Within 175 m, or 225 m on High, [`decorateBlock`](../src/town/buildings/residential/block.ts) adds balconies, glazed stairs, parapets and some shopfronts. Their orientation, spacing and share are judgements from photos. Light and phones only get the blank gables.
 
 ## Fitted street fronts
 
-`src/kivitalo/` dresses selected stone buildings on the central street and `src/streetfront/` places mapped shops on real walls. The list uses register IDs, year, façade class and bearing. No street photography was used, so ornament, tenants and displays are interpretations. Recheck the OSM node, wall and width together when a source changes.
+`src/town/buildings/stone/` dresses selected stone buildings on the central street and `src/town/buildings/shopfronts/` places mapped shops on real walls. The list uses register IDs, year, façade class and bearing. No street photography was used, so ornament, tenants and displays are interpretations. Recheck the OSM node, wall and width together when a source changes.
 
 ## Collision
 

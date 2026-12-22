@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Ground,hydrate,localSurface} from '../web/core/spatial.js'
+import {Ground,hydrate,localSurface} from '../web/town/ground/spatial.js'
 import {stepWalker} from '../web/core/stride.js'
-import {radius,type Polygon} from '../web/core/walls.js'
+import {radius,type Polygon} from '../web/town/buildings/walls.js'
 
 const box=(x:number,z:number,u:number,v:number):Polygon[number]=>[[x,z],[u,z],[u,v],[x,v]]
 function street(...polys:Polygon[]){

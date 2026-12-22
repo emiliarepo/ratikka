@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createSharing} from '../web/sharing/index.js'
+import {createSharing} from '../web/travel/sharing/index.js'
 
 const data = {version: 1, spans: [
   {owner:'12-0', other:'13-0', knots:[[2414.4493,0],[2490.25,75.8007]]},

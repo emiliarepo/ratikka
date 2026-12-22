@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { createCrowd, type CrowdFrame } from '../web/metro/crowd/index.js';
-import { cast, pose } from '../web/metro/crowd/cast.js';
-import type { Station } from '../web/metro/stations/index.js';
+import { createCrowd, type CrowdFrame } from '../web/life/metro-crowd/index.js';
+import { cast, pose } from '../web/life/metro-crowd/cast.js';
+import type { Station } from '../web/stations/parts/platforms/index.js';
 
 const station: Station = {
   id: '1000104',

@@ -1,5 +1,5 @@
 import {Group} from 'three'
-import type {createBores} from '../../web/metro/bore/index.js'
+import type {createBores} from '../../web/stations/tunnel/index.js'
 
 /** A copy of the complete tunnels. The game only keeps the sections near the camera. */
 export function wholeBore(bore:ReturnType<typeof createBores>){

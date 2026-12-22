@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {Batch as Room} from '../web/metro/stations/frame.js'
-import {Batch,paint} from '../web/view/mesh.js'
-import {batch} from '../web/tram/geometry.js'
-import {createValmet} from '../web/valmet/index.js'
-import {createKallio} from '../web/landmarks/kallio/index.js'
+import {Batch as Room} from '../web/stations/parts/platforms/frame.js'
+import {Batch,paint} from '../web/render/mesh.js'
+import {batch} from '../web/vehicles/artic/geometry.js'
+import {createValmet} from '../web/vehicles/valmet/index.js'
+import {createKallio} from '../web/town/landmarks/kallio/index.js'
 
 function geometry(o:T.Object3D|undefined):T.BufferGeometry{
   assert.ok(o instanceof T.Mesh && o.geometry instanceof T.BufferGeometry && o.geometry.index)
@@ -230,7 +230,7 @@ test('planes through the same origin keep distinct inclinations',()=>{
 })
 
 test('station collision defers vertex reads but keeps the original static room',async()=>{
-  const {eastMeshProbe}=await import('../web/metro/east-access/mesh-probe.js')
+  const {eastMeshProbe}=await import('../web/stations/metro/admission/mesh-probe.js')
   const root=new T.Group(),floor=new T.Mesh(new T.BoxGeometry(4,1,4))
   root.add(floor)
   floor.position.y=-.5

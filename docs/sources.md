@@ -33,7 +33,7 @@ The standard build reads these files under `.local/sources/hri/` when available.
 | `dem_1m.tif` | Fine terrain detail | [Helsinki 2021 LiDAR](../compiler/sources/hri/dem.py), EPSG:3879 and N2000, CC BY 4.0. The [terrain compiler](../compiler/terrain.py) checks the SHA-256 if the sidecar provides one. |
 | `landcover/` | Ground cover and atlas greenery | [HSY 2024 land cover](../compiler/sources/hri/fetch.py), CC BY 4.0. The [importer](../compiler/landcover.py) looks under the active survey directory first. The regional bake needs whole layers. The service cuts long answers without an error, so fetch in squares with `--squares 8000 --max-features 60000 --bbox 25477800 6668200 25509672 6692008`. The four tree layers cover the inner city: `--squares 6000 --bbox 25492392 6670504 25504104 6678568`. The fetch compares each layer with the server's own count and fails on a difference. |
 | `volumes/` | Relative traffic demand on OSM roads and cycleways | [Helsinki road and cyclist counts](../compiler/sources/hri/volumes.py), CC BY 4.0. The [traffic compiler](../compiler/sources/traffic/extract.py) uses road classes where counts are unavailable. |
-| none | Daily volumes and speeds of the named main roads in [region traffic](region-traffic.md) | Medians of the [Digiroad](https://vayla.fi/en/transport-network/data/digiroad) traffic volume layer, Finnish Transport Infrastructure Agency, CC BY 4.0, entered in [map.ts](../src/traffic/flow/map.ts). Itäväylä uses an estimate. |
+| none | Daily volumes and speeds of the named main roads in [region traffic](region-traffic.md) | Medians of the [Digiroad](https://vayla.fi/en/transport-network/data/digiroad) traffic volume layer, Finnish Transport Infrastructure Agency, CC BY 4.0, entered in [map.ts](../src/life/traffic/flow/map.ts). Itäväylä uses an estimate. |
 | `maritime/` | Buoys, beacons and lights in local waters | [Väylävirasto and Fintraffic](../compiler/sources/hri/maritime.py), CC BY 4.0. The [marine compiler](../compiler/marine.py) selects marks within the water geometry. |
 
 ## December street survey
@@ -130,7 +130,7 @@ The [HSL station map of 11 August 2025](https://staticfiles.hsl.fi/globalassets/
 [The reverse view](https://sarcsigge.fi/wp-content/uploads/2024/02/2400px_010_AINOA_Espoo_2025_photo_SarcSigge_Vesa_Loikas-300x300.jpg) shows the light apartment end walls.
 The [architects’ gallery](https://sarcsigge.fi/projects/ainoa-shopping-center/) also shows glazed balconies facing the square. The game approximates these with existing window bays and pale swatches. No photographs are packaged.
 
-The [client](../src/view/buildings.ts) matches the 25 misclassified Geometry 20 shells by OSM way or relation ID. The [extent importer](../compiler/sources/extent/build.py) retains historic, heritage and start date tags for future builds. Refresh the normalized extent from the pinned PBF to include those tags.
+The [client](../src/town/buildings/index.ts) matches the 25 misclassified Geometry 20 shells by OSM way or relation ID. The [extent importer](../compiler/sources/extent/build.py) retains historic, heritage and start date tags for future builds. Refresh the normalized extent from the pinned PBF to include those tags.
 
 ## Kivenlahti rail levels
 

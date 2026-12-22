@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ShaderLib,type WebGLProgramParametersWithUniforms,type WebGLRenderer} from 'three'
-import {buildingKit} from '../web/view/buildings.js'
-import {closedShops} from '../web/view/weather.js'
+import {buildingKit} from '../web/town/buildings/index.js'
+import {closedShops} from '../web/render/weather.js'
 
 // The lines that dress and light a window are plain scalar GLSL. Take them
 // from the finished shader and run them, so the test follows the real code.

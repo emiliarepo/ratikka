@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {load} from '../qa/flow_sweep.mjs'
-import {Session} from '../web/core/session.js'
+import {Session} from '../web/travel/session.js'
 
 const city=process.env.RATIKKA_TRAFFIC_CITY??'web/city'
 const packed=process.env.RATIKKA_RUN_PACKED_JAMS==='1'&&

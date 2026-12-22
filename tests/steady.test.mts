@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createSteady,cuts,settled,type Cut,type Cuts,type Settled} from '../web/core/steady.js'
-import {createCadence} from '../web/view/cadence.js'
+import {createCadence} from '../web/render/cadence.js'
 
 type Frame=readonly [gap:number,page:number]
 const balanced:readonly Cut[]=['reflections','pixels','shadows']

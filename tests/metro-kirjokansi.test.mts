@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Group,Mesh,Vector3} from 'three'
-import type {Tile} from '../web/core/spatial.js'
-import {ainoaGarden} from '../web/metro/tapiola/kirjokansi.js'
+import type {Tile} from '../web/town/ground/spatial.js'
+import {ainoaGarden} from '../web/stations/metro/tapiola/kirjokansi.js'
 
 // Packed roof of bw542372266, excluding walls and street-level cuts.
 function retailTile():Tile{

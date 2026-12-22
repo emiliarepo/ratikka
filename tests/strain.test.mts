@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createFrameGuard,createStrain,relievable} from '../web/core/strain.js'
-import {createCadence} from '../web/view/cadence.js'
+import {createCadence} from '../web/render/cadence.js'
 
 function memory(){
   const values=new Map<string,string>()

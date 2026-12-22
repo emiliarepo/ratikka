@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {centralPavementStep,crossedCentralStreet,streetThresholdSupport} from '../web/metro/central/street-runtime.js'
+import {centralPavementStep,crossedCentralStreet,streetThresholdSupport} from '../web/stations/metro/central/street-runtime.js'
 
 const portal={point:[-317,4.14,-93] as [number,number,number],outward:-.064,halfWidth:1}
 type Point=[number,number,number]
@@ -46,7 +46,7 @@ test('street contact owns only the measured overlap, not the pavement or adjacen
 })
 
 test('the surface walk keeps its actual actor and separation objects while following the station clock',async()=>{
-  const {Session}=await import('../web/core/session.js')
+  const {Session}=await import('../web/travel/session.js')
   type Table=ConstructorParameters<typeof Session>[1]
   type Routes=ConstructorParameters<typeof Session>[0]
   const g=new Session({} as Routes,{} as Table)
@@ -79,7 +79,7 @@ test('the surface walk keeps its actual actor and separation objects while follo
 })
 
 test('registered public doors augment the historical map without confusing same-letter entrances',async()=>{
-  const {StreetPortals}=await import('../web/metro/access/street-portal.js')
+  const {StreetPortals}=await import('../web/stations/parts/access/street-portal.js')
   const {Group}=await import('three')
   const factory=(station:string,entrance:string,x:number,supersedes?:string[])=>({
     station,entrance,label:'A',surfaceKey:'12-0',supersedes,
@@ -106,12 +106,12 @@ test('registered public doors augment the historical map without confusing same-
 })
 
 test('two actual public doors may share one station component and fit a tile only once',async()=>{
-  const {StreetPortals}=await import('../web/metro/access/street-portal.js')
+  const {StreetPortals}=await import('../web/stations/parts/access/street-portal.js')
   const {Group}=await import('three')
   const group=new Group(),contact={floor:()=>6,obstructed:()=>false}
   let fits=0
   const common={group,contact,station:'1000103',surfaceKey:'12-0',contains:()=>true,
-    update(){},dispose(){},terrainCut:()=>'',fitTile:async(tile:import('../web/core/spatial.js').Tile)=>{fits++;return tile}}
+    update(){},dispose(){},terrainCut:()=>'',fitTile:async(tile:import('../web/town/ground/spatial.js').Tile)=>{fits++;return tile}}
   const door=(label:string,x:number)=>({...common,entrance:label.toLowerCase(),label,
     threshold:{point:[x,6,-29] as Point,outward:0,halfWidth:1}})
   const e=door('E',-407),s=door('S',-400)

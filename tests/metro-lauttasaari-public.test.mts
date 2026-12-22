@@ -1,15 +1,15 @@
 import {InstancedMesh,Matrix4,Raycaster,Vector3} from 'three'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {stationFrame} from '../web/metro/stations/frame.js'
+import {stationFrame} from '../web/stations/parts/platforms/frame.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {geometry,geometryDir,walkingRoom,approach,platformModels,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
-import {lauttasaariStreetFactory} from '../web/metro/access/native-lauttasaari.js'
-import {gyldenUpper as U,gyldenLower as L,otavantieHallBank as B,lauttisLink as M} from '../web/metro/west/lauttasaari-street.js'
-import {gyldenAxes,gyldenGround,gyldenInclines,gyldenVertical} from '../web/metro/west/lauttasaari-lifts.js'
-import {otavantieFirst} from '../web/metro/west/lauttasaari-incline-b.js'
-import {add,normal,point,unit,type Plan} from '../web/metro/access/passage.js'
+import {bindNativeStreetDoors} from '../web/stations/metro/admission/native-activation.js'
+import {lauttasaariStreetFactory} from '../web/stations/metro/admission/native-lauttasaari.js'
+import {gyldenUpper as U,gyldenLower as L,otavantieHallBank as B,lauttisLink as M} from '../web/stations/metro/lauttasaari/street.js'
+import {gyldenAxes,gyldenGround,gyldenInclines,gyldenVertical} from '../web/stations/metro/lauttasaari/lifts.js'
+import {otavantieFirst} from '../web/stations/metro/lauttasaari/incline-b.js'
+import {add,normal,point,unit,type Plan} from '../web/stations/parts/access/passage.js'
 
 const flat=(f:typeof L,s:number,d=0):Plan=>{
   const [x,,z]=f.xyz(s,d)

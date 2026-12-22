@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {sourceSornainenADoor} from '../web/metro/access/source-sorn-a.js'
-import {canonicalSornainenSill} from '../web/metro/sornainen/a-bank.js'
-import type {Point} from '../web/metro/stations/frame.js'
+import {sourceSornainenADoor} from '../web/stations/metro/admission/source-sorn-a.js'
+import {canonicalSornainenSill} from '../web/stations/metro/sornainen/a-bank.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 test('Sörnäinen canonical real sill allows one cross-engine ulp but rejects physical drift, width changes and NaN',()=>{
   const pin=sourceSornainenADoor.threshold

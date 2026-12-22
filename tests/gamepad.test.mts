@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Controller,padButton,stick,trigger,type PadMode,type Pad} from '../web/gamepad/input.js'
-import {Cab,FixedClock} from '../web/core/drive.js'
+import {Controller,padButton,stick,trigger,type PadMode,type Pad} from '../web/ui/gamepad/input.js'
+import {Cab,FixedClock} from '../web/travel/drive.js'
 import {Route,type Point} from '../web/core/route.js'
 import {stepWalker,type Walker} from '../web/core/stride.js'
 

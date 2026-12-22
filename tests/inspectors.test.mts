@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
-import {Patrol,type Aboard,type Cabin,type Notice} from '../web/tarkastus/patrol.js'
-import {emptyWallet,holdsTicket,inspectorsBoard,readWallet,VALID} from '../web/tarkastus/ticket.js'
-import {flight,slide} from '../web/tarkastus/landing.js'
-import {escort,platformSlide,type Vehicle} from '../web/tarkastus/vehicle.js'
+import {Patrol,type Aboard,type Cabin,type Notice} from '../web/scene/inspectors/patrol.js'
+import {emptyWallet,holdsTicket,inspectorsBoard,readWallet,VALID} from '../web/scene/inspectors/ticket.js'
+import {flight,slide} from '../web/scene/inspectors/landing.js'
+import {escort,platformSlide,type Vehicle} from '../web/scene/inspectors/vehicle.js'
 import {audit,seeded} from '../qa/landings.mjs'
 
 const cabin:Cabin={

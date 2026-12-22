@@ -1,12 +1,12 @@
 // Both vehicle factories and the lazy fleet loader must expose the same live controls and cameras.
 import type { Camera, CanvasTexture } from 'three';
 import type { Route } from '../../src/core/route.js';
-import type { Session, SessionSave, Train } from '../../src/core/session.js';
-import { createTram, type Service, type Vehicle, type VehicleState } from '../../src/tram/index.js';
-import { createValmet } from '../../src/valmet/index.js';
-import { finishes } from '../../src/tram/finishes.js';
-import { fleetFor, finishesByFleet } from '../../src/tram/livery.js';
-import { cameraInCar, loadValmet, makeCar } from '../../src/view/fleet.js';
+import type { Session, SessionSave, Train } from '../../src/travel/session.js';
+import { createTram, type Service, type Vehicle, type VehicleState } from '../../src/vehicles/artic/index.js';
+import { createValmet } from '../../src/vehicles/valmet/index.js';
+import { finishes } from '../../src/vehicles/artic/finishes.js';
+import { fleetFor, finishesByFleet } from '../../src/vehicles/artic/livery.js';
+import { cameraInCar, loadValmet, makeCar } from '../../src/scene/fleet.js';
 
 export function checkTram(detail: Service['detail']) {
   const palette = finishesByFleet[fleetFor('15')];

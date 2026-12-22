@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {PassageWalk} from './fixtures/passage-walk.mjs'
-import {H_DECK_START,H_POINT,H_PLATFORM_LANDING,tapiolaHRoute,tapiolaH} from '../web/metro/tapiola/h-route.js'
-import {makeHelmaSurface} from '../web/metro/tapiola/helma-surface.js'
-import {hFaces} from '../web/metro/tapiola/h-deck-faces.js'
-import type {Station} from '../web/metro/stations/frame.js'
+import {H_DECK_START,H_POINT,H_PLATFORM_LANDING,tapiolaHRoute,tapiolaH} from '../web/stations/metro/tapiola/h-route.js'
+import {makeHelmaSurface} from '../web/stations/metro/tapiola/helma-surface.js'
+import {hFaces} from '../web/stations/metro/tapiola/h-deck-faces.js'
+import type {Station} from '../web/stations/parts/platforms/frame.js'
 
 const fixture:Station={id:'2000103',fi:'Tapiola',sv:'Hagalund',platform:[
   [-7929.106,-24,-565.858],[-7842.311,-24,-589.660],[-7846.701,-24,-605.606],[-7933.408,-24,-581.489]],

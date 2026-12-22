@@ -1,15 +1,15 @@
 import {approach,geometry,geometryDir,platformModels,rideLift,walkingRoom} from './fixtures/metro-geometry.mjs'
-import {centralBankContains,centralBankCuts,centralLiftCuts,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
-import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
-import type {Plan} from '../web/metro/access/passage.js'
+import {centralBankContains,centralBankCuts,centralLiftCuts,createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js'
+import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
+import type {Plan} from '../web/stations/parts/access/passage.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type StationContact,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {createSokosWestAccess,sokosContains,sokosEntrances,sokosWestSpine,sokosForumSeam} from '../web/metro/central/sokos-access.js'
-import {createLasipalatsiFAccess,lasipalatsiF,lasipalatsiFContains,lasipalatsiFSpine,lasipalatsiFTerrainCut} from '../web/metro/central/lasipalatsi-access.js'
-import {createCentralTramIslandAccess} from '../web/metro/central/tram-island-access.js'
-import type {Point} from '../web/metro/stations/frame.js'
+import {createSokosWestAccess,sokosContains,sokosEntrances,sokosWestSpine,sokosForumSeam} from '../web/stations/metro/central/sokos-access.js'
+import {createLasipalatsiFAccess,lasipalatsiF,lasipalatsiFContains,lasipalatsiFSpine,lasipalatsiFTerrainCut} from '../web/stations/metro/central/lasipalatsi-access.js'
+import {createCentralTramIslandAccess} from '../web/stations/metro/central/tram-island-access.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 const {E,S}=sokosEntrances
 const {point:F,outward}=lasipalatsiF,lasipalatsiFApron:Point=[F[0]+outward[0]*.86,F[1],F[2]+outward[1]*.86]

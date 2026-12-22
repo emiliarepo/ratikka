@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial} from 'three'
 
 test('the Uspenski skyline model keeps its original masonry and night windows', async () => {
-  const module: unknown = await import(new URL('../web/landmarks/skyline/index.js',import.meta.url).href)
+  const module: unknown = await import(new URL('../web/town/landmarks/skyline/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createSkyline' in module)
   assert.deepEqual('replacedIds' in module && module.replacedIds,['b743682'])
   assert.ok(typeof module.createSkyline==='function')

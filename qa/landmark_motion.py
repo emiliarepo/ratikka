@@ -43,8 +43,8 @@ SETUP = """async ([name, view]) => {
   window.car = null
   if (name.startsWith('valmet')) {
     scene = new T.Scene()
-    const {cameraInCar} = await import('./view/fleet.js')
-    const car = window.car = (await import('./valmet/index.js')).createValmet()
+    const {cameraInCar} = await import('./scene/fleet.js')
+    const car = window.car = (await import('./vehicles/valmet/index.js')).createValmet()
     scene.add(car.group, new T.HemisphereLight(0xffffff,0xdddddd,2.4))
     car.group.updateMatrixWorld(true)
     eye.fov = view ? view[2] : 66

@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {branchClearance} from '../web/metro/mellunmaki/clearance.js'
-import type {MetroDirection} from '../web/metro/data.js'
-import type {Tile} from '../web/core/spatial.js'
+import {branchClearance} from '../web/stations/metro/mellunmaki/clearance.js'
+import type {MetroDirection} from '../web/travel/metro/data.js'
+import type {Tile} from '../web/town/ground/spatial.js'
 
 test('train clearance cuts a shell on the rails and leaves one that stands on the street above',async()=>{
   const line={id:0,points:[[0,10,30,50],[100,110,30,50]],stops:[],

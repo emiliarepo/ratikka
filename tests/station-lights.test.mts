@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {StationBatch,glowing} from '../web/rata/station-batch.js'
+import {StationBatch,glowing} from '../web/stations/rail/station-batch.js'
 
 test('a glowing tube lights the floor and stays out of the painted mesh',()=>{
   const station=new StationBatch()

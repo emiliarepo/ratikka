@@ -1,12 +1,12 @@
 import test from 'node:test'
 import {Raycaster,Vector3} from 'three'
 import assert from 'node:assert/strict'
-import {keilaniemiDoors,keilaniemiGroup} from '../web/metro/access/native-keilaniemi.js'
-import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
-import {keilaEnd} from '../web/metro/keilaniemi/native.js'
-import {radians,slide} from '../web/metro/keilaniemi/geometry.js'
+import {keilaniemiDoors,keilaniemiGroup} from '../web/stations/metro/admission/native-keilaniemi.js'
+import {bindNativeStreetDoors} from '../web/stations/metro/admission/native-activation.js'
+import {keilaEnd} from '../web/stations/metro/keilaniemi/native.js'
+import {radians,slide} from '../web/stations/metro/keilaniemi/geometry.js'
 import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import type {Plan} from '../web/metro/access/passage.js'
+import type {Plan} from '../web/stations/parts/access/passage.js'
 
 const tiles=['-34_-3','-34_-4']
 test('Keilaniemi A/B/F/G share two halls with physical lift and stair routes to the island',{skip:!geometryDir},async()=>{

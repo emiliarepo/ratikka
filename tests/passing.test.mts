@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Route,type Point,type RouteData} from '../web/core/route.js'
-import {Timetable} from '../web/core/service.js'
+import {Timetable} from '../web/travel/service.js'
 
 const points=Array.from({length:201},(_,i):Point=>[i*20,0,0])
 const line=(stops:RouteData['stops'],passing=true)=>new Route('K',{length:4000,first:stops[0].s,last:stops[stops.length-1].s,

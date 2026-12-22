@@ -78,7 +78,7 @@ Both cars approached the rails before either secured room to leave.
 Car 12001048 advanced from (−98.7, −2544.6) while 12000893 waited
 at the crossing. Once the rail holds cleared, each driver's
 planned path still met the other car's padded body before the 16 m exit.
-The [controller](../src/traffic/index.ts) set both movement limits to zero
+The [controller](../src/life/traffic/index.ts) set both movement limits to zero
 in `request`, before arbitration. Neither driver qualified for
 `breakExitCycles`, which can release a courtesy hold only with clear
 space beyond the exit. Check the approach before both cars reach their
@@ -145,7 +145,7 @@ passed again, including H0664 to 2-1, H0824 to 7-0 and H0665 to 7-1.
 point for 9-1 and face the pole beside the railing. It reads “9 Ilmala”
 at both rates. The departing tram goes to Länsisatama. The packed
 platform takes its track from the empty extension of 9-0 at 9,890.352 m.
-[Stop furniture](../src/view/track.ts) takes the destination from that
+[Stop furniture](../src/town/track/index.ts) takes the destination from that
 track. Check the opposite terminal too. The H0238 shelter lists 9
 with other services under Länsisatama even though 9 leaves for Ilmala.
 Keep the directory labels separate from these static signs.

@@ -6,7 +6,7 @@
 import {readFileSync} from 'node:fs'
 import {loadavg} from 'node:os'
 import {Worker} from 'node:worker_threads'
-import {drive,type Cars,type Links} from '../web/traffic/flow/kernel.js'
+import {drive,type Cars,type Links} from '../web/life/traffic/flow/kernel.js'
 
 type Numbers=Int32Array<ArrayBuffer>|Float32Array<ArrayBuffer>|Float64Array<ArrayBuffer>
 type Field=readonly [keyof Cars|keyof Links,Int32ArrayConstructor|Float32ArrayConstructor|Float64ArrayConstructor,'car'|'link'|'sample']
@@ -89,7 +89,7 @@ for(const n of [1000,5000,20000]){
   }
   // The page posts the state and receives it back. Only that time is its own.
   const code=`import {parentPort} from 'node:worker_threads'
-    import {drive} from ${JSON.stringify(new URL('../web/traffic/flow/kernel.js',import.meta.url).href)}
+    import {drive} from ${JSON.stringify(new URL('../web/life/traffic/flow/kernel.js',import.meta.url).href)}
     parentPort.on('message',({cars,links,n})=>{drive(cars,links,n,.1);parentPort.postMessage({cars,links,n})})`
   const worker=new Worker(new URL('data:text/javascript,'+encodeURIComponent(code)))
   const own:number[]=[],round:number[]=[]

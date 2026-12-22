@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { createValmet } from '../web/valmet/index.js';
-import type { CabSound } from '../web/valmet/cab.js';
-import { createDesk, type DeskCommand, type DeskSurfaceStage } from '../web/desk/index.js';
+import { createValmet } from '../web/vehicles/valmet/index.js';
+import type { CabSound } from '../web/vehicles/valmet/cab.js';
+import { createDesk, type DeskCommand, type DeskSurfaceStage } from '../web/vehicles/desk/index.js';
 
 const noop = () => {};
 const ink = new Map<string,unknown>();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {floorGuide,guideBend,guideRibs} from '../web/metro/stations/floor-guide.js'
-import type {Point} from '../web/metro/stations/frame.js'
+import {floorGuide,guideBend,guideRibs} from '../web/stations/parts/platforms/floor-guide.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 type Face=[Point,Point,Point,Point]
 function draw(path:Point[],...args:[Parameters<typeof floorGuide>[2],number?]){

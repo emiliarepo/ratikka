@@ -1,11 +1,11 @@
-import {isTapiolaH,tapiolaH} from '../../web/metro/tapiola/h-route.js'
+import {isTapiolaH,tapiolaH} from '../../web/stations/metro/tapiola/h-route.js'
 import {runSpeed,walkSpeed,type WalkInput} from '../../web/core/stride.js'
 import {clamp} from '../../web/core/route.js'
 import {KompassWalk,kompassDoors,kompassStation} from './kompass-walk.mjs'
-import type {MetroWalker} from '../../web/metro/journey.js'
-import {harbourMouth} from '../../web/metro/west/junction.js'
-import type {TicketHall} from '../../web/metro/passage/hall.js'
-import type {PassageLayout as Layout} from '../../web/metro/passage/layout.js'
+import type {MetroWalker} from '../../web/travel/metro/journey.js'
+import {harbourMouth} from '../../web/stations/metro/ruoholahti/junction.js'
+import type {TicketHall} from '../../web/stations/parts/passage/hall.js'
+import type {PassageLayout as Layout} from '../../web/stations/parts/passage/layout.js'
 
 export type {Layout}
 const pointPosition=({x,y,z}:{x:number;y:number;z:number})=>({x,y,z})

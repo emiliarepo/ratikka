@@ -1,18 +1,18 @@
 import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {harbourLiftCentre,harbourLiftDoors,harbourLiftFlare} from '../web/metro/west/ruoholahti-lifts.js'
-import {boreDrawPlan} from '../web/metro/bore/index.js'
-import {ruoholahtiWestPublic} from '../web/metro/access/native-ruoholahti-area.js'
+import {harbourLiftCentre,harbourLiftDoors,harbourLiftFlare} from '../web/stations/metro/ruoholahti/lifts.js'
+import {boreDrawPlan} from '../web/stations/tunnel/index.js'
+import {ruoholahtiWestPublic} from '../web/stations/metro/admission/native-ruoholahti-area.js'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Raycaster,Vector3} from 'three'
-import {hydrate} from '../web/core/spatial.js'
-import {crossedStreetPortal,StreetPortals,type StreetThreshold} from '../web/metro/access/street-portal.js'
+import {hydrate} from '../web/town/ground/spatial.js'
+import {crossedStreetPortal,StreetPortals,type StreetThreshold} from '../web/stations/parts/access/street-portal.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createRuoholahtiStreet,harbourA,harbourB,harbourFlight as F,harbourHallPoint as H,
-  harbourLaneCenters,harbourTravel as R,foot,upper} from '../web/metro/west/ruoholahti-street.js'
-import {stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
+  harbourLaneCenters,harbourTravel as R,foot,upper} from '../web/stations/metro/ruoholahti/street.js'
+import {stationFrame,type Point,type Station} from '../web/stations/parts/platforms/frame.js'
 
 const station:Station={id:'1000101',fi:'Ruoholahti',sv:'Gräsviken',entrances:[],platform:[
   [-1741.528,-22,761.0298],[-1617.8555,-22,752.0243],[-1619.9719,-22,724.5491],[-1743.6898,-22,732.9086],

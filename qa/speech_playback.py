@@ -45,7 +45,7 @@ START = """async ([key,hz])=>{
 STREET = """async ([name,hz])=>{
  const {stage:s,settings}=ratikka
  ratikka.loading=true
- const {street,onStage}=await import('/hetki/street.js')
+ const {street,onStage}=await import('/life/encounters/street.js')
  const scene=street.find(a=>a.cast[0][0]===name)
  const d=s.paths.platforms.find(k=>k.code===scene.code)
  const key=name==='midway'?'8-0':name==='bargain'?'1T-0':d.track

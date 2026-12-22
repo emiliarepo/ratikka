@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {routesFrom} from '../web/core/route.js'
-import {dutyRoutes,DutyTable} from '../web/core/duties.js'
-import {Session} from '../web/core/session.js'
-import {Ground,hydrate,cellKey,type Tile} from '../web/core/spatial.js'
-import {fitBridges,section} from '../web/bridges/index.js'
-import {checkRoutes,type MapRoute} from '../web/kartta/data.js'
-import {catalogue,vehicles,landing,rideOptions,search,type VehicleRow} from '../web/finder/model.js'
+import {dutyRoutes,DutyTable} from '../web/travel/duties.js'
+import {Session} from '../web/travel/session.js'
+import {Ground,hydrate,cellKey,type Tile} from '../web/town/ground/spatial.js'
+import {fitBridges,section} from '../web/town/bridges/index.js'
+import {checkRoutes,type MapRoute} from '../web/ui/map/data.js'
+import {catalogue,vehicles,landing,rideOptions,search,type VehicleRow} from '../web/ui/finder/model.js'
 
 test('search uses the full stop code, Swedish aliases, route variants and direction',()=>{
   const pose={x:0,z:0}

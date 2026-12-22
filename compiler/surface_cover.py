@@ -34,7 +34,7 @@ def crossing_faces(deck):
 
 
 def bridge_faces(deck):
-    """Swept non-rail bands, using the same frame and quad diagonal as bridges/deck.ts."""
+    """Swept non-rail bands, using the same frame and quad diagonal as town/bridges/deck.ts."""
     axis = deck['points']
     previous = None
     for row in deck['surface']['rows']:

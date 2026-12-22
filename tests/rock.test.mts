@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,InstancedBufferGeometry,type Object3D} from 'three'
-import {bedrock,fitBedrock,type RockTile} from '../web/rock/field.js'
-import {terrainKit} from '../web/view/terrain.js'
+import {bedrock,fitBedrock,type RockTile} from '../web/town/ground/rock/field.js'
+import {terrainKit} from '../web/town/ground/terrain.js'
 
 const GRASS=1,WOOD=2,ROCK=4,ROAD=7
 // A bank rising 1.5 m per metre between x 90 and 100, clear of the sea.

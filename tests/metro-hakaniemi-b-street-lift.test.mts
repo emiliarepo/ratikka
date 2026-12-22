@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Raycaster,Vector3,type Object3D} from 'three'
-import {createHakaniemiNorthGeometry} from '../web/metro/east/hakaniemi-north-geometry.js'
-import {hakaBLevels} from '../web/metro/east/hakaniemi-b-street-lift.js'
-import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
-import type {Point} from '../web/metro/stations/frame.js'
+import {createHakaniemiNorthGeometry} from '../web/stations/metro/hakaniemi/north-geometry.js'
+import {hakaBLevels} from '../web/stations/metro/hakaniemi/b-street-lift.js'
+import {stationStep,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 const cx=220.1341,cz=-1278.9383
 const path:Point[]=[
@@ -95,8 +95,8 @@ import {readFileSync} from 'node:fs'
 import {dirname,join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Mesh,MeshBasicMaterial} from 'three'
-import {hydrate} from '../web/core/spatial.js'
-import {fitHakaniemiNorthShell,hakaniemiNorthBank,hakaniemiNorthFlightFit} from '../web/metro/east/hakaniemi-north-fit.js'
+import {hydrate} from '../web/town/ground/spatial.js'
+import {fitHakaniemiNorthShell,hakaniemiNorthBank,hakaniemiNorthFlightFit} from '../web/stations/metro/hakaniemi/north-fit.js'
 
 function renderShell(tile:ReturnType<typeof hydrate>,tri:Float64Array){
   const mesh=new BufferGeometry()

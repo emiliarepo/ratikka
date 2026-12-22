@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,Material,Mesh,MeshBasicMaterial,MeshLambertMaterial,Vector3} from 'three'
-import {createMarine,navigation} from '../web/marine/index.js'
+import {createMarine,navigation} from '../web/town/water/boats/index.js'
 import {routesFrom} from '../web/core/route.js'
 
 const file=(name:string)=>new URL('../web/city/'+name+'.rc',import.meta.url)

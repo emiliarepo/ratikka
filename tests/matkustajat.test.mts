@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {InstancedMesh} from 'three'
-import {plan,sample,demand,giveWay} from '../web/matkustajat/flow.js'
-import {createTravellers} from '../web/matkustajat/index.js'
+import {plan,sample,demand,giveWay} from '../web/life/central-passengers/flow.js'
+import {createTravellers} from '../web/life/central-passengers/index.js'
 
 const data={pads:Array.from({length:19},(_,i)=>({
   track:i+1,x:-7*i,side:i%2?1:-1,z:i<3?-317:i<11?-142:-271

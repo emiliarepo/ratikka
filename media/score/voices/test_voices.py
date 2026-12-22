@@ -7,8 +7,8 @@ import render
 
 class VoiceTests(unittest.TestCase):
     def test_cast(self):
-        street = (render.HERE.parents[2] / "src/hetki/street.ts").read_text()
-        setpieces = (render.HERE.parents[2] / "src/hetki/setpieces.ts").read_text()
+        street = (render.HERE.parents[2] / "src/life/encounters/street.ts").read_text()
+        setpieces = (render.HERE.parents[2] / "src/life/encounters/setpieces.ts").read_text()
         rows = render.lines()
         self.assertEqual({row["lang"] for row in rows}, {"fi", "sv", "en"})
         for row in rows:

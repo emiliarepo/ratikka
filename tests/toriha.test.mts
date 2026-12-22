@@ -4,10 +4,10 @@ import {existsSync,readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,BufferGeometry,Mesh,MeshLambertMaterial,Texture} from 'three'
-import {hydrate,localSurface} from '../web/core/spatial.js'
-import {group,Batch,paint} from '../web/view/mesh.js'
-import {addToriha,corners,furnitureHit,pavilionId,seats} from '../web/landmarks/toriha/index.js'
-import {occupied} from '../web/landmarks/halli/market.js'
+import {hydrate,localSurface} from '../web/town/ground/spatial.js'
+import {group,Batch,paint} from '../web/render/mesh.js'
+import {addToriha,corners,furnitureHit,pavilionId,seats} from '../web/town/landmarks/toriha/index.js'
+import {occupied} from '../web/town/landmarks/halli/market.js'
 
 test('market aisle and east bypass pass at both walking step sizes',()=>{
   for(const [x,,z] of seats)assert.ok(furnitureHit(x,z))

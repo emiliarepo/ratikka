@@ -2,12 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {BufferAttribute,BufferGeometry,InterleavedBufferAttribute,Group,Mesh,Raycaster,Vector3} from 'three'
-import {createSouth} from '../web/landmarks/south.js'
+import {createSouth} from '../web/town/landmarks/south.js'
 import {routesFrom} from '../web/core/route.js'
 import {gunzipSync} from 'node:zlib'
-import {Ground,hydrate} from '../web/core/spatial.js'
-import {createOlympia,replacedIds} from '../web/landmarks/olympia/index.js'
-import {columns,world,local,outline,tubs} from '../web/landmarks/olympia/site.js'
+import {Ground,hydrate} from '../web/town/ground/spatial.js'
+import {createOlympia,replacedIds} from '../web/town/landmarks/olympia/index.js'
+import {columns,world,local,outline,tubs} from '../web/town/landmarks/olympia/site.js'
 
 const check=(model:ReturnType<typeof createOlympia>,u:number,v:number,y=8.7)=>model.blocks(...world(u,v),y)
 const eye=(u:number,v:number)=>{const [x,z]=world(u,v);return {position:{x,z}}}

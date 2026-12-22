@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {journeyCommand} from '../web/ui/journey-command.js'
-import {isSessionSave} from '../web/core/session.js'
+import {isSessionSave} from '../web/travel/session.js'
 import {surfaceTrip} from '../web/ui/guidance.js'
 import {surfacePrompt} from '../web/ui/prompt.js'
-import {padButton} from '../web/gamepad/input.js'
-import {Cab} from '../web/core/drive.js'
+import {padButton} from '../web/ui/gamepad/input.js'
+import {Cab} from '../web/travel/drive.js'
 import {tramSession as fixture} from './fixtures/tram-session.mjs'
 
 const prompt=(g:ReturnType<typeof fixture>,served=false,departing=false)=>surfacePrompt(g,{served,departing})

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,InstancedMesh} from 'three'
-import {crown,geometry,model,species} from '../web/flora/trees.js'
-import {growth,seasonal} from '../web/flora/seasons.js'
-import {createFlora,type Plant} from '../web/flora/index.js'
+import {crown,geometry,model,species} from '../web/town/flora/trees.js'
+import {growth,seasonal} from '../web/town/flora/seasons.js'
+import {createFlora,type Plant} from '../web/town/flora/index.js'
 
 const seasons=['spring','summer','autumn','winter'] as const
 const trees=['pine','spruce','birch','linden','maple','oak','rowan','willow','cherry']

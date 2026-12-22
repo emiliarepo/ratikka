@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {BufferAttribute,BufferGeometry,InstancedMesh,Mesh,MeshBasicMaterial} from 'three'
-import {createRata} from '../web/rata/index.js'
-import {shortCut} from '../web/rata/airport.js'
+import {createRata} from '../web/stations/rail/index.js'
+import {shortCut} from '../web/stations/rail/airport.js'
 
 assert.equal(createRata({}),null)
 const data:unknown=process.argv.includes('--live')?JSON.parse(readFileSync(0,'utf8')):{

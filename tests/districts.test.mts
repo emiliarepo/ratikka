@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {classifyDistrict,DISTRICT_PROFILES,resolveFacadeSpec,type DistrictId} from '../web/residential/districts.js'
-import {fitsWallSpan,layout,type Residence} from '../web/residential/layout.js'
-import {createResidential} from '../web/residential/index.js'
-import type {Tile} from '../web/core/spatial.js'
+import {classifyDistrict,DISTRICT_PROFILES,resolveFacadeSpec,type DistrictId} from '../web/town/buildings/residential/districts.js'
+import {fitsWallSpan,layout,type Residence} from '../web/town/buildings/residential/layout.js'
+import {createResidential} from '../web/town/buildings/residential/index.js'
+import type {Tile} from '../web/town/ground/spatial.js'
 import * as T from 'three'
 
 function boxBuilding(x:number,z:number,w:number,d:number,h:number,opts:Partial<Residence> & {id?:string;year?:number;landmark?:string}={}):Residence & {id:string;year:number;landmark?:string}{

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { createMetroTrain, M300_DOOR_WIDTH } from '../web/metro/m300/index.js';
-import { createCarriage } from '../web/metro/passengers/index.js';
+import { createMetroTrain, M300_DOOR_WIDTH } from '../web/vehicles/m300/index.js';
+import { createCarriage } from '../web/life/metro-passengers/index.js';
 
 const route = { pose: (s: number) => ({ x: s, y: 0.03 * s, z: 0, tx: 1, tz: 0 }) };
 

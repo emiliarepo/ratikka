@@ -116,7 +116,7 @@ def main():
     p = ArgumentParser(description=__doc__)
     for n in ('archive', 'rail_transects', 'municipal_transects', 'apron_survey', 'single_panel_receipt'):
         p.add_argument(n, type=Path)
-    p.add_argument('--source', type=Path, default=Path('src/metro/hertsi/formation-data'))
+    p.add_argument('--source', type=Path, default=Path('src/stations/metro/hertsi/formation-data'))
     a = p.parse_args()
     r = exact(a.archive/'release.json', 'metro archive')
     assert r['tiles/24_-15.rc'] == PINS['east tile']

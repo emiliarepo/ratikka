@@ -15,9 +15,9 @@ from qa.browser import chromium
 from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, pinned_city
 
-LIST = """async()=>(await import(new URL('kohtaukset/scenes.js',document.baseURI).href)).scenes.map(s=>s.id)"""
+LIST = """async()=>(await import(new URL('life/sketches/scenes.js',document.baseURI).href)).scenes.map(s=>s.id)"""
 PLAY = """async([id,hz,season,hour])=>{
-  const {scenes}=await import(new URL('kohtaukset/scenes.js',document.baseURI).href)
+  const {scenes}=await import(new URL('life/sketches/scenes.js',document.baseURI).href)
   const a=window.player,s=a.stage,g=a.game,scene=scenes.find(x=>x.id===id),{gate}=scene,out=[]
   a.loading=true;a.playing=false
   a.settings.season=season??gate.seasons?.[0]??'summer'

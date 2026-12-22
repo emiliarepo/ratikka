@@ -1,4 +1,4 @@
-"""The tram's own voice. Partials and envelopes follow src/audio/index.ts and src/metro/sound/index.ts."""
+"""The tram's own voice. Partials and envelopes follow src/audio/index.ts and src/audio/metro/index.ts."""
 from band import RATE, TAU, additive, gate, hz, lowpass, noise, np, seconds, studio
 
 BELL = [(712, .097, 2.4), (716, .051, 1.9), (1093, .061, 1.52), (1851, .042, .85), (2834, .021, .51), (4176, .011, .23)]

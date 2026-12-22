@@ -1,14 +1,14 @@
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
-import {metroCamera} from '../web/metro/camera.js'
-import {MetroJourney} from '../web/metro/journey.js'
-import {metroFleet} from '../web/metro/fleet.js'
-import {saloonFor} from '../web/metro/m300/saloon.js'
+import {metroCamera} from '../web/scene/metro-camera.js'
+import {MetroJourney} from '../web/travel/metro/journey.js'
+import {metroFleet} from '../web/scene/metro-fleet.js'
+import {saloonFor} from '../web/vehicles/m300/saloon.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Group,Mesh,PerspectiveCamera,Raycaster,Vector3} from 'three'
-import {createMetroTrain} from '../web/metro/m300/index.js'
-import {signUV} from '../web/metro/m300/finishes.js'
-import {m300DoorFrame} from '../web/metro/m300/geometry.js'
+import {createMetroTrain} from '../web/vehicles/m300/index.js'
+import {signUV} from '../web/vehicles/m300/finishes.js'
+import {m300DoorFrame} from '../web/vehicles/m300/geometry.js'
 
 const straight={pose:(s:number)=>({x:s,y:0,z:0,tx:1,tz:0})}
 const curve={pose:(s:number)=>({x:180*Math.sin(s/180),z:180*(1-Math.cos(s/180)),y:.023*s,

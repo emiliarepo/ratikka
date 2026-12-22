@@ -1,7 +1,7 @@
 import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,
-  type NativeStreetContract,type NativeStreetDoor,type NativeStreetOwner,type NativeStreetRendererRole,type NativeStreetWorld} from '../web/metro/access/native-activation.js'
-import type {NativeStreetFactoryGroup} from '../web/metro/access/native-release-factory.js'
-import type {StreetPortal,StreetPortalFactory} from '../web/metro/access/street-portal.js'
+  type NativeStreetContract,type NativeStreetDoor,type NativeStreetOwner,type NativeStreetRendererRole,type NativeStreetWorld} from '../web/stations/metro/admission/native-activation.js'
+import type {NativeStreetFactoryGroup} from '../web/stations/metro/admission/native-release-factory.js'
+import type {StreetPortal,StreetPortalFactory} from '../web/stations/parts/access/street-portal.js'
 
 export interface PhysicalReviewInput {
   readonly entrance:string

@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {hydrate,localSurface} from '../web/core/spatial.js'
-import {pitches,trading,occupied} from '../web/landmarks/halli/market.js'
+import {hydrate,localSurface} from '../web/town/ground/spatial.js'
+import {pitches,trading,occupied} from '../web/town/landmarks/halli/market.js'
 
 test('outdoor market observes Helsinki service week and half-open trading hours',()=>{
   for(const day of [0,5,6,7]){

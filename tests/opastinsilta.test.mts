@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Mesh,Raycaster,Vector3} from 'three'
-import {otherBridges} from '../web/decks/index.js'
+import {otherBridges} from '../web/town/bridges/raised/index.js'
 import {record,list} from '../web/core/rc.js'
 
 const way='w358243282'

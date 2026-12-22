@@ -10,43 +10,49 @@ The [strict TypeScript build](#types-and-the-build) emits modules into the web d
 
 | Module | Owns | Dependency boundary |
 | --- | --- | --- |
-| `sources` | Acquisition, hashes, transformations and measured identifiers | No game, old build or renderer required |
+| `compiler/sources` | Acquisition, hashes, transformations and measured identifiers | No game, old build or renderer required |
 | `compiler` | Ground, land use, bridge and track profiles, placements and deterministic tile packing | EPSG:3879 and N2000 metres converted to local coordinates. [RC v1](city.md) is the exchange contract. |
-| `src/core` | Route math, traction, scheduled trips, movement, surfaces and save records | Plain numbers, typed arrays and portable state. Test with Node. The optional edge decoder runs in the tile worker. |
-| `src/interior`, `src/lahijuna`, `src/valmet`, `src/x34`, `src/sparakoff`, `src/tram` | One folder per tram or commuter train type: body, cab, seats, doors and walkable floor | `core/stock.ts` picks the interior for a vehicle. |
-| `src/metro` | Metro timetable, journey, trains, tunnels, stations and access | Loaded by `src/main.ts` on demand through `metro/client.ts`, and by `view/stage.ts` for street entrances. |
-| `src/rata` | Commuter railway track, stations and lifts | Trains run in the tram session as stock `sm5`. |
-| `src/view` | City streaming, draw budgets, vehicle transforms, lighting and cameras | Draw using metres, +X east, +Y up, +Z south. Stage owns the frame and camera. |
-| `src/ui`, `src/trip`, `src/kartta` | Input, trip page, instrument overlays, map and camera inspection | Browser DOM and Canvas. No network service required. |
+| `src/core` | Route maths, file records and frame timing | Plain numbers, typed arrays and portable state. Test with Node. |
+| `src/render` | Materials, light, weather, packed meshes | Draw using metres, +X east, +Y up, +Z south. |
+| `src/vehicles` | One folder per tram, train or Metro type: body, cab, seats, doors and walkable floor | `vehicles/stock.ts` picks the interior for a vehicle. |
+| `src/travel` | Timetables, duties, driving, boarding, movement and saves. The Metro has its own in `travel/metro` | Portable state. Test with Node. |
+| `src/town` | Ground, buildings, streets, track, bridges, water, landmarks and places | The optional edge decoder runs in the tile worker. |
+| `src/stations` | Metro and railway stations, shared station parts, tunnels | `src/main.ts` loads the Metro on demand through `scene/metro-client.ts`, and `scene/stage.ts` loads the street entrances. |
+| `src/life` | People, crowds, traffic, encounters, wildlife, winter | |
+| `src/audio` | Music, speech and effects | |
+| `src/ui` | Input, menu, trip page, instruments, map and camera inspection | Browser DOM and Canvas. No network service required. |
+| `src/scene` | City streaming, fleets and cameras. Puts it all on screen | Stage owns the frame and camera. |
 | `desktop` | macOS, Windows and Linux packaging, custom scheme, file isolation, window and input | The published site and city in an offline Electron window |
+
+A folder of `src/` imports only from the ones above it in this table. `python3 qa/check_layers.py` checks that, and holds the exceptions that are left. Put new code where the thing it describes belongs, not with the mode that uses it first. What two stations need goes in `stations/parts/`. A new folder directly under `src/` needs the owner's yes. Folder names are English, except place names.
 
 ## Camera and session flow
 
 The title scene uses the same bridge, sky, fleet and terrain renderer as a journey. Each transition loads the immediate neighbourhood before revealing it. Tiles outside that ring arrive asynchronously. A new request replaces the desired tile set. Old worker responses are accepted only if still useful.
 
-The simulation supplies a continuous horizontal distance in metres from the beginning of the extended path. The path tangent, measured grade and actual vehicle section lengths determine transforms. The driver owns a controllable cab. A passenger follows one schedule entry. Leaving a controlled car parks the cab at the platform. Saves reference the service identity and simulation day, preserve manual control state and camera choice, and stay on this device. The client can work offline after packaging. Timetable positions are simulated, independent of any live HSL feed. While the game follows the present, `core/live-service.ts` gives I and P trains the times of the real ones. Trains within 1.5 km of the player take new times only from their next stop.
+The simulation supplies a continuous horizontal distance in metres from the beginning of the extended path. The path tangent, measured grade and actual vehicle section lengths determine transforms. The driver owns a controllable cab. A passenger follows one schedule entry. Leaving a controlled car parks the cab at the platform. Saves reference the service identity and simulation day, preserve manual control state and camera choice, and stay on this device. The client can work offline after packaging. Timetable positions are simulated, independent of any live HSL feed. While the game follows the present, `travel/live-service.ts` gives I and P trains the times of the real ones. Trains within 1.5 km of the player take new times only from their next stop.
 
 ## Systems by transport mode
 
-There are two simulations. `core/session.ts` runs trams and commuter trains, plus the walk between them. `metro/journey.ts` runs the Metro. While a player is in the Metro, `Session.shareWalk` keeps the street running on the same clock.
+There are two simulations. `travel/session.ts` runs trams and commuter trains, plus the walk between them. `travel/metro/journey.ts` runs the Metro. While a player is in the Metro, `Session.shareWalk` keeps the street running on the same clock.
 
 | System | Tram and commuter train | Metro | Shared today | Differs for a real reason |
 | --- | --- | --- | --- | --- |
-| Driving input and interlock | `core/drive.ts` `Cab` | `journey.ts` `manual` | `core/driver-controls.ts` | Metro signalling caps speed by the clear track ahead. Trams run on sight, with weather affecting adhesion. |
+| Driving input and interlock | `travel/drive.ts` `Cab` | `journey.ts` `manual` | `travel/driver-controls.ts` | Metro signalling caps speed by the clear track ahead. Trams run on sight, with weather affecting adhesion. |
 | Doors | `Cab.toggleDoors` | `doorCommand` | Commands and timing in `driver-controls.ts` | Motor speeds. Berth tolerance: 10 m against a platform-fitted limit. |
 | Boarding and alighting | `Session.board`, `alight`, `boardable` | `MetroJourney.board`, `alight`, `boarding` | `walkingThroughDoor` | Metro checks clear width at the platform edge. |
-| Position in the saloon | One `createSaloon` spec per vehicle, in its `interior.ts` | `m300/saloon.ts` | `core/stride.ts`, `interior/index.ts` `aisleGround` | Floor shape, seats, steps and door positions. |
-| Timetable and dispatch | `core/service.ts`, `duties.ts`, `separation.ts` | `metro/service.ts`, `dispatch.ts`, `tapiola-service.ts` | None | Trams queue in traffic. Metro runs hold at signals and use the Tapiola turnback. |
-| Cameras | `view/lens.ts`, `view/passenger.ts`, `view/clearance.ts` | `metro/camera.ts` | `view/bob.ts` | Cab geometry. |
-| Sound | `audio/index.ts` | `metro/sound/` | `audio/speech.ts` | Motor and door recordings, tunnel acoustics. |
-| Displays | `lahijuna/passenger-displays.ts`, vehicle modules | `metro/displays/` | Clock formatting | Screen artwork. |
-| Passengers | `view/passenger.ts`, `matkustajat/`, `walkers/` | `metro/passengers/`, `metro/crowd/` | `life/` figures | Standing room and platform layout. |
-| Lifts | `rata/lift.ts`, `rata/station-lifts.ts` | `metro/access/vertical-lift.ts`, `inclined-lift.ts` | `metro/access/lift-car.ts` | Shaft geometry. |
+| Position in the saloon | One `createSaloon` spec per vehicle, in its `interior.ts` | `m300/saloon.ts` | `core/stride.ts`, `vehicles/saloon/index.ts` `aisleGround` | Floor shape, seats, steps and door positions. |
+| Timetable and dispatch | `travel/service.ts`, `duties.ts`, `separation.ts` | `travel/metro/service.ts`, `dispatch.ts`, `tapiola-service.ts` | None | Trams queue in traffic. Metro runs hold at signals and use the Tapiola turnback. |
+| Cameras | `scene/lens.ts`, `scene/passenger.ts`, `scene/clearance.ts` | `scene/metro-camera.ts` | `scene/bob.ts` | Cab geometry. |
+| Sound | `audio/index.ts` | `audio/metro/` | `audio/speech.ts` | Motor and door recordings, tunnel acoustics. |
+| Displays | `vehicles/commuter/passenger-displays.ts`, vehicle modules | `stations/parts/displays/` | Clock formatting | Screen artwork. |
+| Passengers | `scene/passenger.ts`, `life/central-passengers/`, `life/walkers/` | `life/metro-passengers/`, `life/metro-crowd/` | `life/people/` figures | Standing room and platform layout. |
+| Lifts | `stations/rail/lift.ts`, `stations/rail/station-lifts.ts` | `stations/parts/access/vertical-lift.ts`, `inclined-lift.ts` | `stations/parts/access/lift-car.ts` | Shaft geometry. |
 | Saves | `SessionSave` | `MetroSave` | Number checks in `core/rc.ts` | Metro saves carry signal holds and the station floor. |
 
 **Target.** One implementation per row. A vehicle or station supplies data such as floor bounds, door positions, motor speeds and berth tolerance. Move one row at a time: migrate every caller and delete the old path in the same change. Old saves must still load.
 
-Metro station rooms in the released city come from `metro/access/whole-map-native-roster.ts`. The Metro always runs inside the city that `view/stage.ts` draws. A city without those rooms has no playable Metro.
+Metro station rooms in the released city come from `stations/metro/admission/whole-map-native-roster.ts`. The Metro always runs inside the city that `scene/stage.ts` draws. A city without those rooms has no playable Metro.
 
 ## Finding unused code
 
@@ -78,6 +84,6 @@ What the main readers promise:
 
 The simulation runs in steps of 1/120 s and accepts at most half a second a frame, so 15 and 60 Hz give the same result. Driving and timetables can run without ground. Walking and stepping off need the city's surface queries.
 
-`isSessionSave` in [`session.ts`](../src/core/session.ts) checks a saved game before anything uses it. A walk has a point and perhaps a parked cab, a ride has a rider and a trip, and a drive has the cab. Extra cab fields are rejected. A valid save can still point to a place that is no longer walkable, so keep the spawn check. Saving from the menu returns nothing.
+`isSessionSave` in [`session.ts`](../src/travel/session.ts) checks a saved game before anything uses it. A walk has a point and perhaps a parked cab, a ride has a rider and a trip, and a drive has the cab. Extra cab fields are rejected. A valid save can still point to a place that is no longer walkable, so keep the spawn check. Saving from the menu returns nothing.
 
 Restoring a save, or jumping on the live map at the same time of day, keeps the queue of delayed trams.

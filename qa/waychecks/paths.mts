@@ -1,6 +1,6 @@
 import type {Bridge as RouteBridge} from '../../web/core/route.js'
-import type {Crossing} from '../../web/core/spatial.js'
-import type {DeckProfile,Lane} from '../../web/bridges/profile.js'
+import type {Crossing} from '../../web/town/ground/spatial.js'
+import type {DeckProfile,Lane} from '../../web/town/bridges/profile.js'
 
 // These commands can inspect exported web folders without relying on the
 // checked-out client's runtime validators or on its browser import map.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Group} from 'three'
-import {campus,centralStation} from '../web/view/central.js'
+import {campus,centralStation} from '../web/town/buildings/central.js'
 
 const ctx={hour:12,clock:43200,night:0}
 const stationAt=(d:number)=>({x:d-270,z:-226,y:0})

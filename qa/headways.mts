@@ -101,7 +101,7 @@ export function deckIndex(){
   return {triangle,top}
 }
 
-function decks(paths:ReturnType<typeof fittings>,routes:Routes,fitBridges:typeof import('../web/bridges/fit.js').fitBridges,deck:typeof import('../web/bridges/deck.js').deck){
+function decks(paths:ReturnType<typeof fittings>,routes:Routes,fitBridges:typeof import('../web/town/bridges/fit.js').fitBridges,deck:typeof import('../web/town/bridges/deck.js').deck){
   const index=deckIndex()
   for(const bridge of fitBridges(paths.bridges,routes)){
     deck(bridge,{box(){},quad(a,b,c,d,color,map){
@@ -170,7 +170,7 @@ export function surfaces(route:Route,p:Point,heights:(x:number,z:number)=>number
   if(deckId!==undefined)check('deckMm',deckWorst*1000,s,-13+1e-6,{side:deckSide,id:deckId})
 }
 
-// X54 section lengths in tram/index.js. Fleet uses YXZ rotations.
+// X54 section lengths in vehicles/artic/index.js. Fleet uses YXZ rotations.
 const lengths=[8.8,5.15,6.1,5.15,8.8]
 function end(p:Section,d:number){
   const h=d*Math.cos(p.pitch)
@@ -271,15 +271,15 @@ export async function inspect(web:string){
   const {root,heights,paths,schedule}=inputs(web)
   const [{routesFrom,angle},{Timetable},{Session},{fitBridges},{deck}]=await Promise.all([
     loadWeb<typeof import('../web/core/route.js')>(root,'core/route.js','routesFrom','angle'),
-    loadWeb<typeof import('../web/core/service.js')>(root,'core/service.js','Timetable'),
-    loadWeb<typeof import('../web/core/session.js')>(root,'core/session.js','Session'),
-    loadWeb<typeof import('../web/bridges/fit.js')>(root,'bridges/fit.js','fitBridges'),
-    loadWeb<typeof import('../web/bridges/deck.js')>(root,'bridges/deck.js','deck')
+    loadWeb<typeof import('../web/travel/service.js')>(root,'travel/service.js','Timetable'),
+    loadWeb<typeof import('../web/travel/session.js')>(root,'travel/session.js','Session'),
+    loadWeb<typeof import('../web/town/bridges/fit.js')>(root,'town/bridges/fit.js','fitBridges'),
+    loadWeb<typeof import('../web/town/bridges/deck.js')>(root,'town/bridges/deck.js','deck')
   ])
   const raw=routesFrom(paths),index=decks(fittings(paths),raw,fitBridges,deck)
   let routes=raw,table
   if(record(paths)&&paths.turns){
-    const {dutyRoutes,DutyTable}=await loadWeb<typeof import('../web/core/duties.js')>(root,'core/duties.js','dutyRoutes','DutyTable')
+    const {dutyRoutes,DutyTable}=await loadWeb<typeof import('../web/travel/duties.js')>(root,'travel/duties.js','dutyRoutes','DutyTable')
     routes=dutyRoutes(raw,paths.turns)
     table=new DutyTable(routes,schedule,paths.turns)
   }else table=new Timetable(routes,schedule)

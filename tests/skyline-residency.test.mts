@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,Group,Mesh,type BufferGeometry} from 'three'
-import {makeHorizon} from '../web/view/buildings.js'
-import {packSurface} from '../web/view/packed.js'
-import {openingData} from '../web/solid/openings.js'
-import {distantCity,type HorizonData} from '../web/view/distant.js'
+import {makeHorizon} from '../web/town/buildings/index.js'
+import {packSurface} from '../web/render/packed.js'
+import {openingData} from '../web/town/buildings/solid/openings.js'
+import {distantCity,type HorizonData} from '../web/town/ground/distant.js'
 
 const block=(id:string):HorizonData['skyline'][string][number]=>[0,20,'office',[0,0,10,0,10,10,0,10],id,5]
 const build=(data:HorizonData,flora:Parameters<typeof distantCity>[2],stream:boolean)=>distantCity(data,{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},flora,()=>0x847378,()=>0x3c8475,stream)

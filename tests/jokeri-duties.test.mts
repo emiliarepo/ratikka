@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {createSharing} from '../web/sharing/index.js'
+import {createSharing} from '../web/travel/sharing/index.js'
 import {assertPaths} from '../web/core/route.js'
 import test from 'node:test'
-import {Cab} from '../web/core/drive.js'
-import {bodySections,dutyRoutes,DutyTable} from '../web/core/duties.js'
+import {Cab} from '../web/travel/drive.js'
+import {bodySections,dutyRoutes,DutyTable} from '../web/travel/duties.js'
 import {routesFrom} from '../web/core/route.js'
-import {dutyDistance,spacing} from '../web/core/separation.js'
-import {Session,isSessionSave,type JourneyGround} from '../web/core/session.js'
-import {lengths} from '../web/interior/layout.js'
+import {dutyDistance,spacing} from '../web/travel/separation.js'
+import {Session,isSessionSave,type JourneyGround} from '../web/travel/session.js'
+import {lengths} from '../web/vehicles/saloon/layout.js'
 
 // Isolate door and parked-cab logic from terrain, which needs a city bake.
 function platform(height: number): JourneyGround {

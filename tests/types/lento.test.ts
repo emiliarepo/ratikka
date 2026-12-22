@@ -1,9 +1,9 @@
 import type {PerspectiveCamera} from 'three'
-import type {Ground} from '../../src/core/spatial.js'
-import type {Session,JourneyInput} from '../../src/core/session.js'
-import {Flight,type FlightInput} from '../../src/lento/flight.js'
-import {Bird,birdPad,type BirdPlayer} from '../../src/lento/index.js'
-import {Lens,cameras,type CameraFleet,type LensSettings} from '../../src/view/lens.js'
+import type {Ground} from '../../src/town/ground/spatial.js'
+import type {Session,JourneyInput} from '../../src/travel/session.js'
+import {Flight,type FlightInput} from '../../src/ui/photo/flight.js'
+import {Bird,birdPad,type BirdPlayer} from '../../src/ui/photo/index.js'
+import {Lens,cameras,type CameraFleet,type LensSettings} from '../../src/scene/lens.js'
 
 export function camerasAndFlight(game:Session,ground:Ground,eye:PerspectiveCamera,fleet:CameraFleet,
   settings:LensSettings,input:JourneyInput,player:BirdPlayer){

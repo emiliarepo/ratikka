@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Raycaster,Vector3} from 'three'
-import {CityView} from '../web/view/city.js'
-import {Ground,Levels,hydrate,localSurface,type Tile} from '../web/core/spatial.js'
+import {CityView} from '../web/scene/city.js'
+import {Ground,Levels,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {indexMesh,type Mesh} from '../web/core/triangles.js'
 import {list} from '../web/core/rc.js'
-import {decodeEdges} from '../web/edges/index.js'
-import {terrainKit} from '../web/view/terrain.js'
+import {decodeEdges} from '../web/town/ground/edges/index.js'
+import {terrainKit} from '../web/town/ground/terrain.js'
 
 const zeros=(n:number)=>Buffer.alloc(n).toString('base64')
 const plain={

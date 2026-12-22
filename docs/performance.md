@@ -16,7 +16,7 @@ The city is cut into 192 m tiles, and terrain in each tile into 96 m patches so 
 
 - **Changing detail keeps the material.** `CityView.make` hands the tile's material to its new mesh. Making a new one uploaded both ground textures again. In one test this removed 215 MB of repeated uploads.
 - **Decode once.** Hydration changes the tile payload in place, so do not run it twice.
-- **Workers stand alone.** The worker source in `src/core/files.ts` must not refer to anything outside its own function.
+- **Workers stand alone.** The worker source in `src/town/ground/files.ts` must not refer to anything outside its own function.
 - **`Batch` merges geometry.** It keeps positions in double precision until the last step. Whoever creates a batch disposes it.
 - **Shop signs live in one atlas per tile**, with 32 rows a sheet. They go when the tile goes. On a lost graphics context the canvases stay, ready for upload.
 - **The skyline** packs its colours into a small palette. It drops a building only when a nearer model has drawn.
@@ -50,22 +50,22 @@ On a first visit the 20 MB of terrain decides most of what is left.
 
 The gap between showing and dropping stops a small reversal from rebuilding everything. On phones, sign textures use half the width and height.
 
-`src/view/works.ts` builds the stations a little at a time.
+`src/core/works.ts` builds the stations a little at a time.
 
 - **Builders are generators.** Put a `yield` in long loops. `complete()` runs the same code at once, so both ways give the same shapes.
 - **One job runs at a time**, because the scratch arrays of an unfinished room stay alive between its steps.
-- **A room stays hidden until it is whole.** `src/view/prime.ts` first compiles its shaders for the passes in use, then paints and uploads one picture or shape after another, about 700 kB a frame, by drawing them at no size.
+- **A room stays hidden until it is whole.** `src/render/prime.ts` first compiles its shaders for the passes in use, then paints and uploads one picture or shape after another, about 700 kB a frame, by drawing them at no size.
 - **When a ride gets there first**, the last picture stays up and the loading cover comes down until the room is ready. In the street the rest is built on the spot.
-- **`src/metro/approach.ts`** does the same shader work for stations that always exist, such as Tapiola.
+- **`src/scene/metro-approach.ts`** does the same shader work for stations that always exist, such as Tapiola.
 - **Underground, streets and far rooms that are not ready are left out of the picture**, because rock hides them. They get ready in the background.
 
 Railway switches are planned from the track map once, 3 ms a frame behind the title. A journey that begins beside the railway finishes the plan behind the loading screen, in slices of 8 ms. The rails and sleepers of a section are then built over several frames between 255 and 195 m away.
 
 ## Shaders
 
-`src/view/warm.ts` compiles materials behind the loading screen, with at most 800 ms a phase and 600 ms for the monument loader. Three small meshes that are never drawn keep the ground programs alive when tiles go. If you change those materials, check their cache keys there. Phones and Light skip the speculative part. A late asset or a quality change can still compile a shader during travel.
+`src/scene/warm.ts` compiles materials behind the loading screen, with at most 800 ms a phase and 600 ms for the monument loader. Three small meshes that are never drawn keep the ground programs alive when tiles go. If you change those materials, check their cache keys there. Phones and Light skip the speculative part. A late asset or a quality change can still compile a shader during travel.
 
-During a ride a touch device leaves a new shape out of the picture until its shader is compiled and its pictures are uploaded (`src/view/hold.ts`). The distant view of a tile stays until the tile is ready. Vehicles and the Metro network are never left out, so they can still wait for a shader. A computer leaves out ground only. It also compiles nearby shaders in quiet frames, and waits for those that are not ready.
+During a ride a touch device leaves a new shape out of the picture until its shader is compiled and its pictures are uploaded (`src/render/hold.ts`). The distant view of a tile stays until the tile is ready. Vehicles and the Metro network are never left out, so they can still wait for a shader. A computer leaves out ground only. It also compiles nearby shaders in quiet frames, and waits for those that are not ready.
 
 Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. Such a shader took 100–350 ms with the CPU slowed four times, and no warm-up can cover them all.
 

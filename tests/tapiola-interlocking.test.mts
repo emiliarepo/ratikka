@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {dwell as departureDwell,week} from '../web/metro/service.js'
+import {dwell as departureDwell,week} from '../web/travel/metro/service.js'
 import {planTapiola,cabChange,modeledTailClear,type Source} from '../qa/metro-tapiola-turnback.mjs'
 import {TapiolaReplay} from '../qa/tapiola-interlocking.mjs'
 
@@ -207,7 +207,7 @@ test('exact source: dynamic authorities for all 876 turnbacks in a full pinned s
 test('Tapiola renderer fixture cannot become a game pack or add a fake entrance',{
   skip:!existsSync('.local/tapiola-ref/render-only.json')||!existsSync('.local/metro-aalto/metro.rc'),
 },async()=>{
-  const {readMetro}=await import('../web/metro/data.js')
+  const {readMetro}=await import('../web/travel/metro/data.js')
   const {gunzipSync}=await import('node:zlib')
   const fixture=JSON.parse(readFileSync('.local/tapiola-ref/render-only.json','utf8'))
   assert.equal(fixture.schema,'ratikka:tapiola-render-only:v1')

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {siiliLiftAccess, siiliLiftMotion} from '../web/metro/siilitie/lift.js'
-import {siiliLocal, siiliStudyLevels as levels} from '../web/metro/siilitie/survey.js'
+import {siiliLiftAccess, siiliLiftMotion} from '../web/stations/metro/siilitie/lift.js'
+import {siiliLocal, siiliStudyLevels as levels} from '../web/stations/metro/siilitie/survey.js'
 
 const next=(value:'street'|'hall')=>value==='street'?'hall':'street'
 const idle=(value:'street'|'hall')=>value==='street'?levels.b:levels.platform

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,BufferGeometry,Material,Mesh} from 'three'
-import {Ground,hydrate} from '../web/core/spatial.js'
-import {createStocka,replacedIds,jouluikkuna} from '../web/landmarks/stocka/index.js'
-import {site} from '../web/landmarks/stocka/site.js'
+import {Ground,hydrate} from '../web/town/ground/spatial.js'
+import {createStocka,replacedIds,jouluikkuna} from '../web/town/landmarks/stocka/index.js'
+import {site} from '../web/town/landmarks/stocka/site.js'
 
 test('Stockmann replaces one shell, batches static details and releases every mesh',()=>{
   assert.deepEqual(replacedIds,['b739700'])

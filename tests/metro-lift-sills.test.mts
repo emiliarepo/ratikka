@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Mesh,Raycaster,Vector3,type Object3D} from 'three'
-import type {StationContact} from '../web/metro/access/walk-surface.js'
-import {publicLifts} from '../web/metro/tapiola/public-plan.js'
-import {publicWalk} from '../web/metro/tapiola/public-walk.js'
-import {gyldenGround,gyldenHall,gyldenVertical} from '../web/metro/west/lauttasaari-lifts.js'
+import type {StationContact} from '../web/stations/parts/access/walk-surface.js'
+import {publicLifts} from '../web/stations/metro/tapiola/public-plan.js'
+import {publicWalk} from '../web/stations/metro/tapiola/public-walk.js'
+import {gyldenGround,gyldenHall,gyldenVertical} from '../web/stations/metro/lauttasaari/lifts.js'
 
 function checkSill(car:Object3D,contact:StationContact,depth:number,y:number,side:number){
   const at=(x:number,h:number,d:number)=>car.localToWorld(new Vector3(x,y+h,side*(depth+d)))

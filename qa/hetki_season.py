@@ -6,8 +6,8 @@ from browser import ROOT, OUT, chromium, hardware, serve
 
 TAKE = """async ([name,hz,side,view,phase])=>{
   const {stage:s,game:g,settings}=ratikka
-  const {luxSites}=await import('/hetki/lux.js')
-  const {jouluikkuna:w}=await import('/landmarks/stocka/index.js')
+  const {luxSites}=await import('/life/encounters/lux.js')
+  const {jouluikkuna:w}=await import('/town/landmarks/stocka/index.js')
   const art=luxSites.find(a=>a.name===name)
   let key='12-0',hour=19,season='winter',point,target
   if(art){
@@ -22,7 +22,7 @@ TAKE = """async ([name,hz,side,view,phase])=>{
     point=name==='window'?{x:x+2*side,y:4.2,z:z-5.3}:{x:-202+side*7,y:5,z:103}
     target=name==='window'?{x,y:y-.25,z}:{x:-202,y:16,z:126}
   }else{
-    const {street,onStage}=await import('/hetki/street.js')
+    const {street,onStage}=await import('/life/encounters/street.js')
     const scene=street.find(a=>a.cast[0][0]===name)
     const d=s.paths.platforms.find(k=>k.code===scene.code)
     key=name==='midway'?'8-0':name==='bargain'?'1T-0':d.track
@@ -115,8 +115,8 @@ def main():
             shadows:!!quality,optics:!!quality,reflections:!!quality})
         }""", args.quality)
         names = page.evaluate("""async()=>['window','ribbons',
-          ...(await import('/hetki/lux.js')).luxSites.map(a=>a.name),
-          ...(await import('/hetki/street.js')).street
+          ...(await import('/life/encounters/lux.js')).luxSites.map(a=>a.name),
+          ...(await import('/life/encounters/street.js')).street
             .filter(a=>ratikka.stage.paths.platforms.some(p=>p.code===a.code)).map(a=>a.cast[0][0])]""")
         hidden = []
         for name in args.names or names:

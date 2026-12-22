@@ -1,8 +1,8 @@
 // Compile alongside the source contracts. Run with the same canvas sink as valmet.test.mjs.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, PerspectiveCamera } from 'three';
-import { createValmet, valmetSpec, type Valmet } from '../../src/valmet/index.js';
-import type { Vehicle } from '../../src/tram/index.js';
-import { seats } from '../../src/valmet/interior.js';
+import { createValmet, valmetSpec, type Valmet } from '../../src/vehicles/valmet/index.js';
+import type { Vehicle } from '../../src/vehicles/artic/index.js';
+import { seats } from '../../src/vehicles/valmet/interior.js';
 
 function doorBuffers(car: Valmet) {
   return car.sections.flatMap(({ group }) => group.children.filter(child => child.userData.door === true).map(child => {

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route, type Point} from '../web/core/route.js'
-import {Session} from '../web/core/session.js'
+import {Session} from '../web/travel/session.js'
 
 const make = (key: string, line: string, destination: string) =>
   new Route(key, {

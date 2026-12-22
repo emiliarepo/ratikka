@@ -19,7 +19,8 @@ def stage(root, city, work):
     # The compiler reads packed heights through compact_tiles.
     for name in ('build.py', 'compact_tiles.py'):
         shutil.copyfile(root/'scripts'/name, work/'scripts'/name)
-    for name in ('qa', 'compiler/sources/traffic', 'web/core', 'web/bridges', 'web/traffic'):
+    modules = [f'web/{path.name}' for path in (root/'web').iterdir() if path.is_dir() and path.name != 'city']
+    for name in ('qa', 'compiler/sources/traffic', *modules):
         (work/name).parent.mkdir(exist_ok=True)
         (work/name).symlink_to(root/name, target_is_directory=True)
     cache = work/'.local/sources'
@@ -47,8 +48,8 @@ def refresh(root, city):
         raise FileNotFoundError(city/'tiles')
     for path in (city/'paths.rc', city/'horizon.rc', root/'compiler/sources/traffic/compile.mjs',
                  root/'compiler/sources/traffic/city.mjs', root/'compiler/sources/walkers/routes.mjs',
-                 root/'compiler/sources/walkers/city.mjs', root/'web/core/spatial.js', root/'web/bridges/profile.js',
-                 root/'web/traffic/flow/map.js'):
+                 root/'compiler/sources/walkers/city.mjs', root/'web/town/ground/spatial.js', root/'web/town/bridges/profile.js',
+                 root/'web/life/traffic/flow/map.js'):
         if not path.is_file():
             raise FileNotFoundError(path)
     with tempfile.TemporaryDirectory(dir=city, prefix='.extras-') as tmp:

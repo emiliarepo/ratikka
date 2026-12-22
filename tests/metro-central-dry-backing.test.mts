@@ -4,10 +4,10 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {join} from 'node:path';
 import {PerspectiveCamera,Raycaster,Vector2,Vector3} from 'three';
-import {hydrate,localSurface} from '../web/core/spatial.js';
-import {centralBankRun,centralBankWorld,centralCompassDry,centralCompassSeaCut,createMappedCentralBank} from '../web/metro/central/mapped-bank.js';
-import {createCentralStreetPortals} from '../web/metro/central/street-portals.js';
-import {centralSeaCut} from '../web/metro/central/upper-access.js';
+import {hydrate,localSurface} from '../web/town/ground/spatial.js';
+import {centralBankRun,centralBankWorld,centralCompassDry,centralCompassSeaCut,createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js';
+import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js';
+import {centralSeaCut} from '../web/stations/metro/central/upper-access.js';
 
 type Point=[number,number,number];
 const at=(s:number,d:number)=>centralBankWorld([centralBankRun+s,22.2,d]);

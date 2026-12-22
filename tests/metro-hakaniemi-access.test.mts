@@ -1,16 +1,16 @@
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
-import {createHakaniemiMarket} from '../web/metro/east/hakaniemi-front.js'
-import type {Plan} from '../web/metro/access/passage.js'
+import {createHakaniemiMarket} from '../web/stations/metro/hakaniemi/front.js'
+import type {Plan} from '../web/stations/parts/access/passage.js'
 
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
-import {readReleasedEastService,type MetroData,type MetroReleaseWorld} from '../web/metro/data.js'
-import {HAKANIEMI,HAKANIEMI_D,hakaniemiAccess,hakaniemiPlatformData} from '../web/metro/east/hakaniemi-access.js'
-import {metroService} from '../web/metro/service.js'
-import {MetroJourney} from '../web/metro/journey.js'
-import type {Entrance,Point} from '../web/metro/stations/frame.js'
+import {readReleasedEastService,type MetroData,type MetroReleaseWorld} from '../web/travel/metro/data.js'
+import {HAKANIEMI,HAKANIEMI_D,hakaniemiAccess,hakaniemiPlatformData} from '../web/stations/metro/hakaniemi/access.js'
+import {metroService} from '../web/travel/metro/service.js'
+import {MetroJourney} from '../web/travel/metro/journey.js'
+import type {Entrance,Point} from '../web/stations/parts/platforms/frame.js'
 
 const snapshot='2026-12-14'
 const HAKANIEMI_A='n189412266',A={id:HAKANIEMI_A,label:'A'}

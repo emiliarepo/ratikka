@@ -1,0 +1,560 @@
+import {readPage,type HorizonPages,type PackedHorizon,type SkylineCell} from './horizon.js'
+import {KURVI_SHELL,legacyKurviShell} from '../buildings/kurvi.js'
+import {openingMap,openingShader} from '../buildings/solid/openings.js'
+import * as T from 'three'
+import {setback} from '../buildings/roof.js'
+import {hall,unglazed} from '../buildings/halls.js'
+import {bytes,renderTriangles,SIZE} from './spatial.js'
+import {packSurface} from '../../render/packed.js'
+import {dress,neighbours,outlines,type Finish} from '../buildings/residential/dress.js'
+import type {RegisterFacts} from '../buildings/residential/typology.js'
+import type {Sky} from '../../render/weather.js'
+
+type WeatherUniforms={u:Pick<Sky['u'],'skyMid'|'night'|'snow'>}
+type Proxy='paanu'|'pier'
+type Mesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+export type BuildingColour=readonly [wall:string|number|null,wallConfidence:number,roof:string|number|null,roofConfidence:number]
+export interface BuildingFinish {
+  id:string
+  kind:string
+  postwar?:boolean
+  seed:number
+  facade?:string|null
+  floors?:number|null
+  base:number
+  top:number
+  colour?:BuildingColour|null
+}
+type SkylineEntry=readonly [
+  base:number,top:number,kind:string,ring:readonly number[],id:string,seed?:number,
+  facade?:string|null,floors?:number|null,tri?:string|null,colour?:BuildingColour|null,wide?:boolean,cuts?:readonly number[][]|null,register?:RegisterFacts
+]
+export interface HorizonData {
+  skyline:Readonly<Record<string,readonly SkylineEntry[]>>
+  crowns?:Readonly<Record<string,string>>
+}
+export interface DistantData {
+  pages?:PackedHorizon['pages']
+  skyline:HorizonData['skyline']|PackedHorizon['skyline']
+  crowns?:HorizonData['crowns']|PackedHorizon['crowns']
+}
+type Crown=[x:number,y:number,z:number,height:number,species:string,seed:number]
+type Flora={makeTile(items:Crown[],lod:number):T.Group}
+type Active={has(key:string):boolean}
+type ModelScene={active:Active; zoo?:{group:{visible:boolean}}; piers?:unknown}
+interface Cell {
+  key:string;i:number;k:number;macroKey:string;x:number;z:number
+  enabled?:boolean;resident?:boolean
+  items?:readonly SkylineEntry[]|SkylineCell;payload?:string|Int16Array
+  building?:Mesh|null;crownList?:Crown[]|null
+}
+interface MacroCanopy {
+  cells:Cell[]
+  group:T.Group|null
+  dirty:boolean
+}
+function freezeStatic(obj:T.Object3D){
+  obj.updateMatrixWorld(true)
+  obj.traverse(o=>{o.matrixAutoUpdate=false})
+}
+const emptyReplacements:ReadonlySet<string>=new Set()
+
+
+type Layout=(building:BuildingFinish & Finish & {mesh:boolean;tri:Int16Array|Int32Array;renderTri?:Float64Array;renderSource?:Uint32Array},cx:number,cz:number,atlas:number[])=>{
+  levels:number;storey:number
+  faces:{q:number;plane?:{spans:number;offset:number;lo:number;hi:number;dx:number;dz:number;finish:number;bottom:number;top:number}}[]
+}
+
+// These shells are needed on cold starts and after a model leaves view.
+// A loaded model can outlive its active tile by more than a kilometre.
+const replacements=new Map<string,Proxy>([
+  ['b881279','paanu'],['b881280','paanu'],['b831889','pier']])
+
+// Carry the surveyed roof profile all the way to the fog, and use the same
+// colour choice as the close material. No flattened wall around a landmark.
+function simplified(weather:WeatherUniforms,map:T.DataTexture,paletted:boolean){
+  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  mat.customProgramCacheKey=()=> 'islands-6'
+  mat.onBeforeCompile=shader=>{
+    const v='varying vec3 rcNormal; varying vec2 rcField; flat varying int rcIndex; \n'
+    Object.assign(shader.uniforms,weather.u,{openings:{value:map},paletted:{value:paletted}})
+    shader.vertexShader=v+'attribute vec4 openingField;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      rcNormal=normal;
+      rcField=openingField.xy/128.-32.;
+      rcIndex=int(openingField.z)+65536*int(openingField.w);
+    `)
+    shader.fragmentShader=v+openingShader+'uniform bool paletted; uniform vec3 skyMid; uniform float night,snow;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      if(rcIndex>0){
+        vec2 st=rcField;
+        vec2 aa=clamp(fwidth(st)*.55,.001,.48);
+        int levels=rcIndex%64;
+        ivec2 cell=ivec2(floor(st));
+        float w=0.;
+        if(cell.x>=0&&cell.y>=0&&cell.y<levels){
+          int address=rcIndex/64+cell.x*levels+cell.y;
+          if(paletted){
+            vec4 codes=openingAt(256+address/4);
+            address=int(codes[address%4]*255.+.5);
+          }
+          vec3 bay=openingAt(address).xyz;
+          vec2 uv=fract(st);
+          vec2 edge=vec2(bay.x-abs(uv.x-.5),min(uv.y-bay.y,bay.z-uv.y));
+          vec2 lightwell=smoothstep(-aa,aa,edge);
+          if(bay.x>0.)w=lightwell.x*lightwell.y;
+        }
+        vec3 window=mix(vec3(.085,.146,.204),skyMid,.32);
+        // Subtle cornice overhang shadow at roofline and grounded plinth shade at street level.
+        float cornice=smoothstep(float(levels)-.55,float(levels)-.05,st.y);
+        float plinth=1.-smoothstep(.0,.55,st.y);
+        diffuseColor.rgb*=1.-cornice*.13-plinth*.08;
+        diffuseColor.rgb=mix(diffuseColor.rgb,window,.69*w);
+        float lit=fract(dot(floor(st),vec2(.27123,.318716)));
+        totalEmissiveRadiance+=night*smoothstep(.72,.86,lit)*w*vec3(.69,.406,.19);
+      }else if(rcNormal.y>.29){
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,skyMid,.14),1.-snow);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.803,.86),snow*.86);
+      }
+    `)
+  }
+  return mat
+}
+
+const pairs=(ring:readonly number[])=>Array.from({length:ring.length/2},(_,i):[number,number]=>[ring[i*2],ring[i*2+1]])
+
+// Rebuild the packed prism of a skyline footprint in tile-local centimetres.
+function prism(ring:readonly number[],base:number,top:number,cx:number,cz:number){
+  const points=pairs(ring).map(([x,z])=>new T.Vector2(Math.round((x-cx)*100),Math.round((z-cz)*100)))
+  const caps=T.ShapeUtils.triangulateShape(points,[])
+  if(!caps.length)return
+  const low=Math.round(base*100),high=Math.round(top*100),out:number[]=[]
+  for(const face of caps)for(const v of face)out.push(points[v].x,high,points[v].y)
+  for(let i=0;i<points.length;i++){
+    const p=points[i],q=points[(i+1)%points.length]
+    out.push(p.x,low,p.y,p.x,high,p.y,q.x,high,q.y,p.x,low,p.y,q.x,high,q.y,q.x,low,q.y)
+  }
+  return new Int32Array(out)
+}
+
+// The first row holds up to 256 RGBA values. Subsequent rows pack four
+// cell codes per texel. Keep the direct layout when it costs no more.
+function palette(atlas:number[]){
+  const cells=atlas.length/4
+  if(Math.ceil(cells/256)<=1+Math.ceil(cells/1024))return atlas
+  const packed=new Array<number>(1024+cells).fill(0)
+  const codes=new Map<number,number>()
+  for(let i=0;i<atlas.length;i+=4){
+    const rgba=atlas[i]|atlas[i+1]<<8|atlas[i+2]<<16|atlas[i+3]<<24
+    let code=codes.get(rgba)
+    if(code===undefined){
+      if(codes.size===256)return atlas
+      code=codes.size
+      codes.set(rgba,code)
+      for(let j=0;j<4;j++)packed[4*code+j]=atlas[i+j]
+    }
+    packed[1024+i/4]=code
+  }
+  return packed
+}
+
+// Only the streamed, packed layout has a fixed 32-byte vertex. Compare all
+// eight words after computing flat normals so no crease gets smoothed.
+function indexPacked(g:T.BufferGeometry){
+  const {position,normal,openingField}=g.attributes
+  if(!(normal instanceof T.InterleavedBufferAttribute)||position.count>65535)return
+  const pos=new Uint32Array(position.array.buffer),surface=new Uint32Array(normal.array.buffer)
+  const field=new Uint32Array(openingField.array.buffer)
+  const count=position.count,indices=new Uint16Array(count)
+  const mask=2**Math.ceil(Math.log2(count*2))-1,table=new Uint16Array(mask+1)
+  let used=0
+  for(let i=0;i<count;i++){
+    const a=3*i,b=2*i
+    let slot=Math.imul(pos[a]^pos[a+1]^pos[a+2]^field[b]^field[b+1],0x9e3779b1)>>>0
+    slot=(slot^(slot>>>16))&mask
+    while(table[slot]){
+      const j=table[slot]-1,c=3*j,d=2*j
+      if(pos[a]===pos[c]&&pos[a+1]===pos[c+1]&&pos[a+2]===pos[c+2]&&
+        surface[a]===surface[c]&&surface[a+1]===surface[c+1]&&surface[a+2]===surface[c+2]&&
+        field[b]===field[d]&&field[b+1]===field[d+1])break
+      slot=(slot+1)&mask
+    }
+    if(!table[slot]){
+      for(let k=0;k<3;k++){
+        pos[3*used+k]=pos[a+k]
+        surface[3*used+k]=surface[a+k]
+      }
+      field[2*used]=field[b]
+      field[2*used+1]=field[b+1]
+      table[slot]=++used
+    }
+    indices[i]=table[slot]-1
+  }
+  g.setIndex(new T.BufferAttribute(indices,1))
+  g.setAttribute('position',new T.BufferAttribute(position.array.slice(0,3*used),3))
+  g.setAttribute('openingField',new T.BufferAttribute(openingField.array.slice(0,4*used),4))
+  const buffer=new T.InterleavedBuffer(normal.array.slice(0,6*used),6)
+  g.setAttribute('normal',new T.InterleavedBufferAttribute(buffer,3,0,true))
+  g.setAttribute('color',new T.InterleavedBufferAttribute(buffer,3,3,true))
+}
+
+export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora,
+  swatch:(b:BuildingFinish & Finish)=>number,metal:(b:BuildingFinish & Finish)=>number,stream=false,
+  builtSites:ReadonlySet<string>=emptyReplacements,layout?:Layout,compact=stream,ordinary?:(b:{id:string})=>boolean){
+  const root=new T.Group(),trees=new T.Group(),byKey=new Map<string,Cell>()
+  const macros=new Map<string,MacroCanopy>()
+  const color=new T.Color()
+  const proxies=new Set<{row:Cell,model:Proxy,mesh:Mesh}>()
+  let emptySkyline:T.MeshLambertMaterial|null=null
+  let lastMobile=false,lastX=0,lastZ=0,lastDist=0,lastActive:Active|null=null,pendingHorizon=false
+  function record(key:string):Cell{
+    const existing=byKey.get(key)
+    if(existing)return existing
+    const [i,k]=key.split('_').map(Number)
+    const macroKey=`${Math.floor(i/4)}_${Math.floor(k/4)}`
+    const row:Cell={key,i,k,macroKey,x:(i+.5)*SIZE,z:(k+.5)*SIZE}
+    byKey.set(key,row)
+    let macro=macros.get(macroKey)
+    if(!macro){macro={cells:[],group:null,dirty:false};macros.set(macroKey,macro)}
+    macro.cells.push(row)
+    return row
+  }
+  function buildings(row:Cell,source:readonly SkylineEntry[]|SkylineCell){
+    const items='rows' in source?source.rows():source
+    const rows=ordinary?items.map(([,,,ring,id])=>({id,ring:pairs(ring)})):[]
+    const near=neighbours(rows,row.x,row.z),shape=outlines(rows,row.x,row.z)
+    const batches=new Map<Proxy|undefined,{pos:number[],rgb:number[],field:number[],atlas:number[]}>()
+    for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide,cuts,register] of items){
+      if(builtSites.has(id))continue
+      const model=replacements.get(id)
+      const batch=batches.get(model)??{pos:[],rgb:[],field:[],atlas:[0,0,0,0]}
+      batches.set(model,batch)
+      const {pos,rgb,field,atlas}=batch
+      const postwar=kind==='postwar'
+      const info={id,kind:postwar?'apartment':kind,postwar,seed:seed||0,facade,floors,base,top,colour,register}
+      if(!raw&&layout&&ordinary?.(info)&&!model){
+        const tri=prism(ring,base,top,row.x,row.z)
+        // The skyline foot includes a 1.8 m foundation skirt.
+        const styled=tri&&dress({...info,base:base+1.8,tri},row.x,row.z,shape(id),near(id),compact)
+        if(styled){
+          // Chimneys are too small to see from here.
+          extrusion(styled.finish,styled.roof?.roof??styled.plant)
+          continue
+        }
+      }
+      const wall=swatch(info),roof=metal(info)
+      // Same bays, colours and slopes as the close shell, without eave boards.
+      function extrusion(b:NonNullable<ReturnType<typeof dress<typeof info & {tri:Int32Array}>>>['finish'],slopes?:Int32Array){
+        const plan=layout!({...b,mesh:false},row.x,row.z,atlas)
+        const body=swatch(b),cover=metal(b)
+        let face=0
+        function emit(tri:Int32Array,q:number,p?:typeof plan.faces[number]['plane']){
+          for(let j=q;j<q+9;j+=3){
+            const x=tri[j]*.01,y=tri[j+1]*.01,z=tri[j+2]*.01
+            if(p?.offset){
+              const u=p.spans*((x*p.dx+z*p.dz)-p.lo)/(p.hi-p.lo),index=p.offset*64+plan.levels
+              field.push(Math.round((u+32)*128),Math.round(((y-b.base)/plan.storey+32)*128),index&65535,index>>>16)
+            }else field.push(0,0,0,0)
+            pos.push(x+row.x,y,z+row.z)
+            rgb.push(color.r,color.g,color.b)
+          }
+        }
+        for(let q=0;q<b.tri.length;q+=9){
+          const p=plan.faces[face]?.q===q?plan.faces[face++].plane:undefined
+          color.setHex(p?body:cover)
+          emit(b.tri,q,p)
+        }
+        color.setHex(cover)
+        if(slopes)for(let q=0;q<slopes.length;q+=9)emit(slopes,q)
+      }
+      if(raw){
+        const repair=!wide&&legacyKurviShell(id,raw,row.x,row.z)
+        const tri=repair?bytes(KURVI_SHELL,Int16Array):wide?bytes(raw,Int32Array):bytes(raw,Int16Array)
+        const patch=repair||cuts==null?undefined:renderTriangles(tri,cuts,row.x,row.z)
+        const src=patch?.renderTri??tri
+        // The skyline base includes a 1.8 m foundation skirt. Use the
+        // surveyed shell datum for glazing, as on the close mesh.
+        let low=Infinity,high=-Infinity
+        for(let i=1;i<tri.length;i+=3){low=Math.min(low,tri[i]);high=Math.max(high,tri[i])}
+        const plan=layout?.({...info,base:low*.01,top:high*.01,tri,mesh:true,...patch},row.x,row.z,atlas)
+        let face=0
+        for(let i=0;i<src.length;i+=9){
+          const p=plan?.faces[face]?.q===i?plan.faces[face++].plane:undefined
+          const q=patch?patch.renderSource[i/9]*9:i
+          const a=tri[q+3]-tri[q],b=tri[q+4]-tri[q+1],c=tri[q+5]-tri[q+2]
+          const d=tri[q+6]-tri[q],e=tri[q+7]-tri[q+1],f=tri[q+8]-tri[q+2]
+          const nx=b*f-c*e,ny=c*d-a*f,nz=a*e-b*d
+          color.setHex(ny*ny>.094*(nx*nx+nz*nz)?roof:wall)
+          for(let j=0;j<9;j+=3){
+            if(p?.offset&&plan){
+              const x=src[i+j]*.01,y=src[i+j+1]*.01,z=src[i+j+2]*.01
+              const u=p.spans*((x*p.dx+z*p.dz)-p.lo)/(p.hi-p.lo)
+              const v=p.finish===setback?plan.levels-1+(y-p.bottom)/(p.top-p.bottom):(y-low*.01)/plan.storey
+              const index=p.offset*64+plan.levels
+              field.push(Math.round((u+32)*128),Math.round((v+32)*128),index&65535,index>>>16)
+            }else field.push(0,0,0,0)
+            pos.push(src[i+j]*.01+row.x,src[i+j+1]*.01,src[i+j+2]*.01+row.z)
+            rgb.push(color.r,color.g,color.b)
+          }
+        }
+        continue
+      }
+      const n=ring.length/2,pts=[]
+      color.setHex(wall)
+      for(let i=0;i<n;++i){
+        const j=(i+1)%n,x=ring[i*2],z=ring[i*2+1],a=ring[j*2],b=ring[j*2+1]
+        const spans=Math.max(1,Math.round(Math.hypot(a-x,b-z)/3.2))
+        const levels=Math.max(1,Math.min(60,Math.round((top-base-1.8)/3.37)))
+        const index=unglazed(hall(id)?.kind??kind)?0:atlas.length/4*64+levels
+        if(index)for(let k=0;k<levels*spans;k++)atlas.push(66,55,200,0)
+        const foot=-1.8*levels/Math.max(1,top-base-1.8)
+        for(const [u,v] of [[0,foot],[0,levels],[spans,levels],[0,foot],[spans,levels],[spans,foot]])
+          field.push(Math.round((u+32)*128),Math.round((v+32)*128),index&65535,index>>>16)
+        pos.push(x,base,z, x,top,z, a,top,b, x,base,z, a,top,b, a,base,b)
+        pts.push(new T.Vector2(x,z))
+        for(let v=0;v<6;v++)rgb.push(color.r,color.g,color.b)
+      }
+      color.setHex(roof)
+      for(const face of T.ShapeUtils.triangulateShape(pts,[])){
+        for(const v of face){
+          field.push(0,0,0,0)
+          pos.push(pts[v].x,top,pts[v].y)
+          rgb.push(color.r,color.g,color.b)
+        }
+      }
+    }
+    for(const [model,{pos,rgb,field,atlas}] of batches){
+      if(!pos.length)continue
+      const g=new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+      g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+      // Two fixed-point coordinates and one split 32-bit atlas address.
+      // Six low bits store the column stride, at most 60 storeys.
+      g.setAttribute('openingField',new T.Uint16BufferAttribute(field,4))
+      g.computeVertexNormals();g.computeBoundingSphere()
+      if(compact){packSurface(g);indexPacked(g)}
+      const pixels=compact?palette(atlas):atlas
+      let material:T.MeshLambertMaterial
+      if(pixels.length===4&&pixels[0]===0&&pixels[1]===0&&pixels[2]===0&&pixels[3]===0){
+        if(!emptySkyline){
+          const map=openingMap(g,pixels)
+          emptySkyline=simplified(weather,map,false)
+        }
+        material=emptySkyline
+      }else{
+        const map=openingMap(g,pixels)
+        material=simplified(weather,map,pixels!==atlas)
+        g.addEventListener('dispose',()=>{map.dispose();material.dispose()})
+      }
+      const mesh=new T.Mesh(g,material)
+      if(model)proxies.add({row,model,mesh})
+      else row.building=mesh
+      root.add(mesh)
+      freezeStatic(mesh)
+    }
+  }
+  const species:readonly Crown[4][]=['birch','pine','linden','spruce']
+  function markMacro(row:Cell){
+    const m=macros.get(row.macroKey)
+    if(m)m.dirty=true
+  }
+  function crowns(row:Cell,payload:string|Int16Array){
+    const a=typeof payload==='string'?bytes(payload,Int16Array):payload,p:Crown[]=[]
+    for(let i=0;i<a.length;i+=5){
+      p.push([row.x-96+a[i]*.01,a[i+1]*.01,row.z-96+a[i+2]*.01,a[i+3]*.01,species[a[i+4]],a[i]*1511+a[i+2]])
+    }
+    row.crownList=p
+    markMacro(row)
+  }
+  function flushCrowns(mobile:boolean){
+    for(const macro of macros.values()){
+      if(!macro.dirty)continue
+      macro.dirty=false
+      if(macro.group){
+        macro.group.removeFromParent()
+        const {dispose}:Record<string,unknown>=macro.group.userData
+        if(typeof dispose==='function')dispose.call(macro.group.userData)
+        macro.group=null
+      }
+      const combined:Crown[]=[]
+      for(const cell of macro.cells){
+        if(!cell.enabled||!cell.crownList?.length)continue
+        for(let i=0;i<cell.crownList.length;i++)combined.push(cell.crownList[i])
+      }
+      if(!combined.length)continue
+      const g=flora.makeTile(combined,2)
+      if(mobile)for(const mesh of g.children)mesh.renderOrder=2
+      trees.add(g)
+      freezeStatic(g)
+      macro.group=g
+    }
+  }
+  // Residency is independent of vertex packing and atlas precision.
+  for(const [key,items] of Object.entries(data.skyline)){
+    const row=record(key)
+    if(stream)row.items=items
+    else buildings(row,items)
+  }
+  for(const [key,payload] of Object.entries(data.crowns||{})){
+    const row=record(key)
+    if(stream)row.payload=payload
+    else{
+      row.enabled=true
+      crowns(row,payload)
+    }
+  }
+  if(!stream)flushCrowns(false)
+  let pages=data.pages instanceof Promise?new Map() as HorizonPages:data.pages
+  const later=data.pages instanceof Promise?data.pages.then(value=>{
+    pages=value
+    if(lastActive)selectPages(lastX,lastZ,lastDist+SIZE)
+  }).catch(error=>{console.warn('Distant buildings unavailable',error)}):undefined
+  const loaded=new Set<string>(),loading=new Map<string,Promise<void>>()
+  let wanted=new Set<string>()
+  // A phone can reclaim local page storage. Leave a gap on the skyline and
+  // ask again later. The journey itself does not depend on it.
+  const failed=new Map<string,number>()
+  function request(){
+    if(!pages)return
+    for(const id of wanted){
+      if(loading.size>=2)return
+      if(loaded.has(id)||loading.has(id)||(failed.get(id)??0)>performance.now())continue
+      const page=pages.get(id)
+      if(!page)continue
+      const task=readPage(page).then(rows=>{
+        if(!wanted.has(id))return
+        for(const row of rows)Object.assign(record(row.key),row)
+        loaded.add(id)
+        failed.delete(id)
+        pendingHorizon=true
+      }).catch(error=>{
+        console.warn('Skyline page unavailable',error)
+        failed.set(id,performance.now()+5000)
+      }).finally(()=>{loading.delete(id);request()})
+      loading.set(id,task)
+    }
+  }
+  function selectPages(x:number,z:number,radius:number){
+    if(!pages)return
+    const side=8*SIZE
+    wanted=new Set()
+    for(let i=Math.floor((x-radius)/side);i<=Math.floor((x+radius)/side);i++)
+      for(let j=Math.floor((z-radius)/side);j<=Math.floor((z+radius)/side);j++){
+        const id=i+'_'+j
+        if(pages.has(id))wanted.add(id)
+      }
+    for(const id of loaded)if(!wanted.has(id)){
+      for(const key of new Set(pages.get(id)!.flatMap(part=>part.entries.map(e=>e.key)))){
+        const row=byKey.get(key)!
+        retire(row)
+        byKey.delete(key)
+        const macro=macros.get(row.macroKey)!
+        macro.cells.splice(macro.cells.indexOf(row),1)
+      }
+      loaded.delete(id)
+    }
+    request()
+  }
+  // Reuse the canopy grid for desktop geometry as well. Visit the old
+  // neighbourhood once on a jump so anything outside the new one retires.
+  let nearby:Cell[]=[]
+  function neighbourhood(x:number,z:number,radius:number){
+    const side=4*SIZE,rows:Cell[]=[]
+    for(let i=Math.floor((x-radius)/side);i<=Math.floor((x+radius)/side);i++)
+      for(let j=Math.floor((z-radius)/side);j<=Math.floor((z+radius)/side);j++){
+        const macro=macros.get(i+'_'+j)
+        if(macro)rows.push(...macro.cells)
+      }
+    return rows
+  }
+  function retire(row:Cell){
+    if(row.building){
+      row.building.removeFromParent()
+      row.building.geometry.dispose()
+      row.building=null
+    }
+    for(const entry of proxies)if(entry.row===row){
+      entry.mesh.removeFromParent()
+      entry.mesh.geometry.dispose()
+      proxies.delete(entry)
+    }
+    if(row.crownList){
+      row.crownList=null
+      markMacro(row)
+    }
+    row.resident=false
+  }
+  function show(row:Cell,enable:boolean){
+    const changed=row.enabled!==enable
+    row.enabled=enable
+    if(row.building)row.building.visible=enable
+    if(changed&&row.crownList)markMacro(row)
+  }
+  return {root,trees,byKey,
+    /** Settles when the far skyline has arrived. The menu does not wait for it. */
+    skyline:Promise.resolve(later),
+    /** Pages near the last eye. The first download may still be running. */
+    async ready(patience=0){
+      if(later&&patience)await Promise.race([later,new Promise(resolve=>setTimeout(resolve,patience))])
+      while(loading.size)await Promise.all(loading.values())
+    },
+    hide(key:string){const row=byKey.get(key);if(row)show(row,false)},
+    flush(mobile=lastMobile){lastMobile=mobile;flushCrowns(mobile)},
+    pump(budgetMs:number,maxCells=2){
+      if(!stream||!pendingHorizon||!lastActive)return false
+      const start=performance.now()
+      const load=(lastDist+64)**2
+      let built=0,more=false
+      for(const r of pages?byKey.values():nearby){
+        if(r.resident)continue
+        const d2=(r.x-lastX)**2+(r.z-lastZ)**2
+        if(d2>=load)continue
+        if(built>=maxCells||(built>0&&performance.now()-start>budgetMs)){more=true;break}
+        if(r.items)buildings(r,r.items)
+        if(r.payload)crowns(r,r.payload)
+        r.resident=true
+        show(r,!lastActive.has(r.key)&&d2<lastDist*lastDist)
+        built++
+      }
+      pendingHorizon=more
+      if(built>0&&!more)flushCrowns(lastMobile)
+      return built>0
+    },
+    syncModels(city:ModelScene){
+      for(const {row,model,mesh} of proxies){
+        if(model==='paanu'){
+          mesh.visible=!city.zoo?.group.visible&&(row.enabled===true||city.active.has(row.key))
+        }else if(model==='pier'){
+          mesh.visible=row.enabled===true&&!city.piers
+        }
+      }
+    },
+    update(x:number,z:number,active:Active,distance:number,mobile=false,budgetMs=Infinity){
+      selectPages(x,z,distance+SIZE)
+      lastMobile=mobile;lastX=x;lastZ=z;lastDist=distance;lastActive=active
+      const start=budgetMs<Infinity?performance.now():0
+      const load=(distance+64)**2,release=(distance+SIZE)**2
+      let built=0,more=false
+      if(stream&&!pages){
+        for(const r of nearby)if(r.resident&&(r.x-x)**2+(r.z-z)**2>release)retire(r)
+        nearby=neighbourhood(x,z,distance+SIZE)
+      }
+      for(const r of stream&&!pages?nearby:byKey.values()){
+        const d2=(r.x-x)**2+(r.z-z)**2
+        if(stream){
+          if(r.resident&&d2>release)retire(r)
+          if(!r.resident){
+            if(d2>=load)continue
+            if(budgetMs<Infinity&&built>0&&performance.now()-start>budgetMs){more=true;continue}
+            if(r.items)buildings(r,r.items)
+            if(r.payload)crowns(r,r.payload)
+            r.resident=true
+            built++
+          }
+        }
+        show(r,!active.has(r.key)&&d2<distance*distance)
+      }
+      pendingHorizon=more
+      flushCrowns(mobile)
+    }}
+}

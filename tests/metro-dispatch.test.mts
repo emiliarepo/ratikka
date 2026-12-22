@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {MetroJourney} from '../web/metro/journey.js'
-import {metroService,week} from '../web/metro/service.js'
-import {Dispatch} from '../web/metro/dispatch.js'
-import {M300_LENGTH} from '../web/metro/m300/index.js'
+import {MetroJourney} from '../web/travel/metro/journey.js'
+import {metroService,week} from '../web/travel/metro/service.js'
+import {Dispatch} from '../web/travel/metro/dispatch.js'
+import {M300_LENGTH} from '../web/vehicles/m300/index.js'
 import {alight,board} from './fixtures/metro-doors.mjs'
-import type {Station} from '../web/metro/stations/frame.js'
+import type {Station} from '../web/stations/parts/platforms/frame.js'
 
 // CI has no packed Helsinki tiles. Use the actual timetable fitter, train
 // motion and dispatcher on a straight line with synthetic platform islands.

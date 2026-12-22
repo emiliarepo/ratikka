@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Raycaster,Vector3} from 'three'
-import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {centralKaivotaloThreshold,kaivotaloDoorId,kaivotaloFoot,kaivotaloHead,kaivotaloLocal,
-  kaivotaloRun,kaivotaloWorld,createCentralKaivotaloAccess} from '../web/metro/central/kaivotalo-access.js'
+  kaivotaloRun,kaivotaloWorld,createCentralKaivotaloAccess} from '../web/stations/metro/central/kaivotalo-access.js'
 
 // The stone stair beside the escalators.
 const kaivotaloStoneLane=-2.69

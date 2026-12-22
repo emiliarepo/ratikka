@@ -3,12 +3,12 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import * as T from 'three'
-import {readMetro} from '../web/metrosilta/data.js'
-import {createMetrosilta} from '../web/metrosilta/index.js'
-import {createBores} from '../web/metro/bore/index.js'
-import {alignment,type Direction} from '../web/metro/bore/alignment.js'
-import {createMetroTrain,M300_LENGTH} from '../web/metro/m300/index.js'
-import type {Station} from '../web/metro/stations/index.js'
+import {readMetro} from '../web/town/bridges/metro/data.js'
+import {createMetrosilta} from '../web/town/bridges/metro/index.js'
+import {createBores} from '../web/stations/tunnel/index.js'
+import {alignment,type Direction} from '../web/stations/tunnel/alignment.js'
+import {createMetroTrain,M300_LENGTH} from '../web/vehicles/m300/index.js'
+import type {Station} from '../web/stations/parts/platforms/index.js'
 import {wholeBore} from './fixtures/metro-bore.mjs'
 
 test('both railheads continue through an open island and the bore closes beyond it',()=>{
@@ -192,8 +192,8 @@ test('the city and bore share one rail seam at both mouths and leave REDI clear'
   bore.dispose()
 })
 
-import {sidingBore} from '../web/metro/bore/siding.js'
-import type {TapiolaPocket} from '../web/metro/tapiola-service.js'
+import {sidingBore} from '../web/stations/tunnel/siding.js'
+import type {TapiolaPocket} from '../web/travel/metro/tapiola-service.js'
 
 test('Tapiola siding leaves the running tunnels lined towards Matinkylä',()=>{
   const stations:Station[]=['2000104','2000103'].map((id,i)=>{

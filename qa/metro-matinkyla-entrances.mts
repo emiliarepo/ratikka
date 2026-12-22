@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
-import type {StreetMapApproach} from '../web/metro/access/street-portal.js'
-import {westDoors} from '../web/metro/matinkyla/west.js'
-import {niittykumpuDoors} from '../web/metro/niittykumpu/access.js'
-import type {Entrance,Point} from '../web/metro/stations/frame.js'
+import type {StreetMapApproach} from '../web/stations/parts/access/street-portal.js'
+import {westDoors} from '../web/stations/metro/matinkyla/west.js'
+import {niittykumpuDoors} from '../web/stations/metro/niittykumpu/access.js'
+import type {Entrance,Point} from '../web/stations/parts/platforms/frame.js'
 
 // The west hall meets the island at the midpoint of its western edge.
 const landing:Point=[-9173.1559,-20,-540.507]

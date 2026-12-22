@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import {existsSync, readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {ilmalaSurface} from '../web/landmarks/civic/ilmalantori.js'
-import {Ground, hydrate} from '../web/core/spatial.js'
+import {ilmalaSurface} from '../web/town/landmarks/civic/ilmalantori.js'
+import {Ground, hydrate} from '../web/town/ground/spatial.js'
 
 const city = new URL('../web/city/', import.meta.url)
 const read = (file:string) => readFileSync(new URL(file, city))

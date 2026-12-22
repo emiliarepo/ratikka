@@ -3,12 +3,12 @@ import {existsSync,readFileSync} from 'node:fs'
 import test from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3,type BufferGeometry} from 'three'
-import {hydrate} from '../web/core/spatial.js'
-import {footprint} from '../web/metro/access/footprint.js'
-import {createRata} from '../web/rata/index.js'
-import {cutAround,finish,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/rata/ground-cuts.js'
-import {openPlatform,platformTops,sinkGround} from '../web/rata/platform-ground.js'
-import {Batch,paint,xyz} from '../web/view/mesh.js'
+import {hydrate} from '../web/town/ground/spatial.js'
+import {footprint} from '../web/stations/parts/access/footprint.js'
+import {createRata} from '../web/stations/rail/index.js'
+import {cutAround,finish,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/stations/rail/ground-cuts.js'
+import {openPlatform,platformTops,sinkGround} from '../web/stations/rail/platform-ground.js'
+import {Batch,paint,xyz} from '../web/render/mesh.js'
 
 const heightAt=({x,z,h}:HeightTile,u:number,v:number)=>{
   const i=Math.min(191,Math.floor(u-x)),k=Math.min(191,Math.floor(v-z)),a=k*193+i,s=u-x-i,t=v-z-k

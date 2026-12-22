@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route,type Routes} from '../web/core/route.js'
-import {Timetable,type Trip} from '../web/core/service.js'
-import {DutyTable} from '../web/core/duties.js'
-import {Separation} from '../web/core/separation.js'
-import {Session} from '../web/core/session.js'
-import {isWork} from '../web/core/stock.js'
-import {WorkCars,CLEAR,OUT_OF_SIGHT} from '../web/core/workcars.js'
-import {workSections,workSpecs} from '../web/tyovaunut/spec.js'
+import {Timetable,type Trip} from '../web/travel/service.js'
+import {DutyTable} from '../web/travel/duties.js'
+import {Separation} from '../web/travel/separation.js'
+import {Session} from '../web/travel/session.js'
+import {isWork} from '../web/vehicles/stock.js'
+import {WorkCars,CLEAR,OUT_OF_SIGHT} from '../web/travel/workcars.js'
+import {workSections,workSpecs} from '../web/vehicles/workcars/spec.js'
 
 const week='2026-12-14',DAY=86400
 const days=Array.from({length:7},(_,i)=>new Date(Date.parse(week)+i*DAY*1000).toISOString().slice(0,10))

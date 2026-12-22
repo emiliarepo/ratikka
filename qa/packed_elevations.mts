@@ -3,8 +3,8 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
-import {hydrate} from '../web/core/spatial.js'
-import {readElevations} from '../web/core/elevations.js'
+import {hydrate} from '../web/town/ground/spatial.js'
+import {readElevations} from '../web/town/ground/elevations.js'
 import {record} from '../web/core/rc.js'
 
 function tile(path:string){

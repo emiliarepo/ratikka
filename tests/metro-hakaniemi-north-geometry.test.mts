@@ -1,15 +1,15 @@
 import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {hakaniemiNorthPublic} from '../web/metro/access/native-central-area.js'
-import {hakaniemiDeepCars} from '../web/metro/east/hakaniemi-deep-lifts.js'
-import type {Plan} from '../web/metro/access/passage.js'
+import {hakaniemiNorthPublic} from '../web/stations/metro/admission/native-central-area.js'
+import {hakaniemiDeepCars} from '../web/stations/metro/hakaniemi/deep-lifts.js'
+import type {Plan} from '../web/stations/parts/access/passage.js'
 
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {crossedStreetPortal} from '../web/metro/access/street-portal.js'
-import {stationStep} from '../web/metro/access/walk-surface.js'
-import {createHakaniemiNorthGeometry} from '../web/metro/east/hakaniemi-north-geometry.js'
-import {hakaniemiNorthBank as flights,hakaniemiNorthFlightFit as profile} from '../web/metro/east/hakaniemi-north-fit.js'
-import {stationFrame,type Point} from '../web/metro/stations/frame.js'
+import {crossedStreetPortal} from '../web/stations/parts/access/street-portal.js'
+import {stationStep} from '../web/stations/parts/access/walk-surface.js'
+import {createHakaniemiNorthGeometry} from '../web/stations/metro/hakaniemi/north-geometry.js'
+import {hakaniemiNorthBank as flights,hakaniemiNorthFlightFit as profile} from '../web/stations/metro/hakaniemi/north-fit.js'
+import {stationFrame,type Point} from '../web/stations/parts/platforms/frame.js'
 import {Raycaster,Vector3} from 'three'
 
 function samples(i:number,across=0){

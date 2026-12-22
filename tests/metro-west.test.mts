@@ -1,17 +1,17 @@
-import {complete} from '../web/view/works.js'
-import { islandCanopy } from '../web/metro/stations/islands.js';
+import {complete} from '../web/core/works.js'
+import { islandCanopy } from '../web/stations/parts/platforms/islands.js';
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {CanvasTexture,Group,Mesh,Raycaster,Texture,Vector3} from 'three'
-import {accessPoints} from '../web/metro/entrances/index.js'
-import {passage} from '../web/metro/passage/layout.js'
+import {accessPoints} from '../web/stations/parts/entrances/index.js'
+import {passage} from '../web/stations/parts/passage/layout.js'
 import {PassageWalk} from './fixtures/passage-walk.mjs'
-import {harbourMouth} from '../web/metro/west/junction.js'
-import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
-import {harbourPlatform} from '../web/metro/west/harbour.js'
-import {suspendedClock} from '../web/metro/west/clock.js'
-import {WestPanels} from '../web/metro/west/panels.js'
-import {iceField} from '../web/metro/west/platform.js'
+import {harbourMouth} from '../web/stations/metro/ruoholahti/junction.js'
+import {Batch,stationFrame,type Station} from '../web/stations/parts/platforms/frame.js'
+import {harbourPlatform} from '../web/stations/metro/ruoholahti/harbour.js'
+import {suspendedClock} from '../web/stations/metro/west/clock.js'
+import {WestPanels} from '../web/stations/metro/west/panels.js'
+import {iceField} from '../web/stations/metro/west/platform.js'
 
 // The ten-stop and eight-stop packs share Ruoholahti. Keep a small, actual
 // ten-stop geometry fixture so a shorter service cannot silently skip this QA.

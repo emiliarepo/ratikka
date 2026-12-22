@@ -1,12 +1,12 @@
 // Compile with the application sources but never emit this file to web/.
-import {Cab,FixedClock,type CabSave,type DriveInput} from '../../src/core/drive.js'
+import {Cab,FixedClock,type CabSave,type DriveInput} from '../../src/travel/drive.js'
 import {stepWalker,type WalkInput,type WalkGround} from '../../src/core/stride.js'
 import type {Route} from '../../src/core/route.js'
-import type {Sample} from '../../src/core/service.js'
+import type {Sample} from '../../src/travel/service.js'
 import {cabEnd,openAtRest,
-  type PlatformGround,type Position,type Rider} from '../../src/interior/index.js'
-import {sectionLayout} from '../../src/interior/layout.js'
-import {x54} from '../../src/tram/interior.js'
+  type PlatformGround,type Position,type Rider} from '../../src/vehicles/saloon/index.js'
+import {sectionLayout} from '../../src/vehicles/saloon/layout.js'
+import {x54} from '../../src/vehicles/artic/interior.js'
 
 type Pedestrian = Rider & Position
 

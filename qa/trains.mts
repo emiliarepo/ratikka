@@ -3,9 +3,9 @@
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {assertPaths,routesFrom,wholeRoutes,type Pose} from '../web/core/route.js'
-import {DutyTable,surfaceRoutes} from '../web/core/duties.js'
+import {DutyTable,surfaceRoutes} from '../web/travel/duties.js'
 import {record} from '../web/core/rc.js'
-import {trainLength,trains} from '../web/core/train-type.js'
+import {trainLength,trains} from '../web/vehicles/train-type.js'
 import {readRC} from './ajot.mjs'
 
 // The longest train is an Sm7. Both types are this wide.

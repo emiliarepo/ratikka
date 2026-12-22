@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {stationStep,type StationContact} from '../web/metro/access/walk-surface.js'
+import {stationStep,type StationContact} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {createCentralKaivotaloAccess} from '../web/metro/central/kaivotalo-access.js'
+import {createCentralKaivotaloAccess} from '../web/stations/metro/central/kaivotalo-access.js'
 import {centralKaivotaloArcadeContains,createKaivotaloArcade,kaivotaloArcadeHeight,
-  kaivotaloArcadeStart} from '../web/metro/central/kaivotalo-arcade.js'
+  kaivotaloArcadeStart} from '../web/stations/metro/central/kaivotalo-arcade.js'
 
 test('B corner arcade joins the actual open inner door both ways without claiming adjacent building ground',()=>{
   const arcade=createKaivotaloArcade(),b=createCentralKaivotaloAccess('light')

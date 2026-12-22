@@ -27,7 +27,7 @@ class IgnoreRules(unittest.TestCase):
                 (repo / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(ROOT / name, repo / name)
             rules.write_text(original)
-            for name in ("src/main.ts", "src/marine/index.ts", "scripts/vendor.mts",
+            for name in ("src/main.ts", "src/town/water/boats/index.ts", "scripts/vendor.mts",
                          "qa/page/traverse.ts", "desktop/main.cts"):
                 path = repo / name
                 path.parent.mkdir(parents=True, exist_ok=True)

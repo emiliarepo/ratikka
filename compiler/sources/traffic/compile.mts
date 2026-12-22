@@ -1,7 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {meta,ground,cityHash,out,packRoads,paths} from './city.mjs'
-import type {Road} from '../../../web/traffic/flow/map.js'
+import type {Road} from '../../../web/life/traffic/flow/map.js'
 
 type Vec2 = [number,number]
 type Vec3 = [number,number,number]

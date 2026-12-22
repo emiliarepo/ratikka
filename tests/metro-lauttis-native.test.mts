@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {lauttisBankDryAt,lauttisLink as M,otavantieMain as B} from '../web/metro/west/lauttasaari-street.js'
+import {lauttisBankDryAt,lauttisLink as M,otavantieMain as B} from '../web/stations/metro/lauttasaari/street.js'
 
 test('Water is cut across the real B bank at sea level, never the outer paving or the upper/lower room',()=>{
   let witnesses=0

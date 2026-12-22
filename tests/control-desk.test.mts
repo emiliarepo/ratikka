@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,Float32BufferAttribute,Group,Mesh,Ray,Vector3} from 'three'
-import {instruments} from '../web/desk/parts.js'
+import {instruments} from '../web/vehicles/desk/parts.js'
 
 test('Cab lever picking respects the body transform and restores position and colour',()=>{
   const geometry=new BufferGeometry()

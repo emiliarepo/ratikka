@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url'
 import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import type {Paths} from '../../../web/core/route.js'
-import type {GroundMeta,Tile} from '../../../web/core/spatial.js'
+import type {GroundMeta,Tile} from '../../../web/town/ground/spatial.js'
 
 type TrafficMeta = GroundMeta & {origin: [number,number]}
 type SurfaceTile = Pick<Tile,'h'|'blocked'|'ground'|'x'|'z'|'dim'|'factor'|'key'>
@@ -13,9 +13,9 @@ export const web=resolve(process.argv[2]||'web')
 export const out='.local/traffic/'
 const moduleAt=<Module,>(name: string): Promise<Module>=>import(pathToFileURL(resolve(web,name)).href)
 export const {Route}=await moduleAt<typeof import('../../../web/core/route.js')>('core/route.js')
-const {Ground,hydrate}=await moduleAt<typeof import('../../../web/core/spatial.js')>('core/spatial.js')
-const {section}=await moduleAt<typeof import('../../../web/bridges/profile.js')>('bridges/profile.js')
-export const {packRoads}=await moduleAt<typeof import('../../../web/traffic/flow/map.js')>('traffic/flow/map.js')
+const {Ground,hydrate}=await moduleAt<typeof import('../../../web/town/ground/spatial.js')>('town/ground/spatial.js')
+const {section}=await moduleAt<typeof import('../../../web/town/bridges/profile.js')>('town/bridges/profile.js')
+export const {packRoads}=await moduleAt<typeof import('../../../web/life/traffic/flow/map.js')>('life/traffic/flow/map.js')
 const hash=createHash('sha256')
 function read<Payload,>(name: string): Payload {
   const blob=readFileSync(resolve(web,'city',name))

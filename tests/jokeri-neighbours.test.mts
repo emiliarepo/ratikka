@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Mesh,MeshLambertMaterial} from 'three'
-import {createJokeriNeighbours} from '../web/landmarks/jokeri-neighbours/index.js'
-import {sites} from '../web/landmarks/jokeri-neighbours/sites.js'
+import {createJokeriNeighbours} from '../web/town/landmarks/jokeri-neighbours/index.js'
+import {sites} from '../web/town/landmarks/jokeri-neighbours/sites.js'
 
 test('smaller networks never build line 15 neighbours',()=>{
   const kit=createJokeriNeighbours(false,2)

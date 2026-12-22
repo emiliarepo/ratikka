@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,BufferGeometry,Material,Mesh,MeshBasicMaterial} from 'three'
-import {createBussikatos} from '../web/landmarks/bussikatos/index.js'
-import {services} from '../web/landmarks/bussikatos/signs.js'
-import {hydrate,localSurface} from '../web/core/spatial.js'
+import {createBussikatos} from '../web/town/landmarks/bussikatos/index.js'
+import {services} from '../web/town/landmarks/bussikatos/signs.js'
+import {hydrate,localSurface} from '../web/town/ground/spatial.js'
 
 const c=Math.cos(.052),s=Math.sin(.052)
 const world=(x:number,z:number): [number,number]=>[x*c+z*s-200,z*c-x*s-100]

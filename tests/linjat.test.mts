@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {directionLabel,stationConnections,connectingStop,matches,reverse,atPlatform,type Direction} from '../web/linjat/model.js'
+import {directionLabel,stationConnections,connectingStop,matches,reverse,atPlatform,type Direction} from '../web/ui/lines/model.js'
 
 const directions: Direction[]=[
   {line:'A',key:'coast',ride:false,destination: 'Terminus',stops:[{code:'H1',name:'Stop H1'}]},
@@ -26,7 +26,7 @@ test('line search handles exact numbers, stop codes and Swedish place names',()=
   for(const query of ['1','3','11','Nihti 1','Katajanokka'])assert.ok(!matches(d,query),query)
 })
 
-import {lineRows,runningDays} from '../web/linjat/model.js'
+import {lineRows,runningDays} from '../web/ui/lines/model.js'
 
 test('one entry per line preserves selection and a one-direction stop match',()=>{
   const network=directions.map(d=>({...d,stops:d.stops.map(s=>({...s,name:s.code+' stop'}))}))
@@ -41,7 +41,7 @@ test('lines 1 and 5 run on weekdays',()=>{
   for(const line of ['1','5'])assert.equal(runningDays(line),'Mon–Fri')
 })
 
-import {isBeta} from '../web/linjat/model.js'
+import {isBeta} from '../web/ui/lines/model.js'
 test('Only playable Metro lines carry the Beta badge',()=>{
   for(const line of ['M1','M2']){
     assert.ok(isBeta({line,ride:true}))
@@ -86,8 +86,8 @@ test('Ring Rail selector follows the stops before the airport on a circular jour
   assert.equal(directionLabel({...d,vehicle:undefined}),'Helsinki')
 })
 
-import {drawnLines,railBadges} from '../web/kartta/network.js'
-import type {XY} from '../web/kartta/data.js'
+import {drawnLines,railBadges} from '../web/ui/map/network.js'
+import type {XY} from '../web/ui/map/data.js'
 const service=(line:string,extra:Partial<Direction>={}):Direction=>
   ({key:line+'-0',line,ride:true,destination:'End',stops:[{code:'H1',name:'Start'}],...extra})
 

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,InstancedMesh,MeshLambertMaterial,Vector3,Matrix4,Color} from 'three'
-import {otherBridges} from '../web/decks/index.js'
-import {railings} from '../web/decks/railings.js'
-import type {Vertex} from '../web/view/mesh.js'
+import {otherBridges} from '../web/town/bridges/raised/index.js'
+import {railings} from '../web/town/bridges/raised/railings.js'
+import type {Vertex} from '../web/render/mesh.js'
 
 test('instanced railings keep posts plumb, follow the deck slope and release their own buffers',()=>{
   const material=new MeshLambertMaterial()

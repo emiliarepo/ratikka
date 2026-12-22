@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
-import type {Ground} from '../web/core/spatial.js'
-import {ALL_SPECIES, createWildlifeRigs} from '../web/wildlife/models.js'
-import {instantiateWildlifeRig, poseWildlife} from '../web/wildlife/animate.js'
-import {settle, stepAnimal} from '../web/wildlife/motion.js'
-import {isSafeWildlifeSpot, sampleTileHabitats} from '../web/wildlife/index.js'
+import type {Ground} from '../web/town/ground/spatial.js'
+import {ALL_SPECIES, createWildlifeRigs} from '../web/life/wildlife/models.js'
+import {instantiateWildlifeRig, poseWildlife} from '../web/life/wildlife/animate.js'
+import {settle, stepAnimal} from '../web/life/wildlife/motion.js'
+import {isSafeWildlifeSpot, sampleTileHabitats} from '../web/life/wildlife/index.js'
 
 type MockGround = Pick<Ground, 'surface'>
 

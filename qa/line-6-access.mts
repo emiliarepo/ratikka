@@ -5,12 +5,12 @@ import {join} from 'node:path'
 import test from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {routesFrom} from '../web/core/route.js'
-import {stopPoint} from '../web/core/session.js'
-import {cellKey,Ground,hydrate,levelPaths,offset} from '../web/core/spatial.js'
-import {x54} from '../web/tram/interior.js'
-import {supportsX54} from '../web/core/stock.js'
-import {valmet} from '../web/valmet/interior.js'
-import {x34} from '../web/x34/interior.js'
+import {stopPoint} from '../web/travel/session.js'
+import {cellKey,Ground,hydrate,levelPaths,offset} from '../web/town/ground/spatial.js'
+import {x54} from '../web/vehicles/artic/interior.js'
+import {supportsX54} from '../web/vehicles/stock.js'
+import {valmet} from '../web/vehicles/valmet/interior.js'
+import {x34} from '../web/vehicles/x34/interior.js'
 
 const city=process.argv[2]
 assert(city,'Usage: node qa/line-6-access.mjs CITY [DIRECTION ...]')

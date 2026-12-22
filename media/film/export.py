@@ -8,7 +8,7 @@ sys.path.insert(0,str(ROOT / 'qa'))
 from browser import serve, chromium
 
 EXPORT="""async()=>{
- const {createTram}=await import('./tram/index.js')
+ const {createTram}=await import('./vehicles/artic/index.js')
  const {GLTFExporter}=await import('./exporter.js')
  const T=await import('three')
  const tram=createTram({line:'12',destination:'Rautatientori',detail:'high',fleetNumber:638})

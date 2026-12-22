@@ -1,12 +1,12 @@
-import {complete} from '../web/view/works.js'
-import {room} from '../web/metro/vuosaari/room.js'
+import {complete} from '../web/core/works.js'
+import {room} from '../web/stations/metro/vuosaari/room.js'
 import {uploads,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {branchGame} from './fixtures/vuosaari-game.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import type {MetroData} from '../web/metro/data.js'
-import {metroService} from '../web/metro/service.js'
+import type {MetroData} from '../web/travel/metro/data.js'
+import {metroService} from '../web/travel/metro/service.js'
 import {alight,board} from './fixtures/metro-doors.mjs'
 
 const file=process.env.VUOSAARI_FILE

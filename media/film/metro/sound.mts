@@ -1,9 +1,9 @@
-import type {MetroSoundFrame} from '../../../src/metro/sound/cues.js'
+import type {MetroSoundFrame} from '../../../src/audio/metro/cues.js'
 
 // Schedule the stock motor, ventilation, door and rail graph at picture time.
 export async function render(automation:(MetroSoundFrame|null)[],fps:number){
-  const path:string='/metro/sound/index.js'
-  const api:typeof import('../../../src/metro/sound/index.js')=await import(path)
+  const path:string='/audio/metro/index.js'
+  const api:typeof import('../../../src/audio/metro/index.js')=await import(path)
   const c=new OfflineAudioContext(2,automation.length*48000/fps,48000)
   let time=0
   Object.defineProperty(c,'currentTime',{get:()=>time})

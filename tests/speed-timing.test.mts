@@ -8,7 +8,7 @@ import {gzipSync} from 'node:zlib'
 import {fileURLToPath} from 'node:url'
 
 const cli=fileURLToPath(new URL('../compiler/sources/speeds/timing.mjs',import.meta.url))
-const core=fileURLToPath(new URL('../web/core/',import.meta.url))
+const web=fileURLToPath(new URL('../web/',import.meta.url))
 
 test('speed counterfactual keeps baseline assertions and reports only mapped changes',async()=>{
   const scratch=await mkdtemp(join(tmpdir(),'ratikka-speed-'))
@@ -16,7 +16,7 @@ test('speed counterfactual keeps baseline assertions and reports only mapped cha
     const city=join(scratch,'web','city'),speeds=join(scratch,'compiler','sources','speeds')
     await mkdir(city,{recursive:true})
     await mkdir(speeds,{recursive:true})
-    await symlink(core,join(scratch,'web','core'))
+    for(const name of ['core','travel'])await symlink(join(web,name),join(scratch,'web',name))
     const command=join(speeds,'timing.mjs')
     await copyFile(cli,command)
     const keys=['12-0','12-1']

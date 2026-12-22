@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group} from 'three'
-import {finish} from '../web/rata/ground-cuts.js'
-import {stationLifts} from '../web/rata/station-lifts.js'
-import {joinIslands,mainLine,islandOpenings,islandPaving} from '../web/rata/main-line.js'
-import {Batch,xyz} from '../web/view/mesh.js'
+import {finish} from '../web/stations/rail/ground-cuts.js'
+import {stationLifts} from '../web/stations/rail/station-lifts.js'
+import {joinIslands,mainLine,islandOpenings,islandPaving} from '../web/stations/rail/main-line.js'
+import {Batch,xyz} from '../web/render/mesh.js'
 
 for(const hz of [15,60])test('Independent through lifts at '+hz+' Hz',()=>{
   const root=new Group()

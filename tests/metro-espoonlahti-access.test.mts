@@ -1,14 +1,14 @@
-import {complete} from '../web/view/works.js'
+import {complete} from '../web/core/works.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
-import {crossedStreetPortal} from '../web/metro/access/street-portal.js'
-import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
-import {espoonlahtiAccess,espoonlahtiRoom} from '../web/metro/espoonlahti/access.js'
-import {cars,centre,cutOutline,foot,hall,head,platform,solmutori,square,transfer,type StreetFit} from '../web/metro/espoonlahti/plan.js'
-import {alaHall} from '../web/metro/stations/ala.js'
-import {signs} from '../web/metro/stations/finishes.js'
-import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
+import {crossedStreetPortal} from '../web/stations/parts/access/street-portal.js'
+import {advanceWalkSupport,stationStep} from '../web/stations/parts/access/walk-surface.js'
+import {espoonlahtiAccess,espoonlahtiRoom} from '../web/stations/metro/espoonlahti/access.js'
+import {cars,centre,cutOutline,foot,hall,head,platform,solmutori,square,transfer,type StreetFit} from '../web/stations/metro/espoonlahti/plan.js'
+import {alaHall} from '../web/stations/parts/platforms/ala.js'
+import {signs} from '../web/stations/parts/platforms/finishes.js'
+import {Batch,stationFrame,type Point,type Station} from '../web/stations/parts/platforms/frame.js'
 
 const station:Station={id:'2000110',fi:'Espoonlahti',sv:'Esboviken',entrances:[],platform:[
   [-16215.983,-13.5,2205.8809],[-16154.5337,-13.5,2271.6379],

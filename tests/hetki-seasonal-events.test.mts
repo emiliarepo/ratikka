@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {InstancedMesh} from 'three'
-import {Ground,cellKey,hydrate} from '../web/core/spatial.js'
+import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
 import {assertPaths,routesFrom} from '../web/core/route.js'
-import {createHetki} from '../web/hetki/index.js'
-import {street,onStage} from '../web/hetki/street.js'
-import {seasonalStreet,seasonalProps} from '../web/hetki/seasons.js'
+import {createHetki} from '../web/life/encounters/index.js'
+import {street,onStage} from '../web/life/encounters/street.js'
+import {seasonalStreet,seasonalProps} from '../web/life/encounters/seasons.js'
 
 const url=(name:string)=>new URL('../web/city/'+name,import.meta.url)
 const read=(name:string)=>JSON.parse(gunzipSync(readFileSync(url(name+'.rc'))).toString())

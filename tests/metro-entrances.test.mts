@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {readMetro} from '../web/metro/data.js'
-import {accessPoints} from '../web/metro/entrances/index.js'
-import type {Station} from '../web/metro/stations/index.js'
+import {readMetro} from '../web/travel/metro/data.js'
+import {accessPoints} from '../web/stations/parts/entrances/index.js'
+import type {Station} from '../web/stations/parts/platforms/index.js'
 
 test('Kamppi A returns on the pavement, facing along the street',()=>{
   const station:Station={id:'1000102',fi:'Kamppi',sv:'Kampen',platform:[],entrances:[

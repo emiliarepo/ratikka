@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {makeHelmaSurface,triangleHeight,type Face} from '../web/metro/tapiola/helma-surface.js'
-import type {Point} from '../web/metro/stations/frame.js'
+import {makeHelmaSurface,triangleHeight,type Face} from '../web/stations/metro/tapiola/helma-surface.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 const P=(x:number,y:number,z:number):Point=>[x,y,z]
 function rect(x:number,z:number,dx:number,dz:number,y:number,slope=0):Face[]{

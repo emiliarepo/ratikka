@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {InstancedMesh} from 'three'
-import type {Ground} from '../web/core/spatial.js'
-import {createHetki,type HetkiFrame} from '../web/hetki/index.js'
-import {createTimeline,interpolateWaypoints,isGateOpen} from '../web/hetki/choreography.js'
-import {setPieceSites,type SetPieceSite} from '../web/hetki/setpieces.js'
-import {lawns,programme} from '../web/hetki/popups.js'
+import type {Ground} from '../web/town/ground/spatial.js'
+import {createHetki,type HetkiFrame} from '../web/life/encounters/index.js'
+import {createTimeline,interpolateWaypoints,isGateOpen} from '../web/life/encounters/choreography.js'
+import {setPieceSites,type SetPieceSite} from '../web/life/encounters/setpieces.js'
+import {lawns,programme} from '../web/life/encounters/popups.js'
 
 function snapshot({group}:ReturnType<typeof createHetki>){
   return group.children

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Mesh,MeshLambertMaterial} from 'three'
-import {createAalto,doors,replacedIds} from '../web/landmarks/aalto/index.js'
-import {sites} from '../web/landmarks/aalto/sites.js'
-import {cityReplacements} from '../web/landmarks/replacements.js'
+import {createAalto,doors,replacedIds} from '../web/town/landmarks/aalto/index.js'
+import {sites} from '../web/town/landmarks/aalto/sites.js'
+import {cityReplacements} from '../web/town/landmarks/replacements.js'
 
 test('campus stays out of the smaller city and preserves A Bloc ownership',()=>{
   const kit=createAalto(false)

@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Solids,type Bystander,type SolidTile} from '../web/core/solids.js'
+import {Solids,type Bystander,type SolidTile} from '../web/town/ground/solids.js'
 import {stepWalker} from '../web/core/stride.js'
-import {interior} from '../web/core/stock.js'
+import {interior} from '../web/vehicles/stock.js'
 import {Route} from '../web/core/route.js'
 
 const open={move:(p:{x:number;z:number},dx:number,dz:number)=>{p.x+=dx;p.z+=dz;return true}}

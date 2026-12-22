@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {packedEntrances} from '../qa/metro-matinkyla-entrances.mjs'
-import {Ground} from '../web/core/spatial.js'
-import {westHall as matinkyla} from '../web/metro/matinkyla/room.js'
-import {westWorld} from '../web/metro/matinkyla/west.js'
-import {world} from '../web/metro/niittykumpu/access.js'
-import {westHall as niittykumpu} from '../web/metro/niittykumpu/room.js'
-import type {Entrance,Point,Station} from '../web/metro/stations/frame.js'
-import {registeredWestHall as urheilupuisto} from '../web/metro/west/urheilupuisto.js'
+import {Ground} from '../web/town/ground/spatial.js'
+import {westHall as matinkyla} from '../web/stations/metro/matinkyla/room.js'
+import {westWorld} from '../web/stations/metro/matinkyla/west.js'
+import {world} from '../web/stations/metro/niittykumpu/access.js'
+import {westHall as niittykumpu} from '../web/stations/metro/niittykumpu/room.js'
+import type {Entrance,Point,Station} from '../web/stations/parts/platforms/frame.js'
+import {registeredWestHall as urheilupuisto} from '../web/stations/metro/urheilupuisto/index.js'
 
 const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
 const halls=[

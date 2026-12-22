@@ -1,4 +1,4 @@
-import {createRaide} from '../../src/raide/index.js'
+import {createRaide} from '../../src/town/landmarks/central-tracks/index.js'
 import type {Object3D} from 'three'
 
 declare const data:unknown, yard:Object3D, train:{group:Object3D}

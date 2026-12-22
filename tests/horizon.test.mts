@@ -4,12 +4,12 @@ import {gzipSync} from 'node:zlib'
 import {Color,Group,Mesh} from 'three'
 import {createHash,randomBytes} from 'node:crypto'
 import {sha256} from '../web/core/sha256.js'
-import {decodeHorizon,readPage,type HorizonPages,type HorizonTerrain} from '../web/view/horizon.js'
-import {openHorizon,streamHorizon,type HorizonReply} from '../web/view/horizon-stream.js'
-import {horizonData} from '../web/view/scene-data.js'
-import {skirtDrop,terrainKit} from '../web/view/terrain.js'
-import {makeHorizon} from '../web/view/buildings.js'
-import type {HorizonData} from '../web/view/distant.js'
+import {decodeHorizon,readPage,type HorizonPages,type HorizonTerrain} from '../web/town/ground/horizon.js'
+import {openHorizon,streamHorizon,type HorizonReply} from '../web/town/ground/horizon-stream.js'
+import {horizonData} from '../web/scene/scene-data.js'
+import {skirtDrop,terrainKit} from '../web/town/ground/terrain.js'
+import {makeHorizon} from '../web/town/buildings/index.js'
+import type {HorizonData} from '../web/town/ground/distant.js'
 
 const base64=(data:Uint8Array|Int16Array)=>Buffer.from(data.buffer,data.byteOffset,data.byteLength).toString('base64')
 const encode=(value:unknown)=>new TextEncoder().encode(JSON.stringify(value)).buffer

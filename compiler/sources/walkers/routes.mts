@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {load,type WalkLoop} from './city.mjs'
 import type {Pose} from '../../../web/core/route.js'
-import type {Surface} from '../../../web/core/spatial.js'
+import type {Surface} from '../../../web/town/ground/spatial.js'
 
 type Coordinate = [id: number, x: number, z: number]
 type FootGraph = {ways: [id: number, crossing: boolean, chain: Coordinate[]][]; crossings: number[]; osm: string}

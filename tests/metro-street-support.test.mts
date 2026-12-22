@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 import {tramSession} from './fixtures/tram-session.mjs'
-import {MetroClient} from '../web/metro/client.js'
+import {MetroClient} from '../web/scene/metro-client.js'
 import {journeyCommand} from '../web/ui/journey-command.js'
-import {StreetPortals} from '../web/metro/access/street-portal.js'
-import {createHakaniemiMarket} from '../web/metro/east/hakaniemi-front.js'
+import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
+import {createHakaniemiMarket} from '../web/stations/metro/hakaniemi/front.js'
 
 test('Walk from Siltasaarenkatu to the shops by lift, Continue below ground and return by escalator',
   {skip:!geometryDir},async()=>{

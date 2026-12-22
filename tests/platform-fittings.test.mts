@@ -1,13 +1,13 @@
-import {Solids} from '../web/core/solids.js'
+import {Solids} from '../web/town/ground/solids.js'
 import {stepWalker} from '../web/core/stride.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,BoxGeometry,BufferAttribute,BufferGeometry,Group,Mesh,MeshBasicMaterial,Triangle,Vector3} from 'three'
-import type {Berth} from '../web/rata/berths.js'
-import {finish} from '../web/rata/ground-cuts.js'
-import {status,timetabled,timeOf} from '../web/rata/departures.js'
-import {furnish,survey,type Spot} from '../web/rata/platform-fittings.js'
-import {heightOn} from '../web/rata/platform-ground.js'
+import type {Berth} from '../web/stations/rail/berths.js'
+import {finish} from '../web/stations/rail/ground-cuts.js'
+import {status,timetabled,timeOf} from '../web/stations/rail/departures.js'
+import {furnish,survey,type Spot} from '../web/stations/rail/platform-fittings.js'
+import {heightOn} from '../web/stations/rail/platform-ground.js'
 
 const context=new Proxy({},{get:()=>()=>undefined,set:()=>true})
 Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>context})}})

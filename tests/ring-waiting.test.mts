@@ -3,8 +3,8 @@ import {existsSync,readFileSync} from 'node:fs'
 import test from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {PerspectiveCamera} from 'three'
-import {ringBerths} from '../web/rata/berths.js'
-import {createWaiting,demand} from '../web/rata/waiting.js'
+import {ringBerths} from '../web/stations/rail/berths.js'
+import {createWaiting,demand} from '../web/stations/rail/waiting.js'
 
 // A straight track to the north with one platform on its right, 1.7 to 8 metres away.
 const paths={routes:{'I-0':{line:'I',length:400,points:Array.from({length:201},(_,i)=>[0,10,-2*i]),

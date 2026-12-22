@@ -1,10 +1,10 @@
 import {gzipSync} from 'node:zlib'
-import {fetchCity} from '../web/core/files.js'
-import {decodeBase64} from '../web/edges/index.js'
+import {fetchCity} from '../web/town/ground/files.js'
+import {decodeBase64} from '../web/town/ground/edges/index.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {routesFrom} from '../web/core/route.js'
-import {Timetable} from '../web/core/service.js'
+import {Timetable} from '../web/travel/service.js'
 
 const key='13-1',week='2026-12-14'
 const route={first:0,last:20,length:20,points:[[0,0,0],[20,0,0]],speed:[30,30],

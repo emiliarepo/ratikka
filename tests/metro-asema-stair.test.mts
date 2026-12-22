@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Raycaster,Vector3} from 'three'
-import {createAsema} from '../web/landmarks/asema/index.js'
-import {asemaJRailSocket} from '../web/metro/central/asematunneli-east.js'
-import {railwayHallFrame,railwayHallJWalk} from '../web/metro/central/railway-hall-j.js'
+import {createAsema} from '../web/town/landmarks/asema/index.js'
+import {asemaJRailSocket} from '../web/stations/metro/central/asematunneli-east.js'
+import {railwayHallFrame,railwayHallJWalk} from '../web/stations/metro/central/railway-hall-j.js'
 
 test('J runs underneath the south façade without intersecting the railway building',()=>{
   const station=createAsema(true)

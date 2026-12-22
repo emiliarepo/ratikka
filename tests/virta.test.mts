@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,InstancedMesh,Matrix4,Vector3,type BufferGeometry} from 'three'
-import {batches} from '../web/life/kit.js'
-import {pedestrians} from '../web/life/people.js'
+import {batches} from '../web/life/people/kit.js'
+import {pedestrians} from '../web/life/people/people.js'
 import {Route,type Stop} from '../web/core/route.js'
-import {Ground,type Platform} from '../web/core/spatial.js'
-import {createWalkers} from '../web/walkers/index.js'
+import {Ground,type Platform} from '../web/town/ground/spatial.js'
+import {createWalkers} from '../web/life/walkers/index.js'
 
 type Update=ReturnType<typeof createWalkers>['update']
 type People=ReturnType<Update>

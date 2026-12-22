@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {appearance,isAppearance} from '../web/ui/appearance.js'
-import {mapPalette} from '../web/kartta/palette.js'
+import {mapPalette} from '../web/ui/map/palette.js'
 
 test('only stored theme choices are valid',()=>{
   assert.deepEqual(['system','light','dark',null,7,true,{},'night','DARK'].filter(isAppearance),['system','light','dark'])

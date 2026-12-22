@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readRC} from '../qa/ajot.mjs'
-import {decodeWalkers,walkerNetwork} from '../web/view/scene-data.js'
-import {Ground} from '../web/core/spatial.js'
-import {createWalkers} from '../web/walkers/index.js'
+import {decodeWalkers,walkerNetwork} from '../web/scene/scene-data.js'
+import {Ground} from '../web/town/ground/spatial.js'
+import {createWalkers} from '../web/life/walkers/index.js'
 
 test('walker identity, yielding, density and clock resets match the original simulation',()=>{
   const bundle:Parameters<typeof createWalkers>[0]={version:1,loops:[

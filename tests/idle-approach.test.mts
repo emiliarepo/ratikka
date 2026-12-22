@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route} from '../web/core/route.js'
-import {trainBody} from '../web/traffic/clearance.js'
-import {createTraffic,overlaps} from '../web/traffic/index.js'
+import {trainBody} from '../web/life/traffic/clearance.js'
+import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
 // Two curved approaches to a shared junction, in local metres. The
 // tram on the south approach cannot start until car 2 leaves. Car 2

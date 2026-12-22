@@ -9,9 +9,9 @@ from qa.browser import OUT, ROOT, chromium, hardware, serve
 
 MOVE=r'''async ({after,quality})=>{
   const T=await import('three')
-  const {hertsiRoute}=await import('/metro/hertsi/access.js')
-  const {createHerttoniemiStudy}=await import('/metro/hertsi/model.js')
-  const {hertsiWorld}=await import('/metro/hertsi/survey.js')
+  const {hertsiRoute}=await import('/stations/metro/hertsi/access.js')
+  const {createHerttoniemiStudy}=await import('/stations/metro/hertsi/model.js')
+  const {hertsiWorld}=await import('/stations/metro/hertsi/survey.js')
   const app=ratikka,{stage}=app,g=stage.city.ground
   app.frame=()=>{}
   const samples=[]

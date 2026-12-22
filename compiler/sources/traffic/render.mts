@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Paths,Point,Routes} from '../../../web/core/route.js'
-import type {GroundMeta} from '../../../web/core/spatial.js'
+import type {GroundMeta} from '../../../web/town/ground/spatial.js'
 import type {TrafficRecord} from './compile.mjs'
 
 // Python serves this module at /render.mjs. Its relative runtime imports
@@ -10,20 +10,20 @@ const [
   {file,fetchCity}, {Ground,hydrate}, {section}, {createSky}, {terrainKit},
   {buildingKit}, {streetScene}, {createLife}, {createTraffic}, {Route}, {createTrack}
 ] = await Promise.all([
-  load<typeof import('../../../web/core/files.js')>('./core/files.js'),
-  load<typeof import('../../../web/core/spatial.js')>('./core/spatial.js'),
-  load<typeof import('../../../web/bridges/profile.js')>('./bridges/profile.js'),
-  load<typeof import('../../../web/view/weather.js')>('./view/weather.js'),
-  load<typeof import('../../../web/view/terrain.js')>('./view/terrain.js'),
-  load<typeof import('../../../web/view/buildings.js')>('./view/buildings.js'),
-  load<typeof import('../../../web/view/street.js')>('./view/street.js'),
-  load<typeof import('../../../web/life/index.js')>('./life/index.js'),
-  load<typeof import('../../../web/traffic/index.js')>('./traffic.js'),
+  load<typeof import('../../../web/town/ground/files.js')>('./town/ground/files.js'),
+  load<typeof import('../../../web/town/ground/spatial.js')>('./town/ground/spatial.js'),
+  load<typeof import('../../../web/town/bridges/profile.js')>('./town/bridges/profile.js'),
+  load<typeof import('../../../web/render/weather.js')>('./render/weather.js'),
+  load<typeof import('../../../web/town/ground/terrain.js')>('./town/ground/terrain.js'),
+  load<typeof import('../../../web/town/buildings/index.js')>('./town/buildings/index.js'),
+  load<typeof import('../../../web/scene/street.js')>('./scene/street.js'),
+  load<typeof import('../../../web/life/people/index.js')>('./life/people/index.js'),
+  load<typeof import('../../../web/life/traffic/index.js')>('./traffic.js'),
   load<typeof import('../../../web/core/route.js')>('./core/route.js'),
   load<{createTrack(routes: Routes, paths: Paths, schedule: {next: () => never[]}): {
     railLayer: T.Object3D; wireLayer: T.Object3D; stops: T.Object3D
     update(camera: T.Camera, state: {night: number; time: number}): void
-  }}>('./view/track.js')
+  }}>('./town/track/index.js')
 ])
 type RenderMeta = GroundMeta & Parameters<typeof terrainKit>[0]
 type Horizon = Parameters<typeof terrainKit>[1]

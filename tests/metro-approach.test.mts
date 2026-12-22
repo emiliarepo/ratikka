@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {approachFloor,type Approach} from '../web/metro/access/approach.js'
-import {gaps} from '../web/metro/stations/hall-finish.js'
-import type {MetroData} from '../web/metro/data.js'
+import {approachFloor,type Approach} from '../web/stations/parts/access/approach.js'
+import {gaps} from '../web/stations/parts/platforms/hall-finish.js'
+import type {MetroData} from '../web/travel/metro/data.js'
 import {branchGame} from './fixtures/vuosaari-game.mjs'
 
 const deck:Approach={

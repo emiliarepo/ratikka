@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
-import {createLighting,type Lighting} from '../web/view/lighting.js'
-import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRenderer} from '../web/view/weather.js'
+import {createLighting,type Lighting} from '../web/render/lighting.js'
+import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRenderer} from '../web/render/weather.js'
 
 const open={levels:{secondary:()=>null,at:()=>null}}
 const driver=new Vector3(179,8,-242),forward=new Vector3(.8,0,-.6)

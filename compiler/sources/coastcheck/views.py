@@ -11,7 +11,7 @@ import stage
 # The isolated QA scene normally omits the production quay, furniture and facade kits.
 assert 'window.hook=()=>{}' in stage.INIT
 stage.INIT = stage.INIT.replace('window.hook=()=>{}', '''
-  const {decorate}=await import('./view/decoration.js')
+  const {decorate}=await import('./town/buildings/decoration.js')
   const details=decorate(city,await file('fronts.json'))
   window.hook=ctx=>details.update(ctx)
 ''')

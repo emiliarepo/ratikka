@@ -1,11 +1,11 @@
-import {complete} from '../web/view/works.js'
+import {complete} from '../web/core/works.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
-import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
-import {signs} from '../web/metro/stations/finishes.js'
-import {getStationProfile} from '../web/metro/stations/profiles.js'
-import {alaHall,type AlaHall} from '../web/metro/stations/ala.js'
+import {Batch,stationFrame,type Station} from '../web/stations/parts/platforms/frame.js'
+import {signs} from '../web/stations/parts/platforms/finishes.js'
+import {getStationProfile} from '../web/stations/parts/platforms/profiles.js'
+import {alaHall,type AlaHall} from '../web/stations/parts/platforms/ala.js'
 
 // Packed corners from the Kivenlahti supplement exercise both taper and
 // float32 precision at the western end of the network without a city bake.

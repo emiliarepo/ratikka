@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {readSceneData} from '../web/view/scene-data.js'
+import {readSceneData} from '../web/scene/scene-data.js'
 
 function bundle(){
   const points=[[0,0,0],[50,0,0]]

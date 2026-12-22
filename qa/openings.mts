@@ -2,12 +2,12 @@
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
-import {hydrate} from '../web/core/spatial.js'
+import {hydrate} from '../web/town/ground/spatial.js'
 import {Color,Mesh} from 'three'
-import {readSceneData} from '../web/view/scene-data.js'
-import {buildingKit,makeHorizon} from '../web/view/buildings.js'
-import {replacements} from '../web/landmarks/replacements.js'
-import {openingData} from '../web/solid/openings.js'
+import {readSceneData} from '../web/scene/scene-data.js'
+import {buildingKit,makeHorizon} from '../web/town/buildings/index.js'
+import {replacements} from '../web/town/landmarks/replacements.js'
+import {openingData} from '../web/town/buildings/solid/openings.js'
 
 if(process.argv[2]==='cost'){
   const file=(name:string):unknown=>{

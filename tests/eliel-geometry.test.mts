@@ -6,7 +6,7 @@ import {BufferAttribute,BufferGeometry,CanvasTexture,Group,Mesh,MeshBasicMateria
 const bytes=(array:ArrayBufferView)=>Buffer.from(array.buffer,array.byteOffset,array.byteLength)
 
 test('Eliel keeps its office façades, rail supports, window tint and sign atlas', async()=>{
-  const module:unknown=await import(new URL('../web/landmarks/eliel/index.js',import.meta.url).href)
+  const module:unknown=await import(new URL('../web/town/landmarks/eliel/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createEliel' in module && typeof module.createEliel==='function')
   const words:string[]=[]
   const context={measureText(text:string){return {width:text.length*58}},save(){},restore(){},scale(){},fillText(text:string){words.push(text)}}
