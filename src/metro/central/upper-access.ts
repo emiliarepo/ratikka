@@ -87,7 +87,6 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
   group.add(belt.group)
   const slab=(a:number,b:number,l:number,r:number,y:number,color=floorColor)=>
     g.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],color)
-  slab(-1.6,.01,-1.85,3.54,0)
   slab(centralUpperRun-.008,thresholdS+1.22,-3.84,4.19,rise)
   // The stone side stair and its silver handrail belong to the same mesh
   // as both combs, and meet the top and bottom floor without invisible gaps.
