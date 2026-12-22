@@ -61,6 +61,7 @@ import {stopSolids} from '../town/stops/footprint.js'
 import {canScreen,createScreen} from '../render/screen.js'
 import {createShadows} from '../render/shadows.js'
 import {showers} from '../render/showers.js'
+import {createCover} from '../render/optics/cover.js'
 import {loadHorizon} from '../town/ground/horizon-stream.js'
 import {Neighbours} from './street.js'
 import {cityCars} from '../life/traffic/index.js'
@@ -443,7 +444,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     city.terminus.showDepartures(routes,source)
   }
   showDepartures(timetabled(table))
-  const weatherFX=showers(scene,sky)
   const track=createTrack(rails,paths,table,{mobile:pointer.matches})
   const upright=posts(track.poleMap,track.furniture)
   lens.clearance.stand(upright)
@@ -453,6 +453,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
   const optics=createOptics(display,scene,camera,sky,city)
+  // Phones keep the few drops of old.
+  const weatherFX=showers(scene,sky,display,mobileBoot?undefined:createCover(display,optics.casters,track.stops))
   const lamplight=mobileBoot?createLamplight(display,city):undefined
   if(lamplight)scene.add(lamplight.halos)
   const lighting=createLighting(city.ground,settings,optics.supported,()=>pointer.matches)
@@ -875,7 +877,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }else speech.cancelVisit()
     }
     marine.update(ctx,camera.position)
-    weatherFX(ctx,game)
+    weatherFX(ctx,game,quality,camera)
     rainlight.update(ctx,settings.ultra?3:settings.quality,reflective,heavyAdvance||tileBuilt)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4

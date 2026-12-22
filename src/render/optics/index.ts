@@ -5,7 +5,7 @@ import {pair} from '../gpu/nodes.js'
 import {vec4} from 'three/tsl'
 import {localLights,type LightCity,type LightTime} from './lamps.js'
 import type {Sky} from '../weather.js'
-import {createDistantSun,type CasterCity} from './distance.js'
+import {createCasters,createDistantSun,type CasterCity} from './distance.js'
 import {cinemaUniforms,createCinema,type CinemaFrame} from './cinema.js'
 import {createMist} from './mist.js'
 import {createSpace} from './space.js'
@@ -41,7 +41,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const glass=cinemaUniforms(),u=opticsUniforms(),sizes=stepSizes()
   const blurred={wide:pair(1,1),glow:pair(1,1),spread:pair(1,1),halo:pair(1,1)}
   const cinema=createCinema(sky,glass)
-  const distance=createDistantSun(display,sky,city),sun=pictureNode(noSun)
+  const casters=createCasters(display,city),distance=createDistantSun(display,sky,city,casters),sun=pictureNode(noSun)
   sun.mergeable=false
   const far=pictureNode(distance.depth)
   // Only WebGPU can fill a grid of air. The fallback keeps the beams of the shade pass.
@@ -196,9 +196,10 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   function dispose(){
     lights.dispose()
     distance.dispose()
+    casters.dispose()
     mist?.dispose()
     const passes=[measure,settle,denoise,highlight,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
     for(const resource of [...targets,...passes])resource.dispose()
   }
-  return {supported,render,warmStreet,resize,release,dispose}
+  return {supported,casters,render,warmStreet,resize,release,dispose}
 }
