@@ -23,7 +23,7 @@ CABS = {
 }
 FLEET = {
     f'{stock}-{view}': [stock, view]
-    for stock in ('M100', 'M200', 'M300', 'sm5', 'x34', 'x54', 'artic', 'valmet', 'sparakoff')
+    for stock in ('M100', 'M200', 'M300', 'sm5', 'sm7', 'x34', 'x54', 'artic', 'valmet', 'sparakoff')
     for view in ('left', 'right', 'front', 'aisle')
 }
 CITY = {
@@ -66,11 +66,11 @@ PROBE = """async ([name, view, look, vehicle]) => {
       if (stock.startsWith('M')) {
         car = (await import('./metro/m300/index.js')).createMetroTrain({stock})
         car.update({pose:s=>({x:0,y:0,z:-s,tx:0,tz:-1})},0)
-      } else if (stock === 'sm5') {
-        const {centres} = await import('./lahijuna/interior.js')
+      } else if (stock === 'sm5' || stock === 'sm7') {
+        const {centres} = (await import('./core/train-type.js')).trains[stock]
         car = (await import('./lahijuna/service.js')).runningTrain({
           number:36,line:'I',destination:'Lentoasema',detail:'high'
-        })
+        }, stock)
         car.sections.forEach(({group},i)=>group.position.z=centres[i])
         car.inside(angle === 'aisle')
       } else if (stock === 'x34') car = (await import('./x34/index.js')).createX34()
