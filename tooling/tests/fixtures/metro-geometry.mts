@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
+import {Mesh,Texture,type Material,type Object3D} from 'three'
 import {Ground,hydrate} from '../../web/core/spatial.js'
 import {stepWalker,type WalkInput} from '../../web/core/stride.js'
 import {readReleasedEastService} from '../../web/metro/data.js'
@@ -52,6 +53,25 @@ export function withStationCanvas<T>(build:()=>T,draw:Partial<CanvasRenderingCon
   finally{
     if(before)Object.defineProperty(globalThis,'document',before)
     else Reflect.deleteProperty(globalThis,'document')
+  }
+}
+
+/** Read pictures as the renderer does for an upload: once for each version,
+ * from the material and from the uniforms its shader adds. */
+export function uploads(){
+  const done=new WeakMap<Texture,number>()
+  return (mesh:Object3D)=>{
+    if(!(mesh instanceof Mesh))return
+    for(const material of [mesh.material].flat() as Material[]){
+      const shader={uniforms:{} as Record<string,{value:unknown}>,vertexShader:'',fragmentShader:''}
+      Reflect.apply(material.onBeforeCompile,material,[shader])
+      for(const map of [...Object.values(material) as unknown[],...Object.values(shader.uniforms).map(u=>u.value)]){
+        if(!(map instanceof Texture)||done.get(map)===map.version)continue
+        done.set(map,map.version)
+        const image=map.image as {width?:number}|null
+        assert.ok(image?.width,'a blank picture was uploaded')
+      }
+    }
   }
 }
 
