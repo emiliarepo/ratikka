@@ -5,6 +5,8 @@ import {Patrol,type Aboard,type Cabin,type Notice} from '../web/scene/inspectors
 import {emptyWallet,holdsTicket,inspectorsBoard,readWallet,VALID} from '../web/scene/inspectors/ticket.js'
 import {flight,slide} from '../web/scene/inspectors/landing.js'
 import {escort,platformSlide,type Vehicle} from '../web/scene/inspectors/vehicle.js'
+import {farDoor,shownOut} from '../web/scene/inspectors/far-door.js'
+import {Route,type Point} from '../web/core/route.js'
 import {audit,seeded} from '../qa/landings.mjs'
 
 const cabin:Cabin={
@@ -156,3 +158,26 @@ test('random catches across the city always land somewhere safe and walkable',
     assert.deepEqual(faults,[])
     assert(catches.filter(c=>c.landing).length>catches.length*.6)
   })
+
+test('the open door of a long-distance train leads back to the platform',()=>{
+  const route=new Route('N32-0',{length:4000,first:58,last:3700,line:'IC',vehicle:'sm5',far:true,
+    points:Array.from({length:2001},(_,i):Point=>[0,0,-i*2]),speed:Array<number>(2001).fill(160),
+    stops:[{s:58,side:1,name:'Helsinki'},{s:3700,side:1,name:'Tampere',edge:true}]})
+  const train={key:'N32-0',s:58,uid:'ic',stock:'kauko',doors:1,doorSide:1 as const,run:{trip:{cars:'Sr3 Ed Ed Eds ERd CEd Edo',length:178}}}
+  // The first door is in the second vehicle. The platform is on the right of a train towards -z.
+  const front=-(58+124),z=front+19.4+26.5/2-7.55
+  const walker=(x:number,at:number)=>({x,y:.55,z:at,bearing:0,pitch:0})
+  const at=(x:number,along:number,more={})=>farDoor({walker:walker(x,along),routes:{'N32-0':route},traffic:[{...train,...more}]})
+  assert.equal(at(2.2,z)?.uid,'ic')
+  assert.equal(at(2.2,z+5),null,'beside a wall')
+  assert.equal(at(-2.2,z),null,'on the side without a platform')
+  assert.equal(at(2.2,z,{doors:.3}),null,'before the doors are open')
+  assert.equal(at(2.2,z,{stock:'sm5'}),null,'on a train the player can ride')
+  const game={walker:walker(2.2,z)}
+  const exit=shownOut(at(2.2,z)!,game,{surface:x=>({kind:x>1.7&&x<9?'platform':'track',y:.55})})
+  assert.equal(exit?.kind,'slide')
+  if(exit?.kind!=='slide')return
+  const end=exit.at(exit.length)
+  assert.ok(exit.length>2.4&&end.x>3&&end.x<9,JSON.stringify(end))
+  assert.equal(shownOut(at(2.2,z)!,game,{surface:()=>({kind:'track',y:0})}),null,'without a platform they only explain')
+})
