@@ -99,9 +99,11 @@ export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high
       }
     }
   }
+  // The copper stops short of the side walls, so its edge is not at the wall's own height there.
+  const lap=.15
   for(const x of [0,length])for(let j=0;j<m;j++){
     const t=j*2/m-1,u=(j+1)*2/m-1
-    solid.quad([x,4.18,width(x)*t],[x,4.18,width(x)*u],[x,height(x,u),width(x)*u],[x,height(x,t),width(x)*t],0x211e21)
+    solid.quad([x,4.18,width(x)*t],[x,4.18,width(x)*u],[x,height(x,u)+lap,width(x)*u],[x,height(x,t)+lap,width(x)*t],0x211e21)
   }
   rock.quad([0,8,-width(0)],[length,8,-width(length)],[length,8,width(length)],[0,8,width(0)],0x241c1c)
   const dispose=copper.finish(group)

@@ -66,7 +66,9 @@ export function landingCuts(plan:AaltoLevels){
   return approach.concat(plan.flights.flatMap(f=>[f.s-2.1,f.s-1.65,f.s-1.4,f.s,f.s+f.run,f.s+f.run+1.54,f.s+f.run+2.1]))
 }
 
-const {edge:bankSide,end:upperWing}=campusBay,elbow=20.25,glazingEnd=26.3,bankDepth=3.8,campusPier=2.27,tietotieReveal=1.14
+const {edge:bankSide,end:upperWing}=campusBay,elbow=20.25,glazingEnd=26.3,bankDepth=3.8,campusPier=2.27
+// Dark wall between the inclined lifts and the lit wall of the B hall.
+export const tietotieReveal=1.14
 
 function tietotieWall(s:number){
   const t=Math.min(1,s/4.45)
