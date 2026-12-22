@@ -163,3 +163,25 @@ def test_building_over_passenger_tracks_stands_clear_of_them(tmp_path):
     under=faces[2:].astype(float)
     assert np.all(np.cross(under[:,1]-under[:,0],under[:,2]-under[:,0])[:,1]<0)
     assert under[:,:,[0,2]].min(axis=(0,1)).tolist()==[-5600,-5600]
+
+
+def test_stair_house_on_a_platform_becomes_a_way_down_to_the_street():
+    from shapely import LineString
+    from compiler.regional_rail import stairwells
+
+    def island(**extra):
+        return dict(ids=['w9'],points=[[x,27,z] for x,z in ((0,0),(10,0),(10,-100),(0,-100),(0,0))],**extra)
+    decks=[island(scenic=True),island()]
+    blocks={'w1':box(3.2,-60,6.8,-46),'w2':box(3,-30,7,-20),'w3':box(-9,-60,-5,-46)}
+    flights={'w4':(LineString([(5,-40),(5,-60)]),33,True),'w5':(LineString([(5,-46),(5,-49)]),9,True),
+             'w6':(LineString([(5,-20),(5,-30)]),None,True)}
+    # The street runs under the platform at 21 m. The stairs of w6 lead nowhere lower.
+    stairwells(dict(islands=decks),blocks,flights,lambda block:'hsy7' if block.bounds[1]==-60 else None,
+               lambda x,z:21 if z>-45 else 27 if z<-55 else 24)
+    well,=decks[0]['wells']
+    assert well==dict(id='w4',house='hsy7',width=3.2,steps=33,open=14.,points=[[5.,27.,-60.],[5.,21.,-40.]])
+    assert 'wells' not in decks[1]
+    decks[0].pop('wells')
+    stairwells(dict(islands=decks),blocks,{'w4':(flights['w4'][0],None,False)},lambda block:None,lambda x,z:21 if z>-45 else 27)
+    ramp,=decks[0]['wells']
+    assert (ramp['steps'],ramp['house'])==(0,'w1')
