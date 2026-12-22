@@ -53,7 +53,11 @@ function centre(net:Net,e:number,site:Site,{x,z,nx,nz,step}:Axis):Cross{
     if(net.rank[e]===5)continue
     let w=b-a+.5,c=(a+b)/2
     if(w<2.6)continue
-    if(one&&w>usual+4){c=b-usual/2-.5;w=usual+1}
+    // The arms open the outer side of a roundabout. Its island is the clear edge.
+    if(net.flags[e]&RING){
+      if(a<-usual/2-3)continue
+      w=Math.min(w,usual+1);c=a+w/2-.25
+    }else if(one&&w>usual+4){c=b-usual/2-.5;w=usual+1}
     else if(w>usual+13)continue
     const s=i*step
     if((s<13||(n-1-i)*step<13)&&n*step>45)continue
@@ -148,6 +152,8 @@ function forked(net:Net,e:number,last:boolean){
 // they meet, or every joint would be a sideways step that traffic brakes for.
 function level(net:Net,e:number,site:Site,known:Survey,own:Axis&Cross){
   const shift=own.shift.slice(),width=own.width.slice(),n=shift.length,length=(n-1)*own.step,range=Math.min(60,length/2)
+  // The arcs of a roundabout all follow its island already.
+  if(net.flags[e]&RING)return {shift,width}
   for(const last of [false,true]){
     const next=onward(net,e,last),fork=forked(net,e,last)||!!next&&forked(net,next.f,next.end),i=last?n-1:0
     if(!next&&!fork)continue
@@ -176,8 +182,8 @@ function line(net:Net,e:number):Axis{
     const t=d?Math.min(1,(goal-done)/d):0
     x[i]=p[2*j]+(p[2*j+2]-p[2*j])*t;z[i]=p[2*j+1]+(p[2*j+3]-p[2*j+1])*t
   }
-  // The map keeps corners to a metre. Round them off within that.
-  for(let k=0;k<4;k++){
+  // The map keeps corners to a metre. Round them off within that. A roundabout would shrink.
+  if(!(net.flags[e]&RING))for(let k=0;k<4;k++){
     let u=x[0],v=z[0]
     for(let i=1;i<n-1;i++){
       const s=x[i],t=z[i]

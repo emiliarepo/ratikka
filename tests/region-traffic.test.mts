@@ -275,6 +275,8 @@ test('a busy roundabout runs anticlockwise and never locks up',()=>{
   for(let i=0;i<=3000;i++){
     const clock=at+i/10
     flow.advance(clock,0,20)
+    const cars=copy(flow.visible(clock,0,20)).filter(c=>Math.hypot(c.x,c.z)<60)
+    if(i%5===0)cars.map(box).forEach((a,j,all)=>{for(let k=0;k<j;k++)assert.ok(!overlaps(a,all[k],-.4),'overlap at '+a.x+','+a.z)})
     for(const c of flow.visible(clock,0,20)){
       if(c.speed>.5)since.delete(c.id)
       else since.set(c.id,(since.get(c.id)??0)+.1)
@@ -287,4 +289,43 @@ test('a busy roundabout runs anticlockwise and never locks up',()=>{
   }
   assert.ok(seen.size>40,seen.size+' cars went round')
   assert.ok(longest<90,'a car stood for '+longest+' s')
+})
+
+test('cars keep off the island of a roundabout, also beside its arms',()=>{
+  // Asphalt from 9.5 to 14 m from the middle, and arms that open it outwards.
+  const ring=(i:number)=>[11.5*Math.cos(-i*Math.PI/6),11.5*Math.sin(-i*Math.PI/6)].map(v=>Math.round(v*10)/10)
+  const arcs=[0,3,6,9].map(i=>way([0,1,2,3].flatMap(k=>ring(i+k)),4,{oneway:true,back:0,ring:true,speed:8,daily:20000}))
+  const arms=[0,3,6,9].map(i=>{const [x,z]=ring(i);return way([Math.round(x/11.5)*1500,Math.round(z/11.5)*1500,x,z],4,{daily:12000})})
+  const paved=(x:number,z:number)=>{
+    const d=Math.hypot(x,z)
+    return d<9.5?6:d<14||Math.min(Math.abs(x),Math.abs(z))<4.5+Math.max(0,20-d)/2?7:24
+  }
+  const flow=new Flow(build([...arcs,...arms],[],bounds),{...flat,paving:paved})
+  let seen=0
+  for(let i=0;i<=1800;i++){
+    flow.advance(at+i/10,0,20)
+    for(const c of flow.visible(at+i/10,0,20)){
+      const d=Math.hypot(c.x,c.z)
+      if(d>16||c.type!=='car'||Math.abs(c.x*-Math.sin(c.yaw)+c.z*-Math.cos(c.yaw))/d>.05)continue
+      seen++
+      assert.ok(d>10.2&&d<13,'off the lane at '+d.toFixed(1)+' m')
+    }
+  }
+  assert.ok(seen>200)
+})
+
+test('a side road gets its turn at a busy main road',()=>{
+  const roads=[way([-1500,0,0,0,1500,0],4,{daily:26000}),way([0,1500,0,0],2,{daily:5000})]
+  const flow=new Flow(build(roads,[],bounds),flat),since=new Map<number,number>(),crossed=new Set<number>()
+  let longest=0
+  for(let i=0;i<=3600;i++){
+    flow.advance(at+i/10,0,40)
+    for(const c of flow.visible(at+i/10,0,40)){
+      since.set(c.id,c.speed>.5?0:(since.get(c.id)??0)+.1)
+      longest=Math.max(longest,since.get(c.id)!)
+      if(Math.abs(c.x)<8&&c.z>15&&c.z<60&&Math.cos(c.yaw)>0)crossed.add(c.id)
+    }
+  }
+  assert.ok(crossed.size>10,crossed.size+' cars came out')
+  assert.ok(longest<60,'a car stood for '+longest.toFixed(0)+' s')
 })

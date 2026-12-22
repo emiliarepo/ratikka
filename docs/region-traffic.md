@@ -37,11 +37,19 @@ which keep to the main roads. The map has no lanes or directions, so `map.ts` es
   lower settings. Queues hold new departures back when an area fills up.
 - A lane keeps to the middle of its paving. Sections that run straight on share one cross-section
   where they meet, so nobody swerves or brakes at a point that only the map knows. Motorways, and
-  roads that part or join at a small angle, keep to the line of the map.
+  roads that part or join at a small angle, keep to the line of the map. The lanes of a roundabout
+  follow the edge of its island, since the arms widen the other side.
 - Junctions grant one movement at a time across each conflict, main roads first. The stop line lies
-  before the point where two paths first touch. After 12 to 19 seconds a side road takes its turn,
-  and traffic on the main road that is still far enough away stops for it.
-- Paths that join take turns by their distance to the join. Every second of waiting counts as five
+  before the point where two paths first touch. After 12 to 31 seconds, longer the larger the main
+  road, a side road takes its turn, and traffic on the main road that is still far enough away stops
+  for it. Whoever wins a busy junction brings along those behind for up to eight seconds, as a green
+  light would.
+- A road whose queue reaches back to the junction before it goes before its equals.
+- Between one-way roads no driver takes a hairpin turn, and nobody goes straight back to the road
+  they came from while there is another way.
+- Fewer drivers set out for a queue whose first cars have waited over 15 seconds. The roads that
+  lead there pass this on.
+- Paths of one-way roads that join take turns by their distance to the join. Every second of waiting counts as five
   metres, so a steady stream cannot hold the other path. A car too close to stop goes first.
 - Nobody enters a road without the space to stop behind the last car on it.
 - In a roundabout, cars follow each other round and leave after one lap at most. A car enters only
@@ -94,6 +102,9 @@ node qa/flow_watch.mjs web/city --grid=1800 --minutes=2 --shard=0/4
 node qa/road-ride.mjs web/city 12-0 60 --full --region
 node qa/flow-bench.mjs [scalar.wasm simd.wasm]
 ```
+
+Roads are looked over once a second, cars ten times. On a busy computer compare the instructions of
+two builds instead of their times: `/usr/bin/time -l node --single-threaded` counts them on macOS.
 
 `flow_watch` stands still in the evening rush and reports the longest waits, cars that overlap by
 more than 0.1 m, jumps over 0.2 m and the time spent. Without a place it watches four busy spots for

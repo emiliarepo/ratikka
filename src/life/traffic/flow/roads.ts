@@ -57,14 +57,17 @@ export function surveyed(traffic:unknown){
 
 /** Where the interacting controller drives cars within reach of a track. */
 export function drivenLanes(traffic:unknown,rails:ArrayLike<number>){
-  const size=32,near=new Set<number>(),out:number[]=[],key=(x:number,z:number)=>Math.floor(x/size)+65536*Math.floor(z/size)
+  const size=32,near=new Set<number>(),around=new Set<number>(),out:number[]=[],key=(x:number,z:number)=>Math.floor(x/size)+65536*Math.floor(z/size)
   for(let i=0;i<rails.length;i+=2)for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)near.add(key(rails[i],rails[i+1])+u+65536*v)
+  for(const k of near)for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)around.add(k+u+65536*v)
   if(record(traffic)&&record(traffic.modes)&&list(traffic.modes.car))for(const e of traffic.modes.car){
     if(!record(e)||!list(e.p))continue
     for(let i=1;i<e.p.length;i++){
       const a:unknown=e.p[i-1],b:unknown=e.p[i]
       if(!list(a)||!list(b)||!finite(a[0])||!finite(a[2])||!finite(b[0])||!finite(b[2]))continue
-      const dx=b[0]-a[0],dz=b[2]-a[2],d=Math.hypot(dx,dz),n=Math.ceil(d/6)
+      const dx=b[0]-a[0],dz=b[2]-a[2]
+      if(dx*dx+dz*dz<=size*size&&!around.has(key(a[0],a[2])))continue
+      const d=Math.hypot(dx,dz),n=Math.ceil(d/6)
       for(let j=0;j<=n&&d;j++){
         const x=a[0]+dx*j/n,z=a[2]+dz*j/n
         if(near.has(key(x,z)))out.push(x,z,dx/d,dz/d)
