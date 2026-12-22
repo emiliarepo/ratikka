@@ -554,6 +554,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const yard=createYard(winter.puffs)
   const hetki=createHetki({paths,routes,ground:city.ground})
   scene.add(marine.group)
+  life.board=people=>fleet.board(people)
   life.group.add(hetki.group,winter.puffs.mesh)
   works.eye=camera.position
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,life.group)
@@ -855,6 +856,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       winter.update(step,ctx,camera)
     }
     life.update(game,ctx,camera,forward)
+    fleet.drawRiders(ctx,camera.position)
     signals.update(ctx,camera.position,game,life.roadUsers)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
     const speech=sound.speaking(silent?0:settings.volume*settings.speech)
