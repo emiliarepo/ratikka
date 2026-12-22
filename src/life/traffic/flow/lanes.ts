@@ -1,4 +1,4 @@
-import {BRIDGE,ONEWAY,RING,type Net} from './net.js'
+import {BRIDGE,heading,ONEWAY,RING,turn,type Net} from './net.js'
 
 // What the lanes need from the city. Tiles arrive later than the distant relief.
 export interface Site {
@@ -20,13 +20,18 @@ export interface Course {
 const road=new Set([7,8,11,18,19,22,25])
 const surely=new Set([7,22,25])
 
-function centre(net:Net,e:number,lanes:number,site:Site,x:Float64Array,z:Float64Array,nx:Float64Array,nz:Float64Array,step:number){
-  const n=x.length,shift=new Float64Array(n),width=new Float64Array(n),good=new Uint8Array(n)
+interface Axis {x:Float64Array;z:Float64Array;nx:Float64Array;nz:Float64Array;step:number}
+interface Cross {shift:Float64Array;width:Float64Array;share:number;whole:boolean}
+/** The surveyed cross-section of every road looked at so far. */
+export type Survey=Map<number,Axis&Cross>
+
+function centre(net:Net,e:number,site:Site,{x,z,nx,nz,step}:Axis):Cross{
+  const lanes=net.forward[e]+net.back[e],n=x.length,shift=new Float64Array(n),width=new Float64Array(n),good=new Uint8Array(n)
   const usual=lanes*3.35,bridge=net.flags[e]&BRIDGE,one=net.flags[e]&ONEWAY
   let seen=0,paved=0
   for(let i=0;i<n;i++){
     width[i]=usual
-    if(bridge)continue
+    if(bridge){if(site.paving(x[i],z[i])!==undefined)seen++;continue}
     const at=(d:number)=>site.paving(x[i]+nx[i]*d,z[i]+nz[i]*d)
     if(at(0)===undefined)continue
     seen++
@@ -44,6 +49,8 @@ function centre(net:Net,e:number,lanes:number,site:Site,x:Float64Array,z:Float64
       if(s<0)a=edge
       else b=edge
     }
+    // The hard shoulders and ramps of a motorway are paved too. Its line is the better guide.
+    if(net.rank[e]===5)continue
     let w=b-a+.5,c=(a+b)/2
     if(w<2.6)continue
     if(one&&w>usual+4){c=b-usual/2-.5;w=usual+1}
@@ -66,10 +73,98 @@ function centre(net:Net,e:number,lanes:number,site:Site,x:Float64Array,z:Float64
       out[i]=sum/m
     }
   }
-  return {shift,width,share:seen?paved/seen:1}
+  return {shift,width,share:seen&&!bridge?paved/seen:1,whole:seen===n}
 }
 
-export function course(net:Net,e:number,site:Site):Course{
+// The two directions of a divided road can end at one point, where the road goes
+// on undivided. Keep each on its own side of that point.
+function part(net:Net,e:number,x:Float64Array,z:Float64Array,nx:Float64Array,nz:Float64Array,shift:Float64Array,step:number){
+  if((net.flags[e]&(ONEWAY|RING))!==ONEWAY)return
+  const {points:p,first}=net,n=x.length
+  for(const last of [false,true]){
+    const node=last?net.to[e]:net.from[e],[u,v]=heading(net,e,last)
+    for(let q=net.at[node];q<net.at[node+1];q++){
+      const f=net.meet[q]
+      if(f===e||(net.flags[f]&(ONEWAY|RING))!==ONEWAY||(last?net.from[f]:net.to[f])!==node)continue
+      const [a,b]=heading(net,f,!last)
+      if(u*a+v*b>-.8)continue
+      const room=(net.forward[e]+net.forward[f])*1.65+.4
+      for(let i=0;i<n;i++){
+        const at=last?n-1-i:i
+        if(i*step>90)break
+        let best=Infinity,left=0
+        for(let j=first[f]+1;j<first[f+1];j++){
+          const x0=p[2*j-2]-x[at],z0=p[2*j-1]-z[at],dx=p[2*j]-p[2*j-2],dz=p[2*j+1]-p[2*j-1]
+          const t=Math.max(0,Math.min(1,-(x0*dx+z0*dz)/(dx*dx+dz*dz||1))),ox=x0+t*dx,oz=z0+t*dz,d=ox*ox+oz*oz
+          if(d<best){best=d;left=-(ox*nx[at]+oz*nz[at])}
+        }
+        if(left<room&&left>-2)shift[at]=Math.max(shift[at],(room-Math.max(0,left))/2)
+      }
+    }
+  }
+}
+
+function survey(net:Net,e:number,site:Site,known:Survey){
+  const old=known.get(e)
+  if(old?.whole)return old
+  const axis=old??line(net,e),row={...axis,...centre(net,e,site,axis)}
+  known.set(e,row)
+  return row
+}
+// The road that carries straight on from one end of this one, if each is the other's best way on.
+function onward(net:Net,e:number,last:boolean){
+  const best=(e:number,last:boolean)=>{
+    const node=last?net.to[e]:net.from[e],[x,z]=heading(net,e,last),s=last?1:-1
+    let angle=.5,found:{f:number;end:boolean}|undefined
+    for(let i=net.at[node];i<net.at[node+1];i++){
+      const f=net.meet[i]
+      if(f===e||!net.open[f])continue
+      for(const end of [false,true])if((end?net.to[f]:net.from[f])===node){
+        // One-way roads carry on in one direction only.
+        if(net.flags[e]&net.flags[f]&ONEWAY&&end===last)continue
+        const [u,v]=heading(net,f,end),k=end?-1:1,a=Math.abs(turn(x*s,z*s,u*k,v*k))
+        if(a<angle){angle=a;found={f,end}}
+      }
+    }
+    return found
+  }
+  const next=best(e,last)
+  return next&&best(next.f,next.end)?.f===e?next:undefined
+}
+// Two roads that part or join at a small angle share their paving there.
+function forked(net:Net,e:number,last:boolean){
+  const node=last?net.to[e]:net.from[e],[u,v]=heading(net,e,last)
+  for(let i=net.at[node];i<net.at[node+1];i++){
+    const f=net.meet[i]
+    if(f===e||!net.open[f])continue
+    for(const end of [false,true])if((end?net.to[f]:net.from[f])===node){
+      const [a,b]=heading(net,f,end)
+      if((u*a+v*b)*(end===last?1:-1)>.85)return true
+    }
+  }
+  return false
+}
+// Neighbouring sections are surveyed one by one. Agree on one cross-section where
+// they meet, or every joint would be a sideways step that traffic brakes for.
+function level(net:Net,e:number,site:Site,known:Survey,own:Axis&Cross){
+  const shift=own.shift.slice(),width=own.width.slice(),n=shift.length,length=(n-1)*own.step,range=Math.min(60,length/2)
+  for(const last of [false,true]){
+    const next=onward(net,e,last),fork=forked(net,e,last)||!!next&&forked(net,next.f,next.end),i=last?n-1:0
+    if(!next&&!fork)continue
+    const other=next?survey(net,next.f,site,known):own,j=next?next.end?other.shift.length-1:0:i,sign=next?.end===last?-1:1
+    // The line of the map is the better guide where the paving belongs to both.
+    const ds=fork?-own.shift[i]:(other.shift[j]*sign-own.shift[i])/2,dw=(other.width[j]-own.width[i])/2
+    const lanes=!!next&&net.forward[e]+net.back[e]===net.forward[next.f]+net.back[next.f]
+    for(let k=0;k*own.step<range&&k<n;k++){
+      const f=k*own.step/range,ease=1-f*f*(3-2*f),at=last?n-1-k:k
+      shift[at]+=ds*ease
+      if(lanes)width[at]+=dw*ease
+    }
+  }
+  return {shift,width}
+}
+
+function line(net:Net,e:number):Axis{
   const {points:p,first}=net,a=first[e],b=first[e+1]-1,length=net.length[e]
   const step=net.rank[e]===5?8:5,m=Math.max(2,Math.ceil(length/step)),n=m+1,ds=length/m
   const x=new Float64Array(n),z=new Float64Array(n)
@@ -90,12 +185,18 @@ export function course(net:Net,e:number,site:Site):Course{
       u=s;v=t
     }
   }
-  const nx=new Float64Array(n),nz=new Float64Array(n),y=new Float64Array(n)
+  const nx=new Float64Array(n),nz=new Float64Array(n)
   for(let i=0;i<n;i++){
     const dx=x[Math.min(m,i+1)]-x[Math.max(0,i-1)],dz=z[Math.min(m,i+1)]-z[Math.max(0,i-1)],d=Math.hypot(dx,dz)||1
     nx[i]=-dz/d;nz[i]=dx/d
   }
-  const lanes=net.forward[e]+net.back[e],{shift,width,share}=centre(net,e,lanes,site,x,z,nx,nz,ds)
+  return {x,z,nx,nz,step:ds}
+}
+
+export function course(net:Net,e:number,site:Site,known:Survey=new Map()):Course{
+  const own=survey(net,e,site,known),{x,z,nx,nz,step:ds,share}=own,{shift,width}=level(net,e,site,known,own)
+  const n=x.length,m=n-1,y=new Float64Array(n)
+  part(net,e,x,z,nx,nz,shift,ds)
   let rough=false,blocked=0
   const ground=(i:number)=>{
     const u=x[i]+nx[i]*shift[i],v=z[i]+nz[i]*shift[i]
@@ -135,7 +236,7 @@ export function course(net:Net,e:number,site:Site):Course{
 export function offset(net:Net,e:number,back:boolean,lane:number,width:number){
   const f=net.forward[e],b=net.back[e]
   if(!b){
-    if(f===1)return net.flags[e]&RING?0:width>6.6?width/2-2.1:0
+    if(f===1)return net.flags[e]&RING?0:Math.max(0,Math.min(width/2-2.1,width-5.4))
     const pitch=Math.max(3,Math.min(3.7,width/f))
     return ((f-1)/2-lane)*pitch
   }
