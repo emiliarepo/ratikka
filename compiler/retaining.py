@@ -21,6 +21,7 @@ FIN = 1.2     # Height of a fin beside a cutting that no ground would keep
 STEP = .5     # Metres between neighbours that make an edge
 TALL = 1.2    # A lower smear is a ramp or a kerb
 ROCKY = 10.   # and a higher one is a rock cutting
+TURF = 3.3    # In grass and soil a wall drops all its height within this many metres
 SHARE = .7    # of the drop within two metres
 FAR = 1.0     # Furthest move
 FOLD = .4     # Twice the area that a triangle of one level may turn over
@@ -53,15 +54,18 @@ def edges(h, free):
     return top, foot
 
 
-def sharpen(h, paved, free):
+def sharpen(h, paved, free, soft):
     """Stand a wall upright that the survey smeared over a few metres.
 
-    Only a narrow face with a level stretch on both sides is a wall. A bank goes on rising."""
+    Only a narrow face with a level stretch on both sides is a wall. A bank goes on rising, and grass can lie on a
+    steep one with a path at its foot."""
     lo, hi = minimum_filter(h, 7), maximum_filter(h, 7)
     rise = hi-lo
     slope = np.hypot(*np.gradient(h))
     # Loose soil lies no steeper than about 35 degrees.
-    spots = (rise > TALL) & (rise < ROCKY) & (slope > .3) & (maximum_filter(slope, 5) > .8) & paved & free
+    sheer = maximum_filter(slope, 5)
+    spots = (rise > TALL) & (rise < ROCKY) & (slope > .3) & (sheer > .8) & paved & free
+    spots &= ~soft | (rise < TURF*sheer)
     if not spots.any():
         return h
     more = np.maximum(maximum_filter(h, 11)-hi, lo-minimum_filter(h, 11))
@@ -216,9 +220,10 @@ def build(h, paint, free):
 
     Returns the walls as rows of (x, z, foot, top) in lattice units, the moves east and south of every point, and the
     heights."""
-    paved = maximum_filter(np.isin(paint, PAVED).astype('u1'), 5) > 0
+    paving = np.isin(paint, PAVED).astype('u1')
+    paved = maximum_filter(paving, 5) > 0
     survey = np.asarray(h, float)
-    h = sharpen(survey, paved, free)
+    h = sharpen(survey, paved, free, minimum_filter(paving, 3) == 0)
     top, foot = edges(h, free)
     dx, dz = np.zeros(h.shape), np.zeros(h.shape)
     if not top.any():

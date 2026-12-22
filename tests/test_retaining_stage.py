@@ -86,3 +86,13 @@ def test_the_ground_of_a_stair_stays(stage):
     assert np.array_equal(unpack_heights(tile['hPlanes'])[57:64, 95:110], h[57:64, 95:110])
     ends = sorted(z for r in tile['retaining'] for z in np.reshape(r[1], (-1, 4))[[0, -1], 1])
     assert ends[1] < 60 < ends[2] and ends[2]-ends[1] < 14
+
+
+def test_a_wall_ends_below_the_deck_of_a_bridge(stage):
+    deck = dict(outline=[[90, 50], [110, 50], [110, 54], [90, 54]], axis=[90., 52., 1., 0., 20., 10., 10., 0.])
+    paths = rw.read(stage/'city/paths.rc')
+    (stage/'city/paths.rc').write_bytes(rw.packed(dict(paths, crossings=[deck])))
+    rw.apply(stage, ['0_0'], jobs=1)
+    points = np.concatenate([np.reshape(r[1], (-1, 4)) for r in tiles(stage)[0]['retaining']])
+    top = np.interp([40, 51, 52, 53, 64], *points[np.argsort(points[:, 1])][:, [1, 3]].T)
+    assert top[1:4].max() < 10 and top[[0, 4]].min() > 10.05

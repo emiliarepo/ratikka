@@ -40,6 +40,7 @@ RAIL = 2.6    # Beside a track the cutting or the platform has a face of its own
 FRONT, BACK = .3, .3  # The body of a wall, from its line
 WET = -160
 STAIR = 2.5   # Ground beside a stair that belongs to it
+UNDER = .2    # A wall that runs under a deck ends this far below its surface
 DROP = .7     # A walkway above a drop of this much has a guard
 TRENCH = 2.4  # and a concrete parapet where a street runs in a trench below it
 RAILING, PARAPET, PAINTED = 1, 2, 3
@@ -98,13 +99,20 @@ class Stage:
                   for s in tile.get('steps') or ()]
         return unpack_heights(tile['hPlanes']), np.pad(paint, ((0, 1), (0, 1)), 'edge'), solid, houses
 
+    def over(self, wall, reach):
+        """Points of a wall near a deck that carries on from its top, with the height of the deck there."""
+        at, deck = self.decks.query(sh.points(wall[:, :2]), predicate='dwithin', distance=reach)
+        for n in np.unique(deck):
+            p = at[deck == n]
+            y = grade(self.axes[n], wall[p, :2])
+            near = np.abs(y-wall[p, 3]) < 1
+            yield p[near], y[near]
+
     def crossed(self, wall):
         """Points of a wall where a deck carries on from its top."""
         out = np.zeros(len(wall), bool)
-        at, deck = self.decks.query(sh.points(wall[:, :2]), predicate='dwithin', distance=.6)
-        for n in np.unique(deck):
-            p = at[deck == n]
-            out[p] |= np.abs(grade(self.axes[n], wall[p, :2])-wall[p, 3]) < 1
+        for p, _ in self.over(wall, .6):
+            out[p] = True
         return out
 
     def window(self, i, k):
@@ -198,11 +206,15 @@ def finish(stage, i, k):
         close = np.isfinite(d)
         rail = stage.trams[n[close], 1]
         wall[close, 3] = np.where(np.abs(rail-wall[close, 3]) < 1.5, np.minimum(wall[close, 3], rail-.2), wall[close, 3])
+        # Nor does it lie across the path on a deck.
+        crossed = stage.crossed(wall+origin)
+        for p, y in stage.over(wall+origin, BACK):
+            wall[p, 3] = np.minimum(wall[p, 3], y-UNDER)
         # Granite goes with setts, concrete with the rest. The whole wall decides, so it is one material.
         at = np.clip(np.rint(wall[:, :2]).astype(int), 1, SIZE-2)
         kind = int(np.mean([stone[z-1:z+2, x-1:x+2].any() for x, z in at]) > .5)
         painted = EAST_PASILA.contains(sh.Point(wall[0, :2]+origin[:2]))
-        for part, fence in guards(wall, paint, stage.crossed(wall+origin)):
+        for part, fence in guards(wall, paint, crossed):
             fence = PAINTED if fence == PARAPET and painted else fence
             for piece in within(part, T):
                 piece = straighten(piece, .06)+origin

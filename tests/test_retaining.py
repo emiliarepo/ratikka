@@ -53,6 +53,16 @@ def test_a_wall_smeared_by_the_survey_stands_upright():
     assert np.median(walls[0][:, 3]-walls[0][:, 2]) == pytest.approx(4+LIP+SUNK, abs=.1)
 
 
+def test_a_steep_grass_bank_beside_a_path_stays_a_bank():
+    # As surveyed beside a street in Pasila.
+    bank = np.interp(x, np.arange(20, 33), [24, 24, 24, 24, 23.6, 22.8, 21.7, 20.4, 19.8, 19.2, 18.7, 18.4, 18.2])
+    paint = np.where(x > 27.5, PAVE, GRASS)
+    walls, dx, _, out = build(bank, paint, FREE)
+    assert not walls and not dx.any() and (out == bank).all()
+    # A wall in grass that the survey smeared over three metres still stands.
+    assert build(np.interp(x, [25, 28], [14., 10.]), paint, FREE)[0]
+
+
 def test_a_noisy_ground_gives_a_straight_top():
     rng = np.random.default_rng(3)
     h = step(.4)+rng.normal(0, .06, x.shape)+.03*z
