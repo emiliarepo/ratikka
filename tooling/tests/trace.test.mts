@@ -56,7 +56,7 @@ test('shared geometry and pictures count once',()=>{
   geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(1e6),3))
   const image={width:1000,height:500},material=new T.MeshBasicMaterial({map:new T.Texture(image as never)})
   scene.add(new T.Mesh(geometry,material),new T.Mesh(geometry,material))
-  assert.deepEqual(heldBy(scene),{mesh:4,picture:2})
+  assert.deepEqual(heldBy(scene),{mesh:4,picture:2,canvas:0})
 })
 
 test('weighing the scene leaves packed shapes packed',()=>{
@@ -68,4 +68,21 @@ test('weighing the scene leaves packed shapes packed',()=>{
   assert.ok(packed())
   heldBy(scene)
   assert.ok(packed())
+})
+
+test('pictures the page drew itself are told apart from loaded ones',()=>{
+  const scene=new T.Scene(),drawn={width:1000,height:1000,getContext(){}},loaded={width:1000,height:500}
+  for(const image of [drawn,loaded])
+    scene.add(new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({map:new T.Texture(image as never)})))
+  assert.deepEqual(heldBy(scene),{mesh:0,picture:6,canvas:4})
+})
+
+test('a run of speed changes takes one line, and the last second of play is kept',()=>{
+  const store=memory(),a=createTrace(store,()=>5000,date)
+  a.step('speed 1x to 2x at 40 m');a.extend(', 4x');a.extend(', 8x')
+  a.latest('9 s into the journey, 8x');a.latest('10 s into the journey, 8x')
+  const {steps,latest}=createTrace(store).previous!
+  assert.deepEqual(steps,['5.0 speed 1x to 2x at 40 m, 4x, 8x'])
+  assert.equal(latest,'5.0 10 s into the journey, 8x')
+  assert.match(describe({opened:'',ended:'open',facts:{},steps,latest}),/8x\nLast seen: 5\.0 10 s into the journey, 8x$/)
 })

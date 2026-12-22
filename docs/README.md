@@ -4,13 +4,14 @@ Read the guide for your task before you start. Each one describes the game as it
 
 Studies, test runs, review logs and other one-off reports go in the pull request, not in this folder. When a change lands, add only what the next person needs to the matching guide: rules, sources, the reason behind an odd number. Git keeps the older notes that used to be here. To read one, run `git log --diff-filter=D --name-only -- docs`.
 
-## Plans and status
+## Plans
+
+Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/ratikka/issues). A larger plan stays here only while its work runs.
 
 | Guide | Read it when |
 | --- | --- |
-| [Roadmap](roadmap.md) | You choose what to do next, or record an owner request. |
-| [Known issues](issues.md) | You look for an open defect, or find one you won't fix now. |
-| [Development log](progress.md) | You want to know what landed recently, or your work lands. |
+| [Next graphics push](graphics-push.md) | You work on street-level looks, dusk, wet streets, clouds or the test corner. |
+| [Cleanup plan](cleanup-plan.md) | You move folders, share code between vehicles or stations, or wonder where new code will go. |
 
 ## Code
 
@@ -19,7 +20,7 @@ Studies, test runs, review logs and other one-off reports go in the pull request
 | [Architecture](architecture.md) | You are new to the code, or don't know which file owns something. |
 | [Graphics](graphics.md) | You change light, weather, water, trees or materials, or see flicker. |
 | [Performance](performance.md) | The game stutters, loads slowly or runs out of memory, or you change streaming. |
-| [Renderers](renderers.md) | You touch the comparison fixtures or the native studies. |
+| [Renderers](renderers.md) | You want the measured results of the old Godot and Rust studies. |
 | [Engines](engines.md) | You wonder why the game uses Three.js, or plan an engine trial. |
 | [Interface](interface.md) | You change the menu, prompts, map, trip planner or icon. |
 | [Controls](controls.md) | You change keys, touch, gamepad, walking or cameras. |
