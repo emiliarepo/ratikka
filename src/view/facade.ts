@@ -37,6 +37,12 @@ const turn=(p:V2)=>vec2(p.x.mul(.8).sub(p.y.mul(.6)),p.x.mul(.6).add(p.y.mul(.8)
 export const closedLight=.2
 /** A shop is a ground floor of several bays in a style that has shops. */
 export const shopFloor=(ground:Yes,bays:F,styled:Yes)=>ground.and(bays.greaterThan(1.5)).and(styled)
+/** The sun in a pane, by how directly it is mirrored. It grows wide and weak where
+ * a pixel covers much of the window, or far houses would twinkle. */
+export function glint(toSun:F,pixel:F){
+  const close=one.sub(smoothstep(.05,.36,pixel)).toVar()
+  return pow(toSun,mix(18,56,close)).mul(mix(.38,.92,close)).add(pow(toSun,150).mul(.95).mul(close))
+}
 interface Room {shop:Yes;office:Yes;room:F;glassID:F;x:F;y:F;halfW:F;night:F;trading:F}
 /** What hangs in a window, and the light behind it.
  * Homes and offices draw curtains and blinds. Shops show their goods. */
@@ -379,9 +385,7 @@ export function createFacade(u:SkyUniforms,grains:Texture){
           interior.assign(mix(interior,vec3(.63,.59,.488),blind.mul(.85)))
           const skyRise=hash(vec2(floor(atan(refl.x,refl.z).mul(24)),seed)).mul(.14).add(.1).toVar()
           const reflected=mix(vec3(.045,.078,.092),mix(skyMid,skyTop,.27),smoothstep(skyRise.sub(.019),skyRise.add(.019),refl.y)).toVar()
-          const specAA=one.sub(smoothstep(.05,.36,dd.x.add(dd.y))).toVar(),toSun=max(0,dot(refl,sunDir)).toVar()
-          const sparkle=pow(toSun,mix(18,56,specAA)).mul(mix(.38,.92,specAA)).add(pow(toSun,150).mul(.95).mul(specAA))
-          reflected.addAssign(sunlight.mul(sunBright).mul(sparkle))
+          reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(refl,sunDir)).toVar(),dd.x.add(dd.y))))
           const fresnel=pow(one.sub(max(0,dot(n,v))),3).mul(.63).add(.25)
           const glass=interior.mul(.40).add(vec3(.007,.027,.039)).toVar()
           If(shop,()=>{glass.assign(mix(glass,vec3(.051,.077,.081),.58))})
