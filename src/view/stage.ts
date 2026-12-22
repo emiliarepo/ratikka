@@ -40,6 +40,7 @@ import {createSharing} from '../sharing/index.js'
 import {createMarine} from '../marine/index.js'
 import {createWinter} from '../talvi/index.js'
 import {createHetki} from '../hetki/index.js'
+import {createScenes} from '../kohtaukset/index.js'
 import {createOptics} from '../optics/index.js'
 import type {Lamp} from '../optics/lamps.js'
 import type {Cabin} from '../optics/cinema.js'
@@ -560,6 +561,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       life.installRegion(await regionRoads(traffic,place,!mobileBoot&&settings.quality>0),place)
     }catch(error){console.warn('Region traffic unavailable',error)}
   }
+  const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const yard=createYard(winter.puffs)
@@ -568,7 +570,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ways:(x,z,reach)=>life.traffic&&life.walkers.ways(x,z,reach)})
   scene.add(marine.group)
   life.board=people=>fleet.board(people)
-  life.group.add(hetki.group,winter.puffs.mesh)
+  life.group.add(hetki.group,scenes.group,winter.puffs.mesh)
   works.eye=camera.position
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,life.group)
   for(const root of [fleet.group,yard.group,life.group,marine.group,signals.group])shadows.moving.add(root)
@@ -672,6 +674,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
+    scenes.reset()
     yard.reset()
     works.season=settings.season
     sound.resetSpeech()
@@ -715,6 +718,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
+    scenes.reset()
     yard.reset()
     works.season=settings.season
     sound.resetSpeech()
@@ -871,7 +875,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!menu){
       yard.update(game,ctx,camera,settings.quality,pointer.matches)
       winter.update(step,ctx,camera)
-    }
+      life.guests=scenes.update({...ctx,forward,walker:game.walking?game.walker:null,people:life.people,
+        crowd:settings.quality===0||pointer.matches?0:settings.quality===1?1:2},camera.position)
+    }else life.guests=[]
     life.update(game,ctx,camera,forward)
     fleet.drawRiders(ctx,camera.position)
     signals.update(ctx,camera.position,game,life.roadUsers)
@@ -991,6 +997,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.97)
   await nextPaint()
   return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+    scenes,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,surroundings,frame,frameSharedWalk,frameSharedMetroRide,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

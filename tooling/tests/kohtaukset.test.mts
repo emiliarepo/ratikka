@@ -1,0 +1,138 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {InstancedMesh} from 'three'
+import type {Ground} from '../web/core/spatial.js'
+import {createScenes,type Moment} from '../web/kohtaukset/index.js'
+import {scenes} from '../web/kohtaukset/scenes.js'
+import type {Scene} from '../web/kohtaukset/staging.js'
+import type {StreetPerson} from '../web/life/index.js'
+
+type Point={x:number;y:number;z:number}
+const flat=(kind='ground',blocked=false):Pick<Ground,'surface'>=>({surface:(x,z,y=0)=>({x,z,y,kind,blocked,tile:'t'})})
+const moment=(s:Scene,clock:number):Moment=>{
+  const from=s.gate.fromHour??11
+  return {clock,hour:(from+1)%24,season:s.gate.seasons?.[0]??'summer',weather:s.gate.weather?.[0]??'clear',wind:(s.gate.minWind??0)+.1}
+}
+/** A point in the scene's own frame, in the city. */
+const at=(s:Scene,x:number,z:number):Point=>({x:s.x+x*Math.cos(s.yaw)+z*Math.sin(s.yaw),y:s.y,z:s.z-x*Math.sin(s.yaw)+z*Math.cos(s.yaw)})
+const eyeOf=(s:Scene)=>({...at(s,1,14),y:s.y+1.6})
+function shapes(group:{children:unknown[]}){
+  return group.children.flatMap(m=>m instanceof InstancedMesh&&m.visible?[m]:[])
+}
+interface Shot {t:number;people:readonly StreetPerson[]}
+/** Play a scene on flat ground. The walker and the camera can follow a script. */
+function play(s:Scene,hz:number,seconds:number,walker?:(t:number)=>Point|null,forward?:(t:number)=>{x:number;z:number},crowd:0|1|2=2){
+  const lines:string[]=[],shots:Shot[]=[],show=createScenes(flat(),undefined,7)
+  let most={draws:0,triangles:0}
+  show.on=line=>lines.push(line)
+  show.summon(s.id)
+  for(let i=0;i<=seconds*hz;i++){
+    const t=i/hz
+    const people=show.update({...moment(s,1000+t),walker:walker?.(t)??null,forward:forward?.(t),crowd},eyeOf(s))
+    const meshes=shapes(show.group)
+    const triangles=meshes.reduce((n,m)=>n+m.count*(m.geometry.index?.count??0)/3,0)
+    most={draws:Math.max(most.draws,meshes.length),triangles:Math.max(most.triangles,triangles)}
+    for(const m of meshes)for(let k=0;k<m.count*16;k++)assert.ok(Number.isFinite(m.instanceMatrix.array[k]),s.id+' prop')
+    if(i%(hz/5)===0)shots.push({t,people})
+  }
+  return {lines,shots,most,show}
+}
+const facing=(s:Scene,away=false)=>{
+  const e=eyeOf(s),k=away?-1:1
+  return {x:(s.x-e.x)*k,z:(s.z-e.z)*k}
+}
+
+test('every scene has its own name, place, hours and captions in both languages',()=>{
+  assert.equal(new Set(scenes.map(s=>s.id)).size,scenes.length)
+  for(const s of scenes){
+    assert.ok(s.gate.fromHour!==undefined&&s.gate.toHour!==undefined,s.id)
+    for(const o of scenes)if(o!==s)assert.ok(Math.hypot(o.x-s.x,o.z-s.z)>220,s.id+' is close to '+o.id)
+  }
+})
+for(const s of scenes)test(`${s.id} starts, ends and cleans up at 15 and 60 Hz`,()=>{
+  const slow=play(s,15,s.length+6),fast=play(s,60,s.length+6)
+  assert.equal(slow.show.playing?.id,s.id)
+  assert.equal(slow.show.playing?.ended,true)
+  assert.deepEqual(slow.lines,fast.lines)
+  for(const line of slow.lines)assert.match(line,/^\S.* · \S.*$/)
+  assert.ok(slow.shots[0].people.length>0)
+  for(const [i,{t,people}] of slow.shots.entries()){
+    const other=fast.shots[i].people
+    assert.deepEqual(people.map(p=>p.id),other.map(p=>p.id),s.id+' cast at '+t)
+    for(const [k,p] of people.entries()){
+      assert.ok([p.x,p.y,p.z,p.yaw,p.speed,...p.look??[],...p.hands?.left??[],...p.hands?.right??[]].every(Number.isFinite))
+      assert.ok(Math.hypot(p.x-s.x,p.z-s.z)<=s.room+.05,`${s.id} person ${k} leaves at ${t}`)
+      // One slow frame of walking is the most the two may differ.
+      assert.ok(Math.hypot(p.x-other[k].x,p.z-other[k].z)<.3,`${s.id} person ${k} drifts at ${t}`)
+      for(const q of people.slice(k+1))assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>.33,`${s.id} people ${k} and ${q.id%100} overlap at ${t}`)
+    }
+  }
+  // Nobody walks on the spot.
+  for(const [i,{t,people}] of fast.shots.entries())for(const p of people){
+    const then=fast.shots.slice(Math.max(0,i-10),i).map(s=>s.people.find(q=>q.id===p.id))
+    if(then.length===10&&then.every(q=>q&&q.speed>.4))assert.ok(then.some(q=>Math.hypot(q!.x-p.x,q!.z-p.z)>.25),`${s.id} person ${p.id%100} walks on the spot at ${t}`)
+  }
+  assert.ok(slow.most.draws<=9&&slow.most.triangles<9000,JSON.stringify(slow.most))
+  // Paused, nothing moves.
+  const {show}=slow,end=moment(s,1000+s.length+6),still=show.update(end,eyeOf(s))
+  assert.deepEqual(show.update(end,eyeOf(s)),still)
+  // Away from it, nothing is left.
+  assert.deepEqual(show.update(moment(s,1001+s.length+6),{x:s.x+140,y:s.y,z:s.z}),[])
+  assert.equal(show.playing,undefined)
+  assert.equal(show.group.children.length,0)
+})
+test('the dice, the season, the hour and the ground decide who appears',()=>{
+  for(const s of scenes){
+    let shown=0
+    for(let seed=1;seed<=60;seed++){
+      const show=createScenes(flat(),undefined,seed)
+      if(show.update(moment(s,1000),eyeOf(s)).length)shown++
+      show.dispose()
+    }
+    assert.ok(shown>25&&shown<55,`${s.id} on ${shown} of 60 visits`)
+    for(const [change,ground] of [[{hour:(s.gate.toHour!+.5)%24},flat()],[{},flat('water')],[{},flat('ground',true)],[{},flat('tracks')],[{},flat('platform')],
+      ...s.gate.seasons?[[{season:['spring','summer','autumn','winter'].find(n=>!s.gate.seasons!.includes(n))??'none'},flat()] as const]:[]] as const){
+      const show=createScenes(ground,undefined,7)
+      show.summon(s.id)
+      assert.deepEqual(show.update({...moment(s,1000),...change},eyeOf(s)),[],s.id)
+      assert.equal(show.group.children.length,0)
+    }
+  }
+})
+test('a scene waits for the player, and a clock jump ends it',()=>{
+  const s=scenes[0],show=createScenes(flat())
+  show.summon(s.id)
+  for(let i=0;i<60;i++)show.update(moment(s,1000+i),{x:s.x+60,y:s.y,z:s.z})
+  assert.equal(show.playing?.t,0)
+  show.update(moment(s,1061),eyeOf(s))
+  assert.ok(show.playing!.t>0)
+  show.update(moment(s,9000),{x:s.x+400,y:s.y,z:s.z})
+  assert.equal(show.playing,undefined)
+  assert.throws(()=>show.summon('nobody'))
+})
+test('nobody stands inside the player',()=>{
+  for(const s of scenes){
+    const {shots}=play(s,15,s.length,t=>at(s,4*Math.sin(t*.4),2*Math.sin(t*.9)))
+    for(const {t,people} of shots){
+      const w=at(s,4*Math.sin(t*.4),2*Math.sin(t*.9))
+      for(const p of people)assert.ok(Math.hypot(p.x-w.x,p.z-w.z)>=.44,`${s.id} at ${t}`)
+    }
+  }
+})
+const find=(id:string)=>scenes.find(s=>s.id===id)!
+test('the line in Tikkurila makes room and keeps the same gap',()=>{
+  const s=find('vali'),{shots}=play(s,15,14,()=>at(s,.7,0))
+  const line=shots.at(-1)!.people.filter(p=>p.id%100<5).map(p=>Math.hypot(p.x-at(s,.7,0).x,p.z-at(s,.7,0).z)).sort((a,b)=>a-b)
+  assert.deepEqual(line.map(d=>Math.round(d*10)/10),[2,2,4,4,6])
+})
+test('the snowman never moves while it is watched',()=>{
+  const s=find('lumiukko')
+  const spots=(forward:(t:number)=>{x:number;z:number})=>{
+    const {show,lines}=play(s,15,30,undefined,forward)
+    show.dispose()
+    return lines
+  }
+  assert.deepEqual(spots(()=>facing(s)),[])
+  const lines=spots(t=>facing(s,t%5>2))
+  assert.ok(lines.some(l=>l.startsWith('Yksi glögi'))&&lines.some(l=>l.startsWith('Kiitos käynnistä')),lines.join())
+})

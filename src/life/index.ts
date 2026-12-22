@@ -19,7 +19,14 @@ export interface StreetPerson extends MovingActor {
   fined?:boolean
   /** Straight from the sauna in a bathrobe, a towel and slippers. */
   robe?:boolean
+  /** Where the palms go, in metres in the person's own frame: right, up and back. */
+  hands?:{readonly left?:Spot;readonly right?:Spot}
+  /** Head turn to the left and nod up, in radians, in place of idle glances. */
+  look?:readonly [turn:number,nod:number]
+  /** Forward bend at the hips in radians. */
+  bow?:number
 }
+export type Spot=readonly [x:number,y:number,z:number]
 export interface Passenger extends StreetPerson {pose:'sit'}
 export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:boolean;braking?:boolean;pitch?:number;type?:string}
 interface LifeFrame {
