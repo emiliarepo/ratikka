@@ -759,7 +759,7 @@ function doorways(b:Building,planes:readonly Plane[],soil:ReadonlyMap<Plane,Grou
 // Cells of a sheet-clad wall. The last byte says what fills the opening:
 // 170 is shop glazing, 255 a loading door and 85 a high window.
 function hallBays(b:Building,p:Plane,levels:number,storey:number,shopfront:boolean,doors:Doors|undefined,line:Ground,atlas:number[]){
-  // Only a short wall stays blank. Without a strip, tall narrow lights break up the sheet.
+  // Without a strip, tall narrow lights break up the sheet, on some short walls too.
   const pitch=(p.hi-p.lo)/p.spans,fits=wallCoverage(p.triangles),strip=hash(b.seed+3)%5<3
   for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
     const center=p.lo+(i+.5)*pitch,y=b.base+j*storey,top=j===levels-1
@@ -778,7 +778,7 @@ function hallBays(b:Building,p:Plane,levels:number,storey:number,shopfront:boole
     // Shops keep a tall window here and there on their other sides.
     if(j===0&&b.type==='shop'&&line&&!shopfront&&hash(b.seed+i*7+Math.round(p.lo*3))%4===0&&place(.3,.12,.6,170))continue
     if(top&&strip&&place(.5,.66,.84,85))continue
-    if(top&&!strip&&p.spans>2&&i%3===hash(b.seed+5)%3&&place(.16,.3,.84,85))continue
+    if(top&&!strip&&(p.spans>2?i%3===hash(b.seed+5)%3:i===0&&hash(b.seed+Math.round(p.lo*7))%2===0)&&place(.16,.3,.84,85))continue
     atlas.push(0,0,0,0)
   }
 }
@@ -808,7 +808,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   const estimated=b.mesh&&height>7?height*.865:height
   const num=clamp(Number(b.floors)||Math.round(estimated/floorH),1,55)
   const stories=clamp(estimated/num,floorH*.90,floorH*1.14)
-  const bay=(b.bay??[3.65,4.4,2.93,3.54,2.33,2.97,2.79,3.1,3.35,3.15,3.42,2.72,3.2,3.2][typ])*(.964+hash(b.seed+4)%12*.007)
+  const bay=(b.bay??[3.65,4.4,2.93,3.54,2.33,2.97,2.79,3.1,3.35,3.15,3.42,2.72,3.2,3.2,3.2,5][typ])*(.964+hash(b.seed+4)%12*.007)
 
   // Collect triangles on the same facade plane before setting out window bays.
   // This keeps mullions aligned across triangulation diagonals.
@@ -1026,7 +1026,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     }
     describe(p)
   }
-  return {faces,levels,storey,typ:surface}
+  return {faces,levels,storey,typ:surface||typ}
 }
 
 export interface Opening {left:number;right:number;bottom:number;top:number}

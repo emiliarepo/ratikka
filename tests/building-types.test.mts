@@ -252,3 +252,23 @@ test('the register grid is complete',()=>{
     for(const row of rows)assert.match(row,/^[A-Za-z0-3]{84}$/)
   }
 })
+
+test('surveyed shells without a mapped use draw windows by the size of their roof',()=>{
+  const styles=(metresWide:number)=>{
+    const w=metresWide*50,ring:Ring=[[-w,-400],[w,-400],[w,400],[-w,400]]
+    // A prism lists its roof with the other winding, so turn it to face up.
+    const tri=prism(ring,0,400)
+    for(let i=0;i<18;i+=9)for(let k=0;k<3;k++)[tri[i+3+k],tri[i+6+k]]=[tri[i+6+k],tri[i+3+k]]
+    const b={...house(tri,7),kind:'small',floors:1,top:4,mesh:true,rings:[[metres(ring)]]}
+    const mesh=buildingKit({}).build({x:-96,z:-96,buildings:[b]},new Set())
+    assert.ok(mesh)
+    const {houseInfo:t,fieldInfo:f}=mesh.geometry.attributes,found=new Set<number>()
+    // The style is what the wall shader reads. Zero draws no windows.
+    for(let v=0;v<t.count;v++)if(f.getW(v)>0&&f.getZ(v)>0&&t.getW(v))found.add(t.getX(v))
+    mesh.userData.dispose()
+    return [...found]
+  }
+  assert.ok(styles(14).includes(4))
+  assert.ok(styles(50).includes(15))
+  assert.ok(styles(6).every(style=>style<=0))
+})
