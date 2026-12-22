@@ -115,6 +115,14 @@ const upperBound=(arr: ArrayLike<number>,t: number)=>{
   return lo
 }
 
+/** The speed that a bend allows, in m/s. Railway curves are long and canted, and a kink between two
+ *  surveyed points is not one of them, so trains are held only by the way the line turns over 100 m. */
+function bend(route: Route,s: number,curvature: number){
+  if(route.vehicle!=='sm5')return Math.sqrt(1.02/Math.max(.0005,Math.abs(curvature)))
+  const a=Math.max(0,s-50),b=Math.min(route.length,s+50),turn=route.pose(b).bearing-route.pose(a).bearing
+  return Math.sqrt(1.3/Math.max(.0005,Math.abs(Math.atan2(Math.sin(turn),Math.cos(turn)))/(b-a)))
+}
+
 export class RunSection {
   start: number
   length: number
@@ -133,7 +141,7 @@ export class RunSection {
     this.t=new Float64Array(n+1)
     for(let j=1;j<n;j++){
       const pose=route.pose(this.start+j*this.ds)
-      const limit=Math.min(pose.limit/3.6*.991,Math.sqrt(1.02/Math.max(.0005,Math.abs(pose.curvature))))
+      const limit=Math.min(pose.limit/3.6*.991,bend(route,start+j*this.ds,pose.curvature))
       const acceleration=clamp(1.11-pose.grade*7,.7,1.2)
       this.v[j]=Math.min(limit, Math.sqrt(this.v[j-1]**2+2*this.ds*acceleration))
     }
