@@ -34,7 +34,7 @@ PLAY = """async([id,hz,season,hour])=>{
   s.scenes.summon(id)
   const step=async seconds=>{
     for(let i=0;i<seconds*hz;i++){
-      g.advance(1/hz,{});s.frame(1/hz,{})
+      s.frame(1/hz,{})
       if(i%30===29)await new Promise(r=>setTimeout(r))
     }
   }

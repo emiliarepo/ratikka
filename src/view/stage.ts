@@ -548,11 +548,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       life.installRegion(await regionRoads(traffic,place,!mobileBoot&&settings.quality>0),place)
     }catch(error){console.warn('Region traffic unavailable',error)}
   }
+  const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const yard=createYard(winter.puffs)
   const hetki=createHetki({paths,routes,ground:city.ground})
-  const scenes=createScenes(city.ground,sound)
   scene.add(marine.group)
   life.group.add(hetki.group,scenes.group,winter.puffs.mesh)
   works.eye=camera.position
