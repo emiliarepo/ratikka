@@ -5,7 +5,7 @@ name: Deploy beta
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', '.agents/**', 'qa/**', 'tests/**', 'tooling/qa/**', 'tooling/tests/**']
+    paths-ignore: ['**.md', 'docs/**', '.agents/**', 'qa/**', 'tests/**', 'qa/**', 'tests/**']
   workflow_dispatch:
 
 # Only the newest merge matters.

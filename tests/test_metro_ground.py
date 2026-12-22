@@ -8,7 +8,7 @@ import pytest
 import rasterio
 from rasterio.transform import from_origin
 
-from sources import metro_ground as ground
+from compiler.sources import metro_ground as ground
 
 
 def test_station_coverage():

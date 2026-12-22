@@ -1,14 +1,14 @@
-import {step} from '../trip/spatial.js'
+import {step} from './trip/spatial.js'
 import {walkSpeed,runSpeed} from '../core/stride.js'
-import {birdPad} from '../lento/index.js'
-import {GamepadInput,metroControlMode,type PadPlayer,type PadPreferences,type InputLens} from '../gamepad/index.js'
+import {birdPad} from './photo/index.js'
+import {GamepadInput,metroControlMode,type PadPlayer,type PadPreferences,type InputLens} from './gamepad/index.js'
 import {MouseLook} from './mouselook.js'
-import {createDesk,type DeskStage,type DeskCommand} from '../desk/index.js'
+import {createDesk,type DeskStage,type DeskCommand} from '../vehicles/desk/index.js'
 import {clamp} from '../core/route.js'
 import {el,icon,button,requireNode} from './art.js'
-import {padButton,type PadAction} from '../gamepad/input.js'
+import {padButton,type PadAction} from './gamepad/input.js'
 import type {Prompt} from './prompt.js'
-import type {JourneyInput} from '../core/session.js'
+import type {JourneyInput} from '../travel/session.js'
 
 export type ControlAxes=Required<JourneyInput>&{slow:boolean|undefined,lift:number}
 export interface ControlSettings extends PadPreferences {

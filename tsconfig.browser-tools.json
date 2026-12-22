@@ -2,8 +2,8 @@
   "compilerOptions": {
     "strict": true, "target": "ES2023", "module": "ESNext", "moduleDetection": "legacy", "removeComments": true,
     "lib": ["ES2023", "DOM"], "types": [],
-    "rootDir": "browser-tooling", "outDir": ".local/browser-tools", "noEmitOnError": true, "newLine": "lf"
+    "rootDir": ".", "outDir": ".local/browser-tools", "noEmitOnError": true, "newLine": "lf"
   },
-  "include": ["browser-tooling/**/*.ts"],
+  "include": ["media/film/**/*.ts", "qa/page/**/*.ts"],
   "exclude": ["node_modules"]
 }

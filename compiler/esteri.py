@@ -16,7 +16,7 @@ def paving(key, points, material=STONE, priority=10):
 def tower_footprints():
     # The upper truss at The Node spans both Teollisuuskatu carriageways.
     # Only the abutments, square core and crane pads reach the lower street.
-    # Dimensions match the surveyed station frame in src/torni/index.ts.
+    # Dimensions match the surveyed station frame in src/town/landmarks/pasila-tower/index.ts.
     angle = .755
     c, s = np.cos(angle), np.sin(angle)
     corners = np.array([[-1,-1],[1,-1],[1,1],[-1,1]])

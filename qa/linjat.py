@@ -89,7 +89,7 @@ def run(browser, url, profile, width, height, touch):
     # Layout fixture only. Use actual network directions without adding fake
     # vehicles, simulated timetables or any playable route to the production app.
     page.evaluate("""async ()=>{
-      const {lineBar}=await import('./linjat/index.js')
+      const {lineBar}=await import('./ui/lines/index.js')
       const dirs=ratikka.pages.finder.directions.map(d=>({...d,ride:d.ride||['11','13'].includes(d.line)}))
       const mount=d=>{
         lineBar(document.querySelector('#route-bar'),dirs,d,mount)

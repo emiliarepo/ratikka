@@ -25,7 +25,7 @@ def digest(value):
 
 def pins():
     def read(stage, fields):
-        tree = ast.parse((ROOT / "sources" / stage / "build.py").read_text())
+        tree = ast.parse((ROOT / "compiler/sources" / stage / "build.py").read_text())
         constants = {
             node.targets[0].id: node.value.value
             for node in tree.body

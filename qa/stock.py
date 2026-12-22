@@ -31,12 +31,12 @@ CONFIG={
 }
 SETUP="""async()=>{
   const {T,city,display,scene,eye,paths,routes}=r
-  const {file}=await import('./core/files.js')
-  const {decorate}=await import('./view/decoration.js')
-  const {Neighbours}=await import('./view/street.js')
-  const {Timetable}=await import('./core/service.js')
-  const {createTrack,sideRails}=await import('./view/track.js')
-  const {loadOperatorMark,Fleet,cameraInCar}=await import('./view/fleet.js')
+  const {file}=await import('./town/ground/files.js')
+  const {decorate}=await import('./town/buildings/decoration.js')
+  const {Neighbours}=await import('./scene/street.js')
+  const {Timetable}=await import('./travel/service.js')
+  const {createTrack,sideRails}=await import('./town/track/index.js')
+  const {loadOperatorMark,Fleet,cameraInCar}=await import('./scene/fleet.js')
   const table=new Timetable(routes,await file('timetable.rc'))
   const start=performance.now()
   await loadOperatorMark()
@@ -49,11 +49,11 @@ SETUP="""async()=>{
   scene.add(actors.group)
   Object.assign(r,{table,track,fleet})
   // Use the same lighting materials as the game in both QA photos and native comparisons.
-  const {createRainlight}=await import('./rainlight/index.js')
-  const {createOptics}=await import('./optics/index.js')
+  const {createRainlight}=await import('./render/rainlight/index.js')
+  const {createOptics}=await import('./render/optics/index.js')
   const rainlight=createRainlight(display,scene,eye,city,r.sky,fleet)
   const optics=createOptics(display,scene,eye,r.sky,city)
-  const {showers}=await import('./view/showers.js')
+  const {showers}=await import('./render/showers.js')
   const rain=showers(scene)
   display.info.autoReset=false
   r.optics=optics

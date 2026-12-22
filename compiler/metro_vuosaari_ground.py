@@ -9,7 +9,7 @@ from scipy.spatial import cKDTree
 from shapely import LineString, Point, Polygon, box, intersects_xy
 
 from compiler.metro import require
-from sources.metro_ground import HASHES
+from compiler.sources.metro_ground import HASHES
 
 SHEET = 'nls/2m/L4133F.tif'
 STEP = 5

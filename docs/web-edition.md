@@ -12,7 +12,7 @@ The city has separate provenance. `ratikka-city` identifies the inventory. `rati
 
 ## Scripts in the packaged site
 
-`package_site.py` joins the compiled modules into the files in `dist/app`, using [esbuild](https://esbuild.github.io/) through `tooling/scripts/bundle.mts`. The desktop apps use the same files. `web/` stays one file per module for local play and tests.
+`package_site.py` joins the compiled modules into the files in `dist/app`, using [esbuild](https://esbuild.github.io/) through `scripts/bundle.mts`. The desktop apps use the same files. `web/` stays one file per module for local play and tests.
 
 - **Splits follow the code.** Each `import()` and each worker becomes a file of its own, so there is no list to keep. Write a worker address as `new URL('./name.js',import.meta.url)`, or the bundler cannot find it.
 - **Names change with contents**, so browsers keep `/app/*` for a year. The HTML names the files and is checked on every visit.
@@ -130,4 +130,4 @@ The credits page offers the installed city files as a TAR archive. The browser v
 
 ## Release history
 
-The web edition, the notes and the desktop apps all come from the same version tag. Versions are tagged releases with notes and [desktop downloads](desktop.md). Player-visible pull requests add a note under [changes](../changes/README.md), and the [release skill](../.agents/skills/release/SKILL.md) turns those notes into a version. Work in progress is in the [issues](https://github.com/emiliarepo/ratikka/issues).
+The web edition, the notes and the desktop apps all come from the same version tag. Versions are tagged releases with notes and [desktop downloads](desktop.md). Player-visible pull requests add a note under [changes](changes/README.md), and the [release skill](../.agents/skills/release/SKILL.md) turns those notes into a version. Work in progress is in the [issues](https://github.com/emiliarepo/ratikka/issues).

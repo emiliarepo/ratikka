@@ -11,7 +11,7 @@ from qa.regional_rooms import expose_player
 from qa.regional_selector import pinned_city
 
 WATCH = """async ()=>{
-  const {works,NEED}=await import('/view/works.js')
+  const {works,NEED}=await import('/core/works.js')
   const a=player,s=a.stage,hosts=new Map(a.subway.network.stations.group.children.map(g=>[g.userData.stationId,g]))
   const seen={drawn:0,covers:0,longest:0,bad:[]}
   const mean=(p,i)=>p.reduce((sum,v)=>sum+v[i],0)/p.length

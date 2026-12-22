@@ -9,7 +9,7 @@ import numpy as np
 import osmium
 import shapely as sh
 
-from sources.hsl.convert import PROJECT
+from compiler.sources.hsl.convert import PROJECT
 from .geo import pack, xz
 from . import rail_tunnels, ring_north, ring_access, ring_loop, ring_buildings
 from .rata import height, regions

@@ -32,7 +32,7 @@ Prove a compiler change on a handful of tiles before a full bake. [Bake a few ti
 
 `scripts/city_release_v3.py` accepts one known city. For a new one, update its `CANDIDATE`, and its cell and supplement counts or producer if they changed, in a reviewed commit. Then package and check without uploading, as [the web edition guide](../../../docs/web-edition.md) describes. Run the flicker checks there and the [combined check](../check-changes/SKILL.md) on the new stage.
 
-Add the line from `qa/horizon_prefix.py STAGE/city/horizon.rc` to `src/view/horizon-stream.ts`. Without it the ground waits for the whole skyline file. `stage_region.py` stores the far heights in 5 cm steps as bit planes, which cut that first part from 20 to 9 MB; the client reads this and the older plain grid. The client that understands the new data must be live before or together with the city, and must still load the old one.
+Add the line from `qa/horizon_prefix.py STAGE/city/horizon.rc` to `src/town/ground/horizon-stream.ts`. Without it the ground waits for the whole skyline file. `stage_region.py` stores the far heights in 5 cm steps as bit planes, which cut that first part from 20 to 9 MB; the client reads this and the older plain grid. The client that understands the new data must be live before or together with the city, and must still load the old one.
 
 ## 5. Publish
 

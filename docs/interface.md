@@ -26,7 +26,7 @@ The prints in `web/prints` are our own vector drawings on a 1600 × 900 canvas, 
 
 New trips start at the time, season and weather in Helsinki. The line under the wordmark says so, and one switch under **When** on the trip page replaces the time, day, season and weather fields while it is on. Switching it off, or picking a season or weather in Settings, keeps the player's choice in later sessions until they switch it back on.
 
-- [`src/core/helsinki.ts`](../src/core/helsinki.ts) takes the season from the calendar month and the sky from the Kaisaniemi weather station. It asks the Finnish Meteorological Institute once at start and then at most every half hour, on the title or when a trip starts. A running trip keeps its sky.
+- [`src/render/helsinki.ts`](../src/render/helsinki.ts) takes the season from the calendar month and the sky from the Kaisaniemi weather station. It asks the Finnish Meteorological Institute once at start and then at most every half hour, on the title or when a trip starts. A running trip keeps its sky.
 - Loading never waits for the answer. After six seconds, or without a usable answer, the game draws the usual sky for the season and the menu leaves the weather out.
 - Editions before this saved all settings together. A saved season or weather other than their defaults, summer and partly cloudy, must have been picked, so it stays. The default pair moves to live.
 - `?qa` on a local server starts in summer with live conditions off and makes no request, so pictures repeat. Call `ratikka.setting('live',true)` to test it.
@@ -39,7 +39,7 @@ The result opens when the doors open at the last stop. The best score is kept fo
 
 ## Choosing a trip
 
-Drive, Ride and Walk on the title and **Change trip** during a trip open the same page, built in `src/trip`. It has the line choice on one side and the map of every line on the other. The brief from the owner:
+Drive, Ride and Walk on the title and **Change trip** during a trip open the same page, built in `src/ui/trip`. It has the line choice on one side and the map of every line on the other. The brief from the owner:
 
 - Trams, Metro and trains are separate groups of coloured tiles. The chosen line stands out on the map and the others keep their colours.
 - From, When, Vehicle and Shift are rows that show the current choice. Each opens one short list.
@@ -47,20 +47,20 @@ Drive, Ride and Walk on the title and **Change trip** during a trip open the sam
 - Drive, Ride and Walk are always in view. The filled one is the main button, which is **X** on a gamepad. Nothing changes in a running trip until one is pressed.
 - The ring round a chosen or focused tile must stay clear of the heading and the next tile.
 
-On a desktop and a phone on its side the page is a panel beside the map. On an upright phone it is a sheet under it. The map centres on the part left in view. Arrow keys and the gamepad move to the nearest control in that direction, through `src/trip/spatial.ts`.
+On a desktop and a phone on its side the page is a panel beside the map. On an upright phone it is a sheet under it. The map centres on the part left in view. Arrow keys and the gamepad move to the nearest control in that direction, through `src/ui/trip/spatial.ts`.
 
-The live map still uses the line list in `src/linjat`. Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Depot runs such as 3H and H are left out: no trip, shift or save needs one, and traffic still shows those signs. Only a confirmed choice starts a walk or boards a tram. Browsing leaves the trip running.
+The live map still uses the line list in `src/ui/lines`. Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Depot runs such as 3H and H are left out: no trip, shift or save needs one, and traffic still shows those signs. Only a confirmed choice starts a walk or boards a tram. Browsing leaves the trip running.
 
-The finder in `src/finder` searches trams, stops and named places. It accepts names without accents, Swedish names, stop codes and fleet numbers. Two rules keep a jump safe:
+The finder in `src/ui/finder` searches trams, stops and named places. It accepts names without accents, Swedish names, stop codes and fleet numbers. Two rules keep a jump safe:
 
 - Check the duty, day and actual car again when the player boards. The same displayed number can appear twice.
 - A walking pin must pass the same ground and movement checks as walking there. Water, buildings and areas outside the city give no pin.
 
 ## The map
 
-`src/kartta` draws the atlas `kartta.rc`, with north up. It uses the city's local metres and never asks a tile server. `python -m compiler.cartography` builds the atlas from the OpenStreetMap extract, the horizon and the paths. Rebuild it when one of those changes. Without it the map falls back to `map.webp` and loses street names and platforms.
+`src/ui/map` draws the atlas `kartta.rc`, with north up. It uses the city's local metres and never asks a tile server. `python -m compiler.cartography` builds the atlas from the OpenStreetMap extract, the horizon and the paths. Rebuild it when one of those changes. Without it the map falls back to `map.webp` and loses street names and platforms.
 
-- **Whole network** draws exactly the rows of the line list, through `drawnLines` in [`src/kartta/network.ts`](../src/kartta/network.ts). A line on offer without a path is an error, so a new line cannot be forgotten.
+- **Whole network** draws exactly the rows of the line list, through `drawnLines` in [`src/ui/map/network.ts`](../src/ui/map/network.ts). A line on offer without a path is an error, so a new line cannot be forgotten.
 - The shaded **Map only** area is outside the installed city. A bridge can still carry trams across a missing water tile.
 - Vehicle positions come from the timetable on the game clock, so pausing stops them.
 - On phones the client streams the atlas and frees it when the map closes.
@@ -79,15 +79,15 @@ The icon is the pantograph from the wordmark, raised to the wire over a tram roo
 | --- | --- |
 | [web/identity/icon.svg](../web/identity/icon.svg) | Browser tab, and the source of every raster size |
 | [web/identity/apple-touch-icon.png](../web/identity/apple-touch-icon.png) | Phone home screen, square because the phone rounds it |
-| [native/desktop/RATIKKA.icon](../native/desktop/RATIKKA.icon/icon.json) | Mac app, in Icon Composer's layered format |
-| `native/desktop/icon.ico`, `icon.png` | Windows executable, and Windows and Linux windows |
+| [desktop/RATIKKA.icon](../desktop/RATIKKA.icon/icon.json) | Mac app, in Icon Composer's layered format |
+| `desktop/icon.ico`, `icon.png` | Windows executable, and Windows and Linux windows |
 
 On macOS 26 and newer the Mac icon has a dark night style, and its clear and tinted styles use a white pantograph because the dark one disappears there. Keep the pantograph the same shape as in `web/identity/ratikka.svg`. Edit the SVG and the matching layers, then run `PYTHONPATH=qa .venv/bin/python qa/icon.py` and look at the 16, 32 and 48 pixel images at full size. Below 32 pixels the wire is left out.
 
 Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`, `Dark`, `TintedDark`, `ClearLight` and `ClearDark`.
 
 ```sh
-"$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool" native/desktop/RATIKKA.icon \
+"$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool" desktop/RATIKKA.icon \
   --export-image --output-file .local/icon.png --platform macOS --rendition Default --width 512 --height 512 --scale 2
 ```
 

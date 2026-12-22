@@ -103,7 +103,7 @@ DRIVE = """async ([key,mode,hz,quality])=>{
   const {stage:s,settings}=ratikka, {city:c,game:g,gl}=s
   settings.quality=quality
   s.resize()
-  const {cellKey}=await import('./core/spatial.js')
+  const {cellKey}=await import('./town/ground/spatial.js')
   const walk=mode==='walk', r=s.routes[key]
   const index=r.stops.findIndex(v=>v.name==='Kaisaniemenpuisto')
   const start={'12-0':215,'12-1':7000,'15-1':340}[key]
@@ -147,7 +147,7 @@ def main():
         errors=[]
         p.on('pageerror',lambda e:errors.append(str(e)))
         if args.city_js:
-            p.route('**/view/city.js',lambda route:route.fulfill(path=args.city_js))
+            p.route('**/scene/city.js',lambda route:route.fulfill(path=args.city_js))
         p.goto(url+'/?qa')
         p.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")',timeout=120000)
         p.evaluate('ratikka.loading=true')

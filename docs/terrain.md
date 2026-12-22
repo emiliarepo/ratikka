@@ -50,7 +50,7 @@ Each tile has a 193 × 193 height lattice and a material raster at one or three 
 
 ## Roads
 
-[The road compiler](../compiler/roads.py) turns OSM ways into streets, and [the client](../src/roads/index.ts) paints them.
+[The road compiler](../compiler/roads.py) turns OSM ways into streets, and [the client](../src/town/streets/roads/index.ts) paints them.
 
 OSM gives lane counts for every motorway and trunk way in the region and for 95% of primary, 90% of secondary and 70% of tertiary length. Surveyed Helsinki carriageways set the metres per lane in `LANES`, using the narrow quartile of each class and lane count. Surveyed kerbs win where they exist. Digiroad's `dr_leveys` widths are not used: on city streets they hold class defaults of 4 or 6.5 m whatever the lane count.
 
@@ -80,7 +80,7 @@ Tiles carry two optional fields. `streets` rows are `[class, flags, lanes, forwa
 
 ## Rock and steep banks
 
-`src/rock/` decides where bare rock shows and draws it. It works on the published city and needs no new tile data. `bedrock()` runs once per tile in the decoding worker.
+`src/town/ground/rock/` decides where bare rock shows and draws it. It works on the published city and needs no new tile data. `bedrock()` runs once per tile in the decoding worker.
 
 - Compiled rock (material 4) is always rock. It spreads up to 8 m along slopes over 33°.
 - Forest and scrub steeper than 39° show patches of rock between moss.
@@ -90,7 +90,7 @@ Tiles carry two optional fields. `streets` rows are `[class, flags, lanes, forwa
 
 These limits come from comparing 1,200 random tiles with HSY's 2024 open rock layer. Only 1–11% of steep meadow and unclassified ground was near mapped rock, against 22% of tree cover between 35° and 54°.
 
-`src/rock/surveyed.ts` holds one HSY outline, Kruunuvuorenranta's west face beside line 12, which the published tiles call forest. Delete it after a bake that puts mapped open rock above forest.
+`src/town/ground/rock/surveyed.ts` holds one HSY outline, Kruunuvuorenranta's west face beside line 12, which the published tiles call forest. Delete it after a bake that puts mapped open rock above forest.
 
 Relief comes from `facets.ts`. It pushes steep rock out by up to 0.45 m, fades to nothing on ground you can walk on and stops 85 m from the camera, or 150 m on Ultra. The ground underneath sets the collision. Boulders block walking and stay 2 m clear of paving and buildings. Light and phones get joints, moss and boulders only.
 

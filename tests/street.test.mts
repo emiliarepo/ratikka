@@ -1,0 +1,69 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {BufferAttribute,Group,Mesh,MeshLambertMaterial,PerspectiveCamera,Vector3} from 'three'
+import {Ground,type Tile} from '../web/town/ground/spatial.js'
+import {streetScene,Neighbours} from '../web/scene/street.js'
+
+function digest(roots:readonly Group[],rows:readonly Neighbours['people'][]) {
+  const sha=createHash('sha256')
+  sha.update(JSON.stringify(rows))
+  for(const root of roots){
+    sha.update(JSON.stringify(root.userData.lamps??null))
+    root.traverse(mesh=>{
+      if(!(mesh instanceof Mesh))return
+      const {geometry,material}=mesh
+      assert.ok(material instanceof MeshLambertMaterial)
+      sha.update(JSON.stringify([mesh.name,mesh.castShadow,material.type,material.vertexColors]))
+      for(const attr of [...Object.values(geometry.attributes),geometry.index]){
+        assert.ok(attr instanceof BufferAttribute)
+        const {array}=attr
+        sha.update(Buffer.from(array.buffer,array.byteOffset,array.byteLength))
+      }
+    })
+  }
+  return sha.digest('hex')
+}
+
+test('street furniture, baked grade and neighbours match the original JS',()=>{
+  const tile:Tile={version:1,i:0,k:0,edgePixels:null,buildings:[],plants:[],key:'0_0',x:0,z:0,dim:194,factor:1,
+    h:new Int16Array(193**2).fill(320),ground:new Uint8Array(194**2).fill(7),
+    blocked:new Uint8Array(4657),walls:[],rails:[],
+    props:[['light',7,3.2,17,1.3,1,'l'],['signal',15,3.2,31,.1,1,'s'],
+      ['zebra',60,3.2,58,1.59,4,'z'],['seat',45,3.2,120,-.3,1,'b'],
+      ['rack',70,3.2,80,-1.3,1,'r'],['bin',44,3.2,82,.2,1,'w']]}
+  const near=streetScene(tile,0),mid=streetScene(tile,1)
+  assert.ok(near&&mid)
+  const roots=[near,mid]
+  assert.equal(roots[0].userData.lamps.length,1)
+  assert.equal(streetScene(tile,2),null)
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:3.2,z,kind:'walk',blocked:false,tile:'fixture'})
+  const walks:NonNullable<ConstructorParameters<typeof Neighbours>[4]>={version:1,loops:[
+    {hot:true,points:[[8,10,31,0,1,1],[83,10,32],[83,81,33],[8,81,34]]}
+  ]}
+  const crowd=new Neighbours({ground},{},{platforms:[]},null,walks)
+  const camera=new PerspectiveCamera()
+  camera.position.set(45,4.7,31)
+  const direction=new Vector3(1,0,0)
+  const rows=[]
+  for(let i=0;i<36;i++){
+    const walker={x:22+i*.45,y:3.2,z:33,bearing:.6,pitch:0}
+    crowd.update({clock:28800+i/30,traffic:[],mode:'walk',view:'follow',pace:1.6,walker,walking:true,
+        controlled:null,displaced:null,key:'fixture',stock:'x54',
+        train:{s:0,speed:0,doors:0,doorSide:1,traction:0,brake:0}},
+      {night:0,season:'summer'},camera,direction)
+    rows.push(crowd.people.map(person=>{
+      if(person.id!==98231)return person
+      const {footing,...base}=person
+      assert.ok(footing)
+      assert.equal(footing.phase,0)
+      assert.equal(footing.effort,0)
+      assert.equal(footing.rise(.1,.12),0)
+      return base
+    }))
+  }
+  assert.ok(rows.every(people=>people.some(a=>a.id===98231)&&people.length>2))
+  assert.equal(digest(roots,rows),'bc65296e08a93b037b20bb21dda0508051bbed008dcf53aea77bda7b2b2479a4')
+  crowd.life.dispose()
+})

@@ -35,7 +35,7 @@ async function start(){
   const extras:unknown=meta.extras??[]
   if(!strings(extras))throw new Error('Invalid compiled city extras')
   const regional=cityRevision&&cityProducer&&meta.cells.length===18298?
-    (await (await import('../metro/east-access/release.js')).cityFiles(cityRevision,cityProducer,async name=>{
+    (await (await import('../stations/metro/admission/release.js')).cityFiles(cityRevision,cityProducer,async name=>{
       const response=await fetch(url(name),{redirect:'error'})
       if(!response.ok)throw Error('Missing regional file '+name)
       return response.arrayBuffer()

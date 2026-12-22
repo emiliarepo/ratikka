@@ -78,7 +78,7 @@ def spans(key, route, walk, ways, reviewed_way):
 
 
 def audit(keys, cache=CACHE):
-    review = read(ROOT/'sources/speeds/review.json')
+    review = read(ROOT/'compiler/sources/speeds/review.json')
     if review['kind'] != 'operating-peak' or review['kmh'] != 60:
         raise ValueError('Review the Kruunuvuorensilta operating peak')
     check_hashes(cache, review['hashes'])

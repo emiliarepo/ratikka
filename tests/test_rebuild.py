@@ -19,13 +19,13 @@ def test_sources_precede_mesh_selection(lines, monkeypatch):
         monkeypatch.setenv('RATIKKA_LINES', lines)
     build.inputs(SimpleNamespace(week='2026-12-14'))
     mesh = commands.index(('-m','compiler.leikkaus'))
-    assert commands.index(('sources/helsinki/normalize.py',)) < mesh
-    assert commands.index(('sources/rails/match.py',)) < mesh
-    assert ('sources/hsl/convert.py','--week','2026-12-14') in commands
-    extended = ('sources/north/build.py','all')
-    regional = ('sources/region/normalize.py','--buildings')
+    assert commands.index(('compiler/sources/helsinki/normalize.py',)) < mesh
+    assert commands.index(('compiler/sources/rails/match.py',)) < mesh
+    assert ('compiler/sources/hsl/convert.py','--week','2026-12-14') in commands
+    extended = ('compiler/sources/north/build.py','all')
+    regional = ('compiler/sources/region/normalize.py','--buildings')
     if lines and '15' in lines.split(','):
-        assert commands.index(regional)<commands.index(('sources/extent/build.py',))<mesh
+        assert commands.index(regional)<commands.index(('compiler/sources/extent/build.py',))<mesh
     else:
         assert regional not in commands
     if lines == '12':

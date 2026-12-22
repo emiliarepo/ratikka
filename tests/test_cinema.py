@@ -7,7 +7,7 @@ from PIL import Image
 
 @pytest.fixture
 def two_shots(monkeypatch, tmp_path):
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'cinema'))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'media/film'))
     import cut
     monkeypatch.setattr(cut, 'FILM', tmp_path)
     monkeypatch.setattr(cut, 'CUT', [('one', 5, 1, None), ('two', 1, 1, None)])

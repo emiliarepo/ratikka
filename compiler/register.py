@@ -2,7 +2,7 @@
 
 These facts only choose the look of a building in the client. They stay out of
 the source features, so heights, footprints and finishes are compiled as before.
-Run sources/buildings/fetch.py first. Without its pages nothing is joined.
+Run compiler/sources/buildings/fetch.py first. Without its pages nothing is joined.
 """
 import json
 

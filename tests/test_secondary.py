@@ -66,7 +66,7 @@ def test_layered_approaches():
         for fps in (15,60):
             distance = np.linspace(0,line.length,1+int(np.ceil(line.length*fps/3)))
             probes[f'{ids}@{fps}'] = sh.get_coordinates(sh.line_interpolate_point(line,distance)).tolist()
-    result = subprocess.run(['node',ROOT/'sources/coastcheck/joins.mjs',OUT.parent,'--walk'],
+    result = subprocess.run(['node',ROOT/'compiler/sources/coastcheck/joins.mjs',OUT.parent,'--walk'],
                             input=json.dumps(probes),text=True,capture_output=True,check=True)
     records = json.loads(result.stdout)
     assert len(records) == 2*len(probes)

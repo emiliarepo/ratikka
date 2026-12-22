@@ -17,15 +17,15 @@ __pycache__/
 .env*
 /target/
 
-# Generated JavaScript compiled from TypeScript (src/, tooling/, browser-tooling/)
+# Generated JavaScript compiled from TypeScript (.ts, .mts and .cts)
 /web/**/*.js
+/web/**/*.d.ts
 /tests/**/*.mjs
 /scripts/**/*.mjs
 /qa/**/*.mjs
-/sources/**/*.mjs
-/sources/**/*.cjs
 /compiler/**/*.mjs
-/cinema/**/*.js
-/native/**/*.js
-/native/**/*.mjs
-/native/**/*.cjs
+/compiler/**/*.cjs
+/media/film/**/*.js
+/desktop/**/*.js
+/desktop/**/*.mjs
+/desktop/**/*.cjs
