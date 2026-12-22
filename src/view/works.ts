@@ -3,6 +3,9 @@ export type Steps<T=void>=Generator<'wait'|void,T,void>
 /** Steps that never wait. */
 export type Work<T=void>=Generator<undefined,T,void>
 
+/** What a builder of steps gives in the end. */
+export type Finished<F extends (...args:never[])=>Generator<unknown,unknown,void>>=ReturnType<F> extends Generator<unknown,infer T,void>?T:never
+
 /** Do all of it now. Only for steps that never wait. */
 export function complete<T>(steps:Steps<T>):T{
   for(;;){
