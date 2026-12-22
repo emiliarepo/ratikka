@@ -12,6 +12,28 @@ A lift with three floors names the floor, such as **E** Ride to shops. After a p
 
 The key follows the player's keyboard layout, or shows the pad button after gamepad input. On touch screens the prompt is the button. At a stop the driver sees Open doors, then Step out, then Close doors when they apply power.
 
+## Colours, sizes and buttons
+
+[`web/ui/tokens.css`](../web/ui/tokens.css) names every colour, text size, space and corner of the game. The other sheets use those names, and `tests/style-tokens.test.mts` fails on a raw colour, text size or corner. Add a name only when nothing in the list fits.
+
+| What | Names |
+| --- | --- |
+| Pages, which follow the theme | `--paper`, `--surface` for fields, `--raised` for quiet buttons, `--hover`, `--tint` for the chosen row, `--border`, `--faint` for lines. Text is `--ink` or `--grey`, headings and icons `--jade` |
+| Panels over the city, the same in both themes | `--night` with `--ivory` text, `--mist` for units, `--rim` for the edge, `--veil` on hover. `--amber` marks the current choice and focus, with `--on-amber` text |
+| Meaning | `--go`, `--brake`, `--alert`, `--tram`, `--metro`. Other line colours come from `src/ui/map/palette.ts` |
+| Text | `--text-1` to `--text-7`: 12, 14, 16, 18, 21, 27 and 34 px, in `--regular`, `--strong` or `--heavy`. Reading text is 16 px. Fields are at least 16 px, or iPhones zoom in |
+| Space | `--space-1` to `--space-7`: 2, 4, 6, 8, 12, 16 and 24 px |
+| Corners and shadows | `--round-1` for key caps, `--round-2` for buttons and fields, `--round-3` for panels. `--lift` and `--float` |
+
+There are four buttons:
+
+- **Main**, `.confirm`: filled with `--action` and `--main` high. One on each page.
+- **Second choice**, as Ride and Walk on the trip page: the same height with an outline.
+- **Row**, `.trip-row` and `.options button`: icon, name and current value.
+- **Icon**, `.tool`: round, `--tap` wide, always with a label for screen readers.
+
+The front page and the news page load before the game and keep small sheets of their own.
+
 ## Title and pause
 
 - The title shows live 3D views, 28 seconds each, starting at the bridge, under the sky and clock a new trip would start with. Loading uses five drawn prints that change every 5.5 seconds. Reduced motion stops the changes.
