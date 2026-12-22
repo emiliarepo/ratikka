@@ -1,3 +1,4 @@
+import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {Batch,paint,xyz,type Point} from '../view/mesh.js'
 import {platformBoard} from './platform-boards.js'
@@ -175,21 +176,18 @@ export function airportAccess(root:Group,structures:Batch[],terminal:boolean){
       return {x,y:h,z,blocked:steps&&(Math.abs(r)<.14||Math.abs(r)>right-.14),kind:steps?'escalator':'hall',object:w}
     }
   }
-  function clip(list:Walk[],x?:number,z?:number,size=0){
+  function clip(list:Walk[]){
     let code=''
     for(const {axis:p,left,right} of list){
-      const [u,,v]=end(p)
-      if(x!==undefined&&z!==undefined&&(x>Math.max(p.x,u)+8||x+size<Math.min(p.x,u)-8||
-        z>Math.max(p.z,v)+8||z+size<Math.min(p.z,v)-8))continue
       code+=`{vec2 d=worldPos.xz-vec2(${p.x},${p.z}),t=vec2(${p.tx},${p.tz});
         float s=dot(d,t),r=dot(d,vec2(-t.y,t.x));
-        if(${list===openings?`abs(worldPos.y-(${p.y}+s*${(p.rise/p.length).toFixed(6)}+1.6))<2.1&&`:''}s> -0.02&&s<${(p.length+.02).toFixed(3)}&&r>${left.toFixed(3)}&&r<${right.toFixed(3)})discard;}`
+        if(abs(worldPos.y-(${p.y}+s*${(p.rise/p.length).toFixed(6)}+1.6))<2.1&&s> -0.02&&s<${(p.length+.02).toFixed(3)}&&r>${left.toFixed(3)}&&r<${right.toFixed(3)})discard;}`
     }
     return code
   }
   return {
     platforms:new Set(['w461307443','w388159322','w462109862','w388159323']),
-    cut:(x?:number,z?:number,size?:number)=>clip(cuts,x,z,size),
+    cuts:cuts.map(({axis,left,right}):Cut=>({p:axis,s:[-.02,axis.length+.02],r:[left,right]})),
     openings:clip(openings),
     surface(x:number,z:number,y:number){
       if(!near(x,z))return

@@ -82,7 +82,7 @@ test('Tikkurila stairs and ramps meet both underpasses in either direction',()=>
     }
   }
   assert.equal(station.lifts.length,2)
-  assert.equal(mainLine([],new Batch(),new Group(),false).cut(),'')
+  assert.deepEqual(mainLine([],new Batch(),new Group(),false).cuts,[])
 })
 
 test('Puistola selects the occupied car when both lift call zones overlap',()=>{

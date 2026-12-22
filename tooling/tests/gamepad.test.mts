@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Controller,stick,trigger,type PadMode,type Pad} from '../web/gamepad/input.js'
+import {Controller,padButton,stick,trigger,type PadMode,type Pad} from '../web/gamepad/input.js'
 import {Cab,FixedClock} from '../web/core/drive.js'
 import {Route,type Point} from '../web/core/route.js'
 import {stepWalker,type Walker} from '../web/core/stride.js'
@@ -112,4 +112,17 @@ test('Power, brake, turning, gaze and walking agree at 15, 60 and variable frame
   for(const steps of [Array(15).fill(1/15),Array(10).fill([1/15,1/30]).flat()]){
     journey(steps).forEach((value,i)=>close(value,base[i]))
   }
+})
+
+test('B starts the return trip while riding, on a button nothing else uses',()=>{
+  const {pad,poll,c}=fixture('ride')
+  for(const swap of [false,true])assert.equal(padButton('ride','reverse',swap),'B')
+  assert.equal(padButton('drive','reverse',false),'LB')
+  pad.buttons[1].pressed=true
+  assert.equal(poll(),'reverse')
+  assert.equal(poll(),'')
+  assert.equal(c.axes.emergency,false)
+  // Leaving a menu with B held must not start a trip.
+  assert.equal(poll('ui'),'')
+  assert.equal(poll('ride'),'')
 })

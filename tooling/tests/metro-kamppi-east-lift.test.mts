@@ -62,7 +62,7 @@ test(name+' opens each side only at its floor and rejects the jamb or an uncalle
     assert.equal(contact.advanceSupport?.([board[0],keep,board[2]],14),eastPlatform)
     assert.deepEqual(snapshot().doors,[0,1,0])
     assert.ok(contact.interaction?.(base,true)?.handled)
-    assert.equal(contact.advanceSupport?.(base,21),eastLevel)
+    assert.equal(contact.advanceSupport?.(base,24),eastLevel)
     assert.deepEqual(snapshot().doors,[1,0,0])
     assert.equal(contact.interaction?.(callA,true)?.handled,true,'shared pier calls the actual H72153 car')
     assert.equal(contact.advanceSupport?.(callA,21),undefined,'empty call does not move a passenger who is outside the shaft')
@@ -138,7 +138,7 @@ test(name+' actual route from D upper hall to the exact unchanged native island 
       const island=narinkkaWorld([eastLiftU,eastPlatform,eastLiftFace+2.17])
       walk(j,[eastLiftEntry(1),island,eastLiftEntry(1),eastLiftCentre(1)],.026)
       assert.ok(mapped.contact.interaction?.(at(j.person),true)?.handled)
-      for(let frame=0;frame<21*fps;frame++)j.advance(1/fps,{})
+      for(let frame=0;frame<24*fps;frame++)j.advance(1/fps,{})
       assert.ok(Math.abs(j.person.y-eastLevel)<1e-8)
       walk(j,[eastLiftEntry(0),...upperPath.slice().reverse()],.044)
       assert.ok(j.clock>startClock+41.99)
@@ -154,14 +154,19 @@ for(const fps of [15,60])test('Kamppi through-car opens only the served landing 
   const at=(y:number,v=eastLiftV,offset=.17)=>narinkkaWorld([eastLiftU+offset,y,v])
   const K=kamppiKStair.deck
   try{
-    for(const [from,to,offset] of [[eastLevel,K,.59],[K,eastPlatform,.17],[eastPlatform,eastLevel,.59]]){
+    const through=(y:number)=>y===K?[at(y,eastLiftRear+.04),at(y,eastLiftRear-.04)]:[at(y,eastLiftFace-.05),at(y,eastLiftFace+.04)]
+    for(const [from,to,offset,name] of [[eastLevel,K,.59,'level K'],[K,eastPlatform,.17,'Metro'],[eastPlatform,eastLevel,.59,'level E']] as const){
       const on=at(from,eastLiftV,offset)
       const cue=contact.interaction?.(on)
       const centre=contact.interaction?.(at(from))
-      assert.equal(cue?.label,'Ride lift')
+      assert.equal(cue?.label,'Ride to '+name)
       assert.deepEqual(cue,centre)
       assert.equal(contact.interaction?.(on,true)?.handled,true)
-      assert.equal(contact.interaction?.(on,true)?.handled,undefined)
+      assert.match(contact.interaction!(on)!.label,/^Change to /)
+      assert.equal(contact.obstructed(...through(from) as [Point,Point]),false,'the doors still let people out')
+      contact.advanceSupport?.(on,2.6)
+      assert.equal(contact.interaction?.(on,true),undefined)
+      assert.equal(contact.obstructed(...through(from) as [Point,Point]),true)
       let h=from
       for(let i=0;i<21*fps;i++){
         const next=contact.advanceSupport?.([on[0],h,on[2]],1/fps)!
@@ -211,11 +216,11 @@ test('Both K aisles link D, the escalators and each rear car door to the Metro i
     assert.equal(w.resume().person.y,deck)
     const jamb=narinkkaWorld([u+.67,deck,eastLiftRear+.12])
     assert.equal(stationStep(door.contact,w.person,jamb[0],jamb[2]),undefined)
-    w.walk([9,cab,20,xy(u+off,eastLiftFace+.88)])
+    w.walk([9,cab,24,xy(u+off,eastLiftFace+.88)])
     assert.equal(w.person.y,eastPlatform)
     w.walk([cab])
-    w.lift(21)
-    w.lift(21)
+    w.lift(24)
+    w.lift(24)
     assert.equal(w.person.y,deck)
     w.walk([cab,entry,...aisle(-1).reverse(),terminal(end+2,-1.08+off),terminal(-48,-1.08+off)])
     assert.equal(w.person.y,eastLevel)

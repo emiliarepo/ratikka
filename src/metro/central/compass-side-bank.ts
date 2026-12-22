@@ -230,7 +230,8 @@ export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top
 export const compassLiftGap=[.87,3.14] as const
 const aLiftX=-319.65,bLiftX=-315.7
 const head:Point=[bLiftX,4.2,-28.75],toe:Point=[bLiftX,-4.2,-41.15]
-const middle={y:-.8,side:1,label:'Asematunneli · Stationstunneln'} as const
+const names=['street','Metro','station tunnel'] as const
+const middle={y:-.8,side:1,names} as const
 export const bMiddleZ=head[2]+(toe[2]-head[2])*(head[1]-middle.y)/(head[1]-toe[1])
 const bLift=inclinedLift({head,toe,middle,
   name:'Kaivotalo B',upper:'Kaivokatu',lower:'Kompassitaso'})
@@ -242,7 +243,7 @@ export function createCompassLifts(world:(s:number,d:number)=>Point){
   const finish=passageFinish(art,{stone:0xf4eee2,ceiling:0x9b9792,walls:0x96796b,way:0xb6aca7},2.86)
   const signs=concourseSigns(art,'Rautatientori','Järnvägstorget')
   const a=createLiftCar({cx:aLiftX,cz:-86.35,depth:1.04,width:.85,door:.55,upperSide:-1,levels:[4.14,-4.2],
-    intermediate:{y:-.8,label:'Asematunneli · Stationstunneln'},travel:7.2,name:'Asema-aukio A',cab:'Hissi A',
+    intermediate:{y:-.8,names},travel:7.2,name:'Asema-aukio A',cab:'Hissi A',
     destinations:['Asema-aukio · Stationsplatsen','Kompassitaso · Kompassplanet']})
   const b=bLift.create()
   signs.hanging([aLiftX,-76.64],[0,-1],middle.y,1.72,'lift',['E S','Sokos','Sokos','←'],2.83)
