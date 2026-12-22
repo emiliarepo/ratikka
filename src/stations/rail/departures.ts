@@ -1,5 +1,5 @@
 import type {Timetable} from '../../travel/service.js'
-import type {Berth} from './berths.js'
+import type {Platform} from './berths.js'
 
 /** One train on a departure board. Times are game clock seconds. */
 export interface Departure {
@@ -9,12 +9,14 @@ export interface Departure {
   track:string
   cancelled:boolean
 }
-/** The next trains from a berth, soonest first. Every station board reads its trains here. */
-export type Departures=(berth:Berth,clock:number,count?:number)=>readonly Departure[]
+/** The next trains from a platform, soonest first. Every station board reads its trains here. */
+export type Departures=(platform:Platform,clock:number,count?:number)=>readonly Departure[]
 
 /** Trains as the stored timetable runs them. */
-export const timetabled=(table:Pick<Timetable,'next'>):Departures=>({keys,index,line,to,track},clock,count=1)=>
-  keys.flatMap(key=>table.next(key,index,clock,count)).sort((a,b)=>a.departure-b.departure).slice(0,count).map(({scheduled,departure})=>({line,to,scheduled,expected:departure,track,cancelled:false}))
+export const timetabled=(table:Pick<Timetable,'next'>):Departures=>({calls,track},clock,count=1)=>
+  calls.flatMap(({key,index,code,line,to,onward})=>table.next(key,index,clock,count,code).map(({scheduled,departure,run:{trip}})=>
+    ({line:trip.name??line,to:onward&&trip.town||to,scheduled,expected:departure,track,cancelled:false})))
+    .sort((a,b)=>a.expected-b.expected).slice(0,count)
 
 export const ROW=128,WIDTH=512
 const navy='#132758',amber='#ffd25a',red='#ff9a86'
@@ -47,16 +49,16 @@ export function drawDial(c:CanvasRenderingContext2D,x:number,y:number,clock?:num
   c.setTransform(1,0,0,1,0,0)
 }
 
-/** Draw a berth's next train in a row of the station's picture. */
-export function drawBoard(c:CanvasRenderingContext2D,y:number,berth:Berth,train:Departure|undefined){
-  const {line,to:[fi,sv],track}=train??berth
+/** Draw a platform's next train in a row of the station's picture. */
+export function drawBoard(c:CanvasRenderingContext2D,y:number,{track:number,calls:[first]}:Platform,train:Departure|undefined){
+  const {line,to:[fi,sv]}=train??first,track=train?.track??number,long=line.length>2,x=long?212:142
   c.fillStyle=navy;c.fillRect(0,y,WIDTH,ROW)
   c.fillStyle='#fff';c.fillRect(10,y+18,66,92)
   c.fillStyle=navy;c.textAlign='center';c.font='700 72px Arial';c.fillText(track,43,y+90,56)
-  c.fillStyle=amber;c.font='700 78px Arial';c.fillText(line,108,y+91,50)
+  c.fillStyle=amber;c.font='700 '+(long?40:78)+'px Arial';c.fillText(line,long?144:108,y+(long?78:91),long?122:50)
   c.fillStyle='#fff';c.textAlign='left'
-  c.font='600 45px Arial';c.fillText(fi,142,y+60,216)
-  c.font='400 34px Arial';c.fillText(sv,142,y+102,216)
+  c.font='600 45px Arial';c.fillText(fi,x,y+60,358-x)
+  c.font='400 34px Arial';c.fillText(sv,x,y+102,358-x)
   if(!train)return
   const {time,struck,notes}=status(train)
   c.textAlign='right'

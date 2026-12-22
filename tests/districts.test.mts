@@ -172,6 +172,30 @@ test('district trim never crosses a painted window or door',()=>{
   }
 })
 
+test('a base below the ground floor gets a longer plinth and no windows or doors',()=>{
+  for(const [kind,year,x,z] of [['office',1980,-576,-3072],['jugend',1908,192,192],['functional',1936,192,-1152]] as const){
+    const plain={...boxBuilding(0,0,26,14,20,{kind,year,floors:5}),facade:'plaster'}
+    plain.rings=[[[[x+96-13,z+96-7],[x+96+13,z+96-7],[x+96+13,z+96+7],[x+96-13,z+96+7]]]]
+    // Two walls carry on 2.4 m below the floor, as compiler/feet.py leaves them on a slope.
+    const quad=(...p:number[][])=>[0,1,2,0,2,3].flatMap(i=>p[i])
+    const tri=new Int16Array([...plain.tri,
+      ...quad([-1300,-240,700],[1300,-240,700],[1300,0,700],[-1300,0,700]),
+      ...quad([1300,-240,700],[1300,-240,-700],[1300,0,-700],[1300,0,700])])
+    const raised={...plain,tri}
+    const read=(b:typeof plain)=>paintedWalls(b,x+96,z+96)?.walls.map(w=>({lo:w.lo,hi:w.hi,spans:w.spans,openings:w.openings}))
+    const openings=read(raised)
+    assert.ok(openings&&openings.some(w=>w.openings.length>10))
+    assert.deepEqual(openings,read(plain))
+    assert.ok(openings.every(w=>w.openings.every(o=>o.bottom>=0)))
+    // Trim keeps its place and its upper edge. Only the plinth reaches further down.
+    const trim=(b:typeof plain)=>trimBoxes([b],x,z).map(({p,s,dx,dz})=>({x:p.x,z:p.z,w:s.x,dx,dz,
+      top:Math.round((p.y+s.y/2)*100),bottom:Math.round((p.y-s.y/2)*100)}))
+    const before=trim(plain),after=trim(raised)
+    assert.deepEqual(after.map(({bottom,...rest})=>rest),before.map(({bottom,...rest})=>rest))
+    assert.ok(after.every((t,i)=>t.bottom===before[i].bottom||t.bottom<0&&t.top<100))
+  }
+})
+
 test('a lower roof against a taller wall draws no bar across it',()=>{
   // A 9.5 m wing stands against the long side of an 18 m block.
   const b=boxBuilding(0,0,24,12,18,{kind:'office',year:1980,floors:5})

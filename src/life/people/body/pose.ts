@@ -4,7 +4,7 @@ import {transform} from '../kit.js'
 import {reachArm} from '../arms.js'
 import {seed} from '../kit.js'
 import {footRise} from '../../walkers/pose.js'
-import {boneCount,bones,limb} from './clay.js'
+import {boneCount,bones,ease,lerp,limb} from './clay.js'
 import {ANKLE,FORE,SPREAD,THIGH,UPPER,hip,shoulderOf} from './figure.js'
 import {headPivot} from './head.js'
 import type {Look} from './look.js'
@@ -69,7 +69,7 @@ export const poseSize=boneCount*12
 
 /** Pose one person in their own frame, in metres, facing negative z. */
 export function strike(actor:StreetPerson,look:Look,time:number,distance:number,out:Float32Array,at:number):Stance{
-  const {id,yaw,speed,pose,hand:rail=0,grip=0,sill,footing,officer,checking,robe,hands,look:gaze,bow=0}=actor
+  const {id,yaw,speed,pose,hand:rail=0,grip=0,sill,footing,officer,checking,robe,hands,reach=1,look:gaze,bow=0,lean:aside=0,rise:up=0,seat=.45}=actor
   const a=seed(id+117),b=seed(id+533),beat=a%71
   const cycling=pose==='cycle',sitting=pose==='sit',walking=pose==='walk'
   const costume=!!look.suit
@@ -80,27 +80,31 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const stride=footing?.effort??(walking?Math.min(1,speed):0)
   const bias=a%2?1:-1
   const sway=Math.sin(time*(1.14+.09*(a%6))+beat),swing=Math.sin(gait)*stride
-  const rest=!cycling&&!sitting&&!walking
-  const shift=rest?bias*(.022+.006*sway):.017*stride*Math.cos(gait)
+  const rest=!cycling&&!sitting&&!walking,climbing=footing?.rise
+  // Somebody who slows down settles into the way they stand.
+  const idle=rest?1:walking&&!climbing?1-ease(stride*2):0
+  const shift=lerp(.017*stride*Math.cos(gait),bias*(.022+.006*sway),idle)+aside/h
   // Keep both ankles within reach when one shoe is on the lower tread.
   const target=(side:number)=>{
     const lift=stride*Math.max(0,-side*Math.cos(gait))
     const z=Math.asin(.965*side*swing)/(4.48-1.17*run)*(1+.32*lift)
-    const y=ANKLE+lift*(.116+.115*run)+(footing?.rise(h*side*.092,h*z)??0)/h
+    const y=ANKLE+lift*(.116+.115*run)+(climbing?.(h*side*.092,h*z)??0)/h
     return {y,z,reach:y+Math.sqrt(LEG**2-z*z)}
   }
-  const feet=footing?[target(-1),target(1)]:null
+  const feet=climbing?[target(-1),target(1)]:null
   const bounce=.013*stride*(1+.75*run)*Math.cos(2*gait)
-  const hipY=cycling?.959:sitting?.45/h+.108:
-    Math.min(.961-.052*swing*swing+bounce,feet?Math.min(feet[0].reach,feet[1].reach):1)
+  const hipY=cycling?.959:sitting?seat/h+.108:
+    Math.min(.961-.052*swing*swing+bounce+up/h,feet?Math.min(feet[0].reach,feet[1].reach):1)
   const hipZ=cycling?.17:0
   transform(scaleOnly,shift,hipY,hipZ,0,(walking?-.09*swing:0),0,1,1,1,pelvis)
   const lean=(cycling?-.42:sitting?-.11-.05*(b%3):-.04-.045*stride-.15*run+.017*sway)-.13*old-bow
-  transform(scaleOnly,shift,hipY,hipZ,lean,.135*swing+(rest?.11*bias:0),.014*sway-shift*1.2,1,1,1,torso)
-  const still=!hands&&!gaze&&!grip&&!walking&&!cycling
+  transform(scaleOnly,shift,hipY,hipZ,lean,.135*swing+.11*bias*idle,.014*sway-shift*1.2,1,1,1,torso)
+  const calm=sitting?1:idle
+  const still=!hands&&!gaze&&!grip&&calm>0
   const texting=still&&(officer?!!checking:!costume&&b%3===1)
   const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+beat))
-  const nod=gaze?gaze[1]:cycling?.32:texting?-.42:.05*Math.cos(time+beat)+.1*old,turn=gaze?gaze[0]:texting?-.1:(rest?.41:.16)*glance
+  const free=.05*Math.cos(time+beat)+.1*old,around=lerp(.16,.41,idle)*glance
+  const nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,-.42,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):around
   transform(torso,0,headPivot[1]-HIP,headPivot[2],nod,turn,.043*sway,1,1,1,head)
   transform(torso,0,.505,-.01,nod*.5,turn*.5,.02*sway,1,1,1,neck)
   put(out,at,bones.pelvis,pelvis,0,HIP,0)
@@ -117,9 +121,9 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     // Flatten the planted arc and round off the change of direction at toe-off.
     const travel=feet?.[i].z??(Math.asin(.965*step)/4.48*(1+.32*lift))
     let footZ=cycling?.11+s*.165*Math.cos(gait):sitting?-.5+.035*(b%4)*(s===bias?1:-.6):
-      rest?s*bias*(.039+.012*(b%5)):travel
+      lerp(travel,s*bias*(.039+.012*(b%5)),idle)
     const spread=sitting?look.form>.5||look.top==='dress'?.004:.03+.012*(a%4):0
-    const footX=s*(rest?.095+.006*(b%6):.092+spread)
+    const footX=s*(.092+spread+(.003+.006*(b%6))*idle)
     let footY=feet?.[i].y??ANKLE+(cycling?.314-s*.165*Math.sin(gait):lift*.116)+(sill?footRise(sill,h,footX,footZ):0)
     if(sitting){
       // The feet of a small child hang.
@@ -130,7 +134,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const bend=Math.acos(Math.min(1,Math.hypot(dy,dz)/LEG)),angle=Math.atan2(dz,dy)
     transform(scaleOnly,s*.092+shift,hipY,hipZ,angle+bend,0,(footX-s*.092-shift)/dy,1,1,1,thigh[i])
     transform(thigh[i],0,-THIGH,0,-2*bend,0,0,1,1,1,shin[i])
-    transform(scaleOnly,footX,footY,footZ,-.24*lift+.1*step*stride,-s*(rest?.14+.064*Number(s===bias):.086+spread),0,1,1,1,foot[i])
+    transform(scaleOnly,footX,footY,footZ,-.24*lift+.1*step*stride,-s*lerp(.086+spread,.14+.064*Number(s===bias),idle),0,1,1,1,foot[i])
     put(out,at,limb(s,'thigh'),thigh[i],s*hip[0],HIP,0)
     put(out,at,limb(s,'shin'),shin[i],s*hip[0],HIP-THIGH,0)
     put(out,at,limb(s,'foot'),foot[i],s*hip[0],ANKLE,0)
@@ -142,17 +146,18 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     transform(torso,s*joint,SHOULDER,0,-.14-lean*.7+(.44+.28*run)*step+.048*sway+.058*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1),1,1,1,upper[i])
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
     let goal:Goal|undefined=s<0?hands?.left:hands?.right,palm=.25,curl=.25,share=1,elbowOut=sitting?.22:.45
-    if(goal)curl=.35
+    if(goal){curl=.35;share=reach}
     else if(cycling){goal=[s*.268,1.055,-.287];curl=1.15;palm=1.2}
     else if(s===rail&&grip){
       // The grab pole stands .3 m in front of the shoulder line.
       goal=[s*.21,(hipY+SHOULDER-.19)*h,-.303];curl=1.2;palm=0;share=grip
-    }else if(texting&&s===1){goal=[.075*h,(hipY+(sitting?.23:.27))*h,-(sitting?.27:.25)*h];palm=-1.05;curl=.7}
+    }else if(texting&&s===1){goal=[.075*h,(hipY+(sitting?.23:.27))*h,-(sitting?.27:.25)*h];palm=-1.05;curl=.7;share=calm}
     else if(sitting){
       const way=b%5,knee=hipY*h+.105*h
       if(way===2){goal=[s*.028,knee+.012,-.27*h];palm=.9;curl=.6}
       else{goal=[s*(.1+spread*.7)*h,knee+.004*(a%3),-(.285+.02*((a>>3)%4)+(s===bias?.05:0))*h];palm=1.35;curl=.22}
-    }else if(rest&&!robe&&!officer&&!costume){
+    }else if(idle&&!robe&&!officer&&!costume){
+      share=idle
       const way=b%7
       if((way===2||way===5&&s===bias)&&outer){goal=[s*.158*look.girth*h,(hipY-.045)*h,-.1*h];palm=.2;curl=.4;elbowOut=.05}
       else if(way===3&&s===bias&&(look.bag==='backpack'||look.bag==='school')){goal=[s*.115*h,(hipY+.3)*h,-.165*h];palm=.2;curl=1.5}
@@ -174,7 +179,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const c=Math.cos(SPREAD),q=s*Math.sin(SPREAD)
     halve(out,at,limb(s,'shoulder'),bones.torso,limb(s,'upper'),h,s*joint,HIP+SHOULDER,0)
     halve(out,at,limb(s,'elbow'),limb(s,'upper'),limb(s,'fore'),h,s*joint+q*UPPER,HIP+SHOULDER-c*UPPER,0)
-    if(texting&&s===1&&goal){
+    if(texting&&s===1&&goal&&share>.6){
       transform(null,goal[0],goal[1]+.034,goal[2]+.004,-.86,.05,0,1,1,1,phoneAt)
       stance.phone=phoneAt
     }

@@ -31,7 +31,7 @@ import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type Track} 
 import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
 import {roomLight} from './hall-light.js'
 import {furnish} from './platform-fittings.js'
-import {ringBerths,type Berth} from './berths.js'
+import {signedBerths,type Berth} from './berths.js'
 import type {Departures} from './departures.js'
 import type {Lamp} from '../../render/optics/lamps.js'
 import {eyeAt,tunnelSight} from '../../core/tunnel-sight.js'
@@ -705,7 +705,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   for(const id of replacements){shells.add(id);roofs.add(id)}
   const portals=[...data.airportTunnel?airportPortals(data.airportTunnel):[],...short.map(s=>shortCut(s.path,s.width))]
   const sites=stationSites(data,!!(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard),
-    ringBerths(paths).filter(berth=>berth.name!=='Helsinki'))
+    signedBerths(paths))
   const bridge=new Batch(),walk=crossing(data.footbridge,bridge)
   structures.push(bridge)
   // Light fittings glow brighter as it gets dark. The lamps beside them light the floor.

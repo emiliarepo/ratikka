@@ -7,11 +7,7 @@ export function skates({ actor, time, oval, line, box, close, arrival, look }: P
   const grip = pulse(mod(time, 12.6), 4, 8.3, 0.9), sway = Math.sin(time * 2.7) * (0.029 + 0.042 * arrival);
   const x = 0.36, y = 0.934 + 0.317 * grip;
   if (!actor(0, 0, 0, 0.037, { left: [-0.382, 1.032, 0.219], right: [x, y, 0.214],
-    coat: 0x113d74, cap: 0xfefffb, scarf: 0x8bc4e7, look: 0.513 * look, nod: 0.286 * grip })) return;
-  for (const h of [0.975, 1.299]) box(cream, 0, h, 0.15, 0.436, 0.061, 0.025);
-  box(lake, 0, 1.149, 0.17, 0.211, 0.156, 0.01);
-  box(cream, 0, 1.148, 0.182, 0.083, 0.124, 0.01);
-  box(lake, -0.035, 1.162, 0.194, 0.026, 0.093, 0.01);
+    coat: 0x113d74, wear: 'jersey', cap: 0xfefffb, scarf: 0x8bc4e7, look: 0.513 * look, nod: 0.286 * grip })) return;
   box(ink, -0.427, 0.872, 0.218, 0.043, 1.638, 0.061, -0.212);
   box(ink, -0.662, 0.085, 0.217, 0.211, 0.09, 0.054, -0.27);
   for (let j = 0; j < 5; j++) box(cream, -0.29 + j * 0.013, 1.514 + j * 0.054, 0.22, 0.049, 0.032, 0.068, -0.212);

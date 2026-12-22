@@ -36,6 +36,17 @@
 #hud-tools .tool:last-child svg{width:17px;height:17px}
 #performance{position:absolute;top:calc(var(--roof) + var(--tool) + 14px);right:var(--east);
   padding:6px 10px;font:500 13px/1.2 var(--title);max-width:40vw;text-align:right}
+/* Under the tools, where no way of travelling has a sign or a control. */
+#hud,body{--mini:clamp(150px,22vmin,216px)}
+#hud #minimap{position:absolute;top:calc(var(--roof) + var(--tool) + 18px);right:var(--east);width:var(--mini);height:var(--mini);
+  overflow:hidden;border-radius:var(--radius);background:var(--night);box-shadow:var(--soft);cursor:pointer}
+#minimap canvas{display:block;width:100%;height:100%}
+#minimap svg{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px}
+#minimap::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #0b23274d;pointer-events:none}
+#hud:has(#minimap) #performance{top:calc(var(--roof) + var(--tool) + var(--mini) + 28px)}
+/* What people say stays beside the map, not over it. */
+body:has(#hud:not([hidden]) #minimap) :is(#speech-caption,#notice){max-width:min(40em,calc(100vw - 2*var(--mini) - 100px))}
+@media(max-width:695px),(max-height:530px){#hud #minimap{display:none}}
 #limit{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;
   background:#fff3c9;color:#142e31;border-radius:50%;border:3px solid #be402c;font:700 17px/1 var(--title)}
 #hud.fast #limit{background:#b33120;color:white;border-color:white}
@@ -139,6 +150,7 @@
 #inspection button:hover{color:var(--amber)}
 
 [data-theme=dark] #hud{--sign:#10272bf7;--sign-ink:var(--ink);--sign-muted:var(--grey);--night:#0b2327f7;--rim:#d8fff033}
+[data-theme=dark] #minimap::after{box-shadow:inset 0 0 0 1px var(--rim)}
 [data-theme=dark] #hud.contrast{--sign:#031517;--night:#031517;--rim:#ffffff80}
 [data-theme=dark] #hud:not(.alert) #to-next{background:var(--faint)}
 [data-theme=dark] #hud:not(.alert) #to-next i{background:var(--jade)}

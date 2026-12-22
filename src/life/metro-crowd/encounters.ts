@@ -5,6 +5,7 @@ import { mod, smooth } from '../../core/route.js';
 import type { CrowdFrame } from './cast.js';
 import type { Place } from './places.js';
 import type { Solo } from './music.js';
+import type { Bodies } from './bodies.js';
 import { rigs } from './rig.js';
 import { performanceAt } from './performance.js';
 import { kantele, violin, mirror, choir, supporters, keepUps, juggle } from './performers.js';
@@ -26,6 +27,7 @@ const acts = {
   bakery, soup, yoyo, floorball, pizza, boots, sled, glasses, fan, reflector,
 };
 export type Act = keyof typeof acts;
+const names = Object.keys(acts);
 
 export function programme(place: Place, ctx: GateContext): Act | null {
   const { hour, season, weather } = ctx;
@@ -87,7 +89,7 @@ export function approach(stops: CrowdFrame['stops'], id: string, direction?: 0 |
   return attention;
 }
 
-export function encounter(place: Place, group: Group, high: boolean) {
+export function encounter(place: Place, group: Group, high: boolean, bodies: Bodies) {
   const { at, station, direction, yaw } = place;
   let batch: ReturnType<typeof rigs> | undefined;
   let salt = 0;
@@ -107,14 +109,14 @@ export function encounter(place: Place, group: Group, high: boolean) {
       return;
     }
     if (!batch) {
-      batch = rigs(6, high, at, at);
+      batch = rigs(6, high, at, at, bodies);
       batch.group.name = place.key;
       group.add(batch.group);
     }
     const arrival = approach(stops, station, direction);
     batch.group.visible = true;
     batch.begin();
-    const p = performanceAt(batch, at, yaw, salt >>> 0, eye, clock, arrival, inside);
+    const p = performanceAt(batch, at, yaw, salt >>> 0, names.indexOf(act), eye, clock, arrival, inside, season);
     acts[act](p);
     batch.finish();
     if (audio && (act === 'violin' || act === 'choir' || act === 'kantele') && distance < 19 && Math.abs(height - 1.4) < 3.8) {

@@ -1,5 +1,6 @@
 import {ease,lerp} from './clay.js'
 import {dice,draw,pick} from './dice.js'
+import type {Dress} from '../index.js'
 import type {Suit} from './suit.js'
 
 /** Who a person is and what they wear. The same id gives the same person everywhere.
@@ -22,10 +23,15 @@ export interface Look {
   /** How much larger the head is than that of an adult of this height. */
   head:number
   skin:number
-  face:{width:number;jaw:number;nose:number;bridge:number;cheek:number;brow:number;lips:number;eyes:number;chin:number;round:number;wings:number;lids:number;mouth:number}
+  face:{width:number;jaw:number;nose:number;bridge:number;cheek:number;brow:number;lips:number;eyes:number;chin:number;round:number;wings:number;lids:number;mouth:number
+    /** Corners up, how far the lips part, and how full the upper lip is next to the lower. */
+    smile:number;parted:number;upper:number}
   iris:number
   hair:Hair
   hairInk:number
+  /** The colour from before the grey, and how much of it is left. */
+  hairBase:number
+  hairLeft:number
   browInk:number
   beard:'none'|'stubble'|'short'|'full'|'moustache'
   glasses:'none'|'round'|'square'|'sun'
@@ -49,7 +55,7 @@ export interface Look {
   bare:boolean
 }
 /** What a scene asks of the person. */
-export interface Role {officer?:boolean;robe?:boolean;cycling?:boolean;wears?:'cap'|'headphones';suit?:Suit}
+export interface Role {officer?:boolean;robe?:boolean;cycling?:boolean;wears?:'cap'|'headphones';suit?:Suit;tall?:number;dress?:Dress}
 
 // From light to dark. Hair and eyes follow in plausible steps, never clothes or manner.
 const skins=[0xefc4a6,0xecbb98,0xe6b08a,0xe0a47c,0xd89a70,0xcd9067,0xbd8059,0xa9714e,0x946548,0x805742,0x6d4a39,0x5c4034]
@@ -66,7 +72,7 @@ const leathers=[0x2b2522,0x5b3f2c,0x1f1f21,0x7a5334]
 const trainers=[0xf1efe9,0x26282b,0xdcdcd8,0x7f8a93,0x3c4c63,0x2f3133]
 
 export function lookOf(id:number,season:string,role:Role={}):Look{
-  const d=dice(id,1),grown=role.officer||role.robe||role.cycling
+  const d=dice(id,1),grown=role.officer||role.robe||role.cycling||role.tall!==undefined
   const stage=draw(d,[[9,'child'],[11,'teen'],[36,'young'],[26,'middle'],[18,'old']] as const)
   const share=d()
   const age=grown&&(stage==='child'||stage==='teen')?24+share*20:
@@ -82,16 +88,20 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   const head=age<17?1+(17-age)*.0205:1
   const tone=draw(d,[[62,d()*3.9],[20,3.5+d()*2.6],[12,6+d()*2.9],[9,8.5+d()*3.4]] as const)
   const skin=skins[Math.min(11,Math.floor(tone))]
+  // Later additions have their own dice and leave everybody as they were.
+  const m=dice(id,3)
   const n=(from:number,to:number)=>lerp(from,to,d())
   const child=age<13?1:ease((19-age)/6)
   const face={width:n(.9,1.1)*(1+.04*child),jaw:lerp(n(.8,1.2)*(woman?.94:1.05),1,child*.7),nose:n(.68,1.38)*(1-.38*child),bridge:n(0,1),
     cheek:n(0,1)*(1-.6*child),brow:n(0,1)*(woman||age<16?.4:1),lips:n(.65,1.4),eyes:n(.88,1.1)*(1+.14*child),chin:n(0,1)*(1-.7*child),
-    round:Math.min(1.6,Math.max(child*1.15,n(0,.6)+Math.max(0,girth-1.02)*2.6)),wings:n(.82,1.25),lids:lerp(n(0,1),1,child*.7),mouth:n(.86,1.16)*(1-.1*child)}
+    round:Math.min(1.6,Math.max(child*1.15,n(0,.6)+Math.max(0,girth-1.02)*2.6)),wings:n(.82,1.25),lids:lerp(n(0,1),1,child*.7),mouth:n(.86,1.16)*(1-.1*child),
+    smile:lerp(-.35,1,m()),parted:m()<.22?.5+.5*m():0,upper:lerp(.7,1.15,m())}
   const iris=tone<3.4?pick(d,[0x5d86a5,0x6f8f9c,0x6d7f5c,0x7a5a38,0x54707f]):pick(d,[0x4a3220,0x3a2619,0x5b3d24])
   const aged=d()<(age-38)/34,colour=d()
   const natural=tone<4?pick(d,tone<2.5?lightHair:lightHair.slice(2)):pick(d,darkHair)
   const hairInk=aged?pick(d,grey):age>13&&age<45&&colour<.045?pick(d,dyed):natural
   const browInk=aged?0x8d857b:tone<4?mixHex(natural,0x3a2a20,.45):0x1c1614
+  const hairLeft=aged?m()**1.6*.7:age>40?1-.45*m():1
   const short=[[5,'buzz'],[14,'short'],[12,'side'],[tone>8?9:4,'curls'],[tone>8?5:.6,'afro'],[5,'undercut'],[2.5,'ponytail'],[2,'waves'],[1.5,'bun'],[tone>8?4:.5,'braids']] as const
   const long=[[11,'long'],[11,'waves'],[9,'bob'],[7,'fringe'],[11,'ponytail'],[8,'bun'],[tone>8?7:3,'curls'],[tone>8?6:.5,'afro'],[5,'side'],[tone>8?9:4,'braids']] as const
   let hair:Hair=draw<Hair>(d,woman?long:short)
@@ -126,7 +136,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     warm?draw(w,[[76,'none'],[13,'cap'],[woman?8:3,'sunhat']] as const):draw(w,[[70,'none'],[11,'beanie'],[8,'cap'],[woman?6:0,'beret']] as const)
   const bag:Bag=grown&&!role.cycling?'none':age<17?w()<.72?'school':'none':
     role.cycling?w()<.6?'backpack':'none':draw(w,[[38,'none'],[26,'backpack'],[woman?20:9,'tote'],[woman?17:12,'crossbody']] as const)
-  const look:Look={age,form,height,girth,belly,head,skin,face,iris,hair,hairInk,browInk,beard,
+  const look:Look={age,form,height,girth,belly,head,skin,face,iris,hair,hairInk:aged||hairLeft===1?hairInk:pick(m,grey),hairBase:aged?natural:hairInk,hairLeft,browInk,beard,
     glasses:warm&&shades&&!grown?'sun':sight?lens:'none',hat,hatInk,top,topInk,second,pattern,bottom,bottomInk,shoes,shoeInk,
     scarf:(cold&&chill<.62||mild&&outer&&chill<.2)&&top!=='work'?pick(w,w()<.6?bright:pale):undefined,
     gloves:cold&&w()<.9?pick(w,muted):undefined,bag,bagInk:pick(w,w()<.45?bright:[...muted,...leathers]),
@@ -136,6 +146,17 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   if(role.robe)Object.assign(look,{top:'robe',topInk:0xe6aebb,second:0xf3d3da,pattern:'plain',bottom:'shorts',bottomInk:0xe6aebb,
     shoes:'slippers',shoeInk:0xf0a5b8,scarf:undefined,gloves:undefined,glasses:'none',bare:false})
   if(role.cycling)Object.assign(look,{top:cold?'jacket':warm?'tee':'jacket',bare:warm,bottom:look.bottom==='skirt'||look.bottom==='midi'?'slim':look.bottom})
+  if(role.tall)look.height=role.tall
+  if(role.dress){
+    const {top:coat,bottom:legs,scarf,cap,kind}=role.dress
+    if(kind==='work')Object.assign(look,{top:'work',bottom:'work',bare:false})
+    if(kind==='jersey')Object.assign(look,{top:'sweater',pattern:'stripes',second:0xece6da,scarf:undefined,bare:false})
+    if(kind==='backpack')look.bag='backpack'
+    if(coat!==undefined)Object.assign(look,{topInk:coat},look.top==='work'&&!kind?{top:'jacket',bottom:'jeans'}:{})
+    if(legs!==undefined)Object.assign(look,{bottomInk:legs},look.bottom==='skirt'||look.bottom==='midi'||look.bottom==='shorts'?{bottom:'jeans'}:{})
+    if(scarf!==undefined&&!warm)look.scarf=scarf
+    if(cap!==undefined&&!veiled)Object.assign(look,{hat:cold?'beanie':'cap',hatInk:cap})
+  }
   if(role.wears==='cap')look.hat='none'
   if(role.suit){
     const {full,fur,belly}=role.suit

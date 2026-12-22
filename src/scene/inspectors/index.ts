@@ -8,6 +8,7 @@ import type {Stage} from '../stage.js'
 import type {Underground} from '../metro-world.js'
 import {Patrol,type Notice} from './patrol.js'
 import {openAir,standing} from './landing.js'
+import {farDoor,shownOut,type FarDoor} from './far-door.js'
 import {createShow,OFFICERS,type Actor,type Exit,type Show} from './show.js'
 import {holdsTicket,inspectorsBoard,readWallet,VALID,type Wallet} from './ticket.js'
 import {escort,metroVehicle,surfaceVehicle,type Vehicle} from './vehicle.js'
@@ -22,7 +23,7 @@ interface Host {
 }
 interface Storage {read():unknown;write(value:Wallet):void}
 
-const lines:Record<Exclude<Notice,'caught'>|'launch'|'slide'|'landed'|'stone',string>={
+const lines:Record<Exclude<Notice,'caught'>|'launch'|'slide'|'landed'|'stone'|'sorry'|'indeed',string>={
   hello:'Hyvää päivää. Matkalippujen tarkastus. / God dag. Biljettkontroll.',
   ask:'Matkalippu, kiitos. / Biljetten, tack.',
   pockets:'Se oli ihan varmasti tässä taskussa. / Den var alldeles säkert i den här fickan.',
@@ -32,6 +33,8 @@ const lines:Record<Exclude<Notice,'caught'>|'launch'|'slide'|'landed'|'stone',st
   slide:'Varokaa matkustajaa. / Se upp för passageraren.',
   landed:'Kiitos, että matkustitte kanssamme. / Tack för att ni reste med oss.',
   stone:'Hyvä heitto. / Bra sten.',
+  sorry:'Tämä juna menee kauemmas kuin lippunne. / Det här tåget går längre än er biljett.',
+  indeed:'Lippunne on erinomainen. Se ei kelpaa tässä junassa. / Er biljett är utmärkt. Den gäller inte på det här tåget.',
 }
 // Watching a scene leaves the menus, the map and the sound switch working.
 const allowed=new Set(['pause','escape','map','hud','mute','full','back','settings','help','home','continue'])
@@ -54,6 +57,10 @@ export class Tickets {
   /** When the walker last came up to a stop. */
   private arrived=0
   private fined=false
+  /** The long-distance train that has already said no. */
+  private refused?:{uid:string;at:number}
+  private far:FarDoor|null=null
+  private nextFar=0
   /** For checks: bring the inspectors at the next open door. */
   summoned=false
 
@@ -138,7 +145,7 @@ export class Tickets {
     this.held+=dt/Math.max(1,v.rate)
     if(escort(v,dt)&&this.held>2.4){
       const exit=v.throwOut(app.settings.season)
-      if(exit)this.leave(exit,v)
+      if(exit)this.leave(exit,exit.kind==='flight'?this.crew(v):[])
       // Without a platform or a dry pen, everyone agrees to forget about it.
       else if(++this.failures>90)patrol.release()
     }
@@ -161,10 +168,10 @@ export class Tickets {
     this.since=this.arrived=0
     if(!this.show?.playing)this.show?.clear()
   }
-  private leave(exit:Exit,v:Vehicle){
+  private leave(exit:Exit,crew:Actor[]){
     const {app}=this,{sound,city:{ground}}=app.stage,show=this.stage()
-    this.left=exit.kind==='flight'?this.crew(v):[]
-    this.stepOff()
+    this.left=crew
+    if(this.vehicle)this.stepOff()
     const reduced=app.settings.reduced
     show.begin(exit,exit.kind==='flight'?
       {clear:(x,y,z)=>openAir(ground,x,y,z),stand:(x,z,y)=>!!standing(ground,x,z,y)}:
@@ -218,6 +225,32 @@ export class Tickets {
     }
     return this.nearStop
   }
+  /** The open door of a train that HSL tickets are not valid on. */
+  private besideFar(){
+    const {metro,game,settings}=this.app
+    if(metro||!this.walking||!settings.inspectors)return this.far=null
+    const now=performance.now()
+    if(now>=this.nextFar){
+      this.nextFar=now+150
+      this.far=farDoor(game)
+    }
+    return this.far
+  }
+  /** Once, they explain. After that, they show the way. */
+  private board({uid}:FarDoor){
+    const {app}=this,{game}=app,again=this.refused?.uid===uid&&this.since-this.refused.at<60
+    this.refused={uid,at:this.since}
+    const door=again?farDoor(game):null
+    const exit=door&&shownOut(door,game,app.stage.city.ground)
+    if(!exit||exit.kind!=='slide'){
+      this.say(this.valid?'indeed':'sorry',5)
+      this.tell('HSL tickets are not valid on long-distance trains.',4000)
+      return
+    }
+    this.refused=undefined
+    game.leaveCar({...exit.at(exit.length)})
+    this.leave(exit,[])
+  }
   prompt():{urgent:boolean;prompt:Prompt|null}|undefined{
     const p=this.patrol,v=this.vehicle
     if(this.show?.playing||p?.holding)return {urgent:true,prompt:null}
@@ -227,6 +260,8 @@ export class Tickets {
       return p.canSearch?offer('Search pockets',!v.now.open):undefined
     }
     if(this.fined&&this.walking)return offer('Peel off the fine',this.since<10)
+    const far=this.besideFar()
+    if(far)return offer(this.refused?.uid===far.uid?'Insist':'Step inside',true)
     if(!this.app.settings.inspectors||this.valid)return
     if(v&&!this.walking)return this.since<25?offer('Buy ticket'):undefined
     if(!this.walking||!this.atStop())return
@@ -253,7 +288,8 @@ export class Tickets {
     }else if(this.fined&&this.walking){
       this.setFined(false)
       this.show?.clear()
-    }else if(this.app.settings.inspectors&&(this.vehicle||this.walking&&this.atStop())){
+    }else if(this.besideFar())this.board(this.far!)
+    else if(this.app.settings.inspectors&&(this.vehicle||this.walking&&this.atStop())){
       const {wallet}=this
       if(!this.valid){
         wallet.bought=this.clock
