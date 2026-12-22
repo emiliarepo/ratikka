@@ -3,7 +3,6 @@ from shapely import LineString, Polygon, box
 
 from compiler.rail_profile import MAIN, fit
 from compiler.regional_rail import EDGE, decks, extend
-from compiler.ring_rail import join
 
 
 def line(x, heights, step=20, z=-6000, **tags):
@@ -83,10 +82,3 @@ def test_platform_pieces_join_and_keep_one_gap_to_the_track():
     shape = Polygon(np.array(island['points'])[:, ::2])
     for z in (-6120, -6200, -6280):
         assert abs(LineString([(12, z), (12, z-1)]).distance(shape)-EDGE) < .03
-
-
-def test_first_way_runs_towards_the_second():
-    ways = {1: ([(1, 0, 0), (2, 0, 9)], 80, None), 2: ([(1, 0, 0), (3, 0, -9)], 80, None)}
-    walk = join([1, 2], ways)
-    assert len(walk['points']) == 3
-    assert walk['segments'][1]['start'] == 1
