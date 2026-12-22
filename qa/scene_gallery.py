@@ -5,6 +5,7 @@
 
 STAGE holds a pinned regional city. A scene is seen at its start, middle and end, and
 "lawns" shows an event on every lawn by day and night. Add a season with NAME@winter.
+With --frames 10 a scene becomes a strip of ten evenly spaced pictures, to judge its motion.
 One browser takes everything. Run the same command again to continue after a stop:
 finished pictures are kept, and a changed build needs a new --out. --plan looks for
 trees and walls in front of each camera with Node and takes no pictures.
@@ -29,11 +30,11 @@ from qa.regional_selector import ROOT, pinned_city
 CAMERAS = {
     'vali': ([1.5, 1.6, -9.6], [.3, 1.2, 0], 16), 'lumiukko': ([1, 1.6, -9.5], [.7, 1.2, 0], 9),
     'avanto': ([-7, 1.6, 0], [0, 1.1, 1.1], 33), 'ampari': ([-4, 2.1, -9.3], [-4.2, 1, -1.5], 25),
-    'tuomarit': ([.6, 1.4, -6.6], [-.5, .9, 1], 12), 'leikkuri': ([-2.2, 1.9, 10], [-1.9, .7, .5], None),
+    'tuomarit': ([.6, 1.4, -6.6], [-.5, .9, 1], 12), 'leikkuri': ([.6, 1.6, -8.4], [0, .7, 0], 14),
     'lokki': ([5.6, 1.5, 3.2], [.6, .75, .1], 9.6), 'kokko': ([0, 1.4, 4.3], [0, .5, 0], 18.9),
     'tango': ([0, 1.5, -6.3], [0, 1.1, 0], 20), 'kanootti': ([-.7, 1.6, 12.2], [-.7, 1.4, 1.6], 13),
     'rasti': ([10, 1.7, 3.5], [3.4, 1.1, 1.1], 32), 'lakitus': ([1.5, 1.6, -6.4], [0, 1.2, .3], 15.6),
-    'marja': ([.9, 1.6, 9.2], [.9, 1.1, 0], 31),
+    'marja': ([.4, 1.6, 8], [.2, 1.1, 0], 30.5),
 }
 MOMENTS = {'scene': ('start', 'middle', 'end'), 'lawn': ('day', 'night')}
 
@@ -122,7 +123,7 @@ SETUP = """
   }
 """
 
-SCENE = """async ([id,season,eye,aim,middle,hz,quality])=>{
+SCENE = """async ([id,season,eye,aim,middle,hz,quality,frames])=>{
 """ + SIGHT + SETUP + """
   const scene=(await load('kohtaukset/scenes.js')).scenes.find(x=>x.id===id),{gate}=scene,out={}
   const from=gate.fromHour??12,span=((gate.toHour??from+2)-from+24)%24||24
@@ -142,6 +143,11 @@ SCENE = """async ([id,season,eye,aim,middle,hz,quality])=>{
     const image=pixels(),playing=s.scenes.playing,people=s.life.guests.length
     if(playing?.id!==id||!people)throw Error('Nobody is there at the '+moment)
     out[moment]={pixels:image,note:`${season} ${playing.t.toFixed(0)} s, ${people} people`+(view.why?', view may be hidden':'')}
+  }
+  if(frames){
+    await step(1/hz)
+    for(let i=0;i<frames;i++){await until(scene.length*i/(frames-1));shoot(String(i).padStart(2,'0'))}
+    return out
   }
   await step(1);shoot('start')
   await until(middle??scene.length/2);shoot('middle')
@@ -270,8 +276,11 @@ def main():
     parser.add_argument('--out', type=Path, default=ROOT/'.local/captures/gallery')
     parser.add_argument('--hz', type=int, choices=(15, 60), default=15)
     parser.add_argument('--quality', type=int, choices=(0, 1, 2), default=2)
+    parser.add_argument('--frames', type=int, default=0, help='a strip of this many pictures for each scene')
     parser.add_argument('--plan', action='store_true', help='check names and cameras without a browser')
     args = parser.parse_args()
+    if args.frames:
+        MOMENTS['scene'] = tuple(f'{i:02}' for i in range(max(2, args.frames)))
     names = [name for _, *group in args.sheet for name in group]
     scenes = list(dict.fromkeys(n.partition('@')[0] for n in names if n != 'lawns'))
     unknown = set(scenes)-set(CAMERAS)
@@ -289,7 +298,7 @@ def main():
               for title, *group in args.sheet]
 
     out, state = args.out, args.out/'state.json'
-    setup = dict(build=fingerprint(args.stage, args.web), hz=args.hz, quality=args.quality)
+    setup = dict(build=fingerprint(args.stage, args.web), hz=args.hz, quality=args.quality, frames=args.frames)
     saved = json.loads(state.read_text()) if state.exists() else dict(setup=setup, notes={})
     if saved['setup'] != setup:
         raise SystemExit(f'{out} holds pictures of another build or setting. Choose a new --out.')
@@ -319,7 +328,7 @@ def main():
                         shots = page.evaluate(LAWN, [lawns[name][moment], args.hz, args.quality])
                     else:
                         scene, _, season = name.partition('@')
-                        shots = page.evaluate(SCENE, [scene, season or None, *CAMERAS[scene], args.hz, args.quality])
+                        shots = page.evaluate(SCENE, [scene, season or None, *CAMERAS[scene], args.hz, args.quality, args.frames])
                 except Error as error:
                     # Carry on with a fresh page. The next run tries this one again.
                     failed[name] = str(error).split('\n')[0]
