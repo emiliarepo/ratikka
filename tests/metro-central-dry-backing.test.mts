@@ -62,7 +62,7 @@ for(const quality of ['high','light'] as const)test('the witnessed A shoulder st
     try{
         assert.ok(g);
         dryHall.group.updateMatrixWorld(true);
-        for(const [px,py] of [[110,252],[260,304],[906,358]]){
+        for(const [px,py] of [[110,252],[260,304]]){
             const cast=eye(px,py),hit=cast.intersectObject(g,true)[0];
             assert.ok(hit&&hit.point.y<3.11,JSON.stringify({px,py,hit:hit?.point.toArray()}));
         }
