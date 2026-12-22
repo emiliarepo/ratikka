@@ -139,6 +139,8 @@ export class CityView {
   buildings:ReturnType<typeof buildingKit>
   flora:ReturnType<typeof createFlora>
   blades:ReturnType<typeof createBlades>
+  banks:ReturnType<typeof createBanks>
+  eaves:ReturnType<typeof createRoofs>
   horizon:ReturnType<typeof makeHorizon>
   bridges:ReturnType<typeof createBridges>
   crossings:ReturnType<typeof otherBridges>
