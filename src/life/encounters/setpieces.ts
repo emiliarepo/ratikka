@@ -50,14 +50,15 @@ export interface SetPieceSite {
   readonly timeline:Timeline
 }
 
-const landKinds=new Set(['granite','setts','ground','gravel','meadow','pavement'])
+/** Ground for people on foot. Roads, tracks and platforms are not. */
+export const landKinds:ReadonlySet<string>=new Set(['granite','setts','ground','gravel','meadow','pavement','asphalt pavement','sand','quay'])
 
 export const setPieceSites:readonly SetPieceSite[]=[
   {
     id:'wrong-queue',
     name:'The wrong queue',
     location:'Kamppi / Simonkatu',
-    x:-698,y:12.2,z:-26,yaw:1.42,radius:96,voice:'wrong-queue',
+    x:-658,y:16.43,z:93,yaw:1.18,radius:96,voice:'wrong-queue',
     gate:{fromHour:8,toHour:22},
     timeline:createTimeline([
       {phase:'kneel',duration:4},
@@ -70,7 +71,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'wedding-queue',
     name:'Senate Square wedding photo queue',
     location:'Senaatintori',
-    x:245,y:4.2,z:-165,yaw:0.15,radius:96,voice:'wedding-queue',
+    x:338,y:6.21,z:68,yaw:0,radius:96,voice:'wedding-queue',
     gate:{seasons:['spring','summer','autumn'],fromHour:9,toHour:20},
     timeline:createTimeline([
       {phase:'pose',duration:4},
@@ -83,7 +84,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'nihti-lift',
     name:'Nihti construction lift',
     location:'Nihti',
-    x:1546,y:3.65,z:-926,yaw:-3.08,radius:96,
+    x:1529,y:3.66,z:-943,yaw:3.14,radius:96,
     gate:{fromHour:7,toHour:19},
     timeline:createTimeline([
       {phase:'ascend',duration:4},
@@ -96,7 +97,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'sauna-raft',
     name:'Bay sauna raft',
     location:'Kruunuvuorenselkä',
-    x:1280,y:0,z:-890,yaw:-0.65,radius:120,water:true,voice:'sauna-raft',
+    x:1280,y:0.2,z:-890,yaw:-0.65,radius:120,water:true,voice:'sauna-raft',
     gate:{seasons:['spring','summer','autumn'],fromHour:8,toHour:22},
     timeline:createTimeline([
       {phase:'cruise',duration:6},
@@ -109,7 +110,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'kayak-convoy',
     name:'Merihaansilta kayak convoy',
     location:'Merihaka',
-    x:1120,y:0,z:-1020,yaw:-0.42,radius:120,water:true,
+    x:1120,y:0.2,z:-1020,yaw:-0.42,radius:120,water:true,
     gate:{seasons:['spring','summer','autumn'],fromHour:7,toHour:21},
     timeline:createTimeline([
       {phase:'glide',duration:5},
@@ -121,8 +122,8 @@ export const setPieceSites:readonly SetPieceSite[]=[
   {
     id:'lucia-procession',
     name:'Lucia procession',
-    location:'Aleksanterinkatu',
-    x:-182,y:4.5,z:118,yaw:1.57,radius:96,lamps:0.35,
+    location:'Senaatintori',
+    x:332,y:6.59,z:62,yaw:5.11,radius:96,lamps:0.35,
     gate:{seasons:['winter'],fromHour:16,toHour:8},
     timeline:createTimeline([
       {phase:'approach',duration:5},
@@ -135,7 +136,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'tuska-sunscreen',
     name:'Tuska sunscreen duo',
     location:'Suvilahti / Sörnäinen',
-    x:1715,y:3.1,z:-1580,yaw:-1.18,radius:96,voice:'tuska-sunscreen',
+    x:1719,y:3.93,z:-1874,yaw:1.18,radius:96,voice:'tuska-sunscreen',
     gate:{seasons:['summer'],fromHour:10,toHour:21},
     timeline:createTimeline([
       {phase:'apply-left',duration:4},
@@ -148,7 +149,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'harbour-umbrella',
     name:'Harbour wind umbrella struggle',
     location:'Kauppatori',
-    x:362,y:1.85,z:256,yaw:-1.46,radius:96,voice:'harbour-umbrella',
+    x:344,y:2.02,z:274,yaw:1.57,radius:96,voice:'harbour-umbrella',
     gate:{weather:['rain'],minWind:.7,fromHour:6,toHour:23},
     timeline:createTimeline([
       {phase:'stride',duration:3},
@@ -161,7 +162,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'vappu-picnic',
     name:'Vappu Kaivopuisto picnic exodus',
     location:'Kaivopuisto',
-    x:395,y:2.8,z:1180,yaw:0.45,radius:96,voice:'vappu-picnic',
+    x:454,y:11,z:1153,yaw:1.18,radius:96,voice:'vappu-picnic',
     gate:{seasons:['spring'],fromHour:9,toHour:22},
     timeline:createTimeline([
       {phase:'gather',duration:4},
@@ -174,7 +175,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'katajanokka-ferry',
     name:'Baltic ferry looming at Katajanokka',
     location:'Katajanokka',
-    x:1140,y:0,z:310,yaw:1.45,radius:180,water:true,
+    x:1460,y:0.2,z:680,yaw:1.96,radius:240,water:true,
     gate:{fromHour:6,toHour:23},
     timeline:createTimeline([
       {phase:'approach',duration:8},
@@ -187,7 +188,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'icebreaker-quay',
     name:'Harbour icebreaker channel',
     location:'Kauppatori / Katajanokka',
-    x:780,y:0,z:420,yaw:-0.55,radius:160,water:true,
+    x:450,y:0.2,z:400,yaw:0,radius:160,water:true,
     gate:{seasons:['winter'],fromHour:7,toHour:21},
     timeline:createTimeline([
       {phase:'break',duration:6},
@@ -200,7 +201,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'pannier-cyclist',
     name:'Yellow-pannier commuter racing the tram',
     location:'Mannerheimintie',
-    x:-440,y:10.4,z:-360,yaw:-0.28,radius:96,
+    x:-453,y:6.86,z:-91,yaw:0.39,radius:96,
     gate:{seasons:['spring','summer','autumn'],fromHour:7,toHour:21},
     timeline:createTimeline([
       {phase:'sprint',duration:4},
@@ -213,7 +214,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'training-sprint',
     name:'Missed-tram deliberate training run',
     location:'Rautatientori',
-    x:-232,y:5.2,z:-98,yaw:1.52,radius:96,voice:'training-sprint',
+    x:-42,y:2.08,z:-144,yaw:0,radius:96,voice:'training-sprint',
     gate:{fromHour:7,toHour:22},
     timeline:createTimeline([
       {phase:'dash',duration:3},
@@ -225,8 +226,8 @@ export const setPieceSites:readonly SetPieceSite[]=[
   {
     id:'student-overalls',
     name:'Student overalls moving block',
-    location:'Kauppatori / Esplanadi',
-    x:290,y:2.4,z:195,yaw:-1.42,radius:96,
+    location:'Kauppatori',
+    x:295,y:2.94,z:251,yaw:3.53,radius:96,
     gate:{seasons:['spring','autumn'],fromHour:10,toHour:22},
     timeline:createTimeline([
       {phase:'march',duration:5},
@@ -238,8 +239,8 @@ export const setPieceSites:readonly SetPieceSite[]=[
   {
     id:'carpet-wash',
     name:'Waterfront rag-rug carpet wash',
-    location:'Siltavuorenranta',
-    x:580,y:1.6,z:-640,yaw:0.22,radius:96,
+    location:'Hakaniemenranta',
+    x:510,y:1.92,z:-903,yaw:3.14,radius:96,
     gate:{seasons:['summer'],fromHour:8,toHour:20},
     timeline:createTimeline([
       {phase:'scrub',duration:4},
@@ -252,7 +253,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'sofa-measure',
     name:'Student doorway sofa measure',
     location:'Kallio / Karhupuisto',
-    x:420,y:14.2,z:-1360,yaw:-0.75,radius:96,voice:'sofa-measure',
+    x:360,y:21.56,z:-1549,yaw:5.89,radius:96,voice:'sofa-measure',
     gate:{fromHour:8,toHour:21},
     timeline:createTimeline([
       {phase:'measure',duration:4},
@@ -265,7 +266,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'march-sun',
     name:'First sunny March day face-turn',
     location:'Esplanadi',
-    x:145,y:3.2,z:225,yaw:0.08,radius:96,
+    x:213,y:3.27,z:218,yaw:3.14,radius:96,
     gate:{seasons:['spring'],fromHour:10,toHour:16},
     timeline:createTimeline([
       {phase:'arrive',duration:3},
@@ -278,7 +279,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'outdoor-concert',
     name:'Kaisaniemi Park outdoor concert stage',
     location:'Kaisaniemi / Helsingin yliopisto',
-    x:92,y:3.4,z:-465,yaw:0.25,radius:140,lamps:0.4,voice:'outdoor-concert',
+    x:160,y:3.05,z:-478,yaw:1.18,radius:140,lamps:0.4,voice:'outdoor-concert',
     gate:{seasons:['summer','autumn'],fromHour:14,toHour:23},
     timeline:createTimeline([
       {phase:'soundcheck',duration:4},
@@ -291,7 +292,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'market-stalls',
     name:'Hakaniemi open-air market tents',
     location:'Hakaniementori',
-    x:535,y:3.8,z:-985,yaw:-0.18,radius:120,lamps:0.2,voice:'market-stalls',
+    x:274,y:2.71,z:-1024,yaw:4.71,radius:120,lamps:0.2,voice:'market-stalls',
     gate:{seasons:['spring','summer','autumn'],fromHour:7,toHour:16},
     timeline:createTimeline([
       {phase:'browse',duration:5},
@@ -303,8 +304,8 @@ export const setPieceSites:readonly SetPieceSite[]=[
   {
     id:'helsinki-cup',
     name:'Helsinki Cup youth football warm-up',
-    location:'Töölön pallokenttä / Eläintarha',
-    x:-520,y:12.4,z:-1710,yaw:0.42,radius:120,
+    location:'Eläintarha',
+    x:-954,y:11.66,z:-2528,yaw:2.75,radius:120,
     gate:{seasons:['summer'],fromHour:8,toHour:20},
     timeline:createTimeline([
       {phase:'pass',duration:4.5},
@@ -315,9 +316,9 @@ export const setPieceSites:readonly SetPieceSite[]=[
   },
   {
     id:'brass-parade',
-    name:'Esplanadi marching brass band',
-    location:'Esplanadi / Aleksanterinkatu',
-    x:65,y:3.6,z:168,yaw:1.57,radius:110,
+    name:'Marching brass band',
+    location:'Aleksanterinkatu',
+    x:67,y:2.07,z:111,yaw:4.71,radius:110,
     gate:{seasons:['spring','summer','autumn'],fromHour:11,toHour:19},
     timeline:createTimeline([
       {phase:'march-in',duration:5},
@@ -330,7 +331,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'harbour-crane',
     name:'Jätkäsaari slewing tower crane',
     location:'Jätkäsaari / Länsiterminaali',
-    x:-1260,y:2.8,z:1120,yaw:-0.6,radius:180,
+    x:-1342,y:3.46,z:1083,yaw:1.57,radius:180,
     gate:{fromHour:7,toHour:20},
     timeline:createTimeline([
       {phase:'hoist',duration:5},
@@ -343,7 +344,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'ice-rink',
     name:'Rautatientori Jääpuisto winter skating rink',
     location:'Rautatientori',
-    x:-72,y:4.4,z:-122,yaw:0.04,radius:120,lamps:0.4,
+    x:-57,y:1.83,z:-50,yaw:1.96,radius:120,lamps:0.4,
     gate:{seasons:['winter'],fromHour:10,toHour:22},
     timeline:createTimeline([
       {phase:'glide',duration:6},
@@ -360,7 +361,7 @@ const white=0xffffff,ink=0x202838,black=0x1b1c20,gold=0xffc45a
 const coatColors=[0x2c4e6e,0x8f3d48,0x3a6e5c,0xd6963a,0x493d6e]
 const kayakColors=[0xe84235,0xf7c52b,0x1eb3a8,0xf27824]
 
-export function createSetPieces(part:Part,people:Company){
+export function createSetPieces(part:Part,people:Pick<Company,'draw'>){
   const phone=part(4,({box})=>{
     box(ink,0,0,0,.065,.12,.012)
     box(0x88e6ff,0,0,-.007,.055,.1,.004)
