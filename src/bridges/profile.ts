@@ -22,6 +22,8 @@ export function pylon(b:Bridge){
 // Distances follow outbound chainage. The short Palosaari span is a continuation
 // of the cable bridge cross-section, with no ramp or joint at the shared end.
 export const crown = (b:Pick<Bridge,'kind'|'left'>) => b.kind === 'cable' || (b.kind === 'passage' && b.left < 5)
+// Published cities carry the older, bluish asphalt of each deck.
+const asphalt = new Map([[0x68696d,0x75726d],[0x848588,0x84827f]])
 export const length = (b:Pick<Bridge,'a'|'b'>) => b.b - b.a
 const fade = (u:number) => {
   const t = Math.min(1, Math.max(0, u))
@@ -51,7 +53,7 @@ export function profile(b:DeckProfile, s:number) {
     const val=(i:number)=>a[i]+t*(z[i]-a[i])
     const strips=bands.map(([kind,color,map],j)=>{
       const i=1+j*4
-      const harmonized=kind==='cycle'&&((color>>16)&255)-((color>>8)&255)>60?0x995646:color
+      const harmonized=kind==='cycle'&&((color>>16)&255)-((color>>8)&255)>60?0x995646:asphalt.get(color)??color
       return {a:val(i),b:val(i+1),low:val(i+2),high:val(i+3),kind,color:harmonized,map}
     })
     return {strips,left:-strips[0].a,right:strips[strips.length-1].b}
