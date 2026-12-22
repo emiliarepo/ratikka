@@ -53,7 +53,7 @@ export function createCentralEastStreetPortals(quality:'high'|'light',openL=fals
     return {x,y,z,blocked:false,kind:'paving',source:'railway-south-forecourt',object:front}
   }:undefined
   const portals=registered.map(({door,label,entrance,apron,streetName}):StreetPortal=>({
-    group,contact,contains,terrainCut,seaCut,fitTile,streetSight,entrance,station:centralStreetStation,
+    group,contact,contains,terrainCut,seaCut,parts:openRailway?['central-hall']:undefined,fitTile,streetSight,entrance,station:centralStreetStation,
     label,surfaceKey:'12-0',streetName,streetStart:[...apron],streetMove,streetSurface,
     streetStartBearing:label==='J'?Math.atan2(-door.outward[0],door.outward[1]):undefined,
     pavementApron:label==='J'?.62:['P','Q','R'].includes(label)?.30:undefined,
