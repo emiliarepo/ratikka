@@ -2,6 +2,7 @@ import {clamp} from '../../core/route.js'
 import {walkSpeed,runSpeed,type Walker} from '../../core/stride.js'
 import type {Matrix4} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
+import type {Aid} from './aid.js'
 import type {Sill} from '../walkers/pose.js'
 
 interface Clock {time:number;distance:number}
@@ -25,6 +26,10 @@ export interface StreetPerson extends MovingActor {
   towel?:boolean
   /** Light at night from the lamps of a hall or a platform roof, from 0 to 1. */
   lamps?:number
+  /** A walking stick in the right hand, a pram to push, or a wheelchair to sit in with the pose `sit`. */
+  aid?:Aid
+  /** How steeply the ground rises under the pram ahead, as an angle. */
+  climb?:number
   /** On the head, in place of a hat. Helmets take the colour of `dress.cap`. */
   wears?:'cap'|'headphones'|'helmet'|'hardhat'|'nothing'
   /** Draws something else on the head, in its own frame. Goes with `wears`. */
