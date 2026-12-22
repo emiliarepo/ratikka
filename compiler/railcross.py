@@ -2,6 +2,7 @@
 import numpy as np
 import shapely as sh
 
+from . import paving
 from .geo import Feature, Layer, parts, area_only
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CYCLE, GRASS, ROAD, ROAD_WIDTH,
                      main_surface, width)
@@ -81,7 +82,7 @@ def surveyed_bed(city, track, footprint, radius):
                     # corner would otherwise extend the bed past its survey.
                     shared=substring(edge,joint,edge.length-joint).simplify(.001)
                     clipped.append(field.g.intersection(shared.buffer(2*radius,cap_style='flat')))
-    return footprint.difference(sh.union_all(clipped)) if clipped else footprint
+    return paving.bed(footprint.difference(sh.union_all(clipped))) if clipped else footprint
 
 
 def resolve(city):
