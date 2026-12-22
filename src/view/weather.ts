@@ -481,22 +481,28 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Sun elevation controls twilight. Western light starts warming earlier
       // than eastern light, and retreats to cool blue after sunset.
       const west=smooth(.5-.9*sunVec.x)
-      const dusk=(1-smooth((h-.18)/.26))*smooth((h+.105)/.14)*mix(.22,1,west)
+      // The long glow belongs to the evening. Dawn and the short summer night
+      // keep the lamp curve, so they get no brighter.
+      const sundown=smooth((-sunVec.x-.35)/.3)
+      const dusk=(1-smooth((h-.18)/.26))*mix(smooth((h+.105)/.14),smooth((h+.15)/.125),sundown)*mix(.22,1,west)
       const night=u.night.value=1-smooth((h+.16)/.27)
+      // After sunset the sky darkens later than the lamps come on, overhead
+      // first and last at the horizon. Lamps and windows follow night alone.
+      const dark=mix(night,smooth((-h-.03)/.11),sundown),lastLight=dark*(1-.75*dusk)
       const grey=smooth((cloud-.44)/.56)
       const amber=u.amber.value=dusk*(1-grey)*(1-mist)
       const bright=u.sunBright.value=smooth((h+.047)/.097)*(1-.94*grey)
-      const blend=(key:Colour,daylight:number,evening:number,dark:number,storm=0x9caab1)=>{
+      const blend=(key:Colour,daylight:number,evening:number,nightfall:number,shade=dark,storm=0x9caab1)=>{
         const c=u[key].value.setHex(daylight)
         c.lerp(color(evening),dusk)
         c.lerp(color(storm),grey*.92)
-        c.lerp(color(dark),night*.91+(1-day)*.09)
+        c.lerp(color(nightfall),shade*.91+(1-day)*.09)
       }
-      blend('skyTop',0x236ba7,0x243f65,0x091426,0x647587)
-      blend('skyMid',0x68a9d8,0x485e80,0x1d304a,0x9eabb2)
-      blend('horizon',0xdde8ee,0xffa768,0x344c65,0xc3c9c8)
-      blend('cloudLight',0xf6f7f6,0xffaf75,0x2d3953,0xc6ced1)
-      blend('cloudShade',0x819bb9,0x58596b,0x131e37,0x627588)
+      blend('skyTop',0x236ba7,0x243f65,0x091426,dark,0x647587)
+      blend('skyMid',0x68a9d8,0x485e80,0x1d304a,dark,0x9eabb2)
+      blend('horizon',0xdde8ee,0xffa768,0x344c65,lastLight,0xc3c9c8)
+      blend('cloudLight',0xf6f7f6,0xffaf75,0x2d3953,lastLight,0xc6ced1)
+      blend('cloudShade',0x819bb9,0x58596b,0x131e37,lastLight,0x627588)
       u.sunlight.value.setHex(0xfff2d8).lerp(color(0xffa353),Math.max(low*.75,amber))
       sun.color.copy(u.sunlight.value).lerp(color(0x9abbee),night)
       sun.intensity=bright*mix(3.26,2.27,low)+.085*night
@@ -520,7 +526,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       seaUniforms.clearSea.value=clearDay
       const noon=smooth((h-.48)/.31)
       u.wallGrain.value.set(.96-.051*clearDay,.086+.102*clearDay)
-      u.canopyLight.value.set(1.34-.18*clearDay,1.36+.07*clearDay,1.38-.63*clearDay)
+      u.canopyLight.value.set(1.34-.06*clearDay,1.36-.04*clearDay,1.38-.46*clearDay)
       const grazing=u.lowSun.value=strength*bright*(1-high)*(1-mist)
       fill.position.set(0,1,0)
       u.air.value=0
@@ -575,7 +581,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.color.lerp(color(0x89a6df),blue)
         fill.groundColor.lerp(color(0xb29087),blue*.78)
         fill.intensity+=blue*(.25+.095*grey)
-        u.horizon.value.lerp(color(0x566689),blue*.77)
+        u.horizon.value.lerp(color(0x566689),strength*lastLight*.77)
         u.cloudShade.value.lerp(color(0x433c4d),blue*grey*.78)
         u.cloudLight.value.lerp(color(0x8c7161),blue*grey*.36)
         if(lighting?.post){

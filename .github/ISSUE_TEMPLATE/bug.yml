@@ -28,5 +28,5 @@ body:
     id: report
     attributes:
       label: Session report
-      description: Open the game again and go to Settings → "Last session" → "Copy the report". Paste it here. If it is not there, leave this empty.
+      description: Open the game again and go to Settings → "Last sessions" → "Copy the report". Paste it here. If it is not there, leave this empty.
       render: text
