@@ -1,0 +1,95 @@
+"""Reload the game after a ride on an emulated phone, and check a page kept for the Back button.
+
+The reloaded page must not start beside the memory of the old one, and closing
+a page on purpose must not look like lost graphics. `--memory` samples the
+WebKit processes, which only a Mac can do.
+"""
+import argparse
+import json
+import threading
+from pathlib import Path
+from time import monotonic, sleep
+
+from qa.browser import ROOT, serve, sync_playwright
+
+PREFERENCES = dict(quality=0, shadows=False, reflections=False, optics=True, resolution=.91,
+    season='winter', weather='overcast', time=36000, live=False)
+
+
+class Memory:
+    """The physical footprint of every WebKit process started after this one, in MB."""
+    def __init__(self):
+        from qa.start_memory import footprint, processes
+        self.footprint, self.processes = footprint, processes
+        self.before, self.rows, self.on = set(processes('webkit')), [], True
+        threading.Thread(target=self.sample, daemon=True).start()
+
+    def sample(self):
+        while self.on:
+            found = [self.footprint(p) for p, kind in self.processes('webkit').items()
+                if p not in self.before and kind in ('page', 'graphics')]
+            self.rows.append((monotonic(), sum(f[0] for f in found if f)/1048576))
+            sleep(.15)
+
+    def peak(self, since):
+        return round(max(size for at, size in self.rows if at >= since))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--web', type=Path, default=ROOT/'web')
+    parser.add_argument('--memory', action='store_true')
+    parser.add_argument('--menu', type=float, default=5, help='seconds to watch the menu')
+    args = parser.parse_args()
+    memory = Memory() if args.memory else None
+    with serve(args.web) as base, sync_playwright() as pw:
+        browser = pw.webkit.launch()
+        page = browser.new_page(viewport=dict(width=420, height=746), is_mobile=True, has_touch=True, device_scale_factor=3)
+        page.set_default_timeout(90000)
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.add_init_script(f"localStorage['ratikka.v1.preferences']??={json.dumps(json.dumps(PREFERENCES))}")
+
+        def menu(what, go):
+            began = monotonic()
+            go()
+            page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
+            loaded = monotonic()
+            page.wait_for_timeout(args.menu*1000)
+            print(what, *([f'loading {memory.peak(began)} MB, menu {memory.peak(loaded)} MB'] if memory else ['menu']), flush=True)
+
+        def ride(seconds):
+            page.evaluate("""ratikka.start({key:'12-0',mode:'ride',time:36000,
+              index:ratikka.game.routes['12-0'].stops.findIndex(s=>s.name==='Rautatientori')})""")
+            page.wait_for_function('ratikka.playing&&!ratikka.loading')
+            page.evaluate('ratikka.game.rate=8')
+            page.wait_for_timeout(seconds*1000)
+
+        menu('cold open', lambda: page.goto(base+'/?qa'))
+        for _ in range(2):
+            ride(15)
+            menu('reload after a ride', page.reload)
+            text = page.evaluate('ratikka.lastSession')
+            assert 'Ended: closed normally' in text and 'context lost' not in text, text
+            assert page.evaluate("document.querySelector('#recovery').hidden")
+            facts = page.evaluate("JSON.parse(localStorage['ratikka.v1.trace'])")
+            facts = facts[-1]['facts'] if isinstance(facts, list) else facts['facts']
+            assert facts['starts cut short'] == 0 and facts['reduced'] is False, facts
+
+        # A page kept for the Back button has to go on as it was. WebKit did not
+        # keep this one in a check, so send the events of a browser that does.
+        ride(3)
+        page.evaluate("for(const type of ['pagehide','pageshow'])dispatchEvent(new PageTransitionEvent(type,{persisted:true}))")
+        start = page.evaluate('ratikka.game.clock')
+        page.wait_for_function(f'ratikka.game.clock>{start}+2')
+        state = page.evaluate('''({lost:ratikka.stage.gl.isContextLost(),error:ratikka.stage.gl.getError(),
+          shapes:ratikka.stage.display.info.memory.geometries,readers:ratikka.stage.city.reader.workers.length})''')
+        assert not state['lost'] and state['error'] == 0 and state['shapes'] > 50 and state['readers'], state
+        print('a kept page goes on', state, flush=True)
+        assert not errors, errors
+        browser.close()
+    if memory:
+        memory.on = False
+
+
+main()

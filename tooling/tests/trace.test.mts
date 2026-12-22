@@ -28,7 +28,7 @@ test('the next visit reads the last step of a page that was cut off',()=>{
 
 test('a goodbye is recorded, but does not hide a failure',()=>{
   const store=memory(),a=createTrace(store)
-  a.end('background');a.end('open');a.end('closed')
+  a.end('background');a.end('open');a.end('closed');a.end('background')
   assert.equal(createTrace(store).previous?.ended,'closed')
   const b=createTrace(store)
   b.end('graphics lost');b.end('closed')
