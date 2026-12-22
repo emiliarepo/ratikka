@@ -71,18 +71,19 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
   function canopy(p:LinePose,side:number,r:number,a:number,b:number,name:string){
     const paint=p===north?green:blue
     const n=Math.ceil((b-a)/6),bay=(b-a)/n
+    // The eave on the track side stops short of the trains.
+    const eaves=[-1,1].map(d=>r-side+d*(d===side?1.53:1.25))
     for(let i=0;i<=n;i++){
       const s=a+i*bay
       m.axis(p,r,1.66,s,.16,3.32,.16,paint)
-      for(const d of [-1,1])m.beam(xyz(p,r-side,3.31,s),xyz(p,r-side+d*1.53,3.49,s),.13,.14,steel)
+      for(const edge of eaves)m.beam(xyz(p,r-side,3.31,s),xyz(p,edge,3.49,s),.13,.14,steel)
       if(i===n)break
-      for(const d of [-1,1]){
-        const edge=r-side+d*1.53
+      for(const edge of eaves){
         m.quad(xyz(p,r-side,3.4,s),xyz(p,edge,3.58,s),xyz(p,edge,3.58,s+bay),xyz(p,r-side,3.4,s+bay),0xaaa79f)
         m.axis(p,edge,3.55,s+bay/2,.08,.2,bay,paint)
       }
       m.axis(p,r,1.05,s+bay/2,.09,2.1,bay,0x82999d)
-      m.axis(p,r-side*1.5,3.28,s+bay/2,.16,.07,2.6,glowing)
+      m.axis(p,r-side*1.4,3.28,s+bay/2,.16,.07,2.6,glowing)
       if(i%4===1){
         seat(p,r-side*.4,s+bay/2,side)
         sign(p,r-side*.14,2.44,s+bay/2,side,(side<0?'1   ':'2   ')+name)
