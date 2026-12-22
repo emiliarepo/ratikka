@@ -17,7 +17,7 @@ The [strict TypeScript build](#types-and-the-build) emits modules into the web d
 | `src/metro` | Metro timetable, journey, trains, tunnels, stations and access | Loaded by `src/main.ts` on demand through `metro/client.ts`, and by `view/stage.ts` for street entrances. |
 | `src/rata` | Commuter railway track, stations and lifts | Trains run in the tram session as stock `sm5`. |
 | `src/view` | City streaming, draw budgets, vehicle transforms, lighting and cameras | Draw using metres, +X east, +Y up, +Z south. Stage owns the frame and camera. |
-| `src/ui`, `src/kartta` | Input, journey planner, instrument overlays, map and camera inspection | Browser DOM and Canvas. No network service required. |
+| `src/ui`, `src/trip`, `src/kartta` | Input, trip page, instrument overlays, map and camera inspection | Browser DOM and Canvas. No network service required. |
 | `native/desktop` | macOS, Windows and Linux packaging, custom scheme, file isolation, window and input | The published site and city in an offline Electron window |
 
 ## Camera and session flow

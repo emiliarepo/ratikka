@@ -5,6 +5,7 @@ from threading import Event
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from qa.browser import ROOT, chromium, serve
+from qa.trip import choose, go
 
 
 @contextmanager
@@ -33,16 +34,10 @@ def check(browser, url, branch, mode):
     assert page.evaluate('ratikka.stage.metro.easternBranch') == 'both'
     line = 'M1' if branch == 'vuosaari' else 'M2'
     page.click(f'#menu [data-do={mode}]')
-    page.click('#route-dir')
-    page.locator(f'.line-list [data-line={line}]').click()
-    assert page.locator('#route-dir').evaluate('b=>b.value') == line + '-0'
-    page.click('#route-bar [data-do=swap]')
-    assert page.locator('#route-dir').evaluate('b=>b.value') == line + '-1'
-    assert page.locator('#station option').first.inner_text() == ('Vuosaari' if line == 'M1' else 'Mellunmäki')
-    page.click('#route-bar [data-do=swap]')
-    siili = page.locator('#station option', has_text='Siilitie').first.get_attribute('value')
-    page.select_option('#station', siili)
-    page.click('#screen [data-do=launch]')
+    choose(page, line+'-1', 0)
+    assert page.inner_text('[data-sub=from] b') == ('Vuosaari' if line == 'M1' else 'Mellunmäki')
+    choose(page, line+'-0', 'Siilitie')
+    go(page, mode)
     page.wait_for_function('m=>ratikka.playing&&ratikka.metro?.journey.mode===m', arg=mode)
     page.locator('#load').wait_for(state='hidden')
     assert page.evaluate('ratikka.metro.journey.station.fi') == 'Siilitie'
@@ -223,10 +218,8 @@ def audit(browser, url, output, candidate):
     }""", sorted(cells)))
     assert not cells - requested, cells - requested
     page.click('#menu [data-do=ride]')
-    page.click('#route-dir')
-    page.locator('.line-list [data-line=M1]').click()
-    page.select_option('#station', page.locator('#station option', has_text='Siilitie').first.get_attribute('value'))
-    page.click('#screen [data-do=launch]')
+    choose(page, 'M1-0', 'Siilitie')
+    go(page, 'ride')
     page.wait_for_function('ratikka.playing&&ratikka.metro?.journey.mode==="ride"')
     page.locator('#load').wait_for(state='hidden')
     for direction in (0, 1):

@@ -68,8 +68,8 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     c.textAlign='center';c.textBaseline='middle';c.fillText(line,x,y+.5)
     return true
   }
-  function stops(nodes:StopNode[],line:string,playable:boolean,number:XY|null){
-    const small=w<540,routeInk=colours.route(line)
+  function stops(nodes:StopNode[],line:string,playable:boolean,number:XY|null,routeInk=colours.route(line)){
+    const small=w<540
     const ordered=nodes.slice().sort((a,b)=>b.priority-a.priority)
     const printedNodes:StopNode[]=[]
     for(const n of ordered){

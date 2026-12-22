@@ -125,7 +125,7 @@ function directory<T extends Direction>(directions:readonly T[],current:T|null,c
   if(!platform&&matchMedia('(pointer:fine)').matches)search.focus({preventScroll:true})
 }
 
-export function lineBar<T extends Direction>(root:HTMLElement,directions:readonly T[],current:T|null,choose:(d:T|null)=>void,live=false){
+export function lineBar<T extends Direction>(root:HTMLElement,directions:readonly T[],current:T|null,choose:(d:T|null)=>void){
   const open=()=>directory(directions,current,choose)
   root.className='line-bar'
   const face=document.createElement('div')
@@ -133,7 +133,7 @@ export function lineBar<T extends Direction>(root:HTMLElement,directions:readonl
   root.replaceChildren(face)
   const field=button('',open)
   field.className='line-choice'
-  field.id=live?'find-dir':'route-dir'
+  field.id='find-dir'
   field.value=current?.key??''
   field.setAttribute('aria-haspopup','dialog')
   const sign=document.createElement('span'),small=document.createElement('small'),strong=document.createElement('strong')
@@ -150,8 +150,7 @@ export function lineBar<T extends Direction>(root:HTMLElement,directions:readonl
   const opposite=current&&reverse(directions,current)
   if(opposite){
     const swap=button('')
-    if(!live&&current.ride)swap.dataset.do='swap'
-    else swap.onclick=()=>choose(opposite)
+    swap.onclick=()=>choose(opposite)
     swap.title='Reverse direction'
     swap.setAttribute('aria-label',swap.title)
     swap.className='line-swap'

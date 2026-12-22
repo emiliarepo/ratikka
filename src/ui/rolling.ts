@@ -3,7 +3,6 @@ import type {Routes} from '../core/route.js'
 import type {Turns} from '../core/duties.js'
 import {supportsX54,supportsValmet,valmetNumber,x34Number,type Stock as Model} from '../core/stock.js'
 type Stock=Exclude<Model,'sparakoff'>
-import {icon} from './art.js'
 
 export const labels:Record<Model,string>={...trainNames,x54:'Artic X54',x34:'Artic X34',valmet:'Valmet MLNRV II',sparakoff:'SpåraKOFF'}
 const choices:readonly Stock[]=['x54','x34','valmet']
@@ -53,17 +52,15 @@ export class RollingStock {
     })
   }
 
-  picker(key:string){
-    if(!this.allows(key))return ''
-    const stock=this.current(key)
-    const available=choices.filter(kind=>kind!=='x54'||supportsX54(key,this.routes))
-    return '<div class="fleet-choice" role="group" aria-label="Tram model">'+available.map(kind=>
-      `<button type="button" class="car-choice" data-do="vehicle" data-stock="${kind}" aria-pressed="${stock===kind}">
-        ${portrait(kind)}<span>${labels[kind]}</span>${stock===kind?icon('check'):''}</button>`).join('')+'</div>'
+  /** The models a player can pick on this line. */
+  models(key:string):readonly Stock[]{
+    return this.allows(key)?choices.filter(kind=>kind!=='x54'||supportsX54(key,this.routes)):[this.current(key)]
   }
 }
 
-function portrait(stock:Stock){
+/** A side view of a tram, or nothing for a train. */
+export function portrait(stock:Stock){
+  if(isTrain(stock))return ''
   const wheels=(centres:number[])=>centres.map(x=>
     `<circle cx="${x}" cy="27.4" r="2.8" fill="#192831"/><circle cx="${x}" cy="27.4" r="1.25" fill="#a6b0a7"/>`).join('')
   const section=(x:number,w:number,count:number,door:boolean)=>{

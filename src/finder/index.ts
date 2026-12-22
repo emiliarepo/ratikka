@@ -113,7 +113,7 @@ export class Finder{
       this.pages.map.line(d?.line??'all',d?.key)
       this.list()
       requireNode('find-dir').focus({preventScroll:true})
-    },true)
+    })
   }
   list(){
     this.selected=null
