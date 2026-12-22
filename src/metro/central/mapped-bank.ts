@@ -13,50 +13,28 @@ import {createSquareStair,squareStairLocal,squareStairRun} from './square-stair.
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {brushedPanel,balconyTiles} from './paving.js'
+import {centralBankAt,centralBankAxis,centralBankFoot,centralBankHead,centralBankLocal,centralBankRun,centralBankWorld} from './bank-frame.js'
+import {hallDeck,hallLevel,westHallSupport} from './west-hall.js'
 import {signSymbol} from '../stations/wayfinding.js'
 import type {StationContact} from '../access/walk-surface.js'
 
-// The centreline is the average of OSM ways 1113147176 and 1113147178,
-// projected to the city's grid. Rise uses the existing packed decks, not
-// guessed heights from the passenger map.
-export const centralBankFoot=[-342.92,-22,-58.664] as const
-export const centralBankHead=[-305.017,-4.2,-60.418] as const
-const dx=centralBankHead[0]-centralBankFoot[0],dz=centralBankHead[2]-centralBankFoot[2]
+export {centralBankFoot,centralBankHead,centralBankRun,centralBankWorld,centralBankLocal}
 const rise=centralBankHead[1]-centralBankFoot[1]
-export const centralBankRun=Math.hypot(dx,dz)
-const tx=dx/centralBankRun,tz=dz/centralBankRun
+const [tx,tz]=centralBankAxis
 const width=7.2,side=width/2
 const readerOffsets=[-3.63,-1.8,0,1.8,3.63]
-export const centralBankWorld=([s,y,d]:Point):Point=>
-  [centralBankFoot[0]+s*tx-d*tz,centralBankFoot[1]+y,centralBankFoot[2]+s*tz+d*tx]
-export function centralBankLocal([x,y,z]:Point):Point{
-  const a=x-centralBankFoot[0],b=z-centralBankFoot[2]
-  return [a*tx+b*tz,y-centralBankFoot[1],-a*tz+b*tx]
-}
-
-const westX=-313.55,westHalf=7.83
-const westJoin=(d:number)=>(westX-centralBankFoot[0]+d*tz)/tx
-export const westGallery={
-  x:westX,
-  north:centralBankWorld([westJoin(-westHalf),21.2,-westHalf])[2],
-  south:centralBankWorld([westJoin(westHalf),21.2,westHalf])[2],
-  seam([,y]:Point,x:number,z:number){
-    if(Math.abs(y+.8)<.16&&Math.abs(x-westX)<.22&&z>this.north&&z<this.south)return -.8
-  },
-}
 
 function westOverlook(group:Group,frame:Batch,glass:Batch){
-  const tiles=balconyTiles(),u=centralBankRun-.34,level=rise+3.4
-  const rim:Point[]=[
-    [westJoin(-westHalf),level,-westHalf],[u,level,-westHalf],
-    [u,level,westHalf],[westJoin(westHalf),level,westHalf],
-  ]
+  const tiles=balconyTiles(),u=hallDeck.east,level=rise+3.4,{half}=hallDeck
+  const deck=(from:(k:number)=>number):Point[]=>
+    [[from(-1),level,-half],[u,level,-half],[u,level,half],[from(1),level,half]]
+  const rim=deck(k=>centralBankAt(hallDeck.west,k*half)),guard=deck(hallDeck.railFrom)
   const [a,b,c,d]=rim.map(centralBankWorld)
-  tiles.floor.quad(a,b,c,d,0xe3e0dd,[.75,.95,.89,.73])
+  tiles.floor.quad(a,b,c,d,0xe4e1df)
   const at=(p:Point,h:number):Point=>[p[0],p[1]+h,p[2]]
   frame.quad(at(rim[0],-.21),at(rim[1],-.21),at(rim[2],-.21),at(rim[3],-.21),0x6a6561)
   for(let i=0;i<3;i++){
-    const a=rim[i],b=rim[i+1],n=Math.ceil(Math.hypot(a[0]-b[0],a[2]-b[2])/1.17)
+    const a=guard[i],b=guard[i+1],n=Math.ceil(Math.hypot(a[0]-b[0],a[2]-b[2])/1.17)
     const pane=(y:number,h:number,tint:number,batch=frame)=>
       batch.quad(at(a,y),at(b,y),at(b,h),at(a,h),tint,[.65,.78,.93,.87])
     pane(-.21,.06,0x806454)
@@ -537,7 +515,9 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     // mouths. The street approaches are still closed in this fixture.
     square(end+.005,back,-edge,edge,floor,stone)
     const cap=escalatorHeight(end-9,end,rise)+clear-.02
-    geometry.box(end-9,cap,0,.17,floor+(through?3.39:roof)-cap,7.41,lining)
+    // Under the open hall, stop well below its floor or the top edge glints through.
+    const west=through?3.3:roof
+    geometry.box(end-9,cap,0,.17,floor+west-cap,7.41,lining)
     for(const k of [-1,1]){
       const [l,r]=k<0?[-edge,-3.7]:[3.7,edge]
       for(const [a,b,c,d] of kompassPanels([end-9,end+.005,l,r],openings)){
@@ -545,9 +525,8 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
         geometry.quad(level(a),level(b),level(c),level(d),stone)
       }
       geometry.box(end-4.5,floor,k*3.77,9,1.08,.14,0x444645)
-      geometry.box(end-9,floor,k*8.46,.17,through?3.39:roof,9.52,lining)
+      geometry.box(end-9,floor,k*8.46,.17,west,9.52,lining)
       if(through){
-        geometry.box(end-9,floor+3.39,k*(edge+westHalf)/2,.17,roof-3.39,edge-westHalf,lining)
         const z=k*3.85
         brushedPanel(geometry,[end-8.91,floor,z],[end-.04,floor,z],3.18)
         geometry.box(end-4.47,floor+3.11,z+k*.034,8.88,.036,.047,0xe9eff5)
@@ -567,12 +546,9 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       const door=hallDoor(k),well=shaft(k)
       if(door){
         const [l,h]=door
-        wall(end-9,l,roof)
-        if(through){
-          wall(h,end+1.65,roof)
-          wall(end+1.65,end+3.36,roof)
-          wall(end+3.36,back,3.38)
-        }else wall(h,back,roof)
+        // The open hall and the balconies continue above the lower walls.
+        wall(end-9,l,through?3.38:roof)
+        wall(h,back,through?3.38:roof)
         wall(Math.max(l,end-9),h,3.39)
       }else wall(end-9,back,4.71)
       const slab=(lo:number,hi:number)=>{
@@ -761,7 +737,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   const finish=streetSides&&createKompassFinish(centralBankWorld,{end,floor:rise,quality,through,openings})
   if(finish)group.add(finish.group)
   const backing=upperBacking&&enclosed&&streetSides?.has('A')&&streetSides.has('B')&&
-    createKompassUpperBacking(centralBankWorld,{end,floor:rise,half:13.2,open:hallDoor})
+    createKompassUpperBacking(centralBankWorld,{end,floor:rise,half:13.2,open:hallDoor,balconies:through})
   if(backing)group.add(backing.group)
   const contact:StationContact={
     floor(from,x,z){
@@ -794,7 +770,9 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       if(through&&deepCars.some(({cx,cz,upperSide})=>Math.abs(z-cz+upperSide*1.17)<.1&&Math.abs(x-cx)<.89)&&Math.abs(from[1]-centralBankFoot[1])<.15)return centralBankFoot[1]
       if(through&&s>=end+eastCompassStart-.25&&s<=end+eastCompassStart&&d>-eastCompassHalf+.22&&d<retailEdge-.22&&Math.abs(from[1]-centralBankHead[1])<.2)
         return centralBankHead[1]
-      return probe.contact(from,x,z,through?(p,x,z)=>westGallery.seam(p,x,z):undefined)
+      const y=probe.contact(from,x,z,through?westHallSupport:undefined)
+      // The lower hall's wall tops lie within a step below the open floor.
+      return through&&y!==undefined&&y<hallLevel?westHallSupport(from,x,z)??y:y
     },
     obstructed(from,to){return sideBanks.some(b=>b.contact.obstructed(from,to))||probe.body(from,to,false)},
     carry(p){

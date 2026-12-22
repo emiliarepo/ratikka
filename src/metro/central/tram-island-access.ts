@@ -1,6 +1,6 @@
 import {Group} from 'three'
 import {concourseSigns} from '../access/concourse-signs.js'
-import {westGallery} from './mapped-bank.js'
+import {finishWestHall,hallEdgeOpen,hallHasLowCeiling,hallLevel,hallRects,westHallSupport,type Rect} from './west-hall.js'
 import {terrazzo} from '../stations/finishes.js'
 import {balconyTiles,arcadeWindow,brushedPanel} from './paving.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
@@ -18,7 +18,7 @@ const oFoot=[-333.068,-.8,-51.257] as const
 const oStreet=[-321.604,4.45,-51.704] as const // y from packed pavement probe
 const dx=oStreet[0]-oFoot[0],dz=oStreet[2]-oFoot[2]
 const run=Math.hypot(dx,dz),tx=dx/run,tz=dz/run
-const half=1.14,balconyY=oFoot[1],landingY=centralOIdentity[1]-balconyY,topY=oStreet[1]-balconyY
+const half=1.14,balconyY=hallLevel,landingY=centralOIdentity[1]-balconyY,topY=oStreet[1]-balconyY
 export const centralOThreshold={point:[...oStreet] as Point,outward:[tx,tz] as const,halfWidth:1}
 export const centralOApron=[oStreet[0]+tx*.86,oStreet[1]-.008,oStreet[2]+tz*.86] as const
 export const centralOWorld=([s,y,d]:Point):Point=>
@@ -29,7 +29,6 @@ export function centralOLocal([x,y,z]:Point):Point{
 }
 const [upperFoot]=centralOLocal([-326.916,balconyY,-51.508])
 const [lowerHead]=centralOLocal([-328.871,balconyY,-51.454])
-type Rect=readonly [number,number,number,number]
 // One west balcony spine is shared by O, the Sokos/Forum direction,
 // and the short wings toward A and B. No separate ticket hall for O.
 export const westBalcony={
@@ -37,14 +36,18 @@ export const westBalcony={
   southJoin:[-313.72,balconyY,-49.59] as Point,
   forumJoin:[-336.22,balconyY,-58.1] as Point,
 }
-const rooms:readonly Rect[]=[
+const corridor:readonly Rect[]=[
   [-336.28,-332.92,-52.38,-50.09], // lower dry landing
   [-336.28,-333.42,-59.93,-52.38], // turn toward shared west corridor
-  [-336.28,-314.11,-60.16,-56.33], // true shared west -> east walkway
-  [-317.14,-314.11,-73.12,-48.45], // north-south balcony spine
-  [-314.11,westGallery.x,westGallery.north,westGallery.south],
+  [-336.28,-317.14,-60.16,-56.33], // true shared west -> east walkway
+]
+// Without the bank's deck, only the walkway between A and B exists.
+const walkway:readonly Rect[]=[...corridor,
+  [-317.14,-314.11,-73.12,-48.45],
   [-315.82,-313.35,-50.91,-48.79], // B gallery join
 ]
+const hall:readonly Rect[]=[...corridor,...hallRects]
+const rooms=[...walkway,...hallRects]
 const inside=(x:number,z:number,slop=0)=>
   rooms.some(([a,b,c,d])=>x>=a-slop&&x<=b+slop&&z>=c-slop&&z<=d+slop)
 export function centralOContains(p:Point){
@@ -161,14 +164,17 @@ export function createCentralTramIslandAccess(openSokos=false,openWest=false){
     for(const d of [-.7,.7])
       g.quad([a,u+2.59,d],[b,v+2.59,d],[b,v+2.59,d+.09],[a,u+2.59,d+.09],light)
   }
-  const xs=[...new Set(rooms.flatMap(r=>[r[0],r[1]]))].sort((a,b)=>a-b)
-  const zs=[...new Set(rooms.flatMap(r=>[r[2],r[3]]))].sort((a,b)=>a-b)
+  const plan=openWest?hall:walkway
+  const floorAt=(x:number,z:number)=>openWest&&hallEdgeOpen(x,z)||plan.some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d)
+  const xs=[...new Set(plan.flatMap(r=>[r[0],r[1]]))].sort((a,b)=>a-b)
+  const zs=[...new Set(plan.flatMap(r=>[r[2],r[3]]))].sort((a,b)=>a-b)
   for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
     const a=xs[i],b=xs[i+1],c=zs[j],d=zs[j+1],x=(a+b)/2,z=(c+d)/2
-    if(!inside(x,z))continue
+    if(!plan.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d))continue
     const roof=balconyY+2.74
     tiles.floor.quad([a,balconyY,c],[b,balconyY,c],[b,balconyY,d],[a,balconyY,d],0xe4e1df)
-    t.quad([a,roof,c],[b,roof,c],[b,roof,d],[a,roof,d],0x6a6561)
+    const low=!openWest||hallHasLowCeiling(x,z)
+    if(low)t.quad([a,roof,c],[b,roof,c],[b,roof,d],[a,roof,d],0x6a6561)
     const panel=(l:number,m:number,n:number,o:number)=>{
       if(m===-60.16&&o===m&&Math.abs(n-l)>.5)return shop.wall([n,balconyY,o],[l,balconyY,m],2.74,t)
       if(l===-336.28&&l===n&&z>-56.33)return brushedPanel(t,[l,balconyY,m],[n,balconyY,o],2.74)
@@ -176,11 +182,11 @@ export function createCentralTramIslandAccess(openSokos=false,openWest=false){
       redStone(panels,[n,balconyY+.21,o],[l,balconyY+.21,m],2.30)
       t.quad([l,balconyY+2.51,m],[n,balconyY+2.51,o],[n,balconyY+2.74,o],[l,balconyY+2.74,m],0xc3b7a4)
     }
-    if(!inside(a-.01,z)&&!(openSokos&&a===-336.28&&z>=-60.16&&z<=-56.33))panel(a,c,a,d)
-    if(!inside(b+.01,z)&&!(openWest&&b===westGallery.x&&z>westGallery.north&&z<westGallery.south)&&!(b===-332.92&&z>-52.38&&z<-50.09)&&!(b===-313.35&&z>-50.91&&z<-48.79))
+    if(!floorAt(a-.01,z)&&!(openSokos&&a===-336.28&&z>=-60.16&&z<=-56.33))panel(a,c,a,d)
+    if(!floorAt(b+.01,z)&&!(b===-332.92&&z>-52.38&&z<-50.09)&&!(b===-313.35&&z>-50.91&&z<-48.79))
       panel(b,d,b,c)
-    if(!inside(x,c-.01)&&!(c===-73.12&&x>=-317.14&&x<=-314.11))panel(b,c,a,c)
-    if(!inside(x,d+.01))panel(a,d,b,d)
+    if(!floorAt(x,c-.01)&&!(c===-73.12&&x>=-317.14&&x<=-314.11))panel(b,c,a,c)
+    if(!floorAt(x,d+.01))panel(a,d,b,d)
     if(z>-60.16&&z<-56.33&&x<-317.14){
       for(let u=a;u<b-.04;u+=.122)t.box(u,roof-.054,z,.072,.054,d-c,0xb6b1a6)
       const rows=Math.ceil((b-a)/2.12)
@@ -191,6 +197,7 @@ export function createCentralTramIslandAccess(openSokos=false,openWest=false){
       }
       continue
     }
+    if(!low)continue
     const nx=Math.ceil((b-a)/1.66),nz=Math.ceil((d-c)/1.66),w=(b-a)/nx,len=(d-c)/nz
     for(let k=0;k<nx;k++)for(let j=0;j<nz;j++){
       const u=a+w*k,v=c+len*j
@@ -217,6 +224,7 @@ export function createCentralTramIslandAccess(openSokos=false,openWest=false){
       ['A','Asema-aukio','Stationsplatsen','↑'],2.74)
   }
   const glazing=new Batch(p=>p)
+  if(openWest)finishWestHall(t,glazing,tiles,2.74)
   for(const k of [-1,1]){
     const x=leafX+k*.642
     t.box(x,balconyY,leafZ,.078,2.39,.111,bronze)
@@ -236,7 +244,8 @@ export function createCentralTramIslandAccess(openSokos=false,openWest=false){
       if(!centralOContains(p))return
       // Preserve body-radius support on the two intentionally open joins.
       return probe.contact(from,x,z,(a,u,v)=>{
-        if(openWest&&u>westGallery.x)return westGallery.seam(a,u,v)
+        const y=openWest?westHallSupport(a,u,v):undefined
+        if(y!==undefined)return y
         if(openSokos&&u<=-336.28&&u>=-336.50&&v>=-60.16&&v<=-56.33&&Math.abs(a[1]-balconyY)<.18)
           return balconyY
         const [s,,d]=centralOLocal([u,a[1],v])

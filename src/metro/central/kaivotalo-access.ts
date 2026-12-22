@@ -1,5 +1,6 @@
 import {northBalconySeam,southBalconyB} from './east-north-balcony.js'
 import {Group} from 'three'
+import {hallEdgeOpen,hallSouth,hallSouthCorner,hallSouthCornerBounds,southWell,westHallSupport} from './west-hall.js'
 import {bMiddleZ,litBalustrades} from './compass-side-bank.js'
 import {balconyTiles,brushedPanel} from './paving.js'
 import {concourseSigns} from '../access/concourse-signs.js'
@@ -36,12 +37,12 @@ export const kaivotaloFacade=2.58
 // Short walkway from west/high lip of the southern compass bank, not a
 // new passage underneath the neighboring buildings.
 const balcony=[
-  [-314.22,-311.85,-51.45,-48.12],
-  [-314.22,-310.0,-48.12,-40.87],
+  [-314.22,southWell.x,-51.45,southWell.far],
+  hallSouth,
   [-314.22,-305.16,-40.87,-37.35],
 ] as const
 const middleLobby=[-314.675,-311.04,-37.35,-34.85] as const
-const withLift=[...balcony,middleLobby]
+const withLift=[...balcony,middleLobby,hallSouthCornerBounds]
 const inBalcony=(x:number,z:number,lift:boolean,slop=0)=>
   (lift?withLift:balcony).some(([a,b,c,d])=>x>=a-slop&&x<=b+slop&&z>=c-slop&&z<=d+slop)
 export function centralKaivotaloContains(p:Point,lift=false){
@@ -70,7 +71,7 @@ export function centralKaivotaloSeaCut(lift=false){
     if((s >= -1.6 && s <= ${kaivotaloRun.toFixed(7)} && d >= -3.63 && d <= 3.02) || ${rects})discard;
   }`
 }
-export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBalcony=false,openSouth=false){
+export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBalcony=false,openSouth=false,openHall=openSouth){
   const group=new Group(),g=new Batch(kaivotaloWorld),gallery=new Batch(q=>q)
   group.name='Rautatientori · real access B at Kaivotalo'
   const belt=createEscalator({run:kaivotaloRun,rise,width:3.6,quality,lanes:2})
@@ -170,13 +171,15 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
 
   // Assemble the rectangular gallery union with walls only on exterior
   // edges. Its north end opens at the physically correct high side bank.
-  const rooms=sharedWestBalcony?withLift:balcony
-  const inside=(x:number,z:number)=>inBalcony(x,z,sharedWestBalcony)
+  // The open hall draws B's landing and the rails along the bank's well.
+  const rooms=sharedWestBalcony?[...balcony,middleLobby]:balcony
+  const room=(x:number,z:number)=>rooms.some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d)
+  const inside=(x:number,z:number)=>room(x,z)||openHall&&hallEdgeOpen(x,z)
   const xs=[...new Set([...rooms.flatMap(r=>[r[0],r[1]]),-310.89,-305.37])].sort((a,b)=>a-b)
   const zs=[...new Set([...rooms.flatMap(r=>[r[2],r[3]]),...sharedWestBalcony?[-50.91,-48.79,bMiddleZ-.58,bMiddleZ+.58]:[],...openSouth?[southBalconyB.north[2],southBalconyB.south[2]]:[]])].sort((a,b)=>a-b)
   for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
     const a=xs[i],b=xs[i+1],c=zs[j],d=zs[j+1],x=(a+b)/2,z=(c+d)/2
-    if(!inside(x,z))continue
+    if(!room(x,z)||openHall&&z<southWell.far)continue
     const flight=x>-310.89&&z>-40.87
     const roof=galleryY+(flight?lowerCeiling+.01:2.8)
     const shade=(u:number,v:number)=>[[-.21,0],[.21,0],[0,.21],[0,-.21]].every(([dx,dz])=>inside(u+dx,v+dz))?.95:.63
@@ -201,7 +204,7 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
     const liftDoor=sharedWestBalcony&&a===middleLobby[0]&&Math.abs(z-bMiddleZ)<.58
     if(liftDoor)gallery.box(a,galleryY+2.47,z,.025,.33,d-c,0x998e84)
     if(!inside(a-.01,z)&&!liftDoor&&!(sharedWestBalcony&&a===-314.22&&z>-50.91&&z<-48.79))wall(a,c,a,d)
-    if(!inside(b+.01,z)&&!(openSouth&&b===-310&&z>southBalconyB.north[2]&&z<southBalconyB.south[2])&&!(b===-311.85&&z<-48.12))wall(b,d,b,c)
+    if(!inside(b+.01,z)&&!(openSouth&&b===-310&&z<southBalconyB.south[2])&&!(b===southWell.x&&z<southWell.far))wall(b,d,b,c)
     if(!inside(x,c-.01))wall(b,c,a,c)
     if(!inside(x,d+.01)&&!(d===-37.35&&x>-310.89&&x<-305.37))wall(a,d,b,d)
     if(flight){
@@ -210,6 +213,12 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
     }else if(b-a>.9&&d-c>.9)gallery.box(x,roof-.06,z,Math.min(b-a-.2,.78),.038,.46,light)
   }
 
+  if(openHall){
+    const [a,b,c]=hallSouthCorner,at=(p:readonly [number,number],h:number):Point=>[p[0],galleryY+h,p[1]]
+    tiles.floor.quad(at(a,0),at(b,0),at(c,0),at(c,0),0xe2dfd8,[.63,.63,.95,.95])
+    gallery.quad(at(a,2.8),at(b,2.8),at(c,2.8),at(c,2.8),soffit)
+    brushedPanel(gallery,at(b,0),at(a,0),2.8)
+  }
   if(sharedWestBalcony){
     signs.hanging([-309,-40.32],[0,1],galleryY,4.75,['B','Kaivopiha','Brunnsgården','↑'],
       ['J K L','Päärautatieasema','Centralstationen','→'],lowerCeiling)
@@ -229,7 +238,9 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
       }
       if(s>0&&s<kaivotaloRun&&d<-1.8&&d>=-1.92)return
       if(sharedWestBalcony&&s>=kaivotaloRun&&s<threshold&&d>1.91&&d<=2.25&&Math.abs(from[1]-streetY)<.18)return streetY
-      return probe.contact(from,x,z,(_,u,v)=>{
+      return probe.contact(from,x,z,(p,u,v)=>{
+        const y=openHall?westHallSupport(p,u,v):undefined
+        if(y!==undefined)return y
         if(sharedWestBalcony&&u<middleLobby[0]&&u>=middleLobby[0]-.2&&Math.abs(v-bMiddleZ)<.58)return galleryY
         if(openSouth)return northBalconySeam(u,v,southBalconyB,true)
       })

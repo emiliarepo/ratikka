@@ -14,6 +14,7 @@ import {asemaEastApproaches,asemaEastContains,asemaK1Walks,asemaKInteriorWaypoin
 import {railwayHallFrame,railwayHallJWalk} from '../web/metro/central/railway-hall-j.js'
 import {createCentralKaivotaloAccess} from '../web/metro/central/kaivotalo-access.js'
 import {createCentralUpperAccess} from '../web/metro/central/upper-access.js'
+import {createCentralTramIslandAccess} from '../web/metro/central/tram-island-access.js'
 import {createEastNorthBalcony,northBalconyA} from '../web/metro/central/east-north-balcony.js'
 import {stationFrame,type Point} from '../web/metro/stations/frame.js'
 const [u,v]=asemaKThreshold.outward
@@ -140,11 +141,11 @@ test('J opens a guarded internal stair only, never a fake door through the packe
 
 for(const hz of [15,60])test(`Source-backed upper north balcony joins the real A gallery to the same K1 and K pavilion at ${hz} Hz`,()=>{
   const east=createEastAsematunneli('light',true,true,true),a=createCentralUpperAccess('light',true,true)
-  const link=createEastNorthBalcony(asemaNorthBalconySocket)
+  const link=createEastNorthBalcony(asemaNorthBalconySocket),hall=createCentralTramIslandAccess(true,true)
   const first:Point=[-311.90,-.8,-73.5],p=pose(first)
   const c:StationContact={
-    floor:(p,x,z)=>a.contact.floor(p,x,z)??link.contact.floor(p,x,z)??east.contact.floor(p,x,z),
-    obstructed:(p,q)=>a.contact.obstructed(p,q)||link.contact.obstructed(p,q)||east.contact.obstructed(p,q)
+    floor:(p,x,z)=>a.contact.floor(p,x,z)??hall.contact.floor(p,x,z)??link.contact.floor(p,x,z)??east.contact.floor(p,x,z),
+    obstructed:(p,q)=>a.contact.obstructed(p,q)||hall.contact.obstructed(p,q)||link.contact.obstructed(p,q)||east.contact.obstructed(p,q)
   }
   const route=[...link.midpoints,plan([375,317]),plan([389,205]),...asemaKInteriorWaypoints.slice(1).reverse(),
     k(asemaEastApproaches.K.lower,-.36,-.8),k(asemaKThreshold.point,0,-.8),k(asemaKThreshold.point,.63,-.8)]
@@ -152,9 +153,9 @@ for(const hz of [15,60])test(`Source-backed upper north balcony joins the real A
     for(const q of [...route,...route.slice(0,-1).reverse(),first]){
       follow(p,q,c,hz)
       const v:Point=[p.x,p.y,p.z]
-      assert.ok(a.renderedFloor(v,p.x,p.z)!==undefined||link.renderedFloor(v,p.x,p.z)!==undefined||east.renderedFloor(v,p.x,p.z)!==undefined)
+      assert.ok(a.renderedFloor(v,p.x,p.z)!==undefined||hall.renderedFloor(v,p.x,p.z)!==undefined||link.renderedFloor(v,p.x,p.z)!==undefined||east.renderedFloor(v,p.x,p.z)!==undefined)
     }
-  }finally{east.dispose();link.dispose();a.dispose()}
+  }finally{east.dispose();link.dispose();a.dispose();hall.dispose()}
 })
 test('unmounted north seams remain solid and the same-level balcony never claims lower or outdoor space',()=>{
   const east=createEastAsematunneli('light',true,true),a=createCentralUpperAccess('light',true)
@@ -214,7 +215,7 @@ test('O opens onto the K1 rail above the moving main bank without picking up its
     const west=doors.find(d=>d.label==='O')!
     const contact=joinStationContact(west.contact,bank.contact)
     const at=(s:number,d:number)=>centralBankWorld([centralBankRun+s,21.2,d])
-    const route=[at(-10.6,2.1),at(-5,2.1),at(-5,-6.4),at(-1,-6.4),at(-1,6.4),at(-5,6.4)]
+    const route=[at(-10.6,2.1),at(-5,2.1),at(-5,-5.6),at(-1,-5.6),at(-1,6.4),at(-5,6.4)]
     const p=pose(route[0])
     for(const to of [...route.slice(1),...route.slice(0,-1).reverse()]){
       follow(p,to,contact,60)
@@ -238,8 +239,10 @@ test('exact A→K game seam clears the older upper north wall without opening it
     assert.equal(allowed.contact.obstructed(to,from),false)
     const inside=centralBankWorld([35.7,17.8,-12.78]),outside=centralBankWorld([35.7,17.8,-13.55])
     assert.equal(allowed.contact.obstructed(inside,outside),true,'lower hall wall must remain solid')
-    const far=centralBankWorld([40.55,21.2,-12.80]),away=centralBankWorld([40.55,21.2,-13.57])
-    assert.equal(allowed.contact.obstructed(far,away),true,'do not remove the north wall farther down')
+    for(const [s,y,shut] of [[42.5,17.8,true],[40.55,21.2,false]] as const){
+      const far=centralBankWorld([s,y,-12.80]),away=centralBankWorld([s,y,-13.57])
+      assert.equal(allowed.contact.obstructed(far,away),shut,'only the lower hall ends at this wall')
+    }
   }finally{old.dispose();allowed.dispose()}
 })
 

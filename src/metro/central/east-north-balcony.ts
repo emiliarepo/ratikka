@@ -1,8 +1,9 @@
 import {Group} from 'three'
-import {centralBankLocal,centralBankRun,centralBankWorld} from './mapped-bank.js'
+import {centralBankLocal,centralBankRun,centralBankWorld} from './bank-frame.js'
+import {eastDoorway,southDoorway} from './west-hall.js'
 import {eastCompassHalf,eastCompassStart,eastCompassHead,eastCompassLanding} from './compass-side-bank.js'
 import {asematunneliColumn} from './kompass-atrium.js'
-import {arcadeWindow,balconyTiles,brushedPanel} from './paving.js'
+import {arcadeWindow,balconyRail,balconyTiles,brushedPanel} from './paving.js'
 import {add,dist,mix,normal,unit,type Plan} from '../access/passage.js'
 import {footprint} from '../access/footprint.js'
 import {concourseSigns} from '../access/concourse-signs.js'
@@ -10,7 +11,7 @@ import {eastMeshProbe} from '../east-access/mesh-probe.js'
 import {Batch,type Point} from '../stations/frame.js'
 import type {StationContact} from '../access/walk-surface.js'
 
-export const northBalconyA={x:-309.1,north:-75.12,south:-71.7,y:-.8}
+export const northBalconyA={...eastDoorway,y:-.8}
 type East=true|false
 export interface NorthBalconySocket{north:Point;south:Point}
 const a=northBalconyA
@@ -31,7 +32,7 @@ export function northBalconyToEast(socket:NorthBalconySocket){
   return {spans,midpoints:mids}
 }
 
-export const southBalconyB:NorthBalconySocket={north:[-310,-.8,-46.25],south:[-310,-.8,-42.45]}
+export const southBalconyB:NorthBalconySocket={north:[southDoorway.x,-.8,southDoorway.north],south:[southDoorway.x,-.8,southDoorway.south]}
 export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
   const origin=south?southBalconyB:west
   const group=new Group(),g=new Batch(p=>p)
@@ -46,28 +47,12 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
   const overlooks:Point[][]=[]
   const h=(p:Point,y:number):Point=>[p[0],p[1]+y,p[2]]
   const p=(a:Point,b:Point,t:number,y:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+y,a[2]+(b[2]-a[2])*t]
-  const rail=(left:Point,right:Point)=>{
-    const edge=(u:number,v:number,tint:number,batch=g)=>
-      batch.quad(h(left,u),h(right,u),h(right,v),h(left,v),tint,[.66,.61,.92,.99])
-    edge(.07,1.04,0xa6c0c6,glass)
-    edge(0,.07,0x917d69)
-    edge(.07,.094,0xd4cdc1)
-    edge(.094,.116,0x777369)
-    edge(1.01,1.067,0xdedbcf)
-    edge(1.067,1.08,0x747470)
-    const n=Math.ceil(Math.hypot(left[0]-right[0],left[2]-right[2])/1.18)
-    for(let i=0;i<n;i++){
-      const [x,y,z]=p(left,right,i/n,0)
-      g.box(x,y,z,.052,1.02,.08,0xa7a6a1)
-      g.box(x,y+.059,z,.064,.073,.098,0x5d5c5b)
-      g.box(x,y+.892,z,.068,.07,.084,0xd5d4ce)
-    }
-  }
-  const start=3.36,corner=eastCompassStart+.10,lip=eastCompassStart+eastCompassHead,end=eastCompassStart+eastCompassLanding
+  const rail=(left:Point,right:Point)=>balconyRail(g,glass,left,right)
+  const start=1.66,corner=eastCompassStart+.10,lip=eastCompassStart+eastCompassHead,end=eastCompassStart+eastCompassLanding
+  const wellHalf=13.1
   const rim=(s:number,d:number)=>centralBankWorld([centralBankRun+s,21.2,south?d:-d])
   rail(rim(corner,10.16),rim(corner,eastCompassHalf))
   for(const s of [22.96,30.2])asematunneliColumn(g,rim(s,7.61),2.72,16,2.72,s>lip)
-  const solid=(a:Point,b:Point)=>g.quad(a,b,h(b,2.88),h(a,2.88),0xb3a38f,[.69,.55,1,.85])
   for(const [a,b,c,d] of cells){
     finish.floor.quad(a,b,c,d,0xe5e2e0,[south?.71:.52,south?.82:.61,south?.54:.84,south?.58:.76])
     g.quad(h(a,2.88),h(b,2.88),h(c,2.88),h(d,2.88),0x433e38)
@@ -85,15 +70,32 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
     const [l,r]=south?[a,b]:[d,c]
     const s=centralBankLocal(l)[0]-centralBankRun,t=centralBankLocal(r)[0]-centralBankRun
     const outer=(u:number)=>p(l,r,(u-s)/(t-s),0)
-    if(s<start)solid(l,outer(Math.min(t,start)))
-    if(t>end)solid(outer(Math.max(s,end)),r)
+    if(s<start){
+      // Reach over the lower hall's wall, then look down into the bank's well.
+      const ledge=(u:number)=>{
+        const d=Math.abs(centralBankLocal(outer(u))[2])
+        return d>wellHalf?rim(u,wellHalf):undefined
+      }
+      const e=Math.min(t,start),b=e<t?outer(e):r,c=ledge(e)??b,d=ledge(s)??l
+      finish.floor.quad(l,b,c,d,0xe5e2e0,[.72,.72,.95,.93])
+      rail(d,c)
+      g.quad(h(d,-.24),h(c,-.24),c,d,0x806454,[.6,.6,.9,.9])
+      g.quad(h(l,2.88),h(b,2.88),h(c,2.88),h(d,2.88),0x433e38)
+      g.quad(h(d,2.88),h(c,2.88),h(c,3.26),h(d,3.26),0x908679)
+      const reach=[l,b,c,d].filter((p,i,all)=>p!==all[(i+1)%4])
+      if(reach.length>2)overlooks.push(reach)
+    }
+    if(t>end){
+      const a=outer(Math.max(s,end))
+      g.quad(a,r,h(r,2.88),h(a,2.88),0xb3a38f,[.69,.55,1,.85])
+    }
     for(const [lo,hi,width] of [[start,corner,10.16],[corner,lip,eastCompassHalf],[lip,end,eastCompassHalf]]){
       const u=Math.max(s,lo),v=Math.min(t,hi)
       if(u>=v)continue
       const a=outer(u),b=outer(v),c=rim(v,width),d=rim(u,width)
       overlooks.push([a,b,c,d])
       finish.floor.quad(a,b,c,d,0xe5e2e0,[.72,.72,.95,.93])
-      if(u===start)rail(a,d)
+      if(u===start)rail(rim(u,Math.min(wellHalf,Math.abs(centralBankLocal(a)[2]))),d)
       if(v<=lip)rail(d,c)
       if(v===end)brushedPanel(g,c,b,2.88)
       g.quad(h(a,2.88),h(b,2.88),h(c,2.88),h(d,2.88),0x5d5956)
@@ -107,7 +109,11 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
             panel(i+.66,j+.95,2.71),panel(i+.32,j+.95,2.71),0xfffdf4)
         }
       }
-      if(u>=lip)g.quad(h(d,2.88),h(c,2.88),h(c,3.33),h(d,3.33),0x908679)
+      g.quad(h(d,2.88),h(c,2.88),h(c,3.33),h(d,3.33),0x908679)
+      if(u===corner){
+        const [e,f]=[rim(u,10.16),rim(u,width)]
+        g.quad(h(e,2.88),h(f,2.88),h(f,3.33),h(e,3.33),0x908679)
+      }
     }
     const mid=p(a,c,.5,0)
     signs.hanging([mid[0],mid[2]],[1,0],-.8,2.77,

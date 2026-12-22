@@ -40,7 +40,7 @@ export function createCentralStreetPortals(quality:'light'|'high',includeKaivota
     seaCut:()=>centralSeaCut()+(includeKaivotalo?centralCompassSeaCut():''),facadeHalfWidth:4.07,replaces:['b774580']}
   const withEast=(p:readonly StreetPortal[])=>includeEast?[...p,...createCentralEastStreetPortals(quality,includeEastL,includeEastJ,includeEastQ)]:p
   if(!includeKaivotalo)return withEast([first])
-  const b=centralKaivotaloThreshold,upper=createCentralKaivotaloAccess(quality,openBalcony,includeEastQ),arcade=createKaivotaloArcade(),group=new Group()
+  const b=centralKaivotaloThreshold,upper=createCentralKaivotaloAccess(quality,openBalcony,includeEastQ,openBalcony&&includeEast),arcade=createKaivotaloArcade(),group=new Group()
   group.name='Kaivokatu · real Metro B and recessed public arcade'
   group.add(upper.group,arcade.group)
   const contact=joinStationContact(upper.contact,arcade.contact)

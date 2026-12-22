@@ -1,6 +1,6 @@
 import {passage} from '../access/passage.js'
 import {passageFinish} from '../access/passage-finish.js'
-import {northBalconyA} from './east-north-balcony.js'
+import {hallEdgeOpen,hallLiftLobby as liftLobby,hallNorth,northWell,westHallSupport,type Rect} from './west-hall.js'
 import {CanvasTexture,FrontSide,Group,SRGBColorSpace,type Mesh,type MeshBasicMaterial} from 'three'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import {eastMeshProbe} from '../east-access/mesh-probe.js'
@@ -27,15 +27,11 @@ export function centralUpperLocal([x,y,z]:Point):Point{
   return [a*tx+b*tz,y-centralUpperFoot[1],a*nx+b*nz]
 }
 const [thresholdS]=centralUpperLocal(centralStreetThreshold.point)
-const galleryY=centralUpperFoot[1],galleryMouth=-311.03
-type Rect=readonly [x0:number,x1:number,z0:number,z1:number]
+const galleryY=centralUpperFoot[1],galleryMouth=northWell.x
 const gallery:Rect[]=[
-  [-312.78,galleryMouth,-71.7,-68.96], // meets the west/high comb without a slab over the downhill belt
-  [-313.9,-309.1,-75.12,-71.7],
-  [-318.7,-313.9,-75.12,-72.6],
-  [-318.7,-312.55,-76.05,-75.12],
+  [-312.78,galleryMouth,northWell.far,-68.96], // meets the west/high comb without a slab over the downhill belt
+  ...hallNorth,
 ]
-const liftLobby:Rect=[-320.60,-318.7,-85.31,-72.6]
 const inRect=([l,r,a,b]:Rect,x:number,z:number,eps=0)=>x>=l-eps&&x<=r+eps&&z>=a-eps&&z<=b+eps
 export function centralUpperContains(p:Point){
   const [x,y,z]=p,[s,h,d]=centralUpperLocal(p)
@@ -177,24 +173,26 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
     g.quad([a,ya,-1.96],[b,yb,-1.96],[b,yb,3.72],[a,ya,3.72],0x716757)
   }
 
+  // With every exit open, the shared hall draws the gallery. Only the lift
+  // lobby stays here.
+  const hall=sharedWestBalcony&&openEastBalcony
   // Disjoint ground plates. At rectangle joins, only perimeter edges get a
   // wall: this is a real corner in the room, not camera/path constraints.
   const lining=passageFinish(h,{stone:0xe9e5e0,walls:0xb09080,ceiling:0x938a7e,way:0xbeac84},2.83)
   const rooms=openEastBalcony?[...gallery,liftLobby]:gallery
-  const gx=[...new Set([...rooms.flatMap(r=>[r[0],r[1]]),...sharedWestBalcony?[-317.14,-314.11]:[]])].sort((a,b)=>a-b)
+  const gx=[...new Set([...rooms.flatMap(r=>[r[0],r[1]]),...sharedWestBalcony?[-317.14]:[]])].sort((a,b)=>a-b)
   const gz=[...new Set(rooms.flatMap(r=>[r[2],r[3]]))].sort((a,b)=>a-b)
-  const inGallery=(x:number,z:number)=>rooms.some(r=>inRect(r,x,z))
+  const inGallery=(x:number,z:number)=>rooms.some(r=>inRect(r,x,z))||hall&&hallEdgeOpen(x,z)
   for(let i=0;i<gx.length-1;i++)for(let j=0;j<gz.length-1;j++){
     const l=gx[i],r=gx[i+1],a=gz[j],b=gz[j+1],x=(l+r)/2,z=(a+b)/2
-    if(!inGallery(x,z))continue
+    if(hall?!inRect(liftLobby,x,z):!inGallery(x,z))continue
     lining.finish(passage([[l,a],[r,a]],[[l,b],[r,b]],galleryY,galleryY,{walls:[false,false],kind:'landing'}))
     const wall=(x0:number,z0:number,x1:number,z1:number)=>
       lining.wall([x0,z0],[x1,z1],galleryY,galleryY)
     if(!inGallery(l-.01,z))wall(l,a,l,b)
-    if(!inGallery(r+.01,z)&&!(r===galleryMouth&&z>=-71.7&&z<=-68.96)&&
-      !(openEastBalcony&&r===northBalconyA.x&&a>=northBalconyA.north&&b<=northBalconyA.south))wall(r,b,r,a)
+    if(!inGallery(r+.01,z)&&!(r===galleryMouth&&z>=northWell.far&&z<=-68.96))wall(r,b,r,a)
     if(!inGallery(x,a-.01)&&a!==liftLobby[2]&&!(a===-76.05&&x>=-318.7&&x<=-312.55))wall(r,a,l,a)
-    if(!inGallery(x,b+.01)&&!(sharedWestBalcony&&b===-72.6&&x>-317.14&&x< -314.11))wall(l,b,r,b)
+    if(!inGallery(x,b+.01)&&!(sharedWestBalcony&&b===-72.6&&x>-317.14))wall(l,b,r,b)
   }
 
   const disposers=[lining.disposeWith(group),g.finish(group),h.finish(group),p.finish(group),glazing.finish(group)]
@@ -257,11 +255,7 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
       if(s>0&&s<centralUpperRun&&d<1.91&&d>=1.8)return
       if(openEastBalcony&&s>=9.28&&s<12.04&&d< -1.93&&d> -3.76&&Math.abs(from[1]-4.14)<.16&&z> -87.39)return
       if(openEastBalcony&&d< -1.93&&d> -3.76&&s>=11.98&&s<=12.48&&Math.abs(from[1]-4.14)<.16)return 4.14
-      return probe.contact(from,x,z,(from,x,z)=>{
-        if(openEastBalcony&&x>=northBalconyA.x&&x<=northBalconyA.x+.24&&
-          z>=northBalconyA.north&&z<=northBalconyA.south&&Math.abs(from[1]-northBalconyA.y)<.20)
-          return northBalconyA.y
-      })
+      return probe.contact(from,x,z,hall?westHallSupport:undefined)
     },
     obstructed(from,to){return probe.body(from,to,false)},
     carry(p){

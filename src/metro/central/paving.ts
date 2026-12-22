@@ -137,3 +137,23 @@ export function brushedPanel(g:Batch,a:Point,b:Point,h:number){
     }
   }
 }
+
+/** Glass and steel guard between two points on a balcony's floor. */
+export function balconyRail(g:Batch,glass:Batch,left:Point,right:Point){
+  const h=([x,y,z]:Point,up:number):Point=>[x,y+up,z]
+  const edge=(u:number,v:number,tint:number,batch=g)=>
+    batch.quad(h(left,u),h(right,u),h(right,v),h(left,v),tint,[.66,.61,.92,.99])
+  edge(.07,1.04,0xa6c0c6,glass)
+  edge(0,.07,0x917d69)
+  edge(.07,.094,0xd4cdc1)
+  edge(.094,.116,0x777369)
+  edge(1.01,1.067,0xdedbcf)
+  edge(1.067,1.08,0x747470)
+  const n=Math.ceil(Math.hypot(left[0]-right[0],left[2]-right[2])/1.18)
+  for(let i=0;i<n;i++){
+    const t=i/n,x=left[0]+(right[0]-left[0])*t,y=left[1],z=left[2]+(right[2]-left[2])*t
+    g.box(x,y,z,.052,1.02,.08,0xa7a6a1)
+    g.box(x,y+.059,z,.064,.073,.098,0x5d5c5b)
+    g.box(x,y+.892,z,.068,.07,.084,0xd5d4ce)
+  }
+}
