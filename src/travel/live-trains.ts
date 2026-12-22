@@ -18,6 +18,10 @@ export interface LiveTrip {
   scheduled:{arrivals:number[],departures:number[]}
   expected:{arrivals:number[],departures:number[]}
   cancelled:boolean
+  /** The first and the last station that it still calls at, when only a part of the trip runs. */
+  part?:readonly [from:number,to:number]
+  /** The tracks where the trip begins and ends. */
+  tracks:readonly [from:string,to:string]
 }
 const FRESH=3*60e3,EVERY=30e3,PATIENCE=6000,WEEK=7*86400
 // A pause leaves the game's clock behind. Up to here the real trains still make sense beside it.
@@ -57,7 +61,8 @@ export function readTrips(value:unknown):LiveTrip[]|null{
   for(const train of value){
     if(!record(train)||!list(train.timeTableRows)||train.deleted===true||typeof train.commuterLineID!=='string')continue
     const stations:string[]=[],arrived=[false],times=()=>({arrivals:[] as number[],departures:[] as number[]})
-    const scheduled=times(),expected=times()
+    const scheduled=times(),expected=times(),tracks=['','']
+    let from=Infinity,to=-1
     for(const row of train.timeTableRows){
       if(!record(row)||row.trainStopping===false)continue
       const station=String(row.stationShortCode),plan=Date.parse(String(row.scheduledTime))
@@ -71,9 +76,17 @@ export function readTrips(value:unknown):LiveTrip[]|null{
       }
       arrived[i]=!departs
       if(departs){scheduled.departures[i]=plan;expected.departures[i]=now}
+      const track=typeof row.commercialTrack==='string'?row.commercialTrack:''
+      if(departs&&!i)tracks[0]=track
+      tracks[1]=track
+      if(row.cancelled===true)continue
+      if(departs)from=Math.min(from,i)
+      else to=i
     }
     if(stations.length<2||![scheduled,expected].every(t=>[...t.arrivals,...t.departures].every(Number.isFinite)))continue
-    found.push({line:train.commuterLineID,number:Number(train.trainNumber),stations,scheduled,expected,cancelled:train.cancelled===true})
+    const whole=from===0&&to===stations.length-1
+    found.push({line:train.commuterLineID,number:Number(train.trainNumber),stations,scheduled,expected,
+      cancelled:train.cancelled===true||from>=to,...whole||from>=to?{}:{part:[from,to] as const},tracks:[tracks[0],tracks[1]]})
   }
   return found
 }

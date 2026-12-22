@@ -33,6 +33,10 @@ test('non-revenue depot and night codes are told apart from the playable lines',
   for (const code of ['1', '1T', '3', '5T', '12', 'M1', 'M2']) {
     assert.equal(isNonRevenueLine(code), false, `${code} must remain playable`)
   }
+  // The H train shares its letter with the trams that go to a depot.
+  assert.equal(isNonRevenueLine('H', 'sm5'), false)
+  const train = displayService({key: 'h-0', line: 'H', vehicle: 'sm5', destination: 'Hanko', stops: [], serviceCount: 2}, {arrive: [0, 60]})
+  assert.deepEqual([train.line, train.destination, train.phase], ['H', 'Hanko', 'service'])
 })
 
 test('displayService follows 3 -> 3H -> H on connector loops and direct termini', () => {
