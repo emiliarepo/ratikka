@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,Group,Mesh,MeshBasicMaterial} from 'three'
 import type {Berth} from '../web/rata/berths.js'
 import {finish} from '../web/rata/ground-cuts.js'
+import {status,timetabled,timeOf} from '../web/rata/departures.js'
 import {furnish} from '../web/rata/platform-fittings.js'
 
 const context=new Proxy({},{get:()=>()=>undefined,set:()=>true})
 Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>context})}})
 
 // A straight track beside a platform from r 1.8 to 10.8, 200 m long.
-const berth:Berth={key:'I-0',line:'I',name:'Malmi',sv:'Malm',track:'3',stop:0,side:1,to:['Lentoasema','Flygplatsen'],
+const berth:Berth={key:'I-0',index:3,line:'I',name:'Malmi',sv:'Malm',track:'3',stop:0,side:1,to:['Lentoasema','Flygplatsen'],
   at:s=>({x:0,y:0,z:-s,tx:0,tz:-1})}
 const deck=(x:number,z:number)=>x>=1.8&&x<=10.8&&Math.abs(z)<100?{y:.55,blocked:false,kind:'platform'}:null
 function box(root:Group,x:number,y:number,z:number,w:number,h:number,d:number){
@@ -57,9 +58,21 @@ test('the hands follow the clock',()=>{
   const f=lit(new Group()),hands=f.details.children.find(o=>o.name==='Viisarit')
   assert(hands instanceof Mesh)
   const p=hands.geometry.attributes.position,centre=(i:number)=>(p.getY(i)+p.getY(i+1))/2
-  f.setHands(12*3600)
+  f.update(12*3600)
   assert(centre(2)-centre(0)>.1&&centre(6)-centre(4)>.15)
-  f.setHands(18*3600)
+  f.update(18*3600)
   assert(centre(2)-centre(0)<-.1&&centre(6)-centre(4)>.15)
   f.dispose()
+})
+
+test('boards show the timetable, a delay and a cancelled train',()=>{
+  const asked:unknown[]=[],row={scheduled:45240,departure:45250}
+  const next=(...at:unknown[])=>{asked.push(at);return [row]}
+  const source=timetabled({next} as unknown as Parameters<typeof timetabled>[0]),[train]=source(berth,45000)
+  assert.deepEqual(asked,[['I-0',3,45000,2]])
+  assert.deepEqual(train,{line:'I',to:berth.to,scheduled:45240,expected:45250,track:'3',cancelled:false})
+  assert.deepEqual(status(train),{time:'12:34',struck:false,notes:[]})
+  assert.deepEqual(status({...train,expected:45600}),{time:'12:34',struck:true,notes:['12:40']})
+  assert.deepEqual(status({...train,cancelled:true}).notes,['Peruttu','Inställt'])
+  assert.equal(timeOf(86400+300),'0:05')
 })

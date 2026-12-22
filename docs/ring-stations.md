@@ -53,7 +53,7 @@ A station is built in steps of about 1.5 ms a frame, starting 1,000 m away. It i
 
 ## Platform furniture
 
-`src/rata/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every I and P station except Helsinki. It reads the finished station, so nothing stands in a column, a screen, a stair or a lift doorway, and a station with its own benches gets no more beside them. Lamp posts stand only where there is no roof and no other lamp. Displays name the track, line and destination but show no departure times. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
+`src/rata/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every I and P station except Helsinki. It reads the finished station, so nothing stands in a column, a screen, a stair or a lift doorway, and a station with its own benches gets no more beside them. Lamp posts stand only where there is no roof and no other lamp. Every display draws one list of departures (`src/rata/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
 
 ## Layout audit of the local routes
 
