@@ -30,7 +30,7 @@ import {Today} from './render/helsinki.js'
 import {LiveTrains} from './travel/live-trains.js'
 import {timetabled} from './stations/rail/departures.js'
 import {LiveService} from './travel/live-service.js'
-import {liveDepartures,stationCodes} from './stations/rail/live-departures.js'
+import {liveDepartures,onwardTowns,stationCodes} from './stations/rail/live-departures.js'
 import {wholeMapNativeStreetRelease} from './stations/metro/admission/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './travel/metro/journey.js'
@@ -205,9 +205,9 @@ export class Player{
     this.game=stage.game
     this.settings=settings
     this.score=new Score(settings)
-    const trains=new LiveTrains(),stored=timetabled(stage.table),live=liveDepartures(trains,stored)
+    const trains=new LiveTrains(),stored=timetabled(stage.table),live=liveDepartures(trains,stored,onwardTowns(stage.table))
     // Boards draw themselves again when they get a new source.
-    trains.onNews=()=>stage.city.rata?.showDepartures((...at)=>(settings.live?live:stored)(...at))
+    trains.onNews=()=>stage.showDepartures((...at)=>(settings.live?live:stored)(...at))
     trains.onNews()
     const service=new LiveService(stage.table,stationCodes,'LEN')
     const places=()=>[this.game.pose,stage.camera.position]
