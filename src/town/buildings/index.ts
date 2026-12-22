@@ -990,18 +990,18 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
           const clearance=Math.round(head*255)/255-(historic||typ===3?.175:0)
           sill=threshold(b,grade,p,center,jamb,y,step,clearance,cx,cz,inspect)/255
         }else if(!entry)sill=uphillSill(grade,p,center,width*pitch,y,step,sill,head,trim)
-        // Where the street climbs past the ground floor, a shop front would
-        // show little more than its sign at pavement height. Leave a cellar
-        // window there, or plain wall.
-        if(shop&&rhythm!==85){
-          const soil=(pavement(grade,p,center,width*pitch)-y)/step
-          if((head-soil)*step<1.95){
-            if((.8-soil)*step<.75){
-              atlas.push(0,0,0,0)
-              continue
-            }
-            width=.225;sill=Math.max(sill,soil+.3/step);head=.8;rhythm=85
+      }
+      // Where the street climbs past the ground floor, a shop front would
+      // show little more than its sign at pavement height. Leave a cellar
+      // window there, or plain wall.
+      if(shop&&grade&&rhythm!==85&&p.finish===0&&Math.abs(p.ny)<1e-6){
+        const soil=(pavement(grade,p,center,width*pitch)-y)/step
+        if((head-soil)*step<1.95){
+          if((.8-soil)*step<.75){
+            atlas.push(0,0,0,0)
+            continue
           }
+          width=.225;sill=Math.max(sill,soil+.3/step);head=.8;rhythm=85
         }
       }
       // The recess extends above and below the glass. Byte 85 keeps a
