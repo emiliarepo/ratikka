@@ -60,9 +60,8 @@ export function floorball({ actor, time, close, look, arrival, line, oval, box, 
   const grip: Point = [0.139 - swing * 0.17, 1.137, 0.26];
   const heel: Point = [swing - 0.12, 0.057, 0.575];
   const hand: Point = [grip[0] * 0.74 + heel[0] * 0.26, 0.856, 0.342];
-  if (!actor(0, 0, -0.235, 0, { coat: lake, scarf: cream, trousers: ink, left: hand, right: grip,
+  if (!actor(0, 0, -0.235, 0, { coat: lake, trousers: ink, wear: 'jersey', left: hand, right: grip,
     lean: swing * 0.15, nod: 0.55 - arrival * 0.42, look: swing * 0.65 + 0.43 * look })) return;
-  for (const h of [1.029, 1.265]) box(cream, 0, h, 0.15, 0.413, 0.048, 0.023);
   line(ink, grip, hand, 0.039);
   line(0xe9edf2, hand, heel, 0.033);
   for (const h of [0.022, 0.051, 0.08]) line(orange, [heel[0], h, heel[2]], [swing + 0.112, h + 0.018, 0.604], 0.02);

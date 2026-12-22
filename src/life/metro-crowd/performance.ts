@@ -10,7 +10,7 @@ export const pulse = (t: number, start: number, end: number, fade = 0.6) =>
   smooth((t - start) / fade) * smooth((end - t) / fade);
 
 export function performanceAt(
-  rig: Rig, at: Point, yaw: number, salt: number, eye: CrowdFrame['eye'], clock: number, arrival: number, inside: boolean,
+  rig: Rig, at: Point, yaw: number, salt: number, act: number, eye: CrowdFrame['eye'], clock: number, arrival: number, inside: boolean, season?: string,
 ) {
   const x = eye.x - at[0], z = eye.z - at[2], c = Math.cos(yaw), s = Math.sin(yaw);
   const close = inside ? 0 : smooth((5.5 - Math.hypot(x, eye.y - at[1] - 1.4, z)) / 3.4);
@@ -21,9 +21,9 @@ export function performanceAt(
     rig.stand(point(u, v), yaw + turn, scale);
   }
   function actor(slot: number, u: number, v: number, turn: number, action: Gesture, scale = 1, step = 0, walking = 0) {
-    const identity = seed(salt + slot * 1013);
-    return rig.draw({ style: identity % 65536, phase: identity % 87, scale },
-      { x: 0, step, walking, turn, gesture: 0 }, time, yaw + turn, point(u, v), eye, action);
+    const identity = seed(seed(salt) + act * 16 + slot);
+    return rig.draw({ id: identity, phase: identity % 87, scale },
+      { x: 0, step, walking, turn, gesture: 0 }, time, yaw + turn, point(u, v), eye, action, season);
   }
   stand();
   return { ...rig, time, actor, close, look, arrival, stand, phase: (duration: number) => mod(time, duration) / duration * TAU };

@@ -17,7 +17,7 @@ export function student({ actor, time, box, line, oval, close, arrival, look }: 
       box(ink, px, py, 0.111, 0.046, 0.012, 0.01, k * 0.247);
     }
   }
-  box(0x207e75, 0, 1, 0.153, 0.351, 0.231, 0.037);
+  box(0x207e75, 0, 1.03, 0.142, 0.25, 0.2, 0.022);
   oval(0xffc624, 0, 1.694, 0.181, 0.029, 0.026, 0.017);
   for (let i = 0; i < 4; i++) {
     const strand = (u: number): [number, number, number] => {

@@ -55,11 +55,14 @@ const outward=([x,y,z]:XYZ,t:number):XYZ=>{
 const earless=(look:Look)=>{
   const {hair,face}=look
   // The same dice as the locks: behind the ears or over them.
-  return hair==='fringe'||(hair==='long'||hair==='waves'||hair==='bob')&&(look.hairInk%13+Math.round(face.nose*50))%3!==0
+  return hair==='fringe'||(hair==='long'||hair==='waves'||hair==='bob')&&(look.hairBase%13+Math.round(face.nose*50))%3!==0
 }
 
+/** The middle of the lips, from the pivot of the head. */
+export const mouthOf=(look:Look):XYZ=>{const [x,y,z]=surface(look,0,.0545,false,true);return [x,y,z-.002]}
+
 export function buildHead(clay:Clay,look:Look,detail:number){
-  const {head:size,face}=look,skin=ink(look.skin),locks=ink(look.hairInk)
+  const {head:size,face}=look,skin=ink(look.skin),grey=ink(look.hairInk),locks=blend(grey,ink(look.hairBase),look.hairLeft)
   const put=([x,y,z]:XYZ):XYZ=>[x*size,headPivot[1]+y*size,headPivot[2]+z*size]
   const cols=ways[detail],near=detail===2,bald=look.hair==='bald',woman=look.form>.5
   // A blush shows on light skin and hardly on dark skin.
@@ -146,16 +149,16 @@ export function buildHead(clay:Clay,look:Look,detail:number){
 
   // Mouth.
   if(detail){
-    const w=.0225*face.mouth,n=near?9:3,full=face.lips*(1-.3*old)
+    const w=.0225*face.mouth*(1+.07*face.smile),n=near?9:3,full=face.lips*(1-.3*old)
     // Lips are a little redder than light skin and a little browner than dark skin.
     const red=blend(blend(shade(skin,.74),ink(0x8a5248),.25),blend(skin,ink(look.form>.5?0xb0504a:0xa05a50),look.form>.5?.5:.36),light)
     const row=(y:number,lift:number,colour:Ink)=>Array.from({length:n},(_,i)=>{
       const u=2*i/(n-1)-1,open=Math.sqrt(Math.max(0,1-u*u)),dip=near?.0011*bump(u,0,.16):0
-      const h=(y-.0545)*open*full+(y>.056?-dip:0)
-      return clay.vertex(put(on(u*w,.0545+h+.0014*u*u,.0008+lift*open)),colour,onHead)
+      const h=(y-.0545)*open*full*(y>.055?face.upper:1)+(y>.056?-dip:0)
+      return clay.vertex(put(on(u*w,.0545+h+(.0004+.0034*face.smile)*u*u,.0008+lift*open)),colour,onHead)
     })
-    clay.sheet([row(.0607,.0005,shade(red,1.02)),row(.0578,.0034,red),row(.0546,.0012,shade(red,.45)),
-      row(.0502,.0042,shade(red,1.12)),row(.0463,.0006,red)],false)
+    clay.sheet([row(.0607,.0005,shade(red,1.02)),row(.0578,.0034,red),row(lerp(.0552,.0546,face.parted),lerp(.0029,.0008,face.parted),shade(red,lerp(.6,.36,face.parted))),
+      row(.0502-.001*face.parted,.0042,shade(red,1.03)),row(.0463,.0006,red)],false)
   }
   // Lines of age: beside the mouth and across the forehead.
   if(near&&old>.12){
@@ -230,10 +233,11 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     const h=look.hair,covered=look.hat!=='none'
     if(bald||look.hat==='headscarf'||look.hat==='towel')return
     // Locks differ between people, and are the same for one person at every distance.
-    const salt=look.hairInk%13+Math.round(face.nose*50)
+    const salt=look.hairBase%13+Math.round(face.nose*50)
     const chance=(i:number,j=0)=>{const x=Math.sin(i*127.1+j*311.7+salt*74.7)*43758.5;return 2*(x-Math.floor(x))-1}
     /** The same lock at every level of detail. */
     const lock=(i:number,j=0)=>chance(i*32/many,j)
+    const before=ink(look.hairBase)
     const wave=(a:number,k:number,p:number)=>Math.sin(a*k+p*7+salt)
     const long=h==='long'||h==='waves',medium=h==='bob'||h==='fringe',tight=h==='ponytail'||h==='bun'||h==='pigtails'||h==='braids'
     const free=h==='curls'||h==='afro',cropped=h==='buzz'||h==='undercut'
@@ -242,7 +246,9 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     const part=long||medium||h==='side'||tight?[.34,-.34,.02,.5,-.5][salt%5]:9,tucked=(long||h==='bob')&&salt%3===0
     const parting=(a:number)=>bump(a,part,.17)
     const strand=(i:number,v:number):Ink=>{
-      const c=shade(locks,.92+.13*lock(i)+.1*(1-v)-.28*parting(turns[i])*Number(!free))
+      // Grey comes in locks, first at the temples.
+      const left=look.hairLeft===1?1:look.hairLeft?ease(look.hairLeft+.16*lock(i,5)+.05*lock(i,Math.round(v*4))-.35*bump(Math.abs(turns[i]),1.3,.5)):0
+      const c=shade(blend(grey,before,left),.92+.13*lock(i)+.1*(1-v)-.28*parting(turns[i])*Number(!free))
       return h==='thinning'?blend(skin,c,ease(v*2.2)):cropped&&Math.abs(turns[i])>1?blend(c,skin,.22):c
     }
     const nape=tight?.045:free?.03:cropped?.045:.026
@@ -356,7 +362,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   function glasses(){
     const kind=look.glasses
     if(kind==='none'||!detail)return
-    const dark=kind==='sun',frame=ink(dark||look.hairInk%3?0x1d1b1d:look.hairInk%2?0x6a4630:0xa58d5c)
+    const dark=kind==='sun',frame=ink(dark||look.hairBase%3?0x1d1b1d:look.hairBase%2?0x6a4630:0xa58d5c)
     const w=.0215,h=kind==='square'?.0155:.0185,cy=.1105,front=surface(look,.013,.118,false,true)[2]-.0105,n=near?14:6
     const p=(x:number,y:number,z:number)=>put([x,y,z])
     const at=(x:number)=>front+Math.abs(x)*.16

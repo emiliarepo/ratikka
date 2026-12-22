@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { Group, InstancedMesh } from 'three';
 import { places, type Place } from '../web/life/metro-crowd/places.js';
 import { approach, encounter, programme, type Act } from '../web/life/metro-crowd/encounters.js';
+import { metroPeople } from '../web/life/metro-crowd/bodies.js';
+import type { StreetPerson } from '../web/life/people/index.js';
 import type { CrowdFrame } from '../web/life/metro-crowd/cast.js';
 
 function view(place: Place, clock: number, distance = 4): CrowdFrame {
@@ -22,7 +24,7 @@ function snapshot(g: Group) {
 }
 
 test('A watched act and a quiet visit both survive the half-hour until the player leaves', () => {
-  const place = places[0], group = new Group(), scene = encounter(place, group, true);
+  const place = places[0], group = new Group(), scene = encounter(place, group, true, metroPeople());
   const slots = Array.from({ length: 48 }, (_, i) => programme(place, { hour: i / 2, season: 'summer' }));
   const quiet = slots.findIndex((a, i) => i > 0 && !a && slots[i - 1] && slots[i + 1]);
   assert.ok(quiet > 0);
@@ -44,7 +46,7 @@ test('A watched act and a quiet visit both survive the half-hour until the playe
 });
 
 test('Changing the weather leaves the current performance in place until the next visit', () => {
-  const place = places[0], group = new Group(), scene = encounter(place, group, true);
+  const place = places[0], group = new Group(), scene = encounter(place, group, true, metroPeople());
   const hour = Array.from({ length: 32 }, (_, i) => 6 + i / 2)
     .find(hour => programme(place, { hour, season: 'summer', weather: 'rain' }) === 'parasol');
   assert.ok(hour);
@@ -122,21 +124,26 @@ test('Both detail levels fit every prop in its batch and reproduce the same moti
   }
   assert.equal(examples.size, 48);
   for (const act of ['skis', 'star', 'parasol', 'balloons', 'violin', 'glider'] as const) assert.ok(examples.has(act), act);
+  // People also move between their gestures, which only their clock shows.
+  const moves: unknown[] = [];
+  const bodies = { draw: (p: StreetPerson, time: number) => { moves.push([p, time]); } };
+  const look = (group: Group) => { const all = [snapshot(group), moves.splice(0)]; return all; };
   for (const high of [false, true]) {
     for (const [act, [p, input]] of examples) {
-      const group = new Group(), scene = encounter(p, group, high);
+      const group = new Group(), scene = encounter(p, group, high, bodies);
       scene.update(input);
-      const start = snapshot(group);
-      assert.ok(start.length, act);
+      const start = look(group);
+      assert.ok(start[0].length && start[1].length, act);
       for (let t = 0.48; t <= 16; t += 0.48) {
         scene.update({ ...input, clock: input.clock + t });
+        moves.length = 0;
         assert.ok(snapshot(group).length, act);
       }
-      assert.notDeepEqual(snapshot(group), start, act);
+      assert.notDeepEqual(look(group), start, act);
       scene.update(view(p, input.clock + 31, 220));
       assert.equal(snapshot(group).length, 0);
       scene.update(input);
-      assert.deepEqual(snapshot(group), start, act);
+      assert.deepEqual(look(group), start, act);
       scene.dispose();
     }
   }

@@ -22,7 +22,7 @@ export function welcome({ actor, time, box, oval, close, arrival, look }: Perfor
 export function sleepy({ actor, time, arrival, close, stand, box, oval, shadow, line, look }: Performance) {
   const t = mod(time, 14), doze = pulse(t, 0.5, 11.6, 2.45) * (1 - Math.max(arrival, close ** 4));
   const yawn = pulse(t, 11.35, 13.82, 0.52), y = 0.855 - 0.05 * doze;
-  actor(0, 0.081, -0.118, 0, { coat: 0x574968, headphones: true, scarf: 0x88afba, nod: 0.54 * doze, eyesClosed: doze > 0.4,
+  actor(0, 0.081, -0.118, 0, { coat: 0x574968, headphones: true, scarf: 0x88afba, nod: 0.54 * doze,
     lean: -0.105 * doze, bob: -0.049 * doze, look: 0.54 * look - 0.436 * arrival, singing: 0.016 + 0.07 * yawn,
     left: [-0.471, y, 0.162], right: [0.259 - 0.25 * yawn, 0.868 + 0.667 * yawn, 0.146 + 0.055 * yawn] });
   stand(-0.39, 0.044, 0.207);
