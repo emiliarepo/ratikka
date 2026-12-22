@@ -9,21 +9,24 @@ import numpy as np
 SIDE = 193
 
 
-def planes(encoded):
+def fold(grid):
     """Fold signed differences into low bits, then pack each bit plane separately."""
+    # Both differences wrap in int16. A missing neighbour is zero.
+    delta = grid.astype('<i2')
+    delta[:, 1:] -= delta[:, :-1].copy()
+    delta[1:, :] -= delta[:-1, :].copy()
+    folded = ((delta << 1) ^ (delta >> 15)).astype('uint16').ravel()
+    packed = [np.packbits(folded >> bit & 1, bitorder='little') for bit in range(16)]
+    return b64encode(np.concatenate(packed)).decode('ascii')
+
+
+def planes(encoded):
     if not isinstance(encoded, str):
         raise ValueError('Missing RC height grid')
     grid = np.frombuffer(b64decode(encoded, validate=True), dtype='<i2')
     if grid.size != SIDE * SIDE:
         raise ValueError('Bad RC height grid')
-    # Both differences wrap in int16. A missing neighbour is zero.
-    delta = grid.reshape(SIDE, SIDE).copy()
-    delta[:, 1:] -= delta[:, :-1]
-    delta[1:, :] -= delta[:-1, :]
-    folded = ((delta << 1) ^ (delta >> 15)).astype('uint16')
-    bits = folded.reshape(1, -1) >> np.arange(16, dtype='uint16')[:, None]
-    packed = np.packbits(bits & 1, axis=1, bitorder='little')
-    return b64encode(packed).decode('ascii')
+    return fold(grid.reshape(SIDE, SIDE))
 
 
 def unpack_heights(encoded):

@@ -1,0 +1,609 @@
+"""Decks for mapped bridges over dry ground: interchanges, cuttings and paths.
+
+The ground model shows the floor of the gap. Deck heights come from the banks:
+each bridge way ends on a surveyed street or on another bridge, and the levels
+between run straight, weighted by length. Ways that share a mapped outline or
+touch side by side share one slab.
+"""
+from collections import defaultdict
+import json
+from pathlib import Path
+
+import mapbox_earcut as earcut
+import numpy as np
+import shapely as sh
+
+from .crossings import OWNED, entrances, grade, lanes, roadclass, traversable, walkway_width
+from .geo import BOUND, Feature, Layer, area_only, parts
+from .layout import PAVE, ROAD
+from .terrain import smooth
+
+DRAWN = frozenset(json.loads(Path(__file__).with_name('overrides').joinpath('drawn_decks.json').read_bytes())['ways'])
+ROADS = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street',
+         'service', 'busway')
+PATHS = ('footway', 'cycleway', 'path', 'pedestrian', 'track', 'bridleway')
+CREST = 24.  # Slab length where a bridge rises to clear what is below
+PIERS = 34.
+BEND = np.radians(11)
+STEEP = {True: .12, False: .16}  # Beyond this for streets and paths, a bank was read wrongly
+JOIN = .8  # Overlap with the bank
+SEAT = .03  # Ground below the slab at a bank
+TRAIN = 5.6  # Room over a track, wire included
+TRAM_CLEAR = 4.6  # Under a deck a tram and its wire need this much
+FLIGHT = 2.5  # Slabs closer in height than this are one level
+
+
+LEFT = []
+
+
+def drawn(city):
+    """Street bridges the client draws from their own rows. They are no crossing records."""
+    for name in ('pasila_outline', 'junatie_outline'):
+        outline = getattr(city, name, None)
+        if outline is not None:
+            yield Feature(name, outline, {})
+
+
+def missing(city):
+    """Decks for every bridge that no other module built."""
+    from .corridor import entrances as stations
+    taken = Layer([*city.crossings, *(b for b in city.bridges if b.id not in city.crossings.by_id), *drawn(city)])
+    return build(city.ways, city.streets, city.land, taken, list(stations().values()))
+
+
+def prepare(city):
+    decks = missing(city)
+    for deck in decks:
+        settle(city.land, deck)
+    city.crossings = Layer([*city.crossings, *decks])
+    city.shore.runs.update(by_way(decks))
+    city.counts['road_decks'] = len(decks)
+    city.counts['road_decks_left_out'] = len(LEFT)
+
+
+def is_road(f):
+    return (f.get('highway') or '').removesuffix('_link') in ROADS
+
+
+def wanted(f):
+    """A public street or path on a bridge. Indoor links and authored bridges keep their own models."""
+    return (traversable(f) and (is_road(f) or f.get('highway') in PATHS) and f.id not in DRAWN and
+            f.get('indoor') in (None, 'no') and f.get('covered') in (None, 'no') and
+            f.get('tunnel') in (None, 'no') and
+            not f.g.is_ring and f.g.length > 3 and BOUND.contains(f.g))
+
+
+def level(f):
+    value = f.get('layer', '1' if traversable(f) else '0')
+    return int(value) if value.lstrip('-').isdecimal() else 1
+
+
+def key(p):
+    return round(p[0], 2), round(p[1], 2)
+
+
+def bank(land, line, node):
+    """Level of a street as it leaves a bridge, past the abutment."""
+    if key(line.coords[0]) != node:
+        line = sh.reverse(line)
+    s = np.linspace(min(2., line.length/2), min(9., line.length), 6)
+    p = sh.get_coordinates(sh.line_interpolate_point(line, s))
+    return float(np.median(land.height(p)))
+
+
+def levels(ways, chosen, taken, land):
+    """Height of every bridge end and junction. Returns {node: metres}."""
+    # Links often join a bridge at one of its middle vertices.
+    seen = defaultdict(set)
+    for f in chosen:
+        for p in f.g.coords:
+            seen[key(p)].add(f.id)
+    fixed, edges, stops = {}, defaultdict(list), {}
+    for f in chosen:
+        pts = np.asarray(f.g.coords)
+        s = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
+        at = [i for i, p in enumerate(pts) if i in (0, len(pts)-1) or len(seen[key(p)]) > 1]
+        stops[f.id] = [(float(s[i]), key(pts[i])) for i in at]
+        # A link follows the street it leaves, so the street hardly feels it.
+        rank = 1 if not is_road(f) or f.get('highway').endswith('_link') else 10
+        for i, j in zip(at, at[1:]):
+            for a, b in ((i, j), (j, i)):
+                through = 10 if a not in (0, len(pts)-1) else 1
+                edges[key(pts[a])].append((key(pts[b]), (s[j]-s[i])/rank/through))
+    picked = {f.id for f in chosen}
+    for node in edges:
+        spot = sh.Point(node)
+        deck = next((d for d in taken.near(spot, .5) if d.get('axis') and not d.get('meshLevels')), None)
+        if deck is not None:
+            fixed[node] = float(grade(deck.get('axis'), np.array([node]))[0])
+            continue
+        found = [bank(land, w.g, node) for w in ways.near(spot, .02)
+                 if w.id not in picked and w.get('highway') and not traversable(w) and
+                 w.get('tunnel') in (None, 'no') and node in (key(w.g.coords[0]), key(w.g.coords[-1]))]
+        if found:
+            fixed[node] = float(np.median(found))
+    for f in chosen:
+        for s, node in (stops[f.id][0], stops[f.id][-1]):
+            if node in fixed or len(edges[node]) > 1:
+                continue
+            # A mapper stopped here. Read the ground straight ahead.
+            other = f.g.interpolate(min(5, f.g.length) if s == 0 else max(0, f.g.length-5))
+            u = np.array(node)-(other.x, other.y)
+            fixed[node] = float(np.median(land.height(np.array(node)+u/np.linalg.norm(u)*np.arange(2, 9)[:, None])))
+    out = dict(fixed)
+    free = [n for n in edges if n not in fixed]
+    for n in free:
+        out[n] = float(land.height([n])[0])
+    # Straight grades between banks: each junction is the mean of its neighbours by nearness.
+    for _ in range(400):
+        move = 0.
+        for n in free:
+            w = [1/max(d, .01) for _, d in edges[n]]
+            y = sum(out[m]*k for (m, _), k in zip(edges[n], w))/sum(w)
+            move, out[n] = max(move, abs(y-out[n])), y
+        if move < .002:
+            break
+    return {f.id: [(s, out[n]) for s, n in stops[f.id]] for f in chosen}
+
+
+def groups(ways, chosen):
+    """Ways on one slab: inside one mapped outline, or side by side on one layer."""
+    index = {f.id: n for n, f in enumerate(chosen)}
+    parent = list(range(len(chosen)))
+
+    def root(n):
+        while parent[n] != n:
+            parent[n] = n = parent[parent[n]]
+        return n
+
+    def heading(f):
+        d = np.subtract(f.g.coords[-1], f.g.coords[0])
+        return d/max(np.linalg.norm(d), .01)
+
+    def beside(a, b):
+        return a.get('layer', '1') == b.get('layer', '1') and abs(heading(a)@heading(b)) > .94
+    layer, outlines = Layer(chosen), {}
+    for o in ways:
+        if o.get('man_made') != 'bridge' or not o.g.is_ring:
+            continue
+        shape = area_only(sh.Polygon(o.g))
+        if shape.is_empty:
+            continue
+        inside = [f for f in layer.near(shape) if o.get('layer', '1') == f.get('layer', '1') and
+                  f.g.intersection(shape.buffer(1)).length > .6*f.g.length]
+        for f in inside:
+            outlines.setdefault(f.id, shape)
+            if beside(inside[0], f):
+                parent[root(index[f.id])] = root(index[inside[0].id])
+    for f in chosen:
+        for g in layer.near(f.g, 14):
+            reach = (walkway_width(f)+walkway_width(g))/2
+            if f.id < g.id and beside(f, g):
+                short, long = sorted((f, g), key=lambda w: w.g.length)
+                if (sh.distance(short.g.interpolate([.25, .75], normalized=True), long.g) < reach+1).all():
+                    parent[root(index[f.id])] = root(index[g.id])
+    out = defaultdict(list)
+    for n, f in enumerate(chosen):
+        out[root(n)].append(f)
+    return [(sorted(m, key=lambda f: f.id), {id(outlines[f.id]): outlines[f.id] for f in m if f.id in outlines})
+            for m in out.values()]
+
+
+def spine(members):
+    """The longest run through a group, streets first."""
+    roads = [f for f in members if is_road(f)] or members
+    merged = sh.line_merge(sh.union_all([f.g for f in roads]))
+    return max((g for g in parts(merged) if g.geom_type == 'LineString'), key=lambda g: g.length)
+
+
+def profile(line, members, stops):
+    """Chainage and height along the spine, from every member's ends and junctions."""
+    rows = sorted((line.project(f.g.interpolate(s)), y) for f in members for s, y in stops[f.id])
+    s, y = [], []
+    for at, h in rows:
+        if s and at-s[-1][0] < 5:
+            s[-1].append(at)
+            y[-1].append(h)
+        else:
+            s.append([at])
+            y.append([h])
+    return np.array([np.mean(v) for v in s]), np.array([np.mean(v) for v in y])
+
+
+def slope(s, y):
+    return np.abs(np.diff(y))/np.maximum(np.diff(s), 4)
+
+
+def even(s, y, limit):
+    """Drop junctions between the two banks that would make the run dip. They read the ground below."""
+    while len(s) > 2 and slope(s, y).max() > limit:
+        line = np.interp(s[1:-1], np.delete(s, slice(1, -1)), np.delete(y, slice(1, -1)))
+        n = 1+int(np.argmax(np.abs(y[1:-1]-line)))
+        s, y = np.delete(s, n), np.delete(y, n)
+    return s, y
+
+
+def cuts(line, knots, crest):
+    """Break a run where it bends, changes grade or climbs over something."""
+    p, s = np.asarray(line.coords), 0.
+    out, turned, last = [0.], 0., None
+    for a, b in zip(p, p[1:]):
+        d = b-a
+        size = np.hypot(*d)
+        angle = np.arctan2(d[1], d[0])
+        if last is not None:
+            turned += abs((angle-last+np.pi) % (2*np.pi)-np.pi)
+        last = angle
+        if turned > BEND and s-out[-1] > 4 and line.length-s > 4:
+            out.append(s)
+            turned = 0.
+        s += size
+    for k in knots:
+        if min(abs(k-v) for v in [*out, line.length]) > 4:
+            out.append(float(k))
+    out = [*sorted(out), line.length]
+    if crest < .05:
+        return np.array(out)
+    fine = [0.]
+    for a, b in zip(out, out[1:]):
+        n = max(1, int(np.ceil((b-a)/CREST)))
+        fine += list(a+(b-a)*np.arange(1, n+1)/n)
+    return np.array(fine)
+
+
+def slices(line, at, reach):
+    """One quadrilateral per chunk. Neighbours share the square cut between them."""
+    q = sh.get_coordinates(sh.line_interpolate_point(line, at))
+    chord = np.diff(q, axis=0)
+    chord /= np.maximum(np.linalg.norm(chord, axis=1), .01)[:, None]
+    t = np.vstack((chord[:1], chord[:-1]+chord[1:], chord[-1:]))
+    t /= np.linalg.norm(t, axis=1)[:, None]
+    n = t[:, ::-1]*(-1, 1)
+    for i, u in enumerate(chord):
+        a, b = q[i]-(u*reach if i == 0 else 0), q[i+1]+(u*reach if i == len(chord)-1 else 0)
+        yield sh.Polygon([a+n[i]*reach, a-n[i]*reach, b-n[i+1]*reach, b+n[i+1]*reach]), q[i], q[i+1], u
+
+
+def triangles(shape, axis):
+    out = []
+    for g in parts(shape):
+        if g.geom_type != 'Polygon' or g.area < .05:
+            continue
+        rings = [np.asarray(r.coords)[:-1, :2] for r in (g.exterior, *g.interiors)]
+        xy = np.vstack(rings).round(2)
+        ix = earcut.triangulate_float64(xy, np.cumsum([len(r) for r in rings], dtype=np.uint32)).reshape(-1, 3)
+        if len(ix):
+            out.append(np.column_stack((xy[:, 0], grade(axis, xy).round(2), xy[:, 1]))[ix[:, ::-1]])
+    return np.concatenate(out).reshape(-1).tolist() if out else []
+
+
+def beneath(ways, shape, layer, land):
+    """What passes under a slab: a point on it, its ground height and the room it wants."""
+    for w in ways.near(shape):
+        train = w.get('railway') in ('rail', 'subway', 'light_rail', 'tram')
+        # Track on the ground lies under a bridge whatever its layer tag says.
+        if (level(w) >= layer and not (train and not traversable(w))) or w.get('tunnel') not in (None, 'no') or \
+                not w.g.crosses(shape):
+            continue
+        clear = TRAIN if train else 4.6 if is_road(w) else 2.6
+        if w.get('highway') or train:
+            for g in parts(w.g.intersection(shape)):
+                if g.geom_type == 'LineString':
+                    p = g.interpolate(.5, normalized=True)
+                    yield p, track_level(land, g, p) if train else land.at(p.x, p.y), clear
+
+
+def track_level(land, track, p):
+    """Height of a track under a bridge. The survey there often shows the bridge, so look along the open track too."""
+    ends = np.array([track.coords[0], track.coords[-1]])[:, :2]
+    u = (ends[1]-ends[0])/max(np.linalg.norm(ends[1]-ends[0]), .01)
+    away = np.linalg.norm(ends[1]-ends[0])/2+np.array([0, 8, 16, 24, 32, 40])
+    away[0] = 0
+    return float(land.height((p.x, p.y)+u*np.r_[-away, away][:, None]).min())
+
+
+def headroom(ways, shape, layer, height, land):
+    """How far the slab must rise to clear the streets, rails and paths below."""
+    return max((y+clear+.7-height(p) for p, y, clear in beneath(ways, shape, layer, land)), default=0.)
+
+
+def over_trains(line, s, y, tracks, limit):
+    """Raise a run whose banks were read too low for the trains below. None if it cannot clear them."""
+    def room(s, y):
+        return min((np.interp(line.project(p), s, y)-ground for p, ground, _ in tracks), default=np.inf)
+    if room(s, y) >= TRAIN-.6:
+        return s, y
+    up_s, up_y = list(s), list(y)
+    for p, ground, _ in sorted(tracks, key=lambda t: -t[1]):
+        at, wanted = line.project(p), ground+TRAIN-.6
+        if wanted > np.interp(at, up_s, up_y):
+            near = [n for n, v in enumerate(up_s) if abs(v-at) < 5]
+            if near:
+                up_y[near[0]] = wanted
+            else:
+                n = int(np.searchsorted(up_s, at))
+                up_s.insert(n, at)
+                up_y.insert(n, wanted)
+    up = np.array(up_s), np.array(up_y)
+    if len(up[0]) < 2 or slope(*up).max() <= limit:
+        return up
+    # A train with its raised pantograph is this tall.
+    return (s, y) if room(s, y) > 4.4 else None
+
+
+def shares(outline, lines):
+    """Divide a mapped bridge between the streets on it. Each part lies nearest to its own street."""
+    if len(lines) == 1:
+        return [outline]
+    spots, owner = [], []
+    for n, line in enumerate(lines):
+        # Ends stay out, so streets that meet at a junction never claim the same spot.
+        at = np.linspace(0, 1, max(2, int(line.length/2))+2)[1:-1]
+        spots += list(sh.line_interpolate_point(line, at, normalized=True))
+        owner += [n]*len(at)
+    cells = sh.get_parts(sh.voronoi_polygons(sh.MultiPoint(spots), extend_to=outline))
+    cell, spot = sh.STRtree(spots).query(cells, predicate='intersects')
+    own = [[] for _ in lines]
+    for c, n in zip(cell, spot):
+        own[owner[n]].append(cells[c])
+    return [area_only(outline.intersection(sh.union_all(g))) for g in own]
+
+
+def carries_trains(ways, outline):
+    """Whether a mapped bridge holds railway tracks too. Then the lanes beside them get only their own width."""
+    return any(w.get('railway') in ('rail', 'light_rail', 'subway') and traversable(w) and
+               w.g.intersection(outline).length > 10 for w in ways.near(outline))
+
+
+def hollow(land, part, lanes_only, height):
+    """Whether the ground beside the lanes lies below the deck. A survey that shows a plaza's own surface needs none."""
+    x0, z0, x1, z1 = part.bounds if not part.is_empty else (0, 0, 0, 0)
+    step = max(2, np.sqrt(max(part.area, 1)/400))
+    xx, zz = np.meshgrid(np.arange(x0+step/2, x1, step), np.arange(z0+step/2, z1, step))
+    p = sh.points(xx.ravel(), zz.ravel())
+    p = p[sh.contains(part, p) & ~sh.intersects(lanes_only, p)]
+    return not len(p) or np.median(height(p)-land.height(sh.get_coordinates(p))) > 1
+
+
+def apart(slabs):
+    """Slabs at one height never overlap. The longer street keeps the shared ground."""
+    def height(n, p):
+        _, line, _, s, y = slabs[n]
+        return np.interp(line.project(p), s, y)
+
+    def level_with(n, m):
+        p = slabs[n][2].intersection(slabs[m][2]).representative_point()
+        return p.is_empty or abs(height(n, p)-height(m, p)) < FLIGHT
+    order = sorted(range(len(slabs)), key=lambda n: (-slabs[n][1].length, slabs[n][0][0].id))
+    rank = {n: r for r, n in enumerate(order)}
+    tree, out = sh.STRtree([s[2] for s in slabs]), []
+    for n, (members, line, shape, *rest) in enumerate(slabs):
+        first = [slabs[m][2] for m in tree.query(shape, predicate='intersects')
+                 if rank[m] < rank[n] and level_with(n, m)]
+        if first:
+            shape = area_only(shape.difference(sh.union_all(first)).buffer(-.05).buffer(.05))
+            if shape.is_empty:
+                continue
+            shape = max(parts(shape), key=lambda g: g.area)
+        out.append((members, line, shape, *rest))
+    return out
+
+
+class Deck(Feature):
+    """A crossing record with its place in the whole bridge."""
+    __slots__ = ('ends',)
+
+
+def build(ways, streets, land, taken, entrances_at=()):
+    """Every missing deck, as crossing records in the format the client reads."""
+    built = sh.union_all([f.g for f in taken]).buffer(.5)
+    sh.prepare(built)
+    doors = sh.MultiPoint(list(entrances_at)) if len(entrances_at) else sh.Point()
+    chosen = sorted((f for f in ways if wanted(f) and f.id not in OWNED and
+                     f.g.intersection(built).length < .5*f.g.length and
+                     # Station models bring their own footbridges.
+                     (is_road(f) or doors.is_empty or f.g.distance(doors) > 40)), key=lambda f: f.id)
+    if not chosen:
+        return []
+    stops = levels(ways, chosen, taken, land)
+    slabs, left_out = [], []
+    found = [(members, shapes, spine(members)) for members, shapes in groups(ways, chosen)]
+    # One mapped outline can carry several streets that cross or meet on it.
+    users = defaultdict(list)
+    for n, (_, shapes, _) in enumerate(found):
+        for key, outline in shapes.items():
+            users[key].append((n, outline))
+    share = {}
+    for key, rows in users.items():
+        for (n, _), part in zip(rows, shares(rows[0][1], [found[n][2] for n, _ in rows])):
+            share[n, key] = part
+    for n, (members, shapes, line) in enumerate(found):
+        s, y = profile(line, members, stops)
+        lanes_only = sh.union_all([f.g.buffer(walkway_width(f)/2+.3, cap_style='flat', join_style='mitre', mitre_limit=2)
+                                   for f in members])
+        shape = sh.union_all([lanes_only]+[g for key, outline in shapes.items() if not carries_trains(ways, outline) and hollow(
+            land, g := share[n, key], lanes_only, lambda p, line=line, s=s, y=y: np.interp(line.project(p), s, y))])
+        # Close the seams between lanes that touch.
+        shape = area_only(shape.buffer(.6, join_style='mitre').buffer(-.6, join_style='mitre').difference(built))
+        # What is left beside a bridge that already stands there is only its edge.
+        if shape.is_empty or shape.intersection(lanes_only).area < .5*lanes_only.area:
+            continue
+        shape = max(parts(shape), key=lambda g: g.area).simplify(.05)
+        # Sea or land outside the city, or a quarry floor, is no bank.
+        limit = STEEP[any(map(is_road, members))]
+        s, y = even(s, y, limit*.6)
+        if y.min() >= 0 and (len(s) < 2 or slope(s, y).max() <= limit):
+            layer = max(map(level, members))
+            cleared = over_trains(line, s, y, [u for u in beneath(ways, lanes_only, layer, land) if u[2] == TRAIN], limit)
+            if cleared is None:
+                left_out.append((members, s, y))
+                continue
+            s, y = cleared
+        if y.min() < 0 or len(s) > 1 and slope(s, y).max() > limit:
+            left_out.append((members, s, y))
+            continue
+        slabs.append((members, line, shape, s, y))
+    LEFT.extend(left_out)
+    return list(models(apart(slabs), ways, streets, land))
+
+
+def above_rails(land, shape, height):
+    """How far a deck stands above the seat of trams that cross it near its level. None without such trams."""
+    out = None
+    for r in getattr(land, 'routes', ()):
+        for g in parts(r.line.intersection(shape)):
+            if g.geom_type == 'LineString':
+                for p in sh.line_interpolate_point(g, np.linspace(0, 1, 9), normalized=True):
+                    gap = height(p)+SEAT-float(np.interp(r.line.project(p), r.station, r.h))
+                    if abs(gap) < TRAM_CLEAR:
+                        out = max(gap, gap if out is None else out)
+    return out
+
+
+def models(slabs, ways, streets, land):
+    whole = Layer(Feature(str(n), s[2], {}) for n, s in enumerate(slabs))
+    for n, (members, line, shape, s, y) in enumerate(slabs):
+        layer = max(map(level, members))
+        need = headroom(ways, shape, layer, lambda p: float(np.interp(line.project(p), s, y)), land)
+        # Gentle crest between banks. A short bridge cannot climb far.
+        crest = min(max(need, 0), .018*line.length) if len(s) == 2 else 0.
+        over = above_rails(land, shape, lambda p: float(np.interp(line.project(p), s, y)))
+        if over is not None:
+            # The street stays level with rails on the same deck.
+            crest, y = 0., y-np.clip(over, 0, .5)
+
+        def height(at):
+            t = np.clip(at/line.length, 0, 1)
+            return np.interp(at, s, y)+4*t*(1-t)*crest
+        neighbours = sh.union_all([whole.features[int(f.id)].g for f in whole.near(shape, .8) if f.id != str(n)])
+        open_ends = entrances(members, ways)
+        at = cuts(line, s[1:-1], crest)
+        corners = sh.get_coordinates(shape)
+        reach = float(sh.distance(sh.points(corners), line).max())+1
+        through = max(members, key=lambda f: f.g.length)
+        laid = []
+        for i, (box, a, b, u) in enumerate(slices(line, at, reach)):
+            piece = area_only(shape.intersection(area_only(box)))
+            if piece.is_empty:
+                continue
+            # A tight ramp's cuts cross each other away from the street.
+            mid = float(height((at[i]+at[i+1])/2))
+            if below := [g for g, y in laid if abs(y-mid) < FLIGHT]:
+                piece = area_only(piece.difference(sh.union_all(below)).buffer(-.02, join_style='mitre')
+                                  .buffer(.02, join_style='mitre'))
+                if piece.is_empty:
+                    continue
+            piece = max(parts(piece), key=lambda g: g.area)
+            laid.append((piece, mid))
+            first, last = i == 0, i == len(at)-2
+            slab = [piece]
+            if first:
+                slab.append(area_only(sh.affinity.translate(piece, *(-u*JOIN)).difference(neighbours)))
+            if last:
+                slab.append(area_only(sh.affinity.translate(piece, *(u*JOIN)).difference(neighbours)))
+            piece = max(parts(area_only(sh.union_all(slab))), key=lambda g: g.area)
+            if piece.geom_type != 'Polygon' or piece.area < 2:
+                continue
+            axis = [*a.round(2), *u.round(6), round(float(np.linalg.norm(b-a)), 3),
+                    round(float(height(at[i])), 3), round(float(height(at[i+1])), 3), 0.]
+            on = [f for f in members if f.g.intersects(piece)] or [through]
+            # What no lane covers is shoulder on a street bridge.
+            rest = ROAD if any(map(is_road, on)) else PAVE
+            faces = [[rest if src == 'infill' else kind, src, tri]
+                     for kind, src, g in lanes(piece, streets, on) if (tri := triangles(g, axis))]
+            ring = np.asarray(piece.exterior.coords).round(2)
+            sides = sh.linestrings(np.stack((ring[:-1], ring[1:]), axis=1))
+            d = np.diff(ring, axis=0)
+            rail = np.abs(d@u) > .8*np.linalg.norm(d, axis=1)
+            rail &= sh.distance(sh.line_interpolate_point(sides, .5, normalized=True), shape.boundary) < .1
+            for gap in (neighbours, open_ends):
+                if not gap.is_empty:
+                    rail &= ~sh.dwithin(sides, gap, .3)
+            rim = np.column_stack((ring[:, 0], grade(axis, ring).round(2), ring[:, 1], np.r_[rail, False]))
+            name = f'{through.id}/{i}' if len(at) > 2 else through.id
+            deck = Deck(name, piece, dict(
+                way=name, name=through.get('name') or '', source='road', axis=axis, ties=False,
+                depth=round(float(np.clip(.03*line.length, .55, 1.1)), 2), outline=ring[:-1].tolist(),
+                rim=rim.tolist(), members=[f.id for f in on], faces=faces, supports=[],
+                kinds=sorted({roadclass(f) for f in on})))
+            deck.ends = first, last
+            deck.p['supports'] = piers(ways, axis, piece, layer, first)
+            yield deck
+
+
+def piers(ways, axis, piece, layer, first):
+    """Piers along a street bridge, clear of the streets and tracks below."""
+    if piece.area < 60:
+        return []
+    length, u = axis[4], np.array(axis[2:4])
+    count = int(length//PIERS)
+    # A joint between two slabs always carries on a pier.
+    at = [length*n/(count+1) for n in range(first, count+1)]
+    out = []
+    for s in at:
+        p = axis[:2]+u*s
+        spot = sh.Point(p)
+        if any((w.get('highway') or w.get('railway')) and w.get('tunnel') in (None, 'no') and
+               level(w) < layer and w.g.distance(spot) < 2+walkway_width(w)/2 for w in ways.near(spot, 14)):
+            continue
+        y = float(grade(axis, np.array([p]))[0])
+        out.append([*np.round([p[0], y, p[1], *u], 3).tolist(), piece.area/length < 7])
+    return out
+
+
+def run(decks, points):
+    """Heights along a bridge made of several slabs."""
+    points = np.atleast_2d(points)
+    past = []
+    for d in decks:
+        axis = d.get('axis')
+        along = (points-axis[:2])@np.array(axis[2:4])
+        past.append(np.maximum(0, np.maximum(-along, along-axis[4])))
+    best = np.argmin(past, axis=0)
+    return np.stack([grade(d.get('axis'), points) for d in decks])[best, np.arange(len(points))]
+
+
+def by_way(decks):
+    """The slabs that carry each way, in order."""
+    out = defaultdict(list)
+    for d in decks:
+        for way in d.get('members'):
+            out[way].append(d)
+    return dict(out)
+
+
+def settle(land, deck):
+    """Bring the ground up to a bridge end, and keep it out of the slab elsewhere."""
+    x0, z0, x1, z1 = deck.g.bounds
+    west, north = land.x0, land.z0
+    rows, cols = land.h.shape
+    xx, zz = np.meshgrid(np.arange(max(int(x0)-9, west), min(int(x1)+10, west+cols)),
+                         np.arange(max(int(z0)-9, north), min(int(z1)+10, north+rows)))
+    p = np.column_stack((xx.ravel(), zz.ravel()))
+    if not len(p):
+        return
+    pts = sh.points(p)
+    d = sh.distance(pts, deck.g)
+    keep = d < 8
+    for r in land.routes:
+        if r.line.distance(deck.g) < 24:
+            keep &= sh.distance(pts, r.line) > 4.85
+    p, d = p[keep], d[keep]
+    if not len(p):
+        return
+    axis = deck.get('axis')
+    along = (p-axis[:2])@np.array(axis[2:4])
+    k, i = p[:, 1]-north, p[:, 0]-west
+    h, wet = land.h[k, i], land.water[k, i]
+    top = grade(axis, p)-SEAT
+    out = h.copy()
+    for on, past in zip(deck.ends, (-along, along-axis[4])):
+        if on:
+            # The bank meets the slab at its end and fades within 8 m on every side.
+            w = smooth((past+1.5)/1.5)*smooth((8-np.maximum(d, past))/6)
+            # Straight ahead the bank always meets the slab. A terrace or another street beside it keeps its height.
+            w = w*np.maximum(smooth(1.5-(d-past))*smooth((5-d)/3), smooth((1.2-np.abs(top-out))/.8))
+            out += (top-out)*np.where(wet, 0, w)
+    under = smooth((1.5-d)/1.)
+    out = np.where(out > top, out+(top-out)*under, out)
+    land.h[k, i] = out

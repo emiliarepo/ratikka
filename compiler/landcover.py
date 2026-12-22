@@ -10,8 +10,8 @@ from pyproj import Transformer
 import shapely as sh
 from shapely.geometry import shape
 
-from .geo import BOUND, CACHE, GEODATA, Feature, Layer, area_only, read, xz
-from .layout import FLOWERS, GRASS, GRAVEL, PAVE, ROCK, SHRUB, SOIL, WOOD, main_surface
+from .geo import BOUND, CACHE, GEODATA, Feature, Layer, area_only, read, xz, minus
+from .layout import FLOWERS, GRASS, GRAVEL, PAVE, ROAD, ROCK, SHRUB, SOIL, WOOD, main_surface
 
 # HSY land-cover layers carry negative priorities strictly below surveyed surfaces
 # (>= 1) and OSM multipolygon relations (-1..0), so surveyed streets, courtyards,
@@ -203,9 +203,9 @@ def _cut_feature(f, layers, sea, extra_cuts=None):
     if not cuts:
         g = geom
     elif len(cuts) == 1:
-        g = area_only(geom.difference(cuts[0]))
+        g = area_only(minus(geom, cuts[0]))
     else:
-        g = area_only(geom.difference(sh.union_all(cuts)))
+        g = area_only(minus(geom, sh.union_all(cuts)))
     if g.area >= 1:
         return Feature(f.id, g, f.p)
     return None
@@ -290,9 +290,26 @@ def exposed_rock(city, root=None):
             yield kept
 
 
+def shoulders(city, features):
+    """Asphalt the rest of a motorway's mapped road surface. A street's rest is mostly pavement."""
+    fast = Layer(f for f in city.ways if main_surface(f) and f.get('tunnel') in (None, 'no')
+                 and f.get('highway', '').removesuffix('_link') in ('motorway', 'trunk'))
+    # Dual carriageways lie within this reach of each other, so the strip between is covered.
+    reach = 11
+    for f in features:
+        if f.get('source') != 'hsy' or f.get('priority') != HSY_CLASS['maanpeite_paallystetty_tie_2024'][1]:
+            continue
+        near = fast.near(f.g, reach)
+        if near:
+            strip = area_only(f.g.intersection(sh.union_all([w.g.buffer(reach, quad_segs=3) for w in near])))
+            if strip.area >= 1:
+                yield Feature(f'{f.id}/shoulder', strip, {**f.p, 'material': ROAD, 'priority': f.get('priority')+.01})
+
+
 def complete(city, workers=1):
     rel_additions = list(recover(city))
     hsy_additions = [*recover_hsy(city, workers=workers), *exposed_rock(city)]
+    hsy_additions += shoulders(city, hsy_additions)
     city.surfaces = Layer([*city.surfaces, *rel_additions, *hsy_additions])
     city.counts['landcover_relations'] = len(rel_additions)
     city.counts['landcover_hsy'] = len(hsy_additions)

@@ -355,6 +355,7 @@ class ShoreBridges:
             if model:
                 models.append(model)
         self.layer=Layer(models)
+        self.runs={}
         self.by_way={member:model for model in models for member in model.p['members']}
         for model in models:
             if not model.get("meshLevels") or model.id=='w442578579':
@@ -365,6 +366,9 @@ class ShoreBridges:
 
     def heights(self,way,points,fallback):
         deck=self.by_way.get(way.id)
+        if way.id in self.runs:
+            from .road_decks import run
+            return run(self.runs[way.id],points)+.035
         if deck:
             return grade(deck.p['axis'],points)+.035
         d=self.layer.near(way.g,3)

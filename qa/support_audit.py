@@ -7,6 +7,7 @@ import numpy as np
 import shapely as sh
 
 from compiler.facades import RENDER_EXCLUDED
+from compiler.layout import WATER
 from compiler.perustus import trace
 from .perustus import bottom
 
@@ -53,7 +54,8 @@ def assess(city, building, origin, tolerance_cm):
     return dict(status='candidate',missing=count,point=points[i].round(4).tolist(),
                 baseCm=round(float(base[take][owners[i]]),2),
                 surfaceCm=round(float(grade[i]),2),gapCm=round(float(gaps[i]),2),
-                material=city.materials[materials[i]])
+                # Ponds and rivers use an id beyond the list.
+                material='water' if materials[i] == WATER else city.materials[materials[i]])
 
 
 def survey(city, network, tolerance_cm=5):

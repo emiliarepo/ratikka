@@ -64,8 +64,18 @@ Run this before adding Metro or packaging a release. To check the result, run `R
 The published city covers the whole Metro and the Ring Rail loop. It starts from the central list followed by `,15`.
 
 1. Assemble the wider map with `python sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
-2. Bake to a separate folder and build its extras as above.
-3. Add the Ring Rail with `python -m compiler.ring_city BASE NEW_CITY .local/ring.json PBF`. See `--help` for shorter stretches, and [commuter rail](commuter-rail.md) for what it adds.
+2. Fetch the [land cover](sources.md) and run `python sources/lamps/fetch.py`. The bake skips missing lamps without a warning.
+3. Run `python scripts/regional_bake.py .local/region-next`. It sets the line profile, bakes, builds the extras and runs the checks. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
+4. Add the railways and pack the city. `LIVE` is the published stage. `SHEETS` holds the three northern MML sheets, normally `.local/sources/extent/raw`. `ring.json` comes from `python -m compiler.ring_rail`.
+
+```sh
+.venv/bin/python scripts/stage_region.py .local/region-next LIVE .local/regional-next \
+  --ring .local/ring.json --pbf .local/sources/osm/Helsinki.osm.pbf --terrain .local/sources/extent/raw
+```
+
+The script runs `ring_city`, `regional_rail` and `under_tracks` in that order. `--ground` gives `regional_rail` the bake from before the passenger tracks were cut in, and `under_tracks` lowers tunnel roofs and bridge slabs that would stand in the way of a train. `--work` with an earlier work folder reuses these steps. Keep the bake: a later change to tracks, bridges or paths then needs only this step, about ten minutes.
+
+Fourteen tiles keep the ground and buildings of the published stage, because the client's Metro rooms were fitted to them. [Commuter rail](commuter-rail.md) describes what the railway steps add.
 
 Comparing, approval and publishing are in the [city bake skill](../.agents/skills/city-bake/SKILL.md).
 

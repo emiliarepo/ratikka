@@ -14,6 +14,12 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Station doors | `relief.thresholds` | A bank at least 0.9 m above the sill within 8 m is cut down. Ground inside the hall stays below the street, except within 6 m of the door, where it may reach the sill. |
 | Decks | `crossings.carried` | A road tagged only by layer, across a mapped bridge outline over water, gets its deck. |
 | Detail | `corridor.py` | 1/3 m surfaces and denser planting within 200 m of open rail or a station door, as beside trams. |
+| Undrawn walls | `relief.fixed` | A mapped retaining wall holds its step only at the authored quays. Elsewhere nothing draws the wall, so the bank becomes a slope. |
+| Facades | `relief.footings` | A ridge that the survey left along a facade goes, up to 2 m on both sides. Slopes and cellars stay. |
+| Dry bridges | `road_decks.py` | A mapped bridge over land gets a deck between its banks, with piers clear of the ways below. Bridges that would need more than 12% (roads) or 16% (paths) are left out. Those drawn elsewhere are listed in `overrides/drawn_decks.json`. |
+| Railway beds | `ring_north.lower_tracks` | The Ring Rail bed stays out of tram cuttings below it. |
+| Tunnel roofs | `under_tracks.py` | A slab of a tunnel or railway bridge that stands above the rails crossing it is lowered below the ballast. |
+| Motorway shoulders | `landcover.shoulders` | The rest of a mapped motorway or trunk road surface is asphalt. |
 | Paving | `Corridor.forecourts` | Unclassified ground within 12 m of a station door, and pockets under 600 m² shut in by streets and walls within 60 m, are paved. Mapped grass stays. |
 | Trees | `Corridor.blocks_way` | No trunk within 6 m of a station door or on the middle of a mapped path. |
 
@@ -52,6 +58,6 @@ its rebuilt tiles with the newer rules, so its digest differs.
 
 ## Known gaps
 
-- Roads on `bridge=yes` over dry cuttings still lack a deck.
+- Too steep bridges keep their gap. Compare `road_decks.LEFT` after `road_decks.missing`.
+- Low walls around the sunken yard at Kontula still show as rock.
 - `building=roof` still bakes as a closed block.
-- Buildings keep their old facade and register data.
