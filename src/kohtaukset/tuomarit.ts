@@ -29,7 +29,7 @@ export const tuomarit:Scene={
       // One lap over the grass and down again. On the last try it simply walks.
       const lap=walks||u<2?0:Math.min(1,(u-2)/3),a=lap*Math.PI*2,air=Math.sin(Math.PI*lap)
       const stroll=walks?-1.3*beat(u,1.5,99,4):0
-      const x=2*Math.sin(a)+stroll,z=-2.6+1.7*(1-Math.cos(a))-1.4,h=1.9*Math.max(0,air)**.7
+      const x=2*Math.sin(a)+stroll,z=-2.6+1.7*(1-Math.cos(a))-.7,h=1.9*Math.max(0,air)**.7
       const flying=lap>0&&lap<1
       const peck=flying||walks&&u>1.5&&u<5.5?0:Math.max(0,Math.sin(clock*2.1)-.7)*3.3
       draw(base,x,floor(x,z)+h,z,flying?-Math.PI/2-a:walks?Math.PI/2:Math.PI,{fly:flying?1:0,peck,walk:walks&&u>1.5&&u<5.5?clock:undefined,clock})
