@@ -1,7 +1,7 @@
 import {Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {glazedLeaf} from './lift-car.js'
-import {servedLift,type LiftFloor,type LiftStop} from './vertical-lift.js'
+import {servedLift,type LiftFloor,type LiftStop,type MiddleStop} from './vertical-lift.js'
 import {add,normal,point,type Passage} from './passage.js'
 import type {StationContact} from './walk-surface.js'
 
@@ -20,7 +20,7 @@ interface Incline {
   glazedSide?:-1|1
   glazingEnd?:number
   glazedDoors?:boolean
-  middle?:{y:number;side:-1|1;label:string}
+  middle?:MiddleStop&{side:-1|1}
 }
 
 export function inclinedLift(spec:Incline){
@@ -63,7 +63,7 @@ export function inclinedLift(spec:Incline){
 
   function create(){
     const {middle}=spec,opening=.58
-    const clock=servedLift([head[1],toe[1]],first,1.5*Math.hypot(run,rise)/1.6,middle?.y)
+    const clock=servedLift([head[1],toe[1]],first,1.5*Math.hypot(run,rise)/1.6,middle)
     const landing=middle?run*(head[1]-middle.y)/rise:0
     const group=new Group(),car=new Group(),disposers:(()=>void)[]=[]
     group.name=name+' incline';car.name=name+' incline cabin'

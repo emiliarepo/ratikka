@@ -651,6 +651,11 @@ export class CityView {
     this.horizon.flush(this.mobile)
     if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
   }
+  /** Whether the eye is under the ground. Unknown ground counts, so nothing goes missing. */
+  buried({x,y,z}:T.Vector3){
+    const tile=this.active.get(cellKey(x,z))?.tile
+    return !tile||y<localSurface(tile,x,z).y
+  }
   update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false){
     const p=camera.position
     this.east?.updateStreet(p,ctx.time)
@@ -713,7 +718,7 @@ export class CityView {
       const distance=(p.x+700)**2+(p.z+3133)**2
       this.pasila.group.visible=distance<1620**2
       if(this.pasila.group.visible)this.pasila.update(ctx.night)
-      this.rata?.update(ctx,p)
+      this.rata?.update(ctx,p,this.buried(p))
       if(this.tripla){
         this.tripla.group.visible=distance<3900**2
         if(this.tripla.group.visible)this.tripla.update(ctx.night)

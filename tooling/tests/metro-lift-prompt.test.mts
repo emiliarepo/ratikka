@@ -33,6 +33,33 @@ test('A lift only prompts for a key that works now',t=>{
   assert.equal(cue([0,0,0])?.label,'Ride lift')
 })
 
+for(const hz of [15,60])test('One ride reaches any of three floors at '+hz+' Hz',t=>{
+  const car=orientedLift({cx:0,cz:0,width:1,depth:1.1,door:.69,levels:[10,0],upperSide:1,travel:6,
+    name:'Test',cab:'Car',destinations:['A','B'],intermediate:{y:5,names:['street','platform','shops']}},[0,0],[1,0])
+  t.after(()=>car.dispose())
+  const {contact}=car,at:Point=[0,10,0]
+  const cue=(apply?:boolean)=>contact.interaction!(at,apply)
+  const wait=(seconds:number)=>{for(let i=0;i<Math.round(seconds*hz);i++)at[1]=contact.advanceSupport!(at,1/hz)??at[1]}
+  const names=new Map([[10,'street'],[0,'platform'],[5,'shops']])
+  for(const target of [5,0,5,10,0,10]){
+    const first=cue()!.label,direct=first==='Ride to '+names.get(target)
+    assert.ok(cue(true)?.handled)
+    assert.equal(car.state().doors[0]===1||car.state().doors[1]===1,true,'the doors wait for a choice')
+    if(!direct){
+      wait(2)
+      assert.equal(cue()?.label,'Change to '+names.get(target))
+      assert.ok(cue(true)?.handled)
+      wait(2)
+      assert.equal('Ride'+cue()!.label.slice(6),first,'a third press goes back to the first floor')
+    }
+    wait(direct?2.6:.6)
+    assert.equal(cue(),undefined,'too late to change')
+    const seen=at[1]
+    wait(9)
+    assert.equal(at[1],target,'from '+seen)
+  }
+})
+
 test('E stays quiet with nothing to do',()=>{
   const hall={lift:()=>undefined,walking:true,board:()=>false,aboveMappedPlatform:true}
   const press=(journey:object)=>journeyCommand('transfer',{} as Parameters<typeof journeyCommand>[1],
