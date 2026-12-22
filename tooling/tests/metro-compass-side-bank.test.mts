@@ -42,5 +42,7 @@ for(const side of ['A','B'] as const)test(`the corrected upper ${side} bank and 
     assert.ok(stationStep(bank.contact,p,x,z),'bank apron missing')
     assert.ok(stationStep(geometry.contact,p,x,z),'upper gallery does not meet the high/west apron')
     assert.equal(stationStep(geometry.contact,{...p,y:p.y-3.4},x,z),undefined,'gallery steals the floor below')
+    const tiles=geometry.renderedFloor([x,y,z],x,z),apron=bank.renderedFloor([x,y,z],x,z)
+    assert.ok(tiles!==undefined&&apron!==undefined&&tiles-apron>.005,'two floors at one height flicker')
   }finally{geometry.dispose();bank.dispose()}
 })
