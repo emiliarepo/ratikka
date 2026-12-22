@@ -65,3 +65,19 @@ test('nobody walks through the player',()=>{
   const walker={u:46,v:-90},{frames}=run(15,240,16,{walker})
   for(const f of frames.slice(150))for(const a of f)assert.ok(Math.hypot(a.x-walker.u,a.z-walker.v)>.35)
 })
+
+test('people who have come down join the crowd on the platform, and are never in both places',()=>{
+  const hall=createHall(paths,()=>31.9),joined=new Set<number>()
+  for(let t=0;t<240;t+=.1){
+    const out:Actor[]=[]
+    hall.update({dt:t?.1:0,clock:57600+t,hour:16,level:demand(16),eye:{u:60,v:-175,y:26},trains:[],seen:()=>true,out,
+      world:(u,v)=>({x:u,z:v}),yaw:0,join:(id,x,z,y)=>{
+        assert.ok(z< -160&&y<25&&x>-40&&x<75)
+        assert.ok(!joined.has(id))
+        joined.add(id)
+        return true
+      }})
+    if(t)assert.ok(!out.some(a=>joined.has(a.id)&&!a.speed))
+  }
+  assert.ok(joined.size>10,joined.size+' joined')
+})

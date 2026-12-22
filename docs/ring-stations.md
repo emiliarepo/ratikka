@@ -549,6 +549,12 @@ from `src/life/central-passengers/flow.ts` and use the doors of the hall and of 
 both, somebody new starts only where the player cannot see it. On a phone the full hall costs
 18 draw calls, 74,000 triangles and about 0.3 ms of script in each frame.
 
+Nobody is simulated out on the street while the walls hide it, so more of the same number of people walk
+in the hall, most of them through the west door. Those who come down ask `join` in `waiting.ts` for a place
+on the platform, walk there, wait and board the next I or P train. Tracks without I and P trains have no crowd yet.
+
+A station that adds its seats to `StationBatch.seats` gets the shared bins, and no shared benches, on those platforms.
+
 Run `python -m qa.helsinki_pasila CANDIDATE` with the directory containing
 `city`. The test serves a temporary unified city, checks every train door,
 walks from a scheduled I or P train to the street and boards again at

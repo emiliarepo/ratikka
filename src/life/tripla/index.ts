@@ -14,6 +14,7 @@ interface Frame {
   dt:number;clock?:number;hour?:number;share?:number;camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'|'reversedDepth'>;
   trams?:readonly (Tram&{key?:string;s?:number})[];walker?:Point|null;
   people:(StreetPerson&{d:number})[];cars:(StreetVehicle&{d:number})[]
+  join?:Parameters<ReturnType<typeof createHall>['update']>[0]['join']
 }
 type Pedestrian=ReturnType<ReturnType<typeof circuit>['at']> & {
   id:number;path:ReturnType<typeof circuit>;pace:number;distance:number;speed?:number;rank:number;out:boolean
@@ -181,7 +182,7 @@ export function createVaihto(paths:unknown,ground:DeckGround){
   }
 
   let away=true
-  return {update({dt,clock=0,hour=8,share=1,camera,trams=[],walker,people:out,cars:vehicles}:Frame){
+  return {update({dt,clock=0,hour=8,share=1,camera,trams=[],walker,people:out,cars:vehicles,join}:Frame){
     const focus=camera.position
     if((focus.x+700)**2+(focus.z+3133)**2>500**2){away=true;return}
     frustumOf(frustum,matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
@@ -195,7 +196,7 @@ export function createVaihto(paths:unknown,ground:DeckGround){
     hall.update({dt,clock,level:demand(hour)*share,hour,trains:trams,
       eye:{u:east(focus),v:south(focus),y:focus.y},
       walker:walker&&Math.abs(walker.y-31)<4?{u:east(walker),v:south(walker)}:null,
-      seen:(u,v,y)=>visible(u,v,y,1.5),out:out,world,yaw:.233})
+      seen:(u,v,y)=>visible(u,v,y,1.5),out:out,world,yaw:.233,join})
     for(let t=dt>0&&dt<=1?dt:0;t>0;t-=1/15)step(Math.min(t,1/15),trams,walker)
     function emit(a:Pedestrian|DeckCar,u:number,v:number,yaw:number,car:boolean){
       const {x,z}=world(u,v),d=(focus.x-x)**2+(focus.z-z)**2
