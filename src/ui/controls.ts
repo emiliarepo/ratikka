@@ -1,3 +1,4 @@
+import {step} from '../trip/spatial.js'
 import {walkSpeed,runSpeed} from '../core/stride.js'
 import {birdPad} from '../lento/index.js'
 import {GamepadInput,metroControlMode,type PadPlayer,type PadPreferences,type InputLens} from '../gamepad/index.js'
@@ -162,6 +163,12 @@ export class Controls{
     }
     if(!a.playing){
       if(a.pages.type){
+        const way=({ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'} as const)[c]
+        if(way&&a.pages.type==='trip'&&target?.matches('button')){
+          step(requireNode('page'),way)
+          e.preventDefault()
+          return
+        }
         if(c==='Escape'||(c==='KeyP'&&a.pages.type==='pause')||(c==='KeyM'&&a.pages.type==='map'&&!target?.matches('select,input'))){
           a.back();e.preventDefault()
         }

@@ -3,7 +3,7 @@ import {costumesEnabled,setCostumes} from './life/costumes.js'
 import {Bird} from './lento/index.js'
 import {Photo} from './lento/photo.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './view/stage.js'
-import {other,isSessionSave,type Session,type SessionSave} from './core/session.js'
+import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './core/session.js'
 import {releaseGraphics,releasePage} from './view/recovery.js'
 import {createTrace,describe} from './core/trace.js'
 import {askToCollect} from './core/collect.js'
@@ -45,7 +45,7 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   inspectors:boolean
 }
 function pageAction(a:string):a is Page {
-  return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
+  return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
 const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
@@ -133,7 +133,9 @@ export class Player{
   hidden:boolean
   playing:boolean
   private opener:HTMLElement|null=null
-  private pauseChild=false
+  private parent:Page|''=''
+  /** The title button that opened the trip page. */
+  private opened:JourneyMode='drive'
   motionPaused:boolean
   last:number
   nextSave:number
@@ -467,7 +469,7 @@ export class Player{
     get('world').focus({preventScroll:true})
     this.stage.sound.resume()?.catch(()=>{})
   }
-  open(type:Page){
+  open(type:Page,mode?:JourneyMode){
     if(this.loading)return
     this.metro?.silence()
     if(this.stage.lens.bird)return this.stage.lens.bird.leave(type)
@@ -478,19 +480,23 @@ export class Player{
     this.game.paused=true
     if(this.game.mode!=='menu')this.stage.sound.suspend()?.catch(()=>{})
     this.hud.refresh()
-    this.pauseChild=this.pages.type==='pause'
+    const from=this.pages.type
+    this.parent=from==='pause'?from:type==='trip'&&(from==='map'||from==='shift')?from:''
+    if(mode)this.opened=mode
     const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
       get('menu').inert=true
     }else hideMenu()
     this.pages.screen.className=''
-    this.pages.show(type)
+    this.pages.show(type,mode)
   }
+  /** One step back: inside the page, to the page that opened it, or to the trip. */
   back(){
+    if(this.pages.back())return
     const t=this.pages.type
     if(this.game.mode==='menu'){
-      if(!get('menu').inert)return this.menu()
+      if(!get('menu').inert)return this.leaveTrip()
       this.pages.hide()
       get('menu').inert=false
       this.game.paused=this.motionPaused
@@ -499,12 +505,17 @@ export class Player{
       this.opener=null
       return
     }
-    if(this.pauseChild||t==='help'||t==='settings'||t==='about'){
+    if(this.parent==='map'||this.parent==='shift')return this.open(this.parent)
+    if(this.parent||t==='help'||t==='settings'||t==='about'){
       this.open('pause')
       this.pages.page.querySelector<HTMLButtonElement>('.options [data-do="'+t+'"]')?.focus()
       return
     }
     this.play()
+  }
+  private leaveTrip(){
+    this.menu()
+    get('journeys').querySelector<HTMLButtonElement>('[data-do="'+this.opened+'"]')?.focus({preventScroll:true})
   }
   async start(options:Start){
     if(this.loading)return
@@ -555,10 +566,10 @@ export class Player{
           this.subway?.cityJourney.loadStreet(prev)
           await this.stage.prepare(prev)
           this.play()
-          this.open('map')
+          this.open('trip','walk')
         }else{
           await this.stage.prepare({mode:'menu'})
-          this.menu();this.open('walk')
+          this.menu();this.open('trip','walk')
         }
         tell(message(error),3900)
       }
@@ -642,6 +653,8 @@ export class Player{
     if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
+    if(a==='close')return this.game.mode==='menu'&&!this.metro?this.leaveTrip():this.play()
+    if((a==='drive'||a==='ride'||a==='walk')&&this.game.mode==='menu')return this.open('trip',a)
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
     if(a==='continue'){

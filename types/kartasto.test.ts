@@ -17,7 +17,7 @@ export function mapPage(pages:FinderPages,meta:MapMeta,container:HTMLElement,net
   map.show({frame:'local',point:g.pose,key:g.key})
   for(const row of search([...finder.stops,...cars],'12',finder.filter?.key,g.pose)){
     map.mark(row)
-    lineBar(container,finder.directions,row.dir,d=>map.line(d?.line??'all',d?.key),true)
+    lineBar(container,finder.directions,row.dir,d=>map.line(d?.line??'all',d?.key))
     const other=reverse(finder.directions,row.dir)
     if(other)finder.bar(other)
     if(row.entry){

@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timezone
 from time import perf_counter
 from browser import ROOT, OUT, chromium, serve, hardware, meter, measure
+from trip import choose, go, press, set_time
 
 
 def exercise(browser, url, profile, seconds=0):
@@ -85,14 +86,10 @@ def exercise(browser, url, profile, seconds=0):
         act('back')
         act('drive')
         shot('plan')
-        assert not page.locator('[data-setting=real]').is_checked()
-        assert page.input_value('#time') == '17:32'
-        assert page.input_value('#day') == '0'
-        act('swap')
-        check("a.pages.form.key==='12-1'")
-        act('swap')
-        page.select_option('#station', '0')
-        act('launch')
+        assert page.inner_text('[data-sub=when] b').startswith('Mon 17:32')
+        choose(page, '12-1', touch=touch)
+        choose(page, '12-0', 0, touch=touch)
+        go(page, 'drive', touch=touch)
         ready()
         check("g.mode==='drive' && g.key==='12-0' && g.stop===0")
         shot('cab')
@@ -158,13 +155,11 @@ def exercise(browser, url, profile, seconds=0):
         check("g.mode==='drive'&&g.train.s>g.route.first")
         home()
         act('ride')
-        page.select_option('#station', '6')
-        page.locator('[data-setting=real]').uncheck()
-        page.fill('#time','21:00')
-        page.locator('#time').blur()
+        choose(page, '12-0', 6, touch=touch)
+        set_time(page, '21:00', touch=touch)
         check('a.pages.form.time===75600')
         shot('ride-plan')
-        act('launch')
+        go(page, 'ride', touch=touch)
         ready()
         check("g.mode==='ride' && g.stop===6")
         shot('passenger')
@@ -181,10 +176,12 @@ def exercise(browser, url, profile, seconds=0):
         shot('takeover')
         home()
         act('walk')
-        page.select_option('#station','1')
-        page.select_option('#season','winter')
-        page.select_option('#weather','snow')
-        act('launch')
+        choose(page, '12-0', 1, touch=touch)
+        press(page, '[data-sub=when]', touch)
+        press(page, '[data-do=season][data-value=winter]', touch)
+        press(page, '[data-do=weather][data-value=snow]', touch)
+        press(page, '[data-do=back]', touch)
+        go(page, 'walk', touch=touch)
         ready()
         check("g.walking && s.ctx.season==='winter' && s.ctx.weather==='snow'")
         shot('snow')

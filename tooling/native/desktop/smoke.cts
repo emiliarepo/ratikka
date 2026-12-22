@@ -49,8 +49,8 @@ async function run() {
   for (const direction of [0, 1]) {
     wc.setFrameRate(direction ? 15 : 60)
     await act('#menu [data-do=drive]')
-    if (direction) await act('#screen [data-do=swap]')
-    await act('#screen [data-do=launch]')
+    if (direction) await act('#screen [data-do=way][aria-pressed=false]')
+    await act('#screen [data-main]')
     await delay(500)
     await wait(loaded + ' && !' + shown('#menu'))
     await delay(3000)

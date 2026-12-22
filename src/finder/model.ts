@@ -12,7 +12,8 @@ import {file} from '../core/files.js'
 import {isWork} from '../core/stock.js'
 
 export interface FinderStage {network:unknown; routes:Routes; meta:{cells:readonly string[]}}
-export interface FinderDirection extends Direction {alias:string;stops:StopRow[];metro?:MetroLine}
+/** serviceCount leaves out a last stop that only turns the tram round. */
+export interface FinderDirection extends Direction {alias:string;stops:StopRow[];metro?:MetroLine;serviceCount?:number}
 export interface StopRow extends MapStop {
   dir:FinderDirection; index:number; alias:string; covered:boolean
   entry?:never; number?:never; key?:never; bearing?:never
@@ -43,6 +44,7 @@ export function catalogue({network,routes,meta}:FinderStage){
     const route=routes[key],last=r.stops[r.stops.length-1]
     const dir:FinderDirection={alias:"",stops:[],key,line:r.line,destination:route?.destination||r.headsign,ride:!!route&&!isNonRevenueLine(r.line)}
     if(route?.vehicle==='sm5')dir.vehicle='sm5'
+    if(route)dir.serviceCount=route.serviceCount
     dir.alias=fold([dir.vehicle?'train Sm5 lähijuna':'',dir.destination,route?.destinationSV,r.headsign_sv,last[1],last[4]].join(' '))
     const stops:MapStop[]=route?route.stops.map(s=>{checkStop(s);return s}):
       r.stops.map(([code,name,x,z,name_sv])=>({code,name,x,z,name_sv}))

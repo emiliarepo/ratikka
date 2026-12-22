@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from browser import ROOT, OUT, serve, sync_playwright
+from trip import choose, go
 
 
 COLLECT = """()=>{
@@ -110,17 +111,12 @@ def exercise(browser, url, out, engine, landscape, route, start, end, rate, relo
             first=page.evaluate('window.documentKey')
             record('reloaded')
         tap('[data-do="ride"]')
-        page.wait_for_selector('#route-dir')
+        page.wait_for_selector('.line-tile')
         page.wait_for_timeout(650)
         record('planner',True)
-        tap('#route-dir')
-        tap('.line-list [data-line="'+route.split('-')[0]+'"]')
-        if page.eval_on_selector('#route-dir','el=>el.value')!=route:
-            tap('[data-do="swap"]')
-        assert page.eval_on_selector('#route-dir','el=>el.value')==route
-        page.select_option('#station',str(start))
+        choose(page,route,start,touch=not desktop)
         record('line',True)
-        tap('[data-do="launch"]')
+        go(page,'ride',touch=not desktop)
         page.wait_for_function('ratikka.playing&&!ratikka.loading&&document.querySelector("#load").hidden')
         page.wait_for_function('ratikka.game.mode==="ride"')
         record('boarded',True)

@@ -8,7 +8,7 @@
 #page header{padding:clamp(12px,4.7vh,65px) var(--pad) clamp(18px,3.7vh,46px) var(--pad-l);position:relative}
 #page header .tool{position:absolute;top:clamp(6px,3.6vh,52px);right:calc(var(--pad) - 6px);background:var(--raised);color:var(--ink);font-size:16px}
 #page header .tool:hover,#page .tool:hover{background:var(--hover)}
-.over,#page h3,.line-no,.confirm,#page .choose>span,.stock small,.slide>span{font-family:var(--title)}
+.over,#page h3,.line-no,.confirm,#page .choose>span,.slide>span{font-family:var(--title)}
 .over{color:var(--jade);font-weight:600;letter-spacing:.162em;text-transform:uppercase;font-size:13px;margin:0 0 15px}
 #page h2{font-size:clamp(36px,3.5vw,60px);font-weight:735;line-height:1.04;letter-spacing:-.061em}
 #heading:focus{outline:none!important}
@@ -22,20 +22,12 @@
 .confirm:hover .icon{transform:translateX(3px)}
 .confirm:active{background:#004e39;color:var(--ivory)}
 #atlas{position:relative;flex:1;min-width:0;min-height:0;background:#b8d9e3}
-.plan,.prefs{display:flex;flex-direction:column;gap:clamp(14px,2.52vh,34px)}
-.direction,.stock,.departure,.you{display:flex;align-items:center;gap:15px}
-.direction{padding-bottom:clamp(12px,2.6vh,32px);border-bottom:1px solid var(--faint)}
+.prefs{display:flex;flex-direction:column;gap:clamp(14px,2.52vh,34px)}
 .line-no{display:inline-grid;place-items:center;aspect-ratio:1;border-radius:50%;background:var(--action);color:var(--on-action);
   font-size:26px;font-weight:650;line-height:1;width:52px;flex-shrink:0;letter-spacing:-.03em}
-.headsign{display:flex;flex-direction:column;flex:1;font-family:var(--title);line-height:1.24}
-.headsign small,.hint,.explain,#page .choose>span,.stock small,.slide>span{color:var(--grey)}
-.headsign small{font-size:16px}
-.headsign small svg{margin-left:7px;width:15px}
-.headsign strong{font-weight:620;font-size:clamp(19px,1.65vw,27px);letter-spacing:-.024em}
-.direction .tool,.you .tool{background:var(--raised);color:var(--jade);flex-shrink:0}
 .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .choose,.slide{min-width:0;display:block}
-#page .choose>span,.stock small,.slide>span{display:block;font-size:15px;line-height:1.18;font-weight:500;letter-spacing:.012em;margin:0 0 6px}
+#page .choose>span,.slide>span{display:block;font-size:15px;line-height:1.18;font-weight:500;letter-spacing:.012em;margin:0 0 6px}
 .drop{position:relative;display:flex;align-items:center}
 .drop .icon{position:absolute;pointer-events:none;right:13px;font-size:14px;color:var(--jade);stroke-width:2}
 .drop select,.drop input{border-radius:6px;border:1px solid var(--border);padding:0 32px 0 13px;width:100%;min-width:0;min-height:46px;color:var(--ink);
@@ -43,20 +35,12 @@
 .drop input{padding:0 11px;font-variant-numeric:tabular-nums;cursor:text}
 .drop input:disabled{opacity:.55}
 .drop :is(select,input):hover{border-color:var(--jade)}
-.stock{font-size:17px;font-weight:730;letter-spacing:-.02em;gap:11px}
-.stock small{letter-spacing:0}
-.stock svg{color:var(--jade);height:32px;width:32px;stroke-width:1.47}
 .explain,.hint,.guide p{font-size:15px;font-weight:500;line-height:1.6}
 .hint{font:450 15px/1.3 var(--title);margin-top:clamp(-25px,-1.7vh,-4px)}
-#scheduled-departure .departure + .hint{margin-top:6px}
 .when .hint{margin-top:0}
 .explain{color:var(--grey)}
 .trace summary{min-height:44px;display:flex;align-items:center;color:var(--grey);font-size:15px;cursor:pointer}
 .trace pre{margin-top:10px;font-size:12px;line-height:1.5;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
-.departure,.you{font:450 17px/1.35 var(--title);gap:10px;padding-top:20px;border-top:1px solid var(--faint)}
-.departure span:last-child,.you .tool{margin-left:auto}
-.departure b{font-weight:630;display:block}
-.departure svg,.you svg{color:var(--jade)}
 .switch{position:relative;cursor:pointer;min-height:34px;display:flex;align-items:center;justify-content:space-between;gap:12px;
   font-size:16px;font-weight:610;letter-spacing:-.018em}
 .switch input{opacity:0;position:absolute;inset:0;cursor:pointer;width:100%;height:100%;margin:0}
@@ -107,10 +91,8 @@ kbd{font:570 14px/1.1 var(--title);text-align:center;display:inline-flex;align-i
  #page header .tool{top:12px}
  #page h2{font-size:35px}
  .over{margin-bottom:8px;font-size:12px}
- .plan{gap:14px}
  .drop select,.drop input{min-height:40px}
  .hint{margin-top:-9px}
- .direction{padding-bottom:13px}
 }
 @media(max-width:900px){#screen{--wide:362px;--pad:24px}}
 @media(max-width:695px) and (orientation:portrait){
@@ -121,13 +103,8 @@ kbd{font:570 14px/1.1 var(--title);text-align:center;display:inline-flex;align-i
  .mapped #page header{padding:12px var(--pad)}
  .mapped #page header .tool{top:7px;width:38px;height:38px}
  .mapped .over{display:none}
- .mapped .direction{gap:12px;border:0;padding-bottom:0}
- .mapped .line-no{width:40px;font-size:22px}
- .mapped .plan{gap:14px}
- .mapped .hint{margin-top:-8px}
- .mapped .drop select,.mapped .drop input{min-height:43px}
- .mapped .headsign small{font-size:14px}
  #page footer{padding:8px var(--pad) 0 var(--pad-l)}
+ .mapped .drop select,.mapped .drop input{min-height:43px}
  .mapped .confirm{height:49px}
  .mapped #page .scroll{border-bottom:1px solid var(--faint)}
  #screen:not(.mapped) #page{width:100%}
@@ -144,11 +121,7 @@ kbd{font:570 14px/1.1 var(--title);text-align:center;display:inline-flex;align-i
  .confirm{height:44px;font-size:18px}
  .tabs{margin-bottom:15px}
  .tabs button{padding:6px 0}
- .direction{gap:10px}
  .line-no{font-size:20px;width:41px}
- .headsign strong{font-size:18px}
- .headsign small{font-size:14px}
- .plan{gap:12px}
  #screen:not(.mapped) #page{width:min(90vw,423px);--pad:max(20px,env(safe-area-inset-right))}
 }
 .drop input[type=text]{font-family:var(--title);font-size:18px;font-weight:520;font-variant-numeric:tabular-nums}
@@ -169,42 +142,6 @@ kbd{font:570 14px/1.1 var(--title);text-align:center;display:inline-flex;align-i
 .score button[aria-pressed=true]{font-weight:730}
 .prefs:has(.score){gap:clamp(12px,1.9vh,20px)}
 .score button{font-variant-numeric:tabular-nums}
-
-/* The player chooses a real vehicle before choosing a service or platform. */
-.select-stock{display:flex;align-items:stretch;gap:12px}
-.fleet-choice{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;min-width:0;flex:1}
-.select-stock:has(.car-choice:nth-child(3)){flex-wrap:wrap}
-.select-stock:has(.car-choice:nth-child(3)) .fleet-choice{flex-basis:100%}
-.select-stock:has(.car-choice:nth-child(3)) .choose{flex:1}
-.car-choice span{text-wrap:balance}
-.car-choice{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;
-  gap:4px;padding:8px 4px 7px;min-height:68px;border:1px solid var(--border);border-radius:7px;background:var(--surface);
-  color:var(--ink);font:560 15px/1.1 var(--title);letter-spacing:-.018em}
-.car-choice[aria-pressed=true]{background:var(--tint);border-color:var(--jade);box-shadow:inset 0 0 0 1px var(--jade)}
-.car-choice:hover{border-color:var(--jade)}
-.car-choice .tram-profile{display:block;width:min(88%,130px);height:30px}
-.car-choice .icon{position:absolute;top:3px;right:5px;width:14px;height:14px;color:var(--jade);stroke-width:3}
-.select-stock .choose{align-self:center;flex:0 0 25%;min-width:86px}
-.select-stock .choose>span{text-align:center}
-.select-stock .choose select{font-variant-numeric:tabular-nums}
-@media(max-width:900px),(max-height:590px){
- .select-stock{gap:7px}
- .car-choice{font-size:14px;min-height:63px}
- .car-choice .tram-profile{height:24px}
- .fleet-choice{gap:5px}
- .fleet-choice:has(.car-choice:nth-child(3)) .car-choice{font-size:13px}
- .select-stock .choose{min-width:75px}
- #page .select-stock .choose>span{font-size:13px;letter-spacing:0}
-}
-@media(max-width:370px){
- .select-stock{flex-wrap:wrap}
- .select-stock .choose{display:flex;justify-content:space-between;align-items:center;flex:1 0 100%}
- .select-stock .choose .drop{flex:1;max-width:49%}
-}
-
-.select-stock .fixed-car{flex:1;min-width:0;font-size:15px}
-.select-stock .fixed-car .tram-profile{width:clamp(72px,23%,113px);height:auto;flex-shrink:0}
-@media (max-width:380px){.select-stock .fixed-car .tram-profile{display:none}}
 
 [data-theme=dark] #screen{background:#03141970}
 [data-theme=dark] #atlas{background:#12272e}
