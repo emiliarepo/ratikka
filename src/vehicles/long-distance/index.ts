@@ -46,7 +46,7 @@ export function createFarTrains(){
           let coach=known?.coach
           if(!coach||known?.high!==high||known.turn!==turn){
             coach?.group.removeFromParent()
-            coach=stock.vehicle(list[i],high,end)
+            coach=stock.vehicle(list[i],high,end,i)
             shown.coaches[i]={coach,high,turn}
             shown.group.add(coach.group)
           }
@@ -65,7 +65,6 @@ export function createFarTrains(){
     /** Headlights ahead of the train and red light behind it. */
     lamps(list:Lamp[],beam:number){
       for(const {x,y,z,yaw,front} of ends){
-        if(list.length>10)return
         const way=front?1:-1,dx=-Math.sin(yaw)*way,dz=-Math.cos(yaw)*way
         list.push(front?[x+dx*20,y+1.7,z+dz*20,22,beam*8,1,.96,.84]:[x+dx*15,y+1.2,z+dz*15,7,beam*1.6,1,.14,.08])
       }
