@@ -385,6 +385,15 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   const lower:XY[]=[[run,stripe],[run,other],[run+1.8,2.05],[run+4.35,1.41],[run+4.35,-1.49],[run+1.75,-3.65]]
   const centre=(stripe+other)/2
   for(const d of [stripe,other]){
+    // The bank's rounded crown ends against the square mouth.
+    for(let j=0;j<8;j++){
+      const rim=(i:number):Point=>{
+        const z=d+Math.sign(centre-d)*curveSpan(run)*(1-Math.cos(i*Math.PI/16))
+        return [run,tubeRoof(run,z),z]
+      }
+      const corner:Point=[run,foot[1]+4.75,d]
+      sidesWall.quad(rim(j),rim(j+1),corner,corner,rock,[.5,.5,.4,.4])
+    }
     for(const [y,h,c] of [[0,.22,steel],[.22,2.1,0xd1d7d4],[2.32,.22,pale],[2.54,.23,0xcd231f],[2.77,3.98,rock]])
       bankBox(run+.61,foot[1]+y,d,1.23,h,.105,c)
     const panel=(s:number,y:number):Point=>[run+s,foot[1]+y,d+Math.sign(centre-d)*.055]
