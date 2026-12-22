@@ -7,8 +7,11 @@ import {DepthTexture,FloatType,UnsignedIntType,WebGLCoordinateSystem,type Frustu
 type Display={capabilities?:{reversedDepthBuffer:boolean}}
 export const reversed=(display:Display)=>display.capabilities?.reversedDepthBuffer===true
 
-/** Whether this browser can reverse depth. Known only after a context exists. */
-export function canReverse(){
+/** Whether to reverse depth here. Phones wait until someone has tried it on one.
+ * For bug reports, `?depth=log` and `?depth=reversed` choose for themselves. */
+export function canReverse(phone:boolean){
+  const wanted=new URLSearchParams(location.search).get('depth')
+  if(wanted==='log'||phone&&wanted!=='reversed')return false
   try{
     const gl=new OffscreenCanvas(1,1).getContext('webgl2')
     const able=!!gl?.getExtension('EXT_clip_control')

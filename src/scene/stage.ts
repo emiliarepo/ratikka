@@ -163,7 +163,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
   const pointer=matchMedia('(pointer:coarse)')
   const mobileBoot=pointer.matches
-  const back=!mobileBoot&&canReverse()
+  const back=canReverse(mobileBoot)
   reverseEye(camera,back).updateProjectionMatrix()
   const makeDisplay=()=>{
     // Reversed depth never draws the city on the canvas itself, which then needs no samples.

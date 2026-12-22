@@ -31,7 +31,7 @@ A device without floating point colour or 4× MSAA falls back to direct drawing.
 
 ## How the light works
 
-- **Depth.** On computers depth is reversed and in floating point, from `src/render/depth.ts`. The card then skips hidden surfaces. Logarithmic depth, still used on phones and in browsers without `EXT_clip_control`, has every shader write its own depth and shades hidden surfaces in full. Give each new picture of the city `cityDepth` and copy its camera with `copyEye`. Shadow maps are never reversed.
+- **Depth.** On computers depth is reversed and in floating point, from `src/render/depth.ts`. The card then skips hidden surfaces. Logarithmic depth, still used on phones and in browsers without `EXT_clip_control`, has every shader write its own depth and shades hidden surfaces in full. Give each new picture of the city `cityDepth` and copy its camera with `copyEye`. Shadow maps are never reversed. Add `?depth=log` to the address to rule reversed depth out of a bug, or `?depth=reversed` to try it on a phone.
 - **Tone.** High uses its own film curve instead of Three's neutral one, which turned blue shade into navy and night streets nearly black. `sky.u.film` holds its exposure, and zero means the neutral curve.
 - **Sun shadows.** The detailed shadow map follows the camera in whole texels so edges do not crawl. A second map covers 920 m of buildings and bridges. It is redrawn after 48 m of travel or a visible change of sun angle, so it can be seconds old. Vehicles are left out of it for that reason, and distant trees cast nothing.
 - **Contact shade.** It uses only what is on screen, within 1.45 m and 78 pixels, and fades from 42 to 105 m. There is no frame history, so camera cuts leave no trail.
