@@ -44,7 +44,7 @@ def run(browser, url, out, profile):
                 page.evaluate('ratikka.open("pause")')
                 action('home')
                 page.wait_for_selector('#load',state='hidden')
-            action(mode)
+            action('trip')
             choose(page,d['key'],touch=touch)
             press(page,'[data-sub=from]',touch)
             assert page.locator('[data-do=stop]').count()==d['count']-1,tag

@@ -156,8 +156,6 @@ export class Player{
   playing:boolean
   private opener:HTMLElement|null=null
   private parent:Page|''=''
-  /** The title button that opened the trip page. */
-  private opened:JourneyMode='drive'
   motionPaused:boolean
   last:number
   nextSave:number
@@ -568,7 +566,6 @@ export class Player{
     this.hud.refresh()
     const from=this.pages.type
     this.parent=from==='pause'?from:type==='trip'&&(from==='map'||from==='shift')?from:''
-    if(mode)this.opened=mode
     const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
@@ -601,7 +598,7 @@ export class Player{
   }
   private leaveTrip(){
     this.menu()
-    get('journeys').querySelector<HTMLButtonElement>('[data-do="'+this.opened+'"]')?.focus({preventScroll:true})
+    get('journeys').querySelector<HTMLButtonElement>('[data-do=trip]')?.focus({preventScroll:true})
   }
   async start(options:Start){
     if(this.loading)return
@@ -741,7 +738,6 @@ export class Player{
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
     if(a==='close')return this.game.mode==='menu'&&!this.metro?this.leaveTrip():this.play()
-    if((a==='drive'||a==='ride'||a==='walk')&&this.game.mode==='menu')return this.open('trip',a)
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
     if(a==='continue'){
