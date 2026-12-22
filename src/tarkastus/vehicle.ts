@@ -29,15 +29,30 @@ export interface Vehicle {
   throwOut(season:string):Exit|null
 }
 
-/** A slide keeps a little further in from the edge where the platform is wide enough. */
-function platformSlide(foot:Pedestrian,rail:{x:number;z:number},at:(along:number,inset:number)=>Pedestrian|null):Exit{
-  let best=slide(d=>d===0?foot:null)
-  for(const inset of [.6,.3,0]){
-    const run=slide(d=>at(d,inset))
-    if(run.length>best.length+3)best=run
+/** Metres from the platform edge that stay clear, wide enough for the warning strip. */
+const STRIP=1.3
+type OnPlatform=(along:number,inset:number)=>Pedestrian|null
+/** Slide in from the door to a target that fits between the warning strip and the far side. */
+export function platformSlide(foot:Pedestrian,rail:{x:number;z:number},at:OnPlatform):Exit{
+  let edge=0
+  while(edge<1.6&&at(0,-edge-.1))edge+=.1
+  let best=slide(d=>d===0?foot:null),house=0
+  // A longer way in passes a bench or a stair beside the door.
+  for(const ramp of [3.2,9])for(const radius of house?[]:[1.1,.9,.7,.5]){
+    const inset=Math.max(0,STRIP-edge+radius)
+    const run=slide(d=>{const f=clamp(Math.abs(d)/ramp,0,1);return at(d,inset*f*f*(3-2*f))})
+    const end=run.direction*run.length
+    let fits=true
+    for(let i=0;i<8&&fits;i++)fits=!!at(end+radius*Math.cos(i*Math.PI/4),inset+radius*Math.sin(i*Math.PI/4))
+    if(fits&&run.length>=2.4&&run.length>best.length+(house?4:0)){best=run;house=radius}
+  }
+  // Beside a stair there may be room to slide but none for the target.
+  if(!house)for(const inset of [STRIP-edge,.6,.3,0]){
+    const run=slide(d=>at(d,Math.max(0,inset)*clamp(Math.abs(d)/3.2,0,1)))
+    if(run.length>best.length+4)best=run
   }
   const dx=foot.x-rail.x,dz=foot.z-rail.z,d=Math.hypot(dx,dz)||1
-  return {kind:'slide',length:best.length,inward:{x:dx/d,z:dz/d},at:along=>best.at(along)??foot}
+  return {kind:'slide',length:best.length,house,inward:{x:dx/d,z:dz/d},at:along=>best.at(along)??foot}
 }
 
 export function surfaceVehicle(stage:{game:Session;fleet:Fleet;city:{ground:Ground}}):Vehicle|null{

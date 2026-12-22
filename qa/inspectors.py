@@ -47,7 +47,7 @@ METRO = """async direction=>{
     let bad=0
     for(let d=0;d<=exit.length;d+=.5){const p=exit.at(d);if(!foot({...p},0,0))bad++}
     const ways=step(j.person,foot)
-    out.push({name,length:+exit.length.toFixed(1),ways,fault:bad?bad+' steps off the platform':ways<2?'stuck':undefined})
+    out.push({name,length:+exit.length.toFixed(1),house:exit.house,ways,fault:bad?bad+' steps off the platform':!exit.house&&exit.length<6?'no room to slide':ways<2?'stuck':undefined})
   }
   return out
 }"""

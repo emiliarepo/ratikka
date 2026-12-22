@@ -4,7 +4,7 @@ import {existsSync} from 'node:fs'
 import {Patrol,type Aboard,type Cabin,type Notice} from '../web/tarkastus/patrol.js'
 import {emptyWallet,holdsTicket,inspectorsBoard,readWallet,VALID} from '../web/tarkastus/ticket.js'
 import {flight,slide} from '../web/tarkastus/landing.js'
-import {escort,type Vehicle} from '../web/tarkastus/vehicle.js'
+import {escort,platformSlide,type Vehicle} from '../web/tarkastus/vehicle.js'
 import {audit,seeded} from '../qa/landings.mjs'
 
 const cabin:Cabin={
@@ -116,6 +116,27 @@ test('a slide stops before the end of the platform',()=>{
   assert(run.length>11&&run.length<13)
   for(let d=0;d<40;d+=.5)assert(run.at(d))
   assert.equal(slide(d=>d===0?at(0):null).length,0)
+})
+test('the target stays inside the warning strip and shrinks on a narrow platform',()=>{
+  const foot={x:0,y:0,z:.7,bearing:0,pitch:0},rail={x:0,z:-1}
+  // The platform runs from its edge at z 0 to its far side.
+  const run=(width:number)=>platformSlide(foot,rail,(along,inset)=>{
+    const z=foot.z+inset
+    return z>=0&&z<=width&&Math.abs(along)<40?{...foot,x:along,z}:null
+  })
+  for(const [width,house] of [[6,1.1],[3.6,1.1],[3.2,.9],[2.4,.5]] as const){
+    const exit=run(width)
+    assert(exit.kind==='slide')
+    assert.equal(exit.house,house)
+    const end=exit.at(exit.length)
+    assert(end.z-house>=1.2&&end.z+house<=width,width+' '+end.z)
+    assert(exit.length>=6)
+    for(let d=0;d<exit.length;d+=.3){const p=exit.at(d);assert(p.z>=foot.z&&p.z<=width)}
+  }
+  const narrow=run(1.9)
+  assert(narrow.kind==='slide')
+  assert.equal(narrow.house,0)
+  assert(narrow.length>20,'a slide without a target')
 })
 test('the same escort finds a door in any vehicle',()=>{
   const rider={x:-.3,y:0,z:7,bearing:0,pitch:0},now:{player:Aboard['player'];open:number;stop:number}={player:{x:0,z:7,speed:0},open:0,stop:1}
