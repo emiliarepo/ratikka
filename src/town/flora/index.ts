@@ -32,7 +32,10 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
         transformed.z += .035*sin(phase)*position.y*position.y;
         float bend = sin(phase + floraTime*1.35) + .36*sin(phase*2.7 + floraTime*3.1 + position.y*6.);
         transformed.x += floraWind * .009 * bend * position.y * position.y;
-        ${level===0?'':`
+        ${level===0?depth?'':`
+          // Cells 7 and 15 are bark. A crown's autumn or snow colour must not stain it.
+          if (uv.x > .75 && mod(floor((1.-uv.y)*4.),2.) > .5) vColor.rgb = color.rgb * dot(instanceColor.rgb, vec3(.3,.59,.11));
+        `:`
           // Red carries the atlas index in addition to the instance tint.
           float cell = floor(instanceColor.r*.5);
           vMapUv = (vMapUv + vec2(mod(cell,4.), 1.-floor(cell*.25)))*.25;
@@ -77,6 +80,12 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
         `)
     }
     if(depth) return
+    // Far trees are one picture. Only the birch has a trunk pale enough to take a tint.
+    if(level) shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+      float birch = step(vMapUv.x,.25) * step(.25,vMapUv.y) * step(vMapUv.y,.5);
+      float white = birch * smoothstep(.55,.75,min(texel.g,texel.b)/max(.35,texel.a));
+      diffuseColor.rgb *= mix(vColor.rgb, vec3(dot(vColor.rgb, vec3(.3,.59,.11))), white);
+    `)
     shader.fragmentShader='uniform vec3 canopyLight; uniform float floraBroadleaf;\n'+shader.fragmentShader
       .replace('#include <lights_lambert_pars_fragment>',
         ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;',`

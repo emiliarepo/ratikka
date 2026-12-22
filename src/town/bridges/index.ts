@@ -20,8 +20,9 @@ export function createBridges(bridges:readonly RenderBridge[],weather?:{u:DeckUn
   })
   const glow=texture('glow')
   const paving=(kind:Exclude<Finish,'SECONDARY'>)=>deckFinish(material({lightMap:glow,lightMapIntensity:0}),kind,u)
+  const plain=material()
   const materials={
-    plain:material(), grain:paving('GRAIN'), pitka:paving('PITKA'),
+    plain, hull:plain, grain:paving('GRAIN'), pitka:paving('PITKA'),
     pave:paving('PAVERS'),stone:material({map:texture('stone')}),
     fins:material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
     tower:material({emissive:0xffcc98,emissiveMap:texture('wash'),emissiveIntensity:0}),

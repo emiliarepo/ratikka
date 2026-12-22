@@ -3,7 +3,7 @@ import type {Point} from '../../core/route.js'
 import {BufferAttribute, BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, DataTexture,
   RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace} from 'three'
 
-type Part='plain'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'
+type Part='plain'|'hull'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'
 type Buffers={pos:number[];rgb:number[];tex:number[];lit:number[]}
 export type UV=[number,number,number,number,number,number,number,number]
 export type Lights=[number,number,number,number]
@@ -170,6 +170,7 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>,or
       g.setAttribute('normal',new BufferAttribute(normals,3,true))
       const mesh=new Mesh(g,materials[key])
       mesh.name=name+' / '+key;mesh.receiveShadow=true
+      mesh.castShadow=key==='hull'
       group.add(mesh)
     }
   }
