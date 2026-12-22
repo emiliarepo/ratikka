@@ -90,7 +90,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
                             caption:(line:string|null)=>void,seed:number,stage:Stage){
   const network=vacant(stage,data)
   const layer=network.root,camera=stage.camera
-  const quality=settings.quality>0?'high':'light'
+  const trains=settings.quality>0?'high':'light'
+  // Every station's signs and boards are built at once. Phones take the small ones.
+  const quality=matchMedia('(pointer:coarse)').matches?'light':trains
   const street=stage.streetAccess,{centralStreet:central,eastScenery:branch,westRooms}=stage
   const {mappedWalks,openings}=stationRooms(data.stations,street?.portals,central?.bank,stage.sourceEast?.room)
   if(branch){
@@ -123,7 +125,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   ])
   if(openings.size)stage.display.localClippingEnabled=true
   layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
-  const fleet=metroFleet(journey,layer,quality,seed)
+  const fleet=metroFleet(journey,layer,trains,seed)
   const {cars,updateCars}=fleet
   const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
   function reflectedActors(){
@@ -199,7 +201,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const sun=clamp((daylight+26)/32,0,1)
     light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
     for(const car of near)car.model.saloonLight(
-      car===own&&quality==='high'&&view==='saloon'?1-light:0)
+      car===own&&trains==='high'&&view==='saloon'?1-light:0)
     stations.tapiola?.update(j.clock)
     const audible=!paused&&!settings.muted&&!!settings.volume
     updateStationTraffic(eye,!!own&&view!=='exterior',audible)
