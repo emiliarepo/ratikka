@@ -178,7 +178,7 @@ Each is one pull request. The order puts free gains first and keeps packages tha
 | --- | --- | --- | --- | --- |
 | 0 | Views, GPU timings and memory before any change | `qa/immersion.py` | None | Three repeated timings agree |
 | 1 | Colour balance and dusk | `src/render/weather.ts`, `src/town/flora/seasons.ts` | 0 | Glow still visible 40 minutes after sunset. Noon is warm in sun and cool in shade. |
-| 2 | Shop rooms, no curtains | `src/town/buildings/shopfronts/`, `src/town/buildings/stone/display.ts`, `src/town/buildings/index.ts`, `src/view/windows.ts` | 0.4 ms | You can tell a café from a clothes shop at 8 m |
+| 2 | Shop rooms, no curtains | `src/town/buildings/shopfronts/`, `src/town/buildings/stone/display.ts`, `src/town/buildings/index.ts`, `src/town/buildings/facade.ts` | 0.4 ms | You can tell a café from a clothes shop at 8 m |
 | 3 | Ground detail | `src/town/ground/terrain.ts`, `src/town/streets/crosswalks/` | 0.6 ms | Setts read as raised at dusk, and moving views don't shimmer more |
 | 4 | Lamp map | `src/scene/city.ts`, `src/town/ground/terrain.ts`, `src/render/optics/lamps.ts` | 0.1 ms | The square glows in `above`, with no visible join at the fade |
 | 5 | Parked cars, bystanders, bins and gullies | `compiler/space.py`, `src/scene/street.ts`, `src/life/walkers/` | 0.5 ms | Both kerbs are in use, and stops and doors stay clear |

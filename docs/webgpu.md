@@ -171,10 +171,10 @@ Four packages that touch separate files, for four agents at once. Take a worktre
 
 | | Package | Files in `src/` | Notes |
 | --- | --- | --- | --- |
-| 3 | Metro finishes | `stations/parts/platforms/finishes.ts`, `stations/parts/platforms/reflection.ts`, `stations/metro/kamppi/materials.ts`, `metro/keilaniemi/`, `vehicles/m300/finishes.ts`, `metro/west/harbour-*.ts`, `stations/metro/university/finishes.ts` | Also the window glass of the Metro train and the gleam on the floors, as at Kamppi, Keilaniemi, Koivusaari and Ruoholahti. `main` builds the shaders of that gleam on the way there: do it with `display.ahead`, and let `world.ts` ask for the reflection again. |
-| 4 | Railway | `stations/rail/airport.ts`, `stations/rail/hall-light.ts`, `stations/rail/puistola.ts`, `lahijuna/`, `town/bridges/pasila/finish.ts`, `town/bridges/finish.ts`, `landmarks/asema/`, `landmarks/eliel/`, `landmarks/tripla/`, `landmarks/laiturikatos/` | Mostly glass and daylit halls. Bridge decks get their wet film from `wetPaving` in `render/rainlight/shaders.ts`, as `town/ground/shader.ts` does. |
-| 5 | Landmarks | the rest of `landmarks/`: `civic`, `halli`, `kamppi`, `lansi`, `olympia`, `redi`, `tuomiokirkko`, `vanhahalli`, `yliopisto`, `ympyra` | Many small materials with one pattern. |
-| 6 | Houses, shore and winter | `residential/`, `niemi/`, `piers/`, `quays/`, `sparakoff/`, `life/traffic/flow/fleet.ts`, `talvi/` | On line 12, so the most visible. Unported house glass is pink. |
+| 3 | Metro finishes | `stations/parts/platforms/finishes.ts` and `reflection.ts`, `stations/metro/`: `kamppi/materials.ts`, `keilaniemi/`, `ruoholahti/harbour-*.ts` and `university/finishes.ts`, `vehicles/m300/finishes.ts` | Also the window glass of the Metro train and the gleam on the floors, as at Kamppi, Keilaniemi, Koivusaari and Ruoholahti. `main` builds the shaders of that gleam on the way there: do it with `display.ahead`, and let `stations/metro/world.ts` ask for the reflection again. |
+| 4 | Railway | `stations/rail/`: `airport.ts`, `hall-light.ts` and `puistola.ts`, `vehicles/commuter/`, `town/bridges/finish.ts` and `pasila/finish.ts`, `town/landmarks/`: `asema`, `eliel`, `tripla` and `laiturikatos` | Mostly glass and daylit halls. Bridge decks get their wet film from `wetPaving` in `render/rainlight/shaders.ts`, as `town/ground/shader.ts` does. |
+| 5 | Landmarks | the rest of `town/landmarks/`: `civic`, `halli`, `kamppi`, `lansi`, `olympia`, `redi`, `tuomiokirkko`, `vanhahalli`, `yliopisto`, `ympyra` | Many small materials with one pattern. |
+| 6 | Houses, shore and winter | `town/buildings/residential/`, `town/places/koirasaaret/`, `town/water/piers/` and `quays/`, `vehicles/sparakoff/`, `life/traffic/flow/fleet.ts`, `life/winter/` | On line 12, so the most visible. Unported house glass is pink. |
 
 Start with 6 if not all can run. Then 4, 3 and 5.
 

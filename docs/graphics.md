@@ -22,7 +22,7 @@ A device without floating point colour or 4× MSAA falls back to direct drawing.
 | --- | --- |
 | Sky, clouds, water and its mirror | `src/render/weather.ts` |
 | Sun, shade and showers | `src/render/lighting.ts`, `src/render/showers.ts` |
-| Lit windows | `src/view/windows.ts` |
+| Lit windows | `src/town/buildings/facade.ts` |
 | The final pass: contact shade, sunbeams, bloom, lamps, lens | `src/render/optics` |
 | Wet streets and tram glass | `src/render/rainlight` |
 | Trees, seasons and grass | `src/town/flora` |
