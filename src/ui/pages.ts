@@ -2,11 +2,10 @@ import {isTrain} from '../vehicles/train-type.js'
 import {labels} from './rolling.js'
 import {DOOR_DOCKING_METRES} from '../travel/drive.js'
 import {pauseNavigation} from './pause-rows.js'
-import {lineRows} from './lines/model.js'
+import {lineRows} from './trip/lines.js'
 import {graphicsSwitch} from './graphics-build.js'
 import {Trip} from './trip/index.js'
-import {Finder} from './finder/index.js'
-import {metroDirection} from './finder/model.js'
+import {catalogue,metroDirection,type LineDirection} from './trip/catalogue.js'
 import type {MetroLine} from './map/index.js'
 import {tracks} from '../audio/score.js'
 import {el,button,icon,write,fields,requireNode,type IconName} from './art.js'
@@ -23,13 +22,13 @@ import type {DutyTable} from '../travel/duties.js'
 import type {Lens,CameraCar} from '../scene/lens.js'
 import type {Season,Weather} from '../render/weather.js'
 import type {Score,ScoreSettings} from '../audio/score.js'
-import type {FinderStage} from './finder/model.js'
+import type {CatalogueStage} from './trip/catalogue.js'
 import type {Appearance} from './appearance.js'
 import type {MetroClient} from '../scene/metro-client.js'
 import type {MapMeta,Location} from './map/data.js'
 import type {CityMap,StopSelection} from './map/index.js'
 
-type Page='trip'|'map'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
+type Page='trip'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
 type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
@@ -39,8 +38,8 @@ type Settings=ScoreSettings & {
   gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
   muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number;inspectors:boolean
 }
-interface PagesStage extends FinderStage {
-  meta:FinderStage['meta'] & MapMeta
+interface PagesStage extends CatalogueStage {
+  meta:CatalogueStage['meta'] & MapMeta
   game:Session
   table:DutyTable
   fleet:{player:CameraCar|null}
@@ -94,7 +93,7 @@ export class Pages{
   transit?:MetroClient
   readonly trip:Trip
   private tab:Tab='world'
-  readonly finder:Finder
+  readonly directions:LineDirection[]
   readonly map:CityMap
   finished?:FinishedShift
 
@@ -105,14 +104,14 @@ export class Pages{
     this.page=requireNode('page')
     this.screen=requireNode('screen')
     const {meta,routes,network}=this.stage
-    this.finder=new Finder(this)
+    this.directions=catalogue(this.stage)
     this.trip=new Trip(this)
-    const pick=(p:Location|StopSelection)=>this.live?this.finder.tap(p):this.pick(p)
-    this.map=createMap(requireNode('atlas'),{meta,routes,network,offered:()=>lineRows(this.finder.directions,null),onPick:pick,onStop:pick,
+    const pick=(p:Location|StopSelection)=>this.pick(p)
+    this.map=createMap(requireNode('atlas'),{meta,routes,network,offered:()=>lineRows(this.directions),onPick:pick,onStop:pick,
       covered:()=>this.covered(),
       onDeck:(x,z)=>this.g.ground instanceof Ground&&this.g.ground.surface(x,z).kind!=='water',
       onOutside:()=>tell('Map only · Choose a spot on land or on a bridge.'),
-      onTram:e=>this.finder.tap({entry:e})})
+      onTram:e=>{if(this.type==='trip')this.trip.board(e)}})
     this.page.oninput=e=>{if(e.target instanceof HTMLInputElement)this.input(e.target)}
     this.page.onchange=e=>{
       const n=e.target
@@ -121,14 +120,9 @@ export class Pages{
   }
   installMetro(client:MetroClient,lines:MetroLine[]){
     this.transit=client
-    for(const line of lines){
-      const direction=metroDirection(line)
-      this.finder.directions.push(direction)
-      this.finder.stops.push(...direction.stops)
-    }
+    this.directions.push(...lines.map(metroDirection))
     if(this.type==='trip')this.trip.render('keep')
   }
-  get directions(){return this.finder.directions}
   get form(){return this.trip.form}
   /** How much of the map the trip panel hides, from the left and from below. */
   private covered(){
@@ -137,12 +131,7 @@ export class Pages{
     const beside=page.offsetWidth<screen.offsetWidth*.8
     return {left:beside?page.offsetLeft+page.offsetWidth:0,bottom:beside?0:18}
   }
-  planMetro(line:MetroLine,index:number,time:number){
-    this.trip.from(line,index,time)
-    this.app.open('trip','ride')
-  }
   show(type:Page,mode?:JourneyMode){
-    if(this.g.mode==='menu')this.finder.previous=null
     this.type=type
     this.screen.hidden=false
     this.screen.dataset.page=type
@@ -150,11 +139,8 @@ export class Pages{
     this.map.hide()
     requireNode('atlas').hidden=true
     this.page.scrollTop=0
-    if(type==='map'){
-      this.finder.open(top('City map','On the move'))
-    }else if(type==='trip'){
-      this.trip.begin(mode)
-      this.trip.render()
+    if(type==='trip'){
+      this.trip.render(this.trip.begin(mode))
     }else{
       this.page.innerHTML=type==='shift'?this.finished?shiftPage(this.finished):'':type==='pause'?this.pause():type==='settings'?this.preferences():
         type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro):type==='changes'?historyPage():help(!!this.settings.padSwap,!!this.transit)
@@ -196,7 +182,6 @@ export class Pages{
   }
   /** One step back inside the open page. False when the page itself should close. */
   back(){return this.type==='trip'&&this.trip.back()}
-  get live(){return this.type==='map'}
   pick(p:Location|StopSelection){
     if(this.type==='metro')this.transit?.locate(p)
     else if(this.type==='trip')this.trip.pick(p)
@@ -214,17 +199,13 @@ export class Pages{
   }
   update(){
     if(this.type==='settings'&&this.tab==='sound')this.scoreButtons()
-    if(this.type==='trip')return this.trip.update()
-    if(!this.live)return
-    const t=this.g.clock
-    this.map.update({player:this.g.pose,traffic:this.finder.cars.map(c=>c.entry),live:true,clock:t})
-    write('here',clock(t)+' · Locate me')
+    if(this.type==='trip')this.trip.update()
   }
   pause(){
     const g=this.g,m=this.app.metro?.journey
     const here=m?m.train?.run.trip.fi??m.station.fi:g.walking?'Helsinki':g.route.line+'  '+g.route.destination
     return top('Paused',clock(m?.clock??g.clock)+' · '+here)+
-      pauseNavigation({display:{kind:'shortcuts',touch:this.settings.touch},changeTrip:true,map:m?'diagram':undefined,
+      pauseNavigation({display:{kind:'shortcuts',touch:this.settings.touch},changeTrip:true,diagram:!!m,
         choices:{seats:!m&&!g.walking,takeControls:m?m.canTakeOver:g.mode==='ride',bird:!m}})
   }
   seating(){
@@ -325,7 +306,6 @@ export class Pages{
     this.app.setting(k,Number(n.value)/(k==='fov'?1:100))
   }
   change(n:HTMLInputElement|HTMLSelectElement){
-    if(this.live)return
     if(this.type==='trip')return this.trip.change(n)
     const k=n.dataset.setting
     if(k){

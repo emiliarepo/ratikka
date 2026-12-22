@@ -24,7 +24,7 @@ See the [X54 desk](#x54-drivers-desk) for mouse and touch controls or [gamepad](
 
 On a tram, press **C** to cycle views. Choose **1** for the driver, **2** for a window seat, **3** for the aisle, **4** to follow, **5** for trackside or **6** for the front window. Drag to look around. Scroll or pinch to zoom. Press **V** to reset the view.
 
-Press **H** to hide or restore instruments. Open the city map with **M** or a click on the minimap, or press **G** to explore in [Bird mode](#bird-mode) while the journey stays paused.
+Press **H** to hide or restore instruments. Open the map with **M** or a click on the minimap to look around, change the trip or board another tram, or press **G** to explore in [Bird mode](#bird-mode) while the journey stays paused.
 
 ### Walking and looking around
 
@@ -79,7 +79,7 @@ Settings → Controls includes a gamepad switch, independent look speed and vert
 
 Freeze a journey to explore the streamed city from above. Leave Bird mode from anywhere to return to the same point in your journey.
 
-Choose **Bird mode** in Pause or press **G** during a journey. Your journey and its sound pause. Press **G**, **Esc** or **Return to journey** to resume. **P** and **M** return directly to Pause and City map. The sun button previews a summer evening without changing your trip time or saved weather.
+Choose **Bird mode** in Pause or press **G** during a journey. Your journey and its sound pause. Press **G**, **Esc** or **Return to journey** to resume. **P** and **M** return directly to Pause and the map. The sun button previews a summer evening without changing your trip time or saved weather.
 
 | Control | Flight |
 | --- | --- |

@@ -91,7 +91,7 @@ def check(page, url, folder):
     shot('ride')
     assert page.locator('#retry').evaluate("el=>getComputedStyle(el).color")=='rgb(16, 46, 50)'
     page.keyboard.press('KeyP')
-    page.locator('#page [data-do=map]').click()
+    page.locator('#page [data-do=trip]').click()
     page.locator('#atlas canvas').first.wait_for()
     shot('live-map')
     markers = page.evaluate("""() => {

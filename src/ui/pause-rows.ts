@@ -5,22 +5,22 @@ type PauseRows=Readonly<{
   display:PauseDisplay
   changeTrip:boolean
   choices?:Readonly<{seats:boolean;takeControls:boolean;bird:boolean}>
-  map?:'diagram'
+  diagram?:boolean
   home?:'plain'
 }>
 
 /** Shared action order, with the caller still owning its menu and navigation. */
-export function pauseNavigation({display,changeTrip,choices,map,home}:PauseRows){
+export function pauseNavigation({display,changeTrip,choices,diagram,home}:PauseRows){
   const row=(action:string,label:string,glyph:IconName,key='')=>display.kind==='labeled'
     ?button(action,label,glyph,'text')
     :`<button type="button" data-do="${action}">${icon(glyph)}<span>${label}</span>${key&&!display.touch?'<kbd>'+key+'</kbd>':''}</button>`
   return '<div class="scroll"><nav class="options">'+
     row('back','Resume','play','Esc / P')+
-    (changeTrip?row('trip','Change trip','map'):'')+
-    row('map',map==='diagram'?'Line diagram':'City map','pin','M')+row('settings','Settings','settings')+
+    (changeTrip?row('trip','Change trip','map','M'):'')+
+    (diagram?row('metro','Stops and times','metro'):'')+row('settings','Settings','settings')+
     (choices?.seats?row('seats','Choose a seat','ride','K'):'')+
     (choices?.takeControls?row('take','Take the controls','cabin','Q'):'')+
-    (choices?.bird?row('bird','Bird mode','bird','G')+row('photo','Photo mode','lens','N'):'')+
+    (choices?.bird?'<div class="pair">'+row('bird','Bird mode','bird','G')+row('photo','Photo mode','lens','N')+'</div>':'')+
     row('help','Controls','key')+
     row('home',home==='plain'?'Return to main menu':'Save and return to menu','alight')+
     '</nav></div>'

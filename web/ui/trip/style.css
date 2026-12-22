@@ -1,7 +1,12 @@
+.map-controls:not(.located) button:last-child{display:none!important}
+.route-disc{display:inline-grid;place-items:center;min-width:36px;height:36px;padding:0 var(--space-3);border-radius:var(--round-2);font:var(--heavy) var(--text-4) var(--title);color:var(--ivory);flex:none}
+.line-beta{display:inline-block;vertical-align:.12em;font:var(--heavy) var(--text-1)/1.35 var(--title);letter-spacing:0;background:var(--note);color:var(--note-ink);border:1px solid var(--note);padding:0 var(--space-3);border-radius:var(--round-1);white-space:nowrap}
 /* The trip page: one panel over the whole map, a sheet on a phone held upright. */
 #screen.trip{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;--pad:24px}
 .trip #atlas{position:absolute;inset:0}
 .trip #page{position:absolute;left:max(20px,env(safe-area-inset-left));top:20px;bottom:20px;width:430px;height:auto;padding:0;border-radius:var(--round-3);box-shadow:var(--float);--pad-l:var(--pad)}
+/* A place or a tram needs less room than the whole choice, so more of the map shows. */
+.trip #page.spot{bottom:auto;max-height:calc(100% - 40px)}
 .trip-head{display:flex;flex-wrap:wrap;align-items:center;padding:var(--space-5) var(--space-5) var(--space-4);gap:0 var(--space-2);flex:none}
 .trip-head>div{flex:1;min-width:0}
 #page .trip-head h2{font-size:var(--text-6);line-height:1.12;letter-spacing:-.04em;overflow-wrap:anywhere}
@@ -85,11 +90,12 @@
  .trip-row{min-height:var(--tap)}
  .trip-rows{margin-top:var(--space-1)}
  .trip-go{padding:var(--space-4) var(--space-5) var(--space-2)}
- .trip .map-controls button:not(:last-child){display:none!important}
+ .trip .map-controls button:not(:nth-child(n+3)){display:none!important}
 }
 @media(max-height:530px) and (orientation:landscape){
  #screen.trip{--pad:14px}
  .trip #page{left:max(10px,env(safe-area-inset-left));top:10px;bottom:10px;width:386px;max-width:52vw;border-radius:var(--round-3)}
+ .trip #page.spot{max-height:calc(100% - 20px)}
  .trip-search{order:0;flex:1 1 0;margin:0 var(--space-1)}
  .trip-head [data-do=close]{order:1}
  .trip-head{flex-wrap:nowrap;padding:var(--space-3) var(--space-4) var(--space-1) var(--space-3)}

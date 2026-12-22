@@ -53,7 +53,7 @@
 #page .options{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-3) 0}
 #page .options button,.quiet{justify-content:flex-start;padding:clamp(var(--space-5),1.9vh,var(--space-7)) var(--space-1);gap:var(--space-6);font-size:var(--text-4);font-weight:var(--heavy);letter-spacing:-.02em}
 #page .options button:hover,.quiet:hover{color:var(--jade)}
-.options button:last-child{border-top:1px solid var(--faint);border-radius:0;margin-top:var(--space-4);padding-top:var(--space-6);font-size:var(--text-4)!important}
+.options>button:last-child{border-top:1px solid var(--faint);border-radius:0;margin-top:var(--space-4);padding-top:var(--space-6);font-size:var(--text-4)!important}
 .options .icon,.quiet .icon{color:var(--jade)}
 .tabs{display:flex;justify-content:space-between;border-bottom:1px solid var(--faint);gap:var(--space-4);margin:0 var(--pad) 3.2vh}
 .tabs button{min-width:var(--tap);min-height:var(--tap);font-size:var(--text-3);font-weight:var(--heavy);letter-spacing:-.02em;padding:var(--space-5) 0;color:var(--grey);border-bottom:3px solid transparent}
@@ -152,10 +152,11 @@ body[data-mode=menu] #screen:not(.mapped){backdrop-filter:none;-webkit-backdrop-
 #page .over{padding-right:42px;overflow-wrap:anywhere}
 #page .options button{min-height:var(--tap);padding:clamp(var(--space-4),1.35vh,var(--space-6)) var(--space-5);gap:var(--space-5);text-align:left;border-radius:var(--round-2);font-size:clamp(var(--text-3),2.4vh,var(--text-5))}
 #page .options button:hover{background:var(--hover)}
-#page .options button:first-child{background:var(--action);color:var(--on-action);font-size:var(--text-5);min-height:clamp(58px,8vh,78px)}
+#page .options>button:first-child{background:var(--action);color:var(--on-action);font-size:var(--text-5);min-height:clamp(58px,8vh,78px)}
 #page .options [data-do=trip]{margin:var(--space-4) 0;min-height:clamp(58px,8vh,78px);border:1.5px solid var(--action);color:var(--jade);font-size:var(--text-5)}
-#page .options button:first-child:hover{background:var(--action-hover)}
-#page .options button:first-child .icon{color:inherit}
+#page .options>button:first-child:hover{background:var(--action-hover)}
+#page .options>button:first-child .icon{color:inherit}
+#page .options .pair{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4)}
 #page .options kbd{background:transparent;font:var(--strong) var(--text-2)/1.3 var(--title);margin-left:auto;border:1px solid currentColor;border-radius:var(--round-1);padding:var(--space-1) var(--space-3);min-width:26px;text-align:center;white-space:nowrap}
 @media(max-height:500px){
  #screen[data-page=pause] header{padding-block:var(--space-4)}

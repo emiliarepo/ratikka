@@ -1,7 +1,7 @@
 import {mapColours} from './palette.js'
 import type {Location,MapStop,Network,Projection,XY} from './data.js'
 import {colour} from './palette.js'
-import type {Direction} from '../lines/model.js'
+import type {Direction} from '../trip/lines.js'
 
 const offsets={a:0,b:0,dx:0,dz:0,shared:false}
 type Node=typeof offsets & {line:string;x:number;z:number;tx:number;tz:number}

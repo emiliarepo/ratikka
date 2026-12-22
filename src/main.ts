@@ -53,7 +53,7 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   minimap:boolean
 }
 function pageAction(a:string):a is Page {
-  return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
+  return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='seats'
 }
 const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors','minimap'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
@@ -565,7 +565,7 @@ export class Player{
     if(this.game.mode!=='menu')this.stage.sound.suspend()?.catch(()=>{})
     this.hud.refresh()
     const from=this.pages.type
-    this.parent=from==='pause'?from:type==='trip'&&(from==='map'||from==='shift')?from:''
+    this.parent=from==='pause'?from:type==='trip'&&from==='shift'?from:''
     const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
@@ -588,8 +588,8 @@ export class Player{
       this.opener=null
       return
     }
-    if(this.parent==='map'||this.parent==='shift')return this.open(this.parent)
-    if(this.parent||t==='help'||t==='settings'||t==='about'){
+    if(this.parent==='shift')return this.open(this.parent)
+    if(this.parent||t==='metro'||t==='help'||t==='settings'||t==='about'){
       this.open('pause')
       this.pages.page.querySelector<HTMLButtonElement>('.options [data-do="'+t+'"]')?.focus()
       return
