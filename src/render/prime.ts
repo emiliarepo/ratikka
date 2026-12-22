@@ -67,9 +67,11 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
     show()
     after.apply(scene,args)
   }
-  scene.onBeforeRender=(_display,_scene,view)=>{
+  scene.onBeforeRender=(...args)=>{
+    const view=args[2]
     show()
     if(unseen)for(const o of scene.children)hold(o,o===root||stations.has(o))
+    before.apply(scene,args)
     if(scene.overrideMaterial)return
     const target=display.getRenderTarget()
     // The city itself is drawn last, after its reflections.

@@ -162,6 +162,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     begin(pictures=3){on=true;after=pictures},
     /** Draw everything at once again, as behind a loading cover. */
     end(){on=false},
+    /** Whether this has been in the picture as it is now, and so will not be left out. */
+    drawn:(o:T.Mesh)=>last.get(o)===o.material,
     /** Whether all of these can be drawn without a wait. Asks for the others. */
     ready(objects:readonly T.Object3D[]){
       if(!on||after>0)return true
