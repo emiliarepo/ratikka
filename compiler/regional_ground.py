@@ -24,6 +24,7 @@ from . import raised_streets
 from .anchors import FURNITURE, seat_anchors
 from .bake import filter_paved_plants
 from .crossings import reconcile
+from .road_decks import Deck, settle
 from .edges import compile_edges, flood
 from .geo import CACHE, GEODATA, GRID, ORIGIN, T, X0, X1, Z0, Z1, Feature, Layer, osm, read, registry
 from .layout import City, bridge_poly, main_surface
@@ -142,8 +143,12 @@ class PackedLand:
         self.sea = pieces(sea)
         self.inland, self.culverts = {}, []
         self.bridges = paths['bridges']
-        self.routes = [SimpleNamespace(key=k, line=sh.LineString(np.asarray(r['points'])[:, [0, 2]]))
-                       for k, r in paths['routes'].items() if r.get('vehicle') != 'sm5']
+        self.routes = []
+        for k, r in paths['routes'].items():
+            if r.get('vehicle') != 'sm5':
+                p = np.asarray(r['points'])[:, :3]
+                along = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, [0, 2]], axis=0).T))]
+                self.routes.append(SimpleNamespace(key=k, line=sh.LineString(p[:, [0, 2]]), station=along, h=p[:, 1]))
 
     def height(self, xy):
         p = np.atleast_2d(xy)
@@ -192,7 +197,7 @@ class Refit:
         window = Window(h, wet, a, b, self.city.routes)
         for deck in self.decks:
             if deck.g.dwithin(area, 12):
-                reconcile(window, deck)
+                (settle if isinstance(deck, Deck) else reconcile)(window, deck)
         h = self.relief.apply(h, wet, self.packed.ground(a, b, h.shape), a, b)
         zz, xx = np.nonzero(np.abs(h-packed) > 1e-6)
         if len(self.frozen.query(area)) and len(xx):

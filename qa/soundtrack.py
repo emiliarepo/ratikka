@@ -108,7 +108,7 @@ def exercise(browser, url, profile, touch=False):
     assert ev("score.settings.journeys==='often'")
     tap('#page [data-do="back"]')
     tap('#journeys [data-do="drive"]')
-    tap('[data-do="launch"]')
+    tap('[data-main]')
     wait('app.playing')
     wait('!score.menu&&score.ctx.state==="running"')
     assert ev('score.next-score.ctx.currentTime>0&&!score.current')

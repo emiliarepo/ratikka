@@ -1,0 +1,109 @@
+"""Bake the whole region into a new folder, then build and check its extras.
+
+    python scripts/regional_bake.py .local/region-next
+
+Uses the regional line profile, one low-priority process and single-threaded
+BLAS. The bake stops itself when the machine runs short of disk or memory.
+Logs go next to the output folder. --from extras repeats the later steps.
+"""
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+LINES = '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15'
+STEPS = ('bake', 'extras', 'validate', 'network', 'ajot')
+
+
+def room(folder):
+    """Free disk in GB, used swap in GB and free memory in per cent. Swap and memory need macOS."""
+    free = shutil.disk_usage(folder).free/2**30
+    if sys.platform != 'darwin':
+        return free, 0., 100
+
+    def ask(pattern, *command):
+        return float(re.search(pattern, subprocess.check_output(command, text=True))[1])
+    return (free, ask(r'used = *([\d.]+)M', 'sysctl', 'vm.swapusage')/1024,
+            ask(r'(\d+)%', 'memory_pressure', '-Q'))
+
+
+def healthy(folder):
+    free, swap, memory = state = room(folder)
+    print(time.strftime('%H:%M:%S'), 'disk %.0f GB, swap %.1f GB, memory %.0f%% free' % state, flush=True)
+    return free > 25 and swap < 18 and memory > 10
+
+
+def web_folder(output):
+    """The network check wants the compiled client beside the city, so link both into one folder."""
+    web = output.with_name(f'{output.name}-web')
+    web.mkdir(exist_ok=True)
+    for source in [*(p for p in (ROOT/'web').iterdir() if p.name != 'city'), output]:
+        link = web/('city' if source == output else source.name)
+        link.unlink(missing_ok=True)
+        link.symlink_to(source)
+    return web
+
+
+def commands(output):
+    python = sys.executable
+    return dict(bake=[python, '-Bu', '-m', 'compiler.bake'],
+                extras=[python, 'scripts/isolated_extras.py', str(output)],
+                validate=[python, '-m', 'compiler.validate'],
+                network=['node', 'qa/network.mjs', str(web_folder(output)/'city')],
+                ajot=['node', 'qa/ajot.mjs', str(output)])
+
+
+def run(step, command, env, output):
+    log = output.with_name(f'{output.name}-{step}.log')
+    with log.open('w') as stream:
+        child = subprocess.Popen(['nice', '-n', '15', *command], cwd=ROOT, env=env, stdout=stream,
+                                 stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            while child.poll() is None:
+                try:
+                    child.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    if not healthy(output.parent):
+                        raise SystemExit(f'Stopped {step}: too little disk or memory')
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGTERM)
+                child.wait()
+    print(step, 'exit', child.returncode, log, flush=True)
+    return child.returncode
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--from', dest='first', choices=STEPS, default='bake')
+    args = parser.parse_args()
+    output = args.output.resolve()
+    if args.first == 'bake' and output.exists():
+        parser.error('Choose a new folder')
+    if not (ROOT/'web/core/spatial.js').is_file() or not (ROOT/'sources/walkers/routes.mjs').is_file():
+        parser.error('Run npm ci first. The extras and checks use the compiled client')
+    if not healthy(output.parent):
+        parser.error('Too little disk or memory')
+    env = dict(os.environ, RATIKKA_LINES=LINES, RATIKKA_OUT=str(output), OPENBLAS_NUM_THREADS='1',
+               OMP_NUM_THREADS='1', VECLIB_MAXIMUM_THREADS='1', GDAL_CACHEMAX='64', PROJ_NETWORK='OFF',
+               NODE_OPTIONS='--max-old-space-size=12288')
+    failed = []
+    for step in STEPS[STEPS.index(args.first):]:
+        command = commands(output)[step]
+        if run(step, command, env, output):
+            failed.append(step)
+            # Later checks still say something about a finished city.
+            if step in ('bake', 'extras'):
+                break
+    sys.exit(f'Failed: {", ".join(failed)}' if failed else 0)
+
+
+if __name__ == '__main__':
+    main()

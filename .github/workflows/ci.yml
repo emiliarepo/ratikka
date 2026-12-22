@@ -91,4 +91,5 @@ jobs:
             tests/test_abutment_audit.py \
             tests/test_compiler_autofixes.py \
             tests/test_leikkaus.py \
-            tests/test_railcross.py
+            tests/test_railcross.py \
+            tests/test_move.py

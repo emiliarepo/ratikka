@@ -1,10 +1,10 @@
 import {tramConnection} from './transfers.js'
 import * as T from 'three'
 import type {VehicleState} from '../tram/index.js'
-import {centres,doors} from './interior.js'
+import type {TrainInterior} from './interior.js'
 
 // One texture for the counter-facing ceiling indicators, TFTs and WC plaque.
-export function passengerDisplays(){
+export function passengerDisplays({centres,doors,wc:shift}:TrainInterior){
   const canvas=document.createElement('canvas')
   canvas.width=1024
   canvas.height=512
@@ -37,7 +37,7 @@ export function passengerDisplays(){
     }
     if(i===2){
       const wc=new T.Mesh(plaque,material)
-      wc.position.set(-.029,2.64,8.65-centres[i])
+      wc.position.set(-.029,2.64,8.65+shift-centres[i])
       wc.rotation.y=Math.PI/2
       room.add(wc)
     }

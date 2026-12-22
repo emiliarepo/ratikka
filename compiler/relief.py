@@ -6,7 +6,7 @@ rules use only local windows, so a full bake and a pass over finished tiles
 give the same vertices on both sides of a tile edge.
 """
 import numpy as np
-from scipy.ndimage import distance_transform_edt, gaussian_filter, grey_closing, minimum_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, grey_closing, maximum_filter, minimum_filter
 from scipy.spatial import cKDTree
 import shapely as sh
 
@@ -189,6 +189,18 @@ def batters(h, free, solid=None, rising=None):
     return out
 
 
+def footings(h, solid):
+    """Take the survey's trace of a facade off the ground along both sides of it.
+
+    Such a ridge pokes out through the drawn wall. Ground beside a building is
+    never higher than all ground four metres in and out."""
+    if not solid.any():
+        return h
+    rim = np.where(solid, distance_transform_edt(solid), distance_transform_edt(~solid)) <= 2
+    cap = maximum_filter(np.where(rim, -np.inf, h), size=9, mode='nearest')
+    return np.where(rim & np.isfinite(cap), np.minimum(h, cap+.2), h)
+
+
 def lids(h, covered):
     """Carry the street over covered track. The survey sees through to the rails.
 
@@ -230,7 +242,11 @@ def thresholds(h, doors, solid, halls, x0, z0):
         floor = min(sill, np.percentile(front, 10)) if len(front) else sill
         # The doorway itself keeps its sill, so the paving still meets it.
         under = np.where(d < 6, sill, floor-.3)
-        level = np.where(inside[a] & (owner[a] == hall) & (hall > 0) & (d < HALL), np.minimum(ground, under), level)
+        # Ground level with the sill is the floor people walk on. Only what rises above it goes.
+        walked = sill if sill < floor+1 else floor
+        intrudes = smooth((ground-walked-.15)/.3)
+        level = np.where(inside[a] & (owner[a] == hall) & (hall > 0) & (d < HALL),
+                         ground+(np.minimum(ground, under)-ground)*intrudes, level)
         out[a] = np.where(first, level, out[a])
         near[a] = np.minimum(near[a], d)
     return out
@@ -296,6 +312,7 @@ class Relief:
 
     def fixed(self, x0, z0, shape, doors=True):
         """Structures that keep their fitted ground, buildings, and their two-metre rim."""
+        from .quays import _ZONES
         from .space import burned
         from rasterio.transform import Affine
         area = sh.box(x0, z0, x0+shape[1], z0+shape[0])
@@ -304,9 +321,11 @@ class Relief:
             (city.tracks, 3), (city.bridges, 5), (city.crossings, 5),
             (city.platforms, 3)) for f in layer.near(area, r)]
         shapes += [(self.doors[i], 1) for i in self.index.query(area)] if doors else []
-        # Barriers, steps and stacked paths carry their own surveyed levels.
+        # Barriers, steps and stacked paths carry their own surveyed levels. Outside the
+        # quays nothing draws a retaining wall, and its bare step would show as teeth.
         for f in city.ways.near(area, 3):
-            if (f.get('barrier') in ('wall', 'retaining_wall', 'city_wall') or
+            if (f.get('barrier') in ('wall', 'city_wall') or
+                    f.get('barrier') == 'retaining_wall' and f.g.intersects(_ZONES) or
                     f.get('highway') == 'steps' or f.get('railway') == 'platform' or
                     f.get('railway') in ('rail', 'subway', 'light_rail', 'tram')
                     and f.get('tunnel') in (None, 'no')):
@@ -334,6 +353,9 @@ class Relief:
         soil = np.isin(ground, (GROUND, GRASS, WOOD, SHRUB, SOIL, FLOWERS))
         shoreline = soil | np.isin(ground, (ROCK, SAND))
         soft = clearance((~shoreline & ~wet) | fixed | beside)
+        # Doors hold their sills here too: a sill is never above all ground around it.
+        held = kept if doors else fixed
+        h = np.where(held | wet, h, footings(h, solid))
         out = banks(h, wet, signed, soft)
         out = batters(out, soil & ~wet & ~fixed & (signed > 2), solid, beside)
         changed = np.abs(out-source) > 1e-6

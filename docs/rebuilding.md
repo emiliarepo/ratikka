@@ -59,13 +59,38 @@ After the bake finishes, keep the same `RATIKKA_LINES` and geodata settings. Wit
 
 Run this before adding Metro or packaging a release. To check the result, run `RATIKKA_OUT=.local/trial .venv/bin/python -m compiler.validate` with the same line profile. The helper leaves the standard build receipt unchanged.
 
+## Bake a few tiles
+
+A full bake spends about an hour and a half before its first tile, mostly on parsing map text and painting the whole region. To try a compiler change on a few tiles, keep the sources in an indexed file and compile only the area:
+
+```sh
+.venv/bin/python scripts/area_store.py .local/area.sqlite     # once per source update, 2 GB
+.venv/bin/python scripts/area_bake.py STAGE .local/trial --base REVISION --at pasila=-1034,-3848,1
+```
+
+`--at` takes a local point or a tile name, then a radius in tiles. Repeat it for more places. `REVISION` is the commit that baked `STAGE`.
+
+The script compiles the area twice, with the compiler of that commit and with your working tree, and puts the difference on top of the finished stage. Ground that a later step replaced, such as railway beds, authored places and Metro cuts, stays as it is. Without a compiler change no file changes. `.local/trial` is a complete stage that shares all other files with `STAGE` through links. The client opens only digests it knows, so add the hash of `.local/trial/release.json` to `reviewedRegional` in a local build to look at it. The result of the old compiler is kept for the next try.
+
+Some things need a full bake: the far horizon, lamps, traffic and walking routes, and rules that read ground more than 380 m away.
+
 ## The regional city
 
 The published city covers the whole Metro and the Ring Rail loop. It starts from the central list followed by `,15`.
 
 1. Assemble the wider map with `python sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
-2. Bake to a separate folder and build its extras as above.
-3. Add the Ring Rail with `python -m compiler.ring_city BASE NEW_CITY .local/ring.json PBF`. See `--help` for shorter stretches, and [commuter rail](commuter-rail.md) for what it adds.
+2. Fetch the [land cover](sources.md) and run `python sources/lamps/fetch.py`. The bake skips missing lamps without a warning.
+3. Run `python scripts/regional_bake.py .local/region-next`. It sets the line profile, bakes, builds the extras and runs the checks. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
+4. Add the railways and pack the city. `LIVE` is the published stage. `SHEETS` holds the three northern MML sheets, normally `.local/sources/extent/raw`. `ring.json` comes from `python -m compiler.ring_rail`.
+
+```sh
+.venv/bin/python scripts/stage_region.py .local/region-next LIVE .local/regional-next \
+  --ring .local/ring.json --pbf .local/sources/osm/Helsinki.osm.pbf --terrain .local/sources/extent/raw
+```
+
+The script runs `ring_city`, `regional_rail`, `under_tracks` and `over_tracks` in that order. `--ground` gives `regional_rail` the bake from before the passenger tracks were cut in, because the other tracks take [their heights](coast-line.md#the-profile) from uncut ground, and `under_tracks` lowers tunnel roofs and bridge slabs that would stand in the way of a train, and `over_tracks` lifts street and path bridges to 5 m above the rails. `--work` with an earlier work folder reuses these steps. Keep the bake: a later change to tracks, bridges or paths then needs only this step, about ten minutes.
+
+Fourteen tiles keep the ground and buildings of the published stage, because the client's Metro rooms were fitted to them. [Commuter rail](commuter-rail.md) describes what the railway steps add.
 
 Comparing, approval and publishing are in the [city bake skill](../.agents/skills/city-bake/SKILL.md).
 

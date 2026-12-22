@@ -88,9 +88,9 @@ def check_map(page):
     page.evaluate("""() => {
       ratikka.pages.form.key='12-0'
       ratikka.pages.form.index=0
-      ratikka.pages.show('drive')
+      ratikka.pages.trip.render()
     }""")
-    click("launch")
+    page.click("[data-main]")
     page.wait_for_function("!ratikka.loading && ratikka.game.mode==='drive'")
     click("map")
     page.wait_for_function("window.atlasReady")

@@ -674,6 +674,11 @@ class Painter:
 
     def deck(self, way, p):
         """Bridge deck heights in metres N2000, or None where the deck has its own shape."""
+        near = [d for d in self.city.crossings.near(way.g) if way.id in (d.get('members') or ()) and
+                d.get('source') == 'road']
+        if near:
+            from .road_decks import run
+            return run(near, p)
         for d in self.city.crossings.near(way.g):
             if way.id not in (d.get('members') or ()) or not d.get('axis') or d.get('meshLevels'):
                 continue

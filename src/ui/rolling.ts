@@ -1,17 +1,17 @@
+import {isTrain,trainNames,trains,trainStock} from '../core/train-type.js'
 import type {Routes} from '../core/route.js'
 import type {Turns} from '../core/duties.js'
 import {supportsX54,supportsValmet,valmetNumber,x34Number,type Stock as Model} from '../core/stock.js'
 type Stock=Exclude<Model,'sparakoff'>
-import {icon} from './art.js'
 
-export const labels:Record<Model,string>={sm5:'Sm5',x54:'Artic X54',x34:'Artic X34',valmet:'Valmet MLNRV II',sparakoff:'SpåraKOFF'}
+export const labels:Record<Model,string>={...trainNames,x54:'Artic X54',x34:'Artic X34',valmet:'Valmet MLNRV II',sparakoff:'SpåraKOFF'}
 const choices:readonly Stock[]=['x54','x34','valmet']
 
 // Keep fleet identities separate when the route changes or the player tries
 // the other tram. The vector preview works before its 3D model loads.
 export class RollingStock {
   preference:Stock='x54'
-  private readonly numbers:Record<Stock,number>={sm5:36,x54:638,x34:441,valmet:109}
+  private readonly numbers:Record<Stock,number>={sm5:36,sm7:7,x54:638,x34:441,valmet:109}
 
   constructor(private readonly routes:Routes,private readonly turns:Turns){}
 
@@ -20,7 +20,7 @@ export class RollingStock {
   }
 
   current(key:string):Stock{
-    if(this.routes[key]?.vehicle==='sm5')return 'sm5'
+    if(this.routes[key]?.vehicle==='sm5')return trainStock(this.routes[key].line)
     if(!this.allows(key))return 'x54'
     if(this.preference==='x54'&&!supportsX54(key,this.routes))return 'valmet'
     return this.preference
@@ -33,7 +33,7 @@ export class RollingStock {
 
   number(key:string,value:number){
     const model=this.current(key)
-    if(model==='sm5'?Number.isInteger(value)&&value>=1&&value<=81:model==='valmet'?valmetNumber(value):model==='x34'?x34Number(value):Number.isInteger(value)&&value>=638&&value<=647){
+    if(isTrain(model)?Number.isInteger(value)&&value>=1&&value<=trains[model].units:model==='valmet'?valmetNumber(value):model==='x34'?x34Number(value):Number.isInteger(value)&&value>=638&&value<=647){
       this.numbers[model]=value
     }
   }
@@ -45,24 +45,22 @@ export class RollingStock {
 
   list(key:string):[number,string][]{
     const model=this.current(key)
-    const [first,length]=model==='sm5'?[1,81]:model==='x34'?[403,70]:model==='valmet'?[71,42]:[638,10]
+    const [first,length]=isTrain(model)?[1,trains[model].units]:model==='x34'?[403,70]:model==='valmet'?[71,42]:[638,10]
     return Array.from({length},(_,i)=>{
       const number=first+i
       return [number,String(number)]
     })
   }
 
-  picker(key:string){
-    if(!this.allows(key))return ''
-    const stock=this.current(key)
-    const available=choices.filter(kind=>kind!=='x54'||supportsX54(key,this.routes))
-    return '<div class="fleet-choice" role="group" aria-label="Tram model">'+available.map(kind=>
-      `<button type="button" class="car-choice" data-do="vehicle" data-stock="${kind}" aria-pressed="${stock===kind}">
-        ${portrait(kind)}<span>${labels[kind]}</span>${stock===kind?icon('check'):''}</button>`).join('')+'</div>'
+  /** The models a player can pick on this line. */
+  models(key:string):readonly Stock[]{
+    return this.allows(key)?choices.filter(kind=>kind!=='x54'||supportsX54(key,this.routes)):[this.current(key)]
   }
 }
 
-function portrait(stock:Stock){
+/** A side view of a tram, or nothing for a train. */
+export function portrait(stock:Stock){
+  if(isTrain(stock))return ''
   const wheels=(centres:number[])=>centres.map(x=>
     `<circle cx="${x}" cy="27.4" r="2.8" fill="#192831"/><circle cx="${x}" cy="27.4" r="1.25" fill="#a6b0a7"/>`).join('')
   const section=(x:number,w:number,count:number,door:boolean)=>{

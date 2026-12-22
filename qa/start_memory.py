@@ -14,6 +14,7 @@ from pathlib import Path
 
 from qa.browser import OUT, ROOT, sync_playwright
 from qa.regional_selector import pinned_city
+from qa.trip import choose, go
 
 LIBC = ctypes.CDLL('/usr/lib/libSystem.dylib')
 
@@ -219,16 +220,11 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None, then=()
             note('at menu')
             page.evaluate('__gpu.peak=0;__gpuBig.length=0;__long.length=0;__beats.length=0')
             page.locator('#menu [data-do=ride]').tap()
-            page.locator('#route-dir').wait_for()
-            page.locator('#route-dir').tap()
-            page.locator(f'.line-list [data-line="{key.split("-")[0]}"]:visible').first.tap()
-            if page.evaluate('ratikka.pages.form.key') != key:
-                page.locator('[data-do=swap]:visible').first.tap()
-            assert page.evaluate('ratikka.pages.form.key') == key
-            page.locator('#station').select_option(label=stop)
+            page.locator('.line-tile').first.wait_for()
+            choose(page, key, stop, touch=True)
             sampler.phase = 'start'
             began = time.monotonic()
-            page.locator('[data-do=launch]:visible').first.tap()
+            go(page, 'ride', touch=True)
             page.wait_for_function('ratikka.playing&&!ratikka.loading&&document.querySelector("#load").hidden')
             result['under way'] = page.evaluate('Math.round(performance.now())')
             result['start seconds'] = round(time.monotonic() - began, 1)

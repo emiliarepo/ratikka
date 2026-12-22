@@ -1,11 +1,13 @@
+import {calm} from './calm-sky.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group} from 'three'
+import {Group,Raycaster,Vector3} from 'three'
 import {CityView} from '../web/view/city.js'
 import {Ground,Levels,hydrate,localSurface,type Tile} from '../web/core/spatial.js'
 import {indexMesh,type Mesh} from '../web/core/triangles.js'
 import {list} from '../web/core/rc.js'
 import {decodeEdges} from '../web/edges/index.js'
+import {terrainKit} from '../web/view/terrain.js'
 
 const zeros=(n:number)=>Buffer.alloc(n).toString('base64')
 const plain={
@@ -64,6 +66,33 @@ test('tile hydration retains identity, renderer fields and optional legacy data'
   const ground=new Ground({cells:[tile.key],sea:-1,materials:['grass']},{bridges:[],platforms:[]})
   ground.tiles.set(tile.key,tile)
   assert.equal(ground.identify(-10,390).feature?.id,'seed 47')
+})
+
+test('ground beside a slanting wall is walked where it is drawn',()=>{
+  // The land north of the line z = 90 + x/3 lies 3 m higher.
+  const h=new Int16Array(193**2),moved:number[]=[]
+  const line=(x:number)=>90+x/3
+  for(let z=0;z<193;z++)for(let x=0;x<193;x++){
+    const off=z-line(x),n=z*193+x
+    h[n]=(off<=0?500:200)+x
+    if(off<=-1||off>=1)continue
+    const dz=Math.round(-off*100)+(off<=0?-4:4)
+    if(Math.abs(dz)<=100)moved.push(n&255,n>>8,0,dz&255)
+  }
+  const encoded=(rows:number[])=>Buffer.from(rows).toString('base64')
+  const wall=hydrate({...plain,i:0,k:0,plants:[],h:Buffer.from(h.buffer).toString('base64'),shift:encoded(moved)})
+  assert.equal(wall.shift?.points.size,moved.length/4)
+  const mesh=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm()).create(wall,0)
+  mesh.updateMatrixWorld()
+  const ray=new Raycaster(),down=new Vector3(0,-1,0)
+  for(let i=0;i<400;i++){
+    const x=5+i*.4517%180,z=line(x)+(i*.6180339%1-.5)*5
+    ray.set(new Vector3(x,20,z),down)
+    const drawn=ray.intersectObject(mesh)[0].point.y
+    assert.ok(Math.abs(localSurface(wall,x,z).y-drawn)<1e-3,`${x} ${z}`)
+  }
+  for(const shift of ['',5,encoded([1,2,3]),encoded([255,255,0,0]),encoded([0,0,101,0])])
+    assert.throws(()=>hydrate({...plain,shift}),/shift/)
 })
 
 test('malformed tile payloads fail at ingress',()=>{

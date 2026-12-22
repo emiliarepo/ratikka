@@ -12,11 +12,19 @@ export interface Direction {
   stops: readonly {code:string, name:string, name_sv?:string}[]
 }
 
-export function directionLabel(d:Direction){
-  if(d.vehicle!=='sm5'||d.stops[0]?.name!==d.destination)return d.destination
+/** The stop that tells the two ways round the airport ring apart. */
+function ringStop(d:Direction){
+  if(d.vehicle!=='sm5'||d.stops[0]?.name!==d.destination)return
   const airport=d.stops.findIndex(s=>s.name==='Lentoasema')
-  const via=d.stops.slice(0,Math.max(0,airport)).find(s=>s.name==='Tikkurila'||s.name==='Myyrmäki')
-  return via?via.name+' → Lentoasema → '+d.destination:d.destination
+  return d.stops.slice(0,Math.max(0,airport)).find(s=>s.name==='Tikkurila'||s.name==='Myyrmäki')?.name
+}
+export function directionLabel(d:Direction){
+  const via=ringStop(d)
+  return via?via+' → Lentoasema → '+d.destination:d.destination
+}
+export function wayLabel(d:Direction){
+  const via=ringStop(d)
+  return via?'Round trip by '+via+' and the airport':'→\u00a0'+d.destination
 }
 
 /** Depot runs keep their names in traffic and on displays, but nobody picks one. */
@@ -24,8 +32,9 @@ const offered=(d:Direction,current:Direction|null=null)=>!isNonRevenueLine(d.lin
 
 export function reverse<T extends Direction>(directions:readonly T[],current:T):T|undefined {
   if(current.vehicle==='sm5'){
-    const other=current.line==='I'?'P':'I'
-    return directions.find(d=>d.vehicle==='sm5'&&d.line===other&&d.ride===current.ride&&
+    // The Ring Rail runs both ways round under two letters. Other lines come back as themselves.
+    const other=current.line==='I'?'P':current.line==='P'?'I':current.line
+    return directions.find(d=>d.vehicle==='sm5'&&d.line===other&&d.key!==current.key&&d.ride===current.ride&&
       d.stops[0].name===current.destination&&d.destination===current.stops[0].name)
   }
   return directions.find(d=>d.line===current.line&&d.key!==current.key&&d.ride===current.ride)

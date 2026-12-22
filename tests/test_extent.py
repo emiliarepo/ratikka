@@ -154,11 +154,26 @@ def test_kivenlahti_dem_opt_in_and_priority(tmp_path, monkeypatch):
 
 
 def test_regional_margin_around_metro_and_ring_rail():
-    from sources.extent.build import REGIONAL_TILES, T
-    left, top, right, bottom = (i*T for i in REGIONAL_TILES)
+    from sources.extent.build import REGIONAL_INNER, T
+    left, top, right, bottom = (i*T for i in REGIONAL_INNER)
     # Extremes of both rail walks and the eastern and western Metro supplements.
-    assert min(-17521.234-left, -17334.062-top,
+    # Kauklahti station on the coast line is the furthest west.
+    assert min(-17521.234-left, -19173-left, -17334.062-top,
                right-11071.087, bottom-3178.864) >= 1500
+
+
+def test_trains_run_out_of_sight_past_the_edge():
+    from sources.extent.build import REGIONAL_INNER, REGIONAL_STRIP, REGIONAL_TILES, T
+    # The client draws a train up to 520 m away, and it is gone 38 m before its track ends.
+    assert (REGIONAL_INNER[0]-REGIONAL_TILES[0])*T >= 520+38
+    assert (REGIONAL_INNER[1]-REGIONAL_TILES[1])*T >= 520+38
+    inner, outer = sh.box(*REGIONAL_INNER), sh.box(*REGIONAL_TILES)
+    strip = [sh.box(i, k, i+1, k+1) for i, k in REGIONAL_STRIP]
+    assert all(outer.covers(t) and not t.intersection(inner).area for t in strip)
+    # One strip in the west and one in the north, each from the edge to the end of the tiles.
+    west, north = sorted(sh.get_parts(sh.union_all(strip)), key=lambda g: g.bounds[0])
+    assert west.bounds[0] == outer.bounds[0] and west.intersection(inner).length == 1
+    assert north.bounds[1] == outer.bounds[1] and north.intersection(inner).length == 1
 
 
 def test_regional_survey_priority_and_integrity(tmp_path, monkeypatch):
@@ -180,8 +195,25 @@ def test_regional_survey_priority_and_integrity(tmp_path, monkeypatch):
     area = sh.box(1,1,3,3)
     records = build.sheets(area, True, cache=tmp_path, regional=True)
     assert list(records) == ['nls/L4141.tif', 'nls/L4143.tif',
+                             'extent/raw/L4131D.tif', 'extent/raw/L4131F.tif',
                              'extent/raw/L4134B.tif', 'extent/raw/L4134D.tif',
                              'extent/raw/L4134F.tif', build.WEST_SHEET]
     (tmp_path/'nls/L4143.tif').write_bytes(b'changed')
     with pytest.raises(ValueError, match='Unexpected SHA-256'):
         build.sheets(area, True, cache=tmp_path, regional=True)
+
+
+def test_second_extract_completes_ways_cut_at_the_edge(tmp_path):
+    import osmium
+    from sources.extent.build import merge
+    header = '<osm version="0.6">'
+    node = '<node id="{0}" version="1" lat="60.1" lon="24.{0}"/>'
+    way = '<way id="7" version="1"><nd ref="1"/><nd ref="2"/><tag k="highway" v="path"/></way>'
+    (tmp_path/'a.osm').write_text(header+node.format(1)+way+'</osm>')
+    (tmp_path/'b.osm').write_text(header+node.format(1)+node.format(2)+way+'</osm>')
+    out = tmp_path/'out.osm.pbf'
+    for _ in range(2):
+        merge(out, tmp_path/'a.osm', tmp_path/'b.osm')
+    found = [obj.is_way() and [n.location.valid() for n in obj.nodes]
+             for obj in osmium.FileProcessor(out).with_locations()]
+    assert found == [False, False, [True, True]]

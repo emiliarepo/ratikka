@@ -1,9 +1,10 @@
-import {CanvasTexture,LinearMipmapLinearFilter,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace,BufferAttribute,type Group} from 'three'
+import {CanvasTexture,MeshBasicMaterial,SRGBColorSpace,BufferAttribute,type Group} from 'three'
 import {Batch,group,paint,type Ink,type Point} from '../view/mesh.js'
 import type {Berth} from './berths.js'
 import {ROW,drawDial,status,timeOf,type Departure,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
 import {roomLight} from './hall-light.js'
+import {slabs} from './slabs.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
 type Place=(u:number,v:number,h:number)=>Point
@@ -13,27 +14,7 @@ const pale=0xc3beb4,rib=0xaaa59b,black=0x1d2022,dark=0x505256,gold=0xb98a45,crea
 
 // The hall is 9.6 m to a tile: warm grey stone with broad diagonal bands.
 const TILE=9.6
-function stone(){
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=512
-  const c=canvas.getContext('2d')
-  if(!c)throw Error('The Pasila floor requires a 2D canvas context')
-  c.fillStyle='#877f75'
-  c.fillRect(0,0,512,512)
-  let seed=7
-  const random=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32
-  for(let j=0;j<32;j++)for(let i=0;i<16;i++){
-    const band=(i*2+j)%16<6?0:1,n=(band?166:139)+random()*12-6
-    c.fillStyle=`rgb(${Math.round(n)},${Math.round(n*.955)},${Math.round(n*.89)})`
-    c.fillRect(i*32+1,j*16+1,31,15)
-  }
-  const map=new CanvasTexture(canvas)
-  map.wrapS=map.wrapT=RepeatWrapping
-  map.minFilter=LinearMipmapLinearFilter
-  map.anisotropy=8
-  map.colorSpace=SRGBColorSpace
-  return map
-}
+const stone=()=>slabs('#877f75',(i,j)=>(i*2+j)%16<6?139:166)
 
 // Trades and colours are ours. The real shops change, and their names are trademarks.
 const shops:[string,string,number][]=[

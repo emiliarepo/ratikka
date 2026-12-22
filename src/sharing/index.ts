@@ -1,9 +1,11 @@
 import {record,list,numbers,finite} from '../core/rc.js'
+import type {RouteData} from '../core/route.js'
+import {checkMeets,type Meet} from '../core/trains.js'
 
 export type Knot = [number,number]
 export interface Span {owner:string, other:string, knots:Knot[]}
 export type Conflict = [string,string,number,number]
-export interface Sharing {version:1, spans:Span[], crossings?:Conflict[]}
+export interface Sharing {version:1, spans:Span[], crossings?:Conflict[],meets?:Meet[]}
 export type RailSharing = ReturnType<typeof createSharing>
 
 function key(value: unknown): value is string {
@@ -24,6 +26,7 @@ export function checkSharing(data: unknown): asserts data is Sharing {
       y=pair[1]
     }
   }
+  if(data.meets!==undefined)checkMeets(data.meets)
   if(data.crossings===undefined)return
   if(!list(data.crossings))throw Error('Invalid rail crossings')
   for(const row of data.crossings){
@@ -45,7 +48,18 @@ function interpolate(knots: Knot[], s: number) {
   return x + (s - a) / (b - a) * (y - x)
 }
 
-export function createSharing(data?: unknown) {
+/** The part of a table between two positions on its first route, with both routes moved along. */
+function cut(knots: Knot[], from: number, to: number, shift: number, other: number): Knot[] {
+  const lo = Math.max(from, knots[0][0]), hi = Math.min(to, knots[knots.length-1][0])
+  if (hi - lo < 4) return []
+  const inner = knots.filter(([s]) => s > lo && s < hi)
+  return [[lo, interpolate(knots, lo)!], ...inner, [hi, interpolate(knots, hi)!]]
+    .map(([s, t]): Knot => [s + shift, t + other])
+}
+const flip = (knots: Knot[]) => knots.map(([s, t]): Knot => [t, s])
+
+/** routes has the lines that use other tracks near Helsinki. They share track where the route they come from does. */
+export function createSharing(data?: unknown, routes: Record<string,Pick<RouteData,'of'|'common'|'length'>> = {}) {
   if (data != null) checkSharing(data)
   const pairs = new Map<string,Map<string,Knot[][]>>()
   const secondary = new Map<string,Knot[][]>()
@@ -70,8 +84,20 @@ export function createSharing(data?: unknown) {
     for (const tables of targets.values()) tables.sort((a, b) => a[0][0] - b[0][0])
   }
 
+  const derived = new Map<string,Knot[][]>()
   function ranges(from: string, to: string) {
-    return pairs.get(from)?.get(to) ?? []
+    const a = routes[from], b = routes[to]
+    if (!a?.of && !b?.of) return pairs.get(from)?.get(to) ?? []
+    const id = from+'|'+to, known = derived.get(id)
+    if (known) return known
+    const one = a?.of ?? from, two = b?.of ?? to
+    const whole = Math.min(a?.length ?? 0, b?.length ?? 0)
+    const tables: Knot[][] = one === two ? [[[0, 0], [whole, whole]]] : pairs.get(one)?.get(two) ?? []
+    const everything = {from: 0, to: Infinity, shift: 0}, p = a?.common ?? everything, q = b?.common ?? everything
+    const result = tables.map(knots => cut(knots, p.from, p.to, 0, 0)).filter(k => k.length)
+      .map(knots => flip(cut(flip(knots), q.from, q.to, q.shift, p.shift))).filter(k => k.length)
+    derived.set(id, result)
+    return result
   }
 
   function map(from: string, to: string, s: number) {

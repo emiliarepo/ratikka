@@ -1,3 +1,4 @@
+import {trainNames,trainStock} from '../core/train-type.js'
 import {icon} from '../ui/glyphs.js'
 import {colour} from '../kartta/palette.js'
 import {directionLabel,lineRows,runningDays,isBeta,reverse,stationConnections,type Direction} from './model.js'
@@ -69,7 +70,7 @@ function directory<T extends Direction>(directions:readonly T[],current:T|null,c
     const names=document.createElement('span'),small=document.createElement('small')
     const days=runningDays(d.line)
     names.textContent=platform?directionLabel(d):d.stops[0].name+' – '+directionLabel(d)
-    small.textContent=platform?'From '+d.stops[0].name:d.vehicle==='sm5'?'Sm5':d.line.startsWith('M')?'Metro':days
+    small.textContent=platform?'From '+d.stops[0].name:d.vehicle==='sm5'?trainNames[trainStock(d.line)]:d.line.startsWith('M')?'Metro':days
     if(isBeta(d))addBeta(names)
     if(small.textContent)names.append(small)
     row.append(disc(d.line),names)
@@ -124,7 +125,7 @@ function directory<T extends Direction>(directions:readonly T[],current:T|null,c
   if(!platform&&matchMedia('(pointer:fine)').matches)search.focus({preventScroll:true})
 }
 
-export function lineBar<T extends Direction>(root:HTMLElement,directions:readonly T[],current:T|null,choose:(d:T|null)=>void,live=false){
+export function lineBar<T extends Direction>(root:HTMLElement,directions:readonly T[],current:T|null,choose:(d:T|null)=>void){
   const open=()=>directory(directions,current,choose)
   root.className='line-bar'
   const face=document.createElement('div')
@@ -132,7 +133,7 @@ export function lineBar<T extends Direction>(root:HTMLElement,directions:readonl
   root.replaceChildren(face)
   const field=button('',open)
   field.className='line-choice'
-  field.id=live?'find-dir':'route-dir'
+  field.id='find-dir'
   field.value=current?.key??''
   field.setAttribute('aria-haspopup','dialog')
   const sign=document.createElement('span'),small=document.createElement('small'),strong=document.createElement('strong')
@@ -149,8 +150,7 @@ export function lineBar<T extends Direction>(root:HTMLElement,directions:readonl
   const opposite=current&&reverse(directions,current)
   if(opposite){
     const swap=button('')
-    if(!live&&current.ride)swap.dataset.do='swap'
-    else swap.onclick=()=>choose(opposite)
+    swap.onclick=()=>choose(opposite)
     swap.title='Reverse direction'
     swap.setAttribute('aria-label',swap.title)
     swap.className='line-swap'
