@@ -118,16 +118,22 @@ def levels(ways, chosen, taken, land):
                 through = 10 if a not in (0, len(pts)-1) else 1
                 edges[key(pts[a])].append((key(pts[b]), (s[j]-s[i])/rank/through))
                 lengths[key(pts[a])].append((key(pts[b]), s[j]-s[i]))
-    picked = {f.id for f in chosen}
+    picked, weak = {f.id for f in chosen}, set()
     for node in edges:
         spot = sh.Point(node)
         deck = next((d for d in taken.near(spot, .5) if d.get('axis') and not d.get('meshLevels')), None)
         if deck is not None:
             fixed[node] = float(grade(deck.get('axis'), np.array([node]))[0])
             continue
-        found = [bank(land, w.g, node) for w in ways.near(spot, .02)
-                 if w.id not in picked and w.get('highway') and not traversable(w) and
-                 w.get('tunnel') in (None, 'no') and node in (key(w.g.coords[0]), key(w.g.coords[-1]))]
+        joined = [w for w in ways.near(spot, .02)
+                  if w.id not in picked and w.get('highway') and not traversable(w) and
+                  w.get('tunnel') in (None, 'no') and node in (key(w.g.coords[0]), key(w.g.coords[-1]))]
+        # Stairs lead away from a bridge to another level, so they say little about its own.
+        if all(w.get('highway') == 'steps' for w in joined):
+            weak.add(node)
+            if len(edges[node]) > 1:
+                continue
+        found = [bank(land, w.g, node) for w in joined]
         if found:
             fixed[node] = float(np.median(found))
             if np.ptp(found) > STOREY:
@@ -146,6 +152,13 @@ def levels(ways, chosen, taken, land):
                  for a in found if abs(a-b) < STOREY]
         if pairs:
             fixed[node] = max(pairs, key=lambda q: (q[1], q[0]))[0]
+    # A bridge to a door or to the top of a stair is level when the ground there is too far below or above.
+    for f in chosen:
+        ends = stops[f.id][0][1], stops[f.id][-1][1]
+        for node, other in (ends, ends[::-1]):
+            if node in weak and len(edges[node]) == 1 and other in fixed and other not in weak and \
+                    abs(fixed[node]-fixed[other]) > STEEP[is_road(f)]*max(f.g.length, 4):
+                fixed[node] = fixed[other]
     out = dict(fixed)
     free = [n for n in edges if n not in fixed]
     for n in free:

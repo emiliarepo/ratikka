@@ -238,3 +238,21 @@ def test_a_bridge_end_where_two_levels_meet_takes_the_level_of_the_other_end(low
     down = way(lower_name, [(0, 0), (-10, 8)], highway='footway')
     decks = build(*APPROACH, BRIDGE, LOWER, down, land=land)
     assert road_decks.run(decks, [[0, 0], [30, 0]]) == pytest.approx(10, abs=.05)
+
+
+@pytest.mark.parametrize('stairs', [False, True])
+def test_a_footbridge_to_a_door_or_a_stair_is_level(stairs):
+    # The bridge leaves the bank at 10 m and ends over the cutting, where the ground is at 4 m.
+    path = way('path', [(-40, 0), (0, 0)], highway='footway')
+    bridge = way('bridge', [(0, 0), (15, 0)], highway='footway', bridge='yes', layer='1')
+    down = [way('stairs', [(15, 0), (24, 0)], highway='steps')] if stairs else []
+    decks = build(path, bridge, *down)
+    assert np.allclose(road_decks.run(decks, [[0, 0], [14, 0]]), 10, atol=.05)
+
+
+def test_a_stair_in_the_middle_of_a_footbridge_does_not_pull_it_down():
+    a = way('a', [(0, 0), (15, 0)], highway='footway', bridge='yes', layer='1')
+    b = way('b', [(15, 0), (30, 0)], highway='footway', bridge='yes', layer='1')
+    ends = [way('west', [(-40, 0), (0, 0)], highway='footway'), way('east', [(30, 0), (70, 0)], highway='footway')]
+    decks = build(*ends, a, b, way('stairs', [(15, 0), (15, 9)], highway='steps'))
+    assert np.allclose(road_decks.run(decks, [[1, 0], [15, 0], [29, 0]]), 10, atol=.05)
