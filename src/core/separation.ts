@@ -158,7 +158,9 @@ function observeWait<K extends object|string>(
 
 // Feed the cab's own jerk-limited brake. The final bound also protects a
 // reversing driver and covers an already unsafe initial speed or steep grade.
-export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: readonly Car[],project: Projection=distance,roadRoom?:RoadRoom,stock?:Stock){
+const HELD_MARGIN=40
+/** Moves the cab. Returns true while other traffic keeps the driver from going faster. */
+export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: readonly Car[],project: Projection=distance,roadRoom?:RoadRoom,stock?:Stock):boolean{
   const dir=cab.direction,v=Math.abs(cab.speed)
   const car={key:cab.route.key,s:cab.s,speed:cab.speed,flip:cab.flip,uid:'own',stock}
   const rail=clearance(car,traffic,project,dir,stock==='sm5'?trainSpacing:spacing)
@@ -178,6 +180,8 @@ export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: read
     cab.holding=true
     cab.brake=1
   }
+  // A careful driver slows down before the brake takes over.
+  return room<=stop+HELD_MARGIN&&!cab.open&&!cab.doors
 }
 
 // Each held duty keeps its immutable service-day offset and a separate chart
