@@ -40,7 +40,7 @@ async function retryOnBoard(t:TestContext,journey:MetroJourney,ride:MetroSave){
   })
   const stage={routes:game.routes,sound:{context(){}},prepareEmergence:view.prepare.bind(view)}
   const client:MetroClient=Object.assign(Object.create(MetroClient.prototype),{
-    app:{stage,game,play(){plays++}},network:{journey,reset(){}},
+    app:{stage,game,play(){plays++}},network:{journey,reset(){},render(){return true}},
   })
   await assert.rejects(client.continueJourney(ride),/Missing city tiles/)
   assert.match(String(errors.mock.calls[0]?.arguments[1]),/503/)

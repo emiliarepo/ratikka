@@ -1,15 +1,11 @@
 import * as T from 'three'
 import type {CityView} from './city.js'
+import {waiting} from './prime.js'
 import type {createRainlight} from '../rainlight/index.js'
 
 type City=Pick<CityView,'active'>
 type Settings={touch:boolean; quality:number; reflections:boolean}
 type Rainlight=Pick<ReturnType<typeof createRainlight>,'compile'|'prepare'>
-type Program=NonNullable<T.WebGLRenderer['info']['programs']>[number]
-
-function waiting(program:Program){
-  return 'isReady' in program&&typeof program.isReady==='function'&&program.isReady()===false
-}
 
 const pause=(ms=0)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 

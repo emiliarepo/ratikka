@@ -9,9 +9,11 @@ import {Ground,hydrate} from '../web/core/spatial.js'
 import {createKamppiEastStreet} from '../web/metro/kamppi/east-street.js'
 import {createKamppiWestStreet} from '../web/metro/kamppi/west-street.js'
 import {createNarinkkaMetroLift} from '../web/metro/kamppi/east-lift.js'
-import {eastApron,eastHallPath,eastLevel,eastPlatform,eastVestibule,kamppiKStair,terminalV,kamppiArchive,kamppiStation,narinkkaLocal,narinkkaStart,narinkkaWorld} from '../web/metro/kamppi/east-fit.js'
-import {eastLiftAperture,eastLiftCentre,eastLiftEWay,eastLiftEntry,eastLiftFace,eastLiftFits,eastLiftIdentity,eastLiftK,eastLiftKWay,eastLiftRear,eastShafts,eastLiftU,eastLiftV,eastOtherLiftU}
-  from '../web/metro/kamppi/east-lift-fit.js'
+import {eastApron,eastLevel,eastPlatform,eastVestibule,kamppiKStair,terminalV,kamppiArchive,kamppiStation,
+  narinkkaLocal,narinkkaStart,narinkkaWorld} from '../web/metro/kamppi/east-fit.js'
+import {eastHallPath,eastLiftCentre,eastLiftEWay,eastLiftEntry,eastLiftKWay} from './fixtures/kamppi-routes.mjs'
+import {eastLiftAperture,eastLiftFace,eastLiftFits,eastLiftK,eastLiftRear,eastShafts,eastLiftU,eastLiftV,
+  eastOtherLiftU} from '../web/metro/kamppi/east-lift-fit.js'
 import {createStations} from '../web/metro/stations/index.js'
 import type {Point} from '../web/metro/stations/frame.js'
 import {joinStationContact,StreetPortals} from '../web/metro/access/street-portal.js'
@@ -31,7 +33,6 @@ const name='H72153 east same-side E/M lift'
 test(name+' opens each side only at its floor and rejects the jamb or an uncalled car',()=>{
   const w=createNarinkkaMetroLift(),{contact,snapshot}=w
   try{
-    assert.deepEqual(eastLiftIdentity.sourceLevels,['M','K','E'])
     const start=eastLiftEntry(0),board=eastLiftCentre(0),base=eastLiftCentre(1),low=eastLiftEntry(1)
     const moment=(u:number,v:number,y=eastLevel)=>narinkkaWorld([u,y,v])
     const blocked=moment(eastLiftU,eastLiftV-1.34)

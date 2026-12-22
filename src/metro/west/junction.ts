@@ -111,7 +111,3 @@ export function harbourFit(station:Station,door:Entrance,streets:readonly Street
     },
   }
 }
-
-export function harbourWall(start:number,s:number,wide:number){
-  return s<start+harbourMouth.corner?harbourMouth.side:wide
-}

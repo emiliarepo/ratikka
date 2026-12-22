@@ -256,3 +256,28 @@ Regional OSM footprints retain single recognised building:material values and ex
 [Rail equipment](../compiler/rail_equipment.py) reuses the BBBike Helsinki OSM extract (SHA-256 `46686832838e0abf876d372330a4d1f7749d6ccb5930363a22b33e2009f67b09`, © OpenStreetMap contributors, ODbL 1.0). Signal records retain the OSM node ID. Positions snap to a compiled track within 1.5 m and shift 3 m to a clear side. Side, orientation, dark double-sided heads and dimensions are scenic estimates. They convey no movement authority.
 
 The compiler estimates gantries at 48 m intervals with a 2.55 m minimum post offset from all track centrelines. It excludes the authored Helsinki approach, mapped bridges, railway tunnels, platforms and compiled station islands and decks. Wide yards and fragmented ways can have gaps. Messenger spans follow the compiled grade between supports on the same line up to 72 m apart. The sag and five intermediate droppers per span are illustrative.
+
+## Coast line snapshots
+
+Fetched on 22 December 2026 for the [coast line](coast-line.md). They stay in the local cache under `coast/`. The game doesn't use them yet. The HSL station maps and the agency's design maps, with hashes, are in that guide.
+
+| File | Source and terms | SHA-256 |
+| --- | --- | --- |
+| `hsl_lahiljuna_06_2026.pdf` | HSL commuter train map. All rights with HSL. | `a6051f2028174f87354bef3cc94b2b1b1100859338195c94a847faa9285f7c88` |
+| `Helsinki-2026-12-19.osm.pbf` | [BBBike](https://download.bbbike.org/osm/bbbike/Helsinki/), modified 19 December 2026 16:27 UTC. © OpenStreetMap contributors, ODbL 1.0. Compared only. The build keeps the pinned extract. | `482ceecd60604fb277dcac2a228c3194b72230f86b6dee9ffb4266c51391b2b7` |
+| `kauklahti-west.osm` | [OSM API](https://api.openstreetmap.org/api/0.6/map?bbox=24.555,60.172,24.600,60.190), same terms | `d97729f1e23cf0b3dbe2f4cd8604f729c93b42be1d0a8956d59ca5e521860425` |
+| `L4131D.tif` | [National Land Survey 2 m model](https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L41/), CC BY 4.0 | `b24fe31eeb761f50fcd7a595f478965c4ccbd021d6bf5711343d5d1e5523c34a` |
+| `L4131F.tif` | Same | `0820e0fd17eecda16239f395e01a9edd5132bcdcd5592e6620ee34a41b3aa808` |
+
+Fintraffic's [infra-api](https://rata.digitraffic.fi/infra-api/) 0.8 is open under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit it as `Source: Fintraffic / digitraffic.fi, license CC 4.0 BY`. Coordinates are EPSG:3067. The list of all tracks timed out, so the 93 tracks on these two stretches were fetched one by one and saved in one file.
+
+| Data | Requested as | SHA-256 |
+| --- | --- | --- |
+| Tracks | `raiteet/ID.json`, 93 requests | `f339b9b6595230e4a584b1654d4cf88124de286467b4f8b965e58fc00e19a629` |
+| Platforms | `laiturit.json` | `c813f154ae53d20ad2281ef77b50ae9df291e841d6e29030c5e311a0b99ce276` |
+| Switches | `vaihteet.json` | `3e29e27a7dbc2c1ff42829a43e22583cf6cfd45f2ef2bdea90c1b713b904c49c` |
+| Bridges | `sillat.json` | `72e0b32f43a71ca48e75178a27e9a2364be8d16731ba6d41b9492a89ff32136e` |
+| Tunnels | `tunnelit.json` | `7f6160a9c9cba007207fe17706e1473a8e002cf4e82a0a59b473577271123bee` |
+| Level crossings | `tasoristeykset.json` | `78d0f217f3db964ba2bf022137e46473d19d8f261175561fa3607249647d2d30` |
+| Traffic operating points | `rautatieliikennepaikat.json` | `500cda975350d8e924b76be6ee955b9d11ab8ed563ec3f655c02ab31625854c5` |
+| Railway lines | `radat.json` | `0ea26c26e6dcaf3e31d29afc3772e651c528cc5379e05fd9dd032c6183d43f55` |

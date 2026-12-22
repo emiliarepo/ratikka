@@ -50,7 +50,8 @@ export function createTrace(store:Store|undefined,now=()=>performance.now(),date
       write()
     },
     /** Where the game is now. Only the newest line is kept. */
-    latest(line:string){
+    latest(line:string,facts:Facts={}){
+      Object.assign(current.facts,facts)
       current.latest=stamp()+line
       write()
     },
