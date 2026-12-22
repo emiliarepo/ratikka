@@ -98,3 +98,7 @@ export function doorsOf(route:Route,{s,uid,stop=-1,doors:open=0,doorSide=1,run}:
   const last=route.stops.length-1
   return {uid,track:Number(at.platform)||0,leaves:stop<last,ends:stop===last,doors}
 }
+/** Every long-distance train that stands at a platform now. */
+export function atPlatforms(routes:Readonly<Record<string,Route>>,traffic:readonly (Entry&{key:string})[]){
+  return traffic.flatMap(t=>routes[t.key].far?doorsOf(routes[t.key],t)??[]:[])
+}

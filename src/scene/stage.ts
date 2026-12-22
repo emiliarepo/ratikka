@@ -40,6 +40,7 @@ import {Session,helsinkiTime,stopPoint,type StartOptions,type JourneyInput,type 
 import {timetabled,type Departures} from '../stations/rail/departures.js'
 import {Cab,railAdhesion} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
+import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {routesFrom,mod} from '../core/route.js'
 import {DutyTable,surfaceRoutes} from '../travel/duties.js'
 import {fitBridges} from '../town/bridges/index.js'
@@ -88,7 +89,7 @@ export interface StageSettings {
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; night:number; watery?:number
   dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean
-  trains?:Session['traffic']; own?:{key:string; s:number; doors?:number}|null
+  trains?:Session['traffic']; own?:{key:string; s:number; doors?:number}|null; far?:readonly AtPlatform[]
   contactHeight(p:{x:number; y:number; z:number}):number
 }
 type StageStart=StartOptions|{mode:'menu'}
@@ -770,7 +771,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const {season,weather}=settings
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,
       weather,wind:seasonalWind(season,weather,time),night:sky.u.night.value,
-      trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors}}
+      trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors},far:atPlatforms(routes,game.traffic)}
     const preview=lens.bird?.sky
     if(preview)Object.assign(ctx,preview,{wind:seasonalWind(preview.season,preview.weather,time)})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')

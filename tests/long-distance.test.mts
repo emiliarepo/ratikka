@@ -5,7 +5,7 @@ import {spacingTo} from '../web/travel/separation.js'
 import {trains} from '../web/vehicles/train-type.js'
 import {createFarTrains} from '../web/vehicles/long-distance/index.js'
 import {vehicle} from '../web/travel/step-aside.js'
-import {ahead,behind,doorsOf,farSections,vehiclesOf} from '../web/vehicles/long-distance/spec.js'
+import {ahead,atPlatforms,behind,doorsOf,farSections,vehiclesOf} from '../web/vehicles/long-distance/spec.js'
 
 const line=(key:string,more:object)=>new Route(key,{length:4000,first:58,last:3700,line:'IC',vehicle:'sm5',
   points:Array.from({length:2001},(_,i):Point=>[0,0,-i*2]),speed:Array<number>(2001).fill(160),
@@ -80,4 +80,9 @@ test('the doors of a waiting train are beside the platform and stay where they a
   assert.equal(at({stop:-1}),null,'on the way')
   assert.equal(at({stop:1}),null,'beyond the edge of the map')
   assert.equal(doorsOf(into,{s:3700,uid:'ic',stop:1,doors:1,run})?.ends,true)
+})
+
+test('only long-distance trains at a platform are listed for the passengers',()=>{
+  const base={uid:'a',speed:0,doors:1,run},list=atPlatforms(routes,[{...base,key:'N32-0',s:58,stop:0},{...base,key:'N32-0',s:900,stop:-1},{...base,key:'R-0',s:58,stop:0}])
+  assert.deepEqual(list.map(t=>t.uid),['a'])
 })

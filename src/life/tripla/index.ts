@@ -14,6 +14,7 @@ interface Frame {
   dt:number;clock?:number;hour?:number;share?:number;camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'|'reversedDepth'>;
   trams?:readonly (Tram&{key?:string;s?:number})[];walker?:Point|null;
   people:(StreetPerson&{d:number})[];cars:(StreetVehicle&{d:number})[]
+  far?:readonly AtPlatform[]
   join?:Parameters<ReturnType<typeof createHall>['update']>[0]['join']
 }
 type Pedestrian=ReturnType<ReturnType<typeof circuit>['at']> & {
@@ -38,6 +39,7 @@ function pasila(value:unknown):value is Pasila{
 import {Frustum,Matrix4,Sphere} from 'three'
 import {demand} from '../central-passengers/flow.js'
 import {seed} from '../people/kit.js'
+import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 import {createHall} from './hall.js'
 
 const c=Math.cos(.233),s=Math.sin(.233)
@@ -182,7 +184,7 @@ export function createVaihto(paths:unknown,ground:DeckGround){
   }
 
   let away=true
-  return {update({dt,clock=0,hour=8,share=1,camera,trams=[],walker,people:out,cars:vehicles,join}:Frame){
+  return {update({dt,clock=0,hour=8,share=1,camera,trams=[],walker,people:out,cars:vehicles,join,far=[]}:Frame){
     const focus=camera.position
     if((focus.x+700)**2+(focus.z+3133)**2>500**2){away=true;return}
     frustumOf(frustum,matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
@@ -194,6 +196,7 @@ export function createVaihto(paths:unknown,ground:DeckGround){
     }
     away=false
     hall.update({dt,clock,level:demand(hour)*share,hour,trains:trams,
+      far:far.filter(({doors:[d]})=>d?.open>.6&&Math.hypot(d.x+700,d.z+3300)<600),
       eye:{u:east(focus),v:south(focus),y:focus.y},
       walker:walker&&Math.abs(walker.y-31)<4?{u:east(walker),v:south(walker)}:null,
       seen:(u,v,y)=>visible(u,v,y,1.5),out:out,world,yaw:.233,join})

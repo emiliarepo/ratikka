@@ -8,6 +8,8 @@ interface Train {key?:string;s?:number;doors?:number}
 interface Moment {
   dt:number;clock:number;hour:number;level:number;eye:Eye;walker?:Spot|null
   trains:readonly Train[]
+  /** Long-distance trains that stand here with open doors. */
+  far?:readonly {uid:string;track:number}[]
   seen(u:number,v:number,y:number):boolean
   out:(StreetPerson&{d:number})[]
   world(u:number,v:number):{x:number;z:number}
@@ -40,7 +42,7 @@ const STREET:readonly (readonly Spot[])[]=[
 const KIOSK={u:24.2,v:-104.05},PLACES=6
 /** People each second at the busiest hour, how that changes while nobody sees the street or
  *  while the player is on a platform, and how many a train of the timetable brings up. */
-const THROUGH=.62,INSIDE=1.12,BELOW=.35,KIOSKS=.062,ARRIVING=12,MOST=130
+const THROUGH=.62,INSIDE=1.12,BELOW=.35,KIOSKS=.062,ARRIVING=12,ARRIVING_FAR=20,MOST=130
 const random=(id:number)=>seed(id)/4294967296
 interface Place extends Spot {yaw:number;sits?:boolean}
 /** People who stay: on the four long benches, at the shop windows, and in twos where they have met. */
@@ -227,6 +229,10 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
       const id=keys[0]+stop
       if(!here)open.delete(id)
       else if(!open.has(id)){open.add(id);coming[stairOf(Number(track))]+=ARRIVING*level}
+    }
+    for(const {uid,track} of now.far??[])if(!open.has(uid)){
+      open.add(uid)
+      coming[stairOf(track)]+=ARRIVING_FAR*level
     }
     if(step_>0&&people.length<MOST){
       if((through+=rate*step_)>=1){
