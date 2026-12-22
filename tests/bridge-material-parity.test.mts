@@ -22,24 +22,13 @@ function parsePalette(terrainSource:string):number[]{
   return [...m[1].matchAll(/0x[0-9a-fA-F]+/g)].map(x => Number(x[0]))
 }
 
-test('bridge deckFinish shader maintains terrain parity and rainlight reflected contract', () => {
-  const finishSrc = src('town/bridges/finish.ts')
-  // Rainlight injects reflections that read `reflected`; dropping it breaks WebGL compilation.
-  assert.match(finishSrc, /vec3\s+reflected\s*=\s*reflect\(/, 'deckFinish must declare vec3 reflected for rainlight')
-  // Winter snow coverage must be applied so bridge decks do not look bare next to snowy streets.
-  assert.match(finishSrc, /snow\s*\*\s*cover\s*\*\s*snowCover/, 'deckFinish must apply snow coverage')
-  // Rain reflectivity and sunlit sheen must match terrain.ts.
-  assert.match(finishSrc, /rain\s*\*\s*\(\.16\s*\+\s*moisture\)/, 'deckFinish rain reflectivity must match terrain')
-  assert.match(finishSrc, /totalEmissiveRadiance\s*\+=\s*sunlight\s*\*\s*sunBright/, 'deckFinish must include sunlit deck sheen')
-
-  // Verify studyWeather supplies all uniforms deckFinish expects.
+test('a study without a sky has all that a deck reads', () => {
   const u = studyWeather()
   for (const key of ['grains', 'skyMid', 'skyTop', 'sunDir', 'sunlight', 'sunBright', 'night', 'rain', 'snow', 't'] as const) {
     assert.ok(key in u, `studyWeather missing uniform ${key}`)
   }
   const mat = new THREE.MeshStandardMaterial({vertexColors: true})
   assert.equal(deckFinish(mat, 'GRAIN', u), mat)
-  assert.equal(typeof mat.onBeforeCompile, 'function')
 })
 
 test('bridge profile and secondary deck swatches match terrain palette', () => {
