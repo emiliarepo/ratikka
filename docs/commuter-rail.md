@@ -39,7 +39,7 @@ One builder draws every type. A type is data plus three drawing functions:
 | `sm5-face.ts`, `sm7-face.ts` | The shape of the nose, and the face drawn on it |
 | `finish.ts`, `sm7-print.ts` | The print sheet: signs, marks, stripes and the view through the windows |
 
-To add the Sm4 or Sm2, write those four, add the type to `trains` and `trainTypes`, and name its lines. Every type draws in 5 calls when it stands still and 20 when it runs. An Sm7 has 8,200 triangles far away and 30,500 close up, against 10,500 and 33,000 for an Sm5.
+To add the Sm4 or Sm2, write those four, add the type to `trains` and `trainTypes`, and name its lines. Every type draws in 5 calls when it stands still and 20 when it runs. An Sm7 has 8,200 triangles far away and 30,800 close up, against 10,500 and 33,000 for an Sm5.
 
 T trains use the Sm7 too, but the platforms at Pukinmäki are about 78 m long in the city data, so T keeps the Sm5 for now.
 
