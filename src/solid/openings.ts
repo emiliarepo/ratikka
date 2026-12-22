@@ -83,13 +83,6 @@ export function wallCoverage(triangles:readonly Triangle[]){
   }
 }
 
-export const openingShader=`
-  uniform sampler2D openings;
-  vec4 openingAt(int index){
-    return texelFetch(openings,ivec2(index%256,index/256),0);
-  }
-`
-
 interface Wall {
   dx:number;dz:number;nx:number;nz:number;distance:number
 }

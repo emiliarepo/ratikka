@@ -23,6 +23,7 @@ export const ownTexture=<M>(stand:Texture,get:(material:M)=>Texture)=>{
   node.mergeable=false
   return node
 }
+export const ownNumber=<M>(get:(material:M)=>number)=>uniform(0,'float').onObjectUpdate(({material})=>get(material as M))
 export const ownTriple=<M>(get:(material:M)=>Vector3)=>uniform(new Vector3(),'vec3').onObjectUpdate(({material})=>get(material as M))
 
 /** Three's `equal` for a list: is the value one of these? */
