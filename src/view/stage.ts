@@ -64,6 +64,7 @@ import {createLighting} from './lighting.js'
 import {CityView} from './city.js'
 import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
 import {Lens} from './lens.js'
+import {posts,wires} from './clearance.js'
 import {createShadows} from './shadows.js'
 import {showers} from './showers.js'
 import {loadHorizon} from './horizon-stream.js'
@@ -518,6 +519,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const game=new Session(routes,table,city.ground)
   const weatherFX=showers(scene,sky)
   const track=createTrack(rails,paths,table,{mobile:pointer.matches,stream:true,streamPlatforms:true})
+  lens.clearance.stand(posts(track.poleMap,track.furniture))
+  lens.clearance.wires=()=>wires(Object.values(routes).filter(route=>route.vehicle!=='sm5'))
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
   const optics=createOptics(display,scene,camera,sky,city)

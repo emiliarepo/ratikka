@@ -221,7 +221,16 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
       return
     }
   }
-  return {lengths,centres,doors,seats,joint,lane:spec.lane,minZ,maxZ,halfWidth,occupied,freeSeat,sectionAt,floorAt,beside,aisle,stand,stride,
+  /** The outline of each section near a place. */
+  function outline(route:Route,t:BodyState,p:Horizontal,room:number){
+    const mid=route.pose(t.s)
+    if(Math.hypot(mid.x-p.x,mid.z-p.z)>halfTrain+room+3)return []
+    return spec.sections(route,t.s,t.flip).map((a,i)=>{
+      const c=Math.cos(a.yaw),s=Math.sin(a.yaw),w=halfWidth+.2,l=lengths[i]/2+.3
+      return {y:a.y,ring:[[-w,-l],[w,-l],[w,l],[-w,l]].map(([x,u]):[number,number]=>[a.x+x*c+u*s,a.z-x*s+u*c])}
+    })
+  }
+  return {lengths,centres,doors,seats,joint,outline,lane:spec.lane,minZ,maxZ,halfWidth,occupied,freeSeat,sectionAt,floorAt,beside,aisle,stand,stride,
     seatInSight,pose,atDesk,portals,entrance,board,walkingIn,landing,guardBody,
     // A method, so that a saloon with richer doors still satisfies Saloon.
     enter(portal:Entrance<D>,p:Partial<Rider>){return enter(portal,p)}}
