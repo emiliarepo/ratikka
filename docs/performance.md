@@ -47,6 +47,10 @@ Railway switches are planned from the track map once, 3 ms a frame behind the ti
 
 `src/view/warm.ts` compiles materials behind the loading screen, with at most 800 ms a phase and 600 ms for the monument loader. Three small meshes that are never drawn keep the ground programs alive when tiles go. If you change those materials, check their cache keys there. Phones and Light skip the speculative part. A late asset or a quality change can still compile a shader during travel.
 
+During a ride a touch device leaves a new shape out of the picture until its shader is compiled and its pictures are uploaded (`src/view/hold.ts`). The distant view of a tile stays until the tile is ready. Vehicles and the Metro network are never left out, so they can still wait for a shader. A desktop waits as before.
+
+Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. Such a shader took 100–350 ms with the CPU slowed four times, and no warm-up can cover them all.
+
 ## When the graphics context is lost
 
 The game saves the trip, stops the clock, clears input and suspends sound, then rebuilds from the scene. After 12 seconds it also offers a reload. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.
@@ -54,6 +58,8 @@ The game saves the trip, stops the clock, clears input and suspends sound, then 
 ## Cab drives on a Mac
 
 Street views skip other trains that are more than 15 m below the eye and over 310 m inside both tunnel ends. Their timetable goes on. Without this, a tram above a Metro train stalled while the train was built.
+
+Other Metro trains are made in steps of a few milliseconds a frame, from 450 m away, and appear at 310 m. The detailed model starts at 130 m, or earlier when time runs fast, and replaces the coarse one at 86 m. The old model stays until the new one is whole. After a jump, trains in view are made at once.
 
 One run each on the regional city on 21 December 2026 ([#529](https://github.com/emiliarepo/ratikka/pull/529)): memory after collection was 942 MiB on line 12 and 882 MiB on M1, and the longest frame gaps were 22.7 and 22.3 ms. Repeat with `python -m qa.driving_frames PACKAGE --long`.
 

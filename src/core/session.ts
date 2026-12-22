@@ -5,6 +5,7 @@ import {unit} from '../lahijuna/interior.js'
 import {Separation,trainSpacing,drive,spacing,turnbackOccupied} from './separation.js'
 import type {StreetSurface,RailSurface} from './spatial.js'
 import {stepWalker} from './stride.js'
+import {Solids,type Bystander,type SolidGround} from './solids.js'
 import {displayService} from './depot.js'
 import {ShiftTracker,handling,type ShiftSummary} from './shift.js'
 import type {DrivenCar} from './driver-shift.js'
@@ -36,6 +37,7 @@ export type JourneyInput=DriveInput & WalkInput
 export type JourneyTable=Timetable & TrafficTable
 export interface Pedestrian extends Position,Rider {}
 export interface JourneyGround extends PlatformGround,WalkGround<Pedestrian> {
+  tiles?:SolidGround['tiles']
   passageSurface?:StreetSurface
   rata?:RailSurface
   spawn(x:number,z:number,radius:number):Position|null
@@ -264,6 +266,9 @@ export class Session{
   /** Free metres ahead of the driver's tram, when something stands on the track. */
   declare obstacle?:(s:number,direction:number)=>number
   traffic:SessionTraffic[]
+  /** Furniture and other people in the way of the player on foot. */
+  solids?:Solids
+  bystanders:readonly Bystander[]=[]
   controlled:string|null
   displaced:string|null
   ride:Ride|null
@@ -276,6 +281,7 @@ export class Session{
     this.routes=routes
     this.table=table
     this.ground=ground
+    if(ground)this.solids=new Solids(ground)
     this.rate=1
     this.clock=66276
     this.separation=new Separation(table,this.clock)
@@ -759,7 +765,10 @@ export class Session{
     if(!this.walker||!this.ground)throw Error('Missing walking surface')
     this.ground.passageSurface?.advanceStreetLifts?.(this.walker,dt)
     this.ground.rata?.advanceStreetLifts?.(this.walker,dt)
-    this.meters+=stepWalker(this.walker,this.velocity,input,dt,this.ground)
+    const {x,y,z}=this.walker
+    stepWalker(this.walker,this.velocity,input,dt,this.ground)
+    this.solids?.guide(this.walker,{x,y,z},dt,this.bystanders)
+    this.meters+=Math.hypot(this.walker.x-x,this.walker.z-z)
   }
   advance(real:number,input:JourneyInput={}){
     if(this.paused||this.mode==='menu')return
