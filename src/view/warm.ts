@@ -61,7 +61,8 @@ export function createWarmup(display:T.WebGLRenderer,scene:T.Scene,camera:T.Came
         const before=programs().length,end=performance.now()+12
         const one=new T.Group(),was=display.getRenderTarget(),cuts=display.clippingPlanes
         try{
-          display.setRenderTarget(target)
+          // Setting even the same target again moves the picture by a pixel at some sizes.
+          if(target!==was)display.setRenderTarget(target)
           display.clippingPlanes=planes
           while(next<drawn.length&&programs().length<before+3&&performance.now()<end){
             const o=drawn[next++]
@@ -72,7 +73,7 @@ export function createWarmup(display:T.WebGLRenderer,scene:T.Scene,camera:T.Came
           }
         }finally{
           display.clippingPlanes=cuts
-          display.setRenderTarget(was)
+          if(target!==was)display.setRenderTarget(was)
         }
         const patience=performance.now()+2500
         do await pause()
