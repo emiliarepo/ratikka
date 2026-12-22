@@ -151,11 +151,11 @@ Start 1 and 2 first if not all can run. Then 6, 4, 3 and 5.
 
 ## What WebGPU makes possible
 
-The measured share comes from line 12 on 22 December 2026 on a busy M-series Mac, before the packages above. One draw costs 12 to 13 µs of script. A frame outside has about 570 draws and 8.6 ms of rendering. The gains are estimates until somebody measures them.
+The measured share comes from a profile of line 12 on 22 December 2026, on a very busy Mac and before the packages above. A frame outside has about 680 draws. Three spends 5.2 ms of script on them, or 7 to 8 µs each, where WebGL spent about 2 ms. No single step stands out, so only fewer draws help. The gains are estimates until somebody measures them.
 
 | Idea | What it needs | First estimate |
 | --- | --- | --- |
-| Static tiles in one go: recorded bundles, then culling in a compute shader and indirect draws | Ground, houses, bridges, landmarks, wires, trees and platforms are about 260 of 570 draws. Merge their materials first. | 2 to 3 ms less script in each frame, and streets can be seen from further away |
+| Static tiles in one go: recorded bundles, then culling in a compute shader and indirect draws | Ground, houses, bridges, landmarks, wires, trees and platforms are about 260 of the draws. `BundleGroup` records the draws of a tile and replays them until the tile changes. The compute shader needs merged materials. | About 2 ms less script in each frame, and streets can be seen from further away |
 | Many real lamps, sorted into screen tiles | The lamp list of `optics/lamps.ts` in a storage buffer. Replaces its depth pass. | Hundreds of lamps that also light walls, people and wet ground. Costs 0.5 to 1.5 ms of graphics time. |
 | Ambient occlusion | Depth and normals after the main pass, at half size | Depth in doorways, under vehicles and trees. 0.5 to 1.5 ms of graphics time. |
 | Temporal anti-aliasing | Motion vectors for instances, vehicles and leaves | Quiet wires and twigs. Can replace four-fold sampling, so close to free, but ghosting needs work. |
