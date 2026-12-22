@@ -11,6 +11,12 @@ export interface StreetPerson extends MovingActor {
   sill?:Sill
   aboard?:boolean
   footing?:Footing
+  /** A ticket inspector's plain dark clothes and hi-vis vest. */
+  officer?:boolean
+  /** Holding a card reader. */
+  checking?:boolean
+  /** A penalty fare stuck to the forehead. */
+  fined?:boolean
 }
 export interface Passenger extends StreetPerson {pose:'sit'}
 export interface StreetVehicle extends MovingActor {braking?:boolean;pitch?:number;type?:string}
