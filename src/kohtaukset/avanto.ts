@@ -4,14 +4,14 @@ import {beat,blend,glance,Mover,towards,type Scene} from './staging.js'
 
 const steel=0xb9c3ca
 // Where the ground ends and the sea begins, straight behind the scene.
-const SHORE=4,SEA=-.13
+const SHORE=4
 
 /** A swimmer swears that the water is lovely. Everything about them disagrees. */
 export const avanto:Scene={
   id:'avanto',station:'Rastila',x:9379.2,y:.35,z:-4178.8,yaw:-2.356,room:3.7,length:44,
   gate:{fromHour:8,toHour:21},
   build(part){
-    // Handrails that lead down to the water. In winter they end at the ice hole.
+    // Handrails that lead down to the water.
     const rails=part(1,({rod,box})=>{
       for(const s of sides){
         rod(steel,new V(s*.45,0,-.5),new V(s*.45,1,-.5),.024)
@@ -20,15 +20,6 @@ export const avanto:Scene={
       }
       for(let i=0;i<4;i++)box(0x2f7f83,0,.02,-.8-i*.33,.8,.03,.3)
     })
-    // Dark water with a sawn edge, and the blocks that came out of it.
-    const hole=part(1,({box})=>{
-      box(0x0d2329,0,.02,0,1.7,.02,1.9)
-      for(const s of sides){
-        box(0xdceef4,s*.89,.035,0,.1,.05,2)
-        box(0xdceef4,0,.035,s*.97,1.7,.05,.1)
-      }
-      for(let i=0;i<4;i++)box(i%2?0xb9dbe6:0xcfe8ef,1.35+.04*Math.sin(i*5),.13,-.75+.5*i,.55,.2,.4,0,.12*Math.sin(i*7))
-    },'paint')
     const flask=part(1,({rod})=>{
       rod(0x2d6a4f,new V(0,-.13,0),new V(0,.12,0),.045)
       rod(steel,new V(0,.12,0),new V(0,.17,0),.036)
@@ -49,7 +40,7 @@ export const avanto:Scene={
       // The friend goes to see for themselves, and comes back wiser.
       const testing=t>24&&t<36
       if(testing){
-        if(friend.x>-1.05&&friend.z<-.4)friend.to(-1.05,-.6,1.3,dt)
+        if(friend.x>-1.05&&friend.z<-.4)friend.to(-1.1,-.3,1.3,dt)
         else if(friend.to(0,SHORE-.75,1.3,dt))friend.face(Math.PI,dt)
       }else{
         // Rather faster on the way back, round the swimmer.
@@ -90,7 +81,6 @@ export const avanto:Scene={
       const f=fell===undefined?0:Math.min(1,(t-fell)/.55)
       towel(his,undefined,-.32,1.02*(1-f*f)+.01,.05,0,0,(1-f)*1.4)
       rails(base,undefined,0,floor(0,SHORE-.8),SHORE-.6)
-      if(season==='winter')hole(base,undefined,0,SEA,SHORE+1.1)
     }
   }
 }
