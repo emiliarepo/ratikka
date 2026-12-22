@@ -7,6 +7,7 @@ import {flag,four,number,pair,triple} from './nodes.js'
 import {lightOf} from './lit.js'
 
 type F=Node<'float'>
+type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 /** Squares of the ground, in metres, and how many there are along a side around the eye. */
 const SIDE=8,ACROSS=48
@@ -123,15 +124,23 @@ export class Lamplight {
       use(this.at(o).toVar(),this.at(o.add(1)).toVar())
     })
   }
+  /** Find the square of a place in the world. Does nothing where there are no lamps. */
+  private where(p:V3,run:(first:Node<'int'>)=>void,also?:Node<'bool'>){
+    const square=floor(p.xz.div(SIDE)).sub(this.corner).toVar()
+    const lit=this.lit.and(square.x.greaterThanEqual(0)).and(square.y.greaterThanEqual(0)).and(max(square.x,square.y).lessThan(ACROSS))
+    If(also?lit.and(also):lit,()=>run(int(square.y.mul(ACROSS).add(square.x)).mul(MOST/PACK).toVar()))
+  }
+  /** Look up the lamps that may reach a place in the world. */
+  around(p:V3,use:(place:V4,light:V4)=>void){this.where(p,first=>this.each(first,MOST,use))}
   /** Add the light of all lamps in reach to what the material has so far. */
   shine(builder:NodeBuilder,lights:LampsNode){
     const p=positionWorld,up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
     Fn(()=>{
-      const square=floor(p.xz.div(SIDE)).sub(this.corner).toVar(),off=p.xz.sub(this.car.xz).toVar(),{way}=this
+      const off=p.xz.sub(this.car.xz).toVar(),{way}=this
       const inside=way.z.greaterThan(0).and(abs(off.x.mul(way.y).sub(off.y.mul(way.x))).lessThan(1.5)).and(abs(dot(off,way.xy)).lessThan(way.z))
         .and(p.y.greaterThan(this.car.y.add(.25))).and(p.y.lessThan(this.car.y.add(3.9)))
-      If(this.lit.and(square.x.greaterThanEqual(0)).and(square.y.greaterThanEqual(0)).and(max(square.x,square.y).lessThan(ACROSS)).and(inside.not()),()=>{
-        this.each(int(square.y.mul(ACROSS).add(square.x)).mul(MOST/PACK).toVar(),MOST,(place,light)=>{
+      this.where(p,first=>{
+        this.each(first,MOST,(place,light)=>{
           const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=float(1).sub(d.div(reach.mul(reach))).toVar()
           If(left.greaterThan(0),()=>{
             const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).toVar(),near=float(3.5).toVar()
@@ -149,7 +158,7 @@ export class Lamplight {
           })
         })
         this.streaks(dot(normalView,up))
-      })
+      },inside.not())
     },'void' as never)()
   }
   /** Lamps in wet ground. Water on rough stone tilts every which way, and at a low angle

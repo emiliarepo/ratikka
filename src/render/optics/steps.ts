@@ -18,13 +18,17 @@ export const opticsUniforms=()=>({
   spill:number(),exposure:number(1),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
   distantClip:matrix(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
-  towardsSun:number(),distantTexel:number()})
+  towardsSun:number(),
+  /** Is the air in the grid of mist.ts? */
+  misty:number(),
+  distantTexel:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
 export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill',Texture>&{sun:TextureNode;distantSun:TextureNode}
 /** Sizes in pixels of the small pictures. */
 export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1)})
 export type StepSizes=ReturnType<typeof stepSizes>
 
+type Through=(uv:V2,z:F)=>V4
 const one=float(1),TURN=6.2831853
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** Each step turns a direction by the same angle, so that the taps form a spiral. */
@@ -32,7 +36,7 @@ const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).
 const both=(p:V2)=>min(p,vec2(1).sub(p))
 const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
-export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,maps:Pictures,grains:Texture){
+export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,amber,adaptation}=sky
   const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'>)=>pictureNode(maps[name])
   const spill=picture('spill')
@@ -137,7 +141,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     }
     return Fn(()=>{
       const uv=snapped(),p=eyeAt(uv).toVar(),seed=speckle().toVar(),surface=contact(uv,p,seed).toVar()
-      return vec4(surface.x,shafts(p,seed),p.z.negate(),surface.y)
+      return vec4(surface.x,steps?shafts(p,seed):0,p.z.negate(),surface.y)
     })()
   }
 
@@ -305,6 +309,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const albedo=min(vec3(1),c.mul(12).add(.37))
       c.addAssign(high.mul(dusk).mul(min(.20,fx.z.mul(1.44))).mul(albedo).mul(vec3(1,.61,.29)).mul(smoothstep(2,5,z)))
       atmosphere(c,z)
+    })
+    if(through)If(u.misty.greaterThan(0),()=>{
+      const air=through(place,z).toVar()
+      c.assign(c.mul(air.w).add(air.rgb))
     })
     c.addAssign(sunlight.mul(fx.y).add(look(picture('glow'),place).rgb.mul(mix(.16,high.mul(.075).add(.32),dusk))))
     If(film.greaterThan(0),()=>{

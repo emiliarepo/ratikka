@@ -326,9 +326,12 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)
   }
-  function draw(ctx:LightTime,w:number,h:number){
+  /** With `misty` the air has its glow from mist.ts, and nothing is left to draw. */
+  function draw(ctx:LightTime,w:number,h:number,misty=false){
     const wet=ctx.weather==='rain'?1:0
     count=found=0
+    shared.spill.value=0
+    if(misty&&display.lamps?.lit.value)return
     // High keeps the row of lamps down the street lit.
     sight=shared.film.value>0?150:82
     limit=shared.film.value>0?COUNT:80

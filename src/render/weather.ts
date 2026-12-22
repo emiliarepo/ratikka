@@ -169,7 +169,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   sun.shadow.camera.updateProjectionMatrix()
   const fill=new T.HemisphereLight(0xd0e5ff,0xd3c0ae,1.86)
   const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051)
-  const sky=createDome(u,u.grains.value,cloudTexture())
+  const banks=cloudTexture(),sky=createDome(u,u.grains.value,banks)
   const land=createLand(SEA)
   const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),mirror,sun,renderer})
   water.name='Itämeri'
@@ -416,7 +416,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,water,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
+  return {u,update,sky,banks,water,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end
