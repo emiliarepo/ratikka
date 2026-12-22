@@ -460,12 +460,12 @@ Then run the client tests, the Python tests, `check_layers` and the City checks 
 
 | Stage | Files moved | Files rewritten | Differences |
 | --- | ---: | ---: | ---: |
-| `small` | 130 | 76 | 0 |
+| `small` | 139 | 80 | 0 |
 | `sources` | 85 | 100 | 0 |
-| `mirrors` | 477 | 20 | 0 |
-| `src` | 854 | 1,239 | 0 |
+| `mirrors` | 484 | 21 | 0 |
+| `src` | 855 | 1,244 | 0 |
 
-The proof compared 2,446 files and 1,354 compiled files in each stage. The finished tree builds and passes the type check. Python tests give the same result before and after: 966 pass, 185 skip and 3 need data this machine lacks. The client tests that need no city pass (1,161, with 154 skipped). Tests with a city, the browser checks, a desktop build and a bake were not run on it.
+The proof compared 2,472 files and 1,362 compiled files in each stage. The finished tree builds and passes the type check. Python tests give the same result before and after: 966 pass, 185 skip and 3 need data this machine lacks. The client tests that need no city pass (1,170, with 154 skipped), and so do the recorded rooms and rides, with the pinned city. Most other tests with a city, the browser checks, a desktop build and a bake were not run on it.
 
 **Tools settings.** With sources and output in one tree, TypeScript finds `web/x.js` before it looks through `rootDirs`, and the tools lose their types. So `types:browser` writes the declarations beside the modules in `web/`, where Git ignores them. `tsconfig.tools.json` then needs no `rootDirs`. This was tried and works.
 
