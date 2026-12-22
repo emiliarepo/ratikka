@@ -11,7 +11,7 @@ import {PassageWalk} from '../web/metro/passage/walk.js'
 import {passage} from '../web/metro/passage/layout.js'
 import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
 
-// The six public entrances and existing berths in docs/metro-sources.md.
+// The six public entrances and existing berths in docs/metro.md.
 // Keep coverage available to CI without an archived city.
 const kamppi:Station={
   id:'1000102',fi:'Kamppi',sv:'Kampen',

@@ -1,4 +1,4 @@
-"""The two Junatie landings and Kulosaarensilta. See docs/junatie.md."""
+"""The two Junatie landings and Kulosaarensilta. See docs/track-evidence.md."""
 import numpy as np
 import shapely as sh
 from scipy.interpolate import PchipInterpolator

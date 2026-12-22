@@ -1,4 +1,4 @@
-// Compile with the application sources into a temporary directory, see docs/ura.md.
+// Compile with the application sources into a temporary directory, see docs/rails.md.
 import {Batch, linePose} from '../src/view/mesh.js'
 import {railFinish, railPair} from '../src/ura/index.js'
 import {ShaderLib} from 'three'

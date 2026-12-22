@@ -9,7 +9,7 @@ import {PassageWalk} from '../web/metro/passage/walk.js'
 import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
 import {getStationProfile,stationProfiles} from '../web/metro/stations/profiles.js'
 
-// Surveyed Sörnäinen (1000106) geometry from docs/metro-east.md and entrances/index.ts.
+// Surveyed Sörnäinen (1000106) geometry from docs/metro-stations-east.md and entrances/index.ts.
 const sornainen:Station={
   id:'1000106',
   fi:'Sörnäinen',

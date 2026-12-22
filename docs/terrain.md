@@ -1,0 +1,107 @@
+# Terrain, streets and paths
+
+Read this before changing the ground, roads, pavements, crossings, stairs, rock or shoreline. Sources and licences are in [surveys](surveys.md), decks in [bridges](bridges.md), rail heights in [rails](rails.md).
+
+Away from the tram lines, extra rules for shores, cut slopes and station doors apply. They are in [regional ground](regional-ground.md).
+
+## Rules
+
+- Heights are N2000 metres and plan coordinates EPSG:3879. Local x is E − 25497000 and z is 6673000 − N.
+- Fix alignment and elevation in `compiler/`. A renderer change must not move a compiled feature.
+- Prefer a rule that also covers ordinary off-route tiles. Keep one comparable place that must stay the same as a control.
+- Ground samples alone cannot tell which level you are on. The 2021 terrain model reads old quays, bridge decks, construction fill and voids. Compare it with the street plan, OSM layers and the neighbouring survey before accepting a height.
+- A city can have a perfect player route and still lose the street beside it. Check nearby roads and paths as well as the tracks.
+- Missing data stays unknown. Never read a missing tile, polygon or finish as proof that a gap exists.
+- Keep an underpass separate from the street above, and never raise a bank just to hide a gap.
+
+## Order of the ground build
+
+`compiler/bake.py` runs the city. The important order is:
+
+1. [Terrain](../compiler/terrain.py) reconciles coastlines, dated elevation models and engineering profiles. Coast corrections live in [landings.py](../compiler/landings.py) and `compiler/overrides/shore.json`. They stop when the surveyed input changes.
+2. [The street solver](../compiler/streets.py) fits a common road bed over the full carriageway and eases back into the measured ground. Rail grades and platform edges outrank it.
+3. Decks and split levels come next. Walking and drawing use the same indexed triangles, and a height hint picks the level.
+4. Railheads are protected last. Inside the running corridor the ground is cut at least 24 mm below the rails before centimetre rounding, which leaves about 13–17 mm after it.
+5. Municipal (YLRE) materials paint over inferred aprons. Pedestrian asphalt is 23, plain cycle asphalt 24, coloured cycle surface 8 and cast concrete 25.
+
+Special places have their own module, for example `kaisa.py`, `kansi.py`, `sompa.py` and `luode.py`. Their evidence is in [landmark evidence](landmark-evidence.md).
+
+## Ground materials
+
+Each tile has a 193 × 193 height lattice and a material raster at one or three samples per metre. Heights are sampled at lattice points and materials at cell centres, with a guard band. [The seam test](../tests/test_material_seams.py) keeps both detail levels aligned.
+
+- Existing mapped and authored surfaces win over anything inferred.
+- [`landcover.py`](../compiler/landcover.py) recovers planted OSM relations. Closing the member ways one by one would invent edges and lose courtyards, so it assembles multipolygons. Generic residential plots are not evidence of planting.
+- [`sidewalk.py`](../compiler/sidewalk.py) keeps the asphalt finish of tagged sidewalks outside the municipal inventory.
+- [`outer_streets.py`](../compiler/outer_streets.py) fills margins between streets and paths outside the original central rectangle. Its distances and tree species are estimates, and a mapped tree row does not locate a trunk.
+- [`edges.py`](../compiler/edges.py) stores optional decorated edges for detailed tiles. They depend on the exact material bytes, so rebuild them together. They never change heights or walking.
+
+`python -m qa.path_gaps web/city` lists short breaks in paving and `python -m qa.crossing_paths` the ends of crossings. Their results are leads. Look at the place and the source polygon before filling anything.
+
+## Roads
+
+[The road compiler](../compiler/roads.py) turns OSM ways into streets, and [the client](../src/roads/index.ts) paints them.
+
+OSM gives lane counts for every motorway and trunk way in the region and for 95% of primary, 90% of secondary and 70% of tertiary length. Surveyed Helsinki carriageways set the metres per lane in `LANES`, using the narrow quartile of each class and lane count. Surveyed kerbs win where they exist. Digiroad's `dr_leveys` widths are not used: on city streets they hold class defaults of 4 or 6.5 m whatever the lane count.
+
+Turn lanes, `placement`, `lane_markings` and noise walls come from the pinned `osm/Helsinki.osm.pbf`, because the shared extract drops those tags.
+
+- Ways that continue each other join into one street. A missing lane count comes from its neighbours.
+- The centre line follows a smooth curve within 0.35 m of the mapped line, or 0.6 m on motorways and trunk roads. Corners, and vertices near tram tracks and platforms, stay in place.
+- Width changes taper at 1:10, or 1:20 on fast roads. Where a two-way street splits around a median, both outer kerbs run straight on.
+
+Tiles carry two optional fields. `streets` rows are `[class, flags, lanes, forward lanes, speed, start, line, cuts, marks, turns, deck]`, without empty trailing fields. `line` holds x, z and the distances to the left and right kerb, each as a difference from the previous point. `cuts` lists where another street, a crossing or a track interrupts the kerbs or lane lines. `marks` places stop and give-way lines, and `turns` the arrows of each lane. `barriers` rows are `[0 guard rail or 1 noise wall, height, line, deck]`. Distances along a street are in decimetres, everything else in centimetres relative to the tile.
+
+[qa/road_tiles.py](../qa/road_tiles.py) applies the current rules to a few tiles of a finished stage without a city build:
+
+```sh
+.venv/bin/python -m qa.road_tiles STAGE OUT --at finnoo=-13180,1990,1
+```
+
+[`road_joins.py`](../compiler/road_joins.py) adds dry asphalt where one terrain triangle would fall from the bank to the seabed at a bridge. [`ajotie.py`](../compiler/ajotie.py) holds four reviewed repairs. `python qa/junctions.py` compares junction arms with the mapped roads. A label there can also mean a closure, a driveway or a shifted plan.
+
+## Crossings and stairs
+
+- [Zebras](../compiler/suojatie.py) are painted once in the compiler and split at tile edges. Paint needs marking evidence. A crossing tag alone stays unresolved. A signal tag does not locate a mast.
+- [Helsinki's crossing guidance](https://kaupunkitilaohje.hel.fi/kortti/suojatiet/) gives white bars parallel to traffic, with bars and gaps of 0.5 m. The default width is 3 m, at least 2.5 m, or 4 m above 50 km/h.
+- [The tram crossing guidance](https://www.hel.fi/static/liitteet/kaupunkiymparisto/julkaisut/aineistot/aineistoja-05-21.pdf#page=12) separates an unpainted track crossing from a zebra. Keep refuges and separate tram beds free of paint.
+- [Level crossings](../compiler/railcross.py) lay asphalt over the track bed where a path or road crosses at grade. Bridge, tunnel and layer tags rule a crossing out. A coloured cycle surface continues only when both ends are coloured.
+- [Stairs](../compiler/steps.py) need a municipal stair polygon, one uphill OSM stair way and support at both landings. The 165 mm rise, spacing, edge strips and rails are estimates, and rails are decorative. The Messuaukio (s42886, w24284593) and Junailijankuja (s43303, w909296456) flights are reviewed cases. Of the 44 hills audited in December, 35 still need inspection.
+
+## Rock and steep banks
+
+`src/rock/` decides where bare rock shows and draws it. It works on the published city and needs no new tile data. `bedrock()` runs once per tile in the decoding worker.
+
+- Compiled rock (material 4) is always rock. It spreads up to 8 m along slopes over 33°.
+- Forest and scrub steeper than 39° show patches of rock between moss.
+- Any other steep ground is a bank of turf, with earth where it is too steep to root. Slope never makes rock by itself.
+- Paving steeper than 50° is drawn as a retaining wall.
+- Rock within 22 m of roads, rails or paving counts as blasted. Elsewhere it is rounded.
+
+These limits come from comparing 1,200 random tiles with HSY's 2024 open rock layer. Only 1–11% of steep meadow and unclassified ground was near mapped rock, against 22% of tree cover between 35° and 54°.
+
+`src/rock/surveyed.ts` holds one HSY outline, Kruunuvuorenranta's west face beside line 12, which the published tiles call forest. Delete it after a bake that puts mapped open rock above forest.
+
+Relief comes from `facets.ts`. It pushes steep rock out by up to 0.45 m, fades to nothing on ground you can walk on and stops 85 m from the camera, or 150 m on Ultra. The ground underneath sets the collision. Boulders block walking and stay 2 m clear of paving and buildings. Light and phones get joints, moss and boulders only.
+
+`PYTHONPATH=.:qa .venv/bin/python -m qa.rock STAGE --out .local/rock` captures every test place at eye height.
+
+## Shoreline and quays
+
+[`quays.py`](../compiler/quays.py) attaches finishes to the municipal sea edge of line 12. The shoreline supplies every endpoint. Named `w0/` guides cover places where wall records are incomplete, so recheck them when the hydrography changes and never extend them to another coast. Exact fences, fittings and the finish of unclassified walls are estimates.
+
+The 2021 terrain still puts reclaimed ground at +0.34 m on parts of Hakaniemenranta and Kruunuvuorenranta. Walls there look low.
+
+[`piers.py`](../compiler/piers.py) adds the landing decks. Freeboard, slopes, railings, sheds and fittings are design estimates and say nothing about public access.
+
+## Useful checks
+
+| Question | Command |
+| --- | --- |
+| Does the ground hide an elevated street? | `python -m qa.surface_cover web/city --area WAY --osm FEATURES` |
+| Are lanes and paths on paving? | `python -m qa.packed_lanes web/city` |
+| Is a bank continuous on foot? | `node qa/bridge-walks.mjs web` |
+| What can a walker reach from here? | `python -m qa.walk_catchment web/city --start X Y Z` |
+| Did a rebuild lose anything? | `python -m qa.city_quality web/city --json REPORT`, see [testing](testing.md) |
+
+Known defects and unverified places are in [known issues](issues.md).
