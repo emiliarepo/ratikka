@@ -102,7 +102,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,world,ray,moistu
   const glitter=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
   const wet=mix(dry.mul(mix(.99,.78,film)),env.mul(vec3(.87,.95,1)),shine).toVar()
   // The old lamp pass brightened mirrored windows along with the ground.
-  wet.addAssign(max(env.sub(.16),vec3(0)).mul(shine).mul(underLamps.wet).mul(3))
+  wet.addAssign(env.mul(smoothstep(.1,.55,max(env.r,max(env.g,env.b)))).mul(shine).mul(underLamps.wet).mul(1.5))
   // Only glint where the reflected sky or a window carries light.
   return wet.add(env.mul(glitter).mul(grazing.mul(.33).add(.22)))
 }
