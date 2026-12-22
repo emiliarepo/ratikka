@@ -46,7 +46,7 @@ export const TAPIOLA_GROUP:NativeStreetFactoryGroup & {doors:typeof TAPIOLA_DOOR
     return TAPIOLA_DOORS.map((door,i)=>{
       if(door.label==='H')return Object.assign(h,shared,{group})
       const {streetStart,streetStartBearing}=approaches.find(a=>a.label===door.label)!
-      return {...h,...shared,...door,group,streetName:publicDoors[i].name,
+      return {...h,...shared,...door,group,join:undefined,streetName:publicDoors[i].name,
         streetStart,streetStartBearing}
     })
   },
