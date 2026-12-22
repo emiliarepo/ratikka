@@ -167,7 +167,7 @@ test('the mower goes home on its own, and sooner when somebody stops it',()=>{
   assert.ok(alone.lines.at(-1)!.startsWith('No niin'))
   assert.ok(!alone.lines.some(l=>l.startsWith('Kiitos')))
   // On its first leg, until it has turned round.
-  const blocked=play(s,15,s.length,t=>t<9?at(s,-3,1.7):null)
+  const blocked=play(s,15,s.length,t=>t<9?at(s,-2.7,-.6):null)
   assert.ok(blocked.lines.some(l=>l.startsWith('Kiitos')))
   assert.ok(blocked.lines.at(-1)!.startsWith('No niin'))
 })
@@ -177,6 +177,16 @@ test('the gull is back in the queue ahead of the customer',()=>{
   // Following it around does not spoil the ending.
   const s=find('lokki'),chased=play(s,15,s.length,t=>t<20?at(s,2.4,1.6):null)
   assert.ok(chased.lines.at(-1)!.startsWith('Yksi vanilja, kiitos. Vahva'))
+})
+test('the tea light lights its circle until it is put out',()=>{
+  const s=find('kokko'),show=createScenes(flat(),undefined,7),lit:number[]=[]
+  show.summon(s.id)
+  for(let i=0;i<=s.length*15;i++){
+    show.update(moment(s,1000+i/15),eyeOf(s))
+    if(i%15===0)lit.push(show.lamps.reduce((n,l)=>n+l[4],0))
+  }
+  assert.ok(lit[5]>8&&lit[19]<lit[5]&&lit[25]===0)
+  show.dispose()
 })
 test('the bonfire waits while somebody stands too close',()=>{
   const s=find('kokko'),{lines,shots}=play(s,15,s.length,t=>t>5&&t<15?at(s,0,2):null)

@@ -2,15 +2,18 @@ import {angle} from '../core/route.js'
 import {sides,transform,V} from '../life/kit.js'
 import {beat,glance,Mover,towards,type Scene} from './staging.js'
 
-const MAT=[-4.8,3] as const
-const ROUTE=[[-1.8,.8],[3.6,2.6],[4.6,-2],[.2,-4.6],[-3.6,-2.8]] as const
+const MAT=[-2.9,2.2] as const
+const ROUTE=[[-2.6,-2.6],[2.6,-3],[2.4,.4]] as const
 
-/** A robot mower goes for a walk. Its owner follows, too proud to run. */
+/** A robot mower goes for a walk along the path. Its owner follows, too proud to run. */
 export const leikkuri:Scene={
-  id:'leikkuri',station:'Leinelä',x:5202,y:41.91,z:-17228,yaw:.3,room:6.6,length:66,
+  id:'leikkuri',station:'Leinelä',x:5203,y:41.88,z:-17231.5,yaw:-.39,room:4.4,length:34,
   gate:{seasons:['spring','summer','autumn'],fromHour:9,toHour:19},
   build(part){
     const shell=part(1,({ball,rod,box})=>{
+      // A pennant, from the last time it got away.
+      rod(0xe8eaec,new V(0,.2,.26),new V(0,1.15,.34),.008)
+      for(let i=0;i<4;i++)box(0xf7d23e,0,1.08-.005*i,.4+.07*i,.012,.16-.036*i,.07)
       ball(0xe2702c,0,.16,.02,.27,.12,.36)
       ball(0x3a4349,0,.215,.06,.17,.075,.22)
       box(0x20262b,0,.09,-.3,.36,.08,.1)
@@ -24,29 +27,29 @@ export const leikkuri:Scene={
       box(0x4a5358,0,.02,0,.75,.03,.95)
       box(0xe2702c,0,.2,.45,.42,.36,.1)
     })
-    const mower=new Mover(MAT[0],MAT[1],-Math.PI/2),owner=new Mover(MAT[0]+.2,MAT[1]+1.4,0)
+    const mower=new Mover(MAT[0],MAT[1],-Math.PI/2),owner=new Mover(MAT[0]+1.3,MAT[1]+.4,Math.PI/2)
     let leg=0,blocked=0,met:number|undefined,home:number|undefined
     return ({t,dt,clock,base,player,floor,cast,say})=>{
       const ahead=player&&home===undefined?Math.hypot(player.x-mower.x,player.z-mower.z):9
       const facing=player?Math.abs(angle(mower.yaw,towards(mower.x,mower.z,player.x,player.z)))<1.1:false
       const stopped=ahead<.6||ahead<1.35&&facing
-      if(stopped&&t>3){
+      if(stopped&&t>1.2){
         mower.stop(dt)
         blocked+=dt
         // It thinks, gives up and turns for home. Until then it waits politely.
         if(blocked>1.5&&leg<ROUTE.length){leg=ROUTE.length;met=t}
         if(blocked>1.5)mower.face(towards(mower.x,mower.z,...MAT),dt,1.4)
-      }else if(t>3&&home===undefined){
+      }else if(t>1.2&&home===undefined){
         blocked=0
         const [x,z]=ROUTE[leg]??MAT,want=towards(mower.x,mower.z,x,z)
         if(Math.abs(angle(mower.yaw,want))>.3&&Math.hypot(x-mower.x,z-mower.z)>.1){mower.stop(dt);mower.face(want,dt,1.4)}
-        else if(mower.to(x,z,.66,dt)&&dt){if(leg<ROUTE.length)leg++;else home=t}
+        else if(mower.to(x,z,.75,dt)&&dt){if(leg<ROUTE.length)leg++;else home=t}
       }else mower.stop(dt)
       const gap=Math.hypot(mower.x-owner.x,mower.z-owner.z)
-      if(gap>1.75)owner.to(mower.x,mower.z,.95,dt)
+      if(gap>1.75)owner.to(mower.x,mower.z,1.1,dt)
       else{owner.stop(dt);owner.face(towards(owner.x,owner.z,mower.x,mower.z),dt,2)}
       const thanks=met===undefined?0:beat(t,met,met+3)
-      if(t>9)say('Se vain ulkoilee. · It is only getting some air.')
+      if(t>6)say('Se vain ulkoilee. · It is only getting some air.')
       if(met!==undefined)say('Kiitos. Viimeksi se pääsi Tikkurilaan. · Thank you. Last time it got as far as Tikkurila.')
       if(home!==undefined&&t>home+1.5)say('No niin. Huomenna uudestaan. · Right. Same again tomorrow.')
       const at=transform(base,mower.x,floor(mower.x,mower.z),mower.z,0,mower.yaw)
