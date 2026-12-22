@@ -88,7 +88,7 @@ function information(m:Batch,root:Group,p:LinePose,side:number,airport:boolean){
   }
 }
 
-function hall(points:Point[],airport:boolean,root:Group,structures:Batch[],material:ReturnType<typeof paint>,bores:Point[][]){
+function* hall(points:Point[],airport:boolean,root:Group,structures:Batch[],material:ReturnType<typeof paint>,bores:Point[][]){
   const m=new StationBatch()
   const poses=frames(points)
   const sign=airport?islandSigns('Lentoasema','Flygplatsen',root,m):islandSigns('Aviapolis','Aviapolis',root,m)
@@ -96,6 +96,7 @@ function hall(points:Point[],airport:boolean,root:Group,structures:Batch[],mater
   endWall(m,poses[0],rise,bores.slice(0,2).map(path=>frames(path).at(-1)!))
   endWall(m,poses.at(-1)!,rise,bores.slice(2).map(path=>frames(path)[0]))
   for(let i=1;i<poses.length;i++){
+    yield
     const a=poses[i-1],b=poses[i]
     m.stripe(a,b,-width,width,-.47,0x4c4947)
     for(let j=0;j<24;j++){
@@ -153,15 +154,15 @@ export function airportPortals(data:AirportTunnel){
   return mouths.map((p):Cut=>({p,s:[-5,30],r:[-4.05,4.05],below:p.y+7.3,floor:p.y-.5}))
 }
 
-export function airportTunnel(data:AirportTunnel,root:Group,structures:Batch[],terminal:boolean){
-  const access=airportAccess(root,structures,terminal),lining=paint()
+export function* airportTunnel(data:AirportTunnel,root:Group,structures:Batch[],terminal:boolean){
+  const access=yield* airportAccess(root,structures,terminal),lining=paint()
   lining.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 stationPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nstationPosition=position;')
     shader.fragmentShader='varying vec3 stationPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
       '{vec3 worldPos=stationPosition;'+access.openings+'}')
   }
-  const blocked=terminal?hall(data.airport,true,root,structures,lining,data.tubes.slice(2)):
-    hall(data.aviapolis,false,root,structures,lining,data.tubes.slice(0,4))
+  const blocked=terminal?yield* hall(data.airport,true,root,structures,lining,data.tubes.slice(2)):
+    yield* hall(data.aviapolis,false,root,structures,lining,data.tubes.slice(0,4))
   return {...access,blocked,dispose(){lining.dispose();access.dispose()}}
 }

@@ -15,14 +15,16 @@ export type StationLift={
   sameSide?:boolean
 }
 
-export function stationLifts(root:Group,specs:StationLift[],existing?:ReturnType<typeof railLift>){
+export function* stationLifts(root:Group,specs:StationLift[],existing?:ReturnType<typeof railLift>){
   if(existing)root.add(existing.group)
-  const cars=specs.map(({id,center,direction,levels,destinations,intermediate,sameSide})=>{
+  const cars:{id:string,car:ReturnType<typeof orientedLift>,center:[number,number]}[]=[]
+  for(const {id,center,direction,levels,destinations,intermediate,sameSide} of specs){
+    yield
     const car=orientedLift({name:id,cx:0,cz:0,width:.97,depth:1.24,door:.65,upperSide:1,
       levels,destinations,intermediate,sameSide,glazed:true,cab:'Hissi',travel:5},center,direction)
     root.add(car.group)
-    return {id,car,center}
-  })
+    cars.push({id,car,center})
+  }
   const at=({x,y,z}:Position):Point=>[x,y,z]
   function nearby(x:number,z:number){
     let best:typeof cars[number]|undefined,distance=18
