@@ -41,6 +41,8 @@ WATER = 255
 # Room that a train and its wire need over the sleepers.
 TRAIN = 5.2
 CELL = 48
+# The client draws these bridges from its own models.
+DRAWN = frozenset(json.loads((ROOT/'compiler/overrides/drawn_decks.json').read_bytes())['ways'])
 
 
 # --- The packed lattice -------------------------------------------------------
@@ -291,13 +293,15 @@ class Decks:
         self.rows = [c for c in crossings if len(c.get('outline') or ()) > 2 and len(c.get('axis') or ()) == 8]
         self.tree = sh.STRtree([sh.Polygon(c['outline']).buffer(.05) for c in self.rows])
 
-    def at(self, p):
-        """(top, underside, way) of each deck over a point."""
+    def at(self, p, way=None):
+        """(top, underside) of each deck over a point, or only of the one that carries a way."""
         for n in self.tree.query(sh.Point(p), predicate='intersects'):
+            if way and way not in self.rows[n]['members']:
+                continue
             x, z, u, v, length, a, b, rise = self.rows[n]['axis']
             t = min(1., max(0., ((p[0]-x)*u+(p[1]-z)*v)/max(length, .01)))
             top = a+(b-a)*t+4*rise*t*(1-t)
-            yield top, top-(self.rows[n].get('depth') or .4), self.rows[n]['way']
+            yield top, top-(self.rows[n].get('depth') or .4)
 
 
 def loose_ends(lat, bridges, others, decks):
@@ -309,7 +313,7 @@ def loose_ends(lat, bridges, others, decks):
     for ident, tags, p in bridges:
         for a, b in ((p[0], p[1]), (p[-1], p[-2])):
             inside = a+(b-a)*min(1, .3/max(np.hypot(*(b-a)), .01))
-            tops = [top for top, _, way in decks.at(inside)]
+            tops = [top for top, _ in decks.at(inside, ident)]
             for q, r in streets.get(tuple(np.rint(a*50).astype(int)), ()):
                 # The slab overlaps its bank by most of a metre.
                 reach = np.hypot(*(r-q))
@@ -337,7 +341,7 @@ def low_decks(lat, bridges, others, decks, tracks):
                     continue
                 at = point.x, point.y
                 need = tracks if low.get('railway') else 2.1 if low['highway'].removesuffix('_link') in PATHS else 3.6
-                room = [under-float(lat.at(*at)) for _, under, _ in decks.at(at)]
+                room = [under-float(lat.at(*at)) for _, under in decks.at(at, ident)]
                 if room and np.isfinite(room).all() and min(room) < need:
                     out.append((*at, need-min(room), ident, tags.get('name', ''), low.get('highway') or low['railway']))
     return out
@@ -477,7 +481,7 @@ def scan(city, osm, workers=4, count=30, cache=None, info=print):
         covered = buried(lat, [*rata, *((k, r['points']) for k, r in paths['routes'].items()
                                          if r.get('vehicle') != 'sm5')], decks)
         finds.append(('ground over a track', .3, covered))
-        gaps = [r for r in missing_decks(lat, bridges, decks) if r[2] > 1.2]
+        gaps = [r for r in missing_decks(lat, bridges, decks) if r[2] > 1.2 and r[3] not in DRAWN]
         finds.append(('bridge without a deck', 1, gaps))
         floating = [(a, b, gap, i) for a, b, i, gap, _ in lat.buildings if gap > .25]
         sunk = [(a, b, deep, i) for a, b, i, _, deep in lat.buildings if deep > 1.5]

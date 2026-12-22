@@ -88,7 +88,7 @@ def test_worst_places_stand_apart():
 
 
 def deck(x0, x1, top, z=90.):
-    return dict(way='w1', axis=[x0, z, 1., 0., x1-x0, top, top, 0.], depth=.5,
+    return dict(way='w1', members=['w1'], axis=[x0, z, 1., 0., x1-x0, top, top, 0.], depth=.5,
                 outline=[[x0, z-3], [x1, z-3], [x1, z+3], [x0, z+3]])
 
 
@@ -105,3 +105,6 @@ def test_a_bridge_must_meet_its_street_and_clear_what_passes_below():
     assert np.allclose([r[2] for r in scan.loose_ends(lat, bridge, [street], low)], 2)
     found = scan.low_decks(lat, bridge, [road, path], low, 5.2)
     assert [(r[5], round(r[2], 2)) for r in found] == [('primary', 1.1)]
+    # Another deck at the same place says nothing about this bridge.
+    other = scan.Decks([dict(deck(59.2, 90.8, 8), members=['w9'])])
+    assert scan.loose_ends(lat, bridge, [street], other) == scan.low_decks(lat, bridge, [road], other, 5.2) == []
