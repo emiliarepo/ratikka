@@ -64,7 +64,7 @@ export function pane(
 }
 
 export function doors(
-  section: CarSection, d: Door, b: Batch, materials: Materials, low: boolean, moves: Move[],
+  section: CarSection, d: Door, b: Batch, materials: Materials, low: boolean, moves?: Move[],
 ) {
   const { z, width, sill, kind } = d,
     plug = kind === 'plug',
@@ -86,10 +86,10 @@ export function doors(
     }
     for (let i = 0; i < n / 2; i++) {
       const centre = z + t * (width / 2 - w * (i + 0.5));
-      const g = low ? null : new T.Group(),
+      const g = low || !moves ? null : new T.Group(),
         leaf = g ? batch(g, materials) : b;
-      const x = low ? 1.146 : 0,
-        p = low ? centre : 0;
+      const x = g ? 0 : 1.146,
+        p = g ? 0 : centre;
       const base = plug ? 0.57 : 1.02;
       leaf.box(green, x - 0.018, (base + sill) / 2, p, 0.033, base - sill, w - 0.011);
       const inset = i === 0 ? jambWidth / 2 - jambCentre : 0;
@@ -104,7 +104,7 @@ export function doors(
       leaf.finish();
       section.group.add(g);
       g.name = plug ? 'Sliding leaf' : 'Folding leaf';
-      moves.push((f) => {
+      moves?.push((f) => {
         if (plug)
           g.position.set(
             1.146 + 0.098 * Math.min(1, f * 6),
@@ -125,7 +125,7 @@ export function doors(
 
 export function wall(
   b: Batch, section: CarSection, index: number, side: number, start: number, end: number,
-  entries: readonly (Door | number)[], materials: Materials, low: boolean, moves: Move[],
+  entries: readonly (Door | number)[], materials: Materials, low: boolean, moves?: Move[],
 ) {
   const mid = index === 1;
   let a = start;

@@ -42,6 +42,10 @@ The [National Museum](landmark-evidence.md#national-museum-of-finland-from-manne
 
 [Karhupuisto](landmark-evidence.md#karhupuisto-from-line-3) documents municipal planting and path geometry, the park inventory and measured street checks. [Parliament House](landmark-evidence.md#eduskuntatalo-on-arkadianmäki) records the source outline, references for the colonnade, estimated step dimensions and ground fit.
 
+## Tram maintenance cars
+
+Checked on 22 December 2026. [Facts and links](vehicles.md#maintenance-cars-1) are with the vehicles. Photographs from [Suomen Raitiotieseura](https://www.raitio.org/suomen-raitiotiet-ja-raitiovaunut/helsingin-raitiotiet/raitiovaunut-hkl/kalusto/tyovaunut/hkl-2010-2012/), Flickr and the press were only looked at. None is stored in the repository or copied into a texture, and the models carry no maker's or operator's marks.
+
 ## Launch film
 
 [Yli veden](../cinema/README.md) uses the game’s original tram model, existing city and type assets, and original music, synthesis and animation. The route overlay reads the same compiled map geometry as the game. The [landmark shortlist](landmarks.md) uses horizontal offsets from the existing HSL and OpenStreetMap survey inputs. No new asset downloads are required.

@@ -26,6 +26,8 @@ export interface BoundRun<T extends Timings = Timings> {
   depart: number[]
   trip: T
   layover?: LayoverStep[]
+  /** One run from end to end that calls nowhere. */
+  through?: {leg: RunSection, duration: number}
 }
 export interface Run extends BoundRun<Trip> {
   key: string
@@ -121,11 +123,11 @@ export class RunSection {
   t: Float64Array
   minimum: number
 
-  constructor(route: Route,start: number,end: number){
+  constructor(route: Route,start: number,end: number,step=1.5){
     this.start=start
     this.length=end-start
     if(!(this.length>0))throw Error('Non-increasing stop distances on '+route.key)
-    const n=Math.max(2,Math.ceil(this.length/1.5))
+    const n=Math.max(2,Math.ceil(this.length/step))
     this.ds=this.length/n
     this.v=new Float64Array(n+1)
     this.t=new Float64Array(n+1)
@@ -140,6 +142,12 @@ export class RunSection {
     }
     for(let j=1;j<=n;j++)this.t[j]=this.t[j-1]+2*this.ds/(this.v[j-1]+this.v[j])
     this.minimum=this.t[n]
+  }
+
+  /** Seconds after the start at which a run of this duration passes s. */
+  timeAt(s: number,duration: number){
+    const d=clamp(s-this.start,0,this.length)/this.ds,i=Math.min(Math.floor(d),this.t.length-2)
+    return (this.t[i]+(this.t[i+1]-this.t[i])*(d-i))*duration/this.minimum
   }
 
   at(elapsed: number,duration: number){
@@ -248,6 +256,11 @@ export class RunningChart {
   }
 
   sample(run: BoundRun,t: number): Sample{
+    if(run.through){
+      const {leg,duration}=run.through,elapsed=t-run.start
+      const end=t>=run.arrive[0]&&t<=lastDeparture(run)
+      return {...moving(elapsed<duration?leg.at(elapsed,duration):{s:leg.start+leg.length,speed:0,acceleration:0}),active:end}
+    }
     const i=clamp(upperBound(run.arrive,t)-1,0,this.legs.length)
     const until=run.depart[i]-t
     if(until>=0 || i===this.legs.length){

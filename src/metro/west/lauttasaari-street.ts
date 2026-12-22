@@ -76,9 +76,10 @@ function edges(level:BuildingLevel){
   return [...level.add,...level.holes].flatMap(a=>a.map((p,i)=>[p,a[(i+1)%a.length]] as [XY,XY]))
 }
 function cutting(a:XY,b:XY,c:XY,d:XY):number|undefined{
-  const m=diff(b,a),n=diff(d,c),factor=cross(m,n),p=diff(c,a)
+  // Every pair of edges comes here, so make no points.
+  const mx=b[0]-a[0],mz=b[1]-a[1],nx=d[0]-c[0],nz=d[1]-c[1],factor=mx*nz-mz*nx
   if(Math.abs(factor)<1e-8)return
-  const v=cross(p,m)/factor,t=cross(p,n)/factor
+  const px=c[0]-a[0],pz=c[1]-a[1],v=(px*mz-pz*mx)/factor,t=(px*nz-pz*nx)/factor
   if(t>0&&t<1&&v>=0&&v<=1)return t
 }
 // Sweep an authored set of modest convex plan regions by all vertex and crossing

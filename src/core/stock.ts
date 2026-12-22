@@ -10,6 +10,9 @@ import {sparakoff} from '../sparakoff/interior.js'
 
 export {shortPlatforms}
 export type Stock = 'sm5'|'x54'|'x34'|'valmet'|'sparakoff'
+/** Track maintenance cars, which carry nobody. */
+export type WorkStock = 'sf50'|'ananas'|'harja'
+export const isWork=(stock?:Stock|WorkStock):stock is WorkStock=>stock==='sf50'||stock==='ananas'||stock==='harja'
 export const x34Number=(n:number)=>Number.isInteger(n)&&n>=403&&n<=472
 export function supportsX54(key:string,routes:Routes){
   if(routes[key]?.vehicle==='sm5')return false

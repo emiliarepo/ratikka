@@ -30,6 +30,7 @@ import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
 import type {MetroClient} from './metro/client.js'
 import {Tickets} from './tarkastus/index.js'
 import {lines as winterLines} from './talvi/index.js'
+import {captions as workCaptions} from './tyovaunut/index.js'
 import {caption} from './ui/caption.js'
 import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 
@@ -91,15 +92,15 @@ if(record(savedPreferences)){
 const today=new Today()
 const followToday=()=>{if(settings.live)Object.assign(settings,{season:today.season,weather:today.weather})}
 followToday()
+const theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
+// The slot in use, then the ones older editions wrote.
+const journeySlots=['session-east-both','session-east-trunk','session']
+const fallbackTramSlot='session-rail-unavailable-tram'
 /** The settings that decide what a picture costs. */
 const picture=()=>{
   const {quality,ultra,resolution,shadows,reflections,optics}=graphics.view
   return [quality,ultra,resolution,shadows,reflections,optics].join(' ')
 }
-const theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
-// The slot in use, then the ones older editions wrote.
-const journeySlots=['session-east-both','session-east-trunk','session']
-const fallbackTramSlot='session-rail-unavailable-tram'
 const hideMenu=()=>{get('menu').hidden=true;get('wash').style.opacity='0'}
 const fatal=(e:unknown)=>{
   window.__ratikkaSmoke='FAIL '+message(e)
@@ -219,6 +220,7 @@ export class Player{
       else if(cue==='stopped')tell('The car blocks the track. Ring the bell, then report it.',4200)
       else if(cue!=='away'&&settings.captions)caption(winterLines[cue],4.5)
     }
+    stage.yard.on=stock=>{if(settings.captions)caption(workCaptions[stock],4)}
     this.title=new Title(this)
     this.pages=new Pages(this)
     this.menu()

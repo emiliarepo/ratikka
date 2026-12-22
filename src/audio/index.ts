@@ -1,4 +1,5 @@
 import type {Rave} from '../hetki/popups.js';
+import type {WorkSound} from '../tyovaunut/index.js';
 import {createSpeech} from './speech.js';
 
 export type TramVoice = 'sm5' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
@@ -24,6 +25,7 @@ export interface SoundFrame {
   muted?: boolean;
   watery?: number;
   city?: number;
+  work?: WorkSound;
   rave?: {set: Rave['set']; distance: number; pan: number};
 }
 
@@ -194,10 +196,54 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       glide(garden.pan, pan);
     }
 
+    // A maintenance car gets its own voices, made when the first one comes near.
+    let crew: {out: ReturnType<typeof bus>; voices: ReturnType<typeof layer>[]} | undefined;
+    function worksite(cue: WorkSound | undefined, time: number, outside: number) {
+      if (!cue) {
+        if (crew) glide(crew.out.input.gain, 0, .2);
+        return;
+      }
+      if (!crew) {
+        const out = bus(cue.pan);
+        out.input.gain.value = 0;
+        crew = { out, voices: [layer(out), layer(out), layer(out, .8), layer(out, 1.1), layer(out, 7)] };
+      }
+      const { out, voices: [motor, gear, roll, tool, edge] } = crew;
+      const { stock: car, working, speed, distance, pan } = cue;
+      const near = 1 / (1 + (distance / 11) ** 1.35), on = working ? 1 : 0, v = unit(speed / 12);
+      glide(out.input.gain, near * outside * (car === 'sf50' ? .65 : 1), .07);
+      glide(out.cutoff, 700 + 11000 * near * outside);
+      glide(out.pan, pan * .85);
+      const wobble = Math.sin(time * 9.1) * Math.sin(time * 5.3);
+      roll(140 + 30 * speed, .3 * Math.sqrt(v));
+      if (car === 'harja') {
+        // Old tram motors growl, and the bristles thrash slowly.
+        motor(52 + 7 * speed, .05 * v + .018);
+        gear(118 + 31 * speed, .03 * v);
+        tool(1250 + 260 * wobble, .75 * on);
+        edge(410, .22 * on * (1 + .5 * wobble));
+      } else if (car === 'sf50' && cue.job === 'grind') {
+        motor(98, .035);
+        gear(196 + 9 * speed, .016);
+        tool(3100 + 420 * wobble, .55 * on);
+        edge(1880 + 90 * wobble, .9 * on * (1 + .35 * wobble));
+      } else if (car === 'sf50') {
+        motor(98, .035);
+        gear(147 + 6 * speed, .024 * on);
+        tool(1900 + 300 * wobble, .95 * on);
+        edge(620, .2 * on);
+      } else {
+        motor(42 + 13 * speed, .035 * v + .008);
+        gear(61 + 40 * speed, .013 * v);
+        tool(5200, .2 * on);
+        edge(300, .18);
+      }
+    }
+
     function frame({ time = 0, dt = 0, view = 'cab', speed = 0, traction = 0,
       brake = 0, curvature = 0, doors = 0, walking = 0, distance = 0,
       bridge = false, weather = 'clear', hour = 12, wind = 0, volume = 1,
-      rave, muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
+      rave, work, muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
       const valmet = requested === 'valmet', pub = requested === 'sparakoff';
       const short = requested === 'x34';
       const next = requested;
@@ -216,6 +262,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       const open = inside ? (cab ? .13 : .21) + doors * (cab ? .24 : .54) : 1;
       const outside = open * (weather === 'snow' ? .66 : 1);
       music(silent ? undefined : rave, outside);
+      worksite(silent ? undefined : work, time, outside);
       const cutoff = inside ? 650 + open * 7200 : 14000;
       glide(car.input.gain, inside ? (cab ? .72 : .91) : near);
       glide(car.cutoff, inside ? (cab ? 2400 : 3200) : 850 + near * 11500);
