@@ -773,6 +773,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     mesh.castShadow=mesh.receiveShadow=true
     mesh.name='talot '+tile.key
     mesh.userData.shops=shops
+    mesh.userData.shapes=dressed.map(({b})=>b.renderTri??b.tri)
     mesh.userData.skyline=skyline(dst.pos,dst.norm,i,tile.x,tile.z)
     mesh.userData.dispose=()=>g.dispose()
     return mesh

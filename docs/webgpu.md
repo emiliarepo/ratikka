@@ -227,3 +227,24 @@ What the ported materials already make cheap:
 - Three's `BundleGroup` does not fit. It draws all around the eye, misses hidden or swapped children, and is drawn after the glass, which then disappears.
 - A check of each shape that Three does itself still runs, so a recorded draw costs about half of a direct one. That saves 0.3 ms of script in a cab and 0.5 ms outside, measured by turns in one page on 22 December 2026.
 - Trams at a stop only join because their materials are `steady`. What moves is prepared in full, about 5 µs a draw. Fewer parts in each tram would help there, on `main` too.
+
+## What the houses hide
+
+`src/render/screen.ts` leaves out of the picture what stands wholly behind the houses. It works this out in the frame being drawn, so nothing appears late and no answer from the graphics card is needed.
+
+- [blocks.ts](../src/render/blocks.ts) finds a few upright blocks that lie wholly inside each house, from the triangles the house is drawn with. Walls, courtyards, passages and slopes are outside them. A line of sight through a block has to cross the house.
+- A house counts only once its own mesh has been drawn, which `hold.ts` knows. A tile that still loads, or that a station replaces, hides nothing.
+- Only the main eye leaves things out. Mirrors and reflections draw everything, and `shadows.ts` calls `showAll` before it reads any caster.
+- A shape that its shader places needs a `boundingSphere` of its own, as for Three's culling. Skinned, batched and moving instanced shapes are always drawn.
+- Each shape is drawn once before it may be hidden, so that it is ready when it comes into view.
+- It is off on phones, where it hides little and costs as much as it saves. `?screen=on` and `?screen=off` choose for themselves.
+
+The 40th percentile in one page, on and off by turns, on 23 December 2026 on a busy Mac (load 36 to 96), line 12 while moving:
+
+| Off → on | Draws | Script, ms | Whole, ms |
+| --- | --- | --- | --- |
+| Night rain | 834 → 448 | 12.4 → 10.8 | 30.3 → 24.6 |
+| Rush hour | 765 → 449 | 12.3 → 11.3 | 29.2 → 23.5 |
+| Cab | 550 → 486 | 12.7 → 12.6 | 23.5 → 24.1 |
+| Metro M1 | 400 → 355 | 9.4 → 9.6 | 19.1 → 19.5 |
+| Phone page, rain | 350 → 278 | 36.2 → 36.1 | 41.9 → 42.3 |
