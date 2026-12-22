@@ -1,5 +1,5 @@
 import {surroundingsShader} from '../streets/furniture/index.js'
-import {exposedBase,groundLine,uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from './solid/openings.js'
+import {exposedBase,groundLine,pavement,uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from './solid/openings.js'
 import {frontRows,occupiedBays,type BayPlane,type FrontRow} from './solid/fronts.js'
 import {alignSashes,sashFlag} from './stone/survey.js'
 import * as T from 'three'
@@ -990,6 +990,19 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
           const clearance=Math.round(head*255)/255-(historic||typ===3?.175:0)
           sill=threshold(b,grade,p,center,jamb,y,step,clearance,cx,cz,inspect)/255
         }else if(!entry)sill=uphillSill(grade,p,center,width*pitch,y,step,sill,head,trim)
+        // Where the street climbs past the ground floor, a shop front would
+        // show little more than its sign at pavement height. Leave a cellar
+        // window there, or plain wall.
+        if(shop&&rhythm!==85){
+          const soil=(pavement(grade,p,center,width*pitch)-y)/step
+          if((head-soil)*step<1.95){
+            if((.8-soil)*step<.75){
+              atlas.push(0,0,0,0)
+              continue
+            }
+            width=.225;sill=Math.max(sill,soil+.3/step);head=.8;rhythm=85
+          }
+        }
       }
       // The recess extends above and below the glass. Byte 85 keeps a
       // plain pane in this bay without changing the balcony phase next door.

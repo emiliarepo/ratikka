@@ -292,7 +292,6 @@ test('only exposed generated sills change, with stable entry, fitted frames and 
   assert.deepEqual(atlas(h,{landmark:'custom'}),old)
   const fitted={ratu:285,year:1900}
   assert.deepEqual(atlas(h,fitted),atlas(undefined,fitted))
-  assert.deepEqual(atlas(new Int16Array(193**2).fill(325)),old)
   const drop=h.slice()
   drop.fill(0,97*193,98*193)
   assert.deepEqual(atlas(drop),next) // exterior crest still corroborates the sill
@@ -300,6 +299,31 @@ test('only exposed generated sills change, with stable entry, fitted frames and 
   assert.deepEqual(atlas(drop),old)
   kit.fronts={stepped:[{wall:[-288,-96,-277,-96],shops:[],doors:[{x:1}]}]}
   assert.deepEqual(atlas(h),old)
+  kit.plaster.dispose()
+})
+
+test('a shop front the street has climbed past becomes a cellar window, then plain wall',()=>{
+  const kit=buildingKit({})
+  const tri=new Int16Array(shell(rect(0,0,11,12)))
+  function bays(height?:number){
+    const h=height===undefined?undefined:new Int16Array(193**2).fill(height)
+    const mesh=kit.build({x:-96,z:-96,buildings:[{...block,tri}],h},new Set())
+    assert.ok(mesh)
+    const data=openingData(mesh.geometry)
+    assert.ok(data)
+    const all=Array.from(data)
+    mesh.geometry.dispose()
+    return {street:[4,16,40].map(i=>all.slice(i,i+4)),upper:all.filter((_,i)=>i%12>=8)}
+  }
+  const open=bays(),low=bays(110),cellar=bays(180),buried=bays(280)
+  for(const bay of low.street)assert.ok(bay[0]>100) // still a shop front
+  for(const bay of cellar.street){
+    assert.equal(bay[3],85)
+    assert.ok(bay[0]>0&&bay[0]<60)
+    assert.ok(bay[1]/255*4>1.8) // its sill clears the pavement
+  }
+  for(const bay of buried.street)assert.deepEqual(bay,[0,0,0,0])
+  for(const next of [low,cellar,buried])assert.deepEqual(next.upper,open.upper)
   kit.plaster.dispose()
 })
 
