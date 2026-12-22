@@ -1,5 +1,5 @@
 import {readEastLeadouts} from './east-access/lead-receipt.js'
-import {readPocket,type TapiolaPocket} from './tapiola-service.js'
+import {levelPocket,readPocket,type TapiolaPocket} from './tapiola-service.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 import {M300_DOORS,M300_DOOR_WIDTH,M300_FLOOR,M300_LENGTH,M300_WIDTH} from './m300/index.js'
 import type {Station} from './stations/index.js'
@@ -247,7 +247,7 @@ function decode(v:unknown,edition:Edition,approved?:{world:MetroReleaseWorld;hel
       'Helmakuja geometry')
   }else if(extended)valid(!stations[0].entrances.length,'unverified Tapiola entrances')
   return {week:v.week,stations,directions,
-    ...(extended?{tapiolaPocket:readPocket(v.tapiolaPocket)}:{}),
+    ...(extended?{tapiolaPocket:levelPocket(readPocket(v.tapiolaPocket),directions)}:{}),
     ...(privateEdition?{experimental:east?eastServicePreview:tapiolaPreview}:{}),
     ...(released&&approved?{releaseWorld:approved.world}:{}),
     ...(eastProvenance?{eastProvenance}:{}),

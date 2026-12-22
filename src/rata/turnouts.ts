@@ -60,7 +60,7 @@ export function poseAt({p,s}:Pick<Track,'p'|'s'>,v:number):LinePose{
 }
 
 /** Follow a track from a known place. */
-function follow(track:Track,start:number){
+export function follow(track:Pick<Track,'p'|'s'>,start:number){
   let i=find(track.s,start)
   return (x:number,z:number)=>{
     const {p,s}=track
@@ -355,13 +355,13 @@ function locator(tracks:readonly Track[],cells:Map<number,Chunk[]>):Locate{
 
 /** Record how two tracks part, away from the toe or from both sides of a crossing. */
 function sampled(main:Track,branch:Track,at:Point,toe:boolean,project:Locate){
-  const node=project(main,at),from=toe?0:project(branch,at),length=branch.s[branch.s.length-1]
+  const node=project(main,at),from=toe?branch.s[0]:project(branch,at),length=branch.s[branch.s.length-1]
   const p=poseAt(main,node),q=poseAt(branch,from),dir=p.tx*q.tx+p.tz*q.tz<0?-1:1
   function walk(way:number){
     const rows:Sample[]=[],on=follow(main,node)
     for(let u=way>0?0:-STEP;Math.abs(u)<90;u+=way*STEP){
       const s=from+u
-      if(s<0||s>length)break
+      if(s<branch.s[0]||s>length)break
       const b=poseAt(branch,s),hit=on(b.x,b.z)
       if(hit.beyond||Math.abs(hit.h-b.y)>.35)break
       rows.push({u,main:hit.s,branch:s,y:hit.y*dir})
@@ -370,6 +370,26 @@ function sampled(main:Track,branch:Track,at:Point,toe:boolean,project:Locate){
     return rows
   }
   return {dir,samples:toe?walk(1):[...walk(-1).reverse(),...walk(1)]}
+}
+
+function shaped(main:Track,branch:Track,at:Point,toe:boolean,project:Locate):Shape{
+  // Read the branch from its toe, whichever way it was mapped.
+  const turn=toe&&flat(branch.p[0],at)>flat(branch.p[branch.p.length-1],at)?-1:1
+  const view=turn>0?branch:{...branch,p:branch.p.toReversed()}
+  if(turn<0)view.s=measure(view.p)
+  const {dir,samples}=sampled(main,view,at,toe,project)
+  if(turn<0)for(const row of samples)row.branch=branch.s[branch.s.length-1]-row.branch
+  // Too short a meeting has nothing to draw.
+  if(samples.length<3)samples.length=0
+  return {dir,turn,samples}
+}
+/** Lay a switch where a branch is known to leave a track smoothly, `s` metres along it. */
+export function joinAt(main:Track,branch:Track,s:number){
+  const {x,y,z}=poseAt(main,s),at:Point=[x,y,z]
+  const joint:Joint={main,branch,toe:true,open:true,at,shape:shaped(main,branch,at,true,()=>s)}
+  main.joints.push(joint)
+  branch.joints.push(joint)
+  return joint
 }
 
 type Crossed={main:Track,branch:Track,at:Point}
@@ -527,15 +547,8 @@ export function* turnoutPlan(mapped:readonly MappedLine[],routes:readonly (reado
   }
   const joints:Joint[]=[],copies=new Set<Track>()
   function measured(main:Track,branch:Track,at:Point,toe:boolean):Shape{
-    // Read the branch from its toe, whichever way it was mapped.
-    const turn=toe&&flat(branch.p[0],at)>flat(branch.p[branch.p.length-1],at)?-1:1
-    const view=turn>0?branch:{...branch,p:branch.p.toReversed()}
-    if(turn<0)view.s=measure(view.p)
-    const {dir,samples}=sampled(main,view,at,toe,project)
-    if(turn<0)for(const row of samples)row.branch=branch.s[branch.s.length-1]-row.branch
-    // Too short a meeting has nothing to draw.
-    if(samples.length<3)samples.length=0
-    return {dir,turn,samples,machine:toe&&samples.length?machine(main,branch,samples,dir):undefined}
+    const shape=shaped(main,branch,at,toe,project),{samples,dir}=shape
+    return toe&&samples.length?{...shape,machine:machine(main,branch,samples,dir)}:shape
   }
   function add(main:Track,branch:Track,at:Point,toe:boolean,open:boolean){
     let shape:Shape|undefined
