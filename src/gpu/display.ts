@@ -1,6 +1,6 @@
-import {Color,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Material,type Object3D} from 'three'
+import {Color,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera} from 'three'
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
-import {Fn,color,float,max,min,select,sqrt,toneMappingExposure,vec4} from 'three/tsl'
+import {Fn,color,float,max,min,renderGroup,select,sqrt,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {editionOf} from './nodes.js'
 import {paintOnlyFor} from '../view/drawn.js'
 
@@ -25,17 +25,23 @@ const beforeToneMapping=Fn(([wanted]:[Node<'vec3'>])=>{
   return c.add(select(low.lessThan(.04),sqrt(max(low,0).div(6.25)).sub(low),float(.04))).div(toneMappingExposure as unknown as Node<'float'>)
 })
 
+/** Is Three about to map the tones of this very picture? */
+const straight=uniform(0,'float').setGroup(renderGroup).onRenderUpdate(({renderer})=>
+  renderer?.getRenderTarget()&&'isPostProcessingRenderTarget' in renderer.getRenderTarget()!?1:0)
+
 /** Three maps the tones of the finished picture, and so forgets `toneMapped=false`.
- * Screens and signs keep their colours this way. */
+ * Screens and signs keep their colours this way. Pictures for src/optics and
+ * mirrors get the plain colour. */
 class SignMaterial extends MeshBasicNodeMaterial {
   override setupOutput(builder:NodeBuilder,output:Node<'vec4'>){
     const lit=super.setupOutput(builder,output) as Node<'vec4'>
-    return this.toneMapped?lit:vec4(beforeToneMapping(lit.rgb),lit.a)
+    return this.toneMapped?lit:vec4(select(straight.greaterThan(.5),beforeToneMapping(lit.rgb),lit.rgb),lit.a)
   }
 }
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
-interface Internals {_nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number};_textures:{updateTexture:(...args:unknown[])=>unknown}
+interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number};_textures:{updateTexture:(...args:unknown[])=>unknown}
   backend:{gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
 interface Types {getTypeFromAttribute(attribute:BufferAttribute):string;getTypeFromLength(length:number):string}
@@ -97,6 +103,9 @@ export class Display extends WebGPURenderer {
     const {maskNode,maskShadowNode}=material as Partial<Record<'maskNode'|'maskShadowNode',Node|null>>
     return material.alphaTest||maskNode||maskShadowNode?nodes:{...nodes,colorNode:null}
   }
+  /** Give a camera the clip space of this renderer before its first picture, for
+   * code that reads its projection earlier. */
+  adopt(camera:PerspectiveCamera|OrthographicCamera){(this as unknown as Internals)._updateCamera(camera,false)}
   /** Look up the textures of everything again when it is next drawn. Three skips
    * what has not changed, even when a texture that all share was made anew. */
   rebind(){this.epoch++}
