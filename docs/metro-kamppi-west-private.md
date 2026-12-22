@@ -85,11 +85,6 @@ sill data for this Metro approach.
   hall/bank, exact archived owner/roof, and solid-side and wrong-level
   controls. A separate MetroJourney test crosses the original island and
   mapped floor handover at 2–87 mm steps in both directions. These are not three independent browser runs.
-- Use 'qa/metro_kamppi_west.py' on a loopback overlay serving that exact city.
-  It exercises the A group straight from ordinary Explore, across the
-  existing platform, back up and out of A. It checks the physical portal,
-  native surface identity/draw, clock/service, view continuity, and no
-  depth-clearing shortcut. C and B remain per-door fixture coverage.
 - The High desktop Chromium/Metal replay on the frozen city manifest
   94502ad0 passed at application change 36174e5: A pavement at +16.36 m
   → actual shared hall at +16.57 m → existing island at −15.00 m and
@@ -123,9 +118,7 @@ paths. Source geometry and original donor tests are identical to
 Both the original layout source and the previously working Ruoholahti
 and Kalasatama lift mounts are retained.
 
-Run the existing full component checks with
-`sh qa/metro_joined_components.sh PRIVATE_PACK FORUM_STOCK_CITY ORDINARY_METRO_RC`,
-or just the reusable new grouped near-door checks with
+Run the grouped near-door checks with
 `RATIKKA_KAMPPI_ARCHIVE=PRIVATE_PACK node --test tests/metro-kamppi-mouth-audit.test.mjs`
 after building. The grouped check loads the exact archived city and verifies
 each real threshold independently: native Ground steps into the registered

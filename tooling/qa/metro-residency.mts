@@ -19,7 +19,6 @@ import {withStationCanvas} from '../tests/fixtures/metro-geometry.mjs'
 const root=process.argv[2]
 assert(root,'Pass the regional V3 directory containing release.json and city/')
 const appSource='d808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7'
-const revision='2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb'
 const staged=createHash('sha256').update(readFileSync(join(root,'release.json'))).digest('hex')
 const release=await cityFiles(staged,appSource,
   async name=>Uint8Array.from(readFileSync(join(root,name==='release.json'?'':'city',name))).buffer)
@@ -28,7 +27,7 @@ const terrain=release.regional,files=await archivedFiles(terrain.checked)
 const paths=await decodeEastAsset(await terrain.checked('paths.rc'))
 assert(record(paths)&&record(paths.routes))
 const surfaceKeys=new Set(Object.keys(paths.routes))
-const stamp={revision,appSource},location={hostname:'localhost',search:''}
+const stamp={revision:'2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb',appSource}
 const quality=process.argv[3]==='high'?'high':'light'
 const clock=28800
 globalThis.document=withStationCanvas(()=>document)
@@ -38,11 +37,11 @@ Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({mat
 async function roster(defer:boolean){
   const scene=new Scene(),metro=await activateReleasedEast(files)
   const {contract,prepare}=wholeMapNativeStreetRelease
-  const admission=nativeStreetAdmission(location,stamp,nativeStreetPair(metro),contract,metro.stations)
-  assert(admission.mode==='public'&&prepare)
+  const admission=nativeStreetAdmission(stamp,nativeStreetPair(metro),contract,metro.stations)
+  assert(admission&&prepare)
   const footing=new Ground(terrain.city,paths)
   const ready=await prepare({metro,terrain,files,scene,footing,surfaceKeys})
-  const args=[quality,metro.stations,{vuorikatuCover:true},admission.doors] as const
+  const args=[quality,metro.stations,{vuorikatuCover:true},admission] as const
   assert(ready.buildCooperatively)
   const native=defer?await ready.buildCooperatively(async()=>{},...args):ready.build(...args)
   assert.deepEqual([...ready.unavailable],[])
@@ -50,7 +49,7 @@ async function roster(defer:boolean){
   const {scenery,tracks}=await prepareEast({...metro,...west},'both',footing.meta,terrain.checked,defer)
   const doors=[...native,...scenery.doors]
   const registry=new StreetPortals(doors,new Set(tracks.stations.map(s=>s.id)),surfaceKeys)
-  assert(registerNativeStreetRenderers(registry,scene,metro,location,stamp,contract,ready.unavailable,scenery.doors)>0)
+  assert(registerNativeStreetRenderers(registry,scene,metro,stamp,contract,ready.unavailable,scenery.doors)>0)
   assert(sourceKalaStageFit(registry,scene,metro))
   for(const d of registry.components){scene.add(d.group);d.update(clock)}
   return {registry,obstacles:scenery.obstacles,dispose(){disposeUnadmittedNativeStreet(doors);ready.dispose()}}

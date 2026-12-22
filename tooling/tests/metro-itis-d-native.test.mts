@@ -7,24 +7,19 @@ import {gunzipSync} from 'node:zlib'
 import {Ray,Scene,Vector3} from 'three'
 import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {cellKey,Ground,hydrate} from '../web/core/spatial.js'
-import {nativeEastPilotSlot} from '../web/metro/east-access/pilot-slot.js'
 import {cutExactItisShell} from '../web/metro/east-access/masks.js'
 import {eastRoutes} from '../web/metro/east-access/routes.js'
 import {easternAccessScene} from '../web/metro/east-access/scene.js'
-import {EastWalk,fitsEastLeg} from '../web/metro/east-access/walk.js'
 import {itisAReviewed} from '../web/metro/itakeskus/a-approach-study.js'
-import {itisAExitGate,itisARouteDecision,observedItisADeck,validateItisAOwnership} from '../web/metro/itakeskus/a-dispatch.js'
-import {itisDSlot,localItisDPreview} from '../web/metro/itakeskus/a-preview.js'
-import {fitsItisDLeg,itisDLeaves,stepItisDInner} from '../web/metro/itakeskus/d-native.js'
+import {itisDLeaves} from '../web/metro/itakeskus/d-native.js'
 import {dStudyCut,fitItisMallPlatform} from '../web/metro/itakeskus/d-study-cut.js'
-import {doors,ITAKESKUS,itisLocal,itisWorld,streetY} from '../web/metro/itakeskus/layout.js'
+import {itisLocal,itisWorld} from '../web/metro/itakeskus/layout.js'
 import {itisStreetRoute,streetTie} from '../web/metro/itakeskus/street-proof.js'
 import type {Point} from '../web/metro/stations/frame.js'
 import type {StreetThreshold} from '../web/metro/access/street-portal.js'
 
 const city=process.env.METRO_ITIS_A_CITY,route=eastRoutes().find(x=>x.key==='Itis D')!
 const pair=itisDLeaves(route)!
-const target={station:ITAKESKUS,entrance:route.id}
 const shift=({point:[x,y,z],outward}:StreetThreshold,s:number,d=0,h=0):Point=>
   [x+s*Math.sin(outward)+d*Math.cos(outward),y+h,z-s*Math.cos(outward)+d*Math.sin(outward)]
 function fixture(quality:'light'|'high',use:(atlas: ReturnType<typeof easternAccessScene>,scene:Scene)=>void){
@@ -33,92 +28,6 @@ function fixture(quality:'light'|'high',use:(atlas: ReturnType<typeof easternAcc
   finally{
     atlas.dispose()
   }
-}
-test('public D route retains its inner timetable key but the two perpendicular leaves are not interchangeable',()=>{
-  assert.equal(route.id,doors.D.id)
-  assert.equal(route.deck,0)
-  assert.equal(pair.outer.id,'n663817614')
-  assert.equal(pair.inner.id,'n11947656005')
-  assert.ok(Math.abs(Math.cos(pair.inner.threshold.outward-pair.outer.threshold.outward))<.05)
-  assert.ok(!itisDLeaves({...route,id:pair.outer.id})&&!itisDLeaves({...route,street:pair.inner.threshold.point})&&
-            !itisDLeaves({...route,deck:1})&&!itisDLeaves({...route,legs:[[route.legs[0][0],...route.legs[0].slice(2)]]}))
-  const flags='?qa&itakeskus-d-same-world',release=itisAReviewed.release
-  assert.ok(localItisDPreview(release,'localhost',flags))
-  assert.ok(!localItisDPreview(release,'ratikka.emiliarepo.dev',flags)&&!localItisDPreview(undefined,'localhost',flags))
-  assert.equal(nativeEastPilotSlot({itisAPilot:false,itisDPilot:true,siiliAPilot:false}),itisDSlot)
-  assert.equal(nativeEastPilotSlot({itisAPilot:true,itisDPilot:true,siiliAPilot:false}),itisDSlot) // combined storage is quarantined, never a new slot
-})
-for(const quality of ['light','high'] as const){
-  test('D distinct finite leaves share original real floors; no inner street pickup nor mall-through, '+quality,()=>fixture(quality,(atlas,scene)=>{
-    const contact=atlas.walker(ITAKESKUS,route)!
-    const portal=(leaf:typeof pair.outer)=>({station:ITAKESKUS,entrance:leaf.id,threshold:leaf.threshold,group:atlas.itisArtwork,contact})
-    const outer=portal(pair.outer),inner=portal(pair.inner)
-    const valid=validateItisAOwnership(itisAReviewed,scene,atlas.itisArtwork,outer,'D',inner)
-    assert.ok(valid)
-    assert.equal(validateItisAOwnership(itisAReviewed,scene,atlas.itisArtwork,outer,'D'),undefined)
-    assert.equal(validateItisAOwnership(itisAReviewed,scene,atlas.itisArtwork,inner,'D',outer),undefined)
-    assert.equal(validateItisAOwnership(itisAReviewed,scene,atlas.itisArtwork,outer,'D',{...inner,contact:{...contact}}),undefined)
-    assert.equal(validateItisAOwnership(itisAReviewed,new Scene(),atlas.itisArtwork,outer,'D',inner),undefined)
-    function prove(t:StreetThreshold,d:number=0,h:number=0){return [shift(t,.13,d,h),shift(t,-.13,d,h)] as const}
-    for(const offset of [-.60,0,.60]){
-      const motion=prove(outer.threshold,offset)
-      assert.deepEqual(itisARouteDecision({mount:valid,target,motion}),{kind:'normal-itis-d',phase:'enter',mount:valid},String(offset))
-      const [before,after]=prove(inner.threshold,offset)
-      assert.equal(itisARouteDecision({mount:valid,target,motion:[before,after]}).kind,'untouched','inner leaf is not a street start')
-      assert.equal(stepItisDInner(inner.threshold,contact,before,after,false),true)
-      assert.equal(stepItisDInner(inner.threshold,contact,after,before,true),false)
-    }
-    for(const [d,h] of [[0,-5.8],[0,3.0],[-.96,0],[.96,0]]){
-      const motion=prove(outer.threshold,d,h),[before,after]=prove(inner.threshold,d,h)
-      assert.equal(itisARouteDecision({mount:valid,target,motion}).kind,'untouched')
-      assert.equal(stepItisDInner(inner.threshold,contact,before,after,false),false)
-    }
-    assert.equal(itisARouteDecision({mount:valid,target:{...target,entrance:pair.outer.id},motion:prove(outer.threshold)}).kind,'untouched')
-    const lobby=itisWorld([112.55,11.008,21.31]),behind=itisWorld([112.55,11.008,21.80])
-    assert.ok(contact.obstructed(lobby,behind),'solid front of unqualified shopping branch')
-    assert.ok(!fitsItisDLeg(route,behind,0))
-    // A player who only entered the vestibule is free to change their mind.
-    const [x,y,z]=shift(outer.threshold,-.30),q={x,y,z,bearing:outer.threshold.outward,pitch:.13}
-    const turnaround=new EastWalk(route,true,contact,undefined,undefined,itisAExitGate(outer.threshold),fitsItisDLeg)
-    for(let i=0;i<45&&!turnaround.finished;i++)turnaround.step(q,{forward:1},1/60)
-    assert.equal(turnaround.finished,'street')
-    assert.ok(q.pitch===.13&&q.bearing===outer.threshold.outward)
-  }))
-  for(const hz of [15,60] as const)test('D traverses both real leaves, genuine eastbound deck and same exterior at '+quality+' '+hz+'Hz',()=>fixture(quality,(atlas)=>{
-    const c=atlas.walker(ITAKESKUS,route)!
-    const [mouth,corner,inner,...hall]=route.legs[0]
-    const spurs=[itisWorld([102.18,streetY,22.51]),itisWorld([92.84,streetY,17.33])]
-    assert.ok(spurs.every(p=>!fitsEastLeg(route,p,0)&&fitsItisDLeg(route,p,0)&&c.floor(p,p[0],p[2])!==undefined))
-    const inward=[mouth,corner,inner,...spurs,...hall]
-    const outward=[...inward.toReversed().slice(1),route.outside]
-    const yaw=-1.2,pitch=.08
-    function walk(inbound:boolean){
-      const [x,y,z]=inbound?route.outside:route.landing
-      const p={x,y,z,bearing:yaw,pitch},w=new EastWalk(route,inbound,c,undefined,undefined,itisAExitGate(pair.outer.threshold),fitsItisDLeg)
-      let inHall=!inbound,innerCross=0
-      for(const [tx,,tz] of inbound?inward:outward){
-        for(let i=0;i<hz*35&&!w.finished;i++){
-          const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz)
-          if(d<.032)break
-          assert.ok(i+1<hz*35,JSON.stringify({inbound,p:itisLocal([p.x,p.y,p.z]),target:itisLocal([tx,p.y,tz]),hit:c.debug()}))
-          const before:Point=[p.x,p.y,p.z],k=Math.min(1,d*4)/d
-          w.step(p,{forward:k*(dx*Math.sin(yaw)-dz*Math.cos(yaw)),right:k*(dx*Math.cos(yaw)+dz*Math.sin(yaw))},1/hz)
-          const next=stepItisDInner(pair.inner.threshold,c,before,[p.x,p.y,p.z],inHall)
-          if(next!==inHall)innerCross++
-          inHall=next
-        }
-        if(w.finished)break
-      }
-      assert.equal(p.bearing,yaw);assert.equal(p.pitch,pitch);assert.equal(innerCross,1)
-      assert.equal(w.finished,inbound?'platform':'street');assert.equal(inHall,inbound)
-      return [p.x,p.y,p.z] as Point
-    }
-    const at=walk(true)
-    assert.equal(observedItisADeck(at,(side,p)=>atlas.platform(ITAKESKUS,side,p)),0)
-    const outside=walk(false)
-    assert.ok(Math.hypot(outside[0]-route.street[0],outside[2]-route.street[2])<.19)
-    assert.equal(atlas.street.surface(outside[0],outside[2],outside[1])?.source,'east-access')
-  }))
 }
 test('exact archived Tallinnanaukio D Ground route passes the real outer sill and retains the rest of the mall',{skip:!city},()=>fixture('light',atlas=>{
   assert.ok(city)

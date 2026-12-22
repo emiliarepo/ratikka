@@ -1,6 +1,6 @@
 # Western Metro rail previews
 
-These local fixtures record the early work on Keilaniemi, Aalto-yliopisto and Tapiola. The commands below test rail geometry. Use the [corridor checks](metro-corridor-qa.md) for the combined Keilaniemi and Aalto-yliopisto scenes and the [Metro guide](metro.md) for the 16-station city.
+These local fixtures record the early work on Keilaniemi, Aalto-yliopisto and Tapiola. The commands below test rail geometry. Use the [Metro guide](metro.md) for the 16-station city.
 
 ## Run locally
 
@@ -183,14 +183,7 @@ Build the guarded pack out of the pinned 12-stop archive and source caches:
   --pocket-terrain .local/sources/extent/raw/L4131H.tif
 npm run build
 node --test tests/tapiola-drive.test.mjs tests/tapiola-interlocking.test.mjs
-.venv/bin/python qa/metro_tapiola_ride.py --pack .local/tapiola-drive/metro-tapiola-preview.rc
 ```
-
-The browser QA mounts the alternative file only in its own local server session.
-The preview reader requires a loopback host and `?metro-preview=tapiola`; it reads/writes
-separate Continue storage and cannot replace the production city asset. The unchanged
-browser parser rejects the preview payload under the normal city URL. The experiment is
-not an application release or authorization to widen the supported pack list.
 
 For the **H-only visible authoring build**, regenerate the municipal Helmakuja evidence
 using the station-local `qa.metro_tapiola_helma_fixture` tool against the exact
@@ -203,24 +196,7 @@ H access is limited to this route and its platform landing. Neither publicly
 unverified A/B/G entrances nor an inferred street-level shortcut can be enabled.
 The browser refuses H when its served city or matching tile age/hash differs.
 
-### Cab practice is a separate private operating mode
-
-Add `&metro-cab=practice` on the same local-only preview URL. Its route planner
-exposes normal M1 and M2 Drive options and clearly says no depot movements. It
-keeps the published passenger stops and live same-direction encounter/hold logic,
-and checkpoints use a third, separate slot. Approaching Tapiola from Aalto ends
-at the westbound passenger berth without boarding or opening doors for the player.
-The eastbound cab starts at the correct departure berth. The stopping marker at
-Aalto is still the driver's responsibility; overrunning it does not open doors.
-Other passenger trains can queue behind a late player. They enter and leave the
-outer tracks independently, as in the shared trunk simulation, not as the same
-physically coupled M2 turnback service. The normal scheduled local preview still
-uses the real mapped pocket; arbitrary delays have no proven dynamic pocket
-authority algorithm and cannot turn the passenger cab through it.
-
 ```sh
 npm run build
 node --test tests/tapiola-drive.test.mjs
-.venv/bin/python qa/metro_tapiola_cab.py --pack .local/tapiola-drive/metro-tapiola-preview.rc
-.venv/bin/python qa/metro_tapiola_cab.py --pack .local/tapiola-drive/metro-tapiola-preview.rc --touch
 ```

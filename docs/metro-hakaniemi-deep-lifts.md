@@ -55,13 +55,6 @@ as a union with the original stair notch. It excludes the original deck
 surface and does not affect any bore, rail, train, stop or city tile.
 No boarding or Wait command is offered in the lower non-boarding gallery.
 
-    npm run build
-    npm run typecheck
-    HAKANIEMI_PACK=/exact/pack/city/metro.rc node --test tests/metro-hakaniemi-{access,north-fit,b-street-lift,deep-lifts}.test.mjs
-    node qa/hakaniemi_deep_boundary.mjs /exact/pack
-    # Only while the private loopback app serves the approved archive:
-    python3 qa/metro_hakaniemi_deep_lift.py http://127.0.0.1:PORT
-
 Locally enabled only with the pinned compact city and loopback
 `qa&hakaniemi-north&hakaniemi-b-street-lift&hakaniemi-north-deep-lifts`.
 Do not count this toward a production release, or generalize the fitted
@@ -83,7 +76,6 @@ and separation were retained; no loading, frame depth clear or page/shader
 error. Both directions and the east car's empty and occupied calls are
 covered by repeatable CPU tests, not another browser replay. This still
 does not validate a final architectural finish or operator accessibility.
-
 
 ## Separate native-depth experiment, not part of the physical proof above
 
@@ -109,8 +101,6 @@ the moving cab through the former sea plane and the lower gallery and
 island at eye height. CPU assertions are not a record of this browser
 proof; keep the experiment outside the release until actual rendering
 and visual inspection pass.
-
-    python3 qa/metro_hakaniemi_deep_lift.py http://127.0.0.1:PORT --native-depth
 
 ### Exact native-depth browser witness
 

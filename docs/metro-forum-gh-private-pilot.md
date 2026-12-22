@@ -32,18 +32,6 @@ The app modules are a non-publishable local overlay on that archive: this
 does **not** establish a release-bound artifact, production eligibility,
 ordinary iPhone touch controls, accessibility, or a live operating-hours claim.
 
-```sh
-python qa/metro_street_threshold.py "$LOCAL_ORIGIN" --preview --forum-gh --joint \
-  --door n256258041 --width 390 --require-depth --require-state \
-  --waypoints qa/central-forum-g-west-waypoints.json
-python qa/metro_street_threshold.py "$LOCAL_ORIGIN" --preview --forum-gh --joint \
-  --door n316414443 --width 1320 --require-depth --require-state \
-  --waypoints qa/central-forum-g-east-waypoints.json
-python qa/metro_street_threshold.py "$LOCAL_ORIGIN" --preview --forum-gh --joint \
-  --door n256203377 --width 1320 --require-depth --require-state \
-  --waypoints qa/central-forum-h-waypoints.json
-```
-
 The browser driver uses the ordinary Explore selector, keyboard movement
 and actual arrows. The read-only observer records the retained surface
 state, the renderer's street actors near threshold, the camera, and any
@@ -72,10 +60,6 @@ in the confirmed narrow G-to-H exit run. That cross-exit also retained the
 original road simulation, tram fleet and timetable objects while game time
 advanced 68.15 s. This is continuity of the running city and its draw
 groups, not a claim that one particular tram was visible in both frames.
-
-```sh
-python qa/metro_forum_gh_cross.py "$LOCAL_ORIGIN" --width 390
-```
 
 The initial G-west high-load replay also exposed a short-arrow harness
 failure; the final fallback uses real key taps instead of changing camera

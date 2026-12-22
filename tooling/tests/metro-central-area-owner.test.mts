@@ -14,11 +14,9 @@ import {registerNativeStreetRenderers} from '../web/metro/access/native-renderer
 import {remediationNativeStreetContract as baseline} from '../web/metro/access/native-release-config.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {centralAreaFactories,centralExpandedK1,centralK1AdditionalDoors,hakaniemiNorthPublic,
-  kamppiDPublic,mountedCentralK1Additional,nativeHakaniemiFrame,universitySharedPublic}
+  kamppiDPublic,mountedCentralK1Additional,universitySharedPublic}
   from '../web/metro/access/native-central-area.js'
 import {createKalasatamaStreetA,kalaStreetStation} from '../web/metro/kalasatama/street-a.js'
-import {kamppiEastNativeFrame} from '../web/metro/kamppi/east-native-frame.js'
-import {universityNativeFrame} from '../web/metro/central/university-native-frame.js'
 import {eastApron,eastLevel,eastVestibule,narinkkaWorld} from '../web/metro/kamppi/east-fit.js'
 import {auditNativeMouth} from './metro-mouth-audit.mjs'
 
@@ -26,7 +24,6 @@ const frozen=process.env.RATIKKA_APPROVED_CENTRAL_CITY
 const revision='7b276958d420bb129c16a5799b0fc35adce2bc4abc30ef69308bb265158f9fab'
 const appSource='6309a712ab76dd94cc2c8797f0196551c657769bfbe3a04a37a5f6abffc5f35d'
 const exact=(bytes:Buffer)=>createHash('sha256').update(bytes).digest('hex')
-const site={hostname:'preview.example.test',search:''}
 const central='1000103'
 test('existing reviewed source does not silently enable the proposed station families',()=>{
   const current=new Set(baseline.doors.map(d=>d.entrance))
@@ -52,10 +49,9 @@ test('exact published-data fits allow only the new registered rooms; ordinary re
   const decode=async(n:string)=>decodeEastAsset(await files.checked(n))
   const paths=await decode('paths.rc'),meta=await decode('city.json')
   const surface=new Set(Object.keys(routesFrom(paths))),stamp={revision,appSource}
-  const rule=nativeStreetAdmission(site,stamp,pair,contract,data.stations)
-  assert.equal(rule.mode,'public')
-  assert.equal(nativeStreetAdmission(site,{...stamp,revision:'0'.repeat(64)},pair,contract,data.stations).mode,'none')
-  assert.equal(nativeStreetAdmission({...site,search:'?qa'},stamp,pair,contract,data.stations).mode,'none')
+  const rule=nativeStreetAdmission(stamp,pair,contract,data.stations)
+  assert(rule)
+  assert.equal(nativeStreetAdmission({...stamp,revision:'0'.repeat(64)},pair,contract,data.stations),undefined)
   const fit=async (tile:string)=>hydrate(await decode('tiles/'+tile+'.rc'))
   for(const quality of ['light','high'] as const){
     const doors=activation.build(quality,data.stations,{vuorikatuCover:true},contract.doors)
@@ -64,8 +60,7 @@ test('exact published-data fits allow only the new registered rooms; ordinary re
       new Set(contract.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
     const scene=new Scene(),wrong=new Scene(),open=contract.doors.filter(d=>d.renderer).length
     const unqualified=new StreetPortals(doors,new Set(data.stations.map(s=>s.id)),surface)
-    assert.equal(registerNativeStreetRenderers(unqualified,scene,data,{hostname:'127.0.0.1',search:'?qa'},stamp,contract),0)
-    assert.equal(registerNativeStreetRenderers(registry,scene,data,site,stamp,contract),open)
+    assert.equal(registerNativeStreetRenderers(registry,scene,data,stamp,contract),open)
     try{
       for(const f of centralAreaFactories){
         const rep=f.staged(registry,scene,data);assert(rep, f.name)
@@ -91,13 +86,8 @@ test('exact published-data fits allow only the new registered rooms; ordinary re
         assert(!registry.canEnter(id)&&!mountedCentralK1Additional(registry,scene,data,retained))
       }
       const haka=hakaniemiNorthPublic.staged(registry,scene,data);assert(haka)
-      assert(nativeHakaniemiFrame(registry,scene,data,true,haka.station))
-      assert(!nativeHakaniemiFrame(registry,scene,data,false,haka.station))
       const kamppi=kamppiDPublic.staged(registry,scene,data);assert(kamppi)
-      assert(kamppiEastNativeFrame(true,true,true,kamppi.station,scene,registry.componentsAt(kamppi.station)))
-      assert(!kamppiEastNativeFrame(true,false,true,kamppi.station,scene,registry.componentsAt(kamppi.station)))
       const yli=universitySharedPublic.staged(registry,scene,data);assert(yli)
-      assert(universityNativeFrame(yli,scene,registry.componentsAt(yli.station)))
       assert(yli.nearTerrainFragment&&yli.seaCut)
       // Original tiles pass the exact shell fingerprints before the fit;
       // changing a whole block, path gradient or collision grid is forbidden.
@@ -116,7 +106,6 @@ test('exact published-data fits allow only the new registered rooms; ordinary re
       })
       t.diagnostic(JSON.stringify({quality,factoryRoles:open,narinkkaD:mouth}))
       haka.group.removeFromParent()
-      assert(!nativeHakaniemiFrame(registry,scene,data,true,haka.station))
     }finally{ for(const f of registry.components)f.dispose() }
   }
 })

@@ -36,14 +36,7 @@ loopback game, with Chromium/WebGL desktop and 390px mobile-sized viewports:
   after Home and reload, and walk out on the original public approach.
   A lift in transit cannot produce a new stable save.
 
-Repeat the exact private replay with `qa/metro_east_live.py`,
-`qa/metro_east_admit.py --resume`, `qa/metro_east_enddoor.py`, and
-`qa/metro_east_live_lift.py` against those reviewed bytes on loopback.
-This is not a physical phone/Safari test, a current operations/accessibility
-claim, a public build, or proof of manual driving. Station approaches remain
-fitted where survey geometry is absent. Full shaped visible rail support,
-unsupported secondary entrances/lifts, exact compact artifact qualification
-and public release approval are separate gates.
+Station approaches remain fitted where survey geometry is absent. Full shaped visible rail support, unsupported secondary entrances/lifts, exact compact artifact qualification and public release approval are separate gates.
 
 ## What the original city exposed at each approach
 
@@ -79,7 +72,6 @@ npm run build
 python -m qa.metro_east_surface --siilitie --city web/city --manifest-sha \
   8e7505b4fc7f6c947dd0cfe675021f831aa3c503f678217f23e0c9689bc880e1 \
   > .local/east-surfaces.json
-python -m qa.metro_east_surface_browser .local/east-surfaces.json
 python -m unittest qa.metro_east_surface_test
 ```
 

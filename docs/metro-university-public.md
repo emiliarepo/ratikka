@@ -60,13 +60,7 @@ F use different mapped lines (303856353/303856356); do not make them another
 label on A's doorway. Centerlines and turn bearings are mapped horizontally;
 width, wall finish and both elevation fits remain reconstruction estimates.
 
-Both portal mouths share one collision mesh, platform opening and station
-instance. The main bank has three fixed stepped lanes, not a moving belt.
-C/G and functioning lifts remain outside this pilot, and are not
-presented as open walkable exits. Service geometry is unchanged. Loopback
-QA checks B alone at `?qa&university-street` and both approaches with
-`&university-kaisa`. No production route or file is enabled by these flags.
-
+Both portal mouths share one collision mesh, platform opening and station instance. The main bank has three fixed stepped lanes, not a moving belt. C/G and functioning lifts remain outside this pilot, and are not presented as open walkable exits. Service geometry is unchanged.
 
 ### Upper Vuorikatu F
 
@@ -118,13 +112,7 @@ The northern floor meets A/F's existing shared hall at one bounded
 aperture. Neither the service door, the parking lift nor the library lift
 is advertised as a public shortcut to the platform.
 
-Loopback only: enable D with `?qa&university-street&university-kaisa&university-opintoputki`
-on the exact reviewed archive. This swaps only the fingerprinted
-obsolete ten-face pavilion proxy, not Porthania or the roadway. The
-real terrain and common station supply route continuity; the elevations
-and finish are a game fit, not a survey or an accessibility certification.
-Production remains unchanged.
-
+E swaps only the fingerprinted obsolete ten-face pavilion proxy, not Porthania or the roadway. The real terrain and common station supply route continuity; the elevations and finish are a game fit, not a survey or an accessibility certification.
 
 ### E · Kaisaniemenkatu east stairs
 
@@ -148,11 +136,4 @@ returns toward the common B hall. The independent route
 bank head remains unbuilt pending clearance checks; do not cut
 a fake shortcut into the stairs or the platform under it.
 
-On the same exact 16-station archive, local opt-in
-`?qa&university-street&university-kaisaniemenkatu-east` opens just E
-and joins it to B's existing hall. Other University options can
-coexist without duplicating the platform or changing metro service.
-The fingerprint confirms building b740978 before opening this one
-recess; the rest of the façade and its neighbours are retained.
-Floors and the final joint are collidable. Nineteen treads per flight are
-a fit to the game elevations, not a count from a construction survey.
+The fingerprint confirms building b740978 before opening this one recess; the rest of the façade and its neighbours are retained. Floors and the final joint are collidable. Nineteen treads per flight are a fit to the game elevations, not a count from a construction survey.

@@ -24,7 +24,6 @@ import {easternAccessScene} from '../web/metro/east-access/scene.js'
 import {verifyEastInventory} from '../web/metro/east-access/contract.js'
 import {publishedEastDock} from '../web/metro/east-access/dock-study.js'
 import {berthTolerance,MetroJourney} from '../web/metro/journey.js'
-import {releasedEast} from '../web/metro/east-access/release.js'
 import {m300DoorFrame} from '../web/metro/m300/geometry.js'
 
 test('Every served platform accepts the train doors and a walk after Continue',{skip:!geometryDir},async t=>{
@@ -52,16 +51,14 @@ test('Every served platform accepts the train doors and a walk after Continue',{
     })
     return {portals,obstacles:models.flatMap(m=>m.obstacles),atlas,walks,routes}
   })
-  const newJourney=()=>new MetroJourney(service,obstacles,{
-    pack:releasedEast.metro,platform:atlas.platform,supports:(id,d)=>routes.some(r=>r.id===id&&r.deck===d),
-  },walks)
+  const newJourney=()=>new MetroJourney(service,obstacles,atlas.platform,walks)
   assert.equal(walks.size,16)
   assert.ok(walks.get(stations[0].id)?.blocksNativePlatformAt)
   for(const direction of [0,1] as const){
     const route=service.routes[direction],j=newJourney()
     for(const stock of ['M100','M200','M300'] as const)for(const [i,stop] of route.stops.entries()){
       const geometry=stockGeometry(stock)
-      const station=route.stations[i],y=station.platform[0][1],limit=berthTolerance(station,direction,true,stock)
+      const station=route.stations[i],y=station.platform[0][1],limit=berthTolerance(station,direction,stock)
       for(const k of geometry.doors.keys())for(const delta of [-limit,0,limit]){
         const gate=m300DoorFrame(route,stop.s+delta,k,stop.side,1,geometry)!
         assert.ok(Math.abs(gate.sill.y-y)<.195)
@@ -82,33 +79,32 @@ test('Every served platform accepts the train doors and a walk after Continue',{
       const entrance=portals.atStation(first.id)[0]?.entrance??routes.find(r=>r.station===first.id&&r.deck===direction)!.id
       j.start({mode:'walk',direction,index:0,time:run.calls[0].depart-8,entrance},
         {person:{x,y:first.platform[0][1],z,bearing:.7,pitch:-.07},velocity:{x:0,z:0}})
-      assert.ok(j.board(true))
+      assert.ok(j.board())
       j.advance(1,{})
       const ride=j.save()!
       assert.equal(j.stockFor(j.train!),stock)
       const passenger=newJourney()
-      assert.ok(passenger.restore(JSON.parse(JSON.stringify(ride)),true))
+      assert.ok(passenger.restore(JSON.parse(JSON.stringify(ride))))
       assert.equal(passenger.stockFor(passenger.train!),stock)
       assert.deepEqual(passenger.rider,j.rider)
       if(stock!=='M300'){
         const legacy=newJourney(),snapshot=structuredClone(ride)
         delete snapshot.train!.stock
-        snapshot.train!.door=39.31
         snapshot.train!.rider={...j.rider!,x:0,z:0}
-        assert.ok(legacy.restore(snapshot,true))
+        assert.ok(legacy.restore(snapshot))
         assert.equal(legacy.stockFor(legacy.train!),'M300')
         assert.deepEqual(legacy.rider,snapshot.train!.rider)
         snapshot.train!.stock=stock
-        assert.equal(newJourney().restore(snapshot,true),false)
+        assert.equal(newJourney().restore(snapshot),false)
       }
       const rear=newJourney(),back=m300DoorFrame(route,route.stops[0].s,0,route.stops[0].side,1,stockGeometry(stock))!
       const foot=back.sill.addScaledVector(back.out,1.08)
       rear.start({mode:'walk',direction,index:0,time:run.calls[0].depart-8,entrance},
         {person:{x:foot.x,y:first.platform[0][1],z:foot.z,bearing:.7,pitch:-.07},velocity:{x:0,z:0}})
-      assert.ok(rear.board(true))
+      assert.ok(rear.board())
       rear.advance(1,{})
       const resumed=newJourney()
-      assert.ok(resumed.restore(JSON.parse(JSON.stringify(rear.save())),true))
+      assert.ok(resumed.restore(JSON.parse(JSON.stringify(rear.save()))))
       assert.deepEqual(resumed.rider,rear.rider)
       assert.equal(resumed.takeOver(),false)
       assert.equal(resumed.needsFrontCar,stock!=='M300')
@@ -127,14 +123,14 @@ test('Every served platform accepts the train doors and a walk after Continue',{
         assert.ok(j.toggleDoors())
         j.advance(2,{brake:1})
         const receiver=newJourney()
-        assert.ok(receiver.restore(JSON.parse(JSON.stringify(j.save())),true))
+        assert.ok(receiver.restore(JSON.parse(JSON.stringify(j.save()))))
         assert.equal(receiver.stockFor(receiver.train!),stock)
         assert.ok(receiver.alight())
         receiver.advance(6,{})
         assert.ok(receiver.walking)
         assert.equal(receiver.station.id,stop.station)
         const walk=newJourney()
-        assert.ok(walk.restore(JSON.parse(JSON.stringify(receiver.save())),true),receiver.station.fi)
+        assert.ok(walk.restore(JSON.parse(JSON.stringify(receiver.save()))),receiver.station.fi)
         assert.deepEqual(walk.person,receiver.person)
         if(stock!=='M300')break
         j.advance(13,{brake:1})

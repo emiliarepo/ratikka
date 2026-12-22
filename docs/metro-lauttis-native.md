@@ -37,10 +37,8 @@ Reproduction on the stamped loopback overlay and exact archive after
 `qa/metro_relay_preflight.py`:
 
 ```sh
-python qa/metro_lauttis_native.py "$BASE" east --threshold-only --shots .local/shots/east
-python qa/metro_lauttis_native.py "$BASE" west --shots .local/shots/west
 LAUTTA_LIFT_CITY="$ARCHIVE/city" node --test tests/metro-lauttis-native.test.mjs \
-  tests/metro-lauttasaari-street.test.mjs tests/metro-lauttasaari-incline-joined.test.mjs
+  tests/metro-lauttasaari-incline-joined.test.mjs
 ```
 
 Private raw log digests: West `13dabab3eba830f987fbdc90ec7874fe4b90820308b8b5f0324e9df163fc0639`,
@@ -57,13 +55,7 @@ hall roof, preserving treads, floor, spill-out, threshold, rail, platform,
 city terrain cuts, and the separately verified incline route. Shape and
 finish are an approximation from the reference, not surveyed dimensions.
 
-At the observed bad viewpoint, 105 of 120 upward and sideward rays could
-escape the old room shell; zero can escape the corrected shell, while
-an axial travel ray stays clear. Exact regression suite: 17 passed, no
-skips. This CPU check does not substitute for a matched GPU visual. For
-that comparison, `qa/metro_lauttis_shaft_view.py` fixes the pose from the
-physical witness on the original Stage in each private overlay. It is a
-static art inspection and intentionally not a second gameplay witness.
+At the observed bad viewpoint, 105 of 120 upward and sideward rays could escape the old room shell; zero can escape the corrected shell, while an axial travel ray stays clear. Exact regression suite: 17 passed, no skips. This CPU check does not substitute for a matched GPU visual.
 
 ### Real terrain skirt crossing that room
 

@@ -9,7 +9,7 @@ import {joinStationContact,StreetPortals} from '../web/metro/access/street-porta
 import {centralBankContains,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
 import {centralPavilionDoors,centralStreetStation} from '../web/metro/central/street-runtime.js'
-import {centralOwnedNativeOrigin,centralPavilionNativeOrigin} from '../web/metro/central/railway-native-depth.js'
+import {centralPavilionNativeOrigin} from '../web/metro/central/railway-native-depth.js'
 import {MetroJourney} from '../web/metro/journey.js'
 import {metroService} from '../web/metro/service.js'
 import type {Point} from '../web/metro/stations/frame.js'
@@ -32,7 +32,6 @@ test('only separate physical K and L crossings on the mounted shared K1/A compon
     const pick=(id:string,street=true)=>centralPavilionNativeOrigin(stage,registry.doors,id,street)
     for(const d of [k,l]){
       assert.ok(pick(d.entrance)===d,d.label+" exact native owner")
-      assert.equal(centralOwnedNativeOrigin(stage,registry.doors,d),false,'no new renderer role in neutral source')
       assert.equal(pick(d.entrance,false),undefined,'menu/Continue is not a witnessed threshold')
       const {point:[x0,y0,z0],outward:h}=d.threshold,s=Math.sin(h),t=-Math.cos(h)
       // Test the visible stone flight instead of the centre handrail.
@@ -52,7 +51,6 @@ test('only separate physical K and L crossings on the mounted shared K1/A compon
     stage.add(k.group)
     assert.equal(centralPavilionNativeOrigin(stage,[...registry.doors,l],k.entrance,true),undefined,'ambiguous leaf')
     assert.equal(centralPavilionNativeOrigin(stage,registry.doors.map(d=>d===k?{...d}:d),l.entrance,true),undefined,'copy without physical source identity')
-    assert.equal(centralOwnedNativeOrigin(stage,registry.doors,{...k}),false)
     stage.remove(a.group)
     assert.equal(pick(l.entrance),undefined,'the actual upper A continuation is required')
     single.components.forEach(p=>foreign.add(p.group))

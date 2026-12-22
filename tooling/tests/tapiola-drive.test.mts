@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {readMetro,readTapiolaPreview} from '../web/metro/data.js'
 import {metroService,week} from '../web/metro/service.js'
 import {MetroJourney} from '../web/metro/journey.js'
+import {alight,board} from './fixtures/metro-doors.mjs'
 
 const packed='.local/tapiola-drive/metro-tapiola-preview.rc'
 const old='.local/metro-aalto/metro.rc'
@@ -40,8 +41,8 @@ test('in actual MetroJourney, M1 and M2 both reach Tapiola and board the other d
     assert.ok(at-j.clock<240&&at-j.clock>100)
     for(let i=0;j.clock<at&&i<14400;i++)j.advance(1/hz,{})
     assert.equal(j.station.id,'2000103')
-    assert.ok(j.walking,'passenger must alight at the playable limit')
-    assert.ok(j.wait(0)&&j.canBoard()&&j.board())
+    assert.ok(alight(j),'passenger must alight at the playable limit')
+    assert.ok(j.wait(0)&&board(j))
     assert.equal(j.direction,0)
     const train=j.train!
     const point=j.route.pose(train.s)
@@ -200,102 +201,4 @@ test('actual weekly train frames keep four-car bodies separated at Tapiola',{ski
   for(let t=week-120;t<week+120;t+=.25)evaluate(t)
   assert.ok(n>30000&&poses>250000&&all>.5,JSON.stringify({n,poses,gap:all}))
   console.log('Tapiola actual-week full-body observations:',JSON.stringify({pairs:n,poses,minGapMetres:all}))
-})
-
-test('private cab mode: both M1/M2 directions, missed markers, late traffic and Continue',{skip:!available},()=>{
-  const packet=bytes(packed)
-  const service=metroService(readTapiolaPreview(packet,true))
-  const scheduled=metroService(readTapiolaPreview(packet))
-  assert.ok(service.tapiolaCabPractice&&!service.tapiola&&scheduled.tapiola)
-  let pairs=0,waiting=0
-  for(const direction of [0,1] as const)for(const line of ['M1','M2'] as const)
-    for(const mode of ['early','late','missed marker'] as const)for(const walls of [[1/60],[.4,.15,1/15,.31]]){
-      const late=mode==='late'
-      const route=service.routes[direction],j=new MetroJourney(service,[])
-      const target=route.stops.findIndex(s=>s.station===(direction===0?'2000102':'2000103'))
-      j.start({mode:'drive',index:target-1,direction,line,time:43200})
-      const f=()=>j.train!
-      assert.equal(f().run.trip.line,line)
-      assert.equal(f().s,route.stops[target-1].s,'spawn on exact caller berth')
-      assert.equal(j.alight(),true)
-      assert.ok(j.canBoard()&&j.board()&&j.takeOver())
-      assert.equal(f().run.trip.line,line)
-      const mark=route.stops[target].s
-      const finish=f().run.calls[target].arrive+f().offset
-      const origin=route.stops[target-1].s
-      function compare(other:MetroJourney){
-        const copy=other.train!
-        near(copy.s,f().s,.00001);near(copy.speed,f().speed,.00001);near(copy.doors,f().doors,.00001)
-        assert.equal(copy.run,f().run)
-      }
-      function nearby(){
-        const thisTrain=f()
-        for(const row of j.frames(direction))if(row.run!==thisTrain.run&&Math.abs(row.s-thisTrain.s)<600){
-          assert.ok(Math.abs(row.s-thisTrain.s)>=88.22-.02,
-            `physical overlap ${line} direction ${direction} ${mode} t=${j.clock}: ${row.s} vs ${thisTrain.s}`)
-          pairs++
-        }
-      }
-      if(late){
-        // Keep doors open through two following departures; the
-        // live route dispatch (not an empty test map) holds their entry.
-        for(let i=0;i<1650;i++){j.advance(.30,{power:1});if(i%15===0)nearby()}
-        assert.equal(f().s,origin)
-        const held=j.save()!
-        assert.ok(held.holds&&held.holds.some(h=>h.runId!==f().run.id))
-        waiting+=held.holds!.filter(h=>h.runId!==f().run.id).length
-        const resumed=new MetroJourney(service,[])
-        assert.ok(resumed.restore(held))
-        compare(resumed)
-        assert.deepEqual(resumed.save()!.holds,held.holds)
-      }
-      assert.ok(j.toggleDoors())
-      let continuing=false,checkedPassed=false
-      for(let k=0;k<12500;k++){
-        if(f().stop===target)break
-        const dt=Math.min(.33,walls[k%walls.length]),{s,speed}=f(),remaining=mark-s
-        if(remaining<-10){
-          checkedPassed=true
-          break
-        }
-        const next=Math.min(route.limit(s),speed+1.12*dt)
-        const now=speed*speed/(2*1.25)
-        const later=(speed+next)*dt/2+next*next/(2*1.25)
-        const brake=mode!=='missed marker'&&(remaining<290&&speed>11||remaining<=(now+later)/2+1)
-        const controls=brake?{brake:1}:{power:1}
-        if(!continuing&&s-origin>700&&remaining>200&&speed>3){
-          const snap=j.save()!,resumed=new MetroJourney(service,[])
-          assert.ok(resumed.restore(snap))
-          compare(resumed)
-          // Continue in motion with an active driver plus any real held
-          // services and identical .33 second wall-clamped controls.
-          resumed.advance(dt,controls)
-          j.advance(dt,controls)
-          compare(resumed)
-          assert.deepEqual(resumed.save()!.holds,j.save()!.holds)
-          continuing=true
-        }else j.advance(dt,controls)
-        if(k%10===0)nearby()
-      }
-      assert.ok(continuing)
-      if(mode==='missed marker'&&direction===0){
-        assert.ok(checkedPassed&&f().stop===undefined,'an intermediate stop is not automatic')
-        assert.equal(j.toggleDoors(),false)
-      }else{
-        assert.equal(f().stop,target,`${line} ${mode} ${direction}`)
-        assert.equal(f().speed,0)
-        assert.ok(Math.abs(f().s-mark)<5.04)
-        if(late)assert.ok(j.clock>finish+300)
-        else assert.ok(j.clock<finish+10)
-        assert.equal(f().doors,0)
-        assert.ok(j.toggleDoors())
-        for(let n=0;n<12;n++)j.advance(.30,{})
-        assert.equal(f().doors,1)
-        assert.ok(j.alight())
-        assert.equal(j.station.id,route.stops[target].station)
-        assert.ok(j.save()!.person)
-      }
-    }
-  assert.ok(waiting>0&&pairs>0,JSON.stringify({waiting,pairs}))
-  console.log('Tapiola live practice conflicts held:',JSON.stringify({waiting,pairs}))
 })

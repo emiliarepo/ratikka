@@ -120,8 +120,6 @@ each distinct phase. CPU ownership, stock and scope checks are not a
 substitute for the browser or for viewing the cab, corridor and island
 captures.
 
-    python3 qa/metro_kamppi_east_lift.py http://127.0.0.1:PORT --native-depth --out .local/captures/kamppi-native
-
 ### Strict round-trip hardware receipt
 
 The exact experimental source `3203455` passed the full ordinary

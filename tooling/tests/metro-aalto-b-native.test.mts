@@ -6,10 +6,9 @@ import {gunzipSync} from 'node:zlib'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {accessPoints} from '../web/metro/entrances/index.js'
 import {passage} from '../web/metro/passage/layout.js'
-import {aaltoBCrossed,aaltoBThreshold,aaltoTietotieBuilding,fitAaltoBWallTile,aaltoBFits} from '../web/metro/aalto/b-approach.js'
+import {aaltoBThreshold,aaltoTietotieBuilding,fitAaltoBWallTile} from '../web/metro/aalto/b-approach.js'
 import {aaltoBTerrainCut,aaltoBWaterCut} from '../web/metro/aalto/b-native-clearance.js'
 import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../web/metro/aalto/layout.js'
-import {aaltoATestedCity} from '../web/metro/aalto/a-approach.js'
 import type {Point,Station} from '../web/metro/stations/frame.js'
 
 const root=process.env.METRO_AALTO_B_CITY
@@ -34,18 +33,8 @@ const city=(fit:boolean)=>{
 }
 const withTietotie=(points:ReturnType<typeof accessPoints>)=>points.map(o=>o.entrance===AALTO_TIETOTIE?
   {...o,x:aaltoBThreshold.point[0],y:aaltoBThreshold.point[1],z:aaltoBThreshold.point[2],key:'15-0',bearing:aaltoBThreshold.outward}:o)
-test('B’s narrow gate refuses a lateral jamb, wrong floor, backtrack and bogus jump',()=>{
-  assert(aaltoBCrossed(at(.032,.34),at(-.02,.34)))
-  assert(!aaltoBCrossed(at(.032,1.09),at(-.02,1.09)))
-  assert(!aaltoBCrossed(at(.032,0,.30),at(-.02,0,.30)))
-  assert(!aaltoBCrossed(at(-.02),at(.032)))
-  assert(!aaltoBCrossed(at(3),at(-.02)))
-})
 test('exact B contact only clips the reviewed four halo facade copies, retaining setts, A and both full 15 routes',{skip:!root},()=>{
   const stations:Station[]=read('metro.rc').stations,s=stations.find(o=>o.id===AALTO)!
-  assert.strictEqual(aaltoBFits(stations,aaltoATestedCity),s)
-  assert.equal(aaltoBFits(stations,'other'),undefined)
-  assert.equal(aaltoBFits([],aaltoATestedCity),undefined)
   const original=accessPoints([s],false,true),selected=withTietotie(accessPoints([s],false,true))
   assert.deepEqual(original.find(o=>o.entrance===AALTO_CAMPUS),selected.find(o=>o.entrance===AALTO_CAMPUS))
   assert.deepEqual(selected.find(o=>o.entrance===AALTO_TIETOTIE)?.bearing,aaltoBThreshold.outward)

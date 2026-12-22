@@ -1,429 +1,85 @@
 import {sourceTapiolaHInward,sourceTapiolaHOrigin,tapiolaHDepthRole} from './tapiola/h-native-factory.js'
-import {mountedSourceSornainenA,sornainenAStation} from './access/source-sorn-a.js'
-import {hApproachPavement,hApproachThreshold,hApproachCell} from './tapiola/h-approach.js'
+import {hApproachPavement} from './tapiola/h-approach.js'
 import {tapiolaH} from './tapiola/h-route.js'
-import {tapiolaId} from './tapiola/layout.js'
-import {aaltoBCrossed} from './aalto/b-approach.js'
-import {atNarinkka,kamppiStation} from './kamppi/east-fit.js'
 import {deferKamppiNarinkka} from './kamppi/west-policy.js'
-import {AALTO_SOUTHEAST,aaltoSouthCrossed,aaltoSouthPaving,aaltoSouthThreshold,allowAaltoSouth,fitAaltoSouthPassage} from './aalto/south-approach.js'
-import {aaltoSouthWallOpening,drawAaltoSouthBranch} from './aalto/south-render.js'
-import {aaltoACrossed,aaltoAFits,aaltoAPavement,aaltoATestedCity,localAaltoAApproach} from './aalto/a-approach.js'
-import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from './aalto/layout.js'
-import {createAaltoPassage} from './aalto/passage.js'
-import {keilaACrossed,keilaAFits,keilaAPavement,keilaATestedCity,localKeilaAApproach} from './keilaniemi/a-approach.js'
-import {keilaGCrossed,keilaGFits,keilaGPavement,localKeilaGApproach} from './keilaniemi/g-approach.js'
-import {sourceKeilaGMounted,sourceKeilaGInward} from './keilaniemi/g-native-source.js'
-import {keilaFCrossed,keilaFPavement} from './keilaniemi/f-approach.js'
-import {drawKeilaPassage} from './keilaniemi/interior.js'
-import {KEILA_A,KEILA_F,KEILA_G,KEILANIEMI} from './keilaniemi/geometry.js'
 import {hakaniemiAccess} from './east/hakaniemi-access.js'
-import {lauttaBStation,lauttaBNativeOrigin,lauttisJointNativeOrigin,lauttisMallNativeOrigin,localLauttisMallNative} from './west/lauttasaari-b-admission.js'
-import {lauttisCheckpointAnchor,makeLauttisSnapshot,readLauttisSnapshot} from './west/lauttasaari-b-checkpoint.js'
-import {kalaAnchor,kalaGroundMatches,kalaOrigin,makeKalaSnapshot,readKalaSnapshot} from './kalasatama/checkpoint.js'
-import {kalaSouthA,kalaStreetStation} from './kalasatama/street-a.js'
-import {crossedStreetPortal,nearStreetPortal,type StreetMapApproach} from './access/street-portal.js'
-import {siiliAReviewed,fitsSiiliAStageLeg,siiliAThreshold,siiliAMountedMouth,siiliAExitGate,siiliARouteDecision,validateSiiliAOwnership} from './siilitie/a-dispatch.js'
-import {isSiiliARoute,makeSiiliASnapshot,readSiiliASnapshot} from './siilitie/a-preview.js'
-import {SIILI_A,SIILI_B,SIILITIE} from './siilitie/survey.js'
-import {cityRevision} from '../core/city-url.js'
-import {activeSiiliB,admitsSiiliB,fitsSiiliBStageLeg,isSiiliBRoute,siiliBExitGate,siiliBMountedMouth,
-  siiliBNativeRoute,siiliBThreshold,validateSiiliBOwnership,type SiiliBMount} from './siilitie/b-dispatch.js'
-import {siiliASignedRoute} from './siilitie/a-belts.js'
-import {siiliJointAdmission,siiliJointMounted,siiliJointReturn,type SiiliJointDoors,type SiiliJointOwner} from './siilitie/joint-admission.js'
-import {itisAReviewed} from './itakeskus/a-approach-study.js'
-import {itisAExitGate,itisARouteDecision,fitsItisWestLeg,fitsItisCLeg,itisOwnerKind,observedItisADeck,validateItisAOwnership} from './itakeskus/a-dispatch.js'
-import {isItisARoute,isItisBRoute,isItisCRoute,makeItisASnapshot,readItisASnapshot} from './itakeskus/a-preview.js'
-import {fitsItisDLeg,itisDLeaves,stepItisDInner} from './itakeskus/d-native.js'
-import {itisWestConnection} from './itakeskus/west-shared.js'
-import {doors,ITAKESKUS} from './itakeskus/layout.js'
-import {kompassStation} from './central/kompass-walk.js'
-import {centralCompassNativeOrigin,centralQNativeOrigin,centralRailwayNativeOrigin,localCentralCompassNativeDepth,localCentralQNativeDepth,localCentralRailwayNativeDepth} from './central/railway-native-depth.js'
+import type {StreetMapApproach} from './access/street-portal.js'
 import {ownsNativeStreetRenderer} from './access/native-renderer.js'
-import {mountedNativeStreetEntry,sourceCentralOrigin,sourceKalaOrigin,sourceLauttisWestOrigin} from './access/native-room-owners.js'
-import {centralStreetStation} from './central/street-runtime.js'
-import type {DoorDuty,Prompt} from '../ui/prompt.js'
-import {metroPrompt} from '../ui/prompt.js'
-import type {StreetPortal} from './access/street-portal.js'
-import type {LocalHertsiWalkLeaf} from './access/local-hertsi-walk.js'
+import {mountedNativeStreetEntry} from './access/native-room-owners.js'
+import type {Prompt} from '../ui/prompt.js'
 import {eastAccess,eastPortal} from './east-access/contract.js'
-import {legacyEastCabPreview,releasedEast} from './menu-mode.js'
-import {approachCrossed,eastStation,HERTSI,type AccessRoute} from './east-access/geometry.js'
-import {EastWalk,fitsEastLeg,readEastCheckpoint,type EastLift} from './east-access/walk.js'
-import {siiliLiftMotion} from './siilitie/lift.js'
-import {siiliStudyLevels} from './siilitie/survey.js'
+import {eastStation} from './east-access/geometry.js'
 import type {Point as XYZ} from './stations/frame.js'
-import {passageView} from './passage/view.js'
-import {passage} from './passage/layout.js'
-import {PassageWalk} from './passage/walk.js'
 import {clock} from '../core/route.js'
-import {button,icon,requireNode as get,write} from '../ui/art.js'
-import {pauseNavigation} from '../ui/pause-rows.js'
-import {tell} from '../ui/title.js'
+import {button,icon,requireNode as get} from '../ui/art.js'
 import type {MetroData} from './data.js'
-import {createEntrances,accessPoints} from './entrances/index.js'
+import {accessPoints} from './entrances/index.js'
 import {underground,type Underground} from './world.js'
-import {dropOffOnly,metroEastCabPractice,metroService} from './service.js'
+import {metroService} from './service.js'
 import type {Player} from '../main.js'
 import {isSessionSave,type JourneyInput} from '../core/session.js'
-import {metroResumeIssue,type MetroSave,type MetroStart} from './journey.js'
+import type {MetroSave,MetroStart} from './journey.js'
 
-type Point=StreetMapApproach
-const action=(a:string,label:string,key='')=>'<button data-do="'+a+'">'+label+(key?'<kbd>'+key+'</kbd>':'')+'</button>'
+type Walker=NonNullable<Player['game']['walker']>
 const top=(title:string)=>'<header><div class="over">Helsinki Metro</div>'+button('back','Back','close')+
   '<h2 tabindex="-1" id="heading">'+title+'</h2></header>'
 const safe=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 export function connectMetro(app:Player){
   const data=app.stage.metro
   if(!data)throw Error('Missing metro pack')
-  if(data.stations.some(s=>eastStation(s.id))&&!eastAccess(data))throw Error('Unreviewed east access pack')
-  if(data.stations.some(s=>s.id==='2000103')&&
-     (data.experimental!=='tapiola-local-v1'&&!eastAccess(data)))throw Error('Tapiola is preview-only')
   return new MetroClient(app,data)
 }
 
+/** Moves the player between the street and the Metro, which share one city scene. */
 export class MetroClient {
-  readonly entrances
-  readonly points:Point[]
-  private readonly fitKeilaA:boolean
-  private readonly fitAaltoA:boolean
-  private readonly fitKeilaG:boolean
-  private readonly sourceKeilaG?:StreetPortal
-  private readonly keilaGArt?:ReturnType<typeof drawKeilaPassage>
-  private nativeKeilaG=false
-  private readonly fitKeilaF:boolean
-  private readonly keilaFArt?:ReturnType<typeof drawKeilaPassage>
-  private nativeKeilaF=false
-  private get nativeKeilaSide(){return this.nativeKeilaF?'F' as const:this.nativeKeilaG?'G' as const:undefined}
-  private get nativeKeilaDoor(){return this.nativeKeilaF?KEILA_F:this.nativeKeilaG?KEILA_G:undefined}
-  private readonly aaltoAArt?:ReturnType<typeof createAaltoPassage>
-  private readonly aaltoSouthArt?:ReturnType<typeof drawAaltoSouthBranch>
-  private nativeAaltoSouth=false
-  private nativeAaltoA=false
-  private nativeLauttaB=false
-  private sourceNativeWalk?:'lauttis-west'|'kala-a'|'kulosaari-a'|'sornainen-a'
-  private get kulosaariSharedWalk(){
-    const j=this.world?.journey
-    return this.sourceNativeWalk==='kulosaari-a'&&!!j?.walking&&!!j.mappedWalk&&j.station.id==='1000108'
-  }
-  private nativePassengerTrip?:{readonly origin:StreetPortal;readonly destination:StreetPortal}
-  private nativePassengerOwners(from:StreetPortal|undefined){
-    const stage=this.app.stage,reg=stage.streetAccess?.portals
-    if(from?.entrance!=='n189437356'||!ownsNativeStreetRenderer(reg,stage.scene,this.data,from,'central-west-depth'))return
-    const destination=sourceKalaOrigin(reg,stage.scene,this.data,kalaSouthA,true)
-    return destination&&{origin:from,destination}
-  }
-  private kalaContinueDoor?:StreetPortal
-  private lauttisMallDoor?:StreetPortal
-  private nativeKamppiFromD=false
-  private nativeCentralStreet?:StreetPortal
-  private previousPhysical?:XYZ
-  private readonly defaultService:ReturnType<typeof metroService>
-  private practiceService?:ReturnType<typeof metroEastCabPractice>
-  readonly separateCabPractice:boolean
-  resumeIssue?:ReturnType<typeof metroResumeIssue>
-  // Each underground world holds its own dispatch and its immutable routing
-  // service. The browser address and a planner repaint cannot change it.
-  get service(){return this.world?.journey.service??this.defaultService}
-  get restrictedNativeMetro(){return this.app.stage.restrictedNativeMetro}
-  get inPublicCabPractice(){return this.separateCabPractice&&this.world?.journey.service.eastCabPractice===true}
-  plannerService(mode:MetroStart['mode']){
-    return this.separateCabPractice&&mode==='drive'?this.cabService():this.defaultService
-  }
-  private cabService(){return this.practiceService??=metroEastCabPractice(this.data)}
+  readonly service
+  private readonly network:Underground
+  /** Set while the player is in the Metro. The trains run either way. */
   world?:Underground
-  private readonly network?:Underground
-  private pickup?:Point
-  private readonly hall=passageView()
-  private path?:{point:Point;deck:0|1;route:ReturnType<typeof passage>}
-  private preparing?:PassageWalk
-  private preparingEntrance?:string
-  private ready?:PassageWalk
-  private refresh=0
-  private buttons=''
   private streetApproach?:XYZ
-  private streetSession=false
-  private nativeHertsi?:LocalHertsiWalkLeaf
-  private nativeItis?:NonNullable<ReturnType<typeof validateItisAOwnership>>
-  private itisWestShared?:ReturnType<typeof itisWestConnection>
-  private itisDInHall=false
-  private nativeSiiliA?:NonNullable<ReturnType<typeof validateSiiliAOwnership>>
-  private nativeSiiliB?:SiiliBMount
-  private siiliJointOwner?:SiiliJointOwner
-  get siiliJointContinueBlocked(){return this.siiliJointOwner?.kind==='B'}
-  private get nativeSiiliStage(){return !!(this.nativeSiiliA||this.nativeSiiliB)}
-  private streetExit?:{entrance:string;ready:boolean;crossed:boolean}
-  private eastApproach?:XYZ
-  private eastLift?:EastLift
-  private eastPrepare?:{walk:EastWalk;ready:boolean}
-  private eastRoutes=()=>eastAccess(this.data)?.routes??[]
   constructor(private readonly app:Player,readonly data:MetroData){
-    const atlas=eastAccess(data)
-    this.separateCabPractice=!data.easternBranch&&releasedEast(data)&&!app.stage.metroNetwork&&data.stations[0].id===tapiolaId
-    this.defaultService=!this.separateCabPractice&&legacyEastCabPreview(data)?this.cabService():metroService(data)
-    const old=data.stations.filter(s=>!(atlas&&eastStation(s.id))&&!app.stage.eastScenery?.walks.has(s.id)&&
-      !app.stage.westRooms.some(room=>room.station===s.id))
-    this.fitKeilaA=localKeilaAApproach(location)&&data.releaseWorld?.manifestSha256===keilaATestedCity&&keilaAFits(data.stations)
-    this.fitAaltoA=localAaltoAApproach(location)&&data.releaseWorld?.manifestSha256===aaltoATestedCity&&aaltoAFits(data.stations)
-    const portals=app.stage.streetAccess?.portals
-    this.sourceKeilaG=sourceKeilaGMounted(portals,app.stage.scene,data)?.portal
-    this.fitKeilaG=!!this.sourceKeilaG||localKeilaGApproach(location)&&keilaGFits(data.stations,data.releaseWorld?.manifestSha256)
-    this.fitKeilaF=!!app.stage.keilaFStation&&data.stations.includes(app.stage.keilaFStation)
-    const points:Point[]=accessPoints(old,this.fitKeilaA,this.fitAaltoA,this.fitKeilaG,this.fitKeilaF)
-    for(const room of app.stage.westRooms)if('points' in room)points.push(...room.points)
-    const south=this.fitAaltoA&&allowAaltoSouth(data.stations,data.releaseWorld?.manifestSha256,location)
-    if(south){
-      const [x,y,z]=aaltoSouthThreshold.point
-      points.push({station:AALTO,entrance:AALTO_SOUTHEAST,label:'A (southeast)',x,y,z,bearing:aaltoSouthThreshold.outward,key:'15-0',
-        physicalPortal:{streetName:'Otaniementie / Otnäsvägen'}})
-    }
-    if(atlas)for(const route of atlas.routes){
+    const {stage}=app,atlas=eastAccess(data)
+    if(!atlas)throw Error('Unreviewed east access pack')
+    this.service=metroService(data)
+    const portals=stage.streetAccess?.portals,west=new Set(stage.westRooms.map(room=>room.station))
+    const points:StreetMapApproach[]=accessPoints(data.stations.filter(s=>!eastStation(s.id)&&!stage.eastScenery?.walks.has(s.id)&&!west.has(s.id)))
+    for(const room of stage.westRooms)if('points' in room)points.push(...room.points)
+    for(const route of atlas.routes){
       if(points.some(p=>p.entrance===route.id))continue
-      const gate=app.stage.sourceEast?.gates.find(g=>g.entrance===route.id)
+      const gate=stage.sourceEast?.gates.find(g=>g.entrance===route.id)
       const [x,y,z]=gate?.threshold.point??route.street
       points.push({station:route.station,entrance:route.id,label:gate?.label??route.door,x,y,z,
         bearing:gate?.threshold.outward??route.outward,key:'12-0'})
     }
-    const marketHallOnly=points.filter(p=>hakaniemiAccess(data.week,p.station,p.entrance,p.label)==='market-hall-only')
     // A public Narinkka pin requires its separately fitted physical east bank.
-    const unsupportedD=(station:string,id:string)=>deferKamppiNarinkka(station,id,portals)
-    const platformPoints=points.filter(p=>!unsupportedD(p.station,p.entrance)&&
-      hakaniemiAccess(data.week,p.station,p.entrance,p.label)==='platform')
-    const registered=this.restrictedNativeMetro||!!app.stage.metroNetwork
-    const west=new Set(app.stage.westRooms.map(room=>room.station))
-    const approaches=registered?platformPoints.filter(p=>west.has(p.station)||app.stage.sourceEast?.canEnter(p.entrance)):platformPoints
-    this.points=portals?.mapPoints(approaches)??approaches
-    const visible=registered?this.points.filter(p=>west.has(p.station)||app.stage.eastScenery?.walks.has(p.station)||
-      app.stage.sourceEast?.canEnter(p.entrance)||app.stage.sourceTapiolaHDoor?.entrance===p.entrance||
-      mountedNativeStreetEntry(portals,app.stage.scene,data,p.entrance)):this.points
+    const approaches=points.filter(p=>!deferKamppiNarinkka(p.station,p.entrance,portals)&&
+      hakaniemiAccess(data.week,p.station,p.entrance,p.label)==='platform'&&
+      (west.has(p.station)||stage.sourceEast?.canEnter(p.entrance)))
+    const visible=(portals?.mapPoints(approaches)??approaches).filter(p=>west.has(p.station)||stage.eastScenery?.walks.has(p.station)||
+      stage.sourceEast?.canEnter(p.entrance)||stage.sourceTapiolaHDoor?.entrance===p.entrance||
+      mountedNativeStreetEntry(portals,stage.scene,data,p.entrance))
+    this.network=underground(data,this.service,app.settings,this.caption,Math.floor(Math.random()*0x1000000),stage)
     app.pages.installMetro(this,app.pages.map.setMetro(data,visible))
-    this.entrances=createEntrances(old,app.settings.quality?'high':'light',(station,entrance)=>
-      registered||unsupportedD(station,entrance)||portals?.ownsArtwork(station,entrance)===true||
-      !!portals?.streetConcourse&&marketHallOnly.some(p=>p.entrance===entrance),(station,entrance,label)=>
-      hakaniemiAccess(data.week,station,entrance,label)==='market-hall-only',this.fitKeilaA,this.fitAaltoA,this.fitKeilaG,this.fitKeilaF)
-    app.stage.scene.add(this.entrances.group)
-    if(app.stage.metroNetwork&&this.defaultService.throughService){
-      this.network=underground(data,this.defaultService,app.settings,undefined,this.caption,Math.floor(Math.random()*0x1000000),app.stage)
-      return
-    }
-    const g=points.find(p=>!this.sourceKeilaG&&this.fitKeilaG&&p.entrance===KEILA_G)
-    const gs=g&&data.stations.find(s=>s.id===KEILANIEMI)
-    if(g&&gs){
-      const route=passage(gs,g,0,this.fitKeilaA,true)
-      if(!route.keila)throw Error('Keilaniemi G needs its reviewed side stair')
-      this.keilaGArt=drawKeilaPassage(route.keila,gs,app.settings.quality?'high':'light')
-      this.keilaGArt.group.name='Keilaniemi G permanent public passage'
-      app.stage.scene.add(this.keilaGArt.group)
-    }
-    const f=points.find(p=>this.fitKeilaF&&p.entrance===KEILA_F)
-    const fs=f&&data.stations.find(s=>s.id===KEILANIEMI)
-    if(f&&fs){
-      const route=passage(fs,f,0,this.fitKeilaA,false,true)
-      if(!route.keila)throw Error('Keilaniemi F needs its reviewed side stair')
-      this.keilaFArt=drawKeilaPassage(route.keila,fs,app.settings.quality?'high':'light',true)
-      this.keilaFArt.group.name='Keilaniemi F permanent public passage'
-      app.stage.scene.add(this.keilaFArt.group)
-    }
-    const a=points.find(p=>this.fitAaltoA&&p.entrance===AALTO_CAMPUS)
-    const station=a&&data.stations.find(s=>s.id===AALTO)
-    if(a&&station){
-      const route=passage(station,a,0)
-      if(!route.aalto)throw Error('Aalto A needs its reviewed passage')
-      const alt=south?fitAaltoSouthPassage(route):undefined
-      this.aaltoAArt=createAaltoPassage(route,route.aalto,app.settings.quality?'high':'light',true,
-        alt?aaltoSouthWallOpening(route,alt):undefined)
-      this.aaltoAArt.group.name='Aalto A permanent public passage'
-      app.stage.scene.add(this.aaltoAArt.group)
-      if(alt){
-        this.aaltoSouthArt=drawAaltoSouthBranch(route,alt)
-        app.stage.scene.add(this.aaltoSouthArt.group)
-      }
-    }
   }
+  get cityJourney(){return this.network.journey}
   private get sourceEast(){
     const owner=this.app.stage.sourceEast
     return owner?.live()?owner:undefined
   }
-  private mountedHertsi(){
-    return this.sourceEast?.hertsi
-  }
-  private enterHertsi(from:XYZ,to:XYZ,p:NonNullable<Player['game']['walker']>){
-    const owner=this.mountedHertsi()?.crossed(from,to)
-    if(!owner||this.world)return false
-    const {route}=owner,index=this.defaultService.routes[route.deck].stations.findIndex(s=>s.id===route.station)
-    if(index<0)return false
-    this.begin({mode:'walk',time:this.app.game.clock,direction:route.deck,index,entrance:route.id},
-      p,route,false,false,undefined,undefined,undefined,undefined,undefined,owner)
-    return this.nativeHertsi===owner
-  }
-  private itisMouth(door:'A'|'B'|'C'){
-    const stage=this.app.stage,atlas=stage.city.east,route=eastPortal(this.data,doors[door].id)
-    const enabled=door==='A'?stage.itisAPilot||this.sourceEast?.selected.itisA:door==='B'?stage.itisBPilot||this.sourceEast?.selected.itisB:stage.itisCPilot||this.sourceEast?.selected.itisC
-    if(!enabled||!atlas||!route||!(door==='A'?isItisARoute(route):door==='B'?isItisBRoute(route):isItisCRoute(route))||
-       eastAccess(this.data)?.pack!==itisAReviewed.metro)return
-    const contact=atlas.walker(ITAKESKUS,route,stage.city.ground)
-    if(!contact)return
-    return {station:ITAKESKUS,entrance:route.id,group:atlas.itisArtwork,contact,
-      threshold:{point:route.street,outward:route.outward,halfWidth:.97}}
-  }
-  itisAMouth(){return this.itisMouth('A')}
-  itisBMouth(){return this.itisMouth('B')}
-  itisCMouth(){return this.itisMouth('C')}
-  private itisDMouths(route=eastPortal(this.data,doors.D.id,0)){
-    const stage=this.app.stage,atlas=stage.city.east
-    const leaves=itisDLeaves(route)
-    if(!(stage.itisDPilot||this.sourceEast?.selected.itisD)||!atlas||!route||!leaves||eastAccess(this.data)?.pack!==itisAReviewed.metro)return
-    const contact=atlas.walker(ITAKESKUS,route,stage.city.ground)
-    if(!contact)return
-    const mouth=(leaf:typeof leaves.outer)=>({station:ITAKESKUS,entrance:leaf.id,group:atlas.itisArtwork,contact,threshold:leaf.threshold})
-    return {route,outer:mouth(leaves.outer),inner:mouth(leaves.inner)}
-  }
-  itisDOuterMouth(){return this.itisDMouths()?.outer}
-  itisDInnerMouth(){return this.itisDMouths()?.inner}
-  private enterItisD(from:XYZ,to:XYZ,p:NonNullable<Player['game']['walker']>){
-    const route=eastPortal(this.data,doors.D.id,0)
-    if(!route||Math.hypot(to[0]-route.street[0],to[2]-route.street[2])>1.3||
-       Math.abs(to[1]-route.street[1])>.20)return false
-    const stage=this.app.stage,pair=this.itisDMouths(route),original=stage.city.east?.itisArtwork
-    if(!pair||!original||!crossedStreetPortal(pair.outer.threshold,from,to,true))return false
-    const mount=validateItisAOwnership(itisAReviewed,stage.scene,original,pair.outer,'D',pair.inner)
-    const owner=itisARouteDecision({mount,target:{station:ITAKESKUS,entrance:pair.route.id},motion:[from,to]})
-    if(owner.kind!=='normal-itis-d'||owner.phase!=='enter')return false
-    const index=this.service.routes[0].stations.findIndex(s=>s.id===ITAKESKUS)
-    if(index<0)return false
-    this.begin({mode:'walk',time:this.app.game.clock,direction:0,index,entrance:pair.route.id},p,pair.route,false,false,owner.mount)
-    return this.nativeItis===owner.mount
-  }
-  private claimItis(door:'A'|'B'|'C'){
-    const stage=this.app.stage,portal=this.itisMouth(door),original=stage.city.east?.itisArtwork
-    return portal&&original&&validateItisAOwnership(itisAReviewed,stage.scene,original,portal,door)
-  }
-  private enterItisC(from:XYZ,to:XYZ,p:NonNullable<Player['game']['walker']>){
-    const route=eastPortal(this.data,doors.C.id,1)
-    if(!isItisCRoute(route)||!crossedStreetPortal({point:route.street,outward:route.outward,halfWidth:.97},from,to,true))return false
-    const owner=itisARouteDecision({mount:this.claimItis('C'),target:{station:route.station,entrance:route.id},motion:[from,to]})
-    if(owner.kind!=='normal-itis-c'||owner.phase!=='enter')return false
-    const index=this.service.routes[1].stations.findIndex(s=>s.id===ITAKESKUS)
-    if(index<0)return false
-    this.begin({mode:'walk',time:this.app.game.clock,direction:1,index,entrance:route.id},p,route,false,false,owner.mount)
-    return this.nativeItis===owner.mount
-  }
-  private enterOwnedItisWest(from:XYZ,to:XYZ,p:NonNullable<Player['game']['walker']>){
-    if(!this.sourceEast?.selected.itisA||this.world)return false
-    for(const door of ['A','B'] as const){
-      const deck=door==='A'?1:0,route=eastPortal(this.data,doors[door].id,deck)
-      if(!route||!crossedStreetPortal({point:route.street,outward:route.outward,halfWidth:.97},from,to,true))continue
-      const choice=itisARouteDecision({mount:this.claimItis(door),target:{station:route.station,entrance:route.id},motion:[from,to]})
-      if((choice.kind!=='normal-itis-a'&&choice.kind!=='normal-itis-b')||choice.phase!=='enter')continue
-      const index=this.service.routes[deck].stations.findIndex(s=>s.id===ITAKESKUS)
-      if(index<0)return false
-      this.begin({mode:'walk',time:this.app.game.clock,direction:deck,index,entrance:route.id},p,route,false,false,choice.mount)
-      return this.nativeItis===choice.mount
-    }
-    return false
-  }
-  private itisASaveRead(s:MetroSave){
-    const stage=this.app.stage, atlas=stage.city.east
-    return readItisASnapshot(s,stage.routes,eastPortal(this.data,doors.A.id,s.direction),stage.itisAPilot,
-      (dir,p)=>!!atlas?.platform(ITAKESKUS,dir,p))
-  }
-  private nativeTapiolaH=false
   private sourceTapiolaH(id:string|undefined){
     const {stage}=this.app,{scene,sourceTapiolaHDoor}=stage,portals=stage.streetAccess?.portals
     if(!sourceTapiolaHDoor||id!==sourceTapiolaHDoor.entrance)return
     return sourceTapiolaHOrigin(portals,scene,this.data,id,true,
       door=>door===sourceTapiolaHDoor&&ownsNativeStreetRenderer(portals,scene,this.data,door,tapiolaHDepthRole))
   }
-  private mountedTapiolaH(){
-    const {stage}=this.app,{city}=stage,deck=city.tapiola,approach=deck?.approach,room=city.tapiolaRoom
-    if(approach&&room&&city.ground.tapiola===deck&&approach.group.parent===deck.group&&deck.group.parent===city.layers.bridges&&
-       room.group.parent===city.layers.landmarks&&city.ground.tiles.has(hApproachCell))return approach
-  }
-  // Shared HUD/keyboard gate: an original Stage journey never uses the
-  // legacy invisible 'skip walk' shortcut, regardless of station profile.
-  private canSkipAccessWalk(entrance:string){
-    return !this.streetSession||!this.restrictedNativeMetro&&!this.physicalDoor(entrance)
-  }
-  private physicalDoor(id:string){return id===tapiolaH&&!!this.mountedTapiolaH()||this.fitKeilaA&&id===KEILA_A||this.fitAaltoA&&id===AALTO_CAMPUS||
-    id===KEILA_G&&(this.keilaGArt?.group.parent===this.app.stage.scene||this.mountedKeilaG()!==undefined)||
-    this.keilaFArt?.group.parent===this.app.stage.scene&&id===KEILA_F||
-    id===AALTO_SOUTHEAST&&this.aaltoSouthArt?.group.parent===this.app.stage.scene}
-  private mountedKeilaG(){
-    if(!this.sourceKeilaG)return
-    const stage=this.app.stage
-    const origin=sourceKeilaGMounted(stage.streetAccess?.portals,stage.scene,this.data)?.portal
-    return origin===this.sourceKeilaG?origin:undefined
-  }
-  siiliAMouth(){
-    const stage=this.app.stage,atlas=stage.city.east,route=eastPortal(this.data,SIILI_A)
-    if(!(stage.siiliAPilot||this.sourceEast?.selected.siili)||!atlas||!isSiiliARoute(route)||eastAccess(this.data)?.pack!==siiliAReviewed.metro)return
-    const contact=atlas.walker(SIILITIE,route,stage.city.ground)
-    if(!contact)return
-    return siiliAMountedMouth(atlas.siiliArtwork,contact,route)
-  }
-  private claimSiiliA(){
-    const stage=this.app.stage,portal=this.siiliAMouth()
-    return portal&&validateSiiliAOwnership(siiliAReviewed,stage.scene,stage.city.east!.siiliArtwork,portal)
-  }
-  siiliBMouth(){
-    const stage=this.app.stage,atlas=stage.city.east,route=eastPortal(this.data,SIILI_B)
-    if(!(stage.siiliBPilot||this.sourceEast?.selected.siili)||!atlas||!isSiiliBRoute(route)||eastAccess(this.data)?.pack!==siiliAReviewed.metro)return
-    const contact=atlas.walker(SIILITIE,route,stage.city.ground)
-    return contact&&siiliBMountedMouth(atlas.siiliArtwork,contact,route)
-  }
-  private claimSiiliB(){
-    const stage=this.app.stage,portal=this.siiliBMouth()
-    return portal&&validateSiiliBOwnership(cityRevision,eastAccess(this.data)?.pack,stage.scene,stage.city.east!.siiliArtwork,portal,this.sourceEast?.hasSiiliOwner)
-  }
-  private get siiliJointAtlas(){
-    const s=this.app.stage,atlas=s.city.east
-    return (s.siiliJointPilot||this.sourceEast?.selected.siili)&&atlas?{scene:s.scene,original:atlas.siiliArtwork}:undefined
-  }
-  private enterSiiliJoint(from:XYZ,to:XYZ,p:NonNullable<Player['game']['walker']>){
-    const atlas=this.siiliJointAtlas
-    if(!atlas)return false
-    // Only build a contact permit for a real crossing, not per frame or
-    // because a nearby map pin happens to be the selected journey start.
-    const doors:{A?:SiiliJointDoors['A'];B?:SiiliJointDoors['B']}={}
-    if(crossedStreetPortal(siiliAThreshold(),from,to,true)){
-      const route=eastPortal(this.data,SIILI_A),mount=this.claimSiiliA()
-      if(mount&&isSiiliARoute(route))doors.A={kind:'A',route,mount}
-    }
-    if(crossedStreetPortal(siiliBThreshold(),from,to,true)){
-      const route=eastPortal(this.data,SIILI_B),mount=this.claimSiiliB()
-      if(mount&&isSiiliBRoute(route))doors.B={kind:'B',route,mount}
-    }
-    if(!doors.A&&!doors.B)return false
-    const result=siiliJointAdmission(atlas,doors,from,to)
-    if(result.kind!=='owned')return false
-    const {owner}=result,{route}=owner
-    const index=this.service.routes[route.deck].stations.findIndex(s=>s.id===route.station)
-    if(index<0)return false
-    this.begin({mode:'walk',time:this.app.game.clock,direction:route.deck,index,entrance:route.id},
-      p,route,false,false,undefined,owner.kind==='A'?owner.mount:undefined,owner.kind==='B'?owner.mount:undefined,owner)
-    // Mark the active B checkpoint unavailable immediately, even if the
-    // page closes before the next periodic checkpoint or Pause.
-    if(this.siiliJointOwner===owner)this.app.save()
-    return true
-  }
-  private siiliASaveRead(s:MetroSave){
-    const stage=this.app.stage, atlas=stage.city.east
-    return readSiiliASnapshot(s,stage.routes,eastPortal(this.data,SIILI_A,s.direction),stage.siiliAPilot,
-      (dir,p)=>!!atlas?.platform(SIILITIE,dir,p))
-  }
-  private mapLink(id:string){
-    return this.app.pages.map.entrances().find(m=>m.entrance===id)
-  }
-  private exitName(id:string,label:string){
-    return (this.mapLink(id)?.towards?'Via ':'Exit ')+label
-  }
   private caption=(line:string|null)=>{
     const c=get('speech-caption')
     c.textContent=line??''
     c.hidden=!line||!this.app.settings.captions
   }
-  private occupy(w:Underground,fromStreet:boolean,surface?:MetroSave['surface']){
-    const a=this.app,j=w.journey,ctx=a.stage.sound.context()
+
+  private occupy(fromStreet:boolean,surface?:MetroSave['surface']){
+    const a=this.app,w=this.network,j=w.journey,ctx=a.stage.sound.context()
     if(ctx){w.attachAudio(ctx);a.score.attach(ctx)}
     this.streetApproach=undefined
     this.world=w
@@ -434,7 +90,7 @@ export class MetroClient {
       a.play()
     }
   }
-  private enterStation(w:Underground,from:XYZ,p:NonNullable<Player['game']['walker']>){
+  private enterStation(from:XYZ,p:Walker){
     const {stage}=this.app,portals=stage.streetAccess?.portals
     const door=portals?.crossing(from,p,true)
     const east=door?undefined:this.sourceEast?.crossing(from,[p.x,p.y,p.z],true)
@@ -444,15 +100,15 @@ export class MetroClient {
       }else if(mountedNativeStreetEntry(portals,stage.scene,this.data,door.entrance)?.portal!==door)return
     }
     const entrance=door?.entrance??east?.id,station=door?.station??east?.station
-    if(!station||!entrance||!w.journey.hasRoom(station))return
-    this.enterRoom(w,p,station,entrance,east?.deck??0)
+    if(!station||!entrance||!this.cityJourney.hasRoom(station))return
+    this.enterRoom(p,station,entrance,east?.deck??0)
   }
-  private enterRoom(w:Underground,p:NonNullable<Player['game']['walker']>,station:string,entrance:string,direction:0|1){
+  private enterRoom(p:Walker,station:string,entrance:string,direction:0|1){
     const {game}=this.app
-    const index=w.journey.service.corridors.map(pair=>pair[direction].stations.findIndex(s=>s.id===station)).find(i=>i>=0)
+    const index=this.service.corridors.map(pair=>pair[direction].stations.findIndex(s=>s.id===station)).find(i=>i>=0)
     if(index===undefined)return
-    w.journey.start({mode:'walk',time:game.clock,index,direction,entrance},{person:p,velocity:game.velocity})
-    this.occupy(w,true)
+    this.cityJourney.start({mode:'walk',time:game.clock,index,direction,entrance},{person:p,velocity:game.velocity})
+    this.occupy(true)
   }
   private leaveStation(from:XYZ,w:Underground){
     const {stage,game}=this.app,j=w.journey,p=j.person,station=j.station.id
@@ -467,1246 +123,112 @@ export class MetroClient {
     stage.frame(0,{})
     return true
   }
-  /** A public lift reached straight from the pavement. The trip HUD draws it. */
+  /** A public lift reached straight from the pavement. */
   streetLift(apply=false){
     const {stage,game,playing}=this.app,portals=stage.streetAccess?.portals
     if(!portals||this.world||!playing||stage.lens.bird||stage.lens.free||!game.walking||!game.walker)return
     return portals.streetLift(game.walker,apply)
   }
-  private get pickupOpen(){
-    const {app,pickup:e}=this,p=app.game.walker
-    return !!e&&!this.restrictedNativeMetro&&app.playing&&app.game.walking&&!eastStation(e.station)&&
-      (e.entrance!=='n6901808975'||!!p&&Math.hypot(p.x-e.x,p.z-e.z)<=.65&&Math.abs(p.y-e.y)<=.18)&&!(this.fitKeilaF&&e.entrance===KEILA_F)&&
-      !this.physicalDoor(e.entrance)&&!app.stage.streetAccess?.portals.ownsArtwork(e.station,e.entrance)
+  streetPrompt():Prompt|null{
+    const label=this.streetLift()?.label
+    return label?{action:'transfer',label}:null
   }
+  /** Follow the walker on the street, and enter the station whose threshold they cross. */
   surface(){
-    const {app}=this
-    const {stage,game:g}=app
-    this.entrances.update(stage.camera.position,stage.ctx.night)
-    const p=g.walker
-    if(this.aaltoAArt&&p&&Math.hypot(p.x-aaltoAPavement.x,p.z-aaltoAPavement.z)<90)this.aaltoAArt.update(g.clock)
-    if(this.keilaFArt&&p&&Math.hypot(p.x-keilaFPavement.x,p.z-keilaFPavement.z)<70)this.keilaFArt.update(g.clock)
-    const portals=stage.streetAccess?.portals
-    const previousStreet=this.streetApproach
-    this.streetApproach=(portals||stage.westRooms.length)&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z]:undefined
-    if(previousStreet&&this.streetApproach&&p)for(const room of stage.westRooms){
-      const door=room.crossing(previousStreet,p,true)
-      if(door){
-        if(this.network)return this.enterRoom(this.network,p,room.station,door.id,0)
-        const index=this.defaultService.routes[0].stations.findIndex(s=>s.id===room.station)
-        if(index>=0)this.begin({mode:'walk',time:g.clock,direction:0,index,entrance:door.id},p,undefined,false,true)
-        return
-      }
+    const {stage,game:g,playing}=this.app,p=g.walker,previous=this.streetApproach
+    this.streetApproach=(stage.streetAccess||stage.westRooms.length)&&p&&playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z]:undefined
+    if(!previous||!this.streetApproach||!p)return
+    for(const room of stage.westRooms){
+      const door=room.crossing(previous,p,true)
+      if(door)return this.enterRoom(p,room.station,door.id,0)
     }
-    if(this.network){
-      if(previousStreet&&this.streetApproach&&p)this.enterStation(this.network,previousStreet,p)
-      return
-    }
-    const previousPhysical=this.previousPhysical
-    // Record ordinary walking once. Each owned doorway below decides
-    // whether that physical step is a valid threshold crossing, so adding
-    // a reviewed mouth cannot silently omit it from movement tracking.
-    const atPhysical=p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z] as XYZ:undefined
-    this.previousPhysical=atPhysical
-    const last=this.eastApproach
-    const now=this.eastRoutes().length&&p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?[p.x,p.y,p.z] as XYZ:undefined
-    this.eastApproach=now
-    if(p&&last&&now&&g.pace>.1){
-      const source=this.sourceEast?.selected
-      if((source?.hertsi&&this.enterHertsi(last,now,p))||
-         ((stage.siiliJointPilot||source?.siili)&&this.enterSiiliJoint(last,now,p))||
-         ((stage.itisCPilot||source?.itisC)&&this.enterItisC(last,now,p))||
-         ((stage.itisDPilot||source?.itisD)&&this.enterItisD(last,now,p))||
-         (source?.itisA&&this.enterOwnedItisWest(last,now,p))){this.hall.clear();return}
-    }
-    const entry=p&&app.playing&&g.walking&&!stage.lens.bird&&!stage.lens.free?
-      this.points.find(q=>!stage.westRooms.some(room=>room.station===q.station)&&(!this.restrictedNativeMetro||this.sourceEast?.canEnter(q.entrance)||this.sourceTapiolaH(q.entrance)||mountedNativeStreetEntry(portals,stage.scene,this.data,q.entrance))&&Math.abs(p.y-q.y)<((q.entrance==='n6901808975'||eastStation(q.station))?.18:2.1)&&Math.hypot(p.x-q.x,p.z-q.z)<4.5):undefined
-    this.pickup=entry
-    if(portals&&p&&this.streetApproach&&portals.nearby(p).length){
-      this.hall.clear()
-      const door=previousStreet&&portals.crossing(previousStreet,p,true)
-      if(door){
-        if(this.restrictedNativeMetro&&door.entrance===tapiolaH){
-          const index=this.service.corridors.map(pair=>pair[0].stations.findIndex(s=>s.id===door.station)).find(i=>i>=0)??-1
-          if(index>=0&&previousStreet&&this.sourceTapiolaH(tapiolaH)===door&&sourceTapiolaHInward(door,previousStreet,p))
-            this.begin({mode:'walk',time:g.clock,direction:0,index,entrance:tapiolaH},p,undefined,false,false,
-              undefined,undefined,undefined,undefined,undefined,undefined,door)
-          return
-        }
-        const mounted=this.restrictedNativeMetro?mountedNativeStreetEntry(portals,stage.scene,this.data,door.entrance):undefined
-        if(this.restrictedNativeMetro&&mounted?.portal!==door)return
-        const index=this.service.corridors.map(pair=>pair[0].stations.findIndex(s=>s.id===door.station)).find(i=>i>=0)??-1
-        if(door.entrance===KEILA_G){
-          // The genuine G fitted PassageWalk is not the generic mapped room.
-          // Only the current measured threshold may start it in this city.
-          const owned=this.mountedKeilaG(),foot=stage.city.ground.surface(p.x,p.z,p.y)
-          if(index>=0&&previousStreet&&owned===door&&sourceKeilaGInward(owned,previousStreet,p,foot))
-            this.begin({mode:'walk',time:g.clock,direction:0,index,entrance:KEILA_G},p,undefined,false,false,
-              undefined,undefined,undefined,undefined,owned)
-        }else if(index>=0)this.begin({mode:'walk',time:g.clock,direction:0,index,entrance:door.entrance},
-          p,undefined,false,true)
-      }
-      return
-    }
-    if(this.restrictedNativeMetro||!entry||!p||portals?.ownsArtwork(entry.station,entry.entrance)){this.hall.clear();return}
-    if(eastStation(entry.station)){
-      this.hall.clear()
-      // The joint doors may only admit a finite physical crossing, never
-      // the stock nearest-pin approach when a specific claim is rejected.
-      if(stage.siiliJointPilot&&entry.station===SIILITIE||stage.itisCPilot&&entry.entrance===doors.C.id||stage.itisDPilot&&entry.entrance===doors.D.id)return
-      if(last&&now&&g.pace>.1){
-        // Exercise B's real eastbound bank first; the existing shared
-        // concourse still permits choosing westbound without moving the player.
-        const choices=this.eastRoutes().filter(r=>r.id===entry.entrance)
-        const preferred=stage.itisBPilot&&entry.entrance===doors.B.id?0:1
-        const route=choices.find(r=>r.deck===preferred&&r.station===ITAKESKUS)??choices[0]
-        if(route){
-          const door=isItisARoute(route)&&stage.itisAPilot?'A':isItisBRoute(route)&&stage.itisBPilot?'B':undefined
-          const itis=door&&crossedStreetPortal({point:route.street,outward:route.outward,halfWidth:.97},last,now,true)?
-            itisARouteDecision({
-            mount:this.claimItis(door),target:{station:route.station,entrance:route.id},motion:[last,now]
-          }):undefined
-          const owned=itis?.kind==='normal-itis-a'||itis?.kind==='normal-itis-b'?itis.mount:undefined
-          if(door&&!owned)return
-          const physical=isSiiliARoute(route)&&stage.siiliAPilot
-          const native=physical&&crossedStreetPortal(siiliAThreshold(),last,now,true)?siiliARouteDecision({
-            mount:this.claimSiiliA(),target:{station:route.station,entrance:route.id},motion:[last,now]
-          }):undefined
-          const lift=isSiiliBRoute(route)&&stage.siiliBPilot
-          const b=lift&&crossedStreetPortal(siiliBThreshold(),last,now,true)?this.claimSiiliB():undefined
-          const liftCrossing=b&&admitsSiiliB(b,route,last,now)?b:undefined
-          if(!owned&&native?.kind!=='native-siili-a'&&!liftCrossing&&(physical||lift||!approachCrossed(route,last,now)))return
-          const shape=stage.city.east?.walker(route.station,route,stage.city.ground)
-          if(shape&&shape.floor(owned||native?.kind==='native-siili-a'||liftCrossing?last:now,p.x,p.z)!==undefined){
-            const index=this.service.routes[route.deck].stations.findIndex(s=>s.id===route.station)
-            if(index>=0){
-              this.begin({mode:'walk',time:g.clock,direction:route.deck,index,entrance:route.id},
-                p,route,false,false,owned,
-                native?.kind==='native-siili-a'?native.mount:undefined,liftCrossing)
-            }
-          }
-        }
-      }
-      return
-    }
-    const i=this.data.stations.findIndex(s=>s.id===entry.station)
-    const direction=i===this.data.stations.length-1?1:0
-    if(Math.cos(p.bearing-entry.bearing)<0&&g.view==='walk')
-      if(entry.entrance!=='n6901808975'&&!(this.aaltoAArt&&entry.entrance===AALTO_CAMPUS)&&!(this.keilaGArt&&entry.entrance===KEILA_G)&&!(this.fitKeilaF&&entry.entrance===KEILA_F)&&entry.entrance!==AALTO_SOUTHEAST)this.hall.draw(stage.display,stage.camera,this.layout(entry,direction),!!app.settings.quality,g.clock,true,'street',this.physicalDoor(entry.entrance))
-    if(entry.entrance===tapiolaH&&stage.city.tapiolaRoom){
-      if(previousPhysical&&atPhysical&&g.pace>.1&&this.mountedTapiolaH()&&
-         crossedStreetPortal(hApproachThreshold,previousPhysical,atPhysical,true)){
-        const footing=stage.city.ground.surface(p.x,p.z,p.y)
-        if(!footing.missing&&!footing.blocked&&footing.kind==='helmakuja'&&Math.abs(footing.y-p.y)<.06)
-          this.begin({mode:'walk',time:g.clock,direction:0,index:i,entrance:entry.entrance},p)
-      }
-      return
-    }
-    if(this.physicalDoor(entry.entrance)){
-      const crossed=entry.entrance===KEILA_A?keilaACrossed:entry.entrance===KEILA_G?keilaGCrossed:entry.entrance===KEILA_F?keilaFCrossed:entry.entrance===AALTO_SOUTHEAST?aaltoSouthCrossed:entry.entrance===AALTO_TIETOTIE?aaltoBCrossed:aaltoACrossed
-      if(previousPhysical&&atPhysical&&g.pace>.1&&crossed(previousPhysical,atPhysical)){
-        const footing=stage.city.ground.surface(p.x,p.z,p.y)
-        if(!footing.missing&&!footing.blocked&&footing.kind!=='water'&&Math.abs(footing.y-p.y)<.06)
-          this.begin({mode:'walk',time:g.clock,direction,index:i,entrance:entry.entrance},p)
-      }
-      return
-    }
-    if(entry.entrance===AALTO_SOUTHEAST||this.fitKeilaF&&entry.entrance===KEILA_F||g.pace<.1)return // Detached alternate artwork cannot trigger the legacy room.
-    const dx=p.x-entry.x,dz=p.z-entry.z
-    const forward=-(g.velocity.x*Math.sin(entry.bearing)-g.velocity.z*Math.cos(entry.bearing))
-    const outward=dx*Math.sin(entry.bearing)-dz*Math.cos(entry.bearing)
-    const lateral=dx*Math.cos(entry.bearing)+dz*Math.sin(entry.bearing)
-    // At Central the player can sidestep or back through the doorway.
-    // Motion already establishes the crossing direction; view does not.
-    const facingDoor=entry.station===kompassStation||Math.cos(p.bearing-entry.bearing)<-.4
-    if(forward>.6*g.pace&&outward<=.11&&outward>-.5&&Math.abs(lateral)<.95&&facingDoor){
-      this.begin({mode:'walk',time:g.clock,direction,index:direction?0:i,entrance:entry.entrance},p)
-    }
-  }
-  private page(html:string,diagram?:Parameters<Player['pages']['metro']>[1]){
-    const a=this.app
-    a.input.clear()
-    a.playing=false
-    a.game.paused=true
-    a.hud.refresh()
-    this.world?.silence()
-    a.pages.metro(html,diagram)
+    this.enterStation(previous,p)
   }
   approachStreetStart(id:string){
     if(id===tapiolaH&&this.app.stage.city.tapiola?.approach){
       const [x,y,z]=hApproachPavement
       return {x,y,z,bearing:1.32}
     }
-    if(this.fitKeilaA&&id===KEILA_A)return keilaAPavement
-    if(this.fitAaltoA&&id===AALTO_CAMPUS)return aaltoAPavement
-    if(id===AALTO_SOUTHEAST&&this.physicalDoor(id))return aaltoSouthPaving
-    if(this.fitKeilaG&&id===KEILA_G)return keilaGPavement
-    if(this.fitKeilaF&&id===KEILA_F)return keilaFPavement
     const r=eastPortal(this.data,id)
     if(!r)return
     const [x,y,z]=r.outside
     return {x,y,z,bearing:r.outward+Math.PI}
   }
-  private claimKalaDoor(id:unknown){
-    const stage=this.app.stage
-    if(stage.kalaContinuePilot)return kalaOrigin(stage.scene,stage.streetAccess?.portals.atStation(kalaStreetStation)??[],id)
-  }
-  private kalaSaveRead(save:MetroSave){
-    const stage=this.app.stage,door=this.claimKalaDoor(save.kalaA?.entrance)
-    if(!door)return
-    const snapshot=readKalaSnapshot(save,stage.routes,door,stage.kalaContinuePilot)
-    if(snapshot)return {door,snapshot}
-  }
-  private claimLauttisMall(id:string|undefined,viaStreet:boolean){
-    const stage=this.app.stage,doors=stage.streetAccess?.portals.atStation(lauttaBStation)??[]
-    return localLauttisMallNative(cityRevision,location.hostname,location.search)&&
-      lauttisMallNativeOrigin(stage.scene,doors,id,viaStreet)?doors.find(d=>d.entrance===id):undefined
-  }
-  private lauttisSaveRead(s:MetroSave){
-    const stage=this.app.stage
-    if(!stage.lauttisContinuePilot||s.kalaA!==undefined)return
-    const door=this.claimLauttisMall(s.lauttis?.entrance,true)
-    if(!door)return
-    const snapshot=readLauttisSnapshot(s,stage.routes,door,stage.lauttisContinuePilot)
-    if(snapshot)return {door,snapshot}
-  }
-  get cityJourney(){return this.network?.journey}
+
   save():MetroSave|null{
-    if(this.world?.shared)return this.world.journey.checkpoint(this.app.game)
-    if(this.restrictedNativeMetro&&this.streetSession)return null // Preserve the last genuine street checkpoint.
-    // The narrow B canary is intentionally runtime-only; never let a
-    // native shaft progress save be restored in legacy isolated mode.
-    // A source-selected native pilot has not yet qualified normal cold
-    // Continue. Keep the last genuine outdoor save rather than store a
-    // mapped legacy checkpoint which could re-enter a separate scene.
-    if(this.nativeHertsi||this.nativeSiiliB||this.nativeKeilaSide||this.nativeAaltoSouth||this.sourceNativeWalk||this.nativePassengerTrip)return null
-    // Waiting on the original Central platform belongs to the same
-    // non-restorable physical trip as riding and the destination lift.
-    // Do not replace the last outdoor checkpoint with a detached room.
-    if(this.nativePassengerOwners(this.nativeCentralStreet))return null
-    const s=this.world?.journey.save()??null
-    if(!s)return s
-    if(this.app.stage.kalaContinuePilot&&s.mode==='walk'&&s.station===kalaStreetStation&&!this.kalaContinueDoor)return null
-    if(this.kalaContinueDoor){
-      const stage=this.app.stage,door=this.claimKalaDoor(this.kalaContinueDoor.entrance),anchor=door&&kalaAnchor(door)
-      if(!door||!anchor||!this.streetSession||!this.world?.journey.kalaCheckpointFits(door))return null
-      const h=stage.city.ground.surface(anchor.x,anchor.z,anchor.y)
-      const kalaA=makeKalaSnapshot(s,this.app.game.save(),door,h)
-      if(!kalaA)return null
-      const result={...s,kalaA}
-      return readKalaSnapshot(result,stage.routes,door,stage.kalaContinuePilot)?result:null
-    }
-    const stage=this.app.stage,door=this.lauttisMallDoor
-    if(door&&stage.lauttisContinuePilot){
-      const anchor=lauttisCheckpointAnchor(door)
-      if(!this.streetSession||!anchor||!this.world?.journey.lauttisCheckpointFits(door))return null
-      const surface=this.app.game.save()
-      const ground=stage.city.ground.surface(anchor.x,anchor.z,anchor.y)
-      const lauttis=makeLauttisSnapshot(s,surface,door,ground)
-      if(!lauttis)return null
-      const result={...s,lauttis}
-      return readLauttisSnapshot(result,stage.routes,door,stage.lauttisContinuePilot)?result:null
-    }
-    if(this.nativeSiiliA){
-      const route=eastPortal(this.data,SIILI_A,s.direction)
-      if(!route||!this.streetSession)return null
-      const surface=this.app.game.save(), siiliA=makeSiiliASnapshot(s,surface,route)
-      if(!siiliA)return null
-      const result={...s,siiliA}
-      return this.siiliASaveRead(result)?result:null
-    }
-    if(!s||!this.nativeItis)return s
-    // Do not write a B, C or D local proof as a legacy or A checkpoint.
-    if(this.nativeItis.door!=='A')return null
-    const route=eastPortal(this.data,doors.A.id,s.direction)
-    if(!route||!this.streetSession)return null
-    const surface=this.app.game.save(), itisA=makeItisASnapshot(s,surface,route)
-    if(!itisA)return null
-    const result={...s,itisA}
-    return this.itisASaveRead(result)?result:null
+    return this.world?.journey.checkpoint(this.app.game)??null
   }
-  private eastRestore(save:MetroSave){
-    const snap=readEastCheckpoint(save.eastAccess),atlas=eastAccess(this.data)
-    const route=snap&&eastPortal(this.data,snap.entrance,snap.deck)
-    const p=save.person
-    if(!snap||!atlas||snap.asset!==atlas.pack||!route||route.station!==save.station||
-       snap.deck!==save.direction||save.mode!=='walk'||!!snap.liftAt!==!!route.lift||
-       !fitsEastLeg(route,[p.x,p.y,p.z],snap.leg))return
-    return {snap,route}
-  }
-  private preparePosition(w:Underground){
-    const j=w.journey,t=j.train
+  private preparePosition(){
+    const j=this.cityJourney,t=j.train
     if(t)return this.app.stage.prepareEmergence((t.path??j.route).pose(t.s))
     const {x,z,bearing}=j.person
     return this.app.stage.prepareEmergence({x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)})
   }
-  async continueJourney(save:MetroSave,practice=false){
-    if(this.network){
-      if(practice||this.world||!this.network.journey.hasRoom(save.station))return false
-      if(save.eastAccess||save.itisA||save.siiliA||save.kalaA||save.lauttis)return false
-      if(save.surface&&(!isSessionSave(save.surface,this.app.stage.routes)||save.surface.mode!=='walk'||save.surface.time!==save.time))return false
-      if(!this.network.journey.restore(save,true))return false
-      try{
-        await this.preparePosition(this.network)
-      }catch(error){
-        this.network.journey.leaveControl()
-        throw error
-      }
-      this.occupy(this.network,false,save.surface)
-      return true
+  async continueJourney(save:MetroSave){
+    const j=this.cityJourney,{surface}=save
+    if(this.world||!j.hasRoom(save.station))return false
+    if(surface&&(!isSessionSave(surface,this.app.stage.routes)||surface.mode!=='walk'||surface.time!==save.time))return false
+    if(!j.restore(save))return false
+    try{
+      await this.preparePosition()
+    }catch(error){
+      j.leaveControl()
+      throw error
     }
-    const preview=save.eastAccess||save.itisA||save.siiliA||save.kalaA||save.lauttis
-    return (!preview||await this.prepareEastRestore(save))&&this.restore(save,practice)
-  }
-  async prepareEastRestore(save:MetroSave){
-    if(this.sourceEast?.selected.hertsi&&save.mode==='walk'&&save.station===HERTSI)return false
-    if(save.kalaA!==undefined&&save.lauttis!==undefined)return false
-    if(save.kalaA){
-      const native=this.kalaSaveRead(save)
-      if(!native)return false
-      const {x,z,bearing}=native.snapshot.surface.point
-      await this.app.stage.prepareEmergence({x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)})
-      return true
-    }
-    if(save.lauttis){
-      const native=this.lauttisSaveRead(save)
-      if(!native)return false
-      const {x,z,bearing}=native.snapshot.surface.point
-      await this.app.stage.prepareEmergence({x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)})
-      return true
-    }
-    if(save.itisA||save.siiliA){
-      const native=save.itisA?this.itisASaveRead(save):this.siiliASaveRead(save)
-      if(!native||save.eastAccess&&!this.eastRestore(save))return false
-      const {x,z,bearing}=native.surface.point
-      await this.app.stage.prepareEmergence({x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)})
-      return true
-    }
-    if(!this.eastRestore(save))return false
-    const {x,z,bearing}=save.person
-    // A cold title view streams the bridge, not the saved hall's apron.
-    // Load the genuine city footing first; restore still checks the exact
-    // level/floor and never substitutes the nearest walkable point.
-    await this.app.stage.city.prepare({x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)})
-    return true
-  }
-  restartPlan(save:MetroSave){
-    if(!this.separateCabPractice)return
-    const direction=save.direction,route=this.defaultService.routes[direction]
-    const index=route.stations.findIndex(s=>s.id===save.station)
-    if(index<0)return
-    const kind=route.runs.find(r=>r.id===save.train?.runId)?.trip.line
-    const choices=this.app.pages.finder.directions.flatMap(d=>d.metro?.id===direction?[d.metro]:[])
-    const line=choices.find(l=>l.line===kind)??choices[0]
-    if(!line)return
-    const station=route.stations[index]
-    return {line,index,time:save.time,name:station.fi}
-  }
-  restore(save:MetroSave,practice=false){
-    if(this.network)return false
-    if(this.restrictedNativeMetro&&!practice&&save.mode==='walk')return false
-    if(this.sourceEast?.selected.hertsi&&save.mode==='walk'&&save.station===HERTSI)return false
-    this.resumeIssue=undefined
-    if(practice&&!this.separateCabPractice)return false
-    const service=practice?this.cabService():this.defaultService
-    if(this.world&&(this.separateCabPractice||this.world.journey.service!==service))return false
-    // Check the timetable/dispatch before creating or showing a world.
-    if(this.separateCabPractice&&(this.resumeIssue=metroResumeIssue(save,service)))return false
-    const a=this.app
-    const east=save.eastAccess?this.eastRestore(save):undefined
-    if(save.eastAccess&&!east)return false
-    const siili=save.siiliA?this.siiliASaveRead(save):undefined
-    const itis=save.itisA?this.itisASaveRead(save):undefined
-    if(save.siiliA&&save.itisA||save.siiliA&&!siili||save.itisA&&!itis)return false
-    const native=siili??itis
-    if(save.kalaA!==undefined&&save.lauttis!==undefined)return false
-    const fresh=!this.world,kala=save.kalaA?this.kalaSaveRead(save):undefined
-    if(save.kalaA&&(!fresh||!kala||practice))return false
-    const lauttis=save.lauttis?this.lauttisSaveRead(save):undefined
-    if(save.lauttis&&(!fresh||!lauttis||practice))return false
-    const stage=a.stage
-    a.input.clear()
-    stage.sound.resetSpeech()
-    stage.sound.menu()?.catch(()=>{})
-    const ctx=stage.sound.context()??undefined
-    if(ctx)a.score.attach(ctx)
-    a.score.scene(false)
-    this.world??=underground(this.data,service,a.settings,ctx,this.caption,Math.floor(Math.random()*0x1000000),stage)
-    const j=this.world.journey
-    if(!j.restore(save,this.separateCabPractice||!!this.data.easternBranch)){if(fresh)this.end();return false}
-    if(east){
-      const {snap}=east,route=siili?siiliASignedRoute(east.route,snap.inbound):east.route
-      const shape=(native?stage.city.east:this.world.east)?.walker(route.station,route,stage.city.ground,!!siili)
-      const siiliMouth=siili?this.siiliAMouth():undefined,itisMouth=itis?this.itisAMouth():undefined
-      if(siili&&!siiliMouth||itis&&!itisMouth){if(fresh)this.end();return false}
-      const walk=shape&&EastWalk.restore(route,shape,snap,j.person,siiliMouth?siiliAExitGate(siiliMouth.threshold):itisMouth&&itisAExitGate(itisMouth.threshold),siili?fitsSiiliAStageLeg:undefined)
-      if(!walk){if(fresh)this.end();return false}
-      j.eastWalk=walk
-      if(walk.lift)this.eastLift=walk.lift
-    }
-    if(native){
-      const {x,y,z}=native.surface.point, atlas=stage.city.east
-      // Only a cold restore reconstructs the normal session, under the
-      // ordinary loading UI, from its exact measured exterior anchor.
-      atlas?.visible({x,y,z})
-      const itisOwner=itis?this.claimItis('A'):undefined,siiliOwner=siili?this.claimSiiliA():undefined
-      const h=stage.city.ground.surface(x,z,y)
-      if(!itisOwner&&!siiliOwner||h.kind!=='metro-access'||h.blocked||h.missing||Math.abs(h.y-y)>.025){
-        if(fresh)this.end()
-        return false
-      }
-      stage.emerge(native.surface)
-      if(!a.game.shareWalk(save.time,j.person,j.walkVelocity)){if(fresh)this.end();return false}
-      this.nativeItis=itisOwner
-      this.nativeSiiliA=siiliOwner
-      if(stage.siiliJointPilot&&siiliOwner){
-        const route=eastPortal(this.data,SIILI_A,save.direction)
-        if(!isSiiliARoute(route)){if(fresh)this.end();return false}
-        this.siiliJointOwner={kind:'A',route,mount:siiliOwner}
-      }
-      this.streetSession=true
-    }
-    if(kala){
-      const {x,y,z}=kala.snapshot.surface.point,p=save.person,q=j.person
-      if(!j.kalaCheckpointFits(kala.door)||!kalaGroundMatches(y,stage.city.ground.surface(x,z,y))||
-        q.x!==p.x||q.y!==p.y||q.z!==p.z||q.bearing!==p.bearing||q.pitch!==p.pitch){
-        this.end();return false
-      }
-      stage.emerge(kala.snapshot.surface)
-      if(!a.game.shareWalk(save.time,j.person,j.walkVelocity)){this.end();return false}
-      this.kalaContinueDoor=kala.door
-      this.streetSession=true
-    }
-    if(lauttis){
-      const {x,y,z}=lauttis.snapshot.surface.point,p=save.person
-      const h=stage.city.ground.surface(x,z,y)
-      if(!j.lauttisCheckpointFits(lauttis.door)||h.blocked||h.missing||h.kind==='water'||Math.abs(h.y-y)>.025||
-        j.person.x!==p.x||j.person.y!==p.y||j.person.z!==p.z||j.person.bearing!==p.bearing||j.person.pitch!==p.pitch){
-        this.end();return false
-      }
-      stage.emerge(lauttis.snapshot.surface)
-      if(!a.game.shareWalk(save.time,j.person,j.walkVelocity)){this.end();return false}
-      this.lauttisMallDoor=lauttis.door
-      this.nativeLauttaB=this.streetSession=true
-    }
-    this.world.reset()
-    this.resume(false)
+    this.occupy(false,surface)
     return true
   }
   launch(start:MetroStart){
-    if(this.restrictedNativeMetro&&start.mode==='walk'){
-      tell('Start Explore on a street or choose an open Metro entrance on the map.')
-      return
-    }
     const a=this.app
     if(a.loading)return
     if(!this.world)a.save()
     void a.loadJourney('Preparing your Metro journey',async()=>{
-      if(this.network){
-        this.network.journey.start(start)
-        await this.preparePosition(this.network)
-        this.occupy(this.network,false)
-        this.frame(performance.now(),0)
-        return
-      }
-      this.begin(start,undefined,undefined,this.separateCabPractice&&start.mode==='drive')
+      this.cityJourney.start(start)
+      await this.preparePosition()
+      this.occupy(false)
       this.frame(performance.now(),0)
     })
   }
-  begin(start:MetroStart,walker?:{x:number;y:number;z:number;bearing:number;pitch:number},east?:AccessRoute,practice=false,viaStreet=false,nativeItis?:MetroClient['nativeItis'],nativeSiiliA?:MetroClient['nativeSiiliA'],nativeSiiliB?:SiiliBMount,siiliJointOwner?:SiiliJointOwner,keilaGOrigin?:StreetPortal,hertsi?:LocalHertsiWalkLeaf,tapiolaOrigin?:StreetPortal){
-    // Only the G threshold dispatcher may supply the live mounted origin.
-    // Standalone platform/menu, private QA and other doors retain old behavior.
-    const fromOwnedKeilaG=!!this.sourceKeilaG&&start.entrance===KEILA_G
-    const fromSourceHelma=this.restrictedNativeMetro&&start.entrance===tapiolaH
-    if(fromSourceHelma&&(!walker||!tapiolaOrigin||tapiolaOrigin!==this.sourceTapiolaH(start.entrance)||
-       viaStreet||east||practice||start.mode!=='walk'||start.direction!==0))return
-    if(fromOwnedKeilaG&&(!keilaGOrigin||keilaGOrigin!==this.mountedKeilaG()||!walker||viaStreet||east||practice||start.mode!=='walk'||start.direction!==0))return
-    const fromSouth=start.entrance===AALTO_SOUTHEAST,fromF=this.fitKeilaF&&start.entrance===KEILA_F
-    if((fromSouth||fromF)&&(start.mode!=='walk'||!walker||viaStreet||east||!this.physicalDoor(start.entrance!)))return
-    const station=start.entrance&&this.data.vuosaariDirections?
-      this.data.stations.find(s=>s.entrances.some(e=>e.id===start.entrance)):
-      this.defaultService.forLine(start.line)[start.direction].stations[start.index]
-    // Native scope only admits the real signed street crossing. Do not
-    // manufacture a Herttoniemi walk from a planner pin or a legacy save.
-    if(hertsi?(!walker||this.world||!hertsi.active()||!this.mountedHertsi()?.leaves.includes(hertsi)||
-       start.mode!=='walk'||viaStreet||practice||nativeItis||nativeSiiliA||nativeSiiliB||siiliJointOwner||keilaGOrigin||
-       station?.id!==HERTSI||east!==hertsi.route||
-       start.entrance!==hertsi.route.id||start.direction!==hertsi.route.deck):
-       this.sourceEast?.selected.hertsi&&start.mode==='walk'&&station?.id===HERTSI)return
-    const door=station&&start.entrance&&this.data.stations.find(s=>s.id===station.id)?.entrances.find(e=>e.id===start.entrance)
-    if(station&&start.entrance&&hakaniemiAccess(this.data.week,station.id,start.entrance,door?door.label:undefined)!=='platform'){
-      tell('No Metro access from the market-side hall. Use A or B.')
-      return
-    }
-    if(practice&&(!this.separateCabPractice||start.mode!=='drive')||
-       this.separateCabPractice&&start.mode==='drive'&&!practice){
-      tell('Choose Drive from the main menu to start Metro Cab Practice.')
-      return
-    }
-    const service=practice?this.cabService():this.defaultService
-    if(this.world&&this.world.journey.service!==service){
-      tell('Return to the main menu before changing Metro journeys.')
-      return
-    }
-    const a=this.app
-    if(!this.world)a.save()
-    const stage=a.stage
-    if(!walker)a.input.clear()
-    stage.sound.resetSpeech()
-    stage.sound.menu()?.catch(()=>{})
-    const ctx=stage.sound.context()??undefined
-    if(ctx)a.score.attach(ctx)
-    a.score.scene(false)
-    const openNativeA=!!walker&&!!this.aaltoAArt&&(start.entrance===AALTO_CAMPUS||fromSouth)
-    this.world??=underground(this.data,service,a.settings,ctx,this.caption,Math.floor(Math.random()*0x1000000),stage,openNativeA,hertsi,!!this.sourceEast&&!!(nativeItis||nativeSiiliA||nativeSiiliB))
-    const j=this.world.journey
-    j.start(fromSouth?{...start,entrance:AALTO_CAMPUS}:start,
-      walker&&viaStreet?{person:walker,velocity:stage.game.velocity}:undefined)
-    this.nativeHertsi=hertsi
-    this.nativeItis=nativeItis
-    const peer=(stage.itisWestSharedPilot||this.sourceEast?.itisWest())&&(nativeItis?.door==='A'||nativeItis?.door==='B')&&
-      this.claimItis(nativeItis.door==='A'?'B':'A')
-    this.itisWestShared=nativeItis&&peer?itisWestConnection(nativeItis,peer):undefined
-    this.itisDInHall=false
-    this.nativeSiiliA=nativeSiiliA
-    this.nativeSiiliB=nativeSiiliB
-    this.siiliJointOwner=siiliJointOwner
-    const retainPhysical=!!walker&&!!start.entrance&&this.physicalDoor(start.entrance)
-    this.kalaContinueDoor=walker&&viaStreet?this.claimKalaDoor(start.entrance):undefined
-    // The local extension returns the walker to the through timetable.
-    // It has no public native passenger receiver or shared Stage renderer.
-    const localThrough=viaStreet&&stage.westRooms.some(room=>room.station===station?.id&&j.mappedWalk===room.walk)
-    this.streetSession=viaStreet&&!localThrough||!!nativeItis||!!hertsi||this.nativeSiiliStage||retainPhysical
-    this.nativeKamppiFromD=viaStreet&&atNarinkka(start.entrance)&&stage.kamppiEastNativeDepth
-    this.nativeAaltoA=openNativeA&&retainPhysical
-    this.nativeAaltoSouth=this.nativeAaltoA&&fromSouth
-    const centralDoors=stage.centralStreet?.doors??[]
-    const railwayOrigin=walker&&centralRailwayNativeOrigin(stage.scene,centralDoors,start.entrance,viaStreet)
-    const railwayPublic=railwayOrigin&&centralDoors.filter(d=>d.label==='J').every(d=>
-      ownsNativeStreetRenderer(stage.centralStreet?.portals,stage.scene,this.data,d,'central-railway-depth'))
-    const compassOrigin=walker&&centralCompassNativeOrigin(stage.scene,centralDoors,start.entrance,viaStreet)
-    // The only currently proved Compass origin is the actual A approach.
-    // B remains a separate real exit; walking in through B never claims A.
-    const compassPublic=compassOrigin&&ownsNativeStreetRenderer(stage.centralStreet?.portals,stage.scene,this.data,
-      compassOrigin,'central-west-depth')
-    // Q is the exact archived local approach only. It has no source-selected
-    // public renderer grant; A and J retain their separate ownership checks.
-    const qOrigin=walker&&localCentralQNativeDepth(cityRevision,location)?
-      centralQNativeOrigin(stage.scene,centralDoors,start.entrance,viaStreet):undefined
-    const publicCentral=walker&&sourceCentralOrigin(stage.centralStreet?.portals,stage.scene,this.data,start.entrance,viaStreet)
-    this.nativeCentralStreet=publicCentral??qOrigin??(compassOrigin&&(compassPublic||localCentralCompassNativeDepth(cityRevision,location))
-      ?compassOrigin:undefined)??(railwayOrigin&&(railwayPublic||localCentralRailwayNativeDepth(cityRevision,location))
-      ?railwayOrigin:undefined)
-    this.nativeKeilaG=retainPhysical&&start.entrance===KEILA_G
-    this.nativeKeilaF=retainPhysical&&start.entrance===KEILA_F
-    this.nativeTapiolaH=retainPhysical&&start.entrance===tapiolaH&&!!this.mountedTapiolaH()
-    const lauttaDoors=stage.streetAccess?.portals.atStation(lauttaBStation)??[]
-    const registry=stage.streetAccess?.portals
-    const sourceLauttis=walker&&sourceLauttisWestOrigin(registry,stage.scene,this.data,start.entrance,viaStreet)
-    const sourceKala=walker&&sourceKalaOrigin(registry,stage.scene,this.data,start.entrance,viaStreet)
-    const nativeKulo=walker&&viaStreet&&start.entrance===stage.kulosaariNative?.entrance&&
-      stage.kulosaariNative?.group.parent===stage.scene&&registry?.atStation("1000108").includes(stage.kulosaariNative)
-    const sornA=walker&&viaStreet&&mountedSourceSornainenA(registry,stage.scene,this.data)?.doors.some(d=>d.entrance===start.entrance)
-    this.sourceNativeWalk=sornA?'sornainen-a':sourceLauttis?'lauttis-west':sourceKala?'kala-a':nativeKulo?'kulosaari-a':undefined
-    this.lauttisMallDoor=walker?this.claimLauttisMall(start.entrance,viaStreet):undefined
-    // The both-shafts fixture is not a second authority for ordinary
-    // West or for the one certified cold mall checkpoint. Its three
-    // leaves must independently retain the old shared mount contract.
-    this.nativeLauttaB=!!walker&&(stage.lauttisJointPilot
-      ?lauttisJointNativeOrigin(stage.scene,lauttaDoors,start.entrance,viaStreet)
-      :!!sourceLauttis||!!this.lauttisMallDoor||lauttaBNativeOrigin(stage.scene,
-        lauttaDoors.find(d=>d.entrance===start.entrance),viaStreet))
-    this.streetExit=undefined
-    this.nativePassengerTrip=undefined
-    if(walker&&east&&!viaStreet){
-      const path=nativeSiiliA?siiliASignedRoute(east,true):nativeSiiliB?siiliBNativeRoute(east):east
-      const nativeEast=this.nativeSiiliStage||nativeItis||hertsi
-      const shape=hertsi?.shape??(nativeEast?stage.city.east:this.world.east)?.walker(path.station,path,stage.city.ground,!!nativeSiiliA)
-      if(nativeEast)j.setWalkVelocity(stage.game.velocity)
-      if(!shape)throw Error('Missing reviewed east walk geometry')
-      if(east.lift)this.eastLift??=siiliLiftMotion(siiliStudyLevels)
-      Object.assign(j.person,walker)
-      j.eastWalk=new EastWalk(path,true,shape,path.lift?this.eastLift:undefined,undefined,
-        nativeSiiliA?siiliAExitGate(nativeSiiliA.portal.threshold):nativeSiiliB?siiliBExitGate(nativeSiiliB.portal.threshold):
-        hertsi?.exitGate??(nativeItis&&itisAExitGate(nativeItis.portal.threshold)),
-        nativeSiiliA?fitsSiiliAStageLeg:nativeSiiliB?fitsSiiliBStageLeg:
-          this.itisWestShared?.fit??(nativeItis?.door==='B'?fitsItisWestLeg:nativeItis?.door==='C'?fitsItisCLeg:nativeItis?.door==='D'?fitsItisDLeg:undefined))
-      if(nativeEast)j.eastWalk.adoptWalkVelocity(stage.game.velocity)
-      this.eastPrepare=undefined
-    }else if(walker&&!viaStreet&&(fromOwnedKeilaG||fromSourceHelma||this.pickup)){
-      Object.assign(j.person,walker)
-      if(fromOwnedKeilaG||this.nativeTapiolaH)j.setWalkVelocity(stage.game.velocity)
-      this.passageAt(fromOwnedKeilaG||fromSourceHelma?this.points.find(p=>p.entrance===start.entrance)!:this.pickup!,true)
-    }
-    this.world.reset()
-    this.resume(!!walker)
-  }
-  private layout(point:Point,deck:0|1){
-    if(this.path?.point===point&&this.path.deck===deck)return this.path.route
-    const station=this.data.stations.find(s=>s.id===point.station)!
-    const route=point.entrance===AALTO_SOUTHEAST?
-      fitAaltoSouthPassage(passage(station,this.points.find(p=>p.entrance===AALTO_CAMPUS)!,deck,this.fitKeilaA,this.fitKeilaG,this.fitKeilaF)).route:
-      passage(station,point,deck,this.fitKeilaA,this.fitKeilaG,this.fitKeilaF)
-    this.path={point,deck,route}
-    return route
-  }
-  private passageAt(point:Point,inbound:boolean){
-    const j=this.world!.journey
-    const path=this.layout(point,j.direction)
-    const branch=point.station===kompassStation?(id:string)=>{
-      const door=this.points.find(e=>e.entrance===id&&e.station===point.station)
-      return door&&this.layout(door,j.direction)
-    }:undefined
-    j.access=new PassageWalk(path,point.entrance,inbound,j.person,branch,
-      this.streetSession&&this.physicalDoor(point.entrance),this.nativeKeilaF?KEILA_F:undefined)
-    this.preparing=this.ready=inbound?j.access:undefined
-    this.preparingEntrance=inbound?point.entrance:undefined
-    this.refresh=0
-  }
-  private stepAccess(x:number,z:number,y?:number){
-    const j=this.world!.journey,p=j.person,walk=j.access
-    // Even if a separately authored sibling later shares the station,
-    // the source-owned G passage never delegates to generic hall contacts.
-    if(j.mappedWalk&&!this.nativeKeilaG){
-      this.stepStreet([x,y??p.y,z])
-      return
-    }
-    if(j.eastWalk){
-      this.stepEast(j.eastWalk,[x,y??p.y,z])
-      return
-    }
-    if(!walk){
-      if(this.nativeHertsi){
-        if(Math.hypot(p.x-x,p.z-z)>.00001)this.eastExit(this.nativeHertsi.route,x,z)
-        return
-      }
-      if(this.siiliJointOwner){
-        const s=this.app.stage,atlas=this.siiliJointAtlas,owner=this.siiliJointOwner
-        const origin=atlas&&siiliJointReturn(atlas,owner,[x,y??p.y,z],[p.x,p.y,p.z],j.direction,
-          (dir,foot)=>s.city.east?.platform(SIILITIE,dir,foot)===true)
-        if(origin)this.eastExit(origin,x,z)
-        return
-      }
-      if(this.nativeItis){
-        // The bank has a shared landing but the active pilot may never
-        // fall through to a legacy exit (separate world) on that account.
-        const origin=eastPortal(this.data,doors[this.nativeItis.door].id,j.direction)
-        if(origin&&Math.hypot(p.x-x,p.z-z)>.00001)this.eastExit(origin,x,z)
-        return
-      }
-      if(this.nativeSiiliStage){
-        // The lift and escalators share the original island. Each pilot
-        // still owns only its own physical return corridor.
-        const origin=eastPortal(this.data,this.nativeSiiliA?SIILI_A:SIILI_B,j.direction)
-        if(origin&&Math.hypot(p.x-x,p.z-z)>.00001)this.eastExit(origin,x,z)
-        return
-      }
-      const nativeDoor=this.nativeKeilaDoor
-      const gate=nativeDoor?j.station.entrances.find(e=>e.id===nativeDoor):j.nearestExit()
-      const physicalDistance=gate&&nativeDoor?Math.hypot(p.x-gate.landing[0],p.z-gate.landing[2]):j.exitDistance()
-      if(!gate||physicalDistance>1.1||this.nativeAaltoA&&gate.id!==AALTO_CAMPUS)return
-      const [ex,,ez]=gate.landing
-      if(Math.hypot(p.x-x,p.z-z)<.00001)return
-      const point=this.points.find(e=>e.entrance===(this.nativeAaltoSouth?AALTO_SOUTHEAST:gate.id))!
-      if(eastStation(point.station)){
-        const route=eastPortal(this.data,point.entrance,j.direction)
-        if(route&&Math.hypot(p.x-route.landing[0],p.z-route.landing[2])<.20)
-          this.eastExit(route,x,z)
-        return
-      }
-      const layout=this.layout(point,j.direction)
-      const facing=layout.sample(layout.length).bearing+Math.PI
-      const outward=(p.x-ex)*Math.sin(facing)-(p.z-ez)*Math.cos(facing)
-      const cross=(p.x-ex)*Math.cos(facing)+(p.z-ez)*Math.sin(facing)
-      const along=(p.x-x)*Math.sin(facing)-(p.z-z)*Math.cos(facing)
-      if((point.station===kompassStation||Math.cos(p.bearing-facing)>.55)&&
-         along>0&&outward>=-.12&&outward<.5&&Math.abs(cross)<.95)
-        this.passageAt(point,false)
-      return
-    }
-    if(walk.reached==='platform'){
-      j.access=undefined
-      this.preparing=this.ready=undefined
-      this.refresh=0
-      return
-    }
-    // The unqualified north/sibling exits stay outside the F pilot without
-    // committing a terminal walk state or starting a background street load.
-    if(this.nativeKeilaF&&walk.exitEntrance!==KEILA_F)return
-    const a=this.app,e=this.points.find(e=>e.entrance===walk.exitEntrance)!
-    if(this.nativeTapiolaH){
-      if(e.entrance!==tapiolaH||walk.reached!=='street'||!this.mountedTapiolaH())return
-      const footing=a.stage.city.ground.surface(p.x,p.z,p.y)
-      if(footing.missing||footing.blocked||footing.kind!=='helmakuja'||Math.abs(footing.y-p.y)>.12||
-         !a.game.shareWalk(j.clock,p,j.walkVelocity))return
-      this.end(true);a.play(true);a.save()
-      return
-    }
-    if((walk.s<28||walk.reached==='street')&&(this.preparing!==walk||this.preparingEntrance!==e.entrance)){
-      this.preparing=walk
-      this.preparingEntrance=e.entrance
-      this.ready=undefined
-      void a.stage.prepareEmergence(e).then(()=>{
-        if(j.access===walk&&this.preparingEntrance===e.entrance&&walk.exitEntrance===e.entrance)this.ready=walk
-      },()=>{
-        if(j.access!==walk||this.preparingEntrance!==e.entrance||walk.exitEntrance!==e.entrance)return
-        this.preparing=undefined
-        tell('Waiting for the street to load.')
-      })
-    }
-    if(walk.reached==='street'&&this.ready===walk&&this.preparingEntrance===e.entrance){
-      if(this.nativeKeilaDoor&&(e.entrance!==this.nativeKeilaDoor||this.nativeKeilaG&&this.sourceKeilaG&&!this.mountedKeilaG()))return // Only the audited G mouth can hand back the native city.
-      if(this.nativeAaltoSouth&&e.entrance!==AALTO_SOUTHEAST)return
-      const time=j.clock
-      // Prefer the actual footprint if it is supported by the loaded street.
-      // An unreviewed route can still have a synthetic street endpoint; don't
-      // place a player inside a wall merely to preserve a projected offset.
-      const retainPhysical=this.streetSession&&this.physicalDoor(e.entrance)
-      const ground=(e.station===kompassStation||retainPhysical)?a.stage.city.ground.surface(p.x,p.z,p.y):undefined
-      const exact=ground&&!ground.blocked&&!ground.missing&&ground.kind!=='water'&&Math.abs(ground.y-p.y)<=.12
-      if(retainPhysical){
-        // No emerge/start fallback: that would restart the live world and
-        // could place the walker inside the original packed wall.
-        if(!exact||!a.game.shareWalk(time,p,j.walkVelocity))return
-        this.end(true)
-      }else{
-        const point=exact?{x:p.x,y:ground.y,z:p.z}:e
-        this.end(true)
-        a.stage.emerge({mode:'walk',key:e.key,time,point:{...point,bearing:p.bearing,pitch:p.pitch}})
-      }
-      a.play(true)
-      a.save()
-    }
-  }
-  private stepStreet(from:XYZ){
-    const a=this.app,portals=a.stage.streetAccess?.portals,j=this.world?.journey
-    const west=a.stage.westRooms.find(room=>room.station===j?.station.id)
-    if(j&&west&&west.crossing(from,j.person,false)){
-      const p=j.person,ground=a.stage.city.ground.surface(p.x,p.z,p.y)
-      if(ground.blocked||ground.missing||Math.abs(ground.y-p.y)>.15)return
-      if(!a.game.shareWalk(j.clock,p,j.walkVelocity)){
-        a.stage.emerge({mode:'walk',key:a.game.key,time:j.clock,point:{...p}})
-        a.game.shareWalk(j.clock,p,j.walkVelocity)
-      }
-      this.end(true)
-      a.play(true)
-      return
-    }
-    if(!portals||!j)return
-    const p=j.person,near=portals.nearby(p).filter(d=>d.station===j.station.id)
-    if(!near.length){this.streetExit=undefined;return}
-    const outward=portals.crossing(from,p,false,j.station.id),inward=portals.crossing(from,p,true,j.station.id)
-    const door=outward??near.find(d=>d.entrance===this.streetExit?.entrance)??(near.length===1?near[0]:undefined)
-    if(!door||!nearStreetPortal(door.threshold,p))return
-    const e=this.points.find(q=>q.entrance===door.entrance&&q.station===j.station.id)
-    if(!e)return
-    if(this.streetExit?.entrance!==door.entrance){
-      const claim=this.streetExit={entrance:door.entrance,ready:this.streetSession,crossed:false}
-      if(!claim.ready)void a.stage.prepareEmergence({...e,tx:Math.sin(e.bearing),tz:-Math.cos(e.bearing)}).then(()=>{
-        if(this.streetExit===claim&&this.world?.journey===j)claim.ready=true
-      },()=>{if(this.streetExit===claim)this.streetExit=undefined})
-    }
-    const claim=this.streetExit
-    if(outward===door)claim.crossed=true
-    if(inward===door)claim.crossed=false
-    if(!claim.ready||!claim.crossed)return
-    const ground=a.stage.city.ground.surface(p.x,p.z,p.y)
-    if(ground.missing||ground.blocked||ground.kind==='water'||Math.abs(ground.y-p.y)>.15)return
-    const keep=this.streetSession
-    const carried=keep&&a.game.shareWalk(j.clock,p,j.walkVelocity)
-    if(this.restrictedNativeMetro&&!carried)return
-    if((this.nativeLauttaB||this.kalaContinueDoor||this.sourceNativeWalk||this.nativePassengerTrip)&&!carried)return
-    this.end(true)
-    if(!carried)a.stage.emerge({mode:'walk',key:e.key,time:j.clock,point:{...p,y:ground.y}})
-    a.play(true)
-    a.save()
-  }
-  private eastExit(route:AccessRoute,prevX?:number,prevZ?:number){
-    const w=this.world!,j=w.journey,stage=this.app.stage
-    const nativeSiili=!!this.nativeSiiliA&&isSiiliARoute(route), lift=this.nativeSiiliB
-    const hertsi=this.nativeHertsi
-    if(hertsi&&(!hertsi.active()||route!==hertsi.route||prevX===undefined||prevZ===undefined))return false
-    const owner=this.nativeItis
-    const nativeItis=!!owner&&route.station===ITAKESKUS&&route.id===doors[owner.door].id
-    if(owner&&!nativeItis)return false
-    const qualifyingB=lift&&activeSiiliB(lift)&&isSiiliBRoute(route)?lift:undefined
-    if(this.nativeSiiliStage&&!nativeSiili&&!qualifyingB)return false
-    const path=nativeSiili?siiliASignedRoute(route,false):qualifyingB?siiliBNativeRoute(route):route
-    const s=hertsi?.shape??(nativeItis||nativeSiili||qualifyingB?stage.city.east:w.east)?.walker(path.station,path,stage.city.ground,nativeSiili)
-    const p=j.person,leg=path.legs.at(-1)!
-    const [x,,z]=leg.at(-2)!,[tx,,tz]=route.landing
-    const ux=x-tx,uz=z-tz
-    if(!s||Math.hypot(p.x-tx,p.z-tz)>.23||Math.abs(p.y-route.landing[1])>.10||
-       prevX!==undefined&&prevZ!==undefined&&(p.x-prevX)*ux+(p.z-prevZ)*uz<=0)return false
-    if(s.floor([p.x,p.y,p.z],p.x,p.z)===undefined)return false
-    if(route.lift)this.eastLift??=siiliLiftMotion(siiliStudyLevels)
-    // Keep this exact person and view. No teleport to a disconnected island.
-    j.eastWalk=new EastWalk(path,false,s,path.lift?this.eastLift:undefined,undefined,
-      nativeSiili&&this.nativeSiiliA?siiliAExitGate(this.nativeSiiliA.portal.threshold):qualifyingB?siiliBExitGate(qualifyingB.portal.threshold):
-      hertsi?.exitGate??(nativeItis&&this.nativeItis?itisAExitGate(this.nativeItis.portal.threshold):undefined),
-      nativeSiili?fitsSiiliAStageLeg:qualifyingB?fitsSiiliBStageLeg:
-      this.itisWestShared?.fit??(owner?.door==='B'?fitsItisWestLeg:owner?.door==='C'?fitsItisCLeg:owner?.door==='D'?fitsItisDLeg:undefined))
-    if(hertsi||nativeItis||nativeSiili||qualifyingB)j.eastWalk.adoptWalkVelocity(j.walkVelocity)
-    this.eastPrepare=undefined;this.refresh=0
-    return true
-  }
-  private stepEast(walk:EastWalk,previous:XYZ){
-    const j=this.world!.journey,p=j.person,a=this.app
-    const hertsi=this.nativeHertsi
-    if(hertsi){
-      if(!this.streetSession||!hertsi.active()||walk.route!==hertsi.route||j.station.id!==HERTSI){
-        walk.finished=undefined
-        return
-      }
-      if(walk.finished==='platform'&&!hertsi.platform([p.x,p.y,p.z])){walk.finished=undefined;return}
-      if(walk.finished==='street'){
-        if(!hertsi.returns(previous,[p.x,p.y,p.z])||!a.game.shareWalk(j.clock,p,j.walkVelocity)){
-          walk.finished=undefined;return
-        }
-        this.end(true);a.play(true);a.save()
-        return
-      }
-    }
-    if(this.nativeItis?.door==='D'){
-      const inside=this.nativeItis.inner
-      if(!inside||walk.route.id!==doors.D.id||walk.route.deck!==0){
-        walk.finished=undefined;return
-      }
-      this.itisDInHall=stepItisDInner(inside.threshold,walk.shape,previous,[p.x,p.y,p.z],this.itisDInHall)
-      // Inner completion can only follow the second physical leaf. Early
-      // return to the street from the vestibule remains allowed.
-      if(walk.finished==='platform'&&!this.itisDInHall||walk.finished==='street'&&this.itisDInHall){
-        walk.finished=undefined;return
-      }
-    }
-    const joint=this.siiliJointOwner
-    if(joint){
-      const atlas=this.siiliJointAtlas
-      if(!atlas||!siiliJointMounted(atlas,joint)||walk.route.id!==joint.route.id||walk.route.deck!==joint.route.deck){
-        walk.finished=undefined
-        return
-      }
-    }
-    if(walk.finished==='platform'){
-      if(this.nativeItis){
-        const atlas=a.stage.city.east, at:XYZ=[p.x,p.y,p.z]
-        const deck=observedItisADeck(at,(dir,q)=>!!atlas?.platform(ITAKESKUS,dir,q))
-        if(deck===undefined||deck!==walk.route.deck){walk.finished=undefined;return}
-        j.direction=deck
-      }
-      if(this.nativeSiiliStage){
-        const atlas=a.stage.city.east, at:XYZ=[p.x,p.y,p.z]
-        // It is one real shared island, not the Itis split platforms.
-        // Actual compatible support must exist on the selected direction.
-        if(!atlas?.platform(SIILITIE,walk.route.deck,at)){walk.finished=undefined;return}
-      }
-      if(!j.move(p,0,0)){walk.finished=undefined;return}
-      j.eastWalk=undefined;this.eastPrepare=undefined;this.refresh=0
-      a.save()
-    }else{
-      // The two genuine west leaves share this contact; crossing the peer
-      // sill returns to the same city session instead of selecting a room.
-      const atlas=a.stage.city.east
-      const peerExit=this.itisWestShared?.exit(walk.route,walk.leg,previous,[p.x,p.y,p.z],a.stage.city.ground,atlas?.street)
-      if(walk.finished!=='street'&&!peerExit)return
-      if(this.nativeItis){
-        const mount=this.nativeItis
-        if(walk.route.station!==ITAKESKUS||walk.route.id!==doors[mount.door].id){walk.finished=undefined;return}
-        const h=a.stage.city.ground.surface(p.x,p.z,p.y)
-        const kind=itisOwnerKind(mount.door)
-        const owner=itisARouteDecision({active:{kind,mount},
-          target:{station:walk.route.station,entrance:walk.route.id}})
-        // EastWalk reached the actual directional exterior side; confirm
-        // that the ordinary Ground owns the same foot before giving it back.
-        if(owner.kind!==kind||!this.streetSession||h.kind!=='metro-access'||h.blocked||h.missing||
-           Math.abs(h.y-p.y)>.025||!a.game.shareWalk(j.clock,p,j.walkVelocity)){
-          walk.finished=undefined
-          return
-        }
-        this.end(true)
-        a.play(true);a.save()
-        return
-      }
-      if(this.nativeSiiliA&&isSiiliARoute(walk.route)){
-        const h=a.stage.city.ground.surface(p.x,p.z,p.y)
-        const owner=siiliARouteDecision({active:{kind:'native-siili-a',mount:this.nativeSiiliA},
-          target:{station:walk.route.station,entrance:walk.route.id}})
-        // EastWalk reached the actual directional exterior side; confirm
-        // that the ordinary Ground owns the same foot before giving it back.
-        if(owner.kind!=='native-siili-a'||h.kind!=='metro-access'||h.blocked||h.missing||
-           Math.abs(h.y-p.y)>.025||!a.game.shareWalk(j.clock,p,j.walkVelocity)){
-          walk.finished=undefined
-          return
-        }
-        this.end(true)
-        a.play(true);a.save()
-        return
-      }
-      if(this.nativeSiiliB&&isSiiliBRoute(walk.route)){
-        const foot=a.stage.city.ground.surface(p.x,p.z,p.y)
-        if(!activeSiiliB(this.nativeSiiliB)||foot.kind!=='metro-access'||foot.blocked||foot.missing||
-          Math.abs(foot.y-p.y)>.025||!a.game.shareWalk(j.clock,p,j.walkVelocity)){
-          walk.finished=undefined
-          return
-        }
-        this.end(true)
-        a.play(true);a.save()
-        return
-      }
-      const point=this.points.find(e=>e.entrance===walk.route.id)!
-      if(this.eastPrepare?.walk!==walk){
-        const claim={walk,ready:false};this.eastPrepare=claim
-        void a.stage.prepareEmergence(point).then(()=>{claim.ready=true},()=>{
-          if(this.eastPrepare===claim)this.eastPrepare=undefined
-        })
-      }else if(this.eastPrepare.ready){
-        const h=a.stage.city.ground.surface(p.x,p.z,p.y)
-        if(h.blocked||(h.kind!=='metro-access'&&(walk.route.station!==HERTSI||h.kind==='water'||h.missing))||Math.abs(h.y-p.y)>.15){
-          tell('The exact exit pavement is not loaded.')
-          walk.finished=undefined
-          return
-        }
-        const time=j.clock
-        this.end(true)
-        a.stage.emerge({mode:'walk',key:point.key,time,point:{x:p.x,y:h.y,z:p.z,bearing:p.bearing,pitch:p.pitch}})
-        a.play(true);a.save()
-      }
-    }
-  }
-  private resume(keepWalking=false){
-    if(this.world?.shared){this.app.play(keepWalking);return}
-    const a=this.app
-    get('menu').hidden=true
-    get('wash').style.opacity='0'
-    a.pages.hide()
-    if(!keepWalking)a.input.clear()
-    a.game.paused=true
-    a.hidden=false
-    a.playing=true
-    a.last=0
-    a.stage.sound.menu()?.catch(()=>{})
-    this.refresh=0
-    get('world').focus({preventScroll:true})
-    this.update()
-  }
-  pause(){
-    const j=this.world?.journey
-    if(!j)return
-    this.app.save()
-    const practice=this.inPublicCabPractice
-    this.page(top(practice?'Cab Practice paused':'Paused')+
-      pauseNavigation({display:{kind:'labeled'},planRide:!practice,map:'diagram',home:'plain'}))
-    this.app.pages.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
-  }
-  back(){
-    if(!this.world||this.world.shared)return false
-    const a=this.app
-    if(a.pages.type!=='metro')this.pause()
-    else this.resume()
-    return true
-  }
-  end(keepWalking=false){
-    if(keepWalking&&this.world)this.app.keepRegularCheckpoint(this.inPublicCabPractice)
-    this.preparing=this.ready=undefined
-    this.eastPrepare=undefined;this.eastApproach=undefined
-    this.nativeHertsi=undefined
-    this.nativeItis=undefined;this.itisWestShared=undefined;this.itisDInHall=false;this.nativeSiiliA=this.nativeSiiliB=undefined
-    this.siiliJointOwner=undefined
-    this.nativeKamppiFromD=false
-    this.nativePassengerTrip=undefined
-    this.nativeCentralStreet=undefined
-    this.nativeLauttaB=false;this.kalaContinueDoor=undefined;this.lauttisMallDoor=undefined;this.sourceNativeWalk=undefined
-    this.streetSession=false;this.nativeAaltoA=false;this.nativeAaltoSouth=false;this.nativeKeilaG=false;this.nativeKeilaF=false;this.nativeTapiolaH=false;this.streetExit=undefined;this.streetApproach=undefined;this.previousPhysical=undefined
-    if(this.world?.shared){
-      this.world.silence()
-      this.world.journey.leaveControl()
-    }else this.world?.dispose()
+  end(){
+    this.streetApproach=undefined
+    this.world?.silence()
+    this.world?.journey.leaveControl()
     this.world=undefined
-    this.hall.clear()
     const a=this.app
     a.playing=false
     a.hidden=false
     a.pages.hide()
-    if(!keepWalking){a.input.clear();a.input.draw()}
+    a.input.clear()
+    a.input.draw()
     get('menu').inert=false
   }
-  private role(){
-    const j=this.world!.journey
-    if(this.nativeSiiliStage&&!j.walking){this.nativeSiiliA=this.nativeSiiliB=undefined;this.siiliJointOwner=undefined;this.streetSession=false}
-    if(this.nativeItis&&!j.walking){this.nativeItis=undefined;this.itisWestShared=undefined;this.streetSession=false}
-    if(!j.walking||j.station.id!==AALTO){this.nativeAaltoA=false;this.nativeAaltoSouth=false}
-    if(!j.walking||j.station.id!==KEILANIEMI){this.nativeKeilaG=false;this.nativeKeilaF=false}
-    if(!j.walking||j.station.id!==tapiolaId)this.nativeTapiolaH=false
-    if(!j.walking||j.station.id!==kamppiStation)this.nativeKamppiFromD=false
-    if(!j.walking||j.station.id!==centralStreetStation)this.nativeCentralStreet=undefined
-    if(!j.walking||j.station.id!==lauttaBStation)this.nativeLauttaB=false
-    if(!j.walking||j.station.id!==kalaStreetStation)this.kalaContinueDoor=undefined
-    if(!j.walking||this.sourceNativeWalk==='kala-a'&&j.station.id!==kalaStreetStation||
-      this.sourceNativeWalk==='lauttis-west'&&j.station.id!==lauttaBStation||
-      this.sourceNativeWalk==='kulosaari-a'&&j.station.id!=='1000108'||
-      this.sourceNativeWalk==='sornainen-a'&&j.station.id!==sornainenAStation)this.sourceNativeWalk=undefined;this.lauttisMallDoor=undefined
-    const trip=this.nativePassengerTrip
-    if(trip&&j.walking&&j.station.id===kalaStreetStation&&j.direction===0&&j.kalaCheckpointFits(trip.destination)&&
-       this.nativePassengerOwners(trip.origin)?.destination===trip.destination){
-      // The real directional deck supplied the actual opening and still
-      // owns its lift and pavement. Do not simulate a new street entry.
-      this.sourceNativeWalk='kala-a'
-      this.nativePassengerTrip=undefined
-    }
-    this.world!.reset()
-    this.app.input.clear()
-    this.app.save()
-    this.update()
-    if(j.arrived)tell(j.station.fi+' · End of the playable section')
-  }
-  // Shared by the rendered prompt and dispatch. A blocked key is still
-  // consumed here, so a keyboard shortcut can't fall through to the tram.
-  private blocks(name:string):boolean{
-    if(this.world?.shared)return false
-    if(this.restrictedNativeMetro&&this.streetSession&&
-       ['metro-stop','wait','reverse','take','metro-exit','hall-exit'].includes(name))return true
-    if(this.nativeAaltoSouth&&['transfer','board','wait','reverse','take','metro-exit','metro-stop','hall-exit'].includes(name))return true
-    if(!this.app.playing)return false
-    const j=this.world?.journey
-    if(this.nativeHertsi&&['transfer','board','wait','doors','reverse','take','metro-exit'].includes(name))return true
-    if(j?.mappedWalk&&j.station.id==='1000107'&&['reverse','metro-exit','wait'].includes(name))return true
-    if(j?.aboveMappedPlatform&&['board','wait','doors','reverse','take','metro-exit'].includes(name))return true
-    if(this.kulosaariSharedWalk&&name==='wait')return true
-    return !!this.siiliJointOwner&&name==='wait'||!!this.nativeKeilaSide&&['wait','reverse'].includes(name)
-  }
-  private passengerAction(){
-    const w=this.world!,j=w.journey
-    if(this.blocks('transfer')||j.access||j.eastWalk||j.aboveMappedPlatform)return
-    if(j.walking){
-      const trip=j.nearerTrack()===0&&this.streetSession&&this.nativePassengerOwners(this.nativeCentralStreet)||undefined
-      if(!this.inPublicCabPractice&&j.canBoard(!!trip)&&
-        (trip||!(this.restrictedNativeMetro&&this.streetSession)))return {kind:'board',trip} as const
-      if(trip||this.restrictedNativeMetro&&this.streetSession||j.mappedWalk&&j.station.id==='1000107'||
-        this.app.stage.westRooms.some(room=>room.walk===j.mappedWalk))return
-      return j.exitDistance()<=3?{kind:'legacy-exit'} as const:undefined
-    }
-    const trip=this.nativePassengerTrip
-    if(trip){
-      if(!this.streetSession||this.nativePassengerOwners(trip.origin)?.destination!==trip.destination||
-        !j.nativeKalaArrival(trip.destination)||w.view!=='saloon')return
-    }else if(this.restrictedNativeMetro&&this.streetSession)return
-    return j.canAlight()?{kind:'alight'} as const:undefined
-  }
-  /** What the separate Metro world or a street lift offers. The shared network needs no answer here. */
-  prompt(duty:DoorDuty):Prompt|null{
-    const w=this.world
-    if(!w){
-      const label=this.streetLift()?.label??(this.pickupOpen?'Enter Metro':undefined)
-      return label?{action:'transfer',label}:null
-    }
-    const offer=this.offer(duty)
-    return offer&&!this.blocks(offer.action)?offer:null
-  }
-  private offer(duty:DoorDuty):Prompt|null{
-    const w=this.world!,j=w.journey
-    const act=(label:string|false|undefined,action:Prompt['action']='transfer')=>label?{action,label}:null
-    if(j.eastWalk){
-      const other=eastPortal(this.data,j.eastWalk.route.id,j.eastWalk.route.deck===0?1:0)
-      return act(j.eastWalk.prompt(j.person))??act(!!other&&j.eastWalk.otherBank(other,j.person)&&'Change platform','reverse')
-    }
-    if(j.access)return act(j.access.liftPrompt)??act(j.access.atExitChoice&&'Change exit','reverse')??
-      act(!j.access.route.lift&&this.canSkipAccessWalk(j.access.entrance)&&'Skip walk')
-    const kind=this.passengerAction()?.kind
-    if(!j.walking){
-      const offer=metroPrompt(j,duty)
-      return offer?.action==='transfer'&&!kind?null:offer
-    }
-    const lift=j.lift()?.label
-    if(lift)return act(lift)
-    if(j.aboveMappedPlatform)return null
-    if(kind)return act(kind==='legacy-exit'?'Street exit':'Board')
-    return act(!this.inPublicCabPractice&&!!j.next(j.nearerTrack())&&'Wait for train','wait')
-  }
+
+  /** Returns true when the Metro has dealt with the command. */
   action(name:string,b?:HTMLButtonElement){
-    const a=this.app
-    if(!this.world){
-      if(name!=='transfer')return false
-      if(this.streetLift(true))return true
-      const e=this.pickup
-      if(!e||!this.pickupOpen)return false
-      const i=this.data.stations.findIndex(s=>s.id===e.station),d=i===this.data.stations.length-1?1:0
-      const p=e.entrance==='n6901808975'?a.game.walker??undefined:undefined
-      if(p)this.begin({mode:'walk',time:a.game.clock,direction:d,index:d?0:i,entrance:e.entrance},p)
-      else this.begin({mode:'walk',time:a.game.clock,direction:d,index:d?0:i,entrance:e.entrance})
-      return true
-    }
-    const w=this.world,j=w.journey
-    if(this.blocks(name))return true
-    if(w.shared){
-      if(name==='map'){this.diagram();return true}
-      if(name==='metro-stop'&&b){
-        const index=Number(b.dataset.index),stop=j.route.stops[index]
-        if(stop)this.locate({...j.route.pose(stop.s),index},true)
-        return true
-      }
-      if(name==='ride'&&a.pages.type==='pause'){
-        const active=this.data.vuosaariDirections?(j.routes===j.service.routes?'M2':'M1'):j.train?.run.trip.line
-        const line=a.pages.finder.directions.find(d=>d.metro?.id===j.direction&&(!active||active===d.line))?.metro
-        if(line)a.pages.planMetro(line,j.index(),j.clock)
-        return true
-      }
-      if(name==='metro-exit'||name==='inspect'||name==='bird')return true
-      if(!a.playing||name!=='camera'&&!name.startsWith('cam')&&name!=='reset')return false
-    }
-    if(name==='back'||name==='escape'||name==='pause'){
-      if(a.playing)this.pause()
-      else this.back()
-      return true
-    }
-    if(!a.playing){
-      if(name==='home'){
-        void a.start({mode:'menu'})
-      }else if(name==='hall-exit'&&a.pages.page.querySelector('.hall-exits')){
-        const point=this.points.find(e=>e.station===j.station.id&&e.entrance===b?.dataset.exit)
-        if(point&&j.chooseHallExit(this.layout(point,j.direction),point.entrance)){
-          this.preparing=this.ready=undefined
-          this.resume()
-        }
-      }else if(name==='metro-exit'&&a.pages.page.querySelector('.metro-exits')){
-        this.resume()
-        this.exit(b?.dataset.exit)
-      }else if(a.pages.type==='drive'||a.pages.type==='ride'||a.pages.type==='walk')return false
-      else if(name==='ride'&&!this.inPublicCabPractice){
-        const active=this.data.vuosaariDirections?(j.routes===j.service.routes?'M2':'M1'):j.train?.run.trip.line
-        const line=a.pages.finder.directions.find(d=>d.metro?.id===j.direction&&(!active||active===d.line))?.metro
-        if(line)a.pages.planMetro(line,j.index(),j.clock)
-      }else if(name==='map')this.diagram()
-      else if(name==='metro-stop'&&b){
-        const index=Number(b.dataset.index)
-        const stop=j.route.stops[index]
-        if(stop)this.locate({...j.route.pose(stop.s),index},true)
-      }else if(name==='settings')a.pages.show('settings')
-      else if(name==='help')a.pages.show('help')
-      else if(a.pages.type==='settings')return false
-      return true
-    }
-    if(j.walking&&name==='transfer'&&j.lift(true)){
-      this.refresh=0;this.update();return true
-    }
-    // E still belongs to the actual mapped lift when there is a cue.
-    // With no cue, a mezzanine isn't a train boarding or exit surface.
-    if(j.aboveMappedPlatform&&name==='transfer')return true
-    if(j.eastWalk&&['transfer','board','wait','doors','reverse','take','metro-exit'].includes(name)){
-      if(name==='reverse'){
-        const walk=j.eastWalk,other=eastPortal(this.data,walk.route.id,walk.route.deck===0?1:0)
-        if(other){
-          const station=this.service.routes[other.deck].stations.find(s=>s.id===other.station)
-          if(station&&walk.otherBank(other,j.person,true)){
-            // Preserve the same player object, clock and gait in a common room.
-            j.station=station;j.direction=other.deck
-            a.save();this.refresh=0;this.update()
-          }
-        }
-      }else if(name==='transfer'&&j.eastWalk.useLift(j.person)){
-        this.refresh=0
-        this.update()
-      }
-      return true
-    }
-    if(j.access&&name==='reverse'){
-      this.hallChoices(j.access)
-      return true
-    }
-    if(j.access&&name==='transfer'&&j.access.route.lift){
-      if(j.access.useLift()){this.refresh=0;this.update()}
-      return true
-    }
-    if(j.access&&['transfer','board','wait','doors','take'].includes(name)){
-      if(name==='transfer'){
-        const walk=j.access
-        if(!this.canSkipAccessWalk(walk.entrance))return true
-        if(walk.inbound){
-          const q=walk.route.sample(walk.route.length)
-          Object.assign(j.person,{x:q.x,y:q.y,z:q.z,bearing:q.bearing,pitch:-.07})
-          j.access=undefined
-        }else walk.skipToStreet()
-        this.refresh=0
-      }
-      return true
-    }
-    if(name==='camera'||name.startsWith('cam')){
+    const a=this.app,w=this.world
+    if(!w)return name==='transfer'&&!!this.streetLift(true)
+    const j=w.journey
+    if(name==='map')this.diagram(w)
+    else if(name==='metro-stop'&&b){
+      const index=Number(b.dataset.index),stop=j.route.stops[index]
+      if(stop)this.locate({...j.route.pose(stop.s),index},true)
+    }else if(name==='ride'&&a.pages.type==='pause'){
+      const active=j.routes===j.service.routes?'M2':'M1'
+      const line=a.pages.finder.directions.find(d=>d.metro?.id===j.direction&&active===d.line)?.metro
+      if(line)a.pages.planMetro(line,j.index(),j.clock)
+    }else if(name==='inspect'||name==='bird')return true
+    else if(!a.playing)return false
+    else if(name==='camera'||name.startsWith('cam')){
       if(!j.walking)w.choose(name==='cam0'?'cab':name==='cam1'?'saloon':name==='cam2'?'exterior':w.view==='cab'?'saloon':w.view==='saloon'?'exterior':'cab')
+      a.hud.refresh()
     }else if(name==='reset'){
       if(j.walking)j.person.pitch=-.07
       else w.choose(w.view)
-    }else if(name==='wait'){
-      if(!this.inPublicCabPractice&&j.wait())this.role()
-    }else if(name==='reverse'){
-      if(j.changePlatform())this.role()
-    }else if(name==='transfer'||name==='board'){
-      const choice=this.passengerAction()
-      if(!choice)return true
-      if(choice.kind==='board'){
-        if(j.board(!!choice.trip)){
-          if(choice.trip){this.nativePassengerTrip=choice.trip;w.choose('saloon')}
-          this.role()
-        }
-      }else if(choice.kind==='legacy-exit')this.exit(j.nearestExit()?.id)
-      else{
-        const keepLook=!!j.nativeRideDoor,eye=a.stage.camera
-        if(j.alight()){
-          if(keepLook){
-            j.person.bearing=-eye.rotation.y
-            j.person.pitch=eye.rotation.x
-          }
-          this.role()
-        }
-      }
-    }else if(name==='metro-exit')this.exit(b?.dataset.exit)
-    else if(name==='doors'){
-      if(!j.toggleDoors())tell('Stop at a platform to operate the doors.')
-    }else if(name==='take'){
-      if(!this.separateCabPractice&&j.takeOver())this.role()
-    }else if(name==='hud'){
-      a.hidden=!a.hidden;a.input.draw()
-    }else if(name==='map')this.diagram()
-    else if(name==='rate'&&j.mode==='ride')j.rate=j.rate>=8?1:j.rate*2
-    this.update()
+      a.hud.refresh()
+    }else return false
     return true
   }
-  private hallChoices(walk:PassageWalk){
-    if(!walk.atExitChoice)return
-    const j=this.world!.journey
-    const buttons=this.points.filter(p=>p.station===j.station.id&&p.entrance!==walk.entrance&&
-      walk.branch(this.layout(p,j.direction),p.entrance)).map(p=>{
-        const street=this.mapLink(p.entrance)?.street??''
-        return '<button data-do="hall-exit" data-exit="'+safe(p.entrance)+'">'+icon('walk')+
-          '<span>'+safe(this.exitName(p.entrance,p.label))+'<small>'+safe(street)+'</small></span></button>'
-      }).join('')
-    if(!buttons)return
-    this.page(top('Change exit')+'<div class="scroll"><p>Current exit: '+safe(walk.route.label)+
-      '. Choose a different exit and walk towards the street. Turn around if you’re facing the platform.</p><nav class="options metro-exits hall-exits">'+buttons+'</nav></div>')
-    this.app.pages.page.querySelector<HTMLButtonElement>('.hall-exits button')?.focus({preventScroll:true})
-  }
-  private exit(id?:string){
-    if(this.nativeAaltoSouth){tell('Walk back through the A southeast entrance.');return}
-    const j=this.world!.journey
-    if(this.nativeHertsi||this.siiliJointOwner||this.nativeKeilaSide)return tell('Walk back through the entrance you used.')
-    const e=this.points.find(e=>e.entrance===id&&e.station===j.station.id)
-    if(!j.walking||!e)return
-    if(this.nativeAaltoA&&e.entrance!==AALTO_CAMPUS)return tell('Return to the campus entrance A.')
-    if(j.exitDistance()>3||this.app.stage.westRooms.some(room=>room.station===e.station)||this.physicalDoor(e.entrance)||this.app.stage.streetAccess?.portals.ownsArtwork(e.station,e.entrance))
-      return tell('Follow the exit signs to street level.')
-    if(eastStation(e.station)){
-      const route=eastPortal(this.data,e.entrance,j.direction)
-      if(!route||!this.eastExit(route))tell('Walk to the signed doorway on this platform.')
-      return
-    }
-    if(e.entrance==='n6901808975'){
-      if(j.exitDistance()>.33)return tell('Walk to the escalator marked Helmakuja.')
-      this.passageAt(e,false)
-      return
-    }
-    const time=j.clock
-    void this.app.start({mode:'walk',key:e.key,point:e,time})
-  }
   locate(p:{x:number;z:number;index?:number},focus=false){
-    if(this.nativeAaltoSouth){tell('Walk back through the A southeast entrance.');return false}
     const j=this.world?.journey
     if(!j)return
     const {pages}=this.app
@@ -1727,11 +249,10 @@ export class MetroClient {
     pages.map.show({frame:'keep',selection:{x,z,index}})
     if(focus)pages.map.focus(x,z,850)
   }
-  private diagram(){
-    const j=this.world!.journey,f=j.train
+  private diagram(w:Underground){
+    const a=this.app,j=w.journey,f=j.train
     const line=f?.run.trip.line??j.next()?.trip.line??'M1'
-    const corridor=this.data.vuosaariDirections&&j.routes===j.service.routes?'M2':line
-    const key=corridor+'-'+j.direction
+    const key=(j.routes===j.service.routes?'M2':line)+'-'+j.direction
     const {x,z,bearing}=j.person
     const player=f?(f.path??j.route).pose(f.s):{x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)}
     const current=j.turning?j.index():f?.stop??f?.next??j.index()
@@ -1743,78 +264,32 @@ export class MetroClient {
         '</strong><small lang="sv">'+safe(station.sv)+'</small></span>'+time+'</button>'
     }).join('')
     const to=f?.run.trip??j.route.stations.at(-1)!
-    this.page(top(line+' → '+safe(to.fi))+'<div class="scroll metro-schedule">'+stops+
+    a.input.clear()
+    a.playing=false
+    a.game.paused=true
+    a.hud.refresh()
+    w.silence()
+    a.pages.metro(top(line+' → '+safe(to.fi))+'<div class="scroll metro-schedule">'+stops+
       '</div><footer><button class="confirm" data-do="back">Resume'+icon('play')+'</button></footer>',{key,player})
-    this.app.pages.page.querySelector('[aria-current=step]')?.scrollIntoView({block:'nearest'})
+    a.pages.page.querySelector('[aria-current=step]')?.scrollIntoView({block:'nearest'})
   }
-  private update(){
-    if(this.world?.shared){this.app.hud.refresh();return}
-    if(!this.world||!this.app.playing)return
-    document.body.dataset.mode=this.world.journey.mode
-    this.app.hud.refresh()
-  }
-  frame(now:number,dt:number,input?:JourneyInput){
-    const w=this.world
+  frame(now:number,dt:number,input:JourneyInput={}){
+    const w=this.world,a=this.app
     if(!w)return
-    const a=this.app
-    if(w.shared){
-      const j=w.journey,mode=j.mode,crossing=j.crossing,{x,y,z}=j.person
-      if(a.playing){
-        w.advance(dt,input??{})
-        if(mode==='walk'&&j.walking&&this.leaveStation([x,y,z],w))return
-        if(mode!==j.mode)a.transition()
-        else if(crossing&&!j.crossing){
-          a.input.draw()
-          a.save()
-        }
-      }
-      w.render(a.stage.display,dt,!a.playing)
-      return
-    }
     if(a.playing){
-      const {x,y,z}=w.journey.person
-      const mode=w.journey.mode
-      w.advance(dt,a.input.sample(dt))
-      if((this.nativeHertsi||this.nativeItis||this.nativeSiiliStage)&&w.journey.eastWalk)w.journey.setWalkVelocity(w.journey.eastWalk.walkVelocity)
-      if(mode==='walk'&&w.journey.walking)this.stepAccess(x,z,y)
-      if(!this.world)return
-      // Near the doorway the same Stage scene also consumes the Metro
-      // pose. Away from the doorway only its clocks/traffic need updating.
-      if(this.streetSession)a.game.shareWalk(w.journey.clock)
-      if(w.journey.mode!==mode)this.role()
-      if(now>=this.refresh){this.update();this.refresh=now+100}
+      const j=w.journey,mode=j.mode,crossing=j.crossing,{x,y,z}=j.person
+      w.advance(dt,input)
+      if(mode==='walk'&&j.walking&&this.leaveStation([x,y,z],w))return
+      if(mode!==j.mode)a.transition()
+      else if(crossing&&!j.crossing){
+        a.input.draw()
+        a.save()
+      }
     }
-    if(a.playing||a.stale){
-      const j=w.journey,display=a.stage.display
-      const nativeA=!!this.aaltoAArt&&this.nativeAaltoA&&j.walking&&j.station.id===AALTO
-      if(nativeA)this.aaltoAArt?.update(j.clock)
-      const nativeB=this.nativeLauttaB&&j.walking&&j.station.id===lauttaBStation
-      w.render(display,dt,!a.playing,this.streetSession,!!(this.nativeHertsi||this.nativeItis||this.nativeSiiliStage||this.sourceNativeWalk==='kala-a'||this.sourceNativeWalk==='kulosaari-a'||this.sourceNativeWalk==='sornainen-a'),nativeA,this.nativeKamppiFromD,nativeB,this.nativeCentralStreet,this.nativeKeilaSide,!!this.nativePassengerTrip,this.nativeTapiolaH)
-      if(this.nativeKeilaG)this.keilaGArt?.update(j.clock)
-      if(this.nativeKeilaF)this.keilaFArt?.update(j.clock)
-      if(nativeA||this.nativeKeilaSide||j.eastWalk||eastStation(j.station.id)||j.mappedWalk)this.hall.clear()
-      else if(j.access){
-        const walk=j.access
-        if(walk.route.lift)this.hall.clear()
-        else this.hall.draw(display,w.camera,walk.route,!!a.settings.quality,j.clock,walk.s<8||walk.route.length-walk.s<=9,
-          undefined,this.streetSession&&this.physicalDoor(walk.entrance)&&walk.s<8)
-      }else if(j.walking&&j.exitDistance()<4.5){
-        const door=j.nearestExit()!
-        const point=this.points.find(e=>e.entrance===door.id)
-        if(!point||point.entrance==='n6901808975'||a.stage.streetAccess?.portals.ownsArtwork(point.station,point.entrance))this.hall.clear()
-        else this.hall.draw(display,w.camera,this.layout(point,j.direction),!!a.settings.quality,j.clock,true,'platform')
-      }else this.hall.clear()
-    }
+    w.render(a.stage.display,dt,!a.playing)
   }
   dispose(){
-    this.network?.dispose()
-    if(this.world!==this.network)this.world?.dispose()
+    this.network.dispose()
     for(const room of this.app.stage.westRooms)room.dispose()
-    this.hall.dispose()
-    this.entrances.dispose()
-    this.aaltoSouthArt?.dispose()
-    this.aaltoAArt?.dispose()
-    this.keilaGArt?.dispose()
-    this.keilaFArt?.dispose()
   }
 }

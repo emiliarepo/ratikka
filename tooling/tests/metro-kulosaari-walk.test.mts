@@ -7,7 +7,7 @@ import {lobbyWorld,plan} from '../web/metro/kulosaari/native-lobby.js'
 import {doorway,gradePrototype,xy} from '../web/metro/kulosaari/native-underpass.js'
 import {stationStep} from '../web/metro/access/walk-surface.js'
 import {metroService} from '../web/metro/service.js'
-import {m300DoorFrame,M300_DOORS} from '../web/metro/m300/geometry.js'
+import {m300DoorFrame} from '../web/metro/m300/geometry.js'
 import type {Plan} from '../web/metro/access/passage.js'
 
 const room=(s:number,d:number):Plan=>{
@@ -47,15 +47,13 @@ test('Kulosaari A connects both pavements, moving escalators and the through lif
     const {sill,out,forward}=m300DoorFrame(route,stop.s,index,stop.side,1)!
     const target=(gap:number):Plan=>[sill.x+out.x*gap+forward.x*.16,sill.z+out.z*gap+forward.z*.16]
     w.walk([target(1.79),target(1.16)])
-    for(let i=0;i<60*180&&!w.j.canBoard(true);i++)w.step()
-    assert.ok(w.j.canBoard(true))
+    for(let i=0;i<60*180&&!w.j.canBoard();i++)w.step()
+    assert.ok(w.j.canBoard())
     const [x,z]=target(0)
     for(let i=0;i<60&&w.j.walking;i++){
       const angle=Math.atan2(x-w.person.x,w.person.z-z)-w.person.bearing
       w.step({forward:Math.cos(angle),right:Math.sin(angle)})
     }
-    assert.equal(w.j.nativeRideDoor?.direction,direction)
-    assert.equal(w.j.nativeRideDoor?.door,M300_DOORS[index])
     for(let i=0;i<60;i++)w.step()
     assert.ok(w.j.rider&&!w.j.crossing)
     for(let i=0;i<120&&w.j.rider&&!w.j.crossing;i++){
