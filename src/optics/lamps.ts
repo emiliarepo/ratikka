@@ -330,9 +330,15 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
     }
   }
   const vColor=new T.Color()
+  function release(){
+    clearTimeout(timer)
+    timer=undefined
+    map.dispose()
+    surface.dispose()
+  }
   function dispose(){
     clearTimeout(timer)
     for(const resource of [g,shader,map,empty,surface,screenGeometry,settle])resource.dispose()
   }
-  return {draw,dispose,release:rest}
+  return {draw,dispose,release}
 }

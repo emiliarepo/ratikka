@@ -234,6 +234,10 @@ export class Player{
       if(coarse)graphics.ease()
       this.metro?.silence()
       releaseGraphics(stage.scene)
+      stage.optics.release()
+      // Relief may resize this map, and the new context cannot delete the old one.
+      stage.sky.sun.shadow.map?.dispose()
+      stage.sky.sun.shadow.map=null
       this.save()
       this.input.clear()
       stage.sound.suspend()?.catch(()=>{})

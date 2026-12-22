@@ -188,5 +188,5 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     distance.dispose()
     for (const resource of [...targets,...fields,...collect,resolve,denoise,highlight,filter,...finish,geometry]) resource.dispose()
   }
-  return {supported,render,warmStreet,resize,dispose}
+  return {supported,render,warmStreet,resize,release,dispose}
 }
