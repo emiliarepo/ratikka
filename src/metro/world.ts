@@ -126,8 +126,6 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const displays=createDisplays(journey.service,quality,[
     ...street?.portals.components??[],...east?.displayRooms??[],
   ])
-  // Three's WebGPU renderer cuts with a ClippingGroup and ignores the planes of
-  // a material. Until the openings are ported they are drawn closed.
   layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
   // Trains cast their shadows from where they are in every frame.
   const traffic=new T.Group()

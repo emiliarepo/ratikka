@@ -1,4 +1,8 @@
 import * as T from 'three'
+import type {Node} from 'three/webgpu'
+import {floor,int,ivec2,positionWorld,texture} from 'three/tsl'
+import {flag,pair} from '../gpu/nodes.js'
+import {openings,type Keep} from '../gpu/openings.js'
 import {SIZE,type Tile} from '../core/spatial.js'
 
 type Ground=Pick<Tile,'i'|'k'|'h'>
@@ -28,10 +32,20 @@ export function createLand(level:number){
   const data=new Uint8Array(WIDTH*WIDTH),map=new T.DataTexture(data,WIDTH,WIDTH,T.RedFormat)
   map.unpackAlignment=1
   const slots=Array.from({length:SPAN*SPAN},():Ground|undefined=>undefined)
-  const uniforms={land:{value:map},landFrom:{value:new T.Vector2(NaN,NaN)},underground:{value:false}}
+  const uniforms={land:texture(map),landFrom:pair(NaN,NaN),underground:flag()}
+  // Drop the parts of the sea that lie inside the ground, for an eye that is down there itself.
+  const cell=floor(positionWorld.xz.div(CELL)),at=cell.sub(uniforms.landFrom),wrap=(v:Node<'float'>)=>int(v).bitAnd(int(WIDTH-1))
+  const known=at.x.greaterThanEqual(0).and(at.y.greaterThanEqual(0)).and(at.x.lessThan(WIDTH)).and(at.y.lessThan(WIDTH))
+  const solid=(uniforms.land.load(ivec2(wrap(cell.x),wrap(cell.y))) as unknown as Node<'vec4'>).r.greaterThan(.5)
+  const above:Keep=uniforms.underground.and(known).and(solid).not()
   let ci=NaN,ck=NaN,seen=NaN
   return {
     uniforms,
+    /** True where the sea stays, with the openings that stations ask for in `cuts`. */
+    sea(cuts:string):Keep{
+      const mask=openings()(cuts)
+      return mask?mask.and(above):above
+    },
     /** Call each frame. The map only changes when the eye or the city has moved on by a tile. */
     update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Ground}>,version:number,underground:boolean){
       uniforms.underground.value=underground
@@ -56,7 +70,7 @@ export function createLand(level:number){
   }
 }
 
-/** Drop the parts of the sea that lie inside the ground, for an eye that is down there itself. */
+/** The same as GLSL, until the sea is ported and takes `sea` instead. */
 export const landFragment=`if(underground){
   ivec2 landCell=ivec2(floor(vSurface.xz/${CELL}.)),landIn=landCell-ivec2(landFrom);
   if(all(greaterThanEqual(landIn,ivec2(0)))&&all(lessThan(landIn,ivec2(${WIDTH})))&&texelFetch(land,landCell&${WIDTH-1},0).r>.5)discard;
