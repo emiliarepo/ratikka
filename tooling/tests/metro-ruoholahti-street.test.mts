@@ -1,5 +1,5 @@
 import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {harbourLiftCentre,harbourLiftDoors} from '../web/metro/west/ruoholahti-lifts.js'
+import {harbourLiftCentre,harbourLiftDoors,harbourLiftFlare} from '../web/metro/west/ruoholahti-lifts.js'
 import {boreDrawPlan} from '../web/metro/bore/index.js'
 import {ruoholahtiWestPublic} from '../web/metro/access/native-ruoholahti-area.js'
 import {readFileSync} from 'node:fs'
@@ -152,6 +152,12 @@ for(const quality of ['light','high'] as const)test(`Off-centre walks use both l
     }
     city.ground.tiles.set('-10_3',await a.fitTile!(city.ground.tiles.get('-10_3')!))
     const start=walkingRoom(city,doors,undefined,room.obstacles)
+    const solid=([x,z]:readonly [number,number])=>room.obstacles.some(o=>Math.hypot(o.x-x,o.z-z)<o.radius+.25)
+    const [[nearX,,nearZ],[farX,,farZ]]=harbourLiftFlare.map(([s,d])=>frame.local(H(s,d)))
+    for(let t=0;t<=1;t+=.05){
+      assert(solid(deck(.1+(nearX-.1)*t,nearZ-.4)),'Walk through the wall behind the lifts at '+t)
+      assert(solid(deck(nearX+(farX-nearX)*t+.25,nearZ+(farZ-nearZ)*t-.3)),'Walk through the slanted lobby wall at '+t)
+    }
     for(const [s,d,ds,dd] of [[-18.7,1.98,1,0],[-18.7,3.8,1,0],[-8,-6.2,0,1],[-16.1,7,0,-1]]){
       const [x,z]=at(s,d),[u,v]=at(s+ds*.05,d+dd*.05)
       const sidewalk=city.ground.surface(x,z)
