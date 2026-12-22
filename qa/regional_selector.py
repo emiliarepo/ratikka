@@ -6,27 +6,29 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from qa.browser import ROOT, chromium, serve
-from scripts.city_release_v3 import CANDIDATE, PRODUCER
+from scripts.city_release_v3 import PRODUCER, reviewed
 
 
 @contextmanager
 def pinned_city(stage, web):
-    assert sha256((stage / 'release.json').read_bytes()).hexdigest() == CANDIDATE
+    stage, web = stage.resolve(), web.resolve()
+    revision = sha256((stage / 'release.json').read_bytes()).hexdigest()
+    assert reviewed(revision), 'Stage is not a reviewed release'
     with TemporaryDirectory() as folder:
         root = Path(folder)
         for path in web.iterdir():
             if path.name not in {'city', 'index.html'} and not path.name.startswith('.'):
                 (root / path.name).symlink_to(path)
-        pin = root / 'city' / 'r' / CANDIDATE
+        pin = root / 'city' / 'r' / revision
         pin.mkdir(parents=True)
         for path in (stage / 'city').iterdir():
             (pin / path.name).symlink_to(path)
         (pin / 'release.json').symlink_to(stage / 'release.json')
         html = (web / 'index.html').read_text()
         if 'name="ratikka-city"' not in html:
-            html = html.replace('<head>', f'<head><meta name="ratikka-city" content="{CANDIDATE}">'
+            html = html.replace('<head>', f'<head><meta name="ratikka-city" content="{revision}">'
                                 f'<meta name="ratikka-city-producer" content="{PRODUCER}">')
-        assert CANDIDATE in html and PRODUCER in html
+        assert revision in html and PRODUCER in html
         (root / 'index.html').write_text(html)
         with serve(root) as url:
             yield url

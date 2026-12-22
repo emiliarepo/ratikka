@@ -1,5 +1,7 @@
 """Recover planted OSM multipolygons and HSY land cover for unclassified ground."""
+from concurrent.futures import ProcessPoolExecutor
 import hashlib
+from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
@@ -226,22 +228,38 @@ def recover(city):
             yield kept
 
 
-def recover_hsy(city, root=None):
+def _fit_hsy(city, f, layers, surveyed):
+    kept = _cut_feature(f, layers, city.land.sea, extra_cuts=surveyed)
+    if kept is not None and kept.get('material') == PAVE and hasattr(city.land, 'at'):
+        cx, cz = kept.g.representative_point().coords[0]
+        h0 = city.land.at(cx, cz)
+        slope = max(abs(city.land.at(cx + 2.0, cz) - h0), abs(city.land.at(cx, cz + 2.0) - h0)) / 2.0
+        if slope > 0.42:
+            kept = Feature(kept.id, kept.g, {**kept.p, 'material': ROCK})
+    return kept
+
+
+def _fit_shared(n):
+    city, features, layers, surveyed = _shared
+    return _fit_hsy(city, features[n], layers, surveyed)
+
+
+def recover_hsy(city, root=None, workers=1):
+    """Workers fork, so they share the layers. The result order does not depend on them."""
+    global _shared
     features = sorted(hsy_features(root), key=lambda f: f.id)
     if not features:
         return
     layers = _cut_layers(city)
     surveyed = Layer(f for f in city.surfaces if f.get('priority', 0) > 0)
-    for f in features:
-        kept = _cut_feature(f, layers, city.land.sea, extra_cuts=surveyed)
-        if kept is not None:
-            if kept.get('material') == PAVE and hasattr(city.land, 'at'):
-                cx, cz = kept.g.representative_point().coords[0]
-                h0 = city.land.at(cx, cz)
-                slope = max(abs(city.land.at(cx + 2.0, cz) - h0), abs(city.land.at(cx, cz + 2.0) - h0)) / 2.0
-                if slope > 0.42:
-                    kept = Feature(kept.id, kept.g, {**kept.p, 'material': ROCK})
-            yield kept
+    if workers == 1:
+        fitted = (_fit_hsy(city, f, layers, surveyed) for f in features)
+        yield from (f for f in fitted if f is not None)
+        return
+    _shared = city, features, layers, surveyed
+    with ProcessPoolExecutor(workers, mp_context=get_context('fork')) as pool:
+        yield from (f for f in pool.map(_fit_shared, range(len(features)), chunksize=200) if f is not None)
+    _shared = None
 
 
 def exposed_rock(city, root=None):
@@ -272,9 +290,9 @@ def exposed_rock(city, root=None):
             yield kept
 
 
-def complete(city):
+def complete(city, workers=1):
     rel_additions = list(recover(city))
-    hsy_additions = [*recover_hsy(city), *exposed_rock(city)]
+    hsy_additions = [*recover_hsy(city, workers=workers), *exposed_rock(city)]
     city.surfaces = Layer([*city.surfaces, *rel_additions, *hsy_additions])
     city.counts['landcover_relations'] = len(rel_additions)
     city.counts['landcover_hsy'] = len(hsy_additions)

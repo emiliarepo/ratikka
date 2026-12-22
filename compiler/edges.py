@@ -1,13 +1,15 @@
 """Optional line-corridor decoration. Never changes the navigation raster."""
+from base64 import b64decode
 from itertools import product
+from types import SimpleNamespace
 
 import numpy as np
 from rasterio.transform import Affine
 from scipy.ndimage import distance_transform_edt
 from shapely import box
 
-from .geo import T
-from .layout import ROAD, ROADSETTS, PAVE, STONE, SETT, CURB, CYCLE, TRAM, ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD
+from .geo import Layer, T
+from .layout import ROAD, ROADSETTS, PAVE, STONE, SETT, CURB, CYCLE, TRAM, ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, WATER
 from .objects import encode
 from .space import burned, paint
 
@@ -157,3 +159,39 @@ def compile_edges(space,i,k,factor,surface):
     across = h[:,:-1][surface[:,:-1]!=surface[:,1:]]
     down = v[:-1][surface[:-1]!=surface[1:]]
     return dict(edges=encode(np.concatenate([across,down,_runs(ao),_runs(bevel)])))
+
+
+def _unpack(ground, data):
+    """Inverse of compile_edges, on the grid of its own ground raster."""
+    n = len(ground)
+    h, v = np.zeros((2, n, n), 'u1')
+    pairs = ground[:,:-1]!=ground[:,1:], ground[:-1]!=ground[1:]
+    ends = np.cumsum([p.sum() for p in pairs])
+    h[:,:-1][pairs[0]] = data[:ends[0]]
+    v[:-1][pairs[1]] = data[ends[0]:ends[1]]
+    values, counts = data[ends[1]:].reshape(-1,2).T
+    ao, bevel = np.repeat(values, counts.astype(int)+1).reshape(2,n,n)
+    return h, v, ao, bevel
+
+
+def flood(tile, water):
+    """Lay mapped water over a finished texture. Every other boundary keeps its code."""
+    i, k, factor = tile['i'], tile['k'], tile['factor']
+    n = T*factor+2
+    old = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(n,n)
+    layer = SimpleNamespace(city=SimpleNamespace(surfaces=water), trackbeds=Layer([]))
+    scan = _scan(layer,i*T,k*T,factor,n+2,False)
+    padded = scan[:,_STEPS//2::_STEPS].copy()
+    wet = padded[1:-1,1:-1]==WATER
+    if not wet.any():
+        return
+    h, v, ao, bevel = _unpack(old, np.frombuffer(b64decode(tile['edges']), 'u1'))
+    across = _cuts(scan,padded)[1:-1,1:-1]
+    down = _cuts(_scan(layer,i*T,k*T,factor,n+2,True),padded.T).T[1:-1,1:-1]
+    ground = np.where(wet,WATER,old)
+    h[:,:-1] = np.where(wet[:,:-1]!=wet[:,1:],across[:,:-1],h[:,:-1])
+    v[:-1] = np.where(wet[:-1]!=wet[1:],down[:-1],v[:-1])
+    bevel = np.where(wet,0,bevel)
+    tile['ground'] = encode(ground)
+    tile['edges'] = encode(np.concatenate([h[:,:-1][ground[:,:-1]!=ground[:,1:]],
+                                           v[:-1][ground[:-1]!=ground[1:]],_runs(ao),_runs(bevel)]))

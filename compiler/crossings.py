@@ -9,9 +9,9 @@ from shapely import Polygon
 import shapely as sh
 from shapely.affinity import translate
 
-from .geo import Feature, Layer, BOUND, X0, X1, Z0, Z1, parts, area_only
+from .geo import Feature, Layer, BOUND, parts, area_only
 from .terrain import smooth
-from . import secondary
+from . import raised_streets, secondary
 from .layout import ROAD, PAVE, TRAM, CYCLE, SETT, CURB, STONE, width
 
 # Landing heights in metres N2000. Approximations tie the current network to
@@ -34,6 +34,27 @@ def traversable(f):
     kind=f.get('highway') or f.get('railway')
     return (kind not in (None,'proposed','construction','abandoned','disused','platform')
             and f.get('bridge') not in (None,'no') and not f.get('area')=='yes')
+
+
+def carried(way, bridge, shape):
+    """A road raised across a mapped deck. Mappers often tag only its layer.
+
+    Returns the part on the deck. The rest of the way is an approach."""
+    layer = way.get('layer', '0')
+    if (not way.get('highway') or way.get('bridge') not in (None, 'no') or
+            way.get('tunnel') not in (None, 'no') or way.get('area') == 'yes' or
+            way.get('indoor') or not layer.isdecimal() or int(layer) < 1 or
+            layer != bridge.get('layer', '1') or
+            way.get('highway') in ('proposed', 'construction', 'platform', 'steps', 'elevator')):
+        return None
+    # Crossing both ends is what separates a deck from a road that stops there.
+    if way.g.intersection(shape.boundary).geom_type != 'MultiPoint':
+        return None
+    inside = [g for g in parts(way.g.intersection(shape)) if g.geom_type == 'LineString']
+    if not inside:
+        return None
+    part = max(inside, key=lambda g: g.length)
+    return Feature(way.id, part, {**way.p, 'approach': way.g}) if part.length > 3 else None
 
 
 def roadclass(f):
@@ -125,13 +146,15 @@ def reconcile(land,deck):
     ll=axis[4]
     i,k,j,l=poly.bounds
     # Short bridges have shallow approaches, often above voids in the old DEM.
-    xx,zz=np.meshgrid(np.arange(max(int(i)-10,X0),min(int(j)+11,X1+1)),
-                      np.arange(max(int(k)-10,Z0),min(int(l)+11,Z1+1)))
+    west,north=land.x0,land.z0
+    rows,cols=land.h.shape
+    xx,zz=np.meshgrid(np.arange(max(int(i)-10,west),min(int(j)+11,west+cols)),
+                      np.arange(max(int(k)-10,north),min(int(l)+11,north+rows)))
     flat=np.column_stack((xx.ravel(),zz.ravel()))
     p=projected(axis,flat)
     apron=np.minimum(p,1-p)*ll
-    gz=flat[:,1]-Z0
-    gx=flat[:,0]-X0
+    gz=flat[:,1]-north
+    gx=flat[:,0]-west
     dry=~land.water[gz,gx]
     # Close 1-2 m shoreline water notches immediately outside dry bridge abutments
     # without filling the navigable channel under the span.
@@ -156,8 +179,8 @@ def reconcile(land,deck):
     w=smooth((7.8-d[changes])/6.25)
     if ll>65:
         w*=smooth((8-apron[use][changes])/3.6)
-    y=land.h[z-Z0,x-X0]
-    land.h[z-Z0,x-X0]=y+(target-y)*w
+    y=land.h[z-north,x-west]
+    land.h[z-north,x-west]=y+(target-y)*w
 
 
 def triangles(poly,axis,sample=None,*,overhang=0.):
@@ -193,6 +216,11 @@ def entrances(members,ways):
     openings=[]
     for f in members:
         if not f.get('highway'):
+            continue
+        if f.get('approach'):
+            size=np.clip(width(f,f.get('highway'))*.5+.18,.79,5.25)
+            openings.extend(f.get('approach').intersection(sh.Point(f.g.coords[end]).buffer(5.7)).buffer(size)
+                            for end in (0,-1))
             continue
         for end in (0,-1):
             p=sh.Point(f.g.coords[end])
@@ -238,8 +266,9 @@ def crossing(official,polygon,members,land,streets,estimate,ways):
     length=u.max()-u.min()
     if length<2:
         return None
-    if official.id in TIES:
-        a,b,rise=TIES[official.id]
+    raised=raised_streets.TIES.get(official.id)
+    if raised or official.id in TIES:
+        a,b,rise=raised or TIES[official.id]
     else:
         a,b=ends(land,[origin,origin+tangent*length],tangent)
         # Reject any extreme cross-channel discrepancy in the two DEM samples.
@@ -263,13 +292,34 @@ def crossing(official,polygon,members,land,streets,estimate,ways):
     # Keep only verified public channels with at least one real transport way.
     info=dict(way=official.id,name=official.get('name') or through.get('name') or '',
         source='estimated-width' if estimate else 'outline',axis=np.round(axis,7).tolist(),
-        ties=official.id in TIES,outline=vertices.tolist(),rim=railings.round(3).tolist(),
+        ties=bool(raised or official.id in TIES),outline=vertices.tolist(),rim=railings.round(3).tolist(),
         members=[f.id for f in members],faces=faces,
         kinds=sorted({roadclass(f) for f in members}))
     model=Feature(official.id,footprint,info)
     if official.id=='w442578579':
         secondary.kulosaari(model)
     return model
+
+
+# Other modules author these bridges.
+OWNED=('w155457229','w205152112','w205152114','w581960522','w220224297','w16109649')
+
+
+def mapped(f,shape,ways,land,streets):
+    """Build one deck from its mapped outline and the ways it carries."""
+    members=[]
+    buf=shape.buffer(.83)
+    for s in ways.near(buf):
+        if not traversable(s):
+            if part := carried(s,f,shape):
+                members.append(part)
+            continue
+        if f.id==secondary.METRO and s.id in secondary.BRYGA:
+            continue
+        occupied=s.g.intersection(buf).length
+        if occupied>min(3.,.75*s.g.length) and occupied>.25*s.g.length:
+            members.append(s)
+    return crossing(f,shape,members,land,streets,False,ways) if members else None
 
 
 class ShoreBridges:
@@ -287,21 +337,9 @@ class ShoreBridges:
             if shape.is_empty:
                 continue
             footprints.append(Feature(f.id,shape.buffer(1.7),{}))
-            if f.id in registered or f.id in ('w155457229','w205152112','w205152114','w581960522','w220224297','w16109649') or not shape.intersects(BOUND) or not water.intersects(shape):
+            if f.id in registered or f.id in OWNED or not shape.intersects(BOUND) or not water.intersects(shape):
                 continue
-            members=[]
-            buf=shape.buffer(.83)
-            for s in ways.near(buf):
-                if not traversable(s):
-                    continue
-                if f.id==secondary.METRO and s.id in secondary.BRYGA:
-                    continue
-                occupied=s.g.intersection(buf).length
-                if occupied>min(3.,.75*s.g.length) and occupied>.25*s.g.length:
-                    members.append(s)
-            if not members or shape.intersection(water).area<3:
-                continue
-            model=crossing(f,shape,members,land,streets,False,ways)
+            model=mapped(f,shape,ways,land,streets) if shape.intersection(water).area>=3 else None
             if model:
                 models.append(model)
         coverage=Layer(footprints)
