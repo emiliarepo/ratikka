@@ -14,7 +14,7 @@ const maths:Record<string,(a:number,b:number,c:number)=>number>={
   '<':(a,b)=>+(a<b),'>':(a,b)=>+(a>b),'<=':(a,b)=>+(a<=b),'>=':(a,b)=>+(a>=b),'==':(a,b)=>+(a===b),'!=':(a,b)=>+(a!==b),
   '&&':(a,b)=>+(!!a&&!!b),'||':(a,b)=>+(!!a||!!b),'^^':(a,b)=>+(!!a!==!!b),'!':a=>+!a,
   abs:Math.abs,floor:Math.floor,ceil:Math.ceil,sin:Math.sin,cos:Math.cos,sqrt:Math.sqrt,exp:Math.exp,sign:Math.sign,
-  fract:a=>a-Math.floor(a),negate:a=>-a,oneMinus:a=>1-a,min:Math.min,max:Math.max,pow:Math.pow,step:(edge,x)=>+(x>=edge),
+  fract:a=>a-Math.floor(a),negate:a=>-a,oneMinus:a=>1-a,min:(a,b)=>Math.min(a,b),max:(a,b)=>Math.max(a,b),pow:Math.pow,step:(edge,x)=>+(x>=edge),
   mix:(a,b,t)=>a+(b-a)*t,clamp,
   smoothstep(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},
 }
@@ -29,12 +29,19 @@ const numbers=(value:unknown):number[]=>{
  * a shader decides. It knows plain arithmetic, not textures, `If`, `Loop` or an
  * assignment. Put a rule worth testing in a function that returns an expression. */
 export function valueOf(expression:Node,given:Given={}):number[]{
+  // One step may serve many later ones.
+  const known=new Map<Inner,number[]>()
   const work=(n:Inner):number[]=>{
+    const found=known.get(n)??solve(n)
+    known.set(n,found)
+    return found
+  }
+  const solve=(n:Inner):number[]=>{
     const kind=n.constructor.name
     if(kind==='PropertyNode'||kind in given){
-      const known=given[kind==='PropertyNode'?n.name??'':kind]
-      if(known===undefined)throw new Error(`Give a value for ${n.name??kind}`)
-      return numbers(known)
+      const own=given[kind==='PropertyNode'?n.name??'':kind]
+      if(own===undefined)throw new Error(`Give a value for ${n.name??kind}`)
+      return numbers(own)
     }
     if(kind==='ConstNode'||kind==='UniformNode')return numbers(n.value)
     if(n.condNode&&n.ifNode&&n.elseNode)return work(work(n.condNode)[0]?n.ifNode:n.elseNode)

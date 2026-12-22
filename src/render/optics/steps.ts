@@ -1,5 +1,6 @@
 import type {Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
+import {filmCurve} from '../film.js'
 import {Break,Fn,If,Loop,abs,clamp,cos,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
@@ -214,11 +215,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const develop=(light:V3)=>{
     const raised=light.mul(u.exposure).mul(film).toVar()
     const c=mix(raised,vec3(luminance(raised)),float(.07).sub(smoothstep(0,.6,amber).mul(.07))).toVar()
-    const toe=c.mul(pow(clamp(c.mul(3.2),0,1),vec3(.27))),over=max(vec3(0),c.sub(.46)).toVar()
-    // Half exponential, half hyperbolic: whites arrive early but the sun's
-    // disc still reads against its own glow.
-    const shoulder=one.sub(exp(over.div(-.54))).mul(.27).add(.46).add(over.mul(.29).div(over.add(.54)))
-    return mix(toe,shoulder,step(vec3(.46),c))
+    return filmCurve(c)
   }
   // Integrate an exponentially thinning layer between eye and surface. The two
   // quadrature points keep a clear view over the fog from high bridge decks.
