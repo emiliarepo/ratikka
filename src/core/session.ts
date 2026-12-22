@@ -6,7 +6,8 @@ import {Separation,trainSpacing,drive,spacing,turnbackOccupied} from './separati
 import type {StreetSurface,RailSurface} from './spatial.js'
 import {stepWalker} from './stride.js'
 import {displayService} from './depot.js'
-import {ShiftTracker,type ShiftSummary} from './shift.js'
+import {ShiftTracker,handling,type ShiftSummary} from './shift.js'
+import type {DrivenCar} from './driver-shift.js'
 import {Cab,FixedClock,STEP} from './drive.js'
 import {berth,clamp,mod} from './route.js'
 
@@ -93,6 +94,8 @@ export interface StartOptions {
   parked?:Parked<CabSave>|null
   displaced?:string|null
   meters?:number
+  /** A driver shift in progress. Player checks and restores it. */
+  shift?:unknown
   seat?:number
   queue?:readonly SavedCar[]
   rider?:Rider|null
@@ -110,6 +113,7 @@ interface SaveBase {
   meters:number
   seat:number
   queue:SavedCar[]
+  shift?:unknown
 }
 interface OffService {
   rider:null
@@ -237,7 +241,7 @@ export class Session{
   rate:number
   clock:number
   separation:Separation
-  roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number}):void}
+  roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number},clock?:number):void}
   elapsed:number
   fixed:FixedClock
   key:string
@@ -257,11 +261,17 @@ export class Session{
   walker:Pedestrian|null
   declare rider?:Rider|null
   declare lastBellTime?:number
+  /** Free metres ahead of the driver's tram, when something stands on the track. */
+  declare obstacle?:(s:number,direction:number)=>number
   traffic:SessionTraffic[]
   controlled:string|null
   displaced:string|null
   ride:Ride|null
   parked:Parked<Cab>|null
+  /** Where this vehicle's duty goes next, when a shared loop leads to several lines. */
+  onward?:string
+  /** Other traffic keeps the driven vehicle from going faster. */
+  private held=false
   constructor(routes:Routes,table:JourneyTable,ground?:JourneyGround){
     this.routes=routes
     this.table=table
@@ -405,7 +415,7 @@ export class Session{
           return entry.stop===0&&route.last-this.train.s<6.5&&
             (entry.key===next||!!this.table.sharedTurns?.get(key)?.has(entry.key))
         })
-        this.displaced=adjacent?.uid??null
+        this.displaced??=adjacent?.uid??null
       }
     }else if(mode==='ride'){
       // Pre-network saves used date/trip instead of date/route/trip.
@@ -438,6 +448,12 @@ export class Session{
     if(mode==='ride')this.train=this.sample()
     this.advanceRoads(0)
   }
+  private driverRoom():RoadRoom|undefined{
+    const {obstacle}=this,room=this.roads?.room
+    if(!obstacle)return room
+    return Object.assign((car:Car,dir=1)=>Math.min(room?.(car,dir)??Infinity,obstacle(car.s,dir)),
+      {claim:room?.claim,yielding:room?.yielding,onStall:room?.onStall})
+  }
   private advanceRoads(dt:number,metroFocus?:Horizontal){
     if(!this.roads)return
     const trams:(Car & {flip?:boolean;doors?:number})[]=[]
@@ -449,7 +465,7 @@ export class Session{
       const {s,speed,flip}=this.train
       trams.push({key:this.key,uid:this.controlled??'own',s,speed,flip,doors:this.train.doors,stock:this.stock})
     }
-    this.roads.advance(dt,trams,metroFocus??this.pose)
+    this.roads.advance(dt,trams,metroFocus??this.pose,this.clock)
   }
   follow(entry:Ride,view:JourneyView){
     if(this.clock!==this.separation.time)this.separation=new Separation(this.table,this.clock)
@@ -535,7 +551,7 @@ export class Session{
   turnBack(){
     const t=this.train,link=this.table.turns?.[this.key]
     if(this.mode!=='drive'||!(t instanceof Cab)||!link||!this.atEnd||Math.abs(t.speed)>.02)return false
-    const next=this.routes[link.to]
+    const next=this.routes[this.onward??link.to]
     if(!next)return false
     // Keep an early stop exactly where the driver braked, including a partial
     // door cycle. A loop carries the cab forward. A stub terminal changes ends.
@@ -552,12 +568,27 @@ export class Session{
   }
   /** What the next duty at this terminus is: a loop, a line change or a cab swap. */
   continuation():Continuation|null{
-    const link=this.table.turns?.[this.key],next=link&&this.routes[link.to]
+    const link=this.table.turns?.[this.key],next=link&&this.routes[this.onward??link.to]
     if(!link||!next)return null
     const line=next.line??next.key,lineChange=line!==this.route.line
     return {key:next.key,line,destination:next.destination??line,lineChange,reverse:link.reverse,
       how:link.reverse?(lineChange?'Change cab · new line':'Change cab · reverse direction'):
         lineChange?'Continue round the loop · line changes':'Continue round the loop'}
+  }
+  /** The driven vehicle as a driver shift sees it. */
+  drivenCar():DrivenCar|null{
+    const t=this.train
+    if(this.mode!=='drive'||!(t instanceof Cab))return null
+    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:this.held,...handling(t,this.route)}
+  }
+  /** Pass the time at a stop. The city moves on around the standing vehicle. */
+  skipTo(time:number){
+    if(this.mode!=='drive'||Math.abs(this.train.speed)>.02||time<=this.clock)return false
+    this.roads?.begin?.()
+    this.clock=time
+    this.refresh()
+    this.advanceRoads(0)
+    return true
   }
   shiftSummary():ShiftSummary|null{
     return this.mode==='drive'?this.shift.summary():null
@@ -674,22 +705,26 @@ export class Session{
     const z=this.mode==='drive'?driverZ:this.standing&&this.rider?this.rider.z:this.interior.seats[this.seat].z
     const p=this.interior.landing(this.route,this.train,this.ground,z)
     if(!p)return false
+    if(through&&this.rider){
+      p.bearing+=this.rider.bearing-sideOf(this.train)*Math.PI/2
+      p.pitch=this.rider.pitch
+    }
+    this.leaveCar(p)
+    return true
+  }
+  /** Carry on walking from somewhere other than the platform beside the door. */
+  leaveCar(p:Pedestrian){
     if(this.mode==='drive'&&this.train instanceof Cab)this.parked={key:this.key,number:this.number,cab:this.train}
     if((this.stock!=='x54'||shortPlatforms(this.route.line))&&this.ride&&this.controlled)
       this.assignment={uid:this.controlled,offset:this.ride.offset}
     this.mode='walk'
     this.view='walk'
-    if(through&&this.rider){
-      p.bearing+=this.rider.bearing-sideOf(this.train)*Math.PI/2
-      p.pitch=this.rider.pitch
-    }
     this.walker=p
     this.rate=1
     this.velocity=zero()
     this.controlled=null
     this.ride=null
     this.refresh()
-    return true
   }
   // The neighbouring walk owns input and contact. Keep this very surface
   // session (and its parked vehicle, separation and road actors) running
@@ -750,7 +785,7 @@ export class Session{
         this.clock+=step
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
-          drive(this.train,step,input,this.traffic,this.separation.project,this.roads?.room,this.stock)
+          this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.driverRoom(),this.stock)
           this.shift.sample(step,this.train,this.route)
         }else{
           this.stride(step,input)

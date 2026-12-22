@@ -13,6 +13,7 @@ import {stockGeometry,type MetroStock} from './stock.js'
 import type {JourneyInput,Session,SessionSave} from '../core/session.js'
 import {stationFrame,type Obstacle,type Point,type Station} from './stations/frame.js'
 import type {Duty} from './tapiola-service.js'
+import type {DrivenCar,ShiftLeg} from '../core/driver-shift.js'
 import {Dispatch,isSavedHolds,type SavedHold} from './dispatch.js'
 import {callAt,doorSeconds,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
 
@@ -90,6 +91,8 @@ export interface MetroSave {
   person:MetroWalker
   train?:MetroTrainSave
   holds?:SavedHold[]
+  /** A driver shift in progress. Player checks and restores it. */
+  shift?:unknown
   /** Written by the old detached eastern halls, which this city does not have. */
   eastAccess?:unknown
   surface?:Extract<SessionSave,{mode:'walk'}>
@@ -248,6 +251,8 @@ export class MetroJourney {
   train?:MetroFrame
   station:Station
   readonly handle={power:0,brake:0}
+  private held=false
+  private emergency=false
   private opening=false
   private islands
   private velocity={x:0,z:0}
@@ -583,6 +588,15 @@ export class MetroJourney {
     }
   }
   canAlight(){return !!this.platformLanding()}
+  /** Leave at once for this place on the platform beside an open door. */
+  leaveTrain(foot:MetroWalker){
+    if(!this.platformLanding())return false
+    this.leaveControl()
+    this.person={...foot}
+    return true
+  }
+  /** The platform beside the open door the rider stands at. */
+  get doorFoot(){return this.platformLanding()?.foot}
   alight(bearing=0,pitch=-.12,nearest=false){
     const landing=this.platformLanding(nearest)
     if(!landing)return false
@@ -663,6 +677,22 @@ export class MetroJourney {
     const p=this.person
     return this.walking?this.mappedWalk?.contact.interaction?.([p.x,p.y,p.z],apply):undefined
   }
+  /** The driven train as a driver shift sees it. Its stops are those of this run. */
+  drivenCar():DrivenCar|null{
+    const f=this.train
+    if(this.mode!=='drive'||!f||this.turn)return null
+    const {run,s,speed,doors}=f
+    const at=this.route.stops.findIndex((stop,i)=>i>=run.first&&i<=run.last&&Math.abs(stop.s-s)<=12)
+    // The train control system keeps to the speed limit by itself.
+    return {stop:at<0?-1:at-run.first,speed,doorsOpen:doors>.78,held:this.held,harsh:this.emergency&&speed>0,fast:false,slipping:false}
+  }
+  /** This run as a trip of a driver shift. */
+  shiftLeg():ShiftLeg|null{
+    const f=this.train
+    if(this.mode!=='drive'||!f)return null
+    const calls=Array.from({length:f.run.last-f.run.first+1},(_,i)=>callAt(f.run,f.run.first+i))
+    return {key:f.run.id,line:f.run.trip.line,arrive:calls.map(c=>Math.round(c.arrive+f.offset)),depart:calls.map(c=>Math.round(c.depart+f.offset))}
+  }
   get doorOpen(){return this.opening}
   get manualReadout(){
     const f=this.train
@@ -733,6 +763,8 @@ export class MetroJourney {
     const {brake,traction:power,emergency}=driverDemand(input,doors.locked)
     this.handle.brake=brake
     this.handle.power=power
+    this.emergency=emergency
+    this.held=false
     if(f.stop!==undefined){
       const wait=this.seconds(f,f.stop)
       const final=f.stop===f.run.last
@@ -749,6 +781,7 @@ export class MetroJourney {
     // an intermediate platform. Treat the leader's current rear as a
     // stationary obstruction; the envelope opens as it moves away.
     const room=this.dispatch.clearance(this.route,f,this.clock)
+    this.held=room<=f.speed*f.speed/(2*1.12)+40
     // Fit this tick's trapezoidal travel plus braking distance in the gap:
     // dt*(v0+v)/2 + v²/(2a) <= room. This avoids a last-frame brake spike.
     const half=1.12*dt/2

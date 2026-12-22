@@ -123,7 +123,6 @@ export function createFinnoonsilta(group:Group,west:West){
     }
     release.push(()=>{plate.dispose();ink.dispose();map.dispose()})
   }
-  finishFinnoonsilta(group,west,plan,release)
   function floor(from:Point,X:number,Z:number){
     const [x,z]=west.local(X,Z)
     if(Math.abs(from[1]-V)<.24&&z>=west.wall){
@@ -139,7 +138,13 @@ export function createFinnoonsilta(group:Group,west:West){
     if(rails.some(([[a,b],[,d]])=>Math.abs(u-a)<.3&&v>b-.28&&v<d+.28))return
     if(insideFloor(street,u,v)&&clearOfIsland(islands.C,u,v))return C
   }
-  return {plan,lifts,floor,dispose:()=>release.forEach(f=>f())}
+  // Walking and the lifts need only the plan. The rooms are drawn near the station.
+  function finish(host:Group){
+    const built:(()=>void)[]=[]
+    finishFinnoonsilta(host,west,plan,built)
+    return ()=>built.forEach(f=>f())
+  }
+  return {plan,lifts,floor,finish,dispose:()=>release.forEach(f=>f())}
 }
 
 export function finnooWestPortals(scene:ReturnType<typeof createFinnooWest>,surfaceKey:string):StreetPortal[]{

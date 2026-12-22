@@ -15,6 +15,8 @@ import {Ground} from '../core/spatial.js'
 import {createMap} from '../kartta/index.js'
 import {skyNames,tell} from './title.js'
 import {releases} from './releases.js'
+import {DriverShift,dutyLegs,nextDuty,shiftLengths} from '../core/driver-shift.js'
+import {shiftPage,tripsLabel,type FinishedShift} from './shift-page.js'
 import type {Session,StartOptions,JourneyMode} from '../core/session.js'
 import type {DutyTable} from '../core/duties.js'
 import type {Lens,CameraCar} from '../view/lens.js'
@@ -26,9 +28,9 @@ import type {MetroClient} from '../metro/client.js'
 import {checkStop,type MapMeta,type Location} from '../kartta/data.js'
 import type {CityMap,MapShow,StopSelection} from '../kartta/index.js'
 
-type Page='drive'|'ride'|'walk'|'map'|'pause'|'settings'|'seats'|'about'|'changes'|'help'
+type Page='drive'|'ride'|'walk'|'map'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
 type JourneyPage=JourneyMode|'map'
-type Form={mode:JourneyMode;key:string;index:number;point:Location|null;time?:number;real:boolean}
+type Form={mode:JourneyMode;key:string;index:number;point:Location|null;time?:number;real:boolean;trips:number}
 type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
@@ -36,7 +38,7 @@ type Settings=ScoreSettings & {
   season:Season;weather:Weather;live:boolean;time:number|null;quality:number;ultra:boolean;resolution:number;shadows:boolean;reflections:boolean
   optics:boolean;fps:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
   gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
-  muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number
+  muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number;inspectors:boolean
 }
 interface PagesStage extends FinderStage {
   meta:FinderStage['meta'] & MapMeta
@@ -58,6 +60,7 @@ interface PagesPlayer {
   setting(name:string,value:number|string|boolean|null):void
   adjustClock(time:number):void
   play():void
+  readonly bests:Record<string,unknown>
 }
 const travel=(type:Page|'metro'|''):type is JourneyPage=>type==='drive'||type==='ride'||type==='walk'||type==='map'
 const tabName=(name:string):name is Tab=>name==='world'||name==='display'||name==='control'||name==='sound'
@@ -104,6 +107,7 @@ export class Pages{
   private preview:FinderDirection|{overview:true}|null=null
   private previous:JourneyMode|undefined
   private picked=false
+  finished?:FinishedShift
   private draft:Pick<Settings,'season'|'weather'|'live'>|null=null
 
   constructor(readonly app:PagesPlayer){
@@ -113,7 +117,7 @@ export class Pages{
     this.page=requireNode('page')
     this.screen=requireNode('screen')
     this.initialKey=Object.hasOwn(this.stage.routes,this.g.key)?this.g.key:Object.keys(this.stage.routes)[0]
-    this.form={mode:'drive',key:this.initialKey,index:0,point:null,real:true}
+    this.form={mode:'drive',key:this.initialKey,index:0,point:null,real:true,trips:0}
     this.stock=new RollingStock(this.stage.routes,this.stage.table.turns)
     const {meta,routes,network}=this.stage
     this.finder=new Finder(this)
@@ -195,12 +199,13 @@ export class Pages{
           const opposite=dir&&reverse(dirs,dir)
           if(opposite){f.key=opposite.key;f.index=0}
         }
-        this.draft={season:this.s.season,weather:this.s.weather,live:this.s.live}
       }
+      if(this.g.mode!=='menu'&&(from==='pause'||from==='shift'))
+        this.draft={season:this.s.season,weather:this.s.weather,live:this.s.live}
       this.previous=type
       this.journey()
     }else{
-      this.page.innerHTML=type==='pause'?this.pause():type==='settings'?this.preferences():
+      this.page.innerHTML=type==='shift'?this.finished?shiftPage(this.finished):'':type==='pause'?this.pause():type==='settings'?this.preferences():
         type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro):type==='changes'?historyPage():help(!!this.s.padSwap,!!this.transit)
     }
     this.sessionText()
@@ -287,8 +292,12 @@ export class Pages{
     if(!travel(mode))return
     const metro=this.line(f.key)?.metro
     const route=metro??this.stage.routes[f.key],count=metro?.stops.length??this.stage.routes[f.key].serviceCount
-    const last=free?route.stops.length-1:count-2
     const first=free?0:metro?.firstBoarding??0
+    const shifts=mode==='drive'?this.shifts():[]
+    if(!shifts.some(o=>o[0]===f.trips))f.trips=0
+    const trips=mode==='drive'?f.trips:0
+    // A shift begins where the vehicle's trip does.
+    const last=trips?first:free?route.stops.length-1:count-2
     f.index=clamp(f.index,first,last)
     const stop=route.stops[f.index],place=f.point
     checkStop(stop)
@@ -306,7 +315,8 @@ export class Pages{
     const fleet=mode==='drive'&&!metro?select('number','Fleet number',this.stock.list(f.key),this.stock.options(f.key).number):''
     const vehicle=models?'':fleet?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>${labels[this.stock.current(f.key)]}</div></div>`,fleet):''
     const stock=models?`<div class="select-stock">${models}${fleet}</div>`:''
-    const scheduled=mode==='ride'||metro&&mode==='drive'
+    const shift=shifts.length?select('shift-trips','Shift',[[0,'Drive freely'],...shifts],trips):''
+    const scheduled=trips||mode==='ride'||metro&&mode==='drive'
       ?'<div id="scheduled-departure">'+(this.scheduledHTML=this.scheduled(time))+'</div>':''
     const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop, street or bridge to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
       `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
@@ -321,9 +331,9 @@ export class Pages{
       this.page.innerHTML=top(modes[mode],live?'On the move':'')+
         `<div id="route-bar"></div><div class="scroll"><div class="plan">${stock}${from}${details}
         ${live?`<div class="you">${icon('pin')}<span id="here">You are here</span>${button('locate','Locate me','map')}</div>`:
-          choices+vehicle+
+          shift+choices+vehicle+
           scheduled+geography}</div></div>
-        <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',begin[mode])}</footer>`
+        <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',trips?'Start shift':begin[mode])}</footer>`
       const scroll=this.page.querySelector('.scroll')
       if(scroll)scroll.scrollTop=old||0
       this.screen.className='mapped'
@@ -340,11 +350,32 @@ export class Pages{
     })
     this.update()
   }
+  /** The next vehicle on this line whose duty has this many trips left. */
+  private duty(time:number,trips:number){
+    const {key}=this.form,{table,routes}=this.stage
+    const slot=nextDuty(table.next(key,0,time,24),trips)
+    return slot&&{...slot,legs:dutyLegs(slot.run,slot.offset,trips,routes)}
+  }
+  private shifts():Option[]{
+    const {time}=this
+    if(this.line(this.form.key)?.metro){
+      const slot=this.departure(time)
+      return slot?[[1,tripsLabel(1,slot.end-slot.start)]]:[]
+    }
+    return shiftLengths.flatMap((n):Option[]=>{
+      const legs=this.duty(time,n)?.legs
+      return legs?[[n,tripsLabel(n,legs[n-1].arrive.at(-1)!-legs[0].depart[0])]]:[]
+    })
+  }
   private departure(time:number){
-    const {key,index}=this.form,metro=this.line(key)?.metro
+    const {key,index,trips}=this.form,metro=this.line(key)?.metro
     if(metro&&(this.type==='ride'||this.type==='drive')){
       const slot=this.transit?.service.forLine(metro.line)[metro.id].next(index,time,undefined,metro.line)
       return slot&&{kind:metro.line,stock:slot.run.stock,start:slot.depart,end:slot.run.calls.at(-1)!.arrive+slot.offset}
+    }
+    if(this.type==='drive'&&trips){
+      const legs=this.duty(time,trips)?.legs
+      return legs&&{kind:'tram',start:legs[0].depart[0],end:legs[trips-1].arrive.at(-1)!,legs}
     }
     if(this.type!=='ride')return
     const slot=this.stage.table.next(key,index,time,1)[0]
@@ -360,7 +391,13 @@ export class Pages{
     const train=dep.stock?`<div class="stock">${icon('metro')}<div><small>Rolling stock</small>${dep.stock}</div></div>`:''
     return `${train}<div class="departure">${icon('clock')}<span>Scheduled ${dep.kind} <b>${dayLabel}${clock(dep.start)}</b></span>
       <span>Arrival <b>${clock(dep.end)}</b></span></div>
-      <p class="hint">${later?'No departure in the next 30 minutes. ':''}The journey starts just before this scheduled departure.</p>`
+      <p class="hint">${later?'No departure in the next 30 minutes. ':''}${this.type==='drive'&&this.form.trips?this.shiftHint(dep.legs?.map(leg=>leg.line)):'The journey starts just before this scheduled departure.'}</p>`
+  }
+  private shiftHint(lines:string[]=[]){
+    const line=this.line(this.form.key)?.line??'',best=this.app.bests[line]
+    const others=[...new Set(lines)].filter(l=>l!==line)
+    return [others.length?'Continues as line '+others.join(' and ')+'.':'',
+      typeof best==='number'?`Best on ${line}: ${best}.`:'Scored on time, smoothness, doors and speed.'].filter(Boolean).join(' ')
   }
   scoreButtons(){
     const active=this.app.score.request?.id||this.app.score.current
@@ -410,6 +447,15 @@ export class Pages{
     if(approach)def.point=approach
     if(metro)def.key=this.initialKey
     else if(this.type==='drive'||this.type==='ride')Object.assign(def,this.stock.options(f.key))
+    if(def.mode==='drive'&&f.trips&&!metro){
+      const duty=this.duty(time,f.trips)
+      if(duty){
+        const {run,offset,legs}=duty
+        // The player takes the scheduled vehicle's place for the whole duty.
+        Object.assign(def,{index:0,time:Math.max(legs[0].depart[0]-40,run.arrive[0]+offset),
+          displaced:run.vehicle,shift:new DriverShift(legs).save()})
+      }
+    }
     if(this.live&&this.g.parked){
       const save=this.g.save()
       if(save){def.parked=save.parked;def.displaced=save.displaced}
@@ -422,7 +468,7 @@ export class Pages{
       }
     }
     if(metro&&!f.point){
-      this.transit?.launch({mode:def.mode,direction:metro.id,index:f.index,time,line:metro.line})
+      this.transit?.launch({mode:def.mode,direction:metro.id,index:f.index,time,line:metro.line,shift:def.mode==='drive'&&f.trips>0})
       return
     }
     this.app.start(def)
@@ -482,7 +528,7 @@ export class Pages{
     const tabs={world:'City',display:'Graphics',control:'Controls',sound:'Sound'}
     const tab=Object.entries(tabs).map(([id,title])=>`<button data-tab="${id}" aria-pressed="${this.tab===id}">${title}</button>`).join('')
     const body={
-      world:'<div class="when">'+toggle('live','Today’s season and weather',s.live)+(s.live?'<p class="hint">'+[this.app.today.season,this.app.today.label].filter(Boolean).join(' · ')+'</p>':'')+'</div>'+(s.live?'':env(s))+(this.app.metro?'<p class="explain">Trams and trains share the same clock. Choose the starting time when planning a trip.</p>':
+      world:'<div class="when">'+toggle('live','Today’s season and weather',s.live)+(s.live?'<p class="hint">'+[this.app.today.season,this.app.today.label].filter(Boolean).join(' · ')+'</p>':'')+'</div>'+(s.live?'':env(s))+toggle('inspectors','Ticket inspectors',s.inspectors)+(this.app.metro?'<p class="explain">Trams and trains share the same clock. Choose the starting time when planning a trip.</p>':
         live?fnTime('set-time',time,'Local time')+
         (this.g.mode==='ride'?'<p class="explain">Changing time moves you to the next service at the closest stop.</p>':'')+
         button('now','Match Helsinki time','clock','text quiet'):
@@ -575,7 +621,9 @@ export class Pages{
       }
       // Light has no sun shafts to switch.
       if(k==='quality'){
+        const place=this.page.querySelector('.scroll')?.scrollTop??0
         this.page.innerHTML=this.preferences()
+        this.page.querySelector('.scroll')?.scrollTo(0,place)
         this.sessionText()
         requireNode('quality').focus({preventScroll:true})
       }
@@ -606,6 +654,7 @@ export class Pages{
       f.real=false
       this.rememberTitleClock()
     }
+    if(n.id==='shift-trips')f.trips=Number(n.value)
     this.journey('keep')
     el(n.id)?.focus({preventScroll:true})
   }
@@ -618,6 +667,16 @@ export class Pages{
       this.page.querySelector<HTMLButtonElement>('.car-choice[aria-pressed=true]')?.focus({preventScroll:true})
     }
     else if(action==='launch')this.launch()
+    else if(action==='another'){
+      const g=this.g,m=this.app.metro?.journey
+      const key=m?this.finder.directions.find(d=>d.metro?.id===m.direction&&d.line===m.train?.run.trip.line)?.key:undefined
+      const line=this.finder.directions.find(d=>d.key===key)
+      Object.assign(this.form,{key:line?reverse(this.finder.directions,line)?.key??line.key:g.continuation()?.key??g.key,
+        index:0,point:null,real:false,
+        time:m?.clock??g.clock,trips:this.finished?.shift.legs.length??0})
+      this.previous='drive'
+      this.show('drive')
+    }
     else if(action==='locate'){const p=this.g.pose;this.map.focus(p.x,p.z,730)}
     else if(action==='now'){
       const t=helsinkiTime();requireNode('set-time',HTMLInputElement).value=clock(t);this.app.adjustClock(t)
@@ -640,9 +699,10 @@ export class Pages{
 function help(swap:boolean,metro:boolean){
   const list:readonly (readonly [string,readonly (readonly [string,string])[]])[]=[
     ['Gamepad',[['D-pad','Navigate menus · left/right to adjust'],['A / B','Select or go back in menus'],['Menu / View','Pause or map'],['Sticks','Move and look · click to run or centre'],['RT / LT','Power and brake · rise and descend in flight'],['B','Emergency brake'],[swap?'X':'A','Interact in play'],[swap?'A':'X','Doors, seats or wait'],[swap?'X / A':'A / X','Cruise or orbit in flight'],['Y','Change camera or leave flight'],['LB / RB','Reverse and bell · take over and ride speed'],['D-pad','Up/down zoom · left instruments · right flight']]],
-    [metro?'Tram and Metro':'Tram',[['W / ↑','Power'],['S / ↓','Brake'],['F','Emergency brake'],['Space','Open or close doors'],['R','Change direction when stopped'],['B','Tram bell']]],
+    [metro?'Tram and Metro':'Tram',[['W / ↑','Power'],['S / ↓','Brake'],['F','Emergency brake'],['Space','Open or close doors'],['R','Change direction when stopped'],['B','Tram bell'],['E','Sand the rails when the wheels slip']]],
     ['Bird mode',[['G','Fly or return · journey stays paused'],['WASD','Fly · Shift fast · Alt slow'],['R / F','Rise or descend'],['Space','Cruise or hover'],['O','Orbit the tram or ground in view'],['V','Centre view']]],
-    ['Journey',[['W A S D','Walk'],['Shift','Run'],['T',metro?'Wait for a tram or train':'Wait for the next tram'],['E','Board, sit, stand, drive or step out'],['K','Choose a seat'],['Q','Take the controls'],['X','Change ride speed']]],
+    ['Photo mode',[['N','Start or return · flies like Bird mode'],['Space','Save the photo'],['H','Hide or show the controls']]],
+    ['Journey',[['W A S D','Walk'],['Shift','Run'],['T',metro?'Wait for a tram or train':'Wait for the next tram'],['E','Board, sit, stand, drive or step out'],['L','Buy or show a ticket'],['K','Choose a seat'],['Q','Take the controls'],['X','Change ride speed'],['T','Skip a long wait on a shift']]],
     ['View',[['Drag','Look around'],['Scroll','Zoom'],['C','Change view'],['1 – 6','Driver, seat, aisle, chase, trackside, front'],['V','Reset the camera'],['M','City map'],['H','Hide instruments'],['Esc / P','Pause or go back']]]
   ]
   return top('Controls')+`<div class="scroll guide" tabindex="0"><h3>Touch</h3><p>Drag to look around. Pinch to zoom. Tap Pause to plan a ride, open the map or change settings. Use the left pad to walk, or hold the driving controls for power and braking.</p><h3>Mouse and keyboard</h3><p>On foot, click the scene for mouse look and press P to pause. Esc also pauses when the browser releases the mouse. You can also drag to look or turn with the left and right arrows. Press 1 for first person or 2 to follow.</p>

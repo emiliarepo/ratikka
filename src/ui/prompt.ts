@@ -2,7 +2,7 @@ import type {Session} from '../core/session.js'
 import type {MetroJourney} from '../metro/journey.js'
 
 /** The one action on offer. The HUD adds the key, pad button or touch target. */
-export interface Prompt {readonly action:'transfer'|'wait'|'doors'|'reverse';readonly label:string}
+export interface Prompt {readonly action:'transfer'|'wait'|'doors'|'reverse'|'ticket'|'bell';readonly label:string}
 
 /** What the driver has done at this stop, remembered until the vehicle moves. */
 export interface DoorDuty {served:boolean;departing:boolean}
@@ -15,6 +15,7 @@ interface Offers {
   sit?:boolean
   stand?:boolean
   close?:boolean
+  skip?:boolean
   exit?:boolean
   open?:boolean
   end?:string
@@ -29,13 +30,14 @@ export function choose(o:Offers):Prompt|null{
   if(o.sit)return {action:'transfer',label:'Sit'}
   if(o.stand)return {action:'transfer',label:'Stand up'}
   if(o.close)return {action:'doors',label:'Close doors'}
+  if(o.skip)return {action:'wait',label:'Skip the wait'}
   if(o.exit)return {action:'transfer',label:'Step out'}
   if(o.open)return {action:'doors',label:'Open doors'}
   if(o.end)return {action:'reverse',label:o.end}
   return null
 }
 
-export function surfacePrompt(g:Session,duty:DoorDuty,street?:Prompt|null){
+export function surfacePrompt(g:Session,duty:DoorDuty,street?:Prompt|null,skip=false){
   if(g.walking){
     const lift=(g.railLift?.()??street)?.label
     if(lift)return choose({lift})
@@ -51,7 +53,8 @@ export function surfacePrompt(g:Session,duty:DoorDuty,street?:Prompt|null){
     // Stand is offered when it leads somewhere. E still works between stops.
     stand:action==='stand'&&g.stop>=0&&t.doors>.78,exit:action==='exit',end})
   if(g.stop<0||Math.abs(t.speed)>=.1)return null
-  return choose({close:!!t.open&&duty.departing,exit:!!t.open&&action==='exit',open:closed&&!duty.served,end})
+  return choose({close:!!t.open&&duty.departing,skip:skip&&(!!t.open||duty.served),
+    exit:!!t.open&&action==='exit',open:closed&&!duty.served,end})
 }
 
 export function metroPrompt(j:MetroJourney,duty:DoorDuty){

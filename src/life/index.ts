@@ -11,9 +11,17 @@ export interface StreetPerson extends MovingActor {
   sill?:Sill
   aboard?:boolean
   footing?:Footing
+  /** A ticket inspector's plain dark clothes and hi-vis vest. */
+  officer?:boolean
+  /** Holding a card reader. */
+  checking?:boolean
+  /** A penalty fare stuck to the forehead. */
+  fined?:boolean
+  /** Straight from the sauna in a bathrobe, a towel and slippers. */
+  robe?:boolean
 }
 export interface Passenger extends StreetPerson {pose:'sit'}
-export interface StreetVehicle extends MovingActor {braking?:boolean;pitch?:number;type?:string}
+export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:boolean;braking?:boolean;pitch?:number;type?:string}
 interface LifeFrame {
   time:number
   season?:string
@@ -61,7 +69,7 @@ export function createLife() {
     update({time,season='summer',night=0,people=[],cars=[],eye}:LifeFrame) {
       pool.reset()
       for(const actor of people) person(actor,time,season,steps.advance(actor,time),eye)
-      for(const actor of cars) car(actor,wheels.advance(actor,time),night)
+      for(const actor of cars) car(actor,wheels.advance(actor,time),night,time)
       steps.finish()
       wheels.finish()
       pool.flush()

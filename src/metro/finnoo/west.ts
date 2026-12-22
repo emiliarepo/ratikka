@@ -45,16 +45,16 @@ function buildWest(station:Station,quality:'light'|'high',levels:typeof finnooLe
   room.rotation.y=Math.atan2(-dz,dx)
   group.add(room)
   const meritie=createMeritie(group,plan,quality)
+  const c=createFinnoonsilta(group,plan)
   const decor=hallView(station,defer,()=>{
     const host=new Group(),local=new Group()
     local.position.copy(room.position)
     local.rotation.copy(room.rotation)
     host.add(local)
-    const vestibule=finishVestibule(local,plan),passage=finishMeritie(host,plan,meritie.plan)
-    return {group:host,update(){},dispose(){vestibule();passage()}}
+    const vestibule=finishVestibule(local,plan),passage=finishMeritie(host,plan,meritie.plan),hall=c.finish(host)
+    return {group:host,update(){},dispose(){vestibule();passage();hall()}}
   })
   group.add(decor.group)
-  const c=createFinnoonsilta(group,plan)
   const bank=createEscalator({run,rise,width:3*pitch,lanes:3,skirt:'metal',quality})
   bank.group.position.set(foot,low,centre-pitch/2)
   room.add(bank.group)

@@ -6,7 +6,7 @@ Use this when you change the menu, prompts, the map, the trip planner or the ico
 
 The world shows the trip: cab desks, displays in the saloon and platform signs. The screen repeats it only for outside cameras.
 
-One prompt offers one action, such as **E** Ride lift. [`src/ui/prompt.ts`](../src/ui/prompt.ts) picks it for trams, Metro, trains and walking, in this order: lift, board, wait, drive, sit, stand, doors, step out, continue. It names something that works now, or shows nothing. To add a mode, report what it can offer to `choose`. Do not draw a second hint.
+One prompt offers one action, such as **E** Ride lift. [`src/ui/prompt.ts`](../src/ui/prompt.ts) picks it for trams, Metro, trains and walking, in this order: lift, board, wait, drive, sit, stand, doors, step out, continue. It names something that works now, or shows nothing. To add a mode, report what it can offer to `choose`. [Tickets](events.md#working-on-ticket-inspectors) can replace that prompt when an inspector is waiting, or fill the space when it is empty. Do not draw a second hint.
 
 The key follows the player's keyboard layout, or shows the pad button after gamepad input. On touch screens the prompt is the button. At a stop the driver sees Open doors, then Step out, then Close doors when they apply power.
 
@@ -27,6 +27,12 @@ New trips start at the time, season and weather in Helsinki. The line under the 
 - Loading never waits for the answer. After six seconds, or without a usable answer, the game draws the usual sky for the season and the menu leaves the weather out.
 - Editions before this saved all settings together. A saved season or weather other than their defaults, summer and partly cloudy, must have been picked, so it stays. The default pair moves to live.
 - `?qa` on a local server starts in summer with live conditions off and makes no request, so pictures repeat. Call `ratikka.setting('live',true)` to test it.
+
+## Driver shifts
+
+**Shift** in the Drive planner offers free driving or the next vehicle with enough trips left. A shift starts at the first stop of the line. During a shift one sign shows the trip and when to leave, or how late it is. **Skip the wait** appears when the departure is more than 45 seconds away and passes the time until 20 seconds before it. The Metro has no skip while driving.
+
+The result opens when the doors open at the last stop. The best score is kept for each line on the device. A passenger comments on whatever went worst. Stepping out keeps the shift while the vehicle waits. Boarding another vehicle or changing the clock ends it.
 
 ## Choosing a line or a place
 
@@ -77,6 +83,8 @@ Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`,
 | --- | --- |
 | Prompts, signs and every stop name at several sizes | `.venv/bin/python qa/hud.py chromium`, then `webkit` |
 | Title, pause and dialogs | `.venv/bin/python qa/menu.py` |
+| A driver shift from planner to result | `.venv/bin/python -m qa.shift STAGE` |
+| Photo mode by keyboard, gamepad and touch | `.venv/bin/python -m qa.photo STAGE` |
 | Line choice, finder and map | `.venv/bin/python qa/linjat.py`, `qa/finder.py` and `qa/kartasto.py` |
 | Phone framing and controls | `.venv/bin/python qa/puhelin.py chromium controls 12-0` |
 | Logic without a browser | `node --test tests/{guidance,linjat,finder,kartasto}.test.mjs` |

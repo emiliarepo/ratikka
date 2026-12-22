@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Flow,share,type Body,type FlowCar} from '../web/traffic/flow/index.js'
+import {Flow,type Body,type FlowCar} from '../web/traffic/flow/index.js'
+import {share} from '../web/traffic/flow/day.js'
 import {estimate,flatWays,packRoads,packedWays,type Way} from '../web/traffic/flow/map.js'
 import {build,type Net} from '../web/traffic/flow/net.js'
 import {readRoads} from '../web/traffic/flow/roads.js'

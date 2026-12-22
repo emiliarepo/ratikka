@@ -8,7 +8,7 @@ type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'walker'|'view'|'walking'|'pace'> &
-  {showAvatar?:boolean}
+  {showAvatar?:boolean;fined?:boolean}
 interface StreetTime {night:number;season?:string}
 import {createItavayla} from '../itavayla/index.js'
 import {kaarlenkatu} from '../linjat3/index.js'
@@ -20,7 +20,8 @@ import {crosswalks} from '../suojatie/index.js'
 import {roads} from '../roads/index.js'
 import {sideRails} from '../pointwork/index.js'
 import {localSurface} from '../core/spatial.js'
-import {cityCars,createTraffic} from '../traffic/index.js'
+import {cityCars,createTraffic,type Foreign} from '../traffic/index.js'
+import {clearsSnow} from '../talvi/plough.js'
 import {createWalkers} from '../walkers/index.js'
 import {Avatar,createLife} from '../life/index.js'
 import {createWildlife,type WildlifeThreat} from '../wildlife/index.js'
@@ -190,6 +191,8 @@ export class Neighbours{
   declare roadUsers?:RoadUser[]
   detail=1
   mobile=false
+  /** What the winter adds to the street: a badly parked car and its owner. */
+  extra:{cars:StreetVehicle[];people:StreetPerson[];boxes:Foreign[]}={cars:[],people:[],boxes:[]}
   private avatar:Avatar
   private previous=NaN
   private stepTick=0
@@ -255,18 +258,19 @@ export class Neighbours{
     }
     // Feed the whole approach to crossing pedestrians before applying draw limits.
     const actors=this.traffic?.update({dt:game.mode==='menu'&&elapsed>0&&elapsed<=1?elapsed:0,
-      focus,trams:corridors,limit:Infinity,range:this.region?320:215})??[]
+      clock,focus,trams:corridors,limit:Infinity,range:this.region?320:215})??[]
     this.roadUsers=actors
     const region=this.region
     region?.advance({clock,night:ctx.night,detail:this.detail,mobile:this.mobile,eye:focus,forward:fwd,actors,
       trams:corridors,people:this.people,walker:game.mode==='walk'?game.walker:null})
-    this.traffic?.around(region?.boxes??[])
+    const {extra}=this
+    this.traffic?.around(extra.boxes.length?[...region?.boxes??[],...extra.boxes]:region?.boxes??[])
     const cars:Neighbours['cars']=[],cycles=[]
     for(const a of actors){
       const along=(a.x-focus.x)*fwd.x+(a.z-focus.z)*fwd.z
       if(along<-.25*Math.sqrt(a.d)-12)continue
       if(a.kind==='cycle')cycles.push(a)
-      else cars.push(a)
+      else cars.push(ctx.season==='winter'&&clearsSnow(a)?{...a,plough:true}:a)
     }
     const most=[12,21,30][this.detail]
     let yields:Neighbours['yields']=actors
@@ -287,10 +291,12 @@ export class Neighbours{
       const p=game.walker
       const pose=this.avatar.sample(p,elapsed)
       if(game.view==='follow'&&game.showAvatar!==false)
-        this.people.push({id:98231,x:p.x,y:p.y,z:p.z,...pose,pose:'walk',speed:game.pace,d:0})
+        this.people.push({id:98231,x:p.x,y:p.y,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0})
     }
     this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
+    for(const a of extra.cars)this.cars.push({...a,d:0})
+    for(const p of extra.people)this.people.push({...p,d:0})
     this.life.update({eye:focus,time:clock,night:ctx.night,season:ctx.season,people:this.people,cars:this.cars})
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){

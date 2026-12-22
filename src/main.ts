@@ -1,10 +1,12 @@
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/costumes.js'
 import {Bird} from './lento/index.js'
+import {Photo} from './lento/photo.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './view/stage.js'
 import {other,isSessionSave,type Session,type SessionSave} from './core/session.js'
 import {releaseGraphics} from './view/recovery.js'
 import {createTrace,describe} from './core/trace.js'
+import {createPace} from './core/pace.js'
 import {heldBy} from './view/held.js'
 import {releases} from './ui/releases.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
@@ -19,11 +21,15 @@ import {HUD} from './ui/hud.js'
 import {Score,type ScoreSettings} from './audio/score.js'
 import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
+import {DriverShift} from './core/driver-shift.js'
 import {Today} from './core/helsinki.js'
 import {wholeMapNativeStreetRelease} from './metro/access/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
 import type {MetroClient} from './metro/client.js'
+import {Tickets} from './tarkastus/index.js'
+import {lines as winterLines} from './talvi/index.js'
+import {caption} from './ui/caption.js'
 import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 
 type Page=Parameters<Pages['show']>[0]
@@ -32,11 +38,12 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   effects:number; contrast:boolean; fps:boolean; appearance:Appearance
   /** Season and weather follow Helsinki until the player picks their own. */
   live:boolean
+  inspectors:boolean
 }
 function pageAction(a:string):a is Page {
   return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
-const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live'] as const
+const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
   if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
@@ -52,6 +59,8 @@ function preference(out:Settings,name:string,value:unknown):boolean {
 declare global {
   interface Window {__ratikkaSmoke?:string;ratikka?:Player}
 }
+// Settings that rebuild pictures, buffers or the city, and so may end a page.
+const heavy=new Set(['quality','resolution','shadows','reflections','optics','season','weather'])
 const message=(error:unknown)=>error instanceof Error?error.message:String(error)
 
 const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
@@ -62,7 +71,7 @@ const defaults:Settings={
   calls:true,voices:true,captions:true,speech:.88,
   quality:coarse?0:1,ultra:false,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  touch:coarse,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system'
+  touch:coarse,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true
 }
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
@@ -109,6 +118,7 @@ export class Player{
   hud:HUD
   title:Title
   pages:Pages
+  readonly tickets:Tickets
   saved:SessionSave|MetroSave|null
   loading:boolean
   hidden:boolean
@@ -120,6 +130,9 @@ export class Player{
   nextSave:number
   private marks:number[]=[]
   private riding=0
+  private nextPace=15
+  private readonly pace=createPace()
+  private changed=''
   nextMap:number
   stale:boolean
   interrupted:boolean
@@ -131,6 +144,17 @@ export class Player{
   private metroFailed:boolean
   readonly today=today
   get metro(){return this.subway?.world}
+  /** The duty being driven. It stays after the last stop, until the vehicle moves on to something else. */
+  shift:DriverShift|null=null
+  get shiftSkip(){
+    const due=this.metro?undefined:this.shift?.departure,g=this.game
+    return due!==undefined&&g.mode==='drive'&&Math.abs(g.train.speed)<.02&&due-g.clock>45?due-20:null
+  }
+  /** Best score on each line. */
+  get bests():Record<string,unknown>{
+    const saved=getItem('shifts')
+    return record(saved)?saved:{}
+  }
   streetPrompt(){return this.subway?.streetPrompt()??null}
   get hasMetro(){return !!this.stage.metro}
   private connectMetro(){
@@ -180,7 +204,13 @@ export class Player{
     this.last=0;this.nextSave=0;this.nextMap=0
     installCodes({furrymode:()=>setCostumes(!costumesEnabled())})
     this.input=new Controls(this)
+    this.tickets=new Tickets(this,{read:()=>getItem('ticket'),write:value=>{putItem('ticket',value)}})
     this.hud=new HUD(this)
+    stage.winter.on=cue=>{
+      if(cue==='seen')tell('A car is parked too close to the track. Slow down.',4200)
+      else if(cue==='stopped')tell('The car blocks the track. Ring the bell, then report it.',4200)
+      else if(cue!=='away'&&settings.captions)caption(winterLines[cue],4.5)
+    }
     this.title=new Title(this)
     this.pages=new Pages(this)
     this.menu()
@@ -261,7 +291,8 @@ export class Player{
     })
   }
   describe(save:SessionSave|MetroSave){
-    const label=({drive:'Driving',ride:'On board',walk:'On foot'})[save.mode]
+    const shift=DriverShift.restore(save.shift)
+    const label=shift?'Shift · Trip '+(shift.trip+1)+' of '+shift.legs.length:({drive:'Driving',ride:'On board',walk:'On foot'})[save.mode]
     if('kind' in save){
       return [label,'Metro · '+save.stationName,clock(save.time)].join(' · ')
     }
@@ -286,6 +317,7 @@ export class Player{
       if(!snapshot)return
       this.saved=this.subway?.cityJourney.streetCheckpoint(snapshot)??snapshot
     }
+    if(this.shift&&!this.shift.done)this.saved={...this.saved,shift:this.shift.save()}
     // Without the Metro, a tram trip must not replace a Metro checkpoint.
     const slot=this.metroFailed?fallbackTramSlot:journeySlots[0]
     if(putItem(slot,this.saved)||this.warned)return
@@ -297,6 +329,7 @@ export class Player{
   async loadJourney(label:string,prepare:()=>void|Promise<void>,measured=false){
     if(this.loading)return
     this.loading=true
+    this.tickets.reset()
     loading(label,false,measured)
     try{
       await nextPaint()
@@ -315,7 +348,11 @@ export class Player{
         await this.connectMetro()
         const metro=this.subway
         if(!metro)return
-        if(await metro.continueJourney(saved))metro.frame(performance.now(),0)
+        if(await metro.continueJourney(saved)){
+          const shift=DriverShift.restore(saved.shift)
+          this.shift=shift?.leg.key===metro.cityJourney.train?.run.id?shift:null
+          metro.frame(performance.now(),0)
+        }
         else tell('This train can’t be put back at its saved position. Your original save is unchanged.',4800)
       }catch(error){
         console.warn('Saved metro journey unavailable',error)
@@ -327,7 +364,13 @@ export class Player{
   setting(name:string,value:unknown){
     // Ultra draws High's city and spends more on light, shadows and reflections.
     if(name==='quality'){settings.ultra=value===3;if(settings.ultra)value=2}
+    const before=settings[name as keyof Settings]
     if(!preference(settings,name,value))return
+    // Name the change before the work it causes, in case that ends the page.
+    if(heavy.has(name)&&this.game.mode!=='menu'&&before!==settings[name as keyof Settings]){
+      this.changed=`${name} ${before} to ${settings[name as keyof Settings]}`
+      this.note('changing '+this.changed)
+    }
     if(name==='season'||name==='weather')settings.live=false
     if(name==='live'&&settings.live){
       settings.time=null
@@ -460,12 +503,14 @@ export class Player{
           tell('This save uses a different Metro timetable. Your save is unchanged.',4800)
           return
         }
+        this.shift=null
         await this.stage.prepare(options,n=>progress(.1+.78*n),false,step=>this.note(step,step==='shaders'))
+        this.resumeShift(home?undefined:options.shift)
         await nextPaint()
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true;this.note('under way');this.riding=0;this.marks=[2,5,15,30,60,180,600]}
+        else {this.play();started=true;this.note('under way');this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,15,30,60,180,600]}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -483,7 +528,42 @@ export class Player{
     },true)
     if(started)this.save()
   }
+  private resumeShift(saved:unknown){
+    const g=this.game,shift=DriverShift.restore(saved),key=g.parked?.key??g.key
+    const fits=shift?.leg.key===key&&shift.legs.every(leg=>this.stage.routes[leg.key]?.serviceCount===leg.depart.length)
+    this.shift=fits?shift:null
+    g.onward=this.shift?.onward
+  }
+  /** Follow the driven vehicle through its duty. Stepping out keeps the shift while the vehicle waits. */
+  private followShift(dt:number){
+    const {shift,game:g,metro}=this
+    if(!shift)return
+    const j=metro?.journey,car=(j??g).drivenCar()
+    if(!car){
+      if(j||!g.parked)this.endShift()
+      return
+    }
+    if(!j&&g.key!==shift.leg.key){
+      if(g.key!==shift.onward)return this.endShift()
+      shift.turn()
+      g.onward=shift.onward
+    }
+    if(shift.done)return
+    shift.observe(dt,(j??g).clock,car)
+    if(!shift.done)return
+    const {score}=shift.result(),bests=this.bests,best=bests[shift.line]
+    const previous=finite(best)?best:null
+    if(previous===null||score>previous)putItem('shifts',{...bests,[shift.line]:score})
+    this.pages.finished={shift,previous}
+    this.open('shift')
+  }
+  private endShift(){
+    this.shift=null
+    this.game.onward=undefined
+  }
   adjustClock(t:number){
+    if(this.shift&&!this.shift.done)tell('The shift ended because the clock changed.')
+    this.endShift()
     const g=this.game
     if(g.mode==='ride'){
       const nearest=g.route.stops.reduce((best,p,i)=>Math.abs(p.s-g.train.s)<Math.abs(g.route.stops[best].s-g.train.s)?i:best,0)
@@ -516,11 +596,13 @@ export class Player{
   }
   action(a='',b?:HTMLButtonElement):void|Promise<void>|Bird{
     if(this.loading)return
+    if(this.playing&&!this.stage.lens.bird&&this.tickets.action(a))return
+    if(this.playing&&!this.metro&&!this.stage.lens.bird&&!this.stage.lens.free&&this.stage.winter.action(a))return
     if(this.subway?.action(a,b))return
     const {game:g,stage:s}=this
     const w=this.metro
     if(s.lens.bird)return s.lens.bird.action(a)
-    if(a==='bird'&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return new Bird(this)
+    if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
     if(a==='escape'&&s.lens.free)return this.inspect(false)
@@ -553,6 +635,12 @@ export class Player{
     }
     if(a==='mute')return this.setting('muted',!settings.muted)
     if(a==='seats'&&g.walking)return
+    const skip=a==='wait'&&this.playing?this.shiftSkip:null
+    if(skip!==null){
+      if(g.skipTo(skip))tell(clock(g.clock),1500)
+      this.hud.timer=0
+      return
+    }
     if(pageAction(a))return this.open(a)
     const effect=this.playing||a==='take'?journeyCommand(a,g,w):undefined
     if(effect){
@@ -607,7 +695,23 @@ export class Player{
     trace.step(`${step} · ${mesh} MB shapes, ${picture} MB pictures, ${geometries}/${textures} on the graphics chip, ${city.active.size} tiles`,{
       'peak shapes MB':mesh,'peak pictures MB':picture,screen:innerWidth+'×'+innerHeight+' at '+devicePixelRatio,picture:size.width+'×'+size.height,
       scenery:settings.ultra?'ultra':['light','balanced','high'][settings.quality],reduced:graphics.eased,scale:settings.resolution,
-      shadows:settings.shadows,reflections:settings.reflections,'sun shafts':settings.optics})
+      shadows:settings.shadows,reflections:settings.reflections,'sun shafts':settings.optics,
+      sky:settings.season+', '+settings.weather+', '+Math.floor(this.game.clock/3600%24)+' h'})
+  }
+  /** What the last stretch cost, and what its final frame drew. */
+  private speed(){
+    const {render,programs}=this.stage.display.info,pace=this.pace.read()
+    return pace&&` · ${pace}, ${render.calls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${programs?.length??0} shaders`
+  }
+  private follow(){
+    const at=(s:number)=>Math.round(s)+' s into the journey'
+    if(this.marks.length&&this.riding>=this.marks[0]){
+      this.note(at(this.marks.shift()??0)+this.speed())
+      while(this.nextPace<=this.riding)this.nextPace+=15
+    }else if(this.riding>=this.nextPace){
+      this.note(at(this.nextPace)+this.speed(),false)
+      this.nextPace+=15
+    }
   }
   private checkpoint(now:number){
     if(now<=this.nextSave)return
@@ -616,7 +720,9 @@ export class Player{
   }
   frame(now:number){
     try{
+      const gap=now-this.last,began=performance.now(),riding=this.playing&&this.last>0
       if(!this.interrupted)this.step(now)
+      if(riding&&this.playing)this.pace.frame(gap,performance.now()-began)
       this.guard.passed()
     }catch(error){
       const over=this.guard.failed()
@@ -638,8 +744,10 @@ export class Player{
     }
     if(!this.loading){
       if(this.playing){
-        if(this.marks.length&&(this.riding+=dt)>=this.marks[0])this.note(this.marks.shift()+' s into the journey')
-        const input=this.input.sample(dt),m=this.metro?.journey
+        this.riding+=dt
+        this.follow()
+        const m=this.metro?.journey,free=this.stage.lens.bird||this.stage.lens.free
+        const held=this.input.sample(dt),input=free?held:this.tickets.update(dt,held)
         if(m)this.subway?.frame(now,dt,input)
         else{
           const mode=g.mode
@@ -647,6 +755,7 @@ export class Player{
           if(mode!==g.mode)this.transition()
           this.subway?.surface()
         }
+        if(!this.stage.lens.bird&&!this.stage.lens.free)this.followShift(dt)
         if(!this.stage.lens.bird)this.hud.update(dt)
         if(this.stage.lens.free)this.inspector?.update(dt)
         if(!this.stage.lens.free)this.checkpoint(now)
@@ -658,6 +767,11 @@ export class Player{
         this.title.tick()
       }
       this.stale=false
+      if(this.changed){
+        this.note('changed '+this.changed)
+        this.changed=''
+        this.marks=[this.riding+2,this.riding+5,...this.marks.filter(s=>s>this.riding+5)]
+      }
     }
   }
 }
