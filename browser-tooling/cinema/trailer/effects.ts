@@ -161,7 +161,7 @@ type EffectApp={
           reach=keys[i+1]+(keys[i+3]-keys[i+1])*q
         }
         u.front.value=reach;u.centre.value=centre
-        // Landmarks are lowered from the sky. They would not have it otherwise.
+        // How far below its place an unbuilt thing waits. Tall landmarks need more than houses.
         u.fall.value=one(args,name+'Fall',90)
         u.wide.value=one(args,'wide',120)
         // Nothing of an unbuilt layer may peep through the sea bed.

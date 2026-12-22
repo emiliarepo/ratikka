@@ -452,7 +452,7 @@ A branch that conflicts is not merged by hand. Take fresh `main`, run the script
 | Step | What changes | Deleted | Lines, *est.* | Risk |
 | --- | --- | --- | ---: | --- |
 | P4 Station list | Stations register themselves. `stage`, `city`, `metro-world` and `metro-client` stop naming them. 25 arguments become one object | 11 place flags, shape checks, three extension files | −900 | Medium |
-| P5 One journey | Boarding, alighting, taking over, prompts, HUD and saves behind one interface | Second prompt, HUD branches, half of the boarding code | −900 | High |
+| P5 One journey | Boarding, alighting, taking over, prompts, HUD and saves behind one interface | Second prompt, HUD branches, half of the boarding code, old-save repairs | −900 | High |
 | P6 Vehicles | One fleet, camera and sound path. Metro saloon joins the shared saloon. Shared bogie, bellows, clean-up | `metro-fleet`, `metro-camera`, parts of `m300/saloon` | −800 | Medium |
 | P7 Openings | A station gives floor outlines. One rule cuts ground and sea | About 45 shader functions | −1,200 | Medium, visible |
 | P8 Western stations | Kivenlahti, Espoonlahti, Soukka, Kaitaa, Matinkylä and Niittykumpu built from `plan.ts` data by one builder. Split `build()` by part | Copied routes, lifts and views | −700 | Medium, visible |
@@ -512,7 +512,7 @@ interface VehicleSpec {
 
 `travel/` knows these types and no stations. `stations/` never imports `ui/`. `ui/` sees `Trip` and `Offers`, never a train.
 
-**Saves.** Old saves must still load: 22 station revisions, old track distances and three save slots. Put the repairs in `travel/metro/old-saves.ts` with one fixture per format. Never delete a repair during cleanup.
+**Saves.** Continue must work for a trip saved in the same version. A save the game cannot read starts a new trip without an error. Older saves need no conversion, so P5 may delete the repairs for 22 station revisions, old track distances and three save slots.
 
 ### Proof that behaviour did not change
 
@@ -520,7 +520,7 @@ interface VehicleSpec {
 | --- | --- | --- |
 | Room hashes: build every station in Node and hash positions, indices, colours and transforms | P4, P6, P8 kept the same shapes | GitHub |
 | Replays: fixed rides and drives at 15 and 60 Hz, writing position, doors and prompt per second | P5, P6 kept the same play | GitHub, with the city |
-| Save fixtures from released versions | P5 keeps saves | GitHub |
+| Save a trip, load the page again, Continue. Then the same with an unreadable save | P5 keeps Continue working | GitHub |
 | `qa.regional_selector --rooms --legacy` | Doors, gates and routes work | Mac browser |
 | Matching pictures, day and night | P7, P8, P10 look right | Mac browser |
 
@@ -556,7 +556,7 @@ P7 changes ground cuts on purpose, so hashes will differ. Pictures of each shore
 
 Moves and behaviour changes never share a pull request. The Mac runs one browser check at a time, so the packages above queue for it.
 
-**P1a rule.** Delete a script if nothing names it and its question is answered. The candidates are in the [appendix](#appendix-check-scripts-named-nowhere). Another 98 files (11,739 lines) are named only in secondary guides, the log or other unused scripts. Decide those by reading. Default: delete, and keep in `qa/studies/` only what somebody would run again.
+**P1a rule.** Delete a script if nothing names it and its question is answered. This was done on 22 December 2026 for 90 of the 107 scripts named nowhere, and for 40 more that only the old log, one finished review, a deleted script or nothing named. The [appendix](#appendix-check-scripts-kept-without-a-guide) lists what stayed although no guide names it.
 
 **P1b rule.** Move test-only routes into `tests/`. Delete the rest of what `qa/unused.mjs` lists. Set the always-on options and remove them.
 
@@ -569,19 +569,24 @@ Moves and behaviour changes never share a pull request. The Mac runs one browser
 | Move all of `src/` in one go? | Owner: yes. Players get one interruption, and other work pauses for one day. |
 | May the next city bake write one combined Metro file? | Yes, when a bake happens anyway. No bake only for this. |
 | Should tools run without a build step on a newer Node? | Not now. The mirrors can go without it. |
+| Must older saves still load? | Owner: no. Saves are not important in this game. |
 
 ## Main risks
 
 - **Page addresses hidden in text.** Python checks load game files by name. A missed one fails only in a browser. The move script refuses unknown names.
-- **Old saves.** P5 touches them. No merge without the save fixtures.
+- **Continue.** P5 changes how trips are saved. It needs a check for the same version and for a save the game cannot read. Older saves may be lost.
 - **Stations that differ for a reason.** The shared builder must take measurements as data. If a station needs a special case, leave it out of the builder.
 - **Parallel work.** Any `src/` branch left open during P3 needs the script run on it.
 - **Small tests on CI.** Most station tests need a city, so each package needs a City checks run, not only green CI.
 
-## Appendix: check scripts named nowhere
+## Appendix: check scripts kept without a guide
 
-No command, workflow, skill, guide, test or other file names these. Read each once before deleting.
+P2 moves the ones nobody has run by then to `qa/studies/`, or deletes them.
 
-`qa/`: `aalto`, `approach_views`, `arabianranta`, `bake_cost`, `baltic`, `burial_views`, `central-b-approach.json`, `coast_map`, `crossfall`, `fast_forward`, `finlandia`, `foliage`, `ground_compare`, `hameentie`, `harbour_court`, `harbour_fixtures`, `hillside_foundations`, `hillside_views`, `jokeri_exit_views`, `jokeri_neighbours`, `jokeri_sites`, `jokeri_tunnels`, `journey_loading`, `kalasatama`, `kansallinen`, `karvat`, `kulosaari_rail`, `laajasalo`, `landmark_motion`, `line8_review`, `linjat3_ground`, `long_tram_views`, `m300_desk`, `map_presentation`, `metro_bore`, `metro_crowd`, `metro_displays`, `metro_east_approaches`, `metro_east_cab_dock`, `metro_east_connectors`, `metro_east_readiness_test`, `metro_east_surface_test`, `metro_east_track_art`, `metro_escalator`, `metro_hertsi_access_seam`, `metro_hertsi_study`, `metro_itakeskus`, `metro_itakeskus_street`, `metro_itis_formation_receipt`, `metro_itis_trench_receipt`, `metro_m300`, `metro_map`, `metro_matinkyla_through`, `metro_matinkyla_west`, `metro_niittykumpu`, `metro_outer`, `metro_passengers`, `metro_siilitie_lift_view`, `metro_siilitie_study`, `metro_stations`, `metro_tapiola_drive_audit`, `metro_tapiola_h_geometry`, `metro_tapiola_preview`, `metro_urheilupuisto`, `metro_views`, `metro_whole_map_matrix`, `nearby_stations`, `neighbours`, `nihti_depth`, `northwest`, `now`, `rail_verge_views`, `ratapiha`, `reference`, `residency`, `scheduled_departure`, `sidewalk_finish`, `slab_views`, `start_memory`, `street_atlas`, `test_corridor_review`, `test_metro_entrance_registry`, `test_metro_grouped_same_map`, `test_metro_relay_preflight`, `test_outer_streets`, `title_shadows`, `tripla_depth`, `ura`, `vaunu`, `virta`, `west_vantaa`, `whole_openings`, `whole_views`, `x34_glass`
-
-`tooling/qa/`: `entries`, `hakaniemi_b_lift_boundary`, `hakaniemi_deep_boundary`, `hertsi-formation-lining-reproduce.py`, `jokeri_service`, `karvat`, `kolari`, `line-6-access`, `line6_review`, `metro-east-legacy-probe`, `metro-lift-access`, `metro-residency`, `virta`
+| Script | Why it stays |
+| --- | --- |
+| `start_memory`, `nearby_stations`, `landmark_motion`, `title_shadows`, `ura` | Reusable measurements of memory, culling, flicker, shadows and rails |
+| `now`, `metro_east_approaches`, `west_vantaa`, `line-6-access`, `metro-lift-access`, `metro-residency` | Walk or test parts of the present game |
+| `test_corridor_review`, `test_metro_entrance_registry`, `test_outer_streets` | Tests of scripts that stay. They belong in `tests/` |
+| `metro_itis_trench_receipt`, `metro_itis_formation_receipt`, `hertsi-formation-lining-reproduce.py` | The only record of how data files in the published city were made. They go with P9 |
+| `streetlevels` | Screens a whole city for sudden steps near the rails |
