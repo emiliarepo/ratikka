@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {InstancedMesh} from 'three'
-import {createFlow,demand,local,loiterers,sample,type Stand} from '../web/life/central-passengers/flow.js'
+import {createFlow,demand,local,loiterers,sample,world,type Stand} from '../web/life/central-passengers/flow.js'
+import type {AtPlatform} from '../web/vehicles/long-distance/spec.js'
 import {curve} from '../web/life/central-passengers/paths.js'
 import {createTravellers} from '../web/life/central-passengers/index.js'
 
@@ -63,6 +64,68 @@ test('others get off after an arrival, and nobody does before it',()=>{
   const other=createFlow(open,data,[ending])
   for(let i=0;i<900;i++)other.update({clock:28800+i/15,hour:8,eye,trains:[{key:'I-0',s:950,doors:1}]})
   assert.equal(other.people.filter(p=>p.legs.length===1).length,0)
+})
+
+/** A long-distance train beside track 12, with few doors of its own. */
+const far=(uid:string,open:number,more:Partial<AtPlatform>={},vs=[-300,-360]):AtPlatform=>({uid,track:12,leaves:false,ends:true,...more,
+  doors:vs.map(v=>({...world(data.pads[11].x+.4,v),y:4.5,out:[1,0],open}))})
+
+test('people get off a long-distance train through its own doors once they open',()=>{
+  const flow=createFlow(open,data,[]),spots=new Map<number,number>()
+  const run=(from:number,to:number,trains:AtPlatform[])=>{
+    for(let t=from;t<to;t+=1/15){
+      flow.update({clock:28800+t,hour:8,eye,far:trains})
+      for(const p of flow.people)if(p.legs.length===1&&!spots.has(p.id)){const a=sample(p),{u,v}=local(a.x,a.z);if(Math.abs(u-data.pads[11].x)<1)spots.set(p.id,v)}
+    }
+  }
+  run(0,20,[far('a',0)])
+  assert.equal(spots.size,0)
+  run(20,90,[far('a',1)])
+  assert.ok(spots.size>25,spots.size+' got off')
+  for(const v of spots.values())assert.ok(Math.min(Math.abs(v+300),Math.abs(v+360))<1.5,'got off at '+v)
+  // The next train on the track stands elsewhere. A train at track 12 of another station is no business of this one.
+  spots.clear()
+  run(90,100,[])
+  run(100,160,[far('b',1,{},[-330])])
+  assert.ok(spots.size>15)
+  for(const v of spots.values())assert.ok(Math.abs(v+330)<1.5)
+  const elsewhere=createFlow(open,data,[])
+  for(let t=0;t<60;t+=.1)elsewhere.update({clock:28800+t,hour:8,eye,far:[far('c',t>5?1:0,{},[-3000])]})
+  assert.equal(elsewhere.people.filter(p=>p.legs.length===1).length,0)
+})
+
+test('people board a long-distance train only while its doors are open and it takes passengers',()=>{
+  const boarded=(more:Partial<AtPlatform>,shut:number)=>{
+    const flow=createFlow(open,data,[]);let before=new Map<number,ReturnType<typeof sample>>(),aboard=0
+    for(let t=0;t<600;t+=1/15){
+      flow.update({clock:28800+t,hour:8,eye,far:[far('a',t<shut?1:0,more)]})
+      const now=new Map(flow.people.map(p=>[p.id,sample(p)]))
+      for(const [id,a] of before)if(!now.has(id)){
+        const {u,v}=local(a.x,a.z)
+        assert.ok(inTrain(u)||inHall(v),`left at ${u} ${v}`)
+        if(!inHall(v)){aboard++;assert.ok(t<=shut+3,'through a shut door');assert.ok(Math.min(Math.abs(v+300),Math.abs(v+360))<1.5,`boarded at ${v}, ${t}`)}
+      }
+      before=now
+    }
+    return aboard
+  }
+  assert.ok(boarded({leaves:true,ends:false},450)>8)
+  // Doors that close early leave some halfway. They board the next train through its own doors.
+  const flow=createFlow(open,data,[]);let before=new Map<number,ReturnType<typeof sample>>(),late=0
+  for(let t=0;t<700;t+=1/15){
+    const next=t>400
+    flow.update({clock:28800+t,hour:8,eye,far:next?[far('b',1,{leaves:true,ends:false},[-320,-345])]:t<300?[far('a',Number(t%60<30),{leaves:true,ends:false})]:[]})
+    const now=new Map(flow.people.map(p=>[p.id,sample(p)]))
+    for(const [id,a] of before){
+      const b=now.get(id),{v}=local(a.x,a.z)
+      if(b)assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<=1.7/15+1e-6)
+      else if(next&&!inHall(v)){late++;assert.ok(Math.min(Math.abs(v+320),Math.abs(v+345))<1.5,'boarded at '+v)}
+    }
+    before=now
+  }
+  assert.ok(late>5)
+  assert.equal(boarded({leaves:true,ends:false},0),0)
+  assert.equal(boarded({},450),0)
 })
 
 test('more people come in the rush hours, and few at night',()=>{

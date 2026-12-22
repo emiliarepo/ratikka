@@ -86,6 +86,22 @@ test('a platform with its own seats gets no more',()=>{
   f.dispose()
 })
 
+test('a station that names its own seats keeps the bins and gets no shared benches',()=>{
+  const wide=(own:[number,number,number][])=>{
+    const f=finish(furnish([berth],new Group(),deck,[],own)),n=f.standing.length
+    let most=0
+    for(let z=-100;z<100;z+=.1)if(f.blocked(middle,z))most++
+    f.dispose()
+    return [n,most]
+  }
+  const [all,full]=wide([]),[some,few]=wide([[middle,.55,20]])
+  assert(some>=5&&some<all)
+  assert(few<full-60,`${few} ${full}`)
+  // Seats on another level, or on the next platform, change nothing.
+  assert.deepEqual(wide([[middle,8,20]]),[all,full])
+  assert.deepEqual(wide([[middle+20,.55,20]]),[all,full])
+})
+
 test('the hands follow the clock',()=>{
   const f=lit(new Group()),hands=f.details.children.find(o=>o.name==='Viisarit')
   assert(hands instanceof Mesh)

@@ -9,7 +9,7 @@ Away from the tram lines, extra rules for shores, cut slopes and station doors a
 - Heights are N2000 metres and plan coordinates EPSG:3879. Local x is E − 25497000 and z is 6673000 − N.
 - Fix alignment and elevation in `compiler/`. A renderer change must not move a compiled feature.
 - Prefer a rule that also covers ordinary off-route tiles. Keep one comparable place that must stay the same as a control.
-- Ground samples alone cannot tell which level you are on. The 2021 terrain model reads old quays, bridge decks, construction fill and voids. Compare it with the street plan, OSM layers and the neighbouring survey before accepting a height.
+- Ground samples alone cannot tell which level you are on. The 2021 terrain model reads old quays, bridge decks, construction fill and voids. Compare it with the street plan, OSM layers and the neighbouring survey before accepting a height. Where it shows a bridge deck between two streets under the bridge, `road_decks.empty` puts the ground back at their level.
 - A city can have a perfect player route and still lose the street beside it. Check nearby roads and paths as well as the tracks.
 - Missing data stays unknown. Never read a missing tile, polygon or finish as proof that a gap exists.
 - Keep an underpass separate from the street above, and never raise a bank just to hide a gap.
@@ -19,10 +19,12 @@ Away from the tram lines, extra rules for shores, cut slopes and station doors a
 `compiler/bake.py` runs the city. The important order is:
 
 1. [Terrain](../compiler/terrain.py) reconciles coastlines, dated elevation models and engineering profiles. Coast corrections live in [landings.py](../compiler/landings.py) and `compiler/overrides/shore.json`. They stop when the surveyed input changes.
-2. [The street solver](../compiler/streets.py) fits a common road bed over the full carriageway and eases back into the measured ground. Rail grades and platform edges outrank it.
+2. [Graded streets](../compiler/graded_streets.py) give every street and path its own level along its centre line, with a small steady cross fall. Streets on one level blend. Between two levels the edge stays clean, and a verge follows a slope that soil can hold. A strip narrower than three metres that streets cut free on both sides goes, unless the survey shows it as a ridge. The rail decides the level of its street, and ground beside a railway track never rises. The city is solved in blocks that overlap by 200 m. Where a street crosses a path tunnel, [`underpasses.py`](../compiler/underpasses.py) carries it over on a slab and opens the trench below. No street climbs two metres and drops again within a few steps, so such a bump along a street is a deck or a plaza over it. The street runs on below. If a bridge crosses it there between two walls, one slab covers the opening. A road bridge ties the streets at its two ends, so the deck still fits after they have moved. Walkways a storey up, as in East Pasila, are ground of their own where the survey shows a level floor.
 3. Decks and split levels come next. Walking and drawing use the same indexed triangles, and a height hint picks the level.
 4. Railheads are protected last. Inside the running corridor the ground is cut at least 24 mm below the rails before centimetre rounding, which leaves about 13–17 mm after it.
 5. Municipal (YLRE) materials paint over inferred aprons. Pedestrian asphalt is 23, plain cycle asphalt 24, coloured cycle surface 8 and cast concrete 25.
+
+The last step belongs to `scripts/stage_region.py`, when the railways have cut their beds. [`retaining_walls.py`](../scripts/retaining_walls.py) removes thin fins of ground beside the cuts and draws a clean wall wherever paving ends at a drop. It moves the two rows of lattice points beside a wall by up to a metre, so the ground meets the wall in a straight line. A wall below a walkway gets a railing or a parapet, and a wall under a bridge ends below the deck. A steep grass bank with a path at its foot stays a bank. Where a street runs along a house one level down, the ground inside the house follows the street, so none of it shows through the wall. Tiles that Metro rooms were fitted to stay as they are.
 
 Special places have their own module, for example `kaisa.py`, `kansi.py`, `sompa.py` and `luode.py`. Their evidence is in [landmark evidence](landmark-evidence.md).
 

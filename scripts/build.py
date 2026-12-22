@@ -145,10 +145,6 @@ def main():
     extras(args.metro)
     python('-m', 'compiler.validate')
     python('scripts/receipt.py')
-    if shutil.which('ffmpeg') and shutil.which('ffprobe'):
-        python('media/score/install.py')
-    else:
-        print('FFmpeg unavailable. The score is optional for local builds.')
 
 
 if __name__ == '__main__':

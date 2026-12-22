@@ -25,3 +25,13 @@ export function clearOfStop(width:number,code:string|undefined,depth:number,alon
   if(width<2)return true
   return (full?[signAlong(island)]:[0,displayPost]).every(z=>Math.hypot(depth-signDepth(width),a-z)>.45)
 }
+
+/** Whether something of radius `r` can pass here. Under the roof of a shelter only the bench is in the way. */
+export function passesStop(width:number,code:string|undefined,depth:number,along:number,r:number){
+  const full=sheltered(width),island=isIsland(code),a=Math.abs(along)
+  if(width<2)return true
+  if(!full)return [0,displayPost].every(z=>Math.hypot(depth-signDepth(width),a-z)>r+.06)
+  const [middle,long]=island?[4.8,1.15]:[0,1.72]
+  return Math.hypot(a-signAlong(island),depth-signDepth(width))>r+.06&&
+    Math.hypot(Math.max(0,Math.abs(a-middle)-long),depth-shelterBack(width)+.38)>r+.23
+}

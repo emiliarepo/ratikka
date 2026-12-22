@@ -12,22 +12,15 @@ AUDIO = ROOT/'web'/'audio'
 SPEECH = AUDIO/'speech'
 
 
-def pieces():
-    text = (ROOT/'media/score'/'render.py').read_text()
-    block = re.search(r'PIECES = \{(.*?)\n\}', text, re.S).group(1)
-    return re.findall(r"^\s*'(\w+)':", block, re.M)
-
-
 def index():
     return json.loads((SPEECH/'index.json').read_text())
 
 
-def test_all_score_pieces_are_rendered_tracks():
-    names = pieces()
-    assert len(names) == 11
-    for name in names:
-        track = AUDIO/'tracks'/f'{name}.mp3'
-        assert track.is_file() and track.stat().st_size > 0, track
+def test_the_player_lists_exactly_the_installed_tracks():
+    block = re.search(r'export const tracks=\{(.*?)\n\}', (ROOT/'src/audio/score.ts').read_text(), re.S)[1]
+    listed = set(re.findall(r'^  (\w+):\[', block, re.M))
+    installed = {track.stem for track in (AUDIO/'tracks').glob('*.mp3') if track.stat().st_size > 100_000}
+    assert listed and listed == installed
 
 
 def test_speech_index_clips_exist():

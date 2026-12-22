@@ -111,3 +111,11 @@ def test_finish_changes_only_its_own_files(tmp_path, flat):
 def test_areas_take_points_and_tile_names():
     assert list(area_bake.areas(['pasila=-1034,-3848,1', '3_-2,0'])) == [
         ('pasila', (-7, -22, -4, -19)), ('3_-2', (3, -2, 4, -1))]
+
+
+def test_a_house_that_a_later_pass_shaped_stays():
+    old = dict(id='b1', tri='AA', base=5, top=9, year=1970)
+    new = old | dict(tri='BB', base=4)
+    assert area_bake.rebuilt(old | dict(kind='shop'), old, new) == new | dict(kind='shop')
+    fitted = old | dict(top=8, cuts=[[1]])
+    assert area_bake.rebuilt(fitted, old, new) == fitted

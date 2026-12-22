@@ -14,7 +14,7 @@ import {wholeBore} from './fixtures/metro-bore.mjs'
 test('both railheads continue through an open island and the bore closes beyond it',()=>{
   const station:Station={id:'a',fi:'a',sv:'a',entrances:[],platform:[[10,1.1,-1.68],[130,1.1,-1.68],[130,1.1,-21],[10,1.1,-21]]}
   const route:Direction={id:0,points:[[0,-100,0,0],[400,300,0,0]],stops:[{station:'a',s:170}]}
-  const bore=createBores([route],[station],'light'),whole=wholeBore(bore)
+  const bore=createBores({directions:[route],stations:[station]},'light'),whole=wholeBore(bore)
   const ray=new T.Raycaster()
   function distance(x:number,y:number,z:number,dy:number,dz:number){
     ray.set(new T.Vector3(x,y,z),new T.Vector3(0,dy,dz))
@@ -42,7 +42,7 @@ test('a cold camera jump builds both tracks in view, reuses near ones and releas
     {id:1,points:[[0,1440,0,8],[1440,0,0,8]],stops:[]},
   ]
   const stations:Station[]=[]
-  const bore=createBores(routes,stations,'light')
+  const bore=createBores({directions:routes,stations},'light')
   const move=(x:number,y=2)=>bore.update({x,y,z:0})
   const meshes=()=>{
     const result:T.Mesh[]=[]
@@ -93,7 +93,7 @@ function checkPack(name:string){
   const pack=`.local/${name}/metro.rc`
   test(`${name} M300 body clears the fitted bores and portal throats on both tracks`,{skip:!existsSync(pack)},()=>{
     const {directions,stations}:{directions:Direction[];stations:Station[]}=JSON.parse(gunzipSync(readFileSync(pack)).toString())
-    const bore=createBores(directions,stations,'high'),train=createMetroTrain()
+    const bore=createBores({directions,stations},'high'),train=createMetroTrain()
     const geometry:T.BufferGeometry[]=[],approach:T.BufferGeometry[]=[]
     if(directions[0].bore&&existsSync(paths)){
       const city=new T.Group()
@@ -149,7 +149,7 @@ test('the city and bore share one rail seam at both mouths and leave REDI clear'
   const axis=readMetro(data)[0].rows[0]
   createMetrosilta(city,data,true)
   city.updateMatrixWorld()
-  const bore=createBores(directions,stations,'light'),whole=wholeBore(bore)
+  const bore=createBores({directions,stations},'light'),whole=wholeBore(bore)
   const ray=new T.Raycaster()
   for(const direction of directions){
     const track=alignment(direction,stations)

@@ -72,9 +72,9 @@ async function rooms(quality:'light'|'high'){
   add('Central bank',bank.group)
   const {openings}=stationRooms(stations,portals,[bankHall(bank)])
   const halls=createStations(stations.filter(s=>!eastStation(s.id)&&!scenery.walks.has(s.id)),
-    quality,!!metro.helmakuja,stations,openings,true,undefined,true)
+    quality,!!metro.helmakuja,stations,openings,{aaltoA:true,aaltoB:true})
   for(const hall of halls.group.children)add('platform '+hall.name,hall as Group)
-  add('tunnels',wholeBore(createBores(metro.directions,stations,quality,metro.tapiolaPocket)))
+  add('tunnels',wholeBore(createBores(metro,quality)))
   return results
 }
 

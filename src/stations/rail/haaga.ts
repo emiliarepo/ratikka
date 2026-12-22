@@ -4,7 +4,7 @@ import {Mesh,PlaneGeometry,type Group} from 'three'
 import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import {accessDeck} from './access.js'
 import type {StationLift} from './station-lifts.js'
-import {glowing} from './station-batch.js'
+import {glowing,type StationBatch} from './station-batch.js'
 
 // Along increases towards the airport on P. Across is positive on the I side.
 function frame(x:number,z:number,y:number,tx:number){
@@ -31,7 +31,7 @@ export function haagaRoofs(ids:Set<string>){
   return roofs
 }
 
-export function haaga(ids:Set<string>,m:Batch,root:Group){
+export function haaga(ids:Set<string>,m:StationBatch,root:Group){
   const lifts:StationLift[]=[],paths:ReturnType<typeof accessDeck>[]=[]
   const barriers:((x:number,z:number)=>boolean)[]=[]
   function path(id:string,width:number,steps:number,...points:Point[]){
@@ -63,6 +63,7 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
     }
   }
   function seat(p:LinePose,r:number,s:number,side:number){
+    m.seats.push(xyz(p,r,0,s))
     for(const d of [-.8,.8])m.axis(p,r,.21,s+d,.46,.42,.09,steel)
     for(const d of [-.16,0,.16])m.axis(p,r+d,.46,s,.145,.09,2.2,0xbe8053)
     for(const h of [.72,.91])m.axis(p,r+side*.24,h,s,.08,.16,2.2,0xae7247)

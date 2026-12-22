@@ -27,6 +27,7 @@ import {createAteneum} from '../town/landmarks/ateneum/index.js'
 import {createTori} from '../town/landmarks/tori/index.js'
 import {createYliopisto} from '../town/landmarks/yliopisto/index.js'
 import * as T from 'three'
+import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 import {centralTrains,createTerminus,terminusStands} from './central-station.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../town/ground/spatial.js'
 import {TileReader} from '../town/ground/files.js'
@@ -95,7 +96,8 @@ type Position=Pick<Pose,'x'|'z'>
 type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
 type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number;
-  walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number}|null}
+  walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number}|null
+  far?:readonly AtPlatform[]}
 type Active={
   tile:Tile
   level:Quality
@@ -183,6 +185,8 @@ export class CityView {
   piers?:ReturnType<typeof createPiers>
   zoo?:ReturnType<typeof createZoo>
   mobile=false
+  /** A phone with sun shadows also gets the finer road and grass. */
+  rich=false
   quality:Quality
   ultra=false
   reader:TileReader
@@ -245,7 +249,7 @@ export class CityView {
       this.ground.eastAccess=this.east.street
       this.replacements=new Set([...this.replacements,...eastShells])
     }
-    this.buildings=buildingKit(weather,this.replacements,()=>this.mobile||this.quality===0)
+    this.buildings=buildingKit(weather,this.replacements)
     this.flora=createFlora()
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)
     this.bridges=createBridges(paths.bridges,weather)
@@ -723,7 +727,8 @@ export class CityView {
     if(this.ring.group.visible)this.ring.update(ctx)
     this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600
     if(this.halli.group.visible)this.halli.update(ctx)
-    this.terrain.shared.rcHigh.value=this.quality===2&&!this.mobile
+    this.terrain.shared.rcHigh.value=this.mobile?this.rich:this.quality===2
+    this.flora.depth.value=this.mobile&&this.rich?1:0
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     this.blades.update(camera,this.active,this.ultra,ctx.season)
     const snowy=ctx.season==='winter',simple=this.mobile||this.quality===0

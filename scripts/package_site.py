@@ -108,53 +108,20 @@ def compiled_modules(commit):
             yield name,(base/'web'/name).read_bytes()
 
 
-def _score_pieces(revision):
-    """Derive soundtrack piece IDs from media/score/render.py at `revision`."""
-    try:
-        src = git('show', revision + ':media/score/render.py').decode()
-    except subprocess.CalledProcessError:
-        return ('menu', 'bay', 'city', 'night', 'dawn', 'arcade', 'lamps', 'ferry', 'rain', 'frost', 'harbour')
-    block = re.search(r'PIECES\s*=\s*\{(.*?)\n\}', src, re.S)
-    if not block:
-        return ('menu', 'bay', 'city', 'night', 'dawn', 'arcade', 'lamps', 'ferry', 'rain', 'frost', 'harbour')
-    found = tuple(re.findall(r"^\s*'([a-z0-9_-]+)'\s*:", block.group(1), re.M))
-    return found or ('menu', 'bay', 'city', 'night', 'dawn', 'arcade', 'lamps', 'ferry', 'rain', 'frost', 'harbour')
-
-
 def soundtrack(revision):
-    if not git('ls-tree','--name-only',revision,'web/audio/score.js','src/audio/score.ts'):
-        return
-    pieces=_score_pieces(revision)
+    """Ship the committed tracks, which must match the list in the player."""
+    player=git('show',revision+':src/audio/score.ts').decode()
+    listed=re.search(r'export const tracks=\{(.*?)\n\}',player,re.S)
+    expected={key+'.mp3' for key in re.findall(r'^  (\w+):\[',listed[1],re.M)} if listed else set()
     prefix='web/audio/tracks/'
-    tracked=set(git('ls-tree','-r','--name-only',revision,prefix).decode().splitlines())
-    if tracked:
-        expected={prefix+piece+'.mp3' for piece in pieces}
-        if tracked != expected:
-            raise ValueError('Incomplete or unexpected tracked soundtrack inventory.')
-        for piece in pieces:
-            name=piece+'.mp3'
-            data=git('show',revision+':'+prefix+name)
-            if not data.startswith(b'ID3'):
-                raise ValueError('Invalid tracked score asset '+name)
-            yield 'audio/tracks/'+name,data
-        return
-    take=ROOT/'.local/score/take.json'
-    if not take.is_file():
-        raise ValueError('Run media/score/install.py to prepare the original soundtrack.')
-    ledger=json.loads(take.read_bytes())
-    source=hashlib.sha256(b''.join(git('show',revision+':media/score/'+name)
-        for name in ('studio.py','journeys.py','render.py'))).hexdigest()
-    if ledger['composition'] != source:
-        raise ValueError('Re-render the score from the matching revision.')
-    if set(ledger['output']) != {piece+'.mp3' for piece in pieces}:
-        raise ValueError('Incomplete or unexpected soundtrack inventory.')
-    for piece in pieces:
-        name=piece+'.mp3'
-        file=ROOT/'web/audio/tracks'/name
-        data=file.read_bytes()
-        if (file.resolve()!=file or not data.startswith(b'ID3')
-                or hashlib.sha256(data).hexdigest()!=ledger['output'][name]):
-            raise ValueError('Unverified score asset '+name)
+    names={name.removeprefix(prefix) for name in
+           git('ls-tree','-r','--name-only',revision,prefix).decode().splitlines()}
+    if not names or names!=expected:
+        raise ValueError('Incomplete or unexpected soundtrack inventory: '+(', '.join(sorted(names^expected)) or 'empty'))
+    for name in sorted(names):
+        data=git('show',revision+':'+prefix+name)
+        if not data.startswith(b'ID3'):
+            raise ValueError('Invalid score asset '+name)
         yield 'audio/tracks/'+name,data
 
 

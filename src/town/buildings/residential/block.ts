@@ -5,7 +5,7 @@ import type {Extrusion,Finish} from './dress.js'
 import {clearance,frame,type Instance} from './place.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 
-type Block=Extrusion & Finish & Pick<Building,'rings'>
+export type Block=Extrusion & Finish & Pick<Building,'rings'>
 
 const concrete=0xcfccc4,metal=0x4a4f51,glass=0x26333a
 // Fronts follow the panel colours that the facade shader paints on the same
