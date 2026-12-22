@@ -8,7 +8,7 @@ import {ruoholahtiWestPublic} from '../metro/access/native-ruoholahti-area.js'
 import {prepareSourceHertsiArt} from '../metro/access/local-hertsi-art.js'
 import {sourceKulosaariADoor} from '../metro/kulosaari/native-a.js'
 import {hakaniemiNorthPublic,kamppiDPublic,universitySharedPublic} from '../metro/access/native-central-area.js'
-import {Ground,hydrate,type Tile} from "../core/spatial.js"
+import {Ground,bytes,hydrate,type Tile} from "../core/spatial.js"
 import {section} from "../bridges/index.js"
 import {hShaftSeaCut,hShaftTerrainFragment} from '../metro/tapiola/h-shaft-optics.js'
 import {universityStation} from '../metro/central/university-public-fit.js'
@@ -521,8 +521,22 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!roads(traffic))throw Error('Invalid traffic.rc road network')
       const walkers=await bulkLoad(loadWalkers)
       game.roads=life.installStreet(city.ground,paths,traffic,walkers)
+      void startRegion(traffic)
     })().finally(()=>{pendingStreet=undefined})
     await pendingStreet
+  }
+  // Region-wide traffic is an extra: read its roads after the title is up, and
+  // carry on without it if they cannot be read.
+  let regionStarted=false
+  async function startRegion(traffic:unknown){
+    if(regionStarted||typeof Worker==='undefined')return
+    regionStarted=true
+    try{
+      const {regionRoads}=await import('../traffic/flow/region.js')
+      const {step,h}=eastern?.horizon??horizon
+      const place={ground:city.ground,horizon:{step,h:typeof h==='string'?bytes(h,Int16Array):h},bounds:meta.bounds,routes:paths.routes}
+      life.installRegion(await regionRoads(traffic,place,!mobileBoot&&settings.quality>0),place)
+    }catch(error){console.warn('Region traffic unavailable',error)}
   }
   const marine=createMarine(boats)
   const hetki=createHetki({paths,routes,ground:city.ground})
@@ -640,6 +654,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     await warm(gameMode==='menu')
     frame(0,{})
     await nextPaint()
+    if(!mobileBoot)void startRegion(earlyTraffic)
   }
   // The door's neighbourhood has already streamed in during the walk.
   function emerge(options:StartOptions){
