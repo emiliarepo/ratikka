@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
+import test from 'node:test'
+import {gunzipSync} from 'node:zlib'
+import {PerspectiveCamera} from 'three'
+import {ringBerths} from '../web/rata/berths.js'
+import {createWaiting,demand} from '../web/rata/waiting.js'
+
+// A straight track to the north with one platform on its right, 1.7 to 8 metres away.
+const paths={routes:{'I-0':{line:'I',length:400,points:Array.from({length:201},(_,i)=>[0,10,-2*i]),
+  stops:[{name:'Malmi',s:200,side:1,platform:'3'},{name:'Lentoasema',s:390,side:1}]}}}
+const [berth]=ringBerths(paths),start=berth.at(0),sign=start.tz*-1*berth.side
+const column=(x:number,z:number)=>Math.hypot(x*sign-3,z+200)<.4
+const surface=(x:number,z:number)=>x*sign>=1.7&&x*sign<=8?{y:10.55,kind:'platform',blocked:column(x,z)}:{y:9,kind:'ground'}
+type People=Parameters<ReturnType<typeof createWaiting>['update']>[0]['people']
+
+function scene(){
+  const waiting=createWaiting(paths,surface),camera=new PerspectiveCamera(70,1.6,.1,400)
+  let clock=8*3600
+  return {jump(hour:number){clock=hour*3600},look(x:number,z:number,tx:number,tz:number){
+    camera.position.set(x,12,z);camera.lookAt(tx,11,tz);camera.updateMatrixWorld(true)
+  },step(seconds:number,train?:{s:number,doors:number}){
+    let people:People=[]
+    for(let t=0;t<seconds;t+=.1){
+      people=[]
+      clock+=.1
+      waiting.update({dt:.1,clock,camera,people,share:1,trains:train?[{key:'I-0',speed:0,...train}]:[]})
+    }
+    return people
+  }}
+}
+
+test('people wait on the platform, clear of its edge and columns',()=>{
+  const s=scene()
+  s.look(sign*5,-140,sign*4,-200)
+  const people=s.step(3)
+  assert.ok(people.length>=6,`only ${people.length}`)
+  for(const p of people){
+    assert.equal(p.y,10.55)
+    assert.ok(p.x*sign>2.6&&p.x*sign<7.7&&!column(p.x,p.z))
+    assert.equal(p.pose,'stand')
+    // They look roughly at the track.
+    assert.ok(-Math.sin(p.yaw)*sign< -.6)
+  }
+})
+
+test('they step in through open doors and nobody appears in view',()=>{
+  const s=scene()
+  s.look(sign*5,-140,sign*4,-200)
+  const before=s.step(3).length
+  assert.ok(s.step(1.5,{s:200,doors:1}).some(p=>p.pose==='walk'))
+  assert.equal(s.step(9,{s:200,doors:1}).length,0)
+  assert.equal(s.step(300).length,0)
+  // The platform fills up again behind the player's back.
+  s.look(sign*5,-140,sign*4,0)
+  assert.equal(s.step(200).length,0)
+  s.look(sign*5,-140,sign*4,-200)
+  // The morning peak has passed its highest point by now.
+  assert.ok(before-s.step(.1).length<=1)
+})
+
+test('doors that close send the last people back to where they stood',()=>{
+  const s=scene()
+  s.look(sign*5,-140,sign*4,-200)
+  const homes=new Map(s.step(3).map(p=>[p.id,p]))
+  s.step(1.5,{s:200,doors:1})
+  for(const p of s.step(8)){
+    const home=homes.get(p.id)
+    assert.ok(home&&Math.hypot(home.x-p.x,home.z-p.z)<.01&&p.pose==='stand')
+  }
+  s.jump(3)
+  assert.ok(s.step(.1).length<=1)
+  assert.ok(demand(3*3600)<.1&&demand(8*3600)===1&&demand(24*3600)===demand(0))
+})
+
+const city=process.env.RATIKKA_CITY??'web/city'
+test('every I and P stop of the city has a berth with a track to stand beside',t=>{
+  if(!existsSync(city+'/paths.rc'))return t.skip('No local city')
+  const berths=ringBerths(JSON.parse(gunzipSync(readFileSync(city+'/paths.rc')).toString()))
+  if(!berths.length)return t.skip('No ring line')
+  assert.equal(new Set(berths.map(b=>b.name)).size,24)
+  for(const b of berths)assert.ok(Math.abs(b.side)===1&&Math.abs(Math.hypot(b.at(0).tx,b.at(0).tz)-1)<1e-6)
+})

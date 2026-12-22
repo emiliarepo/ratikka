@@ -77,7 +77,9 @@ test('bridge profile and secondary deck swatches match terrain palette', () => {
     }
   }, 50)
   assert.equal(compiled.strips[0].color, terrainCycle, 'bright orange-red compiled cycleway must harmonize to terrain CYCLE')
-  assert.equal(compiled.strips[1].color, 0x848588, 'grey asphalt cycleway must remain unchanged')
+  assert.equal(compiled.strips[1].color, palette[24], 'grey asphalt cycleway follows the street')
+  const road = profile({...base, surface: {rows: [[0,0,1,0,0],[100,0,1,0,0]], bands: [['road', 0x68696d, 'grain']]}}, 50)
+  assert.equal(road.strips[0].color, palette[7], 'deck road follows the street')
 
   // Secondary bridge deck surfaceColors must exactly match terrain palette IDs.
   const decksSrc = src('decks/index.ts')

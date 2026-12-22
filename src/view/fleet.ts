@@ -48,13 +48,18 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
     stock==='valmet'&&kit?kit.createValmet(service):
     createTram({line:route.line,destination,fleetNumber:number,detail})
   const lengths=tram.sections.map(s=>s.length)
-  function pose(s:number,state:Train|SessionTraffic,ctx:Frame,run?:Partial<Pick<DutyRun,'next'|'arrive'|'depart'>>|null){
+  /** The bodies alone, without doors, displays and wipers. */
+  function place(s:number,state:Pick<Train|SessionTraffic,'flip'>){
     const sections='place' in tram?tram.place(route,s):bodySections(route,s,lengths,state.flip)
     if(!('place' in tram))for(let i=0;i<sections.length;i++){
       const p=sections[i],o=tram.sections[i].group
       o.position.set(p.x,p.y,p.z)
       o.rotation.set(p.pitch,p.yaw,0,'YXZ')
     }
+    return sections
+  }
+  function pose(s:number,state:Train|SessionTraffic,ctx:Frame,run?:Partial<Pick<DutyRun,'next'|'arrive'|'depart'>>|null){
+    const sections=place(s,state)
     const direction='direction' in state?state.direction:1
     const next=route.stops[route.next(s,direction)]
     const contact='place' in tram?sectionPoint(sections[0],0,tram.spec.collector.z):sections[Math.floor(sections.length/2)]
@@ -68,7 +73,7 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
     tram.group.updateMatrixWorld()
     return sections
   }
-  return {...tram,stock,pose,get route(){return route},setRoute(next:Route){route=next}}
+  return {...tram,stock,pose,place,get route(){return route},setRoute(next:Route){route=next}}
 }
 export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false,lift=0){
   if('cabView' in tram){
@@ -278,7 +283,7 @@ export class Fleet{
       if(fresh||reassigned||!train.posed||dist<farPose2||((phase+ti)&1)===0){
         train.pose(entry.s,entry,ctx)
         train.posed=true
-      }
+      }else train.place(entry.s,entry)
       if(detail==='high')this.addPassengers(train)
       this.visible.push({entry,stock,train,pos,dist})
     }

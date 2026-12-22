@@ -1,7 +1,7 @@
 import type {Ground,Platform} from '../core/spatial.js'
 type Point=Pick<Anchor,'x'|'y'|'z'>
 export type Speaker=Point & {role:string;visible:boolean}
-type SurfaceGround=Pick<Ground,'surface'>
+type SurfaceGround=Land
 interface Scene {
   code:string;along:number;from:number;to:number;spacing:number
   season?:string;seasons?:readonly string[];weather?:readonly string[]
@@ -10,7 +10,7 @@ interface Scene {
 type Site=Omit<Scene,'cast'> & {cast:Anchor[];watching?:boolean;show?:(near:boolean,key:string,hour:number)=>boolean|undefined}
 interface Inputs {
   visitSeed?:number
-  paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround
+  paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround;ways?:Ways
 }
 export interface HetkiFrame {time:number;clock?:number;hour:number;season:string;weather?:string;wind?:number;walker?:Point|null;people?:readonly Point[]}
 export interface HetkiGame {key?:string;walker?:Point|null;lastBellTime?:number}
@@ -21,6 +21,7 @@ import {street,onStage,isStreetRole} from './street.js'
 import {neighbourhood} from './neighbourhood.js'
 import {seasonalProps,seasonalStreet} from './seasons.js'
 import {popups,type Rave} from './popups.js'
+import type {Land,Ways} from './clearing.js'
 import {winterLights} from './winter.js'
 import {createSetPieces} from './setpieces.js'
 import {Group} from 'three'
@@ -77,11 +78,11 @@ function sessionSeed(){
     ?0:crypto.getRandomValues(new Uint32Array(1))[0]||1
 }
 
-export function createHetki({paths,routes,ground,visitSeed=sessionSeed()}:Inputs){
+export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()=>[]}:Inputs){
   const group=new Group(),pool=batches(group),draw=figures(pool.part)
   group.name='Hetki'
   let rave:Rave|undefined
-  const gatherings=popups(pool.part,visitSeed)
+  const gatherings=popups(pool.part,visitSeed,ways)
   const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part)
   const cells=new Map<string,Site[]>(),empty:Site[]=[]
   let sites=empty
