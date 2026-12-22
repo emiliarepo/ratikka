@@ -84,6 +84,6 @@ Line 15 is compiled by the `jokeri*.py` modules and is in the 32-direction netwo
 - **Turnbacks.** At Keilaniemi and Itäkeskus the switches come from the map, since GTFS gives none. Project each switch sample onto both tracks and blend their heights. A straight line between the ends once cut through the ground.
 - **Limits.** The last 240.69 m of w1303065069 towards Itäkeskus use 45 km/h, the limit of both adjoining ways.
 
-Open places are Huopalahti's way out, five Espoo approaches, Oulunkylä, Harjannetie and the Päärata ends. They are listed in [known issues](issues.md#line-15).
+Open places are Huopalahti's way out, five Espoo approaches, Oulunkylä, Harjannetie and the Päärata ends. They are listed in [#697](https://github.com/emiliarepo/ratikka/issues/697).
 
 `python qa/corridor_review.py` reviews the whole line with pictures, and `node qa/jokeri_boarding.mjs web/city` tests the doors.

@@ -135,7 +135,7 @@ Eight style sheets, 756 lines, hold 130 different colours, 33 font sizes, 22 cor
 | Problem | Evidence | Worth fixing |
 | --- | --- | --- |
 | Station wiring sits in shared files | `stage.ts` numbers above. Two station agents nearly always meet there | Yes, first |
-| Each station cuts the ground its own way | Water showed below escalators at several stations (596fb330), then in the Keilaniemi lifts (62eae493), and the ground needed a separate fix at the outer stations (2e4f9d98). [Finnoo report](issues.md): "Other stations are at risk" | Yes. Open #619 starts with the sea |
+| Each station cuts the ground its own way | Water showed below escalators at several stations (596fb330), then in the Keilaniemi lifts (62eae493), and the ground needed a separate fix at the outer stations (2e4f9d98). [Finnoo report](https://github.com/emiliarepo/ratikka/issues/689): "Other stations are at risk" | Yes. Open #619 starts with the sea |
 | A shared station feature touches every station | e5916835 (lift prompt, floor guides) changed 22 station folders in 103 files | Yes |
 | Travel features are written twice | Shifts, inspectors and shared walking each changed `journey` and `session` | Yes, in small steps |
 | Admission chain | New city means new client constants. Two cities' rules are kept in one client | Yes, when a bake allows it |

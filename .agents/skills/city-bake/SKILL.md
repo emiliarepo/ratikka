@@ -36,4 +36,4 @@ Add the line from `qa/horizon_prefix.py STAGE/city/horizon.rc` to `src/view/hori
 2. Upload that digest following the web edition guide. Credentials stay in the Keychain. The upload can be resumed, and never replaces existing files.
 3. Open a pull request that changes both files in `deploy/` together, wait for its checks and merge it.
 4. [Release a version](../release/SKILL.md), because players get the city only with a new version. Then check the live site, one late tile and an already open tab. To roll back, deploy the previous version tag. Keep every published city in R2.
-5. Tell the owner what changed, with pictures, the size change and the defects that remain.
+5. Tell the owner what changed, with pictures, the size change and the defects that remain. Record new ones as issues, close those the city fixed, and take the `needs new city` label off the rest.
