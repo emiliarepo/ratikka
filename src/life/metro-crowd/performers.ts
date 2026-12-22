@@ -82,7 +82,6 @@ export function mirror({ time, arrival, actor, box, close }: Performance) {
     if (!actor(s, s * 0.543 + sway * 0.43, -0.095, s * (spin * TAU - 0.14),
       { left, right, lean: sway * 0.38, coat: s > 0 ? 0x90508e : 0x298896, scarf: cream,
         bob, headphones: true, look: sway * 2 }, s === 1 ? 0.965 : 1, beat / 2, (1 - pose) * 0.68)) continue;
-    box(cream, sway * 0.38, 1.139 + bob, 0.154, 0.28, 0.054, 0.03);
   }
 }
 

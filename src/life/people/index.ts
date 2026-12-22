@@ -1,5 +1,6 @@
 import {clamp} from '../../core/route.js'
 import {walkSpeed,runSpeed,type Walker} from '../../core/stride.js'
+import type {Matrix4} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
 import type {Sill} from '../walkers/pose.js'
 
@@ -20,14 +21,41 @@ export interface StreetPerson extends MovingActor {
   fined?:boolean
   /** Straight from the sauna in a bathrobe, a towel and slippers. */
   robe?:boolean
-  /** On the head, in place of a hat. */
-  wears?:'cap'|'headphones'
+  /** Light at night from the lamps of a hall or a platform roof, from 0 to 1. */
+  lamps?:number
+  /** On the head, in place of a hat. Helmets take the colour of `dress.cap`. */
+  wears?:'cap'|'headphones'|'helmet'|'hardhat'|'nothing'
+  /** Draws something else on the head, in its own frame. Goes with `wears`. */
+  worn?:(head:Matrix4,size:number)=>void
+  /** An age that a scene needs. Without it anybody can come. */
+  stage?:'child'|'old'
   /** Where the palms go, in metres in the person's own frame: right, up and back. */
   hands?:{readonly left?:Spot;readonly right?:Spot}
   /** Head turn to the left and nod up, in radians, in place of idle glances. */
   look?:readonly [turn:number,nod:number]
+  /** How far the arms have moved from hanging loose to `hands`, from 0 to 1. */
+  reach?:number
   /** Forward bend at the hips in radians. */
   bow?:number
+  /** The hips to the right and up from how the person would stand, in metres. */
+  lean?:number
+  rise?:number
+  /** Height of the seat in metres. */
+  seat?:number
+  /** Somebody grown up of this height, as a share of 1.76 m, for scenes with things at a fixed height. */
+  tall?:number
+  /** Colours that a scene asks for. */
+  dress?:Dress
+  /** How far the mouth is open, in metres. */
+  singing?:number
+}
+export interface Dress {
+  top?:number;bottom?:number;scarf?:number;cap?:number
+  /** The sash of a gown, or the shirt under a jacket. */
+  second?:number
+  /** Paint on the face. */
+  paint?:number
+  kind?:'work'|'jersey'|'backpack'|'gown'|'formal'|'overall'|'kit'|'vest'
 }
 export type Spot=readonly [x:number,y:number,z:number]
 export interface Passenger extends StreetPerson {pose:'sit'}
@@ -43,8 +71,9 @@ interface LifeFrame {
 
 import * as THREE from 'three'
 import {batches} from './kit.js'
+import {cleared} from './clear.js'
 import type {Glide} from './glide.js'
-import {pedestrians} from './people.js'
+import {createPeople} from './crowd.js'
 import {vehicles} from './vehicles.js'
 
 // Preserve gait and wheel phase when speed changes. Drop entries as actors leave.
@@ -73,32 +102,47 @@ export function createLife(glide?:Glide) {
   const group=new THREE.Group()
   group.name='Street life'
   const pool=batches(group,glide)
-  const person=pedestrians(pool.part), car=vehicles(pool.part)
+  const people=createPeople(group,pool.part,glide), car=vehicles(pool.part)
   const steps=odometer(), wheels=odometer()
   return {
     group,
-    update({time,season='summer',night=0,people=[],cars=[],eye}:LifeFrame) {
+    update({time,season='summer',night=0,people:actors=[],cars=[],eye}:LifeFrame) {
       pool.reset()
-      for(const actor of people) person(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye)
+      people.begin(night)
+      for(const actor of actors) if(!cleared(actor.x,actor.y,actor.z)) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye)
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)
       steps.finish()
       wheels.finish()
+      people.finish()
       pool.flush()
     },
     /** The second half of a step, in the frame after an update. */
-    step:pool.step,
-    setShadows:pool.setShadows,
+    step(){
+      pool.step()
+      people.step()
+    },
+    setShadows(on:boolean){
+      pool.setShadows(on)
+      people.setShadows(on)
+    },
     /** Light from lamps close by, from 0 to 1, for people in a lit room. */
-    setLamps(level:number){pool.materials.cloth.emissive.setScalar(level)},
-    dispose:pool.dispose
+    setLamps(level:number){
+      pool.materials.cloth.emissive.setScalar(level)
+      people.material.emissive.setScalar(level)
+    },
+    dispose(){
+      people.dispose()
+      pool.dispose()
+    }
   }
 }
 
 export interface Footing {
-  phase:number
+  phase?:number
   effort:number
-  run:number
-  rise:(x:number,z:number)=>number
+  run?:number
+  /** The floor under each shoe. Without it the floor is flat. */
+  rise?:(x:number,z:number)=>number
 }
 
 // Sample after wall sliding and tram clearance. The camera keeps its own aim.

@@ -39,21 +39,34 @@ export function islandOpenings(ids:string[]){
     return {pose:sand,holes:openings,colour:0xb58d7c}
 }
 
-// Tracks 3 and 4 share an island. The common boundary has no kerb or warning stripe.
+/** Whether a point lies on another platform at the same height. */
+function onPlatform({points}:Platform,x:number,y:number,z:number){
+  let inside=false
+  for(let i=0,j=points.length-1;i<points.length;j=i++){
+    const [a,,b]=points[i],[c,,d]=points[j]
+    if(b>z!==d>z&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
+  }
+  return inside&&points.some(p=>Math.abs(p[1]-y)<.4&&Math.hypot(p[0]-x,p[2]-z)<60)
+}
+
+/** Edges where the next platform goes on within this distance have no kerb or warning stripe. */
+const TOUCHING=.35
 type Platform={ids:string[],points:Point[],seams?:number[],faces?:number[][]}
 export function joinIslands(islands:Platform[]){
   const pairs=[['w166810743','w462170320'],['w462493915','w30744222'],['w167646258','w462148768']]
   return islands.map(island=>{
     const pair=pairs.find(ids=>ids.some(id=>island.ids.includes(id)))
-    if(!pair)return island
-    const other=islands.find(row=>row!==island&&pair.some(id=>row.ids.includes(id)))
-    if(!other)return island
+    const other=pair&&islands.find(row=>row!==island&&pair.some(id=>row.ids.includes(id)))
     const key=([x,,z]:Point)=>x+','+z
-    const common=new Set(other.points.map(key)),seams=new Set(island.seams)
+    const common=new Set(other?.points.map(key)),seams=new Set(island.seams)
     for(let i=1;i<island.points.length;i++){
-      if(common.has(key(island.points[i-1]))&&common.has(key(island.points[i])))seams.add(i-1)
+      const a=island.points[i-1],b=island.points[i],length=Math.hypot(b[0]-a[0],b[2]-a[2])
+      if(common.has(key(a))&&common.has(key(b))||length>.01&&[-1,1].some(side=>[.1,.5,.9].every(u=>{
+        const [x,y,z]=lerp3(a,b,u),dx=side*TOUCHING*(b[2]-a[2])/length,dz=side*TOUCHING*(a[0]-b[0])/length
+        return islands.some(row=>row!==island&&onPlatform(row,x+dx,y,z+dz))
+      })))seams.add(i-1)
     }
-    return {...island,seams:[...seams]}
+    return seams.size?{...island,seams:[...seams]}:island
   })
 }
 

@@ -228,7 +228,7 @@ type Role=keyof typeof props
 interface Appearance {code:string;along:number;from:number;to:number;season?:'spring'|'summer'|'autumn'|'winter';seasons?:readonly ('spring'|'summer'|'autumn'|'winter')[];weather?:readonly string[];spacing:number;cast:[Role,number,number][]}
 function act(code:string,along:number,role:Role,count=1,season?:Appearance['season']):Appearance{
   return {code,along,from:7,to:22,season,spacing:1.32,
-    cast:Array.from({length:count},(_,i)=>[role,role==='kite'?-.19:.07+.14*i,count===1?-.22:i?-.27:.34])}
+    cast:Array.from({length:count},(_,i)=>[role,role==='kite'?-.29:.07+.14*i,count===1?-.22:i?-.27:.34])}
 }
 function solo(code:string,along:number,role:keyof typeof neighbourhood|keyof typeof pocket,season?:Appearance['season']):Appearance{
   return {code,along,from:7,to:22,season,spacing:1.32,cast:[[role,-.18,-.08]]}

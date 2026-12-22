@@ -1,0 +1,204 @@
+import type {Group} from 'three'
+import type {Position} from '../../vehicles/saloon/index.js'
+import type {Form} from './body/clay.js'
+import {buildFigure,type Detail} from './body/figure.js'
+import {mouthOf} from './body/head.js'
+import {lookOf,type Look} from './body/look.js'
+import {strike} from './body/pose.js'
+import {bicycles} from './bike.js'
+import {smallCrowd} from './budget.js'
+import {suitOf} from './body/suit.js'
+import {costumesEnabled} from './costumes.js'
+import type {Glide} from './glide.js'
+import {headphones,studentCap} from './headwear.js'
+import type {StreetPerson} from './index.js'
+import {seed,type Instance,type Part} from './kit.js'
+import {Skins,type Slot} from './skin.js'
+
+/** Metres to the edge of the middle and the near level, the most people within each,
+ * and how much further a person goes before the level changes back. */
+const EDGES=[24,5] as const,MOST=[36,10] as const,FEW=[10,3] as const,SLACK=1.15
+/** Bodies that nobody shows are kept up to this many bytes, for whoever returns. */
+const KEEP=3e6,KEEP_FEW=4e5
+/** Of a new scene, this many people are complete at once, and this many get a plain body in each update. */
+const COMPLETE=3,PLAIN=24
+/** Without a jump of the camera, people farther than this many metres are made one by one. */
+const SOON=60
+
+interface Body {
+  row:number;level:Detail;slot:Slot;key:string;look:Look;seen:number
+  /** The half step that is still to come, or -1. */
+  owner:number
+}
+
+/** People of any number and kind. Call `begin`, then `draw` for each, then `finish`.
+ * A new scene starts with plain bodies and gets its details in the next updates. After that one body is made
+ * in an update, the closest first, so that a full tram that comes into sight does not hold up a frame. */
+export function createPeople(group:Group,part:Part,glide?:Glide){
+  const skins=new Skins(group),bodies=new Map<number,Body>(),spare:number[]=[]
+  let night=0,round=0,rows=0,known=0,last:Position|undefined,moved=false,opening=false,fresh=true
+  let bike:ReturnType<typeof bicycles>|undefined
+  /** Everybody of this update. Without a body they are still to be made. */
+  let cast:{away:number;body?:Body;make?:(level:Detail)=>void;id:number}[]=[]
+  const worn:{cap?:Instance;phones?:Instance;phone?:Instance;fine?:Instance;mouth?:Instance}={}
+  const phone=()=>worn.phone??=part(32,({box})=>{
+    box(0x1b1c20,0,.033,0,.073,.139,.009)
+    box(0x9fc4d8,0,.033,.0052,.064,.126,.001)
+  })
+  const fine=()=>worn.fine??=part(2,({box})=>{
+    box(0xfffdf2,0,0,0,.108,.142,.003)
+    box(0xb5352c,0,.055,-.002,.088,.014,.002)
+    for(let i=0;i<4;i++)box(0x5b6063,-.008*(i%2),.026-i*.02,-.002,.078-.012*(i%2),.005,.002)
+  })
+
+  const kept=new Map<string,Form>()
+  let bytes=0
+  const weight=(f:Form)=>f.position.byteLength+f.normal.byteLength+f.color.byteLength+f.skin.byteLength+f.index.byteLength
+  function form(name:string,look:Look,level:Detail,seated:boolean){
+    let made=kept.get(name)
+    // The latest is the last to go.
+    if(made)kept.delete(name)
+    else{
+      made=buildFigure(look,level,{},seated)
+      bytes+=weight(made)
+    }
+    kept.set(name,made)
+    for(const [old,f] of kept){
+      if(bytes<=(smallCrowd()?KEEP_FEW:KEEP))break
+      kept.delete(old)
+      bytes-=weight(f)
+    }
+    return made
+  }
+  function free({slot:{page,at}}:Body){page.clear(at)}
+  function forget(id:number,body:Body){
+    free(body)
+    spare.push(body.row)
+    bodies.delete(id)
+  }
+  function build(id:number,key:string,row:number,look:Look,level:Detail){
+    const shelf=skins.shelves[level]
+    let slot=shelf.take(false)
+    // Rather take the place of somebody who left than ask for more memory.
+    if(!slot)for(const [other,body] of bodies)if(body.level===level&&body.seen<round-1){
+      skins.hide(body.row)
+      forget(other,body)
+      slot=shelf.take(false)
+      break
+    }
+    slot??=shelf.take(true)!
+    slot.page.write(slot.at,row,form(`${id} ${level} ${key}`,look,level,key.endsWith('s')))
+    return slot
+  }
+  function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null){
+    const {id,x,y,z,pose,officer,robe,wears,tall,dress,stage}=person
+    if(eye&&!moved&&last&&Math.hypot(eye.x-last.x,eye.z-last.z)>40)moved=true
+    if(eye)last={x:eye.x,y:eye.y,z:eye.z}
+    const cycling=pose==='cycle',sitting=pose==='sit'
+    const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
+    const suit=costumesEnabled()&&!robe&&!wears&&!cycling
+    const key=season+(officer?'o':'')+(robe?'r':'')+(cycling?'c':'')+(wears??'')+(suit?'f':'')+(stage??'')+(tall?`t${tall.toFixed(3)}`:'')+(dress?`${dress.top},${dress.bottom},${dress.scarf},${dress.cap},${dress.second},${dress.paint},${dress.kind}`:'')+(sitting?' s':'')
+    let body=bodies.get(id)
+    const slot=glide?.slot??-1
+    if(body&&body.seen>=round-1)known++
+    if(body&&body.key!==key){
+      // Who sits down or puts on something else changes at once.
+      const {level}=body
+      forget(id,body)
+      start(id,key,person,time,season,distance,level,suit)
+      body=bodies.get(id)
+    }else if(body)show(person,body,time,distance)
+    cast.push({away,body,id,make:body?undefined:level=>{
+      if(glide)glide.slot=slot
+      start(id,key,person,time,season,distance,level,suit)
+    }})
+  }
+  function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
+    const {officer,robe,wears,pose,tall,dress,stage}=person
+    const look=lookOf(id,season,{officer,robe,cycling:pose==='cycle',wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
+    // Nobody leans back on a backpack.
+    if(pose==='sit')look.bag='none'
+    if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
+    const row=spare.pop()??rows++
+    skins.reserve(rows)
+    const body:Body={row,level,slot:build(id,key,row,look,level),key,look,seen:round,owner:-1}
+    bodies.set(id,body)
+    show(person,body,time,distance)
+  }
+  function show(person:StreetPerson,body:Body,time:number,distance:number){
+    const {id,x,y,z,yaw,pose,wears,fined,singing}=person,{look}=body
+    body.seen=round
+    body.owner=glide?.slot??-1
+    skins.place(body.row,x,y,z,yaw,night*(person.lamps??0))
+    const at=strike(person,look,time,distance,skins.data,skins.bones(body.row)),size=look.head
+    if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait)
+    if(at.phone)phone()(at.phone)
+    if(wears==='cap')(worn.cap??=part(6,kit=>studentCap(kit,.165)))(at.head)
+    if(wears==='headphones')(worn.phones??=part(2,headphones))(at.head,undefined,0,0,0,0,0,0,size,size,size)
+    person.worn?.(at.head,size)
+    if(singing){
+      const [,my,mz]=mouthOf(look)
+      ;(worn.mouth??=part(4,({ball})=>ball(0x5a2320,0,0,0,1,1,1)))(at.head,undefined,0,my*size,mz*size,0,0,0,.017*size,(.004+singing*.3)*size,.006*size)
+    }
+    if(fined)fine()(at.head,undefined,.012,look.suit?.2:.128,look.suit?-.112:-.122,look.suit?.45:.1,0,.13)
+  }
+  function finish(){
+    // Whoever is closer already keeps a small lead, so that two people do not take turns.
+    const rank=(c:typeof cast[number])=>c.away/(c.body?.level?SLACK**2:1)
+    cast.sort((a,b)=>rank(a)-rank(b))
+    // People who come into range far away can wait for their turn.
+    const all=cast.length>0&&(!known&&(fresh||cast[0].away<SOON**2)||moved),most=smallCrowd()?FEW:MOST
+    if(all)opening=true
+    if(cast.length)fresh=false
+    // While a scene opens, everybody gets a body before anybody gets details.
+    let quota=opening?PLAIN:1,waiting=false
+    let up:(()=>void)|undefined,down:(()=>void)|undefined,made=false
+    for(const [i,{away,body,make,id}] of cast.entries()){
+      const within=(k:0|1)=>i<most[k]&&away<(EDGES[k]*(body&&body.level>k?SLACK:1))**2
+      const level:Detail=within(1)?2:within(0)?1:0
+      if(make){
+        if(quota-->0)make(opening&&!(all&&i<COMPLETE)?0:level)
+        else waiting=true
+        made=true
+      }else if(body&&body.level!==level){
+        const change=()=>{
+          free(body)
+          body.level=level
+          body.slot=build(id,body.key,body.row,body.look,level)
+        }
+        if(level>body.level){if(skins.shelves[level].open)up??=change}
+        else down=change
+      }
+    }
+    if(!made)(up??down)?.()
+    if(!waiting)opening=false
+    for(const [id,body] of bodies)if(body.seen!==round){
+      skins.hide(body.row)
+      if(round-body.seen>600)forget(id,body)
+    }
+    const here=new Set<number>()
+    for(const body of bodies.values())if(body.seen===round)here.add(body.row)
+    skins.finish(here)
+    if(here.size)skins.send()
+  }
+  return {
+    begin(dark=0){
+      round++;night=dark
+      known=0;cast=[];moved=false
+    },
+    draw,finish,
+    /** The second half of a step, in the frame after an update. */
+    step(){
+      if(!glide)return
+      let moved=false
+      for(const body of bodies.values())if(body.seen===round&&body.owner>=0){
+        skins.shift(body.row,glide.rest(body.owner))
+        moved=true
+      }
+      if(moved)skins.send()
+    },
+    material:skins.material,
+    setShadows:(on:boolean)=>skins.setShadows(on),
+    dispose:()=>skins.dispose(),
+  }
+}

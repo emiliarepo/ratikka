@@ -48,6 +48,8 @@ After your first ride, two inspectors in yellow vests sometimes come aboard a tr
 
 Caught passengers leave by air. They land in a hedge, a snowbank, leaves, grass or the sea near the stop, with the fine on their forehead. Under a roof or below ground, the inspectors get out their brooms and curl the passenger along the platform. Turn the inspectors off in **Settings → City**. **Reduced motion** cuts straight to the landing.
 
+HSL tickets are not valid on InterCity trains and Pendolinos. Step up to an open door in Helsinki, Pasila or Tikkurila and the inspectors say so, politely. Insist, and they curl you along the platform, valid ticket or not.
+
 ## Winter on the street
 
 Rails are slippery in winter, in rain and under wet leaves. When you use full power or brake hard and the wheels slip, the prompt offers **Sand the rails**. The sand keeps the rails dry under your wheels for eight seconds.
@@ -73,6 +75,8 @@ At [platform H0232](#simonkatu-timing), you can see one of three performances or
 - **Silent disco.** Three people in headphones dance in perfect sync. Someone waiting with a shopping bag joins in two beats late.
 
 **The wrong queue** runs separately on Simonkatu from 08:00 to 22:00. Three people line up behind someone tying a shoelace. When the person walks away, the others look around in confusion. A quiet visit at the platform leaves this scene running.
+
+**Places of the staged scenes.** The 23 scenes in `setpieces.ts` have fixed coordinates. `node qa/scene_places.mjs CITY` plays each one, measures the room it needs and fails when a scene would touch a house, stand higher or lower than the ground, or block a walking route, a tree, street furniture or a track. Boats need open water. When all pass, it saves the ground to `tests/fixtures/scene-places.json`, and `scene-places.test` checks against that without a city. Run it after moving a scene or publishing a city. It does not know what code in `src/town/places` and `landmarks` adds, such as planters and building-site fences, so look at a picture too.
 
 ## Winter lights outside the centre
 
@@ -413,7 +417,7 @@ RATIKKA_CITY=STAGE/city node --test tests/kohtaukset-city.test.mjs   # places ag
 
 ## Working on ticket inspectors
 
-[`src/scene/inspectors`](../src/scene/inspectors/index.ts) holds the whole feature. `ticket.ts` decides when inspectors board, `patrol.ts` moves them in the vehicle's own frame and `show.ts` draws them and the exit. `vehicle.ts` is the only file that knows a tram or commuter train from the Metro. To support another vehicle, add an adapter there.
+[`src/scene/inspectors`](../src/scene/inspectors/index.ts) holds the whole feature. `ticket.ts` decides when inspectors board, `patrol.ts` moves them in the vehicle's own frame and `show.ts` draws them and the exit. `vehicle.ts` is the only file that knows a tram or commuter train from the Metro. To support another vehicle, add an adapter there. `far-door.ts` finds the open door of a long-distance train beside a walker, who is shown out without ever being aboard.
 
 `landing.ts` picks the landing. It checks the arc against buildings, bridges and roofs, then walks back to the platform with the ordinary walking rules before it accepts a place. Run both checks after changing it or the walking surfaces:
 

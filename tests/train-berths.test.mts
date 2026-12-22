@@ -6,6 +6,9 @@ import {crossingDistance,Separation,spacingTo} from '../web/travel/separation.js
 import {Session} from '../web/travel/session.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {reverse} from '../web/ui/lines/model.js'
+import {signedBerths,terminalPlatforms,type Platform} from '../web/stations/rail/berths.js'
+import {timetabled} from '../web/stations/rail/departures.js'
+import {onwardTowns} from '../web/stations/rail/live-departures.js'
 
 const date='2026-12-14',count=2001
 const straight=(x:number,from:number,step:number,n=count)=>Array.from({length:n},(_,i):Point=>[x,0,from+i*step])
@@ -211,4 +214,33 @@ test('trains keep apart by their own lengths',()=>{
   const gap=(a:string,b:string)=>Math.round(spacingTo(routes,{key:a,s:0},{key:b,s:0})*10)/10
   // Two Sm5, one of each, and two Sm7.
   assert.deepEqual([gap('I-0','I-0'),gap('I-0','R-0'),gap('R-0','I-0'),gap('R-0','R-0'),gap('2-0','2-0')],[80,95.6,95.6,111.2,39])
+})
+
+test('signs show every train from their track, with the name and town of a long-distance train',()=>{
+  const far=(more:object)=>({vehicle:'sm5',line:'IC',far:true,passing:true,length:4000,first:42,last:3900,speed:Array<number>(count).fill(80),...more})
+  const all={...paths,routes:{...paths.routes,
+    'N-0':far({destination:'Oulu',destinationSV:'Uleåborg',points:straight(20,0,-2),stops:[stop('Helsinki','8',42,1),stop('Pasila','3',3000,1,'H2'),{...stop('Oulu','',3900,1,''),edge:true}]}),
+    'N-1':far({destination:'Helsinki',destinationSV:'Helsingfors',points:straight(30,-4000,2),stops:[{...stop('Oulu','',42,1,''),edge:true},stop('Pasila','5',1000,1,'H2'),stop('Helsinki','9',3900,1)]}),
+    'R-0':{vehicle:'sm5',line:'R',destination:'Riihimäki',passing:true,length:4000,first:42,last:3900,points:straight(20,0,-2),speed:Array<number>(count).fill(80),
+      stops:[stop('Helsinki','8',42,1),stop('Pasila','3-4',3000,1,'H2'),{...stop('Kerava','',3900,1,''),edge:true}]}}}
+  const routes=routesFrom(structuredClone(all)),away={name:'IC 47',town:['Vaasa','Vasa']}
+  const table=new DutyTable(routes,{week:date,routes:{...service.routes,
+    'N-0':[row('n',[30000,30300,30600],away)],'N-1':[row('s',[30000,30300,30600],{name:'IC 48',town:['Vaasa','Vasa']})],
+    'R-0':[row('r',[30100,30200,30600])]}},{},[])
+  const shown=(name:string,track:string,platforms:readonly Platform[])=>{
+    const platform=platforms.find(p=>p.name===name&&p.track===track)
+    assert.ok(platform)
+    return timetabled(table)(platform,29000,3).filter(d=>d.scheduled<86400).map(({line,to:[fi]})=>line+' '+fi)
+  }
+  const berths=signedBerths(all),terminal=terminalPlatforms(routes)
+  assert.deepEqual(berths.filter(b=>b.name==='Pasila').map(b=>b.track).sort(),['1','3','5'])
+  assert.deepEqual(shown('Pasila','3',berths),['R Riihimäki','IC 47 Vaasa'])
+  assert.deepEqual(shown('Pasila','5',berths),['IC 48 Helsinki'])
+  assert.deepEqual(shown('Helsinki','8',terminal),['IC 47 Vaasa','R Riihimäki'])
+  // No track lists the same train twice.
+  assert.deepEqual(shown('Pasila','1',berths),['I Helsinki','I Helsinki','I Helsinki'])
+  assert.deepEqual(shown('Helsinki','4',terminal),['I Lentoasema'])
+  // A city without long-distance trains keeps its signs.
+  assert.deepEqual(signedBerths(paths).map(b=>b.name),['Pasila','Malmi'])
+  assert.deepEqual(onwardTowns(table).get('IC 47'),['Vaasa','Vasa'])
 })

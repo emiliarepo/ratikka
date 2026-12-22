@@ -30,7 +30,7 @@ import {kulosaariPavedIslandTerrain} from '../stations/metro/kulosaari/island-gr
 import type {Station} from '../stations/parts/platforms/index.js'
 import type {Direction} from '../stations/tunnel/alignment.js'
 import type {StreetFit} from '../stations/room.js'
-import type {StationPart} from '../town/landmarks/station-parts.js'
+import type {Landmark,StationPart} from '../town/landmarks/station-parts.js'
 import {createTripla,triplaBlocks} from '../town/landmarks/tripla/index.js'
 import {addKanava} from '../town/places/kanava/index.js'
 import {addVallila} from '../town/places/vallila/index.js'
@@ -44,7 +44,7 @@ import {createAteneum} from '../town/landmarks/ateneum/index.js'
 import {createTori} from '../town/landmarks/tori/index.js'
 import {createYliopisto} from '../town/landmarks/yliopisto/index.js'
 import * as T from 'three'
-import {centralTrains,createTerminus} from './central-station.js'
+import {centralTrains,createTerminus,terminusStands} from './central-station.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../town/ground/spatial.js'
 import {TileReader} from '../town/ground/files.js'
 import {terrainKit} from '../town/ground/terrain.js'
@@ -71,7 +71,7 @@ import type {Pose,RouteData} from '../core/route.js'
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
 type Horizon=Parameters<typeof terrainKit>[1] & Parameters<typeof makeHorizon>[0]
-type Meta=GroundMeta & Parameters<typeof terrainKit>[0]
+type Meta=GroundMeta & Parameters<typeof terrainKit>[0] & {extras?:readonly string[]}
 type CityCrossing=Crossing & NonNullable<Parameters<typeof addKanava>[1]['crossings']>[number]
 type Paths={
   routes?:Record<string,RouteData>
@@ -87,8 +87,8 @@ type Paths={
 export interface CityFit extends StreetFit {
   /** Map buildings that a station draws itself. */
   shells?:readonly string[]
-  /** Replaces the packed file of a tile. */
-  tileBytes?:(key:string)=>ArrayBuffer|undefined
+  /** Opens the walls of a landmark, once each time it is built. */
+  fitLandmark?:(landmark:Landmark,group:T.Group)=>void
 }
 /** Everything the city is built from. */
 export interface CityParts {
@@ -109,7 +109,8 @@ type Selection={key:string; distance:number; level:Quality; score:number}
 type Position=Pick<Pose,'x'|'z'>
 type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
-type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number}
+type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number;
+  walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number}|null}
 type Active={
   tile:Tile
   level:Quality
@@ -303,7 +304,7 @@ export class CityView {
       this.square=[{...art,update:ctx=>art.current?.update(ctx)},
         {...tori,get lamps(){return tori.current?.lamps??[]},update:ctx=>tori.current?.update(ctx)}]
     }else this.square=[createAteneum(),createTori()]
-    this.terminus=createTerminus(paths.yard,quality,mobile,parts.has('central-hall'),centralTrains(paths.routes))
+    this.terminus=createTerminus(paths.yard,quality,mobile,parts.has('central-hall'),centralTrains(paths.routes),terminusStands(paths.routes))
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
     for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])layer.matrixAutoUpdate=false
@@ -315,7 +316,7 @@ export class CityView {
     if(mobile&&expanded){
       const sites=jokeriCentres.map(({key,point:[x,z]})=>this.localModel(x,z,()=>{
         const model=createJokeriSites(true,key)
-        if(key==='vare')this.fitVare?.(model.group)
+        if(key==='vare')fit.fitLandmark?.('vare',model.group)
         return model
       }))
       const group=new T.Group()
@@ -324,14 +325,15 @@ export class CityView {
         dispose(){for(const site of sites)site.dispose();group.removeFromParent()}}
       const campus=this.localModel(-6580,-1850,()=>{
         const model=createAalto(true)
-        this.fitOtaniemi?.(model.group)
+        fit.fitLandmark?.('otaniemi',model.group)
         return model
       })
       this.aalto={...campus,update:ctx=>campus.current?.update(ctx)}
-      this.fitCampus=(fit,vare)=>{this.fitOtaniemi=fit;this.fitVare=vare}
     }else{
       this.jokeri=createJokeriSites(expanded)
       this.aalto=createAalto(expanded)
+      fit.fitLandmark?.('otaniemi',this.aalto.group)
+      fit.fitLandmark?.('vare',this.jokeri.group)
     }
     this.neighbours=createJokeriNeighbours(expanded,mobile?0:quality,mobile)
     this.layers.landmarks.add(this.hameentie.group)
@@ -457,12 +459,6 @@ export class CityView {
     this.layers.trees.traverse(obj=>{if(obj instanceof T.Mesh)obj.renderOrder=enabled?2:0})
   }
 
-  private fitVare?:(group:T.Group)=>void
-  private fitOtaniemi?:(group:T.Group)=>void
-  fitCampus=(fit:(group:T.Group)=>void,vare?: (group:T.Group)=>void)=>{
-    fit(this.aalto.group)
-    vare?.(this.jokeri.group)
-  }
   private landmarks:((eye:Position,radius:number)=>void)[]=[]
   private localModel<M extends {group:T.Group;dispose():void}>(x:number,z:number,build:()=>M,range=Infinity){
     const group=new T.Group()

@@ -31,6 +31,7 @@ A device without floating point colour or 4× MSAA falls back to direct drawing.
 
 ## How the light works
 
+- **Depth.** On computers depth is reversed and in floating point, from `src/render/depth.ts`. The card then skips hidden surfaces. Logarithmic depth, still used on phones and in browsers without `EXT_clip_control`, has every shader write its own depth and shades hidden surfaces in full. Give each new picture of the city `cityDepth` and copy its camera with `copyEye`. Shadow maps are never reversed. Add `?depth=log` to the address to rule reversed depth out of a bug, or `?depth=reversed` to try it on a phone.
 - **Tone.** High uses its own film curve instead of Three's neutral one, which turned blue shade into navy and night streets nearly black. `sky.u.film` holds its exposure, and zero means the neutral curve.
 - **Sun shadows.** The detailed shadow map follows the camera in whole texels so edges do not crawl. A second map covers 920 m of buildings and bridges. It is redrawn after 48 m of travel or a visible change of sun angle, so it can be seconds old. Vehicles are left out of it for that reason, and distant trees cast nothing.
 - **Contact shade.** It uses only what is on screen, within 1.45 m and 78 pixels, and fades from 42 to 105 m. There is no frame history, so camera cuts leave no trail.
@@ -74,6 +75,20 @@ Two faces in the same place fight for the same pixels, and which one wins change
 | Pixels that change while the camera creeps | `.venv/bin/python qa/temporal_flicker.py`, `qa/city_flicker.py` |
 
 A tie in these reports can be hidden or intended. Confirm it in motion before you change anything. Software rendering on GitHub does not show the same ties as a real GPU.
+
+## People
+
+People everywhere come from [`life/people/body`](../src/life/people/body/figure.ts).
+
+- **Who.** `look.ts` turns the id of a person into age, height, build, skin, face, hair and clothes. The clothes have their own dice and follow the season, so the same id keeps the same face.
+- **Body.** `figure.ts` and `head.ts` make one closed mesh per person in code. `pose.ts` bends it with 27 bones. Knees, elbows, hips, shoulders, waist and neck have a bone at half the bend, which keeps their thickness.
+- **Detail.** The nearest 10 people within 5 m get 6,300 triangles on average, the next 26 within 24 m get 2,300, and everybody else gets 930. On phones and Light it is 3 and 10, in smaller meshes. A new scene starts with plain bodies and gets its details in the next updates. After that one body is built per update, the closest first.
+- **Drawing.** `skin.ts` holds all the shader code. People at one level of detail share a mesh, and each has one row of a texture with place and bones. Bicycles, phones and caps are instanced.
+- **Metro.** Platforms, doors, trains and scenes share one crowd, `metro-crowd/bodies.ts`, under an even light. A scene gives the points of the hands in metres for somebody of 1.76 m, and `metro-crowd/rig.ts` draws what they hold.
+- **Encounters.** `life/encounters/company.ts` holds the cast of all scenes. A role keeps its id, so it is the same person every time. Things in hand were made for shoulders at 1.24 m, and `fitted` scales them to the person. `Dress` in `people/index.ts` lists gowns, suits, overalls, kits and vests, and `worn` puts something on the head.
+- **Room for a scene.** `keepClear` in `clear.ts` hides bystanders, for example in the lane of the curling exit.
+
+`python -m qa.lineup` draws a row of people without a city in a few seconds. `python -m qa.people STAGE` takes pictures in a tram, in an I train and at a stop.
 
 ## Sun shadows
 

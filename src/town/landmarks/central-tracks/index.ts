@@ -5,6 +5,9 @@ import {finite,list,record} from '../../../core/rc.js'
 
 /** The line, destination and Swedish destination for the sign of each track that trains use, and all their lines. */
 export type CentralTrains=ReadonlyMap<number,readonly [line:string,fi:string,sv:string]|null>&{readonly lines:ReadonlySet<string>}
+/** The next train from a track, as its sign shows it. A late train has a struck time and a note. */
+export interface TrackSign {line:string,to:readonly [fi:string,sv:string],time:string,struck:boolean,notes:readonly string[]}
+export type TrackSigns=ReadonlyMap<number,TrackSign>
 type Pad={track:number,side:number,ref:string}
 type BoardData={pads:Pad[]}
 type ParkedSet={pad:{track:number},sm5:{group:{name:string}}}
@@ -33,7 +36,7 @@ const ink=0x18202b,rail=0x485661,cap=0x909a9c
 const width=2048,height=1024
 const slot=(i:number):[number,number]=>[i%5*408+8,Math.floor(i/5)*204+8]
 
-function paint(data:BoardData,stock:readonly ParkedSet[],trains:CentralTrains|null){
+function paint(data:BoardData,stock:readonly ParkedSet[],trains:CentralTrains|null,signs:()=>TrackSigns|undefined){
   const map=drawnPicture(width,height,p=>{
     p.fillStyle='#10172a'
     p.fillRect(0,0,width,height)
@@ -49,6 +52,23 @@ function paint(data:BoardData,stock:readonly ParkedSet[],trains:CentralTrains|nu
       fill.addColorStop(1,bottom)
       p.fillStyle=fill
       p.fillRect(x,0,w,188)
+    }
+    function departure({line,to:[fi,sv],time,struck,notes}:TrackSign){
+      const long=line.length>2,w=long?118:64
+      p.fillStyle=long?'#1c7a3d':'#922074'
+      p.fillRect(146,10,w,60)
+      label(line,146+w/2,long?53:61,long?37:57,w-8)
+      const x=(150+w+388)/2,room=230-w
+      if(struck){
+        label(time,x,31,27,room,'#e1edff',400)
+        p.fillStyle='#e1edff'
+        p.fillRect(x-34,21,68,3)
+        label(notes[0],x,67,38,room,'#ffd25a')
+      }else label(time,x,57,48,room)
+      p.fillStyle='#7084c0'
+      p.fillRect(146,80,236,2)
+      label(fi,264,126,42,238)
+      if(sv&&fi!==sv)label(sv,264,166,35,238,'#e1edff',400)
     }
     for(const pad of data.pads){
       p.save()
@@ -71,7 +91,9 @@ function paint(data:BoardData,stock:readonly ParkedSet[],trains:CentralTrains|nu
       panel(136,256,'#172f79','#0c1a4c')
       const name=stock.find(s=>s.pad.track===pad.track)?.sm5.group.name
       const leaving=trains?.get(pad.track)
-      const service=leaving?.[0]?['',...leaving]:/^Sm\d \d+ · ([A-Z]) (.+)$/.exec(name||'')
+      const next=signs()?.get(pad.track)
+      if(next)departure(next)
+      const service=next?null:leaving?.[0]?['',...leaving]:/^Sm\d \d+ · ([A-Z]) (.+)$/.exec(name||'')
       if(service){
         const [,line,fi,name]=service,sv=name??swedish.get(fi)
         p.fillStyle='#922074'
@@ -122,7 +144,8 @@ export function createRaide(data:unknown,stock:readonly ParkedSet[],trains:Centr
   const group=new T.Group(),posts:Post[]=[],dials:Dial[]=[]
   group.name='Raiteet · Spår'
   const metal=batch(group,new T.MeshLambertMaterial({vertexColors:true}))
-  const map=paint(data,stock,trains)
+  let shown:TrackSigns|undefined,text=''
+  const map=paint(data,stock,trains,()=>shown)
   const light=new T.MeshBasicMaterial({map,toneMapped:false})
   const signs=batch(group,light)
   const {box}=metal
@@ -196,7 +219,7 @@ export function createRaide(data:unknown,stock:readonly ParkedSet[],trains:Centr
   guide(-79.6,-177,-1,20)
   const frames=metal.finish()
   const panels=signs.finish()
-  // All clock hands share one small dynamic buffer. The atlas never changes.
+  // All clock hands share one small dynamic buffer. The atlas changes only when a sign does.
   const geometry=new T.BufferGeometry()
   const pos=new T.BufferAttribute(new Float32Array(dials.length*36),3)
   geometry.setAttribute('position',pos.setUsage(T.DynamicDrawUsage))
@@ -219,6 +242,14 @@ export function createRaide(data:unknown,stock:readonly ParkedSet[],trains:Centr
     pos.needsUpdate=true
   }
   update({})
+  /** Put the next trains on the signs. The picture changes only when a sign does. */
+  function show(signs:TrackSigns){
+    const now=JSON.stringify([...signs])
+    if(now===text)return
+    text=now
+    shown=signs
+    map.needsUpdate=true
+  }
   function dispose(){
     group.removeFromParent()
     map.dispose()
@@ -229,5 +260,5 @@ export function createRaide(data:unknown,stock:readonly ParkedSet[],trains:Centr
     }
     group.clear()
   }
-  return {group,update,dispose,posts}
+  return {group,update,show,dispose,posts}
 }

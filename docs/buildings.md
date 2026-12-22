@@ -4,7 +4,7 @@ Read this before changing building shells, walls, windows, doors, roofs or colli
 
 ## Where a building comes from
 
-- **Surveyed shell.** Helsinki has municipal LoD2 meshes. The compiler packs them in centimetres and never moves a measured wall, floor or roof to hide a defect.
+- **Surveyed shell.** Helsinki has municipal LoD2 meshes. The city simplified the level that the extracts read, so facades lean there. A house with more than 10 m² of leaning wall takes its mesh from the finest level, except the houses that the client names by ID. Its skyline shape merges corners within 1.35 m and keeps the walls upright. The compiler packs them in centimetres and never moves a measured wall, floor or roof to hide a defect.
 - **Plain extrusion.** Elsewhere the city holds a footprint and a height. In the regional city that is 161,035 of 174,833 buildings.
 - **Landmark.** A hand-built model replaces the shell. [`src/town/landmarks/replacements.ts`](../src/town/landmarks/replacements.ts) and the compiler's exclusions must list the same IDs.
 
@@ -24,7 +24,7 @@ Cuts that fall between centimetres go into the optional `cuts` field, which only
 
 ## Walls that meet the ground
 
-Municipal shells have a flat base, so a downhill wall can hang in the air. [`perustus.py`](../compiler/perustus.py) adds foundation panels to 8 cm below the lowest contact, and leaves everything else alone.
+Municipal shells have a flat base, so a downhill wall can hang in the air. [`perustus.py`](../compiler/perustus.py) adds foundation panels to 8 cm below the lowest contact, and leaves everything else alone. Later passes can still lower the ground, so [`house_feet.py`](../scripts/house_feet.py) runs last on the finished stage. It extends every wall that hangs more than 5 cm, and keeps passages, stations and houses over water open.
 
 A wall qualifies when the floor is one closed loop, matches surveyed walls edge for edge and follows the register boundary within 35 cm. [`slab_rim.py`](../compiler/slab_rim.py) covers some irregular floors, and exterior paths that end at a recess have their own rule. The pass leaves these for a person to look at:
 

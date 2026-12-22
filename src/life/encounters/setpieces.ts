@@ -1,7 +1,12 @@
 import {transform,sides,V,type Part} from '../people/kit.js'
 import type {Ground} from '../../town/ground/spatial.js'
 import type {Anchor} from './figures.js'
-import {createTimeline,isGateOpen,lerp,type GateContext,type SetPieceGate,type Timeline} from './choreography.js'
+import {castId,standing,tallness,type Company,type Member} from './company.js'
+import {createTimeline,isGateOpen,lerp,type BeatState,type GateContext,type SetPieceGate,type Timeline} from './choreography.js'
+import {angle,clamp,smooth} from '../../core/route.js'
+import {runSpeed,walkSpeed} from '../../core/stride.js'
+import type {Dress,Spot} from '../people/index.js'
+import type {Matrix4} from 'three'
 
 export type SetPieceId=
   |'wrong-queue'
@@ -39,18 +44,21 @@ export interface SetPieceSite {
   readonly radius:number
   readonly water?:boolean
   readonly voice?:string
+  /** Light after dark from the scene's own lamps, from 0 to 1. */
+  readonly lamps?:number
   readonly gate:SetPieceGate
   readonly timeline:Timeline
 }
 
-const landKinds=new Set(['granite','setts','ground','gravel','meadow','pavement'])
+/** Ground for people on foot. Roads, tracks and platforms are not. */
+export const landKinds:ReadonlySet<string>=new Set(['granite','setts','ground','gravel','meadow','pavement','asphalt pavement','sand','quay'])
 
 export const setPieceSites:readonly SetPieceSite[]=[
   {
     id:'wrong-queue',
     name:'The wrong queue',
     location:'Kamppi / Simonkatu',
-    x:-698,y:12.2,z:-26,yaw:1.42,radius:96,voice:'wrong-queue',
+    x:-658,y:16.43,z:93,yaw:1.18,radius:96,voice:'wrong-queue',
     gate:{fromHour:8,toHour:22},
     timeline:createTimeline([
       {phase:'kneel',duration:4},
@@ -63,7 +71,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'wedding-queue',
     name:'Senate Square wedding photo queue',
     location:'Senaatintori',
-    x:245,y:4.2,z:-165,yaw:0.15,radius:96,voice:'wedding-queue',
+    x:338,y:6.21,z:68,yaw:0,radius:96,voice:'wedding-queue',
     gate:{seasons:['spring','summer','autumn'],fromHour:9,toHour:20},
     timeline:createTimeline([
       {phase:'pose',duration:4},
@@ -76,7 +84,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'nihti-lift',
     name:'Nihti construction lift',
     location:'Nihti',
-    x:1546,y:3.65,z:-926,yaw:-3.08,radius:96,
+    x:1529,y:3.66,z:-943,yaw:3.14,radius:96,
     gate:{fromHour:7,toHour:19},
     timeline:createTimeline([
       {phase:'ascend',duration:4},
@@ -89,7 +97,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'sauna-raft',
     name:'Bay sauna raft',
     location:'Kruunuvuorenselkä',
-    x:1280,y:0,z:-890,yaw:-0.65,radius:120,water:true,voice:'sauna-raft',
+    x:1280,y:0.2,z:-890,yaw:-0.65,radius:120,water:true,voice:'sauna-raft',
     gate:{seasons:['spring','summer','autumn'],fromHour:8,toHour:22},
     timeline:createTimeline([
       {phase:'cruise',duration:6},
@@ -102,7 +110,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'kayak-convoy',
     name:'Merihaansilta kayak convoy',
     location:'Merihaka',
-    x:1120,y:0,z:-1020,yaw:-0.42,radius:120,water:true,
+    x:1120,y:0.2,z:-1020,yaw:-0.42,radius:120,water:true,
     gate:{seasons:['spring','summer','autumn'],fromHour:7,toHour:21},
     timeline:createTimeline([
       {phase:'glide',duration:5},
@@ -114,8 +122,8 @@ export const setPieceSites:readonly SetPieceSite[]=[
   {
     id:'lucia-procession',
     name:'Lucia procession',
-    location:'Aleksanterinkatu',
-    x:-182,y:4.5,z:118,yaw:1.57,radius:96,
+    location:'Senaatintori',
+    x:332,y:6.59,z:62,yaw:5.11,radius:96,lamps:0.35,
     gate:{seasons:['winter'],fromHour:16,toHour:8},
     timeline:createTimeline([
       {phase:'approach',duration:5},
@@ -128,7 +136,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'tuska-sunscreen',
     name:'Tuska sunscreen duo',
     location:'Suvilahti / Sörnäinen',
-    x:1715,y:3.1,z:-1580,yaw:-1.18,radius:96,voice:'tuska-sunscreen',
+    x:1719,y:3.93,z:-1874,yaw:1.18,radius:96,voice:'tuska-sunscreen',
     gate:{seasons:['summer'],fromHour:10,toHour:21},
     timeline:createTimeline([
       {phase:'apply-left',duration:4},
@@ -141,7 +149,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'harbour-umbrella',
     name:'Harbour wind umbrella struggle',
     location:'Kauppatori',
-    x:362,y:1.85,z:256,yaw:-1.46,radius:96,voice:'harbour-umbrella',
+    x:344,y:2.02,z:274,yaw:1.57,radius:96,voice:'harbour-umbrella',
     gate:{weather:['rain'],minWind:.7,fromHour:6,toHour:23},
     timeline:createTimeline([
       {phase:'stride',duration:3},
@@ -154,7 +162,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'vappu-picnic',
     name:'Vappu Kaivopuisto picnic exodus',
     location:'Kaivopuisto',
-    x:395,y:2.8,z:1180,yaw:0.45,radius:96,voice:'vappu-picnic',
+    x:454,y:11,z:1153,yaw:1.18,radius:96,voice:'vappu-picnic',
     gate:{seasons:['spring'],fromHour:9,toHour:22},
     timeline:createTimeline([
       {phase:'gather',duration:4},
@@ -167,7 +175,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'katajanokka-ferry',
     name:'Baltic ferry looming at Katajanokka',
     location:'Katajanokka',
-    x:1140,y:0,z:310,yaw:1.45,radius:180,water:true,
+    x:1460,y:0.2,z:680,yaw:1.96,radius:240,water:true,
     gate:{fromHour:6,toHour:23},
     timeline:createTimeline([
       {phase:'approach',duration:8},
@@ -180,7 +188,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'icebreaker-quay',
     name:'Harbour icebreaker channel',
     location:'Kauppatori / Katajanokka',
-    x:780,y:0,z:420,yaw:-0.55,radius:160,water:true,
+    x:450,y:0.2,z:400,yaw:0,radius:160,water:true,
     gate:{seasons:['winter'],fromHour:7,toHour:21},
     timeline:createTimeline([
       {phase:'break',duration:6},
@@ -193,7 +201,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'pannier-cyclist',
     name:'Yellow-pannier commuter racing the tram',
     location:'Mannerheimintie',
-    x:-440,y:10.4,z:-360,yaw:-0.28,radius:96,
+    x:-453,y:6.86,z:-91,yaw:0.39,radius:96,
     gate:{seasons:['spring','summer','autumn'],fromHour:7,toHour:21},
     timeline:createTimeline([
       {phase:'sprint',duration:4},
@@ -206,7 +214,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'training-sprint',
     name:'Missed-tram deliberate training run',
     location:'Rautatientori',
-    x:-232,y:5.2,z:-98,yaw:1.52,radius:96,voice:'training-sprint',
+    x:-42,y:2.08,z:-144,yaw:0,radius:96,voice:'training-sprint',
     gate:{fromHour:7,toHour:22},
     timeline:createTimeline([
       {phase:'dash',duration:3},
@@ -218,8 +226,8 @@ export const setPieceSites:readonly SetPieceSite[]=[
   {
     id:'student-overalls',
     name:'Student overalls moving block',
-    location:'Kauppatori / Esplanadi',
-    x:290,y:2.4,z:195,yaw:-1.42,radius:96,
+    location:'Kauppatori',
+    x:295,y:2.94,z:251,yaw:3.53,radius:96,
     gate:{seasons:['spring','autumn'],fromHour:10,toHour:22},
     timeline:createTimeline([
       {phase:'march',duration:5},
@@ -231,8 +239,8 @@ export const setPieceSites:readonly SetPieceSite[]=[
   {
     id:'carpet-wash',
     name:'Waterfront rag-rug carpet wash',
-    location:'Siltavuorenranta',
-    x:580,y:1.6,z:-640,yaw:0.22,radius:96,
+    location:'Hakaniemenranta',
+    x:510,y:1.92,z:-903,yaw:3.14,radius:96,
     gate:{seasons:['summer'],fromHour:8,toHour:20},
     timeline:createTimeline([
       {phase:'scrub',duration:4},
@@ -245,7 +253,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'sofa-measure',
     name:'Student doorway sofa measure',
     location:'Kallio / Karhupuisto',
-    x:420,y:14.2,z:-1360,yaw:-0.75,radius:96,voice:'sofa-measure',
+    x:360,y:21.56,z:-1549,yaw:5.89,radius:96,voice:'sofa-measure',
     gate:{fromHour:8,toHour:21},
     timeline:createTimeline([
       {phase:'measure',duration:4},
@@ -258,7 +266,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'march-sun',
     name:'First sunny March day face-turn',
     location:'Esplanadi',
-    x:145,y:3.2,z:225,yaw:0.08,radius:96,
+    x:213,y:3.27,z:218,yaw:3.14,radius:96,
     gate:{seasons:['spring'],fromHour:10,toHour:16},
     timeline:createTimeline([
       {phase:'arrive',duration:3},
@@ -271,7 +279,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'outdoor-concert',
     name:'Kaisaniemi Park outdoor concert stage',
     location:'Kaisaniemi / Helsingin yliopisto',
-    x:92,y:3.4,z:-465,yaw:0.25,radius:140,voice:'outdoor-concert',
+    x:160,y:3.05,z:-478,yaw:1.18,radius:140,lamps:0.4,voice:'outdoor-concert',
     gate:{seasons:['summer','autumn'],fromHour:14,toHour:23},
     timeline:createTimeline([
       {phase:'soundcheck',duration:4},
@@ -284,7 +292,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'market-stalls',
     name:'Hakaniemi open-air market tents',
     location:'Hakaniementori',
-    x:535,y:3.8,z:-985,yaw:-0.18,radius:120,voice:'market-stalls',
+    x:274,y:2.71,z:-1024,yaw:4.71,radius:120,lamps:0.2,voice:'market-stalls',
     gate:{seasons:['spring','summer','autumn'],fromHour:7,toHour:16},
     timeline:createTimeline([
       {phase:'browse',duration:5},
@@ -296,8 +304,8 @@ export const setPieceSites:readonly SetPieceSite[]=[
   {
     id:'helsinki-cup',
     name:'Helsinki Cup youth football warm-up',
-    location:'Töölön pallokenttä / Eläintarha',
-    x:-520,y:12.4,z:-1710,yaw:0.42,radius:120,
+    location:'Eläintarha',
+    x:-954,y:11.66,z:-2528,yaw:2.75,radius:120,
     gate:{seasons:['summer'],fromHour:8,toHour:20},
     timeline:createTimeline([
       {phase:'pass',duration:4.5},
@@ -308,9 +316,9 @@ export const setPieceSites:readonly SetPieceSite[]=[
   },
   {
     id:'brass-parade',
-    name:'Esplanadi marching brass band',
-    location:'Esplanadi / Aleksanterinkatu',
-    x:65,y:3.6,z:168,yaw:1.57,radius:110,
+    name:'Marching brass band',
+    location:'Aleksanterinkatu',
+    x:67,y:2.07,z:111,yaw:4.71,radius:110,
     gate:{seasons:['spring','summer','autumn'],fromHour:11,toHour:19},
     timeline:createTimeline([
       {phase:'march-in',duration:5},
@@ -323,7 +331,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'harbour-crane',
     name:'Jätkäsaari slewing tower crane',
     location:'Jätkäsaari / Länsiterminaali',
-    x:-1260,y:2.8,z:1120,yaw:-0.6,radius:180,
+    x:-1342,y:3.46,z:1083,yaw:1.57,radius:180,
     gate:{fromHour:7,toHour:20},
     timeline:createTimeline([
       {phase:'hoist',duration:5},
@@ -336,7 +344,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'ice-rink',
     name:'Rautatientori Jääpuisto winter skating rink',
     location:'Rautatientori',
-    x:-72,y:4.4,z:-122,yaw:0.04,radius:120,
+    x:-57,y:1.83,z:-50,yaw:1.96,radius:120,lamps:0.4,
     gate:{seasons:['winter'],fromHour:10,toHour:22},
     timeline:createTimeline([
       {phase:'glide',duration:6},
@@ -349,37 +357,20 @@ export const setPieceSites:readonly SetPieceSite[]=[
 
 export type ClearanceCheck=(p:Pick<Anchor,'x'|'y'|'z'>,radius:number)=>boolean
 
-const white=0xffffff,ink=0x202838,gold=0xffc45a,skinTone=0xe9ad85,paleSkin=0xf2efe9
+const white=0xffffff,ink=0x202838,black=0x1b1c20,gold=0xffc45a
 const coatColors=[0x2c4e6e,0x8f3d48,0x3a6e5c,0xd6963a,0x493d6e]
 const kayakColors=[0xe84235,0xf7c52b,0x1eb3a8,0xf27824]
 
-export function createSetPieces(part:Part){
-  // Shared articulated figure parts for multi-beat choreography
-  const torso=part(80,({loft})=>{
-    loft(white,[[0,.19,.15],[.25,.17,.14],[.48,.21,.15],[.58,.12,.1]])
-  })
-  const leg=part(160,({rod,ball})=>{
-    rod(0x2d3a52,new V(0,0,0),new V(0,-.76,0),.08,.068)
-    ball(ink,0,-.77,-.03,.085,.05,.13)
-  })
-  const arm=part(160,({rod,ball})=>{
-    rod(white,new V(0,0,0),new V(0,-.52,0),.062,.05)
-    ball(skinTone,0,-.54,0,.048,.055,.048)
-  })
-  const headMesh=part(80,({ball})=>{
-    ball(white,0,.11,0,.105,.13,.108)
-  })
+export function createSetPieces(part:Part,people:Pick<Company,'draw'>){
   const phone=part(4,({box})=>{
     box(ink,0,0,0,.065,.12,.012)
     box(0x88e6ff,0,0,-.007,.055,.1,.004)
   })
 
-  // Wedding props: bridal gown skirt, veil, bouquet, tripod camera, flash burst
-  const gown=part(2,({loft})=>{
-    loft(0xfaf7f2,[[0,.44,.42],[.35,.32,.3],[.72,.21,.17],[.84,.18,.15]])
-  })
-  const veil=part(2,({box})=>{
-    box(0xfffdf8,0,-.14,.11,.24,.42,.06,.18)
+  // Wedding props: veil, bouquet, tripod camera, flash burst
+  const veil=part(2,({loft})=>{
+    // Open towards the face.
+    loft(0xfffdf8,[[-.34,.17,.03,.17],[-.1,.135,.03,.135],[.1,.118,.025,.115],[.2,.1,.03,.07],[.235,.03,.02,.03]],12)
   })
   const bouquet=part(2,({ball,rod})=>{
     rod(0x3a7a42,new V(0,-.14,0),new V(0,.02,0),.022)
@@ -415,11 +406,6 @@ export function createSetPieces(part:Part){
     }
   })
   const beacon=part(1,({ball})=>ball(0xffa41b,0,0,0,.11,.14,.11),'lamp')
-  const hardhat=part(2,({ball,box})=>{
-    ball(0xffd22b,0,.18,0,.135,.085,.145)
-    box(0xffd22b,0,.15,-.11,.18,.02,.09)
-  })
-
   // Bay sauna raft
   const saunaHull=part(1,({box,rod})=>{
     // Pontoon logs + timber deck
@@ -442,9 +428,11 @@ export function createSetPieces(part:Part){
   const smokePuff=part(8,({ball})=>ball(0xe8eef5,0,0,0,.22,.22,.22))
 
   // Merihaansilta kayaks + paddles
-  const kayakHull=part(4,({loft,box})=>{
-    loft(white,[[0,.05,.05],[.55,.22,.16],[1.5,.34,.22],[2.45,.22,.16],[3.0,.05,.05]])
-    box(ink,0,.25,1.5,.42,.08,.68)
+  const kayakHull=part(4,({loft,box,ball})=>{
+    // Made standing up and laid on the water, bow first.
+    loft(white,[[-2.3,.02,.02,.1],[-1.9,.12,.07,.05],[-1,.27,.14],[0,.31,.16],[1,.26,.14],[1.9,.11,.07,.05],[2.3,.02,.02,.1]],12,0,.12,0,-Math.PI/2)
+    ball(ink,0,.25,-.2,.25,.17,.56)
+    box(0x39404a,0,.36,.36,.36,.22,.05,-.2)
   })
   const paddle=part(4,({rod,box})=>{
     rod(0x2e3540,new V(-.95,0,0),new V(.95,0,0),.022)
@@ -452,21 +440,23 @@ export function createSetPieces(part:Part){
     box(0xffe14d,.98,0,0,.34,.14,.02)
   })
 
-  // Lucia procession: white robe, red sash, candle, candle crown
-  const robe=part(5,({loft,box})=>{
-    loft(0xf7f5ef,[[0,.29,.27],[.65,.22,.2],[1.22,.2,.15]])
-    box(0xc92a35,0,.78,-.19,.44,.08,.04)
+  // Lucia procession: candles in hand and a crown of candles
+  const candle=part(6,({rod})=>rod(0xfaf6eb,new V(0,-.05,0),new V(0,.24,0),.013))
+  const flame=part(6,({ball})=>ball(0xffd35c,0,.275,0,.018,.042,.018),'lamp')
+  const wreath=part(1,({ball,rod})=>{
+    for(let i=0;i<14;i++){
+      const a=i*Math.PI/7
+      ball(i%2?0x2e6e3e:0x3b7f49,.112*Math.cos(a),.19,.01+.122*Math.sin(a),.032,.018,.02,0,-a)
+    }
+    for(let i=0;i<6;i++){
+      const a=(i+.5)*Math.PI/3,x=.108*Math.cos(a),z=.01+.118*Math.sin(a)
+      rod(0xfaf6eb,new V(x,.195,z),new V(x,.285,z),.009)
+    }
   })
-  const candle=part(6,({rod,ball})=>{
-    rod(0xfaf6eb,new V(0,0,0),new V(0,.24,0),.016)
-    ball(0xffd35c,0,.28,0,.042,.068,.042)
-  },'lamp')
-  const crown=part(1,({rod,ball})=>{
-    for(let i=0;i<5;i++){
-      const a=i*Math.PI*2/5
-      const cx=.11*Math.cos(a),cz=.11*Math.sin(a)
-      rod(0x2e6e3e,new V(cx,.19,cz),new V(cx,.28,cz),.012)
-      ball(0xffd86b,cx,.31,cz,.028,.048,.028)
+  const crown=part(1,({ball})=>{
+    for(let i=0;i<6;i++){
+      const a=(i+.5)*Math.PI/3
+      ball(0xffd86b,.108*Math.cos(a),.308,.01+.118*Math.sin(a),.011,.026,.011)
     }
   },'lamp')
 
@@ -506,12 +496,8 @@ export function createSetPieces(part:Part){
     rod(0x23282e,new V(0,7.2,-2.2),new V(0,9.4,-2.2),.14)
   })
   const iceChunk=part(8,({box})=>box(0xe6f0f5,0,0,0,1.25,.18,1.15))
-  const bicycle=part(1,({box,rod,ball})=>{
-    for(const sz of [-.55,.55])ball(ink,0,.34,sz,.06,.34,.34)
-    rod(0x2e6496,new V(0,.34,-.55),new V(0,.78,.05),.025)
-    rod(0x2e6496,new V(0,.34,.55),new V(0,.78,.05),.025)
-    rod(0x2e6496,new V(0,.78,.05),new V(0,.92,-.38),.025)
-    for(const sx of sides)box(0xf5c418,sx*.22,.52,.48,.16,.34,.36)
+  const panniers=part(1,({box})=>{
+    for(const sx of sides)box(0xf5c418,sx*.17,.58,.6,.13,.33,.34)
   })
   const dryingRack=part(2,({rod})=>{
     for(const sx of [-1.25,1.25])rod(0x8c6642,new V(sx,0,0),new V(sx,1.65,0),.045)
@@ -553,9 +539,26 @@ export function createSetPieces(part:Part){
     }
   })
   const soccerBall=part(1,({ball})=>ball(0xf7f7f2,0,.14,0,.14,.14,.14))
-  const brassHorn=part(5,({rod,ball})=>{
-    rod(0xf2c230,new V(0,0,0),new V(0,.04,-.42),.028,.075)
-    ball(0xffda59,0,.04,-.45,.11,.11,.04)
+  const brassHorn=part(5,({rod,ball,loft})=>{
+    // From the lips forward: mouthpiece, valves and bell.
+    rod(0xf2c230,new V(0,0,0),new V(0,0,-.36),.011,.014)
+    for(let i=0;i<3;i++)rod(0xffda59,new V(0,-.055,-.17-i*.032),new V(0,.045,-.17-i*.032),.011)
+    rod(0xf2c230,new V(0,-.055,-.1),new V(0,-.055,-.3),.01)
+    loft(0xffda59,[[0,.013,.013],[.06,.026,.026],[.1,.05,.05],[.12,.075,.075]],16,0,0,-.36,-Math.PI/2)
+    ball(0xb98f1c,0,0,-.475,.06,.06,.006)
+  })
+  const guitar=part(2,({ball,box})=>{
+    // The neck points to the left hand.
+    ball(0x8f2a2a,.1,0,0,.15,.13,.035)
+    ball(0x8f2a2a,-.06,.005,0,.11,.1,.035)
+    box(0xf0e6d2,.05,0,-.035,.15,.07,.006)
+    box(0x3b2618,-.4,.02,-.02,.6,.045,.026)
+    box(0x1b1c20,-.73,.03,-.02,.13,.075,.026)
+  })
+  const micStand=part(1,({rod,ball})=>{
+    rod(0x2a2d33,new V(0,.01,0),new V(0,1.5,0),.012)
+    rod(0x2a2d33,new V(0,0,0),new V(0,.02,0),.15,.15,16)
+    ball(0x55595f,0,1.54,.01,.03,.042,.03,.5)
   })
   const craneMast=part(1,({box,rod})=>{
     box(0x7a7e82,0,.6,0,2.6,1.2,2.6)
@@ -583,11 +586,7 @@ export function createSetPieces(part:Part){
   })
   const rinkLamp=part(4,({ball})=>ball(0xffe7a3,0,0,0,.22,.14,.22),'lamp')
   const tapeMeasure=part(1,({box})=>box(0xf5cb24,0,0,0,1.4,.04,.04))
-  // Vappu student cap, picnic basket, helium balloons
-  const vappuCap=part(10,({ball,box})=>{
-    ball(0xffffff,0,.19,0,.125,.065,.125)
-    box(ink,0,.155,-.1,.17,.022,.09)
-  })
+  // Picnic basket, helium balloons
   const basket=part(1,({box,rod})=>{
     box(0xc9924b,0,-.18,0,.38,.26,.26)
     rod(0x8c5e2b,new V(-.16,-.05,0),new V(.16,-.05,0),.018)
@@ -597,27 +596,42 @@ export function createSetPieces(part:Part){
     ball(white,0,1.16,0,.19,.24,.19)
   })
 
-  function drawFigure(
-    base:ReturnType<typeof transform>,
-    opts:{
-      x:number;y:number;z:number;yaw:number
-      coat:number;skin?:number;kneel?:number
-      gait?:number;headYaw?:number;leftArmX?:number;rightArmX?:number
-      scale?:number
+  interface Place {base:Matrix4;yaw:number;scene:string;lamps:number;clock:number;sample(clock:number):BeatState}
+  type Way=(beat:BeatState,clock:number)=>readonly [x:number,z:number]
+  interface Pose extends Partial<Omit<Member,'id'|'x'|'z'|'dress'>> {
+    /** Metres in the frame of the scene. A way gives the place at any moment, and with it the steps. */
+    at:readonly [number,number]|Way
+    dress?:Dress
+    left?:Spot;right?:Spot
+    /** Slides rather than walks. */
+    skates?:boolean
+  }
+  /** One person of a scene. Returns their own frame in metres, for things that go with them. */
+  function person(place:Place,n:number,{at,y:up=0,yaw:turn=0,left,right,skates,...rest}:Pose){
+    const {clock,base,sample}=place,id=castId(place.scene,n)
+    const go=typeof at==='function'?at:undefined,[x,z]=go?go(sample(clock),clock):at as readonly [number,number]
+    let heading=turn,footing:Member['footing']
+    if(go){
+      // The speed of now, not across the start of the next round.
+      const [a,b]=go(sample(clock-.05),clock-.05),dx=x-a,dz=z-b,far=Math.hypot(dx,dz),speed=far<.4?far/.05:0
+      const effort=Math.min(1,speed/1.15)
+      heading+=skates?0:angle(turn,Math.atan2(-dx,-dz))*smooth(effort*1.8-.25)
+      if(speed>.02){
+        const height=rest.stage==='child'?.75:rest.tall??tallness(id)
+        const along=-x*Math.sin(heading)-z*Math.cos(heading)
+        footing=skates?{phase:clock*2.4+n,effort:.5}:
+          {phase:along*4.48/height+n,effort,run:clamp((speed-walkSpeed)/(runSpeed-walkSpeed),0,1)}
+      }
     }
-  ){
-    const s=opts.scale??1
-    const kneel=opts.kneel??0
-    const hipY=(.78-.34*kneel)*s
-    const p=transform(base,opts.x,opts.y,opts.z,0,opts.yaw,0,s,s,s)
-    const swing=Math.sin(opts.gait??0)*.42
-    torso(p,opts.coat,0,hipY,0,kneel*.32)
-    leg(p,0x2d3a52,-.11,hipY,0,swing-kneel*.95)
-    leg(p,0x2d3a52,.11,hipY,0,-swing-kneel*.45)
-    arm(p,opts.coat,-.24,hipY+.48,0,opts.leftArmX??-swing*.8)
-    arm(p,opts.coat,.24,hipY+.48,0,opts.rightArmX??swing*.8)
-    headMesh(p,opts.skin??skinTone,0,hipY+.58,0,0,opts.headYaw??0)
-    return p
+    const e=base.elements,member:Member={
+      ...(rest.stage==='child'?{}:{tall:tallness(id)}),lamps:place.lamps,...rest,id,
+      x:e[0]*x+e[4]*up+e[8]*z+e[12],y:e[1]*x+e[5]*up+e[9]*z+e[13],z:e[2]*x+e[6]*up+e[10]*z+e[14],
+      yaw:place.yaw+heading,
+      ...(footing?{footing,pose:'walk' as const,speed:1}:{}),
+      ...(left||right?{hands:{...(left?{left}:{}),...(right?{right}:{})}}:{})
+    }
+    people.draw(member,clock,rest.pose==='cycle'?-z:0)
+    return standing(member)
   }
 
   return function updateSetPieces(
@@ -642,63 +656,60 @@ export function createSetPieces(part:Part){
       }
       if(blocked({x:site.x,y:groundY,z:site.z},1.1))continue
 
-      const beat=site.timeline.sample(clock)
+      const {sample}=site.timeline,beat=sample(clock)
       const base=transform(null,site.x,groundY,site.z,0,site.yaw)
+      const place:Place={base,yaw:site.yaw,scene:site.id,lamps:site.lamps??0,clock,sample}
       anyVisible=true
       if(site.voice)onSpeak?.({x:site.x,y:groundY,z:site.z,role:site.voice,visible:true})
 
       switch(site.id){
         case 'wrong-queue':{
-          // Leader kneels to tie shoelace; 3 passersby queue behind checking watches/phones;
-          // leader stands & briskly walks away; queue looks around in synchronized confusion.
-          const kneel=beat.phase==='kneel'?beat.eased:beat.phase==='queue'?1:beat.phase==='depart'?1-beat.eased:0
-          const leaderZ=beat.phase==='depart'?lerp(0,-3.4,beat.eased):beat.phase==='confuse'?-3.4:0
-          const leaderGait=beat.phase==='depart'?beat.elapsed*7.5:0
-          if(beat.phase!=='confuse'||beat.progress<.35){
-            drawFigure(base,{
-              x:0,y:0,z:leaderZ,yaw:0,coat:coatColors[0],kneel,gait:leaderGait,
-              leftArmX:kneel*1.1,rightArmX:kneel*1.1
-            })
-          }
+          // Someone kneels to tie a shoelace and three people queue up behind. When the
+          // leader walks away, the others look around for what they were waiting for.
+          const kneel=beat.phase==='kneel'?beat.eased:beat.phase==='queue'?1:beat.phase==='depart'?1-smooth(beat.progress*3):0
+          if(beat.phase!=='confuse')person(place,0,{
+            at:b=>[0,b.phase==='depart'?-3.4*smooth((b.progress-.25)/.75):0],
+            rise:-.47*kneel,bow:.72*kneel,reach:smooth(kneel*1.4-.2),
+            ...(kneel>.1?{look:[0,-.35*kneel],left:[.05,.17,-.2],right:[.13,.17,-.2]}:{})
+          })
           for(let i=0;i<3;i++){
-            const slotZ=1.05+i*.95
-            const qZ=beat.phase==='kneel'?lerp(slotZ+1.6,slotZ,Math.min(1,beat.eased*1.4-i*.18)):
-              beat.phase==='confuse'?lerp(slotZ,slotZ+1.1,beat.eased):slotZ
-            const qX=beat.phase==='confuse'?((i%2?1:-1)*lerp(0,.85,beat.eased)):0
-            const checkWatch=beat.phase==='queue'?1.05+.12*Math.sin(clock*3+i):0
-            const lookAround=beat.phase==='confuse'?Math.sin(beat.elapsed*5.2+i*.4)*.78:0
-            const fig=drawFigure(base,{
-              x:qX,y:0,z:qZ,yaw:beat.phase==='confuse'?(i%2?-.5:.5)*beat.eased:0,
-              coat:coatColors[(i+1)%coatColors.length],
-              gait:beat.phase==='kneel'||beat.phase==='confuse'?beat.elapsed*5.5+i:0,
-              headYaw:lookAround,
-              rightArmX:checkWatch
+            const queueing=beat.phase==='queue',lost=beat.phase==='confuse',busy=queueing&&i!==1
+            const me=person(place,i+1,{
+              at:b=>{
+                const slot=1.05+i*.95,away=b.phase==='confuse'?b.eased:0
+                return [(i%2?1:-1)*.85*away,(b.phase==='kneel'?slot+1.9*(1-smooth(b.progress*1.35-i*.17)):slot)+1.1*away]
+              },
+              yaw:lost?(i%2?-.5:.5)*beat.eased:0,
+              ...(busy?{right:[.08,1.17,-.27],look:[.05,-.4]}:
+                lost?{look:[.85*Math.sin(beat.elapsed*2.6+i*1.9),.08]}:queueing?{look:[(i%2?-.4:.4)*smooth(beat.elapsed*2),-.05]}:{})
             })
-            if(beat.phase==='queue')phone(fig,white,.24,1.18,-.36,.5)
+            if(busy)phone(me,white,.075,1.205,-.275,2.25)
           }
           break
         }
         case 'wedding-queue':{
-          // Bridal couple posing + photographer on tripod with flash pulse + waiting couple with bouquet
-          const swapShift=beat.phase==='swap'?beat.eased:beat.phase==='wait'?1:0
-          // Active couple
-          const brideP=drawFigure(base,{x:-.42+swapShift*1.9,y:0,z:-.8,yaw:Math.PI,coat:0xfaf7f2,leftArmX:.2})
-          gown(brideP,0xfaf7f2,0,0,0)
-          veil(brideP,0xfffdf8,0,1.42,.1)
-          drawFigure(base,{x:.42+swapShift*1.9,y:0,z:-.8,yaw:Math.PI,coat:ink,rightArmX:.2})
-          // Photographer + tripod
+          // One couple poses for the photographer. The next couple waits with a bouquet.
+          const line:Way=b=>[b.phase==='swap'?1.9*b.eased:b.phase==='wait'?1.9:0,-.8]
+          const bride={kind:'gown',top:0xfaf7f2,bottom:0xfaf7f2,second:0xe9dfd0} as const,groom={kind:'formal',top:0x23262e,bottom:0x23262e} as const
+          const veiled={wears:'nothing',worn:(head:Matrix4,size:number)=>veil(head,0xfffdf8,0,0,0,0,0,0,size,size,size)} as const
+          const held=beat.phase!=='swap',beam=beat.phase==='pose'||beat.phase==='flash'
+          person(place,0,{at:(b,t)=>[line(b,t)[0]-.36,-.8],yaw:Math.PI-.18,dress:bride,...veiled,...(held?{left:[-.35,.86,-.08]}:{}),
+            ...(beam?{look:[.06*Math.sin(clock),.04]}:{})})
+          person(place,1,{at:(b,t)=>[line(b,t)[0]+.36,-.8],yaw:Math.PI+.18,dress:groom,...(held?{right:[.35,.86,-.08]}:{}),
+            ...(beam?{look:[.05,.02]}:{})})
           tripod(base,white,0,0,1.55)
-          drawFigure(base,{x:0,y:0,z:2.1,yaw:0,coat:0x364459,leftArmX:1.15,rightArmX:1.15})
+          person(place,2,{at:[0,2.04],bow:.14,left:[-.11,1.33,-.42],right:[.11,1.33,-.42],look:[0,.03]})
           if(beat.phase==='flash'&&beat.progress<.45){
-            const pulse=Math.sin(beat.progress/.45*Math.PI)
-            flash(base,0xfffbe0,0,1.42,1.35,0,0,0,pulse,pulse,pulse)
+            const pulse=.45*Math.sin(beat.progress/.45*Math.PI)
+            flash(base,0xfffbe0,0,1.46,1.42,0,0,0,pulse,pulse,pulse)
           }
-          // Waiting couple holding bouquet
-          const waitX=lerp(-2.5,-.42,swapShift)
-          const waitZ=lerp(.6,-.8,swapShift)
-          const wBride=drawFigure(base,{x:waitX,y:0,z:waitZ,yaw:Math.PI,coat:0xf7eff2,rightArmX:.85})
-          bouquet(wBride,white,.24,1.08,-.28)
-          drawFigure(base,{x:waitX+.78,y:0,z:waitZ,yaw:Math.PI,coat:0x2b364a})
+          const next:Way=b=>{
+            const u=b.phase==='swap'?b.eased:b.phase==='wait'?1:0
+            return [lerp(-2.7,-.36,u),lerp(.6,-.8,u)]
+          }
+          const waiting=person(place,3,{at:next,yaw:Math.PI-.18,dress:bride,...veiled,left:[-.03,1.02,-.27],right:[.03,1.05,-.27]})
+          bouquet(waiting,white,0,1.12,-.29)
+          person(place,4,{at:(b,t)=>{const [x,z]=next(b,t);return [x+.76,z]},yaw:Math.PI+.18,dress:{...groom,top:0x2f3b52,bottom:0x2f3b52}})
           break
         }
         case 'nihti-lift':{
@@ -720,15 +731,14 @@ export function createSetPieces(part:Part){
           // Pulsing amber safety beacon
           const glow=.75+.45*Math.sin(clock*8)
           beacon(deck,0xffa41b,.72,1.22,1.05,0,0,0,glow,glow,glow)
-          // Two high-vis workers with hardhats
+          // Two workers at the rails, one on each side
+          const work=beat.phase==='work'
           for(const [i,wz] of [-.45,.45].entries()){
-            const w=drawFigure(deck,{
-              x:0,y:.06,z:wz,yaw:i?Math.PI*.5:-Math.PI*.5,
-              coat:0xe2f530,
-              headYaw:beat.phase==='work'?Math.sin(clock*2+i)*.4:0,
-              rightArmX:beat.phase==='work'?1.2+.25*Math.sin(clock*4+i):.2
-            })
-            hardhat(w,0xffd22b,0,1.36,0)
+            const side=i?-1:1,c=Math.cos(panYaw),q=Math.sin(panYaw),lx=side*.22
+            person(place,i,{at:[lx*c+wz*q,wz*c-lx*q],y:liftH+.06,yaw:panYaw-side*Math.PI/2,
+              wears:'hardhat',dress:{kind:'work',top:i?0xe8772a:0xd9dc35,bottom:0x2b3340,cap:i?0xf4f4ee:0xffd22b},bow:.08,
+              left:[-.2,1.1,-.5],right:work?[.2,1.42+.1*Math.sin(clock*4+i),-.46]:[.2,1.1,-.5],
+              look:[work?.12*Math.sin(clock*2+i):.4*Math.sin(clock*.7+i*2),work?.15:-.05]})
           }
           break
         }
@@ -750,11 +760,11 @@ export function createSetPieces(part:Part){
             const s=.55+f*1.3
             smokePuff(raft,0xe8eef5,.75+f*.65,3.85+f*2.2,-.75+Math.sin(clock+i)*.18,0,0,0,s,s,s)
           }
-          // Swimmers bobbing alongside
-          for(const [i,ox] of [-2.4,2.5].entries()){
-            const sy=-.08+.09*Math.sin(clock*2.6+i*2.1)
-            headMesh(raft,skinTone,ox,sy,1.4+i*.6,0,Math.sin(clock+i)*.5)
-          }
+          // Two people in bathrobes on the benches, and two more in the water
+          for(const side of sides)person(place,side<0?0:1,{at:[cruiseX+side*1.1,1.5],y:bob+.49,yaw:side*Math.PI/2,pose:'sit',seat:.37,robe:true,
+            look:[.35*Math.sin(clock*.5+side),.05]})
+          for(const [i,ox] of [-2.4,2.5].entries())person(place,i+2,{at:[cruiseX+ox,1.4+i*.6],y:bob-1.42+.05*Math.sin(clock*2.6+i*2.1),
+            yaw:ox<0?-Math.PI/2:Math.PI/2,wears:'nothing',dress:{kind:'kit'},look:[.4*Math.sin(clock*.8+i),.12]})
           break
         }
         case 'kayak-convoy':{
@@ -765,94 +775,95 @@ export function createSetPieces(part:Part){
             lerp(11,-9,beat.eased)
           const strokeRate=beat.phase==='stroke'||beat.phase==='thread'?5.2:2.6
           for(let i=0;i<4;i++){
-            const kx=travel-i*3.8
-            const kz=(i%2?1:-1)*(beat.phase==='thread'?.65:1.45)+Math.sin(clock*1.2+i)*.25
-            const kBob=Math.sin(clock*2.2+i*.9)*.06
-            const kBase=transform(base,kx,kBob,kz,0,Math.PI*.5)
-            kayakHull(kBase,kayakColors[i],0,0,-1.5)
-            torso(kBase,coatColors[i%coatColors.length],0,.26,0)
-            headMesh(kBase,skinTone,0,.84,0)
-            const dip=Math.sin(clock*strokeRate+i*.35)*.58
-            paddle(kBase,white,0,.62,-.18,dip,dip*.35,dip*.75)
+            const kx=travel-i*5.2
+            const kz=(i%2?1:-1)*(beat.phase==='thread'?lerp(1.45,.8,smooth(Math.min(beat.progress,1-beat.progress)*4)):1.45)+Math.sin(clock*1.2+i)*.25
+            const kBob=Math.sin(clock*2.2+i*.9)*.04-.1
+            // Bow towards where the convoy goes. The legs are under the deck.
+            const heading=beat.phase==='regroup'?Math.PI/2:-Math.PI/2
+            const kBase=transform(base,kx,kBob,kz,0,heading)
+            kayakHull(kBase,kayakColors[i])
+            const dip=Math.sin(clock*strokeRate+i*.35),blade=transform(null,0,.72+.05*Math.abs(dip),-.42,0,dip*.42,-dip*.5)
+            const palm=(x:number):Spot=>{const v=new V(x,0,.01).applyMatrix4(blade);return [v.x,v.y+.33,v.z]}
+            person(place,i,{at:[kx,kz],y:kBob-.33,yaw:heading,pose:'sit',seat:.43,wears:'helmet',
+              dress:{kind:'vest',top:coatColors[i],cap:kayakColors[(i+1)%4]},left:palm(-.36),right:palm(.36),bow:.12,look:[.12*dip,.05]})
+            paddle(blade.premultiply(kBase))
           }
           break
         }
         case 'lucia-procession':{
           // Candlelit winter procession walking in formation + spectators turning to watch
-          const walkZ=beat.phase==='approach'?lerp(8,2,beat.eased):
-            beat.phase==='process'?lerp(2,-4,beat.eased):
-            beat.phase==='pause'?-4:
-            lerp(-4,-10,beat.eased)
-          const step=beat.phase==='pause'?0:clock*4.2
+          const way=(b:BeatState)=>b.phase==='approach'?lerp(8,2,b.progress):
+            b.phase==='process'?lerp(2,-4,b.progress):
+            b.phase==='pause'?-4:
+            lerp(-4,-10,b.eased)
           for(let i=0;i<5;i++){
-            const px=(i===0?0:(i%2?-.48:.48))
-            const pz=walkZ+i*1.15
-            const pBase=transform(base,px,Math.abs(Math.sin(step+i))*.04,pz,0,0)
-            robe(pBase,0xf7f5ef,0,0,0)
-            headMesh(pBase,skinTone,0,1.28,0)
-            if(i===0)crown(pBase,0xffd86b,0,1.28,0)
-            candle(pBase,0xffd35c,0,.95,-.32)
+            const flicker=1+.12*Math.sin(clock*11+i*2)
+            const me=person(place,i,{
+              at:b=>[i===0?0:i%2?-.48:.48,way(b)+i*1.15],
+              dress:{kind:'gown',top:0xf7f5ef,bottom:0xf7f5ef,second:0xc92a35},left:[-.025,1.08,-.28],right:[.025,1.1,-.28],
+              look:[0,.02],singing:.006+.01*Math.max(0,Math.sin(clock*3.1)),
+              ...(i===0?{wears:'nothing' as const,worn:(head:Matrix4,size:number)=>{
+                wreath(head,white,0,0,0,0,0,0,size,size,size)
+                crown(head,0xffd86b,0,0,0,0,0,0,size,size,size)
+              }}:{})
+            })
+            candle(me,white,0,1.12,-.29)
+            flame(me,0xffd35c,0,1.12,-.29,0,0,0,1,flicker,1)
           }
-          // Spectators along the kerb turning to watch the procession pass
+          // Spectators along the kerb turn with the procession
+          const passing=way(beat)
           for(const [i,sx] of [-2.4,2.4].entries()){
-            const look=Math.atan2(-sx,walkZ)
-            drawFigure(base,{x:sx,y:0,z:-1,yaw:look,coat:coatColors[(i+2)%coatColors.length],headYaw:0})
+            const toward=Math.atan2(sx,-1-passing),body=sx>0?Math.PI/2:-Math.PI/2
+            person(place,i+5,{at:[sx,-1],yaw:body+.5*angle(body,toward),look:[clamp(.5*angle(body,toward),-.8,.8),0]})
           }
           break
         }
         case 'tuska-sunscreen':{
-          // Two festival-goers in black attire & pale corpse paint taking turns with sunscreen
-          const leftApply=beat.phase==='apply-left'
-          const rightApply=beat.phase==='apply-right'
-          const pat=Math.sin(clock*7.5)*.22
-          const f1=drawFigure(base,{
-            x:-.48,y:0,z:0,yaw:-Math.PI*.5,coat:ink,skin:paleSkin,
-            rightArmX:leftApply?1.65+pat:beat.phase==='handover'?1.05:.2
-          })
-          const f2=drawFigure(base,{
-            x:.48,y:0,z:0,yaw:Math.PI*.5,coat:ink,skin:paleSkin,
-            leftArmX:rightApply?1.65+pat:beat.phase==='handover'?1.05:.2
-          })
-          if(leftApply||beat.phase==='handover')bottle(f1,white,.24,1.38,-.38,.4)
-          else bottle(f2,white,-.24,1.38,-.38,.4)
+          // Two festival-goers in black and pale face paint take turns with the sunscreen
+          const paint={kind:'kit',top:black,bottom:black,paint:0xe9e5de} as const
+          const swap=beat.phase==='handover'?beat.eased:beat.phase==='apply-right'?1:beat.phase==='admire'?1-beat.eased:0
+          const dab:Spot=[-.03+.03*Math.sin(clock*7.5),1.5+.035*Math.cos(clock*7.5),-.55],hold:Spot=[.2,1.12,-.3],give:Spot=[.1,1.15,-.36]
+          for(const n of [0,1]){
+            const side=n?1:-1,busy=n?beat.phase==='apply-right':beat.phase==='apply-left',passing=beat.phase==='handover'
+            const me=person(place,n,{at:[side*.36,0],yaw:side*Math.PI/2,tall:n?.99:1.01,dress:paint,
+              ...(busy?{left:dab,right:hold,look:[0,.02]}:passing?{right:give,look:[-.05,-.25]}:
+                beat.phase==='admire'?{look:[.5*Math.sin(beat.elapsed*2.2+n*3),.12]}:{look:[0,.22]})})
+            if(n===(swap>.5?1:0)&&beat.phase!=='admire')bottle(me,white,passing?.1:.2,passing?1.2:1.17,passing?-.38:-.32,.2)
+          }
           break
         }
         case 'harbour-umbrella':{
-          // Commuter stepping into harbour wind; umbrella flips inside-out, struggles, recovers
-          const lean=beat.phase==='gust'||beat.phase==='invert'?.26+.08*Math.sin(clock*9):0
-          const fig=drawFigure(base,{
-            x:0,y:0,z:0,yaw:0,coat:0x2b5a8a,
-            gait:beat.phase==='stride'?beat.elapsed*5:0,
-            rightArmX:1.25+lean,leftArmX:beat.phase==='invert'?1.1:0
-          })
-          const uBase=transform(fig,.24,1.18,-.28,-.35-lean,0,Math.sin(clock*8)*.12*(beat.phase==='invert'?1:.2))
-          if(beat.phase==='invert')umbrellaInverted(uBase)
+          // A commuter meets the harbour wind. The umbrella flips inside out and recovers.
+          const gust=beat.phase==='gust'?beat.eased:beat.phase==='invert'?1:beat.phase==='recover'?1-beat.eased:0
+          const shake=.05*gust*Math.sin(clock*9),flipped=beat.phase==='invert'
+          const hold:Spot=[.13+shake,1.3+.06*gust,-.24-.1*gust]
+          const me=person(place,0,{at:[0,0],bow:.22*gust,dress:{top:0x2b5a8a},right:hold,...(gust>.3?{left:[.05+shake,1.18+.06*gust,-.24-.1*gust]}:{}),
+            look:[.1*Math.sin(clock*2),flipped?.4:-.1*gust]})
+          const uBase=transform(me,hold[0],hold[1]-.1,hold[2],-.12-.34*gust,0,Math.sin(clock*8)*.12*(flipped?1:.15))
+          if(flipped)umbrellaInverted(uBase)
           else umbrellaNormal(uBase)
           break
         }
         case 'vappu-picnic':{
-          // Festive spring group in white student caps with picnic basket and bobbing balloons
-          const walkZ=beat.phase==='gather'?0:
-            beat.phase==='parade'?lerp(0,-3.2,beat.eased):
-            beat.phase==='toast'?-3.2:
-            lerp(-3.2,-6,beat.eased)
-          const cheer=beat.phase==='toast'?1.7+.18*Math.sin(clock*6):0
-          const colors=[0xff8eb4,0x7ce0ff,0xffe066,0xa8f0a2]
+          // Students in their white caps with a picnic basket and balloons
+          const walk=(b:BeatState)=>b.phase==='gather'?0:
+            b.phase==='parade'?-3.2*b.eased:
+            b.phase==='toast'?-3.2:
+            lerp(-3.2,-6,b.eased)
+          const cheer=beat.phase==='toast'?smooth(Math.min(beat.progress,1-beat.progress)*5):0
+          const colors=[0xff8eb4,0x7ce0ff,0xffe066]
           for(let i=0;i<3;i++){
-            const fig=drawFigure(base,{
-              x:(i-1)*.92,y:0,z:walkZ+(i===1?-.35:.15),yaw:0,
-              coat:coatColors[(i+1)%coatColors.length],
-              gait:beat.phase==='parade'||beat.phase==='stroll'?clock*5+i:0,
-              rightArmX:cheer||(i===0?.75:0),
-              leftArmX:i===1?.9:0
+            const up:Spot=[.24,1.86+.05*Math.sin(clock*6+i),-.18],carry:Spot=[.27,.79,-.03]
+            const me=person(place,i,{
+              at:b=>[(i-1)*.92,walk(b)+(i===1?-.35:.15)],wears:'cap',
+              ...(i===0?{right:carry}:cheer>.02?{right:up,reach:i===1?1:cheer}:{}),
+              ...(i===1?{left:[-.22,1.13,-.2] as Spot}:{}),
+              ...(cheer>.4?{look:[(1-i)*.35,.12] as const}:{})
             })
-            vappuCap(fig,white,0,1.36,0)
-            if(i===0)basket(fig,white,.28,.82,-.12)
-            if(i===1){
-              for(let b=0;b<3;b++){
-                const sway=Math.sin(clock*2.5+b*1.7)*.14
-                balloon(fig,colors[b],-.22+(b-1)*.16,1.12,-.18,sway,0,sway)
-              }
+            if(i===0)basket(me,white,.28,.86,-.03)
+            if(i===1)for(let b=0;b<3;b++){
+              const sway=Math.sin(clock*2.5+b*1.7)*.1
+              balloon(me,colors[b],-.22,1.13,-.2,sway,0,sway+(b-1)*-.26)
             }
           }
           break
@@ -892,43 +903,32 @@ export function createSetPieces(part:Part){
             beat.phase==='brake'?lerp(1.2,-.2,beat.eased):
             beat.phase==='wait'?-.2:
             lerp(-.2,-8,beat.eased)
-          const pedalling=beat.phase==='sprint'||beat.phase==='launch'
-          const bBase=transform(base,0,0,z,0,0,pedalling?Math.sin(clock*7)*.05:0)
-          bicycle(bBase,white,0,0,0)
-          drawFigure(bBase,{
-            x:0,y:.22,z:.1,yaw:0,coat:0x2b5876,
-            gait:pedalling?clock*9:0,rightArmX:.85,leftArmX:.85
-          })
+          const me=person(place,0,{at:[0,z],pose:'cycle',dress:{top:0x2b5876,cap:0xf5c418},
+            ...(beat.phase==='wait'?{look:[.7*Math.sin(beat.elapsed*2.1),.3]}:{})})
+          panniers(me)
           break
         }
         case 'training-sprint':{
-          const z=beat.phase==='dash'?lerp(5.5,.2,beat.eased):
-            beat.phase==='miss'||beat.phase==='watch'?.2:
-            lerp(.2,-5.5,beat.eased)
-          const yaw=beat.phase==='jog'?Math.PI*.15:0
-          const gait=beat.phase==='dash'?clock*11:beat.phase==='jog'?clock*6.5:0
-          drawFigure(base,{
-            x:0,y:0,z,yaw,coat:0x8f3d48,gait,
-            rightArmX:beat.phase==='watch'?1.15:beat.phase==='miss'?.5:0,
-            headYaw:beat.phase==='miss'?Math.sin(clock*3)*.65:0
+          // Runs for the tram, misses it, catches their breath and jogs on
+          const spent=beat.phase==='miss'?smooth(beat.progress*2):beat.phase==='watch'?1-smooth((beat.progress-.7)/.3):0
+          person(place,0,{
+            at:b=>[0,b.phase==='dash'?lerp(5.5,.2,b.progress):b.phase==='jog'?lerp(.2,-5.5,b.progress):.2],
+            dress:{kind:'kit',top:0x8f3d48,bottom:0x22262e},
+            ...(spent>.05?{bow:.62*spent+.03*Math.sin(clock*5),reach:spent,look:[0,.5*spent],left:[-.12,.58,-.2],right:[.12,.58,-.2]}:{})
           })
           break
         }
         case 'student-overalls':{
           const overallColors=[0xd93b3b,0x2e8b57,0xf2c929,0x2a6fb8,0x8b4da8,0xe87424]
-          const z=beat.phase==='march'?lerp(4.5,0,beat.eased):
-            beat.phase==='cheer'||beat.phase==='turn'?0:
-            lerp(0,-4.5,beat.eased)
-          const wave=beat.phase==='cheer'?1.75+.2*Math.sin(clock*6.5):0
+          const cheer=beat.phase==='cheer'?smooth(Math.min(beat.progress,1-beat.progress)*5):0
           for(let i=0;i<6;i++){
-            const col=i%3,row=Math.floor(i/3)
-            const fig=drawFigure(base,{
-              x:(col-1)*.78,y:0,z:z+row*.85,yaw:beat.phase==='turn'?Math.sin(beat.eased*Math.PI)*.45:0,
-              coat:overallColors[i],
-              gait:beat.phase==='march'||beat.phase==='stroll'?clock*5.2+i*.4:0,
-              rightArmX:wave,leftArmX:wave*.7
+            const col=i%3,row=Math.floor(i/3),wave=.07*Math.sin(clock*6.5+i)
+            person(place,i,{
+              at:b=>[(col-1)*.84,(b.phase==='march'?lerp(4.5,0,b.eased):b.phase==='stroll'?-4.5*b.eased:0)+row*.95],
+              yaw:beat.phase==='turn'?Math.sin(beat.eased*Math.PI)*(col-1)*-.6:0,
+              wears:'cap',dress:{kind:'overall',top:overallColors[i],bottom:overallColors[i]},
+              ...(cheer>.02?{reach:cheer,right:[.36+wave,1.91,-.12] as Spot,...(i%2?{left:[-.36+wave,1.9,-.12] as Spot}:{}),look:[0,.18*cheer] as const,singing:.012*cheer}:{})
             })
-            vappuCap(fig,white,0,1.36,0)
           }
           break
         }
@@ -938,40 +938,38 @@ export function createSetPieces(part:Part){
           dryingRack(base,white,1.6,0,-1.1)
           for(let i=0;i<4;i++){
             const rx=i<2?-2.1+i*.95:1.1+(i-2)*.95
-            const sway=Math.sin(clock*2.2+i*1.1)*(beat.phase==='breeze'?.22:.1)
+            const sway=Math.sin(clock*2.2+i*1.1)*(beat.phase==='breeze'?.22:.05)
             ragRug(base,rugTints[i],rx,1.58,-1.1,sway,0,0)
           }
-          const scrub=beat.phase==='scrub'?Math.sin(clock*8)*.35:0
-          const lift=beat.phase==='hang'?1.35:beat.phase==='wring'?.95:.65
-          drawFigure(base,{x:-.65,y:0,z:.75,yaw:Math.PI,coat:0x3a6e5c,rightArmX:lift+scrub,leftArmX:lift-scrub})
-          drawFigure(base,{x:.65,y:0,z:.75,yaw:Math.PI,coat:0xd6963a,rightArmX:lift-scrub,leftArmX:lift+scrub})
+          // Each works on the rug in front of them.
+          for(const n of [0,1]){
+            const scrub=beat.phase==='scrub'?.14*Math.sin(clock*8+n*2):0,rest=beat.phase==='breeze'
+            const h=beat.phase==='hang'?1.5:beat.phase==='wring'?1.02:1.12
+            person(place,n,{at:[n?1.1:-1.15,-.5],yaw:0,bow:rest?0:.14,dress:{top:n?0xd6963a:0x3a6e5c},
+              ...(rest?{look:[n?.5:-.5,.02]}:{left:[-.17,h-scrub,-.5],right:[.17,h+scrub,-.5],look:[0,beat.phase==='hang'?.12:-.25]})})
+          }
           break
         }
         case 'sofa-measure':{
-          const tiltZ=beat.phase==='tilt'?Math.sin(beat.eased*Math.PI)*.34:0
-          orangeSofa(base,white,0,tiltZ*.45,-1.1,0,0,tiltZ)
-          const shrug=beat.phase==='shrug'?1.05:beat.phase==='measure'?.9:.35
-          const lookBack=beat.phase==='compare'||beat.phase==='tilt'?Math.PI:0
-          drawFigure(base,{x:-.85,y:0,z:.65,yaw:lookBack,coat:0x2c4e6e,rightArmX:shrug,leftArmX:shrug*.6})
-          drawFigure(base,{x:.85,y:0,z:.65,yaw:lookBack,coat:0x493d6e,rightArmX:shrug*.6,leftArmX:shrug})
-          if(beat.phase==='measure'||beat.phase==='compare'){
-            tapeMeasure(base,0xf5cb24,0,1.05,.65)
+          // Will it fit in the tram? They measure, compare, tilt and give up.
+          const tilt=beat.phase==='tilt'?Math.sin(beat.eased*Math.PI)*.3:0,lift=beat.phase==='tilt'?smooth(Math.min(beat.progress,1-beat.progress)*6):0
+          orangeSofa(base,white,0,tilt*1.1,-1.15,0,0,tilt)
+          const measuring=beat.phase==='measure'||beat.phase==='compare',shrug=beat.phase==='shrug'?smooth(Math.min(beat.progress,1-beat.progress)*5):0
+          for(const n of [0,1]){
+            const side=n?1:-1,y=tilt*1.1+.27+side*.8*Math.sin(tilt)
+            person(place,n,{at:[side*.8,-.3],yaw:0,dress:{top:n?0x493d6e:0x2c4e6e},
+              ...(measuring?{[n?'right':'left']:[side*.02,1.03,-.3],look:beat.phase==='compare'?[side*.75,.02]:[side*.25,-.4]}:
+                lift>.02?{bow:.62*lift,rise:-.2*lift,reach:lift,left:[-.16,y,-.36],right:[.16,y,-.36],look:[0,.15*lift]}:
+                {reach:shrug,left:[-.36,1.08,-.24],right:[.36,1.08,-.24],look:[side*.7*shrug,.05]})})
           }
+          if(measuring)tapeMeasure(base,0xf5cb24,0,1.05,-.6,0,0,0,1.18,1,1)
           break
         }
         case 'march-sun':{
-          const tilt=beat.phase==='arrive'?0:
-            beat.phase==='tilt-up'?lerp(0,-.42,beat.eased):
-            beat.phase==='bask'?-.42:
-            lerp(-.42,0,beat.eased)
-          for(let i=0;i<4;i++){
-            const fig=drawFigure(base,{
-              x:(i-1.5)*.92,y:0,z:0,yaw:0,coat:coatColors[i%coatColors.length],
-              gait:beat.phase==='arrive'?clock*4:0,
-              headYaw:Math.sin(clock*.7+i)*.08
-            })
-            if(tilt<-.1)headMesh(fig,skinTone,0,1.32,-.04,tilt,0,0)
-          }
+          // The first sun of the year. Everybody stops, faces it and closes the day.
+          const tilt=beat.phase==='arrive'?0:beat.phase==='tilt-up'?beat.eased:beat.phase==='bask'?1:1-beat.eased
+          for(let i=0;i<4;i++)person(place,i,{at:[(i-1.5)*.92,.12*(i%2)],yaw:.12*(1.5-i),dress:{top:coatColors[i]},bow:-.05*tilt,
+            look:[(1-tilt)*.4*Math.sin(clock*.7+i*2),.05+.42*tilt]})
           break
         }
         case 'outdoor-concert':{
@@ -982,85 +980,81 @@ export function createSetPieces(part:Part){
             const glow=Math.sin(clock*pulse+i*1.1)>-.2
             if(glow)stageLamp(base,lampColors[i],-3.5+i*1.4,5.2,2.1)
           }
-          // 3 band members performing on the elevated stage deck
+          // The band faces the audience: two guitars and a singer
+          const playing=beat.phase!=='bow',bend=playing?0:.6*Math.sin(beat.progress*Math.PI)
           for(let i=0;i<3;i++){
-            const jump=beat.phase==='encore'?Math.abs(Math.sin(clock*6+i))*.22:0
-            drawFigure(base,{
-              x:(i-1)*2.1,y:1.1+jump,z:.2,yaw:0,coat:ink,
-              rightArmX:beat.phase==='bow'?.3:1.2+Math.sin(clock*7+i)*.35,
-              leftArmX:beat.phase==='bow'?.3:.9+Math.cos(clock*6+i)*.25
-            })
+            const jump=beat.phase==='encore'&&i!==1?Math.abs(Math.sin(clock*6+i))*.12:0,strum=.07*Math.sin(clock*11+i)
+            const me=person(place,i,{at:[(i-1)*2.1,1.15],y:1.1+jump,yaw:Math.PI,dress:{top:black,bottom:0x24262c},bow:bend,
+              look:[i===1?.25*Math.sin(clock*.8):.2*Math.sin(clock+i),i===1?.06:-.16],
+              ...(i===1?{tall:1,...(playing?{left:[-.03,1.42,-.3] as Spot,right:[.05,1.36,-.29] as Spot,singing:beat.phase==='soundcheck'?0:.02*Math.max(0,Math.sin(clock*4.6))}:{})}:
+                {left:[-.5,1.12,-.24] as Spot,right:[.1,.98+strum,-.27] as Spot})})
+            if(i===1)micStand(me,white,0,0,-.3)
+            else guitar(me,white,.08,1,-.2,0,0,-.14)
           }
-          // 10 swaying concertgoers facing the stage
+          // The audience sways and lifts its hands
           for(let i=0;i<10;i++){
-            const row=Math.floor(i/5),col=i%5
-            const bounce=beat.phase==='encore'?Math.abs(Math.sin(clock*5.5+i))*.14:0
-            const handsUp=beat.phase==='encore'?1.85+Math.sin(clock*6+i)*.2:beat.phase==='verse'?1.1:.3
-            drawFigure(base,{
-              x:(col-2)*1.35+(row?.5:0),y:bounce,z:4.8+row*1.55,yaw:Math.PI,
-              coat:coatColors[i%coatColors.length],rightArmX:handsUp,leftArmX:handsUp*.85
+            const row=Math.floor(i/5),col=i%5,loud=beat.phase==='encore',up=loud?i%4!==3:beat.phase==='verse'?i%3===0:false
+            const sway=Math.sin(clock*(loud?5.5:2.2)+i*.7),high=1.84+.08*Math.sin(clock*5.5+i)
+            person(place,i+3,{
+              at:[(col-2)*1.2+(row?.5:0),4.4+row*1.35],y:loud?.06*Math.abs(Math.sin(clock*5.5+i)):0,lean:.04*sway,
+              look:[.08*sway,.2],...(up?{right:[.33+.06*sway,high,-.2] as Spot,...(i%2?{left:[-.33+.06*sway,high-.03,-.2] as Spot}:{})}:{})
             })
           }
           break
         }
         case 'market-stalls':{
           for(let i=0;i<3;i++){
-            const tx=(i-1)*3.65
+            const tx=(i-1)*3.65,hi=beat.phase==='wave'
             marketTent(base,white,tx,0,0)
-            const wave=beat.phase==='wave'?1.65+Math.sin(clock*7+i)*.25:beat.phase==='weigh'?.9:.45
-            drawFigure(base,{x:tx,y:0,z:-.2,yaw:0,coat:0xeb641e,rightArmX:wave,leftArmX:.45})
+            // Behind the counter, towards the customers
+            person(place,i,{at:[tx,.12],yaw:Math.PI,dress:{top:0xeb641e,cap:0xf7f4ec},
+              ...(hi?{right:[.34+.08*Math.sin(clock*7+i),1.78,-.16] as Spot,look:[0,.05] as const}:
+                beat.phase==='browse'?{look:[.4*Math.sin(clock*.8+i),0] as const}:
+                {left:[-.16,1.1,-.42] as Spot,right:[.16,1.12+(beat.phase==='weigh'?.06*Math.sin(clock*4+i):0),-.42] as Spot,look:[0,-.25] as const})})
           }
           for(let i=0;i<4;i++){
-            const sx=(i-1.5)*2.5+Math.sin(clock*.7+i)*.55
-            const sz=2.15+(beat.phase==='handover'?-.35:0)
-            drawFigure(base,{
-              x:sx,y:0,z:sz,yaw:Math.PI,coat:coatColors[i%coatColors.length],
-              gait:beat.phase==='browse'?clock*3.5+i:0,
-              rightArmX:beat.phase==='handover'?1.05:.2
+            const near=beat.phase==='handover'?smooth(Math.min(beat.progress,1-beat.progress)*5):0
+            const home=[-4,-3.2,.1,3.7][i]
+            person(place,i+3,{
+              at:(b,t)=>[home+(b.phase==='browse'?.45*Math.sin(b.progress*Math.PI*2)*(i%2?1:-1):0),1.95+(i%2)*.12],
+              reach:near,...(near>.02?{right:[.12,1.12,-.42] as Spot}:{}),look:[.2*Math.sin(clock*.9+i),beat.phase==='wave'?.05:-.28]
             })
           }
           break
         }
         case 'helsinki-cup':{
-          const jerseyColors=[0x1f6fd4,0xd93838]
-          const huddle=beat.phase==='huddle'||beat.phase==='count'
-          const ballX=beat.phase==='pass'?Math.sin(clock*3.6)*2.4:0
-          const ballZ=beat.phase==='pass'?Math.cos(clock*3.6)*1.2:.8
-          soccerBall(base,white,ballX,Math.abs(Math.sin(clock*5))*.18,ballZ)
-          // Coach counting players on fingers
-          drawFigure(base,{
-            x:0,y:0,z:-2.4,yaw:0,coat:ink,
-            headYaw:beat.phase==='count'?Math.sin(clock*3.5)*.75:0,
-            rightArmX:beat.phase==='count'?1.25:beat.phase==='cheer'?1.7:.35
-          })
+          // Junior football: a few passes, then the coach counts everybody into a huddle
+          const kits=[0x1f6fd4,0xd93838],passing=beat.phase==='pass',cheering=beat.phase==='cheer'
+          const ball=passing?beat.progress*6:0,from=Math.floor(ball)%6,hop=ball%1,spot=(i:number)=>[Math.cos(i*Math.PI/3)*2.7,Math.sin(i*Math.PI/3)*1.9]
+          const [ax,az]=spot(from),[bx,bz]=spot((from+1)%6)
+          const ballX=passing?lerp(ax,bx,hop):2.7,ballZ=passing?lerp(az,bz,hop):.35
+          soccerBall(base,white,ballX,.12*Math.sin(hop*Math.PI),ballZ)
+          person(place,6,{at:[0,-2.5],yaw:Math.PI,dress:{top:ink,cap:ink},look:[beat.phase==='count'?.7*Math.sin(clock*2.2):.2*Math.sin(clock),-.18],
+            ...(beat.phase==='count'?{right:[.16,1.3+.05*Math.sin(clock*7),-.5] as Spot}:cheering?{right:[.36,1.9,-.12] as Spot,left:[-.36,1.9,-.12] as Spot}:{})})
           for(let i=0;i<6;i++){
-            const ang=i*Math.PI/3
-            const rad=huddle?1.65:3.2
-            const px=Math.cos(ang)*rad,pz=Math.sin(ang)*rad*.7
-            drawFigure(base,{
-              x:px,y:0,z:pz,yaw:Math.atan2(-px,-2.4-pz),
-              coat:jerseyColors[i%2],
-              gait:beat.phase==='pass'?clock*6+i:0,
-              rightArmX:beat.phase==='cheer'?1.85:.25,leftArmX:beat.phase==='cheer'?1.7:.2
-            })
+            const size=.72,ang=i*Math.PI/3
+            const way=(b:BeatState)=>{
+              const close=b.phase==='huddle'?smooth(b.progress*1.4):b.phase==='count'?1:b.phase==='cheer'?1-smooth((b.progress-.45)/.55):0,r=lerp(3.2,1.55,close)
+              return [Math.cos(ang)*r,Math.sin(ang)*r*.75-.25*close] as const
+            }
+            const [px,pz]=way(beat),face=passing?Math.atan2(px-ballX,pz-ballZ):Math.atan2(px,pz+2.5)
+            const up=cheering?smooth(Math.min(beat.progress*4,(1-beat.progress)*2.2)):0
+            person(place,i,{at:way,yaw:face,stage:'child',dress:{kind:'kit',top:kits[i%2],bottom:i%2?0xf2f0ea:0x20242c},look:[0,passing?-.2:.22],
+              ...(up>.02?{reach:up,left:[-.34*size,1.93*size,-.1] as Spot,right:[.34*size,1.93*size,-.1] as Spot}:{})})
           }
           break
         }
         case 'brass-parade':{
-          const z=beat.phase==='march-in'?lerp(6.5,0,beat.eased):
-            beat.phase==='fanfare'||beat.phase==='sway'?0:
-            lerp(0,-6.5,beat.eased)
-          const marching=beat.phase==='march-in'||beat.phase==='march-out'
+          const blow=beat.phase==='fanfare'?.16:0
           for(let i=0;i<5;i++){
-            const col=i===0?0:(i%2?-.85:.85)
-            const row=i===0?0:Math.ceil(i/2)*1.2
-            const sway=beat.phase==='sway'?Math.sin(clock*4+i)*.18:0
-            const fig=drawFigure(base,{
-              x:col,y:0,z:z+row,yaw:sway,coat:0x1b355e,
-              gait:marching?clock*5.4+i*.3:0,
-              rightArmX:1.15,leftArmX:1.1
+            const col=i===0?0:(i%2?-.85:.85),row=i===0?0:Math.ceil(i/2)*1.2
+            const me=person(place,i,{
+              at:b=>[col,(b.phase==='march-in'?lerp(6.5,0,b.progress):b.phase==='march-out'?lerp(0,-6.5,b.progress):0)+row],
+              yaw:beat.phase==='sway'?.16*Math.sin(beat.progress*Math.PI*4):0,tall:1,look:[0,blow],
+              dress:{kind:'overall',top:0x1b355e,bottom:0x1b355e,cap:0xf2f0ea},
+              left:[-.03,1.545+blow*.9,-.36],right:[.045,1.56+blow*.8,-.3]
             })
-            brassHorn(fig,gold,0,1.22,-.18,beat.phase==='fanfare'?-.22:0,0,0)
+            brassHorn(me,white,0,1.605+blow*.12,-.135,blow*1.1,0,0)
           }
           break
         }
@@ -1077,26 +1071,26 @@ export function createSetPieces(part:Part){
           craneJib(jibBase,white,0,0,0)
           craneLoad(jibBase,white,0,dropY,trolleyZ,0,Math.sin(clock*1.5)*.08,0)
           if(Math.sin(clock*4)>0)craneBeacon(jibBase,0xff2e24,0,1.25,12.1)
-          for(const sx of [-2.4,2.4]){
-            const wFig=drawFigure(base,{x:sx,y:0,z:2.4,yaw:Math.atan2(-sx,-2.4),coat:0xe88b1a,rightArmX:.8})
-            hardhat(wFig,white,0,1.28,0)
-          }
+          // One guides the load by hand signals, the other watches it
+          for(const [i,sx] of [-2.4,2.4].entries())person(place,i,{at:[sx,2.4],yaw:Math.atan2(sx,2.4)*.5+(i?.3:-.3),wears:'hardhat',
+            dress:{kind:'work',top:i?0xe8772a:0xd9dc35,bottom:0x2b3340,cap:i?0xf4f4ee:0xffd22b},look:[.2*Math.sin(clock*.6+i),.38],
+            ...(i?{}:{right:[.42,1.62+.12*Math.sin(clock*3),-.1] as Spot})})
           break
         }
         case 'ice-rink':{
           rinkBoards(base,white,0,0,0)
           for(const sx of [-5.8,5.8])for(const sz of [-3.8,3.8])rinkLamp(base,0xffe7a3,sx,4.45,sz)
+          const eight=(b:BeatState)=>b.phase==='figure-eight'?smooth(Math.min(b.progress,1-b.progress)*5):0
           for(let i=0;i<6;i++){
-            const theta=clock*(beat.phase==='spin'?1.8:.9)+i*Math.PI/3
-            const sx=Math.sin(theta)*4.2
-            const sz=beat.phase==='figure-eight'?Math.sin(theta*2)*2.4:Math.cos(theta)*2.5
-            const dx=Math.cos(theta)*4.2
-            const dz=beat.phase==='figure-eight'?Math.cos(theta*2)*4.8:-Math.sin(theta)*2.5
-            const yaw=beat.phase==='spin'?clock*5+i:Math.atan2(dx,dz)
-            drawFigure(base,{
-              x:sx,y:.08,z:sz,yaw,coat:coatColors[i%coatColors.length],
-              gait:clock*3.2+i,rightArmX:.55,leftArmX:.55
-            })
+            const path:Way=(b,t)=>{
+              const a=t*.55+i*(Math.PI/3+.09),w=eight(b)
+              return [4.2*Math.sin(a),2.6*lerp(Math.cos(a),Math.sin(a*2)*.85,w)]
+            }
+            const [x,z]=path(beat,clock),[px,pz]=path(sample(clock-.04),clock-.04),spin=beat.phase==='spin'&&i%3===0
+            // Whole turns, so that a spin ends the way it began.
+            person(place,i,{at:spin?[x,z]:path,y:.09,yaw:Math.atan2(px-x,pz-z)+(spin?beat.eased*Math.PI*8:0),skates:true,bow:spin?0:.16,
+              dress:{top:coatColors[i%coatColors.length]},...(i%3===1?{stage:'child' as const}:{}),
+              ...(spin?{left:[.04,1.2,-.2] as Spot,right:[-.04,1.2,-.2] as Spot}:{})})
           }
           break
         }

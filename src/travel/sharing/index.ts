@@ -84,11 +84,11 @@ export function createSharing(data?: unknown, routes: Record<string,Pick<RouteDa
     for (const tables of targets.values()) tables.sort((a, b) => a[0][0] - b[0][0])
   }
 
-  const derived = new Map<string,Knot[][]>()
+  const derived = new Map<string,Map<string,Knot[][]>>()
   function ranges(from: string, to: string) {
     const a = routes[from], b = routes[to]
     if (!a?.of && !b?.of) return pairs.get(from)?.get(to) ?? []
-    const id = from+'|'+to, known = derived.get(id)
+    const row = derived.get(from) ?? new Map<string,Knot[][]>(), known = row.get(to)
     if (known) return known
     const one = a?.of ?? from, two = b?.of ?? to
     const whole = Math.min(a?.length ?? 0, b?.length ?? 0)
@@ -96,7 +96,7 @@ export function createSharing(data?: unknown, routes: Record<string,Pick<RouteDa
     const everything = {from: 0, to: Infinity, shift: 0}, p = a?.common ?? everything, q = b?.common ?? everything
     const result = tables.map(knots => cut(knots, p.from, p.to, 0, 0)).filter(k => k.length)
       .map(knots => flip(cut(flip(knots), q.from, q.to, q.shift, p.shift))).filter(k => k.length)
-    derived.set(id, result)
+    derived.set(from, row.set(to, result))
     return result
   }
 

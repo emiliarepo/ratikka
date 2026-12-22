@@ -4,7 +4,7 @@ import math
 import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import Affine
-from scipy.ndimage import binary_dilation
+from scipy.ndimage import binary_dilation, uniform_filter
 from scipy.spatial import cKDTree
 import shapely as sh
 from shapely import Point, LineString, box
@@ -121,17 +121,36 @@ def heal_slivers(ground, passes=2):
 _ORPHAN_SPECK = (CURB, CYCLE)
 
 
-def heal_orphan_specks(ground):
-    """Dissolve isolated 1-texel CURB/CYCLE specks with no matching 4-neighbour."""
-    if ground.shape[0] < 3 or ground.shape[1] < 3:
-        return ground
+# A kerb of 15 cm meets a cell centre at least once in so many cells of its own line.
+KERB_GAP = 3
+
+
+def alone(ground):
+    """Kerb and cycle path cells, without the outermost ring, that belong to no line.
+
+    The edge codes draw a kerb between two cell centres, so its own cells may lie apart.
+    That takes a change of material across the kerb. A kerb through a lawn has none, and
+    would leave a row of dots. A cycle path has no such code and needs a neighbour.
+    """
     c = ground[1:-1, 1:-1]
     n, s, w, e = ground[:-2, 1:-1], ground[2:, 1:-1], ground[1:-1, :-2], ground[1:-1, 2:]
-    cand = np.isin(c, _ORPHAN_SPECK)
-    isolated = cand & (n != c) & (s != c) & (w != c) & (e != c)
+    beside = (n == c) | (s == c) | (w == c) | (e == c)
+    border = (n != s) | (w != e)
+    kerb = np.isin(ground, CURB)
+    size = 2*KERB_GAP+1
+    line = (uniform_filter(kerb.astype('f4'), size, mode='constant')*size*size > 1.5)[1:-1, 1:-1]
+    return np.isin(c, _ORPHAN_SPECK) & ~beside & ~((c == CURB) & line & border)
+
+
+def heal_orphan_specks(ground):
+    """Dissolve single CURB/CYCLE cells that belong to no line."""
+    if ground.shape[0] < 3 or ground.shape[1] < 3:
+        return ground
+    isolated = alone(ground)
     if not isolated.any():
         return ground
     out = ground.copy()
+    n, s, w, e = ground[:-2, 1:-1], ground[2:, 1:-1], ground[1:-1, :-2], ground[1:-1, 2:]
     rows, cols = np.nonzero(isolated)
     for r, col in zip(rows.tolist(), cols.tolist()):
         vals = [int(v) for v in (n[r, col], s[r, col], w[r, col], e[r, col]) if int(v) != 255]
@@ -244,9 +263,9 @@ class Space:
 
     def textures(self,i,k,factor):
         x,z = i*T,k*T
-        # Two sliver passes and one speck pass each read one neighbour.
+        # Two sliver passes read one neighbour each, and the speck pass reads KERB_GAP.
         # Repair the guard texel with the same context as the adjacent tile.
-        radius = 3
+        radius = 2+KERB_GAP
         margin = (radius+1)/factor
         area = box(x-margin,z-margin,x+T+margin,z+T+margin)
         n = T*factor+2*(radius+1)

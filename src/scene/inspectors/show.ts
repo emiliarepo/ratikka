@@ -1,7 +1,9 @@
+import {lampLevel} from '../../vehicles/saloon/layout.js'
 import * as T from 'three'
 import {batches,transform} from '../../life/people/kit.js'
 import {roomLight} from '../../stations/rail/hall-light.js'
-import {pedestrians} from '../../life/people/people.js'
+import {keepClear} from '../../life/people/clear.js'
+import {createPeople} from '../../life/people/crowd.js'
 import type {StreetPerson} from '../../life/people/index.js'
 import {clamp,mix,smooth} from '../../core/route.js'
 import type {Pedestrian} from '../../travel/session.js'
@@ -41,7 +43,7 @@ function art(part:ReturnType<typeof batches>['part']){
   const drop=part(40,({ball})=>ball(0xffffff,0,0,0,.07,.07,.07))
   const ripple=part(2,({tube})=>{tube(0xffffff,0,0,0,1,.035,36)})
   const broom=part(2,({rod,box})=>{
-    rod(0xc98f4b,new T.Vector3(0,.95,-.15),new T.Vector3(0,.06,-.72),.014)
+    rod(0xc98f4b,new T.Vector3(0,1.22,-.12),new T.Vector3(0,.06,-.72),.014)
     box(0xb03a2e,0,.05,-.74,.3,.045,.075)
     box(0xe7d9a8,0,.02,-.74,.29,.04,.07)
   })
@@ -86,16 +88,17 @@ export function createShow(){
   root.name='Lipuntarkastus'
   root.add(people,figure)
   const cast=batches(people),alone=batches(figure)
-  cast.setShadows(false)
   // The Metro has no sun or sky. Its stations light their own people, and this is ours.
   const roof={value:-1e6}
   for(const {materials:{cloth,paint}} of [cast,alone]){roomLight(cloth,roof,.7);roomLight(paint,roof,.7)}
-  const person=pedestrians(cast.part),player=pedestrians(alone.part),props=art(cast.part)
+  const crew=createPeople(people,cast.part),flyer=createPeople(figure,alone.part),props=art(cast.part)
+  cast.setShadows(false);crew.setShadows(false);flyer.setShadows(true)
+  for(const {material} of [crew,flyer])roomLight(material,roof,.7)
   const travelled=new Map<number,number>(),fine=slip()
   root.add(fine)
   let exit:Exit|undefined,time=0,watch:Point|undefined,portrait:Point|undefined,doorway:Point|undefined
   let path:ReturnType<typeof flight>|undefined,duration=0,landed=false
-  const target=new T.Vector3()
+  const target=new T.Vector3(),sweep=new T.Matrix4()
 
   function shot(air:Air):Point|undefined{
     if(exit?.kind!=='flight')return
@@ -143,6 +146,10 @@ export function createShow(){
         portrait=facing(next.landing.foot,air)
       }else{
         path=undefined
+        // The whole lane, the target and the camera behind it.
+        const {length,house}=next,end=next.at(length),near=next.at(Math.max(0,length-1)),d=Math.hypot(end.x-near.x,end.z-near.z)||1
+        keepClear([...Array.from({length:Math.ceil(length)+1},(_,i)=>({...next.at(Math.min(i,length)),radius:1.5})),
+          {...end,radius:Math.max(1.9,house+.8)},{...end,x:end.x+(end.x-near.x)/d*1.6,z:end.z+(end.z-near.z)/d*1.6,radius:1.4}])
         duration=next.length?Math.max(1.6,2*next.length/6.4):.01
         watch=undefined
         portrait=facing(next.at(next.length),air)
@@ -154,19 +161,24 @@ export function createShow(){
     skip(){if(exit)time=Math.max(time,duration+HOLD+PORTRAIT)},
     clear(){
       exit=undefined;landed=false
+      keepClear([])
       root.visible=false
       travelled.clear()
     },
     dispose(){
-      cast.dispose();alone.dispose();root.removeFromParent()
+      crew.dispose();flyer.dispose();cast.dispose();alone.dispose();root.removeFromParent()
       fine.geometry.dispose();fine.material.map?.dispose();fine.material.dispose()
     },
     /** Place everything for this frame. Returns true on the frame the scene ends. */
     draw(dt:number,clock:number,light:Light,actors:readonly Actor[],camera:T.PerspectiveCamera,
       frame:(fov:number)=>void,wearing:boolean){
       const season=light.season??'summer'
+      // On board they stand in the light of the saloon, like the passengers.
+      const lit=exit||roof.value>0?0:lampLevel(light.night)
+      crew.material.emissive.setScalar(lit)
+      cast.materials.cloth.emissive.setScalar(lit)
       root.visible=true
-      cast.reset();alone.reset()
+      cast.reset();alone.reset();crew.begin();flyer.begin()
       fine.visible=wearing&&!exit
       if(fine.visible){
         const sway=.05*Math.sin(clock*1.7)
@@ -176,7 +188,7 @@ export function createShow(){
         fine.material.color.setScalar(1-.62*light.night)
       }
       let done=false
-      const crew=[...actors]
+      const present=[...actors]
       if(exit){
         time+=dt
         done=time>=duration+HOLD+PORTRAIT
@@ -185,16 +197,16 @@ export function createShow(){
         const showing=time>=duration+HOLD
         if(showing&&portrait){
           const yaw=Math.atan2(end.x-portrait.x,end.z-portrait.z)
-          crew.push({id:PLAYER,x:end.x,y:end.y,z:end.z,yaw,speed:0,pose:'stand',fined:true})
+          present.push({id:PLAYER,x:end.x,y:end.y,z:end.z,yaw,speed:0,pose:'stand',fined:true})
           const near=1-.12*smooth((time-duration-HOLD)/PORTRAIT)
           camera.position.set(end.x+(portrait.x-end.x)*near,portrait.y,end.z+(portrait.z-end.z)*near)
           camera.lookAt(end.x,end.y+1.5,end.z)
           frame(38)
         }
         if(exit.kind==='flight'&&path)fly(exit.landing,path,season,showing,camera,frame,clock)
-        else if(exit.kind==='slide')curl(exit,showing,crew,camera,frame,season,clock)
+        else if(exit.kind==='slide')curl(exit,showing,present,camera,frame,season,clock)
       }
-      for(const a of crew){
+      for(const a of present){
         // Nobody stands in front of the portrait.
         if(a.officer&&exit&&portrait&&time>=duration+HOLD){
           const end=exit.kind==='flight'?exit.landing.foot:exit.at(exit.length),dx=portrait.x-end.x,dz=portrait.z-end.z,l=Math.hypot(dx,dz)||1
@@ -202,9 +214,9 @@ export function createShow(){
         }
         const d=(travelled.get(a.id)??0)+a.speed*dt
         travelled.set(a.id,d)
-        person(a,clock,season,d,camera.position)
+        crew.draw(a,clock,season,d,camera.position)
       }
-      cast.flush();alone.flush()
+      crew.finish();flyer.finish();cast.flush();alone.flush()
       return done
     }
   }
@@ -237,7 +249,7 @@ export function createShow(){
     figure.position.set(p.x,p.y-sunk,p.z)
     figure.rotation.set(spin,heading+Math.PI,0,'YXZ')
     const kick=after>0?.45*Math.max(0,1-after/HOLD)+.12:1
-    player({id:PLAYER,x:0,y:-.95,z:0,yaw:0,speed:time<0?0:2,pose:time<0?'stand':'walk',fined:after>0,
+    flyer.draw({id:PLAYER,x:0,y:-.95,z:0,yaw:0,speed:time<0?0:2,pose:time<0?'stand':'walk',fined:after>0,
       footing:{phase:time*(after>0?7:13),effort:time<0?0:kick,run:after>0?0:1,rise:()=>0}},clock,season,0,null)
     if(time<DOORWAY&&doorway){
       if(time<0){
@@ -269,7 +281,7 @@ export function createShow(){
     }
   }
   function exitDoor(){return exit?.kind==='flight'?exit.door:{x:0,y:0,z:0}}
-  function curl(run:Extract<Exit,{kind:'slide'}>,showing:boolean,crew:Actor[],camera:T.PerspectiveCamera,frame:(fov:number)=>void,season:string,clock:number){
+  function curl(run:Extract<Exit,{kind:'slide'}>,showing:boolean,present:Actor[],camera:T.PerspectiveCamera,frame:(fov:number)=>void,season:string,clock:number){
     const f=Math.min(1,time/duration),along=run.length*(1-(1-f)**2),speed=run.length?2*run.length/duration*(1-f):0
     const p=run.at(along),end=run.at(run.length)
     const near=run.at(Math.max(0,run.length-1)),dx=end.x-near.x||Math.sin(p.bearing),dz=end.z-near.z||-Math.cos(p.bearing),d=Math.hypot(dx,dz)
@@ -277,18 +289,24 @@ export function createShow(){
     if(run.house)props.house(transform(null,end.x,end.y,end.z),undefined,0,0,0,0,0,0,run.house/1.1,1,run.house/1.1)
     // Two inspectors sweep the platform in front, as in curling.
     for(const i of [0,1]){
-      const stop=smooth((f-.8)/.2),lead=mix(1.45+i*.35,i?.5:-.3,stop),aside=mix(i?.62:-.22,.95+i*.1,stop),stroke=speed>.2?.13*Math.sin(clock*17+i*2):0
+      // They step out of the lane before the passenger comes past.
+      const stop=smooth((f-.62)/.14),lead=mix(1.45+i*.35,i?.55:-.35,smooth((f-.84)/.16)),aside=mix(i?.62:-.22,1.15+i*.1,stop),
+        stroke=speed>.2?.13*(1-stop)*Math.sin(clock*17+i*2):0
       const x=p.x+u*lead+run.inward.x*aside,z=p.z+v*lead+run.inward.z*aside,
         turn=mix(yaw,Math.atan2(run.inward.x,run.inward.z),stop)
-      crew.push({id:OFFICERS[i],x,y:p.y,z,yaw:turn,speed,pose:speed>.2?'walk':'stand',officer:true,checking:speed>.2})
-      props.broom(transform(null,x,p.y,z,0,turn+stroke*1.6),undefined,stroke,0,0)
+      // The broom sweeps in front, and stands upright when the work is done.
+      transform(null,mix(stroke,.1,stop),.32*stop,.42*stop,-.477*stop,stroke*1.6,0,1,1,1,sweep)
+      const grip=(y:number,back:number)=>{const g=target.set(0,y,back).applyMatrix4(sweep);return [g.x,g.y,g.z] as const}
+      present.push({id:OFFICERS[i],x,y:p.y,z,yaw:turn,speed,pose:speed>.2?'walk':'stand',officer:true,
+        bow:.24*(1-stop),look:[0,-.4],hands:{right:grip(1.1,-.182),left:grip(.76,-.358)}})
+      props.broom(transform(null,x,p.y,z,0,turn).multiply(sweep))
     }
     if(showing){figure.visible=false;return}
     figure.visible=true
     figure.position.set(p.x,p.y+.17,p.z)
     // Flat out, turning slowly like the stone.
     figure.rotation.set(-quarter,yaw+Math.PI*2*(along/Math.max(4,run.length))*1.5,0,'YXZ')
-    player({id:PLAYER,x:0,y:-.86,z:0,yaw:0,speed:0,pose:'stand'},clock,season,0,null)
+    flyer.draw({id:PLAYER,x:0,y:-.86,z:0,yaw:0,speed:0,pose:'stand'},clock,season,0,null)
     camera.position.set(end.x+u*2.1-v*.35,end.y+1.95,end.z+v*2.1+u*.35)
     camera.lookAt(mix(p.x,end.x,.25),p.y+.35,mix(p.z,end.z,.25))
     frame(clamp(2*Math.atan(2.4/Math.max(1.6,Math.hypot(p.x-camera.position.x,p.z-camera.position.z)))*180/Math.PI,30,68))

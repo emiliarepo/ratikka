@@ -9,7 +9,7 @@ import {createTrace,describe} from './core/trace.js'
 import {askToCollect} from './core/collect.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
-import {heldBy} from './render/held.js'
+import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
 import {createSteady,settled} from './core/steady.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
@@ -22,6 +22,7 @@ import {Pages} from './ui/pages.js'
 import {desktop,offerUpdate} from './ui/update.js'
 import {Controls,type ControlSettings} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
+import {MinimapLoader} from './ui/map/roomy.js'
 import {Score,type ScoreSettings} from './audio/score.js'
 import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
@@ -30,7 +31,7 @@ import {Today} from './render/helsinki.js'
 import {LiveTrains} from './travel/live-trains.js'
 import {timetabled} from './stations/rail/departures.js'
 import {LiveService} from './travel/live-service.js'
-import {liveDepartures,stationCodes} from './stations/rail/live-departures.js'
+import {liveDepartures,onwardTowns,stationCodes} from './stations/rail/live-departures.js'
 import {wholeMapNativeStreetRelease} from './stations/metro/admission/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './travel/metro/journey.js'
@@ -48,11 +49,12 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   /** Season and weather follow Helsinki until the player picks their own. */
   live:boolean
   inspectors:boolean
+  minimap:boolean
 }
 function pageAction(a:string):a is Page {
   return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
-const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors'] as const
+const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors','minimap'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
   if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
@@ -80,7 +82,7 @@ const defaults:Settings={
   calls:true,voices:true,captions:true,speech:.88,
   quality:coarse?0:1,ultra:false,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  touch:coarse,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true
+  touch:coarse,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true,minimap:true
 }
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
@@ -120,6 +122,7 @@ const fatal=(e:unknown)=>{
   failure(e)
 }
 
+const NOTHING={mesh:0,picture:0,canvas:0}
 export class Player{
   private readonly guard=createFrameGuard()
   stage:Stage
@@ -130,6 +133,7 @@ export class Player{
   unlockAudio:()=>void
   input:Controls
   hud:HUD
+  readonly minimap=new MinimapLoader(this)
   title:Title
   pages:Pages
   readonly tickets:Tickets
@@ -145,6 +149,7 @@ export class Player{
   last:number
   nextSave:number
   private marks=[5,15,30]
+  private weighing?:{step:string,work:ReturnType<typeof weigh>}
   private riding=0
   private nextPace=15
   private readonly pace=createPace()
@@ -183,6 +188,8 @@ export class Player{
     const saved=getItem('shifts')
     return record(saved)?saved:{}
   }
+  /** The Metro trains, wherever the player is. */
+  get trains(){return this.subway?.cityJourney}
   streetPrompt(){return this.subway?.streetPrompt()??null}
   get hasMetro(){return !!this.stage.metro}
   private connectMetro(){
@@ -205,9 +212,9 @@ export class Player{
     this.game=stage.game
     this.settings=settings
     this.score=new Score(settings)
-    const trains=new LiveTrains(),stored=timetabled(stage.table),live=liveDepartures(trains,stored)
+    const trains=new LiveTrains(),stored=timetabled(stage.table),live=liveDepartures(trains,stored,onwardTowns(stage.table))
     // Boards draw themselves again when they get a new source.
-    trains.onNews=()=>stage.city.rata?.showDepartures((...at)=>(settings.live?live:stored)(...at))
+    trains.onNews=()=>stage.showDepartures((...at)=>(settings.live?live:stored)(...at))
     trains.onNews()
     const service=new LiveService(stage.table,stationCodes,'LEN')
     const places=()=>[this.game.pose,stage.camera.position]
@@ -596,7 +603,7 @@ export class Player{
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,10,15,20,30,60,180,600];this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
+        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,10,15,20,30,60,180,600];this.weighing=undefined;this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -776,10 +783,10 @@ export class Player{
     this.save()
   }
   /** Record what is about to happen, and with `weigh` what the scene now holds. */
-  note(step:string,weigh=true){
-    const {display,scene,city}=this.stage,size=display.domElement
-    if(!weigh)return trace.step(step)
-    const {mesh,picture,canvas}=heldBy(scene),{geometries,textures}=display.info.memory
+  note(step:string,weighed=true,{mesh,picture,canvas}=weighed?heldBy(this.stage.scene):NOTHING){
+    const {display,city}=this.stage,size=display.domElement
+    if(!weighed)return trace.step(step)
+    const {geometries,textures}=display.info.memory
     trace.step(`${step} · ${mesh} MB shapes, ${picture} MB pictures (${canvas} MB drawn here), ${this.music()} MB music, ${geometries}/${textures} on the graphics chip, ${city.active.size} tiles`,{
       'peak shapes MB':mesh,'peak pictures MB':picture,screen:innerWidth+'×'+innerHeight+' at '+devicePixelRatio,picture:size.width+'×'+size.height,
       scenery:settings.ultra?'ultra':['light','balanced','high'][settings.quality],reduced:graphics.eased,'left out':[...this.stage.relief.out].join(', ')||'nothing',scale:settings.resolution,
@@ -832,9 +839,13 @@ export class Player{
     return pace&&` · ${pace}, ${render.calls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${programs?.length??0} shaders`
   }
   private follow(){
+    if(this.weighing){
+      const {step,work}=this.weighing,held=work.next()
+      if(held.done){this.weighing=undefined;this.note(step,true,held.value)}
+    }
     const at=(s:number)=>Math.round(s)+' s into the journey'
     if(this.marks.length&&this.riding>=this.marks[0]){
-      this.note(at(this.marks.shift()??0)+this.speed())
+      this.weighing={step:at(this.marks.shift()??0)+this.speed(),work:weigh(this.stage.scene)}
       while(this.nextPace<=this.riding)this.nextPace+=15
     }else if(this.riding>=this.nextPace){
       this.note(at(this.nextPace)+this.speed(),false)
@@ -896,6 +907,7 @@ export class Player{
         }
         if(!this.stage.lens.bird&&!this.stage.lens.free)this.followShift(dt)
         if(!this.stage.lens.bird)this.hud.update(dt)
+        if(!this.hud.node.hidden)this.minimap.update(dt)
         if(this.stage.lens.free)this.inspector?.update(dt)
         if(!this.stage.lens.free)this.checkpoint(now)
       }else if(this.pages.type){

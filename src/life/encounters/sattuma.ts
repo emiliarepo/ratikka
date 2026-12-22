@@ -1,5 +1,5 @@
 import {type Matrix4,Vector3} from 'three'
-import type {Part} from '../people/kit.js'
+import {transform,type Part} from '../people/kit.js'
 
 type Role = 'grower' | 'sprinter' | 'traveller' | 'ferry' | 'lamp' | 'poster'
 interface Scene {
@@ -21,7 +21,7 @@ export const northern:Scene[] = [
 // One cast per physical site, including both through-service platforms.
 export const southern:Scene[] = [
   {code:'H0435',along:-9.4,from:7,to:22,spacing:1.58,cast:[['ferry',0,0],['ferry',0,0],['ferry',0,0]]},
-  {code:'H0255',along:-18.5,from:9,to:21,spacing:1,cast:[['lamp',.09,.57]]},
+  {code:'H0255',along:-18.5,from:9,to:21,spacing:1,cast:[['lamp',.05,.57]]},
   {code:'H0614',along:7.32,from:8,to:20,spacing:1.37,cast:[['poster',.04,-.48],['poster',.15,.62]]}
 ]
 
@@ -35,16 +35,12 @@ export function clearance(role:string,walking:boolean){
   return walking?.76:.56
 }
 
-// Turn the right shoulder inward so the palm stays on the spinning hub.
-const hubGrip={reach:.53,bend:.98,yaw:.44}
 export function wardrobe(role:string,season:string){
   const grower=role==='grower', traveller=role==='traveller', cyclist=role==='sprinter'
   const lamp=role==='lamp'
   return {
-    traveller, grower, grip:cyclist?hubGrip:undefined,
     scarf:(grower||traveller||cyclist||lamp||role==='ferry')&&season==='winter',
-    coat:grower?0x277865:traveller?0x6a4079:lamp?0x146866:undefined,
-    pitch:traveller?.30:grower?-.13:undefined
+    coat:grower?0x277865:traveller?0x6a4079:lamp?0x146866:undefined
   }
 }
 
@@ -75,14 +71,6 @@ export function accessories(part:Part){
       rod(spruce,new Vector3(),new Vector3(s*(.12-y*.35),y+.22,0),.027)
     ball(0xd73527,0,.19,-.04,.052,.052,.052)
   })
-  const helmet=part(2,({ball,box})=>{
-    ball(white,0,.209,0,.144,.103,.188)
-    for(const s of sides){
-      ball(ink,s*.061,.292,0,.024,.016,.093)
-      box(ink,s*.105,.107,0,.015,.163,.024,0,0,s*.25)
-    }
-    ball(0x143555,0,.116,-.08,.121,.043,.053)
-  })
   // Three broad track spokes and a contrasting valve patch make rotation legible.
   const wheel=part(2,({box,ball})=>{
     for(let i=0;i<28;i++){
@@ -109,7 +97,7 @@ export function accessories(part:Part){
     for(let i=0;i<4;i++)ball(ink,.224-i*.012,0,i*.038-.05,.093,.017,.024,0,-.17)
   })
 
-  return (role:string,base:Matrix4,face:Matrix4,i:number,t:number,season:string)=>{
+  return (role:string,base:Matrix4,face:Matrix4,i:number,t:number,season:string,size=1)=>{
     if(role==='grower'){
       crate(base,white,0,1.14,-.452)
       for(let j=-1;j<=1;j++){
@@ -120,16 +108,16 @@ export function accessories(part:Part){
           -.39*j+.13*Math.sin(t*3+j),size,size,size)
       }
     }else if(role==='sprinter'){
-      helmet(face,i?0xf25d34:0x36d5ce)
       // A short spin, a coast and another push, offset between the pair.
       const a=t*2.7+i*Math.PI
       wheel(base,i?0x36d5ce:sun,0,.98,-.437,0,0,a+.86*Math.sin(a))
     }else if(role==='traveller'){
-      pigeon(face,white,0,.25,0,0,.53*Math.sin(t*3),0)
+      const bird=transform(face,0,0,0,0,0,0,size,size,size)
+      pigeon(bird,white,0,.238,.01,0,.53*Math.sin(t*3),0)
       const beat=Math.max(0,Math.sin(t*2.3))
       for(const s of sides){
         const lift=-.26+beat*(.77+.68*Math.sin(t*19))
-        wing(face,white,s*.057,.374,0,0,s<0?Math.PI:0,lift)
+        wing(bird,white,s*.057,.362,0,0,s<0?Math.PI:0,lift)
       }
     }
   }

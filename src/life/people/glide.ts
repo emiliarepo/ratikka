@@ -50,6 +50,12 @@ export class Glide {
     return at
   }
 
+  /** What is left of a move: metres, then the cosine and sine of the turn. */
+  rest(slot:number):readonly number[]{
+    const {moves}=this
+    return [moves[slot+4],moves[slot+5],moves[slot+6],moves[slot+3],moves[slot+2]]
+  }
+
   /** Make the move on one instance matrix, about the actor's own middle. */
   move(m:ArrayLike<number>&{[i:number]:number},o:number,slot:number){
     const {moves}=this,px=moves[slot],pz=moves[slot+1],s=moves[slot+2],c=moves[slot+3]

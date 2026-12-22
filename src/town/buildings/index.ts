@@ -1028,12 +1028,16 @@ export interface PaintedWall {
   at:(u:number,y:number)=>{x:number;z:number}
 }
 
+// The shell of a tile is built just before its trim. Keep the layout of that one tile.
+const recent=new Map<object,{shape:ReturnType<typeof layout>;atlas:readonly number[]}>()
+
 // The walls, floors and windows that the shell paints, for trim that has to
 // miss the glass. Distances along a wall and heights are in metres.
 export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:Int16Array){
   if(!building(b))return
-  const atlas=[0,0,0,0],rows=frontRows(fronts??b.sompa?.fronts)
-  const {faces,storey,levels,typ}=layout(b,cx,cz,atlas,rows,h)
+  const known=recent.get(b),own=[0,0,0,0]
+  const {faces,storey,levels,typ}=known?.shape??layout(b,cx,cz,own,frontRows(fronts??b.sompa?.fronts),h)
+  const atlas=known?.atlas??own
   const walls:PaintedWall[]=[]
   for(const p of new Set(faces.map(f=>f.plane))){
     if(!p||p.finish!==0||!p.spans||!p.offset)continue
@@ -1061,7 +1065,8 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
-  const {faces,levels,storey,typ}=layout(b,cx,cz,atlas,rows,h)
+  const shape=layout(b,cx,cz,atlas,rows,h),{faces,levels,storey,typ}=shape
+  recent.set(b,{shape,atlas})
   const a=b.renderTri??b.tri,base=b.base
   const facade=swatch(b),cap=metal(b)
   const random=b.seed%251
@@ -1160,6 +1165,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     const dst={pos:new Float32Array(count*3),rgb:new Float32Array(count*3),norm:new Float32Array(count*3),
       field:new Float32Array(count*4),type:new Float32Array(count*4)}
     const atlas=[0,0,0,0]
+    recent.clear()
     let i=0
     for(const {b,roof,plant} of dressed)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant)
     const g=new T.BufferGeometry()

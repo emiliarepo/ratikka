@@ -31,7 +31,7 @@ import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type Track} 
 import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
 import {roomLight} from './hall-light.js'
 import {furnish} from './platform-fittings.js'
-import {ringBerths,type Berth} from './berths.js'
+import {signedBerths,type Berth} from './berths.js'
 import type {Departures} from './departures.js'
 import type {Lamp} from '../../render/optics/lamps.js'
 import {eyeAt,tunnelSight} from '../../core/tunnel-sight.js'
@@ -381,7 +381,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const paving=new Batch()
   yield
   const islands=joinIslands(data.islands).map(island=>platform(northIsland(island,data.islands),station,
-    data.kivisto||coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
+    data.kivisto||data.airport?.terminal===false||coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
   function level(x:number,z:number,y:number){
     for(const sample of islands){
       const hit=sample(x,z,y)
@@ -419,7 +419,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const covers=data.kivisto&&kivisto(data.kivisto,station,paving,root)
   yield
-  const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,data.airport.terminal))
+  const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,paving,data.airport.terminal))
   yield
   const bole=data.islands.some(i=>i.ids.includes('w688162493'))?yield* pasila(root,station,level,data.berths):null
   if(bole)barriers.push(...bole.barriers)
@@ -705,7 +705,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   for(const id of replacements){shells.add(id);roofs.add(id)}
   const portals=[...data.airportTunnel?airportPortals(data.airportTunnel):[],...short.map(s=>shortCut(s.path,s.width))]
   const sites=stationSites(data,!!(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard),
-    ringBerths(paths).filter(berth=>berth.name!=='Helsinki'))
+    signedBerths(paths))
   const bridge=new Batch(),walk=crossing(data.footbridge,bridge)
   structures.push(bridge)
   // Light fittings glow brighter as it gets dark. The lamps beside them light the floor.
@@ -779,14 +779,22 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     return false
   }
   function distance(s:Site,x:number,z:number,size=0){
-    return Math.hypot(Math.max(s.x0-x-size,0,x-s.x1),Math.max(s.z0-z-size,0,z-s.z1))
+    const u=Math.max(s.x0-x-size,0,x-s.x1),v=Math.max(s.z0-z-size,0,z-s.z1)
+    return Math.sqrt(u*u+v*v)
   }
   // Entrances can extend beyond the packed platform, especially at Puistola.
   const accessMargin=260
   const planted=sites.filter(s=>s.data.myyrmaki||s.data.islands.some(i=>westIslands.some(a=>i.ids.includes(a.id))))
-  function nearby(x:number,z:number){
-    return sites.filter(s=>distance(s,x,z)<accessMargin).map(load)
+  // Every walker asks for the ground several times a frame. A square knows its stations.
+  const squares=new Map<number,readonly Site[]>(),square=512
+  function around(x:number,z:number){
+    const i=Math.floor(x/square),k=Math.floor(z/square),key=i+k*4096
+    let found=squares.get(key)
+    if(!found)squares.set(key,found=sites.filter(s=>distance(s,i*square,k*square,square)<accessMargin))
+    return found
   }
+  const within=(s:Site,x:number,z:number)=>distance(s,x,z)<accessMargin
+  const nearby=(x:number,z:number)=>around(x,z).filter(s=>within(s,x,z)).map(load)
   const fitted=new WeakMap<HeightTile,Pick<Fit,'shader'|'floor'>>(),shaders=new Map<string,string>()
   const neighbours:{cuts:readonly Cut[],faces:()=>Work<Float32Array[]>}[]=[]
   /** Fit the street cuts of a Metro station by the same rule. Call this before any ground is drawn. */
@@ -895,7 +903,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       }
     }
     survey(until)
-    lamps=sites.flatMap(site=>site.live&&distance(site,eye.x,eye.z)<LIT?site.live.lamps:[])
+    lamps=sites.filter(site=>site.live&&distance(site,eye.x,eye.z)<LIT).flatMap(site=>site.live?.lamps??[])
     if(record(_ctx)&&finite(_ctx.night))lit.color.setScalar(.85+.6*_ctx.night)
     // Lay track and bridges before they are seen, a few in a frame. The first always fits.
     const end=performance.now()+STEP
@@ -973,8 +981,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       return planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
     },
     surface(x:number,z:number,y:number){
-      for(const station of nearby(x,z)){
-        const hit=station.surface(x,z,y)
+      for(const site of around(x,z)){
+        const hit=within(site,x,z)&&load(site).surface(x,z,y)
         if(hit)return hit
       }
       return walk(x,z,y)
