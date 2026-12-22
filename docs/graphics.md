@@ -77,13 +77,14 @@ A tie in these reports can be hidden or intended. Confirm it in motion before yo
 
 ## People
 
-People everywhere come from [`life/people/body`](../src/life/people/body/figure.ts). The platform scenes in `life/encounters` still draw their own figures.
+People everywhere come from [`life/people/body`](../src/life/people/body/figure.ts).
 
 - **Who.** `look.ts` turns the id of a person into age, height, build, skin, face, hair and clothes. The clothes have their own dice and follow the season, so the same id keeps the same face.
 - **Body.** `figure.ts` and `head.ts` make one closed mesh per person in code. `pose.ts` bends it with 27 bones. Knees, elbows, hips, shoulders, waist and neck have a bone at half the bend, which keeps their thickness.
 - **Detail.** The nearest 10 people within 5 m get 6,300 triangles on average, the next 26 within 24 m get 2,300, and everybody else gets 930. On phones and Light it is 3 and 10, in smaller meshes. A new scene starts with plain bodies and gets its details in the next updates. After that one body is built per update, the closest first.
 - **Drawing.** `skin.ts` holds all the shader code. People at one level of detail share a mesh, and each has one row of a texture with place and bones. Bicycles, phones and caps are instanced.
 - **Metro.** Platforms, doors, trains and scenes share one crowd, `metro-crowd/bodies.ts`, under an even light. A scene gives the points of the hands in metres for somebody of 1.76 m, and `metro-crowd/rig.ts` draws what they hold.
+- **Encounters.** `life/encounters/company.ts` holds the cast of all scenes. A role keeps its id, so it is the same person every time. Things in hand were made for shoulders at 1.24 m, and `fitted` scales them to the person. `Dress` in `people/index.ts` lists gowns, suits, overalls, kits and vests, and `worn` puts something on the head.
 - **Room for a scene.** `keepClear` in `clear.ts` hides bystanders, for example in the lane of the curling exit.
 
 `python -m qa.lineup` draws a row of people without a city in a few seconds. `python -m qa.people STAGE` takes pictures in a tram, in an I train and at a stop.
