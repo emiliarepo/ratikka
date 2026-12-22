@@ -9,7 +9,7 @@ import {createTrace,describe} from './core/trace.js'
 import {askToCollect} from './core/collect.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
-import {heldBy} from './render/held.js'
+import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
 import {createSteady,settled} from './core/steady.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
@@ -120,6 +120,7 @@ const fatal=(e:unknown)=>{
   failure(e)
 }
 
+const NOTHING={mesh:0,picture:0,canvas:0}
 export class Player{
   private readonly guard=createFrameGuard()
   stage:Stage
@@ -145,6 +146,7 @@ export class Player{
   last:number
   nextSave:number
   private marks=[5,15,30]
+  private weighing?:{step:string,work:ReturnType<typeof weigh>}
   private riding=0
   private nextPace=15
   private readonly pace=createPace()
@@ -596,7 +598,7 @@ export class Player{
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,10,15,20,30,60,180,600];this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
+        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,10,15,20,30,60,180,600];this.weighing=undefined;this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -776,10 +778,10 @@ export class Player{
     this.save()
   }
   /** Record what is about to happen, and with `weigh` what the scene now holds. */
-  note(step:string,weigh=true){
-    const {display,scene,city}=this.stage,size=display.domElement
-    if(!weigh)return trace.step(step)
-    const {mesh,picture,canvas}=heldBy(scene),{geometries,textures}=display.info.memory
+  note(step:string,weighed=true,{mesh,picture,canvas}=weighed?heldBy(this.stage.scene):NOTHING){
+    const {display,city}=this.stage,size=display.domElement
+    if(!weighed)return trace.step(step)
+    const {geometries,textures}=display.info.memory
     trace.step(`${step} · ${mesh} MB shapes, ${picture} MB pictures (${canvas} MB drawn here), ${this.music()} MB music, ${geometries}/${textures} on the graphics chip, ${city.active.size} tiles`,{
       'peak shapes MB':mesh,'peak pictures MB':picture,screen:innerWidth+'×'+innerHeight+' at '+devicePixelRatio,picture:size.width+'×'+size.height,
       scenery:settings.ultra?'ultra':['light','balanced','high'][settings.quality],reduced:graphics.eased,'left out':[...this.stage.relief.out].join(', ')||'nothing',scale:settings.resolution,
@@ -832,9 +834,13 @@ export class Player{
     return pace&&` · ${pace}, ${render.calls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${programs?.length??0} shaders`
   }
   private follow(){
+    if(this.weighing){
+      const {step,work}=this.weighing,held=work.next()
+      if(held.done){this.weighing=undefined;this.note(step,true,held.value)}
+    }
     const at=(s:number)=>Math.round(s)+' s into the journey'
     if(this.marks.length&&this.riding>=this.marks[0]){
-      this.note(at(this.marks.shift()??0)+this.speed())
+      this.weighing={step:at(this.marks.shift()??0)+this.speed(),work:weigh(this.stage.scene)}
       while(this.nextPace<=this.riding)this.nextPace+=15
     }else if(this.riding>=this.nextPace){
       this.note(at(this.nextPace)+this.speed(),false)
