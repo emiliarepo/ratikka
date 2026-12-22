@@ -582,7 +582,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const detail=settings.quality,coarse=pointer.matches
     const ceiling=settings.ultra?8.3e6:[1.17e6,2.1e6,coarse?3e6:4.4e6][detail]
     const cap=settings.ultra?2:coarse?[1,1.15,1.35][detail]:[1,1.15,1.7][detail]
-    return Math.min(Math.sqrt(ceiling/(innerWidth*innerHeight)),Math.min(devicePixelRatio,cap)*scale*(fewer?.77:1))
+    return Math.min(Math.sqrt(ceiling/(innerWidth*innerHeight)),Math.min(devicePixelRatio,cap)*scale)*(fewer?.77:1)
   }
   /** Parts of the picture left out for now. Only Balanced without its light
    * pass needs new shaders. */

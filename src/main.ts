@@ -185,6 +185,8 @@ export class Player{
 
   constructor(stage:Stage){
     this.stage=stage
+    // The stage reads this set on every frame, and the guard keeps it current.
+    if(this.steady)stage.relief.out=this.steady.out
     this.game=stage.game
     this.settings=settings
     this.score=new Score(settings)
