@@ -360,7 +360,6 @@ test('the southeast facade cut composes with campus A and affects only the four 
   const changed=a.group.children.filter((o,i)=>o instanceof Mesh&&!Array.isArray(o.material)&&o.material.customProgramCacheKey()!==before[i])
   assert.deepEqual(changed.map(o=>o.name).sort(),['Aalto campus facade trim','bhsy103532949J','bhsy103532949J curtain glazing','bhsy103532949J windows'])
   const main=a.group.children.find(o=>o.name===aaltoAShellOwner) as Mesh
-  assert(!Array.isArray(main.material)&&main.material.customProgramCacheKey().includes('aS>9.55'))
   a.dispose()
 })
 

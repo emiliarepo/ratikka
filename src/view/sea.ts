@@ -1,27 +1,27 @@
-import {Mesh,PlaneGeometry,Matrix4,WebGLCoordinateSystem,type DirectionalLight,type PerspectiveCamera,type RenderTarget,type Texture,type Vector2} from 'three'
+import {Mesh,PlaneGeometry,Matrix4,WebGLCoordinateSystem,type DirectionalLight,type PerspectiveCamera,type RenderTarget,type Texture} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,bool,cameraPosition,clamp,dot,exp,float,floor,int,ivec2,length,max,min,mix,normalize,positionWorld,pow,reflect,select,smoothstep,
+import {Fn,If,cameraPosition,clamp,dot,exp,float,length,max,min,mix,normalize,positionWorld,pow,reflect,select,smoothstep,
   step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
-import {flag,four,matrix,number,pair} from '../gpu/nodes.js'
+import {four,matrix,number,pair} from '../gpu/nodes.js'
 import {depthOf,lightDepth,look,passes,pick,pictureNode} from '../gpu/passes.js'
+import type {Keep} from '../gpu/openings.js'
 import {createAir,moonPos} from './sky.js'
 import type {SkyRenderer,SkyUniforms} from './weather.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
-/** Metres per cell and cells along one side of the map in land.ts. */
-const CELL=3,WIDTH=512
 const one=float(1)
 /** A turn of `p`, and the same turn back. The first two numbers are the first column. */
 const turn=(p:V2,a:number,b:number)=>vec2(p.x.mul(a).sub(p.y.mul(b)),p.x.mul(b).add(p.y.mul(a)))
 
 interface Around {
   grains:Texture;waves:Texture;mirror:RenderTarget;sun:DirectionalLight;renderer:SkyRenderer
-  land:{land:{value:Texture};landFrom:{value:Vector2};underground:{value:boolean}}
+  /** True where the sea stays, see land.ts. */
+  keep:Keep
 }
 
 /** One endless plane of water with the sky, the sun and the shore in it. */
-export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,land}:Around){
+export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep}:Around){
   const {noise,gradient,glow}=createAir(u,grains)
   const {night,cloud,sunBright,sunDir,sunlight,amber,skyMid,wind}=u
   const clearSea=number(),sunVisibility=number(),sunClip=matrix(sun.shadow.matrix),mirrorClip=matrix(),mirrorMetres=four(0,0,0,1),empty=number()
@@ -104,25 +104,11 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,land}:
     return vec4(col,1)
   })()
 
-  // Drop the parts of the sea that lie inside the ground, for an eye that is down there itself.
-  const underground=flag(),landFrom=pair()
-  const open=Fn(()=>{
-    const wet=bool(true).toVar()
-    If(underground,()=>{
-      const cell=ivec2(floor(surface.xz.div(CELL))).toVar(),within=cell.sub(ivec2(landFrom)).toVar()
-      const inside=within.x.greaterThanEqual(int(0)).and(within.y.greaterThanEqual(int(0))).and(within.x.lessThan(int(WIDTH))).and(within.y.lessThan(int(WIDTH)))
-      const at=ivec2(cell.x.bitAnd(int(WIDTH-1)),cell.y.bitAnd(int(WIDTH-1)))
-      wet.assign(inside.and((texture(land.land.value).load(at) as unknown as Node<'vec4'>).r.greaterThan(.5)).not())
-    })
-    return wet
-  })()
-
   const material=new MeshBasicNodeMaterial()
   material.name='Sea'
   material.fog=false
   material.colorNode=look3
-  // Holes in the sea, such as open shafts, join this mask.
-  material.maskNode=open
+  material.maskNode=keep
   // Bound triangle size at grazing angles. Clipping two 20 km triangles
   // through the eye loses enough depth precision to drown low skerries.
   const water=new Mesh(new PlaneGeometry(20000,20000,56,56),material)
@@ -134,8 +120,6 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,land}:
     towardsSun.value=renderer.reversedDepthBuffer?.0004:-.0004
     empty.value=renderer.reversedDepthBuffer?0:1
     mirrorSize.value.set(mirror.width,mirror.height)
-    underground.value=land.underground.value
-    landFrom.value.copy(land.landFrom.value)
   }
   /** Look the picture of this mirrored eye up from now on. `clip` is its view before the near end was tilted. */
   function follow(clip:Matrix4,eye:PerspectiveCamera){

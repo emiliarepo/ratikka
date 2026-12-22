@@ -162,9 +162,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051)
   const sky=createDome(u,u.grains.value,cloudTexture())
   const land=createLand(SEA)
-  const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),land:land.uniforms,mirror,sun,renderer})
+  const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),mirror,sun,renderer})
   water.name='Itämeri'
-  water.userData.mask=seaMask
   water.rotation.x=-pi/2
   water.position.y=SEA
   water.renderOrder=5000

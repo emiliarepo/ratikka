@@ -7,7 +7,7 @@ Nothing here has been built or timed. **Costs marked "est." are estimates to tes
 ## The short version
 
 - **The first reading was mostly right.** Eye-height street level is where we lose most. But most of the gain comes from light, lit rooms and full kerbs. Modelled cornices and sills come late.
-- **We already have distance haze and bounced light** on High ([src/optics/shaders.ts](../src/optics/shaders.ts)), so they need tuning, not building.
+- **We already have distance haze and bounced light** on High ([src/optics/steps.ts](../src/optics/steps.ts)), so they need tuning, not building.
 - **High has no spare GPU time.** The moving cab took 16.5 ms on an M1 Max, and 60 fps allows 16.7 ms. Each part must be nearly free, replace something or go to Ultra.
 - **Test corner:** Kaisaniemenkatu and Vuorikatu, on line 12.
 

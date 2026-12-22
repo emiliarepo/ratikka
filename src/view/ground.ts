@@ -5,6 +5,7 @@ import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,
 import {resolveEdges} from '../edges/shader.js'
 import {LitMaterial,type Light} from '../gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../gpu/nodes.js'
+import {openings} from '../gpu/openings.js'
 import {facetPosition,facetSurface} from '../rock/facets.js'
 import {soaked,wetPaving} from '../rainlight/shaders.js'
 import {rockLook,rockPainter} from '../rock/shader.js'
@@ -465,5 +466,5 @@ export function createGround(u:GroundUniforms){
     }
     return steady(m)
   }
-  return {near,far}
+  return {near,far,mask:openings({rcLand:land,rcOrigin:origin})}
 }

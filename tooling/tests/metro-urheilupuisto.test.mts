@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {Material,Mesh,Raycaster,Vector3} from 'three'
+import type {NodeMaterial} from 'three/webgpu'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {advanceWalkSupport} from '../web/metro/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
@@ -236,8 +237,8 @@ test('Urheilupuisto keeps the unmapped island closed and clears only the C doorw
       const ray=new Raycaster(new Vector3(-9084.5,-18.4,z),new Vector3(1,0,0),0,3)
       const blocked=ray.intersectObject(model.group).some(({object,point})=>{
         assert.ok(object instanceof Mesh&&object.material instanceof Material)
-        const planes=object.material.clippingPlanes
-        return !planes?.every(plane=>plane.distanceToPoint(point)<0)
+        assert.equal(!!(object.material as NodeMaterial).maskNode,mapped)
+        return !mapped||!room.openings.some(planes=>planes.every(plane=>plane.distanceToPoint(point)<0))
       })
       assert.equal(blocked,!mapped||z===-542||z===-535,'wall at '+z)
     }

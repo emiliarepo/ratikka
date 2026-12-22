@@ -41,7 +41,7 @@ Sizes count non-blank GLSL lines in template strings and are approximate. Small 
 | --- | --- | --- |
 | `onBeforeCompile` | 61 hooks in 52 files, [listed below](#every-shader-hook) | Large, about 3,100 lines. Terrain (384) and buildings (371) are the biggest. Unported hooks are ignored, so the material loses its finish. |
 | `ShaderMaterial` | `optics/lamps.ts:131`, `optics/index.ts:48`, `view/weather.ts:365` (sky), `view/weather.ts:374` (sea), `view/showers.ts:18` | Large, about 900 lines including the two rows below |
-| Post-processing | `optics/index.ts:17–72`, `optics/shaders.ts`, `optics/cinema.ts`. Custom chain with 10 targets, no `EffectComposer`. | Large, 571 lines |
+| Post-processing | `optics/index.ts:17–72`, `optics/steps.ts`, `optics/cinema.ts`. Custom chain with 10 targets, no `EffectComposer`. | Large, 571 lines |
 | Local lamps | `optics/lamps.ts:119–198` | Medium, 82 lines |
 | Render targets | `rainlight/index.ts:29`, `metro/stations/reflection.ts:34`, `optics/lamps.ts:121`, `optics/index.ts:17,20`, `view/weather.ts:341`, `view/warm.ts:35` | Small each. Recheck depth range, texture orientation and MSAA depth. |
 | Reflections | Wet street and tram glass in `rainlight/index.ts:40` with `rainlight/shaders.ts`. Sea in `view/weather.ts:400`. Metro platforms in `metro/stations/reflection.ts:34`. | Medium, about 100 lines plus the sea. The sea's oblique clip matrix assumes WebGL depth. |

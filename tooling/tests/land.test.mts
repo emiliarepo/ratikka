@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type {DataTexture} from 'three'
 import {createLand,dryCells} from '../web/view/land.js'
 
 const flat=(height:number)=>new Int16Array(193**2).fill(height)
 const tile=(i:number,k:number,h:Int16Array<ArrayBuffer>)=>({tile:{i,k,h}})
 /** The same lookup as the shader. */
 function dry({uniforms}:ReturnType<typeof createLand>,x:number,z:number){
-  const {data,width}=uniforms.land.value.image,{x:u,y:v}=uniforms.landFrom.value
+  const {data,width}=(uniforms.land.value as DataTexture).image,{x:u,y:v}=uniforms.landFrom.value
   const i=Math.floor(x/3),k=Math.floor(z/3)
   if(i<u||k<v||i>=u+width||k>=v+width||!data)return false
   return data[(k&width-1)*width+(i&width-1)]>0
