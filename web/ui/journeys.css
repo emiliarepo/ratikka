@@ -49,6 +49,7 @@
 .explain,.hint,.guide p{font-size:15px;font-weight:500;line-height:1.6}
 .hint{font:450 15px/1.3 var(--title);margin-top:clamp(-25px,-1.7vh,-4px)}
 #scheduled-departure .departure + .hint{margin-top:6px}
+.when .hint{margin-top:0}
 .explain{color:var(--grey)}
 .departure,.you{font:450 17px/1.35 var(--title);gap:10px;padding-top:20px;border-top:1px solid var(--faint)}
 .departure span:last-child,.you .tool{margin-left:auto}
