@@ -41,7 +41,7 @@ function writing(){
   map.anisotropy=8
   function row(y:number,cells:readonly [string,string,string,string],colour:string){
     c!.fillStyle=colour
-    for(const [i,x] of [16,190,290,870].entries())c!.fillText(cells[i],x,y,[160,80,560,140][i])
+    for(const [i,x] of [16,190,290,870].entries())c!.fillText(cells[i],x,y,[160,92,560,140][i])
   }
   return {map,height:canvas.height,draw(trains:readonly Departure[],clock:number){
     drawDial(c,0,HIGH+NAMES*4,clock)
