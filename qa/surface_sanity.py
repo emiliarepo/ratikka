@@ -11,6 +11,7 @@ from compiler.geo import T
 from compiler.layout import (GROUND, GRASS, PAVE, STONE, SETT, CURB, ROAD, ROADSETTS,
                              CAST_ROAD, CYCLE, ASPHALT_WALK, ASPHALT_CYCLE, TRAM,
                              DECKING, CONCRETE, CROSSING)
+from compiler.space import alone
 
 WALKABLE = (PAVE, STONE, SETT, ROAD, CYCLE)
 SLIVER_BARE = (GROUND, GRASS)
@@ -59,13 +60,12 @@ def steep_surfaces(tile, limit=STEEP):
 
 
 def orphan_speck_findings(tile):
-    """Return isolated 1-texel CURB/CYCLE specks with no matching 4-neighbour."""
+    """Return single CURB/CYCLE cells that belong to no line."""
     factor = tile['factor']
     dim = T*factor+2
     g = np.frombuffer(b64decode(tile['ground']), np.uint8).reshape(dim, dim)
     c = g[1:-1, 1:-1]
-    n, s, w, e = g[:-2, 1:-1], g[2:, 1:-1], g[1:-1, :-2], g[1:-1, 2:]
-    isolated = np.isin(c, (CURB, CYCLE)) & (n != c) & (s != c) & (w != c) & (e != c)
+    isolated = alone(g)
     rows = []
     for r, col in zip(*np.nonzero(isolated)):
         rows.append(dict(material=int(c[r, col]),

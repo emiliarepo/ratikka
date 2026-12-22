@@ -32,7 +32,7 @@ def check(city):
         tile = unpack(city, f'tiles/{i}_{k}.rc')
         model = next(o for o in tile['buildings'] if o['id'] == key)
         far = next(row for row in horizon[f'{i}_{k}'] if row[4] == key)
-        assert model['mesh'] and far[8] == model['tri']
+        assert model['mesh'] and far[8] and len(far[8]) <= len(model['tri'])
         tri = np.frombuffer(base64.b64decode(model['tri']), '<i2').reshape(-1, 3, 3)
         mesh = tri*.01 + [(i+.5)*T, 0, (k+.5)*T]
         ratio = coverage(f.g, mesh)

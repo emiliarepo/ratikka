@@ -722,7 +722,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     portals?.animateNearby(camera.position,game.clock)
   }
   /** A short scene places its actors, or the camera, once the vehicles are in position. */
-  const act:{play?(dt:number,ctx:Pick<SceneFrame,'time'|'season'|'night'>):void}={}
+  const act:{play?(dt:number,ctx:Pick<SceneFrame,'time'|'season'|'night'>):void
+    /** Set only while one of the antics is on. */
+    also?(dt:number,ctx:Pick<SceneFrame,'time'|'season'|'night'>):void}={}
   const spent={trams:0,city:0,picture:0}
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface,sealed=false){
     if(adaptive){
@@ -769,7 +771,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking)fleet.player.pose(game.train.s,game.train,ctx)
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
-    if(!menu)act.play?.(step,ctx)
+    if(!menu){act.play?.(step,ctx);act.also?.(step,ctx)}
     if(!tramView)updatePortals()
     const silent=menu||game.paused||settings.muted||lens.free||lens.bird
     if(!shared&&metroNetwork?.surface){

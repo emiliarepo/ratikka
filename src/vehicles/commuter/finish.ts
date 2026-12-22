@@ -103,10 +103,15 @@ export function printSm5(c: CanvasRenderingContext2D, line: string, destination:
 }
 
 function atlas(print: Print, line: string, destination: string, number: number) {
-  const map = drawnPicture(1024, 512, (c) => print.paint(c, line, destination, number));
+  let shown = destination;
+  const map = drawnPicture(1024, 512, (c) => print.paint(c, line, shown, number));
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
-  return map;
+  return {map, repaint(destination: string) {
+    if (shown === destination) return;
+    shown = destination;
+    map.needsUpdate = true;
+  }};
 }
 
 /** Night from 0 to 1, and 1 or -1 for the end that leads. */
@@ -143,7 +148,7 @@ const coat = seen((sum) => {
 
 export function finish(print: Print, line: string, destination: string, number: number) {
   const state = { value: new T.Vector2(0, 1) };
-  const map = atlas(print, line, destination, number);
+  const { map, repaint } = atlas(print, line, destination, number);
   const own: Own = { state };
   const material = Object.assign(
     new T.MeshPhongMaterial({ map, side: T.DoubleSide, vertexColors: true, shininess: 47, specular: 0x202126 }),
@@ -155,5 +160,5 @@ export function finish(print: Print, line: string, destination: string, number: 
     { get value() { return state.value.x; } },
     { get value() { return state.value.y; } },
   );
-  return { material, state };
+  return { material, state, repaint };
 }

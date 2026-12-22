@@ -1,6 +1,7 @@
 import {transform,type Part} from '../people/kit.js'
 import type {Ground} from '../../town/ground/spatial.js'
 import type {Anchor} from './figures.js'
+import {castId} from './company.js'
 
 export const luxSites=[
   {name:'tide',x:1555.41,z:-934.86,y:3.65,yaw:-3.11,depth:4,colors:[0x42ffcb,0x569bff]},
@@ -25,7 +26,7 @@ export function audience(origin:Pick<Anchor,'x'|'y'|'z'|'yaw'>,depth:number,grou
     const d=depth-(i===1?.43:0),px=x+c*along+s*d,pz=z-s*along+c*d
     const hit=ground.surface(px,pz,y)
     if(hit.blocked||!plaza.has(hit.kind)||!Number.isFinite(hit.y)||Math.abs(hit.y-y)>.7)continue
-    watch({x:px,y:hit.y,z:pz,i,role:i===1?'child':'watcher',yaw:yaw+Math.atan2(along,d)+turn})
+    watch({x:px,y:hit.y,z:pz,i,id:castId('lux',Math.round(x+z)*4+i),role:i===1?'child':'watcher',yaw:yaw+Math.atan2(along,d)+turn})
   }
 }
 

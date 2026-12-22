@@ -4,18 +4,23 @@ import {readFileSync} from 'node:fs'
 import {InstancedMesh} from 'three'
 import type {Ground} from '../web/town/ground/spatial.js'
 import {createHetki,type HetkiFrame} from '../web/life/encounters/index.js'
+import {castPose} from './fixtures/cast.mjs'
 import {createTimeline,interpolateWaypoints,isGateOpen} from '../web/life/encounters/choreography.js'
 import {setPieceSites,type SetPieceSite} from '../web/life/encounters/setpieces.js'
 import {lawns,programme} from '../web/life/encounters/popups.js'
 
-function snapshot({group}:ReturnType<typeof createHetki>){
-  return group.children
+/** The people first, then every kind of prop. */
+function snapshot({group,cast}:ReturnType<typeof createHetki>){
+  const props=group.children
     .filter((m):m is InstancedMesh=>m instanceof InstancedMesh&&m.visible)
     .map(m=>{
       const values=Array.from(m.instanceMatrix.array.subarray(0,m.count*16))
       assert.ok(values.every(Number.isFinite),'all matrix entries must be finite')
       return values
     })
+  const people=castPose(cast)
+  assert.ok(people.every(Number.isFinite))
+  return people.length?[people,...props]:props
 }
 
 function makeFixture(blocked=false){
@@ -125,9 +130,9 @@ test('set-pieces respect season/weather/hour gating, clearance, culling and disp
 
   // Harbour umbrella: rain or high wind
   const umbEye={x:umbrella.x+5,y:umbrella.y+2,z:umbrella.z+5}
-  h.update({time:6,clock:6,hour:14,season:'autumn',weather:'rain',wind:.85},umbEye,{})
+  h.update({time:6,clock:6,hour:14,season:'summer',weather:'rain',wind:.85},umbEye,{})
   assert.equal(h.group.visible,true)
-  h.update({time:6,clock:6,hour:14,season:'autumn',weather:'clear',wind:.2},umbEye,{})
+  h.update({time:6,clock:6,hour:14,season:'summer',weather:'clear',wind:.2},umbEye,{})
   assert.equal(h.group.visible,false)
 
   // Walker clearance & distance culling
@@ -204,12 +209,15 @@ test('all gatherings render on local meadows, clear on departure and reject bloc
         assert.equal(h.rave,undefined)
         h.update(frame,eye)
       }else assert.equal(cue,undefined)
+      // Bodies are made over a few frames, and headphones come with their owner.
+      const settle=()=>{for(let k=0;k<40;k++)h.update(frame,eye)}
+      settle()
       const active=snapshot(h)
       assert.ok(active.length>0,programme(i,hour,0))
       h.update(frame,{x:30000,y:9,z:30000})
       assert.deepEqual(snapshot(h),[])
       assert.equal(h.rave,undefined)
-      h.update(frame,eye)
+      settle()
       assert.deepEqual(snapshot(h),active)
       assert.deepEqual(h.rave,cue)
       blocked=true

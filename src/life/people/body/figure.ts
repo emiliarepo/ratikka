@@ -68,7 +68,9 @@ const cuts:Record<Look['top'],Cut>={
   raincoat:{ease:.036,hem:-.32,sleeve:.57,cuff:.022,quilt:0,collar:'hood',front:'zip'},
   dress:{ease:.008,hem:-.47,sleeve:.17,cuff:.014,quilt:0,collar:'round',front:'none'},
   work:{ease:.033,hem:-.09,sleeve:.57,cuff:.015,quilt:0,collar:'high',front:'zip'},
+  blazer:{ease:.022,hem:-.115,sleeve:.565,cuff:.01,quilt:0,collar:'lapel',front:'buttons'},
   robe:{ease:.026,hem:-.55,sleeve:.5,cuff:.03,quilt:0,collar:'lapel',front:'none'},
+  towel:{ease:.016,hem:-.46,sleeve:.03,cuff:.002,quilt:0,collar:'none',front:'none'},
   uniform:{ease:.028,hem:-.08,sleeve:.57,cuff:.013,quilt:0,collar:'high',front:'zip'},
   suit:{ease:.036,hem:-.06,sleeve:.565,cuff:.004,quilt:0,collar:'none',front:'none'},
 }
@@ -79,9 +81,9 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   const {suit}=look,furry=suit&&look.top==='suit'?suit:undefined
   const clay=new Clay(),near=detail===2
   const {girth}=look,main=ink(look.topInk),second=ink(look.second),skin=ink(look.skin)
-  const plain=cuts[look.top],young=look.age<12,skirt=look.bottom==='skirt'||look.bottom==='midi'
+  const plain=cuts[look.top],young=look.age<12,skirt=look.bottom==='skirt'||look.bottom==='midi'||look.bottom==='gown'
   // A short top goes inside a skirt. A long one hides its upper part.
-  const tucked=skirt&&plain.hem>-.12,open=!skirt&&look.top!=='dress'&&look.top!=='robe'
+  const tucked=skirt&&plain.hem>-.12,open=!skirt&&look.top!=='dress'&&look.top!=='robe'&&look.top!=='towel'
   // A long coat opens over the thighs of somebody who sits, so its front ends at the hips.
   const cut=tucked?{...plain,hem:-.02}:seated&&plain.hem<-.12&&open?{...plain,hem:-.1}:plain
   // Boots go over tights and slim trousers, and under wide ones.
@@ -100,6 +102,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   const striped=(y:number)=>look.pattern==='stripes'&&y<.41&&y>-.05&&Math.floor((y+1)/.045)%2===0
   const cloth=(a:number,y:number):Ink=>{
     if(furry)return bodyTone(furry,Math.cos(a),y,a)
+    if(look.top==='towel')return y>.35?main:shade(second,(y>.3||y<-.36&&y>-.41?.78:1)-.12*bump(Math.sin(a*5),1,.5))
     if(look.top==='work'&&(y<.07&&y>.01||y<.27&&y>.21))return ink(0xdfe3e2)
     if(look.pattern==='stripes'&&striped(y))return second
     if(look.pattern==='block'&&y>.26)return second
@@ -121,7 +124,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     const right=cols.findIndex(a=>Math.abs(a-Math.PI/2)<.01),left=n-right
     // A band of another colour starts with a second ring in the same place.
     const tones=ys.map((y,r)=>cols.map(a=>cloth(a,r<ys.length-1?(y+ys[r+1])/2:y)))
-    const banded=look.pattern!=='plain'||look.top==='work'
+    const banded=look.pattern!=='plain'||look.top==='work'||look.top==='towel'
     let upper=rows[0]
     for(let r=0;r<rows.length-1;r++){
       if(banded&&(!r||tones[r].some((c,k)=>c[0]!==tones[r-1][k][0])))upper=rows[r].map((i,k)=>clay.dye(i,tones[r][k]))
@@ -184,6 +187,11 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       return clay.vertex(p,colour(k),skinAt(p[0],y))
     })),false)
   }
+  /** All the way round. */
+  const belt=(ys:readonly number[],lift:number,colour:Ink)=>clay.sheet(ys.map(y=>cols.map(a=>{
+    const p=surface(a,y,lift)
+    return clay.vertex(p,colour,skinAt(p[0],y))
+  })),true)
   const spread=(from:number,to:number,k:number)=>Array.from({length:k},(_,i)=>lerp(from,to,i/(k-1)))
   function trims(neckline:readonly number[],levels:readonly number[]){
     // What lies on the cloth bends where the cloth bends, or the cloth shows through it.
@@ -215,6 +223,8 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     }else if(cut.collar==='lapel'){
       collar([start,ring(.527,1.03,main,.004),ring(.505,.84,shade(main,.5))])
     }else collar([start,ring(.505,.84,shade(main,.6))])
+    if(look.bottom==='gown')belt([.105,.075,.045],.02,second)
+    if(look.top==='robe')belt([.055,.02],.011,shade(main,.86))
     if(!detail)return
     if(cut.collar==='shirt'||cut.collar==='lapel'){
       // The collar folds over and lies on the shoulders, open at the front.
@@ -238,7 +248,6 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         if(side<0)rows.forEach(r=>r.reverse())
         clay.sheet(rows,false)
       }
-      if(look.top==='robe')tape(0,2*Math.PI-.001,[.055,.02],.008,()=>shade(main,.86))
     }
     const ys=along(cut.collar==='lapel'?.32:.49,low)
     if(cut.front==='zip'){
@@ -254,7 +263,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     }
     if(near&&(look.top==='jacket'||look.top==='puffer'||look.top==='parka'||look.top==='raincoat'||look.top==='coat'||look.top==='hoodie'))
       for(const side of [-1,1])tape(side*.72-.16,side*.72+.16,look.top==='hoodie'?[.12,.02]:[.075,.06],.004,()=>shade(main,look.top==='hoodie'?.9:.62))
-    if(look.top==='uniform')vest()
+    if(look.top==='uniform'||look.vest)vest()
   }
   /** The hi-vis vest of a ticket inspector. */
   function vest(){
@@ -264,7 +273,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     for(const [from,to] of [[.09,1.12],[2.02,4.263],[5.163,6.193]]){
       const k=near?7:4
       clay.sheet(ys.map(y=>spread(from,to,k).map(a=>{
-        const p=surface(a,y,.012)
+        const p=surface(a,y,near?.012:.024)
         return clay.vertex(p,lit(y)?band:yellow,skinAt(p[0],y))
       })),false)
     }
@@ -295,7 +304,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     if(detail)tape(.12,.4,spread(.47,.22,near?6:4),near?.02:.028,k=>shade(colour,k%2?.93:1.02))
   }
 
-  const covered=skirt||look.top==='dress'||look.top==='robe'
+  const covered=skirt||look.top==='dress'||look.top==='robe'||look.top==='towel'
   /** Bare legs under a skirt or shorts, or dark tights when it is cold. */
   const bare=look.scarf===undefined&&look.top!=='coat'&&look.top!=='parka'&&look.top!=='puffer'&&look.top!=='jacket',tights=ink(0x26262b)
   // Trousers: the hips divide into two legs along shared points under the body.
@@ -358,8 +367,8 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       const from=skirted?.12:end-.04,ts=[from,...legRows[detail].filter(t=>t>from+.03&&(look.shoes!=='boots'||t<.73)),look.shoes==='slippers'?.885:look.shoes==='boots'?.75:.85]
       for(const side of [-1,1])leg(side,ts,()=>-.004,t=>socks&&t>.72?ink(0xeeece6):tone)
       if(skirt&&look.top!=='dress'&&look.top!=='robe'){
-        const long=bottom==='midi'?-.58:-.36
-        const flare=bottom==='midi'?.32:.42,ys=spread(tucked?.07:cut.hem+.1,long,near?12:detail?6:3)
+        const long=bottom==='gown'?-.88:bottom==='midi'?-.58:-.36
+        const flare=bottom==='gown'?.62:bottom==='midi'?.32:.42,ys=spread(tucked?.07:cut.hem+.1,long,near?12:detail?6:3)
         const rows=ys.map(y=>cols.map((a,i)=>{
           const b=trunk(look,a,Math.max(y,-.08),tucked?cut.ease+.009:Math.max(-.004,cut.ease-.016)),drop=Math.max(0,(tucked?-.08:cut.hem-.012)-y),pleat=1+drop*(flare+(near&&i%2?.1:0))
           return clay.vertex([b[0]*pleat,TORSO+y,b[2]*pleat],shade(colour,1-.12*(i%2)*ease(drop*6)),skinAt(b[0],y))

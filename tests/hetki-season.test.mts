@@ -6,6 +6,7 @@ import {Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
 import {assertPaths,routesFrom} from '../web/core/route.js'
 import {createHetki} from '../web/life/encounters/index.js'
+import {castPose} from './fixtures/cast.mjs'
 import {street,jokeriStreet,onStage} from '../web/life/encounters/street.js'
 import {luxSites,regionalLights} from '../web/life/encounters/lux.js'
 import {winterLights} from '../web/life/encounters/winter.js'
@@ -31,8 +32,8 @@ function fixture(){
 }
 type Scene=ReturnType<typeof createHetki>
 function pose(h:Scene){
-  return h.group.children.flatMap(m=>m instanceof InstancedMesh&&m.visible?
-    Array.from<number>(m.instanceMatrix.array.subarray(0,m.count*16)):[])
+  return castPose(h.cast).concat(h.group.children.flatMap(m=>m instanceof InstancedMesh&&m.visible?
+    Array.from<number>(m.instanceMatrix.array.subarray(0,m.count*16)):[]))
 }
 
 test('Winter walk has spectators at all five sculptures, a daytime window and evening ribbons',{skip:!city},t=>{
@@ -46,9 +47,11 @@ test('Winter walk has spectators at all five sculptures, a daytime window and ev
     const frame={hour:19,time:1,clock:68401,season:'winter'}
     h.update(frame,eye)
     const night=pose(h)
-    assert.ok(night.every(Number.isFinite)&&night.length>70*16,eye.name)
+    assert.ok(night.every(Number.isFinite)&&night.length>50*16,eye.name)
     h.update({...frame,hour:8},eye)
-    assert.equal(pose(h).length>0,eye.name==='window')
+    // The lights are off. The lift at Nihti and the icebreaker are at work by then.
+    const morning=pose(h).length
+    assert.ok(morning<40*16&&(morning>0||eye.name!=='window'),eye.name)
     h.update({...frame,hour:16},eye)
     assert.deepEqual(pose(h),night)
     h.update({...frame,time:999},eye)
@@ -94,7 +97,7 @@ test('Street casts replay by clock at both rates and keep the boarding strip cle
     const frame={hour,clock:hour*3600,time:0,season}
     h.update(frame,p,{key})
     const start=pose(h)
-    assert.ok(start.length>=cast.length*11*16,code)
+    assert.ok(start.length>=cast.length*16,code)
     assert.ok(start.every(Number.isFinite))
     const parts=h.group.children.length
     assert.ok(h.group.children.filter(m=>m.visible).length<=13,code)

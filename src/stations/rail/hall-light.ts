@@ -4,7 +4,7 @@ import {dress} from '../../render/dress.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {number,ownNumber} from '../../render/gpu/nodes.js'
 
-interface Room {roomTop:{value:number}}
+export interface Room {roomTop:{value:number}}
 const roof=ownNumber<Room>(m=>m.roomTop.value),up=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
 // Halls of one kind share a shader.
 const shapes=new Map<string,Shape>()

@@ -19,7 +19,7 @@ def check_rooms(page):
     print(page.evaluate("""async()=>{
       const a=window.player,s=a.stage,b=a.subway,j=b.cityJourney,p=s.streetAccess.portals,gl=s.gl
       a.loading=true
-      if(s.meta.cells.length!==18298||s.nativeRoomFailures.size||!s.sourceEast?.live())throw Error('Missing regional rooms')
+      if(s.meta.cells.length<18298||s.nativeRoomFailures.size||!s.sourceEast?.live())throw Error('Missing regional rooms')
       const absent=s.metro.stations.filter(st=>!j.hasRoom(st.id))
       if(absent.length)throw Error('Missing walks '+absent.map(st=>st.fi))
       for(const key of ['12-0','12-1'])for(const hz of [15,60]){

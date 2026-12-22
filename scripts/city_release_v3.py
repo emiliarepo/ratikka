@@ -16,6 +16,9 @@ SUPPLEMENTS = {'matinkyla.json': 3, 'kivenlahti.json': 5, 'vuosaari.json': 4, 'm
 ARCHIVE = {'release.json', 'city.json', 'metro.rc', 'metro-world.rc'} | {
     f'tiles/{k}.rc' for k in v2.GUARDS}
 EXTRAS = v2.EXTRAS - {'metro.rc', 'metro-world.rc'}
+# Cities before the minimap have no file for it, and the client then reads the large map.
+OPTIONAL = {'minimap.rc'}
+CELLS = 18298  # Tiles of the first regional city. The map has only grown since.
 # Fingerprint of the supplied compact inputs, including symlink targets. No deployment authority.
 CANDIDATE = 'f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29'
 
@@ -33,9 +36,9 @@ def reviewed(revision):
 
 def names(meta):
     cells = meta['cells']
-    v2.require(len(cells) == len(set(cells)) == 18298 and all(v2.CELL.fullmatch(k) for k in cells),
+    v2.require(len(cells) == len(set(cells)) >= CELLS and all(v2.CELL.fullmatch(k) for k in cells),
                'Invalid regional cells')
-    return (set(v2.BASE) | EXTRAS | {'service.rc'} | set(SUPPLEMENTS) |
+    return (set(v2.BASE) | EXTRAS | (OPTIONAL & set(meta['extras'])) | {'service.rc'} | set(SUPPLEMENTS) |
             {'trunk/' + n for n in ARCHIVE} | {f'tiles/{k}.rc' for k in cells})
 
 
@@ -61,8 +64,8 @@ def verify_v3(read, revision, *, deep=False, expected_app=None):
     v2.require(set(files) == names(meta), 'Regional inventory differs from manifest')
     cells = set(meta['cells'])
     v2.require(meta['version'] == 1 and meta['partial'] is False and meta['tileSize'] == 192 and
-               meta['tileHeights'] == 'hPlanes' and len(meta['extras']) == len(EXTRAS) and
-               set(meta['extras']) == EXTRAS and meta['counts']['landcover_hsy'] >= 58370 and
+               meta['tileHeights'] == 'hPlanes' and len(meta['extras']) == len(set(meta['extras'])) and
+               set(meta['extras']) - OPTIONAL == EXTRAS and meta['counts']['landcover_hsy'] >= 58370 and
                meta['counts']['parked_car'] >= 96 and len(v2.body(exact('marine.rc'))['marks']) >= 182,
                'Missing compact regional city or HRI layers')
 
