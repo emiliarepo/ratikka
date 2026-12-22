@@ -58,6 +58,7 @@ import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
 import {Lens} from './lens.js'
 import {posts,wires} from './clearance.js'
 import {stopSolids} from '../town/stops/footprint.js'
+import {canScreen,createScreen} from '../render/screen.js'
 import {createShadows} from '../render/shadows.js'
 import {showers} from '../render/showers.js'
 import {loadHorizon} from '../town/ground/horizon-stream.js'
@@ -150,6 +151,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
   const pointer=matchMedia('(pointer:coarse)')
   const mobileBoot=pointer.matches
+  const screen=createScreen(scene,camera,canScreen(mobileBoot))
   usePhoneLamps(mobileBoot)
   // Do not keep a GPU context resident while large mobile startup bundles
   // are being decoded and native entrance geometry is being assembled.
@@ -345,7 +347,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(mobileBoot)installFilm(display)
   const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea)]
   const sky=createSky(scene,display,seaCut.join(''))
-  const shadows=createShadows(display,sky.sun)
+  const shadows=createShadows(display,sky.sun,screen.restore)
   const streetAccess=portals?{portals,doors}:undefined
   let metroNetwork=nativeCenter&&preparedStreet&&streetAccess?{
     data:nativeCenter,root:new T.Group(),
@@ -375,7 +377,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fitLandmark:(landmark,group)=>{for(const d of components)d.fitLandmark?.(landmark,group)},
   }
   const parts=new Set([...doors.flatMap(d=>d.parts??[]),...eastPrep?.parts??[]])
-  const city=new CityView({scene,meta,paths,horizon:eastern?.horizon??horizon,weather:sky,quality:settings.quality,mobile:mobileBoot,
+  const city=new CityView({scene,meta,paths,horizon:eastern?.horizon??horizon,weather:sky,quality:settings.quality,mobile:mobileBoot,screen,
     metro,regional:installed?metro:undefined,fit,parts,stations:modules.flatMap(station=>station.scenery??[])})
   for(const door of components)if(door.groundCuts)
     city.rata?.shareGround(door.groundCuts,[door.group,...city.scenery.flatMap(({station,room})=>station===door.station&&room||[])])
@@ -610,6 +612,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const hold=createHold(display,scene,camera,o=>within(o,fleet.group,metroNetwork?.root),
     o=>!pointer.matches&&!within(o,city.layers.terrain))
   city.hold=hold
+  screen.trust(hold.drawn)
   const warm=createWarmup(display,scene,()=>{
     rainlight.again()
     surroundings.again()
@@ -980,7 +983,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(deferredStreet&&!mobileBoot)setTimeout(()=>void prepareStreet().catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
   await nextPaint()
-  return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+  return {act,relief,costly,screen,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     scenes,hold,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,talk,surroundings,rainlight,frame,frameSharedWalk,frameSharedMetroRide,spent,resize,prepare,prepareEmergence,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
