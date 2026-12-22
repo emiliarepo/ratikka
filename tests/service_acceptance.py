@@ -65,7 +65,7 @@ def central_views(page):
         sign = 1 if key.endswith('-0') else -1
         SHOTS[f'{key}-seat'] = [x, z, x+sign*25*(z-v), y+1, z+sign*25*(u-x), 65, key, 6 if sign == 1 else 8]
     starts = page.evaluate("""async platforms => {
-        const {stopPoint} = await import('/core/session.js')
+        const {stopPoint} = await import('/travel/session.js')
         const routes = window.ratikka.stage.game.routes
         return Object.entries(platforms).flatMap(([key, indices]) => indices.map(index => {
             const route = routes[key], {code, side} = route.stops[index]

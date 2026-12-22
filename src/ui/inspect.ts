@@ -2,11 +2,11 @@
 import * as T from 'three'
 import {requireNode,write,button,fields} from './art.js'
 import {tell} from './title.js'
-import {download,snapshot} from '../view/snapshot.js'
+import {download,snapshot} from './snapshot.js'
 import {clamp,type Routes} from '../core/route.js'
 import {finite,list,record} from '../core/rc.js'
-import type {Ground} from '../core/spatial.js'
-import type {FreeCamera,Lens} from '../view/lens.js'
+import type {Ground} from '../town/ground/spatial.js'
+import type {FreeCamera,Lens} from '../scene/lens.js'
 
 type Position=Pick<T.Vector3,'x'|'y'|'z'>
 interface InspectStage {

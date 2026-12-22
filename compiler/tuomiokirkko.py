@@ -5,7 +5,7 @@ from .geo import X0, Z0
 
 
 def grade(land):
-    # Same survey frame as src/landmarks/tuomiokirkko/ground.ts.
+    # Same survey frame as src/town/landmarks/tuomiokirkko/ground.ts.
     x, z = np.meshgrid(np.arange(274, 419), np.arange(-14, 10))
     h = land.h[-14-Z0:10-Z0, 274-X0:419-X0]
     c, s = np.cos(.054), np.sin(.054)

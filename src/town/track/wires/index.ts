@@ -1,0 +1,262 @@
+// The compiler owns all mast positions. Both tracks share each cross-span.
+import {MeshBasicMaterial,type BufferGeometry,type Material,type Mesh} from 'three'
+import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
+import {finite,list,numbers,record} from '../../../core/rc.js'
+
+type Route={key:string,step:number,length:number,points:readonly unknown[],pose(s:number):LinePose}
+type Routes=Readonly<Partial<Record<string,Route>>>
+type XZ=Pick<LinePose,'x'|'z'>
+type Clearance={height(p:LinePose):number,covered(p:LinePose):boolean}
+type Pole={bases:Point[],median?:boolean}
+type LegacyPole=Pole & ({s:number,reverse?:number|null}|{s?:null,reverse:number})
+type Contact=[key:string,distance:number]
+type NetworkPole=Pole & {contacts:Contact[]}
+type SharedRun=[start:number,end:number,owner:string,ownerStart:number,ownerEnd:number]
+type Shared=Record<string,SharedRun[]>
+type PointAt=(key:string,s:number)=>Point
+type PolePart=[pose:LinePose,contacts:Point[],bases:Point[],median:boolean|undefined]
+type Segment=[a:Point,b:Point,i:number,j:number,messenger:boolean]
+type CurveRow={s:number,p:Point,i:number}
+type ContactMesh=Mesh<BufferGeometry,Material> & {userData:{dispose:()=>void}}
+export type ContactEmit<Layer>=(mesh:ContactMesh|null,layer:Layer,mid:XZ,range:number)=>void
+export type ContactDefer<Layer>=(mid:XZ,range:number,build:(emit:ContactEmit<Layer>)=>void)=>void
+
+function rows<T>(value:unknown,read:(row:unknown)=>row is T):value is T[]{
+  if(!list(value))return false
+  for(const entry of value)if(!read(entry))return false
+  return true
+}
+function base(value:unknown):value is Point{return numbers(value)&&value.length===3}
+function poleRecord(value:unknown):value is Record<string,unknown>&Pole{
+  return record(value)&&rows(value.bases,base)&&(value.median===undefined||typeof value.median==='boolean')
+}
+function legacyPole(value:unknown):value is LegacyPole{
+  return poleRecord(value)&&(value.s==null?finite(value.reverse):
+    finite(value.s)&&(value.reverse==null||finite(value.reverse)))
+}
+function contact(value:unknown):value is Contact{
+  return list(value)&&typeof value[0]==='string'&&finite(value[1])
+}
+function networkPole(value:unknown):value is NetworkPole{
+  return poleRecord(value)&&rows(value.contacts,contact)&&value.contacts.length>0
+}
+function sharedRun(value:unknown):value is SharedRun{
+  return list(value)&&finite(value[0])&&finite(value[1])&&typeof value[2]==='string'&&finite(value[3])&&finite(value[4])
+}
+function shared(value:unknown):value is Shared{
+  return record(value)&&Object.values(value).every(runs=>rows(runs,sharedRun))
+}
+function routeFor(routes:Routes,key:string){
+  const route=routes[key]
+  if(!route)throw new Error('Missing contact route '+key)
+  return route
+}
+function batchMesh(batch:Batch,material:Material|undefined,name:string,shadow=false){
+  if(!batch.i.length)return null
+  return batch.mesh(material??new MeshBasicMaterial(),name,shadow)
+}
+
+const iron=0x323535,pole=0x546365,collar=0x87908c,glow=0xffe6ba
+const level=([x,,z]:Point,y:number):Point=>[x,y,z]
+
+// The common terminal track and the turnback use centred contact.
+export function contactPoint(route:Pick<Route,'step'|'length'|'pose'>,i:number,clearances?:Pick<Clearance,'height'>|null){
+  const s=i*route.step
+  const wave=Math.min(1,Math.max(0,(Math.min(s,route.length-s)-115)/30))*.135*Math.sin(i*.085)
+  const p=route.pose(s)
+  return xyz(p,wave,clearances?.height(p)??5.5)
+}
+
+export function attachment(route:Pick<Route,'step'|'length'|'pose'|'points'>,s:number){
+  const u=s/route.step
+  const i=Math.floor(u/5)*5,j=Math.min(i+5,route.points.length-1)
+  return lerp3(contactPoint(route,i),contactPoint(route,j),(u-i)/(j-i||1))
+}
+
+function mast(m:Batch,lamps:Batch,base:Point,pose:LinePose,top:number,median?:boolean){
+  const [x,y,z]=base,p={...pose,x,y,z},h=top-y
+  m.post(xyz(p,0,-.14),.143,h+.14,pole,.077,10)
+  m.post(xyz(p,0,-.056),.18,.39,iron,.164)
+  m.post(xyz(p,0,.325),.169,.05,collar)
+  for(const a of [5.92,6.34,6.69,h-.21])m.post(xyz(p,0,a),.116,.074,collar)
+  if(median)for(const sign of [-1,1]){
+    m.beam(xyz(p,0,h-.37),xyz(p,sign*2.11,h+.05),.091,.10,pole)
+    m.axis(p,sign*2.19,h+.034,0,.98,.134,.356,iron)
+    lamps.axis(p,sign*2.19,h-.036,0,.793,.02,.271,glow)
+  }
+}
+
+function suspension(m:Batch,lamps:Batch,pose:LinePose,contacts:Point[],bases:Point[],median?:boolean){
+  const y=Math.max(...contacts.map(p=>p[1]))+.88
+  const top=y+(median?3.28:1.08)
+  for(const base of bases)mast(m,lamps,base,pose,top,median)
+  // Hang from the actual straight span even where the tracks curve apart.
+  const hang=(pt:Point,a:Point,b:Point)=>{
+    const dx=b[0]-a[0],dz=b[2]-a[2]
+    const t=((pt[0]-a[0])*dx+(pt[2]-a[2])*dz)/(dx*dx+dz*dz)
+    m.beam(pt,lerp3(a,b,t),.032,.032,iron)
+  }
+  if(bases.length===2){
+    const [a,b]=bases.map(p=>level(p,y))
+    m.wire(a,b,.022,iron)
+    for(const base of bases)m.wire(level(base,top-.12),lerp3(a,b,.5),.015,collar)
+    for(const pt of contacts)hang(pt,a,b)
+  }else if(bases.length===1){
+    const [base]=bases
+    const distance=(p:Point)=>Math.hypot(p[0]-base[0],p[2]-base[2])
+    const far=contacts.reduce((a,b)=>distance(a)>distance(b)?a:b)
+    for(const pt of median?contacts:[far]){
+      const tip=level(pt,y)
+      m.beam(level(base,y),tip,.077,.091,pole)
+      m.beam(level(base,y+.94),tip,.043,.044,collar)
+    }
+    for(const pt of contacts)hang(pt,level(base,y),level(median?pt:far,y))
+  }else{
+    // Existing street suspension on the central loop.
+    const centre=level(contacts[0],y)
+    for(const sign of [-1,1])m.wire(xyz(pose,sign*24,8.05),centre,.018,iron)
+    for(const pt of contacts){
+      const offset=(pt[2]-centre[2])*pose.tx-(pt[0]-centre[0])*pose.tz
+      hang(pt,centre,xyz(pose,offset<0?-24:24,8.05))
+    }
+  }
+}
+
+export function buildSupports<Layer>(routes:Routes,records:unknown,block:ContactEmit<Layer>,layer:Layer,
+    finish?:Material,lights?:Material,network?:unknown,clearances?:Clearance|null,defer?:ContactDefer<Layer>|null){
+  const point=network?networkWires(routes,network,block,layer,finish,clearances,defer):null
+  // Resolve the shared contact points and collision bases once. Only the
+  // expanded render meshes can leave the scene.
+  function supports(mid:LinePose,parts:PolePart[]){
+    if(!parts.length)return
+    function build(emit:ContactEmit<Layer>){
+      const m=new Batch(),lamps=new Batch()
+      for(const [pose,contacts,bases,median] of parts)suspension(m,lamps,pose,contacts,bases,median)
+      emit(batchMesh(m,finish,'traction poles',true),layer,mid,735)
+      emit(batchMesh(lamps,lights,'pole lights'),layer,mid,580)
+    }
+    if(defer)defer(mid,735,build)
+    else build(block)
+  }
+  const poleMap:Point[]=[]
+  // Older RC files still load with running wire. Re-bake for audited supports.
+  const legacy=records??[]
+  if(!rows(legacy,legacyPole))throw new Error('Bad RC contact supports')
+  function legacyPose(row:LegacyPole){
+    return row.s==null?routeFor(routes,'12-1').pose(row.reverse):routeFor(routes,'12-0').pose(row.s)
+  }
+  for(let i=0;i<legacy.length;){
+    const parts:PolePart[]=[],slice=legacy.slice(i,i+8)
+    while((slice[slice.length-1].s==null)!==(slice[0].s==null))slice.pop()
+    i+=slice.length
+    const mid=legacyPose(slice[Math.floor(slice.length/2)])
+    for(const row of slice){
+      const {s,reverse,bases,median}=row,pose=legacyPose(row),points:Point[]=[]
+      if(s!=null){
+        const fwd=routeFor(routes,'12-0')
+        points.push(point?point(fwd.key,s):attachment(fwd,s))
+      }
+      if(reverse!=null){
+        const back=routeFor(routes,'12-1')
+        const q=point?point(back.key,reverse):attachment(back,reverse)
+        if(!point||!points.length||Math.hypot(points[0][0]-q[0],points[0][2]-q[2])>.25)points.push(q)
+      }
+      parts.push([pose,points,bases,median])
+      poleMap.push(...bases)
+    }
+    supports(mid,parts)
+  }
+  if(point){
+    if(!record(network)||!rows(network.rows,networkPole))throw new Error('Bad RC contact network supports')
+    const poles=network.rows
+    // Group by physical position. A shared section may skip several kilometres.
+    const poseOf=({contacts:[[key,s]]}:NetworkPole)=>routeFor(routes,key).pose(s)
+    for(let i=0;i<poles.length;){
+      const parts:PolePart[]=[],mid=poseOf(poles[i])
+      while(i<poles.length){
+        const row=poles[i],pose=poseOf(row)
+        if(Math.hypot(pose.x-mid.x,pose.z-mid.z)>150)break
+        if(clearances?.covered(pose)){i++;continue}
+        const contacts=row.contacts.map(([key,s])=>point(key,s))
+        parts.push([pose,contacts,row.bases,row.median])
+        poleMap.push(...row.bases)
+        i++
+      }
+      supports(mid,parts)
+    }
+  }
+  return poleMap
+}
+
+// Keep queued wire batches independent of the temporary route lookup curves.
+function wires<Layer>(mid:LinePose,segments:Segment[],block:ContactEmit<Layer>,layer:Layer,finish?:Material,defer?:ContactDefer<Layer>|null){
+  if(!segments.length)return
+  function build(emit:ContactEmit<Layer>){
+    const lines=new Batch()
+    const high=([x,y,z]:Point,j:number):Point=>[x,y+.39+.16*Math.cos(j/37*Math.PI*2),z]
+    for(const [a,b,i,j,messenger] of segments){
+      lines.wire(a,b,.016,0x393d3b)
+      if(!messenger)continue
+      const u=high(a,i)
+      lines.wire(u,high(b,j),.012,iron)
+      if(i%10===0)lines.beam(a,u,.016,.016,pole)
+    }
+    emit(batchMesh(lines,finish,'contact wire'),layer,mid,472)
+  }
+  if(defer)defer(mid,472,build)
+  else build(block)
+}
+
+// The compiler stores distances, including fractional joins and reversed runs.
+// Snap a branch to the owner's rendered chord, including its lateral stagger.
+export function networkWires<Layer>(routes:Routes,network:unknown,block:ContactEmit<Layer>,layer:Layer,
+    finish?:Material,clearances?:Clearance|null,defer?:ContactDefer<Layer>|null):PointAt{
+  if(!record(network)||!shared(network.shared))throw new Error('Bad RC shared contact lines')
+  const runsByRoute=network.shared,curves=new Map<string,CurveRow[]>()
+  function point(key:string,s:number):Point{
+    for(const [a,b,owner,c,d] of runsByRoute[key]){
+      if(a<=s&&s<=b)return point(owner,c+(s-a)/(b-a)*(d-c))
+    }
+    const curve=curves.get(key)
+    if(!curve)throw new Error('Missing contact curve '+key)
+    let lo=0,hi=curve.length-1
+    while(hi-lo>1){
+      const mid=(lo+hi)>>1
+      if(curve[mid].s<=s)lo=mid
+      else hi=mid
+    }
+    const a=curve[lo],b=curve[hi]
+    return lerp3(a.p,b.p,(s-a.s)/(b.s-a.s))
+  }
+  // The compiler emits each owner before its shared branches, including empty runs.
+  for(const [key,runs] of Object.entries(runsByRoute)){
+    const route=routeFor(routes,key),n=route.points.length-1
+    const curve:CurveRow[]=[]
+    curves.set(key,curve)
+    const edges=new Map<number,Point>()
+    for(const [a,b,owner,c,d] of runs){
+      edges.set(Math.round(a/route.step),point(owner,c))
+      edges.set(Math.round(b/route.step),point(owner,d))
+    }
+    const indices=new Set([n,...edges.keys()])
+    for(let i=0;i<n;i+=5)indices.add(i)
+    let segments:Segment[]=[],start=0
+    for(const i of [...indices].sort((a,b)=>a-b)){
+      const s=i*route.step,p=edges.get(i)??contactPoint(route,i,clearances)
+      const prev=curve.at(-1)
+      curve.push({s,p,i})
+      if(!prev)continue
+      const mid=(s+prev.s)/2
+      if(!runs.some(([a,b])=>a<=mid&&mid<=b)){
+        const messenger=key==='12-0'?prev.i>1590:key==='12-1'?prev.i<4900:true
+        segments.push([prev.p,p,prev.i,i,messenger&&!clearances?.covered(route.pose(s))&&!clearances?.covered(route.pose(prev.s))])
+      }
+      if(i-start>=185||i===n){
+        wires(route.pose((start+i)*route.step/2),segments,block,layer,finish,defer)
+        segments=[]
+        start=i
+      }
+    }
+  }
+  return point
+}

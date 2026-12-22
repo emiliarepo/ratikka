@@ -155,7 +155,7 @@ def capture(browser, url, key, quality, views, first, last, out):
         state = page.evaluate("""async () => {
             const {stage:s,game:g} = ratikka
             const {Raycaster,Vector3} = await import('three')
-            const {cellKey} = await import('/core/spatial.js')
+            const {cellKey} = await import('/town/ground/spatial.js')
             const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0))
             const terrain = [], holes = []
             for (const d of [-20,0,20,60,120]) for (const side of [-15,0,15]) {

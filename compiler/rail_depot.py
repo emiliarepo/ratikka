@@ -11,7 +11,7 @@ import osmium
 import shapely as sh
 
 from scripts.compact_tiles import unpack_heights
-from sources.hsl.convert import PROJECT
+from compiler.sources.hsl.convert import PROJECT
 from .geo import xz
 
 # Helsinki building IDs. Talli includes a separate low west wing.

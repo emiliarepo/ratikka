@@ -86,7 +86,7 @@ During the same evening and early morning hours, look for a moving turquoise and
 - In winter on line 13, look for a thermos at H0859 between 07:00 and 17:00 in snow or cloudy weather.
 - From 16:00 to 08:00 in winter, watch the Lucia procession on Aleksanterinkatu. In strong wind and rain, look for an umbrella turning inside out at Kauppatori between 06:00 and 23:00.
 
-The [platform scenes](../src/hetki/seasons.ts) can have quiet visits. The [street performances](../src/hetki/setpieces.ts) follow their own schedules. After building, run `node --test tests/hetki-seasonal-events.test.mjs tests/hetki-setpieces.test.mjs`. The platform checks need a compiled city.
+The [platform scenes](../src/life/encounters/seasons.ts) can have quiet visits. The [street performances](../src/life/encounters/setpieces.ts) follow their own schedules. After building, run `node --test tests/hetki-seasonal-events.test.mjs tests/hetki-setpieces.test.mjs`. The platform checks need a compiled city.
 
 ## Wildlife
 
@@ -94,11 +94,11 @@ Look for pigeons, crows and magpies in squares. In woodland, watch for squirrels
 
 The game picks animals when it first samples a tile. Waiting in one place until dusk keeps the same animals. Walk towards a flock to see how it reacts. Nearby trams, cars and pedestrians can also disturb animals.
 
-See [habitat selection](../src/wildlife/habitat.ts) and [animal movement](../src/wildlife/motion.ts). After building, run `node --test tests/wildlife.test.mjs` to check habitats, seasonal changes and movement.
+See [habitat selection](../src/life/wildlife/habitat.ts) and [animal movement](../src/life/wildlife/motion.ts). After building, run `node --test tests/wildlife.test.mjs` to check habitats, seasonal changes and movement.
 
 ## Working on encounters
 
-[`src/hetki`](../src/hetki/index.ts) stages the platform scenes. Figures never board vehicles or change the timetable. A blocked or missing surface removes the actor, and passing players and pedestrians take priority. A scene holds its choice while you watch within 96 m.
+[`src/life/encounters`](../src/life/encounters/index.ts) stages the platform scenes. Figures never board vehicles or change the timetable. A blocked or missing surface removes the actor, and passing players and pedestrians take priority. A scene holds its choice while you watch within 96 m.
 
 At Rautatientori three people point the way for a traveller with suitcases. At Korkeasaari a preschool group waves on one side, and autumn evening visitors wear blinking cat ears on the other. At Yliskylä a child shows a miniature tram to a grandparent.
 
@@ -129,7 +129,7 @@ Look out of a side window on the way in or as the tram leaves. All three are vis
 | Karhupuisto H0255 | 09–21 | −18.5 m | A buyer tries to keep an orange fringed floor lamp upright. Look towards the park on the right going to Kuusitie or left going to Olympia. |
 | Messukeskus H0614 | 08–20 | +7.32 m | Two visitors with exhibitor badges tip matching oversized poster tubes by the end of the shelter, on the right on both legs of line 2. |
 
-[The choreography](../src/hetki/etela.ts) reuses the people, luggage and instancing kit. Each stop owns one cast, even when two routes use the berth. At Olympia the procession waits for the pavement tile. The feet and suitcase wheels sample the slope separately. A blocked or missing surface suppresses the traveller. Elsewhere the figures stay on their registered platforms. Passing players and nearby pedestrians take priority.
+[The choreography](../src/life/encounters/etela.ts) reuses the people, luggage and instancing kit. Each stop owns one cast, even when two routes use the berth. At Olympia the procession waits for the pavement tile. The feet and suitcase wheels sample the slope separately. A blocked or missing surface suppresses the traveller. Elsewhere the figures stay on their registered platforms. Passing players and nearby pedestrians take priority.
 
 Run `npm run build`, then `node --test --test-concurrency=1 tests/hetki*.test.mjs`. With the ten-direction city the tests sample a ten-second rush-hour cycle at 15 Hz, checking the intact cast and the clearance of the rendered geometry from the boarding edge. The camera check is `.venv/bin/python qa/hetki.py`. It uses the touch preset at 844 × 390, takes eight 15 Hz steps per view and saves 19 images under `.local/captures/hetki/mobile/`. The comparison frame hides just the encounter to detect obscured views. Add `--desktop` for the desktop preset. Pass shot names to repeat individual views.
 
@@ -143,7 +143,7 @@ Look to the right before the shelter. During the shared 07:00–21:00 window a s
 | Velodromi H0618 | 06–22 | −33 m | Two helmeted riders spin three-spoke track wheels in opposite phases. Watch the coloured patches on the rims. |
 | Pasilan asema H0664 | 05–23 | −24 m | A traveller has both hands full of luggage. A pigeon balances on their head and flaps to stay aboard, with Tripla behind. |
 
-The choreography and geometry live in `src/hetki/sattuma.ts`. Build with `npm run build`. Platform samples are resolved at stage construction using the loaded city, including deck height and source ID. A missing, blocked or mismatched surface suppresses the scene. The same 96 m radius, 22 m height limit and pedestrian checks apply. The bags get extra clearance. The cast stands on the Pasila-bound platforms only. Crowds can briefly hide individual actors.
+The choreography and geometry live in `src/life/encounters/sattuma.ts`. Build with `npm run build`. Platform samples are resolved at stage construction using the loaded city, including deck height and source ID. A missing, blocked or mismatched surface suppresses the scene. The same 96 m radius, 22 m height limit and pedestrian checks apply. The bags get extra clearance. The cast stands on the Pasila-bound platforms only. Crowds can briefly hide individual actors.
 
 Run `.venv/bin/python qa/sattuma.py` with line 13 in the compiled city. It captures the actual cab, a track approach and a close inspection camera at noon, plus winter at H0853, in `.local/captures/sattuma/`. Each view advances eight 15 Hz ticks and checks for movement and WebGL errors.
 
@@ -151,7 +151,7 @@ The pigeon is easiest to see up close. The wheel spin is stylised and the free h
 
 ### Timing and sound
 
-The [stage](../src/view/stage.ts) supplies the game clock, season, weather and nearby pedestrians to [Hetki](../src/hetki/index.ts). The original scenes use simulation time for movement. Simonkatu and the seasonal performances use the service clock. The preschool group at H0872 responds to the bell for four seconds between 09:00 and 16:00.
+The [stage](../src/scene/stage.ts) supplies the game clock, season, weather and nearby pedestrians to [Hetki](../src/life/encounters/index.ts). The original scenes use simulation time for movement. Simonkatu and the seasonal performances use the service clock. The preschool group at H0872 responds to the bell for four seconds between 09:00 and 16:00.
 
 The stage passes the nearest eligible speaker to the [speech player](sound.md#when-speech-plays). The original ten encounters have no dialogue.
 
@@ -382,13 +382,13 @@ The line from Tapiola to Itäkeskus has 44 locations for 48 encounters. The olde
 | Performances | A violinist changes tune, a choir sings in three parts, a musician plays a five-string kantele, dancers rehearse, supporters lift their scarves, a juggler throws fruit and a footballer practises keep-ups. |
 | Other surprises | Watch for a paper plane, a wobbling stack of books, a houseplant, a model tram, a delivery robot, free buckets, a bouquet, a rolling suitcase, an instant photo, knitting and pinwheels. |
 
-The places in `src/metro/crowd/places.ts` share the service clock, season and weather with the street scenes. An encounter can be absent. Crossing the half-hour or changing the weather while you watch keeps the current performance or quiet visit. Walk away and return to see the next choice. Arrivals affect both the hall and the corresponding side of the platform.
+The places in `src/life/metro-crowd/places.ts` share the service clock, season and weather with the street scenes. An encounter can be absent. Crossing the half-hour or changing the weather while you watch keeps the current performance or quiet visit. Walk away and return to see the next choice. Arrivals affect both the hall and the corresponding side of the platform.
 
 See [Metro crowds](metro.md) for placement, sound and checks.
 
 ## Working on winter
 
-[`src/talvi`](../src/talvi/index.ts) adds the winter to the finished city, without changing compiled data. `banks.ts` lays ploughed snow beside streets and rails from the ground materials, one 24 m cell per frame. `roofs.ts` hangs snow over open roof edges. `puffs.ts` draws breath, sand and thrown snow in one draw call, and none when the air is clear. `plough.ts` picks the cars that are drawn as tractors.
+[`src/life/winter`](../src/life/winter/index.ts) adds the winter to the finished city, without changing compiled data. `banks.ts` lays ploughed snow beside streets and rails from the ground materials, one 24 m cell per frame. `roofs.ts` hangs snow over open roof edges. `puffs.ts` draws breath, sand and thrown snow in one draw call, and none when the air is clear. `plough.ts` picks the cars that are drawn as tractors.
 
 `parked.ts` holds the parked car as a small state machine. It adds one limit to the driver’s own braking and one box for street traffic to queue behind, so the traffic rules stay as they are. Every path ends with the car gone. To see it, set `player.stage.winter.summoned = true` in a winter drive.
 
@@ -399,7 +399,7 @@ node --test tests/winter.test.mjs
 
 ## Working on street scenes
 
-[`src/kohtaukset`](../src/kohtaukset/index.ts) stages the [scenes at the newer stations](#scenes-at-the-newer-stations). Each scene is one file with its place, season, hours and script, listed in `scenes.ts`. The cast is drawn with the ordinary street people through `life.guests`. Props exist only while a scene plays.
+[`src/life/sketches`](../src/life/sketches/index.ts) stages the [scenes at the newer stations](#scenes-at-the-newer-stations). Each scene is one file with its place, season, hours and script, listed in `scenes.ts`. The cast is drawn with the ordinary street people through `life.guests`. Props exist only while a scene plays.
 
 A script runs once from the moment the player arrives. It gets the elapsed time, the player’s position in the scene’s own frame and the ground height. Use `Mover` for walking so that 15 and 60 Hz agree. Keep everyone within `room` metres of the middle. Give each caption in Finnish and English. Check `crowd` before staging a large cast, so that Light and phones get a smaller one.
 
@@ -413,7 +413,7 @@ RATIKKA_CITY=STAGE/city node --test tests/kohtaukset-city.test.mjs   # places ag
 
 ## Working on ticket inspectors
 
-[`src/tarkastus`](../src/tarkastus/index.ts) holds the whole feature. `ticket.ts` decides when inspectors board, `patrol.ts` moves them in the vehicle's own frame and `show.ts` draws them and the exit. `vehicle.ts` is the only file that knows a tram from a Metro train. To support another vehicle, add an adapter there.
+[`src/scene/inspectors`](../src/scene/inspectors/index.ts) holds the whole feature. `ticket.ts` decides when inspectors board, `patrol.ts` moves them in the vehicle's own frame and `show.ts` draws them and the exit. `vehicle.ts` is the only file that knows a tram from a Metro train. To support another vehicle, add an adapter there.
 
 `landing.ts` picks the landing. It checks the arc against buildings, bridges and roofs, then walks back to the platform with the ordinary walking rules before it accepts a place. Run both checks after changing it or the walking surfaces:
 

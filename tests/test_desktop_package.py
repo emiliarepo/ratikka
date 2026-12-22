@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.fetch_city import fetch  # noqa: E402
 
-DESKTOP = runpy.run_path(str(ROOT / 'native/desktop/package.py'))
+DESKTOP = runpy.run_path(str(ROOT / 'desktop/package.py'))
 
 
 def sha(data):

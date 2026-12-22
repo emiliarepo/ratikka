@@ -114,7 +114,7 @@ def scan(city, replay=False):
             a, b = np.asarray(front['wall']).reshape(2, 2)
             along = (b-a)/np.linalg.norm(b-a)
             for door in front['doors']:
-                # Match the stone threshold in src/streetfront/index.ts.
+                # Match the stone threshold in src/town/buildings/shopfronts/index.ts.
                 centre = a + along*door['x'] + .234*along[::-1]*[-1, 1]
                 row = profile(city, trace(np.array([[centre-.74*along, centre+.74*along]]))[0], door['y'])
                 if row is None:

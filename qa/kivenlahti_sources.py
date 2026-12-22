@@ -12,10 +12,10 @@ import rasterio
 from rasterio.warp import reproject, Resampling
 import shapely as sh
 
-from sources.extent.build import (CACHE, E, N, T, PINS, WEST_SHEET, below_street, bounds,
+from compiler.sources.extent.build import (CACHE, E, N, T, PINS, WEST_SHEET, below_street, bounds,
                                   osm_properties, sheets, verify_base)
-from sources.metro_ground import STATIONS
-from sources.osm.extract import TO_GK
+from compiler.sources.metro_ground import STATIONS
+from compiler.sources.osm.extract import TO_GK
 
 
 def expand(previous, points):

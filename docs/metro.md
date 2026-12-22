@@ -10,11 +10,11 @@ A city without Metro station rooms has no playable Metro. A build made with `--m
 
 ## How it fits together
 
-The Metro has its own simulation in [`src/metro/journey.ts`](../src/metro/journey.ts), next to the tram session. [Architecture](architecture.md#systems-by-transport-mode) lists what the two share and why the rest differs. While you are in the Metro the street keeps running on the same clock.
+The Metro has its own simulation in [`src/travel/metro/journey.ts`](../src/travel/metro/journey.ts), next to the tram session. [Architecture](architecture.md#systems-by-transport-mode) lists what the two share and why the rest differs. While you are in the Metro the street keeps running on the same clock.
 
 | Part | Where |
 | --- | --- |
-| Trains, tunnels and rooms on screen | `src/metro/world.ts`, drawn inside the city by `src/view/stage.ts` |
+| Trains, tunnels and rooms on screen | `src/scene/metro-world.ts`, drawn inside the city by `src/scene/stage.ts` |
 | Timetable, stops and holding trains | `service.ts`, `dispatch.ts`, `tapiola-service.ts` |
 | Rolling stock: M1 mixes M100, M200 and M300, M2 is M300 | `stock.ts`, `m300/`, `classic/` |
 | Tunnels and daylight sections | `bore/` |
@@ -23,7 +23,7 @@ The Metro has its own simulation in [`src/metro/journey.ts`](../src/metro/journe
 | Departure boards and signs | `displays/` |
 | Seated passengers and platform groups | `passengers/`, `crowd/` |
 | Track beyond the first packed section | `west-extension.ts`, `east-extension.ts` |
-| Compiler | `compiler/metro*.py`, with inputs selected in `sources/metro/` |
+| Compiler | `compiler/metro*.py`, with inputs selected in `compiler/sources/metro/` |
 
 ## Rules for rooms and entrances
 
@@ -64,7 +64,7 @@ Checked on 17 December 2026. Recheck before you open one.
 | Dwell and door travel | 12 s and 1.35 s | Gameplay |
 | Escalator | 0.65 m/s, run 4–100 m, rise 0.30–0.63 of the run | `escalator/`. The slope of real escalators is about 30° |
 | Tunnel sections | Built in 72 m pieces, 4.15 m clear height | Gameplay and estimate |
-| Tapiola turnback | Three switches, laid by the railway rule in `src/rata/turnouts.ts` from where the mapped tracks part. Tracks that share sleepers are level | Gameplay |
+| Tapiola turnback | Three switches, laid by the railway rule in `src/stations/rail/turnouts.ts` from where the mapped tracks part. Tracks that share sleepers are level | Gameplay |
 | Low points | About −40 m Ruoholahti–Lauttasaari, −39 m Keilaniemi–Koivusaari, −25 m Aalto-yliopisto–Keilaniemi | Estimates |
 | Closest trains in the full timetable check | 91.4 m between centres | Measured |
 
@@ -92,7 +92,7 @@ Run `.venv/bin/python -m qa.metro_patterns` with the pinned HSL archive. The rep
 - Each station has `id, fi, sv, platform, entrances`. The open ring of four xyz corners follows the eastbound edge west to east, then the westbound edge east to west. Each entrance has `id, label, x, y, z, landing`. The landing is an xyz triple.
 - Each direction has `id, points, limits, stops, trips`. Points are `[s,x,y,z]` with horizontal distance s and rail-top y. Limits are `[s,km/h]` effective until the next change. Stops carry `station, stopId, code, s, side` in travel order. Each trip has `date, id, line, fi, sv, arrivals, departures`. Times use seconds since Helsinki service midnight in stop order.
 
-Output is byte-identical for the same inputs. The compiler checks both raw archives against `sources/metro/central.json` before it reads them.
+Output is byte-identical for the same inputs. The compiler checks both raw archives against `compiler/sources/metro/central.json` before it reads them.
 
 ## Checks
 

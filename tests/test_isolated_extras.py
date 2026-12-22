@@ -48,26 +48,26 @@ from scripts.compact_tiles import unpack_heights
 root = Path(__file__).resolve().parents[1]
 (root/'web/city/signals.rc').write_bytes((root/'.local/sources/signals/lights.json').read_bytes())
 """)
-    write('sources/fronts/extract.py', """from pathlib import Path
-out = Path(__file__).resolve().parents[2]/'.local/sources/fronts'
+    write('compiler/sources/fronts/extract.py', """from pathlib import Path
+out = Path(__file__).resolve().parents[3]/'.local/sources/fronts'
 out.mkdir(parents=True, exist_ok=True)
 (out/'fronts.json').write_text('shop')
 """)
-    write('sources/traffic/extract.py', """from pathlib import Path
+    write('compiler/sources/traffic/extract.py', """from pathlib import Path
 out = Path('.local/traffic')
 out.mkdir(parents=True, exist_ok=True)
 (out/'graph.json').write_bytes(Path('web/city/city.json').read_bytes())
 """)
-    write('sources/traffic/compile.mjs', """import {copyFileSync} from 'node:fs'
+    write('compiler/sources/traffic/compile.mjs', """import {copyFileSync} from 'node:fs'
 copyFileSync('.local/traffic/graph.json', '.local/traffic/traffic.rc')
 """)
-    write('sources/walkers/compile.py', """from pathlib import Path
-out = Path(__file__).resolve().parents[2] / '.local/walkers'
+    write('compiler/sources/walkers/compile.py', """from pathlib import Path
+out = Path(__file__).resolve().parents[3] / '.local/walkers'
 out.mkdir(parents=True, exist_ok=True)
 (out/'walkers.rc').write_bytes(Path('web/city/paths.rc').read_bytes())
 """)
-    for name in ('web/core/spatial.js', 'web/bridges/profile.js', 'web/traffic/flow/map.js', 'sources/walkers/routes.mjs',
-                 'sources/walkers/city.mjs', 'sources/traffic/city.mjs'):
+    for name in ('web/town/ground/spatial.js', 'web/town/bridges/profile.js', 'web/life/traffic/flow/map.js', 'compiler/sources/walkers/routes.mjs',
+                 'compiler/sources/walkers/city.mjs', 'compiler/sources/traffic/city.mjs'):
         write(name, '')
     city = tmp_path/'trial'
     manifest = write('trial/city.json', '{"partial":false,"bounds":[-12096,-7488,7488,2496]}')

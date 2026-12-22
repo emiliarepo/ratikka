@@ -1,4 +1,4 @@
-import {EARLY,LATE,type DriverShift,type ShiftResult} from '../core/driver-shift.js'
+import {EARLY,LATE,type DriverShift,type ShiftResult} from '../travel/driver-shift.js'
 import {clock} from '../core/route.js'
 import {button,icon} from './art.js'
 

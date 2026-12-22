@@ -1,9 +1,9 @@
-import {driverReadout} from '../core/driver-controls.js'
-import type {Session} from '../core/session.js'
-import type {ShiftSummary} from '../core/shift.js'
-import {displayService} from '../core/depot.js'
+import {driverReadout} from '../travel/driver-controls.js'
+import type {Session} from '../travel/session.js'
+import type {ShiftSummary} from '../travel/shift.js'
+import {displayService} from '../travel/depot.js'
 import {clamp} from '../core/route.js'
-import type {MetroJourney} from '../metro/journey.js'
+import type {MetroJourney} from '../travel/metro/journey.js'
 
 const metres=(d:number)=>d<999.5?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
 

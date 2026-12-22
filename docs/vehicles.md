@@ -17,11 +17,11 @@ Use this when you change a train or tram model, its cab, its seats or which line
 | Brush cars 2122 and 2123 | Every city line on winter nights | 7.6 m, 2.04 m wide (estimate) | Not drivable |
 | Ananas, 2282 | Line 15 on winter nights | 20.12 m, two bodies, 2.30 m wide (length is an estimate) | Rebuilt from a Valmet. Not drivable |
 
-X54 runs on 4 and 5 only when the packed city says that both directions of the line have long platforms. `supportsX54` and `supportsValmet` in [`src/core/stock.ts`](../src/core/stock.ts) decide. A car that stays on through a line change must fit every platform on the whole duty, which ties 2 with 3, 7 with 9 and 1T with 5T. Which tram runs which duty is a game choice and does not claim to match the real allocation.
+X54 runs on 4 and 5 only when the packed city says that both directions of the line have long platforms. `supportsX54` and `supportsValmet` in [`src/vehicles/stock.ts`](../src/vehicles/stock.ts) decide. A car that stays on through a line change must fit every platform on the whole duty, which ties 2 with 3, 7 with 9 and 1T with 5T. Which tram runs which duty is a game choice and does not claim to match the real allocation.
 
 ## Where the code is
 
-Each vehicle has a folder: `src/tram` (X54), `src/x34`, `src/valmet`, `src/sparakoff`, `src/lahijuna` (Sm5 and Sm7), `src/metro/m300` and `src/metro/classic`. Its `interior.ts` gives one description of the floor, seats and doors, and `src/interior` uses it for walking, sitting and the camera.
+Each vehicle has a folder: `src/vehicles/artic` (X54), `src/vehicles/x34`, `src/vehicles/valmet`, `src/vehicles/sparakoff`, `src/vehicles/commuter` (Sm5 and Sm7), `src/vehicles/m300` and `src/vehicles/metro-classic`. Its `interior.ts` gives one description of the floor, seats and doors, and `src/vehicles/saloon` uses it for walking, sitting and the camera.
 
 - **One list of seats.** The mesh, occupancy, camera, seat plan and aiming all read the same list. A second list drifts.
 - **Axes.** Metres, +X right, +Y up, −Z forward, with the origin on the rail head at the middle of the vehicle. Door side +1 is the right.
@@ -33,11 +33,11 @@ Each vehicle has a folder: `src/tram` (X54), `src/x34`, `src/valmet`, `src/spara
 
 ## Maintenance cars
 
-[`src/core/workcars.ts`](../src/core/workcars.ts) plans one night at a time, from noon to noon. The week's night, the season and the car number seed the plan, so the same night always has the same cars. A run goes from end to end without calling anywhere, and keeps 100 seconds clear of every scheduled tram on its track, at crossings and at the terminus. `Separation` then moves the cars with the other trams. The plan is made a little at a time in the hour before 20:00, so it never holds up a frame. A car joins and leaves out of sight, at least 560 m away. One that is held up behind the player gives up its run when nobody is looking.
+[`src/travel/workcars.ts`](../src/travel/workcars.ts) plans one night at a time, from noon to noon. The week's night, the season and the car number seed the plan, so the same night always has the same cars. A run goes from end to end without calling anywhere, and keeps 100 seconds clear of every scheduled tram on its track, at crossings and at the terminus. `Separation` then moves the cars with the other trams. The plan is made a little at a time in the hour before 20:00, so it never holds up a frame. A car joins and leaves out of sight, at least 560 m away. One that is held up behind the player gives up its run when nobody is looking.
 
 - **Seasons.** Winter has the brushes and the Ananas. The rest of the year the two Banaanis grind. The real cars swap the brush and grinding bogies twice a year.
 - **Turning.** Only the Ananas has two working cabs in the game, so only it goes straight back from a stub end. The others turn on loops.
-- **Models.** [`src/tyovaunut`](../src/tyovaunut/index.ts) loads its models the first time a car comes within drawing distance and drops each car when it leaves. The Ananas takes its walls, bellows, bogies and roof from `src/valmet`.
+- **Models.** [`src/vehicles/workcars`](../src/vehicles/workcars/index.ts) loads its models the first time a car comes within drawing distance and drops each car when it leaves. The Ananas takes its walls, bellows, bogies and roof from `src/vehicles/valmet`.
 - **Driving one.** `Stock` leaves these cars out. It would need a cab view and desk, an entry in `interior()`, a player vehicle in `Fleet` and a way to start a run without a timetable.
 
 Estimated: the length of the Ananas, which is two Valmet end sections, its tank and spray nozzles, the width and height of the brush cars, every working speed, all routes and times, and the roof equipment, brush drive and grinding stones in detail. Which lines a car visits on a night is a game choice.
@@ -52,7 +52,7 @@ SpåraKOFF has one deliberate change from the real car. The backing beside the e
 
 ## HSL logo
 
-A clean checkout shows plain panels. For a private comparison, `python3 sources/hsl/mark.py` reads the logo outline from HSL's guide into an ignored file. Keep it local. Publishing it needs HSL's permission.
+A clean checkout shows plain panels. For a private comparison, `python3 compiler/sources/hsl/mark.py` reads the logo outline from HSL's guide into an ignored file. Keep it local. Publishing it needs HSL's permission.
 
 ## Checks
 
@@ -82,7 +82,7 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 
 - The X54 on lines 11, 12 and 13 uses white ends, a green skirt, white operator lettering and a yellow belt above the windows. The separate line 15 uses turquoise on both bands with dark lettering. See [HSL’s announcement and diagrams](https://www.hsl.fi/hsl/uutiset/uutinen/2025/06/raitiovaunujen-varitys-uudistuu-helsingissa) and the [city fleet side elevation](https://www.sttinfo.fi/data/images/public/4396/71280958/5a059565-a73d-4e82-91a1-fcdd224bc2d7-w_960.jpg). Number 638 is the example city unit. The sRGB values are daylight approximations. `fleetFor(line, variant)` selects the palette independently of vehicle length, articulation, cab and door geometry. The optional `livery` override supports comparison renders. The older conventional Artic has a separate palette.
 - The X54 uses the 34 m five-module configuration, 2.42 m body width, 1 m gauge, four two-axle bogies and 360 mm boarding floor in [Škoda's technical sheet, page 2](https://admin.skodagroup.com/wp-content/uploads/2024/09/TRAM-FORCITY-SMART-ARTIC-JOKERI_Produktovy-list_Skoda_A4_EN_PREVIEW.pdf). The 4 m nominal height includes folded equipment. Section lengths, door and wheel centres are estimates from the elevation. The cab contours and paint sweep were drawn from the factory photos and the [operator's fleet photograph](https://kaupunkiliikenne.fi/content/uploads/2021/10/Pikaratikka_raitiovaunu-2.jpg). [Raide-Jokeri's description](https://raidejokeri.info/pikaraitiolinjan-vaunut-ovat-kainuulaista-tekoa-penkit-okranvarista-kierratettya-kuitunahkaa/) informed the seat colour and accessible centre space. Seating, console graphics, equipment enclosures and badges are artistic approximations. The furnishings do not reproduce the full rated seating capacity. Bogies follow their section without independent steering.
-- The X54 test model can read the original eight-loop horizontal outline in [HSL's identity guide, page 3](https://www.hsl.fi/sites/default/files/tyyliopas/hsl_mainonnanilme_2019_v.1.0.pdf#page=3). For local vehicle comparison with PyMuPDF installed, run `python3 sources/hsl/mark.py` from the repository root. The command pins the source digest and writes contours to ignored `web/city/vehicle-mark.json`. The atlas stores ink coverage and the shader composites that ink into the body colour before lighting, keeping the native aspect ratio and differing HSL and HRT weights at distance. A clean checkout displays unbranded panels. Keep the saved guide and contours local. Confirm permission and the appropriate master with HSL before including any trademark artwork in distribution. The identity of RATIKKA itself is independent.
+- The X54 test model can read the original eight-loop horizontal outline in [HSL's identity guide, page 3](https://www.hsl.fi/sites/default/files/tyyliopas/hsl_mainonnanilme_2019_v.1.0.pdf#page=3). For local vehicle comparison with PyMuPDF installed, run `python3 compiler/sources/hsl/mark.py` from the repository root. The command pins the source digest and writes contours to ignored `web/city/vehicle-mark.json`. The atlas stores ink coverage and the shader composites that ink into the body colour before lighting, keeping the native aspect ratio and differing HSL and HRT weights at distance. A clean checkout displays unbranded panels. Keep the saved guide and contours local. Confirm permission and the appropriate master with HSL before including any trademark artwork in distribution. The identity of RATIKKA itself is independent.
 
 ### X34
 

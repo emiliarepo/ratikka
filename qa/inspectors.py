@@ -13,7 +13,7 @@ SETUP = """async()=>{
   const a=window.player
   a.interrupted=true
   a.settings.reduced=true
-  const {metroVehicle,surfaceVehicle}=await import('/tarkastus/vehicle.js')
+  const {metroVehicle,surfaceVehicle}=await import('/scene/inspectors/vehicle.js')
   const step=(p,move)=>{
     let ways=0
     for(let i=0;i<12;i++){

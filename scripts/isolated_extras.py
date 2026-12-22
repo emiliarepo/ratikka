@@ -13,13 +13,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def stage(root, city, work):
     # These tools resolve their output directories relative to __file__.
-    for name in ('compiler', 'sources/fronts', 'sources/walkers'):
-        shutil.copytree(root/name, work/name, ignore=shutil.ignore_patterns('__pycache__'))
+    shutil.copytree(root/'compiler', work/'compiler', ignore=lambda folder, names:
+                    {'__pycache__', *(['traffic'] if Path(folder) == root/'compiler/sources' else [])})
     (work/'scripts').mkdir()
     # The compiler reads packed heights through compact_tiles.
     for name in ('build.py', 'compact_tiles.py'):
         shutil.copyfile(root/'scripts'/name, work/'scripts'/name)
-    for name in ('qa', 'sources/traffic', 'web/core', 'web/bridges', 'web/traffic'):
+    modules = [f'web/{path.name}' for path in (root/'web').iterdir() if path.is_dir() and path.name != 'city']
+    for name in ('qa', 'compiler/sources/traffic', *modules):
         (work/name).parent.mkdir(exist_ok=True)
         (work/name).symlink_to(root/name, target_is_directory=True)
     cache = work/'.local/sources'
@@ -45,10 +46,10 @@ def refresh(root, city):
         raise ValueError('Expected a complete tram bake before Metro installation or release')
     if not (city/'tiles').is_dir():
         raise FileNotFoundError(city/'tiles')
-    for path in (city/'paths.rc', city/'horizon.rc', root/'sources/traffic/compile.mjs',
-                 root/'sources/traffic/city.mjs', root/'sources/walkers/routes.mjs',
-                 root/'sources/walkers/city.mjs', root/'web/core/spatial.js', root/'web/bridges/profile.js',
-                 root/'web/traffic/flow/map.js'):
+    for path in (city/'paths.rc', city/'horizon.rc', root/'compiler/sources/traffic/compile.mjs',
+                 root/'compiler/sources/traffic/city.mjs', root/'compiler/sources/walkers/routes.mjs',
+                 root/'compiler/sources/walkers/city.mjs', root/'web/town/ground/spatial.js', root/'web/town/bridges/profile.js',
+                 root/'web/life/traffic/flow/map.js'):
         if not path.is_file():
             raise FileNotFoundError(path)
     with tempfile.TemporaryDirectory(dir=city, prefix='.extras-') as tmp:

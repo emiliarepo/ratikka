@@ -4,7 +4,7 @@ import subprocess
 import sys
 
 from compiler.geo import CENTRAL
-from sources.extent.build import REGIONAL_INNER, REGIONAL_STRIP, REGIONAL_TILES
+from compiler.sources.extent.build import REGIONAL_INNER, REGIONAL_STRIP, REGIONAL_TILES
 
 
 def test_bake_keeps_players_inside_the_margin(tmp_path):

@@ -9,7 +9,7 @@ import rasterio
 from rasterio.transform import Affine, from_origin
 
 from compiler import terrain
-from sources.hri import dem as hri_dem
+from compiler.sources.hri import dem as hri_dem
 
 
 def _write_tif(path: Path, arr: np.ndarray, min_e: float, max_n: float):

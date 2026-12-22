@@ -1,0 +1,138 @@
+import { lengths as x54, type Seat } from '../saloon/layout.js';
+import type { Train } from '../../travel/session.js';
+import { fleetFor, finishesByFleet, type Livery, type Variant } from './livery.js';
+import * as THREE from 'three';
+import { finishes } from './finishes.js';
+import { joint } from './joint.js';
+import { dashboard } from './dashboard.js';
+import { wipers } from './cab.js';
+import { body, type BodySection, type DoorMotion } from './body.js';
+import type { collector } from './running.js';
+
+export interface Service {
+  line?: string;
+  destination?: string;
+  detail: 'high' | 'low';
+}
+export interface Instruments {
+  night: number;
+  reverse: boolean;
+  doorSide: number;
+  time: number;
+  weather: string;
+  clock: number;
+  limit: number;
+  wireHeight: number;
+  nextStop?: string;
+  nextStopSV?: string;
+  nextStopCode?: string;
+  distance: number;
+}
+export type VehicleState = Partial<Omit<Train, 'doorSide'> & Omit<Service, 'detail'> & Instruments>;
+export type CarSection = { length: number; group: THREE.Group };
+type Eye = { section: number; position: THREE.Vector3; yaw: number; pitch: number };
+export interface Vehicle {
+  group: THREE.Group;
+  sections: CarSection[];
+  seats: (Seat & { floor?: number; yaw?: number })[];
+  driverEye: Eye;
+  passengerEye: Eye;
+  fleetNumber: number;
+  length: number;
+  livery: Livery | 'valmet' | 'sparakoff';
+  update(state?: VehicleState): void;
+  dispose(): void;
+}
+
+type Options = Partial<Service> & { variant?: Variant; livery?: Livery; fleetNumber?: number };
+
+export function createTram({
+  line = '12',
+  destination = 'Laajasalo',
+  variant = 'X54',
+  livery = fleetFor(line, variant),
+  fleetNumber = livery === 'city' ? 638 : livery === 'jokeri' ? 611 : 441,
+  detail = 'high',
+}: Options = {}): Vehicle & { livery: Livery } {
+  const palette = finishesByFleet[livery];
+  if (!palette) throw new RangeError('Unknown livery ' + livery);
+  const classic = variant === 'Artic',
+    low = detail === 'low';
+  const lengths = classic ? [8.8, 10, 8.8] : x54;
+  const length = classic ? 27.6 : 34;
+  const group = new THREE.Group(),
+    doors: DoorMotion[] = [],
+    collectors: ReturnType<typeof collector>[] = [],
+    joints: ReturnType<typeof joint>[] = [];
+  group.name = variant + ' ' + fleetNumber;
+  const { materials, daylight, map, setService } = finishes(line, destination, fleetNumber, low, palette);
+  let z = -length / 2;
+  const sections = lengths.map((length, i) => {
+    const section: BodySection = { length, group: new THREE.Group() };
+    section.group.name = 'Section ' + (i + 1);
+    section.group.position.z = z + length / 2;
+    z += length;
+    group.add(section.group);
+    body(section, i, lengths.length - 1, materials, low, classic, doors, collectors, palette);
+    return section;
+  });
+  for (let i = 1; i < sections.length; i++)
+    joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
+  const tip = -sections[0].length / 2;
+  const screen = low ? null : dashboard(sections[0].group, tip, line, destination, fleetNumber);
+  const blades = low ? null : wipers(sections[0].group, tip);
+  if (screen && blades && !classic) {
+    const rear = new THREE.Group();
+    rear.rotation.y = Math.PI;
+    sections[sections.length - 1].group.add(rear);
+    rear.add(screen.mesh.clone());
+    rear.add(blades.mesh.clone());
+  }
+  function update(state: VehicleState = {}) {
+    const { speed = 0, doors: open = 0, doorSide = 1, night = 0, reverse = false, wireHeight = 5.5 } = state;
+    const f = THREE.MathUtils.clamp(open, 0, 1);
+    for (const { g, s, side, t, travel } of doors) {
+      if (side !== doorSide) {
+        g.position.set(0, 0, 0);
+        continue;
+      }
+      g.position.x = s * 0.111 * Math.min(1, f * 6);
+      g.position.z = t * travel * Math.max(0, (f - 0.15) / 0.85);
+    }
+    if (state.destination && (state.destination !== destination || state.line !== line)) {
+      line = state.line ?? line;
+      destination = state.destination;
+      setService(line, destination);
+    }
+    screen?.refresh(speed, f, reverse, state);
+    blades?.refresh(state.weather, state.time);
+    materials.head.color.setHex(reverse ? 0xff2436 : 0xfff9ed);
+    materials.tail.color.setHex(reverse ? 0xfff9ed : 0xff2436);
+    daylight.value = 1 - 0.91 * night;
+    for (const move of collectors) move(wireHeight);
+    for (const connect of joints) connect();
+  }
+  update();
+  function dispose() {
+    group.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BufferGeometry) o.geometry.dispose();
+    });
+    new Set(Object.values(materials)).forEach((m) => m.dispose());
+    map.dispose();
+    screen?.dispose();
+    blades?.dispose();
+    group.removeFromParent();
+  }
+  return {
+    group,
+    sections,
+    seats: sections.flatMap(s => s.seats ?? []).sort((a, b) => a.section - b.section || a.z - b.z || a.x - b.x),
+    length,
+    livery,
+    fleetNumber,
+    update,
+    dispose,
+    driverEye: { section: 0, position: new THREE.Vector3(0, 1.816, -2.962), yaw: 0, pitch: -0.087 },
+    passengerEye: { section: 0, position: new THREE.Vector3(0.914, 1.525, 0.735), yaw: -1.22, pitch: -0.13 },
+  };
+}

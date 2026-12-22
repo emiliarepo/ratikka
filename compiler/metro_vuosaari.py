@@ -133,7 +133,7 @@ def entrances(pbf, stations):
 
 
 def compile_vuosaari(sources, trunk):
-    spec = json.loads((ROOT/'sources/metro/central.json').read_text())
+    spec = json.loads((ROOT/'compiler/sources/metro/central.json').read_text())
     require(trunk['week'] == spec['week'] and trunk['stations'][-1]['fi'] == 'Itäkeskus', 'trunk')
     pbf, feed = sources/'osm/Helsinki.osm.pbf', sources/'hsl/hsl.zip'
     for path, key in [(pbf, 'pbf'), (feed, 'gtfs')]:

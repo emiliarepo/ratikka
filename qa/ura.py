@@ -24,10 +24,10 @@ CASES = {
 
 SETUP = """async ([mobile,depth])=>{
   const {T,city,display,scene,eye,paths,routes,sky}=r
-  const {file}=await import('./core/files.js')
-  const {decorate}=await import('./view/decoration.js')
-  const {createTrack}=await import('./view/track.js')
-  const {makeCar,loadOperatorMark,cameraInCar}=await import('./view/fleet.js')
+  const {file}=await import('./town/ground/files.js')
+  const {decorate}=await import('./town/buildings/decoration.js')
+  const {createTrack}=await import('./town/track/index.js')
+  const {makeCar,loadOperatorMark,cameraInCar}=await import('./scene/fleet.js')
   await loadOperatorMark()
   const track=createTrack(routes,paths,{nextAt:()=>[]},{mobile})
   const detail=decorate(city,await file('fronts.json'))

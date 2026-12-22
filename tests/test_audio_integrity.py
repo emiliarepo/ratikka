@@ -7,13 +7,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT/'score'))
+sys.path.insert(0, str(ROOT/'media/score'))
 AUDIO = ROOT/'web'/'audio'
 SPEECH = AUDIO/'speech'
 
 
 def pieces():
-    text = (ROOT/'score'/'render.py').read_text()
+    text = (ROOT/'media/score'/'render.py').read_text()
     block = re.search(r'PIECES = \{(.*?)\n\}', text, re.S).group(1)
     return re.findall(r"^\s*'(\w+)':", block, re.M)
 
@@ -41,12 +41,12 @@ def test_speech_index_clips_exist():
 
 def test_setpiece_voice_roles_have_clips():
     roles = {clip['role'] for clip in index()['voices']}
-    used = set(re.findall(r"voice:'([^']+)'", (ROOT/'src'/'hetki'/'setpieces.ts').read_text()))
+    used = set(re.findall(r"voice:'([^']+)'", (ROOT/'src'/'life'/'encounters'/'setpieces.ts').read_text()))
     assert used and used <= roles, used-roles
 
 
 def test_speech_lock_matches_index_clips():
-    lock_path = ROOT/'score'/'speech.json'
+    lock_path = ROOT/'media/score'/'speech.json'
     if not lock_path.is_file():
         return
     lock = json.loads(lock_path.read_text())
@@ -55,7 +55,7 @@ def test_speech_lock_matches_index_clips():
     expected = {f"stops/{c['id']}.mp3" for c in data['stops']} | {f"voices/{c['id']}.mp3" for c in data['voices']}
     locked = {k for k in output if k.endswith('.mp3')}
     missing = expected - locked
-    assert not missing, f"Clips missing from score/speech.json lock: {sorted(missing)[:5]}"
+    assert not missing, f"Clips missing from media/score/speech.json lock: {sorted(missing)[:5]}"
 
 
 def test_bilingual_stop_codes_are_unique_and_in_the_exact_city():
@@ -81,6 +81,6 @@ def test_bilingual_stop_codes_are_unique_and_in_the_exact_city():
 
 
 def test_speech_bytes_match_exact_lock():
-    output = json.loads((ROOT/'score'/'speech.json').read_text())['output']
+    output = json.loads((ROOT/'media/score'/'speech.json').read_text())['output']
     for name, digest in output.items():
         assert hashlib.sha256((SPEECH/name).read_bytes()).hexdigest() == digest, name
