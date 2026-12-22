@@ -235,7 +235,8 @@ def bores(lines):
             along=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p[:,::2],axis=0),axis=1))]
             rows.append(np.column_stack([np.interp(np.linspace(0,along[-1],n),along,v) for v in p.T]))
         middle=np.mean(rows,axis=0)
-        reach=max(np.linalg.norm((row-middle)[:,::2],axis=1).max() for row in rows)
+        # The mouths are cut at a slant, so the ends of the tracks lie apart along the bore too.
+        reach=max(sh.distance(sh.points(row[1:-1,::2]),sh.LineString(middle[:,::2])).max(initial=0) for row in rows)
         yield dict(points=middle.round(3).tolist(),width=round(float(reach)+BORE,2))
 
 
@@ -321,7 +322,7 @@ def extend(rata, ways, switches, platforms, height, natural=None):
     rata['spans'].extend(decks(additions,height))
     found=list(bores(additions))
     if found:
-        rata['tunnels']=found
+        rata['tunnels']=[*rata.get('tunnels',()),*found]
     station_decks(rata,platforms)
     return len(additions)
 

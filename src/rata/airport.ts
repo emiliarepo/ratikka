@@ -156,6 +156,17 @@ export function mouthCut(inwards:Point[],width=4):Cut{
   return {p,s:[-5,30],r:[-width-.05,width+.05],below:p.y+7.3,floor:p.y-.5}
 }
 
+/** A short tunnel brings its own floor. Clear all the ground there, as far in as the bore runs straight. */
+export function shortCut(inwards:Point[],width:number):Cut{
+  const cut=mouthCut(inwards,width),{p}=cut
+  let end=30
+  for(const [x,,z] of inwards){
+    const s=(x-p.x)*p.tx+(z-p.z)*p.tz,r=(z-p.z)*p.tx-(x-p.x)*p.tz
+    if(Math.abs(r)>.6)end=Math.min(end,Math.max(8,s))
+  }
+  return {...cut,s:[-5,end],floor:p.y-1}
+}
+
 /** A concrete face around an open end, wide enough to hide the edge of the cut ground. */
 export function mouthFace(inwards:Point[],width:number,m:Batch){
   const p=frames(inwards)[0],side=width+1.4,top=8.4,concrete=0x8f8b84

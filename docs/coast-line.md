@@ -185,7 +185,7 @@ In the whole city the steepest main track goes from 3.52% to 1.28%. The decks ag
 
 ### Tunnels
 
-`regional_rail` lays a track through a tunnel when a train route in OpenStreetMap uses it. Freight tunnels stay out. Tracks side by side share one bore: `rata.tunnels` holds its middle line and half its width, 4 m past the outer track. The client draws it with the airport tunnel's lining, opens the ground at both mouths and hides the hill for a camera inside. The first is the tunnel west of Espoo, 105 m long.
+`regional_rail` lays a track through a tunnel when a train route in OpenStreetMap uses it. Freight tunnels stay out. Tracks side by side share one bore: `rata.tunnels` holds its middle line and half its width, 4 m past the outer track. The client draws it with the airport tunnel's lining, opens the ground at both mouths and hides the hill for a camera inside. The first is the tunnel west of Espoo, 105 m long. `rail_tunnels` adds those on the I and P route that have no station model, such as the 76 m tunnel under the coast tracks at Huopalahti. It keeps the hill over them when the railway corridor is cut.
 
 A track under a building, like the one through the station hall at Espoo, is an ordinary track. `raise_halls` lifts every building a passenger track runs through to 6.2 m above the rails and removes its walls below. The bake only guesses such a building's height from its storeys. Ten buildings change, among them the hall at Espoo.
 
@@ -203,10 +203,6 @@ The bake also has the houses over platform stairs as solid blocks. `stairwells` 
 
 Both lines were driven through all stops both ways at 15 and 60 Hz steps. The train stopped within 0.4 m of every mark, and no track is steeper than 1.3%. At every stop a player could wait, board, get off and walk along the platform, with the floor within 0.07 m of the doors. One door of an E train at Pasila opens past the end of platform 8.
 
-Still wrong on this stretch:
-
-- The ground stands up to 3.2 m above the rails at Koivuhovi. The general rule that clears ground from every track belongs here.
-
 ### Trains past Tikkurila
 
 `compiler.coast` also adds the K, R, Z, T and D trains, with the tracks from their OpenStreetMap relations and the times from the HSL timetable. K and T use the slow pair, R, Z and D the fast pair, and each train stops only where it really stops. A route marked `passing` is for looks: nobody can board it, and no platform display, line list or map shows it.
@@ -221,7 +217,7 @@ Vehicles are drawn up to 520 m from the camera, and Rekola's platform is 900 m f
 
 Still wrong:
 
-- R, Z, T and D trains are drawn as an Sm5, because the game has no other commuter train.
+- T trains are drawn as an Sm5. The real ones are Sm7 too.
 
 ### Tracks at Helsinki
 
@@ -249,8 +245,8 @@ Trains keep their distance in three ways:
 
 - `sharing.spans` lists where two lines run on the same rails, as for trams. The routes with a letter follow from the ones they come from.
 - `sharing.meets` lists where a way out of Helsinki touches a way in, and the same where A and E turn at Leppävaara and Kauklahti. A departing train waits until the arriving one is past, and makes up the time later. In the week from 14 December 2026, 62 of 6,649 runs wait, for 56 seconds at most. At most 37 trains are out at once.
-- A train that finds its track taken, for example by a player, stops 80 m before it.
-- A late or early train, such as a player's, uses `sharing.meets` in live traffic too. `crossingDistance` in `src/core/separation.ts` lets the train go first that is in the switches or too close to stop, and the other one waits before them. A train also waits 140 m before the point where its track joins another, because the two run less than a train's width apart for the last stretch.
+- A train that finds its track taken, for example by a player, stops with 4.8 m between the couplers: 80 m from middle to middle for two Sm5, and 111 m for two Sm7.
+- A late or early train, such as a player's, uses `sharing.meets` in live traffic too. `crossingDistance` in `src/core/separation.ts` lets the train go first that is in the switches or too close to stop, and the other one waits before them. A train also waits 60 m and that spacing before the point where its track joins another, because the two run less than a train's width apart for the last stretch.
 
 `node qa/trains.mjs CITY [DAY]` checks the whole week in 2-second steps, and fails if two trains ever touch. It finds none. Allow 10 to 20 seconds a day.
 
