@@ -1,4 +1,4 @@
-import {Color,Matrix4,Vector2,Vector3,type Material,type Mesh,type Object3D,type Texture} from 'three'
+import {Color,Matrix4,Vector2,Vector3,Vector4,type Material,type Mesh,type Object3D,type Texture} from 'three'
 import type {Node,UniformNode} from 'three/webgpu'
 import {renderGroup,texture,uniform} from 'three/tsl'
 
@@ -10,6 +10,7 @@ export const number=(value=0)=>uniform(value,'float').setGroup(renderGroup)
 export const colour=(value=new Color())=>uniform(value,'color').setGroup(renderGroup) as unknown as UniformNode<'vec3',Color>
 export const pair=(x=0,y=0)=>uniform(new Vector2(x,y),'vec2').setGroup(renderGroup)
 export const triple=(x=0,y=0,z=0)=>uniform(new Vector3(x,y,z),'vec3').setGroup(renderGroup)
+export const four=(x=0,y=0,z=0,w=0)=>uniform(new Vector4(x,y,z,w),'vec4').setGroup(renderGroup)
 export const matrix=(value=new Matrix4())=>uniform(value,'mat4').setGroup(renderGroup)
 export const flag=(value=false)=>uniform(value,'bool').setGroup(renderGroup)
 
