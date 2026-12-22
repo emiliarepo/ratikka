@@ -95,6 +95,11 @@ export class Recorder {
     rest.calm=-rest.wait
     rest.wait=Math.min(rest.wait*2,600)
   }
+  /** This shape is gone for good. Its square must not keep it until somebody looks there again. */
+  forget({object,context,camera,scene}:Drawn&{scene:Scene}){
+    const view=this.views.get(scene)?.get(camera)?.get(context),cell=view?.rests.get(object)?.cell
+    if(cell)view.cells.delete(cell)
+  }
   /** Draw a sorted list. `direct` draws the way Three does. */
   draw(list:readonly Item[],camera:Camera,scene:Scene,lights:object,direct:(items:readonly Item[])=>void){
     const {host}=this

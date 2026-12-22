@@ -65,6 +65,12 @@ test('shared geometry and pictures count once',()=>{
   assert.deepEqual(heldBy(scene),{mesh:4,picture:2,canvas:0})
 })
 
+test('a map of the land weighs one byte for each point',()=>{
+  const scene=new T.Scene(),map=new T.DataTexture(new Uint8Array(2e6),2000,1000,T.RedFormat)
+  scene.add(new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({map})))
+  assert.equal(heldBy(scene).picture,2)
+})
+
 test('weighing the scene leaves packed shapes packed',()=>{
   const scene=new T.Scene(),geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(9000),3))

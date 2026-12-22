@@ -152,7 +152,7 @@ export function drawSealed(outdoors:readonly Pick<T.Object3D,'visible'>[],draw:(
   finally{for(const o of seen)o.visible=true}
 }
 
-export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:()=>void){
+export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:(why:string)=>void){
   const scene=new T.Scene()
   // The world origin never moves. Re-composing this identity every pass
   // forces Three to multiply even the frozen city meshes again.
@@ -642,7 +642,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     life.detail=city.quality=detail
     city.ultra=settings.ultra
-    sky.sharpen(settings.ultra)
+    sky.sharpen(settings.ultra,settings.reflections)
     life.mobile=coarse
     const actorShadows=detail>0&&!(coarse&&detail===1)
     life.life.setShadows(actorShadows)
