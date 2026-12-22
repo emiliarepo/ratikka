@@ -195,7 +195,6 @@ export function createFronts(data:unknown={}){
     if(!map)return
     signs.delete(sign)
     map.dispose()
-    map.image.width=0
     sign.dispose()
   }
   function makeTile(tile:Tile,level:number){
@@ -249,6 +248,5 @@ export function createFronts(data:unknown={}){
       solid.dispose()
       print.dispose()
       atlas.texture.dispose()
-      atlas.texture.image.width=0
     }}
 }

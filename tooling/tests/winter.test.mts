@@ -41,6 +41,41 @@ test('a plough leaves banks beside the street and never on the rails, a crossing
   assert(CELL*8===192)
 })
 
+test('a bank is one ridge across cell borders and breaks only at a crossing or a platform',()=>{
+  const t=tile(),cells=Array.from({length:8},(_,i)=>Array.from({length:8},(_,k)=>layBanks(t,i,k,railMap({})))).flat(2)
+  const at=new Map(cells.map(h=>[h.x+'_'+h.z,h]))
+  assert.equal(at.size,cells.length,'two cells laid the same snow')
+  let across=0
+  for(const h of cells)if(h.next&&h.next.x<192){
+    const {next:_a,...end}=h.next,{next:_b,...same}=at.get(end.x+'_'+end.z)??assert.fail('the ridge runs on to nothing')
+    assert.deepEqual(end,same,'neighbouring steps disagree about where they meet')
+    if(Math.floor(h.x/CELL)!==Math.floor(end.x/CELL))across++
+    assert(!(Math.min(h.x,end.x)<40&&Math.max(h.x,end.x)>40),'a ridge over the crossing')
+  }
+  assert(across>=12,'ridges stop at cell borders: '+across)
+  // The far kerb breaks at the crossing, the near one also at the platform. Each end runs out into the ground.
+  const ends=(far:boolean)=>cells.filter(h=>h.high===0&&h.z>70===far).map(h=>Math.round(h.x)).sort((a,b)=>a-b)
+  assert.equal(ends(true).length,2)
+  assert.equal(ends(false).length,4)
+  assert(ends(true)[1]-ends(true)[0]>8,'no gap at the crossing')
+})
+
+test('a slanted kerb leaves no hole in the bank',()=>{
+  for(const slope of [.2,.4,.6,.8,1,1.3]){
+    const t=tile()
+    t.props=[]
+    for(let k=0;k<192;k++)for(let i=0;i<192;i++)t.ground[(k+1)*t.dim+i+1]=Math.abs(i-30-k*slope)<9?7:0
+    const cells=Array.from({length:8},(_,i)=>Array.from({length:8},(_,k)=>layBanks(t,i,k,railMap({})))).flat(2)
+    const middle=(h:{x:number;z:number})=>h.z>8&&h.z<184&&h.x>8&&h.x<184
+    assert.deepEqual(cells.filter(h=>h.high===0&&middle(h)).map(h=>[h.x,h.z]),[],'the bank dips at slope '+slope)
+    // Every point of the kerb has a step of the ridge passing close by.
+    for(let z=10;z<182;z++)for(const side of [-9,9]){
+      const x=30+z*slope+side
+      if(middle({x,z}))assert(cells.some(({next,...h})=>next&&Math.hypot((h.x+next.x)/2-x,(h.z+next.z)/2-z)<2.4),'hole at '+x+', '+z)
+    }
+  }
+})
+
 test('snow hangs over the open edges of a roof and nowhere else',()=>{
   const roof=new BoxGeometry(10,4,8),n=roof.getAttribute('position').count
   roof.setAttribute('houseInfo',new BufferAttribute(new Float32Array(n*4).fill(-1),4))

@@ -7,7 +7,7 @@ import {
   Color, DoubleSide, Group, InstancedMesh, Matrix4, MeshDepthMaterial,
   MeshLambertMaterial, RGBADepthPacking, ShaderChunk, Vector3
 } from 'three'
-import { paint, random, type Season } from './atlas.js'
+import { atlas, random, type Season } from './atlas.js'
 import { seasonal, growth } from './seasons.js'
 import { crown, species, model, geometry, distant } from './trees.js'
 
@@ -121,7 +121,7 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
 export function createFlora() {
   let season:Season='summer'
   const models=species.map((_,i)=>model(i))
-  const map=paint(models,season)
+  const map=atlas(models,()=>season)
   const canopyLight={value:new Vector3(1.34,1.36,1.38)}
   const uniforms:Uniforms={canopyLight,floraEye:{value:new Vector3(0,0,0)},floraShrubRadius:{value:0},floraTime:{value:0},floraWind:{value:1},floraBroadleaf:{value:1}}
   const materials=[0,1,2].map(level=>material(map,level,uniforms))
@@ -207,9 +207,9 @@ export function createFlora() {
     if(typeof time==='number'&&Number.isFinite(time)) uniforms.floraTime.value=time
     if(typeof wind==='number'&&Number.isFinite(wind)) uniforms.floraWind.value=wind
     if(next && next!==season) {
-      paint(models,next,map)
       uniforms.floraBroadleaf.value=next==='winter'?0:1
       season=next
+      map.needsUpdate=true
       for(const tile of tiles.values()) tile.recolour()
     }
   }
