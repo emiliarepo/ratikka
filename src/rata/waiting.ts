@@ -100,7 +100,7 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
       }
       // Find a couple of places in each frame.
       while(looks>0&&p.next<PLACES*2&&crowd.length<PLACES){looks--;place(p)}
-      const train=trains.find(t=>t.key===berth.key&&Math.abs(t.s-berth.stop)<STOPPED)
+      const train=trains.find(t=>berth.keys.includes(t.key)&&Math.abs(t.s-berth.stop)<STOPPED)
       const open=!!train&&(train.doors??0)>.6
       const {wanted}=p,now=Math.round(PLACES*share*demand(clock)*(busy.has(berth.name)?1:.6))
       // Nobody appears or vanishes in plain sight as the hours pass.

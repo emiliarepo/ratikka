@@ -31,7 +31,9 @@ export class LiveService{
   constructor(private readonly table:Timetable,codes:Partial<Record<string,string>>,station:string){
     for(const [key,route] of Object.entries(table.routes)){
       const stations=route.stops.map(s=>s.name?codes[s.name]??'':''),through=stations.indexOf(station)
-      if(route.vehicle==='sm5'&&route.line&&through>=0&&route.serviceCount===stations.length)
+      // A delay doesn't yet pass on to the next run of the same train, or to another track at Helsinki.
+      const linked=Object.values(table.routes).some(r=>r.of===key)||table.runs[key].some(day=>day.some(run=>run.trip.next!==undefined))
+      if(route.vehicle==='sm5'&&route.line&&!linked&&through>=0&&route.serviceCount===stations.length)
         this.lines.set(route.line,{key,route,stations,through})
     }
   }

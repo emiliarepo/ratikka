@@ -66,14 +66,25 @@ WEST_SHEET = 'metro/L4131E.tif'
 WEST_HASH = '4082e4803efcaa200a1ef31e754d3727c930ad4311de21c2ee9e2bd519c8fab9'
 
 
-REGIONAL_TILES = (-100, -99, 66, 25)
+REGIONAL_TILES = (-111, -102, 66, 25)
+# Players stay in here. Three rows and columns more, because a train is drawn up to 520 m away.
+REGIONAL_INNER = (-108, -99, 66, 25)
+# The tiles past the edge that the open tracks cross, with 12 m on both sides.
+REGIONAL_STRIP = ((-109, -9), (-110, -9), (-110, -8), (-111, -8), (-111, -7),
+                  (36, -100), (36, -101), (37, -101), (36, -102), (37, -102))
 REGIONAL_SHEETS = {
     'nls/L4141.tif': '58f2b6432c7d24320c1b03ae56d6ee56d01f1ddd806707787fb1544589cbd9a7',
     'nls/L4143.tif': 'dbeea6ce4ca9bc08dfe58ff13399f99970fb1999dca3f0bb259977152f4596ec',
+    'extent/raw/L4131D.tif': 'b24fe31eeb761f50fcd7a595f478965c4ccbd021d6bf5711343d5d1e5523c34a',
+    'extent/raw/L4131F.tif': '0820e0fd17eecda16239f395e01a9edd5132bcdcd5592e6620ee34a41b3aa808',
     'extent/raw/L4134B.tif': '1b1d9c84240daf7c9909f3257d1b06fa1977bc525afcec292862be4889e842f0',
     'extent/raw/L4134D.tif': '3deb1161bedba1bf61e4cc376e15c80fb4c53c639a89a34d3a58dbd88b82ecde',
     'extent/raw/L4134F.tif': '0ed2529f290dcb87122bae3f7690ad9af3a70221af3ae8eea26fe6dc5fac2bef',
 }
+
+# The pinned extract ends at x -20047. This strip of the same day covers the rest.
+STRIP = 'coast/osm/west-strip.osm'
+STRIP_HASH = 'ccc0c2d1637db0f13f7ca2b91a64e81bc582a864d8d407dc4b4ea2b16f03da2a'
 
 
 def sheets(area, offline, *, cache=CACHE, kivenlahti=False, regional=False):
@@ -176,12 +187,25 @@ def below_street(props):
     return props.get('location')=='underground' or (props.get('parking')=='underground' and below)
 
 
-def osm(area):
+def merge(target, *sources):
+    """Join extracts of the same day. A way cut at the edge of one is whole in another."""
+    reader = osmium.MergeInputReader()
+    for source in sources:
+        reader.add_file(str(source))
+    target.unlink(missing_ok=True)
+    with osmium.SimpleWriter(str(target)) as writer:
+        reader.apply(writer)
+
+
+def osm(area, extra=None):
     folder = OUT/'osm'
     folder.mkdir(exist_ok=True)
     source = 'osm/Helsinki.osm.pbf'
-    pbf = CACHE/source
-    shutil.copyfile(pbf,folder/pbf.name)
+    pbf = folder/'Helsinki.osm.pbf'
+    if extra:
+        merge(pbf,CACHE/source,extra)
+    else:
+        shutil.copyfile(CACHE/source,pbf)
     rows = BASE/'osm/features.jsonl'
     seen = set()
     footprints, coasts, lakes = [], [], []
@@ -244,6 +268,7 @@ def osm(area):
             tags = {k:v for k,v in obj.tags if k in extract.KEEP or k in LINE_FEATURES}
             output.write((json.dumps([uid,tags,points],ensure_ascii=False,separators=(',',':'))+'\n').encode())
     write(folder/'manifest.json',dict(bbox=area.bounds, source=dict(url=LAND[source],sha256=PINS[source]),
+                                     strip=STRIP_HASH if extra else None,
                                      sha256=digest(folder/'features.jsonl')))
     return footprints,coasts,lakes
 
@@ -322,12 +347,12 @@ def coverage(tiles, city, layers):
     return rows
 
 
-def vectors(area, city, tiles):
+def vectors(area, city, tiles, strip=None):
     NORMAL.mkdir(parents=True,exist_ok=True)
     old = BASE/'helsinki/normalized'
     for name in ('streets.geojson','trees.geojson','buildings_lod2.npz'):
         shutil.copyfile(old/name,NORMAL/name)
-    footprints,coast,lakes = osm(area)
+    footprints,coast,lakes = osm(area,strip)
     data = buildings(json.loads((old/'buildings.geojson').read_bytes()),city,
                      [regional(),footprints])
     write(NORMAL/'buildings.geojson',data)
@@ -356,20 +381,22 @@ def build(tiles, offline, *, kivenlahti=False, regional=False):
     if not area.covers(city):
         raise ValueError('Expansion must include the Kaari source extent')
     verify_base(CACHE,PINS)
+    strip = check(CACHE/STRIP,STRIP_HASH) if regional else None
     OUT.mkdir(exist_ok=True)
     dem = sheets(area,offline,kivenlahti=kivenlahti,regional=regional)
     (OUT/'manifest.json').unlink(missing_ok=True)
     counts = terrain(area,[CACHE/k for k in dem],BASE/'helsinki/raw/terrain.tif',HEL/'raw')
     print('Terrain pixels by source resolution',counts,flush=True)
-    vectors(area,city,tiles)
+    vectors(area,city,tiles,strip)
     outputs = {str(path.relative_to(OUT)):digest(path) for path in [
         *sorted(NORMAL.iterdir()),HEL/'raw/terrain.tif',HEL/'raw/coverage.tif',
         OUT/'osm/manifest.json',OUT/'osm/features.jsonl',OUT/'coverage.json']}
     write(HEL/'manifest.json',dict(bbox=area.bounds,baseline=digest(BASE_HASHES),
         outputs={k.removeprefix('helsinki/'):v for k,v in outputs.items() if k.startswith('helsinki/')}))
     outputs['helsinki/manifest.json'] = digest(HEL/'manifest.json')
-    write(OUT/'manifest.json',dict(tiles=tiles,compile_en=bounds(tiles),bbox=area.bounds,
-          municipal=city.bounds,inputs=PINS,dem=list(dem),sources=dem,pixels=counts,outputs=outputs))
+    write(OUT/'manifest.json',dict(tiles=tiles,**(dict(inner=REGIONAL_INNER,strip=REGIONAL_STRIP) if regional else {}),compile_en=bounds(tiles),bbox=area.bounds,
+          municipal=city.bounds,inputs=PINS | ({STRIP:STRIP_HASH} if strip else {}),
+          dem=list(dem),sources=dem,pixels=counts,outputs=outputs))
     print(OUT/'manifest.json')
 
 

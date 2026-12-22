@@ -24,8 +24,9 @@ const offered=(d:Direction,current:Direction|null=null)=>!isNonRevenueLine(d.lin
 
 export function reverse<T extends Direction>(directions:readonly T[],current:T):T|undefined {
   if(current.vehicle==='sm5'){
-    const other=current.line==='I'?'P':'I'
-    return directions.find(d=>d.vehicle==='sm5'&&d.line===other&&d.ride===current.ride&&
+    // The Ring Rail runs both ways round under two letters. Other lines come back as themselves.
+    const other=current.line==='I'?'P':current.line==='P'?'I':current.line
+    return directions.find(d=>d.vehicle==='sm5'&&d.line===other&&d.key!==current.key&&d.ride===current.ride&&
       d.stops[0].name===current.destination&&d.destination===current.stops[0].name)
   }
   return directions.find(d=>d.line===current.line&&d.key!==current.key&&d.ride===current.ride)
