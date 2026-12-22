@@ -221,7 +221,7 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
       return
     }
   }
-  return {lengths,centres,doors,seats,joint,lane:spec.lane,minZ,maxZ,occupied,freeSeat,sectionAt,floorAt,beside,aisle,stand,stride,
+  return {lengths,centres,doors,seats,joint,lane:spec.lane,minZ,maxZ,halfWidth,occupied,freeSeat,sectionAt,floorAt,beside,aisle,stand,stride,
     seatInSight,pose,atDesk,portals,entrance,board,walkingIn,landing,guardBody,
     // A method, so that a saloon with richer doors still satisfies Saloon.
     enter(portal:Entrance<D>,p:Partial<Rider>){return enter(portal,p)}}
