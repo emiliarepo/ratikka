@@ -54,6 +54,7 @@ const head=`
   // The compiler marks ponds and upper rivers with 255, outside the palette.
   bool inlandWater(float id){return id>254.5;}
   vec3 swatch(float id){return inlandWater(id)?vec3(.055,.098,.088):texture2D(rcTint,vec2((id+.5)/32.,.5)).rgb;}
+  float rcBed(ivec2 at){float m=floor(texelFetch(rcLand,at,0).r*255.+.5);return m<3.5||m==14.||m==15.?1.:0.;}
   vec3 perimeter(){
     float variation=grain(worldPos.xz*.012)*.35+.82;
     vec3 base=mix(vec3(.167,.208,.126)*variation,vec3(.77,.8,.82),snow*.64);
@@ -300,6 +301,20 @@ ${rockResolve}  vec2 p=worldPos.xz;
     float snowCover=(id==7.||id==13.||id==8.||id==24.||id==25.)?.12:.66;
     albedo=mix(albedo,vec3(.796,.839,.914),snow*cover*snowCover);
   }
+  float snowLies=vegetation?snow:snow*.2;
+  if(snow>.5&&reach<120.&&!inlandWater(id)){
+    // Snow lies thicker than the kerb, so its rim wanders over the hard edge.
+    vec2 g4=groundUV+.5+(mineral.gb-.5)*2.4,g5=floor(g4),h4=g4-g5;
+    h4=h4*h4*(3.-2.*h4);
+    vec4 beds=vec4(rcBed(ivec2(g5)),rcBed(ivec2(g5)+ivec2(1,0)),rcBed(ivec2(g5)+ivec2(0,1)),rcBed(ivec2(g5)+ivec2(1,1)));
+    float bed=mix(mix(beds.x,beds.y,h4.x),mix(beds.z,beds.w,h4.x),h4.y);
+    if(vegetation)albedo*=1.-.2*(1.-smoothstep(.55,1.,bed))*(1.-smoothstep(60.,120.,reach));
+    else if(id!=16.&&id!=13.){
+      float spill=smoothstep(.34,.52,bed+.22*(speck-.5));
+      albedo=mix(albedo,vec3(.80,.835,.89)*(.86+patina*.2),spill);
+      snowLies=max(snowLies,spill*snow);
+    }
+  }
 ${rockPaint}  // Diffuse, warm/dark flecks and lower contrast at long range.
   if(!rcHigh)albedo*=mix(.77,1.17,grain(p*.135+patina*.3));
   vec3 reflected=reflect(normalize(worldPos-cameraPosition),vec3(0,1,0));
@@ -390,7 +405,7 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
   const edgeMap=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
   const art=!far&&tileOptics, rcTileOptics={value:false}
   if(art)mat.onBeforeRender=(_renderer,scene)=>{rcTileOptics.value=art.activeIn(scene)}
-  mat.customProgramCacheKey=()=>(far?'horizon-4':edgeMap?'city-ground-edges-4':'city-ground-6')+(rock?.facets?'facets':'')+cut+
+  mat.customProgramCacheKey=()=>(far?'horizon-4':edgeMap?'city-ground-edges-5':'city-ground-7')+(rock?.facets?'facets':'')+cut+
     (art?'\nrcTileOptics:'+art.fragment:'')
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared,{rcLand:{value:map},rcOrigin:{value:origin}})
@@ -435,9 +450,15 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
         totalEmissiveRadiance+=sunlight*sunBright*litMask*spec*sheen*(.14+.26*fresnel);
         totalEmissiveRadiance+=skyRefl*fresnel*sheen*(.12+.16*(1.-night));
       }
-      if(snow>.2&&sunBright>.1&&nearBlend>.05&&rockCover<.5){
-        float glint=smoothstep(.94,.995,rcHash(floor(worldPos.xz*9.)+floor(cameraPosition.xz*1.5)));
-        totalEmissiveRadiance+=sunlight*sunBright*glint*snow*nearBlend*.45;
+      if(snowLies>.2&&sunBright>.1&&nearBlend>.05&&rockCover<.5){
+        // Single crystals, smaller than a pixel beyond a few metres. Each one
+        // flashes only from its own direction, so they twinkle as the eye moves.
+        vec2 crystal=worldPos.xz*31.,own=floor(crystal);
+        float seed=rcHash(own),span=max(fwidth(crystal.x),fwidth(crystal.y));
+        vec3 eye=normalize(cameraPosition-worldPos);
+        float facet=fract(seed*61.+dot(eye,vec3(17.,9.,23.)));
+        float spark=(1.-smoothstep(.12,.42,length(crystal-own-.5)))*smoothstep(.962,.99,seed)*smoothstep(.86,1.,facet);
+        totalEmissiveRadiance+=sunlight*sunBright*spark*snowLies*(1.-smoothstep(.35,1.1,span))*.5;
       }`)
     if(far)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       outgoingLight=mix(outgoingLight,horizon,smoothstep(0.,${fadeDistance}.,outside));
