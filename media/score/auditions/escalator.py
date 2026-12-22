@@ -28,7 +28,7 @@ def play(window=None):
     lead = song.part('accordion', db=.5, wet=.24, hp=140, bells=[(560, -2.5, 1.2), (2900, -3, 1.5)], lean=.012, loose=.008)
     pulse = song.part('sequencer', db=-1, wet=.2, hp=150, duck=.25, loose=.0015, width=1.2)
     left = song.part('left hand', db=1, pan=-.32, wet=.15, hp=150, bells=[(420, -2, 1)], loose=.005)
-    violins = song.part('violins', db=1, lp=8000, pan=-.25, wet=.36, hp=190, bells=[(3000, -6, 1.8)], ride=[(24.9, 0), (25, 4), (32.9, 4), (33, 0)], loose=.01)
+    violins = song.part('violins', db=1, lp=8000, pan=-.25, wet=.36, hp=190, bells=[(3000, -6, 1.8)], ride=[(24.9, 0), (25, 7), (32.9, 7), (33, 0)], loose=.01)
     cellos = song.part('cellos', db=-1, pan=.3, wet=.32, hp=80, duck=.15, loose=.01)
     bass = song.part('bass', db=0, wet=0, hp=34, duck=.4, press=2, loose=.002)
     drums = song.part('drums', db=0, wet=.1, hp=32, loose=.003)

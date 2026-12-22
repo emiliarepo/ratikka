@@ -23,7 +23,7 @@ def play(window=None):
     cellos = song.part('cellos', db=-1, pan=.34, wet=.3, hp=70, loose=.011)
     left = song.part('left hand', db=.5, pan=-.35, wet=.15, hp=150, bells=[(420, -2, 1)])
     guitar = song.part('rhythm guitar', db=1, pan=.42, wet=.12, hp=260, loose=.005)
-    piano = song.part('piano', db=-9, pan=.2, wet=.16, hp=110, bells=[(300, -2.5, 1.2)])
+    piano = song.part('piano', db=-12.5, pan=.2, wet=.16, hp=110, bells=[(300, -2.5, 1.2)])
     bass = song.part('bass', db=0, wet=.02, hp=36, press=2.3, duck=.2, loose=.004)
     drums = song.part('drums', db=2, wet=.12, hp=35, loose=.004)
 

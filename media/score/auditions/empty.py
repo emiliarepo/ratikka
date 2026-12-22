@@ -27,7 +27,7 @@ def play(window=None):
     pulse = song.part('sequencer', db=-5, wet=.42, hp=150, loose=.003, width=1.3)
     pad = song.part('pad', db=-2, wet=.4, hp=120, width=1.35)
     cellos = song.part('cellos', db=0, pan=-.3, wet=.42, hp=60, loose=.014)
-    bass = song.part('bass', db=-2, wet=0, hp=34, loose=.004)
+    bass = song.part('bass', db=-7.5, wet=0, hp=34, loose=.004)
     drums = song.part('drums', db=-2, wet=.3, hp=34, loose=.004)
     rails = song.part('rails', db=2, wet=.6, hp=45, lp=1400, loose=.008)
 
@@ -54,4 +54,4 @@ def play(window=None):
             drums.rows(bar, 'kick: 6.......5.......' if bar % 2 else 'kick: 6.....3.5.......', dict(kick=lambda rng, v: p.felt(rng, v)))
         rails.rows(bar, ('joint: ..........5.3...', 'joint: 5.3.............')[bar % 2], dict(joint=lambda rng, v: p.joint(rng, v)))
     return song, dict(hall=(23, 3., 1.5, 3800), wetness=.7, drive=1.6, tone=[(300, -2.5, 1.6), (7500, 3, 2)],
-                      ride=[(1, 0), (13, 0), (21, 1), (36, 1.5), (37, 0), (40, -1)])
+                      ride=[(1, 0), (13, 0), (21, 1), (36, 1.5), (37, 0), (39.5, -2), (40.4, -7), (41, -16)])
