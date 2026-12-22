@@ -7,8 +7,8 @@ export function unported(scene:Object3D){
   const rows=new Map<string,{material:string;hook:string;objects:number;materials:Set<Material>;on:Set<string>}>()
   scene.traverse(o=>{
     if(!(o instanceof Mesh||o instanceof Line||o instanceof Points||o instanceof Sprite))return
-    for(const material of [o.material as Material|Material[]].flat())if(holdsGLSL(material)){
-      const hook=String(material.onBeforeCompile).replace(/\s+/g,' ').slice(0,90)
+    for(const material of [o.material as Material|Material[]].flat())if(holdsGLSL(material)||material.userData.unported){
+      const hook=String(material.userData.unported??material.onBeforeCompile).replace(/\s+/g,' ').slice(0,90)
       const key=material.type+material.name+hook
       let row=rows.get(key)
       if(!row)rows.set(key,row={material:material.name||material.type,hook,objects:0,materials:new Set(),on:new Set()})

@@ -1,6 +1,6 @@
-import {Color,Matrix4,Vector2,Vector3} from 'three'
-import type {UniformNode} from 'three/webgpu'
-import {renderGroup,uniform} from 'three/tsl'
+import {Color,Matrix4,Vector2,Vector3,type Texture} from 'three'
+import type {Node,UniformNode} from 'three/webgpu'
+import {renderGroup,texture,uniform} from 'three/tsl'
 
 // A uniform of the whole picture. It is an ordinary `{value}` for the code that
 // sets it, and a node for the shaders that read it. Three uploads the group once
@@ -11,3 +11,20 @@ export const colour=(value=new Color())=>uniform(value,'color').setGroup(renderG
 export const pair=(x=0,y=0)=>uniform(new Vector2(x,y),'vec2').setGroup(renderGroup)
 export const triple=(x=0,y=0,z=0)=>uniform(new Vector3(x,y,z),'vec3').setGroup(renderGroup)
 export const matrix=(value=new Matrix4())=>uniform(value,'mat4').setGroup(renderGroup)
+export const flag=(value=false)=>uniform(value,'bool').setGroup(renderGroup)
+
+// The nodes of a material can serve every material of its kind. Three then builds
+// the shader once and shares it, where nodes of their own cost each tile a build.
+// What differs from tile to tile comes from the material, looked up as it is drawn.
+/** `stand` only shows the format and filter that the real textures have. */
+export const ownTexture=<M>(stand:Texture,get:(material:M)=>Texture)=>{
+  const node=texture(stand).onObjectUpdate(({material})=>get(material as M))
+  // Three would join two textures that start from the same stand-in.
+  node.mergeable=false
+  return node
+}
+export const ownTriple=<M>(get:(material:M)=>Vector3)=>uniform(new Vector3(),'vec3').onObjectUpdate(({material})=>get(material as M))
+
+/** Three's `equal` for a list: is the value one of these? */
+export const among=(value:Node<'float'>,...options:number[])=>options.slice(1)
+  .reduce((all,option)=>all.or(value.equal(option)),value.equal(options[0]))

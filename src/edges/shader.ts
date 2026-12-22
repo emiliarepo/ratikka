@@ -1,0 +1,102 @@
+import type {Node,TextureNode} from 'three/webgpu'
+import {If,abs,bool,clamp,dot,float,floor,fract,fwidth,int,ivec2,max,mix,select,smoothstep,step,vec2,vec4} from 'three/tsl'
+import {among} from '../gpu/nodes.js'
+
+type F=Node<'float'>
+type Four=Node<'vec4'>
+
+const parts=(v:Four)=>[v.x,v.y,v.z,v.w]
+const sum=(v:Four)=>dot(v,vec4(1))
+/** One in each part that holds this material. */
+const holds=(ids:Four,id:F|number)=>step(abs(ids.sub(id)),vec4(.5))
+/** The tens and the ones of a strip's code are its two crossings, in tenths of the side. */
+const pairOf=(code:F)=>fract(code.sub(34).div(100)).mul(100).add(.5).floor()
+const firstOf=(pair:F)=>floor(pair.div(10)).add(.5).div(10)
+const lastOf=(pair:F)=>pair.sub(floor(pair.div(10)).mul(10)).add(.5).div(10)
+
+// Follow two crossings clockwise. Their chord partitions the square.
+function chord(t:Four,f:Node<'vec2'>){
+  const p=select(t.x.greaterThan(0),vec2(t.x,0),select(t.y.greaterThan(0),vec2(1,t.y),vec2(t.z,1))).toVar()
+  const q=select(t.w.greaterThan(0),vec2(0,t.w),select(t.z.greaterThan(0),vec2(t.z,1),vec2(1,t.y)))
+  const v=q.sub(p).toVar()
+  return dot(f.sub(p),vec2(v.y.negate(),v.x)).div(max(v.length(),.0001))
+}
+
+// Clip each neighbouring region to its own edge of a narrow mapped strip.
+function strip(ids:Four,code:Four,t:Four,f:Node<'vec2'>){
+  const curb=sum(step(vec4(34),code)).greaterThan(0).or(sum(holds(ids,12)).greaterThan(0))
+  const between=select(sum(step(vec4(134),code)).greaterThan(0),float(13),select(curb,float(12),float(13))).toVar()
+  const dual=step(vec4(34),code).toVar(),pairs=parts(code).map(pairOf)
+  const four=(of:(pair:F)=>F)=>vec4(of(pairs[0]),of(pairs[1]),of(pairs[2]),of(pairs[3]))
+  const lo=mix(t,four(firstOf),dual).toVar(),hi=mix(t,four(lastOf),dual).toVar()
+  const result=between.toVar(),found=bool(false).toVar()
+  for(const id of parts(ids))If(found.not().and(id.notEqual(between)),()=>{
+    const same=holds(ids,id).toVar(),boundary=abs(same.sub(same.yzwx)).toVar()
+    const links=boundary.mul(mix(hi,lo,same.xywx)).toVar()
+    const away=chord(links,f).toVar(),mine=same.x.greaterThan(0)
+    If(sum(boundary).equal(2).and(away.greaterThanEqual(0).and(mine).or(away.lessThan(0).and(mine.not()))),()=>{
+      result.assign(id)
+      found.assign(true)
+    })
+  })
+  return result
+}
+
+const link=(u:F,code:F,left:F,right:F)=>select(code.lessThanEqual(33),select(u.lessThan(code.sub(.5).div(33)),left,right),
+  select(u.lessThan(firstOf(pairOf(code))),left,select(u.greaterThan(lastOf(pairOf(code))),right,
+    select(code.greaterThanEqual(134),float(13),float(12)))))
+
+/** What lies at a point of the ground: the sharp outline in the edge map settles
+ * which of the four materials around it that is. Order around a centre-to-centre
+ * square is NW, NE, SE, SW. */
+export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'vec2'>,id:F){
+  const grid=groundUV.add(.5).toVar(),ij=ivec2(floor(grid)).toVar(),f=fract(grid).toVar()
+  const at=(map:TextureNode,x:number,y:number)=>map.load(ij.add(ivec2(int(x),int(y)))) as unknown as Four
+  const a=at(edges,0,0).toVar(),b=at(edges,1,0).toVar(),c=at(edges,1,1).toVar(),d=at(edges,0,1).toVar()
+  const g=float(1).sub(f.x),h=float(1).sub(f.y)
+  const weights=vec4(g,f.x,f.x,g).mul(vec4(h,h,f.y,f.y)).toVar()
+  const occlusion=dot(weights,vec4(a.b,b.b,c.b,d.b)).mul(255/64).toVar()
+  const curb=float(1).toVar(),second=id.toVar(),blend=float(0).toVar(),result=id.toVar()
+  const code=floor(vec4(a.r,b.g,d.r,a.g).mul(255).add(.5)).toVar()
+  const t=clamp(code.sub(.5).div(33),0,1).toVar()
+  const count=sum(step(vec4(.001),t)).toVar(),proximity=vec4(a.a,b.a,c.a,d.a).toVar()
+  If(count.greaterThan(0).or(sum(proximity).greaterThan(0)),()=>{
+    const material=(x:number,y:number)=>floor(at(land,x,y).r.mul(255).add(.5))
+    const ids=vec4(material(0,0),material(1,0),material(1,1),material(0,1)).toVar()
+    const signs=vec4(1).sub(holds(ids,7).add(holds(ids,22)).mul(2))
+    const sd=dot(weights,signs.mul(float(1).sub(proximity.mul(255/128)))).mul(.48).toVar()
+    const strips=step(vec4(34),code),beds=step(vec4(134),code)
+    const hasCurb=sum(strips.sub(beds)).greaterThan(0).toVar(),hasBed=sum(beds).greaterThan(0).toVar()
+    const corner=sum(holds(ids,12).add(holds(ids,13))).greaterThan(0)
+    If(count.lessThan(4).and(hasCurb.and(hasBed).not()).and(hasCurb.or(hasBed).or(count.equal(3).and(corner))),()=>{
+      result.assign(strip(ids,code,t,f))
+    }).ElseIf(count.equal(2).and(hasCurb.not()).and(hasBed.not()),()=>{
+      const other=select(t.x.greaterThan(0),ids.y,select(t.y.greaterThan(0),ids.z,ids.w)).toVar()
+      const away=chord(t,f).toVar(),first=away.greaterThanEqual(0).toVar()
+      result.assign(select(first,ids.x,other))
+      second.assign(select(first,other,ids.x))
+      If(second.notEqual(result),()=>{
+        blend.assign(float(1).sub(smoothstep(0,max(fwidth(away),.004),abs(away))).mul(.5))
+      })
+    }).ElseIf(count.greaterThan(0),()=>{
+      // Fan from the centre for saddles and multi-way junctions. Adjacent
+      // squares always use the exact same crossing on their shared side.
+      const r=f.sub(.5).toVar()
+      const u=r.mul(.5).div(max(.00001,max(abs(r.x),abs(r.y)))).add(.5).toVar()
+      If(abs(r.x).greaterThan(abs(r.y)),()=>{
+        result.assign(select(r.x.greaterThan(0),link(u.y,code.y,ids.y,ids.z),link(u.y,code.w,ids.x,ids.w)))
+      }).Else(()=>{
+        result.assign(select(r.y.greaterThan(0),link(u.x,code.z,ids.w,ids.z),link(u.x,code.x,ids.x,ids.y)))
+      })
+    })
+    If(hasCurb.or(hasBed).not().and(among(result,7,22,6,10,11,12)),()=>{
+      const active=dot(weights,step(vec4(.001),proximity))
+      // Profile in metres, with a dark gutter, bright chamfer and recessed joint.
+      const gutter=float(1).sub(smoothstep(.012,.065,abs(sd.add(.014))))
+      const lip=smoothstep(0,.024,sd).mul(float(1).sub(smoothstep(.084,.106,sd)))
+      const joint=float(1).sub(smoothstep(.002,.016,abs(sd.sub(.107))))
+      curb.addAssign(smoothstep(.42,.93,active).mul(lip.mul(.19).sub(gutter.mul(.32)).sub(joint.mul(.22))))
+    })
+  })
+  return {id:result,occlusion,curb,second,blend}
+}

@@ -11,6 +11,7 @@ import {horizonData} from '../web/view/scene-data.js'
 import {skirtDrop,terrainKit} from '../web/view/terrain.js'
 import {makeHorizon} from '../web/view/buildings.js'
 import type {HorizonData} from '../web/view/distant.js'
+import {calm} from './calm-sky.mjs'
 
 const base64=(data:Uint8Array|Int16Array)=>Buffer.from(data.buffer,data.byteOffset,data.byteLength).toString('base64')
 const encode=(value:unknown)=>new TextEncoder().encode(JSON.stringify(value)).buffer
@@ -38,7 +39,7 @@ test('raw and gzipped horizon preserve grids, nested skyline rows and trees acro
 test('binary terrain, skyline and crowns match ordinary packs after a return trip',async()=>{
   const packed=await decodeHorizon(encode(pack))
   const run=(source:typeof packed|typeof pack)=>{
-    const kit=terrainKit({bounds:[0,0,1536,1536]},source,{u:{}})
+    const kit=terrainKit({bounds:[0,0,1536,1536]},source,calm())
     const canopies:unknown[]=[]
     const horizon=makeHorizon(source,{u:{skyMid:colour(),night:number(),snow:number()}},
       {makeTile(items){canopies.push(items);return new Group()}},true)
@@ -66,7 +67,7 @@ test('the mobile reader rejects incomplete packs and invalid rows before drawing
   await assert.rejects(decodeHorizon(encode({...pack,skyline:{'0_0':[[1,8,'office',{},'id']]}})))
   await assert.rejects(decodeHorizon(encode({...pack,step:0})))
   const short=await decodeHorizon(encode({...pack,ground:''}))
-  assert.throws(()=>terrainKit({bounds:[0,0,1536,1536]},short,{u:{}}),/dimensions/)
+  assert.throws(()=>terrainKit({bounds:[0,0,1536,1536]},short,calm()),/dimensions/)
 })
 
 test('odd UTF-8 skyline spans share one page with aligned tree views',async()=>{

@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {test} from 'node:test'
-import {DataTexture,Mesh,MeshLambertMaterial,PerspectiveCamera,Raycaster,Scene,ShaderLib,Vector2,Vector3} from 'three'
+import {DataTexture,Mesh,PerspectiveCamera,Raycaster,Scene,Vector2,Vector3} from 'three'
 import {Ground,hydrate,localSurface,SIZE,type Tile} from '../web/core/spatial.js'
 import {section} from '../web/bridges/index.js'
 import {terrainKit} from '../web/view/terrain.js'
@@ -14,6 +14,8 @@ import {stationFrame} from '../web/metro/stations/frame.js'
 import {createKulosaari} from '../web/metro/kulosaari/index.js'
 import {gradePrototype} from '../web/metro/kulosaari/native-underpass.js'
 import {kulosaariPavedIslandTerrain} from '../web/metro/kulosaari/island-ground-render.js'
+import type {GroundMaterial} from '../web/view/ground.js'
+import {calm} from './calm-sky.mjs'
 
 const archive=process.env.RATIKKA_SIGNED_MANUAL_PACKAGE
 const photo=process.env.RATIKKA_KULO_ORDINARY_RECEIPT
@@ -67,8 +69,8 @@ test('only the original Kulosaari paved island owns its shallow competing near g
   const horizon=await asset('horizon.rc') as Parameters<typeof terrainKit>[1]
   const paths=await asset('paths.rc')
   const ground=new Ground(city,paths,section)
-  const terrain=terrainKit(city,horizon,{u:{}},undefined,'',clip.fragment)
-  const original=terrainKit(city,horizon,{u:{}})
+  const terrain=terrainKit(city,horizon,calm(),undefined,'',clip.fragment)
+  const original=terrainKit(city,horizon,calm())
   const actualTiles=new Map<string,Tile>()
   for(const k of ['17_-11','17_-12','18_-11','18_-12']) {
     const tile=hydrate(await asset('tiles/'+k+'.rc'))
@@ -78,11 +80,6 @@ test('only the original Kulosaari paved island owns its shallow competing near g
   const meshFor=(tile:Tile,level:0|1|2)=>terrain.create(tile,level) as unknown as Mesh
   const sample=(a:Vector3)=>localSurface(actualTiles.get(key(a.x,a.z))!,a.x,a.z)
   const groundAt=(a:Vector3)=>ground.surface(a.x,a.z)
-  const compile=(mat:MeshLambertMaterial)=>{
-    const s={...ShaderLib.lambert,uniforms:{}} as Parameters<MeshLambertMaterial['onBeforeCompile']>[0]
-    mat.onBeforeCompile(s,null!)
-    return s
-  }
   const p=receipt.actualDeck.pose
   assert.equal(p.y,station.platform[0][1])
   const optics=alignment(data.directions[1],data.stations).pose(5020)
@@ -102,16 +99,14 @@ test('only the original Kulosaari paved island owns its shallow competing near g
       const before=original.create(r.tile,level)
       assert.ok(before instanceof Mesh)
       assert.equal(dry(r.mesh),dry(before))
-      const mat=r.mesh.material as MeshLambertMaterial
-      const s=compile(mat),old=compile(before.material)
-      assert.equal((s.uniforms.rcLand.value as DataTexture).image.data,r.tile.ground)
+      const mat=r.mesh.material as GroundMaterial,cuts=String(mat.userData.cuts)
+      assert.equal((mat.land as DataTexture).image.data,r.tile.ground)
       const patched=clip.fragment(r.tile.x,r.tile.z,SIZE)
       assert.equal(patched!=='',r.tile.key==='18_-12')
       assert.equal(clip.fragment(r.tile.x,r.tile.z,SIZE+1),'')
-      assert.equal(old.fragmentShader.includes('ivec2 kp'),false)
-      assert.equal(s.fragmentShader.includes('ivec2 kp'),!!patched)
-      assert.equal(patched?s.fragmentShader.replace(patched,''):s.fragmentShader, old.fragmentShader)
-      assert.equal(s.vertexShader,old.vertexShader)
+      assert.equal(before.material.userData.cuts,'')
+      assert.equal(cuts.includes('ivec2 kp'),!!patched)
+      assert.equal(cuts,patched)
       before.userData.dispose()
     }
     const lookup=new Map(rows.map(r=>[r.tile.key,r.mesh.geometry.attributes.position]))
