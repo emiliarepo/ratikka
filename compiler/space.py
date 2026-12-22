@@ -121,17 +121,30 @@ def heal_slivers(ground, passes=2):
 _ORPHAN_SPECK = (CURB, CYCLE)
 
 
+def alone(ground):
+    """Inner cells of a kerb or cycle path without another one on any side or corner.
+
+    A slanting line of single cells often goes on across a corner, so corners count.
+    """
+    c = ground[1:-1, 1:-1]
+    out = np.isin(c, _ORPHAN_SPECK)
+    rows, cols = ground.shape
+    for r in range(3):
+        for col in range(3):
+            if (r, col) != (1, 1):
+                out &= ground[r:rows-2+r, col:cols-2+col] != c
+    return out
+
+
 def heal_orphan_specks(ground):
-    """Dissolve isolated 1-texel CURB/CYCLE specks with no matching 4-neighbour."""
+    """Dissolve single CURB/CYCLE cells that touch no other cell of their kind."""
     if ground.shape[0] < 3 or ground.shape[1] < 3:
         return ground
-    c = ground[1:-1, 1:-1]
-    n, s, w, e = ground[:-2, 1:-1], ground[2:, 1:-1], ground[1:-1, :-2], ground[1:-1, 2:]
-    cand = np.isin(c, _ORPHAN_SPECK)
-    isolated = cand & (n != c) & (s != c) & (w != c) & (e != c)
+    isolated = alone(ground)
     if not isolated.any():
         return ground
     out = ground.copy()
+    n, s, w, e = ground[:-2, 1:-1], ground[2:, 1:-1], ground[1:-1, :-2], ground[1:-1, 2:]
     rows, cols = np.nonzero(isolated)
     for r, col in zip(rows.tolist(), cols.tolist()):
         vals = [int(v) for v in (n[r, col], s[r, col], w[r, col], e[r, col]) if int(v) != 255]

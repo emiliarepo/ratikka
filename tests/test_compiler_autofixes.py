@@ -26,6 +26,19 @@ def test_heal_orphan_specks_dissolves_isolated_curb_and_cycle_but_keeps_strips()
     assert (healed[8, 6:8] == CYCLE).all()
 
 
+def test_slanting_kerb_keeps_cells_that_touch_only_at_a_corner() -> None:
+    g = np.full((14, 14), ROAD, dtype=np.uint8)
+    g[:, 9:] = PAVE
+    line = [(2, 2), (3, 3), (3, 4), (4, 5), (5, 6), (5, 7), (6, 8)]
+    for r, c in line:
+        g[r, c] = CURB
+    g[11, 4] = CURB
+    healed = heal_orphan_specks(g)
+    assert all(healed[r, c] == CURB for r, c in line)
+    assert healed[11, 4] == ROAD
+    assert (healed != g).sum() == 1
+
+
 def test_heal_slivers_and_orphan_specks_compose_cleanly() -> None:
     g = np.full((8, 8), PAVE, dtype=np.uint8)
     g[3, 1:7] = GRASS  # 1-texel grass seam trapped between PAVE
