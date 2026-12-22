@@ -118,4 +118,4 @@ The credits page offers the installed city files as a TAR archive. The browser v
 
 ## Release history
 
-The web edition, the notes and the desktop apps all come from the same version tag. Versions are tagged releases with notes and [desktop downloads](desktop.md). Player-visible pull requests add a note under [changes](../changes/README.md), and the [release skill](../.agents/skills/release/SKILL.md) turns those notes into a version. Keep work in progress in the [roadmap](roadmap.md).
+The web edition, the notes and the desktop apps all come from the same version tag. Versions are tagged releases with notes and [desktop downloads](desktop.md). Player-visible pull requests add a note under [changes](../changes/README.md), and the [release skill](../.agents/skills/release/SKILL.md) turns those notes into a version. Work in progress is in the [issues](https://github.com/emiliarepo/ratikka/issues).

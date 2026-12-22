@@ -8,6 +8,7 @@ The timetable is one HSL GTFS week starting 14 December 2026. See [surveys](surv
 
 - Times are service-day seconds and can pass midnight. Use the trip's service date, not the clock.
 - HSL gives no vehicle blocks. Which car takes the next trip, where it waits and for how long are choices made by the simulation.
+- H and N services stay off the playable list. SpåraKOFF appears now and then in ordinary traffic, and that should stay rare.
 - `run.uid` names a dated trip. The entry's `uid` names the physical car and stays the same across a change of line. Use it for takeover and to avoid drawing a car twice. Fleet numbers are illustrative.
 
 ## Duties
