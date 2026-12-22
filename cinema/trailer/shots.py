@@ -46,9 +46,11 @@ def orbit(name, beats, x, y, z, radius, height, a, b, **kw):
 
 # Bars 1-6 end with the lights coming on, one ring of the city a beat.
 OPENING = [
-    shot('power', 8, '12-0', 1000, 9, 23.4, 52, sky=dict(season='autumn', weather='clouds'), effect='power',
-         effectArgs=dict(centre=[330, 101], rings=rings(0, [70, 150, 250, 380, 560, 900, 5000])),
-         cam=dict(**WORLD, eye=[[0, 380, 34, 101], [8, 560, 120, 104]], look=[[0, 150, 4, 104], [8, 0, 0, 105]])),
+    # The lights run ahead down the street and turn the corner to the cathedral.
+    shot('power', 8, '12-0', 1000, 9, 19.35, 58, sky=dict(season='autumn', weather='clouds'), effect='power',
+         effectArgs=dict(centre=[-60, 104], rings=rings(0, [90, 170, 250, 330, 420, 620, 5000]), dark=.06),
+         cam=dict(**WORLD, eye=[[0, -40, 32, 104], [2, 50, 19, 103], [5.6, 215, 14, 101], [6.6, 256, 14, 97], [8, 296, 15, 66]],
+                  look=[[0, 60, 8, 102], [2, 150, 13, 101], [5.2, 330, 18, 92], [6.6, 335, 30, 10], [8, 333, 36, -6]], roll=[[0, 0], [5.8, -8], [8, 0]])),
 ]
 
 # Bars 7-16. Two beats is a glance, four a look.
@@ -72,9 +74,9 @@ TOUR = [
          cam=dict(eye=[[0, 13, 5.5, 1.7], [2, 9, 4, 1.6]], look=[[0, 2, 1.2, 1.5]])),
     shot('balloon', 3, '15-0', 11600, 12, 14, 62, warm=5,
          cam=dict(**WORLD, eye=[[0, -565.5, 10.3, -507.5], [3, -558, 9.8, -507]], look=[[0, -552, 11.8, -498]])),
-    shot('clover', 3, '15-0', 11600, 12, 16.6, 58, warm=8,
-         cam=dict(**WORLD, eye=[[0, -5040, 78, -13520], [3, -4965, 58, -13550]], look=[[0, -4860, 30, -13680], [3, -4760, 30, -13730]],
-                  roll=[[0, 16], [3, -10]])),
+    # Four in the afternoon is the busiest hour of the day on Ring I.
+    shot('ring', 3, '15-0', 11600, 12, 16, 34, warm=8,
+         cam=dict(**WORLD, eye=[[0, -4200, 24.5, -7219], [3, -4090, 21.5, -7218]], look=[[0, -4120, 18, -7219], [3, -4000, 17.2, -7219]], roll=[[0, 7], [3, -4]])),
     dict(name='shift', kind='drive', key='12-0', s=4300, speed=11, hour=16.2, season='summer', weather='clouds', frames=2*BEAT, fps=FPS, seed=7),
     shot('pylon', 2, '12-0', 4050, 12, 17, 58,
          cam=dict(eye=[[0, 110, 30, 6], [1, 60, 24, 40], [2, 20, 18, 90]], look=[[0, 40, 0, 20], [2, 0, 0, 6]], roll=[[0, 0], [2, 18]])),
@@ -103,13 +105,22 @@ BUILD = [
 ]
 
 # Bars 23-30. One take from the square to the platform and through the door.
-SQUARE = [[0, -300, 48, -150], [1.4, -312, 17, -114], [2.2, -315.8, 6.9, -95], [3, -317, 4.6, -84.5], [3.8, -317, 1.1, -76.6],
-          [4.3, -314.6, .8, -74.2], [4.9, -309.4, -.4, -71.6], [5.5, -303, -2.9, -69], [6.3, -298.5, -3.4, -63], [7, -301, -3.5, -58.9],
-          [7.6, -309, -3.7, -58.7], [8, -314, -6.1, -58.6],
-          [8.6, -323, -10.8, -58.2], [9.2, -332, -15.4, -57.8], [9.8, -341, -19.8, -57.4], [10.5, -348.5, -20.7, -54], [11.2, -345, -20.9, -48.4], [12.6, -322, -20.9, -46.6]]
+SQUARE = [[0, -300, 48, -150], [1.4, -312, 17, -114], [2.25, -317.2, 5.6, -93], [3, -317.45, 4.5, -84.5], [3.75, -317.45, 1.1, -76.4],
+          # Round the pier and down the middle of the green escalator.
+          [4.05, -317, .7, -74.7], [4.35, -315.3, .8, -74.4], [4.65, -313.1, 1, -73.7], [4.85, -311.9, 1.15, -71.6], [5.02, -310.9, 1, -70.85],
+          [5.22, -309.1, 0, -71.1], [5.5, -306.6, -1.8, -71.2],
+          [5.95, -303.4, -2.7, -67.8], [6.5, -300.7, -2.95, -62.4], [6.95, -301.6, -3, -60], [7.35, -304.6, -3, -59.65],
+          # The middle belt runs two degrees off the grid, all the way down.
+          [7.7, -308.5, -3.3, -59.42], [8, -314, -6.1, -59.14], [8.6, -323, -10.8, -58.69], [9.2, -332, -15.6, -58.23], [9.5, -336.5, -18.1, -58],
+          [9.8, -341, -20.1, -57.77],
+          # Through the open doorway beside the lift hall.
+          [10.15, -345.3, -20.5, -57.1], [10.5, -347.1, -20.6, -55], [10.85, -346.95, -20.7, -52.3], [11.2, -346.7, -20.6, -49.7], [11.6, -344.2, -20.2, -47.9],
+          # Above the passengers' heads, under the clock, in by the front door of the last car and along its aisle.
+          [12.1, -333, -20.1, -47.8], [12.6, -322, -20.05, -46.9], [13.3, -309.5, -20.6, -46.7], [13.7, -305.9, -21, -45.75], [13.9, -305.4, -21, -45],
+          [14.3, -304.5, -21.05, -43.86], [15, -298.6, -21.05, -43.82]]
 DIVE = [
     shot('dive', 15, '15-0', 11600, 12, 12, 70, warm=1, hide=['water'], meet=dict(direction=0, station='Rautatientori', lead=5.6),
-         cam=dict(**WORLD, eye=SQUARE+[[13.4, -314.2, -21, -46.4], [13.85, -311.2, -21.05, -45.2], [14.2, -310.7, -21.1, -43.9], [15, -306, -21.1, -43]], follow=.6)),
+         cam=dict(**WORLD, eye=SQUARE, follow=.6)),
     shot('tunnel', 2, '15-0', 11600, 12, 12, 78, warm=1, hide=['water'], meet=dict(direction=0, s=25060), blur=[{'from': 0, 'to': 2, 'samples': 5}],
          cam={'in': 'metro', 'eye': [[0, 30, 0, 3], [2, 190, 0, 3]], 'look': [[0, 80, 0, 3], [2, 250, 0, 3]], 'whip': {'in': [80, 0]}}),
     shot('portal', 2, '15-0', 11600, 12, 12, 70, warm=1, hide=['water'], meet=dict(direction=0, s=25300),
@@ -126,10 +137,11 @@ NIGHT = [
          cam=dict(eye=[[0, 46, 7, 9], [8, 26, 5, 3]], look=[[0, 0, 0, 2]])),
     shot('wetcab', 8, '4-0', 1300, 9, 23.2, 66, sky=RAIN, view='cab', angle=[0, -.02], pan=[0, .03], effect='lamps',
          effectArgs={'from': [560, 80], 'to': [-205, 112], 'width': 16}, pace=[[0, 1], [5, 1.2], [8, 3]]),
-    shot('wetroad', 4, '15-0', 11600, 12, 20.3, 48, sky=RAIN, warm=8, meet=dict(direction=0, s=25800),
-         cam={'in': 'metro', 'eye': [[0, 62, 25, 8], [4, 50, 23, 5]], 'look': [[0, 0, 16, 0]]}),
-    shot('rave', 4, '15-0', 11600, 12, 23.3, 44, warm=5,
-         cam=dict(**WORLD, eye=[[0, -320, 11.4, -1315], [4, -313.5, 11, -1321.5]], look=[[0, -306, 10, -1332]], whip={'in': [80, 0]})),
+    # Banaani sets off on Monday at 23:43 and grinds the rails.
+    shot('banaani', 4, '15-0', 11600, 12, 23.7222, 44, sky=RAIN, warm=6, scene='work',
+         cam={'in': 'work', 'eye': [[0, 12, 3.6, 1.5], [2, 5.5, 2.9, .7], [4, 1.6, 2.5, .4]], 'look': [[0, 3, 0, 1.4], [2, .2, .5, .6], [4, -.1, .6, .25]], 'fov': [[0, 44], [2, 40], [4, 25]]}),
+    shot('rave', 4, '15-0', 11600, 12, 20.4, 52, warm=5,
+         cam=dict(**WORLD, eye=[[0, -309, 13, -1321], [4, -306, 12.1, -1326.2]], look=[[0, -306.5, 10, -1331], [4, -306, 10.6, -1333]], whip={'in': [60, 0]})),
 ]
 
 AVENUE = shot('avenue', 16, '4-0', 6880, 9, 12.2, 46,
@@ -148,7 +160,7 @@ SEASONS = [
 ]
 END = [
     shot('home', 8, '2-0', 1000, 8, 17.2, 46, sky=dict(season='winter', weather='clear'),
-         cam=dict(**WORLD, eye=[[0, 330, 70, 420], [8, 350, 110, 520]], look=[[0, 260, 78, 0], [8, 260, 112, 0]])),
+         cam=dict(**WORLD, eye=[[0, 345, 104, 510], [8, 325, 76, 360]], look=[[0, 262, 104, 0], [8, 285, 74, 0]])),
 ]
 ORDER = dict(opening=OPENING, tour=TOUR, build=BUILD, dive=DIVE, night=NIGHT, seasons=SEASONS, end=END)
 PARTS = list(ORDER)

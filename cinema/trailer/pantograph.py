@@ -191,7 +191,7 @@ def scene(width, metal=True):
     road = material('Wet road', (.012, .015, .02), .16, .2)
     box((0, -80, -.3), (60, 400, .5), road)
     # Street windows and lamps wait for the current to pass.
-    wall = material('Walls', (.055, .05, .06), .8)
+    wall = material('Walls', (.085, .078, .095), .8)
     waiting = []
     for k in range(-14, 3):
         for side in (-1, 1):
@@ -210,7 +210,9 @@ def scene(width, metal=True):
         bpy.context.object.data.materials.append(globe)
         waiting += [(y, light.data, 420), (y, globe.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], 22)]
     lamp('AREA', (-4, along+3, 7.4), 420, (.35, .55, 1), 2.4, (0, along, 4.4))
-    lamp('AREA', (3.4, along-4, 5.2), 300, (1, .6, .3), 1, (0, along, 4.6))
+    lamp('AREA', (3.4, along-4, 5.2), 700, (1, .64, .36), 1, (0, along, 4.6))
+    # A low fill for the underside, which has to read on a phone.
+    lamp('AREA', (4.2, along+.5, 3.9), 260, (.6, .74, 1), 1.6, (0, along, 4.9))
     arc = lamp('POINT', (0, along, top-.04), 0, (.55, .75, 1), .05)
 
     hot = material('Spark', (1, .42, .1), .5, 0, 16)

@@ -1,7 +1,7 @@
 // The trailer's own operator: a keyframed crane on the shared director, a
 // player who walks and rides by script, and the sets that build and light up.
 type TrailerKey=[beat:number,...value:number[]]
-type TrailerFrame='tram'|'track'|'world'|'metro'|'plough'
+type TrailerFrame='tram'|'track'|'world'|'metro'|'plough'|'work'
 type TrailerSky={season?:string;weather?:string;hour?:TrailerKey[]}
 type TrailerShot=FilmShot & {
   frames:number; fps:number; seed:number
@@ -21,8 +21,9 @@ type TrailerShot=FilmShot & {
   /** Whole layers left out, such as the sea in a tunnel below it. */
   hide?:string[]
   /** Wait for something the game does in winter. `parked` starts the shot with the owner already running,
-      and puts the tram `s` metres short of the car. `plough` lets the camera follow a snow tractor. */
-  scene?:'parked'|'plough'
+      and puts the tram `s` metres short of the car. `plough` lets the camera follow a snow tractor,
+      and `work` waits for a track maintenance car to set off. */
+  scene?:'parked'|'plough'|'work'
   effect?:string
   effectArgs?:Record<string,number|number[]>
 }
@@ -45,7 +46,7 @@ type TrailerMetro={clock:number;frames(direction:0|1):TrailerTrain[]
 type TrailerCar={id:number;x:number;y:number;z:number;yaw:number;speed:number;plough?:boolean}
 type TrailerApp=RecorderApp & {
   subway?:{cityJourney:TrailerMetro}
-  game:{clock:number}
+  game:{clock:number;traffic:{key:string;s:number;speed:number;run:{work?:object}}[]}
   settings:Record<string,unknown>
   stage:{
     act:{play?(dt:number,ctx:TrailerContext):void}
@@ -107,12 +108,24 @@ async () => {
       const {x,y,z,yaw}=follow,fx=-Math.sin(yaw),fz=-Math.cos(yaw)
       return [x+fx*v[0]-fz*v[1],y+v[2],z+fz*v[0]+fx*v[1]]
     }
+    if(frame==='work'){
+      // Until it turns up, the filmed tram stands in for it.
+      const car=working()??shot,p=stage.routes[car.key].pose(car.s+v[0],v[1])
+      return [p.x,p.y+v[2],p.z]
+    }
     if(frame==='metro'){
       const train=aboard(t),p=train.pose(train.s+v[0])
       return [p.x-p.tz*v[1],p.y+v[2],p.z+p.tx*v[1]]
     }
     const p=stage.routes[shot.key].pose((frame==='track'?shot.s:station)+v[0],v[1])
     return [p.x,p.y+v[2],p.z]
+  }
+  function working(){
+    const c=stage.camera.position,away=(e:{key:string;s:number})=>{
+      const p=stage.routes[e.key].pose(e.s)
+      return Math.hypot(p.x-c.x,p.z-c.z)
+    }
+    return app.game.traffic.filter(e=>e.run.work&&e.speed>.4).sort((a,b)=>away(a)-away(b))[0]
   }
   const pace=(t:number)=>at(shot?.pace,t,[1])[0]
   // Every tile the eye can see is in place before the picture is taken.
@@ -203,6 +216,8 @@ async () => {
       car.phase='running';car.time=0
       next.s=car.s-short
       travel=travel.map(s=>s-short+next.s)
+    }else if(next.scene==='work'){
+      await wait(()=>!!working(),300,()=>next.s)
     }else{
       await wait(()=>{
         const c=stage.camera.position

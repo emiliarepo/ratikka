@@ -20,7 +20,7 @@ from shoot import TAGS  # noqa: E402
 OUT = ROOT/'.local/trailer'
 BEAT, BAR, FPS = board.BEAT, board.BAR, board.FPS
 TOTAL = 48*BAR
-ADDRESS = 'https://ratikka.emiliarepo.dev'
+ADDRESS = 'ratikka.emiliarepo.dev'
 # The seasons overlap by a beat, and the change crosses the street in half of one.
 WIPES = ('spring', 'summer', 'autumn', 'winter')
 
@@ -40,6 +40,7 @@ TITLES = [
     (bar(26, 2), 2*BEAT, 'line', 'Mind the gap', ''),
     (bar(27, 4), BEAT, 'line', 'Matkalippu?', 'ticket?'),
     (bar(30), 4*BEAT, 'line', 'No ticket', 'excellent stone'),
+    (bar(37), 4*BEAT-6, 'line', 'Väistäkää banaania', 'make way for the banana'),
     (bar(39), 6*BEAT-6, 'season', 'kevät', 'spring'),
     (bar(40, 3), 4*BEAT-6, 'season', 'kesä', 'summer'),
     (bar(41, 3), 4*BEAT-6, 'season', 'syksy', 'autumn'),
@@ -51,7 +52,6 @@ TITLES = [
 ]
 PAGE = '''<!doctype html><style>
 @font-face{font-family:Manrope;src:url(identity/fonts/Manrope.ttf);font-weight:100 900}
-@font-face{font-family:Finlandica;src:url(identity/fonts/Finlandica.ttf);font-weight:100 900}
 *{box-sizing:border-box}html,body{margin:0;background:transparent;overflow:hidden;color:#fcf9eb;font-family:Manrope}
 body>div{position:absolute;inset:0;opacity:0}
 .words{position:absolute;left:52px;bottom:44px;text-shadow:0 1px 14px #01121899,0 0 2px #011218aa}
@@ -60,7 +60,7 @@ body>div{position:absolute;inset:0;opacity:0}
 .words u{display:block;height:4px;border-radius:2px;background:#ffcd4c;margin-top:11px;width:62px;transform-origin:left}
 .shade{position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(transparent,#011218aa)}
 .top .words{bottom:auto;top:40px}.top .shade{inset:0 0 auto 0;background:linear-gradient(#011218aa,transparent)}
-.season .words b{font-family:Finlandica;font-size:74px;font-weight:700}
+.season .words b{font-size:74px;letter-spacing:-2.6px}
 .black{background:#000}
 .photo span{position:absolute;width:44px;height:44px;border:solid #fcf9eb;border-width:3px 0 0 3px}
 .photo em{position:absolute;inset:0;background:#fff}
@@ -94,7 +94,7 @@ DRAW = '''async titles=>{
     return {at,from,length,kind}
   }
   const rows=titles.map(make)
-  await Promise.all([document.fonts.load('700 20px Manrope'),document.fonts.load('700 20px Finlandica'),document.fonts.ready,
+  await Promise.all([document.fonts.load('700 20px Manrope'),document.fonts.ready,
     ...[...document.images].map(i=>i.decode())])
   const out=x=>1-(1-Math.min(1,Math.max(0,x)))**4
   window.draw=frame=>{
