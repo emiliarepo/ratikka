@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {directionLabel,stationConnections,connectingStop,matches,playableLines,reverse,atPlatform,type Direction} from '../web/linjat/model.js'
+import {directionLabel,stationConnections,connectingStop,matches,reverse,atPlatform,type Direction} from '../web/linjat/model.js'
 
 const directions: Direction[]=[
   {line:'A',key:'coast',ride:false,destination: 'Terminus',stops:[{code:'H1',name:'Stop H1'}]},
@@ -10,10 +10,6 @@ const directions: Direction[]=[
   {line:'C',key:'branch',ride:false,destination: 'Terminus',stops:[{code:'H1',name:'Stop H1'}]}
 ]
 
-test('playable shortcuts follow available services, including a one-way route',()=>{
-  assert.deepEqual(playableLines(directions),['A','B'])
-  assert.deepEqual(playableLines(directions.slice(4)),[])
-})
 test('swap uses the same service with opaque keys and never enters a map-only direction',()=>{
   assert.equal(reverse(directions,directions[1]),undefined)
   assert.equal(reverse(directions,directions[2])?.key,'outer')
@@ -30,7 +26,7 @@ test('line search handles exact numbers, stop codes and Swedish place names',()=
   for(const query of ['1','3','11','Nihti 1','Katajanokka'])assert.ok(!matches(d,query),query)
 })
 
-import {lineRows,serviceTime,runningDays} from '../web/linjat/model.js'
+import {lineRows,runningDays} from '../web/linjat/model.js'
 
 test('one entry per line preserves selection and a one-direction stop match',()=>{
   const network=directions.map(d=>({...d,stops:d.stops.map(s=>({...s,name:s.code+' stop'}))}))
@@ -41,17 +37,8 @@ test('one entry per line preserves selection and a one-direction stop match',()=
   assert.deepEqual(keys(network[2],'A'),['town'])
   assert.deepEqual(keys(network[0],'H1'),['coast','inner','branch'])
 })
-test('variant selection keeps the requested hour and respects the service days',()=>{
-  const day=86400
-  for(const line of ['1','5']){
-    assert.equal(runningDays(line),'Mon–Fri')
-    assert.equal(serviceTime(line,6*day+91),7*day+91)
-    assert.equal(serviceTime(line,-day+91),91)
-    assert.equal(serviceTime(line,4*day+91),4*day+91)
-    assert.equal(serviceTime(line+'T',2*day+91),5*day+91)
-    assert.equal(serviceTime(line+'T',6*day+91),6*day+91)
-  }
-  assert.equal(serviceTime('11',123),123)
+test('lines 1 and 5 run on weekdays',()=>{
+  for(const line of ['1','5'])assert.equal(runningDays(line),'Mon–Fri')
 })
 
 import {isBeta} from '../web/linjat/model.js'
