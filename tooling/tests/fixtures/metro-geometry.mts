@@ -59,6 +59,11 @@ export function approach({point:[x,,z],outward:a}:StreetThreshold,d:number,v=0):
   return [x+d*Math.sin(a)+v*Math.cos(a),z-d*Math.cos(a)+v*Math.sin(a)]
 }
 
+// Three-stop lifts loop on one key. A ride names both floors, so a reversed
+// path rides back.
+export type Ride={between:readonly [number,number]}
+export const rideLift=(...between:[number,number]):Ride=>({between})
+
 export function walkingRoom({service,ground}:ReturnType<typeof geometry>,doors:readonly StreetPortal[],
                             core?:Parameters<typeof stationWalk>[1],obstacles:readonly Obstacle[]=[],hz:15|60=60){
   const stations=new Set(doors.map(d=>d.station))
@@ -129,8 +134,24 @@ export function walkingNetwork({service,ground}:Pick<ReturnType<typeof geometry>
       for(let i=0;i<seconds/dt;i++)step()
       assert.equal(person.bearing,before)
     }
-    function walk(path:readonly (Plan|number)[]){
-      for(const goal of path)typeof goal==='number'?lift(goal):go(goal)
+    function rideBetween({between:[a,b]}:Ride){
+      const near=(y:number)=>Math.abs(person.y-y)<.05
+      assert.ok(near(a)!==near(b),'Lift ride between '+a+' and '+b+' starts at '+person.y)
+      const to=near(a)?b:a,ready=()=>!!j.mappedWalk?.contact?.interaction?.(at())
+      for(let press=0;press<2&&!near(to);press++){
+        lift(1)
+        let i=0
+        while(!ready()&&i++<40/dt)step()
+        assert.ok(ready(),'Lift still moving at '+person.y)
+      }
+      assert.ok(near(to),'Lift stopped at '+person.y+' instead of '+to)
+    }
+    function walk(path:readonly (Plan|number|Ride)[]){
+      for(const goal of path){
+        if(typeof goal==='number')lift(goal)
+        else if('between' in goal)rideBetween(goal)
+        else go(goal)
+      }
     }
     function resume(){
       const saved=j.save()

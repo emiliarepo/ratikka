@@ -35,6 +35,7 @@ import {addVallila} from '../vallila/index.js'
 import {addPassageLights} from '../jokeri/passages.js'
 import {addKansi} from '../kansi/index.js'
 import {createHalli,hallContact} from '../landmarks/halli/index.js'
+import {anchor as iceHall,createJaahalli} from '../landmarks/jaahalli/index.js'
 import {kaisaMesh,vuorikatuLegacyCover} from '../landmarks/kaisa/index.js'
 import {createPiers} from '../piers/index.js'
 import {createAteneum} from '../landmarks/ateneum/index.js'
@@ -149,6 +150,7 @@ export class CityView {
   south:ReturnType<typeof createSouth>
   jokeri:ReturnType<typeof createJokeriSites>
   aalto:ReturnType<typeof createAalto>
+  iceHall:{group:T.Group;readonly current:ReturnType<typeof createJaahalli>|undefined}|undefined
   neighbours:ReturnType<typeof createJokeriNeighbours>
   hameentie=createHameentie()
   replacements:ReturnType<typeof cityReplacements>
@@ -295,6 +297,10 @@ export class CityView {
     }
     this.neighbours=createJokeriNeighbours(expanded,mobile?0:quality,mobile)
     this.layers.landmarks.add(this.hameentie.group)
+    if(this.ground.keys.has(cellKey(iceHall.x,iceHall.z))){
+      this.iceHall=this.localModel(iceHall.x,iceHall.z,()=>createJaahalli(mobile?0:quality),1000)
+      this.layers.landmarks.add(this.iceHall.group)
+    }
     if(expanded)this.layers.landmarks.add(this.jokeri.group,this.aalto.group,this.neighbours.group)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
     if(this.east)this.layers.landmarks.add(this.east.group)
@@ -667,6 +673,7 @@ export class CityView {
     this.halli.group.visible=(p.x-500)**2+(p.z+960)**2<lmRange2
     for(const sq of this.square)sq.group.visible=(p.x-80)**2+(p.z-120)**2<lmRange2
     this.aalto.update(ctx)
+    this.iceHall?.current?.update(ctx.night)
     this.neighbours.update(ctx,p)
     this.hameentie.update(ctx,p)
     this.piers?.update(ctx)
