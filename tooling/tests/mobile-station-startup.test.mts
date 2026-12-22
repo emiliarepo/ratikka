@@ -16,11 +16,12 @@ async function onPage(run:()=>Promise<void>){
 }
 
 test('the title builds no shaders early, a desktop warms once and a phone before every journey',()=>onPage(async()=>{
+  const scene=new Scene(),camera=new PerspectiveCamera()
   for(const phone of [true,false]){
     const events:string[]=[]
     const display={render(){},compileAsync:async()=>{events.push('compile')}} as unknown as Display
-    const warm=createWarmup(display,new Scene(),new PerspectiveCamera(),()=>phone)
-    const frame=()=>{events.push('frame')}
+    const warm=createWarmup(display,scene,()=>phone)
+    const frame=()=>{events.push('frame');display.render(scene,camera)}
     await warm(true,frame)
     assert.deepEqual(events,[])
     await warm(false,frame);await warm(false,frame)
@@ -32,7 +33,7 @@ test('the frame before the shaders are ready draws only its separate passes',()=
   const scene=new Scene(),baked=new Scene(),camera=new PerspectiveCamera(),drawn:Object3D[]=[]
   const render=(root:Object3D)=>{drawn.push(root)}
   const display={render,compileAsync:async()=>{}} as unknown as Display
-  const warm=createWarmup(display,scene,camera,()=>true)
+  const warm=createWarmup(display,scene,()=>true)
   await warm(false,()=>{display.render(scene,camera);display.render(baked,camera)})
   assert.deepEqual(drawn,[baked])
   assert.equal(display.render,render,'drawing works again')

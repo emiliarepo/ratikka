@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {ShadowNode,type NodeFrame} from 'three/webgpu'
+import {ShadowNode,type NodeBuilder,type NodeFrame} from 'three/webgpu'
 import type {Display} from '../gpu/display.js'
 
 /** One draw for the many small casters of a vehicle. The parts keep their own
@@ -55,6 +55,7 @@ declare module 'three/webgpu' {
   interface ShadowNode {
     shadow:T.DirectionalLightShadow
     shadowMap:T.RenderTarget|null
+    setupRenderTarget(shadow:T.LightShadow,builder:NodeBuilder):{shadowMap:T.RenderTarget;depthTexture:T.DepthTexture}
     updateShadow(frame:NodeFrame):void
     renderShadow(frame:NodeFrame):void
   }
@@ -74,6 +75,13 @@ class LayeredShadow extends ShadowNode {
     private readonly actors:()=>{roots:T.Object3D[];joined:T.Object3D[]}){
     super(sun,sun.shadow)
     this.casters.matrixWorldAutoUpdate=false
+  }
+  /** Only the depth is ever read. The picture that has to come along with it
+   * takes a quarter of the memory in one channel. */
+  override setupRenderTarget(shadow:T.LightShadow,builder:NodeBuilder){
+    const made=super.setupRenderTarget(shadow,builder)
+    made.shadowMap.texture.format=T.RedFormat
+    return made
   }
   /** Three asks once for every lit material of a pass. */
   override updateBefore(frame:Drawing){

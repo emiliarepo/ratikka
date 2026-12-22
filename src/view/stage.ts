@@ -637,7 +637,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     return game.pose
   }
-  const warm=createWarmup(display,scene,camera,()=>pointer.matches)
+  const warm=createWarmup(display,scene,()=>pointer.matches)
   // A walk started from the Metro must prepare the same surface fleet
   // as a walk started from the title, even without a prior tram trip.
   const prepareSurfaceFleet=()=>Object.values(routes).some(r=>shortPlatforms(r.line))?loadValmet():Promise.resolve()

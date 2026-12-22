@@ -1,6 +1,7 @@
 import {Color,NeutralToneMapping,PCFShadowMap,type Material} from 'three'
 import {MeshBasicNodeMaterial,WebGPURenderer,type NodeBuilder} from 'three/webgpu'
 import {color,float} from 'three/tsl'
+import {paintOnlyFor} from '../view/drawn.js'
 
 /** A `ShaderMaterial` holds GLSL, which WebGPU cannot read. Until it is ported
  * it draws in the flat colour of `userData.plain`, or not at all without one. */
@@ -13,7 +14,7 @@ class PlainMaterial extends MeshBasicNodeMaterial {
   }
 }
 
-interface Internals {_nodes:{nodeFrame:{update():void}}}
+interface Internals {_nodes:{nodeFrame:{update():void}};_textures:{updateTexture:(...args:unknown[])=>unknown}}
 
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 export class Display extends WebGPURenderer {
@@ -76,6 +77,8 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:()=>void){
   const display=new Display(canvas,new URLSearchParams(location.search).has('webgl'))
   display.lost=lost
   await display.init()
+  const {_textures}=display as unknown as Internals
+  _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
   return display
 }
 

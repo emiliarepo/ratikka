@@ -4,6 +4,18 @@ const painted=new WeakMap<object,HTMLCanvasElement>()
 /** The canvas behind a drawn picture as it is now, without painting it. */
 export const canvasOf=(source:object)=>painted.get(source)
 
+// Three's WebGL 2 fallback looks at the image of every texture in every frame.
+// The display says when it uploads, and no other look paints anything.
+let uploads:number|undefined
+/** Pictures are painted only inside `upload` from now on. */
+export function paintOnlyFor<A extends unknown[],R>(upload:(...args:A)=>R){
+  uploads??=0
+  return (...args:A)=>{
+    uploads=(uploads??0)+1
+    try{return upload(...args)}finally{uploads--}
+  }
+}
+
 /** A picture drawn by the page. It is painted when somebody reads it, which is
  * normally the upload to the graphics chip, and forgotten straight after. A
  * canvas that stays would keep the same picture several times over: in the
@@ -31,7 +43,7 @@ export function drawnPicture(w:number,h:number,draw:(c:CanvasRenderingContext2D,
   canvas.width=canvas.height=0
   painted.set(map.source,canvas)
   Object.defineProperty(map.source,'data',{configurable:true,enumerable:true,get(){
-    if(whole)return canvas
+    if(whole||uploads===0)return canvas
     paint()
     // The upload copies the picture before the current task ends.
     queueMicrotask(()=>{
