@@ -14,18 +14,31 @@ const site:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()
 // A tram street from west to east with a side road to the south at its middle.
 const line=(x0:number,x1:number,z:number):Point[]=>Array.from({length:141},(_,i)=>[x0+(x1-x0)*i/140,10,z])
 const bend=(x:number,z:number,s:number):Point[]=>[0,1,2,3,4].map(i=>[x+s*8*Math.sin(i*Math.PI/4),10,z*Math.cos(i*Math.PI/4)])
-const data={version:1,modes:{car:[
-  {p:line(-700,700,3.4),v:11,w:1,d:2,next:[[1,bend(700,3.4,1)]] as [number,Point[]][]},
-  {p:line(700,-700,-3.4),v:11,w:1,d:2,next:[[0,bend(-700,-3.4,-1)]] as [number,Point[]][]}]}}
+type Edge={p:Point[];v:number;w:number;d:number;next:[number,Point[]][]}
+type Data={version:number;modes:{car:Edge[]}}
+const data:Data={version:1,modes:{car:[
+  {p:line(-700,700,3.4),v:11,w:1,d:2,next:[[1,bend(700,3.4,1)]]},
+  {p:line(700,-700,-3.4),v:11,w:1,d:2,next:[[0,bend(-700,-3.4,-1)]]}]}}
 const rails:number[]=[]
 for(let x=-700;x<=700;x+=10)rails.push(x,0)
 const town=()=>build([way([-700,0,0,0,700,0],4),way([0,0,0,1500],1)],rails,[-1500,-1500,1500,1500],true,drivenLanes(data,rails))
+// The same streets, where the controller knows a lane along the side road too.
+const path=(...p:[number,number][]):Point[]=>p.map(([x,z])=>[x,10,z])
+const along=(x0:number,z0:number,x1:number,z1:number)=>path(...Array.from({length:101},(_,i):[number,number]=>[x0+(x1-x0)*i/100,z0+(z1-z0)*i/100]))
+const edge=(p:Point[],...next:[number,Point[]][]):Edge=>({p,v:11,w:1,d:2,next})
+const known:Data={version:1,modes:{car:[
+  edge(along(-700,3.4,-12,3.4),[1,path([-12,3.4],[12,3.4])],[4,path([-12,3.4],[-5,6],[-1.7,14])]),
+  edge(along(12,3.4,700,3.4),[2,bend(700,3.4,1)]),
+  edge(along(700,-3.4,12,-3.4),[3,path([12,-3.4],[-12,-3.4])],[4,path([12,-3.4],[2,2],[-1.7,14])]),
+  edge(along(-12,-3.4,-700,-3.4),[0,bend(-700,-3.4,-1)]),
+  edge(along(-1.7,14,-1.7,1400),[5,path([-1.7,1400],[0,1402],[1.7,1400])]),
+  edge(along(1.7,1400,1.7,14),[1,path([1.7,14],[5,6],[12,3.4])],[3,path([1.7,14],[-3,1],[-12,-3.4])])]}}
 const start=17*3600,focus={x:0,z:30}
 
-function run(hz:number,seconds:number,check=true){
-  const flow=new Flow(town(),site),traffic=createTraffic(data,{surface:()=>({y:10})},{},undefined,1.5)
+function run(hz:number,seconds:number,net=town(),roads=data,seen=(_:{x:number;z:number})=>{}){
+  const flow=new Flow(net,site),traffic=createTraffic(roads,{surface:()=>({y:10})},{},undefined,1.5)
   let entered=0,left=0,before=new Map<number,{x:number;z:number;v:number;type:string;d:number}>()
-  const streets:Streets={open:traffic.open,close:traffic.close,leaving:traffic.leaving,
+  const streets:Streets={open:traffic.open,close:traffic.close,cede:traffic.cede,leaving:traffic.leaving,
     enter:(key,car)=>{const taken=traffic.enter(key,car);if(taken)entered++;return taken},
     release:id=>{left++;traffic.release(id)}}
   for(let i=0;i<=seconds*hz;i++){
@@ -36,7 +49,7 @@ function run(hz:number,seconds:number,check=true){
     flow.advance(clock,focus.x,focus.z,bodies)
     const cars=flow.visible(clock,focus.x,focus.z)
     traffic.around(cars.map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:a.type==='car'?2.25:2.66,w:1,speed:a.speed})))
-    if(!check)continue
+    if(i>hz)actors.forEach(seen)
     const now:typeof before=new Map()
     for(const a of [...actors,...cars]){
       assert.ok(!now.has(a.id),a.id+' exists twice at '+i/hz)
@@ -83,4 +96,16 @@ test('a car that arrives fast at an empty tram street can turn in',()=>{
   traffic.advance(0,[],focus)
   assert.notEqual(traffic.open(2,lane,true),undefined)
   assert.ok(traffic.enter(2,{key:2,id:3,type:'car',half:2.25,s:40,v:17}))
+})
+test('only one layer drives a road that both know',()=>{
+  const {entered,left}=run(15,120,town(),known,a=>assert.ok(a.z<45,'two layers on the side road at '+a.z))
+  assert.ok(entered>4,entered+' cars drove out')
+  assert.ok(left>1,left+' cars turned in')
+})
+test('cars drive straight on where the tracks leave the road',()=>{
+  const bent=rails.filter((_,i)=>rails[i-i%2]<=0)
+  const net=build([way([-700,0,0,0],4),way([0,0,700,0],4)],bent,[-1500,-1500,1500,1500],true,drivenLanes(known,bent))
+  const {entered,left}=run(15,120,net,known,a=>assert.ok(a.x<60,'two layers on the road at '+a.x))
+  assert.ok(entered>4,entered+' cars drove onto the tram street')
+  assert.ok(left>4,left+' cars drove off it')
 })

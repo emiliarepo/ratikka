@@ -19,6 +19,8 @@ export interface Door {
   /** How far before the end of the lane cars wait, or undefined where no lane of the street can be joined. */
   open(key:number,line:Lane,into:boolean):number|undefined
   close(key:number):void
+  /** Tells which roads this layer drives, for the other one to leave them alone. */
+  cede?(drives:(x:number,z:number,tx:number,tz:number)=>boolean):void
 }
 /** The first car on a lane that leads into a tram street. */
 export interface Offer {i:number;key:number;id:number;type:Make;half:number;s:number;v:number}
@@ -572,13 +574,28 @@ export class Flow{
     for(let k=0;k<this.count(e,back);k++)if(this.doors.has(this.lane(e,back,k)*2))return true
     return false
   }
+  /** Whether cars here drive along a road at this place, in this direction. */
+  drives(x:number,z:number,tx:number,tz:number){
+    const {net}=this,{points:p,first}=net
+    return !!this.cells.get(this.cell(x,z))?.some(e=>{
+      const half=(net.forward[e]+net.back[e])*1.7+2.5
+      for(let i=first[e]+1;i<first[e+1];i++){
+        const u=p[2*i-2],w=p[2*i-1],dx=p[2*i]-u,dz=p[2*i+1]-w,d=Math.hypot(dx,dz)||1,dot=(tx*dx+tz*dz)/d
+        if(Math.abs(dot)<.9||!(net.open[e]&(dot>0?1:2)))continue
+        const along=((x-u)*dx+(z-w)*dz)/d
+        if(along>-1&&along<d+1&&Math.abs((x-u)*dz-(z-w)*dx)<half*d)return true
+      }
+      return false
+    })
+  }
   private openDoors(e:number){
     const {net,door}=this
     if(door)for(const k of this.active.get(e)?.links??[]){
       const lane=this.owner[k],against=!!(lane&4)
       for(const into of [true,false]){
         const node=into===against?net.from[e]:net.to[e],key=lane*2+(into?0:1)
-        if(net.rim[node]!==2||(into?this.turns:this.entries)[k].length)continue
+        // Cars leave the street into any lane, but only one that ends there leads into it.
+        if(into&&(net.rim[node]!==2||this.turns[k].length))continue
         const back=door.open(key,this.line(k),into)
         if(back!==undefined){
           this.doors.add(key)

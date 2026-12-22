@@ -297,7 +297,6 @@ export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds,
   for(let e=0;e<n;e++)if(net.open[e])for(const last of [false,true]){
     if(rim[last?net.to[e]:net.from[e]]!==2)continue
     const back=Math.min(12,net.length[e]*.4),[x,z,ux,uz]=place(net,e,last?net.length[e]-back:back),s=last?1:-1
-    if(driven(x,z,q=>(lanes[q]-x)**2+(lanes[q+1]-z)**2<16&&Math.abs(lanes[q+2]*ux+lanes[q+3]*uz)>.9))continue
     if(driven(x,z,q=>joint(x,z,ux*s,uz*s,lanes[q],lanes[q+1],lanes[q+2],lanes[q+3])<Infinity))net.door[e]|=last?1:4
     if(driven(x,z,q=>joint(x,z,ux*s,uz*s,lanes[q],lanes[q+1],-lanes[q+2],-lanes[q+3])<Infinity))net.door[e]|=last?2:8
   }

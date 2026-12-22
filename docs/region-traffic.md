@@ -62,8 +62,15 @@ a track within 20 m where the controller drives a lane along the same road. A ro
 beside a tram line stays open, and so does a side road that touches the tracks only where it meets
 the street.
 
-Cars cross over where a side road meets a street the controller drives. `gates.ts` finds the turns
-that fit. Each car has one owner:
+Each road has cars of one layer only. The controller knows most roads of the city, but `cede` tells
+it which ones the flow layer drives, about 85% of their length. Its sleeping drivers still pass along
+those roads, so the pool stays spread out, but nobody wakes there and awake drivers keep off them.
+Two layers on one road would wait for each other for good, because neither plans for the other.
+
+Cars cross over where a road of one layer meets a street of the other, at a side road or straight on
+where the tracks leave the road. `gates.ts` finds the turns that fit. `signpost` tells drivers which
+streets near the player lead on. A street that only leads to the flow layer is left by such a turn.
+Each car has one owner:
 
 - The flow layer owns it on the side road, up to the stop line and while it waits there.
 - The controller takes it once the whole turn is clear of road users and trams, and owns it through
