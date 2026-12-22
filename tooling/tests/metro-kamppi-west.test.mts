@@ -387,11 +387,11 @@ test('Narinkka 1 walks the pavilion, both K approaches and the E hall from the s
     w.walk([along(2.4,4.6),along(-29.3,4.6),along(-48.7,4.6),along(-88,4.6)])
     assert.equal(w.resume().person.y,kamppiKStair.deck)
     const car=eastShafts[direction]
-    w.walk([at(car,eastLiftV-1.92),10,at(car,eastLiftV),22,at(car,eastLiftV+3.68)])
+    w.walk([at(car,eastLiftV-1.92),10,at(car,eastLiftV),25,at(car,eastLiftV+3.68)])
     assert.equal(w.person.y,-15)
     w.walk([at(car,eastLiftV)])
-    w.lift(22)
-    w.lift(22)
+    w.lift(25)
+    w.lift(25)
     w.walk([at(car,eastLiftV-2.03),
       along(-88,4.6),along(-48.7,4.6),along(2.24,4.6),...stairs(1).reverse(),entrance,approach(night.threshold,2.12,offset)])
     assert.deepEqual(w.crossings,['in Narinkka 1','out Narinkka 1'])

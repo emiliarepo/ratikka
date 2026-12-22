@@ -61,7 +61,7 @@ SHOTS = {
 TIMES = {'low sun': 19.6*3600, 'midday': 12*3600}
 FRAMES, HZ = 17, 60
 # Brightness steps of 255 that count as a jump, and the share of the body that may flicker.
-JUMP, LIMIT = 20, .004
+JUMP, LIMIT = 20, .003
 
 
 def script():
