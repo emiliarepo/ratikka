@@ -1,3 +1,4 @@
+import {lampShader} from '../../render/lamplight.js'
 import {surroundingsShader} from '../streets/furniture/index.js'
 import {exposedBase,groundLine,pavement,uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from './solid/openings.js'
 import {frontRows,occupiedBays,type BayPlane,type FrontRow} from './solid/fronts.js'
@@ -654,6 +655,8 @@ function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
       vType.w=sign(houseInfo.w)*mod(abs(houseInfo.w),4.);
     `)
     shader.fragmentShader=surroundingsShader+alignSashes(head)+shader.fragmentShader.replace('#include <color_fragment>',finish)
+    if(weather.u&&'lampMap' in weather.u)shader.fragmentShader=lampShader+shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*lamplight(vSurface,normalize(vRealNormal));`)
   }
   return mat
 }

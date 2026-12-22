@@ -70,7 +70,7 @@ async function snapshot(plants:readonly Plant[]){
       assert.equal(group.children.length,0)
     }
     assert.ok(count>=21)
-    assert.equal(brushes.size,4)
+    assert.equal(brushes.size,5)
     for(const season of ['winter','spring','autumn','summer'] as const){
       const {version}=map
       flora.update({season,time:31.3,wind:.59})
@@ -115,7 +115,7 @@ async function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry, materials and depth at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'8eb7cdacf0abf50d7740c5144a6372c94b8fa488597fbd3dbe9671ed721a6f24')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'b759f1c493677f1020374beafd0b6d97dd1e47c3c52606a5b02ca1d4ef677ba1')
 })
 
 function isPlants(value:unknown):value is Plant[]{

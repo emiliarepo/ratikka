@@ -114,6 +114,8 @@ export function createSteady(useful:()=>Cuts,report:(line:string)=>void,save:(se
   return {
     /** Parts to leave out of the picture now. */
     out:out as Cuts,
+    /** Nothing useful is left to leave out. */
+    spent:()=>!trial&&![...useful()].some(c=>!out.has(c)&&!useless.has(c)),
     /** The player picked these settings. Only the same ones keep what was learnt. */
     choose(settings:string,last?:unknown){
       if(settings===chosen)return

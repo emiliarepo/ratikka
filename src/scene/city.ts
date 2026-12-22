@@ -183,6 +183,8 @@ export class CityView {
   piers?:ReturnType<typeof createPiers>
   zoo?:ReturnType<typeof createZoo>
   mobile=false
+  /** A phone with sun shadows also gets the finer road and grass. */
+  rich=false
   quality:Quality
   ultra=false
   reader:TileReader
@@ -723,7 +725,8 @@ export class CityView {
     if(this.ring.group.visible)this.ring.update(ctx)
     this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600
     if(this.halli.group.visible)this.halli.update(ctx)
-    this.terrain.shared.rcHigh.value=this.quality===2&&!this.mobile
+    this.terrain.shared.rcHigh.value=this.mobile?this.rich:this.quality===2
+    this.flora.depth.value=this.mobile&&this.rich?1:0
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     this.blades.update(camera,this.active,this.ultra,ctx.season)
     const snowy=ctx.season==='winter',simple=this.mobile||this.quality===0

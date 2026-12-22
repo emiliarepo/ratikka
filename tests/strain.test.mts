@@ -74,3 +74,36 @@ test('resolution falls only where fewer pixels buy frames',()=>{
   assert.deepEqual(play(createCadence(),40,()=>50),[])
   assert.deepEqual(play(createCadence(),4,()=>60),[1.05])
 })
+
+const shaded=()=>{const c=createCadence();assert.equal(c.reset(true),1.3);return c}
+
+test('a phone with sun shadows starts sharper, climbs once and settles for good',()=>{
+  assert.deepEqual(play(shaded(),30,()=>60,1.3),[1.6])
+  // Too slow for the finest step: two attempts, then never again.
+  assert.deepEqual(play(shaded(),600,s=>s>1.5?40:60,1.3),[1.6,1.3,1.6,1.3])
+  // Too slow even for the first step: today's sharpness within a second, no return.
+  const old=play(shaded(),600,s=>s>1?35:60,1.3)
+  assert.equal(old[0],.91)
+  assert.ok(old.length<=3&&old.at(-1)===.91,old.join())
+})
+
+test('Low Power Mode at 30 keeps the sharp picture',()=>{
+  assert.deepEqual(play(shaded(),120,()=>30,1.3),[.91,1.3])
+})
+
+test('a slow phone loses its shadows before its last pixels',()=>{
+  const cadence=shaded()
+  let at=1.3
+  for(let t=0;t<20;t+=.05)at=cadence.sample(.05,false)??at
+  assert.equal(at,.91)
+  for(let t=0;t<3;t+=.05)at=cadence.sample(.05,true)??at
+  assert.equal(at,.7)
+})
+
+test('a slow loading screen does not cost the ride its sharpness',()=>{
+  const cadence=shaded()
+  assert.deepEqual(play(cadence,60,s=>s>1?35:60,1.3).at(-1),.91)
+  cadence.forgive()
+  assert.deepEqual(play(cadence,4.5,()=>8,.91),[])
+  assert.deepEqual(play(cadence,30,()=>60,.91),[1.3,1.6])
+})

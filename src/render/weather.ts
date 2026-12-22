@@ -1,3 +1,4 @@
+import {lampUniforms} from './lamplight.js'
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
 import {createLand,landFragment} from './land.js'
@@ -354,7 +355,7 @@ const seaFragment=declaration+seaProjection+`
   }
 `
 
-export interface SkyRenderer extends Pick<T.WebGLRenderer,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
+export interface SkyRenderer extends Partial<Pick<T.WebGLRenderer,'toneMapping'>>,Pick<T.WebGLRenderer,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
   capabilities?:{reversedDepthBuffer:boolean}
   shadowMap:Pick<T.WebGLRenderer['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
 }
@@ -375,7 +376,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     canopyLight:{value:v3(1.34,1.36,1.38)},
     high:scalar(),lowSun:scalar(),air:scalar(),airTint:tint(),cover:scalar(),adaptation:scalar(),film:scalar(),
     around:{value:null as T.Texture|null},aroundDepth:{value:null as T.Texture|null},
-    aroundEye:{value:new T.Vector3()}
+    aroundEye:{value:new T.Vector3()},...renderer.toneMapping===T.CustomToneMapping?lampUniforms():{}
   }
   const skyUniforms={...u,banks:{value:cloudTexture()}}
 
@@ -572,6 +573,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           u.horizon.value.lerp(color(0xffdfc4).lerp(color(0xd0e3ed),noon),clearDay)
         }
 
+        // No pass darkens corners on a phone. Shade there is deeper instead.
+        if(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post&&renderer.shadowMap.enabled){
+          fill.intensity*=1-.24*bright
+          sun.intensity*=1+.12*bright
+        }
+
         // Rose light in the east, blue ambient in the shadows. Reflections
         // read these same colours from the sky instead of a separate grade.
         const dawn=grazing*(1-west)
@@ -609,8 +616,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       if(lighting?.post)density*=1-strength*(.11+.54*mist)
       fog.density=u.haze.value=density
       // Exposure of the High film curve. Zero keeps the neutral transform.
-      u.film.value=lighting?.post?mix(1.3-.3*amber,1.12,night):0
-      renderer.toneMappingExposure=.98+.035*amber+.03*grey+.18*night
+      const develop=mix(1.3-.3*amber,1.12,night)
+      u.film.value=lighting?.post?develop:0
+      // Without the light pass, the shaders of a phone apply the curve themselves.
+      renderer.toneMappingExposure=(.98+.035*amber+.03*grey+.18*night)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
     }
     u.wind.value=wind
     const d=u.sunDir.value
