@@ -113,6 +113,8 @@ export function createLiftCar(spec:CarSpec){
     }
     backing(from,levels[0]+2.46)
   }
+  // Glass doors show the bottom of the shaft while the car is upstairs.
+  if(spec.glazed)fixed.box(0,levels[1]-.18,0,2*width+.03,.06,2*depth,0x26292b)
   release.push(fixed.finish(group))
   function leaves(f:LiftFloor,moving:boolean,y=moving?0:levels[f]){
     const z=plane(f)-side(f)*(moving?.058:-.011)

@@ -9,7 +9,10 @@ import {createStations} from '../web/metro/stations/index.js'
 import {centralBankCuts,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
 import {createRuoholahtiStreet} from '../web/metro/west/ruoholahti-street.js'
 import type {Station} from '../web/metro/stations/frame.js'
-import {blankCanvas,openings} from './metro-sealed.mjs'
+import {withStationCanvas} from './fixtures/metro-geometry.mjs'
+import {openings} from './metro-sealed.mjs'
+import {keilaEnd} from '../web/metro/keilaniemi/native.js'
+import {keilaniemiDoors} from '../web/metro/access/native-keilaniemi.js'
 
 const landing:[number,number,number]=[-1692.751,-22,741.534]
 const ruoholahti:Station={id:'1000101',fi:'Ruoholahti',sv:'Gräsviken',
@@ -18,10 +21,13 @@ const ruoholahti:Station={id:'1000101',fi:'Ruoholahti',sv:'Gräsviken',
 const rautatientori:Station={id:'1000103',fi:'Rautatientori',sv:'Järnvägstorget',
   entrances:[{id:'n189437356',label:'A',x:-317,z:-93,y:4.14,landing:[-342.898,-22,-58.118]}],
   platform:[[-391.8002,-22,-41.3521],[-267.9284,-22,-46.9889],[-268.7324,-22,-73.3304],[-392.6203,-22,-68.0605]]}
+const keilaniemi:Station={id:'2000101',fi:'Keilaniemi',sv:'Kägeludden',
+  entrances:keilaniemiDoors.map(({entrance:id,label,threshold:{point:[x,y,z]}})=>({id,label,x,y,z,
+    landing:'AF'.includes(label)?[-6488.611,-20,-591.374]:[-6455.574,-20,-666.42]})),
+  platform:[[-6464.6632,-20,-674.7353],[-6499.8509,-20,-591.8992],[-6486.575,-20,-586.1263],[-6449.8517,-20,-668.2932]]}
 
 test('Ruoholahti closes above the lift lobby, beside the round glass and around the escalator mouth',()=>{
-  const restore=blankCanvas()
-  try{
+  withStationCanvas(()=>{
     const {doors:[door]}=createRuoholahtiStreet('high',ruoholahti,true)
     const cuts=[...door.stationRoomCut?[door.stationRoomCut()]:[],...door.additionalStationRoomCuts?.()??[]]
     const hall=createStations([ruoholahti],'high',false,[ruoholahti],new Map([[ruoholahti.id,cuts]]))
@@ -36,12 +42,11 @@ test('Ruoholahti closes above the lift lobby, beside the round glass and around 
       ],cuts)
       assert.deepEqual(open.map(o=>[...o.eye,o.turn,o.lift].join()),[])
     }finally{hall.dispose();door.dispose()}
-  }finally{restore()}
+  })
 })
 
 test('Niittykumpu keeps its platform ceiling above and beside both lower escalators',()=>{
-  const restore=blankCanvas()
-  try{
+  withStationCanvas(()=>{
     const station:Station={id:'2000105',fi:'Niittykumpu',sv:'Ängskulla',entrances:[],
       platform:[[-10188.4115,-25,-39.9004],[-10118.8457,-25,-97.0021],[-10127.94,-25,-108.3821],[-10197.4968,-25,-51.2694]]}
     const room=westHall([station],'high',new Ground({cells:[],sea:0,materials:[]},{bridges:[],platforms:[]}))
@@ -58,12 +63,11 @@ test('Niittykumpu keeps its platform ceiling above and beside both lower escalat
       ],room.openings)
       assert.deepEqual(open.map(o=>[...o.eye,o.turn,o.lift].join()),[])
     }finally{hall.dispose();room.dispose()}
-  }finally{restore()}
+  })
 })
 
 test('Rautatientori keeps its ceiling over the foot of the escalators and closes the granite joints',()=>{
-  const restore=blankCanvas()
-  try{
+  withStationCanvas(()=>{
     const bank=createMappedCentralBank('high',true,new Set(['A','B'] as const),true)
     const cuts=centralBankCuts(true)
     const hall=createStations([rautatientori],'high',false,[rautatientori],new Map([[rautatientori.id,cuts]]))
@@ -75,7 +79,28 @@ test('Rautatientori keeps its ceiling over the foot of the escalators and closes
       ],cuts)
       assert.deepEqual(open.map(o=>[...o.eye,o.turn,o.lift].join()),[])
     }finally{hall.dispose();bank.dispose()}
-  }finally{restore()}
+  })
+})
+
+test('Keilaniemi closes the escalator mouths, trackside walls and lift shafts',()=>{
+  withStationCanvas(()=>{
+    const hall=createStations([keilaniemi],'high',false,[keilaniemi])
+    const [a,b,f,g]=keilaniemiDoors.map(d=>d.threshold)
+    const ends=[keilaEnd(keilaniemi,false,a,f,'high'),keilaEnd(keilaniemi,true,b,g,'high')]
+    try{
+      const open=openings([hall.group,...ends.map(e=>e.group)],[
+        {eye:[-6455.71,-18.35,-671.99]},
+        {eye:[-6493.71,-18.35,-586.99]},
+      ])
+      assert.deepEqual(open.map(o=>[...o.eye,o.turn,o.lift].join()),[])
+      for(const end of ends)for(let s=7.2;s<31;s+=.6){
+        // Keep the walker's eye clear of both walls of the lift passage.
+        const {contact,m}=end,at=(d:number)=>m.world([s,-20,d])
+        assert.ok(!contact.obstructed(at(6.9),at(6.9)))
+        for(const d of [4.62,9.14])assert.ok(contact.obstructed(at(6.9),at(d)),`${s} ${d}`)
+      }
+    }finally{hall.dispose();for(const e of ends)e.dispose()}
+  })
 })
 
 test('An escalator tunnel cuts a ceiling only where it passes through',()=>{

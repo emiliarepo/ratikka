@@ -241,6 +241,9 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
         if (solid) {
           frame.box(end+sign*.13, y, edge+side*.151, .16, .73, .21, 0x797875)
           frame.box(end+sign*.13, y+.73, edge+side*.151, .16, .025, .21, 0xc3bdb3)
+          // Close the hollow deck behind the newel.
+          const cap = (h: number, w: number): Point => [end + sign * nose, y + h, edge + side * w]
+          frame.quad(cap(-.25,.061), cap(-.25,.265), cap(.91,.265), cap(.91,.061), 0x797875, [.6,.6,1,1])
         }
         // The rubber belt curls back into the newel above the lane indicator.
         const arc = (angle: number, radius: number, w: number): Point => [
