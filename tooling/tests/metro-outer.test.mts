@@ -12,7 +12,7 @@ import {platformFor,stationFrame} from '../web/metro/stations/frame.js'
 import {createKalasatama} from '../web/metro/kalasatama/index.js'
 import {createKulosaari} from '../web/metro/kulosaari/index.js'
 import {alignment} from '../web/metro/bore/alignment.js'
-import {createM300,M300_DOORS,M300_DOOR_WIDTH} from '../web/metro/m300/index.js'
+import {createMetroTrain,M300_DOORS,M300_DOOR_WIDTH} from '../web/metro/m300/index.js'
 
 const path=process.env.METRO_FILE??'web/city/metro.rc'
 const packed={skip:!existsSync(path)}
@@ -42,7 +42,7 @@ test('each hall displays the loaded line in order and both endpoints',{skip:pack
 
 test('both M300 door edges and centre open onto clear platform with reachable landings',packed,()=>withStationCanvas(()=>{
   const {stations,directions}=pack()
-  const train=createM300()
+  const train=createMetroTrain()
   for(const quality of ['light','high'] as const){
     const halls=createStations(stations,quality)
     const decks=stations.some(s=>s.platforms)?createKalasatama(quality):undefined

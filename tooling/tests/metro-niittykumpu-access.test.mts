@@ -11,8 +11,8 @@ import {platformModels} from './fixtures/metro-geometry.mjs'
 import {archivedTrunk} from './fixtures/metro-trunk.mjs'
 import {stationStep} from '../web/metro/access/walk-surface.js'
 import type {Point} from '../web/metro/stations/frame.js'
-import {PassageWalk} from './fixtures/passage-walk.mjs'
-import {hall,niittykumpuDoors,niittykumpuPassage,niittykumpuRoute,roof,world} from '../web/metro/niittykumpu/access.js'
+import {PassageWalk,type Layout} from './fixtures/passage-walk.mjs'
+import {hall,niittykumpuDoors,niittykumpuRoute,roof,world} from '../web/metro/niittykumpu/access.js'
 import {buildingKit} from '../web/view/buildings.js'
 import {occupied} from '../web/core/walls.js'
 import {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuTerrainRects} from '../web/metro/niittykumpu/openings.js'
@@ -32,7 +32,8 @@ const station={id:'2000105',fi:'Niittykumpu',sv:'Ängskulla',platform:[],entranc
 for(const {point,entrance} of niittykumpuDoors){
   const {label}=point
   test(label+' through all three banks in both directions',()=>{
-    const route=niittykumpuPassage(station,label)
+    const route:Layout={...niittykumpuRoute(label),station,label,entrance:entrance.id,
+      hall:undefined,keila:undefined,aalto:undefined,harbour:undefined,lift:undefined}
     assert.equal(route.flights.length,3)
     for(const hz of [15,60])for(const inbound of [true,false]){
       const p={...route.sample(inbound?0:route.length),pitch:0}

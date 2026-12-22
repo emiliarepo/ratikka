@@ -6,9 +6,11 @@ import {Raycaster,Vector3} from 'three'
 import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {centralStreetThreshold,centralTerrainCut,centralUpperFoot,centralUpperHead,
-  centralUpperLocal,centralUpperRun,centralUpperTreadOffset,centralUpperWorld,
+  centralUpperLocal,centralUpperRun,centralUpperWorld,
   createCentralUpperAccess} from '../web/metro/central/upper-access.js'
 
+// The concrete stair east of the upper escalators, as in the operator's December 2025 photo.
+const centralUpperTreadOffset=2.7
 const heading=Math.atan2(centralUpperHead[0]-centralUpperFoot[0],centralUpperFoot[2]-centralUpperHead[2])
 for(const hz of [15,60])for(const direction of [1,-1])for(const d of [
     centralUpperTreadOffset,direction>0?.9:-.9,
