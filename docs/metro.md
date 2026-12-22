@@ -64,6 +64,7 @@ Checked on 17 December 2026. Recheck before you open one.
 | Dwell and door travel | 12 s and 1.35 s | Gameplay |
 | Escalator | 0.65 m/s, run 4–100 m, rise 0.30–0.63 of the run | `escalator/`. The slope of real escalators is about 30° |
 | Tunnel sections | Built in 72 m pieces, 4.15 m clear height | Gameplay and estimate |
+| Tapiola turnback | Three switches, laid by the railway rule in `src/rata/turnouts.ts` from where the mapped tracks part. Tracks that share sleepers are level | Gameplay |
 | Low points | About −40 m Ruoholahti–Lauttasaari, −39 m Keilaniemi–Koivusaari, −25 m Aalto-yliopisto–Keilaniemi | Estimates |
 | Closest trains in the full timetable check | 91.4 m between centres | Measured |
 

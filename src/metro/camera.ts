@@ -101,8 +101,10 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
     const wide=settings.fov+(aspect<.82?10:0)+walkFov
     const settled=mix(Math.max(minFov,wide),wide,journey.settling?.movement.left??0)
     const fov=clamp(settled/zoom,32,maxFov)
-    if(camera.aspect!==aspect||camera.fov!==fov){
-      camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
+    // The street view before this one may have cut away half a metre in front of the eye.
+    const near=journey.walking?.14:view==='cab'||view==='saloon'?.065:.4
+    if(camera.aspect!==aspect||camera.fov!==fov||camera.near!==near){
+      camera.aspect=aspect;camera.fov=fov;camera.near=near;camera.updateProjectionMatrix()
     }
     return view
   }
