@@ -683,7 +683,7 @@ export class CityView {
     // on the same frame at the 34 m streaming boundary.
     if(selected)this.busy=true
     else if(!skipProcess)this.process()
-    this.weather.land.update(p,this.active,this.changed)
+    this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p))
     this.tapiolaRoom?.updateStreet(p,ctx.time,this.ground.tiles)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
     this.flora.update(ctx)
