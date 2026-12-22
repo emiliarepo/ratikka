@@ -1,6 +1,7 @@
 // One sheet for the pavilion, hand-painted cloth and chalk slates.
 // All marks are original. No aerial or photographic pixels in the client.
 import * as T from 'three'
+import {drawnPicture} from '../../view/drawn.js'
 import {Batch,paint,type Vertex} from '../../view/mesh.js'
 
 const cream='#fff0c8'
@@ -77,12 +78,7 @@ function draw(g: CanvasRenderingContext2D){
 }
 
 export function sheet(){
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=1024
-  const ctx=canvas.getContext('2d')
-  if(!ctx)throw new TypeError('Canvas 2D context unavailable')
-  draw(ctx)
-  const map=new T.CanvasTexture(canvas)
+  const map=drawnPicture(1024,1024,draw)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   const material=paint({map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:0})

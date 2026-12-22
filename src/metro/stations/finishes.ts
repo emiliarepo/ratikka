@@ -1,6 +1,7 @@
 import {CanvasTexture,type Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace,type Texture} from 'three'
 import {HAKANIEMI} from '../east/hakaniemi-access.js'
 import {platformStrip,exitBanks,exitBoard,fitText,stationName} from './wayfinding.js'
+import {drawnPicture} from '../../view/drawn.js'
 import {Batch,type Point,type Station} from './frame.js'
 import {complete,type Steps} from '../../view/works.js'
 
@@ -22,24 +23,15 @@ export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>voi
   canvas.width=w
   canvas.height=h
   draw(canvas.getContext('2d')!)
-  return stationTexture(canvas)
+  return stationTexture(new CanvasTexture(canvas))
 }
 
-// Batch binds maps and reflections automatically. Standalone meshes need
-// bindArtwork. Call paintPending before sampling a deferred map in another canvas or shader.
+// Painted for its upload, or when another picture samples it.
 export function batchArtwork(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>Steps|void){
-  if(typeof matchMedia!=='function')return paint(w,h,ctx=>{const steps=draw(ctx);if(steps)complete(steps)})
-  const canvas=document.createElement('canvas'),map=stationTexture(canvas)
-  Batch.paintOnFirstDraw(map,()=>{
-    canvas.width=w
-    canvas.height=h
-    return draw(canvas.getContext('2d')!)
-  })
-  return map
+  return stationTexture(drawnPicture(w,h,draw))
 }
 
-function stationTexture(canvas:HTMLCanvasElement){
-  const map=new CanvasTexture(canvas)
+function stationTexture(map:CanvasTexture){
   map.wrapS=map.wrapT=RepeatWrapping
   map.anisotropy=4
   map.colorSpace=SRGBColorSpace

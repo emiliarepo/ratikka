@@ -1,6 +1,6 @@
 import {type CanvasTexture,ClampToEdgeWrapping,Group,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {batchArtwork} from '../stations/finishes.js'
-import {Batch,bindArtwork,type Point} from '../stations/frame.js'
+import {Batch,type Point} from '../stations/frame.js'
 import {drawApproach,drawCanopy} from '../access/approach.js'
 import {cladWall,floorJoints,hallCeiling,noticeCase,type Ceiling,type Cladding} from '../stations/hall-finish.js'
 import type {Layout} from './layout.js'
@@ -45,7 +45,6 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
     for(const side of [-1,1]){
       const mesh=new Mesh(new PlaneGeometry(width,width*.11),new MeshBasicMaterial({map}))
       free.push(()=>{mesh.geometry.dispose();mesh.material.dispose()})
-      bindArtwork(mesh,map)
       mesh.rotation.y=-Math.atan2(dz,dx)+(across?Math.PI/2:0)+(side<0?Math.PI:0)
       mesh.position.set(...world(at))
       group.add(mesh)

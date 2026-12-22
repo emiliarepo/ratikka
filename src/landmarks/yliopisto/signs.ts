@@ -1,14 +1,11 @@
 import * as T from 'three'
+import {drawnPicture} from '../../view/drawn.js'
 import {D,point} from '../../core/vuorikatu.js'
 
 export function campusSigns(group:T.Group,lit:T.MeshBasicMaterial[],textures:T.Texture[]){
   function paint(w:number,h:number,draw:(g:CanvasRenderingContext2D,w:number,h:number)=>void){
-    const cv=document.createElement('canvas')
-    cv.width=1024;cv.height=Math.round(1024*h/w)
-    const g=cv.getContext('2d')
-    if(!g)throw Error('Missing canvas for the Vuorikatu signs')
-    draw(g,cv.width,cv.height)
-    const map=new T.CanvasTexture(cv)
+    const high=Math.round(1024*h/w)
+    const map=drawnPicture(1024,high,g=>draw(g,1024,high))
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;textures.push(map)
     return map
   }
