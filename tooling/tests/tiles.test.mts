@@ -129,7 +129,7 @@ function streamingCity(mobile:boolean){
   const disposed:string[]=[]
   const view:CityView=Object.assign(Object.create(CityView.prototype),{
     ground,mobile,landmarks:[],quality:0,generation:0,changed:0,stepCount:0,budget:{tiles:0,peak:0},
-    active:new Map(),pending:new Map(),loaded:new Map(),failed:new Set(),
+    active:new Map(),pending:new Map(),loaded:new Map(),failed:new Set(),unready:new Map(),
     reader:{async read(key:string){
       const [i,k]=key.split('_').map(Number)
       return hydrate({...plain,i,k,plants:[]})
@@ -196,6 +196,26 @@ test('moving on mobile keeps the street and evicts the trailing scenery',async()
     assert.ok(disposed.includes('0_3'))
     assert.ok(!ground.tiles.has('0_3'))
   }
+})
+
+test('the distant view stays until a new tile can be drawn',async()=>{
+  const {view}=streamingCity(true),marked:string[]=[],hidden:string[]=[]
+  let ready=false
+  view.hold={ready:()=>ready}
+  view.terrain.mark=(tile,on)=>void marked.push(tile.i+'_'+tile.k+on)
+  view.horizon.hide=key=>void hidden.push(key)
+  Object.assign(view.terrain,{distant:new Group()})
+  view.select(0,0,1,0)
+  await Promise.all(view.pending.values())
+  view.process()
+  const [first]=view.active.keys()
+  assert.deepEqual([marked,hidden],[[],[]])
+  ready=true
+  await Promise.all(view.pending.values())
+  view.process()
+  assert.deepEqual(hidden,[...view.active.keys()])
+  assert.equal(marked[0],first+'true')
+  assert.equal(marked.length,2)
 })
 
 test('crossing collision indexes follow the walker and rebuild on return',()=>{
