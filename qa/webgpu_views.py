@@ -19,6 +19,7 @@ import io
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
+from playwright.sync_api import Error
 
 from qa.immersion import SCENES, fly, ride
 from qa.regional_rooms import expose_player
@@ -129,7 +130,7 @@ VIEWS = {**SCENES, 'line12-clouds': fly([160, 60, 10], [60, 90, -250], 64, 14, '
          'hall-urheilupuisto': dict(hall='Urheilupuisto', hour=22, weather='clear', season='autumn'),
          'hall-vuosaari': dict(hall='Vuosaari', hour=22, weather='clear', season='autumn'),
          'metro-night': {**metro('exterior', 0, 'Urheilupuisto'), 'hour': 22},
-         'metro-night-open': {**metro('exterior', 0, 'Vuosaari'), 'hour': 22}}
+         'metro-night-open': {**metro('exterior', 0, 'Vuosaari', 1), 'hour': 22}}
 START = ['line12-cab', 'line12-outside']
 
 TAKE = """async ([v,quality,lights])=>{
@@ -199,7 +200,11 @@ def take(stage, web, names, quality=2, query='', size=(1200, 750), full=False, s
         page.wait_for_function('window.player?.subway?.cityJourney')
         page.evaluate('player.loading=true')
         for name in names:
-            result = page.evaluate(TAKE, [VIEWS[name], quality, lights])
+            try:
+                result = page.evaluate(TAKE, [VIEWS[name], quality, lights])
+            except Error as fault:
+                print(name, str(fault).split('\n')[0], flush=True)
+                continue
             picture = Image.open(io.BytesIO(base64.b64decode(result.pop('pixels')))).convert('RGB')
             pictures[name] = picture, result
             if shader:
@@ -248,6 +253,8 @@ if __name__ == '__main__':
             picture.save(kept[name])
     new = take(args.stage, args.web, args.names, args.quality, '?webgl' if args.webgl else '', full=args.full, shader=args.shader, lights=not args.plain)
     for name, (picture, result) in new.items():
+        if not kept[name].exists():
+            continue
         page, mean = sheet(name, Image.open(kept[name]).convert('RGB'), picture)
         path = args.out / f'{name}-{kind}{"-webgl" if args.webgl else ""}.png'
         page.save(path)
