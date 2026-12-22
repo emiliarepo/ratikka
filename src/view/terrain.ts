@@ -310,7 +310,8 @@ ${rockResolve}  vec2 p=worldPos.xz;
     float bed=mix(mix(beds.x,beds.y,h4.x),mix(beds.z,beds.w,h4.x),h4.y);
     if(vegetation)albedo*=1.-.2*(1.-smoothstep(.55,1.,bed))*(1.-smoothstep(60.,120.,reach));
     else if(id!=16.&&id!=13.){
-      float spill=smoothstep(.34,.52,bed+.22*(speck-.5));
+      float torn=grain(p*1.35)*.5+grain(p*4.3)*.3+speck*.2-.5;
+      float spill=smoothstep(.5,1.02,bed+.55*torn)*.85;
       albedo=mix(albedo,vec3(.80,.835,.89)*(.86+patina*.2),spill);
       snowLies=max(snowLies,spill*snow);
     }
