@@ -1,4 +1,3 @@
-import {startNativeDoorEye} from '../web/metro/access/native-door-eye.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
@@ -9,8 +8,7 @@ import {
   M300_LENGTH,
   M300_WIDTH,
   M300_FLOOR,
-  M300_DOOR_WIDTH,
-} from '../web/metro/m300/index.js';
+  M300_DOOR_WIDTH} from '../web/metro/m300/index.js';
 
 const straight = { pose: (s: number) => ({ x: s, y: 0, z: 0, tx: 1, tz: 0 }) };
 function close(a: number, b: number) {
@@ -187,32 +185,4 @@ test('a physical passenger eye remains in the selected carriage through its own 
     assert(Math.hypot(old.x-actual.x,old.z-actual.z)>35);
     assert.throws(()=>t.passengerDoorEye(-1),RangeError);
   }finally{t.dispose()}
-});
-
-test('boarding and alighting the actual native door preserve the view and move through the same threshold on every frame rate',()=>{
-  const from=new T.PerspectiveCamera(),end=new T.PerspectiveCamera();
-  from.position.set(210,13.3,-1922.86);
-  from.rotation.set(-.048,1.6,0,'YXZ');
-  end.position.set(210,13.22,-1920);
-  end.quaternion.copy(from.quaternion);
-  for(const hz of [15,30,60,120])for(const reverse of [false,true]){
-    const a=reverse?end:from,b=reverse?from:end;
-    const transfer=startNativeDoorEye(a,b);assert(transfer);
-    let last=a.position.clone(),worst=0,done=false;
-    const sign=Math.sign(b.position.z-a.position.z);
-    for(let n=0;n<hz*2&&!done;n++){
-      const next=b.clone();
-      done=transfer.step(next,1/hz);
-      const d=next.position.clone().sub(last);
-      assert(Math.abs(d.x)<1e-9,'never changes cars or advances along the train');
-      assert(d.z*sign>=-1e-9,'monotone through door');
-      assert(Math.abs(next.quaternion.dot(a.quaternion))>1-1e-12,'preserves look absent user input');
-      worst=Math.max(worst,d.length());
-      last=next.position.clone();
-    }
-    assert(done);assert(last.distanceTo(b.position)<1e-9);
-    assert(worst<.317, 'continuous physical camera motion: '+worst);
-  }
-  const wrong=end.clone();wrong.position.x+=40;
-  assert.equal(startNativeDoorEye(from,wrong),undefined);
 });

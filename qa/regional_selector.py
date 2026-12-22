@@ -6,27 +6,29 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from qa.browser import ROOT, chromium, serve
-from scripts.city_release_v3 import CANDIDATE, PRODUCER
+from scripts.city_release_v3 import PRODUCER, reviewed
 
 
 @contextmanager
 def pinned_city(stage, web):
-    assert sha256((stage / 'release.json').read_bytes()).hexdigest() == CANDIDATE
+    stage, web = stage.resolve(), web.resolve()
+    revision = sha256((stage / 'release.json').read_bytes()).hexdigest()
+    assert reviewed(revision), 'Stage is not a reviewed release'
     with TemporaryDirectory() as folder:
         root = Path(folder)
         for path in web.iterdir():
             if path.name not in {'city', 'index.html'} and not path.name.startswith('.'):
                 (root / path.name).symlink_to(path)
-        pin = root / 'city' / 'r' / CANDIDATE
+        pin = root / 'city' / 'r' / revision
         pin.mkdir(parents=True)
         for path in (stage / 'city').iterdir():
             (pin / path.name).symlink_to(path)
         (pin / 'release.json').symlink_to(stage / 'release.json')
         html = (web / 'index.html').read_text()
         if 'name="ratikka-city"' not in html:
-            html = html.replace('<head>', f'<head><meta name="ratikka-city" content="{CANDIDATE}">'
+            html = html.replace('<head>', f'<head><meta name="ratikka-city" content="{revision}">'
                                 f'<meta name="ratikka-city-producer" content="{PRODUCER}">')
-        assert CANDIDATE in html and PRODUCER in html
+        assert revision in html and PRODUCER in html
         (root / 'index.html').write_text(html)
         with serve(root) as url:
             yield url
@@ -52,16 +54,20 @@ def check_ring(page):
         print(key, 'passed scheduled boarding, door and reboarding checks')
 
 
-def check(stage, web, rooms=False, legacy=False, ring=False):
+def check(stage, web, rooms=False, legacy=False, ring=False, missing=None):
     with pinned_city(stage, web) as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 1050, 'height': 750})
         page.set_default_timeout(90000)
         errors = []
         page.on('pageerror', lambda error: errors.append(error.stack))
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
-        if rooms or legacy or ring:
-            from qa.regional_rooms import check_rooms, expose_player
+        if rooms or legacy or ring or missing:
+            from qa.regional_rooms import check_missing_room, check_rooms, expose_player
             expose_player(page)
+            if missing:
+                check_missing_room(page, url, missing)
+                assert not errors, errors
+                return
             page.goto(url, wait_until='commit')
             if ring:
                 check_ring(page)
@@ -96,5 +102,7 @@ if __name__ == '__main__':
     parser.add_argument('--rooms', action='store_true', help='Check physical room crossings and line 12')
     parser.add_argument('--legacy', action='store_true', help='Resume V2 Metro checkpoints in the regional client')
     parser.add_argument('--ring', action='store_true', help='Check all I/P calls alongside the regional Metro')
+    parser.add_argument('--missing', metavar='URL_GLOB',
+                        help="Block a Metro file, such as '**/metro/kaitaa/access.js', and check the rest of the game")
     args = parser.parse_args()
-    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy, args.ring)
+    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy, args.ring, args.missing)

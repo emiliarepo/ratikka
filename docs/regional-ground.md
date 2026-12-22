@@ -1,0 +1,57 @@
+# Regional ground
+
+These rules shape ground away from the tram corridor. They run in every
+bake through `compiler/space.py`, `terrain.py` and `layout.py`. Finished
+tiles get the same functions from `scripts/stage_smooth_ground.py`.
+
+| Rule | Where | What it does |
+| --- | --- | --- |
+| Shore banks | `relief.banks` | Soft shores fall to the water over 6 m. Paved quays stay. |
+| Inland water | `relief.inland_level` | Ponds and rivers above 1.2 m N2000 keep their surveyed level and get ground id 255. Lower readings stay on the sea plane, because pontoons in harbours read the same. |
+| Culverts | `relief.culverts` | A road across a narrow stream without a mapped bridge stays on dry ground. |
+| Cut slopes | `relief.batters` | One-cell cliffs over 1 m in soil become even slopes. Beside a building soil may only rise. |
+| Covered track | `relief.lids` | Street level returns over rail mapped as covered at layer 0 or −1. Deeper bores never touch the surface. Buildings that stood in the pit move up with it. |
+| Station doors | `relief.thresholds` | A bank at least 0.9 m above the sill within 8 m is cut down. Ground inside the hall stays below the street, except within 6 m of the door, where it may reach the sill. |
+| Decks | `crossings.carried` | A road tagged only by layer, across a mapped bridge outline over water, gets its deck. |
+| Detail | `corridor.py` | 1/3 m surfaces and denser planting within 200 m of open rail or a station door, as beside trams. |
+| Paving | `Corridor.forecourts` | Unclassified ground within 12 m of a station door, and pockets under 600 m² shut in by streets and walls within 60 m, are paved. Mapped grass stays. |
+| Trees | `Corridor.blocks_way` | No trunk within 6 m of a station door or on the middle of a mapped path. |
+
+Ground within 200 m of a tram line keeps its fitted heights, with a 20 m
+fade. Tracks, platforms, bridges, walls and steps stay fixed everywhere.
+
+## Overrides
+
+Both elevation models predate two works at Finnoo. Heights come from plan
+[7480/002A](https://admin.espoo.fi/sites/default/files/2024-02/7480_002A%20Meritie.pdf).
+
+- `overrides/raised_streets.json`: Meritie at +9.7 m. Only that level is on
+  the plan. The slopes to the junctions are estimates.
+- `overrides/raised_ground.json`: the lower plaza at B, +3.4 on the plan. The
+  file holds 3.37 because the client's paving lies 3 cm higher. The outline
+  comes from the station model and the 1:4 bank is an estimate.
+
+## Apply the rules to a finished stage
+
+```sh
+.venv/bin/python scripts/stage_smooth_ground.py .local/regional-v3 .local/regional-smooth
+```
+
+The source must be the reviewed V3 stage. Unchanged tiles are hard links,
+and the source files stay as they were. The first run decodes every tile
+into `.local/lattice`, about 2.3 GB, and rebuilds the surface layers. That
+took 48 minutes on a busy machine. The rest takes about 15 minutes with
+three workers.
+
+`changed.json` lists each rewritten file with its size before and after.
+Tiles that hold client-fitted ground (`FROZEN` in the script) never change.
+
+The reviewed candidate predates the road rules in `compiler/roads.py` and the
+building register fields. Running the script from a newer checkout paints
+its rebuilt tiles with the newer rules, so its digest differs.
+
+## Known gaps
+
+- Roads on `bridge=yes` over dry cuttings still lack a deck.
+- `building=roof` still bakes as a closed block.
+- Buildings keep their old facade and register data.

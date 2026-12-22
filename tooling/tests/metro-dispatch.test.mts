@@ -4,6 +4,7 @@ import {MetroJourney} from '../web/metro/journey.js'
 import {metroService,week} from '../web/metro/service.js'
 import {Dispatch} from '../web/metro/dispatch.js'
 import {M300_LENGTH} from '../web/metro/m300/index.js'
+import {alight,board} from './fixtures/metro-doors.mjs'
 import type {Station} from '../web/metro/stations/frame.js'
 
 // CI has no packed Helsinki tiles. Use the actual timetable fitter, train
@@ -47,7 +48,7 @@ test('handover and reload retain the actual berth and the delayed departure',()=
   j.advance(180,{})
   j.train!.s-=6
   const parked=j.train!.s
-  assert.ok(j.alight()&&j.board())
+  assert.ok(alight(j)&&board(j))
   const copy=new MetroJourney(fixture(),[])
   assert.ok(copy.restore(JSON.parse(JSON.stringify(j.save()))))
   copy.advance(2,{})
@@ -112,7 +113,7 @@ test('Matinkylä departures skip short workings and both through rides reach the
     j.start({mode:'ride',direction:route.id,index:0,time:after.calls[0].arrive})
     j.advance(after.calls[18].depart-3-j.clock,{})
     assert.equal(j.station.id,route.id?'0':'18')
-    assert.ok(j.walking&&j.arrived)
+    assert.ok(alight(j))
   }
 })
 
@@ -121,13 +122,13 @@ test('Tapiola remains the transfer point for a short working in both directions'
   j.start({mode:'ride',direction:1,index:14,time:43070,line:'M2'})
   j.advance(125,{})
   assert.equal(j.station.id,'2000103')
-  assert.ok(j.walking&&j.arrived)
+  assert.ok(alight(j))
   assert.ok(!j.board())
   assert.equal(j.next(1)?.trip.line,'M1')
   j.start({mode:'ride',direction:0,index:3,time:43490,line:'M2'})
   assert.equal(j.train?.stop,3)
   const copy=new MetroJourney(service,[])
-  assert.ok(copy.restore(j.save()!,true))
+  assert.ok(copy.restore(j.save()!))
   copy.advance(120,{})
   assert.equal(copy.train?.stop,4)
   assert.equal(copy.station.id,'4')

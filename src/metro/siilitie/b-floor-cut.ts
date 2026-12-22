@@ -1,7 +1,4 @@
 import type {Point} from '../stations/frame.js'
-import {siiliAReviewed} from './a-dispatch.js'
-import {localSiiliBPreview} from './b-dispatch.js'
-import {localSiiliJointPreview} from './joint-admission.js'
 import {siiliLiftViewFootprint} from './lift-view.js'
 import {siiliWorld,siiliLocal,siiliStudyLevels as levels} from './survey.js'
 
@@ -32,9 +29,4 @@ export function siiliBCabinTerrainFragment(x:number,z:number,size:number){
     float siiliS=dot(siiliB,vec2(${f(s[0]-base[0])},${f(s[2]-base[2])}));
     float siiliW=dot(siiliB,vec2(${f(d[0]-base[0])},${f(d[2]-base[2])}));
     if(worldPos.y>${f(q.bottom)}&&worldPos.y<${f(q.top)}&&siiliS>${f(q.start)}&&siiliS<${f(q.end)}&&siiliW>${f(q.left)}&&siiliW<${f(q.right)})discard;}`
-}
-
-export function privateSiiliBCabinTerrain(revision:string|undefined,pack:string|undefined,host:string,query:string){
-  return pack===siiliAReviewed.metro&&(localSiiliBPreview(revision,host,query)||localSiiliJointPreview(revision,host,query))?
-    siiliBCabinTerrainFragment:undefined
 }

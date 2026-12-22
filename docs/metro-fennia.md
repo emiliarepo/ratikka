@@ -42,9 +42,4 @@ return steps) and G `n317565814` (321 and 102) individually under the same
 actual loaded public Ground overlap after the crossing. A/B/D/E/F were
 checked against the previous combined identities and stock contact fixtures.
 
-Run `sh qa/metro_joined_components.sh PRIVATE_PACK FORUM_STOCK_CITY ORDINARY_METRO_RC`.
-If a future change warrants another representative, use the cheap
-`qa/metro_relay_preflight.py` first; then
-`python qa/metro_university_shared.py BASE --route c-g --fennia-joined`.
-The two new paths share the same connection, so this is not a request to
-rerun the same hall for each label.
+The two new paths share the same connection, so this is not a request to rerun the same hall for each label.

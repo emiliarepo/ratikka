@@ -72,7 +72,7 @@ Rain or mist gets first choice of tracks, followed by winter or snow, then night
 
 ## Stop announcements
 
-The compiler matches platform codes in the packed city and metro to © [HSL](https://www.hsl.fi/hsl/avoin-data), GTFS 12 December 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It adapts abbreviations and punctuation for speech and keeps the original Finnish and Swedish labels for captions. 
+The compiler matches platform codes in the packed city and metro to © [HSL](https://www.hsl.fi/hsl/avoin-data), GTFS 12 December 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It adapts abbreviations and punctuation for speech and keeps the original Finnish and Swedish labels for captions.
 
 Each MP3 contains the Finnish name, a short pause and the Swedish name. Shared names reuse one recording across tram and metro platforms. The 2.0 city had 395 platform codes and 192 distinct bilingual calls. Aalto Metro uses the unabbreviated Swedish display name; only the two matching GTFS platform IDs may use the feed abbreviation during validation. In the game the platform code comes from the next scheduled stop in the current direction.
 

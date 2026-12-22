@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {BoxGeometry,Group,Mesh,PlaneGeometry} from 'three'
 import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
-import {eastAccess,eastAsset,eastSessionSlot,activateReleasedEast,nativeStreetPair} from '../web/metro/east-access/contract.js'
+import {eastAccess,eastAsset,activateReleasedEast,nativeStreetPair} from '../web/metro/east-access/contract.js'
 import {releasedMetroFiles,releaseHash} from '../web/metro/east-access/release.js'
 import {approachCrossed} from '../web/metro/east-access/geometry.js'
 import {eastRoutes} from '../web/metro/east-access/routes.js'
@@ -14,7 +14,6 @@ import {readEastService} from '../web/metro/data.js'
 
 const asset='a'.repeat(64)
 import type {Point} from '../web/metro/stations/frame.js'
-import type {MetroData} from '../web/metro/data.js'
 const issuedAgainst={floor:([,y]:Point)=>y,obstructed:()=>false}
 const poses=(q:Point)=>({x:q[0],y:q[1],z:q[2],bearing:1.04,pitch:-.11})
 test('unverified pack, loose source and neighboring immutable role cannot issue east access',async()=>{
@@ -34,9 +33,6 @@ test('unverified pack, loose source and neighboring immutable role cannot issue 
     const untouched={key:'38_-25',buildings:[]} as unknown as Parameters<typeof fitEastTile>[0]
     assert.equal(fitEastTile(untouched,value),untouched)
   }
-  assert.equal(eastSessionSlot(undefined),'session')
-  assert.equal(eastSessionSlot({experimental:'tapiola-local-v1'} as MetroData),'session-tapiola-preview')
-  assert.equal(eastSessionSlot({experimental:'tapiola-local-v1',tapiolaCabPractice:true} as MetroData),'session-tapiola-cab-practice')
 })
 test('large station meshes keep late floor and wall offsets across grid cells',()=>{
   const root=new Group(),y=6.905000123

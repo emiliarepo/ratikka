@@ -9,7 +9,7 @@ from rasterio.warp import reproject, Resampling
 import shapely as sh
 from shapely import LineString
 
-from .geo import CACHE, GEODATA, GRID, ORIGIN, X0, Z0, X1, Z1, Layer, Feature, registry, read
+from .geo import CACHE, GEODATA, GRID, ORIGIN, T, X0, Z0, X1, Z1, Layer, Feature, registry, read
 from .rail import alignments, bridge_sections
 
 VERTICES = Affine.translation(X0-.5,Z0-.5)
@@ -99,6 +99,11 @@ def repair_outliers(city, mml):
         city[z, x] = level
 
 
+def survey_weight(x):
+    """Share of the newer national model by easting."""
+    return (.22+.63*smooth((x-3100)/650)).astype('float32')
+
+
 def dem(ways, sea):
     """Sample both surveys at common 1 m lattice vertices. Blend fine detail on
     old streets and prefer the newer model on rapidly developing Laajasalo."""
@@ -124,7 +129,7 @@ def dem(ways, sea):
     hallituskatu(city, mml)
     from .dry_bridges import separate
     profiles = separate(ways, sea, city, mml)
-    w = (.22+.63*smooth((np.arange(X0,X1+1)-3100)/650)).astype('float32')
+    w = survey_weight(np.arange(X0,X1+1))
     city += (mml-city)*w[None,:]
     return city, profiles
 
@@ -164,10 +169,18 @@ def completed_water(ways):
 
 
 class Land:
+    x0,z0 = X0,Z0
+
     def __init__(self,ways):
         self.sea,self.skerries,self.obsolete = completed_water(ways)
         self.water = stencil([f.g for f in self.sea]).astype(bool)
         self.h, self.dry_bridges = dem(ways, self.sea)
+        from .relief import culverts
+        # Paths over a piped brook keep their surveyed ground.
+        self.culverts = culverts(ways, self.sea, self.height)
+        if self.culverts:
+            self.water &= ~stencil(self.culverts).astype(bool)
+        self.inland = self.lakes()
         from .landings import prep
         prep(self)
         from .geo import FULL
@@ -205,6 +218,23 @@ class Land:
     def in_water(self,xy):
         p = np.rint(np.atleast_2d(xy)).astype(int)
         return self.water[np.clip(p[:,1]-Z0,0,GRID[0]-1),np.clip(p[:,0]-X0,0,GRID[1]-1)]
+
+    def lakes(self):
+        """Remember surveyed inland water before the sea bed is carved."""
+        from .geo import cells
+        from .relief import inland_level, LEVEL_HALO, TIDAL
+        found = {}
+        for i,k,_ in cells():
+            x,z = i*T-X0,k*T-Z0
+            a,b = max(0,z-LEVEL_HALO),max(0,x-LEVEL_HALO)
+            window = np.s_[a:z+T+1+LEVEL_HALO,b:x+T+1+LEVEL_HALO]
+            wet = self.water[window]
+            if not wet.any() or self.h[window][wet].max()<TIDAL:
+                continue
+            level = inland_level(self.h[window],wet)[z-a:z-a+T+1,x-b:x-b+T+1]
+            if np.isfinite(level).any():
+                found[i,k] = level.astype('float32')
+        return found
 
     def adjust(self):
         """Ground and deck are distinct. Condition only on-grade corridors.
@@ -245,6 +275,10 @@ class Land:
         north.condition(self)
         self.h[~self.water] = np.maximum(self.h[~self.water],SEA_LEVEL+.14)
         self.h[self.water] = -1.6
+        # Ponds and upper rivers keep their own level above the sea plane.
+        for (i,k),level in self.inland.items():
+            part = self.h[k*T-Z0:k*T-Z0+T+1,i*T-X0:i*T-X0+T+1]
+            np.copyto(part,level,where=np.isfinite(level))
         if not np.all(np.isfinite(self.h)):
             raise ValueError('Non-finite terrain samples')
 

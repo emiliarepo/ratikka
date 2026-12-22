@@ -90,11 +90,6 @@ export interface NativeStreetActivation {
     exactDoors:readonly NativeStreetDoor[])=>readonly StreetPortal[]
 }
 
-export type NativeStreetAdmission =
-  | {readonly mode:'qa'}
-  | {readonly mode:'public'; readonly doors:readonly NativeStreetDoor[]}
-  | {readonly mode:'none'}
-
 function tuples(door:StreetThreshold){
   const c=door.corner
   return [...door.point,door.outward,door.halfWidth,...c?[...c.point,c.outward,c.halfWidth]:[]]
@@ -106,25 +101,22 @@ function sameIds(a:readonly string[]|undefined,b:readonly string[]|undefined){
     first.length===second.length&&second.every(key=>keys.has(key))
 }
 
+/** The reviewed street doors, if this city is the exact release they were fitted to. */
 export function nativeStreetAdmission(
-  location:Pick<Location,'hostname'|'search'>,
   stamped:{readonly revision:string|undefined;readonly appSource:string|undefined},
   paired:NativeStreetPair|undefined,
   contract:NativeStreetContract|undefined,
   stations:readonly Station[],
-):NativeStreetAdmission{
-  if(new URLSearchParams(location.search).has('qa')){
-    return ['localhost','127.0.0.1','[::1]'].includes(location.hostname)?{mode:'qa'}:{mode:'none'}
-  }
+):readonly NativeStreetDoor[]|undefined{
   if(!paired||!contract||contract.schema!=='ratikka:native-street-contract:v1'||!contract.doors.length||
      ![paired.appSource,paired.revision,paired.companion,paired.compositionReceipt].every(hex)||
      stamped.revision!==paired.revision||stamped.appSource!==paired.appSource||
      !(['manifest','inventory','metro','fit'] as const).every(k=>
-       hex(contract.world[k])&&contract.world[k]===paired.world[k]))return {mode:'none'}
+       hex(contract.world[k])&&contract.world[k]===paired.world[k]))return
 
   const packed=new Map<string,string[]>(),knownStations=new Set<string>()
   for(const s of stations){
-    if(knownStations.has(s.id))return {mode:'none'}
+    if(knownStations.has(s.id))return
     knownStations.add(s.id)
     for(const door of s.entrances){
       const ids=packed.get(door.id)??[]
@@ -145,21 +137,21 @@ export function nativeStreetAdmission(
        door.entry!==undefined&&door.entry!=='exit-only'&&door.entry!=='geometry-only'||
        door.entry==='geometry-only'&&door.renderer!==undefined||
        !tuples(threshold).every(Number.isFinite)||!validApertures(threshold)||
-       seen.has(door.entrance)||shells.has(threshold.point.join(',')))return {mode:'none'}
+       seen.has(door.entrance)||shells.has(threshold.point.join(',')))return
     seen.add(door.entrance)
     shells.add(threshold.point.join(','))
     if(owner.kind==='packed'){
-      if(owner.packedId!==door.entrance||!owns(door.station,owner.packedId))return {mode:'none'}
-    }else if(owner.kind!=='world'||packed.has(door.entrance))return {mode:'none'}
+      if(owner.packedId!==door.entrance||!owns(door.station,owner.packedId))return
+    }else if(owner.kind!=='world'||packed.has(door.entrance))return
     for(const alias of door.supersedes??[]){
-      if(alias===door.entrance||aliases.has(alias)||!owns(door.station,alias))return {mode:'none'}
+      if(alias===door.entrance||aliases.has(alias)||!owns(door.station,alias))return
       aliases.add(alias)
     }
     const scenery=door.replaces??[]
-    if(new Set(scenery).size!==scenery.length||scenery.some(key=>!id(key)))return {mode:'none'}
+    if(new Set(scenery).size!==scenery.length||scenery.some(key=>!id(key)))return
   }
-  if([...aliases].some(alias=>seen.has(alias)))return {mode:'none'}
-  return {mode:'public',doors:contract.doors}
+  if([...aliases].some(alias=>seen.has(alias)))return
+  return contract.doors
 }
 
 /** Compare the whole product factory result before any geometry can mount. */

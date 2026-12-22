@@ -1,0 +1,36 @@
+[
+  {
+    "id": "meritienaukio-lower-plaza",
+    "source": "https://admin.espoo.fi/sites/default/files/2024-02/7480_002A%20Meritie.pdf",
+    "reason": "Both elevation models predate the raised plaza at Finnoo B. The plan marks +3.4 on the paving and +3.0 by the path.",
+    "estimated": "The outline follows the station model. The 1:4 bank around it is not on the plan.",
+    "level": 3.37,
+    "slope": 0.25,
+    "outline": [
+      [
+        -13142.09,
+        1955.35
+      ],
+      [
+        -13143.21,
+        1961.04
+      ],
+      [
+        -13200.13,
+        1949.91
+      ],
+      [
+        -13195.68,
+        1927.15
+      ],
+      [
+        -13173.5,
+        1931.48
+      ],
+      [
+        -13176.84,
+        1948.56
+      ]
+    ]
+  }
+]

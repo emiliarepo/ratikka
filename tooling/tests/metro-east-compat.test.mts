@@ -4,6 +4,7 @@ import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {readMetro} from '../web/metro/data.js'
 import {MetroJourney} from '../web/metro/journey.js'
+import {alight,board} from './fixtures/metro-doors.mjs'
 import {metroService,type MetroService} from '../web/metro/service.js'
 
 const old=(n:string)=>'.local/metro-'+n+'/metro.rc'
@@ -64,7 +65,7 @@ test('old unmarked ten-stop holds align at both ends, preserving the parked bert
       current.start({mode:'drive',direction,index:2,time:43200,line:'M1'})
       current.advance(380,{})
       current.train!.s-=6
-      assert.ok(current.alight()&&current.board())
+      assert.ok(alight(current)&&board(current))
       const save=current.save()!
       assert.ok(save.holds?.length&&save.holds.some(r=>r.parked!==undefined))
       for(const row of save.holds)delete row.section

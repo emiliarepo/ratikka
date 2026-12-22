@@ -36,16 +36,16 @@ def check_legacy(page, url):
           old.start({direction,index,mode,time:30600})
           const save=old.save()
           if(!save?.train)throw Error('No V2 checkpoint at '+old.station.fi)
-          if(!j.restore(save,true)||j.station.id!==save.station||j.stockFor(j.train)!==old.stockFor(old.train)||
+          if(!j.restore(save)||j.station.id!==save.station||j.stockFor(j.train)!==old.stockFor(old.train)||
              j.train.run.id!==save.train.runId||j.clock!==save.time||j.mode!==mode||
-             j.route.stops[j.train.stop]?.station!==save.station||!j.restore(j.save(),true))
+             j.route.stops[j.train.stop]?.station!==save.station||!j.restore(j.save()))
             failures.push([save.stationName,direction,mode,save.train.runId])
           if(direction===1&&index===0&&mode==='ride')example=save
           if(mode==='ride'){
             old.advance(20,{})
             const moving=old.save()
-            if(!moving?.train?.speed||!j.restore(moving,true)||j.train.run.id!==save.train.runId||
-               j.train.speed!==moving.train.speed||!j.restore(j.save(),true))
+            if(!moving?.train?.speed||!j.restore(moving)||j.train.run.id!==save.train.runId||
+               j.train.speed!==moving.train.speed||!j.restore(j.save()))
               failures.push([save.stationName,direction,'moving',save.train.runId])
             count++
           }
@@ -110,8 +110,8 @@ def check_legacy(page, url):
      a.loading=true
      const direction=1,index=j.service.routes[direction].stations.findIndex(s=>s.fi==='Kulosaari')
      j.start({mode:'ride',line:'M2',direction,index,time:30600})
-     await b.preparePosition(b.network)
-     b.occupy(b.network,false)
+     await b.preparePosition()
+     b.occupy(false)
      b.frame(performance.now(),0)
      const r=j.route,stop=r.stops[index],geometry=stockGeometry(j.stockFor(j.train))
      const {sill,out}=m300DoorFrame(r,stop.s,8,stop.side,1,geometry)
@@ -130,8 +130,8 @@ def check_legacy(page, url):
      for(const q of [room(1,-.26),room(8,0),room(10,1.63),room(13,side),room(plan.liftS,side)])go(q)
      lift()
      for(const q of [room(18,side),room(25.5,side),turn,link,room(38,-1.28),gap(1.79),gap(1.16)])go(q)
-     for(let i=0;i<60*360&&!j.canBoard(true);i++)step()
-     if(!j.canBoard(true))throw Error('Board '+JSON.stringify(p()))
+     for(let i=0;i<60*360&&!j.canBoard();i++)step()
+     if(!j.canBoard())throw Error('Board '+JSON.stringify(p()))
      for(let i=0;i<60&&j.walking;i++){
        const q=p(),t=Math.atan2(sill.x-q.x,q.z-sill.z)-q.bearing
        step({forward:Math.cos(t),right:Math.sin(t)})
@@ -144,7 +144,7 @@ def check_legacy(page, url):
      if(j.station.fi!=='Kalasatama'||!j.alight())throw Error('Arrival '+j.station.fi)
      for(let i=0;i<200&&!j.walking;i++)step()
      if(!j.walking)throw Error('No platform arrival')
-     await b.preparePosition(b.network)
+     await b.preparePosition()
      b.frame(performance.now(),0)
      if(s.display.getContext().getError()||s.city.failed.size)throw Error('Rendering or streaming failure')
      return [j.station.fi,run]

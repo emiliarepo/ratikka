@@ -12,7 +12,7 @@ import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.
 
 test('A held M2 occupies one path through both switches, even after Continue', {skip:!geometryDir},()=>{
   const {service}=geometry([]),pocket=service.tapiola!
-  const [east,west]=service.routes,last=west.stops.length-1
+  const [east,west]=service.routes
   const i=pocket.duties.findIndex((d,i)=>i>0&&pocket.duties[i-1].end>d.input.end)
   const subject=pocket.duties[i],next=pocket.duties[i+1]
   assert(subject&&next)
@@ -42,7 +42,6 @@ test('A held M2 occupies one path through both switches, even after Continue', {
     assert.equal(out.speed,0)
   }
 })
-
 
 test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and return to platform 1',{skip:!geometryDir},()=>{
   const {service}=geometry([]),[east,west]=service.routes,pocket=service.tapiola!
@@ -79,7 +78,7 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
     const save=j.save()
     assert(save)
     const fresh=new MetroJourney(service,[])
-    assert(fresh.restore(JSON.parse(JSON.stringify(save)),true))
+    assert(fresh.restore(JSON.parse(JSON.stringify(save))))
     assert.deepEqual(fresh.save(),save)
     j=fresh
   }

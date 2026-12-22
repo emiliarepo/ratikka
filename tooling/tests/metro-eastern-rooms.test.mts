@@ -2,7 +2,6 @@ import {InstancedMesh} from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {geometry,geometryDir,walkingNetwork,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {releasedEast} from '../web/metro/east-access/release.js'
 import {verifyEastInventory} from '../web/metro/east-access/contract.js'
 import {easternAccessScene} from '../web/metro/east-access/scene.js'
 import {publishedEastDock} from '../web/metro/east-access/dock-study.js'
@@ -26,7 +25,7 @@ test('one continuous walk can use another door, lift or bank in each eastern sta
     const door=(key:string)=>network.gates.find(g=>g.route.key===key)!
     const start=walkingNetwork(world,atlas.obstacles,network.rooms,{
       crossing:(from,p,entering,s)=>network.crossing(from,[p.x,p.y,p.z],entering,s),
-    },{pack:releasedEast.metro,platform:atlas.platform,supports:(id,d)=>routes.some(r=>r.id===id&&r.deck===d)})
+    },atlas.platform)
     assert.equal(network.gates.length,10)
     for(const gate of network.gates){
       const w=start(gate,.19,gate.route.deck,1.1)
