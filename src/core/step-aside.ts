@@ -1,3 +1,4 @@
+import {isTrain} from './train-type.js'
 import {clamp,mix,type Route} from './route.js'
 import {interior,isWork,type Stock,type WorkStock} from './stock.js'
 import {trainBody} from '../traffic/clearance.js'
@@ -35,7 +36,7 @@ const roads=new Set(['asphalt','roadsetts','concrete roadway','crossing'])
 export function vehicle(route:Route,t:{s:number;speed?:number;acceleration?:number;flip?:boolean;stock?:Stock|WorkStock}):Vehicle{
   const {x,z}=route.pose(t.s),stock=t.stock??'x54',{spec}=trainBody(route,t.s,stock,t.flip)
   const w=isWork(stock)?spec.width/2:interior(stock).halfWidth
-  return {x,z,half:spec.lengths.reduce((a,b)=>a+b,0)/2,speed:t.speed??0,acceleration:t.acceleration??0,train:stock==='sm5',
+  return {x,z,half:spec.lengths.reduce((a,b)=>a+b,0)/2,speed:t.speed??0,acceleration:t.acceleration??0,train:isTrain(stock),
     blocks:ahead=>trainBody(route,t.s+ahead,stock,t.flip).parts.map(({x,y,z,yaw},i)=>
       ({x,y,z,ux:-Math.sin(yaw),uz:-Math.cos(yaw),h:spec.lengths[i]/2,w}))}
 }
