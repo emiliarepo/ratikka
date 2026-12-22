@@ -15,7 +15,7 @@ test('coastcheck reads a standalone packed city and distinguishes connected land
   try{
     const city=join(scratch,'city'),tiles=join(city,'tiles')
     await mkdir(tiles,{recursive:true})
-    for(const dir of ['core','bridges'])await symlink(join(web,dir),join(scratch,dir))
+    for(const dir of ['core','town'])await symlink(join(web,dir),join(scratch,dir))
     await writeFile(join(city,'city.json'),JSON.stringify({cells:['0_0','1_0'],sea:0,materials:['paving']}))
     await writeFile(join(city,'paths.rc'),gzipSync(JSON.stringify({bridges:[],platforms:[],routes:{}})))
     const height=Buffer.alloc(193**2*2)
