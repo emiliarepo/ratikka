@@ -372,7 +372,7 @@ type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'lift'|
 
 /** Build a station a part at a time, so that frames can be drawn in between. */
 function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMaterial,sky?:Sky){
-  const root=group('Rautatieasema'),station=new StationBatch(),structures:Batch[]=[station],lamps:Lamp[]=[]
+  const root=group('Rautatieasema'),station=new StationBatch(),structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
   yield
   const central=data.central?centralPassage(root,station):null
   yield
@@ -473,8 +473,9 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     batch.glow.add(root,lit,'Valaisimet')
     batch.glow.clear()
     lamps.push(...batch.lamps)
+    seats.push(...batch.seats)
   }
-  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps):null
+  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats):null
   if(fittings){
     const {batch,details,blocked}=fittings
     barriers.push(blocked)
