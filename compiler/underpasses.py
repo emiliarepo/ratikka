@@ -4,6 +4,11 @@ The height model removes bridges, small ones over a path too. Mappers tag the
 path below as a tunnel and leave the street as it is, so nothing puts the
 street back over the gap. Each gap becomes a bridge way for `road_decks`, with
 one outline for the street, its pavements and the strips between them.
+
+East Pasila is built the other way round. Squares and walkways a storey up cover
+the street, and there the survey shows only the lid. A street never climbs two
+metres and drops again within a few steps, so each such bump is a lid. The street
+runs on below it, and the bridges on top share one slab as large as the lid.
 """
 import numpy as np
 import shapely as sh
@@ -20,6 +25,10 @@ DIP = .6      # The street sags at least this much
 LIP = .25     # and the gap ends where it is back this close to its line
 REACH = 26.   # Read the street this far to both sides
 GAP = 13.     # Widest half of a gap. Longer ones are cuttings with a history of their own
+JUMP = 2.     # A lid starts and ends with a face this high
+FACE = 3.     # over this many metres in the survey
+LID = 60.     # and is no longer than this along the street
+SIDE = 14.    # The walls of the street stand at most this far from its middle
 TOGETHER = 9. # Two streets this close over one tunnel share a slab
 
 
@@ -141,6 +150,103 @@ def find(ways, land):
     return spans, outlines
 
 
+def bumps(y, step):
+    """Stretches of a profile between a face up and the next face down, as (first, last) sample of the raised part."""
+    n = round(FACE/step)
+    if len(y) <= n:
+        return
+    rise = y[n:]-y[:-n]
+    up, down = np.flatnonzero(rise > JUMP), np.flatnonzero(rise < -JUMP)
+
+    def middle(i, face):
+        """Where the profile crosses the middle of the face that starts at a sample, and where the face ends."""
+        j = i
+        while j+1 < len(rise) and rise[j+1]*face > JUMP:
+            j += 1
+        half = (y[i]+y[j+n])/2
+        return i+int(np.flatnonzero((y[i:j+n+1]-half)*face >= 0)[0]), j
+    end = -1
+    for i in up:
+        if i <= end:
+            continue
+        a, end = middle(i, 1)
+        after = down[down > end]
+        if len(after) and (after[0]-end)*step < LID:
+            b, end = middle(after[0], -1)
+            if b > a:
+                yield a, b
+
+
+def lids(ways, land):
+    """Stretches of street below a lid, and an outline for every lid that a bridge crosses."""
+    covered, outlines, step = [], [], .5
+    for f in ways:
+        if not crossing(f) or f.g.length < 1.6 or not BOUND.contains(f.g):
+            continue
+        # Most streets show no face at all.
+        s = np.arange(0, f.g.length+step, step)
+        rise = land.height(sh.get_coordinates(sh.line_interpolate_point(f.g, s)))
+        n = min(round(FACE/step), len(rise)-1)
+        if np.abs(rise[n:]-rise[:-n]).max() < JUMP*.8 and f.g.length > 12:
+            continue
+        before, after = ahead(ways, f, 0), ahead(ways, f, 1)
+        line = sh.LineString([*before[::-1], *f.g.coords, *after])
+        start = sh.LineString([*before[::-1], f.g.coords[0]]).length if before else 0.
+        s = np.arange(0, line.length+step, step)
+        p = sh.get_coordinates(sh.line_interpolate_point(line, s))
+        if not BOUND.contains(line):
+            continue
+        for a, b in bumps(land.height(p), step):
+            if not start <= (s[a]+s[b])/2 <= start+f.g.length:
+                continue
+            g = substring(line, s[a], s[b])
+            covered.append(Feature(f'{f.id}-lid-{len(covered)}', g, dict(street=f.id)))
+            if kind(f) in ROADS and (shape := lid(ways, land, line, s[a], s[b])) is not None:
+                u = np.subtract(g.coords[-1], g.coords[0])
+                outlines.append(Feature(f'slab-{f.id}-{len(covered)}', sh.LinearRing(shape.exterior.coords), dict(
+                    man_made='bridge', layer='1', below=(u/max(np.linalg.norm(u), .01)).tolist(), tunnel=f.id, lid=True)))
+    # A path along the edge of a cut can read like this too. It needs the street's lid or a bridge above it.
+    tops = Layer(outlines)
+
+    def roofed(f):
+        return kind(ways.by_id[f.get('street')]) in ROADS or any(
+            sh.Polygon(o.g).intersects(f.g) for o in tops.near(f.g.envelope, SIDE)) or any(
+            o.get('bridge') not in (None, 'no') and o.g.crosses(f.g) for o in ways.near(f.g))
+    return [f for f in covered if roofed(f)], outlines
+
+
+def lid(ways, land, line, a, b):
+    """The slab over a street between its two walls. None where no bridge crosses or no walls stand beside it."""
+    over = [f for f in ways.near(substring(line, a, b)) if f.get('bridge') not in (None, 'no') and kind(f) and
+            f.g.geom_type == 'LineString' and float(f.get('layer', '1').split(';')[0] or 1) > 0]
+    if not over or any(o.get('man_made') == 'bridge' for f in over for o in ways.near(f.g)):
+        return None
+    out = np.arange(1, SIDE, .5)
+    walls = []
+    for at in (a-FACE, b+FACE):
+        if not 0 < at < line.length:
+            continue
+        p, q = (np.array(line.interpolate(at+o).coords[0]) for o in (-.5, .5))
+        n = (q-p)[::-1]*(-1, 1)/max(np.linalg.norm(q-p), .01)
+        p = (p+q)/2
+        y = float(land.height(p[None])[0])
+        rows = []
+        for side in (1, -1):
+            wall = np.flatnonzero(land.height(p+n*side*out[:, None]) > y+JUMP)
+            rows.append(out[wall[0]] if len(wall) else np.inf)
+        walls.append(rows)
+    left, right = np.min(walls, axis=0) if walls else (np.inf, np.inf)
+    if not np.isfinite(left+right):
+        return None
+    g = substring(line, a, b)
+    # Half a metre on the walls at both sides.
+    shape = sh.union_all([g.buffer(side*(w+.5), cap_style='flat', join_style='mitre', single_sided=True)
+                          for side, w in ((1, left), (-1, right))])
+    shape = area_only(shape.buffer(.05, join_style='mitre'))
+    shape = max(parts(shape), key=lambda q: q.area, default=None)
+    return shape if shape is not None and shape.is_valid and shape.area > 4 else None
+
+
 def hollow(slab):
     """The trench below a slab, open past both its long edges and closed at the two ends."""
     u, inner = np.array(slab.get('below')), slab.g.buffer(-.6, join_style='mitre')
@@ -161,8 +267,13 @@ def floors(city):
 def extend(city):
     """Keep the gaps of a city. `road_decks` lays the slabs and `graded_streets` carries the streets across."""
     spans, outlines = find(city.ways, city.land)
+    covered, tops = lids(city.ways, city.land)
+    city.covered = Layer(covered)
+    paths = {f.get('tunnel') for f in outlines}
+    outlines += tops
     city.underpasses = Layer(spans)
     city.underpass_slabs = Layer(Feature(f.id, sh.Polygon(f.g), f.p) for f in outlines)
-    city.underpass_ways = {f.get('tunnel') for f in outlines}
-    city.counts['underpasses'] = len(outlines)
-    city.bridge_ways = Layer([*city.ways, *spans, *outlines]) if spans else city.ways
+    city.underpass_ways = paths
+    city.counts['underpasses'] = len(outlines)-len(tops)
+    city.counts['lids'] = len(tops)
+    city.bridge_ways = Layer([*city.ways, *spans, *outlines]) if outlines else city.ways

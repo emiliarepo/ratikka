@@ -54,3 +54,54 @@ def test_a_street_and_its_pavement_share_a_slab(lay):  # noqa: F811
     _, city = lay(TRENCH, STREET, walk, way('tunnel', [(0, -12), (0, 14)], highway='cycleway', tunnel='yes', layer='-1'))
     assert len(city.underpasses) == 2 and len(city.underpass_slabs) == 1
     assert sh.Point(0, 5.5).within(city.underpass_slabs.features[0].g)
+
+
+# A street in a cut five metres deep, and a square on top of it from -9 to 7. The survey shows the square.
+CUT = np.where(abs(AXIS)[:, None] < 6, 4., 9.)*np.ones((1, 2*R+1))
+SQUARE = np.where((AXIS > -9) & (AXIS < 7), 9., CUT)
+BRIDGE = way('bridge', [(-2, -7), (-2, 7)], highway='pedestrian', bridge='yes', layer='1')
+
+
+def test_a_street_runs_on_below_a_square(lay):  # noqa: F811
+    h, city = lay(SQUARE, STREET, BRIDGE, way('walk', [(-46, 4.5), (46, 4.5)], highway='footway'))
+    assert h[R, 5:-5] == pytest.approx(4, abs=.1)
+    assert at(h, -1, 4) == pytest.approx(4, abs=.2)
+    slab, = city.underpass_slabs
+    x0, z0, x1, z1 = slab.g.bounds
+    # As large as the lid, and it rests on both walls.
+    assert -10 < x0 < -7.5 and 5.5 < x1 < 8
+    assert -7.6 < z0 < -6 and 6 < z1 < 7.6
+    assert slab.get('lid') and slab.id in city.bridge_ways.by_id
+    assert city.counts['lids'] == 1 and city.counts['underpasses'] == 0
+    # The square itself stays.
+    assert at(h, 0, 20) == pytest.approx(9, abs=.05)
+
+
+def test_a_path_on_the_square_does_not_lift_the_street(lay):  # noqa: F811
+    path = way('path', [(-8, 3), (6, 3)], highway='footway')
+    h, _ = lay(SQUARE, STREET, BRIDGE, path)
+    assert h[R, 5:-5] == pytest.approx(4, abs=.1)
+
+
+def test_a_street_that_ends_below_a_square_stays_level(lay):  # noqa: F811
+    ground = np.where((AXIS > -9) & (AXIS < 30), 10., np.where(abs(AXIS)[:, None] < 6, 4-.1*AXIS, 10.))
+    h, _ = lay(ground, way('street', [(-46, 0), (22, 0)], highway='service'), way('far', [(-40, 40), (40, 40)], highway='footway'),
+               way('deck', [(5, -9), (5, 9)], highway='footway', bridge='yes', layer='1', width='30'))
+    assert h[R, R-5:R+20].min() > 3.3
+
+
+def test_a_street_below_a_house_gets_no_slab(lay):  # noqa: F811
+    h, city = lay(SQUARE, STREET)
+    assert h[R, 5:-5] == pytest.approx(4, abs=.1)
+    assert not len(city.underpass_slabs)
+
+
+@pytest.mark.parametrize('ground', [
+    np.interp(AXIS, [-9, -6, 6, 9], [4, 4, 9, 9]),            # A steep street
+    np.interp(AXIS, [-20, -4, 4, 20], [4, 9, 9, 4]),          # A hump
+    np.where(abs(AXIS) < 40, 9., 4.),                         # A long hill between two banks
+])
+def test_a_street_that_climbs_is_no_lid(ground):
+    from compiler.underpasses import bumps
+    y = np.interp(np.arange(-46, 46, .5), AXIS, ground)
+    assert not list(bumps(y, .5))

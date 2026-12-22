@@ -155,3 +155,25 @@ def test_blocks_agree_on_the_ground_between_them(lay, monkeypatch):
     split, _ = lay(ground, *ways)
     assert not np.array_equal(whole, ground)
     assert np.abs(split-whole).max() < .005
+
+
+def test_a_walkway_a_storey_above_the_street_has_a_level_edge(lay):
+    # The survey smears the wall between them over three metres and tilts the walkway.
+    ground = np.interp(AXIS, [4, 7], [4., 9.])[:, None]+.06*np.maximum(0, AXIS-7)[:, None]*(AXIS[:, None] < 12)
+    deck = way('deck', [(-46, 9), (46, 9)], highway='pedestrian', layer='1')
+    h, _ = lay(ground, STREET, deck)
+    assert at(h, 0, 3) == pytest.approx(4, abs=.05)
+    assert abs(at(h, 0, 8)-at(h, 0, 10)) < .1
+    # Where it crosses the street it is a bridge, and where it dips it is no floor.
+    over = way('over', [(0, -30), (0, 30)], highway='footway', layer='1')
+    h, _ = lay(ground, STREET, over)
+    assert at(h, 0, 0) == pytest.approx(4, abs=.05)
+    assert at(h, 0, 5) == pytest.approx(at(h, 20, 5), abs=.05)
+
+
+def test_a_path_along_a_ragged_edge_never_sinks_below_the_cut(lay):
+    # The path climbs steeply on the right. On the left it runs on the edge of a cut from 24 down to 14 m.
+    climb = np.interp(AXIS, [-4, 26], [14., 26.])
+    cut = np.interp(AXIS, [-1, 1], [14., 24.])[:, None]
+    h, _ = lay(np.where(AXIS < -4, cut, climb), way('path', [(-40, 0), (30, 0)], highway='footway'))
+    assert h[R, 10:44].min() > 13.6

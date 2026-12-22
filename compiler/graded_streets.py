@@ -17,6 +17,7 @@ import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import Affine
 from scipy import sparse
+from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 import shapely as sh
@@ -39,6 +40,7 @@ BANK = 6.     # and at most this far
 WALL = .5     # A cut or a drop starts this far outside the street
 CLIFF = 1.3   # Rise within VERGE that can be a wall or a rock face
 SHEER = 1.2   # and the rise within one metre that makes it one
+TERRACE = .2  # A walkway a storey up is ground only where the survey is no steeper
 CUTTING = 26. # An old survey can show the open cutting this far from a railway tunnel
 TRACK = 2.8   # Ground this close to a railway track never rises
 TRAM = 1.9    # nor over a tram track this close
@@ -55,6 +57,11 @@ class Block:
         self.box = sh.box(*self.lo, *self.hi)
         self.city, self.ways = city, city.ways.near(self.box, AROUND)
         self.routes = [r for r in city.land.routes if sh.dwithin(r.line, self.box, AROUND)]
+
+    def near(self, layer, d=0):
+        """Features of a city layer in or beside the block."""
+        layer = getattr(self.city, layer, None)
+        return layer.near(self.box, d) if layer else []
 
     def burn(self, rows, dtype='u1'):
         """Raster of (shape, value) on the points of the block and its rim."""
@@ -81,8 +88,10 @@ class Sections:
             road, tunnel = kind in ROADS, f.id in city.underpass_ways
             if not road and kind not in PATHS:
                 continue
-            if (not (main_surface(f) or tunnel) or f.get('area') == 'yes' or f.get('indoor') or f.get('layer', '0') != '0' and not tunnel or
-                    f.get('level', '0') not in ('0', '0.0') or f.get('covered') == 'yes' or f.g.length < 1.6):
+            raised = f.get('layer', '0') != '0' and not tunnel
+            if (not (main_surface(f) or tunnel) or f.get('area') == 'yes' or f.get('indoor') or
+                    f.get('level', '0') not in ('0', '0.0') and not raised or f.get('covered') == 'yes' or
+                    f.g.length < 1.6):
                 continue
             n = max(2, int(np.ceil(f.g.length/STEP))+1)
             along = np.linspace(0, f.g.length, n)
@@ -96,20 +105,22 @@ class Sections:
                 key = tuple(np.rint(p[end]*100).astype(int))
                 ids[end] = nodes.setdefault(key, ids[end])
             # A side street that ends on the middle of another way shares its height there.
-            rows.append(np.column_stack((p, u, np.full(n, half), along, np.full(n, road), np.full(n, tunnel))))
+            rows.append(np.column_stack((p, u, np.full(n, half), along, np.full(n, road), np.full(n, tunnel), np.full(n, raised))))
             chains.append(np.full(n, len(chains)))
             unknown.append(ids)
-        q = np.concatenate(rows or [np.empty((0, 8))])
+        q = np.concatenate(rows or [np.empty((0, 9))])
         self.p, self.u, self.half, self.along = q[:, :2], q[:, 2:4], q[:, 4], q[:, 5]
-        self.road, self.tunnel = q[:, 6] > 0, q[:, 7] > 0
+        self.road, self.tunnel, self.raised = (q[:, 6:9] > 0).T
         self.chain, self.id = (np.concatenate(v or [np.empty(0, int)]) for v in (chains, unknown))
         self.normal = np.column_stack((-self.u[:, 1], self.u[:, 0]))
         if not len(q):
             return
         inside = ((self.p > (X0+2, Z0+2)) & (self.p < (X1-2, Z1-2))).all(axis=1)
         self.survey(city.land, inside)
+        self.terraces(block)
         self.under(block.ways)
         self.over(block)
+        self.lost()
         self.pin(block.routes)
 
     def survey(self, land, inside):
@@ -128,32 +139,79 @@ class Sections:
         spread = np.nanmedian(np.abs(y-self.level), axis=0)
         self.weight = known/(1+(spread/.12)**2)
         self.known = known
+        # Along the edge of a cut the survey is a mix of two levels. The lower one still holds.
+        self.floor = np.where(known & (self.weight < .2), np.nanmin(np.where(known, y, 0), axis=0), -np.inf)
+
+    def terraces(self, block):
+        """Districts such as East Pasila have walkways a storey above the street.
+
+        Such a walkway is ground where the survey shows a level floor. Elsewhere it is a deck or a roof, and stays out."""
+        up = np.flatnonzero(self.raised)
+        if not len(up):
+            return
+        y, same = self.level, self.chain[1:] == self.chain[:-1]
+        steep = np.flatnonzero(same & (np.abs(np.diff(y)) > TERRACE*np.maximum(.3, np.abs(np.diff(self.along)))))
+        off = self.weight < .2
+        off[steep] = off[steep+1] = True
+        off &= self.raised
+        ground = np.flatnonzero(~self.raised)
+        if len(ground):
+            d, near = cKDTree(self.p[ground]).query(self.p[up], k=min(8, len(ground)), distance_upper_bound=15)
+            d, near = d.reshape(len(up), -1), near.reshape(len(up), -1)
+            half = np.r_[self.half[ground], 0][near]
+            across = np.abs((self.u[up][:, None]*np.r_[self.u[ground], [[0, 0]]][near]).sum(axis=2)) < .7
+            off[up[((d < half+.5) & across).any(axis=1)]] = True
+        houses = [f.g for f in block.near('buildings')]
+        if houses:
+            off[up[sh.STRtree(houses).query(sh.points(self.p[up]), predicate='intersects')[0]]] = True
+        self.weight[off] = 0
+        self.known &= ~off
 
     def under(self, ways):
-        """The survey shows the bridge, not the street below it. Such a street runs on between the two sides."""
-        decks = [f.g.buffer(width(f, f.get('highway') or 'footway')/2+2.5, cap_style='flat') for f in ways
-                 if f.get('bridge') not in (None, 'no') and (f.get('highway') or f.get('railway'))
-                 and f.g.geom_type == 'LineString']
-        if decks:
-            hit = sh.STRtree(decks).query(sh.points(self.p), predicate='intersects')[0]
+        """The survey shows the bridge, not the street below it. Such a street runs on between the two sides.
+
+        A walkway that follows the street overhead for a block is no reason to give up the survey."""
+        over = [f for f in ways if f.get('bridge') not in (None, 'no') and (f.get('highway') or f.get('railway'))
+                and f.g.geom_type == 'LineString']
+        if over:
+            decks = [f.g.buffer(width(f, f.get('highway') or 'footway')/2+2.5, cap_style='flat') for f in over]
+            hit, deck = sh.STRtree(decks).query(sh.points(self.p), predicate='intersects')
+            lines = np.array([f.g for f in over])[deck]
+            at = sh.line_locate_point(lines, sh.points(self.p[hit]))
+            v = np.subtract(*(sh.get_coordinates(sh.line_interpolate_point(lines, np.clip(at+o, 0, sh.length(lines))))
+                              for o in (1.2, -1.2)))
+            along = np.abs((self.u[hit]*v).sum(axis=1)) > .85*np.hypot(*v.T)
+            hit = hit[~along]
             self.weight[hit] = 0
-            # A way that lies under a deck for all its length has nothing to go by.
-            free = np.bincount(self.chain, self.weight > 0)[self.chain] > 1
-            self.known[hit] = free[hit]
 
     def over(self, block):
         """A street runs on level across the trench of a path tunnel, and over a railway tunnel that was once a cutting."""
         slabs, points = block.city.underpass_slabs.near(block.box, AROUND), sh.points(self.p)
-        self.dug = np.zeros(len(self.p), bool)
+        self.dug, self.below = np.zeros((2, len(self.p)), bool)
         if len(slabs):
             at, slab = sh.STRtree([f.g.buffer(1.5) for f in slabs]).query(points, predicate='intersects')
             below = np.array([f.get('below') for f in slabs])
             across = np.abs((self.u[at]*below[slab]).sum(axis=1)) < .75
             self.weight[at[across]] = 0
+        # Below a lid the survey shows the lid.
+        for f in block.near('covered', AROUND):
+            at = np.flatnonzero(sh.dwithin(points, f.g, .4))
+            v = np.subtract(f.g.coords[-1], f.g.coords[0])
+            self.below[at[np.abs(self.u[at]@v) > .7*np.linalg.norm(v)]] = True
+        self.weight[self.below] = 0
+        self.floor[self.weight == 0] = -np.inf
         rails = [f.g for f in block.ways if f.get('railway') in ('rail', 'subway', 'light_rail') and
                  f.get('tunnel') not in (None, 'no') and f.g.geom_type == 'LineString']
         if rails:
             self.dug[sh.STRtree(rails).query(points, predicate='dwithin', distance=CUTTING)[0]] = True
+
+    def lost(self):
+        """Streets that no survey reaches, not even through the streets they lead to, have nothing to go by."""
+        step = np.flatnonzero(self.chain[1:] == self.chain[:-1])
+        n = len(self.p)
+        graph = sparse.coo_matrix((np.ones(len(step)), (self.id[step], self.id[step+1])), shape=(n, n))
+        part = connected_components(graph, directed=False)[1][self.id]
+        self.known &= np.bincount(part, self.weight > 0)[part] > 1
 
     def pin(self, routes):
         """The rail decides the level of the street it runs in."""
@@ -193,7 +251,9 @@ class Sections:
         bend = sparse.csr_matrix((np.concatenate((stiff, -2*stiff, stiff)),
                                   (np.tile(np.arange(len(i)), 3), col[i.T.ravel()])), shape=(len(i), n))
         first = np.flatnonzero(self.chain[1:] == self.chain[:-1])
-        slack = np.full(len(first), .15)
+        # Where the survey shows nothing, a profile takes the straight way, and a loose end stays level.
+        blind = self.weight == 0
+        slack = np.where(blind[first] & blind[first+1], 2., .15)
         hold = sparse.csr_matrix((np.concatenate((slack, -slack)), (np.tile(np.arange(len(first)), 2),
                                                                    np.concatenate((col[first], col[first+1])))),
                                  shape=(len(first), n))
@@ -208,21 +268,25 @@ class Sections:
         off = np.abs(((self.p[a]-self.p[b])*self.normal[b]).sum(axis=1))
         gap = off-self.half[a]-self.half[b]
         parallel = np.abs((self.u[a]*self.u[b]).sum(axis=1)) > .9
-        ok = (gap < 3) & parallel & (np.abs(self.level[a]-self.level[b]) < SAME)
+        # Under a lid or a deck a section does not know its own level.
+        seen = (self.weight[a] > 0) & (self.weight[b] > 0)
+        ok = (gap < 3) & parallel & seen & (np.abs(self.level[a]-self.level[b]) < SAME)
         a, b = a[ok], b[ok]
         tie = np.full(len(a), 1.2)
         side = np.sign(((self.p[a]-self.p[b])*self.normal[b]).sum(axis=1))
-        lift = np.clip(self.fall[b], -.03, .03)*side*np.minimum(off[ok], self.half[b])+.03
+        rise = np.clip(self.fall[b], -.03, .03)*side*np.minimum(off[ok], self.half[b])+.03
         beside = sparse.csr_matrix((np.concatenate((tie, -tie)), (np.tile(np.arange(len(a)), 2),
                                                                 np.concatenate((col[a], col[b])))), shape=(len(a), n))
         smooth = bend.T@bend+hold.T@hold+beside.T@beside+sparse.eye(n)*1e-6
-        push = beside.T@(tie*lift)
+        push = beside.T@(tie*rise)
         # Read an old cutting only where it agrees with the street on both sides.
         w = np.where(self.dug, 0, self.weight)
+        lift, floor = np.zeros(m), np.maximum(self.floor, -1e3)
         for _ in range(3):
-            gram = smooth+sparse.diags(np.bincount(col, w, n))
+            gram = smooth+sparse.diags(np.bincount(col, w+lift, n))
             h = splu(gram.tocsc(), permc_spec='MMD_AT_PLUS_A', options=dict(SymmetricMode=True)).solve(
-                np.bincount(col, w*self.level, n)+push)
+                np.bincount(col, w*self.level+lift*floor, n)+push)
+            lift = np.where(h[col] < self.floor-.2, .5, lift)
             # Bridge remnants and walls pull less each time.
             w = self.weight/(1+((h[col]-self.level)/.35)**2)*~(self.dug & (self.level < h[col]-2.5))
         self.h = h[col]
@@ -274,7 +338,7 @@ def clear(block, s, parts):
     raster = block.burn([(underpasses.hollow(f), n+1) for n, f in enumerate(slabs)], 'int32')
     slab = block.read(raster, spots(at))
     below = np.array([(0, 0), *(f.get('below') for f in slabs)])
-    stay = (slab == 0) | (np.abs((s.u[k]*below[slab]).sum(axis=1)) >= .75)
+    stay = (slab == 0) | (np.abs((s.u[k]*below[slab]).sum(axis=1)) >= .75) | s.below[k]
     # Past the slab a path in a tunnel gives way to anything on the ground.
     edge[s.tunnel[k] & (slab == 0)] += 50
     return [q[stay] for q in parts]
@@ -303,7 +367,7 @@ def fit(city, x, z):
         return np.empty(0, int), np.empty(0, 'f4'), 0
     at, k, edge, y, side = clear(block, s, parts)
     # Deepest inside wins. A street beats a path of the same depth.
-    order = np.lexsort((edge+np.where(s.road[k], 0, .3), at))
+    order = np.lexsort((edge+np.where(s.road[k], 0, .3)+np.where(s.raised[k], .3, 0), at))
     at, k, edge, y, side = (q[order] for q in (at, k, edge, y, side))
     first = np.r_[True, at[1:] != at[:-1]]
     group = np.cumsum(first)-1
