@@ -17,6 +17,7 @@ import {eastApron,eastDeckJoin,eastDistance,eastHall,eastHead,eastHeight,eastHal
   eastV,eastVestibule,eastVestibuleHalf,gekkoWell,gekkoWidth,kamppiD,kamppiEastPackMatches,kamppiKStair,kamppiStation,narinkkaAxis,narinkkaDoor,terminalV,
   narinkkaLocal,narinkkaStart,narinkkaWorld,narinkkaYaw,nightId} from './east-fit.js'
 export {kamppiD,kamppiArchive,kamppiStation} from './east-fit.js'
+import {kamppiEastNativeSeaCut} from './east-native-frame.js'
 
 type XZ=readonly [number,number]
 const E=eastLevel,M=eastPlatform,v0=eastV,lip=eastHead,run=eastRun,join=eastDeckJoin
@@ -410,7 +411,7 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
       (terminal.car?'if(u>=0.&&u<23.46&&v>4.6&&v<17.37||u>=23.45&&u<24.39&&abs(v-13.95)<1.64)inRoom=true;':'')+
       'if((inRoom||u>=0.&&u<1.12&&abs(v-41.001)<1.97)&&worldPos.y>10.19&&worldPos.y<14.05)discard;}'
   }
-  const door:StreetPortal={group,contact,contains,terrainCut,stationRoomCut:eastRoomCut,additionalStationRoomCuts:()=>lifts.map(car=>car.roomCut()),
+  const door:StreetPortal={group,contact,contains,terrainCut,seaCut:kamppiEastNativeSeaCut,parts:['kamppi-d'],stationRoomCut:eastRoomCut,additionalStationRoomCuts:()=>lifts.map(car=>car.roomCut()),
     departureScreens:[{at:narinkkaWorld([-51.97,E+2.335,v0-3.98]),bearing:-narinkkaYaw-1.09,width:1.75,roof:ceiling,amber:true}],
     threshold:narinkkaDoor,streetStart:narinkkaStart,
     streetStartBearing:narinkkaDoor.outward+Math.PI,entrance:kamppiD,station:kamppiStation,label:'D',surfaceKey:'7-0',

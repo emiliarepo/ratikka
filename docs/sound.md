@@ -131,7 +131,7 @@ The installer writes `web/audio/speech/index.json` last. Version 1 has `stops` a
 To replace a take, preserve the current private inputs first. Follow the audition and announcement rebuild procedures. Run both decoder checks and listen to changed lines in context. After review, generate a candidate list without changing the approved hashes.
 
 ```sh
-python3 -c 'import json; from score.speech import ROOT, review; print(json.dumps(review(ROOT), indent=2))' > .local/speech-candidate.json
+PYTHONPATH=media python3 -c 'import json; from score.speech import ROOT, review; print(json.dumps(review(ROOT), indent=2))' > .local/speech-candidate.json
 diff -u media/score/speech.json .local/speech-candidate.json
 ```
 

@@ -3,7 +3,7 @@ import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../aalto/layout.js'
 import {aaltoAFits,aaltoAThreshold,aaltoAPavement} from '../aalto/a-approach.js'
 import {aaltoBThreshold,aaltoBPavement,aaltoTietotieBuilding,fitAaltoBWallTile,tietotiePaving} from '../aalto/b-approach.js'
 import {campusRoofs,campusSkylight,fitSkylightTile,skylightCut} from '../aalto/skylight.js'
-import {aaltoATerrainCut,aaltoAWaterCut} from '../aalto/a-native-clearance.js'
+import {aaltoATerrainCut,aaltoAWaterCut,fitAaltoLandmark} from '../aalto/a-native-clearance.js'
 import {aaltoBTerrainCut,aaltoBWaterCut} from '../aalto/b-native-clearance.js'
 import {AALTO_SOUTHEAST,aaltoSouthThreshold,aaltoSouthPaving,fitAaltoSouthPassage} from '../aalto/south-approach.js'
 import {drawAaltoSouthBranch,aaltoSouthTerrainCut,aaltoSouthWallOpening} from '../aalto/south-render.js'
@@ -107,6 +107,7 @@ function component(route:PassageLayout,quality:'light'|'high',defer=false){
   const terrainCut=(x?:number,z?:number,size?:number)=>mainCut(x,z,size)+(banks[0].terrain?.(x,z,size)??'')
   const water=(a?aaltoAWaterCut(route):aaltoBWaterCut(route))+banks.map(b=>b.water?.()??'').join('')+cars.map(c=>'water' in c?c.water():'').join('')
   return {group,residency:interior.residency,contact,fitTile,blocksNativePlatformAt:screen,departureScreens:[hallDeparture(route)],terrainCut,seaCut:()=>water,pavementApron:.75,
+    fitLandmark:a?fitAaltoLandmark:undefined,
     skylit:a?([x]:Point)=>x>-6760:undefined,
     contains:(p:Point)=>cars.some(c=>c.contains(p))||floor(p,p[0],p[2])!==undefined,
     update(clock:number){interior.update(clock);cars.forEach(c=>c.update())},
