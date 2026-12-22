@@ -160,3 +160,40 @@ test('a train that turns on the way waits for one that calls there over the same
   // A train that already stands at the platform is out of the way.
   assert.equal(start(crossing,29950),30000)
 })
+
+// I leaves from one track and K comes in to the next one. Their ways cross 300 to 360 m from the buffers.
+const swap=(from:number,to:number)=>(z:number)=>from+(to-from)*Math.min(1,Math.max(0,(-z-300)/60))
+const crossed=(leaves:number,meets:unknown)=>{
+  const way=(x:(z:number)=>number,from:number,step:number)=>straight(0,from,step).map(([,y,z]):Point=>[x(z),y,z])
+  const line={vehicle:'sm5',length:4000,first:42,last:3958,speed:Array(count).fill(60)}
+  const routes=routesFrom({version:1,routes:{
+    'I-0':{...line,line:'I',destination:'Malmi',points:way(swap(0,12),0,-2),stops:[stop('Helsinki','3',42,1),stop('Malmi','1',3958,1,'H3')]},
+    'K-1':{...line,line:'K',destination:'Helsinki',points:way(swap(12,0),-4000,2),stops:[stop('Malmi','2',42,1,'H4'),stop('Helsinki','4',3958,1)]}
+  }})
+  const table=new DutyTable(routes,{week:date,routes:{'I-0':[row('i',[29900,30200])],'K-1':[row('k',[29800,30100])]}},{},meets)
+  table.sharing=createSharing({version:1,spans:[]},routes)
+  const game=new Session(routes,table)
+  game.start({mode:'drive',key:'I-0',time:30030})
+  let near=Infinity,arrived=0
+  const ends=(key:string,s:number)=>[-38,-19,0,19,38].map(d=>routes[key].pose(s+d))
+  for(let t=0;t<240;t+=1/15){
+    game.advance(1/15,t<leaves?{brake:1}:{power:1})
+    const k=game.traffic.find(e=>e.key==='K-1')
+    if(!k)continue
+    for(const p of ends('I-0',game.train.s))for(const q of ends('K-1',k.s))near=Math.min(near,Math.hypot(p.x-q.x,p.z-q.z))
+    if(k.stop===1)arrived=30030+t
+  }
+  return {near,arrived,left:game.train.s}
+}
+
+test('a player who leaves Helsinki late and a train that comes in keep clear of each other in the switches',()=>{
+  const meets=[['I-0','K-1',300,360,3640,3700]]
+  const times=Array.from({length:14},(_,i)=>i*4)
+  assert(times.some(leaves=>crossed(leaves,[]).near<3))
+  for(const leaves of times){
+    const {near,arrived,left}=crossed(leaves,meets)
+    assert(near>4,`${near} m apart after ${leaves} s`)
+    // Both get where they are going.
+    assert(arrived>0&&left>1500)
+  }
+})

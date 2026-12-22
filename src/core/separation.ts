@@ -6,6 +6,7 @@ import type {ActiveRun,Timetable} from './service.js'
 import type {Route,Routes} from './route.js'
 import type {DutyRun,Turns} from './duties.js'
 import type {RailSharing} from '../sharing/index.js'
+import {HALF,inPlace,type Crossings} from './trains.js'
 
 export interface Car {
   key: string
@@ -14,6 +15,8 @@ export interface Car {
   speed?: number
   parked?: boolean
   stock?:Stock|WorkStock
+  /** The chart time of a car that is off its timetable. */
+  local?: number
 }
 export interface RoadRoom {
   (t:Car & {flip?:boolean},dir?:number):number
@@ -38,6 +41,7 @@ export interface SavedCar {
 }
 export interface TrafficTable extends Pick<Timetable,'charts'|'routes'|'byId'|'at'> {
   sharing?: RailSharing
+  crossings?: Crossings
   turns?: Turns
   sharedTurns?: ReadonlyMap<string,ReadonlySet<string>>
   current?(run: DutyRun,local: number): DutyRun
@@ -79,6 +83,24 @@ function berthDistance(routes: Routes,a: Car,b: Car){
   if(!berth||berth!==terminal(to,0)||gone>LEFT)return Infinity
   return from.last-a.s+Math.max(0,gone)
 }
+const offTimetable=(car: Car)=>car.uid==='own'||car.local!==undefined
+/**
+ * The way to switches that a train must leave to another one. The timetable keeps trains apart there,
+ * so this is only for a late or early train, and those that it meets.
+ */
+export function crossingDistance(table: Partial<Pick<TrafficTable,'routes'|'crossings'>>,a: Car,b: Car){
+  const places=table.crossings?.get(a.key)?.get(b.key)
+  if(!places||!table.routes||!offTimetable(a)&&!offTimetable(b))return Infinity
+  let room=Infinity
+  for(const [mine,theirs] of places){
+    const we=inPlace(table.routes[a.key],a,mine),they=inPlace(table.routes[b.key],b,theirs)
+    // Two that are both in the switches already can only go on.
+    if(we.inside||!Number.isFinite(we.before)||!they.inside&&!they.committed)continue
+    if(!they.inside&&we.committed&&(we.before<they.before||we.before===they.before&&a.key<b.key))continue
+    room=Math.min(room,Math.max(0,we.before))
+  }
+  return room+trainSpacing
+}
 /** Two trains that stand on one track at the end of the line, whichever way they go. */
 export function sameBerth(routes: Routes,a: Car,b: Car){
   const at=(car: Car)=>{
@@ -98,6 +120,8 @@ export function distance(a: Car,b: Car){
 // Keep the rear protected past a split, including on very short overlaps.
 const diamondClearance=29,turnClearance=70,brakingRange=256
 const endClearance=22 // half a car plus the working margin
+// Train switches are long. This far before two tracks join, there is room for a train on each.
+const joinClearance=60
 function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number,space=spacing){
   let nearest=Infinity
   for(const knots of sharing.ranges(a.key,b.key)){
@@ -113,7 +137,7 @@ function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number,space=spa
       if(other>endClearance+(space-spacing)/2&&!b.speed)continue
       // The stop line is on our own approach. The branches do not share
       // chainage before contact and waiting trams must not block both arms.
-      gap=approach
+      gap=space===trainSpacing?Math.max(0,approach-joinClearance):approach
     }else if(beyond>0){
       gap=dir*(exit-a.s)+beyond
     }else{
@@ -129,7 +153,7 @@ function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number,space=spa
 export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'sharedTurns'|'sharing'>>,a: Car,b: Car,direction=1){
   if(a.key===b.key)return distance(a,b)
   let room=table.sharing?sharedDistance(table.sharing,a,b,direction,spacingOn(table.routes?.[a.key])):Infinity
-  if(direction>0&&table.routes)room=Math.min(room,berthDistance(table.routes,a,b))
+  if(direction>0&&table.routes)room=Math.min(room,berthDistance(table.routes,a,b),crossingDistance(table,a,b))
   const diamonds=table.sharing?.diamonds?.get(a.key)?.get(b.key)
   if(diamonds)for(const [s,t] of diamonds){
     const approach=direction*(s-a.s),other=t-b.s
@@ -328,6 +352,11 @@ export class Separation{
       if(berth&&berth===terminal(theirs,0)&&own.last<hi){
         min=-Infinity
         max=theirs.first+LEFT
+      }
+      for(const [[from,to],[start,end]] of this.table.crossings?.get(key)?.get(other)??[]){
+        if(from-HALF>hi||to+HALF<lo)continue
+        min=Math.min(min,start-HALF-brakingRange-trainSpacing)
+        max=Math.max(max,end+HALF)
       }
       for(const knots of sharing.ranges(key,other)){
         const [entry,join]=knots[0],[exit,split]=knots[knots.length-1]

@@ -250,12 +250,12 @@ Trains keep their distance in three ways:
 - `sharing.spans` lists where two lines run on the same rails, as for trams. The routes with a letter follow from the ones they come from.
 - `sharing.meets` lists where a way out of Helsinki touches a way in, and the same where A and E turn at Leppävaara and Kauklahti. A departing train waits until the arriving one is past, and makes up the time later. In the week from 14 December 2026, 62 of 6,649 runs wait, for 56 seconds at most. At most 37 trains are out at once.
 - A train that finds its track taken, for example by a player, stops 80 m before it.
+- A late or early train, such as a player's, uses `sharing.meets` in live traffic too. `crossingDistance` in `src/core/separation.ts` lets the train go first that is in the switches or too close to stop, and the other one waits before them. A train also waits 140 m before the point where its track joins another, because the two run less than a train's width apart for the last stretch.
 
 `node qa/trains.mjs CITY [DAY]` checks the whole week in 2-second steps, and fails if two trains ever touch. It finds none. Allow 10 to 20 seconds a day.
 
 Still open:
 
-- Live traffic only knows the crossings at Helsinki from the timetable. If a player leaves late, a train that comes in can run through theirs in the switches.
 - Between Ilmala and Valimo two mapped tracks are only 3.26 m apart for about 45 m. A train is 3.2 m wide.
 
 ### Trains past Kauklahti
