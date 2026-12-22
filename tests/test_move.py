@@ -133,3 +133,38 @@ def test_search_for_old_names_does_not_need_the_rewriter(repo):
     assert left("ROOT / 'sources' / name") == ["ROOT / 'sources'"]
     assert left("names = ['core/rc', 'view/menu']") == ['view/menu']
     assert left("load('web/vehicles/artic/index.js', 'core/rc.js', 'a/b')") == []
+
+
+def test_an_open_branch_follows(repo, monkeypatch):
+    monkeypatch.setitem(move.STAGES, 'demo', RULES['demo'] + 'src/view/stage.ts   src/scene/stage.ts\n')
+    git = lambda *args: subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.org', *args],
+                                       cwd=repo, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+    for key in ('AUTHOR', 'COMMITTER'):
+        monkeypatch.setenv(f'GIT_{key}_NAME', 'Test')
+        monkeypatch.setenv(f'GIT_{key}_EMAIL', 'test@example.org')
+    stage = "import {lens} from './lens.js'\nimport {menu} from './menu.js'\nexport const stage=lens\n"
+    (repo/'src/view/stage.ts').write_text(stage)
+    commit(repo)
+    before = git('rev-parse', 'HEAD')
+
+    git('switch', '-qc', 'topic')
+    (repo/'src/view/stage.ts').write_text(stage.replace("{menu}", "{menu as list}"))
+    (repo/'src/tram/bell.ts').write_text("import {rc} from '../core/rc.js'\nexport const bell=rc\n")
+    commit(repo)
+
+    git('switch', '-qc', 'moved', before)
+    move.apply('demo', repo)
+    commit(repo)
+    (repo/'src/core/rc.ts').write_text('export const rc=5\n')
+    commit(repo)
+
+    git('switch', '-q', 'topic')
+    with pytest.raises(SystemExit, match='has not moved yet'):
+        move.carry(before, before, repo)
+    assert not move.carry(before, 'moved', repo)
+    assert (repo/'src/scene/stage.ts').read_text() == (
+        "import {lens} from './lens.js'\nimport {menu as list} from '../ui/menu.js'\nexport const stage=lens\n")
+    assert (repo/'src/vehicles/artic/bell.ts').read_text().startswith("import {rc} from '../../core/rc.js'")
+    assert (repo/'src/core/rc.ts').read_text() == 'export const rc=5\n'
+    assert not (repo/'src/view').exists() and git('status', '--porcelain') == ''
+    assert git('log', '-1', '--format=%P').split()[1] == git('rev-parse', 'moved')

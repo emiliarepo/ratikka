@@ -79,7 +79,7 @@ def trace(edges):
 
 
 def elevation(h, points):
-    """Match web/core/spatial.elevation including tile quantisation."""
+    """Match elevation in src/town/ground/spatial.ts including tile quantisation."""
     p = points - [X0,Z0]
     i,k = np.floor(p).astype(int).T
     if i.min()<0 or k.min()<0 or i.max()+1>=h.shape[1] or k.max()+1>=h.shape[0]:

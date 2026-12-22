@@ -67,11 +67,7 @@ export function* paintedSteps(source:Channels,offsets:number[],material:T.Materi
 
 // Offsets point only to six-index faces emitted by Batch.quad or BoxGeometry.
 // Both own their four vertices. Never infer quads from adjacent mesh triangles.
-export function panelGeometry(source:Channels|StationChannels,offsets:number[]|number,material:T.Material){
-  return complete(panelSteps(source,offsets,material))
-}
-
-/** The same, a few thousand panels at a time. */
+// Works through a few thousand panels at a time.
 export function* panelSteps(source:Channels|StationChannels,offsets:number[]|number,material:T.Material):Work<T.BufferGeometry|undefined>{
   const panelCount=typeof offsets==='number'?offsets:offsets.length
   if(!panelCount||!panelMaterial(material,!!source.surface))return
