@@ -7,7 +7,7 @@ import {readMetro} from '../web/metrosilta/data.js'
 import {createMetrosilta} from '../web/metrosilta/index.js'
 import {createBores} from '../web/metro/bore/index.js'
 import {alignment,type Direction} from '../web/metro/bore/alignment.js'
-import {createM300,M300_LENGTH} from '../web/metro/m300/index.js'
+import {createMetroTrain,M300_LENGTH} from '../web/metro/m300/index.js'
 import type {Station} from '../web/metro/stations/index.js'
 
 test('both railheads continue through an open island and the bore closes beyond it',()=>{
@@ -85,7 +85,7 @@ function checkPack(name:string){
   const pack=`.local/${name}/metro.rc`
   test(`${name} M300 body clears the fitted bores and portal throats on both tracks`,{skip:!existsSync(pack)},()=>{
     const {directions,stations}:{directions:Direction[];stations:Station[]}=JSON.parse(gunzipSync(readFileSync(pack)).toString())
-    const bore=createBores(directions,stations,'high'),train=createM300()
+    const bore=createBores(directions,stations,'high'),train=createMetroTrain()
     const geometry:T.BufferGeometry[]=[],approach:T.BufferGeometry[]=[]
     if(directions[0].bore&&existsSync(paths)){
       const city=new T.Group()

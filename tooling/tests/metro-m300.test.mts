@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {
-  createM300,
   createMetroTrain,
   M300_DOORS,
   M300_LENGTH,
@@ -16,7 +15,7 @@ function close(a: number, b: number) {
 }
 for (const detail of ['near', 'far'] as const) {
   test(`M300 ${detail} envelope and boarding positions`, () => {
-    const train = createM300({ detail });
+    const train = createMetroTrain({ detail });
     train.update(straight, 10);
     const bounds = new T.Box3().setFromObject(train.group, true);
     close(bounds.min.x, 10 - M300_LENGTH / 2);
@@ -38,7 +37,7 @@ for (const detail of ['near', 'far'] as const) {
     train.dispose();
   });
   test(`M300 ${detail} opens all twelve apertures on only the selected side`, () => {
-    const train = createM300({ detail });
+    const train = createMetroTrain({ detail });
     for (const [side, amount] of [
       ['left', 1],
       ['right', 0.5],
@@ -70,7 +69,7 @@ for (const detail of ['near', 'far'] as const) {
   });
 }
 test('cab, seats and doors follow separate rigid car chords on a rising curve', () => {
-  const train = createM300();
+  const train = createMetroTrain();
   const curve = {
     pose: (s: number) => ({
       x: 200 * Math.sin(s / 200),
@@ -168,7 +167,7 @@ for (const stock of ['M100', 'M200', 'M300'] as const) {
 }
 
 test('a physical passenger eye remains in the selected carriage through its own aligned doorway', () => {
-  const t=createM300(), f=new T.Vector3(0.97,.06,.222);
+  const t=createMetroTrain(), f=new T.Vector3(0.97,.06,.222);
   const route={pose:(s:number)=>({x:s*f.x,y:4+s*f.y,z:s*f.z,tx:f.x,tz:f.z})};
   try{
     t.update(route,501);

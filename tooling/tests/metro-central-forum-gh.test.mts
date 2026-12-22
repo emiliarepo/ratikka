@@ -9,7 +9,7 @@ import {stationStep,type StationContact,type WalkPose} from '../web/metro/access
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createForumCrossingAccess,forumCrossingApron,forumCrossingRoute,forumCrossingContains,
   forumGEntrances,forumGAperture,forumGBuilding,forumGTerrainCut,mannerheimHEntrance,
-  mannerheimHTerrainCut,mannerheimHProtectedBuilding} from '../web/metro/central/forum-crossing-access.js'
+  mannerheimHTerrainCut} from '../web/metro/central/forum-crossing-access.js'
 import {createLasipalatsiFAccess,lasipalatsiFSpine,lasipalatsiGHSeam} from '../web/metro/central/lasipalatsi-access.js'
 import {createSokosWestAccess,sokosWestSpine} from '../web/metro/central/sokos-access.js'
 import {createCentralTramIslandAccess} from '../web/metro/central/tram-island-access.js'
@@ -55,7 +55,6 @@ test('Forum preserves non-door panels, east building, off-level world and unopen
   const gh=createForumCrossingAccess(),f=createLasipalatsiFAccess()
   try{
     assert.equal(forumGBuilding,'b739801')
-    assert.equal(mannerheimHProtectedBuilding,'b877798')
     assert.ok(Math.max(...forumGAperture.vertices.map(p=>p[0]))< -420)
     assert.ok(forumGAperture.y[1]<12)
     assert.equal(forumGTerrainCut(-380,0,192),'')
@@ -122,5 +121,5 @@ test('Archived published city: only Forum’s exact ground frontage blocks G; bo
   for(const t of [0,-.65,-1.6,-2.7,-3.8])for(const w of [-1.3,-.77,0,.77,1.3]){
     assert.equal(ground.surface(x+t*u-v*w,z+t*v+u*w,y).blocked,false)
   }
-  assert.ok(ground.tiles.get('-2_0')!.buildings.find(b=>b.id===mannerheimHProtectedBuilding))
+  assert.ok(ground.tiles.get('-2_0')!.buildings.find(b=>b.id==='b877798'))
 })

@@ -7,7 +7,7 @@ import {MetroClient} from '../web/metro/client.js'
 import {Controls} from '../web/ui/controls.js'
 import {Dispatch} from '../web/metro/dispatch.js'
 import {shift,week} from '../web/metro/service.js'
-import {createM300} from '../web/metro/m300/index.js'
+import {createMetroTrain} from '../web/metro/m300/index.js'
 import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 
 test('A held M2 occupies one path through both switches, even after Continue', {skip:!geometryDir},()=>{
@@ -149,7 +149,7 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
 
 test('The two cabs share one stationary train with three open gangways',{skip:!geometryDir},()=>{
   const {service}=geometry([]),pocket=service.tapiola!,duty=pocket.duties[0]
-  const train=withStationCanvas(()=>createM300({detail:'near'}))
+  const train=withStationCanvas(()=>createMetroTrain({detail:'near'}))
   function face(direction:0|1){
     const frame=pocket.frame(duty,duty.times[2]-10,0,direction)
     train.update(frame.path,frame.s,0)
