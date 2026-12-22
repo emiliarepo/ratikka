@@ -45,6 +45,12 @@ the door. The numbers follow the hour in `demand`: up to 14 at a busy berth
 and 8 elsewhere. This is an estimate, not counted traffic. Nobody appears or
 vanishes in view.
 
+## Station lights and building
+
+Light fittings are drawn with the colour `glowing` from `src/rata/station-batch.ts`. They go into a mesh of their own that brightens at night, and each row of tubes adds lamps to `src/optics/lamps.ts` under its limits for each quality level. Halls below ground use an even indoor light (`src/rata/hall-light.ts`), day and night.
+
+A station is built in steps of about 1.5 ms a frame, starting 1,000 m away. It is finished at once when the player jumps there or comes within 400 m. Builders are generators: put a `yield` between parts that take several milliseconds. Longest single update on approach at a quarter of the CPU speed, 22 December 2026: Lentoasema 230 ms before and 31 ms after, Tikkurila 141 and 51, Aviapolis 123 and 31.
+
 ## Layout audit of the local routes
 
 The layout notes below cover all 24 stations. The local overlay has

@@ -3,6 +3,7 @@ import type {Group} from 'three'
 import {kivistoEntries} from './north-vantaa.js'
 import {islandSigns} from './rail-signs.js'
 import {xyz,type Batch,type Point} from '../view/mesh.js'
+import {glowing} from './station-batch.js'
 
 // The separate western box and station follow the paired rail centrelines.
 // The concrete panels and suspended lights use the station architect's photos.
@@ -43,14 +44,14 @@ export function kivisto(covers:Point[][],m:Batch,root:Group){
         m.beam(xyz(a,edge,-.45),xyz(a,edge,6.45),.23,.25,0x878789)
         if(bright){
           m.beam(xyz(a,side*3.1,5.75),xyz(b,side*3.1,5.75),.12,.14,0x31343a)
-          m.beam(xyz(a,side*3.1,5.64,.35),xyz(b,side*3.1,5.64,-.35),.17,.08,0xfffcf4)
+          m.beam(xyz(a,side*3.1,5.64,.35),xyz(b,side*3.1,5.64,-.35),.17,.08,glowing)
         }
       }
       if(bright&&!opening){
         if(i%5===1)signs(a,6.37)
         if(i%4===0){
           m.post(xyz(a,0,6.28),1.41,.08,0x767a7c,1.41,32)
-          m.post(xyz(a,0,6.25),1.3,.04,0xfffcf0,1.3,32)
+          m.post(xyz(a,0,6.25),1.3,.04,glowing,1.3,32)
         }
         m.stripe(a,b,-3,3,6.37,0xedece7)
         m.beam(xyz(a,-3,6.33),xyz(a,3,6.33),.06,.08,0x737376)
