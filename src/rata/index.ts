@@ -26,7 +26,7 @@ import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAtt
 import {shelter,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
 import {StationBatch} from './station-batch.js'
-import {jointsAlong,planTurnouts,poseAt,tangent,type Joint,type Track} from './turnouts.js'
+import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type Track} from './turnouts.js'
 import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
 import {roomLight} from './hall-light.js'
 import {furnish} from './platform-fittings.js'
@@ -50,7 +50,7 @@ type Eye={x:number,z:number}
 type RailMesh=Mesh<BufferGeometry,MeshLambertMaterial> & {userData:{dispose:()=>void}}
 type Section={segments:Segment[],joints:Joint[],portals:Portal[],
   x0:number,x1:number,z0:number,z1:number,sphere?:Sphere|null,deep?:boolean,approx?:{center:Eye,radius:number},
-  bed?:RailMesh|null,distant?:RailMesh|null,near?:RailMesh|null,sleepers?:ReturnType<typeof sleepers>|null}
+  bed?:RailMesh|null,distant?:RailMesh|null,near?:RailMesh|null,work?:Work<void>,sleepers?:ReturnType<typeof sleepers>|null}
 
 function rows<T>(value:unknown,read:(row:unknown)=>row is T,min=0):value is T[]{
   if(!list(value)||value.length<min)return false
@@ -132,7 +132,7 @@ function aggregate(magnified:MagnificationTextureFilter=NearestFilter){
   return t
 }
 
-function lay(track:Track,lines:readonly Line[],section:(x:number,z:number)=>Section){
+function* lay(track:Track,lines:readonly Line[],section:(x:number,z:number)=>Section):Work<void>{
   const {p,s,source}=track
   const frames=p.map((q,i):LinePose=>{
     const [tx,tz]=tangent(p,i)
@@ -151,6 +151,7 @@ function lay(track:Track,lines:readonly Line[],section:(x:number,z:number)=>Sect
     // Keep sleeper spacing continuous across the 144 m section boundaries.
     while(next<n)next+=.65
     next-=n
+    if(!(i&63))yield
   }
 }
 
@@ -177,7 +178,7 @@ function ballast(row:Section,root:Group,gravel:MeshLambertMaterial,mat:MeshLambe
   return {bed,distant}
 }
 
-function closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BoxGeometry,tiePaint:MeshLambertMaterial){
+function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BoxGeometry,tiePaint:MeshLambertMaterial):Work<void>{
   const detail=new Batch(),ties:Tie[]=[]
   for(const {a,b,n,track,s:from,depot,next,electrified} of row.segments){
     const joints=jointsAlong(track,from,n)
@@ -199,9 +200,14 @@ function closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:Box
       const contact=(q:LinePose)=>xyz(q,0,q.z< -3020?5.518:5.98)
       detail.wire(contact(a),contact(b),.019,0x373c3b)
     }
+    yield
   }
-  for(const joint of row.joints)drawJoint(joint,detail)
+  for(const joint of row.joints){
+    drawJoint(joint,detail)
+    yield
+  }
   for(const data of row.portals)portal(data,detail)
+  yield
   row.near=detail.add(root,mat,'Raiteet ja vaihteet')
   row.sleepers=sleepers(ties,tieShape,tiePaint)
   root.add(row.sleepers)
@@ -515,6 +521,8 @@ const FURNITURE=260
 const START=1000,SEEN=832,DRAWN=740,SOON=400
 // Milliseconds of building in one frame.
 const STEP=1.5
+// The same for planning the switches, once after loading.
+const PLAN=3
 type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:Station,job?:Work<Station>,shown?:boolean
   /** Compiles its shaders and uploads it. */
   priming?:ReturnType<typeof works.add>,primed?:boolean}
@@ -575,10 +583,37 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     }
     return row
   }
-  const plan=planTurnouts(data.lines,trainPaths(paths.routes))
-  for(const track of plan.tracks)lay(track,plan.lines,section)
-  for(const joint of plan.joints)nearest(joint.at[0],joint.at[2]).joints.push(joint)
-  for(const row of data.portals)nearest(row.tracks[0]??row.posts[0],row.z).portals.push({...row,tracks:row.tracks.map(x=>plan.shift(x,row.z)[0])})
+  const {lines,portals:masts}=data,{routes}=paths
+  let plan:Plan|undefined
+  function* layTracks():Work<void>{
+    const found=yield* turnoutPlan(lines,trainPaths(routes))
+    for(const track of found.tracks)yield* lay(track,found.lines,section)
+    for(const joint of found.joints){
+      nearest(joint.at[0],joint.at[2]).joints.push(joint)
+      yield
+    }
+    for(const row of masts){
+      nearest(row.tracks[0]??row.posts[0],row.z).portals.push({...row,tracks:row.tracks.map(x=>found.shift(x,row.z)[0])})
+      yield
+    }
+    for(const row of parts.values()){
+      const x=(row.x0+row.x1)/2,z=(row.z0+row.z1)/2
+      row.approx={center:{x,z},radius:Math.hypot(x-row.x0,z-row.z0)+5}
+    }
+    plan=found
+  }
+  /** Plans the switches while the title or a ride goes on. No track is drawn before that is done. */
+  const laying=layTracks()
+  function layFor(ms:number){
+    const end=performance.now()+ms
+    while(!plan&&performance.now()<end&&!laying.next().done);
+    return !!plan
+  }
+  const railNear=({x,z}:Eye)=>lines.some(line=>line.points.some(p=>Math.abs(p[0]-x)<SEEN&&Math.abs(p[2]-z)<SEEN))
+  /** Have the tracks ready before a journey that begins beside them. The loading screen must be up. */
+  async function prepareTracks(eye:Eye,rest:()=>Promise<unknown>){
+    if(!plan&&railNear(eye))while(!layFor(8))await rest()
+  }
   function nearest(x:number,z:number){
     let best:Section|undefined,d=Infinity
     for(const row of parts.values()){
@@ -637,7 +672,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const f of Object.values(data.myyrmaki))shells.add('b'+f.id)
     for(const f of [data.myyrmaki.one,data.myyrmaki.two])roofs.add('b'+f.id)
   }
-  const updateEquipment=equipment(data.equipment,root,plan.shift)
+  const updateEquipment=equipment(data.equipment,root,(x,z)=>plan?.shift(x,z)??[x,z])
   const yard=depot(data.depotScene,register)
   for(const id of yard.shells)shells.add(id)
   for(const id of yard.roofs)roofs.add(id)
@@ -660,12 +695,10 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const decks=structures.map(batch=>batch.add(root,mat,'Sillat ja laiturit')).filter(mesh=>mesh!==null)
   for(const batch of structures)batch.clear()
   const tieShape=new BoxGeometry(2.6,.14,.236),tiePaint=paint({vertexColors:false})
-  for(const row of parts.values()){
-    const x=(row.x0+row.x1)/2,z=(row.z0+row.z1)/2
-    row.approx={center:{x,z},radius:Math.hypot(x-row.x0,z-row.z0)+5}
-    if(stream)continue
+  if(!stream)layFor(Infinity)
+  if(!stream)for(const row of parts.values()){
     const {distant}=ballast(row,root,gravel,mat)
-    closeTracks(row,root,mat,tieShape,tiePaint)
+    finish(closeTracks(row,root,mat,tieShape,tiePaint))
     distant.visible=false
   }
   // Terrain and walking queries can precede the camera (including on restore).
@@ -829,7 +862,6 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     }
     lamps=sites.flatMap(site=>site.live&&distance(site,eye.x,eye.z)<LIT?site.live.lamps:[])
     if(record(_ctx)&&finite(_ctx.night))lit.color.setScalar(.85+.6*_ctx.night)
-    updateEquipment(eye.x,eye.z)
     // Lay track and bridges before they are seen, a few in a frame. The first always fits.
     const end=performance.now()+STEP
     const waits=(d:number)=>d>DRAWN&&!jumped&&performance.now()>end
@@ -853,6 +885,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       const {center,radius}=sphere
       mesh.visible=Math.hypot(center.x-eye.x,center.z-eye.z)<DRAWN+radius
     }
+    // A journey that begins here has its tracks already. Anyone else who lands beside them waits.
+    if(!plan&&!layFor(jumped&&railNear(eye)?Infinity:PLAN))return
+    updateEquipment(eye.x,eye.z)
     for(const row of parts.values()){
       const bounds=row.sphere??row.approx
       if(!bounds)continue
@@ -870,7 +905,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         if(d>SEEN||waits(d))continue
         ballast(row,root,gravel,mat)
       }
-      if(d<255&&!row.near)closeTracks(row,root,mat,tieShape,tiePaint)
+      if(d<255&&!row.near){
+        // Drawn from 185 m, so there is time to build it over several frames.
+        const work=row.work??=closeTracks(row,root,mat,tieShape,tiePaint)
+        while(row.work&&(d<195||performance.now()<end))if(work.next().done)row.work=undefined
+      }else if(d>408)row.work=undefined
       const seen=inside||!(row.deep??=row.segments.every(({a})=>sight.within(a)))
       if(row.bed)row.bed.visible=seen&&d<DRAWN
       if(row.distant)row.distant.visible=seen&&d<DRAWN&&d>=185
@@ -893,7 +932,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     lit.dispose()
   }
   return {group:root,get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
-    openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,pitFloor,fitGround,prepareGround,shareGround,
+    openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
     keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
       const [x,,z]=plant
       return planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
