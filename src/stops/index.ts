@@ -4,6 +4,7 @@ import {
 } from 'three'
 import {drawnPicture} from '../view/drawn.js'
 import {stopPostInset} from '../core/spatial.js'
+import {displayPost,flagWidth,isIsland,shelterBack,shelterFront,sheltered,signAlong,signDepth} from './footprint.js'
 import type {Point} from '../core/route.js'
 
 type Rect=readonly [x:number,y:number,width:number,height:number]
@@ -94,10 +95,10 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     }
     panel(print,x,y,z,w,h,dir,rect)
   }
-  const back=width-.15, front=Math.max(1.53,back-(island?2.85:1.94)), depth=back-front
+  const back=shelterBack(width), front=shelterFront(width,island), depth=back-front
   const narrow=width<2
-  const flag=narrow?.60:Math.min(.91,width-1.42)
-  const p=narrow?width-stopPostInset:1.41+flag/2, zPole=full?(island?-7.6:-5.25)*side:0
+  const flag=narrow?.60:flagWidth(width)
+  const p=narrow?width-stopPostInset:signDepth(width), zPole=full?-signAlong(island)*side:0
   const lift=full?0:.36, py=2.86+lift
   round(p,(py-.45)/2,zPole,.047,py-.45,steel)
   round(p,island?.02:.06,zPole,.134,island?.20:.12,rubber)
@@ -121,8 +122,8 @@ function build(width:number,shelter:Shelter,side:number):Parts {
       for(const y of [2.13,2.55])box(p-.056,y,0,.12,.046,.065,steel)
     }else{
       box(p,2.65,dz,.075,.075,1.18,steel)
-      round(p,1.34,1.16,.04,2.68,steel)
-      round(p,.053,1.16,.095,.106,rubber)
+      round(p,1.34,displayPost,.04,2.68,steel)
+      round(p,.053,displayPost,.095,.106,rubber)
     }
   } else if(island) {
     const frame=0x252b30, mid=(front+back)/2
@@ -395,8 +396,8 @@ function swedish(destination:string) {return translations[destination] ?? ''}
 export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   platform='1',rows,line='12',destination='Laajasalo',destinationSV=swedish(destination),zone='',width=3.8,side=1,compact=false,scale=1}:StopOptions={}) {
   if(!Number.isFinite(width)||width<1.4) throw new RangeError('Stop needs at least 1.4 m for a clear walking strip')
-  const full=!compact && width>=2.85
-  const shelter:Shelter=!full?'post':code==='H0872'||code==='H0873'?'korkeasaari':'standard'
+  const full=!compact && sheltered(width)
+  const shelter:Shelter=!full?'post':isIsland(code)?'korkeasaari':'standard'
   const key=[width,shelter,side].join('/')
   let cached=stock.get(key)
   if(!cached){
