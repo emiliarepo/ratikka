@@ -125,7 +125,12 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   ])
   if(openings.size)stage.display.localClippingEnabled=true
   layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
-  const fleet=metroFleet(journey,layer,trains,seed)
+  // Trains cast their shadows from where they are in every frame.
+  const traffic=new T.Group()
+  traffic.name='Metro trains'
+  layer.add(traffic)
+  stage.shadows.moving.add(traffic)
+  const fleet=metroFleet(journey,traffic,trains,seed)
   const {cars,updateCars}=fleet
   const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
   function reflectedActors(){
@@ -236,7 +241,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const j=journey
     street?.portals.updateInteriors(eye,j.clock)
     for(const west of westRooms)if('residency' in west)west.residency?.(eye,j.clock)
-    tunnels.update(eye);stations.update(eye,aboard)
+    tunnels.update(eye,stage.city.buried(eye));stations.update(eye,aboard)
     displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []

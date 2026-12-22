@@ -3,6 +3,7 @@ import {Batch,stationRoom,type Point} from '../stations/frame.js'
 import type {Station} from '../stations/index.js'
 import {sidingBore} from './siding.js'
 import type {TapiolaPocket} from '../tapiola-service.js'
+import {HALL,facesMouth,inBore,type Eye,type Mouth} from '../../core/tunnel-sight.js'
 import {alignment,type Direction} from './alignment.js'
 
 type Track=ReturnType<typeof alignment>
@@ -257,17 +258,38 @@ export function createBores(directions:readonly Direction[],stations:readonly St
     if(part.visible)compile(chunk)
     return chunk
   })
+  // A lining is only seen from its own tunnel, a hall or an open mouth. From
+  // inside the rock around it, its outside would float in the air.
+  const mouths=[0,1].flatMap((id):Mouth[]=>{
+    const t=plan.find(p=>p.direction===id)?.track
+    return t?[
+      ...t.start>0?[{at:t.pose(t.start),inner:t.pose(t.start+30)}]:[],
+      ...t.limit<t.end?[{at:t.pose(t.limit),inner:t.pose(t.limit-30)}]:[]
+    ]:[]
+  })
+  function open(eye:Eye){
+    if(mouths.some(m=>facesMouth(eye,m,true)))return true
+    if(junction?.visible(eye.x,eye.y))return true
+    return chunks.some(({centre,radius,owner:{track,a,b,hall}})=>{
+      const away=Math.hypot(centre.x-eye.x,centre.z-eye.z)-radius
+      if(away>HALL)return false
+      if(hall)return true
+      for(let s=a;s<b;s+=6)if(inBore(eye,track.pose(s),track.pose(Math.min(b,s+6))))return true
+      return false
+    })
+  }
   let live=true
   const result={group,chunks:Object.freeze(chunks),
-    update({x,y,z}:{x:number;y:number;z:number}){
+    update({x,y,z}:Eye,buried=false){
       if(!live)return
+      const shut=buried&&!open({x,y,z})
       if(junction)junction.group.visible=junction.visible(x,y)
       for(const chunk of chunks){
         const {group,centre,radius}=chunk
         const height=Math.abs(y-centre.y)
         if(height>=15&&!group.children.length){group.visible=false;continue}
         const distance=Math.hypot(x-centre.x,z-centre.z)-radius
-        group.visible=height<15&&distance<190
+        group.visible=height<15&&distance<190&&!shut
         if(group.visible)compile(chunk)
         // Keep two extra 72 m sections behind a reversing train.
         else if(build==='nearby'&&distance>190+144&&group.children.length){
