@@ -72,8 +72,8 @@ Larger `apartment` buildings without a mapped use are mostly retail, public and 
 [`register.py`](../compiler/register.py) adds the construction year and cladding from the matching register building when the city is next baked. An outline must share more than half of the joint area. Until then the period and share of brick come from a 384 m grid of the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset). The grid describes an area, not any one building. To refresh it:
 
 ```sh
-.venv/bin/python sources/buildings/fetch.py
-.venv/bin/python sources/buildings/priors.py
+.venv/bin/python compiler/sources/buildings/fetch.py
+.venv/bin/python compiler/sources/buildings/priors.py
 ```
 
 The first command downloads about 180 MB. The second rewrites `src/residential/priors.ts`.

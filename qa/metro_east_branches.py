@@ -141,7 +141,7 @@ def branch(route, ways, tags, xy, refs, stops, names, direction, size, cells):
 
 
 def inventory(sources, city):
-    spec = json.loads((ROOT / 'sources/metro/central.json').read_text())
+    spec = json.loads((ROOT / 'compiler/sources/metro/central.json').read_text())
     pbf, feed = sources / 'osm/Helsinki.osm.pbf', sources / 'hsl/hsl.zip'
     manifest, metro = city / 'city.json', city / 'metro.rc'
     pins = {pbf: spec['pbf'], feed: spec['gtfs'], manifest: CITY, metro: METRO}

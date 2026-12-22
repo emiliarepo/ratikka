@@ -7,7 +7,7 @@ import test from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {gzipSync} from 'node:zlib'
 
-const cli=fileURLToPath(new URL('../sources/coastcheck/joins.mjs',import.meta.url))
+const cli=fileURLToPath(new URL('../compiler/sources/coastcheck/joins.mjs',import.meta.url))
 const web=fileURLToPath(new URL('../web/',import.meta.url))
 
 test('coastcheck reads a standalone packed city and distinguishes connected land from its boundary',async()=>{

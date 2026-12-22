@@ -33,7 +33,7 @@ node qa/bridge-walks.mjs web --width
 .venv/bin/python qa/pylon.py --matrix
 ```
 
-`bridge-walks` crosses the end of every walk and cycle strip and returns. `bridge_alignment` compares the deck with the surveyed street strips and flags a centre offset over 0.25 m, a width change over 0.35 m or a turn over 5°. `sources/coastcheck/audit.py web` tests the shore against aerial images.
+`bridge-walks` crosses the end of every walk and cycle strip and returns. `bridge_alignment` compares the deck with the surveyed street strips and flags a centre offset over 0.25 m, a width change over 0.35 m or a turn over 5°. `compiler/sources/coastcheck/audit.py web` tests the shore against aerial images.
 
 ## Piers
 
@@ -118,7 +118,7 @@ Use the [city’s final channel information and map, 10 April 2026][boat]. Value
 | Kruunuvuorensilta main | 20.0 / 20.2 | East of Emäntä, 30 clear opening |
 | Kruunuvuorensilta secondary | 13.8 / 14.0 | Near Laajasalo, both channels have stated minimum width 31 |
 
-[Source hashes and original URLs](../sources/bridges/manifest.tsv) identify the local reference cache under `.local/sources/bridges/`. Keep source documents and imagery there.
+[Source hashes and original URLs](../compiler/sources/bridges/manifest.tsv) identify the local reference cache under `.local/sources/bridges/`. Keep source documents and imagery there.
 
 [7770.pdf]: https://ahjojulkaisu.hel.fi/3F4DF1A8-F106-CB67-A29F-93CF64200000.pdf
 [7771.pdf]: https://ahjojulkaisu.hel.fi/2F6E5B37-EAB2-CE28-9D5B-93CF64C00000.pdf

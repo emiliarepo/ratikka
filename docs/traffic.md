@@ -7,9 +7,9 @@ It covers the controller on streets around tram lines. Every other road uses the
 ## Build
 
 ```sh
-.venv/bin/python sources/traffic/extract.py
-node sources/traffic/compile.mjs
-node sources/traffic/test.mjs
+.venv/bin/python compiler/sources/traffic/extract.py
+node compiler/sources/traffic/compile.mjs
+node compiler/sources/traffic/test.mjs
 ```
 
 The city needs a compiled client in the same `web` folder. The first step reads the pinned [BBBike Helsinki](https://download.bbbike.org/osm/bbbike/Helsinki/Helsinki.osm.pbf) file and the second writes `traffic.rc`. Rebuild when the map, paths, height grid or access rules change. The bundle stores a hash of the city it was made for.
@@ -55,7 +55,7 @@ The sweep replays real departures and reports the duty, the blocker and who wait
 
 The protocol check models reservations only. It does not cover crossing leases, exits or bounded dwell with live traffic.
 
-[`audit_berths.py`](../sources/traffic/audit_berths.py) measures offline where a vehicle's tail clears a junction. It does not show that stopping there is legal. The receiving lanes at Katajanokka (nodes 25413454 and 30556088) and Laajalahti still need a runtime fix, because public layers do not show stop lines or keep-clear areas:
+[`audit_berths.py`](../compiler/sources/traffic/audit_berths.py) measures offline where a vehicle's tail clears a junction. It does not show that stopping there is legal. The receiving lanes at Katajanokka (nodes 25413454 and 30556088) and Laajalahti still need a runtime fix, because public layers do not show stop lines or keep-clear areas:
 
 - The [public areas register](https://avoindata.suomi.fi/data/en_GB/dataset/helsingin-kaupungin-yleisten-alueiden-rekisteri1) puts the four candidate stops inside the carriageway of Ankkurikatu (feature 48718) and Kanavakatu (feature 48398), checked 15 December 2026.
 - The [KAMI street network](https://www.hel.fi/fi/paatoksenteko-ja-hallinto/tietoa-helsingista/kartat-ja-paikkatieto/paikkatiedot-tehokayttoon/digitaaliset-kartat) puts the nearest crossing centrelines 2.36–6.23 m away.

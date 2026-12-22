@@ -166,7 +166,7 @@ def main():
     parser.add_argument('--pbf',type=Path,default=CACHE/'osm/Helsinki.osm.pbf')
     parser.add_argument('--gtfs',type=Path,default=CACHE/'hsl/hsl.zip')
     args = parser.parse_args()
-    pin = json.loads((ROOT/'sources/metro/central.json').read_text())
+    pin = json.loads((ROOT/'compiler/sources/metro/central.json').read_text())
     for name in ('pbf','gtfs'):
         with getattr(args,name).open('rb') as file:
             require(hashlib.file_digest(file,'sha256').hexdigest()==pin[name],'pinned '+name)

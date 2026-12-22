@@ -22,9 +22,8 @@ __pycache__/
 /tests/**/*.mjs
 /scripts/**/*.mjs
 /qa/**/*.mjs
-/sources/**/*.mjs
-/sources/**/*.cjs
 /compiler/**/*.mjs
+/compiler/**/*.cjs
 /media/film/**/*.js
 /desktop/**/*.js
 /desktop/**/*.mjs

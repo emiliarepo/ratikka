@@ -26,7 +26,7 @@ test('texture decoder keeps the CommonJS stdin/stdout contract and cleans up', t
       }
     })
   `)
-  const shell=fileURLToPath(new URL('../sources/textured/decode.cjs',import.meta.url))
+  const shell=fileURLToPath(new URL('../compiler/sources/textured/decode.cjs',import.meta.url))
   const decode=(byte: number)=>spawnSync(process.execPath,[shell,moduleFile],{input:Buffer.of(byte)})
   const good=decode(1)
   assert.equal(good.status,0)

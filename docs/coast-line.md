@@ -155,17 +155,17 @@ A train is drawn up to 520 m from the camera. To let it leave out of sight, the 
 - **The strip** is the 10 tiles the open tracks cross, 5 in the north and 5 in the west. They are baked in full, with one wall round each so that nobody walks there. The `blocked` mask alone does not stop a player. A tile near the present edge is 36–49 kB, so expect about 0.4 MB.
 - **The rest of the margin** has no tiles. The bake only adds its ground, houses and trees to the far view, so the strip doesn't stand alone in the haze. That is 4% more area in `horizon.rc`, at most about 2 MB of 57 MB.
 
-`REGIONAL_INNER` and `REGIONAL_STRIP` in `sources/extent/build.py` hold the numbers, and `inside` in `compiler/geo.py` tells the bake where players can be. The freight tunnel at x 9150 also crosses the northern edge, but nobody sees it.
+`REGIONAL_INNER` and `REGIONAL_STRIP` in `compiler/sources/extent/build.py` hold the numbers, and `inside` in `compiler/geo.py` tells the bake where players can be. The freight tunnel at x 9150 also crosses the northern edge, but nobody sees it.
 
 ### Inputs for the next full bake
 
-The bake after version 2.3.0 takes these together. `python sources/extent/build.py --regional` checks the hashes and stops if a file is missing or different.
+The bake after version 2.3.0 takes these together. `python compiler/sources/extent/build.py --regional` checks the hashes and stops if a file is missing or different.
 
 | Input | Copy into the source cache as | Why |
 | --- | --- | --- |
 | L4131D and L4131F, 2 m heights | `extent/raw/L4131D.tif`, `extent/raw/L4131F.tif` | Replace the 10 m model west of x −12206. The assembler can also download them. |
 | OpenStreetMap strip | `coast/osm/west-strip.osm` | The pinned extract ends at x −20047 |
-| HSY land cover, fetched again | `hri/landcover/` | The present files start at x −19200. Run `python sources/hri/fetch.py` with `--bbox 25475496 6668008 25509864 6692776`. |
+| HSY land cover, fetched again | `hri/landcover/` | The present files start at x −19200. Run `python compiler/sources/hri/fetch.py` with `--bbox 25475496 6668008 25509864 6692776`. |
 
 The new columns and the strip raise the cell count, so `names` in `scripts/city_release_v3.py`, the bounds in `scripts/stage_regional.py` and the horizon need the new numbers. Use the joined extract in `extent/osm/` as the PBF for `ring_city` and `regional_rail`. Hashes are in the [source inventory](sources.md#coast-line-snapshots).
 
@@ -272,7 +272,7 @@ U and L go on to Kirkkonummi, Y to Siuntio and H to Hanko. Each has one stop pat
 | `ring_tiles` | Adds ground tiles in the north | West |
 | `regional_rail` | Scenery tracks, masts, wires and signals | Leave out tracks that have become passenger track |
 | `rata` | Helsinki to Pasila | Nothing |
-| `sources/extent/build.py` | The regional extent from column −108, with the two sheets and the OSM strip | Nothing |
+| `compiler/sources/extent/build.py` | The regional extent from column −108, with the two sheets and the OSM strip | Nothing |
 
 The height model is older than the building work. In 2025 [34,000 m³ of rock was removed](https://vayla.fi/en/-/massive-amount-of-work-carried-out-in-the-espoo-rail-line-project-in-five-weeks) west of Espoo station, and Kilo to Tuomarila got new embankments. Those places need heights from the design maps or a dated photo.
 

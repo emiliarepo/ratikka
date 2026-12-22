@@ -182,7 +182,7 @@ def test_packed_corridor():
 
 
 def test_ground_survey_keeps_portals_and_stops_between_probes(monkeypatch):
-    from sources import ring_ground
+    from compiler.sources import ring_ground
     import numpy as np
 
     track = dict(points=[[0, 0], [0, -13], [0, -30]],
@@ -197,7 +197,7 @@ def test_ground_survey_keeps_portals_and_stops_between_probes(monkeypatch):
 
 
 def test_missing_ring_terrain_fails_closed():
-    from sources.ring_ground import surface
+    from compiler.sources.ring_ground import surface
     import numpy as np
 
     with pytest.raises(ValueError, match='missing MML samples'):

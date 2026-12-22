@@ -18,7 +18,7 @@ def supplement():
         pytest.skip('provide RATIKKA_LOCAL with geometry20 and sources')
     with gzip.open(root/'geometry20/metro.rc') as f:
         trunk = json.load(f)
-    return trunk, compile_vuosaari(root/'sources', trunk)
+    return trunk, compile_vuosaari(root/'compiler/sources', trunk)
 
 
 @pytest.mark.parametrize('i', [0, 1])

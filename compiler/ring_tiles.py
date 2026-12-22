@@ -9,7 +9,7 @@ import rasterio
 from rasterio.warp import reproject, Resampling, transform_bounds
 import shapely as sh
 
-from sources.ring_ground import BASE, NORTH, HASHES, acquire
+from compiler.sources.ring_ground import BASE, NORTH, HASHES, acquire
 from .geo import T, ORIGIN, pack, write, compact
 from .objects import centimetres, encode
 

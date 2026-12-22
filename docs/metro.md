@@ -23,7 +23,7 @@ The Metro has its own simulation in [`src/metro/journey.ts`](../src/metro/journe
 | Departure boards and signs | `displays/` |
 | Seated passengers and platform groups | `passengers/`, `crowd/` |
 | Track beyond the first packed section | `west-extension.ts`, `east-extension.ts` |
-| Compiler | `compiler/metro*.py`, with inputs selected in `sources/metro/` |
+| Compiler | `compiler/metro*.py`, with inputs selected in `compiler/sources/metro/` |
 
 ## Rules for rooms and entrances
 
@@ -92,7 +92,7 @@ Run `.venv/bin/python -m qa.metro_patterns` with the pinned HSL archive. The rep
 - Each station has `id, fi, sv, platform, entrances`. The open ring of four xyz corners follows the eastbound edge west to east, then the westbound edge east to west. Each entrance has `id, label, x, y, z, landing`. The landing is an xyz triple.
 - Each direction has `id, points, limits, stops, trips`. Points are `[s,x,y,z]` with horizontal distance s and rail-top y. Limits are `[s,km/h]` effective until the next change. Stops carry `station, stopId, code, s, side` in travel order. Each trip has `date, id, line, fi, sv, arrivals, departures`. Times use seconds since Helsinki service midnight in stop order.
 
-Output is byte-identical for the same inputs. The compiler checks both raw archives against `sources/metro/central.json` before it reads them.
+Output is byte-identical for the same inputs. The compiler checks both raw archives against `compiler/sources/metro/central.json` before it reads them.
 
 ## Checks
 
