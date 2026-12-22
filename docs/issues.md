@@ -17,6 +17,13 @@ Player report. The client side is fixed on `main`; the public city still has the
 - The trip planner still prints the Swedish name and stop code under each stop.
 - Finnoo’s lift hall, floor guide and through lifts were rebuilt in #533–#554. Walk them once more in the public build with ordinary controls.
 
+### Traffic on every road
+
+- Cars vanish where a main-road bridge has no deck in the city, and come back on the far side. 351 of 428 sections have a gap, about 22 km. Finnoonsilta also has height steps of more than 3 m.
+- Rush-hour queues at Itäkeskus can last about three minutes. Two cars sometimes overlap briefly where roads join, and one jumped 0.76 m on Kehä I.
+- Cars on tram streets do not thin out at night. Roads that touch a tram street have no regional traffic back to the previous junction.
+- Articulated lorries do not bend, and shadows lag slightly at motorway speed.
+
 ### Other map and movement checks
 
 - **Keilaniemi street relief.** Run `python -m qa.street_relief CITY --centre -6465 -647` on both builds. The 3,632-tile city has six path candidates in 7,382 samples within 450 m. Path 1203631565 dips 54 cm below the lower of its two shoulders at (−6317.91, −1051.42). Path 620200501 rises 39 cm above both shoulders at (−6245.4, −860.7). The [audit](../qa/street_relief.py) compares ground four metres each way and reports excursions of at least 15 cm. It covers packed walking and traffic lines. Check other pavement separately. Verify steps, ramps and crossings before changing heights.
