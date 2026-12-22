@@ -125,8 +125,9 @@ def test_known_track_goes_on_where_the_passenger_model_ends():
     assert more[0].tolist()==[0,10,LIMIT] and more[-1,2]==LIMIT-60
 
 
-def test_platform_over_a_crest_does_not_sag():
-    from shapely import Polygon
+def test_platform_over_a_crest_does_not_sag_and_gets_its_open_roof():
+    from shapely import LineString, Polygon
+    from compiler.regional_rail import canopies
     z=np.arange(-5000,-5401,-5.)
     crest=11-((z+5200)/100)**2/2
     data=dict(lines=[dict(points=np.column_stack((x+0*z,crest,z)).tolist()) for x in (0,12)],islands=[],spans=[],points=[])
@@ -137,3 +138,58 @@ def test_platform_over_a_crest_does_not_sag():
     for face in deck['faces']:
         middle=rim[face].mean(axis=0)
         assert abs(middle[1]-.55-np.interp(-middle[2],-z,crest))<.1
+    canopies(data,{'w7':box(1,-5250,11,-5150),'w6':box(3,-5380,9,-5340),'w8':box(20,-5250,30,-5150)},[('Asema',np.array([0,-5200]))],lambda roof:'hsy1' if roof.area>500 else None)
+    roof=deck['canopy']
+    assert [r['id'] for r in deck['roofs']]==['w6']
+    assert (roof['id'],roof['name'])==('hsy1','Asema')
+    assert 5<roof['width']<=8.41
+    assert LineString([p[::2] for p in roof['axis']]).length==pytest.approx(100,abs=1)
+
+
+def test_building_over_passenger_tracks_stands_clear_of_them(tmp_path):
+    import base64
+    import gzip
+    import json
+    from compiler.regional_rail import pack, raise_halls
+
+    def house(key,x0,x1):
+        ring=[[x0,40],[x1,40],[x1,60],[x0,60]]
+        corners=[[(x-96)*100,y,(z-96)*100] for y in (1000,1780) for x,z in ring[:3]]
+        return dict(id=key,rings=[[ring]],base=10.,top=17.8,mesh=False,tri=base64.b64encode(np.array(corners,'<i2').tobytes()).decode())
+
+    walls=[['b1',[]],['b2',[]]]
+    pack(tmp_path/'tiles/0_0.rc',dict(buildings=[house('b1',40,60),house('b2',100,120)],walls=walls))
+    lines=[dict(id='w1',points=[[50,10,10],[50,10,100]]),dict(id='w2',points=[[110,10,10],[110,10,100]])]
+    assert raise_halls(tmp_path,tmp_path/'out',dict(lines=lines,islands=[]),{'w1'})==['b1']
+    with gzip.open(tmp_path/'out/tiles/0_0.rc') as stream:
+        tile=json.load(stream)
+    hall,other=tile['buildings']
+    assert (hall['base'],hall['top'])==(16.2,20.2) and other['base']==10
+    assert tile['walls']==walls[1:]
+    faces=np.frombuffer(base64.b64decode(hall['tri']),'<i2').reshape(-1,3,3)
+    assert faces[:,:,1].min()==1620 and len(faces)==4
+    under=faces[2:].astype(float)
+    assert np.all(np.cross(under[:,1]-under[:,0],under[:,2]-under[:,0])[:,1]<0)
+    assert under[:,:,[0,2]].min(axis=(0,1)).tolist()==[-5600,-5600]
+
+
+def test_stair_house_on_a_platform_becomes_a_way_down_to_the_street():
+    from shapely import LineString
+    from compiler.regional_rail import stairwells
+
+    def island(**extra):
+        return dict(ids=['w9'],points=[[x,27,z] for x,z in ((0,0),(10,0),(10,-100),(0,-100),(0,0))],**extra)
+    decks=[island(scenic=True),island()]
+    blocks={'w1':box(3.2,-60,6.8,-46),'w2':box(3,-30,7,-20),'w3':box(-9,-60,-5,-46)}
+    flights={'w4':(LineString([(5,-40),(5,-60)]),33,True),'w5':(LineString([(5,-46),(5,-49)]),9,True),
+             'w6':(LineString([(5,-20),(5,-30)]),None,True)}
+    # The street runs under the platform at 21 m. The stairs of w6 lead nowhere lower.
+    stairwells(dict(islands=decks),blocks,flights,lambda block:'hsy7' if block.bounds[1]==-60 else None,
+               lambda x,z:21 if z>-45 else 27 if z<-55 else 24)
+    well,=decks[0]['wells']
+    assert well==dict(id='w4',house='hsy7',width=3.2,steps=33,open=14.,points=[[5.,27.,-60.],[5.,21.,-40.]])
+    assert 'wells' not in decks[1]
+    decks[0].pop('wells')
+    stairwells(dict(islands=decks),blocks,{'w4':(flights['w4'][0],None,False)},lambda block:None,lambda x,z:21 if z>-45 else 27)
+    ramp,=decks[0]['wells']
+    assert (ramp['steps'],ramp['house'])==(0,'w1')

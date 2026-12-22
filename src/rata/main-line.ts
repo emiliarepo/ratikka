@@ -58,9 +58,10 @@ export function joinIslands(islands:Platform[]){
 }
 
 // Clip each packed triangle around the station's stairwells, ramps and lifts.
-export function islandPaving(m:Batch,triangle:Point[],{pose,holes,colour}:NonNullable<ReturnType<typeof islandOpenings>>){
+export function islandPaving(m:Batch,triangle:Point[],{pose:shared,holes,colour}:
+  {pose:LinePose,holes:{pose?:LinePose,r:number,s:number,w:number,l:number}[],colour:number}){
   let pieces=[triangle]
-  for(const {r,s,w,l} of holes){
+  for(const {pose=shared,r,s,w,l} of holes){
     const outside:Point[][]=[]
     for(let poly of pieces){
       for(const [axis,sign,edge] of [[across,1,r-w/2],[across,-1,r+w/2],[along,1,s-l/2],[along,-1,s+l/2]] as const){

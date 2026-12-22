@@ -13,8 +13,8 @@ export interface Departure {
 export type Departures=(berth:Berth,clock:number,count?:number)=>readonly Departure[]
 
 /** Trains as the stored timetable runs them. */
-export const timetabled=(table:Pick<Timetable,'next'>):Departures=>({key,index,line,to,track},clock,count=1)=>
-  table.next(key,index,clock,count).map(({scheduled,departure})=>({line,to,scheduled,expected:departure,track,cancelled:false}))
+export const timetabled=(table:Pick<Timetable,'next'>):Departures=>({keys,index,line,to,track},clock,count=1)=>
+  keys.flatMap(key=>table.next(key,index,clock,count)).sort((a,b)=>a.departure-b.departure).slice(0,count).map(({scheduled,departure})=>({line,to,scheduled,expected:departure,track,cancelled:false}))
 
 export const ROW=128,WIDTH=512
 const navy='#132758',amber='#ffd25a',red='#ff9a86'

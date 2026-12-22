@@ -1,6 +1,6 @@
 import {isTrain,trainNames,trainStock} from '../core/train-type.js'
 import {lineStock} from '../metro/stock.js'
-import type {Routes} from '../core/route.js'
+import {lineKey,type Routes} from '../core/route.js'
 import type {Session,SessionTraffic,StartOptions} from '../core/session.js'
 import type {Tile} from '../core/spatial.js'
 import type {Direction} from '../linjat/model.js'
@@ -62,7 +62,7 @@ export function vehicles(directions:readonly FinderDirection[],g:Pick<Session,"t
   const out:VehicleRow[]=[]
   for(const entry of g.traffic){
     if(isWork(entry.stock))continue
-    const dir=directions.find(d=>d.key===entry.key)
+    const key=lineKey(g.routes,entry.key),dir=directions.find(d=>d.key===key)
     if(!dir?.ride||entry.parked||entry.uid===g.controlled||entry.active===false)continue
     const route=g.routes[entry.key],{x,z}=route.pose(entry.s)
     const stop=dir.stops[entry.stop>=0?entry.stop:route.next(entry.s)]
