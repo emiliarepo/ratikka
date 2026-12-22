@@ -26,7 +26,7 @@ The reverse view of B's local doors, stair turn, tactile paths and exact glazing
 
 ## Integration
 
-Use one `soukkaTerrainRoom` for station 2000109. Only the local Kivenlahti client supplies the pinned 6,508-cell terrain. The room reads both tiles in `soukkaTileKeys`, checks each source mesh by face count and SHA-256, then fits the doors against the hydrated tiles. A and B share bw41446253. C uses bw897304227. The covered plaza at B uses bw1109614273. Keep the canopy above the pedestrian opening.
+The `open` function in `access.ts` builds the room for station 2000109. Only the local Kivenlahti client supplies the pinned 6,508-cell terrain. The room reads both tiles in `soukkaTileKeys`, checks each source mesh by face count and SHA-256, then fits the doors against the hydrated tiles. A and B share bw41446253. C uses bw897304227. The covered plaza at B uses bw1109614273. Keep the canopy above the pedestrian opening.
 
 A missing tile, changed shell or failed apron check leaves opaque doors and indoor circulation. Replacement tiles must pass the same checks. Both C openings share one map entry. Walking saves resume beyond the apron. Dispose the room with the station to restore its original entrances.
 

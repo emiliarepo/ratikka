@@ -15,7 +15,7 @@ import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import {finnooWestPortals} from '../web/stations/metro/finnoo/finnoonsilta.js'
 import {escalatorHeight} from '../web/stations/parts/escalator/index.js'
 import {meritiePortals} from '../web/stations/metro/finnoo/meritie.js'
-import {createFinnooWest,finnooTerrainRoom,finnooWestRoom,fitFinnooWest} from '../web/stations/metro/finnoo/west.js'
+import {createFinnooWest,open,finnooWestRoom,fitFinnooWest} from '../web/stations/metro/finnoo/west.js'
 import {pesInterior} from '../web/stations/parts/platforms/finnoo-kaitaa.js'
 import {Batch,stationFrame,type Station,type Point} from '../web/stations/parts/platforms/frame.js'
 import {signs} from '../web/stations/parts/platforms/finishes.js'
@@ -747,7 +747,7 @@ test('Finnoo opens on the planned plaza and refuses ground between the two level
     const ground=finnooGround(),copy=structuredClone(station)
     ground.tiles.get('-69_10')!.h.fill(level)
     const reader={read:async(key:string)=>ground.tiles.get(key)!}
-    const room=await finnooTerrainRoom([copy],'light',{ground,reader,suppressed:new Set()})
+    const room=await open({stations:[copy],quality:'light',ground,reader,suppressed:new Set()})
     assert.equal(room.points.length,doors,String(level))
     room.dispose()
   }
@@ -773,7 +773,7 @@ test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!
       if(!city)ground.tiles.get('-69_9')!.h.fill(211)
       const room=finnooWestRoom([stop],'light',ground)
       t.after(room.dispose)
-      for(const [key,tile] of ground.tiles)ground.tiles.set(key,await room.fitTile!(tile))
+      for(const [key,tile] of ground.tiles)ground.tiles.set(key,await room.street.fitTile!(tile))
       assert.deepEqual(room.points.map(p=>p.label),['A','B','C'])
       const journey=new MetroJourney(service,island.obstacles,undefined,new Map([[station.id,room.walk]]))
       const index=(d:number)=>service.routes[d].stations.indexOf(stop)
@@ -943,7 +943,7 @@ test('Finnoo checks resident street grades, obstructions and neighbouring contac
       return tile
     }}
     const suppressed=new Set(['other']),copy=structuredClone(station)
-    const room=await finnooTerrainRoom([copy],'light',{ground,reader,suppressed})
+    const room=await open({stations:[copy],quality:'light',ground,reader,suppressed})
     const clear=fault==='clear'
     assert.equal(room.points.length,clear?3:0,fault)
     assert.equal(copy.entrances.length,clear?3:0)
@@ -955,7 +955,7 @@ test('Finnoo checks resident street grades, obstructions and neighbouring contac
       assert.equal(ground.move({...edge},c-a,d-b),false)
       // Unbanked ground leaves the plaza standing above the street.
       assert.equal(ground.move({...edge},e-a,f-b),false)
-      for(const [key,tile] of ground.tiles)ground.tiles.set(key,await room.fitTile!(tile))
+      for(const [key,tile] of ground.tiles)ground.tiles.set(key,await room.street.fitTile!(tile))
       const pose={...edge}
       assert.ok(ground.move(pose,e-a,f-b))
       assert.ok(ground.move(pose,a-e,b-f))

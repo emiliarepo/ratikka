@@ -61,12 +61,12 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
       c.font='bold 92px Arial'
       c.fillText(label,512,130,955)
     })
-    const face=new Mesh(new PlaneGeometry(3.24,.61),material)
+    const face=new Mesh(new PlaneGeometry(3.04,.57),material)
     face.rotation.y=Math.atan2(p.tx,p.tz)
     face.position.set(p.x,p.y,p.z)
     face.userData.dispose=()=>{material.map?.dispose();face.geometry.dispose();face.material.dispose()}
     root.add(face)
-    m.axis(p,0,0,-.055,3.3,.67,.092,steel)
+    m.axis(p,0,0,-.055,3.1,.63,.092,steel)
   }
   function northRamp(id:string,a:Point,b:Point,name:string,exit:string,mural?:number[]){
     const [x,,z]=a,[bx,h,bz]=b
