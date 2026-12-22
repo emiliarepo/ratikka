@@ -12,8 +12,9 @@ export interface Room {
   /** Corners of the floor in order round the room, each with its height. */
   rim:readonly Point[]
   /** Sides without a wall, each by its first corner: another room, a stair or the open air goes on there.
-   * With a height, a wall hangs over the opening, from the ceiling up to there. */
-  open?:Readonly<Record<number,number|true>>
+   * With a height, a wall hangs over the opening, from the ceiling up to there.
+   * Railings and windows stop people, but not the view. */
+  open?:Readonly<Record<number,number|true|'rail'|'window'>>
   /** From the floor to the ceiling, or how high the walls of a room without a ceiling reach (N2000). */
   height:number|{walls:number}
   finish:Finish
@@ -53,6 +54,8 @@ const CLEAR=.28
 const ROOF=.35
 /** The ground over a sloping room is measured in parts this long. */
 const PART=5
+/** The low wall under a window. */
+const SILL=.5
 const PIXELS=512
 
 function tilePicture({size:[w,h],joint,rows=['#999'],columns,grain=10}:Tiles){
@@ -125,8 +128,27 @@ function aside(a:Point,b:Point,x:number,z:number){
   return Math.hypot(a[0]+t*dx-x,a[2]+t*dz-z)
 }
 
+/** A glass wall between posts, over a low wall. The heights at both ends are those of the floor. */
+export function windows(a:Point,b:Point,height:number,m:Batch,glass:Batch){
+  const length=Math.hypot(b[0]-a[0],b[2]-a[2]),n=Math.max(1,Math.round(length/2.4))
+  const at=(t:number,h:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t+h,a[2]+(b[2]-a[2])*t]
+  m.quad(at(0,-.02),at(1,-.02),at(1,SILL),at(0,SILL),0xd8d9d5)
+  glass.quad(at(0,SILL),at(1,SILL),at(1,height),at(0,height),0xa9c3c6)
+  for(const h of [SILL,height-.05])m.beam(at(0,h),at(1,h),.12,.1,0x4a5257)
+  for(let i=0;i<=n;i++)m.beam(at(i/n,0),at(i/n,height),.1,.1,0x4a5257)
+}
+function railing(a:Point,b:Point,m:Batch,glass:Batch){
+  const n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[2]-a[2])/1.6)),up=([x,y,z]:Point,h:number):Point=>[x,y+h,z]
+  glass.quad(up(a,.08),up(b,.08),up(b,.95),up(a,.95),0xa9c3c6)
+  m.beam(up(a,1.05),up(b,1.05),.05,.05,0xa9b0b3)
+  for(let i=0;i<=n;i++){
+    const t=i/n
+    m.post([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],.022,1.05,0xa9b0b3)
+  }
+}
+
 /** Draw the rooms of one station and say where people can walk. */
-export function passages(rooms:readonly Room[],m:StationBatch,root:Group){
+export function passages(rooms:readonly Room[],m:StationBatch,root:Group,glass:Batch){
   const cuts:Cut[]=[],own:Material[]=[]
   type Look={floor:Clad,wall:Clad,rest:Batch,finish:Finish,top?:number}
   // Lamps light a closed room, the sky an open one, so they never share a material.
@@ -153,7 +175,10 @@ export function passages(rooms:readonly Room[],m:StationBatch,root:Group){
     let run=0
     for(const [i,a] of rim.entries()){
       const b=rim[(i+1)%rim.length],length=Math.hypot(b[0]-a[0],b[2]-a[2])
-      const gap=open[i],over=([,y]:Point)=>tall?y+tall:walls
+      const side=open[i]
+      if(side==='rail')railing(a,b,m,glass)
+      if(side==='window')windows(a,b,tall??1.8,m,glass)
+      const gap=side==='rail'||side==='window'?true:side,over=([,y]:Point)=>tall?y+tall:walls
       const from=gap?over:([,y]:Point)=>y-.02,to=gap?()=>typeof gap==='number'?gap:0:over
       if(gap!==true){
         const corner=([x,y,z]:Point,h:number,u:number)=>look.wall.corner([x,h,z],u,h-y)
@@ -215,7 +240,7 @@ export function passages(rooms:readonly Room[],m:StationBatch,root:Group){
       const known=s.flatMap(a=>r.flatMap(b=>{const [x,,z]=xyz(pose,b,0,a);return floor(x,z)??[]}))
       cuts.push({p:pose,s,r,below:(n>1&&known.length?Math.max(...known):high)+tall+ROOF})
     }
-    const solid=rim.flatMap((a,i)=>open[i]?[]:[[a,rim[(i+1)%rim.length]] as const])
+    const solid=rim.flatMap((a,i)=>open[i]===true||typeof open[i]==='number'?[]:[[a,rim[(i+1)%rim.length]] as const])
     const xs=rim.map(p=>p[0]),zs=rim.map(p=>p[2])
     return {id:room.id,pose,floor,walls:solid,posts,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}
   })

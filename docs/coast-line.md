@@ -326,7 +326,7 @@ Positions, step counts and lift doors come from OpenStreetMap, and floors from t
 - The lifts at Vantinportti in Kauklahti. HSL's map shows one for each platform.
 - Valimo's lift is mapped at the foot of the stairs. The plan moves it 1.7 m west, clear of them. A photo shows it beside the stairs.
 - Escalators at Espoo, for now ordinary stairs. The stairs and lift on the south side of the hall are left out, because that way is closed.
-- Walls, ceilings and lights in the passages of every station except Leppävaara. The others have only floors and the cut in the ground.
+- Walls, ceilings and lights in the passages of every station except Leppävaara, Espoo and Kilo. The others have only floors and the cut in the ground.
 - The ways to the bus stops at Kauniainen and past the temporary fences.
 
 #### Finish a station with data
@@ -335,13 +335,27 @@ Leppävaara is the pattern: [`leppavaara-plan.ts`](../src/stations/rail/leppavaa
 
 | Field | What it makes |
 | --- | --- |
-| `rooms` | Floor, walls, ceiling, lamps, pillars and lanes of a passage or ramp, the cut in the ground and where people can walk. Neighbouring rooms share the corners of their opening. A room with `height: {walls}` is open to the sky. A number in `open` hangs a wall over the opening, up to that height. |
+| `rooms` | Floor, walls, ceiling, lamps, pillars and lanes of a passage or ramp, the cut in the ground and where people can walk. Neighbouring rooms share the corners of their opening. A room with `height: {walls}` is open to the sky. A number in `open` hangs a wall over the opening, up to that height, and `'rail'` and `'window'` put a railing or glass there. |
 | `signs` | Blue signs with two faces, arrows and square track numbers. One picture and one draw for the station. |
 | `roofs` with `glass` | A glass roof on one row of posts, with name boards and track numbers. `ownRoofs` drops the roofs of the city. |
+| `roofs` with `wood` | Dark roofs with a wooden ceiling, on slabs or round posts. They lean up to the track, or up to both sides, and can have a line of light along the edge. |
+| `vaults`, and `vault` on a way | A round glass roof over stairs and the lift beside them, with a clock in a tall arch round the lift. |
+| `edges`, `fences` | The new light paving with its bands along the track, and a black fence between the tracks. |
 | `walks` with `glass` | Stairs under glass on a white lattice. |
-| `walls`, `covers`, `frames`, `fronts` | Walls beside an entrance, glass over a ramp, blue frames over the tracks, a lit shop front. |
+| `walls`, `windows`, `covers`, `frames`, `fronts` | Walls beside an entrance and other plain blocks, glass walls, glass over a ramp, blue frames over the tracks, a lit shop front. |
 
 A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` checks that every opening leads somewhere and that signs hang above people's heads. For each new station, add a walk like Leppävaara's to every stair, lift and street. Run it with `RATIKKA_CITY=path/to/city` to compare the street ends with the ground of a baked city.
+
+[`espoo-plan.ts`](../src/stations/rail/espoo-plan.ts) shows a hall over the tracks, with stairs that come up through openings in its floor. Its outline, stairs and lifts are mapped. The finishes inside, the ceiling of 3.4 m, the size of the openings and the columns are guesses, because no photo shows them. The closed south side is a plain block.
+
+[`kilo-plan.ts`](../src/stations/rail/kilo-plan.ts) measures along and across the passage from the foot of the stairs. OpenStreetMap has the passage, the stairs, the lift and both roofs. The photo from the air shows that the vault goes on past the lift, over the passage. These are estimates:
+
+- The vault: 34 m long and 6.2 m wide, measured on that photo.
+- The arch: 10.6 m high, from the photo towards Kera.
+- The passage: no photo shows it, so it has plain concrete panels and two rows of lamps.
+- The bridge for the new tracks: a plain slab.
+- The stairs to Kilonkartanontie: 40 steps, from the climb. HSL's map shows a roof over them. The game has the same glass stairs as at Ring I.
+- The letters A to D: where they hang.
 
 At Leppävaara these are estimates: the ceiling of 2.7 m, the slope and shape of both ramps, and the pillar spacing. The way to Ratsusola runs straight along Sello's front, up to 5 m north of the map line, because Sello's walls in the city stand there.
 
@@ -353,7 +367,7 @@ What gives each place its look, from the [photos](#photos):
 | Pitäjänmäki | Red sheet-metal roof with cream timber rafters on blue-grey steel posts. Long glazed stair up to the footbridge. Painted landscape on the hall wall south of platform 4. Old station house with a red roof to the north. |
 | Mäkkylä | No recent photo. |
 | Leppävaara | Wide glass roofs on one row of dark blue posts, blue beams over the tracks. White steel stairs with glass roofs up to Ring I. Passage with brown and green floor tiles, dark walls with round pictures, white ceiling. |
-| Kilo | Dark roofs with a warm wooden ceiling on dark slabs. Ribbed glass vault over the stairs, and a clock in a tall steel arch. Black fence between the tracks. |
+| Kilo | Dark roofs with a warm wooden ceiling on dark slabs. Ribbed glass vault over the stairs, and a clock in a tall arch of pale stone with steel braces. Black fence between the tracks. |
 | Kera | Dark steel footbridge between three glazed towers, no platform roof. Work sites all around. |
 | Kauniainen | Dark roofs with a wooden ceiling and a light strip along the edge, thick black round posts. Board-marked concrete in the passage. Old station house in yellow with a red roof. |
 | Koivuhovi | One wide roof like a shallow V, with a wooden ceiling, black round posts and glass along the edges. |
