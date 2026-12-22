@@ -15,6 +15,7 @@ import {helsinkiTime} from '../travel/session.js'
 import {Ground} from '../town/ground/spatial.js'
 import {createMap} from './map/index.js'
 import {skyNames,tell} from './title.js'
+import {roomy} from './map/roomy.js'
 import {releases} from './releases.js'
 import {shiftPage,type FinishedShift} from './shift-page.js'
 import type {Session,StartOptions,JourneyMode} from '../travel/session.js'
@@ -34,7 +35,7 @@ type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
   appearance:Appearance
   season:Season;weather:Weather;live:boolean;time:number|null;quality:number;ultra:boolean;resolution:number;shadows:boolean;reflections:boolean
-  optics:boolean;fps:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
+  optics:boolean;fps:boolean;minimap:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
   gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
   muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number;inspectors:boolean
 }
@@ -188,6 +189,7 @@ export class Pages{
     this.screen.hidden=false
     if(diagram){
       this.map.show({key:diagram.key})
+      this.map.focus(diagram.player.x,diagram.player.z,2600)
       this.map.update(diagram)
     }
     this.focus()
@@ -269,6 +271,7 @@ export class Pages{
         slider('resolution','Render scale',55,125,5,Math.round(s.resolution*100))+
         toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Scene reflections',s.reflections)+
         (s.quality>(touch?1:0)?toggle('optics','Sun shafts and contact shadows',s.optics):'')+
+        (roomy()?toggle('minimap','Minimap',s.minimap):'')+
         toggle('fps','Performance monitor',s.fps)+
         graphicsSwitch()+
         '<p class="explain">'+(touch?'Sun shafts need High scenery on a phone or tablet, and sun shadows.':'Light skips atmospheric effects. Sun shafts need sun shadows.')+' Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>'+

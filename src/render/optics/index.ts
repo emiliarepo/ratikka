@@ -3,6 +3,7 @@ import {localLights, type LightCity, type LightTime} from './lamps.js'
 import type {Sky} from '../weather.js'
 import {createDistantSun,type CasterCity} from './distance.js'
 import {cinemaVertex,createCinema,type CinemaFrame} from './cinema.js'
+import {cityDepth,reversed} from '../depth.js'
 import {field, gather, settle, smooth, extract, blur, composite} from './shaders.js'
 
 // The stage owns the lights, reflection camera, exposure and drawing buffer.
@@ -15,8 +16,14 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)
   const supported = samples instanceof Int32Array && samples.includes(4)
   const hdr = new T.WebGLRenderTarget(1, 1, {
-    type: T.HalfFloatType, samples: 4, depthTexture: new T.DepthTexture(1, 1)
+    type: T.HalfFloatType, samples: 4, depthTexture: cityDepth(renderer)
   })
+  // The canvas has fixed-point depth, too coarse when reversed. Without the
+  // passes below, the city is drawn here as if it were the canvas.
+  const plain = reversed(renderer) ? new T.WebGLRenderTarget(1, 1, {
+    samples: 4, colorSpace: T.SRGBColorSpace, internalFormat: 'RGBA8', depthTexture: cityDepth(renderer)
+  }) : null
+  if (plain) Object.assign(plain, {isXRRenderTarget: true})
   const buffer = () => new T.WebGLRenderTarget(1, 1, {type:T.HalfFloatType, depthBuffer:false})
   const raw = buffer(), lighting = buffer(), bright = buffer(), wide = buffer(), glow = buffer()
   const near = buffer(), indirect = buffer(), spread = buffer(), halo = buffer()
@@ -52,9 +59,10 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
   const fields = [pass(field,{TAPS:5,STEPS:8}),pass(field,{TAPS:6,STEPS:9,WINDOW_LIGHT:1}),pass(field,{TAPS:16,STEPS:24,WINDOW_LIGHT:1,FAR_STEPS:16})]
   const collect = [pass(gather,{TAPS:14,REACH:'5.2'}),pass(gather,{TAPS:34,REACH:'9.'})], resolve = pass(settle)
   const denoise = pass(smooth), highlight = pass(extract), filter = pass(blur), finish = [pass(composite,{SMEAR:6},cinemaVertex),pass(composite,{SMEAR:16},cinemaVertex)]
+  const copy = pass('uniform sampler2D source; varying vec2 vUv; void main(){ gl_FragColor=texture2D(source,vUv); }')
   const triangle = new T.Mesh(geometry,finish[0])
   triangle.frustumCulled = false
-  const screen = new T.Camera()
+  const screen = new T.OrthographicCamera()
   let tier = 0
 
   function resize() {
@@ -85,6 +93,14 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     lights.release()
   }
 
+  function canvas() {
+    if (plain) {
+      renderer.getDrawingBufferSize(size)
+      plain.setSize(Math.max(1,size.x),Math.max(1,size.y))
+    }
+    return plain
+  }
+
   function draw(material:T.ShaderMaterial,target:T.WebGLRenderTarget|null) {
     triangle.material = material
     renderer.setRenderTarget(target)
@@ -100,7 +116,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     renderer.getScissor(scissor)
     try {
       shadow.autoUpdate=shadow.needsUpdate=false
-      if(supported&&quality>=1&&!target)renderer.setRenderTarget(hdr)
+      if(!target)renderer.setRenderTarget(supported&&quality>=1?hdr:canvas())
       renderer.setScissor(0,0,1,1)
       renderer.setScissorTest(true)
       renderer.render(scene,camera)
@@ -116,12 +132,25 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
   function render(ctx:LightTime&CinemaFrame,quality=2,blur=false) {
     if (!supported || quality < 1 || renderer.getRenderTarget()) {
       if (quality < 1) release()
-      renderer.render(scene,camera)
+      const target = renderer.getRenderTarget() ? null : canvas()
+      if (!target) {
+        renderer.render(scene,camera)
+        return
+      }
+      try {
+        renderer.setRenderTarget(target)
+        renderer.render(scene,camera)
+        u.source.value = target.texture
+        draw(copy,null)
+      } finally {
+        renderer.setRenderTarget(null)
+      }
       return
     }
     const next = quality >= 3 ? 3 : quality >= 2 ? 2 : 1
     renderer.getDrawingBufferSize(size)
     if (tier !== next || size.x !== hdr.width || size.y !== hdr.height) {
+      if (!tier) plain?.dispose()
       tier = next
       resize()
     }
@@ -185,7 +214,8 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
   function dispose() {
     lights.dispose()
     distance.dispose()
-    for (const resource of [...targets,...fields,...collect,resolve,denoise,highlight,filter,...finish,geometry]) resource.dispose()
+    plain?.dispose()
+    for (const resource of [...targets,...fields,...collect,copy,resolve,denoise,highlight,filter,...finish,geometry]) resource.dispose()
   }
   return {supported,render,warmStreet,resize,release,dispose}
 }

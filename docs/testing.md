@@ -33,6 +33,10 @@ The [surface scan](../qa/surface_sanity.py) adds a `sanity` section for steep su
 4. Check [neighbouring roofs](terrain.md), transport layers, entry paths, arcades and access on foot before extending a wall. Pair the [pavement review](terrain.md) with the separate [bridge landing checks](bridges.md). Confirm the [cross-draw findings](terrain.md) with a moving camera. Occluded faces and intentional layers can produce pairs.
 5. Keep the physical and visual tests. A clean comparison is not proof that every sidewalk or roof in the city is correct. The path scan looks for specific short breaks, and the wall scan omits sloping feet. The landmark probe covers registered bearings. The opaque audit covers the listed models, independent of how often the player sees them.
 
+### Judge a general bake rule
+
+Run `PYTHONPATH=. .venv/bin/python -m qa.bake_faults STAGE/city --json .local/faults.json` before and after a full bake. It counts leaning walls, steep soft ground, kerb teeth, broken bands of paving, scraps in lawns and empty tree grates over the whole city, and lists the worst places near tram lines. `--before OLD.json` prints the old counts beside the new ones. A lower count is not proof: look at a few of the places.
+
 ### Inspect station neighbourhoods
 
 Use the same city directory for all checks. The readers support raw compiler heights and compact web heights. For a web release, verify the [city inventory](web-edition.md) first.

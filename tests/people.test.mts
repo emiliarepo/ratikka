@@ -1,0 +1,201 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {InstancedMesh,Mesh,Vector3,type BufferAttribute,type DataTexture,type Group} from 'three'
+import {createLife,type StreetPerson} from '../web/life/people/index.js'
+import {setCostumes} from '../web/life/people/costumes.js'
+import {buildFigure,type Detail} from '../web/life/people/body/figure.js'
+import {boneCount,limb,UNIT} from '../web/life/people/body/clay.js'
+import {lookOf,type Role} from '../web/life/people/body/look.js'
+import {suitOf} from '../web/life/people/body/suit.js'
+import {keepClear} from '../web/life/people/clear.js'
+import {setSmallCrowd} from '../web/life/people/budget.js'
+import {rooms} from '../web/life/people/skin.js'
+
+const seasons=['spring','summer','autumn','winter']
+const person=(id:number,more:Partial<StreetPerson>={}):StreetPerson=>({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',...more})
+
+const bodies=(group:Group)=>group.children.filter((m):m is Mesh=>m instanceof Mesh&&!(m instanceof InstancedMesh)&&m.visible)
+/** The points that a mesh really draws. */
+function used({geometry}:Mesh){
+  const index=geometry.index!,out=new Set<number>(),{start,count}=geometry.drawRange
+  for(let i=start;i<start+count;i+=3){
+    const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2)
+    if(a!==b&&b!==c&&a!==c)out.add(a).add(b).add(c)
+  }
+  return out
+}
+interface Point {row:number;bones:readonly [number,number];at:Vector3}
+/** Every corner that the graphics card gets, in the world, as the shader places it. */
+function corners(group:Group){
+  const out:Point[]=[]
+  for(const mesh of bodies(group)){
+    const {position,skin}=mesh.geometry.attributes as Record<string,BufferAttribute>
+    const {data,width}=(mesh.userData.pose as {value:DataTexture}).value.image as {data:Float32Array;width:number}
+    for(const v of used(mesh)){
+      const [a,b,t,row]=[skin.getX(v),skin.getY(v),skin.getZ(v)/65535,skin.getW(v)],from=row*width*4
+      const p=[position.getX(v)/UNIT,position.getY(v)/UNIT,position.getZ(v)/UNIT,1]
+      const [x,y,z]=[0,1,2].map(r=>p.reduce((n,q,k)=>{
+        const at=(bone:number)=>data[from+8+bone*12+r*4+k]
+        return n+q*(at(a)*(1-t)+at(b)*t)
+      },0))
+      const [px,py,pz,size,cos,sin]=data.subarray(from,from+6)
+      if(size)out.push({row,bones:[a,b],at:new Vector3(px+cos*x+sin*z,py+y,pz+cos*z-sin*x)})
+    }
+  }
+  return out
+}
+const bounds=(points:readonly Point[])=>{
+  const low=new Vector3(Infinity,Infinity,Infinity),high=low.clone().negate()
+  for(const {at} of points){low.min(at);high.max(at)}
+  return {low,high}
+}
+
+test('an id is one person in every season and scene',()=>{
+  for(let id=1;id<400;id+=7){
+    const {face,skin,age,height,hair,iris,beard}=lookOf(id,'summer')
+    for(const season of seasons){
+      const other=lookOf(id,season)
+      assert.deepEqual([other.face,other.skin,other.age,other.height,other.hair,other.iris,other.beard],[face,skin,age,height,hair,iris,beard])
+    }
+    assert.deepEqual(lookOf(id,'winter'),lookOf(id,'winter'))
+  }
+})
+
+test('a crowd is varied in age, size, skin, hair and clothes',()=>{
+  const crowd=Array.from({length:300},(_,i)=>lookOf(600000+i,'autumn')),kinds=<T,>(of:(l:typeof crowd[number])=>T)=>new Set(crowd.map(of)).size
+  assert.equal(new Set(crowd.map(l=>JSON.stringify(l))).size,300)
+  assert.ok(kinds(l=>l.skin)>=9)
+  assert.ok(kinds(l=>l.hair)>=12)
+  assert.ok(kinds(l=>l.top)>=7)
+  assert.ok(crowd.some(l=>l.age<12)&&crowd.some(l=>l.age>75))
+  const heights=crowd.map(l=>l.height*1.76)
+  assert.ok(Math.min(...heights)<1.35&&Math.max(...heights)>1.85&&Math.max(...heights)<2.1)
+  assert.ok(crowd.filter(l=>l.girth>1.12).length>20)
+})
+
+for(const level of [0,1,2] as const)test(`every body at level ${level} is whole and fits its room`,()=>{
+  const roles:Role[]=[{},{officer:true},{robe:true},{cycling:true},{wears:'cap' as const},{suit:suitOf(5)}]
+  for(let i=0;i<72;i++){
+    const id=1000+i*37,role=roles[i%7]??{},form=buildFigure(lookOf(id,seasons[i%4],role.suit?{suit:suitOf(id)}:role),level as Detail)
+    assert.ok(form.vertices<=rooms[level].vertices&&form.index.length<=rooms[level].faces*3)
+    assert.ok(form.skin.every((v,i)=>i%4>1||v<boneCount))
+    assert.ok(form.index.every(v=>v<form.vertices))
+    let low=Infinity,high=-Infinity
+    for(let v=1;v<form.position.length;v+=4){low=Math.min(low,form.position[v]);high=Math.max(high,form.position[v])}
+    low/=UNIT;high/=UNIT
+    assert.ok(low>-.005&&low<.01&&high>1.68&&high<2.35,`${low} to ${high}`)
+  }
+})
+
+test('palms meet the pole and planted soles stand on the deck',()=>{
+  const life=createLife()
+  for(const side of [-1,1])for(let i=0;i<24;i+=3){
+    const id=510000+i
+    life.update({time:i,season:'summer',people:[person(id,{x:.3*side,y:.36,yaw:-side*Math.PI/2,hand:side,grip:1})],eye:null})
+    const points=corners(life.group)
+    assert.ok(Math.abs(bounds(points).low.y-.36)<.012,`${bounds(points).low.y}`)
+    const hand=bounds(points.filter(p=>p.bones.includes(limb(side,'fingers'))))
+    // The pole stands .303 m in front of the shoulder line and .21 m to the side.
+    const near=(from:number,to:number,at:number)=>assert.ok(at>from-.045&&at<to+.045,`${at} in ${from} to ${to}`)
+    near(hand.low.x,hand.high.x,side*.603)
+    near(hand.low.z,hand.high.z,.21)
+  }
+  life.dispose()
+})
+
+test('a crowd takes a few draws, and nobody is drawn twice while the detail changes',()=>{
+  const life=createLife(),people=Array.from({length:40},(_,i)=>person(700+i*3,{x:i*.8}))
+  // The first updates give everybody a body.
+  for(let i=0;i<2;i++)life.update({time:0,season:'winter',people,eye:{x:0,y:1.6,z:-1}})
+  for(let step=0;step<=40;step+=2){
+    life.update({time:step/30,season:'winter',people,eye:{x:step*.8,y:1.6,z:-1}})
+    assert.ok(bodies(life.group).length<=6)
+    const shelves=new Map<number,Set<unknown>>()
+    for(const mesh of bodies(life.group)){
+      const {skin}=mesh.geometry.attributes
+      for(const v of used(mesh))shelves.set(skin.getW(v),(shelves.get(skin.getW(v))??new Set()).add(mesh))
+    }
+    assert.equal(shelves.size,40)
+    assert.ok([...shelves.values()].every(s=>s.size===1),'two bodies for one person')
+  }
+  life.update({time:3,people:people.slice(0,5),eye:null})
+  assert.equal(new Set(corners(life.group).map(p=>p.row)).size,5)
+  life.update({time:3.1})
+  assert.ok(life.group.children.every(mesh=>!mesh.visible))
+  life.dispose()
+  assert.equal(life.group.children.length,0)
+})
+
+test('the same frame gives the same people after others were there',()=>{
+  setCostumes(true)
+  const life=createLife(),people=[person(21,{x:4,pose:'walk',speed:1.5}),person(23,{x:5,pose:'sit'}),person(24,{x:7,pose:'cycle',speed:7}),
+    person(25,{officer:true,checking:true}),person(26,{x:-2,robe:true,fined:true})]
+  const seen=(all:readonly StreetPerson[],time:number)=>{
+    for(let i=0;i<8;i++)life.update({time,season:'winter',people:all,eye:{x:4,y:3,z:-2}})
+    return corners(life.group).map(p=>p.at.toArray().map(v=>v.toFixed(5)).join()).sort()
+  }
+  try{
+    const first=seen(people,2.5)
+    assert.ok(first.length>5000)
+    assert.notDeepEqual(seen([person(21,{x:4,speed:.5}),person(90)],2.6),first)
+    life.update({time:2.7})
+    assert.deepEqual(seen(people,2.5),first)
+  }finally{setCostumes(false);life.dispose()}
+})
+
+test('a crowd that comes into sight is made one body at a time, the closest first',()=>{
+  const life=createLife(),here=[person(1)],arrivals=Array.from({length:12},(_,i)=>person(900+i,{x:3+i})),eye={x:0,y:1.6,z:0}
+  const count=()=>new Set(corners(life.group).map(p=>p.row)).size
+  life.update({time:0,people:here,eye})
+  for(let i=1;i<=12;i++){
+    life.update({time:i/30,people:[...here,...arrivals.toReversed()],eye})
+    assert.equal(count(),1+i)
+    assert.ok(Math.abs(bounds(corners(life.group)).high.x-(2+i))<.6)
+  }
+  // Another place has everybody at once, and their details in the next updates.
+  const there=arrivals.map(p=>({...p,id:p.id+50,x:p.x+500})),points=()=>corners(life.group).length
+  life.update({time:1,people:there,eye:{...eye,x:500}})
+  assert.equal(count(),12)
+  const plain=points()
+  for(let i=1;i<=12;i++)life.update({time:1+i/30,people:there,eye:{...eye,x:500}})
+  assert.equal(count(),12)
+  assert.ok(points()>plain*1.3)
+  life.dispose()
+})
+
+test('phones and Light keep a full street of people within three and a half megabytes',()=>{
+  setSmallCrowd(true)
+  const life=createLife(),people=Array.from({length:45},(_,i)=>person(300+i*3,{x:i%9,z:Math.floor(i/9)}))
+  try{
+    for(let i=0;i<60;i++)life.update({time:i/30,season:'winter',people,eye:{x:4,y:1.6,z:2}})
+    assert.equal(new Set(corners(life.group).map(p=>p.row)).size,45)
+    const bytes=bodies(life.group).reduce((sum,{geometry:g})=>sum+[...Object.values(g.attributes),g.index!].reduce((n,a)=>n+a.array.byteLength,0),0)
+    assert.ok(bytes<3.5e6,`${bytes} bytes`)
+  }finally{setSmallCrowd(false);life.dispose()}
+})
+
+test('bystanders leave the room that a scene asks for, and come back after it',()=>{
+  const life=createLife(),people=[0,1,2].map(i=>({id:900+i,x:i*3,y:0,z:0,yaw:0,speed:0,pose:'stand' as const}))
+  const drawn=()=>{
+    for(let k=0;k<6;k++)life.update({time:k/30,people,eye:{x:3,y:1.6,z:4}})
+    let mesh:Mesh|undefined
+    life.group.traverse(o=>{if(o instanceof Mesh&&o.userData.pose)mesh=o})
+    const {data,width,height}=mesh!.userData.pose.value.image
+    return Array.from({length:height},(_,i)=>data[i*width*4+3]).filter(Boolean).length
+  }
+  assert.equal(drawn(),3)
+  keepClear([{x:3,y:0,z:0,radius:1.5}])
+  assert.equal(drawn(),2)
+  // Another floor is another place.
+  keepClear([{x:3,y:-20,z:0,radius:1.5}])
+  assert.equal(drawn(),3)
+  keepClear([])
+  life.dispose()
+})
+test('a scene decides height and colours, and never the person',()=>{
+  for(let id=1;id<200;id++){
+    const free=lookOf(id,'winter',{tall:1}),asked=lookOf(id,'winter',{tall:1,dress:{top:0x123456,bottom:0x654321,cap:0xffffff,kind:'work'}})
+    assert.ok(asked.age>=18&&asked.height===1&&asked.topInk===0x123456&&asked.bottomInk===0x654321)
+    assert.deepEqual([asked.face,asked.skin,asked.hair,asked.hairInk],[free.face,free.skin,free.hair,free.hairInk])
+  }
+})
