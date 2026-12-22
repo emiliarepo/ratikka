@@ -1,6 +1,6 @@
 import {Group,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {escalatorHeight} from '../escalator/index.js'
-import {Batch,bindArtwork,type Point} from '../stations/frame.js'
+import {Batch,type Point} from '../stations/frame.js'
 import {batchArtwork} from '../stations/finishes.js'
 import {exitBoard,liftPair,platformStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {floorGuide} from '../stations/floor-guide.js'
@@ -21,7 +21,6 @@ export function* finishVestibule(group:Group,plan:Plan){
     if(typeof document==='undefined')return
     const map=batchArtwork(1024,128,draw)
     const face=new Mesh(new PlaneGeometry(width,width/8),new MeshBasicMaterial({map,fog:false}))
-    bindArtwork(face,map)
     face.rotation.y=side*Math.PI/2
     face.position.set(u+side*.046,y+width/16+.02,v)
     group.add(face)

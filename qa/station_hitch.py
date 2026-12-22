@@ -71,9 +71,9 @@ HOOKS = {
         (r'platforms\.push\(\.\.\.populate\(station, \[\.\.\.obstacles, \.\.\.fixtures\]\)\);',
          "platforms.push(...built('people ' + station.fi, () => populate(station, [...obstacles, ...fixtures])));"),
     ],
-    '**/metro/stations/frame.js*': [
-        (r'complete\(paintSteps\(map\)\);', "timed('paint', () => complete(paintSteps(map)));"),
-        (r'\n    paint\(\);', "\n    timed('paint', paint);"),
+    '**/view/drawn.js*': [
+        (r'complete\(rest\);', "timed('paint', () => complete(rest));"),
+        (r'return canvas;\n( +)paint\(\);', "return canvas;\n timed('paint', paint);"),
     ],
 }
 

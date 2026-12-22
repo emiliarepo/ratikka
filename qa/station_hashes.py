@@ -38,7 +38,7 @@ HASH = """async sliced=>{
         parts.push([m.type,m.color?.getHex(),m.opacity,m.transparent,m.side,m.depthWrite,m.clipIntersection,m.customProgramCacheKey().slice(0,4000),
           JSON.stringify(m.clippingPlanes)].join())
         if(!m.map)continue
-        paintPending(m.map)
+        paintPending?.(m.map)
         const image=m.map.image
         if(image instanceof HTMLCanvasElement)parts.push(image.getContext('2d').getImageData(0,0,image.width,image.height).data)
         else if(image?.data)parts.push(image.data)

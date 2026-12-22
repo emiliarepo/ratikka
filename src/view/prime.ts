@@ -1,5 +1,7 @@
 import {InstancedMesh,Line,LineSegments,Mesh,Object3D,Points,Texture,Group,
+  type Material,
   Sphere,type BufferGeometry,type Camera,type Plane,type Scene,type WebGLRenderer,type WebGLRenderTarget} from 'three'
+import {canvasOf,paintAhead} from './drawn.js'
 import type {Steps} from './works.js'
 
 type Drawn=Mesh|Line|Points
@@ -45,8 +47,7 @@ function bytes({attributes,index}:BufferGeometry){
  * Compiles, paints and uploads what a scene is about to draw, before it is on screen. It learns from each
  * frame how the scene is drawn, because the same material needs another shader for another target.
  */
-export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,paint:(o:Object3D)=>Steps,
-                             stations:ReadonlySet<Object3D>=new Set()){
+export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,stations:ReadonlySet<Object3D>=new Set()){
   const specks=new Group(),known=new WeakMap<BufferGeometry,Drawn['material']>()
   specks.name='Station preparation'
   specks.matrixAutoUpdate=false
@@ -61,7 +62,7 @@ export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,pai
   const version=(o:Drawn)=>[o.material].flat().reduce((sum,m)=>sum+m.version,0)
   const compiled=(o:Drawn)=>ready.get(o.material)?.get(kind(o))===version(o)
   function late(o:Drawn,room:boolean){
-    if(!room)return !compiled(o)
+    if(!room)return !compiled(o)||drawnHere(o)&&known.get(o.geometry)!==o.material&&![...pictures(o)].every(uploaded)
     if(!unseen||o instanceof InstancedMesh||known.get(o.geometry)===o.material)return false
     if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
     if(!o.geometry.boundingSphere)return false
@@ -100,6 +101,27 @@ export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,pai
     const pass=passes.find(p=>p.target===target&&p.planes===planes)
     if(pass){pass.view=view;pass.seen=turn}
     else passes.push({view,target,planes,seen:turn})
+  }
+  const uploaded=(map:Texture)=>{
+    const {__version}:{__version?:number}=display.properties.get(map) as object
+    return __version===map.version
+  }
+  const paints=new WeakMap<Material,boolean>()
+  /** Whether the page paints a picture for this shape. Tiles mostly bring theirs. */
+  function drawnHere({material}:Drawn){
+    return [material].flat().some(m=>{
+      let is=paints.get(m)
+      if(is===undefined)paints.set(m,is=Object.values(m).some(v=>v instanceof Texture&&!!canvasOf(v.source)))
+      return is
+    })
+  }
+  /** The pictures of a compiled shape, with those its shader adds. */
+  function* pictures({material}:Drawn):Generator<Texture>{
+    for(const m of [material].flat()){
+      const own:{uniforms?:Record<string,{value:unknown}>}=display.properties.get(m) as object
+      for(const value of [...Object.values(m) as unknown[],...Object.values(own.uniforms??{}).map(u=>u.value)])
+        if(value instanceof Texture&&!value.isRenderTargetTexture)yield value
+    }
   }
   const programs=()=>display.info.programs??[]
   function compile(shapes:readonly Drawn[],{view,target,planes}:Pass){
@@ -144,22 +166,24 @@ export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,pai
     const fresh=shapes.filter(o=>known.get(o.geometry)!==o.material)
     if(!fresh.length)return
     yield* shade(fresh)
-    const maps=new Set<Texture>()
-    for(const o of fresh){
-      yield* paint(o)
-      for(const m of [o.material].flat())if('map' in m&&m.map instanceof Texture)maps.add(m.map)
-    }
-    // One large upload a frame.
+    // Paint and upload each shape in turn, so few finished pictures are held at a time. One large upload a frame.
+    const seen=new Set<Texture>()
     let load=0
     try{
       for(const o of fresh){
+        for(const map of pictures(o))if(!seen.has(map)&&!uploaded(map)){
+          seen.add(map)
+          // The browser draws a canvas later than it is told to, and an upload would have to wait for it.
+          let painting=false
+          for(const step of paintAhead(map)){painting=true;yield step}
+          if(painting)yield 'wait'
+          // Reading a drawn picture would paint it again.
+          const image:unknown=canvasOf(map.source)??map.image
+          if(image&&typeof image==='object'&&'width' in image&&'height' in image)load+=4*Number(image.width)*Number(image.height)
+        }
         known.set(o.geometry,o.material)
         specks.add(speck(o))
         load+=bytes(o.geometry)
-        for(const m of [o.material].flat())if('map' in m&&m.map instanceof Texture&&maps.delete(m.map)){
-          const image:unknown=m.map.image
-          if(image&&typeof image==='object'&&'width' in image&&'height' in image)load+=4*Number(image.width)*Number(image.height)
-        }
         if(load<700_000)continue
         load=0
         yield 'wait'
@@ -197,7 +221,9 @@ export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,pai
       while(streets.size+rooms.size){
         const queue=rooms.size?rooms:streets,next=[...queue].slice(0,8)
         for(const o of next)queue.delete(o)
-        yield* queue===rooms?prepare(next.filter(attached)):shade(next.filter(attached))
+        const shapes=next.filter(attached)
+        if(queue===streets)yield* shade(shapes)
+        yield* prepare(queue===rooms?shapes:shapes.filter(drawnHere))
         yield
       }
     },

@@ -14,7 +14,7 @@ The settings are Light, Balanced, High and Ultra. `settings.quality` is 0, 1 or 
 | Film curve, lens, rain beads, weathered walls | No | No | Yes | Yes |
 | Real grass blades, windows that mirror the street | No | No | No | Yes |
 
-A device without floating point colour or 4× MSAA falls back to direct drawing. The title and the sunset poster skip the High look on purpose. Expect Ultra to need two to three times the GPU time of High in the centre.
+A device without floating point colour or 4× MSAA falls back to direct drawing. The title and the sunset poster skip the High look on purpose. Expect Ultra to need two to three times the GPU time of High in the centre. On an M1 Max at 2880 × 1800 it took 43 ms in a noon cab and 54 ms on a rainy night street. The owner accepts 15 to 20 frames a second there. Keep the cost of new effects off Light and phones.
 
 ## Where things are
 

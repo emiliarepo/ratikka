@@ -1,4 +1,6 @@
 import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
+import type {Steps} from '../../view/works.js'
+import {drawnPicture} from '../../view/drawn.js'
 import {compassLiftGap,eastCompassHalf,eastCompassStart} from './compass-side-bank.js'
 import {kompassPiers,kompassShopEdge,retailEdge} from './kompass-atrium.js'
 import {Batch,type Point} from '../stations/frame.js'
@@ -24,14 +26,9 @@ export function kompassFinishFloor(end:number):readonly Rect[]{
   return [[end+.005,end+eastCompassStart-.1,-13.1,13.1],[end-8.98,end+.005,-13.1,-3.7],[end-8.98,end+.005,3.7,13.1]]
 }
 
-function texture(w:number,h:number,high:boolean,paint:(c:CanvasRenderingContext2D)=>void){
+function texture(w:number,h:number,high:boolean,paint:(c:CanvasRenderingContext2D)=>Steps|void){
   if(typeof document==='undefined')return
-  const canvas=document.createElement('canvas')
-  canvas.width=w;canvas.height=h
-  const ctx=canvas.getContext('2d')
-  if(!ctx)return
-  paint(ctx)
-  const map=new CanvasTexture(canvas)
+  const map=drawnPicture(w,h,paint)
   map.colorSpace=SRGBColorSpace;map.anisotropy=high?8:2
   return map
 }
@@ -78,16 +75,19 @@ function paintCompass(c:CanvasRenderingContext2D,n:number){
 
 function floorTexture(quality:Quality){
   const n=quality==='high'?1536:768
-  return texture(n,n,quality==='high',c=>{
+  return texture(n,n,quality==='high',function*(c){
     c.fillStyle='#8c8276';c.fillRect(0,0,n,n)
     const a=n*.30/floorFrame.run,b=n*.30/26.4
     for(let i=0;i<Math.ceil(n/a);i++)for(let j=0;j<Math.ceil(n/b);j++){
+      if(!j&&i%8===7)yield
       const v=185+Math.round(4*Math.sin(1+i*31+j*6)*Math.cos(1+i*17-j*29))
       c.fillStyle=`rgb(${v+6},${v},${v-14})`
       c.fillRect(i*a,j*b,a-.39,b-.39)
     }
+    yield
     paintCompass(c,n)
     for(let i=0;i<n*n/36;i++){
+      if(i%6000===0)yield
       const x=(i*721+grain(i))%n,y=(i*111+grain(i*73))%n
       c.fillStyle=i%2?'#43372936':'#fff9ee37'
       c.fillRect(x,y,1,1)

@@ -95,40 +95,6 @@ interface Enclosure {
   roof?:{height:number;half:(x:number)=>number}
 }
 
-const pendingPaint=new WeakMap<Texture,()=>Steps|void>()
-
-export function paintPending(map:Texture){
-  complete(paintSteps(map))
-}
-
-/** Paint a deferred picture, a sign at a time where its painter allows that. */
-export function* paintSteps(map:Texture):Steps{
-  const paint=pendingPaint.get(map)
-  if(!paint)return
-  const steps=paint()
-  if(steps)yield* steps
-  map.needsUpdate=true
-  pendingPaint.delete(map)
-  yield
-}
-
-const artwork=new WeakMap<Object3D,Texture[]>()
-
-/** Paint everything a mesh is waiting for. */
-export function* paintShape(mesh:Object3D):Steps{
-  for(const map of artwork.get(mesh)??[])yield* paintSteps(map)
-}
-
-export function bindArtwork(mesh:Mesh,map?:Texture,reflection?:Texture){
-  artwork.set(mesh,[map,reflection].filter(m=>m!==undefined))
-  if(!(map&&pendingPaint.has(map))&&!(reflection&&pendingPaint.has(reflection)))return
-  mesh.onBeforeRender=function(){
-    if(map)paintPending(map)
-    if(reflection)paintPending(reflection)
-    this.onBeforeRender=Mesh.prototype.onBeforeRender
-  }
-}
-
 const fullLight=[1,1,1,1],frontLight=[.58,.58,.87,.87],sideLight=[.4,.4,.66,.66],underLight=[.36,.36,.36,.36]
 
 // Reuse a few pairs per capacity during synchronous station construction. A
@@ -146,10 +112,6 @@ function recycle(buffers:typeof empty){
 
 export class Batch {
   private tint=new Color()
-  static paintOnFirstDraw(map:Texture,paint:()=>Steps|void){
-    pendingPaint.set(map,paint)
-  }
-
   private quads=0
   private buffers=empty
   private polished=false
@@ -249,7 +211,6 @@ export class Batch {
     this.buffers=empty
     this.quads=this.uv.length=0
     const mesh=new Mesh(geometry,material)
-    bindArtwork(mesh,this.map,reflection)
     group.add(mesh)
     yield
     return ()=>{geometry.dispose();material.dispose()}

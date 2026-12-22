@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {CanvasTexture,Group} from 'three'
 import {test} from 'node:test'
 import {Batch,type Point,type Station} from '../web/metro/stations/frame.js'
-import {withStationCanvas} from './fixtures/metro-geometry.mjs'
+import {uploads,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {batchArtwork,paint,polished,signPanels,signs} from '../web/metro/stations/finishes.js'
 import {hallMaterials} from '../web/metro/kamppi/materials.js'
 import {printSigns} from '../web/metro/tapiola/boards.js'
@@ -33,7 +33,7 @@ for(const coarse of [true,false])test(`static artwork paints once at full size o
     else Reflect.deleteProperty(globalThis,'matchMedia')
   })
   withStationCanvas(()=>{
-    const group=new Group(),draws:string[]=[]
+    const group=new Group(),draws:string[]=[],upload=uploads()
     const map=batchArtwork(1024,3072,()=>{draws.push('shared')})
     const version=map.version
     const release=[0,1].map(x=>{
@@ -44,9 +44,9 @@ for(const coarse of [true,false])test(`static artwork paints once at full size o
     const composite=paint(64,64,()=>draws.push('composite'))
     assert.deepEqual(draws,['composite'])
     for(const mesh of group.children.slice().reverse()){
-      Reflect.apply(mesh.onBeforeRender,mesh,[])
+      upload(mesh)
       assert.deepEqual(draws,['composite','shared'])
-      assert.equal(map.version,version+1)
+      assert.equal(map.version,version,'nothing asks for a second upload')
       assert.equal(map.image.width,1024)
       assert.equal(map.image.height,3072)
     }
@@ -65,15 +65,15 @@ test('Kamppi ceiling samples finished terrazzo even when the floor is out of vie
   })
   let stones=0,samples=0
   withStationCanvas(()=>{
-    const group=new Group(),hall=hallMaterials(p=>p,'terminal')
+    const group=new Group(),hall=hallMaterials(p=>p,'terminal'),upload=uploads()
     hall.floor.box(0,0,0,1,1,1,0xffffff)
     hall.ceiling.box(0,4,0,1,1,1,0xffffff)
     const dispose=hall.finish(group)
     const [floor,ceiling]=group.children
     assert.equal(stones,0)
-    Reflect.apply(ceiling.onBeforeRender,ceiling,[])
+    upload(ceiling)
     assert.ok(samples>0)
-    Reflect.apply(floor.onBeforeRender,floor,[])
+    upload(floor)
     assert.equal(stones,1)
     dispose()
   },{putImageData(){stones++},drawImage(){assert.equal(stones,1);samples++}})
@@ -88,7 +88,7 @@ test('Tapiola glass can draw before the signs without uploading a blank reflecti
   })
   let words=0
   withStationCanvas(()=>{
-    const group=new Group(),labels=printSigns(),version=labels.version
+    const group=new Group(),upload=uploads(),labels=printSigns(),version=labels.version
     const face=new Batch(p=>p,labels)
     face.box(0,0,0,1,1,1,0xffffff)
     const releaseFace=face.finish(group)
@@ -97,16 +97,16 @@ test('Tapiola glass can draw before the signs without uploading a blank reflecti
     const releaseGlass=polished(pane,group,[1,0],'',1,labels)
     assert.equal(words,0)
     const [sign,mirror]=group.children
-    Reflect.apply(mirror.onBeforeRender,mirror,[])
+    upload(mirror)
     assert.ok(words>0)
     assert.equal(glass.image.width,64)
     assert.ok(labels instanceof CanvasTexture)
     assert.equal(labels.image.width,1024)
     assert.equal(labels.image.height,5440)
     const printed=words
-    Reflect.apply(sign.onBeforeRender,sign,[])
+    upload(sign)
     assert.equal(words,printed)
-    assert.equal(labels.version,version+1)
+    assert.equal(labels.version,version)
     releaseFace()
     releaseGlass()
     labels.dispose()
@@ -122,15 +122,15 @@ test('touch startup paints each sign atlas once, on its first visible frame',t=>
     else Reflect.deleteProperty(globalThis,'matchMedia')
   })
   withStationCanvas(()=>{
-    const group=new Group(),sizes:number[]=[]
+    const group=new Group(),sizes:number[]=[],upload=uploads()
     const boards=signPanels<string>((_,__,h)=>sizes.push(h))
     boards.face([0,0,0],[4,0,0],.5,'lift')
     const dispose=boards.finish(group)
     assert.deepEqual(sizes,[])
     const mesh=group.children[0]
-    Reflect.apply(mesh.onBeforeRender,mesh,[])
+    upload(mesh)
     assert.deepEqual(sizes,[128])
-    Reflect.apply(mesh.onBeforeRender,mesh,[])
+    upload(mesh)
     assert.deepEqual(sizes,[128])
     dispose()
   })

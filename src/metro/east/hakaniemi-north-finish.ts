@@ -6,12 +6,13 @@ import {hakaniemiNorthCrossHall as crossHall,hakaniemiNorthHall as hall,northWin
 import {hakaniemiWindows,kioskSign} from './hakaniemi-market-finish.js'
 import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {Batch,type Point} from '../stations/frame.js'
+import type {Steps} from '../../view/works.js'
 
 type XY=readonly [number,number]
 const rust=0x8c604b,steel=0x99a0a2
 const xz=([x,z]:XY,y:number):Point=>[x,y,z]
 const mix=(a:XY,b:XY,t:number):XY=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
-type Paint=(g:CanvasRenderingContext2D)=>void
+type Paint=(g:CanvasRenderingContext2D)=>Steps|void
 
 function texture(draw:Paint){
   if(typeof document==='undefined')return
@@ -22,10 +23,11 @@ function texture(draw:Paint){
 function seed(start:number){
   return ()=>((start=Math.imul(start,1664525)+1013904223|0)>>>0)/4294967296
 }
-const terrazzo:Paint=g=>{
+const terrazzo:Paint=function*(g){
   const rand=seed(216)
   g.fillStyle='#e2dacb';g.fillRect(0,0,512,512)
   for(let i=0;i<18200;i++){
+    if(i%1500===0)yield
     const a=91+Math.floor(rand()*137),x=rand()*512,y=rand()*512
     g.fillStyle='rgba('+a+','+(a+1)+','+a+','+(rand()*.31+.14)+')'
     g.fillRect(x,y,rand()*2.56+.34,rand()*2.03+.43)

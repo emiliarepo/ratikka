@@ -9,7 +9,7 @@ const sides=[-1,1],cap=5.24,slot=3.64,ridge=7.06,black=0x141519,metal=0xa7acb1
 type Frame=ReturnType<typeof stationFrame>
 
 export function keilaStone(polished=false){
-  return batchArtwork(512,512,c=>{
+  return batchArtwork(512,512,function*(c){
     let seed=465
     const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
     c.fillStyle=polished?'#fcf8eb':'#aaa59d';c.fillRect(0,0,512,512)
@@ -19,6 +19,7 @@ export function keilaStone(polished=false){
       c.fillRect(i*64,j*32,polished?62.91:63.4,polished?30.91:31.4)
     }
     for(let i=0;i<16000;i++){
+      if(i%1500===0)yield
       c.fillStyle=i%2?'#ffffff24':'#241b1813'
       c.fillRect(noise()*512,noise()*512,noise()*5,noise()*2)
     }

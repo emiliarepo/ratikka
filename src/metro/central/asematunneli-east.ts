@@ -1,4 +1,5 @@
 import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {drawnPicture} from '../../view/drawn.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {arcadeWindow} from './paving.js'
 import {asematunneliColumn} from './kompass-atrium.js'
@@ -166,43 +167,45 @@ export const asemaK1Walks={
 // passage photographs and retain one floor for movement, walls and support.
 function coreFinish(group:Group,points:readonly XY[],faces:number[][],quality:Quality,columns:XY[],lights:XY[]){
   if(typeof document==='undefined')return
-  const grid=quality==='high'?1536:896,canvas=document.createElement('canvas')
-  canvas.width=grid;canvas.height=grid
-  const c=canvas.getContext('2d')
-  if(!c)return
-  const gridPitch=3.44,extent=720,step=grid*gridPitch/extent
-  c.fillStyle='#bab2a7';c.fillRect(0,0,grid,grid)
-  for(let i=0;i<extent/gridPitch;i++)for(let j=0;j<extent/gridPitch;j++){
-    const v=199+Math.round(4.5*Math.sin(i*18+j*47)*Math.cos(i*13-j*5))
-    c.fillStyle=`rgb(${v+6},${v+2},${v-5})`;c.fillRect(i*step,j*step,step-.38,step-.38)
-  }
-  c.save()
-  c.scale(grid/extent,grid/extent)
-  c.translate(-255,-40)
-  const pool=([x,z]:XY,r:number,tone:string)=>{
-    const gradient=c.createRadialGradient(x,z,0,x,z,r)
-    gradient.addColorStop(0,tone)
-    gradient.addColorStop(1,tone.slice(0,7)+'00')
-    c.fillStyle=gradient
-    c.fillRect(x-r,z-r,r*2,r*2)
-  }
-  for(const center of lights){
-    pool(center,22,'#fff8e861')
-    pool(center,5,'#fffdf446')
-  }
-  for(const ring of shops)for(const [i,[x,z]] of ring.entries()){
-    const [u,v]=ring[(i+1)%ring.length],count=Math.ceil(Math.hypot(u-x,v-z)/5)
-    for(let j=0;j<count;j++){
-      const center:XY=[x+(u-x)*j/count,z+(v-z)*j/count]
-      pool(center,18,'#38333934')
-      pool(center,6,'#26212889')
+  const grid=quality==='high'?1536:896,gridPitch=3.44,extent=720,step=grid*gridPitch/extent
+  const map=drawnPicture(grid,grid,function*(c){
+    c.fillStyle='#bab2a7';c.fillRect(0,0,grid,grid)
+    for(let i=0;i<extent/gridPitch;i++)for(let j=0;j<extent/gridPitch;j++){
+      if(!j&&i%12===11)yield
+      const v=199+Math.round(4.5*Math.sin(i*18+j*47)*Math.cos(i*13-j*5))
+      c.fillStyle=`rgb(${v+6},${v+2},${v-5})`;c.fillRect(i*step,j*step,step-.38,step-.38)
     }
-  }
-  for(const center of columns){
-    pool(center,19,'#2b28334c')
-    pool(center,8,'#252128ea')
-  }
-  c.restore()
+    c.save()
+    c.scale(grid/extent,grid/extent)
+    c.translate(-255,-40)
+    const pool=([x,z]:XY,r:number,tone:string)=>{
+      const gradient=c.createRadialGradient(x,z,0,x,z,r)
+      gradient.addColorStop(0,tone)
+      gradient.addColorStop(1,tone.slice(0,7)+'00')
+      c.fillStyle=gradient
+      c.fillRect(x-r,z-r,r*2,r*2)
+    }
+    for(const center of lights){
+      yield
+      pool(center,22,'#fff8e861')
+      pool(center,5,'#fffdf446')
+    }
+    for(const ring of shops)for(const [i,[x,z]] of ring.entries()){
+      const [u,v]=ring[(i+1)%ring.length],count=Math.ceil(Math.hypot(u-x,v-z)/5)
+      yield
+      for(let j=0;j<count;j++){
+        const center:XY=[x+(u-x)*j/count,z+(v-z)*j/count]
+        pool(center,18,'#38333934')
+        pool(center,6,'#26212889')
+      }
+    }
+    for(const center of columns){
+      pool(center,19,'#2b28334c')
+      pool(center,8,'#252128ea')
+    }
+    c.restore()
+  })
+  map.colorSpace=SRGBColorSpace;map.anisotropy=quality==='high'?8:2
   const geo=new BufferGeometry(),coords:number[]=[],uv:number[]=[]
   for(const [x,z] of points){
     coords.push(...asemaPlanWorld([x,.002,z]))
@@ -211,7 +214,6 @@ function coreFinish(group:Group,points:readonly XY[],faces:number[][],quality:Qu
   geo.setAttribute('position',new Float32BufferAttribute(coords,3))
   geo.setAttribute('uv',new Float32BufferAttribute(uv,2))
   geo.setIndex(faces.flat())
-  const map=new CanvasTexture(canvas);map.colorSpace=SRGBColorSpace;map.anisotropy=quality==='high'?8:2
   const material=new MeshBasicMaterial({map,side:DoubleSide,fog:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
   const mesh=new Mesh(geo,material);mesh.name='K1 · terrazzo visual surface'
   group.add(mesh)
