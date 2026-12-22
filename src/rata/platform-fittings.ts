@@ -1,0 +1,278 @@
+import {Box3,BufferAttribute,BufferGeometry,CanvasTexture,InstancedMesh,Mesh,MeshBasicMaterial,SRGBColorSpace,Triangle,Vector3,type Object3D} from 'three'
+import {Batch,group,xyz,type Point} from '../view/mesh.js'
+import type {Berth} from './berths.js'
+import type {Work} from './ground-cuts.js'
+import {StationBatch,glowing} from './station-batch.js'
+
+type Surface=(x:number,z:number,y:number)=>{y:number,blocked?:boolean,kind?:string}|null|undefined
+interface Style {post:number,seat:number}
+/** A place where something may stand, with the lowest roof above it. */
+interface Spot {berth:Berth,r:number,s:number,at:Point,box:Box3,hanging:Box3,blocked:boolean,crowded:boolean,roof:number}
+
+const wood=0x935e3b,red=0x9c3733,steel=0x8b9092
+// Steel and seats from the station surveys listed in docs/ring-stations.md.
+const styles:Partial<Record<string,Partial<Style>>>={
+  Ilmala:{post:0x5b6b7c},Huopalahti:{post:0x3c6a58},'Pohjois-Haaga':{post:0x236e70,seat:red},
+  Kannelmäki:{post:0x244882,seat:red},Pukinmäki:{post:0x48776b},Hiekkaharju:{post:0x9c9b96},
+  Käpylä:{post:0x245893},Oulunkylä:{post:0x455158},Malmi:{post:0x2b5c93},Tapanila:{post:0x244e8a},Puistola:{post:0x203960}
+}
+const styleOf=(name:string):Style=>({post:0x46525b,seat:wood,...styles[name]})
+
+// Metres along the platform from the middle of the train, and how far each may move to find room.
+const boards=[-34,-11,13,36],seats=[-46,-24,0,24,46],shifts=[0,1.5,-1.5,3,-3,4.5,-4.5,6,-6]
+const BENCH=.98,REACH=150,POSTS=21,LIT=11,ROW=128
+const navy='#132758'
+
+/** The deck beside the track: its near edge, and the line along which furniture stands. */
+function deckOf(berth:Berth,s:number,surface:Surface,back:number){
+  const pose=berth.at(s)
+  const deck=(r:number)=>{
+    const [x,y,z]=xyz(pose,berth.side*r),hit=surface(x,z,y+.5)
+    return hit?.kind==='platform'&&Math.abs(hit.y-y-.5)<1.1?hit:undefined
+  }
+  let edge=1.3
+  while(edge<3.4&&!deck(edge))edge+=.1
+  if(edge>=3.4)return
+  // Leave out the strip behind a screen.
+  let far=edge
+  for(let at=edge;at<edge+18;at+=.25){
+    const hit=deck(at)
+    if(!hit)break
+    if(!hit.blocked)far=at
+  }
+  const width=far-edge
+  if(width<(back>1?1.9:2.4))return
+  return width>5.2?(edge+far)/2:Math.max(far-back,edge+1.3)
+}
+
+function dial(c:CanvasRenderingContext2D,y:number){
+  c.fillStyle='#22282c';c.fillRect(0,y,ROW,ROW)
+  c.translate(ROW/2,y+ROW/2)
+  c.fillStyle='#f7f6ef';c.beginPath();c.arc(0,0,58,0,7);c.fill()
+  c.fillStyle='#16191b'
+  for(let i=0;i<12;i++){c.save();c.rotate(i*Math.PI/6);c.fillRect(-3,-54,6,i%3?11:17);c.restore()}
+  c.setTransform(1,0,0,1,0,0)
+}
+
+/** One picture for a whole station: a row for each track and the clock face. */
+function picture(berths:readonly Berth[]){
+  const canvas=document.createElement('canvas')
+  canvas.width=512;canvas.height=ROW*(berths.length+1)
+  const c=canvas.getContext('2d')
+  if(!c)throw Error('Departure displays require a 2D canvas context')
+  berths.forEach(({track,line,to:[fi,sv]},i)=>{
+    const y=i*ROW
+    c.fillStyle=navy;c.fillRect(0,y,512,ROW)
+    c.fillStyle='#fff';c.fillRect(12,y+16,76,96)
+    c.fillStyle=navy;c.textAlign='center';c.font='700 78px Arial';c.fillText(track,50,y+92,64)
+    c.fillStyle='#ffd25a';c.font='700 84px Arial';c.fillText(line,132,y+94,60)
+    c.fillStyle='#fff';c.textAlign='left'
+    c.font='600 56px Arial';c.fillText(fi,180,y+62,316)
+    c.font='400 38px Arial';c.fillText(sv,180,y+108,316)
+  })
+  dial(c,berths.length*ROW)
+  const map=new CanvasTexture(canvas)
+  map.colorSpace=SRGBColorSpace
+  map.anisotropy=4
+  return map
+}
+
+/** Find what already stands near the spots, and the seats that are there. */
+function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
+  const found:Point[]=[],all=new Box3(),triangle=new Triangle(),bounds=new Box3(),centre=new Vector3()
+  for(const spot of spots)all.union(spot.box)
+  all.expandByVector(new Vector3(10,0,10));all.max.y+=9
+  root.updateMatrixWorld(true)
+  const meshes:Mesh[]=[]
+  root.traverse(o=>{if(o instanceof Mesh&&!(o instanceof InstancedMesh))meshes.push(o)})
+  for(const o of meshes){
+    const geometry:unknown=o.geometry
+    if(!(geometry instanceof BufferGeometry))continue
+    const position:unknown=geometry.attributes.position,{index}=geometry
+    if(!(position instanceof BufferAttribute))continue
+    const count=index?.count??position.count
+    for(let i=0;i<count;i+=3){
+      if(i%768===0)yield
+      triangle.setFromAttributeAndIndices(position,index?.getX(i)??i,index?.getX(i+1)??i+1,index?.getX(i+2)??i+2)
+      triangle.a.applyMatrix4(o.matrixWorld);triangle.b.applyMatrix4(o.matrixWorld);triangle.c.applyMatrix4(o.matrixWorld)
+      bounds.setFromPoints([triangle.a,triangle.b,triangle.c])
+      if(!bounds.intersectsBox(all))continue
+      const flat=bounds.max.y-bounds.min.y<.02
+      for(const spot of spots){
+        const {box,at:[x,y,z]}=spot
+        if(bounds.min.x>x+10||bounds.max.x<x-10||bounds.min.z>z+10||bounds.max.z<z-10)continue
+        const above=bounds.min.y-y
+        if(flat&&above>.38&&above<.58&&bounds.max.x-bounds.min.x+bounds.max.z-bounds.min.z<6){
+          triangle.getMidpoint(centre)
+          if(!found.some(([u,,w])=>Math.hypot(u-centre.x,w-centre.z)<1))found.push([centre.x,centre.y,centre.z])
+        }
+        if(!spot.blocked&&bounds.intersectsBox(box)&&box.intersectsTriangle(triangle))spot.blocked=true
+        if(!spot.crowded&&bounds.intersectsBox(spot.hanging)&&spot.hanging.intersectsTriangle(triangle))spot.crowded=true
+        if(bounds.max.y>y+2.4&&bounds.min.x<=x&&bounds.max.x>=x&&bounds.min.z<=z&&bounds.max.z>=z){
+          const h=under(triangle,x,z)
+          if(h!==undefined&&h>y+2.4)spot.roof=Math.min(spot.roof,h)
+        }
+      }
+    }
+  }
+  return found
+}
+function under({a,b,c}:Triangle,x:number,z:number){
+  const u=b.x-a.x,v=b.z-a.z,r=c.x-a.x,s=c.z-a.z,det=u*s-r*v
+  if(Math.abs(det)<1e-6)return
+  const t=((x-a.x)*s-(z-a.z)*r)/det,w=((z-a.z)*u-(x-a.x)*v)/det
+  if(t>=0&&w>=0&&t+w<=1)return a.y+t*(b.y-a.y)+w*(c.y-a.y)
+}
+
+/**
+ * Put clocks, departure displays, benches, bins and lamp posts on the platforms of one station.
+ * They keep clear of the finished station in `root` and of furniture it already has.
+ */
+export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps']){
+  const details=group('Laiturikalusteet'),m=new StationBatch(),faces=new Batch(),uv:number[]=[]
+  const solids:{x:number,z:number,tx:number,tz:number,l:number,w:number}[]=[]
+  const clocks:{centre:Point,right:[number,number],out:[number,number]}[]=[]
+  function spot(berth:Berth,s:number,l:number,w:number,back=.5):Spot|undefined{
+    const r=deckOf(berth,s,surface,back)
+    if(r===undefined)return
+    const pose=berth.at(s),[x,,z]=xyz(pose,berth.side*r),hit=surface(x,z,pose.y+.5)
+    if(!hit||hit.blocked)return
+    // Leave room at stairs, lifts and doors.
+    for(const d of [-2.4,-1.2,1.2,2.4]){
+      const [u,,v]=xyz(pose,berth.side*r,0,d),near=surface(u,v,hit.y)
+      if(near?.kind!=='platform'||near.blocked)return
+    }
+    const a=Math.abs(pose.tx)*l+Math.abs(pose.tz)*w,b=Math.abs(pose.tz)*l+Math.abs(pose.tx)*w
+    const box=new Box3(new Vector3(x-a,hit.y+.14,z-b),new Vector3(x+a,hit.y+2.3,z+b))
+    const c=Math.abs(pose.tz)*1.35+.12,d=Math.abs(pose.tx)*1.35+.12
+    return {berth,r,s,at:[x,hit.y,z],box,blocked:false,crowded:false,roof:Infinity,
+      hanging:new Box3(new Vector3(x-c,hit.y+2.36,z-d),new Vector3(x+c,hit.y+2.94,z+d))}
+  }
+  const wanted={boards:[] as Spot[][],seats:[] as Spot[][],posts:[] as Spot[]}
+  const gather=(berth:Berth,s:number,l:number,w:number,back?:number)=>shifts.flatMap(d=>spot(berth,s+d,l,w,back)??[])
+  for(const berth of berths){
+    for(const s of boards){wanted.boards.push(gather(berth,s,.3,.3,1.55));yield}
+    for(const s of seats){wanted.seats.push(gather(berth,s,1.5,.42));yield}
+    for(let s=-REACH;s<=REACH;s+=POSTS/3){
+      const place=spot(berth,s,.3,.3)
+      if(place)wanted.posts.push(place)
+      yield
+    }
+  }
+  const existing=yield* survey(root,[...wanted.boards.flat(),...wanted.seats.flat(),...wanted.posts])
+  const taken=(p:Point,gap:number)=>solids.some(o=>Math.hypot(o.x-p[0],o.z-p[2])<gap)
+  const row=new Map(berths.map((b,i)=>[b,i]))
+  function picturePart(centre:Point,right:[number,number],w:number,h:number,u0:number,u1:number,line:number){
+    const [x,y,z]=centre,[a,b]=right,rows=berths.length+1
+    const at=(s:number,t:number):Point=>[x+a*s*w/2,y+t*h/2,z+b*s*w/2]
+    faces.quad(at(-1,-1),at(1,-1),at(1,1),at(-1,1),0xffffff)
+    const low=1-(line+1)/rows,high=1-line/rows
+    uv.push(u0,low,u1,low,u1,high,u0,high)
+  }
+  const heads:Point[]=[]
+  for(const options of wanted.boards){
+    const place=options.find(o=>!o.crowded&&(o.roof<o.at[1]+6.5||!o.blocked)&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9))
+    if(!place)continue
+    const {berth,at:[x,y,z],roof}=place,pose=berth.at(place.s),q={...pose,x,y,z},{post}=styleOf(berth.name)
+    heads.push(place.at)
+    const hung=roof<y+6.5
+    if(hung)for(const r of [-.95,.55])m.axis(q,r,(2.9+roof-y)/2,0,.045,roof-y-2.9,.045,post)
+    else{
+      m.post([x,y,z],.07,3,post)
+      solids.push({x,z,tx:pose.tx,tz:pose.tz,l:.2,w:.2})
+    }
+    m.axis(q,-.42,2.65,0,1.66,.46,.13,0x1b2c55)
+    m.axis(q,.78,2.65,0,.56,.56,.13,0x22282c)
+    if(!hung)m.axis(q,.2,2.92,0,2.4,.05,.05,post)
+    // Tracks on both sides of an island share a display: each face shows its nearest track.
+    const other=berths.find(b=>b!==berth&&b.name===berth.name&&near(b,x,z)<12&&near(b,x,z)>1)
+    for(const way of [-1,1]){
+      const out:[number,number]=[pose.tx*way,pose.tz*way],right:[number,number]=[out[1],-out[0]]
+      const shift=(r:number):Point=>{const [a,b,c]=xyz(q,r,2.65,way*.07);return [a,b,c]}
+      picturePart(shift(-.42),right,1.6,.4,0,1,row.get(way<0?berth:other??berth)??0)
+      picturePart(shift(.78),right,.5,.5,0,ROW/512,berths.length)
+      clocks.push({centre:shift(.78),right,out})
+    }
+  }
+  yield
+  for(const options of wanted.seats){
+    const place=options.find(o=>!o.blocked&&!taken(o.at,3.2)&&!existing.some(([x,h,z])=>Math.abs(h-o.at[1])<1&&Math.hypot(x-o.at[0],z-o.at[2])<9))
+    if(!place)continue
+    const {berth,at:[x,y,z]}=place,pose=berth.at(place.s),q={...pose,x,y,z},{post,seat}=styleOf(berth.name)
+    const back=berth.side*.2
+    for(let i=0;i<4;i++)m.axis(q,back-Math.sign(back)*.115*(i+.5),.45,0,.095,.04,1.84,seat)
+    for(const h of [.66,.8])m.axis(q,back+Math.sign(back)*.03,h,0,.035,.105,1.84,seat)
+    for(const s of [-.7,.7]){
+      m.axis(q,0,.215,s,.36,.43,.05,post)
+      m.axis(q,back+Math.sign(back)*.055,.62,s,.04,.5,.05,post)
+    }
+    solids.push({x,z,tx:pose.tx,tz:pose.tz,l:BENCH,w:.32})
+    const [u,,v]=xyz(q,0,0,1.32)
+    m.post([u,y+.08,v],.19,.72,steel,.2,10)
+    m.post([u,y+.8,v],.21,.05,post,.21,10)
+    solids.push({x:u,z:v,tx:pose.tx,tz:pose.tz,l:.22,w:.22})
+  }
+  yield
+  for(const {berth,at,s,blocked,roof} of wanted.posts){
+    const [x,y,z]=at
+    if(blocked||roof<Infinity||taken(at,2.4))continue
+    if([...lamps,...m.lamps].some(l=>Math.abs(l[1]-y)<7&&Math.hypot(l[0]-x,l[2]-z)<LIT+(l[1]>y+4.4?POSTS-LIT-.5:0)))continue
+    const pose=berth.at(s),q={...pose,x,y,z},{post}=styleOf(berth.name)
+    m.post(at,.085,4.75,post,.055)
+    m.axis(q,0,4.8,0,1.5,.07,.2,post)
+    m.glow.axis(q,0,4.745,0,1.36,.04,.15,glowing)
+    m.lamp([x,y+4.6,z],15,85)
+    solids.push({x,z,tx:pose.tx,tz:pose.tz,l:.13,w:.13})
+  }
+  yield
+  const map=clocks.length?picture(berths):undefined
+  const print=map&&new MeshBasicMaterial({map}),ink=new MeshBasicMaterial({color:0x16191b})
+  if(print){
+    const mesh=faces.mesh(print,'Näytöt ja kellot')
+    mesh?.geometry.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2))
+    if(mesh)details.add(mesh)
+  }
+  const hands=new BufferGeometry(),corners=new BufferAttribute(new Float32Array(clocks.length*24),3),order:number[]=[]
+  for(let i=0;i<clocks.length*2;i++)order.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3)
+  hands.setAttribute('position',corners);hands.setIndex(order)
+  if(clocks.length){
+    const mesh=new Mesh(hands,ink)
+    mesh.name='Viisarit'
+    // The clocks are spread along the platform, and are hidden with the station.
+    mesh.frustumCulled=false
+    details.add(mesh)
+  }
+  let minute=-1
+  function setHands(time:number){
+    const now=Math.floor(time/60)
+    if(now===minute)return
+    minute=now
+    let n=0
+    for(const {centre:[x,y,z],right:[a,b],out:[c,d]} of clocks){
+      for(const [turn,length,half] of [[now/720,.125,.014],[now/60,.19,.009]]){
+        const angle=turn*Math.PI*2,sin=Math.sin(angle),cos=Math.cos(angle)
+        for(const [u,v] of [[-half,-.03],[half,-.03],[half,length],[-half,length]]){
+          const across=u*cos+v*sin,up=v*cos-u*sin
+          corners.setXYZ(n++,x+a*across+c*.008,y+up,z+b*across+d*.008)
+        }
+      }
+    }
+    corners.needsUpdate=true
+  }
+  setHands(12*3600)
+  details.userData.count={displays:heads.length,solids:solids.length,lamps:m.lamps.length}
+  return {details,batch:m,
+    blocked:(x:number,z:number)=>solids.some(o=>Math.abs((x-o.x)*o.tx+(z-o.z)*o.tz)<o.l+.2&&Math.abs((z-o.z)*o.tx-(x-o.x)*o.tz)<o.w+.2),
+    setHands,
+    dispose(){hands.dispose();ink.dispose();print?.dispose();map?.dispose()}}
+}
+
+/** Metres from a point to the track of a berth, near its stop. */
+function near(berth:Berth,x:number,z:number){
+  let best=Infinity
+  for(let s=-60;s<=60;s+=5){
+    const p=berth.at(s)
+    best=Math.min(best,Math.abs((z-p.z)*p.tx-(x-p.x)*p.tz)+Math.max(0,Math.abs((x-p.x)*p.tx+(z-p.z)*p.tz)-3))
+  }
+  return best
+}

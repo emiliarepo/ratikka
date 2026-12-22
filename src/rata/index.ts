@@ -8,7 +8,7 @@ import {equipment} from './equipment.js'
 import type {Sky} from '../view/weather.js'
 import {northMain,northPlatform,northMainRoofs} from './north-main.js'
 import {puistola} from './puistola.js'
-import {joinIslands,mainLine,mainLineRoofs,islandOpenings,islandPaving} from './main-line.js'
+import {joinIslands,mainLine,mainLineRoofs,islandOpenings,islandPaving,mainCanopy} from './main-line.js'
 import {stationLifts} from './station-lifts.js'
 import {westVantaa,islands as westIslands} from './west-vantaa.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
@@ -26,6 +26,8 @@ import {shelter,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
 import {StationBatch} from './station-batch.js'
 import {roomLight} from './hall-light.js'
+import {furnish} from './platform-fittings.js'
+import {ringBerths,type Berth} from './berths.js'
 import type {Lamp} from '../optics/lamps.js'
 import {eyeAt,tunnelSight} from '../core/tunnel-sight.js'
 import {finite,list,numbers,record} from '../core/rc.js'
@@ -345,7 +347,7 @@ function platform({points,ids,seams,faces:packed}:Island,m:Batch,deck=m){
 }
 
 type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'lift'|'rockStation'|'kivisto'> & {
-  access:Access[],central?:boolean,airport?:{tunnel:AirportTunnel,terminal:boolean}
+  access:Access[],berths:Berth[],central?:boolean,airport?:{tunnel:AirportTunnel,terminal:boolean}
 }
 
 /** Build a station a part at a time, so that frames can be drawn in between. */
@@ -368,7 +370,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     throw Error('Station fixture outside platform')
   }
   yield
-  const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level)]:[])
+  const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level,!mainCanopy(i.canopy))]:[])
   yield
   if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
   yield
@@ -439,6 +441,15 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     batch.glow.clear()
     lamps.push(...batch.lamps)
   }
+  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps):null
+  if(fittings){
+    const {batch,details,blocked}=fittings
+    barriers.push(blocked)
+    batch.add(details,mat,'Kalusteet')
+    batch.glow.add(details,lit,'Valaisimet')
+    lamps.push(...batch.lamps)
+    root.add(details)
+  }
   // Metres from the platforms up to the ground above an underground hall.
   const depth=data.airport?20:data.kivisto?7.3:0,ceiling=depth+(data.islands[0]?.points[0][1]??0)
   const indoor=depth?roomLight(paint(),ceiling):undefined,own=new Set<Material>()
@@ -456,8 +467,15 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   return {root,surface,cuts,faces,lamps,keepPlant:car.keepPlant,
     update:mouths?.update,
+    /** Small things, drawn only from nearby, and the clocks. */
+    furniture(distance:number,clock?:number){
+      if(!fittings)return
+      fittings.details.visible=distance<FURNITURE
+      if(fittings.details.visible&&clock!==undefined)fittings.setHands(clock)
+    },
     dispose(){
       root.removeFromParent()
+      fittings?.dispose()
       vantaa.dispose()
       mouths?.dispose()
       car.dispose()
@@ -478,13 +496,15 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
 type Station=ReturnType<typeof buildStation> extends Work<infer S>?S:never
 // Lamps farther off than this are never drawn.
 const LIT=150
+// Metres from a station within which its benches and clocks are drawn.
+const FURNITURE=260
 // Metres: start to build a station, add it to the scene, draw it, and have it ready whatever it costs.
 const START=1000,SEEN=832,DRAWN=740,SOON=400
 // Milliseconds of building in one frame.
 const STEP=1.5
 type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:Station,job?:Work<Station>,shown?:boolean}
 
-function stationSites(data:RataData,central:boolean){
+function stationSites(data:RataData,central:boolean,berths:readonly Berth[]){
   const sites:Site[]=[]
   // Join adjacent halves of a station before computing seams and access.
   function site(points:Point[]){
@@ -496,7 +516,7 @@ function stationSites(data:RataData,central:boolean){
       existing.z0=Math.min(existing.z0,z0);existing.z1=Math.max(existing.z1,z1)
       return existing.data
     }
-    const result:StationData={islands:[],access:[]}
+    const result:StationData={islands:[],access:[],berths:[]}
     sites.push({x0,x1,z0,z1,data:result})
     return result
   }
@@ -518,6 +538,10 @@ function stationSites(data:RataData,central:boolean){
   if(data.airportTunnel)for(const terminal of [false,true]){
     const row=site(terminal?data.airportTunnel.airport:data.airportTunnel.aviapolis)
     row.airport={tunnel:data.airportTunnel,terminal}
+  }
+  for(const berth of berths){
+    const {x,z}=berth.at(0)
+    sites.find(s=>x>s.x0-15&&x<s.x1+15&&z>s.z0-15&&z<s.z1+15)?.data.berths.push(berth)
   }
   return sites
 }
@@ -609,7 +633,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   if(data.airportTunnel)for(const e of entrances)replacements.push(...e.shells.map(id=>'bw'+id))
   for(const id of replacements){shells.add(id);roofs.add(id)}
   const portals=data.airportTunnel&&airportPortals(data.airportTunnel)
-  const sites=stationSites(data,!!(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard))
+  const sites=stationSites(data,!!(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard),
+    ringBerths(paths).filter(berth=>berth.name!=='Helsinki'))
   const bridge=new Batch(),walk=crossing(data.footbridge,bridge)
   structures.push(bridge)
   // Light fittings glow brighter as it gets dark. The lamps beside them light the floor.
@@ -757,6 +782,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     if(!eye)return
     const inside=!bores.length||sight.open({x:eye.x,y:eye.y??0,z:eye.z},buried)
     const time=record(_ctx)&&finite(_ctx.time)?_ctx.time:undefined
+    const clock=record(_ctx)&&finite(_ctx.clock)?_ctx.clock:undefined
     const until=performance.now()+STEP
     // Someone who has just arrived expects to see the whole neighbourhood.
     const jumped=!(Math.hypot(eye.x-lastX,eye.z-lastZ)<100)
@@ -768,6 +794,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       if(site.live){
         site.live.root.visible=d<DRAWN
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)
+        site.live.furniture(d,clock)
       }
     }
     lamps=sites.flatMap(site=>site.live&&distance(site,eye.x,eye.z)<LIT?site.live.lamps:[])
