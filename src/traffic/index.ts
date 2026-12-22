@@ -18,7 +18,7 @@ type RoadUser=VisibleRoadUser & (
   {kind:'cycle';pose:'cycle';type?:undefined} |
   {kind:'car'|'bus';type:'car'|'bus';pose?:undefined}
 )
-interface TrafficFrame {dt:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
+interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
 // A vehicle of the region-wide flow layer. It keeps off tram streets, so this
 // controller only has to queue behind it.
 export interface Foreign extends Box {speed:number}
@@ -37,7 +37,8 @@ interface RoadTraffic {
     yielding(train:TimedTram,dir?:number):boolean
     claim(train:Claimant,dir:number):void
   }
-  advance(dt:number,trams:readonly TramInput[],focus?:Planar|null):void
+  /** Without a clock the streets keep their daytime traffic. */
+  advance(dt:number,trams:readonly TramInput[],focus?:Planar|null,clock?:number):void
   around(vehicles:readonly Foreign[]):void
   /** Road users within `range` metres, nearest first. */
   update(frame:TrafficFrame):RoadUser[]
@@ -60,7 +61,7 @@ interface Actor extends RouteState {
   reason?:Constraint;grant?:number
   admission?:Ring
   exits?:WeakMap<RoadSample,Bounds>
-  braking?:boolean;steering?:boolean;crossing?:boolean;sleeping?:boolean;lease:number;blockedBy?:Actor|Tram;gate?:string;departing?:boolean;forecast?:RoadSample[]
+  braking?:boolean;steering?:boolean;crossing?:boolean;sleeping?:boolean;home?:boolean;lease:number;blockedBy?:Actor|Tram;gate?:string;departing?:boolean;forecast?:RoadSample[]
 }
 type Grid<T>=Map<number,T[]>
 type Draining=Map<Tram,Set<Box>>
@@ -76,6 +77,7 @@ function add<T>(grid:Grid<T>,key:number,value:T){
 import {trapsPair} from './turning.js'
 import {receivingPrefix} from './receiving.js'
 import {createClearance} from './clearance.js'
+import {awake} from './flow/day.js'
 import {bodySections} from '../core/duties.js'
 import {lengths} from '../interior/layout.js'
 // Persistent directed traffic. No Three.js, DOM, tile ownership or wall clock.
@@ -217,6 +219,15 @@ export function overlaps(a:Box,b:Box,margin=0){
     Math.abs(x*a.tz-z*a.tx)<a.w+b.w*c+b.h*s+margin&&
     Math.abs(x*b.tx+z*b.tz)<b.h+a.h*c+a.w*s+margin&&
     Math.abs(x*b.tz-z*b.tx)<b.w+a.w*c+a.h*s+margin
+}
+// Path samples are at most a metre apart. Two that are far from touching
+// rule out the next few along the same path, whatever their headings.
+function reach(a:Box,b:Box,margin:number){
+  return Math.hypot(a.h,a.w)+Math.hypot(b.h,b.w)+Math.SQRT2*margin+1e-6
+}
+function spare(a:Box,b:Box,range:number){
+  const x=a.x-b.x,z=a.z-b.z,d=x*x+z*z
+  return d>range*range?Math.floor(Math.sqrt(d)-range):-1
 }
 function tramBox(t:Tram,seconds:number){
   const d=(t.speed||0)*seconds
@@ -382,34 +393,74 @@ function railIndex(routes:Routes){
   // Stop-line forecasts revisit the same short stretches of street.
   // Subdivide the 12 m cells lazily. Include the furthest bus corner
   // and the half diagonal of the subcell before testing exact poses.
-  const cells=new Map<number,Track[]>()
+  // Services that share a street stack over a hundred nearly equal boxes
+  // here. Enclose each run of parallel ones, so that a sample beside the
+  // track can miss them all at once. The exact boxes still decide a hit.
+  interface Block {box:Box;low:number;high:number;tracks:Track[]}
+  const cells=new Map<number,Block[]>()
   const radius=Math.hypot(sizes.bus[0],sizes.bus[1])+Math.hypot(2,2)
+  function enclose(tracks:readonly Track[]){
+    const blocks:Block[]=[]
+    for(const q of tracks){
+      let home:Block|undefined
+      for(const block of blocks){
+        const {box}=block
+        if(Math.abs(q.tx*box.tz-q.tz*box.tx)<.02&&Math.abs((q.x-box.x)*box.tz-(q.z-box.z)*box.tx)<.5){home=block;break}
+      }
+      if(!home)blocks.push(home={box:{x:q.x,y:q.y,z:q.z,tx:q.tx,tz:q.tz,h:0,w:0},low:Infinity,high:-Infinity,tracks:[]})
+      const {box}=home,x=q.x-box.x,z=q.z-box.z
+      const c=Math.abs(q.tx*box.tx+q.tz*box.tz),d=Math.abs(q.tx*box.tz-q.tz*box.tx)
+      // A hair of slack keeps rounding on the safe side.
+      box.h=Math.max(box.h,Math.abs(x*box.tx+z*box.tz)+q.h*c+q.w*d+1e-6)
+      box.w=Math.max(box.w,Math.abs(x*box.tz-z*box.tx)+q.w*c+q.h*d+1e-6)
+      home.low=Math.min(home.low,q.y-2.7)
+      home.high=Math.max(home.high,q.y+2.7)
+      home.tracks.push(q)
+    }
+    return blocks
+  }
   function candidates(p:Box){
     const i=Math.floor(p.x/4),j=Math.floor(p.z/4),id=i+65536*j
-    let nearby=cells.get(id)
-    if(!nearby){
+    let blocks=cells.get(id)
+    if(!blocks){
       const lines=nearbyLines(key(p.x,p.z))
       if(!lines)return
-      nearby=[]
+      const nearby:Track[]=[]
       for(const {tracks} of lines)for(const q of tracks){
         const x=i*4+2-q.x,z=j*4+2-q.z
         if(Math.abs(x*q.tx+z*q.tz)<=q.h+radius&&Math.abs(x*q.tz-z*q.tx)<=q.w+radius)nearby.push(q)
       }
-      remember(cells,id,nearby,1024)
+      remember(cells,id,blocks=enclose(nearby),1024)
     }
-    return nearby
+    return blocks
   }
-  function occupied(p:RoadSample){
-    // A road sample keeps its pose. A stopped pair can reuse it.
-    if(p.track!==undefined)return p.track
-    const tracks=candidates(p)
-    if(tracks)for(const q of tracks)if(overlaps(p,q))return p.track=true
-    return p.track=false
+  function touches(p:Box,{box:b,low,high}:Block,margin:number){
+    if(p.y<low||p.y>high)return false
+    const x=p.x-b.x,z=p.z-b.z,c=Math.abs(p.tx*b.tx+p.tz*b.tz),s=Math.abs(p.tx*b.tz-p.tz*b.tx)
+    return Math.abs(x*b.tz-z*b.tx)<b.w+p.w*c+p.h*s+margin&&Math.abs(x*b.tx+z*b.tz)<b.h+p.h*c+p.w*s+margin&&
+      Math.abs(x*p.tz-z*p.tx)<p.w+b.w*c+b.h*s+margin
   }
+  function onTrack(p:RoadSample){
+    const blocks=candidates(p)
+    if(blocks)for(const block of blocks)if(touches(p,block,0)){
+      const {tracks}=block
+      for(let i=0;i<tracks.length;i++)if(overlaps(p,tracks[i])){
+        // The next sample along the lane usually meets the same box.
+        const hit=tracks[i]
+        tracks[i]=tracks[0]
+        tracks[0]=hit
+        return true
+      }
+    }
+    return false
+  }
+  // A road sample keeps its pose. A stopped pair can reuse the answer.
+  const occupied=(p:RoadSample)=>p.track??=onTrack(p)
   // A parallel lane can stay on shared track for a whole block. Only
   // transverse traffic has to get its tail across the rail on entry.
   function crosses(p:RoadSample){
-    return p.transverse??=(candidates(p)?.some(q=>Math.abs(p.tx*q.tx+p.tz*q.tz)<.98&&overlaps(p,q.body,.13))??false)
+    return p.transverse??=(candidates(p)?.some(block=>touches(p,block,.13)&&
+      block.tracks.some(q=>Math.abs(p.tx*q.tx+p.tz*q.tz)<.98&&overlaps(p,q.body,.13)))??false)
   }
   // A parallel lane beside a rail junction does not inherit permission
   // to obstruct a second alignment. Ignore parallel tracks and other decks.
@@ -723,10 +774,16 @@ function exits(a:Approach,b:Approach,work:Work):Bounds{
   const nextA=new Uint8Array(m+1).fill(n+1)
   if(left.length>n+1)for(let j=0;j<=m;j++)nextA[j]=tail(left,right[j])
   let stopA=Infinity,stopB=Infinity,gapA=Infinity,gapB=Infinity
+  const range=reach(left[0],right[0],.45)
   for(let i=n;i>=0;i--){
-    let nextB=tail(right,left[i])
+    let nextB=tail(right,left[i]),apart=m+1
     for(let j=m;j>=0;j--){
-      const hit=overlaps(left[i],right[j],.45)
+      let hit=false
+      if(j<apart){
+        const clear=spare(left[i],right[j],range)
+        if(clear<0)hit=overlaps(left[i],right[j],.45)
+        else apart=j-clear
+      }
       if(hit){nextA[j]=i;nextB=j}
       const free=!hit&&(i===n||j===m||open[j]&&nextA[j]>gateA[i]||open[j+1]&&nextB>gateB[j])
       open[j]=free?1:0
@@ -1153,10 +1210,14 @@ function arbitrate(requests:Request[],work:Work){
     for(const b of a.near){
       const grant=grants.get(b)
       if(!grant)continue
-      const end=Math.min(grant.limit,grant.horizon+1)
+      const end=Math.min(grant.limit,grant.horizon+1),range=reach(a.actor.p,b.p,.45)
       for(let d=1;d<=a.horizon&&d<a.limit;d++){
         let last=0
-        for(let j=1;j<end;j++)if(overlaps(a.path[d],grant.path[j],.45))last=j
+        for(let j=Math.ceil(end)-1;j>0;j--){
+          const clear=spare(a.path[d],grant.path[j],range)
+          if(clear>=0)j-=clear
+          else if(overlaps(a.path[d],grant.path[j],.45)){last=j;break}
+        }
         if(!last&&grant.tail?.some(p=>overlaps(p,a.path[d],.45)))last=end-1
         if(!last)continue
         reserve(a,d<=a.exit?0:d,b,'grant')
@@ -1315,7 +1376,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   const roads=roadNetwork(data),rail=railIndex(routes)
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
-  let others:readonly Foreign[]=[]
+  let others:readonly Foreign[]=[],part=1
   function conflict(a:Actor,b:Actor,rejoining=false){
     if(overlaps(a.p,b.p,.45)||trapsPair(a,b,sample,overlaps))return true
     const dot=a.p.tx*b.p.tx+a.p.tz*b.p.tz
@@ -1402,17 +1463,23 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     const local=actors.length>=320?focus:undefined
     if(!local&&active?.length===actors.length)return actors
     if(moving)phase=(phase+1)%10
+    // Leave out the same drivers at the same hour, evenly along each street.
+    // Those of a small fleet have nowhere out of sight to go.
+    const out=local?part:1
+    const spared=(a:Actor)=>out<1&&(Math.imul(a.id,0x9e3779b1)>>>0)/2**32>=out
     const here=[],waiting=[]
     for(const a of actors){
       const d=local?(local.x-a.p.x)**2+(local.z-a.p.z)**2:0
       if(d>(a.sleeping?335:390)**2){
-        if(moving&&a.sleeping&&d<1050**2&&a.id%10===phase)coast(a)
+        a.home=spared(a)
+        if(moving&&a.sleeping&&!a.home&&d<1050**2&&a.id%10===phase)coast(a)
         a.sleeping=true
         continue
       }
-      if(!active&&!starts&&(rail.occupied(a.p)||(approach(a)?.distance??Infinity)<=0))a.sleeping=true
-      if(a.sleeping)waiting.push(a)
-      else here.push(a)
+      if(!active&&!starts&&(rail.occupied(a.p)||(approach(a)?.distance??Infinity)<=0||spared(a)))a.sleeping=true
+      if(!a.sleeping)here.push(a)
+      // Drivers leave for the night, and return in the morning, out of sight.
+      else if(!(a.home||=spared(a)))waiting.push(a)
     }
     if(!waiting.length)return here
     // Rejoin outside the visible range, once neither a moving vehicle nor
@@ -1473,9 +1540,10 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     moving.set(id,hold)
     return hold.dir
   }
-  function advance(dt:number,trams:readonly TramInput[],focus?:Planar|null){
+  function advance(dt:number,trams:readonly TramInput[],focus?:Planar|null,clock?:number){
     if(!Number.isFinite(dt)||dt<0)throw RangeError('Expected finite nonnegative traffic dt')
     elapsed+=dt
+    if(clock!==undefined)part=awake(clock)
     const jumped=focus&&centre&&(centre.x-focus.x)**2+(centre.z-focus.z)**2>85**2
     if(actors&&elapsed+1e-9<step&&!jumped){claims.clear();return}
     const moving:typeof departing=new Map()
@@ -1517,7 +1585,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     profile:()=>({...work}),
     // A title-screen flyover runs its own clock and has no passenger
     // service. The new journey must start with its actual berths reserved.
-    begin(){work=counters();claims.clear();departing.clear();actors=active=centre=undefined;elapsed=phase=0;clearance.refresh([])},
+    begin(){work=counters();claims.clear();departing.clear();actors=active=centre=undefined;elapsed=phase=0;part=1;clearance.refresh([])},
     room:Object.assign(clearance.room,{yielding,claim}),advance,
     around(vehicles){others=vehicles},
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
@@ -1529,8 +1597,8 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
           blockedBy:blockedBy&&('id' in blockedBy?blockedBy.id:blockedBy.key??'tram'),
           blockerTramUid:blockedBy&&!('id' in blockedBy)?blockedBy.uid:undefined}))
     },
-    update({dt,focus,trams=[],limit=32,range=215}:TrafficFrame){
-      if(!actors||dt)advance(dt,trams,focus)
+    update({dt,clock,focus,trams=[],limit=32,range=215}:TrafficFrame){
+      if(!actors||dt)advance(dt,trams,focus,clock)
       const u=Math.max(0,elapsed/step),visible:RoadUser[]=[]
       for(const {id,kind,prev,p,speed,braking} of active??[]){
         const x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)

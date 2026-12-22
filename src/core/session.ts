@@ -237,7 +237,7 @@ export class Session{
   rate:number
   clock:number
   separation:Separation
-  roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number}):void}
+  roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number},clock?:number):void}
   elapsed:number
   fixed:FixedClock
   key:string
@@ -449,7 +449,7 @@ export class Session{
       const {s,speed,flip}=this.train
       trams.push({key:this.key,uid:this.controlled??'own',s,speed,flip,doors:this.train.doors,stock:this.stock})
     }
-    this.roads.advance(dt,trams,metroFocus??this.pose)
+    this.roads.advance(dt,trams,metroFocus??this.pose,this.clock)
   }
   follow(entry:Ride,view:JourneyView){
     if(this.clock!==this.separation.time)this.separation=new Separation(this.table,this.clock)
