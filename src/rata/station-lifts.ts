@@ -1,5 +1,6 @@
 import type {Group} from 'three'
 import {orientedLift} from '../metro/access/lift-car.js'
+import type {MiddleStop} from '../metro/access/vertical-lift.js'
 import type {Point} from '../view/mesh.js'
 import type {railLift} from './lift.js'
 
@@ -10,7 +11,7 @@ export type StationLift={
   direction:[number,number]
   levels:[number,number]
   destinations:[string,string]
-  intermediate?:{y:number,label:string}
+  intermediate?:MiddleStop
   sameSide?:boolean
 }
 

@@ -1,3 +1,4 @@
+import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {kivistoEntries} from './north-vantaa.js'
 import {islandSigns} from './rail-signs.js'
@@ -64,19 +65,9 @@ export function kivisto(covers:Point[][],m:Batch,root:Group){
       cuts.push({a:points[i],b:points[Math.min(i+8,points.length-1)],width})
     }
   }
-  return (east?:number,south?:number,size=0)=>{
-    let code=''
-    for(const {a,b,width} of cuts){
-      if(east!==undefined&&south!==undefined&&
-        (east>Math.max(a[0],b[0])+16||east+size<Math.min(a[0],b[0])-16||
-         south>Math.max(a[2],b[2])+16||south+size<Math.min(a[2],b[2])-16))continue
-      const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz)
-      code+=`{vec2 rel=worldPos.xz-vec2(${a[0].toFixed(3)},${a[2].toFixed(3)});
-        vec2 axis=vec2(${(dx/len).toFixed(6)},${(dz/len).toFixed(6)});
-        float s=dot(rel,axis),r=abs(dot(rel,vec2(-axis.y,axis.x)));
-        if(s> -3.0 && s<${(len+3).toFixed(3)} && r<${(width+.3).toFixed(2)} &&
-           worldPos.y<${(Math.max(a[1],b[1])+6.45).toFixed(3)})discard;}`
-    }
-    return code
-  }
+  return cuts.map(({a,b,width}):Cut=>{
+    const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz)
+    return {p:{x:a[0],y:a[1],z:a[2],tx:dx/length,tz:dz/length},s:[-3,length+3],r:[-width-.3,width+.3],
+      below:Math.max(a[1],b[1])+6.45,floor:Math.min(a[1],b[1])-.5}
+  })
 }

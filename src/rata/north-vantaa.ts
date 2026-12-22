@@ -1,3 +1,4 @@
+import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../metro/escalator/index.js'
 import {Batch,paint,xyz,type LinePose,type Point} from '../view/mesh.js'
@@ -68,7 +69,7 @@ type Walker={x:number,y:number,z:number}
 export function northVantaa(ids:Set<string>,m:Batch,root:Group){
   const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
   const banks:ReturnType<typeof createEscalator>[]=[],rides:((w:Walker,dt:number)=>void)[]=[]
-  const cuts:Entrance[]=[]
+  const cuts:Cut[]=[]
   const benches:LinePose[]=[]
   function seats(p:LinePose,s:number){
     const [x,y,z]=xyz(p,0,0,s)
@@ -117,7 +118,8 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
       }
       const stair=hall?0:-1.25,shaft=down?run-2:run+4,cross=down?run+15:shaft+3
       link(at(stair,0),at(stair,run,rise),hall?1.5:2.45,Math.ceil(Math.abs(rise)/.16))
-      if(down||hall)cuts.push(p)
+      if(down||hall)cuts.push({p,s:[0,run+6],r:[-2.6,2.6]})
+      if(down)cuts.push({p,s:[32,36],r:[-32,32]})
       if(hall){
         for(const side of [-1,1]){
           const r=side*1.52,bank=createEscalator({run,rise,width:1.42,quality:'light',lanes:1,singleDirection:side===1?1:-1})
@@ -248,17 +250,7 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
         if(hit)return hit
       }
     },
-    cut(x?:number,z?:number,size=0){
-      let out=''
-      for(const p of cuts){
-        if(x!==undefined&&z!==undefined&&(x>p.x+50||x+size<p.x-50||z>p.z+50||z+size<p.z-50))continue
-        const down=p.street<p.y
-        out+=`{vec2 d=worldPos.xz-vec2(${p.x},${p.z}),a=vec2(${p.tx},${p.tz});
-          float s=dot(d,a),r=abs(dot(d,vec2(-a.y,a.x)));
-          if(s>0.0&&s<${(p.run+6).toFixed(1)}&&r<2.6${down?'||abs(s-34.0)<2.0&&r<32.0':''})discard;}`
-      }
-      return out
-    },
+    cuts,
     advance(w:Walker,dt:number){
       clock+=dt
       for(const bank of banks)if(Math.abs(w.z-bank.group.position.z)<60)bank.update(clock)
