@@ -43,7 +43,7 @@ export function catalogue({network,routes,meta}:FinderStage){
   const cells=new Set(meta.cells),directions:FinderDirection[]=[]
   for(const [key,r] of Object.entries(network.routes)){
     const route=routes[key],last=r.stops[r.stops.length-1]
-    const dir:FinderDirection={alias:"",stops:[],key,line:r.line,destination:route?.destination||r.headsign,ride:!!route&&!isNonRevenueLine(r.line)}
+    const dir:FinderDirection={alias:"",stops:[],key,line:r.line,destination:route?.destination||r.headsign,ride:!!route&&!isNonRevenueLine(r.line,route.vehicle)}
     if(route?.vehicle==='sm5')dir.vehicle='sm5'
     if(route)dir.serviceCount=route.serviceCount
     dir.alias=fold([dir.vehicle?'train '+trainNames[trainStock(dir.line)]+' lähijuna':'',dir.destination,route?.destinationSV,r.headsign_sv,last[1],last[4]].join(' '))

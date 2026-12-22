@@ -1,9 +1,10 @@
+import {stationRoom,type Site} from '../../room.js'
 import {Box3,Group,ShapeUtils,Triangle,Vector2,Vector3} from 'three'
 import {localSurface,type Tile} from '../../../town/ground/spatial.js'
 import {occupied} from '../../../town/buildings/walls.js'
 import {footprint} from '../../parts/access/footprint.js'
-import {hallView,registerHallDoors} from '../west/registration.js'
-import {StreetPortals,crossedStreetPortal,type StreetPortal} from '../../parts/access/street-portal.js'
+import {connectHall,hallView} from '../west/registration.js'
+import type {StreetPortal} from '../../parts/access/street-portal.js'
 import {orientedLift} from '../../parts/access/lift-car.js'
 import {escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
@@ -32,26 +33,39 @@ export async function fitKivenlahtiStreet(station:Station,quality:'light'|'high'
   }
 }
 
-export async function kivenlahtiStreet(stations:readonly Station[],quality:'light'|'high',tile?:Tile,defer=false){
+export async function open({stations,quality,ground,reader,suppressed,onApproach}:Site){
+  if(!ground.keys.has(streetTile))return stationRoom(kivenlahtiRoom(stations,quality))
   const station=stations.find(s=>s.id==='2000111')
   if(!station)throw Error('Missing Kivenlahti platform')
-  const fit=await fitKivenlahtiStreet(station,quality,'15-0',tile,defer)
+  const tile=await reader.read(streetTile).catch(()=>undefined)
+  const fit=await fitKivenlahtiStreet(station,quality,'15-0',tile,onApproach)
   if(!fit.open){
     console.warn(fit.reason)
-    return {room:fit.room}
+    return stationRoom(fit.room)
   }
   const {room,door}=fit
-  const streets=new StreetPortals([door],new Set([station.id]),new Set([door.surfaceKey]))
-  const [x,y,z]=door.threshold.point
-  const entrance={id:door.entrance,label:door.label,x,y,z,landing:room.world(-5,platform,4.6)}
-  registerHallDoors(stations,station.id,[entrance])
-  return {door,streets,room:{...stageRoom(station,room),points:streets.mapPoints([]),
-    crossing(from:Point,to:{x:number;y:number;z:number},inward:boolean){
-      if(crossedStreetPortal(door.threshold,from,[to.x,to.y,to.z],inward))return entrance
-    },
-    streetSight:([,y]:Point)=>y>3}}
+  // The view draws its own glazed front. Collision keeps the mapped walls.
+  const replaced=!suppressed.has(shell)
+  if(replaced)suppressed.add(shell)
+  function dispose(){
+    if(replaced)suppressed.delete(shell)
+    room.dispose()
+  }
+  return stationRoom({...stageRoom(station,room),street:{cut:door.terrainCut,fitTile:door.fitTile},streetSight:([,y])=>y>3,
+    ...connectHall(station,ground,[door],dispose,()=>room.world(-5,platform,4.6))})
 }
 
+/** The escalators and lifts pass below the sea before they reach the hall. */
+export function sea(stations:readonly Station[]){
+  const station=stations.find(s=>s.id==='2000111')
+  if(!station)return ''
+  const {world}=stationAxes(station)
+  const rims=[[[31.6,1.45],[37.4,1.45],[37.4,30],[31.6,30]],liftShaft].map(rim=>rim.map(([u,v]):[number,number]=>{
+    const [x,,z]=world(u,hall,v)
+    return [x,z]
+  }))
+  return footprint(rims,middle,hall).water()
+}
 export function kivenlahtiAccess(station:Station,quality:'light'|'high'){
   const {group,walk,opening,world,streetPoint,residency,update,dispose}=buildAccess(station,quality,true)
   return {group,walk,opening,world,streetPoint,residency,update,dispose}
@@ -72,7 +86,9 @@ function stageRoom(station:Station,room:ReturnType<typeof kivenlahtiAccess>){
     }}
 }
 
-function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer=false){
+const liftShaft=[[front,-1.2],[back,-1.2],[back,6.2],[front,6.2]]
+
+function stationAxes(station:Station){
   if(station.id!=='2000111'||station.platform.some(p=>Math.abs(p[1]-platform)>.01))
     throw Error('Expected Kivenlahti design platform')
   const [,b,c]=station.platform
@@ -83,6 +99,11 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
   function plan(x:number,z:number):[number,number]{
     return [(x-x0)*dx+(z-z0)*dz,(z-z0)*dx-(x-x0)*dz]
   }
+  return {x0,z0,span,dx,dz,world,plan}
+}
+
+function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer=false){
+  const {x0,z0,span,dx,dz,world,plan}=stationAxes(station)
   const local=([x,z]:number[])=>plan(-17184+x/100,1632+z/100)
   const exterior=closed?undefined:{outline:shellCorners.map(local),tip:local(canopyTip)}
   const view=hallView(station,defer,()=>kivenlahtiView(quality,exterior)),group=new Group()
@@ -255,7 +276,7 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
     }
     const rim=floors[2].plan.map(surfacePoint)
     const triangles=ShapeUtils.triangulateShape(rim.map(p=>new Vector2(...p)),[])
-    const liftRim=[[front,-1.2],[back,-1.2],[back,6.2],[front,6.2]].map(([u,v])=>surfacePoint([u,v]))
+    const liftRim=liftShaft.map(([u,v])=>surfacePoint([u,v]))
     const shaft=[[31.6,18],[37.4,18],[37.4,30],[31.6,30]].map(([u,v])=>surfacePoint([u,v]))
     const forecourt=[corner(0,facade[0]),corner(canopyDepth,facade[0]),corner(canopyDepth,facade[1]),corner(0,facade[1])]
     const terrainCut=footprint([apron,forecourt,liftRim,shaft,...triangles.map(face=>face.map(i=>rim[i]))],hall-1,18,.005).terrain
@@ -263,12 +284,10 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
     const shellRim=shellCorners.map(([x,z]):[number,number]=>[-17184+x/100,1632+z/100])
     const shellCut=footprint(ShapeUtils.triangulateShape(shellRim.map(p=>new Vector2(...p)),[])
       .map(face=>face.map(i=>shellRim[i])),hall,21.8,.005).terrain
-    const incline=[[31.6,1.45],[37.4,1.45],[37.4,30],[31.6,30]].map(([u,v])=>surfacePoint([u,v]))
-    const seaCut=footprint([incline,liftRim],middle,hall).water
-    return {station:station.id,replaces:[shell],label:'A',entrance:'n8592065117',streetName:'Meriusva 7',
+    return {station:station.id,label:'A',entrance:'n8592065117',streetName:'Meriusva 7',
       roomName:'Kivenlahti · A',surfaceKey,group,contact:walk.contact,contains,update:view.update,dispose,
       threshold:{point:streetPoint(0),outward,halfWidth},streetStart:streetPoint(17.39,-2.43),
-      streetStartBearing:outward+Math.PI,terrainCut:(x,z,size)=>terrainCut(x,z,size)+shellCut(x,z,size),seaCut,
+      streetStartBearing:outward+Math.PI,terrainCut:(x,z,size)=>terrainCut(x,z,size)+shellCut(x,z,size),
       async fitTile(tile){return fit(tile)},
       streetSurface(x,z,y){
         const floor=pavement(...plan(x,z),y)
