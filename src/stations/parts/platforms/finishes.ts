@@ -3,6 +3,7 @@ import {HAKANIEMI} from '../../metro/hakaniemi/access.js'
 import {platformStrip,exitBanks,exitBoard,fitText,stationName} from './wayfinding.js'
 import {drawnPicture} from '../../../render/drawn.js'
 import {Batch,type Point,type Station} from './frame.js'
+import {gleam,type Finish} from './gleam.js'
 import {complete,type Steps} from '../../../core/works.js'
 
 export function ticketMachine(b:Batch,s:number,z:number){
@@ -105,23 +106,9 @@ const termini=[
   [['Kivenlahti','Stensvik'],['Tapiola','Hagalund']]
 ] as const
 
-export function polished(batch:Batch,group:Group,axis:readonly number[],body:string,opacity=1,reflection?:Texture){
-  const dispose=batch.finish(group,opacity,reflection),mesh=group.children.at(-1)
-  if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial&&mesh.material.map){
-    mesh.material.customProgramCacheKey=()=>body
-    mesh.material.onBeforeCompile=shader=>{
-      shader.uniforms.stationAxis={value:axis}
-      if(reflection)shader.uniforms.stationSign={value:reflection}
-      shader.vertexShader='uniform vec2 stationAxis; varying vec3 eyeRay;\n'+shader.vertexShader.replace(
-        '#include <begin_vertex>',`
-        #include <begin_vertex>
-        vec3 delta = position + modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-        eyeRay = vec3(dot(delta.xz,stationAxis),delta.y,dot(delta.zx,stationAxis*vec2(1.,-1.)));
-        `)
-      shader.fragmentShader=(reflection?'uniform sampler2D stationSign;':'')+'varying vec3 eyeRay;\n'+shader.fragmentShader.replace(
-        '#include <opaque_fragment>',body+'\n#include <opaque_fragment>')
-    }
-  }
+export function polished(batch:Batch,group:Group,axis:readonly number[],finish:Finish,opacity=1){
+  const dispose=batch.finish(group,opacity),mesh=group.children.at(-1)
+  if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial)gleam(mesh.material,axis,finish)
   return dispose
 }
 
