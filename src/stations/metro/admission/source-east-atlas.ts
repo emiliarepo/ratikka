@@ -1,6 +1,9 @@
 import type {Group,Object3D,Scene} from 'three'
 import type {Deck,Ground} from '../../../town/ground/spatial.js'
 import type {MetroData} from '../../../travel/metro/data.js'
+import type {StationPart} from '../../../town/landmarks/station-parts.js'
+import type {StreetFit} from '../../room.js'
+import {siiliBCabinTerrainFragment} from '../siilitie/b-floor-cut.js'
 import {eastAccess,eastPortal,nativeStreetPair} from './contract.js'
 import {HERTSI,type AccessRoute} from './geometry.js'
 import {releasedEast,type MetroReleaseFiles,type RegionalTerrain} from './release.js'
@@ -17,6 +20,7 @@ import {prepareSourceItisWest} from './local-itis-west.js'
 
 type ItisDoor='A'|'B'|'C'|'D'
 export type SourceEastPlan=Readonly<{hertsi?:true;siili?:true;itis?:readonly ('AB'|'C'|'D')[]}>
+const everyDoor:SourceEastPlan={hertsi:true,siili:true,itis:['AB','C','D']}
 const pinItis=['37_-24','38_-24']
 const pinSiili=['28_-21','28_-22']
 function distance(x:number,z:number,a:Point,b:Point){
@@ -35,7 +39,7 @@ function includes(way:readonly Point[],x:number,z:number,limit:number){
  * authored approaches untouched, and no permission to bypass the normal
  * finite threshold/boarding/egress handlers. */
 export async function prepareSourceEastAccess(files:MetroReleaseFiles,data:MetroData,
-  scene:Scene,plan:SourceEastPlan,terrain?:RegionalTerrain){
+  scene:Scene,terrain?:RegionalTerrain,plan:SourceEastPlan=everyDoor){
   const pair=nativeStreetPair(data),source=eastAccess(data)
   if(!source||!pair||pair.revision!==files.revision||pair.appSource!==files.appSource||
      pair.companion!==files.hashMap['metro-world.rc']||pair.world.inventory!==releasedEast.world||
@@ -135,5 +139,7 @@ export async function prepareSourceEastAccess(files:MetroReleaseFiles,data:Metro
       itisDLeaves:dMouths,
     })
   }
-  return Object.freeze({selected,mount})
+  const street:StreetFit=siili?{near:siiliBCabinTerrainFragment}:{}
+  const parts:readonly StationPart[]=selected.itisA?['itakeskus-ballast']:[]
+  return Object.freeze({street,parts,mount})
 }

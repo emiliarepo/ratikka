@@ -22,15 +22,31 @@ export interface StreetPerson extends MovingActor {
   robe?:boolean
   /** Still in the sauna, in a towel. */
   towel?:boolean
+  /** Light at night from the lamps of a hall or a platform roof, from 0 to 1. */
+  lamps?:number
   /** On the head, in place of a hat. */
   wears?:'cap'|'headphones'
   /** Where the palms go, in metres in the person's own frame: right, up and back. */
   hands?:{readonly left?:Spot;readonly right?:Spot}
   /** Head turn to the left and nod up, in radians, in place of idle glances. */
   look?:readonly [turn:number,nod:number]
+  /** How far the arms have moved from hanging loose to `hands`, from 0 to 1. */
+  reach?:number
   /** Forward bend at the hips in radians. */
   bow?:number
+  /** The hips to the right and up from how the person would stand, in metres. */
+  lean?:number
+  rise?:number
+  /** Height of the seat in metres. */
+  seat?:number
+  /** Somebody grown up of this height, as a share of 1.76 m, for scenes with things at a fixed height. */
+  tall?:number
+  /** Colours that a scene asks for. */
+  dress?:Dress
+  /** How far the mouth is open, in metres. */
+  singing?:number
 }
+export interface Dress {top?:number;bottom?:number;scarf?:number;cap?:number;kind?:'work'|'jersey'|'backpack'}
 export type Spot=readonly [x:number,y:number,z:number]
 export interface Passenger extends StreetPerson {pose:'sit'}
 export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:boolean;braking?:boolean;pitch?:number;type?:string}
@@ -45,6 +61,7 @@ interface LifeFrame {
 
 import * as THREE from 'three'
 import {batches} from './kit.js'
+import {cleared} from './clear.js'
 import type {Glide} from './glide.js'
 import {createPeople} from './crowd.js'
 import {vehicles} from './vehicles.js'
@@ -81,8 +98,8 @@ export function createLife(glide?:Glide) {
     group,
     update({time,season='summer',night=0,people:actors=[],cars=[],eye}:LifeFrame) {
       pool.reset()
-      people.begin()
-      for(const actor of actors) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye)
+      people.begin(night)
+      for(const actor of actors) if(!cleared(actor.x,actor.y,actor.z)) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye)
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)
       steps.finish()
       wheels.finish()
@@ -111,10 +128,11 @@ export function createLife(glide?:Glide) {
 }
 
 export interface Footing {
-  phase:number
+  phase?:number
   effort:number
-  run:number
-  rise:(x:number,z:number)=>number
+  run?:number
+  /** The floor under each shoe. Without it the floor is flat. */
+  rise?:(x:number,z:number)=>number
 }
 
 // Sample after wall sliding and tram clearance. The camera keeps its own aim.

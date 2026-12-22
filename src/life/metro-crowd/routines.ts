@@ -6,19 +6,10 @@ import { type Performance, cream, ink, lake, orange, pulse } from './performance
 export function inspector({ actor, time, box, line, oval, close, arrival }: Performance) {
   const t = mod(time, 12.4), offer = pulse(t, 1, 8.6), scan = pulse(t, 2.4, 6.7);
   const approved = pulse(t, 4.65, 8, 0.21), finish = pulse(t, 7.1, 10.1);
-  const uniform = 0x162f46, cyan = 0x27a4bf;
   const h = 0.882 + scan * 0.342, r = 0.256 + scan * 0.231;
-  if (actor(0, -0.544, 0, 1.16, { coat: cyan, trousers: ink, cap: ink, scarf: uniform,
+  if (actor(0, -0.544, 0, 1.16, { wear: 'inspector',
     right: [0.222, h, r], left: [-0.223, 1.127, 0.208], look: -0.35 * close * (1 - scan),
     nod: 0.396 * scan + finish * 0.223 * (1 + Math.sin(6 * t)) })) {
-    box(uniform, 0, 1.175, 0, 0.427, 0.486, 0.32);
-    for (const s of sides) {
-      box(uniform, 0.111 * s, 1.044, 0.166, 0.165, 0.139, 0.063);
-      line(ink, [s * 0.121, 1.398, 0.089], [0, 1.177, 0.207], 0.017);
-      box(0xb3dedf, 0.128 * s, 1.321, 0.166, 0.143, 0.029, 0.015);
-    }
-    box(cream, 0, 1.146, 0.215, 0.089, 0.095, 0.009);
-    box(lake, -0.019, 1.161, 0.223, 0.037, 0.042, 0.006);
     box(ink, 0.214, h + 0.048, r, 0.099, 0.161, 0.069, 0, 0.38);
     oval(approved > 0.31 ? 0x54f897 : 0xe7be57, 0.216, h + 0.109, r + 0.059, 0.066, 0.019, 0.021);
   }
@@ -82,13 +73,12 @@ export function cleaner({ actor, time, look, box, line, shadow, stand, arrival }
   const end: Point = [-0.16 + sweep * 0.512, 0.089, 0.455 + d];
   const grip: Point = [0.163 - 0.077 * sweep, 1.335, 0.167];
   const hand: Point = [0.386 * end[0] + 0.614 * grip[0], 0.854, 0.386 * end[2] + 0.614 * grip[2]];
-  if (actor(0, -0.148, -0.278, 0, { coat: 0x207c84, trousers: ink, cap: 0x21576a, lean: sweep * 0.08,
+  if (actor(0, -0.148, -0.278, 0, { coat: 0x207c84, trousers: ink, cap: 0x21576a, wear: 'work', lean: sweep * 0.08,
     left: hand, right: grip, look: sweep * 0.4 + look * 0.2, nod: 0.322 })) {
     line(0xc8d3dd, end, hand, 0.037);
     line(0x58999a, hand, grip, 0.041);
     box(0x375979, end[0], 0.057, end[2], 0.401, 0.055, 0.122, 0, 0, -sweep * 0.31);
     box(0x8dd4cd, end[0], 0.022, end[2], 0.463, 0.039, 0.142, 0, 0, -sweep * 0.31);
-    box(0xb9dad9, sweep * 0.08, 1.091, 0.163, 0.41, 0.046, 0.01);
   }
   stand(0.697, 0.208, -0.335);
   shadow(0, 0, 0.387, 0.34);

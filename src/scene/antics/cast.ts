@@ -42,4 +42,3 @@ export function createCast<P>(name:string,props:(part:Part)=>P){
     dispose(){crew.dispose();pool.dispose();group.removeFromParent()},
   }
 }
-export type Cast<P>=ReturnType<typeof createCast<P>>

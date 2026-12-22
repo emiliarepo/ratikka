@@ -5,7 +5,7 @@ import {lampLevel} from '../../vehicles/saloon/layout.js'
 import {isTrain,trains} from '../../vehicles/train-type.js'
 import {openings} from '../../vehicles/commuter/saloon.js'
 import {outOfService} from '../../travel/metro/service.js'
-import {createCast,underRoof,type Light} from './cast.js'
+import {underRoof,type Light} from './cast.js'
 import {createFog,createSteam} from './fog.js'
 import {mount,type App,type Host} from './host.js'
 import {heat,steam} from './timing.js'
@@ -76,7 +76,7 @@ function shelf(){
 export function createSauna(app:App){
   const {stage}=app,{fleet,sound}=stage,bell=sound.bell
   const fog=createFog(),wisps=createSteam(110),puffs:Puff[]=[]
-  let props:ReturnType<typeof shelf>|undefined,cast:ReturnType<typeof createCast<null>>|undefined
+  let props:ReturnType<typeof shelf>|undefined
   let host:Host|undefined,panes:T.Mesh[]=[],within:T.Mesh[]=[],without:T.Mesh[]=[],strips:T.BufferGeometry[]=[],undo:(()=>void)|undefined,on=0,water=Infinity,trip:object|undefined,emit=0
   const at=new T.Vector3()
   // Water instead of the bell, in the vehicle that is the sauna.
@@ -101,7 +101,6 @@ export function createSauna(app:App){
     panes=[];within=[];without=[];strips=[];undo=undefined
     props?.group.removeFromParent()
     fleet.heated=undefined
-    if(cast)cast.group.visible=false
     host=trip=undefined
   }
   function light(next:Host){
@@ -127,13 +126,12 @@ export function createSauna(app:App){
       if(isTrain(stock))trainPanes(next,i,group,front,wipe)
     }
     if(next.metro){
-      const {car}=app.metro!,riders=car?.riders?.group,model=car?.model
-      if(riders)riders.visible=false
+      const {car}=app.metro!,model=car?.model
       model?.setDestination('',SIGN,'BASTU')
       trip=car?.frame.run.trip
       undo=()=>{
-        if(riders)riders.visible=true
         if(!car||!model)return
+        if(car.riders)car.riders.towel=false
         const {trip}=car.frame.run,idle=outOfService(car.frame)
         model.setDestination(trip.line,idle?'Ei liikenteessä':trip.fi,idle?'Ej i trafik':trip.sv)
       }
@@ -191,8 +189,9 @@ export function createSauna(app:App){
         const {car}=app.metro!
         trip=car?.frame.run.trip
         car?.model.setDestination('',SIGN,'BASTU')
-        if(car?.riders)car.riders.group.visible=false
       }
+      const riders=next.metro&&app.metro?.car?.riders
+      if(riders)riders.towel=true
       on+=dt;water+=dt
       const {shape}=next,degrees=heat(on,water),wet=steam(degrees),inside=next.aboard&&['cab','saloon','aisle'].includes(next.view)
       const lit=max(lampLevel(ctx.night),next.metro?1:0)
@@ -243,27 +242,11 @@ export function createSauna(app:App){
       wisps.end()
       const parent=next.metro?stage.metroNetwork!.root:stage.scene
       if(wisps.mesh.parent!==parent)parent.add(wisps.mesh)
-      if(next.metro)metroGuests(ctx,parent)
     },
     dispose(){
       cool()
       sound.bell=bell
-      props?.dispose();cast?.dispose();wisps.dispose()
+      props?.dispose();wisps.dispose()
     },
-  }
-  /** The passengers of the Metro are baked into their seats. In the sauna others sit there, in towels. */
-  function metroGuests(ctx:Light,parent:T.Object3D){
-    const {car}=app.metro!
-    if(!car?.riders)return
-    cast??=createCast('Saunojat',()=>null)
-    if(cast.group.parent!==parent)parent.add(cast.group)
-    cast.group.visible=true
-    cast.begin(ctx,stage.camera,.42)
-    for(const p of car.riders.people){
-      const q=car.model.aisleEye(p.x,p.z,p.pose==='sit'?-.0:0)
-      if(p.pose==='sit'&&Math.hypot(q.x-stage.camera.position.x,q.z-stage.camera.position.z)<.6)continue
-      cast.draw({id:p.id,x:q.x,y:q.y,z:q.z,yaw:Math.atan2(-q.tx,-q.tz)+p.yaw,speed:0,pose:p.pose,towel:true,...p.pose==='stand'?{aboard:true}:{}})
-    }
-    cast.finish()
   }
 }

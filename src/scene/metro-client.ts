@@ -58,7 +58,7 @@ export class MetroClient {
       hakaniemiAccess(data.week,p.station,p.entrance,p.label)==='platform'&&
       (west.has(p.station)||stage.sourceEast?.canEnter(p.entrance)))
     const visible=(portals?.mapPoints(approaches)??approaches).filter(p=>west.has(p.station)||stage.eastScenery?.walks.has(p.station)||
-      stage.sourceEast?.canEnter(p.entrance)||stage.sourceTapiolaHDoor?.entrance===p.entrance||
+      stage.sourceEast?.canEnter(p.entrance)||[...stage.joinedDoors].some(d=>d.entrance===p.entrance)||
       mountedNativeStreetEntry(portals,stage.scene,data,p.entrance))
     this.network=underground(data,this.service,app.settings,this.caption,Math.floor(Math.random()*0x1000000),stage)
     app.pages.installMetro(this,app.pages.map.setMetro(data,visible))
@@ -69,10 +69,9 @@ export class MetroClient {
     return owner?.live()?owner:undefined
   }
   private sourceTapiolaH(id:string|undefined){
-    const {stage}=this.app,{scene,sourceTapiolaHDoor}=stage,portals=stage.streetAccess?.portals
-    if(!sourceTapiolaHDoor||id!==sourceTapiolaHDoor.entrance)return
+    const {stage}=this.app,{scene,joinedDoors}=stage,portals=stage.streetAccess?.portals
     return sourceTapiolaHOrigin(portals,scene,this.data,id,true,
-      door=>door===sourceTapiolaHDoor&&ownsNativeStreetRenderer(portals,scene,this.data,door,tapiolaHDepthRole))
+      door=>joinedDoors.has(door)&&ownsNativeStreetRenderer(portals,scene,this.data,door,tapiolaHDepthRole))
   }
   private caption=(line:string|null)=>{
     const c=get('speech-caption')

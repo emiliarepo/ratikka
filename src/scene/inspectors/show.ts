@@ -2,6 +2,7 @@ import {lampLevel} from '../../vehicles/saloon/layout.js'
 import * as T from 'three'
 import {batches,transform} from '../../life/people/kit.js'
 import {roomLight} from '../../stations/rail/hall-light.js'
+import {keepClear} from '../../life/people/clear.js'
 import {createPeople} from '../../life/people/crowd.js'
 import type {StreetPerson} from '../../life/people/index.js'
 import {clamp,mix,smooth} from '../../core/route.js'
@@ -42,7 +43,7 @@ export function art(part:ReturnType<typeof batches>['part']){
   const drop=part(40,({ball})=>ball(0xffffff,0,0,0,.07,.07,.07))
   const ripple=part(2,({tube})=>{tube(0xffffff,0,0,0,1,.035,36)})
   const broom=part(2,({rod,box})=>{
-    rod(0xc98f4b,new T.Vector3(0,.95,-.15),new T.Vector3(0,.06,-.72),.014)
+    rod(0xc98f4b,new T.Vector3(0,1.22,-.12),new T.Vector3(0,.06,-.72),.014)
     box(0xb03a2e,0,.05,-.74,.3,.045,.075)
     box(0xe7d9a8,0,.02,-.74,.29,.04,.07)
   })
@@ -97,7 +98,7 @@ export function createShow(){
   root.add(fine)
   let exit:Exit|undefined,time=0,watch:Point|undefined,portrait:Point|undefined,doorway:Point|undefined
   let path:ReturnType<typeof flight>|undefined,duration=0,landed=false
-  const target=new T.Vector3()
+  const target=new T.Vector3(),sweep=new T.Matrix4()
 
   function shot(air:Air):Point|undefined{
     if(exit?.kind!=='flight')return
@@ -145,6 +146,10 @@ export function createShow(){
         portrait=facing(next.landing.foot,air)
       }else{
         path=undefined
+        // The whole lane, the target and the camera behind it.
+        const {length,house}=next,end=next.at(length),near=next.at(Math.max(0,length-1)),d=Math.hypot(end.x-near.x,end.z-near.z)||1
+        keepClear([...Array.from({length:Math.ceil(length)+1},(_,i)=>({...next.at(Math.min(i,length)),radius:1.5})),
+          {...end,radius:Math.max(1.9,house+.8)},{...end,x:end.x+(end.x-near.x)/d*1.6,z:end.z+(end.z-near.z)/d*1.6,radius:1.4}])
         duration=next.length?Math.max(1.6,2*next.length/6.4):.01
         watch=undefined
         portrait=facing(next.at(next.length),air)
@@ -156,6 +161,7 @@ export function createShow(){
     skip(){if(exit)time=Math.max(time,duration+HOLD+PORTRAIT)},
     clear(){
       exit=undefined;landed=false
+      keepClear([])
       root.visible=false
       travelled.clear()
     },
@@ -283,11 +289,17 @@ export function createShow(){
     if(run.house)props.house(transform(null,end.x,end.y,end.z),undefined,0,0,0,0,0,0,run.house/1.1,1,run.house/1.1)
     // Two inspectors sweep the platform in front, as in curling.
     for(const i of [0,1]){
-      const stop=smooth((f-.8)/.2),lead=mix(1.45+i*.35,i?.5:-.3,stop),aside=mix(i?.62:-.22,.95+i*.1,stop),stroke=speed>.2?.13*Math.sin(clock*17+i*2):0
+      // They step out of the lane before the passenger comes past.
+      const stop=smooth((f-.62)/.14),lead=mix(1.45+i*.35,i?.55:-.35,smooth((f-.84)/.16)),aside=mix(i?.62:-.22,1.15+i*.1,stop),
+        stroke=speed>.2?.13*(1-stop)*Math.sin(clock*17+i*2):0
       const x=p.x+u*lead+run.inward.x*aside,z=p.z+v*lead+run.inward.z*aside,
         turn=mix(yaw,Math.atan2(run.inward.x,run.inward.z),stop)
-      present.push({id:OFFICERS[i],x,y:p.y,z,yaw:turn,speed,pose:speed>.2?'walk':'stand',officer:true,checking:speed>.2})
-      props.broom(transform(null,x,p.y,z,0,turn+stroke*1.6),undefined,stroke,0,0)
+      // The broom sweeps in front, and stands upright when the work is done.
+      transform(null,mix(stroke,.1,stop),.32*stop,.42*stop,-.477*stop,stroke*1.6,0,1,1,1,sweep)
+      const grip=(y:number,back:number)=>{const g=target.set(0,y,back).applyMatrix4(sweep);return [g.x,g.y,g.z] as const}
+      present.push({id:OFFICERS[i],x,y:p.y,z,yaw:turn,speed,pose:speed>.2?'walk':'stand',officer:true,
+        bow:.24*(1-stop),look:[0,-.4],hands:{right:grip(1.1,-.182),left:grip(.76,-.358)}})
+      props.broom(transform(null,x,p.y,z,0,turn).multiply(sweep))
     }
     if(showing){figure.visible=false;return}
     figure.visible=true

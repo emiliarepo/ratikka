@@ -4,6 +4,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
+import re
 from threading import Thread
 from playwright.sync_api import sync_playwright
 
@@ -12,8 +13,36 @@ OUT = ROOT / ".local" / "captures"
 
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
-        if self.command == "GET" and str(args[1]) not in {"200","304"}:
+        if self.command == "GET" and str(args[1]) not in {"200","206","304"}:
             print(fmt % args)
+
+    def end_headers(self):
+        # A published city never changes, and its host says so.
+        if self.path.startswith('/city/r/'):
+            self.send_header('Cache-Control', 'public, max-age=31536000, immutable')
+        super().end_headers()
+
+    def do_GET(self):
+        """Serve one byte range as the live host does."""
+        wanted = re.fullmatch(r'bytes=(\d+)-(\d+)', self.headers.get('Range', ''))
+        path = Path(self.translate_path(self.path))
+        if not wanted or not path.is_file():
+            return super().do_GET()
+        start, end, size = int(wanted[1]), int(wanted[2]), path.stat().st_size
+        end = min(end, size-1)
+        if start > end:
+            self.send_response(416)
+            self.send_header('Content-Range', f'bytes */{size}')
+            self.send_header('Content-Length', '0')
+            return self.end_headers()
+        self.send_response(206)
+        self.send_header('Content-Type', self.guess_type(str(path)))
+        self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
+        self.send_header('Content-Length', str(end-start+1))
+        self.end_headers()
+        with path.open('rb') as file:
+            file.seek(start)
+            self.wfile.write(file.read(end-start+1))
 
 @contextmanager
 def serve(root):

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {approach,clamp,mix,smooth} from '../../core/route.js'
-import {shape as build,V} from '../../life/people/kit.js'
+import {shape as build,transform,V} from '../../life/people/kit.js'
 import type {Part} from '../../life/people/kit.js'
 import {art,OFFICERS} from '../inspectors/show.js'
 import {createCast,underRoof,type Light} from './cast.js'
@@ -54,6 +54,7 @@ function sign(){
 /** The vehicle is the stone, the next stop is the house, and two ticket inspectors sweep the rails. */
 export function createCurling(app:App,say:(fi:string,en:string,seconds?:number)=>void){
   const cast=createCast('Curling',props),grip=handle(),result=sign()
+  const at=new T.Vector3(),sweep=new T.Matrix4()
   // A mat over the track: the rings, and the lines through their middle.
   const lines=new T.Mesh(build(({box})=>{
     box(0x23282c,0,.03,0,3.6,.004,.035);box(0x23282c,0,.03,0,.035,.004,3.6)
@@ -137,11 +138,15 @@ export function createCurling(app:App,say:(fi:string,en:string,seconds?:number)=
         // Hips to the broom and eyes on the stone, one shoulder to each side.
         const yaw=forward+(1-still)*s*.55+still*angle(facing-forward),y=ground(host,far,side,p.y,still)
         const holds=i===0&&!!scored&&still>.6,run=clamp(host.speed/4,0,1)*(1-still)
+        // At rest the broom stands beside them like a rifle.
+        if(still>.6)transform(null,.24,.32,.42,-.477,0,0,1,1,1,sweep)
+        else transform(null,.03+.17*stroke,-.02,-.1,0,.12*s,0,1,1,1,sweep)
+        const hold=(up:number,back:number)=>{const g=at.set(0,up,back).applyMatrix4(sweep);return [g.x,g.y,g.z] as const}
         cast.draw({id:OFFICERS[i],x:p.x,y,z:p.z,yaw,speed:run>.05?max(.4,min(host.speed,3)):0,pose:run>.05?'walk':'stand',officer:true,
           look:still>.6?[0,-.03]:[s*(.5+.25*sin(light.time*.8+i)),-.12],bow:(1-still)*(.24+.3*effort),
           ...run>.05?{footing:{phase:phase+i*1.9,effort:min(1,run+.15),run:run*.9,rise:()=>0}}:{},
           ...holds?{hands:{left:[-.42,1.24,-.3],right:[.42,1.24,-.3]}}:
-            still>.6?{hands:{right:[.24,1.12,-.2]}}:{hands:{left:[-.05+.07*stroke,1.02,-.3],right:[.12+.12*stroke,.8,-.42]}}})
+            still>.6?{hands:{right:hold(.98,-.244)}}:{hands:{left:hold(1.1,-.182),right:hold(.76,-.358)}}})
         if(holds){
           result.mesh.visible=true
           result.mesh.position.set(p.x-sin(yaw)*.33,y+1.27,p.z-cos(yaw)*.33)
@@ -150,9 +155,7 @@ export function createCurling(app:App,say:(fi:string,en:string,seconds?:number)=
           continue
         }
         base.makeRotationY(yaw).setPosition(p.x,y,p.z)
-        // At rest the broom stands beside them like a rifle.
-        if(still>.6)cast.props.broom(base,undefined,.24,.36,.42,-.55,0,0)
-        else cast.props.broom(base,undefined,.03+.17*stroke,-.02,-.18,0,.12*s,0)
+        cast.props.broom(base.multiply(sweep))
       }
       cast.finish()
     },

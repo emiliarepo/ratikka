@@ -36,14 +36,14 @@ export interface Shape {
 }
 const metro={roof:3.7,shelf:[.6,2.02,.86],floor:1.1,lead:17} as const
 const shapes:Record<Stock|MetroStock,Shape>={
-  x54:{half:17,eye:[0,1.816,1.438],screen:.3,gull:[3.4,1.5,1],brow:[2.95,.62],roof:3.45,shelf:[.7,1.37,.62],floor:.38,lead:4.1},
+  x54:{half:17,eye:[0,1.816,1.438],screen:.3,gull:[3.4,1.5,1],brow:[2.95,.62],roof:3.45,shelf:[.7,1.49,.5],floor:.38,lead:4.1},
   x34:{half:13.8,eye:[0,1.92,1.24],screen:.42,gull:[3.5,1.5,1],brow:[3.45,.46],roof:3.4,shelf:[.62,1.45,.5],floor:.38,lead:4.1},
-  valmet:{half:13.26,eye:[0,2.066,1.356],screen:.21,gull:[3.42,1.4,1],brow:[3.2,.3],roof:3.54,shelf:[.58,1.7,.38],floor:.9,lead:4.1},
+  valmet:{half:13.26,eye:[0,2.066,1.356],screen:.21,gull:[3.42,1.4,1],brow:[3.2,.3],roof:3.54,shelf:[.58,1.75,.38],floor:.9,lead:4.1},
   sparakoff:{half:7,eye:[0,2,1.4],screen:.3,gull:[3.4,1.5,1],brow:[3.2,.4],roof:3.5,shelf:[.5,1.4,.8],floor:.9,lead:4.1},
   sm5:{half:37.6,eye:[0,2.48,2.555],screen:.86,gull:[4.3,3.5,1.12],brow:[3.85,2],roof:4.39,shelf:[.95,2.17,1.45],floor:1.2,lead:7.5},
   sm7:{half:37.6,eye:[0,2.48,2.555],screen:.82,gull:[4.34,3.6,1.12],brow:[3.75,2.1],roof:4.34,shelf:[.95,2.17,1.45],floor:1.2,lead:7.5},
-  M100:{half:44.2,eye:[-.54,2.52,1.4],screen:.42,gull:[3.68,1.75,.9],brow:[3.66,.55],...metro},
-  M200:{half:44.3,eye:[0,2.52,1.43],screen:.34,gull:[3.68,1.75,.9],brow:[3.66,.5],...metro},
+  M100:{half:44.2,eye:[-.54,2.52,1.4],screen:.42,gull:[3.68,1.75,.9],brow:[3.66,.55],...metro,shelf:[-.04,2.3,.7]},
+  M200:{half:44.3,eye:[0,2.52,1.43],screen:.34,gull:[3.68,1.75,.9],brow:[3.66,.5],...metro,shelf:[.5,2.3,.7]},
   M300:{half:44.11,eye:[0,2.52,1.64],screen:.12,gull:[3.7,1.6,.9],brow:[3.66,.4],...metro},
 }
 

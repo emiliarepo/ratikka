@@ -2,6 +2,7 @@ import type {Group} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
 import type {Form} from './body/clay.js'
 import {buildFigure,type Detail} from './body/figure.js'
+import {mouthOf} from './body/head.js'
 import {lookOf,type Look} from './body/look.js'
 import {strike} from './body/pose.js'
 import {bicycles} from './bike.js'
@@ -21,6 +22,8 @@ const EDGES=[24,5] as const,MOST=[36,10] as const,FEW=[10,3] as const,SLACK=1.15
 const KEEP=3e6,KEEP_FEW=4e5
 /** Of a new scene, this many people are complete at once, and this many get a plain body in each update. */
 const COMPLETE=3,PLAIN=24
+/** Without a jump of the camera, people farther than this many metres are made one by one. */
+const SOON=60
 
 interface Body {
   row:number;level:Detail;slot:Slot;key:string;look:Look;seen:number
@@ -33,11 +36,11 @@ interface Body {
  * in an update, the closest first, so that a full tram that comes into sight does not hold up a frame. */
 export function createPeople(group:Group,part:Part,glide?:Glide){
   const skins=new Skins(group),bodies=new Map<number,Body>(),spare:number[]=[]
-  let round=0,rows=0,known=0,last:Position|undefined,moved=false,opening=false
+  let night=0,round=0,rows=0,known=0,last:Position|undefined,moved=false,opening=false,fresh=true
   let bike:ReturnType<typeof bicycles>|undefined
   /** Everybody of this update. Without a body they are still to be made. */
   let cast:{away:number;body?:Body;make?:(level:Detail)=>void;id:number}[]=[]
-  const worn:{cap?:Instance;phones?:Instance;phone?:Instance;fine?:Instance}={}
+  const worn:{cap?:Instance;phones?:Instance;phone?:Instance;fine?:Instance;mouth?:Instance}={}
   const phone=()=>worn.phone??=part(32,({box})=>{
     box(0x1b1c20,0,.033,0,.073,.139,.009)
     box(0x9fc4d8,0,.033,.0052,.064,.126,.001)
@@ -88,13 +91,13 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     return slot
   }
   function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null){
-    const {id,x,y,z,yaw,pose,officer,robe,towel,wears}=person
+    const {id,x,y,z,pose,officer,robe,towel,wears,tall,dress}=person
     if(eye&&!moved&&last&&Math.hypot(eye.x-last.x,eye.z-last.z)>40)moved=true
     if(eye)last={x:eye.x,y:eye.y,z:eye.z}
     const cycling=pose==='cycle',sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling
-    const key=season+(officer?'o':'')+(robe?'r':'')+(towel?'t':'')+(cycling?'c':'')+(wears??'')+(suit?'f':'')+(sitting?' s':'')
+    const key=season+(officer?'o':'')+(robe?'r':'')+(towel?'w':'')+(cycling?'c':'')+(wears??'')+(suit?'f':'')+(tall?`t${tall.toFixed(3)}`:'')+(dress?`${dress.top},${dress.bottom},${dress.scarf},${dress.cap},${dress.kind}`:'')+(sitting?' s':'')
     let body=bodies.get(id)
     const slot=glide?.slot??-1
     if(body&&body.seen>=round-1)known++
@@ -111,8 +114,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     }})
   }
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
-    const {officer,robe,towel,wears,pose}=person
-    const look=lookOf(id,season,{officer,robe,towel,cycling:pose==='cycle',wears,...(suited?{suit:suitOf(id)}:{})})
+    const {officer,robe,towel,wears,pose,tall,dress}=person
+    const look=lookOf(id,season,{officer,robe,towel,cycling:pose==='cycle',wears,tall,dress,...(suited?{suit:suitOf(id)}:{})})
     // Nobody leans back on a backpack.
     if(pose==='sit')look.bag='none'
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
@@ -123,23 +126,29 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     show(person,body,time,distance)
   }
   function show(person:StreetPerson,body:Body,time:number,distance:number){
-    const {id,x,y,z,yaw,pose,wears,fined}=person,{look}=body
+    const {id,x,y,z,yaw,pose,wears,fined,singing}=person,{look}=body
     body.seen=round
     body.owner=glide?.slot??-1
-    skins.place(body.row,x,y,z,yaw)
+    skins.place(body.row,x,y,z,yaw,night*(person.lamps??0))
     const at=strike(person,look,time,distance,skins.data,skins.bones(body.row)),size=look.head
     if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait)
     if(at.phone)phone()(at.phone)
     if(wears==='cap')(worn.cap??=part(6,kit=>studentCap(kit,.165)))(at.head)
     if(wears==='headphones')(worn.phones??=part(2,headphones))(at.head,undefined,0,0,0,0,0,0,size,size,size)
+    if(singing){
+      const [,my,mz]=mouthOf(look)
+      ;(worn.mouth??=part(4,({ball})=>ball(0x5a2320,0,0,0,1,1,1)))(at.head,undefined,0,my*size,mz*size,0,0,0,.017*size,(.004+singing*.3)*size,.006*size)
+    }
     if(fined)fine()(at.head,undefined,.012,look.suit?.2:.128,look.suit?-.112:-.122,look.suit?.45:.1,0,.13)
   }
   function finish(){
     // Whoever is closer already keeps a small lead, so that two people do not take turns.
     const rank=(c:typeof cast[number])=>c.away/(c.body?.level?SLACK**2:1)
     cast.sort((a,b)=>rank(a)-rank(b))
-    const all=!known||moved,most=smallCrowd()?FEW:MOST
+    // People who come into range far away can wait for their turn.
+    const all=cast.length>0&&(!known&&(fresh||cast[0].away<SOON**2)||moved),most=smallCrowd()?FEW:MOST
     if(all)opening=true
+    if(cast.length)fresh=false
     // While a scene opens, everybody gets a body before anybody gets details.
     let quota=opening?PLAIN:1,waiting=false
     let up:(()=>void)|undefined,down:(()=>void)|undefined,made=false
@@ -172,8 +181,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     if(here.size)skins.send()
   }
   return {
-    begin(){
-      round++
+    begin(dark=0){
+      round++;night=dark
       known=0;cast=[];moved=false
     },
     draw,finish,

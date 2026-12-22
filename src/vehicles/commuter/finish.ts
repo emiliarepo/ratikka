@@ -142,8 +142,8 @@ export function finish(print: Print, line: string, destination: string, number: 
  +diffuseColor.rgb*(f>1.5 ? (.102+night*.89)*(1.-.72*rim) : .16);
  } else if(f>2.5 && f<3.5) outgoingLight=diffuseColor.rgb*1.65;
  else if(f>3.5 && f<5.5){
- bool forward=finishCode*trainState.y>0.;
- if(f<4.5 ? forward : !forward)
+ // Without a direction the vehicle stands inside the train and shows no lamps.
+ if(finishCode*trainState.y*(f<4.5 ? 1. : -1.)>0.)
  outgoingLight=f<4.5 ? vec3(3.,2.55,1.67) : vec3(1.7,.009,.012);
  } else if(f>5.5) outgoingLight+=diffuseColor.rgb*(.25+night);
  #include <opaque_fragment>`,
