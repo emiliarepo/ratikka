@@ -65,7 +65,7 @@ Letters refer to the standard face positions. A is south, B east, X west and Y n
 | Menus | D-pad or left stick moves focus. Left and right change a selection, slider or time in five-minute steps. A activates a button or toggle. B, Menu or View goes back. |
 | Journey | Menu pauses. View opens the map. A uses the current interaction, such as boarding, standing, sitting or stepping out. |
 | Driving | RT applies power and LT brakes. Hold B for emergency braking. X operates the doors. LB changes direction when stopped with the doors closed and RB rings the bell. Click the left stick to skip a long wait on a shift. |
-| Riding | X opens seat selection. LB takes the controls and RB cycles journey speed. Use the left stick in the aisle. |
+| Riding | X opens seat selection. LB takes the controls and RB cycles journey speed. B starts the return trip at the end of the line. Use the left stick in the aisle. |
 | Walking | Left stick moves. Hold the left stick button to run. X waits for a tram near a stop. Either shoulder button toggles instruments. |
 | Camera | Right stick looks around. Click it to centre. Y changes view. D-pad up and down zoom, left toggles instruments and right enters Bird mode. |
 | Bird mode | Left stick flies, RT climbs and LT descends. Hold the left stick button for fast movement. A toggles cruise, X toggles orbit, RB changes pace and Y returns. |
