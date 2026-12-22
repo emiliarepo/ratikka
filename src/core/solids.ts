@@ -83,6 +83,8 @@ export class Solids{
     if(this.pass<=0)for(const s of people)if(!s.aboard&&s.id!==playerId&&Math.abs(s.x-p.x)<1&&Math.abs(s.z-p.z)<1)take({x:s.x,y:s.y,z:s.z,r:person})
     return {list,fixed}
   }
+  /** Whether nothing stands here. */
+  free(p:Place,people:readonly Bystander[]=[]){return this.near(p,people).list.every(s=>gap(s,p).d>=s.r+body)}
   /** Correct the step from `previous` to `p`, where the walls have had their say. */
   guide(p:Place,previous:Place,dt:number,people:readonly Bystander[]=[]){
     this.pass-=dt
