@@ -770,6 +770,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   /** A short scene places its actors, or the camera, once the vehicles are in position. */
   const act:{play?(dt:number,ctx:Pick<SceneFrame,'time'|'season'|'night'>):void}={}
+  const spent={trams:0,city:0,picture:0}
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface){
     if(adaptive){
       const ratio=cadence.sample(dt)
@@ -780,6 +781,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       display.setDrawingBufferSize(innerWidth,innerHeight,display.getPixelRatio()*(fewer?.77:1/.77))
     }
     display.info.reset()
+    spent.trams=spent.city=spent.picture=0
     const menu=game.mode==='menu'
     const step=game.paused&&!shared?0:dt
     let heavyAdvance=false
@@ -796,7 +798,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         works.season=settings.season
         const tAdv=performance.now()
         game.advance(dt,inputs)
-        heavyAdvance=performance.now()-tAdv>2.5
+        spent.trams=performance.now()-tAdv
+        heavyAdvance=spent.trams>2.5
       }
       if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number||fleet.player.stock!==game.stock)fleet.setRoute(game.key,game.number,game.stock)
     }
@@ -846,8 +849,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       return
     }
     const reflective=settings.reflections&&!relief.out.has('reflections')
-    const mirror=reflective&&wet
+    const mirror=reflective&&wet,cityBegan=performance.now()
     city.update(camera,forward,ctx,heavyAdvance)
+    spent.city=performance.now()-cityBegan
     sourceHertsi?.updateResident(city.ground.tiles)
     const tileBuilt=city.busy
     details.update(ctx)
@@ -941,8 +945,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,front:game.view==='cab'||game.view==='front'}:null
+    const drawBegan=performance.now()
     stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram)
     stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram)
+    spent.picture=performance.now()-drawBegan
     tick++
     if(!menu&&!lens.bird)updateSound(step,wet,true,silent?undefined:hetki.rave)
   }
@@ -974,7 +980,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(deferredStreet&&!mobileBoot)setTimeout(()=>void prepareStreet().catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
   await nextPaint()
-  return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+  return {act,spent,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,surroundings,frame,frameSharedWalk,frameSharedMetroRide,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

@@ -8,6 +8,7 @@ import {releaseGraphics,releasePage} from './view/recovery.js'
 import {createTrace,describe} from './core/trace.js'
 import {askToCollect} from './core/collect.js'
 import {createPace} from './core/pace.js'
+import {createSlow} from './core/slow.js'
 import {heldBy} from './view/held.js'
 import {releases} from './ui/releases.js'
 import {createSteady,settled} from './core/steady.js'
@@ -140,6 +141,7 @@ export class Player{
   private riding=0
   private nextPace=15
   private readonly pace=createPace()
+  private readonly slow=createSlow()
   private changed=''
   private awake=0
   private tiles=0
@@ -750,7 +752,7 @@ export class Player{
     this.nextSeen=this.riding+1
     const {info}=this.stage.display,{active,pending,loadQueue}=this.stage.city
     trace.latest(`${Math.round(this.riding)} s into the journey, ${rate}x${this.where()}, `+
-      `${info.memory.geometries}/${info.memory.textures} on the graphics chip, ${info.programs?.length??0} shaders, ${active.size} tiles and ${pending.size+loadQueue.length} to come`)
+      `${info.memory.geometries}/${info.memory.textures} on the graphics chip, ${info.programs?.length??0} shaders, ${active.size} tiles and ${pending.size+loadQueue.length} to come`,this.slow.facts())
   }
   /** The menu still loads tiles and the far skyline, and a phone can end it. */
   private idle(dt:number){
@@ -797,6 +799,11 @@ export class Player{
       if(!this.interrupted)this.step(now)
       const work=performance.now()-began
       if(riding&&this.playing)this.pace.frame(gap,work)
+      if(riding&&this.playing&&!this.loading&&!this.interrupted&&!this.metro&&!document.hidden){
+        const {info}=this.stage.display,{city,spent}=this.stage
+        this.slow.frame(gap,work,spent,{shaders:info.programs?.length??0,pictures:info.memory.textures,shapes:info.memory.geometries,tiles:city.budget.tiles},
+          `${this.where()}, ${this.game.rate}x`)
+      }else this.slow.pause()
       const {free,bird}=this.stage.lens
       if(riding&&this.playing&&!this.loading&&!this.interrupted&&!document.hidden&&!free&&!bird)this.steady?.frame(gap,work)
       else this.steady?.pause()
