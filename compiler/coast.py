@@ -22,12 +22,13 @@ from .geo import pack
 from .sharing import compile_spans
 
 RELATIONS = {357190: 'A-0', 7440363: 'A-1', 357220: 'E-0', 7442188: 'E-1'}
-# These go on past the map. Players see them but can't board. H-0 is a tram to the depot, so the H train is h.
+# These go on past the map. Players see them but can't board.
 PASSING = {358138: 'K-0', 7435652: 'K-1', 358111: 'R-0', 7439054: 'R-1', 358115: 'Z-0', 7435585: 'Z-1',
-           358140: 'T-0', 7439174: 'T-1', 358112: 'D-0', 7433392: 'D-1',
-           357219: 'Y-0', 7442715: 'Y-1', 17394212: 'h-0', 17395418: 'h-1'}
+           358140: 'T-0', 7439174: 'T-1', 358112: 'D-0', 7433392: 'D-1'}
 # Players can ride these as far as the last station on the map. There the train goes on as one of its own.
-ONWARD = {357221: 'U-0', 7442495: 'U-1', 358114: 'L-0', 7442588: 'L-1'}
+# H-0 is a tram to the depot, so the H train is h.
+ONWARD = {357221: 'U-0', 7442495: 'U-1', 358114: 'L-0', 7442588: 'L-1',
+          357219: 'Y-0', 7442715: 'Y-1', 17394212: 'h-0', 17395418: 'h-1'}
 # The relations stop at the first metres of the Leppävaara platform.
 PLATFORM = 512385249
 REPAIRS = {'A-0': lambda ids: ids if PLATFORM in ids else [*ids, PLATFORM],

@@ -403,8 +403,8 @@ export class Trip{
     const dep=this.departure(time)
     if(!dep)return 'No departure from here. Choose another line, or walk.'
     if(f.trips)return `Leaves ${at(dep.start)}, ends ${at(dep.end)}. ${dep.stock}.`+this.best(line)
-    const days=runningDays(line)
-    return `Next ${vehicle||metro?'train':'tram'} ${at(dep.start)}, at the last stop ${at(dep.end)}.${dep.stock?' '+dep.stock+'.':''}${days?' Runs '+days+'.':''}`
+    const running=runningDays(line)
+    return `Next ${vehicle||metro?'train':'tram'} ${at(dep.start)}, at the last stop ${at(dep.end)}.${dep.stock?' '+dep.stock+'.':''}${running?' Runs '+running+'.':''}`
   }
   private best(line:string){
     const best=this.pages.app.bests[line]
