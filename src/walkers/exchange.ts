@@ -4,6 +4,7 @@ import {standX,shoulder,ramp,type Sill} from './pose.js'
 import {angle,clamp,mix,smooth,type Routes,type Section} from '../core/route.js'
 import {centres,doors,lengths,type Door} from '../interior/layout.js'
 import type {Ground,Platform} from '../core/spatial.js'
+import {clearOfStop} from '../stops/footprint.js'
 import {valmetSpec,valmetSections,floorHeight} from '../valmet/spec.js'
 import {centres as offsets} from '../valmet/interior.js'
 
@@ -21,8 +22,8 @@ export const valmet:Layout={
 type Point={x:number,y:number,z:number}
 type Foot={x:number,z:number}
 type Person={id:number,yaw:number,speed:number,hand:number,grip:number}
-type Waiting=Person & {home:Point,claimed:boolean,idle:Point,aside:Point,progress:number}
-type Bay={queue:Waiting[],left:PersonAt[],platform:Platform,center:Point,active:boolean,loaded:boolean,visit:number}
+type Waiting=Person & {home:Point,claimed:boolean}
+type Bay={queue:Waiting[],left:PersonAt[],platform:Platform,center:Point,loaded:boolean,visit:number}
 type PersonAt=Person & {point:Point,look:number}
 type Rider=Person & {door:Door,from?:Bay}
 type Motion={
@@ -43,6 +44,11 @@ type Lane={rider?:Rider,motion?:Motion,delay:number,served?:Bay}
 type Car={lanes:Lane[],layout:Layout,last:number}
 type Train={s:number,key:string,doors:number,doorSide:number,speed:number,flip?:boolean,until?:number,open?:boolean}
 type Submit=(id:number,p:Point,yaw:number,speed:number,aboard:boolean,hand:number,grip:number,sill?:Sill)=>void
+// A free strip beside each door, where people getting off stop, and how far
+// from the door a waiting person still answers it, in metres.
+const doorRoom=.35,landing={x:2.35,z:1.67},reach=2.9
+// Neighbours stand at different depths, from the edge line to the back.
+const rows=[.1,.85,.4,1,.6]
 const gap=(p:Foot,q:Foot)=>Math.hypot(p.x-q.x,p.z-q.z)
 const face=(a:Foot,b:Foot)=>Math.atan2(a.x-b.x,a.z-b.z)
 const person=(id:number,yaw:number):Person=>({id,yaw,speed:0,hand:0,grip:0})
@@ -94,7 +100,7 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
   for(const platform of platforms){
     const route=routes[platform.track],stop=route?.stops.find(s=>s.code===platform.code)
     if(!stop||!platform.code)continue
-    bays.push({platform,center:route.pose(stop.s),active:false,loaded:false,visit:0,queue:[],left:[]})
+    bays.push({platform,center:route.pose(stop.s),loaded:false,visit:0,queue:[],left:[]})
   }
   let frame=0,serial=0
   function reset(){
@@ -106,7 +112,6 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
     for(const [key,car] of cars)if(frame-car.last>1)cars.delete(key)
     for(const [i,bay] of bays.entries()){
       const {platform:p,queue,left}=bay
-      bay.active=false
       if(gap(bay.center,focus)>155){
         if(bay.loaded){
           queue.length=left.length=0
@@ -126,22 +131,35 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       for(const [j,d] of queueLayout.doors.filter(d=>d.side===p.side).entries()){
         const id=510000+i*100+j+bay.visit%20*5
         if(random(id+983)>density&&!(density>.5&&(j===1||j===3)))continue
-        const part=parts[d.section]
-        const z=opening(queueLayout,d),side=d.side
-        if(queueLayout===valmet||queueLayout===x34){
-          // Keep the end queues off the tapered ends of short platforms.
-          // Double-door alighters need the negative-Z side of the opening.
-          const offset=queueLayout===x34?(j===4?-1.06:1.06):(j<2?.78:-.78)
-          const idle=platformPoint(part,{x:2.11,z:z+offset},bay)
-          if(idle)queue.push({...person(id,part.yaw+1.12),home:idle,idle,aside:idle,progress:0,claimed:false})
-          continue
-        }
-        const home=world(part,{x:side*(2.14+.38*random(id)),z:z+side*(1.12+.26*random(id+1))})
-        const deck=ground.surface(home.x,home.z,home.y)
-        if(deck.object!==p||deck.blocked)continue
-        const idle=platformPoint(part,{x:side*(2.08+.31*random(id)),z:z+side*.78},bay)??deck
-        queue.push({...person(id,part.yaw+side*1.12),home:idle,idle,aside:deck,progress:0,claimed:false})
+        const home=waitingSpot(bay,queueLayout,parts,d,id,j+i)
+        if(home)queue.push({...person(id,parts[d.section].yaw+d.side*(.8+.6*random(id+7))),home,claimed:false})
       }
+    }
+  }
+  // People use the whole depth of the platform beside their door. They leave
+  // every doorway, the way out of it and the furniture of the stop clear.
+  function waitingSpot(bay:Bay,layout:Layout,parts:Section[],d:Door,id:number,turn:number){
+    const {platform:p,queue}=bay,part=parts[d.section],z=opening(layout,d),side=d.side
+    const near=2.05,far=Math.max(near,Math.min(1.05+p.width,3.7)),beside=d.width/2+doorRoom
+    const depth=mix(near,far,clamp(rows[turn%rows.length]+.2*random(id)-.1,0,1)),away=beside+.9*random(id+1)
+    const edge=platformPoint(part,{x:side*1.77,z},bay)
+    const spots:{x:number;z:number;cost:number}[]=[]
+    for(let a=0;a<6;a++)for(let b=0;b<8;b++)for(const sign of [side,-side]){
+      const x=mix(near,far,a/5),along=beside+b*.25
+      // The people getting off turn towards the other side of the door.
+      spots.push({x:side*x,z:z+sign*along,cost:Math.abs(x-depth)+.5*Math.abs(along-away)+(sign===side?0:.6)})
+    }
+    spots.sort((a,b)=>a.cost-b.cost)
+    const others=layout.doors.filter(o=>o.side===side)
+    for(const spot of spots){
+      const deck=platformPoint(part,spot,bay)
+      if(!deck||edge&&(Math.abs(deck.y-edge.y)>.1||gap(deck,edge)>=reach))continue
+      if(queue.some(q=>gap(q.home,deck)<1.1))continue
+      if(p.s!==undefined&&!clearOfStop(p.width,p.code,Math.abs(deck.lateral??0)-1.35,(deck.s??0)+p.start-p.s))continue
+      if(others.every(o=>{
+        const at=local(parts[o.section],deck),oz=opening(layout,o)
+        return Math.abs(at.z-oz)>=o.width/2+doorRoom-.02&&Math.hypot(at.x-side*landing.x,at.z-oz+side*landing.z)>=.9
+      }))return deck
     }
   }
   function platformPoint(part:Section,p:Foot,bay:Bay){
@@ -223,7 +241,6 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
     }
     car.last=frame
     const bay=station&&station.side===t.doorSide?bays.find(b=>b.platform.code===station.code):undefined
-    if(bay&&t.doors>.08)bay.active=true
     const open=!!bay&&t.doors>=.93&&t.open!==false
     // Do not invite a queue forward until all the alighters clear the sill.
     const yielding=car.lanes.some(l=>l.motion?.exit&&!l.motion.committed||
@@ -237,17 +254,18 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       const rider=lane.rider,z=opening(layout,d)
       if(open&&bay&&!lane.motion&&lane.served!==bay&&rider?.from!==bay&&lane.delay>.19+random(i+92)*.55&&
         (t.until===undefined||t.until>4.95)){
-        const end={x:side*2.35,z:z-side*1.67}
-        const landing=platformPoint(part,end,bay)
+        const end={x:side*landing.x,z:z-side*landing.z}
+        const foot=platformPoint(part,end,bay)
         const edge=platformPoint(part,{x:side*1.77,z},bay)
-        if(rider&&landing&&edge&&
-           !bay.left.some(a=>gap(a.point,landing)<.82)&&
-           !bay.queue.some(a=>!a.claimed&&(gap(a.home,landing)<.85||gap(a.home,edge)<.88))){
+        if(rider&&foot&&edge&&
+           !bay.left.some(a=>gap(a.point,foot)<.82)&&
+           !bay.queue.some(a=>!a.claimed&&(gap(a.home,foot)<.85||gap(a.home,edge)<.88))){
           const path=departPath(layout,rider.door,d,end)
           lane.motion={frame:part,actor:rider,previous:rider,exit:true,path,bay,door:d,pos:{...path[0]},leg:1,committed:false,back:false}
           lane.rider=undefined
         }else if(!rider&&edge&&!yielding){
-          const waiting=bay.queue.find(a=>!a.claimed&&gap(a.home,edge)<2.45)
+          const waiting=bay.queue.filter(a=>!a.claimed&&gap(a.home,edge)<reach)
+            .sort((a,b)=>gap(a.home,edge)-gap(b.home,edge))[0]
           if(!waiting)lane.served=bay
           if(waiting){
             waiting.claimed=true
@@ -278,17 +296,7 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
   function platform(submit:Submit,dt:number){
     for(const bay of bays){
       for(const a of bay.queue)if(!a.claimed){
-        const prev=a.progress
-        a.progress=clamp(prev+(bay.active?1.7:-.8)*dt,0,1)
-        if(prev!==a.progress){
-          const t=smooth(a.progress),{idle,aside}=a
-          const x=mix(idle.x,aside.x,t),z=mix(idle.z,aside.z,t)
-          const next=ground.surface(x,z,idle.y)
-          if(next.object===bay.platform&&!next.blocked){
-            a.speed=gap(next,a.home)/dt
-            a.home=next
-          }
-        }else if(dt)a.speed=0
+        a.speed=0
         submit(a.id,a.home,a.yaw,a.speed,false,0,0)
       }
       for(const a of bay.left){

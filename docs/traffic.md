@@ -62,7 +62,7 @@ The protocol check models reservations only. It does not cover crossing leases, 
 
 ## Pedestrians and station crowds
 
-`src/walkers/` walks people on the OSM foot network and `src/life/` draws them. Density is an artistic choice, not a footfall estimate. Riders waiting at a stop walk to an open door and board. `src/vaihto/` fills the Pasilansilta entrance and `src/matkustajat/` the platforms at Helsinki Central. Those crowds do not follow the train timetable.
+`src/walkers/` walks people on the OSM foot network and `src/life/` draws them. Density is an artistic choice, not a footfall estimate. They wait across the whole depth of the platform, clear of every doorway, of the spot where others get off and of the shelter and sign (`src/stops/footprint.ts`). Riders waiting at a stop walk to an open door and board. `src/vaihto/` fills the Pasilansilta entrance and `src/matkustajat/` the platforms at Helsinki Central. Those crowds do not follow the train timetable.
 
 Known gaps: groups can line up on narrow platforms, people can clip street furniture and corners, and islands have few cyclists.
 

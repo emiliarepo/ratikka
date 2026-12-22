@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import * as T from 'three'
 import type {Direction} from '../web/metro/bore/alignment.js'
 import {metroRideSurface} from '../web/metro/world.js'
-import {drawEnclosedMetro} from '../web/view/stage.js'
+import {drawEnclosedMetro,drawSealed} from '../web/view/stage.js'
 
 const pose=(s:number)=>({x:s,y:-24,z:0,tx:1,tz:0})
 const track:Direction={
@@ -60,5 +60,19 @@ test('the enclosed pass keeps actors and lights and restores the street even if 
     assert.equal(scene.children,original)
     assert.ok(scene.children.includes(street)&&layers.objects.visible&&!layers.landmarks.visible)
     assert.deepEqual(shadow,{autoUpdate:true,needsUpdate:true})
+  }
+})
+
+test('a sealed station draws without the outdoors and restores only what was showing',()=>{
+  const sky=new T.Mesh(),street=new T.Group(),off=new T.Group(),room=new T.Group()
+  off.visible=false
+  for(const fail of [false,true]){
+    const render=()=>drawSealed([sky,street,off],()=>{
+      assert.ok(!sky.visible&&!street.visible&&!off.visible&&room.visible)
+      if(fail)throw Error('interrupted draw')
+    })
+    if(fail)assert.throws(render,/interrupted draw/)
+    else render()
+    assert.ok(sky.visible&&street.visible&&!off.visible)
   }
 })

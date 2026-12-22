@@ -4,6 +4,7 @@ import {xyz,type Batch,type LinePose,type Point} from '../view/mesh.js'
 import {accessDeck} from './access.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
+import {glowing} from './station-batch.js'
 
 function frame(x:number,z:number,tx:number):LinePose{
   return {x,z,tx,tz:-Math.sqrt(1-tx*tx),y:0}
@@ -64,7 +65,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     m.axis(p,r,y+3.6,s,width,.21,len,colour)
     for(const side of [-1,1]){
       m.axis(p,r+side*width*.47,y+3.48,s,.17,.34,len,colour)
-      m.axis(p,r+side*width*.29,y+3.45,s,.13,.08,len,0xfff5cd)
+      m.axis(p,r+side*width*.29,y+3.45,s,.13,.08,len,glowing)
       for(let j=a+1;j<b;j+=6)m.axis(p,r+side*(width/2-.22),y+1.72,j,.14,3.5,.14,colour)
     }
   }
@@ -76,7 +77,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
         const r=(left+right)/2
         m.axis(p,r,y+1.65,s+side*2.52,right-left,3.5,.2,0xb5b6b0)
         m.axis(p,r,y+3.47,s,right-left,.28,5.25,steel)
-        m.axis(p,r,y+3.3,s+side*1.4,right-left,.07,.15,0xfff6d2)
+        m.axis(p,r,y+3.3,s+side*1.4,right-left,.07,.15,glowing)
       }
     }
   }
@@ -94,7 +95,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
       const e=r+side*half
       m.quad(xyz(p,r,at(a)+3.6,a),xyz(p,e,at(a)+3.96,a),xyz(p,e,at(b)+3.96,b),xyz(p,r,at(b)+3.6,b),cream)
       m.beam(xyz(p,e,at(a)+3.91,a),xyz(p,e,at(b)+3.91,b),.14,.28,colour)
-      m.beam(xyz(p,r+side*half*.6,at(a)+3.57,a),xyz(p,r+side*half*.6,at(b)+3.57,b),.13,.09,0xfff4ce)
+      m.beam(xyz(p,r+side*half*.6,at(a)+3.57,a),xyz(p,r+side*half*.6,at(b)+3.57,b),.13,.09,glowing)
     }
     for(let i=0;i<=n;i++){
       const s=a+(b-a)*i/n,h=at(s)
@@ -151,7 +152,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     cuts.push(cutAround(p,-.2,-86.5,3.7,57))
     well(p,-.2,3.8,-112.5,-58,17.8,22.58)
     m.axis(p,-.2,22.28,-101.25,3.95,.32,22.5,steel)
-    m.axis(p,-.2,22.08,-101.25,.18,.07,22.5,0xfff5cd)
+    m.axis(p,-.2,22.08,-101.25,.18,.07,22.5,glowing)
     for(const d of [-1,1])for(const h of [.52,1.02])
       m.beam(xyz(p,-.2+d*1.78,22.45+h,-58),xyz(p,-.2+d*1.78,18.2+h,-113),.08,.08,steel)
     underpass(p,'w19835389',-115,18.2,-33,22)
@@ -166,7 +167,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     well(p,1.2,2.73,6.1,25.2,7.5,16.04)
     well(p,.2,4.87,94,104.5,9.85,16.4)
     m.axis(p,1.2,12.25,9.5,2.85,.35,7.2,steel)
-    m.axis(p,1.2,12.04,9.5,.18,.07,6.9,0xfff5cd)
+    m.axis(p,1.2,12.04,9.5,.18,.07,6.9,glowing)
     m.axis(p,1.2,14.12,12.95,2.7,3.8,.22,cream)
     platformBoard(root,m,p,1.2,13.4,13.12,'↓','Kehä I','Ring I')
     route(p,'w53016506',2.5,49,[.8,15.45,-82.8],[.8,8.35,-94])

@@ -5,13 +5,14 @@ import {accessDeck} from './access.js'
 import type {Canopy} from './canopy.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
+import {glowing} from './station-batch.js'
 
 const ilmala={x:-1383.35,y:0,z:-4221.3,tx:.695,tz:Math.sqrt(1-.695**2)}
 const park={x:5005,y:0,z:-11695.6,tx:.215,tz:-Math.sqrt(1-.215**2)}
 const parkNorth={x:5063.823,y:0,z:-11963.769,tx:.224,tz:-Math.sqrt(1-.224**2)}
 const sand={x:5742,y:0,z:-14905,tx:.224,tz:-Math.sqrt(1-.224**2)}
 const moss={x:4593,y:0,z:-10337,tx:.51,tz:-Math.sqrt(1-.51**2)}
-const steel=0x46525b,blue=0x244e8a,white=0xe0ded4,light=0xfff3cc
+const steel=0x46525b,blue=0x244e8a,white=0xe0ded4,light=glowing
 const along=(p:LinePose,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
 const across=(p:LinePose,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz
 const southSteps={r:-1.3,s:-108.5,w:3.1,l:20}

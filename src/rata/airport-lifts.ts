@@ -8,7 +8,7 @@ import {end,entrances,type Run} from './airport-plan.js'
 type Walker={x:number,y:number,z:number}
 const at=({x,y,z}:Walker):Point=>[x,y,z]
 
-export function airportLifts(root:Group,terminal:boolean){
+export function* airportLifts(root:Group,terminal:boolean){
   const cars:{group:Group,contact:StationContact,dispose:()=>void}[]=[]
   function shaft(name:string,[x,y,z]:Point,top:number,axis:Run,sign:number,upper:string,lower:string){
     cars.push(orientedLift({name,cx:0,cz:0,width:1,depth:1.24,door:.69,upperSide:1,
@@ -17,14 +17,17 @@ export function airportLifts(root:Group,terminal:boolean){
   }
   for(const {name,platform:p,flights,station} of entrances){
     if((station==='Lentoasema')!==terminal)continue
+    yield
     shaft(name+' · Raiteet',xyz(p,name==='Aviabulevardi'||name==='Tietotie'?-2.4:2.4,0,p.length+5.8),p.y+p.rise,p,-1,name+' · Halli','Raiteet 1–2')
     const first=flights[0],last=flights.at(-1)!
     if(station==='Aviapolis'){
       for(const r of [3.7,5.83]){
+        yield
         cars.push(inclinedLift({name:name+' '+r,head:end(first,r,-.97),toe:xyz(first,r,0,.97),
           glazedSide:-1,glazedDoors:true,upper:name,lower:'Halli'}).create())
       }
     }else{
+      yield
       const center=name==='Tietotie'?xyz(first,0,0,-6.8):xyz(first,1,0,-5.4)
       shaft(name,center,last.y+last.rise,first,-1,name,'Halli')
     }
