@@ -37,3 +37,18 @@ test('a tile without walls or quays draws nothing, and a bad row is refused',()=
   assert.equal(kit.makeTile({quays:[],retaining:[]},0),null)
   assert.throws(()=>kit.makeTile({retaining:[[0,[1,2,3]]]},0))
 })
+
+test('a guard stands on the edge of a wall where people walk above it',()=>{
+  const kit=createQuays(),row=(guard:number)=>({retaining:[[...wall,guard]]})
+  const top=(tile:unknown,name:string,level=0)=>{
+    const found=kit.makeTile(tile,level)?.getObjectByName(name)
+    if(!(found instanceof T.Mesh&&found.geometry instanceof T.BufferGeometry))return 0
+    const p=found.geometry.attributes.position
+    return Math.max(...Array.from({length:p.count},(_,i)=>p.getY(i)).filter((_,i)=>p.getZ(i)<20.2))-7.12
+  }
+  assert.equal(top({retaining:[wall]},'Quay fittings'),0)
+  // A railing is steel from the coping up, a parapet is concrete with a handrail on top.
+  assert(Math.abs(top(row(1),'Quay fittings')-1.05)<.06&&top(row(1),'Waterfront masonry')<.01)
+  assert(Math.abs(top(row(2),'Waterfront masonry')-.84)<.01&&top(row(2),'Quay fittings')>1)
+  assert.equal(top(row(2),'Quay fittings',2),0)
+})
