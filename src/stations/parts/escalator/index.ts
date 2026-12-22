@@ -1,3 +1,4 @@
+import {frustumOf} from '../../../render/depth.js'
 import {
   BufferGeometry, Color, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
   type Camera, Frustum, Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshPhongMaterial, RepeatWrapping,
@@ -61,7 +62,7 @@ export function createEscalatorView(camera: Camera) {
   const view = new Frustum(), matrix = new Matrix4()
   return (update: () => void) => {
     camera.updateWorldMatrix(true, false)
-    view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    frustumOf(view,matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),camera)
     const previous = treadView
     treadView = view
     try { update() } finally { treadView = previous }

@@ -67,6 +67,27 @@ The finder in `src/ui/finder` searches trams, stops and named places. It accepts
 
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Projection is EPSG:3879 minus the city origin, and records keep their OSM IDs.
 
+## The minimap
+
+[`src/ui/map/mini.ts`](../src/ui/map/mini.ts) shows a small part of the map under the tools at the top right. That corner is free in every mode: signs are at the top left, prompts in the middle, and the speed, the cab desk and the touch controls below. The performance monitor moves under the map, and captions wrap beside it.
+
+- **Phones never fetch it.** [`roomy.ts`](../src/ui/map/roomy.ts) needs a window of at least 696 × 531 pixels, where the menus stop using their phone layout, and a touch screen with a short side of at least 600.
+- **A worker draws the ground.** `mini-worker.ts` runs the full map's own drawing code on a picture twice as wide as the map. The page moves that picture five times a second, adds vehicles and stop names, and asks for a new picture before the old one runs out.
+- North is up. The zoom follows the average speed, so one stop does not change it.
+- More than 3 m under the ground for two seconds, the map leaves out the streets and shows only tracks, stations and Metro entrances. It uses the dark colours there and at night.
+- **It reads `kartta.rc` in pieces of 1 MB** and stops after the last kind it draws. A browser that is sent the whole file keeps it in memory, even if the page reads slowly. `compact.ts` turns the bytes straight into packed numbers, in a second worker that ends when it is done. The canvas is drawn from those numbers, without `Path2D` objects, which browsers are slow to clear away.
+- **Tablets show water, lines and stops, without streets.** The coast is in the first piece of the file.
+- It costs 0.02 to 0.04 ms of script a frame at 60 frames a second, with single updates up to 0.6 ms, and about 6 ms once when it starts.
+
+| MB more than an empty page | Peak while loading | Loaded | After 78 pictures in a row | Highest then |
+| --- | --- | --- | --- | --- |
+| Computer, Chromium | 101 | 38 | 67 | 101 |
+| Computer, WebKit | 124 | 55 | 80 | 124 |
+| Tablet, Chromium | 18 | 12 | 41 | 44 |
+| Tablet, WebKit | 27 | 10 | 22 | 47 |
+
+Measured on a busy M-series Mac on 22 December 2026 with `qa.minimap_memory`, the tablet rows with `--coast`. A computer downloads 24 to 25 MB of the 29 MB file and a tablet 1 to 2 MB. When Chromium already has the file from the full map, it downloads nothing. Playwright's WebKit does not keep a file of this size, so Safari is unmeasured.
+
 ## On phones
 
 A tall phone raises the cab camera and tilts it to the screens. Power and brake sit together on the right, bell and reverse on the left. The live map has **More map**, which folds the finder into a strip and keeps the selection.
@@ -96,6 +117,8 @@ Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`,
 | Need | Command |
 | --- | --- |
 | Prompts, signs and every stop name at several sizes | `.venv/bin/python qa/hud.py chromium`, then `webkit` |
+| The minimap in every mode and window size, its cost and pictures | `.venv/bin/python -m qa.minimap STAGE layout`, then `cost`, `phone`, `pictures` or `tablet` |
+| The memory of the minimap alone, on a Mac | `.venv/bin/python -m qa.minimap_memory STAGE`, with `--coast` for a tablet |
 | Title, pause and dialogs | `.venv/bin/python qa/menu.py` |
 | A driver shift from the trip page to its result | `.venv/bin/python -m qa.shift STAGE` |
 | Photo mode by keyboard, gamepad and touch | `.venv/bin/python -m qa.photo STAGE` |

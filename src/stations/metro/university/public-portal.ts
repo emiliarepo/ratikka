@@ -69,6 +69,7 @@ export function createUniversityPublicPortals(quality:'high'|'light',packed:Stat
     group:geometry.group,contact:geometry.contact,contains:geometry.contains,dispose:geometry.dispose,
     seaCut:sharedDepth?()=>universityNativeSeaCut(opintoputki):undefined,
     nearTerrainFragment:sharedDepth?universityNearTerrain:undefined,
+    parts:[...kaisa?['university-a'] as const:[],...vuori?['university-f'] as const:[]],
     update:geometry.update,fitTile,streetMove:vuori||opintoputki||east||fennia?streetMove:undefined,stationRoomCut:roomCut,
     replaces:opintoputki?[opintoputkiReplaces]:undefined,streetSight:(at:Point)=>at[1]>4.65||opintoputki&&opintoputkiStreetSight(at)||east&&universityEastSight(at)||fennia&&fenniaSight(at),
     // The B and A openings affect only their occupied heads. In A the

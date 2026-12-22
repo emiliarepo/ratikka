@@ -24,7 +24,7 @@ See the [X54 desk](#x54-drivers-desk) for mouse and touch controls or [gamepad](
 
 On a tram, press **C** to cycle views. Choose **1** for the driver, **2** for a window seat, **3** for the aisle, **4** to follow, **5** for trackside or **6** for the front window. Drag to look around. Scroll or pinch to zoom. Press **V** to reset the view.
 
-Press **H** to hide or restore instruments. Open the city map with **M** or press **G** to explore in [Bird mode](#bird-mode) while the journey stays paused.
+Press **H** to hide or restore instruments. Open the city map with **M** or a click on the minimap, or press **G** to explore in [Bird mode](#bird-mode) while the journey stays paused.
 
 ### Walking and looking around
 

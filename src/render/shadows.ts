@@ -51,6 +51,14 @@ function joinCasters(group:T.Object3D){
         mesh.setVisibleAt(ids[i],within(parts[i]))
       }
     },
+    /** Let go of a lost context. This resizing also makes the batch's own textures anew.
+     * They stay empty until a part appears or goes, which the next follow puts right. */
+    release(){
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+      mesh.setInstanceCount(mesh.maxInstanceCount)
+      mesh.setVisibleAt(ids[0],!mesh.getVisibleAt(ids[0]))
+    },
     dispose(){
       mesh.dispose()
       mesh.material.dispose()
@@ -69,7 +77,8 @@ export function createShadows(renderer:T.WebGLRenderer,sun:T.DirectionalLight){
   still.shadow.camera.copy(live.camera)
   movers.shadow=live
   const joined=new Map<T.Object3D,NonNullable<ReturnType<typeof joinCasters>>>()
-  const casters=new T.Scene(),map=renderer.shadowMap,render=map.render
+  const casters=new T.Scene()
+  let map=renderer.shadowMap,render=map.render
   let due=true
   const shown=(o:T.Object3D|null):boolean=>!o||o.visible&&shown(o.parent)
   function prepare(){
@@ -82,7 +91,19 @@ export function createShadows(renderer:T.WebGLRenderer,sun:T.DirectionalLight){
     live.map=depthMap(size,'Sun shadows')
     due=true
   }
-  map.render=function(lights,scene,camera){
+  // Shadow maps stay as they are when the city is drawn with reversed depth.
+  const unreversed:typeof render=(lights,scene,camera)=>{
+    const {depth}=renderer.state.buffers,back=depth.getReversed()
+    if(back)depth.setReversed(false)
+    try{draw(lights,scene,camera)}
+    finally{if(back)depth.setReversed(true)}
+  }
+  function attach(){
+    map=renderer.shadowMap
+    render=map.render
+    map.render=unreversed
+  }
+  const draw:typeof render=(lights,scene,camera)=>{
     if(!lights.includes(sun)||!map.enabled||!map.autoUpdate&&!map.needsUpdate)return render.call(map,lights,scene,camera)
     const {autoUpdate}=map,{clear}=renderer,roots=[...moving].filter(shown)
     map.autoUpdate=true
@@ -117,6 +138,14 @@ export function createShadows(renderer:T.WebGLRenderer,sun:T.DirectionalLight){
       map.autoUpdate=autoUpdate
     }
   }
+  attach()
+  // Three makes a new shadow renderer for a restored context, which cannot delete what the old one made.
+  renderer.domElement.addEventListener('webglcontextrestored',attach)
+  renderer.domElement.addEventListener('webglcontextlost',()=>{
+    still.shadow.map?.dispose()
+    still.shadow.map=null
+    for(const cast of joined.values())cast.release()
+  })
   return {
     moving,
     /** Draw the casters of one vehicle together. Returns how to let go of it. */

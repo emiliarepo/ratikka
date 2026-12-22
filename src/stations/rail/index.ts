@@ -31,7 +31,7 @@ import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type Track} 
 import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
 import {roomLight} from './hall-light.js'
 import {furnish} from './platform-fittings.js'
-import {ringBerths,type Berth} from './berths.js'
+import {signedBerths,type Berth} from './berths.js'
 import type {Departures} from './departures.js'
 import type {Lamp} from '../../render/optics/lamps.js'
 import {eyeAt,tunnelSight} from '../../core/tunnel-sight.js'
@@ -381,7 +381,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const paving=new Batch()
   yield
   const islands=joinIslands(data.islands).map(island=>platform(northIsland(island,data.islands),station,
-    data.kivisto||coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
+    data.kivisto||data.airport?.terminal===false||coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
   function level(x:number,z:number,y:number){
     for(const sample of islands){
       const hit=sample(x,z,y)
@@ -419,7 +419,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const covers=data.kivisto&&kivisto(data.kivisto,station,paving,root)
   yield
-  const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,data.airport.terminal))
+  const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,paving,data.airport.terminal))
   yield
   const bole=data.islands.some(i=>i.ids.includes('w688162493'))?yield* pasila(root,station,level,data.berths):null
   if(bole)barriers.push(...bole.barriers)
@@ -705,7 +705,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   for(const id of replacements){shells.add(id);roofs.add(id)}
   const portals=[...data.airportTunnel?airportPortals(data.airportTunnel):[],...short.map(s=>shortCut(s.path,s.width))]
   const sites=stationSites(data,!!(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard),
-    ringBerths(paths).filter(berth=>berth.name!=='Helsinki'))
+    signedBerths(paths))
   const bridge=new Batch(),walk=crossing(data.footbridge,bridge)
   structures.push(bridge)
   // Light fittings glow brighter as it gets dark. The lamps beside them light the floor.
