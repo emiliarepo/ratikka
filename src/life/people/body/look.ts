@@ -1,14 +1,14 @@
 import {ease,lerp} from './clay.js'
 import {dice,draw,pick} from './dice.js'
-import type {Dress} from '../index.js'
+import type {Dress,StreetPerson} from '../index.js'
 import type {Suit} from './suit.js'
 
 /** Who a person is and what they wear. The same id gives the same person everywhere.
  * The season changes the clothes and never the person. */
 export type Hair='bald'|'buzz'|'short'|'side'|'curls'|'afro'|'bob'|'fringe'|'long'|'waves'|'ponytail'|'bun'|'pigtails'|'thinning'|'undercut'|'receding'|'braids'
-export type Hat='none'|'beanie'|'pompom'|'cap'|'headscarf'|'beret'|'sunhat'|'helmet'|'towel'|'earflaps'
-export type Top='tee'|'shirt'|'sweater'|'hoodie'|'jacket'|'puffer'|'coat'|'parka'|'raincoat'|'dress'|'work'|'robe'|'towel'|'uniform'|'suit'
-export type Bottom='jeans'|'wide'|'slim'|'shorts'|'skirt'|'midi'|'work'
+export type Hat='none'|'beanie'|'pompom'|'cap'|'headscarf'|'beret'|'sunhat'|'helmet'|'hardhat'|'towel'|'earflaps'
+export type Top='tee'|'shirt'|'sweater'|'hoodie'|'jacket'|'puffer'|'coat'|'parka'|'raincoat'|'dress'|'work'|'robe'|'towel'|'uniform'|'suit'|'blazer'
+export type Bottom='jeans'|'wide'|'slim'|'shorts'|'skirt'|'midi'|'gown'|'work'
 export type Shoes='sneakers'|'boots'|'shoes'|'slippers'
 export type Bag='none'|'backpack'|'tote'|'crossbody'|'school'
 export interface Look {
@@ -51,11 +51,13 @@ export interface Look {
   bag:Bag
   bagInk:number
   suit?:Suit
+  /** A hi-vis vest over the clothes. */
+  vest?:boolean
   /** Whether the forearms are bare. */
   bare:boolean
 }
 /** What a scene asks of the person. */
-export interface Role {officer?:boolean;robe?:boolean;towel?:boolean;cycling?:boolean;wears?:'cap'|'headphones';suit?:Suit;tall?:number;dress?:Dress}
+export interface Role {officer?:boolean;robe?:boolean;towel?:boolean;cycling?:boolean;wears?:StreetPerson['wears'];suit?:Suit;tall?:number;dress?:Dress;stage?:'child'|'old'}
 
 // From light to dark. Hair and eyes follow in plausible steps, never clothes or manner.
 const skins=[0xefc4a6,0xecbb98,0xe6b08a,0xe0a47c,0xd89a70,0xcd9067,0xbd8059,0xa9714e,0x946548,0x805742,0x6d4a39,0x5c4034]
@@ -72,8 +74,8 @@ const leathers=[0x2b2522,0x5b3f2c,0x1f1f21,0x7a5334]
 const trainers=[0xf1efe9,0x26282b,0xdcdcd8,0x7f8a93,0x3c4c63,0x2f3133]
 
 export function lookOf(id:number,season:string,role:Role={}):Look{
-  const d=dice(id,1),grown=role.officer||role.robe||role.towel||role.cycling||role.tall!==undefined
-  const stage=draw(d,[[9,'child'],[11,'teen'],[36,'young'],[26,'middle'],[18,'old']] as const)
+  const d=dice(id,1),grown=role.towel||role.stage!=='child'&&(role.officer||role.robe||role.cycling||role.tall!==undefined)
+  const drawn=draw(d,[[9,'child'],[11,'teen'],[36,'young'],[26,'middle'],[18,'old']] as const),stage=role.stage??drawn
   const share=d()
   const age=grown&&(stage==='child'||stage==='teen')?24+share*20:
     stage==='child'?6+share*6:stage==='teen'?12+share*6:stage==='young'?18+share*20:stage==='middle'?38+share*26:64+share*24
@@ -109,7 +111,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   if(woman&&age<12&&d()<.5)hair=d()<.5?'pigtails':'braids'
   if(woman&&age>66&&d()<.6)hair=draw(d,[[3,'side'],[3,'curls'],[2,'bob']] as const)
   const beard=woman||age<20?'none':draw(d,[[52,'none'],[16,'stubble'],[15,'short'],[10,'full'],[4,'moustache']] as const)
-  const veiled=woman&&age>13&&!grown&&d()<.055
+  const veiled=woman&&age>13&&!grown&&d()<.055&&!role.wears&&role.dress?.kind!=='gown'
   const sight=d()<(age<18?.16:age<45?.24:.5)
   const lens=pick(d,['round','square'] as const),shades=d()<.16&&age>13
 
@@ -159,12 +161,21 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     if(kind==='work')Object.assign(look,{top:'work',bottom:'work',bare:false})
     if(kind==='jersey')Object.assign(look,{top:'sweater',pattern:'stripes',second:0xece6da,scarf:undefined,bare:false})
     if(kind==='backpack')look.bag='backpack'
+    if(kind==='gown')Object.assign(look,{top:'sweater',bottom:'gown',pattern:'plain',bare:false,hat:'none',scarf:undefined,gloves:undefined,shoes:'shoes',beard:'none'})
+    if(kind==='formal')Object.assign(look,{top:'blazer',bottom:'slim',second:0xf3f1ea,pattern:'plain',bare:false,hat:'none',scarf:undefined,gloves:undefined,shoes:'shoes'})
+    if(kind==='overall')Object.assign(look,{top:'jacket',bottom:'jeans',pattern:'plain',bare:false,scarf:undefined})
+    if(kind==='kit')Object.assign(look,{top:'tee',bottom:'shorts',pattern:'plain',bare:true,scarf:undefined,glasses:'none',shoes:'sneakers'})
+    if(kind==='vest')Object.assign(look,{top:cold?'puffer':'jacket',pattern:'plain',bare:false,vest:true})
+    if(kind==='gown'||kind==='formal'||kind==='kit')look.bag='none'
+    if(role.dress.second!==undefined)look.second=role.dress.second
+    if(role.dress.paint!==undefined)look.skin=role.dress.paint
     if(coat!==undefined)Object.assign(look,{topInk:coat},look.top==='work'&&!kind?{top:'jacket',bottom:'jeans'}:{})
-    if(legs!==undefined)Object.assign(look,{bottomInk:legs},look.bottom==='skirt'||look.bottom==='midi'||look.bottom==='shorts'?{bottom:'jeans'}:{})
+    if(legs!==undefined)Object.assign(look,{bottomInk:legs},look.bottom==='skirt'||look.bottom==='midi'||look.bottom==='shorts'&&kind!=='kit'?{bottom:'jeans'}:{})
     if(scarf!==undefined&&!warm)look.scarf=scarf
-    if(cap!==undefined&&!veiled)Object.assign(look,{hat:cold?'beanie':'cap',hatInk:cap})
+    if(cap!==undefined&&!veiled&&!role.wears)Object.assign(look,{hat:cold?'beanie':'cap',hatInk:cap})
   }
-  if(role.wears==='cap')look.hat='none'
+  if(role.wears==='cap'||role.wears==='nothing')look.hat='none'
+  if(role.wears==='helmet'||role.wears==='hardhat')Object.assign(look,{hat:role.wears,hatInk:role.dress?.cap??0xf2c230})
   if(role.suit){
     const {full,fur,belly}=role.suit
     Object.assign(look,{suit:role.suit,skin:fur,gloves:undefined,hat:'none',glasses:'none',beard:'none',hair:'bald',bare:false,

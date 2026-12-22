@@ -3,8 +3,9 @@ import {canvasOf} from './drawn.js'
 
 const isPacked=(a:object)=>!!Object.getOwnPropertyDescriptor(a,'array')?.get
 
-/** Every array and picture source the scene holds, each once. */
-export function contentsOf(scene:Object3D){
+// About a tenth of a millisecond of work.
+const STEP=100
+function* contents(scene:Object3D){
   const buffers=new Set<ArrayBufferLike>(),images=new Set<object>(),seen=new Set<Material|Texture['source']>()
   const material=(m:Material)=>{
     if(seen.has(m))return
@@ -17,8 +18,12 @@ export function contentsOf(scene:Object3D){
       if(typeof image==='object'&&image!==null)images.add(image)
     }
   }
-  scene.traverse(o=>{
-    if(!(o instanceof Mesh||o instanceof Line||o instanceof Points))return
+  const rest=[scene]
+  for(let i=1;rest.length;i++){
+    const o=rest.pop()!
+    rest.push(...o.children)
+    if(i%STEP===0)yield
+    if(!(o instanceof Mesh||o instanceof Line||o instanceof Points))continue
     for(const a of [...Object.values(o.geometry.attributes),o.geometry.index,
       ...o instanceof InstancedMesh?[o.instanceMatrix,o.instanceColor]:[]]){
       // Reading a packed shape would unpack it, and keep it unpacked.
@@ -26,16 +31,24 @@ export function contentsOf(scene:Object3D){
       if(b)buffers.add(b)
     }
     for(const m of [o.material].flat())if(m)material(m)
-  })
+  }
   return {buffers,images}
 }
+function finish<T>(steps:Generator<void,T>){
+  let step=steps.next()
+  while(!step.done)step=steps.next()
+  return step.value
+}
+
+/** Every array and picture source the scene holds, each once. */
+export const contentsOf=(scene:Object3D)=>finish(contents(scene))
 
 /** Megabytes of geometry and pictures the scene holds, and how much of
  * the pictures is still a canvas the page keeps after drawing it. A walk of the
- * whole scene, so only for occasional notes. The browser keeps copies on top. */
-export function heldBy(scene:Object3D){
+ * whole scene in small steps, only for occasional notes. The browser keeps copies on top. */
+export function* weigh(scene:Object3D){
   let mesh=0,picture=0,canvas=0
-  const {buffers,images}=contentsOf(scene)
+  const {buffers,images}=yield* contents(scene)
   for(const b of buffers)mesh+=b.byteLength
   for(const image of images){
     if(!('width' in image)||!('height' in image))continue
@@ -45,3 +58,5 @@ export function heldBy(scene:Object3D){
   }
   return {mesh:Math.round(mesh/1e6),picture:Math.round(picture/1e6),canvas:Math.round(canvas/1e6)}
 }
+
+export const heldBy=(scene:Object3D)=>finish(weigh(scene))
