@@ -759,6 +759,7 @@ function doorways(b:Building,planes:readonly Plane[],soil:ReadonlyMap<Plane,Grou
 // Cells of a sheet-clad wall. The last byte says what fills the opening:
 // 170 is shop glazing, 255 a loading door and 85 a high window.
 function hallBays(b:Building,p:Plane,levels:number,storey:number,shopfront:boolean,doors:Doors|undefined,line:Ground,atlas:number[]){
+  // Only a short wall stays blank. Without a strip, tall narrow lights break up the sheet.
   const pitch=(p.hi-p.lo)/p.spans,fits=wallCoverage(p.triangles),strip=hash(b.seed+3)%5<3
   for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
     const center=p.lo+(i+.5)*pitch,y=b.base+j*storey,top=j===levels-1
@@ -777,8 +778,19 @@ function hallBays(b:Building,p:Plane,levels:number,storey:number,shopfront:boole
     // Shops keep a tall window here and there on their other sides.
     if(j===0&&b.type==='shop'&&line&&!shopfront&&hash(b.seed+i*7+Math.round(p.lo*3))%4===0&&place(.3,.12,.6,170))continue
     if(top&&strip&&place(.5,.66,.84,85))continue
+    if(top&&!strip&&p.spans>2&&i%3===hash(b.seed+5)%3&&place(.16,.3,.84,85))continue
     atlas.push(0,0,0,0)
   }
+}
+
+// Surveyed shells without a mapped use are all filed as small, sports halls
+// too. Read the size off the roof, which the skyline shares.
+function unmapped(b:Building):number{
+  if(!b.mesh||b.type||b.landmark||!ordinary(b))return 0
+  const a=b.tri
+  let area=0
+  for(let i=0;i<a.length;i+=9)area+=Math.max(0,(a[i+5]-a[i+2])*(a[i+6]-a[i])-(a[i+3]-a[i])*(a[i+8]-a[i+2]))/2e4
+  return area>300?15:area>75?4:0
 }
 
 function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void){
@@ -790,7 +802,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   const use=hall(b.id)?.kind??tapiolaFinish(b)??b.kind
   const id=kind.indexOf(use),surface=id===-1?8:id
   // The glazed podium of a mall keeps the office bays.
-  const mall=use==='mall',typ=mall?11:surface
+  const mall=use==='mall',typ=mall?11:surface||unmapped(b)
   const height=b.top-base
   const floorH=(typ===3||typ===5?4.05:typ===6||typ===11?3.7:typ===1?4.6:typ===15?5:3.18)
   const estimated=b.mesh&&height>7?height*.865:height
@@ -1141,24 +1153,26 @@ function sheets(tri:Int32Array,tone:number,dst:Attributes,slot:number,cx:number,
 
 const parts=(rings:unknown)=>list(rings)?rings as readonly (readonly Ring[])[]:[]
 // Type every plain extrusion of a tile, with party walls found between them.
-function dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Building)=>unknown,economy=false,all=blocks){
+function dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Building)=>unknown,all=blocks){
   const near=neighbours(blocks.map(b=>({id:b.id,ring:parts(b.rings)[0]?.[0]??[]})),cx,cz)
   const shape=outlines(skylineRows(all.map(b=>({...b,rings:parts(b.rings)}))),cx,cz)
   return blocks.map((b):{b:Building;roof?:PitchedRoof;plant?:Int32Array}=>{
-    if(b.mesh!==false||b.landmark||b.sompa||b.renderTri||fronts(b)||!ordinary(b))return {b}
-    const styled=dress(b,cx,cz,shape(b.id),near(b.id),economy)
-    return styled?{b:styled.finish,roof:styled.roof,plant:styled.plant}:{b}
+    if(b.mesh!==false||b.landmark||b.sompa||fronts(b)||!ordinary(b))return {b}
+    const styled=dress(b,cx,cz,shape(b.id),near(b.id))
+    if(!styled)return {b}
+    // The walls under a pitched roof are new, so a cut of the old ones no longer
+    // fits. The skyline leaves such cuts out too.
+    return {b:styled.roof?{...styled.finish,renderTri:undefined,renderSource:undefined}:styled.finish,roof:styled.roof,plant:styled.plant}
   })
 }
 
-export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted,
-  economy:()=>boolean=()=>false):BuildingKit{
+export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted):BuildingKit{
   const plaster=material(weather)
   function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>){
     const all=tile.buildings.filter(building),blocks=all.filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
     const fronts=record(kit.fronts)?kit.fronts:undefined
     const front=(b:Building)=>fronts?.[b.id]??b.sompa?.fronts
-    const dressed=dressTile(blocks,tile.x+96,tile.z+96,front,economy(),all)
+    const dressed=dressTile(blocks,tile.x+96,tile.z+96,front,all)
     let count=0
     for(const {b,roof,plant} of dressed)count+=((b.renderTri??b.tri).length+(roof?roof.roof.length+roof.fascia.length:0)+(plant?.length??0))/3
     if(!count)return null

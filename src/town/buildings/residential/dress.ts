@@ -14,19 +14,18 @@ export interface Finish {tint?:Tint;type?:BuildingType;bay?:number}
 // skyline both call this with the outline that the skyline stores, so a
 // building keeps its shape as it changes detail. x and z locate the tile
 // centre in metres. Small buildings without an outline use their own cap.
-export function dress<B extends Extrusion>(b:B,x:number,z:number,shape?:Outline,occupied?:Occupied,economy=false):
+export function dress<B extends Extrusion>(b:B,x:number,z:number,shape?:Outline,occupied?:Occupied):
 {finish:B&Finish;roof?:PitchedRoof;plant?:Int32Array<ArrayBuffer>}|undefined{
   const cap=readCap(b.tri,occupied)
   if(!cap)return
   const plan=shape??cap,at=plan.edges[0]
-  const look=resolveLook(b,plan,x+at.x/100,z+at.z/100,economy)
+  const look=resolveLook(b,plan,x+at.x/100,z+at.z/100)
   if(!look)return
   const {shape:slopes,body,...style}=look,finish={...b,...style}
   const base=body??(shape?along(cap.edges,cap,shape):cap)
-  // Light and mobile keep a bare roof.
-  const plant=economy?undefined:stand(b.tri,cap,roofStands(look.type,b,base,cap.top,!!slopes),base)
+  const plant=stand(b.tri,cap,roofStands(look.type,b,base,cap.top,!!slopes),base)
   if(!slopes)return {finish,plant}
-  const pitched=pitch(b.tri,cap,slopes,base),roof=economy?{...pitched,fascia:new Int32Array()}:pitched
+  const roof=pitch(b.tri,cap,slopes,base)
   return {finish:{...finish,tri:roof.walls,top:b.top-slopes.rise/100},roof,plant}
 }
 

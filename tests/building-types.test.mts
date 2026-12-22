@@ -227,15 +227,16 @@ test('register facts replace the area average for one building',()=>{
   assert.ok(!skylineRow([...row,false,null,['1974','brick']]))
 })
 
-test('Light and mobile omit shed roofs and eave boards',()=>{
+test('sheds get a pitched roof with eave boards more often than not',()=>{
   let sheds=0
   for(let seed=0;seed<40;seed++){
     const shed={...house(prism([[-300,-200],[300,-200],[300,200],[-300,200]],0,380),seed),kind:'small',floors:null,top:3.8}
-    if(dress(shed,0,0)?.roof)sheds++
-    assert.equal(dress(shed,0,0,undefined,undefined,true)?.roof,undefined)
-    assert.ok(!dress(house(prism(box,0,781),seed),0,0,undefined,undefined,true)?.roof?.fascia.length)
+    const roof=dress(shed,0,0)?.roof
+    if(!roof)continue
+    sheds++
+    assert.ok(roof.fascia.length)
   }
-  assert.ok(sheds>10)
+  assert.ok(sheds>20)
 })
 
 test('an uneven or already shaped mesh is left alone',()=>{
