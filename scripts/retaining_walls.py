@@ -74,7 +74,8 @@ class Stage:
         paths = read(self.city/'paths.rc')
         rails = [sh.LineString(np.asarray(q['points'])[:, [0, 2]]).buffer(RAIL)
                  for q in paths.get('rata', {}).get('lines', []) if len(q['points']) > 1]
-        self.trams = np.concatenate([np.asarray(q['points'])[:, :3] for q in paths['routes'].values()])
+        # A train that runs only part of a line refers to the whole one.
+        self.trams = np.concatenate([np.asarray(q['points'])[:, :3] for q in paths['routes'].values() if 'of' not in q])
         self.tram = cKDTree(self.trams[:, [0, 2]])
         self.rails = sh.STRtree(rails)
         decks = [c for c in paths['crossings'] if len(c.get('outline') or ()) > 2]

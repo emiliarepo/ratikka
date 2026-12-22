@@ -44,8 +44,8 @@ def run(browser, url, profile, width, height, touch):
     try:
         page.goto(url+'/?qa', wait_until='domcontentloaded')
         ready()
-        action('walk')
-        page.locator('[data-main]').tap() if touch else page.click('[data-main]')
+        action('trip')
+        page.locator('[data-mode=walk]').tap() if touch else page.click('[data-mode=walk]')
         ready()
         page.evaluate("ratikka.open('map')")
         shot('overview')

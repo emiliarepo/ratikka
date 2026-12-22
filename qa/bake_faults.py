@@ -185,7 +185,7 @@ def scan(city, workers=3, keys=None):
     keys = keys or json.loads((city/'city.json').read_bytes())['cells']
     paths = json.loads(gzip.decompress((city/'paths.rc').read_bytes()))
     rails = cKDTree(np.concatenate([np.asarray(r['points'])[:, [0, 2]] for r in paths['routes'].values()
-                                    if r.get('vehicle') != 'sm5']))
+                                    if r.get('vehicle') != 'sm5' and 'of' not in r]))
     finds, houses = {rule: [] for rule in RULES}, 0
     with ProcessPoolExecutor(workers, mp_context=get_context('fork')) as pool:
         for count, found in pool.map(tile, [(city, key) for key in keys], chunksize=32):

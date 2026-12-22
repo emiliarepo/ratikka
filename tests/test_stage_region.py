@@ -64,3 +64,20 @@ def test_values_that_barely_changed_and_station_shells_stay_published():
     assert [b['base'] for b in new['buildings']] == [0, .2, 0, 0]
     out = stage.unpack_heights(new['hPlanes'])
     assert np.all(out[:50] == 300) and np.all(out[50:] == 330)
+
+
+def test_the_newest_folder_wins_and_the_first_city_has_everything(tmp_path):
+    for folder, names in (('coast', ['paths.rc']), ('rail', ['paths.rc', 'tiles.rc']), ('ring', ['paths.rc', 'tiles.rc', 'map.rc'])):
+        (tmp_path/folder).mkdir()
+        for name in names:
+            (tmp_path/folder/name).touch()
+    folders = [tmp_path/n for n in ('coast', 'rail', 'ring')]
+    assert [stage.newest(n, *folders).parent.name for n in ('paths.rc', 'tiles.rc', 'map.rc')] == ['coast', 'rail', 'ring']
+
+
+def test_a_tile_where_the_map_has_grown_keeps_its_bake(tmp_path, monkeypatch):
+    raw = tmp_path/'raw.rc'
+    raw.write_bytes(b'')
+    monkeypatch.setattr(stage, 'compact_tile', lambda data: stage.packed_json({'i': -101, 'k': -10}))
+    digest, kept = stage.convert((raw, tmp_path/'missing.rc', tmp_path/'out.rc', []))
+    assert kept == [] and stage.v2.sha((tmp_path/'out.rc').read_bytes()) == digest

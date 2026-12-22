@@ -46,6 +46,29 @@ def marker(files):
     return v2.canonical({'format': 3, 'files': files})
 
 
+def check_service(meta, paths, timetable, network, service):
+    """The trams, the Ring Rail and any other trains run in one week with matching tables."""
+    routes, runs = paths['routes'], timetable['routes']
+    ring = {'P-0': 747, 'I-0': 728}
+    v2.require(service['week'] == network['week'] == timetable['week'] == meta['service']['week'] == '2026-12-14' and
+               service['feed'] == meta['service']['feed'] and
+               set(routes) == set(runs) >= v2.DIRECTIONS | ring.keys() and
+               runs.keys() | network['routes'].keys() <= service['routes'].keys() and
+               all(service['routes'][k] == trips for k, trips in runs.items()), 'Mixed regional service')
+    v2.require(sum(len(runs[k]) for k in v2.DIRECTIONS) == meta['service']['runs'] == 18827 and
+               len(runs['15-0']) + len(runs['15-1']) == 1840 and
+               {'H0872', 'H0873'} <= {p['code'] for p in paths['platforms']}, 'Missing tram service')
+    # A line whose trains use different tracks has a route for each choice, and `of` names the first.
+    trains = {k: routes[k].get('of', k) for k in runs.keys() - v2.DIRECTIONS}
+    # Only trains that players cannot board may be missing from the line list.
+    v2.require(all(k in network['routes'] or routes[k].get('passing') for k in trains.values()),
+               'A train without a line')
+    for k, count in ring.items():
+        parts = [name for name, line in trains.items() if line == k]
+        v2.require(routes[k]['vehicle'] == 'sm5' and all(len(routes[name]['stops']) == 26 for name in parts) and
+                   sum(len(runs[name]) for name in parts) == count, 'Wrong Sm5 service for ' + k)
+
+
 def verify_v3(read, revision, *, deep=False, expected_app=None):
     raw = read('release.json')
     v2.require(v2.sha(raw) == revision and reviewed(revision), 'Wrong regional inventory digest')
@@ -98,20 +121,8 @@ def verify_v3(read, revision, *, deep=False, expected_app=None):
 
     paths, timetable, network, service = (v2.body(exact(n + '.rc')) for n in
                                            ('paths', 'timetable', 'network', 'service'))
-    runs = timetable['routes']
-    ring = {'P-0': 747, 'I-0': 728}
-    v2.require(service['week'] == network['week'] == timetable['week'] == meta['service']['week'] ==
-               metro['week'] == '2026-12-14' and service['feed'] == meta['service']['feed'] and
-               set(paths['routes']) == set(runs) == v2.DIRECTIONS | ring.keys() and
-               runs.keys() <= network['routes'].keys() == service['routes'].keys() and
-               all(service['routes'][k] == trips for k, trips in runs.items()), 'Mixed regional service')
-    v2.require(sum(len(runs[k]) for k in v2.DIRECTIONS) == meta['service']['runs'] == 18827 and
-               len(runs['15-0']) + len(runs['15-1']) == 1840 and
-               {'H0872', 'H0873'} <= {p['code'] for p in paths['platforms']}, 'Missing tram service')
-    for k, count in ring.items():
-        route = paths['routes'][k]
-        v2.require(route['vehicle'] == 'sm5' and len(route['stops']) == 26 and len(runs[k]) == count,
-                   'Wrong Sm5 service for ' + k)
+    v2.require(metro['week'] == '2026-12-14', 'Mixed regional service')
+    check_service(meta, paths, timetable, network, service)
     for name in sorted(files.keys() - seen):
         if deep or not name.startswith('tiles/'):
             exact(name)
