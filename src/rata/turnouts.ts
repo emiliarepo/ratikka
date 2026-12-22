@@ -1,4 +1,5 @@
 import type {LinePose,Point} from '../view/mesh.js'
+import {complete,type Work} from '../view/works.js'
 
 // Plan the switches and crossings of a railway from its mapped centre lines.
 // Lengths follow the Finnish 1:9 turnout: 300 m curve and 1524 mm gauge.
@@ -79,7 +80,7 @@ function follow(track:Track,start:number){
 type Chunk={track:number,from:number,to:number,x0:number,x1:number,z0:number,z1:number}
 // Each chunk is also listed in the cells it only comes near.
 const CELL=64,REACH=3
-function index(tracks:readonly Track[]){
+function* index(tracks:readonly Track[]):Work<Map<number,Chunk[]>>{
   const cells=new Map<number,Chunk[]>()
   for(const [track,{p}] of tracks.entries())for(let from=0;from<p.length-1;){
     let to=from,x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
@@ -94,13 +95,14 @@ function index(tracks:readonly Track[]){
       else cells.set(cell,[chunk])
     }
     from=to-1
+    yield
   }
   return cells
 }
 
 type Places=Map<number,Node>
 /** Drop the points that a straight chord passes within a few millimetres, except where lines meet. */
-function thin(lines:readonly MappedLine[],places:Places):MappedLine[]{
+function* thin(lines:readonly MappedLine[],places:Places):Work<MappedLine[]>{
   let from=0,p:Point[]=[]
   const fits=(to:number)=>{
     const [x,y,z]=p[from],dx=p[to][0]-x,dy=p[to][1]-y,dz=p[to][2]-z,n=dx*dx+dz*dz
@@ -111,11 +113,13 @@ function thin(lines:readonly MappedLine[],places:Places):MappedLine[]{
     }
     return true
   }
-  return lines.map((line,index)=>{
+  const rows:MappedLine[]=[]
+  for(const [index,line] of lines.entries()){
     p=line.points
     from=0
     const points=[p[0]]
     for(let i=1;i<p.length-1;i++){
+      if(!(i&255))yield
       const node=places.get(key(p[i])),at=node?.ends[0].p
       const meets=!!at&&flat(at,p[i])<.01&&Math.abs(at[1]-p[i][1])<.4
       if(!meets&&fits(i+1))continue
@@ -124,8 +128,10 @@ function thin(lines:readonly MappedLine[],places:Places):MappedLine[]{
       from=i
     }
     points.push(p[p.length-1])
-    return {...line,points}
-  })
+    rows.push({...line,points})
+    yield
+  }
+  return rows
 }
 
 function lineEnds(lines:readonly MappedLine[]){
@@ -144,7 +150,7 @@ function lineEnds(lines:readonly MappedLine[]){
 }
 
 /** Join the line ends that meet, and those that face each other over a small gap in the map. */
-function connect(ends:readonly End[],nodes:Places,routed:(p:Point,dx:number,dz:number)=>boolean){
+function* connect(ends:readonly End[],nodes:Places,routed:(p:Point,dx:number,dz:number)=>boolean):Work{
   const join=(a:End,b:End)=>{a.link=b;b.link=a}
   const facing=(a:End,b:End)=>-(a.dx*b.dx+a.dz*b.dz)
   for(const node of nodes.values()){
@@ -155,6 +161,7 @@ function connect(ends:readonly End[],nodes:Places,routed:(p:Point,dx:number,dz:n
     for(const {a,b} of pairs.sort((u,v)=>v.fit-u.fit)){
       if(!a.link&&!b.link&&facing(a,b)>.8&&Math.abs(a.p[1]-b.p[1])<.4)join(a,b)
     }
+    yield
   }
   const loose=ends.filter(e=>!e.node),grid=new Map<number,End[]>()
   const cell=(x:number,z:number)=>Math.floor(x/8)*65536+Math.floor(z/8)
@@ -163,9 +170,9 @@ function connect(ends:readonly End[],nodes:Places,routed:(p:Point,dx:number,dz:n
     if(row)row.push(e)
     else grid.set(k,[e])
   }
-  for(const a of loose)for(const dx of [-8,0,8])for(const dz of [-8,0,8]){
-    if(a.link)break
-    for(const b of grid.get(cell(a.p[0]+dx,a.p[2]+dz))??[]){
+  for(const a of loose){
+    yield
+    for(const dx of [-8,0,8])for(const dz of [-8,0,8])for(const b of grid.get(cell(a.p[0]+dx,a.p[2]+dz))??[]){
       if(b===a||b.link||a.link||b.line===a.line)continue
       const x=b.p[0]-a.p[0],z=b.p[2]-a.p[2]
       if(facing(a,b)>.985&&Math.abs(x*a.dz-z*a.dx)<.3&&Math.hypot(x,z)<6&&Math.abs(a.p[1]-b.p[1])<.4)join(a,b)
@@ -201,10 +208,11 @@ function ease(track:Track,fixed:(p:Point)=>boolean){
   track.s=measure(p)
 }
 
-function chain(lines:readonly MappedLine[],ends:readonly End[]){
+type Tip={track:Track,head:boolean,end:End}
+function* chain(lines:readonly MappedLine[],ends:readonly End[]):Work<{tracks:Track[],tips:Tip[],place:Track[]}>{
   const tracks:Track[]=[],place:Track[]=[]
-  const tips:{track:Track,head:boolean,end:End}[]=[]
-  const start=(first:End)=>{
+  const tips:Tip[]=[]
+  function* start(first:End):Work{
     const track:Track={p:[],s:[],source:[],joints:[],lead:0,layer:0}
     let end:End|undefined=first,last=first
     while(end&&!place[end.line]){
@@ -226,19 +234,20 @@ function chain(lines:readonly MappedLine[],ends:readonly End[]){
       }
       last=ends[end.line*2+(end.head?1:0)]
       end=last.link
+      yield
     }
     track.s=measure(track.p)
     tracks.push(track)
     if(!first.link)tips.push({track,head:true,end:first})
     if(!last.link)tips.push({track,head:false,end:last})
   }
-  for(const end of ends)if(!end.link&&!place[end.line])start(end)
-  for(const end of ends)if(!place[end.line])start(end)
+  for(const end of ends)if(!end.link&&!place[end.line])yield* start(end)
+  for(const end of ends)if(!place[end.line])yield* start(end)
   return {tracks,tips,place}
 }
 
 /** Where a loose end would run into another track if it went on. */
-function converge(tip:{track:Track,head:boolean,end:End},tracks:readonly Track[],cells:Map<number,Chunk[]>){
+function converge(tip:Tip,tracks:readonly Track[],cells:Map<number,Chunk[]>){
   const {p,dx,dz}=tip.end,[x,h,z]=p
   let best:{x:Point,far:number}|undefined,near=2.6
   for(const c of cells.get(Math.floor(x/CELL)*65536+Math.floor(z/CELL))??[]){
@@ -363,10 +372,11 @@ function sampled(main:Track,branch:Track,at:Point,toe:boolean,project:Locate){
   return {dir,samples:toe?walk(1):[...walk(-1).reverse(),...walk(1)]}
 }
 
+type Crossed={main:Track,branch:Track,at:Point}
 /** Mapped tracks that cross each other away from their ends. */
-function crossings(tracks:readonly Track[],cells:Map<number,Chunk[]>){
-  const found:{main:Track,branch:Track,at:Point}[]=[],seen=new Set<string>()
-  for(const [cell,row] of cells)for(let i=0;i<row.length;i++)for(let j=i+1;j<row.length;j++){
+function* crossings(tracks:readonly Track[],cells:Map<number,Chunk[]>):Work<Crossed[]>{
+  const found:Crossed[]=[],seen=new Set<string>()
+  for(const [cell,row] of cells)for(let i=0;i<row.length;i++,yield)for(let j=i+1;j<row.length;j++){
     const a=row[i],b=row[j]
     if(a.track===b.track||a.x0>b.x1||a.x1<b.x0||a.z0>b.z1||a.z1<b.z0)continue
     // Two chunks can share several cells. Compare them in the first one only.
@@ -397,8 +407,15 @@ function crossings(tracks:readonly Track[],cells:Map<number,Chunk[]>){
   return found
 }
 
-export function planTurnouts(mapped:readonly MappedLine[],routes:readonly (readonly Point[])[]=[]){
-  const {ends,nodes}=lineEnds(mapped),lines=thin(mapped,nodes)
+export type Plan={tracks:Track[],joints:Joint[],unresolved:Point[],lines:MappedLine[],
+  /** Move a wire fitting with the track it hangs over. */
+  shift(x:number,z:number):[number,number]}
+export const planTurnouts=(mapped:readonly MappedLine[],routes?:readonly (readonly Point[])[])=>complete(turnoutPlan(mapped,routes))
+/** Plan the whole railway in steps far shorter than a frame. */
+export function* turnoutPlan(mapped:readonly MappedLine[],routes:readonly (readonly Point[])[]=[]):Work<Plan>{
+  const {ends,nodes}=lineEnds(mapped)
+  yield
+  const lines=yield* thin(mapped,nodes)
   // Trains keep their timetable path, so a branch that one of them takes keeps its mapped shape.
   const probes=new Map<number,Point[]>(),spot=(x:number,z:number)=>Math.floor(x/8)*65536+Math.floor(z/8)
   const far=(p:Point,dx:number,dz:number)=>({x:p[0]+dx*14,z:p[2]+dz*14})
@@ -415,12 +432,14 @@ export function planTurnouts(mapped:readonly MappedLine[],routes:readonly (reado
       probe(a[0],a[2])
     }
     for(let i=1;i<p.length-1;i++)if(corner(p,i)>=CORNER)probe(p[i][0],p[i][2])
+    yield
   }
   for(const route of routes)for(let i=1,from=NaN;i<route.length;i++){
     const a=route[i-1],b=route[i],to=spot(b[0],b[2])
     probes.get(to)?.push(a,b)
     if(from!==to)probes.get(from)?.push(a,b)
     from=to
+    if(!(i&255))yield
   }
   const used=(q:{x:number,z:number})=>{
     const row=probes.get(spot(q.x,q.z))??[]
@@ -431,8 +450,8 @@ export function planTurnouts(mapped:readonly MappedLine[],routes:readonly (reado
     return false
   }
   const routed=(p:Point,dx:number,dz:number)=>used(far(p,dx,dz))
-  connect(ends,nodes,routed)
-  const {tracks,tips,place}=chain(lines,ends),cells=index(tracks),project=locator(tracks,cells)
+  yield* connect(ends,nodes,routed)
+  const {tracks,tips,place}=yield* chain(lines,ends),cells=yield* index(tracks),project=locator(tracks,cells)
   /** The tracks that run through a node. Where the map stops at a toe, the first track stands in for the one that ran on. */
   const owners=(node:Node)=>{
     const found=new Set([...node.through,...node.ends.filter(e=>e.link).map(e=>e.line)].map(line=>place[line]))
@@ -440,6 +459,7 @@ export function planTurnouts(mapped:readonly MappedLine[],routes:readonly (reado
   }
   const attached=new Map<Track,{main:Track,joint:Attached}[]>(),unresolved:Point[]=[]
   for(const tip of tips){
+    yield
     const {track,head,end}=tip
     let main:Track|undefined,x=end.p
     if(end.node){
@@ -468,8 +488,11 @@ export function planTurnouts(mapped:readonly MappedLine[],routes:readonly (reado
     row.push({main,joint:{branch:track,head,x,routed:routed(end.p,end.dx,end.dz)&&!!end.node}})
     attached.set(track,row)
   }
-  const crossed=crossings(tracks,cells)
-  for(const track of tracks)ease(track,([x,,z])=>used({x,z}))
+  const crossed=yield* crossings(tracks,cells)
+  for(const track of tracks){
+    ease(track,([x,,z])=>used({x,z}))
+    yield
+  }
   const shifts=new Map<number,Moved[]>()
   const moved=(row:Moved)=>{
     const k=spot(row.from[0],row.from[2]),near=shifts.get(k)
@@ -478,16 +501,17 @@ export function planTurnouts(mapped:readonly MappedLine[],routes:readonly (reado
   }
   // Bend the main track before the branches that leave it.
   const order=new Set<Track>(),laid:{main:Track,branch:Track,at:Point,open:boolean}[]=[]
-  function lay(track:Track){
+  function* lay(track:Track):Work{
     if(order.has(track))return
     order.add(track)
-    for(const {main} of attached.get(track)??[])lay(main)
+    for(const {main} of attached.get(track)??[])yield* lay(main)
     for(const {main,joint} of attached.get(track)??[]){
       bend(main,joint,project,moved)
       laid.push({main,branch:track,at:joint.x,open:!joint.routed})
+      yield
     }
   }
-  for(const track of tracks)lay(track)
+  for(const track of tracks)yield* lay(track)
   /** Put the point machine beside the blades, where no other track runs. */
   function machine(main:Track,branch:Track,samples:readonly Sample[],dir:number){
     const q=poseAt(main,(samples.find(row=>Math.abs(row.y)>.01)??samples[0]).main),hand=samples[samples.length-1].y*dir<0?-1:1
@@ -530,14 +554,17 @@ export function planTurnouts(mapped:readonly MappedLine[],routes:readonly (reado
     main.joints.push(joint)
     branch.joints.push(joint)
   }
-  for(const {main,branch,at,open} of laid)add(main,branch,at,true,open)
+  for(const {main,branch,at,open} of laid){
+    add(main,branch,at,true,open)
+    yield
+  }
   for(const {main,branch,at} of crossed){
+    yield
     if(laid.some(j=>(j.main===main&&j.branch===branch||j.main===branch&&j.branch===main)&&flat(j.at,at)<8))continue
     add(main,branch,at,false,false)
   }
   for(const {track,head,end} of tips)if(!attached.get(track)?.some(a=>a.joint.head===head))unresolved.push(end.p)
   return {tracks:tracks.filter(t=>!copies.has(t)),joints:joints.filter(j=>!copies.has(j.main)&&!copies.has(j.branch)),unresolved,lines,
-    /** Move a wire fitting with the track it hangs over. */
     shift(x:number,z:number):[number,number]{
       let best:[number,number]=[x,z],near=.8
       for(const dx of [-1,1])for(const dz of [-1,1])for(const {from,to,tx,tz} of shifts.get(spot(x+dx,z+dz))??[]){

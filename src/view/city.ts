@@ -656,6 +656,8 @@ export class CityView {
       if(complete===important.length)break
       await pause()
     }}finally{this.preparing=false}
+    await this.rata?.prepareTracks(p,pause)
+    if(this.generation!==generation)return
     await this.horizon.ready(patience)
     if(this.generation!==generation)return
     // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.
