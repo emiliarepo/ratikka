@@ -4,10 +4,10 @@ Choose the season and time in the game. A stop can be quiet on one visit and bus
 
 ## Pop-up parks
 
-Sixteen lawns across Helsinki, Espoo and Vantaa share a changing programme in every season. Starting a fresh session reshuffles the sites. Walking away and returning during a show keeps the same act.
+Fifteen lawns across Helsinki, Espoo and Vantaa share a changing programme in every season. Starting a fresh session reshuffles the sites. Walking away and returning during a show keeps the same act.
 
 - **10:00–18:00** Look for kites, a striped market, a juggling trio, spinning pinwheels, giant chess and a balloon gathering.
-- **18:00–02:00** Three lawns become outdoor dance floors. Elsewhere, look for a tram cinema, hanging lanterns, orbiting planets, floating jellyfish and a tunnel of light.
+- **18:00–02:00** Up to three lawns become outdoor dance floors. Elsewhere, look for a tram cinema, hanging lanterns, orbiting planets, floating jellyfish and a tunnel of light.
 - **02:00–10:00** The lawns are quiet.
 
 Each dance floor plays a different recording from [Phase Garden](https://phasegarden.pages.dev/). Listen for Helios, Switchyard and Orchid. Turn towards the stage to centre the sound. Use the **Tram and city** slider to adjust the music. Locations and programmes are fictional.
