@@ -863,8 +863,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       tick++
       return
     }
+    const cityBegan=performance.now()
     const reflective=settings.reflections&&!relief.out.has('reflections')
-    const mirror=reflective&&wet,cityBegan=performance.now()
+    const mirror=reflective&&wet
     city.update(camera,forward,ctx,heavyAdvance)
     spent.city=performance.now()-cityBegan
     sourceHertsi?.updateResident(city.ground.tiles)
