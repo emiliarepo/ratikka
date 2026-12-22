@@ -1,5 +1,5 @@
 import {InstancedMesh,Matrix4,Raycaster,Vector3} from 'three'
-import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {stationFrame} from '../web/metro/stations/frame.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'

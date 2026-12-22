@@ -1,4 +1,5 @@
-import {paintedGeometry} from './panels.js'
+import {paintedSteps} from './panels.js'
+import {complete} from './works.js'
 import * as T from 'three'
 import type {Point,Pose} from '../core/route.js'
 
@@ -87,8 +88,13 @@ export class Batch {
       [b[0]+dz*f,b[1],b[2]-dx*f],[a[0]+dz*f,a[1],a[2]-dx*f],color)
   }
   mesh<M extends T.Material | T.Material[]>(mat:M,name:string,shadow=false){
+    return complete(this.meshing(mat,name,shadow))
+  }
+  /** The same mesh, made in steps. */
+  *meshing<M extends T.Material | T.Material[]>(mat:M,name:string,shadow=false){
     if(!this.i.length)return null
-    const g=paintedGeometry(this,this.panels,mat)
+    const g=yield* paintedSteps(this,this.panels,mat)
+    yield
     g.computeBoundingSphere()
     const o=new T.Mesh(g,mat)
     o.name=name;o.castShadow=shadow;o.receiveShadow=true

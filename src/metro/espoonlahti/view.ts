@@ -10,7 +10,7 @@ import {piers,plaza,centre,depth,foot,hall,head,pavilion,platform,rise,roof,run,
 const corten=0x6f4630,rust=0x603a28,mirror=0x243239
 const blue=0x2356a0,steel=0xa7adb3,light=0xfffdf1,white=0xe6e4de,dark=0x272d35
 
-export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
+export function* endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
   const {floors,lift,low,high,bank,lane,slope,junction,passage,change}=layout
   const group=new Group(),s=west?1:-1
   const local=([u,y,w]:Point):Point=>[u,y,w*s]
@@ -34,6 +34,7 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
     else hallStrip(c,0,h,'Espoonlahti','Esboviken',kind==='bank'?(west?'C–D':'A–B'):kind,{lift:true})
   })
   for(const door of [low,high]){
+    yield
     const p=(d:number,v:number,h:number):Point=>{
       const [u,w]=door.at(d,v)
       return [u,door.height(d)+h,w]
@@ -45,6 +46,7 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
     panel(-3.5,-2.5,2.5,sill+2.6,sill+roof,dark)
     panel(0,-2.5,2.5,2.6,roof,trim)
     for(const side of [-1,1]){
+      yield
       panel(-3.5,side*1.5,side*1.6,sill,sill+2.6,dark)
       glass.quad(p(-3.5,side*1.6,sill),p(-3.5,side*2.5,sill),
         p(-3.5,side*2.5,sill+2.6),p(-3.5,side*1.6,sill+2.6),0x92b7cc)
@@ -178,15 +180,18 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
     signs.face(p(-.05,-2*s,2.78),p(-.05,2*s,2.78),.72,door.label)
     signs.face(p(.05,2*s,2.78),p(.05,-2*s,2.78),.72,door.label)
     for(const d of [-1,-2,-3]){
+      yield
       const h=door===low?slope(door.w+d)-door.y:0
       solid.quad(p(d,-1.9,h+roof-.1),p(d,1.9,h+roof-.1),p(d+.14,1.9,h+roof-.1),p(d+.14,-1.9,h+roof-.1),light)
     }
   }
   for(const f of floors){
+    yield
     const {plan,y,open}=f
     const height=(w:number)=>f.height?.(w)??y
     const at=(i:number,h=0):Point=>[plan[i][0],height(plan[i][1])+h,plan[i][1]]
     for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
+      yield
       mall.floor.quad(at(a),at(b),at(c),at(c),y===platform?0xe2e0da:0xc6c4bf)
       mall.ceiling.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),white)
     }
@@ -200,6 +205,7 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
     }
     const winding=Math.sign(ShapeUtils.area(plan.map(p=>new Vector2(...p))))
     for(let i=0;i<plan.length;i++){
+      yield
       const [x,z]=plan[i],[u,v]=plan[(i+1)%plan.length]
       const length=Math.hypot(u-x,v-z)
       if(open.includes(i)){
@@ -254,7 +260,9 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
   // Back the gaps between the through cars and close both shaft sides.
   for(const w of [.86,3,5.14])solid.box(lift,platform,w,depth*2,rise+2.6,.12,steel)
   for(const [a,b,y] of [[0,lift-depth,platform],[lift+depth,59,hall]]){
+    yield
     for(let u=a+1;u<b;u+=2){
+      yield
       solid.box(u,y+roof-.09,3,.12,.06,4.2,light)
       solid.box(u,y+.002,3,.016,.002,4.35,0xa9a8a4)
     }
@@ -278,6 +286,7 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
     }
   }
   for(const [u,y,side] of [[foot,platform,-1],[head,hall,1]]){
+    yield
     solid.box(u,y+2.84,centre,.14,roof-2.84,5.6,dark)
     signs.face([u+side*.08,y+2.93,centre+side*s*2.7],[u+side*.08,y+2.93,centre-side*s*2.7],.78,'bank')
     // A wide pad warns before the flights. Its lead joins the guide across the hall.
@@ -293,6 +302,7 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
   group.add(short.group)
   const half=bank.lanes*.9
   for(let i=0;i<32;i++){
+    yield
     const at=(step:number,v:number,h:number):Point=>{
       const d=step*bank.run/32,[u,w]=lane(d-bank.run,v)
       return [u,hall+escalatorHeight(d,bank.run,high.y-hall)+h,w]
@@ -308,22 +318,25 @@ export function endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
   group.add(stairs.group)
   const count=Math.ceil(run/.5)
   for(let i=0;i<count;i++){
+    yield
     const p=(j:number,w:number,h:number):Point=>{
       const d=j*run/count
       return [foot+d,platform+escalatorHeight(d,run,rise)+h,centre+w]
     }
     for(const side of [-1,1]){
+      yield
       const v=side*2.77
       solid.quad(p(i,v,-.24),p(i+1,v,-.24),p(i+1,v,roof),p(i,v,roof),white,[.6,.6,1,1])
       solid.quad(p(i,v,roof-.09),p(i+1,v,roof-.09),p(i+1,v*.95,roof-.09),p(i,v*.95,roof-.09),light)
     }
     solid.quad(p(i,-2.8,-.24),p(i,2.8,-.24),p(i+1,2.8,-.24),p(i+1,-2.8,-.24),dark)
     for(let k=0;k<8;k++){
+      yield
       const a=k*.7-2.8,b=a+.7
       solid.quad(p(i,a,roof),p(i,b,roof),p(i+1,b,roof),p(i+1,a,roof),k%2?steel:0xbfc4c8,
         i%2?[.85,.85,1,1]:[1,1,.85,.85])
     }
   }
-  const release=[mall.ceiling.finish(group),mall.floor.finish(group),mall.shops.finish(group),mall.dispose,solid.finish(group),glass.finish(group,.26),signs.finish(group,local),stairs.dispose,short.dispose]
+  const release=[yield* mall.ceiling.finishing(group),yield* mall.floor.finishing(group),yield* mall.shops.finishing(group),mall.dispose,yield* solid.finishing(group),yield* glass.finishing(group,.26),yield* signs.finishing(group,local),stairs.dispose,short.dispose]
   return {group,update(t:number){stairs.update(t);short.update(t)},dispose(){group.removeFromParent();for(const free of release)free()}}
 }

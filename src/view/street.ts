@@ -198,6 +198,8 @@ export class Neighbours{
   board:(people:readonly StreetPerson[])=>void=()=>{}
   /** What the winter adds to the street: a badly parked car and its owner. */
   extra:{cars:StreetVehicle[];people:StreetPerson[];boxes:Foreign[]}={cars:[],people:[],boxes:[]}
+  /** The cast of a street scene. */
+  guests:readonly StreetPerson[]=[]
   private avatar:Avatar
   private glide=new Glide()
   private previous=NaN
@@ -311,6 +313,7 @@ export class Neighbours{
       people:this.people,share:[.45,.75,1][this.detail]})
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
+    for(const p of this.guests)this.people.push({...p,d:0})
     // On board, the fleet draws the riders, in step with the tram.
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])

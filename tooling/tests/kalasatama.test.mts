@@ -6,7 +6,7 @@ import {Raycaster,Vector3} from 'three'
 import {createRedi} from '../web/landmarks/redi/index.js'
 import {createKalasatama} from '../web/metro/kalasatama/index.js'
 import {alignment,type Direction} from '../web/metro/bore/alignment.js'
-import {createM300,M300_DOORS,M300_DOOR_WIDTH} from '../web/metro/m300/index.js'
+import {createMetroTrain,M300_DOORS,M300_DOOR_WIDTH} from '../web/metro/m300/index.js'
 import {doorsAt} from '../web/metro/service.js'
 import type {Station} from '../web/metro/stations/index.js'
 import type {Point} from '../web/metro/stations/frame.js'
@@ -39,7 +39,7 @@ for(const quality of ['light','high'] as const)for(const hz of [15,60]){
     const data:{directions:Direction[];stations:(Station&{entrances:{landings:Point[]}[]})[]}=
       JSON.parse(gunzipSync(readFileSync(file)).toString())
     const station=data.stations.find(s=>s.id==='1000107')!
-    const room=createKalasatama(quality),train=createM300(),shell=createRedi(true)
+    const room=createKalasatama(quality),train=createMetroTrain(),shell=createRedi(true)
     shell.group.updateMatrixWorld()
     room.group.updateMatrixWorld()
     for(const d of data.directions){

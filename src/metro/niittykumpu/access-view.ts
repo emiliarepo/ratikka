@@ -1,5 +1,5 @@
 import type {HallFloor} from '../west/contact.js'
-import {CanvasTexture,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {drawnPicture} from '../../view/drawn.js'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {floorGuide,guideRibs} from '../stations/floor-guide.js'

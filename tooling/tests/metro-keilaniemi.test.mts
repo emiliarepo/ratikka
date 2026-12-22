@@ -8,7 +8,7 @@ import {fitKeilaAWallTile,keilaAFits,keilaAThreshold} from '../web/metro/keilani
 import {fitKeilaGWallTile,keilaGSlabSections,keilaGThreshold} from '../web/metro/keilaniemi/g-approach.js'
 import {accessPoints} from '../web/metro/entrances/index.js'
 import {passage} from '../web/metro/passage/layout.js'
-import {PassageWalk,type Layout} from '../web/metro/passage/walk.js'
+import {PassageWalk,type Layout} from './fixtures/passage-walk.mjs'
 import {getStationProfile} from '../web/metro/stations/profiles.js'
 import {occupied,sweep,type Polygon} from '../web/core/walls.js'
 import {KEILANIEMI,KEILA_A,KEILA_B,KEILA_F,KEILA_G,keilaShells,slide,type XZ} from '../web/metro/keilaniemi/geometry.js'
