@@ -1,8 +1,17 @@
-import {CanvasTexture} from 'three'
+import {CanvasTexture,type Texture} from 'three'
+import {complete,type Steps} from './works.js'
 
-const painted=new WeakMap<object,HTMLCanvasElement>()
+interface Picture {canvas:HTMLCanvasElement;ahead:()=>Steps}
+const painted=new WeakMap<object,Picture>()
 /** The canvas behind a drawn picture as it is now, without painting it. */
-export const canvasOf=(source:object)=>painted.get(source)
+export const canvasOf=(source:object)=>painted.get(source)?.canvas
+
+/** Paint a drawn picture before its upload, a part at a time where its painter
+ * allows that. It stays until it is read, so upload it soon. */
+export function* paintAhead(map:Texture):Steps{
+  const picture=painted.get(map.source)
+  if(picture)yield* picture.ahead()
+}
 
 /** A picture drawn by the page. It is painted when somebody reads it, which is
  * normally the upload to the graphics chip, and forgotten straight after. A
@@ -11,33 +20,47 @@ export const canvasOf=(source:object)=>painted.get(source)
  * uploaded again, as after a lost graphics context, is painted again. So `draw`
  * must cover the whole picture and give the same result each time.
  * Set `needsUpdate` when the result has changed. */
-export function drawnPicture(w:number,h:number,draw:(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement)=>void){
+export function drawnPicture(w:number,h:number,draw:(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement)=>Steps|void){
   const canvas=document.createElement('canvas'),map=new CanvasTexture(canvas)
-  let whole=false
-  function paint(){
+  let whole=false,leaving=false,steps:Steps|undefined
+  function* paint():Steps{
     canvas.width=w
     canvas.height=h
     const c=canvas.getContext('2d')
     if(!c)throw new Error('A drawn picture requires a 2D canvas context')
+    const parts=draw(c,canvas)
+    if(parts)yield* parts
     whole=true
-    draw(c,canvas)
-    return canvas
   }
   // Without a page there is no upload to wait for.
   if(typeof matchMedia!=='function'){
-    paint()
+    complete(paint())
     return map
   }
   canvas.width=canvas.height=0
-  painted.set(map.source,canvas)
+  painted.set(map.source,{canvas,*ahead(){
+    if(whole)return
+    const own=steps??=paint()
+    // Someone may read the picture between two parts, and finish it.
+    while(steps===own){
+      if(own.next().done)steps=undefined
+      yield
+    }
+  }})
   Object.defineProperty(map.source,'data',{configurable:true,enumerable:true,get(){
-    if(whole)return canvas
-    paint()
+    if(!whole){
+      const rest=steps??paint()
+      steps=undefined
+      complete(rest)
+    }
     // The upload copies the picture before the current task ends.
-    queueMicrotask(()=>{
-      whole=false
-      canvas.width=canvas.height=0
-    })
+    if(!leaving){
+      leaving=true
+      queueMicrotask(()=>{
+        whole=leaving=false
+        canvas.width=canvas.height=0
+      })
+    }
     return canvas
   }})
   return map

@@ -146,7 +146,7 @@ export function drawApproach(approach:Approach,solid:Batch,glass:Batch,tracks:(z
         solid.quad(lift(west,-.42),lift(west2,-.42),lift(east2,-.42),lift(east,-.42),edge,underLight)
         for(const [m,n,side] of [[west,west2,-1],[east,east2,1]] as const){
           wall(solid,m,n,-.42,-.001,edge)
-          const x=(m[0]+n[0])/2,z=(m[2]+n[2])/2,cx=(p[0]+q[0])/2,cz=(p[2]+q[2])/2
+          const x=(m[0]+n[0])/2,z=(m[2]+n[2])/2
           const u=(p[2]-q[2])/length*side,v=(q[0]-p[0])/length*side
           if(way.rails===false||carried(way,x+u*.35,z+v*.35,m[1]))continue
           if(way.roof==='enclosed'){

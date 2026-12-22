@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {StationWalkSurface,stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createSimonkatuDAccess,simonkatuDApron,simonkatuDContains,simonkatuDEntrances,
   simonkatuDLift,simonkatuDRoute,simonkatuDTerrainCut} from '../web/metro/central/forum-simonkatu-access.js'
 import {createLasipalatsiFAccess,lasipalatsiDSeam,lasipalatsiFSpine} from '../web/metro/central/lasipalatsi-access.js'

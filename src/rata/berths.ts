@@ -1,9 +1,9 @@
 import {finite,list,numbers,record} from '../core/rc.js'
 import type {LinePose,Point} from '../view/mesh.js'
 
-/** Where an I or P train stands, with positions measured along its track. */
+/** Where a train of one line stands, with positions measured along its track. */
 export interface Berth {
-  key:string,line:string,name:string,sv:string,track:string,stop:number,side:number
+  key:string,index:number,line:string,name:string,sv:string,track:string,stop:number,side:number
   to:[fi:string,sv:string]
   at:(s:number)=>LinePose
 }
@@ -24,7 +24,7 @@ export function ringBerths(paths:unknown){
     route.stops.forEach((stop,index)=>{
       if(!record(stop)||typeof stop.name!=='string'||!finite(stop.s)||!finite(stop.side))return
       const origin=stop.s
-      berths.push({key,line,name:stop.name,stop:origin,side:Math.sign(stop.side),
+      berths.push({key,index,line,name:stop.name,stop:origin,side:Math.sign(stop.side),
         sv:typeof stop.name_sv==='string'?stop.name_sv:stop.name,
         track:typeof stop.platform==='string'?stop.platform:'',
         to:index<turn?[airport,'Flygplatsen']:['Helsinki','Helsingfors'],

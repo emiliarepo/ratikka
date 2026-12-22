@@ -3,17 +3,29 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PerspectiveCamera, Quaternion, Raycaster, Vector3 } from "three";
-import { Route, assertPaths, routesFrom, type Point, type Bridge } from "../web/core/route.js";
+import { Route, assertPaths, routesFrom, type Point, type Bridge, type Section } from "../web/core/route.js";
 import { Ground, hydrate, cellKey } from "../web/core/spatial.js";
 import { fitBridges, section } from "../web/bridges/index.js";
 import { dutyRoutes } from "../web/core/duties.js";
 import { readRC } from "../qa/ajot.mjs";
 import { createTram } from "../web/sparakoff/index.js";
-import { steps, boardingPoints, sparakoffSections, sparakoffSpec as spec } from "../web/sparakoff/spec.js";
+import { floorHeight, steps, sparakoffSections, sparakoffSpec as spec } from "../web/sparakoff/spec.js";
 import { saloonCamera } from "../web/interior/camera.js";
 import { sparakoff as S } from "../web/sparakoff/interior.js";
 
 const close = (a:number, b:number, eps = 1e-7) => assert.ok(Math.abs(a - b) < eps, a + " vs " + b);
+/** Points beside each door, worked out from the body rather than from the portals under test. */
+function boardingPoints(parts: readonly Section[]) {
+  return spec.doors.map(({ section, z }) => {
+    const part = parts[section],
+      c = Math.cos(part.yaw),
+      s = Math.sin(part.yaw),
+      u = z * Math.cos(part.pitch),
+      y = part.y - z * Math.sin(part.pitch);
+    const height = (depth: number) => y + floorHeight(section, 1.35 - depth, z);
+    return { x: part.x + 1.35 * c + u * s, y: height(0), z: part.z - 1.35 * s + u * c, height };
+  });
+}
 const stopped = { s: 40, stop: 1, speed: 0, doorSide: 1, doors: 1 };
 const curve = new Route("graded bend", {
   length: 160,

@@ -1,3 +1,4 @@
+import {complete,Works} from '../web/view/works.js'
 import assert from 'node:assert/strict'
 import {checkHallRoutes} from './metro-branch-cases.mjs'
 import {test} from 'node:test'
@@ -6,7 +7,7 @@ import {accessPoints} from '../web/metro/entrances/index.js'
 import {createStations} from '../web/metro/stations/index.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {centralPlatform} from '../web/metro/central/platform.js'
-import {PassageWalk} from '../web/metro/passage/walk.js'
+import {PassageWalk} from './fixtures/passage-walk.mjs'
 import {passage} from '../web/metro/passage/layout.js'
 import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
 
@@ -66,8 +67,8 @@ test('University boarding strips connect at the landing, not through the spine o
   const landings=university.entrances.map(e=>frame.local(e.landing))
   const colliders:{x:number;z:number;radius:number}[]=[]
   const noop=()=>{}
-  centralPlatform({station:university,frame,landings,solid:b,
-    block:(x,z,radius)=>colliders.push({x,z,radius}),bench:noop,sign:noop,diagram:0,high:true})
+  complete(centralPlatform({station:university,frame,landings,solid:b,
+    block:(x,z,radius)=>colliders.push({x,z,radius}),bench:noop,sign:noop,diagram:0,high:true}))
   const group=new Group(),dispose=b.finish(group)
   group.updateMatrixWorld(true)
   function blocked(x:number,z:number){
@@ -146,8 +147,8 @@ test('solid city centre cores leave the boarding aisles and the crossing at each
   for(const station of [railway,kamppi]){
     const frame=stationFrame(station),b=new Batch(frame.world)
     const blocks:((x:number,z:number)=>boolean)[]=[]
-    centralPlatform({station,frame,landings:station.entrances.map(e=>frame.local(e.landing)),solid:b,
-      block:(x,z,r)=>blocks.push((u,v)=>Math.hypot(u-x,v-z)<r+.25),bench(){},sign(){},diagram:5,high:false,mappedBank:true})
+    complete(centralPlatform({station,frame,landings:station.entrances.map(e=>frame.local(e.landing)),solid:b,
+      block:(x,z,r)=>blocks.push((u,v)=>Math.hypot(u-x,v-z)<r+.25),bench(){},sign(){},diagram:5,high:false,mappedBank:true}))
     const clear=(x:number,z:number)=>!blocks.some(block=>block(x,z))
     for(const x of station===railway?[12,28,58,102,112]:[24,38,64,90])assert.equal(clear(x,0),false,station.fi+' '+x)
     for(const x of station===railway?[42,46,95]:[14,50,80,103]){
@@ -157,16 +158,30 @@ test('solid city centre cores leave the boarding aisles and the crossing at each
   }
 })
 
-test('a street tram leaves deep platforms unbuilt and a walker gets them one frame at a time',()=>withStationCanvas(()=>{
-  const line=[kamppi,railway],halls=createStations(line,'light',false,line,new Map(),false,undefined,false,undefined,true)
+test('a street tram leaves deep platforms unbuilt and a walker gets them a little at a time',()=>withStationCanvas(()=>{
+  let now=0
+  const builder=new Works(()=>now++)
+  const line=[kamppi,railway],halls=createStations(line,'light',false,line,new Map(),false,undefined,false,undefined,true,builder)
   const built=()=>halls.group.children.filter(o=>o.children.length).map(o=>o.name)
   // Within reach of both, but Rautatientori is still too far to draw.
   const street={x:-575,y:6,z:23}
   halls.update(street,true)
+  assert.ok(builder.idle)
   assert.deepEqual(built(),[])
   halls.update(street)
-  assert.deepEqual(built(),['Kamppi'])
-  halls.update(street)
+  assert.deepEqual(built(),[])
+  let turns=0
+  const whole=new Map<string,number>()
+  while(!builder.idle){
+    builder.run(10)
+    halls.update(street)
+    for(const {name,visible,children} of halls.group.children)if(visible){
+      if(!whole.has(name))whole.set(name,children.length)
+      assert.equal(children.length,whole.get(name),'a platform shows only when it is whole')
+    }
+    assert.ok(++turns<5000)
+  }
+  assert.ok(turns>10)
   assert.deepEqual(built(),['Kamppi','Rautatientori'])
   // Boarding again keeps what is already there, and a train below gets its hall at once.
   halls.update(street,true)
@@ -175,5 +190,6 @@ test('a street tram leaves deep platforms unbuilt and a walker gets them one fra
   assert.deepEqual(built(),[])
   halls.update({x:-777,y:-13,z:94},true)
   assert.deepEqual(built(),['Kamppi'])
+  assert.ok(halls.group.children.find(o=>o.name==='Kamppi')?.visible)
   halls.dispose()
 }))
