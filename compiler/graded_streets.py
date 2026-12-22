@@ -171,8 +171,9 @@ class Sections:
     def under(self, ways):
         """The survey shows the bridge, not the street below it. Such a street runs on between the two sides.
 
-        A walkway that follows the street overhead for a block is no reason to give up the survey."""
-        self.tip = np.zeros(len(self.p), bool)
+        A walkway that follows the street overhead for a block is no reason to give up the survey, only to doubt it
+        on a pavement."""
+        self.tip, self.shade = np.zeros((2, len(self.p)), bool)
         over = [f for f in ways if f.get('bridge') not in (None, 'no') and (f.get('highway') or f.get('railway'))
                 and f.g.geom_type == 'LineString']
         if over:
@@ -192,8 +193,8 @@ class Sections:
             v = np.subtract(*(sh.get_coordinates(sh.line_interpolate_point(lines, np.clip(at+o, 0, sh.length(lines))))
                               for o in (1.2, -1.2)))
             along = np.abs((self.u[hit]*v).sum(axis=1)) > .85*np.hypot(*v.T)
-            hit = hit[~along]
-            self.weight[hit] = 0
+            self.shade[hit[along]] = True
+            self.weight[hit[~along]] = 0
 
     def over(self, block):
         """A street runs on level across the trench of a path tunnel, and over a railway tunnel that was once a cutting."""
@@ -281,7 +282,11 @@ class Sections:
         parallel = np.abs((self.u[a]*self.u[b]).sum(axis=1)) > .9
         # Under a lid or a deck a section does not know its own level.
         seen = (self.weight[a] > 0) & (self.weight[b] > 0)
-        ok = (gap < 3) & parallel & seen & (np.abs(self.level[a]-self.level[b]) < SAME)
+        ok = (gap < 3) & parallel & seen
+        # A pavement below an upper walkway seems to stand on a ledge. It is level with its street.
+        ledge = ok & self.shade[a] & (self.level[a]-self.level[b] > SAME)
+        self.weight[a[ledge]], self.floor[a[ledge]] = 0, -np.inf
+        ok &= ledge | (np.abs(self.level[a]-self.level[b]) < SAME)
         a, b = a[ok], b[ok]
         tie = np.full(len(a), 1.2)
         side = np.sign(((self.p[a]-self.p[b])*self.normal[b]).sum(axis=1))

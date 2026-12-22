@@ -189,3 +189,15 @@ def test_a_street_runs_straight_on_to_its_bridge(lay):
     # A path that passes below the end of the bridge stays down.
     h, _ = lay(ground, bridge, way('path', [(-3, -40), (-3, 40)], highway='footway'))
     assert at(h, -3, 0) == pytest.approx(4, abs=.05)
+
+
+def test_a_pavement_below_an_upper_walkway_is_level_with_its_street(lay):
+    # The survey smears the walkway above onto the pavement.
+    ground = np.where(AXIS > 3, 8.4, 6.)[:, None]
+    pavement = way('pavement', [(-46, 5), (46, 5)], highway='footway', footway='sidewalk')
+    deck = way('deck', [(-46, 6), (46, 6)], highway='pedestrian', bridge='yes', layer='1')
+    h, _ = lay(ground, STREET, pavement, deck)
+    assert at(h, 0, 5) == pytest.approx(6, abs=.1)
+    # Without the walkway the ledge is real.
+    h, _ = lay(ground, STREET, pavement)
+    assert at(h, 0, 5) == pytest.approx(8.4, abs=.1)
