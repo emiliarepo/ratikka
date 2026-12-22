@@ -73,6 +73,7 @@ export class Flow{
   private held=new Int32Array(0)     // turn reserved
   private beside=new Int32Array(0)   // car that left the last lane before this one
   private wait=new Float32Array(0)
+  private arcs=new Uint8Array(0)     // arcs of a roundabout driven so far
   private barred=new Uint8Array(0)   // the way on is full, whoever has priority
   private free:number[]=[]
   // Road sections near the player.
@@ -119,7 +120,7 @@ export class Flow{
     Object.assign(c,Object.fromEntries(Object.entries(c).map(([k,v])=>[k,wider(v as Float32Array)])))
     c.link.fill(-1,old)
     this.id=wider(this.id);this.make=wider(this.make);this.behind=wider(this.behind);this.before=wider(this.before)
-    this.pick=wider(this.pick);this.held=wider(this.held);this.beside=wider(this.beside);this.wait=wider(this.wait);this.barred=wider(this.barred)
+    this.pick=wider(this.pick);this.held=wider(this.held);this.beside=wider(this.beside);this.wait=wider(this.wait);this.barred=wider(this.barred);this.arcs=wider(this.arcs)
     for(let i=n-1;i>=old;i--)this.free.push(i)
   }
   private growLinks(n:number){
@@ -189,7 +190,7 @@ export class Flow{
     return result
   }
   // The lane a driver takes beyond this one, or -1 where the road ends.
-  private choose(lane:number,id:number,make:number){
+  private choose(lane:number,id:number,make:number,arcs=0){
     const e=lane>>3,back=!!(lane&4),k=lane&3,n=this.count(e,back),all=this.exits(e,back)
     if(!all.length)return -1
     let main=0
@@ -200,9 +201,11 @@ export class Flow{
     // Only the outer lanes turn off a wider road.
     const from=n===1||k===0?0:main,to=n===1||k===n-1?all.length-1:main
     let total=0
-    const weigh=(x:Exit)=>x.weight*(make>1&&this.net.rank[x.f]===1?.06:1)
+    // Nobody drives round a roundabout more than about once.
+    const round=(x:Exit)=>!!(this.net.flags[x.f]&RING),circling=arcs>0&&all.some(round),leaving=circling&&arcs>5&&!all.every(round)
+    const weigh=(x:Exit)=>circling&&round(x)?leaving?0:this.net.daily[x.f]/2:x.weight*(make>1&&this.net.rank[x.f]===1?.06:1)
     for(let i=from;i<=to;i++)total+=weigh(all[i])
-    let r=unit(hash(id,lane,3))*total,i=from
+    let r=unit(hash(id,lane,3+arcs*8))*total,i=from
     while(i<to&&(r-=weigh(all[i]))>=0)i++
     const {f,back:b,angle}=all[i],m=this.count(f,b)
     let target=n===m?k:Math.min(k,m-1)
@@ -344,7 +347,8 @@ export class Flow{
     d.link[i]=link;d.s[i]=s;d.v[i]=v;d.half[i]=half;d.top[i]=make>1?Math.min(top,.98):top;d.pull[i]=pulls[make]
     d.cap[i]=Infinity;d.brake[i]=0;d.ahead[i]=ahead
     this.id[i]=id;this.make[i]=make;this.behind[i]=behind;this.before[i]=this.beside[i]=this.held[i]=-1;this.wait[i]=this.barred[i]=0
-    this.pick[i]=this.choose(lane,id,make)
+    this.arcs[i]=this.circle(link)?1:0
+    this.pick[i]=this.choose(lane,id,make,this.arcs[i])
     if(ahead>=0)this.behind[ahead]=i
     else this.head[link]=i
     if(behind>=0)d.ahead[behind]=i
@@ -508,7 +512,7 @@ export class Flow{
   }
 
   private following(i:number,k:number){
-    const want=this.choose(this.owner[k],this.id[i],this.make[i])
+    const want=this.choose(this.owner[k],this.id[i],this.make[i],this.circle(k)?this.arcs[i]+1:0)
     for(const t of this.turns[k])if(this.owner[this.goal[t]]===want)return t
     return -1
   }
@@ -516,10 +520,17 @@ export class Flow{
     const c=this.cars,l=this.links,v=c.v[i],clash=this.clash[t]
     const time=(rest+l.length[t]+2*c.half[i])/Math.max(3.4,Math.min(v+1.5,12))
     // Never stop across a junction: the far side needs room for the whole car.
-    const b=this.goal[t],last=this.tail[b]
+    const b=this.goal[t],last=this.tail[b],into=this.circle(b),from=this.circle(this.source[t])
+    // Cars in a roundabout follow each other round. Only those already across go first.
+    if(into&&from){
+      this.barred[i]=0
+      for(let n=0;n<clash.length;n++)if(this.users[clash[n]]>0&&this.crossing(clash[n],this.past[t][n]))return false
+      return true
+    }
     this.barred[i]=1
     if(last>=0&&c.v[last]<3&&c.s[last]-c.half[last]<2*c.half[i]+3.5)return false
     if(clash.length&&this.users[t]>0&&last<0&&l.length[b]<2*c.half[i]+9)return false
+    if(into&&!this.gap(b,2*c.half[i]+2.5))return false
     // A short link between two junctions is no place to wait. Enter it only
     // with room beyond it too, or its queue would close the junction behind.
     if(l.length[b]<48&&this.wait[i]<90){
@@ -538,10 +549,11 @@ export class Flow{
       if(j<0||this.barred[j]||this.goalOf(j)!==u)continue
       const left=l.length[a]-c.s[j]-c.half[j],eta=left/Math.max(c.v[j],.8)
       if(this.level[u]>this.level[t]){
-        if(eta<time+1.2&&this.wait[i]<12+(this.id[i]&7))return false
+        // After a while a side road takes its chance, unless the main road has waited longer.
+        if(eta<time+1.2&&(this.wait[i]<12+(this.id[i]&7)||this.wait[j]>this.wait[i]))return false
       }else if(this.level[u]===this.level[t]){
         if(left<6&&(this.wait[j]>this.wait[i]+.05||Math.abs(this.wait[j]-this.wait[i])<=.05&&(left<rest-.01||j<i)))return false
-      }else if(this.wait[j]>12+(this.id[j]&7)&&left<4&&rest>v*v/4.5)return false
+      }else if(this.wait[j]>12+(this.id[j]&7)&&this.wait[j]>this.wait[i]&&left<4&&rest>v*v/4.5)return false
     }
     const p=l.first[t],n=l.count[t]
     for(const o of this.bodies){
@@ -550,6 +562,25 @@ export class Flow{
         const x=o.x+o.tx*o.speed*s-l.x[p+q],z=o.z+o.tz*o.speed*s-l.z[p+q]
         if(Math.abs(x*o.tx+z*o.tz)<o.h+1.6&&Math.abs(x*o.tz-z*o.tx)<o.w+1.4)return false
       }
+    }
+    return true
+  }
+  private circle(k:number){return !!(this.net.flags[this.owner[k]>>3]&RING)}
+  // A full roundabout locks up, since everyone in it waits for the car ahead.
+  // Leave room for one more car after this one.
+  private gap(b:number,need:number){
+    const c=this.cars,l=this.links
+    let room=0,load=0,k=b
+    const count=(k:number)=>{for(let j=this.tail[k];j>=0;j=c.ahead[j])load+=2*c.half[j]+2.5}
+    for(let n=0;n<24;n++){
+      room+=l.length[k];count(k)
+      let on=-1
+      for(const u of this.turns[k])if(this.circle(this.goal[u]))on=u
+      for(const u of this.entries[k])if(this.users[u]>0&&!this.circle(this.source[u]))load+=7*this.users[u]
+      if(on<0)return true
+      room+=l.length[on];count(on)
+      k=this.goal[on]
+      if(k===b)return !load||load+need+7<room
     }
     return true
   }
@@ -649,6 +680,8 @@ export class Flow{
     if(own>240)return 0
     let best=-Infinity,lead=-1
     const see=(j:number,d:number)=>{if((d<own||d===own&&this.id[j]<this.id[i])&&d>best){best=d;lead=j}}
+    // Whoever holds a grant does not wait for someone still asking for one.
+    const sure=this.held[i]===t
     const joining=this.entries[this.goal[t]],mates=this.mates[t],all=joining.length+mates.length
     for(let n=0;n<all;n++){
       const u=n<joining.length?joining[n]:mates[n-joining.length]
@@ -658,7 +691,7 @@ export class Flow{
       for(let j=this.head[a];j>=0;j=this.behind[j]){
         const d=l.length[u]+l.length[a]-c.s[j]
         if(d>own+1)break
-        if(this.goalOf(j)===u)see(j,d)
+        if(this.goalOf(j)===u&&!(sure&&this.clash[u].length&&this.held[j]!==u))see(j,d)
       }
     }
     if(lead<0)return 0
@@ -728,7 +761,10 @@ export class Flow{
         if(this.tail[k]>=0)this.behind[this.tail[k]]=i
         else this.head[k]=i
         this.tail[k]=i;this.behind[i]=-1
-        if(this.kind[k]===LANE)this.pick[i]=this.choose(this.owner[k],this.id[i],this.make[i])
+        if(this.kind[k]===LANE){
+          this.arcs[i]=this.circle(k)?Math.min(200,this.arcs[i]+1):0
+          this.pick[i]=this.choose(this.owner[k],this.id[i],this.make[i],this.arcs[i])
+        }
       }
     }
     while(this.high&&c.link[this.high-1]<0)this.high--
