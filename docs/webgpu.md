@@ -228,8 +228,17 @@ What the ported materials already make cheap:
 - Only opaque shapes take part, and none with an `onBeforeRender` of their own. Shapes with the same `renderOrder` are drawn and recorded together, so the orders follow each other as in Three. With an order of its own, a shape also has to test and write depth. A material needs `steady` if Three would otherwise prepare it in every frame.
 - Three's `BundleGroup` does not fit. It draws all around the eye, misses hidden or swapped children, and is drawn after the glass, which then disappears.
 - A check of each shape that Three does itself still runs, so a recorded draw costs about half of a direct one. That saves 0.3 ms of script in a cab and 0.5 ms outside, measured by turns in one page on 22 December 2026.
-- Trams at a stop only join because their materials are `steady`. What moves is prepared in full, about 5 µs a draw. Fewer parts in each tram help there.
+- Trams at a stop only join because their materials are `steady`. What moves goes the short way below. Fewer parts in each tram help there.
 - [shut.ts](../src/vehicles/artic/shut.ts) draws the shut doors of an X54 or X34 as one with the body, which takes 86 → 38 and 53 → 29 parts. Body and leaves stay as parts of the same buffers, for open doors and for shadows. They change places through `layers`, because a changed `drawRange` would escape the recording.
+
+## Shapes that only moved
+
+`src/render/gpu/moved.ts` keeps what Three found out about each draw. When nothing but the place of a shape and its own numbers has changed, it fills those in and draws. All else takes Three's full path: the first draw of each shader in a picture, another material, geometry, light, fog or size, instances, skins, morphs, groups and shadows.
+
+- It is written for one version of Three and turns itself off with any other. `tests/gpu-moved.test.mts` then fails and names what to read again. Do not just raise the number.
+- That test draws the same street both ways on a graphics card made for Node, `tests/fixtures/gpu-card.mts`, and compares the pipeline, buffers and textures of every draw after some forty kinds of change. Add a line there for a new kind.
+- `?direct` turns it off too, together with the recorded draws.
+- Eight moving trams with 689 draws take 2.7 ms of script instead of 4.5 in Node, measured on a busy machine on 23 December 2026. Nothing is gained for what stands still.
 
 ## What the houses hide
 

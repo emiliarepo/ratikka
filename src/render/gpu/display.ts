@@ -4,6 +4,7 @@ import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 't
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
 import {uploadChanges,type Uploads} from './uploads.js'
+import {drawMoved,type Steps} from './moved.js'
 import {beforeFilm} from '../film.js'
 import {editionOf} from './nodes.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
@@ -87,6 +88,8 @@ export class Display extends WebGPURenderer {
   complained:((what:string)=>void)|undefined
   /** Repeats the draws of what stands still. Only WebGPU can. */
   recorder:Recorder|undefined
+  /** Leaves out what Three need not do for a shape that only moved. */
+  moved:ReturnType<typeof drawMoved>|undefined
   private gone=false
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
@@ -227,6 +230,7 @@ export class Display extends WebGPURenderer {
     }
     forgetWithShape(this as unknown as Records,record=>this.recorder?.forget(record as Draw&{scene:Scene}))
     uploadChanges(this as unknown as Uploads)
+    this.moved=drawMoved(this as unknown as Steps,()=>this.epoch,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene))
     // The caller has put its target back by the time this first waits.
     _nodes.getForRenderAsync=async drawn=>{
       const own=this.target()
@@ -272,7 +276,10 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
     display.lighting=new LampLighting(display.lamps)
   }
   display.adjust()
-  if(display.recorder)display.recorder.on=!asked.has('direct')
+  if(asked.has('direct')){
+    if(display.recorder)display.recorder.on=false
+    if(display.moved)display.moved.on=false
+  }
   return display
 }
 
