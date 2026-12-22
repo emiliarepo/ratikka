@@ -26,6 +26,8 @@ Start on the [trip page](docs/interface.md#choosing-a-trip): pick a line by colo
 - **Metro** serves 30 stations, with M1 from Kivenlahti to Vuosaari and M2 from Tapiola to Mellunmäki. Change branches at Itäkeskus.
 - **Ring Rail** loops through 24 stations to the airport, with I via Tikkurila and P via Myyrmäki. At Helsinki Central, the new green Sm7 waits at the platform. It is 106 metres long, so walking to the front counts as exercise.
 
+![A purple and white Sm5 commuter train on the I line at Helsinki Central](docs/images/train.jpg)
+
 ## Today’s Helsinki
 
 New trips start in [today’s Helsinki](docs/interface.md#now-in-helsinki) season, weather and clock, or you can set your own. While the game follows Helsinki, the other I and P trains run as late as the real ones, and station boards show their tracks, delays and cancellations. Winter piles ploughed snowbanks beside the tracks, sends orange plough tractors down the streets and makes the rails slippery enough to call for sand.
@@ -40,13 +42,13 @@ Press **L** at a stop or on board for a free ticket, because two very serious [t
 
 Keep an eye on the streets too. [Street scenes](docs/events.md) come and go with the seasons and the clock, from pigeon judges in Aviapolis to yellow [maintenance trams](docs/events.md#maintenance-cars-at-night) sweeping snow or grinding rails after dark. Bilingual stop announcements call the way ahead, backed by an [original score](docs/sound.md#music).
 
-![A green and yellow line 4 tram on a wet autumn street at night under street lamps](docs/images/rain.jpg)
+![A green and yellow line 4 tram on a wet autumn street at night near Lasipalatsi](docs/images/rain.jpg)
 
 ## Driving and controls
 
 Take a [driver’s shift](docs/interface.md#driver-shifts) for a score on timekeeping, smoothness, doors and speed. To pause and look around, press **N** for [photo mode](docs/controls.md#photo-mode) to adjust the sky and lens, or **G** for [Bird mode](docs/controls.md#bird-mode) to fly above the city. Both hold your journey until you return.
 
-![The view from a tram cab on a rainy evening near Senaatintori](docs/images/cab.jpg)
+![The view from a Valmet tram cab on a rainy evening along Aleksanterinkatu](docs/images/cab.jpg)
 
 | Action | Keyboard and mouse |
 | --- | --- |
