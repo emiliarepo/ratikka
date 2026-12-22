@@ -1,0 +1,66 @@
+name: Deploy beta
+
+# The newest main, for trying changes before a release. It is a preview branch of the
+# same Pages project and reads the same city files. Players keep the released version.
+on:
+  push:
+    branches: [main, ci/deploy-on-release]
+    paths-ignore: ['**.md', 'docs/**', '.agents/**', 'qa/**', 'tests/**', 'tooling/**']
+  workflow_dispatch:
+
+# Only the newest merge matters.
+concurrency:
+  group: deploy-beta
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  beta:
+    name: Package & deploy beta
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CF_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'ratikka' }}
+      LIVE_URL: ${{ vars.CLOUDFLARE_LIVE_URL || 'https://ratikka.emiliarepo.dev' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Package the client
+        run: |
+          npm ci
+          npm run build
+          node scripts/vendor.mjs
+          python3 qa/check_tree.py HEAD
+          python3 scripts/package_site.py --no-city --out .local/cloudflare
+
+      - name: Check that the pinned city is uploaded and the beta cannot reach players
+        run: |
+          python3 scripts/city_release.py "$LIVE_URL"
+          python3 scripts/pages_preview_guard.py
+
+      - name: Deploy
+        id: pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy .local/cloudflare/dist --project-name="${{ env.CF_PAGES_PROJECT }}" --branch=beta --commit-dirty=true
+
+      - name: Check the deployed beta
+        env:
+          DEPLOYMENT_URL: ${{ steps.pages.outputs.deployment-url }}
+        run: |
+          python3 scripts/city_release.py "$DEPLOYMENT_URL" --live --pages-preview-project "$CF_PAGES_PROJECT"
+          printf 'Beta: https://beta.%s.pages.dev\n' "$CF_PAGES_PROJECT" >> "$GITHUB_STEP_SUMMARY"

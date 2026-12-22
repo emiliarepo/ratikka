@@ -2,7 +2,7 @@
 
 ## Deploy the game
 
-GitHub Actions deploys the client, audio and Cloudflare Pages Function to the `ratikka` Pages project when a [version is released](../.agents/skills/release/SKILL.md). Merges to `main` deploy nothing. To deploy a version again, or to go back to an earlier one, run the workflow by hand on its tag: `gh workflow run deploy-cloudflare.yml --ref v2.3.0`. That works from 2.3.0 on. The function serves `/city/*` from the `ratikka-city` R2 bucket, so a code deploy does not include or re-upload the city bundle.
+GitHub Actions deploys the client, audio and Cloudflare Pages Function to the `ratikka` Pages project when a [version is released](../.agents/skills/release/SKILL.md). Merges to `main` only update the [beta](https://beta.ratikka.pages.dev), which has its own saves and settings. To deploy a version again, or to go back to an earlier one, run the workflow by hand on its tag: `gh workflow run deploy-cloudflare.yml --ref v2.3.0`. That works from 2.3.0 on. The function serves `/city/*` from the `ratikka-city` R2 bucket, so a code deploy does not include or re-upload the city bundle.
 
 A Pages release is a **pair**: the tagged app commit and the content digest in `deploy/city.sha256`. The client and data page take the same pin from their own packaged HTML, never from a mutable “current” manifest. Earlier commits without a pin and native/offline builds continue to use `/city/*`. All startup, map, download and streaming requests for a pinned build stay under `/city/r/<digest>/`. Unknown revisions and missing objects do not fall back to legacy files.
 
