@@ -63,12 +63,13 @@ class LoopbackPreflightTests(unittest.TestCase):
         self.html = ('<html><head><meta name="ratikka-app" content="'+('1'*40)+'">'
                      '<meta name="ratikka-city" content="'+self.revision+'">'
                      '<meta name="ratikka-metro-source" content="'+('2'*64)+'">'
-                     '<script type="importmap">{"imports":{"three":"./vendor/build/three.module.js"}}</script>').encode()
+                     '<script type="importmap">{"imports":{"three":"./vendor/build/three.webgpu.js",'
+                     '"three/webgpu":"./vendor/build/three.webgpu.js","three/tsl":"./vendor/build/three.tsl.js"}}</script>').encode()
         self.files = {'/':self.html,'/main.js':b'const proof=1;',self.prefix+'release.json':marker}
         (self.dist/'index.html').write_bytes(self.html)
         (self.dist/'main.js').write_bytes(self.files['/main.js'])
         (self.dist/'vendor'/'build').mkdir(parents=True)
-        for name, body in [('three.module.js',b'export * from "./three.core.js";'),('three.core.js',b'export const core=1;')]:
+        for name, body in [('three.webgpu.js',b'export * from "./three.core.js";'),('three.tsl.js',b'export * from "./three.core.js";'),('three.core.js',b'export const core=1;')]:
             (self.dist/'vendor'/'build'/name).write_bytes(body)
             self.files['/vendor/build/'+name] = body
         (self.pack/'release.json').write_bytes(marker)
@@ -85,7 +86,7 @@ class LoopbackPreflightTests(unittest.TestCase):
         self.assertEqual(got['cityRevision'], self.revision)
         self.assertEqual(got['stationCount'],16)
         self.assertEqual(got['sha256']['/main.js'],sha(self.files['/main.js']))
-        self.assertEqual(len(got['sha256']),8)
+        self.assertEqual(len(got['sha256']),9)
 
     def test_raw_local_or_served_html_fails_before_a_browser(self):
         self.files['/'] = b'<html><head><title>raw web</title>'
@@ -119,7 +120,7 @@ class LoopbackPreflightTests(unittest.TestCase):
             self.check()
 
     def test_importmap_cannot_redirect_three_to_a_different_source(self):
-        raw = self.html.replace(b'./vendor/build/three.module.js', b'https://example.invalid/three.js')
+        raw = self.html.replace(b'./vendor/build/three.tsl.js', b'https://example.invalid/three.js')
         (self.dist/'index.html').write_bytes(raw)
         self.files['/'] = raw
         with self.assertRaisesRegex(PreflightError, 'importmap'):

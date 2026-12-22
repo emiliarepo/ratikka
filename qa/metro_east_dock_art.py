@@ -11,7 +11,7 @@ STUDIES={
     'c65b97df53011f1cd46db2349a48e470bacb584ad1f071ea4d71287a66d354be',
     'a6a3c12913c64d430cd812cd5068cd8c4f3bad6dc449999af16582817384aa0c',
 }
-SCREEN='<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>'
+SCREEN='<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>'
 PROBE=r"""async({routes,quality,trace,fitted,study,sweep,step,phase,images})=>{
   const T=await import('three')
   const {eastMeshProbe}=await import('/metro/east-access/mesh-probe.js')

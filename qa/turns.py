@@ -4,7 +4,7 @@ out.mkdir(exist_ok=True,parents=True)
 with serve(ROOT/'web') as url,chromium() as browser:
  page=browser.new_page(viewport={'width':960,'height':540})
  page.on('pageerror',lambda e: print(e))
- page.route('**/duties.html',lambda r:r.fulfill(content_type='text/html',body='<style>body{margin:0}</style><script type=importmap>{"imports":{"three":"./vendor/build/three.module.js"}}</script><canvas></canvas>'))
+ page.route('**/duties.html',lambda r:r.fulfill(content_type='text/html',body='<style>body{margin:0}</style><script type=importmap>{"imports":{"three":"./vendor/build/three.module.js","three/webgpu":"./vendor/build/three.webgpu.js","three/tsl":"./vendor/build/three.tsl.js"}}</script><canvas></canvas>'))
  page.goto(url+'/duties.html')
  print(hardware(page),flush=True)
  page.evaluate("""async()=>{

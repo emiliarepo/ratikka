@@ -5,7 +5,7 @@ import json
 from qa.browser import ROOT, chromium, hardware, serve
 from qa.metro_east_dock_art import read_fixture
 
-PAGE='<meta name="viewport" content="width=device-width, initial-scale=1"><script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>'
+PAGE='<meta name="viewport" content="width=device-width, initial-scale=1"><script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>'
 TEST=r"""async({quality,hz,key,trial,study})=>{
   const {eastRoutes}=await import('/metro/east-access/routes.js')
   const {easternAccessScene}=await import('/metro/east-access/scene.js')

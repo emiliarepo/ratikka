@@ -14,7 +14,7 @@ interface Host {
   readonly shiftSkip?:number|null
   /** Tickets. An urgent prompt replaces the usual one, and null hides both. */
   readonly tickets?:{prompt():{urgent:boolean;prompt:Prompt|null}|undefined}
-  stage:{winter?:{prompt():{urgent:boolean;prompt:Prompt|null}|undefined},game:Session,lens:{free:unknown,bird:unknown},display:{info:{render:{calls:number}}}}
+  stage:{winter?:{prompt():{urgent:boolean;prompt:Prompt|null}|undefined},game:Session,lens:{free:unknown,bird:unknown},display:{info:{render:{drawCalls:number}}}}
   settings:{touch:boolean,contrast:boolean,fps:boolean}
   input:{draw():void,keyFor(action:Prompt['action']):string|undefined,readonly axes:{power:number}}
   playing:boolean
@@ -83,7 +83,7 @@ export class HUD{
     const sorted=times.slice().sort((a,b)=>a-b)
     const p=(f:number)=>sorted[Math.floor((sorted.length-1)*f)].toFixed(1)
     const fps=Math.round(times.length*1000/times.reduce((t,v)=>t+v,0))
-    write('performance',`${fps} fps · p95 ${p(.95)} · p99 ${p(.99)} ms · ${this.app.stage.display.info.render.calls} draws`)
+    write('performance',`${fps} fps · p95 ${p(.95)} · p99 ${p(.99)} ms · ${this.app.stage.display.info.render.drawCalls} draws`)
   }
 
   private scorecard(card:Trip['card']){

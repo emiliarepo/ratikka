@@ -1,3 +1,4 @@
+import * as T from 'three'
 import type {CanvasTexture,IUniform} from 'three'
 
 export type Plant=readonly [x:number,y:number,z:number,height:number,species:string,seed:number,id?:string]
@@ -5,7 +6,7 @@ export interface FloraFrame {time?:number;season?:Season;wind?:number}
 type Uniforms={canopyLight:IUniform<Vector3>; floraEye:IUniform<Vector3>; floraShrubRadius:IUniform<number>} & Record<'floraTime'|'floraWind'|'floraBroadleaf',IUniform<number>>
 import {
   Color, DoubleSide, Group, InstancedMesh, Matrix4, MeshDepthMaterial,
-  MeshLambertMaterial, RGBADepthPacking, ShaderChunk, Vector3
+  MeshLambertMaterial, RGBADepthPacking, Vector3
 } from 'three'
 import { atlas, random, type Season } from './atlas.js'
 import { seasonal, growth } from './seasons.js'
@@ -79,7 +80,7 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
     if(depth) return
     shader.fragmentShader='uniform vec3 canopyLight; uniform float floraBroadleaf;\n'+shader.fragmentShader
       .replace('#include <lights_lambert_pars_fragment>',
-        ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;',`
+        T.ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;',`
           // A thin, backlit spray passes some of the shadow-filtered sunlight.
           // Exclude bark and bare deciduous sprays.
           float through = saturate(-dot(directLight.direction, geometryViewDir));
@@ -113,7 +114,7 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
         #endif
       `)
       .replace('#include <normal_fragment_begin>',
-        ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;',''))
+        T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;',''))
   }
   return mat
 }

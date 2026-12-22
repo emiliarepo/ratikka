@@ -8,7 +8,7 @@ def main():
         errors = []
         page.on('console', lambda message: errors.append(message.text) if message.type == 'error' else None)
         page.route('**/m300.html', lambda route: route.fulfill(content_type='text/html', body="""
-          <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js"}}</script>
+          <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/webgpu":"./vendor/build/three.webgpu.js","three/tsl":"./vendor/build/three.tsl.js"}}</script>
         """))
         page.goto(host + '/m300.html')
         rows = page.evaluate("""async () => {

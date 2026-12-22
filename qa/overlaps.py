@@ -35,7 +35,7 @@ def main():
         page = browser.new_page()
         page.route('**/probe', lambda route: route.fulfill(content_type='text/html', body=(
             '<link rel="icon" href="data:,">'
-            '<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>')))
+            '<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>')))
         page.goto(base + '/probe')
         for site, data in report['sites'].items():
             bucket = data['overlaps'].get('coincident/cross/same', {})

@@ -20,7 +20,7 @@ def render():
     with serve(ROOT/'web') as url, chromium() as browser:
         p = browser.new_page()
         p.route('**/studio',lambda r:r.fulfill(content_type='text/html',body="""
-            <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>"""))
+            <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>"""))
         p.goto(url+'/studio')
         p.route('**/sound.mjs',lambda r:r.fulfill(path=OUT/'cinema/metro/sound.mjs',content_type='text/javascript'))
         length = p.evaluate("async a=>(await import('/sound.mjs')).render(...a)",[automation,FPS])

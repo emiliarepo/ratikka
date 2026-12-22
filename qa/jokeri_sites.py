@@ -182,7 +182,7 @@ def render(profile):
     with serve(ROOT/'web') as url, chromium() as browser:
         page = browser.new_page()
         page.route(url+'/', lambda request: request.fulfill(
-            content_type='text/html', body='<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>'))
+            content_type='text/html', body='<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>'))
         page.goto(url)
         print(hardware(page))
         for phone in (False, True):

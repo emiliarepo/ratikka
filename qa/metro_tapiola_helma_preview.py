@@ -21,7 +21,7 @@ with serve(ROOT/'web') as url, chromium() as browser:
     page.on('pageerror',lambda e: errors.append(str(e)))
     print(hardware(page))
     page.route('**/study',lambda r:r.fulfill(content_type='text/html',body="""<body style="margin:0;background:#111">
-<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script></body>"""))
+<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script></body>"""))
     page.goto(url+'/study')
     print(page.evaluate("""async data=>{
       const T=await import('three')

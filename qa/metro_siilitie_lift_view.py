@@ -6,7 +6,7 @@ from pathlib import Path
 from qa.browser import OUT, ROOT, chromium, hardware, serve
 
 PAGE = """<meta charset=utf-8><style>body{margin:0;overflow:hidden}</style>
-<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>"""
+<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>"""
 
 GAME = r"""async (quality)=>{
   const T=await import('three')

@@ -1,0 +1,109 @@
+import {BackSide,Mesh,SphereGeometry,type Data3DTexture,type Texture} from 'three'
+import {NodeMaterial,type Node} from 'three/webgpu'
+import {Fn,If,Loop,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,min,mix,normalize,
+  positionGeometry,pow2,smoothstep,sqrt,texture,texture3D,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
+import type {SkyUniforms} from './weather.js'
+
+export const moonPos=vec3(-.64,.53,-.44).normalize()
+
+/** The parts of the air that the sky, the sea and wet ground all look up. */
+export function createAir(u:SkyUniforms,grains:Texture){
+  /** Smooth grain, one cell to the unit. */
+  const noise=(p:Node<'vec2'>)=>texture(grains,p.div(256)).x
+  const gradient=Fn(([d]:[Node<'vec3'>])=>{
+    const y=clamp(d.y,0,1)
+    // Interpolate radiance more gently through the blue / amber transition.
+    const air=float(1).sub(exp(y.negate().mul(u.amber.mul(1.6).add(5.7))))
+    const a=mix(sqrt(u.horizon),sqrt(u.skyMid),air)
+    return mix(a.mul(a),u.skyTop,smoothstep(.04,.77,y))
+  })
+  const glow=Fn(([v]:[Node<'float'>])=>{
+    const {amber,sunBright}=u
+    const gold=mix(u.sunlight,vec3(1,.67,.24),amber)
+    return gold.mul(sunBright).mul(amber.mul(.14).add(.07).mul(exp(v.mul(-14)))
+      .add(amber.mul(1.6).add(.18).mul(exp(v.mul(-109)))))
+  })
+  return {noise,gradient,glow}
+}
+
+export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture){
+  const {noise,gradient,glow}=createAir(u,grains)
+  const {amber,night,cloud,sunBright}=u
+  const {sunlight,horizon,sunDir}=u
+  const density=(p:Node<'vec3'>)=>texture3D(banks,p,float(0)).r
+  const look=Fn(()=>{
+    const d=normalize(varying(positionGeometry)).toVar()
+    const h=max(0,d.y).toVar(),distSun=max(0,float(1).sub(dot(d,sunDir))).toVar()
+    const col=gradient(d).toVar()
+    If(night.greaterThan(.25),()=>{
+      const dark=smoothstep(.25,.94,night).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
+      const uv=d.xz.div(h.add(1)).mul(690).toVar(),point=fract(uv).sub(.5)
+      const star=texture(grains,floor(uv).add(.5).div(256)).level(float(0)).b
+      col.addAssign(vec3(.69,.85,1).mul(smoothstep(.997,1,star).mul(.57).mul(exp(dot(point,point).mul(-18)))
+        .mul(dark).mul(smoothstep(.04,.4,h))))
+      const l=max(0,float(1).sub(dot(d,moonPos)))
+      col.addAssign(vec3(.86,.95,1).mul(dark).mul(exp(l.mul(-136)).mul(.06)
+        .add(float(1).sub(smoothstep(.00009,.000134,l)).mul(1.2))))
+    })
+    const veil=float(1).toVar()
+    If(cloud.greaterThan(.25).and(h.greaterThan(.006)),()=>{
+      // Six samples through a bank, bottom to top. Perspective is softened
+      // near the sea line to integrate distant banks into the air colour.
+      const slope=d.xz.div(h.add(.125)).toVar()
+      const drift=vec2(.00091,.00036).mul(u.cloudPhase).toVar()
+      const base=slope.mul(.266).add(drift).add(vec2(.33,.72)).toVar()
+      const erosion=noise(base.mul(116)).sub(.5).mul(.065).add(noise(base.mul(284)).sub(.5).mul(.034))
+      const cover=amber.mul(.037).add(.565).add(erosion).sub(cloud.sub(.59).mul(.46))
+        .add(noise(base.mul(6)).sub(.5).mul(.14)).toVar()
+      const light=vec3(sunDir.x,max(.23,sunDir.y),sunDir.z)
+      const rim=sunlight.mul(sunBright).mul(exp(distSun.mul(-6.5)).mul(.34).add(.09)).toVar()
+      // Backlit banks scatter into the view, especially at their thin edges.
+      const scatter=vec3(.39,.135,.038).mul(amber).mul(exp(distSun.mul(-5))).toVar()
+      // The banks have no mipmaps. Fade the detail out where it gets finer than a pixel.
+      const span=fwidth(slope).mul(.266*4.68*64),fine=float(1).sub(smoothstep(.5,2,max(span.x,span.y))).toVar()
+      const bank=vec3(0).toVar()
+      Loop(6,({i})=>{
+        const f=float(i).add(.5).div(6).toVar()
+        const across=base.add(slope.mul(f.mul(.056)))
+        const p=vec3(across.x,f.mul(.123).add(.34),across.y).toVar()
+        const shape=density(p).toVar()
+        const detail=density(p.zxy.mul(4.68).add(vec3(drift,0))).sub(.5)
+        const thick=shape.add(detail.mul(fine).mul(.375)).sub(cover).sub(pow2(f.sub(.39)).mul(.44)).toVar()
+        const a=smoothstep(-.017,.09,thick).mul(.79).toVar()
+        const shade=density(p.add(light.mul(.058)))
+        const lit=smoothstep(-.106,.198,shape.sub(shade).add(f.mul(.16)).sub(thick.mul(.65))).toVar()
+        const tint=mix(u.cloudShade,u.cloudLight,lit).add(rim.mul(lit)).add(scatter.mul(lit.mul(.58).add(.42)))
+        bank.addAssign(tint.mul(veil.mul(a)))
+        veil.mulAssign(float(1).sub(a))
+      })
+      const aerial=smoothstep(.006,.16,h).mul(smoothstep(.03,.46,h).mul(.19).add(.81)).toVar()
+      col.assign(mix(col,bank.add(col.mul(veil)),aerial))
+      veil.assign(mix(1,veil,aerial))
+    })
+    const through=mix(veil,1,amber.mul(.76)).toVar()
+    col.addAssign(vec3(1,.89,.36).mul(amber.mul(through).mul(sunBright).mul(2.55).mul(exp(distSun.mul(-244)))))
+    col.addAssign(glow(distSun).mul(mix(.53,1,through)))
+    const disc=float(1).sub(smoothstep(.000046,.000081,distSun))
+    col.addAssign(sunlight.mul(.44).mul(exp(distSun.mul(-340))).add(vec3(1,.98,.96).mul(disc).mul(6)).mul(sunBright.mul(through)))
+    col.assign(mix(col,horizon,min(.91,u.mist.mul(.93)).mul(exp(h.mul(-2)))))
+    return vec4(mix(horizon,col,smoothstep(-.034,.022,d.y)),1)
+  })
+  const material=new NodeMaterial()
+  material.name='Sky'
+  material.side=BackSide
+  material.depthWrite=false
+  // Three fogs even a fragment of our own unless told not to.
+  material.fog=false
+  material.fragmentNode=look()
+  // Beyond everything else. The far end of a reversed depth range is zero.
+  const far=uniform(0).onRenderUpdate(({renderer})=>renderer?.reversedDepthBuffer?0:1)
+  material.vertexNode=Fn(()=>{
+    const clip=cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(cameraPosition.add(positionGeometry),1)).toVar()
+    return vec4(clip.xy,clip.w.mul(far),clip.w)
+  })()
+  const dome=new Mesh(new SphereGeometry(1024,48,20),material)
+  dome.frustumCulled=false
+  dome.renderOrder=9999
+  dome.name='Taivas'
+  return dome
+}

@@ -1,6 +1,9 @@
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
+import type {Display} from '../gpu/display.js'
+import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import type {Lighting} from './lighting.js'
+import {createDome} from './sky.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
@@ -14,8 +17,6 @@ export interface SkyTime {
 type Colour='skyTop'|'skyMid'|'horizon'|'cloudLight'|'cloudShade'
 const color=(h:number)=>new T.Color(h)
 const v3=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
-const scalar=()=>({value:0})
-const tint=()=>({value:new T.Color()})
 const pi=Math.PI
 const declaration=`
   uniform float t, night, cloud, mist, rain, snow, wind, sunBright, haze, amber, high;
@@ -71,7 +72,7 @@ export function sunPosition(hour:number,season:Season,out=v3(0,0,0)){
   return out.set(east,up,south).normalize()
 }
 
-// One periodic, mipmapped density field. Sampling along the ray gives the
+// One periodic density field. Sampling along the ray gives the
 // cloud banks height without a full-resolution stack of weather textures.
 function cloudTexture(){
   const size=64, field=new Float32Array(size**3)
@@ -102,8 +103,8 @@ function cloudTexture(){
   map.format=T.RedFormat
   map.wrapS=map.wrapT=map.wrapR=T.RepeatWrapping
   map.magFilter=T.LinearFilter
-  map.minFilter=T.LinearMipmapLinearFilter
-  map.generateMipmaps=true
+  // Three has no mipmaps for a texture with depth on WebGPU. See sky.ts.
+  map.minFilter=T.LinearFilter
   map.needsUpdate=true
   return map
 }
@@ -135,82 +136,10 @@ function waveTexture(){
   return map
 }
 
-const skyVertex=`
-  varying vec3 ray;
-  void main(){
-    ray=position;
-    vec4 clip=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);
-    gl_Position=clip.xyww;
-  }
-`
 // Wind controls speed, not the position reached over the whole scene.
 export function cloudTravel(previous:number,seconds:number,wind:number){
   return previous+(seconds>0&&Number.isFinite(seconds)&&wind>0&&Number.isFinite(wind)?seconds*wind:0)
 }
-const skyFragment=declaration+`
-  uniform float cloudPhase;
-  varying vec3 ray;
-  uniform highp sampler3D banks;
-  void main(){
-    vec3 d=normalize(ray);
-    float h=max(.0,d.y),distSun=max(0.,1.-dot(d,sunDir));
-    vec3 col=gradient(d);
-    if(night>.25){
-      float dark=smoothstep(.25,.94,night)*(1.-high*smoothstep(.55,.95,cloud));
-      vec2 uv=d.xz/(1.+h)*690.;
-      vec2 point=fract(uv)-.5;
-      float star=texture2D(grains,(floor(uv)+.5)/256.,-6.).b;
-      col+=vec3(.69,.85,1.)*smoothstep(.997,1.,star)*.57*exp(-dot(point,point)*18.)*dark*smoothstep(.04,.4,h);
-      float l=max(.0,1.-dot(d,moonPos));
-      col+=dark*vec3(.86,.95,1.)*(.06*exp(-136.*l)+1.2*(1.-smoothstep(.00009,.000134,l)));
-    }
-    float veil=1.;
-    if(cloud>.25 && h>.006){
-      // Six samples through a bank, bottom to top. Perspective is softened
-      // near the sea line to integrate distant banks into the air colour.
-      vec2 slope=d.xz/(h+.125);
-      vec2 drift=vec2(.00091,.00036)*cloudPhase;
-      vec2 base=slope*.266+drift+vec2(.33,.72);
-      float erosion=.065*(noise(base*116.)-.5)+.034*(noise(base*284.)-.5);
-      float cover=.565+.037*amber+erosion-.46*(cloud-.59)+.14*(noise(base*6.)-.5);
-      vec3 light=vec3(sunDir.x,max(.23,sunDir.y),sunDir.z);
-      vec3 rim=sunlight*sunBright*(.09+.34*exp(-distSun*6.5));
-      // Backlit banks scatter into the view, especially at their thin edges.
-      vec3 scatter=vec3(.39,.135,.038)*amber*exp(-distSun*5.);
-      vec3 bank=vec3(0.);
-      for(int i=0;i<6;i++){
-        float f=(float(i)+.5)/6.;
-        vec3 p=vec3(base.x,f*.123+.34,base.y);
-        p.xz+=slope*(.056*f);
-        float shape=texture(banks,p).r;
-        float detail=texture(banks,p.zxy*4.68+vec3(drift,0.)).r-.5;
-        float density=shape+.375*detail-cover-.44*(f-.39)*(f-.39);
-        float a=smoothstep(-.017,.09,density)*.79;
-        float shade=texture(banks,p+light*.058).r;
-        float lit=smoothstep(-.106,.198,shape-shade+.16*f-.65*density);
-        vec3 tint=mix(cloudShade,cloudLight,lit);
-        tint+=rim*lit+scatter*(.42+.58*lit);
-        bank+=veil*a*tint;
-        veil*=1.-a;
-      }
-      float aerial=smoothstep(.006,.16,h)*(.81+.19*smoothstep(.03,.46,h));
-      col=mix(col,bank+veil*col,aerial);
-      veil=mix(1.,veil,aerial);
-    }
-    float through=mix(veil,1.,amber*.76);
-    col+=vec3(1.,.89,.36)*amber*through*sunBright*2.55*exp(-distSun*244.);
-    col+=glow(distSun)*mix(.53,1.,through);
-    float disc=1.-smoothstep(.000046,.000081,distSun);
-    col+=sunBright*through*(sunlight*.44*exp(-distSun*340.)+vec3(1.,.98,.96)*disc*6.);
-    col=mix(col,horizon,min(.91,mist*.93)*exp(-h*2.));
-    col=mix(horizon,col,smoothstep(-.034,.022,d.y));
-    gl_FragColor=vec4(col,1.);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    #include <dithering_fragment>
-  }
-`.replace('varying vec3 ray;', '#include <common>\n#include <dithering_pars_fragment>\nvarying vec3 ray;')
-
 const seaProjection=`
   uniform mat4 mirrorClip;
   varying vec3 vSurface, vSun;
@@ -336,29 +265,34 @@ const seaFragment=declaration+seaProjection+`
   }
 `
 
-export interface SkyRenderer extends Pick<T.WebGLRenderer,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
-  shadowMap:Pick<T.WebGLRenderer['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
+export interface SkyRenderer extends Pick<Display,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
+  shadowMap:Pick<Display['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
 }
 export function seaFragmentWithCut(cut:string){
   return cut?seaFragment.replace('vec3 v=cameraPosition-vSurface;',cut+'\nvec3 v=cameraPosition-vSurface;'):seaFragment
 }
 
+/** Everything about the sky that a shader may read. */
+export const skyUniforms=()=>({
+  sunDir:triple(0,1,0),
+  sunlight:colour(),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),cloudShade:colour(),
+  t:number(),cloudPhase:number(),night:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),snow:number(),
+  sunBright:number(),haze:number(),showMirror:number(),amber:number(),
+  wallGrain:pair(.96,.086),
+  canopyLight:triple(1.34,1.36,1.38),
+  high:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),adaptation:number(),film:number(),
+})
+export type SkyUniforms=ReturnType<typeof skyUniforms>
+
 export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
-  const mirror=new T.WebGLRenderTarget(544,312,{depthTexture:new T.DepthTexture(544,312)})
+  const mirror=new T.RenderTarget(544,312,{depthTexture:new T.DepthTexture(544,312)})
   const u={
-    grains:{value:noiseTexture()},reflection:{value:mirror.texture},
-    mirrorClip:{value:new T.Matrix4()},sunDir:{value:v3(0,1,0)},
-    sunlight:tint(),skyTop:tint(),skyMid:tint(),horizon:tint(),cloudLight:tint(),cloudShade:tint(),
-    t:scalar(),cloudPhase:scalar(),night:scalar(),closed:scalar(),cloud:scalar(),mist:scalar(),wind:scalar(),rain:scalar(),snow:scalar(),
-    sunBright:scalar(),haze:scalar(),showMirror:scalar(),amber:scalar(),
-    wallGrain:{value:new T.Vector2(.96,.086)},
-    canopyLight:{value:v3(1.34,1.36,1.38)},
-    high:scalar(),lowSun:scalar(),air:scalar(),airTint:tint(),cover:scalar(),adaptation:scalar(),film:scalar(),
+    grains:{value:noiseTexture()},reflection:{value:mirror.texture},mirrorClip:matrix(),
+    ...skyUniforms(),
     around:{value:null as T.Texture|null},aroundDepth:{value:null as T.Texture|null},
-    aroundEye:{value:new T.Vector3()}
+    aroundEye:triple()
   }
-  const skyUniforms={...u,banks:{value:cloudTexture()}}
 
   const sun=new T.DirectionalLight(0xffefd7,2.22)
   sun.name='Aurinko'
@@ -371,13 +305,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   sun.shadow.camera.updateProjectionMatrix()
   const fill=new T.HemisphereLight(0xd0e5ff,0xd3c0ae,1.86)
   const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051)
-  const sky=new T.Mesh(new T.SphereGeometry(1024,48,20),new T.ShaderMaterial({uniforms:skyUniforms,vertexShader:skyVertex,fragmentShader:skyFragment,side:T.BackSide,depthWrite:false,dithering:true}))
-  sky.frustumCulled=false
-  sky.renderOrder=9999
-  sky.name='Taivas'
+  const sky=createDome(u,u.grains.value,cloudTexture())
   const seaShadow:T.IUniform<T.DepthTexture|null>={value:null}
   const seaUniforms={...u,waves:{value:waveTexture()},mirrorDepth:{value:mirror.depthTexture},
-    sunClip:{value:sun.shadow.matrix},seaShadow,sunVisibility:scalar(),clearSea:scalar()}
+    sunClip:{value:sun.shadow.matrix},seaShadow,sunVisibility:number(),clearSea:number()}
   // Bound triangle size at grazing angles. Clipping two 20 km triangles
   // through the eye loses enough depth precision to drown low skerries.
   const water=new T.Mesh(new T.PlaneGeometry(20000,20000,56,56),new T.ShaderMaterial({uniforms:seaUniforms,vertexShader:seaVertex,fragmentShader:seaFragmentWithCut(seaMask)}))
@@ -388,6 +319,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     seaUniforms.sunVisibility.value=seaShadow.value?u.sunBright.value*u.high.value:0
   }
   water.name='Itämeri'
+  water.material.userData.plain=u.skyMid.value
   water.rotation.x=-pi/2
   water.position.y=.2
   water.renderOrder=5000

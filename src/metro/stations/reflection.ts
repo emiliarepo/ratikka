@@ -1,5 +1,6 @@
-import {AmbientLight,Color,LinearMipmapLinearFilter,Matrix4,Mesh,MeshBasicMaterial,Plane,
-  PerspectiveCamera,Quaternion,Scene,Vector3,WebGLRenderTarget,type Object3D,type Texture,type WebGLRenderer} from 'three'
+import {AmbientLight,Color,LinearMipmapLinearFilter,Matrix4,Mesh,MeshBasicMaterial,
+  PerspectiveCamera,Quaternion,Scene,Vector3,RenderTarget,type Object3D,type Texture} from 'three'
+import type {Display} from '../../gpu/display.js'
 import {drawReflection,reflectFloor} from '../../rainlight/reflection.js'
 import {stationFrame,type Station} from './frame.js'
 import {exactCompiledIsland,type createStations} from './index.js'
@@ -31,11 +32,10 @@ const stone=`
 `
 
 export function platformReflections(camera:PerspectiveCamera,stations:readonly Station[],models:ReturnType<typeof createStations>){
-  const target=new WebGLRenderTarget(1,1,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter})
+  const target=new RenderTarget(1,1,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter})
   const image={value:null as Texture|null},clip={value:new Matrix4()},gloss={value:0},height={value:0}
   const eye=new PerspectiveCamera(),pass=new Scene(),ambient=new AmbientLight(0xfff7f1,3.3)
   pass.background=new Color(0x413b39)
-  const planes=[new Plane(new Vector3(0,1,0))]
   const floors=stations.flatMap(station=>{
     const room=station.id===tapiolaId?models.tapiola?.group:exactCompiledIsland(models,station)
     if(!room)return []
@@ -62,7 +62,7 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
   })
   const position=new Vector3(),rotation=new Quaternion()
   let last:typeof floors[number]|undefined,age=0
-  function update(display:WebGLRenderer,quality:number,actors:()=>Object3D[]){
+  function update(display:Display,quality:number,actors:()=>Object3D[]){
     const {x,y,z}=camera.position
     const here=quality>0&&floors.find(f=>f.room.visible&&y>f.y+.05&&y-f.y<6&&Math.hypot(x-f.x,z-f.z)<f.radius)
     if(!here){last=undefined;gloss.value=0;return}
@@ -77,15 +77,12 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
     clip.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
     height.value=here.y
     target.setSize(high?384:256,high?216:144)
-    const saved=display.clippingPlanes
-    planes[0].constant=-here.y-.023
     image.value=null
+    // To port: a ClippingGroup has to cut all below here.y+.023 out of this pass.
     pass.children.push(ambient,here.room,...actors())
     try{
-      display.clippingPlanes=planes
       drawReflection(display,pass,eye,target)
     }finally{
-      display.clippingPlanes=saved
       image.value=target.texture
     }
   }

@@ -41,7 +41,7 @@ def export():
     out.mkdir(exist_ok=True,parents=True)
     with serve(ROOT/'web') as url, chromium() as c:
         p=c.new_page()
-        imports='{"imports":{"three":"./vendor/build/three.module.js"}}'
+        imports='{"imports":{"three":"./vendor/build/three.module.js","three/webgpu":"./vendor/build/three.webgpu.js","three/tsl":"./vendor/build/three.tsl.js"}}'
         p.route('**/studio.html', lambda r:r.fulfill(content_type='text/html',body='<script type="importmap">'+imports+'</script>'))
         p.route('**/exporter.js', lambda r:r.fulfill(content_type='text/javascript',
             path=ROOT/'node_modules/three/examples/jsm/exporters/GLTFExporter.js'))

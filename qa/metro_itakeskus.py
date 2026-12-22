@@ -125,7 +125,7 @@ def browser_pass(out):
                 page.on('pageerror', lambda e: errors.append(str(e)))
                 page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
                 page.route(base+'/', lambda route: route.fulfill(content_type='text/html', body=
-                    '<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script><body></body>'))
+                    '<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script><body></body>'))
                 page.goto(base+'/')
                 shots = page.evaluate(SETUP, quality)
                 if quality == 'high':

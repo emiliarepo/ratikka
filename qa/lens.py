@@ -8,7 +8,7 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 HTML = """<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/ui/style.css"><link rel="stylesheet" href="/ui/hud.css">
 <link rel="stylesheet" href="/lento/style.css">
-<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>
 <canvas id="world" tabindex="-1"></canvas><section id="touch" hidden></section>
 <section id="notice"></section>"""
 SETUP = """async touch=>{

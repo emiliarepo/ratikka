@@ -86,7 +86,8 @@ test('packed static normals and colours retain signed values within half a step'
   assert.equal(geometry.attributes.position,position)
   assert.ok(n instanceof InterleavedBufferAttribute&&c instanceof InterleavedBufferAttribute)
   assert.equal(n.data,c.data)
-  assert.equal(n.data.array.byteLength,normal.byteLength)
+  assert.equal(n.data.array.byteLength,1024*16)
+  assert.equal(n.offset%4+c.offset%4,0,'WebGPU reads four values from each')
   for(const [a,values] of [[n,normal],[c,color]] as const){
     for(let i=0;i<values.length;i++)assert.ok(Math.abs(a.getComponent(Math.floor(i/3),i%3)-values[i])<=.50001/32767)
   }

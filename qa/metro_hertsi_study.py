@@ -8,7 +8,7 @@ from qa.metro_east_dock_art import read_fixture
 HTML='''<!doctype html><meta charset="UTF-8">
 <title>Private study · Herttoniemi station, RATIKKA</title>
 <style>body {margin:0;overflow:hidden;background:#d3d5d5}</style>
-<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>'''
+<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>'''
 
 JS=r'''async ({digest,trial}) => {
     const T=await import('three')

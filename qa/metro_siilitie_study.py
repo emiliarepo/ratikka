@@ -203,7 +203,7 @@ def main():
             page=app.new_page(viewport=dict(width=1320,height=820))
             errors=[]
             page.on('pageerror',lambda error:errors.append(str(error)))
-            page.route('**/proof', lambda route: route.fulfill(content_type='text/html',body='''<!doctype html><meta charset="UTF-8"><style>body{margin:0;overflow:hidden}</style><script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>'''))
+            page.route('**/proof', lambda route: route.fulfill(content_type='text/html',body='''<!doctype html><meta charset="UTF-8"><style>body{margin:0;overflow:hidden}</style><script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>'''))
             page.goto(url+'/proof')
             print(hardware(page),flush=True)
             result=page.evaluate(STUDY,tier)

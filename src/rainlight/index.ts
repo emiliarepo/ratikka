@@ -1,5 +1,6 @@
 import {reflectFloor,drawReflection} from './reflection.js'
 import * as T from 'three'
+import type {Display} from '../gpu/display.js'
 import {paving,glazing} from './shaders.js'
 import type {Sky,Season,Weather} from '../view/weather.js'
 
@@ -26,7 +27,7 @@ function material(object:T.Object3D){
 }
 
 function probe(sky:Sky,camera:T.PerspectiveCamera,mirror?:T.Vector3){
-  const target=new T.WebGLRenderTarget(1,1,{
+  const target=new T.RenderTarget(1,1,{
     generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   })
   const uniforms={
@@ -37,7 +38,7 @@ function probe(sky:Sky,camera:T.PerspectiveCamera,mirror?:T.Vector3){
   return {target,uniforms,eye:new T.PerspectiveCamera(),last:-100}
 }
 
-export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,city:City,sky:Sky,fleet:Fleet){
+export function createRainlight(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,city:City,sky:Sky,fleet:Fleet){
   const glassNormal=new T.Vector3()
   const street=probe(sky,camera),pane=probe(sky,camera,glassNormal)
   const patches=new Map<T.Material,()=>void>(),cars=new WeakMap<Car,CarData>()
@@ -45,7 +46,6 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
     if(patches.has(mat))return
     const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey,base=key.call(mat)
     function restore(){
-      if(display.getContext().isContextLost())return
       mat.removeEventListener('dispose',restore)
       mat.onBeforeCompile=compile
       mat.customProgramCacheKey=key
