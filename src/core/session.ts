@@ -6,7 +6,8 @@ import {Separation,trainSpacing,drive,spacing,turnbackOccupied} from './separati
 import type {StreetSurface,RailSurface} from './spatial.js'
 import {stepWalker} from './stride.js'
 import {displayService} from './depot.js'
-import {ShiftTracker,type ShiftSummary} from './shift.js'
+import {ShiftTracker,handling,type ShiftSummary} from './shift.js'
+import type {DrivenCar} from './driver-shift.js'
 import {Cab,FixedClock,STEP} from './drive.js'
 import {berth,clamp,mod} from './route.js'
 
@@ -93,6 +94,8 @@ export interface StartOptions {
   parked?:Parked<CabSave>|null
   displaced?:string|null
   meters?:number
+  /** A driver shift in progress. Player checks and restores it. */
+  shift?:unknown
   seat?:number
   queue?:readonly SavedCar[]
   rider?:Rider|null
@@ -110,6 +113,7 @@ interface SaveBase {
   meters:number
   seat:number
   queue:SavedCar[]
+  shift?:unknown
 }
 interface OffService {
   rider:null
@@ -262,6 +266,10 @@ export class Session{
   displaced:string|null
   ride:Ride|null
   parked:Parked<Cab>|null
+  /** Where this vehicle's duty goes next, when a shared loop leads to several lines. */
+  onward?:string
+  /** Other traffic keeps the driven vehicle from going faster. */
+  private held=false
   constructor(routes:Routes,table:JourneyTable,ground?:JourneyGround){
     this.routes=routes
     this.table=table
@@ -405,7 +413,7 @@ export class Session{
           return entry.stop===0&&route.last-this.train.s<6.5&&
             (entry.key===next||!!this.table.sharedTurns?.get(key)?.has(entry.key))
         })
-        this.displaced=adjacent?.uid??null
+        this.displaced??=adjacent?.uid??null
       }
     }else if(mode==='ride'){
       // Pre-network saves used date/trip instead of date/route/trip.
@@ -535,7 +543,7 @@ export class Session{
   turnBack(){
     const t=this.train,link=this.table.turns?.[this.key]
     if(this.mode!=='drive'||!(t instanceof Cab)||!link||!this.atEnd||Math.abs(t.speed)>.02)return false
-    const next=this.routes[link.to]
+    const next=this.routes[this.onward??link.to]
     if(!next)return false
     // Keep an early stop exactly where the driver braked, including a partial
     // door cycle. A loop carries the cab forward. A stub terminal changes ends.
@@ -552,12 +560,27 @@ export class Session{
   }
   /** What the next duty at this terminus is: a loop, a line change or a cab swap. */
   continuation():Continuation|null{
-    const link=this.table.turns?.[this.key],next=link&&this.routes[link.to]
+    const link=this.table.turns?.[this.key],next=link&&this.routes[this.onward??link.to]
     if(!link||!next)return null
     const line=next.line??next.key,lineChange=line!==this.route.line
     return {key:next.key,line,destination:next.destination??line,lineChange,reverse:link.reverse,
       how:link.reverse?(lineChange?'Change cab · new line':'Change cab · reverse direction'):
         lineChange?'Continue round the loop · line changes':'Continue round the loop'}
+  }
+  /** The driven vehicle as a driver shift sees it. */
+  drivenCar():DrivenCar|null{
+    const t=this.train
+    if(this.mode!=='drive'||!(t instanceof Cab))return null
+    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:this.held,...handling(t,this.route)}
+  }
+  /** Pass the time at a stop. The city moves on around the standing vehicle. */
+  skipTo(time:number){
+    if(this.mode!=='drive'||Math.abs(this.train.speed)>.02||time<=this.clock)return false
+    this.roads?.begin?.()
+    this.clock=time
+    this.refresh()
+    this.advanceRoads(0)
+    return true
   }
   shiftSummary():ShiftSummary|null{
     return this.mode==='drive'?this.shift.summary():null
@@ -750,7 +773,7 @@ export class Session{
         this.clock+=step
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
-          drive(this.train,step,input,this.traffic,this.separation.project,this.roads?.room,this.stock)
+          this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.roads?.room,this.stock)
           this.shift.sample(step,this.train,this.route)
         }else{
           this.stride(step,input)

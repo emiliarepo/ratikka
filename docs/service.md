@@ -23,6 +23,23 @@ The timetable is one HSL GTFS week starting 14 December 2026. See [surveys](surv
 
 Holding positions at Nihti (219, 274 and 345 m before H0870) and Maistraatintori (120, 165 and 228 m before H0606) are estimates and need a check in the field or against an operating plan.
 
+## Driver shifts
+
+A shift follows one vehicle through its next one, two or four linked trips. The player takes the place of the scheduled vehicle, so its own car stays away for the whole duty. A shared loop can lead to several lines. The shift then turns onto the line its vehicle is linked to.
+
+HSL publishes no vehicle blocks, so the links are the game's own and a shift never changes vehicle. Commuter trains and the Metro have no linked return trips in the game. Their shifts are single trips.
+
+[`driver-shift.ts`](../src/core/driver-shift.ts) scores every vehicle in the same way:
+
+| Part | Points | Measure |
+| --- | ---: | --- |
+| On time | 40 | Leaving a served stop between 30 s early and 2 min late. The final arrival may be early. |
+| Smoothness | 25 | Hard brakes and wheel slip for each stop |
+| Doors | 20 | Stops where the doors opened |
+| Speed | 15 | Share of the driving time within the limit. The Metro's train control keeps to it by itself. |
+
+The time during which another vehicle or a crossing holds the player back is taken off the delay. It lasts until the delay has been made up. Hard braking for traffic is not counted either.
+
 ## Trams behind trams
 
 [`Separation`](../src/core/separation.ts) keeps 39 m between car centres on the same rail, including shared rail of different lines. A held car keeps its identity and never disappears. At a merge the nearer car goes first, with the route key as a tie break. Trams also yield where two lines cross on the level.

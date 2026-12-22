@@ -28,6 +28,12 @@ New trips start at the time, season and weather in Helsinki. The line under the 
 - Editions before this saved all settings together. A saved season or weather other than their defaults, summer and partly cloudy, must have been picked, so it stays. The default pair moves to live.
 - `?qa` on a local server starts in summer with live conditions off and makes no request, so pictures repeat. Call `ratikka.setting('live',true)` to test it.
 
+## Driver shifts
+
+**Shift** in the Drive planner offers free driving or the next vehicle with enough trips left. A shift starts at the first stop of the line. During a shift one sign shows the trip and when to leave, or how late it is. **Skip the wait** appears when the departure is more than 45 seconds away and passes the time until 20 seconds before it. The Metro has no skip while driving.
+
+The result opens when the doors open at the last stop. The best score is kept for each line on the device. A passenger comments on whatever went worst. Stepping out keeps the shift while the vehicle waits. Boarding another vehicle or changing the clock ends it.
+
 ## Choosing a line or a place
 
 Drive, Ride along, Explore on foot and the live map share one line list, built in `src/linjat`. Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Only a confirmed choice starts a walk or boards a tram. Browsing leaves the trip running.
@@ -77,6 +83,7 @@ Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`,
 | --- | --- |
 | Prompts, signs and every stop name at several sizes | `.venv/bin/python qa/hud.py chromium`, then `webkit` |
 | Title, pause and dialogs | `.venv/bin/python qa/menu.py` |
+| A driver shift from planner to result | `.venv/bin/python -m qa.shift STAGE` |
 | Line choice, finder and map | `.venv/bin/python qa/linjat.py`, `qa/finder.py` and `qa/kartasto.py` |
 | Phone framing and controls | `.venv/bin/python qa/puhelin.py chromium controls 12-0` |
 | Logic without a browser | `node --test tests/{guidance,linjat,finder,kartasto}.test.mjs` |

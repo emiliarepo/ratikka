@@ -16,6 +16,7 @@ import type {MetroData} from './data.js'
 import {accessPoints} from './entrances/index.js'
 import {underground,type Underground} from './world.js'
 import {metroService} from './service.js'
+import {DriverShift} from '../core/driver-shift.js'
 import type {Player} from '../main.js'
 import {isSessionSave,type JourneyInput} from '../core/session.js'
 import type {MetroSave,MetroStart} from './journey.js'
@@ -178,12 +179,14 @@ export class MetroClient {
     this.occupy(false,surface)
     return true
   }
-  launch(start:MetroStart){
+  launch(start:MetroStart&{shift?:boolean}){
     const a=this.app
     if(a.loading)return
     if(!this.world)a.save()
     void a.loadJourney('Preparing your Metro journey',async()=>{
       this.cityJourney.start(start)
+      const leg=start.shift&&this.cityJourney.shiftLeg()
+      a.shift=leg?new DriverShift([leg]):null
       await this.preparePosition()
       this.occupy(false)
       this.frame(performance.now(),0)

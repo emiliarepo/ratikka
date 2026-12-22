@@ -12,6 +12,17 @@ export interface ShiftSummary {
   readonly summaryLine: string
 }
 
+type Handled = Pick<Cab, 's' | 'speed' | 'acceleration' | 'emergency' | 'slip'>
+
+/** What passengers would notice about the driving right now. */
+export function handling(cab: Handled, route: Pick<Route, 'pose'>) {
+  return {
+    harsh: cab.emergency || cab.acceleration < -1.85,
+    fast: kmh(Math.abs(cab.speed)) > route.pose(cab.s).limit + 3,
+    slipping: cab.slip > 0.25
+  }
+}
+
 /**
  * Silent, zero-clutter Drive-mode shift tracker.
  * Accumulates stop discipline, braking smoothness, speed-limit adherence, and
@@ -38,22 +49,21 @@ export class ShiftTracker {
     this.slipSeconds = 0
   }
 
-  sample(dt: number, cab: Pick<Cab, 's' | 'speed' | 'acceleration' | 'emergency' | 'doors' | 'stop' | 'slip'>, route: Pick<Route, 'pose' | 'serviceCount'>) {
+  sample(dt: number, cab: Handled & Pick<Cab, 'doors' | 'stop'>, route: Pick<Route, 'pose' | 'serviceCount'>) {
     if (cab.doors > 0.78 && cab.stop >= 0 && cab.stop < route.serviceCount) {
       this.served.add(cab.stop)
     }
-    const harsh = cab.emergency || cab.acceleration < -1.85
+    const { harsh, fast, slipping } = handling(cab, route)
     if (harsh && !this.inHardBrake && Math.abs(cab.speed) > 0.2) {
       this.hardBrakes++
       this.inHardBrake = true
     } else if (!harsh) {
       this.inHardBrake = false
     }
-    const limit = route.pose(cab.s).limit
-    if (kmh(Math.abs(cab.speed)) > limit + 3) {
+    if (fast) {
       this.overspeedSeconds += dt
     }
-    if (cab.slip > 0.25) {
+    if (slipping) {
       this.slipSeconds += dt
     }
   }
