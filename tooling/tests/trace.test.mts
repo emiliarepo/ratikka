@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createTrace,describe} from '../web/core/trace.js'
 import {heldBy} from '../web/view/held.js'
+import {storeStationPanels} from '../web/view/packed.js'
 
 function memory(){
   const values=new Map<string,string>()
@@ -56,4 +57,15 @@ test('shared geometry and pictures count once',()=>{
   const image={width:1000,height:500},material=new T.MeshBasicMaterial({map:new T.Texture(image as never)})
   scene.add(new T.Mesh(geometry,material),new T.Mesh(geometry,material))
   assert.deepEqual(heldBy(scene),{mesh:4,picture:2})
+})
+
+test('weighing the scene leaves packed shapes packed',()=>{
+  const scene=new T.Scene(),geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(9000),3))
+  scene.add(new T.Mesh(geometry,new T.MeshBasicMaterial()))
+  storeStationPanels(geometry)
+  const packed=()=>!!Object.getOwnPropertyDescriptor(geometry.attributes.position,'array')?.get
+  assert.ok(packed())
+  heldBy(scene)
+  assert.ok(packed())
 })

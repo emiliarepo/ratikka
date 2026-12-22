@@ -31,9 +31,9 @@ export function railMap(routes:Record<string,unknown>){
   const map=new Map<string,number[]>()
   for(const {points,vehicle} of Object.values(routes).filter(isTrack))for(let i=0;i+1<points.length;i++){
     const [x,y,z]=points[i],[u,v,w]=points[i+1],key=Math.floor(x/CELL)+'_'+Math.floor(z/CELL)
-    const row=map.get(key),item=[x,y,z,u,v,w,vehicle==='sm5'?TRAIN:TRAM]
-    if(row)row.push(...item)
-      else map.set(key,item)
+    let row=map.get(key)
+    if(!row)map.set(key,row=[])
+    row.push(x,y,z,u,v,w,vehicle==='sm5'?TRAIN:TRAM)
   }
   return map
 }

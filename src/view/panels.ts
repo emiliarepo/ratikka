@@ -62,8 +62,8 @@ export function panelGeometry(source:Channels|StationChannels,offsets:number[]|n
   const panelCount=typeof offsets==='number'?offsets:offsets.length
   if(!panelCount||!panelMaterial(material,!!source.surface))return
   const {p,c,i,surface,project}=source
-  const byAxis=()=>Array.from({length:3},()=>new Map<number,Face[]>())
-  const planes=byAxis(),slopes=byAxis(),caps=byAxis()
+  // Planes of the three axes, then slopes, then rotated caps.
+  const seen=Array.from({length:9},()=>new Map<number,number>())
   const across=surface?4:2,lastCorner=surface?2:5
   function sameVertex(a:number,b:number){
     const u=i[a]*3,v=i[b]*3
@@ -73,8 +73,12 @@ export function panelGeometry(source:Channels|StationChannels,offsets:number[]|n
   function samePair(a:number,b:number,u:number,v:number){
     return sameVertex(a+u,b+u)&&sameVertex(a+v,b+v) || sameVertex(a+u,b+v)&&sameVertex(a+v,b+u)
   }
-  for(let j=0;j<panelCount;j++){
-    const offset=typeof offsets==='number'?j*6:offsets[j]
+  // Most panels share their plane with no other. Learn that first, and
+  // describe only the panels that can overlap.
+  const kinds=new Uint8Array(panelCount),keys=new Float64Array(panelCount)
+  let kind=0,key=0
+  function classify(offset:number,describe:boolean):Face|undefined{
+    kind=0
     // A, B, C, D in perimeter order. BoxGeometry uses the B-D diagonal.
     const a=3*i[offset],b=3*i[offset+1],opposite=3*i[offset+across],d=3*i[offset+lastCorner]
     for(let axis=0;axis<3;axis++){
@@ -92,33 +96,49 @@ export function panelGeometry(source:Channels|StationChannels,offsets:number[]|n
       if(cap){
         if(!flat||project)continue
         // Rotated caps have no aligned edges. Only remove matching triangles.
-        const l=Math.min(ax,bx,cx,dx),bMin=Math.min(ay,by,cy,dy),key=av+l+bMin
-        let list=caps[axis].get(key)
-        if(!list)caps[axis].set(key,list=[])
-        list.push({offset,axis,cap:true,reverse:false,l,r:Math.max(ax,bx,cx,dx),b:bMin,t:Math.max(ay,by,cy,dy)})
-        break
+        const l=Math.min(ax,bx,cx,dx),bMin=Math.min(ay,by,cy,dy),sum=av+l+bMin
+        kind=7+axis;key=sum
+        return describe?{offset,axis,cap:true,reverse:false,l,r:Math.max(ax,bx,cx,dx),b:bMin,t:Math.max(ay,by,cy,dy)}:undefined
       }
       if(ax===cx||ay===cy)continue
       // An oblique wall has a cardinal X edge. Its depth varies only with Y.
       // Choose this cyclic projection once, independent of winding.
       if(!flat && (by===ay ? bv!==av : bv!==cv))continue
-      const map=flat?planes[axis]:slopes[axis]
-      const plane=flat?av:(av*cy-cv*ay)/(cy-ay)
-      let list=map.get(plane)
-      if(!list)map.set(plane,list=[])
+      kind=(flat?1:4)+axis
+      key=flat?av:(av*cy-cv*ay)/(cy-ay)
+      if(!describe)return
       const face:Face={offset,axis,l:Math.min(ax,cx),r:Math.max(ax,cx),b:Math.min(ay,cy),t:Math.max(ay,cy),
         reverse:(bx-ax)*(dy-ay)<(by-ay)*(dx-ax)}
       if(!flat)face.slope=ay<cy?{low:av,high:cv}:{low:cv,high:av}
-      list.push(face)
-      break
+      return face
     }
+  }
+  const offsetOf=(j:number)=>typeof offsets==='number'?j*6:offsets[j]
+  let shared=false
+  for(let j=0;j<panelCount;j++){
+    classify(offsetOf(j),false)
+    if(!kind)continue
+    kinds[j]=kind;keys[j]=key
+    const map=seen[kind-1],n=map.get(key)??0
+    map.set(key,n+1)
+    shared||=n>0
+  }
+  if(!shared)return
+  const groups=Array.from({length:9},()=>new Map<number,Face[]>())
+  for(let j=0;j<panelCount;j++){
+    const k=kinds[j]-1
+    if(k<0||seen[k].get(keys[j])===1)continue
+    const face=classify(offsetOf(j),true)
+    if(!face)continue
+    let list=groups[k].get(keys[j])
+    if(!list)groups[k].set(keys[j],list=[])
+    list.push(face)
   }
 
   // Sweep each plane. A later opaque layer always owns the intersection,
   // even when a third layer in turn covers some of that later layer.
   const cuts=new Map<Face,Face[]>()
-  for(const map of [...planes,...slopes,...caps])for(const list of map.values()){
-    if(list.length<2)continue
+  for(const map of groups)for(const list of map.values()){
     // Long walls can share a horizontal interval across thousands of separate panels.
     let width=0,height=0,left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity
     for(const f of list){
@@ -186,9 +206,13 @@ export function panelGeometry(source:Channels|StationChannels,offsets:number[]|n
   const positions=new Float32Array(count*3),colors=new Float32Array(count*3)
   const ids=surface?new Uint8Array(count):undefined
   const indices=count>65535?new Uint32Array(i.length+6*delta):new Uint16Array(i.length+6*delta)
+  const from:[number,number,number]=[0,0,0]
   function put(n:number,a:number,b:number,c:number){
-    if(project)positions.set(project([a,b,c]),3*n)
-    else {positions[n*3]=a;positions[n*3+1]=b;positions[n*3+2]=c}
+    if(project){
+      from[0]=a;from[1]=b;from[2]=c
+      const at=project(from)
+      positions[3*n]=at[0];positions[3*n+1]=at[1];positions[3*n+2]=at[2]
+    }else {positions[n*3]=a;positions[n*3+1]=b;positions[n*3+2]=c}
   }
   if(project)for(let j=0;j<p.length;j+=3)put(j/3,p[j],p[j+1],p[j+2])
   else positions.set(p)
@@ -225,8 +249,9 @@ export function panelGeometry(source:Channels|StationChannels,offsets:number[]|n
       const {l,r,b,t}=parts[j],n=j?tail:i[offset]
       if(j)tail+=4
       point(n,l,b);point(n+1,r,b);point(n+2,r,t);point(n+3,l,t)
-      indices.set(face.reverse?[n,n+2,n+1,n,n+3,n+2]:[n,n+1,n+2,n,n+2,n+3],out)
-      out+=6
+      const flip=face.reverse
+      indices[out++]=n;indices[out++]=flip?n+2:n+1;indices[out++]=flip?n+1:n+2
+      indices[out++]=n;indices[out++]=flip?n+3:n+2;indices[out++]=flip?n+2:n+3
     }
   }
   while(cursor<i.length)indices[out++]=i[cursor++]

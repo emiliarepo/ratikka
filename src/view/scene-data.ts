@@ -83,9 +83,10 @@ export function roads(value:unknown):value is RoadNetwork {
     return entries===undefined||list(entries)&&entries.every(edge)
   })
 }
+const mark=(x:unknown)=>x===undefined||typeof x==='boolean'||finite(x)
 function loopPoint(value:unknown):boolean {
   return list(value)&&finite(value[0])&&finite(value[1])&&finite(value[2])&&
-    (value[3]===undefined||finite(value[3]))&&[value[4],value[5]].every(x=>x===undefined||typeof x==='boolean'||finite(x))
+    (value[3]===undefined||finite(value[3]))&&mark(value[4])&&mark(value[5])
 }
 export function walkerNetwork(value:unknown):value is PedestrianNetwork {
   return record(value)&&value.version===1&&list(value.loops)&&value.loops.every(loop=>

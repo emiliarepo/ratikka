@@ -35,11 +35,14 @@ export function escalatorSpeed(run: number, rise: number) {
 
 function ribbedAluminium(high: boolean) {
   const n = 64, pixels = new Uint8Array(n * n * 4)
+  const ribs = [65, 99, 242, 210, 192, 184, 142, 78]
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
-      const rib = [65, 99, 242, 210, 192, 184, 142, 78][x % 8]
+      const rib = ribs[x % 8]
       const c = rib + ((x * 19 + y * 31 + x * y) % 13)
-      pixels.set([c, c, c, 255], (y * n + x) * 4)
+      const at = (y * n + x) * 4
+      pixels[at] = pixels[at + 1] = pixels[at + 2] = c
+      pixels[at + 3] = 255
     }
   }
   const map = new DataTexture(pixels, n, n)

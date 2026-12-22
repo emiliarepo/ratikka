@@ -1,5 +1,7 @@
 import {InstancedMesh,Line,Mesh,Points,Texture,type Material,type Object3D} from 'three'
 
+const isPacked=(a:object)=>!!Object.getOwnPropertyDescriptor(a,'array')?.get
+
 /** Megabytes of geometry and pictures the scene holds. A walk of the whole
  * scene, so only for occasional notes. The browser keeps copies on top. */
 export function heldBy(scene:Object3D){
@@ -21,7 +23,8 @@ export function heldBy(scene:Object3D){
     if(!(o instanceof Mesh||o instanceof Line||o instanceof Points))return
     for(const a of [...Object.values(o.geometry.attributes),o.geometry.index,
       ...o instanceof InstancedMesh?[o.instanceMatrix,o.instanceColor]:[]]){
-      if(a)buffer(('data' in a?(a.data as {array:ArrayBufferView}).array:(a as {array:ArrayBufferView}).array)?.buffer)
+      // Reading a packed shape would unpack it, and keep it unpacked.
+      if(a&&!isPacked(a))buffer(('data' in a?(a.data as {array:ArrayBufferView}).array:(a as {array:ArrayBufferView}).array)?.buffer)
     }
     for(const m of [o.material].flat())if(m)material(m)
   })

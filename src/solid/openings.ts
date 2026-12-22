@@ -54,8 +54,12 @@ export function wallCoverage(triangles:readonly Triangle[]){
     if(end-x<eps)continue
     const runs:{lo:Edge;hi:Edge}[]=[]
     for(const face of faces){
-      const [a,b]=face.filter(e=>mid>e.x&&mid<e.end)
-      if(!b)continue
+      let a:Edge|undefined,b:Edge|undefined
+      for(const e of face)if(mid>e.x&&mid<e.end){
+        if(!a)a=e
+        else{b=e;break}
+      }
+      if(!a||!b)continue
       runs.push(at(a,mid)<at(b,mid)?{lo:a,hi:b}:{lo:b,hi:a})
     }
     runs.sort((a,b)=>at(a.lo,mid)-at(b.lo,mid))
@@ -95,15 +99,13 @@ interface Wall {
 export function crest(h:Int16Array,x:number,z:number,u:number,v:number){
   if(h.length!==193*193||!(Math.min(x,z,u,v)>=0&&Math.max(x,z,u,v)<=192))return NaN
   let high=Math.max(elevation(h,x,z),elevation(h,u,v))
-  function cross(a:number,b:number){
+  for(let k=0;k<3;k++){
+    const a=k===0?x:k===1?z:x+z,b=k===0?u:k===1?v:u+v
     for(let i=Math.floor(Math.min(a,b))+1;i<Math.max(a,b);i++){
       const t=(i-a)/(b-a)
       high=Math.max(high,elevation(h,x+t*(u-x),z+t*(v-z)))
     }
   }
-  cross(x,u)
-  cross(z,v)
-  cross(x+z,u+v)
   return high
 }
 
