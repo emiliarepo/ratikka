@@ -68,6 +68,7 @@ const cuts:Record<Look['top'],Cut>={
   raincoat:{ease:.036,hem:-.32,sleeve:.57,cuff:.022,quilt:0,collar:'hood',front:'zip'},
   dress:{ease:.008,hem:-.47,sleeve:.17,cuff:.014,quilt:0,collar:'round',front:'none'},
   work:{ease:.033,hem:-.09,sleeve:.57,cuff:.015,quilt:0,collar:'high',front:'zip'},
+  blazer:{ease:.022,hem:-.115,sleeve:.565,cuff:.01,quilt:0,collar:'lapel',front:'buttons'},
   robe:{ease:.026,hem:-.55,sleeve:.5,cuff:.03,quilt:0,collar:'lapel',front:'none'},
   uniform:{ease:.028,hem:-.08,sleeve:.57,cuff:.013,quilt:0,collar:'high',front:'zip'},
   suit:{ease:.036,hem:-.06,sleeve:.565,cuff:.004,quilt:0,collar:'none',front:'none'},
@@ -79,7 +80,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   const {suit}=look,furry=suit&&look.top==='suit'?suit:undefined
   const clay=new Clay(),near=detail===2
   const {girth}=look,main=ink(look.topInk),second=ink(look.second),skin=ink(look.skin)
-  const plain=cuts[look.top],young=look.age<12,skirt=look.bottom==='skirt'||look.bottom==='midi'
+  const plain=cuts[look.top],young=look.age<12,skirt=look.bottom==='skirt'||look.bottom==='midi'||look.bottom==='gown'
   // A short top goes inside a skirt. A long one hides its upper part.
   const tucked=skirt&&plain.hem>-.12,open=!skirt&&look.top!=='dress'&&look.top!=='robe'
   // A long coat opens over the thighs of somebody who sits, so its front ends at the hips.
@@ -184,6 +185,11 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       return clay.vertex(p,colour(k),skinAt(p[0],y))
     })),false)
   }
+  /** All the way round. */
+  const belt=(ys:readonly number[],lift:number,colour:Ink)=>clay.sheet(ys.map(y=>cols.map(a=>{
+    const p=surface(a,y,lift)
+    return clay.vertex(p,colour,skinAt(p[0],y))
+  })),true)
   const spread=(from:number,to:number,k:number)=>Array.from({length:k},(_,i)=>lerp(from,to,i/(k-1)))
   function trims(neckline:readonly number[],levels:readonly number[]){
     // What lies on the cloth bends where the cloth bends, or the cloth shows through it.
@@ -215,6 +221,8 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     }else if(cut.collar==='lapel'){
       collar([start,ring(.527,1.03,main,.004),ring(.505,.84,shade(main,.5))])
     }else collar([start,ring(.505,.84,shade(main,.6))])
+    if(look.bottom==='gown')belt([.105,.075,.045],.02,second)
+    if(look.top==='robe')belt([.055,.02],.011,shade(main,.86))
     if(!detail)return
     if(cut.collar==='shirt'||cut.collar==='lapel'){
       // The collar folds over and lies on the shoulders, open at the front.
@@ -238,7 +246,6 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         if(side<0)rows.forEach(r=>r.reverse())
         clay.sheet(rows,false)
       }
-      if(look.top==='robe')tape(0,2*Math.PI-.001,[.055,.02],.008,()=>shade(main,.86))
     }
     const ys=along(cut.collar==='lapel'?.32:.49,low)
     if(cut.front==='zip'){
@@ -254,7 +261,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     }
     if(near&&(look.top==='jacket'||look.top==='puffer'||look.top==='parka'||look.top==='raincoat'||look.top==='coat'||look.top==='hoodie'))
       for(const side of [-1,1])tape(side*.72-.16,side*.72+.16,look.top==='hoodie'?[.12,.02]:[.075,.06],.004,()=>shade(main,look.top==='hoodie'?.9:.62))
-    if(look.top==='uniform')vest()
+    if(look.top==='uniform'||look.vest)vest()
   }
   /** The hi-vis vest of a ticket inspector. */
   function vest(){
@@ -358,8 +365,8 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       const from=skirted?.12:end-.04,ts=[from,...legRows[detail].filter(t=>t>from+.03&&(look.shoes!=='boots'||t<.73)),look.shoes==='slippers'?.885:look.shoes==='boots'?.75:.85]
       for(const side of [-1,1])leg(side,ts,()=>-.004,t=>socks&&t>.72?ink(0xeeece6):tone)
       if(skirt&&look.top!=='dress'&&look.top!=='robe'){
-        const long=bottom==='midi'?-.58:-.36
-        const flare=bottom==='midi'?.32:.42,ys=spread(tucked?.07:cut.hem+.1,long,near?12:detail?6:3)
+        const long=bottom==='gown'?-.88:bottom==='midi'?-.58:-.36
+        const flare=bottom==='gown'?.62:bottom==='midi'?.32:.42,ys=spread(tucked?.07:cut.hem+.1,long,near?12:detail?6:3)
         const rows=ys.map(y=>cols.map((a,i)=>{
           const b=trunk(look,a,Math.max(y,-.08),tucked?cut.ease+.009:Math.max(-.004,cut.ease-.016)),drop=Math.max(0,(tucked?-.08:cut.hem-.012)-y),pleat=1+drop*(flare+(near&&i%2?.1:0))
           return clay.vertex([b[0]*pleat,TORSO+y,b[2]*pleat],shade(colour,1-.12*(i%2)*ease(drop*6)),skinAt(b[0],y))
