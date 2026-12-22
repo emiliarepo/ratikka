@@ -122,6 +122,11 @@ jobs:
       - name: Slow phone ride in WebKit
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u qa/ride_pace.py
+      - name: Flicker on moving vehicles
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: |
+          python -u -m qa.moving_flicker "${{ steps.city.outputs.stage }}" --settings balanced ultra \
+            --shots 'saloon x54' 'cab valmet' 'saloon sparakoff' 'saloon metro' 'ring cars'
 
   views:
     name: Street views

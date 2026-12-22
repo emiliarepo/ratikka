@@ -87,8 +87,7 @@ def main():
         ".local/reference/ratikka/index.html", ".local/private.txt", ".env.local",
         ".cache/qa/web/main.d.ts", "node_modules/typescript/bin/tsc", ".venv/bin/python",
         "web/vendor/build/three.module.js", "web/city/tile.bin",
-        "build/app", "artifacts/frame.png", "native/rust/target/debug/app",
-        "native/godot/.godot/cache", "native/metal/.godot/cache",
+        "build/app", "artifacts/frame.png",
         "map.pbf", "terrain.tif", "data.zip", "map.gpkg", "qa/__pycache__/test.pyc",
     )}
     visible = tracked | {Path(p) for p in (

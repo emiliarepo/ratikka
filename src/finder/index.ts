@@ -25,8 +25,10 @@ export interface FinderPages {
 const esc=(s:unknown)=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const direction=(d:FinderDirection)=>d.line+' → '+d.destination
 const title=(row:Selection)=>row.entry?(row.dir.vehicle?'Sm5 ':'Tram ')+row.number+' → '+row.dir.destination:row.name
-const subtitle=(row:SearchRow)=>row.entry?(row.entry.stop>=0?'At ':'Next · ')+row.stop.name:
-  [row.code,row.name_sv,row.platform&&'Platform '+row.platform].filter(Boolean).join(' · ')
+const platform=(row:StopRow)=>row.platform&&interchange(row.code)?'Platform '+row.platform:''
+// Stops on both sides of a street share a name, so a row says where its line goes.
+const subtitle=(row:SearchRow,filter?:FinderDirection|null)=>row.entry?(row.entry.stop>=0?'At ':'Next · ')+row.stop.name:
+  [filter?'':'→ '+row.dir.destination,platform(row)].filter(Boolean).join(' · ')
 
 export class Finder{
   readonly pages:FinderPages
@@ -155,10 +157,11 @@ export class Finder{
         list.append(label)
       }
       const b=document.createElement('button')
+      const note=subtitle(row,this.filter)
       b.className='find-row'
       b.dataset.id=row.entry?.run.uid??row.code
       b.innerHTML=`<span class="line-no" style="background:${colour(row.dir.line)}">${esc(row.dir.line)}</span>
-        <span><strong>${esc(title(row))}</strong><small>${esc(subtitle(row))}</small></span>
+        <span><strong>${esc(title(row))}</strong>${note?`<small>${esc(note)}</small>`:''}</span>
         ${row.entry?icon('drive'):row.covered?icon('walk'):'<small>Map only</small>'}`
       b.onclick=()=>this.pick(row,b)
       list.append(b)
@@ -219,8 +222,7 @@ export class Finder{
         return
       }
     }
-    const platform=row.code&&interchange(row.code)&&row.platform?' · Platform '+row.platform:''
-    status.textContent=row.entry?subtitle(row):row.code?row.code+platform+' · '+direction(row.dir):'On foot · '+clock(g.clock)
+    status.textContent=row.entry?subtitle(row):row.code?[direction(row.dir),platform(row)].filter(Boolean).join(' · '):'On foot · '+clock(g.clock)
     go.disabled=false
     go.onclick=async()=>{
       if(this.selected!==row||!this.pages.live)return

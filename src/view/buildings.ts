@@ -182,9 +182,11 @@ const head=vary+openingShader+`
   uniform sampler2D grains;
   uniform vec2 wallGrain;
   uniform vec3 skyMid,cloudShade,skyTop,sunlight,sunDir;
-  uniform float t,night,rain,snow,sunBright,high,lowSun;
+  uniform float t,night,rain,snow,sunBright,high,lowSun,closed;
   float hash(vec2 p){return texelFetch(grains,ivec2(mod(floor(p),256.)),0).r;}
   float noise(vec2 p){return texture2D(grains,p/256.).x;}
+  // Each shop closes at its own time and leaves a dim light on.
+  float trading(vec2 shop){return mix(1.,.2,step(hash(shop)+.004,closed));}
   float line(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,d);}
   // Render, stone and brick as weather leaves them. P is metres along and up
   // the wall. Octaves are turned against each other to hide the noise grid,
@@ -267,7 +269,7 @@ const head=vary+openingShader+`
     float shelf=noise(vec2(floor(uv.x*8.)+cell.x*8.,floor(uv.y*9.))+seed);
     vec3 glass=(shop?vec3(.13,.12,.10):vec3(.05,.06,.065))*(.6+.8*shelf);
     float pane=inner*(1.-mullion);
-    glow=(reflected*fres+vec3(1.,.82,.55)*night*(shop?.75:.25*step(.5,hash(cell+seed))))*pane;
+    glow=(reflected*fres+vec3(1.,.82,.55)*night*(shop?.75*trading(vec2(seed,91.)):.25*step(.5,hash(cell+seed))))*pane;
     return mix(mix(wall,vec3(.10,.105,.11),inner),glass,pane);
   }
   vec3 windows(vec3 wall,out vec3 glow){
@@ -502,9 +504,10 @@ const head=vary+openingShader+`
       backWall=mix(backWall,vec3(.11,.09,.08),floorBand*.55);
       interior=mix(interior,backWall,close*.85);
     }
-    float curtain=(1.-smoothstep(.07,.14,abs(abs(inside.x-.5)-halfW+.03)))*step(.32,room);
+    // Homes and offices draw curtains and blinds. Shops show their goods.
+    float curtain=shop?0.:(1.-smoothstep(.07,.14,abs(abs(inside.x-.5)-halfW+.03)))*step(.32,room);
     interior=mix(interior,vec3(.41,.37,.31),curtain*.74);
-    float blind=step(.72,room)*smoothstep(.3+glassID*.44,.33+glassID*.44,y);
+    float blind=shop?0.:step(.72,room)*smoothstep(.3+glassID*.44,.33+glassID*.44,y);
     interior=mix(interior,vec3(.63,.59,.488),blind*.85);
     float skyRise=.1+.14*hash(vec2(floor(atan(refl.x,refl.z)*24.),seed));
     float skyFade=smoothstep(skyRise-.019,skyRise+.019,refl.y);
@@ -521,9 +524,10 @@ const head=vary+openingShader+`
     float fres=.25+.63*pow(1.-max(.0,dot(n,v)),3.);
     vec3 glass=interior*.40+vec3(.007,.027,.039);
     if(shop)glass=mix(glass,vec3(.051,.077,.081),.58);
-    float lamp=step(shop?.12:office?.65:.54,glassID);
+    float lamp=shop?1.:step(office?.65:.54,glassID);
     vec3 warmth=mix(vec3(1.,.43,.13),vec3(1.,.78,.41),tint);
-    float lit=lamp*(shop?.24+night:night)*(1.-curtain*.44)*(.42+.37*room);
+    // Three neighbouring bays belong to the same shop.
+    float lit=lamp*(shop?(.24*step(.12,glassID)+night)*trading(vec2(floor(cell.x/3.)+seed,91.)):night)*(1.-curtain*.44)*(.42+.37*room);
     ${windowLight}
     if(entry){
       float timber=(1.-smoothstep(.30,.31,y));
@@ -636,7 +640,7 @@ const finish=`
 function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   mat.userData.panes=true
-  mat.customProgramCacheKey=()=> 'helsinki-facade-10'
+  mat.customProgramCacheKey=()=> 'helsinki-facade-11'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
     shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`

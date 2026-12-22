@@ -8,6 +8,8 @@ The world shows the trip: cab desks, displays in the saloon and platform signs. 
 
 One prompt offers one action, such as **E** Ride lift. [`src/ui/prompt.ts`](../src/ui/prompt.ts) picks it for trams, Metro, trains and walking, in this order: lift, board, wait, drive, sit, stand, doors, step out, continue. It names something that works now, or shows nothing. To add a mode, report what it can offer to `choose`. [Tickets](events.md#working-on-ticket-inspectors) can replace that prompt when an inspector is waiting, or fill the space when it is empty. Do not draw a second hint.
 
+A lift with three floors names the floor, such as **E** Ride to shops. After a press its doors wait 2.5 seconds and the same prompt offers the other floor, such as **E** Change to street. Each three-stop lift lists short floor names in its `names`.
+
 The key follows the player's keyboard layout, or shows the pad button after gamepad input. On touch screens the prompt is the button. At a stop the driver sees Open doors, then Step out, then Close doors when they apply power.
 
 ## Title and pause
