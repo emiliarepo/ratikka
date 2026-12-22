@@ -166,13 +166,15 @@ if __name__ == '__main__':
     if args.pages_preview_project:
         require(args.live, "Preview preflight must compare the exact live app and city pair")
         args.origin = validated_pages_preview(args.origin, args.pages_preview_project)
-    for attempt in range(4):
+    # A new Pages deployment can answer 404 for a minute or two before it is everywhere.
+    waits = [5, 10, 15, 30, 30, 30, 30, 30] if args.live else [5, 5, 5]
+    for wait in [*waits, None]:
         try:
             check_pages(args.origin, args.dist, args.live)
             print('Pages check passed:', args.origin)
             break
         except Exception as error:
-            if attempt == 3:
+            if wait is None:
                 raise
             print('Retrying:', error)
-            time.sleep(5)
+            time.sleep(wait)

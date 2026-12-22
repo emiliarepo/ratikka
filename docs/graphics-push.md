@@ -159,15 +159,15 @@ Links only. Don't commit the photos or use them as textures.
 
 ### Fixed views
 
-Take the same views before and after each package with [qa/immersion.py](../qa/immersion.py), and join them with `qa/pair_sheet.py`. Positions are local metres. We checked them against the packed walls, not in a render.
+Take the same views before and after each package with [qa/immersion.py](../qa/immersion.py), and join them with `qa/pair_sheet.py`. Positions are local metres. `qa/immersion.py` names them `corner-*`, `back-*`, `shop-*`, `setts-*`, `above-*` and `cab-corner*`. Its `--sky` option repeats a view at another hour, weather and season.
 
 | View | From → to | When |
 | --- | --- | --- |
-| `street` | 94, 1.7, −210 → 202, 8, −315 | Noon, autumn 19:06, clear 22:48, rain 22:48, winter noon |
+| `corner` | 94, 1.7, −210 → 202, 8, −315 | Noon, autumn 19:06, clear 22:48, rain 22:48, winter noon |
 | `back` | 146, 1.7, −318 → 94, 5, −210 | Noon, autumn 19:06 |
 | `shop` | 110.9, 1.7, −264.3 → 103.1, 5.7, −268.7 | Noon, autumn 19:06 |
 | `setts` | 120, 0.6, −262 → 94, 3, −210 | Low sun, autumn 19:06, rain |
-| `above` | 160, 55, −190 → 110, 4, −255 | Autumn 19:06, clear 22:48 |
+| `above` | 70, 48, −160 → 175, 6, −300 | Autumn 19:06, clear 22:48 |
 | Cab | 12-0 at 300–330 m, 12-1 at 7,344 m | Noon, rain 22:48, moving |
 
 ## Work packages
