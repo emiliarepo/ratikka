@@ -2,6 +2,7 @@ import {Group,type DataTexture} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import type {TapiolaPocket} from '../tapiola-service.js'
 import {pocketRails,type alignment} from './alignment.js'
+import {pocketPoints} from './points.js'
 
 type Track=ReturnType<typeof alignment>
 type Axis={pose:Track['pose'];start:number;end:number}
@@ -114,11 +115,13 @@ export function sidingBore(pocket:TapiolaPocket,east:Track,west:Track,map:DataTe
     fixtures.box(xEnd+4,buffer.y,buffer.z+z,.4,1.42,.19,0x4c4844)
     fixtures.box(xEnd+4.4,buffer.y+1.35,buffer.z+z,.07,.17,.17,0xfd3219)
   }
+  const points=pocketPoints({east,west,first,last,approach,departure,sharedTail})
   const dispose=[stone.finish(group),fixtures.finish(group)]
-  return {group,approach,departure,
+  if(points)dispose.push(points.draw(group,x=>.12+.47*Math.exp(-((x-16*Math.round(x/16))**2)/14)))
+  return {group,approach,departure,switches:points?.tracks,
     rails:[
-      {track:approach,from:149,to:approach.end+overrun-5},
-      {track:departure,from:sharedTail,to:departure.end-pocket.eastRelease},
+      {track:approach,from:points?.leaves??149,to:approach.end+overrun-5},
+      {track:departure,from:sharedTail,to:points?.joins??departure.end-pocket.eastRelease},
     ],
     inJunction:(track:Track,s:number)=>
       (track===west?s>=last+approachToPoints&&s<=inMain.end:
