@@ -40,9 +40,9 @@ const scenes=[{},{night:.9},{watery:.8},{night:.3,watery:.8},{night:.9,watery:.8
 test('each place, hour and weather has its own pieces',()=>{
   for(const [scene,expected] of [
     [{},['tango','standing','window']],[{watery:.6},['tango','standing','window','bay']],[{season:'autumn'},['solo','standing','window']],
-    [{night:.7},['empty','solo']],[{night:.7,watery:.6},['empty','solo','harbour']],[{weather:'rain',watery:.6},['solo','empty']],
-    [{season:'winter'},['tango','standing','window','frost','kantele']],[{weather:'snow',night:.7},['empty','solo','frost','kantele']],
-    [{below:true,weather:'rain',season:'winter'},['metro','standing']],[{below:true,night:.7},['metro','empty']]
+    [{night:.7},['empty','solo','escalator']],[{train:true},['tango','standing','window','escalator']],[{night:.7,watery:.6},['empty','solo','harbour']],[{weather:'rain',watery:.6},['solo','empty']],
+    [{season:'winter'},['tango','standing','window','frost','kantele']],[{weather:'snow',night:.7},['empty','solo','escalator','frost','kantele']],
+    [{below:true,weather:'rain',season:'winter'},['metro','escalator']],[{below:true,night:.7},['metro','escalator','empty']]
   ] as const)assert.deepEqual([...following(scene)].sort(),[...expected].sort())
   assert.equal(silence(false,'off',true),Infinity)
   assert.ok(silence(false,'sparse',false)>150)
@@ -121,7 +121,7 @@ test('going under the ground changes the music, a short underpass does not',asyn
   const under=score.update({below:true})
   await advance()
   await under
-  assert.ok(['metro','standing'].includes(score.current))
+  assert.ok(['metro','escalator'].includes(score.current))
   // A piece about to end finishes on the way up.
   score.current='metro'
   ctx.currentTime+=90

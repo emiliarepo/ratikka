@@ -41,7 +41,7 @@ Metro trains use their own effects in [`src/audio/metro`](../src/audio/metro/ind
 
 ## Music
 
-[The track list](../src/audio/score.ts) has ten original pieces, committed in `web/audio/tracks`. The game loads one at a time, when it is about to play.
+[The track list](../src/audio/score.ts) has eleven original pieces, committed in `web/audio/tracks`. The game loads one at a time, when it is about to play.
 
 | File | Title | Length | Loudness | True peak | Range |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -50,29 +50,31 @@ Metro trains use their own effects in [`src/audio/metro`](../src/audio/metro/ind
 | `standing.mp3` | Merinäköala, seisomapaikka | 1:58 | −19.4 LUFS | −6.7 dBTP | 5.6 LU |
 | `window.mp3` | Ikkunapaikka merelle | 2:07 | −19.4 LUFS | −5.9 dBTP | 5.3 LU |
 | `metro.mp3` | Seuraava asema, sama tunneli | 2:10 | −19.5 LUFS | −6.0 dBTP | 7.9 LU |
+| `escalator.mp3` | Haitari liukuportaissa | 2:11 | −19.4 LUFS | −6.9 dBTP | 4.6 LU |
 | `empty.mp3` | Tyhjä vaunu, valot päällä | 2:08 | −19.4 LUFS | −7.2 dBTP | 7.5 LU |
 | `kantele.mp3` | Lunta vaihteessa | 2:07 | −19.5 LUFS | −6.7 dBTP | 7.5 LU |
 | `bay.mp3` | Selkävesi | 1:52 | −23.0 LUFS | −6.0 dBTP | 6.4 LU |
 | `frost.mp3` | Pakkasaamu | 2:02 | −23.0 LUFS | −6.9 dBTP | 7.3 LU |
 | `harbour.mp3` | Iltasatama | 1:59 | −23.0 LUFS | −7.6 dBTP | 7.3 LU |
 
-The first seven are arranged in code from [CC0 recordings](sources.md#soundtrack) and synthesis, in [auditions](../media/score/auditions/render.py). All seven are built on the call A, D, E, B, and the tango and its solo version are the same tune. The last three come from the older score in [journeys.py](../media/score/journeys.py), where [studio.py](../media/score/studio.py) makes all the sound. The player brings the louder files down to −23 LUFS on trips.
+The first eight are arranged in code from [CC0 recordings](sources.md#soundtrack) and synthesis, in [auditions](../media/score/auditions/render.py). All eight are built on the call A, D, E, B, and the tango and its solo version are the same tune. The last three come from the older score in [journeys.py](../media/score/journeys.py), where [studio.py](../media/score/studio.py) makes all the sound. The player brings the louder files down to −23 LUFS on trips.
 
 ### What plays when
 
 | Scene | Pieces and their weights |
 | --- | --- |
 | Title screen | tango and standing, taking turns |
-| Metro or underground, day | metro 3, standing 1 |
-| Metro or underground, night | metro 3, empty 3 |
+| Metro or underground, day | metro 1, escalator 1 |
+| Metro or underground, night | metro 3, empty 3, escalator 2 |
 | Rain or mist | solo 1, empty 1 |
-| Night | empty 3, solo 2 |
+| Night | empty 3, solo 2, and escalator 2 away from the water |
 | Autumn day | solo 2, standing 2, window 1 |
 | Any other day | tango 2, standing 2, window 2 |
 | By the water, added to night or day | harbour 2 after dusk, bay 2 by day |
+| Commuter train, added to night or day | escalator 3 |
 | Winter or snow, added to night or day | frost 2, kantele 1 |
 
-The first of underground, rain and the rest that fits decides. The list has a slot, `escalator`, for a piece that awaits approval. A line in `tracks` and its file make it play in the Metro, on commuter trains and at night.
+The first of underground, rain and the rest that fits decides.
 
 No piece follows itself, and the tango and its solo version never follow each other, not even across the title screen. A Metro trip counts as underground from the station door on, daylight stretches included. After 8 seconds in the other place a piece that does not belong there fades, unless it ends within 40 seconds, and the next one starts 12 to 25 seconds later. Weather never cuts a piece.
 
