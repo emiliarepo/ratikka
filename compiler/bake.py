@@ -356,7 +356,7 @@ def build(limit=None):
         from .jokeri_exits import open_walls
         for deck in paths['crossings']:
             if 'lining' in deck:
-                city.counts['tunnelDoors']+=open_walls(deck,city.ways,city.land.height)
+                city.counts['tunnelDoors']+=open_walls(deck,city.ways,city.land.height,paths['platforms'],city.tracks)
     from .road_joins import repair as road_joins
     road_joins(paths,meta['cells'],OUT,city.ways,city.streets,city.land.sea)
     from . import streetlamps

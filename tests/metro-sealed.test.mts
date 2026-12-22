@@ -151,7 +151,7 @@ test('Tunnel mouths join the trackside wall and the wall above them at Kamppi an
       const run=Math.hypot(b[0]-a[0],b[2]-a[2]),x=(b[0]-a[0])/run,z=(b[2]-a[2])/run
       const along=(s:number,h=0):Point=>[a[0]+x*s-z*1.68,a[1]-1.1+h,a[2]+z*s+x*1.68]
       const from=along(-120),to=along(run+120)
-      const bore=createBores([{id:0,points:[[0,...from],[run+240,...to]],stops:[{station:station.id,s:120}]}],[station],'high')
+      const bore=createBores({directions:[{id:0,points:[[0,...from],[run+240,...to]],stops:[{station:station.id,s:120}]}],stations:[station]},'high')
       // Mapped entrances select the hall that people see in the city.
       const hall=createStations([station],'high',false,[station],new Map([[station.id,[]]]))
       try{

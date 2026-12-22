@@ -16,6 +16,19 @@ The settings are Light, Balanced, High and Ultra. `settings.quality` is 0, 1 or 
 
 A device without floating point colour or 4× MSAA falls back to direct drawing. The title and the sunset poster skip the High look on purpose. Expect Ultra to need two to three times the GPU time of High in the centre. On an M1 Max at 2880 × 1800 it took 43 ms in a noon cab and 54 ms on a rainy night street. The owner accepts 15 to 20 frames a second there. Keep the cost of new effects off Light and phones.
 
+### Phones
+
+A phone has no memory for the final pass, so its shaders do part of that work themselves:
+
+- [`film.ts`](../src/render/film.ts) gives them the film curve of High, and `src/render/lighting.ts` the light balance of High.
+- [`lamplight.ts`](../src/render/lamplight.ts) draws the pools of all lamps from above into one map of 256 × 256. The ground, walls, road paint and street furniture look their light up in it. A new street material takes part through `lampLit`.
+- Sun shadows are on. Trees far enough away to be one card cast the shadow of a card that faces the sun. Fill light is lower, because nothing darkens the corners.
+- [`cadence.ts`](../src/render/cadence.ts) starts at twice the pixels of before and goes up to three times as many while the ride holds about 60 frames a second. It falls back within a second. A step that fails twice is over for the session.
+
+All of it hangs on the sun shadows setting. Without them a phone keeps the earlier drawing size and road pattern. `steady.ts` leaves the shadows out below 27 frames a second. If that happens more than once, the next start leaves them out from the beginning, until a new version. A session that ends in a crash does the same.
+
+`PYTHONPATH=.:qa .venv/bin/python -m qa.phone_views STAGE` takes the pictures of a phone at fixed places. `--web` takes another build and `--look old` the earlier settings.
+
 ## Where things are
 
 | Part | Code |

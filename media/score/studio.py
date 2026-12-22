@@ -163,7 +163,7 @@ def measure(path):
 
 def master(name, title, take):
     OUT.mkdir(exist_ok=True,parents=True)
-    target = -19 if name in ('menu','dawn') else -23
+    target = -23
     music = take.finish()
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         wav, mp3 = Path(tmp)/'mix.wav', Path(tmp)/'track.mp3'

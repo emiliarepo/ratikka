@@ -201,6 +201,22 @@ const fragmentShader=`
     gl_FragColor=vec4(illum*emission.rgb+haze,1.);
   }`
 
+/** Every lamp that is lit around the eye, with its power now. */
+export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void){
+  const glow=Math.max(ctx.night,ctx.weather==='rain'?.94:0)
+  if(glow<=.002)return
+  for(const [x,y,z,range,power,r,g,b] of city.rata?.lamps??[])visit(x,y,z,range,ctx.night*power,r,g,b)
+  if(city.layers.landmarks.visible)for(const item of city.square)
+    if(item.group.visible&&item.lamps)for(const [x,y,z,range,power,r,g,b] of item.lamps)visit(x,y,z,range,glow*power,r,g,b)
+  if(city.layers.objects.visible&&ctx.night>.005)for(const row of city.active.values()){
+    const lamps=row.props?.userData.lamps
+    if(!lamps||shownOnly&&row.props?.visible===false)continue
+    if(Math.abs(eye.x-row.tile.x-96)>180||Math.abs(eye.z-row.tile.z-96)>180)continue
+    for(const [x,y,z,range,watt,r,g,b] of lamps)visit(x,y,z,range,watt*ctx.night,r,g,b)
+  }
+  for(const lamp of ctx.dynamicLamps??[])visit(...lamp)
+}
+
 const COUNT=160,POOL=1024,REST=20_000
 export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
                             city:LightCity|undefined,shared:Inputs){
@@ -281,29 +297,8 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
     // High keeps the row of lamps down the street lit.
     sight=shared.film.value>0?150:82
     limit=shared.film.value>0?COUNT:80
-    const glow=Math.max(ctx.night,wet*.94)
-    if(glow>.002&&city){
-      for(const [x,y,z,range,power,r,g,b] of city.rata?.lamps??[])send(x,y,z,range,ctx.night*power,r,g,b)
-      if(city.layers.landmarks.visible)for(const item of city.square)
-        if(item.group.visible&&item.lamps)for(const light of item.lamps){
-          const [x,y,z,range,power,r,g,b]=light
-          send(x,y,z,range,glow*power,r,g,b)
-        }
-      if(city.layers.objects.visible&&ctx.night>.005){
-        for(const row of city.active.values()){
-          const lamps=row.props?.userData.lamps
-          if(!lamps||shared.high.value>0&&row.props?.visible===false)continue
-          if((Math.abs(camera.position.x-row.tile.x-96)>180) ||
-             (Math.abs(camera.position.z-row.tile.z-96)>180))continue
-          for(const [x,y,z,range,watt,r,g,b] of lamps)send(x,y,z,range,watt*ctx.night,r,g,b)
-        }
-      }
-      if(ctx.dynamicLamps){
-        for(let i=0;i<ctx.dynamicLamps.length;i++){
-          const [x,y,z,range,watt,r,g,b]=ctx.dynamicLamps[i]
-          send(x,y,z,range,watt,r,g,b)
-        }
-      }
+    if(city){
+      eachLamp(city,ctx,camera.position,shared.high.value>0,send)
     }
     choose()
     shared.spill.value=count?map.texture:empty

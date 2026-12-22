@@ -315,3 +315,14 @@ Which track every train used, and when it came and left, from Fintraffic's [trai
 #### Long-distance trains
 
 `python -m compiler.sources.rails.long_distance OUTPUT` fetches the trains and their vehicles for the week from 14 December 2026, from `trains/DATE` and `compositions/DATE` at `https://rata.digitraffic.fi/api/v1`, under the same licence. It keeps the times and tracks at Helsinki, Pasila, Tikkurila and Leppävaara, and leaves out museum trains and cancelled ones. The answer is 876 trains, SHA-256 `f117cee99d3de536da2dfbf8747abd0b0cc2a42e52218523675a221d3655e7b9`. Fintraffic can correct old days, so a new download can have another hash.
+
+## Soundtrack
+
+Checked on 22 December 2026. Seven pieces of the [game’s music](sound.md#music) and the [auditions](../media/score/auditions/render.py) behind them use 276 recordings from two libraries by Versilian Studios, both under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) according to the licence file at the pinned commit.
+
+| Library | Commit | Used for |
+| --- | --- | --- |
+| [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | `440300901dfe9275fd84e0b7763af1f8443ae62e` | Violins, violas, cellos, solo violin, plucked double bass, upright piano |
+| [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | `c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e` | Free reeds, psaltery, vibraphone, glockenspiel, cymbals, shaker, frame drum, sleigh bells |
+
+[samples.json](../media/score/auditions/samples.json) lists every file with its SHA-256 value. [samples.py](../media/score/auditions/samples.py) downloads them to `.local/samples` and stops if one differs. The recordings stay out of Git. The game ships only the finished pieces.

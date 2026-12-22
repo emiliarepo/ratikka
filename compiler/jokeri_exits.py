@@ -2,6 +2,9 @@
 
 A tunnel is drawn as a closed box, 4.5 m wider than its lining. Paths beside the tracks
 run through the sides of that box, so a platform could end at a blank wall.
+
+Only walls near a platform open, and none beside the track. Elsewhere a door would lead people
+in front of a tram.
 """
 import numpy as np
 import shapely as sh
@@ -10,6 +13,8 @@ PATHS = ('footway', 'steps', 'path', 'pedestrian', 'cycleway')
 REACH = 2    # Half the width of an opening
 HEAD = 3     # and its height
 STEP = 1     # The ground on both sides may differ this much
+NEAR = 60    # Furthest door from a platform
+CLEAR = 4.5  # and nearest to the middle of a track
 
 
 def doors(deck, ways, height):
@@ -32,9 +37,11 @@ def doors(deck, ways, height):
     return found
 
 
-def open_walls(deck, ways, height):
+def open_walls(deck, ways, height, platforms, tracks):
     """Cut the openings. Returns their number."""
-    found = doors(deck, ways, height)
+    stops = sh.union_all([sh.LineString([(p[0], p[2]) for p in row['points']]) for row in platforms])
+    found = [p for p in doors(deck, ways, height)
+             if stops.distance(at := sh.Point(p[0], p[2])) <= NEAR and not tracks.near(at.buffer(CLEAR))]
     for x, floor, z in found:
         gap, walls = sh.Point(x, z).buffer(REACH), []
         for a, b, base in deck['walls']:
