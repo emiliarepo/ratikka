@@ -4,7 +4,7 @@ import {Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import type {Ground} from '../web/core/spatial.js'
 import {createScenes,type Moment} from '../web/kohtaukset/index.js'
 import {scenes} from '../web/kohtaukset/scenes.js'
-import {bird,pigeon} from '../web/kohtaukset/props.js'
+import {bird,canoe,pigeon} from '../web/kohtaukset/props.js'
 import type {Scene} from '../web/kohtaukset/staging.js'
 import type {StreetPerson} from '../web/life/index.js'
 import {batches} from '../web/life/kit.js'
@@ -200,4 +200,37 @@ test('a bird folds its wings along its back and pecks downwards whichever way it
     assert.ok(beak(corners(-.5))<beak(still)-.05,'peck at '+yaw)
     pool.dispose()
   }
+})
+test('the dancers return to their places, and ask a player who stays',()=>{
+  const s=find('tango'),{shots,lines}=play(s,15,s.length)
+  const [a,b]=shots[0].people,[c,d]=shots.at(-1)!.people
+  assert.ok(Math.hypot(a.x-c.x,a.z-c.z)<.05&&Math.hypot(b.x-d.x,b.z-d.z)<.05)
+  assert.ok(lines.at(-1)!.startsWith('Merisäätä'))
+  const asked=play(s,15,s.length+4,t=>t>40?at(s,-2.3,-.5):null)
+  assert.ok(asked.lines.at(-1)!.startsWith('Saanko luvan'))
+})
+test('the canoe keeps its length between the carriers and ends on the ground',()=>{
+  const s=find('kanootti'),{shots,lines}=play(s,15,s.length)
+  for(const {t,people:[a,b]} of shots)assert.ok(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-1.9)<.1,'at '+t)
+  assert.ok(shots.at(-1)!.people.every(p=>p.pose==='sit'))
+  assert.ok(lines.at(-1)!.startsWith('Perillä'))
+  // They stop to ask, once, and still arrive.
+  const met=play(s,15,s.length+8,()=>at(s,0,4))
+  assert.equal(met.lines.filter(l=>l.startsWith('Anteeksi')).length,1)
+  assert.ok(met.lines.at(-1)!.startsWith('Perillä'))
+})
+test('the runners stay in single file and stop when the commuter does',()=>{
+  const s=find('rasti'),{shots,lines}=play(s,15,s.length)
+  const still=shots.filter(({t})=>t>17&&t<19.5)
+  assert.ok(still.every(({people})=>people.every(p=>p.speed<.2)))
+  assert.ok(lines.at(-1)!.startsWith('Toki'))
+  const met=play(s,15,s.length,t=>t>40?at(s,0,0):null)
+  assert.ok(met.lines.at(-1)!.startsWith('Hetkinen'))
+})
+test('the canoe is painted on the outside and wooden on the inside',()=>{
+  const group=new Group(),pool=batches(group)
+  canoe(pool.part)
+  const {normal}=shapes(group).concat(group.children as InstancedMesh[])[0].geometry.attributes,skin=15*9,middle=7*9+4
+  assert.ok(normal.getY(middle)<-.9&&normal.getY(skin+middle)>.9)
+  pool.dispose()
 })
