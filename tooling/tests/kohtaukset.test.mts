@@ -4,7 +4,7 @@ import {Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import type {Ground} from '../web/core/spatial.js'
 import {createScenes,type Moment} from '../web/kohtaukset/index.js'
 import {scenes} from '../web/kohtaukset/scenes.js'
-import {bird,pigeon} from '../web/kohtaukset/props.js'
+import {bird} from '../web/kohtaukset/props.js'
 import type {Scene} from '../web/kohtaukset/staging.js'
 import type {StreetPerson} from '../web/life/index.js'
 import {batches} from '../web/life/kit.js'
@@ -184,10 +184,10 @@ test('the bonfire waits while somebody stands too close',()=>{
 })
 test('a bird folds its wings along its back and pecks downwards whichever way it faces',()=>{
   for(const yaw of [0,Math.PI,1.1]){
-    const group=new Group(),pool=batches(group),draw=bird(pool.part,pigeon),back=new Matrix4().makeRotationY(-yaw)
-    const corners=(pitch:number)=>{
+    const group=new Group(),pool=batches(group),draw=bird(pool.part,'pigeon'),back=new Matrix4().makeRotationY(-yaw)
+    const corners=(peck:number)=>{
       pool.reset()
-      draw(new Matrix4(),0,0,0,yaw,0,0,pitch)
+      draw(new Matrix4(),0,0,0,yaw,{peck,clock:0})
       return shapes(group).flatMap(m=>Array.from({length:m.count},(_,k)=>{
         const at=new Matrix4(),p=m.geometry.attributes.position
         m.getMatrixAt(k,at)
@@ -197,7 +197,7 @@ test('a bird folds its wings along its back and pecks downwards whichever way it
     }
     const still=corners(0),beak=(all:Vector3[])=>all.reduce((a,b)=>a.z<b.z?a:b).y
     assert.ok(still.every(v=>Math.abs(v.x)<.12&&v.y>-.01),'wings at '+yaw)
-    assert.ok(beak(corners(-.5))<beak(still)-.05,'peck at '+yaw)
+    assert.ok(beak(corners(1))<beak(still)-.05,'peck at '+yaw)
     pool.dispose()
   }
 })
