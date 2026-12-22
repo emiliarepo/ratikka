@@ -1,3 +1,4 @@
+import {frustumOf} from '../../render/depth.js'
 import type {Camera} from 'three'
 import type {StreetPerson,StreetVehicle} from '../people/index.js'
 
@@ -10,12 +11,12 @@ interface DeckGround {
   pasila?:{surface(x:number,z:number,y:number):DeckHit|null|undefined}
 }
 interface Frame {
-  dt:number;camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'>;
-  trams?:readonly Tram[];walker?:Point|null;
+  dt:number;clock?:number;hour?:number;share?:number;camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'|'coordinateSystem'|'reversedDepth'>;
+  trams?:readonly (Tram&{key?:string;s?:number})[];walker?:Point|null;
   people:(StreetPerson&{d:number})[];cars:(StreetVehicle&{d:number})[]
 }
 type Pedestrian=ReturnType<ReturnType<typeof circuit>['at']> & {
-  id:number;path:ReturnType<typeof circuit>;pace:number;distance:number;speed?:number
+  id:number;path:ReturnType<typeof circuit>;pace:number;distance:number;speed?:number;rank:number;out:boolean
 }
 interface DeckCar {id:number;dir:number;u:number;speed:number;active:boolean;braking?:boolean}
 interface Pasila {rows:number[][];crossings:Record<string,number[][]>}
@@ -34,6 +35,9 @@ function pasila(value:unknown):value is Pasila{
 // Feed Neighbours' existing life batches. All measurements here are in Tripla's
 // local frame. The city owns both the slab and the separate platform ramps.
 import {Frustum,Matrix4,Sphere} from 'three'
+import {demand} from '../central-passengers/flow.js'
+import {seed} from '../people/kit.js'
+import {createHall} from './hall.js'
 
 const c=Math.cos(.233),s=Math.sin(.233)
 const world=(u:number,v:number)=>({x:-700+c*u+s*v,z:-3133-s*u+c*v})
@@ -95,13 +99,14 @@ export function createVaihto(paths:unknown,ground:DeckGround){
     const path=circuit(points)
     for(let i=0;i<count;i++){
       const distance=path.length*(i+.22+.13*Math.sin(i*12.3+count))/count
-      people.push({id:13700000+people.length,path,pace,distance,...path.at(distance)})
+      people.push({id:13700000+people.length,path,pace,distance,rank:seed(13700000+people.length)/2**32,out:true,...path.at(distance)})
     }
   }
   for(const [dir,u] of [[-1,53],[-1,-57],[-1,-169],[1,-193],[1,-86],[1,21]]){
     cars.push({id:13701000+cars.length,dir,u,speed:6,active:true})
   }
 
+  const hall=createHall(paths,(x,z)=>deckSurface.surface(x,z,NaN)?.y)
   const frustum=new Frustum(),matrix=new Matrix4(),bubble=new Sphere()
   function visible(u:number,v:number,y:number,radius:number){
     const {x,z}=world(u,v)
@@ -115,6 +120,7 @@ export function createVaihto(paths:unknown,ground:DeckGround){
   }
   function step(dt:number,trams:readonly Tram[],walker:Point|null|undefined){
     for(const p of people){
+      if(!p.out)continue
       const distance=(p.distance+p.pace*dt)%p.path.length
       const next=p.path.at(distance)
       // Let a car already committed to the crossing clear it first.
@@ -143,7 +149,7 @@ export function createVaihto(paths:unknown,ground:DeckGround){
         if(b.active&&b.dir===dir&&ahead>0)gap=Math.min(gap,ahead-7)
       }
       for(const p of people){
-        if(Math.abs(p.u+12)>1||!(dir<0?p.v>=-16&&p.v<=-2.1:p.v>=5&&p.v<=17))continue
+        if(!p.out||Math.abs(p.u+12)>1||!(dir<0?p.v>=-16&&p.v<=-2.1:p.v>=5&&p.v<=17))continue
         const ahead=(-12-u)*dir
         if(ahead>4)gap=Math.min(gap,ahead-6.5)
       }
@@ -174,10 +180,22 @@ export function createVaihto(paths:unknown,ground:DeckGround){
     }
   }
 
-  return {update({dt,camera,trams=[],walker,people:out,cars:vehicles}:Frame){
+  let away=true
+  return {update({dt,clock=0,hour=8,share=1,camera,trams=[],walker,people:out,cars:vehicles}:Frame){
     const focus=camera.position
-    if((focus.x+700)**2+(focus.z+3133)**2>500**2)return
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    if((focus.x+700)**2+(focus.z+3133)**2>500**2){away=true;return}
+    frustumOf(frustum,matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
+    // As the hours pass, people come and go only where nobody sees it.
+    const busy=Math.max(.1,demand(hour))
+    for(const p of people)if(p.out!==p.rank<busy){
+      const {x,z}=world(p.u,p.v)
+      if(away||!visible(p.u,p.v,31,1.5)||(focus.x-x)**2+(focus.z-z)**2>250**2)p.out=!p.out
+    }
+    away=false
+    hall.update({dt,clock,level:demand(hour)*share,hour,trains:trams,
+      eye:{u:east(focus),v:south(focus),y:focus.y},
+      walker:walker&&Math.abs(walker.y-31)<4?{u:east(walker),v:south(walker)}:null,
+      seen:(u,v,y)=>visible(u,v,y,1.5),out:out,world,yaw:.233})
     for(let t=dt>0&&dt<=1?dt:0;t>0;t-=1/15)step(Math.min(t,1/15),trams,walker)
     function emit(a:Pedestrian|DeckCar,u:number,v:number,yaw:number,car:boolean){
       const {x,z}=world(u,v),d=(focus.x-x)**2+(focus.z-z)**2
@@ -190,7 +208,7 @@ export function createVaihto(paths:unknown,ground:DeckGround){
       if(car&&'dir' in a)vehicles.push({...actor,type:'car',braking:a.braking})
       else out.push({...actor,pose:actor.speed?'walk':'stand'})
     }
-    for(const p of people)emit(p,p.u,p.v,p.yaw,false)
+    for(const p of people)if(p.out)emit(p,p.u,p.v,p.yaw,false)
     for(const a of cars)if(a.active){
       const v=lane(rows,a.u,a.dir)
       emit(a,a.u,v,facing(a.dir,lane(rows,a.u+a.dir,a.dir)-v),true)

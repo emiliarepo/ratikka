@@ -70,11 +70,4 @@ export function metresOf(camera:PerspectiveCamera,out:{x:number;y:number}){
   out.x=half?b/2:b
   out.y=half?(a-1)/2:a
 }
-/** A copy of the eye for a picture of its own. `Camera.copy` forgets the kind of
- * depth, and the display would then undo changes to the projection. */
-export function copyEye(eye:PerspectiveCamera,from:PerspectiveCamera){
-  eye.copy(from,false)
-  Object.assign(eye,{_reversedDepth:from.reversedDepth})
-  return eye
-}
 export const depthOf=(target:RenderTarget)=>pictureNode(target.depthTexture as DepthTexture)

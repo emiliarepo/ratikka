@@ -1,4 +1,4 @@
-import {Vector2,Vector3,type Color} from 'three'
+import {Vector2,Vector3,Vector4,type Color} from 'three'
 import type {Node} from 'three/webgpu'
 
 type Value=number|boolean|readonly number[]
@@ -12,7 +12,7 @@ const clamp=(x:number,a:number,b:number)=>Math.min(b,Math.max(a,x))
 const maths:Record<string,(a:number,b:number,c:number)=>number>={
   '+':(a,b)=>a+b,'-':(a,b)=>a-b,'*':(a,b)=>a*b,'/':(a,b)=>a/b,'%':(a,b)=>a-b*Math.floor(a/b),
   '<':(a,b)=>+(a<b),'>':(a,b)=>+(a>b),'<=':(a,b)=>+(a<=b),'>=':(a,b)=>+(a>=b),'==':(a,b)=>+(a===b),'!=':(a,b)=>+(a!==b),
-  '&&':(a,b)=>+(!!a&&!!b),'||':(a,b)=>+(!!a||!!b),'!':a=>+!a,
+  '&&':(a,b)=>+(!!a&&!!b),'||':(a,b)=>+(!!a||!!b),'^^':(a,b)=>+(!!a!==!!b),'!':a=>+!a,
   abs:Math.abs,floor:Math.floor,ceil:Math.ceil,sin:Math.sin,cos:Math.cos,sqrt:Math.sqrt,exp:Math.exp,sign:Math.sign,
   fract:a=>a-Math.floor(a),negate:a=>-a,oneMinus:a=>1-a,min:Math.min,max:Math.max,pow:Math.pow,step:(edge,x)=>+(x>=edge),
   mix:(a,b,t)=>a+(b-a)*t,clamp,
@@ -21,7 +21,7 @@ const maths:Record<string,(a:number,b:number,c:number)=>number>={
 const numbers=(value:unknown):number[]=>{
   if(typeof value==='number'||typeof value==='boolean')return [+value]
   if(Array.isArray(value))return value.map(Number)
-  if(value instanceof Vector2||value instanceof Vector3||(value as Color)?.isColor)return (value as Vector3).toArray()
+  if(value instanceof Vector2||value instanceof Vector3||value instanceof Vector4||(value as Color)?.isColor)return (value as Vector3).toArray()
   throw new Error('This value is not a number or a vector')
 }
 

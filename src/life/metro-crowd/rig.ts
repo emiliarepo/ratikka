@@ -1,5 +1,8 @@
 import * as T from 'three';
 import type { Point } from '../../stations/parts/platforms/frame.js';
+import { cleared } from '../people/clear.js';
+import type { Dress, StreetPerson } from '../people/index.js';
+import type { Bodies } from './bodies.js';
 import type { CrowdFrame, Person, pose } from './cast.js';
 
 export interface Gesture {
@@ -7,7 +10,6 @@ export interface Gesture {
   right?: Point;
   look?: number;
   nod?: number;
-  eyesClosed?: boolean;
   lean?: number;
   bob?: number;
   coat?: number;
@@ -15,16 +17,14 @@ export interface Gesture {
   cap?: number;
   headphones?: boolean;
   singing?: number;
+  /** Clothes or a bag of a certain kind, in the colours above. */
+  wear?: Dress['kind'] | 'inspector';
   trousers?: number;
 }
 
 export type Rig = ReturnType<typeof rigs>;
 
-const coats = [
-  0x30465a, 0x35423e, 0xd39844, 0x873d48, 0x473b42, 0x2a2a33, 0x557683, 0xad6243, 0x92907a, 0x39435c, 0x376b65,
-];
-const hair = [0x47352c, 0x211c1c, 0xac8153, 0x663c28, 0xb3a99e, 0xd4ac76];
-const skin = [0xe9b495, 0xffd0ad, 0xb77b5d, 0x86543e, 0xd99c73];
+const HIP = 0.887;
 const charcoal = 0x23242c,
   cream = 0xece1cb;
 
@@ -58,7 +58,8 @@ function fabric(high: boolean) {
   return geo;
 }
 
-export function rigs(count: number, high: boolean, start: number[], end: number[]) {
+/** Things in the hands and shadows on the floor. `bodies` draws the people themselves. */
+export function rigs(count: number, high: boolean, start: number[], end: number[], bodies: Bodies) {
   const group = new T.Group();
   const rounded = new T.InstancedMesh(fabric(high), new T.MeshBasicMaterial({ vertexColors: true }), count * 44);
   const hard = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), count * 18);
@@ -117,155 +118,94 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
     return (c: number, x: number, y: number, z: number, w: number, h: number, d: number,
             tilt = 0, pitch = 0, yaw = 0) => part(mesh, c, x, y, z, w, h, d, tilt, pitch, yaw);
   }
-  const neck = new T.Matrix4(), angles = new T.Euler();
+  const angles = new T.Euler();
+  /** Draw a figure that faces positive z before its turn. All points are in metres for somebody of 1.76 m. */
   function draw(
-    p: Pick<Person, 'style' | 'scale' | 'phase'> & Partial<Pick<Person, 'role'>>,
+    p: Pick<Person, 'scale' | 'phase'> & Partial<Pick<Person, 'role'>> & { id: number },
     m: ReturnType<typeof pose>,
     clock: number,
     yaw: number,
     position: number[],
     eye: CrowdFrame['eye'],
     action?: Gesture,
+    season = 'autumn',
   ) {
+    if (cleared(position[0], position[1], position[2])) return;
     // Hide the body while the walking camera passes through it.
     const height = eye.y - position[1];
-    const distance = Math.hypot(eye.x - position[0], eye.z - position[2]);
-    if (height > 0 && height < 2 && distance < 0.4) return;
-    const near = high && distance < 18;
-    const { style, role, scale } = p,
-      { step, walking, gesture: g } = m;
+    if (height > 0 && height < 2 && Math.hypot(eye.x - position[0], eye.z - position[2]) < 0.4) return;
+    const { role, scale } = p, { step, walking, gesture: g } = m;
     const t = clock + p.phase;
     const act = role?.kind === 'scene' ? role.act : undefined,
       guest = role?.kind === 'scene' && role.guest;
     const guitar = act === 'guitar' && !guest,
       accordion = act === 'accordion' && !guest;
-    const jacket = action?.coat ?? coats[style % coats.length],
-      pants = action?.trousers ?? [0x293449, 0x423e3e, 0x24252b, 0x4c5a6b][style % 4];
-    const face = skin[(style >> 3) % skin.length],
-      locks = hair[(style >> 6) % hair.length];
     stand(position, yaw, scale);
     part(shade, 0, 0, 0.018, 0, 0.39, 1, 0.29);
-    const hip = 0.887 + (action?.bob ?? 0) - 0.046 * walking * Math.cos(step) ** 2;
-    const sway = (action?.lean ?? 0) + 0.013 * Math.sin(t * 1.9) + 0.025 * walking * Math.sin(step);
-    const long = !action && style % 3 === 0;
-    part(rounded, jacket, sway, hip + (long ? 0.175 : 0.25), 0, 0.45, long ? 0.89 : 0.68, 0.315);
-    part(rounded, jacket, sway, hip + 0.416, 0, 0.485, 0.26, 0.293);
-    const scarf = action?.scarf ?? (style % 5 === 0 ? cream : coats[(style + 4) % coats.length]);
-    part(rounded, scarf, sway, hip + 0.536, 0, 0.307, 0.14, 0.302);
-    const nod = 0.018 * Math.sin(t * 2.7) + g * (act === 'watch' || act === 'map' ? 0.055 : 0);
-    if (action?.look || action?.nod) {
-      const pivot = hip + 0.548;
-      neck.copy(root);
-      root.multiply(local.makeTranslation(sway, pivot, nod))
-        .multiply(local.makeRotationY(action.look ?? 0))
-        .multiply(local.makeRotationX(action.nod ?? 0))
-        .multiply(local.makeTranslation(-sway, -pivot, -nod));
-    }
-    part(rounded, face, sway, hip + 0.702, 0.029 + nod, 0.227, 0.293, 0.235);
-    part(rounded, locks, sway, hip + 0.738, -0.028 + nod, 0.234, 0.252, 0.225);
-    part(rounded, locks, sway, hip + 0.802, 0.017 + nod, 0.243, 0.132, 0.25, 0.081);
-    if (action?.cap !== undefined) {
-      part(rounded, action.cap, sway, hip + 0.85, 0.021 + nod, 0.284, 0.147, 0.288);
-      part(rounded, charcoal, sway, hip + 0.799, 0.027 + nod, 0.277, 0.05, 0.295);
-      part(rounded, charcoal, sway, hip + 0.789, 0.133 + nod, 0.21, 0.026, 0.154);
-    } else if (action?.headphones) {
-      part(rounded, charcoal, sway, hip + 0.859, 0.012 + nod, 0.236, 0.043, 0.051);
-    } else if (style % 4 === 0) {
-      part(rounded, scarf, sway, hip + 0.848, 0.012 + nod, 0.266, 0.203, 0.276);
-      part(rounded, scarf, sway, hip + 0.793, 0.012 + nod, 0.273, 0.074, 0.29);
-    } else if (style % 4 === 1) part(rounded, locks, sway, hip + 0.62, -0.096 + nod, 0.231, 0.32, 0.153);
-    part(rounded, face, sway, hip + 0.686, 0.141 + nod, 0.04, 0.055, 0.04);
-    const blink = action?.eyesClosed || Math.cos(1.43 * t) > 0.997;
-    for (const s of [-1, 1]) {
-      part(rounded, charcoal, sway + s * 0.045, hip + 0.716, 0.132 + nod, blink ? 0.034 : 0.022, blink ? 0.005 : 0.019, 0.017);
-      if (near) {
-        part(rounded, locks, sway + s * 0.049, hip + 0.742, 0.133 + nod, 0.054, 0.012, 0.012, -s * 0.09);
-        part(rounded, face, sway + s * 0.103, hip + 0.684, 0.028 + nod, 0.044, 0.083, 0.052);
-      }
-      if (action?.headphones) {
-        part(rounded, charcoal, sway + s * 0.121, hip + 0.691, 0.019 + nod, 0.082, 0.133, 0.118);
-        part(rounded, cream, sway + s * 0.155, hip + 0.691, 0.019 + nod, 0.024, 0.09, 0.077);
-        part(rounded, charcoal, sway + s * 0.116, hip + 0.776, 0.005 + nod, 0.025, 0.148, 0.047, s * 0.184);
+    const sway = action?.lean ?? 0;
+    // `right` is the hand at positive x, which is the left hand of somebody who faces positive z.
+    let left = action?.left, right = action?.right, reach = 1;
+    if (guitar) {
+      left = [-0.085, HIP + 0.225 - g * 0.047 * Math.sin(t * 13), 0.312];
+      right = [0.33, HIP + 0.376, 0.312];
+    } else if (accordion) {
+      const x = 0.207 + g * 0.055 * Math.sin(t * 3), y = HIP + 0.225 - g * 0.047 * Math.sin(t * 13);
+      left = [-x, y, 0.35];
+      right = [x, y, 0.35];
+    } else if (act && g > 0) {
+      reach = g;
+      const wave: Point = [0.404 + 0.08 * Math.sin(t * 5), HIP + 0.69, 0.18];
+      if (act === 'farewell' || act === 'reunion') {
+        if (guest) left = [-wave[0], wave[1], wave[2]];
+        else right = wave;
+      } else if (act === 'stretch') {
+        left = [-0.18, HIP + 1.02, 0.1];
+        right = [0.18, HIP + 1.02, 0.1];
+      } else if (!guest) {
+        if (act === 'directions') right = [0.52, HIP + 0.468, 0.35];
+        if (act === 'selfie') right = [0.33, HIP + 0.707, 0.435];
+        if (act === 'coffee') right = [0.07, HIP + 0.61, 0.215];
+        if (act === 'watch') right = [0.09, HIP + 0.37, 0.33];
+        if (act === 'map') right = [0.084, HIP + 0.33, 0.33];
       }
     }
-    const singing = action?.singing;
-    part(rounded, singing ? 0x672b27 : 0x884a3f, sway, hip + 0.643, 0.137 + nod, 0.056, singing ?? 0.012, 0.018);
-    if (action?.look || action?.nod) root.copy(neck);
-    if (high) {
-      part(hard, charcoal, sway, hip + 0.25, 0.153, 0.013, 0.451, 0.013);
-      if (near) {
-        part(rounded, scarf, sway - 0.094, hip + 0.404, 0.143, 0.086, 0.27, 0.049, -0.21);
-        part(rounded, jacket, sway, hip + 0.441, -0.129, 0.421, 0.267, 0.188, 0, -0.38);
-      }
+    const spot = (at: Point | undefined) => at && ([-at[0] * scale, at[1] * scale, -at[2] * scale] as const);
+    const read = g > 0 && (act === 'watch' || act === 'map');
+    const person: StreetPerson = {
+      id: p.id, x: position[0], y: position[1], z: position[2], yaw: yaw + Math.PI, speed: 0,
+      pose: walking > 0.01 ? 'walk' : 'wait',
+      footing: { effort: walking },
+    };
+    // A scene has room for grown up people only. Everybody else may be of any size.
+    if (action || act) person.tall = scale;
+    if (left || right) Object.assign(person, { hands: { left: spot(right), right: spot(left) }, reach });
+    if (action?.look !== undefined || action?.nod !== undefined) person.look = [action.look ?? 0, -(action.nod ?? 0)];
+    else if (read) person.look = [0, -0.4 * g];
+    if (action) {
+      const { coat: top, trousers: bottom, scarf, cap, wear } = action;
+      if (wear === 'inspector') person.officer = true;
+      else person.dress = { top, bottom, scarf, cap, kind: wear };
+      person.lean = -sway * scale;
+      person.rise = (action.bob ?? 0) * scale;
+      if (action.headphones) person.wears = 'headphones';
+      person.singing = action.singing;
     }
-    if (!action && style % 3 === 1 && !guitar && !accordion) {
-      part(rounded, 0x393336, sway, hip + 0.253, -0.181, 0.374, 0.47, 0.207);
-      part(rounded, 0x544846, sway, hip + 0.159, -0.262, 0.28, 0.214, 0.106);
-    }
-    for (const s of [-1, 1]) {
-      const stride = s * 0.308 * walking * Math.cos(step);
-      const lift = 0.12 * walking * Math.max(0, -s * Math.sin(step));
-      const knee = stride * 0.5 + 0.038 + lift + Math.sqrt(Math.max(0, -0.31 * (action?.bob ?? 0)));
-      const x = s * 0.112;
-      limb(pants, x, hip, 0, x, 0.47 + lift * 0.5, knee, 0.185, 0.102);
-      limb(pants, x, 0.47 + lift * 0.5, knee, x, 0.086 + lift, stride, 0.149, 0.103);
-      part(rounded, style % 5 === 1 ? cream : charcoal, x, 0.073 + lift, stride + 0.044, 0.151, 0.146, 0.299);
-      if (near) {
-        part(rounded, style % 5 === 1 ? charcoal : cream, x, 0.024 + lift, stride + 0.047, 0.151, 0.044, 0.31);
-        part(rounded, pants, x, 0.146 + lift, stride, 0.15, 0.059, 0.15);
-      }
-      const wave = (act === 'farewell' || act === 'reunion') && s === (guest ? -1 : 1);
-      const reach = act === 'directions' && !guest && s === 1;
-      const selfie = act === 'selfie' && !guest && s === 1;
-      const stretch = act === 'stretch';
-      const e = s * 0.264 + sway;
-      let a = e,
-        b = hip - 0.07,
-        d = 0.081 - stride * 0.78;
-      const hand = s < 0 ? action?.left : action?.right;
+    // The scenes count 4.85 for a metre at this scale.
+    bodies.draw(person, t, season, step * scale / 4.85, eye);
+    if (g > 0.6 && !guest) {
+      const hand = right;
       if (hand) {
-        [a, b, d] = hand;
-      } else if (wave || stretch || reach || selfie) {
-        a += s * g * (wave ? 0.14 + 0.08 * Math.sin(t * 5) : reach ? 0.34 : 0.084);
-        b += g * (stretch ? 0.99 : wave ? 0.76 : selfie ? 0.777 : 0.538);
-        d += g * (selfie ? 0.435 : reach ? 0.27 : 0.1);
-      } else if (guitar || accordion) {
-        a = guitar ? (s === 1 ? 0.33 : -0.085) : s * (0.207 + g * 0.055 * Math.sin(t * 3));
-        b = hip + (guitar && s === 1 ? 0.376 : 0.225) + (guitar && s === 1 ? 0 : g * 0.047 * Math.sin(t * 13));
-        d = guitar ? 0.312 : 0.35;
-      } else if (s === 1 && (act === 'coffee' || act === 'watch' || (act === 'map' && !guest))) {
-        a -= g * 0.18;
-        b += g * (act === 'coffee' ? 0.664 : 0.44);
-        d += g * (act === 'coffee' ? 0.16 : 0.25);
-      }
-      const shoulder = s * 0.187 + sway, top = hip + 0.415;
-      let elbow = e + s * (stretch ? 0.17 * g : 0);
-      let mid = hip + 0.138 + (b - hip + 0.07) * (wave ? 0.3 : stretch ? 0.48 : 0.17);
-      let depth = -stride * 0.49;
-      if (hand) {
-        const dx = a - shoulder, dy = b - top;
-        const span = dx * dx + dy * dy + d * d;
-        const along = (s * 0.65 * dx - dy - d * 0.32) / Math.max(0.001, span);
-        const x = s * 0.65 - along * dx, y = -1 - along * dy, z = -0.32 - along * d;
-        const bend = Math.sqrt(Math.max(0.002, 0.0841 - span / 4)) / Math.max(0.001, Math.hypot(x, y, z));
-        elbow = (a + shoulder) / 2 + bend * x;
-        mid = (top + b) / 2 + bend * y;
-        depth = d / 2 + bend * z;
-      }
-      limb(jacket, shoulder, top, 0, elbow, mid, depth, 0.14);
-      limb(jacket, elbow, mid, depth, a, b, d, 0.114);
-      part(rounded, face, a, b, d, 0.095, 0.127, 0.097);
-      if (near) part(rounded, jacket, (a * 3 + elbow) / 4, (b * 3 + mid) / 4, (d * 3 + depth) / 4,
-        0.123, 0.111, 0.12);
-      if (s === 1) {
-        if (selfie) part(hard, charcoal, a, b + 0.065, d, 0.085, 0.149, 0.019);
-        if (act === 'coffee') part(rounded, cream, a, b + 0.065, d, 0.092, 0.147, 0.092);
-        if (act === 'map' && !guest) {
+        const [a, b, d] = hand;
+        if (act === 'selfie') part(hard, charcoal, a, b + 0.055, d + 0.02, 0.079, 0.149, 0.011);
+        if (act === 'coffee') {
+          part(rounded, cream, a, b + 0.035, d + 0.045, 0.084, 0.125, 0.084);
+          part(rounded, charcoal, a, b + 0.095, d + 0.045, 0.088, 0.019, 0.088);
+        }
+        if (act === 'map') {
           part(hard, cream, a, b + 0.118, d + 0.03, 0.254, 0.198, 0.013);
           for (const k of [-1, 1])
             part(hard, k === 1 ? 0x34748f : 0xce5345, a, b + 0.12 + k * 0.03, d + 0.039, 0.206, 0.011, 0.005, k * 0.2);
         }
-        if (act === 'watch') part(rounded, charcoal, a, b - 0.01, d - 0.044, 0.125, 0.055, 0.12);
       }
     }
     if (guitar) {

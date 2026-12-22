@@ -127,6 +127,12 @@ function wallCrests(h:Int16Array,p:Wall,center:number,radius:number,threshold:nu
   if(Math.abs(high-outer)<.25)return {high,outer}
 }
 
+// Highest pavement in front of a bay, in metres.
+export function pavement(h:ArrayLike<number>,p:Wall,center:number,radius:number){
+  const line=groundLine(h,p)
+  return line?Math.max(line(center-radius),line(center),line(center+radius)):-Infinity
+}
+
 // A new ground pane needs positive evidence of the same exposed storey
 // on both sides of the trace, including the sill cap and jambs.
 export function exposedBase(h:Int16Array,p:Wall,center:number,radius:number,floor:number,bottom:number){

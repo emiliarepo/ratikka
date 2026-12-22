@@ -34,10 +34,9 @@ test('an approaching train is made in steps, and is always on screen whole',{ski
       assert.equal(car.model.group.children.length,car.model.geometry.stock==='M100'?4:car.model.geometry.stock==='M200'?6:7)
       if(metres>=86)assert.equal(car.near,false,'coarse at '+metres)
       if(metres<25)assert.equal(car.near,true,'detailed at '+metres)
-      if(car.near)assert.equal(car.riders?.group.parent,layer)
+      if(car.near)assert.ok(car.riders?.people.length)
     }
-    const drawn=[...fleet.cars.values()].reduce((n,{riders})=>n+(riders?2:1),0)
-    assert.equal(layer.children.length,drawn)
+    assert.equal(layer.children.length,fleet.cars.size)
   }
   assert.equal(models.size,2)
   for(let metres=0;metres<=310;metres+=2)assert.ok(look(metres),'still shown at '+metres)

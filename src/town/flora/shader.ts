@@ -1,7 +1,7 @@
 import {DoubleSide,type Texture} from 'three'
 import {PhongLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,
-  max,mix,mod,modelViewMatrix,normalView,normalViewGeometry,normalize,output,positionGeometry,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
+  max,min,mix,mod,modelViewMatrix,normalView,normalViewGeometry,normalize,output,positionGeometry,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
@@ -14,6 +14,7 @@ export type FloraUniforms=ReturnType<typeof floraUniforms>
 /** Near crowns fade `out` where their proxies come `in`. Shrubs just end. */
 export type Fade='out'|'in'|'shrub'
 
+const grey=(c:V3)=>dot(c,vec3(.3,.59,.11))
 const up=()=>cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
 
 /** Leaves let some of the sun through and take most of the sky from above. */
@@ -53,7 +54,7 @@ export class FloraMaterial extends LitMaterial {
 /** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
 export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fade){
   const at=varyingProperty('vec2','floraUv'),shown=varyingProperty('float','floraFade')
-  const facing=varyingProperty('vec3','floraNormal')
+  const facing=varyingProperty('vec3','floraNormal'),tint=varyingProperty('vec3','floraTint')
   const place=Fn(()=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const position=positionGeometry,p=position.toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar()
@@ -63,11 +64,14 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     const bend=sin(phase.add(u.time.mul(1.35))).add(sin(phase.mul(2.7).add(u.time.mul(3.1)).add(position.y.mul(6))).mul(.36))
     const sway=u.wind.mul(.009).mul(bend).mul(y2)
     at.assign(uv())
+    const own=referenceAttribute('instanceColor','vec3') as unknown as V3
+    // The tint is not for all of a tree, so Three gets none to multiply with.
+    instanceColor.assign(vec3(1))
     if(level){
       // Red carries the atlas index in addition to the instance tint.
-      const tint=referenceAttribute('instanceColor','vec3') as unknown as V3,cell=floor(tint.x.mul(.5)).toVar()
+      const cell=floor(own.x.mul(.5)).toVar()
       at.assign(uv().add(vec2(mod(cell,4),float(1).sub(floor(cell.mul(.25))))).mul(.25))
-      instanceColor.assign(vec3(tint.x.sub(cell.mul(2)),tint.yz))
+      tint.assign(vec3(own.x.sub(cell.mul(2)),own.yz))
       // Mirror the same atlas projection at both distances.
       const x=position.x.mul(select(fract(phase).lessThan(.5),-1,1)).add(sway).toVar()
       // A tree's bearing depends on eye position only. Panning inside
@@ -78,7 +82,12 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // Project all slices onto one rounded envelope.
       const offset=modelViewMatrix.mul(vec4(matrix.mul(vec4(p,0)).xyz,0)).xyz
       facing.assign(vec3(offset.xy.div(length(matrix.mul(vec4(0,1,0,0)).xyz)).sub(up().xy.mul(.44)),.32))
-    }else p.x.addAssign(sway)
+    }else{
+      p.x.addAssign(sway)
+      // Cells 7 and 15 are bark. A crown's autumn or snow colour must not stain it.
+      const bark=uv().x.greaterThan(.75).and(mod(floor(float(1).sub(uv().y).mul(4)),2).greaterThan(.5))
+      tint.assign(select(bark,vec3(grey(own)),own))
+    }
     const placed=matrix.mul(vec4(p,1)).xyz
     if(!fade)return placed
     const end=fade==='shrub'?u.shrubRadius:u.eye.y
@@ -88,10 +97,16 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   })()
   const paint=Fn(()=>{
     // Limit mip bleed from neighbouring cells on grazing cards in both passes.
-    const step=(d:Node<'vec2'>)=>clamp(d,vec2(-.025),vec2(.025))
-    const texel=texture(atlas,at).grad(step(dFdx(at)),step(dFdy(at))).toVar()
+    const least=(d:Node<'vec2'>)=>clamp(d,vec2(-.025),vec2(.025))
+    const texel=texture(atlas,at).grad(least(dFdx(at)),least(dFdy(at))).toVar()
     // Mip filtering mixes the cutout with transparent black.
-    return vec4(attribute<'vec3'>('color','vec3').mul(texel.rgb).div(max(.35,texel.a)),texel.a)
+    const bare=texel.rgb.div(max(.35,texel.a)).toVar(),colour=attribute<'vec3'>('color','vec3').mul(tint).toVar()
+    if(level){
+      // Far trees are one picture. Only the birch has a trunk pale enough to take a tint.
+      const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))
+      colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))
+    }
+    return vec4(bare.mul(colour),texel.a)
   })()
   // Cells count from the top left, and the proxies fill the lower half.
   const cell=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)

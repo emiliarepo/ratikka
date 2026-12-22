@@ -1,7 +1,7 @@
 // Optional cell detail for the reclamation site at Koirasaaret.
 import * as T from 'three'
 import {Fn,abs,attribute,float,floor,fwidth,length,mix,normalGeometry,positionGeometry,smoothstep,varying,vec3} from 'three/tsl'
-import {speckAt} from '../../../render/gpu/grain.js'
+import {grain3} from '../../../render/gpu/grain.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {finite,list,record} from '../../../core/rc.js'
@@ -220,7 +220,7 @@ export function createNiemi(){
   // switch detail, with wet feet on the granite and snow on top faces.
   mat.colorNode=Fn(()=>{
     const one=float(1),site=varying(positionGeometry),cap=varying(abs(normalGeometry.y)),stepM=length(fwidth(site)).toVar()
-    const fleck=(size:number)=>speckAt(floor(site.mul(size))).sub(.5)
+    const fleck=(size:number)=>grain3(site.mul(size)).sub(.5)
     const fine=fleck(39).mul(one.sub(smoothstep(.012,.065,stepM)))
     const rough=fleck(6).mul(one.sub(smoothstep(.05,.26,stepM))).toVar()
     const dry=smoothstep(.22,.85,site.y.add(rough.mul(.08))).toVar()

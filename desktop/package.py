@@ -58,7 +58,7 @@ def runtime(target):
 def policy():
     retry = base64.b64encode(hashlib.sha256(b'location.reload()').digest()).decode()
     return ("default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
-            "connect-src 'self' blob: https://opendata.fmi.fi; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob:; "
+            "connect-src 'self' blob: https://opendata.fmi.fi https://rata.digitraffic.fi; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob:; "
             "style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; script-src 'self'; "
             f"script-src-attr 'unsafe-hashes' 'sha256-{retry}'")
 

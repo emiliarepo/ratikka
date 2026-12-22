@@ -12,6 +12,7 @@ import {sourceSornainenADoor as a} from '../web/stations/metro/admission/source-
 import {createSornainenABank} from '../web/stations/metro/sornainen/a-bank.js'
 import {createSornainenNorthApron} from '../web/stations/metro/sornainen/north-apron.js'
 import {createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js'
+import {bankHall} from '../web/stations/metro/central/hall.js'
 import {createKalasatama} from '../web/stations/metro/kalasatama/index.js'
 import {createKulosaari} from '../web/stations/metro/kulosaari/index.js'
 import {createKulosaariNativeA} from '../web/stations/metro/kulosaari/native-a.js'
@@ -41,7 +42,7 @@ test('Every served platform accepts the train doors and a walk after Continue',{
     const atlas=easternAccessScene('light',fit,true,true),routes=verifyEastInventory(data,eastRoutes(true))
     ground.eastAccess=atlas.street
     const east=easternRooms(atlas,ground,routes)
-    const {mappedWalks:walks,openings}=stationRooms(stations,portals,bank,id=>east.rooms.get(id))
+    const {mappedWalks:walks,openings}=stationRooms(stations,portals,[bankHall(bank)],id=>east.rooms.get(id))
     const [tap]=stations
     const tapiola=createTapiola(tap,'light',{platform:tap.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1},true,true)
     const models=[createStations(stations.slice(0,11),'light',true,stations,openings,true,tapiola,true,apron),

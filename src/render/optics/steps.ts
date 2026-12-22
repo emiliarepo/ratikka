@@ -240,8 +240,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // blocks the sun. Same diffuse terms as the materials, without the albedo.
   const farShade=Fn(([p,z]:[V3,F])=>{
     const share=float(1).toVar(),q=u.sunClip.mul(vec4(p,1)).xyz.toVar()
-    const inside=step(vec3(0),q).mul(step(q,vec3(1))).toVar()
-    If(inside.x.mul(inside.y).mul(inside.z).lessThan(.5),()=>{
+    const rim=min(q,one.sub(q)).toVar(),gap=min(rim.x,rim.y,rim.z).toVar()
+    // Still water shades itself inside the detailed map, fading out over this rim.
+    const sea=abs(u.height.add(dot(p,u.vertical)).sub(.2)).lessThan(z.mul(.0002).add(.03)).toVar()
+    const part=select(sea,one.sub(smoothstep(0,.13,gap)),step(gap,0)).toVar()
+    If(part.greaterThan(0),()=>{
       const n=normalAt(p,place).toVar(),facing=max(0,dot(n,u.sunEye)).toVar()
       If(facing.greaterThanEqual(.01),()=>{
         const s=u.distantClip.mul(vec4(p.add(n.mul(z.mul(.0012).add(.35))),1)).xyz.toVar(),edge=min(s,vec3(1).sub(s)).toVar()
@@ -251,7 +254,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           for(const [x,y] of [[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]])lit.addAssign(passes(maps.distantSun,s.add(vec3(t.mul(x),t.mul(y),u.towardsSun))))
           const fill=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar(),kept=fill.div(fill.add(u.beam.mul(facing)))
           const fog=exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())
-          share.assign(mix(1,luminance(kept),valid.mul(one.sub(lit.mul(.25))).mul(fog).mul(u.distant)))
+          // Water mostly mirrors the sky, so a shadow takes less from it than from land.
+          share.assign(mix(1,select(sea,.8,luminance(kept)),part.mul(valid).mul(one.sub(lit.mul(.25))).mul(fog).mul(u.distant)))
         })
       })
     })

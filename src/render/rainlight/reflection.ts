@@ -1,6 +1,6 @@
 import {Vector3,type RenderTarget,type Scene,type PerspectiveCamera} from 'three'
 import type {Display} from '../gpu/display.js'
-import {copyEye} from '../gpu/passes.js'
+import {copyEye} from '../depth.js'
 
 const direction=new Vector3()
 export function reflectFloor(camera:PerspectiveCamera,eye:PerspectiveCamera,floor:number){

@@ -293,7 +293,6 @@ test('only exposed generated sills change, with stable entry, fitted frames and 
   assert.deepEqual(atlas(h,{landmark:'custom'}),old)
   const fitted={ratu:285,year:1900}
   assert.deepEqual(atlas(h,fitted),atlas(undefined,fitted))
-  assert.deepEqual(atlas(new Int16Array(193**2).fill(325)),old)
   const drop=h.slice()
   drop.fill(0,97*193,98*193)
   assert.deepEqual(atlas(drop),next) // exterior crest still corroborates the sill
@@ -301,6 +300,39 @@ test('only exposed generated sills change, with stable entry, fitted frames and 
   assert.deepEqual(atlas(drop),old)
   kit.fronts={stepped:[{wall:[-288,-96,-277,-96],shops:[],doors:[{x:1}]}]}
   assert.deepEqual(atlas(h),old)
+  kit.plaster.dispose()
+})
+
+test('a shop front the street has climbed past becomes a cellar window, then plain wall',()=>{
+  const kit=buildingKit({})
+  const tri=new Int16Array(shell(rect(0,0,11,12)))
+  function bays(height?:number){
+    const h=height===undefined?undefined:new Int16Array(193**2).fill(height)
+    const mesh=kit.build({x:-96,z:-96,buildings:[{...block,tri}],h},new Set())
+    assert.ok(mesh)
+    const data=openingData(mesh.geometry)
+    assert.ok(data)
+    const all=Array.from(data)
+    mesh.geometry.dispose()
+    return {street:[4,16,40].map(i=>all.slice(i,i+4)),upper:all.filter((_,i)=>i%12>=8)}
+  }
+  const open=bays(),low=bays(110),cellar=bays(180),buried=bays(280)
+  for(const bay of low.street)assert.ok(bay[0]>100) // still a shop front
+  for(const bay of cellar.street){
+    assert.equal(bay[3],85)
+    assert.ok(bay[0]>0&&bay[0]<60)
+    assert.ok(bay[1]/255*4>1.8) // its sill clears the pavement
+  }
+  for(const bay of buried.street)assert.deepEqual(bay,[0,0,0,0])
+  for(const next of [low,cellar,buried])assert.deepEqual(next.upper,open.upper)
+  // The slight lean of a surveyed wall makes no difference.
+  const upright=tri.slice()
+  for(let i=0;i<tri.length;i+=3)if(tri[i+1]===1200)tri[i+2]+=2
+  for(const bay of bays(280).street)assert.deepEqual(bay,[0,0,0,0])
+  tri.set(upright)
+  // A mapped shop on another wall does not spare this one.
+  kit.fronts={[block.id]:[{wall:[0,0,11,0],shops:[],doors:[{x:9.625}]}]}
+  for(const bay of bays(280).street)assert.deepEqual(bay,[0,0,0,0])
   kit.plaster.dispose()
 })
 
@@ -375,7 +407,7 @@ const pack=process.env.UPHILL_CITY
 if(pack)test('compare stock opening atlases across the packed city',()=>{
   const kit=buildingKit({})
   kit.fronts=JSON.parse(readFileSync(pack+'/fronts.json','utf8'))
-  let tiles=0,buildings=0,openings=0,affected=0,raised=0,upper=0,shops=0,entries=0,dressed=0,clear=0
+  let tiles=0,buildings=0,openings=0,affected=0,raised=0,upper=0,shops=0,entries=0,dressed=0,clear=0,sunk=0
   for(const key of readdirSync(pack+'/tiles').filter(k=>k.endsWith('.rc'))){
     const tile=hydrate(JSON.parse(gunzipSync(readFileSync(pack+'/tiles/'+key)).toString()))
     tiles++
@@ -415,12 +447,21 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
         if(!a[i])continue
         openings++
         if(a[i+1]===c[i+1])continue
-        assert.ok(c[i+1]>a[i+1]&&c[i+1]<c[i+2])
+        // A shop front below the street becomes a cellar window or plain wall.
+        const below=!c[i]||c[i+3]===85&&a[i+3]!==85
+        if(!below)assert.ok(c[i+1]>a[i+1]&&c[i+1]<c[i+2])
         count++
         for(let j=0;j<q.count;j+=3){
           const start=Math.floor(Math.abs(q.getW(j))/4)*4
           if(!start||i<start||i>=start+4*f.getZ(j)*f.getW(j))continue
           const row=((i-start)/4)%f.getZ(j)
+          if(below){
+            assert.equal(row,0,key+' '+b.id+' loses an opening above the ground floor')
+            assert.ok([3,26,41].includes(a[i+1]),key+' '+b.id+' loses an opening that is no shop front')
+            assert.ok(!c[i]||c[i+1]<c[i+2])
+            sunk++
+            break
+          }
           if(a[i+1]===3){
             assert.equal(row,0)
             assert.equal(a[i],c[i])
@@ -441,7 +482,7 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
   }
   kit.plaster.dispose()
   assert.ok(dressed&&clear&&entries)
-  console.log({tiles,buildings,openings,affected,raised,upper,shops,entries,dressed,clear})
+  console.log({tiles,buildings,openings,affected,raised,upper,shops,entries,dressed,clear,sunk})
 })
 
 test('a foundation can bring an existing door into the vertical threshold survey',()=>{

@@ -498,7 +498,7 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
       if(Math.abs(y-upper[1])>.48||s<west-2||s>8.5||d<left[1]-.65||d>south+.5)return
       if(covered([s,d])||probe.body(from,target,false))return false
     },
-    additionalStationRoomCuts:lifts?()=>[lifts.roomCut()]:undefined,
+    additionalStationRoomCuts:lifts?()=>[lifts.roomCut()]:undefined,seaCut:lifts?harbourNativeSeaCut:undefined,
     fitTile:(tile:Parameters<typeof cutStreetShell>[0])=>cutStreetShell(tile,{...shell,prisms:[
       {vertices:ceilingPlan.map(([s,d])=>xy(s,d)),y:[upper[1]-.02,ceil+.04]},
     ]}),

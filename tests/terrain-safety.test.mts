@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import {readFileSync,readdirSync,statSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {vec2,vec4} from 'three/tsl'
+import {diagonal} from '../web/town/ground/edges/shader.js'
 import {calm} from './calm-sky.mjs'
+import {valueOf} from './tsl-value.mjs'
 
 const root=fileURLToPath(new URL('..',import.meta.url))
 
@@ -51,4 +54,20 @@ test('far terrain preserves shared strip edges and the last partial row after ev
     kit.cull(5000,5000,100)
     assert.equal(kit.distant.children.length,0)
   }
+})
+
+test('a kerb or band of stone that crosses a square of the ground grid slantwise keeps its width',()=>{
+  // Crossings on the north, east, south and west side.
+  const at=(id:readonly number[],u:number,v=u)=>valueOf(diagonal(vec4(...id),vec4(.6,.4,.4,.6),vec2(u,v)))[0]
+  for(const strip of [12,5]){
+    // The strip runs from NW to SE, and leaves one material in the corner NE and one in SW.
+    const middle=(u:number)=>at([strip,1,strip,2],u,1-u)
+    assert.equal(middle(.5),strip)
+    assert.deepEqual([middle(.95),middle(.05)],[1,2])
+    let width=0
+    for(let u=.5;u<300;u++)if(middle(u/300)===strip)width+=Math.SQRT2/300
+    assert.ok(width>.25,`${width} of a cell wide`)
+  }
+  // The other way, between equal corners.
+  assert.deepEqual([at([1,12,1,12],.05),at([1,12,1,12],.5),at([1,12,1,12],.95)],[1,12,1])
 })

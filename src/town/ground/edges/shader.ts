@@ -1,5 +1,5 @@
 import type {Node,TextureNode} from 'three/webgpu'
-import {If,abs,bool,clamp,dot,float,floor,fract,fwidth,int,ivec2,max,mix,select,smoothstep,step,vec2,vec4} from 'three/tsl'
+import {If,abs,bool,clamp,dFdx,dFdy,dot,float,floor,fract,int,ivec2,max,mix,select,smoothstep,step,vec2,vec4} from 'three/tsl'
 import {among} from '../../../render/gpu/nodes.js'
 
 type F=Node<'float'>
@@ -42,6 +42,16 @@ function strip(ids:Four,code:Four,t:Four,f:Node<'vec2'>){
   return result
 }
 
+/** Whether a strip runs from corner to corner. Where both pairs match, only a kerb or tram bed is a strip. */
+const crossing=(pair:Node<'vec2'>,other:Node<'vec2'>)=>
+  pair.x.equal(pair.y).and(other.x.notEqual(other.y).or(among(pair.x,12,13)))
+// Such a strip leaves two corners. Cut off each of them alone, or the strip shrinks to a point.
+export function diagonal(ids:Four,t:Four,f:Node<'vec2'>){
+  const even=crossing(ids.xz,ids.yw).toVar(),first=select(even,vec4(0,1,0,0),vec4(1,0,0,0)).toVar()
+  const cut=(corner:Four)=>chord(abs(corner.sub(corner.yzwx)).mul(t).toVar(),f).lessThan(0).xor(corner.x.greaterThan(0))
+  return select(cut(first),select(even,ids.y,ids.x),select(cut(first.zwxy),select(even,ids.w,ids.z),select(even,ids.x,ids.y)))
+}
+
 const link=(u:F,code:F,left:F,right:F)=>select(code.lessThanEqual(33),select(u.lessThan(code.sub(.5).div(33)),left,right),
   select(u.lessThan(firstOf(pairOf(code))),left,select(u.greaterThan(lastOf(pairOf(code))),right,
     select(code.greaterThanEqual(134),float(13),float(12)))))
@@ -50,6 +60,9 @@ const link=(u:F,code:F,left:F,right:F)=>select(code.lessThanEqual(33),select(u.l
  * which of the four materials around it that is. Order around a centre-to-centre
  * square is NW, NE, SE, SW. */
 export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'vec2'>,id:F){
+  // Every cell has its own chord, so the screen-space change of its distance
+  // jumps between cells. Step the position across a pixel on one chord instead.
+  const dx=dFdx(groundUV).toVar(),dy=dFdy(groundUV).toVar()
   const grid=groundUV.add(.5).toVar(),ij=ivec2(floor(grid)).toVar(),f=fract(grid).toVar()
   const at=(map:TextureNode,x:number,y:number)=>map.load(ij.add(ivec2(int(x),int(y)))) as unknown as Four
   const a=at(edges,0,0).toVar(),b=at(edges,1,0).toVar(),c=at(edges,1,1).toVar(),d=at(edges,0,1).toVar()
@@ -70,13 +83,16 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
     const corner=sum(holds(ids,12).add(holds(ids,13))).greaterThan(0)
     If(count.lessThan(4).and(hasCurb.and(hasBed).not()).and(hasCurb.or(hasBed).or(count.equal(3).and(corner))),()=>{
       result.assign(strip(ids,code,t,f))
+    }).ElseIf(count.equal(4).and(hasCurb.or(hasBed).not()).and(crossing(ids.xz,ids.yw).xor(crossing(ids.yw,ids.xz))),()=>{
+      result.assign(diagonal(ids,t,f))
     }).ElseIf(count.equal(2).and(hasCurb.not()).and(hasBed.not()),()=>{
       const other=select(t.x.greaterThan(0),ids.y,select(t.y.greaterThan(0),ids.z,ids.w)).toVar()
       const away=chord(t,f).toVar(),first=away.greaterThanEqual(0).toVar()
       result.assign(select(first,ids.x,other))
       second.assign(select(first,other,ids.x))
       If(second.notEqual(result),()=>{
-        blend.assign(float(1).sub(smoothstep(0,max(fwidth(away),.004),abs(away))).mul(.5))
+        const across=(d:Node<'vec2'>)=>abs(chord(t,f.add(d)).sub(away))
+        blend.assign(float(1).sub(smoothstep(0,max(across(dx).add(across(dy)),.004),abs(away))).mul(.5))
       })
     }).ElseIf(count.greaterThan(0),()=>{
       // Fan from the centre for saddles and multi-way junctions. Adjacent

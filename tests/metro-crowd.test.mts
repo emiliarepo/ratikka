@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { createCrowd, type CrowdFrame } from '../web/life/metro-crowd/index.js';
+import { metroPeople } from '../web/life/metro-crowd/bodies.js';
 import { cast, pose } from '../web/life/metro-crowd/cast.js';
 import type { Station } from '../web/stations/parts/platforms/index.js';
 
@@ -48,7 +49,7 @@ test('Both directions keep the boarding strip, landing and furniture clear throu
 
 for (const quality of ['light', 'high'] as const) {
   test(quality + ' keeps poses stable across seeks, redraws and station culling', () => {
-    const crowd = createCrowd([station], obstacles, quality, 15);
+    const crowd = createCrowd([station], obstacles, quality, 15, metroPeople());
     const scene = new T.Scene();
     scene.add(crowd.group);
     function snapshot(input: CrowdFrame) {
@@ -77,7 +78,7 @@ for (const quality of ['light', 'high'] as const) {
 }
 
 test('Walking through a commuter hides only that body and preserves the cast on return', () => {
-  const crowd = createCrowd([station], obstacles, 'high', 15);
+  const crowd = createCrowd([station], obstacles, 'high', 15, metroPeople());
   const platform = cast(station, obstacles, true, 15)[0];
   const person = platform.people.find((p) => p.role.kind === 'wait')!;
   const [x, y, z] = platform.at(person.x, person.inset);

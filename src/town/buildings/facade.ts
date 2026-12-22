@@ -417,8 +417,9 @@ export function createFacade(u:SkyUniforms,grains:Texture){
             transom.mulAssign(smoothstep(.15,.19,inset.x.sub(.5)))
           }).ElseIf(rhythm.greaterThan(.8),()=>{
             // A paired casement with a masonry pier and a common recessed head.
+            // The pier stops at the frame instead of running up the whole storey.
             const pier=line(x,.041,dd.x).toVar()
-            wall.assign(mix(wall,trim,pier.mul(.26)))
+            wall.assign(mix(wall,trim,pier.mul(outer).mul(.26)))
             inner.mulAssign(one.sub(pier))
             vertical.assign(line(abs(abs(inset.x.sub(.5)).sub(.194)),.011,dd.x))
           }).ElseIf(rhythm.greaterThan(.5),()=>{

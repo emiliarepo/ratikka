@@ -6,6 +6,39 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.5.0',
+    date:'2026-12-22',
+    notes:[
+      'Everybody in the city has a new body, face and pair of hands. People differ in age, height, build, skin, hair and clothes, and keep the same face all year.',
+      'The new people also wait on Metro platforms, ride the trains and stand around Pasila’s hall, and lamps light them after dark.',
+      'A minimap in the corner shows your line, the stops and the vehicles around you on computers and tablets. Click it for the full map, or turn it off under Graphics in Settings.',
+      'The track signs of Helsinki Central show the time, line and destination of the next train.',
+      'The departure board of Pasila no longer lists the same train three times.',
+      'The inspectors finally hold their curling brooms, and nobody stands in the way of the stone.'
+    ]
+  },
+  {
+    version:'2.4.2',
+    date:'2026-12-22',
+    notes:[
+      'With real-time trains on, I and P trains no longer go missing, and station boards list every departure in order.',
+      'At Helsinki Central travellers wait by the train doors, step aboard and get off. Pasila’s hall has walkers, benches in use and a queue at the kiosk.',
+      'Houses lost the dark bars and pale strips across their windows, and shops on steep streets no longer sink into the pavement.',
+      'The Kruunuvuori and Merihaka bridges cast their own shadow on the sea.',
+      'Birch trunks stay white in autumn and winter. They had been turning pink.',
+      'Kerbs and stone edges along the tracks are smoother and no longer carry rows of dots.'
+    ]
+  },
+  {
+    version:'2.4.1',
+    date:'2026-12-22',
+    notes:[
+      'Trams on line 15 and trains to the airport no longer lose the whole picture for a moment when they enter a tunnel.',
+      'Roofs and signs at Myyrmäki, Pohjois-Haaga and Tapanila no longer reach into passing trains.',
+      'The desktop previews also follow the real I and P trains.'
+    ]
+  },
+  {
     version:'2.4.0',
     date:'2026-12-22',
     notes:[

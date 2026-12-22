@@ -1,7 +1,7 @@
 import {reflectFloor,drawReflection} from './reflection.js'
+import {copyEye} from '../depth.js'
 import * as T from 'three'
 import type {Display} from '../gpu/display.js'
-import {copyEye} from '../gpu/passes.js'
 import {mirrorNormal,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
 import type {Sky,Season,Weather} from '../weather.js'
 

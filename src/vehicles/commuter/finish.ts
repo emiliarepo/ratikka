@@ -131,11 +131,10 @@ const coat = seen((sum) => {
   }).ElseIf(f.greaterThan(2.5).and(f.lessThan(3.5)), () => {
     sum.assign(print.mul(1.65));
   }).ElseIf(f.greaterThan(3.5).and(f.lessThan(5.5)), () => {
-    const forward = code.mul(leading).greaterThan(0);
-    If(f.lessThan(4.5).and(forward), () => {
-      sum.assign(vec3(3, 2.55, 1.67));
-    }).ElseIf(f.greaterThanEqual(4.5).and(forward.not()), () => {
-      sum.assign(vec3(1.7, 0.009, 0.012));
+    // Without a direction the vehicle stands inside the train and shows no lamps.
+    const ahead = f.lessThan(4.5);
+    If(code.mul(leading).mul(select(ahead, 1, -1)).greaterThan(0), () => {
+      sum.assign(select(ahead, vec3(3, 2.55, 1.67), vec3(1.7, 0.009, 0.012)));
     });
   }).ElseIf(f.greaterThan(5.5), () => {
     sum.addAssign(print.mul(night.add(0.25)));

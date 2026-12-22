@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {clockAt,LiveTrains,readTrains,readTrips} from '../web/travel/live-trains.js'
+import {AFTER,AHEAD,BEFORE,clockAt,LiveTrains,readTrains,readTrips} from '../web/travel/live-trains.js'
 import {helsinkiTime} from '../web/travel/session.js'
 import {liveDepartures} from '../web/stations/rail/live-departures.js'
 import type {Berth} from '../web/stations/rail/berths.js'
@@ -14,8 +14,8 @@ const stop=(station:string,minutes:number,track='1',more={})=>['ARRIVAL','DEPART
 const loop=(line:string,start:number,more={},pasila={})=>({trainNumber:8892,trainType:'HL',commuterLineID:line,cancelled:false,...more,
   timeTableRows:[...stop('HKI',start).slice(1),...stop('PSL',start+5,'2',pasila),...stop('LEN',start+30),...stop('PSL',start+55,'10'),...stop('HKI',start+60).slice(0,1)]})
 const berth=(end:string,line='I'):Berth=>({key:line+'-0',keys:[line+'-0'],index:1,line,name:'Pasila',sv:'Böle',track:'9',stop:0,side:1,
-  to:[end,end],at:()=>({x:0,y:0,z:0,tx:1,tz:0})})
-const stored:Departures=({line,to,track},at)=>[{line,to,track,scheduled:at,expected:at,cancelled:false}]
+  calls:[{key:line+'-0',index:1,line,to:[end,end]}],at:()=>({x:0,y:0,z:0,tx:1,tz:0})})
+const stored:Departures=({calls:[{line,to}],track},at)=>[{line,to,track,scheduled:at,expected:at,cancelled:false}]
 const answer=(value:unknown,status=200)=>()=>Promise.resolve(new Response(JSON.stringify(value),{status}))
 
 test('a loop train leaves a station twice, each time for another place',()=>{
@@ -39,6 +39,48 @@ test('boards show the real train, its track, delay and cancellation',async()=>{
   assert.deepEqual(boards(berth('Helsinki'),clock,1).map(d=>[d.track,d.scheduled-clock]),[['10',51*60]])
 })
 
+/** Answers like Fintraffic: "before" a departure is the time that is left until it. */
+function fintraffic(url:string){
+  const {pathname,searchParams}=new URL(url),station=pathname.split('/').at(-1)
+  const [before,after]=['before','after'].map(side=>Number(searchParams.get('minutes_'+side+'_departure'))*60e3)
+  return Array.from({length:40},(_,i)=>loop('I',i*10-203)).filter(train=>train.timeTableRows.some(row=>{
+    const left=Date.parse(row.scheduledTime)-now
+    return row.stationShortCode===station&&row.type==='DEPARTURE'&&left<=before&&-left<=after
+  }))
+}
+
+test('no train is missing from the answers we ask for',async()=>{
+  const source=new LiveTrains(url=>answer(fintraffic(String(url)))(),()=>now),settle=()=>new Promise(done=>setTimeout(done,5))
+  source.at('PSL',clock);source.through('LEN',clock)
+  await settle()
+  const minutes=(times:readonly number[])=>times.map(t=>Math.round((t-now)/60e3)).sort((a,b)=>a-b)
+  // Outbound trains leave Pasila at 2, 12, 22 ... minutes from now.
+  assert.deepEqual(minutes((source.at('PSL',clock)??[]).filter(t=>t.calls.includes('LEN')).map(t=>t.scheduled)),[2,12,22,32,42,52])
+  const passes=minutes((source.through('LEN',clock)??[]).map(t=>t.scheduled.departures[2]))
+  const all=Array.from({length:60},(_,i)=>i*10-303).filter(m=>m>=-BEFORE/60&&m<=AFTER/60)
+  assert.deepEqual(passes,all)
+})
+
+test('the stored timetable fills the rows after the last train we know',async()=>{
+  const source=new LiveTrains(answer([loop('I',7),loop('I',57)]),()=>now),boards=liveDepartures(source,stored)
+  source.at('PSL',clock)
+  await new Promise(done=>setTimeout(done,5))
+  assert.deepEqual(boards(berth('Lentoasema'),clock,2).map(d=>[d.track,d.scheduled-clock]),[['2',12*60],['9',AHEAD]])
+})
+
+test('a sign for a whole track shows long-distance trains from it, and no others',async()=>{
+  const far={trainNumber:47,trainType:'IC',commuterLineID:'',cancelled:false,
+    timeTableRows:[...stop('HKI',4,'8').slice(1),...stop('OL',400).slice(0,1)]}
+  const unknown={...far,trainNumber:99,timeTableRows:[...stop('HKI',3,'8').slice(1),...stop('XX',400).slice(0,1)]}
+  const source=new LiveTrains(answer([far,unknown,loop('I',7)]),()=>now)
+  const boards=liveDepartures(source,()=>[],new Map([['IC 47',['Oulu','Uleåborg']]]))
+  source.at('HKI',clock)
+  await new Promise(done=>setTimeout(done,5))
+  const platform={name:'Helsinki',track:'8',calls:[{key:'N-0',index:0,line:'IC',to:['Rovaniemi','Rovaniemi']}],whole:true} as const
+  assert.deepEqual(boards(platform,clock,3).map(d=>[d.line,d.to[0],d.track,d.scheduled-clock]),[['IC 47','Oulu','8',240]])
+  assert.deepEqual(boards({...platform,track:'1'},clock,3).map(d=>[d.line,d.to[0]]),[['I','Lentoasema']])
+})
+
 test('it asks rarely, sends nothing personal and falls back quietly',async()=>{
   let time=now,reply=answer([loop('I',5)])
   const asked:[string,RequestInit|undefined][]=[]
@@ -54,10 +96,10 @@ test('it asks rarely, sends nothing personal and falls back quietly',async()=>{
   assert.ok(asked[0][0].startsWith('https://rata.digitraffic.fi/api/v1/live-trains/station/PSL?'))
   assert.equal(asked[0][1]?.credentials,'omit')
   assert.equal(asked[0][1]?.referrerPolicy,'no-referrer')
-  assert.equal(source.at('PSL',at())?.length,2)
+  assert.equal(source.at('PSL',at())?.length,1)
   reply=()=>Promise.reject(new TypeError('offline'))
   time+=60e3
-  assert.equal(source.at('PSL',at())?.length,2)
+  assert.equal(source.at('PSL',at())?.length,1)
   await settle()
   time+=150e3
   assert.equal(source.at('PSL',at()),undefined)

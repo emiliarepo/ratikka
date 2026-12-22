@@ -24,7 +24,7 @@ See the [X54 desk](#x54-drivers-desk) for mouse and touch controls or [gamepad](
 
 On a tram, press **C** to cycle views. Choose **1** for the driver, **2** for a window seat, **3** for the aisle, **4** to follow, **5** for trackside or **6** for the front window. Drag to look around. Scroll or pinch to zoom. Press **V** to reset the view.
 
-Press **H** to hide or restore instruments. Open the city map with **M** or press **G** to explore in [Bird mode](#bird-mode) while the journey stays paused.
+Press **H** to hide or restore instruments. Open the city map with **M** or a click on the minimap, or press **G** to explore in [Bird mode](#bird-mode) while the journey stays paused.
 
 ### Walking and looking around
 
@@ -71,6 +71,7 @@ Letters refer to the standard face positions. A is south, B east, X west and Y n
 | Walking | Left stick moves. Hold the left stick button to run. X waits for a tram near a stop. Either shoulder button toggles instruments. |
 | Camera | Right stick looks around. Click it to centre. Y changes view. D-pad up and down zoom, left toggles instruments and right enters Bird mode. |
 | Bird mode | Left stick flies, RT climbs and LT descends. Hold the left stick button for fast movement. A toggles cruise, X toggles orbit, RB changes pace and Y returns. |
+| Photo mode | Flies like Bird mode. A saves a photo, X toggles orbit, RB changes pace, D-pad left hides controls and Y returns. |
 
 Settings → Controls includes a gamepad switch, independent look speed and vertical inversion, and an A/X swap during play. Menu bindings stay fixed. Use another input device to re-enable a disabled gamepad. Free text search still needs text input. A browser may require a trusted mouse, touch or keyboard gesture for audio or fullscreen.
 
