@@ -342,8 +342,12 @@ vec3 eyeAt(vec2 uv){
 // blocks the sun. Same diffuse terms as the materials, without the albedo.
 float farShade(vec3 p,float z){
   vec3 q = (sunClip*vec4(p,1.)).xyz;
-  vec3 inside = step(vec3(0.),q)*step(q,vec3(1.));
-  if(inside.x*inside.y*inside.z>.5)return 1.;
+  vec3 rim = min(q,1.-q);
+  float gap = min(min(rim.x,rim.y),rim.z);
+  // Still water shades itself inside the detailed map, fading out over this rim.
+  bool sea = abs(vertical.w+dot(p,vertical.xyz)-.2)<.03+.0002*z;
+  float share = sea?1.-smoothstep(.0,.13,gap):step(gap,0.);
+  if(share<=0.)return 1.;
   vec3 a = eyeAt(vUv+vec2(pixel.x,0.))-p, b = p-eyeAt(vUv-vec2(pixel.x,0.));
   vec3 c = eyeAt(vUv+vec2(0.,pixel.y))-p, d = p-eyeAt(vUv-vec2(0.,pixel.y));
   vec3 n = cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d);
@@ -360,7 +364,9 @@ float farShade(vec3 p,float z){
   vec3 fill = mix(groundFill,skyFill,.5+.5*dot(n,fillEye));
   vec3 kept = fill/(fill+beam*facing);
   float fog = exp(-z*z*haze*haze);
-  return mix(1.,dot(kept,vec3(.2126,.7152,.0722)),valid*(1.-lit*.25)*fog*distant);
+  // Water mostly mirrors the sky, so a shadow takes less from it than from land.
+  float left = sea?.8:dot(kept,vec3(.2126,.7152,.0722));
+  return mix(1.,left,share*valid*(1.-lit*.25)*fog*distant);
 }
 `+cinemaShader+`
 void main(){

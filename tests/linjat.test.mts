@@ -98,6 +98,9 @@ test('depot runs are never on offer, but one that is already selected keeps its 
   assert.deepEqual(keys(null,'3H'),[])
   assert.deepEqual(keys(runs[1]),['3-0','3H-0'])
   assert.deepEqual(atPlatform(runs,'H1').map(d=>d.key),['3-0'])
+  // The H train is a line, although a tram on its way to a depot shows the same letter.
+  const train=service('H',{key:'h-0',vehicle:'sm5'})
+  assert.deepEqual(lineRows([...runs,train],null,'').map(d=>d.key),['3-0','h-0'])
 })
 
 test('the whole network draws every line on offer, of every kind',()=>{

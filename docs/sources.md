@@ -308,3 +308,7 @@ Which track every train used, and when it came and left, from Fintraffic's [trai
 | --- | --- |
 | 15 December 2026, a Tuesday | `a06c1bae80ff166c76f4d2422982619ac56f2f12ec65656468fd2dfca61afcee` |
 | 19 December 2026, a Saturday | `5a3648823315da631cafc87e3d0464f91d36efa06b50436dadbcbec9cf1e0d7e` |
+
+#### Long-distance trains
+
+`python -m compiler.sources.rails.long_distance OUTPUT` fetches the trains and their vehicles for the week from 14 December 2026, from `trains/DATE` and `compositions/DATE` at `https://rata.digitraffic.fi/api/v1`, under the same licence. It keeps the times and tracks at Helsinki, Pasila, Tikkurila and Leppävaara, and leaves out museum trains and cancelled ones. The answer is 876 trains, SHA-256 `f117cee99d3de536da2dfbf8747abd0b0cc2a42e52218523675a221d3655e7b9`. Fintraffic can correct old days, so a new download can have another hash.

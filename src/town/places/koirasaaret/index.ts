@@ -220,10 +220,19 @@ export function createNiemi(){
       varying vec3 sitePos;
       varying float cap;
       uniform float niemiSnow;
-      float fleck(vec3 p){
-        vec3 a=fract(floor(p)*vec3(.1031,.1030,.0973));
+      float speck(vec3 p){
+        vec3 a=fract(p*vec3(.1031,.1030,.0973));
         a+=dot(a,a.yzx+33.33);
         return fract((a.x+a.y)*a.z);
+      }
+      // Blend the corners of each cell, or posts and fences turn into checkers.
+      float fleck(vec3 p){
+        vec3 i=floor(p),f=smoothstep(0.,1.,p-i);
+        vec2 e=vec2(0.,1.);
+        vec4 low=vec4(speck(i),speck(i+e.yxx),speck(i+e.xyx),speck(i+e.yyx));
+        vec4 high=vec4(speck(i+e.xxy),speck(i+e.yxy),speck(i+e.xyy),speck(i+1.));
+        vec4 z=mix(low,high,f.z);
+        return mix(mix(z.x,z.y,f.x),mix(z.z,z.w,f.x),f.y);
       }
     `+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>

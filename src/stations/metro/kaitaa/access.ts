@@ -1,5 +1,6 @@
+import {stationRoom,type Site} from '../../room.js'
 import {Box3,Group,ShapeUtils,Triangle,Vector2,Vector3} from 'three'
-import {localSurface,type Ground,type Tile} from '../../../town/ground/spatial.js'
+import {localSurface,type Tile} from '../../../town/ground/spatial.js'
 import {occupied} from '../../../town/buildings/walls.js'
 import {footprint} from '../../parts/access/footprint.js'
 import {cutStreetShell} from '../../parts/access/shell-opening.js'
@@ -39,26 +40,26 @@ export function kaitaaRoom(stations:readonly Station[],quality:'light'|'high'){
   return localRoom(station,buildAccess(station,quality,true))
 }
 
-export async function kaitaaTerrainRoom(stations:readonly Station[],quality:'light'|'high',
-  city:{ground:Ground;reader:{read(key:string):Promise<Tile>};suppressed:Set<string>},defer=false){
+export async function open({stations,quality,ground,reader,suppressed,onApproach}:Site){
   const station=stations.find(s=>s.id==='2000108')
   if(!station)throw Error('Missing Kaitaa platform')
-  const tile=await city.reader.read(streetTile).catch(()=>undefined)
-  const fit=await fitKaitaaStreet(station,quality,'15-0',tile,defer)
+  const tile=await reader.read(streetTile).catch(()=>undefined)
+  const fit=await fitKaitaaStreet(station,quality,'15-0',tile,onApproach)
   if(!fit.open){
     console.warn(fit.reason)
-    return {room:fit.room}
+    return stationRoom(fit.room)
   }
   const {room,door}=fit
   // The view draws its own glazed front. Collision keeps the mapped walls.
-  const replaced=!city.suppressed.has(shell)
-  if(replaced)city.suppressed.add(shell)
+  const replaced=!suppressed.has(shell)
+  if(replaced)suppressed.add(shell)
   function dispose(){
-    if(replaced)city.suppressed.delete(shell)
+    if(replaced)suppressed.delete(shell)
     room.dispose()
   }
-  return {door,room:{...localRoom(station,room),streetSight:([,y]:Point)=>y>hall-2,
-    ...connectHall(station,city.ground,[door],dispose,()=>room.world(-5,platform,-3.4))}}
+  return stationRoom({...localRoom(station,room),streetSight:([,y])=>y>hall-2,
+    street:{cut:door.terrainCut,fitTile:door.fitTile},
+    ...connectHall(station,ground,[door],dispose,()=>room.world(-5,platform,-3.4))})
 }
 
 function localRoom(station:Station,room:ReturnType<typeof kaitaaAccess>){

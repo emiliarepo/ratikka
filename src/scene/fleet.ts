@@ -13,7 +13,7 @@ import {displayService} from '../travel/depot.js'
 import {numberFor,type Session,type SessionTraffic,type Train} from '../travel/session.js'
 import type {Pose,Route,Routes} from '../core/route.js'
 import type {Rider,Position} from '../vehicles/saloon/index.js'
-import {interior,isWork,valmetLine,type Stock} from '../vehicles/stock.js'
+import {interior,isScenery,valmetLine,type Stock} from '../vehicles/stock.js'
 import type {Service} from '../vehicles/artic/index.js'
 import {sectionPoint} from '../vehicles/valmet/spec.js'
 import {createTram as restaurantCar} from '../vehicles/sparakoff/index.js'
@@ -230,8 +230,8 @@ export class Fleet{
     for(let ti=0;ti<game.traffic.length;ti++){
       const entry=game.traffic[ti]
       const stock=entry.stock??'x54'
-      // Maintenance cars have their own yard in src/vehicles/workcars.
-      if(entry.uid===game.controlled||entry.uid===game.displaced||isWork(stock))continue
+      // Maintenance cars and long-distance trains are drawn in src/vehicles/workcars and src/vehicles/long-distance.
+      if(entry.uid===game.controlled||entry.uid===game.displaced||isScenery(stock))continue
       const route=this.routes[entry.key]
       const pos=route.pose(entry.s)
       const dx=pos.x-here.x,dz=pos.z-here.z

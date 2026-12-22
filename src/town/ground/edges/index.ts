@@ -88,6 +88,9 @@ float rcLink(float u, float code, float left, float right) {
 }
 
 void rcResolve(vec2 groundUV, inout float id, out float occlusion, out float curb, out float secondId, out float blend) {
+  // Every cell has its own chord, so the screen-space change of its distance
+  // jumps between cells. Step the position across a pixel on one chord instead.
+  vec2 dx = dFdx(groundUV), dy = dFdy(groundUV);
   vec2 grid = groundUV+.5;
   ivec2 ij = ivec2(floor(grid));
   vec2 f = fract(grid);
@@ -123,7 +126,7 @@ void rcResolve(vec2 groundUV, inout float id, out float occlusion, out float cur
     id = firstSide ? ids.x : other;
     secondId = firstSide ? other : ids.x;
     if(secondId != id) {
-      float aa = max(fwidth(cd), .004);
+      float aa = max(abs(rcChordDist(t,f+dx)-cd)+abs(rcChordDist(t,f+dy)-cd), .004);
       blend = (1. - smoothstep(0., aa, abs(cd))) * .5;
     }
   } else if(count > 0.) {

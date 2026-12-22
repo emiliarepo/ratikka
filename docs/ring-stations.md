@@ -45,6 +45,11 @@ the door. The numbers follow the hour in `demand`: up to 14 at a busy berth
 and 8 elsewhere. This is an estimate, not counted traffic. Nobody appears or
 vanishes in view.
 
+`fit_edges` in `compiler/regional_rail.py` keeps every platform on I and P 1.8 m
+from the middle of the track along its whole length. Station compilers and
+overrides need not correct edges. Check the packed city, roofs and signs
+included, with `node qa/rail-clearance.mjs CITY`. It must list nothing.
+
 ## Station lights and building
 
 Light fittings are drawn with the colour `glowing` from `src/stations/rail/station-batch.ts`. They go into a mesh of their own that brightens at night, and each row of tubes adds lamps to `src/render/optics/lamps.ts` under its limits for each quality level. Halls below ground use an even indoor light (`src/stations/rail/hall-light.ts`), day and night.

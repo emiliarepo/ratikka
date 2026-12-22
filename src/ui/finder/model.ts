@@ -10,7 +10,7 @@ import {numberFor,stopPoint} from '../../travel/session.js'
 import {isNonRevenueLine} from '../../travel/depot.js'
 import {cellKey,Ground,hydrate} from '../../town/ground/spatial.js'
 import {file} from '../../town/ground/files.js'
-import {isWork} from '../../vehicles/stock.js'
+import {isScenery} from '../../vehicles/stock.js'
 
 export interface FinderStage {network:unknown; routes:Routes; meta:{cells:readonly string[]}}
 /** serviceCount leaves out a last stop that only turns the tram round. */
@@ -43,7 +43,7 @@ export function catalogue({network,routes,meta}:FinderStage){
   const cells=new Set(meta.cells),directions:FinderDirection[]=[]
   for(const [key,r] of Object.entries(network.routes)){
     const route=routes[key],last=r.stops[r.stops.length-1]
-    const dir:FinderDirection={alias:"",stops:[],key,line:r.line,destination:route?.destination||r.headsign,ride:!!route&&!isNonRevenueLine(r.line)}
+    const dir:FinderDirection={alias:"",stops:[],key,line:r.line,destination:route?.destination||r.headsign,ride:!!route&&!isNonRevenueLine(r.line,route.vehicle)}
     if(route?.vehicle==='sm5')dir.vehicle='sm5'
     if(route)dir.serviceCount=route.serviceCount
     dir.alias=fold([dir.vehicle?'train '+trainNames[trainStock(dir.line)]+' lähijuna':'',dir.destination,route?.destinationSV,r.headsign_sv,last[1],last[4]].join(' '))
@@ -63,7 +63,7 @@ export function catalogue({network,routes,meta}:FinderStage){
 export function vehicles(directions:readonly FinderDirection[],g:Pick<Session,"traffic"|"routes"|"controlled">){
   const out:VehicleRow[]=[]
   for(const entry of g.traffic){
-    if(isWork(entry.stock))continue
+    if(isScenery(entry.stock))continue
     const key=lineKey(g.routes,entry.key),dir=directions.find(d=>d.key===key)
     if(!dir?.ride||entry.parked||entry.uid===g.controlled||entry.active===false)continue
     const route=g.routes[entry.key],{x,z}=route.pose(entry.s)
@@ -132,7 +132,7 @@ export async function landing(row:StopRow|Pin,g:Pick<Session,"routes"|"ground">,
 export function rideOptions(g:Pick<Session,"traffic"|"table"|"clock"|"meters"|"seat">,{entry}:Pick<VehicleRow,"entry">):StartOptions|null{
   const live=g.traffic.find(t=>!t.parked&&t.active!==false&&t.key===entry.key&&
     t.run.uid===entry.run.uid&&t.offset===entry.offset&&t.uid===entry.uid)
-  if(!live||live.parked||isWork(live.stock)||g.table.byId.get(live.run.uid)!==live.run)return null
+  if(!live||live.parked||isScenery(live.stock)||g.table.byId.get(live.run.uid)!==live.run)return null
   return {mode:'ride',key:live.key,time:g.clock,s:live.s,rideId:live.run.uid,
     ...(live.stock?{stock:live.stock,number:live.number}:{}),
     offset:live.offset,meters:g.meters,seat:g.seat}
