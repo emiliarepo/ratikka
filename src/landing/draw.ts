@@ -90,9 +90,9 @@ export function painter(canvas:HTMLCanvasElement,chart:Chart){
   }
 
   /** A vehicle from above, bending along its own track, with its line number over the front. */
-  function vehicle(track:Track,front:number,k:number,screen:(p:Point)=>Point,night:number,alpha:number){
+  function vehicle(track:Track,front:number,k:number,screen:(p:Point)=>Point,night:number,alpha:number,size=1){
     if(alpha<=0)return
-    const [side,roof,cars]=vehicles[track.line],s=W<700?.85:1,car=21*s,gap=2*s
+    const [side,roof,cars]=vehicles[track.line],s=(W<700?.85:1)*size,car=21*s,gap=2*s
     const place=(back:number)=>screen(at(track,front-back/k))
     const nose=place(0),behind=place(8),turn=Math.atan2(nose[1]-behind[1],nose[0]-behind[0])
     g.save()
@@ -335,11 +335,13 @@ export function painter(canvas:HTMLCanvasElement,chart:Chart){
         g.globalAlpha=alpha
       }
     }
-    const zoomed=clamp((11000-span)/2500),shown=step===0?phase(travel,.3,.55):step===last-1?1-phase(travel,.5,.9):1
+    const zoomed=clamp((11000-span)/2500),shown=step===0?phase(travel,.12,.3):step===last-1?1-phase(travel,.5,.9):1
+    // Small on the wide map, where a full vehicle would be longer than the bends it runs through.
+    const grown=step===0||step===last-1?.4+.6*clamp((24000-now.span)/14000):1
     if('ride' in leg){
       const way=tracks[leg.ride]
       names(way,zoomed)
-      vehicle(way,along(way,leg,now.gone),k,screen,night,shown)
+      vehicle(way,along(way,leg,now.gone),k,screen,night,shown,grown)
     }else{
       // One vehicle leaves the picture while the next one is waiting at its stop.
       const before=legs[now.leg-1]??steps[step-1].legs[steps[step-1].legs.length-1],after=legs[now.leg+1]??steps[step+1].legs[0]
