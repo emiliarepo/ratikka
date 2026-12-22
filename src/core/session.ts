@@ -273,7 +273,7 @@ export class Session{
   /** Trains outside this timetable, such as the Metro where it runs outdoors. */
   passing:readonly Vehicle[]=[]
   readonly aside=new StepAside()
-  /** The player was moved out of the way of a tram or train. */
+  /** The player was moved out of the way of a tram or train. A mere step back is not worth a word. */
   onAside?:(maker:Vehicle)=>void
   controlled:string|null
   displaced:string|null
@@ -788,7 +788,7 @@ export class Session{
       ()=>Object.values(this.routes).map(r=>r.points),p=>solids?.free(p,this.bystanders)??true)
     if(maker){
       this.velocity=zero()
-      this.onAside?.(maker)
+      if(this.aside.far)this.onAside?.(maker)
     }
   }
   advance(real:number,input:JourneyInput={}){

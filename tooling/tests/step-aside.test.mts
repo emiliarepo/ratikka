@@ -125,6 +125,12 @@ test('a tram that appears on top of the player leaves them beside it',()=>{
   assert.ok(!touches(p,v.blocks(0),.1))
 })
 test('a player beside the track, or one with no tram near, is left alone',()=>{
+  const edge=new StepAside(),near={x:300,y:0,z:1.38},t={s:270,speed:9}
+  for(let i=0;i<120;i++){
+    t.s+=t.speed/60
+    edge.update(near,{...near},1/60,[vehicle(track('1-0'),t)],street(),()=>[])
+  }
+  assert.ok(near.z>1.42&&!edge.far,`one step back is no event: ${near.z}`)
   const {moves,p}=pass(60,[{route:track('1-0'),s:240,speed:9}],{z:2})
   assert.equal(moves,0)
   assert.deepEqual(p,{x:300,y:0,z:2})

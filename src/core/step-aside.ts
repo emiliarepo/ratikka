@@ -91,6 +91,8 @@ export class StepAside{
   private time=0
   /** Seconds since the last move began. */
   private since=9
+  /** Whether the last move was more than a step back from the edge. */
+  far=false
   get active(){return !!this.path}
   /** How far the figure leans and rises, from 0 to 1. */
   get stumble(){
@@ -123,6 +125,7 @@ export class StepAside{
     if(upon){
       const to=refuge(p,near,ground,tracks(),free)
       if(!to)return
+      this.far=true
       Object.assign(p,to)
       this.since=0
       return upon
@@ -156,6 +159,7 @@ export class StepAside{
       const seconds=clamp(.38+.05*Math.hypot(to.x-p.x,to.z-p.z),.42,LEAD-LATE-.1)
       if(due>seconds+LATE)continue
       this.plan=undefined
+      this.far=Math.hypot(to.x-p.x,to.z-p.z)>.9
       this.path={from:{x:p.x,y:p.y,z:p.z},to,seconds}
       this.time=this.since=0
       return v
