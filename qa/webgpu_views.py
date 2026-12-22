@@ -31,6 +31,13 @@ VIEWS = {**SCENES, 'line12-clouds': fly([160, 60, 10], [60, 90, -250], 64, 14, '
          'line12-night': ride('chase', '12-0', 300, 23, 'clear', 'autumn', speed=0),
          'line12-rain': ride('chase', '12-0', 300, 23, 'rain', 'autumn', speed=0),
          'line12-snow': ride('chase', '12-0', 300, 12, 'snow', 'winter', speed=0),
+         'shore-houses': fly([3930, 12, 30], [4010, 14, 110], 60, 13),
+         'shore-houses-night': fly([3930, 12, 30], [4010, 14, 110], 60, 23, 'clear', 'autumn'),
+         'shore-wall': fly([769, 2.2, -866], [758, .9, -876], 60, 13),
+         'shore-site': fly([3935, 9, 690], [3895, 2, 730], 60, 13),
+         'shore-pier': fly([3533, 3.6, 68], [3550, 1, 88], 60, 13),
+         'shore-pier-night': fly([3533, 3.6, 68], [3550, 1, 88], 60, 23, 'clear', 'autumn'),
+         'street-snow': fly([94, 1.7, -210], [140, 0, -255], 60, 12, 'snow', 'winter'),
          'hall-kamppi': dict(hall='Kamppi', hour=13, weather='clear', season='summer'),
          'hall-kulosaari': dict(hall='Kulosaari', hour=22, weather='clear', season='autumn')}
 START = ['line12-cab', 'line12-outside']

@@ -1,6 +1,9 @@
 import type {Glide} from '../../people/glide.js'
 import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
+import {Fn,attribute,instanceColor,min,mix,positionLocal,step,varyingProperty,vec3} from 'three/tsl'
+import {LitMaterial} from '../../../render/gpu/lit.js'
+import {steady} from '../../../render/gpu/nodes.js'
 import {seed} from '../../people/kit.js'
 import {tint} from '../../people/vehicles.js'
 import {makes,type FlowCar,type Make} from './index.js'
@@ -149,14 +152,17 @@ export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:strin
 export function createFleet(glide?:Glide){
   const group=new T.Group()
   group.name='Regional traffic'
-  const paint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  paint.onBeforeCompile=shader=>{
+  const paint=new LitMaterial(),coat=varyingProperty('vec3','carTint')
+  paint.side=T.DoubleSide
+  paint.positionNode=Fn(()=>{
     // Glass, tyres and grilles keep their own colour under any paint.
-    shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
-#ifdef USE_INSTANCING_COLOR
-vColor.rgb=color.rgb*mix(vec3(1.),instanceColor.rgb,step(.999,min(color.r,min(color.g,color.b))));
-#endif`)
-  }
+    const base=attribute<'vec3'>('color','vec3')
+    coat.assign(base.mul(mix(vec3(1),instanceColor,step(.999,min(base.r,min(base.g,base.b))))))
+    instanceColor.assign(vec3(1))
+    return positionLocal
+  })()
+  paint.colorNode=coat
+  steady(paint)
   const glow=new T.MeshBasicMaterial({toneMapped:false,side:T.DoubleSide})
   const ink=new T.Color()
   function crowd(geometry:T.BufferGeometry,material:T.Material,size:number,name:string){
