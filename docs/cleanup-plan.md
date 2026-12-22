@@ -135,7 +135,7 @@ Eight style sheets, 756 lines, hold 130 different colours, 33 font sizes, 22 cor
 | Problem | Evidence | Worth fixing |
 | --- | --- | --- |
 | Station wiring sits in shared files | `stage.ts` numbers above. Two station agents nearly always meet there | Yes, first |
-| Each station cuts the ground its own way | Water showed below escalators at several stations (596fb330), then in the Keilaniemi lifts (62eae493), and the ground needed a separate fix at the outer stations (2e4f9d98). [Finnoo report](issues.md): "Other stations are at risk" | Yes. Open #619 starts with the sea |
+| Each station cuts the ground its own way | Water showed below escalators at several stations (596fb330), then in the Keilaniemi lifts (62eae493), and the ground needed a separate fix at the outer stations (2e4f9d98). [Finnoo report](https://github.com/emiliarepo/ratikka/issues/689): "Other stations are at risk" | Yes. Open #619 starts with the sea |
 | A shared station feature touches every station | e5916835 (lift prompt, floor guides) changed 22 station folders in 103 files | Yes |
 | Travel features are written twice | Shifts, inspectors and shared walking each changed `journey` and `session` | Yes, in small steps |
 | Admission chain | New city means new client constants. Two cities' rules are kept in one client | Yes, when a bake allows it |
@@ -425,7 +425,7 @@ The longest matching old path wins, so a named file beats its folder. File names
 | Guides | 258 mentions of `qa/`, 184 of `src/`, 102 of `sources/` | Low |
 | Players' browsers | No service worker. Pages are always rechecked. Only `/audio/`, `/vendor/` and `/city/tiles/` are kept for long, and those addresses do not change | See below |
 
-**Open tabs.** Someone playing during the deploy may later ask for a file by its old address, for example when first entering the Metro. That fails until they reload. So ship the `src/` move as one deploy, and first add a "game was updated, reload" message when a late load fails. Do not leave forwarding files: they could load the game twice.
+**Open tabs.** Someone playing while a version is released may later ask for a file by its old address, for example when first entering the Metro. That fails until they reload. So ship the `src/` move in one version, and first add a "game was updated, reload" message when a late load fails. Do not leave forwarding files: they could load the game twice.
 
 **Relative addresses.** `core/city-url.ts` and `audio/` load files relative to themselves. Keep both one level deep.
 

@@ -37,7 +37,7 @@ The 2 m stopping buffer in the plan must match the one in the speed calculation.
 
 A tram asks for priority explicitly: the duty must be due, with its doors shut and little room left, or the driver must be applying power with the brakes off. The request is renewed while the tram stands still. A tram serving a stop also protects an opposing turn during its door cycle.
 
-The planner looks a limited distance ahead and compares pairs. It cannot prove that a larger group always clears. Known long waits are at Arabianranta and Kampintori, see [known issues](issues.md).
+The planner looks a limited distance ahead and compares pairs. It cannot prove that a larger group always clears. Known long waits are at Arabianranta and Kampintori, see [#702](https://github.com/emiliarepo/ratikka/issues/702).
 
 ## Checks
 

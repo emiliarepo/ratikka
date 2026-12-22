@@ -104,4 +104,4 @@ The 2021 terrain still puts reclaimed ground at +0.34 m on parts of Hakaniemenra
 | What can a walker reach from here? | `python -m qa.walk_catchment web/city --start X Y Z` |
 | Did a rebuild lose anything? | `python -m qa.city_quality web/city --json REPORT`, see [testing](testing.md) |
 
-Known defects and unverified places are in [known issues](issues.md).
+Known defects and unverified places are in the [issues labelled "city data"](https://github.com/emiliarepo/ratikka/issues?q=is%3Aopen+label%3A%22city+data%22).

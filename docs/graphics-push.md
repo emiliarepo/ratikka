@@ -1,6 +1,6 @@
 # The next graphics push
 
-A plan from 22 December 2026 for the [roadmap item](roadmap.md#order-of-work-agreed-22-december-2026) that sets [Bike Around NYC](https://bikearoundnyc.com) as the bar for streets at eye height. It covers what makes that game convincing, what to build, one test corner and how the result spreads over the city.
+A plan from 22 December 2026 for [#634](https://github.com/emiliarepo/ratikka/issues/634), which sets [Bike Around NYC](https://bikearoundnyc.com) as the bar for streets at eye height. It covers what makes that game convincing, what to build, one test corner and how the result spreads over the city.
 
 Nothing here has been built or timed. **Costs marked "est." are estimates to test, not measurements.** We study the other game for look and general technique only. All code, textures and models we ship are our own or properly licensed.
 
@@ -40,9 +40,9 @@ Times are seconds in the [reference video](https://x.com/anmoltukrel/status/2135
 
 The 40.5 s still is the target. Very little of it is fine geometry. Light and colour give most for the work, followed by lit rooms, ground detail, density, geometry and character animation.
 
-### Changes to the roadmap order
+### Changes to the first order
 
-| Roadmap order | Proposed | Why |
+| First order | Proposed | Why |
 | --- | --- | --- |
 | 1. Street level | Split: shop rooms second, geometry sixth | The shader already paints depth. The rooms are what is missing. |
 | 2. Ground | Third | It fills the lower half of every cab view |
