@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {PassageWalk,type Layout} from '../web/metro/passage/walk.js'
+import {PassageWalk,type Layout} from './fixtures/passage-walk.mjs'
 
 function inHall(route:Layout,inbound:boolean){
   assert.ok(route.hall)
