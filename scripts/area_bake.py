@@ -128,7 +128,7 @@ def compile_area(area, store, paths, info):
     from fnmatch import fnmatch
     import shapely as sh
     from compiler import (ajotie, bake, corridor, crossings, dry_bridges, geo, kaisa, landcover, layout, outer_streets,
-                          path_gaps, pointwork, raised_streets, secondary, streets, surface_cover, terrain, yard)
+                          path_gaps, pointwork, raised_streets, secondary, surface_cover, terrain, yard)
     from compiler.geo import Feature, Layer
     from compiler.objects import Buildings
     from compiler.space import Space
@@ -169,7 +169,11 @@ def compile_area(area, store, paths, info):
     city.platforms = Layer(f for f in rows.values() if f.g.intersects(near))
     city.streets = layout.registry('streets')
     city.buildings = city.collect_buildings()
-    streets.road_bed(city)
+    try:
+        from compiler.graded_streets import apply as road_bed
+    except ImportError:  # Revisions before the graded streets
+        from compiler.streets import road_bed
+    road_bed(city)
     land.adjust()
     raised_streets.apply(land.h, geo.X0, geo.Z0, ways, land.water)
     info('streets on the ground')
@@ -431,6 +435,8 @@ def areas(specs):
         *at, radius = where.split(',')
         i, k = map(int, at[0].split('_')) if len(at) == 1 else (math.floor(float(v)/T) for v in at)
         r = int(radius)
+        if r > 4:
+            raise SystemExit(f'{spec}: the radius is in tiles of 192 m')
         yield name or f'{i}_{k}', (i-r, k-r, i+r+1, k+r+1)
 
 
@@ -468,8 +474,10 @@ def main():
     for name, area in areas(args.at):
         runs.append((area, *(bake(name, area, stage, store, args.work.resolve(), b, jobs) for b in (base, None))))
         # Two at a time leaves room for the rest of the machine.
-        while sum(j.poll() is None for j in jobs) >= 2:
+        while sum(j.poll() is None for j in jobs) >= 2 and not any(j.poll() for j in jobs):
             time.sleep(.2)
+        if any(j.poll() for j in jobs):
+            break
     if any(j.wait() for j in jobs):
         raise SystemExit('A run failed')
     results = [(area, pickle.loads(old.read_bytes()), pickle.loads(new.read_bytes())) for area, old, new in runs]
