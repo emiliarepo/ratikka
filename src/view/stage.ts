@@ -20,9 +20,6 @@ import {hakaniemiNativeSeaCut, hakaniemiNativeStation} from '../metro/east/hakan
 import {fitAaltoSouthFacade} from '../metro/aalto/south-render.js'
 import {fitAaltoAPortal,fitAaltoAShell} from '../metro/aalto/a-native-clearance.js'
 import {AALTO} from '../metro/aalto/layout.js'
-import {fitKeilaGWallTile,keilaGTerrainCut} from '../metro/keilaniemi/g-approach.js'
-import {sourceKeilaGStageFit} from '../metro/keilaniemi/g-native-source.js'
-import {keilaGWaterCut as keilaPassageWaterCut} from '../metro/keilaniemi/g-render.js'
 import {KEILA_G,KEILANIEMI} from '../metro/keilaniemi/geometry.js'
 import { centralStreetDoor,centralStreetStation } from '../metro/central/street-runtime.js'
 import {vuorikatuLegacyCover} from '../landmarks/kaisa/index.js'
@@ -341,13 +338,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const publicAalto=reviewedDoors&&metro&&westRoomFit(portals,scene,metro,AALTO,false)
   const publicKeila=reviewedDoors&&metro&&westRoomFit(portals,scene,metro,KEILANIEMI,false)
-  const sourceG=reviewedDoors&&metro?sourceKeilaGStageFit(portals,scene,metro):undefined
-  if(reviewedDoors?.some(d=>d.entrance===KEILA_G)&&!sourceG&&!publicKeila){
+  if(reviewedDoors?.some(d=>d.entrance===KEILA_G)&&!publicKeila){
     disposeUnadmittedNativeStreet(portals?.doors??[])
     throw Error('Keilaniemi G requires the reviewed original Line 15 passage owner')
   }
-  const gFit=sourceG?.fit
-  const gSea=gFit?keilaPassageWaterCut(gFit):''
   const doors=portals?.doors??[],components=portals?.components??[],centralDoors=portals?.atStation(centralStreetStation)??[]
   progress(.36)
   const nativeCenter=reviewedDoors?metro:undefined
@@ -368,7 +362,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const kiven=western&&localWestHall&&meta.cells.includes('-90_8')
     ?await (await import('../metro/kivenlahti/access.js')).kivenlahtiStreet(western.extension.stations,quality,
       await file('tiles/-90_8.rc').then(hydrate).catch(error=>{console.warn(error);return undefined}),onApproach):undefined
-  const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===stagedUniversity?d.seaCut?.()??'':'').join('')+gSea+(localWestHall?.seaCut??'')+(matinkyla?.seaCut??'')+(niitty?.niittykumpuWaterCut()??'')+(kiven?.door?.seaCut()??'')+
+  const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===stagedUniversity?d.seaCut?.()??'':'').join('')+(localWestHall?.seaCut??'')+(matinkyla?.seaCut??'')+(niitty?.niittykumpuWaterCut()??'')+(kiven?.door?.seaCut()??'')+
     (stagedHaka?hakaniemiNativeSeaCut():'')+(market?.seaCut()??'')+(stagedKamppi?kamppiEastNativeSeaCut():'')+(hShaft?hShaftSeaCut():'')+(stagedHarbour?harbourNativeSeaCut():''))
   const centralStreet=portals&&centralDoors.length?{portals,doors:centralDoors,
     bank:(await import('../metro/central/mapped-bank.js')).createMappedCentralBank(quality,true,
@@ -398,15 +392,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.40)
   await nextPaint()
   const city=new CityView(scene,meta,paths,eastern?.horizon??horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
-    metro,westCut||portals||gFit?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
-      (market?.terrainCut(x,z,size)??'')+(gFit?keilaGTerrainCut(x,z,size):''):undefined,
+    metro,westCut||portals?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
+      (market?.terrainCut(x,z,size)??''):undefined,
     localWestHall&&niitty
       ?[localWestHall.shell,...niitty.underpassShells,...doors.flatMap(d=>d.replaces??[])]
       :portals?[...new Set(doors.flatMap(d=>d.replaces??[]))]:undefined,
-    matinkyla||sourceHertsi||gFit||market||portals&&components.some(d=>d.fitTile)?async tile=>{
+    matinkyla||sourceHertsi||market||portals&&components.some(d=>d.fitTile)?async tile=>{
       const fitted=portals?await portals.fitTile(tile):tile
-      const g=gFit?fitKeilaGWallTile(fitted):fitted
-      const h=sourceHertsi?sourceHertsi.fitTile(g):g
+      const h=sourceHertsi?sourceHertsi.fitTile(fitted):fitted
       const m=matinkyla?matinkyla.fitMatinkylaTile(await h):h
       const n=niitty?niitty.fitNiittykumpuTile(await m):m
       let result=await n

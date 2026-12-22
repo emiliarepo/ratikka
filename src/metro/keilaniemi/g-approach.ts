@@ -6,13 +6,10 @@ import {keilaATestedCity} from './a-approach.js'
 
 const shell=keilaShells[KEILA_G]!
 const lip:Point=[-6390.143,5.37,-741.960] // n4107581091; fitted sill, original paving +5.36017 m.
-const foot:XZ=[-6387.154,-743.133] // w489569064 join to original Line 15 approach.
 const outerA=shell.ring[2],outerB=shell.ring[3] // only the straight G jamb face of bw408848206.
 const yaw=Math.atan2(outerB[1]-outerA[1],outerB[0]-outerA[0])
 const centre:XZ=[lip[0],lip[2]]
-const apparentYaw=Math.atan2(lip[0]-foot[0],foot[1]-lip[2])
 export const keilaGThreshold:StreetThreshold={point:lip,outward:yaw,halfWidth:shell.width}
-export const keilaGPavement={x:foot[0],z:foot[1],bearing:apparentYaw}
 export function keilaGFits(stations:readonly Station[],manifest:string|undefined){
   const s=stations.find(s=>s.id===KEILANIEMI),e=s?.entrances.find(e=>e.id===KEILA_G)
   return manifest===keilaATestedCity&&stations.length===16&&s?.entrances.length===4&&
@@ -66,16 +63,4 @@ export function keilaGSlabSections(footprint:readonly XZ[],strip=1.70,firstRiser
   })
   return [vestibule,...sections]
     .filter(r=>r.length>=3)
-}
-
-// The deck clip is render-only and strictly bounded to the G vestibule
-// and the upper part of the existing side stair. Original city Ground and
-// adjoining cycleway stay authoritative outside the real glass recess.
-export function keilaGTerrainCut(x?:number,z?:number,size=0){
-  if(x!==undefined&&z!==undefined&&(x> -6388||x+size< -6402||z> -737||z+size< -745))return ''
-  const sy=Math.sin(yaw).toFixed(8),cy=Math.cos(yaw).toFixed(8)
-  return `{vec2 kg=worldPos.xz-vec2(-6390.143,-741.960);
-    float along=dot(kg,vec2(${sy},-${cy})), lateral=dot(kg,vec2(${cy},${sy}));
-    float halfMouth=mix(1.24,1.70,clamp(-along/1.55,0.,1.));
-    if(along<-.035&&along> -7.8&&abs(lateral)<halfMouth&&worldPos.y>4.3&&worldPos.y<5.94)discard;}`
 }

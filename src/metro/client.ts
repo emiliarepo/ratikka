@@ -2,9 +2,6 @@ import {sourceTapiolaHInward,sourceTapiolaHOrigin,tapiolaHDepthRole} from './tap
 import {hApproachPavement} from './tapiola/h-approach.js'
 import {tapiolaH} from './tapiola/h-route.js'
 import {deferKamppiNarinkka} from './kamppi/west-policy.js'
-import {keilaGPavement} from './keilaniemi/g-approach.js'
-import {sourceKeilaGMounted} from './keilaniemi/g-native-source.js'
-import {KEILA_G} from './keilaniemi/geometry.js'
 import {hakaniemiAccess} from './east/hakaniemi-access.js'
 import type {StreetMapApproach} from './access/street-portal.js'
 import {ownsNativeStreetRenderer} from './access/native-renderer.js'
@@ -45,8 +42,7 @@ export class MetroClient {
     if(!atlas)throw Error('Unreviewed east access pack')
     this.service=metroService(data)
     const portals=stage.streetAccess?.portals,west=new Set(stage.westRooms.map(room=>room.station))
-    const points:StreetMapApproach[]=accessPoints(data.stations.filter(s=>!eastStation(s.id)&&!stage.eastScenery?.walks.has(s.id)&&!west.has(s.id)),
-      !!this.sourceKeilaG)
+    const points:StreetMapApproach[]=accessPoints(data.stations.filter(s=>!eastStation(s.id)&&!stage.eastScenery?.walks.has(s.id)&&!west.has(s.id)))
     for(const room of stage.westRooms)if('points' in room)points.push(...room.points)
     for(const route of atlas.routes){
       if(points.some(p=>p.entrance===route.id))continue
@@ -66,10 +62,6 @@ export class MetroClient {
     app.pages.installMetro(this,app.pages.map.setMetro(data,visible))
   }
   get cityJourney(){return this.network.journey}
-  private get sourceKeilaG(){
-    const {stage}=this.app
-    return sourceKeilaGMounted(stage.streetAccess?.portals,stage.scene,this.data)?.portal
-  }
   private get sourceEast(){
     const owner=this.app.stage.sourceEast
     return owner?.live()?owner:undefined
@@ -157,7 +149,6 @@ export class MetroClient {
       const [x,y,z]=hApproachPavement
       return {x,y,z,bearing:1.32}
     }
-    if(id===KEILA_G&&this.sourceKeilaG)return keilaGPavement
     const r=eastPortal(this.data,id)
     if(!r)return
     const [x,y,z]=r.outside
