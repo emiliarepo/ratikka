@@ -1,21 +1,12 @@
-import {sourceTapiolaHInward,sourceTapiolaHOrigin,tapiolaHDepthRole} from '../stations/metro/tapiola/h-native-factory.js'
-import {hApproachPavement} from '../stations/metro/tapiola/h-approach.js'
-import {tapiolaH} from '../stations/metro/tapiola/h-route.js'
-import {tapiolaPlaces} from '../stations/metro/tapiola/scenery.js'
-import {deferKamppiNarinkka} from '../stations/metro/kamppi/west-policy.js'
-import {hakaniemiAccess} from '../stations/metro/hakaniemi/access.js'
 import type {StreetMapApproach} from '../stations/parts/access/street-portal.js'
-import {ownsNativeStreetRenderer} from '../stations/metro/admission/native-renderer.js'
 import {mountedNativeStreetEntry} from '../stations/metro/admission/native-room-owners.js'
 import {works} from '../core/works.js'
 import type {Prompt} from '../ui/prompt.js'
 import {eastAccess,eastPortal} from '../stations/metro/admission/contract.js'
-import {eastStation} from '../stations/metro/admission/geometry.js'
 import type {Point as XYZ} from '../stations/parts/platforms/frame.js'
 import {clock} from '../core/route.js'
 import {button,icon,requireNode as get} from '../ui/art.js'
 import type {MetroData} from '../travel/metro/data.js'
-import {accessPoints} from '../stations/parts/entrances/index.js'
 import {underground,type Underground} from './metro-world.js'
 import {metroService} from '../travel/metro/service.js'
 import {DriverShift} from '../travel/driver-shift.js'
@@ -45,19 +36,15 @@ export class MetroClient {
     if(!atlas)throw Error('Unreviewed east access pack')
     this.service=metroService(data)
     const portals=stage.streetAccess?.portals,west=new Set(stage.westRooms.map(room=>room.station))
-    const points:StreetMapApproach[]=accessPoints(data.stations.filter(s=>!eastStation(s.id)&&!stage.eastScenery?.walks.has(s.id)&&!west.has(s.id)))
-    for(const room of stage.westRooms)points.push(...room.points)
+    // The other doors come from the portals, which put themselves on the map.
+    const approaches:StreetMapApproach[]=stage.westRooms.flatMap(room=>room.points)
     for(const route of atlas.routes){
-      if(points.some(p=>p.entrance===route.id))continue
-      const gate=stage.sourceEast?.gates.find(g=>g.entrance===route.id)
+      if(!stage.sourceEast?.canEnter(route.id))continue
+      const gate=stage.sourceEast.gates.find(g=>g.entrance===route.id)
       const [x,y,z]=gate?.threshold.point??route.street
-      points.push({station:route.station,entrance:route.id,label:gate?.label??route.door,x,y,z,
+      approaches.push({station:route.station,entrance:route.id,label:gate?.label??route.door,x,y,z,
         bearing:gate?.threshold.outward??route.outward,key:'12-0'})
     }
-    // A public Narinkka pin requires its separately fitted physical east bank.
-    const approaches=points.filter(p=>!deferKamppiNarinkka(p.station,p.entrance,portals)&&
-      hakaniemiAccess(data.week,p.station,p.entrance,p.label)==='platform'&&
-      (west.has(p.station)||stage.sourceEast?.canEnter(p.entrance)))
     const visible=(portals?.mapPoints(approaches)??approaches).filter(p=>west.has(p.station)||stage.eastScenery?.walks.has(p.station)||
       stage.sourceEast?.canEnter(p.entrance)||[...stage.joinedDoors].some(d=>d.entrance===p.entrance)||
       mountedNativeStreetEntry(portals,stage.scene,data,p.entrance))
@@ -69,15 +56,11 @@ export class MetroClient {
     const owner=this.app.stage.sourceEast
     return owner?.live()?owner:undefined
   }
-  private sourceTapiolaH(id:string|undefined){
-    const {stage}=this.app,{scene,joinedDoors}=stage,portals=stage.streetAccess?.portals
-    return sourceTapiolaHOrigin(portals,scene,this.data,id,true,
-      door=>joinedDoors.has(door)&&ownsNativeStreetRenderer(portals,scene,this.data,door,tapiolaHDepthRole))
-  }
   private caption=(line:string|null)=>{
     const c=get('speech-caption')
     c.textContent=line??''
     c.hidden=!line||!this.app.settings.captions
+    this.app.score.speech(line!==null)
   }
 
   private occupy(fromStreet:boolean,surface?:MetroSave['surface']){
@@ -97,8 +80,8 @@ export class MetroClient {
     const door=portals?.crossing(from,p,true)
     const east=door?undefined:this.sourceEast?.crossing(from,[p.x,p.y,p.z],true)
     if(door&&!stage.eastScenery?.doors.includes(door)){
-      if(door.entrance===tapiolaH){
-        if(this.sourceTapiolaH(tapiolaH)!==door||!sourceTapiolaHInward(door,from,p))return
+      if(door.enters){
+        if(!door.enters(from,p))return
       }else if(mountedNativeStreetEntry(portals,stage.scene,this.data,door.entrance)?.portal!==door)return
     }
     const entrance=door?.entrance??east?.id,station=door?.station??east?.station
@@ -147,10 +130,7 @@ export class MetroClient {
     this.enterStation(previous,p)
   }
   approachStreetStart(id:string){
-    if(id===tapiolaH&&tapiolaPlaces.get(this.app.stage.city.ground)?.deck.approach){
-      const [x,y,z]=hApproachPavement
-      return {x,y,z,bearing:1.32}
-    }
+    for(const door of this.app.stage.joinedDoors)if(door.entrance===id&&door.start)return {...door.start}
     const r=eastPortal(this.data,id)
     if(!r)return
     const [x,y,z]=r.outside

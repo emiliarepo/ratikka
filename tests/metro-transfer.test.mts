@@ -65,7 +65,7 @@ test('Walk through A, use an open door, drive one stop and walk out of A in both
   const a=aaltoFactory.build('light',data.stations,{vuorikatuCover:false})
   const k=withStationCanvas(()=>keilaniemiGroup.build('light',data.stations,{vuorikatuCover:false}))
   for(const [key,t] of ground.tiles)ground.tiles.set(key,await a[2].fitTile!(await k[0].fitTile!(t)))
-  const model=platformModels([campus,keila],'light',false,data.stations,new Map(),true,undefined,true)
+  const model=platformModels([campus,keila],'light',false,data.stations,new Map(),{aaltoA:true,aaltoB:true})
   const start=walkingRoom(world,[...a,...k],undefined,model.obstacles)
   const {entrance,threshold:{point:[x,y,z],outward}}=a[0]
   const r=passage(campus,{entrance,x,y,z,bearing:outward},0)

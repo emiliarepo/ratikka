@@ -73,12 +73,16 @@ const cloths=[0x33353a,0x59524a,0x8b7c66,0x27303c,0x4f5a48,0x6a6a6c,0xb6a78c]
 const leathers=[0x2b2522,0x5b3f2c,0x1f1f21,0x7a5334]
 const trainers=[0xf1efe9,0x26282b,0xdcdcd8,0x7f8a93,0x3c4c63,0x2f3133]
 
+type Stage='child'|'teen'|'young'|'middle'|'old'
+const stageOf=(d:()=>number):[Stage,number]=>[draw(d,[[9,'child'],[11,'teen'],[36,'young'],[26,'middle'],[18,'old']] as const),d()]
+const years=(stage:Stage,share:number)=>stage==='child'?6+share*6:stage==='teen'?12+share*6:stage==='young'?18+share*20:stage==='middle'?38+share*26:64+share*24
+/** The age of somebody whom no scene has changed. */
+export const ageOf=(id:number)=>years(...stageOf(dice(id,1)))
+
 export function lookOf(id:number,season:string,role:Role={}):Look{
   const d=dice(id,1),grown=role.towel||role.stage!=='child'&&(role.officer||role.robe||role.cycling||role.tall!==undefined)
-  const drawn=draw(d,[[9,'child'],[11,'teen'],[36,'young'],[26,'middle'],[18,'old']] as const),stage=role.stage??drawn
-  const share=d()
-  const age=grown&&(stage==='child'||stage==='teen')?24+share*20:
-    stage==='child'?6+share*6:stage==='teen'?12+share*6:stage==='young'?18+share*20:stage==='middle'?38+share*26:64+share*24
+  const [drawn,share]=stageOf(d),stage=role.stage??drawn
+  const age=grown&&(stage==='child'||stage==='teen')?24+share*20:years(stage,share)
   const form=d()<.5?d()*.25:.75+d()*.25
   const woman=form>.5,spread=(d()+d()+d())/1.5-1
   // Average heights in Finland by age, in metres.

@@ -45,7 +45,7 @@ test('Every served platform accepts the train doors and a walk after Continue',{
     const {mappedWalks:walks,openings}=stationRooms(stations,portals,[bankHall(bank)],id=>east.rooms.get(id))
     const [tap]=stations
     const tapiola=createTapiola(tap,'light',{platform:tap.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1},true,true)
-    const models=[createStations(stations.slice(0,11),'light',true,stations,openings,true,tapiola,true,apron),
+    const models=[createStations(stations.slice(0,11),'light',true,stations,openings,{aaltoA:true,aaltoB:true,tapiola,sornainen:apron}),
       createKalasatama('light',true,true),createKulosaari(stations[12],'light',true),atlas]
     t.after(()=>{
       for(const model of [...models,...portals.components,bank,tapiola,apron])model.dispose()

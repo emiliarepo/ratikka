@@ -39,7 +39,7 @@ export class Glide {
     }
     const dx=x-last.x,dy=y-last.y,dz=z-last.z,spin=turn(last.yaw,yaw)
     // A new place that speed cannot explain is a jump, so show it at once.
-    const pace=a.aboard?25:Math.max(speed,last.speed)
+    const pace=a.aboard?25:Math.max(Math.abs(speed),Math.abs(last.speed))
     const steady=this.halves&&last.seen===this.round-1&&(dx||dy||dz||spin)&&
       Math.hypot(dx,dy,dz)<=pace*this.elapsed*1.5+.1&&Math.abs(spin)<.6
     Object.assign(last,{x,y,z,yaw,speed,seen:this.round})

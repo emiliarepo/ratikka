@@ -179,11 +179,14 @@ def test_mapped_rock_shows_through_surveyed_forest_but_not_paving(tmp_path, monk
         'asuminen_ja_maankaytto:maanpeite_avokalliot_2024')
     write_normalized(tmp_path / 'hri/landcover/maanpeite_avokalliot_2024.geojson', rock)
     monkeypatch.setattr(landcover, 'GEODATA', tmp_path)
-    monkeypatch.setattr(landcover, 'relations', lambda: [])
+    # A large forest of OSM, and its own idea of the rock that the surveyed forest hides.
+    monkeypatch.setattr(landcover, 'relations', lambda: [
+        Feature('r1', sh.box(44, 0, 60, 40), dict(material=WOOD, priority=0))])
     empty = Layer([])
     city = SimpleNamespace(
         surfaces=Layer([
             Feature('forest', sh.box(0, 0, 40, 40), dict(material=WOOD, priority=12)),
+            Feature('w1', sh.box(9, 0, 18, 9), dict(material=ROCK, priority=2)),
             Feature('path', sh.box(0, 10, 40, 13), dict(material=PAVE, priority=7)),
             Feature('road', sh.box(20, 0, 26, 40), dict(material=ROAD, priority=14)),
         ]),
@@ -196,11 +199,12 @@ def test_mapped_rock_shows_through_surveyed_forest_but_not_paving(tmp_path, monk
     after = paint(street_entries(city), (40, 60), transform)
 
     assert before[5, 5] == WOOD and after[5, 5] == ROCK
+    assert before[5, 12] == WOOD and after[5, 12] == ROCK
+    assert after[5, 50] == ROCK and after[35, 50] == WOOD, 'rock shows through a mapped forest too'
     assert after[35, 5] == WOOD, 'forest outside the mapped rock stays forest'
     assert after[5, 22] == ROAD
     assert after[11, 5] == before[11, 5], 'a path keeps whatever covered it'
     assert after[20, 5] == WOOD and after[5, 35] == WOOD, 'no rock under a house or on the tracks'
-    assert after[5, 50] == ROCK
     exposed = [f for f in city.surfaces if f.id.endswith('/exposed')]
     assert [f.get('priority') for f in exposed] == [12.1]
 

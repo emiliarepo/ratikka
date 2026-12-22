@@ -1,3 +1,4 @@
+import {lampLit} from '../render/lamplight.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
@@ -9,7 +10,8 @@ type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'walker'|'view'|'walking'|'pace'> &
   {showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
-interface StreetTime {night:number;season?:string}
+import type {AtPlatform} from '../vehicles/long-distance/spec.js'
+interface StreetTime {night:number;season?:string;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
@@ -32,8 +34,8 @@ import type {Net} from '../life/traffic/flow/net.js'
 import {createVaihto} from '../life/tripla/index.js'
 import {createWaiting} from '../stations/rail/waiting.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
-const pore=paint()
-const stripe=paint({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+const pore=lampLit(paint())
+const stripe=lampLit(paint({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
 const lamp=paint({emissive:0xffdd9d,emissiveIntensity:0})
 
 function seat(p:LinePose,m:Batch){
@@ -310,9 +312,9 @@ export class Neighbours{
         this.people.push({id:playerId,x:p.x,y:y+(game.aside?.stumble.hop??0)*.16,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0,...(game.aside?.stumble.lean?{bow:game.aside.stumble.lean*.75}:{})})
     }
     this.vaihto?.update({dt:elapsed,clock,hour:clock/3600%24,share:[.45,.75,1][this.detail],camera:eye,trams:corridors,
-      walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join})
+      walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far})
     this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
-      people:this.people,share:[.45,.75,1][this.detail]})
+      people:this.people,share:[.45,.75,1][this.detail],far:ctx.far})
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})

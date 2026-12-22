@@ -61,6 +61,21 @@ test('people come up the stairs after a train has opened its doors',()=>{
   }
   assert.ok(climbing(true)>climbing(false)+3)
 })
+test('more people come up from a long-distance train than from a commuter train, and only once',()=>{
+  const up=(far:Moment['far'],doors:number)=>{
+    const hall=createHall(paths,()=>31.9),ids=new Set<number>()
+    for(let t=0;t<90;t+=.1){
+      const out:Actor[]=[]
+      hall.update({dt:t?.1:0,clock:59400+t,hour:16.5,level:demand(16.5),eye:{u:63.7,v:-138,y:33.5},trains:[{key:'I-0',s:101,doors:t>5?doors:0}],
+        far:t>5?far:[],seen:()=>true,out,world:(u,v)=>({x:u,z:v}),yaw:0})
+      if(t>7)for(const a of out)if(a.x>62&&a.z< -145&&a.z> -158&&a.speed)ids.add(a.id)
+    }
+    return ids.size
+  }
+  const none=up([],0),commuter=up([],1),long=up([{uid:'a',track:2}],0)
+  assert.ok(long>commuter&&commuter>none,[none,commuter,long].join(' '))
+  assert.ok(long<none+30)
+})
 test('nobody walks through the player',()=>{
   const walker={u:46,v:-90},{frames}=run(15,240,16,{walker})
   for(const f of frames.slice(150))for(const a of f)assert.ok(Math.hypot(a.x-walker.u,a.z-walker.v)>.35)

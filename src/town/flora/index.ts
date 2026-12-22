@@ -2,7 +2,7 @@ import type {CanvasTexture,IUniform} from 'three'
 
 export type Plant=readonly [x:number,y:number,z:number,height:number,species:string,seed:number,id?:string]
 export interface FloraFrame {time?:number;season?:Season;wind?:number}
-type Uniforms={canopyLight:IUniform<Vector3>; floraEye:IUniform<Vector3>; floraShrubRadius:IUniform<number>} & Record<'floraTime'|'floraWind'|'floraBroadleaf',IUniform<number>>
+type Uniforms={canopyLight:IUniform<Vector3>; floraEye:IUniform<Vector3>; floraShrubRadius:IUniform<number>} & Record<'floraTime'|'floraWind'|'floraBroadleaf'|'floraDepth',IUniform<number>>
 import {
   Color, DoubleSide, Group, InstancedMesh, Matrix4, MeshDepthMaterial,
   MeshLambertMaterial, RGBADepthPacking, ShaderChunk, Vector3
@@ -39,7 +39,7 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
           // Red carries the atlas index in addition to the instance tint.
           float cell = floor(instanceColor.r*.5);
           vMapUv = (vMapUv + vec2(mod(cell,4.), 1.-floor(cell*.25)))*.25;
-          vColor.r = color.r * (instanceColor.r - 2.*cell);
+          ${depth?'':'vColor.r = color.r * (instanceColor.r - 2.*cell);'}
         `}
         ${level?`
           // Mirror the same atlas projection at both distances.
@@ -49,10 +49,10 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
           vec2 eye = cameraPosition.xz - origin.xz;
           vec2 front = eye * inversesqrt(max(.0001,dot(eye,eye)));
           transformed.xz = vec2(front.y,-front.x)*transformed.x + front*transformed.z;
-          // Project all slices onto one rounded envelope.
+          ${depth?'':`// Project all slices onto one rounded envelope.
           vec3 offset = mat3(modelViewMatrix) * (mat3(instanceMatrix) * transformed);
           float height = length(instanceMatrix[1].xyz);
-          vNormal = vec3(offset.xy/height - .44*viewMatrix[1].xy, .32);
+          vNormal = vec3(offset.xy/height - .44*viewMatrix[1].xy, .32);`}
         `:''}
       `)
     if(transition) shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
@@ -86,7 +86,7 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
       float white = birch * smoothstep(.55,.75,min(texel.g,texel.b)/max(.35,texel.a));
       diffuseColor.rgb *= mix(vColor.rgb, vec3(dot(vColor.rgb, vec3(.3,.59,.11))), white);
     `)
-    shader.fragmentShader='uniform vec3 canopyLight; uniform float floraBroadleaf;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform vec3 canopyLight; uniform float floraBroadleaf, floraDepth;\n'+shader.fragmentShader
       .replace('#include <lights_lambert_pars_fragment>',
         ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;',`
           // A thin, backlit spray passes some of the shadow-filtered sunlight.
@@ -101,6 +101,15 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
         `))
       .replace('#include <lights_fragment_end>',`
         #include <lights_fragment_end>
+        if (floraDepth > 0.) {
+          // Gaps between the sprays and the underside of the crown see little light.
+          float spray = dot(texel.rgb/max(.35,texel.a), vec3(.3,.59,.11));
+          float gap = smoothstep(.03,.2,spray);
+          float height = ${level?'fract(vMapUv.y*4.)':'.7'};
+          float open = mix(.7,1.14,gap) * mix(.86,1.06,smoothstep(.12,.85,height));
+          reflectedLight.directDiffuse *= mix(1., open, floraDepth);
+          reflectedLight.indirectDiffuse *= mix(1., open, floraDepth);
+        }
         #if NUM_DIR_LIGHTS > 0
           // Even in rain the brightest sky is toward the sun. Keep the
           // directional component broad and let skylight reach the underside.
@@ -132,12 +141,13 @@ export function createFlora() {
   const models=species.map((_,i)=>model(i))
   const map=atlas(models,()=>season)
   const canopyLight={value:new Vector3(1.34,1.36,1.38)}
-  const uniforms:Uniforms={canopyLight,floraEye:{value:new Vector3(0,0,0)},floraShrubRadius:{value:0},floraTime:{value:0},floraWind:{value:1},floraBroadleaf:{value:1}}
+  const uniforms:Uniforms={canopyLight,floraEye:{value:new Vector3(0,0,0)},floraShrubRadius:{value:0},floraTime:{value:0},floraWind:{value:1},floraBroadleaf:{value:1},floraDepth:{value:0}}
   const materials=[0,1,2].map(level=>material(map,level,uniforms))
   const depth=material(map,0,uniforms,true)
   const near=material(map,0,uniforms,false,1)
   const nearDepth=material(map,0,uniforms,true,1)
   const proxy=material(map,2,uniforms,false,2)
+  const cardDepth=material(map,2,uniforms,true),proxyDepth=material(map,2,uniforms,true,2)
   const small=material(map,2,uniforms,false,3)
   const shapes=[...models.map(geometry),distant(true),distant(false)]
   const tiles=new Map<Group,{dispose:()=>void,recolour:()=>void}>()
@@ -170,11 +180,13 @@ export function createFlora() {
     const meshes:[InstancedMesh,Uint8Array,Int32Array][]=[]
     for(const [key,items] of buckets) {
       const count=items.length
+      // Far trees turn towards whoever looks, so towards the sun they cast a whole crown.
+      const card=level===2&&blend!=='small'
       const mesh=new InstancedMesh(shapes[key],blend==='small'?small:blend?(level===0?near:proxy):materials[level],count)
       const ids=new Uint8Array(count),seeds=new Int32Array(count)
-      mesh.castShadow=level===0 && (woody(key)||key===4)
+      mesh.castShadow=card || level===0 && (woody(key)||key===4)
       mesh.receiveShadow=level===0
-      if(mesh.castShadow) mesh.customDepthMaterial=blend?nearDepth:depth
+      if(mesh.castShadow) mesh.customDepthMaterial=card?(blend?proxyDepth:cardDepth):blend?nearDepth:depth
       for(let i=0;i<count;i++){
         const [plant,id]=items[i]
         const [x,y,z,h,,seed]=plant
@@ -225,7 +237,7 @@ export function createFlora() {
 
   function dispose() {
     for(const tile of [...tiles.values()]) tile.dispose()
-    for(const resource of [...shapes,...materials,depth,near,nearDepth,proxy,small,map]) resource.dispose()
+    for(const resource of [...shapes,...materials,depth,near,nearDepth,proxy,cardDepth,proxyDepth,small,map]) resource.dispose()
   }
-  return {makeTile,update,dispose,canopyLight,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{uniforms.floraEye.value.set(x,radius,z);uniforms.floraShrubRadius.value=shrubRadius}}
+  return {makeTile,update,dispose,canopyLight,depth:uniforms.floraDepth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{uniforms.floraEye.value.set(x,radius,z);uniforms.floraShrubRadius.value=shrubRadius}}
 }
