@@ -1,3 +1,4 @@
+import {cutAround,type Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {xyz,lerp3,type Point,type Batch,type LinePose} from '../view/mesh.js'
 import {accessDeck} from './access.js'
@@ -129,7 +130,7 @@ export function mainLineRoofs(canopies:Canopy[]){
 export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
   const lifts:StationLift[]=[]
   const paths:ReturnType<typeof accessDeck>[]=[]
-  const cuts:{p:LinePose,r:number,s:number,w:number,l:number}[]=[]
+  const cuts:Cut[]=[]
   const relevant=canopies.filter(mainCanopy)
   for(const canopy of relevant)trim(canopy,m,root)
   const hasIlmala=canopies.some(c=>c.id==='w1555932130')
@@ -173,7 +174,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
   }
   function subway(p:LinePose,s:number,h:number,west:number,east:number){
     path(p,'Alikulku',5,0,[west,h,s],[east,h,s])
-    cuts.push({p,r:(east+west)/2,s,w:east-west,l:5})
+    cuts.push(cutAround(p,(east+west)/2,s,east-west,5))
     const center=p===moss?-4.5:s<0?-1.3:1.3
     for(const side of [-1,1]){
       const intervals=p===moss&&side===1?[[-16,16]]:[[-16,center-1.6],[center+1.6,16]]
@@ -205,7 +206,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     path(p,'w28520540',2.82,61,[-2.38,25.13,125.3],[-2.19,32.14,152.05])
     path(p,'w1190817224',3,0,[-2.19,32.14,152.05],[-2.18,32.14,155.37])
     path(p,'w1443966365',4.4,0,[-32.14,30.71,153.73],[-2.18,32.14,155.37],[9.77,31.07,155.5])
-    cuts.push({p,r:-2.2,s:144,w:4,l:37})
+    cuts.push(cutAround(p,-2.2,144,4,37))
     for(const side of [-1,1]){
       const r=-2.3+side*1.41
       m.beam(xyz(p,r,24.94,125.3),xyz(p,r,31.95,152.05),.18,.54,steel)
@@ -228,7 +229,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     m.axis(p,-1.35,22.53,4.92,5.6,.18,.18,steel)
     m.axis(p,-2.98,22.56,4.94,2.38,5.32,.2,steel)
     m.axis(p,0,22.56,1.28,2.45,5.32,.1,steel)
-    cuts.push({p,r:-1.38,s:-3.9,w:5.7,l:17.8})
+    cuts.push(cutAround(p,-1.38,-3.9,5.7,17.8))
     for(const r of [-4.16,1.43]){
       m.axis(p,r,22.64,-3.94,.18,5.55,17.92,0xb6b8b4)
       m.axis(p,r,20.18,-3.94,.24,.44,17.92,steel)
@@ -239,7 +240,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     path(p,'w1374748985',2.8,0,[-3.65,25.58,26],[3.5,25.58,26])
     path(p,'w160401171',2.96,53,[-.3,25.6,35.6],[-.3,top,5.3])
     path(p,'w466101182',2.9,0,[-.3,top,5.3],[-2.8,top,2.3],[-3,top,-5.7])
-    cuts.push({p,r:-.25,s:10.4,w:3.1,l:31.2})
+    cuts.push(cutAround(p,-.25,10.4,3.1,31.2))
     for(const side of [-1,1]){
       const r=-.3+side*1.56
       m.axis(p,r,22.64,14.4,.15,5.8,23.1,steel)
@@ -284,8 +285,8 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     }
     for(const side of [-1,1])platformBoard(root,m,park,-1.2+side*1.95,21.73,11.55,side<0?'3':'4','Puistola','Parkstad')
     stairWalls(park,-3.63,9.3,.3,18.98,13.65,2.52)
-    cuts.push({p:park,r:-1.24,s:-1.55,w:7.6,l:22.3},{p:park,r:-7.5,s:-14.8,w:39,l:5},
-      {p:park,r:-27,s:-2.1,w:2.72,l:25.4})
+    cuts.push(cutAround(park,-1.24,-1.55,7.6,22.3),cutAround(park,-7.5,-14.8,39,5),
+      cutAround(park,-27,-2.1,2.72,25.4))
     for(const r of [-4.94,2.43])m.axis(park,r,15.87,-6.8,.14,4.7,11.2,0xbab5a8)
     m.axis(park,-1.25,17.52,-6.8,7.5,.32,11.2,steel)
     for(const side of [-1,1]){
@@ -303,14 +304,14 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     path(parkNorth,'north turn',2.4,0,[.12,13.17,19.5],[-2.35,13.17,19.5])
     path(parkNorth,'w87706977',2.25,0,[-2.35,13.17,19.5],[-2.35,13.17,1.2])
     path(parkNorth,'w45110469',4,0,[-30,14.1,6],[-2.35,13.17,1.2],[21,13.6,-3.2])
-    cuts.push({p:parkNorth,r:-1.15,s:10,w:4.96,l:21.5})
+    cuts.push(cutAround(parkNorth,-1.15,10,4.96,21.5))
     stairWalls(parkNorth,.12,0,19.5,18.98,13.17,2.18)
     pavilion(parkNorth,.12,0,19.5,18.98,2.6)
   }
   if(hasDixi){
     function tunnel(id:string,s:number,h:number,west:number,east:number,ports:number[]){
       path(tik,id,5,0,[west,h,s],[east,h,s])
-      cuts.push({p:tik,r:(west+east)/2,s,w:east-west,l:5})
+      cuts.push(cutAround(tik,(west+east)/2,s,east-west,5))
       m.axis(tik,(west+east)/2,h+3.48,s,east-west,.28,5.4,steel)
       for(let r=west+2;r<east;r+=5)m.axis(tik,r,h+3.3,s,.19,.06,3.8,light)
       for(const side of [-1,1]){
@@ -325,7 +326,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     }
     tunnel('w30620090',-130.8,15.15,-52,18,south.map(f=>f.r))
     path(tik,'w30620090',5,0,[-52,15.15,-130.8],[-78.58,18.09,-129.4])
-    cuts.push({p:tik,r:-65.3,s:-130.1,w:26.6,l:6.4})
+    cuts.push(cutAround(tik,-65.3,-130.1,26.6,6.4))
     path(tik,'Maalipolku',5,0,[18,15.15,-130.8],[20,15.15,-130.8])
     for(const {id,r,start,end,top} of south){
       path(tik,id,2.6,28,[r,top,start],[r,15.15,end])
@@ -340,14 +341,14 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     path(tik,'w30619558',5,0,[13,15.1,191.55],[20,14.95,191.68])
     path(tik,'w1109220410',3,0,[-46.5,15.1,191.55],[-46.44,15.1,181.51])
     path(tik,'w30619580',3,25,[-46.44,15.1,181.51],[-46.26,19.3,168.42])
-    cuts.push({p:tik,r:-46.4,s:180,w:3.3,l:23.2})
+    cuts.push(cutAround(tik,-46.4,180,3.3,23.2))
     for(const {id,r} of north){
       path(tik,id,3.1,0,[r,20.4,130.5],[r,15.1,191.55])
       stairWalls(tik,r,130.5,189,20.4,15.1,3.2)
-      cuts.push({p:tik,r,s:161,w:3.1,l:61.1})
+      cuts.push(cutAround(tik,r,161,3.1,61.1))
       for(const side of [-1,1])m.beam(xyz(tik,r+side*1.48,21.4,130.5),xyz(tik,r+side*1.48,16.1,189),.09,.1,steel)
     }
-    for(const o of wells)if(o.s<0)cuts.push({...o,p:tik})
+    for(const o of wells)if(o.s<0)cuts.push(cutAround(tik,o.r,o.s,o.w,o.l))
   }
   if(hasSand){
     path(sand,'w94999683',3.1,36,[-1.3,25.99,-98.5],[-1.3,19.74,-118.5])
@@ -360,7 +361,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     path(sand,'w31568588',2.6,30,[-23.2,19.74,-128.81],[-23.21,24.94,-143.06])
     path(sand,'w309594332',2.6,34,[-23.65,19.74,-117.09],[-23.37,25.57,-98.53])
     path(sand,'w31568587',3,0,[-23.2,19.74,-128.81],[-23.65,19.74,-117.09])
-    cuts.push({p:sand,r:-23.4,s:-121,w:3.3,l:44.5})
+    cuts.push(cutAround(sand,-23.4,-121,3.3,44.5))
     lift(sand,'Hiekkaharju etelä',-1.3,-136,25.73,19.74,-1)
     pavilion(sand,-1.3,-141,-98.5,25.85,4.35)
     path(sand,'w388709928',3.2,35,[.8,26.64,111.1],[.8,20.61,127])
@@ -371,11 +372,11 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     lift(sand,'w1458289088',1.75,138,26.6,20.61,1)
     path(sand,'w1458289090',3,0,[1.75,26.6,139.24],[1.75,26.6,141.5],[-2.8,26.6,141.5])
     pavilion(sand,.8,111,127,26.64,3.9)
-    cuts.push({p:sand,r:.8,s:121,w:3.2,l:20},{p:sand,r:1.75,s:135,w:3,l:7})
+    cuts.push(cutAround(sand,.8,121,3.2,20),cutAround(sand,1.75,135,3,7))
     m.axis(sand,1.05,25.96,131.8,4.7,.76,9.6,0x948f88)
     m.axis(sand,-1.05,26.06,137.6,.36,.95,6.1,steel)
-    for(const o of openings)cuts.push({...o,p:sand})
-    cuts.push({p:sand,r:-1.3,s:-126.5,w:3.2,l:16.5})
+    for(const o of openings)cuts.push(cutAround(sand,o.r,o.s,o.w,o.l))
+    cuts.push(cutAround(sand,-1.3,-126.5,3.2,16.5))
   }
   if(relevant.some(c=>c.name==='Tapanila')){
     path(moss,'w16087076',2.24,32,[-1.04,21.73,-61],[-1.04,27.15,-87.3])
@@ -407,11 +408,11 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     path(moss,'w167641348',2.72,0,[-.8,21.58,83],[-4.5,17.42,150.8])
     subway(moss,151,17.42,-20,26)
     path(moss,'Pohjoinen alikulku',5,0,[-20,17.42,151],[-35,18.36,151])
-    cuts.push({p:moss,r:-27.5,s:151,w:15,l:5})
+    cuts.push(cutAround(moss,-27.5,151,15,5))
     const [x,,z]=xyz(moss,-.8,0,83),[ex,,ez]=xyz(moss,-4.5,0,150.8)
     const length=Math.hypot(ex-x,ez-z)
     const ramp={x,y:0,z,tx:(ex-x)/length,tz:(ez-z)/length}
-    cuts.push({p:ramp,r:0,s:length/2,w:2.72,l:length})
+    cuts.push(cutAround(ramp,0,length/2,2.72,length))
     for(const side of [-1,1]){
       const r=side*1.48
       m.beam(xyz(moss,-.8+r,22.94,83),xyz(moss,-4.5+r,18.78,148.5),.2,3.35,0xa9a8a4)
@@ -441,15 +442,5 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
       return {x,z,y,blocked:true,kind:'steps',id:'Hiekkaharju'}
     return null
   }
-  function cut(x?:number,z?:number,size=0){
-    let out=''
-    for(const {p,r,s,w,l} of cuts){
-      const [u,,v]=xyz(p,r,0,s),radius=Math.hypot(w,l)/2
-      if(x!==undefined&&z!==undefined&&(x>u+radius||x+size<u-radius||z>v+radius||z+size<v-radius))continue
-      out+=`{vec2 d=worldPos.xz-vec2(${u.toFixed(3)},${v.toFixed(3)}),a=vec2(${p.tx.toFixed(6)},${p.tz.toFixed(6)});
-        if(abs(dot(d,a))<${(l/2).toFixed(3)}&&abs(dot(d,vec2(-a.y,a.x)))<${(w/2).toFixed(3)})discard;}`
-    }
-    return out
-  }
-  return {surface,cut,lifts}
+  return {surface,cuts,lifts}
 }
