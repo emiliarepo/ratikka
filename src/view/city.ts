@@ -197,6 +197,8 @@ export class CityView {
   renderQueue:Selection[]
   loadQueue:Selection[]=[]
   hold?:Pick<Hold,'ready'>
+  /** Told of every new ground material before its shader is asked for, because a later change compiles it again. */
+  finishGround?:(material:T.Material)=>void
   private readonly unready=new Map<string,readonly T.Object3D[]>()
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
@@ -554,6 +556,7 @@ export class CityView {
     const row=this.active.get(tile.key)
     const retained=row?.field.material
     const field=this.terrain.create(tile,level,retained)
+    if(!retained)this.finishGround?.(field.material)
     let ainoa=row?.ainoa
     let hidden=this.suppressed
     if(!row&&this.tapiolaRoom&&tile.buildings.some(b=>squareShells.has(b.id)||ainoaPodiumIds.has(b.id)||ainoaTowers.has(b.id))){
@@ -676,6 +679,8 @@ export class CityView {
       if(complete===important.length)break
       await pause()
     }}finally{this.preparing=false}
+    await this.rata?.prepareTracks(p,pause)
+    if(this.generation!==generation)return
     await this.horizon.ready(patience)
     if(this.generation!==generation)return
     // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.

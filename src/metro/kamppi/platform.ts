@@ -2,7 +2,7 @@ import {Batch,kamppiWestEnd,type Point} from '../stations/frame.js'
 import {liftNose} from './west-lift.js'
 import {paint} from '../stations/finishes.js'
 import type {PlatformInterior} from '../stations/interior.js'
-import {cavern,coreEnd,coreHalf,coreStart,east,terminalArch,terminalHalf,west} from './cavern.js'
+import {cavern,cornerRadius as radius,coreEnd,coreHalf,coreStart,east,terminalArch,terminalHalf,west} from './cavern.js'
 import {contactShadows,polishedFloor} from './materials.js'
 import {graphics,terminalWall,type PrintPanel} from './graphics.js'
 
@@ -110,7 +110,7 @@ function* tracks({frame:{length,half},solid:b,sign,boards,high}:PlatformInterior
   for(const [x,s] of [[kamppiWestEnd,1],[length,-1]]){
     yield
     const landing=k>0&&x===kamppiWestEnd
-    const inner=landing?8.04:coreHalf,z=half(x)
+    const inner=landing?7.8:coreHalf,z=half(x)
     if(landing)b.box(x+.04,2.875,5.75,.13,1.3,4.63,iron)
     const face=(w:number,y:number,d=.01):Point=>[x+s*d,y,w*k]
     b.quad(face(inner,0),face(z,0),face(z,4.15),face(inner,4.15),0x71675d,[.44,.27,.54,.79])
@@ -222,8 +222,6 @@ function seats({solid:b,block}:PlatformInterior,x:number,z:number,k:number,shado
   }
 }
 
-const radius=1.04
-
 function returnWall({solid:b,rock,high}:PlatformInterior,x:number,s:number,k:number,bend=radius,centre=k*(coreHalf-bend),wallTop=3.04){
   const n=Math.round(bend*Math.PI/(high?.152:.286))
   const p=(j:number,y:number,d=0):Point=>{
@@ -315,6 +313,7 @@ function* arcade(room:PlatformInterior,k:number,print:PrintPanel,shadow:Shadow){
       b.quad(rib(x,lo,0),rib(x,lo,.067),rib(x,hi,.067),rib(x,hi,0),0x9b8e79)
     }
   }
+  b.box(66,.02,k*coreHalf,.076,2.86,.078,0xc0c1ba)
   for(const h of [.09,.93,2.72])b.box(54.5,h,k*(coreHalf+.061),23,.048,.077,steel)
   b.box(54.5,2.79,k*coreHalf,23,.126,.31,0xb0a99b)
   for(let j=0;j<20;j++){
@@ -353,6 +352,7 @@ function* healthEntrance(room:PlatformInterior,print:PrintPanel){
     yield* casing(room,front,k*a,0,cheek-shoulder,print)
     if(k>0)print('westExit',[front+.093,2.34,shoulder],[front+.093,2.34,cheek],.48)
     b.box((front+west)/2,3.025,k*(cheek+shoulder)/2,outer,.028,shoulder-cheek,iron)
+    b.box(west+.03,3.03,k*(side+6.05)/2,.06,.44,6.05-side,black)
     b.box(west+.079,2.87,k*(side+.12),.43,.6,.24,black)
     b.box(west+.041,3.036,k*(cheek+.111),.144,.434,.33,black)
     b.box(west+.85,3.036,k*(cheek+.167),1.324,.425,.296,black)
