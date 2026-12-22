@@ -5,6 +5,7 @@ import {Ground} from '../web/core/spatial.js'
 import {flightCuts} from '../web/metro/escalator/passage-cut.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {westHall} from '../web/metro/niittykumpu/room.js'
+import {westHall as urheilupuistoHall} from '../web/metro/west/urheilupuisto.js'
 import {createStations} from '../web/metro/stations/index.js'
 import {centralBankCuts,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
 import {createRuoholahtiStreet} from '../web/metro/west/ruoholahti-street.js'
@@ -169,6 +170,25 @@ test('Tunnel mouths join the trackside wall and the wall above them at Kamppi an
       }finally{hall.dispose();bore.dispose()}
     }
   })
+})
+
+test('Urheilupuisto closes the slot beside the western escalators and the corner by the platform',()=>{
+  const ground={} as Parameters<typeof urheilupuistoHall>[0]
+  const hall=withStationCanvas(()=>urheilupuistoHall(ground,'high'))
+  try{
+    hall.group.updateMatrixWorld(true)
+    const ray=new Raycaster(),open:string[]=[]
+    const look=(name:string,from:Point,to:Point)=>{
+      const eye=new Vector3(...from),way=new Vector3(...to).sub(eye)
+      ray.set(eye,way.clone().normalize());ray.far=way.length()+.2
+      if(!ray.intersectObject(hall.group,true).length)open.push(name+' '+to)
+    }
+    for(const y of [-19.8,-18.3,-16.4])for(const z of [-538.86,-538.94,-539.1,-539.22])
+      look('slot',[-9184.53,-18.35,-538.77],[-9187.58,y,z])
+    for(const y of [-19.8,-18.3,-16.2])for(const z of [-547.4,-547.6,-547.9])
+      look('corner',[-9169.53,-18.35,-547.77],[-9173.156-(z+540.507)*.05434,y,z])
+    assert.deepEqual(open,[])
+  }finally{hall.dispose()}
 })
 
 test('An escalator tunnel cuts a ceiling only where it passes through',()=>{
