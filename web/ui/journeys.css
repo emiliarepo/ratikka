@@ -38,6 +38,7 @@
 .explain,.hint,.guide p{font-size:15px;font-weight:500;line-height:1.6}
 .hint{font:450 15px/1.3 var(--title);margin-top:clamp(-25px,-1.7vh,-4px)}
 .when .hint{margin-top:0}
+.other-graphics{display:inline-flex;align-items:center;padding:0;color:var(--jade)}
 .explain{color:var(--grey)}
 .trace summary{min-height:44px;display:flex;align-items:center;color:var(--grey);font-size:15px;cursor:pointer}
 .trace pre{margin-top:10px;font-size:12px;line-height:1.5;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
