@@ -10,21 +10,24 @@ const glow=[2,2,2,2]
 
 // The lining closes independently of the suspended finishes. End walls share
 // its exact chords above the portal trim.
-export function espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false,eastOpen=false){
+export function* espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false,eastOpen=false){
   const {frame:{half,length},solid,tiles,dots,boards,block,bench,high}=room
   const rings=theme==='rings',clouds=theme==='clouds'
   const height=clouds?4.34:rings?6.65:6.95
   const roof=(x:number,u:number):Point=>[x,clouds?7.38-(7.38-height)*u*u:height,u*(half(x)+4.7)]
   const spans=clouds?24:1
   for(let j=0;j<spans;j++){
+    yield
     const u=2*j/spans-1,v=2*(j+1)/spans-1
     solid.quad(roof(0,u),roof(length,u),roof(length,v),roof(0,v),charcoal)
     for(const x of [0,length]){
+      yield
       const a=roof(x,u),b=roof(x,v)
       solid.quad(a,b,[x,portalTop,b[2]],[x,portalTop,a[2]],0x303337)
     }
   }
   for(const s of [-1,1]){
+    yield
     const edge=(x:number,y:number,d:number):Point=>[x,y,s*(half(x)+d)]
     const wall=(d:number,y:number,top:number,color:number)=>
       solid.quad(edge(0,y,d),edge(length,y,d),edge(length,top,d),edge(0,top,d),color)
@@ -35,6 +38,7 @@ export function espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false,e
     const bands=[0,.43,.54,.87,1.52,3.1,Infinity]
     const bays=Math.round(length/2)
     for(let i=0;i<bays;i++){
+      yield
       const a=length*i/bays,b=length*(i+1)/bays
       const floor=(x:number,d:number):Point=>[x,0,s*Math.max(0,half(x)-d)]
       for(let j=1;j<bands.length;j++){
@@ -118,21 +122,25 @@ export function espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false,e
     }
   }
   for(const i of [2,4,8,10]){
+    yield
     if(westOpen&&theme==='meadow'&&(i===2||i===10))continue
     const x=length*i/12
     for(const s of [-1,1])bench(x,.37*s,s)
   }
   // Double-sided platform maps on the centre line between seating groups.
   for(const x of [length*.25,length*.75]){
+    yield
     block(x,0,.68)
     solid.box(x,0,0,1.18,2.21,.26,charcoal)
     for(const s of [-1,1]){
+      yield
       solid.box(x,.45,s*.14,1.09,1.67,.04,0xd7e2e8)
       solid.box(x,1.89,s*.17,1.08,.22,.025,0x1762a1)
       boards.face([x-s*.52,1.32,s*.18],[x+s*.52,1.32,s*.18],.49,boards.diagram)
     }
   }
   for(const end of [-1,1]){
+    yield
     const x=end<0?0:length,w=half(x),face=x-end*.11
     if(theme==='meadow'&&westOpen){
       solid.quad([x,0,-w],[x,0,w],[x,portalTop,w],[x,portalTop,-w],charcoal)
@@ -162,6 +170,7 @@ export function espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false,e
     const lift=theme!=='meadow'||end>0
     const reveal=rings?(end<0?0x423e8a:0xb6b8bf):clouds?(end>0?0xefe1a4:0xd9d8d1):0xf0ebe2
     for(const side of [-1,1]){
+      yield
       const z=side*w*.59
       solid.box(face-end*.08,0,z,.075,2.35,w*.47,reveal)
       if(lift&&side===end){
@@ -174,6 +183,7 @@ export function espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false,e
     }
     solid.box(face,2.36,0,.16,.71,w*2,charcoal)
     for(const s of [-1,1]){
+      yield
       const z=w*s*.49
       boards.face([face-end*.1,2.39,z-end*w*.46],[face-end*.1,2.39,z+end*w*.46],.64,0)
     }
