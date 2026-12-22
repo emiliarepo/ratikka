@@ -1,4 +1,4 @@
-import {Color,Matrix4,Vector2,Vector3,type Texture} from 'three'
+import {Color,Matrix4,Vector2,Vector3,type Material,type Mesh,type Object3D,type Texture} from 'three'
 import type {Node,UniformNode} from 'three/webgpu'
 import {renderGroup,texture,uniform} from 'three/tsl'
 
@@ -13,18 +13,23 @@ export const triple=(x=0,y=0,z=0)=>uniform(new Vector3(x,y,z),'vec3').setGroup(r
 export const matrix=(value=new Matrix4())=>uniform(value,'mat4').setGroup(renderGroup)
 export const flag=(value=false)=>uniform(value,'bool').setGroup(renderGroup)
 
+/** The material whose own values count. A shadow is drawn with a material of its
+ * own, which borrows the nodes that cut holes. */
+interface Drawn {material?:Material|null;object?:Object3D|null}
+const own=<M>({material,object}:Drawn)=>(material&&'isShadowPassMaterial' in material?(object as Mesh).material:material) as M
+
 // The nodes of a material can serve every material of its kind. Three then builds
 // the shader once and shares it, where nodes of their own cost each tile a build.
 // What differs from tile to tile comes from the material, looked up as it is drawn.
 /** `stand` only shows the format and filter that the real textures have. */
 export const ownTexture=<M>(stand:Texture,get:(material:M)=>Texture)=>{
-  const node=texture(stand).onObjectUpdate(({material})=>get(material as M))
+  const node=texture(stand).onObjectUpdate(frame=>get(own(frame)))
   // Three would join two textures that start from the same stand-in.
   node.mergeable=false
   return node
 }
-export const ownNumber=<M>(get:(material:M)=>number)=>uniform(0,'float').onObjectUpdate(({material})=>get(material as M))
-export const ownTriple=<M>(get:(material:M)=>Vector3)=>uniform(new Vector3(),'vec3').onObjectUpdate(({material})=>get(material as M))
+export const ownNumber=<M>(get:(material:M)=>number)=>uniform(0,'float').onObjectUpdate(frame=>get(own(frame)))
+export const ownTriple=<M>(get:(material:M)=>Vector3)=>uniform(new Vector3(),'vec3').onObjectUpdate(frame=>get(own(frame)))
 
 /** Three's `equal` for a list: is the value one of these? */
 export const among=(value:Node<'float'>,...options:number[])=>options.slice(1)

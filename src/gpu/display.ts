@@ -1,5 +1,5 @@
 import {Color,NeutralToneMapping,PCFShadowMap,type Material} from 'three'
-import {MeshBasicNodeMaterial,WebGPURenderer,type NodeBuilder} from 'three/webgpu'
+import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {color,float} from 'three/tsl'
 import {paintOnlyFor} from '../view/drawn.js'
 
@@ -14,6 +14,7 @@ class PlainMaterial extends MeshBasicNodeMaterial {
   }
 }
 
+interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_nodes:{nodeFrame:{update():void}};_textures:{updateTexture:(...args:unknown[])=>unknown}}
 
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
@@ -63,6 +64,13 @@ export class Display extends WebGPURenderer {
     backend.device?.destroy()
     backend.gl?.flush()
     backend.gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+  /** Three colours every shadow to find holes in it, with the whole paint of a
+   * house. Only what can have holes needs that. */
+  _getShadowNodes(material:Material):ShadowNodes{
+    const nodes=(super['_getShadowNodes' as never] as (m:Material)=>ShadowNodes).call(this,material)
+    const {maskNode,maskShadowNode}=material as Partial<Record<'maskNode'|'maskShadowNode',Node|null>>
+    return material.alphaTest||maskNode||maskShadowNode?nodes:{...nodes,colorNode:null}
   }
   /** Three counts a frame per animation callback and updates per-frame nodes
    * once in it. Films and checks draw several frames in one callback. */
