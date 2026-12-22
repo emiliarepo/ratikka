@@ -100,7 +100,7 @@ test('boards show the timetable, a delay and a cancelled train',()=>{
   const asked:unknown[]=[],row={scheduled:45240,departure:45250}
   const next=(...at:unknown[])=>{asked.push(at);return [row]}
   const source=timetabled({next} as unknown as Parameters<typeof timetabled>[0]),[train]=source(berth,45000)
-  assert.deepEqual(asked,[['I-0',3,45000,2]])
+  assert.deepEqual(asked,[['I-0',3,45000,1]])
   assert.deepEqual(train,{line:'I',to:berth.to,scheduled:45240,expected:45250,track:'3',cancelled:false})
   assert.deepEqual(status(train),{time:'12:34',struck:false,notes:[]})
   assert.deepEqual(status({...train,expected:45600}),{time:'12:34',struck:true,notes:['12:40']})
