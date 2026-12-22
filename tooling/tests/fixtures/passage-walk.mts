@@ -1,13 +1,13 @@
-import {isTapiolaH,tapiolaH} from '../tapiola/h-route.js'
-import {runSpeed,walkSpeed,type WalkInput} from '../../core/stride.js'
-import {clamp} from '../../core/route.js'
-import {KompassWalk,kompassDoors,kompassStation} from '../central/kompass-walk.js'
-import type {MetroWalker} from '../journey.js'
-import {harbourMouth,harbourWall} from '../west/junction.js'
-import {resolveHallCollision} from './hall.js'
-import type {passage} from './layout.js'
+import {isTapiolaH,tapiolaH} from '../../web/metro/tapiola/h-route.js'
+import {runSpeed,walkSpeed,type WalkInput} from '../../web/core/stride.js'
+import {clamp} from '../../web/core/route.js'
+import {KompassWalk,kompassDoors,kompassStation} from './kompass-walk.mjs'
+import type {MetroWalker} from '../../web/metro/journey.js'
+import {harbourMouth} from '../../web/metro/west/junction.js'
+import type {TicketHall} from '../../web/metro/passage/hall.js'
+import type {PassageLayout as Layout} from '../../web/metro/passage/layout.js'
 
-export type Layout=ReturnType<typeof passage>
+export type {Layout}
 const pointPosition=({x,y,z}:{x:number;y:number;z:number})=>({x,y,z})
 
 // Only verified entrances; a newly mapped connection must not inherit this
@@ -22,6 +22,34 @@ function sharedHall(route:Layout){
   if(!connected[station.id]?.includes(label))return false
   return station.entrances.some(e=>e.id===entrance&&e.label===label)
 }
+
+export function resolveHallCollision(
+  hall:TicketHall|undefined,
+  s:number,
+  offset:number,
+  radius=.3,
+):{s:number;offset:number}{
+  if(!hall||s<hall.start-1||s>hall.end+1)return {s,offset}
+  let curS=s,curO=offset
+  for(const obs of hall.obstacles){
+    const ds=curS-obs.s
+    const dO=curO-obs.offset
+    const limS=obs.halfS+radius
+    const limO=obs.halfOffset+radius
+    if(Math.abs(ds)<limS&&Math.abs(dO)<limO){
+      const penS=limS-Math.abs(ds)
+      const penO=limO-Math.abs(dO)
+      if(penO<=penS){
+        curO=obs.offset+(dO>=0?limO:-limO)
+      }else{
+        curS=obs.s+(ds>=0?limS:-limS)
+      }
+    }
+  }
+  return {s:curS,offset:curO}
+}
+
+const harbourWall=(start:number,s:number,wide:number)=>s<start+harbourMouth.corner?harbourMouth.side:wide
 
 // Coordinates run from the street towards the platform. Keep the look
 // direction relative to the passage as it bends, including when backing up.

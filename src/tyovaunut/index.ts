@@ -6,6 +6,7 @@ import type {Session,SessionTraffic} from '../core/session.js'
 import type {Pose} from '../core/route.js'
 import type {Puffs} from '../talvi/puffs.js'
 import type {WorkCar} from './models.js'
+import type {Lamp} from '../optics/lamps.js'
 
 export interface Frame {
   clock:number
@@ -13,7 +14,6 @@ export interface Frame {
   contactHeight?(p:{x:number;y:number;z:number}):number
 }
 export interface Seen {entry:SessionTraffic;run:WorkRun;pos:Pose;dist:number}
-type Lamp=[x:number,y:number,z:number,range:number,power:number,r:number,g:number,b:number]
 export interface WorkSound {stock:WorkStock;job:Job;working:boolean;distance:number;pan:number;speed:number}
 
 export const captions:Readonly<Record<WorkStock,string>>={
@@ -134,4 +134,3 @@ export function createYard(puffs:Puffs){
   }
   return yard
 }
-export type Yard=ReturnType<typeof createYard>

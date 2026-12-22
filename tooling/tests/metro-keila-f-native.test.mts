@@ -11,7 +11,7 @@ import {KEILA_A,KEILA_B,KEILA_F,KEILA_G,KEILANIEMI,slide} from '../web/metro/kei
 import {fitKeilaFWallTile,keilaFFits,keilaFThreshold} from '../web/metro/keilaniemi/f-approach.js'
 import {keilaATestedCity} from '../web/metro/keilaniemi/a-approach.js'
 import type {Point,Station} from '../web/metro/stations/frame.js'
-import {PassageWalk} from '../web/metro/passage/walk.js'
+import {PassageWalk} from './fixtures/passage-walk.mjs'
 
 const root=process.env.METRO_KEILA_F_CITY
 const read=(path:string)=>{
