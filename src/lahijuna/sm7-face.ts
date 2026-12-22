@@ -31,7 +31,7 @@ const edge = (table: readonly (readonly [number, number])[]) => (y: number) => {
 const surround = edge([[2.42, 1.17], [2.76, 1.22], [3.14, 1.27], [3.5, 1.3], [3.75, 1.46], [3.9, 1.72], [3.955, 2]]);
 const sweep = edge([[2.42, 1.17], [2.47, 1.3], [2.76, 1.38], [3.14, 1.54], [3.3, 1.68], [3.42, 1.86], [3.52, 2]]);
 
-export function sm7Face(batch: Batch, { surface, ribbon }: Shell, end: number, high: boolean) {
+export function sm7Face(batch: Batch, { surface, normal, ribbon }: Shell, end: number, high: boolean) {
   const { quad, rod, box } = batch;
   const levels = [0.62, 0.81, 1.03, 1.42, 1.7, 1.84, 2.1];
   const upper = [2.42, 2.6, 2.76, 2.95, 3.14, 3.3, 3.42, 3.52, 3.65, 3.8, 3.9, 3.955, 4.05, 4.15, 4.24, 4.3];
@@ -53,8 +53,11 @@ export function sm7Face(batch: Batch, { surface, ribbon }: Shell, end: number, h
       // Slanted colour edges, so the shell needs no second layer.
       const strip = (from: (y: number) => number, to: (y: number) => number, ink: number, steps: number) => {
         for (let j = 0; j < steps; j++) {
-          const at = (y: number, k: number) => surface(s * (from(y) + ((to(y) - from(y)) * k) / steps), y);
-          quad(at(lo, j + 1), at(lo, j), at(hi, j), at(hi, j + 1), ink);
+          const t = (y: number, k: number) => s * (from(y) + ((to(y) - from(y)) * k) / steps);
+          const corners = [[lo, j + 1], [lo, j], [hi, j], [hi, j + 1]] as const;
+          const [a, b, c, d] = corners.map(([y, k]) => surface(t(y, k), y));
+          const [e, f, g, h] = corners.map(([y, k]) => normal(t(y, k), y));
+          quad(a, b, c, d, ink, 0, undefined, [e, f, g, h]);
         }
       };
       const n = high ? 6 : 3;
