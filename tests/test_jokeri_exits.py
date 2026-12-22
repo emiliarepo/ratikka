@@ -29,13 +29,13 @@ def gap(deck, z, y=17.5):
 
 def test_path_at_floor_level_gets_a_door_with_a_lintel():
     deck = tunnel()
-    assert open_walls(deck, Layer([path('w2', (10, -3), (10, 9))]), flat) == 2
+    assert open_walls(deck, Layer([path('w2', (10.5, -3), (10.5, 9))]), flat) == 2
     for z in (0., 5.):
         assert gap(deck, z).length == pytest.approx(2*REACH, abs=.02)
-        assert gap(deck, z).centroid.x == pytest.approx(10, abs=.01)
+        assert gap(deck, z).centroid.x == pytest.approx(10.5, abs=.01)
         above = [base for a, b, base in deck['walls'] if a[2] == z and base > 15]
         assert above and set(above) == {17+HEAD}
-    assert deck['openings'] == [[0, 2], [0, 3]]
+    assert deck['openings'] == [[0, 2], [0, 3], [0, 4]]
 
 
 @pytest.mark.parametrize('ways,height', [

@@ -7,7 +7,7 @@ import numpy as np
 import shapely as sh
 
 PATHS = ('footway', 'steps', 'path', 'pedestrian', 'cycleway')
-REACH = 1.6  # Half the width of an opening
+REACH = 2    # Half the width of an opening
 HEAD = 3     # and its height
 STEP = 1     # The ground on both sides may differ this much
 
