@@ -6,6 +6,7 @@ import {accessDeck} from './access.js'
 import {islandSigns} from './rail-signs.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
+import {glowing} from './station-batch.js'
 
 type Entrance=LinePose & {exit:string,street:number,run:number}
 type Station={ids:string[],name:string,sv:string,entries:Entrance[],shells:string[]}
@@ -66,7 +67,7 @@ export function northIsland(island:Island,islands:Island[]){
 }
 
 type Walker={x:number,y:number,z:number}
-export function northVantaa(ids:Set<string>,m:Batch,root:Group){
+export function* northVantaa(ids:Set<string>,m:Batch,root:Group){
   const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
   const banks:ReturnType<typeof createEscalator>[]=[],rides:((w:Walker,dt:number)=>void)[]=[]
   const cuts:Cut[]=[]
@@ -82,9 +83,10 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
       }
     }
   }
-  const steel=0x46525b,light=0xfff6d8
+  const steel=0x46525b,light=glowing
   const glass=new Batch()
   let clock=0
+  yield
   for(const station of stations){
     if(!station.ids.some(id=>ids.has(id)))continue
     const {name,sv,entries}=station
@@ -109,7 +111,9 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
         signs({...p,x,y,z},4.51)
       }
     }
+    yield
     for(const [index,p] of entries.entries()){
+      yield
       const {run,street,exit,tx,tz}=p,rise=street-p.y,down=rise<0,hall=name==='Kivistö'
       const id=name+' '+exit+' '+index
       const at=(r:number,s:number,h=0)=>xyz(p,r,h,s)
@@ -122,6 +126,7 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
       if(down)cuts.push({p,s:[32,36],r:[-32,32]})
       if(hall){
         for(const side of [-1,1]){
+          yield
           const r=side*1.52,bank=createEscalator({run,rise,width:1.42,quality:'light',lanes:1,singleDirection:side===1?1:-1})
           bank.group.position.set(...at(r,0))
           bank.group.rotation.y=Math.atan2(-tz,tx)

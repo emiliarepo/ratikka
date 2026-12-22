@@ -2,6 +2,7 @@ import type {Sky} from '../view/weather.js'
 import {BufferAttribute,CanvasTexture,DoubleSide,Mesh,PlaneGeometry,MeshBasicMaterial,SRGBColorSpace,type Group} from 'three'
 import {Batch,group,paint,xyz,type LinePose} from '../view/mesh.js'
 import type {Canopy} from './canopy.js'
+import {glowing} from './station-batch.js'
 
 // The replacement roof has long coloured strips between much narrower steel ribs.
 // Use one layout for glazing and the daylight pattern on the original platform faces.
@@ -57,7 +58,7 @@ export function puistola(roof:Canopy,root:Group,m:Batch,floor:Batch,level:(x:num
   for(const side of [-1,1]){
     m.axis(p,side*half,top-.1,len/2,.12,.34,len,blue)
     m.axis(p,side*1.78,top-.25,len/2,.17,.22,len,blue)
-    m.axis(p,side*1.6,top-.34,len/2,.11,.08,len,0xfff4da)
+    m.axis(p,side*1.6,top-.34,len/2,.11,.08,len,glowing)
   }
   // Keep the outside boarding lanes clear. The paired seats face the trains.
   const screens=new Batch(),shelters:number[]=[]

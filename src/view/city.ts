@@ -202,7 +202,7 @@ export class CityView {
 
   constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,private readonly weather:Sky,quality:Quality=1,mobile=false,
     metro?:{directions:readonly Direction[];stations:readonly Station[]},
-    stationCut?:(x?:number,z?:number,size?:number)=>string,stationShells:readonly string[]=[],
+    stationCut?:(x?:number,z?:number,size?:number,fitted?:boolean)=>string,stationShells:readonly string[]=[],
     private readonly fitStreetTile?:(tile:Tile)=>Promise<Tile>,openUniversityA=false,openUniversityF=false,railwayHall=false,kalaStreetA=false,kalaNorthLift=false,kamppiD=false,
     nearTerrainFragment?:(x:number,z:number,size:number)=>string,kalaSouthLift=false,private readonly itisBallast=false,kulosaariNative=false,
     private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false,
@@ -370,7 +370,7 @@ export class CityView {
     const hertsiFragment=this.east?.hertsiTerrainFragment,itisFragment=this.itisBallast&&!!atlas
     const railCut=this.rata?.terrainCut
     this.terrain=terrainKit(meta,horizon,weather,approach||stationCut||railCut?
-      (x,z,size,tile)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size,tile)??''):prior,
+      (x,z,size,tile)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size,!!tile&&!!railCut)??'')+(railCut?.(x,z,size,tile)??''):prior,
       regionalTrunk?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
@@ -682,6 +682,11 @@ export class CityView {
     this.horizon.pump(18,this.mobile?12:24)
     this.horizon.flush(this.mobile)
     if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
+  }
+  /** Metres of ground above a point, or none where the ground has not loaded. */
+  cover({x,y,z}:T.Vector3){
+    const tile=this.active.get(cellKey(x,z))?.tile
+    return tile?localSurface(tile,x,z).y-y:-Infinity
   }
   /** Whether the eye is under the ground. Unknown ground counts, so nothing goes missing. */
   buried({x,y,z}:T.Vector3){
