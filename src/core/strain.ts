@@ -23,12 +23,20 @@ export function createStrain(store:Store|undefined){
 }
 
 /** Settings as the renderer sees them. Relief never reaches the player's own
- * preferences, and yields to any of them they change afterwards. */
-export function relievable<S extends object>(settings:S,relief:Partial<S>){
+ * preferences, and yields to any of them they change afterwards. Each step
+ * replaces the one before, so one mishap does not cost the whole picture. */
+export function relievable<S extends object>(settings:S,steps:readonly ((chosen:Readonly<S>)=>Partial<S>)[]){
   const eased=new Set<PropertyKey>()
+  let relief:Partial<S>={},step=0
   return {
     view:new Proxy(settings,{get:(target,key)=>Reflect.get(eased.has(key)?relief:target,key)}),
-    ease(){for(const key of Object.keys(relief))eased.add(key)},
+    /** Take `times` further steps down, as far as they go. */
+    ease(times=1){
+      step=Math.min(steps.length,step+times)
+      if(!step)return
+      relief=steps[step-1](settings)
+      for(const key of Object.keys(relief))eased.add(key)
+    },
     choose(key:PropertyKey){eased.delete(key)},
     get eased(){return eased.size>0},
   }
