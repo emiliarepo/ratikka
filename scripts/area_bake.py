@@ -418,7 +418,11 @@ def finish(stage, output, results):
         deck_changes.append({n: new['decks'].get(n) for n in ids})
     if any(deck_changes):
         paths = json.loads(gzip.decompress((stage/'city/paths.rc').read_bytes()))
-        for change in deck_changes:
+        standing = {c.get('way') for c in paths['crossings']}
+        for change, (_, old, _) in zip(deck_changes, results):
+            # A later pass of the full bake drew this one by itself.
+            for n in [n for n in change if n in old['decks'] and n not in standing]:
+                del change[n]
             paths['crossings'] = [c for c in paths['crossings'] if c.get('way') not in change]
             paths['crossings'] += [c for c in change.values() if c]
         put('paths.rc', packed(paths))
