@@ -71,7 +71,7 @@ function paint(data:BoardData,stock:readonly ParkedSet[],trains:CentralTrains|nu
       panel(136,256,'#172f79','#0c1a4c')
       const name=stock.find(s=>s.pad.track===pad.track)?.sm5.group.name
       const leaving=trains?.get(pad.track)
-      const service=leaving?.[0]?['',...leaving]:/^Sm5 \d+ · ([A-Z]) (.+)$/.exec(name||'')
+      const service=leaving?.[0]?['',...leaving]:/^Sm\d \d+ · ([A-Z]) (.+)$/.exec(name||'')
       if(service){
         const [,line,fi,name]=service,sv=name??swedish.get(fi)
         p.fillStyle='#922074'

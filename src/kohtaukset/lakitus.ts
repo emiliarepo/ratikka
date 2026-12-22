@@ -7,7 +7,7 @@ const TOP=.86,CROWN=14,CAPS=20.5,CREW=[[0,.62],[-.66,-.3],[.68,-.26]] as const
 
 /** The students of Kontula wash and cap their own monument for Vappu. It is a bollard. */
 export const lakitus:Scene={
-  id:'lakitus',station:'Kontula',x:7660,y:30.22,z:-7252,yaw:0,room:5.4,length:36,
+  id:'lakitus',station:'Kontula',x:7660,y:30.23,z:-7253,yaw:0,room:5.4,length:36,
   gate:{seasons:['spring'],fromHour:10,toHour:22},
   build(part){
     const bollard=part(1,({loft})=>loft(0x9a9b98,[[0,.15,.15],[.05,.13,.13],[.74,.115,.115],[.82,.1,.1],[TOP,.05,.05]],16),'paint')

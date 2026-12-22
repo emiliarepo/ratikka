@@ -292,3 +292,10 @@ export function routesFrom(source: unknown): Routes {
   }
   return routes
 }
+
+// Solve the chords from the same physical end on both services. Simply
+// reversing an already solved array loses the chord corrections on curves.
+export function bodySections(route: Route,s: number,lengths: readonly number[],flip?: boolean){
+  if(!flip)return route.sections(s,lengths)
+  return Route.prototype.sections.call({pose:d=>route.pose(s-d)},0,lengths)
+}

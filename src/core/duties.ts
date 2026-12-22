@@ -7,6 +7,7 @@ import {Route,angle,mix,smooth,berth} from './route.js'
 import {Timetable} from './service.js'
 import {checkMeets,crossingsFrom,settleTrains,type Crossings} from './trains.js'
 import type {WorkCars} from './workcars.js'
+export {bodySections} from './route.js'
 
 import type {Point,Routes} from './route.js'
 import type {Run,ActiveRun} from './service.js'
@@ -149,13 +150,6 @@ function approach(incoming: Route,outgoing: Route,turn: Turn,pairedStubs: boolea
       curvature:mix(q.curvature,p.curvature,f)}
   }
   return Object.assign(route,{turn,turnbackLength})
-}
-
-// Solve the chords from the same physical end on both services. Simply
-// reversing an already solved array loses the chord corrections on curves.
-export function bodySections(route: Route,s: number,lengths: readonly number[],flip?: boolean){
-  if(!flip)return route.sections(s,lengths)
-  return Route.prototype.sections.call({pose:d=>route.pose(s-d)},0,lengths)
 }
 
 // Clipped commuter runs end at the coverage boundary without a tram turn.

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
-from compiler import crossings, regional_ground as rg  # noqa: E402
+from compiler import crossings, regional_ground as rg, road_decks  # noqa: E402
 from compiler.bake import distant_trees  # noqa: E402
 from compiler.corridor import Corridor, entrances  # noqa: E402
 from compiler.geo import GRID, T, X0, X1, Z0, Z1, Feature, Layer, compact  # noqa: E402
@@ -61,6 +61,9 @@ def equip(city):
                 any(crossings.carried(w, f, shape) for w in city.ways.near(shape))):
             decks.append(crossings.mapped(f, shape, city.ways, city.land, city.streets))
     city.crossings = Layer([*city.crossings, *decks])
+    dry_decks = road_decks.missing(city)
+    city.crossings = Layer([*city.crossings, *dry_decks])
+    decks += dry_decks
     city.corridor = Corridor(city, entrances())
     city.surfaces = Layer([*city.surfaces, *city.corridor.forecourts()])
     dry = culverts(city.ways, city.land.sea, height)
@@ -151,7 +154,7 @@ def stage(source, output, cache, city=None):
     city = city or rg.surfaces(source/'city', cache)
     equip(city)
     packed = city.land.packed
-    info('Surfaces ready', len(city.surfaces), 'decks', [d.id for d in STATE['decks']], 'culverts', len(STATE['dry']))
+    info('Surfaces ready', len(city.surfaces), 'decks', len(STATE['decks']), 'culverts', len(STATE['dry']))
     todo = [b for b in blocks(X0, Z0, X1, Z1)
             if any((i, k) in packed.cells for i in range(b[0]//T-1, (b[2]-1)//T+1)
                    for k in range(b[1]//T-1, (b[3]-1)//T+1))]

@@ -2,7 +2,9 @@
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import math
 from pathlib import Path
+import re
 
 import requests
 from shapely import box, force_2d, make_valid
@@ -131,8 +133,8 @@ def write_normalized(target, payload):
     )
 
 
-def fetch_hsy_layer(layer, bounds, out_dir=ROOT / 'landcover', max_features=5000):
-    """Fetch a single HSY land-cover WFS layer in EPSG:3879 and save normalized GeoJSON."""
+def request_hsy(layer, bounds, max_features):
+    """Return one complete answer and where it came from."""
     short_layer = layer.split(':')[-1]
     params = dict(
         service='WFS',
@@ -152,26 +154,79 @@ def fetch_hsy_layer(layer, bounds, out_dir=ROOT / 'landcover', max_features=5000
     # The service cuts a long answer without saying so.
     if len(collection.get('features', ())) >= max_features:
         raise ValueError(f'{short_layer} reached {max_features} features. Raise --max-features or split the bbox.')
+    return collection, dict(url=url, downloaded=datetime.now(timezone.utc).isoformat(),
+                            raw_sha256=sha256(raw).hexdigest())
+
+
+def fetch_hsy_layer(layer, bounds, out_dir=ROOT / 'landcover', max_features=5000):
+    """Fetch a single HSY land-cover WFS layer in EPSG:3879 and save normalized GeoJSON."""
+    short_layer = layer.split(':')[-1]
+    collection, source = request_hsy(layer, bounds, max_features)
     normalized = normalize_hsy_collection(collection, layer, bounds=bounds)
-    normalized['metadata']['url'] = url
-    normalized['metadata']['downloaded'] = datetime.now(timezone.utc).isoformat()
-    normalized['metadata']['raw_sha256'] = sha256(raw).hexdigest()
+    normalized['metadata'].update(source)
     return write_normalized(Path(out_dir) / f'{short_layer}.geojson', normalized)
 
 
-def fetch_hri_bundle(bounds, out_dir=ROOT / 'landcover', layers=HSY_LANDCOVER_LAYERS, max_features=5000):
+def count_hsy(layer, bounds):
+    """Ask the service how many features a bbox holds."""
+    params = dict(service='WFS', version='2.0.0', request='GetFeature', typeNames=layer,
+                  bbox=','.join(map(str, bounds)) + ',EPSG:3879', resultType='hits')
+    with requests.get(HSY_WFS, params=params, timeout=120) as response:
+        response.raise_for_status()
+        found = re.search(r'numberMatched="(\d+)"', response.text)
+    if not found:
+        raise ValueError(f'{layer} returned no count')
+    return int(found[1])
+
+
+def fetch_hsy_squares(layer, bounds, out_dir, size, max_features=60000):
+    """Fetch a large bbox in squares, one file each, and check the total against the service's own count."""
+    short_layer = layer.split(':')[-1]
+    west, south, east, north = bounds
+    records, seen, used = [], set(), set()
+    for i in range(math.ceil((east - west) / size)):
+        for k in range(math.ceil((north - south) / size)):
+            x, y = west + i * size, south + k * size
+            square = (x, y, min(x + size, east), min(y + size, north))
+            collection, source = request_hsy(layer, square, max_features)
+            rows = [f for f in collection['features'] if f['id'] not in seen]
+            seen.update(f['id'] for f in rows)
+            for f in rows:
+                # HSY gives some separate patches one object id.
+                key = f['properties'].get('kohde_id')
+                if key in used:
+                    f['properties']['kohde_id'] = f"{key}.{f['id'].split('.')[-1]}"
+                used.add(key)
+            normalized = normalize_hsy_collection(dict(features=rows), layer)
+            normalized['metadata'].update(source)
+            records.append(write_normalized(Path(out_dir) / f'{short_layer}.{i}_{k}.geojson', normalized))
+    expected = count_hsy(layer, bounds)
+    if len(seen) != expected:
+        raise ValueError(f'{short_layer} has {expected} features, fetched {len(seen)}')
+    return records
+
+
+def fetch_hri_bundle(bounds, out_dir=ROOT / 'landcover', layers=HSY_LANDCOVER_LAYERS, max_features=5000, size=None):
     """Fetch all HSY 2024 land-cover layers for an EPSG:3879 bbox and write manifest.json."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    records = [fetch_hsy_layer(layer, bounds, out_dir=out_dir, max_features=max_features) for layer in layers]
+    records = []
+    for layer in layers:
+        if size:
+            records += fetch_hsy_squares(layer, bounds, out_dir, size, max_features)
+        else:
+            records.append(fetch_hsy_layer(layer, bounds, out_dir=out_dir, max_features=max_features))
+    # A later run adds layers to the same folder.
+    path, fresh = out_dir / 'manifest.json', {r['path'] for r in records}
+    kept = [r for r in json.loads(path.read_text())['files'] if r['path'] not in fresh] if path.exists() else []
     manifest = dict(
         metadata=dict(METADATA['hsy_landcover']),
         bounds=list(bounds),
         generated=datetime.now(timezone.utc).isoformat(),
-        files=records,
+        files=sorted([*kept, *records], key=lambda r: r['path']),
     )
     raw = json.dumps(manifest, ensure_ascii=False, indent=2).encode()
-    (out_dir / 'manifest.json').write_bytes(raw)
+    path.write_bytes(raw)
     return manifest
 
 
@@ -184,8 +239,11 @@ if __name__ == '__main__':
     parser.add_argument('--out', type=Path, default=ROOT / 'landcover')
     parser.add_argument('--max-features', type=int, default=5000)
     parser.add_argument('--layer', action='append', choices=[name.split(':')[-1] for name in HSY_LANDCOVER_LAYERS],
-                        help='fetch only this layer; repeat for more. Use a separate --out, since the manifest is rewritten')
+                        help='fetch only this layer; repeat for more. Other layers in --out stay')
+    parser.add_argument('--squares', type=float, metavar='METRES',
+                        help='split the bbox into squares of this size and check the total')
     args = parser.parse_args()
     layers = [name for name in HSY_LANDCOVER_LAYERS if not args.layer or name.split(':')[-1] in args.layer]
-    bundle = fetch_hri_bundle(tuple(args.bbox), out_dir=args.out, layers=layers, max_features=args.max_features)
+    bundle = fetch_hri_bundle(tuple(args.bbox), out_dir=args.out, layers=layers, max_features=args.max_features,
+                              size=args.squares)
     print(f"Fetched {len(bundle['files'])} HSY land-cover layers into {args.out}")

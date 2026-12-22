@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {routesFrom,wholeRoutes,type Point} from '../web/core/route.js'
 import {DutyTable} from '../web/core/duties.js'
-import {Separation,trainSpacing} from '../web/core/separation.js'
+import {Separation,spacingTo} from '../web/core/separation.js'
 import {Session} from '../web/core/session.js'
 import {createSharing} from '../web/sharing/index.js'
 import {reverse} from '../web/linjat/model.js'
@@ -94,7 +94,7 @@ test('a train stops outside when another one stays in its berth',()=>{
   for(let now=time;now<31100;now+=.5)traffic.at(now,own,date+'/I-0/3')
   const waiting=traffic.at(31100,own,date+'/I-0/3').find(e=>e.key==='K-1')
   assert(waiting)
-  assert(Math.abs(t.routes['K-1'].last-waiting.s-trainSpacing)<1,String(waiting.s))
+  assert(Math.abs(t.routes['K-1'].last-waiting.s-80)<1,String(waiting.s))
   assert.equal(waiting.speed,0)
 })
 
@@ -196,4 +196,13 @@ test('a player who leaves Helsinki late and a train that comes in keep clear of 
     // Both get where they are going.
     assert(arrived>0&&left>1500)
   }
+})
+
+test('trains keep apart by their own lengths',()=>{
+  const track=(line:string)=>({vehicle:'sm5',line,length:4000,first:42,last:3958,points:straight(0,0,2),speed:Array(count).fill(80)})
+  const line={stops:[stop('Helsinki','1',42,1),stop('Pasila','1',3958,1,'H2')]}
+  const routes=routesFrom({version:1,routes:{'I-0':{...track('I'),...line},'R-0':{...track('R'),...line},'2-0':{...track('2'),...line,vehicle:undefined}}})
+  const gap=(a:string,b:string)=>Math.round(spacingTo(routes,{key:a,s:0},{key:b,s:0})*10)/10
+  // Two Sm5, one of each, and two Sm7.
+  assert.deepEqual([gap('I-0','I-0'),gap('I-0','R-0'),gap('R-0','I-0'),gap('R-0','R-0'),gap('2-0','2-0')],[80,95.6,95.6,111.2,39])
 })

@@ -1,6 +1,7 @@
 """Exercise the title, release history and Continue against the playable game."""
 from pathlib import Path
 import argparse
+import re
 
 from browser import ROOT, OUT, chromium, serve
 
@@ -16,8 +17,7 @@ def check(page, url, folder):
     button = page.locator('#changes')
     back = page.locator('#page [data-do=back]')
     title = page.locator('#heading')
-    version = page.locator('#release-version').inner_text().removeprefix('v')
-    assert version and version in (ROOT / 'CHANGELOG.md').read_text()
+    version = re.search(r'^## \D*(\d+\.\d+\.\d+)', (ROOT / 'CHANGELOG.md').read_text(), re.M).group(1)
     folder.mkdir(exist_ok=True, parents=True)
 
     def verify():

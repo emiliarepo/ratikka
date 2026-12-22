@@ -4,12 +4,13 @@ import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {assertPaths,routesFrom,wholeRoutes,type Pose} from '../web/core/route.js'
 import {DutyTable,surfaceRoutes} from '../web/core/duties.js'
-import {ahead,behind} from '../web/core/trains.js'
+import {LONGEST as FARTHEST,ahead,behind} from '../web/core/trains.js'
 import {record} from '../web/core/rc.js'
+import {trainLength} from '../web/core/train-type.js'
 import {readRC} from './ajot.mjs'
 
-// Half an Sm5, and its width.
-const HALF=38,WIDTH=3.2,LONGEST=360
+// Every train is this wide.
+const LONGEST=2*FARTHEST,WIDTH=3.2
 interface Meeting {keys:string,place:string,uids:readonly [string,string],from:number,to:number}
 
 export function meetings(table:DutyTable,from:number,to:number,step=2){
@@ -17,7 +18,7 @@ export function meetings(table:DutyTable,from:number,to:number,step=2){
   for(let time=from;time<to;time+=step){
     const on=table.at(time).filter(e=>table.routes[e.key].vehicle==='sm5').map(e=>{
       const route=table.routes[e.key]
-      const at=(d:number)=>route.pose(e.s+d),from=-behind(route,e.run,HALF),to=ahead(route,e.run,HALF)
+      const at=(d:number)=>route.pose(e.s+d),half=trainLength(route)/2,from=-behind(route,e.run,half),to=ahead(route,e.run,half)
       return {e,p:at((from+to)/2),half:(to-from)/2,
         body:()=>Array.from({length:Math.ceil((to-from)/4)+1},(_,k):Pose=>at(Math.min(to,from+k*4)))}
     }).sort((a,b)=>a.p.x-b.p.x)
@@ -49,7 +50,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
     count+=met.length
     for(const {keys,place,uids,from,to} of met)console.log('day',d,time(from),time(to),keys,'at',place,uids.join(' '))
   }
-  const trains=[...table.byId.values()].filter(r=>table.routes[r.key].vehicle==='sm5')
-  console.log(trains.length+' train runs, '+trains.filter(r=>r.next).length+' go on with another run, '+count+' meetings')
+  const runs=[...table.byId.values()].filter(r=>table.routes[r.key].vehicle==='sm5')
+  console.log(runs.length+' train runs, '+runs.filter(r=>r.next).length+' go on with another run, '+count+' meetings')
   if(count)process.exitCode=1
 }

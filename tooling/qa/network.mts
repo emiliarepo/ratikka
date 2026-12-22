@@ -5,6 +5,7 @@ import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {alignment,deckIndex,measurements,stations,terrain} from './headways.mjs'
 
+import {readElevations} from '../web/core/elevations.js'
 import {loadWeb} from './bridge-walks.mjs'
 import {fittings,isPair,list,numbers,record,type AuditCrossing} from './waychecks/paths.mjs'
 import type {Route,Routes,Stop} from '../web/core/route.js'
@@ -141,34 +142,37 @@ export function meshHit(b:Pick<Solid,'x'|'z'> & Partial<Pick<Solid,'triangles'|'
   return 'clear'
 }
 
-// Cache height and material grids. Buildings are assigned
+// Cache height and material grids for the tiles that `near` accepts. Every tile
+// still gets its seams checked against its neighbours. Buildings are assigned
 // to one owner cell even when their walls extend into neighbouring cells.
-export function stream(meta:unknown,read:(name:string)=>unknown,contains:typeof containsFn){
+export function stream(meta:unknown,read:(name:string)=>unknown,contains:typeof containsFn,
+  near:(i:number,k:number)=>boolean=()=>true){
   if(!record(meta)||meta.version!==1||meta.tileSize!==192||meta.partial||typeof meta.sea!=='number'||!Number.isFinite(meta.sea))
     throw Error('Expected complete RC1 city')
   const {cells,sea}=meta
   if(!list(cells)||!cells.every((key):key is string=>typeof key==='string'))throw Error('Invalid city cells')
   const tiles=new Map<string,{h:Int16Array;ground:Buffer;n:number;f:number}>()
+  const rims=new Map<string,Int16Array[]>()
   const buildings=new Map<number,{solid:Solid;poly:Rings}[]>()
   for(const key of cells){
     const t=read('tiles/'+key+'.rc')
-    if(!record(t)||typeof t.factor!=='number'||typeof t.h!=='string'||typeof t.ground!=='string'||
+    if(!record(t)||typeof t.factor!=='number'||typeof t.ground!=='string'||
       typeof t.blocked!=='string'||typeof t.i!=='number'||typeof t.k!=='number'||!list(t.buildings))
       throw Error('Bad tile '+key)
     const n=192*t.factor+2
-    const bytes=Buffer.from(t.h,'base64'),ground=Buffer.from(t.ground,'base64')
-    if(t.version!==1||t.i+'_'+t.k!==key||tiles.has(key)||bytes.length!==2*193**2||
+    const h=readElevations(t.h,t.hPlanes),ground=Buffer.from(t.ground,'base64')
+    if(t.version!==1||t.i+'_'+t.k!==key||rims.has(key)||
       !Number.isInteger(t.factor)||t.factor<1||ground.length!==n*n||Buffer.from(t.blocked,'base64').length!==Math.ceil(193**2/8))
       throw Error('Bad tile '+key)
-    const h=new Int16Array(bytes.buffer,bytes.byteOffset,193**2)
-    for(const [di,dj] of [[-1,0],[1,0],[0,-1],[0,1]]){
-      const other=tiles.get((t.i+di)+'_'+(t.k+dj))
-      if(!other)continue
-      for(let j=0;j<=192;j++){
-        const a=di?193*j+(di>0?192:0):j+(dj>0?193*192:0)
-        if(h[a]!==other.h[a-192*(di+193*dj)])throw Error('Height seam '+key+' at '+j)
-      }
+    // West, east, north and south edges.
+    const rim=[[0,193],[192,193],[0,1],[193*192,1]].map(([at,step])=>Int16Array.from({length:193},(_,j)=>h[at+j*step]))
+    for(const [side,[di,dj]] of [[-1,0],[1,0],[0,-1],[0,1]].entries()){
+      const other=rims.get((t.i+di)+'_'+(t.k+dj))
+      const j=other?rim[side].findIndex((v,n)=>v!==other[side^1][n]):-1
+      if(j>=0)throw Error('Height seam '+key+' at '+j)
     }
+    rims.set(key,rim)
+    if(!near(t.i,t.k))continue
     tiles.set(key,{h,ground,n,f:t.factor})
     for(const b of t.buildings){
       if(!record(b))throw Error('Bad building')
@@ -202,7 +206,7 @@ export function stream(meta:unknown,read:(name:string)=>unknown,contains:typeof 
     }
     return review
   }
-  return {ground,building,cells:tiles.size}
+  return {ground,building,cells:rims.size}
 }
 
 type SpanRoute=Pick<Route,'key'|'line'> & {nearest(x:number,z:number):Pick<ReturnType<Route['nearest']>,'s'|'distance'>}
@@ -318,12 +322,17 @@ export async function inspect(city:string){
     const data=readFileSync(resolve(city,name))
     return JSON.parse((data[0]===31?gunzipSync(data):data).toString())
   }
-  const paths=read('paths.rc'),routes=routesFrom(paths)
+  const paths=read('paths.rc')
+  // Commuter trains share the paths but have their own doors, spans and grades.
+  const routes=Object.fromEntries(Object.entries(routesFrom(paths)).filter(([,r])=>r.vehicle!=='sm5'))
+  const close=new Set<string>()
+  for(const r of Object.values(routes))for(const [x,,z] of r.points)
+    for(const a of [-60,60])for(const b of [-60,60])close.add(Math.floor((x+a)/192)+'_'+Math.floor((z+b)/192))
   if(!Object.keys(routes).length)throw Error('No routes')
   if(!record(paths))throw Error('Missing audit paths')
   const pasila=pasilaData(paths.pasila)
   const geometry=fittings(paths)
-  const world:World & {cells:number}={...stream(read('city.json'),read,contains),angle,portals,
+  const world:World & {cells:number}={...stream(read('city.json'),read,contains,(i,k)=>close.has(i+'_'+k)),angle,portals,
     levels:new Levels({bridges:[],platforms:paths.platforms}),deck:structures({...geometry,routes,pasila},{fitBridges,deck,contains})}
   const results:Record<string,ReturnType<typeof scan>>={}
   for(const route of Object.values(routes))results[route.key]=scan(route,geometry,world)

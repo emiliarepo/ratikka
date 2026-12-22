@@ -3,7 +3,7 @@ import {costumesEnabled,setCostumes} from './life/costumes.js'
 import {Bird} from './lento/index.js'
 import {Photo} from './lento/photo.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './view/stage.js'
-import {other,isSessionSave,type Session,type SessionSave} from './core/session.js'
+import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './core/session.js'
 import {releaseGraphics,releasePage} from './view/recovery.js'
 import {createTrace,describe} from './core/trace.js'
 import {askToCollect} from './core/collect.js'
@@ -17,6 +17,7 @@ import {cameras} from './view/lens.js'
 import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
 import {el,requireNode as get} from './ui/art.js'
+import {Remarks,asideLines,byTrain,helpLines,waitLines} from './core/remarks.js'
 import {Pages} from './ui/pages.js'
 import {desktop,offerUpdate} from './ui/update.js'
 import {Controls,type ControlSettings} from './ui/controls.js'
@@ -26,6 +27,10 @@ import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
 import {DriverShift} from './core/driver-shift.js'
 import {Today} from './core/helsinki.js'
+import {LiveTrains} from './core/live-trains.js'
+import {timetabled} from './rata/departures.js'
+import {LiveService} from './core/live-service.js'
+import {liveDepartures,stationCodes} from './rata/live-departures.js'
 import {wholeMapNativeStreetRelease} from './metro/access/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
@@ -45,7 +50,7 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   inspectors:boolean
 }
 function pageAction(a:string):a is Page {
-  return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
+  return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
 const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
@@ -133,7 +138,9 @@ export class Player{
   hidden:boolean
   playing:boolean
   private opener:HTMLElement|null=null
-  private pauseChild=false
+  private parent:Page|''=''
+  /** The title button that opened the trip page. */
+  private opened:JourneyMode='drive'
   motionPaused:boolean
   last:number
   nextSave:number
@@ -198,6 +205,24 @@ export class Player{
     this.game=stage.game
     this.settings=settings
     this.score=new Score(settings)
+    const trains=new LiveTrains(),stored=timetabled(stage.table),live=liveDepartures(trains,stored)
+    // Boards draw themselves again when they get a new source.
+    trains.onNews=()=>stage.city.rata?.showDepartures((...at)=>(settings.live?live:stored)(...at))
+    trains.onNews()
+    const service=new LiveService(stage.table,stationCodes,'LEN')
+    const places=()=>[this.game.pose,stage.camera.position]
+    let asked=NaN,near=false
+    this.game.beforeTraffic=clock=>{
+      const g=this.game,present=settings.live&&g.mode!=='menu'&&trains.present(clock)
+      if(present&&!(Math.abs(clock-asked)<5)){
+        asked=clock
+        near=places().some(p=>service.near(p.x,p.z))
+      }
+      service.update(clock,!present?null:near?trains.through('LEN',clock):undefined,{
+        seen:(x,z,reach)=>places().some(p=>Math.hypot(p.x-x,p.z-z)<reach),
+        own:uid=>uid===g.controlled||uid===g.displaced||uid===g.assignment?.uid,
+        local:uid=>g.separation.held.get(uid)?.local})
+    }
     this.unlockAudio=()=>{
       if(document.hidden||this.game.mode!=='menu')return
       try{
@@ -235,6 +260,21 @@ export class Player{
       else if(cue!=='away'&&settings.captions)caption(winterLines[cue],4.5)
     }
     stage.yard.on=stock=>{if(settings.captions)caption(workCaptions[stock],4)}
+    const remark=(line:string|undefined)=>{
+      if(!line)return
+      const node=el('speech-caption')
+      if(node)node.hidden=true
+      tell(line,4200)
+    }
+    const aside=new Remarks(asideLines),wait=new Remarks(waitLines),help=new Remarks(helpLines,0)
+    stage.game.onAside=maker=>{
+      const line=aside.next(stage.game.elapsed)
+      remark(line&&maker.train?byTrain(line):line)
+    }
+    stage.game.onCourtesy=does=>{
+      if(does!=='help')stage.sound.bell()
+      if(does!=='ring')remark((does==='wait'?wait:help).next(stage.game.elapsed))
+    }
     stage.scenes.on=line=>{if(settings.captions)caption(line,4)}
     this.title=new Title(this)
     this.pages=new Pages(this)
@@ -467,7 +507,7 @@ export class Player{
     get('world').focus({preventScroll:true})
     this.stage.sound.resume()?.catch(()=>{})
   }
-  open(type:Page){
+  open(type:Page,mode?:JourneyMode){
     if(this.loading)return
     this.metro?.silence()
     if(this.stage.lens.bird)return this.stage.lens.bird.leave(type)
@@ -478,19 +518,23 @@ export class Player{
     this.game.paused=true
     if(this.game.mode!=='menu')this.stage.sound.suspend()?.catch(()=>{})
     this.hud.refresh()
-    this.pauseChild=this.pages.type==='pause'
+    const from=this.pages.type
+    this.parent=from==='pause'?from:type==='trip'&&(from==='map'||from==='shift')?from:''
+    if(mode)this.opened=mode
     const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
       get('menu').inert=true
     }else hideMenu()
     this.pages.screen.className=''
-    this.pages.show(type)
+    this.pages.show(type,mode)
   }
+  /** One step back: inside the page, to the page that opened it, or to the trip. */
   back(){
+    if(this.pages.back())return
     const t=this.pages.type
     if(this.game.mode==='menu'){
-      if(!get('menu').inert)return this.menu()
+      if(!get('menu').inert)return this.leaveTrip()
       this.pages.hide()
       get('menu').inert=false
       this.game.paused=this.motionPaused
@@ -499,12 +543,17 @@ export class Player{
       this.opener=null
       return
     }
-    if(this.pauseChild||t==='help'||t==='settings'||t==='about'){
+    if(this.parent==='map'||this.parent==='shift')return this.open(this.parent)
+    if(this.parent||t==='help'||t==='settings'||t==='about'){
       this.open('pause')
       this.pages.page.querySelector<HTMLButtonElement>('.options [data-do="'+t+'"]')?.focus()
       return
     }
     this.play()
+  }
+  private leaveTrip(){
+    this.menu()
+    get('journeys').querySelector<HTMLButtonElement>('[data-do="'+this.opened+'"]')?.focus({preventScroll:true})
   }
   async start(options:Start){
     if(this.loading)return
@@ -555,10 +604,10 @@ export class Player{
           this.subway?.cityJourney.loadStreet(prev)
           await this.stage.prepare(prev)
           this.play()
-          this.open('map')
+          this.open('trip','walk')
         }else{
           await this.stage.prepare({mode:'menu'})
-          this.menu();this.open('walk')
+          this.menu();this.open('trip','walk')
         }
         tell(message(error),3900)
       }
@@ -642,6 +691,8 @@ export class Player{
     if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
+    if(a==='close')return this.game.mode==='menu'&&!this.metro?this.leaveTrip():this.play()
+    if((a==='drive'||a==='ride'||a==='walk')&&this.game.mode==='menu')return this.open('trip',a)
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
     if(a==='continue'){
@@ -854,7 +905,7 @@ export class Player{
         if(this.stale||!g.paused&&!settings.reduced)this.stage.frame(dt,{})
         this.title.tick()
       }
-      this.stale=false
+      this.stale=this.stage.hold.busy
       if(this.changed){
         this.note('changed '+this.changed)
         this.changed=''

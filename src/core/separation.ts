@@ -7,6 +7,7 @@ import type {Route,Routes} from './route.js'
 import type {DutyRun,Turns} from './duties.js'
 import type {RailSharing} from '../sharing/index.js'
 import {LONGEST,ahead,behind,inPlace,type Crossings} from './trains.js'
+import {isTrain,trainLength,trains} from './train-type.js'
 
 export interface Car {
   key: string
@@ -66,17 +67,17 @@ export interface DrivingCab {
 
 // Vehicle centres on a directed route, in metres.
 export const spacing=39
-export const trainSpacing=80
-const isTrain=(route?: Route)=>route?.vehicle==='sm5'
-// Half an Sm5. The rest of the spacing is room between the couplers.
-const SM5=37.6
+// Room between the couplers of two trains.
+const couplers=4.8
+const isRail=(route?: Route)=>route?.vehicle==='sm5'
+const front=(route: Route,car: Car)=>ahead(route,car.run,trainLength(route)/2)
+const rear=(route: Route,car: Car)=>behind(route,car.run,trainLength(route)/2)
 /** From the place of one car to that of the next one ahead, or behind when dir is -1. */
 export function spacingTo(routes: Partial<Routes>|undefined,a: Car,b: Car,dir=1){
-  const from=routes?.[a.key],to=routes?.[b.key]
-  if(!from||!isTrain(from))return spacing
-  if(!from.far&&!to?.far)return trainSpacing
-  const [rear,front]=dir>0?[a,b]:[b,a],[rearOn,frontOn]=dir>0?[from,to]:[to,from]
-  return (rearOn?ahead(rearOn,rear.run,SM5):SM5)+(frontOn?behind(frontOn,front.run,SM5):SM5)+trainSpacing-2*SM5
+  const own=routes?.[a.key],other=routes?.[b.key]
+  if(!own||!isRail(own))return spacing
+  const next=other&&isRail(other)?other:own
+  return (dir>0?front(own,a)+rear(next,b):rear(own,a)+front(next,b))+couplers
 }
 
 // Trains come in and leave on the same track at Helsinki, over switches that the
@@ -115,8 +116,8 @@ export function crossingDistance(table: Partial<Pick<TrafficTable,'routes'|'cros
 /** Two trains that stand on one track at the end of the line, whichever way they go. */
 export function sameBerth(routes: Routes,a: Car,b: Car){
   const at=(car: Car)=>{
-    const route=routes[car.key]
-    return car.s-route.first<trainSpacing?terminal(route,0):route.last-car.s<trainSpacing?terminal(route,-1):''
+    const route=routes[car.key],reach=spacingTo(routes,car,car)
+    return car.s-route.first<reach?terminal(route,0):route.last-car.s<reach?terminal(route,-1):''
   }
   const berth=at(a)
   return !!berth&&berth===at(b)
@@ -167,9 +168,9 @@ export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'
   if(a.key===b.key)return distance(a,b)
   let room=Infinity
   if(table.sharing){
-    const theirs=table.routes?.[b.key],train=isTrain(table.routes?.[a.key])
+    const theirs=table.routes?.[b.key],train=isRail(table.routes?.[a.key])
     // A train that stands with its nose this far from the junction is out of the way.
-    const stand=train&&theirs?(direction>0?ahead:behind)(theirs,b.run,SM5)+4.9:endClearance
+    const stand=train&&theirs?(direction>0?front:rear)(theirs,b)+4.9:endClearance
     room=sharedDistance(table.sharing,a,b,direction,spacingTo(table.routes,a,b,direction),stand,train)
   }
   if(direction>0&&table.routes)room=Math.min(room,berthDistance(table.routes,a,b),crossingDistance(table,a,b))
@@ -234,7 +235,7 @@ function observeWait<K extends object|string>(
 const HELD_MARGIN=40
 /** Moves the cab. Returns true while other traffic keeps the driver from going faster. */
 export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: readonly Car[],project: Projection=distance,roadRoom?:RoadRoom,stock?:Stock,
-  gapTo:(car:Car,other:Car,dir:number)=>number=()=>stock==='sm5'?trainSpacing:spacing):boolean{
+  gapTo:(car:Car,other:Car,dir:number)=>number=()=>isTrain(stock)?trains[stock].half*2+couplers:spacing):boolean{
   const dir=cab.direction,v=Math.abs(cab.speed)
   const car={key:cab.route.key,s:cab.s,speed:cab.speed,flip:cab.flip,uid:'own',stock}
   const rail=clearance(car,traffic,project,dir,other=>gapTo(car,other,dir))
@@ -352,7 +353,7 @@ export class Separation{
     const saved=route.get(block)
     if(saved)return saved
     const sharing=this.table.sharing!
-    const own=this.table.routes[key],train=isTrain(own),room=train?LONGEST+SM5+5:trainSpacing
+    const own=this.table.routes[key],train=isRail(own),room=train?2*LONGEST+couplers:spacing
     const lo=block*150,hi=lo+150+(train?trainBraking:brakingRange)+room
     const result:Approach[]=[]
     for(const other of Object.keys(this.table.routes)){
@@ -503,7 +504,7 @@ export class Separation{
         if(e.uid===displaced)continue
         const held=this.held.get(e.uid)
         let rail=Infinity
-        if(indexed&&e.speed*dt+(e.speed+1.2*dt)**2/2<(isTrain(this.table.routes[e.key])?trainBraking:brakingRange)){
+        if(indexed&&e.speed*dt+(e.speed+1.2*dt)**2/2<(isRail(this.table.routes[e.key])?trainBraking:brakingRange)){
           for(const {group,min,max} of this.approaches(e.key,e.s)){
             for(const other of group){
               if(other===e||other.s<min||other.s>max)continue

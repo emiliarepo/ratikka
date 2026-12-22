@@ -99,7 +99,7 @@ export function westEscalators(group:Group,quality:'high'|'light',grille:Batch){
     incline.box(run+.69,low+.987,d,.154,.193,.149,0x343338)
     incline.box(run+.771,low+1.083,d,.019,.032,.102,t<0?0x67ebae:0xfd472d)
   }
-  grille.quad([run,low+3.48,-edge],[platformS,low+3.48,-edge],[platformS,low+3.48,edge],[run,low+3.48,edge],0xc3bfb9)
+  grille.quad([run,low+3.48,-edge],[platformS+.2,low+3.48,-edge],[platformS+.2,low+3.48,edge],[run,low+3.48,edge],0xc3bfb9)
   for(const d of [-edge,edge]){
     const trim=d-Math.sign(d)*.016
     const near=lane*1.5*Math.sign(d)

@@ -21,6 +21,24 @@ The city is cut into 192 m tiles, and terrain in each tile into 96 m patches so 
 - **Shop signs live in one atlas per tile**, with 32 rows a sheet. They go when the tile goes. On a lost graphics context the canvases stay, ready for upload.
 - **The skyline** packs its colours into a small palette. It drops a building only when a nearer model has drawn.
 
+## How the game starts
+
+- **Stations are prepared while the terrain downloads.** Only the city view needs `horizon.rc`, the largest file before the menu. Do not add an earlier wait for it. Phones still create the graphics context after it has arrived.
+- **The terrain has low priority**, so the smaller files that station building needs pass it.
+- **Do not preload city files from the HTML.** WebKit ignores the preloaded copy and downloads them again.
+- Scripts reach players [bundled](web-edition.md#scripts-in-the-packaged-site). A second visit asks for none of them again.
+
+Median time to the menu on a local HTTP/2 copy of the packaged site, builds in alternation (22 December 2026, on a busy Mac). The phone is emulated, with a processor slowed three times:
+
+| | One file per module | Bundled, terrain alongside |
+| --- | --- | --- |
+| 25 Mbit/s and 40 ms, first visit | 21.5 s, 1,042 requests | 16.6 s, 144 requests |
+| 25 Mbit/s and 40 ms, second visit | 8.7 s | 6.3 s, 17 requests |
+| Phone, 10 Mbit/s and 80 ms, first visit | 49.1 s | 40.2 s |
+| Phone, 10 Mbit/s and 80 ms, second visit | 18.8 s | 14.4 s |
+
+On a first visit the 20 MB of terrain decides most of what is left.
+
 ## Things built on approach
 
 | What | Prepared | Shown | Dropped |
@@ -41,9 +59,15 @@ The gap between showing and dropping stops a small reversal from rebuilding ever
 - **`src/metro/approach.ts`** does the same shader work for stations that always exist, such as Tapiola.
 - **Underground, streets and far rooms that are not ready are left out of the picture**, because rock hides them. They get ready in the background.
 
+Railway switches are planned from the track map once, 3 ms a frame behind the title. A journey that begins beside the railway finishes the plan behind the loading screen, in slices of 8 ms. The rails and sleepers of a section are then built over several frames between 255 and 195 m away.
+
 ## Shaders
 
 `src/view/warm.ts` compiles materials behind the loading screen, with at most 800 ms a phase and 600 ms for the monument loader. Three small meshes that are never drawn keep the ground programs alive when tiles go. If you change those materials, check their cache keys there. Phones and Light skip the speculative part. A late asset or a quality change can still compile a shader during travel.
+
+During a ride a touch device leaves a new shape out of the picture until its shader is compiled and its pictures are uploaded (`src/view/hold.ts`). The distant view of a tile stays until the tile is ready. Vehicles and the Metro network are never left out, so they can still wait for a shader. A computer leaves out ground only. It also compiles nearby shaders in quiet frames, and waits for those that are not ready.
+
+Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. Such a shader took 100–350 ms with the CPU slowed four times, and no warm-up can cover them all.
 
 ## When the graphics context is lost
 
@@ -52,6 +76,8 @@ The game saves the trip, stops the clock, clears input and suspends sound, then 
 ## Cab drives on a Mac
 
 Street views skip other trains that are more than 15 m below the eye and over 310 m inside both tunnel ends. Their timetable goes on. Without this, a tram above a Metro train stalled while the train was built.
+
+Other Metro trains are made in steps of a few milliseconds a frame, from 450 m away, and appear at 310 m. The detailed model starts at 130 m, or earlier when time runs fast, and replaces the coarse one at 86 m. The old model stays until the new one is whole. After a jump, trains in view are made at once.
 
 One run each on the regional city on 21 December 2026 ([#529](https://github.com/emiliarepo/ratikka/pull/529)): memory after collection was 942 MiB on line 12 and 882 MiB on M1, and the longest frame gaps were 22.7 and 22.3 ms. Repeat with `python -m qa.driving_frames PACKAGE --long`.
 

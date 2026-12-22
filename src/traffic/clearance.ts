@@ -2,7 +2,7 @@ import {Route,type Section} from '../core/route.js'
 import {bodySections} from '../core/duties.js'
 import {isWork,type Stock,type SceneryStock} from '../core/stock.js'
 import {workSections,workSpecs} from '../tyovaunut/spec.js'
-import {lengths as sm5} from '../lahijuna/interior.js'
+import {trains} from '../core/train-type.js'
 import {lengths as x54} from '../interior/layout.js'
 import {x34Sections,x34Spec} from '../x34/spec.js'
 import {valmetSections,valmetSpec} from '../valmet/spec.js'
@@ -21,7 +21,11 @@ export function trainBody(route:Route,s:number,stock:Stock|SceneryStock,flip?:bo
   // They never cross a street, so one carriage is enough here.
   if(stock==='kauko')return {parts:route.sections(s,[26.4]),spec:{lengths:[26.4],width:3.2}}
   switch(stock){
-    case 'sm5':return {parts:bodySections(route,s,sm5,flip),spec:{lengths:sm5,width:3.2}}
+    case 'sm5':
+    case 'sm7':{
+      const {lengths}=trains[stock]
+      return {parts:bodySections(route,s,lengths,flip),spec:{lengths,width:3.2}}
+    }
     case 'x34':return {parts:x34Sections(route,s),spec:x34Spec}
     case 'valmet':return {parts:valmetSections(route,s),spec:valmetSpec}
     case 'sparakoff':return {parts:sparakoffSections(route,s),spec:sparakoffSpec}

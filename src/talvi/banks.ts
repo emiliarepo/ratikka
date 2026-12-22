@@ -64,8 +64,10 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
   // Stop platforms are slabs over the ground, so snow below one would poke through.
   const covered=(x:number,z:number,wide:number)=>!!raised&&[[0,0],[wide,0],[-wide,0],[0,wide],[0,-wide]].some(([u,v])=>
     raised(x+u,z+v,localSurface(tile,x+u,z+v).y))
-  function add(x:number,z:number,yaw:number,high:number,wide:number){
+  function add(x:number,z:number,yaw:number,high:number,wide:number,street?:{x:number;z:number}){
     const at=localSurface(tile,x,z)
+    // Where a wall meets the street there is no ground to push the snow onto.
+    if(street&&Math.abs(at.y-localSurface(tile,street.x,street.z).y)>.6)return
     if(!at.blocked&&clear(x,z,wide)&&!covered(x,z,wide))laid.push({x,y:at.y,z,yaw,wide,high})
   }
   // Half metres are exact, so two cells find the very same points.
@@ -88,7 +90,7 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
     if(!kind&&amount<.42)continue
     const high=kind?.26+.3*amount+.18*seed:.14+.26*amount*seed
     const wide=kind?.5+.34*seed:.32+.16*seed,set=d+(kind?.5:.3)
-    add(x+u*set,z+v*set,Math.atan2(u,v),high,wide)
+    add(x+u*set,z+v*set,Math.atan2(u,v),high,wide,{x,z})
   }
   for(let s=0;s<near.length;s+=7){
     const dx=near[s+3]-near[s],dz=near[s+5]-near[s+2],l=Math.hypot(dx,dz)
@@ -120,7 +122,7 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
       const dx=o.x-h.x,dz=o.z-h.z
       if(Math.abs(dx)>STEP||Math.abs(dz)>STEP||!same(h,o))continue
       const along=dx*c-dz*s,across=Math.abs(dx*s+dz*c),long=Math.hypot(dx,dz)
-      if(along<.3||long>STEP||across>along)continue
+      if(along<.3||long>STEP||across>along||Math.abs(o.y-h.y)>.6*long)continue
       // Between two good places the line may cut a little into a curve or the jagged edge of a kerb.
       const x=h.x+dx/2,z=h.z+dz/2
       if(long>1.8&&road.has(id(x,z))||!clear(x,z,Math.min(h.wide,o.wide)-.15))continue

@@ -250,6 +250,9 @@ def build(limit=None):
         jokeri_passages.prepare(city)
     from . import bridge_paths
     bridge_paths.prepare(city)
+    if JOKERI:
+        from . import road_decks
+        road_decks.prepare(city)
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)
@@ -295,7 +298,7 @@ def build(limit=None):
         paths['metrosilta'] = metro
     info('Service',service)
     from .landcover import complete
-    complete(city)
+    complete(city,workers=3)
     from .path_gaps import complete as complete_paths
     complete_paths(city)
     if JOKERI:

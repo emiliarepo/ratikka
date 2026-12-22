@@ -16,7 +16,7 @@ const crossing=1,offsetLane=2
 interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[]}
 interface Frame {
   clock:number;focus:Point;trams?:readonly Tram[];cars?:readonly Car[]
-  walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
+  aside?:(p:Planar,y:number,dx:number,dz:number)=>Planar;walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
 }
 type Visible=StreetPerson & {d:number;rank:number}
 import {sparakoffSections} from '../sparakoff/spec.js'
@@ -157,7 +157,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
   let nearby:typeof index.nearby|undefined=index.nearby
   const exchange=createExchange(routes,paths.platforms,ground,rand)
   let previous=NaN,hadWalker=false,frame=0,last=new Map<number,Visible>()
-  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking}:Frame){
+  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking,aside}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)
     const dt=reset?0:delta
@@ -256,7 +256,10 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
         walker&&Math.abs(walker.y-base.y)<2&&dist(walker,ahead)<1.05**2
       if(halt)a.lag+=dt
       const p=halt?origin:sample(loop,s+speed*dt,sign)
-      const groundPoint=ground.surface(p.x,p.z)
+      const round=aside?.(p,base.y,dx,dz)??p
+      let groundPoint=ground.surface(round.x,round.z)
+      // Keep to the path where a wall leaves no room beside it.
+      if(round!==p&&(groundPoint.blocked||groundPoint.kind==='platform'||Math.abs(groundPoint.y-base.y)>.4))groundPoint=ground.surface(p.x,p.z)
       if(groundPoint.blocked||groundPoint.kind==='platform'||conflict(groundPoint,0,0,bodies,0))continue
       submit(id,groundPoint,yaw,halt?0:Math.abs(speed))
     }

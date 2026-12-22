@@ -46,6 +46,7 @@ import {centralTrains,createTerminus} from '../landmarks/terminus.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../core/spatial.js'
 import {TileReader} from '../core/files.js'
 import {terrainKit} from './terrain.js'
+import type {Hold} from './hold.js'
 import {createBanks} from '../talvi/banks.js'
 import {createRoofs} from '../talvi/roofs.js'
 import {cityReplacements} from '../landmarks/replacements.js'
@@ -195,6 +196,10 @@ export class CityView {
   stepCount:number
   renderQueue:Selection[]
   loadQueue:Selection[]=[]
+  hold?:Pick<Hold,'ready'>
+  /** Told of every new ground material before its shader is asked for, because a later change compiles it again. */
+  finishGround?:(material:T.Material)=>void
+  private readonly unready=new Map<string,readonly T.Object3D[]>()
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
   constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,private readonly weather:Sky,quality:Quality=1,mobile=false,
@@ -372,7 +377,7 @@ export class CityView {
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
           (itisFragment?itisBallastTerrainFragment(x,z,size):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment,
-      ()=>this.mobile?0:this.ultra?3:this.quality)
+      ()=>this.mobile?0:this.ultra?3:this.quality,this.rata?.surveyGround)
     this.layers.terrain.add(this.terrain.distant)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
     this.layers.terrain.add(this.blades.group)
@@ -492,6 +497,8 @@ export class CityView {
     this.pump()
     this.horizon.update(x,z,this.active,coarse,this.mobile,horizonBudget)
     this.terrain.cull(x,z,coarse)
+    // Distant ground is made before it comes into reach. Prepare its shader too.
+    this.hold?.ready(this.terrain.distant.children)
   }
   pump(){
     // A decoded tile keeps its slot until make() consumes it.
@@ -525,7 +532,20 @@ export class CityView {
       this.pending.set(key,task)
     }
   }
+  /** The distant view of a new tile stays until the tile itself can be drawn. */
+  private settle(){
+    for(const [key,parts] of this.unready){
+      const row=this.active.get(key)
+      if(row&&this.hold&&!this.hold.ready(parts))continue
+      if(row){
+        this.terrain.mark(row.tile,true)
+        this.horizon.hide(key)
+      }
+      this.unready.delete(key)
+    }
+  }
   evict(key:string,row:Active){
+    this.unready.delete(key)
     for(const obj of [row.ainoa,row.house,row.field,row.props,...row.trees])remove(obj)
     this.terrain.mark(row.tile,false)
     this.ground.tiles.delete(key)
@@ -536,6 +556,7 @@ export class CityView {
     const row=this.active.get(tile.key)
     const retained=row?.field.material
     const field=this.terrain.create(tile,level,retained)
+    if(!retained)this.finishGround?.(field.material)
     let ainoa=row?.ainoa
     let hidden=this.suppressed
     if(!row&&this.tapiolaRoom&&tile.buildings.some(b=>squareShells.has(b.id)||ainoaPodiumIds.has(b.id)||ainoaTowers.has(b.id))){
@@ -581,10 +602,12 @@ export class CityView {
     }
     this.active.set(tile.key,{tile,level,field,trees,house,props,ainoa})
     this.ground.tiles.set(tile.key,tile)
-    if(!row)this.terrain.mark(tile,true)
+    const parts=[field,...house?[house]:[],...props?[props]:[],...trees]
+    if(!row)this.unready.set(tile.key,parts)
+    else this.hold?.ready(parts)
+    this.settle()
     this.loaded.delete(tile.key)
     this.changed++
-    this.horizon.hide(tile.key)
     this.budget.tiles++
   }
   grow(tile:Tile,level:Quality){
@@ -656,6 +679,8 @@ export class CityView {
       if(complete===important.length)break
       await pause()
     }}finally{this.preparing=false}
+    await this.rata?.prepareTracks(p,pause)
+    if(this.generation!==generation)return
     await this.horizon.ready(patience)
     if(this.generation!==generation)return
     // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.
@@ -678,6 +703,7 @@ export class CityView {
     this.east?.updateStreet(p,ctx.time)
     this.eastTrack?.update(p)
     this.eastLining?.update(p)
+    if(this.unready.size)this.settle()
     let selected=false
     if(this.force||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
       selected=!this.force

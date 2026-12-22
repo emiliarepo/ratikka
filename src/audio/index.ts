@@ -2,7 +2,7 @@ import type {Rave} from '../hetki/popups.js';
 import type {WorkSound} from '../tyovaunut/index.js';
 import {createSpeech} from './speech.js';
 
-export type TramVoice = 'sm5' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
+export type TramVoice = 'sm5' | 'sm7' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
 
 export type Antic = 'ticket' | 'launch' | 'splash' | 'thump' | 'sweep' | 'sand' | 'radio' | 'engine';
 export interface SoundFrame {

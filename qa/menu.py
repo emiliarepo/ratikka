@@ -1,7 +1,9 @@
-"""Production menu and journey checks, one GPU context at a time."""
+"""Production menu and journey checks, one GPU context at a time. Name chromium or webkit to run just one."""
+import sys
 from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright
 from browser import ROOT, OUT, serve
+from trip import choose, chosen, go
 
 
 def check(browser, engine, url):
@@ -47,12 +49,61 @@ def check(browser, engine, url):
             key('Escape')
             assert opener.evaluate('el=>el===document.activeElement')
     find('#journeys [data-do=ride]').tap()
-    assert find('#route-dir').evaluate('el=>el.value')=='12-0'
-    assert not find('[data-setting=real]').is_checked()
-    assert find('#day').input_value() == '0'
-    find('#station').select_option('2')
-    departure=find('.departure').inner_text()
-    find('[data-do=launch]').tap()
+    assert chosen(page)=='12-0'
+    assert find('.trip-go [data-main]').get_attribute('data-mode')=='ride'
+    assert find('.line-group').evaluate_all('g=>g.map(e=>e.getAttribute("aria-label"))')[0]=='Trams'
+    # Every line on offer has one tile, and depot runs have none.
+    # The Metro joins the page when its data arrives.
+    page.wait_for_function('''()=>{const kind=l=>l[0]==='M'?1:/^[IP]$/.test(l)?2:0
+        const lines=[...new Set(ratikka.pages.directions.filter(d=>d.ride).map(d=>d.line))]
+          .sort((a,b)=>kind(a)-kind(b)||a.localeCompare(b,'fi',{numeric:true}))
+        return String([...document.querySelectorAll('.line-tile')].map(b=>b.textContent))===String(lines)}''')
+    find('[data-sub=when]').tap()
+    assert not find('#real').is_checked()
+    assert find('[data-do=day][aria-pressed=true]').inner_text()=='Mon'
+    key('Escape')
+    # Every row opens a page that goes back to the same row.
+    for sub in ('from','when','vehicle','shift'):
+        row=find('[data-sub='+sub+']')
+        row.focus()
+        key('Enter')
+        assert find('#page.deep').count()==1 and page.evaluate('document.activeElement.closest(".scroll")!==null')
+        key('Escape')
+        assert row.evaluate('el=>el===document.activeElement')
+    # Arrow keys move between neighbours, and the search finds stops without accents.
+    find('[data-line="12"]').focus()
+    key('ArrowUp')
+    above=page.evaluate('document.activeElement.dataset.line')
+    assert above and above!='12'
+    find('#trip-find').fill('hakaniemi')
+    assert not find('.trip-go').count()
+    key('Enter')
+    assert find('#heading').inner_text()=='Hakaniemi'
+    for expected in ('spot','trip'):
+        shown=find('#page.spot').count()
+        assert shown==(expected=='spot')
+        if shown:key('Escape')
+    assert page.evaluate('document.activeElement.dataset.line')=='12'
+    assert chosen(page)=='12-0'
+    for w,h in [(1280,800),(390,844),(667,375),(320,568)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        for theme in ('light','dark'):
+            page.emulate_media(color_scheme=theme)
+            shot(f'{w}-trip-{theme}')
+        page.wait_for_timeout(100)
+        bad=find('#page button,#page input').evaluate_all('''n=>n.filter(e=>{const r=e.getBoundingClientRect();
+            return r.left<0||r.right>innerWidth||r.height<40||r.width<32||e.matches('button')&&e.scrollWidth>e.clientWidth+1}).map(e=>e.outerHTML.slice(0,90))''')
+        assert not bad,(w,bad)
+        # The direction, the start and the vehicle need no scrolling.
+        if h>=375 and w!=320:
+            foot=find('.trip-go').bounding_box()['y']
+            for name in ('.trip-way','[data-sub=from]','[data-sub=vehicle]'):
+                box=find(name).bounding_box()
+                assert box['y']+min(box['height'],24)<=foot,(w,name,box,foot)
+    page.set_viewport_size(dict(width=1280,height=800))
+    choose(page,'12-0',2,touch=True)
+    departure=find('#trip-next').inner_text()
+    go(page,'ride',touch=True)
     ready()
     key('p')
     snapshot='[ratikka.saved,ratikka.game.clock,ratikka.game.seat,ratikka.game.train.s,ratikka.settings.weather]'
@@ -65,37 +116,48 @@ def check(browser, engine, url):
         shot(str(w)+'-pause')
         assert find('.options').evaluate('e=>e.scrollWidth<=e.clientWidth')
         assert find('.options kbd').count()==(0 if w<900 else 6)
-        find('.options [data-do=ride]').tap()
-        assert find('#station').input_value()=='2'
+        find('.options [data-do=trip]').tap()
+        assert find('#heading').inner_text()=='Change trip' or w<700 or h<500
+        assert chosen(page)=='12-0' and page.evaluate('ratikka.pages.form.index')==2
+        assert find('.trip-go [data-main]').get_attribute('data-mode')=='ride'
+        find('[data-sub=when]').tap()
         assert find('#time').input_value()==page.evaluate('new Date(ratikka.game.clock*1000).toISOString().slice(11,16)')
-        assert not find('[data-setting=real]').is_checked()
+        assert not find('#real').is_checked()
         find('#time').fill('17:32')
         key('Tab')
-        assert find('.departure').inner_text()==departure
+        find('[data-do=weather][data-value=snow]').tap()
+        shot(str(w)+'-when')
+        key('Escape')
+        assert find('#trip-next').inner_text()==departure
         shot(str(w)+'-plan')
-        find('[data-setting=weather]').select_option('snow')
-        find('[data-do=swap]').click()
+        choose(page,'12-1',touch=True)
         if w==390:
-            find('#page header [data-do=back]').tap()
+            find('#page [data-do=back]').tap()
         else:
             key('Escape')
         assert page.evaluate(snapshot)==before
         assert page.evaluate("ratikka.pages.type==='pause'&&!ratikka.playing")
+    # Close goes straight back to the trip, from any depth, and changes nothing.
+    find('.options [data-do=trip]').tap()
+    find('[data-sub=from]').tap()
+    find('#page [data-do=close]').tap()
+    # The trip runs again, so only its clock may have moved on by now.
+    saved,clock,seat,_,weather=page.evaluate(snapshot)
+    assert page.evaluate('ratikka.playing') and [saved['key'],seat,weather]==[before[0]['key'],before[2],before[4]]
+    assert 0<=clock-before[1]<30
     key('p')
-    assert page.evaluate('ratikka.playing')
-    key('p')
-    find('.options [data-do=ride]').tap()
-    find('[data-do=swap]').tap()
-    find('[data-do=launch]').tap()
+    find('.options [data-do=trip]').tap()
+    choose(page,'12-1',touch=True)
+    go(page,'ride',touch=True)
     ready()
     assert page.evaluate("ratikka.playing&&ratikka.game.key==='12-1'&&ratikka.saved.key==='12-1'")
     shot('new-ride')
     page.evaluate("ratikka.start({mode:'walk',key:'12-0',time:43200,index:2})")
     ready()
     key('p')
-    find('.options [data-do=ride]').tap()
-    assert find('#route-dir').evaluate('el=>el.value')=='12-0'
-    assert find('#station').input_value()=='2'
+    find('.options [data-do=trip]').tap()
+    assert chosen(page)=='12-0' and page.evaluate('ratikka.pages.form.index')==2
+    assert find('.trip-go [data-main]').get_attribute('data-mode')=='walk'
     key('Escape')
     find('.options [data-do=back]').tap()
     assert page.evaluate("ratikka.playing&&ratikka.game.walking")
@@ -123,7 +185,7 @@ def check(browser, engine, url):
 
 if __name__=='__main__':
     with serve(ROOT/'web') as url, sync_playwright() as pw:
-        for engine in ('chromium','webkit'):
+        for engine in sys.argv[1:] or ('chromium','webkit'):
             browser=getattr(pw,engine).launch(**(dict(channel='chromium',args=['--enable-gpu','--use-angle=metal']) if engine=='chromium' else {}))
             try:
                 check(browser,engine,url)

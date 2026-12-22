@@ -1,9 +1,11 @@
 import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
-import {xyz,type Batch,type Ink,type Point} from '../view/mesh.js'
+import {xyz,type Ink,type Point} from '../view/mesh.js'
 import {accessDeck} from './access.js'
 import {platformBoard} from './platform-boards.js'
-import {glowing} from './station-batch.js'
+import {glowing,type StationBatch} from './station-batch.js'
+import {pasilaHall} from './pasila-hall.js'
+import type {Berth} from './berths.js'
 import {shelter} from './canopy.js'
 import type {StationLift} from './station-lifts.js'
 
@@ -28,7 +30,7 @@ export function pasilaOpening(ids:string[]){
   if(ids.includes('w688162493'))return {pose:frame,holes:[{r:-25,s:349.5,w:3.3,l:39}],colour:0xb4afa4}
 }
 
-export function* pasila(root:Group,m:Batch,level:(x:number,z:number,y:number)=>number){
+export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,berths:readonly Berth[]){
   const lifts:StationLift[]=[],barriers=[],walks:ReturnType<typeof accessDeck>[]=[]
   const box=(x:number,v:number,h:number,w:number,d:number,t:number,colour:Ink)=>
     m.axis(frame,x,h,-v,w,t,d,colour)
@@ -37,32 +39,13 @@ export function* pasila(root:Group,m:Batch,level:(x:number,z:number,y:number)=>n
     for(const side of [-1,1])box(u+side,v,(roof+h+.35)/2,.046,.046,roof-h-.35,steel)
   }
   // The north gallery joins the two existing glazed entrance bays of Tripla.
-  box(18.5,-129.1,top-.36,99,24.2,.72,stone)
-  box(24.2,-89.5,top-.36,71.4,55,.72,stone)
+  box(18.5,-129.1,top-.36,99,24.2,.68,stone)
+  box(24.2,-89.5,top-.36,71.4,55,.68,stone)
   box(18.5,-129.1,37.18,99,24.2,.36,steel)
   yield
   for(const x of [-30.92,67.92])box(x,-129.1,34.47,.16,24.2,5.08,steel)
   yield
-  for(let x=-28;x<68;x+=4){
-    box(x,-129,36.89,.14,23,.18,0xb98d5e)
-    box(x,-129,36.78,.09,21,.045,opal)
-  }
-  yield
-  for(let x=-10;x<60;x+=2){
-    box(x,-89.5,37.84,.12,54,.32,0xcba679)
-    if(x%4===0)box(x,-89.5,37.66,.08,52,.04,opal)
-  }
-  yield
-  for(const x of [-11.36,59.76]){
-    box(x,-89.5,34.95,.24,55,6.06,steel)
-    yield
-    for(let v=-114;v< -63;v+=5){
-      const offset=x<0?.15:-.15
-      box(x+offset,v,34.15,.09,4.75,4.25,0x53788a)
-      box(x+offset*1.5,v,35.88,.08,4.5,.1,opal)
-      box(x+offset*1.5,v,33.15,.08,4.7,.07,0xd3c6b3)
-    }
-  }
+  for(const x of [-11.36,59.76])box(x,-89.5,34.95,.24,55,6.06,steel)
   yield
   for(const x of [1.2,45.2]){
     sign(x,-66,35,'T','Pasilansilta','Böle bro',37.68)
@@ -71,22 +54,7 @@ export function* pasila(root:Group,m:Batch,level:(x:number,z:number,y:number)=>n
     for(const side of [-1,1])box(x+side*1.73,-61.94,33.58,.1,.38,3.28,steel)
   }
   yield
-  for(let v=-115;v< -65;v+=5)box(24.2,v,top+.008,70.6,.035,.016,0x96948d)
-  yield
-  for(let u=-8;u<59;u+=4)box(u,-89.5,top+.006,.032,54,.012,0x93948e)
-  const seats=[-5,10,38,53]
-  yield
-  for(const x of seats)for(const v of [-105,-81]){
-    yield
-    for(const d of [-1,1]){
-      box(x+d*2,v,top+.24,.14,1.12,.48,steel)
-      box(x+d*2,v,top+.87,.08,.08,.78,steel)
-    }
-    yield
-    for(let i=-4;i<=4;i++)box(x,v+i*.136,top+.51,4.7,.117,.09,0xb58051)
-    yield
-    for(let i=0;i<4;i++)box(x,v,top+.78+i*.126,4.7,.12,.1,0x9a6543)
-  }
+  const hall=yield* pasilaHall(root,m,point,top,berths)
   yield
   for(const x of [1.2,45.2]){
     yield
@@ -175,7 +143,7 @@ export function* pasila(root:Group,m:Batch,level:(x:number,z:number,y:number)=>n
       !banks.some(b=>Math.abs(u-b.step)<1.07||Math.abs(u-b.car)<.8))return floor(top,true)
     if(Math.abs(y-top)<.55&&v>=-141.2&&v<=-62){
       if(v< -117&&u>=-31&&u<=68)return floor(top,u< -30.65||u>67.65)
-      if(u>=-11.5&&u<=59.9)return floor(top,seats.some(a=>Math.abs(a-u)<2.57)&&(Math.abs(v+105)<.84||Math.abs(v+81)<.84)||u< -10.86||u>59.26||
+      if(u>=-11.5&&u<=59.9)return floor(top,hall.blocked(u,v)||u< -10.86||u>59.26||
         v> -62.9&&Math.min(Math.abs(u-1.2),Math.abs(u-45.2))>1.46)
     }
     if(v>=-375&&v<=-368.6&&u>=-43&&u<=82&&Math.abs(y-18)<.56)return floor(18,v< -374.7)
@@ -187,5 +155,5 @@ export function* pasila(root:Group,m:Batch,level:(x:number,z:number,y:number)=>n
   }
   const cuts:Cut[]=[{p:frame,s:[368.59,375.01],r:[-43,82],below:21.2},
     ...banks.map(({north}):Cut=>({p:frame,s:[330,368.61],r:[north-1.68,north+1.68]}))]
-  return {surface,cuts,barriers,lifts}
+  return {surface,cuts,barriers,lifts,update:hall.update,dispose:hall.dispose}
 }

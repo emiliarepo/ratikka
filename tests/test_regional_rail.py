@@ -65,7 +65,7 @@ def test_scenic_bed_matches_across_compact_boundary_and_leaves_running_line(tmp_
     assert left[50,-1]==left[70,-1]==1000
 
 
-def test_cut_yard_rock_and_platform_grass_without_filling_underpass(tmp_path):
+def test_cut_ground_above_tracks_without_filling_underpass(tmp_path):
     import base64
     import gzip
     import json
@@ -84,12 +84,20 @@ def test_cut_yard_rock_and_platform_grass_without_filling_underpass(tmp_path):
         return dict(points=[[10,10.385,z],[100,10.385,z]],**tags)
 
     lines = [track(40,scenic=True,bridge=False),track(60),track(80,id='w1'),
-             track(100,scenic=True,bridge=False),track(120,bridge=True)]
-    fit_beds(tmp_path,tmp_path/'out',dict(lines=lines,dixi=dict(hall=dict(center=[50,11,60]))))
+             track(100,scenic=True,bridge=False),track(120,bridge=True),
+             track(150,scenic=True,bridge=False)]
+    # A road deck read as ground, beside a hill that no deck crosses.
+    grid[150:158,40:80] += 700
+    pack(tmp_path/'tiles/0_0.rc',dict(h=base64.b64encode(grid.tobytes()).decode()))
+    fit_beds(tmp_path,tmp_path/'out',dict(lines=lines,dixi=dict(hall=dict(center=[50,11,60]))),
+             [dict(outline=[[30,140],[60,140],[60,170],[30,170]])])
     with gzip.open(tmp_path/'out/tiles/0_0.rc') as stream:
         result = np.frombuffer(base64.b64decode(json.load(stream)['h']),'<i2').reshape(grid.shape)
     assert result[40,50]==result[60,50]==1000
-    assert np.array_equal(result[70:],grid[70:])
+    assert np.array_equal(result[70:90],grid[70:90]) and np.array_equal(result[110:140],grid[110:140])
+    assert result[100,50]==1000
+    assert np.all(result[150:158,40:59]==1000)
+    assert result[151,70]==1000 and np.all(result[155:158,62:80]==1700)
 
 
 def test_a_track_over_a_deeper_one_has_no_hole_and_its_own_copy_stays_out():

@@ -25,6 +25,10 @@ LEVEL=3
 SPAN=60
 # From the middle of the track to the platform edge, as at the I and P stations.
 EDGE=1.8
+# Ground this far above a railhead is a road deck or a slope, not a rough bed.
+HIGH=2.9
+# Metres from a track that a deck keeps clear of ground.
+UNDER=9
 # From the middle of the outer track to the tunnel wall, as in the airport tunnel.
 BORE=4
 # From the rails to the underside of a building over them, above the wires.
@@ -231,7 +235,8 @@ def bores(lines):
             along=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p[:,::2],axis=0),axis=1))]
             rows.append(np.column_stack([np.interp(np.linspace(0,along[-1],n),along,v) for v in p.T]))
         middle=np.mean(rows,axis=0)
-        reach=max(np.linalg.norm((row-middle)[:,::2],axis=1).max() for row in rows)
+        # The mouths are cut at a slant, so the ends of the tracks lie apart along the bore too.
+        reach=max(sh.distance(sh.points(row[1:-1,::2]),sh.LineString(middle[:,::2])).max(initial=0) for row in rows)
         yield dict(points=middle.round(3).tolist(),width=round(float(reach)+BORE,2))
 
 
@@ -317,7 +322,7 @@ def extend(rata, ways, switches, platforms, height, natural=None):
     rata['spans'].extend(decks(additions,height))
     found=list(bores(additions))
     if found:
-        rata['tunnels']=found
+        rata['tunnels']=[*rata.get('tunnels',()),*found]
     station_decks(rata,platforms)
     return len(additions)
 
@@ -437,7 +442,7 @@ def houses(city):
     return find
 
 
-def fit_beds(city, output, rata):
+def fit_beds(city, output, rata, decks=()):
     """Write changed tiles only. Keep the passenger formation and separate grades intact."""
     # Earlier overlays have unlabelled auxiliary tracks beneath Dixi. Distinguish
     # these short platform tracks from the through routes, including tunnels.
@@ -460,9 +465,13 @@ def fit_beds(city, output, rata):
     protected=[line for line in rata['lines'] if not line.get('scenic') and not auxiliary(line)]
     passenger=cKDTree(samples(protected)[:,::2] if protected else np.empty((0,2)))
     cells=set(json.loads((city/'city.json').read_text())['cells'])
+    slabs=[sh.Polygon(row['outline']) for row in decks if len(row.get('outline',()))>3]
+    # Ground also fills the narrow gaps between neighbouring decks.
+    slabs=sh.get_parts(sh.union_all([g.buffer(5) for g in slabs if g.is_valid]).buffer(-5))
+    above=sh.STRtree(slabs)
     touched=set()
-    for dx in (-5,5):
-        for dz in (-5,5):
+    for dx in (-UNDER-1,UNDER+1):
+        for dz in (-UNDER-1,UNDER+1):
             touched.update(map(tuple,np.floor((rail[:,::2]+[dx,dz])/T).astype(int)))
     for i,k in sorted(touched):
         key=f'{i}_{k}'
@@ -475,18 +484,25 @@ def fit_beds(city, output, rata):
             b64decode(tile['h']),'<i2').reshape(T+1,T+1)
         z,x=np.mgrid[k*T:k*T+T+1,i*T:i*T+T+1]
         xy=np.stack((x,z),axis=-1)
-        dist,idx=nearby.query(xy,distance_upper_bound=4)
-        mask=dist<4
+        dist,idx=nearby.query(xy,distance_upper_bound=UNDER)
+        # The terrain model shows some road decks as ground. Between the tracks
+        # below a deck nothing carries it but the drawn piers.
+        solid=dist<UNDER
+        solid[solid]=grid[solid]*.01-rail[idx[solid],1]>HIGH
+        tile_box=sh.box(i*T,k*T,(i+1)*T,(k+1)*T)
+        solid&=sh.contains_xy(sh.union_all(slabs[above.query(tile_box)]),x,z)
+        mask=(dist<4)|solid
         old=grid[mask]*.01
         delta=rail[idx[mask],1]-.385-old
         clearance=passenger.query(xy[mask],distance_upper_bound=5)[0]
         weight=np.clip((4-dist[mask])/1.8,0,1)*np.clip((clearance-2.3)/1.2,0,1)
         # Existing decks may cross lower streets, so only remove intrusions.
-        # A high terrain return above a siding needs a cut, whereas a large
-        # void below it must not be filled with an artificial embankment.
+        # High ground above a track needs a cut, whereas a large void below it
+        # must not be filled with an artificial embankment.
         prior=idx[mask]>=len(new)
-        limit=np.where(prior,1.15,np.where(delta<0,2.9,1.25))
+        limit=np.where(prior,1.15,np.where(delta<0,np.inf,1.25))
         weight*=np.clip((limit-abs(delta))/.55,0,1)
+        weight[solid[mask] & ~prior]=np.clip((clearance[solid[mask] & ~prior]-2.3)/1.2,0,1)
         weight[prior & (delta>0)]=0
         fitted=grid.copy()
         fitted[mask]=np.rint((old+weight*delta)*100).astype('<i2')
@@ -573,7 +589,7 @@ def main():
     data["equipment"]=build_equipment(args.pbf,args.city,data["lines"])
     data["depotScene"]=build_depot(args.pbf,args.city,data["lines"])
     if args.beds:
-        fit_beds(args.city,args.output.parent,data)
+        fit_beds(args.city,args.output.parent,data,paths.get('crossings',()))
         print('Raised',raise_halls(args.city,args.output.parent,data,{uid for uid,tags,*_ in ways if tags['train']}))
     pack(args.output,paths)
 

@@ -41,7 +41,8 @@ function holes(tile:HeightTile,cuts:readonly Cut[],faces:readonly Float32Array[]
     const [x,,z]=xyz(p,b,0,a)
     // A cell across the border has its floor in the tile that holds its middle.
     if(x<tile.x+.8||x>tile.x+191.2||z<tile.z+.8||z>tile.z+191.2||!removed(x,z))continue
-    const top=heightAt(tile,x,z)+.06
+    // A floor may stand a hand's breadth above ground that dips beside it. It still hides what is below.
+    const top=heightAt(tile,x,z)+.1
     if(below!==undefined&&top>below)continue
     const covered=buckets.get(Math.floor(x/cell)+' '+Math.floor(z/cell))?.some(t=>{
       const det=(t[3]-t[0])*(t[8]-t[2])-(t[5]-t[2])*(t[6]-t[0])
@@ -209,4 +210,36 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
   t.diagnostic(`${names.size} stations, ${cut} tiles with cuts, ${sunk} with platforms above ground, ${quads} floor quads, slowest tile ${slowest.toFixed(0)} ms`)
   assert.ok(cut>=24&&sunk>10)
   assert.deepEqual(bad,[])
+})
+
+test('distant ground learns of the airport in steps and is cut the same',t=>{
+  if(!existsSync(city+'/paths.rc'))return t.skip('No local city')
+  const paths=read('paths')
+  if(!record(paths)||!record(paths.rata))return t.skip('No ring line')
+  const stop=record(paths.routes)&&record(paths.routes['I-0'])&&Array.isArray(paths.routes['I-0'].stops)?
+    paths.routes['I-0'].stops.find((stop:unknown)=>record(stop)&&stop.name==='Lentoasema'):undefined
+  assert.ok(record(stop)&&typeof stop.x==='number'&&typeof stop.z==='number')
+  let made=0
+  const context=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
+    key==='createLinearGradient'?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>{made++;return {getContext:()=>context}}}})
+  const whole=createRata(paths,true),stepped=createRata(paths,true)
+  assert.ok(whole?.terrainCut&&stepped?.terrainCut)
+  const x=stop.x-288,z=stop.z-288,eye={x:x+60000,z}
+  made=0
+  const expected=whole.terrainCut(x,z,576)
+  assert.ok(made>0,'asking at once builds the station')
+  assert.match(expected,/discard/)
+  const drawn=stepped.group.children.length
+  stepped.surveyGround(x,z,576)
+  // The clock runs out at once, so every frame takes one step.
+  let now=0
+  t.mock.method(performance,'now',()=>now+=10)
+  for(let i=0;i<2000;i++)stepped.update({},eye)
+  t.mock.restoreAll()
+  assert.equal(stepped.group.children.length,drawn,'a surveyed station is not drawn')
+  made=0
+  assert.equal(stepped.terrainCut(x,z,576),expected)
+  assert.equal(made,0,'no station is built again')
+  whole.dispose();stepped.dispose()
 })

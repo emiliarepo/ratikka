@@ -13,7 +13,7 @@ type View=MetroSoundFrame['view']
 export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,settings:{fov:number;reduced?:boolean}){
   let selected:View='saloon',yaw=0,pitch=0,zoom=1
   const bob=new HeadBob()
-  let wasWalking=false,lastWalkX=0,lastWalkZ=0,walkFov=0
+  let wasWalking=false,lastWalkX=0,lastWalkZ=0,walkFov=0,floor=0
   function look(dx:number,dy:number){
     const p=journey.person
     if(journey.rider&&(journey.crossing||journey.changingEnds||selected==='saloon')){
@@ -53,7 +53,9 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
       wasWalking=true;lastWalkX=p.x;lastWalkZ=p.z
       const gait=bob.sample(step,vx,vz,p.bearing,!!settings.reduced,cut)
       walkFov=gait.fov
-      eye.set(p.x+gait.side*Math.cos(p.bearing),p.y+1.66+gait.y,p.z+gait.side*Math.sin(p.bearing))
+      // Steps and landings pass smoothly, as in the street.
+      floor=cut?p.y:mix(floor,p.y,-Math.expm1(-15*step))
+      eye.set(p.x+gait.side*Math.cos(p.bearing),floor+1.66+gait.y,p.z+gait.side*Math.sin(p.bearing))
       camera.rotation.set(p.pitch+gait.pitch,-p.bearing,gait.roll,'YXZ')
       return 'platform'
     }
@@ -99,8 +101,10 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
     const wide=settings.fov+(aspect<.82?10:0)+walkFov
     const settled=mix(Math.max(minFov,wide),wide,journey.settling?.movement.left??0)
     const fov=clamp(settled/zoom,32,maxFov)
-    if(camera.aspect!==aspect||camera.fov!==fov){
-      camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
+    // The street view before this one may have cut away half a metre in front of the eye.
+    const near=journey.walking?.14:view==='cab'||view==='saloon'?.065:.4
+    if(camera.aspect!==aspect||camera.fov!==fov||camera.near!==near){
+      camera.aspect=aspect;camera.fov=fov;camera.near=near;camera.updateProjectionMatrix()
     }
     return view
   }

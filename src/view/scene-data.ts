@@ -1,6 +1,8 @@
 // The downloaded packages are JSON. Check the subset the scene reads directly
 // and leave component-specific optional payloads to their component decoders.
 import {PackedHorizon,skylineRow,slices} from './horizon.js'
+import {readFarHeights} from '../core/elevations.js'
+import {decodeBase64} from '../edges/index.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 import {assertPaths,wholeRoutes,type Paths as RoutePaths,type Point} from '../core/route.js'
 import {groundMeta,levelPaths} from '../core/spatial.js'
@@ -32,7 +34,8 @@ function sceneMeta(value:unknown):value is Meta {
 }
 export function horizonData(value:unknown):value is Horizon {
   if(value instanceof PackedHorizon)return true
-  return record(value)&&finite(value.step)&&value.step>0&&text(value.h)&&text(value.ground)&&
+  return record(value)&&finite(value.step)&&value.step>0&&
+    (text(value.h)&&text(value.ground)||value.h instanceof Int16Array&&value.ground instanceof Uint8Array)&&
     record(value.skyline)&&Object.values(value.skyline).every(rows=>list(rows)&&rows.every(skylineRow))&&
     (value.crowns===undefined||record(value.crowns)&&Object.values(value.crowns).every(text))
 }
@@ -96,18 +99,25 @@ export function walkerNetwork(value:unknown):value is PedestrianNetwork {
 export interface SceneData {meta:Meta;paths:StagePaths;horizon:Horizon;traffic:RoadNetwork;walkers:PedestrianNetwork}
 
 export function readSceneData(meta:unknown,paths:unknown,horizon:unknown,traffic:unknown,pedestrians:unknown):SceneData {
-  return {...readWorld(meta,paths,horizon),...readStreetLife(traffic,pedestrians)}
+  return {...readWorld(meta,paths),horizon:readHorizon(horizon),...readStreetLife(traffic,pedestrians)}
 }
 
-export function readWorld(meta:unknown,source:unknown,horizon:unknown){
+export function readHorizon(horizon:unknown){
+  if(record(horizon)&&text(horizon.planes)&&text(horizon.ground)&&finite(horizon.side)&&finite(horizon.unit)){
+    horizon={...horizon,h:readFarHeights(decodeBase64(horizon.planes),horizon.side,horizon.unit),ground:decodeBase64(horizon.ground)}
+  }
+  if(!horizonData(horizon))throw Error('Invalid horizon.rc scene data')
+  return horizon
+}
+
+export function readWorld(meta:unknown,source:unknown){
   const paths=wholeRoutes(source)
   if(!sceneMeta(meta))throw Error('Invalid city.json scene metadata')
   assertPaths(paths)
   if(!localGeometry(paths))throw Error('Invalid compiled track or crossing geometry in paths.rc')
   checkTurns(paths.turns)
   if(paths.sharing!=null)checkSharing(paths.sharing)
-  if(!horizonData(horizon))throw Error('Invalid horizon.rc scene data')
-  return {meta,paths,horizon}
+  return {meta,paths}
 }
 
 export function readStreetLife(traffic:unknown,pedestrians:unknown):Pick<SceneData,'traffic'|'walkers'>{

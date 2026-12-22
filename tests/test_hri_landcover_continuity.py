@@ -16,6 +16,7 @@ from compiler.space import paint, street_entries
 from sources.hri.fetch import (
     METADATA,
     fetch_hsy_layer,
+    fetch_hsy_squares,
     normalize_hsy_collection,
     normalize_tpr_routes,
     write_normalized,
@@ -223,6 +224,38 @@ def test_hsy_fetch_refuses_a_truncated_answer(tmp_path, monkeypatch):
     assert fetch_hsy_layer(layer, bounds, tmp_path, max_features=4)['count'] == 3
 
 
+def test_hsy_squares_keep_every_patch_once_and_match_the_service_count(tmp_path, monkeypatch):
+    # Patch 1 crosses the squares' shared edge. Patches 0 and 2 share an object id.
+    rows = [{'id': f'x.{i}', 'properties': {'kohde_id': 'same' if i != 1 else 'other'},
+             'geometry': mapping(_en_box(4 * i, 0, 4 * i + 3, 1))} for i in range(3)]
+    e, n = ORIGIN
+    squares = {e: rows[:2], e + 5: rows[1:]}
+    total = 3
+
+    class Response:
+        def __init__(self, params):
+            self.content = json.dumps({'features': squares.get(params.get('west'), [])}).encode()
+            self.text = f'<c numberMatched="{total}"/>'
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def raise_for_status(self): pass
+
+    def get(url, params=None, **_):
+        west = None if params else float(url.split('bbox=')[1].split('%2C')[0])
+        return Response({'west': west})
+
+    monkeypatch.setattr('sources.hri.fetch.requests.get', get)
+    layer = 'asuminen_ja_maankaytto:maanpeite_paljas_maa_2024'
+    bounds = (e, n - 5, e + 10, n)
+    records = fetch_hsy_squares(layer, bounds, tmp_path, 5)
+    assert [r['count'] for r in records] == [2, 1]
+    ids = [f['id'] for r in records for f in json.loads((tmp_path / r['path']).read_text())['features']]
+    assert ids == ['maanpeite_paljas_maa_2024/other', 'maanpeite_paljas_maa_2024/same', 'maanpeite_paljas_maa_2024/same.2']
+    total = 4
+    with pytest.raises(ValueError, match='has 4 features, fetched 3'):
+        fetch_hsy_squares(layer, bounds, tmp_path, 5)
+
+
 def _off_route_city(material=PAVE, origin=(0.0, 0.0), tpr_routes=None, slope=0.0):
     ox, oz = origin
     banks = [
@@ -304,3 +337,24 @@ def test_off_route_tpr_continuity_and_unknown_flags():
     city_missing.surfaces = Layer([city_missing.surfaces.by_id['w_left']])
     status, reason, patch = classify_gap(city_missing, 'x', PAVE, bounds)
     assert status == 'unknown' and reason == 'missing_or_ambiguous_bank' and patch is None
+
+
+def test_motorway_shoulders_are_asphalt_and_street_verges_stay_paving():
+    from types import SimpleNamespace
+    import shapely as sh
+    from compiler.geo import Feature, Layer
+    from compiler.landcover import HSY_CLASS, shoulders
+    from compiler.layout import PAVE, ROAD
+
+    def way(key, z, **tags):
+        return Feature(key, sh.LineString([(0, z), (100, z)]), tags)
+
+    city = SimpleNamespace(ways=Layer([way('fast', 0, highway='motorway'), way('slow', 100, highway='residential'),
+                                       way('deep', 200, highway='trunk', tunnel='yes', layer='-1')]))
+    paved = HSY_CLASS['maanpeite_paallystetty_tie_2024'][1]
+    yard = HSY_CLASS['maanpeite_muu_paallystetty_pinta_2024'][1]
+    strips = [Feature(f'{z}/{p}', sh.box(0, z-8, 100, z+20), dict(material=PAVE, priority=p, source='hsy'))
+              for z in (0, 100, 200) for p in (paved, yard)]
+    out = list(shoulders(city, strips))
+    assert [f.id for f in out] == [f'0/{paved}/shoulder'] and out[0].get('material') == ROAD
+    assert out[0].g.area == 100*19 and paved < out[0].get('priority') < -2.78

@@ -1,3 +1,4 @@
+import {isNonRevenueLine} from '../core/depot.js'
 import {interchange} from '../lahijuna/transfers.js'
 
 // Keys identify services, not array positions or assumptions about a terminus.
@@ -11,12 +12,23 @@ export interface Direction {
   stops: readonly {code:string, name:string, name_sv?:string}[]
 }
 
-export function directionLabel(d:Direction){
-  if(d.vehicle!=='sm5'||d.stops[0]?.name!==d.destination)return d.destination
+/** The stop that tells the two ways round the airport ring apart. */
+function ringStop(d:Direction){
+  if(d.vehicle!=='sm5'||d.stops[0]?.name!==d.destination)return
   const airport=d.stops.findIndex(s=>s.name==='Lentoasema')
-  const via=d.stops.slice(0,Math.max(0,airport)).find(s=>s.name==='Tikkurila'||s.name==='Myyrmäki')
-  return via?via.name+' → Lentoasema → '+d.destination:d.destination
+  return d.stops.slice(0,Math.max(0,airport)).find(s=>s.name==='Tikkurila'||s.name==='Myyrmäki')?.name
 }
+export function directionLabel(d:Direction){
+  const via=ringStop(d)
+  return via?via+' → Lentoasema → '+d.destination:d.destination
+}
+export function wayLabel(d:Direction){
+  const via=ringStop(d)
+  return via?'Round trip by '+via+' and the airport':'→\u00a0'+d.destination
+}
+
+/** Depot runs keep their names in traffic and on displays, but nobody picks one. */
+const offered=(d:Direction,current:Direction|null=null)=>!isNonRevenueLine(d.line)||d.key===current?.key
 
 export function reverse<T extends Direction>(directions:readonly T[],current:T):T|undefined {
   if(current.vehicle==='sm5'){
@@ -29,7 +41,7 @@ export function reverse<T extends Direction>(directions:readonly T[],current:T):
 }
 
 export function atPlatform<T extends Direction>(directions:readonly T[],code:string|null):T[]{
-  return code?directions.filter(d=>d.stops.some(s=>s.code===code)):[]
+  return code?directions.filter(d=>offered(d)&&d.stops.some(s=>s.code===code)):[]
 }
 
 // Keep physical boarding codes separate. A station transfer moves the
@@ -67,7 +79,7 @@ export function matches(d:Direction,query:string):boolean{
 export function lineRows<T extends Direction>(directions:readonly T[],current:T|null,query=''){
   const grouped=new Map<string,T>()
   for(const d of directions){
-    if(query&&!matches(d,query))continue
+    if(!offered(d,current)||query&&!matches(d,query))continue
     const key=d.vehicle==='sm5'?d.key:d.line
     const saved=grouped.get(key)
     if(!saved||d.ride&&!saved.ride||d.key===current?.key&&saved.ride===d.ride)grouped.set(key,d)

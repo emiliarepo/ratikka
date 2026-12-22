@@ -145,7 +145,7 @@ export function checkService(paths:unknown,source:unknown,feed:unknown,lines=['1
       assert.ok(!g.traffic.some(e=>e.uid===id))
     }
   }
-  assert.equal(table.byId.size,count)
+  assert.equal([...table.byId.values()].filter(run=>lines.includes(table.routes[run.key].line!)).length,count)
   return {table,count,links,spacing:checkBerths(table)}
 }
 
@@ -178,7 +178,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const dir=process.argv.slice(2).find(arg=>!arg.startsWith('--'))??'web/city'
   const paths=readRC(dir,'paths')
   assertPaths(paths)
-  const lines=process.argv.includes('--13-only')?['12','13']:[...new Set(Object.values(paths.routes).map(r=>r.line))]
+  const lines=process.argv.includes('--13-only')?['12','13']:[...new Set(Object.values(paths.routes)
+    .filter(r=>r.vehicle!=='sm5').map(r=>r.line))]
   assert.ok(lines.every((line):line is string=>typeof line==='string'),'Missing route line')
   const {table,count,links,spacing}=checkService(paths,readRC(dir,'timetable'),readRC(dir,'service'),lines)
   if(!process.argv.includes('--paths-only'))console.log(checkBoarding(dir,paths,table)+' platform visits checked')

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {BufferAttribute,BufferGeometry,InstancedMesh,Mesh,MeshBasicMaterial} from 'three'
 import {createRata} from '../web/rata/index.js'
+import {shortCut} from '../web/rata/airport.js'
 
 assert.equal(createRata({}),null)
 const data:unknown=process.argv.includes('--live')?JSON.parse(readFileSync(0,'utf8')):{
@@ -16,8 +17,11 @@ assert.equal(m.surface(-422,-1319,15)?.kind,'bridge')
 assert.equal(m.surface(-422,-1300,15),null)
 const ties=m.group.children.filter(o=>o instanceof InstancedMesh)
 assert.ok(ties.length)
-for(const obj of m.group.children){
-  assert.ok(obj instanceof Mesh)
+// Station halls add their own groups. Lights and empty holders carry no shape.
+const shapes:Mesh[]=[]
+m.group.traverse(o=>{if(o instanceof Mesh)shapes.push(o)})
+assert.ok(shapes.length>=m.group.children.length-1)
+for(const obj of shapes){
   const geometry:unknown=obj.geometry
   assert.ok(geometry instanceof BufferGeometry)
   const position:unknown=geometry.attributes.position
@@ -61,6 +65,24 @@ assert.deepEqual(trainView(),trainView())
 compact.dispose()
 assert.equal(compact.group.children.length,0)
 
+// Far from the railway the switches are planned a little in each frame. A journey that begins beside it
+// waits for all of them, and a frame never draws half a railway.
+const early=createRata({rata:data},true),late=createRata({rata:data},true)
+assert.ok(early&&late)
+const laid=(m:typeof early)=>m.group.children.filter(o=>o.name==='Sepeli').length
+let rests=0
+await early.prepareTracks({x:90000,z:0},async()=>{rests++})
+assert.equal(rests,0)
+await early.prepareTracks({x:-422,z:-1319},async()=>{assert.equal(laid(early),0)})
+early.update({},{x:-422,z:-1319})
+assert.ok(laid(early)>0)
+for(let i=0;i<2000;i++)late.update({},{x:90000,z:0})
+assert.equal(laid(late),0)
+late.update({},{x:-422,z:-1319})
+assert.equal(laid(late),laid(early))
+early.dispose()
+late.dispose()
+
 // An east-west rail crossing needs abutments at the east and west banks.
 // A world-Z test puts full-height walls across both street approaches.
 const oblique=createRata({rata:{
@@ -103,6 +125,12 @@ assert.ok(lining()>1)
 bore.update({},{x:0,y:40,z:-400},false)
 assert.ok(lining()<=2)
 bore.dispose()
+// The cut is a straight box. In a curved bore it stops before it can leave through the side.
+const bend=(radius:number)=>Array.from({length:21},(_,i):[number,number,number]=>
+  [radius*(1-Math.cos(4*i/radius)),10,-radius*Math.sin(4*i/radius)])
+assert.equal(shortCut(bend(1e6),6).s[1],30)
+const end=shortCut(bend(150),6).s[1]
+assert.ok(end>=8&&end<=20)
 
 const streamed=createRata({rata:{
   lines:[],points:[],portals:[],islands:[],footbridge:[[100,15,0],[120,15,0]],

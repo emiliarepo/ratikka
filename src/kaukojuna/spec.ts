@@ -49,9 +49,9 @@ export function vehiclesOf(cars='Sr3 Ed Ed Edfs ERd CEd Edo'):readonly Vehicle[]
   return list
 }
 
-type Run={trip?:{cars?:string,length?:number}}
+export type FarRun={trip?:{cars?:string,length?:number}}
 /** Where each vehicle stands, from the front of the train. */
-export function farSections(route:Route,s:number,run?:Run):Section[]{
+export function farSections(route:Route,s:number,run?:FarRun):Section[]{
   const lengths=vehiclesOf(run?.trip?.cars).map(v=>v.length),total=lengths.reduce((a,b)=>a+b,0)
   return route.sections(s+ahead(route,run)-total/2,lengths)
 }
