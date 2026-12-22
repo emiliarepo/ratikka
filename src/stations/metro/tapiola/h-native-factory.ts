@@ -6,11 +6,11 @@ import type {NativeStreetFactoryGroup} from '../admission/native-release-factory
 import {crossedStreetPortal,streetPortalSupport,type StreetPortal,type StreetPortals} from '../../parts/access/street-portal.js'
 import type {WalkPose} from '../../parts/access/walk-surface.js'
 import type {Point,Station} from '../../parts/platforms/frame.js'
-import {createTapiola,exactNativeTapiolaRoom} from './index.js'
+import {exactNativeTapiolaRoom} from './index.js'
 import {fitsHApproach,hApproachCell,hApproachPavement,hApproachRoute,hApproachThreshold} from './h-approach.js'
-import {helmakujaDeck} from './h-deck.js'
 import {isTapiolaH,tapiolaH} from './h-route.js'
 import {tapiolaId} from './layout.js'
+import {tapiolaPlaces} from './scenery.js'
 
 export const tapiolaHDepthRole='tapiola-h-depth' as const
 export const tapiolaHReviewDoor:Omit<NativeStreetDoor,'renderer'>&{renderer:typeof tapiolaHDepthRole}={
@@ -20,8 +20,6 @@ export const tapiolaHReviewDoor:Omit<NativeStreetDoor,'renderer'>&{renderer:type
 type CityH={
   readonly ground:Ground
   readonly layers:{readonly bridges:Group;readonly landmarks:Group}
-  readonly tapiola?:ReturnType<typeof helmakujaDeck>
-  readonly tapiolaRoom?:ReturnType<typeof createTapiola>
 }
 type HOwner={readonly station:Station;fit?:{scene:Scene;city:CityH}}
 const sources=new WeakMap<StreetPortal,HOwner>()
@@ -31,7 +29,7 @@ function inside(at:Point){
     Math.abs(dx*Math.cos(outward)+dz*Math.sin(outward))<=halfWidth-.22&&Math.abs(at[1]-point[1])<=.17
 }
 function mounted({scene,city}:NonNullable<HOwner['fit']>,station:Station,owner:StreetPortal){
-  const {tapiola:deck,tapiolaRoom:room,layers,ground}=city
+  const {layers,ground}=city,{deck,room}=tapiolaPlaces.get(ground)??{}
   return owner.group.parent===scene&&layers.bridges.parent===scene&&layers.landmarks.parent===scene&&
     !!deck?.approach&&deck.group.parent===layers.bridges&&deck.approach.group.parent===deck.group&&
     ground.tapiola===deck&&!!room&&exactNativeTapiolaRoom(room,station)===room.group&&room.group.parent===layers.landmarks
@@ -58,7 +56,7 @@ export const tapiolaHFactory:NativeStreetFactoryGroup={
         if(Number.isFinite(y)||!fit||!mounted(fit,station,portal)||!fit.city.ground.tiles.has(hApproachCell))return
         const height=hApproachThreshold.point[1]
         if(Math.hypot(x-hApproachThreshold.point[0],z-hApproachThreshold.point[2])<2.2)
-          return fit.city.tapiola?.surface(x,z,height)??undefined
+          return tapiolaPlaces.get(fit.city.ground)?.deck.surface(x,z,height)??undefined
       },
       contact:{floor(from,x,z){
         const fit=source.fit
@@ -90,7 +88,8 @@ export function attachTapiolaHStageOwner(portal:StreetPortal,scene:Scene,data:Me
   const source=sources.get(portal),fit={scene,city}
   if(!source||!data.stations.includes(source.station)||!mounted(fit,source.station,portal))return false
   if(source.fit&&(source.fit.city!==city||source.fit.scene!==scene))return false
-  if(city.tapiolaRoom)city.tapiolaRoom.streetGroup=portal.group
+  const room=tapiolaPlaces.get(city.ground)?.room
+  if(room)room.streetGroup=portal.group
   source.fit=fit
   return true
 }

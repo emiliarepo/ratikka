@@ -79,7 +79,7 @@ test('the actual REDI and platform meshes leave a body-height field of view alon
         !Array.isArray(hit.object.material)&&!hit.object.material.transparent)
   }
   for(const on of [false,true]){
-    const redi=createRedi(true,on),deck=createKalasatama('high',on),{doors:[a]}=createKalasatamaStreetA('high',station)
+    const redi=createRedi(true,new Set(on?['kalasatama-street']:[])),deck=createKalasatama('high',on),{doors:[a]}=createKalasatamaStreetA('high',station)
     const world=[redi.group,deck.group,...on?[a.group]:[]]
     for(const group of world)group.updateMatrixWorld(true)
     const pairs:[name:string,from:Point,to:Point][]=[]

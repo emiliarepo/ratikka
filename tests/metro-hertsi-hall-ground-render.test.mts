@@ -55,8 +55,8 @@ test('the exact mounted Herttoniemi artwork owns the cut; a different atlas does
   try{
     withHertsi=withStationCanvas(()=>easternAccessScene('light',undefined,true,true))
     without=withStationCanvas(()=>easternAccessScene('light'))
-    assert.equal(withHertsi.hertsiTerrainFragment,fragment)
-    assert.equal(without.hertsiTerrainFragment,undefined)
+    assert.equal(withHertsi.near,fragment)
+    assert.equal(without.near,undefined)
     const owner=withHertsi.group.getObjectByName('Herttoniemi · architecture study')
     assert.ok(owner)
     withHertsi.visible({x:farEye.x,y:13.5,z:farEye.z})

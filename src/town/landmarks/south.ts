@@ -17,6 +17,7 @@ import {createEduskunta,replacedIds as parliament} from './eduskunta/index.js'
 import {createLansi,blocks as portBlocks,replacedIds as port} from './lansi/index.js'
 import type {Camera,Group} from 'three'
 import type {Ground} from '../ground/spatial.js'
+import type {StationParts} from './station-parts.js'
 import {createKallio,replacedIds as church} from './kallio/index.js'
 import {createTuomiokirkko,replacedIds as cathedral} from './tuomiokirkko/index.js'
 import {createEira,blocks as hospitalBlocks,replacedIds as hospital} from './eira/index.js'
@@ -32,7 +33,7 @@ type Building={group:Group,dispose():void}
 
 // Ground queries remain available independently of visual detail. Retire
 // nearby street models beyond their visible radius with a margin for turns.
-export function createSouth(root:Group,ground:Ground,quality:number,mobile:boolean,street?:unknown,kamppiD=false){
+export function createSouth(root:Group,ground:Ground,quality:number,mobile:boolean,street?:unknown,parts:StationParts=new Set()){
   // Only the terminals have level-aware geometry. A separate deck must
   // remain walkable above a ground-only hospital footprint.
   ground.southBlocks=(x,z,y,deck)=>terminalBlocks(x,z,y)||portBlocks(x,z,y)||(!deck&&hospitalBlocks(x,z))
@@ -79,7 +80,7 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
     site(-1502,-4107,1350,()=>createIlmala(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(-1621,-4134,1350,()=>createVesilinna(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(-608,-432,1320,()=>createMusiikkitalo(mobile?0:quality),(b,c)=>b.update(c.night)),
-    site(-728,83,1450,()=>createKamppi(mobile?0:quality,kamppiD),(b,c)=>b.update(c.night,c.clock)),
+    site(-728,83,1450,()=>createKamppi(mobile?0:quality,parts.has('kamppi-d')),(b,c)=>b.update(c.night,c.clock)),
     site(-690,-670,1600,()=>createFinlandia(mobile?0:quality),(b,c)=>b.update(c.night)),
     site(-694.53,-308.17,1650,()=>createEduskunta(quality),(b,c)=>b.update(c.night,c.clock)),
     site(-1712.7,2186.3,1720,()=>createLansi(quality),(b,c)=>b.update(c.night,c.clock)),
