@@ -8,6 +8,7 @@ import {readMetro} from '../web/metrosilta/data.js'
 import {terrainKit} from '../web/view/terrain.js'
 import {xyz} from '../web/view/mesh.js'
 import {record} from '../web/core/rc.js'
+import {calm} from './calm-sky.mjs'
 
 test('older cities stay empty, malformed approaches cannot leave a partial bridge',()=>{
   const root=new Group()
@@ -112,7 +113,7 @@ test('daylight opens only the western pair and seals each throat against the bor
     const bridge=createMetrosilta(root,city.metrosilta,daylight)
     assert.ok(bridge)
     assert.equal(!!bridge.terrainCut,daylight)
-    const terrain=terrainKit({bounds:[768,-2304,1344,-2112]},{step:8,h:'',ground:''},{u:{}},bridge.terrainCut)
+    const terrain=terrainKit({bounds:[768,-2304,1344,-2112]},{step:8,h:'',ground:''},calm(),bridge.terrainCut)
     for(const i of [4,5,6]){
       const tile={x:i*192,z:-2304,key:i+'_-12',h:new Int16Array(193**2),ground:new Uint8Array(193**2),dim:193,factor:1}
       const field=terrain.create(tile,2)

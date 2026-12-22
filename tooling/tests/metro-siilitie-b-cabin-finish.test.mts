@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {Mesh,MeshLambertMaterial,Raycaster,Vector3,type Intersection} from 'three'
+import {Mesh,type Material,Raycaster,Vector3,type Intersection} from 'three'
 import {Ground,hydrate,localSurface} from '../web/core/spatial.js'
 import {terrainKit} from '../web/view/terrain.js'
 import {siiliBCabinFloorPrism as q,siiliBCabinHidesTerrain as hidden,
@@ -14,6 +14,7 @@ import {siiliLiftCar} from '../web/metro/siilitie/lift.js'
 import {siiliMainBank,siiliStudyLevels as levels,siiliThresholds,siiliWorld} from '../web/metro/siilitie/survey.js'
 import {siiliTerrainTile} from '../web/metro/siilitie/surface.js'
 import type {Point} from '../web/metro/stations/frame.js'
+import {calm} from './calm-sky.mjs'
 
 const dir=process.env.SIILI_CITY,sha=(a:Buffer)=>createHash('sha256').update(a).digest('hex'),pool={
   release:'94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7',
@@ -37,11 +38,7 @@ test('A strict private B-only fragment follows the physical shaft on one near ti
     [c.x,c.z,levels.platform],[c.x,-5.4,12.05],[c.x,6.33,12.01]])assert.equal(hidden(locate(x,z,y)),false)
 })
 
-function shader(mat:MeshLambertMaterial){
-  const s={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>\n#include <opaque_fragment>'}
-  mat.onBeforeCompile(s as Parameters<MeshLambertMaterial['onBeforeCompile']>[0],undefined as never)
-  return s.fragmentShader
-}
+const shader=(mat:Material)=>String(mat.userData.cuts)
 
 test('Exact paired B terrain 2,520 samples and visible rays remove cabin bleed without changing Ground, terrain LOD or neighbouring depth',{skip:!dir}, t=>{
   assert.ok(dir)
@@ -69,14 +66,14 @@ test('Exact paired B terrain 2,520 samples and visible rays remove cabin bleed w
   }
   assert.deepEqual([scanned,protrudes,notClipped],[2520,2040,0]);assert.ok(peak>.088&&peak<.091,String(peak))
   t.diagnostic(`${scanned} exact fit samples: ${protrudes} previously >8 mm proud, ${(peak*1000).toFixed(2)} mm maximum, zero remaining visible above the tray`)
-  const ordinary=terrainKit(world,horizon,{u:{}}),withFinish=terrainKit(world,horizon,{u:{}},undefined,'',fragment)
-  const withPortal=terrainKit(world,horizon,{u:{}},()=>'{/* preexisting cut */}','{/* horizon cut */}',fragment)
+  const ordinary=terrainKit(world,horizon,calm()),withFinish=terrainKit(world,horizon,calm(),undefined,'',fragment)
+  const withPortal=terrainKit(world,horizon,calm(),()=>'{/* preexisting cut */}','{/* horizon cut */}',fragment)
   const distantProgram=(kit:typeof ordinary)=>{
     const [x,,z]=locate(c.x,c.z)
     kit.cull(x,z,1000)
     const mesh=kit.distant.children.find(o=>o instanceof Mesh)
     assert.ok(mesh instanceof Mesh)
-    return mesh.material.customProgramCacheKey()
+    return shader(mesh.material)
   }
   assert.equal(distantProgram(withFinish),distantProgram(ordinary))
   const fixed=withFinish.create(tile,0),stock=ordinary.create(tile,0),other=withFinish.create(adjacent,0),otherStock=ordinary.create(adjacent,0)

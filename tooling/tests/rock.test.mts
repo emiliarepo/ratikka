@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Mesh,InstancedBufferGeometry,type Object3D} from 'three'
 import {bedrock,fitBedrock,type RockTile} from '../web/rock/field.js'
 import {terrainKit} from '../web/view/terrain.js'
+import {calm} from './calm-sky.mjs'
 
 const GRASS=1,WOOD=2,ROCK=4,ROAD=7
 // A bank rising 1.5 m per metre between x 90 and 100, clear of the sea.
@@ -60,7 +61,7 @@ test('every boulder blocks its own metre and keeps clear of paving',()=>{
 })
 
 test('near rock adds one instanced mesh and releases it with the ground',()=>{
-  const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},{u:{}})
+  const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm())
   const source=tile(x=>x>88&&x<101?ROCK:GRASS),bed=fitBedrock(source)
   const facet=(field:Object3D)=>field.children.find((o):o is Mesh=>o instanceof Mesh&&o.geometry instanceof InstancedBufferGeometry)
   const near=kit.create({...source,bedrock:bed},0),mesh=facet(near)
