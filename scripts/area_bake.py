@@ -458,7 +458,7 @@ def bake(name, area, stage, store, work, base, jobs):
         job = dict(name=f'{name}/{key}', tree=str(folder), area=area, stage=str(stage), store=str(store), out=str(out))
         env = dict(os.environ, RATIKKA_LINES=LINES, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1',
                    VECLIB_MAXIMUM_THREADS='1', GDAL_CACHEMAX='64', PROJ_NETWORK='OFF', PYTHONDONTWRITEBYTECODE='1')
-        jobs.append(subprocess.Popen(['nice', '-n', '15', sys.executable, str(Path(__file__).resolve()), '--job',
+        jobs.append(subprocess.Popen(['nice', '-n', '5', sys.executable, str(Path(__file__).resolve()), '--job',
                                       json.dumps(job)], cwd=folder, env=env))
     return out
 

@@ -431,7 +431,8 @@ def apply(city, workers=3):
     global CITY
     underpasses.extend(city)
     blocks = [(x, z) for z in range(Z0, Z1+1, BLOCK) for x in range(X0, X1+1, BLOCK)]
-    if len(blocks) < 3:
+    # Starting workers pays off for a district and more.
+    if len(blocks) < 12:
         out = [fit(city, *b) for b in blocks]
     else:
         # The workers share the city's memory as it is now, so no block sees another's result.
