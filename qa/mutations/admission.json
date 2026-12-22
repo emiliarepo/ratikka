@@ -1,0 +1,58 @@
+[
+  {
+    "name": "only exits lead to a cycle of waits",
+    "file": "life/traffic/index.js",
+    "from": "while (cur && cur.limit <= 2 && cur.blocker &&",
+    "to": "while (cur && cur.reason === 'exit' && cur.limit <= 2 && cur.blocker &&",
+    "check": "tests/test_verify_traffic_protocol.py",
+    "fails": "test_compiled_cycle_releases_match_model"
+  },
+  {
+    "name": "a stalled tram with a claim blocks the queue",
+    "file": "life/traffic/index.js",
+    "from": "(!t.claim || clearance.room(t, t.claim) <= .1)",
+    "to": "!t.claim",
+    "check": "tests/test_verify_traffic_protocol.py",
+    "fails": "test_opposed_only_releases_draining_turn_past_stalled_claim"
+  },
+  {
+    "name": "a car returns without looking for riders",
+    "file": "life/traffic/index.js",
+    "from": "const mixed = rejoining &&",
+    "to": "const mixed = false &&",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "rid"
+  },
+  {
+    "name": "an opposed turn reserves nothing",
+    "file": "life/traffic/index.js",
+    "from": "if (first > 0)\n",
+    "to": "if (false)\n",
+    "check": "tests/test_verify_traffic_protocol.py",
+    "fails": "test_compiled_shared_turn_reservation_and_release"
+  },
+  {
+    "name": "a turn off the rails counts",
+    "file": "life/traffic/index.js",
+    "from": "&& turn.onRail(q)));",
+    "to": "));",
+    "check": "tests/test_verify_traffic_protocol.py",
+    "fails": "test_compiled_shared_turn_reservation_and_release"
+  },
+  {
+    "name": "the reservation starts two metres late",
+    "file": "life/traffic/index.js",
+    "from": "reserve(a, first, leader, 'exit')",
+    "to": "reserve(a, first + 2, leader, 'exit')",
+    "check": "tests/test_verify_traffic_protocol.py",
+    "fails": "test_compiled_shared_turn_reservation_and_release"
+  },
+  {
+    "name": "an exit lowers the independent limit",
+    "file": "life/traffic/index.js",
+    "from": "if (reason !== 'exit')\n        a.independentLimit",
+    "to": "if (true)\n        a.independentLimit",
+    "check": "tests/test_verify_traffic_protocol.py",
+    "fails": "test_compiled_shared_turn_reservation_and_release"
+  }
+]
