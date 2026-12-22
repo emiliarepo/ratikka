@@ -47,6 +47,15 @@ def test_regional_package(regional):
         verify(regional, producer='a' * 64)
 
 
+def test_the_small_map_file_is_optional(regional):
+    meta = v2.strict(regional['city.json'])
+    meta['extras'] = [*meta['extras'], 'minimap.rc']
+    listed = {**regional, 'city.json': v2.canonical(meta), 'minimap.rc': b'map'}
+    assert len(verify(listed)) == 18298
+    with pytest.raises(ValueError, match='differs from manifest'):
+        verify({**regional, 'minimap.rc': b'map'})
+
+
 @pytest.mark.parametrize('name', ['service.rc', *v3.SUPPLEMENTS, 'trunk/metro-world.rc',
                                   'trunk/tiles/-41_-3.rc', 'tiles/-41_-3.rc'])
 def test_public_get_detects_changed_bytes(regional, name):

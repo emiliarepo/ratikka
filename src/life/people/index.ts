@@ -1,5 +1,6 @@
 import {clamp} from '../../core/route.js'
 import {walkSpeed,runSpeed,type Walker} from '../../core/stride.js'
+import type {Matrix4} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
 import type {Sill} from '../walkers/pose.js'
 
@@ -22,8 +23,12 @@ export interface StreetPerson extends MovingActor {
   robe?:boolean
   /** Light at night from the lamps of a hall or a platform roof, from 0 to 1. */
   lamps?:number
-  /** On the head, in place of a hat. */
-  wears?:'cap'|'headphones'
+  /** On the head, in place of a hat. Helmets take the colour of `dress.cap`. */
+  wears?:'cap'|'headphones'|'helmet'|'hardhat'|'nothing'
+  /** Draws something else on the head, in its own frame. Goes with `wears`. */
+  worn?:(head:Matrix4,size:number)=>void
+  /** An age that a scene needs. Without it anybody can come. */
+  stage?:'child'|'old'
   /** Where the palms go, in metres in the person's own frame: right, up and back. */
   hands?:{readonly left?:Spot;readonly right?:Spot}
   /** Head turn to the left and nod up, in radians, in place of idle glances. */
@@ -44,7 +49,14 @@ export interface StreetPerson extends MovingActor {
   /** How far the mouth is open, in metres. */
   singing?:number
 }
-export interface Dress {top?:number;bottom?:number;scarf?:number;cap?:number;kind?:'work'|'jersey'|'backpack'}
+export interface Dress {
+  top?:number;bottom?:number;scarf?:number;cap?:number
+  /** The sash of a gown, or the shirt under a jacket. */
+  second?:number
+  /** Paint on the face. */
+  paint?:number
+  kind?:'work'|'jersey'|'backpack'|'gown'|'formal'|'overall'|'kit'|'vest'
+}
 export type Spot=readonly [x:number,y:number,z:number]
 export interface Passenger extends StreetPerson {pose:'sit'}
 export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:boolean;braking?:boolean;pitch?:number;type?:string}

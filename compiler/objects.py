@@ -13,7 +13,7 @@ from .districts import DISTRICT_PROFILES
 from .facades import RENDER_EXCLUDED, consolidate
 from .register import Register
 from .perustus import FITTED, SPECIAL, extrusion_foot, fit
-from .leikkaus import collapsed, replacement, resolves_taper, tapered
+from .leikkaus import CROOKED, collapsed, distant, leaning, named, replacement, straighter
 
 CUSTOM = {73877:'paanu',73878:'paanu',324:'station',401:'ateneum',310:'teatteri'}
 
@@ -163,6 +163,7 @@ class Buildings:
         self.city=city
         self.by_tile=defaultdict(list)
         self.skyline=defaultdict(list)
+        self.distant={}
         path=CACHE/'colours/colours.json'
         self.colour=read(path) if path.exists() else {}
         self.register = Register.read()
@@ -176,12 +177,22 @@ class Buildings:
             self.add(feature,tri)
         city.counts["buildingFaces"] += consolidate(self.by_tile,self.skyline)
 
+    def simplify_skyline(self):
+        """Draw detailed houses with a simple shape from afar. Runs after the last pass that needs equal meshes."""
+        for rows in self.skyline.values():
+            for row in rows:
+                if row[8] and row[4] in self.distant:
+                    far=self.distant[row[4]]
+                    # Cuts name faces of the detailed mesh.
+                    row[8:]=[far['tri'],row[9],'wide' in far]
+
     def add(self,f,tri):
         x,z=f.g.centroid.coords[0]
         i,k=tile_key(np.clip(x,X0,X1-1),np.clip(z,Z0,Z1-1))
         origin = np.array([i*T+T/2,0,k*T+T/2])
         n = f.get('mesh_count',0)
         g=f.g.simplify(.105)
+        far=None
         if n>0:
             a = f.get('mesh_start')
             mesh=tri[a:a+n]
@@ -207,13 +218,14 @@ class Buildings:
                 else:
                     self.city.issue(f,'refinedShell','Replaced collapsed shell with finer municipal LoD2')
                     mesh = fine
-            elif (f.id not in SPECIAL and f.id not in RENDER_EXCLUDED
+            elif (f.id not in SPECIAL and f.id not in RENDER_EXCLUDED and f.id not in named()
                   and f.get('ratu') not in FITTED and f.get('ratu') not in CUSTOM
-                  and not f.get('soffit') and not f.get('trimmed') and tapered(mesh)):
+                  and not f.get('soffit') and not f.get('trimmed') and leaning(mesh) > CROOKED):
                 fine = replacement(f)
-                if fine is not None and resolves_taper(mesh, fine):
-                    self.city.issue(f,'refinedShell','Replaced tapered walls with finer municipal LoD2')
+                if fine is not None and straighter(mesh, fine):
+                    self.city.issue(f,'refinedShell','Replaced leaning walls with finer municipal LoD2')
                     mesh = fine
+                    far = self.distant[f.id] = building_data(distant(mesh), origin)
             base = float(mesh[:,:,1].min())
             top = float(mesh[:,:,1].max())
         else:
@@ -232,6 +244,8 @@ class Buildings:
         item = dict(id=f.id,ratu=f.get('ratu'),kind=style(f),year=f.get('year'),facade=f.get('facade'),
                     floors=f.get('floors'),base=round(base,2),top=round(top,2),address=address,
                     mesh=n>0,seed=digest(f.id),rings=edges,**building_data(mesh,origin))
+        if far:
+            item['refined']=True
         observation=self.colour.get(str(item['ratu']))
         if observation and (observation['wall'] or observation['roof']):
             item['colour']=[observation['wall'],observation['wallConfidence'],

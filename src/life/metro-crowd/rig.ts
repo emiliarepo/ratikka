@@ -238,8 +238,13 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
     },
     finish() {
       for (const mesh of meshes) {
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.visible = mesh.count > 0;
+        // Only what is in use goes to the graphics card.
+        if (mesh.visible) for (const a of [mesh.instanceMatrix, mesh.instanceColor]) if (a) {
+          a.clearUpdateRanges();
+          a.addUpdateRange(0, mesh.count * a.itemSize);
+          a.needsUpdate = true;
+        }
       }
     },
     dispose() {

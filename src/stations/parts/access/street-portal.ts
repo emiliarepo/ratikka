@@ -250,6 +250,8 @@ export class StreetPortals {
   private readonly animations:{owner:StreetPortal;points:Point[]}[]
   streetConcourse?:Required<Pick<StreetGeometry,'contact'|'streetMove'|'streetSurface'|'fitTile'>>
   private readonly bins=new Map<string,StreetPortal[]>()
+  /** One door of each building, because the doors of a building share its surface. */
+  private readonly floors=new Map<string,StreetPortal[]>()
   constructor(doors:readonly StreetPortal[],allowed:ReadonlySet<string>,surfaceKeys:ReadonlySet<string>,
     private readonly exitOnly:ReadonlySet<string>=new Set(),
     private readonly geometryOnly:ReadonlySet<string>=new Set()){
@@ -276,6 +278,9 @@ export class StreetPortals {
           const key=x+':'+z, bin=this.bins.get(key)
           if(bin)bin.push(door)
           else this.bins.set(key,[door])
+          const floors=this.floors.get(key)
+          if(!floors)this.floors.set(key,[door])
+          else if(!floors.some(d=>d.group===door.group))floors.push(door)
         }
     }
     if([...exitOnly].some(id=>!ids.has(id)||geometryOnly.has(id))||[...geometryOnly].some(id=>!ids.has(id)))
@@ -366,11 +371,9 @@ export class StreetPortals {
     return owner??this.streetConcourse?.streetMove(from,x,z)
   }
   surface(x:number,z:number,y:number){
-    const components=new Set<Group>()
     let found:Deck|undefined
-    for(const door of this.bins.get(portalCell(x,z))??[]){
-      if(components.has(door.group))continue
-      components.add(door.group)
+    const doors=this.floors.get(portalCell(x,z))
+    if(doors)for(const door of doors){
       const surface=door.streetSurface?.(x,z,y)
       if(surface){
         if(found)return

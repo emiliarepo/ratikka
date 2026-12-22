@@ -1,4 +1,5 @@
 """Decode the city's public untextured LoD2 representation of the urban model."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import struct
 from urllib.parse import urljoin
@@ -39,6 +40,35 @@ def walk(url, node=None, matrix=np.eye(4), detail=None):
             yield from walk(link, None, matrix, detail)
         else:
             yield tile(link, b'glTF'), matrix
+
+
+def leaves(clip):
+    """Every finest tile inside the bounds, with its placement. Reads each level at once."""
+    found, level = [], [(TILES+'tileset.json', None, np.eye(4))]
+
+    def below(job):
+        url, node, matrix = job
+        if node is None:
+            node = json.loads(tile(url, b'asset').read_bytes())['root']
+        a, b, c, d, *_ = node['boundingVolume']['region']
+        if a > clip[2] or b > clip[3] or c < clip[0] or d < clip[1]:
+            return []
+        if 'transform' in node:
+            matrix = matrix @ np.reshape(node['transform'], (4,4)).T
+        if node.get('children'):
+            return [(url, child, matrix) for child in node['children']]
+        if 'content' not in node:
+            return []
+        link = urljoin(url, node['content']['uri'])
+        if link.endswith('.json'):
+            return [(link, None, matrix)]
+        found.append((link, matrix))
+        return []
+    with ThreadPoolExecutor(6) as pool:
+        while level:
+            level = [job for jobs in pool.map(below, level) for job in jobs]
+        found.sort(key=lambda row: row[0])
+        yield from zip(pool.map(lambda row: tile(row[0], b'glTF'), found), (m for _, m in found))
 
 
 def models(path, matrix):
