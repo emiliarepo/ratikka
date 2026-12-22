@@ -90,3 +90,42 @@ def test_cut_yard_rock_and_platform_grass_without_filling_underpass(tmp_path):
         result = np.frombuffer(base64.b64decode(json.load(stream)['h']),'<i2').reshape(grid.shape)
     assert result[40,50]==result[60,50]==1000
     assert np.array_equal(result[70:],grid[70:])
+
+
+def test_a_track_over_a_deeper_one_has_no_hole_and_its_own_copy_stays_out():
+    # The covered line runs north. One track crosses above it, one map copy follows it in the cutting.
+    deep=dict(points=[[0,10,z] for z in range(-5000,-5401,-5)])
+    data=dict(lines=[deepcopy(deep)],islands=[],spans=[],points=[])
+    ways=[('w1',{},[1,2],np.array([[-150.,-5200],[150.,-5200]])),
+          ('w2',{},[3,4],np.array([[.2,-5000],[.2,-5400]]))]
+    extend(data,ways,set(),[],lambda x,z:18)
+    over,=[line for line in data['lines'] if line.get('id')=='w1']
+    points=np.array(over['points'])
+    assert points[0,0]==-150 and points[-1,0]==150
+    assert np.all(points[:,1]>17)
+    assert not any(line.get('id')=='w2' for line in data['lines'])
+
+
+def test_known_track_goes_on_where_the_passenger_model_ends():
+    from compiler.rata import LIMIT
+    data=dict(lines=[dict(id='w1',points=[[0,10,LIMIT+100],[0,10,LIMIT]]),
+                     dict(id='w2',points=[[9,10,LIMIT+100],[9,10,LIMIT+20]])],islands=[],spans=[],points=[])
+    ways=[('w1',{},[1,2],np.array([[0.,LIMIT+100],[0,LIMIT-60]])),
+          ('w2',{},[3,4],np.array([[9.,LIMIT+100],[9,LIMIT+20]]))]
+    assert extend(data,ways,set(),[],lambda x,z:9.68)==1
+    more=np.array(data['lines'][-1]['points'])
+    assert more[0].tolist()==[0,10,LIMIT] and more[-1,2]==LIMIT-60
+
+
+def test_platform_over_a_crest_does_not_sag():
+    from shapely import Polygon
+    z=np.arange(-5000,-5401,-5.)
+    crest=11-((z+5200)/100)**2/2
+    data=dict(lines=[dict(points=np.column_stack((x+0*z,crest,z)).tolist()) for x in (0,12)],islands=[],spans=[],points=[])
+    extend(data,[],set(),[('w9',box(1.8,-5390,10.2,-5010))],lambda x,z:10)
+    deck,=data['islands']
+    rim=np.array(deck['points'][:-1])
+    assert abs(sum(Polygon(rim[f][:,::2]).area for f in deck['faces'])-Polygon(rim[:,::2]).area)<.01
+    for face in deck['faces']:
+        middle=rim[face].mean(axis=0)
+        assert abs(middle[1]-.55-np.interp(-middle[2],-z,crest))<.1
