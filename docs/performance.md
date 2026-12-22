@@ -55,7 +55,8 @@ The game saves the trip, stops the clock, clears input and suspends sound, then 
 | What does ground cost? | `.venv/bin/python qa/terrain_cost.py` |
 | What do sun shadows cost? | `.venv/bin/python qa/sun_cost.py` |
 | How much memory does a long ride hold? | `.venv/bin/python qa/memory.py --end 5750` |
-| Which frames stall near stations? | `.venv/bin/python -m qa.station_hitch STAGE --line M2`. Add `--slow 4` for touch, or `--web OLD_WEB` for an older build |
+| Which frames stall near stations? | `.venv/bin/python -m qa.station_hitch STAGE --line M2`. Add `--slow 4` for touch, `--walk Kamppi` to come in from the street, or `--web OLD_WEB` for an older build |
+| Is any station drawn before it is finished? | `.venv/bin/python -m qa.station_ready STAGE`. Add `--phone` for touch |
 | Do stations still look the same after a rewrite? | `.venv/bin/python -m qa.station_hashes STAGE --against OLD_WEB` |
 | Does recovery from a lost context work? | `.venv/bin/python qa/context.py` |
 | Are textures uploaded twice? | `.venv/bin/python qa/streaming.py --check` |
