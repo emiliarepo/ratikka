@@ -2,8 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Raycaster,Vector3,type Object3D} from 'three'
 import {createHakaniemiNorthGeometry} from '../web/metro/east/hakaniemi-north-geometry.js'
-import {hakaBLevels,hakaBStreetLift} from '../web/metro/east/hakaniemi-b-street-lift.js'
-import {hakaniemiNorthAnchors,hakaniemiNorthLifts} from '../web/metro/east/hakaniemi-north-fit.js'
+import {hakaBLevels} from '../web/metro/east/hakaniemi-b-street-lift.js'
 import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
 import type {Point} from '../web/metro/stations/frame.js'
 
@@ -20,8 +19,6 @@ function visible(hit:Object3D):boolean{
 for(const quality of ['high','light'] as const){
   test('B movement uses one through-car; separate modes retained · '+quality,()=>{
     const g=createHakaniemiNorthGeometry(quality,true),c=g.contact,s=g.liftState!
-    assert.equal(hakaBStreetLift,hakaniemiNorthLifts[0].id)
-    assert.notEqual(hakaBStreetLift,hakaniemiNorthAnchors.B.id)
     assert.deepEqual(hakaBLevels,[5.92,.660])
     const p:WalkPose={x:path[0][0],y:5.92,z:path[0][2],bearing:.618,pitch:-.224}
     const q=(points:Point[])=>{

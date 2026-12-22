@@ -4,8 +4,10 @@ import {Raycaster,Vector3} from 'three'
 import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {centralKaivotaloThreshold,kaivotaloDoorId,kaivotaloFoot,kaivotaloHead,kaivotaloLocal,
-  kaivotaloRun,kaivotaloStoneLane,kaivotaloWorld,createCentralKaivotaloAccess} from '../web/metro/central/kaivotalo-access.js'
+  kaivotaloRun,kaivotaloWorld,createCentralKaivotaloAccess} from '../web/metro/central/kaivotalo-access.js'
 
+// The stone stair beside the escalators.
+const kaivotaloStoneLane=-2.69
 const heading=Math.atan2(kaivotaloHead[0]-kaivotaloFoot[0],kaivotaloFoot[2]-kaivotaloHead[2])
 for(const hz of [15,60])for(const dir of [1,-1])for(const lane of [kaivotaloStoneLane,.9*dir]){
   test(`actual B upper flight ${lane} walks ${dir} at ${hz} Hz`,()=>{

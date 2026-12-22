@@ -50,9 +50,6 @@ const planCut:Point[]=[routeStart(gG,.36,-1.34),routeStart(gG,.36,1.34),
   [-424.65,7.72,25.67],[-426.12,7.72,26.47],[-421.98,7.8,30.44],
   [-424.22,7.8,35.30],[-429.39,7.81,31.62],[-431.72,7.82,26.62]]
 export const forumGAperture={vertices:planCut.map(([x,,z])=>[x,z] as const),y:[7.25,11.24] as const}
-// Samples in current pack are all walkable beside H, even along the full
-// narrow stair width. No building suppression or side-facade clipping at H.
-export const mannerheimHProtectedBuilding='b877798'
 export function mannerheimHTerrainCut(x?:number,z?:number,w=0){
   if(x!==undefined&&z!==undefined&&(x>-365||x+w<-373||z>33||z+w<26.5))return ''
   const [u,v]=h.outward

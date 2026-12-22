@@ -4,7 +4,7 @@ import {test} from 'node:test'
 import {approachFloor,type Approach} from '../web/metro/access/approach.js'
 import {gaps} from '../web/metro/stations/hall-finish.js'
 import type {MetroData} from '../web/metro/data.js'
-import {branchGame} from '../web/metro/vuosaari/game.js'
+import {branchGame} from './fixtures/vuosaari-game.mjs'
 
 const deck:Approach={
   pads:[{l:0,r:10,back:-4,front:4,y:5}],

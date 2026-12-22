@@ -1,7 +1,6 @@
 import type {MetroData} from '../data.js'
 
 export const HAKANIEMI='1000105'
-export const HAKANIEMI_A='n189412266'
 export const HAKANIEMI_D='n189415882'
 
 // The release's GTFS week and the November station diagram describe the

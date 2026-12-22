@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {doors,itisMallSides,itisWorld,localWalk,platformY,streetY} from '../web/metro/itakeskus/layout.js'
-import {advanceItisProof,itisProofFoot,itisStreetRoute,itisVestibule,streetTie} from '../web/metro/itakeskus/street-proof.js'
+import {itisProofFoot,itisStreetRoute,itisVestibule} from '../web/metro/itakeskus/street-proof.js'
+import {advanceItisProof,streetTie} from './fixtures/itakeskus-walk.mjs'
 import type {Point} from '../web/metro/stations/frame.js'
 
 const tie:Point=[streetTie.at[0],streetTie.packedY,streetTie.at[1]]
