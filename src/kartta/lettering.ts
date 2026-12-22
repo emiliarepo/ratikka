@@ -227,5 +227,6 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     }
     c.restore()
   }
-  return {reserve,metro,bridges,stops,badge,geography,hits,protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
+  const taken=(u:number,v:number)=>boxes.some(([l,t,r,b])=>u>l-3&&u<r+3&&v>t-3&&v<b+3)
+  return {reserve,taken,metro,bridges,stops,badge,geography,hits,protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
 }

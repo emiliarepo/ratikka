@@ -1,9 +1,5 @@
 import type {Obstacle} from '../stations/frame.js'
 import type {MetroData} from '../data.js'
-import {ITAKESKUS,itisDeckAt} from '../itakeskus/layout.js'
-import {itisPlatformObstacles} from '../itakeskus/platform.js'
-import {MetroJourney} from '../journey.js'
-import {metroService} from '../service.js'
 import {footprint} from '../access/footprint.js'
 import type {StreetPortal} from '../access/street-portal.js'
 import {layout,type Layout} from './layout.js'
@@ -33,12 +29,4 @@ export function vuosaariWalks(stations:MetroData['stations']){
     }
   }
   return {layouts,mapped,obstacles}
-}
-
-export function branchGame(data:MetroData){
-  const service=metroService(data)
-  const {layouts,mapped,obstacles}=vuosaariWalks(service.stations.slice(1))
-  const journey=new MetroJourney(service,[...itisPlatformObstacles(),...obstacles],
-    (id,deck,at,to)=>id===ITAKESKUS&&itisDeckAt(at)===deck&&(!to||itisDeckAt(to)===deck),mapped)
-  return {journey,layouts}
 }

@@ -1,5 +1,6 @@
 import {Box3,BufferAttribute,BufferGeometry,CanvasTexture,InstancedMesh,Mesh,MeshBasicMaterial,SRGBColorSpace,Triangle,Vector3,type Object3D} from 'three'
 import {Batch,group,xyz,type Point} from '../view/mesh.js'
+import type {Solid} from '../core/solids.js'
 import type {Berth} from './berths.js'
 import {ROW,WIDTH,drawBoard,drawDial,status,type Departure,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
@@ -119,7 +120,7 @@ function under({a,b,c}:Triangle,x:number,z:number){
  */
 export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps']){
   const details=group('Laiturikalusteet'),m=new StationBatch(),faces=new Batch(),uv:number[]=[]
-  const solids:{x:number,z:number,tx:number,tz:number,l:number,w:number}[]=[]
+  const solids:{x:number,y:number,z:number,tx:number,tz:number,l:number,w:number}[]=[]
   const clocks:{centre:Point,right:[number,number],out:[number,number]}[]=[]
   function spot(berth:Berth,s:number,l:number,w:number,back=.5):Spot|undefined{
     const r=deckOf(berth,s,surface,back)
@@ -185,7 +186,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     if(hung)for(const r of [-.95,.55])m.axis(q,r,(2.9+roof-y)/2,0,.045,roof-y-2.9,.045,post)
     else{
       m.post([x,y,z],.07,3,post)
-      solids.push({x,z,tx:pose.tx,tz:pose.tz,l:.2,w:.2})
+      solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:.2,w:.2})
     }
     m.axis(q,-.42,2.65,0,1.66,.46,.13,0x1b2c55)
     m.axis(q,.78,2.65,0,.56,.56,.13,0x22282c)
@@ -212,11 +213,11 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       m.axis(q,0,.215,s,.36,.43,.05,post)
       m.axis(q,back+Math.sign(back)*.055,.62,s,.04,.5,.05,post)
     }
-    solids.push({x,z,tx:pose.tx,tz:pose.tz,l:BENCH,w:.32})
+    solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:BENCH,w:.32})
     const [u,,v]=xyz(q,0,0,1.32)
     m.post([u,y+.08,v],.19,.72,steel,.2,10)
     m.post([u,y+.8,v],.21,.05,post,.21,10)
-    solids.push({x:u,z:v,tx:pose.tx,tz:pose.tz,l:.22,w:.22})
+    solids.push({x:u,y,z:v,tx:pose.tx,tz:pose.tz,l:.22,w:.22})
   }
   yield
   for(const {berth,at,s,blocked,roof} of wanted.posts){
@@ -228,7 +229,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     m.axis(q,0,4.8,0,1.5,.07,.2,post)
     m.glow.axis(q,0,4.745,0,1.36,.04,.15,glowing)
     m.lamp([x,y+4.6,z],15,85)
-    solids.push({x,z,tx:pose.tx,tz:pose.tz,l:.13,w:.13})
+    solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:.13,w:.13})
   }
   yield
   const board=clocks.length?picture(berths):undefined
@@ -270,7 +271,12 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   }
   update(12*3600)
   details.userData.count={displays:heads.length,solids:solids.length,lamps:m.lamps.length}
-  return {details,batch:m,
+  // Round shapes that enclose the blocked boxes, so that the player slides round them first.
+  const standing:Solid[]=solids.map(({x,y,z,tx,tz,l,w})=>{
+    const half=Math.max(0,l-w)
+    return {x,y,z,r:Math.hypot(l-half+.2,w+.2)-.2,dx:tx*half,dz:tz*half}
+  })
+  return {details,batch:m,standing,
     blocked:(x:number,z:number)=>solids.some(o=>Math.abs((x-o.x)*o.tx+(z-o.z)*o.tz)<o.l+.2&&Math.abs((z-o.z)*o.tx-(x-o.x)*o.tz)<o.w+.2),
     update,
     dispose(){hands.dispose();ink.dispose();print?.dispose();board?.map.dispose()}}

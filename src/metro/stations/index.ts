@@ -18,7 +18,7 @@ import {harbourPlatform} from '../west/harbour.js'
 import {hakaniemiSeating,kurviAbutment,kurviEnds,kurviLanding} from '../east/platforms.js'
 import {isSornainenNorthApron,type SornainenNorthApron} from '../sornainen/north-apron.js'
 import {type Material,type Plane,Group,Mesh} from 'three'
-import {Batch,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
+import {Batch,finishEach,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
 import {opening as espoonlahtiOpening} from '../espoonlahti/plan.js'
 import {opening as kivenlahtiOpening} from '../kivenlahti/plan.js'
 import {soukkaOpenings} from '../soukka/plan.js'
@@ -28,6 +28,7 @@ import {pesHall} from './finnoo-kaitaa.js'
 import {espooHall} from './espoo.js'
 import {islandCeiling} from './islands.js'
 import {finishes,signs} from './finishes.js'
+import {complete,NEED,Room,works,type Steps} from '../../view/works.js'
 import {getStationProfile,type StationProfile} from './profiles.js'
 
 export type {Station,Obstacle} from './frame.js'
@@ -54,7 +55,7 @@ export function exactCompiledIsland(source:object,station:Station){
 const DEEP=8
 const steel=0x9ca3a6,black=0x282d33,red=0xd91f20,white=0xfff7e6
 
-function build(station:Station,profile:StationProfile,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[],opening?:Plane[][],nativeAaltoA=false,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
+function* build(station:Station,profile:StationProfile,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[],opening?:Plane[][],nativeAaltoA=false,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
   const mappedBank=opening!==undefined
   const group=new Group()
   group.name=station.fi
@@ -91,26 +92,27 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   }
 
   const interior=mappedBank?mappedInteriors.get(station.id):undefined
-  if(interior)return finish(interior({
+  if(interior)return yield* finish(yield* interior({
     station,line,frame,maps,boards,high,group,solid,rock,dots,tiles,landings,sign,block,bench,opening,
   }))
   if(island==='finnoo'||island==='kaitaa'){
-    return finish(pesHall(island,{openFinnooWest:mappedBank,group,frame,solid,tiles,dots,boards,block,bench},hall.tile,
+    return yield* finish(yield* pesHall(island,{openFinnooWest:mappedBank,group,frame,solid,tiles,dots,boards,block,bench},hall.tile,
       mappedBank&&island==='kaitaa'?kaitaaOpening:undefined))
   }
   if(island==='soukka'||island==='espoonlahti'||island==='kivenlahti'){
     const access={soukka:soukkaOpenings,espoonlahti:espoonlahtiOpening,kivenlahti:kivenlahtiOpening}
-    alaHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile,mappedBank?access[island]:undefined)
-    return finish()
+    yield* alaHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile,mappedBank?access[island]:undefined)
+    return yield* finish()
   }
   if(island==='rings'||island==='meadow'||island==='clouds'){
-    espooHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile,mappedBank,
+    yield* espooHall(island,{frame,solid,tiles,dots,high,boards,block,bench},hall.tile,mappedBank,
       mappedBank&&island==='clouds'&&station.entrances.some(e=>e.id==='n4104714522'))
-    return finish()
+    return yield* finish()
   }
-  const roofDispose=corten?aaltoCrown(frame,solid,rock,high,group):undefined
-  if(island&&island!=='corten')islandCeiling(island,frame,solid,rock,high)
+  const roofDispose=corten?yield* aaltoCrown(frame,solid,rock,high,group):undefined
+  if(island&&island!=='corten')yield* islandCeiling(island,frame,solid,rock,high)
   for(const s of sides){
+    yield
     const edge=(x:number,y:number,inset:number):Point=>[x,y,s*(half(x)-inset)]
     // A single barrel spans the narrow island. Its spring line meets both bore portals.
     const radius=harbour?5.85:5.95
@@ -119,6 +121,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       :edge(x,4.18+3.1*Math.sin(t),radius*(1-Math.cos(t))-4.7)
     const segments=island?0:narrow?(high?100:64):high?24:14
     for(let i=0;i<segments;i++){
+      yield
       const t=i*Math.PI/segments,next=(i+1)*Math.PI/segments
       const light=(v:number)=>.37+.88*Math.sin(v)**2+.29*Math.cos(v)
       const l=light(t),r=light(next)
@@ -181,6 +184,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     }
     const names=Math.round(length/13)
     for(let i=0;i<names;i++){
+      yield
       const m=(i+.5)*length/names
       const w=corten?2.4:blue?3.48:3.02
       const row=ribbon(s,m,landings[0]?.[0]??0)
@@ -188,6 +192,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       if(island&&!corten)box(m,3.015,s*(half(m)+4.47),w*2-.55,.09,.21,black)
     }
     for(let i=0;i<Math.round(length/period);i++){
+      yield
       const x=i*period,end=x+period,m=x+period/2
       const p=(u:number,y:number,z:number)=>edge(u,y,z)
       if(!island&&!blue){
@@ -279,6 +284,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     if(narrow)bands.splice(9)
     const count=Math.round(length/period)*2
     for(let i=0;i<count;i++){
+      yield
       const x=length*i/count,end=length*(i+1)/count
       const l=i%2?1:.89,r=i%2?.89:1
       for(let j=0;j<bands.length;j++){
@@ -296,6 +302,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   const aaltoB=station.id===AALTO&&nativeAaltoB?station.entrances.find(e=>e.id===AALTO_TIETOTIE):undefined
   const landingsAtEnds=[aaltoA&&local(aaltoA.landing),aaltoB&&local(aaltoB.landing)]
   for(const x of [0,length]){
+    yield
     const z=half(x)
     const at=landingsAtEnds.find(e=>e&&x===(e[0]<length/2?0:length))
     if(at&&aaltoGlass&&aaltoBoards){aaltoEnd(solid,aaltoGlass,aaltoBoards,block,x,z);continue}
@@ -311,6 +318,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     }
     const inner=x===0?.12:length-.12
     for(const [a,b] of abutments){
+      yield
       solid.quad([x,0,a],[x,0,b],[x,3.06,b],[x,3.06,a],hall.lining,[.23,.23,.55,.55])
       box(x,2.48,(a+b)*.5,.1,.38,b-a,red)
       box(inner,0,(a+b)*.5,.12,.32,b-a,black)
@@ -329,9 +337,11 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       lintel(centre-clearHalf,centre+clearHalf,4.18,3.66)
     }else lintel(-z,z,4.18)
     for(let dz=-z+.55;dz<z;dz+=.77){
+      yield
       if(!open||Math.abs(dz-centre)>clearHalf+.045)box(inner,.32,dz,.04,2.14,.025,black)
     }
     for(const s of sides){
+      yield
       const offset=s*(z-2.7)
       box(inner,.08,offset,.12,2.25,1.54,black)
       box(inner,.08,offset,.16,2.18,1.41,steel)
@@ -341,6 +351,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   }
   const bays=Math.round(length/6)
   for(let i=0;!narrow&&!island&&i<bays;i++){
+    yield
     const a=length*i/bays,b=length*(i+1)/bays,m=(a+b)/2
     const u=half(a)-7,v=half(b)-7
     if(kurvi){
@@ -375,6 +386,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     solid.quad([a,4.15,-u],[b,4.15,-v],[b,4.15,v],[a,4.15,u],hall.ceiling,[.56,.75,.75,.56])
     box(m,3.86,0,.22,.29,2*Math.min(half(m-.11)-7,half(m+.11)-7),grid?black:steel)
     for(let z=0;z<Math.min(u,v)-.6;z+=3.8){
+      yield
       lamp([a+.2,4.13,z-.14],[b-.2,4.13,z-.14],[b-.2,4.13,z+.14],[a+.2,4.13,z+.14])
       if(z!==0)lamp([a+.2,4.13,-z-.14],[b-.2,4.13,-z-.14],[b-.2,4.13,-z+.14],[a+.2,4.13,-z+.14])
     }
@@ -424,7 +436,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       hakaniemiSeating(solid,x,high,block,sign,diagram)
     }
   }
-  if(harbour)harbourPlatform(frame,landings[0],solid,rock,block,sign,high)
+  if(harbour)yield* harbourPlatform(frame,landings[0],solid,rock,block,sign,high)
   if(kurvi){
     const coreSpans:[number,number][]=[[4,24],[30,56],[62,88],[94,Math.min(106,length-14)]]
     for(const [x0,x1] of coreSpans){
@@ -504,7 +516,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       }
     }
   }
-  const central=centralPlatform({station,mappedBank,frame,solid,landings,block,bench,sign,diagram,high})
+  const central=yield* centralPlatform({station,mappedBank,frame,solid,landings,block,bench,sign,diagram,high})
   if(station.id==='1000104'&&shared){
     // Coming back along either boarding strip, turn inwards at the
     // west end. From there the reverse face leads to the A/B bank.
@@ -518,6 +530,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   }
   // Several street doors can share a single escalator bank.
   for(const [index,[u,,v]] of landings.entries()){
+    yield
     if(mappedBank||sornNorth||index&&shared)continue
     const s=u<length/2?-1:1
     const front=u+(blue?1.35:2)*s,run=Math.min(6,s<0?front:length-front)-.12
@@ -544,12 +557,14 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     }
     stairBox(front+s*run,0,z,.14,3.8,4.68,black)
     for(const k of sides){
+      yield
       stairBox(x,.001,z+k*2.15,run,3.8,.46,hall.lining)
       stairBox(x,0,z+k*2.15,run+.02,.25,.5,steel)
       stairBox(x,2.55,z+k*2.15,run+.02,.32,.5,red)
     }
     const lane=triple?1.19:1.8
     for(const k of triple?[-1,0,1]:[-.5,.5]){
+      yield
       stairBox(x,0,z+k*lane,run,.055,lane-.15,black)
       const n=Math.floor(run/.3)
       for(let j=0;j<n;j++){
@@ -559,6 +574,7 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
       }
     }
     for(const dz of triple?[-1.785,-.595,.595,1.785]:[-1.78*scale,0,1.78*scale]){
+      yield
       const end=front+s*run,rise=.16*Math.floor(run/.3),seam=.83
       for(const k of sides){
         const a=z+dz+k*.095*scale
@@ -600,11 +616,11 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
     lamp([front,2.73,z-1.9*scale],[front+s*.25,2.73,z-1.9*scale],[front+s*.25,2.73,z+1.9*scale],[front,2.73,z+1.9*scale])
   }
 
-  return finish(()=>{seats?.();roofDispose?.()})
-  function finish(release?:void|(()=>void)){
-    const dispose=[solid,rock,tiles,dots].map(b=>b.finish(group))
-    if(aaltoGlass&&aaltoBoards)dispose.push(aaltoGlass.finish(group,.22),aaltoBoards.finish(group,world))
-    dispose.push(boards.finish(group,world))
+  return yield* finish(()=>{seats?.();roofDispose?.()})
+  function* finish(release?:void|(()=>void)):Steps<Platform>{
+    const dispose=yield* finishEach([solid,rock,tiles,dots],group)
+    if(aaltoGlass&&aaltoBoards)dispose.push(yield* aaltoGlass.finishing(group,.22),yield* aaltoBoards.finishing(group,world))
+    dispose.push(yield* boards.finishing(group,world))
     if(opening?.length){
       const materials=new Set<Material>()
       for(const item of group.children)if(item instanceof Mesh&&!Array.isArray(item.material))materials.add(item.material)
@@ -631,12 +647,19 @@ function build(station:Station,profile:StationProfile,line:readonly Station[],qu
   }
 }
 
-interface DeferredPlatform {
+interface Platform {
+  mappedBank?:boolean
+  group:Group
+  centre:Point
+  dispose():void
+}
+
+export interface DeferredPlatform {
   fixtures?:Obstacle[]
   ensure():Obstacle[]
 }
 
-export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false,line=stations,openings:ReadonlyMap<string,Plane[][]>=new Map(),nativeAaltoA=false,externalTapiola?:ReturnType<typeof createTapiola>,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron,defer=false){
+export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false,line=stations,openings:ReadonlyMap<string,Plane[][]>=new Map(),nativeAaltoA=false,externalTapiola?:ReturnType<typeof createTapiola>,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron,defer=false,builder=works){
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
   const sources=new Map<Station,Group>()
   const deferred=new Map<string,DeferredPlatform>()
@@ -649,39 +672,39 @@ export function createStations(stations:readonly Station[],quality:Quality,priva
     if(!draw)return []
     const centre=stationRoom(station).frame.centre
     const range=Math.max(14,...station.entrances.map(e=>Math.abs(e.y-centre[1])+3))
-    let live=defer?undefined:draw(obstacles)
-    const host=live?.group??new Group()
+    if(!defer){
+      const live=complete(draw(obstacles)),host=live.group
+      host.name=station.fi
+      host.userData.stationId=station.id
+      sources.set(station,host)
+      return [{group:host,dispose(){live.dispose()},update(x:number,y:number,z:number,_aboard:boolean){
+        host.visible=Math.abs(y-centre[1])<range&&Math.hypot(x-centre[0],z-centre[2])<NEED
+      }}]
+    }
+    const host=new Group()
     host.name=station.fi
     host.userData.stationId=station.id
     sources.set(station,host)
     // A restore can check footing before the first camera update. Keep the
     // small fixture list across evictions and never append it on re-entry.
-    const entry:DeferredPlatform={ensure(){
-      if(live&&entry.fixtures)return entry.fixtures
-      const fixtures:Obstacle[]=[]
-      live=draw(fixtures)
+    const room=new Room(host,function*(){
+      const fixtures:Obstacle[]=[],live=yield* draw(fixtures)
       host.add(live.group)
-      return entry.fixtures??=fixtures
+      entry.fixtures??=fixtures
+      return live
+    },builder,()=>{host.visible=false})
+    const entry:DeferredPlatform={ensure(){
+      if(!entry.fixtures)room.finish()
+      return entry.fixtures??[]
     }}
-    if(defer)deferred.set(station.id,entry)
-    function dispose(){
-      live?.dispose()
-      if(defer)host.clear()
-      live=undefined
-    }
-    // True after building, so its caller can leave the next one to another frame.
-    return [{group:host,dispose,update(x:number,y:number,z:number,aboard:boolean,built:boolean){
+    deferred.set(station.id,entry)
+    return [{group:host,dispose(){room.drop()},update(x:number,y:number,z:number,aboard:boolean){
       const distance=Math.hypot(x-centre[0],z-centre[2])
-      host.visible=Math.abs(y-centre[1])<range&&distance<245
-      if(!defer)return built
-      if(live){
-        if(distance>600)dispose()
-        return built
-      }
-      // Nobody sees or reaches a deep platform from a tram in the street.
-      if(distance>=450||aboard&&y>centre[1]+DEEP||built&&!host.visible)return built
-      entry.ensure()
-      return true
+      const near=Math.abs(y-centre[1])<range&&distance<NEED
+      // Nobody sees a deep platform from the street. A walker can reach it, and has the way down for building it.
+      const above=y>centre[1]+DEEP
+      room.visit(distance,near&&!above,distance<builder.begin&&!(aboard&&above))
+      host.visible=near&&!!room.live
     }}]
   })
   for(const room of rooms)group.add(room.group)
@@ -690,8 +713,7 @@ export function createStations(stations:readonly Station[],quality:Quality,priva
   if(tapiola){if(!externalTapiola)group.add(tapiola.group);obstacles.push(...tapiola.obstacles)}
   const result={group,obstacles,tapiola,deferred,
     update({x,y,z}:{x:number;y:number;z:number},aboard=false){
-      let built=false
-      for(const room of rooms)built=room.update(x,y,z,aboard,built)
+      for(const room of rooms)room.update(x,y,z,aboard)
       if(tapiola&&!externalTapiola)tapiola.group.visible=Math.hypot(x-H_POINT[0],z-H_POINT[2])<180&&y<16
     },
     dispose(){

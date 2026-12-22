@@ -1,4 +1,4 @@
-import {stepWalker,type Horizontal,type WalkInput} from '../../core/stride.js'
+import type {Horizontal} from '../../core/stride.js'
 import type {Point} from '../stations/frame.js'
 
 export interface WalkPose {x:number;y:number;z:number;bearing:number;pitch:number}
@@ -48,19 +48,4 @@ export function advanceWalkSupport(contact:StationContact|undefined,p:WalkPose,d
   const y=contact?.advanceSupport?.(at(p),dt)
   if(y!==undefined)p.y=y
   return contact?.carry?.(at(p))
-}
-
-export class StationWalkSurface {
-  constructor(readonly contact:StationContact,readonly velocity:Horizontal){}
-  move(p:WalkPose,dx:number,dz:number){
-    const to=stationStep(this.contact,p,p.x+dx,p.z+dz)
-    if(!to)return false
-    ;[p.x,p.y,p.z]=to
-    return true
-  }
-  step(p:WalkPose,input:WalkInput,dt:number){
-    const drift=advanceWalkSupport(this.contact,p,dt)
-    if(drift)this.move(p,drift.x*dt,drift.z*dt)
-    return stepWalker(p,this.velocity,input,dt,this)
-  }
 }

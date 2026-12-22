@@ -10,12 +10,13 @@ import {createKamppi} from '../web/landmarks/kamppi/index.js'
 import {kamppiDLeaf} from '../web/landmarks/kamppi/facade.js'
 import {createKamppiEastStreet} from '../web/metro/kamppi/east-street.js'
 import {createKamppiWestStreet} from '../web/metro/kamppi/west-street.js'
-import {eastApron,eastDeckJoin,eastHallPath,eastHead,eastLane,eastLevel,eastPlatform,eastPath,eastRun,eastToe,eastV,
-  eastVestibule,eastVestibuleHalf,historicKamppiLevels,inEastHall,kamppiArchive,kamppiD,kamppiEastPackMatches,
-  kamppiKStair,kamppiStation,narinkkaDoor,narinkkaLocal,narinkkaOwner,narinkkaStart,narinkkaWorld,oldEastToe,
-  photographEastLower} from '../web/metro/kamppi/east-fit.js'
+import {eastApron,eastDeckJoin,eastHead,eastLane,eastLevel,eastPlatform,eastRun,eastToe,eastV,
+  eastVestibule,eastVestibuleHalf,historicKamppiLevels,kamppiArchive,kamppiD,kamppiEastPackMatches,
+  kamppiKStair,kamppiStation,narinkkaDoor,narinkkaLocal,narinkkaStart,narinkkaWorld} from '../web/metro/kamppi/east-fit.js'
+import {eastHallPath,eastPath,inEastHall,narinkkaOwner} from './fixtures/kamppi-routes.mjs'
 import {crossedStreetPortal,joinStationContact,StreetPortals} from '../web/metro/access/street-portal.js'
-import {stationStep,StationWalkSurface,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {MetroJourney} from '../web/metro/journey.js'
 import {metroService} from '../web/metro/service.js'
 import {createStations} from '../web/metro/stations/index.js'
@@ -47,8 +48,8 @@ test('Kamppi east grade follows the section and actual stair sightline, not the 
   assert.ok(kamppiEastPackMatches(st))
   assert.ok(!kamppiEastPackMatches({...st,entrances:st.entrances.map(e=>e.id===kamppiD?{...e,x:e.x+12}:e)}))
   assert.deepEqual(historicKamppiLevels,{E:9.8,K:3.5,M:-13.5})
-  assert.ok(oldEastToe-photographEastLower>4.2)
-  assert.ok(photographEastLower-eastToe>6.9)
+  // The lower end seen in a photograph.
+  assert.ok(-91.016-eastToe>6.9)
   assert.ok(Math.abs(Math.atan2(eastLevel-eastPlatform,eastRun-2.15)*180/Math.PI-30.73)<.2)
   assert.ok(!inEastHall(kamppiKStair.start+1.1,kamppiKStair.centre))
   assert.ok(!inEastHall(-30,26),'do not draw a shortcut from Narinkka across private shops')

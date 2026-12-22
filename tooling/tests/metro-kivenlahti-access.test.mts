@@ -401,7 +401,7 @@ test('Monday M1 arrival, through lift and opposite-side departure',{skip:!supple
   for(const hz of [15,60]){
     const room=kivenlahtiRoom(west.stations,'light'),origin=espoonlahtiRoom(west.stations,'light')
     const island=platformModels([terminal],'light',false,[terminal],new Map([[terminal.id,[]]]))
-    const bore=createBores(west.directions,west.stations,hz===15?'light':'high',undefined,'visible')
+    const bore=createBores(west.directions,west.stations,hz===15?'light':'high')
     bore.update(room.group.position.clone().setY(platform))
     bore.group.updateMatrixWorld(true)
     const ray=new Raycaster()

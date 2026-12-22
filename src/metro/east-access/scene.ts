@@ -1,6 +1,8 @@
 import {Group} from 'three'
 import {joinStationContact} from '../access/street-portal.js'
 import type {MappedStationWalk} from '../journey.js'
+import type {StationContact} from '../access/walk-surface.js'
+import type {siiliLiftMotion} from '../siilitie/lift.js'
 import type {DepartureRoom} from '../displays/index.js'
 import {hertsiDepartureScreens} from '../hertsi/access.js'
 import {createHerttoniemiStudy} from '../hertsi/model.js'
@@ -20,7 +22,12 @@ import type {eastDockStudy} from './dock-study.js'
 import type {Deck,Ground} from '../../core/spatial.js'
 import {HERTSI,type AccessRoute} from './geometry.js'
 import {hertsiCheckpointSeam,hertsiFloor,hertsiRawFoot} from './hertsi-ground.js'
-import type {EastPoseProof} from './walk.js'
+
+export type EastLift=ReturnType<typeof siiliLiftMotion>
+export interface EastPoseProof extends StationContact {
+  checkpointSeam?(at:Point):boolean
+  lift?(state:ReturnType<EastLift['state']>):void
+}
 
 export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<typeof eastDockStudy>,withHertsi=false,hasCorridorRails=false){
   const group=new Group(),itis=new Group(),siili=createSiilitieStudy(quality,undefined,trial?.siili),halls=buildItisHalls(itis,quality)

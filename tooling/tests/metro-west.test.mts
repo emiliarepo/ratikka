@@ -1,10 +1,11 @@
+import {complete} from '../web/view/works.js'
 import { islandCanopy } from '../web/metro/stations/islands.js';
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {CanvasTexture,Group,Mesh,Raycaster,Texture,Vector3} from 'three'
 import {accessPoints} from '../web/metro/entrances/index.js'
 import {passage} from '../web/metro/passage/layout.js'
-import {PassageWalk} from '../web/metro/passage/walk.js'
+import {PassageWalk} from './fixtures/passage-walk.mjs'
 import {harbourMouth} from '../web/metro/west/junction.js'
 import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
 import {harbourPlatform} from '../web/metro/west/harbour.js'
@@ -219,7 +220,7 @@ for(const high of [false,true])test('Ruoholahti has enclosed galleries and a rea
   const kit=new Group(),map=new Texture()
   const solids=new Batch(f.world,undefined,{floor:0}),rock=new Batch(f.world,map)
   const discs:{x:number;z:number;r:number}[]=[]
-  harbourPlatform(f,landing,solids,rock,(x,z,r)=>discs.push({x,z,r}),()=>{},high)
+  complete(harbourPlatform(f,landing,solids,rock,(x,z,r)=>discs.push({x,z,r}),()=>{},high))
   const dispose=[solids.finish(kit),rock.finish(kit)]
   try{
     function free(x:number,z:number){

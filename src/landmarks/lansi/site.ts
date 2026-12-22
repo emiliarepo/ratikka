@@ -5,7 +5,6 @@ import {radius} from '../../core/walls.js'
 export const east=-1712.7,south=2186.3,angle=.4904
 const c=Math.cos(angle),s=Math.sin(angle)
 export type Plan=readonly [u:number,v:number]
-export function world(u:number,v:number):Plan{return [east+c*u-s*v,south+s*u+c*v]}
 
 // The floor of the suspended hall is carried by narrow blades parallel
 // to the queuing lanes. Keep both outer lanes and the central aisles open.

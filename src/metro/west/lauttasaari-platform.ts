@@ -1,6 +1,6 @@
 import {M300_DOORS} from '../m300/geometry.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork,paint} from '../stations/finishes.js'
 import {islandDirectory} from '../stations/information.js'
 import type {PlatformInterior} from '../stations/interior.js'
 import {iceField} from './platform.js'
@@ -18,11 +18,12 @@ export function grille(){
   })
 }
 
-function paving({frame:{world,length,half},dots,group}:PlatformInterior){
-  const map=paint(512,512,c=>{
+function* paving({frame:{world,length,half},dots,group}:PlatformInterior){
+  const map=batchArtwork(512,512,function*(c){
     c.fillStyle='#faf9f7';c.fillRect(0,0,512,512)
     let seed=162
     for(let i=0;i<54000;i++){
+      if(i%4000===0)yield
       seed=Math.imul(seed,1664525)+1013904223>>>0
       c.fillStyle=i%8?'#76646320':'#483f4245'
       c.fillRect(seed%512,(seed>>>16)%512,1.3,1.4)
@@ -48,9 +49,11 @@ function paving({frame:{world,length,half},dots,group}:PlatformInterior){
     return l*(1-.84*shadow(plinths,1.47,1.04)-.69*shadow(maps,.1,.49))
   }
   for(const s of sides)for(let i=1;i<xs.length;i++){
+    yield
     const a=xs[i-1],b=xs[i],door=marks.some(x=>Math.abs(x-(a+b)/2)<1)
     const z=(x:number,j:number)=>s*(j<bands.length?half(x)-bands[j]:[3.26,3.225,2.66,2.63,1.84,1.37,.91,0][j-bands.length])
     for(let j=0;j<bands.length+7;j++){
+      yield
       const p=(x:number,k:number):Point=>[x,0,z(x,k)]
       const pts=[p(a,j),p(b,j),p(b,j+1),p(a,j+1)] as const
       const color=j===1&&door?0x484751:j===2?0xffdb51:j===7||j===9?0xf9f6ec:j===8&&s===-1?0x343448:j<6?0xd7d8d0:0xd2cbc0
@@ -58,11 +61,11 @@ function paving({frame:{world,length,half},dots,group}:PlatformInterior){
       batch.quad(...pts,color,pts.map(light),2*(b-a),.51)
     }
   }
-  const dispose=floor.finish(group)
+  const dispose=yield* floor.finishing(group)
   return ()=>{dispose();map.dispose()}
 }
 
-function flank({frame:{length,half},solid,rock,boards,sign}:PlatformInterior,s:number){
+function* flank({frame:{length,half},solid,rock,boards,sign}:PlatformInterior,s:number){
   const p=(x:number,y:number,d:number):Point=>[x,y,s*(half(x)-d)]
   function band(d:number,y:number,h:number,c:number,t=c){
     solid.quad(p(0,y,d),p(length,y,d),p(length,h,d),p(0,h,d),[c,c,t,t])
@@ -84,19 +87,23 @@ function flank({frame:{length,half},solid,rock,boards,sign}:PlatformInterior,s:n
   band(.485,2.75,3.078,0xd91f20)
   soffit(3.17,.04,.48,0x40394b)
   for(let i=0;i<8;i++){
+    yield
     const x=(i+.5)*length/8
     sign(p(x+s*2.85,2.422,.494),p(x-s*2.85,2.422,.494),.656,boards.ribbon(s,x,length))
   }
   for(let i=0;i<48;i++){
+    yield
     const x=(i+.5)*length/48
     solid.quad(p(x-.047,2.81,-1.83),p(x+.047,2.81,-1.83),p(x+.047,2.81,.036),p(x-.047,2.81,.036),0xf3faff)
     solid.quad(p(x-.048,2.809,-1.83),p(x-.048,2.95,-1.83),p(x-.048,2.95,.036),p(x-.048,2.809,.036),0x4b4951)
   }
   const panels=[[3.13,0x5e71c0],[3.56,0x93aaff],[4.43,0x999fe8],[5.87,0x7d7bb6],[ceiling,0x56567a]]
   for(let i=0;i<32;i++){
+    yield
     const x=i*length/32,u=(i+1)*length/32
     const glow=(x:number)=>.96+.12*Math.sin(x*.48)+.09*Math.cos(x*1.16)
     for(let j=1;j<panels.length;j++){
+      yield
       const [y,a]=panels[j-1],[h,b]=panels[j]
       solid.quad(p(x,y,.18),p(u,y,.18),p(u,h,.18),p(x,h,.18),[a,a,b,b],[glow(x),glow(u),glow(u),glow(x)])
     }
@@ -112,28 +119,33 @@ function flank({frame:{length,half},solid,rock,boards,sign}:PlatformInterior,s:n
   solid.box(x,3.76,s*(half(x)-.27),.41,.34,.18,0x73788d)
 }
 
-function pendants({solid,rock,high,frame:{length,half}}:PlatformInterior){
+function* pendants({solid,rock,high,frame:{length,half}}:PlatformInterior){
   const p=(x:number,s:number):Point=>[x,ceiling,s*(half(x)-.17)]
   rock.quad(p(0,-1),p(length,-1),p(length,1),p(0,1),0x101324,undefined,length/5,3)
   const box=solid.box.bind(solid)
   for(const s of sides){
+    yield
     for(let i=0;i<7;i++)box(length/2,6.53,s*(i+.5)*.568,length,.19,.072,0x292a30)
     for(const z of [4.1,6.6])box(length/2,ceiling-.31,s*z,length,.31,.102,0x23252e)
   }
   for(let i=0;i<24;i++){
+    yield
     const x=(i+.5)*length/24
     box(x,6.72,0,.088,.12,8.31,0x363641)
     for(const s of sides){
+      yield
       box(x,6.84,s*4.08,.05,ceiling-6.84,.05,0x414248)
       solid.quad([x,6.72,s*4.08],[x,6.84,s*4.08],[x,ceiling,s*7.52],[x,ceiling-.11,s*7.52],0x292932)
     }
   }
   const n=high?10:6
   for(const [x,h,d] of iceField(length)){
+    yield
     const z=d*.76,y=h-.77+.16*Math.cos(x*.42-d*.73),r=.144
     const l=.5+.3*Math.sin(x*.34-z*.81)+.2*Math.cos(x*2.56+z)
     const rim=(k:number,t:number,u:number):Point=>[x+r*t*Math.cos(k*2*Math.PI/n),y+u,z+r*t*Math.sin(k*2*Math.PI/n)]
     for(let i=0;i<n;i++){
+      yield
       const shine=.12+.64*Math.cos(2*Math.PI*i/n+.48)**10
       solid.quad(rim(i,1,0),rim(i+1,1,0),rim(i+1,.32,.22),rim(i,.32,.22),0x585666,[shine,shine,.28,.35])
       solid.quad(rim(i,.32,.22),rim(i+1,.32,.22),rim(i+1,.24,.31),rim(i,.24,.31),0x49443e)
@@ -145,19 +157,21 @@ function pendants({solid,rock,high,frame:{length,half}}:PlatformInterior){
   }
 }
 
-function end({frame:{length,half},solid}:PlatformInterior,s:number){
+function* end({frame:{length,half},solid}:PlatformInterior,s:number){
   const x=s>0?length:0,w=half(x)
   const p=(z:number,y:number,d=0):Point=>[x-s*d,y,z]
   const panel=(a:number,b:number,y:number,h:number,c:number,d=0,t=c)=>{
     solid.quad(p(a,y,d),p(b,y,d),p(b,h,d),p(a,h,d),[c,c,t,t])
   }
   for(const k of sides){
+    yield
     panel(k*w,k*(w+4.7),4.14,ceiling,ink)
     panel(k*gateHalf,k*w,0,ceiling,0x353745,0,0x171820)
     for(let i=0;i<32;i++)panel(k*gateHalf,k*w,.18+i*.149,.216+i*.149,0x5d6069,.025)
     panel(k*gateHalf,k*w,2.44,2.75,0xf7fbff,.144)
     panel(k*gateHalf,k*w,2.75,3.066,0xd91f20,.144)
     for(let i=0;i<3;i++){
+      yield
       const z=k*(1.17+i*2.15)
       for(let j=0;j<20;j++){
         const at=(t:number,r:number,d:number)=>p(z+r*Math.sin(t*Math.PI/10),6.43+r*Math.cos(t*Math.PI/10),d)
@@ -172,9 +186,10 @@ function end({frame:{length,half},solid}:PlatformInterior,s:number){
   panel(-gateHalf,gateHalf,5.23,5.33,0x757887,.044)
 }
 
-function fixtures({solid,block,frame:{world},group,line,station}:PlatformInterior){
+function* fixtures({solid,block,frame:{world},group,line,station}:PlatformInterior){
   const grid=grille(),mesh=new Batch(world,grid),box=solid.box.bind(solid)
   for(const [index,x] of plinths.entries()){
+    yield
     const emergency=index===1||index===4
     for(const s of sides)for(let i=-2;i<=2;i++)block(x+i*.54,s*(emergency?.42:.69),.76)
     box(x,0,0,2.88,.124,1.61,0x737172)
@@ -182,6 +197,7 @@ function fixtures({solid,block,frame:{world},group,line,station}:PlatformInterio
     box(x,2.438,0,3.01,.094,1.74,0xffefce)
     box(x,2.523,0,3.06,.062,1.78,steel)
     for(const s of sides){
+      yield
       const cross=(u:number,y:number,d=.84):Point=>[x+u,y,s*d]
       const cap=(u:number,y:number,d=1.483):Point=>[x+s*d,y,u]
       for(const [a,b,l,h] of [[.123,1,.43,.83],[1.018,1.93,.78,1],[1.948,2.433,1,1.75],[2.58,2.862,1.06,.66]]){
@@ -248,22 +264,24 @@ function fixtures({solid,block,frame:{world},group,line,station}:PlatformInterio
     }
   }
   for(const x of maps){
+    yield
     block(x,0,.57)
     box(x,0,0,.273,.113,1.08,0x525355)
     box(x,.113,0,.207,2.206,1.036,ink)
     box(x,2.32,0,.22,.025,1.047,0x898c8b)
   }
-  const free=mesh.finish(group),release=islandDirectory(group,world,station,line,maps)
+  const free=yield* mesh.finishing(group),release=islandDirectory(group,world,station,line,maps)
   return ()=>{free();release();grid?.dispose()}
 }
 
-export function interior(room:PlatformInterior){
-  const free=paving(room)
+export function* interior(room:PlatformInterior){
+  const free=yield* paving(room)
   for(const s of sides){
-    flank(room,s)
-    end(room,s)
+    yield
+    yield* flank(room,s)
+    yield* end(room,s)
   }
-  pendants(room)
-  const release=fixtures(room)
+  yield* pendants(room)
+  const release=yield* fixtures(room)
   return ()=>{free();release()}
 }
