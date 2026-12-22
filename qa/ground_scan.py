@@ -38,6 +38,8 @@ GRADE = {'road': 12, 'service road': 16, 'cycle path': 14, 'footway': 20, 'tram 
 PAVED = np.isin(np.arange(256), (6, 7, 8, 10, 11, 12, 18, 19, 22, 23, 24, 25))
 SOIL = np.isin(np.arange(256), (0, 1, 2, 3, 5, 9, 14, 15))
 WATER = 255
+# Room that a train and its wire need over the sleepers.
+TRAIN = 5.2
 CELL = 48
 
 
@@ -238,6 +240,17 @@ def flags(lat, rows, decks):
     return ok, cross, grade, step
 
 
+def crossed(tags):
+    """Streets and tracks in the open that lie on the ground."""
+    kind = tags.get('highway', '').removesuffix('_link')
+    return (kind in GROUP or tags.get('railway') in ('rail', 'subway')) and tags.get('area') != 'yes' and all(
+        tags.get(k) in (None, 'no') for k in ('bridge', 'tunnel', 'covered', 'indoor')) and tags.get('layer', '0') <= '0'
+
+
+def listed(rows):
+    return [[round(float(v), 2) for v in r[:3]]+list(r[3:]) for r in sorted(rows, key=lambda r: -r[2])]
+
+
 def deck_shapes(paths):
     out = [sh.Polygon(c['outline']).buffer(0) for c in paths['crossings'] if len(c.get('outline') or ()) > 2]
     for b in paths['bridges']:
@@ -269,6 +282,64 @@ def missing_decks(lat, bridges, decks):
         sag = np.interp(np.arange(len(y)), [0, len(y)-1], [y[0], y[-1]])-y
         n = int(np.argmax(sag))
         out.append((*xy[n], float(sag[n]), ident, tags.get('name', ''), tags['highway']))
+    return out
+
+
+class Decks:
+    """Height of the top and the underside of every drawn deck."""
+    def __init__(self, crossings):
+        self.rows = [c for c in crossings if len(c.get('outline') or ()) > 2 and len(c.get('axis') or ()) == 8]
+        self.tree = sh.STRtree([sh.Polygon(c['outline']).buffer(.05) for c in self.rows])
+
+    def at(self, p):
+        """(top, underside, way) of each deck over a point."""
+        for n in self.tree.query(sh.Point(p), predicate='intersects'):
+            x, z, u, v, length, a, b, rise = self.rows[n]['axis']
+            t = min(1., max(0., ((p[0]-x)*u+(p[1]-z)*v)/max(length, .01)))
+            top = a+(b-a)*t+4*rise*t*(1-t)
+            yield top, top-(self.rows[n].get('depth') or .4), self.rows[n]['way']
+
+
+def loose_ends(lat, bridges, others, decks):
+    """Ends of bridges that do not meet the street they lead to, as (x, z, step, way, name, kind)."""
+    streets, out = defaultdict(list), []
+    for ident, tags, p in others:
+        for a, b in ((p[0], p[1]), (p[-1], p[-2])):
+            streets[tuple(np.rint(a*50).astype(int))].append((a, b))
+    for ident, tags, p in bridges:
+        for a, b in ((p[0], p[1]), (p[-1], p[-2])):
+            inside = a+(b-a)*min(1, .3/max(np.hypot(*(b-a)), .01))
+            tops = [top for top, _, way in decks.at(inside)]
+            for q, r in streets.get(tuple(np.rint(a*50).astype(int)), ()):
+                # The slab overlaps its bank by most of a metre.
+                reach = np.hypot(*(r-q))
+                out_there = q+(r-q)*min(1, 1.6/max(reach, .01))
+                if not tops or next(decks.at(out_there), None):
+                    continue
+                y = float(lat.at(*out_there))
+                step = min((top-y for top in tops), key=abs)
+                if np.isfinite(y) and abs(step) > .5:
+                    out.append((*a, abs(step), ident, tags.get('name', ''), tags['highway']))
+                    break
+    return out
+
+
+def low_decks(lat, bridges, others, decks, tracks):
+    """Places where a deck leaves too little room over a street or a track below it."""
+    lines = [sh.LineString(p) for _, _, p in others]
+    tree, out = sh.STRtree(lines), []
+    for ident, tags, p in bridges:
+        over = sh.LineString(p)
+        for n in tree.query(over, predicate='crosses'):
+            _, low, _ = others[n]
+            for point in sh.get_parts(over.intersection(lines[n])):
+                if point.geom_type != 'Point':
+                    continue
+                at = point.x, point.y
+                need = tracks if low.get('railway') else 2.1 if low['highway'].removesuffix('_link') in PATHS else 3.6
+                room = [under-float(lat.at(*at)) for _, under, _ in decks.at(at)]
+                if room and np.isfinite(room).all() and min(room) < need:
+                    out.append((*at, need-min(room), ident, tags.get('name', ''), low.get('highway') or low['railway']))
     return out
 
 
@@ -411,7 +482,13 @@ def scan(city, osm, workers=4, count=30, cache=None, info=print):
         floating = [(a, b, gap, i) for a, b, i, gap, _ in lat.buildings if gap > .25]
         sunk = [(a, b, deep, i) for a, b, i, _, deep in lat.buildings if deep > 1.5]
         finds += [('building floats', 1, floating), ('building sunk', 3, sunk)]
-        say(len(covered), 'track samples under ground,', len(gaps), 'bridges without a deck')
+        slabs = Decks(paths['crossings'])
+        below = [w for w in mapped if crossed(w[1])]
+        ends = loose_ends(lat, bridges, below, slabs)
+        low = low_decks(lat, bridges, below, slabs, TRAIN)
+        finds += [('bridge ends in a step', 1, ends), ('bridge too low', 1, low)]
+        say(len(covered), 'track samples under ground,', len(gaps), 'bridges without a deck,', len(ends),
+            'bridge ends with a step,', len(low), 'low bridges')
         open_track = [p for _, t, p in mapped if t.get('railway') in ('subway', 'rail') and
                       t.get('tunnel') in (None, 'no') and not t.get('service') and
                       (t['railway'] == 'subway' or t.get('usage') == 'main')]
@@ -424,7 +501,8 @@ def scan(city, osm, workers=4, count=30, cache=None, info=print):
                       steepCells=dict(paved=len(paved), soil=len(soil), other=len(rock),
                                       teeth=int(faces[:, 4].sum()), over3m=int((faces[:, 2] > 3).sum())),
                       buildings=len(lat.buildings), places=worst(finds, audience, count, lat.sees),
-                      lists=dict(decks=[list(r[:2])+[round(r[2], 2), *r[3:]] for r in sorted(gaps, key=lambda r: -r[2])],
+                      lists=dict(decks=listed(gaps),
+                                 ends=listed(ends), low=listed(low),
                                  tracks=dict(Counter(r[3] for r in covered).most_common(60)),
                                  floating=sorted(([round(v, 2) for v in r[:3]]+[r[3]] for r in floating), key=lambda r: -r[2])[:200],
                                  sunk=sorted(([round(v, 2) for v in r[:3]]+[r[3]] for r in sunk), key=lambda r: -r[2])[:200]))

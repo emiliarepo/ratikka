@@ -85,3 +85,23 @@ def test_worst_places_stand_apart():
     near = [(10+i, 10, 3.) for i in range(5)]
     out = scan.worst([('step', 1, near+[(60, 10, 3.)]), ('tilt', 1, [(900+i, 10, 9.) for i in range(40)])], Audience(), 5)
     assert [(p['lead'], p['x']) for p in out] == [('step', 10), ('tilt', 912)] and out[0]['score'] == 5
+
+
+def deck(x0, x1, top, z=90.):
+    return dict(way='w1', axis=[x0, z, 1., 0., x1-x0, top, top, 0.], depth=.5,
+                outline=[[x0, z-3], [x1, z-3], [x1, z+3], [x0, z+3]])
+
+
+def test_a_bridge_must_meet_its_street_and_clear_what_passes_below():
+    lat = lattice(np.where((x > 60) & (x < 90), 5., 10.))
+    line = lambda *p: np.array(p, dtype=float)
+    bridge = [('w1', {'highway': 'residential', 'bridge': 'yes'}, line((60, 90), (90, 90)))]
+    street = ('w2', {'highway': 'residential'}, line((90, 90), (120, 90)))
+    road, path = (('w3', {'highway': k}, line((75, 60), (75, 120))) for k in ('primary', 'footway'))
+    good = scan.Decks([deck(59.2, 90.8, 10)])
+    assert scan.loose_ends(lat, bridge, [street], good) == []
+    assert scan.low_decks(lat, bridge, [road, path], good, 5.2) == []
+    low = scan.Decks([deck(59.2, 90.8, 8)])
+    assert np.allclose([r[2] for r in scan.loose_ends(lat, bridge, [street], low)], 2)
+    found = scan.low_decks(lat, bridge, [road, path], low, 5.2)
+    assert [(r[5], round(r[2], 2)) for r in found] == [('primary', 1.1)]
