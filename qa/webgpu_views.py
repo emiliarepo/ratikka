@@ -44,7 +44,7 @@ TAKE = """async ([v,quality])=>{
   s.frame(0,{})
   const {info}=s.display,pixels=s.display.domElement.toDataURL('image/png').split(',')[1]
   return {pixels,prepared:Math.round(prepared),draws:info.render.drawCalls??info.render.calls,
-    api:s.display.api??'WebGL main',faults:(s.display.faults??[]).length,unported:s.unported?.()??[]}
+    api:s.display.api??'WebGL main',faults:(s.display.faults??[]).length||(s.gl.getError?.()??0),unported:s.unported?.()??[]}
 }"""
 
 
