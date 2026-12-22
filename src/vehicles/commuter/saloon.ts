@@ -165,7 +165,7 @@ function accessibleBay(b:Batch,centre:number,trim:Trim){
 
 interface Opening {at:number,left:number,right:number}
 /** The windows between two doors or ends: the opening of each. */
-function openings(room:TrainInterior,centre:number,start:number,end:number):Opening[]{
+export function openings(room:TrainInterior,centre:number,start:number,end:number):Opening[]{
   const {windows}=room
   if(typeof windows!=='number')return windows.map(({at,width})=>({at:at-centre,left:at-centre-width/2+.05,right:at-centre+width/2-.05}))
     .filter(w=>w.at>start&&w.at<end)

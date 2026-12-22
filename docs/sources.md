@@ -53,6 +53,8 @@ Checked on 22 December 2026. [Facts and links](vehicles.md#maintenance-cars-1) a
 
 [Yli veden](../media/film/README.md) uses the game’s original tram model, existing city and type assets, and original music, synthesis and animation. The route overlay reads the same compiled map geometry as the game. The [landmark shortlist](landmarks.md) uses horizontal offsets from the existing HSL and OpenStreetMap survey inputs. No new asset downloads are required.
 
+The models, textures and sounds in [`src/scene/antics`](../src/scene/antics/index.ts) are drawn and synthesized in code for RATIKKA. They use no outside asset, photograph or recording.
+
 ## Five city landmarks
 
 The [civic model inventory](landmark-evidence.md#five-landmarks-along-the-inner-network) lists the Helsinki survey records, OSM identifiers, photographic references and estimates for Oodi, Musiikkitalo, the National Opera, Kallio Library and Paavalinkirkko. These use the existing Kaari inputs. No photographs, external meshes or new textures are distributed.

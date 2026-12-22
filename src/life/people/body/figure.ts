@@ -70,6 +70,7 @@ const cuts:Record<Look['top'],Cut>={
   work:{ease:.033,hem:-.09,sleeve:.57,cuff:.015,quilt:0,collar:'high',front:'zip'},
   blazer:{ease:.022,hem:-.115,sleeve:.565,cuff:.01,quilt:0,collar:'lapel',front:'buttons'},
   robe:{ease:.026,hem:-.55,sleeve:.5,cuff:.03,quilt:0,collar:'lapel',front:'none'},
+  towel:{ease:.016,hem:-.46,sleeve:.03,cuff:.002,quilt:0,collar:'none',front:'none'},
   uniform:{ease:.028,hem:-.08,sleeve:.57,cuff:.013,quilt:0,collar:'high',front:'zip'},
   suit:{ease:.036,hem:-.06,sleeve:.565,cuff:.004,quilt:0,collar:'none',front:'none'},
 }
@@ -82,7 +83,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   const {girth}=look,main=ink(look.topInk),second=ink(look.second),skin=ink(look.skin)
   const plain=cuts[look.top],young=look.age<12,skirt=look.bottom==='skirt'||look.bottom==='midi'||look.bottom==='gown'
   // A short top goes inside a skirt. A long one hides its upper part.
-  const tucked=skirt&&plain.hem>-.12,open=!skirt&&look.top!=='dress'&&look.top!=='robe'
+  const tucked=skirt&&plain.hem>-.12,open=!skirt&&look.top!=='dress'&&look.top!=='robe'&&look.top!=='towel'
   // A long coat opens over the thighs of somebody who sits, so its front ends at the hips.
   const cut=tucked?{...plain,hem:-.02}:seated&&plain.hem<-.12&&open?{...plain,hem:-.1}:plain
   // Boots go over tights and slim trousers, and under wide ones.
@@ -101,6 +102,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   const striped=(y:number)=>look.pattern==='stripes'&&y<.41&&y>-.05&&Math.floor((y+1)/.045)%2===0
   const cloth=(a:number,y:number):Ink=>{
     if(furry)return bodyTone(furry,Math.cos(a),y,a)
+    if(look.top==='towel')return y>.35?main:shade(second,(y>.3||y<-.36&&y>-.41?.78:1)-.12*bump(Math.sin(a*5),1,.5))
     if(look.top==='work'&&(y<.07&&y>.01||y<.27&&y>.21))return ink(0xdfe3e2)
     if(look.pattern==='stripes'&&striped(y))return second
     if(look.pattern==='block'&&y>.26)return second
@@ -122,7 +124,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     const right=cols.findIndex(a=>Math.abs(a-Math.PI/2)<.01),left=n-right
     // A band of another colour starts with a second ring in the same place.
     const tones=ys.map((y,r)=>cols.map(a=>cloth(a,r<ys.length-1?(y+ys[r+1])/2:y)))
-    const banded=look.pattern!=='plain'||look.top==='work'
+    const banded=look.pattern!=='plain'||look.top==='work'||look.top==='towel'
     let upper=rows[0]
     for(let r=0;r<rows.length-1;r++){
       if(banded&&(!r||tones[r].some((c,k)=>c[0]!==tones[r-1][k][0])))upper=rows[r].map((i,k)=>clay.dye(i,tones[r][k]))
@@ -271,7 +273,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     for(const [from,to] of [[.09,1.12],[2.02,4.263],[5.163,6.193]]){
       const k=near?7:4
       clay.sheet(ys.map(y=>spread(from,to,k).map(a=>{
-        const p=surface(a,y,.012)
+        const p=surface(a,y,near?.012:.024)
         return clay.vertex(p,lit(y)?band:yellow,skinAt(p[0],y))
       })),false)
     }
@@ -302,7 +304,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     if(detail)tape(.12,.4,spread(.47,.22,near?6:4),near?.02:.028,k=>shade(colour,k%2?.93:1.02))
   }
 
-  const covered=skirt||look.top==='dress'||look.top==='robe'
+  const covered=skirt||look.top==='dress'||look.top==='robe'||look.top==='towel'
   /** Bare legs under a skirt or shorts, or dark tights when it is cold. */
   const bare=look.scarf===undefined&&look.top!=='coat'&&look.top!=='parka'&&look.top!=='puffer'&&look.top!=='jacket',tights=ink(0x26262b)
   // Trousers: the hips divide into two legs along shared points under the body.

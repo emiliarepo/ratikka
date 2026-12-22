@@ -9,6 +9,7 @@ import {createWalkers} from '../web/life/walkers/index.js'
 import {createHetki} from '../web/life/encounters/index.js'
 import {castPose} from './fixtures/cast.mjs'
 import {adultScale,southern} from '../web/life/encounters/sattuma.js'
+import {setPieceSites} from '../web/life/encounters/setpieces.js'
 import {procession} from '../web/life/encounters/etela.js'
 
 /** Persons and kinds of props together. */
@@ -190,12 +191,14 @@ test('Simonkatu performances stay behind the boarding strip on the real island',
   t.after(()=>h.dispose())
   const walkers=createWalkers({version:1,loops:[]},ground,routes,{platforms})
   t.after(()=>walkers.dispose())
+  // Somebody on its spot keeps the wrong queue, across the street, out of the count.
+  const queue=setPieceSites.find(s=>s.id==='wrong-queue')
   const matrix=new Matrix4(),v=new Vector3()
   for(const [hour,count] of [[9,8],[12,5],[17,4]]){
     let inset=Infinity
     for(let j=0;j<=90;j++){
       const time=j/15,people=walkers.update({clock:hour*3600+time,focus:p})
-      h.update({...frame,time,hour,people},p,{key:'9-0'})
+      h.update({...frame,time,hour,people,walker:queue},p,{key:'9-0'})
       const meshes=visible(h)
       assert.equal(meshes.reduce((n,m)=>n+m.count,h.cast.length),count,hour+' at '+time)
       if(j%3)continue

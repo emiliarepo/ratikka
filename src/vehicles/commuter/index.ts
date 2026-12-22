@@ -132,7 +132,7 @@ export function createTrain({ stock: model = 'sm5', line = 'I', destination = 'L
   }
   const retained = stock;
   stock.refs++;
-  const { material, state } = finish(type.print, line, destination, number);
+  const { material, state, repaint } = finish(type.print, line, destination, number);
   const group = new T.Group();
   group.name = type.name + ' ' + number + ' · ' + line + ' ' + destination;
   const leaves: {mesh: T.Mesh; s: number; dir: number}[] = [];
@@ -147,7 +147,7 @@ export function createTrain({ stock: model = 'sm5', line = 'I', destination = 'L
   }
   let disposed = false;
   return {
-    group, shells,
+    group, shells, repaint,
     update({ night = 0, leading = true, doors = 0, side = 1 }: TrainFrame = {}) {
       state.value.set(T.MathUtils.clamp(night, 0, 1), leading ? 1 : -1);
       for (const { mesh, s, dir } of leaves) {
