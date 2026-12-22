@@ -20,6 +20,7 @@ import shapely as sh
 from .geo import CACHE, OUT, T, Layer, compact, osm, pack, parts, points_at, read, registry, write, xz
 from .layout import (ASPHALT_CYCLE, CAST_ROAD, CYCLE, FLOWERS, GRASS, ROAD, ROADSETTS, ROAD_WIDTH, SHRUB,
                      SOIL, STOP, TRAM, WOOD, main_surface)
+from .spread import spread
 
 SOURCE = CACHE/'lamps/lamps.json'
 MOUNTS = {'Valaisinpylväs': 'pole', 'Valaisintolppa': 'pole', 'Yhteiskäyttöpylväs': 'pole',
@@ -614,7 +615,7 @@ def pole_yaw(route, x, z):
     return atan2(dz, dx)+(pi if (x-ax)*-dz+(z-az)*dx > 0 else 0)
 
 
-def install(paths, cells, root, ways, streets, nodes, source=SOURCE):
+def install(paths, cells, root, ways, streets, nodes, source=SOURCE, workers=1):
     """Rewrite the affected tiles in place and return what was placed or left out."""
     report = Counter()
     layers = read(source)
@@ -631,10 +632,9 @@ def install(paths, cells, root, ways, streets, nodes, source=SOURCE):
     x0, z0, x1, z1 = area.bounds
     inside = [key for key in cells
               if x0 <= (int(key.split('_')[0])+.5)*T <= x1 and z0 <= (int(key.split('_')[1])+.5)*T <= z1]
-    lights = []
-    for key in inside:
-        lights.extend(p for p in read_tile(root, key)['props'] if p[0] == 'light' and
-                      not p[6].startswith(('offroute-light:', 'ylre:', KERB)))
+    standing = [p for found in spread(lambda key: [p for p in read_tile(root, key)['props'] if p[0] == 'light'],
+                                      inside, workers, chunk=16) for p in found]
+    lights = [p for p in standing if not p[6].startswith(('offroute-light:', 'ylre:', KERB))]
     # Lit masts and bridge lamps stay where the bridge compiler put them.
     lamps = [f for f in nodes.near(area) if f.get('highway') == 'street_lamp' and
              f.get('indoor', 'no') == 'no' and main_surface(f)]
@@ -645,10 +645,9 @@ def install(paths, cells, root, ways, streets, nodes, source=SOURCE):
     for x, z in [*((p[0][0], p[0][1]) for p in poles.values()), *((r[2][0], r[2][2]) for r in rows)]:
         placed.add(x, z)
     # The estimated poles that stay already light their streets.
-    for key in inside:
-        for p in read_tile(root, key)['props']:
-            if p[0] == 'light' and p[6].startswith('offroute-light:') and not placed.within(p[1], p[3], 24):
-                lit.add(p[1], p[3])
+    for p in standing:
+        if p[6].startswith('offroute-light:') and not placed.within(p[1], p[3], 24):
+            lit.add(p[1], p[3])
     masts, kerbs = avenues(city, ways, streets, lit, report)
     rows += masts
     poles.update(kerbs)
@@ -667,8 +666,9 @@ def install(paths, cells, root, ways, streets, nodes, source=SOURCE):
         hung.setdefault(f'{floor(lamp[0]/T)}_{floor(lamp[2]/T)}', []).append(
             [ident, kind, *(round(float(v), 2) for v in lamp),
              *([round(float(v), 2) for v in a] for a in anchors)])
-    for key in inside:
-        tile = read_tile(root, key)
+
+    def rewrite(key):
+        tile, count = read_tile(root, key), Counter()
         before = len(tile['props'])
 
         def keep(p):
@@ -678,16 +678,19 @@ def install(paths, cells, root, ways, streets, nodes, source=SOURCE):
                 return not placed.within(p[1], p[3], 24)
             return p[6] not in replaced and not p[6].startswith(('ylre:', KERB))
         kept = [p for p in tile['props'] if keep(p)]
-        report['estimated pole replaced'] += sum(p[6].startswith('offroute-light:') for p in tile['props']) - \
+        count['estimated pole replaced'] = sum(p[6].startswith('offroute-light:') for p in tile['props']) - \
             sum(p[6].startswith('offroute-light:') for p in kept)
         if len(kept) == before and key not in props and key not in hung and 'lamps' not in tile:
-            continue
+            return count
         tile['props'] = kept+sorted(props.get(key, []), key=lambda p: p[6])
         tile.pop('lamps', None)
         if key in hung:
             tile['lamps'] = sorted(hung[key])
         pack(root/'tiles'/f'{key}.rc', tile)
-        report['tiles'] += 1
+        count['tiles'] = 1
+        return count
+    for count in spread(rewrite, inside, workers, chunk=16):
+        report.update(count)
     return dict(sorted(report.items()))
 
 

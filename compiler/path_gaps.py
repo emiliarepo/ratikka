@@ -3,6 +3,7 @@ import numpy as np
 import shapely as sh
 
 from .geo import Feature, Layer, T, cells
+from .spread import spread
 from .layout import (GROUND, GRASS, WOOD, SHRUB, ROAD, ROADSETTS, CAST_ROAD,
                      PAVE, ASPHALT_WALK, CYCLE, ASPHALT_CYCLE)
 
@@ -161,27 +162,33 @@ def repair(city, axis, m, bounds):
     return patch
 
 
-def additions(city):
+def additions(city, workers=1):
     from rasterio.transform import Affine
     from .space import paint
     n = T*F+2*HALO
-    for i,k,area in cells():
+
+    def one(cell):
+        i,k,area = cell
         x,z = i*T-HALO/F,k*T-HALO/F
         layers = sorted(city.surfaces.near(area,6),key=lambda f:f.get('priority'))
         if not any(f.get('material') in MODES for f in layers):
-            continue
+            return []
         grid = paint(layers,(n,n),Affine.translation(x,z) @ Affine.scale(1/F))
+        patches = []
         for axis,m,b in sections(grid,x,z):
             cx,cz = (b[0]+b[2])/2,(b[1]+b[3])/2
             if (int(cx//T),int(cz//T))!=(i,k):
                 continue
             patch = repair(city,axis,m,b)
             if patch:
-                yield patch
+                patches.append(patch)
+        return patches
+    for patches in spread(one,cells(),workers,chunk=16):
+        yield from patches
 
 
-def complete(city):
-    patches = sorted(additions(city),key=lambda f:f.id)
+def complete(city, workers=1):
+    patches = sorted(additions(city,workers),key=lambda f:f.id)
     city.surfaces = Layer([*city.surfaces,*patches])
     city.counts['path_gaps'] = len(patches)
     city.counts['surfaces'] = len(city.surfaces)

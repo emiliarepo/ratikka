@@ -193,7 +193,7 @@ def sanitize_props(props_by_tile, height_fn, *, min_y=0.35, max_slope=0.45):
 class Space:
     x0,z0 = X0,Z0
 
-    def __init__(self,city):
+    def __init__(self,city,workers=1):
         self.city = city
         self.props = defaultdict(list)
         self.plants = defaultdict(list)
@@ -202,7 +202,7 @@ class Space:
         self.trackbeds = self.make_beds()
         self.ground = paint(street_entries(city), GRID, VERTICES)
         from .relief import refit
-        refit(city, self.ground)
+        refit(city, self.ground, workers)
         canopy_entries = [(f.g, int(round(f.get('canopy_m'))))
                           for f in sorted(city.surfaces, key=lambda f: f.get('priority'))
                           if f.get('source') == 'hsy' and (f.get('canopy_m') or 0) > 0]
