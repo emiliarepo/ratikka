@@ -4,7 +4,7 @@ import {frame,section,narrow,type Junatie,type Road,type Ramp} from './surface.j
 
 const concrete=0xbcb8af,asphalt=0x494c50,chalk=0xe7e6dd,web=0x797e7e
 const zinc=0x94a2a3,steel=0x435256,graphite=0x303b40,fascia=0xa8a8a2
-const cycle=0x66696d,walk=0x99978f
+const cycle=0x75726d,walk=0x99978f
 
 // Loft consecutive sections with the same triangulation across all levels.
 // Positive lateral offsets face south. The returned helpers are local to
