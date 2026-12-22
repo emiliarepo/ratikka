@@ -381,7 +381,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const paving=new Batch()
   yield
   const islands=joinIslands(data.islands).map(island=>platform(northIsland(island,data.islands),station,
-    data.kivisto||coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
+    data.kivisto||data.airport?.terminal===false||coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
   function level(x:number,z:number,y:number){
     for(const sample of islands){
       const hit=sample(x,z,y)
@@ -419,7 +419,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const covers=data.kivisto&&kivisto(data.kivisto,station,paving,root)
   yield
-  const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,data.airport.terminal))
+  const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,paving,data.airport.terminal))
   yield
   const bole=data.islands.some(i=>i.ids.includes('w688162493'))?yield* pasila(root,station,level,data.berths):null
   if(bole)barriers.push(...bole.barriers)
