@@ -27,7 +27,7 @@ The city is cut into 192 m tiles, and terrain in each tile into 96 m patches so 
 | --- | --- | --- | --- |
 | Stop signs, shelters and displays | 235 m | 195 m | Beyond 300 m |
 | Metro platforms, entrance halls and their people | From 450 m, up to 590 m at fast speeds | 245 m | Beyond 600 m, or 460 m at fast speeds |
-| Railway stations | From 980 m | 740 m | Beyond 1 km |
+| Railway stations | From 1 km | 740 m | Beyond 1,060 m |
 | Helsinki Central tracks and trains on phones | 48 m before its edge | At its edge | 192 m after |
 
 The gap between showing and dropping stops a small reversal from rebuilding everything. On phones, sign textures use half the width and height.

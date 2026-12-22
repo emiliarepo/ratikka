@@ -1,3 +1,4 @@
+import type {Cut} from '../../rata/ground-cuts.js'
 import { Group,type Plane } from 'three'
 import {complete,NEED,Room,works,type Steps} from '../../view/works.js'
 import type {Deck,Tile} from '../../core/spatial.js'
@@ -87,6 +88,8 @@ export interface StreetGeometry {
   // Only actual upper-approach space, not other decks or the whole city tile.
   contains(at:Point):boolean
   terrainCut(x?:number,z?:number,size?:number):string
+  // The same openings as data. The ground is then fitted to the model, where the city can do that.
+  readonly groundCuts?:readonly Cut[]
   // Shader-only correction: does not force a different terrain LOD.
   nearTerrainFragment?(x:number,z:number,size:number):string
   seaCut?():string
@@ -97,6 +100,8 @@ export interface StreetGeometry {
   fitTile?(tile:Tile):Promise<Tile>
   // Prevent a deep shaft from drawing the surface through an opaque room.
   streetSight?(at:Point):boolean
+  /** Daylight reaches this deep spot through a roof light or a glazed hall. */
+  skylit?(at:Point):boolean
   // These planes apply only to that station room and not its train or rails.
   stationRoomCut?():Plane[]
   additionalStationRoomCuts?():Plane[][]

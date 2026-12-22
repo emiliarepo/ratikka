@@ -106,6 +106,7 @@ function component(route:PassageLayout,quality:'light'|'high',defer=false){
   const terrainCut=(x?:number,z?:number,size?:number)=>mainCut(x,z,size)+(banks[0].terrain?.(x,z,size)??'')
   const water=(a?aaltoAWaterCut(route):aaltoBWaterCut(route))+banks.map(b=>b.water?.()??'').join('')+cars.map(c=>'water' in c?c.water():'').join('')
   return {group,residency:interior.residency,contact,fitTile,blocksNativePlatformAt:screen,departureScreens:[hallDeparture(route)],terrainCut,seaCut:()=>water,pavementApron:.75,
+    skylit:a?([x]:Point)=>x>-6760:undefined,
     contains:(p:Point)=>cars.some(c=>c.contains(p))||floor(p,p[0],p[2])!==undefined,
     update(clock:number){interior.update(clock);cars.forEach(c=>c.update())},
     dispose(){group.removeFromParent();banks.forEach(b=>b.dispose());interior.dispose();if(roof)roof();portal?.dispose();group.clear()}}

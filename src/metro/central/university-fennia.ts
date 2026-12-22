@@ -188,7 +188,7 @@ export function fenniaTerrainCut(x?:number,z?:number,size=0){
   const gl=(p:Plan)=>p.map(v=>v.toFixed(8)).join(',')
   return terrain.map(({rim,planes,y0,y1})=>{
     if(x!==undefined&&z!==undefined&&(rim.every(p=>p[0]<x)||rim.every(p=>p[0]>x+size)||rim.every(p=>p[1]<z)||rim.every(p=>p[1]>z+size)))return ''
-    const edges=planes.map(({p,n})=>'dot(worldPos.xz-vec2('+gl(p)+'),vec2('+gl(n)+'))>-.013').join('&&')
+    const edges=planes.map(({p,n})=>'dot(worldPos.xz-vec2('+gl(p)+'),vec2('+gl(n)+'))>-.001').join('&&')
     return '{if(worldPos.y>'+y0.toFixed(3)+'&&worldPos.y<'+y1.toFixed(3)+'&&'+edges+')discard;}'
   }).join('')
 }
