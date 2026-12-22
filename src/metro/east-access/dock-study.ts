@@ -1,4 +1,3 @@
-import {record,list} from '../../core/rc.js'
 import {hertsiArtEdge,hertsiLocal,HERTSI_LEVELS,HERTSI_PLATFORM_ART} from '../hertsi/survey.js'
 import {itisLocal,ITAKESKUS,platformY,westPlatformEdge} from '../itakeskus/layout.js'
 import type {ItisBoardNear} from '../itakeskus/platform.js'
@@ -26,40 +25,6 @@ export const eastDockStudyShas=[
   'a6a3c12913c64d430cd812cd5068cd8c4f3bad6dc449999af16582817384aa0c',
 ] as const
 
-const witnessedBase='ba06425b4070e213e52fc7480f7cab57cc8a4b04ee9acbc956ce9e8554435612'
-
-/** Called only after byte verification. A separate render witness cannot
- * carry any passenger-service authority or substitute for raw metro data. */
-export function readEastDockWitness(v:unknown,digest:string){
-  if(!record(v)||v.schema!=='ratikka:east16-rail-study:v1'||v.renderOnly!==true||
-     v.allowGameLoader!==false||v.allowMovement!==false||v.allowPublicEntry!==false||
-     v.baseSha!==witnessedBase||!list(v.renderRoutes)||v.renderRoutes.length!==2)
-    throw Error('Wrong sealed eastern drawing witness')
-  const rows:StudyRoute[]=[]
-  for(const [direction,tapes] of v.renderRoutes.entries()){
-    if(!list(tapes)||tapes.length!==2)throw Error('Missing line-owned drawing tapes')
-    for(const t of tapes){
-      if(!record(t)||t.direction!==direction||t.line!=='M1'&&t.line!=='M2'||
-         !list(t.newBoardingEdges)||t.newBoardingEdges.length!==3||!list(t.centresWithQualifiedProfile))
-        throw Error('Invalid rail-facing drawing data')
-      const points=t.centresWithQualifiedProfile
-      const isPoint=(p:unknown):p is Point=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)
-      const isRail=(p:unknown):p is Rail=>Array.isArray(p)&&p.length===4&&p.every(Number.isFinite)
-      if(!points.every(isRail))throw Error('Non-finite private drawing tape')
-      const edges=t.newBoardingEdges.map((w):Witness=>{
-        if(!record(w)||typeof w.s!=='number'||!Number.isFinite(w.s)||typeof w.stationId!=='string'||
-           (w.side!=='left'&&w.side!=='right')||w.publicAccess!==false||
-           !isPoint(w.platform)||!isPoint(w.fromPoint)||!isPoint(w.toPoint))
-          throw Error('Missing physical study berth')
-        const berth=w.s
-        return {s:berth,stationId:w.stationId,side:w.side,publicAccess:false,platform:w.platform,
-          fromPoint:w.fromPoint,toPoint:w.toPoint,points:points.filter(p=>Math.abs(p[0]-berth)<=220)}
-      })
-      rows.push({direction:direction===0?0:1,line:t.line,edges})
-    }
-  }
-  return {fit:eastDockStudy(digest,rows),rows}
-}
 export async function publishedEastDock(){
   const {releaseDockRoutes}=await import('./dock-release-witness.js')
   const rows:StudyRoute[]=releaseDockRoutes.map(row=>({...row,edges:row.edges.map(w=>({...w,publicAccess:false}))}))

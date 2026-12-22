@@ -134,4 +134,3 @@ export function createYard(puffs:Puffs){
   }
   return yard
 }
-export type Yard=ReturnType<typeof createYard>
