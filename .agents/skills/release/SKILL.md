@@ -5,7 +5,7 @@ description: Write RATIKKA release notes, prepare and publish a version, or make
 
 # Release RATIKKA
 
-`main` is the trunk and is always playable. Merging publishes nothing. A release is a tagged point on `main`. It updates the web edition and adds notes and desktop downloads. Release small versions often, so that fixes do not wait.
+`main` is the trunk and is always playable. Merging updates only the [beta](https://beta.ratikka.pages.dev). A release is a tagged point on `main`. It updates the web edition and adds notes and desktop downloads. Release small versions often, so that fixes do not wait.
 
 ## In every pull request players would notice
 

@@ -2,7 +2,7 @@ name: Deploy to Cloudflare Pages
 
 # Players get tagged versions only. The Release workflow calls this one for a new
 # tag. Run it by hand on an existing version tag to deploy that version again or
-# to roll back. A merge to main deploys nothing.
+# to roll back. A merge to main only updates the beta.
 on:
   workflow_call:
     inputs:
