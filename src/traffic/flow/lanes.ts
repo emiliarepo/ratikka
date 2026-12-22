@@ -1,0 +1,199 @@
+import {BRIDGE,ONEWAY,RING,type Net} from './net.js'
+
+// What the lanes need from the city. Tiles arrive later than the distant relief.
+export interface Site {
+  surface(x:number,z:number,y:number):{y:number;blocked?:boolean;kind?:string}
+  deck(x:number,z:number,y:number):number|undefined
+  relief(x:number,z:number):number|undefined
+  paving(x:number,z:number):number|undefined    // ground material, or nothing without its tile
+}
+export interface Course {
+  x:Float64Array;y:Float64Array;z:Float64Array
+  nx:Float64Array;nz:Float64Array      // unit vector to the right of the line
+  shift:Float64Array;width:Float64Array
+  step:number
+  rough:boolean     // some of it still rests on the distant relief
+  open:boolean
+}
+// Asphalt, road setts and concrete carriageways, the cycle lanes and
+// crossings painted on them, and the plain concrete of a bridge.
+const road=new Set([7,8,11,18,19,22,25])
+const surely=new Set([7,22,25])
+
+function centre(net:Net,e:number,lanes:number,site:Site,x:Float64Array,z:Float64Array,nx:Float64Array,nz:Float64Array,step:number){
+  const n=x.length,shift=new Float64Array(n),width=new Float64Array(n),good=new Uint8Array(n)
+  const usual=lanes*3.35,bridge=net.flags[e]&BRIDGE,one=net.flags[e]&ONEWAY
+  let seen=0,paved=0
+  for(let i=0;i<n;i++){
+    width[i]=usual
+    if(bridge)continue
+    const at=(d:number)=>site.paving(x[i]+nx[i]*d,z[i]+nz[i]*d)
+    if(at(0)===undefined)continue
+    seen++
+    let from=0,found=false
+    for(let d=0;d<=4&&!found;d+=.5)for(const s of [d,-d])if(!found&&surely.has(at(s)??-1)){from=s;found=true}
+    if(!found)continue
+    paved++
+    let a=from,b=from
+    for(const s of [-1,1]){
+      let edge=from,gap=0
+      for(let d=.5;d<17&&gap<1.5;d+=.5){
+        if(road.has(at(from+s*d)??-1)){edge=from+s*d;gap=0}
+        else gap+=.5
+      }
+      if(s<0)a=edge
+      else b=edge
+    }
+    let w=b-a+.5,c=(a+b)/2
+    if(w<2.6)continue
+    if(one&&w>usual+4){c=b-usual/2-.5;w=usual+1}
+    else if(w>usual+13)continue
+    const s=i*step
+    if((s<13||(n-1-i)*step<13)&&n*step>45)continue
+    shift[i]=Math.max(-4,Math.min(4,c));width[i]=w;good[i]=1
+  }
+  if(good.includes(1)){
+    // Carry the nearest clear cross-section over junctions, then level it out.
+    const raw=[shift.slice(),width.slice()],near=new Int32Array(n)
+    let last=-1
+    for(let i=0;i<n;i++){if(good[i])last=i;near[i]=last}
+    last=-1
+    for(let i=n-1;i>=0;i--){if(good[i])last=i;if(near[i]<0||last>=0&&last-i<i-near[i])near[i]=last}
+    const reach=Math.max(1,Math.round(18/step))
+    for(const [k,out] of [shift,width].entries())for(let i=0;i<n;i++){
+      let sum=0,m=0
+      for(let j=Math.max(0,i-reach);j<=Math.min(n-1,i+reach);j++){sum+=raw[k][near[j]];m++}
+      out[i]=sum/m
+    }
+  }
+  return {shift,width,share:seen?paved/seen:1}
+}
+
+export function course(net:Net,e:number,site:Site):Course{
+  const {points:p,first}=net,a=first[e],b=first[e+1]-1,length=net.length[e]
+  const step=net.rank[e]===5?8:5,m=Math.max(2,Math.ceil(length/step)),n=m+1,ds=length/m
+  const x=new Float64Array(n),z=new Float64Array(n)
+  let j=a,done=0
+  for(let i=0;i<n;i++){
+    const goal=Math.min(length,i*ds)
+    let d=Math.hypot(p[2*j+2]-p[2*j],p[2*j+3]-p[2*j+1])
+    while(j<b-1&&done+d<goal){done+=d;j++;d=Math.hypot(p[2*j+2]-p[2*j],p[2*j+3]-p[2*j+1])}
+    const t=d?Math.min(1,(goal-done)/d):0
+    x[i]=p[2*j]+(p[2*j+2]-p[2*j])*t;z[i]=p[2*j+1]+(p[2*j+3]-p[2*j+1])*t
+  }
+  // The map keeps corners to a metre. Round them off within that.
+  for(let k=0;k<4;k++){
+    let u=x[0],v=z[0]
+    for(let i=1;i<n-1;i++){
+      const s=x[i],t=z[i]
+      x[i]=(u+2*s+x[i+1])/4;z[i]=(v+2*t+z[i+1])/4
+      u=s;v=t
+    }
+  }
+  const nx=new Float64Array(n),nz=new Float64Array(n),y=new Float64Array(n)
+  for(let i=0;i<n;i++){
+    const dx=x[Math.min(m,i+1)]-x[Math.max(0,i-1)],dz=z[Math.min(m,i+1)]-z[Math.max(0,i-1)],d=Math.hypot(dx,dz)||1
+    nx[i]=-dz/d;nz[i]=dx/d
+  }
+  const lanes=net.forward[e]+net.back[e],{shift,width,share}=centre(net,e,lanes,site,x,z,nx,nz,ds)
+  let rough=false,blocked=0
+  const ground=(i:number)=>{
+    const u=x[i]+nx[i]*shift[i],v=z[i]+nz[i]*shift[i]
+    if(site.paving(u,v)===undefined){rough=true;return site.relief(u,v)??NaN}
+    const q=site.surface(u,v,NaN)
+    // A deck overhead is not this road. Ask again from the relief below it.
+    return q.y
+  }
+  if(net.flags[e]&BRIDGE){
+    const y0=ground(0),y1=ground(m)
+    for(let i=0;i<n;i++){
+      const guess=y0+(y1-y0)*i/m,u=x[i]+nx[i]*shift[i],v=z[i]+nz[i]*shift[i]
+      const deck=site.deck(u,v,guess)
+      if(deck!==undefined&&Math.abs(deck-guess)<7){y[i]=deck;continue}
+      // The city has no deck here. No height means no car is drawn: traffic
+      // skips the gap and carries on where the road does.
+      const known=site.paving(u,v)!==undefined,under=known?site.surface(u,v,NaN):{y:site.relief(u,v)??NaN,kind:''}
+      y[i]=under.y<guess-1.2||under.kind==='water'||!known&&under.y<.6?NaN:guess
+    }
+    if(!Number.isFinite(y0+y1))return {x,y,z,nx,nz,shift,width,step:ds,rough,open:false}
+  }else for(let i=0;i<n;i++){
+    const u=x[i]+nx[i]*shift[i],v=z[i]+nz[i]*shift[i],base=site.relief(u,v)
+    if(site.paving(u,v)===undefined){rough=true;y[i]=base??NaN;continue}
+    const q=site.surface(u,v,base??NaN)
+    y[i]=q.y
+    if(q.blocked||q.kind==='water'||q.kind==='platform')blocked++
+  }
+  let open=share>.62&&blocked*ds<7
+  if(!(net.flags[e]&BRIDGE))for(let i=0;i<n;i++)
+    if(!Number.isFinite(y[i])||i&&!rough&&Math.abs(y[i]-y[i-1])>(net.rank[e]>2?3:1.1)+ds*.16)open=false
+  if(!(net.flags[e]&BRIDGE)&&rough)for(let i=1;i<m;i++)y[i]=(y[i-1]+2*y[i]+y[i+1])/4
+  return {x,y,z,nx,nz,shift,width,step:ds,rough,open}
+}
+
+// Distance of one lane from the middle of the carriageway, positive to the
+// right of the line. Lane 0 is always the rightmost in its own direction.
+export function offset(net:Net,e:number,back:boolean,lane:number,width:number){
+  const f=net.forward[e],b=net.back[e]
+  if(!b){
+    if(f===1)return net.flags[e]&RING?0:width>6.6?width/2-2.1:0
+    const pitch=Math.max(3,Math.min(3.7,width/f))
+    return ((f-1)/2-lane)*pitch
+  }
+  const n=back?b:f,pitch=Math.max(2.9,Math.min(3.5,width/(f+b)))
+  const inner=f===b?Math.max(1.5,pitch/2):pitch/2
+  const side=inner+(n-1-lane)*pitch
+  return back?-side:side
+}
+
+export interface Line {x:number[];y:number[];z:number[];v:number[];length:number}
+export function speeds(line:Line,top:number,ease=1.5){
+  const {x,z,v}=line,n=x.length,ds=line.length/(n-1)
+  for(let i=0;i<n;i++){
+    const a=Math.max(0,i-2),b=Math.min(n-1,i+2),m=Math.min(n-2,Math.max(1,i))
+    const ux=x[m]-x[a],uz=z[m]-z[a],vx=x[b]-x[m],vz=z[b]-z[m]
+    const bend=Math.abs(Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz)),reach=(Math.hypot(ux,uz)+Math.hypot(vx,vz))/2
+    v[i]=Math.max(3.2,Math.min(top,Math.sqrt(2.1*reach/Math.max(bend,1e-4))))
+  }
+  for(let i=n-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*ease*ds))
+}
+export function laneLine(net:Net,e:number,c:Course,back:boolean,lane:number,head:number,tail:number):Line{
+  const length=net.length[e],m=c.x.length-1,from=head,to=length-tail
+  const count=Math.max(2,Math.ceil((to-from)/(net.rank[e]===5?8:5)))
+  const line:Line={x:[],y:[],z:[],v:[],length:0}
+  for(let i=0;i<=count;i++){
+    let s=from+(to-from)*i/count
+    if(back)s=length-s
+    const f=s/c.step,j=Math.min(m-1,Math.max(0,Math.floor(f))),t=f-j
+    const mix=(v:Float64Array)=>v[j]+(v[j+1]-v[j])*t
+    const d=mix(c.shift)+offset(net,e,back,lane,mix(c.width))
+    line.x.push(mix(c.x)+mix(c.nx)*d);line.z.push(mix(c.z)+mix(c.nz)*d);line.y.push(mix(c.y))
+    if(i)line.length+=Math.hypot(line.x[i]-line.x[i-1],line.z[i]-line.z[i-1])
+  }
+  speeds(line,net.speed[e])
+  return line
+}
+// A cubic turn between the end of one lane and the start of another.
+export function turnLine(a:Line,b:Line,top:number):Line|undefined{
+  const n=a.x.length-1
+  let px=a.x[n],pz=a.z[n],qx=b.x[0],qz=b.z[0],d=Math.hypot(qx-px,qz-pz)
+  let ux=px-a.x[n-1],uz=pz-a.z[n-1],vx=b.x[1]-qx,vz=b.z[1]-qz
+  const u=Math.hypot(ux,uz)||1,v=Math.hypot(vx,vz)||1
+  ux/=u;uz/=u;vx/=v;vz/=v
+  // On the inside of a bend the two ends can touch. Reach back a little, so
+  // that the road still carries on.
+  if(d<.4){
+    px-=ux*.3;pz-=uz*.3;qx+=vx*.3;qz+=vz*.3
+    d=Math.hypot(qx-px,qz-pz)
+    if(d<.2)return
+  }
+  const count=Math.max(2,Math.min(28,Math.ceil(d/(d>30?3:1.3)))),line:Line={x:[],y:[],z:[],v:[],length:0}
+  for(let i=0;i<=count;i++){
+    const t=i/count,h=1-t,k=d*.37,a0=h*h*h,a1=3*h*h*t,a2=3*h*t*t,a3=t*t*t
+    line.x.push(a0*px+a1*(px+ux*k)+a2*(qx-vx*k)+a3*qx)
+    line.z.push(a0*pz+a1*(pz+uz*k)+a2*(qz-vz*k)+a3*qz)
+    line.y.push(a.y[n]+(b.y[0]-a.y[n])*t)
+    if(i)line.length+=Math.hypot(line.x[i]-line.x[i-1],line.z[i]-line.z[i-1])
+  }
+  speeds(line,top)
+  return line
+}

@@ -1,6 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
-import {meta,ground,cityHash,out,paths} from './city.mjs'
+import {meta,ground,cityHash,out,packRoads,paths} from './city.mjs'
+import type {Road} from '../../web/traffic/flow/map.js'
 
 type Vec2 = [number,number]
 type Vec3 = [number,number,number]
@@ -8,7 +9,7 @@ export interface GraphEdge {w: number; a: number; b: number; p: Vec2[]; offset: 
 interface Survey {xyz: Vec3[]; length: number}
 interface Edge extends GraphEdge {line: Vec2[]; road: Survey|null; links: (Survey & {to: number})[]}
 export interface TrafficRecord {w: number; a: number; b: number; v: number; d?: number; p: Vec3[]; next: [number,Vec3[]][]}
-export type Graph = {origin: Vec2; osm: string; modes: Record<string,GraphEdge[]>}
+export type Graph = {origin: Vec2; osm: string; modes: Record<string,GraphEdge[]>; roads: Road[]}
 
 const graph: Graph=JSON.parse(readFileSync(out+'graph.json','utf8'))
 if(String(graph.origin)!==String(meta.origin))throw Error('OSM origin mismatch')
@@ -170,6 +171,6 @@ function compile(kind: string,input: GraphEdge[]){
   }
   return result
 }
-const data={version:1,osm:graph.osm,city:cityHash,origin:meta.origin,modes:{} as Record<string,TrafficRecord[]>}
+const data={version:1,osm:graph.osm,city:cityHash,origin:meta.origin,modes:{} as Record<string,TrafficRecord[]>,ways:packRoads(graph.roads)}
 for(const [kind,edges] of Object.entries(graph.modes))data.modes[kind]=compile(kind,edges)
 writeFileSync(out+'traffic.rc',gzipSync(JSON.stringify(data),{level:9}))

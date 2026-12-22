@@ -1,5 +1,5 @@
 import {Raycaster,Vector3} from 'three'
-import {geometry,geometryDir,platformModels,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
+import {geometry,geometryDir,platformModels,rideLift,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
 import {makeKamppiPublicD,kamppiWestPublic} from '../web/metro/access/native-kamppi-d.js'
 import {westShafts} from '../web/metro/kamppi/west-lift.js'
 import {eastShafts,eastLiftV} from '../web/metro/kamppi/east-lift-fit.js'
@@ -19,7 +19,7 @@ import {crossedStreetPortal,StreetPortals} from '../web/metro/access/street-port
 import {stationStep,StationWalkSurface,type WalkPose} from '../web/metro/access/walk-surface.js'
 import {createKamppiEastStreet} from '../web/metro/kamppi/east-street.js'
 import {createKamppiWestStreet,kamppiWestWalk} from '../web/metro/kamppi/west-street.js'
-import {fitKamppiWestOwner,kamppiApron,kamppiDoorFascia,kamppiArchive,kamppiHallY,kamppiLocal,kamppiStation,kamppiThreshold,
+import {fitKamppiWestOwner,kamppiWestUpper,kamppiApron,kamppiDoorFascia,kamppiArchive,kamppiHallY,kamppiLocal,kamppiStation,kamppiThreshold,
   kamppiWestDoors,kamppiWestOwner,kamppiWestRun,kamppiWorld,westToe} from '../web/metro/kamppi/west-fit.js'
 const archive=process.env.RATIKKA_KAMPPI_ARCHIVE
 const packed=(name:string)=>JSON.parse(gzip(readFile(join(archive!,'city',name))).toString())
@@ -338,12 +338,13 @@ for(const quality of ['high','light'] as const)test('Kamppi A–D and four verti
     const landing=d.label==='D'?[...inside.slice(0,4),east(-93,40),east(x,eastLiftV+2.86),east(x,eastLiftV+1.8)]:
       [...inside,west(-9,4),west(-7,z),west(-5.84,z)]
     const car=d.label==='D'?east(x,eastLiftV):west(-4,z)
+    const upper=d.label==='D'?eastLevel:kamppiWestUpper
     const bottom=d.label==='D'?[east(x,eastLiftV+2.46),east(x,eastLiftV+4.25)]:[west(-1,z),deck(-47,13.4),deck(-25,13.4),deck(6,13.4)]
     const approachPath=[approach(d.threshold,-1,v),...landing]
     const call:Point=d.label==='D'?narinkkaWorld([x,-15,eastLiftV+1.8]):kamppiWorld([-2.28,-15,z])
     assert.ok(d.contact.interaction?.(call,true)?.handled)
     assert.equal(d.contact.advanceSupport?.(call,26),undefined)
-    ride.walk([...approachPath,26,car,26,...bottom])
+    ride.walk([...approachPath,26,car,rideLift(upper,-15),...bottom])
     assert.equal(ride.person.y,-15)
     if(d.label==='D'||d.label==='A'){
       if(d.label==='A'){
@@ -354,7 +355,7 @@ for(const quality of ['high','light'] as const)test('Kamppi A–D and four verti
         [deck(20,13.4),deck(20,-14)]
       ride.walk([...path,...path.slice(0,-1).reverse(),bottom.at(-1)!])
     }
-    ride.walk([...bottom.slice(0,-1).reverse(),car,26,...approachPath.reverse(),outside])
+    ride.walk([...bottom.slice(0,-1).reverse(),car,rideLift(upper,-15),...approachPath.reverse(),outside])
     assert.deepEqual(ride.crossings,['in '+d.label,'out '+d.label])
   }
 })

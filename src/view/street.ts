@@ -20,10 +20,12 @@ import {crosswalks} from '../suojatie/index.js'
 import {roads} from '../roads/index.js'
 import {sideRails} from '../pointwork/index.js'
 import {localSurface} from '../core/spatial.js'
-import {createTraffic} from '../traffic/index.js'
+import {cityCars,createTraffic} from '../traffic/index.js'
 import {createWalkers} from '../walkers/index.js'
 import {Avatar,createLife} from '../life/index.js'
 import {createWildlife,type WildlifeThreat} from '../wildlife/index.js'
+import {RegionTraffic} from '../traffic/flow/region.js'
+import type {Net} from '../traffic/flow/net.js'
 import {createVaihto} from '../vaihto/index.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=paint()
@@ -183,6 +185,8 @@ export class Neighbours{
   readonly motorway:ReturnType<typeof createItavayla>
   people:(StreetPerson&{d:number})[]=[]
   cars:(StreetVehicle&{d:number})[]=[]
+  region?:RegionTraffic
+  private yields:(RoadUser|RegionTraffic['near'][number])[]=[]
   declare roadUsers?:RoadUser[]
   detail=1
   mobile=false
@@ -194,10 +198,11 @@ export class Neighbours{
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(city:{ground:Ground},routes:Routes,paths:Parameters<typeof createWalkers>[3],
-    traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]}){
+    traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
+    private carDensity=cityCars){
     this.avatar=new Avatar(city.ground)
     this.routes=routes
-    this.traffic=traffic&&createTraffic(traffic,city.ground,routes)
+    this.traffic=traffic&&createTraffic(traffic,city.ground,routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
     this.vaihto=createVaihto(paths,city.ground)
     this.life=createLife()
@@ -209,11 +214,16 @@ export class Neighbours{
   }
   installStreet(ground:Ground,paths:Parameters<typeof createWalkers>[3],
     roads:Parameters<typeof createTraffic>[0],walkers:Parameters<typeof createWalkers>[0]):ReturnType<typeof createTraffic>{
-    const traffic=createTraffic(roads,ground,this.routes)
+    const traffic=createTraffic(roads,ground,this.routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,ground,this.routes,paths)
     this.traffic=traffic
     this.lastClock=NaN
     return traffic
+  }
+  // Every road beyond the tram streets, once the street map has been read.
+  installRegion(net:Net,city:ConstructorParameters<typeof RegionTraffic>[1]){
+    this.region=new RegionTraffic(net,city)
+    this.group.add(this.region.fleet.group)
   }
   update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point){
     lamp.emissiveIntensity=ctx.night*2.7
@@ -245,17 +255,32 @@ export class Neighbours{
     }
     // Feed the whole approach to crossing pedestrians before applying draw limits.
     const actors=this.traffic?.update({dt:game.mode==='menu'&&elapsed>0&&elapsed<=1?elapsed:0,
-      focus,trams:corridors,limit:Infinity})??[]
+      focus,trams:corridors,limit:Infinity,range:this.region?320:215})??[]
     this.roadUsers=actors
-    const cars=[],cycles=[]
+    const region=this.region
+    region?.advance({clock,night:ctx.night,detail:this.detail,mobile:this.mobile,eye:focus,forward:fwd,actors,
+      trams:corridors,people:this.people,walker:game.mode==='walk'?game.walker:null})
+    this.traffic?.around(region?.boxes??[])
+    const cars:Neighbours['cars']=[],cycles=[]
     for(const a of actors){
       const along=(a.x-focus.x)*fwd.x+(a.z-focus.z)*fwd.z
       if(along<-.25*Math.sqrt(a.d)-12)continue
       if(a.kind==='cycle')cycles.push(a)
       else cars.push(a)
     }
-    this.cars=cars.slice(0,[12,21,30][this.detail])
-    this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:actors,walking:game.mode==='walk',
+    const most=[12,21,30][this.detail]
+    let yields:Neighbours['yields']=actors
+    if(region){
+      cars.push(...region.near)
+      cars.sort((a,b)=>a.d-b.d||a.id-b.id)
+      yields=this.yields
+      yields.length=0
+      yields.push(...actors)
+      for(const a of region.near)yields.push(a)
+    }
+    this.cars=cars.slice(0,most)
+    region?.draw(cars.slice(most),focus,ctx.night)
+    this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
       walker:game.walker,limit:[22,38,50][this.detail]})
     this.people.push(...cycles.slice(0,4+this.detail*3))
     if(game.walker&&game.mode==='walk'){

@@ -1,6 +1,8 @@
 # Street traffic
 
 Read this before changing cars, buses, cyclists, pedestrians, boats or how they share space with trams.
+It covers the controller on streets around tram lines. Every other road uses the
+[region-wide flow layer](region-traffic.md).
 
 ## Build
 
@@ -10,7 +12,7 @@ node sources/traffic/compile.mjs
 node sources/traffic/test.mjs
 ```
 
-The first step reads the pinned [BBBike Helsinki](https://download.bbbike.org/osm/bbbike/Helsinki/Helsinki.osm.pbf) file and the second writes `traffic.rc`. Rebuild when the map, paths, height grid or access rules change. The bundle stores a hash of the city it was made for.
+The city needs a compiled client in the same `web` folder. The first step reads the pinned [BBBike Helsinki](https://download.bbbike.org/osm/bbbike/Helsinki/Helsinki.osm.pbf) file and the second writes `traffic.rc`. Rebuild when the map, paths, height grid or access rules change. The bundle stores a hash of the city it was made for.
 
 Only shared OSM node IDs create turns. Water, blocked cells, steep steps, platforms and missing data break a lane, and separate parts of the graph stay separate. Lane widths and unmarked lanes are estimates. Demand follows Helsinki counts inside `[0.55, 1.35]`, which keeps junctions from locking. Buses follow roads, not a timetable.
 

@@ -2,6 +2,11 @@
 
 ## 2026-12-22
 
+- Published city `b0512421…` with smooth ground around the 14 outer Metro stations (#584, #595). 7,933 of 18,298 tiles changed and the total grew by 57 MB. The regional selector passed on it with the merged client: 30 stations, 92 gates, line 12 both ways, 90 checkpoints. The release check passes against the live site, and the public menu opened in Chromium without errors. Physical phones are unchecked.
+- Cars, vans, lorries and buses drive on roads across the region (#583), with half as many cars again on tram streets on desktop (#586). See [regional traffic](region-traffic.md) and its [open faults](issues.md#traffic-on-every-road).
+- The client suite passes with city data on GitHub: 2,210 pass, none fail, 180 skipped (#590). A passenger who stays aboard at the last Metro stop walks out after three minutes. The Ice Hall front is in the city.
+- The uploader survives a dropped connection (#591).
+
 - Replaced 424 notes in `docs/` with a small set of current guides, listed in the [index](README.md). Finished studies, pilots and review logs are gone from the tree and remain in Git. Their sources, hashes, open defects and reasons moved into the guides. CI now fails on a dead relative link in any tracked Markdown file (`python3 qa/check_links.py`). No game code changed.
 
 - High graphics pass merged in #534, #539, #544 and #556: filmic light with bounced colour, long low-sun shadows, sun glare, rain and wipers on the cab glass, motion blur and weathered walls. Ultra followed in #552, #561 and #569 as a fourth scenery setting with sharper shadows and mirrors, real grass and windows that mirror the live street. The owner accepts 15 to 20 fps on an M1 Max for Ultra. Everything is gated to High or Ultra. See [optics](graphics.md#how-the-light-works).
