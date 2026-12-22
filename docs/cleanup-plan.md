@@ -556,7 +556,7 @@ P7 changes ground cuts on purpose, so hashes will differ. Pictures of each shore
 
 Moves and behaviour changes never share a pull request. The Mac runs one browser check at a time, so the packages above queue for it.
 
-**P1a rule.** Delete a script if nothing names it and its question is answered. This was done on 22 December 2026 for 90 of the 107 scripts named nowhere, and for 35 more that only the old log, a deleted script or nothing named. The [appendix](#appendix-check-scripts-kept-without-a-guide) lists what stayed although no guide names it.
+**P1a rule.** Delete a script if nothing names it and its question is answered. This was done on 22 December 2026 for 90 of the 107 scripts named nowhere, and for 40 more that only the old log, one finished review, a deleted script or nothing named. The [appendix](#appendix-check-scripts-kept-without-a-guide) lists what stayed although no guide names it.
 
 **P1b rule.** Move test-only routes into `tests/`. Delete the rest of what `qa/unused.mjs` lists. Set the always-on options and remove them.
 
