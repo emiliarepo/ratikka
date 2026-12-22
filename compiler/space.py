@@ -282,12 +282,12 @@ class Space:
 
     def generate_trees(self):
         candidates = sorted((f for f in self.city.trees if f.g.within(BOUND)),key=lambda f:f.id)
-        recorded = cKDTree(np.array([(f.g.x,f.g.y) for f in candidates]))
+        recorded = cKDTree(np.array([(f.g.x,f.g.y) for f in candidates]).reshape(-1,2))
         extra = [f for f in self.city.nodes if f.get('natural')=='tree' and f.g.within(BOUND)]
         if extra:
             distances = recorded.query([[f.g.x,f.g.y] for f in extra])[0]
             candidates.extend(f for f,d in zip(extra,distances) if d>2.7)
-        coords = np.array([(f.g.x,f.g.y) for f in candidates])
+        coords = np.array([(f.g.x,f.g.y) for f in candidates]).reshape(-1,2)
         zz = np.rint(coords[:,1]).astype(int)-Z0
         xx = np.rint(coords[:,0]).astype(int)-X0
         ok = ~self.forbid[zz,xx]
