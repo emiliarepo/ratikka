@@ -98,3 +98,43 @@ test('Ring Rail selector follows the stops before the airport on a circular jour
   assert.equal(directionLabel({...d,stops:stops.slice(0,2),destination:'Tikkurila'}),'Tikkurila')
   assert.equal(directionLabel({...d,vehicle:undefined}),'Helsinki')
 })
+
+import {drawnLines,railBadges} from '../web/kartta/network.js'
+import type {XY} from '../web/kartta/data.js'
+const service=(line:string,extra:Partial<Direction>={}):Direction=>
+  ({key:line+'-0',line,ride:true,destination:'End',stops:[{code:'H1',name:'Start'}],...extra})
+
+test('depot runs are never on offer, but one that is already selected keeps its row',()=>{
+  const runs=[service('3'),service('3H',{ride:false}),service('H',{ride:false})]
+  const keys=(current:Direction|null,query='')=>lineRows(runs,current,query).map(d=>d.key)
+  assert.deepEqual(keys(null),['3-0'])
+  assert.deepEqual(keys(null,'3H'),[])
+  assert.deepEqual(keys(runs[1]),['3-0','3H-0'])
+  assert.deepEqual(atPlatform(runs,'H1').map(d=>d.key),['3-0'])
+})
+
+test('the whole network draws every line on offer, of every kind',()=>{
+  const shape:XY[]=[[0,0],[9,9]],stops=[{code:'H1',name:'Start',x:0,z:0}]
+  const trams=['1','1T','15','3H'],trains=['I','P'],metro=['M1','M2']
+  const directions=[...trams.map(l=>service(l)),...trains.map(l=>service(l,{vehicle:'sm5'})),...metro.map(l=>service(l))]
+  const network={routes:Object.fromEntries([...trams,...trains].map(line=>
+    [line+'-0',{line,headsign:'End',shape,stops:[['H1','Start',0,0] as [string,string,number,number]]}]))}
+  const services=metro.map(line=>({key:line+'-0',path:shape,stops}))
+  const rows=lineRows(directions,null),drawn=drawnLines(rows,network,services)
+  assert.deepEqual(drawn.map(r=>r.line),['1','1T','15','I','P','M1','M2'])
+  assert.deepEqual(drawn.filter(r=>r.rail).map(r=>r.line),['I','P','M1','M2'])
+  assert.throws(()=>drawnLines(rows,network,services.slice(1)),/No map path for line M1/)
+})
+
+test('train numbers sit on their own branch, or apart on a shared track',()=>{
+  const line=(...points:XY[])=>{
+    const shape:XY[]=[]
+    points.slice(1).forEach(([x,z],i)=>{for(let n=0;n<=10;n++)shape.push([points[i][0]+(x-points[i][0])*n/10,points[i][1]+(z-points[i][1])*n/10])})
+    return {line:'',shape}
+  }
+  const [[south],[north]]=railBadges([line([0,0],[9000,0],[9000,4000]),line([0,0],[9000,0],[9000,-4000])])
+  assert.ok(south[1]>1000&&north[1]<-1000)
+  const loop:XY[]=[[0,0],[-5000,-8000],[5000,-8000],[0,0]]
+  const [[a],[b]]=railBadges([line(...loop),line(...loop.toReversed())])
+  assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])>4000)
+})
