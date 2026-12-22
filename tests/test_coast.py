@@ -45,3 +45,34 @@ def test_train_gets_a_time_at_the_map_edge():
     assert out == dict(arrivals=[100, 200, 280], departures=[110, 210, 280])
     into = times(dict(stops=[dict(id='', s=0, edge=True), a, b], speed=speed), track, run)
     assert into == dict(arrivals=[30, 100, 200], departures=[30, 110, 210])
+
+
+def test_line_that_leaves_the_map_is_ridden_to_the_last_station():
+    from compiler.coast import TAIL, onward
+
+    def line(inbound):
+        x = np.linspace(0, -3000, 1501)
+        stops = [dict(name='Helsinki', s=42), dict(name='Kauklahti', s=2000), dict(name='Kirkkonummi', s=2962, edge=True)]
+        if inbound:
+            x, stops = x[::-1], [dict(s, s=3000-s['s']) for s in stops[::-1]]
+        return dict(points=[[v, 5, 0] for v in x], speed=[80]*1501, length=3000, passing=True, stops=stops)
+    for inbound in (False, True):
+        ridden, rest = onward(line(inbound), inbound)
+        assert [s['name'] for s in ridden['stops']][::-1 if inbound else 1] == ['Helsinki', 'Kauklahti']
+        assert 'passing' not in ridden and rest['passing'] and not any(s.get('edge') for s in ridden['stops'])
+        for part in (ridden, rest):
+            stop, = [s for s in part['stops'] if s['name'] == 'Kauklahti']
+            # Both parts have the train in the same place, and all of it on the track.
+            assert np.interp(stop['s'], np.linspace(0, part['length'], len(part['points'])), [p[0] for p in part['points']]) == pytest.approx(-2000)
+            assert TAIL <= stop['s'] <= part['length']-TAIL
+            assert len(part['speed']) == len(part['points'])
+
+
+def test_every_train_has_a_key_of_its_own():
+    from compiler import coast, rail_berths
+    keys = [*coast.RELATIONS.values(), *coast.PASSING.values(), *coast.ONWARD.values()]
+    assert len(set(keys)) == len(keys)
+    # H-0 to H-9 and the like are trams on their way to a depot.
+    assert not any(key.startswith('H-') for key in keys)
+    turned = {key for comes, goes, *_ in rail_berths.TURNS for key in (*comes, *goes)}
+    assert turned == {*keys, 'I-0', 'P-0'}

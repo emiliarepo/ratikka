@@ -130,7 +130,7 @@ TURNS = [
     (('I-0',), ('P-0',), (18, 19), 16),
     (('P-0',), ('K-0',), (1, 2), 16),
     (('A-1',), ('A-0',), (16, 17), 16),
-    (('E-1',), ('E-0',), (14, 15), 32),
+    (('E-1', 'U-1', 'L-1', 'Y-1', 'h-1'), ('E-0', 'U-0', 'L-0', 'Y-0', 'h-0'), (14, 15), 16),
     (('R-1', 'Z-1', 'D-1'), ('R-0', 'Z-0', 'D-0'), (5, 6, 7), 32),
     (('T-1',), ('T-0',), (5, 6, 7), 32),
     # These turn at the other end, on the one track that their route has there.
@@ -141,8 +141,12 @@ TURNS = [
 LAST, FIRST = 180, 300
 # Time for the switches before a train comes and after it leaves.
 CLEAR = 90
+# Half of the longest train.
+HALF = 54
 # A train that would wait longer goes to the depot, and another one comes for the departure.
 SHORTEST = 5*60
+# A train that only changes its run stands for as long as at any station.
+DWELL = 20
 
 
 def pairs(arrivals, departures, longest):
@@ -157,12 +161,13 @@ def pairs(arrivals, departures, longest):
     return out
 
 
-def plan(runs):
+def plan(runs, calls=()):
     """Give every run its tracks at Helsinki, and the run its train makes next.
 
     runs maps a route key to its timetable rows. The answer maps date/key/trip to a dict with start and end,
     which are tracks, and next, the run the train goes on with. A train without a run before this one stands for
-    ready seconds first. One without a run after it stands for stay seconds.
+    ready seconds first. One without a run after it stands for stay seconds. calls are the trains that only stop on
+    a track where others turn: (date, track, arrival, departure).
     """
     def events(keys, inbound):
         return sorted((dict(uid=f"{r['date']}/{key}/{r['trip_id']}", date=r['date'],
@@ -170,6 +175,8 @@ def plan(runs):
                        for key in keys for r in runs.get(key, ())), key=lambda e: (e['date'], e['at'], e['uid']))
     answer = defaultdict(dict)
     taken = defaultdict(list)
+    for day, track, start, end in calls:
+        taken[day, track].append((start, end))
     for comes, goes, tracks, longest in TURNS:
         arrivals, departures = events(comes, True), events(goes, False)
         linked = pairs(arrivals, departures, longest)
@@ -208,20 +215,48 @@ def plan(runs):
     return dict(answer)
 
 
-def meets(routes, close=3.3, reach=3000):
-    """Where a train out of Helsinki would touch one that comes in: (out, into, from, to, from, to) in metres."""
-    parts = []
-    for key, line in routes.items():
-        points = np.asarray(line['points'])
-        along = np.linspace(0, line['length'], len(points))
-        for end, near in ((0, along < reach), (-1, along > line['length']-reach)):
-            if line['stops'][end]['name'] == 'Helsinki':
-                parts.append((key, end, along[near], points[near][:, ::2]))
-    for out, start, s, a in parts:
-        if start:
+def carry_on(answer, first, then, runs):
+    """The same train makes both parts of these runs and doesn't turn in between."""
+    for run in runs:
+        before, after = (f"{run['date']}/{key}/{run['trip_id']}" for key in (first, then))
+        answer.setdefault(before, {}).update(next=after, through=True)
+
+
+def shared_calls(routes, runs):
+    """When other trains stop where the trains of TURNS turn on the way: (date, station, arrival, departure)."""
+    for _, (key, *_), (place, *_), _ in TURNS:
+        if isinstance(place, int) or key not in routes:
             continue
-        for into, end, t, b in parts:
-            if not end:
+        line = routes[key]
+        points = np.asarray(line['points'])[:, ::2]
+        at = sh.Point(points[round(line['stops'][0]['s']/line['length']*(len(points)-1))])
+        for other, route in routes.items():
+            i = next((i for i, stop in enumerate(route['stops'][:-1]) if i and stop['name'] == place), None)
+            if i and sh.LineString(np.asarray(route['points'])[:, ::2]).distance(at) < 1:
+                for run in runs[other]:
+                    yield run['date'], place, run['arrivals'][i], run['departures'][i]
+
+
+def meets(routes, close=3.3, reach=3000):
+    """Where a train that starts would touch one that comes in: (out, into, from, to, from, to) in metres.
+
+    At Helsinki that is any train that ends there. Elsewhere it is any train the other way that calls there."""
+    begin, arrive = [], []
+    for key, line in routes.items():
+        points = np.asarray(line['points'])[:, ::2]
+        along = np.linspace(0, line['length'], len(points))
+        first, second = line['stops'][:2]
+        # The rest of a passing train is no start, and one that comes from outside the map does not stop here.
+        if not first.get('edge') and not line.get('passing', False) or first['name'] == 'Helsinki':
+            near = along < (reach if first['name'] == 'Helsinki' else min(reach, second['s']))
+            begin.append((key, first['name'], along[near], points[near]))
+        for stop in line['stops'][1:]:
+            if not stop.get('edge'):
+                near = (along > stop['s']-reach) & (along < stop['s']+HALF)
+                arrive.append((key, stop['name'], along[near], points[near]))
+    for out, place, s, a in begin:
+        for into, name, t, b in arrive:
+            if name != place or into[2] == out[2] and place != 'Helsinki':
                 continue
             distance, index = cKDTree(b).query(a, distance_upper_bound=close)
             hits = np.flatnonzero(np.isfinite(distance))
@@ -245,6 +280,8 @@ def variants(key, line, runs, answer, yard, tracks, pads, mark):
     def route(base, pair):
         ends = []
         for stop, track, inbound in zip((base['stops'][0], base['stops'][-1]), pair, (False, True)):
+            if track is not None and stop['name'] != 'Helsinki':
+                raise ValueError(f"{key} ends at {stop['name']}, not at Helsinki")
             same = track is None or stop['platform'] == str(track)
             ends.append(None if same else lead(base, yard, tracks[track], pads[track], mark, inbound))
         return joined(base, *ends, mark=mark)

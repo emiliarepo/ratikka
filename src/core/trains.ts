@@ -12,6 +12,8 @@ export function checkMeets(data:unknown):asserts data is Meet[] {
 
 // Time for everyone to get off and for the driver to walk to the other end.
 const TURN=120
+// A door cycle, for a train that goes straight on.
+const DWELL=20
 // Half an Sm7, and the time that the switches need after a train.
 const HALF=54,SWITCHES=10
 
@@ -21,7 +23,7 @@ function link(table:Timetable,runs:readonly DutyRun[]){
     const next:DutyRun|undefined=table.byId.get(run.trip.next)
     if(!next||next.previousId||next.day!==run.day)throw Error('No run after '+run.uid)
     run.next=next
-    run.reverses=true
+    run.reverses=!run.trip.through
     run.ends=!!table.routes[next.key].passing
     next.previousId=run.uid
   }
@@ -49,12 +51,13 @@ function wait(table:Timetable,run:DutyRun,meets:readonly Meet[]){
   while(later){
     later=false
     for(const [,into,from,to,theirFrom,theirTo] of meets){
-      const last=table.charts[into].legs.at(-1)!,duration=run.arrive[1]-run.depart[0]
+      const {legs}=table.charts[into],found=legs.findIndex(leg=>leg.start+leg.length>=(theirFrom+theirTo)/2)
+      const end=found<0?legs.length:found+1,last=legs[end-1],duration=run.arrive[1]-run.depart[0]
       const enters=first.timeAt(from-HALF,duration),leaves=first.timeAt(to+HALF,duration)
       for(const other of table.runs[into][run.day]){
-        const n=other.arrive.length-1,off=other.depart[n-1],time=other.arrive[n]-off
+        const off=other.depart[end-1],time=other.arrive[end]-off
         // The train itself came in the same way.
-        if(other.uid===run.previousId||off>start+leaves||other.arrive[n]<start)continue
+        if(other.uid===run.previousId||off>start+leaves||other.arrive[end]<start)continue
         const gone=off+last.timeAt(theirTo+HALF,time)+SWITCHES
         if(off+last.timeAt(theirFrom-HALF,time)>start+leaves+SWITCHES||gone<=start+enters)continue
         start=gone-enters+.01
@@ -74,7 +77,7 @@ export function settleTrains(table:Timetable,runs:readonly DutyRun[],meets:reado
     const before:DutyRun|undefined=run.previousId===undefined?undefined:table.byId.get(run.previousId)
     if(before){
       const arrival=before.arrive[before.arrive.length-1]
-      hold(table,run,arrival+TURN-run.start)
+      hold(table,run,arrival+(before.trip.through?DWELL:TURN)-run.start)
       run.arrive[0]=arrival
     }
     const crossed=places.get(run.key)
