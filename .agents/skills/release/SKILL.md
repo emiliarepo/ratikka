@@ -18,7 +18,7 @@ Add `docs/changes/<slug>.md` with one plain sentence per line, as described in [
 3. Edit the new entry in `src/ui/releases.ts` down to the three to six changes players care about most. Merge related notes. Run `npm run changelog` again.
 4. Run `node --test tests/release.test.mjs tests/releases.test.mjs` and `.venv/bin/python qa/release_history.py`.
 5. Optional: run the Release workflow by hand on the branch. It builds the same downloads as artifacts and publishes nothing.
-6. Open the pull request and merge it once CI is green. The merge starts the Release workflow, which creates the tag `v2.3.0`, deploys the web edition from it, then publishes the notes and the three downloads. Check that run, the live site and the release page. Re-run a failed job. The web edition does not wait for the desktop build.
+6. Open the pull request and merge it once CI is green. The merge starts the Release workflow, which creates the tag `v2.3.0`, deploys the web edition from it and publishes the notes. The three downloads join the release when their build is done. Check that run, the live site and the release page. The desktop job needs a Mac from GitHub, which cancels it after 15 minutes without one. Re-run it then.
 
 Never create or move a release tag by hand. Never reuse a version.
 

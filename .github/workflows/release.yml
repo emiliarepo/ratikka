@@ -3,7 +3,8 @@ name: Release
 # Merging a pull request that changes the version in package.json publishes that
 # version: a tag, the web edition, release notes and unsigned desktop previews.
 # Everything happens in one run because a tag pushed with GITHUB_TOKEN cannot start
-# another workflow. The web edition does not wait for the slower desktop build.
+# another workflow. The web edition and the notes do not wait for the slower desktop
+# build, which can queue for hours until GitHub has a free Mac.
 on:
   push:
     branches: [main, 'release/**']
@@ -78,11 +79,43 @@ jobs:
       tag: v${{ needs.version.outputs.version }}
     secrets: inherit
 
+  notes:
+    name: Release notes
+    needs: [version, tag]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Publish the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.version.outputs.version }}
+          NEWEST: ${{ needs.version.outputs.newest }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          previous=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' | sort -V | grep -FxB1 "$TAG" | head -1)
+          { echo "## What's new"; echo; node scripts/release.mjs --notes
+            if [ "$previous" != "$TAG" ]; then
+              printf '\n[Every change since %s](https://github.com/%s/compare/%s...%s)\n' "${previous#v}" "$GITHUB_REPOSITORY" "$previous" "$TAG"
+            fi
+          } > notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest="$NEWEST" \
+            --title "RATIKKA ${TAG#v}" --notes-file notes.md
+
   desktop:
     name: Desktop previews
-    needs: [version, tag]
-    # The tag job is skipped in a manual run, which must still build.
-    if: ${{ !cancelled() && needs.version.outputs.build == 'true' && needs.tag.result != 'failure' }}
+    needs: [version, tag, notes]
+    # The tag and notes jobs are skipped in a manual run, which must still build.
+    if: ${{ !cancelled() && needs.version.outputs.build == 'true' && !contains(needs.*.result, 'failure') }}
     # Xcode 26 or newer compiles the Liquid Glass icon.
     runs-on: macos-26
     timeout-minutes: 60
@@ -138,13 +171,15 @@ jobs:
           compression-level: 0
           retention-days: 1
 
-      - name: Publish the notes and downloads
+      - name: Add the downloads to the release
         if: needs.version.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          { node scripts/release.mjs --notes; echo; cat desktop/INSTALL.md; } > .local/notes.md
           (cd .local/out && shasum -a 256 *.zip > SHA256SUMS.txt)
-          # gh uploads to a draft first, so a failed upload never shows a partial release.
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "RATIKKA $VERSION" --notes-file .local/notes.md .local/out/*
+          gh release upload "v$VERSION" .local/out/* --clobber
+          # The instructions appear together with the files. A repeated run adds them once.
+          gh release view "v$VERSION" --json body --jq .body > .local/notes.md
+          grep -q '^## Desktop previews' .local/notes.md || { echo; cat desktop/INSTALL.md; } >> .local/notes.md
+          gh release edit "v$VERSION" --notes-file .local/notes.md
