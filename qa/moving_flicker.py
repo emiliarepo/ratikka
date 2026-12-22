@@ -71,7 +71,7 @@ JUMP, LIMIT = 20, .003
 
 def script():
     subprocess.run(['node_modules/.bin/tsc', '-p', 'tsconfig.browser-tools.json'], cwd=ROOT, check=True)
-    return (ROOT/'.local/browser-tools/qa/flicker.js').read_text().removeprefix('"use strict";\n').rstrip().removesuffix(';')
+    return (ROOT/'.local/browser-tools/qa/page/flicker.js').read_text().removeprefix('"use strict";\n').rstrip().removesuffix(';')
 
 
 def film(page, shot, time_of_day, settings):

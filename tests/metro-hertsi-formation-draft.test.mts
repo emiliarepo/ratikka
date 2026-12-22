@@ -13,7 +13,7 @@ import {backedDryTail} from '../web/metro/hertsi/formation-data/dry.js'
 import {reproduceHertsiFormationCSG} from '../qa/hertsi-formation-reproduce.mjs'
 
 const archive=process.env.HERTSI_FORMATION_ARCHIVE
-const plan='tooling/qa/fixtures/hertsi-formation-v1.json'
+const plan='qa/fixtures/hertsi-formation-v1.json'
 const read=(n:string)=>readFileSync(join(archive!,n==='release.json'?n:'city/'+n))
 const value=(n:string)=>{
   const b=read(n)

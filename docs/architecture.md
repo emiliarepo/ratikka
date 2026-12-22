@@ -4,7 +4,7 @@ Use this to find which part of the code owns something, or before you share code
 
 The working game has a single implementation for desktop browsers, touch browsers and the desktop apps. On Mac, Windows and Linux the same files run in an [Electron window](desktop.md). [The engine assessment](engines.md) compares alternatives. Earlier native trials were removed. [Their measurements](renderers.md#the-native-studies) remain.
 
-The [strict TypeScript build](#types-and-the-build) emits modules into the web directory so the same module graph runs in all three clients. Edit application modules in `src/`, tests and tools in `tooling/`, and browser test expressions in `browser-tooling/`. Run `npm run build` to regenerate the runnable files.
+The [strict TypeScript build](#types-and-the-build) emits modules into the web directory so the same module graph runs in all three clients. Edit application modules in `src/`, tests in `tests/`, tools beside the code they serve, and code for checks inside the page in `qa/page/`. Run `npm run build` to regenerate the runnable files.
 
 ## Boundaries
 
@@ -62,7 +62,7 @@ F2 suspends travel and unlocks the camera. Enter projected easting, northing and
 
 ## Types and the build
 
-- Edit TypeScript only. `src/` builds the browser modules, `tooling/` the tests and Node tools, and `browser-tooling/` the code that tests run inside a page. A missing `.mjs` file means you have not run `npm run build`.
+- Edit TypeScript only. `src/` builds the browser modules into `web/`. The tests and Node tools compile beside their sources. `qa/page/` and `media/film/` hold code that runs inside a page, compiled with settings of its own. A missing `.mjs` file means you have not run `npm run build`.
 - Write relative imports with the browser's `.js` extension.
 - Node 20 is the oldest version the tools support, which is why they are compiled instead of run directly.
 - The files in `tests/types/` are compile-only contracts for callers. `npm run typecheck` checks them.

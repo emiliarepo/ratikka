@@ -1,13 +1,13 @@
 // Offline QA against both solved X54 section orders, including the crossover.
 import assert from 'node:assert/strict'
-import {routesFrom} from '../core/route.js'
-import {finite,list,record} from '../core/rc.js'
-import {dutyRoutes,bodySections} from '../core/duties.js'
-import {buildSupports,networkWires,type ContactEmit} from './index.js'
+import {routesFrom} from '../web/core/route.js'
+import {finite,list,record} from '../web/core/rc.js'
+import {dutyRoutes,bodySections} from '../web/core/duties.js'
+import {buildSupports,networkWires,type ContactEmit} from '../web/contact/index.js'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 
-const source=process.argv[2]??new URL('../city/paths.rc',import.meta.url)
+const source=process.argv[2]??new URL('../web/city/paths.rc',import.meta.url)
 if(!existsSync(source))process.exit(0)
 const paths:unknown=JSON.parse(gunzipSync(readFileSync(source)).toString())
 if(!record(paths))throw Error('Expected compiled contact path data')

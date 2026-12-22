@@ -2,10 +2,9 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "types": ["node"],
-    "rootDir": "tooling",
-    "rootDirs": ["tooling", ".cache/qa"],
+    "rootDir": ".",
     "outDir": "."
   },
-  "include": ["tooling/**/*.mts", "tooling/**/*.cts", "tooling/desktop/electron.d.ts", "tooling/web/contact/test.ts"],
-  "exclude": ["node_modules"]
+  "include": ["compiler/**/*.mts", "compiler/**/*.cts", "desktop/**/*.cts", "desktop/electron.d.ts", "qa/**/*.mts", "scripts/**/*.mts", "tests/**/*.mts"],
+  "exclude": ["node_modules", "qa/page"]
 }
