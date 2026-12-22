@@ -53,6 +53,8 @@ export function createTrace(store:Store|undefined,now=()=>performance.now(),date
     end(how:Report['ended']){
       // A failure answers itself with a reload, which is no normal goodbye.
       if(current.ended===how||current.ended==='error'||current.ended==='graphics lost')return
+      // A page that closes is hidden after its goodbye.
+      if(current.ended==='closed'&&how==='background')return
       current.ended=how
       write()
     },
