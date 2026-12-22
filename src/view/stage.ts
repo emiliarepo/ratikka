@@ -533,6 +533,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const optics=createOptics(display,scene,camera,sky,city)
   const lighting=createLighting(city.ground,settings,optics.supported)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
+  city.finishGround=rainlight.terrain
   const surroundings=createSurroundings(display,scene,city,sky.u)
   // Keep the bridge live. The first surface journey needs the regional
   // simulation before Session.start, including a walk out of the Metro.
@@ -672,11 +673,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     return game.pose
   }
-  // A gap in a tram or in a station floor would be worse than a wait.
-  const hold=createHold(display,scene,camera,o=>{
-    for(let p:T.Object3D|null=o;p;p=p.parent)if(p===fleet.group||p===metroNetwork?.root)return true
+  const within=(o:T.Object3D|null,...groups:(T.Object3D|undefined)[])=>{
+    for(;o;o=o.parent)if(groups.includes(o))return true
     return false
-  })
+  }
+  // A gap in a tram or in a station floor would be worse than a wait. A computer leaves out only ground, because
+  // the distant view stands in for it.
+  const hold=createHold(display,scene,camera,o=>within(o,fleet.group,metroNetwork?.root),
+    o=>!pointer.matches&&!within(o,city.layers.terrain))
   city.hold=hold
   const warm=createWarmup(display,scene,camera,city,settings,rainlight,()=>pointer.matches)
   // A walk started from the Metro must prepare the same surface fleet
@@ -727,7 +731,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lastShadowChanged=-1
     note('first picture')
     frame(0,{})
-    if(gameMode!=='menu'&&pointer.matches)hold.begin()
+    if(gameMode!=='menu')hold.begin()
     await nextPaint()
     if(!mobileBoot)void startRegion(earlyTraffic)
   }
@@ -741,7 +745,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     works.season=settings.season
     sound.resetSpeech()
     game.start(options)
-    if(pointer.matches)hold.begin()
+    hold.begin()
     lens.free=null
     lens.reset()
     fleet.setRoute(game.key,game.number,game.stock)
