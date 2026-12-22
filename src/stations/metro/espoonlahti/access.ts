@@ -1,5 +1,6 @@
+import {stationRoom,type GroundCut,type Site} from '../../room.js'
 import {Group,ShapeUtils,Vector2} from 'three'
-import {localSurface,type Ground,type Tile} from '../../../town/ground/spatial.js'
+import {localSurface,type Tile} from '../../../town/ground/spatial.js'
 import {occupied} from '../../../town/buildings/walls.js'
 import {footprint} from '../../parts/access/footprint.js'
 import {cutStreetShell} from '../../parts/access/shell-opening.js'
@@ -176,13 +177,12 @@ const approaches:StreetFit[]=[
   {entrance:'n9610710880',point:[-16195.54,12.27,2123.469],outward:.826,halfWidth:1.5,clearApron:3},
 ]
 
-export async function espoonlahtiTerrainRoom(stations:readonly Station[],quality:'light'|'high',
-  city:{ground:Ground;reader:{read(key:string):Promise<Tile>}},defer=false){
+export async function open({stations,quality,ground,reader,onApproach}:Site){
   const station=stations.find(s=>s.id==='2000110')
   if(!station)throw Error('Missing Espoonlahti platform')
-  const tiles=await Promise.all([mall,'-84_11'].map(key=>city.reader.read(key))).catch(()=>undefined)
-  if(!tiles)return {room:espoonlahtiRoom(stations,quality)}
-  const upper=await city.reader.read('-84_12').catch(()=>undefined)
+  const tiles=await Promise.all([mall,'-84_11'].map(key=>reader.read(key))).catch(()=>undefined)
+  if(!tiles)return stationRoom(espoonlahtiRoom(stations,quality))
+  const upper=await reader.read('-84_12').catch(()=>undefined)
   if(upper)tiles.push(upper)
   const fits:StreetFit[]=[],cuts:ReturnType<typeof footprint>[]=[]
   const prisms:{vertices:[number,number][];y:[number,number]}[]=[]
@@ -218,8 +218,8 @@ export async function espoonlahtiTerrainRoom(stations:readonly Station[],quality
   }
   const fitTile=(tile:Tile)=>cutStreetShell(tile,{tile:mall,owner,sourceFaces:127,
     sourceSha256:'36f87909dd452ecd0284f49a695020ce388e04ce9f52f44b12575c149fd0501d',prisms})
-  if(!fits.length||!await fitTile(tiles[0]).catch(()=>undefined))return {room:espoonlahtiRoom(stations,quality)}
-  const room=espoonlahtiAccess(station,quality,fits,defer)
+  if(!fits.length||!await fitTile(tiles[0]).catch(()=>undefined))return stationRoom(espoonlahtiRoom(stations,quality))
+  const room=espoonlahtiAccess(station,quality,fits,onApproach)
   for(const {layout,world} of [room.west,room.east]){
     const {bank,lane,lift,high}=layout
     const cut=(plan:[number,number][],low:number,top:number)=>{
@@ -239,8 +239,8 @@ export async function espoonlahtiTerrainRoom(stations:readonly Station[],quality
     cut(box(lift-1.2,lift+1.2,.8,5.2),platform,hall+3)
     cut(box(foot,head,-4.8,.8),platform,hall+roof)
   }
-  const terrainCut=(x?:number,z?:number,size?:number)=>cuts.map(c=>c.terrain(x,z,size)).join('')
-  return {fit:{fitTile,terrainCut},room:{...localRoom(station,room),streetSight:([,y]:Point)=>y>10,
-    ...connectHall(station,city.ground,room.portals('15-0'),room.dispose,
-      label=>(label==='A'||label==='B'?room.east:room.west).world(-3,platform,3))}}
+  const cut:GroundCut=(x,z,size)=>cuts.map(c=>c.terrain(x,z,size)).join('')
+  return stationRoom({...localRoom(station,room),street:{cut,fitTile},streetSight:([,y])=>y>10,
+    ...connectHall(station,ground,room.portals('15-0'),room.dispose,
+      label=>(label==='A'||label==='B'?room.east:room.west).world(-3,platform,3))})
 }

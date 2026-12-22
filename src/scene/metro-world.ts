@@ -107,7 +107,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   for(const west of westRooms){
     mappedWalks.set(west.station,west.walk)
-    openings.set(west.station,'openings' in west?west.openings:[])
+    openings.set(west.station,west.openings)
     layer.add(west.group)
   }
   const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
@@ -165,7 +165,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     if(stage.city.cover(eye)<SEALED)return false
     const {x,y,z}=journey.person,at:Point=[x,y,z],station=journey.station.id
     return !street?.portals.componentsAt(station)?.some(d=>d.skylit?.(at)||d.contains(at)&&d.streetSight?.(at))&&
-      !westRooms.some(west=>west.station===station&&(west.streetSight(at)||'skylit' in west&&west.skylit(at)))
+      !westRooms.some(west=>west.station===station&&(west.streetSight(at)||west.skylit(at)))
   }
   /** Metres of open sky ahead of the eye (negative inside a tunnel), and how much a roof covers it. */
   function openSky(eye:T.Vector3){
@@ -264,7 +264,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function updateStationTraffic(eye:T.Vector3,inside:boolean,audible=false,aboard=false){
     const j=journey
     street?.portals.updateInteriors(eye,j.clock)
-    for(const west of westRooms)if('residency' in west)west.residency?.(eye,j.clock)
+    for(const west of westRooms)west.residency(eye,j.clock)
     tunnels.update(eye,stage.city.buried(eye));stations.update(eye,aboard)
     displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
