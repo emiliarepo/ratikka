@@ -7,7 +7,7 @@ import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
 import {createAir} from '../../render/sky.js'
-import type {SkyUniforms} from '../../render/weather.js'
+import {closedLight,type SkyUniforms} from '../../render/weather.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -37,8 +37,6 @@ export function line(d:F,w:Number,aa:F){
 }
 const turn=(p:V2)=>vec2(p.x.mul(.8).sub(p.y.mul(.6)),p.x.mul(.6).add(p.y.mul(.8)))
 
-/** The share of its light that a closed shop keeps. */
-export const closedLight=.2
 /** A shop is a ground floor of several bays in a style that has shops. */
 export const shopFloor=(ground:Yes,bays:F,styled:Yes)=>ground.and(bays.greaterThan(1.5)).and(styled)
 /** The sun in a pane, by how directly it is mirrored. It grows wide and weak where
