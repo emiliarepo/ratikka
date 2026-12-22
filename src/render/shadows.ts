@@ -66,7 +66,8 @@ declare module 'three/webgpu' {
 /** The sun map in two layers. What stands still is drawn now and then into a
  * map of its own. Every frame that map is copied and everything that moves is
  * drawn on top, so a moving body never looks up the shadow of an earlier pose.
- * Both layers keep the sun camera of the last still drawing. */
+ * Both layers keep the sun camera of the last still drawing. `showAll` brings back
+ * what only the picture leaves out. */
 class LayeredShadow extends ShadowNode {
   due=true
   private readonly casters=new T.Scene()
@@ -74,7 +75,7 @@ class LayeredShadow extends ShadowNode {
   private drawnIn:unknown
   constructor(private readonly display:Display,private readonly sun:T.DirectionalLight,
     /** Roots of all that moves, and the joined casters to draw for them. */
-    private readonly actors:()=>{roots:T.Object3D[];joined:T.Object3D[]}){
+    private readonly actors:()=>{roots:T.Object3D[];joined:T.Object3D[]},private readonly showAll:()=>void){
     super(sun,sun.shadow)
     this.casters.matrixWorldAutoUpdate=false
   }
@@ -105,6 +106,7 @@ class LayeredShadow extends ShadowNode {
   override renderShadow({renderer,scene}:Drawing){
     const {shadow,shadowMap:live}=this,{width,height}=shadow.mapSize
     if(!live?.depthTexture)return
+    this.showAll()
     const {roots,joined}=this.actors(),{camera}=shadow
     let {still}=this
     if(!still||still.width!==width||live.width!==width){
@@ -140,7 +142,7 @@ class LayeredShadow extends ShadowNode {
   override dispose(){}
 }
 
-export function createShadows(display:Display,sun:T.DirectionalLight){
+export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=>{}){
   /** Roots of everything that can move and cast a shadow. */
   const moving=new Set<T.Object3D>()
   const joined=new Map<T.Object3D,NonNullable<ReturnType<typeof joinCasters>>>()
@@ -152,7 +154,7 @@ export function createShadows(display:Display,sun:T.DirectionalLight){
       meshes.push(cast.mesh)
     }
     return {roots:[...moving].filter(shown),joined:meshes}
-  })
+  },showAll)
   Object.assign(sun.shadow,{shadowNode:node})
   return {
     moving,
