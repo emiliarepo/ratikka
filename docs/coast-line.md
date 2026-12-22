@@ -258,9 +258,9 @@ Still open:
 
 U and L go on to Kirkkonummi, Y to Siuntio and H to Hanko. Each has one stop pattern in each direction inside the map.
 
-- Players can ride and drive U and L between Helsinki and Kauklahti. `onward` in `compiler/coast.py` splits each run there: `U-0` ends at Kauklahti and `U-0x` goes on to the edge of the map, `U-1x` comes from the edge and `U-1` goes on to Helsinki. The timetable row has `next` and `through`, so it is one train that stands for 20 seconds and goes on in the same direction. A player's trip ends at Kauklahti, as it does when a P goes on as a K.
-- Y and H only pass, like K, R, Z, T and D. Players see them but can't board. The H train's key is `h-0`, because `H-0` is a tram on its way to a depot.
-- They need track past Kauklahti, so they come with the wider map. The present one ends too close to Kauklahti for a passing train, so `coast` splits U and L at Espoo there.
+- Players can ride and drive U, L, Y and H between Helsinki and Kauklahti. `onward` in `compiler/coast.py` splits each run there: `U-0` ends at Kauklahti and `U-0x` goes on to the edge of the map, `U-1x` comes from the edge and `U-1` goes on to Helsinki. The timetable row has `next` and `through`, so it is one train that stands for 20 seconds and goes on in the same direction. A player's trip ends at Kauklahti, as it does when a P goes on as a K.
+- The H train's key is `h-0`, because `H-0` is a tram on its way to a depot.
+- They need track past Kauklahti, so they come with the wider map. The present one ends too close to Kauklahti for a passing train, so `coast` splits them at Espoo there.
 
 ### Compiler
 
