@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {classifyDistrict,DISTRICT_PROFILES,resolveFacadeSpec,type DistrictId} from '../web/town/buildings/residential/districts.js'
 import {fitsWallSpan,layout,type Residence} from '../web/town/buildings/residential/layout.js'
 import {createResidential} from '../web/town/buildings/residential/index.js'
+import {clearRuns} from '../web/town/buildings/residential/trim.js'
+import {paintedWalls} from '../web/town/buildings/index.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 import * as T from 'three'
 
@@ -121,4 +123,73 @@ test('resolveFacadeSpec honours Helsinki Building Register facade materials (bri
   const plaster=resolveFacadeSpec({x:400,z:-1300,facade:'plaster',year:1928,floors:5,seed:7})
   assert.equal(plaster.cornerPilasters,true)
   assert.equal(plaster.stringCourse,true)
+})
+
+// Every box of the trim batch with its centre, its half width along the wall and its height.
+function trimBoxes(buildings:unknown[],x=-576,z=-3072){
+  const kit=createResidential()
+  const tile={
+    key:'test',x,z,i:0,k:0,factor:1,dim:194,version:1,
+    h:new Int16Array(193*193),ground:new Uint8Array(194*194),blocked:new Uint8Array(Math.ceil(193*193/8)),
+    edgePixels:{},props:[],plants:[],buildings,
+  } as unknown as Tile
+  const group=kit.makeTile(tile,0),mesh=group?.children[0]
+  assert.ok(mesh instanceof T.InstancedMesh)
+  const matrix=new T.Matrix4(),boxes:{p:T.Vector3;s:T.Vector3;dx:number;dz:number}[]=[]
+  for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,matrix)
+    const e=matrix.elements,w=Math.hypot(e[0],e[2])
+    boxes.push({p:new T.Vector3(e[12],e[13],e[14]),s:new T.Vector3(w,e[5],Math.hypot(e[8],e[10])),dx:e[0]/w,dz:e[2]/w})
+  }
+  group?.userData.dispose?.();kit.dispose()
+  return boxes
+}
+
+test('clearRuns leaves gaps around openings and drops slivers',()=>{
+  const openings=[{left:2,right:3,bottom:0,top:2},{left:3.2,right:4,bottom:0,top:2},{left:6,right:7,bottom:3,top:4}]
+  assert.deepEqual(clearRuns({openings},0,8,0,1),[[0,1.95],[4.05,8]])
+  assert.deepEqual(clearRuns({openings},0,8,2.2,2.8),[[0,8]])
+})
+
+test('district trim never crosses a painted window or door',()=>{
+  for(const [kind,year,x,z] of [['office',1980,-576,-3072],['jugend',1908,192,192],['functional',1936,192,-1152]] as const){
+    const b={...boxBuilding(0,0,26,14,20,{kind,year,floors:5}),facade:'plaster'}
+    b.rings=[[[[x+96-13,z+96-7],[x+96+13,z+96-7],[x+96+13,z+96+7],[x+96-13,z+96+7]]]]
+    const painted=paintedWalls(b,x+96,z+96)
+    assert.ok(painted&&painted.walls.some(w=>w.openings.length>10))
+    const boxes=trimBoxes([b],x,z)
+    let checked=0
+    for(const {p,s,dx,dz} of boxes)for(const wall of painted.walls){
+      const origin=wall.at(0,p.y),u=(p.x-origin.x)*wall.dx+(p.z-origin.z)*wall.dz
+      const out=-(p.x-origin.x)*wall.dz+(p.z-origin.z)*wall.dx
+      if(dx*wall.dx+dz*wall.dz<.99||Math.abs(out)>.15||p.y+s.y/2>b.top-.1)continue
+      checked++
+      for(const o of wall.openings)assert.ok(
+        u+s.x/2<=o.left+.01||u-s.x/2>=o.right-.01||p.y+s.y/2<=o.bottom+.01||p.y-s.y/2>=o.top-.01,
+        `${kind} trim at ${u.toFixed(2)}, ${p.y.toFixed(2)} crosses a window`)
+    }
+    assert.ok(checked>3,`${kind} keeps its trim`)
+  }
+})
+
+test('a lower roof against a taller wall draws no bar across it',()=>{
+  // A 9.5 m wing stands against the long side of an 18 m block.
+  const b=boxBuilding(0,0,24,12,18,{kind:'office',year:1980,floors:5})
+  const cm=(v:number)=>Math.round(v*100)
+  const quad=(...p:number[][])=>[0,1,2,0,2,3].flatMap(i=>p[i].map(cm))
+  const y=9.5,wing=[
+    ...quad([-6,y,14],[6,y,14],[6,y,6],[-6,y,6]),
+    ...quad([-6,0,14],[6,0,14],[6,y,14],[-6,y,14]),
+    ...quad([-6,y,6],[6,y,6],[6,18,6],[-6,18,6]),
+  ]
+  b.tri=new Int16Array([...b.tri,...wing])
+  b.rings=[[[[-492,-2982],[-468,-2982],[-468,-2970],[-474,-2970],[-474,-2962],[-486,-2962],[-486,-2970],[-492,-2970]]]]
+  const bars=trimBoxes([b]).filter(({p,s})=>Math.abs(p.y-y)<.3&&s.x>11)
+  assert.ok(bars.some(({p})=>Math.abs(p.z+2962)<.1),'the free eave keeps its coping')
+  assert.ok(!bars.some(({p})=>Math.abs(p.z+2970)<.1),'the wall above the wing stays clear')
+})
+
+test('prewar plaster houses keep plain fronts in the slab districts',()=>{
+  assert.equal(resolveFacadeSpec({x:-900,z:-2300,kind:'functional',facade:'plaster',year:1936,floors:6,seed:7}).ribbonBands,false)
+  assert.equal(resolveFacadeSpec({x:-900,z:-2300,kind:'office',facade:'concrete',year:1974,floors:6,seed:7}).ribbonBands,true)
 })
