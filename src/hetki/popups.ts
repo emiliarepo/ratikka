@@ -42,7 +42,7 @@ function props(part:Part){
   const glow=(c:number,x:number,y:number,z:number,w:number,h:number,d:number,angle=0)=>
     bar(base,c,x,y,z,0,0,angle,w,h,d)
   const light=(c:number,x:number,y:number,z:number,r:number,h=r)=>orb(base,c,x,y,z,0,0,0,r,h,r)
-  const ring=(c:number,x:number,y:number,z:number,r:number,tilt=0)=>hoop(base,c,x,y,z,tilt,0,0,r,r,r)
+  const ring=(c:number,x:number,y:number,z:number,r:number,tilt=0)=>hoop(base,c,x,y,z,tilt,Math.PI/2,0,r,r,r)
   return (act:Act,x:number,y:number,z:number,t:number)=>{
     base.makeTranslation(x,y,z)
     switch(act){
