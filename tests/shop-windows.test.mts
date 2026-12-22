@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bool,property} from 'three/tsl'
-import {closedLight,dressing,shopFloor} from '../web/town/buildings/facade.js'
+import {closedLight} from '../web/render/weather.js'
+import {dressing,shopFloor} from '../web/town/buildings/facade.js'
 import {closedShops} from '../web/render/weather.js'
 import {valueOf} from './tsl-value.mjs'
 
