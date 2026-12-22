@@ -67,7 +67,7 @@ TOUR = [
     shot('train', 2, 'P-0', 2380, 30, 13, 40,
          cam=dict(eye=[[0, 70, 9, 2.4], [2, 42, 8, 2]], look=[[0, 24, 0, 2.5]], whip={'out': [-80, 0]})),
     shot('cab', 2, '2-0', 560, 10, 16.3, 64, view='cab', angle=[.1, -.08], pan=[-.2, 0], pace=[[0, 1], [.8, 1.2], [2, 5]]),
-    shot('seat', 2, '12-0', 4385, 12, 20.2, 62, view='saloon', seat=24, angle=[.2, .02], pan=[.13, 0]),
+    shot('seat', 2, '12-0', 4385, 12, 20.2, 62, view='saloon', seat=24, angle=[-2.45, .02], pan=[.35, -.02]),
     shot('doors', 2, '4-0', 1781, 0, 15.2, 46, doors=True,
          cam=dict(eye=[[0, 13, 5.5, 1.7], [2, 9, 4, 1.6]], look=[[0, 2, 1.2, 1.5]])),
     shot('balloon', 3, '15-0', 11600, 12, 14, 62, warm=5,
@@ -109,7 +109,7 @@ SQUARE = [[0, -300, 48, -150], [1.4, -312, 17, -114], [2.2, -315.8, 6.9, -95], [
           [8.6, -323, -10.8, -58.2], [9.2, -332, -15.4, -57.8], [9.8, -341, -19.8, -57.4], [10.5, -348.5, -20.7, -54], [11.2, -345, -20.9, -48.4], [12.6, -322, -20.9, -46.6]]
 DIVE = [
     shot('dive', 15, '15-0', 11600, 12, 12, 70, warm=1, hide=['water'], meet=dict(direction=0, station='Rautatientori', lead=5.6),
-         cam=dict(**WORLD, eye=SQUARE+[[13.6, -312.6, -21, -45.4], [14.3, -311.6, -21, -43], [15, -307, -21, -42.4]], follow=.6)),
+         cam=dict(**WORLD, eye=SQUARE+[[13.4, -314.2, -21, -46.4], [13.85, -311.2, -21.05, -45.2], [14.2, -310.7, -21.1, -43.9], [15, -306, -21.1, -43]], follow=.6)),
     shot('tunnel', 2, '15-0', 11600, 12, 12, 78, warm=1, hide=['water'], meet=dict(direction=0, s=25060), blur=[{'from': 0, 'to': 2, 'samples': 5}],
          cam={'in': 'metro', 'eye': [[0, 30, 0, 3], [2, 190, 0, 3]], 'look': [[0, 80, 0, 3], [2, 250, 0, 3]], 'whip': {'in': [80, 0]}}),
     shot('portal', 2, '15-0', 11600, 12, 12, 70, warm=1, hide=['water'], meet=dict(direction=0, s=25300),
@@ -117,6 +117,7 @@ DIVE = [
     gag('curling', 'metro', 6, [['asking', 1], ['stunt', 8], ['after', 4, 2.1]], hour=12.5, season='autumn', weather='clear'),
 ]
 
+SNOW = dict(season='winter', weather='snow')
 RAIN = dict(season='autumn', weather='rain')
 NIGHT = [
     shot('alex', 8, '4-0', 1640, 7, 23, 58, sky=RAIN, effect='lamps', effectArgs={'from': [205, 104], 'to': [-205, 116]},
@@ -132,23 +133,22 @@ NIGHT = [
 ]
 
 AVENUE = shot('avenue', 16, '4-0', 6880, 9, 12.2, 46,
-              cam=dict(eye=[[0, 40, 2.6, 2.4], [6, 28, 3.4, 3.4], [10, 21, 2.4, 3], [16, 17, 3, 3.6]], look=[[0, 4, 0, 2.4]]))
+              cam=dict(eye=[[0, 40, 2.6, 2.4], [6, 28, 3.4, 3.4], [10, 21, 2.4, 3], [16, 18.6, 2.6, 3.4]], look=[[0, 4, 0, 2.4]]))
 SEASONS = [
     part_of(AVENUE, 0, 6.5, 'spring', sky=dict(season='spring', weather='clear')),
     part_of(AVENUE, 5.5, 5, 'summer', sky=SUN),
     part_of(AVENUE, 9.5, 5, 'autumn', sky=dict(season='autumn', weather='clear')),
     part_of(AVENUE, 13.5, 1.5, 'winter', sky=dict(season='winter', weather='clear')),
     gag('launch', 'tram', 14, [['windup', 1], ['stunt', 4], ['after', 4, 2.1]], key='10-0', hour=13, season='winter', weather='overcast'),
-    # SLOT: the snowplough belongs here once it is on main.
-    shot('plough', 4, '12-0', 4500, 13, 14.5, 40, sky=dict(season='winter', weather='snow'),
-         cam=dict(eye=[[0, 60, -7, 1.6], [4, 14, -6, 1.5]], look=[[0, 3, 0, 2]])),
-    # SLOT: the badly parked car belongs here once it is on main.
-    shot('parked', 4, '4-0', 1500, 7, 16.2, 50, sky=dict(season='winter', weather='snow'),
-         cam=dict(eye=[[0, 38, -4.5, 3], [4, 20, -5, 2]], look=[[0, 2, 0, 2]])),
+    shot('plough', 4, '4-0', 2600, 0, 11.5, 48, sky=SNOW, scene='plough',
+         cam={'in': 'plough', 'eye': [[0, 11, 5.5, 1.5], [4, 5.5, 5, 2.4]], 'look': [[0, 0, .4, .9]]}),
+    # The tram is 23 m short, which leaves the driver a good view of the sauna robe.
+    shot('parked', 4, '12-0', 23, 0, 11.6, 50, sky=SNOW, scene='parked', warm=0, pace=[[0, 2]],
+         cam={'in': 'track', 'eye': [[0, 37, -1, 1.9], [4, 33.5, -1.6, 1.6]], 'look': [[0, 25.5, 4, 1.2], [4, 24.5, 2, 1]]}),
 ]
 END = [
     shot('home', 8, '2-0', 1000, 8, 17.2, 46, sky=dict(season='winter', weather='clear'),
-         cam=dict(**WORLD, eye=[[0, 330, 70, 420], [8, 350, 110, 520]], look=[[0, 260, 40, 0], [8, 260, 60, 0]])),
+         cam=dict(**WORLD, eye=[[0, 330, 70, 420], [8, 350, 110, 520]], look=[[0, 260, 78, 0], [8, 260, 112, 0]])),
 ]
 ORDER = dict(opening=OPENING, tour=TOUR, build=BUILD, dive=DIVE, night=NIGHT, seasons=SEASONS, end=END)
 PARTS = list(ORDER)
