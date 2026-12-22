@@ -5,11 +5,11 @@ import {storeStationPanels,packStationLighting,packSurface} from '../web/view/pa
 import {canSharpen,createCadence} from '../web/view/cadence.js'
 import {terrainKit} from '../web/view/terrain.js'
 
-test('only the small high-density coarse Light preset adapts',()=>{
-  const base={quality:0,resolution:.91,shadows:false,reflections:false}
+test('the untouched render scale adapts on a small high-density touch screen',()=>{
+  const base={ultra:false,resolution:.91}
   const eligible=(settings:Partial<Parameters<typeof canSharpen>[0]>={},touch=true,dpr=3,area=912*420)=>canSharpen({...base,...settings},touch,dpr,area)
   assert.ok(eligible())
-  for(const settings of [{quality:1},{quality:2},{resolution:.9},{resolution:1},{shadows:true},{reflections:true}]){
+  for(const settings of [{ultra:true},{resolution:.9},{resolution:1}]){
     assert.equal(eligible(settings),false)
   }
   assert.ok(!eligible({},false)&&!eligible({},true,1)&&!eligible({},true,3,1180*820))
@@ -22,15 +22,15 @@ test('steady frames earn a boost, sustained misses back off with increasing cool
   c.reset()
   assert.deepEqual(run(115),[])
   c.sample(.33)
-  assert.deepEqual(run(130),[1.05])
+  assert.deepEqual(run(130),[1.25])
   assert.deepEqual([...run(1,.08),...run(50)],[])
   assert.deepEqual(run(20,1/15),[.91])
   assert.deepEqual(run(500),[])
-  assert.deepEqual(run(180),[1.05])
+  assert.deepEqual(run(180),[1.25])
   assert.deepEqual(run(60,1/30),[.91])
   assert.deepEqual(run(900),[])
   c.reset()
-  assert.deepEqual(run(250,1/100),[1.05])
+  assert.deepEqual(run(250,1/100),[1.25])
 })
 
 const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},{u:{}})

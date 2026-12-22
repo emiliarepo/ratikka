@@ -27,15 +27,21 @@ test('only a session that ends in the foreground without goodbye counts as a cra
   assert.equal(none.crashes,0)
 })
 
-test('relief changes what is drawn, not what the player chose',()=>{
-  const settings={quality:2,shadows:true,volume:1},graphics=relievable(settings,{quality:0,shadows:false})
-  assert.equal(graphics.view.quality,2)
+test('relief changes what is drawn, not what the player chose, one step at a time',()=>{
+  const settings={quality:2,shadows:true,volume:1}
+  const graphics=relievable(settings,[s=>({quality:s.quality-1}),()=>({quality:0,shadows:false})])
+  const seen=()=>[graphics.view.quality,graphics.view.shadows,graphics.view.volume]
+  graphics.ease(0)
+  assert.equal(graphics.eased,false)
+  assert.deepEqual(seen(),[2,true,1])
   graphics.ease()
-  assert.deepEqual([graphics.view.quality,graphics.view.shadows,graphics.view.volume],[0,false,1])
+  assert.deepEqual(seen(),[1,true,1])
+  graphics.ease(5)
+  assert.deepEqual(seen(),[0,false,1])
   assert.equal(settings.quality,2)
   settings.quality=1
   graphics.choose('quality')
-  assert.deepEqual([graphics.view.quality,graphics.view.shadows],[1,false])
+  assert.deepEqual(seen(),[1,false,1])
 })
 
 test('one bad frame is forgiven and a broken game is not',()=>{
@@ -66,5 +72,8 @@ test('resolution falls only where fewer pixels buy frames',()=>{
   // Limited by the main thread: one trial, then the picture stays sharp.
   assert.deepEqual(play(createCadence(),40,()=>27),[.7,.91])
   assert.deepEqual(play(createCadence(),40,()=>50),[])
-  assert.deepEqual(play(createCadence(),4,()=>60),[1.05])
+  assert.deepEqual(play(createCadence(),3,()=>60),[1.25])
+  assert.deepEqual(play(createCadence(),8,()=>60),[1.25,1.6])
+  // Too slow at the finest picture: go back one step and wait longer.
+  assert.deepEqual(play(createCadence(),12,s=>s>1.5?40:60),[1.25,1.6,1.25])
 })

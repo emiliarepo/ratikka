@@ -491,9 +491,9 @@ export class Pages{
         select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High'],[3,'Ultra']],s.ultra?3:s.quality,'data-setting="quality"')+
         slider('resolution','Render scale',55,125,5,Math.round(s.resolution*100))+
         toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Scene reflections',s.reflections)+
-        toggle('optics','Sun shafts and contact shadows',s.optics)+
+        (s.quality?toggle('optics','Sun shafts and contact shadows',s.optics):'')+
         toggle('fps','Performance monitor',s.fps)+
-        '<p class="explain">Light skips atmospheric effects. Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>'+
+        '<p class="explain">Light skips atmospheric effects. Sun shafts need sun shadows. Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>'+
         (this.app.lastSession?`<details class="trace"><summary>Last session</summary><p class="explain">If the game stopped by itself, copy this into your report. It stays on this device.</p>${button('copy-session','Copy the report','check','text quiet')}<pre id="last-session"></pre></details>`:''),
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
@@ -572,6 +572,12 @@ export class Pages{
       if(k==='live'){
         this.page.innerHTML=this.preferences()
         this.page.querySelector<HTMLInputElement>('[data-setting=live]')?.focus({preventScroll:true})
+      }
+      // Light has no sun shafts to switch.
+      if(k==='quality'){
+        this.page.innerHTML=this.preferences()
+        this.sessionText()
+        requireNode('quality').focus({preventScroll:true})
       }
       return
     }

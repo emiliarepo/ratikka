@@ -501,7 +501,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const track=createTrack(rails,paths,table,{mobile:pointer.matches,stream:true,streamPlatforms:true})
   const fleet=new Fleet(routes)
   fleet.setRoute('12-0')
-  const optics=createOptics(display,scene,camera,sky,city)
+  const optics=createOptics(display,scene,camera,sky,city,mobileBoot)
   const lighting=createLighting(city.ground,settings,optics.supported)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const surroundings=createSurroundings(display,scene,city,sky.u)
@@ -569,6 +569,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let ctx:SceneFrame
   const cadence=createCadence()
   let adaptive=false
+  // Drawing-buffer pixels per CSS pixel for a render scale.
+  function density(scale:number){
+    const detail=settings.quality,coarse=pointer.matches
+    const ceiling=settings.ultra?8.3e6:[1.17e6,2.1e6,coarse?3e6:4.4e6][detail]
+    const cap=settings.ultra?2:coarse?[1,1.15,1.35][detail]:[1,1.15,1.7][detail]
+    return Math.min(Math.sqrt(ceiling/(innerWidth*innerHeight)),Math.min(devicePixelRatio,cap)*scale)
+  }
   function resize(){
     const detail=settings.quality
     const px=innerWidth*innerHeight
@@ -577,10 +584,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     city.setMobile(coarse)
     adaptive=canSharpen(settings,coarse,devicePixelRatio,px)
     cadence.reset()
-    const ceiling=settings.ultra?8.3e6:[1.17e6,2.1e6,4.4e6][detail]
-    const dprCap=settings.ultra?2:coarse?[1,1.15,1.35][detail]:[1,1.15,1.7][detail]
-    const effective=Math.min(Math.sqrt(ceiling/px),Math.min(devicePixelRatio,dprCap)*settings.resolution)
-    display.setPixelRatio(effective)
+    display.setPixelRatio(density(settings.resolution))
     display.setSize(innerWidth,innerHeight,false)
     optics.resize()
     display.shadowMap.enabled=settings.shadows
@@ -738,7 +742,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface){
     if(adaptive){
       const ratio=cadence.sample(dt)
-      if(ratio!==undefined)display.setDrawingBufferSize(innerWidth,innerHeight,ratio)
+      if(ratio!==undefined)display.setDrawingBufferSize(innerWidth,innerHeight,density(ratio))
     }
     display.info.reset()
     const menu=game.mode==='menu'
@@ -782,7 +786,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The camera can fly across a covered area while the timetable is paused.
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     const coarse=pointer.matches
-    const quality=settings.optics===false||(coarse&&settings.quality<2)?0:settings.ultra?3:settings.quality
+    const quality=settings.optics===false||settings.quality<1?0:settings.ultra?3:settings.quality
     const p=camera.position
     eastScenery?.updateTracks(p)
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31

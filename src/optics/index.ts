@@ -8,14 +8,15 @@ import {field, gather, settle, smooth, extract, blur, composite} from './shaders
 // The stage owns the lights, reflection camera, exposure and drawing buffer.
 // Only the main camera goes through this chain.
 export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.PerspectiveCamera,
-                             sky:Sky, city?:LightCity&CasterCity) {
+                             sky:Sky, city?:LightCity&CasterCity, phone=false) {
   const size = new T.Vector2()
   const gl = renderer.getContext()
   const samples:unknown = 'getInternalformatParameter' in gl && renderer.extensions.has('EXT_color_buffer_float') &&
     gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)
   const supported = samples instanceof Int32Array && samples.includes(4)
   const hdr = new T.WebGLRenderTarget(1, 1, {
-    type: T.HalfFloatType, samples: 4, depthTexture: new T.DepthTexture(1, 1)
+    // A phone's pixels are small. Two samples spare it a third of this target.
+    type: T.HalfFloatType, samples: phone && samples instanceof Int32Array && samples.includes(2) ? 2 : 4, depthTexture: new T.DepthTexture(1, 1)
   })
   const buffer = () => new T.WebGLRenderTarget(1, 1, {type:T.HalfFloatType, depthBuffer:false})
   const raw = buffer(), lighting = buffer(), bright = buffer(), wide = buffer(), glow = buffer()
@@ -76,6 +77,15 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     halo.setSize(spread.width,spread.height)
   }
 
+  // The targets come back at the next use. Three keeps them until told otherwise.
+  function release() {
+    if (!tier) return
+    tier = 0
+    for (const target of targets) target.dispose()
+    distance.release()
+    lights.release()
+  }
+
   function draw(material:T.ShaderMaterial,target:T.WebGLRenderTarget|null) {
     triangle.material = material
     renderer.setRenderTarget(target)
@@ -106,6 +116,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
 
   function render(ctx:LightTime&CinemaFrame,quality=2,blur=false) {
     if (!supported || quality < 1 || renderer.getRenderTarget()) {
+      if (quality < 1) release()
       renderer.render(scene,camera)
       return
     }

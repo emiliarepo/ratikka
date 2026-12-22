@@ -334,5 +334,5 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
     clearTimeout(timer)
     for(const resource of [g,shader,map,empty,surface,screenGeometry,settle])resource.dispose()
   }
-  return {draw,dispose}
+  return {draw,dispose,release:rest}
 }

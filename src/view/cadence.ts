@@ -1,19 +1,14 @@
-type Options = Readonly<{
-  quality: number
-  resolution: number
-  shadows: boolean
-  reflections: boolean
-}>
+type Options = Readonly<{resolution: number; ultra: boolean}>
 
 // The 91% touch preset sits between steps of the manual scale slider.
 // A custom scale always wins. Never persist an opportunistic increase.
 export function canSharpen(settings: Options, coarse: boolean, dpr: number, area: number): boolean {
-  return coarse && settings.quality === 0 && settings.resolution === .91 &&
-    !settings.shadows && !settings.reflections && dpr >= 2 && area > 0 && area <= 450000
+  return coarse && !settings.ultra && settings.resolution === .91 && dpr >= 2 && area > 0 && area <= 450000
 }
 
-/** Drawing-buffer scale while the frame rate is good, ordinary or poor. */
-const scale = {sharp: 1.05, plain: .91, soft: .7}
+/** Render scale from the poorest frame rate to the best. A phone starts at the
+ * plain picture and earns the finer ones by holding 60 frames a second. */
+const scale = {soft: .7, plain: .91, sharp: 1.25, fine: 1.6}
 
 export function createCadence() {
   let level: keyof typeof scale = 'plain'
@@ -49,11 +44,12 @@ export function createCadence() {
       const rate = frames / elapsed, misses = late / frames
       clearWindow()
       stable = rate >= 56 && misses <= .04 ? stable + 1 : 0
-      if (level === 'sharp') {
+      if (level === 'sharp' || level === 'fine') {
         if (rate < 48 || misses >= .16) {
           required = Math.min(60, required * 5)
-          return go('plain')
+          return go(level === 'fine' ? 'sharp' : 'plain')
         }
+        if (level === 'sharp' && stable >= required * 2) return go('fine')
       } else if (level === 'plain') {
         if (stable >= required * 2) return go('sharp')
         if (helpless || rate >= 28) {
