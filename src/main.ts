@@ -14,6 +14,7 @@ import {releases} from './ui/releases.js'
 import {createSteady,settled} from './core/steady.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
 import {cameras} from './scene/lens.js'
+import type {Antics,Word} from './scene/antics/index.js'
 import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
 import {el,requireNode as get} from './ui/art.js'
@@ -179,6 +180,9 @@ export class Player{
   get metro(){return this.subway?.world}
   /** The duty being driven. It stays after the last stop, until the vehicle moves on to something else. */
   shift:DriverShift|null=null
+  private antics?:Antics
+  /** Counts journeys, so that a word typed in one does not start in the next. */
+  private journeys=0
   get shiftSkip(){
     const due=this.metro?undefined:this.shift?.departure,g=this.game
     return due!==undefined&&g.mode==='drive'&&Math.abs(g.train.speed)<.02&&due-g.clock>45?due-20:null
@@ -257,7 +261,10 @@ export class Player{
     this.playing=false
     this.motionPaused=false
     this.last=0;this.nextSave=0;this.nextMap=0
-    installCodes({furrymode:()=>setCostumes(!costumesEnabled())})
+    installCodes({
+      furrymode:()=>setCostumes(!costumesEnabled()),
+      sauna:()=>void this.antic('sauna'),lokki:()=>void this.antic('lokki'),curling:()=>void this.antic('curling'),
+    })
     this.input=new Controls(this)
     this.tickets=new Tickets(this,{read:()=>getItem('ticket'),write:value=>{putItem('ticket',value)}})
     this.hud=new HUD(this)
@@ -418,9 +425,26 @@ export class Player{
     }catch(error){fatal(error)}
     finally{this.loading=false}
   }
+  /** Switch one of the typed words on or off. Its code loads with the first word. */
+  private async antic(word:Word){
+    if(!this.playing||this.loading)return
+    const {journeys}=this
+    try{
+      const {createAntics}=await import('./scene/antics/index.js')
+      if(journeys===this.journeys)(this.antics??=createAntics(this)).toggle(word)
+    }catch(error){
+      console.warn('Typed word unavailable',error)
+    }
+  }
+  /** Every journey starts without them. */
+  calm(){
+    this.journeys++
+    this.antics?.reset()
+  }
   private async continueMetro(saved:MetroSave){
     // Stop title tile eviction while resolving an east access snapshot.
     if(this.loading||this.metro)return
+    this.calm()
     await this.loadJourney('Resuming your Metro journey',async()=>{
       try{
         await this.connectMetro()
@@ -482,6 +506,7 @@ export class Player{
     this.title.update()
   }
   menu(){
+    this.calm()
     this.loading=this.playing=false
     this.input.clear()
     this.pages.hide()
@@ -564,6 +589,7 @@ export class Player{
   }
   async start(options:Start){
     if(this.loading)return
+    this.calm()
     void this.askWeather()
     const former=this.game.mode
     const home=options.mode==='menu'
@@ -768,6 +794,7 @@ export class Player{
       if(g.walking&&g.walker)g.walker.pitch=-.055
       if(g.standing&&g.rider){g.rider.pitch=-.105;g.rider.bearing=g.train.flip?Math.PI:0}
     }else if(a==='bell'&&g.mode==='drive'){this.score.soften(2.9);s.sound.bell();g.lastBellTime=s.ctx.time}
+    else if(a==='bell'&&w)this.antics?.water()
     else if(a==='reverse'&&!w&&g.mode==='ride'&&g.atEnd)
       this.start({mode:g.mode,key:s.table.turns[g.key]?.to??other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
     this.hud.timer=0

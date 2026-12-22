@@ -8,6 +8,7 @@ import {assertPaths,routesFrom} from '../web/core/route.js'
 import {createHetki} from '../web/life/encounters/index.js'
 import {castPose} from './fixtures/cast.mjs'
 import {street,jokeriStreet,onStage} from '../web/life/encounters/street.js'
+import {setPieceSites} from '../web/life/encounters/setpieces.js'
 import {luxSites,regionalLights} from '../web/life/encounters/lux.js'
 import {winterLights} from '../web/life/encounters/winter.js'
 import {batches} from '../web/life/people/kit.js'
@@ -89,8 +90,8 @@ test('Street casts replay by clock at both rates and keep the boarding strip cle
     assert.ok(d&&d.s!==undefined,code)
     const p=routes[d.track].pose(d.s+along),key=d.track
     load(p.x,p.z)
-    // Only this stop's cast. A neighbouring platform can have its own in view.
-    const h=createHetki({paths:{platforms:[d]},routes,ground})
+    // Only this stop's cast. A neighbouring platform can have its own in view, and ships pass far out at sea.
+    const h=createHetki({paths:{platforms:[d]},routes,ground,pieces:setPieceSites.filter(s=>!s.water)})
     t.after(()=>h.dispose())
     let hour=8
     while(hour<22&&!onStage(code,key,hour))hour+=.5

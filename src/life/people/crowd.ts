@@ -97,13 +97,13 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     return slot
   }
   function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null){
-    const {id,x,y,z,pose,officer,robe,wears,tall,dress,stage}=person
+    const {id,x,y,z,pose,officer,robe,towel,wears,tall,dress,stage}=person
     if(eye&&!moved&&last&&Math.hypot(eye.x-last.x,eye.z-last.z)>40)moved=true
     if(eye)last={x:eye.x,y:eye.y,z:eye.z}
     const cycling=pose==='cycle',sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
-    const suit=costumesEnabled()&&!robe&&!wears&&!cycling
-    const key=season+(officer?'o':'')+(robe?'r':'')+(cycling?'c':'')+(wears??'')+(suit?'f':'')+(stage??'')+(tall?`t${tall.toFixed(3)}`:'')+(dress?`${dress.top},${dress.bottom},${dress.scarf},${dress.cap},${dress.second},${dress.paint},${dress.kind}`:'')+(sitting?' s':'')
+    const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling
+    const key=season+(officer?'o':'')+(robe?'r':'')+(towel?'w':'')+(cycling?'c':'')+(wears??'')+(suit?'f':'')+(stage??'')+(tall?`t${tall.toFixed(3)}`:'')+(dress?`${dress.top},${dress.bottom},${dress.scarf},${dress.cap},${dress.second},${dress.paint},${dress.kind}`:'')+(sitting?' s':'')
     let body=bodies.get(id)
     const slot=glide?.slot??-1
     if(body&&body.seen>=round-1)known++
@@ -120,8 +120,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     }})
   }
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
-    const {officer,robe,wears,pose,tall,dress,stage}=person
-    const look=lookOf(id,season,{officer,robe,cycling:pose==='cycle',wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
+    const {officer,robe,towel,wears,pose,tall,dress,stage}=person
+    const look=lookOf(id,season,{officer,robe,towel,cycling:pose==='cycle',wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     // Nobody leans back on a backpack.
     if(pose==='sit')look.bag='none'
     // A long skirt would hang into the wheels.
