@@ -18,9 +18,7 @@ export const itisVestibule={
   // This is its observed corner only, not a second selectable game exit.
   mall:{id:'w52087497',toward:[112.88,47.41] as Q},
 }
-export const streetTie={at:derivedStreets.A[0],packedY:10.493}
 const colors=[0xa48676,0xa6a597,0x939390,0xb3ada1,0x8c8780]
-const step=.075
 const pitch=3.0
 const bins=new Map<string,Face[]>()
 const key=(x:number,z:number)=>Math.floor(x/pitch)+':'+Math.floor(z/pitch)
@@ -64,19 +62,6 @@ export function itisProofFoot([x,y,z]:Point,radius=.32) {
     if(near===undefined||Math.abs(near-h)>.098)return
   }
   return h
-}
-
-export function advanceItisProof(from:Point,x:number,z:number):Point|undefined{
-  const d=Math.hypot(x-from[0],z-from[2])
-  let y=itisProofFoot(from)
-  if(y===undefined||!Number.isFinite(d)||d>1.3)return
-  const n=Math.max(1,Math.ceil(d/step))
-  for(let i=1;i<=n;i++){
-    const t=i/n,h=itisProofFoot([from[0]+(x-from[0])*t,y,from[2]+(z-from[2])*t])
-    if(h===undefined||Math.abs(h-y)>Math.max(.00002,.19*d/n))return
-    y=h
-  }
-  return [x,y,z]
 }
 
 export function itisStreetRoute(door:Door) {

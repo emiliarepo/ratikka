@@ -230,7 +230,7 @@ export function boreDrawPlan(directions:readonly Direction[],stations:readonly S
 }
 
 export function createBores(directions:readonly Direction[],stations:readonly Station[],quality:'light'|'high',
-                            pocket?:TapiolaPocket,build:'all'|'visible'|'nearby'='all'){
+                            pocket?:TapiolaPocket){
   const group=new Group(),map=aggregate()
   const plan=boreDrawPlan(directions,stations)
   const track=(id:number)=>plan.find(p=>p.direction===id)!.track
@@ -254,8 +254,7 @@ export function createBores(directions:readonly Direction[],stations:readonly St
     const part=new Group(),centre=track.pose((a+b)/2),radius=(b-a)/2
     group.add(part)
     const chunk=Object.freeze({group:part,centre,radius,owner:Object.freeze(owner)})
-    part.visible=build==='all'
-    if(part.visible)compile(chunk)
+    part.visible=false
     return chunk
   })
   // A lining is only seen from its own tunnel, a hall or an open mouth. From
@@ -292,7 +291,7 @@ export function createBores(directions:readonly Direction[],stations:readonly St
         group.visible=height<15&&distance<190&&!shut
         if(group.visible)compile(chunk)
         // Keep two extra 72 m sections behind a reversing train.
-        else if(build==='nearby'&&distance>190+144&&group.children.length){
+        else if(distance>190+144&&group.children.length){
           release.get(group)?.()
           release.delete(group)
           group.clear()

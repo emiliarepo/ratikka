@@ -20,9 +20,6 @@ export const centralStreetThreshold={
   outward:[-Math.sin(.064),-Math.cos(.064)] as const,
   halfWidth:1.6,
 }
-// Concrete offset east of the upper escalators, matching the operator's
-// December 2025 bottom-up photo. Its treads, not a ramp, support the walker.
-export const centralUpperTreadOffset=2.7
 export const centralUpperWorld=([s,y,d]:Point):Point=>
   [centralUpperFoot[0]+s*tx+d*nx,centralUpperFoot[1]+y,centralUpperFoot[2]+s*tz+d*nz]
 export function centralUpperLocal([x,y,z]:Point):Point{
