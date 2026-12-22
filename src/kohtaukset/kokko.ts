@@ -7,7 +7,7 @@ const RING=3.5
 /** A forest fire warning is in force, so the Midsummer bonfire is one tea light. */
 export const kokko:Scene={
   id:'kokko',station:'Rastila',x:9692,y:13.4,z:-3834,yaw:.2,room:4.2,length:32,
-  gate:{seasons:['summer'],fromHour:18,toHour:24},
+  gate:{seasons:['summer'],fromHour:22,toHour:1},
   build(part){
     const stump=part(8,({rod})=>{
       rod(0x6d4d33,new V(0,0,0),new V(0,.41,0),.23,.2,12)
@@ -29,7 +29,7 @@ export const kokko:Scene={
     const drop=part(16,({ball})=>ball(0x9fc4d6,0,0,0,.012,.02,.012))
     const warden=new Mover(1.25,0,0)
     let s=0
-    return ({t,dt,clock,base,player,floor,crowd,cast,say})=>{
+    return ({t,dt,clock,base,player,floor,crowd,cast,light,say})=>{
       const lit=s<19.6
       // Nothing goes on while somebody stands inside the safety distance.
       const inside=!!player&&Math.hypot(player.x,player.z)<2.5
@@ -55,7 +55,9 @@ export const kokko:Scene={
       }
       const y=floor(0,0)
       hearth(base,undefined,0,y,0)
-      if(lit){const f=1+.18*Math.sin(clock*13)+.1*Math.sin(clock*29);flame(base,undefined,0,y+.05,0,0,0,0,1,f,1)}
+      if(lit){const f=1+.18*Math.sin(clock*13)+.1*Math.sin(clock*29);flame(base,undefined,0,y+.05,0,0,0,0,1,f,1)
+        // From above the stones, or they would keep it all to themselves.
+        light(0,y+1.6,0,6.5,(11+1.5*(f-1)*5)*(1-.55*beat(s,18.4,99,1.2)),[1,.62,.24])}
       else if(s<24)for(let i=0;i<5;i++){
         const f=mod(clock*.5+i/5,1),k=(.4+f)*(1-Math.max(0,s-21)/3)
         if(k>0)puff(base,undefined,.06*Math.sin(clock*2+i),y+.1+f*.9,0,0,0,0,k,k,k)
