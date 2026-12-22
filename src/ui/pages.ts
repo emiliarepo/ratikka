@@ -48,7 +48,7 @@ interface PagesStage extends FinderStage {
   lens:Pick<Lens,'choose'>
 }
 interface PagesPlayer {
-  readonly lastSession?:string
+  readonly lastSessions?:string
   hasMetro?:boolean
   readonly metro?:MetroClient['world']
   stage:PagesStage
@@ -540,7 +540,7 @@ export class Pages{
         (s.quality>(touch?1:0)?toggle('optics','Sun shafts and contact shadows',s.optics):'')+
         toggle('fps','Performance monitor',s.fps)+
         '<p class="explain">'+(touch?'Sun shafts need High scenery on a phone or tablet, and sun shadows.':'Light skips atmospheric effects. Sun shafts need sun shadows.')+' Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>'+
-        (this.app.lastSession?`<details class="trace"><summary>Last session</summary><p class="explain">If the game stopped by itself, copy this into your report. It stays on this device.</p>${button('copy-session','Copy the report','check','text quiet')}<pre id="last-session"></pre></details>`:''),
+        (this.app.lastSessions?`<details class="trace"><summary>Last sessions</summary><p class="explain">If the game stopped by itself, copy this into your report. It covers up to three sessions, newest first, and stays on this device.</p>${button('copy-session','Copy the report','check','text quiet')}<pre id="last-session"></pre></details>`:''),
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
         toggle('invert','Invert vertical look',s.invert)+toggle('touch','Touch controls',s.touch)+
@@ -567,10 +567,10 @@ export class Pages{
   }
   private sessionText(){
     const text=this.page.querySelector('#last-session')
-    if(text)text.textContent=this.app.lastSession??''
+    if(text)text.textContent=this.app.lastSessions??''
   }
   private copySession(){
-    const box=this.page.querySelector('#last-session'),text=this.app.lastSession
+    const box=this.page.querySelector('#last-session'),text=this.app.lastSessions
     if(!box||!text)return
     // Without clipboard access, leave the text selected for the system's own copy.
     const byHand=()=>{getSelection()?.selectAllChildren(box);tell('Hold the selected text to copy it.')}

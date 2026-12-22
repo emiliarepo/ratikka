@@ -1,6 +1,7 @@
 // A short record of how far this session got, kept on the device. A phone that
 // kills the page says nothing, so the next visit can show the last step here.
-const slot='ratikka.v1.trace'
+// Closed sessions have their own slot, which is written once for each page.
+const slot='ratikka.v1.trace',shelf='ratikka.v1.trace.past',KEEP=3
 type Store=Pick<Storage,'getItem'|'setItem'>
 export type Facts=Readonly<Record<string,string|number|boolean>>
 export interface Report {
@@ -20,13 +21,16 @@ function report(value:unknown):value is Report{
 
 export function createTrace(store:Store|undefined,now=()=>performance.now(),date=()=>new Date()){
   const attempt=<R>(use:()=>R)=>{try{return use()}catch{return undefined}}
-  const saved:unknown=attempt(()=>JSON.parse(store?.getItem(slot)??'null'))
+  const read=(name:string):unknown=>attempt(()=>JSON.parse(store?.getItem(name)??'null'))
+  const saved=read(slot),shelved=read(shelf)
+  const past=[saved,...Array.isArray(shelved)?shelved as unknown[]:[]].filter(report).slice(0,KEEP)
+  attempt(()=>store?.setItem(shelf,JSON.stringify(past)))
   const current:Report={opened:date().toISOString(),ended:'open',steps:[],facts:{}}
   const stamp=()=>(now()/1000).toFixed(1)+' '
   const write=()=>attempt(()=>store?.setItem(slot,JSON.stringify(current)))
   return {
-    /** The session before this one, if this device has seen one. */
-    previous:report(saved)?saved:undefined,
+    /** The sessions before this one that the device still has, newest first. */
+    past,
     current,
     /** Call before the work it names, so an abrupt end points at that work. */
     step(name:string,facts:Facts={}){
@@ -53,6 +57,8 @@ export function createTrace(store:Store|undefined,now=()=>performance.now(),date
     end(how:Report['ended']){
       // A failure answers itself with a reload, which is no normal goodbye.
       if(current.ended===how||current.ended==='error'||current.ended==='graphics lost')return
+      // A page that closes is hidden after its goodbye.
+      if(current.ended==='closed'&&how==='background')return
       current.ended=how
       write()
     },

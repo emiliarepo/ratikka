@@ -1,3 +1,5 @@
+import type {Glide} from '../../life/glide.js'
+import {glideInstances} from '../../life/kit.js'
 import * as T from 'three'
 import {seed} from '../../life/kit.js'
 import {tint} from '../../life/vehicles.js'
@@ -144,7 +146,7 @@ const lamps:Readonly<Record<Make,readonly [number,number,number]>>={
 const liveries=[0xf1f1ee,0xe9e7e0,0xd8dadb,0xf3f3f1,0x3d5f8c,0xd98a45,0x55786a,0xa1493f,0xc9ced1,0x5a6067]
 
 export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;plough?:boolean;pitch?:number;braking?:boolean;d:number}
-export function createFleet(){
+export function createFleet(glide?:Glide){
   const group=new T.Group()
   group.name='Regional traffic'
   const paint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
@@ -159,6 +161,7 @@ vColor.rgb=color.rgb*mix(vec3(1.),instanceColor.rgb,step(.999,min(color.r,min(co
   const ink=new T.Color()
   function crowd(geometry:T.BufferGeometry,material:T.Material,size:number,name:string){
     let mesh=make(size)
+    const owners:number[]=[]
     function make(n:number){
       const m=new T.InstancedMesh(geometry,material,n)
       m.name=name;m.count=0;m.frustumCulled=false;m.matrixAutoUpdate=false;m.castShadow=false
@@ -180,6 +183,7 @@ vColor.rgb=color.rgb*mix(vec3(1.),instanceColor.rgb,step(.999,min(color.r,min(co
           mesh.count=old.count
           group.remove(old);old.dispose()
         }
+        owners[mesh.count]=glide?.slot??-1
         const m=mesh.instanceMatrix.array,o=mesh.count*16,s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
         m[o]=c*sx;m[o+1]=0;m[o+2]=-s*sx;m[o+3]=0
         m[o+4]=s*p*sy;m[o+5]=q*sy;m[o+6]=c*p*sy;m[o+7]=0
@@ -196,6 +200,7 @@ vColor.rgb=color.rgb*mix(vec3(1.),instanceColor.rgb,step(.999,min(color.r,min(co
           a.needsUpdate=true
         }
       },
+      step(){if(glide)glideInstances(mesh,owners,glide)},
       dispose(){mesh.dispose();geometry.dispose()},
     }
   }
@@ -209,7 +214,8 @@ vColor.rgb=color.rgb*mix(vec3(1.),instanceColor.rgb,step(.999,min(color.r,min(co
     group,
     get count(){return count},
     reset(){for(const m of all)m.reset();count=0},
-    add(a:FleetCar,eye:{x:number;y:number;z:number},night:number){
+    add(car:FleetCar,eye:{x:number;y:number;z:number},night:number){
+      const a=glide?.place('car',car)??car
       const type=makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
       const shape=type==='car'?(h>>>9)%3:type==='van'?3:type==='lorry'?4:type==='artic'?5:6
       ink.set(a.plough?0xf08a24:type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
@@ -227,6 +233,8 @@ vColor.rgb=color.rgb*mix(vec3(1.),instanceColor.rgb,step(.999,min(color.r,min(co
       else for(const side of [-w,w])light.add(px+c*side,py,pz-s*side,a.yaw,0,size,size,ink)
     },
     flush(){for(const m of all)m.flush()},
+    /** The second half of a step, in the frame after an update. */
+    step(){for(const m of all)m.step()},
     dispose(){for(const m of all)m.dispose();paint.dispose();glow.dispose();group.clear()},
   }
 }

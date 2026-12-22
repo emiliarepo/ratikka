@@ -200,7 +200,7 @@ export class CityView {
   private readonly unready=new Map<string,readonly T.Object3D[]>()
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
-  constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,weather:Sky,quality:Quality=1,mobile=false,
+  constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,private readonly weather:Sky,quality:Quality=1,mobile=false,
     metro?:{directions:readonly Direction[];stations:readonly Station[]},
     stationCut?:(x?:number,z?:number,size?:number)=>string,stationShells:readonly string[]=[],
     private readonly fitStreetTile?:(tile:Tile)=>Promise<Tile>,openUniversityA=false,openUniversityF=false,railwayHall=false,kalaStreetA=false,kalaNorthLift=false,kamppiD=false,
@@ -379,7 +379,7 @@ export class CityView {
     this.layers.terrain.add(this.terrain.distant)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
     this.layers.terrain.add(this.blades.group)
-    this.banks=createBanks(this.terrain.shared,paths.routes??{})
+    this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y))
     this.eaves=createRoofs(this.terrain.shared)
     this.layers.terrain.add(this.banks.group)
     this.layers.buildings.add(this.eaves.group)
@@ -704,6 +704,7 @@ export class CityView {
     // on the same frame at the 34 m streaming boundary.
     if(selected)this.busy=true
     else if(!skipProcess)this.process()
+    this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p))
     this.tapiolaRoom?.updateStreet(p,ctx.time,this.ground.tiles)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
     this.flora.update(ctx)
