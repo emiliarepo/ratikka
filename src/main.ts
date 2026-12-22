@@ -29,6 +29,7 @@ import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
 import type {MetroClient} from './metro/client.js'
 import {Tickets} from './tarkastus/index.js'
 import {lines as winterLines} from './talvi/index.js'
+import {captions as workCaptions} from './tyovaunut/index.js'
 import {caption} from './ui/caption.js'
 import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 
@@ -207,6 +208,7 @@ export class Player{
       else if(cue==='stopped')tell('The car blocks the track. Ring the bell, then report it.',4200)
       else if(cue!=='away'&&settings.captions)caption(winterLines[cue],4.5)
     }
+    stage.yard.on=stock=>{if(settings.captions)caption(workCaptions[stock],4)}
     this.title=new Title(this)
     this.pages=new Pages(this)
     this.menu()

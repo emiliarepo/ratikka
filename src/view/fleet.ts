@@ -12,7 +12,7 @@ import {displayService} from '../core/depot.js'
 import {numberFor,type Session,type SessionTraffic,type Train} from '../core/session.js'
 import type {Pose,Route,Routes} from '../core/route.js'
 import type {Rider,Position} from '../interior/index.js'
-import {interior,valmetLine,type Stock} from '../core/stock.js'
+import {interior,isWork,valmetLine,type Stock} from '../core/stock.js'
 import type {Service} from '../tram/index.js'
 import {sectionPoint} from '../valmet/spec.js'
 import {createTram as restaurantCar} from '../sparakoff/index.js'
@@ -28,7 +28,7 @@ interface Frame {
 }
 type Car=ReturnType<typeof makeCar>
 type Pooled=Car & {uid?:string,usedAt:number,posed?:boolean}
-type Visible={entry:SessionTraffic,train:Car,pos:Pose,dist:number}
+type Visible={entry:SessionTraffic,stock:Stock,train:Car,pos:Pose,dist:number}
 
 let kit:typeof import('../valmet/index.js')|undefined
 export async function loadValmet(){
@@ -191,7 +191,9 @@ export class Fleet{
     // tangent frame loses an entire adjacent tram around tight bends.
     for(let ti=0;ti<game.traffic.length;ti++){
       const entry=game.traffic[ti]
-      if(entry.uid===game.controlled||entry.uid===game.displaced)continue
+      const stock=entry.stock??'x54'
+      // Maintenance cars have their own yard in src/tyovaunut.
+      if(entry.uid===game.controlled||entry.uid===game.displaced||isWork(stock))continue
       const route=this.routes[entry.key]
       const pos=route.pose(entry.s)
       const dx=pos.x-here.x,dz=pos.z-here.z
@@ -206,11 +208,10 @@ export class Fleet{
         train.group.visible=true
         train.pose(entry.s,entry,ctx)
         this.addPassengers(train)
-        this.visible.push({entry,train,pos,dist})
+        this.visible.push({entry,stock,train,pos,dist})
         continue
       }
       const detail=dist<100*100&&game.mode==='walk'?'high':'low'
-      const stock=entry.stock??'x54'
       const key=stock==='sm5'?detail+'/sm5/'+route.key+'/'+numberFor(entry):detail==='high'?detail+'/'+stock+'/'+fleetFor(route.line)+'/'+numberFor(entry):detail+'/'+stock+'/'+fleetFor(route.line)
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
@@ -247,7 +248,7 @@ export class Fleet{
         train.posed=true
       }
       if(detail==='high')this.addPassengers(train)
-      this.visible.push({entry,train,pos,dist})
+      this.visible.push({entry,stock,train,pos,dist})
     }
     if(this.passengers.length||this.hadPassengers){
       this.carriages.update({...ctx,eye:here,people:this.passengers,cars:[]})
