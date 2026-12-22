@@ -1,10 +1,13 @@
+import {Solids} from '../web/core/solids.js'
+import {stepWalker} from '../web/core/stride.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,Group,Mesh,MeshBasicMaterial} from 'three'
+import {Box3,BoxGeometry,BufferAttribute,BufferGeometry,Group,Mesh,MeshBasicMaterial,Triangle,Vector3} from 'three'
 import type {Berth} from '../web/rata/berths.js'
 import {finish} from '../web/rata/ground-cuts.js'
 import {status,timetabled,timeOf} from '../web/rata/departures.js'
-import {furnish} from '../web/rata/platform-fittings.js'
+import {furnish,survey,type Spot} from '../web/rata/platform-fittings.js'
+import {heightOn} from '../web/rata/platform-ground.js'
 
 const context=new Proxy({},{get:()=>()=>undefined,set:()=>true})
 Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>context})}})
@@ -31,6 +34,27 @@ test('an open platform gets furniture and lamp posts along its middle, clear of 
   assert(f.batch.lamps.length>=6)
   assert(filled(f)>50)
   for(let z=-100;z<100;z+=.25)for(const x of [2.2,3.4,9.2,10.4])assert(!f.blocked(x,z))
+  f.dispose()
+})
+
+test('a passenger goes round everything on the platform instead of stopping at it',()=>{
+  const f=lit(new Group())
+  const ground={rata:{standing:()=>f.standing},move(p:{x:number;z:number},dx:number,dz:number){
+    if(f.blocked(p.x+dx,p.z+dz))return false
+    p.x+=dx;p.z+=dz
+    return true
+  }}
+  assert(f.standing.length>10)
+  for(const hz of [60,120])for(const x of [middle,middle+.2,middle-.15])for(const way of [1,-1]){
+    const solids=new Solids(ground),velocity={x:0,z:0},p={x,y:f.standing[0].y,z:-99*way,bearing:way>0?Math.PI:0}
+    for(let i=0;i<hz*110;i++){
+      const from={x:p.x,y:p.y,z:p.z}
+      stepWalker(p,velocity,{forward:1},1/hz,ground)
+      solids.guide(p,from,1/hz)
+      assert(!f.blocked(p.x,p.z))
+    }
+    assert(p.z*way>99,`Stopped at ${p.z} from ${x}`)
+  }
   f.dispose()
 })
 
@@ -77,10 +101,96 @@ test('boards show the timetable, a delay and a cancelled train',()=>{
   const asked:unknown[]=[],row={scheduled:45240,departure:45250}
   const next=(...at:unknown[])=>{asked.push(at);return [row]}
   const source=timetabled({next} as unknown as Parameters<typeof timetabled>[0]),[train]=source(berth,45000)
-  assert.deepEqual(asked,[['I-0',3,45000,2]])
+  assert.deepEqual(asked,[['I-0',3,45000,1]])
   assert.deepEqual(train,{line:'I',to:berth.to,scheduled:45240,expected:45250,track:'3',cancelled:false})
   assert.deepEqual(status(train),{time:'12:34',struck:false,notes:[]})
   assert.deepEqual(status({...train,expected:45600}),{time:'12:34',struck:true,notes:['12:40']})
   assert.deepEqual(status({...train,cancelled:true}).notes,['Peruttu','Inställt'])
   assert.equal(timeOf(86400+300),'0:05')
+})
+
+/** Repeatable numbers from 0 to 1. */
+function dice(seed:number){
+  return ()=>(seed=(seed*48271)%2147483647)/2147483647
+}
+
+test('the floor lookup gives what going through every triangle gives',()=>{
+  const roll=dice(7)
+  for(const [w,l] of [[12,260],[300,9],[40,40]]){
+    // A bumpy strip in overlapping triangles, where the first one counts.
+    const points=Array.from({length:90},():[number,number,number]=>[5000+roll()*w,roll(),-900+roll()*l])
+    const faces=Array.from({length:400},()=>[0,1,2].map(()=>Math.floor(roll()*90)))
+    const quick=heightOn(points,faces)
+    const plain=(x:number,z:number)=>{
+      for(const face of faces){
+        const [a,b,c]=face.map(i=>points[i]),u=b[0]-a[0],v=b[2]-a[2],r=c[0]-a[0],s=c[2]-a[2],det=u*s-r*v
+        if(Math.abs(det)<1e-8)continue
+        const t=((x-a[0])*s-(z-a[2])*r)/det,q=((z-a[2])*u-(x-a[0])*v)/det
+        if(t>=0&&q>=0&&t+q<=1)return a[1]+t*(b[1]-a[1])+q*(c[1]-a[1])
+      }
+    }
+    let hits=0
+    for(let i=0;i<4000;i++){
+      const x=5000+w*(roll()*1.1-.05),z=-900+l*(roll()*1.1-.05),y=plain(x,z)
+      assert.equal(quick(x,z),y)
+      if(y!==undefined)hits++
+    }
+    assert(hits>1000)
+    for(const [x,y,z] of points)assert.equal(quick(x,z),plain(x,z),`corner at height ${y}`)
+  }
+})
+
+test('the search for free spots finds what looking at every triangle finds',()=>{
+  const roll=dice(11),root=new Group()
+  for(let n=0;n<6;n++){
+    const p=new Float32Array(9*700)
+    for(let i=0;i<p.length;i+=9){
+      const at=[roll()*140-70,roll()*7,roll()*240-120],size=i%90?1.5:60,flat=i%4===0
+      for(let j=0;j<9;j++)p[i+j]=at[j%3]+(j%3===1&&flat?0:(roll()-.5)*size)
+    }
+    const shape=new BufferGeometry().setAttribute('position',new BufferAttribute(p,3))
+    if(n%2)shape.setIndex(Array.from({length:p.length/3},(_,i)=>p.length/3-1-i))
+    const mesh=new Mesh(shape,new MeshBasicMaterial())
+    mesh.position.set(n,.1*n,3*n);mesh.rotation.y=n
+    root.add(mesh)
+  }
+  const spots=()=>Array.from({length:120},(_,i):Spot=>{
+    const x=(i%3-1)*17,y=.55,z=i*1.9-115
+    return {berth,r:0,s:0,at:[x,y,z],box:new Box3(new Vector3(x-.4,y+.14,z-.4),new Vector3(x+.4,y+2.3,z+.4)),
+      hanging:new Box3(new Vector3(x-1,y+2.36,z-1),new Vector3(x+1,y+2.94,z+1)),blocked:false,crowded:false,roof:Infinity}
+  })
+  const quick=spots(),plain=spots(),found=finish(survey(root,quick))
+  const all=new Box3(),benches:Vector3[]=[],t=new Triangle()
+  for(const {box} of plain)all.union(box)
+  all.expandByVector(new Vector3(10,0,10));all.max.y+=9
+  root.traverse(o=>{
+    if(!(o instanceof Mesh)||!(o.geometry instanceof BufferGeometry))return
+    const shape=o.geometry,position=shape.getAttribute('position')
+    for(let i=0;i<position.count;i+=3){
+      for(const [j,v] of [t.a,t.b,t.c].entries())v.fromBufferAttribute(position,shape.index?.getX(i+j)??i+j).applyMatrix4(o.matrixWorld)
+      const b=new Box3().setFromPoints([t.a,t.b,t.c])
+      if(!b.intersectsBox(all))continue
+      for(const spot of plain){
+        const [x,y,z]=spot.at
+        if(b.min.x>x+10||b.max.x<x-10||b.min.z>z+10||b.max.z<z-10)continue
+        const above=b.min.y-y
+        if(b.max.y-b.min.y<.02&&above>.38&&above<.58&&b.max.x-b.min.x+b.max.z-b.min.z<6){
+          const m=t.getMidpoint(new Vector3())
+          if(!benches.some(v=>Math.hypot(v.x-m.x,v.z-m.z)<1))benches.push(m)
+        }
+        spot.blocked||=spot.box.intersectsTriangle(t)
+        spot.crowded||=spot.hanging.intersectsTriangle(t)
+        const u=t.b.x-t.a.x,v=t.b.z-t.a.z,r=t.c.x-t.a.x,s=t.c.z-t.a.z,det=u*s-r*v
+        if(Math.abs(det)<1e-6)continue
+        const p=((x-t.a.x)*s-(z-t.a.z)*r)/det,q=((z-t.a.z)*u-(x-t.a.x)*v)/det,h=t.a.y+p*(t.b.y-t.a.y)+q*(t.c.y-t.a.y)
+        if(p>=0&&q>=0&&p+q<=1&&h>y+2.4)spot.roof=Math.min(spot.roof,h)
+      }
+    }
+  })
+  const state=({blocked,crowded,roof}:Spot)=>[blocked,crowded,roof]
+  assert.deepEqual(quick.map(state),plain.map(state))
+  assert.deepEqual(found,benches.map(v=>v.toArray()))
+  assert(found.length>5)
+  for(const is of [(s:Spot)=>s.blocked,(s:Spot)=>s.crowded,(s:Spot)=>s.roof<Infinity])
+    assert(quick.some(is)&&!quick.every(is))
 })

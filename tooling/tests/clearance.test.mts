@@ -1,0 +1,135 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {PerspectiveCamera,Vector3} from 'three'
+import {Clearance,Lane,posts,wires,type ClearGround,type ClearTile} from '../web/view/clearance.js'
+import {Flight} from '../web/lento/flight.js'
+import {Lens,type CameraGame} from '../web/view/lens.js'
+import {Avatar} from '../web/life/index.js'
+import {metroCamera} from '../web/metro/camera.js'
+import type {MetroJourney} from '../web/metro/journey.js'
+
+type Prop=NonNullable<ClearTile['props']>[number]
+const block=(x0:number,z0:number,x1:number,z1:number,top:number):ClearTile['buildings'][number]=>({top,rings:[[[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]]]})
+const light=(x:number,z:number):Prop=>['light',x,0,z,0,1]
+const city=(tile:ClearTile,surface:ClearGround['surface']=()=>({y:0,blocked:false}))=>({
+  meta:{sea:-5,bounds:[-900,-900,900,900] as [number,number,number,number]},tiles:new Map([['0_0',tile]]),surface
+} satisfies ClearGround&{meta:object})
+const settings={fov:66,reduced:false,touch:false}
+
+function follow(ground:ClearGround,hz:number,seconds:number,step:(p:{x:number;y:number;z:number;bearing:number;pitch:number},t:number)=>void){
+  Object.assign(globalThis,{innerWidth:1440,innerHeight:900})
+  const eye=new PerspectiveCamera(),lens=new Lens(eye,ground),p={x:50,y:0,z:50,bearing:0,pitch:0}
+  const game={mode:'walk',walking:true,view:'follow',walker:p,velocity:{x:0,z:0}} as unknown as CameraGame
+  const seen=[]
+  for(let i=0;i<=hz*seconds;i++){
+    step(p,i/hz)
+    lens.update(game,{player:null},1/hz,settings,{})
+    seen.push({arm:Math.hypot(eye.position.x-p.x,eye.position.z-p.z),eye:eye.position.clone(),
+      feet:new Vector3(p.x,p.y,p.z).project(eye).y,shown:game.showAvatar!==false})
+  }
+  return seen
+}
+const jump=(values:readonly number[],hz:number)=>Math.max(...values.slice(2).map((v,i)=>Math.abs(v-2*values[i+1]+values[i])*hz))
+
+for(const hz of [15,60]){
+  test(`${hz} Hz: a row of thin poles never moves the camera in and out`,()=>{
+    const props=Array.from({length:12},(_,i)=>light(50.6,30+i*4))
+    const seen=follow(city({buildings:[],props}),hz,16,(p,t)=>{p.z=80-t*2.5})
+    const arms=seen.map(s=>s.arm)
+    assert.ok(Math.min(...arms)>3.5,`arm ${Math.min(...arms)}`)
+    assert.ok(jump(arms,hz)<1)
+  })
+  test(`${hz} Hz: turning with the back to a wall eases the arm in and keeps the feet`,()=>{
+    const ground=city({buildings:[block(30,52,70,60,20)]}),clear=new Clearance(ground)
+    const seen=follow(ground,hz,8,(p,t)=>{p.bearing=-2+t*.5})
+    const arms=seen.map(s=>s.arm)
+    assert.ok(Math.min(...arms)<2.1&&Math.max(...arms)>3.5)
+    assert.ok(jump(arms,hz)<3,`jump ${jump(arms,hz)}`)
+    for(const {eye,feet,shown} of seen){
+      assert.ok(eye.z<52)
+      if(shown)assert.ok(feet>-1,`feet ${feet}`)
+    }
+    assert.ok(clear.reach({x:50,y:1.6,z:50},{x:50,y:1.6,z:56})-2<1e-9)
+  })
+  test(`${hz} Hz: an orbit past a roof keeps its centre and never jumps`,()=>{
+    const ground=city({buildings:[block(60,80,90,110,18)]}),clear=new Clearance(ground)
+    const b=new Flight({x:75,y:0,z:50,tx:0,tz:-1},ground,66,clear)
+    b.orbit={x:75,y:1.8,z:50};b.radius=45;b.armPitch=b.pitch=b.tilt=-.25;b.armYaw=b.yaw=b.heading=-1.5
+    const seen:Vector3[]=[]
+    for(let i=0;i<hz*28;i++){
+      b.step(1/hz,{})
+      const at=new Vector3(b.x,b.y,b.z)
+      seen.push(at)
+      assert.ok(!(b.x>60&&b.x<90&&b.z>80&&b.z<110&&b.y<18))
+      // The gaze still meets the centre.
+      const flat=Math.hypot(75-b.x,50-b.z)
+      assert.ok(Math.abs(b.y+flat*Math.tan(b.pitch)-1.8)<.05)
+    }
+    const arms=seen.map(p=>p.distanceTo(new Vector3(75,1.8,50)))
+    assert.ok(Math.min(...arms)<40)
+    for(let i=2;i<seen.length;i++){
+      const bend=seen[i].clone().addScaledVector(seen[i-1],-2).add(seen[i-2]).length()*hz
+      assert.ok(bend<12,`bend ${bend}`)
+    }
+  })
+  test(`${hz} Hz: bird mode goes round poles, over wires and under a bridge`,()=>{
+    const ground=city({buildings:[],props:[light(50,30)]},(_x,z,y=1/0)=>z<10&&z>0&&y>7?{y:8,blocked:false,object:{}}:{y:0,blocked:false})
+    const clear=new Clearance(ground)
+    clear.wires=()=>wires([{points:Array.from({length:30},(_,i)=>[30+i*2,0,20])}])
+    const b=new Flight({x:50,y:0,z:60,tx:0,tz:-1},ground,66,clear)
+    b.place(50.1,45,5.4);b.yaw=b.heading=0;b.pitch=b.tilt=0
+    let pole=9,wire=9,last=b.x
+    for(let i=0;i<hz*6;i++){
+      b.step(1/hz,{forward:1})
+      pole=Math.min(pole,Math.hypot(b.x-50,b.z-30))
+      wire=Math.min(wire,Math.hypot(b.y-5.5,b.z-20))
+      assert.ok(Math.abs(b.x-last)<.5)
+      last=b.x
+    }
+    assert.ok(b.z<-5&&b.y<7,'passed under the deck')
+    assert.ok(pole>.6&&wire>.4,`${pole} ${wire}`)
+  })
+  test(`${hz} Hz: shoes and body take a kerb without a jump`,()=>{
+    const rig=new Avatar({surface:(_x,z)=>({blocked:false,y:z<0?.17:0})}),p={x:0,y:0,z:1,bearing:0}
+    const heights:number[][]=[]
+    for(let i=0;i<hz*2;i++){
+      p.z-=1.4/hz;p.y=p.z<0?.17:0
+      const {y,footing}=rig.sample(p,1/hz)
+      heights.push([y,y+footing.rise(-.09,-.2),y+footing.rise(.09,.2)])
+    }
+    for(let i=1;i<heights.length;i++)for(let k=0;k<3;k++)assert.ok(Math.abs(heights[i][k]-heights[i-1][k])<=Math.max(.17*-Math.expm1(-15/hz),2/hz)+1e-9)
+    for(const y of heights.at(-1)??[])assert.ok(Math.abs(y-.17)<.001)
+  })
+}
+for(const hz of [15,60])test(`${hz} Hz: the eye climbs a Metro stair evenly`,()=>{
+  const person={x:0,y:0,z:0,bearing:0,pitch:0},eye=new PerspectiveCamera()
+  const rig=metroCamera({walking:true,person} as unknown as MetroJourney,eye,{fov:66,reduced:true})
+  const seen:number[]=[]
+  for(let i=0;i<hz*4;i++){
+    person.z-=1.2/hz
+    person.y=Math.max(0,Math.floor(-person.z/.3))*.17
+    rig.frame(1.6,undefined,1/hz,false)
+    seen.push(eye.position.y-1.66)
+    assert.ok(Math.abs(person.y-seen[i])<.25)
+  }
+  // A tread is 17 cm. No frame may pass on more of it than the ease allows.
+  const most=.25*-Math.expm1(-15/hz)
+  for(let i=1;i<seen.length;i++)assert.ok(seen[i]>=seen[i-1]&&seen[i]-seen[i-1]<most)
+})
+test('a lane change is smooth and waits for a clear gain',()=>{
+  const lane=new Lane(),run=(busy:number)=>lane.step([6.7,5.7],at=>at===6.7?busy:.1,1/30,1.8,false)
+  assert.equal(run(0),6.7)
+  for(let i=0;i<30;i++)assert.equal(run(.4),6.7)
+  let last=6.7
+  for(let i=0;i<150;i++){
+    const at=run(2)
+    assert.ok(last-at>=0&&last-at<.03)
+    last=at
+  }
+  assert.ok(last<5.75)
+})
+test('stop signs and masts stand where they are drawn',()=>{
+  const [mast,sign]=posts([[4,1,5]],[{origin:{x:0,y:0,z:0,tx:1,tz:0},sign:{width:3.8,side:1}}])
+  assert.deepEqual([mast.x,mast.z,mast.top],[4,5,9])
+  assert.ok(sign.x>5&&sign.z>1.4&&sign.z<3.8)
+})

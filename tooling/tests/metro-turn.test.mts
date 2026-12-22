@@ -204,3 +204,30 @@ test('Tapiola switch clearances include both edges of an M300 on approach, turna
     }
   }finally{bore.dispose()}
 })
+
+test('Trains through the Tapiola pocket roll on drawn rails with nothing across them',{skip:!geometryDir},()=>{
+  const {data,service}=geometry([]),pocket=service.tapiola!
+  const bore=createBores(data.directions,data.stations,'light',data.tapiolaPocket)
+  const {times}=pocket.duties[0],ray=new Raycaster(),down=new Vector3(0,-1,0)
+  ray.far=.7
+  try{
+    for(const [t,from,to] of [[times[0],110,430],[times[3],50,430]] as const){
+      const path=pocket.frame(pocket.duties[0],t,0).path!
+      let gaps=0
+      for(let s=from;s<to;s+=1.37){
+        const p=path.pose(s)
+        bore.update(p)
+        bore.group.updateMatrixWorld(true)
+        const meshes=bore.group.children.filter(g=>g.visible)
+        for(const r of [-.762,.762]){
+          ray.set(new Vector3(p.x-r*p.tz,p.y+.35,p.z+r*p.tx),down)
+          const height=.35-(ray.intersectObjects(meshes)[0]?.distance??1)
+          assert(height<.02,`something lies ${height.toFixed(2)} m above the rail at ${s.toFixed(0)} m, side ${r}`)
+          // A flangeway interrupts the rail, and so does an open blade, because blades do not move.
+          if(height<-.02)gaps++
+        }
+      }
+      assert(gaps<=5,`${gaps} places without a rail`)
+    }
+  }finally{bore.dispose()}
+})

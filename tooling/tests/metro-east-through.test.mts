@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {metroLayer} from '../web/kartta/index.js'
+import {drawnLines} from '../web/kartta/network.js'
+import {lineRows} from '../web/linjat/model.js'
+import {metroDirection} from '../web/finder/model.js'
 import {Dispatch} from '../web/metro/dispatch.js'
 import {isMetroSave,MetroJourney} from '../web/metro/journey.js'
 import {westernTracks} from '../web/metro/west-extension.js'
@@ -56,6 +59,9 @@ test('Both branches share Itäkeskus departures and keep their own terminal and 
   assert.equal(service.junction.size,3838)
   assert.equal(service.tapiola?.duties.length,876)
   assert.deepEqual(metroLayer(data,[],()=>true).services.map(s=>s.key).sort(),['M1-0','M1-1','M2-0','M2-1'])
+  const layer=metroLayer(data,[],()=>true)
+  const drawn=drawnLines(lineRows(layer.services.map(metroDirection),null),{routes:{}},layer.services)
+  assert.deepEqual(drawn.map(r=>[r.line,r.stops.at(-1)!.name]).sort(),[['M1','Vuosaari'],['M2','Mellunmäki']])
   const j=new MetroJourney(service,[])
   for(const line of ['M1','M2'] as const){
     const route=service.forLine(line)[0],next=route.next(15,36000,undefined,line)

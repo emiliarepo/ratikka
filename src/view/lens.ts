@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {cameraInCar, type makeCar} from './fleet.js'
-import {clamp,mix} from '../core/route.js'
+import {clamp,mix,smooth} from '../core/route.js'
 
 import type {Session,JourneyView,TrainView} from '../core/session.js'
-import type {Ground} from '../core/spatial.js'
 import type {Position} from '../interior/index.js'
 import {Passenger} from './passenger.js'
+import {Boom,Clearance,Corridor,Lane,type ClearGround,type View} from './clearance.js'
 import {HeadBob} from './bob.js'
+import {box,type Box} from '../lento/roofs.js'
+import {interior,isWork} from '../core/stock.js'
 import type {FlightInput} from '../lento/flight.js'
 import type {Bird} from '../lento/index.js'
 
@@ -18,6 +20,9 @@ export type CameraGame=Session & {showAvatar?:boolean}
 
 const mobile=globalThis.matchMedia?.('(pointer:coarse)')
 const target=new T.Vector3(),desired=new T.Vector3()
+const from=new T.Vector3(),probe=new T.Vector3()
+const shoulders=[0,-.45,.45,-.9,.9],verges=[6.7,5.7,4.8,3.8,0,7.7,8.7],widest=9.5
+const glances=[-.7,-.5,-.35,-.2,-.1,0,.1,.2,.35,.5,.7]
 const damp=(a:number,b:number,k:number,dt:number)=>mix(a,b,1-Math.exp(-dt*k))
 export const titleRear=(seconds:number)=>seconds>=28&&seconds<56
 export const cameras:TrainView[]=['cab','saloon','aisle','chase','exterior','front']
@@ -26,7 +31,12 @@ export class Lens{
   private passenger=new Passenger()
   private bob=new HeadBob()
   eye:T.PerspectiveCamera
-  ground:Pick<Ground,'surface'>
+  ground:ClearGround
+  readonly clearance:Clearance
+  private boom=new Boom()
+  private lane=new Lane()
+  private corridor=new Corridor()
+  private rise=0
   yaw=0; pitch=0; wheel=0
   smoothY:number|null=null
   cut=true
@@ -38,11 +48,11 @@ export class Lens{
   declare shiftY?:number
   declare w?:number
   declare h?:number
-  declare arm?:number
 
-  constructor(camera:T.PerspectiveCamera,ground:Pick<Ground,'surface'>){
+  constructor(camera:T.PerspectiveCamera,ground:ClearGround){
     this.eye=camera
     this.ground=ground
+    this.clearance=new Clearance(ground)
     this.horizon=false
     this.free=null
     this.lastFov=0
@@ -51,6 +61,7 @@ export class Lens{
     this.yaw=this.pitch=this.wheel=0
     this.smoothY=null
     this.cut=true
+    this.boom.reset();this.lane.reset()
     this.bob.reset()
   }
   /** Another same-Stage lens has smoothly carried the eye to this
@@ -146,27 +157,42 @@ export class Lens{
     eye.position.set(p.x,height,p.z)
     eye.rotation.set(p.pitch,-p.bearing,0,'YXZ')
     if(third){
-      const stop=clamp(3.8+this.wheel*2.6,1.2,5.2)
+      const full=clamp(3.8+this.wheel*2.6,1.2,5.2),cut=this.cut||opts.reduced
       const dir=eye.getWorldDirection(desired)
-      let clear=0
-      for(let d=.16;d<=stop+.16;d+=.16){
-        const x=p.x-dir.x*d,z=p.z-dir.z*d
-        const base=this.ground.surface(x,z)
-        if((base.blocked&&base.kind!=='water')||base.y>height-dir.y*d-.16)break
-        clear=d
+      from.set(p.x,height,p.z)
+      // Behind the walker, turned by `lead` and moved over by `aside`.
+      const behind=(lead:number,aside:number)=>{
+        const c=Math.cos(lead),s=Math.sin(lead),x=-dir.x*c+dir.z*s,z=-dir.z*c-dir.x*s
+        return probe.set(p.x+x*full-z*aside,height+(.207-dir.y)*full,p.z+z*full+x*aside)
       }
-      // Respect occluders immediately. Ease back out after passing a post.
-      this.arm=this.cut||opts.reduced||this.arm==null?clear:Math.min(clear,damp(this.arm,clear,9,dt))
-      clear=this.arm
-      eye.position.addScaledVector(dir,-clear)
-      eye.position.y+=clear*.207
+      const bodies=this.trams(g,p)
+      const aside=this.lane.step(shoulders,at=>{
+        const to=behind(0,at)
+        return Math.abs(at)*.25+this.clearance.crossed(from,to,.28)+.4*Math.max(0,full-this.clearance.reach(from,to,bodies))
+      },dt,5,cut)
+      const long=behind(0,aside).distanceTo(from)
+      const views=glances.map((lead):View=>[lead,this.clearance.reach(from,behind(lead,aside))])
+      // Kerbs come up in steps and a tram can arrive, so the arm eases in for them.
+      views.push([1e-3,Math.min(this.open(from,behind(0,aside),p.y),this.clearance.reach(from,behind(0,aside),bodies))])
+      // A tram that comes past from behind is seen a moment before it is there.
+      const soon=this.trams(g,p,.4)
+      if(soon.length)views.push([1e-3,this.clearance.reach(from,behind(0,aside),soon)])
+      const arm=this.boom.step(long,views,2.5,dt,cut)
+      eye.position.copy(from).lerp(behind(0,aside),arm/long)
       eye.rotation.x-=.113
-      g.showAvatar=clear>.88
+      // A short arm looks further down, so that the feet stay in the picture.
+      const lens=opts.fov*Math.PI/360-.05
+      const feet=(d:number)=>Math.atan((1.66+(.207-dir.y)*d)/d)-lens
+      const down=Math.max(0,feet(Math.max(arm,.5))-Math.max(0,feet(full)))
+      eye.rotation.x-=Math.min(.5,down)*smooth((arm-.9)/.5)
+      g.showAvatar=arm>(g.showAvatar===false?1:.85)
     }else{
       eye.position.x+=gait.side*Math.cos(p.bearing)
       eye.position.y+=gait.y
       eye.position.z+=gait.side*Math.sin(p.bearing)
-      eye.rotation.set(p.pitch+gait.pitch,-p.bearing,gait.roll,'YXZ')
+      const {lean}=opts.reduced||!g.aside?{lean:0}:g.aside.stumble
+      eye.position.y-=.09*lean
+      eye.rotation.set(p.pitch+gait.pitch-.13*lean,-p.bearing,gait.roll+.05*lean,'YXZ')
     }
     this.frame(opts.fov+(third?gait.fov*.65:this.wheel*19+gait.fov),0,0,third?.35:.14)
   }
@@ -206,17 +232,40 @@ export class Lens{
       const side=following?0:6.7
       const travel=dir*(following?-1:1)
       const distance=g.stock==='sm5'?54:following?30.7:32
-      const zoom=Math.exp(this.wheel*.43)
-      const a=route.pose(train.s+travel*(10+(distance-10)*Math.cos(this.yaw)*zoom),
-        side*Math.cos(this.yaw)+travel*(distance-10)*Math.sin(this.yaw)*zoom)
+      const zoom=Math.exp(this.wheel*.43),cut=this.cut||opts.reduced
+      const c=Math.cos(this.yaw),turn=travel*(distance-10)*Math.sin(this.yaw)*zoom
+      const at=train.s+travel*(10+(distance-10)*c*zoom)
       const b=route.pose(train.s+dir*(following?3:7))
       const high=clamp((following?6.56:3.64)+this.pitch*18,1.42,28)
-      desired.set(a.x,a.y+high,a.z)
-      const candidate=this.ground.surface(a.x,a.z)
-      if(candidate.blocked&&candidate.kind!=='water'||candidate.y>desired.y-.5){
-        const safe=route.pose(train.s+travel*distance*zoom,0)
-        desired.set(safe.x,safe.y+Math.max(high,5.1),safe.z)
+      // The space over the track is always free, so the arm reaches out from there.
+      const over=(lead:number)=>{
+        const p=route.pose(at+lead)
+        return from.set(p.x,p.y+high,p.z)
       }
+      const beside=(lead:number,lateral:number)=>{
+        const p=route.pose(at+lead,lateral*c+turn)
+        return probe.set(p.x,p.y+high,p.z)
+      }
+      this.corridor.look(at,[route.key,mode,dir,this.ground.tiles?.size,this.yaw.toFixed(1),zoom.toFixed(1),high.toFixed(0)].join(),s=>{
+        const p=route.pose(s),above=this.ground.surface(p.x,p.z)
+        const free=side||turn?this.clearance.reach(over(s-at),beside(s-at,side?widest:0)):Infinity
+        return {free,roof:above.y>p.y+2.5&&!above.missing?clamp(above.y-p.y-1.4,2.2,4.2):Infinity,
+          posts:side?verges.map(l=>{
+            // A wall draws the eye in, so look where it really stands.
+            const lateral=Math.max(0,Math.min(l,free-.6))
+            return this.clearance.crossed(beside(s-at-1.5,lateral).clone(),beside(s-at+1.5,lateral),.6)
+          }):[]}
+      })
+      // Trackside, drift clear of the masts and trees along the next stretch.
+      target.set(b.x,b.y+1.41,b.z)
+      const verge=side?this.lane.step(verges,l=>Math.abs(l-side)*.12+Math.max(0,l-this.corridor.width+.7)*.6+(this.corridor.posts[verges.indexOf(l)]??0)+
+        .6*this.clearance.crossed(target,beside(0,l),0)+
+        .8*this.clearance.crossed(beside(0,this.lane.value??side).clone(),beside(14*dir,l),.4),dt,1.8,cut):0
+      const long=beside(0,verge).distanceTo(over(0))
+      const arm=long>.1?this.boom.step(long,this.corridor.views,.35,dt,cut,.6):0
+      desired.copy(over(0))
+      if(long>.1)desired.lerp(beside(0,verge),arm/long)
+      desired.y+=this.headroom(b.y,desired,high,dt,cut)
       target.set(b.x,b.y+1.41,b.z)
       cam.position.lerp(desired,this.cut||opts.reduced?1:1-Math.exp(-18*dt))
       cam.lookAt(target)
@@ -226,6 +275,35 @@ export class Lens{
       const pulse=Math.sin(g.elapsed*11.713)*.00186*Math.min(1,Math.abs(train.speed)/7)
       cam.position.y+=pulse
     }
+  }
+  /** Trams near the walker, where they are now or a moment later. */
+  private trams(g:Session,p:Position,after=0):Box[]{
+    const list:Box[]=[]
+    for(const t of g.traffic??[])if(!isWork(t.stock))for(const {y,ring} of interior(t.stock).outline(g.routes[t.key],after?{...t,s:t.s+(t.speed??0)*after}:t,p,6))
+      if(Math.abs(y-p.y)<3)list.push(box(ring,[],y+3.7))
+    return list
+  }
+  /** Length of the way back from the walker before ground or a wall. A post is too thin to count. */
+  private open(a:T.Vector3,b:T.Vector3,floor:number){
+    const long=a.distanceTo(b),n=Math.ceil(long/.3)
+    let wall=0
+    for(let i=1;i<=n;i++){
+      const t=i/n,q=this.ground.surface(mix(a.x,b.x,t),mix(a.z,b.z,t),floor)
+      if(q.y>mix(a.y,b.y,t)-.2)return (i-1)*long/n
+      if(!q.blocked||q.kind==='water')wall=0
+      else if(++wall===3||i===n)return (i-wall)*long/n
+    }
+    return long
+  }
+  /** How far the eye must move up from rising ground or down from a bridge or tunnel over the track. */
+  private headroom(rail:number,eye:T.Vector3,high:number,dt:number,cut:boolean){
+    const {roof}=this.corridor
+    let goal=Math.min(0,roof-high)
+    if(roof===Infinity){
+      const own=this.ground.surface(eye.x,eye.z,rail)
+      if(own.kind!=='water'&&!own.missing)goal=Math.max(0,own.y+1.1-eye.y)
+    }
+    return this.rise=cut?goal:mix(this.rise,goal,-Math.expm1(-5*dt))
   }
   fly(state?:FreeCamera|null){
     const c=this.eye

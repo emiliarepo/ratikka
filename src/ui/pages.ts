@@ -3,7 +3,7 @@ import {RollingStock,labels} from './rolling.js'
 import {DOOR_DOCKING_METRES} from '../core/drive.js'
 import {pauseNavigation} from './pause-rows.js'
 import {lineBar} from '../linjat/index.js'
-import {reverse} from '../linjat/model.js'
+import {lineRows,reverse} from '../linjat/model.js'
 import {Finder} from '../finder/index.js'
 import {metroDirection} from '../finder/model.js'
 import type {MetroLine} from '../kartta/index.js'
@@ -123,7 +123,7 @@ export class Pages{
     const {meta,routes,network}=this.stage
     this.finder=new Finder(this)
     const pick=(p:Location|StopSelection)=>this.live?this.finder.tap(p):this.pick(p)
-    this.map=createMap(requireNode('atlas'),{meta,routes,network,onPick:pick,onStop:pick,
+    this.map=createMap(requireNode('atlas'),{meta,routes,network,offered:()=>lineRows(this.finder.directions,null),onPick:pick,onStop:pick,
       onDeck:(x,z)=>this.g.ground instanceof Ground&&this.g.ground.surface(x,z).kind!=='water',
       onOutside:()=>tell('Map only · Choose a spot on land or on a bridge.'),
       onTram:e=>this.finder.tap({entry:e})})

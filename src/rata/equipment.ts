@@ -5,7 +5,9 @@ import {Batch,group,paint,type Point} from '../view/mesh.js'
 const steel=0x747f7c, cable=0x353c3b, concrete=0x9b9990
 const contact=(z:number)=>z< -3020?5.518:5.98
 
-function gantry(m:Batch,[x,y,z,dx,dz,left,right,...drops]:number[]){
+type Shift=(x:number,z:number)=>readonly [number,number]
+
+function gantry(m:Batch,[x,y,z,dx,dz,left,right,...drops]:number[],shift:Shift){
   const at=(r:number,h:number):Point=>[x+dx*r,y+h,z+dz*r]
   for(const r of [left,right]){
     m.beam(at(r,-.75),at(r,.48),.56,.56,concrete)
@@ -19,16 +21,16 @@ function gantry(m:Batch,[x,y,z,dx,dz,left,right,...drops]:number[]){
     m.beam(at(a,i%2?8.68:8.1),at(a+step,i%2?8.1:8.68),.065,.065,steel)
   }
   for(let i=0;i<drops.length;i+=2){
-    const r=drops[i],h=drops[i+1]+contact(z+dz*r)
+    const mapped=drops[i],[u,v]=shift(x+dx*mapped,z+dz*mapped),r=(u-x)*dx+(v-z)*dz,h=drops[i+1]+contact(z+dz*r)
     m.beam(at(r,h),at(r,8.1),.04,.04,steel)
     m.beam(at(r,7.76),at(r,8.1),.15,.15,0x353c35)
   }
 }
 
-function messenger(m:Batch,row:number[]){
+function messenger(m:Batch,row:number[],shift:Shift){
   let previous:Point|undefined
   for(let i=0;i<row.length;i+=3){
-    const x=row[i],z=row[i+2],h=row[i+1]+contact(z),u=i/18
+    const [x,z]=shift(row[i],row[i+2]),h=row[i+1]+contact(z),u=i/18
     const top:Point=[x,h+1.24-1.6*u*(1-u),z]
     if(previous)m.wire(previous,top,.016,cable)
     if(i>0&&i<18)m.wire([x,h,z],top,.013,cable)
@@ -50,19 +52,19 @@ function signal(m:Batch,[x,y,z,tx,tz]:number[]){
 
 type Tile={x:number,z:number,draw:((m:Batch)=>void)[],mesh?:Mesh|null}
 
-export function equipment(value:unknown,root:Group):(x:number,z:number)=>void{
+export function equipment(value:unknown,root:Group,shift:Shift=(x,z)=>[x,z]):(x:number,z:number)=>void{
   if(value===undefined)return ()=>{}
   if(!record(value)||!list(value.gantries)||!list(value.wires)||!list(value.signals))
     throw Error('Bad railway equipment')
   const tiles=new Map<string,Tile>()
-  function add(row:number[],draw:(m:Batch,row:number[])=>void){
+  function add(row:number[],draw:(m:Batch,row:number[],shift:Shift)=>void){
     const x=Math.floor(row[0]/160)*160+80,z=Math.floor(row[2]/160)*160+80,key=x+','+z
     let tile=tiles.get(key)
     if(!tile){
       tile={x,z,draw:[]}
       tiles.set(key,tile)
     }
-    tile.draw.push(m=>draw(m,row))
+    tile.draw.push(m=>draw(m,row,shift))
   }
   for(const row of value.gantries){
     if(!numbers(row)||row.length<9||row.length%2!==1||row[6]<=row[5]||row[6]-row[5]>42.01)
