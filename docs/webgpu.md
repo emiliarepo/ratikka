@@ -14,6 +14,8 @@ A material that is not ported still draws, but plain: its `onBeforeCompile` hook
 | [warm.ts](../src/scene/warm.ts) | Builds the shaders of what the first picture shows. |
 | [dress.ts](../src/render/dress.ts) | `dress` gives a plain Three material nodes and a shape, and keeps the object. Use it where a landmark or a station makes a material first and paints it later. |
 | [passes.ts](../src/render/gpu/passes.ts) | `Pass` draws one node over a whole picture. `scenePicture` is a target for the city, `passPicture` and `numberPicture` are for passes. `look`, `pick` and `place` count from the lower left corner, as GLSL did. |
+| [film.ts](../src/render/film.ts) | The film curve and its inverse. The light pass uses it, and phones have it as their tone mapping. |
+| [lamplight.ts](../src/render/lamplight.ts) | Lamplight for phones only. `addLamplight` gives it to a shape and `lampLit` to a plain street material. |
 | [unported.ts](../src/render/gpu/unported.ts) | The list of what still holds GLSL. |
 
 ## Port a material

@@ -50,9 +50,11 @@ export function createFlora() {
     const meshes:[InstancedMesh,Uint8Array,Int32Array][]=[]
     for(const [key,items] of buckets) {
       const count=items.length
+      // Far trees turn towards whoever looks, so towards the sun they cast a whole crown.
+      const card=level===2&&blend!=='small'
       const mesh=new InstancedMesh(shapes[key],blend==='small'?small:blend?(level===0?near:proxy):materials[level],count)
       const ids=new Uint8Array(count),seeds=new Int32Array(count)
-      mesh.castShadow=level===0 && (woody(key)||key===4)
+      mesh.castShadow=card || level===0 && (woody(key)||key===4)
       mesh.receiveShadow=level===0
       for(let i=0;i<count;i++){
         const [plant,id]=items[i]
@@ -106,5 +108,5 @@ export function createFlora() {
     for(const tile of [...tiles.values()]) tile.dispose()
     for(const resource of [...shapes,...materials,near,proxy,small,map]) resource.dispose()
   }
-  return {makeTile,update,dispose,canopyLight:uniforms.canopyLight,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {makeTile,update,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

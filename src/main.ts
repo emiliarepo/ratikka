@@ -81,7 +81,7 @@ const qa=(local||desktop)&&new URLSearchParams(location.search).has('qa')
 const coarse=matchMedia('(pointer:coarse)').matches
 const defaults:Settings={
   calls:true,voices:true,captions:true,speech:.88,
-  quality:coarse?0:1,ultra:false,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
+  quality:coarse?0:1,ultra:false,optics:true,shadows:true,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
   touch:coarse,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true,minimap:true
 }
@@ -92,7 +92,8 @@ const strain=createStrain((()=>{try{return sessionStorage}catch{return undefined
 const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
 const least=()=>({quality:0,ultra:false,resolution:.75,shadows:false,reflections:false,optics:false} as const)
 const graphics=relievable<Settings>(settings,[
-  s=>s.quality||s.ultra?{quality:s.quality===2?1:0,ultra:false,resolution:Math.min(s.resolution,.91),reflections:false,optics:false}:least(),
+  s=>s.quality||s.ultra?{quality:s.quality===2?1:0,ultra:false,resolution:Math.min(s.resolution,.91),reflections:false,optics:false}:
+    s.shadows?{shadows:false,resolution:Math.min(s.resolution,.91)}:least(),
   least,
 ])
 const savedPreferences=getItem('preferences')
@@ -102,10 +103,21 @@ if(record(savedPreferences)){
   // was picked by the player, so it stays.
   if(!('live' in savedPreferences)&&(settings.season!==defaults.season||settings.weather!==defaults.weather))settings.live=false
 }
+// Phones used to start without sun shadows. Give them once to whoever never
+// chose another picture.
+if(coarse&&getItem('look')!==2){
+  const {quality,ultra,resolution,reflections}=defaults
+  if(settings.quality===quality&&settings.ultra===ultra&&settings.resolution===resolution&&settings.reflections===reflections)settings.shadows=true
+  putItem('look',2)
+  if(record(savedPreferences))putItem('preferences',settings)
+}
 const today=new Today()
 const followToday=()=>{if(settings.live)Object.assign(settings,{season:today.season,weather:today.weather})}
 followToday()
 if(coarse&&strain.crashes)graphics.ease(strain.crashes)
+// A phone that dropped the shadows more than once starts without them, until
+// a new version may do better.
+else if(coarse&&!settings.quality&&getItem('flat')===releases[0].version)graphics.ease()
 const theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
 // The slot in use, then the ones older editions wrote.
 const journeySlots=['session-east-both','session-east-trunk','session']
@@ -166,7 +178,10 @@ export class Player{
     const parts=this.stage.costly()
     if(this.metro&&graphics.view.reflections)parts.add('reflections')
     return parts
-  },line=>this.note(line,false),state=>putItem('steady',state)):undefined
+  },line=>this.note(line,false),state=>{
+    putItem('steady',state)
+    if(state.out.includes('shadows')&&(state.poor||state.wait>20000))putItem('flat',releases[0].version)
+  }):undefined
   nextMap:number
   stale:boolean
   interrupted:boolean
@@ -212,7 +227,7 @@ export class Player{
   constructor(stage:Stage){
     this.stage=stage
     // The stage reads this set on every frame, and the guard keeps it current.
-    if(this.steady)stage.relief.out=this.steady.out
+    if(this.steady)Object.assign(stage.relief,{out:this.steady.out,spent:this.steady.spent})
     this.game=stage.game
     this.settings=settings
     this.score=new Score(settings)
@@ -473,6 +488,7 @@ export class Player{
     if(name==='reduced')document.documentElement.classList.toggle('reduce',settings.reduced)
     if(['quality','resolution','shadows','reflections','optics'].includes(name)&&this.steady){
       putItem('steady',null)
+      putItem('flat',null)
       this.steady.choose(picture())
     }
     if(['quality','resolution','shadows','fov'].includes(name))this.stage.resize()
@@ -1002,7 +1018,7 @@ async function boot(){
   if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
-  if(graphics.eased)tell('The last session ended unexpectedly. Graphics are reduced for now.',5400)
+  if(strain.crashes&&graphics.eased)tell('The last session ended unexpectedly. Graphics are reduced for now.',5400)
   const ride=getItem('steady')
   if(settled(ride)&&ride.poor){
     putItem('steady',{...ride,poor:false})

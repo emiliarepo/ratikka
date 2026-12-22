@@ -9,6 +9,7 @@ import {openings} from '../../render/gpu/openings.js'
 import {facetPosition,facetSurface} from './rock/facets.js'
 import {soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {rockLook,rockPainter} from './rock/shader.js'
+import {addLamplight} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import type {SkyUniforms} from '../../render/weather.js'
 
@@ -373,6 +374,7 @@ export function createGround(u:GroundUniforms){
   function nearLight(light:Light){
     const {rough,spec,moisture,wet,patina,near,snow:lies,rim}=look
     light.directDiffuse.mulAssign(rim.add(1))
+    addLamplight(light,world,vec3(0,1,0))
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()
     const sun=sunlight.mul(sunBright).toVar(),lit=litMask(light).toVar()
     const above=mix(skyMid,skyTop,clamp(view.y.mul(.5).add(.25),0,1)).toVar()

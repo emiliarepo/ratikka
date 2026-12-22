@@ -1,8 +1,9 @@
 import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,atan,attribute,bool,cameraPosition,clamp,cos,dot,exp,float,floor,fract,fwidth,int,ivec2,length,max,min,mix,mod,normalLocal,
-  normalize,positionLocal,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4} from 'three/tsl'
-import {LitMaterial} from '../../render/gpu/lit.js'
+  normalize,normalWorldGeometry,positionLocal,positionWorld,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4} from 'three/tsl'
+import {addLamplight} from '../../render/lamplight.js'
+import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
 import {createAir} from '../../render/sky.js'
@@ -20,8 +21,10 @@ const blank=new DataTexture(new Uint8Array(4),1,1)
 blank.needsUpdate=true
 
 /** A tile of houses, with the table of the windows in its walls. */
+const lamps=(light:Light)=>addLamplight(light,positionWorld,normalWorldGeometry)
 export class FacadeMaterial extends LitMaterial {
   openings:Texture=blank
+  constructor(){super(lamps)}
 }
 
 /** Look up one row of a table 256 wide, such as the size of a window. */

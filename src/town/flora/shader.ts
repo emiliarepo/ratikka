@@ -1,7 +1,7 @@
 import {DoubleSide,type Texture} from 'three'
 import {PhongLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,
-  max,min,mix,mod,modelViewMatrix,normalView,normalViewGeometry,normalize,output,positionGeometry,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,
+  max,min,mix,mod,modelViewMatrix,normalView,normalViewGeometry,normalize,output,positionGeometry,property,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
@@ -9,7 +9,9 @@ import {number,steady,triple} from '../../render/gpu/nodes.js'
 type F=Node<'float'>
 type V3=Node<'vec3'>
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
-export const floraUniforms=()=>({canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),broadleaf:number(1)})
+export const floraUniforms=()=>({canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),broadleaf:number(1),
+  /** One where crowns are shaded inside, as on phones with sun shadows. */
+  depth:number()})
 export type FloraUniforms=ReturnType<typeof floraUniforms>
 /** Near crowns fade `out` where their proxies come `in`. Shrubs just end. */
 export type Fade='out'|'in'|'shrub'
@@ -17,10 +19,13 @@ export type Fade='out'|'in'|'shrub'
 const grey=(c:V3)=>dot(c,vec3(.3,.59,.11))
 const up=()=>cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
 
+/** How bright the leaves are painted here, before their tint. */
+const spray=property('float','floraSpray')
+
 /** Leaves let some of the sun through and take most of the sky from above. */
 class LeafLight extends PhongLightingModel {
   private sun:V3|undefined
-  constructor(private readonly u:FloraUniforms,private readonly cell:F){super(false)}
+  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F){super(false)}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
     const toLight=lightDirection as unknown as V3,colour=lightColor as unknown as V3,{cell,u}=this
     this.sun??=toLight
@@ -36,6 +41,14 @@ class LeafLight extends PhongLightingModel {
   }
   override start(builder:NodeBuilder){
     super.start(builder)
+    const {reflectedLight:light}=builder.context as {reflectedLight:Light},{u,cell}=this
+    If(u.depth.greaterThan(0),()=>{
+      // Gaps between the sprays and the underside of the crown see little light.
+      const open=mix(.8,1.12,smoothstep(.03,.2,spray)).mul(mix(.9,1.05,smoothstep(.12,.85,this.height)))
+      const share=mix(1,open,u.depth).toVar()
+      light.directDiffuse.mulAssign(share)
+      light.indirectDiffuse.mulAssign(share)
+    })
     if(!this.sun)return
     // Even in rain the brightest sky is toward the sun. Keep the
     // directional component broad and let skylight reach the underside.
@@ -43,12 +56,19 @@ class LeafLight extends PhongLightingModel {
     const {indirectDiffuse:sky}=(builder.context as {reflectedLight:Light}).reflectedLight
     const grey=vec3(dot(sky,vec3(.24,.62,.14)))
     sky.assign(mix(sky,grey,float(.39).sub(open.mul(.21))).mul(mix(vec3(.66,.72,.95),this.u.canopyLight,open)))
+    If(u.depth.greaterThan(0),()=>{
+      // Light passes from leaf to leaf, so summer shade stays a deep green.
+      // Needles are darkest and need the most.
+      const needles=step(2,cell).mul(step(cell,3))
+      const lift=mix(vec3(1.9,2.1,1.4),vec3(4.4,4.6,2.5),needles)
+      sky.mulAssign(mix(vec3(1),lift,u.depth.mul(step(cell,4)).mul(max(open.oneMinus(),needles.mul(.2)))))
+    })
   }
 }
 
 export class FloraMaterial extends LitMaterial {
-  constructor(readonly atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F){super()}
-  override setupLightingModel(){return new LeafLight(this._u,this._cell)}
+  constructor(readonly atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F,private readonly _height:F){super()}
+  override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height)}
 }
 
 /** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
@@ -101,6 +121,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     const texel=texture(atlas,at).grad(least(dFdx(at)),least(dFdy(at))).toVar()
     // Mip filtering mixes the cutout with transparent black.
     const bare=texel.rgb.div(max(.35,texel.a)).toVar(),colour=attribute<'vec3'>('color','vec3').mul(tint).toVar()
+    spray.assign(grey(bare))
     if(level){
       // Far trees are one picture. Only the birch has a trunk pale enough to take a tint.
       const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))
@@ -110,7 +131,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   })()
   // Cells count from the top left, and the proxies fill the lower half.
   const cell=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
-  const m=new FloraMaterial(atlas,u,cell)
+  const m=new FloraMaterial(atlas,u,cell,level?fract(at.y.mul(4)):float(.7))
   m.side=DoubleSide
   m.alphaTest=[.38,.29,.2][level]
   m.positionNode=place
