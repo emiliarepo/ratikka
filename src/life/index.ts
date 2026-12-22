@@ -20,6 +20,7 @@ export interface StreetPerson extends MovingActor {
   /** Straight from the sauna in a bathrobe, a towel and slippers. */
   robe?:boolean
 }
+export interface Passenger extends StreetPerson {pose:'sit'}
 export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:boolean;braking?:boolean;pitch?:number;type?:string}
 interface LifeFrame {
   time:number
