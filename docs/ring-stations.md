@@ -45,6 +45,11 @@ the door. The numbers follow the hour in `demand`: up to 14 at a busy berth
 and 8 elsewhere. This is an estimate, not counted traffic. Nobody appears or
 vanishes in view.
 
+`fit_edges` in `compiler/regional_rail.py` keeps every platform on I and P 1.8 m
+from the middle of the track along its whole length. Station compilers and
+overrides need not correct edges. Check the packed city, roofs and signs
+included, with `node qa/rail-clearance.mjs CITY`. It must list nothing.
+
 ## Station lights and building
 
 Light fittings are drawn with the colour `glowing` from `src/stations/rail/station-batch.ts`. They go into a mesh of their own that brightens at night, and each row of tubes adds lamps to `src/render/optics/lamps.ts` under its limits for each quality level. Halls below ground use an even indoor light (`src/stations/rail/hall-light.ts`), day and night.
@@ -524,6 +529,13 @@ They show the banded grey floor, black ceiling with scattered light lines, white
 ribbed pale columns, long dark benches, round kiosk and hanging departure board.
 Shop names, goods and exact positions are ours. The upper floors, the escalators and the
 glazed way into the shopping centre are not built.
+
+People in the hall come from `src/life/tripla/hall.ts`: between the street and the stairs, by
+the board, in the queue of the kiosk, on the benches and at the shop windows. Their number
+follows the hour, and more come up when an I or P train opens its doors. People at Helsinki come
+from `src/life/central-passengers/flow.ts` and use the doors of the hall and of the trains. In
+both, somebody new starts only where the player cannot see it. On a phone the full hall costs
+18 draw calls, 74,000 triangles and about 0.3 ms of script in each frame.
 
 Run `python -m qa.helsinki_pasila CANDIDATE` with the directory containing
 `city`. The test serves a temporary unified city, checks every train door,

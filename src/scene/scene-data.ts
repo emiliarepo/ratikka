@@ -10,15 +10,14 @@ import {checkTurns} from '../travel/duties.js'
 import {checkSharing} from '../travel/sharing/index.js'
 import type {fitBridges} from '../town/bridges/index.js'
 import {pedestrianIndex,type WalkerBundle} from '../life/walkers/index.js'
-import type {CityView} from './city.js'
+import type {CityParts} from './city.js'
 import type {Neighbours} from './street.js'
 import type {TrackPaths} from '../town/track/index.js'
 
-type CityArgs=ConstructorParameters<typeof CityView>
-type Meta=CityArgs[1] & {extras?:string[]}
-type FittableBridge=CityArgs[2]['bridges'][number] & Parameters<typeof fitBridges>[0][number] & NonNullable<RoutePaths['bridges']>[number]
-export type StagePaths=Omit<CityArgs[2] & TrackPaths & RoutePaths,'bridges'> & {bridges:FittableBridge[]}
-type Horizon=CityArgs[3]
+type Meta=CityParts['meta'] & {extras?:string[]}
+type FittableBridge=CityParts['paths']['bridges'][number] & Parameters<typeof fitBridges>[0][number] & NonNullable<RoutePaths['bridges']>[number]
+export type StagePaths=Omit<CityParts['paths'] & TrackPaths & RoutePaths,'bridges'> & {bridges:FittableBridge[]}
+type Horizon=CityParts['horizon']
 type RoadNetwork=NonNullable<ConstructorParameters<typeof Neighbours>[3]>
 type PedestrianNetwork=WalkerBundle
 type DeckRows=NonNullable<StagePaths['bridges'][number]['surface']>

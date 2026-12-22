@@ -17,6 +17,12 @@ export interface Trip extends Timings {
   next?: string
   /** The train goes on in the same direction, so its driver stays in the same cab. */
   through?: boolean
+  /** A long-distance train: what the signs call it, where it goes or comes from, and its vehicles from the front. */
+  name?: string
+  town?: [fi:string,sv:string]
+  cars?: string
+  /** Metres. */
+  length?: number
 }
 export interface Schedule {
   week: string
@@ -42,6 +48,10 @@ export interface Run extends BoundRun<Trip> {
   uid: string
   /** The real train does not run today. */
   absent?: boolean
+  /** It runs at other times than the stored timetable, which keeps trains apart at switches. */
+  live?: boolean
+  /** The first and the last stop, when the real train runs only a part of its way today. */
+  part?: readonly [from: number,to: number]
 }
 export interface Sample {
   s: number
@@ -102,6 +112,10 @@ function checkTrips(rows: unknown, key: string, count: number): asserts rows is 
         row.through !== undefined && typeof row.through !== 'boolean' ||
         [row.ready,row.stay].some(v => v !== undefined && !(finite(v) && v >= 0)))
       throw Error('timetable.rc '+key+' row '+i+' needs a valid stay at its ends')
+    if ([row.name,row.cars].some(v => v !== undefined && typeof v !== 'string') ||
+        row.town !== undefined && !(list(row.town) && row.town.length === 2 && row.town.every(v => typeof v === 'string')) ||
+        row.length !== undefined && !(finite(row.length) && row.length > 0))
+      throw Error('timetable.rc '+key+' row '+i+' needs a valid train')
     checkTimes(row,key,count)
   }
 }
@@ -326,7 +340,7 @@ export class RunningChart {
       return {...moving(leg.at(i?leg.minimum:0,leg.minimum)),active}
     }
     if(until>=0 || i===this.legs.length){
-      const doors=clamp(Math.min((t-run.arrive[i]-.4)/1.4,(until-1.6)/1.8),0,1)
+      const doors=this.route.stops[i].closed?0:clamp(Math.min((t-run.arrive[i]-.4)/1.4,(until-1.6)/1.8),0,1)
       return {s:this.route.stops[i].s,speed:0,acceleration:0,doors,doorSide:this.route.stops[i].side,stop:i,until,active}
     }
     if(run.layover&&i===this.legs.length-1){
@@ -399,7 +413,8 @@ export class Timetable {
   /** Call this after changing the times of a run. */
   changed(run: Run){
     this.activeWindows.delete(this.runs[run.key][run.day])
-    this.routes[run.key].stops.forEach((_,index)=>this.boards.delete(run.key+'/'+index))
+    const line=lineKey(this.routes,run.key)+'/'
+    for(const id of this.boards.keys())if(id.startsWith(line))this.boards.delete(id)
   }
 
   at(time: number): ActiveRun[]{
@@ -441,7 +456,7 @@ export class Timetable {
       let added=0
       for(const run of days[mod(d,7)]){
         const departure=run.depart[index]+offset
-        if(run.absent||departure<time-1)continue
+        if(run.absent||departure<time-1||run.part&&(index<run.part[0]||index>=run.part[1]))continue
         out.push({key:run.key,index,line:route.line,destination:route.destination,departure,
           scheduled:run.trip.departures[index]+offset,run,offset,minutes:Math.max(0,Math.ceil((departure-time)/60))})
         if(++added>=count)break

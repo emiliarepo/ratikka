@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {routesFrom,wholeRoutes,type Point} from '../web/core/route.js'
 import {DutyTable} from '../web/travel/duties.js'
-import {Separation,spacingTo} from '../web/travel/separation.js'
+import {crossingDistance,Separation,spacingTo} from '../web/travel/separation.js'
 import {Session} from '../web/travel/session.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {reverse} from '../web/ui/lines/model.js'
@@ -196,6 +196,12 @@ test('a player who leaves Helsinki late and a train that comes in keep clear of 
     // Both get where they are going.
     assert(arrived>0&&left>1500)
   }
+})
+
+test('two trains at real times check the switches, and two at stored times need not',()=>{
+  const t=table(meets),out={key:'I-0',s:200,speed:9},into={key:'K-1b',s:3000,speed:9}
+  assert.equal(crossingDistance(t,into,out),Infinity)
+  assert.ok(crossingDistance(t,into,{...out,run:{live:true}})<500)
 })
 
 test('trains keep apart by their own lengths',()=>{
