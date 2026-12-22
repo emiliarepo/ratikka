@@ -3,7 +3,7 @@ import {transform,V} from '../life/kit.js'
 import {canoe} from './props.js'
 import {beat,blend,glance,type Scene,type Spot} from './staging.js'
 
-const EAST=-Math.PI/2,HALF=.95
+const EAST=-Math.PI/2,HALF=.95,SEAT=.88,UP=.09
 // When, where and which way. The one in front wants to go right, the one behind left.
 const PATH=[[0,-4.4,1.6,EAST],[3,-4.4,1.6,EAST],[8.5,.2,1.6,EAST],[9.5,.2,1.6,EAST],[12,.2,1.6,EAST-1.1],[13,.2,1.6,EAST-1.1],
   [16.5,.2,1.6,EAST+.9],[17.5,.2,1.6,EAST+.9],[26,.2,1.6,EAST-2*Math.PI],[27,.2,1.6,EAST-2*Math.PI],[31,3.4,1.6,EAST-2*Math.PI]] as const
@@ -52,7 +52,7 @@ export const kanootti:Scene={
       boat(at,undefined,0,0,0,.2*lift,0,Math.PI*(1-low))
       const drive=aboard?beat(s,ABOARD+1.4,ARRIVED,.8):0
       for(const i of [0,1]){
-        const k=i?1:-1,out=.86*aside,bz=k*(aboard?.98:HALF)
+        const k=i?1:-1,out=.86*aside,bz=k*(aboard?SEAT:HALF)
         const px=x+out*c+bz*q,pz=z-out*q+bz*c,p=was[i]??[px,pz]
         const speed=dt?Math.hypot(px-p[0],pz-p[1])/dt:0
         was[i]=[px,pz]
@@ -62,13 +62,13 @@ export const kanootti:Scene={
         const grip=mix(1.52,.42,low)
         const carry:readonly [Spot,Spot]=[blend([-.36,1.5,-.12],[-1.02,grip,-.14],aside),blend([.36,1.5,-.12],[-.5,grip,-.2],aside)]
         const guide=!i&&lift&&player?lift:0
-        cast(i,{x:px,z:pz,yaw:h,speed:aboard?0:speed,pose:aboard?'sit':speed>.15?'walk':'stand',
+        cast(i,{x:px,z:pz,yaw:h,speed:aboard?0:speed,up:aboard?UP:0,pose:aboard?'sit':speed>.15?'walk':'stand',
           bow:aboard?.12*drive+.1*row:.75*aside*low,
           look:guide&&player?glance({x:px,z:pz,yaw:h},player.x,player.z,.05):[0,aboard?.02:-.1],
           hands:aboard?side<0?{right:upper,left:lower}:{left:upper,right:lower}:{left:carry[0],right:guide?blend(carry[1],[.2,1.3,-.55],guide):carry[1]}})
         if(aboard){
           const from=new V(...lower),to=new V(...upper),dir=to.sub(from).normalize()
-          const seat=transform(base,px,floor(px,pz),pz,0,h)
+          const seat=transform(base,px,floor(px,pz)+UP,pz,0,h)
           paddle(seat,undefined,lower[0]+dir.x*.1,lower[1]+dir.y*.1,lower[2]+dir.z*.1,Math.atan2(dir.z,dir.y),0,-Math.asin(dir.x))
         }
       }
