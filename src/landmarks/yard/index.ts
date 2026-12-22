@@ -143,12 +143,12 @@ export function createYard(data: YardData,ring=false){
   group.add(ties)
   for(const target of [deck,bed,studs,g])target.finish()
 
+  const stairs=[[-76,6.1],[-54.4,4],[-40.5,4],[-19,6]] as const
   function surface(x: number,z: number,y?: number){
     const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c
     if(ring&&((y!==undefined&&y<1&&u> -104&&u< -3&&v> -265&&v< -181)||centralOpening(u,v)))return null
     if(u< -147||u>8.6||v< -500||v> -53.3)return null
-    if(v> -58.2 && [[-76,6.1],[-54.4,4],[-40.5,4],[-19,6]].some(
-      ([p,r])=>Math.abs(u-p)<r && v>(r>5?-58.2:-57.3)))return null
+    if(v> -58.2)for(const [p,r] of stairs)if(Math.abs(u-p)<r&&v>(r>5?-58.2:-57.3))return null
     for(const [kind,n,a,b,l,m,r,t] of data.spans){
       if(v>a||v<b)continue
       const f=(a-v)/(a-b)
