@@ -249,6 +249,8 @@ export function westHall(ground:Ground,quality:'light'|'high'){
   }
   return {station:urheilupuisto,group,walk,crossing,openings:east.openings,
     streetSight:([,y]:Point)=>y>1,
+    // The escalators rise into a glazed hall.
+    skylit:([x]:Point)=>x<landing[0],
     update(eye:{x:number;z:number},seconds:number){
       group.visible=Math.hypot(eye.x+9200,eye.z+545)<270
       if(group.visible)for(const unit of stairs)unit.update(seconds)

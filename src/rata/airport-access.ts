@@ -5,9 +5,10 @@ import {platformBoard} from './platform-boards.js'
 import {end,entrances,run,type Run} from './airport-plan.js'
 import {airportLifts} from './airport-lifts.js'
 import {pavilion,enclose,type Walk} from './airport-halls.js'
+import {glowing,StationBatch} from './station-batch.js'
 
 type Walker={x:number,y:number,z:number}
-const steel=0x9babb0,light=0xfffce9,ink=0x263344
+const steel=0x9babb0,light=glowing,ink=0x263344
 const near=(x:number,z:number)=>x>470&&x<770&&z< -14750&&z> -15200||x>1180&&x<1330&&z< -15950&&z> -16450
 const across=(p:Run,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz
 const along=(p:Run,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
@@ -55,13 +56,14 @@ function escalator(root:Group,m:Batch,p:Run,accent:number,width:number,material:
   return (time:number)=>{for(const move of bands)move(time)}
 }
 
-export function airportAccess(root:Group,structures:Batch[],terminal:boolean){
-  const lifts=airportLifts(root,terminal),material=paint(),walks:Walk[]=[],cuts:Walk[]=[],openings:Walk[]=[]
+export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
+  const lifts=yield* airportLifts(root,terminal),material=paint(),walks:Walk[]=[],cuts:Walk[]=[],openings:Walk[]=[]
   const glass=paint({transparent:true,opacity:.35,depthWrite:false})
   const animate:{p:Run,move:(time:number)=>void}[]=[]
+  yield
   for(const {platform,station,name,sv,hall,flights,street} of entrances){
     if((station==='Lentoasema')!==terminal)continue
-    const m=new Batch(),avi=station==='Aviapolis',accent=avi?0xb04532:0x287a8a
+    const m=new StationBatch(),avi=station==='Aviapolis',accent=avi?0xb04532:0x287a8a
     const start=walks.length
     structures.push(m)
     if(name!=='Lentoasema'){
@@ -80,7 +82,9 @@ export function airportAccess(root:Group,structures:Batch[],terminal:boolean){
       const h=top?p.rise:0,s=top?p.length:0
       return deck(run(xyz(p,0,h,s+start),xyz(p,0,h,s+finish)),left,right)
     }
+    yield
     for(const [i,p] of [platform,...flights].entries()){
+      yield
       const width=name==='Tietotie'&&i>0?1.64:2.32
       const w={axis:p,left:-width,right:width,steps:true}
       walks.push(w)
@@ -133,9 +137,11 @@ export function airportAccess(root:Group,structures:Batch[],terminal:boolean){
         landing(p,0,5,Math.min(0,r)-width,Math.max(0,r)+width,true)
       }
     }
+    yield
     for(const [j,points] of [hall,street].entries()){
       const outside=j===1,half=outside?5.8:3.3
       for(let i=1;i<points.length;i++){
+        yield
         const p=run(points[i-1],points[i]),len=p.length
         const w=deck(p,-half,half)
         if(!outside)openings.push(w)
