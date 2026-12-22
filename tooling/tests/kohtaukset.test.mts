@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {InstancedMesh} from 'three'
+import {Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import type {Ground} from '../web/core/spatial.js'
 import {createScenes,type Moment} from '../web/kohtaukset/index.js'
 import {scenes} from '../web/kohtaukset/scenes.js'
+import {bird} from '../web/kohtaukset/props.js'
 import type {Scene} from '../web/kohtaukset/staging.js'
 import type {StreetPerson} from '../web/life/index.js'
+import {batches} from '../web/life/kit.js'
 
 type Point={x:number;y:number;z:number}
 const flat=(kind='ground',blocked=false):Pick<Ground,'surface'>=>({surface:(x,z,y=0)=>({x,z,y,kind,blocked,tile:'t'})})
@@ -148,5 +150,75 @@ test('Light queues shorter, and the last bucket still goes to the one who asked'
     assert.ok(holding.some(p=>p.id%100===99))
     assert.ok(lines.at(-1)!.startsWith('Ei.'))
     show.dispose()
+  }
+})
+test('the judges score the player by how they move, once per visit to the grass',()=>{
+  const s=find('tuomarit')
+  const lines=(walker:(t:number)=>Point|null)=>play(s,15,s.length,walker).lines
+  assert.ok(lines(()=>null).at(-1)!.startsWith('Täydellistä'))
+  assert.ok(!lines(()=>null).some(l=>/suoritusta|askelua|vauhtia/.test(l)))
+  assert.equal(lines(()=>at(s,0,-2)).filter(l=>l.startsWith('Odotamme')).length,1)
+  const pace=(v:number)=>lines(t=>at(s,2*Math.sin(t*v/2),-2))
+  assert.ok(pace(1.4).some(l=>l.startsWith('Siistiä')))
+  assert.ok(pace(6).some(l=>l.startsWith('Tyyli')))
+})
+test('the mower goes home on its own, and sooner when somebody stops it',()=>{
+  const s=find('leikkuri'),alone=play(s,15,s.length)
+  assert.ok(alone.lines.at(-1)!.startsWith('No niin'))
+  assert.ok(!alone.lines.some(l=>l.startsWith('Kiitos')))
+  // On its first leg, until it has turned round.
+  const blocked=play(s,15,s.length,t=>t<9?at(s,-2.7,-.6):null)
+  assert.ok(blocked.lines.some(l=>l.startsWith('Kiitos')))
+  assert.ok(blocked.lines.at(-1)!.startsWith('No niin'))
+})
+test('the gull is back in the queue ahead of the customer',()=>{
+  const {lines}=play(find('lokki'),15,find('lokki').length)
+  assert.deepEqual(lines.map(l=>l.split(/[,.! ]/)[0]),['Yksi','Kevyttä','Seuraava','Yksi'])
+  // The bird itself, with its cone, not only its lines.
+  const g=find('lokki'),{show}=play(g,15,g.length),post=at(g,0,-.4)
+  assert.ok(shapes(show.group).some(m=>Array.from({length:m.count},(_,k)=>k*16).some(k=>{
+    const a=m.instanceMatrix.array
+    return Math.hypot(a[k+12]-post.x,a[k+14]-post.z)<.1
+  })),'the gull is not at the counter')
+  // Following it around does not spoil the ending.
+  const s=find('lokki'),chased=play(s,15,s.length,t=>t<20?at(s,2.4,1.6):null)
+  assert.ok(chased.lines.at(-1)!.startsWith('Yksi vanilja, kiitos. Vahva'))
+})
+test('the tea light lights its circle until it is put out',()=>{
+  const s=find('kokko'),show=createScenes(flat(),undefined,7),lit:number[]=[]
+  show.summon(s.id)
+  for(let i=0;i<=s.length*15;i++){
+    show.update(moment(s,1000+i/15),eyeOf(s))
+    if(i%15===0)lit.push(show.lamps.reduce((n,l)=>n+l[4],0))
+  }
+  assert.ok(lit[5]>8&&lit[19]<lit[5]&&lit[25]===0)
+  show.dispose()
+})
+test('the bonfire waits while somebody stands too close',()=>{
+  const s=find('kokko'),{lines,shots}=play(s,15,s.length,t=>t>5&&t<15?at(s,0,2):null)
+  assert.ok(lines.some(l=>l.startsWith('Turvaväli')))
+  assert.ok(!lines.some(l=>l.startsWith('Kokko on sammutettu')))
+  assert.equal(shots[0].people.length,9)
+  const late=play(s,15,s.length+10,t=>t>5&&t<15?at(s,0,2):null)
+  assert.ok(late.lines.at(-1)!.startsWith('Kokko on sammutettu'))
+  assert.equal(play(s,15,1,undefined,undefined,0).shots[0].people.length,6)
+})
+test('a bird folds its wings along its back and pecks downwards whichever way it faces',()=>{
+  for(const yaw of [0,Math.PI,1.1]){
+    const group=new Group(),pool=batches(group),draw=bird(pool.part,'pigeon'),back=new Matrix4().makeRotationY(-yaw)
+    const corners=(peck:number)=>{
+      pool.reset()
+      draw(new Matrix4(),0,0,0,yaw,{peck,clock:0})
+      return shapes(group).flatMap(m=>Array.from({length:m.count},(_,k)=>{
+        const at=new Matrix4(),p=m.geometry.attributes.position
+        m.getMatrixAt(k,at)
+        at.premultiply(back)
+        return Array.from({length:p.count},(_,i)=>new Vector3().fromBufferAttribute(p,i).applyMatrix4(at))
+      }).flat())
+    }
+    const still=corners(0),beak=(all:Vector3[])=>all.reduce((a,b)=>a.z<b.z?a:b).y
+    assert.ok(still.every(v=>Math.abs(v.x)<.12&&v.y>-.01),'wings at '+yaw)
+    assert.ok(beak(corners(1))<beak(still)-.05,'peck at '+yaw)
+    pool.dispose()
   }
 })
