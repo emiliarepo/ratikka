@@ -90,6 +90,7 @@ export class Tickets {
     this.show??=createShow()
     const parent=metro?stage.metroNetwork!.root:stage.scene
     if(this.show.root.parent!==parent)parent.add(this.show.root)
+    this.show.indoors(!!metro)
     return this.show
   }
   /** One step of the game clock. Returns the input the player still controls. */
