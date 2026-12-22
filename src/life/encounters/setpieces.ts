@@ -362,7 +362,7 @@ const white=0xffffff,ink=0x202838,black=0x1b1c20,gold=0xffc45a
 const coatColors=[0x2c4e6e,0x8f3d48,0x3a6e5c,0xd6963a,0x493d6e]
 const kayakColors=[0xe84235,0xf7c52b,0x1eb3a8,0xf27824]
 
-export function createSetPieces(part:Part,people:Pick<Company,'draw'>){
+export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=setPieceSites){
   const phone=part(4,({box})=>{
     box(ink,0,0,0,.065,.12,.012)
     box(0x88e6ff,0,0,-.007,.055,.1,.004)
@@ -633,7 +633,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>){
     onSpeak?:(speaker:{x:number;y:number;z:number;role:string;visible:boolean})=>void
   ):boolean{
     let anyVisible=false
-    for(const site of setPieceSites){
+    for(const site of pieces){
       if(!isGateOpen(site.gate,ctx))continue
       const dx=eye.x-site.x,dz=eye.z-site.z
       if(Math.abs(eye.y-site.y)>28||dx*dx+dz*dz>site.radius*site.radius)continue
