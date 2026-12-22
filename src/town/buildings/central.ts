@@ -1,11 +1,12 @@
 import {Group, Mesh} from 'three'
 import {SIZE, type Ground} from '../ground/spatial.js'
+import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 import {packSurface} from '../../render/packed.js'
 
 type Point={x:number,z:number}
 type Eye=Point & {y:number}
 interface Running {key:string,s:number,doors?:number}
-type Frame={night:number,hour:number,clock:number,walker?:Point|null,trains?:readonly Running[],own?:Running|null}
+type Frame={night:number,hour:number,clock:number,walker?:Point|null,trains?:readonly Running[],own?:Running|null,far?:readonly AtPlatform[]}
 interface Model {
   group:Group
   update(ctx:Frame):void
