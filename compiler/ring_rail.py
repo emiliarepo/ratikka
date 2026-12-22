@@ -30,19 +30,23 @@ def tikkurila_track_five(ids):
     return ids[:i] + new + ids[i+len(old):]
 
 
-def railway(pbf):
+REPAIRS = {'I': tikkurila_track_five}
+
+
+def railway(pbf, relations=RELATIONS, repairs=REPAIRS):
     walks, ways = {}, {}
 
     class Relations(osmium.SimpleHandler):
         def relation(self, relation):
-            line = RELATIONS.get(relation.id)
-            if line and relation.tags.get('ref') == line and relation.tags.get('route') == 'train':
+            line = relations.get(relation.id)
+            if line and relation.tags.get('ref') == line.split('-')[0] and relation.tags.get('route') == 'train':
                 walks[line] = [m.ref for m in relation.members if m.type == 'w' and not m.role]
 
     Relations().apply_file(pbf)
-    if set(walks) != set(RELATIONS.values()):
-        raise ValueError('Missing I/P train relation')
-    walks['I'] = tikkurila_track_five(walks['I'])
+    if set(walks) != set(relations.values()):
+        raise ValueError('Missing train relation')
+    for line in walks.keys() & repairs.keys():
+        walks[line] = repairs[line](walks[line])
     wanted = set().union(*walks.values())
 
     class Rails(osmium.SimpleHandler):
@@ -61,10 +65,14 @@ def railway(pbf):
 def join(ids, ways):
     points, segments = [], []
     last = None
-    for ref in ids:
+    for ref, after in zip(ids, [*ids[1:], None]):
         nodes, speed, tunnel = ways[ref]
-        # Both relations leave the buffers towards increasing northing.
-        if (last is None and nodes[0][2] > nodes[-1][2]) or nodes[-1][0] == last:
+        if last is None and after is not None:
+            # The first way runs towards the one it shares a node with.
+            backward = nodes[0][0] in {n[0] for n in ways[after][0]}
+        else:
+            backward = nodes[-1][0] == last
+        if backward:
             nodes = nodes[::-1]
         if last is not None and nodes[0][0] != last:
             raise ValueError(f'Disconnected rail at w{ref} after n{last}')
@@ -74,18 +82,19 @@ def join(ids, ways):
     return dict(points=xz(points).round(3).tolist(), segments=segments)
 
 
-def timetable(feed, week, tracks):
+def timetable(feed, week, tracks, routes=ROUTES):
     days = service_days(rows(feed, 'calendar'), rows(feed, 'calendar_dates'),
                         [week + timedelta(days=i) for i in range(7)])
     trips = {t['trip_id']: t for t in rows(feed, 'trips')
-             if t['route_id'] in ROUTES and days[t['service_id']]}
+             if t['route_id'] in routes and days[t['service_id']]}
     calls = stop_times(feed, trips)
     stops = {s['stop_id']: s for s in rows(feed, 'stops')}
     for line, track in tracks.items():
         runs = []
         pattern = None
         for key, trip in trips.items():
-            if ROUTES[trip['route_id']] != line:
+            # The Ring Rail lines run one way only and have no direction.
+            if line not in (routes[trip['route_id']], routes[trip['route_id']]+'-'+trip['direction_id']):
                 continue
             _, ids, arrivals, departures = zip(*sorted(calls[key]))
             if pattern and pattern != ids:
