@@ -1,5 +1,6 @@
 import {clock as time} from '../core/route.js'
 import {el} from '../ui/art.js'
+import {caption} from '../ui/caption.js'
 import {tell} from '../ui/title.js'
 import type {Prompt} from '../ui/prompt.js'
 import type {JourneyInput,Session} from '../core/session.js'
@@ -48,7 +49,6 @@ export class Tickets {
   private failures=0
   private held=0
   private left:Actor[]=[]
-  private caption?:ReturnType<typeof setTimeout>
   private nearStop=false
   private nextLook=0
   /** When the walker last came up to a stop. */
@@ -66,16 +66,7 @@ export class Tickets {
   get valid(){return holdsTicket(this.wallet,this.clock)}
   private save(){this.store.write(this.wallet)}
   private say(line:keyof typeof lines,seconds=4){
-    const node=el('speech-caption')
-    if(!node||!this.app.settings.captions)return
-    clearTimeout(this.caption)
-    // The two share one place on the screen.
-    const notice=el('notice')
-    if(notice)notice.hidden=true
-    const text=lines[line]
-    node.textContent=text
-    node.hidden=false
-    this.caption=setTimeout(()=>{if(node.textContent===text){node.textContent='';node.hidden=true}},seconds*1000)
+    if(this.app.settings.captions)caption(lines[line],seconds)
   }
   private tell(message:string,ms?:number){
     const node=el('speech-caption')

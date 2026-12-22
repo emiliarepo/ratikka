@@ -20,7 +20,8 @@ import {crosswalks} from '../suojatie/index.js'
 import {roads} from '../roads/index.js'
 import {sideRails} from '../pointwork/index.js'
 import {localSurface} from '../core/spatial.js'
-import {cityCars,createTraffic} from '../traffic/index.js'
+import {cityCars,createTraffic,type Foreign} from '../traffic/index.js'
+import {clearsSnow} from '../talvi/plough.js'
 import {createWalkers} from '../walkers/index.js'
 import {Avatar,createLife} from '../life/index.js'
 import {createWildlife,type WildlifeThreat} from '../wildlife/index.js'
@@ -190,6 +191,8 @@ export class Neighbours{
   declare roadUsers?:RoadUser[]
   detail=1
   mobile=false
+  /** What the winter adds to the street: a badly parked car and its owner. */
+  extra:{cars:StreetVehicle[];people:StreetPerson[];boxes:Foreign[]}={cars:[],people:[],boxes:[]}
   private avatar:Avatar
   private previous=NaN
   private stepTick=0
@@ -259,14 +262,15 @@ export class Neighbours{
     this.roadUsers=actors
     const region=this.region
     region?.advance({clock,night:ctx.night,detail:this.detail,mobile:this.mobile,eye:focus,forward:fwd,actors,
-      trams:corridors,people:this.people,walker:game.mode==='walk'?game.walker:null})
-    this.traffic?.around(region?.boxes??[])
+      trams:corridors,people:this.people,walker:game.mode==='walk'?game.walker:null,clears:ctx.season==='winter'?clearsSnow:undefined})
+    const {extra}=this
+    this.traffic?.around(extra.boxes.length?[...region?.boxes??[],...extra.boxes]:region?.boxes??[])
     const cars:Neighbours['cars']=[],cycles=[]
     for(const a of actors){
       const along=(a.x-focus.x)*fwd.x+(a.z-focus.z)*fwd.z
       if(along<-.25*Math.sqrt(a.d)-12)continue
       if(a.kind==='cycle')cycles.push(a)
-      else cars.push(a)
+      else cars.push(ctx.season==='winter'&&clearsSnow(a)?{...a,plough:true}:a)
     }
     const most=[12,21,30][this.detail]
     let yields:Neighbours['yields']=actors
@@ -291,6 +295,8 @@ export class Neighbours{
     }
     this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
+    for(const a of extra.cars)this.cars.push({...a,d:0})
+    for(const p of extra.people)this.people.push({...p,d:0})
     this.life.update({eye:focus,time:clock,night:ctx.night,season:ctx.season,people:this.people,cars:this.cars})
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){
