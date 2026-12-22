@@ -255,7 +255,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   table.sharing=createSharing(paths.sharing)
   progress(.26)
   await nextPaint()
-  const quality=settings.quality?'high':'light'
+  const quality=settings.quality&&!mobileBoot?'high':'light'
   const continuous=new Set(exactManifest&&metro?.stations.length===16?metro.stations.map(s=>s.id):[])
   const stamp=installed&&trunkFiles?trunkFiles:{revision:cityRevision,appSource:cityProducer}
   const reviewedDoors=nativeStreetAdmission(stamp,nativeStreetPair(metro),stationRooms.contract,metro?.stations??[])
@@ -394,7 +394,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const tileBytes=installed?undefined:preparedStreet||sourceHertsi?(key:string)=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key):undefined
   progress(.40)
   await nextPaint()
-  const city=new CityView(scene,meta,paths,eastern?.horizon??horizon,sky,settings.quality,pointer.matches&&settings.quality===0,
+  const city=new CityView(scene,meta,paths,eastern?.horizon??horizon,sky,settings.quality,mobileBoot,
     metro,westCut||portals?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
       (market?.terrainCut(x,z,size)??''):undefined,
     localWestHall&&niitty
@@ -573,7 +573,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const detail=settings.quality
     const px=innerWidth*innerHeight
     const coarse=pointer.matches
-    city.setMobile(coarse&&detail<=1)
+    // Phones keep the phone's tile budget and local models at every level.
+    city.setMobile(coarse)
     adaptive=canSharpen(settings,coarse,devicePixelRatio,px)
     cadence.reset()
     const ceiling=settings.ultra?8.3e6:[1.17e6,2.1e6,4.4e6][detail]
@@ -628,7 +629,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     await prepareStreet()
     await Promise.all([city.prepare(point),prepareSurfaceFleet()])
   }
-  async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false){
+  async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
     signals.reset()
     calls.reset()
     sound.resetSpeech()
@@ -640,13 +641,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const r=routes[options.key]
       pos=r.pose(options.s??r.stops[options.index??0].s)
     }
-    if(gameMode!=='menu')await prepareStreet()
+    if(gameMode!=='menu'){note('street life');await prepareStreet()}
+    note('city tiles')
     // The menu opens without waiting for the far skyline to download.
     await city.prepare(pos,report,all,gameMode==='menu'?0:undefined)
     if(gameMode!=='menu')city.halli.update({clock:options.time??game.clock})
     if(gameMode==='walk'&&!city.ground.spawn(pos.x,pos.z,options.point?51:7)){
       throw Error('Pick a pavement or a park closer to the tram line.')
     }
+    note('vehicles')
     if(gameMode!=='menu')game.start(options)
     if(game.stock==='valmet')await loadValmet()
     else if(gameMode!=='menu')await prepareSurfaceFleet()
@@ -655,7 +658,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock,3)
     lastMirror=false
+    note('shaders')
     await warm(gameMode==='menu')
+    note('first picture')
     frame(0,{})
     await nextPaint()
     if(!mobileBoot)void startRegion(earlyTraffic)
@@ -724,7 +729,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const entrances=metro?.stations.find(s=>s.id===room.station)?.entrances??[]
       return entrances.length?[{root:room.group,doors:entrances.map(e=>[e.x,e.y,e.z] as const)}]:[]
     }),
-  ])
+  ],mobileBoot)
   function updatePortals(){
     centralStreet?.bank.update(game.clock)
     market?.update(game.clock)
@@ -764,6 +769,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       weather,wind:seasonalWind(season,weather,time),night:sky.u.night.value}
     if(lens.bird?.sunset)Object.assign(ctx,{hour:21.51,season:'summer',weather:'clouds'})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
+    const onTram=!shared&&!metroEye&&!game.walking
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking)fleet.player.pose(game.train.s,game.train,ctx)
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
@@ -838,7 +844,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(drawMirror)updatePortals()
       else withEscalatorView(updatePortals)
     }
-    stationsNear(p,()=>sky.reflect(camera,mirror,drawMirror,mirrorHide),metroEye)
+    stationsNear(p,()=>sky.reflect(camera,mirror,drawMirror,mirrorHide),metroEye,onTram)
     if(drawMirror){
       lastMirrorPos.copy(p)
       lastMirrorQuat.copy(camera.quaternion)
@@ -887,8 +893,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.tracking=trackingCar||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,front:game.view==='cab'||game.view==='front'}:null
-    stationsNear(p,()=>surroundings.update(camera,quality===3&&settings.reflections,aboard?3.2:0,aroundHide),metroEye)
-    stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye)
+    stationsNear(p,()=>surroundings.update(camera,quality===3&&settings.reflections,aboard?3.2:0,aroundHide),metroEye,onTram)
+    stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram)
     tick++
     if(!menu&&!lens.bird)updateSound(step,wet,true,silent?undefined:hetki.rave)
   }
