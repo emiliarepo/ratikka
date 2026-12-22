@@ -119,6 +119,9 @@ jobs:
       - name: Menus in Chromium and WebKit
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u qa/menu.py
+      - name: Slow phone ride in WebKit
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: python -u qa/ride_pace.py
 
   views:
     name: Street views
