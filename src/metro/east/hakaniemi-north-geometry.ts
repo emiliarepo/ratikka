@@ -203,6 +203,11 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
   for(const [i,{fit,surface}] of boxes.entries()){
     const flight=flights[i]
     const d=flight.halfWidth,q0=flight.flatAtEachEnd
+    // The paving starts 6 mm above the adjoining floor. Close that step.
+    if(i>0)for(const s of [0,fit.run-(i===2?hakaniemiCrossOverlap:0)]){
+      const [l,r]=[-d,d].map(w=>xy(fit.frame(s,w))),y=fit.level(s)
+      q.quad(lift(l,y-.03),lift(r,y-.03),lift(r,y+.006),lift(l,y+.006),0x565657)
+    }
     const pts=[0,q0,...fit.landing,fit.run-q0,fit.run-(i===2?hakaniemiCrossOverlap:0)]
     if(i===2)pts.splice(2,0,lintel)
     for(let j=1;j<pts.length;j++){
@@ -217,7 +222,7 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
           else q.quad(floor(u,-d),floor(v,-d),floor(v,d),floor(u,d),0xbcb8b0)
           const foot=fit.level(v)
           if(maxY>foot+.004){
-            q.quad(floor(v,-d),floor(v,d),lift(xy(fit.frame(v,d)),foot),lift(xy(fit.frame(v,-d)),foot),0x565657)
+            q.quad(floor(v,-d,.006),floor(v,d,.006),lift(xy(fit.frame(v,d)),foot),lift(xy(fit.frame(v,-d)),foot),0x565657)
             q.quad(floor(v-.041,-d,.003),floor(v,-d,.003),floor(v,d,.003),floor(v-.041,d,.003),0x343b3c)
           }
         }

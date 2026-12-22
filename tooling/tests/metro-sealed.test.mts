@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Raycaster,Vector3} from 'three'
+import {Group,Raycaster,Vector3} from 'three'
 import {Ground} from '../web/core/spatial.js'
 import {flightCuts} from '../web/metro/escalator/passage-cut.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
@@ -16,6 +16,11 @@ import {stationRoom,type Point} from '../web/metro/stations/frame.js'
 import type {Station} from '../web/metro/stations/frame.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {openings} from './metro-sealed.mjs'
+import {createLauttasaariPublic} from '../web/metro/west/lauttasaari-street.js'
+import {createKoivusaariStreet} from '../web/metro/west/koivusaari-street.js'
+import {createHakaniemiNorthGeometry} from '../web/metro/east/hakaniemi-north-geometry.js'
+import {matinkylaRoom} from '../web/metro/matinkyla/room.js'
+import {espoonlahtiAccess} from '../web/metro/espoonlahti/access.js'
 import {keilaEnd} from '../web/metro/keilaniemi/native.js'
 import {keilaniemiDoors} from '../web/metro/access/native-keilaniemi.js'
 
@@ -189,6 +194,61 @@ test('Urheilupuisto closes the slot beside the western escalators and the corner
       look('corner',[-9169.53,-18.35,-547.77],[-9173.156-(z+540.507)*.05434,y,z])
     assert.deepEqual(open,[])
   }finally{hall.dispose()}
+})
+
+test('Floors, walls and ceilings meet beside the lifts and escalators of the other deep stations',()=>{
+  const stop=(id:string,platform:Point[]):Station=>({id,fi:'',sv:'',entrances:[],platform})
+  // Somebody at the first point looks between the next two, which lie on either side of a joint.
+  type Joint=[string,Point,Point,Point]
+  const halls:[()=>{group:Group;dispose():void},Joint[]][]=[
+    [()=>{
+      const {a,b}=createLauttasaariPublic('high',stop('1000118',[[-3793.0859,-25,1187.3685],[-3703.1488,-25,1153.7928],
+      [-3708.6435,-25,1138.9121],[-3798.7514,-25,1172.0267]]))
+      const group=new Group()
+      group.add(a.portal.group,b.portal.group)
+      return {group,dispose(){a.portal.dispose();b.portal.dispose()}}
+    },[
+      ['escalator foot B',[-3696.55,-23.35,1144.38],[-3693.424,-24.852,1143.156],[-3693.886,-24.65,1143.456]],
+      ['escalator foot B',[-3696.55,-23.35,1144.38],[-3693.219,-24.089,1143.085],[-3693.886,-23.95,1143.456]],
+      ['above the lift sign A',[-3810.55,-23.35,1187.38],[-3811.921,-21.688,1187.812],[-3811.933,-21.643,1187.82]],
+      ['lift jamb B',[-3679.55,-23.35,1132.38],[-3679.338,-22.669,1131.265],[-3679.285,-22.58,1131.127]],
+    ]],
+    [()=>createKoivusaariStreet('high').portal,[
+      ['skirting',[-5062.32,-28.35,718.27],[-5063.79,-29.878,718.312],[-5063.797,-29.893,718.289]],
+      ['skirting',[-5062.32,-28.35,718.27],[-5065.273,-29.861,717.823],[-5065.324,-29.893,717.778]],
+    ]],
+    [()=>createHakaniemiNorthGeometry('high'),[
+      ['cross hall floor',[206.71,-14.95,-1237.58],[205.48,-16.6,-1241.183],[205.458,-16.594,-1241.26]],
+      ['rounded ceiling corner',[207.71,-.95,-1269.58],[209.407,.86,-1268.261],[209.439,.854,-1267.926]],
+      ['rounded ceiling corner',[202.71,.32,-1271.58],[202.663,.845,-1267.627],[202.681,.866,-1268.41]],
+    ]],
+    [()=>matinkylaRoom([stop('2000106',[])],'high'),[
+      ['western corner',[-11543.64,-18.35,1135.62],[-11544.176,-17.028,1137.267],[-11544.196,-17.034,1137.253]],
+      ['eastern corner',[-11468.64,-18.35,1093.62],[-11466.333,-17.734,1092.41],[-11466.302,-17.746,1092.416]],
+      ['under the western stairs',[-11545.64,-18.35,1136.62],[-11548.148,-19.981,1138.859],[-11548.198,-19.96,1138.804]],
+    ]],
+    [()=>espoonlahtiAccess(stop('2000110',[[-16215.983,-13.5,2205.8809],[-16154.5337,-13.5,2271.6379],
+      [-16143.1609,-13.5,2261.158],[-16203.8311,-13.5,2194.6815]]),'high'),[
+      ['escalator wall',[-16212.94,-11.85,2202.67],[-16215.771,-13.123,2201.001],[-16215.805,-13.146,2200.92]],
+      ['escalator wall',[-16152.94,-11.85,2267.67],[-16149.95,-13.006,2272.24],[-16150.071,-12.967,2272.153]],
+    ]],
+  ]
+  const open:string[]=[],ray=new Raycaster()
+  for(const [build,joints] of halls){
+    const hall=withStationCanvas(build)
+    try{
+      hall.group.updateMatrixWorld(true)
+      for(const [name,from,left,right] of joints){
+        const eye=new Vector3(...from),near=new Vector3(...left),far=new Vector3(...right).sub(near)
+        const seen=[.2,.35,.5,.65,.8].every(t=>{
+          ray.set(eye,near.clone().addScaledVector(far,t).sub(eye).normalize());ray.far=12
+          return ray.intersectObject(hall.group,true).length
+        })
+        if(!seen)open.push(`${name} ${from}`)
+      }
+    }finally{hall.dispose()}
+  }
+  assert.deepEqual(open,[])
 })
 
 test('An escalator tunnel cuts a ceiling only where it passes through',()=>{
