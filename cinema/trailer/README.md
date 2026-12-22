@@ -24,8 +24,8 @@ A beat is 28 frames. Camera keys are `[beat, x, y, z]` in the world, or metres a
 | 1–6 | `opening` | The pantograph rises, then the lights run ahead of the camera to the cathedral |
 | 7–16 | `tour` | Vehicles, cab, bridges, roads, houses, rock and photo mode |
 | 17–22 | `build` | The city rises from the sea |
-| 23–30 | `dive` | One take from the square to the train, then the ticket inspectors |
-| 31–38 | `night` | One hanging lamp a beat in the rain, Banaani grinding the rails and a silent disco |
+| 23–30 | `dive` | One take from the square to the train, then a few Metro stations and the ticket inspectors |
+| 31–38 | `night` | One hanging lamp a beat in the rain, two eastern Metro stations, Banaani grinding the rails and a silent disco |
 | 39–46 | `seasons` | A year on one street, a fare dodger, a snow tractor and a sauna robe |
 | 47–48 | `end` | Wordmark, address and map credits |
 

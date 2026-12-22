@@ -31,21 +31,23 @@ def bar(number, beat=1):
 
 # (first frame, frames, kind, text, smaller text). Words appear only for a joke or a feature.
 TITLES = [
-    (bar(3, 2), 5*BEAT, 'line', 'virroitin', 'a pantograph, but better'),
     (bar(7)-BEAT//2, BEAT//2, 'black', '', ''),
-    (bar(8, 3), 2*BEAT, 'line', 'This is a pub', 'and also a tram'),
+    (bar(8, 3), 2*BEAT, 'line', 'Spårakoff', 'pub tram'),
     (bar(13, 3), 2*BEAT, 'top', 'Drive', ''),
     (bar(16), 4*BEAT, 'photo', 'Photo mode', ''),
-    (bar(17, 2), 6*BEAT, 'line', 'Helsinki', 'some assembly required'),
-    (bar(26, 2), 2*BEAT, 'line', 'Mind the gap', ''),
+    (bar(17, 2), 6*BEAT, 'line', 'Helsinki', 'built from open map data'),
+    (bar(26, 4), BEAT, 'place', 'Niittykumpu', ''),
+    (bar(27), BEAT, 'place', 'Aalto-yliopisto', ''),
+    (bar(27, 2), 2*BEAT, 'place', 'Koivusaari', ''),
     (bar(27, 4), BEAT, 'line', 'Matkalippu?', 'ticket?'),
-    (bar(30), 4*BEAT, 'line', 'No ticket', 'excellent stone'),
-    (bar(37), 4*BEAT-6, 'line', 'Väistäkää banaania', 'make way for the banana'),
+    (bar(30, 3), 2*BEAT, 'place', 'Kamppi', ''),
+    (bar(36), 2*BEAT, 'place', 'Kalasatama', ''),
+    (bar(36, 3), 2*BEAT, 'place', 'Siilitie', ''),
+    (bar(37), 4*BEAT-6, 'line', 'Banaani', 'rail grinder'),
     (bar(39), 6*BEAT-6, 'season', 'kevät', 'spring'),
     (bar(40, 3), 4*BEAT-6, 'season', 'kesä', 'summer'),
     (bar(41, 3), 4*BEAT-6, 'season', 'syksy', 'autumn'),
     (bar(42, 3), BEAT, 'season', 'talvi', 'winter'),
-    (bar(44, 3), 2*BEAT, 'line', 'Tickets are also sold in advance', ''),
     (bar(46), 4*BEAT-6, 'line', 'Anteeksi! Olin saunassa.', 'sorry, I was in the sauna'),
     (bar(39)-BEAT//2, BEAT//2, 'black', '', ''),
     (bar(47), 8*BEAT, 'end', '', ''),
@@ -61,6 +63,7 @@ body>div{position:absolute;inset:0;opacity:0}
 .shade{position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(transparent,#011218aa)}
 .top .words{bottom:auto;top:40px}.top .shade{inset:0 0 auto 0;background:linear-gradient(#011218aa,transparent)}
 .season .words b{font-size:74px;letter-spacing:-2.6px}
+.place .words b{font-size:27px;font-weight:700;letter-spacing:-.6px}.place .shade{height:26%}.place u{display:none}
 .black{background:#000}
 .photo span{position:absolute;width:44px;height:44px;border:solid #fcf9eb;border-width:3px 0 0 3px}
 .photo em{position:absolute;inset:0;background:#fff}
@@ -100,9 +103,9 @@ DRAW = '''async titles=>{
   window.draw=frame=>{
     for(const {at,from,length,kind} of rows){
       const t=frame-from,on=t>=0&&t<length
-      at.style.opacity=!on?0:kind==='black'||kind==='photo'?1:kind==='end'?Math.min(1,t/14):Math.min(1,(t+1)/5,(length-t)/7)
+      at.style.opacity=!on?0:kind==='black'||kind==='photo'?1:kind==='end'?Math.min(1,t/14):kind==='place'?1:Math.min(1,(t+1)/5,(length-t)/7)
       if(!on)continue
-      if(at.words)at.words.style.transform='translateY('+(1-out(t/16))*34+'px)'
+      if(at.words)at.words.style.transform='translateY('+(kind==='place'?0:1-out(t/16))*34+'px)'
       if(at.rule)at.rule.style.transform='scaleX('+out((t-3)/22)+')'
       if(at.flash)at.flash.style.opacity=t<28?0:.34*Math.max(0,1-(t-28)/9)
       if(kind==='end')at.children[0].style.transform='scale('+(1.12-.12*out(t/20))+')'
