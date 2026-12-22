@@ -109,6 +109,8 @@ TAKE = """async ([v,quality,lights])=>{
     j.start({mode:'walk',index,direction:0,time:v.hour*3600})
     await a.subway.preparePosition()
     a.subway.occupy(false)
+    // As the game does while its loading cover is up.
+    await a.subway.settle()
   }else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
   const prepared=performance.now()-t
   if(v.eye){
