@@ -9,6 +9,8 @@ export interface Dress {
   colorNode?:Node<'vec3'>|Node<'vec4'>
   /** Start from `materialEmissive` to keep the glow of the material. */
   emissiveNode?:Node<'vec3'>
+  /** Where the surface is there at all. */
+  maskNode?:Node<'bool'>
 }
 
 /** The colour of the vertices, and that colour with the tint and picture of the material. */
