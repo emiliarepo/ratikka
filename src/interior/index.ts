@@ -202,22 +202,32 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
     return null
   }
 
-  // Keep a pedestrian outside a stationary body until the actual doorway admits
-  // them. Resolve only the lateral component so they can slide along the side.
-  function guardBody(route:Route,t:BodyState & RestState,p:Position,previous:Horizontal){
-    if(t.stop<0||Math.abs(t.speed)>.01)return
+  // Keep a pedestrian outside the body, moving or not, until an open doorway
+  // admits them. They slide along the side they came from, or along the nose.
+  function guardBody(route:Route,t:BodyState,p:Position,previous:Horizontal){
     const mid=route.pose(t.s)
     if(Math.hypot(mid.x-p.x,mid.z-p.z)>halfTrain+3)return
-    for(const [i,a] of spec.sections(route,t.s,t.flip).entries()){
+    const parts=spec.sections(route,t.s,t.flip),clear=halfWidth+.23
+    for(const [i,a] of parts.entries()){
       const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
-      const u=((p.x-a.x)*s+(p.z-a.z)*c)/Math.cos(a.pitch)
-      if(Math.abs(u)>lengths[i]/2+.04||Math.abs(p.y-a.y+u*Math.sin(a.pitch))>1.65)continue
+      const u=((p.x-a.x)*s+(p.z-a.z)*c)/Math.cos(a.pitch),end=lengths[i]/2+.04
+      if(Math.abs(u)>end+.19||Math.abs(p.y-a.y+u*Math.sin(a.pitch))>1.65)continue
       const old=(previous.x-a.x)*c-(previous.z-a.z)*s
-      const x=(p.x-a.x)*c-(p.z-a.z)*s,side=Math.sign(old),clear=halfWidth+.23
-      if(Math.abs(old)<halfWidth||x*side>=Math.min(clear,Math.abs(old)))continue
-      const push=clear*side-x
-      p.x+=push*c
-      p.z-=push*s
+      const x=(p.x-a.x)*c-(p.z-a.z)*s,side=Math.sign(old)
+      if(Math.abs(old)>=halfWidth){
+        if(Math.abs(u)>end||x*side>=Math.min(clear,Math.abs(old)))continue
+        const push=clear*side-x
+        p.x+=push*c
+        p.z-=push*s
+        return
+      }
+      // In front of the nose or behind the tail, where no other section follows.
+      const was=((previous.x-a.x)*s+(previous.z-a.z)*c)/Math.cos(a.pitch),way=Math.sign(was)
+      const next=[parts[i-1],parts[i+1]].some(b=>b&&((b.x-a.x)*s+(b.z-a.z)*c)*way>0)
+      if(next||Math.abs(was)<end||u*way>=Math.min(end+.19,Math.abs(was)))continue
+      const push=(Math.min(end+.19,Math.abs(was))*way-u)*Math.cos(a.pitch)
+      p.x+=push*s
+      p.z+=push*c
       return
     }
   }
