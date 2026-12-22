@@ -1,3 +1,4 @@
+import {isTrain} from '../core/train-type.js'
 import {Euler, Vector3, Quaternion, type PerspectiveCamera} from 'three'
 import {angle, clamp, mix, smooth} from '../core/route.js'
 import {glide,hurry} from './glide.js'
@@ -20,7 +21,7 @@ const up=new Vector3(),rotation=new Quaternion(),turned=new Euler()
 const eyeAt=new Vector3(),gaze=new Quaternion()
 // Clear metres behind the driver's eye. Glass closes the other cabs, so there
 // the eye only turns and sinks into the seat, on the driver's side of it.
-const cabRoom:Partial<Record<Stock,number>>={sparakoff:.45,sm5:2}
+const cabRoom:Partial<Record<Stock,number>>={sparakoff:.45,sm5:2,sm7:2}
 const sink=.12
 // A seat farther away than this starts from the aisle near it.
 const nearby=2.5
@@ -52,7 +53,7 @@ function seatEye(g:Session,yaw:number,pitch:number,touch:boolean):Eye{
   // The sideways folding seats already face the opposite door.
   if(native&&'fold' in s&&s.fold)return {x:native.x,z:native.z,drop:.41,
     bearing:-native.yaw-yaw,pitch:native.pitch+pitch}
-  if(g.stock==='sm5'){
+  if(isTrain(g.stock)){
     const window=Math.abs(s.x)>1
     return {x:s.x,z:s.z-.074*s.facing,drop:.44,
       bearing:-forward+side*s.facing*(window?1.18:-.29)-yaw,pitch:-.066+pitch}

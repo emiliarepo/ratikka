@@ -11,6 +11,7 @@ Use this when you change a train or tram model, its cab, its seats or which line
 | Valmet MLNRV II | 11, 13 and lines with short platforms | 26.52 m, three bodies, 2.30 m wide, 49 seated and 120 standing | Step-free through the middle door only. Fleet numbers 71–112 |
 | SpåraKOFF, HKL 175 | The summer pub circuit | 13.50 m, one body, 2.30 m wide | 24 seated and six standing |
 | Sm5 | I and P commuter trains | 75.200 m over couplers, 3.2 m wide, 4.4 m high, floor 0.6 m | See [commuter rail](commuter-rail.md) |
+| Sm7 | R, Z and D commuter trains | 106.4 m over couplers, 3.2 m wide, eight doors a side | See [commuter rail](commuter-rail.md#train-types) |
 | M100, M200, M300 | Metro | M300 is 88.22 m, 3.2 m wide | See [Metro](metro.md) |
 | Banaani, 2010 and 2012 | Every city line at night | 12.5 m, 15.3 m with its brush, 2.20 m wide, 3.55 m high | Windhoff SF 50. Not drivable. See [maintenance cars](#maintenance-cars) |
 | Brush cars 2122 and 2123 | Every city line on winter nights | 7.6 m, 2.04 m wide (estimate) | Not drivable |
@@ -20,7 +21,7 @@ X54 runs on 4 and 5 only when the packed city says that both directions of the l
 
 ## Where the code is
 
-Each vehicle has a folder: `src/tram` (X54), `src/x34`, `src/valmet`, `src/sparakoff`, `src/lahijuna` (Sm5), `src/metro/m300` and `src/metro/classic`. Its `interior.ts` gives one description of the floor, seats and doors, and `src/interior` uses it for walking, sitting and the camera.
+Each vehicle has a folder: `src/tram` (X54), `src/x34`, `src/valmet`, `src/sparakoff`, `src/lahijuna` (Sm5 and Sm7), `src/metro/m300` and `src/metro/classic`. Its `interior.ts` gives one description of the floor, seats and doors, and `src/interior` uses it for walking, sitting and the camera.
 
 - **One list of seats.** The mesh, occupancy, camera, seat plan and aiming all read the same list. A second list drifts.
 - **Axes.** Metres, +X right, +Y up, −Z forward, with the origin on the rail head at the middle of the vehicle. Door side +1 is the right.

@@ -1,3 +1,4 @@
+import {trainNames,trainStock} from '../core/train-type.js'
 import {icon} from '../ui/glyphs.js'
 import {colour} from '../kartta/palette.js'
 import {directionLabel,lineRows,runningDays,isBeta,reverse,stationConnections,type Direction} from './model.js'
@@ -69,7 +70,7 @@ function directory<T extends Direction>(directions:readonly T[],current:T|null,c
     const names=document.createElement('span'),small=document.createElement('small')
     const days=runningDays(d.line)
     names.textContent=platform?directionLabel(d):d.stops[0].name+' – '+directionLabel(d)
-    small.textContent=platform?'From '+d.stops[0].name:d.vehicle==='sm5'?'Sm5':d.line.startsWith('M')?'Metro':days
+    small.textContent=platform?'From '+d.stops[0].name:d.vehicle==='sm5'?trainNames[trainStock(d.line)]:d.line.startsWith('M')?'Metro':days
     if(isBeta(d))addBeta(names)
     if(small.textContent)names.append(small)
     row.append(disc(d.line),names)

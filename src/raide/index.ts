@@ -69,7 +69,7 @@ function paint(data:BoardData,stock:readonly ParkedSet[],ring:boolean){
       panel(136,256,'#172f79','#0c1a4c')
       const name=stock.find(s=>s.pad.track===pad.track)?.sm5.group.name
       const departure=ring&&(pad.track===1?'I':pad.track===17?'P':null)
-      const service=departure?['',departure,'Pasila']:/^Sm5 \d+ · ([A-Z]) (.+)$/.exec(name||'')
+      const service=departure?['',departure,'Pasila']:/^Sm\d \d+ · ([A-Z]) (.+)$/.exec(name||'')
       if(service){
         const [,line,fi]=service,sv=swedish.get(fi)
         p.fillStyle='#922074'
