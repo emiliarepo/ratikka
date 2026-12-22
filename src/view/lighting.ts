@@ -35,8 +35,8 @@ export function createLighting(ground:Roofs,settings:Settings,supported:boolean)
   const last=new Vector3()
   const profile:Lighting={post:false,cover:0,adaptation:0}
   let active=false,roof=0
-  return function lighting(eye:Vector3,dt:number,menu:boolean,poster=false):Lighting|undefined{
-    if(settings.quality!==2||menu||poster){
+  return function lighting(eye:Vector3,dt:number,poster=false):Lighting|undefined{
+    if(settings.quality!==2||poster){
       active=false
       return
     }

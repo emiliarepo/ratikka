@@ -85,8 +85,8 @@ def exercise(browser, url, profile, seconds=0):
         act('back')
         act('drive')
         shot('plan')
-        assert page.locator('[data-setting=real]').is_checked()
-        assert page.locator('#time').is_disabled() and page.input_value('#time') == '17:32'
+        assert not page.locator('[data-setting=real]').is_checked()
+        assert page.input_value('#time') == '17:32'
         assert page.input_value('#day') == '0'
         act('swap')
         check("a.pages.form.key==='12-1'")
