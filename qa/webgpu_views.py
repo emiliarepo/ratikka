@@ -125,7 +125,11 @@ VIEWS = {**SCENES, 'line12-clouds': fly([160, 60, 10], [60, 90, -250], 64, 14, '
          'metro-tunnel': metro('saloon', 45),
          'metro-outside': metro('exterior', 0),
          'hall-kamppi': dict(hall='Kamppi', hour=13, weather='clear', season='summer'),
-         'hall-kulosaari': dict(hall='Kulosaari', hour=22, weather='clear', season='autumn')}
+         'hall-kulosaari': dict(hall='Kulosaari', hour=22, weather='clear', season='autumn'),
+         'hall-urheilupuisto': dict(hall='Urheilupuisto', hour=22, weather='clear', season='autumn'),
+         'hall-vuosaari': dict(hall='Vuosaari', hour=22, weather='clear', season='autumn'),
+         'metro-night': {**metro('exterior', 0, 'Urheilupuisto'), 'hour': 22},
+         'metro-night-open': {**metro('exterior', 0, 'Vuosaari'), 'hour': 22}}
 START = ['line12-cab', 'line12-outside']
 
 TAKE = """async ([v,quality,lights])=>{
@@ -136,8 +140,8 @@ TAKE = """async ([v,quality,lights])=>{
   const t=performance.now()
   if(a.subway?.world)a.subway.end()
   if(v.hall){
-    const j=a.subway.cityJourney,index=j.routes[0].stations.findIndex(st=>st.fi===v.hall)
-    j.start({mode:v.camera?'ride':'walk',index,direction:v.direction??0,time:v.hour*3600})
+    const j=a.subway.cityJourney,at=r=>r.stations.findIndex(st=>st.fi===v.hall),line=['M1','M2'].find(l=>at(j.service.forLine(l)[v.direction??0])>=0),index=at(j.service.forLine(line)[v.direction??0])
+    j.start({line,mode:v.camera?'ride':'walk',index,direction:v.direction??0,time:v.hour*3600})
     for(let i=0;i<(v.seconds??0)*10;i++)j.advance(.1,{},1)
     if(v.stand){
       const [x,h,z]=v.stand,[u,w,q]=v.aim
