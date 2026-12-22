@@ -34,8 +34,9 @@ TITLES = [
     (bar(7)-BEAT//2, BEAT//2, 'black', '', ''),
     (bar(8, 3), 2*BEAT, 'line', 'Spårakoff', 'pub tram'),
     (bar(10), 2*BEAT, 'place', 'Helsingin päärautatieasema', ''),
+    # Long enough to read, so it runs a beat into the balloons.
     (bar(11, 3), 5*BEAT, 'line', 'You are the reason on the delay notice.', ''),
-    (bar(14), 2*BEAT, 'top', 'Drive', ''),
+    (bar(13, 3), 2*BEAT, 'top', 'Drive', ''),
     (bar(16), 4*BEAT, 'photo', 'Photo mode', ''),
     (bar(17, 2), 6*BEAT, 'line', 'Helsinki', 'built from open map data'),
     (bar(26, 4), BEAT, 'place', 'Niittykumpu', ''),
