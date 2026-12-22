@@ -627,7 +627,6 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
     const map=openingMap(g,atlas)
     const surface=material(map)
-    surface.onBeforeRender=()=>{surface.depthFunc=plaster.depthFunc}
     g.addEventListener('dispose',()=>{map.dispose();surface.dispose()})
     const mesh=new T.Mesh(g,surface)
     // Draw the shell before its trim regardless of tile material creation order.

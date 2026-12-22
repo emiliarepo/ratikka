@@ -1,0 +1,74 @@
+"""Drive line 12 both ways on the new renderer, then lose the graphics card.
+
+Run .venv/bin/python -m qa.webgpu_drive STAGE [--webgl] [--points 12] [--out DIR].
+Each direction is driven in stretches of three seconds spread over the line, at
+15 and 60 steps a second, in the cab and outside. No stretch may bring up a fault,
+a failed tile or a console error. At the end the graphics process is crashed for
+real, and the game has to say so and offer to go on.
+"""
+import argparse
+from base64 import b64decode
+from collections import Counter
+from pathlib import Path
+
+from qa.regional_rooms import expose_player
+from qa.regional_selector import ROOT, chromium, pinned_city
+
+DRIVE = """async ([key,at,view,hz])=>{
+  const a=window.player,s=a.stage,g=a.game,wait=()=>new Promise(requestAnimationFrame)
+  a.loading=true;a.playing=false
+  await s.prepare({mode:'drive',key,time:13*3600,s:at*s.routes[key].length,view})
+  let worst=0
+  for(let i=0;i<hz*3;i++){
+    if(i%4===0)await wait()
+    Object.assign(g.train,{speed:12,holding:false})
+    const t=performance.now()
+    s.frame(1/hz,{})
+    if(i)worst=Math.max(worst,performance.now()-t)
+  }
+  const small=document.createElement('canvas')
+  Object.assign(small,{width:480,height:300})
+  small.getContext('2d').drawImage(s.display.domElement,0,0,480,300)
+  await wait()
+  return {s:g.train.s,worst,faults:s.display.faults.splice(0),error:s.gl.getError(),failed:[...s.city.failed].map(String),
+    picture:small.toDataURL('image/jpeg',.85).split(',')[1]}
+}"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('stage', type=Path)
+    parser.add_argument('--web', type=Path, default=ROOT / 'web')
+    parser.add_argument('--webgl', action='store_true')
+    parser.add_argument('--points', type=int, default=12)
+    parser.add_argument('--out', type=Path, default=ROOT / '.local/webgpu-drive')
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    said, bad = Counter(), []
+    with pinned_city(args.stage, args.web) as url, chromium() as browser:
+        page = browser.new_page(viewport={'width': 960, 'height': 600})
+        page.set_default_timeout(120000)
+        page.on('console', lambda m: m.type in ('error', 'warning') and said.update([m.text[:220]]))
+        page.on('pageerror', lambda e: bad.append(str(e)))
+        expose_player(page)
+        page.goto(url + ('?webgl' if args.webgl else ''), wait_until='commit')
+        page.wait_for_function('window.player')
+        for key in ('12-0', '12-1'):
+            for i in range(args.points):
+                view, hz = ('cab', 'chase')[i % 2], (60, 15)[i // 2 % 2]
+                row = page.evaluate(DRIVE, [key, (i + .5) / args.points, view, hz])
+                (args.out / f'{key}-{i:02}{"-webgl" if args.webgl else ""}.jpg').write_bytes(b64decode(row.pop('picture')))
+                print(key, view, f"{hz} Hz, {row['s']:.0f} m, slowest frame {row['worst']:.0f} ms", flush=True)
+                if row['faults'] or row['error'] or row['failed']:
+                    bad.append(f"{key} {row['s']:.0f} m: {row['error']} {row['failed'][:2]} {row['faults'][:1]}"[:700])
+        browser.new_browser_cdp_session().send('Browser.crashGpuProcess')
+        page.wait_for_function("!document.querySelector('#recovery').hidden", timeout=20000)
+        print('lost card:', page.evaluate("document.querySelector('#recovery').innerText").replace('\n', ' | '))
+    for text, count in said.most_common(12):
+        print(f'{count:4} x {text}')
+    if bad:
+        raise SystemExit('\n'.join(bad))
+
+
+if __name__ == '__main__':
+    main()
