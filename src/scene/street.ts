@@ -309,7 +309,7 @@ export class Neighbours{
       if(game.view==='follow'&&game.showAvatar!==false)
         this.people.push({id:playerId,x:p.x,y:y+(game.aside?.stumble.hop??0)*.16,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0,...(game.aside?.stumble.lean?{bow:game.aside.stumble.lean*.75}:{})})
     }
-    this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
+    this.vaihto?.update({dt:elapsed,clock,hour:clock/3600%24,share:[.45,.75,1][this.detail],camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
     this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
       people:this.people,share:[.45,.75,1][this.detail]})

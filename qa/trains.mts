@@ -4,12 +4,13 @@ import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {assertPaths,routesFrom,wholeRoutes,type Pose} from '../web/core/route.js'
 import {DutyTable,surfaceRoutes} from '../web/travel/duties.js'
+import {LONGEST as FARTHEST,ahead,behind} from '../web/vehicles/long-distance/spec.js'
 import {record} from '../web/core/rc.js'
-import {trainLength,trains} from '../web/vehicles/train-type.js'
+import {trainLength} from '../web/vehicles/train-type.js'
 import {readRC} from './ajot.mjs'
 
-// The longest train is an Sm7. Both types are this wide.
-const LONGEST=trains.sm7.half*2,WIDTH=3.2
+// Every train is this wide.
+const LONGEST=2*FARTHEST,WIDTH=3.2
 interface Meeting {keys:string,place:string,uids:readonly [string,string],from:number,to:number}
 
 export function meetings(table:DutyTable,from:number,to:number,step=2){
@@ -17,15 +18,15 @@ export function meetings(table:DutyTable,from:number,to:number,step=2){
   for(let time=from;time<to;time+=step){
     const on=table.at(time).filter(e=>table.routes[e.key].vehicle==='sm5').map(e=>{
       const route=table.routes[e.key]
-      const at=(d:number)=>route.pose(e.s+d)
-      return {e,p:at(0),at,half:trainLength(route)/2}
+      const at=(d:number)=>route.pose(e.s+d),half=trainLength(route)/2,from=-behind(route,e.run,half),to=ahead(route,e.run,half)
+      return {e,p:at((from+to)/2),half:(to-from)/2,
+        body:()=>Array.from({length:Math.ceil((to-from)/4)+1},(_,k):Pose=>at(Math.min(to,from+k*4)))}
     }).sort((a,b)=>a.p.x-b.p.x)
     for(const [i,a] of on.entries())for(let j=i+1;j<on.length&&on[j].p.x-a.p.x<LONGEST;j++){
       const b=on[j]
       if(Math.hypot(b.p.x-a.p.x,b.p.z-a.p.z)>a.half+b.half||Math.abs(b.p.y-a.p.y)>3)continue
-      const body=(t:typeof a)=>Array.from({length:Math.ceil(t.half/2)+1},(_,k):Pose=>t.at(Math.min(t.half,k*4-t.half)))
-      const theirs=body(b)
-      if(!body(a).some(p=>theirs.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<WIDTH)))continue
+      const theirs=b.body()
+      if(!a.body().some(p=>theirs.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<WIDTH)))continue
       const uids=[a.e.uid,b.e.uid].sort() as [string,string],known=found.get(uids.join())
       if(known)known.to=time
       else found.set(uids.join(),{uids,keys:[a.e.key,b.e.key].sort().join(' '),

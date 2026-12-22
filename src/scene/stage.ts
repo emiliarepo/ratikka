@@ -21,6 +21,7 @@ import {createMarine} from '../town/water/boats/index.js'
 import {createWinter} from '../life/winter/index.js'
 import {createHetki} from '../life/encounters/index.js'
 import {createScenes} from '../life/sketches/index.js'
+import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {Cabin} from '../render/optics/cinema.js'
@@ -84,6 +85,7 @@ export interface StageSettings {
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; night:number; watery?:number
   dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean
+  trains?:Session['traffic']; own?:{key:string; s:number; doors?:number}|null
   contactHeight(p:{x:number; y:number; z:number}):number
 }
 type StageStart=StartOptions|{mode:'menu'}
@@ -552,6 +554,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       sky.sun.shadow.map=null
     }
     life.detail=city.quality=detail
+    setSmallCrowd(coarse||!detail)
     city.ultra=settings.ultra
     sky.sharpen(settings.ultra)
     life.mobile=coarse
@@ -756,7 +759,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     time+=elapsed
     const {season,weather}=settings
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,
-      weather,wind:seasonalWind(season,weather,time),night:sky.u.night.value}
+      weather,wind:seasonalWind(season,weather,time),night:sky.u.night.value,
+      trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors}}
     const preview=lens.bird?.sky
     if(preview)Object.assign(ctx,preview,{wind:seasonalWind(preview.season,preview.weather,time)})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')

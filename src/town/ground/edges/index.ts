@@ -79,6 +79,20 @@ float rcStrip(vec4 ids, vec4 code, vec4 t, vec2 f) {
   return strip;
 }
 
+// Whether a strip runs from corner to corner. Where both pairs match, only a kerb or tram bed is a strip.
+bool rcCrossing(vec2 pair, vec2 other) {
+  return pair.x==pair.y && (other.x!=other.y || pair.x==12. || pair.x==13.);
+}
+
+// Such a strip leaves two corners. Cut off each of them alone, or the strip shrinks to a point.
+float rcDiagonal(vec4 ids, vec4 t, vec2 f) {
+  bool even = rcCrossing(ids.xz,ids.yw);
+  vec4 first = even ? vec4(0.,1.,0.,0.) : vec4(1.,0.,0.,0.), second = first.zwxy;
+  if(rcFirst(abs(first-first.yzwx)*t,f)==(first.x>0.)) return even ? ids.y : ids.x;
+  if(rcFirst(abs(second-second.yzwx)*t,f)==(second.x>0.)) return even ? ids.w : ids.z;
+  return even ? ids.x : ids.y;
+}
+
 float rcLink(float u, float code, float left, float right) {
   if(code<=33.) return u<(code-.5)/33. ? left:right;
   float pair = mod(code-34.,100.);
@@ -88,6 +102,9 @@ float rcLink(float u, float code, float left, float right) {
 }
 
 void rcResolve(vec2 groundUV, inout float id, out float occlusion, out float curb, out float secondId, out float blend) {
+  // Every cell has its own chord, so the screen-space change of its distance
+  // jumps between cells. Step the position across a pixel on one chord instead.
+  vec2 dx = dFdx(groundUV), dy = dFdy(groundUV);
   vec2 grid = groundUV+.5;
   ivec2 ij = ivec2(floor(grid));
   vec2 f = fract(grid);
@@ -116,6 +133,8 @@ void rcResolve(vec2 groundUV, inout float id, out float occlusion, out float cur
   bool stripCorner = any(equal(ids,vec4(12.))) || any(equal(ids,vec4(13.)));
   if(count<4. && !(hasCurb && hasBed) && (hasCurb || hasBed || (count==3. && stripCorner))) {
     id = rcStrip(ids,code,t,f);
+  } else if(count==4. && !hasCurb && !hasBed && rcCrossing(ids.xz,ids.yw)!=rcCrossing(ids.yw,ids.xz)) {
+    id = rcDiagonal(ids,t,f);
   } else if(count == 2. && !hasCurb && !hasBed) {
     float other = t.x>0. ? ids.y : t.y>0. ? ids.z : ids.w;
     float cd = rcChordDist(t,f);
@@ -123,7 +142,7 @@ void rcResolve(vec2 groundUV, inout float id, out float occlusion, out float cur
     id = firstSide ? ids.x : other;
     secondId = firstSide ? other : ids.x;
     if(secondId != id) {
-      float aa = max(fwidth(cd), .004);
+      float aa = max(abs(rcChordDist(t,f+dx)-cd)+abs(rcChordDist(t,f+dy)-cd), .004);
       blend = (1. - smoothstep(0., aa, abs(cd))) * .5;
     }
   } else if(count > 0.) {

@@ -231,7 +231,7 @@ A train stands at Helsinki for about ten minutes, so the next one comes before i
 | A | 16, 17 | A |
 | E, U, L, Y, H | 14, 15 | E, U, L, Y and H among themselves |
 | R, Z, D, T | 5, 6, 7 | R, Z and D among themselves, T as T |
-| InterCity, Pendolino and Pendolino Plus ([#776](https://github.com/emiliarepo/ratikka/issues/776)) | 8 to 13, kept free | Not in the game yet |
+| InterCity, Pendolino and Pendolino Plus ([#776](https://github.com/emiliarepo/ratikka/issues/776)) | 8 to 13, only up to 310 m on 13 | [Themselves](#long-distance-trains), or the depot |
 
 The pairs and stays come from the actual tracks of every train on 15 and 19 December 2026, in [Fintraffic's train data](sources.md#train-tracks). At most six long-distance trains stood at Helsinki at once on those days, so six free tracks are enough for them and their longer waits.
 
@@ -272,6 +272,16 @@ U and L go on to Kirkkonummi, Y to Siuntio and H to Hanko. Each has one stop pat
 - Players can ride and drive U, L, Y and H between Helsinki and Kauklahti. `onward` in `compiler/coast.py` splits each run there: `U-0` ends at Kauklahti and `U-0x` goes on to the edge of the map, `U-1x` comes from the edge and `U-1` goes on to Helsinki. The timetable row has `next` and `through`, so it is one train that stands for 20 seconds and goes on in the same direction. A player's trip ends at Kauklahti, as it does when a P goes on as a K.
 - The H train's key is `h-0`, because `H-0` is a tram on its way to a depot.
 - They need track past Kauklahti, so they come with the wider map. The present one ends too close to Kauklahti for a passing train, so `coast` splits them at Espoo there.
+
+### Long-distance trains
+
+`python -m compiler.coast ... --long-distance TRAINS` adds InterCity, Pendolino, Pendolino Plus and night trains. [TRAINS](sources.md#long-distance-trains) is a week of real trains with their tracks and vehicles. The present city doesn't have them, and the game doesn't draw them yet, so leave the option out of a bake until it does.
+
+- **Way.** `compiler/long_distance.py` looks for the shortest way through the switches from Helsinki over the real platform tracks at Pasila, and at Tikkurila or Leppävaara. Keys are the direction and those two tracks: `N32-0` goes north over Pasila 3 and Tikkurila 2, `W` goes west, and `M` goes north over the car loading tracks.
+- **Place on the route.** Trains are 99 to 355 m long. `far` routes count from a point 54 m from the end at the buffers, so every train stops at the same mark and stays in place when it turns. `ahead` and `behind` in `src/vehicles/long-distance/spec.ts` give the length on each side.
+- **Helsinki.** A train comes in 60 to 150 seconds early, when the one before is far enough, and waits. It goes on as the first train with the same vehicles, or stands up to 15 minutes before it goes to the depot. Two trains that leave as one are one train.
+- **Night trains** stand about 35 minutes at the car loading station beside Pasila with their doors shut. They cross the track into Helsinki on the way there, so they leave Pasila between the trains that come in.
+- **Passing.** Nobody can board, and no list or board shows them yet.
 
 ### Compiler
 

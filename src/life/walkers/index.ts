@@ -8,7 +8,7 @@ interface Pose extends Point {yaw:number}
 interface Body extends Pose {u:number;v:number;speed:number;half:number;width:number}
 interface Car extends Pose {kind:string;speed?:number}
 export type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
-  {uid?:string;player?:boolean;stock?:Stock|WorkStock}
+  {uid?:string;player?:boolean;stock?:Stock|SceneryStock;run?:{start?:number;trip?:{cars?:string;length?:number}}}
 type LoopPoint=readonly [x:number,z:number,seed:number,aux?:number,cross?:number|boolean,lane?:number|boolean]
 interface LoopSource {points:readonly LoopPoint[];hot?:boolean}
 interface LoopActor {id:number;phase:number;speed:number;lag:number;stamp:number}
@@ -20,8 +20,9 @@ interface Frame {
 }
 type Visible=StreetPerson & {d:number;rank:number}
 import {sparakoffSections} from '../../vehicles/sparakoff/spec.js'
-import {isWork,type Stock,type WorkStock} from '../../vehicles/stock.js'
+import {isWork,type Stock,type SceneryStock} from '../../vehicles/stock.js'
 import {workSections,workSpecs} from '../../vehicles/workcars/spec.js'
+import {farSections,vehiclesOf} from '../../vehicles/long-distance/spec.js'
 import {valmetSections} from '../../vehicles/valmet/spec.js'
 import {x34Sections} from '../../vehicles/x34/spec.js'
 import {createExchange,x54,valmet,x34} from './exchange.js'
@@ -186,6 +187,12 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
         const {lengths}=workSpecs[t.stock]
         for(const [i,part] of workSections(route,t.s,t.stock,t.flip).entries())
           bodies.push(body(part,(t.flip?-1:1)*(t.speed||0),lengths[i]/2+.4,1.66))
+        continue
+      }
+      if(t.stock==='kauko'){
+        const vehicles=vehiclesOf(t.run?.trip?.cars)
+        for(const [i,part] of farSections(route,t.s,t.run).entries())
+          if(dist(part,focus)<130**2)bodies.push(body(part,t.speed||0,vehicles[i].length/2+.4,1.66))
         continue
       }
       const layout=layoutFor(t),{lengths}=layout

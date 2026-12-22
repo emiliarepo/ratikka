@@ -1,9 +1,9 @@
 import {touches,vehicle} from './step-aside.js'
 import type {Route} from '../core/route.js'
-import type {Stock,WorkStock} from '../vehicles/stock.js'
+import type {Stock,SceneryStock} from '../vehicles/stock.js'
 
 interface Place {x:number;y:number;z:number}
-interface Tram {uid:string;key:string;s:number;speed?:number;acceleration?:number;flip?:boolean;stock?:Stock|WorkStock;parked?:boolean}
+interface Tram {uid:string;key:string;s:number;speed?:number;acceleration?:number;flip?:boolean;stock?:Stock|SceneryStock;parked?:boolean}
 /** ring: the bell. wait: a word while the tram stands. help: the driver has waited long enough. */
 export type Courteous='ring'|'wait'|'help'
 interface Halt {
