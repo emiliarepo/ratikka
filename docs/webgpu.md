@@ -173,7 +173,7 @@ Three packages that touch separate files, for three agents at once. Take a workt
 
 | | Package | Files in `src/` | Notes |
 | --- | --- | --- | --- |
-| 3 | Metro finishes | `stations/parts/platforms/finishes.ts` and `reflection.ts`, `stations/metro/`: `kamppi/materials.ts`, `keilaniemi/`, `ruoholahti/harbour-*.ts` and `university/finishes.ts`, `vehicles/m300/finishes.ts` | Also the window glass of the Metro train and the gleam on the floors, as at Kamppi, Keilaniemi, Koivusaari and Ruoholahti. `main` builds the shaders of that gleam on the way there: do it with `display.ahead`, and let `stations/metro/world.ts` ask for the reflection again. |
+| 3 | Metro finishes | `stations/parts/platforms/finishes.ts` and `reflection.ts`, `stations/metro/`: `kamppi/materials.ts`, `keilaniemi/`, `ruoholahti/harbour-*.ts` and `university/finishes.ts`, `vehicles/m300/finishes.ts` | Also the window glass of the Metro train and the gleam on the floors, as at Kamppi, Keilaniemi, Koivusaari and Ruoholahti. `main` builds the shaders of that gleam on the way there: do it with `display.ahead`, and let `scene/metro-world.ts` ask for the reflection again. |
 | 5 | Landmarks | the rest of `town/landmarks/`: `civic`, `halli`, `kamppi`, `lansi`, `olympia`, `redi`, `tuomiokirkko`, `vanhahalli`, `yliopisto`, `ympyra` | Many small materials with one pattern. |
 | 6 | Houses, shore and winter | `town/buildings/residential/`, `town/places/koirasaaret/`, `town/water/piers/` and `quays/`, `vehicles/sparakoff/`, `life/traffic/flow/fleet.ts`, `life/winter/` | On line 12, so the most visible. Unported house glass is pink. |
 
