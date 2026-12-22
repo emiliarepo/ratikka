@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 from browser import ROOT, OUT, serve, chromium, hardware
+from trip import choose, go, press
 
 
 def run(browser, url, out, profile):
@@ -44,16 +45,15 @@ def run(browser, url, out, profile):
                 action('home')
                 page.wait_for_selector('#load',state='hidden')
             action(mode)
-            click('#route-dir')
-            click('.line-list [data-line="'+d['line']+'"]')
-            if page.get_attribute('#route-dir','value')!=d['key']:
-                action('swap')
-            assert page.get_attribute('#route-dir','value')==d['key'],tag
-            assert page.locator('#station option').count()==d['count']-1,tag
-            page.select_option('#station','0')
+            choose(page,d['key'],touch=touch)
+            press(page,'[data-sub=from]',touch)
+            assert page.locator('[data-do=stop]').count()==d['count']-1,tag
+            press(page,'[data-do=stop][data-value="0"]',touch)
             if mode=='drive':shot('plan-'+d['key'])
-            action('launch')
+            go(page,mode,touch=touch)
             page.wait_for_function('ratikka.playing&&!ratikka.loading&&document.querySelector("#load").hidden')
+            # The cab and saloon displays show the trip, so its sign needs an outside view.
+            page.evaluate('ratikka.action("cam3")')
             page.wait_for_function('document.querySelector("#hud-route")?.textContent==="'+d['line']+'"')
             check('g.mode==="'+mode+'"&&g.key==="'+d['key']+'"&&g.train.stop===0')
             if d['line'] in ('2','3'):
@@ -77,7 +77,7 @@ def run(browser, url, out, profile):
                 page.wait_for_function('ratikka.game.train.speed>.3')
                 page.keyboard.up('w')
                 check('g.train.s>r.first')
-            action('map')
+            page.evaluate('ratikka.open("map")')
             assert page.get_attribute('#find-dir','value')==d['key'],tag
             other=dirs[(index+2)%len(dirs)]
             click('#find-dir')

@@ -78,7 +78,7 @@ function control(action:DeskAction){
   return b.build()
 }
 
-export function cabDesk(sections:CarSection[]){
+export function cabDesk(sections:CarSection[],back=0){
   const panel=instruments()
   const display=new T.MeshBasicMaterial({map:panel.texture,toneMapped:false})
   const body=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:18})
@@ -100,7 +100,7 @@ export function cabDesk(sections:CarSection[]){
   const desks=[0,3].map(i=>{
     const {group,length}=sections[i],end=i===0?-1:1
     const desk=new T.Group()
-    desk.position.z=end*length/2
+    desk.position.z=end*(length/2-back)
     if(end===1)desk.rotation.y=Math.PI
     group.add(desk)
     desk.add(new T.Mesh(base,body))

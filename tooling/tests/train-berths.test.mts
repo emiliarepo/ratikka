@@ -1,0 +1,208 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {routesFrom,wholeRoutes,type Point} from '../web/core/route.js'
+import {DutyTable} from '../web/core/duties.js'
+import {Separation,spacingTo} from '../web/core/separation.js'
+import {Session} from '../web/core/session.js'
+import {createSharing} from '../web/sharing/index.js'
+import {reverse} from '../web/linjat/model.js'
+
+const date='2026-12-14',count=2001
+const straight=(x:number,from:number,step:number,n=count)=>Array.from({length:n},(_,i):Point=>[x,0,from+i*step])
+const stop=(name:string,platform:string,s:number,side:1|-1,code='H1')=>({name,platform,s,side,code})
+// I leaves from track 3, and I-0b from track 4, which joins 600 m out. K comes in to either and goes on as I.
+const paths={version:1,routes:{
+  'I-0':{vehicle:'sm5',line:'I',destination:'Lentoasema',length:4000,first:42,last:3900,points:straight(0,0,-2),speed:Array(count).fill(80),
+    stops:[stop('Helsinki','3',42,1),stop('Pasila','1',3000,1,'H2'),stop('Malmi','1',3900,1,'H3')]},
+  'I-0b':{of:'I-0',length:4000,first:42,last:3900,start:{at:300,points:straight(6,0,-2,300),speed:Array(300).fill(80)},
+    stops:[stop('Helsinki','4',42,1),stop('Pasila','1',3000,1,'H2'),stop('Malmi','1',3900,1,'H3')]},
+  'K-1':{vehicle:'sm5',line:'K',destination:'Helsinki',passing:true,length:4000,first:42,last:3958,points:straight(0,-4000,2),speed:Array(count).fill(80),
+    stops:[{...stop('Kerava','',42,1,''),edge:true},stop('Helsinki','3',3958,-1)]},
+  'K-1b':{of:'K-1',length:4000,first:42,last:3958,end:{at:1700,points:straight(6,-598,2,300),speed:Array(300).fill(80)},
+    stops:[{...stop('Kerava','',42,1,''),edge:true},stop('Helsinki','4',3958,-1)]}
+}}
+const row=(trip_id:string,times:number[],more={})=>({date,trip_id,arrivals:times,departures:times,...more})
+const service={week:date,routes:{
+  'I-0':[row('1',[30000,30240,30600],{ready:300}),row('3',[31200,31440,31560])],
+  'I-0b':[row('2',[30600,30840,30960])],
+  'K-1':[row('c',[30500,30800],{next:date+'/I-0/3'})],
+  'K-1b':[row('b',[29900,30200],{next:date+'/I-0b/2'})]
+}}
+// Everything within 600 m of the buffers is shared by the way out from 3 and the way in to 4.
+const meets=[['I-0','K-1b',0,600,3400,4000]]
+const table=(crossed:unknown=[],first=30000)=>{
+  const routes=routesFrom(structuredClone(paths)),result=new DutyTable(routes,{week:date,routes:{...service.routes,
+    'I-0':[row('1',[first,30240,30600],{ready:300}),service.routes['I-0'][1]]}},{},crossed)
+  result.sharing=createSharing({version:1,spans:[]},routes)
+  return result
+}
+
+test('a route that only stores another track at Helsinki becomes whole, once',()=>{
+  const whole=wholeRoutes(paths)
+  assert.equal(wholeRoutes(whole),whole)
+  const route=routesFrom(paths)['I-0b']
+  assert.equal(route.points.length,count)
+  assert.deepEqual([route.pose(100).x,route.pose(1000).x,route.pose(1000).z],[6,0,-1000])
+  assert.deepEqual(route.common,{from:600,to:4000,shift:0})
+})
+
+test('lists and platforms see one line, and the platform at Helsinki only its own trains',()=>{
+  const t=table(),ids=(rows:{run:{trip:{trip_id:string}}}[])=>rows.map(d=>d.run.trip.trip_id)
+  for(const key of ['I-0','I-0b']){
+    assert.deepEqual(ids(t.next(key,0,29000)),['1','2','3'])
+    assert.deepEqual(ids(t.next(key,1,29000)),['1','2','3'])
+  }
+  assert.deepEqual(ids(t.nextAt('H1/4',29000,1)),['2'])
+  assert.deepEqual(ids(t.nextAt('H1/3',29000,2)),['1','3'])
+  assert.deepEqual(ids(t.nextAt('H2/1',29000)),['1','2','3'])
+  assert.equal(t.ride('I-0',0,30300).key,'I-0b')
+})
+
+test('one train stays at the platform between its two runs',()=>{
+  const t=table(),at=(time:number)=>t.at(time).find(e=>e.run.vehicle===date+'/K-1b/b')
+  const before=at(30199),after=at(30300)
+  assert.equal(before?.key,'K-1b')
+  assert.equal(after?.key,'I-0b')
+  assert.equal(after?.doors,1)
+  assert.equal(after?.flip,true)
+  const p=t.routes['K-1b'].pose(3958),q=t.routes['I-0b'].pose(42)
+  assert(Math.hypot(p.x-q.x,p.z-q.z)<.01)
+  // The first train of the day comes five minutes early.
+  assert.equal(t.at(29710).filter(e=>e.key==='I-0').length,1)
+  assert.equal(t.at(29690).filter(e=>e.key==='I-0').length,0)
+})
+
+test('a train waits until one that comes in over its way is past',()=>{
+  const [free,held]=[[],meets].map(m=>table(m,30160).byId.get(date+'/I-0/1'))
+  assert(free)
+  assert.equal(free.start,30160)
+  assert(held&&held.start>30200&&held.start<30240,String(held?.start))
+  // The time comes back at the stops where it stood longer.
+  assert.equal(held.arrive[0],29860)
+  assert.equal(held.arrive[2],free.arrive[2])
+})
+
+test('routes share track wherever the ones they come from do, and only there',()=>{
+  const {sharing}=table()
+  assert.equal(sharing?.map('I-0','I-0b',300),null)
+  assert.equal(sharing?.map('I-0','I-0b',1500),1500)
+  assert.equal(sharing?.map('I-0b','I-0b',1500),1500)
+})
+
+test('a train stops outside when another one stays in its berth',()=>{
+  const t=table(),time=30700,own={key:'I-0',s:42,speed:0},traffic=new Separation(t,time)
+  for(let now=time;now<31100;now+=.5)traffic.at(now,own,date+'/I-0/3')
+  const waiting=traffic.at(31100,own,date+'/I-0/3').find(e=>e.key==='K-1')
+  assert(waiting)
+  assert(Math.abs(t.routes['K-1'].last-waiting.s-80)<1,String(waiting.s))
+  assert.equal(waiting.speed,0)
+})
+
+test('a trip ends at Helsinki when the train goes on without passengers',()=>{
+  const routes=routesFrom({...paths,routes:{...paths.routes,
+    'P-1':{...paths.routes['K-1'],line:'P',passing:undefined,stops:[stop('Malmi','2',42,1,'H4'),stop('Helsinki','3',3958,-1)]},
+    'K-0':{...paths.routes['I-0'],line:'K',passing:true}}})
+  const t=new DutyTable(routes,{week:date,routes:{...service.routes,
+    'P-1':[row('p',[40000,40300],{next:date+'/K-0/k'})],'K-0':[row('k',[40800,41040,41160])]}},{})
+  const game=new Session(routes,t)
+  game.start({mode:'ride',key:'P-1',time:39990})
+  while(game.clock<40500)game.advance(.1)
+  assert.equal(game.key,'P-1')
+  assert(game.atEnd)
+  assert.equal(game.train.doors,1)
+})
+
+test('the way back is the other letter on the Ring Rail and the same letter elsewhere',()=>{
+  const rows=[['I-0','I','Helsinki','Helsinki'],['P-0','P','Helsinki','Helsinki'],['A-0','A','Helsinki','Leppävaara'],['A-1','A','Leppävaara','Helsinki']]
+    .map(([key,line,from,destination])=>({key,line,destination,ride:true,vehicle:'sm5' as const,stops:[{code:'x',name:from}]}))
+  assert.deepEqual(rows.map(r=>reverse(rows,r)?.key),['P-0','I-0','A-1','A-0'])
+})
+
+test('a train goes on past the map in the same direction, and riders get off before that',()=>{
+  const line={vehicle:'sm5',line:'U',destination:'Kirkkonummi'},step=2
+  const part=(from:number,n:number,stops:object[],more={})=>({...line,length:(n-1)*step,first:42,last:(n-1)*step-42,
+    points:straight(0,-from,-step,n),speed:Array(n).fill(80),stops,...more})
+  const routes=routesFrom({version:1,routes:{
+    'U-0':part(0,1001,[stop('Helsinki','14',42,1),stop('Kauklahti','1',1958,1,'H9')]),
+    'U-0x':part(1916,501,[stop('Kauklahti','1',42,1,'H9'),{...stop('Masala','',958,1,''),edge:true}],{passing:true})
+  }})
+  const t=new DutyTable(routes,{week:date,routes:{
+    'U-0':[row('1',[30000,30180],{next:date+'/U-0x/1',through:true})],
+    'U-0x':[row('1',[30200,30300])]
+  }},{})
+  const [run]=t.runs['U-0'][0],[onward]=t.runs['U-0x'][0]
+  assert.equal(run.next,onward)
+  assert.equal(run.ends,true)
+  assert(!run.reverses)
+  // No longer than at any station, and nobody can wait for the rest of the way.
+  assert(onward.start-run.arrive[1]<=30)
+  assert.equal(t.at(onward.start-5).length,1)
+  assert.equal(t.at(onward.start+30)[0].key,'U-0x')
+  const at=(time:number)=>{const [e]=t.at(time);return t.routes[e.key].pose(e.s).z}
+  assert(Math.abs(at(onward.start-1)-at(onward.start+.5))<1)
+  assert.deepEqual(t.nextAt('H9/1',29000),[])
+})
+
+test('a train that turns on the way waits for one that calls there over the same switches',()=>{
+  const track=(from:number,dir:number)=>({vehicle:'sm5',length:4000,first:42,last:3958,points:straight(dir<0?0:6,from,2*dir),speed:Array(count).fill(80)})
+  const routes=routesFrom({version:1,routes:{
+    'A-1':{...track(-4000,1),line:'A',destination:'Helsinki',stops:[stop('Leppävaara','3',42,1),stop('Helsinki','16',3958,1)]},
+    'L-0':{...track(-1000,-1),line:'L',destination:'Kauklahti',
+      stops:[stop('Huopalahti','4',42,1),stop('Leppävaara','4',3000,1),stop('Kilo','3',3958,1)]}
+  }})
+  const service=(arrives:number)=>({week:date,routes:{'A-1':[row('a',[30000,30300])],
+    'L-0':[row('l',[arrives-170,arrives,arrives+200])]}})
+  const start=(meets:unknown,arrives=30060)=>new DutyTable(routes,service(arrives),{},meets).runs['A-1'][0][0].start
+  const crossing=[['A-1','L-0',200,260,2740,2800]]
+  assert.equal(start([]),30000)
+  const late=start(crossing)-30000
+  assert(late>5&&late<60,`${late} s`)
+  // A train that already stands at the platform is out of the way.
+  assert.equal(start(crossing,29950),30000)
+})
+
+// I leaves from one track and K comes in to the next one. Their ways cross 300 to 360 m from the buffers.
+const swap=(from:number,to:number)=>(z:number)=>from+(to-from)*Math.min(1,Math.max(0,(-z-300)/60))
+const crossed=(leaves:number,meets:unknown)=>{
+  const way=(x:(z:number)=>number,from:number,step:number)=>straight(0,from,step).map(([,y,z]):Point=>[x(z),y,z])
+  const line={vehicle:'sm5',length:4000,first:42,last:3958,speed:Array(count).fill(60)}
+  const routes=routesFrom({version:1,routes:{
+    'I-0':{...line,line:'I',destination:'Malmi',points:way(swap(0,12),0,-2),stops:[stop('Helsinki','3',42,1),stop('Malmi','1',3958,1,'H3')]},
+    'K-1':{...line,line:'K',destination:'Helsinki',points:way(swap(12,0),-4000,2),stops:[stop('Malmi','2',42,1,'H4'),stop('Helsinki','4',3958,1)]}
+  }})
+  const table=new DutyTable(routes,{week:date,routes:{'I-0':[row('i',[29900,30200])],'K-1':[row('k',[29800,30100])]}},{},meets)
+  table.sharing=createSharing({version:1,spans:[]},routes)
+  const game=new Session(routes,table)
+  game.start({mode:'drive',key:'I-0',time:30030})
+  let near=Infinity,arrived=0
+  const ends=(key:string,s:number)=>[-38,-19,0,19,38].map(d=>routes[key].pose(s+d))
+  for(let t=0;t<240;t+=1/15){
+    game.advance(1/15,t<leaves?{brake:1}:{power:1})
+    const k=game.traffic.find(e=>e.key==='K-1')
+    if(!k)continue
+    for(const p of ends('I-0',game.train.s))for(const q of ends('K-1',k.s))near=Math.min(near,Math.hypot(p.x-q.x,p.z-q.z))
+    if(k.stop===1)arrived=30030+t
+  }
+  return {near,arrived,left:game.train.s}
+}
+
+test('a player who leaves Helsinki late and a train that comes in keep clear of each other in the switches',()=>{
+  const meets=[['I-0','K-1',300,360,3640,3700]]
+  const times=Array.from({length:14},(_,i)=>i*4)
+  assert(times.some(leaves=>crossed(leaves,[]).near<3))
+  for(const leaves of times){
+    const {near,arrived,left}=crossed(leaves,meets)
+    assert(near>4,`${near} m apart after ${leaves} s`)
+    // Both get where they are going.
+    assert(arrived>0&&left>1500)
+  }
+})
+
+test('trains keep apart by their own lengths',()=>{
+  const track=(line:string)=>({vehicle:'sm5',line,length:4000,first:42,last:3958,points:straight(0,0,2),speed:Array(count).fill(80)})
+  const line={stops:[stop('Helsinki','1',42,1),stop('Pasila','1',3958,1,'H2')]}
+  const routes=routesFrom({version:1,routes:{'I-0':{...track('I'),...line},'R-0':{...track('R'),...line},'2-0':{...track('2'),...line,vehicle:undefined}}})
+  const gap=(a:string,b:string)=>Math.round(spacingTo(routes,{key:a,s:0},{key:b,s:0})*10)/10
+  // Two Sm5, one of each, and two Sm7.
+  assert.deepEqual([gap('I-0','I-0'),gap('I-0','R-0'),gap('R-0','I-0'),gap('R-0','R-0'),gap('2-0','2-0')],[80,95.6,95.6,111.2,39])
+})

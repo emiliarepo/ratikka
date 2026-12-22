@@ -1,8 +1,10 @@
 """Render line 12 and a locally packed Ring Rail slice with the shared WebGL client."""
 if __package__:
     from .browser import ROOT, OUT, serve, chromium
+    from .trip import choose, go
 else:
     from browser import ROOT, OUT, serve, chromium
+    from trip import choose, go
 
 
 def controls(page):
@@ -69,17 +71,15 @@ def remaining_calls(page, key):
 
 def directory(page, keys):
     other = "P-1" if "P-1" in keys else "P-0"
-    page.evaluate("ratikka.open('drive')")
-    page.locator("#route-dir").click()
-    page.get_by_label("Find a line or stop").fill("Sm5")
-    assert page.locator(".line-list [data-key]").count() == len(keys)
+    page.evaluate("ratikka.open('trip','drive')")
+    group = page.locator('.line-group[aria-label=Trains] .line-tile')
+    assert group.all_inner_texts() == sorted({key.split('-')[0] for key in keys})
     if other == "P-0":
         for key, via in [("I-0", "Tikkurila"), ("P-0", "Myyrmäki")]:
-            assert f"{via} → Lentoasema → Helsinki" in page.locator(f'.line-list [data-key="{key}"]').inner_text()
-    page.locator('[data-key="I-0"]').click()
-    page.locator(".line-swap").click()
-    assert page.locator("#route-dir").get_attribute("value") == other
-    page.get_by_text("Start driving", exact=True).click()
+            choose(page, key)
+            assert f"Round trip by {via} and the airport" in page.inner_text('.trip-way')
+    choose(page, other)
+    go(page, 'drive')
     page.wait_for_function("ratikka.game.stock==='sm5' && ratikka.game.mode==='drive' && ratikka.playing")
     assert page.evaluate("ratikka.game.key") == other
 

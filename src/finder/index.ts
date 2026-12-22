@@ -1,3 +1,4 @@
+import {trainNames,trainStock} from '../core/train-type.js'
 import {interchange} from '../lahijuna/transfers.js'
 import {connectingStop} from '../linjat/model.js'
 import type {Session,StartOptions} from '../core/session.js'
@@ -6,7 +7,7 @@ import type {CityMap,MapSelection,MetroLine} from '../kartta/index.js'
 import type {FinderDirection,FinderStage,Selection,SearchRow,StopRow,VehicleRow,Pin} from './model.js'
 import {lineBar,connections} from '../linjat/index.js'
 import {catalogue,vehicles,search,landing,rideOptions,fold} from './model.js'
-import {clock} from '../core/route.js'
+import {clock,lineKey} from '../core/route.js'
 import {icon,requireNode} from '../ui/art.js'
 import {colour} from '../kartta/network.js'
 
@@ -24,7 +25,7 @@ export interface FinderPages {
 
 const esc=(s:unknown)=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const direction=(d:FinderDirection)=>d.line+' → '+d.destination
-const title=(row:Selection)=>row.entry?(row.dir.vehicle?'Sm5 ':'Tram ')+row.number+' → '+row.dir.destination:row.name
+const title=(row:Selection)=>row.entry?(row.dir.vehicle?trainNames[trainStock(row.dir.line)]+' ':'Tram ')+row.number+' → '+row.dir.destination:row.name
 const platform=(row:StopRow)=>row.platform&&interchange(row.code)?'Platform '+row.platform:''
 // Stops on both sides of a street share a name, so a row says where its line goes.
 const subtitle=(row:SearchRow,filter?:FinderDirection|null)=>row.entry?(row.entry.stop>=0?'At ':'Next · ')+row.stop.name:
@@ -87,7 +88,7 @@ export class Finder{
       requireNode('find-kind',HTMLSelectElement).add(new Option('Metro','metro'))
     }
     this.filter=null
-    this.bar(this.directions.find(d=>d.key===g.key))
+    this.bar(this.directions.find(d=>d.key===lineKey(g.routes,g.key)))
     input.oninput=()=>this.list()
     input.onkeydown=e=>{
       if(e.key==='Enter'&&!e.isComposing)requireNode('find-list').querySelector('button')?.click()
@@ -95,13 +96,13 @@ export class Finder{
     requireNode('find-kind',HTMLSelectElement).onchange=()=>this.list()
     requireNode('find-me').onclick=()=>{
       this.filter=null
-      this.bar(this.directions.find(d=>d.key===g.key))
-      map.show({key:g.key,frame:'local',point:g.pose})
+      this.bar(this.directions.find(d=>d.key===lineKey(g.routes,g.key)))
+      map.show({key:lineKey(g.routes,g.key),frame:'local',point:g.pose})
       this.list()
     }
     const previous=this.previous
     if(previous)requireNode('find-return').onclick=()=>this.pick(previous)
-    map.show({key:g.key,frame:'local',point:g.pose})
+    map.show({key:lineKey(g.routes,g.key),frame:'local',point:g.pose})
     this.list()
     this.pages.update()
   }
@@ -112,7 +113,7 @@ export class Finder{
       this.pages.map.line(d?.line??'all',d?.key)
       this.list()
       requireNode('find-dir').focus({preventScroll:true})
-    },true)
+    })
   }
   list(){
     this.selected=null
@@ -189,7 +190,7 @@ export class Finder{
     button?.scrollIntoView({block:'nearest'})
     if(row.dir)this.bar(row.dir)
     map.mark(row)
-    const label=row.entry?(row.dir.vehicle?'Board Sm5 ':'Board tram ')+row.number:row.dir?.metro?'Plan a ride':'Walk here'
+    const label=row.entry?(row.dir.vehicle?'Board '+trainNames[trainStock(row.dir.line)]+' ':'Board tram ')+row.number:row.dir?.metro?'Plan a ride':'Walk here'
     detail.innerHTML='<strong>'+esc(title(row))+'</strong><p></p><button class="confirm" disabled>'+label+icon('arrow')+'</button>'
     const status=detail.querySelector('p'),go=detail.querySelector('button')
     if(!status||!go)throw Error("Missing map detail controls")

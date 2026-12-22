@@ -1,0 +1,113 @@
+import copy
+import gzip
+import hashlib
+import json
+
+import numpy as np
+import pytest
+import shapely as sh
+
+from compiler.objects import encode
+from scripts import area_bake
+from scripts.area_store import Store
+from scripts.compact_tiles import planes, unpack_heights
+
+
+class Shape:
+    def __init__(self, ident, g, **p):
+        self.id, self.g, self.p = ident, g, p
+
+
+def raw(h, **fields):
+    n = area_bake.T+2
+    tile = dict(version=1, i=0, k=0, factor=1, h=encode(np.asarray(h, '<i2')), ground=encode(np.zeros((n, n), 'u1')),
+                blocked=encode(np.zeros((193*193+7)//8, 'u1')), plants=[], props=[], buildings=[], walls=[], paths=[], roads=[])
+    return tile | fields
+
+
+def packed(tile):
+    tile = copy.deepcopy(tile)
+    return tile | dict(hPlanes=planes(tile.pop('h')))
+
+
+@pytest.fixture
+def flat():
+    return np.full((193, 193), 500)
+
+
+def test_store_returns_touching_rows_in_order(tmp_path):
+    store = Store(tmp_path/'a.sqlite', write=True)
+    store.add('ways', [Shape('far', sh.Point(900, 0)), Shape('b', sh.LineString([(0, 0), (30, 0)]), highway='path'),
+                       Shape('a', sh.Point(5, 5)), Shape('none', sh.Point())])
+    store.add('trees', [Shape('t', sh.Point(1, 1))])
+    store.db.commit()
+    found = Store(tmp_path/'a.sqlite').near('ways', (4, -1, 6, 6))
+    assert [r[0] for r in found] == ['b', 'a']
+    assert found[0][2] == {'highway': 'path'} and found[0][1].length == 30
+
+
+def test_store_must_exist(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        Store(tmp_path/'missing.sqlite')
+
+
+def test_only_the_difference_reaches_the_stage(flat):
+    # The stage holds a hand-made mound that neither run of the compiler knows.
+    mound = flat.copy()
+    mound[20:30, 20:30] = 900
+    cut = flat.copy()
+    cut[100, 100:120] = 460
+    staged = packed(raw(mound, plants=[[110., 5., 100., 3., 'birch', 1], [25., 9., 25., 3., 'birch', 2]]))
+    report = area_bake.merge(staged, raw(flat), raw(cut), np.ones((193, 193)))
+    h = unpack_heights(staged['hPlanes'])
+    assert h[25, 25] == 900 and h[100, 110] == 460 and h[50, 50] == 500
+    assert report['moved'] == 20 and report['most'] == 40
+    assert [p[1] for p in staged['plants']] == [4.6, 9.]
+
+
+def test_ground_of_a_later_pass_stays(flat):
+    # The railway pass has cut a bed that the compiler alone leaves under a hill.
+    bed = flat.copy()
+    bed[:, 90:100] = 100
+    raised = flat+60
+    staged = packed(raw(bed))
+    area_bake.merge(staged, raw(flat), raw(raised), np.ones((193, 193)))
+    h = unpack_heights(staged['hPlanes'])
+    assert (h[:, 90:100] == 100).all()
+    assert (h[:, 100:103] < 560).all() and (h[:, 104:] == 560).all()
+
+
+def test_the_rim_keeps_the_neighbours_ground():
+    fade = area_bake.rim((0, 0, 1, 1), (0, 0))
+    assert fade[0].max() == fade[:, 192].max() == 0 and fade[96, 96] == 1
+    inner = area_bake.rim((-1, -1, 2, 2), (0, 0))
+    assert inner.min() == 1
+
+
+def test_finish_changes_only_its_own_files(tmp_path, flat):
+    stage = tmp_path/'stage'
+    (stage/'city/tiles').mkdir(parents=True)
+    files = {}
+    for key in ('0_0', '1_0'):
+        data = area_bake.packed(packed(raw(flat)))
+        (stage/f'city/tiles/{key}.rc').write_bytes(data)
+        files[f'tiles/{key}.rc'] = hashlib.sha256(data).hexdigest()
+    (stage/'release.json').write_text(json.dumps(dict(files=files)))
+    before = {p: p.read_bytes() for p in stage.rglob('*') if p.is_file()}
+    lifted = flat+30
+    old = dict(tiles={(0, 0): raw(flat)}, decks={})
+    rows, decks = area_bake.finish(stage, tmp_path/'same', [((0, 0, 1, 1), old, old)])
+    assert (rows, decks) == ([], 0)
+    rows, decks = area_bake.finish(stage, tmp_path/'new', [((0, 0, 1, 1), old, dict(tiles={(0, 0): raw(lifted)}, decks={}))])
+    assert [r['tile'] for r in rows] == ['0_0']
+    # The trial shares files with the stage through links, and must never write into one.
+    assert before == {p: p.read_bytes() for p in stage.rglob('*') if p.is_file()}
+    data = (tmp_path/'new/city/tiles/0_0.rc').read_bytes()
+    assert unpack_heights(json.loads(gzip.decompress(data))['hPlanes'])[96, 96] == 530
+    release = json.loads((tmp_path/'new/release.json').read_text())
+    assert release['files'] == files | {'tiles/0_0.rc': hashlib.sha256(data).hexdigest()}
+
+
+def test_areas_take_points_and_tile_names():
+    assert list(area_bake.areas(['pasila=-1034,-3848,1', '3_-2,0'])) == [
+        ('pasila', (-7, -22, -4, -19)), ('3_-2', (3, -2, 4, -1))]

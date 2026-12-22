@@ -2,14 +2,14 @@ import {shortPlatforms} from './compact.js'
 import type {Routes} from './route.js'
 import type {Turns} from './duties.js'
 import type {Saloon} from '../interior/index.js'
-import {sm5} from '../lahijuna/interior.js'
+import {trains,type TrainStock} from './train-type.js'
 import {x54} from '../tram/interior.js'
 import {valmet} from '../valmet/interior.js'
 import {x34} from '../x34/interior.js'
 import {sparakoff} from '../sparakoff/interior.js'
 
 export {shortPlatforms}
-export type Stock = 'sm5'|'x54'|'x34'|'valmet'|'sparakoff'
+export type Stock = TrainStock|'x54'|'x34'|'valmet'|'sparakoff'
 /** Track maintenance cars, which carry nobody. */
 export type WorkStock = 'sf50'|'ananas'|'harja'
 export const isWork=(stock?:Stock|WorkStock):stock is WorkStock=>stock==='sf50'||stock==='ananas'||stock==='harja'
@@ -21,7 +21,7 @@ export function supportsX54(key:string,routes:Routes){
   return (line==='4'||line==='5')&&routes[line+'-0']?.longTram===true&&routes[line+'-1']?.longTram===true
 }
 export const valmetNumber=(n:number)=>Number.isInteger(n)&&n>=71&&n<=112
-const saloons={sm5,x54,x34,valmet,sparakoff}
+const saloons={sm5:trains.sm5.saloon,sm7:trains.sm7.saloon,x54,x34,valmet,sparakoff}
 export const interior=(stock:Stock='x54'):Saloon=>saloons[stock]
 
 // A through car must fit every boarding island on its duty, including

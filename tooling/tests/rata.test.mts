@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {BufferAttribute,BufferGeometry,InstancedMesh,Mesh,MeshBasicMaterial} from 'three'
 import {createRata} from '../web/rata/index.js'
+import {shortCut} from '../web/rata/airport.js'
 
 assert.equal(createRata({}),null)
 const data:unknown=process.argv.includes('--live')?JSON.parse(readFileSync(0,'utf8')):{
@@ -107,6 +108,29 @@ for(const child of oblique.group.children){
 }
 assert.deepEqual(banks,new Set([-20,20]))
 oblique.dispose()
+
+// A short tunnel opens the ground at both ends, and only there.
+const bore=createRata({rata:{
+  lines:[],points:[],portals:[],islands:[],spans:[],footbridge:[[900,15,0],[920,15,0]],
+  tunnels:[{width:6,points:Array.from({length:101},(_,i):[number,number,number]=>[0,10,-8*i])}]
+}},true)
+assert.ok(bore?.terrainCut)
+assert.match(bore.terrainCut(-96,-96,192),/discard/)
+assert.match(bore.terrainCut(-96,-864,192),/discard/)
+assert.equal(bore.terrainCut(-96,-480,192),'')
+const lining=()=>bore.group.children.filter(o=>o instanceof Mesh&&o.name==='Sillat ja laiturit'&&o.visible).length
+bore.update({},{x:0,y:12,z:30},false)
+assert.ok(lining()>1)
+// On the hill above the middle only the concrete faces may stay in view.
+bore.update({},{x:0,y:40,z:-400},false)
+assert.ok(lining()<=2)
+bore.dispose()
+// The cut is a straight box. In a curved bore it stops before it can leave through the side.
+const bend=(radius:number)=>Array.from({length:21},(_,i):[number,number,number]=>
+  [radius*(1-Math.cos(4*i/radius)),10,-radius*Math.sin(4*i/radius)])
+assert.equal(shortCut(bend(1e6),6).s[1],30)
+const end=shortCut(bend(150),6).s[1]
+assert.ok(end>=8&&end<=20)
 
 const streamed=createRata({rata:{
   lines:[],points:[],portals:[],islands:[],footbridge:[[100,15,0],[120,15,0]],

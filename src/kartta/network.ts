@@ -118,10 +118,13 @@ export function railBadges(rails:readonly Path[]){
     const dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
     return Math.hypot(x-a-dx*t,z-b-dz*t)
   }
-  return rails.map(rail=>{
-    const {shape}=rail,stride=Math.ceil(shape.length/300)
-    const points=shape.filter((_,i)=>i%stride===0)
-    const alone=points.filter(p=>rails.every(({shape:other})=>other===shape||
+  // Compare thinned paths: every point against every other line's full path takes most of a second.
+  const thin=rails.map(({shape})=>{
+    const stride=Math.ceil(shape.length/300)
+    return shape.filter((_,i)=>i%stride===0||i===shape.length-1)
+  })
+  return thin.map(points=>{
+    const alone=points.filter(p=>thin.every(other=>other===points||
       other.every((q,i)=>!i||distance(p,[other[i-1],q])>150)))
     const own=alone.length?alone:points,avoid=[...placed,own[0],own[own.length-1]]
     const room=(p:XY)=>Math.min(...avoid.map(q=>Math.hypot(p[0]-q[0],p[1]-q[1])))
@@ -135,8 +138,10 @@ export function railBadges(rails:readonly Path[]){
 export function networkLayer(network:Network,covered:(x:number,z:number)=>boolean){
   const routes=Object.values(network.routes)
   const get=(line:string)=>routes.filter(r=>r.line===line)
+  let numbered='',badges:XY[][]=[]
   const prepare=(rows:readonly DrawnLine[],active:string)=>{
-    const rails=rows.filter(r=>r.rail),badges=railBadges(rails)
+    const rails=rows.filter(r=>r.rail),id=String(rails.map(r=>r.key))
+    if(id!==numbered){numbered=id;badges=railBadges(rails)}
     const trams=bundle(rows.filter(r=>!r.rail),active).map(({nodes,line})=>{
       const stops=rows.find(r=>r.line===line)!.stops
       return {line,nodes,index:badgeIndex(nodes.length,i=>[nodes[i].a,nodes[i].b],stops,covered)}

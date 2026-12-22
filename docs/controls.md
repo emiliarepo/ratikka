@@ -64,7 +64,7 @@ Letters refer to the standard face positions. A is south, B east, X west and Y n
 
 | Context | Controls |
 | --- | --- |
-| Menus | D-pad or left stick moves focus. Left and right change a selection, slider or time in five-minute steps. A activates a button or toggle. B, Menu or View goes back. |
+| Menus | D-pad or left stick moves focus. Left and right change a selection, slider or time in five-minute steps. On the trip page focus moves to the nearest control in that direction. A activates a button or toggle. X presses the main button, such as Drive. B, Menu or View goes back. |
 | Journey | Menu pauses. View opens the map. A uses the current interaction, such as boarding, standing, sitting or stepping out. |
 | Driving | RT applies power and LT brakes. Hold B for emergency braking. X operates the doors. LB changes direction when stopped with the doors closed and RB rings the bell. Click the left stick to skip a long wait on a shift. |
 | Riding | X opens seat selection. LB takes the controls and RB cycles journey speed. B starts the return trip at the end of the line. Use the left stick in the aisle. |

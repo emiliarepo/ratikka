@@ -8,7 +8,7 @@ import {checkRoutes,networkFrom,context as canvasContext,type XY,type Projection
 import {clamp} from '../core/route.js'
 import {atlas,coverage} from './atlas.js'
 import {gestures,controls} from './input.js'
-import {linePath,stroke,networkLayer,drawnLines,clean,badgeIndex} from './network.js'
+import {linePath,stroke,networkLayer,drawnLines,clean,badgeIndex,type DrawnLine} from './network.js'
 import {lettering,dot} from './lettering.js'
 
 type Approach=Readonly<ReturnType<typeof accessPoints>[number]&{physicalPortal?:{streetName?:string}}>
@@ -98,7 +98,9 @@ export interface MapSelection extends Location {key?:string; index?:number}
 export interface StopSelection extends Location {key:string; index:number}
 export interface MapOptions extends MapData {
   /** The rows of the line choice. The whole network draws exactly these. */
-  offered:()=>Parameters<typeof drawnLines>[0]
+  offered:()=>readonly (Parameters<typeof drawnLines>[0][number]&{ride:boolean})[]
+  /** Pixels hidden under a panel that floats over the map. */
+  covered?:()=>{left:number;bottom:number}
   onPick?:(point:Location)=>void
   onOutside?:()=>void
   onDeck?:(x:number,z:number)=>boolean
@@ -107,6 +109,8 @@ export interface MapOptions extends MapData {
 }
 export interface MapShow {
   key?:string; point?:Location|null; frame?:'local'|'line'|'keep'; selection?:MapSelection|null
+  /** Draw every line on offer around the chosen one, with stops to tap. */
+  network?:boolean
 }
 export interface MapState {
   key?:string; live?:boolean; clock?:number
@@ -119,11 +123,11 @@ export type CityMap=ReturnType<typeof createMap>
 
 const gold='#ffcd4c',marker='#102e32',rim='#fffdf6'
 
-function scale(c:CanvasRenderingContext2D,{k,h}:Projection){
+function scale(c:CanvasRenderingContext2D,{k,h}:Projection,left:number){
   const {ink,paper}=mapColours()
   const base=10**Math.floor(Math.log10(92/k))
   const metres=([5,2,1].find(i=>i*base*k<=92)??1)*base
-  c.save();c.translate(16,h-30)
+  c.save();c.translate(left+16,h-30)
   c.font='600 12px Finlandica,sans-serif';c.textAlign='left'
   for(const halo of [true,false]){
     const label=metres>=1000?metres/1000+' km':metres+' m'
@@ -146,9 +150,9 @@ function train(c:CanvasRenderingContext2D,x:number,y:number,p:Pose,k:number){
   c.restore()
 }
 
-function compass(c:CanvasRenderingContext2D){
+function compass(c:CanvasRenderingContext2D,left:number){
   const {ink,paper,needle}=mapColours()
-  c.save();c.translate(32,40)
+  c.save();c.translate(left+32,40)
   c.fillStyle=paper;c.strokeStyle=ink;c.lineWidth=.85
   c.beginPath();c.arc(0,0,14,0,Math.PI*2);c.fill();c.stroke()
   c.textAlign='center';c.font='700 12px Finlandica,sans-serif'
@@ -176,8 +180,10 @@ function decks(c:CanvasRenderingContext2D,{screen,k}:Projection,spans:Span[]){
   }
 }
 
-export function createMap(container:HTMLElement,{meta,routes:compiled,network:raw,offered,onPick,onStop,onTram,onOutside,onDeck}:MapOptions){
+export function createMap(container:HTMLElement,{meta,routes:all,network:raw,offered,covered,onPick,onStop,onTram,onOutside,onDeck}:MapOptions){
   const network=networkFrom(raw)
+  // Trains that only pass have no stops to choose.
+  const compiled=Object.fromEntries(Object.entries(all).filter(([,r])=>!r.passing&&!r.of))
   checkRoutes(compiled)
   const routes:Record<string,MapRoute>=compiled
   const root=document.createElement('div')
@@ -193,11 +199,12 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   credit.href='./data.html'
   credit.target='_blank'
   credit.rel='noopener'
-  credit.style.cssText='position:absolute;left:13px;bottom:5px;color:var(--ink);background:var(--map-credit);padding:2px 4px;border-radius:4px;font:600 12px Finlandica,sans-serif;text-decoration:none'
+  credit.style.cssText='position:absolute;color:var(--ink);background:var(--map-credit);padding:2px 4px;border-radius:4px;font:600 12px Finlandica,sans-serif;text-decoration:none'
   credit.textContent='© OpenStreetMap contributors · HSL'
   credit.setAttribute('aria-label','OpenStreetMap, HSL and municipal sources, licences and data downloads')
   root.append(credit)
   container.append(root)
+  let left=0,low=0,wide=false
   let interactive=false,trains:Train[]=[],direction:string|null|undefined=null
   let key=Object.keys(routes)[0],layer=routes[key].line,shown=false,disposed=false,fitted=true,moving=false,dirty=true,frame=0
   let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,numbers:XY[]=[],player:MapState["player"]=null
@@ -221,8 +228,8 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   }
   const bridges=new Map(Object.values(routes).flatMap(r=>r.bridgeRanges.map(b=>[b.points,b] as const)))
   const land=atlas(meta,()=>invalidate())
-  const input=gestures(live,view,interact,tap,fit)
-  controls(root,input.step,fit)
+  const input=gestures(live,view,interact,tap,fit,()=>[view.w+left,view.h-low])
+  const panel=controls(root,input.step,fit)
   const observer=new ResizeObserver(resize)
   observer.observe(container)
   const scheme=new MutationObserver(()=>invalidate())
@@ -239,13 +246,15 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   function interact(active=false){
     fitted=false;moving=active
     const [l,t,r,b]=area.bounds
-    view.x=clamp(view.x,l,r);view.z=clamp(view.z,t,b)
+    // Keep the middle of the visible part, not of the canvas, inside the city.
+    const dx=left/2/view.k,dz=low/2/view.k
+    view.x=clamp(view.x+dx,l,r)-dx;view.z=clamp(view.z-dz,t,b)+dz
     invalidate()
   }
   function fit(){
     input.stop();moving=false;fitted=true;pendingFocus=null
-    const {w,h}=view
-    if(!w||!h)return
+    const w=view.w-left,h=view.h-low
+    if(w<=0||h<=0)return
     const [west,north,east,south]=area.bounds
     const selected=service(direction??key)
     const points=layer==='all'?drawn().flatMap(r=>r.shape):selected?[...selected.path]:
@@ -257,16 +266,20 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     // The whole network needs no room for stop names, so it can fill the map.
     const margin=layer==='all'?20:clamp(w*.104,32,146),extra=Math.max(0,76-margin)
     view.k=Math.min((w-2*margin-extra)/(r-l),(h-Math.min(layer==='all'?84:152,h*.4))/(b-t),4.5)
-    view.x=(l+r)/2+extra/(2*view.k);view.z=(t+b)/2
+    view.x=(l+r)/2+(extra-left)/(2*view.k);view.z=(t+b)/2+low/(2*view.k)
     invalidate()
   }
-  const drawn=()=>drawnLines(offered(),network,metro?.services??[])
+  // A line without trips has no number to choose beside the map.
+  const drawn=()=>drawnLines(offered().filter(d=>!wide||d.ride),network,metro?.services??[])
   function resize(){
     if(!shown)return
     const w=root.clientWidth,h=root.clientHeight,dpr=Math.min(devicePixelRatio,2)
-    const changed=w!==view.w||h!==view.h||dpr!==view.dpr
+    const cover=covered?.()??{left:0,bottom:0}
+    const changed=w!==view.w||h!==view.h||dpr!==view.dpr||cover.left!==left||cover.bottom!==low
     if(!w||!h||!changed&&base.width)return
     Object.assign(view,{w,h,dpr})
+    left=cover.left;low=cover.bottom
+    credit.style.left=left+13+'px';credit.style.bottom=low+5+'px';panel.style.bottom=low+14+'px'
     for(const canvas of [base,live]){
       canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
       const context=canvasContext(canvas)
@@ -280,8 +293,8 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     input.stop()
     if(!view.w||!view.h){pendingFocus=[x,z,metres];return}
     pendingFocus=null
-    view.x=x;view.z=z
-    view.k=clamp(Math.min(view.w,view.h)/metres,.015,4.5)
+    view.k=clamp(Math.min(view.w-left,view.h-low)/metres,.015,4.5)
+    view.x=x-left/2/view.k;view.z=z+low/2/view.k
     interact()
   }
   function tap(u:number,v:number){
@@ -297,7 +310,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     if(entrance){
       selection=entrance;onPick?.(entrance);invalidate(false);return
     }
-    const nearest=nodes.map(n=>({n,d:Math.hypot(u-n.u,v-n.v)})).sort((a,b)=>a.d-b.d)[0]
+    const nearest=nodes.map(n=>({n,d:Math.hypot(u-n.u,v-n.v)+(n.key===key?0:5)})).sort((a,b)=>a.d-b.d)[0]
     const hit=hits.find(({r})=>u>=r[0]&&u<=r[2]&&v>=r[1]&&v<=r[3])
     const n=nearest?.d<12?nearest.n:hit?.n||(nearest?.d<19?nearest.n:null)
     if(n){
@@ -314,7 +327,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     const {paper,route:colour}=mapColours()
     const {w,h,k}=view
     land.paint(c,view,moving)
-    const labels=lettering(c,view,[[0,0,63,70],[0,h-59,222,h],[w-62,h-151,w,h]])
+    const labels=lettering(c,view,[[0,0,left,h],[left,0,left+63,70],[left,h-59-low,left+222,h],[0,h-low,w,h],[w-62,h-151-low,w,h]])
     const active=service(direction??key)
     const route=routes[key],playable=!!active||!direction||direction===key,line=active?.line??(playable?route.line:layer)
     const stopKey=playable?key:direction??key
@@ -345,8 +358,8 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     // Clip only a single uncompiled line. The whole network and every playable
     // line continue across a missing terrain cell.
     decks(c,view,[...bridges.values()])
-    const rows=layer==='all'?drawn():[],others=rows.length?lines.overview(c,view,line,rows):[]
-    if(metro&&!active&&layer!=='all'&&k>=.2){
+    const rows=layer==='all'||wide?drawn():[],others=rows.length?lines.overview(c,view,line,rows):[]
+    if(metro&&!active&&layer!=='all'&&!wide&&k>=.2){
       c.save()
       const tracks=metro.paths.map(path=>path.map(([x,z])=>screen(x,z)))
       for(const track of tracks){linePath(c,track);stroke(c,paper,5)}
@@ -364,6 +377,8 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     const visible:StopNode[]=[]
     stops.forEach(({x,z,name},index)=>{
       const [u,v]=screen(x,z),end=!index||index===stops.length-1
+      // A ring train ends where it starts, so its terminus needs one name.
+      if(end&&index&&stops[0].name===name&&Math.hypot(stops[0].x-x,stops[0].z-z)<200)return
       if(!coveredAt(x,z)||u< -8||u>w+8||v< -8||v>h+8)return
       const priority=end?5:name.startsWith('Hakaniemi')||name==='Korkeasaari'?3:1
       visible.push({key:stopKey,x,z,u,v,index,end,name:clean(name),priority})
@@ -390,12 +405,27 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       const points=[...stations].flatMap(([id,s])=>id[0]===prefix?[s]:[])
       labels.stops(points,points[0].line,playable,null)
     }
-    if(nodes.length)nodes.push(...stations.values())
+    if(playable||interactive)nodes.push(...stations.values(),...nearby(rows,line,labels))
     for(const route of others)if(!rows.some(r=>r.rail&&r.line===route.line))labels.reserve(route.points)
     if(!active&&route)labels.bridges(route.bridgeRanges)
     labels.geography(land)
-    scale(c,view)
-    compass(c)
+    scale(c,{...view,h:h-low},left)
+    compass(c,left)
+  }
+  /** Stops of the other tram lines: dots from afar, names closer in. */
+  function nearby(rows:readonly DrawnLine[],line:string,labels:ReturnType<typeof lettering>){
+    const {w,h,k}=view,found:StopNode[]=[],seen=new Set<string>()
+    if(!wide||k<.045)return found
+    const {paper,leader}=mapColours()
+    for(const row of rows)if(!row.rail&&row.line!==line)row.stops.forEach(({x,z,name},index)=>{
+      const [u,v]=screen(x,z),id=clean(name)+Math.round(u/14)+' '+Math.round(v/14)
+      if(u<left-8||u>w+8||v<-8||v>h+8||seen.has(id)||labels.taken(u,v)||!coveredAt(x,z))return
+      seen.add(id)
+      found.push({key:row.key,x,z,u,v,index,end:false,name:clean(name),priority:0})
+    })
+    if(k>=.25)labels.stops(found,line,false,null,leader)
+    else for(const {u,v} of found)dot(c,u,v,2.3,paper,leader,1.2)
+    return found
   }
   function draw(){
     frame=0
@@ -441,8 +471,9 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       g.closePath();g.fillStyle=gold;g.fill();g.restore()
     }
   }
-  function show({key:id=key,point,frame:mode='line',selection:sel=null}:MapShow={}){
+  function show({key:id=key,point,frame:mode='line',selection:sel=null,network:all=false}:MapShow={}){
     if(disposed)return
+    wide=all
     if(id!==key){direction=null;layer=lineOf(id)}
     shown=true;root.style.display='block';key=id;selection=sel
     if(mode!=='keep'){direction=null;layer=lineOf(key);pendingFocus=null}

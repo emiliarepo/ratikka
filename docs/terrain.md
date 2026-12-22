@@ -26,6 +26,16 @@ Away from the tram lines, extra rules for shores, cut slopes and station doors a
 
 Special places have their own module, for example `kaisa.py`, `kansi.py`, `sompa.py` and `luode.py`. Their evidence is in [landmark evidence](landmark-evidence.md).
 
+## Find bad ground
+
+```sh
+PYTHONPATH=. .venv/bin/python -m qa.ground_scan STAGE/city --json .local/scan.json
+```
+
+The scan reads the finished tiles and measures cross fall, grade and edge steps of every mapped street and path, torn cliff edges, ground over tracks, bridges without a deck and buildings above or below the ground. It ranks places by how much of a normal game is spent in sight of them. Each place comes with `eye`, the nearest passenger who sees it, so you can go and look. Its numbers are leads, so look at a place before changing a rule. It needs 2 GB of free disk while it runs.
+
+To try a fix on one of those places, [bake a few tiles](rebuilding.md#bake-a-few-tiles).
+
 ## Ground materials
 
 Each tile has a 193 × 193 height lattice and a material raster at one or three samples per metre. Heights are sampled at lattice points and materials at cell centres, with a guard band. [The seam test](../tests/test_material_seams.py) keeps both detail levels aligned.

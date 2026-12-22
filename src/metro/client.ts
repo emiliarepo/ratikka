@@ -225,10 +225,6 @@ export class MetroClient {
     else if(name==='metro-stop'&&b){
       const index=Number(b.dataset.index),stop=j.route.stops[index]
       if(stop)this.locate({...j.route.pose(stop.s),index},true)
-    }else if(name==='ride'&&a.pages.type==='pause'){
-      const active=j.routes===j.service.routes?'M2':'M1'
-      const line=a.pages.finder.directions.find(d=>d.metro?.id===j.direction&&active===d.line)?.metro
-      if(line)a.pages.planMetro(line,j.index(),j.clock)
     }else if(name==='inspect'||name==='bird'||name==='photo')return true
     else if(!a.playing)return false
     else if(name==='camera'||name.startsWith('cam')){

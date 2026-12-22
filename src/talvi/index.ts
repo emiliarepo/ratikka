@@ -1,3 +1,4 @@
+import {isTrain} from '../core/train-type.js'
 import type * as T from 'three'
 import {Cab} from '../core/drive.js'
 import {cellKey,type Ground} from '../core/spatial.js'
@@ -140,7 +141,7 @@ export function createWinter({game,life,ground,sound,half}:Parts){
   }
   function park(cold:boolean,step:number,now:number){
     if(!car){
-      if(step&&cold&&game.mode==='drive'&&game.stock!=='sm5'&&(winter.summoned||driven>due)&&(look-=step)<=0){look=1;place()}
+      if(step&&cold&&game.mode==='drive'&&!isTrain(game.stock)&&(winter.summoned||driven>due)&&(look-=step)<=0){look=1;place()}
       return
     }
     if(game.key!==route)return drop()

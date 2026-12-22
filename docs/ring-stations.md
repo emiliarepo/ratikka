@@ -284,18 +284,24 @@ connection leads to Leinelän puistotie.
 
 The July 2026 sheet places track 1 to the northwest of the island
 and track 2 southeast. The three entrances are Vantaankoskentie,
-Topaasiaukio and Keimolantie. The [station
-architect’s photographs](https://www.onearchitects.fi/projects/kivist%C3%B6-railway-station)
-show alternating grey concrete panels, long lights and suspended
-blue signs. Compare the [train-side view](https://www.joo-kodit.fi/joomag/kivisto).
+Topaasiaukio and Keimolantie. The main reference is the [station
+architect’s photographs](https://www.onearchitects.fi/projects/kivist%C3%B6-railway-station).
+Compare the [train-side view](https://www.joo-kodit.fi/joomag/kivisto).
 The roof follows the mean of OSM ways 166666966 and 166666967.
 Ways 136413799 and 136413801 define the separate shorter cover.
 The platform height is a provisional fit to exposed rail either
-side of the box. The canopy cross section, light spacing and panel
-layout are visual estimates. Each entrance has two through lifts,
-a fixed stair and two moving escalators. The three facades replace
-OSM buildings 320317131, 320317134 and 452947236. The vertical fins,
-ceiling rings and seating are approximations.
+side of the box. On 22 December 2026 I rebuilt the station from the architect's
+photographs. They show panels of about two by one metres in cool greys
+with a few beige ones, pairs of round columns, a pale glass ceiling with
+round lights between them, board-marked concrete above the tracks,
+small pale paving, blue track signs beside the columns and spotlights
+on arms. The entrance halls follow the outlines of OSM buildings
+320317131, 320317134 and 452947236, 40 m by 6.6 m, and replace them.
+Their coloured blades, concrete base, side doors with pale canopies and
+grille ceiling come from the photographs. The 8.4 m height, the column
+spacing, the door positions and which hall has which colour are
+estimates. Each entrance has two through lifts, a fixed stair and two
+moving escalators.
 
 ### Northern station replay
 
@@ -309,9 +315,8 @@ ground. Bridge grades, headroom, signs and facade colours still need
 field confirmation. The surrounding bus bays and onward transfers
 have not been audited.
 
-Run `python -m qa.north_vantaa PREVIEW` after building the client.
-Use the private regional directory containing `city`, `trunk` and the
-western route files. The check starts with line 12 in both directions
+Run `python -m qa.north_vantaa STAGE` after building the client, where
+STAGE is a regional stage with its `release.json`. The check starts with line 12 in both directions
 and both driving and riding modes. At each I and P call it leaves the
 train, walks each entrance, visits the street, rides the lifts and
 boards again at 15 and 60 Hz. It also checks both escalator directions
