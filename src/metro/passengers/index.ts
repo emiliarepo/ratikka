@@ -1,6 +1,7 @@
 import {classicRows} from '../classic/geometry.js'
 import {stockGeometry,type MetroStock} from '../stock.js'
 import * as T from 'three';
+import {complete} from '../../view/works.js';
 import type { StreetPerson } from '../../life/index.js';
 import { seed as hash, shape, transform, type Part } from '../../life/kit.js';
 import { pedestrians } from '../../life/people.js';
@@ -54,7 +55,7 @@ function riders(car: number, seed: number, high: boolean,stock:MetroStock) {
 }
 
 // Bake the shared articulated poses once. Only the car frame and the blend change during a trip.
-function saloons(seed: number, high: boolean, stock:MetroStock) {
+function* saloons(seed: number, high: boolean, stock:MetroStock) {
   const parts: { geometry: T.BufferGeometry; matrix: T.Matrix4; tint: T.Color; seated: boolean }[] = [];
   let seated = false;
   const part: Part = (_, build) => {
@@ -68,7 +69,9 @@ function saloons(seed: number, high: boolean, stock:MetroStock) {
   const point = new T.Vector3(),
     normal = new T.Vector3(),
     rgb = new T.Color();
-  return [0, 1, 2, 3].map((car) => {
+  const meshes: T.BufferGeometry[] = [];
+  for (const car of [0, 1, 2, 3]) {
+    yield;
     const cast = riders(car, seed, high,stock);
     const mesh = new T.BufferGeometry();
     function pose(time: number) {
@@ -109,18 +112,27 @@ function saloons(seed: number, high: boolean, stock:MetroStock) {
       return positions;
     }
     mesh.setAttribute('position', pose(0));
-    mesh.morphAttributes.position = [pose(2.2), pose(4.5)];
-    return mesh;
-  });
+    yield;
+    const sway = pose(2.2);
+    yield;
+    mesh.morphAttributes.position = [sway, pose(4.5)];
+    meshes.push(mesh);
+  }
+  return meshes;
 }
 
 export function createCarriage(quality: 'light' | 'high', seed: number, stock:MetroStock='M300') {
+  return complete(carriageSteps(quality, seed, stock));
+}
+
+/** The same passengers, seated in steps. */
+export function* carriageSteps(quality: 'light' | 'high', seed: number, stock:MetroStock='M300') {
   const group = new T.Group();
   const material = new T.MeshBasicMaterial({ vertexColors: true });
   const { centres, doors } = stockGeometry(stock);
   /** Where people sit, in the frame the walking rider uses. */
   const people = centres.flatMap((_, car) => riders(car, seed, quality === 'high', stock).map((p) => ({ x: p.x, z: p.z - doors[car * 3 + 1] })));
-  const cars = saloons(seed, quality === 'high', stock).map((geometry) => new T.Mesh(geometry, material));
+  const cars = (yield* saloons(seed, quality === 'high', stock)).map((geometry) => new T.Mesh(geometry, material));
   group.add(...cars);
   const right = new T.Vector3(),
     up = new T.Vector3(),

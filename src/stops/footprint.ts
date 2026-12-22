@@ -8,6 +8,16 @@ export const signDepth=(width:number)=>1.41+flagWidth(width)/2
 export const signAlong=(island:boolean)=>island?7.6:5.25
 export const displayPost=1.16
 
+/** The benches under the shelters and the display posts of plain stops, as lines for `core/solids.ts`. */
+export function stopSolids(stops:readonly {origin:{x:number;y:number;z:number;tx:number;tz:number};sign:{width?:number;side?:number;code?:string}}[]){
+  return stops.flatMap(({origin:{x,y,z,tx,tz},sign:{width=3.8,side=1,code}})=>{
+    if(width<2)return []
+    const full=sheltered(width),depth=side*(full?shelterBack(width)-.38:signDepth(width))
+    const row=!full?[[-displayPost*side,0]]:isIsland(code)?[[-4.8,1.15],[4.8,1.15]]:[[-.12*side,1.6]]
+    return row.map(([along,half])=>({x:x+tx*along-tz*depth,y,z:z+tz*along+tx*depth,r:full?.23:.06,dx:tx*half,dz:tz*half}))
+  })
+}
+
 /** Whether a person can stand here without touching the furniture. The ground blocks the kerb post itself. */
 export function clearOfStop(width:number,code:string|undefined,depth:number,along:number){
   const full=sheltered(width),island=isIsland(code),a=Math.abs(along)

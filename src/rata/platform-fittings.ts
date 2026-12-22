@@ -1,14 +1,15 @@
 import {Box3,BufferAttribute,BufferGeometry,CanvasTexture,InstancedMesh,Mesh,MeshBasicMaterial,SRGBColorSpace,Triangle,Vector3,type Object3D} from 'three'
 import {Batch,group,xyz,type Point} from '../view/mesh.js'
+import type {Solid} from '../core/solids.js'
 import type {Berth} from './berths.js'
-import {ROW,WIDTH,drawBoard,status,type Departure,type Departures} from './departures.js'
+import {ROW,WIDTH,drawBoard,drawDial,status,type Departure,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
 import {StationBatch,glowing} from './station-batch.js'
 
 type Surface=(x:number,z:number,y:number)=>{y:number,blocked?:boolean,kind?:string}|null|undefined
 interface Style {post:number,seat:number}
 /** A place where something may stand, with the lowest roof above it. */
-interface Spot {berth:Berth,r:number,s:number,at:Point,box:Box3,hanging:Box3,blocked:boolean,crowded:boolean,roof:number}
+export interface Spot {berth:Berth,r:number,s:number,at:Point,box:Box3,hanging:Box3,blocked:boolean,crowded:boolean,roof:number}
 
 const wood=0x935e3b,red=0x9c3733,steel=0x8b9092
 // Steel and seats from the station surveys listed in docs/ring-stations.md.
@@ -45,22 +46,13 @@ function deckOf(berth:Berth,s:number,surface:Surface,back:number){
   return width>5.2?(edge+far)/2:Math.max(far-back,edge+1.3)
 }
 
-function dial(c:CanvasRenderingContext2D,y:number){
-  c.fillStyle='#22282c';c.fillRect(0,y,ROW,ROW)
-  c.translate(ROW/2,y+ROW/2)
-  c.fillStyle='#f7f6ef';c.beginPath();c.arc(0,0,58,0,7);c.fill()
-  c.fillStyle='#16191b'
-  for(let i=0;i<12;i++){c.save();c.rotate(i*Math.PI/6);c.fillRect(-3,-54,6,i%3?11:17);c.restore()}
-  c.setTransform(1,0,0,1,0,0)
-}
-
 /** One picture for a whole station: a row for each track and the clock face. */
 function picture(berths:readonly Berth[]){
   const canvas=document.createElement('canvas')
   canvas.width=WIDTH;canvas.height=ROW*(berths.length+1)
   const c=canvas.getContext('2d')
   if(!c)throw Error('Departure displays require a 2D canvas context')
-  dial(c,berths.length*ROW)
+  drawDial(c,0,berths.length*ROW)
   const map=new CanvasTexture(canvas),shown=berths.map(()=>'')
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
@@ -75,11 +67,26 @@ function picture(berths:readonly Berth[]){
   }}
 }
 
+// The spots are sorted into squares of the ground this many metres wide.
+const CELL=10
+const cell=(v:number)=>Math.floor(v/CELL)
+
 /** Find what already stands near the spots, and the seats that are there. */
-function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
+export function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
   const found:Point[]=[],all=new Box3(),triangle=new Triangle(),bounds=new Box3(),centre=new Vector3()
-  for(const spot of spots)all.union(spot.box)
+  const near=new Map<string,Spot[]>()
+  for(const spot of spots){
+    all.union(spot.box)
+    // Everything within 10 m of a spot matters, so a spot belongs to its own square and those around it.
+    const {at:[x,,z]}=spot
+    for(let i=cell(x-10);i<=cell(x+10);i++)for(let k=cell(z-10);k<=cell(z+10);k++){
+      const key=i+' '+k,list=near.get(key)
+      if(list)list.push(spot)
+      else near.set(key,[spot])
+    }
+  }
   all.expandByVector(new Vector3(10,0,10));all.max.y+=9
+  const {min,max}=all,none:Spot[]=[]
   root.updateMatrixWorld(true)
   const meshes:Mesh[]=[]
   root.traverse(o=>{if(o instanceof Mesh&&!(o instanceof InstancedMesh))meshes.push(o)})
@@ -88,25 +95,44 @@ function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
     if(!(geometry instanceof BufferGeometry))continue
     const position:unknown=geometry.attributes.position,{index}=geometry
     if(!(position instanceof BufferAttribute))continue
+    yield
+    // Place every corner once. Most triangles are nowhere near a spot and need no more than this.
+    const p=new Float64Array(position.count*3),e=o.matrixWorld.elements
+    for(let i=0;i<position.count;i++){
+      if(i%3000===2999)yield
+      const x=position.getX(i),y=position.getY(i),z=position.getZ(i),w=1/(e[3]*x+e[7]*y+e[11]*z+e[15])
+      p[3*i]=(e[0]*x+e[4]*y+e[8]*z+e[12])*w
+      p[3*i+1]=(e[1]*x+e[5]*y+e[9]*z+e[13])*w
+      p[3*i+2]=(e[2]*x+e[6]*y+e[10]*z+e[14])*w
+    }
     const count=index?.count??position.count
     for(let i=0;i<count;i+=3){
-      if(i%768===0)yield
-      triangle.setFromAttributeAndIndices(position,index?.getX(i)??i,index?.getX(i+1)??i+1,index?.getX(i+2)??i+2)
-      triangle.a.applyMatrix4(o.matrixWorld);triangle.b.applyMatrix4(o.matrixWorld);triangle.c.applyMatrix4(o.matrixWorld)
-      bounds.setFromPoints([triangle.a,triangle.b,triangle.c])
-      if(!bounds.intersectsBox(all))continue
-      const flat=bounds.max.y-bounds.min.y<.02
-      for(const spot of spots){
+      if(i%3000===0)yield
+      const a=3*(index?.getX(i)??i),b=3*(index?.getX(i+1)??i+1),c=3*(index?.getX(i+2)??i+2)
+      const x0=Math.min(p[a],p[b],p[c]),x1=Math.max(p[a],p[b],p[c])
+      if(x1<min.x||x0>max.x)continue
+      const z0=Math.min(p[a+2],p[b+2],p[c+2]),z1=Math.max(p[a+2],p[b+2],p[c+2])
+      if(z1<min.z||z0>max.z)continue
+      const y0=Math.min(p[a+1],p[b+1],p[c+1]),y1=Math.max(p[a+1],p[b+1],p[c+1])
+      if(y1<min.y||y0>max.y)continue
+      const i0=cell(x0),k0=cell(z0)
+      // A triangle inside one square has the spots of that square to look at.
+      const close=cell(x1)===i0&&cell(z1)===k0?near.get(i0+' '+k0)??none:spots
+      if(!close.length)continue
+      triangle.a.fromArray(p,a);triangle.b.fromArray(p,b);triangle.c.fromArray(p,c)
+      bounds.min.set(x0,y0,z0);bounds.max.set(x1,y1,z1)
+      const flat=y1-y0<.02
+      for(const spot of close){
         const {box,at:[x,y,z]}=spot
-        if(bounds.min.x>x+10||bounds.max.x<x-10||bounds.min.z>z+10||bounds.max.z<z-10)continue
-        const above=bounds.min.y-y
-        if(flat&&above>.38&&above<.58&&bounds.max.x-bounds.min.x+bounds.max.z-bounds.min.z<6){
+        if(x0>x+10||x1<x-10||z0>z+10||z1<z-10)continue
+        const above=y0-y
+        if(flat&&above>.38&&above<.58&&x1-x0+z1-z0<6){
           triangle.getMidpoint(centre)
           if(!found.some(([u,,w])=>Math.hypot(u-centre.x,w-centre.z)<1))found.push([centre.x,centre.y,centre.z])
         }
         if(!spot.blocked&&bounds.intersectsBox(box)&&box.intersectsTriangle(triangle))spot.blocked=true
         if(!spot.crowded&&bounds.intersectsBox(spot.hanging)&&spot.hanging.intersectsTriangle(triangle))spot.crowded=true
-        if(bounds.max.y>y+2.4&&bounds.min.x<=x&&bounds.max.x>=x&&bounds.min.z<=z&&bounds.max.z>=z){
+        if(y1>y+2.4&&x0<=x&&x1>=x&&z0<=z&&z1>=z){
           const h=under(triangle,x,z)
           if(h!==undefined&&h>y+2.4)spot.roof=Math.min(spot.roof,h)
         }
@@ -128,7 +154,7 @@ function under({a,b,c}:Triangle,x:number,z:number){
  */
 export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps']){
   const details=group('Laiturikalusteet'),m=new StationBatch(),faces=new Batch(),uv:number[]=[]
-  const solids:{x:number,z:number,tx:number,tz:number,l:number,w:number}[]=[]
+  const solids:{x:number,y:number,z:number,tx:number,tz:number,l:number,w:number}[]=[]
   const clocks:{centre:Point,right:[number,number],out:[number,number]}[]=[]
   function spot(berth:Berth,s:number,l:number,w:number,back=.5):Spot|undefined{
     const r=deckOf(berth,s,surface,back)
@@ -194,7 +220,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     if(hung)for(const r of [-.95,.55])m.axis(q,r,(2.9+roof-y)/2,0,.045,roof-y-2.9,.045,post)
     else{
       m.post([x,y,z],.07,3,post)
-      solids.push({x,z,tx:pose.tx,tz:pose.tz,l:.2,w:.2})
+      solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:.2,w:.2})
     }
     m.axis(q,-.42,2.65,0,1.66,.46,.13,0x1b2c55)
     m.axis(q,.78,2.65,0,.56,.56,.13,0x22282c)
@@ -221,11 +247,11 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       m.axis(q,0,.215,s,.36,.43,.05,post)
       m.axis(q,back+Math.sign(back)*.055,.62,s,.04,.5,.05,post)
     }
-    solids.push({x,z,tx:pose.tx,tz:pose.tz,l:BENCH,w:.32})
+    solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:BENCH,w:.32})
     const [u,,v]=xyz(q,0,0,1.32)
     m.post([u,y+.08,v],.19,.72,steel,.2,10)
     m.post([u,y+.8,v],.21,.05,post,.21,10)
-    solids.push({x:u,z:v,tx:pose.tx,tz:pose.tz,l:.22,w:.22})
+    solids.push({x:u,y,z:v,tx:pose.tx,tz:pose.tz,l:.22,w:.22})
   }
   yield
   for(const {berth,at,s,blocked,roof} of wanted.posts){
@@ -237,7 +263,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     m.axis(q,0,4.8,0,1.5,.07,.2,post)
     m.glow.axis(q,0,4.745,0,1.36,.04,.15,glowing)
     m.lamp([x,y+4.6,z],15,85)
-    solids.push({x,z,tx:pose.tx,tz:pose.tz,l:.13,w:.13})
+    solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:.13,w:.13})
   }
   yield
   const board=clocks.length?picture(berths):undefined
@@ -279,7 +305,12 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   }
   update(12*3600)
   details.userData.count={displays:heads.length,solids:solids.length,lamps:m.lamps.length}
-  return {details,batch:m,
+  // Round shapes that enclose the blocked boxes, so that the player slides round them first.
+  const standing:Solid[]=solids.map(({x,y,z,tx,tz,l,w})=>{
+    const half=Math.max(0,l-w)
+    return {x,y,z,r:Math.hypot(l-half+.2,w+.2)-.2,dx:tx*half,dz:tz*half}
+  })
+  return {details,batch:m,standing,
     blocked:(x:number,z:number)=>solids.some(o=>Math.abs((x-o.x)*o.tx+(z-o.z)*o.tz)<o.l+.2&&Math.abs((z-o.z)*o.tx-(x-o.x)*o.tz)<o.w+.2),
     update,
     dispose(){hands.dispose();ink.dispose();print?.dispose();board?.map.dispose()}}

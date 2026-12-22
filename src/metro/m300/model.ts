@@ -294,10 +294,10 @@ function cab(kit: Batch, d: number, near: boolean) {
   rod(rubber,[-d*.96,1.91,d*10.981],[d*.31,1.838,d*10.98],.017);
   rod(rubber,[d*.31,1.838,d*10.98],[d*.863,1.79,d*10.98],.012);
 }
-function slidingDoors(body: T.Group, materials: Materials, near: boolean, doors: number[]) {
+function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors: number[]) {
   const moving = new T.Group();
   body.add(moving);
-  const { box, rod, strip, finish } = batch(moving, materials);
+  const { box, rod, strip, finishing } = batch(moving, materials);
   for (const side of sides)
     for (const centre of doors)
       for (const dir of sides) {
@@ -321,7 +321,7 @@ function slidingDoors(body: T.Group, materials: Materials, near: boolean, doors:
           }
         }
       }
-  finish();
+  yield* finishing();
   return doorMotion(moving, doors);
 }
 
@@ -355,7 +355,7 @@ export function doorMotion(moving:T.Group, doors:number[], travel=M300_LEAF_TRAV
   };
 }
 
-export function buildCar(materials: Materials, near: boolean, i: number, doors: number[]) {
+export function* buildCar(materials: Materials, near: boolean, i: number, doors: number[]) {
   const cabEnd = i===0 ? 1 : i===3 ? -1 : 0;
   const body = new T.Group(),
     kit = batch(body, materials);
@@ -461,11 +461,13 @@ export function buildCar(materials: Materials, near: boolean, i: number, doors: 
       box(0x888d90, 0, 3.28, z, 1.4, 0.225, 0.058);
     }
   }
+  yield;
   if (near) saloon(kit, doors, cabEnd === -1 ? -8.14 : start, cabEnd === 1 ? 8.14 : end);
+  yield;
   if (cabEnd) cab(kit, cabEnd, near);
   const partition=near&&cabEnd?cabPartition(body,materials,cabEnd):undefined;
-  kit.finish();
-  return { body, partition, open: slidingDoors(body, materials, near, doors) };
+  yield* kit.finishing();
+  return { body, partition, open: yield* slidingDoors(body, materials, near, doors) };
 }
 
 // Opaque M300 cab/saloon leaf seen at both ends of unit 311. Its
