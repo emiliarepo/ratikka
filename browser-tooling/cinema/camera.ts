@@ -6,6 +6,7 @@ type FilmShot = {
   eye?: FilmVec3|null; look?: FilmVec3|null; dolly?: FilmVec3; aim?: FilmVec3;
   angle?: FilmVec2; pan?: FilmVec2; world?: boolean; doors?: boolean;
   season?: string; weather?: string; view?: string; seat?: number; stock?: string; fullRaster?: boolean;
+  station?(u: number): number; rig?(u: number): {eye: FilmVec3; look: FilmVec3}|undefined;
 }
 type RecorderApp = {
   loading: boolean
@@ -45,7 +46,7 @@ interface Window { ratikka: RecorderApp }
   }
   function frame(u: number,dt: number){
     const sh=shot, q=u*.73+.27*u*u*(3-2*u)
-    const station=sh.s+u*sh.seconds*sh.speed
+    const station=sh.station?.(u)??sh.s+u*sh.seconds*sh.speed
     const lens=s.lens
     const orient=slide(sh.angle??[0,0],sh.pan,q)
     const r=g.route
@@ -54,9 +55,10 @@ interface Window { ratikka: RecorderApp }
       const p=r.pose(station+v[0],v[1])
       return [p.x,p.y+v[2],p.z]
     }
-    if(sh.eye){
-      const [x,y,z]=world(slide(sh.eye,sh.dolly,q))
-      const [tx,ty,tz]=world(slide(sh.look!,sh.aim,q))
+    const rig=sh.rig?.(u)
+    if(rig||sh.eye){
+      const [x,y,z]=rig?.eye??world(slide(sh.eye!,sh.dolly,q))
+      const [tx,ty,tz]=rig?.look??world(slide(sh.look!,sh.aim,q))
       lens.fly({x,y,z,pitch:Math.atan2(ty-y,Math.hypot(tx-x,tz-z)),
         yaw:Math.atan2(x-tx,z-tz),fov:sh.fov})
     }else{
@@ -80,6 +82,7 @@ interface Window { ratikka: RecorderApp }
   }
 
   Object.assign(window,{director:{
+    frame,
     async start(sh: FilmShot){
       shot=sh
       Object.assign(a.settings,{quality:2,season:sh.season??'summer',weather:sh.weather??'clouds',

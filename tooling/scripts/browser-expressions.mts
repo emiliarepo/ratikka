@@ -20,7 +20,7 @@ export function browserExpression(output: string, name: string): string {
   return expression + '\n'
 }
 
-const names = ['cinema/captions.js', 'cinema/camera.js', 'cinema/espoo/live.js', 'cinema/espoo/sound.js', 'native/metal/motion.js', 'native/metal/freeze.js', 'native/matka/pack.js', 'native/matka/prepare.js', 'qa/traverse.js']
+const names = ['cinema/captions.js', 'cinema/camera.js', 'cinema/espoo/live.js', 'cinema/espoo/sound.js', 'cinema/trailer/effects.js', 'cinema/trailer/gag.js', 'cinema/trailer/live.js', 'native/metal/motion.js', 'native/metal/freeze.js', 'native/matka/pack.js', 'native/matka/prepare.js', 'qa/traverse.js']
 const destinationFor = (name: string) => name === 'qa/traverse.js' ? 'qa/traverse.mjs' : name
 
 function emit() {
