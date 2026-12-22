@@ -1,4 +1,5 @@
 import type {Cut} from './ground-cuts.js'
+import type {Sky} from '../view/weather.js'
 import type {Group} from 'three'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../metro/escalator/index.js'
 import {Batch,paint,xyz,type LinePose,type Point} from '../view/mesh.js'
@@ -7,6 +8,8 @@ import {islandSigns} from './rail-signs.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
 import {glowing} from './station-batch.js'
+import {kivistoHall} from './kivisto-hall.js'
+import {eveningLight} from './hall-light.js'
 
 type Entrance=LinePose & {exit:string,street:number,run:number}
 type Station={ids:string[],name:string,sv:string,entries:Entrance[],shells:string[]}
@@ -67,10 +70,10 @@ export function northIsland(island:Island,islands:Island[]){
 }
 
 type Walker={x:number,y:number,z:number}
-export function* northVantaa(ids:Set<string>,m:Batch,root:Group){
+export function* northVantaa(ids:Set<string>,m:Batch,root:Group,sky?:Sky){
   const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
   const banks:ReturnType<typeof createEscalator>[]=[],rides:((w:Walker,dt:number)=>void)[]=[]
-  const cuts:Cut[]=[]
+  const cuts:Cut[]=[],shells:ReturnType<typeof kivistoHall>[]=[]
   const benches:LinePose[]=[]
   function seats(p:LinePose,s:number){
     const [x,y,z]=xyz(p,0,0,s)
@@ -84,7 +87,7 @@ export function* northVantaa(ids:Set<string>,m:Batch,root:Group){
     }
   }
   const steel=0x46525b,light=glowing
-  const glass=new Batch()
+  const glass=new Batch(),walls=new Batch()
   let clock=0
   yield
   for(const station of stations){
@@ -122,7 +125,12 @@ export function* northVantaa(ids:Set<string>,m:Batch,root:Group){
       }
       const stair=hall?0:-1.25,shaft=down?run-2:run+4,cross=down?run+15:shaft+3
       link(at(stair,0),at(stair,run,rise),hall?1.5:2.45,Math.ceil(Math.abs(rise)/.16))
-      if(down||hall)cuts.push({p,s:[0,run+6],r:[-2.6,2.6]})
+      const shell=hall?kivistoHall(root,m,walls,glass,p,index):undefined
+      if(shell){
+        shells.push(shell)
+        cuts.push({p,s:[...shell.ends],r:[-3.2,3.2]})
+      }
+      if(down)cuts.push({p,s:[0,run+6],r:[-2.6,2.6]})
       if(down)cuts.push({p,s:[32,36],r:[-32,32]})
       if(hall){
         for(const side of [-1,1]){
@@ -162,9 +170,10 @@ export function* northVantaa(ids:Set<string>,m:Batch,root:Group){
         link(at(1.35,-1),at(1.35,shaft-1.24),2.65)
         link(at(stair,-2),at(stair,0),2.45)
       }
-      if(hall){
-        link(at(0,run,rise),at(0,shaft-1.3,rise),7.8)
-        for(const side of [-1,1])link(at(side*3.1,run+1,rise),at(side*3.1,cross,rise),1.6)
+      if(shell){
+        link(at(0,run,rise),at(0,shaft-1.3,rise),6.3)
+        for(const side of [-1,1])link(at(side*2.77,run+1,rise),at(side*2.77,cross,rise),.76)
+        link(at(0,shaft+1.3,rise),at(0,shell.ends[1]-.1,rise),6.3)
       }else link(at(stair,run,rise),at(stair,cross,rise),2.45)
       for(const r of cars)link(at(r,shaft+1.24,rise),at(r,cross,rise),2.4)
       const reach=hall?(index===2?16:11):down?25:20
@@ -194,18 +203,18 @@ export function* northVantaa(ids:Set<string>,m:Batch,root:Group){
           link(at(20,cross+4.84,36.3-p.y),at(20,cross+10,36.3-p.y),2.8)
         }
       }
-      const accent=hall?[0x993822,0x346458,0x88503a][index]:name==='Leinelä'?0x257561:steel
-      if(!down){
+      const accent=name==='Leinelä'?0x257561:steel
+      if(!down&&!hall){
         for(const edge of [-1,1]){
           const r=edge*2.7
-          const end=hall?run+.25:run+5
-          for(let s=0;s<end;s+=hall?.42:3){
-            const h=hall?rise:rise*s/(run+5)
+          const end=run+5
+          for(let s=0;s<end;s+=3){
+            const h=rise*s/end
             m.axis(p,r,h+1.94,s,.095,3.88,.12,accent)
           }
-          glass.quad(at(r,0,hall?rise:0),at(r,0,hall?rise+3.85:3.85),at(r,end,rise+3.85),at(r,end,rise),0x6e9fa8)
-          m.beam(at(r,0,hall?rise+3.9:3.9),at(r,run+5,rise+3.9),.22,.23,accent)
-          if(!hall){
+          glass.quad(at(r,0),at(r,0,3.85),at(r,end,rise+3.85),at(r,end,rise),0x6e9fa8)
+          m.beam(at(r,0,3.9),at(r,run+5,rise+3.9),.22,.23,accent)
+          {
             const s=cross+edge*1.94
             for(const side of [-1,1]){
               const start=edge<0?2.7:0
@@ -216,17 +225,9 @@ export function* northVantaa(ids:Set<string>,m:Batch,root:Group){
             }
           }
         }
-        if(hall){
-          for(const side of [-1,1]){
-            m.axis(p,side*2.7,rise-.83,run/2,.18,1.66,run,0x9b9792)
-            m.axis(p,side*2.6,rise+3.72,run/2,.13,.09,run,light)
-            for(const end of [0,run+5])m.post(at(side*2.7,end,rise),.095,4,steel)
-          }
-          m.axis(p,0,rise+3.5,run+5,5.75,.46,.21,accent)
-          platformBoard(root,m,p,0,rise+3.34,run+5.15,'J',name,exit)
-        }
-        m.beam(at(0,0,hall?rise+4:4),at(0,run+5,rise+4),5.65,.18,steel)
+        m.beam(at(0,0,4),at(0,run+5,rise+4),5.65,.18,steel)
       }
+      if(hall)for(const side of [-1,1])walls.axis(p,side*2.7,rise-.83,run/2,.18,1.66,run,0xa5a29b)
       if(down){
         for(const r of [-4,4]){
           m.axis(p,r,rise/2,run+8,1,-rise,10,0x9c9b95)
@@ -245,15 +246,19 @@ export function* northVantaa(ids:Set<string>,m:Batch,root:Group){
   }
   const glazing=paint({transparent:true,opacity:.32,depthWrite:false})
   glass.add(root,glazing,'Asemien lasiseinät')
+  const evening=eveningLight(paint(),sky?.u.night??{value:0})
+  walls.add(root,evening,'Asemien hallit')
   return {lifts,
     blocked(x:number,z:number){
       return benches.some(p=>Math.abs((x-p.x)*p.tx+(z-p.z)*p.tz)<1.53&&Math.abs((z-p.z)*p.tx-(x-p.x)*p.tz)<.75)
     },
     surface(x:number,z:number,y:number){
+      const wall=shells.some(shell=>shell.blocked(x,z,y))
       for(const walk of walks){
         const hit=walk(x,z,y)
-        if(hit)return hit
+        if(hit)return wall?{...hit,blocked:true}:hit
       }
+      if(wall)return {x,z,y,blocked:true,kind:'passage',id:'Kivistö'}
     },
     cuts,
     advance(w:Walker,dt:number){
@@ -261,6 +266,6 @@ export function* northVantaa(ids:Set<string>,m:Batch,root:Group){
       for(const bank of banks)if(Math.abs(w.z-bank.group.position.z)<60)bank.update(clock)
       for(const ride of rides)ride(w,dt)
     },
-    dispose(){glazing.dispose();for(const bank of banks)bank.dispose()}
+    dispose(){glazing.dispose();evening.dispose();for(const bank of banks)bank.dispose()}
   }
 }
