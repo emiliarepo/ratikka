@@ -59,7 +59,8 @@ function mask(name:Aspect){
     else lit=(a<=12.5&&y>=-90&&y<=15)||
       (a+y<=91&&a+y>=56&&a-y<=79)
     const value=lit?255:2
-    pixels.set([value,value,value,255],4*i)
+    pixels[4*i]=pixels[4*i+1]=pixels[4*i+2]=value
+    pixels[4*i+3]=255
   }
   const map=new T.DataTexture(pixels,n,n)
   map.generateMipmaps=true

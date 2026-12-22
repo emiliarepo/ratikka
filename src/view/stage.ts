@@ -34,6 +34,7 @@ import {cityRevision,cityProducer} from '../core/city-url.js'
 import {siiliBCabinTerrainFragment} from '../metro/siilitie/b-floor-cut.js'
 import {activateReleasedEast,decodeEastAsset,eastAccess,eastAsset,nativeStreetPair} from '../metro/east-access/contract.js'
 import {canSharpen,createCadence} from './cadence.js'
+import type {Cut,Cuts} from '../core/steady.js'
 import {createSignals} from '../opastin/index.js'
 import {createSharing} from '../sharing/index.js'
 import {createMarine} from '../marine/index.js'
@@ -42,6 +43,8 @@ import {createHetki} from '../hetki/index.js'
 import {createOptics} from '../optics/index.js'
 import type {Lamp} from '../optics/lamps.js'
 import type {Cabin} from '../optics/cinema.js'
+import {WorkCars} from '../core/workcars.js'
+import {createYard} from '../tyovaunut/index.js'
 import {createRainlight} from '../rainlight/index.js'
 import {createSurroundings} from '../surroundings/index.js'
 import {createWarmup} from './warm.js'
@@ -254,6 +257,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   paths.bridges=fitBridges(paths.bridges,paths.routes)
   const rails=routesFrom(paths),routes=surfaceRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns)
   table.sharing=createSharing(paths.sharing)
+  const works=table.works=new WorkCars(table)
   progress(.26)
   await nextPaint()
   const quality=settings.quality&&!mobileBoot?'high':'light'
@@ -545,10 +549,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
+  const yard=createYard(winter.puffs)
   const hetki=createHetki({paths,routes,ground:city.ground})
   scene.add(marine.group)
   life.group.add(hetki.group,winter.puffs.mesh)
-  scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,life.group)
+  works.eye=camera.position
+  scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,life.group)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
   // Sub-pixel street detail and distant 600-3160 m horizon canopies do not read
@@ -570,13 +576,25 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
   const cadence=createCadence()
-  let adaptive=false
-  // Drawing-buffer pixels per CSS pixel for a render scale.
-  function density(scale:number){
+  let adaptive=false,earning=false,fewer=false,scale=1
+  // Drawing-buffer pixels per CSS pixel for the current render scale.
+  function density(){
     const detail=settings.quality,coarse=pointer.matches
     const ceiling=settings.ultra?8.3e6:[1.17e6,2.1e6,coarse?3e6:4.4e6][detail]
     const cap=settings.ultra?2:coarse?[1,1.15,1.35][detail]:[1,1.15,1.7][detail]
-    return Math.min(Math.sqrt(ceiling/(innerWidth*innerHeight)),Math.min(devicePixelRatio,cap)*scale)
+    return Math.min(Math.sqrt(ceiling/(innerWidth*innerHeight)),Math.min(devicePixelRatio,cap)*scale*(fewer?.77:1))
+  }
+  /** Parts of the picture left out for now. Only Balanced without its light
+   * pass needs new shaders. */
+  const relief:{out:Cuts}={out:new Set()}
+  /** Parts that cost something in the picture as it was last drawn. */
+  function costly(){
+    const parts=new Set<Cut>()
+    if(settings.optics!==false&&settings.quality>0)parts.add('light')
+    if(settings.reflections&&(lastMirror||ctx.weather==='rain'))parts.add('reflections')
+    if((!adaptive||earning)&&settings.resolution>.55)parts.add('pixels')
+    if(settings.shadows&&sky.sun.intensity>.02)parts.add('shadows')
+    return parts
   }
   function resize(){
     const detail=settings.quality
@@ -585,8 +603,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Phones keep the phone's tile budget and local models at every level.
     city.setMobile(coarse)
     adaptive=canSharpen(settings,coarse,devicePixelRatio,px)
-    cadence.reset()
-    display.setPixelRatio(density(settings.resolution))
+    // Plain Light also trades pixels for pace by itself. Elsewhere relief does.
+    earning=settings.quality>0||settings.shadows||settings.reflections
+    cadence.reset(earning)
+    scale=settings.resolution
+    display.setPixelRatio(density())
     display.setSize(innerWidth,innerHeight,false)
     optics.resize()
     display.shadowMap.enabled=settings.shadows
@@ -639,6 +660,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
+    yard.reset()
+    works.season=settings.season
     sound.resetSpeech()
     const gameMode=options.mode
     let pos
@@ -680,6 +703,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
+    yard.reset()
+    works.season=settings.season
     sound.resetSpeech()
     game.start(options)
     lens.free=null
@@ -749,9 +774,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   /** A short scene places its actors, or the camera, once the vehicles are in position. */
   const act:{play?(dt:number,ctx:Pick<SceneFrame,'time'|'season'|'night'>):void}={}
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface){
-    if(adaptive){
-      const ratio=cadence.sample(dt)
-      if(ratio!==undefined)display.setDrawingBufferSize(innerWidth,innerHeight,density(ratio))
+    const relieved=earning&&relief.out.size>0
+    let next=scale
+    if(relieved&&adaptive&&scale!==settings.resolution){
+      cadence.reset(earning)
+      next=settings.resolution
+    }else if(adaptive&&!relieved)next=cadence.sample(dt)??scale
+    if(next!==scale||fewer!==relief.out.has('pixels')){
+      scale=next
+      fewer=relief.out.has('pixels')
+      display.setDrawingBufferSize(innerWidth,innerHeight,density())
     }
     display.info.reset()
     const menu=game.mode==='menu'
@@ -767,6 +799,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }else{
       if(!shared&&!game.paused&&!lens.free){
         if(game.train instanceof Cab)game.train.adhesion=railAdhesion(settings.season,settings.weather)
+        works.season=settings.season
         const tAdv=performance.now()
         game.advance(dt,inputs)
         heavyAdvance=performance.now()-tAdv>2.5
@@ -797,7 +830,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The camera can fly across a covered area while the timetable is paused.
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     const coarse=pointer.matches
-    const quality=settings.optics===false||settings.quality<1?0:settings.ultra?3:settings.quality
+    const quality=settings.optics===false||settings.quality<1?0:relief.out.has('light')?Math.min(1,settings.quality-1):settings.ultra?3:settings.quality
     const p=camera.position
     eastScenery?.updateTracks(p)
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
@@ -818,14 +851,18 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       tick++
       return
     }
-    const mirror=settings.reflections&&wet
+    const reflective=settings.reflections&&!relief.out.has('reflections')
+    const mirror=reflective&&wet
     city.update(camera,forward,ctx,heavyAdvance)
     sourceHertsi?.updateResident(city.ground.tiles)
     const tileBuilt=city.busy
     details.update(ctx)
     track.update(camera,ctx)
     fleet.update(game,ctx,camera,true,forward,settings.quality,mirror,heavyAdvance||tileBuilt)
-    if(!menu)winter.update(step,ctx,camera)
+    if(!menu){
+      yard.update(game,ctx,camera,settings.quality,pointer.matches)
+      winter.update(step,ctx,camera)
+    }
     life.update(game,ctx,camera,forward)
     signals.update(ctx,camera.position,game,life.roadUsers)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
@@ -848,7 +885,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     marine.update(ctx,camera.position)
     weatherFX(ctx,game)
-    rainlight.update(ctx,settings.ultra?3:settings.quality,settings.reflections,heavyAdvance||tileBuilt)
+    rainlight.update(ctx,settings.ultra?3:settings.quality,reflective,heavyAdvance||tileBuilt)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
     const mirrorStride=settings.ultra?mirrorMoved?1:6:mirrorMoved?(coarse?(settings.quality===2?7:9):(settings.quality===2?6:7)):(coarse?20:18)
@@ -876,7 +913,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const trackingCar=tramView&&!lens.free&&!lens.bird&&(game.view==='exterior'||game.view==='chase')
     const liveShadow=settings.shadows&&(trackingCar&&game.train.s!==lastShadowTrainS||
       menu&&step>0&&!settings.reduced&&titleRear(titleTime))
-    const shadowSkip=!liveShadow&&(shadowStatic||shadowDefer||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
+    const shaded=!relief.out.has('shadows')
+    sky.sun.shadow.intensity=shaded?1:0
+    if(!shaded)lastShadowChanged=-1
+    const shadowSkip=!shaded||!liveShadow&&(shadowStatic||shadowDefer||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
       lastShadowPos.distanceToSquared(sky.sun.position)<25&&tick%shadowStride!==0))
     display.shadowMap.autoUpdate=!shadowSkip
     if(!shadowSkip){
@@ -900,13 +940,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         if(v.dist>6400)continue
         pushTramLamps(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,v.entry.speed<.2)
       }
+      yard.lamps(tramLamps,beam,game.clock)
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
     const aboard=tramView&&!lens.free&&!lens.bird
     ctx.tracking=trackingCar||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,front:game.view==='cab'||game.view==='front'}:null
-    stationsNear(p,()=>surroundings.update(camera,quality===3&&settings.reflections,aboard?3.2:0,aroundHide),metroEye,onTram)
+    stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram)
     stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram)
     tick++
     if(!menu&&!lens.bird)updateSound(step,wet,true,silent?undefined:hetki.rave)
@@ -924,7 +965,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const range=stage?Math.hypot(stage.x-p.x,stage.y-p.y,stage.z-p.z):0
     const rave=stage?{set:stage.set,distance:range,
       pan:((stage.x-p.x)*side[0]+(stage.z-p.z)*side[2])/Math.max(range,.1)}:undefined
-    sound.update({...ctx,rave,stock:game.walking?close?.entry.stock:game.stock,dt:step,view:game.walking?'walk':game.view==='cab'?'cab':
+    sound.update({...ctx,rave,work:streetFleet?yard.sound(camera):undefined,stock:game.walking?close?.stock:game.stock,dt:step,view:game.walking?'walk':game.view==='cab'?'cab':
       game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t&&'traction' in t&&typeof t.traction==='number'?t.traction||0:0,
       brake:t&&'brake' in t&&typeof t.brake==='number'?t.brake||0:0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
       bridge:!!(t&&route.bridgeAt(t.s)),walking:game.pace,distance,
@@ -939,7 +980,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(deferredStreet&&!mobileBoot)setTimeout(()=>void prepareStreet().catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
   await nextPaint()
-  return {act,winter,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+  return {act,relief,costly,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,surroundings,frame,frameSharedWalk,frameSharedMetroRide,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

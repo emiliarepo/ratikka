@@ -74,6 +74,12 @@ test('resolution falls only where fewer pixels buy frames',()=>{
   assert.deepEqual(play(createCadence(),40,()=>50),[])
   assert.deepEqual(play(createCadence(),3,()=>60),[1.25])
   assert.deepEqual(play(createCadence(),8,()=>60),[1.25,1.6])
+  const earning=createCadence()
+  earning.reset(true)
+  assert.deepEqual(play(earning,9,()=>60),[])
+  assert.deepEqual(play(earning,13,()=>60),[1.25,1.6])
+  earning.reset(true)
+  assert.deepEqual(play(earning,40,()=>12),[])
   // Too slow at the finest picture: go back one step and wait longer.
   assert.deepEqual(play(createCadence(),12,s=>s>1.5?40:60),[1.25,1.6,1.25])
 })

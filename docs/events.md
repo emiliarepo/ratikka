@@ -34,6 +34,16 @@ Rails are slippery in winter, in rain and under wet leaves. When you use full po
 
 Small orange tractors plough and brush the streets with trams. About one winter drive in four also meets a car that somebody left too close to the track. Your tram stops behind it. Ring the bell, then report the car. Its owner comes running straight from the sauna and drives off. If you do nothing, or keep ringing, they turn up in the end anyway. The wait does not count against you on a [shift](interface.md#driver-shifts).
 
+## Maintenance cars at night
+
+Yellow maintenance cars work on the tram tracks between about 21:30 and 07:00. They let scheduled trams go first and never stop for passengers. An orange beacon shows from far away.
+
+- **Snowy nights.** Two Banaanis and two brush cars from the 1960s sweep the city lines and throw the snow to the right.
+- **Line 15 in winter.** The Ananas runs between Keilaniemi and Itäkeskus after about 21:30 and sprays the wire against ice.
+- **The rest of the year.** The Banaanis grind the rails after about 22:00. Look for sparks between the bogies.
+
+About three are out at any moment, somewhere on the network. In winter, try Hakaniemi between 02:30 and 05:00. [How they are planned](vehicles.md#maintenance-cars).
+
 ## Kamppi at Simonkatu
 
 At [platform H0232](#simonkatu-timing), you can see one of three performances or a quiet platform. On line 9 towards Ilmala, compare 09:00, noon, 15:00 and 17:00 from the same side of the car.

@@ -12,7 +12,8 @@ const scale = {soft: .7, plain: .91, sharp: 1.25, fine: 1.6}
 
 export function createCadence() {
   let level: keyof typeof scale = 'plain'
-  let elapsed = 0, frames = 0, late = 0, stable = 0, required = 2
+  let long = 0
+  let elapsed = 0, frames = 0, late = 0, stable = 0, required = 2, earning = false
   let slow = 0, slowRate = 0, trial = 0, trialRate = 0, helpless = false
   function clearWindow() {
     elapsed = frames = late = 0
@@ -23,16 +24,21 @@ export function createCadence() {
     return scale[next]
   }
   return {
-    reset() {
+    /** With `earning`, finer pictures take ten smooth seconds and the plain
+     * one is the least. Something else then answers a slow ride. */
+    reset(earn = false) {
       go('plain')
-      required = 2
+      earning = earn
+      required = earn ? 10 : 2
       helpless = false
       clearWindow()
     },
     // Seconds between callbacks. A loading gap or suspension is not evidence
-    // of GPU pressure. Count repeated misses as well as mean cadence.
+    // of GPU pressure, but a row of long frames is. Count repeated misses as
+    // well as mean cadence.
     sample(dt: number): number | undefined {
-      if (!(dt > 0 && dt < .25)) {
+      long = dt >= .25 ? long + 1 : 0
+      if (!(dt > 0) || long > 0 && long < 4) {
         stable = slow = slowRate = 0
         clearWindow()
         return
@@ -52,7 +58,7 @@ export function createCadence() {
         if (level === 'sharp' && stable >= required * 2) return go('fine')
       } else if (level === 'plain') {
         if (stable >= required * 2) return go('sharp')
-        if (helpless || rate >= 28) {
+        if (earning || helpless || rate >= 28) {
           slow = slowRate = 0
           return
         }
