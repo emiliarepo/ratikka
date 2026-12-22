@@ -16,10 +16,6 @@ interface Options {
 }
 
 
-export function createM300(options:Options={}) {
-  return createMetroTrain({...options, stock:'M300'});
-}
-
 // Local +X is right and -Z points towards the leading cab.
 export function createMetroTrain({stock='M300', detail = 'near', line = 'M1', fi = 'Kivenlahti', sv = 'Stensvik' }: Options & {stock?:MetroStock} = {}) {
   const group = new T.Group();

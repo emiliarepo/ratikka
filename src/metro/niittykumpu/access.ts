@@ -1,6 +1,5 @@
 import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
-import type {PassageLayout as Layout} from '../passage/layout.js'
-import type {Entrance,Point,Station} from '../stations/frame.js'
+import type {Entrance,Point} from '../stations/frame.js'
 
 export type Exit='A'|'C'
 export type LiftPair=readonly [0|1,0|1]
@@ -116,10 +115,4 @@ export function niittykumpuRoute(label:Exit,pair?:LiftPair){
       y:a[1]+(belt?height(t):q*rise),bearing,slope,half:pair ? .46 : 1.25,carry:belt?escalatorSpeed(run,Math.abs(rise)):0}
   }
   return {length,legs,flights,breaks,sample}
-}
-
-export function niittykumpuPassage(station:Station,label:Exit):Layout{
-  if(station.id!=='2000105')throw Error('Expected Niittykumpu')
-  return {...niittykumpuRoute(label),station,label,entrance:doors[label].id,hall:undefined,keila:undefined,
-    aalto:undefined,harbour:undefined,lift:undefined}
 }

@@ -11,7 +11,8 @@ import {eastRoutes} from '../web/metro/east-access/routes.js'
 import {easternAccessScene} from '../web/metro/east-access/scene.js'
 import {itisAReviewed} from '../web/metro/itakeskus/a-approach-study.js'
 import {ITAKESKUS,itisLocal,itisWorld} from '../web/metro/itakeskus/layout.js'
-import {itisStreetRoute,streetTie} from '../web/metro/itakeskus/street-proof.js'
+import {itisStreetRoute} from '../web/metro/itakeskus/street-proof.js'
+import {streetTie} from './fixtures/itakeskus-walk.mjs'
 
 const city=process.env.METRO_ITIS_A_CITY
 const routes=eastRoutes().filter(row=>row.station===ITAKESKUS)
