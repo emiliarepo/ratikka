@@ -140,6 +140,9 @@ export class Player{
   private nextPace=15
   private readonly pace=createPace()
   private changed=''
+  private rate=1
+  private ratedAt=-Infinity
+  private nextSeen=0
   // Phones slow down under load and heat, so only they trade detail for pace.
   private readonly steady=coarse?createSteady(()=>{
     const parts=this.stage.costly()
@@ -533,7 +536,7 @@ export class Player{
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,15,30,60,180,600]}
+        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,10,15,20,30,60,180,600];this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -714,12 +717,37 @@ export class Player{
   note(step:string,weigh=true){
     const {display,scene,city}=this.stage,size=display.domElement
     if(!weigh)return trace.step(step)
-    const {mesh,picture}=heldBy(scene),{geometries,textures}=display.info.memory
-    trace.step(`${step} · ${mesh} MB shapes, ${picture} MB pictures, ${geometries}/${textures} on the graphics chip, ${city.active.size} tiles`,{
+    const {mesh,picture,canvas}=heldBy(scene),{geometries,textures}=display.info.memory
+    trace.step(`${step} · ${mesh} MB shapes, ${picture} MB pictures (${canvas} MB drawn here), ${this.music()} MB music, ${geometries}/${textures} on the graphics chip, ${city.active.size} tiles`,{
       'peak shapes MB':mesh,'peak pictures MB':picture,screen:innerWidth+'×'+innerHeight+' at '+devicePixelRatio,picture:size.width+'×'+size.height,
       scenery:settings.ultra?'ultra':['light','balanced','high'][settings.quality],reduced:graphics.eased,'left out':[...this.stage.relief.out].join(', ')||'nothing',scale:settings.resolution,
       shadows:settings.shadows,reflections:settings.reflections,'sun shafts':settings.optics,
       sky:settings.season+', '+settings.weather+', '+Math.floor(this.game.clock/3600%24)+' h'})
+  }
+  private music(){
+    const buffer=this.score.cue?.source.buffer
+    return Math.round((buffer?buffer.length*buffer.numberOfChannels*4:0)/1e6)
+  }
+  /** Name each change of the speed button when it happens, and keep one line on
+   * the last second of play. A phone that kills the page leaves no other mark. */
+  private track(){
+    const {rate}=this.metro?.journey??this.game
+    if(rate!==this.rate){
+      if(this.riding-this.ratedAt<3)trace.extend(', '+rate+'x')
+      else trace.step(`speed ${this.rate}x to ${rate}x${this.where()}`)
+      this.rate=rate
+      this.ratedAt=this.riding
+      this.nextSeen=this.riding
+    }
+    if(this.riding<this.nextSeen)return
+    this.nextSeen=this.riding+1
+    const {info}=this.stage.display,{active,pending,loadQueue}=this.stage.city
+    trace.latest(`${Math.round(this.riding)} s into the journey, ${rate}x${this.where()}, `+
+      `${info.memory.geometries}/${info.memory.textures} on the graphics chip, ${info.programs?.length??0} shaders, ${active.size} tiles and ${pending.size+loadQueue.length} to come`)
+  }
+  private where(){
+    const s=this.metro?this.metro.journey.train?.s:this.game.train?.s
+    return s===undefined?'':` at ${Math.round(s)} m`
   }
   /** What the last stretch cost, and what its final frame drew. */
   private speed(){
@@ -773,6 +801,7 @@ export class Player{
       if(this.playing){
         this.riding+=dt
         this.follow()
+        this.track()
         const m=this.metro?.journey,free=this.stage.lens.bird||this.stage.lens.free
         const held=this.input.sample(dt),input=free?held:this.tickets.update(dt,held)
         if(m)this.subway?.frame(now,dt,input)
