@@ -11,10 +11,10 @@ export function exhales(id:number,speed:number,before:number,now:number){
 }
 
 /** Three soft puffs from the mouth, one after the other. */
-export function breathe(puffs:Puffs,clock:number,x:number,y:number,z:number,dx:number,dz:number,speed:number,alpha=.42){
+export function breathe(puffs:Puffs,clock:number,x:number,y:number,z:number,dx:number,dz:number,speed:number,alpha=.6){
   for(let i=0;i<3;i++){
-    const v=.62-.13*i+speed*.6
-    puffs.add('breath',clock+i*.13,x+dx*speed*i*.13,y,z+dz*speed*i*.13,dx*v,.1+.05*i,dz*v,1.05+.2*i,.05,.3+.07*i,alpha*(1-.18*i))
+    const v=.7-.13*i+speed*1.7
+    puffs.add('breath',clock+i*.13,x+dx*speed*i*.13,y,z+dz*speed*i*.13,dx*v,.1+.05*i,dz*v,1.1+.2*i,.06,.36+.08*i,alpha*(1-.18*i))
   }
 }
 

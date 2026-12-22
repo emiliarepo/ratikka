@@ -1,8 +1,8 @@
 import * as T from 'three'
 
 /** Breath, falling sand, sand lying on the rail and snow thrown by a plough. */
-export type Puff='breath'|'grain'|'trail'|'spray'
-const kinds:readonly Puff[]=['breath','grain','trail','spray']
+export type Puff='breath'|'grain'|'trail'|'spray'|'dust'
+const kinds:readonly Puff[]=['breath','grain','trail','spray','dust']
 const COUNT=640
 
 /** One draw call for everything small that drifts, falls or fades in winter. */
@@ -61,10 +61,10 @@ export function createPuffs(){
         #include <logdepthbuf_fragment>
         float r=dot(at,at);
         // Torn edges keep a puff from reading as a ball.
-        if(kind==0.||kind==3.)r+=.9*(wisp(at*1.7+own)-.35)+.4*(wisp(at*4.3+own.yx)-.5);
+        if(kind<.5||kind>2.5)r+=.9*(wisp(at*1.7+own)-.35)+.4*(wisp(at*4.3+own.yx)-.5);
         if(r>1.)discard;
-        vec3 tone=kind==1.||kind==2.?vec3(.52,.38,.21):vec3(.80,.85,.91);
-        gl_FragColor=vec4(tone*mix(1.,.34,night),alpha*(kind==1.?1.:(1.-max(r,0.))*(1.-max(r,0.))));
+        vec3 tone=kind>.5&&kind<2.5||kind>3.5?vec3(.52,.38,.21):vec3(.80,.85,.91);
+        gl_FragColor=vec4(tone*mix(1.,.34,night),alpha*(kind>.5&&kind<1.5?1.:(1.-max(r,0.))*(1.-max(r,0.))));
         #include <colorspace_fragment>
       }`})
   const mesh=new T.Mesh(g,material)

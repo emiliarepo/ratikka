@@ -164,55 +164,56 @@ function vehicle(part:Part,index:number) {
   }
 }
 
-// A snow lorry: grit body, angled blade in front, a brush below and a beacon.
+// A municipal snow tractor, about as long as a car: a tall glass cab on small
+// wheels, an angled blade in front, a brush behind and a beacon on top.
 function snowplough(part:Part){
-  const orange=0xf08a24,r=.5,axles=[-2.35,1.55,2.75]
-  const body=part(2,({box,rod})=>{
-    box(charcoal,0,.72,.3,1.05,.3,8.3)
-    box(orange,0,1.72,-2.75,2.38,1.75,1.75)
-    box(orange,0,2.66,-2.62,2.2,.16,1.5)
-    box(charcoal,0,1.02,-3.66,2.38,.4,.12)
+  const orange=0xf08a24,r=.43,axles=[-1.0,1.05]
+  const body=part(2,({box,rod,ball})=>{
+    box(charcoal,0,.6,.05,.95,.3,3.3)
+    box(orange,0,.98,1.02,1.32,.62,1.35)
+    box(0xc96f16,0,1.31,1.02,1.16,.08,1.2)
+    for(let i=0;i<4;i++)box(charcoal,0,.8+i*.12,1.71,.9,.05,.03)
+    box(orange,0,.82,-.72,1.36,.36,1.3)
+    box(orange,0,2.27,-.42,1.4,.13,1.5)
     for(const s of sides){
-      box(charcoal,s*1.36,2.0,-3.4,.2,.42,.14)
-      box(charcoal,s*1.2,1.02,-2.35,.06,.3,1.2)
-      rod(0xe8e4da,new V(s*1.16,1.35,1.2),new V(s*1.16,1.35,3.9),.05)
+      for(const [z,Z] of [[-1.28,-1.02],[.3,.28]])rod(charcoal,new V(s*.63,.98,z),new V(s*.61,2.22,Z),.035)
+      box(charcoal,s*.78,1.75,-1.12,.12,.3,.06)
+      for(const axle of axles)box(charcoal,s*.76,.93,axle,.3,.06,.98)
     }
-    // The grit body tapers towards the spreader.
-    box(orange,0,1.95,1.55,2.4,1.1,4.7)
-    box(0xc96f16,0,1.3,1.55,1.9,.3,4.5)
-    for(let i=-2;i<=2;i++)for(const s of sides)box(0xc96f16,s*1.21,1.95,1.55+i*1.05,.05,1.1,.1)
-    box(0x8d7a5c,0,2.5,1.55,2.1,.14,4.4)
-    box(charcoal,0,.95,4.1,.7,.7,.4)
-    box(charcoal,0,.42,4.1,.95,.06,.95)
+    // The driver, wrapped up well, and a flask on the dashboard.
+    ball(0x2f5fa8,0,1.33,-.1,.25,.33,.19)
+    ball(0xb98a6c,0,1.77,-.12,.1,.13,.11)
+    ball(0xc23b32,0,1.87,-.1,.115,.08,.125)
+    box(silver,.38,1.13,-.95,.07,.19,.07)
   },'paint')
+  const glass=part(2,({box})=>{
+    box(white,0,1.6,-1.16,1.2,1.1,.03,.2)
+    for(const s of sides)box(white,s*.63,1.6,-.4,.03,1.1,1.4)
+    box(white,0,1.6,.29,1.2,1.1,.03)
+  },'glass')
   const blade=part(2,({box,rod})=>{
-    for(const [y,z,a] of [[.2,-.12,.5],[.5,.02,.1],[.82,-.04,-.35],[1.06,-.18,-.75]] as const)box(0xf4c21f,0,y,z,3.15,.34,.06,a)
-    box(charcoal,0,.07,-.2,3.15,.12,.05,.4)
+    for(const [y,z,a] of [[.17,-.1,.5],[.4,.02,.1],[.64,-.03,-.4]] as const)box(0xf4c21f,0,y,z,2,.27,.05,a)
+    box(charcoal,0,.05,-.16,2,.09,.05,.4)
     for(const s of sides){
-      rod(0xe5482d,new V(s*1.5,1.1,-.15),new V(s*1.5,1.85,-.1),.022)
-      rod(charcoal,new V(s*.45,.55,.04),new V(s*.45,.62,.95),.06)
+      rod(0xe5482d,new V(s*.95,.68,-.1),new V(s*.95,1.3,-.06),.018)
+      rod(charcoal,new V(s*.3,.42,.04),new V(s*.3,.5,.55),.045)
     }
   },'paint')
   const brush=part(2,({rod,tube})=>{
-    rod(0x2f5fa8,new V(-1.3,0,0),new V(1.3,0,0),.33,.33,12)
-    for(let i=0;i<9;i++)tube(0x9bb7dd,-1.2+i*.3,0,0,.33,.03,10)
+    rod(0x2f5fa8,new V(-.95,0,0),new V(.95,0,0),.25,.25,12)
+    for(let i=0;i<8;i++)tube(0x9bb7dd,-.88+i*.25,0,0,.25,.025,10)
   })
-  const glass=part(2,({box})=>{
-    box(white,0,2.12,-3.64,2.1,.72,.05)
-    for(const s of sides)box(white,s*1.2,2.12,-2.75,.05,.66,1.2)
-  },'glass')
-  const lamp=part(12,({box})=>box(white,0,0,0,1,1,1),'lamp')
+  const lamp=part(10,({box})=>box(white,0,0,0,1,1,1),'lamp')
   return (base:THREE.Matrix4,angle:number,braking:boolean|undefined,night:number,time:number,wheel:Instance)=>{
     body(base)
     glass(base,0x577483)
-    blade(base,white,0,.02,-4.55,0,.42)
-    brush(base,white,0,.36,-.75,-angle*3,.3)
+    blade(base,white,0,.02,-1.98,0,.4)
+    brush(base,white,0,.27,2.02,-angle*3,.25)
+    lamp(base,Math.sin(time*7.5)>.1?0xffb02a:0x7a4a10,0,2.43,-.3,0,0,0,.2,.2,.2)
     for(const s of sides){
-      lamp(base,night>.34?0xfff6d5:0xe3edf1,s*.86,1.24,-3.73,0,0,0,.34,.17,.03)
-      lamp(base,braking?0xff301e:night>.34?0xd92018:0x8f171b,s*.98,1.02,4.24,0,0,0,.26,.15,.03)
-      // Two beacons take turns.
-      lamp(base,Math.sin(time*7.5+s*pi/2)>.2?0xffb02a:0x7a4a10,s*.82,2.85,-2.7,0,0,0,.24,.2,.24)
-      for(const axle of axles)wheel(base,white,s*(1.17-.062),r,axle,-angle/r,s<0?pi:0,0,r,r,r)
+      lamp(base,night>.34?0xfff6d5:0xe3edf1,s*.5,1.05,-1.39,0,0,0,.2,.13,.03)
+      lamp(base,braking?0xff301e:night>.34?0xd92018:0x8f171b,s*.56,1.15,1.71,0,0,0,.14,.12,.03)
+      for(const axle of axles)wheel(base,white,s*.74,r,axle,-angle/r,s<0?pi:0,0,r,r,r)
     }
   }
 }
