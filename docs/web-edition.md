@@ -112,7 +112,7 @@ python3 scripts/city_release.py https://ratikka.emiliarepo.dev --live
 
 ## Verify the public edition
 
-The canonical address is [ratikka.emiliarepo.dev](https://ratikka.emiliarepo.dev/). The home page includes Open Graph metadata and the 1,200 × 630 [line 12 postcard](../web/identity/ratikka-helsinki.png). After a deploy, verify the page, its metadata image, `/data.html`, `/city/city.json`, and at least one referenced `.rc` tile from the live origin. The deploy workflow performs these checks automatically.
+"Public" and "live" mean the released version, not the beta. The canonical address is [ratikka.emiliarepo.dev](https://ratikka.emiliarepo.dev/). The home page includes Open Graph metadata and the 1,200 × 630 [line 12 postcard](../web/identity/ratikka-helsinki.png). After a deploy, verify the page, its metadata image, `/data.html`, `/city/city.json`, and at least one referenced `.rc` tile from the live origin. The deploy workflow performs these checks automatically.
 
 The credits page offers the installed city files as a TAR archive. The browser verifies the attribution notice and the bundle contents before download. Preserve the service week and attribution dates when source data changes. OpenStreetMap data is under ODbL 1.0; municipal, HSL and national source credits list their CC BY 4.0 terms.
 
