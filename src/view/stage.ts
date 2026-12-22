@@ -51,6 +51,7 @@ import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {asset,file} from '../core/files.js'
 import {Session,helsinkiTime,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../core/session.js'
+import {timetabled} from '../rata/departures.js'
 import {Cab,railAdhesion} from '../core/drive.js'
 import {shortPlatforms} from '../core/stock.js'
 import {routesFrom,mod} from '../core/route.js'
@@ -515,6 +516,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
+  city.rata?.showDepartures(timetabled(table))
   const weatherFX=showers(scene,sky)
   const track=createTrack(rails,paths,table,{mobile:pointer.matches,stream:true,streamPlatforms:true})
   const fleet=new Fleet(routes,shadows.join)

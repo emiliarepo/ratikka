@@ -28,6 +28,7 @@ import {StationBatch} from './station-batch.js'
 import {roomLight} from './hall-light.js'
 import {furnish} from './platform-fittings.js'
 import {ringBerths,type Berth} from './berths.js'
+import type {Departures} from './departures.js'
 import type {Lamp} from '../optics/lamps.js'
 import {eyeAt,tunnelSight} from '../core/tunnel-sight.js'
 import {finite,list,numbers,record} from '../core/rc.js'
@@ -468,10 +469,10 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   return {root,surface,cuts,faces,lamps,keepPlant:car.keepPlant,
     update:mouths?.update,
     /** Small things, drawn only from nearby, and the clocks. */
-    furniture(distance:number,clock?:number){
+    furniture(distance:number,clock?:number,departures?:Departures){
       if(!fittings)return
       fittings.details.visible=distance<FURNITURE
-      if(fittings.details.visible&&clock!==undefined)fittings.setHands(clock)
+      if(fittings.details.visible&&clock!==undefined)fittings.update(clock,departures)
     },
     dispose(){
       root.removeFromParent()
@@ -777,7 +778,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     return mesh
   }
   if(!stream)for(const site of sites)show(site,0,Infinity)
-  let lastX=NaN,lastZ=NaN
+  let lastX=NaN,lastZ=NaN,departures:Departures|undefined
   function update(_ctx:unknown,eye?:Eye&{y?:number}|null,buried=true){
     if(!eye)return
     const inside=!bores.length||sight.open({x:eye.x,y:eye.y??0,z:eye.z},buried)
@@ -794,7 +795,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       if(site.live){
         site.live.root.visible=d<DRAWN
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)
-        site.live.furniture(d,clock)
+        site.live.furniture(d,clock,departures)
       }
     }
     lamps=sites.flatMap(site=>site.live&&distance(site,eye.x,eye.z)<LIT?site.live.lamps:[])
@@ -862,7 +863,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     mat.dispose()
     lit.dispose()
   }
-  return {group:root,get lamps(){return lamps},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
+  return {group:root,get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
     openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,pitFloor,fitGround,prepareGround,shareGround,
     keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
       const [x,,z]=plant

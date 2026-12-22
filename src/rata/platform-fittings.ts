@@ -1,6 +1,7 @@
 import {Box3,BufferAttribute,BufferGeometry,CanvasTexture,InstancedMesh,Mesh,MeshBasicMaterial,SRGBColorSpace,Triangle,Vector3,type Object3D} from 'three'
 import {Batch,group,xyz,type Point} from '../view/mesh.js'
 import type {Berth} from './berths.js'
+import {ROW,WIDTH,drawBoard,status,type Departure,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
 import {StationBatch,glowing} from './station-batch.js'
 
@@ -20,8 +21,7 @@ const styleOf=(name:string):Style=>({post:0x46525b,seat:wood,...styles[name]})
 
 // Metres along the platform from the middle of the train, and how far each may move to find room.
 const boards=[-34,-11,13,36],seats=[-46,-24,0,24,46],shifts=[0,1.5,-1.5,3,-3,4.5,-4.5,6,-6]
-const BENCH=.98,REACH=150,POSTS=21,LIT=11,ROW=128
-const navy='#132758'
+const BENCH=.98,REACH=150,POSTS=21,LIT=11
 
 /** The deck beside the track: its near edge, and the line along which furniture stands. */
 function deckOf(berth:Berth,s:number,surface:Surface,back:number){
@@ -57,24 +57,22 @@ function dial(c:CanvasRenderingContext2D,y:number){
 /** One picture for a whole station: a row for each track and the clock face. */
 function picture(berths:readonly Berth[]){
   const canvas=document.createElement('canvas')
-  canvas.width=512;canvas.height=ROW*(berths.length+1)
+  canvas.width=WIDTH;canvas.height=ROW*(berths.length+1)
   const c=canvas.getContext('2d')
   if(!c)throw Error('Departure displays require a 2D canvas context')
-  berths.forEach(({track,line,to:[fi,sv]},i)=>{
-    const y=i*ROW
-    c.fillStyle=navy;c.fillRect(0,y,512,ROW)
-    c.fillStyle='#fff';c.fillRect(12,y+16,76,96)
-    c.fillStyle=navy;c.textAlign='center';c.font='700 78px Arial';c.fillText(track,50,y+92,64)
-    c.fillStyle='#ffd25a';c.font='700 84px Arial';c.fillText(line,132,y+94,60)
-    c.fillStyle='#fff';c.textAlign='left'
-    c.font='600 56px Arial';c.fillText(fi,180,y+62,316)
-    c.font='400 38px Arial';c.fillText(sv,180,y+108,316)
-  })
   dial(c,berths.length*ROW)
-  const map=new CanvasTexture(canvas)
+  const map=new CanvasTexture(canvas),shown=berths.map(()=>'')
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
-  return map
+  return {map,show(trains:(berth:Berth)=>Departure|undefined){
+    berths.forEach((berth,i)=>{
+      const train=trains(berth),key=train?JSON.stringify([train,status(train)]):'-'
+      if(key===shown[i])return
+      shown[i]=key
+      drawBoard(c,i*ROW,berth,train)
+      map.needsUpdate=true
+    })
+  }}
 }
 
 /** Find what already stands near the spots, and the seats that are there. */
@@ -190,7 +188,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       const out:[number,number]=[pose.tx*way,pose.tz*way],right:[number,number]=[out[1],-out[0]]
       const shift=(r:number):Point=>{const [a,b,c]=xyz(q,r,2.65,way*.07);return [a,b,c]}
       picturePart(shift(-.42),right,1.6,.4,0,1,row.get(way<0?berth:other??berth)??0)
-      picturePart(shift(.78),right,.5,.5,0,ROW/512,berths.length)
+      picturePart(shift(.78),right,.5,.5,0,ROW/WIDTH,berths.length)
       clocks.push({centre:shift(.78),right,out})
     }
   }
@@ -225,8 +223,8 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     solids.push({x,z,tx:pose.tx,tz:pose.tz,l:.13,w:.13})
   }
   yield
-  const map=clocks.length?picture(berths):undefined
-  const print=map&&new MeshBasicMaterial({map}),ink=new MeshBasicMaterial({color:0x16191b})
+  const board=clocks.length?picture(berths):undefined
+  const print=board&&new MeshBasicMaterial({map:board.map}),ink=new MeshBasicMaterial({color:0x16191b})
   if(print){
     const mesh=faces.mesh(print,'Näytöt ja kellot')
     mesh?.geometry.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2))
@@ -242,11 +240,14 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     mesh.frustumCulled=false
     details.add(mesh)
   }
-  let minute=-1
-  function setHands(time:number){
+  let minute=-1,source:Departures|undefined
+  /** Set the clocks, and put the next train on every board. */
+  function update(time:number,departures?:Departures){
     const now=Math.floor(time/60)
-    if(now===minute)return
+    if(now===minute&&departures===source)return
     minute=now
+    source=departures
+    board?.show(berth=>departures?.(berth,time)[0])
     let n=0
     for(const {centre:[x,y,z],right:[a,b],out:[c,d]} of clocks){
       for(const [turn,length,half] of [[now/720,.125,.014],[now/60,.19,.009]]){
@@ -259,12 +260,12 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     }
     corners.needsUpdate=true
   }
-  setHands(12*3600)
+  update(12*3600)
   details.userData.count={displays:heads.length,solids:solids.length,lamps:m.lamps.length}
   return {details,batch:m,
     blocked:(x:number,z:number)=>solids.some(o=>Math.abs((x-o.x)*o.tx+(z-o.z)*o.tz)<o.l+.2&&Math.abs((z-o.z)*o.tx-(x-o.x)*o.tz)<o.w+.2),
-    setHands,
-    dispose(){hands.dispose();ink.dispose();print?.dispose();map?.dispose()}}
+    update,
+    dispose(){hands.dispose();ink.dispose();print?.dispose();board?.map.dispose()}}
 }
 
 /** Metres from a point to the track of a berth, near its stop. */
