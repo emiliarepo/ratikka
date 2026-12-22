@@ -36,6 +36,7 @@ import type {Lamp} from '../render/optics/lamps.js'
 import type {Cabin} from '../render/optics/cinema.js'
 import {WorkCars} from '../travel/workcars.js'
 import {createYard} from '../vehicles/workcars/index.js'
+import {createFarTrains} from '../vehicles/long-distance/index.js'
 import {createRainlight} from '../render/rainlight/index.js'
 import {createSurroundings} from '../town/streets/furniture/index.js'
 import {createHold} from '../render/hold.js'
@@ -525,7 +526,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
-  const yard=createYard(winter.puffs)
+  const yard=createYard(winter.puffs),farTrains=createFarTrains()
   const hetki=createHetki({paths,routes,ground:city.ground,
     // The street and its walking routes can load after the first journey starts.
     ways:(x,z,reach)=>life.traffic&&life.walkers.ways(x,z,reach)})
@@ -533,15 +534,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   life.board=people=>fleet.board(people)
   life.group.add(hetki.group,scenes.group,winter.puffs.mesh)
   works.eye=camera.position
-  scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,life.group)
-  for(const root of [fleet.group,yard.group,life.group,marine.group,signals.group])shadows.moving.add(root)
+  scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,farTrains.group,life.group)
+  for(const root of [fleet.group,yard.group,farTrains.group,life.group,marine.group,signals.group])shadows.moving.add(root)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
   // Sub-pixel street detail and distant 600-3160 m horizon canopies do not read
   // in the 544x312 planar sea reflection; active near/mid trees remain reflected.
   const {terrain,buildings,trees,objects,bridges,landmarks}=city.layers
   const outdoors=()=>[sky.sky,sky.water,terrain,buildings,trees,objects,track.railLayer,track.wireLayer,track.stops,
-    fleet.group,yard.group,life.group,signals.group,marine.group,
+    fleet.group,yard.group,farTrains.group,life.group,signals.group,marine.group,
     bridges,...landmarks.children.filter(o=>o!==city.tapiolaRoom?.group)]
   const mirrorHide=[city.layers.objects,city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer]
   const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees]
@@ -855,6 +856,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.update(game,ctx,camera,true,forward,settings.quality,mirror,heavyAdvance||tileBuilt)
     if(!menu){
       yard.update(game,ctx,camera,settings.quality,pointer.matches)
+      farTrains.update(game,ctx.night,camera,settings.quality,pointer.matches)
       winter.update(step,ctx,camera)
       life.guests=scenes.update({...ctx,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:settings.quality===0||pointer.matches?0:settings.quality===1?1:2},camera.position)
@@ -937,6 +939,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         pushTramLamps(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,v.entry.speed<.2)
       }
       yard.lamps(tramLamps,beam,game.clock)
+      farTrains.lamps(tramLamps,beam)
       if(!menu)tramLamps.push(...scenes.lamps)
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }

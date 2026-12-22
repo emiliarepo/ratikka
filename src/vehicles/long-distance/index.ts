@@ -1,0 +1,78 @@
+// Shows the long-distance trains of the timetable. Nobody drives them or rides in them.
+import * as T from 'three'
+import type {Routes} from '../../core/route.js'
+import type {Lamp} from '../../render/optics/lamps.js'
+import type {Coach,FarStock} from './models.js'
+import {farSections,vehiclesOf,type FarRun} from './spec.js'
+
+interface Game {routes:Routes;traffic:readonly {key:string;s:number;uid:string;stock?:string;doors?:number;doorSide?:1|-1;run:FarRun}[]}
+interface Shown {group:T.Group;coaches:{coach:Coach;high:boolean;turn:string}[];cars:string}
+
+export function createFarTrains(){
+  const group=new T.Group(),trains=new Map<string,Shown>()
+  group.name='Kaukojunat'
+  let stock:FarStock|undefined,loading=false
+  const ends:{x:number;y:number;z:number;yaw:number;front:boolean;dist:number}[]=[]
+  function load(){
+    if(loading)return
+    loading=true
+    import('./models.js').then(m=>{stock=m.createStock()},error=>console.warn('Long-distance trains unavailable',error))
+  }
+  return {
+    group,
+    update(game:Game,night:number,camera:T.Camera,quality:number,mobile:boolean){
+      const eye=camera.position,range=quality===0?450:900,near=mobile?40:quality===0?50:75
+      const using=new Set<string>()
+      ends.length=0
+      stock?.night(night)
+      for(const entry of game.traffic){
+        if(entry.stock!=='kauko')continue
+        const route=game.routes[entry.key],trip=entry.run.trip,p=route.pose(entry.s)
+        if(Math.hypot(p.x-eye.x,p.z-eye.z)>range+300)continue
+        if(!stock){load();continue}
+        const {uid}=entry,cars=trip?.cars??'',list=vehiclesOf(trip?.cars),parts=farSections(route,entry.s,entry.run)
+        let shown=trains.get(uid)
+        if(shown?.cars!==cars){
+          shown?.group.removeFromParent()
+          shown={group:new T.Group(),coaches:[],cars}
+          trains.set(uid,shown)
+          group.add(shown.group)
+        }
+        using.add(uid)
+        for(const [i,part] of parts.entries()){
+          const dist=Math.hypot(part.x-eye.x,part.z-eye.z),known=shown.coaches[i] as Shown['coaches'][number]|undefined
+          // Keep the detailed one a little longer on the way out than on the way in.
+          const high=dist<near*(known?.high?1.15:1),end=i===0?1:i===list.length-1?-1:0,turn=end+'/'+list[i].cab
+          let coach=known?.coach
+          if(!coach||known?.high!==high||known.turn!==turn){
+            coach?.group.removeFromParent()
+            coach=stock.vehicle(list[i],high,end,i)
+            shown.coaches[i]={coach,high,turn}
+            shown.group.add(coach.group)
+          }
+          coach.group.visible=dist<range
+          coach.pose(part)
+          coach.shadow(dist<(quality===0?80:130))
+          coach.doors(entry.doorSide??1,(entry.doors??0)>.5&&dist<250)
+          if(end&&dist<140)ends.push({...part,front:end===1,dist})
+        }
+      }
+      for(const [uid,shown] of trains)if(!using.has(uid)){
+        shown.group.removeFromParent()
+        trains.delete(uid)
+      }
+    },
+    /** Headlights ahead of the train and red light behind it. */
+    lamps(list:Lamp[],beam:number){
+      for(const {x,y,z,yaw,front} of ends){
+        const way=front?1:-1,dx=-Math.sin(yaw)*way,dz=-Math.cos(yaw)*way
+        list.push(front?[x+dx*20,y+1.7,z+dz*20,22,beam*8,1,.96,.84]:[x+dx*15,y+1.2,z+dz*15,7,beam*1.6,1,.14,.08])
+      }
+    },
+    dispose(){
+      group.removeFromParent()
+      stock?.dispose()
+      trains.clear()
+    }
+  }
+}

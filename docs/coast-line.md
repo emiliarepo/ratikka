@@ -275,12 +275,13 @@ U and L go on to Kirkkonummi, Y to Siuntio and H to Hanko. Each has one stop pat
 
 ### Long-distance trains
 
-`python -m compiler.coast ... --long-distance TRAINS` adds InterCity, Pendolino, Pendolino Plus and night trains. [TRAINS](sources.md#long-distance-trains) is a week of real trains with their tracks and vehicles. The present city doesn't have them, and the game doesn't draw them yet, so leave the option out of a bake until it does.
+`python -m compiler.coast ... --long-distance TRAINS` adds InterCity, Pendolino, Pendolino Plus and night trains. [TRAINS](sources.md#long-distance-trains) is a week of real trains with their tracks and vehicles. The released city doesn't have them yet. The next bake can use the option.
 
 - **Way.** `compiler/long_distance.py` looks for the shortest way through the switches from Helsinki over the real platform tracks at Pasila, and at Tikkurila or Leppävaara. Keys are the direction and those two tracks: `N32-0` goes north over Pasila 3 and Tikkurila 2, `W` goes west, and `M` goes north over the car loading tracks.
 - **Place on the route.** Trains are 99 to 355 m long. `far` routes count from a point 54 m from the end at the buffers, so every train stops at the same mark and stays in place when it turns. `ahead` and `behind` in `src/vehicles/long-distance/spec.ts` give the length on each side.
 - **Helsinki.** A train comes in 60 to 150 seconds early, when the one before is far enough, and waits. It goes on as the first train with the same vehicles, or stands up to 15 minutes before it goes to the depot. Two trains that leave as one are one train.
 - **Night trains** stand about 35 minutes at the car loading station beside Pasila with their doors shut. They cross the track into Helsinki on the way there, so they leave Pasila between the trains that come in.
+- **Looks.** `src/vehicles/long-distance/models.ts` builds each type once and shares it between trains, in three variants with different numbers and passengers. `front.ts` has the six faces: the double-deck driving coach, locomotives Sr1, Sr2 and Sr3, Pendolino Sm3 and Pendolino Plus Sm6. `print.ts` paints the sheet of windows, seated passengers and texts. The shapes follow open photographs, and the trains have no operator marks. A vehicle costs about one draw call, and one more for each side with open doors. `doorsOf` in `spec.ts` says where the open doors are.
 - **Passing.** Nobody can board, and no list or board shows them yet.
 
 ### Compiler
