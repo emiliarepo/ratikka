@@ -86,16 +86,27 @@ node qa/flow-bench.mjs [scalar.wasm simd.wasm]
 ## Cars on tram streets
 
 The interacting controller draws `cityCars`, 1.5 times the surveyed number of cars, on desktop.
-Phones and the Light setting keep the surveyed number. Trams keep their times at 1.5. The cost sets
-the limit, because each car checks its neighbours. Average milliseconds per 60 Hz frame at 17:30:
+Phones and the Light setting keep the surveyed number. Trams keep their times at 1.5. Average
+milliseconds per 60 Hz frame at 17:30:
 
 | Cars | Mannerheimintie | Kallio |
 | --- | --- | --- |
-| 1 | 0.83 | 0.30 |
-| 1.5 | 1.16 | 0.56 |
-| 2 | 2.53 | 1.31 |
-| 2.5 | 4.02 | 1.96 |
+| 1 | 0.19 | 0.16 |
+| 1.5 | 0.19 | 0.37 |
+| 2 | 0.33 | 0.37 |
+| 2.5 | 0.50 | 0.58 |
 
-Each tick is the fastest of seven identical runs, on a computer busy with other work. The controller
-ticks ten times a second, so the cost falls on one frame in six: 6.3 ms there on Mannerheimintie,
-against 4.9 ms before. Its traffic does not change with the time of day.
+Each tick is the fastest of three or four identical runs, on a computer busy with other work. The
+controller ticks ten times a second, so the cost falls on one frame in six: typically 1.0 ms on
+Mannerheimintie and 2.1 ms in Kallio at 1.5.
+
+Most of a tick used to go on asking whether a point is on the tracks. Services that share a street
+stack over a hundred nearly equal track boxes there, so the index encloses parallel ones in one box
+and misses them all at once. Path samples are at most a metre apart, so two that are far apart also
+rule out the next few. Both skip only work that cannot change an answer.
+
+All of the traffic is out from six in the morning until about half past six in the evening. After
+that the clock keeps some drivers at home (`awake` in
+[day.ts](../src/traffic/flow/day.ts)), down to a twelfth at three at night. They leave and return
+beyond 335 m, further than the game draws them. A fleet of fewer than 320 road users stays out all
+night, because the game never moves those out of sight.

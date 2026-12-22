@@ -255,7 +255,7 @@ export class Neighbours{
     }
     // Feed the whole approach to crossing pedestrians before applying draw limits.
     const actors=this.traffic?.update({dt:game.mode==='menu'&&elapsed>0&&elapsed<=1?elapsed:0,
-      focus,trams:corridors,limit:Infinity,range:this.region?320:215})??[]
+      clock,focus,trams:corridors,limit:Infinity,range:this.region?320:215})??[]
     this.roadUsers=actors
     const region=this.region
     region?.advance({clock,night:ctx.night,detail:this.detail,mobile:this.mobile,eye:focus,forward:fwd,actors,
