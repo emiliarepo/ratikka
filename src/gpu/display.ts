@@ -1,6 +1,6 @@
-import {Color,NeutralToneMapping,PCFShadowMap,type Material} from 'three'
+import {Color,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Material} from 'three'
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
-import {color,float} from 'three/tsl'
+import {Fn,color,float,max,min,select,sqrt,toneMappingExposure,vec4} from 'three/tsl'
 import {paintOnlyFor} from '../view/drawn.js'
 
 /** A `ShaderMaterial` holds GLSL, which WebGPU cannot read. Until it is ported
@@ -14,8 +14,28 @@ class PlainMaterial extends MeshBasicNodeMaterial {
   }
 }
 
+/** The colour that Three's neutral tone mapping turns into `wanted`. The brightest
+ * white stops at .97, or the edges of a sign would outshine what is around it. */
+const beforeToneMapping=Fn(([wanted]:[Node<'vec3'>])=>{
+  const peak=max(wanted.r,max(max(wanted.g,wanted.b),1e-5)).toVar()
+  const open=select(peak.lessThan(.76),peak,float(.0576).div(float(1).sub(min(peak,float(.97)))).add(.52)) as unknown as Node<'float'>
+  const c=wanted.mul(open.div(peak)).toVar(),low=min(c.r,min(c.g,c.b)).toVar()
+  return c.add(select(low.lessThan(.04),sqrt(max(low,0).div(6.25)).sub(low),float(.04))).div(toneMappingExposure as unknown as Node<'float'>)
+})
+
+/** Three maps the tones of the finished picture, and so forgets `toneMapped=false`.
+ * Screens and signs keep their colours this way. */
+class SignMaterial extends MeshBasicNodeMaterial {
+  override setupOutput(builder:NodeBuilder,output:Node<'vec4'>){
+    const lit=super.setupOutput(builder,output) as Node<'vec4'>
+    return this.toneMapped?lit:vec4(beforeToneMapping(lit.rgb),lit.a)
+  }
+}
+
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
-interface Internals {_nodes:{nodeFrame:{update():void}};_textures:{updateTexture:(...args:unknown[])=>unknown}}
+interface Internals {_nodes:{nodeFrame:{update():void}};_textures:{updateTexture:(...args:unknown[])=>unknown}
+  backend:{gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types}}
+interface Types {getTypeFromAttribute(attribute:BufferAttribute):string;getTypeFromLength(length:number):string}
 
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 export class Display extends WebGPURenderer {
@@ -34,6 +54,7 @@ export class Display extends WebGPURenderer {
     this.toneMapping=NeutralToneMapping
     Object.assign(this.shadowMap,{enabled:true,type:PCFShadowMap,autoUpdate:true,needsUpdate:false})
     this.library.addMaterial(PlainMaterial,'ShaderMaterial')
+    this.library.materialNodes.set('MeshBasicMaterial',SignMaterial)
     const complain=this.onError,gone=this.onDeviceLost
     this.onError=fault=>{
       this.faults.push(typeof fault==='string'?fault:JSON.stringify(fault))
@@ -51,8 +72,8 @@ export class Display extends WebGPURenderer {
   get api(){return 'isWebGPUBackend' in this.backend?'WebGPU':'WebGL 2'}
   /** The few questions that the checks in qa/ ask of a WebGL context. */
   get health(){
-    const {faults,domElement}=this
-    return {getError:()=>faults.length,isContextLost:()=>this.gone,
+    const {faults,domElement}=this,{gl}=(this as unknown as Internals).backend
+    return {getError:()=>faults.length||(gl?.getError()??0),isContextLost:()=>this.gone,
       get drawingBufferWidth(){return domElement.width},get drawingBufferHeight(){return domElement.height}}
   }
   /** Give the graphics memory back at once, while the page closes. The renderer's
@@ -85,7 +106,18 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:()=>void){
   const display=new Display(canvas,new URLSearchParams(location.search).has('webgl'))
   display.lost=lost
   await display.init()
-  const {_textures}=display as unknown as Internals
+  const {_textures,backend}=display as unknown as Internals
+  if(backend.gl){
+    // The shader of the fallback expects whole numbers from bytes and shorts,
+    // but three binds them as decimals. The driver then draws nothing.
+    const {createNodeBuilder}=backend
+    backend.createNodeBuilder=(...args)=>{
+      const builder=createNodeBuilder.apply(backend,args),{getTypeFromAttribute}=builder
+      builder.getTypeFromAttribute=attribute=>[Int32Array,Uint32Array].some(kind=>attribute.array instanceof kind)?
+        getTypeFromAttribute.call(builder,attribute):builder.getTypeFromLength(attribute.itemSize)
+      return builder
+    }
+  }
   _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
   return display
 }
