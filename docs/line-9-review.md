@@ -231,7 +231,7 @@ Four of eight full rides passed. The passenger reached
 154 of 216 calls. Four trips stopped in road queues for at least 180 s.
 
 Local review of 1.4.0 at `2b792ee4750c3149ee2f6373f3590369fb89bdb6`.
-The [release criteria](roadmap.md#release-priorities) apply to the service
+The [release criteria](service.md#accepting-a-line) apply to the service
 in both directions. The review changes no label or published file.
 
 ### Original inputs and commands

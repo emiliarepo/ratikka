@@ -1,7 +1,7 @@
 import {Mesh,MeshBasicMaterial,type Group,type Texture} from 'three'
 import {batchArtwork} from '../stations/finishes.js'
 import {stationName} from '../stations/wayfinding.js'
-import {paintPending,type Point,type Station} from '../stations/frame.js'
+import {type Point,type Station} from '../stations/frame.js'
 import type {Plan} from '../access/passage.js'
 import {platformLifts,streetLifts,ticketHall,vestibuleBay} from './vestibule.js'
 
@@ -94,14 +94,11 @@ export function reflectGrille(group:Group,map:Texture,axis:Plan,sign:number,orig
   if(!(slab instanceof Mesh&&slab.material instanceof MeshBasicMaterial))throw Error('Missing ticket hall floor')
   const material=slab.material
   material.onBeforeCompile=shader=>{
-    paintPending(map)
     shader.uniforms.grille={value:map}
     shader.uniforms.ticketAxis={value:[...axis,sign]}
     shader.uniforms.stationOrigin={value:origin}
     if('street' in source)shader.uniforms.pavingAxis={value:source.street}
     if(landings){
-      paintPending(landings.reflection)
-      paintPending(landings.directory)
       shader.uniforms.streetY={value:landings.high}
       shader.uniforms.washPlane={value:landings.washPlane}
       shader.uniforms.deckY={value:landings.deck}
