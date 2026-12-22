@@ -3,6 +3,7 @@ import {drive,pose,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {heading,joins,kerbed,prune,turn,RING,type Net} from './net.js'
 import type {Lane} from '../gates.js'
+import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 
 // Traffic for every road without trams. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
@@ -12,6 +13,7 @@ export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
   speed:number;braking:boolean;d:number
+  bend:number       // how far a tractor turns from its trailer
 }
 export interface Reach {fast:number;street:number}     // furthest a car is drawn
 /** The other side of a tram street: it takes the lanes that cars can cross over by. */
@@ -1213,18 +1215,25 @@ export class Flow{
       const e=this.kind[k]===LANE?this.owner[k]>>3:this.owner[this.source[k]]>>3,far=this.view(e)
       let d=(p[0]-x)**2+(p[2]-z)**2
       if(d>(far+20)**2)continue
-      // Place both axles on the lane, so the body follows every bend.
+      const type=makes[this.make[i]]
+      // Place both axles on the lane, so the body follows every bend. A lorry with a trailer has three.
+      let joined:Hitched|undefined
+      if(type==='artic'){
+        const at=(o:number)=>{locate(i,s+o,q);return {x:q[0],y:q[1],z:q[2]}}
+        joined=hitch(at(FRONT),at(PIN),at(REAR))
+      }
       locate(i,s+base,p)
       const fx=p[0],fy=p[1],fz=p[2]
       locate(i,s-base,q)
       if(!Number.isFinite(fy+q[1]))continue
       const dx=fx-q[0],dy=fy-q[1],dz=fz-q[2],flat=Math.hypot(dx,dz)||1
-      const px=(fx+q[0])/2,pz=(fz+q[2])/2
+      const px=joined?.x??(fx+q[0])/2,pz=joined?.z??(fz+q[2])/2
       d=(px-x)**2+(pz-z)**2
       if(d>far*far)continue
-      const type=makes[this.make[i]],row=this.spareRows[n]??={} as FlowCar
+      const row=this.spareRows[n]??={} as FlowCar
       row.id=this.id[i];row.kind=type==='bus'?'bus':'car';row.type=type
-      row.x=px;row.y=(fy+q[1])/2;row.z=pz;row.yaw=Math.atan2(-dx,-dz);row.pitch=Math.atan2(dy,flat)
+      row.x=px;row.y=joined?.y??(fy+q[1])/2;row.z=pz;row.yaw=joined?.yaw??Math.atan2(-dx,-dz);row.pitch=joined?.pitch??Math.atan2(dy,flat)
+      row.bend=joined?.bend??0
       row.speed=c.v[i];row.braking=c.brake[i]>1.25&&c.v[i]>.3||c.v[i]<.3;row.d=d
       out[n++]=row
     }

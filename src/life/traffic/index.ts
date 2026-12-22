@@ -17,7 +17,7 @@ interface VisibleRoadUser extends Planar {
 }
 type RoadUser=VisibleRoadUser & (
   {kind:'cycle';pose:'cycle';type?:undefined} |
-  {kind:'car'|'bus';type:Look;pose?:undefined}
+  {kind:'car'|'bus';type:Look;pitch?:number;bend?:number;pose?:undefined}
 )
 /** A car on a lane between the two layers, where it was last drawn. */
 export interface Visitor {key:number;id:number;type:Look;half:number;s:number;v:number}
@@ -76,6 +76,8 @@ interface RouteState {
 }
 interface Actor extends RouteState {
   look?:Look;visitor?:boolean
+  /** The road just behind an articulated lorry, which its trailer is still on. */
+  gone?:(Road|Turn)[]
   id:number;wait:number;factor:number;p:RoadSample;prev:RoadSample;speed:number;
   reason?:Constraint;grant?:number
   admission?:Ring
@@ -94,6 +96,7 @@ function add<T>(grid:Grid<T>,key:number,value:T){
   else grid.set(key,[value])
 }
 import {arc,joint,type Lane} from './gates.js'
+import {FRONT,hitch,PIN,REAR} from './hitch.js'
 import {trapsPair} from './turning.js'
 import {receivingPrefix} from './receiving.js'
 import {createClearance} from './clearance.js'
@@ -262,6 +265,16 @@ function sample(a:RouteState,offset:number){
   const d=Math.hypot(q.x-p.x,q.z-p.z)
   if(d>.1){p.tx=(q.x-p.x)/d;p.tz=(q.z-p.z)/d}
   return p
+}
+
+// A trailer reaches back over the roads its tractor has left.
+function behind(a:Actor,offset:number){
+  let s=a.s+offset
+  if(s<0)for(const road of a.gone??[]){
+    s+=road.length
+    if(s>=0)return point({...a,path:[road],s},0)
+  }
+  return point(a,offset)
 }
 
 // Separating axes of two oriented footprints. Unlike centre distance this lets
@@ -1408,7 +1421,8 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
       a.remaining-=ds
       while(a.s>a.path[0].length){
         a.s-=a.path[0].length
-        a.path.shift()
+        const [road]=a.path.splice(0,1)
+        if(a.look==='artic')a.gone=[road,...a.gone??[]].slice(0,4)
       }
       plan(a,40,leave)
       a.p=p
@@ -1882,13 +1896,18 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     update({dt,clock,focus,trams=[],limit=32,range=215}:TrafficFrame){
       if(!actors||dt)advance(dt,trams,focus,clock)
       const u=Math.max(0,elapsed/step),visible:RoadUser[]=[]
-      for(const {id,kind,look,prev,p,speed,braking} of active??[]){
-        const x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)
+      for(const a of active??[]){
+        const {id,kind,look,prev,p,speed,braking}=a,x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)
         const d=(focus.x-x)**2+(focus.z-z)**2
         if(d>range**2)continue
         const y=lerp(prev.y,p.y,u),s=ground.surface(x,z,y)
         if(!s||s.blocked||!Number.isFinite(s.y)||Math.abs(y-s.y)>.45||s.kind==='platform')continue
         const yaw=Math.atan2(-lerp(prev.tx,p.tx,u),-lerp(prev.tz,p.tz,u))
+        if(look==='artic'){
+          const at=(offset:number)=>behind(a,offset-(1-u)*speed*step),bent=hitch(at(FRONT),at(PIN),at(REAR))
+          visible.push({id,kind:'bus',type:look,...bent,speed,braking,d})
+          continue
+        }
         const visibleRow={x,y:s.y,z,yaw,speed,braking,d}
         visible.push(kind==='cycle'?{id,kind,...visibleRow,pose:'cycle'}:{id,kind,...visibleRow,type:look??kind})
       }
