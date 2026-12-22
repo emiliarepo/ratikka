@@ -39,7 +39,7 @@ These gates are deliberate. A large opening can be a passage, a garage or a yard
 
 ## Windows and doors
 
-The client plans openings from the visible wall triangles in `src/view/` and stores four bytes per bay: half width, sill, head and sash pattern. Zero width leaves masonry.
+The client plans openings from the visible wall triangles in `src/town/buildings/` and stores four bytes per bay: half width, sill, head and sash pattern. Zero width leaves masonry.
 
 - A window needs the whole opening, with its trim, inside one connected part of the wall. A rejected bay keeps its place in the count, so nothing shifts beside a hole.
 - An upper bay that fails gets one narrower sash if that fits. A balcony recess can fail on its own and leave the glass.

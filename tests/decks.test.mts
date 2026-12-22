@@ -34,7 +34,7 @@ const cli=fileURLToPath(new URL('../qa/decks.mjs',import.meta.url))
 function audit(t:TestContext,cells:string[],cm=0,spans=true,spanLength=4){
   const web=mkdtempSync(join(tmpdir(),'ratikka-decks-'))
   t.after(()=>rmSync(web,{recursive:true,force:true}))
-  mkdirSync(join(web,'bridges'))
+  mkdirSync(join(web,'town','bridges'),{recursive:true})
   mkdirSync(join(web,'city','tiles'),{recursive:true})
   const put=(name:string,data:Buffer|string)=>writeFileSync(join(web,name),data)
   const pack=(name:string,data:unknown)=>put(name,gzipSync(JSON.stringify(data)))
