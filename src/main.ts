@@ -27,6 +27,9 @@ import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
 import {DriverShift} from './core/driver-shift.js'
 import {Today} from './core/helsinki.js'
+import {LiveTrains} from './core/live-trains.js'
+import {timetabled} from './rata/departures.js'
+import {liveDepartures} from './rata/live-departures.js'
 import {wholeMapNativeStreetRelease} from './metro/access/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
@@ -199,6 +202,10 @@ export class Player{
     this.game=stage.game
     this.settings=settings
     this.score=new Score(settings)
+    const trains=new LiveTrains(),stored=timetabled(stage.table),live=liveDepartures(trains,stored)
+    // Boards draw themselves again when they get a new source.
+    trains.onNews=()=>stage.city.rata?.showDepartures((...at)=>(settings.live?live:stored)(...at))
+    trains.onNews()
     this.unlockAudio=()=>{
       if(document.hidden||this.game.mode!=='menu')return
       try{
