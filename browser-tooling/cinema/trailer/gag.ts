@@ -18,9 +18,20 @@ type GagApp={
   step(now:number):void; action(name:string):void
   start(options:object):Promise<void>
   subway:{launch(start:object):void}
-  game:{train:{s:number;speed:number;holding:boolean};table:{next(key:string,index:number,time:number):{run:{arrive:number[]}}[]}}
-  stage:{resize():void;display:{domElement:HTMLCanvasElement;setPixelRatio(n:number):void}
+  game:{advance(dt:number,input:object):void;onCourtesy?:(does:string)=>void;train:{s:number;speed:number;holding:boolean};table:{next(key:string,index:number,time:number):{run:{arrive:number[]}}[]}}
+  stage:{routes:Record<string,{stops:{s:number}[];pose(s:number,lateral?:number):{x:number;y:number;z:number;tx:number;tz:number}}>
+    lens:{fly(state:{x:number;y:number;z:number;yaw:number;pitch:number;fov:number}):void}
+    resize():void;frame(dt:number,input:object):void;display:{domElement:HTMLCanvasElement;setPixelRatio(n:number):void}
     city:{pending:Map<string,unknown>;loaded:Map<string,unknown>;renderQueue:unknown[];loadQueue:unknown[];process(ms?:number):void}}
+}
+
+type GagView=[beat:number,along:number,right:number,up:number]
+/** Somebody stands on the track. The camera moves in metres down the track, right and up from them. */
+type WaitShot={
+  frames:number; season:string; weather:string; hour:number; key:string; s:number; fov:number
+  eye:GagView[]; look:GagView[]
+  /** Simulated seconds for each filmed second from this beat on. */
+  pace:[beat:number,rate:number][]
 }
 
 () => {
@@ -79,6 +90,64 @@ type GagApp={
     },
     frame(){app.game.train.speed+=.012;step(1/60)},
   }})
+  async function load(){
+    for(let i=0;i<400&&(stage.city.pending.size||stage.city.loaded.size||stage.city.renderQueue.length);i++){
+      stage.city.process(40)
+      await rest()
+    }
+  }
+  // The player stands in the way, and a timetable tram does the rest.
+  let wait:WaitShot|undefined,filmed=0
+  function stand(beat:number){
+    if(!wait)return
+    const {key,s,fov}=wait
+    const [eye,look]=[wait.eye,wait.look].map(keys=>{
+      const i=Math.max(0,keys.findLastIndex(k=>k[0]<=beat)),a=keys[i],b=keys[i+1]??a
+      const u=Math.min(1,(beat-a[0])/(b[0]-a[0]||1)),q=u*u*(3-2*u)
+      const [along,right,up]=[1,2,3].map(j=>a[j]+(b[j]-a[j])*q),p=stage.routes[key].pose(s+along,right)
+      return [p.x,p.y+up,p.z]
+    })
+    const x=look[0]-eye[0],y=look[1]-eye[1],z=look[2]-eye[2]
+    stage.lens.fly({x:eye[0],y:eye[1],z:eye[2],yaw:Math.atan2(-x,-z),pitch:Math.atan2(y,Math.hypot(x,z)),fov})
+  }
+  // A free camera stops the game, so the tram moves first.
+  function film(beat:number,seconds:number){
+    app.game.advance(seconds,{})
+    stand(beat)
+    stage.frame(seconds,{})
+  }
+  Object.assign(window,{wait:{
+    async start(next:WaitShot){
+      wait=next;filmed=0
+      app.loading=false
+      Object.assign(app.settings,{season:next.season,weather:next.weather,reduced:false,quality:2,ultra:true})
+      stage.resize()
+      stage.display.setPixelRatio(1)
+      const route=stage.routes[next.key],p=route.pose(next.s)
+      // The next tram to stop just past the player is less than a minute away.
+      const index=route.stops.findIndex(stop=>stop.s>next.s),{run}=app.game.table.next(next.key,index,next.hour*3600)[0]
+      await app.start({mode:'walk',view:'follow',key:next.key,time:run.arrive[index]-(route.stops[index].s-next.s)/6-30,
+        point:{x:p.x,y:p.y,z:p.z,bearing:Math.atan2(-p.tx,p.tz),pitch:0}})
+      if(!app.playing)throw Error('The walk did not start')
+      app.interrupted=true
+      window.requestAnimationFrame=()=>0
+      let rung=false
+      app.game.onCourtesy=()=>{rung=true}
+      for(let i=0;i<240*15&&!rung;i++){
+        app.game.advance(1/15,{})
+        if(i%60===59)await rest()
+      }
+      if(!rung)throw Error('No tram came')
+      for(let i=0;i<20;i++)film(0,1/60)
+    },
+    async frame(){
+      if(!wait)throw Error('No shot')
+      const beat=filmed++/28,rate=wait.pace.findLast(p=>p[0]<=beat)?.[1]??1
+      await load()
+      film(beat,rate/60)
+      return stage.display.domElement.toDataURL('image/jpeg',.95).split(',')[1]
+    },
+  }})
   Object.assign(window,{gag:{
     async start(next:GagShot){
       shot=next;phase=0;left=0
@@ -93,8 +162,14 @@ type GagApp={
         const key=next.key??'',{run}=app.game.table.next(key,next.index,next.hour*3600)[0]
         await app.start({key,mode:'ride',index:next.index,time:run.arrive[next.index]-6})
       }
-      for(let i=0;i<1000&&(!app.playing||app.loading);i++)await new Promise(resolve=>setTimeout(resolve,50))
-      if(!app.playing)throw Error('The ride did not start')
+      // The Metro starts to play once under its cover before the station is ready.
+      let steady=0
+      for(let i=0;i<1200&&steady<10;i++){
+        steady=app.playing&&!app.loading?steady+1:0
+        if(steady)app.interrupted=true
+        await new Promise(resolve=>setTimeout(resolve,50))
+      }
+      if(steady<10)throw Error('The ride did not start')
       app.interrupted=true
       window.requestAnimationFrame=()=>0
       now=(app.last??performance.now())+16
@@ -111,10 +186,7 @@ type GagApp={
         // A flight or a slide always ends exactly on its last beat.
         rate=pace??(event==='stunt'?(tickets.show?.duration??1)/(left/60):1)
       }
-      for(let i=0;i<400&&(stage.city.pending.size||stage.city.loaded.size||stage.city.renderQueue.length);i++){
-        stage.city.process(40)
-        await rest()
-      }
+      await load()
       // The game clamps long steps, so a quick clock takes several short ones.
       const n=Math.max(1,Math.ceil(rate/2))
       for(let k=0;k<n;k++)step(rate/60/n)
