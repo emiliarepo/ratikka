@@ -13,12 +13,14 @@ import concurrent.futures
 import datetime
 import hashlib
 import hmac
+import http.client
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -79,8 +81,19 @@ def r2_request(method, key, data, config):
     return urllib.request.Request(f"https://{host}{canonical_uri}", data=data, method=method, headers=headers)
 
 
-def store(key, data, config):
+def store(key, data, config, attempts=5):
     """Retrying identical bytes is safe. Never repair or replace an existing key."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return store_once(key, data, config)
+        except (OSError, http.client.HTTPException) as error:
+            refused = isinstance(error, urllib.error.HTTPError) and error.code < 500 and error.code != 429
+            if refused or attempt == attempts:
+                raise
+            time.sleep(2 ** attempt)
+
+
+def store_once(key, data, config):
     try:
         with urllib.request.urlopen(r2_request('PUT', key, data, config), timeout=60) as response:
             require(response.status in (200, 201), f'Could not stage {key}')

@@ -1,0 +1,72 @@
+import {streamAtlas} from '../../kartta/atlas.js'
+import {finite,list,record} from '../../core/rc.js'
+import {estimate,mapRow,packedWays,type Known} from './map.js'
+import {build,type Bounds,type Net} from './net.js'
+
+// Reads the roads of the published street map in a worker. They lead the
+// file, so the rest of it is never downloaded.
+export interface RoadRequest {
+  url:string
+  ways?:Int32Array<ArrayBuffer>  // rows packed with the city, which need no map
+  known:Float64Array    // surveyed sections, six numbers each
+  rails:Float32Array    // x and z along every street tram line
+  bounds:Bounds
+  streets:boolean       // main roads alone take a tenth of the download
+}
+export type RoadReply={net:Net}|{error:string}
+
+const enough=Symbol('enough')
+type Rows=Parameters<typeof estimate>[0]
+export async function readRoads(request:RoadRequest,body:()=>Promise<ReadableStream<Uint8Array>>):Promise<Net>{
+  if(request.ways)return build(packedWays(request.ways),request.rails,request.bounds)
+  const main:Rows[number][]=[],street:Rows[number][]=[],bridges=new Set<number>()
+  const wanted=new Set(request.streets?['main','bridge','street']:['main','bridge'])
+  let last=''
+  try{
+    await streamAtlas(await body(),(key,rows)=>{
+      if(key!==last){
+        wanted.delete(last)
+        last=key
+        if(!wanted.size)throw enough
+      }
+      if(!wanted.has(key))return
+      for(const row of rows){
+        if(!mapRow(row))throw Error('Invalid road in '+key)
+        if(key==='main')main.push(row)
+        else if(key==='street')street.push(row)
+        else bridges.add(row[0])
+      }
+    })
+  }catch(error){if(error!==enough)throw error}
+  const known:Known[]=[],k=request.known
+  for(let i=0;i<k.length;i+=6)known.push({id:k[i],x0:k[i+1],z0:k[i+2],x1:k[i+3],z1:k[i+4],v:k[i+5]})
+  return build(estimate(main,street,bridges,known),request.rails,request.bounds,false)
+}
+
+/** Car sections of the older street network, which fix directions and speeds. */
+export function surveyed(traffic:unknown){
+  const out:number[]=[]
+  if(record(traffic)&&record(traffic.modes)&&list(traffic.modes.car))for(const e of traffic.modes.car){
+    if(!record(e)||!finite(e.w)||!finite(e.v)||!list(e.p))continue
+    const a=e.p[0],b=e.p[e.p.length-1]
+    if(list(a)&&list(b)&&finite(a[0])&&finite(a[2])&&finite(b[0])&&finite(b[2]))out.push(e.w,a[0],a[2],b[0],b[2],e.v)
+  }
+  return new Float64Array(out)
+}
+
+export function loadRoads(request:RoadRequest):Promise<Net>{
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL('./roads-worker.js',import.meta.url),{type:'module',name:'RC roads'})
+    worker.onmessage=({data}:MessageEvent<RoadReply>)=>{
+      worker.terminate()
+      if('net' in data)resolve(data.net)
+      else reject(Error(data.error))
+    }
+    worker.onerror=event=>{
+      event.preventDefault()
+      worker.terminate()
+      reject(Error(event.message||'The road worker stopped'))
+    }
+    worker.postMessage(request,[request.known.buffer,request.rails.buffer,...request.ways?[request.ways.buffer]:[]])
+  })
+}

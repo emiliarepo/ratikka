@@ -7,6 +7,10 @@ const charcoal=0x20232b, rubber=0x16181d, silver=0xb9c1c5, white=0xffffff
 const paints=[0x914035,0x283544,0x235467,0xe3e4df,0xb7babe,0x454954,0x235189,0xf6f5eb,
   0x686f76,0x303437,0xb02a23,0xe4ded0,0x506e68,0x424158,0x90979b,0x23252c]
 
+export function tint(a:number,type?:string){
+  return type==='bus'?0x1465a5:type==='van'&&a%3?0xe2e1da:paints[a%16]
+}
+
 // Rings run anticlockwise from the right rear. Extra points keep corners tight.
 function shell(rows:readonly (readonly [number,number,number,number])[],corner=.12) {
   const pos=[],idx=[]
@@ -150,8 +154,7 @@ function vehicle(part:Part,index:number) {
   },'lamp')
   const headlights=lights(-1),tails=lights(1)
   return (base:THREE.Matrix4,a:number,angle:number,braking:boolean|undefined,night:number,wheel:Instance)=>{
-    const tint=bus?0x1465a5:van&&a%3?0xe2e1da:paints[a%16]
-    body(base,tint)
+    body(base,tint(a,bus?'bus':van?'van':'car'))
     trim(base)
     glass(base,0x577483)
     headlights(base,night>.34?0xfff6d5:0xe3edf1)
@@ -176,9 +179,10 @@ export function vehicles(part:Part) {
     disk(charcoal,.275,.093)
   },'paint')
   const models=specs.map((_,i)=>vehicle(part,i))
-  return ({id,x,y,z,yaw,braking,type}:StreetVehicle,distance:number,night:number)=>{
+  return ({id,x,y,z,yaw,pitch,braking,type}:StreetVehicle,distance:number,night:number)=>{
     const a=seed(id+311)
     const model=models[type==='bus'?4:type==='van'?3:(a>>>9)%3]
-    model(transform(null,x,y,z,0,yaw),a,distance,braking,night,wheel)
+    const flat=transform(null,x,y,z,0,yaw)
+    model(pitch?transform(flat,0,0,0,pitch):flat,a,distance,braking,night,wheel)
   }
 }

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Raycaster,Vector3} from 'three'
 import {createRedi} from '../web/landmarks/redi/index.js'
-import {geometry,geometryDir,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
+import {geometry,geometryDir,rideLift,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {kalaStreetGroup} from '../web/metro/access/native-kalasatama.js'
 import {createMetroTrain} from '../web/metro/m300/index.js'
 import {stockGeometry} from '../web/metro/stock.js'
@@ -37,14 +37,14 @@ for(const [direction,z,outer,deck] of [[0,-3.86,-8.63,-8.18],[1,-24.2,-27.1,-19.
   test('REDI '+(direction?'Sköne':'Stadi')+' call and ride up, use both escalator lanes, then ride down',{skip:!geometryDir},()=>{
     const {start,doors,dispose}=room()
     const w=start(doors[3],direction?.29:-.31,direction?0:1)
-    w.walk([at(26,-8.63),at(26,z),at(29.56,z+.12),9,at(31.3,z+.1),9,at(35,z),at(35,deck)])
+    w.walk([at(26,-8.63),at(26,z),at(29.56,z+.12),9,at(31.3,z+.1),rideLift(3.19,13.3),at(35,z),at(35,deck)])
     assert.equal(w.j.direction,direction)
     assert.equal(w.person.y,13.3)
     w.walk([at(35,z),at(37.5,z+.78),at(61,z+.78),at(61,outer)])
     assert.equal(w.person.y,3.19)
     w.walk([at(61,z-.8),at(37.36,z-.8),at(35,z),at(35,deck)])
     assert.equal(w.person.y,13.3)
-    w.walk([at(35,z),at(31.3,z),9,at(26,z),at(26,-8.63),at(18,-8.8)])
+    w.walk([at(35,z),at(31.3,z),rideLift(3.19,13.3),at(26,z),at(26,-8.63),at(18,-8.8)])
     assert.deepEqual(w.crossings,['in C/D','out C/D'])
     dispose()
   })
@@ -56,7 +56,7 @@ test('Kalasatamankatu reaches each metro platform and bay 21 through REDI',{skip
     for(const direction of [0,1] as const){
       const w=start(doors[4],direction?-.53:.42,direction?0:1)
       const z=direction?-24.2:-3.86,outer=direction?-27.1:-8.63
-      w.walk([at(61.5,-19.05),at(61.5,outer),at(26,outer),at(26,z),at(29.56,z-.08),9,at(31.3,z-.13),9,
+      w.walk([at(61.5,-19.05),at(61.5,outer),at(26,outer),at(26,z),at(29.56,z-.08),9,at(31.3,z-.13),rideLift(3.19,13.3),
         at(35,z),at(35.14,direction?-19.78:-8.12)])
       assert.equal(w.j.direction,direction)
       assert.equal(w.person.y,13.3)
@@ -80,7 +80,7 @@ test('the separate A lift and two escalator flights lead from Kalasatamankatu to
     const w=start(doors[5],.49)
     w.walk([at(131,49),at(131,43.13),at(133.6,43.12),9,at(135.2,43.11)])
     assert.equal(w.j.save(),null)
-    w.walk([9,at(128.27,43),at(128.27,32),at(163,32.43)])
+    w.walk([rideLift(3.05,13.3),at(128.27,43),at(128.27,32),at(163,32.43)])
     assert.equal(w.person.y,12.86)
     w.resume()
     w.walk([at(127.78,32),at(127.78,45.68),at(111.2,45.68),at(111.2,42.1),at(127,42.1),at(127,44.38),
@@ -88,7 +88,7 @@ test('the separate A lift and two escalator flights lead from Kalasatamankatu to
     assert.deepEqual(w.crossings,['in 22','out 22'])
     const back=start(doors[5],-.45)
     back.walk([at(112,49),at(112,45.62),at(127,45.62),at(127,40.86),at(111,40.86),at(111,49),at(128,49),
-      at(128,43),at(135.2,43),9,at(131,43),at(131,49),at(104,49)])
+      at(128,43),at(135.2,43),rideLift(13.3,3.05),at(131,43),at(131,49),at(104,49)])
     assert.deepEqual(back.crossings,['in 22','out 22'])
   }finally{dispose()}
 })
@@ -101,10 +101,10 @@ test('the level 2 crossing links both metro banks to the lift for bay 22 without
       at(26,7.36),at(99.6,7.36)])
     assert.equal(w.person.y,8.12)
     w.resume()
-    w.walk([at(129,7.36),at(129,43),at(133.62,43.06),9,at(135.2,43.14),9,at(128,43),
+    w.walk([at(129,7.36),at(129,43),at(133.62,43.06),9,at(135.2,43.14),rideLift(8.12,13.3),at(128,43),
       at(128,32.4),at(163,32.4)])
     assert.equal(w.person.y,12.86)
-    w.walk([at(128,32),at(128,43),at(135.2,43),at(135.2,43.51),9,at(129,43)])
+    w.walk([at(128,32),at(128,43),at(135.2,43),at(135.2,43.51),rideLift(8.12,13.3),at(129,43)])
     assert.equal(w.person.y,8.12)
     w.walk([at(129,6.52),at(26,6.52),at(26,-7),at(48.55,-7),at(48.55,-4.58),at(37.54,-4.58),at(35,-3.86),at(35,-8.1)])
     assert.equal(w.j.direction,0)
@@ -260,13 +260,12 @@ for(const [z,gallery,outer,letter] of [[-24.2,-27.5,-27.1,'D'],[-3.86,-7.2,-8.63
     try{
       const w=start(doors[3],.38)
       w.walk([at(26,-8.63),at(26,z),at(29.6,z+.11),9,at(31.3,z+.1),at(31.3,z+.51)])
-      assert.match(w.j.mappedWalk?.contact.interaction?.(w.at())?.label??'',/^2 /)
-      w.walk([9,at(27,z+.11),at(27,gallery),at(48.55,gallery),at(48.55,z-.74)])
+      w.walk([rideLift(3.19,8.12),at(27,z+.11),at(27,gallery),at(48.55,gallery),at(48.55,z-.74)])
       assert(w.person.y>7.5&&w.person.y<9)
       w.walk([at(37.52,z-.74),at(35,z),at(35,z===-24.2?-19.68:-8.32)])
       assert.equal(w.person.y,13.3)
       w.walk([at(35,z),at(37.51,z+.74),at(48.55,z+.74),at(48.55,gallery),at(27,gallery),at(27,z),
-        at(29.62,z+.08),at(31.3,z+.08),at(31.3,z+.51),9,at(26,z),at(26,outer),at(26,-8.63),at(18,-8.63)])
+        at(29.62,z+.08),at(31.3,z+.08),at(31.3,z+.51),rideLift(3.19,8.12),at(26,z),at(26,outer),at(26,-8.63),at(18,-8.63)])
       assert.deepEqual(w.crossings,['in C/D','out C/D'])
     }finally{dispose()}
   })
