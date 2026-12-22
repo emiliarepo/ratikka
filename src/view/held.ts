@@ -1,4 +1,5 @@
 import {InstancedMesh,Line,Mesh,Points,Texture,type Material,type Object3D} from 'three'
+import {canvasOf} from './drawn.js'
 
 const isPacked=(a:object)=>!!Object.getOwnPropertyDescriptor(a,'array')?.get
 
@@ -14,7 +15,8 @@ export function heldBy(scene:Object3D){
     for(const value of Object.values(m) as unknown[]){
       if(!(value instanceof Texture)||seen.has(value.source))continue
       seen.add(value.source)
-      const image:unknown=value.image
+      // Reading a drawn picture would paint it.
+      const image:unknown=canvasOf(value.source)??value.image
       if(typeof image!=='object'||image===null||!('width' in image)||!('height' in image))continue
       picture+=Number(image.width)*Number(image.height)*4||0
     }
