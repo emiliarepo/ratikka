@@ -10,6 +10,12 @@ Client-only versions leave both files in `deploy/` unchanged. Both HTML pages id
 
 The city has separate provenance. `ratikka-city` identifies the inventory. `ratikka-city-producer` identifies the source tree that produced the Metro companion. The browser and Pages preflight check that producer against the companion’s `core.appSourceSha256`. The current city came from commit `aeeddbe650c8fedeebba86375db040012278d9c4`. Its source digest matches the companion in geometry20. Earlier releases without a producer pin require the packaged tree itself to match.
 
+## The WebGPU build on the beta
+
+Until the [WebGPU graphics](https://github.com/emiliarepo/ratikka/issues/750) replace the present ones, the beta also carries a build of the `webgpu` branch at [/webgpu/](https://beta.ratikka.pages.dev/webgpu/). **Settings › Graphics** leads there and back. The choice is not remembered, so the beta's own address always opens the usual graphics. The way back also shows while the page loads and after a failed start.
+
+`deploy-beta.yml` packages the branch in a job without secrets, and `scripts/beta_webgpu.py` adds it to the packaged beta. Both builds share saves, settings, sounds and `/app/`, and each reads the city its own branch has pinned. When any of this fails, the beta goes out without it. Only that script writes the `ratikka-graphics` tag that shows the setting, and releases never run it. A push to `webgpu` deploys nothing. The next merge to `main` takes it along, or start one with `gh workflow run deploy-beta.yml --ref main`.
+
 ## Scripts in the packaged site
 
 `package_site.py` joins the compiled modules into the files in `dist/app`, using [esbuild](https://esbuild.github.io/) through `scripts/bundle.mts`. The desktop apps use the same files. `web/` stays one file per module for local play and tests.
