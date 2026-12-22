@@ -52,17 +52,18 @@ def orbit(name, beats, x, y, z, radius, height, a, b, **kw):
 
 # Bars 1-6 end with the lights coming on, one ring of the city a beat.
 OPENING = [
-    # Along the wire past the Old Market Hall, over the square and the roofs to the cathedral against the sunset.
-    shot('power', 8, '2-0', 630, 9, 22.45, 58, sky=CLOUDS, effect='power',
-         effectArgs=dict(centre=[362, 470], rings=rings(0, [60, 120, 200, 265, 330, 400, 5000]), dark=.06),
-         cam=dict(**WORLD, eye=[[0, 363.6, 9.4, 470], [2.6, 357.6, 9, 345], [4.2, 362, 13, 262], [5.4, 380, 36, 205], [6.4, 391, 37, 168], [8, 389, 29, 108]],
-                  look=[[0, 353, 11, 330], [2.6, 352, 12, 200], [4.2, 346, 28, 60], [5.4, 338, 32, -6], [8, 328, 38, -6]],
-                  roll=[[0, 0], [2.6, -5], [4.4, 6], [6.4, 0]], fov=[[0, 58], [6, 58], [8, 42]])),
+    # Low over the harbour into the sunset, over a tram on Market Square and the roofs to the cathedral.
+    # The rings start at the square, so it is lit when the camera gets there.
+    shot('power', 8, '2-0', 842, 9, 22.45, 58, sky=CLOUDS, warm=8, effect='power',
+         effectArgs=dict(centre=[400, 235], rings=rings(0, [70, 110, 140, 170, 200, 222, 5000]), dark=.06),
+         cam=dict(**WORLD, eye=[[0, 570, 3.2, 530], [2.4, 452, 3.4, 318], [3.7, 400, 3.6, 244], [4.3, 392, 15, 229], [5.1, 390, 36, 203], [6.4, 391, 37, 168], [8, 389, 29, 108]],
+                  look=[[0, 330, 22, 20], [2.4, 350, 14, 130], [3.7, 390, 7.5, 190], [4.3, 370, 32, 90], [5.2, 340, 32, -6], [8, 328, 38, -6]],
+                  roll=[[0, 0], [1.6, 8], [3.2, -7], [4.6, 4], [6.4, 0]], fov=[[0, 64], [3.2, 64], [5.4, 58], [6, 58], [8, 42]])),
 ]
 
 # Bars 7-16. Two beats is a glance, four a look.
 TOUR = [
-    shot('drop', 4, '12-0', 4274, 13, 20.6, 42, sky=CLOUDS, warm=1,
+    shot('drop', 4, '12-0', 4274, 13, 13, 42, warm=1,
          cam=dict(eye=[[0, 74, 36, -9], [2.2, 44, 13, 2.5], [4, 17, 4.2, 1.5]], look=[[0, 0, 0, 3], [2.2, 8, 0, 2.5], [4, 6, 0, 2.2]],
                   roll=[[0, -14], [2.4, 3], [4, 0]], fov=[[0, 60], [4, 46]], whip={'out': [70, 0]})),
     shot('valmet', 2, '4-0', 5560, 11, 14, 36, sky=CLOUDS, stock='valmet',
