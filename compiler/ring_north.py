@@ -9,6 +9,7 @@ import shapely as sh
 from shapely.ops import substring
 
 from .geo import T, pack
+from .rail_tunnels import keep_cover
 from .ring_access import carve
 
 # Metres from Pasila along each direction's track, N2000 ground below rail.
@@ -282,7 +283,7 @@ def kivisto(tracks, paths):
     paths['rata']['kivisto'] = covers
 
 
-def grade(output, branches, access, spans, rock=None, covers=(), preserved=()):
+def grade(output, branches, access, spans, rock=None, covers=(), preserved=(), tunnels=()):
     """Fit the ballast bed in the output copy, including shared tile boundaries."""
     samples = np.vstack(branches)
     tree = cKDTree(samples[:, ::2])
@@ -311,6 +312,7 @@ def grade(output, branches, access, spans, rock=None, covers=(), preserved=()):
         for deck in viaducts:
             if deck.intersects(sh.box(x.min(), z.min(), x.max(), z.max())):
                 weight[sh.contains_xy(deck, x, z)] = 0
+        keep_cover(tunnels, x, z, h, weight)
         h += weight*(target-h)
         carve(access, x, z, h)
         tile['h'] = base64.b64encode(np.rint(h*100).astype('<i2')).decode()
