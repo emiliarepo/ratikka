@@ -88,6 +88,8 @@ export function createLife(glide?:Glide) {
     /** The second half of a step, in the frame after an update. */
     step:pool.step,
     setShadows:pool.setShadows,
+    /** Light from lamps close by, from 0 to 1, for people in a lit room. */
+    setLamps(level:number){pool.materials.cloth.emissive.setScalar(level)},
     dispose:pool.dispose
   }
 }

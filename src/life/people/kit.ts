@@ -128,6 +128,11 @@ export function batches(group:THREE.Group,glide?:Glide) {
     glass:new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.66,depthWrite:false,shininess:65,specular:0x96a6b0}),
     lamp:new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})
   }
+  // Lamps around people light each colour as it is, like the seats and walls of a saloon.
+  materials.cloth.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      'totalEmissiveRadiance *= diffuseColor.rgb;')
+  }
   function part(count:number,build:Builder,material:keyof typeof materials='cloth') {
     const geo=shape(build)
     let mesh:THREE.InstancedMesh

@@ -78,10 +78,10 @@ Some things need a full bake: the far horizon, lamps, traffic and walking routes
 
 The published city covers the whole Metro and the Ring Rail loop. It starts from the central list followed by `,15`.
 
-1. Assemble the wider map with `python compiler/sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
-2. Fetch the [land cover](sources.md) and run `python compiler/sources/lamps/fetch.py`. The bake skips missing lamps without a warning.
-3. Run `python scripts/regional_bake.py .local/region-next`. It sets the line profile, bakes, builds the extras and runs the checks. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
-4. Add the railways and pack the city. `LIVE` is the published stage. `SHEETS` holds the three northern MML sheets, normally `.local/sources/extent/raw`. `ring.json` comes from `python -m compiler.ring_rail`.
+1. Assemble the wider map with `.venv/bin/python compiler/sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
+2. Fetch the [land cover](sources.md) and run `.venv/bin/python compiler/sources/lamps/fetch.py`. The bake skips missing lamps without a warning.
+3. Run `.venv/bin/python scripts/regional_bake.py .local/region-next`. It sets the line profile, bakes, builds the extras and runs the checks. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
+4. Add the railways and pack the city. `LIVE` is the published stage. `SHEETS` holds the three northern MML sheets, normally `.local/sources/extent/raw`. `ring.json` comes from `.venv/bin/python -m compiler.ring_rail`.
 
 ```sh
 .venv/bin/python scripts/stage_region.py .local/region-next LIVE .local/regional-next \

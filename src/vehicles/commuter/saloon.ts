@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {passengerDisplays} from './passenger-displays.js'
 import {batch,type Batch,type Vertex} from './batch.js'
+import {lampLevel} from '../saloon/layout.js'
 import {rise,sm5Interior,tread,type TrainInterior} from './interior.js'
 import type {VehicleState} from '../artic/index.js'
 
@@ -287,7 +288,7 @@ export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior
   return {
     visible(on:boolean){for(const room of rooms)room.visible=on},
     draw(state:VehicleState){
-      surface.emissive.setScalar(.19+.55*(state.night??0))
+      surface.emissive.setScalar(lampLevel(state.night))
       displays.draw(state)
     },
     dispose(){

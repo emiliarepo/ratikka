@@ -18,16 +18,23 @@ export interface LiveTrip {
   scheduled:{arrivals:number[],departures:number[]}
   expected:{arrivals:number[],departures:number[]}
   cancelled:boolean
+  /** The first and the last station that it still calls at, when only a part of the trip runs. */
+  part?:readonly [from:number,to:number]
+  /** The tracks where the trip begins and ends. */
+  tracks:readonly [from:string,to:string]
 }
 const FRESH=3*60e3,EVERY=30e3,PATIENCE=6000,WEEK=7*86400
 // A pause leaves the game's clock behind. Up to here the real trains still make sense beside it.
 const DRIFT=300
 const service='https://rata.digitraffic.fi/api/v1/live-trains/station/'
-const boards='?arrived_trains=0&arriving_trains=0&departed_trains=0&departing_trains=40&include_nonstopping=false'
+// Fintraffic counts the minutes before a departure, so these are the trains still to come.
+const boards='?minutes_before_arrival=0&minutes_after_arrival=0&minutes_after_departure=0&minutes_before_departure=60&include_nonstopping=false'
+/** Seconds from now in which every departure from a station is known, also from an answer that is a few minutes old. */
+export const AHEAD=3600-FRESH/1e3
 /** Seconds before and after now in which every train through a station is known. */
 export const BEFORE=3600,AFTER=4800
-const trips='?minutes_before_arrival=0&minutes_after_arrival=0&minutes_before_departure='+BEFORE/60+
-  '&minutes_after_departure='+AFTER/60+'&include_nonstopping=false'
+const trips='?minutes_before_arrival=0&minutes_after_arrival=0&minutes_before_departure='+AFTER/60+
+  '&minutes_after_departure='+BEFORE/60+'&include_nonstopping=false'
 
 /** The departures from one station in an answer from Fintraffic, soonest first. */
 export function readTrains(value:unknown,station:string):LiveTrain[]|null{
@@ -57,7 +64,8 @@ export function readTrips(value:unknown):LiveTrip[]|null{
   for(const train of value){
     if(!record(train)||!list(train.timeTableRows)||train.deleted===true||typeof train.commuterLineID!=='string')continue
     const stations:string[]=[],arrived=[false],times=()=>({arrivals:[] as number[],departures:[] as number[]})
-    const scheduled=times(),expected=times()
+    const scheduled=times(),expected=times(),tracks=['','']
+    let from=Infinity,to=-1
     for(const row of train.timeTableRows){
       if(!record(row)||row.trainStopping===false)continue
       const station=String(row.stationShortCode),plan=Date.parse(String(row.scheduledTime))
@@ -71,9 +79,17 @@ export function readTrips(value:unknown):LiveTrip[]|null{
       }
       arrived[i]=!departs
       if(departs){scheduled.departures[i]=plan;expected.departures[i]=now}
+      const track=typeof row.commercialTrack==='string'?row.commercialTrack:''
+      if(departs&&!i)tracks[0]=track
+      tracks[1]=track
+      if(row.cancelled===true)continue
+      if(departs)from=Math.min(from,i)
+      else to=i
     }
     if(stations.length<2||![scheduled,expected].every(t=>[...t.arrivals,...t.departures].every(Number.isFinite)))continue
-    found.push({line:train.commuterLineID,number:Number(train.trainNumber),stations,scheduled,expected,cancelled:train.cancelled===true})
+    const whole=from===0&&to===stations.length-1
+    found.push({line:train.commuterLineID,number:Number(train.trainNumber),stations,scheduled,expected,
+      cancelled:train.cancelled===true||from>=to,...whole||from>=to?{}:{part:[from,to] as const},tracks:[tracks[0],tracks[1]]})
   }
   return found
 }
@@ -100,7 +116,8 @@ export class LiveTrains{
    *  Looking is what asks for news, so an unseen station is never asked about. */
   at(station:string,clock:number):readonly LiveTrain[]|undefined{
     const now=this.now(),trains=this.look(station+boards,clock,EVERY,value=>readTrains(value,station),()=>this.onNews())
-    return trains?.filter(t=>Math.max(t.scheduled,t.cancelled?0:t.expected)>now-30e3)
+    // Trains that call twice bring later departures with them, and those are not all.
+    return trains?.filter(t=>t.scheduled<=now+AHEAD*1e3&&Math.max(t.scheduled,t.cancelled?0:t.expected)>now-30e3)
   }
   /** Whole trips of the trains that pass a station about now. The list changes only with news. */
   through(station:string,clock:number):readonly LiveTrip[]|undefined{

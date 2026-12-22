@@ -1,3 +1,4 @@
+import {stationRoom,type Site} from '../../room.js'
 import {finishMeritie} from './meritie-view.js'
 import {hallView} from '../west/registration.js'
 import {Group,ShapeUtils,Vector2} from 'three'
@@ -182,7 +183,7 @@ function streetSample(tiles:ReadonlyMap<string,Tile>):StreetSample{
   }
 }
 
-export const finnooSeaCut=meritieOpening.water()+shaftOpenings.water()
+export const sea=()=>meritieOpening.water()+shaftOpenings.water()
 
 function stationCut({finnoonsilta}:ReturnType<typeof createFinnooWest>){
   const {street,silta,plazaHalf:w,plazaDepth:d}=finnoonsilta
@@ -212,19 +213,19 @@ function plazaPads({meritie:{hall,B},finnoonsilta:{silta,C,plazaHalf:w,plazaDept
   ]
 }
 
-export async function finnooTerrainRoom(stations:readonly Station[],quality:'light'|'high',
-  city?:{ground:Ground;reader:{read(key:string):Promise<Tile>};suppressed:Set<string>},defer=false){
-  if(!city||!tileKeys.every(k=>city.ground.keys.has(k)))return finnooWestRoom(stations,quality)
-  const tiles=await Promise.all(tileKeys.map(k=>city.reader.read(k))).catch(()=>undefined)
-  if(!tiles)return finnooWestRoom(stations,quality)
-  const room=finnooWestRoom(stations,quality,city.ground,new Map(tiles.map(tile=>[tile.key,tile])),defer)
-  if(!room.points.length)return room
-  const replaced=shells.filter(id=>!city.suppressed.has(id))
-  for(const id of replaced)city.suppressed.add(id)
-  return {...room,dispose(){
-    for(const id of replaced)city.suppressed.delete(id)
+export async function open({stations,quality,ground,reader,suppressed,onApproach}:Site){
+  const closed=()=>stationRoom(finnooWestRoom(stations,quality))
+  if(!tileKeys.every(k=>ground.keys.has(k)))return closed()
+  const tiles=await Promise.all(tileKeys.map(k=>reader.read(k))).catch(()=>undefined)
+  if(!tiles)return closed()
+  const room=finnooWestRoom(stations,quality,ground,new Map(tiles.map(tile=>[tile.key,tile])),onApproach)
+  if(!room.points.length)return stationRoom(room)
+  const replaced=shells.filter(id=>!suppressed.has(id))
+  for(const id of replaced)suppressed.add(id)
+  return stationRoom({...room,dispose(){
+    for(const id of replaced)suppressed.delete(id)
     room.dispose()
-  }}
+  }})
 }
 
 // Without a verified approach the loopback stops at the indoor doors.
@@ -287,8 +288,7 @@ export function finnooWestRoom(stations:readonly Station[],quality:'light'|'high
       const door=streets?.crossing(from,to,inward,station.id)
       if(door)return entrances.find(e=>e.id===door.entrance)
     },
-    terrainCut:streets?stationCut(scene):undefined,
-    fitTile:streets?async(tile:Tile)=>gradeGround(tile,pads):undefined,
+    street:streets?{cut:stationCut(scene),fitTile:async(tile:Tile)=>gradeGround(tile,pads)}:{},
     streetSight:([,y]:Point)=>!!streets&&y>0,
     update(eye:{x:number;z:number},seconds:number){
       group.visible=Math.hypot(eye.x-x,eye.z-z)<300
