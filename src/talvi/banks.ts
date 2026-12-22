@@ -9,6 +9,8 @@ interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;co
 export interface Heap {x:number;y:number;z:number;yaw:number;long:number;wide:number;high:number}
 
 export const CELL=24
+/** How far a heap looks for its neighbours. */
+const REST=4
 const road=new Set([7,22,25]),soft=new Set([0,1,2,3,14,15]),paved=new Set([6,10,11,12,19,23])
 const ways=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)] as const)
 const TRAM=2.45,TRAIN=2.95
@@ -41,7 +43,7 @@ export function railMap(routes:Record<string,unknown>){
  * sides of the rails, and stay off crossings, platforms, paths and the rails.
  */
 export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,readonly number[]>):Heap[]{
-  const x0=i*CELL,z0=k*CELL,heaps:Heap[]=[],near:number[]=[]
+  const x0=i*CELL,z0=k*CELL,laid:Heap[]=[],near:number[]=[]
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)near.push(...rails.get((i+a)+'_'+(k+b))??[])
   const zebras=tile.props.filter(p=>p[0]==='zebra'&&Math.abs(Number(p[1])-x0-CELL/2)<CELL&&Math.abs(Number(p[3])-z0-CELL/2)<CELL)
   const id=(x:number,z:number)=>localSurface(tile,x,z).id
@@ -56,12 +58,11 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
     return !ways.some(([u,v])=>id(x+u*1.1,z+v*1.1)===16)
   }
   function add(x:number,z:number,yaw:number,high:number,wide:number,seed:number){
-    if(x<x0||x>=x0+CELL||z<z0||z>=z0+CELL)return
     const at=localSurface(tile,x,z)
     if(at.blocked||!clear(x,z,wide))return
-    heaps.push({x,y:at.y,z,yaw:yaw+(seed-.5)*.24,long:.95+.55*seed,wide,high})
+    laid.push({x,y:at.y,z,yaw:yaw+(seed-.5)*.24,long:.95+.55*seed,wide,high})
   }
-  for(let a=-1.5;a<CELL+2;a++)for(let b=-1.5;b<CELL+2;b++){
+  for(let a=-REST-.5;a<CELL+REST+1;a++)for(let b=-REST-.5;b<CELL+REST+1;b++){
     const x=x0+a,z=z0+b
     if(x<tile.x||z<tile.z||x>=tile.x+192||z>=tile.z+192||!road.has(id(x,z)))continue
     let u=0,v=0,out=0
@@ -88,10 +89,25 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
       const seed=drift((near[s]+t)*2.7,(near[s+2]+side*9)*2.7),wide=.42+.22*seed
       const out=near[s+6]+wide-.46,x=near[s]+dx/l*t-dz/l*out*side,z=near[s+2]+dz/l*t+dx/l*out*side
       if(x<tile.x||z<tile.z||x>=tile.x+192||z>=tile.z+192)continue
+      if(x<x0-REST||z<z0-REST||x>x0+CELL+REST||z>z0+CELL+REST)continue
       const at=localSurface(tile,x,z)
       if(!soft.has(at.id)&&at.id!==20&&at.id!==9||Math.abs(at.y-near[s+1]-(near[s+4]-near[s+1])*t/l)>.6)continue
       add(x,z,Math.atan2(-dz*side,dx*side),.17+.22*drift(x*.09,z*.09),wide,seed)
     }
+  }
+  // Neighbours decide the height: a bank runs out at its ends, and a plough
+  // never leaves one mound on its own.
+  const heaps:Heap[]=[]
+  for(const h of laid){
+    if(h.x<x0||h.x>=x0+CELL||h.z<z0||h.z>=z0+CELL)continue
+    let n=0
+    for(const o of laid)if(Math.abs(o.x-h.x)<REST&&Math.abs(o.z-h.z)<REST&&Math.hypot(o.x-h.x,o.z-h.z)<REST)n++
+    // The next tile is out of sight from here, so its share is assumed.
+    const edge=Math.min(h.x-tile.x,h.z-tile.z,tile.x+192-h.x,tile.z+192-h.z)
+    if(edge<REST)n=n*2
+    if(n<5)continue
+    const full=Math.min(1,(n-3)/5)
+    heaps.push({...h,high:h.high*(.35+.65*full),wide:h.wide*(.6+.4*full)})
   }
   return heaps
 }
