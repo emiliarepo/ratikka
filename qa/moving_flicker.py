@@ -18,6 +18,8 @@ SETTINGS = {
     'balanced': dict(quality=1, ultra=False),
     'high': dict(quality=2, ultra=False),
     'ultra': dict(quality=2, ultra=True),
+    # The same picture on a touch screen, where the game updates the street less often.
+    'phone': dict(quality=1, ultra=False),
 }
 COMMON = dict(shadows=True, reflections=True, optics=True, resolution=1, reduced=False, season='summer', weather='clear',
               live=False, muted=True)
@@ -47,14 +49,17 @@ SHOTS = {
                      rig=dict(eye=[20, 9, 6], aim=[6, 0, 2.6], fov=40)),
     'passing tram': dict(start=dict(mode='walk', key='4-0', index=8), warm=5, follow='tram', area=[.7, .8],
                          rig=dict(eye=[20, 9, 6], aim=[6, 0, 2.6], fov=40)),
+    # Beyond 75 m on Light and 150 m elsewhere, trams once moved in every second frame.
+    'far tram': dict(start=dict(BRIDGE, view='exterior'), warm=5, patience=400, follow='tram', area=[.5, .8],
+                     rig=dict(eye=[-170, 6, 14], aim=[0, 0, 1.8], fov=2.6)),
     'passing train': dict(start=dict(mode='drive', key='P-0', s=2380, view='exterior'), speed=25, follow='own', area=[.6, .8],
                           rig=dict(eye=[38, 12, 4], aim=[20, 0, 2.4], fov=34)),
-    'street cars': dict(start=dict(mode='walk', key='4-0', index=8), low=16*3600, warm=20, follow='car', area=[.24, .4],
+    'street cars': dict(start=dict(mode='walk', key='4-0', index=8), low=16*3600, warm=20, follow='car', area=[.24, .25],
                         rig=dict(eye=[-10, 0, 3], aim=[0, 0, .8], fov=30)),
-    'ring cars': dict(start=ELSEWHERE, near=RING, low=16*3600, warm=20, follow='car', area=[.24, .4],
+    'ring cars': dict(start=ELSEWHERE, near=RING, low=16*3600, warm=20, follow='car', area=[.24, .25],
                       rig=dict(eye=[-14, 0, 4], aim=[0, 0, .8], fov=26)),
     # Arms and legs swing, so slow the walk down.
-    'walking': dict(start=dict(mode='walk', key='4-0', index=8), hz=720, warm=20, follow='person', area=[.4, .9],
+    'walking': dict(start=dict(mode='walk', key='4-0', index=8), hz=120, warm=20, follow='person', area=[.4, .9],
                     rig=dict(eye=[3, 1.5, 1.6], aim=[0, 0, .9], fov=46)),
     'photo': dict(start={**BRIDGE, 'view': 'exterior'}, speed=12, photo=True),
 }
@@ -93,16 +98,22 @@ def main():
     names = [n for n in SHOTS if args.shots == ['all'] or any(part in n for part in args.shots)]
     failures, errors = [], []
     with pinned_city(args.city, args.web) as url, chromium() as browser:
-        page = browser.new_page(viewport=dict(width=960, height=540))
-        page.set_default_timeout(60_000)
-        page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto(url+'/?qa', wait_until='domcontentloaded')
-        page.wait_for_function('window.__ratikkaSmoke && window.ratikka?.subway')
-        page.evaluate(script())
+        tool, pages = script(), {}
+
+        def screen(touch):
+            if touch not in pages:
+                page = pages[touch] = browser.new_page(viewport=dict(width=960, height=540), is_mobile=touch, has_touch=touch)
+                page.set_default_timeout(60_000)
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(url+'/?qa', wait_until='domcontentloaded')
+                page.wait_for_function('window.__ratikkaSmoke && window.ratikka?.subway')
+                page.evaluate(tool)
+            return pages[touch]
         for name in names:
             for hour in args.times:
                 row, began = [], time.monotonic()
                 for setting in args.settings:
+                    page = screen(setting == 'phone')
                     result = film(page, SHOTS[name], hour, SETTINGS[setting])
                     row.append(f"{setting} {100*result['flicker']:.2f}")
                     label = f'{name}, {hour}, {setting}'
