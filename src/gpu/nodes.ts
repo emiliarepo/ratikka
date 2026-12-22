@@ -34,3 +34,18 @@ export const ownTriple=<M>(get:(material:M)=>Vector3)=>uniform(new Vector3(),'ve
 /** Three's `equal` for a list: is the value one of these? */
 export const among=(value:Node<'float'>,...options:number[])=>options.slice(1)
   .reduce((all,option)=>all.or(value.equal(option)),value.equal(options[0]))
+
+const watched=new WeakMap<Material,readonly Texture[]>()
+/** Say that what the material holds of its own stays as it is once drawn. Three
+ * then skips its objects while they stand still, and otherwise prepares every
+ * one in every frame. Values of the whole picture may change as they like. Name
+ * the textures that are painted again in place. */
+export const steady=<M extends Material>(material:M,...repainted:Texture[])=>{
+  watched.set(material,repainted)
+  return material
+}
+/** Changes when a steady material needs a full look. Undefined for all others. */
+export function editionOf(material:Material){
+  const textures=watched.get(material)
+  return textures&&textures.reduce((sum,map)=>sum+map.version,0)
+}

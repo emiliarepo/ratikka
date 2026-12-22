@@ -2,7 +2,7 @@ import {readPage,type HorizonPages,type PackedHorizon,type SkylineCell} from './
 import {KURVI_SHELL,legacyKurviShell} from '../core/kurvi.js'
 import {openingMap} from '../solid/openings.js'
 import {LitMaterial} from '../gpu/lit.js'
-import {ownNumber,ownTexture} from '../gpu/nodes.js'
+import {ownNumber,ownTexture,steady} from '../gpu/nodes.js'
 import {openingAt} from './facade.js'
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
@@ -121,7 +121,7 @@ function createSkyline({skyMid,night,snow}:WeatherUniforms['u']){
     m.side=T.DoubleSide
     m.colorNode=paint
     m.emissiveNode=lit
-    return m
+    return steady(m)
   }
 }
 

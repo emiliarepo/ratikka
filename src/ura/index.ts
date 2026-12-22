@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,clamp,dot,float,fwidth,max,min,mix,normalView,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
 import {GlossMaterial} from '../gpu/lit.js'
-import {number} from '../gpu/nodes.js'
+import {number,steady} from '../gpu/nodes.js'
 import {Batch, xyz, type LinePose} from '../view/mesh.js'
 
 // Absolute lateral distances from the track axis, then the two edge heights.
@@ -117,6 +117,7 @@ export function railFinish(){
   const material=new GlossMaterial(light=>{light.directSpecular.mulAssign(gloss)})
   // The steel of porcelain(), whose vertex colours hold millimetres here.
   Object.assign(material,{side:T.DoubleSide,shininess:39,specular:new T.Color(0x343737),colorNode:paint})
+  steady(material)
   material.addEventListener('dispose',()=>noise.dispose())
   return {material,update(ctx:{weather:string,season:string}){
     wet.value=ctx.weather==='rain'?1:0

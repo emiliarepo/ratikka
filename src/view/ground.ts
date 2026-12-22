@@ -4,7 +4,7 @@ import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,
   length,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,pow,property,reflect,select,sign,sin,smoothstep,texture,textureSize,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges} from '../edges/shader.js'
 import {LitMaterial,type Light} from '../gpu/lit.js'
-import {among,ownTexture,ownTriple} from '../gpu/nodes.js'
+import {among,ownTexture,ownTriple,steady} from '../gpu/nodes.js'
 import {facetPosition,facetSurface} from '../rock/facets.js'
 import {rockLook,rockPainter} from '../rock/shader.js'
 import {createAir} from './sky.js'
@@ -416,7 +416,7 @@ export function createGround(u:GroundUniforms){
     return (map:Texture,at:Vector3)=>{
       const m=new GroundMaterial(map,at,light)
       m.colorNode=paint
-      return m
+      return steady(m)
     }
   }
 
@@ -443,7 +443,7 @@ export function createGround(u:GroundUniforms){
       m.positionNode=position
       Object.assign(m,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
     }
-    return m
+    return steady(m)
   }
   return {near,far}
 }
