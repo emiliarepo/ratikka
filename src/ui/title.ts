@@ -73,8 +73,7 @@ export function tell(message:string,ms=2400){
   clear=setTimeout(()=>{n.hidden=true},ms)
 }
 export const skyNames:Readonly<Record<Weather,string>>={clear:'Clear',clouds:'Partly cloudy',overcast:'Overcast',mist:'Sea mist',rain:'Rain',snow:'Snowfall'}
-const choices:readonly (readonly [IconName,string])[]=[['drive','Drive'],['ride','Ride along'],['walk','Explore on foot']]
-// The wordmark's pantograph, which follows the selected journey along the wire.
+// The wordmark's pantograph, which follows the selected button along the wire.
 const pantograph='<svg class="collector" viewBox="200 0 69 28" aria-hidden="true"><path d="M201 28 238 15 216 4H200V0h68v4h-42l22 10 1 4-28 10Z"/></svg>'
 interface TitlePlayer {
   hasMetro?:boolean
@@ -98,14 +97,14 @@ export class Title{
   selected=0
   constructor(private readonly app:TitlePlayer){
     if(app.hasMetro)write('menu-title','Helsinki trams & metro')
-    requireNode('foot').innerHTML=button('settings','Settings','settings','text tool')+
-      button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+
+    requireNode('foot').innerHTML=button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+
       button('mute','Mute audio','speaker')+(document.fullscreenEnabled?button('full','Full screen','full'):'')
   }
   show(){
     requireNode('menu').hidden=false
     const saved=this.app.saved
-    const actions:Array<{key:string;name:string;glyph:IconName;detail:string}>=choices.map(([key,name])=>({key,name,glyph:key,detail:''}))
+    const actions:Array<{key:string;name:string;glyph:IconName;detail:string}>=[
+      {key:'trip',name:'Choose a trip',glyph:'map',detail:''},{key:'settings',name:'Settings',glyph:'settings',detail:''}]
     if(saved)actions.unshift({key:'continue',name:'Continue',glyph:'play',detail:this.app.describe(saved)})
     const dock=requireNode('journeys')
     dock.style.setProperty('--n',String(actions.length))

@@ -48,7 +48,7 @@ async function run() {
 
   for (const direction of [0, 1]) {
     wc.setFrameRate(direction ? 15 : 60)
-    await act('#menu [data-do=drive]')
+    await act('#menu [data-do=trip]')
     if (direction) await act('#screen [data-do=way][aria-pressed=false]')
     await act('#screen [data-main]')
     await delay(500)
@@ -60,7 +60,7 @@ async function run() {
     assert(frame.length > 200_000, `The cab view is ${frame.length} bytes`)
     for (const type of ['keyDown', 'keyUp'] as const) wc.sendInputEvent({type, keyCode:'P', modifiers:[]})
     await act('[data-do=home]')
-    await wait(loaded + ' && !!' + shown('#menu [data-do=drive]'))
+    await wait(loaded + ' && !!' + shown('#menu [data-do=trip]'))
   }
   assert.deepEqual(errors, [])
 

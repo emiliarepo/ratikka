@@ -152,7 +152,8 @@ body[data-mode=menu] #screen:not(.mapped){backdrop-filter:none;-webkit-backdrop-
 #page .over{padding-right:42px;overflow-wrap:anywhere}
 #page .options button{min-height:var(--tap);padding:clamp(var(--space-4),1.35vh,var(--space-6)) var(--space-5);gap:var(--space-5);text-align:left;border-radius:var(--round-2);font-size:clamp(var(--text-3),2.4vh,var(--text-5))}
 #page .options button:hover{background:var(--hover)}
-#page .options button:first-child{background:var(--action);color:var(--on-action);font-size:var(--text-5);min-height:clamp(58px,8vh,78px);margin-bottom:var(--space-4)}
+#page .options button:first-child{background:var(--action);color:var(--on-action);font-size:var(--text-5);min-height:clamp(58px,8vh,78px)}
+#page .options [data-do=trip]{margin:var(--space-4) 0;min-height:clamp(58px,8vh,78px);border:1.5px solid var(--action);color:var(--jade);font-size:var(--text-5)}
 #page .options button:first-child:hover{background:var(--action-hover)}
 #page .options button:first-child .icon{color:inherit}
 #page .options kbd{background:transparent;font:var(--strong) var(--text-2)/1.3 var(--title);margin-left:auto;border:1px solid currentColor;border-radius:var(--round-1);padding:var(--space-1) var(--space-3);min-width:26px;text-align:center;white-space:nowrap}

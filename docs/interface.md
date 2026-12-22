@@ -37,8 +37,9 @@ The front page and the news page load before the game and keep small sheets of t
 ## Title and pause
 
 - The title shows live 3D views, 28 seconds each, starting at the bridge, under the sky and clock a new trip would start with. Loading uses five drawn prints that change every 5.5 seconds. Reduced motion stops the changes.
+- The bar under the contact wire holds **Continue** when a trip is saved, then **Choose a trip** and **Settings**. The other pages are in the small row. Drive, Ride and Walk are chosen on the trip page.
 - The title stops responding behind Settings, Controls, Credits and What's new. Closing returns to the button that opened them.
-- Pause opens on Resume. **Change trip** opens the trip page at the current line, time and nearest stop. The map never opens by itself.
+- Pause opens on Resume, with **Change trip** as the second large button. It opens the trip page at the current line, time and nearest stop. The map never opens by itself.
 - Back goes up one step and lands on the button that led there. Close leaves the menu. Every page uses `open`, `back` and `close` in `src/main.ts`.
 - Touch targets are at least 44 CSS pixels.
 
