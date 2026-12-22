@@ -44,11 +44,13 @@ export function eastHall(art:Batch,glass:Batch,signs:ReturnType<typeof concourse
   function panel(x:number,y:number,z:number,end:number,height:number,color:number){
     box((x+end)/2,y,z,end-x,height,.09,color)
   }
+  // The ceiling and walls lap the frame of the platform hall, which stands a hair away.
   for(const y of [deck,deck+3.18]){
-    art.quad([chord(north),y,north],[front,y,north],[front,y,south],[chord(south),y,south],y===deck?tile:white)
+    const lap=y===deck?0:.04
+    art.quad([chord(north)-lap,y,north],[front,y,north],[front,y,south],[chord(south)-lap,y,south],y===deck?tile:white)
   }
   for(const z of [north,south]){
-    panel(chord(z),deck,z,front,3.18,z===north?blue:steel)
+    panel(chord(z)-.04,deck,z,front,3.18,z===north?blue:steel)
     for(let i=0;i<8;i++)box(front-.6-i,deck+.11,z+(z===north?.05:-.05),.032,2.95,.024,ink)
   }
   for(const y of [deck,transfer]){
