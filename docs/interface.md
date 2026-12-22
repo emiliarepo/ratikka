@@ -12,12 +12,21 @@ The key follows the player's keyboard layout, or shows the pad button after game
 
 ## Title and pause
 
-- The title shows live 3D views, 28 seconds each, starting at the bridge. Loading uses five drawn prints that change every 5.5 seconds. Reduced motion stops the changes.
+- The title shows live 3D views, 28 seconds each, starting at the bridge, under the sky and clock a new trip would start with. Loading uses five drawn prints that change every 5.5 seconds. Reduced motion stops the changes.
 - The title stops responding behind Settings, Controls, Credits and What's new. Closing returns to the button that opened them.
 - Pause opens on Resume. **Plan a ride** starts at the current time and nearest stop. Back throws the proposal away.
 - Touch targets are at least 44 CSS pixels.
 
 The prints in `web/prints` are our own vector drawings on a 1600 × 900 canvas, with no linked images or fonts. The bottom 15% sits under the interface. A phone shows only about x 592–1008, so keep the tram and one landmark inside that strip.
+
+## Now in Helsinki
+
+New trips start at the time, season and weather in Helsinki. The line under the wordmark says so, and one switch in the trip planner replaces the time, day, season and weather fields while it is on. Switching it off, or picking a season or weather in Settings, keeps the player's choice in later sessions until they switch it back on.
+
+- [`src/core/helsinki.ts`](../src/core/helsinki.ts) takes the season from the calendar month and the sky from the Kaisaniemi weather station. It asks the Finnish Meteorological Institute once at start and then at most every half hour, on the title or when a trip starts. A running trip keeps its sky.
+- Loading never waits for the answer. After six seconds, or without a usable answer, the game draws the usual sky for the season and the menu leaves the weather out.
+- Editions before this saved all settings together. A saved season or weather other than their defaults, summer and partly cloudy, must have been picked, so it stays. The default pair moves to live.
+- `?qa` on a local server starts in summer with live conditions off and makes no request, so pictures repeat. Call `ratikka.setting('live',true)` to test it.
 
 ## Choosing a line or a place
 

@@ -13,7 +13,7 @@ import {clock,clamp,mod,type Pose} from '../core/route.js'
 import {helsinkiTime} from '../core/session.js'
 import {Ground} from '../core/spatial.js'
 import {createMap} from '../kartta/index.js'
-import {tell} from './title.js'
+import {skyNames,tell} from './title.js'
 import {releases} from './releases.js'
 import type {Session,StartOptions,JourneyMode} from '../core/session.js'
 import type {DutyTable} from '../core/duties.js'
@@ -33,7 +33,7 @@ type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
   appearance:Appearance
-  season:Season;weather:Weather;quality:number;ultra:boolean;resolution:number;shadows:boolean;reflections:boolean
+  season:Season;weather:Weather;live:boolean;time:number|null;quality:number;ultra:boolean;resolution:number;shadows:boolean;reflections:boolean
   optics:boolean;fps:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
   gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
   muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number
@@ -53,7 +53,8 @@ interface PagesPlayer {
   playing:boolean
   score:Pick<Score,'request'|'current'>
   start(options:StartOptions):Promise<unknown>
-  setting(name:string,value:number|string|boolean):void
+  readonly today:{label:string;season:Season;weather:Weather}
+  setting(name:string,value:number|string|boolean|null):void
   adjustClock(time:number):void
   play():void
 }
@@ -62,7 +63,7 @@ const tabName=(name:string):name is Tab=>name==='world'||name==='display'||name=
 
 
 const months:readonly (readonly [Season,string])[]=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
-const skies:readonly (readonly [Weather,string])[]=[['clear','Clear'],['clouds','Partly cloudy'],['overcast','Overcast'],['mist','Sea mist'],['rain','Rain'],['snow','Snowfall']]
+const skies=Object.entries(skyNames) as [Weather,string][]
 const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
 const modes={drive:'Drive',ride:'Ride along',walk:'Explore on foot',map:'City map'}
 const begin={drive:'Start driving',ride:'Take a seat',walk:'Start walking',map:'Walk here'}
@@ -82,8 +83,8 @@ const slider=(name:string,label:string,min:number,max:number,step:number,value:n
 const pill=(action:string,label:string,glyph:IconName='arrow')=>`<button class="confirm" data-do="${action}">${label}${icon(glyph)}</button>`
 const sec=(t:string)=>t.split(':').reduce((n,x)=>60*n+Number(x),0)*60
 const env=(s:Pick<Settings,'season'|'weather'>)=>split(select('season','Season',months,s.season,'data-setting="season"'),select('weather','Weather',skies,s.weather,'data-setting="weather"'))
-export const fnTime=(id:string,value:number,isReal:boolean,label='Time')=>`<label class="choose"><span>${label}</span>
-  <div class="drop"><input id="${id}" aria-label="${label}" type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" autocomplete="off" placeholder="hh:mm" required value="${clock(value)}" ${isReal?'disabled':''}></div></label>`
+export const fnTime=(id:string,value:number,label='Time')=>`<label class="choose"><span>${label}</span>
+  <div class="drop"><input id="${id}" aria-label="${label}" type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" autocomplete="off" placeholder="hh:mm" required value="${clock(value)}" ></div></label>`
 
 export class Pages{
   readonly stage:PagesStage
@@ -95,7 +96,6 @@ export class Pages{
   private readonly initialKey:string
   private transit?:MetroClient
   private readonly form:Form
-  private titleClock:Pick<Form,'real'|'time'>={real:true}
   private readonly stock:RollingStock
   private tab:Tab='world'
   readonly finder:Finder
@@ -103,7 +103,7 @@ export class Pages{
   private preview:FinderDirection|{overview:true}|null=null
   private previous:JourneyMode|undefined
   private picked=false
-  private draft:Pick<Settings,'season'|'weather'>|null=null
+  private draft:Pick<Settings,'season'|'weather'|'live'>|null=null
 
   constructor(readonly app:PagesPlayer){
     this.stage=app.stage
@@ -163,8 +163,8 @@ export class Pages{
     }else if(travel(type)){
       const f=this.form
       if(this.g.mode==='menu'&&!this.app.metro){
-        f.real=this.titleClock.real
-        f.time=this.titleClock.time
+        f.real=this.s.time===null
+        f.time=this.s.time??undefined
       }
       f.mode=type
       f.point=null
@@ -194,7 +194,7 @@ export class Pages{
           const opposite=dir&&reverse(dirs,dir)
           if(opposite){f.key=opposite.key;f.index=0}
         }
-        this.draft={season:this.s.season,weather:this.s.weather}
+        this.draft={season:this.s.season,weather:this.s.weather,live:this.s.live}
       }
       this.previous=type
       this.journey()
@@ -233,6 +233,13 @@ export class Pages{
       this.map.update(diagram)
     }
     this.focus()
+  }
+  private get sky(){return this.draft??this.s}
+  /** Time, season and weather all follow Helsinki. */
+  private get now(){return this.form.real&&this.sky.live}
+  private get conditions(){
+    const {label,season}=this.app.today
+    return days[mod(Math.floor(this.time/86400),7)]+' '+[clock(this.time),season,label].filter(Boolean).join(' · ')
   }
   get time(){return this.form.real?helsinkiTime():this.form.time??helsinkiTime()}
   get live(){return this.type==='map'}
@@ -290,8 +297,9 @@ export class Pages{
     if(place&&!entrance)options.unshift([-1,live&&!this.picked?'Current location':'Map pin'])
     const from=select('station',verbs[mode],options,entrance?.entrance??(place?-1:f.index))
     const time=this.time
-    const choices=split(fnTime('time',time,f.real,mode==='ride'?'Depart after':'Start time'),
-      select('day','Service day',days.map((s,i)=>[i,s]),mod(Math.floor(time/86400),7),f.real?'disabled':''))
+    const choices='<div class="when">'+toggle('real','Now in Helsinki',this.now)+(this.now?'<p id="conditions" class="hint">'+this.conditions+'</p>':'')+'</div>'+
+      (this.now?'':split(fnTime('time',time,mode==='ride'?'Depart after':'Start time'),
+        select('day','Service day',days.map((s,i)=>[i,s]),mod(Math.floor(time/86400),7)))+env(this.sky))
     const models=free||metro?'':this.stock.picker(f.key)
     const fleet=mode==='drive'&&!metro?select('number','Fleet number',this.stock.list(f.key),this.stock.options(f.key).number):''
     const vehicle=models?'':fleet?split(`<div class="stock">${icon('drive')}<div><small>Rolling stock</small>${labels[this.stock.current(f.key)]}</div></div>`,fleet):''
@@ -311,7 +319,7 @@ export class Pages{
       this.page.innerHTML=top(modes[mode],live?'On the move':'')+
         `<div id="route-bar"></div><div class="scroll"><div class="plan">${stock}${from}${details}
         ${live?`<div class="you">${icon('pin')}<span id="here">You are here</span>${button('locate','Locate me','map')}</div>`:
-          choices+toggle('real','Use current Helsinki time',f.real)+env(this.draft??this.s)+vehicle+
+          choices+vehicle+
           scheduled+geography}</div></div>
         <footer>${live&&!this.picked?pill('back','Back to journey','back'):pill('launch',begin[mode])}</footer>`
       const scroll=this.page.querySelector('.scroll')
@@ -371,9 +379,10 @@ export class Pages{
     this.map.update({key:this.form.key,player:live?game.pose:null,traffic:live?this.finder.cars.map(c=>c.entry):this.stage.table.at(t),live,clock:t})
     if(live)write('here',clock(t)+' · Locate me')
     else if(this.form.real){
+      if(this.now)write('conditions',this.conditions)
       const time=el('time'),day=el('day'),schedule=el('scheduled-departure')
       const minute=clock(t),weekday=String(mod(Math.floor(t/86400),7))
-      if(time instanceof HTMLInputElement&&day instanceof HTMLSelectElement&&(time.value!==minute||day.value!==weekday)){
+      if(time instanceof HTMLInputElement&&day instanceof HTMLSelectElement&&(document.activeElement!==time&&time.value!==minute||day.value!==weekday)){
         time.value=minute
         day.value=weekday
       }
@@ -404,8 +413,11 @@ export class Pages{
       if(save){def.parked=save.parked;def.displaced=save.displaced}
     }
     if(this.draft){
-      this.app.setting('weather',this.draft.weather)
-      this.app.setting('season',this.draft.season)
+      if(this.draft.live)this.app.setting('live',true)
+      else{
+        this.app.setting('weather',this.draft.weather)
+        this.app.setting('season',this.draft.season)
+      }
     }
     if(metro&&!f.point){
       this.transit?.launch({mode:def.mode,direction:metro.id,index:f.index,time,line:metro.line})
@@ -468,11 +480,11 @@ export class Pages{
     const tabs={world:'City',display:'Graphics',control:'Controls',sound:'Sound'}
     const tab=Object.entries(tabs).map(([id,title])=>`<button data-tab="${id}" aria-pressed="${this.tab===id}">${title}</button>`).join('')
     const body={
-      world:env(s)+(this.app.metro?'<p class="explain">Trams and trains share the same clock. Choose the starting time when planning a trip.</p>':
-        live?fnTime('set-time',time,false,'Local time')+
+      world:'<div class="when">'+toggle('live','Today’s season and weather',s.live)+(s.live?'<p class="hint">'+[this.app.today.season,this.app.today.label].filter(Boolean).join(' · ')+'</p>':'')+'</div>'+(s.live?'':env(s))+(this.app.metro?'<p class="explain">Trams and trains share the same clock. Choose the starting time when planning a trip.</p>':
+        live?fnTime('set-time',time,'Local time')+
         (this.g.mode==='ride'?'<p class="explain">Changing time moves you to the next service at the closest stop.</p>':'')+
         button('now','Match Helsinki time','clock','text quiet'):
-        '<p class="explain">Pick the starting time and day when you plan a journey. The title scene always shows a summer evening.</p>'),
+        '<p class="explain">Pick the starting time and day when you plan a journey.</p>'),
       display:select('appearance','Interface theme',[['system','System'],['light','Light'],['dark','Dark']],s.appearance,'data-setting="appearance"')+
         select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High'],[3,'Ultra']],s.ultra?3:s.quality,'data-setting="quality"')+
         slider('resolution','Render scale',55,125,5,Math.round(s.resolution*100))+
@@ -517,7 +529,7 @@ export class Pages{
     this.app.setting(k,Number(n.value)/(k==='fov'?1:100))
   }
   private rememberTitleClock(){
-    if(this.g.mode==='menu'&&!this.app.metro)this.titleClock={real:this.form.real,time:this.form.time}
+    if(this.g.mode==='menu'&&!this.app.metro)this.app.setting('time',this.form.real?null:this.form.time??null)
   }
   change(n:HTMLInputElement|HTMLSelectElement){
     if(this.live)return
@@ -525,19 +537,27 @@ export class Pages{
     if(k){
       if(this.draft&&k==='season'){
         const season=months.find(([value])=>value===n.value)
-        if(season)this.draft.season=season[0]
+        if(season)Object.assign(this.draft,{season:season[0],live:false})
         return
       }
       if(this.draft&&k==='weather'){
         const weather=skies.find(([value])=>value===n.value)
-        if(weather)this.draft.weather=weather[0]
+        if(weather)Object.assign(this.draft,{weather:weather[0],live:false})
         return
       }
       if(k==='real'&&n instanceof HTMLInputElement){
-        if(!n.checked)f.time??=helsinkiTime()
-        f.real=n.checked;this.rememberTitleClock();this.journey('keep');return
+        if(n.checked)f.real=true
+        if(this.draft)this.draft.live=n.checked
+        else this.app.setting('live',n.checked)
+        this.rememberTitleClock();this.journey('keep')
+        this.page.querySelector<HTMLInputElement>('[data-setting=real]')?.focus({preventScroll:true})
+        return
       }
       this.app.setting(k,n instanceof HTMLInputElement&&n.type==='checkbox'?n.checked:k==='quality'?Number(n.value):n.value)
+      if(k==='live'){
+        this.page.innerHTML=this.preferences()
+        this.page.querySelector<HTMLInputElement>('[data-setting=live]')?.focus({preventScroll:true})
+      }
       return
     }
     if((n.id==='time'||n.id==='set-time')&&!n.checkValidity()){
@@ -560,10 +580,10 @@ export class Pages{
       }
       f.index=Number(n.value);f.point=null;this.picked=true
     }
-    if(!f.real){
-      if(n.id==='time'&&n.value)f.time=Math.floor(this.time/86400)*86400+sec(n.value)
-      if(n.id==='day')f.time=mod(this.time,86400)+Number(n.value)*86400
-      if(n.id==='time'||n.id==='day')this.rememberTitleClock()
+    if(n.id==='time'||n.id==='day'){
+      f.time=n.id==='day'?mod(this.time,86400)+Number(n.value)*86400:Math.floor(this.time/86400)*86400+sec(n.value)
+      f.real=false
+      this.rememberTitleClock()
     }
     this.journey('keep')
     el(n.id)?.focus({preventScroll:true})
@@ -631,6 +651,8 @@ function credits(metro:boolean){
     <h3>Network and timetable</h3>
     <p>© HSL 2026-12-12, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Timetables are simulated from the week beginning 14 December 2026. Routes, dwell times and running times have been adjusted.</p>
     <p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Map data and adaptations available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database Licence 1.0</a>.</p>
+    <h3>Weather</h3>
+    <p>Current weather from the <a href="https://en.ilmatieteenlaitos.fi/open-data" target="_blank" rel="noopener">Finnish Meteorological Institute</a> open data, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, simplified to one of six skies.</p>
     <h3>Typography and software</h3>
     <p>Stop names adapted from © HSL 2026-12-12, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. The street dialogue is fictional.</p>
     <p>Stop announcements use a synthetic voice, generated with <a href="https://huggingface.co/Supertone/supertonic-3/blob/3cadd1ee6394adea1bd021217a0e650ede09a323/LICENSE" target="_blank" rel="noopener">Supertonic 3 (OpenRAIL-M)</a>. They are not original HSL recordings.</p>

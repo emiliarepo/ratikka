@@ -23,14 +23,14 @@ function sample(time:SkyTime,lighting?:Lighting,position=driver){
     ...sun.target.position.toArray(),renderer.toneMappingExposure,scene.fog.density]
 }
 
-test('High follows live settings and never probes the city for the menu, poster or lower tiers',()=>{
+test('High follows live settings and never probes the city for the poster or lower tiers',()=>{
   let calls=0
   const roofs={levels:{...open.levels,at(){calls++;return null}}}
   const settings:{quality:number;optics?:boolean}={quality:0}
   const light=createLighting(roofs,settings,true)
-  for(const [quality,menu,poster] of [[0,false,false],[1,false,false],[2,true,false],[2,false,true]] as const){
+  for(const [quality,poster] of [[0,false],[1,false],[2,true]] as const){
     settings.quality=quality
-    assert.equal(light(driver,.02,menu,poster),undefined)
+    assert.equal(light(driver,.02,poster),undefined)
   }
   assert.equal(calls,0)
   assert.equal(light(driver,.02,false)?.post,true)
