@@ -273,7 +273,7 @@ function replay(roads:ReturnType<typeof roadNetwork>,starts:readonly RoadStart[]
   return actors.sort((a,b)=>a.id-b.id)
 }
 
-function spawn(roads:ReturnType<typeof roadNetwork>,routes:Routes,trams:readonly Tram[],clearance:Clearance,conflict:(a:Actor,b:Actor)=>boolean){
+function spawn(roads:ReturnType<typeof roadNetwork>,routes:Routes,trams:readonly Tram[],clearance:Clearance,conflict:(a:Actor,b:Actor)=>boolean,cars:number){
   const actors:Actor[]=[],grid:Grid<Actor>=new Map(),rng={seed:121212}
   const rail=Object.values(routes||{}).flatMap(r=>(r.points||[]).filter((_,i)=>i%20===0))
   // Index the same 20 m samples once. The spacing and random stream must
@@ -298,7 +298,7 @@ function spawn(roads:ReturnType<typeof roadNetwork>,routes:Routes,trams:readonly
     for(const road of roads(kind)){
       const x=road.points[road.start],z=road.points[road.start+2]
       const remote=rail.length&&!nearLine(x,z)
-      const density=(remote?.19:1)*road.demand
+      const density=(remote?.19:kind==='car'?cars:1)*road.demand
       for(;gap<road.length*density;gap+=spacing*(.55+.9*random(rng))){
         const s=gap/density
         const seed={id:id++,kind,h,w,s,path:[road],recent:[road],remaining:road.length-s,
@@ -1304,7 +1304,11 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
   }
 }
 
-export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,starts?:readonly RoadStart[]):RoadTraffic{
+// Cars on the streets that trams use, against the surveyed density. Trams lose
+// no time at this strength, but at 2 a tick on Mannerheimintie costs twice as
+// much. Phones and the Light setting use 1.
+export const cityCars=1.5
+export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,starts?:readonly RoadStart[],cars=1):RoadTraffic{
   if(data.version!==1)throw Error('Unsupported traffic network')
   const counters=()=>({ticks:0,requests:0,pairs:0,conflicts:0,cached:0,cells:0,peakCells:0})
   let work=counters()
@@ -1483,7 +1487,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     claims.clear()
     departing=moving
     if(!actors){
-      actors=starts?replay(roads,starts):spawn(roads,routes,trains,clearance,conflict)
+      actors=starts?replay(roads,starts):spawn(roads,routes,trains,clearance,conflict,cars)
     }
     if(!active||jumped){
       active=nearby(actors,focus,trains)

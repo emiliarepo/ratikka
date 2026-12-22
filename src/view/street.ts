@@ -19,7 +19,7 @@ import {crosswalks} from '../suojatie/index.js'
 import {roads} from '../roads/index.js'
 import {sideRails} from '../pointwork/index.js'
 import {localSurface} from '../core/spatial.js'
-import {createTraffic} from '../traffic/index.js'
+import {cityCars,createTraffic} from '../traffic/index.js'
 import {createWalkers} from '../walkers/index.js'
 import {Avatar,createLife} from '../life/index.js'
 import {createWildlife,type WildlifeThreat} from '../wildlife/index.js'
@@ -196,10 +196,11 @@ export class Neighbours{
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(city:{ground:Ground},routes:Routes,paths:Parameters<typeof createWalkers>[3],
-    traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]}){
+    traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
+    private carDensity=cityCars){
     this.avatar=new Avatar(city.ground)
     this.routes=routes
-    this.traffic=traffic&&createTraffic(traffic,city.ground,routes)
+    this.traffic=traffic&&createTraffic(traffic,city.ground,routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
     this.vaihto=createVaihto(paths,city.ground)
     this.life=createLife()
@@ -211,7 +212,7 @@ export class Neighbours{
   }
   installStreet(ground:Ground,paths:Parameters<typeof createWalkers>[3],
     roads:Parameters<typeof createTraffic>[0],walkers:Parameters<typeof createWalkers>[0]):ReturnType<typeof createTraffic>{
-    const traffic=createTraffic(roads,ground,this.routes)
+    const traffic=createTraffic(roads,ground,this.routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,ground,this.routes,paths)
     this.traffic=traffic
     this.lastClock=NaN

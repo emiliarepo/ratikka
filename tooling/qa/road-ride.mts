@@ -14,7 +14,7 @@ import {Ground,cellKey,hydrate} from '../web/core/spatial.js'
 import {fitBridges,section} from '../web/bridges/index.js'
 import {createSharing} from '../web/sharing/index.js'
 import {trainBody} from '../web/traffic/clearance.js'
-import {createTraffic,overlaps} from '../web/traffic/index.js'
+import {cityCars,createTraffic,overlaps} from '../web/traffic/index.js'
 import {RegionTraffic,roadRequest} from '../web/traffic/flow/region.js'
 import {readRoads} from '../web/traffic/flow/roads.js'
 import {decodeHorizon} from '../web/view/horizon.js'
@@ -70,7 +70,7 @@ const surface=(x:number,z:number,y:number)=>{
   if(ground.keys.has(key)&&!ground.tiles.has(key))ground.tiles.set(key,hydrate(readRC(dir,'tiles/'+key)))
   return ground.surface(x,z,y)
 }
-const traffic=createTraffic(roads,{surface},routes)
+const traffic=createTraffic(roads,{surface},routes,undefined,cityCars)
 // The flow layer on every other road, joined to this controller as in the game.
 async function regionTraffic(){
   const bytes=readFileSync(join(dir,'horizon.rc')),{step,h}=await decodeHorizon(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),true)

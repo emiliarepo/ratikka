@@ -83,6 +83,7 @@ import {Lens,titleRear} from './lens.js'
 import {showers} from './showers.js'
 import {loadHorizon} from './horizon-stream.js'
 import {Neighbours} from './street.js'
+import {cityCars} from '../traffic/index.js'
 import {decorate} from './decoration.js'
 import {createTrack} from './track.js'
 import {readWorld,walkerNetwork,decodeWalkers,roads} from './scene-data.js'
@@ -603,12 +604,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // Keep the bridge live. The first surface journey needs the regional
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
+  const streetCars=mobileBoot||!settings.quality?1:cityCars
   const life=await (async()=>{
-    if(deferredStreet)return new Neighbours(city,routes,paths)
+    if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,streetCars)
     const traffic=mobileBoot?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
     if(!roads(traffic))throw Error('Invalid traffic.rc road network')
     const walkers=earlyWalkers??await bulkLoad(loadWalkers)
-    return new Neighbours(city,routes,paths,traffic,walkers)
+    return new Neighbours(city,routes,paths,traffic,walkers,streetCars)
   })()
   game.roads=life.traffic??undefined
   let pendingStreet:Promise<void>|undefined

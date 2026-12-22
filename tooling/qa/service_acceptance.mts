@@ -12,7 +12,7 @@ import {Session} from '../web/core/session.js'
 import {Ground,cellKey,hydrate} from '../web/core/spatial.js'
 import {fitBridges,section} from '../web/bridges/index.js'
 import {createSharing} from '../web/sharing/index.js'
-import {createTraffic} from '../web/traffic/index.js'
+import {cityCars,createTraffic} from '../web/traffic/index.js'
 import {finite,list,record} from '../web/core/rc.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
 import {reversedCall} from './flow_sweep.mjs'
@@ -73,7 +73,7 @@ const surface=(x:number,z:number,y:number)=>{
 
 function session(key:string){
   const game=new Session(routes,table,ground)
-  game.roads=createTraffic(roads,{surface},routes)
+  game.roads=createTraffic(roads,{surface},routes,undefined,cityCars)
   for(const stop of routes[key].stops){
     const p=routes[key].pose(stop.s)
     for(const dx of [-20,0,20])for(const dz of [-20,0,20])surface(p.x+dx,p.z+dz,p.y)
