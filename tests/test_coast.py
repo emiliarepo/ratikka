@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from compiler.coast import REPAIRS, PLATFORM, heights
-from compiler.ring_rail import join
+from compiler.coast import REPAIRS, PLATFORM, heights, times
+from compiler.ring_rail import join, present
 
 
 def test_walk_stays_on_its_own_level_where_railways_cross():
@@ -28,3 +28,20 @@ def test_first_way_runs_towards_the_second():
     walk = join([1, 2], ways)
     assert len(walk['points']) == 3
     assert walk['segments'][1]['start'] == 1
+
+
+def test_walk_that_leaves_the_extract_keeps_its_longest_part():
+    ways = dict.fromkeys([1, 3, 4, 5, 7])
+    assert present([1, 2, 3, 4, 5, 6, 7], ways) == [3, 4, 5]
+    assert present([3, 4, 5], ways) == [3, 4, 5]
+
+
+def test_train_gets_a_time_at_the_map_edge():
+    track = dict(stops=[dict(id='a'), dict(id='b')])
+    run = dict(arrivals=[100, 200], departures=[110, 210])
+    a, b, speed = dict(id='a', s=1000), dict(id='b', s=3000), [90, 90]
+    # 1,000 m at 25 m/s, and half a minute to speed up or brake.
+    out = times(dict(stops=[a, b, dict(id='', s=4000, edge=True)], speed=speed), track, run)
+    assert out == dict(arrivals=[100, 200, 280], departures=[110, 210, 280])
+    into = times(dict(stops=[dict(id='', s=0, edge=True), a, b], speed=speed), track, run)
+    assert into == dict(arrivals=[30, 100, 200], departures=[30, 110, 210])

@@ -340,7 +340,7 @@ def shelters(pbf):
 
 
 def canopies(rata, roofs, stations, house):
-    """Give each added platform its longest mapped roof. The city has these as solid houses,
+    """Put the mapped open roofs on the added platforms, the largest first. The city has these as solid houses,
     and house names the one that stands there."""
     for deck in rata['islands']:
         if not deck.get('scenic'):
@@ -367,9 +367,12 @@ def canopies(rata, roofs, stations, house):
             y=round(float(np.median(rim[near<width,1])),3)
             middle=np.array(axis.centroid.coords[0])
             name=min(stations,key=lambda s:np.linalg.norm(s[1]-middle))[0]
-            deck['canopy']=dict(id=house(roof) or ref,name=name,width=round(float(width),3),
-                                axis=[[round(x,3),y,round(z,3)] for x,z in axis.coords])
-            break
+            canopy=dict(id=house(roof) or ref,name=name,width=round(float(width),3),
+                        axis=[[round(x,3),y,round(z,3)] for x,z in axis.coords])
+            if 'canopy' in deck:
+                deck.setdefault('roofs',[]).append(canopy)
+            else:
+                deck['canopy']=canopy
 
 
 def houses(city):
@@ -457,7 +460,7 @@ def fit_beds(city, output, rata):
 def raise_halls(city, output, rata, trains):
     """Put a building that passenger tracks run through above them, with no walls at the platforms."""
     # A roof with its own model is left out of the city.
-    own={'b'+i['canopy']['id'] for i in rata['islands'] if 'canopy' in i}
+    own={'b'+c['id'] for i in rata['islands'] for c in [i.get('canopy'),*i.get('roofs',[])] if c}
     lines=[np.asarray(line['points'],float) for line in rata['lines'] if line.get('id') in trains and not line.get('tunnel')]
     if not lines:
         return []

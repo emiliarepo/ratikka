@@ -123,7 +123,8 @@ export class RunSection {
   t: Float64Array
   minimum: number
 
-  constructor(route: Route,start: number,end: number,step=1.5){
+  /** A train can enter or leave the section at speed, where the map ends. */
+  constructor(route: Route,start: number,end: number,step=1.5,from=false,to=false){
     this.start=start
     this.length=end-start
     if(!(this.length>0))throw Error('Non-increasing stop distances on '+route.key)
@@ -131,13 +132,13 @@ export class RunSection {
     this.ds=this.length/n
     this.v=new Float64Array(n+1)
     this.t=new Float64Array(n+1)
-    for(let j=1;j<n;j++){
+    for(let j=from?0:1;j<(to?n+1:n);j++){
       const pose=route.pose(this.start+j*this.ds)
       const limit=Math.min(pose.limit/3.6*.991,Math.sqrt(1.02/Math.max(.0005,Math.abs(pose.curvature))))
       const acceleration=clamp(1.11-pose.grade*7,.7,1.2)
-      this.v[j]=Math.min(limit, Math.sqrt(this.v[j-1]**2+2*this.ds*acceleration))
+      this.v[j]=j?Math.min(limit, Math.sqrt(this.v[j-1]**2+2*this.ds*acceleration)):limit
     }
-    for(let j=n-1;j>0;j--){
+    for(let j=n-1;j>=(from?0:1);j--){
       this.v[j]=Math.min(this.v[j],Math.sqrt(this.v[j+1]**2+2*this.ds*1.04))
     }
     for(let j=1;j<=n;j++)this.t[j]=this.t[j-1]+2*this.ds/(this.v[j-1]+this.v[j])
@@ -174,7 +175,8 @@ export class RunningChart {
 
   constructor(route: Route){
     this.route=route
-    this.legs=route.stops.slice(1).map((_,i)=>new RunSection(route,route.stops[i].s,route.stops[i+1].s))
+    this.legs=route.stops.slice(1).map((_,i)=>new RunSection(route,route.stops[i].s,route.stops[i+1].s,1.5,
+      route.stops[i].edge,route.stops[i+1].edge))
     this.minimum=this.legs.reduce((s,l)=>s+l.minimum,0)+Math.max(0,this.legs.length-1)*12
   }
 
@@ -225,7 +227,7 @@ export class RunningChart {
   bind<T extends Timings>(trip: T): BoundRun<T>{
     const count=this.route.serviceCount
     checkTimes(trip,this.route.key,count)
-    const start=trip.departures[0],arrive=[start-29],depart=[start]
+    const start=trip.departures[0],arrive=[this.route.stops[0].edge?start:start-29],depart=[start]
     // Keep the published time at origin. Recover minutes lost to rounding where
     // possible, respecting minimum running time and an actual stop at each island.
     this.legs.forEach((leg,j)=>{
@@ -235,6 +237,12 @@ export class RunningChart {
         const t=depart[j]+leg.minimum
         arrive.push(t)
         depart.push(t+38)
+        return
+      }
+      if(this.route.stops[end].edge){
+        const t=Math.max(depart[j]+leg.minimum,Math.min(trip.arrivals[end],depart[j]+leg.minimum*1.2))
+        arrive.push(t)
+        depart.push(t)
         return
       }
       const dwell=end===count-1?38:14
@@ -263,9 +271,15 @@ export class RunningChart {
     }
     const i=clamp(upperBound(run.arrive,t)-1,0,this.legs.length)
     const until=run.depart[i]-t
+    const active=t>=run.arrive[0]&&t<=lastDeparture(run)
+    // At the edge of the map a train keeps the speed of the track beside it.
+    if(this.route.stops[i].edge&&(until>=0||i===this.legs.length)){
+      const leg=this.legs[i?i-1:0]
+      return {...moving(leg.at(i?leg.minimum:0,leg.minimum)),active}
+    }
     if(until>=0 || i===this.legs.length){
       const doors=clamp(Math.min((t-run.arrive[i]-.4)/1.4,(until-1.6)/1.8),0,1)
-      return {s:this.route.stops[i].s,speed:0,acceleration:0,doors,doorSide:this.route.stops[i].side,stop:i,until,active:t>=run.arrive[0]&&t<=lastDeparture(run)}
+      return {s:this.route.stops[i].s,speed:0,acceleration:0,doors,doorSide:this.route.stops[i].side,stop:i,until,active}
     }
     if(run.layover&&i===this.legs.length-1){
       const step=run.layover.findLast(step=>step.start<=t)
@@ -308,7 +322,7 @@ export class Timetable {
     for(const [key,route] of Object.entries(routes)){
       const chart=this.charts[key]=new RunningChart(route)
       const count=route.serviceCount
-      route.stops.slice(0,count-1).forEach((stop,index)=>{
+      if(!route.passing)route.stops.slice(0,count-1).forEach((stop,index)=>{
         if(!stop.code)return
         for(const code of new Set([stop.code,berth(route,stop)])){
           const entries=this.platforms.get(code)??[]

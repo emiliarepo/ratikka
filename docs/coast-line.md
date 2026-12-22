@@ -184,7 +184,7 @@ A track under a building, like the one through the station hall at Espoo, is an 
 
 `station_decks` packs its own triangles. Without them the client cut a long platform into slivers, and at Pitäjänmäki the middle sagged by 0.5 m where the track curves over a crest.
 
-The base bake turns every mapped open roof into a solid house. `canopies` gives each added platform its longest roof as a shelter with posts, no wider than the platform, and the client then leaves the house out. The real shapes and materials belong to step 6.
+The base bake turns every mapped open roof into a solid house. `canopies` turns every such roof over an added platform into a shelter with posts, no wider than the platform, and the client then leaves the house out. The real shapes and materials belong to step 6.
 
 ### Trying the trains
 
@@ -196,6 +196,24 @@ Still wrong on this stretch:
 
 - The ground stands up to 3.2 m above the rails at Koivuhovi. The general rule that clears ground from every track belongs here.
 - At Pasila and Ilmala, boarding from an A stop can put the player on an I or P train, because the berths don't know the new lines yet.
+
+### Trains past Tikkurila
+
+`compiler.coast` also adds the K, R, Z, T and D trains, with the tracks from their OpenStreetMap relations and the times from the HSL timetable. K and T use the slow pair, R, Z and D the fast pair, and each train stops only where it really stops. A route marked `passing` is for looks: nobody can board it, and no platform display, line list or map shows it.
+
+These lines run on past the map. Their route has a last or first stop with `edge: true`, 38 m inside the end of the track, where the train enters or leaves at line speed. Its name is the next real station, such as Korso or Kerava. `times` works out when the train is there from the line's median speed.
+
+To let players ride on later ([#776](https://github.com/emiliarepo/ratikka/issues/776), [#777](https://github.com/emiliarepo/ratikka/issues/777)), extend the map and take the line out of `PASSING`. The edge stop then goes away and the real stops take its place.
+
+North of Hiekkaharju the steepest main track is 1.25%.
+
+Vehicles are drawn up to 520 m from the camera, and Rekola's platform is 900 m from the edge, so nobody sees a train vanish from a station. From the forest beside the line, and from the air to the side, trees hide the end of the track. Standing on the track, or flying right above it, within about 500 m of the edge, a player can see the train disappear. A strip of ground and track past the edge that players can't reach would hide that. It needs a bake.
+
+Still wrong:
+
+- R, Z, T and D trains are drawn as an Sm5, because the game has no other commuter train.
+- Koivukylä and Rekola have a solid block on the platform where the stairs come up. That belongs to step 6.
+- Trains of different lines come too close to each other near Helsinki. Step 5 gives them distance and berths.
 
 ### Compiler
 
@@ -216,15 +234,15 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 - `src/rata/berths.ts` reads only I and P. It should take every route with `vehicle: 'sm5'`.
 - `src/rata/index.ts` builds the station sites only when routes `I-0` and `P-0` exist.
 - `src/linjat/model.ts` pairs I with P as the way back. A, E, U and L turn round instead.
-- Trains need two or three coupled units, a turn-back at Leppävaara and Kauklahti, and an end at the map edge for U, L, Y and H.
-- Trains that only pass on the main line need their own light service, because the present one expects a train the player can board.
+- Trains need two or three coupled units, a turn-back at Leppävaara and Kauklahti, and an end at the map edge for U, L, Y and H, which the `edge` stop now offers.
+- Trains that only pass use the normal timetable with a [`passing` route](#trains-past-tikkurila).
 
 ### Steps
 
 1. Sources: pin the sheets and the OSM strip, and widen the extent for the next bake. **Done.** The bake itself comes after version 2.3.0.
 2. Track, Huopalahti to Leppävaara, with a general profile fit. Four tracks, no building work, on the present map. **Done in the compiler**, and tried with an A train in both directions. Players see it with the next city.
 3. Track, Leppävaara to Kauklahti, with the tunnel and the hall at Espoo. **Done in the compiler and client as far as Espoo**, and tried with an E train. Kauklahti waits for the wider map.
-4. Main line north: tracks, platforms and roofs at Koivukylä and Rekola, and the way trains leave at the map edge.
+4. Main line north: tracks, platforms and roofs at Koivukylä and Rekola, and the way trains leave at the map edge. **Done in the compiler and client**, and tried with the K, R, Z, T and D trains. Players see it with the next city.
 5. Timetable for A, E, U and L, then trains that only pass.
 6. Stations, one owner each, from Valimo westwards. Tuomarila, Espoo and Kauklahti last, because they lack photos and change most.
 
