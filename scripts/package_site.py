@@ -60,9 +60,24 @@ CLOUDFLARE_HEADERS = """/*
 /audio/*
   Cache-Control: public, max-age=31536000, immutable
 
-/vendor/*
+/app/*
   Cache-Control: public, max-age=31536000, immutable
 """
+
+
+def bundle(site):
+    """Join the staged scripts into a few files whose names change with their contents."""
+    tool = ROOT / 'scripts/bundle.mjs'
+    if not tool.is_file():
+        raise ValueError('Run npm run build before packaging.')
+    subprocess.run(['node', str(tool), str(site)], cwd=ROOT, check=True)
+
+
+def preloaded(html, city):
+    """Ask for the files every start opens with before any script has run."""
+    links = ''.join(f'  <link rel="preload" as="fetch" crossorigin href="./city/r/{city}/{name}">\n'
+                    for name in ('release.json', 'city.json'))
+    return html.replace(b'</head>', links.encode() + b'</head>', 1)
 
 
 def module_sources(commit):
@@ -272,6 +287,8 @@ def assemble(destination, revision, include_city=True):
             data = git('show',commit+':'+f)
             if not include_city and f in ('web/index.html', 'web/data.html'):
                 data = pinned_html(data, commit, pin)
+                if pin and f == 'web/index.html':
+                    data = preloaded(data, pin)
             if f=='web/view/stage.js':
                 data=public_stage(data)
             put(f[4:],data)
@@ -326,6 +343,9 @@ def assemble(destination, revision, include_city=True):
                     verify('city/'+name,data)
                     data=compact(data)
                 put('city/'+name,data)
+        # Older revisions address their scripts one by one.
+        if b'"esbuild"' in git('show', commit+':package.json'):
+            bundle(base)
         put('_headers', CLOUDFLARE_HEADERS.encode())
         files = [p for p in base.rglob('*') if p.is_file()]
         size = sum(p.stat().st_size for p in files)
