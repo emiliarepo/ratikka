@@ -44,13 +44,13 @@ There are two simulations. `travel/session.ts` runs trams and commuter trains, p
 | Position in the saloon | One `createSaloon` spec per vehicle, in its `interior.ts` | `m300/saloon.ts` | `core/stride.ts`, `vehicles/saloon/index.ts` `aisleGround` | Floor shape, seats, steps and door positions. |
 | Timetable and dispatch | `travel/service.ts`, `duties.ts`, `separation.ts` | `travel/metro/service.ts`, `dispatch.ts`, `tapiola-service.ts` | None | Trams queue in traffic. Metro runs hold at signals and use the Tapiola turnback. |
 | Cameras | `scene/lens.ts`, `scene/passenger.ts`, `scene/clearance.ts` | `scene/metro-camera.ts` | `scene/bob.ts` | Cab geometry. |
-| Sound | `audio/index.ts` | `audio/metro/` | `audio/speech.ts` | Motor and door recordings, tunnel acoustics. |
+| Sound | `audio/index.ts` | `audio/metro/` | `audio/speech.ts` | Synthesised motor and door cues, tunnel acoustics. |
 | Displays | `vehicles/commuter/passenger-displays.ts`, vehicle modules | `stations/parts/displays/` | Clock formatting | Screen artwork. |
 | Passengers | `scene/passenger.ts`, `life/central-passengers/`, `life/walkers/` | `life/metro-passengers/`, `life/metro-crowd/` | `life/people/` figures | Standing room and platform layout. |
 | Lifts | `stations/rail/lift.ts`, `stations/rail/station-lifts.ts` | `stations/parts/access/vertical-lift.ts`, `inclined-lift.ts` | `stations/parts/access/lift-car.ts` | Shaft geometry. |
 | Saves | `SessionSave` | `MetroSave` | Number checks in `core/rc.ts` | Metro saves carry signal holds and the station floor. |
 
-**Target.** One implementation per row. A vehicle or station supplies data such as floor bounds, door positions, motor speeds and berth tolerance. Move one row at a time: migrate every caller and delete the old path in the same change. Old saves must still load.
+**Target.** One implementation per row. A vehicle or station supplies data such as floor bounds, door positions, motor speeds and berth tolerance. Move one row at a time: migrate every caller and delete the old path in the same change.
 
 Metro station rooms in the released city come from `stations/metro/admission/whole-map-native-roster.ts`. The Metro always runs inside the city that `scene/stage.ts` draws. A city without those rooms has no playable Metro.
 

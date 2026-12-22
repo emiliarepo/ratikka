@@ -77,3 +77,11 @@ test('shops close through the evening and open again in the morning',()=>{
   let last=0
   for(let hour=18;hour<=22;hour+=.25){const now=closedShops(hour);assert.ok(now>=last);last=now}
 })
+
+test('the pier of a paired window stops at its frame',()=>{
+  const [amount]=source.match(/wall=mix\(wall,trim,(pier[^)]*)\)/)?.slice(1)??[]
+  assert.ok(amount,'the façade shader paints a pier')
+  const paint=new Function('pier','outer',`return ${amount.replace('.26','0.26')}`) as (pier:number,outer:number)=>number
+  assert.equal(paint(1,0),0)
+  assert.ok(paint(1,1)>.2)
+})
