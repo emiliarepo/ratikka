@@ -96,6 +96,8 @@ function* cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:
     for(const x of [0,length]){
       yield
       const k=x===0?1:-1,z=s*(half(x)-2.15)
+      // Dark joints behind the granite rows.
+      solid.quad([x-k*.02,0,0],[x-k*.02,0,s*half(x)],[x-k*.02,4.72,s*half(x)],[x-k*.02,4.72,0],0x2b2726)
       for(let j=0;j<11;j++)for(let t=0;t<8;t++){
         const d=half(x)/11
         const u=s*d*j,v=s*d*(j+1)

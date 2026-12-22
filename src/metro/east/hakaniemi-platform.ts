@@ -370,6 +370,9 @@ export function* interior(room:PlatformInterior){
     solid.quad([x-.888,y-.151,z-.079],[x+.888,y+.151,z-.079],[x+.888,y+.151,z+.079],[x-.888,y-.151,z+.079],white)
   }
   solid.quad([99.12,4.056,3.46],[107.05,4.056,3.46],[107.05,7.65,3.46],[99.12,7.65,3.46],ink)
+  // The cross hall is a little narrower than the opening in the vault. Close both corners.
+  for(const [a,z,b] of [[98.98,3.04,99.12],[106.888,3.37,107.05]])
+    solid.quad([a,4.056,z],[b,4.056,3.46],[b,7.65,3.46],[a,7.65,z],ink)
   solid.box(length-.07,2.693,0,.2,.54,6.11,ink)
   for(const s of sides){
     yield

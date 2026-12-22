@@ -59,11 +59,13 @@ The gap between showing and dropping stops a small reversal from rebuilding ever
 - **`src/metro/approach.ts`** does the same shader work for stations that always exist, such as Tapiola.
 - **Underground, streets and far rooms that are not ready are left out of the picture**, because rock hides them. They get ready in the background.
 
+Railway switches are planned from the track map once, 3 ms a frame behind the title. A journey that begins beside the railway finishes the plan behind the loading screen, in slices of 8 ms. The rails and sleepers of a section are then built over several frames between 255 and 195 m away.
+
 ## Shaders
 
 `src/view/warm.ts` compiles materials behind the loading screen, with at most 800 ms a phase and 600 ms for the monument loader. Three small meshes that are never drawn keep the ground programs alive when tiles go. If you change those materials, check their cache keys there. Phones and Light skip the speculative part. A late asset or a quality change can still compile a shader during travel.
 
-During a ride a touch device leaves a new shape out of the picture until its shader is compiled and its pictures are uploaded (`src/view/hold.ts`). The distant view of a tile stays until the tile is ready. Vehicles and the Metro network are never left out, so they can still wait for a shader. A desktop waits as before.
+During a ride a touch device leaves a new shape out of the picture until its shader is compiled and its pictures are uploaded (`src/view/hold.ts`). The distant view of a tile stays until the tile is ready. Vehicles and the Metro network are never left out, so they can still wait for a shader. A computer leaves out ground only. It also compiles nearby shaders in quiet frames, and waits for those that are not ready.
 
 Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. Such a shader took 100–350 ms with the CPU slowed four times, and no warm-up can cover them all.
 

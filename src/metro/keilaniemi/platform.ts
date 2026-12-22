@@ -174,7 +174,7 @@ export function* createKeilaniemiPlatform(station:Station,line:readonly Station[
         walls.quad(p(a,y,d),p(b,y,d),p(b,h,e),p(a,h,e),color,[lo,lo,hi,hi])
       }
       strip(-1.32,0,0,0,0x606468)
-      rock.quad(p(a,-1.32,-4.7),p(b,-1.32,-4.7),p(b,4.1,-4.7),p(a,4.1,-4.7),0x171719,[.78,.53,.46,.38],.44,1.35)
+      rock.quad(p(a,-1.7,-4.7),p(b,-1.7,-4.7),p(b,4.1,-4.7),p(a,4.1,-4.7),0x171719,[.78,.53,.46,.38],.44,1.35)
       strip(4.1,-4.7,4.1,.04,0x141215)
       strip(4.1,.04,2.35,.18,black)
       strip(2.35,.18,2.35,.27,0xffe6c6,1.43)
@@ -230,6 +230,8 @@ export function* createKeilaniemiPlatform(station:Station,line:readonly Station[
     panel(-edge,edge,cap,ridge,black)
     panel(l,r,3.43,cap,0x151c1d)
     walls.quad([end,3.45,l],[end,3.45,r],[end-f*.75,3.45,r],[end-f*.75,3.45,l],0x383536)
+    // Return the opening's jambs to the passage walls behind the glass.
+    for(const z of [l,r])walls.quad([end,0,z],[end-f*.9,0,z],[end-f*.9,3.45,z],[end,3.45,z],black)
     for(const [a,b] of [[-edge,l],[r,edge]]){
       yield
       const count=Math.ceil((b-a)/.76)
