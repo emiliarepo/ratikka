@@ -76,10 +76,13 @@ function snapshot(plants:readonly Plant[]){
     for(const [kind,brushes] of brushesForFade.entries())for(const brush of brushes){
       if(!brush)continue
       const shader={...frame,uniforms:{},vertexShader:frame.vertexShader+'\n#include <project_vertex>',
-        fragmentShader:frame.fragmentShader+'\n#include <alphatest_fragment>'}
+        fragmentShader:frame.fragmentShader+'\n#include <alphatest_fragment>\n#include <opaque_fragment>'}
       Reflect.apply(brush.onBeforeCompile,brush,[shader])
       assert.match(shader.vertexShader,/distance\(origin\.xz, floraEye\.xz\)/)
       assert.match(shader.fragmentShader,kind===0?/threshold < floraFade/:/threshold >= floraFade/)
+      // The lamp pass finds foliage by its zero alpha.
+      if(brush instanceof MeshLambertMaterial)
+        assert.match(shader.fragmentShader,/#include <opaque_fragment>\s+gl_FragColor\.a = 0\.;/)
       const eyes=shader.uniforms as {floraEye?:{value:{toArray():number[]}}}
       assert.deepEqual(eyes.floraEye?.value.toArray(),[10,40,30])
       flora.eye(10,29,40)

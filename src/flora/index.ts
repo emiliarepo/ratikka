@@ -104,6 +104,11 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
               * mix(vec3(.66,.72,.95), canopyLight, openSky);
         #endif
       `)
+      // Zero alpha marks foliage for the lamp pass. Nothing blends with it.
+      .replace('#include <opaque_fragment>',`
+        #include <opaque_fragment>
+        gl_FragColor.a = 0.;
+      `)
       .replace('#include <normal_fragment_begin>',
         ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;',''))
   }
