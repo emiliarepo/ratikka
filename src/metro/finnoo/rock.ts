@@ -22,17 +22,19 @@ const cover=[4.2,2.1] as const
 // and Länsimetro 52516055141). Rounded aggregate of one to three centimetres
 // sits on a mottled dark ground. The lamps light the folds, so only the grain
 // is shaded here.
-export function rockFinish(){
+export function* rockFinish(){
   const w=1024,h=512,field=new Float32Array(w*h),tone=new Float32Array(w*h)
   // Half a million pixels. Anything allocated for one of them adds up to hundreds of megabytes.
   const at=(x:number,y:number,n:number)=>noise(x*n/w,y*n/(2*h),n,n/2)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    if(!x&&y%8===0)yield
     const pebble=at(x,y,200),coarse=at(x,y,104),fine=at(x,y,420)
     field[y*w+x]=2.6*pebble**1.6+2.1*coarse*coarse+.8*fine
     tone[y*w+x]=.86+.16*at(x,y,8)+.12*at(x,y,26)-.35*Math.max(0,.3-at(x,y,150))
   }
   const pixels=new Uint8Array(w*h*4)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    if(!x&&y%8===0)yield
     const i=y*w+x
     const dx=field[y*w+(x+1)%w]-field[i],dy=field[(y+1)%h*w+x]-field[i]
     const shade=Math.min(255,tone[i]*Math.max(24,132+44*dy-24*dx))
@@ -60,7 +62,7 @@ type Vec=readonly [along:number,inward:number,up:number]
  * the face, wander sideways and lean into the shoulder under the soffit. The
  * relief falls behind the line, so the walking edge stays clear.
  */
-export function rockWall(batch:Batch,[x,z]:Plan,[u,v]:Plan,floor:number,roof:number,lamps:readonly number[]){
+export function* rockWall(batch:Batch,[x,z]:Plan,[u,v]:Plan,floor:number,roof:number,lamps:readonly number[]){
   const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length
   const columns=Math.ceil(length/.19),rows=26
   function surface(d:number,t:number):Vec{
@@ -95,13 +97,18 @@ export function rockWall(batch:Batch,[x,z]:Plan,[u,v]:Plan,floor:number,roof:num
     }
     return Math.min(1.5,1.12*(sum*open)**1.45)
   }
-  const grid=Array.from({length:columns+1},(_,j)=>Array.from({length:rows+1},(_,k)=>{
-    const d=length*j/columns,p=surface(d,k/rows)
-    const point:Point=[x+dx*p[0]+dz*p[1],floor+p[2],z+dz*p[0]-dx*p[1]]
-    return {point,light:light(d,k/rows,p)}
-  }))
+  const grid:{point:Point;light:number}[][]=[]
+  for(let j=0;j<=columns;j++){
+    if(j%4===0)yield
+    grid.push(Array.from({length:rows+1},(_,k)=>{
+      const d=length*j/columns,p=surface(d,k/rows)
+      const point:Point=[x+dx*p[0]+dz*p[1],floor+p[2],z+dz*p[0]-dx*p[1]]
+      return {point,light:light(d,k/rows,p)}
+    }))
+  }
   const s=length/columns/cover[0],r=roof*1.12/rows/cover[1]
   for(let j=0;j<columns;j++)for(let k=0;k<rows;k++){
+    if(!k)yield
     const a=grid[j][k],b=grid[j+1][k],c=grid[j+1][k+1],e=grid[j][k+1]
     batch.quad(a.point,b.point,c.point,e.point,0xffffff,[a.light,b.light,c.light,e.light],s*(j+1),r,r*k,s*j)
   }

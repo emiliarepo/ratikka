@@ -141,7 +141,9 @@ function* hall(points:Point[],airport:boolean,root:Group,structures:Batch[],mate
     }
   }
   const blocked=information(m,root,poses[20],airport?1:-1,airport)
-  m.add(root,material,airport?'Lentoasema':'Aviapolis')
+  yield
+  const mesh=yield* m.meshing(material,airport?'Lentoasema':'Aviapolis')
+  if(mesh)root.add(mesh)
   m.clear()
   // Its light fittings are drawn with the rest of the station.
   structures.push(m)

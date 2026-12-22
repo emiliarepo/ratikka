@@ -46,12 +46,12 @@ function buildWest(station:Station,quality:'light'|'high',levels:typeof finnooLe
   group.add(room)
   const meritie=createMeritie(group,plan,quality)
   const c=createFinnoonsilta(group,plan)
-  const decor=hallView(station,defer,()=>{
+  const decor=hallView(station,defer,function*(){
     const host=new Group(),local=new Group()
     local.position.copy(room.position)
     local.rotation.copy(room.rotation)
     host.add(local)
-    const vestibule=finishVestibule(local,plan),passage=finishMeritie(host,plan,meritie.plan),hall=c.finish(host)
+    const vestibule=yield* finishVestibule(local,plan),passage=yield* finishMeritie(host,plan,meritie.plan),hall=yield* c.finishing(host)
     return {group:host,update(){},dispose(){vestibule();passage();hall()}}
   })
   group.add(decor.group)

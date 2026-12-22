@@ -16,7 +16,7 @@ export interface BirdPlayer {
     city:{ground:FlightGround; prepare(p:Vector3):Promise<unknown>}
     camera:PerspectiveCamera
     sound:Pick<ReturnType<typeof createSoundscape>,'suspend'|'resume'>
-    lens:Pick<Lens,'bird'|'cut'>
+    lens:Pick<Lens,'bird'|'cut'|'clearance'>
   }
   input:{clear():void; draw():void}
   pages:{hide():void}
@@ -51,7 +51,7 @@ export class Bird extends Flight{
   declare lastCruise?:boolean
 
   constructor(app:BirdPlayer,controls=flightControls(app.settings.touch)){
-    super(app.game.pose,app.stage.city.ground,app.settings.fov)
+    super(app.game.pose,app.stage.city.ground,app.settings.fov,app.stage.lens.clearance)
     this.app=app
     this.wasHidden=app.hidden
     this.returnPoint=app.stage.camera.position.clone()

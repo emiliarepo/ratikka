@@ -12,7 +12,7 @@ export function lightChannel(length:number,row:number,t:number){
   return pitch*row+rake*t*(2.45+.53*Math.cos(row))+.69*Math.sin(row*1.52)*Math.abs(t)
 }
 
-export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high:boolean,group:Group){
+export function* aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high:boolean,group:Group){
   const skin=perforation(high),copper=new Batch(world,skin,undefined,([x,,z])=>[x/1.94,z/1.94])
   const glow=paint(128,128,c=>{
     const tint=c.createRadialGradient(64,124,0,64,124,63)
@@ -47,8 +47,10 @@ export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high
     return metalTint(amber,blue*(.25+.75*pool),pool)
   }
   for(let i=0;i<2*n;i++){
+    yield
     const row=i/2,lower=i%4===2?.205:0,upper=i%4===1?-.205:0
     for(let j=0;j<m;j++){
+      yield
       const t=2*j/m-1,u=2*(j+1)/m-1
       const a=at(row,t,lower),b=at(row+.5,t,upper),c=at(row+.5,u,upper),d=at(row,u,lower)
       const grade=(p:number)=>.85+.22*Math.sin(53*i+97*j+p)+.08*Math.sin(1.7*i+.5*j+p)
@@ -59,6 +61,7 @@ export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high
       facet(copper,r,k,l,tone,grade(2.4))
     }
     for(const s of sides){
+      yield
       const a=at(row,s),b=at(row+.5,s)
       const x=a[0],u=b[0],p=(x:number,y:number,d=0):Point=>[x,y,s*(width(x)-.032-d)]
       solid.quad(a,b,p(u,b[1]),p(x,a[1]),0x221f1c)
@@ -89,7 +92,9 @@ export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high
     }
   }
   for(let i=1;i<n;i+=2){
+    yield
     for(let j=0;j<m;j++){
+      yield
       const t=2*j/m-1,u=2*(j+1)/m-1
       const a=at(i,t,-.207),b=at(i,t,.207),c=at(i,u,.207),d=at(i,u,-.207)
       solid.quad(a,b,c,d,0x100f10)
@@ -100,12 +105,13 @@ export function aaltoCrown({half,length,world}:Frame,solid:Batch,rock:Batch,high
     }
   }
   for(const x of [0,length])for(let j=0;j<m;j++){
+    yield
     const t=j*2/m-1,u=(j+1)*2/m-1
     solid.quad([x,4.18,width(x)*t],[x,4.18,width(x)*u],[x,height(x,u),width(x)*u],[x,height(x,t),width(x)*t],0x211e21)
   }
   rock.quad([0,8,-width(0)],[length,8,-width(length)],[length,8,width(length)],[0,8,width(0)],0x241c1c)
-  const dispose=copper.finish(group)
+  const dispose=yield* copper.finishing(group)
   group.children.at(-1)!.name='Aalto platform folded Cor-Ten ceiling'
-  const free=pools.finish(group,.74)
+  const free=yield* pools.finishing(group,.74)
   return ()=>{dispose();skin.dispose();free();glow.dispose()}
 }
