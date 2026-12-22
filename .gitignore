@@ -16,8 +16,6 @@ __pycache__/
 *.gpkg
 .env*
 /target/
-/native/*/target/
-**/.godot/
 
 # Generated JavaScript compiled from TypeScript (src/, tooling/, browser-tooling/)
 /web/**/*.js

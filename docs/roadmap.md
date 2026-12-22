@@ -249,7 +249,6 @@ Add events and encounters at the new Metro and Ring Rail stations and in their s
 - **Simplify the repository layout (owner request, 22 December 2026).** The owner finds there are too many top-level folders. This comes next after 2.3.0. The shared-code, traffic and lamp work has merged. The second city bake and the flicker fix still have to land, because they change the same files. Start no other large change to `src/` until the moves are done. Make one move per pull request, with no behaviour changes.
   - Drop the `tooling/` and `browser-tooling/` mirrors by keeping each TypeScript tool beside the code it serves. Check that Node can run them directly and raise the minimum Node version if needed.
   - Move `types/` under `tests/`, join `score/` and `cinema/` as `media/`, and move `sources/` under `compiler/`.
-  - Decide with the owner whether the old engine trials in `native/` stay.
   - Keep `functions/` at the root, where Cloudflare Pages looks for it.
   - Group the 68 `src/` folders by area, and split everyday checks from one-off investigations in `qa/`.
 

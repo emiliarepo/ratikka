@@ -2,7 +2,7 @@
 
 Use this to find which part of the code owns something, or before you share code between trams, trains and the Metro.
 
-The working game has a single implementation for desktop browsers, touch browsers and the desktop apps. On Mac, Windows and Linux the same files run in an [Electron window](desktop.md). [The engine assessment](engines.md) compares alternatives. The [Godot viewer](renderers.md#godot-city-viewer) renders the same geographic inputs through a separate native Metal renderer.
+The working game has a single implementation for desktop browsers, touch browsers and the desktop apps. On Mac, Windows and Linux the same files run in an [Electron window](desktop.md). [The engine assessment](engines.md) compares alternatives. Earlier native trials were removed. [Their measurements](renderers.md#the-native-studies) remain.
 
 The [strict TypeScript build](#types-and-the-build) emits modules into the web directory so the same module graph runs in all three clients. Edit application modules in `src/`, tests and tools in `tooling/`, and browser test expressions in `browser-tooling/`. Run `npm run build` to regenerate the runnable files.
 
@@ -19,7 +19,6 @@ The [strict TypeScript build](#types-and-the-build) emits modules into the web d
 | `src/view` | City streaming, draw budgets, vehicle transforms, lighting and cameras | Draw using metres, +X east, +Y up, +Z south. Stage owns the frame and camera. |
 | `src/ui`, `src/kartta` | Input, journey planner, instrument overlays, map and camera inspection | Browser DOM and Canvas. No network service required. |
 | `native/desktop` | macOS, Windows and Linux packaging, custom scheme, file isolation, window and input | The published site and city in an offline Electron window |
-| `native/godot` | Independent RC reader, terrain and building rendering, camera probe | A separate Metal proof, with provisional artwork and no gameplay |
 
 ## Camera and session flow
 
