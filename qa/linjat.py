@@ -59,7 +59,7 @@ def run(browser, url, profile, width, height, touch):
     all_lines = '#route-dir'
     page.focus(all_lines)
     page.keyboard.press('Enter')
-    assert page.locator('.line-book [aria-pressed]').count() == page.evaluate('new Set(ratikka.pages.finder.directions.map(d=>d.line)).size')
+    assert page.locator('.line-book [aria-pressed]').count() == page.evaluate('new Set(ratikka.pages.finder.directions.map(d=>d.line).filter(l=>!/H$/.test(l))).size')
     assert page.locator('.line-strip').count()==0
     assert page.evaluate('Array.from(document.querySelectorAll(".line-list button")).every(b=>b.scrollWidth<=b.clientWidth+1&&b.clientHeight>=44)')
     assert page.evaluate('Object.keys(ratikka.stage.network.routes).every(key=>ratikka.pages.finder.directions.some(d=>d.key===key))')
@@ -85,7 +85,7 @@ def run(browser, url, profile, width, height, touch):
     shot('walk')
     action('launch')
     ready()
-    action('map')
+    page.evaluate("ratikka.open('map')")
     shot('live')
     before = page.evaluate('ratikka.game.key')
     assert page.get_attribute('#find-dir','value') == before

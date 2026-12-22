@@ -1,6 +1,6 @@
 import type {TreeModel} from './trees.js'
 // Original procedural drawings. Coordinates within each atlas cell are in pixels.
-import { CanvasTexture, SRGBColorSpace } from 'three'
+import { SRGBColorSpace } from 'three'
 import {drawnPicture} from '../view/drawn.js'
 
 export function random(seed:number) {

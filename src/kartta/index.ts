@@ -8,7 +8,7 @@ import {checkRoutes,networkFrom,context as canvasContext,type XY,type Projection
 import {clamp} from '../core/route.js'
 import {atlas,coverage} from './atlas.js'
 import {gestures,controls} from './input.js'
-import {linePath,stroke,networkLayer,clean,badgeIndex} from './network.js'
+import {linePath,stroke,networkLayer,drawnLines,clean,badgeIndex} from './network.js'
 import {lettering,dot} from './lettering.js'
 
 type Approach=Readonly<ReturnType<typeof accessPoints>[number]&{physicalPortal?:{streetName?:string}}>
@@ -89,7 +89,7 @@ export function metroLayer(data:MetroData,points:readonly Approach[],contains:(x
       return {...track,path,stops,line,...(firstBoarding?{firstBoarding}:{}),key:line+'-'+track.id,destination:stops.at(-1)!.name}
     })
   })
-  return {entrances,path:tracks[0].path,services}
+  return {entrances,paths:tracks.filter((_,i)=>i%2===0).map(t=>t.path),services}
 }
 export type MetroLine=ReturnType<typeof metroLayer>['services'][number]
 export type MetroEntrance=Readonly<ReturnType<typeof metroLayer>['entrances'][number]>
@@ -97,6 +97,8 @@ export type MetroEntrance=Readonly<ReturnType<typeof metroLayer>['entrances'][nu
 export interface MapSelection extends Location {key?:string; index?:number}
 export interface StopSelection extends Location {key:string; index:number}
 export interface MapOptions extends MapData {
+  /** The rows of the line choice. The whole network draws exactly these. */
+  offered:()=>Parameters<typeof drawnLines>[0]
   onPick?:(point:Location)=>void
   onOutside?:()=>void
   onDeck?:(x:number,z:number)=>boolean
@@ -174,7 +176,7 @@ function decks(c:CanvasRenderingContext2D,{screen,k}:Projection,spans:Span[]){
   }
 }
 
-export function createMap(container:HTMLElement,{meta,routes:compiled,network:raw,onPick,onStop,onTram,onOutside,onDeck}:MapOptions){
+export function createMap(container:HTMLElement,{meta,routes:compiled,network:raw,offered,onPick,onStop,onTram,onOutside,onDeck}:MapOptions){
   const network=networkFrom(raw)
   checkRoutes(compiled)
   const routes:Record<string,MapRoute>=compiled
@@ -198,7 +200,7 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
   container.append(root)
   let interactive=false,trains:Train[]=[],direction:string|null|undefined=null
   let key=Object.keys(routes)[0],layer=routes[key].line,shown=false,disposed=false,fitted=true,moving=false,dirty=true,frame=0
-  let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,player:MapState["player"]=null
+  let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,numbers:XY[]=[],player:MapState["player"]=null
   let traffic:readonly ActiveRun[]=[],selection:MapSelection|null=null,nodes:StopNode[]=[],hits:Hit[]=[]
   let metro:ReturnType<typeof metroLayer>|undefined,metroHits:MetroHit[]=[]
   const service=(id?:string|null)=>metro?.services.find(m=>m.key===id)
@@ -246,17 +248,19 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     if(!w||!h)return
     const [west,north,east,south]=area.bounds
     const selected=service(direction??key)
-    const points=layer==='all'?[[west,north],[east,south]]:selected?[...selected.path]:
+    const points=layer==='all'?drawn().flatMap(r=>r.shape):selected?[...selected.path]:
       !direction||direction===key?routes[key].stops.map(s=>[s.x,s.z]):
       network.routes[direction].shape.filter(([x,z])=>area.contains(x,z))
     if(!points.length)points.push([west,north],[east,south])
     const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
     const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...zs),b=Math.max(...zs)
-    const margin=clamp(w*.104,32,146),extra=Math.max(0,76-margin)
-    view.k=Math.min((w-2*margin-extra)/(r-l),(h-Math.min(152,h*.4))/(b-t),4.5)
+    // The whole network needs no room for stop names, so it can fill the map.
+    const margin=layer==='all'?20:clamp(w*.104,32,146),extra=Math.max(0,76-margin)
+    view.k=Math.min((w-2*margin-extra)/(r-l),(h-Math.min(layer==='all'?84:152,h*.4))/(b-t),4.5)
     view.x=(l+r)/2+extra/(2*view.k);view.z=(t+b)/2
     invalidate()
   }
+  const drawn=()=>drawnLines(offered(),network,metro?.services??[])
   function resize(){
     if(!shown)return
     const w=root.clientWidth,h=root.clientHeight,dpr=Math.min(devicePixelRatio,2)
@@ -338,18 +342,16 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
       stops=ref.stops.map(([code,name,x,z])=>({code,name,x,z}))
       number=anchor(ref,ref.shape.length,i=>ref.shape[i],stops)
     }
-    // Only uncompiled lines need clipping. Never cut the surveyed span or
-    // either playable rail network at a missing terrain cell.
+    // Clip only a single uncompiled line. The whole network and every playable
+    // line continue across a missing terrain cell.
     decks(c,view,[...bridges.values()])
-    if(layer==='all'||!playable){c.save();c.clip(area.path(view))}
-    const others=layer==='all'?lines.overview(c,view,line):[]
-    if(layer==='all'||!playable)c.restore()
-    if(metro&&!active&&(layer==='all'||k>=.2)){
+    const rows=layer==='all'?drawn():[],others=rows.length?lines.overview(c,view,line,rows):[]
+    if(metro&&!active&&layer!=='all'&&k>=.2){
       c.save()
-      linePath(c,metro.path.map(([x,z])=>screen(x,z)))
-      stroke(c,paper,5)
-      if(layer!=='all')c.setLineDash([7,4])
-      stroke(c,colour('M'),3)
+      const tracks=metro.paths.map(path=>path.map(([x,z])=>screen(x,z)))
+      for(const track of tracks){linePath(c,track);stroke(c,paper,5)}
+      c.setLineDash([7,4])
+      for(const track of tracks){linePath(c,track);stroke(c,colour('M'),3)}
       c.restore()
     }
     const width=clamp(w*.005,4,7)
@@ -371,11 +373,25 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
     const chosen=metro?.entrances.find(e=>e.x===selection?.x&&e.z===selection.z)
     if(selection&&!chosen)labels.protect(...screen(selection.x,selection.z),12)
 
+    for(const route of others)if(rows.some(r=>r.rail&&r.line===route.line))labels.reserve(route.points)
     badge=labels.stops(visible,line,playable,w>410||!playable?number:null)
     metroHits=metro&&!active?labels.metro(metro.entrances,chosen):[]
     hits=playable||interactive?labels.hits:[]
-    for(const route of others)if(route.badge)labels.badge(route.line,...route.badge)
-    for(const route of others)labels.reserve(route.points)
+    numbers=others.map(route=>route.badges.find(at=>labels.badge(route.line,...at))).filter(at=>!!at)
+    // I and P call at the same stations, and so do M1 and M2 until Itäkeskus.
+    const stations=new Map<string,StopNode&{line:string}>()
+    for(const {key,line:number,stops} of rows.filter(r=>r.rail&&r.line!==line))stops.forEach(({x,z,name},index)=>{
+      const [u,v]=screen(x,z),id=(number[0]==='M'?'M':'S')+name
+      if(stations.has(id)||labels.taken(u,v)||!coveredAt(x,z)||u< -8||u>w+8||v< -8||v>h+8)return
+      const end=!index||index===stops.length-1
+      stations.set(id,{line:number,key,x,z,u,v,index,end,name:clean(name),priority:end?2:1})
+    })
+    for(const prefix of new Set([...stations.keys()].map(id=>id[0]))){
+      const points=[...stations].flatMap(([id,s])=>id[0]===prefix?[s]:[])
+      labels.stops(points,points[0].line,playable,null)
+    }
+    if(nodes.length)nodes.push(...stations.values())
+    for(const route of others)if(!rows.some(r=>r.rail&&r.line===route.line))labels.reserve(route.points)
     if(!active&&route)labels.bridges(route.bridgeRanges)
     labels.geography(land)
     scale(c,view)
@@ -411,8 +427,11 @@ export function createMap(container:HTMLElement,{meta,routes:compiled,network:ra
         if(pos&&Math.hypot(pos[0]-x,pos[1]-y)<20)continue
         if(!interactive&&badge&&Math.hypot(x-badge[0],y-badge[1])<24)continue
         if(!interactive&&k<.4&&nodes.some(n=>Math.hypot(n.u-x,n.v-y)<12))continue
+        if(numbers.some(([u,v])=>Math.abs(u-x)<17&&Math.abs(v-y)<13))continue
         trains.push({x,y,p,t})
-        train(g,x,y,p,k)
+        // Full markers would hide the lines while the whole region is on screen.
+        if(layer==='all'&&k<.06)dot(g,x,y,2.2,marker,rim,1)
+        else train(g,x,y,p,k)
       }
     }
     if(pos&&player){

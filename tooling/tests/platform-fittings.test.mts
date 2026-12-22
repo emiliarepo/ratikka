@@ -1,3 +1,5 @@
+import {Solids} from '../web/core/solids.js'
+import {stepWalker} from '../web/core/stride.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,Group,Mesh,MeshBasicMaterial} from 'three'
@@ -31,6 +33,27 @@ test('an open platform gets furniture and lamp posts along its middle, clear of 
   assert(f.batch.lamps.length>=6)
   assert(filled(f)>50)
   for(let z=-100;z<100;z+=.25)for(const x of [2.2,3.4,9.2,10.4])assert(!f.blocked(x,z))
+  f.dispose()
+})
+
+test('a passenger goes round everything on the platform instead of stopping at it',()=>{
+  const f=lit(new Group())
+  const ground={rata:{standing:()=>f.standing},move(p:{x:number;z:number},dx:number,dz:number){
+    if(f.blocked(p.x+dx,p.z+dz))return false
+    p.x+=dx;p.z+=dz
+    return true
+  }}
+  assert(f.standing.length>10)
+  for(const hz of [60,120])for(const x of [middle,middle+.2,middle-.15])for(const way of [1,-1]){
+    const solids=new Solids(ground),velocity={x:0,z:0},p={x,y:f.standing[0].y,z:-99*way,bearing:way>0?Math.PI:0}
+    for(let i=0;i<hz*110;i++){
+      const from={x:p.x,y:p.y,z:p.z}
+      stepWalker(p,velocity,{forward:1},1/hz,ground)
+      solids.guide(p,from,1/hz)
+      assert(!f.blocked(p.x,p.z))
+    }
+    assert(p.z*way>99,`Stopped at ${p.z} from ${x}`)
+  }
   f.dispose()
 })
 

@@ -9,7 +9,7 @@ import {reverse} from '../src/linjat/model.js'
 export function mapPage(pages:FinderPages,meta:MapMeta,container:HTMLElement,network:unknown){
   const finder=new Finder(pages),g=pages.g
   const pick=(point:MapSelection)=>finder.tap(point)
-  const map=createMap(container,{routes:g.routes,meta,network:networkFrom(network),
+  const map=createMap(container,{routes:g.routes,offered:()=>finder.directions,meta,network:networkFrom(network),
     onStop:pick,onPick:pick,onTram:entry=>finder.tap({entry})})
   const cars=vehicles(finder.directions,g)
   map.update({key:g.key,player:g.pose,live:true,clock:g.clock,traffic:cars.map(c=>c.entry)})

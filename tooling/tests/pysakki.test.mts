@@ -139,7 +139,7 @@ test('signs group passenger departures by bilingual destination, excluding arriv
   const platforms=Object.values(routes).flatMap(r=>r.stops.map(stop=>({
     ...d,track:r.key,code:stop.code!,name:'Test',s:stop.s
   })))
-  const {furniture}=createTrack(routes,{platforms},schedule,{stream:true,streamPlatforms:true})
+  const {furniture}=createTrack(routes,{platforms},schedule)
   const rows=(code:string,track:string)=>furniture.find(f=>f.d.track===track&&f.d.code===code)?.sign.rows
   assert.deepEqual(rows('H0622','9-0'),[{lines:['9'],destination:'Länsisatama',destinationSV:'Västra hamnen'}])
   assert.deepEqual(rows('H0238','9-1'),[

@@ -1,4 +1,4 @@
-import {CanvasTexture,Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {drawnPicture} from '../../view/drawn.js'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point} from '../stations/frame.js'

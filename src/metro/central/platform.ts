@@ -212,7 +212,7 @@ function core(ctx:Platform,a:number,e:number,half:number,rail:boolean){
   }
 }
 
-export function centralPlatform(ctx:Platform){
+export function* centralPlatform(ctx:Platform){
   const {station,frame:{length,half},mappedBank}=ctx
   if(!isCentral(station.id))return false
   if(station.id==='1000104'){

@@ -11,7 +11,7 @@ import {M300_WIDTH,m300CarFrame} from '../web/metro/m300/geometry.js'
 import {stationFrame,stationRoom} from '../web/metro/stations/frame.js'
 import {elevation} from '../web/core/spatial.js'
 import {bankLift} from '../web/metro/access/inclined-lift.js'
-import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {add,normal,sample,passage,type Passage,type Plan} from '../web/metro/access/passage.js'
 
 const side=(s:Passage,t:number,v:number)=>add(sample(s,t,.5),normal(s.axis),v)

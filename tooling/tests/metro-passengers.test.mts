@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { createM300, createMetroTrain, M300_DOOR_WIDTH } from '../web/metro/m300/index.js';
+import { createMetroTrain, M300_DOOR_WIDTH } from '../web/metro/m300/index.js';
 import { createCarriage } from '../web/metro/passengers/index.js';
 
 const route = { pose: (s: number) => ({ x: s, y: 0.03 * s, z: 0, tx: 1, tz: 0 }) };
@@ -42,7 +42,7 @@ for (const stock of ['M100','M200','M300'] as const) for (const quality of ['lig
 }
 
 test('saloon motion follows the clock across pauses and camera switches', () => {
-  const train = createM300();
+  const train = createMetroTrain();
   train.update(route, 0);
   const carriage = createCarriage('light', 37);
   const car = carriage.group.children[3];

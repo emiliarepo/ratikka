@@ -1,3 +1,4 @@
+import {complete} from '../web/view/works.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
@@ -23,9 +24,9 @@ for(const theme of ['soukka','espoonlahti','kivenlahti'] as const)for(const high
     const frame=stationFrame(station),group=new Group(),level=frame.centre[1]
     const solid=new Batch(frame.world,undefined,{floor:0}),tiles=new Batch(frame.world),dots=new Batch(frame.world)
     const blocks:number[]=[]
-    alaHall(theme,{frame,solid,tiles,dots,high,boards:signs(station,[station]),
+    complete(alaHall(theme,{frame,solid,tiles,dots,high,boards:signs(station,[station]),
       block(x,z,r){assert.ok(Math.abs(z)+r<frame.half(x)-2);blocks.push(x)},
-      bench(x,z){assert.ok(Math.abs(z)+.5<frame.half(x)-2)}},0xffffff)
+      bench(x,z){assert.ok(Math.abs(z)+.5<frame.half(x)-2)}},0xffffff))
     assert.equal(blocks.length,3)
     for(const batch of [solid,tiles,dots])batch.finish(group)
     for(const end of [0,frame.length]){

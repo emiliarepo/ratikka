@@ -1,3 +1,4 @@
+import {NEED,works} from '../view/works.js'
 import {centralPassage} from './central-passage.js'
 import {pasila,pasilaOpening,insidePasilaRamp} from './pasila.js'
 import {haaga,haagaOpenings,haagaRoofs} from './haaga.js'
@@ -435,7 +436,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   for(const batch of structures){
     yield
-    batch.add(root,mat,'Sillat ja laiturit')
+    const mesh=yield* batch.meshing(mat,'Sillat ja laiturit')
+    if(mesh)root.add(mesh)
     batch.clear()
     if(!(batch instanceof StationBatch))continue
     batch.glow.add(root,lit,'Valaisimet')
@@ -466,7 +468,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   function* faces(portals:readonly Cut[]):Work<Float32Array>{
     return known??=yield* levelFaces(root,[...cuts,...portals])
   }
-  return {root,surface,cuts,faces,lamps,keepPlant:car.keepPlant,
+  return {root,surface,cuts,faces,lamps,standing:fittings?.standing??[],keepPlant:car.keepPlant,
     update:mouths?.update,
     /** Small things, drawn only from nearby, and the clocks. */
     furniture(distance:number,clock?:number,departures?:Departures){
@@ -505,7 +507,9 @@ const FURNITURE=260
 const START=1000,SEEN=832,DRAWN=740,SOON=400
 // Milliseconds of building in one frame.
 const STEP=1.5
-type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:Station,job?:Work<Station>,shown?:boolean}
+type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:Station,job?:Work<Station>,cuts?:readonly Cut[],shown?:boolean
+  /** Compiles its shaders and uploads it. */
+  priming?:ReturnType<typeof works.add>,primed?:boolean}
 
 function stationSites(data:RataData,central:boolean,berths:readonly Berth[]){
   const sites:Site[]=[]
@@ -658,17 +662,22 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   // Terrain and walking queries can precede the camera (including on restore).
   // Allow one pending site each for a walker and a terrain patch.
   const pending=new Set<Site>()
+  // Stations out of sight whose cuts the distant ground will need soon.
+  const surveys=new Set<Site>()
   function releaseStation(site:Site){
     pending.delete(site)
     site.live?.dispose()
     site.live=site.job=undefined
-    site.shown=false
+    if(site.priming)works.cancel(site.priming)
+    site.priming=undefined
+    site.shown=site.primed=false
   }
   function* prepare(site:Site):Work<Station>{
     while(!site.live){
       const step=(site.job??=buildStation(site.data,mat,lit,sky)).next()
       if(step.done){
         site.live=step.value
+        site.cuts=step.value.cuts
         site.job=undefined
       }else yield
     }
@@ -694,6 +703,18 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     pending.delete(site)
     site.shown=true
     root.add(step.value.root)
+  }
+  /** Far away, a station waits until drawing it costs little. Without a Metro nobody prepares it. */
+  function primed(site:Site,{root}:Station,far:number){
+    const {prepare}=works
+    if(site.primed||!stream||!prepare||far<NEED)return true
+    site.priming??=works.add(function*(){
+      yield* prepare(root)
+      site.priming=undefined
+      site.primed=true
+    })
+    site.priming.left=works.secondsTo(far)
+    return false
   }
   function distance(s:Site,x:number,z:number,size=0){
     return Math.hypot(Math.max(s.x0-x-size,0,x-s.x1),Math.max(s.z0-z-size,0,z-s.z1))
@@ -766,9 +787,20 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     let code=plainCuts(portals??[],x,z,size)
     for(const site of sites){
       if(x!==undefined&&z!==undefined&&distance(site,x,z,size)>accessMargin)continue
-      code+=plainCuts(load(site).cuts,x,z,size)
+      code+=plainCuts(site.cuts??load(site).cuts,x,z,size)
     }
     return code
+  }
+  /** Learn the cuts of distant ground a little at a time, before it is laid. */
+  function surveyGround(x:number,z:number,size:number){
+    for(const site of sites)if(!site.cuts&&distance(site,x,z,size)<=accessMargin)surveys.add(site)
+  }
+  function survey(until:number){
+    for(const site of surveys){
+      const work=prepare(site)
+      while(!site.cuts&&!work.next().done)if(performance.now()>=until)return
+      surveys.delete(site)
+    }
   }
   /** Gravel and retaining sides that join the station floors to the ground of one tile. */
   function pitFloor(tile:HeightTile){
@@ -792,14 +824,15 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     lastX=eye.x;lastZ=eye.z
     for(const site of sites){
       const d=distance(site,eye.x,eye.z)
-      if(stream&&d>START+60&&(site.live||site.job)&&!pending.has(site))releaseStation(site)
+      if(stream&&d>START+60&&(site.live||site.job)&&!pending.has(site)&&!surveys.has(site))releaseStation(site)
       if(d<START)show(site,jumped&&d<SEEN?0:d,until)
       if(site.live){
-        site.live.root.visible=d<DRAWN
+        site.live.root.visible=primed(site,site.live,d)&&d<DRAWN
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)
         site.live.furniture(d,clock,departures)
       }
     }
+    survey(until)
     lamps=sites.flatMap(site=>site.live&&distance(site,eye.x,eye.z)<LIT?site.live.lamps:[])
     if(record(_ctx)&&finite(_ctx.night))lit.color.setScalar(.85+.6*_ctx.night)
     updateEquipment(eye.x,eye.z)
@@ -866,7 +899,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     lit.dispose()
   }
   return {group:root,get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
-    openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,pitFloor,fitGround,prepareGround,shareGround,
+    openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,surveyGround,pitFloor,fitGround,prepareGround,shareGround,
     keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
       const [x,,z]=plant
       return planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
@@ -878,6 +911,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       }
       return walk(x,z,y)
     },
+    /** Benches, bins and posts on the platforms near a place. */
+    standing:(x:number,z:number)=>nearby(x,z).flatMap(station=>station.standing),
     lift(p:Eye & {y:number},apply=false){
       for(const station of nearby(p.x,p.z)){
         const hit=station.lift(p,apply)

@@ -1,5 +1,5 @@
 import {Mesh,MeshBasicMaterial,type Group} from 'three'
-import {Batch,type Point} from '../stations/frame.js'
+import {Batch,finishEach,type Point} from '../stations/frame.js'
 import {paint,polished} from '../stations/finishes.js'
 import {exitBoard,fitText,stationName,signSymbol,metroRed} from '../stations/wayfinding.js'
 import {universityBank as bank} from './university-public-fit.js'
@@ -146,7 +146,7 @@ export function finishes({frame:{world,half,length},maps,group}:PlatformInterior
   }
   const mirror=new Batch(world,pictures,undefined,([x,,z])=>[x,z])
   const vitrine=new Batch(world,maps.stone,undefined,([,y,z])=>[z,y])
-  return {grid,screen,art,safetySigns,stone,glass,mirror,vitrine,board,finish(centre:number){
+  return {grid,screen,art,safetySigns,stone,glass,mirror,vitrine,board,*finishing(centre:number){
     const offset=centre.toFixed(5)
     const slabs=polished(stone,group,dir,`
       vec2 deck = vMapUv * 2.4;
@@ -254,7 +254,7 @@ export function finishes({frame:{world,half,length},maps,group}:PlatformInterior
       float strip = 1.-smoothstep(.01,.08,abs(vMapUv.y-1.11));
       outgoingLight = tint*(.89+.027*sin(vMapUv.x*27.+vMapUv.y))+.01*col+strip*.023;
     `)
-    const release=[slabs,panes,silver,display,...[grid,screen,art,safetySigns].map(b=>b.finish(group))]
+    const release=[slabs,panes,silver,display,...yield* finishEach([grid,screen,art,safetySigns],group)]
     return ()=>{release.forEach(f=>f());for(const m of [mesh,panel,pictures,emergency])m.dispose()}
   }}
 }
