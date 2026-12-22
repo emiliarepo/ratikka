@@ -15,6 +15,7 @@ const moduleAt=<Module,>(name: string): Promise<Module>=>import(pathToFileURL(re
 export const {Route}=await moduleAt<typeof import('../../web/core/route.js')>('core/route.js')
 const {Ground,hydrate}=await moduleAt<typeof import('../../web/core/spatial.js')>('core/spatial.js')
 const {section}=await moduleAt<typeof import('../../web/bridges/profile.js')>('bridges/profile.js')
+export const {packRoads}=await moduleAt<typeof import('../../web/traffic/flow/map.js')>('traffic/flow/map.js')
 const hash=createHash('sha256')
 function read<Payload,>(name: string): Payload {
   const blob=readFileSync(resolve(web,'city',name))

@@ -6,6 +6,17 @@ streets around tram lines, where cars meet trams, stops and signals. The flow la
 
 ## Where the roads come from
 
+The traffic compiler packs every road that cars may use into `traffic.rc`, under `ways`. It takes
+directions, lanes, speed limits, bridges and roundabouts from the source map, and keeps the exact
+points where roads meet. Lanes only for buses or for turning do not count. Daily volumes are the
+medians described below, or estimates by class. The region has 42,110 roads, which add 0.78 MB.
+
+Each row is `[rank, flags, forward lanes, back lanes, km/h, vehicles a day, x, z, dx, dz, …]`, in
+decimetres. Flags are 1 one way, 2 bridge, 4 roundabout. Phones and Light use only the main roads.
+`extract.py` writes the facts and `packRoads` in `map.ts` turns them into rows.
+
+### Cities without packed roads
+
 `roads-worker.js` reads the `main`, `bridge` and `street` layers of the published street map,
 `kartta.rc`, and stops the download there: about 6.5 MB on desktop, 0.6 MB on phones and Light,
 which keep to the main roads. The map has no lanes or directions, so `map.ts` estimates them:
@@ -15,10 +26,6 @@ which keep to the main roads. The map has no lanes or directions, so `map.ts` es
 - Daily volumes of the named main roads are medians of the Digiroad traffic counts (Finnish
   Transport Infrastructure Agency, CC BY 4.0). Itäväylä inside the city and all other roads use
   estimates by class.
-
-A city can replace the estimates with its own rows in `traffic.rc`, under `ways`:
-`[rank, flags, forward lanes, back lanes, km/h, vehicles a day, x, z, dx, dz, …]`, in decimetres.
-Flags are 1 one way, 2 bridge, 4 roundabout. Older cities work without them. No city packs them yet.
 
 ## How it moves
 
@@ -30,6 +37,8 @@ Flags are 1 one way, 2 bridge, 4 roundabout. Older cities work without them. No 
   lower settings. Queues hold new departures back when an area fills up.
 - Junctions grant one movement at a time across each conflict, main roads first. Motorway joins
   take turns.
+- In a roundabout, cars follow each other round and leave after one lap at most. A car enters only
+  when there is still room for one more after it, or the circle would lock up.
 
 ## Between the layers
 

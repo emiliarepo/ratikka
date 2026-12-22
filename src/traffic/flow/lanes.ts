@@ -174,11 +174,18 @@ export function laneLine(net:Net,e:number,c:Course,back:boolean,lane:number,head
 }
 // A cubic turn between the end of one lane and the start of another.
 export function turnLine(a:Line,b:Line,top:number):Line|undefined{
-  const n=a.x.length-1,px=a.x[n],pz=a.z[n],qx=b.x[0],qz=b.z[0],d=Math.hypot(qx-px,qz-pz)
-  if(d<.4)return
+  const n=a.x.length-1
+  let px=a.x[n],pz=a.z[n],qx=b.x[0],qz=b.z[0],d=Math.hypot(qx-px,qz-pz)
   let ux=px-a.x[n-1],uz=pz-a.z[n-1],vx=b.x[1]-qx,vz=b.z[1]-qz
   const u=Math.hypot(ux,uz)||1,v=Math.hypot(vx,vz)||1
   ux/=u;uz/=u;vx/=v;vz/=v
+  // On the inside of a bend the two ends can touch. Reach back a little, so
+  // that the road still carries on.
+  if(d<.4){
+    px-=ux*.3;pz-=uz*.3;qx+=vx*.3;qz+=vz*.3
+    d=Math.hypot(qx-px,qz-pz)
+    if(d<.2)return
+  }
   const count=Math.max(2,Math.min(28,Math.ceil(d/(d>30?3:1.3)))),line:Line={x:[],y:[],z:[],v:[],length:0}
   for(let i=0;i<=count;i++){
     const t=i/count,h=1-t,k=d*.37,a0=h*h*h,a1=3*h*h*t,a2=3*h*t*t,a3=t*t*t
