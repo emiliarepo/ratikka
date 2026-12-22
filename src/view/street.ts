@@ -191,6 +191,8 @@ export class Neighbours{
   declare roadUsers?:RoadUser[]
   detail=1
   mobile=false
+  /** Receives the people who stand in the player's tram. */
+  board:(people:readonly StreetPerson[])=>void=()=>{}
   /** What the winter adds to the street: a badly parked car and its owner. */
   extra:{cars:StreetVehicle[];people:StreetPerson[];boxes:Foreign[]}={cars:[],people:[],boxes:[]}
   /** The cast of a street scene. */
@@ -300,7 +302,11 @@ export class Neighbours{
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})
-    this.life.update({eye:focus,time:clock,night:ctx.night,season:ctx.season,people:this.people,cars:this.cars})
+    // On board, the fleet draws the riders, in step with the tram.
+    const inside=game.mode==='drive'||game.mode==='ride'
+    this.board(inside?this.people.filter(p=>p.aboard):[])
+    this.life.update({eye:focus,time:clock,night:ctx.night,season:ctx.season,
+      people:inside?this.people.filter(p=>!p.aboard):this.people,cars:this.cars})
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){
       const c=corridors[i]
