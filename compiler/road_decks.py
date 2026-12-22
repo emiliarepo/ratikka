@@ -29,11 +29,14 @@ STEEP = {True: .12, False: .16}  # Beyond this for streets and paths, a bank was
 JOIN = .8  # Overlap with the bank
 SEAT = .03  # Ground below the slab at a bank
 TRAIN = 5.6  # Room over a track, wire included
+RAMP = 2.5  # A survey can miss an approach on stilts or between walls, at most this high
+CLIMB = .08
 TRAM_CLEAR = 4.6  # Under a deck a tram and its wire need this much
 FLIGHT = 2.5  # Slabs closer in height than this are one level
 
 
 LEFT = []
+RAMPS = []
 
 
 def drawn(city):
@@ -48,11 +51,14 @@ def missing(city):
     """Decks for every bridge that no other module built."""
     from .corridor import entrances as stations
     taken = Layer([*city.crossings, *(b for b in city.bridges if b.id not in city.crossings.by_id), *drawn(city)])
-    return build(city.ways, city.streets, city.land, taken, list(stations().values()))
+    return build(getattr(city, 'bridge_ways', city.ways), city.streets, city.land, taken, list(stations().values()))
 
 
 def prepare(city):
+    RAMPS.clear()
     decks = missing(city)
+    for ramp in RAMPS:
+        climb(city.land, *ramp)
     for deck in decks:
         settle(city.land, deck)
     city.crossings = Layer([*city.crossings, *decks])
@@ -331,6 +337,47 @@ def over_trains(line, s, y, tracks, limit):
     return (s, y) if room(s, y) > 4.4 else None
 
 
+def lifted(line, s, y, tracks, limit):
+    """Raise the ends of a run that cannot climb over the trains in time. None if that takes a tall ramp."""
+    need = [(line.project(p), ground+TRAIN-.6) for p, ground, _ in tracks]
+    if not need or len(s) < 2:
+        return None
+    ends = [max(h, max(v-.97*limit*abs(at-e) for at, v in need)) for e, h in ((s[0], y[0]), (s[-1], y[-1]))]
+    if max(ends[0]-y[0], ends[1]-y[-1]) > RAMP:
+        return None
+    return over_trains(line, np.array([s[0], s[-1]]), np.array(ends), tracks, limit)
+
+
+def approach(ways, line, end):
+    """The street that runs on straight past an end of a bridge, from the bridge outward, and its width."""
+    if end:
+        line = sh.reverse(line)
+    tip, u = np.array(line.coords[0]), np.subtract(line.coords[0], line.coords[1])
+    best, found = .7, None
+    for f in ways.near(sh.Point(tip), .02):
+        if not f.get('highway') or traversable(f) or f.get('tunnel') not in (None, 'no') or f.g.is_ring:
+            continue
+        for g in (f.g, sh.reverse(f.g)):
+            v = np.subtract(g.coords[1], g.coords[0])
+            turn = float(u@v)/max(np.linalg.norm(u)*np.linalg.norm(v), 1e-6)
+            if np.hypot(*np.subtract(g.coords[0], tip)) < .02 and turn > best:
+                best, found = turn, (g, walkway_width(f))
+    return found
+
+
+def climb(land, line, width, top):
+    """Raise the ground below an approach to a ramp."""
+    x0, z0, x1, z1 = line.bounds
+    rows, cols = land.h.shape
+    xx, zz = np.meshgrid(np.arange(max(int(x0-width), land.x0), min(int(x1+width)+2, land.x0+cols)),
+                         np.arange(max(int(z0-width), land.z0), min(int(z1+width)+2, land.z0+rows)))
+    p = sh.points(xx.ravel(), zz.ravel())
+    on = sh.distance(line, p) < width/2+.6
+    k, i = zz.ravel()[on]-land.z0, xx.ravel()[on]-land.x0
+    want = top-CLIMB*sh.line_locate_point(line, p[on])
+    land.h[k, i] = np.where(land.water[k, i], land.h[k, i], np.maximum(land.h[k, i], want))
+
+
 def shares(outline, lines):
     """Divide a mapped bridge between the streets on it. Each part lies nearest to its own street."""
     if len(lines) == 1:
@@ -434,7 +481,12 @@ def build(ways, streets, land, taken, entrances_at=()):
         s, y = even(s, y, limit*.6)
         if y.min() >= 0 and (len(s) < 2 or slope(s, y).max() <= limit):
             layer = max(map(level, members))
-            cleared = over_trains(line, s, y, [u for u in beneath(ways, lanes_only, layer, land) if u[2] == TRAIN], limit)
+            tracks = [u for u in beneath(ways, lanes_only, layer, land) if u[2] == TRAIN]
+            cleared = over_trains(line, s, y, tracks, limit)
+            if cleared is None and (cleared := lifted(line, s, y, tracks, limit)) is not None:
+                for end in (0, -1):
+                    if cleared[1][end] > y[end]+.05 and (way := approach(ways, line, end)):
+                        RAMPS.append((*way, cleared[1][end]))
             if cleared is None:
                 left_out.append((members, s, y))
                 continue

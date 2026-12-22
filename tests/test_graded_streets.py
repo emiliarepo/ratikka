@@ -1,0 +1,157 @@
+"""Streets on their own profiles, and the ground beside them."""
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from scipy.spatial import cKDTree
+import shapely as sh
+
+from compiler import graded_streets, terrain, underpasses
+from compiler.geo import Feature, Layer
+
+R = 48
+AXIS = np.arange(-R, R+1)
+
+
+def way(name, points, **tags):
+    return Feature(name, sh.LineString(points), tags)
+
+
+@pytest.fixture
+def lay(monkeypatch):
+    for module in (terrain, graded_streets):
+        for key, value in dict(X0=-R, Z0=-R, X1=R, Z1=R, GRID=(2*R+1, 2*R+1)).items():
+            monkeypatch.setattr(module, key, value)
+    monkeypatch.setattr(terrain, 'VERTICES', terrain.Affine.translation(-R-.5, -R-.5))
+    monkeypatch.setattr(underpasses, 'BOUND', sh.box(-R, -R, R, R))
+
+    def run(height, *ways, water=None, streets=(), routes=()):
+        land = terrain.Land.__new__(terrain.Land)
+        land.routes = list(routes)
+        land.h = np.broadcast_to(np.asarray(height, np.float32), terrain.GRID).copy()
+        land.water = np.zeros(terrain.GRID, bool) if water is None else water
+        ways = Layer(ways)
+        tracks = Layer(f for f in ways if f.get('railway') and not f.get('tunnel'))
+        city = SimpleNamespace(land=land, ways=ways, streets=Layer(streets), tracks=tracks, counts={})
+        graded_streets.apply(city)
+        return land.h, city
+    return run
+
+
+def at(h, x, z):
+    return h[z+R, x+R]
+
+
+STREET = way('street', [(-46, 0), (46, 0)], highway='residential')
+
+
+@pytest.mark.parametrize('kind', ['footway', 'cycleway', 'service', 'residential'])
+@pytest.mark.parametrize('bump', [-.65, .65])
+def test_a_short_bump_goes_and_the_street_keeps_its_level(lay, kind, bump):
+    h, _ = lay(6+bump*np.maximum(0, 1-abs(AXIS)/4), way('street', [(-46, 0), (46, 0)], highway=kind))
+    assert abs(at(h, 0, 0)-6) < .3
+    assert at(h, 30, 0) == pytest.approx(6, abs=.02)
+
+
+@pytest.mark.parametrize('kind', ['footway', 'residential'])
+def test_a_grade_stays(lay, kind):
+    h, _ = lay(12+.09*AXIS, way('street', [(-46, 0), (46, 0)], highway=kind))
+    assert np.diff(h[R, 5:-5]) == pytest.approx(.09, abs=.005)
+
+
+@pytest.mark.parametrize('sign', [-1, 1])
+def test_a_long_crest_is_rounded_but_stays(lay, sign):
+    h, _ = lay(12+sign*.06*np.maximum(0, 40-abs(AXIS)), STREET)
+    assert 2 < sign*(at(h, 0, 0)-12) < 2.4
+    assert sign*(at(h, 0, 0)-at(h, 20, 0)) > .9
+
+
+def test_a_street_on_a_hillside_is_level_from_side_to_side(lay):
+    h, _ = lay(20+.2*AXIS[:, None], STREET)
+    assert abs(at(h, 0, 2)-at(h, 0, -2)) < .25  # .8 on the survey
+    # The bank joins the hillside a few metres out.
+    assert at(h, 0, 12) == pytest.approx(22.4, abs=.02)
+    assert np.abs(np.diff(h[:, R])).max() < .5
+
+
+def test_two_streets_at_two_levels_keep_a_wall_between_them(lay):
+    # The survey smears the wall over three metres.
+    ground = np.interp(AXIS, [2.5, 5.5], [6., 9.])[:, None]
+    h, _ = lay(ground, STREET, way('upper', [(-46, 9), (46, 9)], highway='residential'))
+    assert at(h, 0, 0) == pytest.approx(6, abs=.05)
+    assert at(h, 0, 9) == pytest.approx(9, abs=.05)
+    assert np.diff(h[:, R]).max() > 2.5
+
+
+def test_streets_at_one_level_blend_where_they_meet(lay):
+    h, _ = lay(6+.05*AXIS, STREET, way('side', [(0, 0), (0, 46)], highway='residential'))
+    assert np.abs(np.diff(h, axis=0)).max() < .12
+
+
+def test_a_street_below_a_bridge_ignores_the_deck_in_the_survey(lay):
+    ground = np.where(abs(AXIS) < 5, 11., 6.)
+    h, _ = lay(ground, STREET, way('bridge', [(0, -46), (0, 46)], highway='residential', bridge='yes', layer='1'))
+    assert h[R, 5:-5] == pytest.approx(6, abs=.1)
+
+
+def test_water_and_distant_ground_stay(lay):
+    water = np.zeros((2*R+1, 2*R+1), bool)
+    water[R+3:] = True
+    rng = np.random.default_rng(4)
+    before = (6+rng.random(water.shape)*.4).astype(np.float32)
+    h, _ = lay(before, STREET, water=water)
+    np.testing.assert_array_equal(h[water], before[water])
+    np.testing.assert_array_equal(h[:R-14], before[:R-14])
+
+
+def test_ground_beside_a_railway_never_rises(lay):
+    # A railway in a cutting, right below a street.
+    ground = np.interp(AXIS, [2, 4], [9., 5.])[:, None]
+    h, _ = lay(ground, STREET, way('rail', [(-46, 6), (46, 6)], railway='rail'))
+    assert (h[R+4:R+9] <= np.broadcast_to(ground, h.shape)[R+4:R+9]+1e-4).all()
+
+
+def test_an_old_cutting_over_a_railway_tunnel_does_not_pull_the_street_down(lay):
+    # The survey is from before the roof, and the roof is a model of its own.
+    ground = 8-6*np.clip((11-abs(AXIS))/3, 0, 1)
+    h, _ = lay(ground, STREET, way('rail', [(0, -46), (0, 46)], railway='rail', tunnel='yes'))
+    assert at(h, 0, 0) == pytest.approx(2, abs=.05)
+    assert at(h, 13, 0) == pytest.approx(8, abs=.1) and at(h, 30, 0) == pytest.approx(8, abs=.05)
+
+
+@pytest.mark.parametrize('tags', [
+    dict(highway='steps'), dict(highway='service', bridge='yes'), dict(highway='footway', tunnel='yes'),
+    dict(highway='footway', layer='-1'), dict(highway='pedestrian', area='yes'), dict(highway='corridor'),
+    dict(highway='footway', indoor='yes'), dict(railway='tram')])
+def test_only_streets_on_the_ground_are_graded(lay, tags):
+    before = np.broadcast_to(6+.5*np.maximum(0, 1-abs(AXIS)/4), (2*R+1, 2*R+1)).astype(np.float32)
+    far = way('far', [(-46, 40), (-30, 40)], highway='footway')
+    h, _ = lay(before, way('other', [(-46, 0), (46, 0)], **tags), far)
+    np.testing.assert_array_equal(h[:R+20], before[:R+20])
+
+
+def test_the_foot_and_the_top_of_a_stair_keep_their_levels(lay):
+    ground = np.interp(AXIS, [-3, 3], [6., 9.])
+    h, _ = lay(ground, way('lower', [(-46, 0), (-3, 0)], highway='footway'),
+               way('stair', [(-3, 0), (3, 0)], highway='steps'), way('upper', [(3, 0), (46, 0)], highway='footway'))
+    assert at(h, -3, 0) == pytest.approx(6, abs=.2) and at(h, 3, 0) == pytest.approx(9, abs=.2)
+
+
+def test_the_rail_decides_the_level_of_its_street(lay):
+    rail = np.column_stack((np.arange(-46, 47), np.zeros(93)))
+    track = SimpleNamespace(line=sh.LineString(rail), tree=cKDTree(rail), h=np.full(len(rail), 6.535))
+    h, _ = lay(6., STREET, routes=[track])
+    assert at(h, 0, 2) == pytest.approx(6.5, abs=.03)
+
+
+def test_blocks_agree_on_the_ground_between_them(lay, monkeypatch):
+    rng = np.random.default_rng(1)
+    ground = 8+.03*AXIS+.4*np.sin(AXIS/9)[:, None]+rng.normal(0, .05, (2*R+1, 2*R+1))
+    ways = [STREET, way('side', [(0, 0), (12, 46)], highway='residential'),
+            way('wide', [(-24, -46), (-24, 46)], highway='primary', lanes='6'),
+            way('path', [(-46, 7), (46, 7)], highway='footway')]
+    whole, _ = lay(ground, *ways)
+    monkeypatch.setattr(graded_streets, 'BLOCK', 40)
+    split, _ = lay(ground, *ways)
+    assert not np.array_equal(whole, ground)
+    assert np.abs(split-whole).max() < .005

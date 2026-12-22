@@ -19,7 +19,7 @@ Away from the tram lines, extra rules for shores, cut slopes and station doors a
 `compiler/bake.py` runs the city. The important order is:
 
 1. [Terrain](../compiler/terrain.py) reconciles coastlines, dated elevation models and engineering profiles. Coast corrections live in [landings.py](../compiler/landings.py) and `compiler/overrides/shore.json`. They stop when the surveyed input changes.
-2. [The street solver](../compiler/streets.py) fits a common road bed over the full carriageway and eases back into the measured ground. Rail grades and platform edges outrank it.
+2. [Graded streets](../compiler/graded_streets.py) give every street and path its own level along its centre line, with a small steady cross fall. Streets on one level blend. Between two levels the edge stays clean, and a verge follows a slope that soil can hold. The rail decides the level of its street, and ground beside a railway track never rises. The city is solved in blocks that overlap by 200 m. Where a street crosses a path tunnel, [`underpasses.py`](../compiler/underpasses.py) carries it over on a slab and opens the trench below.
 3. Decks and split levels come next. Walking and drawing use the same indexed triangles, and a height hint picks the level.
 4. Railheads are protected last. Inside the running corridor the ground is cut at least 24 mm below the rails before centimetre rounding, which leaves about 13–17 mm after it.
 5. Municipal (YLRE) materials paint over inferred aprons. Pedestrian asphalt is 23, plain cycle asphalt 24, coloured cycle surface 8 and cast concrete 25.

@@ -173,6 +173,29 @@ def test_a_bridge_over_a_railway_leaves_room_for_the_train():
     assert not decks or road_decks.run(decks, [[15, 0]])[0] > 5+4.4
 
 
+def test_a_low_approach_becomes_a_ramp_when_trains_need_the_room():
+    land = Land()
+    land.h[:] = 5.
+    rail = way('rail', [(15, -50), (15, 50)], railway='rail')
+    paths = [way(n, p, highway='cycleway', **t) for n, p, t in (
+        ('west', [(-40, 0), (0, 0)], {}), ('east', [(30, 0), (100, 0)], {}),
+        ('bridge', [(0, 0), (30, 0)], dict(bridge='yes', layer='1')))]
+    road_decks.RAMPS.clear()
+    decks = build(*paths, rail, land=land)
+    assert not decks and not road_decks.RAMPS  # Three metres and more is no survey gap
+    land.h[:] = 5.
+    land.h[52:69, 70:81] = 3.6  # The railway in a shallow cutting
+    decks = build(*paths, rail, land=land)
+    assert road_decks.run(decks, [[15, 0]])[0] > 3.6+4.9
+    assert len(road_decks.RAMPS) == 2
+    for ramp in road_decks.RAMPS:
+        road_decks.climb(land, *ramp)
+    top = road_decks.run(decks, [[1, 0]])[0]
+    assert land.at(-1, 0) == pytest.approx(top, abs=.3) and land.at(-35, 0) == 5
+    assert abs(land.at(-10, 0)-land.at(-11, 0)) < .1 and land.at(-10, 6) == 5
+    road_decks.RAMPS.clear()
+
+
 def test_the_track_below_is_read_beside_the_bridge():
     land = Land()
     land.h[:, 62:89] = 5.

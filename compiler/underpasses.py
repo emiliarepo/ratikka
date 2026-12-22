@@ -1,0 +1,168 @@
+"""Streets over a path tunnel, where the survey shows only the trench.
+
+The height model removes bridges, small ones over a path too. Mappers tag the
+path below as a tunnel and leave the street as it is, so nothing puts the
+street back over the gap. Each gap becomes a bridge way for `road_decks`, with
+one outline for the street, its pavements and the strips between them.
+"""
+import numpy as np
+import shapely as sh
+from shapely import affinity
+from shapely.ops import substring
+
+from .geo import BOUND, Feature, Layer, area_only, parts
+from .layout import STONE, main_surface, osm_surface, width
+
+ROADS = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street',
+         'busway', 'service')
+PATHS = ('cycleway', 'footway', 'pedestrian', 'path')
+DIP = .6      # The street sags at least this much
+LIP = .25     # and the gap ends where it is back this close to its line
+REACH = 26.   # Read the street this far to both sides
+GAP = 13.     # Widest half of a gap. Longer ones are cuttings with a history of their own
+TOGETHER = 9. # Two streets this close over one tunnel share a slab
+
+
+def kind(f):
+    return (f.get('highway') or '').removesuffix('_link')
+
+
+def crossing(f):
+    return ((kind(f) in ROADS or kind(f) in PATHS) and main_surface(f) and f.get('area') != 'yes' and
+            f.get('layer', '0') == '0' and f.get('covered') in (None, 'no') and not f.get('indoor') and
+            f.g.geom_type == 'LineString' and not f.g.is_ring)
+
+
+def tunnel(f):
+    """Ways for people on foot or bikes, and short streets, that pass under another street."""
+    return (f.get('tunnel') not in (None, 'no', 'building_passage') and
+            (kind(f) in ROADS or kind(f) in PATHS) and not f.get('indoor') and f.g.length < 90)
+
+
+def ahead(ways, f, end):
+    """The street past one end of a way, up to REACH metres."""
+    line, seen, out = f.g if end else sh.reverse(f.g), {f.id}, []
+    size = 0.
+    while size < REACH:
+        tip, u = np.array(line.coords[-1]), np.subtract(line.coords[-1], line.coords[-2])
+        best = None
+        for g in ways.near(sh.Point(tip), .02):
+            if g.id in seen or not crossing(g) or (kind(g) in ROADS) != (kind(f) in ROADS):
+                continue
+            for q in (g.g, sh.reverse(g.g)):
+                v = np.subtract(q.coords[1], q.coords[0])
+                turn = float(u@v)/max(np.linalg.norm(u)*np.linalg.norm(v), 1e-6)
+                if np.hypot(*np.subtract(q.coords[0], tip)) < .02 and turn > .8 and (best is None or turn > best[0]):
+                    best = turn, g.id, q
+        if best is None:
+            break
+        _, name, line = best
+        seen.add(name)
+        out += line.coords[1:]
+        size += line.length
+    return out
+
+
+def gap(land, line, at, half):
+    """Where the survey leaves the level of a street around a crossing: start, end and depth. None without a dip."""
+    s = np.arange(max(0, at-REACH), min(line.length, at+REACH)+.01, .5)
+    p = sh.get_coordinates(sh.line_interpolate_point(line, s))
+    q = sh.get_coordinates(sh.line_interpolate_point(line, np.minimum(s+.5, line.length)))
+    u = q-sh.get_coordinates(sh.line_interpolate_point(line, np.maximum(s-.5, 0)))
+    n = np.column_stack((-u[:, 1], u[:, 0]))/np.maximum(np.hypot(*u.T), .01)[:, None]
+    h = np.stack([land.height(p+n*o*half) for o in (-.7, 0, .7)])
+    # The banks of a trench are smeared, so read the street from a few metres outside.
+    out = np.abs(s-at) > 9
+    if min((s[out] < at).sum(), (s[out] > at).sum()) < 8:
+        return None
+    y = np.median(h, axis=0)
+    keep = out.copy()
+    for _ in range(4):
+        a = np.polyfit(s[keep]-at, y[keep], 1)
+        off = y-np.polyval(a, s-at)
+        # The street never lies below its own trench, so low points are the ones to leave out.
+        keep = out & (off > -LIP) & (off < 3*LIP)
+        if min((s[keep] < at).sum(), (s[keep] > at).sum()) < 6:
+            return None
+    drop = np.polyval(a, s-at)-h.min(axis=0)
+    mid = np.abs(s-at) < 2.5
+    if drop[mid].max() < DIP:
+        return None
+    low = int(np.flatnonzero(mid)[drop[mid].argmax()])
+    ends = []
+    for step in (-1, 1):
+        i = low
+        while 0 < i < len(s)-1 and drop[i] > LIP:
+            i += step
+        if drop[i] > LIP or abs(s[i]-at) > GAP:
+            return None
+        ends.append(float(s[i]))
+    return (*ends, float(drop[mid].max()))
+
+
+def find(ways, land):
+    """Bridge ways for every gap and the outlines that hold those over one tunnel together."""
+    spans, outlines = [], []
+    for t in ways:
+        if not tunnel(t) or not BOUND.contains(t.g):
+            continue
+        rows = []
+        for f in ways.near(t.g):
+            if not crossing(f) or not f.g.crosses(t.g):
+                continue
+            for p in parts(f.g.intersection(t.g)):
+                if p.geom_type != 'Point':
+                    continue
+                before, after = ahead(ways, f, 0), ahead(ways, f, 1)
+                line = sh.LineString([*before[::-1], *f.g.coords, *after])
+                at, half = line.project(p), width(f, f.get('highway'))/2
+                a, b = (np.array(g.interpolate(g.project(p)+o).coords[0]) for g in (t.g,) for o in (-1, 1))
+                c, d = (np.array(line.interpolate(at+o).coords[0]) for o in (-1, 1))
+                if abs((b-a)@(d-c))/max(np.linalg.norm(b-a)*np.linalg.norm(d-c), .01) > .75:
+                    continue
+                found = gap(land, line, at, half)
+                if found:
+                    rows.append((f, half, substring(line, *found[:2]), found[2]))
+        if not rows:
+            continue
+        made = []
+        for f, half, g, _ in rows:
+            tags = {k: v for k, v in f.p.items() if k in ('highway', 'name', 'lanes', 'oneway', 'surface', 'width')}
+            made.append(Feature(f'{f.id}-over-{t.id}-{len(made)}', g, dict(tags, bridge='yes', layer='1')))
+        spans += made
+        area = sh.union_all([m.g.buffer(r[1]+.4, cap_style='flat', join_style='mitre') for m, r in zip(made, rows)])
+        # Strips between a street and its pavements lie on the same slab.
+        area = area.buffer(TOGETHER/2, join_style='mitre').buffer(-TOGETHER/2, join_style='mitre')
+        u = np.subtract(t.g.coords[-1], t.g.coords[0])
+        u = u/max(np.linalg.norm(u), .01)
+        for n, g in enumerate(parts(area_only(area))):
+            outlines.append(Feature(f'slab-{t.id}-{n}', sh.LinearRing(g.exterior.coords),
+                                    dict(man_made='bridge', layer='1', below=u.tolist(), tunnel=t.id)))
+    return spans, outlines
+
+
+def hollow(slab):
+    """The trench below a slab, open past both its long edges and closed at the two ends."""
+    u, inner = np.array(slab.get('below')), slab.g.buffer(-.6, join_style='mitre')
+    return sh.union_all([affinity.translate(inner, *(u*o)) for o in np.linspace(-2.2, 2.2, 5)])
+
+
+def floors(city):
+    """What lies below the slabs: the path itself, and paved slopes beside it."""
+    for f in city.underpass_slabs:
+        shape, way = hollow(f), city.ways.by_id[f.get('tunnel')]
+        if shape.is_empty:
+            continue
+        path = osm_surface(Feature(way.id, way.g, {k: v for k, v in way.p.items() if k not in ('tunnel', 'layer', 'level')}))
+        yield Feature(f.id, shape, dict(material=STONE, priority=19))
+        yield Feature(f'{f.id}-path', area_only(shape.intersection(path.g)), dict(path.p, priority=20))
+
+
+def extend(city):
+    """Keep the gaps of a city. `road_decks` lays the slabs and `graded_streets` carries the streets across."""
+    spans, outlines = find(city.ways, city.land)
+    city.underpasses = Layer(spans)
+    city.underpass_slabs = Layer(Feature(f.id, sh.Polygon(f.g), f.p) for f in outlines)
+    city.underpass_ways = {f.get('tunnel') for f in outlines}
+    city.counts['underpasses'] = len(outlines)
+    city.bridge_ways = Layer([*city.ways, *spans, *outlines]) if spans else city.ways
