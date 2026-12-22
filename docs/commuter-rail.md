@@ -1,0 +1,95 @@
+# Commuter rail
+
+Use this when you work on the I and P trains, the railway they run on, or their stations. For the steps of finishing one station, follow the [station skill](../.agents/skills/station-work/SKILL.md). The HSL diagrams and layout notes for all 24 Ring Rail stations are in [Ring Rail stations](ring-stations.md).
+
+## Where things are
+
+| Part | Client | Compiler |
+| --- | --- | --- |
+| Railway geometry, stations, lifts and platform boards | `src/rata` | `compiler/rata.py`, `compiler/regional_rail.py`, `compiler/ring_*.py` |
+| The Sm5 train, its cab and saloon | `src/lahijuna` | |
+| Helsinki Central tracks and platforms | `src/landmarks/yard` | `compiler/yard.py` |
+| Helsinki Central platform signs and clocks | `src/raide` | |
+| People on the Central platforms | `src/matkustajat` | |
+| Ilmala depot | `src/rata/depot.ts` | `compiler/rail_depot.py` |
+
+I and P trains run in the tram session as stock `sm5`, so they share its clock, saves and controls. The railway is added to an existing city with `python -m compiler.ring_city BASE NEW_CITY .local/ring.json PBF`. See [rebuilding](rebuilding.md).
+
+## Service
+
+The two lines circle Helsinki–Airport–Helsinki in opposite directions.
+
+- **Helsinki.** I leaves from track 1 and P from 17. They arrive at 2 and 18. HSL's feed gives only a range here, so these are assigned berths in the right group of tracks.
+- **Pasila.** I uses platform 2 out and 10 back. P uses 11 out and 1 back. The exact fit is a simulation choice.
+- Trains keep 80 m apart and have fleet numbers 1–81.
+
+The Sm5 has 2,000 kW, weighs 132 t and is limited to 160 km/h by design and to the mapped limit on the track. Door centres are at ±4.95, ±12.45 and ±27.55 m. The game has no train protection system, and the JKV panel only shows the current limit.
+
+## Fixed numbers
+
+Changing one of these moves something else.
+
+| Item | Value | Why |
+| --- | --- | --- |
+| Platform edge from track centre | 1.78 m in the Sm5 model, 1.80 m in the Central platforms | Clears moving door leaves, which reach 1.705 m |
+| Central platform and track bed | +4.10 m and +3.55 m | Fits the street doors |
+| Train centre at Central | 42 m north of the buffer | Leaves 4.4 m for the coupler |
+| Station frame | (−200, 0, −100), turned 0.052 rad | Everything in the yard is local to it. Travellers attach to the world-aligned group instead, or they turn twice |
+| Municipal buildings | `b739969` is replaced. Keep `b740047` and `b880513` | Platform 19 stops at x −147, in front of them |
+| Extra sign post | (0.46, −270) in the station frame | The only support the signs add |
+
+Railheads are fitted through terrain samples and interpolated under bridges and roofs. All railway heights are estimates.
+
+## On phones
+
+On a phone that starts at Light quality, the Central platforms, wires and trains are built on approach. They are prepared 48 m before they appear and dropped 192 m after, so a small reversal does not rebuild them. The signs share one texture.
+
+## Checks
+
+| Need | Command |
+| --- | --- |
+| I and P through a staged regional city | `python -m qa.regional_selector STAGED_CITY --ring`, or the `regional` suite in [city checks](city-checks.md) |
+| Ring geometry and service | `.venv/bin/python qa/ring_rail.py` |
+| Compiler | `.venv/bin/python -m pytest -q tests/test_ring_rail.py tests/test_rata.py tests/test_yard.py` |
+| Client | `node --test tests/{raide,rata,yard,matkustajat}.test.mjs` |
+| Central views | `.venv/bin/python qa/stage.py platforms platform7 western hall` |
+| Building and dropping the station on a phone | `.venv/bin/python qa/kiikari.py` |
+
+## Known gaps
+
+- Teollisuuskatu and the passage south of Pasila lack their own lower street. Wing walls end abruptly and some overhead wires are missing.
+- Slab thickness, pier positions, switch blades and mast positions are approximate.
+- Travellers on the Central platforms do not board trains. They turn back at the doors, can sidestep suddenly and disappear beyond 96 m.
+- The two tram signals that guard the crossing at Pasila are advisory. The city register marks that junction as under construction.
+- Depot walls have no collision of their own except where halls are open.
+
+## Sources
+
+### Sm5
+
+- [HSL, Sm5 trains and maintenance, slide 4](https://www.hsl.fi/sites/default/files/uploads/sm5_trains_and_maintenance_0.pdf#page=4) provides the B–C–D–A elevation and data table. The model uses the tabulated 75.200 m over couplers, 3.200 m body, 4.400 m nominal roof equipment envelope, 1.524 m gauge, 0.600 m low floor and 1.300 m clear door. The bogie wheelbases are 2.700 m powered and 2.750 m trailing. Local PDF SHA-256 `98e128141206535cadf93769562b6881a408e2ace75cc26312b93063ccf37c9b`.
+- [Stadler, Electric low-floor multiple unit FLIRT, page 2](https://junakalusto.fi/documents/sm5-flirt-brochure.pdf#page=2) gives 0.860 m powered wheels against HSL's 0.870 m. This model uses Stadler's value and 0.800 m trailing wheels. The indexed brochure was readable, but a direct download returned HTML. [Junakalusto's Finnish depot study, section 4.3](https://junakalusto.fi/documents/alustava-varikkoselvitys-raportti-2023-01-31-v1.1.pdf#page=18) identifies the fleet and its low-floor service in Helsinki.
+- [Helsinki cab lineup](https://photrain.net/photos/photo/16628), [unit 67 at the platform](https://www.bahnbilder.de/1200/s-bahn-helsinki-vr-sm5-67-1356839.jpg) and [side and roof view](https://bahnbilder.ch/photos/original/41880.jpg) informed the sculpted shoulders, curved purple band, red face, glass, door hardware and roof vents. All geometry and print are procedural. The operator names are plain typesetting. No reference photograph, proprietary logo or extracted mesh ships with the model.
+- The [wide photograph](https://vaunut.org/kuva/59729) and [instrument detail](https://vaunut.org/kuva/59738) at Leppävaara on 18 November 2009 show the centre seat, sloping instrument faces, speedometer, air gauges, radio, left handset and right-hand controller. Both ends use original geometry and generated graphics based on these views. Drag the master controller, click the reverser or door button, or hold the emergency stop. The other key banks are scenery. The screens show the game's stop, distance, clock, door side and traction data. The brake pressure needles use illustrative values calculated from brake demand. The JKV panel shows the current track limit. No train protection logic is simulated.
+- The [vestibule and accessible WC](https://vaunut.org/kuva/115944) and [seat and luggage rack view](https://www.globalphotos.org/helsinki/20180705/IMG_2402.jpg) show an early interior with dark upholstery, burgundy headrests, glazed windbreaks and stainless handrails. The [manufacturer's data](https://junakalusto.fi/documents/sm5-flirt-brochure.pdf#page=2) give the low and raised floor heights of 600 and 1,120 mm. The three risers between them follow the vestibule photograph. The [2+3 seating arrangement](https://en.wikipedia.org/wiki/JKOY_Class_Sm5) shifts the aisle toward the smaller bank. These references stay outside the game.
+
+### Central platform roof
+
+- [Teräselementti's project description and photograph](https://teraselementti.fi/hankkeet/helsingin-rautatieasema/) establish the 165 m length, painted steel, tempered glass and the contrast between clear arches and closed service strips. See also [the manufacturer's catalogue, page 7](https://teraselementti.fi/wp-content/uploads/2024/11/Teraselementti-referenssit.pdf#page=7). [Helsinki's 2026 orthophoto](https://kartta.hel.fi/paikkatietohakemisto/pth/?id=690&l=fi) and the project platform survey informed orientation, footprint and bay spacing. Credit © Helsingin kaupunki, kaupunkimittauspalvelut. All geometry and shading are procedural. The section, steel sizes, bay rhythm, louvres, fittings and lighting are artistic estimates.
+
+| Input | SHA-256 |
+| --- | --- |
+| Project photograph | `47e48dc24a4837ce944a3f81908b8e29a35f3e1b17d6dbf644bb78b3206cfaaa` |
+| Catalogue | `443433373795a989237246457968abe3695c173c35891546efcbcec8c0a63900` |
+| Ortoilmakuva_2026_5cm south | `dfa6e6ba92b695ea50f1d86ee91c9b6e9b61aac975118b9a0b3db2d14e12533b` |
+| Ortoilmakuva_2026_5cm north | `023253f643d59536073b85f462d741e0b5a834fb55032703b72129f5df6b6fc2` |
+
+### Ilmala depot
+
+- [OSM way 25542109](https://www.openstreetmap.org/way/25542109) bounds the service roads and fences. Their centre lines follow the local Helsinki PBF and sample the packed one-metre terrain triangles. Rail crossings through walls cut 4.9 m wide bays centred on the supplied tracks. The renderer aims for 7 m above each rail, capped below the roof. Only halls with openings lose the original building collision. Solid wall segments do not acquire individual walking collisions.
+- [Rautatietekniikka 2/2026, p. 16](https://bin.yhdistysavain.fi/1605615/8zmbQAZqtQ55Ei9b1li90e0OuM/Rautatietekniikka_2_2026_harva.pdf#page=16) describes the workshops. The [yard panorama](https://vaunut.org/kuva/171616) and [maintenance siding](https://vaunut.org/kuva/173903) provide context. Colours, glazing, framing, roof vents, service lane widths and fence construction are illustrative. No photo assets are included. This work does not change the passenger station.
+
+### Tram signals at Pasila
+
+- [Finnish Road Traffic Act, annex 2 item 8](https://www.finlex.fi/fi/lainsaadanto/saadoskokoelma/2018/729) and [Traficom drawing 12-5](https://www.finlex.fi/api/media/authority-regulation/535793/media/LIITE%2012%20Liikennevalojen%20mitoitus.pdf?timestamp=2025-04-16T17%3A36%3A48.000Z&typeDiscriminator=traficom-transport-rail#page=6) informed the white S, bar and forward arrow. The 210 mm aperture, 25 mm strokes and 150 mm bar follow the drawing. The procedural masks approximate the contours. [Helsinki photo pair in Lantto](https://www.theseus.fi/bitstream/handle/10024/159384/ON_Lantto.pdf?sequence=1#page=72) confirms the vertical order. Reviewed through the indexed photo descriptions after direct PDF download returned HTTP 403. No photographs are shipped.
+- [City of Helsinki, Urban Environment Division, junction register](https://avoindata.suomi.fi/data/en_GB/dataset/helsingin-liikenne-ja-varoitusvaloliittymat/resource/d869cd3e-adfb-43a0-abe8-a919a8e068dc), [regional attribution and CC BY 4.0](https://avoindata.suomi.fi/data/fi/dataset/helsingin-espoon-ja-vantaan-liikennevaloristeykset). WFS Liikennevalot_piste.533, number 655, updated 2026-12-10, says **Rakenteilla** (under construction). The register corroborates the junction only. Its point is not a lamp position. No pole-level WFS layer was found. The compiler joins this record to the two reviewed upstream OSM nodes on the actual rail walks, rejects drift and records SHA-256 for the manifest, paths, local tile, rail walks, register and active OSM extract.

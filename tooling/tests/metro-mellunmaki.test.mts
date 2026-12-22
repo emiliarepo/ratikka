@@ -8,6 +8,7 @@ import {stockGeometry} from '../web/metro/stock.js'
 import type {MetroData} from '../web/metro/data.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {MetroJourney} from '../web/metro/journey.js'
+import {board} from './fixtures/metro-doors.mjs'
 import {metroService} from '../web/metro/service.js'
 import {createMellunmakiStations,createMellunmakiStructures,mellunmakiSurroundings} from '../web/metro/mellunmaki/index.js'
 import {stationPlan} from '../web/metro/mellunmaki/plan.js'
@@ -45,7 +46,7 @@ for(const hz of [15,60])test('Mellunmäki stations, lifts and scheduled trains a
       if(station.id==='1000111')continue
       j.start({mode:'walk',index,direction,time})
       assert.ok(j.wait(direction))
-      assert.ok(j.board(),station.fi)
+      assert.ok(board(j),station.fi)
       for(let k=0;k<240*hz&&j.train?.stop!==index+1;k++)j.advance(1/hz,{})
       assert.equal(j.station.id,route.stations[index+1].id)
     }
@@ -169,9 +170,9 @@ for(const hz of [15,60])test('physical branch boarding and alighting at '+hz+' H
         const frame=m300DoorFrame(route,f.s,n,route.stops[index].side,f.doors,geometry)!
         const foot=frame.sill.clone().addScaledVector(frame.out,.88)
         Object.assign(j.person,{x:foot.x,y:route.stations[index].platform[0][1],z:foot.z})
-        assert.ok(j.canBoard(true),route.stations[index].fi+' door '+n)
+        assert.ok(j.canBoard(),route.stations[index].fi+' door '+n)
       }
-      assert.ok(j.board(true))
+      assert.ok(j.board())
       for(let k=0;k<240*hz&&(j.train?.stop!==index+1||!j.canAlight());k++)j.advance(1/hz,{})
       assert.equal(j.train?.stop,index+1)
       assert.ok(j.alight())

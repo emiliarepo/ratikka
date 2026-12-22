@@ -8,7 +8,7 @@ interface Segment { s:number; x:number; z:number; heading:number; radius:number 
 
 // Local public-route control points adapted from the packed OSM connection audit.
 // The street camera must keep the original swept approach and the last tangent
-// must enter the playable deck. See docs/metro-east-halls.md for deviations.
+// must enter the playable deck. See docs/metro-stations-east.md for deviations.
 export function eastSpine(point:Door, landing:Point) {
   const [x,y,z] = landing
   const heading = point.bearing + Math.PI

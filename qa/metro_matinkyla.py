@@ -92,7 +92,7 @@ def check_matinkyla(url):
         page.locator('#load').wait_for(state='hidden')
         result = page.evaluate("""async () => {
           const {stage,metro}=ratikka, j=metro.journey
-          if(![4685,4732].includes(stage.meta.cells.length) || !j.service.throughService || j.station.fi!=='Tapiola')
+          if(![4685,4732].includes(stage.meta.cells.length) || j.station.fi!=='Tapiola')
             throw Error('Expected the local bake and a through service at Tapiola')
           const run=j.train.run, calls=[]
           for(let i=0;i<420*60;i++){

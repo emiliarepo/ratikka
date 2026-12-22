@@ -1,0 +1,13 @@
+[{
+  "id": "meritie-finnoo",
+  "deck": "w1569644214",
+  "source": "https://admin.espoo.fi/sites/default/files/2024-02/7480_002A%20Meritie.pdf",
+  "reason": "Both elevation models predate the raised street. The plan pairs +9.7 at Meritienaukio with old +2.2.",
+  "estimated": "Only +9.7 at the station is documented. The other levels join it to the surveyed junctions.",
+  "centre": ["w588019598", "w1387938787"],
+  "until": [-13162, 2071],
+  "levels": [9.7, 7.5, 0.5],
+  "ends": [6.6, 1.85],
+  "halfWidth": 14,
+  "slope": 0.67
+}]

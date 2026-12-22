@@ -7,16 +7,14 @@ import {railFrontage as arch,railFrontWorld as world} from '../web/landmarks/ase
 import {StationWalkSurface,type WalkPose} from '../web/metro/access/walk-surface.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {asemaJRailSocket} from '../web/metro/central/asematunneli-east.js'
-import {centralCompassNativeOrigin,centralOwnedNativeOrigin,centralRailwayNativeOrigin,localCentralCompassNativeDepth,localCentralRailwayNativeDepth} from '../web/metro/central/railway-native-depth.js'
+import {centralCompassNativeOrigin,centralRailwayNativeOrigin} from '../web/metro/central/railway-native-depth.js'
 import {railwayEastLining,railwayHallFrame} from '../web/metro/central/railway-hall-j.js'
 import {createCentralEastStreetPortals} from '../web/metro/central/east-street-portals.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
-import {centralStreetStation,localCentralStreet} from '../web/metro/central/street-runtime.js'
+import {centralStreetStation} from '../web/metro/central/street-runtime.js'
 import {createRailwayFrontage,railwayForecourtHeight,railwayStreetDoors} from '../web/metro/central/railway-hall-frontage.js'
 
 test('the eastern entrances share one physical K1 component, no production URL opts in',()=>{
-  const bits='?qa&central-street&central-east-k&central-east-l&central-east-j'
-  assert.equal(localCentralStreet('ratikka.emiliarepo.dev',bits),false)
   const privateDoors=createCentralEastStreetPortals('light',true,true)
   const old=createCentralEastStreetPortals('light')
   try{
@@ -131,17 +129,8 @@ test('strict Central J render admission latches only one of the two real shared 
     assert.equal(centralRailwayNativeOrigin(city,doors,doors[0].entrance,true),undefined)
     assert.equal(centralRailwayNativeOrigin(new Scene(),doors,west.entrance,true),undefined)
     assert.equal(centralRailwayNativeOrigin(city,doors.slice(0,3),west.entrance,true),undefined)
-    const flags=['qa','central-street','central-east-k','central-east-l','central-east-j','central-railway-native-depth']
-    const revision='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'
-    for(const missing of [null,...flags]){
-      const search='?'+flags.filter(f=>f!==missing).join('&')
-      assert.equal(localCentralRailwayNativeDepth(revision,{hostname:'127.0.0.1',search}),!missing)
-      assert(!localCentralRailwayNativeDepth(revision,{hostname:'ratikka.emiliarepo.dev',search}))
-      assert(!localCentralRailwayNativeDepth('9'.repeat(64),{hostname:'127.0.0.1',search}))
-    }
   }finally{west.dispose()}
 })
-
 
 test('the main Central A keeps native depth only with independent physical A and arcade B attached',()=>{
   const city=new Scene(),doors=createCentralStreetPortals('light',true,true)
@@ -149,21 +138,11 @@ test('the main Central A keeps native depth only with independent physical A and
   city.add(a.group,b.group)
   try{
     assert.equal(centralCompassNativeOrigin(city,doors,a.entrance,true),a)
-    assert(centralOwnedNativeOrigin(city,doors,a))
-    assert(!centralOwnedNativeOrigin(city,doors,b))
     assert.equal(centralCompassNativeOrigin(city,doors,b.entrance,true),undefined,'unverified B inward is not armed')
     assert.equal(centralCompassNativeOrigin(city,doors,a.entrance,false),undefined)
     assert.equal(centralCompassNativeOrigin(city,[a],a.entrance,true),undefined)
     assert.equal(centralCompassNativeOrigin(city,[a,{...b,group:a.group}],a.entrance,true),undefined)
     city.remove(b.group)
     assert.equal(centralCompassNativeOrigin(city,doors,a.entrance,true),undefined)
-    const flags=['qa','central-street','central-kaivotalo','central-tram-island','central-compass-native-depth']
-    const revision='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'
-    for(const missing of [null,...flags]){
-      const search='?'+flags.filter(f=>f!==missing).join('&')
-      assert.equal(localCentralCompassNativeDepth(revision,{hostname:'127.0.0.1',search}),!missing)
-      assert(!localCentralCompassNativeDepth(revision,{hostname:'ratikka.emiliarepo.dev',search}))
-      assert(!localCentralCompassNativeDepth('9'.repeat(64),{hostname:'127.0.0.1',search}))
-    }
   }finally{for(const door of doors)door.dispose()}
 })

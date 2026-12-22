@@ -1,4 +1,4 @@
-"""Walkable edges of the five civic sites. See docs/civic.md for sources."""
+"""Walkable edges of the five civic sites. See docs/landmark-evidence.md for sources."""
 import numpy as np
 import shapely as sh
 

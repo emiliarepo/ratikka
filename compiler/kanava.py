@@ -1,4 +1,4 @@
-"""Line 5 water crossings. See docs/kanava.md for sources and grade ties."""
+"""Line 5 water crossings. See docs/track-evidence.md for sources and grade ties."""
 import numpy as np
 import shapely as sh
 from shapely.affinity import translate

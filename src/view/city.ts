@@ -2,7 +2,7 @@ import {ainoaResidences,towers as ainoaTowers} from '../metro/tapiola/residences
 import {ainoaPodium,ainoaPodiumIds} from '../metro/tapiola/podium.js'
 import {ainoaGarden} from '../metro/tapiola/kirjokansi.js'
 import {squareFront,squareShells} from '../metro/tapiola/merituulentori.js'
-import {itisBallastRenderPlants,itisBallastTerrainFragment,type ItisBallastMode} from '../metro/itakeskus/ballast-view.js'
+import {itisBallastRenderPlants,itisBallastTerrainFragment} from '../metro/itakeskus/ballast-view.js'
 import {hydrate} from '../core/spatial.js'
 import type {MetroData} from '../metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../metro/east-access/contract.js'
@@ -195,7 +195,7 @@ export class CityView {
     metro?:{directions:readonly Direction[];stations:readonly Station[]},
     stationCut?:(x?:number,z?:number,size?:number)=>string,stationShells:readonly string[]=[],
     private readonly fitStreetTile?:(tile:Tile)=>Promise<Tile>,openUniversityA=false,openUniversityF=false,railwayHall=false,kalaStreetA=false,kalaNorthLift=false,kamppiD=false,
-    nearTerrainFragment?:(x:number,z:number,size:number)=>string,kalaSouthLift=false,private readonly itisBallastVisual?:ItisBallastMode,private readonly itisPlatformPlantVisual=false,kulosaariNative=false,
+    nearTerrainFragment?:(x:number,z:number,size:number)=>string,kalaSouthLift=false,private readonly itisBallast=false,kulosaariNative=false,
     private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false,
     private readonly regionalTrunk?:MetroData){
     const daylight=!!metro?.directions[0].surface
@@ -302,8 +302,7 @@ export class CityView {
     if(this.eastLining)this.layers.landmarks.add(this.eastLining.group)
     const hStation=metro?.stations.find(isTapiolaH)
     if(hStation&&metro&&'helmakuja' in metro&&metro.helmakuja){
-      const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
-      const connected=(connectApprovedHelmakuja||local)&&fitsHApproach(metro)
+      const connected=connectApprovedHelmakuja&&fitsHApproach(metro)
       const deck=this.tapiola=helmakujaDeck(connected,()=>this.ground.tiles.has(hApproachCell))
       if(connected){
         const room=this.tapiolaRoom=createTapiola(hStation,quality?'high':'light',
@@ -353,14 +352,14 @@ export class CityView {
       }
     }
     const approach=this.eastTrack?.westFormation,prior=this.metrosilta?.terrainCut
-    const hertsiFragment=this.east?.hertsiTerrainFragment,itisFragment=!!this.itisBallastVisual&&!!atlas
+    const hertsiFragment=this.east?.hertsiTerrainFragment,itisFragment=this.itisBallast&&!!atlas
     const railCut=this.rata?.terrainCut
     this.terrain=terrainKit(meta,horizon,weather,approach||stationCut||railCut?
       (x,z,size)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):prior,
       regionalTrunk?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
-          (itisFragment?itisBallastTerrainFragment(x,z,size,this.itisBallastVisual):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment,
+          (itisFragment?itisBallastTerrainFragment(x,z,size):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment,
       ()=>this.mobile?0:this.ultra?3:this.quality)
     this.layers.terrain.add(this.terrain.distant)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
@@ -564,8 +563,8 @@ export class CityView {
   grow(tile:Tile,level:Quality){
     // Use the same billboard at every resident LOD and in the horizon.
     // In near tiles, fade from it to detailed crowns continuously per tree.
-    const source=this.itisBallastVisual&&this.eastAtlas?
-      itisBallastRenderPlants(tile,this.itisPlatformPlantVisual,this.itisBallastVisual):tile.plants
+    const source=this.itisBallast&&this.eastAtlas?
+      itisBallastRenderPlants(tile):tile.plants
     const plants=this.rata?source.filter(this.rata.keepPlant):source
     const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&this.lod().high>34

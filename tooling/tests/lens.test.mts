@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {PerspectiveCamera,Group,Vector3} from 'three'
+import {PerspectiveCamera,Vector3} from 'three'
 import {Lens,cameras,type CameraGame} from '../web/view/lens.js'
 import {roof} from '../web/lento/roofs.js'
 import {x54} from '../web/tram/interior.js'

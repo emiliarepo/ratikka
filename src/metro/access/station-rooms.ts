@@ -1,6 +1,5 @@
 import type {Plane} from 'three'
 import {centralBankContains,centralBankCut,centralLiftCuts,centralBankStation,type createMappedCentralBank} from '../central/mapped-bank.js'
-import {isKeilaGNativePassageMouth} from '../keilaniemi/g-native-source.js'
 import {tapiolaH} from '../tapiola/h-route.js'
 import type {MappedStationWalk} from '../journey.js'
 import type {Station} from '../stations/frame.js'
@@ -17,7 +16,6 @@ export function stationRooms(stations:readonly Station[],portals:StreetPortals|u
       continue
     }
     const doors=portals?.componentsAt(station.id).filter(d=>{
-      if(isKeilaGNativePassageMouth(d))return false
       if(d.entrance!==tapiolaH)return true
       return portals.atStation(station.id).some(other=>other!==d&&other.group===d.group)
     })??[]

@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {join} from 'node:path';
-import {PerspectiveCamera,Raycaster,Vector2,Vector3,type Group} from 'three';
+import {PerspectiveCamera,Raycaster,Vector2,Vector3} from 'three';
 import {hydrate,localSurface} from '../web/core/spatial.js';
 import {centralBankRun,centralBankWorld,centralCompassDry,centralCompassSeaCut,createMappedCentralBank} from '../web/metro/central/mapped-bank.js';
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js';

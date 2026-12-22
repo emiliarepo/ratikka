@@ -17,8 +17,6 @@ import {disposeUnadmittedNativeStreet,type NativeStreetContract,type NativeStree
 const archive=process.env.RATIKKA_METRO_PRIVATE_PACK
 const station='1000103',west='n315279614',east='n315279616'
 const role='central-railway-depth'
-const ordinary={hostname:'127.0.0.1',search:''}
-const rawQa={hostname:'127.0.0.1',search:'?qa&central-street&central-east-k&central-east-l&central-east-j&central-railway-native-depth'}
 const packedId='n189437356'
 const physical=new Set([packedId,'n2261292458','n1003278927','n315285956','n189440704',west,east])
 
@@ -52,7 +50,7 @@ test('real J leaves obtain the reviewed native renderer only on original Stage, 
   try{
     const a=doors.find(d=>d.entrance===west)!,b=doors.find(d=>d.entrance===east)!
     assert(!selectedNativeStreetRelease.contract.doors.some(d=>d.entrance===west||d.entrance===east))
-    assert.equal(registerNativeStreetRenderers(portals,scene,data,ordinary,pair,contract),2)
+    assert.equal(registerNativeStreetRenderers(portals,scene,data,pair,contract),2)
     assert.equal(ownsNativeStreetRenderer(portals,scene,data,a,role),false)
     for(const d of portals.components)scene.add(d.group)
     for(const leaf of [a,b]){
@@ -67,25 +65,23 @@ test('real J leaves obtain the reviewed native renderer only on original Stage, 
     const clone=new StreetPortals(doors,new Set([station]),new Set(['12-0']))
     assert.equal(ownsNativeStreetRenderer(clone,scene,data,a,role),false)
     assert.equal(ownsNativeStreetRenderer(portals,scene,data,doors.find(d=>d.label==='K'),role),false)
-    assert.throws(()=>registerNativeStreetRenderers(portals,scene,data,ordinary,pair,contract),/cannot be rebound/)
+    assert.throws(()=>registerNativeStreetRenderers(portals,scene,data,pair,contract),/cannot be rebound/)
     const other=new Scene()
     other.add(a.group)
     assert.equal(ownsNativeStreetRenderer(portals,scene,data,a,role),false)
   }finally{disposeUnadmittedNativeStreet(doors)}
 })
 
-test('private flags and reused archive identities cannot mint public renderer ownership',{skip:!archive},async()=>{
+test('reused archive identities cannot mint public renderer ownership',{skip:!archive},async()=>{
   const {doors,data,pair,contract,scene,portals}=await fixture()
   try{
-    assert.equal(registerNativeStreetRenderers(portals,scene,data,rawQa,pair,contract),0)
-    assert.equal(registerNativeStreetRenderers(portals,scene,data,{...rawQa,hostname:'ratikka.emiliarepo.dev'},pair,contract),0)
-    assert.equal(registerNativeStreetRenderers(portals,scene,data,ordinary,{...pair,revision:'f'.repeat(64)},contract),0)
-    assert.equal(registerNativeStreetRenderers(portals,scene,{...data},ordinary,pair,contract),0)
-    assert.equal(registerNativeStreetRenderers(portals,scene,data,ordinary,
+    assert.equal(registerNativeStreetRenderers(portals,scene,data,{...pair,revision:'f'.repeat(64)},contract),0)
+    assert.equal(registerNativeStreetRenderers(portals,scene,{...data},pair,contract),0)
+    assert.equal(registerNativeStreetRenderers(portals,scene,data,
       {...pair,appSource:'f'.repeat(64)},selectedNativeStreetRelease.contract),0)
     const unknown:NativeStreetContract={...contract,doors:contract.doors.map(d=>d.label==='J'?
       {...d,renderer:'qa' as NativeStreetRendererRole}:d)}
-    assert.equal(registerNativeStreetRenderers(portals,scene,data,ordinary,pair,unknown),0)
+    assert.equal(registerNativeStreetRenderers(portals,scene,data,pair,unknown),0)
     for(const d of portals.components)scene.add(d.group)
     assert.equal(ownsNativeStreetRenderer(portals,scene,data,doors.find(d=>d.entrance===west),role),false)
   }finally{disposeUnadmittedNativeStreet(doors)}

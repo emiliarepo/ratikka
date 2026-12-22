@@ -17,7 +17,7 @@ from shapely import LineString, Point, box
 
 from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
                   cells,xz,BOUND,SOUTH,FULL,JOKERI)
-from .layout import City,MATERIALS,ROAD,TRAM,CYCLE
+from .layout import City,MATERIALS,ROAD,TRAM,CYCLE,WATER
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
 from .space import Space
@@ -103,7 +103,8 @@ def horizon(space,buildings,crowns):
     # Offline geographic inspection and map base. No external tile provider.
     colors=np.array([list(bytes.fromhex(c)) for c in PALETTE],dtype='float32')
     colors=colors*.54 + np.array([102,100,94])
-    rgb=colors[space.ground[::2,::2]]
+    ground=space.ground[::2,::2]
+    rgb=colors[np.where(ground==WATER,0,ground)]
     rgb[space.blocks[::2,::2]]=[177,171,162]
     rgb[space.city.land.water[::2,::2]]=[128,181,203]
     thumb = Image.fromarray(rgb.clip(0,255).astype('uint8'))
@@ -132,8 +133,8 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     area=np.s_[z:z+T+1,x:x+T+1]
     terrain=space.city.land.h[area]
     built=blocks.by_tile[i,k]
-    factor=3 if distance<395 else 1
-    plants=space.understory(i,k,bounds,distance)
+    factor=space.city.corridor.factor(bounds,distance)
+    plants=space.understory(i,k,bounds,space.city.corridor.planting(bounds,distance))
     if SOUTH and (i,k)==(1,-9):
         from . import kallio
         plants=kallio.clear_steps(plants)
@@ -162,11 +163,9 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     raw.update(compile_edges(space,i,k,factor,surface))
     # Compact centimetres relative to the cell origin. A sparse distant stand
     # retains the actual tree position, ground level, height and species.
-    trees = [(round((a-i*T)*100),round(y*100),round((b-k*T)*100),
-              round(h*100),DISTANT_KINDS.index(DISTANT_CLASS.get(species,species)))
-             for a,y,b,h,species,seed,*_ in plants if h>4 and (seed%3 or _)]
+    trees = distant_trees(i,k,plants)
     if trees:
-        crowns[cell] = encode(np.array(trees,dtype='<i2'))
+        crowns[cell] = trees
     steps.attach(raw)
     pack(OUT/'tiles'/f'{cell}.rc',raw)
     return dict(key=cell,buildings=len(built),plants=len(plants),
@@ -176,6 +175,13 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
 # The horizon cards know four crown classes. Newer species use the nearest one.
 DISTANT_KINDS=('birch','pine','linden','spruce')
 DISTANT_CLASS={'maple':'linden','oak':'linden','cherry':'linden','rowan':'birch','willow':'birch'}
+
+
+def distant_trees(i,k,plants):
+    trees = [(round((a-i*T)*100),round(y*100),round((b-k*T)*100),
+              round(h*100),DISTANT_KINDS.index(DISTANT_CLASS.get(species,species)))
+             for a,y,b,h,species,seed,*_ in plants if h>4 and (seed%3 or _)]
+    return encode(np.array(trees,dtype='<i2')) if trees else None
 
 
 def build(limit=None):
@@ -288,6 +294,8 @@ def build(limit=None):
     if JOKERI:
         from .outer_streets import enrich
         enrich(city)
+    from .geo import Layer
+    city.surfaces = Layer([*city.surfaces, *city.corridor.forecourts()])
     spaces=Space(city)
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)

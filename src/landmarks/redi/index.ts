@@ -5,7 +5,7 @@ import {stationDetail} from './station.js'
 import {passages,porticoes,southCorner,type Plan} from './passages.js'
 import {bryga} from './bryga.js'
 
-// Helsinki LoD2, registry footprints and OSM. Survey notes and credit in docs/redi.md.
+// Helsinki LoD2, registry footprints and OSM. Survey notes and credit in docs/landmark-evidence.md.
 // Local axes follow the metro east and Hermannin rantatie south.
 const angle=Math.atan2(.222,.975), C=Math.cos(angle), S=Math.sin(angle)
 export const replacedIds=['b872803','b882093','b882094','b882095','b752501',

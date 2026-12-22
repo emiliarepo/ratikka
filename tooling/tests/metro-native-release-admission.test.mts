@@ -9,7 +9,6 @@ const a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64),d='d'.repeat(64)
 const world={manifest:'1'.repeat(64),inventory:'2'.repeat(64),metro:'3'.repeat(64),fit:'4'.repeat(64)}
 const proof:NativeStreetPair={appSource:a,revision:b,companion:c,compositionReceipt:d,world}
 const stamps={revision:b,appSource:a}
-const location={hostname:'ratikka.emiliarepo.dev',search:''}
 const fixture=(id:string,...ids:string[]):Station=>({id,fi:'',sv:'',platform:[],entrances:
   ids.map(id=>({id,label:id,x:0,y:0,z:0,landing:[0,0,0]}))})
 const central='1000103',another='1000104'
@@ -22,30 +21,23 @@ const packed:NativeStreetDoor={entrance:'n912',station:central,label:'B',surface
 const contract=(...doors:NativeStreetDoor[]):NativeStreetContract=>({
   schema:'ratikka:native-street-contract:v1',world,doors})
 const original=contract(authored,packed)
-const grant=(doors=original,pair:NativeStreetPair|undefined=proof,meta=stamps,live=location,worldStations=stations)=>
-  nativeStreetAdmission(live,meta,pair,doors,worldStations)
+const grant=(doors=original,pair:NativeStreetPair|undefined=proof,meta=stamps,worldStations=stations)=>
+  nativeStreetAdmission(meta,pair,doors,worldStations)
 
 test('unconfigured world cannot turn a private gate on, even with a valid archived companion',()=>{
-  assert.equal(nativeStreetAdmission(location,stamps,proof,undefined,stations).mode,'none')
-  assert.equal(grant(contract()).mode,'none')
-  assert.equal(nativeStreetAdmission(location,stamps,undefined,original,stations).mode,'none')
-  assert.equal(grant(original,proof,stamps,{...location,search:'?central-street'}).mode,'public')
-  assert.equal(grant(contract(),proof,stamps,{...location,search:'?central-street'}).mode,'none')
-  for(const hostname of ['127.0.0.1','localhost','[::1]']){
-    assert.equal(nativeStreetAdmission({hostname,search:'?qa&central-street'},stamps,undefined,undefined,stations).mode,'qa')
-    assert.equal(grant(original,proof,stamps,{hostname,search:''}).mode,'public')
-  }
-  assert.equal(grant(original,proof,stamps,{...location,search:'?qa&central-street'}).mode,'none')
+  assert.equal(nativeStreetAdmission(stamps,proof,undefined,stations),undefined)
+  assert.equal(grant(contract()),undefined)
+  assert.equal(nativeStreetAdmission(stamps,undefined,original,stations),undefined)
 })
 
 test('old companion, missing approval, wrong app, wrong fit, wrong city pin all fail closed',()=>{
-  assert.deepEqual(grant(),{mode:'public',doors:[authored,packed]})
+  assert.deepEqual(grant(),[authored,packed])
   for(const pair of [{...proof,revision:c},{...proof,appSource:b},{...proof,companion:''},
     {...proof,compositionReceipt:''},{...proof,world:{...world,fit:c}}])
-    assert.equal(grant(original,pair).mode,'none')
-  assert.equal(grant(original,proof,{...stamps,revision:a}).mode,'none')
-  assert.equal(grant(original,proof,{...stamps,appSource:b}).mode,'none')
-  assert.equal(grant({...original,world:{...world,inventory:c}}).mode,'none')
+    assert.equal(grant(original,pair),undefined)
+  assert.equal(grant(original,proof,{...stamps,revision:a}),undefined)
+  assert.equal(grant(original,proof,{...stamps,appSource:b}),undefined)
+  assert.equal(grant({...original,world:{...world,inventory:c}}),undefined)
 })
 
 test('source-owned IDs cannot impersonate packed thresholds or subsume other stations',()=>{
@@ -63,8 +55,8 @@ test('source-owned IDs cannot impersonate packed thresholds or subsume other sta
     contract(authored,{...packed,threshold:{...packed.threshold,halfWidth:.21}}),
     contract(authored,{...packed,threshold:{...packed.threshold,outward:Infinity}}),
     contract(authored,{...packed,surfaceKey:'undefined'}),
-  ])assert.equal(grant(doors).mode,'none')
-  assert.equal(grant(original,proof,stamps,location,[...stations,fixture(another,'n912')]).mode,'none')
+  ])assert.equal(grant(doors),undefined)
+  assert.equal(grant(original,proof,stamps,[...stations,fixture(another,'n912')]),undefined)
 })
 
 const asPort=(proof:NativeStreetDoor,extra:Partial<StreetPortal>={})=>
